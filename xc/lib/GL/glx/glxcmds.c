@@ -1503,7 +1503,7 @@ GLXFBConfig glXChooseFBConfig(Display *dpy, int screen, const int *attribList, i
     (void) screen;
     (void) attribList;
     (void) nitems;
-    reteturn 0;
+    return 0;
 }
 
 
