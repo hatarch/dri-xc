@@ -174,6 +174,11 @@ void gammaDDChooseRasterState(GLcontext *ctx)
    } else
       gmesa->Begin &= ~B_TextureEnable;
 
+   if (flags & DD_LINE_STIPPLE)
+      gmesa->Begin |= B_LineStippleEnable;
+   else
+      gmesa->Begin &= ~B_LineStippleEnable;
+   
    if (flags & DD_TRI_STIPPLE)
       gmesa->Begin |= B_AreaStippleEnable;
    else
@@ -390,7 +395,7 @@ static void init_render_tab( void )
    const char *gammaverts = (char *)gmesa->verts;		\
    const GLboolean stipple = ctx->Line.StippleFlag;		\
    (void) stipple;
-#define RESET_STIPPLE	/* if ( stipple ) gammaResetLineStipple( ctx ); */
+#define RESET_STIPPLE	if ( stipple ) gammaResetLineStipple( ctx );
 #define RESET_OCCLUSION
 #define PRESERVE_VB_DEFS
 #define ELT(x) (x)
@@ -554,6 +559,16 @@ static void gammaRenderFinish( GLcontext *ctx )
    _swrast_flush( ctx );
 }
 
+static void gammaResetLineStipple( GLcontext *ctx )
+{
+   gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
+
+   /* Reset the hardware stipple counter.
+    */
+   gmesa->dirty |= GAMMA_UPLOAD_LINEMODE;
+}
+
+
 /**********************************************************************/
 /*           Transition to/from hardware rasterization.               */
 /**********************************************************************/
@@ -589,6 +604,7 @@ void gammaFallback( gammaContextPtr gmesa, GLuint bit, GLboolean mode )
 	 tnl->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
 	 tnl->Driver.RenderClippedLine = _swsetup_RenderClippedLine;
 	 tnl->Driver.RenderClippedPolygon = _swsetup_RenderClippedPolygon;
+         tnl->Driver.ResetLineStipple = _swrast_ResetLineStipple;
 	 gmesa->RenderIndex = ~0;
       }
    }
@@ -600,6 +616,7 @@ void gammaFallback( gammaContextPtr gmesa, GLuint bit, GLboolean mode )
 	 tnl->Driver.RenderPrimitive = gammaRenderPrimitive;
 	 tnl->Driver.RenderFinish = gammaRenderFinish;
 	 tnl->Driver.BuildProjectedVertices = gammaBuildVertices;
+         tnl->Driver.ResetLineStipple = gammaResetLineStipple;
 	 gmesa->new_gl_state |= (_GAMMA_NEW_RENDERSTATE|
 				 _GAMMA_NEW_RASTER_STATE|
 				 _GAMMA_NEW_VERTEX);
@@ -631,7 +648,7 @@ void gammaDDInitTriFuncs( GLcontext *ctx )
    tnl->Driver.RenderStart = gammaRenderStart;
    tnl->Driver.RenderFinish = gammaRenderFinish; 
    tnl->Driver.RenderPrimitive = gammaRenderPrimitive;
-   tnl->Driver.ResetLineStipple = _swrast_ResetLineStipple;
+   tnl->Driver.ResetLineStipple = gammaResetLineStipple;
    tnl->Driver.RenderInterp = _swsetup_RenderInterp;
    tnl->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
    tnl->Driver.BuildProjectedVertices = gammaBuildVertices;

@@ -239,8 +239,8 @@ static GLboolean gamma_run_render( GLcontext *ctx,
    render_func *tab;
 
 				/* GH: THIS IS A HACK!!! */
-   if (VB->ClipOrMask || gmesa->RenderIndex != 0 || ctx->Line.StippleFlag)
-      return GL_TRUE;		/* don't handle clipping or stipple here */
+   if (VB->ClipOrMask || gmesa->RenderIndex != 0)
+      return GL_TRUE;		/* don't handle clipping here */
 
    /* We don't do elts */
    if (VB->Elts)

@@ -612,6 +612,15 @@ static void gammaDDLineWidth( GLcontext *ctx, GLfloat width )
    WRITE(gmesa->buf, LineWidthOffset, (GLuint)(width-1)/2);
 }
 
+static void gammaDDLineStipple( GLcontext *ctx, GLint factor, GLushort pattern )
+{
+   gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
+
+   gmesa->LineMode &= ~(LM_StippleMask | LM_RepeatFactorMask);
+   gmesa->LineMode |= ((GLuint)(factor - 1) << 1) | ((GLuint)pattern << 10); 
+}
+
+
 
 /* =============================================================
  * Points
@@ -1348,6 +1357,15 @@ static void gammaDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       gmesa->new_state |= GAMMA_NEW_POLYGON;
       break;
 
+   case GL_LINE_STIPPLE:
+      FLUSH_BATCH( gmesa );
+      if ( state )
+         gmesa->LineMode |= LM_StippleEnable;
+      else
+         gmesa->LineMode &= ~LM_StippleEnable;
+      gmesa->dirty |= GAMMA_UPLOAD_LINEMODE;
+      break;
+
    case GL_POLYGON_STIPPLE:
       FLUSH_BATCH( gmesa );
       gmesa->new_state |= GAMMA_NEW_STIPPLE;
@@ -1409,17 +1427,18 @@ void gammaEmitHwState( gammaContextPtr gmesa )
     if (gmesa->dirty & GAMMA_UPLOAD_POINTMODE) {
 	gmesa->dirty &= ~GAMMA_UPLOAD_POINTMODE;
  	CHECK_DMA_BUFFER(gmesa, 1);
- 	WRITEF(gmesa->buf, PointMode, gmesa->PointMode);
+ 	WRITE(gmesa->buf, PointMode, gmesa->PointMode);
     }
     if (gmesa->dirty & GAMMA_UPLOAD_LINEMODE) {
 	gmesa->dirty &= ~GAMMA_UPLOAD_LINEMODE;
- 	CHECK_DMA_BUFFER(gmesa, 1);
- 	WRITEF(gmesa->buf, LineMode, gmesa->LineMode);
+ 	CHECK_DMA_BUFFER(gmesa, 2);
+ 	WRITE(gmesa->buf, LineMode, gmesa->LineMode);
+ 	WRITE(gmesa->buf, LineStippleMode, gmesa->LineMode);
     }
     if (gmesa->dirty & GAMMA_UPLOAD_TRIMODE) {
 	gmesa->dirty &= ~GAMMA_UPLOAD_TRIMODE;
  	CHECK_DMA_BUFFER(gmesa, 1);
- 	WRITEF(gmesa->buf, TriangleMode, gmesa->TriangleMode);
+ 	WRITE(gmesa->buf, TriangleMode, gmesa->TriangleMode);
     }
     if (gmesa->dirty & GAMMA_UPLOAD_FOG) {
 	GLchan c[3], col;
@@ -1702,6 +1721,7 @@ void gammaDDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.Fogfv			= gammaDDFogfv;
    ctx->Driver.Hint			= NULL;
    ctx->Driver.LineWidth		= gammaDDLineWidth;
+   ctx->Driver.LineStipple		= gammaDDLineStipple;
 #if ENABLELIGHTING
    ctx->Driver.Lightfv			= gammaDDLightfv; 
    ctx->Driver.LightModelfv		= gammaDDLightModelfv;
