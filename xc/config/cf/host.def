@@ -61,4 +61,4 @@
 
 /* No need to build these extensions */
 #define BuildXIE NO
-#define BuilePexExt NO
+#define BuildPexExt NO
