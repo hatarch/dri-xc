@@ -1022,14 +1022,6 @@ DRIGetDrawableInfo(ScreenPtr pScreen,
 
 		*numClipRects = 1;
 		*pClipRects   = &pDRIPriv->fullscreen_rect;
-				/* FIXME, remove this after debugging */
-		DRIDrvMsg(pScreen->myNum, X_INFO,
-			  "[DRI] fullscreen=%p fakecliprect=(%d,%d) (%d,%d)\n",
-			  pDRIPriv->fullscreen,
-			  pDRIPriv->fullscreen_rect.x1,
-			  pDRIPriv->fullscreen_rect.y1,
-			  pDRIPriv->fullscreen_rect.x2,
-			  pDRIPriv->fullscreen_rect.y2);
 	    }
 	    
 	    *backX = *X;
@@ -1734,8 +1726,6 @@ DRIAdjustFrame(int scrnIndex, int x, int y, int flags)
     }
 
     if (pDRIPriv->fullscreen) {
-	DRIDrvMsg(scrnIndex, X_INFO, "[DRI] Not adjusting frame to (%d,%d)\n",
-		  x, y);
 				/* Fix up frame */
 	pScrn->frameX0 = pDRIPriv->pSAREA->frame.x;
 	pScrn->frameY0 = pDRIPriv->pSAREA->frame.y;
@@ -1763,14 +1753,6 @@ DRIAdjustFrame(int scrnIndex, int x, int y, int flags)
     }
 
     _DRIAdjustFrame(pScrn, pDRIPriv, x, y);
-
-				/* FIXME, remove this after debugging */
-    DRIDrvMsg(scrnIndex, X_INFO,
-	      "[DRI] Frame now at (%d,%d) (%d,%d) *************************\n",
-	      pDRIPriv->pSAREA->frame.x,
-	      pDRIPriv->pSAREA->frame.y,
-	      pDRIPriv->pSAREA->frame.width,
-	      pDRIPriv->pSAREA->frame.height);
 }
 
 /* WARNING WARNING WARNING: Just like every other function call in this
@@ -1789,13 +1771,6 @@ DRIOpenFullScreen(ScreenPtr pScreen, DrawablePtr pDrawable)
     ScrnInfoPtr        pScrn       = xf86Screens[pScreen->myNum];
     WindowPtr	       pWin        = (WindowPtr)pDrawable;
     XF86DRIClipRectPtr pClipRects  = (void *)REGION_RECTS(&pWin->clipList);
-    
-    DRIDrvMsg(pScreen->myNum, X_INFO,
-	      "[DRI] OpenFullScreen vtSema=%d (%d,%d) (%d,%d) rects=%d\n",
-	      pScrn->vtSema,
-	      pDrawable->x, pDrawable->y,
-	      pDrawable->width, pDrawable->height,
-	      REGION_NUM_RECTS(&pWin->clipList));
     
     _DRIAdjustFrame(pScrn, pDRIPriv, pScrn->frameX0, pScrn->frameY0);
 
@@ -1829,7 +1804,6 @@ DRIOpenFullScreen(ScreenPtr pScreen, DrawablePtr pDrawable)
     if (pDRIPriv->pDriverInfo->OpenFullScreen)
 	pDRIPriv->pDriverInfo->OpenFullScreen(pScreen);
 
-    DRIDrvMsg(pScreen->myNum, X_INFO, "[DRI] OpenFullScreen returning TRUE\n");
     return TRUE;
 }
 
@@ -1844,8 +1818,6 @@ _DRICloseFullScreen(pointer pResource, XID id)
     WindowOptPtr     optional  = pWin->optional;
     Mask             mask      = pWin->eventMask;
 
-    DRIDrvMsg(pScreen->myNum, X_INFO, "[DRI] _CloseFullScreen\n");
-    
     if (pDRIPriv->pDriverInfo->CloseFullScreen)
 	pDRIPriv->pDriverInfo->CloseFullScreen(pScreen);
 

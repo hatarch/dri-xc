@@ -595,10 +595,6 @@ Bool XF86DRIGetDeviceInfo(dpy, screen, hFrameBuffer,
     return True;
 }
 
-#undef TRACE
-#define TRACE(msg)  printf("XF86DRI%s\n", msg);
-#define TRACE2(msg,arg)  printf("XF86DRI%s %s\n", msg,arg);
-
 Bool XF86DRIOpenFullScreen(dpy, screen, drawable)
     Display* dpy;
     int screen;
@@ -608,7 +604,6 @@ Bool XF86DRIOpenFullScreen(dpy, screen, drawable)
     xXF86DRIOpenFullScreenReply rep;
     xXF86DRIOpenFullScreenReq   *req;
 
-    TRACE("OpenFullScreen...");
     XF86DRICheckExtension (dpy, info, False);
 
     LockDisplay(dpy);
@@ -626,7 +621,6 @@ Bool XF86DRIOpenFullScreen(dpy, screen, drawable)
 
     UnlockDisplay(dpy);
     SyncHandle();
-    TRACE2("OpenFullScreen... return", rep.isFullScreen ? "True" : "False");
     return rep.isFullScreen ? True : False;
 }
 
@@ -639,7 +633,6 @@ Bool XF86DRICloseFullScreen(dpy, screen, drawable)
     xXF86DRICloseFullScreenReply rep;
     xXF86DRICloseFullScreenReq   *req;
 
-    TRACE("CloseFullScreen...");
     XF86DRICheckExtension (dpy, info, False);
 
     LockDisplay(dpy);
@@ -655,12 +648,10 @@ Bool XF86DRICloseFullScreen(dpy, screen, drawable)
     if (!_XReply(dpy, (xReply *)&rep, 0, xFalse)) {
 	UnlockDisplay(dpy);
 	SyncHandle();
-        TRACE("CloseFullScreen... return False");
 	return False;
     }
 
     UnlockDisplay(dpy);
     SyncHandle();
-    TRACE("CloseFullScreen... return True");
     return True;
 }

@@ -350,18 +350,6 @@ static Bool driMesaBindContext(Display *dpy, int scrn,
 	}
 
 	if (try) {
-	    printf("PDP: (%d,%d) (%d,%d) %d try=%d\n",
-		   pdp->x, pdp->y, pdp->w, pdp->h, pdp->numClipRects, try);
-	    printf("CLIPRECT: (%d,%d) (%d,%d)\n",
-		   pdp->pClipRects[0].x1,
-		   pdp->pClipRects[0].y1,
-		   pdp->pClipRects[0].x2,
-		   pdp->pClipRects[0].y2);
-	    printf("SAREA: (%d,%d) (%d,%d)\n",
-		   psp->pSAREA->frame.x,
-		   psp->pSAREA->frame.y,
-		   psp->pSAREA->frame.width,
-		   psp->pSAREA->frame.height);
 	    if (!psp->fullscreen && XF86DRIOpenFullScreen(dpy, scrn, draw)) {
 		psp->fullscreen = pdp;
 		psp->MesaAPI.OpenFullScreen(pcp);
