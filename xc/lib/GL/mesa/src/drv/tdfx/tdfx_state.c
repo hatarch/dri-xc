@@ -5,6 +5,7 @@
  *
  * Hacked by:
  *   Gareth Hughes <gareth@valinux.com>
+ *   Brian Paul <brianp@valinux.com>
  *
  */
 
@@ -467,7 +468,7 @@ static void tdfxDDStencilOp( GLcontext *ctx, GLenum sfail,
 
 
 /* =============================================================
- * Fog - FIXME: This is broken.
+ * Fog - orthographic fog still not working
  */
 
 static void tdfxUpdateFogAttrib( GLcontext *ctx )
@@ -970,10 +971,6 @@ static void tdfxDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 
 
 
-
-
-
-
 /* Set the buffer used for drawing */
 /* XXX support for separate read/draw buffers hasn't been tested */
 static GLboolean tdfxDDSetDrawBuffer( GLcontext *ctx, GLenum mode )
@@ -1132,6 +1129,7 @@ static void tdfxDDPrintState( const char *msg, GLuint flags )
 }
 
 
+
 void tdfxDDUpdateHwState( GLcontext *ctx )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
@@ -1188,7 +1186,9 @@ void tdfxDDUpdateHwState( GLcontext *ctx )
       if ( new_state & TDFX_NEW_TEXTURE ) {
 	 tdfxUpdateTextureState( ctx );
       }
-
+      else if ( new_state & TDFX_NEW_TEXTURE_BIND ) {
+	 tdfxUpdateTextureBinding( ctx );
+      }
    }
 
    if ( 0 ) {
@@ -1200,8 +1200,6 @@ void tdfxDDUpdateHwState( GLcontext *ctx )
       }
    }
 
-   /* HACK: Force this for now...
-    */
    if ( fxMesa->dirty ) {
       LOCK_HARDWARE( fxMesa );
       tdfxEmitHwStateLocked( fxMesa );
@@ -1344,9 +1342,9 @@ void tdfxInitState( tdfxContextPtr fxMesa )
       fxMesa->TexParams[i].LODblend	= FXFALSE;
       fxMesa->TexParams[i].LodBias	= 0.0;
 
-      fxMesa->TexState[i].EnvMode	= ~0;
-      fxMesa->TexState[i].TexFormat	= ~0;
-      fxMesa->TexState[i].Enabled	= 0;
+      fxMesa->TexState.EnvMode[i]	= ~0;
+      fxMesa->TexState.TexFormat[i]	= ~0;
+      fxMesa->TexState.Enabled		= 0;
    }
 
    if ( ctx->Visual->DBflag) {

@@ -81,6 +81,7 @@
 #define TDFX_NEW_LINE		0x0800
 #define TDFX_NEW_RENDER         0x1000
 #define TDFX_NEW_STIPPLE	0x2000
+#define TDFX_NEW_TEXTURE_BIND   0x4000 /* experimental */
 
 
 /* Flags for fxMesa->dirty
@@ -111,8 +112,9 @@
 #define TDFX_UPLOAD_TEXTURE_PARAMS	0x00200000
 #define TDFX_UPLOAD_TEXTURE_PALETTE	0x00400000
 #define TDFX_UPLOAD_TEXTURE_ENV		0x00800000
+#define TDFX_UPLOAD_TEXTURE_IMAGES	0x01000000
 
-#define TDFX_UPLOAD_LINE		0x01000000
+#define TDFX_UPLOAD_LINE		0x02000000
 
 #define TDFX_UPLOAD_STIPPLE		0x02000000
 
@@ -177,6 +179,7 @@
 #ifndef PCI_CHIP_BANSHEE
 #define PCI_CHIP_BANSHEE	0x0003
 #define PCI_CHIP_VOODOO3	0x0005
+#define PCI_CHIP_VOODOO4	0x0009
 #define PCI_CHIP_VOODOO5	0x0009
 #endif
 
@@ -184,8 +187,13 @@
 		( fxMesa->fxScreen->deviceID == PCI_CHIP_BANSHEE )
 #define TDFX_IS_VOODOO3( fxMesa ) \
 		( fxMesa->fxScreen->deviceID == PCI_CHIP_VOODOO3 )
+#define TDFX_IS_VOODOO4( fxMesa ) \
+		( fxMesa->fxScreen->deviceID == PCI_CHIP_VOODOO4 )
 #define TDFX_IS_VOODOO5( fxMesa ) \
 		( fxMesa->fxScreen->deviceID == PCI_CHIP_VOODOO5 )
+#define TDFX_IS_NAPALM( fxMesa ) \
+                ( (fxMesa->fxScreen->deviceID == PCI_CHIP_VOODOO4) || \
+                  (fxMesa->fxScreen->deviceID == PCI_CHIP_VOODOO5) )
 
 
 #define PACK_BGRA32(R, G, B, A)  \
@@ -286,7 +294,7 @@ tdfxMipMapLevel;
 typedef struct tdfxTexInfo_t
 {
    GLboolean isInTM;
-   GLboolean validated;
+   GLboolean reloadImages;  /* if true, resend images to Glide */
    GLuint lastTimeUsed;
    FxU32 whichTMU;
 
@@ -449,9 +457,9 @@ struct tdfx_texcombine_ext {
 
 /* Used to track changes between Glide's state and Mesa's */
 struct tdfx_texstate {
-   GLenum EnvMode;
-   GLenum TexFormat;
-   GLuint Enabled;
+   GLuint Enabled;                 /* bitmask of all units */
+   GLenum EnvMode[TDFX_NUM_TMU];   /* index is Glide index, not OpenGL */
+   GLenum TexFormat[TDFX_NUM_TMU]; /* index is Glide index, not OpenGL */
 };
 
 struct tdfx_color {
@@ -571,7 +579,7 @@ struct tdfx_context {
    struct tdfx_texcombine_ext		TexCombineExt[TDFX_NUM_TMU];
 
    /* Tracks tex state difference between Glide and Mesa */
-   struct tdfx_texstate		TexState[TDFX_NUM_TMU];
+   struct tdfx_texstate		TexState;
 
    GrBuffer_t		DrawBuffer;	/* Current draw buffer */
    GrBuffer_t		ReadBuffer;	/* Current read buffer */

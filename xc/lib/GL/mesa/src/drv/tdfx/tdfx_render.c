@@ -3,6 +3,7 @@
 #include "tdfx_context.h"
 #include "tdfx_render.h"
 #include "tdfx_state.h"
+#include "tdfx_texman.h"
 
 /* Clear the color and/or depth buffers.
  */
@@ -432,7 +433,7 @@ static const char *texInvert(int k)
 
 static void uploadTextureEnv( tdfxContextPtr fxMesa )
 {
-   if (TDFX_IS_VOODOO5(fxMesa)) {
+   if (TDFX_IS_NAPALM(fxMesa)) {
       int unit;
       for (unit = 0; unit < TDFX_NUM_TMU; unit++) {
 #if 0
@@ -546,6 +547,27 @@ static void uploadTextureSource( tdfxContextPtr fxMesa )
 }
 
 
+static void uploadTextureImages( tdfxContextPtr fxMesa )
+{
+   GLcontext *ctx = fxMesa->glCtx;
+   int unit;
+   for (unit = 0; unit < TDFX_NUM_TMU; unit++) {
+      if (ctx->Texture.Unit[unit].ReallyEnabled == TEXTURE0_2D) {
+         struct gl_texture_object *tObj = ctx->Texture.Unit[unit].CurrentD[2];
+         tdfxTexInfo *ti = TDFX_TEXTURE_DATA(tObj);
+         if (ti && ti->reloadImages) {
+            /*
+            printf("download texture image on unit %d\n", unit);
+            */
+            tdfxTMDownloadTexture(fxMesa, tObj);
+            ti->reloadImages = GL_FALSE;
+         }
+      }
+   }
+}
+
+
+
 /*
  * If scissoring is enabled, compute intersection of scissor region
  * with all X clip rects, resulting in new cliprect list.
@@ -578,13 +600,11 @@ void tdfxUploadClipping( tdfxContextPtr fxMesa )
 
 void tdfxEmitHwStateLocked( tdfxContextPtr fxMesa )
 {
-   /*printf("\nDIRTY = 0x%x\n", fxMesa->dirty);*/
-
    if ( !fxMesa->dirty )
       return;
 
    if ( fxMesa->dirty & TDFX_UPLOAD_COLOR_COMBINE ) {
-      if (TDFX_IS_VOODOO5(fxMesa)) {
+      if (TDFX_IS_NAPALM(fxMesa)) {
          (*grColorCombineExtProc)(fxMesa->ColorCombineExt.SourceA,
                                   fxMesa->ColorCombineExt.ModeA,
                                   fxMesa->ColorCombineExt.SourceB,
@@ -607,7 +627,7 @@ void tdfxEmitHwStateLocked( tdfxContextPtr fxMesa )
       fxMesa->dirty &= ~TDFX_UPLOAD_COLOR_COMBINE;
    }
    if ( fxMesa->dirty & TDFX_UPLOAD_ALPHA_COMBINE ) {
-      if (TDFX_IS_VOODOO5(fxMesa)) {
+      if (TDFX_IS_NAPALM(fxMesa)) {
          (*grAlphaCombineExtProc)(fxMesa->AlphaCombineExt.SourceA,
                                   fxMesa->AlphaCombineExt.ModeA,
                                   fxMesa->AlphaCombineExt.SourceB,
@@ -779,6 +799,11 @@ void tdfxEmitHwStateLocked( tdfxContextPtr fxMesa )
    if ( fxMesa->dirty & TDFX_UPLOAD_TEXTURE_SOURCE ) {
       uploadTextureSource(fxMesa);
       fxMesa->dirty &= ~TDFX_UPLOAD_TEXTURE_SOURCE;
+   }
+
+   if ( fxMesa->dirty & TDFX_UPLOAD_TEXTURE_IMAGES ) {
+      uploadTextureImages(fxMesa);
+      fxMesa->dirty &= ~TDFX_UPLOAD_TEXTURE_IMAGES;
    }
 
    fxMesa->dirty = 0;

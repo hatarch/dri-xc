@@ -511,6 +511,7 @@ void tdfxDDFastPathInit( void )
 
 #define VALID_SETUP (TDFX_RGBA_BIT | TDFX_TEX0_BIT | TDFX_TEX1_BIT)
 
+
 void tdfxDDFastPath( struct vertex_buffer *VB )
 {
    GLcontext *ctx  = VB->ctx;
@@ -518,10 +519,20 @@ void tdfxDDFastPath( struct vertex_buffer *VB )
    tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
    tdfxVertexBufferPtr fxVB = TDFX_DRIVER_DATA(VB);
    struct tdfx_fast_tab *tab = &fxFastTab[fxMesa->SetupIndex & VALID_SETUP];
-   
-   fxMesa->new_state |= TDFX_NEW_TEXTURE;
-   if ( fxMesa->new_state )
+
+   if ( fxMesa->new_state ) {
       tdfxDDUpdateHwState( ctx );
+   }
+   else if ( fxMesa->dirty & TDFX_UPLOAD_VERTEX_LAYOUT ) {
+      /* After extensive debugging I discovered that the vertex layout
+       * may need to be updated at this point.  Not sure how this works
+       * in the other drivers. -BP
+       */
+      LOCK_HARDWARE( fxMesa );
+      grGlideSetVertexLayout( fxMesa->layout[fxMesa->vertexFormat] );
+      fxMesa->dirty &= ~TDFX_UPLOAD_VERTEX_LAYOUT;
+      UNLOCK_HARDWARE( fxMesa );
+   }
 
    gl_prepare_arrays_cva( VB );   /* still need this */
 

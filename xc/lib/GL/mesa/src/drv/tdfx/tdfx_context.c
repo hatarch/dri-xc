@@ -5,11 +5,11 @@
  *
  * Hacked by:
  *   Gareth Hughes <gareth@valinux.com>
+ *   Brian Paul <brianp@valinux.com>
  *
  */
 
 #include "dri_glide.h"
-
 #include "tdfx_context.h"
 #include "tdfx_dd.h"
 #include "tdfx_state.h"
@@ -18,13 +18,69 @@
 #include "tdfx_pipeline.h"
 #include "tdfx_span.h"
 #include "tdfx_texman.h"
+#include "extensions.h"
 
-/* including xf86PciInfo.h causes a bunch of errors */
-#ifndef PCI_CHIP_BANSHEE
-#define PCI_CHIP_BANSHEE	0x0003
-#define PCI_CHIP_VOODOO3	0x0005
-#define PCI_CHIP_VOODOO5	0x0009
+
+
+#if 0
+/* Example extension function */
+static void
+fxFooBarEXT(GLint i)
+{
+   printf("You called glFooBarEXT(%d)\n", i);
+}
 #endif
+
+
+/*
+ * Enable/Disable the extensions for this context.
+ */
+static void tdfxDDInitExtensions( GLcontext *ctx )
+{
+   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+
+   gl_extensions_disable( ctx, "GL_EXT_blend_logic_op" );
+   gl_extensions_disable( ctx, "GL_EXT_blend_minmax" );
+   gl_extensions_disable( ctx, "GL_EXT_blend_subtract" );
+   gl_extensions_disable( ctx, "GL_EXT_blend_color" );
+   gl_extensions_disable( ctx, "GL_EXT_blend_func_separate" );
+   gl_extensions_disable( ctx, "GL_EXT_point_parameters" );
+   gl_extensions_disable( ctx, "GL_EXT_shared_texture_palette" );
+   gl_extensions_disable( ctx, "GL_INGR_blend_func_separate" );
+   gl_extensions_enable( ctx, "GL_HP_occlusion_test" );
+
+   if ( !fxMesa->haveTwoTMUs ) {
+      gl_extensions_disable( ctx, "GL_EXT_texture_env_add" );
+      gl_extensions_disable( ctx, "GL_ARB_multitexture" );
+   }
+
+   if ( TDFX_IS_NAPALM( fxMesa ) ) {
+      gl_extensions_enable( ctx, "GL_ARB_texture_compression" );
+      gl_extensions_enable( ctx, "GL_EXT_texture_env_combine" );
+      gl_extensions_enable( ctx, "GL_3DFX_texture_compression_FXT1" );
+   }
+
+   /* Example of hooking in an extension function.
+    * For DRI-based drivers, also see __driRegisterExtensions in the
+    * tdfx_xmesa.c file.
+    */
+#if 0
+   {
+      void **dispatchTable = (void **) ctx->Exec;
+      const int _gloffset_FooBarEXT = 555; /* just an example number! */
+      const int tabSize = _glapi_get_dispatch_table_size();
+      assert(_gloffset_FooBarEXT < tabSize);
+      dispatchTable[_gloffset_FooBarEXT] = (void *) tdfxFooBarEXT;
+      /* XXX You would also need to hook into the display list dispatch
+       * table.  Really, the implementation of extensions might as well
+       * be in the core of Mesa since core Mesa and the device driver
+       * is one big shared lib.
+       */
+   }
+#endif
+}
+
+
 
 GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
 			     __DRIcontextPrivate *driContextPriv )
@@ -56,7 +112,7 @@ GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
 
 
 
-   fxMesa->haveHwStencil = ( TDFX_IS_VOODOO5( fxMesa ) &&
+   fxMesa->haveHwStencil = ( TDFX_IS_NAPALM( fxMesa ) &&
 			     mesaVis->StencilBits &&
 			     mesaVis->DepthBits == 24 );
 
@@ -78,9 +134,6 @@ GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
 	      fxScreen->textureOffset, fxScreen->textureSize, &saPriv->fifoPtr,
 	      &saPriv->fifoRead );
 
-   if (getenv("FX_EMULATE_SINGLE_TMU"))
-      fxMesa->haveTwoTMUs = GL_FALSE;
-
    if ( getenv( "FX_GLIDE_SWAPINTERVAL" ) ) {
       fxMesa->Glide.SwapInterval = atoi( getenv( "FX_GLIDE_SWAPINTERVAL" ) );
    } else {
@@ -96,10 +149,15 @@ GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
    fxMesa->Glide.Board = 0;
 
 
-   if ( TDFX_IS_BANSHEE( fxMesa ) ) {
+   if (getenv("FX_EMULATE_SINGLE_TMU")) {
       fxMesa->haveTwoTMUs = GL_FALSE;
-   } else {
-      fxMesa->haveTwoTMUs = GL_TRUE;
+   }
+   else {
+      if ( TDFX_IS_BANSHEE( fxMesa ) ) {
+         fxMesa->haveTwoTMUs = GL_FALSE;
+      } else {
+         fxMesa->haveTwoTMUs = GL_TRUE;
+      }
    }
 
    fxMesa->stats.swapBuffer = 0;
@@ -109,7 +167,7 @@ GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
 
    fxMesa->tmuSrc = TDFX_TMU_NONE;
 
-   if ( TDFX_IS_VOODOO5( fxMesa ) ) {
+   if ( TDFX_IS_NAPALM( fxMesa ) ) {
       ctx->Const.MaxTextureLevels = 12;
       ctx->Const.MaxTextureSize = 2048;
       ctx->Const.NumCompressedTextureFormats = 1;
@@ -193,6 +251,9 @@ static GLboolean tdfxInitVertexFormats( tdfxContextPtr fxMesa )
    grVertexLayout( GR_PARAM_Q, TDFX_Q_OFFSET, GR_PARAM_ENABLE );
    grVertexLayout( GR_PARAM_PARGB, TDFX_ARGB_OFFSET, GR_PARAM_ENABLE );
    grVertexLayout( GR_PARAM_ST0, TDFX_ST0_OFFSET, GR_PARAM_ENABLE );
+#if 0
+   grVertexLayout( GR_PARAM_FOG_EXT, TDFX_FOG_OFFSET, GR_PARAM_ENABLE );
+#endif
 
    grGlideGetVertexLayout( fxMesa->layout[TDFX_LAYOUT_SINGLE] );
 
@@ -207,6 +268,9 @@ static GLboolean tdfxInitVertexFormats( tdfxContextPtr fxMesa )
    grVertexLayout( GR_PARAM_PARGB, TDFX_ARGB_OFFSET, GR_PARAM_ENABLE );
    grVertexLayout( GR_PARAM_ST0, TDFX_ST0_OFFSET, GR_PARAM_ENABLE );
    grVertexLayout( GR_PARAM_ST1, TDFX_ST1_OFFSET, GR_PARAM_ENABLE );
+#if 0
+   grVertexLayout( GR_PARAM_FOG_EXT, TDFX_FOG_OFFSET, GR_PARAM_ENABLE );
+#endif
 
    grGlideGetVertexLayout( fxMesa->layout[TDFX_LAYOUT_MULTI] );
 
@@ -223,6 +287,9 @@ static GLboolean tdfxInitVertexFormats( tdfxContextPtr fxMesa )
    grVertexLayout( GR_PARAM_ST1, TDFX_ST1_OFFSET, GR_PARAM_ENABLE );
    grVertexLayout( GR_PARAM_Q0, TDFX_Q0_OFFSET, GR_PARAM_ENABLE );
    grVertexLayout( GR_PARAM_Q1, TDFX_Q1_OFFSET, GR_PARAM_ENABLE );
+#if 0
+   grVertexLayout( GR_PARAM_FOG_EXT, TDFX_FOG_OFFSET, GR_PARAM_ENABLE );
+#endif
 
    grGlideGetVertexLayout( fxMesa->layout[TDFX_LAYOUT_PROJECT] );
 

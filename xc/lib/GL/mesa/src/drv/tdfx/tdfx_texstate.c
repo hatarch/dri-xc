@@ -1,3 +1,14 @@
+/* $XFree86$ */ /* -*- c-basic-offset: 3 -*- */
+
+/*
+ * Authors:
+ *
+ * Hacked by:
+ *   Gareth Hughes <gareth@valinux.com>
+ *   Brian Paul <brianp@valinux.com>
+ *
+ */
+
 
 #include "tdfx_state.h"
 #include "tdfx_tex.h"
@@ -972,7 +983,7 @@ SetupSingleTexEnvVoodoo3(GLcontext *ctx, int unit,
       break;
 
    default:
-      printf("unexpected env\n");
+      gl_problem(NULL, "bad texture env mode in SetupSingleTexEnvVoodoo3");
    }
 
    if (colorComb.Function != fxMesa->ColorCombine.Function ||
@@ -1002,23 +1013,14 @@ SetupSingleTexEnvVoodoo3(GLcontext *ctx, int unit,
  * If failure, we'll use software rendering.
  */
 static GLboolean
-SetupDoubleTexEnvVoodoo3(GLcontext *ctx, GLboolean swapTMU,
+SetupDoubleTexEnvVoodoo3(GLcontext *ctx, int tmu0,
                          GLenum envMode0, GLenum baseFormat0,
                          GLenum envMode1, GLenum baseFormat1)
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    const GrCombineLocal_t locala = GR_COMBINE_LOCAL_ITERATED;
    const GrCombineLocal_t localc = GR_COMBINE_LOCAL_ITERATED;
-   int tmu0, tmu1;
-
-   if (swapTMU) {
-      tmu0 = 1;
-      tmu1 = 0;
-   }
-   else {
-      tmu0 = 0;
-      tmu1 = 1;
-   }
+   const int tmu1 = 1 - tmu0;
 
    if (envMode0 == GL_MODULATE && envMode1 == GL_MODULATE) {
       GLboolean isalpha[TDFX_NUM_TMU];
@@ -1301,9 +1303,6 @@ setupSingleTMU(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
       GLint u;
 
       if (ti->info.format == GR_TEXFMT_P_8 && !ctx->Texture.SharedPalette) {
-         if (MESA_VERBOSE & VERBOSE_DRIVER) {
-            fprintf(stderr, "fxmesa: uploading texture palette\n");
-         }
          fxMesa->TexPalette.Type = GR_TEXTABLE_PALETTE_6666_EXT;
          fxMesa->TexPalette.Data = &(ti->palette);
          fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_PALETTE;
@@ -1351,9 +1350,6 @@ setupSingleTMU(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
        * we get to this point, I think it means we are thrashing the
        * texture memory, so perhaps it's not a good idea.  
        */
-      if (ti->LODblend && (MESA_VERBOSE & VERBOSE_DRIVER))
-         fprintf(stderr,
-                 "fxmesa: not blending texture - only on one tmu\n");
 
       if (fxMesa->TexParams[tmu].sClamp != ti->sClamp ||
           fxMesa->TexParams[tmu].tClamp != ti->tClamp ||
@@ -1383,7 +1379,6 @@ setupSingleTMU(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
       }
    }
 
-   assert(ti->validated);
    fxMesa->sScale0 = ti->sScale;
    fxMesa->tScale0 = ti->tScale;
 }
@@ -1457,7 +1452,36 @@ selectSingleTMUSrc(tdfxContextPtr fxMesa, GLint tmu, FxBool LODblend)
    fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_ENV;
 }
 
+static void print_state(tdfxContextPtr fxMesa)
+{
+   GLcontext *ctx = fxMesa->glCtx;
+   struct gl_texture_object *tObj0 = ctx->Texture.Unit[0].CurrentD[2];
+   struct gl_texture_object *tObj1 = ctx->Texture.Unit[1].CurrentD[2];
+   GLenum base0 = tObj0->Image[tObj0->BaseLevel] ? tObj0->Image[tObj0->BaseLevel]->Format : 99;
+   GLenum base1 = tObj1->Image[tObj1->BaseLevel] ? tObj1->Image[tObj1->BaseLevel]->Format : 99;
 
+   printf("Unit 0: Enabled:  GL=%d   Gr=%d\n", ctx->Texture.Unit[0].ReallyEnabled,
+          fxMesa->TexState.Enabled);
+   printf("   EnvMode: GL=0x%x  Gr=0x%x\n", ctx->Texture.Unit[0].EnvMode,
+          fxMesa->TexState.EnvMode[0]);
+   printf("   BaseFmt: GL=0x%x  Gr=0x%x\n", base0, fxMesa->TexState.TexFormat[0]);
+
+
+   printf("Unit 1: Enabled:  GL=%d  Gr=%d\n", ctx->Texture.Unit[1].ReallyEnabled,
+          fxMesa->TexState.Enabled);
+   printf("   EnvMode: GL=0x%x  Gr:0x%x\n", ctx->Texture.Unit[1].EnvMode,
+          fxMesa->TexState.EnvMode[1]);
+   printf("   BaseFmt: GL=0x%x  Gr:0x%x\n", base1, fxMesa->TexState.TexFormat[1]);
+}
+
+
+/*
+ * When we're only using a single texture unit, we always use the 0th
+ * Glide/hardware unit, regardless if it's GL_TEXTURE0_ARB or GL_TEXTURE1_ARB
+ * that's enalbed.
+ * Input:  ctx - the context
+ *         unit - the OpenGL texture unit to use.
+ */
 static void setupTextureSingleTMU(GLcontext * ctx, GLuint unit)
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
@@ -1467,12 +1491,14 @@ static void setupTextureSingleTMU(GLcontext * ctx, GLuint unit)
    GLenum envMode, baseFormat;
 
    tObj = ctx->Texture.Unit[unit].CurrentD[2];
-   ti = TDFX_TEXTURE_DATA(tObj);
-   if (!ti->validated)
-      tdfxTexValidate(ctx, tObj);
+   if (tObj->Image[tObj->BaseLevel]->Border > 0) {
+      fxMesa->Fallback |= TDFX_FALLBACK_TEXTURE_BORDER;
+      return;
+   }
 
    setupSingleTMU(fxMesa, tObj);
 
+   ti = TDFX_TEXTURE_DATA(tObj);
    if (ti->whichTMU == TDFX_TMU_BOTH)
       tmu = TDFX_TMU0;
    else
@@ -1482,6 +1508,9 @@ static void setupTextureSingleTMU(GLcontext * ctx, GLuint unit)
       selectSingleTMUSrc(fxMesa, tmu, ti->LODblend);
    }
 
+   if (ti->reloadImages)
+      fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_IMAGES;
+
    /* Some texture environments not supported */
    fxMesa->Fallback &= ~TDFX_FALLBACK_TEXTURE_ENV;
 
@@ -1489,61 +1518,67 @@ static void setupTextureSingleTMU(GLcontext * ctx, GLuint unit)
    envMode = ctx->Texture.Unit[unit].EnvMode;
    baseFormat = tObj->Image[tObj->BaseLevel]->Format;
 
-#if 0
-   /* Disable this for now because multi-texture mode doesn't updated
-    * this info as it should.
-    */
-   if (fxMesa->TexState[unit].EnvMode != envMode ||
-       fxMesa->TexState[unit].EnvMode == GL_COMBINE_EXT ||
-       fxMesa->TexState[unit].TexFormat != baseFormat ||
-       fxMesa->TexState[unit].Enabled != ctx->Texture.Unit[unit].ReallyEnabled)
-#endif
- {
-
-      if (TDFX_IS_VOODOO5(fxMesa)) {
+   if (TDFX_IS_NAPALM(fxMesa)) {
+      /* see if we really need to update the unit */
+      if (fxMesa->TexState.Enabled != ctx->Texture.ReallyEnabled ||
+          envMode != fxMesa->TexState.EnvMode[0] ||
+          envMode == GL_COMBINE_EXT ||
+          baseFormat != fxMesa->TexState.TexFormat[0]) {
+         struct tdfx_texcombine_ext *otherEnv;
          if (!SetupTexEnvNapalm(ctx, GL_TRUE,
                                 &ctx->Texture.Unit[unit], baseFormat,
-                                &fxMesa->TexCombineExt[unit])) {
+                                &fxMesa->TexCombineExt[0])) {
             /* software fallback */
             fxMesa->Fallback |= TDFX_FALLBACK_TEXTURE_ENV;
          }
-         /* Setup other texture unit to be a no-op */
-         /* XXX more work here? */
-         if (unit == 0) {
-            struct tdfx_texcombine_ext *env = &fxMesa->TexCombineExt[1];
-            env->Color.SourceA = GR_CMBX_ZERO;
-            env->Color.ModeA = GR_FUNC_MODE_ZERO;
-            env->Color.SourceB = GR_CMBX_ZERO;
-            env->Color.ModeB = GR_FUNC_MODE_ZERO;
-            env->Color.SourceC = GR_CMBX_ZERO;
-            env->Color.InvertC = FXFALSE;
-            env->Color.SourceD = GR_CMBX_ZERO;
-            env->Color.InvertD = FXFALSE;
-            env->Color.Shift = 0;
-            env->Color.Invert = FXFALSE;
-            env->Alpha.SourceA = GR_CMBX_ITALPHA;
-            env->Alpha.ModeA = GR_FUNC_MODE_ZERO;
-            env->Alpha.SourceB = GR_CMBX_ITALPHA;
-            env->Alpha.ModeB = GR_FUNC_MODE_ZERO;
-            env->Alpha.SourceC = GR_CMBX_ZERO;
-            env->Alpha.InvertC = FXFALSE;
-            env->Alpha.SourceD = GR_CMBX_ZERO;
-            env->Alpha.InvertD = FXFALSE;
-            env->Alpha.Shift = 0;
-            env->Alpha.Invert = FXFALSE;
-         }
+         /* disable other unit */
+         otherEnv = &fxMesa->TexCombineExt[1];
+         otherEnv->Color.SourceA = GR_CMBX_ZERO;
+         otherEnv->Color.ModeA = GR_FUNC_MODE_ZERO;
+         otherEnv->Color.SourceB = GR_CMBX_ZERO;
+         otherEnv->Color.ModeB = GR_FUNC_MODE_ZERO;
+         otherEnv->Color.SourceC = GR_CMBX_ZERO;
+         otherEnv->Color.InvertC = FXFALSE;
+         otherEnv->Color.SourceD = GR_CMBX_ZERO;
+         otherEnv->Color.InvertD = FXFALSE;
+         otherEnv->Color.Shift = 0;
+         otherEnv->Color.Invert = FXFALSE;
+         otherEnv->Alpha.SourceA = GR_CMBX_ITALPHA;
+         otherEnv->Alpha.ModeA = GR_FUNC_MODE_ZERO;
+         otherEnv->Alpha.SourceB = GR_CMBX_ITALPHA;
+         otherEnv->Alpha.ModeB = GR_FUNC_MODE_ZERO;
+         otherEnv->Alpha.SourceC = GR_CMBX_ZERO;
+         otherEnv->Alpha.InvertC = FXFALSE;
+         otherEnv->Alpha.SourceD = GR_CMBX_ZERO;
+         otherEnv->Alpha.InvertD = FXFALSE;
+         otherEnv->Alpha.Shift = 0;
+         otherEnv->Alpha.Invert = FXFALSE;
+
+         fxMesa->TexState.Enabled = ctx->Texture.ReallyEnabled;
+         fxMesa->TexState.EnvMode[0] = envMode;
+         fxMesa->TexState.TexFormat[0] = baseFormat;
+         fxMesa->TexState.EnvMode[1] = 0;
+         fxMesa->TexState.TexFormat[1] = 0;
       }
-      else {
-         /* Voodoo3 */
+   }
+   else {
+      /* Voodoo3 */
+
+      /* see if we really need to update the unit */
+      if (fxMesa->TexState.Enabled != ctx->Texture.ReallyEnabled ||
+          envMode != fxMesa->TexState.EnvMode[0] ||
+          envMode == GL_COMBINE_EXT ||
+          baseFormat != fxMesa->TexState.TexFormat[0]) {
          if (!SetupSingleTexEnvVoodoo3(ctx, tmu, envMode, baseFormat)) {
             /* software fallback */
             fxMesa->Fallback |= TDFX_FALLBACK_TEXTURE_ENV;
          }
+         fxMesa->TexState.Enabled = ctx->Texture.ReallyEnabled;
+         fxMesa->TexState.EnvMode[0] = envMode;
+         fxMesa->TexState.TexFormat[0] = baseFormat;
+         fxMesa->TexState.EnvMode[1] = 0;
+         fxMesa->TexState.TexFormat[1] = 0;
       }
-
-      fxMesa->TexState[unit].EnvMode = envMode;
-      fxMesa->TexState[unit].TexFormat = baseFormat;
-      fxMesa->TexState[unit].Enabled = ctx->Texture.Unit[unit].ReallyEnabled;
    }
 }
 
@@ -1567,10 +1602,6 @@ setupDoubleTMU(tdfxContextPtr fxMesa,
     tdfxTexInfo *ti1 = TDFX_TEXTURE_DATA(tObj1);
     GLuint tstate = 0;
     int tmu0 = 0, tmu1 = 1;
-
-    if (MESA_VERBOSE & VERBOSE_DRIVER) {
-        fprintf(stderr, "fxmesa: fxSetupDoubleTMU(...)\n");
-    }
 
     if (shared->umaTexMemory) {
        if (!ti0->isInTM) {
@@ -1634,20 +1665,15 @@ setupDoubleTMU(tdfxContextPtr fxMesa,
        if (!(((tstate & T0_IN_TMU0) && (tstate & T1_IN_TMU1)) ||
              ((tstate & T0_IN_TMU1) && (tstate & T1_IN_TMU0)))) {
            if (tObj0 == tObj1) {
-               if (shared->umaTexMemory)
-                  tdfxTMMoveInTM_NoLock(fxMesa, tObj1, TDFX_TMU0);
-               else
-                  tdfxTMMoveInTM_NoLock(fxMesa, tObj1, TDFX_TMU_BOTH);
+              tdfxTMMoveInTM_NoLock(fxMesa, tObj1, TDFX_TMU_BOTH);
            }
            else {
                /* Find the minimal way to correct the situation */
                if ((tstate & T0_IN_TMU0) || (tstate & T1_IN_TMU1)) {
                    /* We have one in the standard order, setup the other */
-                   if (tstate & T0_IN_TMU0) { /* T0 is in TMU0, put T1 in TMU1 */
-                       if (shared->umaTexMemory)
-                           tdfxTMMoveInTM_NoLock(fxMesa, tObj1, TDFX_TMU0);
-                       else
-                           tdfxTMMoveInTM_NoLock(fxMesa, tObj1, TDFX_TMU1);
+                   if (tstate & T0_IN_TMU0) {
+                      /* T0 is in TMU0, put T1 in TMU1 */
+                      tdfxTMMoveInTM_NoLock(fxMesa, tObj1, TDFX_TMU1);
                    }
                    else {
                        tdfxTMMoveInTM_NoLock(fxMesa, tObj0, TDFX_TMU0);
@@ -1656,11 +1682,9 @@ setupDoubleTMU(tdfxContextPtr fxMesa,
                }
                else if ((tstate & T0_IN_TMU1) || (tstate & T1_IN_TMU0)) {
                    /* we have one in the reverse order, setup the other */
-                   if (tstate & T1_IN_TMU0) { /* T1 is in TMU0, put T0 in TMU1 */
-                       if (shared->umaTexMemory)
-                           tdfxTMMoveInTM_NoLock(fxMesa, tObj0, TDFX_TMU0);
-                       else
-                           tdfxTMMoveInTM_NoLock(fxMesa, tObj0, TDFX_TMU1);
+                   if (tstate & T1_IN_TMU0) {
+                      /* T1 is in TMU0, put T0 in TMU1 */
+                      tdfxTMMoveInTM_NoLock(fxMesa, tObj0, TDFX_TMU1);
                    }
                    else {
                        tdfxTMMoveInTM_NoLock(fxMesa, tObj1, TDFX_TMU0);
@@ -1670,10 +1694,7 @@ setupDoubleTMU(tdfxContextPtr fxMesa,
                }
                else {              /* Nothing is loaded */
                    tdfxTMMoveInTM_NoLock(fxMesa, tObj0, TDFX_TMU0);
-                   if (shared->umaTexMemory)
-                       tdfxTMMoveInTM_NoLock(fxMesa, tObj1, TDFX_TMU0);
-                   else
-                       tdfxTMMoveInTM_NoLock(fxMesa, tObj1, TDFX_TMU1);
+                   tdfxTMMoveInTM_NoLock(fxMesa, tObj1, TDFX_TMU1);
                    /* tmu0 and tmu1 are setup */
                }
            }
@@ -1731,15 +1752,15 @@ setupDoubleTMU(tdfxContextPtr fxMesa,
      * Setup Unit 1
      */
     if (shared->umaTexMemory) {
-       assert(ti1->isInTM);
-       assert(ti1->tm[0]);
+        ASSERT(ti1->isInTM);
+        ASSERT(ti1->tm[0]);
         fxMesa->TexSource[tmu1].StartAddress = ti1->tm[0]->startAddr;
         fxMesa->TexSource[tmu1].EvenOdd = GR_MIPMAPLEVELMASK_BOTH;
         fxMesa->TexSource[tmu1].Info = &(ti1->info);
     }
     else {
-       assert(ti1->isInTM);
-       assert(ti1->tm[tmu1]);
+        ASSERT(ti1->isInTM);
+        ASSERT(ti1->tm[tmu1]);
         fxMesa->TexSource[tmu1].StartAddress = ti1->tm[tmu1]->startAddr;
         fxMesa->TexSource[tmu1].EvenOdd = GR_MIPMAPLEVELMASK_BOTH;
         fxMesa->TexSource[tmu1].Info = &(ti1->info);
@@ -1780,48 +1801,92 @@ static void setupTextureDoubleTMU(GLcontext * ctx)
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    struct gl_texture_object *tObj0 = ctx->Texture.Unit[0].CurrentD[2];
    struct gl_texture_object *tObj1 = ctx->Texture.Unit[1].CurrentD[2];
-   tdfxTexInfo *ti0, *ti1;
+   tdfxTexInfo *ti0 = TDFX_TEXTURE_DATA(tObj0);
+   tdfxTexInfo *ti1 = TDFX_TEXTURE_DATA(tObj1);
+   struct gl_texture_image *baseImage0 = tObj0->Image[tObj0->BaseLevel];
+   struct gl_texture_image *baseImage1 = tObj1->Image[tObj1->BaseLevel];
+   const GLenum envMode0 = ctx->Texture.Unit[0].EnvMode;
+   const GLenum envMode1 = ctx->Texture.Unit[1].EnvMode;
 
-   ti0 = TDFX_TEXTURE_DATA(tObj0);
-   tdfxTexValidate(ctx, tObj0);
-
-   ti1 = TDFX_TEXTURE_DATA(tObj1);
-   tdfxTexValidate(ctx, tObj1);
+   if (baseImage0->Border > 0 || baseImage1->Border >0) {
+      fxMesa->Fallback |= TDFX_FALLBACK_TEXTURE_BORDER;
+      return;
+   }
 
    setupDoubleTMU(fxMesa, tObj0, tObj1);
+
+   if (ti0->reloadImages || ti1->reloadImages)
+      fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_IMAGES;
 
    fxMesa->tmuSrc = TDFX_TMU_BOTH;
 
    /* Some texture environments not supported */
    fxMesa->Fallback &= ~TDFX_FALLBACK_TEXTURE_ENV;
 
-   if (TDFX_IS_VOODOO5(fxMesa)) {
+   if (TDFX_IS_NAPALM(fxMesa)) {
       /* Remember, Glide has its texture units numbered in backward
        * order compared to OpenGL.
        */
-      GLboolean ok1, ok2;
-      ok1 = SetupTexEnvNapalm(ctx, GL_TRUE, &ctx->Texture.Unit[0],
-                              tObj0->Image[tObj0->BaseLevel]->Format,
-                              &fxMesa->TexCombineExt[1]);
-      ok2 = SetupTexEnvNapalm(ctx, GL_FALSE, &ctx->Texture.Unit[1],
-                              tObj1->Image[tObj1->BaseLevel]->Format,
-                              &fxMesa->TexCombineExt[0]);
-      if (!ok1 || !ok2) {
+      GLboolean hw1 = GL_TRUE, hw2 = GL_TRUE;
+
+      /* check if we really need to update glide unit 1 */
+      if (fxMesa->TexState.Enabled != ctx->Texture.ReallyEnabled ||
+          envMode0 != fxMesa->TexState.EnvMode[1] ||
+          envMode0 == GL_COMBINE_EXT ||
+          baseImage0->Format != fxMesa->TexState.TexFormat[1] ||
+          (fxMesa->Fallback & TDFX_FALLBACK_TEXTURE_ENV)) {
+         hw1 = SetupTexEnvNapalm(ctx, GL_TRUE, &ctx->Texture.Unit[0],
+                                baseImage0->Format, &fxMesa->TexCombineExt[1]);
+         fxMesa->TexState.EnvMode[1] = envMode0;
+         fxMesa->TexState.TexFormat[1] = baseImage0->Format;
+      }
+
+      /* check if we really need to update glide unit 0 */
+      if (fxMesa->TexState.Enabled != ctx->Texture.ReallyEnabled ||
+          envMode1 != fxMesa->TexState.EnvMode[0] ||
+          envMode1 == GL_COMBINE_EXT ||
+          baseImage1->Format != fxMesa->TexState.TexFormat[0] ||
+          (fxMesa->Fallback & TDFX_FALLBACK_TEXTURE_ENV)) {
+         hw2 = SetupTexEnvNapalm(ctx, GL_FALSE, &ctx->Texture.Unit[1],
+                                baseImage1->Format, &fxMesa->TexCombineExt[0]);
+         fxMesa->TexState.EnvMode[0] = envMode1;
+         fxMesa->TexState.TexFormat[0] = baseImage1->Format;
+      }
+
+      fxMesa->TexState.Enabled = ctx->Texture.ReallyEnabled;
+
+      if (!hw1 || !hw2) {
          fxMesa->Fallback |= TDFX_FALLBACK_TEXTURE_ENV;
       }
    }
    else {
-      GLboolean swapTMU;
+      int unit0, unit1;
       if ((ti0->whichTMU == TDFX_TMU1) || (ti1->whichTMU == TDFX_TMU0))
-         swapTMU = GL_TRUE;
+         unit0 = 1;
       else
-         swapTMU = GL_FALSE;
-      if (!SetupDoubleTexEnvVoodoo3(ctx, swapTMU,
-                                    ctx->Texture.Unit[0].EnvMode,
-                                    tObj0->Image[tObj0->BaseLevel]->Format,
-                                    ctx->Texture.Unit[1].EnvMode,
-                                    tObj1->Image[tObj1->BaseLevel]->Format)) {
-         fxMesa->Fallback |= TDFX_FALLBACK_TEXTURE_ENV;
+         unit0 = 0;
+      unit1 = 1 - unit0;
+
+      if (fxMesa->TexState.Enabled != ctx->Texture.ReallyEnabled ||
+          envMode0 != fxMesa->TexState.EnvMode[unit0] ||
+          envMode0 == GL_COMBINE_EXT ||
+          envMode1 != fxMesa->TexState.EnvMode[unit1] ||
+          envMode1 == GL_COMBINE_EXT ||
+          baseImage0->Format != fxMesa->TexState.TexFormat[unit0] ||
+          baseImage1->Format != fxMesa->TexState.TexFormat[unit1] ||
+          (fxMesa->Fallback & TDFX_FALLBACK_TEXTURE_ENV)) {
+
+         if (!SetupDoubleTexEnvVoodoo3(ctx, unit0,
+                         ctx->Texture.Unit[0].EnvMode, baseImage0->Format,
+                         ctx->Texture.Unit[1].EnvMode, baseImage1->Format)) {
+            fxMesa->Fallback |= TDFX_FALLBACK_TEXTURE_ENV;
+         }
+
+         fxMesa->TexState.EnvMode[unit0] = envMode0;
+         fxMesa->TexState.TexFormat[unit0] = baseImage0->Format;
+         fxMesa->TexState.EnvMode[unit1] = envMode1;
+         fxMesa->TexState.TexFormat[unit1] = baseImage1->Format;
+         fxMesa->TexState.Enabled = ctx->Texture.ReallyEnabled;
       }
    }
 }
@@ -1831,31 +1896,10 @@ void
 tdfxUpdateTextureState( GLcontext *ctx )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-   GLuint tex2Denabled;
+   GLuint tex2Denabled = ctx->Texture.ReallyEnabled;
 
-   tex2Denabled = (ctx->Texture.ReallyEnabled & TEXTURE0_2D);
-
-   if (fxMesa->haveTwoTMUs)
-      tex2Denabled |= (ctx->Texture.ReallyEnabled & TEXTURE1_2D);
-
-   /*
-    * Check if texture has border, if so use software fallback.
-    */
-   fxMesa->Fallback &= ~TDFX_FALLBACK_TEXTURE_ENV;
-   if (ctx->Texture.ReallyEnabled & TEXTURE0_2D) {
-      const struct gl_texture_object *tObj = ctx->Texture.Unit[0].CurrentD[2];
-      if (tObj->Image[tObj->BaseLevel]->Border > 0) {
-         fxMesa->Fallback |= TDFX_FALLBACK_TEXTURE_ENV;
-         return;
-      }
-   }
-   if (ctx->Texture.ReallyEnabled & TEXTURE1_2D) {
-      const struct gl_texture_object *tObj = ctx->Texture.Unit[1].CurrentD[2];
-      if (tObj->Image[tObj->BaseLevel]->Border > 0) {
-         fxMesa->Fallback |= TDFX_FALLBACK_TEXTURE_ENV;
-         return;
-      }
-   }
+   if (!fxMesa->haveTwoTMUs)
+      tex2Denabled &= TEXTURE0_2D;
 
    switch (tex2Denabled) {
    case TEXTURE0_2D:
@@ -1870,16 +1914,12 @@ tdfxUpdateTextureState( GLcontext *ctx )
       break;
    case (TEXTURE0_2D | TEXTURE1_2D):
       LOCK_HARDWARE( fxMesa );
-      if (fxMesa->haveTwoTMUs)
-         setupTextureDoubleTMU(ctx);
-      else {
-         setupTextureSingleTMU(ctx, 0);
-      }
+      setupTextureDoubleTMU(ctx);
       UNLOCK_HARDWARE( fxMesa );
       break;
    default:
       /* disable hardware texturing */
-      if (TDFX_IS_VOODOO5(fxMesa)) {
+      if (TDFX_IS_NAPALM(fxMesa)) {
          fxMesa->ColorCombineExt.SourceA = GR_CMBX_ITRGB;
          fxMesa->ColorCombineExt.ModeA = GR_FUNC_MODE_X;
          fxMesa->ColorCombineExt.SourceB = GR_CMBX_ZERO;
@@ -1914,10 +1954,117 @@ tdfxUpdateTextureState( GLcontext *ctx )
          fxMesa->AlphaCombine.Other = GR_COMBINE_OTHER_NONE;
          fxMesa->AlphaCombine.Invert = FXFALSE;
       }
+
+      fxMesa->TexState.Enabled = 0;
+      fxMesa->TexState.EnvMode[0] = 0;
+      fxMesa->TexState.EnvMode[1] = 0;
+
       fxMesa->dirty |= TDFX_UPLOAD_COLOR_COMBINE;
       fxMesa->dirty |= TDFX_UPLOAD_ALPHA_COMBINE;
-      fxMesa->TexState[0].Enabled = 0;
-      fxMesa->TexState[1].Enabled = 0;
    }
 }
 
+
+
+/*
+ * This is a special case of texture state update.
+ * It's used when we've simply bound a new texture to a texture
+ * unit and the new texture has the exact same attributes as the
+ * previously bound texture.
+ * This is very common in Quake3.
+ */
+void
+tdfxUpdateTextureBinding( GLcontext *ctx )
+{
+   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   struct gl_texture_object *tObj0 = ctx->Texture.Unit[0].CurrentD[2];
+   struct gl_texture_object *tObj1 = ctx->Texture.Unit[1].CurrentD[2];
+   tdfxTexInfo *ti0 = TDFX_TEXTURE_DATA(tObj0);
+   tdfxTexInfo *ti1 = TDFX_TEXTURE_DATA(tObj1);
+
+    const struct gl_shared_state *mesaShared = fxMesa->glCtx->Shared;
+    const struct tdfxSharedState *shared = (struct tdfxSharedState *) mesaShared->DriverData;
+
+   if (ti0) {
+      fxMesa->sScale0 = ti0->sScale;
+      fxMesa->tScale0 = ti0->tScale;
+      if (ti0->info.format == GR_TEXFMT_P_8) {
+         fxMesa->TexPalette.Type = GR_TEXTABLE_PALETTE_6666_EXT;
+         fxMesa->TexPalette.Data = &(ti0->palette);
+         fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_PALETTE;
+      }
+      else if (ti1 && ti1->info.format == GR_TEXFMT_P_8) {
+         fxMesa->TexPalette.Type = GR_TEXTABLE_PALETTE_6666_EXT;
+         fxMesa->TexPalette.Data = &(ti1->palette);
+         fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_PALETTE;
+      }
+   }
+   if (ti1) {
+      fxMesa->sScale1 = ti1->sScale;
+      fxMesa->tScale1 = ti1->tScale;
+   }
+
+   if (ctx->Texture.ReallyEnabled == TEXTURE0_2D) {
+      if (shared->umaTexMemory) {
+         fxMesa->TexSource[0].StartAddress = ti0->tm[0]->startAddr;
+         fxMesa->TexSource[0].EvenOdd = GR_MIPMAPLEVELMASK_BOTH;
+         fxMesa->TexSource[0].Info = &(ti0->info);
+      }
+      else {
+         if (ti0->LODblend && ti0->whichTMU == TDFX_TMU_SPLIT) {
+            fxMesa->TexSource[0].StartAddress = ti0->tm[TDFX_TMU0]->startAddr;
+            fxMesa->TexSource[0].EvenOdd = GR_MIPMAPLEVELMASK_ODD;
+            fxMesa->TexSource[0].Info = &(ti0->info);
+            fxMesa->TexSource[1].StartAddress = ti0->tm[TDFX_TMU1]->startAddr;
+            fxMesa->TexSource[1].EvenOdd = GR_MIPMAPLEVELMASK_EVEN;
+            fxMesa->TexSource[1].Info = &(ti0->info);
+         }
+         else {
+            FxU32 tmu;
+            if (ti0->whichTMU == TDFX_TMU_BOTH)
+               tmu = TDFX_TMU0;
+            else
+               tmu = ti0->whichTMU;
+            fxMesa->TexSource[0].Info = NULL;
+            fxMesa->TexSource[1].Info = NULL;
+            if (ti0->tm[tmu]) {
+               fxMesa->TexSource[tmu].StartAddress = ti0->tm[tmu]->startAddr;
+               fxMesa->TexSource[tmu].EvenOdd = GR_MIPMAPLEVELMASK_BOTH;
+               fxMesa->TexSource[tmu].Info = &(ti0->info);
+            }
+         }
+      }
+   }
+   else if (ctx->Texture.ReallyEnabled == TEXTURE1_2D) {
+      if (shared->umaTexMemory) {
+         fxMesa->TexSource[0].StartAddress = ti1->tm[0]->startAddr;
+         fxMesa->TexSource[0].EvenOdd = GR_MIPMAPLEVELMASK_BOTH;
+         fxMesa->TexSource[0].Info = &(ti1->info);
+      }
+   }
+   else if (ctx->Texture.ReallyEnabled == (TEXTURE0_2D | TEXTURE1_2D)) {
+      if (shared->umaTexMemory) {
+         const FxU32 tmu0 = 0, tmu1 = 1;
+         fxMesa->TexSource[tmu0].StartAddress = ti0->tm[0]->startAddr;
+         fxMesa->TexSource[tmu0].EvenOdd = GR_MIPMAPLEVELMASK_BOTH;
+         fxMesa->TexSource[tmu0].Info = &(ti0->info);
+
+         fxMesa->TexSource[tmu1].StartAddress = ti1->tm[0]->startAddr;
+         fxMesa->TexSource[tmu1].EvenOdd = GR_MIPMAPLEVELMASK_BOTH;
+         fxMesa->TexSource[tmu1].Info = &(ti1->info);
+      }
+      else {
+         const FxU32 tmu0 = 0, tmu1 = 1;
+         fxMesa->TexSource[tmu0].StartAddress = ti0->tm[tmu0]->startAddr;
+         fxMesa->TexSource[tmu0].EvenOdd = GR_MIPMAPLEVELMASK_BOTH;
+         fxMesa->TexSource[tmu0].Info = &(ti0->info);
+
+         fxMesa->TexSource[tmu1].StartAddress = ti1->tm[tmu1]->startAddr;
+         fxMesa->TexSource[tmu1].EvenOdd = GR_MIPMAPLEVELMASK_BOTH;
+         fxMesa->TexSource[tmu1].Info = &(ti1->info);
+      }
+   }
+
+
+   fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_SOURCE;
+}

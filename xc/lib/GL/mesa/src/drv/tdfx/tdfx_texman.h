@@ -11,17 +11,20 @@
 #ifndef __TDFX_TEXMAN_H__
 #define __TDFX_TEXMAN_H__
 
+
+#include "tdfx_lock.h"
+
+
 extern void tdfxTMInit( tdfxContextPtr fxMesa );
 
 extern void tdfxTMClose( tdfxContextPtr fxMesa );
 
+extern void tdfxTMDownloadTexture(tdfxContextPtr fxMesa,
+                                  struct gl_texture_object *tObj);
+
 extern void tdfxTMReloadMipMapLevel( GLcontext *ctx,
 				     struct gl_texture_object *tObj,
 				     GLint level );
-extern void tdfxTMReloadSubMipMapLevel( GLcontext *ctx,
-					struct gl_texture_object *tObj,
-					GLint level, GLint yoffset,
-					GLint height );
 
 extern void tdfxTMMoveInTM_NoLock( tdfxContextPtr fxMesa,
                                    struct gl_texture_object *tObj,

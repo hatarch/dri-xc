@@ -282,7 +282,7 @@ tdfxTMInit(tdfxContextPtr fxMesa)
             shared->umaTexMemory = GL_TRUE;
             FX_grEnable(fxMesa, GR_TEXTURE_UMA_EXT);
             start = FX_grTexMinAddress(fxMesa, 0);
-            end = FX_grTexMaxAddress(fxMesa, 0) / 5;
+            end = FX_grTexMaxAddress(fxMesa, 0);
             shared->totalTexMem[0] = end - start;
             shared->totalTexMem[1] = 0;
             shared->freeTexMem[0] = end - start;
@@ -641,8 +641,8 @@ AllocTexMem(tdfxContextPtr fxMesa, FxU32 tmu, FxU32 texmemsize)
  * Voodoo's texture memory.
  * The texture memory must have already been allocated.
  */
-static void
-DownloadTexture(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
+void
+tdfxTMDownloadTexture(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
 {
     tdfxTexInfo *ti;
     GLint l;
@@ -722,111 +722,11 @@ DownloadTexture(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
         }
         break;
     default:
-        gl_problem(NULL, "error in DownloadTexture: bad tmu");
+        gl_problem(NULL, "error in tdfxTMDownloadTexture: bad tmu");
         return;
     }
 }
 
-
-
-/*
- * Allocate space for the given texture in texture memory then
- * download (copy) it into that space.
- */
-void
-tdfxTMMoveInTM_NoLock( tdfxContextPtr fxMesa, struct gl_texture_object *tObj,
-                       FxU32 targetTMU )
-{
-    tdfxTexInfo *ti = TDFX_TEXTURE_DATA(tObj);
-    FxU32 texmemsize;
-
-    if (MESA_VERBOSE & VERBOSE_DRIVER) {
-        fprintf(stderr, "fxmesa: fxTMMoveInTM(%d)\n", tObj->Name);
-    }
-
-    fxMesa->stats.reqTexUpload++;
-
-    if (!ti->validated) {
-        gl_problem(NULL, "error in tdfxTMMoveInTM() -> not validated");
-        return;
-    }
-
-    if (ti->isInTM) {
-        if (ti->whichTMU == targetTMU)
-            return;
-        if (targetTMU == TDFX_TMU_SPLIT || ti->whichTMU == TDFX_TMU_SPLIT) {
-            tdfxTMMoveOutTM_NoLock(fxMesa, tObj);
-        }
-        else {
-            if (ti->whichTMU == TDFX_TMU_BOTH)
-                return;
-            targetTMU = TDFX_TMU_BOTH;
-        }
-    }
-
-    if (MESA_VERBOSE & (VERBOSE_DRIVER | VERBOSE_TEXTURE)) {
-        fprintf(stderr,
-                "fxmesa: downloading %p (%d) in texture memory in %d\n",
-                tObj, tObj->Name, (int) targetTMU);
-    }
-
-    ti->whichTMU = targetTMU;
-
-    switch (targetTMU) {
-    case TDFX_TMU0:
-    case TDFX_TMU1:
-        texmemsize = FX_grTexTextureMemRequired_NoLock(GR_MIPMAPLEVELMASK_BOTH,
-                                                       &(ti->info));
-        ti->tm[targetTMU] = AllocTexMem(fxMesa, targetTMU, texmemsize);
-    ti->isInTM = GL_TRUE;
-        DownloadTexture(fxMesa, tObj);
-        break;
-    case TDFX_TMU_SPLIT:
-        abort();
-        texmemsize = FX_grTexTextureMemRequired_NoLock(GR_MIPMAPLEVELMASK_ODD,
-                                                       &(ti->info));
-        ti->tm[TDFX_TMU0] = AllocTexMem(fxMesa, TDFX_TMU0, texmemsize);
-        if (ti->tm[TDFX_TMU0])
-           fxMesa->stats.memTexUpload += texmemsize;
-
-        texmemsize = FX_grTexTextureMemRequired_NoLock(GR_MIPMAPLEVELMASK_EVEN,
-                                                       &(ti->info));
-        ti->tm[TDFX_TMU1] = AllocTexMem(fxMesa, TDFX_TMU1, texmemsize);
-        abort();
-    ti->isInTM = GL_TRUE;
-        DownloadTexture(fxMesa, tObj);
-        abort();
-        break;
-    case TDFX_TMU_BOTH:
-        abort();
-        texmemsize = FX_grTexTextureMemRequired_NoLock(GR_MIPMAPLEVELMASK_BOTH,
-                                                       &(ti->info));
-        ti->tm[TDFX_TMU0] = AllocTexMem(fxMesa, TDFX_TMU0, texmemsize);
-        if (ti->tm[TDFX_TMU0])
-           fxMesa->stats.memTexUpload += texmemsize;
-
-        texmemsize = FX_grTexTextureMemRequired_NoLock(GR_MIPMAPLEVELMASK_BOTH,
-                                                       &(ti->info));
-        ti->tm[TDFX_TMU1] = AllocTexMem(fxMesa, TDFX_TMU1, texmemsize);
-        abort();
-    ti->isInTM = GL_TRUE;
-        DownloadTexture(fxMesa, tObj);
-        break;
-    default:
-        gl_problem(NULL, "error in tdfxTMMoveInTM() -> bad tmu (%d)");
-        return;
-    }
-
-
-    fxMesa->stats.texUpload++;
-
-    ti->isInTM = GL_TRUE;
-
-    /*
-    VerifyFreeList(fxMesa, 0);
-    VerifyFreeList(fxMesa, 1);
-    */
-}
 
 void
 tdfxTMReloadMipMapLevel(GLcontext *ctx, struct gl_texture_object *tObj,
@@ -837,14 +737,9 @@ tdfxTMReloadMipMapLevel(GLcontext *ctx, struct gl_texture_object *tObj,
     GrLOD_t glideLod;
     FxU32 tmu;
 
-    if (!ti->validated) {
-        gl_problem(ctx, "error in tdfxTMReloadMipMapLevel(): not validated\n");
-        return;
-    }
-
     tmu = ti->whichTMU;
     glideLod =  ti->info.largeLodLog2 - level + tObj->BaseLevel;
-    tdfxTMMoveInTM(fxMesa, tObj, tmu);
+    ASSERT(ti->isInTM);
 
     switch (tmu) {
     case TDFX_TMU0:
@@ -901,6 +796,75 @@ tdfxTMReloadMipMapLevel(GLcontext *ctx, struct gl_texture_object *tObj,
         gl_problem(ctx, "error in tdfxTMReloadMipMapLevel(): wrong tmu");
         break;
     }
+}
+
+
+/*
+ * Allocate space for the given texture in texture memory then
+ * download (copy) it into that space.
+ */
+void
+tdfxTMMoveInTM_NoLock( tdfxContextPtr fxMesa, struct gl_texture_object *tObj,
+                       FxU32 targetTMU )
+{
+    tdfxTexInfo *ti = TDFX_TEXTURE_DATA(tObj);
+    FxU32 texmemsize;
+
+    fxMesa->stats.reqTexUpload++;
+
+    if (ti->isInTM) {
+        if (ti->whichTMU == targetTMU)
+            return;
+        if (targetTMU == TDFX_TMU_SPLIT || ti->whichTMU == TDFX_TMU_SPLIT) {
+            tdfxTMMoveOutTM_NoLock(fxMesa, tObj);
+        }
+        else {
+            if (ti->whichTMU == TDFX_TMU_BOTH)
+                return;
+            targetTMU = TDFX_TMU_BOTH;
+        }
+    }
+
+    ti->whichTMU = targetTMU;
+
+    switch (targetTMU) {
+    case TDFX_TMU0:
+    case TDFX_TMU1:
+        texmemsize = FX_grTexTextureMemRequired_NoLock(GR_MIPMAPLEVELMASK_BOTH,
+                                                       &(ti->info));
+        ti->tm[targetTMU] = AllocTexMem(fxMesa, targetTMU, texmemsize);
+        break;
+    case TDFX_TMU_SPLIT:
+        texmemsize = FX_grTexTextureMemRequired_NoLock(GR_MIPMAPLEVELMASK_ODD,
+                                                       &(ti->info));
+        ti->tm[TDFX_TMU0] = AllocTexMem(fxMesa, TDFX_TMU0, texmemsize);
+        if (ti->tm[TDFX_TMU0])
+           fxMesa->stats.memTexUpload += texmemsize;
+
+        texmemsize = FX_grTexTextureMemRequired_NoLock(GR_MIPMAPLEVELMASK_EVEN,
+                                                       &(ti->info));
+        ti->tm[TDFX_TMU1] = AllocTexMem(fxMesa, TDFX_TMU1, texmemsize);
+        break;
+    case TDFX_TMU_BOTH:
+        texmemsize = FX_grTexTextureMemRequired_NoLock(GR_MIPMAPLEVELMASK_BOTH,
+                                                       &(ti->info));
+        ti->tm[TDFX_TMU0] = AllocTexMem(fxMesa, TDFX_TMU0, texmemsize);
+        if (ti->tm[TDFX_TMU0])
+           fxMesa->stats.memTexUpload += texmemsize;
+
+        texmemsize = FX_grTexTextureMemRequired_NoLock(GR_MIPMAPLEVELMASK_BOTH,
+                                                       &(ti->info));
+        ti->tm[TDFX_TMU1] = AllocTexMem(fxMesa, TDFX_TMU1, texmemsize);
+        break;
+    default:
+        gl_problem(NULL, "error in tdfxTMMoveInTM() -> bad tmu (%d)");
+        return;
+    }
+
+    ti->reloadImages = GL_TRUE;
+    ti->isInTM = GL_TRUE;
+
+    fxMesa->stats.texUpload++;
 }
 
 
@@ -997,7 +961,7 @@ void tdfxTMRestoreTextures_NoLock( tdfxContextPtr fxMesa )
       if ( ti && ti->isInTM ) {
 	 for ( i = 0 ; i < MAX_TEXTURE_UNITS ; i++ ) {
 	    if ( ctx->Texture.Unit[i].Current == tObj ) {
-	       DownloadTexture( fxMesa, tObj );
+	       tdfxTMDownloadTexture( fxMesa, tObj );
 	       break;
 	    }
 	 }

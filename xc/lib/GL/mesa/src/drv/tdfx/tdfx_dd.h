@@ -15,7 +15,6 @@
 
 #include "context.h"
 
-extern void tdfxDDInitExtensions( GLcontext *ctx );
 extern void tdfxDDInitDriverFuncs( GLcontext *ctx );
 
 #endif

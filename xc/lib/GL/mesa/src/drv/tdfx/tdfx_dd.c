@@ -5,6 +5,7 @@
  *
  * Hacked by:
  *   Gareth Hughes <gareth@valinux.com>
+ *   Brian Paul <brianp@valinux.com>
  *
  */
 
@@ -15,11 +16,10 @@
 #include "tdfx_pixels.h"
 
 #include "enums.h"
-#include "extensions.h"
 #include "pb.h"
 
 
-#define TDFX_DATE	"20001030"
+#define TDFX_DATE	"20001124"
 
 
 /* These are used in calls to FX_grColorMaskv() */
@@ -46,11 +46,17 @@ static const GLubyte *tdfxDDGetString( GLcontext *ctx, GLenum name )
 
       if ( strcmp( hardware, "Voodoo3 (tm)" ) == 0 ) {
 	 strcpy( hardware, "Voodoo3" );
-      } else if ( strcmp( hardware, "Voodoo Banshee (tm)" ) == 0 ) {
+      }
+      else if ( strcmp( hardware, "Voodoo Banshee (tm)" ) == 0 ) {
 	 strcpy( hardware, "VoodooBanshee" );
-      } else if ( strcmp( hardware, "Voodoo4 (tm)" ) == 0 ) {
+      }
+      else if (TDFX_IS_VOODOO4(fxMesa)) {
 	 strcpy( hardware, "Voodoo4" );
-      } else {
+      }
+      else if (TDFX_IS_VOODOO5(fxMesa)) {
+	 strcpy( hardware, "Voodoo5" );
+      }
+      else {
 	 /* unexpected result: replace spaces with hyphens */
 	 int i;
 	 for ( i = 0 ; hardware[i] ; i++ ) {
@@ -178,66 +184,6 @@ static GLboolean tdfxDDGetIntegerv( GLcontext *ctx, GLenum pname,
 }
 
 
-
-#if 0
-/* Example extension function */
-static void
-fxFooBarEXT(GLint i)
-{
-   printf("You called glFooBarEXT(%d)\n", i);
-}
-#endif
-
-
-/*
- * Enable/Disable the extensions for this context.
- */
-void tdfxDDInitExtensions( GLcontext *ctx )
-{
-   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-
-   gl_extensions_disable( ctx, "GL_EXT_blend_logic_op" );
-   gl_extensions_disable( ctx, "GL_EXT_blend_minmax" );
-   gl_extensions_disable( ctx, "GL_EXT_blend_subtract" );
-   gl_extensions_disable( ctx, "GL_EXT_blend_color" );
-   gl_extensions_disable( ctx, "GL_EXT_blend_func_separate" );
-   gl_extensions_disable( ctx, "GL_INGR_blend_func_separate" );
-   gl_extensions_enable( ctx, "GL_HP_occlusion_test" );
-
-   /* Can't do this in hardware:
-    */
-   gl_extensions_disable( ctx, "GL_EXT_point_parameters" );
-
-   if ( !fxMesa->haveTwoTMUs ) {
-      gl_extensions_disable( ctx, "GL_EXT_texture_env_add" );
-      gl_extensions_disable( ctx, "GL_ARB_multitexture" );
-   }
-
-   if ( TDFX_IS_VOODOO5( fxMesa ) ) {
-      gl_extensions_enable( ctx, "GL_ARB_texture_compression" );
-      gl_extensions_enable( ctx, "GL_EXT_texture_env_combine" );
-      gl_extensions_enable( ctx, "GL_3DFX_texture_compression_FXT1" );
-   }
-
-   /* Example of hooking in an extension function.
-    * For DRI-based drivers, also see __driRegisterExtensions in the
-    * tdfx_xmesa.c file.
-    */
-#if 0
-   {
-      void **dispatchTable = (void **) ctx->Exec;
-      const int _gloffset_FooBarEXT = 555; /* just an example number! */
-      const int tabSize = _glapi_get_dispatch_table_size();
-      assert(_gloffset_FooBarEXT < tabSize);
-      dispatchTable[_gloffset_FooBarEXT] = (void *) tdfxFooBarEXT;
-      /* XXX You would also need to hook into the display list dispatch
-       * table.  Really, the implementation of extensions might as well
-       * be in the core of Mesa since core Mesa and the device driver
-       * is one big shared lib.
-       */
-   }
-#endif
-}
 
 #define VISUAL_EQUALS_RGBA(vis, r, g, b, a)        \
    ((vis->RedBits == r) &&                         \

@@ -4,6 +4,8 @@
 
 extern void tdfxUpdateTextureState( GLcontext *ctx );
 
+extern void tdfxUpdateTextureBinding( GLcontext *ctx );
+
 
 #endif
 
