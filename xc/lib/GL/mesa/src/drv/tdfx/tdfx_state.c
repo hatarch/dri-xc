@@ -578,6 +578,30 @@ static void tdfxDDFrontFace( GLcontext *ctx, GLenum mode )
 
 
 /* =============================================================
+ * Line drawing.
+ */
+
+static void tdfxUpdateLine( GLcontext *ctx )
+{
+   tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
+   FLUSH_BATCH( fxMesa );
+   if (fxMesa->glCtx->Line.SmoothFlag && fxMesa->glCtx->Line.Width != 1.0)
+      fxMesa->Fallback |= TDFX_FALLBACK_WIDE_AA_LINE;
+   else
+      fxMesa->Fallback &= ~TDFX_FALLBACK_WIDE_AA_LINE;
+   fxMesa->dirty |= TDFX_UPLOAD_LINE;
+}
+
+
+static void tdfxDDLineWidth( GLcontext *ctx, GLfloat width )
+{
+   tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
+   FLUSH_BATCH( fxMesa );
+   fxMesa->new_state |= TDFX_NEW_LINE;
+}
+
+
+/* =============================================================
  * Color Attributes
  */
 
@@ -752,6 +776,11 @@ static void tdfxDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       } else {
          fxMesa->Fallback &= ~TDFX_FALLBACK_LOGICOP;
       }
+      break;
+
+   case GL_LINE_SMOOTH:
+      FLUSH_BATCH( fxMesa );
+      fxMesa->new_state |= TDFX_NEW_LINE;
       break;
 
    case GL_SCISSOR_TEST:
@@ -932,6 +961,9 @@ void tdfxDDUpdateHwState( GLcontext *ctx )
       if ( new_state & TDFX_NEW_CULL )
 	 tdfxUpdateCull( ctx );
 
+      if ( new_state & TDFX_NEW_LINE )
+         tdfxUpdateLine( ctx );
+
       if ( new_state & TDFX_NEW_VIEWPORT )
 	 tdfxUpdateViewport( ctx );
 
@@ -1021,9 +1053,9 @@ static void tdfxDDUpdateState( GLcontext *ctx )
       fprintf( stderr, "%s()\n", __FUNCTION__ );
    }
 
-   /* Have to do this here to detect texture fallbacks in time:
+   /* Have to do this here to detect texture, line fallbacks in time:
     */
-   if ( fxMesa->new_state & TDFX_NEW_TEXTURE )
+   if ( fxMesa->new_state & (TDFX_NEW_TEXTURE | TDFX_NEW_LINE) )
       tdfxDDUpdateHwState( ctx );
 
    if ( ctx->NewState & INTERESTED ) {
@@ -1243,7 +1275,7 @@ void tdfxDDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.Lightfv			= NULL;
    ctx->Driver.LightModelfv		= tdfxDDLightModelfv;
    ctx->Driver.LineStipple		= NULL;
-   ctx->Driver.LineWidth		= NULL;
+   ctx->Driver.LineWidth		= tdfxDDLineWidth;
 #if 0
    ctx->Driver.LogicOpcode		= tdfxDDLogicOpCode;
    ctx->Driver.PolygonMode		= NULL;

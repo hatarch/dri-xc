@@ -127,12 +127,9 @@ void tdfxDDTriangleFuncsInit( void )
 }
 
 
-/* FIXME: Only enable software fallback for stencil in 16 bpp mode after
- * we have hardware stencil support.
- */
 #define ALL_FALLBACK	(DD_SELECT | DD_FEEDBACK)
 #define POINT_FALLBACK	(ALL_FALLBACK | DD_POINT_SMOOTH | DD_POINT_ATTEN)
-#define LINE_FALLBACK	(ALL_FALLBACK | DD_LINE_SMOOTH | DD_LINE_STIPPLE)
+#define LINE_FALLBACK	(ALL_FALLBACK | DD_LINE_STIPPLE)
 #define TRI_FALLBACK	(ALL_FALLBACK | DD_TRI_SMOOTH | DD_TRI_STIPPLE | DD_TRI_UNFILLED)
 #define ANY_FALLBACK	(POINT_FALLBACK | LINE_FALLBACK | TRI_FALLBACK)
 

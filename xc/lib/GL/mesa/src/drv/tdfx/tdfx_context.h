@@ -89,6 +89,8 @@
 #define TDFX_NEW_GLIDE		0x0100
 #define TDFX_NEW_TEXTURE	0x0200
 #define TDFX_NEW_CONTEXT	0x0400
+#define TDFX_NEW_LINE		0x0800
+
 
 /* Flags for fxMesa->dirty
  */
@@ -119,6 +121,7 @@
 #define TDFX_UPLOAD_TEXTURE_PALETTE	0x00400000
 
 #define TDFX_UPLOAD_STENCIL		0x00800000
+#define TDFX_UPLOAD_LINE		0x01000000
 
 
 /* Flags for software fallback cases
@@ -130,6 +133,8 @@
 #define TDFX_FALLBACK_RENDER_MODE	0x0010
 #define TDFX_FALLBACK_MULTIDRAW		0x0020
 #define TDFX_FALLBACK_LOGICOP		0x0040
+#define TDFX_FALLBACK_WIDE_AA_LINE	0x0080
+
 
 /* Different Glide vertex layouts
  */

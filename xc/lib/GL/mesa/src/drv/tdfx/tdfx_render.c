@@ -650,6 +650,14 @@ void tdfxEmitHwStateLocked( tdfxContextPtr fxMesa )
       fxMesa->dirty &= ~TDFX_UPLOAD_CONSTANT_COLOR;
    }
 
+   if ( fxMesa->dirty & TDFX_UPLOAD_LINE ) {
+      if (fxMesa->glCtx->Line.SmoothFlag && fxMesa->glCtx->Line.Width == 1.0)
+         grEnable(GR_AA_ORDERED);
+      else
+         grDisable(GR_AA_ORDERED);
+      fxMesa->dirty &= ~TDFX_UPLOAD_LINE;
+   }
+
    if ( fxMesa->dirty & TDFX_UPLOAD_STENCIL ) {
       if (fxMesa->glCtx->Stencil.Enabled) {
          grEnable(GR_STENCIL_MODE_EXT);
