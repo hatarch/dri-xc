@@ -735,7 +735,7 @@ static void RADEONSetupForScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
 
     RADEONWaitForFifo(pScrn, 4);
     OUTREG(RADEON_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
-				       | RADEON_GMC_BRUSH_1X8_COLOR
+				       | RADEON_GMC_BRUSH_NONE
 				       | (bg == -1
 					  ? RADEON_GMC_SRC_DATATYPE_MONO_FG_LA
 					  : RADEON_GMC_SRC_DATATYPE_MONO_FG_BG)
