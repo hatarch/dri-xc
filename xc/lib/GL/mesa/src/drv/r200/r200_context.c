@@ -512,8 +512,10 @@ void r200DestroyContext( __DRIcontextPrivate *driContextPriv )
 
       r200ReleaseArrays( rmesa->glCtx, ~0 );
 
-      if (rmesa->dma.current.buf)
+      if (rmesa->dma.current.buf) {
 	 r200ReleaseDmaRegion( rmesa, &rmesa->dma.current, __FUNCTION__ );
+	 r200FlushCmdBuf( rmesa, __FUNCTION__ );
+      }
 
       if (!rmesa->TclFallback & R200_TCL_FALLBACK_TCL_DISABLE)
 	 if (!getenv("R200_NO_VTXFMT"))

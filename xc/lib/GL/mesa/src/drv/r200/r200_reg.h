@@ -445,6 +445,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R200_SE_VF_MIN_VTX_INDX           0x2110
 /* gap */
 #define R200_SE_VAP_CNTL_STATUS           0x2140
+#define     R200_VC_NO_SWAP                  (0 << 0)
+#define     R200_VC_16BIT_SWAP               (1 << 0)
+#define     R200_VC_32BIT_SWAP               (2 << 0)
 /* gap */
 #define R200_SE_VTX_STATE_CNTL                     0x2180
 #define     R200_VSC_COLOR_0_ASSEMBLY_CNTL_SHIFT    0x00000000

@@ -88,9 +88,13 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
    }
 
    /* Check that the DRM driver version is compatible */
-   if ( sPriv->drmMajor != 1 ) {
-      __driUtilMessage( "Radeon DRI driver expected DRM driver version 1.x.x "
-			"but got version %d.%d.%d", 
+   /* KW:  Check minor number here too -- compatibility mode is broken
+    * atm. 
+    */
+   if ( sPriv->drmMajor != 1 ||
+	sPriv->drmMinor < 3) {
+      __driUtilMessage( "Radeon DRI driver expected DRM driver version 1.3.x "
+			"or newer but got version %d.%d.%d", 
 			sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch );
       return NULL;
    }
@@ -129,6 +133,7 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
       ret = drmCommandWriteRead( sPriv->fd, DRM_RADEON_GETPARAM,
 				 &gp, sizeof(gp));
       if (ret) {
+	 FREE( radeonScreen );
 	 fprintf(stderr, "drmRadeonGetParam (RADEON_PARAM_AGP_BUFFER_OFFSET): %d\n", ret);
 	 return NULL;
       }
@@ -140,6 +145,7 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
 	 ret = drmCommandWriteRead( sPriv->fd, DRM_RADEON_GETPARAM,
 				    &gp, sizeof(gp));
 	 if (ret) {
+	    FREE( radeonScreen );
 	    fprintf(stderr, "drmRadeonGetParam (RADEON_PARAM_IRQ_NR): %d\n", ret);
 	    return NULL;
 	 }

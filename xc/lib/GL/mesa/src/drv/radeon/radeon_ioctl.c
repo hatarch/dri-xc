@@ -81,6 +81,25 @@ static void radeon_emit_state_list( radeonContextPtr rmesa,
    struct radeon_state_atom *state, *tmp;
    char *dest;
 
+   /* From Felix Kuhling: similar to some other lockups, glaxium will
+    * lock with what we believe to be a normal command stream, but
+    * sprinkling some magic waits arounds allows it to run
+    * uninterrupted.  This has a slight effect on q3 framerates, but
+    * it might now be possible to remove the zbs hack, below.
+    *
+    * Felix reports that this can be narrowed down to just
+    * tcl,tex0,tex1 state, but that's pretty much every statechange,
+    * so let's just put the wait in always (unless Felix wants to
+    * narrow it down further...)
+    */
+   if (1) {
+      drmRadeonCmdHeader *cmd;
+      cmd = (drmRadeonCmdHeader *)radeonAllocCmdBuf( rmesa, sizeof(*cmd), 
+						     __FUNCTION__ );
+      cmd->wait.cmd_type = RADEON_CMD_WAIT;
+      cmd->wait.flags = RADEON_WAIT_3D;
+   }
+
    foreach_s( state, tmp, list ) {
       if (state->check( rmesa->glCtx )) {
 	 dest = radeonAllocCmdBuf( rmesa, state->cmd_size * 4, __FUNCTION__);
@@ -1040,12 +1059,12 @@ void radeonWaitForVBlank( radeonContextPtr rmesa )
 
     if ( getenv("LIBGL_SYNC_REFRESH") ) {
 	/* Wait for until the next vertical blank */
-	vbl.type = DRM_VBLANK_RELATIVE;
-	vbl.sequence = 1;
+	vbl.request.type = DRM_VBLANK_RELATIVE;
+	vbl.request.sequence = 1;
     } else if ( getenv("LIBGL_THROTTLE_REFRESH") ) {
 	/* Wait for at least one vertical blank since the last call */
-	vbl.type = DRM_VBLANK_ABSOLUTE;
-	vbl.sequence = rmesa->vbl_seq + 1;
+	vbl.request.type = DRM_VBLANK_ABSOLUTE;
+	vbl.request.sequence = rmesa->vbl_seq + 1;
     } else {
 	return;
     }
@@ -1060,7 +1079,7 @@ void radeonWaitForVBlank( radeonContextPtr rmesa )
     } else if (RADEON_DEBUG & DEBUG_IOCTL)
 	fprintf(stderr, "%s: drmWaitVBlank returned %d\n", __FUNCTION__, ret);
 
-    rmesa->vbl_seq = vbl.sequence;
+    rmesa->vbl_seq = vbl.reply.sequence;
 
     LOCK_HARDWARE( rmesa );
 }

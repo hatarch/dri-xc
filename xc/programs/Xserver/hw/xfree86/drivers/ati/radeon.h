@@ -427,6 +427,7 @@ typedef struct {
 
     CARD32            pciCommand;
 
+    Bool              CPRuns;           /* CP is running */
     Bool              CPInUse;          /* CP has been used by X server */
     Bool              CPStarted;        /* CP has started */
     int               CPMode;           /* CP mode that server/clients use */
@@ -509,7 +510,6 @@ typedef struct {
     CARD32            aux_sc_cntl;
 
     int               irq;
-    CARD32            gen_int_cntl;
 
 #ifdef PER_CONTEXT_SAREA
     int               perctx_sarea_size;
@@ -596,6 +596,7 @@ do {									\
     }									\
     info->CPStarted = FALSE;                                            \
     RADEONEngineRestore(pScrn);						\
+    info->CPRuns = FALSE;						\
 } while (0)
 
 #define RADEONCP_RESET(pScrn, info)					\
