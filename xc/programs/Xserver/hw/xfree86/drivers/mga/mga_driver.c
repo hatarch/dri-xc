@@ -2975,7 +2975,8 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 		   "Static buffer allocation failed, not initializing the DRI\n" );
        xf86DrvMsg( pScrn->scrnIndex, X_ERROR,
 		   "Need at least %d kB video memory at this resolution, bit depth\n",
-		   (3 * width * height * (pScrn->bitsPerPixel >> 3)) / 1024 );
+		   (3 * displayWidth * height *
+		    (pScrn->bitsPerPixel >> 3)) / 1024 );
        pMga->directRenderingEnabled = FALSE;
     }
     else {
