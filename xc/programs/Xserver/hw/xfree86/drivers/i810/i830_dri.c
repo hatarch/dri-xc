@@ -695,6 +695,7 @@ I830DRIDoMappings(ScreenPtr pScreen)
 
    /* Okay now initialize the dma engine */
    if (!pI830DRI->irq) {
+      int err;
       pI830DRI->irq = drmGetInterruptFromBusID(pI830->drmSubFD,
 					       ((pciConfigPtr) pI830->
 						PciInfo->thisCard)->busnum,
@@ -702,15 +703,19 @@ I830DRIDoMappings(ScreenPtr pScreen)
 						PciInfo->thisCard)->devnum,
 					       ((pciConfigPtr) pI830->
 						PciInfo->thisCard)->funcnum);
-#if 1
-      if ((drmCtlInstHandler(pI830->drmSubFD, pI830DRI->irq)) != 0) {
+
+      err = drmCtlInstHandler(pI830->drmSubFD, pI830DRI->irq);
+      if (err != 0) {
 	 xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		    "[drm] failure adding irq handler, there is a device already using that irq\n"
-		    "[drm] Consider rearranging your PCI cards\n");
-	 DRICloseScreen(pScreen);
-	 return FALSE;
+		    "[drm] failure adding irq handler\n", err);
+	 xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+		    "[drm] falling back to irq-free operation\n");
+	 pI830DRI->irq = 0;
       }
-#endif
+      else
+	 xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+		    "[drm] dma control initialized, using IRQ %d\n",
+		    pI830DRI->irq);
    }
 
     /* Start up the simple memory manager for agp space */
@@ -739,8 +744,6 @@ I830DRIDoMappings(ScreenPtr pScreen)
    }
 
 
-   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-	      "[drm] dma control initialized, using IRQ %d\n", pI830DRI->irq);
 
    pI830DRI = (I830DRIPtr) pI830->pDRIInfo->devPrivate;
    pI830DRI->deviceID = pI830->PciInfo->chipType;
