@@ -909,26 +909,43 @@ static GLboolean radeonDDIsTextureResident( GLcontext *ctx,
    return ( t && t->memBlock );
 }
 
-
-
-void radeonDDInitTextureFuncs( GLcontext *ctx )
+static void radeonDDInitTextureObjects( GLcontext *ctx )
 {
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   struct gl_texture_object *texObj;
    GLuint tmp = ctx->Texture.CurrentUnit;
 
    ctx->Texture.CurrentUnit = 0;
-   radeonDDBindTexture( ctx, GL_TEXTURE_2D, ctx->Texture.Unit[0].CurrentD[2] );
-   radeonDDBindTexture( ctx, GL_TEXTURE_1D, ctx->Texture.Unit[0].CurrentD[1] );
-   ctx->Texture.CurrentUnit = 1;
-   radeonDDBindTexture( ctx, GL_TEXTURE_2D, ctx->Texture.Unit[1].CurrentD[2] );
-   radeonDDBindTexture( ctx, GL_TEXTURE_1D, ctx->Texture.Unit[1].CurrentD[1] );
-   ctx->Texture.CurrentUnit = tmp;
 
+   texObj = ctx->Texture.Unit[0].CurrentD[1];
+   radeonDDBindTexture( ctx, GL_TEXTURE_1D, texObj );
+   move_to_tail( &rmesa->SwappedOut, (radeonTexObjPtr)texObj->DriverData );
+
+   texObj = ctx->Texture.Unit[0].CurrentD[2];
+   radeonDDBindTexture( ctx, GL_TEXTURE_2D, texObj );
+   move_to_tail( &rmesa->SwappedOut, (radeonTexObjPtr)texObj->DriverData );
+
+   ctx->Texture.CurrentUnit = 1;
+
+   texObj = ctx->Texture.Unit[1].CurrentD[1];
+   radeonDDBindTexture( ctx, GL_TEXTURE_1D, texObj );
+   move_to_tail( &rmesa->SwappedOut, (radeonTexObjPtr)texObj->DriverData );
+
+   texObj = ctx->Texture.Unit[1].CurrentD[2];
+   radeonDDBindTexture( ctx, GL_TEXTURE_2D, texObj );
+   move_to_tail( &rmesa->SwappedOut, (radeonTexObjPtr)texObj->DriverData );
+
+   ctx->Texture.CurrentUnit = tmp;
+}
+
+void radeonDDInitTextureFuncs( GLcontext *ctx )
+{
    ctx->Driver.TexImage1D		= radeonDDTexImage1D;
    ctx->Driver.TexImage2D		= radeonDDTexImage2D;
-   ctx->Driver.TexImage3D		= NULL /*radeonDDTexImage3D*/;
+   ctx->Driver.TexImage3D		= NULL; (void) radeonDDTexImage3D;
    ctx->Driver.TexSubImage1D		= radeonDDTexSubImage1D;
    ctx->Driver.TexSubImage2D		= radeonDDTexSubImage2D;
-   ctx->Driver.TexSubImage3D		= NULL /*radeonDDTexSubImage3D*/;
+   ctx->Driver.TexSubImage3D		= NULL; (void) radeonDDTexSubImage3D;
    ctx->Driver.GetTexImage		= radeonDDGetTexImage;
    ctx->Driver.TexEnv			= radeonDDTexEnv;
    ctx->Driver.TexParameter		= radeonDDTexParameter;
@@ -938,4 +955,6 @@ void radeonDDInitTextureFuncs( GLcontext *ctx )
    ctx->Driver.PrioritizeTexture	= NULL;
    ctx->Driver.ActiveTexture		= NULL;
    ctx->Driver.UpdateTexturePalette	= NULL;
+
+   radeonDDInitTextureObjects( ctx );
 }
