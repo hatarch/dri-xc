@@ -319,16 +319,6 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
    }
 
 
-   /* Don't we already have this as the framebuffer map?
-   if (drmAddMap(pI810->drmSubFD, (drmHandle)pI810DRI->agpBase,
-		 pI810DRI->agpSize, DRM_AGP, DRM_WRITE_COMBINING, 
-		 &pI810DRI->agp) < 0) {
-      ErrorF("drmAddMap(agp space) failed\n");
-      DRICloseScreen(pScreen);
-      return FALSE;
-   }
-    */
-
 
    /* Now allocate and bind the agp space.  This memory will include the
     * regular framebuffer as well as back and texture memory.
@@ -507,6 +497,8 @@ I810DRIFinishScreenInit(ScreenPtr pScreen)
   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
   I810Ptr pI810 = I810PTR(pScrn);
   I810DRIPtr pI810DRI;
+  I810SAREAPriv *sPriv = (I810SAREAPriv*)DRIGetSAREAPrivate(pScreen);
+  int i, j, sz;
 
   pI810->pDRIInfo->driverSwapMethod = DRI_HIDE_X_CONTEXT;
   /* pI810->pDRIInfo->driverSwapMethod = DRI_SERVER_SWAP; */
@@ -523,7 +515,6 @@ I810DRIFinishScreenInit(ScreenPtr pScreen)
 
   pI810DRI->bitsPerPixel = pScrn->bitsPerPixel;
 
-
   pI810DRI->textureOffset=pI810->TexMem.Start;
   pI810DRI->textureSize=pI810->TexMem.Size;
 
@@ -535,6 +526,43 @@ I810DRIFinishScreenInit(ScreenPtr pScreen)
 
   pI810DRI->auxPitch = pI810->auxPitch;
   pI810DRI->auxPitchBits = pI810->auxPitchBits;
+
+  for (i = 18 /* I810_LOG_MIN_TEX_REGION_SIZE */ ; 
+       (1<<i) * I810_NR_TEX_REGIONS < pI810DRI->textureSize ; 
+       i++)
+     ;
+
+  pI810DRI->logTextureGranularity = i;
+
+  memset( sPriv, 0, sizeof(sPriv) );
+  sz = 1 << pI810DRI->logTextureGranularity;
+
+  /* Initialize the global circular LRU list.  The last element in the
+   * array (I810_NR_TEX_REGIONS) is the sentinal.  Keeping it out of
+   * the array allows it to be addressed rationally when looking up
+   * objects at a particular location in texture memory.
+   */
+  for (i = 0 ; (i+1) * sz < pI810DRI->textureSize ; i++) {
+     sPriv->texList[i].prev = i-1;
+     sPriv->texList[i].next = i+1;
+  }
+
+  pI810DRI->textureSize = sz * i; /* truncate */
+  i--;
+  sPriv->texList[0].prev = I810_NR_TEX_REGIONS;
+  sPriv->texList[i].prev = i-1;
+  sPriv->texList[i].next = I810_NR_TEX_REGIONS;
+  sPriv->texList[I810_NR_TEX_REGIONS].prev = i;
+  sPriv->texList[I810_NR_TEX_REGIONS].next = 0;
+  sPriv->texAge = 1;
+
+  for (i = 0, j = I810_NR_TEX_REGIONS ; i < I810_NR_TEX_REGIONS ; i++) {
+     fprintf(stderr, "list[%d] next %d prev %d\n",
+	     j, sPriv->texList[j].next, sPriv->texList[j].prev);
+     j = sPriv->texList[j].next;
+     if (j == I810_NR_TEX_REGIONS) break;
+  }
+
 
   return DRIFinishScreenInit(pScreen);
 }
