@@ -592,6 +592,7 @@ static void tdfx_render_vb_points( GLcontext *ctx,
 				      GLuint count,
 				      GLuint flags )
 {
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint shift = fxMesa->vertex_stride_shift;
    char *fxVB = fxMesa->verts + (start << shift);
@@ -609,8 +610,8 @@ static void tdfx_render_vb_points( GLcontext *ctx,
 
    do {
       grDrawVertexArrayContiguous( GR_POINTS, count-start, fxVB, stride);
-   } while (ctx->Driver.MultipassFunc &&
-	    ctx->Driver.MultipassFunc( ctx, ++pass ));
+   } while (tnl->Driver.MultipassFunc &&
+	    tnl->Driver.MultipassFunc( ctx, ++pass ));
 
    /* restore point coords */
    for (i = start, tmp = fxVB; i < count; i++, tmp += stride) {
@@ -624,6 +625,7 @@ static void tdfx_render_vb_line_strip( GLcontext *ctx,
 				      GLuint count,
 				      GLuint flags )
 {
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint shift = fxMesa->vertex_stride_shift;
    char *fxVB = fxMesa->verts + (start << shift);
@@ -642,8 +644,8 @@ static void tdfx_render_vb_line_strip( GLcontext *ctx,
 
    do {
       grDrawVertexArrayContiguous( GR_LINE_STRIP, count-start, fxVB, 1<<shift);
-   } while (ctx->Driver.MultipassFunc &&
-	    ctx->Driver.MultipassFunc( ctx, ++pass ));
+   } while (tnl->Driver.MultipassFunc &&
+	    tnl->Driver.MultipassFunc( ctx, ++pass ));
 
    /* restore line coords */
    for (i = start, tmp = fxVB; i < count; i++, tmp += stride) {
@@ -657,6 +659,7 @@ static void tdfx_render_vb_line_loop( GLcontext *ctx,
 				      GLuint count,
 				      GLuint flags )
 {
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint shift = fxMesa->vertex_stride_shift;
    char *fxVB = fxMesa->verts + (start << shift);
@@ -685,8 +688,8 @@ static void tdfx_render_vb_line_loop( GLcontext *ctx,
 	 grDrawLine( fxMesa->verts + ((count - 1)<<shift), 
 		     fxMesa->verts + (start<<shift) );
 
-   } while (ctx->Driver.MultipassFunc &&
-	    ctx->Driver.MultipassFunc( ctx, ++pass ));
+   } while (tnl->Driver.MultipassFunc &&
+	    tnl->Driver.MultipassFunc( ctx, ++pass ));
 
 
    /* restore line coords */
@@ -701,6 +704,7 @@ static void tdfx_render_vb_lines( GLcontext *ctx,
 				      GLuint count,
 				      GLuint flags )
 {
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint shift = fxMesa->vertex_stride_shift;
    char *fxVB = fxMesa->verts + (start << shift);
@@ -718,8 +722,8 @@ static void tdfx_render_vb_lines( GLcontext *ctx,
 
    do {
       grDrawVertexArrayContiguous( GR_LINES, count-start, fxVB, 1<<shift);
-   } while (ctx->Driver.MultipassFunc &&
-	    ctx->Driver.MultipassFunc( ctx, ++pass ));
+   } while (tnl->Driver.MultipassFunc &&
+	    tnl->Driver.MultipassFunc( ctx, ++pass ));
 
    /* restore line coords */
    for (i = start, tmp = fxVB; i < count; i++, tmp += stride) {
@@ -733,6 +737,7 @@ static void tdfx_render_vb_triangles( GLcontext *ctx,
 				      GLuint count,
 				      GLuint flags )
 {
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint shift = fxMesa->vertex_stride_shift;
    char *fxVB = fxMesa->verts + (start << shift);
@@ -740,8 +745,8 @@ static void tdfx_render_vb_triangles( GLcontext *ctx,
 
    do {
       grDrawVertexArrayContiguous( GR_TRIANGLES, count-start, fxVB, 1<<shift);
-   } while (ctx->Driver.MultipassFunc &&
-	    ctx->Driver.MultipassFunc( ctx, ++pass ));
+   } while (tnl->Driver.MultipassFunc &&
+	    tnl->Driver.MultipassFunc( ctx, ++pass ));
 
    (void) flags;
 }
@@ -752,6 +757,7 @@ static void tdfx_render_vb_tri_strip( GLcontext *ctx,
 				      GLuint count,
 				      GLuint flags )
 {
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint shift = fxMesa->vertex_stride_shift;
    char *fxVB = fxMesa->verts + (start << shift);
@@ -768,8 +774,8 @@ static void tdfx_render_vb_tri_strip( GLcontext *ctx,
 
    do {
       grDrawVertexArrayContiguous( mode, count-start, fxVB, 1<<shift);
-   } while (ctx->Driver.MultipassFunc &&
-	    ctx->Driver.MultipassFunc( ctx, ++pass ));
+   } while (tnl->Driver.MultipassFunc &&
+	    tnl->Driver.MultipassFunc( ctx, ++pass ));
 
    (void) flags;
 }
@@ -780,6 +786,7 @@ static void tdfx_render_vb_tri_fan( GLcontext *ctx,
 				    GLuint count,
 				    GLuint flags )
 {
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint shift = fxMesa->vertex_stride_shift;
    char *fxVB = fxMesa->verts + (start << shift);
@@ -788,8 +795,8 @@ static void tdfx_render_vb_tri_fan( GLcontext *ctx,
    do {
       grDrawVertexArrayContiguous( GR_TRIANGLE_FAN, count-start, fxVB,
 				   1<<shift );
-   } while (ctx->Driver.MultipassFunc &&
-	    ctx->Driver.MultipassFunc( ctx, ++pass ));
+   } while (tnl->Driver.MultipassFunc &&
+	    tnl->Driver.MultipassFunc( ctx, ++pass ));
 
    (void) flags;
 }
@@ -799,6 +806,7 @@ static void tdfx_render_vb_quads( GLcontext *ctx,
 				       GLuint count,
 				       GLuint flags )
 {
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint shift = fxMesa->vertex_stride_shift;
    char *fxVB = fxMesa->verts;
@@ -813,8 +821,8 @@ static void tdfx_render_vb_quads( GLcontext *ctx,
 	 grDrawTriangle( VERT(i+3), VERT(i+1), VERT(i+3) );
 #undef VERT
       }
-   } while (ctx->Driver.MultipassFunc &&
-	    ctx->Driver.MultipassFunc( ctx, ++pass ));
+   } while (tnl->Driver.MultipassFunc &&
+	    tnl->Driver.MultipassFunc( ctx, ++pass ));
 
 }
 
@@ -823,6 +831,7 @@ static void tdfx_render_vb_quad_strip( GLcontext *ctx,
 				       GLuint count,
 				       GLuint flags )
 {
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint shift = fxMesa->vertex_stride_shift;
    char *fxVB = fxMesa->verts + (start << shift);
@@ -833,8 +842,8 @@ static void tdfx_render_vb_quad_strip( GLcontext *ctx,
    do {
       grDrawVertexArrayContiguous( GR_TRIANGLE_STRIP, count-start, fxVB,
 				   1<<shift);
-   } while (ctx->Driver.MultipassFunc &&
-	    ctx->Driver.MultipassFunc( ctx, ++pass ));
+   } while (tnl->Driver.MultipassFunc &&
+	    tnl->Driver.MultipassFunc( ctx, ++pass ));
 
    (void) flags;
 }
@@ -844,6 +853,7 @@ static void tdfx_render_vb_poly( GLcontext *ctx,
 				 GLuint count,
 				 GLuint flags )
 {
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint shift = fxMesa->vertex_stride_shift;
    char *fxVB = fxMesa->verts + (start << shift);
@@ -851,8 +861,8 @@ static void tdfx_render_vb_poly( GLcontext *ctx,
    
    do {
       grDrawVertexArrayContiguous( GR_POLYGON, count-start, fxVB, 1<<shift);
-   } while (ctx->Driver.MultipassFunc &&
-	    ctx->Driver.MultipassFunc( ctx, ++pass ));
+   } while (tnl->Driver.MultipassFunc &&
+	    tnl->Driver.MultipassFunc( ctx, ++pass ));
 
    (void) flags;
 }
@@ -941,7 +951,7 @@ static void tdfxRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
    struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
    GLuint prim = fxMesa->render_primitive;
 
-   if (ctx->Driver.RenderInterp == _swsetup_RenderInterp)
+   if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
       _swsetup_RenderProjectInterpVerts( ctx );
 
    /* Render the new vertices as an unclipped polygon. 
@@ -949,21 +959,21 @@ static void tdfxRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
    {
       GLuint *tmp = VB->Elts;
       VB->Elts = (GLuint *)elts;
-      ctx->Driver.RenderTabElts[GL_POLYGON]( ctx, 0, n, PRIM_BEGIN|PRIM_END );
+      tnl->Driver.RenderTabElts[GL_POLYGON]( ctx, 0, n, PRIM_BEGIN|PRIM_END );
       VB->Elts = tmp;
    }
 
    /* Restore the render primitive
     */
    if (prim != GL_POLYGON)
-      ctx->Driver.RenderPrimitive( ctx, prim );
+      tnl->Driver.RenderPrimitive( ctx, prim );
 }
 
 static void tdfxRenderClippedLine( GLcontext *ctx, GLuint ii, GLuint jj )
 {
-   if (ctx->Driver.RenderInterp == _swsetup_RenderInterp)
+   if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
       _swsetup_RenderProjectInterpVerts( ctx );
-   ctx->Driver.LineFunc( ctx, ii, jj );
+   tnl->Driver.LineFunc( ctx, ii, jj );
 }
 
 static void tdfxFastRenderClippedPoly( GLcontext *ctx, const GLuint *elts, 
@@ -1009,6 +1019,7 @@ static void tdfxFastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 
 static void tdfxChooseRenderState(GLcontext *ctx)
 {
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint flags = ctx->_TriangleCaps;
    GLuint index = 0;
@@ -1063,21 +1074,21 @@ static void tdfxChooseRenderState(GLcontext *ctx)
    if (fxMesa->RenderIndex != index) {
       fxMesa->RenderIndex = index;
 
-      ctx->Driver.PointsFunc = rast_tab[index].points;
-      ctx->Driver.LineFunc = rast_tab[index].line;
-      ctx->Driver.TriangleFunc = rast_tab[index].triangle;
-      ctx->Driver.QuadFunc = rast_tab[index].quad;
+      tnl->Driver.PointsFunc = rast_tab[index].points;
+      tnl->Driver.LineFunc = rast_tab[index].line;
+      tnl->Driver.TriangleFunc = rast_tab[index].triangle;
+      tnl->Driver.QuadFunc = rast_tab[index].quad;
          
       if (index == 0) {
-	 ctx->Driver.RenderTabVerts = tdfx_render_tab_verts;
-	 ctx->Driver.RenderTabElts = tdfx_render_tab_elts;
-	 ctx->Driver.RenderClippedLine = line; /* from tritmp.h */
-	 ctx->Driver.RenderClippedPolygon = tdfxFastRenderClippedPoly;
+	 tnl->Driver.RenderTabVerts = tdfx_render_tab_verts;
+	 tnl->Driver.RenderTabElts = tdfx_render_tab_elts;
+	 tnl->Driver.RenderClippedLine = line; /* from tritmp.h */
+	 tnl->Driver.RenderClippedPolygon = tdfxFastRenderClippedPoly;
       } else {
-	 ctx->Driver.RenderTabVerts = _tnl_render_tab_verts;
-	 ctx->Driver.RenderTabElts = _tnl_render_tab_elts;
-	 ctx->Driver.RenderClippedLine = tdfxRenderClippedLine;
-	 ctx->Driver.RenderClippedPolygon = tdfxRenderClippedPoly;
+	 tnl->Driver.RenderTabVerts = _tnl_render_tab_verts;
+	 tnl->Driver.RenderTabElts = _tnl_render_tab_elts;
+	 tnl->Driver.RenderClippedLine = tdfxRenderClippedLine;
+	 tnl->Driver.RenderClippedPolygon = tdfxRenderClippedPoly;
       }
    }
 }
@@ -1133,13 +1144,14 @@ static void tdfxPipelineStart( GLcontext *ctx )
 
 static void tdfxRenderStart( GLcontext *ctx )
 {
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
 
    tdfxCheckTexSizes( ctx );
 
    /* If using old interp, may need to import data, etc.
     */
-   if (ctx->Driver.RenderInterp == _swsetup_RenderInterp)
+   if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
       _swsetup_RenderStart( ctx );
 
    LOCK_HARDWARE(fxMesa);
@@ -1149,10 +1161,10 @@ static void tdfxRenderStart( GLcontext *ctx )
 		   fxMesa->screen_height - fxMesa->pClipRects[0].y2,
 		   fxMesa->pClipRects[0].x2,
 		   fxMesa->screen_height - fxMesa->pClipRects[0].y1);
-      ctx->Driver.MultipassFunc = multipass_cliprect;
+      tnl->Driver.MultipassFunc = multipass_cliprect;
    }
    else
-      ctx->Driver.MultipassFunc = 0;
+      tnl->Driver.MultipassFunc = 0;
 }
 
 
@@ -1230,12 +1242,14 @@ static void tdfxRenderFinish( GLcontext *ctx )
 
 
 
+
 /**********************************************************************/
 /*               Manage total rasterization fallbacks                 */
 /**********************************************************************/
 
 void tdfxFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 {
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint oldfallback = fxMesa->Fallback;
 
@@ -1243,21 +1257,22 @@ void tdfxFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
       fxMesa->Fallback |= bit;
       if (oldfallback == 0) {
 	 FLUSH_BATCH(fxMesa);
-	 ctx->Driver.PointsFunc = _swsetup_Points;
-	 ctx->Driver.LineFunc = _swsetup_Line;
-	 ctx->Driver.TriangleFunc = _swsetup_Triangle;
-	 ctx->Driver.QuadFunc = _swsetup_Quad;
-	 ctx->Driver.RenderTabVerts = _tnl_render_tab_verts;
-	 ctx->Driver.RenderTabElts = _tnl_render_tab_elts;
-	 ctx->Driver.BuildProjectedVertices = _swsetup_BuildProjectedVertices;
-	 ctx->Driver.RenderStart = _swsetup_RenderStart;
-	 ctx->Driver.RenderFinish = _swsetup_RenderFinish;
-	 ctx->Driver.RenderPrimitive = _swsetup_RenderPrimitive;
-	 ctx->Driver.RenderInterp = _swsetup_RenderInterp;
-	 ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
-	 ctx->Driver.RenderClippedLine = _swsetup_RenderClippedLine;
-	 ctx->Driver.RenderClippedPolygon = _swsetup_RenderClippedPolygon;
-	 ctx->Driver.MultipassFunc = 0;
+	 tnl->Driver.PointsFunc = _swsetup_Points;
+	 tnl->Driver.LineFunc = _swsetup_Line;
+	 tnl->Driver.TriangleFunc = _swsetup_Triangle;
+	 tnl->Driver.QuadFunc = _swsetup_Quad;
+	 tnl->Driver.RenderTabVerts = _tnl_render_tab_verts;
+	 tnl->Driver.RenderTabElts = _tnl_render_tab_elts;
+	 tnl->Driver.BuildProjectedVertices = _swsetup_BuildProjectedVertices;
+	 tnl->Driver.PipelineStart = 0;
+	 tnl->Driver.RenderStart = _swsetup_RenderStart;
+	 tnl->Driver.RenderFinish = _swsetup_RenderFinish;
+	 tnl->Driver.RenderPrimitive = _swsetup_RenderPrimitive;
+	 tnl->Driver.RenderInterp = _swsetup_RenderInterp;
+	 tnl->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
+	 tnl->Driver.RenderClippedLine = _swsetup_RenderClippedLine;
+	 tnl->Driver.RenderClippedPolygon = _swsetup_RenderClippedPolygon;
+	 tnl->Driver.MultipassFunc = 0;
 	 fxMesa->RenderIndex = ~0;
       }
    }
@@ -1265,10 +1280,11 @@ void tdfxFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
       fxMesa->Fallback &= ~bit;
       if (oldfallback == bit) {
 	 _swrast_flush( ctx );
-	 ctx->Driver.RenderStart = tdfxRenderStart;
-	 ctx->Driver.RenderPrimitive = tdfxRenderPrimitive;
-	 ctx->Driver.RenderFinish = tdfxRenderFinish;
-	 ctx->Driver.BuildProjectedVertices = tdfxBuildVertices;
+	 tnl->Driver.PipelineStart = tdfxPipelineStart;
+	 tnl->Driver.RenderStart = tdfxRenderStart;
+	 tnl->Driver.RenderPrimitive = tdfxRenderPrimitive;
+	 tnl->Driver.RenderFinish = tdfxRenderFinish;
+	 tnl->Driver.BuildProjectedVertices = tdfxBuildVertices;
 	 fxMesa->new_gl_state |= (_TDFX_NEW_RENDERSTATE|
 				  _TDFX_NEW_RASTERSETUP);
       }
@@ -1278,8 +1294,10 @@ void tdfxFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 
 void tdfxDDInitTriFuncs( GLcontext *ctx )
 {
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    static int firsttime = 1;
+
    if (firsttime) {
       init_rast_tab();
       firsttime = 0;
@@ -1287,14 +1305,15 @@ void tdfxDDInitTriFuncs( GLcontext *ctx )
 
    fxMesa->RenderIndex = ~0;
 	
-   ctx->Driver.RenderStart              = tdfxRenderStart;
-   ctx->Driver.RenderFinish             = tdfxRenderFinish; 
-   ctx->Driver.RenderPrimitive          = tdfxRenderPrimitive;
-   ctx->Driver.ResetLineStipple         = _swrast_ResetLineStipple;
-   ctx->Driver.RenderInterp             = _swsetup_RenderInterp;
-   ctx->Driver.RenderCopyPV             = _swsetup_RenderCopyPV;
-   ctx->Driver.BuildProjectedVertices   = tdfxBuildVertices;
-   ctx->Driver.MultipassFunc		= NULL;
+   tnl->Driver.PipelineStart            = tdfxPipelineStart;
+   tnl->Driver.RenderStart              = tdfxRenderStart;
+   tnl->Driver.RenderFinish             = tdfxRenderFinish; 
+   tnl->Driver.RenderPrimitive          = tdfxRenderPrimitive;
+   tnl->Driver.ResetLineStipple         = _swrast_ResetLineStipple;
+   tnl->Driver.RenderInterp             = _swsetup_RenderInterp;
+   tnl->Driver.RenderCopyPV             = _swsetup_RenderCopyPV;
+   tnl->Driver.BuildProjectedVertices   = tdfxBuildVertices;
+   tnl->Driver.MultipassFunc		= NULL;
 
    (void) tdfx_print_vertex;
 }

@@ -31,7 +31,6 @@
 #include <stdio.h>
 #include <GL/gl.h>
 
-#include "texstore.h"
 
 #include "mm.h"
 #include "mgacontext.h"
@@ -44,6 +43,9 @@
 #include "simple_list.h"
 #include "mem.h"
 #include "macros.h"
+#include "texstore.h"
+
+#include "swrast/swrast.h"
 
 #define TEX_0 1
 #define TEX_1 2
@@ -741,11 +743,11 @@ mgaDDInitTextureFuncs( GLcontext *ctx )
    ctx->Driver.TexSubImage1D = _mesa_store_texsubimage1d;
    ctx->Driver.TexSubImage2D = mgaTexSubImage2D;
    ctx->Driver.TexSubImage3D = _mesa_store_texsubimage3d;
-   ctx->Driver.CopyTexImage1D = _mesa_copy_teximage1d;
-   ctx->Driver.CopyTexImage2D = _mesa_copy_teximage2d;
-   ctx->Driver.CopyTexSubImage1D = _mesa_copy_texsubimage1d;
-   ctx->Driver.CopyTexSubImage2D = _mesa_copy_texsubimage2d;
-   ctx->Driver.CopyTexSubImage3D = _mesa_copy_texsubimage3d;
+   ctx->Driver.CopyTexImage1D = _swrast_copy_teximage1d;
+   ctx->Driver.CopyTexImage2D = _swrast_copy_teximage2d;
+   ctx->Driver.CopyTexSubImage1D = _swrast_copy_texsubimage1d;
+   ctx->Driver.CopyTexSubImage2D = _swrast_copy_texsubimage2d;
+   ctx->Driver.CopyTexSubImage3D = _swrast_copy_texsubimage3d;
    ctx->Driver.TestProxyTexImage = _mesa_test_proxy_teximage;
 
    ctx->Driver.BindTexture = mgaDDBindTexture;

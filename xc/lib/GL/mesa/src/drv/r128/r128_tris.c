@@ -451,9 +451,10 @@ r128_fallback_point( r128ContextPtr rmesa,
 static void r128RenderClippedPoly( GLcontext *ctx, const GLuint *elts, 
 				     GLuint n )
 {
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
 
-   if (ctx->Driver.RenderInterp == _swsetup_RenderInterp)
+   if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
       _swsetup_RenderProjectInterpVerts( ctx );
 
    /* Render the new vertices as an unclipped polygon. 
@@ -461,16 +462,17 @@ static void r128RenderClippedPoly( GLcontext *ctx, const GLuint *elts,
    {
       GLuint *tmp = VB->Elts;
       VB->Elts = (GLuint *)elts;
-      ctx->Driver.RenderTabElts[GL_POLYGON]( ctx, 0, n, PRIM_BEGIN|PRIM_END );
+      tnl->Driver.RenderTabElts[GL_POLYGON]( ctx, 0, n, PRIM_BEGIN|PRIM_END );
       VB->Elts = tmp;
    }
 }
 
 static void r128RenderClippedLine( GLcontext *ctx, GLuint ii, GLuint jj )
 {
-   if (ctx->Driver.RenderInterp == _swsetup_RenderInterp)
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
+   if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
       _swsetup_RenderProjectInterpVerts( ctx );
-   ctx->Driver.LineFunc( ctx, ii, jj );
+   tnl->Driver.LineFunc( ctx, ii, jj );
 }
 
 static void r128FastRenderClippedPoly( GLcontext *ctx, const GLuint *elts, 
@@ -544,21 +546,22 @@ static void r128ChooseRenderState(GLcontext *ctx)
    }
 
    if (index != rmesa->RenderIndex) {
-      ctx->Driver.PointsFunc = rast_tab[index].points;
-      ctx->Driver.LineFunc = rast_tab[index].line;
-      ctx->Driver.TriangleFunc = rast_tab[index].triangle;
-      ctx->Driver.QuadFunc = rast_tab[index].quad;
+      TNLcontext *tnl = TNL_CONTEXT(ctx);
+      tnl->Driver.PointsFunc = rast_tab[index].points;
+      tnl->Driver.LineFunc = rast_tab[index].line;
+      tnl->Driver.TriangleFunc = rast_tab[index].triangle;
+      tnl->Driver.QuadFunc = rast_tab[index].quad;
 
       if (index == 0) {
-	 ctx->Driver.RenderTabVerts = r128_render_tab_verts;
-	 ctx->Driver.RenderTabElts = r128_render_tab_elts;
-	 ctx->Driver.RenderClippedLine = ctx->Driver.LineFunc;
-	 ctx->Driver.RenderClippedPolygon = r128FastRenderClippedPoly;
+	 tnl->Driver.RenderTabVerts = r128_render_tab_verts;
+	 tnl->Driver.RenderTabElts = r128_render_tab_elts;
+	 tnl->Driver.RenderClippedLine = tnl->Driver.LineFunc;
+	 tnl->Driver.RenderClippedPolygon = r128FastRenderClippedPoly;
       } else {
-	 ctx->Driver.RenderTabVerts = _tnl_render_tab_verts;
-	 ctx->Driver.RenderTabElts = _tnl_render_tab_elts;
-	 ctx->Driver.RenderClippedLine = r128RenderClippedLine;
-	 ctx->Driver.RenderClippedPolygon = r128RenderClippedPoly;
+	 tnl->Driver.RenderTabVerts = _tnl_render_tab_verts;
+	 tnl->Driver.RenderTabElts = _tnl_render_tab_elts;
+	 tnl->Driver.RenderClippedLine = r128RenderClippedLine;
+	 tnl->Driver.RenderClippedPolygon = r128RenderClippedPoly;
       }
 
       rmesa->RenderIndex = index;
@@ -634,6 +637,8 @@ static void r128RenderPrimitive( GLcontext *ctx, GLenum prim )
 
 static void r128RenderStart( GLcontext *ctx )
 {
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
+
    /* Check for projective texturing.  Make sure all texcoord
     * pointers point to something.  (fix in mesa?)  
     */
@@ -641,7 +646,7 @@ static void r128RenderStart( GLcontext *ctx )
 
    /* If using old interp, may need to import data, etc.
     */
-   if (ctx->Driver.RenderInterp == _swsetup_RenderInterp)
+   if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
       _swsetup_RenderStart( ctx );
 }
 
@@ -657,6 +662,7 @@ static void r128RenderFinish( GLcontext *ctx )
 
 void r128Fallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 {
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
    GLuint oldfallback = rmesa->Fallback;
 
@@ -664,21 +670,21 @@ void r128Fallback( GLcontext *ctx, GLuint bit, GLboolean mode )
       rmesa->Fallback |= bit;
       if (oldfallback == 0) {
 	 FLUSH_BATCH( rmesa );
-	 ctx->Driver.PointsFunc = _swsetup_Points;
-	 ctx->Driver.LineFunc = _swsetup_Line;
-	 ctx->Driver.TriangleFunc = _swsetup_Triangle;
-	 ctx->Driver.QuadFunc = _swsetup_Quad;
-	 ctx->Driver.RenderTabVerts = _tnl_render_tab_verts;
-	 ctx->Driver.RenderTabElts = _tnl_render_tab_elts;
-	 ctx->Driver.BuildProjectedVertices = _swsetup_BuildProjectedVertices;
-         ctx->Driver.PipelineStart = NULL;
-	 ctx->Driver.RenderStart = _swsetup_RenderStart;
-	 ctx->Driver.RenderFinish = _swsetup_RenderFinish;
-	 ctx->Driver.RenderPrimitive = _swsetup_RenderPrimitive;
-	 ctx->Driver.RenderInterp = _swsetup_RenderInterp;
-	 ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
-	 ctx->Driver.RenderClippedPolygon = _swsetup_RenderClippedPolygon;
-	 ctx->Driver.RenderClippedLine = _swsetup_RenderClippedLine;
+	 tnl->Driver.PointsFunc = _swsetup_Points;
+	 tnl->Driver.LineFunc = _swsetup_Line;
+	 tnl->Driver.TriangleFunc = _swsetup_Triangle;
+	 tnl->Driver.QuadFunc = _swsetup_Quad;
+	 tnl->Driver.RenderTabVerts = _tnl_render_tab_verts;
+	 tnl->Driver.RenderTabElts = _tnl_render_tab_elts;
+	 tnl->Driver.BuildProjectedVertices = _swsetup_BuildProjectedVertices;
+         tnl->Driver.PipelineStart = NULL;
+	 tnl->Driver.RenderStart = _swsetup_RenderStart;
+	 tnl->Driver.RenderFinish = _swsetup_RenderFinish;
+	 tnl->Driver.RenderPrimitive = _swsetup_RenderPrimitive;
+	 tnl->Driver.RenderInterp = _swsetup_RenderInterp;
+	 tnl->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
+	 tnl->Driver.RenderClippedPolygon = _swsetup_RenderClippedPolygon;
+	 tnl->Driver.RenderClippedLine = _swsetup_RenderClippedLine;
 	 rmesa->RenderIndex = ~0;
       }
    }
@@ -686,11 +692,11 @@ void r128Fallback( GLcontext *ctx, GLuint bit, GLboolean mode )
       rmesa->Fallback &= ~bit;
       if (oldfallback == bit) {
 	 _swrast_flush( ctx );
-         ctx->Driver.PipelineStart = r128PipelineStart;
-	 ctx->Driver.RenderStart = r128RenderStart;
-	 ctx->Driver.RenderPrimitive = r128RenderPrimitive;
-	 ctx->Driver.RenderFinish = r128RenderFinish;
-	 ctx->Driver.BuildProjectedVertices = r128BuildVertices; 
+         tnl->Driver.PipelineStart = r128PipelineStart;
+	 tnl->Driver.RenderStart = r128RenderStart;
+	 tnl->Driver.RenderPrimitive = r128RenderPrimitive;
+	 tnl->Driver.RenderFinish = r128RenderFinish;
+	 tnl->Driver.BuildProjectedVertices = r128BuildVertices; 
 	 r128ChooseVertexState( ctx );
 	 r128ChooseRenderState( ctx );
       }
@@ -704,6 +710,7 @@ void r128Fallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 
 void r128InitTriFuncs( GLcontext *ctx )
 {
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    static int firsttime = 1;
 
    if (firsttime) {
@@ -711,12 +718,12 @@ void r128InitTriFuncs( GLcontext *ctx )
       firsttime = 0;
    }
 
-   ctx->Driver.PipelineStart = r128PipelineStart;
-   ctx->Driver.RenderStart = r128RenderStart;
-   ctx->Driver.RenderFinish = r128RenderFinish; 
-   ctx->Driver.RenderPrimitive = r128RenderPrimitive;
-   ctx->Driver.ResetLineStipple = _swrast_ResetLineStipple;
-   ctx->Driver.RenderInterp = _swsetup_RenderInterp;
-   ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
-   ctx->Driver.BuildProjectedVertices = r128BuildVertices;
+   tnl->Driver.PipelineStart = r128PipelineStart;
+   tnl->Driver.RenderStart = r128RenderStart;
+   tnl->Driver.RenderFinish = r128RenderFinish; 
+   tnl->Driver.RenderPrimitive = r128RenderPrimitive;
+   tnl->Driver.ResetLineStipple = _swrast_ResetLineStipple;
+   tnl->Driver.RenderInterp = _swsetup_RenderInterp;
+   tnl->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
+   tnl->Driver.BuildProjectedVertices = r128BuildVertices;
 }

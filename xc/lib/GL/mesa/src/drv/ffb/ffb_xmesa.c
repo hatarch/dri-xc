@@ -255,6 +255,11 @@ ffbDestroyContext(__DRIcontextPrivate *driContextPriv)
 	if (fmesa) {
 		ffbFreeVB(fmesa->glCtx);
 
+		_swsetup_DestroyContext( fmesa->glCtx );
+		_tnl_DestroyContext( fmesa->glCtx );
+		_ac_DestroyContext( fmesa->glCtx );
+		_swrast_DestroyContext( fmesa->glCtx );
+
                 /* free the Mesa context */
                 fmesa->glCtx->DriverCtx = NULL;
                 _mesa_destroy_context(fmesa->glCtx);

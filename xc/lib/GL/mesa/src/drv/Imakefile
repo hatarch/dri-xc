@@ -45,11 +45,11 @@ SUBDIRS += common
 XCOMM SUBDIRS += gamma
 SUBDIRS += mga
 SUBDIRS += i810
-XCOMM SUBDIRS += r128
+SUBDIRS += r128
 SUBDIRS += radeon
 XCOMM SUBDIRS += sis
 #if HasGlide3
-SUBDIRS += tdfx
+XCOMM SUBDIRS += tdfx
 #endif
 
 SUBDIRS += ffb

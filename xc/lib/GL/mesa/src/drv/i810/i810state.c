@@ -309,25 +309,6 @@ static GLboolean i810SetDrawBuffer(GLcontext *ctx, GLenum mode )
    }
 }
 
-static void i810SetReadBuffer(GLcontext *ctx, GLframebuffer *colorBuffer,
-				GLenum mode )
-{
-   i810ContextPtr imesa = I810_CONTEXT(ctx);
-
-   if (mode == GL_FRONT_LEFT) 
-   {
-      imesa->readMap = (char *)imesa->driScreen->pFB;
-      FALLBACK( imesa, I810_FALLBACK_READ_BUFFER, GL_FALSE );
-   } 
-   else if (mode == GL_BACK_LEFT) 
-   {
-      imesa->readMap = imesa->i810Screen->back.map;
-      FALLBACK( imesa, I810_FALLBACK_READ_BUFFER, GL_FALSE );
-   }
-   else
-      FALLBACK( imesa, I810_FALLBACK_READ_BUFFER, GL_TRUE );
-}
-
 
 
 static void i810ClearColor(GLcontext *ctx, const GLchan color[4] )
@@ -914,7 +895,7 @@ void i810InitState( GLcontext *ctx )
 
    imesa->Setup[I810_CTXREG_AA] = ( GFX_OP_ANTIALIAS |
 				    AA_UPDATE_EDGEFLAG |
-				    AA_ENABLE_EDGEFLAG | /* ? */
+				    0 | 
 				    AA_UPDATE_POLYWIDTH |
 				    AA_POLYWIDTH_05 |
 				    AA_UPDATE_LINEWIDTH |
@@ -987,7 +968,6 @@ void i810InitStateFuncs(GLcontext *ctx)
    ctx->Driver.RenderMode = i810RenderMode;
    ctx->Driver.Scissor = i810Scissor;
    ctx->Driver.SetDrawBuffer = i810SetDrawBuffer;
-   ctx->Driver.SetReadBuffer = i810SetReadBuffer;
    ctx->Driver.ShadeModel = i810ShadeModel;
    ctx->Driver.DepthRange = i810DepthRange;
    ctx->Driver.Viewport = i810Viewport;
@@ -1007,4 +987,11 @@ void i810InitStateFuncs(GLcontext *ctx)
    ctx->Driver.DrawPixels = _swrast_DrawPixels;
    ctx->Driver.ReadPixels = _swrast_ReadPixels;
    ctx->Driver.ResizeBuffersMESA = _swrast_alloc_buffers;
+
+   /* Swrast hooks for imaging extensions:
+    */
+   ctx->Driver.CopyColorTable = _swrast_CopyColorTable;
+   ctx->Driver.CopyColorSubTable = _swrast_CopyColorSubTable;
+   ctx->Driver.CopyConvolutionFilter1D = _swrast_CopyConvolutionFilter1D;
+   ctx->Driver.CopyConvolutionFilter2D = _swrast_CopyConvolutionFilter2D;
 }

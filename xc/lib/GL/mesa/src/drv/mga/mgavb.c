@@ -319,6 +319,7 @@ void mgaPrintSetupFlags(char *msg, GLuint flags )
 void mgaCheckTexSizes( GLcontext *ctx )
 {
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
 
    fprintf(stderr, "%s\n", __FUNCTION__);
 
@@ -328,8 +329,8 @@ void mgaCheckTexSizes( GLcontext *ctx )
 
       if (!mmesa->Fallback &&
 	  !(ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED))) {
-	 ctx->Driver.RenderInterp = setup_tab[mmesa->setupindex].interp;
-	 ctx->Driver.RenderCopyPV = setup_tab[mmesa->setupindex].copy_pv;
+	 tnl->Driver.RenderInterp = setup_tab[mmesa->setupindex].interp;
+	 tnl->Driver.RenderCopyPV = setup_tab[mmesa->setupindex].copy_pv;
       }
    }
 }
@@ -385,6 +386,7 @@ void mgaBuildVertices( GLcontext *ctx,
 void mgaChooseVertexState( GLcontext *ctx )
 {
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    GLuint ind = MGA_XYZW_BIT|MGA_RGBA_BIT;
 
    mmesa->tmu_source[0] = 0;
@@ -413,11 +415,11 @@ void mgaChooseVertexState( GLcontext *ctx )
    mmesa->setupindex = ind;
 
    if (ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED)) {
-      ctx->Driver.RenderInterp = _swsetup_RenderInterp;
-      ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
+      tnl->Driver.RenderInterp = _swsetup_RenderInterp;
+      tnl->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
    } else {
-      ctx->Driver.RenderInterp = setup_tab[ind].interp;
-      ctx->Driver.RenderCopyPV = setup_tab[ind].copy_pv;
+      tnl->Driver.RenderInterp = setup_tab[ind].interp;
+      tnl->Driver.RenderCopyPV = setup_tab[ind].copy_pv;
    }
 
    if (setup_tab[ind].vertex_format != mmesa->vertex_format) {

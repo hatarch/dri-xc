@@ -177,7 +177,7 @@ void gammaPrintLocalLRU( gammaContextPtr gmesa );
 void gammaPrintGlobalLRU( gammaContextPtr gmesa );
 
 
-/* Use the templated vertex formats:
+/* Use the templated vertex formats.  Only one of these is used in gamma.
  */
 #define TAG(x) gamma##x
 #include "tnl_dd/t_dd_vertex.h"

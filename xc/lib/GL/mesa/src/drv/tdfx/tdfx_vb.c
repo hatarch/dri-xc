@@ -142,7 +142,7 @@ void tdfxPrintSetupFlags(char *msg, GLuint flags )
 
 void tdfxCheckTexSizes( GLcontext *ctx )
 {
-
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
 
    if (!setup_tab[fxMesa->SetupIndex].check_tex_sizes(ctx)) {
@@ -159,8 +159,8 @@ void tdfxCheckTexSizes( GLcontext *ctx )
       }
 
       if (!(ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED))) {
-	 ctx->Driver.RenderInterp = setup_tab[imesa->setupindex].interp;
-	 ctx->Driver.RenderCopyPV = setup_tab[imesa->setupindex].copy_pv;
+	 tnl->Driver.RenderInterp = setup_tab[imesa->setupindex].interp;
+	 tnl->Driver.RenderCopyPV = setup_tab[imesa->setupindex].copy_pv;
       }
    }
 }
@@ -207,6 +207,7 @@ void tdfxBuildVertices( GLcontext *ctx, GLuint start, GLuint count,
 
 void tdfxChooseVertexState( GLcontext *ctx )
 {
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
    GLuint ind = TDFX_XYZW_BIT|TDFX_RGBA_BIT;
 
@@ -216,14 +217,14 @@ void tdfxChooseVertexState( GLcontext *ctx )
       ind |= TDFX_TEX0_BIT;
    
    fxMesa->SetupIndex = ind;
-   ctx->Driver.BuildProjectedVertices = tdfxBuildProjVerts;
+   tnl->Driver.BuildProjectedVertices = tdfxBuildProjVerts;
 
    if (ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED)) {
-      ctx->Driver.RenderInterp = _swsetup_RenderInterp;
-      ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
+      tnl->Driver.RenderInterp = _swsetup_RenderInterp;
+      tnl->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
    } else {
-      ctx->Driver.RenderInterp = setup_tab[ind].interp;
-      ctx->Driver.RenderCopyPV = setup_tab[ind].copy_pv;
+      tnl->Driver.RenderInterp = setup_tab[ind].interp;
+      tnl->Driver.RenderCopyPV = setup_tab[ind].copy_pv;
    }
 
    if (setup_tab[ind].vertex_format != fxMesa->vertexFormat) {

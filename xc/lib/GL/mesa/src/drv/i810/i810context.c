@@ -244,6 +244,12 @@ i810DestroyContext(__DRIcontextPrivate *driContextPriv)
 
    assert(imesa); /* should never be null */
    if (imesa) {
+
+      _swsetup_DestroyContext( imesa->glCtx );
+      _tnl_DestroyContext( imesa->glCtx );
+      _ac_DestroyContext( imesa->glCtx );
+      _swrast_DestroyContext( imesa->glCtx );
+
       i810FreeVB( imesa->glCtx );
 
       /* free the Mesa context */

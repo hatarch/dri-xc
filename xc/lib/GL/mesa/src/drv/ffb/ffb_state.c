@@ -1072,6 +1072,13 @@ void ffbDDInitStateFuncs(GLcontext *ctx)
 	ctx->Driver.DrawPixels = _swrast_DrawPixels;
 	ctx->Driver.ReadPixels = _swrast_ReadPixels;
 	ctx->Driver.ResizeBuffersMESA = _swrast_alloc_buffers;
+
+	/* Swrast hooks for imaging extensions:
+	 */
+	ctx->Driver.CopyColorTable = _swrast_CopyColorTable;
+	ctx->Driver.CopyColorSubTable = _swrast_CopyColorSubTable;
+	ctx->Driver.CopyConvolutionFilter1D = _swrast_CopyConvolutionFilter1D;
+	ctx->Driver.CopyConvolutionFilter2D = _swrast_CopyConvolutionFilter2D;
 }
 
 void ffbDDInitContextHwState(GLcontext *ctx)

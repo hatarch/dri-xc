@@ -98,9 +98,10 @@ static void mgaDmaPrimitive( GLcontext *ctx, GLenum prim )
 static void VERT_FALLBACK( GLcontext *ctx, GLuint start, GLuint count, 
 			   GLuint flags )
 {
-   ctx->Driver.RenderPrimitive( ctx, flags & PRIM_MODE_MASK );
-   ctx->Driver.BuildProjectedVertices( ctx, start, count, ~0 );
-   ctx->Driver.RenderTabVerts[flags&PRIM_MODE_MASK]( ctx, start, count, flags );
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
+   tnl->Driver.RenderPrimitive( ctx, flags & PRIM_MODE_MASK );
+   tnl->Driver.BuildProjectedVertices( ctx, start, count, ~0 );
+   tnl->Driver.RenderTabVerts[flags&PRIM_MODE_MASK]( ctx, start, count, flags );
    MGA_CONTEXT(ctx)->setupnewinputs |= VERT_CLIP;
 }
 
@@ -138,13 +139,13 @@ static GLboolean mga_run_render( GLcontext *ctx,
    struct vertex_buffer *VB = &tnl->vb; 
    GLuint i, length, flags = 0;
 
-   /* Don't handle clipping or indexed vertices.
+   /* Don't handle clipping or indexed vertices or vertex manipulations.
     */
    if (VB->ClipOrMask || mmesa->renderindex != 0 || VB->Elts) {
       return GL_TRUE;
    }
    
-   ctx->Driver.RenderStart( ctx );
+   tnl->Driver.RenderStart( ctx );
    mmesa->setupnewinputs = ~0;      
 
    for (i = 0 ; !(flags & PRIM_LAST) ; i += length)
@@ -156,7 +157,7 @@ static GLboolean mga_run_render( GLcontext *ctx,
 						       flags );
    } 
 
-   ctx->Driver.RenderFinish( ctx );
+   tnl->Driver.RenderFinish( ctx );
 
    return GL_FALSE;		/* finished the pipe */
 }

@@ -341,6 +341,8 @@ void r128CheckTexSizes( GLcontext *ctx )
    r128ContextPtr rmesa = R128_CONTEXT( ctx );
 
    if (!setup_tab[rmesa->SetupIndex].check_tex_sizes(ctx)) {
+      TNLcontext *tnl = TNL_CONTEXT(ctx);
+
       /* Invalidate stored verts
        */
       rmesa->SetupNewInputs = ~0;
@@ -348,8 +350,8 @@ void r128CheckTexSizes( GLcontext *ctx )
 
       if (!rmesa->Fallback && 
 	  !(ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED))) {
-	 ctx->Driver.RenderInterp = setup_tab[rmesa->SetupIndex].interp;
-	 ctx->Driver.RenderCopyPV = setup_tab[rmesa->SetupIndex].copy_pv;
+	 tnl->Driver.RenderInterp = setup_tab[rmesa->SetupIndex].interp;
+	 tnl->Driver.RenderCopyPV = setup_tab[rmesa->SetupIndex].copy_pv;
       }
    }
 }
@@ -402,6 +404,7 @@ void r128BuildVertices( GLcontext *ctx,
 
 void r128ChooseVertexState( GLcontext *ctx )
 {
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    r128ContextPtr rmesa = R128_CONTEXT( ctx );
    GLuint ind = R128_XYZW_BIT|R128_RGBA_BIT;
 
@@ -421,11 +424,11 @@ void r128ChooseVertexState( GLcontext *ctx )
    rmesa->SetupIndex = ind;
 
    if (ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED)) {
-      ctx->Driver.RenderInterp = _swsetup_RenderInterp;
-      ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
+      tnl->Driver.RenderInterp = _swsetup_RenderInterp;
+      tnl->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
    } else {
-      ctx->Driver.RenderInterp = setup_tab[ind].interp;
-      ctx->Driver.RenderCopyPV = setup_tab[ind].copy_pv;
+      tnl->Driver.RenderInterp = setup_tab[ind].interp;
+      tnl->Driver.RenderCopyPV = setup_tab[ind].copy_pv;
    }
 
    if (setup_tab[ind].vertex_format != rmesa->vertex_format) {

@@ -1036,7 +1036,6 @@ void mgaDDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.ColorMask = mgaDDColorMask;
 
    ctx->Driver.SetDrawBuffer = mgaDDSetDrawBuffer;
-   ctx->Driver.SetReadBuffer = mgaDDSetReadBuffer;
    ctx->Driver.ClearColor = mgaDDClearColor;
    ctx->Driver.ClearDepth = mgaDDClearDepth;
    ctx->Driver.LogicOpcode = mgaDDLogicOp;
@@ -1053,5 +1052,12 @@ void mgaDDInitStateFuncs( GLcontext *ctx )
 
    ctx->Driver.ClearIndex = 0;
    ctx->Driver.IndexMask = 0;
+
+   /* Swrast hooks for imaging extensions:
+    */
+   ctx->Driver.CopyColorTable = _swrast_CopyColorTable;
+   ctx->Driver.CopyColorSubTable = _swrast_CopyColorSubTable;
+   ctx->Driver.CopyConvolutionFilter1D = _swrast_CopyConvolutionFilter1D;
+   ctx->Driver.CopyConvolutionFilter2D = _swrast_CopyConvolutionFilter2D;
 }
 

@@ -39,6 +39,7 @@
 #include "tdfx_context.h"
 #include "tdfx_span.h"
 #include "tdfx_render.h"
+#include "swrast/swrast.h"
 
 
 #define DBG 0
@@ -1282,42 +1283,91 @@ read_stencil_pixels(GLcontext * ctx, GLuint n, const GLint x[],
     (vis.blueBits == b) &&                        \
     (vis.alphaBits == a))
 
+
+
+
+/**********************************************************************/
+/*                    Locking for swrast                              */
+/**********************************************************************/
+
+
+static void tdfxSpanRenderStart( GLcontext *ctx )
+{
+   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   LOCK_HARDWARE(fxMesa);
+}
+
+static void tdfxSpanRenderFinish( GLcontext *ctx )
+{
+   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   _swrast_flush( ctx );
+   UNLOCK_HARDWARE(fxMesa);
+}
+
+/* Set the buffer used for reading */
+static void tdfxDDSetReadBuffer( GLcontext *ctx,
+				 GLframebuffer *buffer, GLenum mode )
+{
+   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   (void) buffer;
+
+   switch ( mode ) {
+   case GL_FRONT_LEFT:
+      fxMesa->ReadBuffer = GR_BUFFER_FRONTBUFFER;
+      break;
+
+   case GL_BACK_LEFT:
+      fxMesa->ReadBuffer = GR_BUFFER_BACKBUFFER;
+      break;
+
+   default:
+      break;
+   }
+}
+
+/**********************************************************************/
+/*                    Initialize swrast device driver                 */
+/**********************************************************************/
+
 void tdfxDDInitSpanFuncs( GLcontext *ctx )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   struct swrast_device_driver *swdd = _swrast_GetDeviceDriverReference( ctx );
+
+   swdd->SetReadBuffer = tdfxDDSetReadBuffer;
 
    if ( VISUAL_EQUALS_RGBA(ctx->Visual, 5, 6, 5, 0) )
    {
       /* 16bpp mode */
-      ctx->Driver.WriteRGBASpan		= tdfxWriteRGBASpan_RGB565;
-      ctx->Driver.WriteRGBSpan		= tdfxWriteRGBSpan_RGB565;
-      ctx->Driver.WriteMonoRGBASpan	= tdfxWriteMonoRGBASpan_RGB565;
-      ctx->Driver.WriteRGBAPixels	= tdfxWriteRGBAPixels_RGB565;
-      ctx->Driver.WriteMonoRGBAPixels	= tdfxWriteMonoRGBAPixels_RGB565;
-      ctx->Driver.ReadRGBASpan		= tdfxReadRGBASpan_RGB565;
-      ctx->Driver.ReadRGBAPixels	= tdfxReadRGBAPixels_RGB565;
+      swdd->WriteRGBASpan	= tdfxWriteRGBASpan_RGB565;
+      swdd->WriteRGBSpan	= tdfxWriteRGBSpan_RGB565;
+      swdd->WriteMonoRGBASpan	= tdfxWriteMonoRGBASpan_RGB565;
+      swdd->WriteRGBAPixels	= tdfxWriteRGBAPixels_RGB565;
+      swdd->WriteMonoRGBAPixels	= tdfxWriteMonoRGBAPixels_RGB565;
+      swdd->ReadRGBASpan	= tdfxReadRGBASpan_RGB565;
+      swdd->ReadRGBAPixels	= tdfxReadRGBAPixels_RGB565;
    }
    else if ( VISUAL_EQUALS_RGBA(ctx->Visual, 8, 8, 8, 0) )
    {
       /* 24bpp mode */
-      ctx->Driver.WriteRGBASpan		= tdfxWriteRGBASpan_RGB888;
-      ctx->Driver.WriteRGBSpan		= tdfxWriteRGBSpan_RGB888;
-      ctx->Driver.WriteMonoRGBASpan	= tdfxWriteMonoRGBASpan_RGB888;
-      ctx->Driver.WriteRGBAPixels	= tdfxWriteRGBAPixels_RGB888;
-      ctx->Driver.WriteMonoRGBAPixels	= tdfxWriteMonoRGBAPixels_RGB888;
-      ctx->Driver.ReadRGBASpan		= tdfxReadRGBASpan_RGB888;
-      ctx->Driver.ReadRGBAPixels	= tdfxReadRGBAPixels_RGB888;
+      swdd->WriteRGBASpan	= tdfxWriteRGBASpan_RGB888;
+      swdd->WriteRGBSpan	= tdfxWriteRGBSpan_RGB888;
+      swdd->WriteMonoRGBASpan	= tdfxWriteMonoRGBASpan_RGB888;
+      swdd->WriteRGBAPixels	= tdfxWriteRGBAPixels_RGB888;
+      swdd->WriteMonoRGBAPixels	= tdfxWriteMonoRGBAPixels_RGB888;
+      swdd->ReadRGBASpan	= tdfxReadRGBASpan_RGB888;
+      swdd->ReadRGBAPixels	= tdfxReadRGBAPixels_RGB888;
    }
    else if ( VISUAL_EQUALS_RGBA(ctx->Visual, 8, 8, 8, 8) )
    {
       /* 32bpp mode */
-      ctx->Driver.WriteRGBASpan		= tdfxWriteRGBASpan_ARGB8888;
-      ctx->Driver.WriteRGBSpan		= tdfxWriteRGBSpan_ARGB8888;
-      ctx->Driver.WriteMonoRGBASpan	= tdfxWriteMonoRGBASpan_ARGB8888;
-      ctx->Driver.WriteRGBAPixels	= tdfxWriteRGBAPixels_ARGB8888;
-      ctx->Driver.WriteMonoRGBAPixels	= tdfxWriteMonoRGBAPixels_ARGB8888;
-      ctx->Driver.ReadRGBAPixels        = tdfxReadRGBAPixels_ARGB8888;
-      ctx->Driver.ReadRGBASpan		= tdfxReadRGBASpan_ARGB8888;
+      swdd->WriteRGBASpan	= tdfxWriteRGBASpan_ARGB8888;
+      swdd->WriteRGBSpan	= tdfxWriteRGBSpan_ARGB8888;
+      swdd->WriteMonoRGBASpan	= tdfxWriteMonoRGBASpan_ARGB8888;
+      swdd->WriteRGBAPixels	= tdfxWriteRGBAPixels_ARGB8888;
+      swdd->WriteMonoRGBAPixels	= tdfxWriteMonoRGBAPixels_ARGB8888;
+      swdd->ReadRGBAPixels      = tdfxReadRGBAPixels_ARGB8888;
+      swdd->ReadRGBASpan	= tdfxReadRGBASpan_ARGB8888;
    }
    else
    {
@@ -1325,22 +1375,28 @@ void tdfxDDInitSpanFuncs( GLcontext *ctx )
    }
 
    if ( fxMesa->haveHwStencil ) {
-      ctx->Driver.WriteStencilSpan	= write_stencil_span;
-      ctx->Driver.ReadStencilSpan	= read_stencil_span;
-      ctx->Driver.WriteStencilPixels	= write_stencil_pixels;
-      ctx->Driver.ReadStencilPixels	= read_stencil_pixels;
+      swdd->WriteStencilSpan	= write_stencil_span;
+      swdd->ReadStencilSpan	= read_stencil_span;
+      swdd->WriteStencilPixels	= write_stencil_pixels;
+      swdd->ReadStencilPixels	= read_stencil_pixels;
    }
 
-   ctx->Driver.WriteDepthSpan		= tdfxDDWriteDepthSpan;
-   ctx->Driver.WriteDepthPixels		= tdfxDDWriteDepthPixels;
-   ctx->Driver.ReadDepthSpan		= tdfxDDReadDepthSpan;
-   ctx->Driver.ReadDepthPixels		= tdfxDDReadDepthPixels;
+   swdd->WriteDepthSpan		= tdfxDDWriteDepthSpan;
+   swdd->WriteDepthPixels	= tdfxDDWriteDepthPixels;
+   swdd->ReadDepthSpan		= tdfxDDReadDepthSpan;
+   swdd->ReadDepthPixels	= tdfxDDReadDepthPixels;
 
-   ctx->Driver.WriteCI8Span		= NULL;
-   ctx->Driver.WriteCI32Span		= NULL;
-   ctx->Driver.WriteMonoCISpan		= NULL;
-   ctx->Driver.WriteCI32Pixels		= NULL;
-   ctx->Driver.WriteMonoCIPixels	= NULL;
-   ctx->Driver.ReadCI32Span		= NULL;
-   ctx->Driver.ReadCI32Pixels		= NULL;
+   swdd->WriteCI8Span		= NULL;
+   swdd->WriteCI32Span		= NULL;
+   swdd->WriteMonoCISpan	= NULL;
+   swdd->WriteCI32Pixels	= NULL;
+   swdd->WriteMonoCIPixels	= NULL;
+   swdd->ReadCI32Span		= NULL;
+   swdd->ReadCI32Pixels		= NULL;
+
+   /* Needed?
+    */
+   swdd->SpanRenderStart          = tdfxSpanRenderStart;
+   swdd->SpanRenderFinish         = tdfxSpanRenderFinish; 
+
 }

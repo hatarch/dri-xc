@@ -289,30 +289,54 @@ do {									\
 #include "stenciltmp.h"
 
 
+static void radeonSetReadBuffer( GLcontext *ctx,
+				 GLframebuffer *colorBuffer,
+				 GLenum mode )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+
+   switch ( mode ) {
+   case GL_FRONT_LEFT:
+      rmesa->state.pixel.readOffset = rmesa->radeonScreen->frontOffset;
+      rmesa->state.pixel.readPitch  = rmesa->radeonScreen->frontPitch;
+      break;
+   case GL_BACK_LEFT:
+      rmesa->state.pixel.readOffset = rmesa->radeonScreen->backOffset;
+      rmesa->state.pixel.readPitch  = rmesa->radeonScreen->backPitch;
+      break;
+   default:
+      assert(0);
+      break;
+   }
+}
+
 
 void radeonInitSpanFuncs( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   struct swrast_device_driver *swdd = _swrast_GetDeviceDriverReference(ctx);
+
+   swdd->SetReadBuffer = radeonSetReadBuffer;
 
    switch ( rmesa->radeonScreen->cpp ) {
    case 2:
-      ctx->Driver.WriteRGBASpan		= radeonWriteRGBASpan_RGB565;
-      ctx->Driver.WriteRGBSpan		= radeonWriteRGBSpan_RGB565;
-      ctx->Driver.WriteMonoRGBASpan	= radeonWriteMonoRGBASpan_RGB565;
-      ctx->Driver.WriteRGBAPixels	= radeonWriteRGBAPixels_RGB565;
-      ctx->Driver.WriteMonoRGBAPixels	= radeonWriteMonoRGBAPixels_RGB565;
-      ctx->Driver.ReadRGBASpan		= radeonReadRGBASpan_RGB565;
-      ctx->Driver.ReadRGBAPixels	= radeonReadRGBAPixels_RGB565;
+      swdd->WriteRGBASpan	= radeonWriteRGBASpan_RGB565;
+      swdd->WriteRGBSpan	= radeonWriteRGBSpan_RGB565;
+      swdd->WriteMonoRGBASpan	= radeonWriteMonoRGBASpan_RGB565;
+      swdd->WriteRGBAPixels	= radeonWriteRGBAPixels_RGB565;
+      swdd->WriteMonoRGBAPixels	= radeonWriteMonoRGBAPixels_RGB565;
+      swdd->ReadRGBASpan	= radeonReadRGBASpan_RGB565;
+      swdd->ReadRGBAPixels      = radeonReadRGBAPixels_RGB565;
       break;
 
    case 4:
-      ctx->Driver.WriteRGBASpan		= radeonWriteRGBASpan_ARGB8888;
-      ctx->Driver.WriteRGBSpan		= radeonWriteRGBSpan_ARGB8888;
-      ctx->Driver.WriteMonoRGBASpan	= radeonWriteMonoRGBASpan_ARGB8888;
-      ctx->Driver.WriteRGBAPixels	= radeonWriteRGBAPixels_ARGB8888;
-      ctx->Driver.WriteMonoRGBAPixels	= radeonWriteMonoRGBAPixels_ARGB8888;
-      ctx->Driver.ReadRGBASpan		= radeonReadRGBASpan_ARGB8888;
-      ctx->Driver.ReadRGBAPixels	= radeonReadRGBAPixels_ARGB8888;
+      swdd->WriteRGBASpan	= radeonWriteRGBASpan_ARGB8888;
+      swdd->WriteRGBSpan	= radeonWriteRGBSpan_ARGB8888;
+      swdd->WriteMonoRGBASpan   = radeonWriteMonoRGBASpan_ARGB8888;
+      swdd->WriteRGBAPixels     = radeonWriteRGBAPixels_ARGB8888;
+      swdd->WriteMonoRGBAPixels = radeonWriteMonoRGBAPixels_ARGB8888;
+      swdd->ReadRGBASpan	= radeonReadRGBASpan_ARGB8888;
+      swdd->ReadRGBAPixels      = radeonReadRGBAPixels_ARGB8888;
       break;
 
    default:
@@ -321,33 +345,25 @@ void radeonInitSpanFuncs( GLcontext *ctx )
 
    switch ( rmesa->glCtx->Visual.depthBits ) {
    case 16:
-      ctx->Driver.ReadDepthSpan		= radeonReadDepthSpan_16;
-      ctx->Driver.WriteDepthSpan	= radeonWriteDepthSpan_16;
-      ctx->Driver.ReadDepthPixels	= radeonReadDepthPixels_16;
-      ctx->Driver.WriteDepthPixels	= radeonWriteDepthPixels_16;
+      swdd->ReadDepthSpan	= radeonReadDepthSpan_16;
+      swdd->WriteDepthSpan	= radeonWriteDepthSpan_16;
+      swdd->ReadDepthPixels	= radeonReadDepthPixels_16;
+      swdd->WriteDepthPixels	= radeonWriteDepthPixels_16;
       break;
 
     case 24:
-	ctx->Driver.ReadDepthSpan	= radeonReadDepthSpan_24_8;
-	ctx->Driver.WriteDepthSpan	= radeonWriteDepthSpan_24_8;
-	ctx->Driver.ReadDepthPixels	= radeonReadDepthPixels_24_8;
-	ctx->Driver.WriteDepthPixels	= radeonWriteDepthPixels_24_8;
+	swdd->ReadDepthSpan	= radeonReadDepthSpan_24_8;
+	swdd->WriteDepthSpan	= radeonWriteDepthSpan_24_8;
+	swdd->ReadDepthPixels	= radeonReadDepthPixels_24_8;
+	swdd->WriteDepthPixels	= radeonWriteDepthPixels_24_8;
 
-	ctx->Driver.ReadStencilSpan	= radeonReadStencilSpan_24_8;
-	ctx->Driver.WriteStencilSpan	= radeonWriteStencilSpan_24_8;
-	ctx->Driver.ReadStencilPixels	= radeonReadStencilPixels_24_8;
-	ctx->Driver.WriteStencilPixels	= radeonWriteStencilPixels_24_8;
+	swdd->ReadStencilSpan	= radeonReadStencilSpan_24_8;
+	swdd->WriteStencilSpan	= radeonWriteStencilSpan_24_8;
+	swdd->ReadStencilPixels	= radeonReadStencilPixels_24_8;
+	swdd->WriteStencilPixels= radeonWriteStencilPixels_24_8;
 	break;
 
     default:
 	break;
     }
-
-    ctx->Driver.WriteCI8Span		= NULL;
-    ctx->Driver.WriteCI32Span		= NULL;
-    ctx->Driver.WriteMonoCISpan		= NULL;
-    ctx->Driver.WriteCI32Pixels		= NULL;
-    ctx->Driver.WriteMonoCIPixels	= NULL;
-    ctx->Driver.ReadCI32Span		= NULL;
-    ctx->Driver.ReadCI32Pixels		= NULL;
 }

@@ -1704,11 +1704,11 @@ void r128DDInitTextureFuncs( GLcontext *ctx )
    ctx->Driver.TexSubImage2D		= r128TexSubImage2D;
    ctx->Driver.TexImage3D               = _mesa_store_teximage3d;
    ctx->Driver.TexSubImage3D            = _mesa_store_texsubimage3d;
-   ctx->Driver.CopyTexImage1D           = _mesa_copy_teximage1d;
-   ctx->Driver.CopyTexImage2D           = _mesa_copy_teximage2d;
-   ctx->Driver.CopyTexSubImage1D        = _mesa_copy_texsubimage1d;
-   ctx->Driver.CopyTexSubImage2D        = _mesa_copy_texsubimage2d;
-   ctx->Driver.CopyTexSubImage3D        = _mesa_copy_texsubimage3d;
+   ctx->Driver.CopyTexImage1D           = _swrast_copy_teximage1d;
+   ctx->Driver.CopyTexImage2D           = _swrast_copy_teximage2d;
+   ctx->Driver.CopyTexSubImage1D        = _swrast_copy_texsubimage1d;
+   ctx->Driver.CopyTexSubImage2D        = _swrast_copy_texsubimage2d;
+   ctx->Driver.CopyTexSubImage3D        = _swrast_copy_texsubimage3d;
    ctx->Driver.TestProxyTexImage        = _mesa_test_proxy_teximage;
    ctx->Driver.TexParameter		= r128DDTexParameter;
    ctx->Driver.BindTexture		= r128DDBindTexture;

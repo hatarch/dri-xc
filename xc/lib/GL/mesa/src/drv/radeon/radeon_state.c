@@ -682,29 +682,6 @@ static GLboolean radeonSetDrawBuffer( GLcontext *ctx, GLenum mode )
 }
 
 
-static void radeonSetReadBuffer( GLcontext *ctx,
-				 GLframebuffer *colorBuffer,
-				 GLenum mode )
-{
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   GLboolean found = GL_TRUE;
-
-   switch ( mode ) {
-   case GL_FRONT_LEFT:
-      rmesa->state.pixel.readOffset = rmesa->radeonScreen->frontOffset;
-      rmesa->state.pixel.readPitch  = rmesa->radeonScreen->frontPitch;
-      break;
-   case GL_BACK_LEFT:
-      rmesa->state.pixel.readOffset = rmesa->radeonScreen->backOffset;
-      rmesa->state.pixel.readPitch  = rmesa->radeonScreen->backPitch;
-      break;
-   default:
-      found = GL_FALSE;
-      break;
-   }
-
-   FALLBACK( rmesa, RADEON_FALLBACK_READ_BUFFER, !found );
-}
 
 
 /* =============================================================
@@ -1090,7 +1067,6 @@ void radeonInitStateFuncs( GLcontext *ctx )
    ctx->Driver.UpdateState		= radeonInvalidateState;
 
    ctx->Driver.SetDrawBuffer		= radeonSetDrawBuffer;
-   ctx->Driver.SetReadBuffer		= radeonSetReadBuffer;
 
    ctx->Driver.AlphaFunc		= radeonAlphaFunc;
    ctx->Driver.BlendEquation		= radeonBlendEquation;
@@ -1133,4 +1109,11 @@ void radeonInitStateFuncs( GLcontext *ctx )
    ctx->Driver.DrawPixels               = _swrast_DrawPixels;
    ctx->Driver.ReadPixels               = _swrast_ReadPixels;
    ctx->Driver.ResizeBuffersMESA        = _swrast_alloc_buffers;
+
+   /* Swrast hooks for imaging extensions:
+    */
+   ctx->Driver.CopyColorTable = _swrast_CopyColorTable;
+   ctx->Driver.CopyColorSubTable = _swrast_CopyColorSubTable;
+   ctx->Driver.CopyConvolutionFilter1D = _swrast_CopyConvolutionFilter1D;
+   ctx->Driver.CopyConvolutionFilter2D = _swrast_CopyConvolutionFilter2D;
 }

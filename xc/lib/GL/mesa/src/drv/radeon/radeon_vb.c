@@ -291,6 +291,7 @@ void radeonPrintSetupFlags(char *msg, GLuint flags )
 
 void radeonCheckTexSizes( GLcontext *ctx )
 {
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
 
    if (!setup_tab[rmesa->SetupIndex].check_tex_sizes(ctx)) {
@@ -307,8 +308,8 @@ void radeonCheckTexSizes( GLcontext *ctx )
       }
 
       if (!(ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED))) {
-	 ctx->Driver.RenderInterp = setup_tab[rmesa->SetupIndex].interp;
-	 ctx->Driver.RenderCopyPV = setup_tab[rmesa->SetupIndex].copy_pv;
+	 tnl->Driver.RenderInterp = setup_tab[rmesa->SetupIndex].interp;
+	 tnl->Driver.RenderCopyPV = setup_tab[rmesa->SetupIndex].copy_pv;
       }
    }
 }
@@ -335,6 +336,7 @@ void radeonBuildVertices( GLcontext *ctx, GLuint start, GLuint count,
 void radeonChooseVertexState( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    GLuint ind = (RADEON_XYZW_BIT | RADEON_RGBA_BIT);
 
    if (ctx->_TriangleCaps & DD_SEPERATE_SPECULAR)
@@ -355,11 +357,11 @@ void radeonChooseVertexState( GLcontext *ctx )
        * necessary information for interpolation (edgeflag,
        * back-colors).
        */
-      ctx->Driver.RenderInterp = _swsetup_RenderInterp;
-      ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
+      tnl->Driver.RenderInterp = _swsetup_RenderInterp;
+      tnl->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
    } else {
-      ctx->Driver.RenderInterp = setup_tab[ind].interp;
-      ctx->Driver.RenderCopyPV = setup_tab[ind].copy_pv;
+      tnl->Driver.RenderInterp = setup_tab[ind].interp;
+      tnl->Driver.RenderCopyPV = setup_tab[ind].copy_pv;
    }
 
    if (setup_tab[ind].vertex_format != rmesa->vertex_format) {

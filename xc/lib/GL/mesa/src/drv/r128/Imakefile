@@ -168,6 +168,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		../../swrast/s_feedback.c \
 		../../swrast/s_fog.c \
 		../../swrast/s_histogram.c \
+		../../swrast/s_imaging.c \
 		../../swrast/s_lines.c \
 		../../swrast/s_logic.c \
 		../../swrast/s_masking.c \
@@ -179,6 +180,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		../../swrast/s_span.c \
 		../../swrast/s_stencil.c \
 		../../swrast/s_texture.c \
+		../../swrast/s_texstore.c \
 		../../swrast/s_triangle.c \
 		../../swrast/s_zoom.c \
 		../../swrast_setup/ss_context.c \
@@ -290,6 +292,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		../../swrast/s_feedback.o \
 		../../swrast/s_fog.o \
 		../../swrast/s_histogram.o \
+		../../swrast/s_imaging.o \
 		../../swrast/s_lines.o \
 		../../swrast/s_logic.o \
 		../../swrast/s_masking.o \
@@ -301,6 +304,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		../../swrast/s_span.o \
 		../../swrast/s_stencil.o \
 		../../swrast/s_texture.o \
+		../../swrast/s_texstore.o \
 		../../swrast/s_triangle.o \
 		../../swrast/s_zoom.o \
 		../../swrast_setup/ss_context.o \

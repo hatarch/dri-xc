@@ -395,6 +395,11 @@ radeonDestroyContext( __DRIcontextPrivate *driContextPriv )
          }
       }
 
+      _swsetup_DestroyContext( rmesa->glCtx );
+      _tnl_DestroyContext( rmesa->glCtx );
+      _ac_DestroyContext( rmesa->glCtx );
+      _swrast_DestroyContext( rmesa->glCtx );
+
       radeonFreeVB( rmesa->glCtx );
 
       /* free the Mesa context */

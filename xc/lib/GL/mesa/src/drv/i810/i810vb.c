@@ -333,6 +333,7 @@ void i810PrintSetupFlags(char *msg, GLuint flags )
 
 void i810CheckTexSizes( GLcontext *ctx )
 {
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    i810ContextPtr imesa = I810_CONTEXT( ctx );
 
    if (!setup_tab[imesa->setupindex].check_tex_sizes(ctx)) {
@@ -343,8 +344,8 @@ void i810CheckTexSizes( GLcontext *ctx )
 
       if (!imesa->Fallback && 
 	  !(ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED))) {
-	 ctx->Driver.RenderInterp = setup_tab[imesa->setupindex].interp;
-	 ctx->Driver.RenderCopyPV = setup_tab[imesa->setupindex].copy_pv;
+	 tnl->Driver.RenderInterp = setup_tab[imesa->setupindex].interp;
+	 tnl->Driver.RenderCopyPV = setup_tab[imesa->setupindex].copy_pv;
       }
    }
 }
@@ -397,6 +398,7 @@ void i810BuildVertices( GLcontext *ctx,
 
 void i810ChooseVertexState( GLcontext *ctx )
 {
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    i810ContextPtr imesa = I810_CONTEXT( ctx );
    GLuint ind = I810_XYZW_BIT|I810_RGBA_BIT;
 
@@ -414,11 +416,11 @@ void i810ChooseVertexState( GLcontext *ctx )
    imesa->setupindex = ind;
 
    if (ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED)) {
-      ctx->Driver.RenderInterp = _swsetup_RenderInterp;
-      ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
+      tnl->Driver.RenderInterp = _swsetup_RenderInterp;
+      tnl->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
    } else {
-      ctx->Driver.RenderInterp = setup_tab[ind].interp;
-      ctx->Driver.RenderCopyPV = setup_tab[ind].copy_pv;
+      tnl->Driver.RenderInterp = setup_tab[ind].interp;
+      tnl->Driver.RenderCopyPV = setup_tab[ind].copy_pv;
    }
 
    if (setup_tab[ind].vertex_format != imesa->Setup[I810_CTXREG_VF]) {

@@ -622,10 +622,11 @@ static void init_rast_tab( void )
 static void mgaRenderClippedPoly( GLcontext *ctx, const GLuint *elts, GLuint n )
 {
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
-   struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
+   struct vertex_buffer *VB = &tnl->vb;
    GLuint prim = mmesa->render_primitive;
 
-   if (ctx->Driver.RenderInterp == _swsetup_RenderInterp)
+   if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
       _swsetup_RenderProjectInterpVerts( ctx );
 
    /* Render the new vertices as an unclipped polygon. 
@@ -633,21 +634,22 @@ static void mgaRenderClippedPoly( GLcontext *ctx, const GLuint *elts, GLuint n )
    {
       GLuint *tmp = VB->Elts;
       VB->Elts = (GLuint *)elts;
-      ctx->Driver.RenderTabElts[GL_POLYGON]( ctx, 0, n, PRIM_BEGIN|PRIM_END );
+      tnl->Driver.RenderTabElts[GL_POLYGON]( ctx, 0, n, PRIM_BEGIN|PRIM_END );
       VB->Elts = tmp;
    }
 
    /* Restore the render primitive
     */
    if (prim != GL_POLYGON)
-      ctx->Driver.RenderPrimitive( ctx, prim );
+      tnl->Driver.RenderPrimitive( ctx, prim );
 }
 
 static void mgaRenderClippedLine( GLcontext *ctx, GLuint ii, GLuint jj )
 {
-   if (ctx->Driver.RenderInterp == _swsetup_RenderInterp)
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
+   if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
       _swsetup_RenderProjectInterpVerts( ctx );
-   ctx->Driver.LineFunc( ctx, ii, jj );
+   tnl->Driver.LineFunc( ctx, ii, jj );
 }
 
 static void mgaFastRenderClippedPoly( GLcontext *ctx, const GLuint *elts, 
@@ -692,6 +694,7 @@ static void mgaFastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 
 static void mgaChooseRenderState(GLcontext *ctx)
 {
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
    GLuint flags = ctx->_TriangleCaps;
    GLuint index = 0;
@@ -731,21 +734,21 @@ static void mgaChooseRenderState(GLcontext *ctx)
    if (mmesa->renderindex != index) {
       mmesa->renderindex = index;
 
-      ctx->Driver.PointsFunc = rast_tab[index].points;
-      ctx->Driver.LineFunc = rast_tab[index].line;
-      ctx->Driver.TriangleFunc = rast_tab[index].triangle;
-      ctx->Driver.QuadFunc = rast_tab[index].quad;
+      tnl->Driver.PointsFunc = rast_tab[index].points;
+      tnl->Driver.LineFunc = rast_tab[index].line;
+      tnl->Driver.TriangleFunc = rast_tab[index].triangle;
+      tnl->Driver.QuadFunc = rast_tab[index].quad;
          
       if (index == 0) {
-	 ctx->Driver.RenderTabVerts = mga_render_tab_verts;
-	 ctx->Driver.RenderTabElts = mga_render_tab_elts;
-	 ctx->Driver.RenderClippedLine = line; /* from tritmp.h */
-	 ctx->Driver.RenderClippedPolygon = mgaFastRenderClippedPoly;
+	 tnl->Driver.RenderTabVerts = mga_render_tab_verts;
+	 tnl->Driver.RenderTabElts = mga_render_tab_elts;
+	 tnl->Driver.RenderClippedLine = line; /* from tritmp.h */
+	 tnl->Driver.RenderClippedPolygon = mgaFastRenderClippedPoly;
       } else {
-	 ctx->Driver.RenderTabVerts = _tnl_render_tab_verts;
-	 ctx->Driver.RenderTabElts = _tnl_render_tab_elts;
-	 ctx->Driver.RenderClippedLine = mgaRenderClippedLine;
-	 ctx->Driver.RenderClippedPolygon = mgaRenderClippedPoly;
+	 tnl->Driver.RenderTabVerts = _tnl_render_tab_verts;
+	 tnl->Driver.RenderTabElts = _tnl_render_tab_elts;
+	 tnl->Driver.RenderClippedLine = mgaRenderClippedLine;
+	 tnl->Driver.RenderClippedPolygon = mgaRenderClippedPoly;
       }
    }
 }
@@ -776,11 +779,12 @@ static void mgaPipelineStart( GLcontext *ctx )
 
 static void mgaRenderStart( GLcontext *ctx )
 {
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    mgaCheckTexSizes( ctx );
 
    /* If using old interp, may need to import data, etc.
     */
-   if (ctx->Driver.RenderInterp == _swsetup_RenderInterp)
+   if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
       _swsetup_RenderStart( ctx );
 }
 
@@ -860,6 +864,7 @@ static void mgaRenderFinish( GLcontext *ctx )
 
 void mgaFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 {
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
    GLuint oldfallback = mmesa->Fallback;
 
@@ -867,22 +872,22 @@ void mgaFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
       mmesa->Fallback |= bit;
       if (oldfallback == 0) {
 	 FLUSH_BATCH(mmesa);
-	 ctx->Driver.PointsFunc = _swsetup_Points;
-	 ctx->Driver.LineFunc = _swsetup_Line;
-	 ctx->Driver.TriangleFunc = _swsetup_Triangle;
-	 ctx->Driver.QuadFunc = _swsetup_Quad;
-	 ctx->Driver.RenderTabVerts = _tnl_render_tab_verts;
-	 ctx->Driver.RenderTabElts = _tnl_render_tab_elts;
-	 ctx->Driver.BuildProjectedVertices = _swsetup_BuildProjectedVertices;
-	 ctx->Driver.PipelineStart = 0;
-	 ctx->Driver.RenderStart = _swsetup_RenderStart;
-	 ctx->Driver.RenderFinish = _swsetup_RenderFinish;
-	 ctx->Driver.RenderPrimitive = _swsetup_RenderPrimitive;
-	 ctx->Driver.RenderInterp = _swsetup_RenderInterp;
-	 ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
-	 ctx->Driver.RenderClippedLine = _swsetup_RenderClippedLine;
-	 ctx->Driver.RenderClippedPolygon = _swsetup_RenderClippedPolygon;
-	 ctx->Driver.MultipassFunc = 0;
+	 tnl->Driver.PointsFunc = _swsetup_Points;
+	 tnl->Driver.LineFunc = _swsetup_Line;
+	 tnl->Driver.TriangleFunc = _swsetup_Triangle;
+	 tnl->Driver.QuadFunc = _swsetup_Quad;
+	 tnl->Driver.RenderTabVerts = _tnl_render_tab_verts;
+	 tnl->Driver.RenderTabElts = _tnl_render_tab_elts;
+	 tnl->Driver.BuildProjectedVertices = _swsetup_BuildProjectedVertices;
+	 tnl->Driver.PipelineStart = 0;
+	 tnl->Driver.RenderStart = _swsetup_RenderStart;
+	 tnl->Driver.RenderFinish = _swsetup_RenderFinish;
+	 tnl->Driver.RenderPrimitive = _swsetup_RenderPrimitive;
+	 tnl->Driver.RenderInterp = _swsetup_RenderInterp;
+	 tnl->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
+	 tnl->Driver.RenderClippedLine = _swsetup_RenderClippedLine;
+	 tnl->Driver.RenderClippedPolygon = _swsetup_RenderClippedPolygon;
+	 tnl->Driver.MultipassFunc = 0;
 	 mmesa->renderindex = ~0;
       }
    }
@@ -890,11 +895,11 @@ void mgaFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
       mmesa->Fallback &= ~bit;
       if (oldfallback == bit) {
 	 _swrast_flush( ctx );
-	 ctx->Driver.PipelineStart = mgaPipelineStart;
-	 ctx->Driver.RenderStart = mgaRenderStart;
-	 ctx->Driver.RenderPrimitive = mgaRenderPrimitive;
-	 ctx->Driver.RenderFinish = mgaRenderFinish;
-	 ctx->Driver.BuildProjectedVertices = mgaBuildVertices;
+	 tnl->Driver.PipelineStart = mgaPipelineStart;
+	 tnl->Driver.RenderStart = mgaRenderStart;
+	 tnl->Driver.RenderPrimitive = mgaRenderPrimitive;
+	 tnl->Driver.RenderFinish = mgaRenderFinish;
+	 tnl->Driver.BuildProjectedVertices = mgaBuildVertices;
 	 mmesa->new_gl_state |= (_MGA_NEW_RENDERSTATE |
 				 _MGA_NEW_RASTERSETUP);
       }
@@ -904,6 +909,7 @@ void mgaFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 
 void mgaDDInitTriFuncs( GLcontext *ctx )
 {
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
    static int firsttime = 1;
    if (firsttime) {
@@ -913,13 +919,13 @@ void mgaDDInitTriFuncs( GLcontext *ctx )
 
    mmesa->renderindex = ~0;
 	
-   ctx->Driver.PipelineStart            = mgaPipelineStart;
-   ctx->Driver.RenderStart              = mgaRenderStart;
-   ctx->Driver.RenderFinish             = mgaRenderFinish; 
-   ctx->Driver.RenderPrimitive          = mgaRenderPrimitive;
-   ctx->Driver.ResetLineStipple         = _swrast_ResetLineStipple;
-   ctx->Driver.RenderInterp             = _swsetup_RenderInterp;
-   ctx->Driver.RenderCopyPV             = _swsetup_RenderCopyPV;
-   ctx->Driver.BuildProjectedVertices   = mgaBuildVertices;
-   ctx->Driver.MultipassFunc		= NULL;
+   tnl->Driver.PipelineStart            = mgaPipelineStart;
+   tnl->Driver.RenderStart              = mgaRenderStart;
+   tnl->Driver.RenderFinish             = mgaRenderFinish; 
+   tnl->Driver.RenderPrimitive          = mgaRenderPrimitive;
+   tnl->Driver.ResetLineStipple         = _swrast_ResetLineStipple;
+   tnl->Driver.RenderInterp             = _swsetup_RenderInterp;
+   tnl->Driver.RenderCopyPV             = _swsetup_RenderCopyPV;
+   tnl->Driver.BuildProjectedVertices   = mgaBuildVertices;
+   tnl->Driver.MultipassFunc		= NULL;
 }

@@ -2,7 +2,7 @@
 #include "mtypes.h"
 #include "i810span.h"
 #include "i810ioctl.h"
-
+#include "swrast/swrast.h"
 
 #define DBG 0
 
@@ -138,37 +138,49 @@ do {								\
 #include "depthtmp.h"
 
 
+static void i810SetReadBuffer(GLcontext *ctx, GLframebuffer *colorBuffer,
+				GLenum mode )
+{
+   i810ContextPtr imesa = I810_CONTEXT(ctx);
+
+   if (mode == GL_FRONT_LEFT) {
+      imesa->readMap = (char *)imesa->driScreen->pFB;
+   } 
+   else if (mode == GL_BACK_LEFT) {
+      imesa->readMap = imesa->i810Screen->back.map;
+   }
+   else {
+      ASSERT(0);
+   }
+}
+
 
 void i810InitSpanFuncs( GLcontext *ctx )
 {
+   struct swrast_device_driver *swdd = _swrast_GetDeviceDriverReference(ctx);
+
+   swdd->SetReadBuffer = i810SetReadBuffer;
+
    if (1) {
-      ctx->Driver.WriteRGBASpan = i810WriteRGBASpan_565;
-      ctx->Driver.WriteRGBSpan = i810WriteRGBSpan_565;
-      ctx->Driver.WriteMonoRGBASpan = i810WriteMonoRGBASpan_565;
-      ctx->Driver.WriteRGBAPixels = i810WriteRGBAPixels_565;
-      ctx->Driver.WriteMonoRGBAPixels = i810WriteMonoRGBAPixels_565; 
-      ctx->Driver.ReadRGBASpan = i810ReadRGBASpan_565;
-      ctx->Driver.ReadRGBAPixels = i810ReadRGBAPixels_565;
+      swdd->WriteRGBASpan = i810WriteRGBASpan_565;
+      swdd->WriteRGBSpan = i810WriteRGBSpan_565;
+      swdd->WriteMonoRGBASpan = i810WriteMonoRGBASpan_565;
+      swdd->WriteRGBAPixels = i810WriteRGBAPixels_565;
+      swdd->WriteMonoRGBAPixels = i810WriteMonoRGBAPixels_565; 
+      swdd->ReadRGBASpan = i810ReadRGBASpan_565;
+      swdd->ReadRGBAPixels = i810ReadRGBAPixels_565;
    } else {
-      ctx->Driver.WriteRGBASpan = i810WriteRGBASpan_555;
-      ctx->Driver.WriteRGBSpan = i810WriteRGBSpan_555;
-      ctx->Driver.WriteMonoRGBASpan = i810WriteMonoRGBASpan_555;
-      ctx->Driver.WriteRGBAPixels = i810WriteRGBAPixels_555;
-      ctx->Driver.WriteMonoRGBAPixels = i810WriteMonoRGBAPixels_555;
-      ctx->Driver.ReadRGBASpan = i810ReadRGBASpan_555;
-      ctx->Driver.ReadRGBAPixels = i810ReadRGBAPixels_555;
+      swdd->WriteRGBASpan = i810WriteRGBASpan_555;
+      swdd->WriteRGBSpan = i810WriteRGBSpan_555;
+      swdd->WriteMonoRGBASpan = i810WriteMonoRGBASpan_555;
+      swdd->WriteRGBAPixels = i810WriteRGBAPixels_555;
+      swdd->WriteMonoRGBAPixels = i810WriteMonoRGBAPixels_555;
+      swdd->ReadRGBASpan = i810ReadRGBASpan_555;
+      swdd->ReadRGBAPixels = i810ReadRGBAPixels_555;
    }
 
-   ctx->Driver.ReadDepthSpan = i810ReadDepthSpan_16;
-   ctx->Driver.WriteDepthSpan = i810WriteDepthSpan_16;
-   ctx->Driver.ReadDepthPixels = i810ReadDepthPixels_16;
-   ctx->Driver.WriteDepthPixels = i810WriteDepthPixels_16;
-
-   ctx->Driver.WriteCI8Span        =NULL;
-   ctx->Driver.WriteCI32Span       =NULL;
-   ctx->Driver.WriteMonoCISpan     =NULL;
-   ctx->Driver.WriteCI32Pixels     =NULL;
-   ctx->Driver.WriteMonoCIPixels   =NULL;
-   ctx->Driver.ReadCI32Span        =NULL;
-   ctx->Driver.ReadCI32Pixels      =NULL;
+   swdd->ReadDepthSpan = i810ReadDepthSpan_16;
+   swdd->WriteDepthSpan = i810WriteDepthSpan_16;
+   swdd->ReadDepthPixels = i810ReadDepthPixels_16;
+   swdd->WriteDepthPixels = i810WriteDepthPixels_16;
 }

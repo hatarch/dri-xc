@@ -480,6 +480,13 @@ void tdfxDestroyContext( __DRIcontextPrivate *driContextPriv )
 
       tdfxTMClose(fxMesa);  /* free texture memory */
 
+      _swsetup_DestroyContext( fxMesa->glCtx );
+      _tnl_DestroyContext( fxMesa->glCtx );
+      _ac_DestroyContext( fxMesa->glCtx );
+      _swrast_DestroyContext( fxMesa->glCtx );
+
+      tdfxFreeVB( fxMesa->glCtx );
+
       /* Free Mesa context */
       fxMesa->glCtx->DriverCtx = NULL;
       _mesa_destroy_context(fxMesa->glCtx);

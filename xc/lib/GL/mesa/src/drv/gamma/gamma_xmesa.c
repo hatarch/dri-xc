@@ -57,6 +57,17 @@ gammaDestroyContext(__DRIcontextPrivate *driContextPriv)
     gammaContextPtr gmesa = (gammaContextPtr)driContextPriv->driverPrivate;
 
     if (gmesa) {
+      _swsetup_DestroyContext( gmesa->glCtx );
+      _tnl_DestroyContext( gmesa->glCtx );
+      _ac_DestroyContext( gmesa->glCtx );
+      _swrast_DestroyContext( gmesa->glCtx );
+
+      gammaFreeVB( gmesa->glCtx );
+
+      /* free the Mesa context */
+      gmesa->glCtx->DriverCtx = NULL;
+      _mesa_destroy_context(gmesa->glCtx);
+
       Xfree(gmesa);
       driContextPriv->driverPrivate = NULL;
     }

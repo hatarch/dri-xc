@@ -584,6 +584,8 @@ static void r128CalcViewport( GLcontext *ctx )
    const GLfloat *v = ctx->Viewport._WindowMap.m;
    GLfloat *m = rmesa->hw_viewport;
 
+   fprintf(stderr, "depth scale: %f\n", rmesa->depth_scale);
+   
    /* See also r128_translate_vertex.  
     */
    m[MAT_SX] =   v[MAT_SX];
@@ -666,29 +668,6 @@ static GLboolean r128DDSetDrawBuffer( GLcontext *ctx, GLenum mode )
    }
 
    return found;
-}
-
-static void r128DDSetReadBuffer( GLcontext *ctx,
-				 GLframebuffer *colorBuffer,
-				 GLenum mode )
-{
-   r128ContextPtr rmesa = R128_CONTEXT(ctx);
-
-   switch ( mode ) {
-   case GL_FRONT_LEFT:
-      rmesa->readOffset = rmesa->r128Screen->frontOffset;
-      rmesa->readPitch  = rmesa->r128Screen->frontPitch;
-      FALLBACK( rmesa, R128_FALLBACK_READ_BUFFER, GL_FALSE );
-      break;
-   case GL_BACK_LEFT:
-      rmesa->readOffset = rmesa->r128Screen->backOffset;
-      rmesa->readPitch  = rmesa->r128Screen->backPitch;
-      FALLBACK( rmesa, R128_FALLBACK_READ_BUFFER, GL_FALSE );
-      break;
-   default:
-      FALLBACK( rmesa, R128_FALLBACK_READ_BUFFER, GL_TRUE );
-      break;
-   }
 }
 
 
@@ -1136,7 +1115,6 @@ void r128DDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.ClearIndex		= NULL;
    ctx->Driver.ClearColor		= r128DDClearColor;
    ctx->Driver.SetDrawBuffer		= r128DDSetDrawBuffer;
-   ctx->Driver.SetReadBuffer		= r128DDSetReadBuffer;
 
    ctx->Driver.IndexMask		= NULL;
    ctx->Driver.ColorMask		= r128DDColorMask;
@@ -1166,4 +1144,20 @@ void r128DDInitStateFuncs( GLcontext *ctx )
 
    ctx->Driver.DepthRange               = r128DepthRange;
    ctx->Driver.Viewport                 = r128Viewport;
+
+   /* Pixel path fallbacks.
+    */
+   ctx->Driver.Accum = _swrast_Accum;
+   ctx->Driver.Bitmap = _swrast_Bitmap;
+   ctx->Driver.CopyPixels = _swrast_CopyPixels;
+   ctx->Driver.DrawPixels = _swrast_DrawPixels;
+   ctx->Driver.ReadPixels = _swrast_ReadPixels;
+   ctx->Driver.ResizeBuffersMESA = _swrast_alloc_buffers;
+
+   /* Swrast hooks for imaging extensions:
+    */
+   ctx->Driver.CopyColorTable = _swrast_CopyColorTable;
+   ctx->Driver.CopyColorSubTable = _swrast_CopyColorSubTable;
+   ctx->Driver.CopyConvolutionFilter1D = _swrast_CopyConvolutionFilter1D;
+   ctx->Driver.CopyConvolutionFilter2D = _swrast_CopyConvolutionFilter2D;
 }

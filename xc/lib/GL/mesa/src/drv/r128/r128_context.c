@@ -41,6 +41,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_state.h"
 #include "r128_span.h"
 #include "r128_tex.h"
+#include "r128_tris.h"
 #include "r128_vb.h"
 
 
@@ -159,7 +160,6 @@ GLboolean r128CreateContext( Display *dpy, GLvisual *glVisual,
    ctx->Const.MaxLineWidthAA = 1.0;
    ctx->Const.LineWidthGranularity = 1.0;
 
-
 #if ENABLE_PERF_BOXES
    if ( getenv( "LIBGL_PERFORMANCE_BOXES" ) ) {
       rmesa->boxes = 1;
@@ -186,6 +186,7 @@ GLboolean r128CreateContext( Display *dpy, GLvisual *glVisual,
    _swrast_allow_vertex_fog( ctx, GL_TRUE );
 
    r128InitVB( ctx );
+   r128InitTriFuncs( ctx );
    r128DDInitExtensions( ctx );
    r128DDInitDriverFuncs( ctx );
    r128DDInitIoctlFuncs( ctx );
@@ -201,8 +202,10 @@ GLboolean r128CreateContext( Display *dpy, GLvisual *glVisual,
 
 /* Destroy the device specific context.
  */
-void r128DestroyContext( r128ContextPtr rmesa )
+void r128DestroyContext( __DRIcontextPrivate *driContextPriv  )
 {
+   r128ContextPtr rmesa = (r128ContextPtr) driContextPriv->driverPrivate;
+
    assert(rmesa);  /* should never be null */
    if ( rmesa ) {
       if (rmesa->glCtx->Shared->RefCount == 1) {
@@ -224,7 +227,12 @@ void r128DestroyContext( r128ContextPtr rmesa )
          }
       }
 
-      r128FreeVB( rmesa );
+      _swsetup_DestroyContext( rmesa->glCtx );
+      _tnl_DestroyContext( rmesa->glCtx );
+      _ac_DestroyContext( rmesa->glCtx );
+      _swrast_DestroyContext( rmesa->glCtx );
+
+      r128FreeVB( rmesa->glCtx );
 
       /* free the Mesa context */
       rmesa->glCtx->DriverCtx = NULL;

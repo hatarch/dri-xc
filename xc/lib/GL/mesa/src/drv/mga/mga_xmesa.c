@@ -362,11 +362,6 @@ mgaCreateContext( Display *dpy, GLvisual *mesaVis,
    mmesa->texAge[0] = 0;
    mmesa->texAge[1] = 0;
    
-#if 00
-   ctx->DriverCtx = (void *) mmesa;
-   mmesa->glCtx = ctx;
-#endif
-
    /* Initialize the software rasterizer and helper modules.
     */
    _swrast_CreateContext( ctx );
@@ -411,6 +406,15 @@ mgaDestroyContext(__DRIcontextPrivate *driContextPriv)
 
    assert(mmesa); /* should never be null */
    if (mmesa) {
+      _swsetup_DestroyContext( mmesa->glCtx );
+      _tnl_DestroyContext( mmesa->glCtx );
+      _ac_DestroyContext( mmesa->glCtx );
+      _swrast_DestroyContext( mmesa->glCtx );
+
+      mgaFreeVB( mmesa->glCtx );
+
+
+
       /* free the Mesa context */
       mmesa->glCtx->DriverCtx = NULL;
       _mesa_destroy_context(mmesa->glCtx);

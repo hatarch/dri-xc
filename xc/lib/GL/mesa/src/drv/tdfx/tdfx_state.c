@@ -1025,32 +1025,6 @@ static GLboolean tdfxDDSetDrawBuffer( GLcontext *ctx, GLenum mode )
 }
 
 
-/* Set the buffer used for reading */
-/* XXX support for separate read/draw buffers hasn't been tested */
-static void tdfxDDSetReadBuffer( GLcontext *ctx,
-				 GLframebuffer *buffer, GLenum mode )
-{
-   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-   (void) buffer;
-
-   FLUSH_BATCH( fxMesa );
-
-   switch ( mode ) {
-   case GL_FRONT_LEFT:
-      fxMesa->ReadBuffer = GR_BUFFER_FRONTBUFFER;
-      FALLBACK( fxMesa, TDFX_FALLBACK_READ_BUFFER, GL_FALSE );
-      break;
-
-   case GL_BACK_LEFT:
-      fxMesa->ReadBuffer = GR_BUFFER_BACKBUFFER;
-      FALLBACK( fxMesa, TDFX_FALLBACK_READ_BUFFER, GL_FALSE );
-      break;
-
-   default:
-      FALLBACK( fxMesa, TDFX_FALLBACK_READ_BUFFER, GL_TRUE );
-      break;
-   }
-}
 
 /* =============================================================
  * Polygon stipple
@@ -1368,7 +1342,6 @@ void tdfxDDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.ClearIndex		= NULL;
    ctx->Driver.ClearColor		= tdfxDDClearColor;
    ctx->Driver.SetDrawBuffer		= tdfxDDSetDrawBuffer;
-   ctx->Driver.SetReadBuffer		= tdfxDDSetReadBuffer;
 
    ctx->Driver.IndexMask		= NULL;
    ctx->Driver.ColorMask		= tdfxDDColorMask;
@@ -1410,11 +1383,11 @@ void tdfxDDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.TexImage3D               = _mesa_store_teximage3d;
    ctx->Driver.TexSubImage1D            = _mesa_store_texsubimage1d;
    ctx->Driver.TexSubImage3D            = _mesa_store_texsubimage3d;
-   ctx->Driver.CopyTexImage1D           = _mesa_copy_teximage1d;
-   ctx->Driver.CopyTexImage2D           = _mesa_copy_teximage2d;
-   ctx->Driver.CopyTexSubImage1D        = _mesa_copy_texsubimage1d;
-   ctx->Driver.CopyTexSubImage2D        = _mesa_copy_texsubimage2d;
-   ctx->Driver.CopyTexSubImage3D        = _mesa_copy_texsubimage3d;
+   ctx->Driver.CopyTexImage1D           = _swrast_copy_teximage1d;
+   ctx->Driver.CopyTexImage2D           = _swrast_copy_teximage2d;
+   ctx->Driver.CopyTexSubImage1D        = _swrast_copy_texsubimage1d;
+   ctx->Driver.CopyTexSubImage2D        = _swrast_copy_texsubimage2d;
+   ctx->Driver.CopyTexSubImage3D        = _swrast_copy_texsubimage3d;
    ctx->Driver.TestProxyTexImage        = _mesa_test_proxy_teximage;
 
 /*     ctx->Driver.GetTexImage		= tdfxDDGetTexImage; */
@@ -1431,4 +1404,12 @@ void tdfxDDInitStateFuncs( GLcontext *ctx )
    }
 
    ctx->Driver.Viewport			= tdfxDDViewport;
+
+
+   /* Swrast hooks for imaging extensions:
+    */
+   ctx->Driver.CopyColorTable = _swrast_CopyColorTable;
+   ctx->Driver.CopyColorSubTable = _swrast_CopyColorSubTable;
+   ctx->Driver.CopyConvolutionFilter1D = _swrast_CopyConvolutionFilter1D;
+   ctx->Driver.CopyConvolutionFilter2D = _swrast_CopyConvolutionFilter2D;
 }

@@ -100,9 +100,10 @@ static void VERT_FALLBACK( GLcontext *ctx,
 			   GLuint count,
 			   GLuint flags )
 {
-   ctx->Driver.RenderPrimitive( ctx, flags & PRIM_MODE_MASK );
-   ctx->Driver.BuildProjectedVertices( ctx, start, count, ~0 );
-   ctx->Driver.RenderTabVerts[flags&PRIM_MODE_MASK]( ctx, start, count, flags );
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
+   tnl->Driver.RenderPrimitive( ctx, flags & PRIM_MODE_MASK );
+   tnl->Driver.BuildProjectedVertices( ctx, start, count, ~0 );
+   tnl->Driver.RenderTabVerts[flags&PRIM_MODE_MASK]( ctx, start, count, flags );
    I810_CONTEXT(ctx)->SetupNewInputs = VERT_CLIP;
 }
 
@@ -151,7 +152,7 @@ static GLboolean i810_run_render( GLcontext *ctx,
    
    imesa->SetupNewInputs = VERT_CLIP;      
 
-   ctx->Driver.RenderStart( ctx );
+   tnl->Driver.RenderStart( ctx );
 
    for (i = 0 ; !(flags & PRIM_LAST) ; i += length)
    {
@@ -162,7 +163,7 @@ static GLboolean i810_run_render( GLcontext *ctx,
 							flags );
    } 
 
-   ctx->Driver.RenderFinish( ctx );
+   tnl->Driver.RenderFinish( ctx );
 
    return GL_FALSE;		/* finished the pipe */
 }

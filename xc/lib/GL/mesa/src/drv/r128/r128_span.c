@@ -376,29 +376,55 @@ do {									\
 #define WRITE_DEPTH(_x, _y, d)                                                \
     *(GLuint *)(buf + _x*4 + _y*pitch) = d
 
-void r128DDInitSpanFuncs( GLcontext *ctx )
+
+
+static void r128DDSetReadBuffer( GLcontext *ctx,
+				 GLframebuffer *colorBuffer,
+				 GLenum mode )
 {
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
 
+   switch ( mode ) {
+   case GL_FRONT_LEFT:
+      rmesa->readOffset = rmesa->r128Screen->frontOffset;
+      rmesa->readPitch  = rmesa->r128Screen->frontPitch;
+      break;
+   case GL_BACK_LEFT:
+      rmesa->readOffset = rmesa->r128Screen->backOffset;
+      rmesa->readPitch  = rmesa->r128Screen->backPitch;
+      break;
+   default:
+      break;
+   }
+}
+
+
+void r128DDInitSpanFuncs( GLcontext *ctx )
+{
+   r128ContextPtr rmesa = R128_CONTEXT(ctx);
+   struct swrast_device_driver *swdd = _swrast_GetDeviceDriverReference(ctx);
+
+   swdd->SetReadBuffer = r128DDSetReadBuffer;
+
    switch ( rmesa->r128Screen->cpp ) {
    case 2:
-      ctx->Driver.WriteRGBASpan		= r128WriteRGBASpan_RGB565;
-      ctx->Driver.WriteRGBSpan		= r128WriteRGBSpan_RGB565;
-      ctx->Driver.WriteMonoRGBASpan	= r128WriteMonoRGBASpan_RGB565;
-      ctx->Driver.WriteRGBAPixels	= r128WriteRGBAPixels_RGB565;
-      ctx->Driver.WriteMonoRGBAPixels	= r128WriteMonoRGBAPixels_RGB565;
-      ctx->Driver.ReadRGBASpan		= r128ReadRGBASpan_RGB565;
-      ctx->Driver.ReadRGBAPixels	= r128ReadRGBAPixels_RGB565;
+      swdd->WriteRGBASpan	= r128WriteRGBASpan_RGB565;
+      swdd->WriteRGBSpan	= r128WriteRGBSpan_RGB565;
+      swdd->WriteMonoRGBASpan	= r128WriteMonoRGBASpan_RGB565;
+      swdd->WriteRGBAPixels	= r128WriteRGBAPixels_RGB565;
+      swdd->WriteMonoRGBAPixels	= r128WriteMonoRGBAPixels_RGB565;
+      swdd->ReadRGBASpan	= r128ReadRGBASpan_RGB565;
+      swdd->ReadRGBAPixels	= r128ReadRGBAPixels_RGB565;
       break;
 
    case 4:
-      ctx->Driver.WriteRGBASpan		= r128WriteRGBASpan_ARGB8888;
-      ctx->Driver.WriteRGBSpan		= r128WriteRGBSpan_ARGB8888;
-      ctx->Driver.WriteMonoRGBASpan	= r128WriteMonoRGBASpan_ARGB8888;
-      ctx->Driver.WriteRGBAPixels	= r128WriteRGBAPixels_ARGB8888;
-      ctx->Driver.WriteMonoRGBAPixels	= r128WriteMonoRGBAPixels_ARGB8888;
-      ctx->Driver.ReadRGBASpan		= r128ReadRGBASpan_ARGB8888;
-      ctx->Driver.ReadRGBAPixels	= r128ReadRGBAPixels_ARGB8888;
+      swdd->WriteRGBASpan	= r128WriteRGBASpan_ARGB8888;
+      swdd->WriteRGBSpan	= r128WriteRGBSpan_ARGB8888;
+      swdd->WriteMonoRGBASpan	= r128WriteMonoRGBASpan_ARGB8888;
+      swdd->WriteRGBAPixels	= r128WriteRGBAPixels_ARGB8888;
+      swdd->WriteMonoRGBAPixels	= r128WriteMonoRGBAPixels_ARGB8888;
+      swdd->ReadRGBASpan	= r128ReadRGBASpan_ARGB8888;
+      swdd->ReadRGBAPixels	= r128ReadRGBAPixels_ARGB8888;
       break;
 
    default:
@@ -407,28 +433,28 @@ void r128DDInitSpanFuncs( GLcontext *ctx )
 
    switch ( rmesa->glCtx->Visual.depthBits ) {
    case 16:
-      ctx->Driver.ReadDepthSpan		= r128ReadDepthSpan_16;
-      ctx->Driver.WriteDepthSpan	= r128WriteDepthSpan_16;
-      ctx->Driver.ReadDepthPixels	= r128ReadDepthPixels_16;
-      ctx->Driver.WriteDepthPixels	= r128WriteDepthPixels_16;
+      swdd->ReadDepthSpan	= r128ReadDepthSpan_16;
+      swdd->WriteDepthSpan	= r128WriteDepthSpan_16;
+      swdd->ReadDepthPixels	= r128ReadDepthPixels_16;
+      swdd->WriteDepthPixels	= r128WriteDepthPixels_16;
       break;
 
    case 24:
-      ctx->Driver.ReadDepthSpan		= r128ReadDepthSpan_24_8;
-      ctx->Driver.WriteDepthSpan	= r128WriteDepthSpan_24_8;
-      ctx->Driver.ReadDepthPixels	= r128ReadDepthPixels_24_8;
-      ctx->Driver.WriteDepthPixels	= r128WriteDepthPixels_24_8;
+      swdd->ReadDepthSpan	= r128ReadDepthSpan_24_8;
+      swdd->WriteDepthSpan	= r128WriteDepthSpan_24_8;
+      swdd->ReadDepthPixels	= r128ReadDepthPixels_24_8;
+      swdd->WriteDepthPixels	= r128WriteDepthPixels_24_8;
       break;
 
    default:
       break;
    }
 
-   ctx->Driver.WriteCI8Span		= NULL;
-   ctx->Driver.WriteCI32Span		= NULL;
-   ctx->Driver.WriteMonoCISpan		= NULL;
-   ctx->Driver.WriteCI32Pixels		= NULL;
-   ctx->Driver.WriteMonoCIPixels	= NULL;
-   ctx->Driver.ReadCI32Span		= NULL;
-   ctx->Driver.ReadCI32Pixels		= NULL;
+   swdd->WriteCI8Span		= NULL;
+   swdd->WriteCI32Span		= NULL;
+   swdd->WriteMonoCISpan	= NULL;
+   swdd->WriteCI32Pixels	= NULL;
+   swdd->WriteMonoCIPixels	= NULL;
+   swdd->ReadCI32Span		= NULL;
+   swdd->ReadCI32Pixels		= NULL;
 }

@@ -267,19 +267,3 @@ GLboolean mgaDDSetDrawBuffer(GLcontext *ctx, GLenum mode )
    }
 }
 
-void mgaDDSetReadBuffer(GLcontext *ctx, GLframebuffer *buffer,
-			GLenum mode )
-{
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
-
-   if (mode == GL_FRONT_LEFT) 
-   {
-      mmesa->readOffset = mmesa->mgaScreen->frontOffset;
-      mmesa->read_buffer = MGA_FRONT;
-   } 
-   else 
-   {
-      mmesa->readOffset = mmesa->mgaScreen->backOffset;
-      mmesa->read_buffer = MGA_BACK;
-   }
-}

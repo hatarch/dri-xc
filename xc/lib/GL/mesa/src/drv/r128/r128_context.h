@@ -227,7 +227,7 @@ struct r128_context {
 extern GLboolean r128CreateContext( Display *dpy, GLvisual *glVisual,
 				    __DRIcontextPrivate *driContextPriv,
                                     void *sharedContextPrivate );
-extern void r128DestroyContext( r128ContextPtr rmesa );
+extern void r128DestroyContext( __DRIcontextPrivate * );
 
 
 /* ================================================================

@@ -466,9 +466,10 @@ radeon_fallback_point( radeonContextPtr rmesa,
 static void radeonRenderClippedPoly( GLcontext *ctx, const GLuint *elts, 
 				     GLuint n )
 {
-   struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
+   struct vertex_buffer *VB = &tnl->vb;
 
-   if (ctx->Driver.RenderInterp == _swsetup_RenderInterp)
+   if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
       _swsetup_RenderProjectInterpVerts( ctx );
 
    /* Render the new vertices as an unclipped polygon. 
@@ -476,16 +477,17 @@ static void radeonRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
    {
       GLuint *tmp = VB->Elts;
       VB->Elts = (GLuint *)elts;
-      ctx->Driver.RenderTabElts[GL_POLYGON]( ctx, 0, n, PRIM_BEGIN|PRIM_END );
+      tnl->Driver.RenderTabElts[GL_POLYGON]( ctx, 0, n, PRIM_BEGIN|PRIM_END );
       VB->Elts = tmp;
    }
 }
 
 static void radeonRenderClippedLine( GLcontext *ctx, GLuint ii, GLuint jj )
 {
-   if (ctx->Driver.RenderInterp == _swsetup_RenderInterp)
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
+   if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
       _swsetup_RenderProjectInterpVerts( ctx );
-   ctx->Driver.LineFunc( ctx, ii, jj );
+   tnl->Driver.LineFunc( ctx, ii, jj );
 }
 
 static void radeonFastRenderClippedPoly( GLcontext *ctx, const GLuint *elts, 
@@ -533,6 +535,7 @@ static void radeonFastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 
 static void radeonChooseRenderState(GLcontext *ctx)
 {
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    GLuint flags = ctx->_TriangleCaps;
    GLuint index = 0;
@@ -559,21 +562,21 @@ static void radeonChooseRenderState(GLcontext *ctx)
    }
 
    if (index != rmesa->RenderIndex) {
-      ctx->Driver.PointsFunc = rast_tab[index].points;
-      ctx->Driver.LineFunc = rast_tab[index].line;
-      ctx->Driver.TriangleFunc = rast_tab[index].triangle;
-      ctx->Driver.QuadFunc = rast_tab[index].quad;
+      tnl->Driver.PointsFunc = rast_tab[index].points;
+      tnl->Driver.LineFunc = rast_tab[index].line;
+      tnl->Driver.TriangleFunc = rast_tab[index].triangle;
+      tnl->Driver.QuadFunc = rast_tab[index].quad;
 
       if (index == 0) {
-	 ctx->Driver.RenderTabVerts = radeon_render_tab_verts;
-	 ctx->Driver.RenderTabElts = radeon_render_tab_elts;
-	 ctx->Driver.RenderClippedLine = ctx->Driver.LineFunc;
-	 ctx->Driver.RenderClippedPolygon = radeonFastRenderClippedPoly;
+	 tnl->Driver.RenderTabVerts = radeon_render_tab_verts;
+	 tnl->Driver.RenderTabElts = radeon_render_tab_elts;
+	 tnl->Driver.RenderClippedLine = tnl->Driver.LineFunc;
+	 tnl->Driver.RenderClippedPolygon = radeonFastRenderClippedPoly;
       } else {
-	 ctx->Driver.RenderTabVerts = _tnl_render_tab_verts;
-	 ctx->Driver.RenderTabElts = _tnl_render_tab_elts;
-	 ctx->Driver.RenderClippedLine = radeonRenderClippedLine;
-	 ctx->Driver.RenderClippedPolygon = radeonRenderClippedPoly;
+	 tnl->Driver.RenderTabVerts = _tnl_render_tab_verts;
+	 tnl->Driver.RenderTabElts = _tnl_render_tab_elts;
+	 tnl->Driver.RenderClippedLine = radeonRenderClippedLine;
+	 tnl->Driver.RenderClippedPolygon = radeonRenderClippedPoly;
       }
 
       rmesa->RenderIndex = index;
@@ -629,6 +632,8 @@ static void radeonRenderPrimitive( GLcontext *ctx, GLenum prim )
 
 static void radeonRenderStart( GLcontext *ctx )
 {
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
+
    /* Check for projective texturing.  Make sure all texcoord
     * pointers point to something.  (fix in mesa?)  
     */
@@ -636,7 +641,7 @@ static void radeonRenderStart( GLcontext *ctx )
 
    /* If using old interp, may need to import data, etc.
     */
-   if (ctx->Driver.RenderInterp == _swsetup_RenderInterp)
+   if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
       _swsetup_RenderStart( ctx );
 }
 
@@ -658,27 +663,28 @@ static void radeonResetLineStipple( GLcontext *ctx )
 void radeonFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    GLuint oldfallback = rmesa->Fallback;
 
    if (mode) {
       rmesa->Fallback |= bit;
       if (oldfallback == 0) {
 	 RADEON_FIREVERTICES( rmesa );
-	 ctx->Driver.PointsFunc = _swsetup_Points;
-	 ctx->Driver.LineFunc = _swsetup_Line;
-	 ctx->Driver.TriangleFunc = _swsetup_Triangle;
-	 ctx->Driver.QuadFunc = _swsetup_Quad;
-	 ctx->Driver.RenderTabVerts = _tnl_render_tab_verts;
-	 ctx->Driver.RenderTabElts = _tnl_render_tab_elts;
-	 ctx->Driver.BuildProjectedVertices = _swsetup_BuildProjectedVertices;
-         ctx->Driver.PipelineStart = NULL;
-	 ctx->Driver.RenderStart = _swsetup_RenderStart;
-	 ctx->Driver.RenderFinish = _swsetup_RenderFinish;
-	 ctx->Driver.RenderPrimitive = _swsetup_RenderPrimitive;
-	 ctx->Driver.RenderInterp = _swsetup_RenderInterp;
-	 ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
-	 ctx->Driver.RenderClippedPolygon = _swsetup_RenderClippedPolygon;
-	 ctx->Driver.RenderClippedLine = _swsetup_RenderClippedLine;
+	 tnl->Driver.PointsFunc = _swsetup_Points;
+	 tnl->Driver.LineFunc = _swsetup_Line;
+	 tnl->Driver.TriangleFunc = _swsetup_Triangle;
+	 tnl->Driver.QuadFunc = _swsetup_Quad;
+	 tnl->Driver.RenderTabVerts = _tnl_render_tab_verts;
+	 tnl->Driver.RenderTabElts = _tnl_render_tab_elts;
+	 tnl->Driver.BuildProjectedVertices = _swsetup_BuildProjectedVertices;
+         tnl->Driver.PipelineStart = NULL;
+	 tnl->Driver.RenderStart = _swsetup_RenderStart;
+	 tnl->Driver.RenderFinish = _swsetup_RenderFinish;
+	 tnl->Driver.RenderPrimitive = _swsetup_RenderPrimitive;
+	 tnl->Driver.RenderInterp = _swsetup_RenderInterp;
+	 tnl->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
+	 tnl->Driver.RenderClippedPolygon = _swsetup_RenderClippedPolygon;
+	 tnl->Driver.RenderClippedLine = _swsetup_RenderClippedLine;
 	 _tnl_need_projected_coords( ctx, GL_TRUE );
 	 rmesa->RenderIndex = ~0;
       }
@@ -687,11 +693,11 @@ void radeonFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
       rmesa->Fallback &= ~bit;
       if (oldfallback == bit) {
 	 _swrast_flush( ctx );
-         ctx->Driver.PipelineStart = radeonPipelineStart;
-	 ctx->Driver.RenderStart = radeonRenderStart;
-	 ctx->Driver.RenderPrimitive = radeonRenderPrimitive;
-	 ctx->Driver.RenderFinish = radeonRenderFinish;
-	 ctx->Driver.BuildProjectedVertices = radeonBuildVertices; 
+         tnl->Driver.PipelineStart = radeonPipelineStart;
+	 tnl->Driver.RenderStart = radeonRenderStart;
+	 tnl->Driver.RenderPrimitive = radeonRenderPrimitive;
+	 tnl->Driver.RenderFinish = radeonRenderFinish;
+	 tnl->Driver.BuildProjectedVertices = radeonBuildVertices; 
 	 radeonChooseVertexState( ctx );
 	 radeonChooseRenderState( ctx );
       }
@@ -705,6 +711,8 @@ void radeonFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 
 void radeonInitTriFuncs( GLcontext *ctx )
 {
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
+
    static int firsttime = 1;
 
    if (firsttime) {
@@ -712,12 +720,12 @@ void radeonInitTriFuncs( GLcontext *ctx )
       firsttime = 0;
    }
 
-   ctx->Driver.PipelineStart = radeonPipelineStart;
-   ctx->Driver.RenderStart = radeonRenderStart;
-   ctx->Driver.RenderFinish = radeonRenderFinish; 
-   ctx->Driver.RenderPrimitive = radeonRenderPrimitive;
-   ctx->Driver.ResetLineStipple = radeonResetLineStipple;
-   ctx->Driver.RenderInterp = _swsetup_RenderInterp;
-   ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
-   ctx->Driver.BuildProjectedVertices = radeonBuildVertices;
+   tnl->Driver.PipelineStart = radeonPipelineStart;
+   tnl->Driver.RenderStart = radeonRenderStart;
+   tnl->Driver.RenderFinish = radeonRenderFinish; 
+   tnl->Driver.RenderPrimitive = radeonRenderPrimitive;
+   tnl->Driver.ResetLineStipple = radeonResetLineStipple;
+   tnl->Driver.RenderInterp = _swsetup_RenderInterp;
+   tnl->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
+   tnl->Driver.BuildProjectedVertices = radeonBuildVertices;
 }
