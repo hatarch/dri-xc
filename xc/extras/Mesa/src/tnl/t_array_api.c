@@ -50,10 +50,9 @@ static void fallback_drawarrays( GLcontext *ctx, GLenum mode, GLint start,
 {
    if (_tnl_hard_begin( ctx, mode )) {
       GLint i;
-      for (i = start; i < count; i++) {
-	 _tnl_array_element( ctx, i );
-      }
-      _tnl_end( ctx );
+      for (i = start; i < count; i++) 
+	 glArrayElement( i );
+      glEnd();
    }
 }
 
@@ -61,13 +60,11 @@ static void fallback_drawarrays( GLcontext *ctx, GLenum mode, GLint start,
 static void fallback_drawelements( GLcontext *ctx, GLenum mode, GLsizei count,
 				   const GLuint *indices)
 {
-   /* Simple version of the above code.
-    */
    if (_tnl_hard_begin(ctx, mode)) {
       GLint i;
       for (i = 0 ; i < count ; i++)
-	 _tnl_array_element( ctx, indices[i] );
-      _tnl_end( ctx );
+	 glArrayElement( indices[i] );
+      glEnd();
    }
 }
 
@@ -81,6 +78,8 @@ static void _tnl_draw_range_elements( GLcontext *ctx, GLenum mode,
    FLUSH_CURRENT( ctx, 0 );
    
    /*  fprintf(stderr, "%s\n", __FUNCTION__); */
+   if (tnl->pipeline.build_state_changes)
+      _tnl_validate_pipeline( ctx );
 
    _tnl_vb_bind_arrays( ctx, start, end );
 
@@ -125,14 +124,13 @@ _tnl_DrawArrays(GLenum mode, GLint start, GLsizei count)
       fallback_drawarrays( ctx, mode, start, start + count );
    }    
    else if (!ctx->Array.LockCount && count < thresh) {
-      /* Heuristic to try and accumulate multiple small arrays into
-       * a single immediate vb.
-       */
+      /* Small primitives: attempt to share a vb (at the expense of
+       * using the immediate interface).
+      */
       fallback_drawarrays( ctx, mode, start, start + count );
    } 
    else if (count < (GLint) ctx->Const.MaxArrayLockSize) {
-
-      /* Small primitives which can fit in a single vertex buffer:
+      /* Moderate primitives which can fit in a single vertex buffer:
        */
       FLUSH_CURRENT( ctx, 0 );
 
@@ -221,10 +219,6 @@ _tnl_DrawArrays(GLenum mode, GLint start, GLsizei count)
 
       FLUSH_CURRENT( ctx, 0 );
 
-/*        fprintf(stderr, "start %d count %d min %d modulo %d skip %d\n", */
-/*  	      start, count, minimum, modulo, skip); */
-
-      
       bufsz -= bufsz % modulo;
       bufsz -= minimum;
       count += start;
@@ -232,8 +226,6 @@ _tnl_DrawArrays(GLenum mode, GLint start, GLsizei count)
       for (j = start + minimum ; j < count ; j += nr + skip ) {
 
 	 nr = MIN2( bufsz, count - j );
-
-/*  	 fprintf(stderr, "%d..%d\n", j - minimum, j+nr); */
 
 	 _tnl_vb_bind_arrays( ctx, j - minimum, j + nr );
 
@@ -254,7 +246,6 @@ _tnl_DrawRangeElements(GLenum mode,
 		       GLsizei count, GLenum type, const GLvoid *indices)
 {
    GET_CURRENT_CONTEXT(ctx);
-   TNLcontext *tnl = TNL_CONTEXT(ctx);
    GLuint *ui_indices;
 
 /*     fprintf(stderr, "%s\n", __FUNCTION__); */
@@ -264,9 +255,6 @@ _tnl_DrawRangeElements(GLenum mode,
    if (!_mesa_validate_DrawRangeElements( ctx, mode, start, end, count,
                                           type, indices ))
       return;
-
-   if (tnl->pipeline.build_state_changes)
-      _tnl_validate_pipeline( ctx );
 
    ui_indices = (GLuint *)_ac_import_elements( ctx, GL_UNSIGNED_INT,
 					       count, type, indices );
@@ -321,7 +309,6 @@ _tnl_DrawElements(GLenum mode, GLsizei count, GLenum type,
 		  const GLvoid *indices)
 {
    GET_CURRENT_CONTEXT(ctx);
-   TNLcontext *tnl = TNL_CONTEXT(ctx);
    GLuint *ui_indices;
 
 /*     fprintf(stderr, "%s\n", __FUNCTION__); */
@@ -330,9 +317,6 @@ _tnl_DrawElements(GLenum mode, GLsizei count, GLenum type,
     */
    if (!_mesa_validate_DrawElements( ctx, mode, count, type, indices ))
       return;
-
-   if (tnl->pipeline.build_state_changes)
-      _tnl_validate_pipeline( ctx );
 
    ui_indices = (GLuint *)_ac_import_elements( ctx, GL_UNSIGNED_INT,
 					       count, type, indices );

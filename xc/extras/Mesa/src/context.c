@@ -1406,6 +1406,12 @@ static void add_debug_flags( const char *debug )
 
    if (strstr(debug, "lighting")) 
       MESA_VERBOSE |= VERBOSE_LIGHTING;
+
+   if (strstr(debug, "prim")) 
+      MESA_VERBOSE |= VERBOSE_PRIMS;
+
+   if (strstr(debug, "vert")) 
+      MESA_VERBOSE |= VERBOSE_VERTS;
    
    /* Debug flag:
     */

@@ -70,25 +70,6 @@ do { 						\
 /**********************************************************************/
 
 
-#if 0
-static void TAG(emit_elts)( GLcontext *ctx, GLuint *elts, GLuint nr )
-{
-   GLint i;
-   LOCAL_VARS;
-   ELTS_VARS;
-
-   ALLOC_ELTS( nr );
-
-   for ( i = 0 ; i+1 < nr ; i+=2, elts += 2 ) {
-      EMIT_TWO_ELTS( 0, elts[0], elts[1] );
-      INCR_ELTS( 2 );
-   }
-   if (i < nr) {
-      EMIT_ELT( 0, elts[0] );
-      INCR_ELTS( 1 );
-   }
-}
-#else
 static void TAG(emit_elts)( GLcontext *ctx, GLuint *elts, GLuint nr )
 {
    GLint i;
@@ -101,13 +82,7 @@ static void TAG(emit_elts)( GLcontext *ctx, GLuint *elts, GLuint nr )
       EMIT_TWO_ELTS( 0, elts[0], elts[1] );
       INCR_ELTS( 2 );
    }
-
-/*     for ( i = 0 ; i < nr ; i++, elts ++ ) { */
-/*        EMIT_ELT( 0, elts[0] ); */
-/*        INCR_ELTS( 1 ); */
-/*     } */
 }
-#endif
 
 static void TAG(emit_consecutive_elts)( GLcontext *ctx, GLuint start, GLuint nr )
 {
@@ -450,14 +425,14 @@ static void TAG(render_tri_fan_verts)( GLcontext *ctx,
 	 currentsz = dmasz;
       }
 
-      for (j = start; j + 2 < count; j += nr - 1 ) {
+      for (j = start + 1; j + 1 < count; j += nr - 1 ) {
 	 GLint i;
 	 ELTS_VARS;
 	 nr = MIN2( currentsz, count - j );
 	    
-	 ALLOC_ELTS( (nr-2)*3 );
+	 ALLOC_ELTS( (nr-1)*3 );
 	    
-	 for ( i = j ; i+2 < j+nr ; i++ ) {
+	 for ( i = j ; i+1 < j+nr ; i++ ) {
 	    EMIT_ELT( 0, (start) );
 	    EMIT_ELT( 1, (i+1) );
 	    EMIT_ELT( 2, (i+2) );
