@@ -541,7 +541,11 @@ radeonDestroyContext( __DRIcontextPrivate *driContextPriv )
       _swrast_DestroyContext( rmesa->glCtx );
 
       radeonDestroySwtcl( rmesa->glCtx );
+
       radeonReleaseArrays( rmesa->glCtx, ~0 );
+      if (rmesa->dma.current.buf)
+	 r200ReleaseDmaRegion( rmesa, &rmesa->dma.current, __FUNCTION__ );
+
       RADEON_FIREVERTICES( rmesa );
 
       if (!rmesa->TclFallback & RADEON_TCL_FALLBACK_TCL_DISABLE)
