@@ -450,7 +450,9 @@ InitExtensions(argc, argv)
     /* 31 - XAnti */
     /* 32 - XF86DRI */
     /* 33 - Adobe-DPS-Extension */
-    /* 34 - XF86SMT */
+#ifdef XF86SMT
+    extension[34].initFunc = XFree86SMTExtensionInit;
+#endif
 
 #endif
     for (i = 0; extension[i].name != NULL; i++) 

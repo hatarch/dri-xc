@@ -102,7 +102,8 @@ XF86MISCOBJS = xf86misc.o
 	      $(EVIOBJS) $(XVOBJS) $(XANTIOBJS)
 
       SOBJS = $(SHMOBJS) $(APPGROUPOBJS) $(SECURITYOBJS) xprint.o \
-	      xtest.o xtest1di.o xtest1dd.o sleepuntil.o $(PNRXOBJS)
+	      xtest.o xtest1di.o xtest1dd.o sleepuntil.o $(PNRXOBJS) \
+	      $(XF86SMTOBJS)
 
 XF86INCLUDES = -I$(XF86COMSRC)
     INCLUDES = -I. -I../include -I$(XINCLUDESRC) -I$(EXTINCSRC) \

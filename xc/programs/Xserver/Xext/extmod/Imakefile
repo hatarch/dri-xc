@@ -35,12 +35,6 @@ LinkSourceFile(xf86dga.c,..)
 LinkSourceFile(xf86dga2.c,..)
 #endif
 
-#if BuildXF86SMT
-     XF86SMTSRCS = xf86smt.c
-     XF86SMTOBJS = xf86smt.o
-LinkSourceFile(xf86smt.c,..)
-#endif
-
 #if BuildDPMS
         DPMSSRCS = dpms.c
         DPMSOBJS = dpms.o
@@ -80,13 +74,13 @@ LinkSourceFile(cup.c,..)
        SRCS = shape.c $(MULTIBUFSRC) \
               mitmisc.c \
 	      bigreq.c sync.c $(SCRNSAVSRC) xcmisc.c $(VIDMODESRCS) \
-	      $(XF86MISCSRCS) $(XF86DGASRCS) $(XF86SMTSRCS) \
+	      $(XF86MISCSRCS) $(XF86DGASRCS) \
 	      $(CUPSRCS) $(DPMSSRCS) \
 	      $(EVISRCS) $(XVSRCS) $(XANTISRCS) $(MODINITSRCS)
 
       MOBJS = $(MODINITOBJS) shape.o $(MULTIBUFOBJ) mitmisc.o \
 	      bigreq.o sync.o $(SCRNSAVOBJ) xcmisc.o \
-	      $(VIDMODEOBJS) $(XF86MISCOBJS) $(XF86DGAOBJS) $(XF86SMTOBJS) \
+	      $(VIDMODEOBJS) $(XF86MISCOBJS) $(XF86DGAOBJS) \
               $(CUPOBJS) $(DPMSOBJS) $(EVIOBJS) $(XVOBJS) $(XANTIOBJS)
 
     DEFINES = -DEXTMODULE
