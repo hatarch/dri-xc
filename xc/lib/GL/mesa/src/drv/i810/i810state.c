@@ -153,15 +153,146 @@ static void i810DDDepthMask(GLcontext *ctx, GLboolean flag)
 
    imesa->dirty |= I810_UPLOAD_CTX;
    imesa->Setup[I810_CTXREG_B2] &= ~B2_ZB_WRITE_ENABLE;
-   imesa->Setup[I810_CTXREG_B2] |= B2_UPDATE_ZB_WRITE_ENABLE;
 
    if (flag)
      imesa->Setup[I810_CTXREG_B2] |= B2_ZB_WRITE_ENABLE;
 }
 
 
+/* =============================================================
+ * Polygon stipple 
+ * 
+ * The i810 supports a 4x4 stipple natively, GL wants 32x32. 
+ * Fortunately stipple is usually a repeating pattern.  Could
+ * also consider using a multitexturing mechanism for this, but
+ * that has real issues, too.
+ */
+static void i810DDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
+{
+   i810ContextPtr imesa = I810_CONTEXT(ctx);
+   const GLubyte *m = mask;
+   GLubyte p[4];
+   int i,j,k;
+   int active = (ctx->Polygon.StippleFlag && ctx->PB->primitive == GL_POLYGON);
+
+   FLUSH_BATCH(imesa);
+   ctx->Driver.TriangleCaps |= DD_TRI_STIPPLE;
+
+   if (active) {
+      imesa->dirty |= I810_UPLOAD_CTX;
+      imesa->Setup[I810_CTXREG_ST1] &= ~ST1_ENABLE;
+   }
+
+   p[0] = mask[0] & 0xf; p[0] |= p[0] << 4;
+   p[1] = mask[4] & 0xf; p[1] |= p[1] << 4;
+   p[2] = mask[8] & 0xf; p[2] |= p[2] << 4;
+   p[3] = mask[12] & 0xf; p[3] |= p[3] << 4;
+
+   for (k = 0 ; k < 8 ; k++)
+      for (j = 0 ; j < 4; j++) 
+	 for (i = 0 ; i < 4 ; i++) 
+	    if (*m++ != p[j]) {
+	       ctx->Driver.TriangleCaps &= ~DD_TRI_STIPPLE;
+	       return;
+	    }
 
 
+   
+   imesa->poly_stipple = ( ((p[0] & 0xf) << 0) |
+			   ((p[1] & 0xf) << 4) |
+			   ((p[2] & 0xf) << 8) |
+			   ((p[3] & 0xf) << 12) );   
+   
+   if (1) {
+      imesa->Setup[I810_CTXREG_ST1] &= ~0xffff;
+      imesa->Setup[I810_CTXREG_ST1] |= ( ((p[0] & 0xf) << 0) |
+					 ((p[1] & 0xf) << 4) |
+					 ((p[2] & 0xf) << 8) |
+					 ((p[3] & 0xf) << 12) );   
+   }
+
+   if (active)
+      imesa->Setup[I810_CTXREG_ST1] |= ST1_ENABLE;
+}
+
+
+/* ============================================================
+ * Line stipple -- not completed 
+ *  - need to cope with stipplecounter
+ */
+#if 0
+static void i810DDLineStipple( GLcontext *ctx, GLint factor, GLushort pattern )
+{
+   i810ContextPtr imesa = I810_CONTEXT(ctx);
+   GLushort p, h, test;
+
+   FLUSH_BATCH(imesa);
+   ctx->Driver.TriangleCaps |= DD_LINE_STIPPLE;
+   
+   if (ctx->Line.StippleFlag) {
+      imesa->lines_are_tris |= I810_LINE_STIPPLE;
+
+      if (ctx->PB->primitive == GL_LINE) {
+	 imesa->dirty |= I810_UPLOAD_CTX;
+	 imesa->Setup[I810_CTXREG_ST1] &= ~ST1_ENABLE;
+      }
+   }
+ 
+   switch (factor) {
+   case 1:
+      p = pattern & 0xf;
+      p |= p << 4;
+      p |= p << 8;
+      test = p;
+      break;
+   case 2:
+      p = pattern & 1;
+      p |= (pattern & 2) << 2;
+      p |= p << 1;
+      p |= p << 4;
+      p |= p << 8;
+      test = pattern & 3;
+      test |= test << 2;
+      test |= test << 4;
+      test |= test << 8;
+      break;
+   default:
+      p = 0;
+      if (pattern)
+	 p = 0xffff;
+      test = p;
+      break;
+   }
+      
+   if (pattern != test) {
+      ctx->Driver.TriangleCaps &= ~DD_LINE_STIPPLE;
+      imesa->lines_are_tris &= ~I810_LINE_STIPPLE;
+      return;
+   }
+
+   h = (((p & 1) << 0) |
+	((p & 2) << 4) |
+	((p & 3) << 8) |
+	((p & 4) << 12));
+
+   h |= h << 1;
+   h |= h << 2;
+      
+   imesa->vert_line_stipple = p;
+   imesa->horiz_line_stipple = h;
+   
+   if (ctx->Line.Stipple && ctx->PB->primitive == GL_LINE)
+      imesa->Setup[I810_CTXREG_ST1] |= ST1_ENABLE;
+}
+#endif 
+
+
+/* ============================================================
+ * Antialiased lines and triangles
+ */
+
+/* Nothing to do...
+ */
 
 
 
@@ -180,11 +311,14 @@ static void i810DDScissor( GLcontext *ctx, GLint x, GLint y,
 
    FLUSH_BATCH(imesa);
    imesa->scissor_rect.x1 = x;
-   imesa->scissor_rect.y1 = y;
+   imesa->scissor_rect.y1 = imesa->driDrawable->h - (y+h);
    imesa->scissor_rect.x2 = x+w;
-   imesa->scissor_rect.y2 = y+h;
+   imesa->scissor_rect.y2 = imesa->driDrawable->h - y;
 
-   if (I810_DEBUG&DEBUG_VERBOSE_2D)
+
+
+
+   if (I810_DEBUG&DEBUG_VERBOSE_2D) 
       fprintf(stderr, "SET SCISSOR %d,%d-%d,%d\n", 
 	      imesa->scissor_rect.x1,
 	      imesa->scissor_rect.y1,
@@ -211,7 +345,6 @@ static GLboolean i810DDSetDrawBuffer(GLcontext *ctx, GLenum mode )
 
    if (mode == GL_FRONT_LEFT) 
    {
-      imesa->drawOffset = imesa->i810Screen->fbOffset;
       imesa->drawMap = imesa->driScreen->pFB;
       imesa->BufferSetup[I810_DESTREG_DI1] = (imesa->i810Screen->fbOffset | 
 					      imesa->i810Screen->backPitchBits);
@@ -221,7 +354,6 @@ static GLboolean i810DDSetDrawBuffer(GLcontext *ctx, GLenum mode )
    } 
    else if (mode == GL_BACK_LEFT) 
    {
-      imesa->drawOffset = imesa->i810Screen->backOffset;
       imesa->drawMap = imesa->i810Screen->back.map;
       imesa->BufferSetup[I810_DESTREG_DI1] = (imesa->i810Screen->backOffset | 
 					      imesa->i810Screen->backPitchBits);
@@ -241,13 +373,11 @@ static void i810DDSetReadBuffer(GLcontext *ctx, GLframebuffer *colorBuffer,
 
    if (mode == GL_FRONT_LEFT) 
    {
-      imesa->readOffset = imesa->i810Screen->fbOffset;
       imesa->readMap = imesa->driScreen->pFB;
       imesa->Fallback &= ~I810_FALLBACK_READ_BUFFER;
    } 
    else if (mode == GL_BACK_LEFT) 
    {
-      imesa->readOffset = imesa->i810Screen->backOffset;
       imesa->readMap = imesa->i810Screen->back.map;
       imesa->Fallback &= ~I810_FALLBACK_READ_BUFFER;
    }
@@ -304,32 +434,54 @@ static void i810DDCullFaceFrontFace(GLcontext *ctx, GLenum unused)
    {
       imesa->dirty |= I810_UPLOAD_CTX;
       imesa->Setup[I810_CTXREG_LCS] &= ~LCS_CULL_MASK;
-      imesa->Setup[I810_CTXREG_LCS] |= (LCS_UPDATE_CULL_MODE | mode);
+      imesa->Setup[I810_CTXREG_LCS] |= mode;
    }
 }
 
 
 static void i810DDReducedPrimitiveChange( GLcontext *ctx, GLenum prim )
 {
-   if (ctx->Polygon.CullFlag) {
-      i810ContextPtr imesa = I810_CONTEXT(ctx);
-      GLuint mode = imesa->LcsCullMode;
+   i810ContextPtr imesa = I810_CONTEXT(ctx);
+   FLUSH_BATCH(imesa);
 
-      FLUSH_BATCH(imesa);
+   imesa->dirty |= I810_UPLOAD_CTX;
+   imesa->Setup[I810_CTXREG_LCS] &= ~LCS_CULL_MASK;
+   imesa->Setup[I810_CTXREG_ST1] &= ~ST1_ENABLE;
+   imesa->Setup[I810_CTXREG_AA] &= ~AA_ENABLE;
 
-      if (ctx->PB->primitive != GL_POLYGON)
-	 mode = LCS_CULL_DISABLE;
-
-      imesa->dirty |= I810_UPLOAD_CTX;
-      imesa->Setup[I810_CTXREG_LCS] &= ~LCS_CULL_MASK;
-      imesa->Setup[I810_CTXREG_LCS] |= (LCS_UPDATE_CULL_MODE | mode);
-
-#if (!I810_USE_BATCH)
-      LOCK_HARDWARE(imesa);
-      i810EmitHwStateLocked( imesa );	
-      UNLOCK_HARDWARE(imesa);
+   switch (ctx->PB->primitive) {
+   case GL_POLYGON:
+      if (ctx->Polygon.StippleFlag && 
+	  (ctx->Driver.TriangleCaps & DD_TRI_STIPPLE))
+	 imesa->Setup[I810_CTXREG_ST1] |= ST1_ENABLE;
+      if (ctx->Polygon.CullFlag) 
+	 imesa->Setup[I810_CTXREG_LCS] |= imesa->LcsCullMode;
+      else 
+	 imesa->Setup[I810_CTXREG_LCS] |= LCS_CULL_DISABLE;
+      if (ctx->Polygon.SmoothFlag)
+	 imesa->Setup[I810_CTXREG_AA] |= AA_ENABLE;
+      break;
+   case GL_LINES:
+#if 0      
+      if (ctx->Line.StippleFlag && (ctx->Driver.TriangleCaps & DD_LINE_STIPPLE))
+	 imesa->Setup[I810_CTXREG_ST1] |= ST1_ENABLE;
 #endif
+      imesa->Setup[I810_CTXREG_LCS] &= ~LCS_LINEWIDTH_0_5;
+      if (ctx->Line.SmoothFlag) {
+	 imesa->Setup[I810_CTXREG_AA] |= AA_ENABLE;  
+	 imesa->Setup[I810_CTXREG_LCS] |= LCS_LINEWIDTH_0_5;
+      } 
+      imesa->Setup[I810_CTXREG_LCS] |= LCS_CULL_DISABLE;
+      break;
+   case GL_POINTS:
+      if (ctx->Point.SmoothFlag)
+	 imesa->Setup[I810_CTXREG_AA] |= AA_ENABLE;      
+      imesa->Setup[I810_CTXREG_LCS] |= LCS_CULL_DISABLE;
+      break;
+   default:
+      imesa->Setup[I810_CTXREG_LCS] |= LCS_CULL_DISABLE;
    }
+   
 }
 
 
@@ -350,17 +502,18 @@ static GLboolean i810DDColorMask(GLcontext *ctx,
 
    imesa->Fallback &= ~I810_FALLBACK_COLORMASK;
 
-   if (r && g && b && a) {
+   if (r && g && b) {
       tmp = imesa->Setup[I810_CTXREG_B2] | B2_FB_WRITE_ENABLE;
-   } else if (!r && !g && !b && !a) {
+   } else if (!r && !g && !b) {
       tmp = imesa->Setup[I810_CTXREG_B2] & ~B2_FB_WRITE_ENABLE;
    } else
       imesa->Fallback |= I810_FALLBACK_COLORMASK;
       
-   if (tmp != imesa->Setup[I810_CTXREG_B2])
+   if (tmp != imesa->Setup[I810_CTXREG_B2]) {
       FLUSH_BATCH(imesa);
+      imesa->Setup[I810_CTXREG_B2] = tmp;
+   }
 
-   imesa->Setup[I810_CTXREG_B2] = tmp;
    return 1;
 }
 
@@ -419,7 +572,6 @@ static void i810DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
       FLUSH_BATCH(imesa);
       imesa->dirty |= I810_UPLOAD_CTX;
       imesa->Setup[I810_CTXREG_B1] &= ~B1_ALPHA_TEST_ENABLE;
-      imesa->Setup[I810_CTXREG_B1] |= B1_UPDATE_ALPHA_TEST_ENABLE;
       if (state)
 	 imesa->Setup[I810_CTXREG_B1] |= B1_ALPHA_TEST_ENABLE;
       break;
@@ -427,7 +579,6 @@ static void i810DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
       FLUSH_BATCH(imesa);
       imesa->dirty |= I810_UPLOAD_CTX;
       imesa->Setup[I810_CTXREG_B1] &= ~B1_BLEND_ENABLE;
-      imesa->Setup[I810_CTXREG_B1] |= B1_UPDATE_BLEND_ENABLE;
       if (state)
 	 imesa->Setup[I810_CTXREG_B1] |= B1_BLEND_ENABLE;
       break;
@@ -435,24 +586,78 @@ static void i810DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
       FLUSH_BATCH(imesa);
       imesa->dirty |= I810_UPLOAD_CTX;
       imesa->Setup[I810_CTXREG_B1] &= ~B1_Z_TEST_ENABLE;
-      imesa->Setup[I810_CTXREG_B1] |= B1_UPDATE_Z_TEST_ENABLE;
       if (state)
 	 imesa->Setup[I810_CTXREG_B1] |= B1_Z_TEST_ENABLE;
       break;
    case GL_SCISSOR_TEST:
       FLUSH_BATCH(imesa);
+      fprintf(stderr, "enable scissor %d\n", state);
       imesa->scissor = state;
       imesa->dirty |= I810_EMIT_CLIPRECT;
       break;
-   case GL_POLYGON_STIPPLE:
+   case GL_POLYGON_STIPPLE:      
+      if ((ctx->Driver.TriangleCaps & DD_TRI_STIPPLE) &&
+	  ctx->PB->primitive == GL_POLYGON) 
+      {
+	 FLUSH_BATCH(imesa);
+	 imesa->dirty |= I810_UPLOAD_CTX;
+	 imesa->Setup[I810_CTXREG_ST1] &= ~ST1_ENABLE;
+	 if (state)
+	    imesa->Setup[I810_CTXREG_ST1] |= ST1_ENABLE;
+      }
       break;
    case GL_LINE_STIPPLE:
+#if 0
+      if (ctx->Driver.TriangleCaps & DD_LINE_STIPPLE) 
+      {
+	 imesa->lines_are_tris &= ~I810_LINE_STIPPLE;
+	 if (state)
+	    imesa->lines_are_tris |= I810_LINE_STIPPLE;
+
+	 if (ctx->PB->primitive == GL_LINE) {
+	    FLUSH_BATCH(imesa);
+	    imesa->dirty |= I810_UPLOAD_CTX;
+	    imesa->Setup[I810_CTXREG_ST1] &= ~ST1_ENABLE;
+	    if (state) 
+	       imesa->Setup[I810_CTXREG_ST1] |= ST1_ENABLE;
+	 }
+      }
+#endif
+      break;
+   case GL_LINE_SMOOTH:
+      if (ctx->PB->primitive == GL_LINE) {
+	 FLUSH_BATCH(imesa);
+	 imesa->dirty |= I810_UPLOAD_CTX;
+	 imesa->Setup[I810_CTXREG_AA] &= ~AA_ENABLE;
+	 imesa->Setup[I810_CTXREG_LCS] &= ~LCS_LINEWIDTH_0_5;
+	 if (state) {
+	    imesa->Setup[I810_CTXREG_AA] |= AA_ENABLE;
+	    imesa->Setup[I810_CTXREG_LCS] |= LCS_LINEWIDTH_0_5;
+	 }
+      }
+      break;
+   case GL_POINT_SMOOTH:
+      if (ctx->PB->primitive == GL_POINT) {
+	 FLUSH_BATCH(imesa);
+	 imesa->dirty |= I810_UPLOAD_CTX;
+	 imesa->Setup[I810_CTXREG_AA] &= ~AA_ENABLE;
+	 if (state) 
+	    imesa->Setup[I810_CTXREG_AA] |= AA_ENABLE;
+      }
+      break;
+   case GL_POLYGON_SMOOTH:
+      if (ctx->PB->primitive == GL_POLYGON) {
+	 FLUSH_BATCH(imesa);
+	 imesa->dirty |= I810_UPLOAD_CTX;
+	 imesa->Setup[I810_CTXREG_AA] &= ~AA_ENABLE;
+	 if (state) 
+	    imesa->Setup[I810_CTXREG_AA] |= AA_ENABLE;
+      }
       break;
    case GL_FOG:
       FLUSH_BATCH(imesa);
       imesa->dirty |= I810_UPLOAD_CTX;
       imesa->Setup[I810_CTXREG_B1] &= ~B1_FOG_ENABLE;
-      imesa->Setup[I810_CTXREG_B1] |= B1_UPDATE_FOG_ENABLE;
       if (state)
 	 imesa->Setup[I810_CTXREG_B1] |= B1_FOG_ENABLE;
       break;
@@ -461,7 +666,6 @@ static void i810DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 	 FLUSH_BATCH(imesa);
 	 imesa->dirty |= I810_UPLOAD_CTX;
 	 imesa->Setup[I810_CTXREG_LCS] &= ~LCS_CULL_MASK;
-	 imesa->Setup[I810_CTXREG_LCS] |= LCS_UPDATE_CULL_MODE;
 	 if (state)
 	    imesa->Setup[I810_CTXREG_LCS] |= imesa->LcsCullMode;
 	 else
@@ -479,12 +683,10 @@ static void i810DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
       imesa->dirty |= I810_UPLOAD_CTX;
       if (ctx->Texture.CurrentUnit == 0) {
 	 imesa->Setup[I810_CTXREG_MT] &= ~MT_TEXEL0_ENABLE;
-	 imesa->Setup[I810_CTXREG_MT] |= MT_UPDATE_TEXEL0_STATE;
 	 if (state)
 	    imesa->Setup[I810_CTXREG_MT] |= MT_TEXEL0_ENABLE;
       } else {
 	 imesa->Setup[I810_CTXREG_MT] &= ~MT_TEXEL1_ENABLE;
-	 imesa->Setup[I810_CTXREG_MT] |= MT_UPDATE_TEXEL1_STATE;
 	 if (state)
 	    imesa->Setup[I810_CTXREG_MT] |= MT_TEXEL1_ENABLE;
       }
@@ -514,9 +716,6 @@ void i810DDPrintState( const char *msg, GLuint state )
 void i810DDUpdateHwState( GLcontext *ctx )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
-
-/*     fprintf(stderr, "i810DDUpdateHWState\n"); */
-
 
    if (imesa->new_state & I810_NEW_TEXTURE) {
       FLUSH_BATCH(imesa);
@@ -554,7 +753,6 @@ static void i810DmaExecute( i810ContextPtr imesa,
       BEGIN_BATCH( imesa, dwords);
 
       for ( i = 0 ; i < dwords ; i++ ) {
-	 if (0) fprintf(stderr, "%d: %x\n", i, (int)code[i]);
 	 OUT_BATCH( code[i] );
       }
 
@@ -590,8 +788,6 @@ void i810EmitDrawingRectangle( i810ContextPtr imesa )
 
 
    /* Onscreen drawing rectangle.
-    *
-    * TODO: clip again to GL scissor values.
     */
    imesa->BufferSetup[I810_DESTREG_DR2] = ((y0<<16) | x0);
    imesa->BufferSetup[I810_DESTREG_DR3] = ((y1<<16) | x1);
@@ -831,7 +1027,7 @@ void i810DDInitState( i810ContextPtr imesa )
 				     LCS_UPDATE_ZMODE |
 				     LCS_Z_LESS |
 				     LCS_UPDATE_LINEWIDTH |
-				     (0x2<<LCS_LINEWIDTH_SHIFT) |
+				     LCS_LINEWIDTH_1_0 |
 				     LCS_UPDATE_ALPHA_INTERP |
 				     LCS_ALPHA_INTERP |
 				     LCS_UPDATE_FOG_INTERP |
@@ -863,7 +1059,7 @@ void i810DDInitState( i810ContextPtr imesa )
 
    imesa->Setup[I810_CTXREG_AA] = ( GFX_OP_ANTIALIAS |
 				    AA_UPDATE_EDGEFLAG |
-				    0 |
+				    AA_ENABLE_EDGEFLAG | /* ? */
 				    AA_UPDATE_POLYWIDTH |
 				    AA_POLYWIDTH_05 |
 				    AA_UPDATE_LINEWIDTH |
@@ -879,17 +1075,23 @@ void i810DDInitState( i810ContextPtr imesa )
     * shared back and depth buffers.  
     */
    memset(imesa->BufferSetup, 0, sizeof(imesa->BufferSetup));
-   imesa->drawOffset = i810Screen->backOffset;
-   imesa->drawMap = i810Screen->back.map;
    imesa->BufferSetup[I810_DESTREG_DI0] = CMD_OP_DESTBUFFER_INFO;
 
-   if (imesa->glCtx->Color.DriverDrawBuffer == GL_BACK_LEFT)
+   if (imesa->glCtx->Color.DriverDrawBuffer == GL_BACK_LEFT) {
+      imesa->drawMap = i810Screen->back.map;
       imesa->BufferSetup[I810_DESTREG_DI1] = (i810Screen->backOffset | 
 					      i810Screen->backPitchBits);
-   else
+   } else {
+      imesa->drawMap = imesa->driScreen->pFB;
       imesa->BufferSetup[I810_DESTREG_DI1] = (i810Screen->fbOffset | 
 					      i810Screen->backPitchBits);
+   }
 
+   if (imesa->glCtx->Color.DriverDrawBuffer == GL_BACK_LEFT) {
+      imesa->readMap = i810Screen->back.map;
+   } else {
+      imesa->readMap = imesa->driScreen->pFB;
+   }
 
    imesa->BufferSetup[I810_DESTREG_DV0] = GFX_OP_DESTBUFFER_VARS;
    imesa->BufferSetup[I810_DESTREG_DV1] = (DV_HORG_BIAS_OGL |
@@ -956,6 +1158,9 @@ void i810DDInitStateFuncs(GLcontext *ctx)
    ctx->Driver.ReducedPrimitiveChange = i810DDReducedPrimitiveChange;
    ctx->Driver.RenderStart = i810DDUpdateHwState; 
    ctx->Driver.RenderFinish = 0; 
+   
+   ctx->Driver.PolygonStipple = i810DDPolygonStipple;
+   ctx->Driver.LineStipple = 0;
 
    ctx->Driver.SetReadBuffer = i810DDSetReadBuffer;
    ctx->Driver.SetDrawBuffer = i810DDSetDrawBuffer;

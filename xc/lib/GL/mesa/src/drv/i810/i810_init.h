@@ -28,7 +28,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 /*
  * Authors:
  *   Keith Whitwell <keithw@precisioninsight.com>
- *   Daryll Strauss <daryll@precisioninsight.com> (Origninal tdfx driver).
  *
  * $PI: $
  */
@@ -118,14 +117,6 @@ extern void i810XMesaSetFrontClipRects( i810ContextPtr imesa );
     DRM_UNLOCK(imesa->driFd, imesa->driHwLock, imesa->hHWContext);	
 
 
-#define I810_USE_BATCH 1
-
-
-#if (I810_USE_BATCH)
-
-#define BEGIN_CLIP_LOOP(imesa) do {
-#define END_CLIP_LOOP(imesa) } while (0)
-
 /* This is the wrong way to do it, I'm sure.  Otherwise the drm
  * bitches that I've already got the heavyweight lock.  At worst,
  * this is 3 ioctls.  The best solution probably only gets me down 
@@ -136,34 +127,6 @@ extern void i810XMesaSetFrontClipRects( i810ContextPtr imesa );
    i810RegetLockQuiescent( imesa );		\
 } while(0)
      
-
-
-
-#else
-
-
-#define BEGIN_CLIP_LOOP(imesa)						\
-  do {									\
-    int _nc;								\
-    LOCK_HARDWARE( imesa );						\
-    for (_nc = imesa->numClipRects; _nc ; _nc--) {			\
-      if (imesa->needClip)						\
-        i810EmitScissorValues(imesa, _nc-1, 1);
-
-#define END_CLIP_LOOP(imesa)			\
-    }						\
-    UNLOCK_HARDWARE(imesa);			\
-  } while (0)
-
-
-#define LOCK_HARDWARE_QUIESCENT(imesa)  do {		\
-   LOCK_HARDWARE(imesa);				\
-   if (!i810glx.LpRing.synced) _I810Sync( imesa ); 	\
-} while(0)
-
-
-#endif
-
 
 #endif
 #endif

@@ -121,7 +121,7 @@ static void ClearBox( i810ContextPtr imesa,
 
 
       {
-	 int start = (imesa->drawOffset + 
+	 int start = (0 + 
 		      y1 * i810Screen->backPitch + 
 		      x1 * i810Screen->cpp);
 
@@ -257,5 +257,6 @@ void i810SwapBuffers( i810ContextPtr imesa )
    if (GET_DISPATCH_AGE(imesa) < imesa->lastSwap)
       i810WaitAge(imesa, imesa->lastSwap);
 
+   imesa->secondLastSwap = imesa->lastSwap;
    imesa->lastSwap = tmp;
 }

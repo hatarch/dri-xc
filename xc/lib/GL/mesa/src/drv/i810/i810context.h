@@ -144,8 +144,6 @@ struct i810_context_t {
 
    /* These refer to the current draw (front vs. back) buffer:
     */
-   int drawOffset;		/* draw buffer address in agp space */
-   int readOffset;	
    char *drawMap;		/* draw buffer address in virtual mem */
    char *readMap;	
    int drawX;			/* origin of drawable in draw buffer */
@@ -154,11 +152,19 @@ struct i810_context_t {
    XF86DRIClipRectPtr pClipRects;
 
    int lastSwap;
+   int secondLastSwap;
    int texAge;
    int ctxAge;
    int dirtyAge;
+   int any_contend;		/* throttle me harder */
 
    int scissor;
+
+   int lines_are_tris;		/* not used */
+   int horiz_line_stipple;
+   int vert_line_stipple;
+
+   int poly_stipple;
 
    XF86DRIClipRectRec draw_rect;
    XF86DRIClipRectRec scissor_rect;
@@ -180,7 +186,7 @@ struct i810_context_t {
  */
 /*  #define I810_DEBUG 0    */
 #ifndef I810_DEBUG
-/*  #warning "Debugging enabled - expect reduced performance" */
+#warning "Debugging enabled - expect reduced performance"
 extern int I810_DEBUG;
 #endif
 

@@ -4,7 +4,7 @@
 #include "i810context.h"
 
 
-GLuint *i810AllocPrimitiveVerts( i810ContextPtr mmesa, int dwords );
+GLuint *i810AllocDwords( i810ContextPtr imesa, int dwords );
 
 void i810GetGeneralDmaBufferLocked( i810ContextPtr mmesa ); 
 

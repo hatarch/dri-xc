@@ -719,7 +719,6 @@ static void i810UpdateTex0State( GLcontext *ctx )
    if (t->dirty_images) 
       imesa->dirty |= I810_UPLOAD_TEX0IMAGE;
    
-   if (imesa->CurrentTexObj[0]) imesa->CurrentTexObj[0]->bound = 0;
    imesa->CurrentTexObj[0] = t;
    t->bound = 1;
 
@@ -939,7 +938,6 @@ static void i810UpdateTex1State( GLcontext *ctx )
    if (t->dirty_images) 
       imesa->dirty |= I810_UPLOAD_TEX1IMAGE;
 
-   if (imesa->CurrentTexObj[1]) imesa->CurrentTexObj[1]->bound = 0;
    imesa->CurrentTexObj[1] = t;
    t->bound = 2;
 
@@ -1111,6 +1109,8 @@ static void i810UpdateTex1State( GLcontext *ctx )
 void i810UpdateTextureState( GLcontext *ctx )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
+   if (imesa->CurrentTexObj[0]) imesa->CurrentTexObj[0]->bound = 0;
+   if (imesa->CurrentTexObj[1]) imesa->CurrentTexObj[1]->bound = 0;
    imesa->CurrentTexObj[0] = 0;
    imesa->CurrentTexObj[1] = 0;   
    i810UpdateTex0State( ctx );

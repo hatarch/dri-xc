@@ -26,13 +26,11 @@
 #define LOCAL_DEPTH_VARS				\
    __DRIdrawablePrivate *dPriv = imesa->driDrawable;	\
    i810ScreenPrivate *i810Screen = imesa->i810Screen;	\
-   __DRIscreenPrivate *sPriv = imesa->driScreen;	\
    GLuint pitch = i810Screen->backPitch;		\
    GLuint height = dPriv->h;				\
    GLfloat scale = 1.0/DEPTH_SCALE;			\
    GLfloat iscale = DEPTH_SCALE;			\
-   char *buf = (char *)(sPriv->pFB +			\
-			i810Screen->depthOffset +	\
+   char *buf = (char *)(i810Screen->depth.map +	\
 			dPriv->x * 2 +			\
 			dPriv->y * pitch);              \
    (void) iscale ; (void) scale
@@ -135,7 +133,9 @@ do {								\
    *(GLdepth *)(buf + _x*2 + _y*pitch)  = d * scale;
 
 #define READ_DEPTH( d, _x, _y )			\
-   d = *(GLdepth *)(buf + _x*2 + _y*pitch) * iscale;	
+   d = *(GLdepth *)(buf + _x*2 + _y*pitch) * iscale;	 
+
+/*     d = 0xffff; */
 
 #define TAG(x) i810##x##_16
 #include "depthtmp.h"

@@ -292,7 +292,7 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
       return 0;
    }
 
-   imesa = (i810ContextPtr)Xmalloc(sizeof(i810Context));
+   imesa = (i810ContextPtr)Xcalloc(sizeof(i810Context), 1);
    if (!imesa) {
       Xfree(c);
       return 0;
@@ -457,7 +457,6 @@ void i810XMesaSetFrontClipRects( i810ContextPtr imesa )
    imesa->drawX = dPriv->x;
    imesa->drawY = dPriv->y;
 
-   imesa->drawOffset = imesa->i810Screen->fbOffset;
    imesa->drawMap = imesa->driScreen->pFB;
    i810EmitDrawingRectangle( imesa );
    i810InitClipRects( imesa );
@@ -490,7 +489,6 @@ void i810XMesaSetBackClipRects( i810ContextPtr imesa )
       imesa->drawY = dPriv->backY;
    }
 
-   imesa->drawOffset = imesa->i810Screen->backOffset;
    imesa->drawMap = imesa->i810Screen->back.map;
    i810EmitDrawingRectangle( imesa );
    i810InitClipRects( imesa );
@@ -582,6 +580,10 @@ void i810GetLock( i810ContextPtr imesa, GLuint flags )
    drmGetLock(imesa->driFd, imesa->hHWContext, flags);	
 
 
+   /* Note contention for throttling hint
+    */
+   imesa->any_contend = 1;
+
    /* If the window moved, may need to set a new cliprect now.
     *
     * NOTE: This releases and regains the hw lock, so all state
@@ -644,23 +646,6 @@ void i810GetLock( i810ContextPtr imesa, GLuint flags )
 
    
    sarea->last_quiescent = -1;	/* just kill it for now */
-
-#if (!I810_USE_BATCH)
-   i810glx.LpRing.synced = 0;
-
-   /* If another client has touched the ringbuffer, need to update 
-    * where we think the pointers are:
-    */
-   if (sarea->ringOwner != me) {
-      i810glx.c_ringlost++;
-      imesa->dirty |= I810_REFRESH_RING;
-   }
-      
-   _I810RefreshLpRing(imesa, 0);  
-
-   if (imesa->dirty) 
-       i810EmitHwStateLocked( imesa );  
-#endif
 }
 
 
