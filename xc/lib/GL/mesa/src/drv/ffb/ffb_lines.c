@@ -124,10 +124,11 @@ static void ffb_dd_line( GLcontext *ctx, GLuint e0, GLuint e1 )
 void ffbChooseLineState(GLcontext *ctx)
 {
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
+ 	TNLcontext *tnl = TNL_CONTEXT(ctx);
 	GLuint flags = ctx->_TriangleCaps;
 	GLuint ind = 0;
 
-	ctx->Driver.LineFunc = ffb_dd_line;
+	tnl->Driver.LineFunc = ffb_dd_line;
 
 	if (flags & DD_FLATSHADE)
 		ind |= FFB_LINE_FLAT_BIT;

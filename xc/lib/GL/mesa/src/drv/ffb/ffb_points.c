@@ -118,10 +118,11 @@ static void ffb_dd_points( GLcontext *ctx, GLuint first, GLuint last )
 void ffbChoosePointState(GLcontext *ctx)
 {
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
+ 	TNLcontext *tnl = TNL_CONTEXT(ctx);
 	GLuint flags = ctx->_TriangleCaps;
 	GLuint ind = 0;
 
-	ctx->Driver.PointsFunc = ffb_dd_points;
+	tnl->Driver.PointsFunc = ffb_dd_points;
 
 	if (flags & DD_POINT_SIZE) {
 		if (ctx->Point.SmoothFlag) {

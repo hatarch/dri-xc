@@ -33,6 +33,8 @@
 #include "ffb_depth.h"
 #include "ffb_lock.h"
 
+#include "swrast/swrast.h"
+
 static void 
 FFBWriteDepthSpan(GLcontext *ctx, GLuint n, GLint x, GLint y,
 		  const GLdepth depth[], const GLubyte mask[])
@@ -186,8 +188,9 @@ FFBReadDepthPixels(GLcontext *ctx, GLuint n, const GLint x[], const GLint y[],
 
 void ffbDDInitDepthFuncs(GLcontext *ctx)
 {
-	struct swrast_device_driver *swdd = _swrast_GetDeviceDriverReference(ctx);
-
+	struct swrast_device_driver *swdd = 
+		_swrast_GetDeviceDriverReference(ctx);
+   
 	swdd->WriteDepthSpan	= FFBWriteDepthSpan;
 	swdd->ReadDepthSpan	= FFBReadDepthSpan;
 	swdd->WriteDepthPixels	= FFBWriteDepthPixels;

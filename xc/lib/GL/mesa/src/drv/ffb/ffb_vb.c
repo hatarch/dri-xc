@@ -177,6 +177,7 @@ static void ffbDDBuildVertices( GLcontext *ctx, GLuint start, GLuint count,
 
 void ffbChooseVertexState( GLcontext *ctx )
 {
+ 	TNLcontext *tnl = TNL_CONTEXT(ctx);
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
 	int funcindex;
 
@@ -191,9 +192,9 @@ void ffbChooseVertexState( GLcontext *ctx )
 
 	fmesa->setupindex = funcindex;
 
-	ctx->Driver.BuildProjectedVertices = ffbDDBuildVertices;
-	ctx->Driver.RenderInterp = _swsetup_RenderInterp;
-	ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
+	tnl->Driver.BuildProjectedVertices = ffbDDBuildVertices;
+	tnl->Driver.RenderInterp = _swsetup_RenderInterp;
+	tnl->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
 }
 
 

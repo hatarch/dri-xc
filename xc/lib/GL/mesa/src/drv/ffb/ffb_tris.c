@@ -390,6 +390,7 @@ static void init_rast_tab( void )
 void ffbChooseRenderState(GLcontext *ctx)
 {
 	GLuint flags = ctx->_TriangleCaps;
+ 	TNLcontext *tnl = TNL_CONTEXT(ctx);
 	GLuint index = 0;
 
 	/* Per-primitive fallbacks and the selection of fmesa->draw_* are
@@ -404,8 +405,8 @@ void ffbChooseRenderState(GLcontext *ctx)
 	if (flags & DD_TRI_UNFILLED)	     
 		index |= FFB_UNFILLED_BIT;
 
-	ctx->Driver.TriangleFunc = rast_tab[index].triangle;
-	ctx->Driver.QuadFunc = rast_tab[index].quad;
+	tnl->Driver.TriangleFunc = rast_tab[index].triangle;
+	tnl->Driver.QuadFunc = rast_tab[index].quad;
 }
 
 
@@ -594,6 +595,7 @@ static void ffbRenderPrimitive(GLcontext *ctx, GLenum prim)
 void ffbFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 {
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
+ 	TNLcontext *tnl = TNL_CONTEXT(ctx);
 	GLuint oldfallback = fmesa->bad_fragment_attrs;
 
 /*     fprintf(stderr, "%s old %x bit %x mode %d\n", __FUNCTION__, */
@@ -603,18 +605,18 @@ void ffbFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 		fmesa->bad_fragment_attrs |= bit;
 		if (oldfallback == 0) {
 /*  			FFB_FIREVERTICES(fmesa); */
-			ctx->Driver.PointsFunc = _swsetup_Points;
-			ctx->Driver.LineFunc = _swsetup_Line;
-			ctx->Driver.TriangleFunc = _swsetup_Triangle;
-			ctx->Driver.QuadFunc = _swsetup_Quad;
-			ctx->Driver.BuildProjectedVertices =
+			tnl->Driver.PointsFunc = _swsetup_Points;
+			tnl->Driver.LineFunc = _swsetup_Line;
+			tnl->Driver.TriangleFunc = _swsetup_Triangle;
+			tnl->Driver.QuadFunc = _swsetup_Quad;
+			tnl->Driver.BuildProjectedVertices =
 				_swsetup_BuildProjectedVertices;
-			ctx->Driver.RenderStart = _swsetup_RenderStart;
-			ctx->Driver.RenderFinish = _swsetup_RenderFinish;
-			ctx->Driver.RenderPrimitive = _swsetup_RenderPrimitive;
-			ctx->Driver.RenderClippedLine = 
+			tnl->Driver.RenderStart = _swsetup_RenderStart;
+			tnl->Driver.RenderFinish = _swsetup_RenderFinish;
+			tnl->Driver.RenderPrimitive = _swsetup_RenderPrimitive;
+			tnl->Driver.RenderClippedLine = 
 				_swsetup_RenderClippedLine;
-			ctx->Driver.RenderClippedPolygon =
+			tnl->Driver.RenderClippedPolygon =
 				_swsetup_RenderClippedPolygon;
 		}
 	}
@@ -623,9 +625,9 @@ void ffbFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 		if (oldfallback == bit) {
 			_swrast_flush( ctx );
 
-			ctx->Driver.RenderStart = ffbRenderStart;
-			ctx->Driver.RenderPrimitive = ffbRenderPrimitive;
-			ctx->Driver.RenderFinish = ffbRenderFinish;
+			tnl->Driver.RenderStart = ffbRenderStart;
+			tnl->Driver.RenderPrimitive = ffbRenderPrimitive;
+			tnl->Driver.RenderFinish = ffbRenderFinish;
 
 			/* Just re-choose everything:
 			 */
@@ -647,6 +649,7 @@ void ffbFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 
 void ffbDDInitRenderFuncs( GLcontext *ctx )
 {
+ 	TNLcontext *tnl = TNL_CONTEXT(ctx);
 	static int firsttime = 1;
 
 	if (firsttime) {
@@ -655,12 +658,12 @@ void ffbDDInitRenderFuncs( GLcontext *ctx )
 		firsttime = 0;
 	}
 
-	ctx->Driver.RenderStart = ffbRenderStart;
-	ctx->Driver.RenderFinish = ffbRenderFinish; 
-	ctx->Driver.RenderPrimitive = ffbRenderPrimitive;
-	ctx->Driver.ResetLineStipple = _swrast_ResetLineStipple;
-	ctx->Driver.RenderInterp = _swsetup_RenderInterp;
-	ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
-	ctx->Driver.RenderTabVerts = _tnl_render_tab_verts;
-	ctx->Driver.RenderTabElts = _tnl_render_tab_elts;
+	tnl->Driver.RenderStart = ffbRenderStart;
+	tnl->Driver.RenderFinish = ffbRenderFinish; 
+	tnl->Driver.RenderPrimitive = ffbRenderPrimitive;
+	tnl->Driver.ResetLineStipple = _swrast_ResetLineStipple;
+	tnl->Driver.RenderInterp = _swsetup_RenderInterp;
+	tnl->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
+	tnl->Driver.RenderTabVerts = _tnl_render_tab_verts;
+	tnl->Driver.RenderTabElts = _tnl_render_tab_elts;
 }

@@ -32,6 +32,8 @@
 #include "ffb_stencil.h"
 #include "ffb_lock.h"
 
+#include "swrast/swrast.h"
+
 static void 
 FFBWriteStencilSpan(GLcontext *ctx, GLuint n, GLint x, GLint y,
 		    const GLstencil stencil[], const GLubyte mask[])
@@ -186,15 +188,18 @@ void ffbDDInitStencilFuncs(GLcontext *ctx)
 {
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
 
+	struct swrast_device_driver *swdd = 
+		_swrast_GetDeviceDriverReference(ctx);
+
 	if (fmesa->ffb_sarea->flags & FFB_DRI_FFB2PLUS) {
-		ctx->Driver.WriteStencilSpan	= FFBWriteStencilSpan;
-		ctx->Driver.ReadStencilSpan	= FFBReadStencilSpan;
-		ctx->Driver.WriteStencilPixels	= FFBWriteStencilPixels;
-		ctx->Driver.ReadStencilPixels	= FFBReadStencilPixels;
+		swdd->WriteStencilSpan	 = FFBWriteStencilSpan;
+		swdd->ReadStencilSpan	 = FFBReadStencilSpan;
+		swdd->WriteStencilPixels = FFBWriteStencilPixels;
+		swdd->ReadStencilPixels	 = FFBReadStencilPixels;
 	} else {
-		ctx->Driver.WriteStencilSpan	= NULL;
-		ctx->Driver.ReadStencilSpan	= NULL;
-		ctx->Driver.WriteStencilPixels	= NULL;
-		ctx->Driver.ReadStencilPixels	= NULL;
+		swdd->WriteStencilSpan	 = NULL;
+		swdd->ReadStencilSpan	 = NULL;
+		swdd->WriteStencilPixels = NULL;
+		swdd->ReadStencilPixels	 = NULL;
 	}
 }

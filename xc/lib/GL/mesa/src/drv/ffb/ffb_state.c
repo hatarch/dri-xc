@@ -1022,7 +1022,6 @@ static void ffbDDUpdateState(GLcontext *ctx, GLuint newstate)
 void ffbDDInitStateFuncs(GLcontext *ctx)
 {
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
-	struct swrast_device_driver *swdd = _swrast_GetDeviceDriverReference(ctx);
 
 	ctx->Driver.UpdateState = ffbDDUpdateState;
 
@@ -1054,7 +1053,6 @@ void ffbDDInitStateFuncs(GLcontext *ctx)
 	}
 
 	ctx->Driver.SetDrawBuffer = ffbDDSetDrawBuffer;
-	swdd->SetReadBuffer = ffbDDSetReadBuffer;
 	ctx->Driver.ClearColor = ffbDDClearColor;
 	ctx->Driver.ClearDepth = ffbDDClearDepth;
 	ctx->Driver.ClearStencil = ffbDDClearStencil;
@@ -1080,6 +1078,14 @@ void ffbDDInitStateFuncs(GLcontext *ctx)
 	ctx->Driver.CopyColorSubTable = _swrast_CopyColorSubTable;
 	ctx->Driver.CopyConvolutionFilter1D = _swrast_CopyConvolutionFilter1D;
 	ctx->Driver.CopyConvolutionFilter2D = _swrast_CopyConvolutionFilter2D;
+
+	{
+		struct swrast_device_driver *swdd = 
+			_swrast_GetDeviceDriverReference(ctx);
+		swdd->SetReadBuffer = ffbDDSetReadBuffer;
+	}
+   
+
 }
 
 void ffbDDInitContextHwState(GLcontext *ctx)
