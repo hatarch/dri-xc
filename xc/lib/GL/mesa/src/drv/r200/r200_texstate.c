@@ -1320,7 +1320,7 @@ void r200UpdateTextureState( GLcontext *ctx )
    }
 #endif
 
-#if 0
+#if 1
    /*
     * Texture cache LRU hang workaround -------------
     */
@@ -1331,20 +1331,19 @@ void r200UpdateTextureState( GLcontext *ctx )
 
 
    {
-      printf("TEXCACHE LRU HANG WORKAROUND\n");
       dbg |= 0x04;
    }
    if (((rmesa->hw.ctx.cmd[CTX_PP_CNTL] & R200_TEX_1_ENABLE) &&
 	((((rmesa->hw.tex[1].cmd[TEX_PP_TXFILTER] & R200_MIN_FILTER_MASK)) & 
 	  0x04) == 0)))
    {
-      printf("TEXCACHE LRU HANG WORKAROUND\n");
       dbg |= 0x04;
    }
 
    if (dbg != rmesa->hw.tam.cmd[TAM_DEBUG3]) {
       R200_STATECHANGE( rmesa, tam );
       rmesa->hw.tam.cmd[TAM_DEBUG3] = dbg;
+      printf("TEXCACHE LRU HANG WORKAROUND %x\n", dbg);
    }
 #endif
 }

@@ -274,6 +274,8 @@ static GLboolean r200_run_tcl_render( GLcontext *ctx,
    struct vertex_buffer *VB = &tnl->vb;
    GLuint i,flags = 0,length;
 
+   fprintf(stderr, "%s\n", __FUNCTION__);
+
    /* TODO: separate this from the swtnl pipeline 
     */
    if (rmesa->TclFallback)

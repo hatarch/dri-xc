@@ -498,7 +498,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define     R200_TEXMAT_5_SHIFT    8
 /* gap */
 #define R200_SE_TCL_OUTPUT_VTX_COMP_SEL     0x2250
-#define     R200_OUTPUT_XYZW                    0
+#define     R200_OUTPUT_XYZW                    (1<<0)
 #define     R200_OUTPUT_COLOR_0                 (1<<8)
 #define     R200_OUTPUT_COLOR_1                 (1<<9)
 #define     R200_OUTPUT_TEX_0                   (1<<16)
@@ -509,6 +509,20 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define     R200_OUTPUT_TEX_5                   (1<<21)
 #define     R200_OUTPUT_PT_SIZE                 (1<<25)
 #define     R200_FORCE_INORDER_PROC             (1<<31)
+#define R200_SE_TCL_INPUT_VTX_VECTOR_ADDR_0  0x2554
+#define	    R200_VERTEX_POSITION_ADDR__SHIFT     0x00000000
+#define R200_SE_TCL_INPUT_VTX_VECTOR_ADDR_1  0x2558
+#define	    R200_VTX_COLOR_0_ADDR__SHIFT         0x00000000
+#define	    R200_VTX_COLOR_1_ADDR__SHIFT         0x00000008
+#define R200_SE_TCL_INPUT_VTX_VECTOR_ADDR_2  0x255c
+#define	    R200_VTX_TEX_0_ADDR__SHIFT           0x00000000
+#define	    R200_VTX_TEX_1_ADDR__SHIFT           0x00000008
+#define	    R200_VTX_TEX_2_ADDR__SHIFT           0x00000010
+#define	    R200_VTX_TEX_3_ADDR__SHIFT           0x00000018
+#define R200_SE_TCL_INPUT_VTX_VECTOR_ADDR_3  0x2560
+#define	    R200_VTX_TEX_4_ADDR__SHIFT           0x00000000
+#define	    R200_VTX_TEX_5_ADDR__SHIFT           0x00000008
+
 /* gap */
 #define R200_SE_TCL_LIGHT_MODEL_CTL_0       0x2268 
 #define     R200_LIGHTING_ENABLE                (1<<0)

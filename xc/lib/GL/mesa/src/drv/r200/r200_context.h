@@ -456,7 +456,12 @@ struct r200_state_atom {
 #define CST_SE_VTX_STATE_CNTL                 12
 #define CST_CMD_6                             13
 #define CST_RE_POINTSIZE                      14
-#define CST_STATE_SIZE                        15
+#define CST_CMD_7                             15
+#define CST_SE_TCL_INPUT_VTX_0                16
+#define CST_SE_TCL_INPUT_VTX_1                17
+#define CST_SE_TCL_INPUT_VTX_2                18
+#define CST_SE_TCL_INPUT_VTX_3                19
+#define CST_STATE_SIZE                        20
 
 
 

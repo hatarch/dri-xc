@@ -605,20 +605,20 @@ static void r200ColorMask( GLcontext *ctx,
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    GLuint mask = r200PackColor( rmesa->r200Screen->cpp,
-				  ctx->Color.ColorMask[RCOMP],
-				  ctx->Color.ColorMask[GCOMP],
-				  ctx->Color.ColorMask[BCOMP],
-				  ctx->Color.ColorMask[ACOMP] );
+				ctx->Color.ColorMask[RCOMP],
+				ctx->Color.ColorMask[GCOMP],
+				ctx->Color.ColorMask[BCOMP],
+				ctx->Color.ColorMask[ACOMP] );
 
    GLuint flag = rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] & ~R200_PLANE_MASK_ENABLE;
 
    if (r && g && b && a) 
       flag |= R200_PLANE_MASK_ENABLE;
 
-   if ( rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] != flag ) {
-      R200_STATECHANGE( rmesa, ctx );
-      rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] = flag;
-   }
+   if ( rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] != flag ) { 
+      R200_STATECHANGE( rmesa, ctx ); 
+      rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] = flag; 
+   } 
 
    if ( rmesa->hw.msk.cmd[MSK_RB3D_PLANEMASK] != mask ) {
       R200_STATECHANGE( rmesa, msk );
@@ -705,6 +705,9 @@ static void r200UpdateSpecular( GLcontext *ctx )
       p &= ~R200_SPECULAR_ENABLE;
    }
 
+   fprintf(stderr, "%s before COMPSEL: %x\n", __FUNCTION__,
+	   rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL]);
+
    if ( rmesa->hw.ctx.cmd[CTX_PP_CNTL] != p ) {
       R200_STATECHANGE( rmesa, ctx );
       rmesa->hw.ctx.cmd[CTX_PP_CNTL] = p;
@@ -760,6 +763,9 @@ static void r200UpdateSpecular( GLcontext *ctx )
       r200ChooseRenderState( ctx );
       r200ChooseVertexState( ctx );
    }
+
+   fprintf(stderr, "%s COMPSEL: %x\n", __FUNCTION__,
+	   rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL]);
 }
 
 

@@ -127,7 +127,7 @@ extern void r200EmitVbufPrim( r200ContextPtr rmesa,
    assert(!(primitive & R200_VF_PRIM_WALK_IND));
    
    r200EmitState( rmesa );
-
+   
    if (R200_DEBUG & DEBUG_IOCTL)
       fprintf(stderr, "%s cmd_used/4: %d\n", __FUNCTION__,
 	      rmesa->store.cmd_used/4);
@@ -717,7 +717,6 @@ static void r200Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
    if ( !flags ) 
       return;
-
 
    /* Flip top to bottom */
    cx += dPriv->x;
