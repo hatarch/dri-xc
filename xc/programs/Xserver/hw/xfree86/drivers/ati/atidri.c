@@ -666,6 +666,7 @@ static Bool ATIDRIKernelInit( ScreenPtr pScreen )
    info.fb_offset		= pATI->LinearBase;
    info.mmio_offset		= pATIDRIServer->regsHandle;
    info.buffers_offset		= pATIDRIServer->bufferHandle;
+   info.agp_textures_offset	= pATIDRIServer->agpTexHandle;
 
    if ( drmMach64InitDMA( pATI->drmFD, &info ) < 0 ) {
       return FALSE;
