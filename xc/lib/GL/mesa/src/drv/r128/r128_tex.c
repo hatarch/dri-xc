@@ -41,6 +41,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_tex.h"
 
 #include "context.h"
+#include "macros.h"
 #include "mmath.h"
 #include "simple_list.h"
 #include "enums.h"
@@ -517,8 +518,6 @@ static void r128UploadSubImage( r128ContextPtr rmesa,
    int remaining, rows;
    int format, dwords;
    CARD32 pitch, offset;
-   drmBufPtr buffer;
-   CARD32 *dst;
    int i;
 
    /* Ensure we have a valid texture to upload */
@@ -634,22 +633,24 @@ static void r128UploadSubImage( r128ContextPtr rmesa,
 	 remaining > 0 ;
 	 remaining -= rows, y += rows, i++ )
    {
-      height = (remaining >= rows) ? rows : remaining;
-      dwords = width * height / texelsPerDword;
+      CARD32 *dst;
+      drmBufPtr buffer;
 
-      if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
-	 fprintf( stderr, "          blitting: %d,%d at %d,%d - %d dwords\n",
-		  width, height, x, y, dwords );
-      }
+      height = MIN2(remaining, rows);
 
       /* Grab the indirect buffer for the texture blit */
       buffer = r128GetBufferLocked( rmesa );
 
       dst = (CARD32 *)((char *)buffer->address + R128_HOSTDATA_BLIT_OFFSET);
 
-      /* Copy the texture image into the blit buffer */
-      memcpy(dst, image->Data, image->Width * image->Height
-             * image->TexFormat->TexelBytes);
+      /* Copy the next chunck of the texture image into the blit buffer */
+      {
+         const GLubyte *src = (const GLubyte *) image->Data +
+            (y * image->Width + x) * image->TexFormat->TexelBytes;
+         const GLuint bytes = image->Width * height
+            * image->TexFormat->TexelBytes;
+         memcpy(dst, src, bytes);
+      }
 
       r128FireBlitLocked( rmesa, buffer,
 			  offset, pitch, format,
