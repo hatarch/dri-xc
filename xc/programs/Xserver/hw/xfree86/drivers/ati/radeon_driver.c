@@ -2334,7 +2334,6 @@ Bool RADEONPreInit(ScrnInfoPtr pScrn, int flags)
 	if (!xf86LoadSubModule(pScrn, "fbdevhw")) return FALSE;
 	xf86LoaderReqSymLists(fbdevHWSymbols, NULL);
 	if (!fbdevHWInit(pScrn, info->PciInfo, NULL)) return FALSE;
-	pScrn->SwitchMode    = fbdevHWSwitchMode;
 	pScrn->AdjustFrame   = fbdevHWAdjustFrame;
 	pScrn->ValidMode     = fbdevHWValidMode;
     }
@@ -4406,17 +4405,29 @@ Bool RADEONSwitchMode(int scrnIndex, DisplayModePtr mode, int flags)
     ScrnInfoPtr   pScrn       = xf86Screens[scrnIndex];
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
+    Bool ret;
 
+
+    if (info->accelOn) info->accel->Sync(pScrn);
+
+    if (info->FBDev) {
+	ret = fbdevHWSwitchMode(scrnIndex, mode, flags);
+    } else {
     /* when switch mode in dual-head setup, this function will be called
        separately for each screen (depending on which screen the cursor is
        in when user press ctrl-alt-+). Since this function is always
        called when screen already in extensive mode, the sequence of
        setting CRTC2 and CRT_EXT regesters doesn't matter any more, 
        So we set the flag for RADEONRestoreMode here. */
-    info->SwitchingMode = TRUE;
-    return RADEONModeInit(xf86Screens[scrnIndex], mode);
+	info->SwitchingMode = TRUE;
+	ret = RADEONModeInit(xf86Screens[scrnIndex], mode);
+	info->SwitchingMode = FALSE;
+    }
+
+    RADEONWaitForFifo(pScrn, 1);
     OUTREG( RADEON_GEN_INT_CNTL, info->gen_int_cntl );
-    info->SwitchingMode = FALSE;
+
+    return ret;
 }
 
 /* Used to disallow modes that are not supported by the hardware. */
