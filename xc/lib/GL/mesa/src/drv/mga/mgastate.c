@@ -122,6 +122,12 @@ static void mgaUpdateStencil(const GLcontext *ctx)
       case GL_DECR:
 	 MGA_SET_FIELD(stencilctl, SC_sfailop_MASK, SC_sfailop_decrsat);
 	 break;
+      case GL_INCR_WRAP:
+	 MGA_SET_FIELD(stencilctl, SC_sfailop_MASK, SC_sfailop_incr);
+	 break;
+      case GL_DECR_WRAP:
+	 MGA_SET_FIELD(stencilctl, SC_sfailop_MASK, SC_sfailop_decr);
+	 break;
       case GL_INVERT:
 	 MGA_SET_FIELD(stencilctl, SC_sfailop_MASK, SC_sfailop_invert);
 	 break;
@@ -145,6 +151,12 @@ static void mgaUpdateStencil(const GLcontext *ctx)
 	 break;
       case GL_DECR:
 	 MGA_SET_FIELD(stencilctl, SC_szfailop_MASK, SC_szfailop_decrsat);
+	 break;
+      case GL_INCR_WRAP:
+	 MGA_SET_FIELD(stencilctl, SC_szfailop_MASK, SC_szfailop_incr);
+	 break;
+      case GL_DECR_WRAP:
+	 MGA_SET_FIELD(stencilctl, SC_szfailop_MASK, SC_szfailop_decr);
 	 break;
       case GL_INVERT:
 	 MGA_SET_FIELD(stencilctl, SC_szfailop_MASK, SC_szfailop_invert);

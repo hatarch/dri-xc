@@ -140,6 +140,10 @@ void mgaDDExtensionsInit( GLcontext *ctx )
    _mesa_enable_extension( ctx, "GL_ARB_texture_compression" );
    _mesa_enable_extension( ctx, "GL_ARB_multisample" );
 
+   _mesa_enable_extension( ctx, "GL_EXT_fog_coord" );
+   _mesa_enable_extension( ctx, "GL_EXT_secondary_color" );
+   _mesa_enable_extension( ctx, "GL_EXT_stencil_wrap" );
+
    _mesa_enable_extension( ctx, "GL_SGIS_generate_mipmap" );
 
    /* Turn on multitexture and texenv_add for the G400.
