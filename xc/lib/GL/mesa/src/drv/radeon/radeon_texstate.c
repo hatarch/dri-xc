@@ -38,10 +38,10 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "imports.h"
 #include "colormac.h"
 #include "context.h"
-#include "enums.h"
 #include "macros.h"
 #include "mmath.h"
 #include "texformat.h"
+#include "enums.h"
 
 #include "radeon_context.h"
 #include "radeon_state.h"
@@ -762,15 +762,16 @@ static GLboolean radeonUpdateTextureEnv( GLcontext *ctx, int unit )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    const struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
-   const struct gl_texture_object *tObj = texUnit->_Current;
-   const GLenum format = tObj->Image[tObj->BaseLevel]->Format;
    GLuint color_combine, alpha_combine;
-   GLuint color_arg[3], alpha_arg[3];
-   GLuint i, numColorArgs = 0, numAlphaArgs = 0;
+
+   /* texUnit->_Current can be NULL if and only if the texture unit is
+    * not actually enabled.
+    */
+   assert( (texUnit->_ReallyEnabled == 0)
+	   || (texUnit->_Current != NULL) );
 
    if ( RADEON_DEBUG & DEBUG_TEXTURE ) {
-      fprintf( stderr, "%s( %p, %d ) format=%s\n", __FUNCTION__,
-	       ctx, unit, _mesa_lookup_enum_by_nr( format ) );
+      fprintf( stderr, "%s( %p, %d )\n", __FUNCTION__, ctx, unit );
    }
 
    /* Set the texture environment state.  Isn't this nice and clean?
@@ -788,6 +789,13 @@ static GLboolean radeonUpdateTextureEnv( GLcontext *ctx, int unit )
       alpha_combine = radeon_alpha_combine[unit][RADEON_DISABLE];
    }
    else {
+      const struct gl_texture_object *tObj = texUnit->_Current;
+      const GLenum format = tObj->Image[tObj->BaseLevel]->Format;
+      GLuint color_arg[3], alpha_arg[3];
+      GLuint i, numColorArgs = 0, numAlphaArgs = 0;
+      GLuint RGBshift = texUnit->CombineScaleShiftRGB;
+      GLuint Ashift = texUnit->CombineScaleShiftA;
+
       switch ( texUnit->EnvMode ) {
       case GL_REPLACE:
          switch ( format ) {
@@ -1063,16 +1071,28 @@ static GLboolean radeonUpdateTextureEnv( GLcontext *ctx, int unit )
 	    RADEON_COLOR_ARG( 2, C );
 	    break;
 
-	 case GL_DOT3_RGB:
-	 case GL_DOT3_RGBA:
-	    if ( texUnit->CombineScaleShiftRGB 
-		 != (RADEON_SCALE_1X >> RADEON_SCALE_SHIFT) ) {
-	       return GL_FALSE;
-	    }
-	    /* FALLTHROUGH */
-
 	 case GL_DOT3_RGB_EXT:
 	 case GL_DOT3_RGBA_EXT:
+	    /* The EXT version of the DOT3 extension does not support the
+	     * scale factor, but the ARB version (and the version in OpenGL
+	     * 1.3) does.
+	     */
+	    RGBshift = 0;
+	    Ashift = 0;
+	    /* FALLTHROUGH */
+
+	 case GL_DOT3_RGB:
+	 case GL_DOT3_RGBA:
+	    /* The R100 / RV200 only support a 1X multiplier in hardware
+	     * w/the ARB version.
+	     */
+	    if ( RGBshift != (RADEON_SCALE_1X >> RADEON_SCALE_SHIFT) ) {
+	       return GL_FALSE;
+	    }
+
+	    RGBshift += 2;
+	    Ashift = RGBshift;
+
 	    color_combine = (RADEON_COLOR_ARG_C_ZERO |
 			     RADEON_BLEND_CTL_DOT3 |
 			     RADEON_CLAMP_TX);
@@ -1183,23 +1203,10 @@ static GLboolean radeonUpdateTextureEnv( GLcontext *ctx, int unit )
 	 }
 
 	 /* Step 3:
-	  * Apply the scale factor.  The EXT version of the DOT3 extension does
-	  * not support the scale factor, but the ARB version (and the version in
-	  * OpenGL 1.3) does.  The catch is that the Radeon only supports a 1X
-	  * multiplier in hardware w/the ARB version.
+	  * Apply the scale factor.
 	  */
-	 if ( texUnit->CombineModeRGB != GL_DOT3_RGB_EXT &&
-	      texUnit->CombineModeRGB != GL_DOT3_RGBA_EXT &&
-	      texUnit->CombineModeRGB != GL_DOT3_RGB &&
-	      texUnit->CombineModeRGB != GL_DOT3_RGBA ) {
-	    color_combine |= (texUnit->CombineScaleShiftRGB << RADEON_SCALE_SHIFT);
-	    alpha_combine |= (texUnit->CombineScaleShiftA << RADEON_SCALE_SHIFT);
-	 }
-	 else
-	 {
-	    color_combine |= RADEON_SCALE_4X;
-	    alpha_combine |= RADEON_SCALE_4X;
-	 }
+	 color_combine |= (RGBshift << RADEON_SCALE_SHIFT);
+	 alpha_combine |= (Ashift   << RADEON_SCALE_SHIFT);
 
 	 /* All done!
 	  */
@@ -1224,13 +1231,19 @@ static GLboolean radeonUpdateTextureEnv( GLcontext *ctx, int unit )
 			      RADEON_MIN_FILTER_MASK | 		\
 			      RADEON_MAG_FILTER_MASK |		\
 			      RADEON_MAX_ANISO_MASK |		\
+			      RADEON_YUV_TO_RGB |		\
+			      RADEON_YUV_TEMPERATURE_MASK |	\
 			      RADEON_CLAMP_S_MASK | 		\
 			      RADEON_CLAMP_T_MASK)
 
 #define TEXOBJ_TXFORMAT_MASK (RADEON_TXFORMAT_WIDTH_MASK |	\
 			      RADEON_TXFORMAT_HEIGHT_MASK |	\
 			      RADEON_TXFORMAT_FORMAT_MASK |	\
-			      RADEON_TXFORMAT_ALPHA_IN_MAP)
+                              RADEON_TXFORMAT_F5_WIDTH_MASK |	\
+                              RADEON_TXFORMAT_F5_HEIGHT_MASK |	\
+			      RADEON_TXFORMAT_ALPHA_IN_MAP |	\
+			      RADEON_TXFORMAT_CUBIC_MAP_ENABLE |	\
+                              RADEON_TXFORMAT_NON_POWER2)
 
 
 static void import_tex_obj_state( radeonContextPtr rmesa,
@@ -1255,13 +1268,13 @@ static void import_tex_obj_state( radeonContextPtr rmesa,
 
 static void set_texgen_matrix( radeonContextPtr rmesa, 
 			       GLuint unit,
-			       GLfloat *s_plane,
-			       GLfloat *t_plane )
+			       const GLfloat *s_plane,
+			       const GLfloat *t_plane )
 {
    static const GLfloat scale_identity[4] = { 1,1,1,1 };
 
    if (!TEST_EQ_4V( s_plane, scale_identity) ||
-      !(TEST_EQ_4V( t_plane, scale_identity))) {
+       !TEST_EQ_4V( t_plane, scale_identity)) {
       rmesa->TexGenEnabled |= RADEON_TEXMAT_0_ENABLE<<unit;
       rmesa->TexGenMatrix[unit].m[0]  = s_plane[0];
       rmesa->TexGenMatrix[unit].m[4]  = s_plane[1];
@@ -1310,7 +1323,7 @@ static GLboolean radeon_validate_texgen( GLcontext *ctx, GLuint unit )
 	    texUnit->GenModeS != texUnit->GenModeT) {
       /* Mixed modes, fallback:
        */
-/*        fprintf(stderr, "fallback mixed texgen\n"); */
+      /* fprintf(stderr, "fallback mixed texgen\n"); */
       return GL_FALSE;
    }
    else
@@ -1438,7 +1451,7 @@ static GLboolean enable_tex_2d( GLcontext *ctx, int unit )
       radeonSetTexImages( rmesa, tObj );
       radeonUploadTexImages( rmesa, (radeonTexObjPtr) tObj->DriverData, 0 );
       if ( !t->base.memBlock ) 
-	  return GL_FALSE;
+	return GL_FALSE;
    }
 
    return GL_TRUE;
