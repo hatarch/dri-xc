@@ -219,6 +219,7 @@ static const struct dri_debug_control debug_control[] =
     { "san",   DEBUG_SANITY },
     { "sync",  DEBUG_SYNC },
     { "pix",   DEBUG_PIXEL },
+    { "mem",   DEBUG_MEMORY },
     { NULL,    0 }
 };
 

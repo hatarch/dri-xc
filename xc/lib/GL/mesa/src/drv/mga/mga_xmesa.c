@@ -202,21 +202,6 @@ mgaInitDriver(__DRIscreenPrivate *sPriv)
    }
    mgaScreen->sarea_priv_offset = serverInfo->sarea_priv_offset;
 
-   if (sPriv->drmMinor >= 1) {
-      int ret;
-      drmMGAGetParam gp;
-
-      gp.param = MGA_PARAM_IRQ_NR;
-      gp.value = &mgaScreen->irq;
-
-      ret = drmCommandWriteRead( sPriv->fd, DRM_MGA_GETPARAM,
-				    &gp, sizeof(gp));
-      if (ret) {
-	    fprintf(stderr, "drmMgaGetParam (MGA_PARAM_IRQ_NR): %d\n", ret);
-	    return GL_FALSE;
-      }
-   }
-
    return GL_TRUE;
 }
 

@@ -645,21 +645,6 @@ static void r200TexSubImage2D( GLcontext *ctx, GLenum target, GLint level,
       face = 0;
    }
 
-   /* which cube face or ordinary 2D image */
-   switch (target) {
-   case GL_TEXTURE_CUBE_MAP_POSITIVE_X:
-   case GL_TEXTURE_CUBE_MAP_NEGATIVE_X:
-   case GL_TEXTURE_CUBE_MAP_POSITIVE_Y:
-   case GL_TEXTURE_CUBE_MAP_NEGATIVE_Y:
-   case GL_TEXTURE_CUBE_MAP_POSITIVE_Z:
-   case GL_TEXTURE_CUBE_MAP_NEGATIVE_Z:
-      face = (GLuint) target - (GLuint) GL_TEXTURE_CUBE_MAP_POSITIVE_X;
-      ASSERT(face < 6);
-      break;
-   default:
-      face = 0;
-   }
-
    assert( t ); /* this _should_ be true */
    if ( t ) {
       driSwapOutTextureObject( t );
@@ -772,6 +757,7 @@ r200TexSubImage3D( GLcontext *ctx, GLenum target, GLint level,
    t->dirty_images[0] |= (1 << level);
 }
 #endif
+
 
 
 static void r200TexEnv( GLcontext *ctx, GLenum target,

@@ -570,6 +570,9 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
 
    if (rmesa->TclFallback || rmesa->vb.fell_back || ctx->CompileFlag)
       return GL_FALSE;
+   
+   if (!_glapi_Context)
+      return GL_FALSE;
 
    if (ctx->Driver.NeedFlush & FLUSH_UPDATE_CURRENT) 
       ctx->Driver.FlushVertices( ctx, FLUSH_UPDATE_CURRENT );
@@ -1092,23 +1095,15 @@ void r200VtxfmtMakeCurrent( GLcontext *ctx )
    r200ContextPtr rmesa = R200_CONTEXT( ctx );
 
 #if defined(THREADS)
-   static GLboolean ThreadSafe = GL_FALSE;  /* In thread-safe mode? */
-   if (!ThreadSafe) {
-      static unsigned long knownID;
-      static GLboolean firstCall = GL_TRUE;
-      if (firstCall) {
-         knownID = _glthread_GetID();
-         firstCall = GL_FALSE;
-      }
-      else if (knownID != _glthread_GetID()) {
-         ThreadSafe = GL_TRUE;
-
-	 if (R200_DEBUG & (DEBUG_DRI|DEBUG_VFMT))
-	    fprintf(stderr, "**** Multithread situation!\n");
-      }
-   }
-   if (ThreadSafe) 
+   /* Insider knowledge: this value is zero when multithreading has
+    * been detected.
+    */
+   if (_glapi_Context == 0) {
+      if (R200_DEBUG & (DEBUG_DRI|DEBUG_VFMT))
+	 fprintf(stderr, "**** Multithreading: disabling vtxfmt!\n");      
+      TNL_CONTEXT(ctx)->Driver.NotifyBegin = 0;
       return;
+   }
 #endif
 
    if (rmesa->vb.enabled) {

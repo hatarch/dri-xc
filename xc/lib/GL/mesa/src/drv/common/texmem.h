@@ -272,4 +272,7 @@ driSetTextureSwapCounterLocation( driTexHeap * heap, unsigned * counter );
 void driInitTextureObjects( GLcontext *ctx, driTextureObject * swapped,
 			    GLuint targets );
 
+GLboolean driValidateTextureHeaps( driTexHeap * const * texture_heaps,
+    unsigned nr_heaps, const driTextureObject * swapped );
+
 #endif /* DRI_TEXMEM_H */

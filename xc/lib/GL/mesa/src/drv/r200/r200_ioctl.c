@@ -56,7 +56,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 static void do_usleep( int nr, const char *caller )
 {
-   if (0) fprintf(stderr, "usleep %d in %s\n", nr, caller );
+   if (1) fprintf(stderr, "usleep %d in %s\n", nr, caller );
    if (1) usleep( nr );
 }
 
@@ -94,6 +94,15 @@ int r200FlushCmdBufLocked( r200ContextPtr rmesa, const char * caller )
       if (ret) {
 	 fprintf(stderr, "drmSanityCommandWrite: %d\n", ret);	 
 	 goto out;
+      }
+   }
+
+
+   if (R200_DEBUG & DEBUG_MEMORY) {
+      if (! driValidateTextureHeaps( rmesa->texture_heaps, rmesa->nr_heaps,
+				     & rmesa->swapped ) ) {
+	 fprintf( stderr, "%s: texture memory is inconsistent - expect "
+		  "mangled textures\n", __FUNCTION__ );
       }
    }
 
@@ -485,10 +494,6 @@ void r200PageFlip( const __DRIdrawablePrivate *dPriv )
    r200WaitForFrameCompletion( rmesa );
    r200WaitForVBlank( rmesa );
 
-   r200WaitForVBlank( rmesa );
-
-   r200WaitForVBlank( rmesa );
-
    ret = drmCommandNone( rmesa->dri.fd, DRM_RADEON_FLIP );
 
    UNLOCK_HARDWARE( rmesa );
@@ -596,7 +601,7 @@ static void r200Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
       /* Clear throttling needs more thought.
        */
-      if ( rmesa->sarea->last_clear - clear <= 8 ) {
+      if ( rmesa->sarea->last_clear - clear <= 25 ) {
 	 break;
       }
       

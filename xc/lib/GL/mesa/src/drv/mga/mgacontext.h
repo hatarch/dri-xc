@@ -60,17 +60,6 @@
 #define MGA_FALLBACK_DEPTH          0x40
 
 
-/* For mgaCtx->new_state.
- */
-/*#define MGA_NEW_DEPTH   0x01*/
-#define MGA_NEW_ALPHA   0x02
-/*#define MGA_NEW_CLIP    0x04*/
-/*#define MGA_NEW_TEXTURE 0x08*/
-/*#define MGA_NEW_CULL    0x10*/
-/*#define MGA_NEW_WARP    0x20*/
-/*#define MGA_NEW_STENCIL 0x40*/
-/*#define MGA_NEW_CONTEXT 0x80*/
-
 /* Use the templated vertex formats:
  */
 #define TAG(x) mga##x

@@ -448,7 +448,7 @@ void r200RecalcScissorRects( r200ContextPtr rmesa )
 	 MALLOC( rmesa->state.scissor.numAllocedClipRects * 
 		 sizeof(XF86DRIClipRectRec) );
 
-      if (!rmesa->state.scissor.numAllocedClipRects) {
+      if ( rmesa->state.scissor.pClipRects == NULL ) {
 	 rmesa->state.scissor.numAllocedClipRects = 0;
 	 return;
       }
@@ -570,7 +570,7 @@ static void r200FrontFace( GLcontext *ctx, GLenum mode )
  */
 static void r200PointSize( GLcontext *ctx, GLfloat size )
 {
-   fprintf(stderr, "%s: %f\n", __FUNCTION__, size );
+   if (0) fprintf(stderr, "%s: %f\n", __FUNCTION__, size );
 }
 
 /* =============================================================

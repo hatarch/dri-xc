@@ -1,9 +1,9 @@
 
 /*
  * Mesa 3-D graphics library
- * Version:  4.0.3
+ * Version:  5.0.1
  *
- * Copyright (C) 1999-2002  Brian Paul   All Rights Reserved.
+ * Copyright (C) 1999-2003  Brian Paul   All Rights Reserved.
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
@@ -224,8 +224,6 @@ GLNAME( _mesa_test_os_sse_exception_support ):
 	PUSH_L	( CONST( 0x3f800000 ) )
 
 	MOVUPS	( REGIND( ESP ), XMM1 )
-
-	ADD_L	( CONST( 32 ), ESP )
 
 	DIVPS	( XMM0, XMM1 )
 

@@ -1310,10 +1310,3 @@ int r200SanityCmdBuffer( r200ContextPtr rmesa,
 
    return 0;
 }
-
-
-/* Do the same job to a native command stream 
- *    -- pull apart packets after they are built.
- *    -- understand SCALAR, VECTOR stores
- *    -- understand INDIRECT registers & trace down into indirect buffers.
- */
