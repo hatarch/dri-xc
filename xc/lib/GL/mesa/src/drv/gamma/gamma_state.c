@@ -383,10 +383,10 @@ static void gammaDDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	WRITE(gmesa->buf, StartY,      y<<16);
 	WRITE(gmesa->buf, Render,      0x00000048); /* NOT_DONE */
 #else
-	WRITE(gmesa->buf, Rectangle2DMode, (((gmesa->h & 0xfff)<<12) |
-					      (gmesa->w & 0xfff)));
-	WRITE(gmesa->buf, DrawRectangle2D, (((gmesa->y & 0xffff)<<16) |
-					      (gmesa->x & 0xffff)));
+	WRITE(gmesa->buf, Rectangle2DMode, (((h & 0xfff)<<12) |
+					      (w & 0xfff)));
+	WRITE(gmesa->buf, DrawRectangle2D, (((y & 0xffff)<<16) |
+					      (x & 0xffff)));
 #endif
 	WRITE(gmesa->buf, DepthMode, gmesa->DepthMode);
 	WRITE(gmesa->buf, DeltaMode, gmesa->DeltaMode);

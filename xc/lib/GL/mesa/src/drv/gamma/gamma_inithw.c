@@ -174,12 +174,10 @@ void gammaInitHW( gammaContextPtr gmesa )
     if (gDRIPriv->numMultiDevices == 2) {
 	gmesa->LBReadMode |= LBScanLineInt2;
 	gmesa->FBReadMode |= FBScanLineInt2;
-    	gmesa->FBWindowBase = gmesa->driScreen->fbWidth*(gmesa->driScreen->fbHeight/2 - 1);
-    	gmesa->LBWindowBase = gmesa->driScreen->fbWidth*(gmesa->driScreen->fbHeight/2 - 1);
-    } else {
-    	gmesa->FBWindowBase = gmesa->driScreen->fbWidth * gmesa->driScreen->fbHeight;
-    	gmesa->LBWindowBase = gmesa->driScreen->fbWidth * gmesa->driScreen->fbHeight;
     }
+
+    gmesa->FBWindowBase = gmesa->driScreen->fbWidth*(gmesa->driScreen->fbHeight/2 - 1);
+    gmesa->LBWindowBase = gmesa->driScreen->fbWidth*(gmesa->driScreen->fbHeight/2 - 1);
 
     gmesa->Begin = (B_AreaStippleDisable |
 		    B_LineStippleDisable |
