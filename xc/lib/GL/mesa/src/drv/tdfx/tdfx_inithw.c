@@ -37,7 +37,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include <glide.h>
 
 GLboolean
-tdfxInitHW(__DRIdrawablePrivate * driDrawPriv, tdfxContextPrivate * fxMesa)
+tdfxInitHW(__DRIdrawablePrivate * driDrawPriv, fxMesaContext fxMesa)
 {
     /* KW: Would be nice to make one of these a member of the other.
      */

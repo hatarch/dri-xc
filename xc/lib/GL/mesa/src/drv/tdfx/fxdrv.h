@@ -76,9 +76,6 @@ typedef struct tfxMesaContext *fxMesaContext;
 #include "GL/fxmesa.h"
 #endif
 #include "fxglidew.h"
-/* use gl/gl.h GLAPI/GLAPIENTRY/GLCALLBACK in place of WINGDIAPI/APIENTRY/CALLBACK, */
-/* these are defined in mesa gl/gl.h - tjump@spgs.com */
-
 
 
 extern void fx_sanity_triangle(GrVertex *, GrVertex *, GrVertex *);
@@ -538,12 +535,17 @@ struct tfxMesaContext
     int clipMaxY;
     int needClip;
 
-  DRI_FX_CONTEXT};
+    /* stuff added for DRI */
+    drmContext hHWContext;
+    int numClipRects;
+    XF86DRIClipRectPtr pClipRects;
+    tdfxScreenPrivate *tdfxScrnPriv;
+};
+
 
 typedef void (*tfxSetupFunc) (struct vertex_buffer *, GLuint, GLuint);
 
-extern GrHwConfiguration glbHWConfig;
-extern int glbCurrentBoard;
+extern int texSwaps;
 
 extern void fxPrintSetupFlags(const char *msg, GLuint flags);
 extern void fxSetupFXUnits(GLcontext *);

@@ -136,13 +136,13 @@ GLboolean
 XMesaCreateContext(Display * dpy, GLvisual * mesaVis,
                    __DRIcontextPrivate * driContextPriv)
 {
-    tdfxContextPrivate *cPriv;
+    fxMesaContext cPriv;
     __DRIscreenPrivate *driScrnPriv = driContextPriv->driScreenPriv;
     tdfxScreenPrivate *sPriv = (tdfxScreenPrivate *) driScrnPriv->private;
     TDFXSAREAPriv *saPriv;
     /*int **fifoPtr; */
 
-    cPriv = (tdfxContextPrivate *) Xmalloc(sizeof(tdfxContextPrivate));
+    cPriv = (fxMesaContext) Xmalloc(sizeof(struct tfxMesaContext));
     if (!cPriv) {
         return GL_FALSE;
     }
@@ -185,8 +185,7 @@ XMesaCreateContext(Display * dpy, GLvisual * mesaVis,
 void
 XMesaDestroyContext(__DRIcontextPrivate * driContextPriv)
 {
-    tdfxContextPrivate *cPriv =
-        (tdfxContextPrivate *) driContextPriv->driverPrivate;
+    fxMesaContext cPriv = (fxMesaContext) driContextPriv->driverPrivate;
     if (cPriv) {
         XFree(cPriv);
         driContextPriv->driverPrivate = NULL;
@@ -234,13 +233,11 @@ XMesaCreatePixmapBuffer(Display * dpy,
 void
 XMesaSwapBuffers(__DRIdrawablePrivate * driDrawPriv)
 {
-    FxI32 result;
 #ifdef STATS
     int stalls;
-    extern int texSwaps;
     static int prevStalls = 0;
 #endif
-    tdfxContextPrivate *gCCPriv;
+    fxMesaContext gCCPriv;
 
     /*
        ** NOT_DONE: This assumes buffer is currently bound to a context.
@@ -249,7 +246,7 @@ XMesaSwapBuffers(__DRIdrawablePrivate * driDrawPriv)
     if (gCC == NULL)
         return;
 
-    gCCPriv = (tdfxContextPrivate *) gCC->driverPrivate;
+    gCCPriv = (fxMesaContext) gCC->driverPrivate;
 
     FLUSH_VB(gCCPriv->glCtx, "swap buffers");
 
@@ -267,9 +264,12 @@ XMesaSwapBuffers(__DRIdrawablePrivate * driDrawPriv)
 #endif
         FX_grDRIBufferSwap(gCCPriv->swapInterval);
 #if 0
-        do {
-            result = FX_grGetInteger(FX_PENDING_BUFFERSWAPS);
-        } while (result > gCCPriv->maxPendingSwapBuffers);
+        {
+            FxI32 result;
+            do {
+                result = FX_grGetInteger(FX_PENDING_BUFFERSWAPS);
+            } while (result > gCCPriv->maxPendingSwapBuffers);
+        }
 #endif
         gCCPriv->stats.swapBuffer++;
     }
@@ -279,8 +279,7 @@ GLboolean
 XMesaUnbindContext(__DRIcontextPrivate * driContextPriv)
 {
     if (driContextPriv && driContextPriv == gCC) {
-        tdfxContextPrivate *gCCPriv;
-        gCCPriv = (tdfxContextPrivate *) gCC->driverPrivate;
+        fxMesaContext gCCPriv = (fxMesaContext) gCC->driverPrivate;
         FX_grGlideGetState((GrState *) gCCPriv->state);
     }
     return GL_TRUE;
@@ -292,10 +291,10 @@ XMesaMakeCurrent(__DRIcontextPrivate * driContextPriv,
                  __DRIdrawablePrivate * driReadPriv)
 {
     if (driContextPriv) {
-        tdfxContextPrivate *gCCPriv;
+        fxMesaContext gCCPriv;
 
         gCC = driContextPriv;
-        gCCPriv = (tdfxContextPrivate *) driContextPriv->driverPrivate;
+        gCCPriv = (fxMesaContext) driContextPriv->driverPrivate;
 
         if (!gCCPriv->initDone) {
             if (!tdfxInitHW(driDrawPriv, gCCPriv))
@@ -309,6 +308,8 @@ XMesaMakeCurrent(__DRIcontextPrivate * driContextPriv,
             FX_grGlideSetState((GrState *) gCCPriv->state);
             XMesaWindowMoved();
         }
+
+        assert(gCCPriv->glCtx == driContextPriv->mesaContext);
 
         gl_make_current2(gCCPriv->glCtx, driDrawPriv->mesaBuffer,
                          driReadPriv->mesaBuffer);
@@ -329,7 +330,7 @@ void
 XMesaWindowMoved(void)
 {
     __DRIdrawablePrivate *dPriv = gCC->driDrawablePriv;
-    tdfxContextPrivate *gCCPriv = (tdfxContextPrivate *) gCC->driverPrivate;
+    fxMesaContext gCCPriv = (fxMesaContext) gCC->driverPrivate;
     GLcontext *ctx = gCCPriv->glCtx;
 
     grDRIPosition(dPriv->x, dPriv->y, dPriv->w, dPriv->h,
@@ -373,7 +374,7 @@ XMesaUpdateState(void)
 {
     __DRIdrawablePrivate *dPriv = gCC->driDrawablePriv;
     __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;
-    tdfxContextPrivate *gCCPriv = (tdfxContextPrivate *) gCC->driverPrivate;
+    fxMesaContext gCCPriv = (fxMesaContext) gCC->driverPrivate;
     TDFXSAREAPriv *saPriv =
         (TDFXSAREAPriv *) (((char *) sPriv->pSAREA) +
                            sizeof(XF86DRISAREARec));

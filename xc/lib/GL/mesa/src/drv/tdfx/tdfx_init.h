@@ -82,29 +82,12 @@ typedef struct
 }
 TDFXSAREAPriv;
 
-/* KW: The extra stuff we need to add to an fxContext to make it
- * equivalent to a tdfxContextPrivate struct.  It may be nice to
- * package this up in a struct, but in the meantime this means we
- * don't have to be merging stuff by hand between unrelated files.
- *
- * PLEASE NOTE: if you add stuff here, you have to make sure you only
- * try to access it from places which are protected by tests for
- * defined(GLX_DIRECT_RENDERING) or defined(XFree86Server).
- */
-#define DRI_FX_CONTEXT				\
-  drmContext hHWContext;			\
-  int numClipRects;				\
-  XF86DRIClipRectPtr pClipRects;		\
-  tdfxScreenPrivate *tdfxScrnPriv;
-
-typedef struct tfxMesaContext tdfxContextPrivate;
-
 #include "fxdrv.h"
 
 extern GLboolean tdfxMapAllRegions(__DRIscreenPrivate * driScrnPriv);
 extern void tdfxUnmapAllRegions(__DRIscreenPrivate * driScrnPriv);
 extern GLboolean tdfxInitHW(__DRIdrawablePrivate * driDrawPrivate,
-                            tdfxContextPrivate * cPriv);
+                            fxMesaContext cPriv);
 
 extern void fxCloseHardware(void);
 
@@ -128,7 +111,6 @@ extern void grDRIInvalidateAll(void);
 extern void grDRIResetSAREA(void);
 
 extern __DRIcontextPrivate *gCC;
-/*000extern tdfxContextPrivate *gCCPriv;*/
 
 /* You can turn this on to find locking conflicts.
 #define DEBUG_LOCKING 
@@ -194,8 +176,7 @@ extern int prevLockLine;
 #define BEGIN_CLIP_LOOP()					\
   do {								\
     __DRIdrawablePrivate *dPriv = gCC->driDrawablePriv;		\
-    tdfxContextPrivate *gCCPriv =				\
-                    (tdfxContextPrivate *) gCC->driverPrivate;	\
+    fxMesaContext gCCPriv = (fxMesaContext) gCC->driverPrivate;	\
     int _nc;							\
     LOCK_HARDWARE();						\
     _nc = dPriv->numClipRects;					\
