@@ -7,6 +7,7 @@
 
 #include "dri_util.h"
 
+#include "s3v_dri.h"
 #include "s3v_regs.h"
 #include "s3v_macros.h"
 #include "s3v_screen.h"
@@ -53,7 +54,7 @@ extern GLboolean 	s3vCreateContext( Display *dpy,
 #define S3V_UPLOAD_FOG			0x00004000
 #define S3V_UPLOAD_LIGHT		0x00008000
 #define S3V_UPLOAD_CONTEXT		0x00010000
-/* #define S3V_UPLOAD_TEX0		0x00020000 */
+#define S3V_UPLOAD_TEX0			0x00020000
 #define S3V_UPLOAD_STIPPLE		0x00040000
 #define S3V_UPLOAD_TRANSFORM		0x00080000
 #define S3V_UPLOAD_LINEMODE		0x00100000
@@ -212,7 +213,7 @@ struct s3v_context {
 	GLuint new_state;
 	GLuint dirty;
 
-	drm_s3v_sarea_t	*sarea; 
+	S3VSAREAPtr	sarea; 
 
 	/* Temporaries for translating away float colors
 	 */

@@ -54,7 +54,7 @@ GLboolean s3vCreateContext( Display *dpy, const __GLcontextModes *glVisual,
 	__DRIscreenPrivate *sPriv = driContextPriv->driScreenPriv;
 	s3vContextPtr vmesa;
 	s3vScreenPtr s3vScrn;
-	drm_s3v_sarea_t *saPriv=(drm_s3v_sarea_t *)(((char*)sPriv->pSAREA)+
+	S3VSAREAPtr saPriv=(S3VSAREAPtr)(((char*)sPriv->pSAREA)+
 						 sizeof(XF86DRISAREARec));
 
 	DEBUG_WHERE(("*** s3vCreateContext ***\n"));

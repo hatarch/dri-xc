@@ -326,7 +326,7 @@ void s3vPrintLocalLRU( s3vContextPtr vmesa )
 void s3vPrintGlobalLRU( s3vContextPtr vmesa )
 {
    int i, j;
-   drm_s3v_tex_region_t *list = vmesa->sarea->texList;
+   S3VTexRegionPtr list = vmesa->sarea->texList;
    static unsigned int times=0;
 
    DEBUG_TEX(("*** s3vPrintGlobalLRU: #%i ***\n", ++times));
@@ -345,7 +345,7 @@ void s3vPrintGlobalLRU( s3vContextPtr vmesa )
 
 void s3vResetGlobalLRU( s3vContextPtr vmesa )
 {
-   drm_s3v_tex_region_t *list = vmesa->sarea->texList;
+   S3VTexRegionPtr list = vmesa->sarea->texList;
    int sz = 1 << vmesa->s3vScreen->logTextureGranularity;
    int i;
    static unsigned int times=0;
@@ -381,7 +381,7 @@ void s3vUpdateTexLRU( s3vContextPtr vmesa, s3vTextureObjectPtr t )
    int logsz = vmesa->s3vScreen->logTextureGranularity;
    int start = t->MemBlock->ofs >> logsz;
    int end = (t->MemBlock->ofs + t->MemBlock->size - 1) >> logsz;
-   drm_s3v_tex_region_t *list = vmesa->sarea->texList;
+   S3VTexRegionPtr list = vmesa->sarea->texList;
 */
    static unsigned int times=0;
 
