@@ -1135,9 +1135,9 @@ Bool R128DRIScreenInit(ScreenPtr pScreen)
 #else
     if (pR128->IsPCI) {
 	xf86DrvMsg(pScreen->myNum, X_ERROR,
-		   "*** PCI card support removed on this branch of CVS ***");
+		   "*** PCI card support removed on this branch of CVS ***\n");
 	xf86DrvMsg(pScreen->myNum, X_ERROR,
-		   "*** Try updating with the ati-4-1-1-20000919-stable tag ***");
+		   "*** Try updating with the ati-4-1-1-20000919-stable tag ***\n");
 	R128DRICloseScreen(pScreen);
 	return FALSE;
     }
