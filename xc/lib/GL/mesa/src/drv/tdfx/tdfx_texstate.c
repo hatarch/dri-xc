@@ -997,7 +997,7 @@ static void setupTextureSingleTMU(GLcontext * ctx, GLuint unit)
 
       fxMesa->TexState[unit].EnvMode = envMode;
       fxMesa->TexState[unit].TexFormat = baseFormat;
-      fxMesa->TexState[unit].Enabled != ctx->Texture.Unit[unit].ReallyEnabled;
+      fxMesa->TexState[unit].Enabled = ctx->Texture.Unit[unit].ReallyEnabled;
    }
 }
 
