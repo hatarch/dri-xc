@@ -22,7 +22,7 @@
  * AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
  * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
-/* $XFree86: xc/extras/Mesa/src/lnaatemp.h,v 1.7 2000/02/18 12:18:45 tsi Exp $ */
+
 
 /*
  * Antialiased Line Rasterizer Template
@@ -61,22 +61,25 @@
    GLint dy = y1 - y0;
    GLint xStep, yStep;
    GLint z0, z1;
-#ifdef INTERP_RGBA
+   const GLint depthBits = ctx->Visual->DepthBits;
+   const GLint fixedToDepthShift = depthBits <= 16 ? FIXED_SHIFT : 0;
+#define FixedToDepth(F)  ((F) >> fixedToDepthShift)
+#if INTERP_RGBA
    GLfixed fr, fg, fb, fa;      /* fixed-pt RGBA */
    GLfixed dfr, dfg, dfb, dfa;  /* fixed-pt RGBA deltas */
 #endif
-#ifdef INTERP_SPEC
+#if INTERP_SPEC
    GLfixed fsr, fsg, fsb;      /* fixed-pt specular RGBA */
    GLfixed dfsr, dfsg, dfsb;   /* fixed-pt specular RGBA deltas */
 #endif
-#ifdef INTERP_INDEX
+#if INTERP_INDEX
    GLfixed fi, dfi;
 #endif
-#if defined(INTERP_STUV0) || defined(INTERP_STUV1)
+#if INTERP_STUV0 || INTERP_STUV1
    GLfloat invw0 = VB->Win.data[vert0][3];
    GLfloat invw1 = VB->Win.data[vert1][3];
 #endif
-#ifdef INTERP_STUV0
+#if INTERP_STUV0
    /* h denotes hyperbolic */
    GLfloat hs0 = invw0 * VB->TexCoordPtr[0]->data[vert0][0];
    GLfloat dhs = invw1 * VB->TexCoordPtr[0]->data[vert1][0] - hs0;
@@ -85,7 +88,7 @@
    GLfloat hu0 = 0, dhu = 0;
    GLfloat hv0 = invw0, dhv = invw1 - invw0;
 #endif
-#ifdef INTERP_STUV1
+#if INTERP_STUV1
    GLfloat hs01 = invw0 * VB->TexCoordPtr[1]->data[vert0][0];
    GLfloat dhs1 = invw1 * VB->TexCoordPtr[1]->data[vert1][0] - hs01;
    GLfloat ht01 = invw0 * VB->TexCoordPtr[1]->data[vert0][1];
@@ -97,15 +100,16 @@
    if (dx == 0 && dy == 0)
       return;
 
-#if DEPTH_BITS==16
-   z0 = FloatToFixed(VB->Win.data[vert0][2]);
-   z1 = FloatToFixed(VB->Win.data[vert1][2]);
-#else
-   z0 = (int) VB->Win.data[vert0][2];
-   z1 = (int) VB->Win.data[vert1][2];
-#endif
+   if (depthBits <= 16) {
+      z0 = FloatToFixed(VB->Win.data[vert0][2]);
+      z1 = FloatToFixed(VB->Win.data[vert1][2]);
+   }
+   else {
+      z0 = (int) VB->Win.data[vert0][2];
+      z1 = (int) VB->Win.data[vert1][2];
+   }
 
-#ifdef INTERP_STUV0
+#if INTERP_STUV0
    if (VB->TexCoordPtr[0]->size > 2) {
       hu0 = invw0 * VB->TexCoordPtr[0]->data[vert0][2];
       dhu = invw1 * VB->TexCoordPtr[0]->data[vert1][2] - hu0;
@@ -116,7 +120,7 @@
    }
 #endif
 
-#ifdef INTERP_STUV1
+#if INTERP_STUV1
    if (VB->TexCoordPtr[1]->size > 2) {
       hu01 = invw0 * VB->TexCoordPtr[1]->data[vert0][2];
       dhu1 = invw1 * VB->TexCoordPtr[1]->data[vert1][2] - hu01;
@@ -127,7 +131,7 @@
    }
 #endif
 
-#ifdef INTERP_RGBA
+#if INTERP_RGBA
    if (ctx->Light.ShadeModel == GL_SMOOTH) {
       fr = IntToFixed(VB->ColorPtr->data[vert0][0]);
       fg = IntToFixed(VB->ColorPtr->data[vert0][1]);
@@ -142,7 +146,7 @@
       dfr = dfg = dfb = dfa = 0;
    }
 #endif
-#ifdef INTERP_SPEC
+#if INTERP_SPEC
    if (ctx->Light.ShadeModel == GL_SMOOTH) {
       fsr = IntToFixed(VB->Specular[vert0][0]);
       fsg = IntToFixed(VB->Specular[vert0][1]);
@@ -155,7 +159,7 @@
       dfsr = dfsg = dfsb = 0;
    }
 #endif
-#ifdef INTERP_INDEX
+#if INTERP_INDEX
    if (ctx->Light.ShadeModel == GL_SMOOTH) {
       fi = IntToFixed(VB->IndexPtr->data[vert0]);
    }
@@ -193,11 +197,10 @@
       GLint i;
       GLint x = x0;
       GLfloat y = VB->Win.data[vert0][1];
-      GLfloat yStep = (VB->Win.data[vert1][1] - y) / (GLfloat) dx;
-      GLint dz = (z1 - z0) / dx;
-      GLfloat invDx = 1.0F / dx;
-      (void) invDx;
-#ifdef INTERP_RGBA
+      const GLfloat invDx = 1.0F / dx;
+      GLfloat yStep = (VB->Win.data[vert1][1] - y) * invDx;
+      GLint dz = (GLint) ((z1 - z0) * invDx);
+#if INTERP_RGBA
       if (ctx->Light.ShadeModel == GL_SMOOTH) {
          dfr = (IntToFixed(VB->ColorPtr->data[vert1][0]) - fr) * invDx;
          dfg = (IntToFixed(VB->ColorPtr->data[vert1][1]) - fg) * invDx;
@@ -205,25 +208,31 @@
          dfa = (IntToFixed(VB->ColorPtr->data[vert1][3]) - fa) * invDx;
       }
 #endif
-#ifdef INTERP_SPEC
+#if INTERP_SPEC
       if (ctx->Light.ShadeModel == GL_SMOOTH) {
          dfsr = (IntToFixed(VB->Specular[vert1][0]) - fsr) * invDx;
          dfsg = (IntToFixed(VB->Specular[vert1][1]) - fsg) * invDx;
          dfsb = (IntToFixed(VB->Specular[vert1][2]) - fsb) * invDx;
       }
 #endif
-#ifdef INTERP_STUV0
+#if INTERP_STUV0
       dhs *= invDx;
       dht *= invDx;
       dhu *= invDx;
       dhv *= invDx;
 #endif
-#ifdef INTERP_STUV1
+#if INTERP_STUV1
       dhs1 *= invDx;
       dht1 *= invDx;
       dhu1 *= invDx;
       dhv1 *= invDx;
 #endif
+#if INTERP_INDEX
+      if (ctx->Light.ShadeModel == GL_SMOOTH) {
+         dfi = (IntToFixed(VB->IndexPtr->data[vert1]) - fi) * invDx;
+      }
+#endif
+
       for (i = 0; i < dx; i++) {
          if (solid || (ctx->Line.StipplePattern & (1 << ((ctx->StippleCounter/ctx->Line.StippleFactor) & 0xf)))) {
 
@@ -232,37 +241,33 @@
             GLint yTopi = (GLint) yTop;
             GLint yBoti = (GLint) yBot;
             GLint iy;
-#ifdef INTERP_RGBA
+#if INTERP_RGBA
             GLubyte red   = FixedToInt(fr);
             GLubyte green = FixedToInt(fg);
             GLubyte blue  = FixedToInt(fb);
             GLubyte alpha = FixedToInt(fa);
             GLint coverage;
 #endif
-#ifdef INTERP_SPEC
+#if INTERP_SPEC
             GLubyte specRed   = FixedToInt(fsr);
             GLubyte specGreen = FixedToInt(fsg);
             GLubyte specBlue  = FixedToInt(fsb);
 #endif
-#ifdef INTERP_INDEX
+#if INTERP_INDEX
             GLuint index = FixedToInt(fi) & 0xfffffff0;
             GLuint coverage;
 #endif
-#if DEPTH_BITS==16
-            GLdepth z = FixedToInt(z0);
-#else
-            GLdepth z = z0;
-#endif
+            GLdepth z = FixedToDepth(z0);
             ASSERT(yBoti <= yTopi);
 
             {
-#ifdef INTERP_STUV0
+#if INTERP_STUV0
                GLfloat invQ = 1.0F / hv0;
                GLfloat s = hs0 * invQ;
                GLfloat t = ht0 * invQ;
                GLfloat u = hu0 * invQ;
 #endif
-#ifdef INTERP_STUV1
+#if INTERP_STUV1
                GLfloat invQ1 = 1.0F / hv01;
                GLfloat s1 = hs01 * invQ1;
                GLfloat t1 = ht01 * invQ1;
@@ -270,30 +275,30 @@
 #endif
 
                /* bottom pixel of swipe */
-#ifdef INTERP_RGBA
+#if INTERP_RGBA
                coverage = (GLint) (alpha * (1.0F - (yBot - yBoti)));
 #endif
-#ifdef INTERP_INDEX
+#if INTERP_INDEX
                coverage = (GLuint) (15.0F * (1.0F - (yBot - yBoti)));
 #endif
                PLOT(x, yBoti);
                yBoti++;
 
                /* top pixel of swipe */
-#ifdef INTERP_RGBA
+#if INTERP_RGBA
                coverage = (GLint) (alpha * (yTop - yTopi));
 #endif
-#ifdef INTERP_INDEX
+#if INTERP_INDEX
                coverage = (GLuint) (15.0F * (yTop - yTopi));
 #endif
                PLOT(x, yTopi);
                yTopi--;
 
                /* pixels between top and bottom with 100% coverage */
-#ifdef INTERP_RGBA
+#if INTERP_RGBA
                coverage = alpha;
 #endif
-#ifdef INTERP_INDEX
+#if INTERP_INDEX
                coverage = 15;
 #endif
                for (iy = yBoti; iy <= yTopi; iy++) {
@@ -307,30 +312,30 @@
          x += xStep;
          y += yStep;
          z0 += dz;
-#ifdef INTERP_RGBA
+#if INTERP_RGBA
          fr += dfr;
          fg += dfg;
          fb += dfb;
          fa += dfa;
 #endif
-#ifdef INTERP_SPEC
+#if INTERP_SPEC
          fsr += dfsr;
          fsg += dfsg;
          fsb += dfsb;
 #endif
-#ifdef INTERP_STUV0
+#if INTERP_STUV0
          hs0 += dhs;
          ht0 += dht;
          hu0 += dhu;
          hv0 += dhv;
 #endif
-#ifdef INTERP_STUV1
+#if INTERP_STUV1
          hs01 += dhs1;
          ht01 += dht1;
          hu01 += dhu1;
          hv01 += dhv1;
 #endif
-#ifdef INTERP_INDEX
+#if INTERP_INDEX
          fi += dfi;
 #endif
 
@@ -343,11 +348,10 @@
       GLint i;
       GLint y = y0;
       GLfloat x = VB->Win.data[vert0][0];
-      GLfloat xStep = (VB->Win.data[vert1][0] - x) / (GLfloat) dy;
-      GLint dz = (z1 - z0) / dy;
-      GLfloat invDy = 1.0F / dy;
-      (void) invDy;
-#ifdef INTERP_RGBA
+      const GLfloat invDy = 1.0F / dy;
+      GLfloat xStep = (VB->Win.data[vert1][0] - x) * invDy;
+      GLint dz = (GLint) ((z1 - z0) * invDy);
+#if INTERP_RGBA
       if (ctx->Light.ShadeModel == GL_SMOOTH) {
          dfr = (IntToFixed(VB->ColorPtr->data[vert1][0]) - fr) * invDy;
          dfg = (IntToFixed(VB->ColorPtr->data[vert1][1]) - fg) * invDy;
@@ -355,28 +359,28 @@
          dfa = (IntToFixed(VB->ColorPtr->data[vert1][3]) - fa) * invDy;
       }
 #endif
-#ifdef INTERP_SPEC
+#if INTERP_SPEC
       if (ctx->Light.ShadeModel == GL_SMOOTH) {
          dfsr = (IntToFixed(VB->Specular[vert1][0]) - fsr) * invDy;
          dfsg = (IntToFixed(VB->Specular[vert1][1]) - fsg) * invDy;
          dfsb = (IntToFixed(VB->Specular[vert1][2]) - fsb) * invDy;
       }
 #endif
-#ifdef INTERP_STUV0
+#if INTERP_STUV0
       dhs *= invDy;
       dht *= invDy;
       dhu *= invDy;
       dhv *= invDy;
 #endif
-#ifdef INTERP_STUV1
+#if INTERP_STUV1
       dhs1 *= invDy;
       dht1 *= invDy;
       dhu1 *= invDy;
       dhv1 *= invDy;
 #endif
-#ifdef INTERP_INDEX
+#if INTERP_INDEX
       if (ctx->Light.ShadeModel == GL_SMOOTH) {
-         dfi = (IntToFixed(VB->IndexPtr->data[vert1]) - fi) / dy;
+         dfi = (IntToFixed(VB->IndexPtr->data[vert1]) - fi) * invDy;
       }
 #endif
       for (i = 0; i < dy; i++) {
@@ -386,38 +390,34 @@
             GLint xRighti = (GLint) xRight;
             GLint xLefti = (GLint) xLeft;
             GLint ix;
-#ifdef INTERP_RGBA
+#if INTERP_RGBA
             GLubyte red   = FixedToInt(fr);
             GLubyte green = FixedToInt(fg);
             GLubyte blue  = FixedToInt(fb);
             GLubyte alpha = FixedToInt(fa);
             GLint coverage;
 #endif
-#ifdef INTERP_SPEC
+#if INTERP_SPEC
             GLubyte specRed   = FixedToInt(fsr);
             GLubyte specGreen = FixedToInt(fsg);
             GLubyte specBlue  = FixedToInt(fsb);
 #endif
-#ifdef INTERP_INDEX
+#if INTERP_INDEX
             GLuint index = FixedToInt(fi) & 0xfffffff0;
             GLuint coverage;
 #endif
-#if DEPTH_BITS==16
-            GLdepth z = FixedToInt(z0);
-#else
-            GLdepth z = z0;
-#endif
+            GLdepth z = FixedToDepth(z0);
 
             ASSERT(xLefti < xRight);
 
             {
-#ifdef INTERP_STUV0
+#if INTERP_STUV0
                GLfloat invQ = 1.0F / hv0;
                GLfloat s = hs0 * invQ;
                GLfloat t = ht0 * invQ;
                GLfloat u = hu0 * invQ;
 #endif
-#ifdef INTERP_STUV1
+#if INTERP_STUV1
                GLfloat invQ1 = 1.0F / hv01;
                GLfloat s1 = hs01 * invQ1;
                GLfloat t1 = ht01 * invQ1;
@@ -425,30 +425,30 @@
 #endif
 
                /* left pixel of swipe */
-#ifdef INTERP_RGBA
+#if INTERP_RGBA
                coverage = (GLint) (alpha * (1.0F - (xLeft - xLefti)));
 #endif
-#ifdef INTERP_INDEX
+#if INTERP_INDEX
                coverage = (GLuint) (15.0F * (1.0F - (xLeft - xLefti)));
 #endif
                PLOT(xLefti, y);
                xLefti++;
 
                /* right pixel of swipe */
-#ifdef INTERP_RGBA
+#if INTERP_RGBA
                coverage = (GLint) (alpha * (xRight - xRighti));
 #endif
-#ifdef INTERP_INDEX
+#if INTERP_INDEX
                coverage = (GLuint) (15.0F * (xRight - xRighti));
 #endif
                PLOT(xRighti, y)
                xRighti--;
 
                /* pixels between top and bottom with 100% coverage */
-#ifdef INTERP_RGBA
+#if INTERP_RGBA
                coverage = alpha;
 #endif
-#ifdef INTERP_INDEX
+#if INTERP_INDEX
                coverage = 15;
 #endif
                for (ix = xLefti; ix <= xRighti; ix++) {
@@ -461,30 +461,30 @@
          x += xStep;
          y += yStep;
          z0 += dz;
-#ifdef INTERP_RGBA
+#if INTERP_RGBA
          fr += dfr;
          fg += dfg;
          fb += dfb;
          fa += dfa;
 #endif
-#ifdef INTERP_SPEC
+#if INTERP_SPEC
          fsr += dfsr;
          fsg += dfsg;
          fsb += dfsb;
 #endif
-#ifdef INTERP_STUV0
+#if INTERP_STUV0
          hs0 += dhs;
          ht0 += dht;
          hu0 += dhu;
          hv0 += dhv;
 #endif
-#ifdef INTERP_STUV1
+#if INTERP_STUV1
          hs01 += dhs1;
          ht01 += dht1;
          hu01 += dhu1;
          hv01 += dhv1;
 #endif
-#ifdef INTERP_INDEX
+#if INTERP_INDEX
          fi += dfi;
 #endif
          if (!solid)

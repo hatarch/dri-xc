@@ -61,10 +61,11 @@ struct i810_texture_object_t {
    int Height;
    int texelBytes;
    int totalSize;
+   int bound;
 
    PMemBlock MemBlock;   
    char *BufAddr;
-
+   
    GLuint min_level;
    GLuint max_level;
    GLuint dirty_images;
