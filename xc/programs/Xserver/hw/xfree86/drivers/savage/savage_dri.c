@@ -2064,25 +2064,25 @@ SAVAGEDRICloseFullScreen(ScreenPtr pScreen)
   /* set primary stream stride */
   {
       /* MM81C0 and 81C4 are used to control primary stream. */
-      OUTREG32(PRI_STREAM_FBUF_ADDR0,0x00000000);
-      OUTREG32(PRI_STREAM_FBUF_ADDR1,0x00000000);
+      OUTREG(PRI_STREAM_FBUF_ADDR0,0x00000000);
+      OUTREG(PRI_STREAM_FBUF_ADDR1,0x00000000);
       
       /* FIFO control */
-      OUTREG32(0X81EC,0Xffffffff);
+      OUTREG(0X81EC,0Xffffffff);
       
       if (!psav->bTiled) {
-          OUTREG32(PRI_STREAM_STRIDE,
+          OUTREG(PRI_STREAM_STRIDE,
                    (((psav->lDelta * 2) << 16) & 0x3FFFE000) |
                    (psav->lDelta & 0x00001fff));
       }
       else if (pScrn->bitsPerPixel == 16) {
           /* Scanline-length-in-bytes/128-bytes-per-tile * 256 Qwords/tile */
-          OUTREG32(PRI_STREAM_STRIDE,
+          OUTREG(PRI_STREAM_STRIDE,
                    (((psav->lDelta * 2) << 16) & 0x3FFFE000)
                    | 0x80000000 | (psav->lDelta & 0x00001fff));
       }
       else if (pScrn->bitsPerPixel == 32) {
-          OUTREG32(PRI_STREAM_STRIDE,
+          OUTREG(PRI_STREAM_STRIDE,
                    (((psav->lDelta * 2) << 16) & 0x3FFFE000)
                    | 0xC0000000 | (psav->lDelta & 0x00001fff));
       }
@@ -2092,8 +2092,8 @@ SAVAGEDRICloseFullScreen(ScreenPtr pScreen)
   
   /* set global bitmap descriptor */
       {
-          OUTREG32(S3_GLB_BD_LOW,psav->GlobalBD.bd2.LoPart );
-          OUTREG32(S3_GLB_BD_HIGH,psav->GlobalBD.bd2.HiPart | BCI_ENABLE | S3_LITTLE_ENDIAN | S3_BD64);
+          OUTREG(S3_GLB_BD_LOW,psav->GlobalBD.bd2.LoPart );
+          OUTREG(S3_GLB_BD_HIGH,psav->GlobalBD.bd2.HiPart | BCI_ENABLE | S3_LITTLE_ENDIAN | S3_BD64);
           
       }
   

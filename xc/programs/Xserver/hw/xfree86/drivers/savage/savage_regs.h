@@ -66,6 +66,14 @@ enum S3CHIPTAGS {
 #define STREAMS_TIMEOUT_REG		0x8208
 #define MISC_TIMEOUT_REG		0x820c
 
+/* bitmap descriptor register */
+#define S3_GLB_BD_LOW                      0X8168
+#define S3_GLB_BD_HIGH                     0X816C
+#define S3_PRI_BD_LOW                      0X8170
+#define S3_PRI_BD_HIGH                     0X8174
+#define S3_SEC_BD_LOW                      0X8178
+#define S3_SEC_BD_HIGH                     0X817c
+
 /* Stream Processor 1 */
 
 /* Primary Stream 1 Frame Buffer Address 0 */

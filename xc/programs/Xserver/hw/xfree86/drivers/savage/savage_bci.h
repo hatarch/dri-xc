@@ -3,6 +3,49 @@
 #ifndef _S3BCI_H_
 #define _S3BCI_H_
 
+/* BCI Control Register */
+#define   S3_BCI_CONTROL                0x816C
+
+/*
+ *  High 8 bit of primary bitmap descriptor 2 register.
+ *  Bits 25-24: Tile Format  00 = Linear ; 10 = 16 bits; 11 = 32 bits (Savage4)
+ *            00 = Linear ; 01 = Tile; 10 = Texture tiling format/ Destination Tiling format      
+ *            11 = Reserved/Destination tiling format. 
+ */
+
+#if SAVAGE4
+    #define   TILE_LINEAR                   0
+    #define   TILE_FORMAT_LINEAR            0
+    #define   TILE_TEXTURE                  2
+    #define   TILE_DESTINATION              1
+    #define   TILE_FORMAT_DESTINATION16     2
+    #define   TILE_FORMAT_DESTINATION32     3
+#else
+    #define   TILE_LINEAR                   0
+    #define   TILE_FORMAT_LINEAR            0
+    #define   TILE_TEXTURE                  2
+    #define   TILE_DESTINATION              1
+    #define   TILE_FORMAT_DESTINATION       1
+    #define   TILE_FORMAT_DESTINATION16     1
+    #define   TILE_FORMAT_DESTINATION32     1
+#endif
+
+#if SAVAGE4
+    #define   BCI_ENABLE                    8
+#else
+    #define   BCI_ENABLE                    0
+#endif
+
+#define   S3_BIG_ENDIAN                    4
+#define   S3_LITTLE_ENDIAN                 0
+#define   S3_BD64                          1
+
+
+ 
+/*  Global Bitmap Descriptor */
+#define   S3_BCI_GLB_BD_LOW             0x8168
+#define   S3_BCI_GLB_BD_HIGH            0x816C
+
 #define REVERSE_BYTE_ORDER32(dword) {\
     unsigned int temp; \
     dword =  (temp & 0xFF) << 24; \

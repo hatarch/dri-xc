@@ -22,6 +22,23 @@
 
 #include "savage_regs.h"
 
+#ifdef XF86DRI
+#include "xf86drm.h"
+
+#define _XF86DRI_SERVER_
+#include "savage_dripriv.h"
+#include "dri.h"
+#include "GL/glxint.h"
+
+#include "xf86dri.h"
+#include "dri.h"
+
+#include "GL/glxint.h"
+#include "savage_dri.h"
+#include "savage_drm.h"
+#include "savage_vbe.h"
+#endif
+
 #define VGAIN8(addr) MMIO_IN8(psav->MapBase+0x8000, addr)
 #define VGAIN16(addr) MMIO_IN16(psav->MapBase+0x8000, addr)
 #define VGAIN(addr) MMIO_IN32(psav->MapBase+0x8000, addr)
@@ -38,6 +55,8 @@
 #define SAVAGE_CRT_ON	1
 #define SAVAGE_LCD_ON	2
 #define SAVAGE_TV_ON	4
+
+#define SAVAGEIOMAPSIZE 0x80000
 
 typedef struct _S3VMODEENTRY {
    unsigned short Width;
@@ -70,6 +89,63 @@ typedef struct {
     unsigned int  MMPR0, MMPR1, MMPR2, MMPR3;
 } SavageRegRec, *SavageRegPtr;
 
+/*  Tiling defines */
+#define TILE_SIZE_BYTE     2048   /* 0x800, 2K */
+
+#define TILEHEIGHT_16BPP        16
+#define TILEHEIGHT_32BPP        16
+#define TILEHEIGHT              16      /* all 16 and 32bpp tiles are 16 lines high */
+
+#define TILEWIDTH_BYTES         128     /* 2048/TILEHEIGHT (** not for use w/8bpp tiling) */
+#define TILEWIDTH8BPP_BYTES     64      /* 2048/TILEHEIGHT_8BPP */
+#define TILEWIDTH_16BPP         64      /* TILEWIDTH_BYTES/2-BYTES-PER-PIXEL */
+#define TILEWIDTH_32BPP         32      /* TILEWIDTH_BYTES/4-BYTES-PER-PIXEL */
+
+
+/* Bitmap descriptor structures for BCI */
+typedef struct _HIGH {
+    unsigned short Stride;
+    unsigned char Bpp;
+    unsigned char ResBWTile;
+} HIGH;
+
+typedef struct _BMPDESC1 {
+    unsigned long Offset;
+    HIGH  HighPart;
+} BMPDESC1;
+
+typedef struct _BMPDESC2 {
+    unsigned long LoPart;
+    unsigned long HiPart;
+} BMPDESC2;
+
+typedef union _BMPDESC {
+    BMPDESC1 bd1;
+    BMPDESC2 bd2;
+} BMPDESC;
+
+typedef struct _TvInfo {
+    long TvEndScratchBuf;
+    long TvStartScratchBuf;
+    int TvChip;    
+    unsigned long   TvStandardSupport;/* S3_TVSTD_SUPPORT_xx format */
+    TVTECH_TYPE     TvStandardInUse;/* S3_TVSTD_SUPPORT_xx format */
+    TVSIGNAL_TYPE   TvSignalType;/* Current (more types defined) */
+    int TvI2CAddress;
+    int	TvSizeX;
+    int	TvSizeY;
+    Bool TvUnderscanning;
+    Bool TvForcePanning;
+} TvInfoRec,*TvInfoPtr;
+
+typedef struct _StatInfo {
+    int     origMode;
+    int     pageCnt;    
+    pointer statBuf;
+    int     realSeg;    
+    int     realOff;
+} StatInfoRec,*StatInfoPtr;
+
 
 typedef struct _Savage {
     SavageRegRec	SavedReg;
@@ -90,6 +166,7 @@ typedef struct _Savage {
     /* These are physical addresses. */
     unsigned long	FrameBufferBase;
     unsigned long	MmioBase;
+    unsigned long	ApertureBase;
     unsigned long	ShadowPhysical;
 
     /* These are linear addresses. */
@@ -156,6 +233,10 @@ typedef struct _Savage {
     int			Chipset;
     int			ChipId;
     int			ChipRev;
+    const char 		*ChipName;
+    int         	DrvVersion;    
+    int         	BiosVersion;
+
     vbeInfoPtr		pVbe;
     int			EntityIndex;
     int			ShadowCounter;
@@ -205,6 +286,65 @@ typedef struct _Savage {
     int			dwBCIWait2DIdle;
     XF86OffscreenImagePtr offscreenImages;
 
+#ifdef XF86DRI
+    int 		LockHeld;
+    Bool 		directRenderingEnabled;
+    DRIInfoPtr 		pDRIInfo;
+    int 		drmFD;
+    int 		numVisualConfigs;
+    __GLXvisualConfig*	pVisualConfigs;
+    SAVAGEConfigPrivPtr 	pVisualConfigsPriv;
+    SAVAGEDRIServerPrivatePtr DRIServerInfo;
+
+
+#if 0
+    Bool		haveQuiescense;
+    void		(*GetQuiescence)(ScrnInfoPtr pScrn);
+#endif
+
+    int 		agpMode;
+    FBLinearPtr		reserved;
+    
+    unsigned int surfaceAllocation[7];
+    unsigned int xvmcContext;
+    unsigned int DRIrunning;
+    unsigned int hwmcOffset;
+    unsigned int hwmcSize;
+
+#endif
+
+    /*  Variables relating to multiple display output devices.*/
+    int DisplayOutSupport;/* S3_SUPPORT_xxx format.*/
+    int DisplayOutsConnected;
+    int DisplayOutsActive;/* Displays currently active */
+    
+    TvInfoRec       TvInfo;
+    
+    StatInfoRec     StatInfo; /* save the SVGA state */
+    
+    /* Bitmap Descriptors for BCI */
+    BMPDESC GlobalBD;
+    BMPDESC PrimaryBD;
+    BMPDESC SecondBD;
+    /* do we disable tile mode by option? */
+    Bool bDisableTile;
+    /* if we enable tile,we only support tile under 16/32bpp */
+    Bool bTiled;
+    int  lDelta;
+    int  ulAperturePitch; /* aperture pitch */
+    /*
+     * cxMemory is number of pixels across screen width
+     * cyMemory is number of scanlines in available adapter memory.
+     *
+     * cxMemory * cyMemory is used to determine how much memory to
+     * allocate to our heap manager.  So make sure that any space at the
+     * end of video memory set aside at bInitializeHardware time is kept
+     * out of the cyMemory calculation.
+     */
+    int cxMemory,cyMemory;
+    
+    Bool DualHead;
+
 } SavageRec, *SavagePtr;
 
 /* Video flags. */
@@ -221,6 +361,40 @@ typedef struct _Savage {
 #define writedw savagewritedw
 #define writefb savagewritefb
 #define writescan savagewritescan
+
+/* add for support DRI */
+#ifdef XF86DRI
+
+#define SAVAGE_FRONT	0x1
+#define SAVAGE_BACK	0x2
+#define SAVAGE_DEPTH	0x4
+#define SAVAGE_STENCIL	0x8
+
+Bool SAVAGEDRIScreenInit( ScreenPtr pScreen );
+Bool SAVAGEInitMC(ScreenPtr pScreen);
+void SAVAGEDRICloseScreen( ScreenPtr pScreen );
+Bool SAVAGEDRIFinishScreenInit( ScreenPtr pScreen );
+
+Bool SAVAGELockUpdate( ScrnInfoPtr pScrn, drmLockFlags flags );
+
+#if 0
+void SAVAGEGetQuiescence( ScrnInfoPtr pScrn );
+void SAVAGEGetQuiescenceShared( ScrnInfoPtr pScrn );
+#endif
+
+void SAVAGESelectBuffer(ScrnInfoPtr pScrn, int which);
+
+#if 0
+Bool SAVAGECleanupDma(ScrnInfoPtr pScrn);
+Bool SAVAGEInitDma(ScrnInfoPtr pScrn, int prim_size);
+#endif
+
+#define SAVAGE_AGP_1X_MODE		0x01
+#define SAVAGE_AGP_2X_MODE		0x02
+#define SAVAGE_AGP_4X_MODE		0x04
+#define SAVAGE_AGP_MODE_MASK	0x07
+
+#endif
 
 /* Prototypes. */
 

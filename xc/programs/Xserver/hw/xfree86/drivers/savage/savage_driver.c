@@ -25,9 +25,7 @@
 
 #include "savage_driver.h"
 #include "savage_bci.h"
-
-
-
+#include "savage_util.h"
 
 /*
  * prototypes
@@ -318,6 +316,60 @@ static const char *fbSymbols[] = {
     NULL
 };
 
+#ifdef XF86DRI
+static const char *drmSymbols[] = {
+    "drmAvailable",
+    "drmAddBufs",
+    "drmAddMap",
+    "drmCtlInstHandler",
+    "drmGetInterruptFromBusID",
+    "drmFreeVersion",
+    "drmGetVersion",
+    "drmMap",
+    "drmUnmap",
+    "drmMapBufs",
+    "drmUnmapBufs",
+    "drmAgpAcquire",
+    "drmAgpRelease",
+    "drmAgpEnable",
+    "drmAgpAlloc",
+    "drmAgpFree",
+    "drmAgpBind",
+    "drmAgpUnbind",
+    "drmAgpGetMode",
+    "drmAgpBase",
+    "drmAgpSize",
+    "drmAgpVendorId",
+    "drmAgpDeviceId",
+    "drmMGAInitDMA",
+    "drmMGACleanupDMA",
+    "drmMGAFlushDMA",
+    "drmMGAEngineReset",
+    NULL
+};
+
+static const char *driSymbols[] = {
+    "DRIGetDrawableIndex",
+    "DRIFinishScreenInit",
+    "DRIDestroyInfoRec",
+    "DRICloseScreen",
+    "DRIDestroyInfoRec",
+    "DRIScreenInit",
+    "DRIDestroyInfoRec",
+    "DRICreateInfoRec",
+    "DRILock",
+    "DRIUnlock",
+    "DRIGetSAREAPrivate",
+    "DRIGetContext",
+    "DRIQueryVersion",
+    "DRIAdjustFrame",
+    "DRIOpenFullScreen",
+    "DRICloseFullScreen",
+    "GlxSetVisualConfigs",
+    NULL
+};
+#endif
+
 #ifdef XFree86LOADER
 
 static MODULESETUPPROTO(SavageSetup);
@@ -347,6 +399,9 @@ static pointer SavageSetup(pointer module, pointer opts, int *errmaj,
 	xf86AddDriver(&SAVAGE, module, 0);
 	LoaderRefSymLists(vgaHWSymbols, fbSymbols, ramdacSymbols, 
 			  xaaSymbols, shadowSymbols, vbeSymbols, vbeOptSymbols,
+#ifdef XF86DRI
+			  drmSymbols, driSymbols,
+#endif
 			  int10Symbols, i2cSymbols, ddcSymbols, NULL);
 	return (pointer) 1;
     } else {
@@ -864,6 +919,30 @@ static Bool SavagePreInit(ScrnInfoPtr pScrn, int flags)
 	psav->NoAccel = TRUE;
     }
 
+    /* Set AGP Mode from config */
+    /* We support 1X 2X and 4X  */
+#ifdef XF86DRI
+    from = X_DEFAULT;
+    /*psav->agpMode = SAVAGE_DEFAULT_AGP_MODE;*/
+    psav->agpMode = SAVAGE_MAX_AGP_MODE;
+    
+    /* temporatly remove by Jiayo */
+#if 0
+    if (xf86GetOptValInteger(psav->Options,
+                             OPTION_AGP_MODE, &(psav->agpMode))) {
+        if (psav->agpMode < 1) {
+            psav->agpMode = 1;
+        }
+        if (psav->agpMode > SAVAGE_MAX_AGP_MODE) {
+            psav->agpMode = SAVAGE_MAX_AGP_MODE;
+        }
+        from = X_CONFIG;
+    }
+#endif
+
+    xf86DrvMsg(pScrn->scrnIndex, from, "Using AGP %dx mode\n",
+               psav->agpMode);
+#endif
 
     /*
      * The SWCursor setting takes priority over HWCursor.  The default
@@ -1475,10 +1554,23 @@ static Bool SavagePreInit(ScrnInfoPtr pScrn, int flags)
 static Bool SavageEnterVT(int scrnIndex, int flags)
 {
     ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
+#ifdef XF86DRI
+    SavagePtr psav= SAVPTR(pScrn);
+    ScreenPtr pScreen;
+#endif
     TRACE(("SavageEnterVT(%d)\n", flags));
 
     gpScrn = pScrn;
     SavageEnableMMIO(pScrn);
+
+#ifdef XF86DRI
+    if (psav->directRenderingEnabled) {
+        pScreen = screenInfo.screens[scrnIndex];
+        DRIUnlock(pScreen);
+        psav->LockHeld = 0;
+    }
+#endif
+
     SavageSave(pScrn);
     return SavageModeInit(pScrn, pScrn->currentMode);
 }
@@ -1491,9 +1583,19 @@ static void SavageLeaveVT(int scrnIndex, int flags)
     SavagePtr psav = SAVPTR(pScrn);
     vgaRegPtr vgaSavePtr = &hwp->SavedReg;
     SavageRegPtr SavageSavePtr = &psav->SavedReg;
+#ifdef XF86DRI
+    ScreenPtr pScreen;
+#endif
 
     TRACE(("SavageLeaveVT(%d)\n", flags));
     gpScrn = pScrn;
+#ifdef XF86DRI
+    if (psav->directRenderingEnabled) {
+        pScreen = screenInfo.screens[scrnIndex];
+        DRILock(pScreen, 0);
+        psav->LockHeld = 1;
+    }
+#endif
     SavageWriteMode(pScrn, vgaSavePtr, SavageSavePtr, FALSE);
     SavageDisableMMIO(pScrn);
 }
@@ -2258,6 +2360,21 @@ static Bool SavageScreenInit(int scrnIndex, ScreenPtr pScreen,
     if (!SavageModeInit(pScrn, pScrn->currentMode))
 	return FALSE;
 
+#ifdef XF86DRI
+    if (psav->Chipset == S3_PROSAVAGE) {
+        /* Setup DRI after visuals have been established */
+        psav->directRenderingEnabled = SAVAGEDRIScreenInit(pScreen);
+    } else
+        psav->directRenderingEnabled = FALSE;
+    
+    if(psav->directRenderingEnabled) {
+        xf86DrvMsg(pScrn->scrnIndex,X_CONFIG,"DRI is enabled\n");
+    }
+    else {
+        xf86DrvMsg(pScrn->scrnIndex,X_ERROR,"DRI isn't enabled\n");
+    }
+#endif
+
     miClearVisualTypes();
 
     if (pScrn->bitsPerPixel == 16) {
@@ -2363,10 +2480,29 @@ static Bool SavageScreenInit(int scrnIndex, ScreenPtr pScreen,
     if (xf86DPMSInit(pScreen, SavageDPMS, 0) == FALSE)
 	xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "DPMS initialization failed\n");
 
+#ifdef XF86DRI
+    if (psav->directRenderingEnabled) {
+        /* complete the DRI setup.*/
+        psav->directRenderingEnabled = SAVAGEDRIFinishScreenInit(pScreen);
+    }
+    if (psav->directRenderingEnabled) {
+        xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Direct rendering enabled\n");
+    } else {
+        xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "Direct rendering disabled\n");
+    }
+#endif
+
 #ifdef XvExtension
     if( !psav->NoAccel && !SavagePanningCheck(pScrn) )
 	SavageInitVideo( pScreen );
 #endif
+
+    if (psav->directRenderingEnabled) {
+        if (SAVAGEInitMC(pScreen))
+            xf86DrvMsg(pScrn->scrnIndex,X_CONFIG,"XvMC is enabled\n");
+        else
+            xf86DrvMsg(pScrn->scrnIndex,X_CONFIG,"XvMC is not enabled\n");
+    }
 
     if (serverGeneration == 1)
 	xf86ShowUnusedOptions(pScrn->scrnIndex, pScrn->options);
@@ -2487,7 +2623,12 @@ static Bool SavageModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	    mode->CrtcVTotal);
 #endif
 
-
+#ifdef XF86DRI
+    if (psav->directRenderingEnabled) {
+        DRILock(screenInfo.screens[pScrn->scrnIndex], 0);
+        psav->LockHeld = 1;
+    }
+#endif
 
     if (pScrn->bitsPerPixel == 8)
 	psav->HorizScaleFactor = 1;
@@ -2786,6 +2927,12 @@ static Bool SavageModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
     SavageWriteMode(pScrn, vganew, new, TRUE);
     SavageAdjustFrame(pScrn->scrnIndex, pScrn->frameX0, pScrn->frameY0, 0);
 
+#ifdef XF86DRI
+    if (psav->directRenderingEnabled)
+        DRIUnlock(screenInfo.screens[pScrn->scrnIndex]);
+    psav->LockHeld = 0;
+#endif
+
     return TRUE;
 }
 
@@ -2799,6 +2946,13 @@ static Bool SavageCloseScreen(int scrnIndex, ScreenPtr pScreen)
     SavageRegPtr SavageSavePtr = &psav->SavedReg;
 
     TRACE(("SavageCloseScreen\n"));
+
+#ifdef XF86DRI
+    if (psav->directRenderingEnabled) {
+        SAVAGEDRICloseScreen(pScreen);
+        psav->directRenderingEnabled=FALSE;
+    }
+#endif
 
     if (psav->pVbe)
       vbeFree(psav->pVbe);
