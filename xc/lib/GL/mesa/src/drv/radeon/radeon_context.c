@@ -367,6 +367,13 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    else
       rmesa->boxes = 0;
 
+   {
+      const char *debug = getenv("LIBGL_DEBUG");
+      if (debug && strstr(debug, "fallbacks")) {
+         rmesa->debugFallbacks = GL_TRUE;
+      }
+   }
+
    /* Initialize the software rasterizer and helper modules.
     */
    _swrast_CreateContext( ctx );

@@ -61,15 +61,13 @@ typedef struct radeon_context *radeonContextPtr;
 #include "radeon_screen.h"
 
 /* Flags for software fallback cases */
+/* See correponding strings in radeon_tris.c */
 #define RADEON_FALLBACK_TEXTURE		0x0001
 #define RADEON_FALLBACK_DRAW_BUFFER	0x0002
-#define RADEON_FALLBACK_READ_BUFFER	0x0004
-#define RADEON_FALLBACK_STENCIL		0x0008
-#define RADEON_FALLBACK_RENDER_MODE	0x0010
-#define RADEON_FALLBACK_MULTIDRAW	0x0020
-#define RADEON_FALLBACK_BLEND_EQ	0x0040
-#define RADEON_FALLBACK_BLEND_FUNC	0x0080
-
+#define RADEON_FALLBACK_STENCIL		0x0004
+#define RADEON_FALLBACK_RENDER_MODE	0x0008
+#define RADEON_FALLBACK_BLEND_EQ	0x0010
+#define RADEON_FALLBACK_BLEND_FUNC	0x0020
 
 /* Use the templated vertex format:
  */
@@ -320,6 +318,8 @@ struct radeon_context {
 #ifdef CONTEXT_PRIVATE_SAREA
    GLubyte *private_sarea;		/* Context-private SAREA */
 #endif
+
+   GLboolean debugFallbacks;
 
    /* Performance counters
     */

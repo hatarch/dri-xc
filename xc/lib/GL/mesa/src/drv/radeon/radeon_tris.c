@@ -483,6 +483,27 @@ static void radeonResetLineStipple( GLcontext *ctx )
 /*           Transition to/from hardware rasterization.               */
 /**********************************************************************/
 
+static char *fallbackStrings[] = {
+   "Texture mode",
+   "glDrawBuffer(GL_FRONT_AND_BACK)",
+   "glEnable(GL_STENCIL)",
+   "glRenderMode(selection or feedback)",
+   "glBlendEquation",
+   "glBlendFunc(mode != ADD)"
+};
+
+
+static char *getFallbackString(GLuint bit)
+{
+   int i = 0;
+   while (bit > 1) {
+      i++;
+      bit >>= 1;
+   }
+   return fallbackStrings[i];
+}
+
+
 void radeonFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
@@ -510,11 +531,16 @@ void radeonFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 	 tnl->Driver.ResetLineStipple = _swrast_ResetLineStipple;
 	 _tnl_need_projected_coords( ctx, GL_TRUE );
 	 rmesa->RenderIndex = ~0;
+         if (rmesa->debugFallbacks) {
+            fprintf(stderr, "Radeon begin software fallback: 0x%x %s\n",
+                    bit, getFallbackString(bit));
+         }
       }
    }
    else {
       rmesa->Fallback &= ~bit;
       if (oldfallback == bit) {
+         /*printf("End fallback 0x%x\n", bit);*/
 	 _swrast_flush( ctx );
 	 tnl->Driver.RenderStart = radeonCheckTexSizes;
 	 tnl->Driver.RenderPrimitive = radeonRenderPrimitive;
@@ -523,6 +549,10 @@ void radeonFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 	 tnl->Driver.ResetLineStipple = radeonResetLineStipple;
 	 rmesa->NewGLState |= (_RADEON_NEW_RENDER_STATE|
 			       _RADEON_NEW_VERTEX_STATE);
+         if (rmesa->debugFallbacks) {
+            fprintf(stderr, "Radeon end software fallback: 0x%x %s\n",
+                    bit, getFallbackString(bit));
+         }
       }
    }
 }

@@ -455,6 +455,14 @@ tdfxInitContext( __DRIdrawablePrivate *driDrawPriv, tdfxContextPtr fxMesa )
 
    UNLOCK_HARDWARE( fxMesa );
 
+   {
+      const char *debug = getenv("LIBGL_DEBUG");
+      if (debug && strstr(debug, "fallbacks")) {
+         fxMesa->debugFallbacks = GL_TRUE;
+      }
+   }
+
+
    fxMesa->numClipRects = 0;
    fxMesa->pClipRects = NULL;
    fxMesa->scissoredClipRects = GL_FALSE;

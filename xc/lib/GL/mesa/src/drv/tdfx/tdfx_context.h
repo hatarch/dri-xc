@@ -125,21 +125,19 @@
 
 #define TDFX_UPLOAD_STIPPLE		0x04000000
 
-/* Flags for software fallback cases
- */
-#define TDFX_FALLBACK_TEXTURE		0x0001
+/* Flags for software fallback cases */
+/* See correponding strings in tdfx_tris.c */
+#define TDFX_FALLBACK_TEXTURE_1D_3D	0x0001
 #define TDFX_FALLBACK_DRAW_BUFFER	0x0002
-#define TDFX_FALLBACK_READ_BUFFER	0x0004
-#define TDFX_FALLBACK_SPECULAR		0x0008
-#define TDFX_FALLBACK_STENCIL		0x0010
-#define TDFX_FALLBACK_RENDER_MODE	0x0020
-#define TDFX_FALLBACK_MULTIDRAW		0x0040
-#define TDFX_FALLBACK_LOGICOP		0x0080
-#define TDFX_FALLBACK_TEXTURE_ENV	0x0100
-#define TDFX_FALLBACK_TEXTURE_BORDER	0x0200
-#define TDFX_FALLBACK_COLORMASK		0x0400
-#define TDFX_FALLBACK_BLEND		0x0800
-#define TDFX_FALLBACK_LINE_STIPPLE	0x1000
+#define TDFX_FALLBACK_SPECULAR		0x0004
+#define TDFX_FALLBACK_STENCIL		0x0008
+#define TDFX_FALLBACK_RENDER_MODE	0x0010
+#define TDFX_FALLBACK_LOGICOP		0x0020
+#define TDFX_FALLBACK_TEXTURE_ENV	0x0040
+#define TDFX_FALLBACK_TEXTURE_BORDER	0x0080
+#define TDFX_FALLBACK_COLORMASK		0x0100
+#define TDFX_FALLBACK_BLEND		0x0200
+#define TDFX_FALLBACK_LINE_STIPPLE	0x0400
 
 /* Different Glide vertex layouts
  */
@@ -938,6 +936,8 @@ struct tdfx_context {
    GuTexPalette glbPalette;         /* global texture palette */
 
    tdfxStats stats;
+
+   GLboolean debugFallbacks;
 };
 
 #define TDFX_CONTEXT(ctx)	((tdfxContextPtr)((ctx)->DriverCtx))
