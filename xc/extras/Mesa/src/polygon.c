@@ -149,6 +149,9 @@ _mesa_PolygonStipple( const GLubyte *mask )
    if (ctx->Polygon.StippleFlag) {
       ctx->NewState |= NEW_RASTER_OPS;
    }
+   
+   if (ctx->Driver.PolygonStipple)
+      ctx->Driver.PolygonStipple( ctx, mask );
 }
 
 
