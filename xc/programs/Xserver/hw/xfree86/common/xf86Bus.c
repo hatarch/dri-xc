@@ -413,6 +413,7 @@ EntityInfoPtr
 xf86GetEntityInfo(int entityIndex)
 {
     EntityInfoPtr pEnt;
+    int i;
     
     if (entityIndex >= xf86NumEntities)
 	return NULL;
@@ -423,7 +424,10 @@ xf86GetEntityInfo(int entityIndex)
     pEnt->active = xf86Entities[entityIndex]->active;
     pEnt->chipset = xf86Entities[entityIndex]->chipset;
     pEnt->resources = xf86Entities[entityIndex]->resources;
-    pEnt->device = xf86Entities[entityIndex]->devices[0];
+    for (i = 0; i < xf86Entities[entityIndex]->numInstances; i++)
+	if (xf86Entities[entityIndex]->devices[i]->screen == 0)
+	    break;
+    pEnt->device = xf86Entities[entityIndex]->devices[i];
     
     return pEnt;
 }
@@ -440,11 +444,16 @@ xf86GetNumEntityInstances(int entityIndex)
 GDevPtr
 xf86GetDevFromEntity(int entityIndex, int instance)
 {
+    int i;
+
     if (entityIndex >= xf86NumEntities ||
 	instance >= xf86Entities[entityIndex]->numInstances)
 	return NULL;
     
-    return xf86Entities[entityIndex]->devices[instance];
+    for (i = 0; i < xf86Entities[entityIndex]->numInstances; i++)
+	if (xf86Entities[entityIndex]->devices[i]->screen == instance)
+	    break;
+    return xf86Entities[entityIndex]->devices[i];
 }
 
 /*

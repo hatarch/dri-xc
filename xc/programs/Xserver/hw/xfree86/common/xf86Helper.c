@@ -1868,13 +1868,14 @@ xf86MatchPciInstances(const char *driverName, int vendorID,
 	pPci = instances[i].pci;
 	/*
 	 * Allow the same entity to be used more than once for devices with
-	 * multiple screens per entity.
+	 * multiple screens per entity.  This assumes implicitly that there
+	 * will be a screen == 0 instance.
 	 *
 	 * XXX Need to make sure that two different drivers don't claim
 	 * the same screen > 0 instance.
 	 */
-	if (!xf86CheckPciSlot(pPci->bus, pPci->device, pPci->func) &&
-	    instances[i].screen == 0)
+	if (instances[i].screen == 0 &&
+	    !xf86CheckPciSlot(pPci->bus, pPci->device, pPci->func))
 	    continue;
 
 #ifdef DEBUG

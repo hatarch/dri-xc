@@ -1354,6 +1354,13 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
     xf86DrvMsg(pScrn->scrnIndex, from, "Chipset: \"%s\"\n", pScrn->chipset);
     from = X_DEFAULT;
 
+#if 1
+    /*
+     * XXX This assumes that the lower number screen is always the "master"
+     * head, and that the "master" is the first CRTC.  This can result in
+     * unexpected behaviour when the config file marks the primary CRTC
+     * as the second screen.
+     */
     if(xf86IsEntityShared(pScrn->entityList[0]) && 
        xf86IsPrimInitDone(pScrn->entityList[0])) {
         /* This is the second crtc */
@@ -1364,6 +1371,23 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
         pMga->SecondCrtc = FALSE;
         pMga->HWCursor = TRUE;
     }
+#else
+    /*
+     * This is an alternative version that determines which is the secondary
+     * CRTC from the screen field in pMga->device.  It doesn't currently
+     * work becasue there are things that assume the primary CRTC is
+     * initialised first.
+     */
+    if (pMga->device->screen == 1) {
+	/* This is the second CRTC */
+	pMga->SecondCrtc = TRUE;
+	pMga->HWCursor = FALSE;
+       	pScrn->AdjustFrame = MGAAdjustFrameCrtc2;
+    } else {
+        pMga->SecondCrtc = FALSE;
+        pMga->HWCursor = TRUE;
+    }
+#endif
 
     /*
      * The preferred method is to use the "hw cursor" option as a tri-state
