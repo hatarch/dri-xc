@@ -43,8 +43,14 @@ int S3VCleanupDma(ScrnInfoPtr pScrn)
 {
    S3VPtr ps3v = S3VPTR(pScrn);
    int ret_val;
+   drmS3VInit info;
 
-   ret_val = drmCommandNone( ps3v->drmFD, DRM_S3V_CLEANUP_DMA );
+   memset( &info, 0, sizeof(drmS3VInit) );
+
+   info.func = S3V_CLEANUP_DMA;
+
+   ret_val = drmCommandWrite( ps3v->drmFD, DRM_S3V_INIT_DMA, 
+                          &info, sizeof(drmS3VInit) );
 
    if (ret_val == FALSE)
       xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "[dri] S3V Dma Cleanup Failed\n");
