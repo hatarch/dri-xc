@@ -1232,7 +1232,7 @@ Bool RADEONDRIScreenInit(ScreenPtr pScreen)
     /* Check the radeon DRM version */
     version = drmGetVersion(info->drmFD);
     if (version) {
-	if (version->version_major != 1 ||
+	if (version->version_major != 2 ||
 	    version->version_minor != 0 ||
 	    version->version_patchlevel < 0) {
             /* incompatible drm version */
