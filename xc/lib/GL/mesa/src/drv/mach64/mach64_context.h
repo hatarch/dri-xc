@@ -60,6 +60,9 @@ typedef struct mach64_context *mach64ContextPtr;
 /* Performace monitoring */
 #define ENABLE_PERF_BOXES               1
 
+/* Native vertex format */
+#define MACH64_NATIVE_VTXFMT		0
+
 /* Flags for what context state needs to be updated:
  */
 #define MACH64_NEW_ALPHA		0x0001
@@ -87,11 +90,56 @@ typedef struct mach64_context *mach64ContextPtr;
 #define MACH64_FALLBACK_BLEND_EQ	0x0100
 #define MACH64_FALLBACK_BLEND_FUNC	0x0200
 
+#if MACH64_NATIVE_VTXFMT
+
+/* The vertex structures.
+ */
+
+typedef struct {
+   GLubyte	blue;
+   GLubyte	green;
+   GLubyte	red;
+   GLubyte	alpha;
+} mach64_color_t;
+
+typedef struct {
+   GLfloat u1, v1, w1;			/* Texture 1 coordinates */
+   GLfloat u0, v0, w0;			/* Texture 0 coordinates */
+   mach64_color_t specular;		/* Specular color */
+   GLuint z;				/* Depth coordinate */
+   mach64_color_t color;		/* Diffuse color */
+   GLushort y, x;			/* Coordinates in screen space */
+} mach64_vertex;
+
+/* The size of this union is not of relevence:
+ */
+union mach64_vertex_t {
+#if 0
+   /* No point in having this here. 
+    * Use the MACH64_VERTEX below to access the mach64_vertex structure instead.
+    */
+   mach64_vertex v;
+#endif
+   GLfloat f[16];
+   GLuint ui[16];
+   GLushort us2[16][2];
+   GLubyte ub4[16][4];
+};
+
+#define MACH64_VERTEX( v, vertex_size ) \
+	((mach64_vertex *)((GLuint *)v + vertex_size) - 1)
+
+typedef union mach64_vertex_t mach64Vertex, *mach64VertexPtr;
+
+#else
+
 /* Use the templated vertex format:
  */
 #define TAG(x) mach64##x
 #include "tnl_dd/t_dd_vertex.h"
 #undef TAG
+
+#endif
 
 /* Subpixel offsets for window coordinates:
  */
