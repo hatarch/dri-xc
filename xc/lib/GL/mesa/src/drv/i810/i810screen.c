@@ -280,7 +280,7 @@ GLframebuffer *XMesaCreateWindowBuffer( Display *dpy,
 				   GL_FALSE,  /* software depth buffer? */
 				   mesaVis->stencilBits > 0,
 				   mesaVis->accumRedBits > 0,
-				   mesaVis->alphaBits > 0);
+				   GL_FALSE /* s/w alpha planes */);
 }
 
 
