@@ -1,8 +1,8 @@
-                 Installation Details for XFree86[tm] 4.2.0
+                 Installation Details for XFree86[tm] 4.3.0
 
                           The XFree86 Project, Inc
 
-                               16 January 2002
+                              24 February 2003
 
                                   Abstract
 
@@ -18,13 +18,15 @@ Solaris, etc) are packaged in a platform-independent gzipped tar format (aka
 "tarballs" identified by the .tgz suffix).  Along with the binaries we pro-
 vide a customized version of the GNU tar utility called "extract" and an
 installation script.  We recommend that these be used to install the bina-
-ries.
+ries.  (The source for this customized version of GNU tar can be found in the
+XFree86 CVS repository's "utils" module, and from our ftp site
+<URL:ftp://ftp.xfree86.org/pub/XFree86/misc/utils-1.1.0.tgz>.)
 
-2.  Downloading the XFree86 4.2.0 binaries
+2.  Downloading the XFree86 4.3.0 binaries
 
-We provide XFree86 4.2.0 binaries for a range of operating systems at our ftp
-site <URL:ftp://ftp.xfree86.org/pub/XFree86/4.2.0/binaries/> and our web site
-<URL:http://ftp.xfree86.org/pub/XFree86/4.2.0/binaries/>.  Often during
+We provide XFree86 4.3.0 binaries for a range of operating systems at our ftp
+site <URL:ftp://ftp.xfree86.org/pub/XFree86/4.3.0/binaries/> and our web site
+<URL:http://ftp.xfree86.org/pub/XFree86/4.3.0/binaries/>.  Often during
 releases our site is heavily loaded.  Instead of downloading directly from us
 we recommend that instead you use one of our mirror sites.
 
@@ -71,9 +73,9 @@ NOTES:
      looking soon after the release date.  The second possibility is that we
      won't have it available at all for this release.  This is likely if it's
      still not there about two weeks after the release date.  Check here
-     <URL:http://www.xfree86.org/4.2.0/UPDATES.html> for information about
+     <URL:http://www.xfree86.org/4.3.0/UPDATES.html> for information about
      updates to our binary distributions, and here
-     <URL:http://www.xfree86.org/4.2.0/ERRATA.html> for errata related to
+     <URL:http://www.xfree86.org/4.3.0/ERRATA.html> for errata related to
      this release.
 
 Once you're run the Xinstall.sh script and found which binary distribution is
@@ -133,9 +135,9 @@ NOTES:
 If you miss some and want to install them later, go to the Manual Installa-
 tion (section 4., page 1) section.
 
-3.  Installing XFree86 4.2.0 using the Xinstall.sh script
+3.  Installing XFree86 4.3.0 using the Xinstall.sh script
 
-We strongly recommend that our XFree86 4.2.0 binaries be installed using the
+We strongly recommend that our XFree86 4.3.0 binaries be installed using the
 Xinstall.sh script that we provide.  There are a lot of steps in the manual
 installation process, and those steps can vary according to the platform and
 hardware setup.  There is a description of the manual installation process
@@ -252,7 +254,7 @@ later that you need it, you can create it easily by running:
 
 The next step is to configure the X server.  That is covered in detail in an
 as-yet unwritten document :-(.  In the meantime, there are three ways to cre-
-ate a basic X server configuration file for XFree86 4.2.0.  One is to run the
+ate a basic X server configuration file for XFree86 4.3.0.  One is to run the
 xf86config utility.  Another is to run the xf86cfg utility.  The third option
 is to use the new -configure X server option:
 
@@ -271,9 +273,9 @@ old XF86_* and/or XF98_* X server binaries from /usr/X11R6/bin.
 After the X server configuration is done, it may be advisable to reboot,
 especially if you run xdm (or equivalent) or the font server (xfs).
 
-4.  Installing XFree86 4.2.0 manually
+4.  Installing XFree86 4.3.0 manually
 
-This section contains information about manually installing the XFree86 4.2.0
+This section contains information about manually installing the XFree86 4.3.0
 binary distributions.  You should only use this method if you know what
 you're doing.  The information here covers some common cases, but not every
 possible case.  It also may not be complete or up to date.  Use at your own
@@ -378,7 +380,7 @@ Once that's done, the main part of the installation can be done:
      /sbin/ldconfig -m /usr/X11R6/lib    # For FreeBSD, NetBSD, OpenBSD
      /usr/X11R6/bin/mkfontdir /usr/X11R6/lib/X11/fonts/misc
 
-     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/Install.sgml,v 1.13 2002/01/16 20:38:44 dawes Exp $
+     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/Install.sgml,v 1.17 2003/02/24 17:09:16 dawes Exp $
 
 
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/Install,v 1.14 2002/01/16 20:51:01 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/Install,v 1.21 2003/02/25 05:29:10 dawes Exp $
