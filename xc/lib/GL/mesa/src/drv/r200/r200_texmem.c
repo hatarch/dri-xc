@@ -291,7 +291,9 @@ void r200AgeTextures( r200ContextPtr rmesa, int heap )
 {
    RADEONSAREAPrivPtr sarea = rmesa->sarea;
 
-   fprintf(stderr, "%s %d\n", __FUNCTION__, heap);
+   if ( R200_DEBUG & DEBUG_TEXTURE ) {
+      fprintf(stderr, "%s %d\n", __FUNCTION__, heap);
+   }
 
    if ( sarea->texAge[heap] != rmesa->texture.age[heap] ) {
       int sz = 1 << rmesa->r200Screen->logTexGranularity[heap];
