@@ -31,11 +31,11 @@
  *   Rickard E. (Rik) Faith <faith@redhat.com>
  */
 
-#ifndef _DMXPRIV_H_
-#define _DMXPRIV_H_
+#ifndef DMXPRIV_H
+#define DMXPRIV_H
 
 extern void    dmxAllocateScreenPrivIndex(void);
 extern void    dmxSetScreenPriv(ScreenPtr pScreen, pointer ptr);
 extern pointer dmxGetScreenPriv(ScreenPtr pScreen);
 
-#endif
+#endif /* DMXPRIV_H */

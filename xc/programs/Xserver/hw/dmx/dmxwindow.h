@@ -32,6 +32,9 @@
  *
  */
 
+#ifndef DMXWINDOW_H
+#define DMXWINDOW_H
+
 #include "windowstr.h"
 
 typedef struct _dmxWinPriv {
@@ -39,28 +42,32 @@ typedef struct _dmxWinPriv {
 } dmxWinPrivRec, *dmxWinPrivPtr;
 
 
-Bool dmxInitWindow(ScreenPtr pScreen);
+extern Bool dmxInitWindow(ScreenPtr pScreen);
 
-Bool dmxCreateWindow(WindowPtr pWindow);
-Bool dmxDestroyWindow(WindowPtr pWindow);
-Bool dmxPositionWindow(WindowPtr pWindow, int x, int y);
-Bool dmxChangeWindowAttributes(WindowPtr pWindow, unsigned long mask);
-Bool dmxRealizeWindow(WindowPtr pWindow);
-Bool dmxUnrealizeWindow(WindowPtr pWindow);
-void dmxRestackWindow(WindowPtr pWindow, WindowPtr pOldNextSib);
+extern Bool dmxCreateWindow(WindowPtr pWindow);
+extern Bool dmxDestroyWindow(WindowPtr pWindow);
+extern Bool dmxPositionWindow(WindowPtr pWindow, int x, int y);
+extern Bool dmxChangeWindowAttributes(WindowPtr pWindow, unsigned long mask);
+extern Bool dmxRealizeWindow(WindowPtr pWindow);
+extern Bool dmxUnrealizeWindow(WindowPtr pWindow);
+extern void dmxRestackWindow(WindowPtr pWindow, WindowPtr pOldNextSib);
 /* ValidateTree ??? */
 /* PostValidateTree ??? */
-void dmxWindowExposures(WindowPtr pWindow, RegionPtr prgn,
-			RegionPtr other_exposed);
-void dmxPaintWindowBackground(WindowPtr pWindow, RegionPtr pRegion, int what);
-void dmxPaintWindowBorder(WindowPtr pWindow, RegionPtr pRegion, int what);
-void dmxCopyWindow(WindowPtr pWindow, DDXPointRec ptOldOrg, RegionPtr prgnSrc);
+extern void dmxWindowExposures(WindowPtr pWindow, RegionPtr prgn,
+			       RegionPtr other_exposed);
+extern void dmxPaintWindowBackground(WindowPtr pWindow, RegionPtr pRegion,
+				     int what);
+extern void dmxPaintWindowBorder(WindowPtr pWindow, RegionPtr pRegion,
+				 int what);
+extern void dmxCopyWindow(WindowPtr pWindow, DDXPointRec ptOldOrg, RegionPtr prgnSrc);
 /* ClearToBackground ??? */
 /* ClipNotify ??? */
 
-void dmxResizeWindow(WindowPtr pWindow, int x, int y,
-		     unsigned int w, unsigned int h, WindowPtr pSib);
-void dmxReparentWindow(WindowPtr pWindow, WindowPtr pPriorParent);
+extern void dmxResizeWindow(WindowPtr pWindow, int x, int y,
+			    unsigned int w, unsigned int h, WindowPtr pSib);
+extern void dmxReparentWindow(WindowPtr pWindow, WindowPtr pPriorParent);
+
+extern void dmxChangeBorderWidth(WindowPtr pWindow, unsigned int width);
 
 
 
@@ -84,3 +91,8 @@ do {									\
     if (pGCPriv->ops)							\
 	DMX_WRAP(ops, &dmxGCOps, pGCPriv, (_pGC));			\
 } while (0)
+
+#define DMX_GET_WINDOW_PRIV(_pWin)					\
+    (dmxWinPrivPtr)(_pWin)->devPrivates[dmxWinPrivateIndex].ptr
+
+#endif /* DMXWINDOW_H */

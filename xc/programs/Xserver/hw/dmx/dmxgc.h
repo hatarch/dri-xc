@@ -32,6 +32,9 @@
  *
  */
 
+#ifndef DMXGC_H
+#define DMXGC_H
+
 #include "gcstruct.h"
 
 typedef struct _dmxGCPriv {
@@ -41,16 +44,17 @@ typedef struct _dmxGCPriv {
 } dmxGCPrivRec, *dmxGCPrivPtr;
 
 
-Bool dmxInitGC(ScreenPtr pScreen);
+extern Bool dmxInitGC(ScreenPtr pScreen);
 
-Bool dmxCreateGC(GCPtr pGC);
-void dmxValidateGC(GCPtr pGC, unsigned long changes, DrawablePtr pDrawable);
-void dmxChangeGC(GCPtr pGC, unsigned long mask);
-void dmxCopyGC(GCPtr pGCSrc, unsigned long changes, GCPtr pGCDst);
-void dmxDestroyGC(GCPtr pGC);
-void dmxChangeClip(GCPtr pGC, int type, pointer pvalue, int nrects);
-void dmxDestroyClip(GCPtr pGC);
-void dmxCopyClip(GCPtr pGCDst, GCPtr pGCSrc);
+extern Bool dmxCreateGC(GCPtr pGC);
+extern void dmxValidateGC(GCPtr pGC, unsigned long changes,
+			  DrawablePtr pDrawable);
+extern void dmxChangeGC(GCPtr pGC, unsigned long mask);
+extern void dmxCopyGC(GCPtr pGCSrc, unsigned long changes, GCPtr pGCDst);
+extern void dmxDestroyGC(GCPtr pGC);
+extern void dmxChangeClip(GCPtr pGC, int type, pointer pvalue, int nrects);
+extern void dmxDestroyClip(GCPtr pGC);
+extern void dmxCopyClip(GCPtr pGCDst, GCPtr pGCSrc);
 
 
 extern int dmxGCPrivateIndex;
@@ -76,3 +80,5 @@ do {									\
     if (pGCPriv->ops)							\
 	DMX_WRAP(ops, &dmxGCOps, pGCPriv, (_pGC));			\
 } while (0)
+
+#endif /* DMXGC_H */

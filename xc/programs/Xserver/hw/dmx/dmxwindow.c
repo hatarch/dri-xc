@@ -34,6 +34,7 @@
 
 #include "dmx.h"
 #include "dmxwindow.h"
+#include "dmxpixmap.h"
 
 #include "windowstr.h"
 
@@ -51,8 +52,7 @@ Bool dmxCreateWindow(WindowPtr pWindow)
 {
     ScreenPtr             pScreen = pWindow->drawable.pScreen;
     DMXScreenInfo        *dmxScreen = &dmxScreens[pScreen->myNum];
-    dmxWinPrivPtr         pWinPriv =
-	(dmxWinPrivPtr)pWindow->devPrivates[dmxWinPrivateIndex].ptr;
+    dmxWinPrivPtr         pWinPriv = DMX_GET_WINDOW_PRIV(pWindow);
     Bool                  ret = TRUE;
     Window                parent;
     Visual               *visual;
@@ -60,25 +60,65 @@ Bool dmxCreateWindow(WindowPtr pWindow)
     XSetWindowAttributes  attribs;
 
     DMX_UNWRAP(CreateWindow, dmxScreen, pScreen);
+#if 0
     if (pScreen->CreateWindow)
 	ret = pScreen->CreateWindow(pWindow);
+#endif
 
     /* Create window on back-end server */
-    if (pWindow->parent) {
-	dmxWinPrivPtr  pParentPriv =
-	    (dmxWinPrivPtr)pWindow->parent->devPrivates[dmxWinPrivateIndex].ptr;
+    if (pWindow->drawable.class == InputOnly) {
+	dmxWinPrivPtr  pParentPriv = DMX_GET_WINDOW_PRIV(pWindow->parent);
 	parent = pParentPriv->window;
-	visual = CopyFromParent; /* FIXME */
+	visual = CopyFromParent;
 	mask = 0L;
-
-	/* KEM: Handle window attributes and optional rec */
     } else {
-	/* Root window */
-	parent = dmxScreen->window; /* This is our root window */
-	visual = dmxScreen->visuals[dmxScreen->defVisualIndex].visual;
-	mask = 0L;
+	mask = CWEventMask | CWBackingStore;
+	attribs.event_mask = ExposureMask;
+	attribs.backing_store = NotUseful;
 
-	/* KEM: Handle window attributes */
+	if (pWindow->parent) {
+	    /* Non-root windows */
+	    dmxWinPrivPtr  pParentPriv = DMX_GET_WINDOW_PRIV(pWindow->parent);
+
+	    parent = pParentPriv->window;
+
+	    if (pWindow->optional &&
+		pWindow->optional->visual != wVisual(pWindow->parent)) {
+		int i;
+
+		/* Find the matching visual */
+		visual = NULL;
+		for (i = 0; i < pScreen->numVisuals; i++) {
+		    if (pScreen->visuals[i].vid == wVisual(pWindow)) {
+			VisualPtr pVisual = &pScreen->visuals[i];
+			int       j;
+
+			for (j = 0; j < dmxScreen->numVisuals; j++) {
+			    if (pVisual->class == dmxScreen->visuals[j].class &&
+				pVisual->bitsPerRGBValue == dmxScreen->visuals[j].bits_per_rgb &&
+				pVisual->ColormapEntries == dmxScreen->visuals[j].colormap_size &&
+				pVisual->nplanes == dmxScreen->visuals[j].depth &&
+				pVisual->redMask == dmxScreen->visuals[j].red_mask &&
+				pVisual->greenMask == dmxScreen->visuals[j].green_mask &&
+				pVisual->blueMask == dmxScreen->visuals[j].blue_mask) {
+				visual = dmxScreen->visuals[j].visual;
+				break;
+			    }
+			}
+			break;
+		    }
+		}
+
+		/* KEM: Handle optional colormaps */
+	    } else {
+		visual = CopyFromParent;
+	    }
+	} else {
+	    /* Root window */
+	    parent = dmxScreen->window; /* This is our root window */
+	    visual = dmxScreen->visuals[dmxScreen->defVisualIndex].visual;
+	    mask = 0L; /* KEM: Use private colormap for root window */
+	}
     }
     pWinPriv->window = XCreateWindow(dmxScreen->display,
 				     parent,
@@ -104,8 +144,7 @@ Bool dmxDestroyWindow(WindowPtr pWindow)
     ScreenPtr      pScreen = pWindow->drawable.pScreen;
     DMXScreenInfo *dmxScreen = &dmxScreens[pScreen->myNum];
     Bool           ret = TRUE;
-    dmxWinPrivPtr  pWinPriv =
-	(dmxWinPrivPtr)pWindow->devPrivates[dmxWinPrivateIndex].ptr;
+    dmxWinPrivPtr  pWinPriv = DMX_GET_WINDOW_PRIV(pWindow);
 
     DMX_UNWRAP(DestroyWindow, dmxScreen, pScreen);
 
@@ -113,8 +152,10 @@ Bool dmxDestroyWindow(WindowPtr pWindow)
     XDestroyWindow(dmxScreen->display, pWinPriv->window);
     XSync(dmxScreen->display, False);
 
+#if 0
     if (pScreen->DestroyWindow)
 	ret = pScreen->DestroyWindow(pWindow);
+#endif
     DMX_WRAP(DestroyWindow, dmxDestroyWindow, dmxScreen, pScreen);
 
     return ret;
@@ -122,20 +163,29 @@ Bool dmxDestroyWindow(WindowPtr pWindow)
 
 Bool dmxPositionWindow(WindowPtr pWindow, int x, int y)
 {
-    ScreenPtr      pScreen = pWindow->drawable.pScreen;
-    DMXScreenInfo *dmxScreen = &dmxScreens[pScreen->myNum];
-    Bool           ret = TRUE;
-    dmxWinPrivPtr  pWinPriv =
-	(dmxWinPrivPtr)pWindow->devPrivates[dmxWinPrivateIndex].ptr;
+    ScreenPtr       pScreen = pWindow->drawable.pScreen;
+    DMXScreenInfo  *dmxScreen = &dmxScreens[pScreen->myNum];
+    Bool            ret = TRUE;
+    dmxWinPrivPtr   pWinPriv = DMX_GET_WINDOW_PRIV(pWindow);
+    unsigned int    m;
+    XWindowChanges  c;
 
     DMX_UNWRAP(PositionWindow, dmxScreen, pScreen);
+#if 0
     if (pScreen->PositionWindow)
 	ret = pScreen->PositionWindow(pWindow, x, y);
+#endif
 
     /* Position window on back-end server */
-    XMoveWindow(dmxScreen->display, pWinPriv->window,
-		pWindow->origin.x - wBorderWidth(pWindow),
-		pWindow->origin.y - wBorderWidth(pWindow));
+    m = CWX | CWY;
+    c.x = pWindow->origin.x - wBorderWidth(pWindow);
+    c.y = pWindow->origin.y - wBorderWidth(pWindow);
+    if (pWindow->drawable.class != InputOnly) {
+	m |= CWBorderWidth;
+	c.border_width = pWindow->borderWidth;
+    }
+
+    XConfigureWindow(dmxScreen->display, pWinPriv->window, m, &c);
     XSync(dmxScreen->display, False);
 
     DMX_WRAP(PositionWindow, dmxPositionWindow, dmxScreen, pScreen);
@@ -148,59 +198,93 @@ Bool dmxChangeWindowAttributes(WindowPtr pWindow, unsigned long mask)
     ScreenPtr             pScreen = pWindow->drawable.pScreen;
     DMXScreenInfo        *dmxScreen = &dmxScreens[pScreen->myNum];
     Bool                  ret = TRUE;
-    dmxWinPrivPtr         pWinPriv =
-	(dmxWinPrivPtr)pWindow->devPrivates[dmxWinPrivateIndex].ptr;
+    dmxWinPrivPtr         pWinPriv = DMX_GET_WINDOW_PRIV(pWindow);
+    dmxPixPrivPtr         pPixPriv;
     XSetWindowAttributes  attribs;
 
     DMX_UNWRAP(ChangeWindowAttributes, dmxScreen, pScreen);
+#if 0
     if (pScreen->ChangeWindowAttributes)
 	ret = pScreen->ChangeWindowAttributes(pWindow, mask);
+#endif
 
     /* Change window attribs on back-end server */
-    if (mask & CWBackPixmap)
-	mask &= ~CWBackPixmap; /* FIXME */
+    if (mask & CWBackPixmap) {
+	switch (pWindow->backgroundState) {
+	case None:
+	    attribs.background_pixmap = None;
+	    break;
 
-    if (mask & CWBackPixel)
-	attribs.background_pixel = pWindow->background.pixel;
+	case ParentRelative:
+	    attribs.background_pixmap = ParentRelative;
+	    break;
 
-    if (mask & CWBorderPixmap)
-	mask &= ~CWBorderPixmap; /* FIXME */
+	case BackgroundPixmap:
+	    pPixPriv = DMX_GET_PIXMAP_PRIV(pWindow->background.pixmap);
+	    attribs.background_pixmap = pPixPriv->pixmap;
+	    break;
 
-    if (mask & CWBorderPixel)
-	attribs.border_pixel = pWindow->border.pixel;
+	case BackgroundPixel:
+	    mask &= ~CWBackPixmap;
+	    break;
+	}
+    }
+
+    if (mask & CWBackPixel) {
+	if (pWindow->backgroundState == BackgroundPixel)
+	    attribs.background_pixel = pWindow->background.pixel;
+	else
+	    mask &= ~CWBackPixel;
+    }
+
+    if (mask & CWBorderPixmap) {
+	if (pWindow->borderIsPixel)
+	    mask &= ~CWBorderPixmap;
+	else {
+	    pPixPriv = DMX_GET_PIXMAP_PRIV(pWindow->border.pixmap);
+	    attribs.border_pixmap = pPixPriv->pixmap;
+	}
+    }
+
+    if (mask & CWBorderPixel) {
+	if (pWindow->borderIsPixel)
+	    attribs.border_pixel = pWindow->border.pixel;
+	else
+	    mask &= ~CWBorderPixel;
+    }
 
     if (mask & CWBitGravity)
-	mask &= ~CWBitGravity; /* FIXME */
+	attribs.bit_gravity = pWindow->bitGravity;
 
     if (mask & CWWinGravity)
-	mask &= ~CWWinGravity; /* FIXME */
+	mask &= ~CWWinGravity; /* KEM: Do we need this? */
 
     if (mask & CWBackingStore)
-	mask &= ~CWBackingStore; /* FIXME */
+	mask &= ~CWBackingStore; /* KEM: Backing store not supported */
 
     if (mask & CWBackingPlanes)
-	mask &= ~CWBackingPlanes; /* FIXME */
+	mask &= ~CWBackingPlanes; /* KEM: Backing store not supported */
 
     if (mask & CWBackingPixel)
-	mask &= ~CWBackingPixel; /* FIXME */
+	mask &= ~CWBackingPixel; /* KEM: Backing store not supported */
 
     if (mask & CWOverrideRedirect)
 	attribs.override_redirect = pWindow->overrideRedirect;
 
     if (mask & CWSaveUnder)
-	mask &= ~CWSaveUnder; /* FIXME */
+	mask &= ~CWSaveUnder; /* KEM: Save unders not supported */
 
     if (mask & CWEventMask)
-	mask &= ~CWEventMask; /* FIXME */
+	mask &= ~CWEventMask; /* KEM: Where are these handled? */
 
     if (mask & CWDontPropagate)
-	mask &= ~CWDontPropagate; /* FIXME */
+	mask &= ~CWDontPropagate; /* KEM: Where are these handled? */
 
     if (mask & CWColormap)
-	mask &= ~CWColormap; /* FIXME */
+	mask &= ~CWColormap; /* KEM: FIXME */
 
     if (mask & CWCursor)
-	mask &= ~CWCursor; /* FIXME */
+	mask &= ~CWCursor; /* KEM: Handle this in the cursor code??? */
 
     if (mask) {
 	XChangeWindowAttributes(dmxScreen->display, pWinPriv->window,
@@ -219,12 +303,13 @@ Bool dmxRealizeWindow(WindowPtr pWindow)
     ScreenPtr      pScreen = pWindow->drawable.pScreen;
     DMXScreenInfo *dmxScreen = &dmxScreens[pScreen->myNum];
     Bool           ret = TRUE;
-    dmxWinPrivPtr  pWinPriv =
-	(dmxWinPrivPtr)pWindow->devPrivates[dmxWinPrivateIndex].ptr;
+    dmxWinPrivPtr  pWinPriv = DMX_GET_WINDOW_PRIV(pWindow);
 
     DMX_UNWRAP(RealizeWindow, dmxScreen, pScreen);
+#if 0
     if (pScreen->RealizeWindow)
 	ret = pScreen->RealizeWindow(pWindow);
+#endif
 
     /* Realize window on back-end server */
     XMapWindow(dmxScreen->display, pWinPriv->window);
@@ -240,12 +325,13 @@ Bool dmxUnrealizeWindow(WindowPtr pWindow)
     ScreenPtr      pScreen = pWindow->drawable.pScreen;
     DMXScreenInfo *dmxScreen = &dmxScreens[pScreen->myNum];
     Bool           ret = TRUE;
-    dmxWinPrivPtr  pWinPriv =
-	(dmxWinPrivPtr)pWindow->devPrivates[dmxWinPrivateIndex].ptr;
+    dmxWinPrivPtr  pWinPriv = DMX_GET_WINDOW_PRIV(pWindow);
 
     DMX_UNWRAP(UnrealizeWindow, dmxScreen, pScreen);
+#if 0
     if (pScreen->UnrealizeWindow)
 	ret = pScreen->UnrealizeWindow(pWindow);
+#endif
 
     /* Unrealize window on back-end server */
     XUnmapWindow(dmxScreen->display, pWinPriv->window);
@@ -260,8 +346,7 @@ void dmxRestackWindow(WindowPtr pWindow, WindowPtr pOldNextSib)
 {
     ScreenPtr       pScreen = pWindow->drawable.pScreen;
     DMXScreenInfo  *dmxScreen = &dmxScreens[pScreen->myNum];
-    dmxWinPrivPtr   pWinPriv =
-	(dmxWinPrivPtr)pWindow->devPrivates[dmxWinPrivateIndex].ptr;
+    dmxWinPrivPtr   pWinPriv = DMX_GET_WINDOW_PRIV(pWindow);
     dmxWinPrivPtr   pNextSibPriv;
     WindowPtr       pNextSib = pWindow->nextSib;
     unsigned int    m;
@@ -269,8 +354,10 @@ void dmxRestackWindow(WindowPtr pWindow, WindowPtr pOldNextSib)
     
 
     DMX_UNWRAP(RestackWindow, dmxScreen, pScreen);
+#if 0
     if (pScreen->RestackWindow)
 	pScreen->RestackWindow(pWindow, pOldNextSib);
+#endif
 
     if (pOldNextSib != pNextSib) {
 	/* Restack window on back-end server */
@@ -282,8 +369,7 @@ void dmxRestackWindow(WindowPtr pWindow, WindowPtr pOldNextSib)
 	    XConfigureWindow(dmxScreen->display, pWinPriv->window, m, &c);
 	} else {
 	    /* Window is at the top or in the middle of the stack */
-	    pNextSibPriv =
-		(dmxWinPrivPtr)pNextSib->devPrivates[dmxWinPrivateIndex].ptr;
+	    pNextSibPriv = DMX_GET_WINDOW_PRIV(pNextSib);
 	    m = CWStackMode | CWSibling;
 	    c.sibling = pNextSibPriv->window;
 	    c.stack_mode = Above;
@@ -302,8 +388,10 @@ void dmxWindowExposures(WindowPtr pWindow, RegionPtr prgn, RegionPtr other_expos
     DMXScreenInfo *dmxScreen = &dmxScreens[pScreen->myNum];
 
     DMX_UNWRAP(WindowExposures, dmxScreen, pScreen);
+#if 1
     if (pScreen->WindowExposures)
 	pScreen->WindowExposures(pWindow, prgn, other_exposed);
+#endif
     /* KEM: Handle window exposures from back-end server */
     DMX_WRAP(WindowExposures, dmxWindowExposures, dmxScreen, pScreen);
 }
@@ -312,8 +400,7 @@ void dmxPaintWindowBackground(WindowPtr pWindow, RegionPtr pRegion, int what)
 {
     ScreenPtr      pScreen = pWindow->drawable.pScreen;
     DMXScreenInfo *dmxScreen = &dmxScreens[pScreen->myNum];
-    dmxWinPrivPtr  pWinPriv =
-	(dmxWinPrivPtr)pWindow->devPrivates[dmxWinPrivateIndex].ptr;
+    dmxWinPrivPtr  pWinPriv = DMX_GET_WINDOW_PRIV(pWindow);
     BoxPtr         pBox;
     int            nBox;
 
@@ -350,8 +437,10 @@ void dmxPaintWindowBorder(WindowPtr pWindow, RegionPtr pRegion, int what)
     if (pScreen->PaintWindowBorder)
 	pScreen->PaintWindowBorder(pWindow, pRegion, what);
 #endif
+
     /* KEM: Paint window border on back-end server */
     /* KEM: Is this handled by the back-end server via the window config??? */
+
     DMX_WRAP(PaintWindowBorder, dmxPaintWindowBorder, dmxScreen, pScreen);
 }
 
@@ -361,8 +450,10 @@ void dmxCopyWindow(WindowPtr pWindow, DDXPointRec ptOldOrg, RegionPtr prgnSrc)
     DMXScreenInfo *dmxScreen = &dmxScreens[pScreen->myNum];
 
     DMX_UNWRAP(CopyWindow, dmxScreen, pScreen);
+#if 0
     if (pScreen->CopyWindow)
 	pScreen->CopyWindow(pWindow, ptOldOrg, prgnSrc);
+#endif
     /* KEM: Copy window on back-end server */
     DMX_WRAP(CopyWindow, dmxCopyWindow, dmxScreen, pScreen);
 }
@@ -372,18 +463,19 @@ void dmxResizeWindow(WindowPtr pWindow, int x, int y,
 {
     ScreenPtr       pScreen = pWindow->drawable.pScreen;
     DMXScreenInfo  *dmxScreen = &dmxScreens[pScreen->myNum];
-    dmxWinPrivPtr   pWinPriv =
-	(dmxWinPrivPtr)pWindow->devPrivates[dmxWinPrivateIndex].ptr;
+    dmxWinPrivPtr   pWinPriv = DMX_GET_WINDOW_PRIV(pWindow);
     dmxWinPrivPtr   pSibPriv;
     unsigned int    m;
     XWindowChanges  c;
 
     if (pSib)
-	pSibPriv = (dmxWinPrivPtr)pSib->devPrivates[dmxWinPrivateIndex].ptr;
+	pSibPriv = DMX_GET_WINDOW_PRIV(pSib);
 
     DMX_UNWRAP(ResizeWindow, dmxScreen, pScreen);
+#if 1
     if (pScreen->ResizeWindow)
 	pScreen->ResizeWindow(pWindow, x, y, w, h, pSib);
+#endif
 
     /* Handle resizing on back-end server */
     m = CWX | CWY | CWWidth | CWHeight;
@@ -402,14 +494,14 @@ void dmxReparentWindow(WindowPtr pWindow, WindowPtr pPriorParent)
 {
     ScreenPtr      pScreen = pWindow->drawable.pScreen;
     DMXScreenInfo *dmxScreen = &dmxScreens[pScreen->myNum];
-    dmxWinPrivPtr  pWinPriv =
-	(dmxWinPrivPtr)pWindow->devPrivates[dmxWinPrivateIndex].ptr;
-    dmxWinPrivPtr  pParentPriv =
-	(dmxWinPrivPtr)pWindow->parent->devPrivates[dmxWinPrivateIndex].ptr;
+    dmxWinPrivPtr  pWinPriv = DMX_GET_WINDOW_PRIV(pWindow);
+    dmxWinPrivPtr  pParentPriv = DMX_GET_WINDOW_PRIV(pWindow->parent);
 
     DMX_UNWRAP(ReparentWindow, dmxScreen, pScreen);
+#if 0
     if (pScreen->ReparentWindow)
 	pScreen->ReparentWindow(pWindow, pPriorParent);
+#endif
 
     /* Handle reparenting on back-end server */
     XReparentWindow(dmxScreen->display, pWinPriv->window,
@@ -419,4 +511,28 @@ void dmxReparentWindow(WindowPtr pWindow, WindowPtr pPriorParent)
     XSync(dmxScreen->display, False);
 
     DMX_WRAP(ReparentWindow, dmxReparentWindow, dmxScreen, pScreen);
+}
+
+void dmxChangeBorderWidth(WindowPtr pWindow, unsigned int width)
+{
+    ScreenPtr       pScreen = pWindow->drawable.pScreen;
+    DMXScreenInfo  *dmxScreen = &dmxScreens[pScreen->myNum];
+    dmxWinPrivPtr   pWinPriv = DMX_GET_WINDOW_PRIV(pWindow);
+    unsigned int    m;
+    XWindowChanges  c;
+
+    DMX_UNWRAP(ChangeBorderWidth, dmxScreen, pScreen);
+#if 1
+    if (pScreen->ChangeBorderWidth)
+	pScreen->ChangeBorderWidth(pWindow, width);
+#endif
+
+    /* Handle border width change on back-end server */
+    m = CWBorderWidth;
+    c.border_width = width;
+
+    XConfigureWindow(dmxScreen->display, pWinPriv->window, m, &c);
+    XSync(dmxScreen->display, False);
+
+    DMX_WRAP(ChangeBorderWidth, dmxChangeBorderWidth, dmxScreen, pScreen);
 }

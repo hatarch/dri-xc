@@ -34,6 +34,9 @@
  *
  */
 
+#ifndef DMX_H
+#define DMX_H
+
 #include "scrnintstr.h"
 
 #define GC XlibGC
@@ -75,6 +78,8 @@ typedef struct _DMXScreenInfo {
     int           numPixmapFormats;
     XPixmapFormatValues *pixmapFormats;
 
+    Drawable      defDrawables[MAXFORMATS];
+
     int           numVisuals;
     XVisualInfo  *visuals;
     int           defVisualIndex;
@@ -105,7 +110,7 @@ typedef struct _DMXScreenInfo {
     ChangeWindowAttributesProcPtr  ChangeWindowAttributes;
     RealizeWindowProcPtr           RealizeWindow;
     UnrealizeWindowProcPtr         UnrealizeWindow;
-    PostValidateTreeProcPtr        PostValidateTree;
+    RestackWindowProcPtr           RestackWindow;
     WindowExposuresProcPtr         WindowExposures;
     PaintWindowBackgroundProcPtr   PaintWindowBackground;
     PaintWindowBorderProcPtr       PaintWindowBorder;
@@ -114,7 +119,17 @@ typedef struct _DMXScreenInfo {
     ResizeWindowProcPtr            ResizeWindow;
     ReparentWindowProcPtr          ReparentWindow;
 
-    RestackWindowProcPtr           RestackWindow;
+    ChangeBorderWidthProcPtr       ChangeBorderWidth;
+
+    GetImageProcPtr                GetImage;
+    GetSpansProcPtr                GetSpans;
+
+    CreatePixmapProcPtr            CreatePixmap;
+    DestroyPixmapProcPtr           DestroyPixmap;
+    BitmapToRegionProcPtr          BitmapToRegion;
+
+    RealizeFontProcPtr             RealizeFont;
+    UnrealizeFontProcPtr           UnrealizeFont;
 } DMXScreenInfo;
 
 /* Typedef DMXInputInfo here because log routines use it. */
@@ -135,3 +150,5 @@ do {									\
 do {									\
     (_actual)->_entry = (_saved)->_entry;				\
 } while (0)
+
+#endif /* DMX_H */

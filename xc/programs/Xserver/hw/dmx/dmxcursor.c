@@ -475,4 +475,38 @@ dmxInitOrigins()
     }
 }
 	
+static Bool dmxRealizeCursor(ScreenPtr pScreen, CursorPtr pCursor)
+{
+    return TRUE;
+}
 
+static Bool dmxUnrealizeCursor(ScreenPtr pScreen, CursorPtr pCursor)
+{
+    return TRUE;
+}
+
+static void dmxMoveCursor(ScreenPtr pScreen, int x, int y)
+{
+    DMXScreenInfo *dmxScreen = &dmxScreens[pScreen->myNum];
+
+    XWarpPointer(dmxScreen->display, dmxScreen->window, dmxScreen->window,
+		 0, 0, 0, 0, x, y);
+    XSync(dmxScreen->display, False);
+}
+
+static void dmxSetCursor(ScreenPtr pScreen, CursorPtr pCursor, int x, int y)
+{
+    if (pCursor) {
+	dmxMoveCursor(pScreen, x, y);
+    } else {
+	/* KEM: Disable cursor (i.e., make invisible) */
+    }
+}
+
+miPointerSpriteFuncRec dmxPointerSpriteFuncs =
+{
+    dmxRealizeCursor,
+    dmxUnrealizeCursor,
+    dmxSetCursor,
+    dmxMoveCursor,
+};

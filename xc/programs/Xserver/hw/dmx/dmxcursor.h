@@ -33,8 +33,14 @@
  *
  */
 
+#ifndef DMXCURSOR_H
+#define DMXCURSOR_H
+
 #include "mipointer.h"
 
 extern miPointerScreenFuncRec dmxPointerCursorFuncs;
+extern miPointerSpriteFuncRec dmxPointerSpriteFuncs;
+
 extern void dmxInitOrigins(void);
 
+#endif /* DMXCURSOR_H */

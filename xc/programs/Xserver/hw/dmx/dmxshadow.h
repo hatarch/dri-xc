@@ -33,7 +33,12 @@
  *
  */
 
+#ifndef DMXSHADOW_H
+#define DMXSHADOW_H
+
 #include "shadow.h"
 #include "scrnintstr.h"
 
-void dmxShadowUpdateProc(ScreenPtr pScreen, shadowBufPtr pBuf);
+extern void dmxShadowUpdateProc(ScreenPtr pScreen, shadowBufPtr pBuf);
+
+#endif /* DMXSHADOW_H */

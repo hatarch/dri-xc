@@ -34,8 +34,8 @@
  *
  */
 
-#ifndef _DMXINPUT_H_
-#define _DMXINPUT_H_
+#ifndef DMXINPUT_H
+#define DMXINPUT_H
 
 struct _DMXInputInfo;
 
@@ -76,4 +76,4 @@ extern DMXInputInfo    *dmxInputs;
  * that hw/dmx does not have to include any files from hw/dmx/input. */
 extern void dmxInitInput(DMXInputInfo *dmxInput);
 
-#endif
+#endif /* DMXINPUT_H */

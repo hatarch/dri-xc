@@ -35,6 +35,8 @@
 #include "dmx.h"
 #include "dmxgc.h"
 #include "dmxgcops.h"
+#include "dmxpixmap.h"
+#include "dmxfont.h"
 
 #include "gcstruct.h"
 #include "pixmapstr.h"
@@ -87,6 +89,7 @@ Bool dmxCreateGC(GCPtr pGC)
     dmxGCPrivPtr   pGCPriv =
 	(dmxGCPrivPtr)pGC->devPrivates[dmxGCPrivateIndex].ptr;
     Bool           ret;
+    int            i;
 
     DMX_UNWRAP(CreateGC, dmxScreen, pScreen);
     if ((ret = pScreen->CreateGC(pGC))) {
@@ -96,9 +99,15 @@ Bool dmxCreateGC(GCPtr pGC)
 
 	pGC->funcs = &dmxGCFuncs;
 
-	/* Create GC(s) in the back-end servers */
-	pGCPriv->gc = XCreateGC(dmxScreen->display, dmxScreen->window,
-				0L, NULL);
+	for (i = 0; i < dmxScreen->numPixmapFormats; i++) {
+	    if (pGC->depth == dmxScreen->pixmapFormats[i].depth) {
+		/* Create GC in the back-end servers */
+		pGCPriv->gc = XCreateGC(dmxScreen->display,
+					dmxScreen->defDrawables[i],
+					0L, NULL);
+		break;
+	    }
+	}
     }
     DMX_WRAP(CreateGC, dmxCreateGC, dmxScreen, pScreen);
 
@@ -111,10 +120,12 @@ void dmxValidateGC(GCPtr pGC, unsigned long changes, DrawablePtr pDrawable)
 	(dmxGCPrivPtr)pGC->devPrivates[dmxGCPrivateIndex].ptr;
 
     DMX_GC_FUNC_PROLOGUE(pGC);
-
+#if 0
     pGC->funcs->ValidateGC(pGC, changes, pDrawable);
+#endif
 
-    if (pDrawable->type == DRAWABLE_WINDOW) {
+    if (pDrawable->type == DRAWABLE_WINDOW ||
+	pDrawable->type == DRAWABLE_PIXMAP) {
 	/* Save the old ops, since we're about to change the ops in the
 	 * epilogue.
 	 */
@@ -135,7 +146,9 @@ void dmxChangeGC(GCPtr pGC, unsigned long mask)
     XGCValues      v;
 
     DMX_GC_FUNC_PROLOGUE(pGC);
+#if 0
     pGC->funcs->ChangeGC(pGC, mask);
+#endif
 
     /* XChangeGC -- update back-end server's gc */
     if (mask & GCFunction)          v.function = pGC->alu;
@@ -148,35 +161,43 @@ void dmxChangeGC(GCPtr pGC, unsigned long mask)
     if (mask & GCJoinStyle)         v.join_style = pGC->joinStyle;
     if (mask & GCFillStyle)         v.fill_style = pGC->fillStyle;
     if (mask & GCFillRule)          v.fill_rule = pGC->fillRule;
-#if 1
-    if (mask & GCTile)              mask &= ~GCTile;
-    if (mask & GCStipple)           mask &= ~GCStipple;
-#else
-    if (mask & GCTile)              v.tile = pGC-> /* KEM */
-    if (mask & GCStipple)           v.stipple = pGC-> /* KEM */
-#endif
+    if (mask & GCTile) {
+	if (pGC->tileIsPixel) {
+	    mask &= ~GCTile;
+	} else {
+	    dmxPixPrivPtr  pPixPriv = DMX_GET_PIXMAP_PRIV(pGC->tile.pixmap);
+	    v.tile = (Drawable)pPixPriv->pixmap;
+	}
+    }
+    if (mask & GCStipple) {
+	dmxPixPrivPtr  pPixPriv = DMX_GET_PIXMAP_PRIV(pGC->stipple);
+	v.stipple = (Drawable)pPixPriv->pixmap;
+    }
     if (mask & GCTileStipXOrigin)   v.ts_x_origin = pGC->patOrg.x; 
     if (mask & GCTileStipYOrigin)   v.ts_y_origin = pGC->patOrg.y;
-#if 1
-    if (mask & GCFont)              mask &= ~GCFont;
-#else
-    if (mask & GCFont)              v.font = pGC-> /* KEM */
-#endif
+    if (mask & GCFont) {
+	dmxFontPrivPtr  pFontPriv;
+	pFontPriv = FontGetPrivate(pGC->font, dmxFontPrivateIndex);
+	v.font = pFontPriv->font[pScreen->myNum]->fid;
+    }
     if (mask & GCSubwindowMode)     v.subwindow_mode = pGC->subWindowMode;
-    if (mask & GCGraphicsExposures) v.graphics_exposures = pGC->graphicsExposures;
+    if (mask & GCGraphicsExposures) v.graphics_exposures =
+					pGC->graphicsExposures;
     if (mask & GCClipXOrigin)       v.clip_x_origin = pGC->clipOrg.x;
     if (mask & GCClipYOrigin)       v.clip_y_origin = pGC->clipOrg.y;
-    if (mask & GCClipMask)          mask &= ~GCClipMask; /* Handled in ChangeClip */
+    if (mask & GCClipMask)          mask &= ~GCClipMask; /* See ChangeClip */
     if (mask & GCDashOffset)        v.dash_offset = pGC->dashOffset;
-#if 1
-    if (mask & GCDashList)          mask &= ~GCDashList;
-#else
-    if (mask & GCDashList)          v. = pGC-> /* KEM */
-#endif
+    if (mask & GCDashList) {
+	mask &= ~GCDashList;
+	XSetDashes(dmxScreen->display, pGCPriv->gc,
+		   pGC->dashOffset, (char *)pGC->dash,
+		   pGC->numInDashList);
+    }
     if (mask & GCArcMode)           v.arc_mode = pGC->arcMode;
 
     if (mask) {
 	XChangeGC(dmxScreen->display, pGCPriv->gc, mask, &v);
+	XSync(dmxScreen->display, False);
     }
 
     DMX_GC_FUNC_EPILOGUE(pGC);

@@ -38,7 +38,10 @@
 #include "dmxscrinit.h"
 #include "dmxcursor.h"
 #include "dmxgc.h"
+#include "dmxgcops.h"
 #include "dmxwindow.h"
+#include "dmxpixmap.h"
+#include "dmxfont.h"
 
 #include "fb.h"
 #include "mipointer.h"
@@ -48,9 +51,12 @@ extern Bool dmxCloseScreen(int index, ScreenPtr pScreen);
 static Bool dmxSaveScreen(ScreenPtr pScreen, int what);
 
 static int dmxGeneration;
+static int dmxCursorGeneration[MAXSCREENS];
 
 int dmxGCPrivateIndex;
 int dmxWinPrivateIndex;
+int dmxPixPrivateIndex;
+int dmxFontPrivateIndex;
 int dmxScreenPrivateIndex;
 
 Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
@@ -73,6 +79,20 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
 	if (dmxWinPrivateIndex == -1)
 	    return FALSE;
 
+#ifdef PIXPRIV
+	/* Allocate pixmap private index */
+	dmxPixPrivateIndex = AllocatePixmapPrivateIndex();
+	if (dmxPixPrivateIndex == -1)
+	    return FALSE;
+#else
+#error Must define PIXPRIV to compile DMX X server
+#endif
+
+	/* Allocate font private index */
+	dmxFontPrivateIndex = AllocateFontPrivateIndex();
+	if (dmxFontPrivateIndex == -1)
+	    return FALSE;
+
         /* Allocate screen private index */
         dmxScreenPrivateIndex = AllocateScreenPrivateIndex();
         if (dmxScreenPrivateIndex == -1)
@@ -86,12 +106,9 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
 					dmxScreen->height,
 					dmxScreen->bpp);
     } else {
-	/* KEM: This is temporary for debugging only */
-	dmxScreen->shadow = shadowAlloc(dmxScreen->width,
-					dmxScreen->height,
-					dmxScreen->bpp);
 	if (!dmxInitGC(pScreen)) return FALSE;
 	if (!dmxInitWindow(pScreen)) return FALSE;
+	if (!dmxInitPixmap(pScreen)) return FALSE;
     }
 
     /*
@@ -129,11 +146,7 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
     }
 
     fbScreenInit(pScreen,
-#if 1
-		 dmxScreen->shadow,
-#else
 		 dmxShadowFB ? dmxScreen->shadow : NULL,
-#endif
 		 dmxScreen->width,
 		 dmxScreen->height,
 		 75, 75,
@@ -146,7 +159,19 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
 
     miInitializeBackingStore(pScreen);
 
-    miDCInitialize(pScreen, &dmxPointerCursorFuncs);
+    if (dmxShadowFB) {
+	miDCInitialize(pScreen, &dmxPointerCursorFuncs);
+    } else {
+	if (dmxCursorGeneration[index] != serverGeneration) {
+	    if (!(miPointerInitialize(pScreen,
+				      &dmxPointerSpriteFuncs,
+				      &dmxPointerCursorFuncs,
+				      FALSE)))
+		return FALSE;
+
+	    dmxCursorGeneration[index] = serverGeneration;
+	}
+    }
 
     pScreen->mmWidth = DisplayWidthMM(dmxScreen->display, 
 				      DefaultScreen(dmxScreen->display));
@@ -167,7 +192,7 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
     XResetScreenSaver(dmxScreen->display);
     XSync(dmxScreen->display, False);
 
-    /* FIXME */
+    /* Create root window for screen */
     mask = CWBackPixel | CWEventMask | CWColormap | CWOverrideRedirect;
     attribs.background_pixel = dmxScreen->blackPixel;
     attribs.event_mask = (KeyPressMask
@@ -200,7 +225,7 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
      * This turns off the cursor by defining a cursor with no visible
      * components.
      */
-    /* if (dmxShadowFB) */ {
+    if (dmxShadowFB) {
 	char noCursorData[] = {0, 0, 0, 0,
 			       0, 0, 0, 0};
 	Cursor noCursor;
@@ -261,6 +286,33 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
 
 	DMX_WRAP(ResizeWindow, dmxResizeWindow, dmxScreen, pScreen);
 	DMX_WRAP(ReparentWindow, dmxReparentWindow, dmxScreen, pScreen);
+
+	DMX_WRAP(ChangeBorderWidth, dmxChangeBorderWidth, dmxScreen, pScreen);
+
+	/* Wrap Image functions */
+	DMX_WRAP(GetImage, dmxGetImage, dmxScreen, pScreen);
+	DMX_WRAP(GetSpans, dmxGetSpans, dmxScreen, pScreen);
+
+	/* Wrap Pixmap functions */
+	DMX_WRAP(CreatePixmap, dmxCreatePixmap, dmxScreen, pScreen);
+	DMX_WRAP(DestroyPixmap, dmxDestroyPixmap, dmxScreen, pScreen);
+	DMX_WRAP(BitmapToRegion, dmxBitmapToRegion, dmxScreen, pScreen);
+
+	/* Wrap Font functions */
+	DMX_WRAP(RealizeFont, dmxRealizeFont, dmxScreen, pScreen);
+	DMX_WRAP(UnrealizeFont, dmxUnrealizeFont, dmxScreen, pScreen);
+
+	/* Create default drawables (used during GC creation) */
+	for (i = 0; i < dmxScreen->numPixmapFormats; i++) 
+	    for (j = 0; j < dmxScreen->numDepths; j++)
+		if ((dmxScreen->pixmapFormats[i].depth == 1) ||
+		    (dmxScreen->pixmapFormats[i].depth ==
+		     dmxScreen->depths[j])) {
+		    dmxScreen->defDrawables[i] = (Drawable)
+			XCreatePixmap(dmxScreen->display, dmxScreen->window,
+				      1, 1, dmxScreen->pixmapFormats[i].depth);
+		    break;
+		}
     }
 
     if (!fbCreateDefColormap(pScreen))
@@ -299,6 +351,18 @@ Bool dmxCloseScreen(int index, ScreenPtr pScreen)
 
 	DMX_UNWRAP(ResizeWindow, dmxScreen, pScreen);
 	DMX_UNWRAP(ReparentWindow, dmxScreen, pScreen);
+
+	DMX_UNWRAP(ChangeBorderWidth, dmxScreen, pScreen);
+
+	DMX_UNWRAP(GetImage, dmxScreen, pScreen);
+	DMX_UNWRAP(GetSpans, dmxScreen, pScreen);
+
+	DMX_UNWRAP(CreatePixmap, dmxScreen, pScreen);
+	DMX_UNWRAP(DestroyPixmap, dmxScreen, pScreen);
+	DMX_UNWRAP(BitmapToRegion, dmxScreen, pScreen);
+
+	DMX_UNWRAP(RealizeFont, dmxScreen, pScreen);
+	DMX_UNWRAP(UnrealizeFont, dmxScreen, pScreen);
     }
 
     DMX_UNWRAP(SaveScreen, dmxScreen, pScreen);
