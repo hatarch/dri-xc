@@ -37,8 +37,9 @@
 
 extern pointer dmxConsoleCreatePrivate(DeviceIntPtr pDevice);
 extern void    dmxConsoleDestroyPrivate(pointer private);
-extern void    dmxConsoleMInit(DevicePtr pDev, DMXLocalInitInfoPtr info);
-extern void    dmxConsoleKInit(DevicePtr pDev, DMXLocalInitInfoPtr info);
+extern void    dmxConsoleInit(DevicePtr pDev);
+extern void    dmxConsoleMouGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info);
+extern void    dmxConsoleKbdGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info);
 extern void    dmxConsoleCollectEvents(pointer private);
 extern int     dmxConsoleFunctions(pointer private, DMXFunctionType function);
 extern void    dmxConsoleUpdatePosition(pointer private, int x, int y);

@@ -131,7 +131,7 @@ void mouUSBRead(pointer p, ENQUEUEPROC enqueue, MOTIONPROC motion)
     }
 }
 
-void mouUSBInit(DevicePtr pDev, DMXLocalInitInfoPtr info)
+void mouUSBInit(DevicePtr pDev)
 {
     GETPRIV;
     char          name[64];
@@ -181,27 +181,13 @@ void mouUSBInit(DevicePtr pDev, DMXLocalInitInfoPtr info)
     if (priv->fd < 0)
         FATAL1("mouUSBInit: Cannot open mouse port (%s)\n",
                strerror(errno));
-
-    if (info) {
-        info->buttonClass      = 1;
-        mouUSBGetMap(pDev, info->map, &info->numButtons);
-        info->valuatorClass    = 1;
-        info->numAxes          = 2;
-        info->mode             = 0; /* Relative */
-        info->minval           = 0;
-        info->maxval           = 0;
-        info->res              = 1;
-        info->minres           = 0;
-        info->maxres           = 1;
-        info->ptrFeedbackClass = 1;
-    }
 }
 
 int mouUSBOn(DevicePtr pDev)
 {
     GETPRIV;
 
-    if (priv->fd < 0) mouUSBInit(pDev, NULL);
+    if (priv->fd < 0) mouUSBInit(pDev);
     return priv->fd;
 }
 
@@ -213,7 +199,7 @@ void mouUSBOff(DevicePtr pDev)
     priv->fd = -1;
 }
 
-void mouUSBGetMap(DevicePtr pDev, unsigned char *map, int *nButtons)
+static void mouUSBGetMap(DevicePtr pDev, unsigned char *map, int *nButtons)
 {
     int i;
     
@@ -233,4 +219,19 @@ pointer mouUSBCreatePrivate(DeviceIntPtr pMouse)
 void mouUSBDestroyPrivate(pointer priv)
 {
     if (priv) xfree(priv);
+}
+
+void mouUSBGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info)
+{
+    info->buttonClass      = 1;
+    mouUSBGetMap(pDev, info->map, &info->numButtons);
+    info->valuatorClass    = 1;
+    info->numAxes          = 2;
+    info->mode             = 0; /* Relative */
+    info->minval           = 0;
+    info->maxval           = 0;
+    info->res              = 1;
+    info->minres           = 0;
+    info->maxres           = 1;
+    info->ptrFeedbackClass = 1;
 }

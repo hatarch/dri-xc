@@ -40,11 +40,10 @@ extern void    msLinuxDestroyPrivate(pointer priv);
 extern void    msLinuxRead(pointer p,
                            dmxEnqueueProcPtr enqueue,
                            dmxMotionProcPtr motion);
-extern void    msLinuxInit(DevicePtr pDev, DMXLocalInitInfoPtr info);
+extern void    msLinuxInit(DevicePtr pDev);
+extern void    msLinuxGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info);
 extern int     msLinuxOn(DevicePtr pDev);
 extern void    msLinuxOff(DevicePtr pDev);
-extern void    msLinuxGetMap(DevicePtr pDev,
-                             unsigned char *map, int *nButtons);
 extern void    msLinuxCtrl(DevicePtr pDev, PtrCtrl *ctrl);
 extern void    msLinuxVTPreSwitch(pointer p);
 extern void    msLinuxVTPostSwitch(pointer p);

@@ -187,7 +187,7 @@ void ps2LinuxRead(pointer p, ENQUEUEPROC enqueue, MOTIONPROC motion)
     }
 }
 
-void ps2LinuxInit(DevicePtr pDev, DMXLocalInitInfoPtr info)
+void ps2LinuxInit(DevicePtr pDev)
 {
     GETPRIV;
     char   *names[] = { "/dev/mouse", "/dev/psaux", NULL };
@@ -207,7 +207,7 @@ int ps2LinuxOn(DevicePtr pDev)
 {
     GETPRIV;
 
-    if (priv->fd < 0) ps2LinuxInit(pDev, NULL);
+    if (priv->fd < 0) ps2LinuxInit(pDev);
     return priv->fd;
 }
 
@@ -219,7 +219,7 @@ void ps2LinuxOff(DevicePtr pDev)
     priv->fd = -1;
 }
 
-void ps2LinuxGetMap(DevicePtr pDev, unsigned char *map, int *nButtons)
+static void ps2LinuxGetMap(DevicePtr pDev, unsigned char *map, int *nButtons)
 {
     int i;
     
@@ -247,4 +247,19 @@ pointer ps2LinuxCreatePrivate(DeviceIntPtr pMouse)
 void ps2LinuxDestroyPrivate(pointer priv)
 {
     if (priv) xfree(priv);
+}
+
+void ps2LinuxGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info)
+{
+    info->buttonClass      = 1;
+    ps2LinuxGetMap(pDev, info->map, &info->numButtons);
+    info->valuatorClass    = 1;
+    info->numAxes          = 2;
+    info->mode             = 0; /* Relative */
+    info->minval           = 0;
+    info->maxval           = 0;
+    info->res              = 1;
+    info->minres           = 0;
+    info->maxres           = 1;
+    info->ptrFeedbackClass = 1;
 }

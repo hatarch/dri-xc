@@ -542,7 +542,7 @@ static void kbdLinuxCloseConsole(DevicePtr pDev)
     priv->fd = -1;
 }
 
-void kbdLinuxInit(DevicePtr pDev, DMXLocalInitInfoPtr info)
+void kbdLinuxInit(DevicePtr pDev)
 {
     GETPRIV;
 
@@ -921,7 +921,7 @@ static void kbdLinuxReadKernelMapping(int fd, KeySymsPtr pKeySyms,
   }
 }
 
-pointer kbdLinuxGetMap(DevicePtr pDev, KeySymsPtr pKeySyms, CARD8 *pModMap)
+static void kbdLinuxGetMap(DevicePtr pDev, KeySymsPtr pKeySyms, CARD8 *pModMap)
 {
     GETPRIV;
     KeySym        *k;
@@ -956,6 +956,13 @@ pointer kbdLinuxGetMap(DevicePtr pDev, KeySymsPtr pKeySyms, CARD8 *pModMap)
     pKeySyms->mapWidth   = GLYPHS_PER_KEY;
     pKeySyms->minKeyCode = MIN_KEYCODE;
     pKeySyms->maxKeyCode = MAX_KEYCODE;
-    return NULL;
 }
 
+void kbdLinuxGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info)
+{
+    info->keyboard         = 1;
+    info->keyClass         = 1;
+    kbdLinuxGetMap(pDev, &info->keySyms, info->modMap);
+    info->focusClass       = 1;
+    info->kbdFeedbackClass = 1;
+}

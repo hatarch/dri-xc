@@ -303,7 +303,7 @@ void dmxBackendProcessInput(pointer private)
     }
 }
 
-static void dmxBackendInit(DevicePtr pDev)
+void dmxBackendInit(DevicePtr pDev)
 {
     GETPRIVFROMPDEV;
     DMXInputInfo      *dmxInput = dmxLocal->dmxInput;
@@ -362,34 +362,28 @@ static void dmxBackendInit(DevicePtr pDev)
     }
 }
 
-void dmxBackendMInit(DevicePtr pDev, DMXLocalInitInfoPtr info)
+void dmxBackendMouGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info)
 {
-    dmxBackendInit(pDev);
-    if (info) {
-        info->buttonClass      = 1;
-        dmxCommonMouGetMap(pDev, info->map, &info->numButtons);
-        info->valuatorClass    = 1;
-        info->numAxes          = 2;
-        info->mode             = 0; /* Relative */
-        info->minval           = 0;
-        info->maxval           = 0;
-        info->res              = 1;
-        info->minres           = 0;
-        info->maxres           = 1;
-        info->ptrFeedbackClass = 1;
-    }
+    info->buttonClass      = 1;
+    dmxCommonMouGetMap(pDev, info->map, &info->numButtons);
+    info->valuatorClass    = 1;
+    info->numAxes          = 2;
+    info->mode             = 0; /* Relative */
+    info->minval           = 0;
+    info->maxval           = 0;
+    info->res              = 1;
+    info->minres           = 0;
+    info->maxres           = 1;
+    info->ptrFeedbackClass = 1;
 }
 
-void dmxBackendKInit(DevicePtr pDev, DMXLocalInitInfoPtr info)
+void dmxBackendKbdGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info)
 {
-    dmxBackendInit(pDev);
-    if (info) {
-        info->keyboard         = 1;
-        info->keyClass         = 1;
-        dmxCommonKbdGetMap(pDev, &info->keySyms, info->modMap);
-        info->focusClass       = 1;
-        info->kbdFeedbackClass = 1;
-    }
+    info->keyboard         = 1;
+    info->keyClass         = 1;
+    dmxCommonKbdGetMap(pDev, &info->keySyms, info->modMap);
+    info->focusClass       = 1;
+    info->kbdFeedbackClass = 1;
 }
 
 int dmxBackendFunctions(pointer private, DMXFunctionType function)

@@ -492,7 +492,7 @@ static Cursor dmxConsoleCreateEmptyCursor(myPrivate *priv)
     return cursor;
 }
 
-static void dmxConsoleInit(DevicePtr pDev)
+void dmxConsoleInit(DevicePtr pDev)
 {
     GETPRIVFROMPDEV;
     DMXInputInfo         *dmxInput = dmxLocal->dmxInput;
@@ -634,34 +634,28 @@ static void dmxConsoleInit(DevicePtr pDev)
     screenInfo.screens[0]->devPrivates[dmxScreenPrivateIndex].ptr = priv;
 }
 
-void dmxConsoleMInit(DevicePtr pDev, DMXLocalInitInfoPtr info)
+void dmxConsoleMouGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info)
 {
-    dmxConsoleInit(pDev);
-    if (info) {
-        info->buttonClass      = 1;
-        dmxCommonMouGetMap(pDev, info->map, &info->numButtons);
-        info->valuatorClass    = 1;
-        info->numAxes          = 2;
-        info->mode             = 0; /* Relative */
-        info->minval           = 0;
-        info->maxval           = 0;
-        info->res              = 1;
-        info->minres           = 0;
-        info->maxres           = 1;
-        info->ptrFeedbackClass = 1;
-    }
+    info->buttonClass      = 1;
+    dmxCommonMouGetMap(pDev, info->map, &info->numButtons);
+    info->valuatorClass    = 1;
+    info->numAxes          = 2;
+    info->mode             = 0; /* Relative */
+    info->minval           = 0;
+    info->maxval           = 0;
+    info->res              = 1;
+    info->minres           = 0;
+    info->maxres           = 1;
+    info->ptrFeedbackClass = 1;
 }
 
-void dmxConsoleKInit(DevicePtr pDev, DMXLocalInitInfoPtr info)
+void dmxConsoleKbdGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info)
 {
-    dmxConsoleInit(pDev);
-    if (info) {
-        info->keyboard         = 1;
-        info->keyClass         = 1;
-        dmxCommonKbdGetMap(pDev, &info->keySyms, info->modMap);
-        info->focusClass       = 1;
-        info->kbdFeedbackClass = 1;
-    }
+    info->keyboard         = 1;
+    info->keyClass         = 1;
+    dmxCommonKbdGetMap(pDev, &info->keySyms, info->modMap);
+    info->focusClass       = 1;
+    info->kbdFeedbackClass = 1;
 }
 
 int dmxConsoleFunctions(pointer private, DMXFunctionType function)

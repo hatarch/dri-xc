@@ -71,30 +71,22 @@
 
 static DMXLocalInputInfoRec DMXDummyMou = {
     "dummy-mou", DMX_LOCAL_MOUSE, 1,
-    NULL, NULL,
-    NULL, NULL, NULL, NULL,
-    NULL, NULL, NULL,
-    NULL,
-    dmxDummyMouGetMap
+    NULL, NULL, NULL, dmxDummyMouGetInfo
 };
 
 static DMXLocalInputInfoRec DMXDummyKbd = {
     "dummy-kbd", DMX_LOCAL_KEYBOARD, 1,
-    NULL, NULL,
-    NULL, NULL, NULL, NULL,
-    NULL, NULL, NULL,
-    NULL, NULL, NULL,
-    NULL,
-    dmxDummyKbdGetMap,
+    NULL, NULL, NULL, dmxDummyKbdGetInfo
 };
 
 static DMXLocalInputInfoRec DMXBackendMou = {
     "backend-mou", DMX_LOCAL_MOUSE, 2,
     dmxBackendCreatePrivate, dmxBackendDestroyPrivate,
-    dmxBackendMInit, dmxCommonMouOn, dmxCommonMouOff, dmxBackendUpdatePosition,
+    dmxBackendInit, dmxBackendMouGetInfo,
+    dmxCommonMouOn, dmxCommonMouOff, dmxBackendUpdatePosition,
     NULL, NULL, NULL,
-    NULL, dmxCommonMouGetMap, dmxCommonMouCtrl,
-    NULL, NULL, NULL, NULL,
+    NULL, dmxCommonMouCtrl,
+    NULL, NULL, NULL,
     dmxBackendCollectEvents,
     dmxBackendProcessInput,
     dmxBackendFunctions
@@ -103,22 +95,21 @@ static DMXLocalInputInfoRec DMXBackendMou = {
 static DMXLocalInputInfoRec DMXBackendKbd = {
     "backend-kbd", DMX_LOCAL_KEYBOARD, 1, /* With backend-mou or console-mou */
     dmxCommonCopyPrivate, NULL,
-    dmxBackendKInit, dmxCommonKbdOn, dmxCommonKbdOff, NULL,
+    dmxBackendInit, dmxBackendKbdGetInfo,
+    dmxCommonKbdOn, dmxCommonKbdOff, NULL,
     NULL, NULL, NULL,
-    NULL, NULL, NULL,
-    NULL,
-    dmxCommonKbdGetMap,
-    dmxCommonKbdCtrl,
-    dmxCommonKbdBell
+    NULL, NULL,
+    NULL, dmxCommonKbdCtrl, dmxCommonKbdBell
 };
 
 static DMXLocalInputInfoRec DMXConsoleMou = {
-    "bonsole-mou", DMX_LOCAL_MOUSE, 2,
+    "console-mou", DMX_LOCAL_MOUSE, 2,
     dmxConsoleCreatePrivate, dmxConsoleDestroyPrivate,
-    dmxConsoleMInit, dmxCommonMouOn, dmxCommonMouOff, dmxConsoleUpdatePosition,
+    dmxConsoleInit, dmxConsoleMouGetInfo,
+    dmxCommonMouOn, dmxCommonMouOff, dmxConsoleUpdatePosition,
     NULL, NULL, NULL,
-    NULL, dmxCommonMouGetMap, dmxCommonMouCtrl,
-    NULL, NULL, NULL, NULL,
+    NULL, dmxCommonMouCtrl,
+    NULL, NULL, NULL,
     dmxConsoleCollectEvents,
     NULL,
     dmxConsoleFunctions
@@ -127,87 +118,55 @@ static DMXLocalInputInfoRec DMXConsoleMou = {
 static DMXLocalInputInfoRec DMXConsoleKbd = {
     "console-kbd", DMX_LOCAL_KEYBOARD, 1, /* With backend-mou or console-mou */
     dmxCommonCopyPrivate, NULL,
-    dmxConsoleKInit, dmxCommonKbdOn, dmxCommonKbdOff, NULL,
+    dmxConsoleInit, dmxConsoleKbdGetInfo,
+    dmxCommonKbdOn, dmxCommonKbdOff, NULL,
     NULL, NULL, NULL,
-    NULL, NULL, NULL,
-    NULL,
-    dmxCommonKbdGetMap,
-    dmxCommonKbdCtrl,
-    dmxCommonKbdBell
+    NULL, NULL,
+    NULL, dmxCommonKbdCtrl, dmxCommonKbdBell
 };
 
 static DMXLocalInputInfoRec DMXLocalDevices[] = {
     {
         "kbd", DMX_LOCAL_KEYBOARD, 1,
-        kbdLinuxCreatePrivate,
-        kbdLinuxDestroyPrivate,
-        kbdLinuxInit,
-        kbdLinuxOn,
-        kbdLinuxOff,
-        NULL,
-        kbdLinuxVTPreSwitch,
-        kbdLinuxVTPostSwitch,
-        kbdLinuxVTSwitch,
-        NULL, NULL, NULL,
-        kbdLinuxRead,
-        kbdLinuxGetMap,
-        kbdLinuxCtrl,
-        kbdLinuxBell
+        kbdLinuxCreatePrivate, kbdLinuxDestroyPrivate,
+        kbdLinuxInit, kbdLinuxGetInfo,
+        kbdLinuxOn, kbdLinuxOff, NULL,
+        kbdLinuxVTPreSwitch, kbdLinuxVTPostSwitch, kbdLinuxVTSwitch,
+        NULL, NULL,
+        kbdLinuxRead, kbdLinuxCtrl, kbdLinuxBell
     },
     {
         "ms", DMX_LOCAL_MOUSE, 1,
-        msLinuxCreatePrivate,
-        msLinuxDestroyPrivate,
-        msLinuxInit,
-        msLinuxOn,
-        msLinuxOff,
-        NULL,
-        msLinuxVTPreSwitch,
-        msLinuxVTPostSwitch,
-        NULL,
-        msLinuxRead,
-        msLinuxGetMap
+        msLinuxCreatePrivate, msLinuxDestroyPrivate,
+        msLinuxInit, msLinuxGetInfo,
+        msLinuxOn, msLinuxOff, NULL,
+        msLinuxVTPreSwitch, msLinuxVTPostSwitch, NULL,
+        msLinuxRead
     },
     {
         "ps2", DMX_LOCAL_MOUSE, 1,
-        ps2LinuxCreatePrivate,
-        ps2LinuxDestroyPrivate,
-        ps2LinuxInit,
-        ps2LinuxOn,
-        ps2LinuxOff,
-        NULL,
-        ps2LinuxVTPreSwitch,
-        ps2LinuxVTPostSwitch,
-        NULL,
-        ps2LinuxRead,
-        ps2LinuxGetMap
+        ps2LinuxCreatePrivate, ps2LinuxDestroyPrivate,
+        ps2LinuxInit, ps2LinuxGetInfo,
+        ps2LinuxOn, ps2LinuxOff, NULL,
+        ps2LinuxVTPreSwitch, ps2LinuxVTPostSwitch, NULL,
+        ps2LinuxRead
     },
     {
         "usb-kbd", DMX_LOCAL_KEYBOARD, 1,
-        kbdUSBCreatePrivate,
-        kbdUSBDestroyPrivate,
-        kbdUSBInit,
-        kbdUSBOn,
-        kbdUSBOff,
-        NULL,
+        kbdUSBCreatePrivate, kbdUSBDestroyPrivate,
+        kbdUSBInit, kbdUSBGetInfo,
+        kbdUSBOn, kbdUSBOff, NULL,
         NULL, NULL, NULL,
-        NULL, NULL, NULL,
-        kbdUSBRead,
-        kbdUSBGetMap,
-        kbdUSBCtrl,
+        NULL, NULL,
+        kbdUSBRead, kbdUSBCtrl
     },
     {
         "usb-mou", DMX_LOCAL_MOUSE, 1,
-        mouUSBCreatePrivate,
-        mouUSBDestroyPrivate,
-        mouUSBInit,
-        mouUSBOn,
-        mouUSBOff,
-        NULL,
-        NULL, NULL,
-        NULL,
-        mouUSBRead,
-        mouUSBGetMap
+        mouUSBCreatePrivate, mouUSBDestroyPrivate,
+        mouUSBInit, mouUSBGetInfo,
+        mouUSBOn, mouUSBOff, NULL,
+        NULL, NULL, NULL,
+        mouUSBRead
     },
     { NULL }                    /* Must be last */
 };
@@ -353,8 +312,9 @@ static int dmxDeviceOnOff(DeviceIntPtr pDevice, int what)
     switch (what) {
     case DEVICE_INIT:
         memset(&info, 0, sizeof(info));
-        if (dmxLocal->init) dmxLocal->init(pDev, &info);
-        if (info.keyboard) {
+        if (dmxLocal->init) dmxLocal->init(pDev);
+        if (dmxLocal->get_info) dmxLocal->get_info(pDev, &info);
+        if (info.keyboard) {    /* XKEYBOARD makes this a special case */
             dmxKeyboardOn(pDevice, &info);
             break;
         }

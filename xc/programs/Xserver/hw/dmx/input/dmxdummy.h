@@ -35,8 +35,7 @@
 #ifndef _DMXDUMMY_H_
 #define _DMXDUMMY_H_
 
-extern pointer dmxDummyKbdGetMap(DevicePtr pDev,
-                                 KeySymsPtr pKeySyms, CARD8 *pModMap);
-extern void    dmxDummyMouGetMap(DevicePtr pDev,
-                                 unsigned char *map, int *nButtons);
+extern void dmxDummyMouGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info);
+extern void dmxDummyKbdGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info);
+
 #endif

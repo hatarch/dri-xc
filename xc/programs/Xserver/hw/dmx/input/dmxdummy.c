@@ -36,25 +36,37 @@
 #define GC XlibGC
 #include <X11/Xlibint.h>        /* For Xmalloc */
 #undef GC
+#include "dmxinputinit.h"
 #include "dmxdummy.h"
 
-pointer dmxDummyKbdGetMap(DevicePtr pDev, KeySymsPtr pKeySyms, CARD8 *pModMap)
+void dmxDummyKbdGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info)
 {
-    KeySym *keyboard_mapping = Xmalloc(sizeof(*keyboard_mapping));
-    
-    keyboard_mapping[0]  = NoSymbol;
-    pKeySyms->minKeyCode = 8;
-    pKeySyms->maxKeyCode = 8;
-    pKeySyms->mapWidth   = 1;
-    pKeySyms->map        = keyboard_mapping;
+    static KeySym keyboard_mapping = NoSymbol;
 
-    return keyboard_mapping; /* High-level code frees with XFree */
+    info->keyboard           = 1;
+    info->keyClass           = 1;
+    info->keySyms.minKeyCode = 8;
+    info->keySyms.maxKeyCode = 8;
+    info->keySyms.mapWidth   = 1;
+    info->keySyms.map        = &keyboard_mapping;
+    info->focusClass         = 1;
+    info->kbdFeedbackClass   = 1;
 }
 
-void dmxDummyMouGetMap(DevicePtr pDev, unsigned char *map, int *nButtons)
+void dmxDummyMouGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info)
 {
-    *nButtons = 3;
-    map[0]    = 1;
-    map[1]    = 2;
-    map[2]    = 3;
+    info->buttonClass      = 1;
+    info->numButtons       = 3;
+    info->map[0]           = 1;
+    info->map[1]           = 2;
+    info->map[2]           = 3;
+    info->valuatorClass    = 1;
+    info->numAxes          = 2;
+    info->mode             = 0; /* Relative */
+    info->minval           = 0;
+    info->maxval           = 0;
+    info->res              = 1;
+    info->minres           = 0;
+    info->maxres           = 1;
+    info->ptrFeedbackClass = 1;
 }

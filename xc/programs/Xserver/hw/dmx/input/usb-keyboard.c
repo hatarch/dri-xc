@@ -294,7 +294,7 @@ Bool kbdUSBLegalModifier(unsigned int key, DevicePtr pDev)
     return TRUE;
 }
 
-void kbdUSBInit(DevicePtr pDev, DMXLocalInitInfoPtr info)
+void kbdUSBInit(DevicePtr pDev)
 {
     GETPRIV;
     char          name[64];
@@ -344,14 +344,6 @@ void kbdUSBInit(DevicePtr pDev, DMXLocalInitInfoPtr info)
     if (priv->fd < 0)
         FATAL1("kbdUSBInit: Cannot open mouse port (%s)\n",
                strerror(errno));
-
-    if (info) {
-        info->keyboard         = 1;
-        info->keyClass         = 1;
-        kbdUSBGetMap(pDev, &info->keySyms, info->modMap);
-        info->focusClass       = 1;
-        info->kbdFeedbackClass = 1;
-    }
 }
 
 static void kbdUSBConvert(myPrivate *priv,
@@ -447,7 +439,7 @@ int kbdUSBOn(DevicePtr pDev)
 {
     GETPRIV;
 
-    if (priv->fd < 0) kbdUSBInit(pDev, NULL);
+    if (priv->fd < 0) kbdUSBInit(pDev);
     return priv->fd;
 }
 
@@ -460,7 +452,7 @@ void kbdUSBOff(DevicePtr pDev)
 }
 
 
-pointer kbdUSBGetMap(DevicePtr pDev, KeySymsPtr pKeySyms, CARD8 *pModMap)
+static void kbdUSBGetMap(DevicePtr pDev, KeySymsPtr pKeySyms, CARD8 *pModMap)
 {
     KeySym        *k;
     int           i;
@@ -489,5 +481,13 @@ pointer kbdUSBGetMap(DevicePtr pDev, KeySymsPtr pKeySyms, CARD8 *pModMap)
     pKeySyms->mapWidth   = GLYPHS_PER_KEY;
     pKeySyms->minKeyCode = MIN_KEYCODE;
     pKeySyms->maxKeyCode = MAX_KEYCODE;
-    return NULL;
+}
+
+void kbdUSBGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info)
+{
+    info->keyboard         = 1;
+    info->keyClass         = 1;
+    kbdUSBGetMap(pDev, &info->keySyms, info->modMap);
+    info->focusClass       = 1;
+    info->kbdFeedbackClass = 1;
 }

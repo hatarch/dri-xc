@@ -38,7 +38,8 @@
 extern pointer kbdUSBCreatePrivate(DeviceIntPtr pKeyboard);
 extern void    kbdUSBDestroyPrivate(pointer private);
 
-extern void    kbdUSBInit(DevicePtr pDev, DMXLocalInitInfoPtr info);
+extern void    kbdUSBInit(DevicePtr pDev);
+extern void    kbdUSBGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info);
 extern int     kbdUSBOn(DevicePtr pDev);
 extern void    kbdUSBOff(DevicePtr pDev);
 
@@ -47,9 +48,6 @@ extern void    kbdUSBRead(pointer priv,
                           dmxCheckSpecialProcPtr checkspecial,
                           pointer data);
 
-extern pointer kbdUSBGetMap(DevicePtr pDev,
-                            KeySymsPtr pKeySyms, CARD8 *pModMap);
 extern void    kbdUSBCtrl(DevicePtr pDev, KeybdCtrl *ctrl);
-
 extern Bool    kbdUSBLegalModifier(unsigned int key, DevicePtr pDev);
 #endif

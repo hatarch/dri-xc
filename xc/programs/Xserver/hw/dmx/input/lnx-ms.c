@@ -190,7 +190,7 @@ void msLinuxRead(pointer p, ENQUEUEPROC enqueue, MOTIONPROC motion)
     }
 }
 
-void msLinuxInit(DevicePtr pDev, DMXLocalInitInfoPtr info)
+void msLinuxInit(DevicePtr pDev)
 {
     GETPRIV;
     char   *names[] = { "/dev/serialmouse", "/dev/mouse", NULL };
@@ -220,7 +220,7 @@ int msLinuxOn(DevicePtr pDev)
     GETPRIV;
     struct termios nTty;
 
-    if (priv->fd < 0) msLinuxInit(pDev, NULL);
+    if (priv->fd < 0) msLinuxInit(pDev);
     
     nTty             = priv->tty;
     nTty.c_iflag    &= ~(IGNBRK | BRKINT | PARMRK | ISTRIP | INLCR
@@ -248,7 +248,7 @@ void msLinuxOff(DevicePtr pDev)
     priv->fd = -1;
 }
 
-void msLinuxGetMap(DevicePtr pDev, unsigned char *map, int *nButtons)
+static void msLinuxGetMap(DevicePtr pDev, unsigned char *map, int *nButtons)
 {
     int i;
     
@@ -276,4 +276,19 @@ pointer msLinuxCreatePrivate(DeviceIntPtr pMouse)
 void msLinuxDestroyPrivate(pointer priv)
 {
     if (priv) xfree(priv);
+}
+
+void msLinuxGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info)
+{
+    info->buttonClass      = 1;
+    msLinuxGetMap(pDev, info->map, &info->numButtons);
+    info->valuatorClass    = 1;
+    info->numAxes          = 2;
+    info->mode             = 0; /* Relative */
+    info->minval           = 0;
+    info->maxval           = 0;
+    info->res              = 1;
+    info->minres           = 0;
+    info->maxres           = 1;
+    info->ptrFeedbackClass = 1;
 }

@@ -38,7 +38,8 @@
 extern pointer kbdLinuxCreatePrivate(DeviceIntPtr pKeyboard);
 extern void    kbdLinuxDestroyPrivate(pointer private);
 
-extern void    kbdLinuxInit(DevicePtr pDev, DMXLocalInitInfoPtr info);
+extern void    kbdLinuxInit(DevicePtr pDev);
+extern void    kbdLinuxGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info);
 extern int     kbdLinuxOn(DevicePtr pDev);
 extern void    kbdLinuxOff(DevicePtr pDev);
 
@@ -53,8 +54,6 @@ extern void    kbdLinuxRead(pointer priv,
                             dmxCheckSpecialProcPtr checkspecial,
                             pointer data);
 
-extern pointer kbdLinuxGetMap(DevicePtr pDev,
-                              KeySymsPtr pKeySyms, CARD8 *pModMap);
 extern void    kbdLinuxCtrl(DevicePtr pDev, KeybdCtrl *ctrl);
 extern void    kbdLinuxBell(DevicePtr pDev, int percent,
                             int volume, int pitch, int duration);
