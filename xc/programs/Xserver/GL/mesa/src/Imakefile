@@ -118,6 +118,9 @@ LinkSourceFile(state.c, $(MESASRCDIR)/src)
 LinkSourceFile(state.h, $(MESASRCDIR)/src)
 LinkSourceFile(stencil.c, $(MESASRCDIR)/src)
 LinkSourceFile(stencil.h, $(MESASRCDIR)/src)
+LinkSourceFile(texformat.c, $(MESASRCDIR)/src)
+LinkSourceFile(texformat.h, $(MESASRCDIR)/src)
+LinkSourceFile(texformat_tmp.h, $(MESASRCDIR)/src)
 LinkSourceFile(teximage.c, $(MESASRCDIR)/src)
 LinkSourceFile(teximage.h, $(MESASRCDIR)/src)
 LinkSourceFile(texobj.c, $(MESASRCDIR)/src)
@@ -128,6 +131,7 @@ LinkSourceFile(texstore.c, $(MESASRCDIR)/src)
 LinkSourceFile(texstore.h, $(MESASRCDIR)/src)
 LinkSourceFile(texutil.c, $(MESASRCDIR)/src)
 LinkSourceFile(texutil.h, $(MESASRCDIR)/src)
+LinkSourceFile(texutil_tmp.h, $(MESASRCDIR)/src)
 LinkSourceFile(varray.c, $(MESASRCDIR)/src)
 LinkSourceFile(varray.h, $(MESASRCDIR)/src)
 LinkSourceFile(vtxfmt.c, $(MESASRCDIR)/src)
@@ -188,6 +192,7 @@ LinkSourceFile(winpos.h, $(MESASRCDIR)/src)
 		scissor.c \
 		state.c \
 		stencil.c \
+		texformat.c \
 		teximage.c \
 		texobj.c \
 		texstate.c \
@@ -248,6 +253,7 @@ LinkSourceFile(winpos.h, $(MESASRCDIR)/src)
 		scissor.o \
 		state.o \
 		stencil.o \
+		texformat.o \
 		teximage.o \
 		texobj.o \
 		texstate.o \
