@@ -155,6 +155,7 @@ static GLboolean parseValue (driOptionValue *v, driOptionType type,
 	else
 	    return GL_FALSE;
 	break;
+      case DRI_ENUM: /* enum is just a special integer */
       case DRI_INT:
 	v->_int = strtol (string, (char **)&tail, 0);
 	break;
@@ -239,6 +240,7 @@ static GLboolean checkValue (const driOptionValue *v, const driOptionInfo *info)
     if (info->nRanges == 0)
 	return GL_TRUE;
     switch (info->type) {
+      case DRI_ENUM: /* enum is just a special integer */
       case DRI_INT:
 	for (i = 0; i < info->nRanges; ++i)
 	    if (v->_int >= info->ranges[i].start._int &&
@@ -290,15 +292,40 @@ struct OptInfoData {
     GLboolean inSection;
     GLboolean inDesc;
     GLboolean inOption;
+    GLboolean inEnum;
+    int curOption;
 };
 
 /** \brief Elements in __driConfigOptions. */
 enum OptInfoElem {
-    OI_DESCRIPTION = 0, OI_DRIINFO, OI_OPTION, OI_SECTION, OI_COUNT
+    OI_DESCRIPTION = 0, OI_DRIINFO, OI_ENUM, OI_OPTION, OI_SECTION, OI_COUNT
 };
 static const XML_Char *OptInfoElems[] = {
-    "description", "driinfo", "option", "section"
+    "description", "driinfo", "enum", "option", "section"
 };
+
+/** \brief Parse attributes of an enum element.
+ *
+ * We're not actually interested in the data. Just make sure this is ok
+ * for external configuration tools.
+ */
+static void parseEnumAttr (struct OptInfoData *data, const XML_Char **attr) {
+    GLuint i;
+    const XML_Char *value = NULL, *text = NULL;
+    driOptionValue v;
+    GLuint opt = data->curOption;
+    for (i = 0; attr[i]; i += 2) {
+	if (!strcmp (attr[i], "value")) value = attr[i+1];
+	else if (!strcmp (attr[i], "text")) text = attr[i+1];
+	else XML_FATAL("illegal enum attribute: %s.", attr[i]);
+    }
+    if (!value) XML_FATAL ("value attribute missing in enum.");
+    if (!text) XML_FATAL ("text attribute missing in enum.");
+     if (!parseValue (&v, data->cache->info[opt].type, value))
+	XML_FATAL ("illegal enum value: %s.", value);
+    if (!checkValue (&v, &data->cache->info[opt]))
+	XML_FATAL ("enum value out of valid range: %s.", value);
+}
 
 /** \brief Parse attributes of a description element.
  *
@@ -337,10 +364,14 @@ static void parseOptInfoAttr (struct OptInfoData *data, const XML_Char **attr) {
     opt = findOption (cache, attrVal[OA_NAME]);
     if (cache->info[opt].name)
 	XML_FATAL ("option %s redefined.", attrVal[OA_NAME]);
+    data->curOption = opt;
+
     XSTRDUP (cache->info[opt].name, attrVal[OA_NAME]);
 
     if (!strcmp (attrVal[OA_TYPE], "bool"))
 	cache->info[opt].type = DRI_BOOL;
+    else if (!strcmp (attrVal[OA_TYPE], "enum"))
+	cache->info[opt].type = DRI_ENUM;
     else if (!strcmp (attrVal[OA_TYPE], "int"))
 	cache->info[opt].type = DRI_INT;
     else if (!strcmp (attrVal[OA_TYPE], "float"))
@@ -360,6 +391,8 @@ static void parseOptInfoAttr (struct OptInfoData *data, const XML_Char **attr) {
 	if (!checkValue (&cache->values[opt], &cache->info[opt]))
 	    XML_FATAL ("default value out of valid range '%s': %s.",
 		       attrVal[OA_VALID], attrVal[OA_DEFAULT]);
+    } else if (cache->info[opt].type == DRI_ENUM) {
+	XML_FATAL ("valid attribute missing in option (mandatory for enums).");
     } else {
 	cache->info[opt].nRanges = 0;
 	cache->info[opt].ranges = NULL;
@@ -406,6 +439,14 @@ static void optInfoStartElem (void *userData, const XML_Char *name,
 	data->inOption = GL_TRUE;
 	parseOptInfoAttr (data, attr);
 	break;
+      case OI_ENUM:
+	if (!(data->inOption && data->inDesc))
+	    XML_FATAL ("<enum> must be inside <option> and <description>.");
+	if (data->inEnum)
+	    XML_FATAL ("nested <enum> elements.");
+	data->inEnum = GL_TRUE;
+	parseEnumAttr (data, attr);
+	break;
       default:
 	XML_FATAL ("unknown element: %s.", name);
     }
@@ -427,6 +468,9 @@ static void optInfoEndElem (void *userData, const XML_Char *name) {
 	break;
       case OI_OPTION:
 	data->inOption = GL_FALSE;
+	break;
+      case OI_ENUM:
+	data->inEnum = GL_FALSE;
 	break;
       default:
 	assert (0); /* should have been caught by StartElem */
@@ -463,6 +507,8 @@ void driParseOptionInfo (driOptionCache *info) {
     userData.inSection = GL_FALSE;
     userData.inDesc = GL_FALSE;
     userData.inOption = GL_FALSE;
+    userData.inEnum = GL_FALSE;
+    userData.curOption = -1;
 
     s = XML_Parse (p, __driConfigOptions, strlen (__driConfigOptions), 1);
     if (s != XML_STATUS_OK)

@@ -76,9 +76,21 @@
 #define DRI_CONF_OPT_END \
 "</option>\n"
 
-/** \brief A verbal description in a specified language */
+/** \brief A verbal description in a specified language (empty version) */
 #define DRI_CONF_DESC(lang,text) \
 "<description lang=\""#lang"\" text=\""text"\"/>\n"
+
+/** \brief A verbal description in a specified language */
+#define DRI_CONF_DESC_BEGIN(lang,text) \
+"<description lang=\""#lang"\" text=\""text"\">\n"
+
+/** \brief End a description */
+#define DRI_CONF_DESC_END \
+"</description>\n"
+
+/** \brief A verbal description of an enum value */
+#define DRI_CONF_ENUM(value,text) \
+"<enum value=\""#value"\" text=\""text"\"/>\n"
 
 /*
  * predefined option sections and options with multi-lingual descriptions
@@ -116,9 +128,13 @@ DRI_CONF_SECTION_BEGIN \
 	DRI_CONF_DESC(de,"Textur")
 
 #define DRI_CONF_PREFERRED_BPT(def,valid) \
-DRI_CONF_OPT_BEGIN_V(preferred_bpt,int,def,valid) \
-	DRI_CONF_DESC(en,"Preferred texture color depth, 0 means 'same as frame buffer'") \
-	DRI_CONF_DESC(de,"Bevorzugte Textur Farbtiefe, 0 bedeutet 'so wie Framebuffer'") \
+DRI_CONF_OPT_BEGIN_V(preferred_bpt,enum,def,valid) \
+	DRI_CONF_DESC_BEGIN(en,"Preferred texture color depth") \
+                DRI_CONF_ENUM(0,"Same as frame buffer") \
+        DRI_CONF_DESC_END \
+	DRI_CONF_DESC_BEGIN(de,"Bevorzugte Textur Farbtiefe") \
+                DRI_CONF_ENUM(0,"So wie der Framebuffer") \
+        DRI_CONF_DESC_END \
 DRI_CONF_OPT_END
 
 /** \brief Performance-related options */
@@ -166,6 +182,21 @@ DRI_CONF_OPT_END
 DRI_CONF_OPT_BEGIN(throttle_refresh,bool,def) \
         DRI_CONF_DESC(en,"Throttle frame rate to CRT refresh rate") \
         DRI_CONF_DESC(de,"Begrenze Framerate auf Bildwiederholfrequenz") \
+DRI_CONF_OPT_END
+#define DRI_CONF_VSYNC(def) \
+DRI_CONF_OPT_BEGIN_V(vsync,enum,def,"0:3") \
+        DRI_CONF_DESC_BEGIN(en,"Synchronization with vertical refresh") \
+                DRI_CONF_ENUM(0,"Never, FPS rulez!") \
+                DRI_CONF_ENUM(1,"Application preference, default to off") \
+                DRI_CONF_ENUM(2,"Application preference, default to on") \
+                DRI_CONF_ENUM(3,"Application preference, always at least 1 refresh per frame") \
+        DRI_CONF_DESC_END \
+        DRI_CONF_DESC_BEGIN(de,"Synchronisation mit dem vertikalen Kathodenstrahlrücklauf") \
+                DRI_CONF_ENUM(0,"Niemals, immer die maximale Framerate") \
+                DRI_CONF_ENUM(1,"Anwendung entscheidet, standardmäßig aus") \
+                DRI_CONF_ENUM(2,"Anwendung entscheidet, standardmäßig ein") \
+                DRI_CONF_ENUM(3,"Anwendung entscheidet, immer mindestens 1 Rücklauf pro Frame") \
+        DRI_CONF_DESC_END \
 DRI_CONF_OPT_END
 
 #endif

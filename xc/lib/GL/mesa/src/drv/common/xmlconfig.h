@@ -32,13 +32,13 @@
 
 /** \brief Option data types */
 typedef enum driOptionType {
-    DRI_BOOL, DRI_INT, DRI_FLOAT
+    DRI_BOOL, DRI_ENUM, DRI_INT, DRI_FLOAT
 } driOptionType;
 
 /** \brief Option value */
 typedef union driOptionValue {
     GLboolean _bool; /**< \brief Boolean */
-    GLint _int;      /**< \brief Integer */
+    GLint _int;      /**< \brief Integer or Enum */
     GLfloat _float;  /**< \brief Floating-point */
 } driOptionValue;
 
