@@ -81,11 +81,11 @@ XRESLIBDIR = XRes
 GLXLIBDIR = GL
 #endif
 
-#if BuildGLwLibrary && BuildLibraries
+#if BuildGLwLibrary
 GLWLIBDIR = GLw
 #endif
 
-#if BuildGLULibrary && BuildLibraries
+#if BuildGLULibrary
 GLULIBDIR = GLU
 #endif
 
