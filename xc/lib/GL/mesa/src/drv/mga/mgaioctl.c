@@ -36,7 +36,6 @@ static void mga_iload_dma_ioctl(mgaContextPtr mmesa,
    iload.texture.y1 = y1;
    iload.texture.x2 = x2;
    iload.texture.y2 = y2;
-   iload.age = ++mmesa->sarea->last_enqueue;
 
    if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL)
       fprintf(stderr, "DRM_IOCTL_MGA_ILOAD idx %d dst %x maccess %x %d,%d-%d,%d\n",
@@ -88,6 +87,9 @@ static drmBufPtr mga_get_buffer_ioctl( mgaContextPtr mmesa )
 	   dma.context, dma.request_count, 
 	   dma.request_size);
 
+/*     ioctl(mmesa->driFd, DRM_IOCTL_MGA_FLUSH); */
+
+
    while (1) {
       retcode = drmDMA(mmesa->driFd, &dma);
 
@@ -104,7 +106,7 @@ static drmBufPtr mga_get_buffer_ioctl( mgaContextPtr mmesa )
 	  dma.granted_count) 
 	 break;
 
-      if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL)
+/*        if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL) */
 	 fprintf(stderr, "\n\nflush");
 
       ioctl(mmesa->driFd, DRM_IOCTL_MGA_FLUSH);
@@ -139,7 +141,7 @@ GLbitfield mgaClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	int retcode;
 	int i;
 	static int nrclears;
-   
+
 	clear.flags = 0;
 	clear.clear_color = mmesa->ClearColor;
 	clear.clear_depth = (mgaUI32) (ctx->Depth.Clear * DEPTH_SCALE);
@@ -191,7 +193,6 @@ GLbitfield mgaClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 		/* Bogus getbuffer - fix me.
 		 */
 		clear.idx = -1;
-		clear.age = ++mmesa->sarea->last_enqueue;
 
 		if (!all) {
 			for ( ; i < nr ; i++) {
@@ -287,7 +288,6 @@ void mgaSwapBuffers( mgaContextPtr mmesa )
    {
       int nr = MIN2(i + MGA_NR_SAREA_CLIPRECTS, dPriv->numClipRects);
       XF86DRIClipRectRec *b = (XF86DRIClipRectRec *)mmesa->sarea->boxes;
-      drmBufPtr tmp;
 
       mmesa->sarea->nbox = nr - i;
 	 
@@ -298,7 +298,6 @@ void mgaSwapBuffers( mgaContextPtr mmesa )
        * the sarea.  
        */
       swap.idx = -1;
-      swap.age = ++mmesa->sarea->last_enqueue;
       
 /*  	 fprintf(stderr, "DRM_IOCTL_MGA_SWAP\n"); */
 
@@ -359,6 +358,7 @@ void mgaWaitAgeLocked( mgaContextPtr mmesa, int age  )
       i++;
 
    if (GET_DISPATCH_AGE(mmesa) < age) {
+	   fprintf(stderr, "\n\n\nmgaWaitAgeLocked\n");
       ioctl(mmesa->driFd, DRM_IOCTL_MGA_FLUSH);
    }
 }
@@ -372,8 +372,10 @@ void mgaWaitAge( mgaContextPtr mmesa, int age  )
 
    if (GET_DISPATCH_AGE(mmesa) < age) {
       LOCK_HARDWARE(mmesa);
-      if (GET_DISPATCH_AGE(mmesa) < age) 
+      if (GET_DISPATCH_AGE(mmesa) < age) {
+	   fprintf(stderr, "\n\n\nmgaWaitAge\n");
 	 ioctl(mmesa->driFd, DRM_IOCTL_MGA_FLUSH);
+      }
       UNLOCK_HARDWARE(mmesa);
    }
 }
@@ -416,9 +418,9 @@ void mgaFlushVerticesLocked( mgaContextPtr mmesa )
    if (mmesa->dirty_cliprects & mmesa->draw_buffer)
       mgaUpdateRects( mmesa, mmesa->draw_buffer );
 
-   if (mmesa->dirty & ~MGA_UPLOAD_CLIPRECTS)
+   if (mmesa->dirty & ~MGA_UPLOAD_CLIPRECTS) 
       mgaEmitHwStateLocked( mmesa );
-
+      
 
    if (mmesa->lastX != mmesa->drawX || mmesa->lastY != mmesa->drawY)
       fprintf(stderr, "****** last: %d,%d current: %d,%d\n",
@@ -429,6 +431,8 @@ void mgaFlushVerticesLocked( mgaContextPtr mmesa )
    mmesa->vertex_dma_buffer = 0;
    vertex.real_idx = real_buffer->idx;
    vertex.real_used = real_buffer->used;
+
+
    pbox = mmesa->pClipRects;
    nbox = mmesa->numClipRects;
 
@@ -440,7 +444,6 @@ void mgaFlushVerticesLocked( mgaContextPtr mmesa )
 ) {
       vertex.idx = vertex.real_idx;
       vertex.discard = (nbox == 0);      
-      vertex.age = ++mmesa->sarea->last_enqueue;
 
       fprintf(stderr, "Firing vertex -- case a nbox %d\n", nbox);
 
@@ -485,7 +488,6 @@ void mgaFlushVerticesLocked( mgaContextPtr mmesa )
 	    vertex.idx = vertex.real_idx;
 	 	 
 	 vertex.discard = discard;
-	 vertex.age = ++mmesa->sarea->last_enqueue;
 	 age_mmesa(mmesa, vertex.age);
 
 /*  	 fprintf(stderr, "fire, %d box\n", mmesa->sarea->nbox); */
@@ -572,7 +574,22 @@ void mgaGetILoadBufferLocked( mgaContextPtr mmesa )
 
 static void mgaDDFlush( GLcontext *ctx )
 {
-   FLUSH_BATCH( MGA_CONTEXT( ctx ) );
+   mgaContextPtr mmesa = MGA_CONTEXT( ctx );
+
+   FLUSH_BATCH( mmesa );
+
+   fprintf(stderr, "DISPATCH: %d ENQUEUE %d\n",
+	   (volatile int)GET_DISPATCH_AGE(mmesa), mmesa->sarea->last_enqueue);
+   
+
+   if (1 || GET_DISPATCH_AGE( mmesa ) < mmesa->sarea->last_enqueue) {
+      fprintf(stderr, "mgaDDFlush\n");
+      ioctl(mmesa->driFd, DRM_IOCTL_MGA_FLUSH);   
+      fprintf(stderr, "after flush, DISPATCH: %d ENQUEUE %d\n",
+	      (volatile int)GET_DISPATCH_AGE(mmesa), mmesa->sarea->last_enqueue);
+   }
+   
+
 }
 
 

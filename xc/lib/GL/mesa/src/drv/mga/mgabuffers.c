@@ -101,7 +101,7 @@ static void mgaUpdateRectsFromSarea( mgaContextPtr mmesa )
 
       top = sarea->exported_nback;
       for (i = 0 ; i < top ; i++)
-	 boxes[i] = *(XF86DRIClipRectPtr)&(sarea->boxes[i]);
+	 boxes[i] = *(XF86DRIClipRectPtr)&(sarea->exported_boxes[i]);
 
       if (sarea->exported_nback != 1)
 	 fprintf(stderr, "nback: %d\n", sarea->exported_nback);
@@ -122,7 +122,7 @@ static void mgaUpdateRectsFromSarea( mgaContextPtr mmesa )
 
       top += sarea->exported_nfront;
       for ( ; i < top ; i++)
-	 boxes[i-start] = *(XF86DRIClipRectPtr)&(sarea->boxes[i]);
+	 boxes[i-start] = *(XF86DRIClipRectPtr)&(sarea->exported_boxes[i]);
 
       if (sarea->exported_nfront != 1)
 	 fprintf(stderr, "nfront: %d\n", sarea->exported_nfront);
@@ -169,8 +169,8 @@ static void printSareaRects( mgaContextPtr mmesa )
    if (sarea->exported_buffers & MGA_BACK)
       for ( ; i < sarea->exported_nback ; i++) 
 	 fprintf(stderr, "back %d: %d,%d-%d,%d\n", i,
-		 sarea->boxes[i].x1, sarea->boxes[i].y1,
-		 sarea->boxes[i].x2, sarea->boxes[i].y2);
+		 sarea->exported_boxes[i].x1, sarea->exported_boxes[i].y1,
+		 sarea->exported_boxes[i].x2, sarea->exported_boxes[i].y2);
 
    if (sarea->exported_buffers & MGA_FRONT) {
       int start = i;
@@ -178,8 +178,8 @@ static void printSareaRects( mgaContextPtr mmesa )
       for ( ; i < top ; i++) 
 	 fprintf(stderr, "front %d: %d,%d-%d,%d\n", 
 		 i - start,
-		 sarea->boxes[i].x1, sarea->boxes[i].y1,
-		 sarea->boxes[i].x2, sarea->boxes[i].y2);
+		 sarea->exported_boxes[i].x1, sarea->exported_boxes[i].y1,
+		 sarea->exported_boxes[i].x2, sarea->exported_boxes[i].y2);
    }
 
    fprintf(stderr, "drawableTable[%d].stamp: %d\n", 
@@ -241,19 +241,10 @@ void mgaUpdateRects( mgaContextPtr mmesa, GLuint buffers )
    {
       fprintf(stderr, "^");
       driDrawable->lastStamp = 0;
-      fprintf(stderr, "Before roundtrip, my lockid: %d, drawablelock: %d\n",
-	      mmesa->driScreen->drawLockID,
-	      mmesa->driScreen->pSAREA->drawable_lock);
 
       XMESA_VALIDATE_DRAWABLE_INFO(mmesa->display, 
 				   mmesa->driScreen, 
 				   driDrawable); 
-
-
-      fprintf(stderr, "After roundtrip, my lockid: %d, drawablelock: %d\n",
-	      mmesa->driScreen->drawLockID,
-	      mmesa->driScreen->pSAREA->drawable_lock);
-
       mmesa->dirty_cliprects = 0;	
    }
 

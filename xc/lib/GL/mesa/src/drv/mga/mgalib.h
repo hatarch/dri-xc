@@ -180,6 +180,7 @@ struct mga_context_t {
    int lastSwap;		/* throttling runaway apps */
 
 
+
    /* Mirrors of some DRI state.
     */
    GLframebuffer *glBuffer;

@@ -162,6 +162,10 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    mgaScreen->textureOffset[MGA_AGP_HEAP] = (mgaScreen->agp_tex.handle |
 					     PDEA_pagpxfer_enable | 1);
 
+   fprintf(stderr, "CARD texture size %x, granul %d --> %x\n", 
+	   serverInfo->textureSize, serverInfo->logTextureGranularity,
+	   1<<serverInfo->logTextureGranularity);
+
    mgaScreen->textureSize[MGA_CARD_HEAP] = serverInfo->textureSize;
    mgaScreen->textureSize[MGA_AGP_HEAP] = serverInfo->agpTextureSize;
 
@@ -291,7 +295,7 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
       return 0;
    }
 
-   mmesa = (mgaContextPtr)Xmalloc(sizeof(mgaContext));
+   mmesa = (mgaContextPtr)Xcalloc(sizeof(mgaContext), 1);
    if (!mmesa) {
       Xfree(c);
       return 0;
@@ -332,12 +336,14 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
    mmesa->renderindex = -1;		/* impossible value */
    mmesa->new_state = ~0;
    mmesa->dirty = ~0;
-   mmesa->warp_pipe = 0;
-
-   
+   mmesa->warp_pipe = 0;   
    mmesa->CurrentTexObj[0] = 0;
    mmesa->CurrentTexObj[1] = 0;
    
+   mmesa->texAge[0] = -1;
+   mmesa->texAge[1] = -1;
+   
+
    mgaDDExtensionsInit( ctx );
 
    mgaDDInitStateFuncs( ctx );
@@ -486,7 +492,6 @@ void mgaGetLock( mgaContextPtr mmesa, GLuint flags )
       if (sarea->texAge[i] != mmesa->texAge[i])
 	 mgaAgeTextures( mmesa, i );
 
-   sarea->exported_drawable = 0;
    sarea->last_quiescent = -1;	/* just kill it for now */
 }
 
