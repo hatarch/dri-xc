@@ -284,9 +284,11 @@ struct xf86stat {
 #undef assert
 #define assert(a)		((void)0)
 #undef HUGE_VAL
-#define HUGE_VAL		xf86HUGE_VAL;
+#define HUGE_VAL		xf86HUGE_VAL
 
 #define hypot(x,y)		xf86hypot(x,y)
+
+#define qsort(b, n, s, f)	xf86qsort(b, n, s, f)
 
 /* non-ANSI C functions */
 #define opendir(cp)		xf86opendir(cp)
@@ -305,6 +307,7 @@ struct xf86stat {
 #define geteuid                 xf86geteuid
 #define mknod(a,b,c)            xf86mknod(a,b,c)
 #define sleep(a)                xf86sleep(a)
+#define mkdir(a,b)              xf86mkdir(a,b)
 #define S_ISUID XF86_S_ISUID
 #define S_ISGID XF86_S_ISGID
 #define S_ISVTX XF86_S_ISVTX
@@ -381,6 +384,8 @@ struct xf86stat {
 #ifndef __EMX__
 #define errno			xf86errno
 #endif
+#define putchar(i)		xf86fputc(i, xf86stdout)
+#define puts(s)			xf86fputs(s, xf86stdout)
 
 #define EACCES		xf86_EACCES
 #define EAGAIN		xf86_EAGAIN

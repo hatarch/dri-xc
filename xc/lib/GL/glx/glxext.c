@@ -150,7 +150,7 @@ static void FreeScreenConfigs(__GLXdisplayPrivate *priv)
 	    psc->configs = 0;	/* NOTE: just for paranoia */
 	}
 
-#ifdef GLX_DIRECT_RENDERING
+#if 0 /* GLX_DIRECT_RENDERING */
 	/* Free the direct rendering per screen data */
 	if (psc->driScreen.private)
 	    (*psc->driScreen.destroyScreen)(priv->dpy, i,
@@ -180,7 +180,7 @@ static int __glXFreeDisplayPrivate(XExtData *extension)
 	priv->serverGLXversion = 0x0; /* to protect against double free's */
     }
 
-#ifdef GLX_DIRECT_RENDERING
+#if 0 /* GLX_DIRECT_RENDERING */
     /* Free the direct rendering per display data */
     if (priv->driDisplay.private)
 	(*priv->driDisplay.destroyDisplay)(priv->dpy,

@@ -179,6 +179,13 @@ xf86hypot(double x, double y)
 	return(hypot(x,y));
 }
 
+void
+xf86qsort(void *base, xf86size_t nmemb, xf86size_t size,
+	  int (*comp)(const void *, const void *))
+{
+	return qsort(base, nmemb, size, comp);
+}
+
 /* string functions */
 
 char*
@@ -1378,6 +1385,14 @@ unsigned int xf86sleep(unsigned int seconds)
     return sleep(seconds);
 }
 
+int xf86mkdir(const char *pathname, xf86mode_t xfmode)
+{
+    mode_t mode = xfToOsChmodMode(xfmode);
+    int    rc   = mkdir(pathname, mode);
+    
+    xf86errno   = xf86GetErrno();
+    return rc;
+}
 
 /* Several math functions */
 
@@ -1740,6 +1755,8 @@ xf86GetErrno ()
 }
 
 #undef mapnum
+
+
 
 #ifdef NEED_SNPRINTF
 #include "snprintf.c"
