@@ -133,7 +133,6 @@ typedef enum {
   OPTION_AGP_SIZE,
   OPTION_RING_SIZE,
   OPTION_BUFFER_SIZE,
-  OPTION_USE_CCE_2D,
 #endif
 #if USE_CRT_ONLY
   /* FIXME: Disable CRTOnly until it is tested */
@@ -162,7 +161,6 @@ const OptionInfoRec R128Options[] = {
   { OPTION_AGP_SIZE,     "AGPSize",          OPTV_INTEGER, {0}, FALSE },
   { OPTION_RING_SIZE,    "RingSize",         OPTV_INTEGER, {0}, FALSE },
   { OPTION_BUFFER_SIZE,  "BufferSize",       OPTV_INTEGER, {0}, FALSE },
-  { OPTION_USE_CCE_2D,   "UseCCEfor2D",      OPTV_BOOLEAN, {0}, FALSE },
 #endif
   { OPTION_DISPLAY,      "Display",          OPTV_STRING,  {0}, FALSE },
   { OPTION_PANEL_WIDTH,  "PanelWidth",       OPTV_INTEGER, {0}, FALSE },
@@ -278,12 +276,14 @@ static const char *drmSymbols[] = {
     "drmGetVersion",
     "drmMap",
     "drmMapBufs",
+    "drmDMA",
     "drmR128CleanupCCE",
     "drmR128InitCCE",
     "drmR128ResetCCE",
     "drmR128StartCCE",
     "drmR128StopCCE",
     "drmR128WaitForIdleCCE",
+    "drmR128FlushIndirectBuffer",
     "drmScatterGatherAlloc",
     "drmScatterGatherFree",
     "drmUnmap",
@@ -1219,13 +1219,6 @@ static Bool R128PreInitDRI(ScrnInfoPtr pScrn)
 	info->CCEMode = R128_DEFAULT_CCE_PIO_MODE;
     } else {
 	info->CCEMode = R128_DEFAULT_CCE_BM_MODE;
-    }
-
-    if (xf86ReturnOptValBool(info->Options, OPTION_USE_CCE_2D, FALSE)) {
-	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Using CCE for 2D\n");
-	info->CCE2D = TRUE;
-    } else {
-	info->CCE2D = FALSE;
     }
 
     if (xf86ReturnOptValBool(info->Options, OPTION_NO_SECURITY, FALSE)) {

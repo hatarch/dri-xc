@@ -294,7 +294,7 @@ static void R128LeaveServer(ScreenPtr pScreen)
     R128InfoPtr   info      = R128PTR(pScrn);
     unsigned char *R128MMIO = info->MMIO;
 
-    if (!info->CCE2D) {
+    if (!info->directRenderingEnabled) {
 	if (!info->CCEInUse) {
 	    /* Save all hardware scissors */
 	    info->sc_left     = INREG(R128_SC_LEFT);
@@ -303,8 +303,6 @@ static void R128LeaveServer(ScreenPtr pScreen)
 	    info->sc_bottom   = INREG(R128_SC_BOTTOM);
 	    info->aux_sc_cntl = INREG(R128_SC_BOTTOM);
 	}
-
-	R128MMIO_TO_CCE(pScrn, info);
     }
 }
 
@@ -338,7 +336,8 @@ static void R128DRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 indx)
     int         depth;
 
     /* FIXME: Use accel when CCE 2D code is written */
-    if (info->CCE2D) return;
+    if (info->directRenderingEnabled)
+	return;
 
     /* FIXME: This should be based on the __GLXvisualConfig info */
     switch (pScrn->bitsPerPixel) {
@@ -399,7 +398,8 @@ static void R128DRIMoveBuffers(WindowPtr pWin, DDXPointRec ptOldOrg,
        that request them */
 
     /* FIXME: Use accel when CCE 2D code is written */
-    if (info->CCE2D) return;
+    if (info->directRenderingEnabled)
+	return;
 }
 
 /* Initialize the AGP state.  Request memory for use in AGP space, and
@@ -852,7 +852,7 @@ static void R128DRICCEInit(ScrnInfoPtr pScrn)
     case R128_PM4_64PIO_64VCPIO_64INDPIO: info->CCEFifoSize = 64;  break;
     }
 
-    if (info->CCE2D) {
+    if (info->directRenderingEnabled) {
 				/* Make sure the CCE is on for the X server */
 	R128CCE_START(pScrn, info);
     } else {
@@ -1122,7 +1122,7 @@ void R128DRICloseScreen(ScreenPtr pScreen)
     R128InfoPtr info = R128PTR(pScrn);
 
 				/* Stop the CCE if it is still in use */
-    if (info->CCE2D) {
+    if (info->directRenderingEnabled) {
 	R128CCE_STOP(pScrn, info);
     }
 
