@@ -220,24 +220,18 @@ static r128TexObjPtr r128AllocTexObj( struct gl_texture_object *texObj )
 {
    r128TexObjPtr t;
 
-   t = (r128TexObjPtr) CALLOC_STRUCT( r128_tex_obj );
-   if (!t)
-      return NULL;
-
    if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, __FUNCTION__"( %p, %p )\n", texObj, t );
    }
+
+   t = (r128TexObjPtr) CALLOC_STRUCT( r128_tex_obj );
+   if (!t)
+      return NULL;
 
    /* Initialize non-image-dependent parts of the state:
     */
    t->tObj = texObj;
    t->dirty_images = ~0;
-
-#if 0
-   t->pp_txfilter = RADEON_BORDER_MODE_OGL;
-   t->pp_txformat = (RADEON_TXFORMAT_ENDIAN_NO_SWAP |
-		     RADEON_TXFORMAT_PERSPECTIVE_ENABLE);
-#endif
 
    make_empty_list( t );
 
@@ -482,16 +476,17 @@ static void r128DDTexParameter( GLcontext *ctx, GLenum target,
 	       __FUNCTION__, _mesa_lookup_enum_by_nr( pname ) );
    }
 
-   /* If we don't have a hardware texture, it will be automatically
-    * created with current state before it is used, so we don't have
-    * to do anything now.
-    */
-   if ( !t || !t->bound )
+   if ( ( target != GL_TEXTURE_2D ) && ( target != GL_TEXTURE_1D ) )
       return;
 
-   if ( ( target != GL_TEXTURE_2D ) &&
-	( target != GL_TEXTURE_1D ) )
-      return;
+   if (!t) {
+      t = r128AllocTexObj(tObj);
+      if (!t) {
+         _mesa_error(ctx, GL_OUT_OF_MEMORY, "glTexParameter");
+         return;
+      }
+      tObj->DriverData = t;
+   }
 
    switch ( pname ) {
    case GL_TEXTURE_MIN_FILTER:
@@ -532,7 +527,7 @@ static void r128DDBindTexture( GLcontext *ctx, GLenum target,
    FLUSH_BATCH( rmesa );
 
    if ( rmesa->CurrentTexObj[unit] ) {
-      rmesa->CurrentTexObj[unit]->bound &= ~(unit+1);
+      rmesa->CurrentTexObj[unit]->bound &= ~(1 << unit);
       rmesa->CurrentTexObj[unit] = NULL;
    }
 

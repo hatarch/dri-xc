@@ -119,15 +119,11 @@ static void r128SetTexImages( r128ContextPtr rmesa,
 
    t->totalSize = totalSize;
 
-   /* Hardware state:
-    */
-   t->setup.tex_cntl = (R128_MIN_BLEND_NEAREST |
-			R128_MAG_BLEND_NEAREST |
-			R128_TEX_CLAMP_S_WRAP |
-			R128_TEX_CLAMP_T_WRAP |
-			t->textureFormat);
+   /* Set the texture format */
+   t->setup.tex_cntl &= ~(0xf << 16);
+   t->setup.tex_cntl |= t->textureFormat;
 
-   t->setup.tex_combine_cntl = 0x00000000;
+   t->setup.tex_combine_cntl = 0x00000000;  /* XXX is this right? */
 
    t->setup.tex_size_pitch = ((log2Pitch   << R128_TEX_PITCH_SHIFT) |
 			      (log2Size    << R128_TEX_SIZE_SHIFT) |
