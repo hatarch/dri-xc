@@ -495,9 +495,12 @@ void mgaFlushVerticesLocked( mgaContextPtr mmesa )
       }
    }
 
+   /* Do we really need to do this ? */
+#ifdef __i386__
    if ( __break_vertex ) {
       __asm__ __volatile__ ( "int $3" );
    }
+#endif
 
    mmesa->dirty &= ~MGA_UPLOAD_CLIPRECTS;
 }
