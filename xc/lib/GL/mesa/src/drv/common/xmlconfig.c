@@ -647,7 +647,7 @@ void driParseConfigFiles (driOptionCache *cache, driOptionCache *info,
 	if (filenames[i] == NULL)
 	    continue;
 
-	p = XML_ParserCreate ("UTF-8");
+	p = XML_ParserCreate (NULL);
 	XML_SetElementHandler (p, optConfStartElem, optConfEndElem);
 	XML_SetUserData (p, &userData);
 	userData.parser = p;
@@ -687,10 +687,16 @@ void driDestroyOptionCache (driOptionCache *cache) {
 	FREE (cache->values);
 }
 
+GLboolean driCheckOption (const driOptionCache *cache, const char *name,
+			  driOptionType type) {
+    GLuint i = findOption (cache, name);
+    return cache->info[i].name != NULL && cache->info[i].type == type;
+}
+
 GLboolean driQueryOptionb (const driOptionCache *cache, const char *name) {
     GLuint i = findOption (cache, name);
   /* make sure the option is defined and has the correct type */
-    assert (cache->info[i].name != 0);
+    assert (cache->info[i].name != NULL);
     assert (cache->info[i].type == DRI_BOOL);
     return cache->values[i]._bool;
 }
@@ -698,7 +704,7 @@ GLboolean driQueryOptionb (const driOptionCache *cache, const char *name) {
 GLint driQueryOptioni (const driOptionCache *cache, const char *name) {
     GLuint i = findOption (cache, name);
   /* make sure the option is defined and has the correct type */
-    assert (cache->info[i].name != 0);
+    assert (cache->info[i].name != NULL);
     assert (cache->info[i].type == DRI_INT);
     return cache->values[i]._int;
 }
@@ -706,7 +712,7 @@ GLint driQueryOptioni (const driOptionCache *cache, const char *name) {
 GLfloat driQueryOptionf (const driOptionCache *cache, const char *name) {
     GLuint i = findOption (cache, name);
   /* make sure the option is defined and has the correct type */
-    assert (cache->info[i].name != 0);
+    assert (cache->info[i].name != NULL);
     assert (cache->info[i].type == DRI_FLOAT);
     return cache->values[i]._float;
 }

@@ -111,6 +111,10 @@ void driDestroyOptionInfo (driOptionCache *info);
  * To be called in <driver>DestroyContext */
 void driDestroyOptionCache (driOptionCache *cache);
 
+/** \brief Check if there exists a certain option */
+GLboolean driCheckOption (const driOptionCache *cache, const char *name,
+			  driOptionType type);
+
 /** \brief Query a boolean option value */
 GLboolean driQueryOptionb (const driOptionCache *cache, const char *name);
 /** \brief Query an integer option value */
