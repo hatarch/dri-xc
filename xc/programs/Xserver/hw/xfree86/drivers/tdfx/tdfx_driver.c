@@ -1372,7 +1372,6 @@ DoRestore(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, TDFXRegPtr tdfxReg,
   pTDFX->writeLong(pTDFX, SST_2D_CLIP1MAX, tdfxReg->clip1max);
   pTDFX->writeLong(pTDFX, VGAINIT0, tdfxReg->vgainit0);
   pTDFX->writeLong(pTDFX, VIDPROCCFG, tdfxReg->vidcfg);
-  fprintf(stderr, "Restoring VIDPROCCFG=%x\n", tdfxReg->vidcfg);
   pTDFX->writeLong(pTDFX, SST_2D_SRCBASEADDR, tdfxReg->srcbaseaddr);
   pTDFX->writeLong(pTDFX, SST_2D_DSTBASEADDR, tdfxReg->dstbaseaddr);
   for (i=0; i<512; i++) {
@@ -1382,30 +1381,6 @@ DoRestore(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, TDFXRegPtr tdfxReg,
   vgaHWProtect(pScrn, FALSE);
 
   vgaHWCopyReg(&pTDFX->prevMode, vgaReg);
-#if 0
-    for (i=1; i<pTDFX->numChips; i++) {
-      /* Update the VGA registers on the second chip */
-      pciWriteWord(pTDFX->PciTag[i-1], CFG_PCI_COMMAND, 0x2);
-      pciWriteWord(pTDFX->PciTag[i], CFG_PCI_COMMAND, 0x3);
-#if 0
-      vgaHWProtect(pScrn, TRUE);
-      vgaHWRestore(pScrn, vgaReg, VGA_SR_MODE);
-      hwp->writeCrtc(hwp, 0x1a, tdfxReg->ExtVga[0]);
-      hwp->writeCrtc(hwp, 0x1b, tdfxReg->ExtVga[1]);
-      vgaHWProtect(pScrn, FALSE);
-#else
-      TDFXEnableVGAPIO(pScrn, TRUE);
-      TDFXVgaProtect(pScrn, TRUE);
-      TDFXVgaRestoreMode(pScrn, vgaReg, tdfxReg);
-      TDFXVgaProtect(pScrn, FALSE);
-#endif
-    }
-    /* Restore control to the primary chip */
-    if (pTDFX->numChips>1) {
-      pciWriteWord(pTDFX->PciTag[pTDFX->numChips-1], CFG_PCI_COMMAND, 0x2);
-      pciWriteWord(pTDFX->PciTag[0], CFG_PCI_COMMAND, 0x3);
-    }
-#endif
   pTDFX->sync(pScrn);
 }
 

@@ -29,7 +29,7 @@ Bool TDFXDisableSLI(ScrnInfoPtr pScrn)
 
   pTDFX=TDFXPTR(pScrn);
   TDFXShutdownFifo(pScrn->pScreen);
-  DoRestore(pScrn, &pTDFX->prevMode, &pTDFX->SavedReg, TRUE);
+  DoRestore(pScrn, &pTDFX->prevMode, &pTDFX->SavedReg, FALSE);
   for (i=0; i<pTDFX->numChips; i++) {
     pTDFX->writeChipLong(pTDFX, i, SST_3D_SLICTRL, 0);
 
@@ -53,9 +53,11 @@ Bool TDFXDisableSLI(ScrnInfoPtr pScrn)
 		 (0 << CFG_VGA_VSYNC_OFFSET_PIXELS_SHIFT) |
 		 (0 << CFG_VGA_VSYNC_OFFSET_CHARS_SHIFT) |
 		 (0 << CFG_VGA_VSYNC_OFFSET_HXTRA_SHIFT));
-    pciWriteLong(pTDFX->PciTag[i], CFG_VIDEO_CTRL0, 0);
-    pciWriteLong(pTDFX->PciTag[i], CFG_VIDEO_CTRL1, 0);
-    pciWriteLong(pTDFX->PciTag[i], CFG_VIDEO_CTRL2, 0);
+    if (!i) {
+      pciWriteLong(pTDFX->PciTag[i], CFG_VIDEO_CTRL0, 0);
+      pciWriteLong(pTDFX->PciTag[i], CFG_VIDEO_CTRL1, 0);
+      pciWriteLong(pTDFX->PciTag[i], CFG_VIDEO_CTRL2, 0);
+    }
 
     v=pTDFX->readChipLong(pTDFX, i, PCIINIT0);
     pTDFX->writeChipLong(pTDFX, i, PCIINIT0,
@@ -123,12 +125,7 @@ Bool TDFXSetupSLI(ScrnInfoPtr pScrn)
   int aaSamples;
 
   pTDFX=TDFXPTR(pScrn);
-  ErrorF("Here we go!!!\n");
- /*
-  * Sync and shut down the FIFO.
-  */
   pTDFX->sync(pScrn);
-  pTDFX->syncDone=FALSE;
   TDFXShutdownFifo(pScrn->pScreen);
   oldVtSema=pScrn->vtSema;
   pScrn->vtSema=TRUE;
@@ -1032,6 +1029,5 @@ Bool TDFXSetupSLI(ScrnInfoPtr pScrn)
     }
   }
   TDFXInitFifo(pScrn->pScreen);
-  ErrorF("Done\n");
   return TRUE;
 }
