@@ -716,7 +716,6 @@ struct radeon_context {
    /* Page flipping
     */
    GLuint doPageFlip;
-   GLuint currentPage;
 
    /* Drawable, cliprect and scissor information
     */

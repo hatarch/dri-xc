@@ -174,7 +174,7 @@ void radeonInitState( radeonContextPtr rmesa )
 
    rmesa->Fallback = 0;
 
-   if ( ctx->Visual.doubleBufferMode ) {
+   if ( ctx->Visual.doubleBufferMode && rmesa->sarea->pfCurrentPage == 0 ) {
       rmesa->state.color.drawOffset = rmesa->radeonScreen->backOffset;
       rmesa->state.color.drawPitch  = rmesa->radeonScreen->backPitch;
    } else {
