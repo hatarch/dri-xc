@@ -1,3 +1,4 @@
+#define XFree86CustomVersion "DRI mesa-3-5-branch"
 
 #define DefaultGcc2AxpOpt -O2 -mcpu=ev6
 #define DefaultGcc2PpcOpt -O2 -mcpu=750
