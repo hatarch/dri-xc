@@ -2,8 +2,8 @@ XCOMM $XFree86$
 
 #include <Server.tmpl>
 
-SRCS = xdmx.c dmx.c xkbd.c xinput.c
-OBJS = xdmx.o dmx.o xkbd.o xinput.o
+SRCS = xdmx.c dmx.c xinput.c
+OBJS = xdmx.o dmx.o xinput.o
 INCLUDES  = -I$(EXTINCSRC)
 
 all:: $(OBJS)

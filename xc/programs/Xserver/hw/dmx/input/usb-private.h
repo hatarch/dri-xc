@@ -69,5 +69,8 @@ typedef struct _myPrivate {
                                 /* For bell */
     int            pitch;
     unsigned long  duration;
+
+                                /* For pretty-printing */
+    DMXInputInfo   *dmxInput;
 } myPrivate;
 #endif

@@ -34,7 +34,7 @@
 
 #include "usb-private.h"
 
-#define USB_COMMON_DEBUG 0
+#define USB_COMMON_DEBUG 1
 
 /*****************************************************************************/
 /* Define some macros to make it easier to move this file to another
@@ -42,14 +42,22 @@
  * here for the .c file.  The .h file will also have to be edited. */
 #include "usb-mouse.h"
 
-#define GETPRIV       myPrivate *priv                            \
+#define GETPRIV       myPrivate *priv                                         \
                       = ((DMXLocalInputInfoPtr)(pDev->devicePrivate))->private
+
+#define GETDMXINPUT   ((DMXLocalInputInfoPtr)(pDevice->public.devicePrivate)) \
+                      ->dmxInput
+
+#define GETNAME       ((DMXLocalInputInfoPtr)(pDevice->public.devicePrivate)) \
+                      ->name
 
 #define LOG0(f)       dmxLog(dmxDebug,f)
 #define LOG1(f,a)     dmxLog(dmxDebug,f,a)
 #define LOG2(f,a,b)   dmxLog(dmxDebug,f,a,b)
 #define LOG3(f,a,b,c) dmxLog(dmxDebug,f,a,b,c)
-#define LOG5(f,a,b,c,d,e) dmxLog(dmxDebug,f,a,b,c,d,e)
+#define LOG1INPUT(p,f,a)         dmxLogInput(p->dmxInput,f,a)
+#define LOG3INPUT(p,f,a,b,c)     dmxLogInput(p->dmxInput,f,a,b,c)
+#define LOG5INPUT(p,f,a,b,c,d,e) dmxLogInput(p->dmxInput,f,a,b,c,d,e)
 #define FATAL0(f)     dmxLog(dmxFatal,f)
 #define FATAL1(f,a)   dmxLog(dmxFatal,f,a)
 #define FATAL2(f,a,b) dmxLog(dmxFatal,f,a,b)
@@ -95,7 +103,7 @@ void usbRead(DevicePtr pDev,
                 else           RELEASE((raw.code & 0x0f) + 1);
             } else {
                 enqueue(pDev, raw.value ? KeyPress : KeyRelease,
-                        (raw.code & 0xff) + 8, 0, 0, block);
+                        0, 0, 0, block);
             }
             break;
         case EV_REL:
@@ -136,6 +144,111 @@ void usbRead(DevicePtr pDev,
     }
 }
 
+#define test_bit(bit)  (priv->mask[(bit)/8] & (1 << ((bit)%8)))
+#define test_bits(bit) (bits[(bit)/8] & (1 << ((bit)%8)))
+
+static void usbPrint(myPrivate *priv,
+                     const char *filename, const char *devname, int fd)
+{
+    int           j, k;
+    unsigned char bits[KEY_MAX/8 + 1];
+    DeviceIntPtr  pDevice = priv->pDevice;
+
+    LOG3INPUT(priv, "%s (%s) using %s\n", pDevice->name, GETNAME, filename);
+    LOG1INPUT(priv, "    %s\n", devname);
+    for (j = 0; j < EV_MAX; j++) {
+        if (test_bit(j)) {
+            const char *type  = "unknown";
+            char       extra[256];
+            extra[0] = '\0';
+            switch(j) {
+            case EV_KEY: type = "keys/buttons"; break;
+            case EV_REL: type = "relative";
+                memset(bits, 0, sizeof(bits));
+                ioctl(priv->fd, EVIOCGBIT(EV_REL, sizeof(bits)), bits);
+                for (k = 0; k < REL_MAX; k++) {
+                    if (test_bits(k)) switch (k) {
+                    case REL_X:      strcat(extra, " X");      break;
+                    case REL_Y:      strcat(extra, " Y");      break;
+                    case REL_Z:      strcat(extra, " Z");      break;
+                    case REL_HWHEEL: strcat(extra, " HWheel"); break;
+                    case REL_DIAL:   strcat(extra, " Dial");   break;
+                    case REL_WHEEL:  strcat(extra, " Wheel");  break;
+                    case REL_MISC:   strcat(extra, " Misc");   break;
+                    }
+                }
+                break;
+            case EV_ABS: type = "absolute";
+                memset(bits, 0, sizeof(bits));
+                ioctl(priv->fd, EVIOCGBIT(EV_ABS, sizeof(bits)), bits);
+                for (k = 0; k < ABS_MAX; k++) {
+                    if (test_bits(k)) switch (k) {
+                    case ABS_X:        strcat(extra," X");       break;
+                    case ABS_Y:        strcat(extra," Y");       break;
+                    case ABS_Z:        strcat(extra," Z");       break;
+                    case ABS_RX:       strcat(extra," RX");      break;
+                    case ABS_RY:       strcat(extra," RY");      break;
+                    case ABS_RZ:       strcat(extra," RZ");      break;
+                    case ABS_THROTTLE: strcat(extra," Throttle");break;
+                    case ABS_RUDDER:   strcat(extra," Rudder");  break;
+                    case ABS_WHEEL:    strcat(extra," Wheel");   break;
+                    case ABS_GAS:      strcat(extra," Gas");     break;
+                    case ABS_BRAKE:    strcat(extra," Break");   break;
+                    case ABS_HAT0X:    strcat(extra," Hat0X");   break;
+                    case ABS_HAT0Y:    strcat(extra," Hat0Y");   break;
+                    case ABS_HAT1X:    strcat(extra," Hat1X");   break;
+                    case ABS_HAT1Y:    strcat(extra," Hat1Y");   break;
+                    case ABS_HAT2X:    strcat(extra," Hat2X");   break;
+                    case ABS_HAT2Y:    strcat(extra," Hat2Y");   break;
+                    case ABS_HAT3X:    strcat(extra," Hat3X");   break;
+                    case ABS_HAT3Y:    strcat(extra," Hat3Y");   break;
+                    case ABS_PRESSURE: strcat(extra," Pressure");break;
+                    case ABS_DISTANCE: strcat(extra," Distance");break;
+                    case ABS_TILT_X:   strcat(extra," TiltX");   break;
+                    case ABS_TILT_Y:   strcat(extra," TiltY");   break;
+                    case ABS_MISC:     strcat(extra," Misc");    break;
+                    }
+                }
+                break;
+            case EV_MSC: type = "reserved";     break;
+            case EV_LED: type = "leds";
+                memset(bits, 0, sizeof(bits));
+                ioctl(priv->fd, EVIOCGBIT(EV_LED, sizeof(bits)), bits);
+                for (k = 0; k < LED_MAX; k++) {
+                    if (test_bits(k)) switch (k) {
+                    case LED_NUML:    strcat(extra," NumLock");  break;
+                    case LED_CAPSL:   strcat(extra," CapsLock"); break;
+                    case LED_SCROLLL: strcat(extra," ScrlLock"); break;
+                    case LED_COMPOSE: strcat(extra," Compose");  break;
+                    case LED_KANA:    strcat(extra," Kana");     break;
+                    case LED_SLEEP:   strcat(extra," Sleep");    break;
+                    case LED_SUSPEND: strcat(extra," Suspend");  break;
+                    case LED_MUTE:    strcat(extra," Mute");     break;
+                    case LED_MISC:    strcat(extra," Misc");     break;
+                    }
+                }
+                break;
+            case EV_SND: type = "sound";
+                memset(bits, 0, sizeof(bits));
+                ioctl(priv->fd, EVIOCGBIT(EV_SND, sizeof(bits)), bits);
+                for (k = 0; k < SND_MAX; k++) {
+                    if (test_bits(k)) switch (k) {
+                    case SND_CLICK:   strcat(extra," Click");    break;
+                    case SND_BELL:    strcat(extra," Bell");     break;
+                    }
+                }
+                break;
+            case EV_REP: type = "repeat";       break;
+            case EV_FF:  type = "feedback";     break;
+            }
+            LOG5INPUT(priv, "    Feature 0x%02x = %s%s%s%s\n", j, type,
+                      extra[0] ? " [" : "",
+                      extra[0] ? extra+1 : "",
+                      extra[0] ? "]" : "");
+        }
+    }
+}
+
 void usbInit(DevicePtr pDev, usbType type)
 {
     GETPRIV;
@@ -147,9 +260,6 @@ void usbInit(DevicePtr pDev, usbType type)
 
     if (priv->fd >=0) return;
 
-#define test_bit(bit)  (priv->mask[(bit)/8] & (1 << ((bit)%8)))
-#define test_bits(bit) (bits[(bit)/8] & (1 << ((bit)%8)))
-
     for (i = 0; i < 32; i++) {
         XmuSnprintf(name, sizeof(name), "/dev/input/event%d", i);
         if ((priv->fd = open(name, O_RDWR | O_NONBLOCK, 0)) >= 0) {
@@ -157,17 +267,11 @@ void usbInit(DevicePtr pDev, usbType type)
             ioctl(priv->fd, EVIOCGNAME(sizeof(buf)), buf);
             memset(priv->mask, 0, sizeof(priv->mask));
             ioctl(priv->fd, EVIOCGBIT(0, sizeof(priv->mask)), priv->mask);
-#if USB_COMMON_DEBUG
-            LOG2("%s: %s\n", name, buf);
-#endif
+
             for (j = 0; j < EV_MAX; j++) {
                 if (test_bit(j)) {
-                    const char *type  = "unknown";
-                    char       extra[256];
-                    extra[0] = '\0';
                     switch(j) {
-                    case EV_KEY: type = "keys/buttons"; break;
-                    case EV_REL: type = "relative";
+                    case EV_REL:
                         memset(bits, 0, sizeof(bits));
                         ioctl(priv->fd, EVIOCGBIT(EV_REL, sizeof(bits)), bits);
                         for (k = 0; k < REL_MAX; k++) {
@@ -177,18 +281,9 @@ void usbInit(DevicePtr pDev, usbType type)
                                 else priv->relmap[k] = 2 + priv->numAbs;
                                 ++priv->numRel;
                             }
-                            if (test_bits(k)) switch (k) {
-                            case REL_X:      strcat(extra, " X");      break;
-                            case REL_Y:      strcat(extra, " Y");      break;
-                            case REL_Z:      strcat(extra, " Z");      break;
-                            case REL_HWHEEL: strcat(extra, " HWheel"); break;
-                            case REL_DIAL:   strcat(extra, " Dial");   break;
-                            case REL_WHEEL:  strcat(extra, " Wheel");  break;
-                            case REL_MISC:   strcat(extra, " Misc");   break;
-                            }
                         }
                         break;
-                    case EV_ABS: type = "absolute";
+                    case EV_ABS:
                         memset(bits, 0, sizeof(bits));
                         ioctl(priv->fd, EVIOCGBIT(EV_ABS, sizeof(bits)), bits);
                         for (k = 0; k < ABS_MAX; k++) {
@@ -196,99 +291,42 @@ void usbInit(DevicePtr pDev, usbType type)
                                 priv->absmap[k] = priv->numAbs;
                                 ++priv->numAbs;
                             }
-                            if (test_bits(k)) switch (k) {
-                            case ABS_X:        strcat(extra," X");       break;
-                            case ABS_Y:        strcat(extra," Y");       break;
-                            case ABS_Z:        strcat(extra," Z");       break;
-                            case ABS_RX:       strcat(extra," RX");      break;
-                            case ABS_RY:       strcat(extra," RY");      break;
-                            case ABS_RZ:       strcat(extra," RZ");      break;
-                            case ABS_THROTTLE: strcat(extra," Throttle");break;
-                            case ABS_RUDDER:   strcat(extra," Rudder");  break;
-                            case ABS_WHEEL:    strcat(extra," Wheel");   break;
-                            case ABS_GAS:      strcat(extra," Gas");     break;
-                            case ABS_BRAKE:    strcat(extra," Break");   break;
-                            case ABS_HAT0X:    strcat(extra," Hat0X");   break;
-                            case ABS_HAT0Y:    strcat(extra," Hat0Y");   break;
-                            case ABS_HAT1X:    strcat(extra," Hat1X");   break;
-                            case ABS_HAT1Y:    strcat(extra," Hat1Y");   break;
-                            case ABS_HAT2X:    strcat(extra," Hat2X");   break;
-                            case ABS_HAT2Y:    strcat(extra," Hat2Y");   break;
-                            case ABS_HAT3X:    strcat(extra," Hat3X");   break;
-                            case ABS_HAT3Y:    strcat(extra," Hat3Y");   break;
-                            case ABS_PRESSURE: strcat(extra," Pressure");break;
-                            case ABS_DISTANCE: strcat(extra," Distance");break;
-                            case ABS_TILT_X:   strcat(extra," TiltX");   break;
-                            case ABS_TILT_Y:   strcat(extra," TiltY");   break;
-                            case ABS_MISC:     strcat(extra," Misc");    break;
-                            }
                         }
                         break;
-                    case EV_MSC: type = "reserved";     break;
-                    case EV_LED: type = "leds";
+                    case EV_LED:
                         memset(bits, 0, sizeof(bits));
                         ioctl(priv->fd, EVIOCGBIT(EV_LED, sizeof(bits)), bits);
                         for (k = 0; k < LED_MAX; k++) {
                             if (test_bits(k)) ++priv->numLeds;
-                            if (test_bits(k)) switch (k) {
-                            case LED_NUML:    strcat(extra," NumLock");  break;
-                            case LED_CAPSL:   strcat(extra," CapsLock"); break;
-                            case LED_SCROLLL: strcat(extra," ScrlLock"); break;
-                            case LED_COMPOSE: strcat(extra," Compose");  break;
-                            case LED_KANA:    strcat(extra," Kana");     break;
-                            case LED_SLEEP:   strcat(extra," Sleep");    break;
-                            case LED_SUSPEND: strcat(extra," Suspend");  break;
-                            case LED_MUTE:    strcat(extra," Mute");     break;
-                            case LED_MISC:    strcat(extra," Misc");     break;
-                            }
                         }
                         break;
-                    case EV_SND: type = "sound";
-                        memset(bits, 0, sizeof(bits));
-                        ioctl(priv->fd, EVIOCGBIT(EV_SND, sizeof(bits)), bits);
-                        for (k = 0; k < SND_MAX; k++) {
-                            if (test_bits(k)) switch (k) {
-                            case SND_CLICK:   strcat(extra," Click");    break;
-                            case SND_BELL:    strcat(extra," Bell");     break;
-                            }
-                        }
-                        break;
-                    case EV_REP: type = "repeat";       break;
-                    case EV_FF:  type = "feedback";     break;
                     }
-#if USB_COMMON_DEBUG
-                    LOG5("    Feature 0x%02x = %s%s%s%s\n", j, type,
-                         extra[0] ? " [" : "",
-                         extra[0] ? extra+1 : "",
-                         extra[0] ? "]" : "");
-#endif
                 }
             }
             switch (type) {
             case usbMouse:
                 if (test_bit(EV_REL) && test_bit(EV_KEY))
-                    return;
+                    goto found;
                 break;
             case usbKeyboard:
                 if (test_bit(EV_KEY) && test_bit(EV_LED) && !test_bit(EV_ABS))
-                    return;
+                    goto found;
                 break;
             case usbOther:
                 if (!(test_bit(EV_REL) && test_bit(EV_KEY))
                     && !(test_bit(EV_KEY) && test_bit(EV_LED)
                          && !test_bit(EV_ABS)))
-                    return;
+                    goto found;
                 break;
             }
-#if USB_COMMON_DEBUG
-            LOG0("    Skipping...\n");
-#endif
             close(priv->fd);
             priv->fd = -1;
         }
     }
     if (priv->fd < 0)
         FATAL1("usbInit: Cannot open other port (%s)\n", strerror(errno));
+  found:
+    usbPrint(priv, name, buf, priv->fd);
 }
 
 void usbOff(DevicePtr pDev)
@@ -303,8 +341,9 @@ pointer usbCreatePrivate(DeviceIntPtr pDevice)
 {
     myPrivate *priv = xalloc(sizeof(*priv));
     memset(priv, 0, sizeof(*priv));
-    priv->fd      = -1;
-    priv->pDevice = pDevice;
+    priv->fd        = -1;
+    priv->pDevice   = pDevice;
+    priv->dmxInput  = GETDMXINPUT;
     return priv;
 }
 

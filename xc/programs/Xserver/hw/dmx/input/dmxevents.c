@@ -119,10 +119,7 @@ static void dmxEnqueueExtEvent(DMXLocalInputInfoPtr dmxLocal, xEvent *e,
     deviceKeyButtonPointer *xev    = (deviceKeyButtonPointer *)xE;
     deviceValuator         *xv     = (deviceValuator *)xev+1;
     DeviceIntPtr           pDevice = dmxLocal->pDevice;
-    int                    rootX, rootY;
-    int                    type;
-
-    miPointerPosition(&rootX, &rootY);
+    int                    type = e->u.u.type;
 
     switch (e->u.u.type) {
     case KeyPress:      type = DeviceKeyPress;      break;
@@ -134,6 +131,7 @@ static void dmxEnqueueExtEvent(DMXLocalInputInfoPtr dmxLocal, xEvent *e,
                "dmxEnqueueExtEvent: MotionNotify not allowed here\n");
         return;
     default:
+        if (e->u.u.type == ProximityIn || e->u.u.type == ProximityOut) break;
         dmxLogInput(dmxLocal->dmxInput,
                     "dmxEnqueueExtEvent: Unhandled %s event (%d)\n",
                     e->u.u.type >= LASTEvent ? "extension" : "non-extension",
@@ -156,10 +154,8 @@ static void dmxEnqueueExtEvent(DMXLocalInputInfoPtr dmxLocal, xEvent *e,
     
     xev->type          = type;
     xev->detail        = e->u.u.detail;
-    xev->time          = e->u.keyButtonPointer.time;
-    xev->root_x        = rootX;
-    xev->root_y        = rootY;
     xev->deviceid      = pDevice->id | MORE_EVENTS;
+    xev->time          = e->u.keyButtonPointer.time;
 
     xv->type           = DeviceValuator;
     xv->deviceid       = pDevice->id;
@@ -282,12 +278,10 @@ static void dmxExtMotion(DMXLocalInputInfoPtr dmxLocal,
     deviceValuator         *xv     = (deviceValuator *)xev+1;
     int                    thisX   = 0;
     int                    thisY   = 0;
-    int                    rootX, rootY;
     int                    i;
     int                    count;
 
     memset(xE, 0, sizeof(xE));
-    miPointerPosition(&rootX, &rootY);
 
     if (numAxes > DMX_MAX_AXES) numAxes = DMX_MAX_AXES;
 
@@ -323,8 +317,6 @@ static void dmxExtMotion(DMXLocalInputInfoPtr dmxLocal,
             xev->type          = DeviceMotionNotify;
             xev->detail        = 0;
             xev->deviceid      = pDevice->id | MORE_EVENTS;
-            xev->root_x        = rootX;
-            xev->root_y        = rootY;
             
             xv->type           = DeviceValuator;
             xv->deviceid       = pDevice->id;
@@ -344,8 +336,6 @@ static void dmxExtMotion(DMXLocalInputInfoPtr dmxLocal,
             xev->type          = DeviceMotionNotify;
             xev->detail        = 0;
             xev->deviceid      = pDevice->id | MORE_EVENTS;
-            xev->root_x        = rootX;
-            xev->root_y        = rootY;
             xev               += 2;
             
             xv->type           = DeviceValuator;
@@ -513,8 +503,10 @@ void dmxEnqueue(DevicePtr pDev, int type, int detail, KeySym keySym,
     case LeaveNotify:
     case KeymapNotify:
         return;
-        
     default:
+#ifdef XINPUT
+        if (type == ProximityIn || type == ProximityOut) break;
+#endif
 #if 1 || DMX_EVENTS_DEBUG       /* FIXME: remove 1 || */
         if (type >= LASTEvent) {
             dmxLogInput(dmxLocal->dmxInput,
