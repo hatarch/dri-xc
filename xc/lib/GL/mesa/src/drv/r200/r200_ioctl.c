@@ -52,7 +52,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 static void do_usleep( int nr, const char *caller )
 {
    if (0) fprintf(stderr, "usleep %d in %s\n", nr, caller );
-   usleep( nr );
+   if (1) usleep( nr );
 }
 
 static void r200WaitForIdle( r200ContextPtr rmesa );
@@ -651,9 +651,14 @@ void r200PageFlip( const __DRIdrawablePrivate *dPriv )
    R200_FIREVERTICES( rmesa );
    LOCK_HARDWARE( rmesa );
 
+   if (!rmesa->dri.drawable->numClipRects) {
+      UNLOCK_HARDWARE( rmesa );
+      usleep( 10000 );		/* throttle invisible client 10ms */
+      return;
+   }
+
    /* Need to do this for the perf box placement:
     */
-   if (rmesa->dri.drawable->numClipRects)
    {
       XF86DRIClipRectPtr box = rmesa->dri.drawable->pClipRects;
       XF86DRIClipRectPtr b = rmesa->sarea->boxes;
@@ -661,7 +666,7 @@ void r200PageFlip( const __DRIdrawablePrivate *dPriv )
       rmesa->sarea->nbox = 1;
    }
 
-   /* Throttle the frame rate -- only allow one pending swap buffers
+   /* Throttle the frame rate -- only allow a few pending swap buffers
     * request at a time.
     */
    r200WaitForFrameCompletion( rmesa );
@@ -835,8 +840,7 @@ static void r200Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	 depth_boxes[n].f[RADEON_CLEAR_Y1] = (float)b[n].y1;
 	 depth_boxes[n].f[RADEON_CLEAR_X2] = (float)b[n].x2;
 	 depth_boxes[n].f[RADEON_CLEAR_Y2] = (float)b[n].y2;
-	 depth_boxes[n].f[RADEON_CLEAR_DEPTH] = 
-	    (float)rmesa->state.depth.clear;
+	 depth_boxes[n].f[RADEON_CLEAR_DEPTH] = ctx->Depth.Clear;
       }
 
       ret = drmCommandWrite( rmesa->dri.fd, DRM_RADEON_CLEAR,
