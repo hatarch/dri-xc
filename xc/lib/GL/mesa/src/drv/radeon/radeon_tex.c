@@ -115,12 +115,12 @@ static void radeonTexEnv( GLcontext *ctx, GLenum target,
 }
 
 static void radeonTexImage1D( GLcontext *ctx, GLenum target, GLint level,
-			    GLint internalFormat,
-			    GLint width, GLint border,
-			    GLenum format, GLenum type, const GLvoid *pixels,
-			    const struct gl_pixelstore_attrib *packing,
-			    struct gl_texture_object *texObj,
-			    struct gl_texture_image *texImage )
+                              GLint internalFormat,
+                              GLint width, GLint border,
+                              GLenum format, GLenum type, const GLvoid *pixels,
+                              const struct gl_pixelstore_attrib *packing,
+                              struct gl_texture_object *texObj,
+                              struct gl_texture_image *texImage )
 {
    radeonTexObjPtr t = (radeonTexObjPtr) texObj->DriverData;
    if (t) {
@@ -131,16 +131,16 @@ static void radeonTexImage1D( GLcontext *ctx, GLenum target, GLint level,
 			   pixels, packing, texObj, texImage );
 }
 
-static void radeonTexSubImage1D( GLcontext *ctx, 
-			       GLenum target,
-			       GLint level,	
-			       GLint xoffset,
-			       GLsizei width,
-			       GLenum format, GLenum type,
-			       const GLvoid *pixels,
-			       const struct gl_pixelstore_attrib *packing,
-			       struct gl_texture_object *texObj,
-			       struct gl_texture_image *texImage )
+static void radeonTexSubImage1D( GLcontext *ctx,
+                                 GLenum target,
+                                 GLint level,
+                                 GLint xoffset,
+                                 GLsizei width,
+                                 GLenum format, GLenum type,
+                                 const GLvoid *pixels,
+                                 const struct gl_pixelstore_attrib *packing,
+                                 struct gl_texture_object *texObj,
+                                 struct gl_texture_image *texImage )
 {
    radeonTexObjPtr t = (radeonTexObjPtr) texObj->DriverData;
    if (t) {
@@ -152,12 +152,12 @@ static void radeonTexSubImage1D( GLcontext *ctx,
 }
 
 static void radeonTexImage2D( GLcontext *ctx, GLenum target, GLint level,
-			    GLint internalFormat,
-			    GLint width, GLint height, GLint border,
-			    GLenum format, GLenum type, const GLvoid *pixels,
-			    const struct gl_pixelstore_attrib *packing,
-			    struct gl_texture_object *texObj,
-			    struct gl_texture_image *texImage )
+                              GLint internalFormat,
+                              GLint width, GLint height, GLint border,
+                              GLenum format, GLenum type, const GLvoid *pixels,
+                              const struct gl_pixelstore_attrib *packing,
+                              struct gl_texture_object *texObj,
+                              struct gl_texture_image *texImage )
 {
    radeonTexObjPtr t = (radeonTexObjPtr) texObj->DriverData;
    if (t) {
@@ -168,16 +168,16 @@ static void radeonTexImage2D( GLcontext *ctx, GLenum target, GLint level,
 			   pixels, packing, texObj, texImage );
 }
 
-static void radeonTexSubImage2D( GLcontext *ctx, 
-			       GLenum target,
-			       GLint level,	
-			       GLint xoffset, GLint yoffset,
-			       GLsizei width, GLsizei height,
-			       GLenum format, GLenum type,
-			       const GLvoid *pixels,
-			       const struct gl_pixelstore_attrib *packing,
-			       struct gl_texture_object *texObj,
-			       struct gl_texture_image *texImage )
+static void radeonTexSubImage2D( GLcontext *ctx,
+                                 GLenum target,
+                                 GLint level,
+                                 GLint xoffset, GLint yoffset,
+                                 GLsizei width, GLsizei height,
+                                 GLenum format, GLenum type,
+                                 const GLvoid *pixels,
+                                 const struct gl_pixelstore_attrib *packing,
+                                 struct gl_texture_object *texObj,
+                                 struct gl_texture_image *texImage )
 {
    radeonTexObjPtr t = (radeonTexObjPtr) texObj->DriverData;
    if (t) {
@@ -186,7 +186,6 @@ static void radeonTexSubImage2D( GLcontext *ctx,
    _mesa_store_texsubimage2d(ctx, target, level, xoffset, yoffset, width, 
 			     height, format, type, pixels, packing, texObj,
 			     texImage);
-
 }
 
 
@@ -352,7 +351,7 @@ void radeonInitTextureFuncs( GLcontext *ctx )
    ctx->Driver.TexImage3D               = _mesa_store_teximage3d;
    ctx->Driver.TexSubImage1D		= radeonTexSubImage1D;
    ctx->Driver.TexSubImage2D		= radeonTexSubImage2D;
-   ctx->Driver.TexSubImage3D		= _mesa_store_teximage3d;
+   ctx->Driver.TexSubImage3D		= _mesa_store_texsubimage3d;
    ctx->Driver.CopyTexImage1D		= _mesa_copy_teximage1d;
    ctx->Driver.CopyTexImage2D		= _mesa_copy_teximage2d;
    ctx->Driver.CopyTexSubImage1D	= _mesa_copy_texsubimage1d;
