@@ -22,7 +22,7 @@
  * AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
  * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
-/* $XFree86: xc/extras/Mesa/src/vbrender.c,v 1.7 2000/09/24 13:50:22 alanh Exp $ */
+
 
 /*
  * Render points, lines, and polygons.  The only entry point to this
@@ -151,7 +151,7 @@ static void unfilled_polygon( GLcontext *ctx,
          j = vlist[i];
          if (edge_ptr[j] & 0x3) {
 	    edge_ptr[j] &= ~0x3;
-            (*ctx->Driver.PointsFunc)( ctx, j, j );
+            (*ctx->Driver.PointsFunc)( ctx, j, j+1 );
          }
       }
    }

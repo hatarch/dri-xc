@@ -336,8 +336,8 @@ static void TAG(fx_init_fastpath) (struct fx_fast_tab * tab)
     tab->project_vertices = TAG(fx_project_vertices);
     tab->project_clipped_vertices = TAG(fx_project_clipped_vertices);
 
-#if defined(USE_3DNOW_ASM)
-    if (gl_x86_cpu_features & GL_CPU_3Dnow) {
+#if 0 && defined(USE_3DNOW_ASM)
+    if (gl_x86_cpu_features & X86_FEATURE_3DNOW) {
         extern void TAG(fx_3dnow_project_vertices) (GLfloat * first,
                                                     GLfloat * last,
                                                     const GLfloat * mat,

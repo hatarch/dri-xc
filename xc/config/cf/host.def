@@ -15,10 +15,21 @@
 
 #ifdef i386Architecture
 #define MesaUse3DNow
+#if HasKatmaiSupport
+#  define MesaUseKatmai
+#endif
 #endif
 
-/* To do profiling turn on this plus one of the builtin drivers*/
-/* #define ProfileLibGlx YES */
+/* To do profiling of the dynamically loaded 'xyz_dri.so' object, turn
+ * this on.
+ * Use 'xc/lib/GL/makeprofile.sh' to make it work.
+ */
+/* #define GlxSoProf YES */
+
+#ifdef GlxSoProf
+#  undef DefaultCCOptions
+#  define DefaultCCOptions -ansi GccWarningOptions -pipe -g -p
+#endif
 
 /* Optionally turn these on for debugging */
 /* #define GlxBuiltInTdfx YES */
@@ -33,7 +44,6 @@
 /* Optionally turn this on to force the kernel modules to build */
 /* #define BuildXF86DRM YES */
 
-#define SharedLibFont NO
 #define XnestServer NO
 #define XVirtualFramebufferServer NO
 #define XprtServer NO
