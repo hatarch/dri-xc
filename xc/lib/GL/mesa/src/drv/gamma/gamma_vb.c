@@ -38,7 +38,6 @@
 #include "gamma_context.h"
 #include "gamma_vb.h"
 #include "gamma_tris.h"
-#include "gamma_state.h"
 
 
 #define GAMMA_TEX0_BIT       0x1	
@@ -80,14 +79,14 @@ static struct {
 #define DO_PTEX (IND & GAMMA_PTEX_BIT)
 			       
 #define VERTEX gammaVertex
-#define GET_VIEWPORT_MAT() GAMMA_CONTEXT(ctx)->hw_viewport
+#define GET_VIEWPORT_MAT() 0
 #define GET_TEXSOURCE(n)  n
 #define GET_VERTEX_FORMAT() 0
 #define GET_VERTEX_STORE() GAMMA_CONTEXT(ctx)->verts
 #define GET_VERTEX_STRIDE_SHIFT() 5 /* 8 dword stride */
 #define INVALIDATE_STORED_VERTICES()
 
-#define HAVE_HW_VIEWPORT    0	/* actually, it does, but I can't test it */
+#define HAVE_HW_VIEWPORT    1	/* actually, it does, but I can't test it */
 #define HAVE_HW_DIVIDE      0	/* probably this too */
 #define HAVE_RGBA_COLOR     0
 #define HAVE_TINY_VERTICES  0
@@ -97,11 +96,6 @@ static struct {
 #define HAVE_TEX2_VERTICES  0
 #define HAVE_TEX3_VERTICES  0
 #define HAVE_PTEX_VERTICES  0
-
-#define UNVIEWPORT_VARS  GLfloat h = GAMMA_CONTEXT(ctx)->driDrawable->h
-#define UNVIEWPORT_X(x)  x - SUBPIXEL_X
-#define UNVIEWPORT_Y(y)  - y + h + SUBPIXEL_Y
-#define UNVIEWPORT_Z(z)  z * (float)0xffff
 
 #define PTEX_FALLBACK()		/* never needed */
 
@@ -154,7 +148,7 @@ static void init_setup_tab( void )
 }
 
 
-
+#if 0
 void gammaPrintSetupFlags(char *msg, GLuint flags )
 {
    fprintf(stderr, "%s(%x): %s%s%s%s%s%s\n",
@@ -167,23 +161,24 @@ void gammaPrintSetupFlags(char *msg, GLuint flags )
 	   (flags & GAMMA_TEX0_BIT)     ? " tex-0," : "",
 	   (flags & GAMMA_TEX1_BIT)     ? " tex-1," : "");
 }
-
+#endif
 
 
 void gammaCheckTexSizes( GLcontext *ctx )
 {
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    gammaContextPtr gmesa = GAMMA_CONTEXT( ctx );
 
-   if (!setup_tab[gmesa->setupindex].check_tex_sizes(ctx)) {
+   if (!setup_tab[gmesa->SetupIndex].check_tex_sizes(ctx)) {
       /* Invalidate stored verts
        */
       gmesa->SetupNewInputs = ~0;
-      gmesa->setupindex |= GAMMA_PTEX_BIT;
+      gmesa->SetupIndex |= GAMMA_PTEX_BIT;
 
       if (!gmesa->Fallback && 
 	  !(ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED))) {
-	 ctx->Driver.RenderInterp = setup_tab[gmesa->setupindex].interp;
-	 ctx->Driver.RenderCopyPV = setup_tab[gmesa->setupindex].copy_pv;
+	 tnl->Driver.RenderInterp = setup_tab[gmesa->SetupIndex].interp;
+	 tnl->Driver.RenderCopyPV = setup_tab[gmesa->SetupIndex].copy_pv;
       }
    }
 }
@@ -204,7 +199,7 @@ void gammaBuildVertices( GLcontext *ctx,
       return;
 
    if (newinputs & VERT_CLIP) {
-      setup_tab[gmesa->setupindex].emit( ctx, start, count, v, stride );   
+      setup_tab[gmesa->SetupIndex].emit( ctx, start, count, v, stride );   
    } else {
       GLuint ind = 0;
 
@@ -214,10 +209,10 @@ void gammaBuildVertices( GLcontext *ctx,
       if (newinputs & VERT_TEX0) 
 	 ind |= GAMMA_TEX0_BIT;
 
-      if (gmesa->setupindex & GAMMA_PTEX_BIT)
+      if (gmesa->SetupIndex & GAMMA_PTEX_BIT)
 	 ind = ~0;
 
-      ind &= gmesa->setupindex;
+      ind &= gmesa->SetupIndex;
 
       if (ind) {
 	 setup_tab[ind].emit( ctx, start, count, v, stride );   
@@ -228,19 +223,20 @@ void gammaBuildVertices( GLcontext *ctx,
 void gammaChooseVertexState( GLcontext *ctx )
 {
    gammaContextPtr gmesa = GAMMA_CONTEXT( ctx );
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
    GLuint ind = GAMMA_XYZW_BIT|GAMMA_RGBA_BIT;
 
    if (ctx->Texture._ReallyEnabled) 
       ind |= GAMMA_TEX0_BIT;
 
-   gmesa->setupindex = ind;
+   gmesa->SetupIndex = ind;
 
    if (ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED)) {
-      ctx->Driver.RenderInterp = _swsetup_RenderInterp;
-      ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
+      tnl->Driver.RenderInterp = _swsetup_RenderInterp;
+      tnl->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
    } else {
-      ctx->Driver.RenderInterp = setup_tab[ind].interp;
-      ctx->Driver.RenderCopyPV = setup_tab[ind].copy_pv;
+      tnl->Driver.RenderInterp = setup_tab[ind].interp;
+      tnl->Driver.RenderCopyPV = setup_tab[ind].copy_pv;
    }
 }
 

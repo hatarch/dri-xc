@@ -90,6 +90,22 @@ static void
 gamma_fallback_tri( gammaContextPtr gmesa, 
 		    const gammaVertex *v0, 
 		    const gammaVertex *v1, 
+		    const gammaVertex *v2, 
+		    const gammaVertex *v3 )
+{
+   GLcontext *ctx = gmesa->glCtx;
+   SWvertex v[4];
+   gamma_translate_vertex( ctx, v0, &v[0] );
+   gamma_translate_vertex( ctx, v1, &v[1] );
+   gamma_translate_vertex( ctx, v2, &v[2] );
+   gamma_translate_vertex( ctx, v3, &v[3] );
+   _swrast_Triangle( ctx, &v[0], &v[1], &v[2], &v[3] );
+}
+
+static void 
+gamma_fallback_tri( gammaContextPtr gmesa, 
+		    const gammaVertex *v0, 
+		    const gammaVertex *v1, 
 		    const gammaVertex *v2 )
 {
    GLcontext *ctx = gmesa->glCtx;
@@ -99,7 +115,6 @@ gamma_fallback_tri( gammaContextPtr gmesa,
    gamma_translate_vertex( ctx, v2, &v[2] );
    _swrast_Triangle( ctx, &v[0], &v[1], &v[2] );
 }
-
 
 static void 
 gamma_fallback_line( gammaContextPtr gmesa,
@@ -129,10 +144,12 @@ gamma_fallback_point( gammaContextPtr gmesa,
  *                    Choose rasterization functions                   *
  ***********************************************************************/
 
+#if 0
 #define _GAMMA_NEW_RASTER_STATE (_NEW_TEXTURE | 
 				 _DD_NEW_TRI_STIPPLE |
 				 _NEW_FOG |
 				 _NEW_COLOR )
+#endif
 
 #define LINE_FALLBACK (0)
 #define TRI_FALLBACK (0)
@@ -143,8 +160,8 @@ void gammaDDChooseRasterState(GLcontext *ctx)
    GLuint flags = ctx->_TriangleCaps;
    GLuint ind = 0;
 
-   if ( ctx->Texture._ReallyEnabled & ENABLE_TEX0 ) {
-      ind |= GAMMA_TRI_TEX_BIT;
+   if ( ctx->Texture._ReallyEnabled ) {
+      ind |= GAMMA_RAST_TEX_BIT;
       gmesa->Begin |= B_TextureEnable;
    } else
       gmesa->Begin &= ~B_TextureEnable;
@@ -160,7 +177,7 @@ void gammaDDChooseRasterState(GLcontext *ctx)
       gmesa->Begin &= ~B_FogEnable;
 
    if (ctx->Color.BlendEnabled || ctx->Color.AlphaEnabled)
-      ind |= GAMMA_TRI_ALPHA_BIT;
+      ind |= GAMMA_RAST_ALPHA_BIT;
 
    gmesa->draw_line = gamma_line_tab[ind];
    gmesa->draw_tri = gamma_tri_tab[ind];
