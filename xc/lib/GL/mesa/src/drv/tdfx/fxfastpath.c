@@ -47,7 +47,9 @@
 #include "fxdrv.h"
 #include "fxtexman.h"
 #include "vertices.h"
+#ifdef __i386__
 #include "X86/common_x86asm.h"
+#endif
 
 
 #if 0 && defined(__i386__)
