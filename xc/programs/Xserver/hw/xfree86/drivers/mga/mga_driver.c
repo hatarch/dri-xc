@@ -2955,11 +2955,13 @@ MGAAdjustFrame(int scrnIndex, int x, int y, int flags)
 
 }
 
+#define C2STARTADD0 0x3C28
+
 void
 MGAAdjustFrameCrtc2(int scrnIndex, int x, int y, int flags)
 {
     ScrnInfoPtr pScrn;
-    int Base, tmp, count;
+    int Base;
     MGAFBLayout *pLayout;
     MGAPtr pMga;
 
@@ -2970,21 +2972,15 @@ MGAAdjustFrameCrtc2(int scrnIndex, int x, int y, int flags)
     if(pMga->ShowCache && y && pScrn->vtSema)
 	y += pScrn->virtualY - 1;
 
-    Base = (y * pLayout->displayWidth + x + pMga->YDstOrg) >>
-		(3 - pMga->BppShifts[(pLayout->bitsPerPixel >> 3) - 1]);
-
    /* 3-85 c2offset
     * 3-93 c2startadd0
     * 3-96 c2vcount
     */
-   /* I'm not sure how to adjust the frame correctly on crtc2 right now,
-    * however its something we have to be able to do so I'm taking my best
-    * guess at it.
-    */
-   /* c2startadd0 must be 64 byte aligned */
-   /* c2offset is the number of 8 quadwords in one line */
-   /* */
    
+   Base = (y * pLayout->displayWidth + x) * pLayout->bitsPerPixel >> 3;
+   Base += pMga->DstOrg;
+   Base &= 0x01ffffc0;
+   OUTREG(C2STARTADD0, Base);
 }
 
 /*
