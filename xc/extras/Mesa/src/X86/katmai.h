@@ -1,7 +1,8 @@
+/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
- * Version:  3.4
+ * Version:  3.5
  *
  * Copyright (C) 1999  Brian Paul   All Rights Reserved.
  *
@@ -30,6 +31,8 @@
 
 #ifndef __KATMAI_H__
 #define __KATMAI_H__
+
+#include "math/m_xform.h"
 
 void gl_init_katmai_transform_asm( void );
 void gl_init_katmai_vertex_asm( void );
