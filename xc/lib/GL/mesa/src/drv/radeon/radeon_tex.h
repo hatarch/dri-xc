@@ -49,7 +49,7 @@ extern void radeonDestroyTexObj( radeonContextPtr rmesa, radeonTexObjPtr t );
 extern void radeonPrintLocalLRU( radeonContextPtr rmesa, int heap );
 extern void radeonPrintGlobalLRU( radeonContextPtr rmesa, int heap );
 
-extern void radeonDDInitTextureFuncs( GLcontext *ctx );
+extern void radeonInitTextureFuncs( GLcontext *ctx );
 
 
 /* ================================================================

@@ -290,7 +290,7 @@ do {									\
 
 
 
-void radeonDDInitSpanFuncs( GLcontext *ctx )
+void radeonInitSpanFuncs( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 

@@ -11,8 +11,8 @@ static void TAG(pv)( GLcontext *ctx,
    GLfloat (*tc0)[4], (*tc1)[4];
    GLubyte (*col)[4], (*spec)[4];
    GLuint tc0_stride, tc1_stride, col_stride, spec_stride;
-   GLfloat (*clip)[4] = VB->ClipPtr->data; 
-   GLuint clip_stride = VB->ClipPtr->stride;
+   GLfloat (*clip)[4] = VB->ProjectedClipPtr->data; 
+   GLuint clip_stride = VB->ProjectedClipPtr->stride;
    radeonVertex *v = (radeonVertex *)dest;
    int i;
 

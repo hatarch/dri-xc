@@ -2008,7 +2008,7 @@ void radeonUpdateTextureState( GLcontext *ctx )
 #define SCALED_FLOAT_TO_BYTE( x, scale ) \
 		((((GLint)((256.0F / scale) * (x))) - 1) / 2)
 
-static void radeonDDTexEnv( GLcontext *ctx, GLenum target,
+static void radeonTexEnv( GLcontext *ctx, GLenum target,
 			    GLenum pname, const GLfloat *param )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
@@ -2072,7 +2072,7 @@ static void radeonDDTexEnv( GLcontext *ctx, GLenum target,
 }
 
 
-static GLboolean radeonDDTexImage1D( GLcontext *ctx, GLenum target, GLint level,
+static GLboolean radeonTexImage1D( GLcontext *ctx, GLenum target, GLint level,
 				     GLenum format, GLenum type, 
 				     const GLvoid *pixels,
 				     const struct gl_pixelstore_attrib *pack,
@@ -2092,7 +2092,7 @@ static GLboolean radeonDDTexImage1D( GLcontext *ctx, GLenum target, GLint level,
    return GL_TRUE;
 }
 
-static GLboolean radeonDDTexSubImage1D( GLcontext *ctx, 
+static GLboolean radeonTexSubImage1D( GLcontext *ctx, 
 					GLenum target,
 					GLint level,	
 					GLint xoffset,
@@ -2128,7 +2128,7 @@ static GLboolean radeonDDTexSubImage1D( GLcontext *ctx,
    return GL_FALSE;
 }
 
-static GLboolean radeonDDTexImage2D( GLcontext *ctx, GLenum target, GLint level,
+static GLboolean radeonTexImage2D( GLcontext *ctx, GLenum target, GLint level,
 				     GLenum format, GLenum type, 
 				     const GLvoid *pixels,
 				     const struct gl_pixelstore_attrib *pack,
@@ -2149,7 +2149,7 @@ static GLboolean radeonDDTexImage2D( GLcontext *ctx, GLenum target, GLint level,
    return GL_TRUE;
 }
 
-static GLboolean radeonDDTexSubImage2D( GLcontext *ctx, 
+static GLboolean radeonTexSubImage2D( GLcontext *ctx, 
 					GLenum target,
 					GLint level,	
 					GLint xoffset, GLint yoffset,
@@ -2190,7 +2190,7 @@ static GLboolean radeonDDTexSubImage2D( GLcontext *ctx,
    return GL_FALSE;
 }
 
-static void radeonDDTexParameter( GLcontext *ctx, GLenum target,
+static void radeonTexParameter( GLcontext *ctx, GLenum target,
 				  struct gl_texture_object *tObj,
 				  GLenum pname, const GLfloat *params )
 {
@@ -2238,7 +2238,7 @@ static void radeonDDTexParameter( GLcontext *ctx, GLenum target,
    rmesa->new_state |= RADEON_NEW_TEXTURE;
 }
 
-static void radeonDDBindTexture( GLcontext *ctx, GLenum target,
+static void radeonBindTexture( GLcontext *ctx, GLenum target,
 				 struct gl_texture_object *tObj )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
@@ -2259,7 +2259,7 @@ static void radeonDDBindTexture( GLcontext *ctx, GLenum target,
    rmesa->new_state |= RADEON_NEW_TEXTURE;
 }
 
-static void radeonDDDeleteTexture( GLcontext *ctx,
+static void radeonDeleteTexture( GLcontext *ctx,
 				 struct gl_texture_object *tObj )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
@@ -2278,7 +2278,7 @@ static void radeonDDDeleteTexture( GLcontext *ctx,
    }
 }
 
-static GLboolean radeonDDIsTextureResident( GLcontext *ctx,
+static GLboolean radeonIsTextureResident( GLcontext *ctx,
 					    struct gl_texture_object *tObj )
 {
    radeonTexObjPtr t = (radeonTexObjPtr)tObj->DriverData;
@@ -2288,18 +2288,18 @@ static GLboolean radeonDDIsTextureResident( GLcontext *ctx,
 
 
 
-void radeonDDInitTextureFuncs( GLcontext *ctx )
+void radeonInitTextureFuncs( GLcontext *ctx )
 {
-   ctx->Driver.TexEnv			= radeonDDTexEnv;
-   ctx->Driver.TexImage1D		= radeonDDTexImage1D;
-   ctx->Driver.TexImage2D		= radeonDDTexImage2D;
-   ctx->Driver.TexSubImage1D		= radeonDDTexSubImage1D;
-   ctx->Driver.TexSubImage2D		= radeonDDTexSubImage2D;
-   ctx->Driver.TexParameter		= radeonDDTexParameter;
-   ctx->Driver.BindTexture		= radeonDDBindTexture;
-   ctx->Driver.DeleteTexture		= radeonDDDeleteTexture;
+   ctx->Driver.TexEnv			= radeonTexEnv;
+   ctx->Driver.TexImage1D		= radeonTexImage1D;
+   ctx->Driver.TexImage2D		= radeonTexImage2D;
+   ctx->Driver.TexSubImage1D		= radeonTexSubImage1D;
+   ctx->Driver.TexSubImage2D		= radeonTexSubImage2D;
+   ctx->Driver.TexParameter		= radeonTexParameter;
+   ctx->Driver.BindTexture		= radeonBindTexture;
+   ctx->Driver.DeleteTexture		= radeonDeleteTexture;
    ctx->Driver.UpdateTexturePalette	= NULL;
    ctx->Driver.ActiveTexture		= NULL;
-   ctx->Driver.IsTextureResident	= radeonDDIsTextureResident;
+   ctx->Driver.IsTextureResident	= radeonIsTextureResident;
    ctx->Driver.PrioritizeTexture	= NULL;
 }

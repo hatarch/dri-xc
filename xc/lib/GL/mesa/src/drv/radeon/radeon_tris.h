@@ -43,8 +43,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon_ioctl.h"
 #include "radeon_vb.h"
 
-extern void radeonDDChooseRenderState( GLcontext *ctx );
-extern void radeonDDTriangleFuncsInit( void );
+extern void radeonChooseRenderState( GLcontext *ctx );
+extern void radeonTriangleFuncsInit( void );
 
 #define RADEON_OFFSET_BIT	0x01
 #define RADEON_TWOSIDE_BIT	0x02
@@ -60,6 +60,32 @@ extern void radeonDDTriangleFuncsInit( void );
 			          _DD_NEW_TRI_STIPPLE |		\
 			          _NEW_POLYGONSTIPPLE)
 
+static void 
+radeon_print_vertex( GLcontext *ctx, const radeonVertex *v )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
+
+   if (rmesa->vertsize == 4) {
+      fprintf(stderr, "x %f y %f z %f\n", v->v.x, v->v.y, v->v.z);
+      fprintf(stderr, "r %d g %d b %d a %d\n", 
+	      v->tv.color.red,
+	      v->tv.color.green,
+	      v->tv.color.blue,
+	      v->tv.color.alpha);
+   } 
+   else {
+      fprintf(stderr, "x %f y %f z %f oow %f\n", 
+	      v->v.x, v->v.y, v->v.z, v->v.rhw);
+      fprintf(stderr, "r %d g %d b %d a %d\n", 
+	      v->v.color.red,
+	      v->v.color.green,
+	      v->v.color.blue,
+	      v->v.color.alpha);
+   }
+   
+   fprintf(stderr, "\n");
+}
+
 static __inline void radeon_draw_triangle( radeonContextPtr rmesa,
 					   radeonVertexPtr v0,
 					   radeonVertexPtr v1,
@@ -68,6 +94,11 @@ static __inline void radeon_draw_triangle( radeonContextPtr rmesa,
    GLuint vertsize = rmesa->vertsize;
    CARD32 *vb = radeonAllocVerticesInline( rmesa, 3 );
    GLuint j;
+
+/*     radeon_print_vertex( rmesa->glCtx, v0 ); */
+/*     radeon_print_vertex( rmesa->glCtx, v1 ); */
+/*     radeon_print_vertex( rmesa->glCtx, v2 ); */
+
 
 #if defined (USE_X86_ASM)
    /* GH: We can safely assume the vertex stride is some number of

@@ -42,7 +42,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "macros.h"
 
 #define RADEON_TIMEOUT             2048
-#define USE_IN_MEMORY_SCRATCH_REGS 1
+#define USE_IN_MEMORY_SCRATCH_REGS 0
 
 
 /* =============================================================
@@ -425,7 +425,7 @@ void radeonPageFlip( radeonContextPtr rmesa )
  */
 #define RADEON_MAX_CLEARS	256
 
-static GLbitfield radeonDDClear( GLcontext *ctx, GLbitfield mask,
+static GLbitfield radeonClear( GLcontext *ctx, GLbitfield mask,
 				 GLboolean all,
 				 GLint cx, GLint cy, GLint cw, GLint ch )
 {
@@ -453,7 +453,7 @@ static GLbitfield radeonDDClear( GLcontext *ctx, GLbitfield mask,
     * FIXME: Just update the masks?
     */
    if ( rmesa->new_state )
-      radeonDDUpdateHWState( ctx );
+      radeonUpdateHWState( ctx );
 
    if ( mask & DD_FRONT_LEFT_BIT ) {
       flags |= DRM_RADEON_FRONT;
@@ -597,7 +597,7 @@ void radeonWaitForIdleLocked( radeonContextPtr rmesa )
 }
 
 
-void radeonDDInitIoctlFuncs( GLcontext *ctx )
+void radeonInitIoctlFuncs( GLcontext *ctx )
 {
-    ctx->Driver.Clear = radeonDDClear;
+    ctx->Driver.Clear = radeonClear;
 }

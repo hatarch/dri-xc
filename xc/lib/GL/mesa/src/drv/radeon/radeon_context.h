@@ -69,8 +69,9 @@ typedef struct radeon_context *radeonContextPtr;
 #define RADEON_NEW_MASKS		0x0020
 #define RADEON_NEW_WINDOW		0x0040
 #define RADEON_NEW_TEXTURE		0x0080
-#define RADEON_NEW_CONTEXT		0x0100
-#define RADEON_NEW_ALL			0x01ff
+#define RADEON_NEW_LINE 		0x0100
+#define RADEON_NEW_CONTEXT		0x0200
+#define RADEON_NEW_ALL			~0
 
 /* Flags for software fallback cases */
 #define RADEON_FALLBACK_TEXTURE		0x0001
@@ -195,6 +196,7 @@ struct radeon_context {
    drmBufPtr vert_buf;
    GLuint vert_prim;
    GLuint num_verts;
+   GLmatrix ViewportMatrix;
    GLenum reduced_primitive;
 
 

@@ -313,8 +313,8 @@ static void build_tiny_pverts( GLcontext *ctx, GLuint start, GLuint end,
    struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
    GLubyte (*col)[4] = VB->ColorPtr[0]->data;
    GLuint col_stride = VB->ColorPtr[0]->stride;
-   GLfloat (*clip)[4] = VB->ClipPtr->data; 
-   GLuint clip_stride = VB->ClipPtr->stride;
+   GLfloat (*clip)[4] = VB->ProjectedClipPtr->data; 
+   GLuint clip_stride = VB->ProjectedClipPtr->stride;
    GLfloat *v = (GLfloat *)dest;
    int i;
 
@@ -433,7 +433,7 @@ void radeon_emit_contiguous_verts( GLcontext *ctx,
 				   
 
 
-void radeonDDInitVB( GLcontext *ctx )
+void radeonInitVB( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    GLuint size = TNL_CONTEXT(ctx)->vb.Size;
@@ -450,7 +450,7 @@ void radeonDDInitVB( GLcontext *ctx )
 }
 
 
-void radeonDDFreeVB( GLcontext *ctx )
+void radeonFreeVB( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    if (rmesa->verts) {

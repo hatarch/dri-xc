@@ -184,7 +184,7 @@ static void radeonUpdateAlphaMode( GLcontext *ctx )
    }
 }
 
-static void radeonDDAlphaFunc( GLcontext *ctx, GLenum func, GLclampf ref )
+static void radeonAlphaFunc( GLcontext *ctx, GLenum func, GLclampf ref )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
@@ -192,7 +192,7 @@ static void radeonDDAlphaFunc( GLcontext *ctx, GLenum func, GLclampf ref )
    rmesa->new_state |= RADEON_NEW_ALPHA;
 }
 
-static void radeonDDBlendEquation( GLcontext *ctx, GLenum mode )
+static void radeonBlendEquation( GLcontext *ctx, GLenum mode )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
@@ -200,7 +200,7 @@ static void radeonDDBlendEquation( GLcontext *ctx, GLenum mode )
    rmesa->new_state |= RADEON_NEW_ALPHA;
 }
 
-static void radeonDDBlendFunc( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
+static void radeonBlendFunc( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
@@ -208,7 +208,7 @@ static void radeonDDBlendFunc( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
    rmesa->new_state |= RADEON_NEW_ALPHA;
 }
 
-static void radeonDDBlendFuncSeparate( GLcontext *ctx,
+static void radeonBlendFuncSeparate( GLcontext *ctx,
 				       GLenum sfactorRGB, GLenum dfactorRGB,
 				       GLenum sfactorA, GLenum dfactorA )
 {
@@ -280,7 +280,7 @@ static void radeonUpdateZMode( GLcontext *ctx )
    }
 }
 
-static void radeonDDDepthFunc( GLcontext *ctx, GLenum func )
+static void radeonDepthFunc( GLcontext *ctx, GLenum func )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
@@ -288,7 +288,7 @@ static void radeonDDDepthFunc( GLcontext *ctx, GLenum func )
    rmesa->new_state |= RADEON_NEW_DEPTH;
 }
 
-static void radeonDDDepthMask( GLcontext *ctx, GLboolean flag )
+static void radeonDepthMask( GLcontext *ctx, GLboolean flag )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
@@ -296,7 +296,7 @@ static void radeonDDDepthMask( GLcontext *ctx, GLboolean flag )
    rmesa->new_state |= RADEON_NEW_DEPTH;
 }
 
-static void radeonDDClearDepth( GLcontext *ctx, GLclampd d )
+static void radeonClearDepth( GLcontext *ctx, GLclampd d )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
@@ -341,7 +341,7 @@ static void radeonUpdateFogAttrib( GLcontext *ctx )
    }
 }
 
-static void radeonDDFogfv( GLcontext *ctx, GLenum pname, const GLfloat *param )
+static void radeonFogfv( GLcontext *ctx, GLenum pname, const GLfloat *param )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
@@ -389,7 +389,7 @@ static void radeonUpdateClipping( GLcontext *ctx )
    }
 }
 
-static void radeonDDScissor( GLcontext *ctx,
+static void radeonScissor( GLcontext *ctx,
 			     GLint x, GLint y, GLsizei w, GLsizei h )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
@@ -441,7 +441,7 @@ static void radeonUpdateCull( GLcontext *ctx )
    }
 }
 
-static void radeonDDCullFace( GLcontext *ctx, GLenum mode )
+static void radeonCullFace( GLcontext *ctx, GLenum mode )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
@@ -449,12 +449,29 @@ static void radeonDDCullFace( GLcontext *ctx, GLenum mode )
    rmesa->new_state |= RADEON_NEW_CULL;
 }
 
-static void radeonDDFrontFace( GLcontext *ctx, GLenum mode )
+static void radeonFrontFace( GLcontext *ctx, GLenum mode )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
    FLUSH_BATCH( rmesa );
    rmesa->new_state |= RADEON_NEW_CULL;
+}
+
+
+/* =============================================================
+ * Line state
+ */
+static void radeonLineWidth( GLcontext *ctx, GLfloat widthf )
+{
+}
+
+static void radeonLineStipple( GLcontext *ctx, GLint factor, GLushort pattern )
+{
+}
+
+static void radeonResetLineStipple( GLcontext *ctx )
+{
+   _swrast_ResetLineStipple( ctx );
 }
 
 
@@ -478,7 +495,7 @@ static void radeonUpdateMasks( GLcontext *ctx )
    }
 }
 
-static void radeonDDColorMask( GLcontext *ctx,
+static void radeonColorMask( GLcontext *ctx,
 			       GLboolean r, GLboolean g,
 			       GLboolean b, GLboolean a )
 {
@@ -497,7 +514,7 @@ static void radeonDDColorMask( GLcontext *ctx,
  * sense to break them out of the core texture state update routines.
  */
 
-static void radeonDDLightModelfv( GLcontext *ctx, GLenum pname,
+static void radeonLightModelfv( GLcontext *ctx, GLenum pname,
 				  const GLfloat *param )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
@@ -520,7 +537,7 @@ static void radeonDDLightModelfv( GLcontext *ctx, GLenum pname,
    }
 }
 
-static void radeonDDShadeModel( GLcontext *ctx, GLenum mode )
+static void radeonShadeModel( GLcontext *ctx, GLenum mode )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    CARD32 s = rmesa->setup.se_cntl;
@@ -561,16 +578,20 @@ static void radeonDDShadeModel( GLcontext *ctx, GLenum mode )
  * Window position and viewport transformation
  */
 
+
+
 void radeonUpdateWindow( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    __DRIdrawablePrivate *dPriv = rmesa->driDrawable;
+   GLfloat xoffset = (GLfloat)dPriv->x;
+   GLfloat yoffset = (GLfloat)dPriv->y + dPriv->h;
    const GLfloat *v = ctx->Viewport._WindowMap.m;
 
    GLfloat sx = v[MAT_SX];
-   GLfloat tx = v[MAT_TX] + dPriv->x;
-   GLfloat sy = v[MAT_SY];
-   GLfloat ty = v[MAT_TY] + dPriv->y + dPriv->h;
+   GLfloat tx = v[MAT_TX] + xoffset;
+   GLfloat sy = - v[MAT_SY];
+   GLfloat ty = (- v[MAT_TY]) + yoffset;
    GLfloat sz = v[MAT_SZ] * rmesa->depth_scale;
    GLfloat tz = v[MAT_TZ] * rmesa->depth_scale;
 
@@ -580,7 +601,6 @@ void radeonUpdateWindow( GLcontext *ctx )
    rmesa->setup.se_vport_yoffset = *(GLuint *)&ty;
    rmesa->setup.se_vport_zscale  = *(GLuint *)&sz;
    rmesa->setup.se_vport_zoffset = *(GLuint *)&tz;
-   rmesa->dirty |= RADEON_UPLOAD_VIEWPORT;
 
 #if 0
    {
@@ -604,25 +624,27 @@ void radeonUpdateWindow( GLcontext *ctx )
       }
    }
 #endif
+
+   rmesa->dirty |= RADEON_UPLOAD_VIEWPORT;
 }
 
 
-static void radeonDDViewport( GLcontext *ctx, GLint x, GLint y, 
+static void radeonViewport( GLcontext *ctx, GLint x, GLint y, 
 			      GLsizei width, GLsizei height )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    FLUSH_BATCH( rmesa );
    rmesa->new_state |= RADEON_NEW_WINDOW;
-   rmesa->dirty |= RADEON_UPLOAD_SETUP;
+   rmesa->dirty |= RADEON_UPLOAD_VIEWPORT;
 }
 
-static void radeonDDDepthRange( GLcontext *ctx, GLclampd nearval,
+static void radeonDepthRange( GLcontext *ctx, GLclampd nearval,
 				GLclampd farval )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    FLUSH_BATCH( rmesa );
    rmesa->new_state |= RADEON_NEW_WINDOW;
-   rmesa->dirty |= RADEON_UPLOAD_SETUP;
+   rmesa->dirty |= RADEON_UPLOAD_VIEWPORT;
 }
 
 
@@ -630,7 +652,7 @@ static void radeonDDDepthRange( GLcontext *ctx, GLclampd nearval,
  * Miscellaneous
  */
 
-static void radeonDDClearColor( GLcontext *ctx,
+static void radeonClearColor( GLcontext *ctx,
 				GLubyte r, GLubyte g, GLubyte b, GLubyte a )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
@@ -640,7 +662,7 @@ static void radeonDDClearColor( GLcontext *ctx,
 }
 
 
-static void radeonDDRenderMode( GLcontext *ctx, GLenum mode )
+static void radeonRenderMode( GLcontext *ctx, GLenum mode )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
@@ -652,7 +674,7 @@ static void radeonDDRenderMode( GLcontext *ctx, GLenum mode )
 }
 
 
-static void radeonDDLogicOpCode( GLcontext *ctx, GLenum opcode )
+static void radeonLogicOpCode( GLcontext *ctx, GLenum opcode )
 {
    if ( ctx->Color.ColorLogicOpEnabled ) {
       radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
@@ -669,7 +691,7 @@ static void radeonDDLogicOpCode( GLcontext *ctx, GLenum opcode )
    }
 }
 
-static GLboolean radeonDDSetDrawBuffer( GLcontext *ctx, GLenum mode )
+static GLboolean radeonSetDrawBuffer( GLcontext *ctx, GLenum mode )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    int found = GL_TRUE;
@@ -705,7 +727,7 @@ static GLboolean radeonDDSetDrawBuffer( GLcontext *ctx, GLenum mode )
    return found;
 }
 
-static void radeonDDSetReadBuffer( GLcontext *ctx,
+static void radeonSetReadBuffer( GLcontext *ctx,
 				   GLframebuffer *colorBuffer,
 				   GLenum mode )
 {
@@ -733,7 +755,7 @@ static void radeonDDSetReadBuffer( GLcontext *ctx,
  * Polygon stipple
  */
 
-static void radeonDDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
+static void radeonPolygonStipple( GLcontext *ctx, const GLubyte *mask )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    GLuint *stipple = (GLuint *)mask;
@@ -763,7 +785,7 @@ static void radeonDDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
  * State enable/disable
  */
 
-static void radeonDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
+static void radeonEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
@@ -820,6 +842,12 @@ static void radeonDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       rmesa->new_state |= RADEON_NEW_FOG;
       break;
 
+   case GL_LINE_STIPPLE:
+      FLUSH_BATCH( rmesa );
+      rmesa->new_state |= RADEON_NEW_LINE;
+      break;
+
+
    case GL_INDEX_LOGIC_OP:
    case GL_COLOR_LOGIC_OP:
       FLUSH_BATCH( rmesa );
@@ -866,7 +894,7 @@ static void radeonDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
  * State initialization, management
  */
 
-static void radeonDDPrintDirty( const char *msg, GLuint state )
+static void radeonPrintDirty( const char *msg, GLuint state )
 {
    fprintf( stderr,
 	    "%s: (0x%x) %s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s\n",
@@ -910,7 +938,7 @@ void radeonEmitHwStateLocked( radeonContextPtr rmesa )
    radeonTexObjPtr t1 = rmesa->CurrentTexObj[1];
 
    if ( RADEON_DEBUG & DEBUG_VERBOSE_MSG ) {
-      radeonDDPrintDirty( "radeonEmitHwStateLocked", rmesa->dirty );
+      radeonPrintDirty( "radeonEmitHwStateLocked", rmesa->dirty );
    }
 
    if ( (rmesa->dirty & RADEON_UPLOAD_TEX0IMAGES) && t0 ) {
@@ -981,7 +1009,7 @@ void radeonEmitHwStateLocked( radeonContextPtr rmesa )
    rmesa->dirty &= RADEON_UPLOAD_CLIPRECTS;
 }
 
-static void radeonDDPrintState( const char *msg, GLuint flags )
+static void radeonPrintState( const char *msg, GLuint flags )
 {
    fprintf( stderr,
 	    "%s: (0x%x) %s%s%s%s%s%s%s%s%s\n",
@@ -998,7 +1026,7 @@ static void radeonDDPrintState( const char *msg, GLuint flags )
 	    (flags & RADEON_NEW_WINDOW)		? "window, " : "" );
 }
 
-void radeonDDUpdateHWState( GLcontext *ctx )
+void radeonUpdateHWState( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    int new_state = rmesa->new_state;
@@ -1009,7 +1037,7 @@ void radeonDDUpdateHWState( GLcontext *ctx )
       rmesa->new_state = 0;
 
       if ( RADEON_DEBUG & DEBUG_VERBOSE_MSG )
-	 radeonDDPrintState( "radeonUpdateHwState", new_state );
+	 radeonPrintState( "radeonUpdateHwState", new_state );
 
       /* Update the various parts of the context's state.
        */
@@ -1063,7 +1091,7 @@ static GLenum reduced_prim[GL_POLYGON+1] = {
  * necessary to turn off hardware culling when rendering these
  * primitives.
  */
-void radeonDDRasterPrimitiveChange( GLcontext *ctx, GLenum prim )
+void radeonRasterPrimitiveChange( GLcontext *ctx, GLenum prim )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    GLenum rprim = reduced_prim[prim];
@@ -1105,7 +1133,7 @@ void radeonDDRasterPrimitiveChange( GLcontext *ctx, GLenum prim )
 
 
 
-void radeonDDUpdateState( GLcontext *ctx, GLuint new_state )
+void radeonUpdateState( GLcontext *ctx, GLuint new_state )
 {
    _swrast_InvalidateState( ctx, new_state );
    _swsetup_InvalidateState( ctx, new_state );
@@ -1123,20 +1151,20 @@ void radeonDDUpdateState( GLcontext *ctx, GLuint new_state )
        * KW: Well there are FALLBACK flags in radeon_tex.c...  
        */
       if (new_state & _NEW_TEXTURE)
-	 radeonDDUpdateHWState( ctx );
+	 radeonUpdateHWState( ctx );
 
       if (new_state & _RADEON_NEW_VERTEX_STATE)
 	 ctx->Driver.BuildProjectedVertices = radeonValidateBuildProjVerts;
       
       if (new_state & _RADEON_NEW_RENDER_STATE)
-	 radeonDDChooseRenderState( ctx );
+	 radeonChooseRenderState( ctx );
    }
 }
 
 
 /* Initialize the context's hardware state.
  */
-void radeonDDInitState( radeonContextPtr rmesa )
+void radeonInitState( radeonContextPtr rmesa )
 {
    GLuint color_fmt, depth_fmt;
 
@@ -1247,12 +1275,9 @@ void radeonDDInitState( radeonContextPtr rmesa )
 			   RADEON_ROUND_MODE_TRUNC |
 			   RADEON_ROUND_PREC_8TH_PIX);
 
-   rmesa->setup.se_coord_fmt = (
-/*        RADEON_VTX_XY_PRE_MULT_1_OVER_W0 | */
-/*        RADEON_VTX_Z_PRE_MULT_1_OVER_W0 | */
-/*        RADEON_VTX_W0_NORMALIZE |  */
-      RADEON_VTX_W0_IS_NOT_1_OVER_W0 |
-      RADEON_TEX1_W_ROUTING_USE_Q1);
+   rmesa->setup.se_coord_fmt = (RADEON_VTX_XY_PRE_MULT_1_OVER_W0 |
+				RADEON_VTX_Z_PRE_MULT_1_OVER_W0 |
+				RADEON_TEX1_W_ROUTING_USE_Q1);
 
    rmesa->setup.re_line_pattern = ((0x0000 & RADEON_LINE_PATTERN_MASK) |
 				   (0 << RADEON_LINE_REPEAT_COUNT_SHIFT) |
@@ -1337,48 +1362,51 @@ void radeonDDInitState( radeonContextPtr rmesa )
 
 /* Initialize the driver's state functions.
  */
-void radeonDDInitStateFuncs( GLcontext *ctx )
+void radeonInitStateFuncs( GLcontext *ctx )
 {
-   ctx->Driver.UpdateState		= radeonDDUpdateState;
+   ctx->Driver.UpdateState		= radeonUpdateState;
 
    ctx->Driver.ClearIndex		= NULL;
-   ctx->Driver.ClearColor		= radeonDDClearColor;
-   ctx->Driver.SetDrawBuffer		= radeonDDSetDrawBuffer;
-   ctx->Driver.SetReadBuffer		= radeonDDSetReadBuffer;
+   ctx->Driver.ClearColor		= radeonClearColor;
+   ctx->Driver.SetDrawBuffer		= radeonSetDrawBuffer;
+   ctx->Driver.SetReadBuffer		= radeonSetReadBuffer;
 
    ctx->Driver.IndexMask		= NULL;
-   ctx->Driver.ColorMask		= radeonDDColorMask;
+   ctx->Driver.ColorMask		= radeonColorMask;
 
-   ctx->Driver.RenderStart		= radeonDDUpdateHWState;
-   ctx->Driver.RenderPrimitive	        = radeonDDRasterPrimitiveChange;
+   ctx->Driver.RenderStart		= radeonUpdateHWState;
+   ctx->Driver.RenderPrimitive	        = radeonRasterPrimitiveChange;
    ctx->Driver.RenderFinish		= _swrast_flush;
    ctx->Driver.BuildProjectedVertices	= radeonValidateBuildProjVerts;
    ctx->Driver.MultipassFunc		= NULL;
 
-   ctx->Driver.AlphaFunc		= radeonDDAlphaFunc;
-   ctx->Driver.BlendEquation		= radeonDDBlendEquation;
-   ctx->Driver.BlendFunc		= radeonDDBlendFunc;
-   ctx->Driver.BlendFuncSeparate	= radeonDDBlendFuncSeparate;
-   ctx->Driver.ClearDepth		= radeonDDClearDepth;
-   ctx->Driver.CullFace			= radeonDDCullFace;
-   ctx->Driver.FrontFace		= radeonDDFrontFace;
-   ctx->Driver.DepthFunc		= radeonDDDepthFunc;
-   ctx->Driver.DepthMask		= radeonDDDepthMask;
-   ctx->Driver.DepthRange		= radeonDDDepthRange;
-   ctx->Driver.Enable			= radeonDDEnable;
-   ctx->Driver.Fogfv			= radeonDDFogfv;
+   ctx->Driver.AlphaFunc		= radeonAlphaFunc;
+   ctx->Driver.BlendEquation		= radeonBlendEquation;
+   ctx->Driver.BlendFunc		= radeonBlendFunc;
+   ctx->Driver.BlendFuncSeparate	= radeonBlendFuncSeparate;
+   ctx->Driver.ClearDepth		= radeonClearDepth;
+   ctx->Driver.CullFace			= radeonCullFace;
+   ctx->Driver.FrontFace		= radeonFrontFace;
+   ctx->Driver.DepthFunc		= radeonDepthFunc;
+   ctx->Driver.DepthMask		= radeonDepthMask;
+   ctx->Driver.DepthRange		= radeonDepthRange;
+   ctx->Driver.Enable			= radeonEnable;
+   ctx->Driver.Fogfv			= radeonFogfv;
    ctx->Driver.Hint			= NULL;
    ctx->Driver.Lightfv			= NULL;
-   ctx->Driver.LightModelfv		= radeonDDLightModelfv;
-   ctx->Driver.LogicOpcode		= radeonDDLogicOpCode;
+   ctx->Driver.LightModelfv		= radeonLightModelfv;
+   ctx->Driver.LineWidth                = radeonLineWidth;
+   ctx->Driver.LineStipple              = radeonLineStipple;
+   ctx->Driver.ResetLineStipple         = radeonResetLineStipple;
+   ctx->Driver.LogicOpcode		= radeonLogicOpCode;
    ctx->Driver.PolygonMode		= NULL;
-   ctx->Driver.PolygonStipple		= radeonDDPolygonStipple;
-   ctx->Driver.RenderMode		= radeonDDRenderMode;
-   ctx->Driver.Scissor			= radeonDDScissor;
-   ctx->Driver.ShadeModel		= radeonDDShadeModel;
+   ctx->Driver.PolygonStipple		= radeonPolygonStipple;
+   ctx->Driver.RenderMode		= radeonRenderMode;
+   ctx->Driver.Scissor			= radeonScissor;
+   ctx->Driver.ShadeModel		= radeonShadeModel;
    ctx->Driver.ClearStencil		= NULL;
    ctx->Driver.StencilFunc		= NULL;
    ctx->Driver.StencilMask		= NULL;
    ctx->Driver.StencilOp		= NULL;
-   ctx->Driver.Viewport			= radeonDDViewport;
+   ctx->Driver.Viewport			= radeonViewport;
 }

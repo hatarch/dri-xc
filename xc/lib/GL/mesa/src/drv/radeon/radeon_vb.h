@@ -100,8 +100,8 @@ extern void radeonValidateBuildProjVerts(GLcontext *ctx,
 
 extern void radeonPrintSetupFlags(char *msg, GLuint flags );
 
-extern void radeonDDInitVB( GLcontext *ctx );
-extern void radeonDDFreeVB( GLcontext *ctx );
+extern void radeonInitVB( GLcontext *ctx );
+extern void radeonFreeVB( GLcontext *ctx );
 
 extern void radeon_emit_contiguous_verts( GLcontext *ctx,
 					  GLuint start,

@@ -63,6 +63,8 @@ do {						\
    tmp[2] = from[2];				\
 }
 
+
+
 static struct {
    points_func	        points;
    line_func		line;
@@ -137,7 +139,7 @@ static struct {
 #include "radeon_tritmp.h"
 
 
-void radeonDDTriangleFuncsInit( void )
+void radeonTriangleFuncsInit( void )
 {
    init();
    init_offset();
@@ -283,7 +285,7 @@ radeon_fallback_point( radeonContextPtr rmesa,
    radeon_draw_triangle( rmesa, VERT(v0), VERT(v1), VERT(v3) );	\
    radeon_draw_triangle( rmesa, VERT(v1), VERT(v2), VERT(v3) )
 
-#define INIT(x) radeonDDRenderPrimitive( ctx, x )
+#define INIT(x) radeonRasterPrimitiveChange( ctx, x )
 
 #define LOCAL_VARS						\
     radeonContextPtr rmesa = RADEON_CONTEXT(ctx);			\
@@ -324,7 +326,7 @@ radeon_fallback_point( radeonContextPtr rmesa,
 #define ANY_RASTER_FLAGS (DD_TRI_LIGHT_TWOSIDE|DD_TRI_OFFSET|DD_TRI_UNFILLED)
 
 
-void radeonDDChooseRenderState(GLcontext *ctx)
+void radeonChooseRenderState(GLcontext *ctx)
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    GLuint flags = ctx->_TriangleCaps;

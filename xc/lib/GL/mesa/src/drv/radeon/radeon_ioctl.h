@@ -109,7 +109,7 @@ extern void radeonPageFlip( radeonContextPtr rmesa );
 extern void radeonWaitForIdleLocked( radeonContextPtr rmesa );
 
 
-extern void radeonDDInitIoctlFuncs( GLcontext *ctx );
+extern void radeonInitIoctlFuncs( GLcontext *ctx );
 
 
 /* ================================================================

@@ -41,7 +41,15 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon_state.h"
 #include "radeon_span.h"
 #include "radeon_tex.h"
+#include "radeon_tris.h"
 #include "radeon_vb.h"
+
+#include "swrast/swrast.h"
+#include "swrast_setup/swrast_setup.h"
+#include "array_cache/acache.h"
+
+#include "tnl/tnl.h"
+#include "tnl/t_pipeline.h"
 
 #include "context.h"
 #include "simple_list.h"
@@ -69,7 +77,7 @@ int RADEON_DEBUG = (0
 
 /* Return the width and height of the current color buffer.
  */
-static void radeonDDGetBufferSize( GLcontext *ctx,
+static void radeonGetBufferSize( GLcontext *ctx,
 				   GLuint *width, GLuint *height )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
@@ -82,7 +90,7 @@ static void radeonDDGetBufferSize( GLcontext *ctx,
 
 /* Return various strings for glGetString().
  */
-static const GLubyte *radeonDDGetString( GLcontext *ctx, GLenum name )
+static const GLubyte *radeonGetString( GLcontext *ctx, GLenum name )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    static GLubyte buffer[128];
@@ -140,7 +148,7 @@ static const GLubyte *radeonDDGetString( GLcontext *ctx, GLenum name )
  * hardware.  All commands that are normally sent to the ring are
  * already considered `flushed'.
  */
-static void radeonDDFlush( GLcontext *ctx )
+static void radeonFlush( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
@@ -161,7 +169,7 @@ static void radeonDDFlush( GLcontext *ctx )
 /* Make sure all commands have been sent to the hardware and have
  * completed processing.
  */
-static void radeonDDFinish( GLcontext *ctx )
+static void radeonFinish( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
@@ -170,14 +178,14 @@ static void radeonDDFinish( GLcontext *ctx )
    rmesa->c_drawWaits++;
 #endif
 
-   radeonDDFlush( ctx );
+   radeonFlush( ctx );
    radeonWaitForIdle( rmesa );
 }
 
 
 /* Initialize the extensions supported by this driver.
  */
-static void radeonDDInitExtensions( GLcontext *ctx )
+static void radeonInitExtensions( GLcontext *ctx )
 {
    gl_extensions_disable( ctx, "GL_ARB_imaging" );
    gl_extensions_disable( ctx, "GL_ARB_texture_compression" );
@@ -205,12 +213,12 @@ static void radeonDDInitExtensions( GLcontext *ctx )
 
 /* Initialize the driver's misc functions.
  */
-static void radeonDDInitDriverFuncs( GLcontext *ctx )
+static void radeonInitDriverFuncs( GLcontext *ctx )
 {
-    ctx->Driver.GetBufferSize		= radeonDDGetBufferSize;
-    ctx->Driver.GetString		= radeonDDGetString;
-    ctx->Driver.Finish			= radeonDDFinish;
-    ctx->Driver.Flush			= radeonDDFlush;
+    ctx->Driver.GetBufferSize		= radeonGetBufferSize;
+    ctx->Driver.GetString		= radeonGetString;
+    ctx->Driver.Finish			= radeonFinish;
+    ctx->Driver.Flush			= radeonFlush;
 
     ctx->Driver.Error			= NULL;
     ctx->Driver.DrawPixels		= NULL;
@@ -224,26 +232,30 @@ GLboolean radeonCreateContext( Display *dpy, GLvisual *glVisual,
 {
    GLcontext *ctx = driContextPriv->mesaContext;
    __DRIscreenPrivate *sPriv = driContextPriv->driScreenPriv;
+   radeonScreenPtr radeonScreen = (radeonScreenPtr)(sPriv->private);
    radeonContextPtr rmesa;
-   radeonScreenPtr radeonScreen;
    int i;
+   static int firsttime = 1;
+
+   if (firsttime) {
+      radeonTriangleFuncsInit();
+      firsttime = 0;
+   }
 
    rmesa = (radeonContextPtr) CALLOC( sizeof(*rmesa) );
    if ( !rmesa ) return GL_FALSE;
 
+   ctx->DriverCtx = (void *)rmesa;
    rmesa->glCtx = ctx;
-   rmesa->display = dpy;
 
+   rmesa->display = dpy;
    rmesa->driContext = driContextPriv;
    rmesa->driScreen = sPriv;
    rmesa->driDrawable = NULL; /* Set by XMesaMakeCurrent */
-
    rmesa->hHWContext = driContextPriv->hHWContext;
    rmesa->driHwLock = &sPriv->pSAREA->lock;
    rmesa->driFd = sPriv->fd;
-
-   radeonScreen = rmesa->radeonScreen = (radeonScreenPtr)(sPriv->private);
-
+   rmesa->radeonScreen = radeonScreen;
    rmesa->sarea = (RADEONSAREAPrivPtr)((char *)sPriv->pSAREA +
 				       sizeof(XF86DRISAREARec));
 
@@ -258,15 +270,13 @@ GLboolean radeonCreateContext( Display *dpy, GLvisual *glVisual,
    }
    rmesa->lastTexHeap = radeonScreen->numTexHeaps;
 
-   rmesa->RenderIndex = -1;		/* Impossible value */
-
+   rmesa->RenderIndex = -1;		
    rmesa->vert_buf = NULL;
    rmesa->num_verts = 0;
 
    /* KW: Set the maximum texture size small enough that we can
     * guarentee that both texture units can bind a maximal texture
-    * and have them both in on-card memory at once.  (Kevin or
-    * Gareth: Please check these numbers are OK)
+    * and have them both in on-card memory at once.  
     */
    if ( radeonScreen->texSize[0] < 2*1024*1024 ) {
       ctx->Const.MaxTextureLevels = 9;
@@ -282,6 +292,20 @@ GLboolean radeonCreateContext( Display *dpy, GLvisual *glVisual,
    /* FIXME: Support all available texture units... */
    ctx->Const.MaxTextureUnits = 2;
 
+   /* No wide points.
+    */
+   ctx->Const.MinPointSize = 1.0;
+   ctx->Const.MinPointSizeAA = 1.0;
+   ctx->Const.MaxPointSize = 1.0;
+   ctx->Const.MaxPointSizeAA = 1.0;
+
+   ctx->Const.MinLineWidth = 1.0;
+   ctx->Const.MinLineWidthAA = 1.0;
+   ctx->Const.MaxLineWidth = 3.0;
+   ctx->Const.MaxLineWidthAA = 3.0;
+   ctx->Const.LineWidthGranularity = 1.0;
+
+
 #if ENABLE_PERF_BOXES
    if (getenv("LIBGL_PERFORMANCE_BOXES"))
       rmesa->boxes = 1;
@@ -289,16 +313,26 @@ GLboolean radeonCreateContext( Display *dpy, GLvisual *glVisual,
       rmesa->boxes = 0;
 #endif
 
-   ctx->DriverCtx = (void *)rmesa;
 
-   radeonDDInitExtensions( ctx );
+   /* Initialize the software rasterizer and helper modules.
+    */
+   _swrast_CreateContext( ctx );
+   _ac_CreateContext( ctx );
+   _tnl_CreateContext( ctx );
+   _swsetup_CreateContext( ctx );
 
-   radeonDDInitDriverFuncs( ctx );
-   radeonDDInitIoctlFuncs( ctx );
-   radeonDDInitStateFuncs( ctx );
-   radeonDDInitSpanFuncs( ctx );
-   radeonDDInitTextureFuncs( ctx );
-   radeonDDInitState( rmesa );
+
+   _math_matrix_ctr( &rmesa->ViewportMatrix );
+
+
+   radeonInitVB( ctx );
+   radeonInitExtensions( ctx );
+   radeonInitDriverFuncs( ctx );
+   radeonInitIoctlFuncs( ctx );
+   radeonInitStateFuncs( ctx );
+   radeonInitSpanFuncs( ctx );
+   radeonInitTextureFuncs( ctx );
+   radeonInitState( rmesa );
 
    driContextPriv->driverPrivate = (void *)rmesa;
 

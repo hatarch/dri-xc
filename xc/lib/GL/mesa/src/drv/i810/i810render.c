@@ -77,9 +77,9 @@ static __inline void emit_verts( GLcontext *ctx, GLuint j, GLuint nr )
 /* Fallback to normal rendering.
  */
 static void dma_render_fallback( GLcontext *ctx,
-				  GLuint start,
-				  GLuint count,
-				  GLuint flags )
+				 GLuint start,
+				 GLuint count,
+				 GLuint flags )
 {
    ctx->Driver.RenderPrimitive( ctx, flags & PRIM_MODE_MASK );
    ctx->Driver.BuildProjectedVertices( ctx, start, count, ~0 );
@@ -96,9 +96,9 @@ static void dma_render_noop( GLcontext *ctx,
 
 
 static void dma_render_lines( GLcontext *ctx,
-				   GLuint start,
-				   GLuint count,
-				   GLuint flags )
+			      GLuint start,
+			      GLuint count,
+			      GLuint flags )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
    GLuint dmasz = I810_DMA_BUF_SZ / (imesa->vertsize * 4);
@@ -119,12 +119,12 @@ static void dma_render_lines( GLcontext *ctx,
 
 
 static void dma_render_line_strip( GLcontext *ctx,
-					GLuint start,
-					GLuint count,
-					GLuint flags )
+				   GLuint start,
+				   GLuint count,
+				   GLuint flags )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
-   GLuint dmasz = I810_DMA_BUF_SZ / (imesa->vertsize * 4) - 1;
+   GLuint dmasz = I810_DMA_BUF_SZ / (imesa->vertsize * 4);
    GLuint j, nr;
 
    INIT(GL_LINE_STRIP, PR_LINESTRIP);
@@ -136,12 +136,12 @@ static void dma_render_line_strip( GLcontext *ctx,
 
 
 static void dma_render_line_loop( GLcontext *ctx,
-				       GLuint start,
-				       GLuint count,
-				       GLuint flags )
+				  GLuint start,
+				  GLuint count,
+				  GLuint flags )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
-   GLuint dmasz = I810_DMA_BUF_SZ / (imesa->vertsize * 4) - 1;
+   GLuint dmasz = I810_DMA_BUF_SZ / (imesa->vertsize * 4);
    GLuint j, nr;
 
    INIT(GL_LINE_LOOP, PR_LINESTRIP);
@@ -166,9 +166,9 @@ static void dma_render_line_loop( GLcontext *ctx,
  * standard path.
  */
 static void dma_render_triangles( GLcontext *ctx,
-				       GLuint start,
-				       GLuint count,
-				       GLuint flags )
+				  GLuint start,
+				  GLuint count,
+				  GLuint flags )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
    GLuint dmasz = (I810_DMA_BUF_SZ / (imesa->vertsize * 12)) * 3;
@@ -190,13 +190,13 @@ static void dma_render_triangles( GLcontext *ctx,
 
 
 static void dma_render_tri_strip( GLcontext *ctx,
-				       GLuint start,
-				       GLuint count,
-				       GLuint flags )
+				  GLuint start,
+				  GLuint count,
+				  GLuint flags )
 {
    GLuint j, nr;
    i810ContextPtr imesa = I810_CONTEXT(ctx);
-   GLuint dmasz = I810_DMA_BUF_SZ / (imesa->vertsize * 4) - 2;
+   GLuint dmasz = I810_DMA_BUF_SZ / (imesa->vertsize * 4);
 
    if (flags & PRIM_PARITY)
       INIT(GL_TRIANGLE_STRIP, PR_TRISTRIP_1);
@@ -214,13 +214,13 @@ static void dma_render_tri_strip( GLcontext *ctx,
 }
 
 static void dma_render_tri_fan( GLcontext *ctx,
-				     GLuint start,
-				     GLuint count,
-				     GLuint flags )
+				GLuint start,
+				GLuint count,
+				GLuint flags )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
    GLuint j, nr;
-   GLuint dmasz = I810_DMA_BUF_SZ / (imesa->vertsize * 4) - 2;
+   GLuint dmasz = I810_DMA_BUF_SZ / (imesa->vertsize * 4);
 
    INIT(GL_TRIANGLE_FAN, PR_TRIFAN);
 
@@ -239,7 +239,7 @@ static void dma_render_poly( GLcontext *ctx,
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
    GLuint j, nr;
-   GLuint dmasz = I810_DMA_BUF_SZ / (imesa->vertsize * 4) - 2;
+   GLuint dmasz = I810_DMA_BUF_SZ / (imesa->vertsize * 4);
 
    INIT(GL_TRIANGLE_FAN, PR_POLYGON);
 
@@ -251,13 +251,13 @@ static void dma_render_poly( GLcontext *ctx,
 }
 
 static void dma_render_quad_strip( GLcontext *ctx,
-					GLuint start,
-					GLuint count,
-					GLuint flags )
+				   GLuint start,
+				   GLuint count,
+				   GLuint flags )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
    GLuint j, nr;
-   GLuint dmasz = I810_DMA_BUF_SZ / (imesa->vertsize * 4) - 2;
+   GLuint dmasz = I810_DMA_BUF_SZ / (imesa->vertsize * 4);
 
    if (ctx->_TriangleCaps & DD_FLATSHADE) {
       dma_render_fallback( ctx, start, count, flags );
