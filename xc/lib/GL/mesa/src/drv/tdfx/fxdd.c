@@ -1415,7 +1415,7 @@ fxDDGetString(GLcontext * ctx, GLenum name)
             return buffer;
         }
     case GL_VENDOR:
-        return "Precision Insight, Inc.";
+        return "VA Linux Systems, Inc.";
     default:
         return NULL;
     }
@@ -1448,7 +1448,6 @@ fxDDInitExtensions(GLcontext * ctx)
     gl_extensions_disable(ctx, "GL_EXT_blend_func_separate");
     gl_extensions_disable(ctx, "GL_INGR_blend_func_separate");
     gl_extensions_enable(ctx, "GL_HP_occlusion_test");
-    gl_extensions_add(ctx, DEFAULT_ON, "3DFX_set_global_palette", 0);
 
     if (!fxMesa->haveTwoTMUs)
         gl_extensions_disable(ctx, "GL_EXT_texture_env_add");
