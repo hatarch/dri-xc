@@ -133,7 +133,6 @@ static void r128SetTexImages( r128ContextPtr rmesa,
    for ( i = 0 ; i < R128_MAX_TEXTURE_LEVELS ; i++ ) {
       t->setup.tex_offset[i]  = 0x00000000;
    }
-   t->setup.tex_border_color = 0x00000000;
 
    if ( ( log2MinSize == log2Size ) || ( log2MinSize != 0 ) ) {
       t->setup.tex_cntl |= R128_MIP_MAP_DISABLE;

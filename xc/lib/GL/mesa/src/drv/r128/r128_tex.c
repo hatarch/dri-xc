@@ -60,6 +60,9 @@ static void r128SetTexWrap( r128TexObjPtr t, GLenum swrap, GLenum twrap )
 
    switch ( swrap ) {
    case GL_CLAMP:
+      t->setup.tex_cntl |= R128_TEX_CLAMP_S_BORDER_COLOR;
+      break;
+   case GL_CLAMP_TO_EDGE:
       t->setup.tex_cntl |= R128_TEX_CLAMP_S_CLAMP;
       break;
    case GL_REPEAT:
@@ -69,6 +72,9 @@ static void r128SetTexWrap( r128TexObjPtr t, GLenum swrap, GLenum twrap )
 
    switch ( twrap ) {
    case GL_CLAMP:
+      t->setup.tex_cntl |= R128_TEX_CLAMP_T_BORDER_COLOR;
+      break;
+   case GL_CLAMP_TO_EDGE:
       t->setup.tex_cntl |= R128_TEX_CLAMP_T_CLAMP;
       break;
    case GL_REPEAT:
