@@ -54,6 +54,7 @@
 # include <sys/ioctl.h>
 # include <sys/mman.h>
 # include <sys/time.h>
+# include <sys/types.h>
 # ifdef DRM_USE_MALLOC
 #  define _DRM_MALLOC malloc
 #  define _DRM_FREE   free
@@ -75,6 +76,8 @@ int sysctlbyname(const char *, void *, size_t *, void *, size_t);
 
 #include "xf86drm.h"
 #include "drm.h"
+
+#define makedev(x,y)    ((dev_t)(((x) << 8) | (y)))     /* create dev_t */
 
 static int drmOpenByBusid(const char *busid);
 
@@ -147,11 +150,11 @@ static int drm_open(const char *file)
     return -errno;
 }
 
-/* drmAvailable looks for /proc/drm, and returns 1 if it is present. */
+/* drmAvailable looks for hw.dri, and returns 1 if it is present. */
 
 int drmAvailable(void)
 {
-    if (sysctlbyname("hw.graphics.0.name", 0, 0, 0, 0))
+    if (sysctlbyname("hw.dri.0.name", 0, 0, 0, 0))
 	return 0;
     return 1;
 }
@@ -181,18 +184,14 @@ static int drmOpenDevice(const char *path, long dev,
 static int drmOpenByName(const char *name)
 {
     int    i;
-    char   sysctl_name[64];
     char   dev_name[64];
-    char   buf[512];
-    size_t len;
     mode_t mode   = DRM_DEV_MODE;
     mode_t dirmode;
     gid_t  group  = DRM_DEV_GID;
     uid_t  user   = DRM_DEV_UID;
-    char   *pt;
-    char   *driver = NULL;
-    char   *devstring;
     long   dev     = 0;
+    drmVersionPtr version;
+    int    fd;
 
 #if defined(XFree86Server)
     mode  = xf86ConfigDRI.mode ? xf86ConfigDRI.mode : DRM_DEV_MODE;
@@ -205,14 +204,34 @@ static int drmOpenByName(const char *name)
 	if (dirmode & S_IRGRP) dirmode |= S_IXGRP;
 	if (dirmode & S_IROTH) dirmode |= S_IXOTH;
 	dirmode &= ~(S_IWGRP | S_IWOTH);
-	mkdir("/dev/graphics", 0);
-	chown("/dev/graphics", user, group);
-	chmod("/dev/graphics", dirmode);
+	mkdir("/dev/dri", 0);
+	chown("/dev/dri", user, group);
+	chmod("/dev/dri", dirmode);
     }
 
     for (i = 0; i < 8; i++) {
-	sprintf(sysctl_name, "hw.graphics.%d.name", i);
-	sprintf(dev_name, "/dev/graphics/card%d", i);
+	sprintf(dev_name, "/dev/dri/card%d", i);
+	dev = makedev(145, i);
+	fd = drmOpenDevice(dev_name, dev, mode, user, group);
+	if (fd < 0) {
+	    remove(dev_name);
+	    continue;
+	}
+	version = drmGetVersion(fd);
+	if (!version) {
+	    continue;
+	}
+	if (!strcmp(version->name, name)) {
+	    drmFreeVersion(version);
+	    return fd;
+	}
+	drmFreeVersion(version);
+    }
+
+#if 0
+    for (i = 0; i < 8; i++) {
+	sprintf(sysctl_name, "hw.dri.%d.name", i);
+	sprintf(dev_name, "/dev/dri/card%d", i);
 	len = sizeof(buf);
 	if (sysctlbyname(sysctl_name, buf, &len, 0, 0) == 0) {
 	    buf[len-1] = '\0';
@@ -234,6 +253,8 @@ static int drmOpenByName(const char *name)
 	    }
 	} else remove(dev_name);
     }
+#endif
+
     return -1;
 }
 
@@ -245,7 +266,7 @@ static int drmOpenByBusid(const char *busid)
     int    fd;
 
     for (i = 0; i < 8; i++) {
-	sprintf(dev_name, "/dev/graphics/card%d", i);
+	sprintf(dev_name, "/dev/dri/card%d", i);
 	if ((fd = drm_open(dev_name)) >= 0) {
 	    buf = drmGetBusid(fd);
 	    if (buf && !strcmp(buf, busid)) {
@@ -261,13 +282,12 @@ static int drmOpenByBusid(const char *busid)
 
 
 /* drmOpen looks up the specified name and busid, and opens the device
-   found.  The entry in /dev/graphics is created if necessary (and if root).
+   found.  The entry in /dev/dri is created if necessary (and if root).
    A file descriptor is returned.  On error, the return value is
    negative. */
 
 int drmOpen(const char *name, const char *busid)
 {
-
     if (busid) return drmOpenByBusid(busid);
     return drmOpenByName(name);
 }
@@ -420,7 +440,8 @@ int drmAddMap(int fd,
     return 0;
 }
 
-int drmAddBufs(int fd, int count, int size, int flags)
+int drmAddBufs(int fd, int count, int size, drmBufDescFlags flags,
+	       int agp_offset)
 {
     drm_buf_desc_t request;
     
@@ -429,6 +450,8 @@ int drmAddBufs(int fd, int count, int size, int flags)
     request.low_mark  = 0;
     request.high_mark = 0;
     request.flags     = flags;
+    request.agp_start = agp_offset;
+   
     if (ioctl(fd, DRM_IOCTL_ADD_BUFS, &request)) return -errno;
     return request.count;
 }
@@ -744,6 +767,143 @@ int drmDestroyDrawable(int fd, drmDrawable handle)
     draw.handle = handle;
     if (ioctl(fd, DRM_IOCTL_RM_DRAW, &draw)) return -errno;
     return 0;
+}
+
+int drmAgpAcquire(int fd)
+{
+    if (ioctl(fd, DRM_IOCTL_AGP_ACQUIRE, NULL)) return -errno;
+    return 0;
+}
+
+int drmAgpRelease(int fd)
+{
+    if (ioctl(fd, DRM_IOCTL_AGP_RELEASE, NULL)) return -errno;
+    return 0;
+}
+
+int drmAgpEnable(int fd, unsigned long mode)
+{
+    drm_agp_mode_t m;
+
+    m.mode = mode;
+    if (ioctl(fd, DRM_IOCTL_AGP_ENABLE, &m)) return -errno;
+    return 0;
+}
+
+int drmAgpAlloc(int fd, unsigned long size, unsigned long type,
+		unsigned long *address, unsigned long *handle)
+{
+    drm_agp_buffer_t b;
+    *handle = 0;
+    b.size   = size;
+    b.handle = 0;
+    b.type   = type;
+    if (ioctl(fd, DRM_IOCTL_AGP_ALLOC, &b)) return -errno;
+    if (address != 0UL) *address = b.physical;
+    *handle = b.handle;
+    return 0;
+}
+
+int drmAgpFree(int fd, unsigned long handle)
+{
+    drm_agp_buffer_t b;
+
+    b.size   = 0;
+    b.handle = handle;
+    if (ioctl(fd, DRM_IOCTL_AGP_FREE, &b)) return -errno;
+    return 0;
+}
+
+int drmAgpBind(int fd, unsigned long handle, unsigned long offset)
+{
+    drm_agp_binding_t b;
+
+    b.handle = handle;
+    b.offset = offset;
+    if (ioctl(fd, DRM_IOCTL_AGP_BIND, &b)) return -errno;
+    return 0;
+}
+
+int drmAgpUnbind(int fd, unsigned long handle)
+{
+    drm_agp_binding_t b;
+
+    b.handle = handle;
+    b.offset = 0;
+    if (ioctl(fd, DRM_IOCTL_AGP_UNBIND, &b)) return -errno;
+    return 0;
+}
+
+int drmAgpVersionMajor(int fd)
+{
+    drm_agp_info_t i;
+
+    if (ioctl(fd, DRM_IOCTL_AGP_INFO, &i)) return -errno;
+    return i.agp_version_major;
+}
+
+int drmAgpVersionMinor(int fd)
+{
+    drm_agp_info_t i;
+
+    if (ioctl(fd, DRM_IOCTL_AGP_INFO, &i)) return -errno;
+    return i.agp_version_minor;
+}
+
+unsigned long drmAgpGetMode(int fd)
+{
+    drm_agp_info_t i;
+
+    if (ioctl(fd, DRM_IOCTL_AGP_INFO, &i)) return 0;
+    return i.mode;
+}
+
+unsigned long drmAgpBase(int fd)
+{
+    drm_agp_info_t i;
+
+    if (ioctl(fd, DRM_IOCTL_AGP_INFO, &i)) return 0;
+    return i.aperture_base;
+}
+
+unsigned long drmAgpSize(int fd)
+{
+    drm_agp_info_t i;
+
+    if (ioctl(fd, DRM_IOCTL_AGP_INFO, &i)) return 0;
+    return i.aperture_size;
+}
+
+unsigned long drmAgpMemoryUsed(int fd)
+{
+    drm_agp_info_t i;
+
+    if (ioctl(fd, DRM_IOCTL_AGP_INFO, &i)) return 0;
+    return i.memory_used;
+}
+
+unsigned long drmAgpMemoryAvail(int fd)
+{
+    drm_agp_info_t i;
+
+    if (ioctl(fd, DRM_IOCTL_AGP_INFO, &i)) return 0;
+    return i.memory_allowed;
+}
+
+unsigned int drmAgpVendorId(int fd)
+{
+    drm_agp_info_t i;
+
+    if (ioctl(fd, DRM_IOCTL_AGP_INFO, &i)) return 0;
+    return i.id_vendor;
+}
+
+unsigned int drmAgpDeviceId(int fd)
+{
+    drm_agp_info_t i;
+
+    if (ioctl(fd, DRM_IOCTL_AGP_INFO, &i)) return 0;
+    return i.id_device;
 }
 
 int drmError(int err, const char *label)

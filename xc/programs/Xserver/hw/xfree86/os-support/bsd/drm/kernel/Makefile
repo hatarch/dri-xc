@@ -8,7 +8,7 @@
 #
 #
 #
-# $XFree86: xc/config/cf/Imake.tmpl,v 3.64 1999/08/14 10:48:58 dawes Exp $
+# $XFree86: xc/config/cf/Imake.tmpl,v 3.70 2000/03/07 14:31:34 dawes Exp $
 # ----------------------------------------------------------------------
 
 all::
@@ -17,7 +17,7 @@ all::
 
 # $TOG: Imake.cf /main/30 1998/04/28 13:55:25 barstow $
 
-# $XFree86: xc/config/cf/Imake.cf,v 3.51 1999/12/27 00:39:15 robin Exp $
+# $XFree86: xc/config/cf/Imake.cf,v 3.53 2000/02/12 20:45:01 dawes Exp $
 
 # -----------------------------------------------------------------------
 # site-specific configuration parameters that need to come before
@@ -27,7 +27,7 @@ all::
 
 # site:  $XFree86: xc/config/cf/site.def,v 3.22 1998/10/02 06:15:06 dawes Exp $
 
-# $XFree86: xc/config/cf/xf86site.def,v 3.153 1999/12/03 19:17:17 eich Exp $
+# $XFree86: xc/config/cf/xf86site.def,v 3.159 2000/03/07 15:23:00 dawes Exp $
 
 # ----------------------------------------------------------------------
 # platform-specific configuration parameters - edit FreeBSD.cf to change
@@ -36,17 +36,17 @@ all::
 #
 #
 #
-# platform:  $XFree86: xc/config/cf/FreeBSD.cf,v 3.85 1999/05/22 08:39:55 dawes Exp $
+# platform:  $XFree86: xc/config/cf/FreeBSD.cf,v 3.91 2000/02/15 13:51:38 dawes Exp $
 
-# operating system:  FreeBSD 4.0-CURRENT i386 [ELF] (4.0.0)
+# operating system:  FreeBSD 5.0-CURRENT i386 [ELF] (5.0.0)
 
    COMPRESSMANCMD = gzip -n
 
 # $XConsortium: bsdLib.rules /main/3 1996/09/28 16:09:18 rws $
 
-# $XFree86: xc/config/cf/bsdLib.rules,v 3.12 1999/06/06 08:47:44 dawes Exp $
+# $XFree86: xc/config/cf/bsdLib.rules,v 3.13 2000/02/13 06:15:18 dawes Exp $
 
-# $XFree86: xc/config/cf/xfree86.cf,v 3.255 2000/01/03 14:29:59 robin Exp $
+# $XFree86: xc/config/cf/xfree86.cf,v 3.282 2000/03/07 14:31:36 dawes Exp $
 
 # $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 
@@ -57,33 +57,11 @@ DRIVERSDKMODULEDIR = $(USRLIBDIR)/Server/modules
 DRIVERSDKINCLUDEDIR = $(USRLIBDIR)/Server/include
 
        XF86SRC = $(SERVERSRC)/hw/xfree86
-  XF86ACCELSRC = $(XF86SRC)/accel
     XF86COMSRC = $(XF86SRC)/common
  XF86PARSERSRC = $(XF86SRC)/parser
      XF86OSSRC = $(XF86SRC)/os-support
  XF86DRIVERSRC = $(XF86SRC)/drivers
      DRIVERSRC = $(XF86DRIVERSRC)
-   S3DRIVERSRC = $(XF86SRC)/accel/s3/drivers
-  S3VDRIVERSRC = $(XF86SRC)/accel/s3_virge/drivers
-
-       XF68SRC = $(SERVERSRC)/hw/xfree68
-    XF68COMSRC = $(XF68SRC)/common
- XF68PARSERSRC = $(XF68SRC)/parser
-     XF68OSSRC = $(XF68SRC)/os-support
-
-           XF98SRC = $(SERVERSRC)/hw/xfree98
-      XF98ACCELSRC = $(XF98SRC)/accel
-        XF98COMSRC = $(XF98SRC)/common
-         XF98OSSRC = $(XF98SRC)/os-support
-     XF98DRIVERSRC = $(XF98SRC)/drivers
-  XF98VGADRIVERSRC = $(XF98SRC)/vga256/drivers
-XF98VGA16DRIVERSRC = $(XF98SRC)/vga16/drivers
- XF98VGA2DRIVERSRC = $(XF98SRC)/vga2/drivers
- XF98MONODRIVERSRC = $(XF98SRC)/mono/drivers
-XF98NECS3DRIVERSRC = $(XF98SRC)/accel/s3nec/drivers
-XF98PWSKBDRIVERSRC = $(XF98SRC)/accel/s3pwskb/drivers
- XF98PWLBDRIVERSRC = $(XF98SRC)/accel/s3pwlb/drivers
-XF98GA968DRIVERSRC = $(XF98SRC)/accel/s3ga968/drivers
 
         XFREE86DOCDIR = $(DOCDIR)
       XFREE86PSDOCDIR = $(DOCPSDIR)
@@ -108,11 +86,13 @@ XFREE86JAPANESEDOCDIR = $(DOCDIR)/Japanese
 #
 #
 #
-# rules:  $XFree86: xc/config/cf/Imake.rules,v 3.62 1999/10/13 16:49:01 dawes Exp $
+# rules:  $XFree86: xc/config/cf/Imake.rules,v 3.65 2000/03/05 16:59:00 dawes Exp $
 
  _NULLCMD_ = @ echo -n
 
-GLIDEINCDIR =
+GLIDE2INCDIR =
+
+GLIDE3INCDIR = /usr/include/glide3
 
 TKLIBNAME = tk80
 
@@ -151,6 +131,10 @@ TCLIBDIR =
      DRIVERMANDIR = $(MANSOURCEPATH)$(DRIVERMANSUFFIX)
      LOGDIRECTORY = /var/log
 
+        VARRUNDIR = /var/run
+
+         VARDBDIR = /var/db
+
                AR = ar clq
   BOOTSTRAPCFLAGS =
                CC = cc
@@ -173,13 +157,13 @@ CXXEXTRA_INCLUDES =
 
          COMPRESS = compress
           GZIPCMD = gzip
-              CPP = /usr/libexec/cpp $(STD_CPP_DEFINES)
-           RAWCPP = /usr/libexec/cpp -undef $(STD_CPP_OPTIONS)
-    PREPROCESSCMD = /usr/libexec/cpp $(STD_CPP_DEFINES)
+              CPP = /usr/bin/cpp $(STD_CPP_DEFINES)
+           RAWCPP = /usr/bin/cpp -undef $(STD_CPP_OPTIONS)
+    PREPROCESSCMD = /usr/bin/cpp $(STD_CPP_DEFINES)
           INSTALL = /usr/bin/install
      INSTALLFLAGS = -c
                LD = ld
-              LEX = lex
+              LEX = flex -l
            LEXLIB = -ll
              YACC = yacc
            CCYACC = yacc
@@ -200,7 +184,7 @@ CXXEXTRA_INCLUDES =
     FILEMANSUFFIX = 5
     MISCMANSUFFIX = 7
   DRIVERMANSUFFIX = 4
-          MANDEFS = -D__filemansuffix__=$(FILEMANSUFFIX) -D__miscmansuffix__=$(MISCMANSUFFIX) -D__drivermansuffix__=$(DRIVERMANSUFFIX)
+          MANDEFS = -D__filemansuffix__=$(FILEMANSUFFIX) -D__miscmansuffix__=$(MISCMANSUFFIX) -D__drivermansuffix__=$(DRIVERMANSUFFIX) -D__projectroot__=$(PROJECTROOT)
 
             TROFF = groff -Tps
             NROFF = groff -Tascii
@@ -212,7 +196,7 @@ CXXEXTRA_INCLUDES =
               COL = col
          COLFLAGS = -b
             MODCC = cc
-           MODCPP = /usr/libexec/cpp
+           MODCPP = /usr/bin/cpp
         MODCFLAGS = $(CDEBUGFLAGS) $(CCOPTIONS) $(THREAD_CFLAGS) $(ALLDEFINES)
             MODAS = as
        MODASFLAGS =
@@ -221,9 +205,6 @@ CXXEXTRA_INCLUDES =
 MODLDCOMBINEFLAGS = -X -r
             MODAR = ar clq
         MODRANLIB =
-
-            DVIPS = dvips
-            LATEX = latex
 
      STD_INCLUDES =
   STD_CPP_OPTIONS = -traditional
@@ -260,7 +241,7 @@ MODLDCOMBINEFLAGS = -X -r
       PROJECTROOT = /usr/X11R6
 
       CDEBUGFLAGS = -O2
-        CCOPTIONS = -ansi -pedantic -Dasm=__asm -Wall -Wpointer-arith -Wstrict-prototypes -Wmissing-prototypes -Wmissing-declarations -Wredundant-decls -Wnested-externs
+        CCOPTIONS = -ansi -pedantic -Dasm=__asm -Wall -Wpointer-arith -Wstrict-prototypes -Wmissing-prototypes -Wmissing-declarations -Wnested-externs
 
       ALLINCLUDES = $(INCLUDES) $(EXTRA_INCLUDES) $(TOP_INCLUDES) $(STD_INCLUDES)
        ALLDEFINES = $(ALLINCLUDES) $(STD_DEFINES) $(EXTRA_DEFINES) $(PROTO_DEFINES) $(THREADS_DEFINES) $(MODULE_DEFINES) $(DEFINES)
@@ -312,7 +293,7 @@ MODLDCOMBINEFLAGS = -X -r
 #
 #
 #
-# $XFree86: xc/config/cf/X11.tmpl,v 1.54 1999/11/19 13:53:21 hohndel Exp $
+# $XFree86: xc/config/cf/X11.tmpl,v 1.62 2000/03/02 17:52:50 dawes Exp $
 
 STICKY_DEFINES = -DHAS_STICKY_DIR_BIT
 
@@ -339,10 +320,15 @@ FCHOWN_DEFINES = -DHAS_FCHOWN
            INCDIR = $(INCROOT)
            ADMDIR = /usr/adm
            LIBDIR = $(USRLIBDIR)/X11
+       LIBEXECDIR = /usr/X11R6/libexec
         MODULEDIR = $(USRLIBDIR)/modules
    TOP_X_INCLUDES = -I$(TOP)/exports/include
 
            VARDIR = /var/X11
+
+        ETCX11DIR = /etc/X11
+
+          CONFDIR = $(ETCX11DIR)
 
            DOCDIR = $(LIBDIR)/doc
        DOCHTMLDIR = $(DOCDIR)/html
@@ -460,6 +446,37 @@ XVLIB =  -lXv
 
 LINTXV = $(XVLIBSRC)/llib-Xv.ln
 
+    XINERAMALIBSRC = $(LIBSRC)/Xinerama
+
+DEPXINERAMALIB = $(TOP)/exports/lib/libXinerama.a
+XINERAMALIB =  -lXinerama
+
+LINTXINERAMA = $(XINERAMALIBSRC)/llib-Xinerama.ln
+
+    DPSLIBSRC = $(LIBSRC)/dps
+
+SODPSREV = 1.0
+DEPDPSLIB =
+DPSLIB =  -ldps
+
+LINTDPS = $(DPSLIBSRC)/llib-dps.ln
+
+    DPSTKLIBSRC = $(LIBSRC)/dpstk
+
+SODPSTKREV = 1.0
+DEPDPSTKLIB =
+DPSTKLIB =  -ldpstk
+
+LINTDPSTK = $(DPSTKLIBSRC)/llib-dpstk.ln
+
+    PSRESLIBSRC = $(LIBSRC)/psres
+
+SOPSRESREV = 1.0
+DEPPSRESLIB =
+PSRESLIB =  -lpsres
+
+LINTPSRES = $(PSRESLIBSRC)/llib-psres.ln
+
     GLXLIBSRC = $(LIBSRC)/GL
 
 SOGLREV = 1.2
@@ -467,6 +484,13 @@ DEPGLXLIB =
 GLXLIB =  -lGL
 
 LINTGLX = $(GLXLIBSRC)/llib-GL.ln
+
+    XFONTCACHELIBSRC = $(LIBSRC)/Xfontcache
+
+DEPXFONTCACHELIB = $(TOP)/exports/lib/libXfontcache.a
+XFONTCACHELIB =  -lXfontcache
+
+LINTXFONTCACHE = $(XFONTCACHELIBSRC)/llib-Xfontcache.ln
 
          XAUTHSRC = $(LIBSRC)/Xau
 
@@ -484,7 +508,7 @@ LINTXDMCP = $(XDMCPLIBSRC)/llib-Xdmcp.ln
 
            XMUSRC = $(LIBSRC)/Xmu
 
-SOXMUREV = 6.0
+SOXMUREV = 6.1
 DEPXMULIB =
 XMULIB =  -lXmu
 
@@ -619,6 +643,11 @@ LINTFS = $(FSLIBSRC)/llib-FS.ln
 
          FONTLIBSRC = $(LIBSRC)/font
 
+DEPFONTLIB = $(TOP)/exports/lib/libXfont.a
+FONTLIB = -L$(FREETYPELIBDIR) -L$(FONTLIBSRC)  -lXfont
+
+LINTXFONT = $(FONTLIBSRC)/llib-Xfont.ln
+#
 DEPXFONTLIB = $(TOP)/exports/lib/libXfont.a
 XFONTLIB =  -lXfont
 
@@ -690,18 +719,18 @@ CXXPROJECT_DEFINES =
 # $XFree86$
 # $PI$
 
-# $XFree86: xc/config/cf/Server.tmpl,v 3.15 1999/10/13 04:20:41 dawes Exp $
+# $XFree86: xc/config/cf/Server.tmpl,v 3.16 2000/02/18 16:23:07 dawes Exp $
 
 # $TOG: Server.tmpl /main/15 1997/07/16 14:43:38 kaleb $
 
          CC = cc
-  CCOPTIONS = -ansi -pedantic -Dasm=__asm -Wall -Wpointer-arith -Wstrict-prototypes -Wmissing-prototypes -Wmissing-declarations -Wredundant-decls -Wnested-externs
+  CCOPTIONS = -ansi -pedantic -Dasm=__asm -Wall -Wpointer-arith -Wstrict-prototypes -Wmissing-prototypes -Wmissing-declarations -Wnested-externs
 
-STD_DEFINES = -DCSRG_BASED -DSHAPE -DXINPUT -DXKB -DLBX -DXAPPGROUP -DXCSECURITY -DTOGCUP  -DXF86BIGFONT -DDPMSExtension  -DPIXPRIV   -DGCCUSESGAS -DAVOID_GLYPHBLT -DPIXPRIV -DSINGLEDEPTH -DXFreeXDGA -DXvExtension -DXFree86LOADER  -DXFree86Server -DXF86VIDMODE  -DX_BYTE_ORDER=X_LITTLE_ENDIAN -DSMART_SCHEDULE -DNDEBUG $(SERVER_THREAD_DEFINES)
+STD_DEFINES = -DCSRG_BASED -DSHAPE -DXINPUT -DXKB -DLBX -DXAPPGROUP -DXCSECURITY -DTOGCUP  -DXF86BIGFONT -DDPMSExtension   -DPANORAMIX  -DGCCUSESGAS -DAVOID_GLYPHBLT -DPIXPRIV -DSINGLEDEPTH -DXFreeXDGA -DXvExtension -DXFree86LOADER  -DXFree86Server -DXF86VIDMODE  -DX_BYTE_ORDER=X_LITTLE_ENDIAN -DSMART_SCHEDULE -DNDEBUG $(SERVER_THREAD_DEFINES)
 CDEBUGFLAGS = -O2
-EXT_DEFINES =  -DMITMISC -DXTEST -DXSYNC -DXCMISC -DXRECORD -DPEXEXT -DMITSHM -DXIE -DBIGREQS -DXF86VIDMODE  -DDBE -DDPMSExtension -DEVI -DSCREENSAVER -DXV  -DGLXEXT -DXF86DRI -DGLX_DIRECT_RENDERING  -DGLX_USE_MESA
+EXT_DEFINES =  -DMITMISC -DXTEST -DXSYNC -DXCMISC -DXRECORD -DPEXEXT -DMITSHM -DXIE -DBIGREQS -DXF86VIDMODE  -DDBE -DDPMSExtension -DEVI -DSCREENSAVER -DXV  -DGLXEXT -DXF86DRI -DGLX_DIRECT_RENDERING -DGLX_USE_DLOPEN -DGLX_USE_MESA -DFONTCACHE
 
-GLX_DEFINES = -DGLXEXT -DXF86DRI -DGLX_DIRECT_RENDERING  -DGLX_USE_MESA
+GLX_DEFINES = -DGLXEXT -DXF86DRI -DGLX_DIRECT_RENDERING -DGLX_USE_DLOPEN -DGLX_USE_MESA
 
 # $XConsortium: xf86.tmpl /main/2 1996/10/31 15:01:41 kaleb $
 
