@@ -3,15 +3,16 @@
 ]>
 
 <!-- Created: Sun Mar 12 13:00:00 2000 by brianp@valinux.com -->
-<!-- Revised: Fri May 19 09:36:02 2000 by martin@valinux.com -->
-<!-- Revised: Sat Aug 19 14:00:00 2000 by brianp@valinux.com -->
+<!-- Revised: Sat Jan  6 10:15:22 2001 by martin@valinux.com -->
 
   <article>
     <title>DRI Compilation Guide
     <author>
         <htmlurl url="http://www.valinux.com/"
           name="VA Linux Systems, Inc."> Professional Services - Graphics.
-    <date>15 December 2000
+    <date>11 January 2001
+
+<p>
 
     <ident>
     $XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/DRIcomp.sgml,v 1.9 2000/12/12 17:48:10 alanh Exp $
@@ -23,7 +24,7 @@
 
       <sect1>Copyright <p>
 
-          <bf>Copyright &copy; 2000 by VA Linux Systems, Inc.
+          <bf>Copyright &copy; 2000-2001 by VA Linux Systems, Inc.
           All Rights Reserved.</bf>
         <p>
           <bf>Permission is granted to make and distribute verbatim copies 
@@ -44,7 +45,8 @@
           3dfx, Voodoo3, Voodoo4, and Voodoo5 are registered trademarks of
           3dfx Interactive, Incorporated.
 	  Matrox is a registered trademark of Matrox Electronic Systems Ltd.
-	  ATI Rage is a registered trademark of ATI Technologies, Inc.
+	  ATI Rage and Radeon is a registered trademark of ATI Technologies,
+	  Inc.
           All other trademarks mentioned are the property of their
           respective owners.
 
@@ -79,7 +81,8 @@
 
       <p>
         The DRI 3D drivers generally work on systems with Intel or AMD CPUs.
-        However, there is limited support for Alpha and Sparc.
+        However, there is limited support for Alpha and PowerPC support is
+        underway.
 
       <p>
         For 3dfx Voodoo3 hardware, you'll also need:
@@ -105,7 +108,7 @@
         </itemize>
 
       <p>
-        For ATI Rage 128 hardware, you'll also need:
+        For ATI Rage 128 and Radeon hardware, you'll also need:
         <itemize>
           <item>A recent Linux 2.4.x kernel with AGP support.
         </itemize>
@@ -113,12 +116,11 @@
 
     <sect>Linux Kernel Preparation <p>
 
-        The DRI project closely tracks Linux kernel development.
-        Since the internal Linux data structures change frequently in
-        the 2.4 development branch it's important to have use the most
-        recent Linux kernel.
-        As of this writing (Nov 2000), 2.4.0-test11-pre5 is the most
-        recent version of Linux which the DRI is synchronized to.
+        The DRI project closely tracks Linux kernel development.  Since
+        the internal Linux data structures might change in the 2.4 Linux
+        kernel, it's important to have use the most recent Linux kernel.
+        As of this writing (Jan 2001), 2.4.0 is the most recent version
+        of Linux which the DRI is synchronized to.
       <p>
         Most of the DRI drivers require AGP support and using Intel
         Pentium III SSE optimizations also requires an up-to-date Linux
@@ -244,7 +246,7 @@
             To enable this optimization edit your xc/config/host.def file
             and add the line:
 
-            #define DefaultCCOptions -ansi GccWarningOptions -pipe -mcpu=ev6
+            #define DefaultGcc2AxpOpt -O2 -mcpu=ev6 
 
             Additional speed improvements to 3D rendering can be achieved
             by installing Compaq's Math Libraries (CPML) which can be 
@@ -407,6 +409,7 @@
             /* #define GlxBuiltInTdfx YES */
             /* #define GlxBuiltInMga YES */
             /* #define GlxBuiltInR128 YES */
+            /* #define GlxBuiltInRadeon YES */
             /* #define DoLoadableServer NO */
             #define SharedLibFont NO
           </verb>
@@ -486,6 +489,7 @@
           For the 3dfx Voodoo, you should see <em>tdfx.o</em>.
           For the Matrox G200/G400, you should see <em>mga.o</em>.
           For the ATI Rage 128, you should see <em>r128.o</em>.
+          For the ATI Radeon, you should see <em>radeon.o</em>.
           For the Intel i810, you should see <em>i810.o</em>.
         <p>
           If the DRI kernel module(s) failed to build you should verify
@@ -515,7 +519,7 @@
         <p>
         To load the appropriate DRI module in your running kernel you can
         either use ismod and restart your X server or copy the kernel module
-        to <tt>/lib/modules/2.4.x/kernel/driver/char/drm/</tt> then run
+        to <tt>/lib/modules/2.4.x/kernel/drivers/char/drm/</tt> then run
         depmod and restart your X server.
         <p>
         Make sure you first unload any older DRI kernel modules that might

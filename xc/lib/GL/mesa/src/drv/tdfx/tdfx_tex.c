@@ -754,7 +754,7 @@ tdfxDDTexImage2D(GLcontext * ctx, GLenum target, GLint level,
                  GLboolean * retainInternalCopy)
 {
     tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-    const GLboolean allow32bpt = TDFX_IS_NAPALM(fxMesa);
+    const GLboolean allow32bpt = 0 /*TDFX_IS_NAPALM(fxMesa)*/;
     GrTextureFormat_t gldformat;
     tdfxTexInfo *ti;
     tdfxMipMapLevel *mml;

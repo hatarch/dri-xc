@@ -802,7 +802,6 @@ MGANAME(AccelInit)(ScreenPtr pScreen)
     maxlines = (min(pMga->FbUsableSize, 16*1024*1024)) /
 	               (pScrn->displayWidth * PSZ / 8);
 
-
 #ifdef XF86DRI
     if ( pMga->directRenderingEnabled ) {
        MGADRIServerPrivatePtr pMGADRIServer = pMga->DRIServerInfo;

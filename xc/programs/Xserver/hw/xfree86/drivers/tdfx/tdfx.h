@@ -12,6 +12,7 @@
 
 #include "xf86PciInfo.h"
 #include "xf86Pci.h"
+#include "xf86xv.h"
 #include "tdfxdefs.h"
 
 #ifdef XF86DRI
@@ -35,16 +36,11 @@
 struct _TDFXRec;
 typedef struct _TDFXRec *TDFXPtr;
 
-#ifdef XF86DRI
-#define PIXMAP_CACHE_LINES 750
-#else
-#define PIXMAP_CACHE_LINES 2048
-#endif
-
-
 #include "tdfx_priv.h"
 extern void TDFXSwapContextFifo(ScreenPtr pScreen);
 extern void TDFXLostContext(ScreenPtr pScreen);
+extern Bool TDFXSetupSLI(ScrnInfoPtr pScrn, Bool sliEnable, int aaSamples);
+extern Bool TDFXDisableSLI(TDFXPtr pTDFX);
 
 #ifdef XF86DRI
 extern void FillPrivateDRI(TDFXPtr pTDFX, TDFXDRIPtr pTDFXDRI);
@@ -205,7 +201,19 @@ typedef struct _TDFXRec {
    * shadow everything and make it happen automatically for every write. */
   INT32 sst2DSrcFmtShadow;
   INT32 sst2DDstFmtShadow;
-  int pixmapCacheLines;
+  int pixmapCacheLinesMin;
+  int pixmapCacheLinesMax;
+  FBAreaPtr reservedArea;
+  Bool ShowCache;
+  Bool OverlayXvideo;
+  Bool TextureXvideo;
+  int videoKey;
+  void (*VideoTimerCallback)(ScrnInfoPtr, Time);
+  FBLinearPtr overlayBuffer;
+  FBAreaPtr textureBuffer;
+  XF86VideoAdaptorPtr overlayAdaptor;
+  XF86VideoAdaptorPtr textureAdaptor;
+  ScreenBlockHandlerProcPtr BlockHandler;
 } TDFXRec;
 
 typedef struct {
@@ -214,6 +222,15 @@ typedef struct {
   int CtxOwner;
   int TexOwner;
 } TDFXSAREAPriv;
+
+typedef struct {
+   RegionRec     clip;
+   CARD32        colorKey;
+   int           filterQuality;
+   CARD32        videoStatus;
+   Time          offTime;
+   Time          freeTime;
+} TDFXPortPrivRec, *TDFXPortPrivPtr;
 
 #define TDFXPTR(p) ((TDFXPtr)((p)->driverPrivate))
 
@@ -269,5 +286,3 @@ extern void TDFXSelectBuffer(TDFXPtr pTDFX, int which);
 
 
 #endif
-
-
