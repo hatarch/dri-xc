@@ -185,7 +185,7 @@ GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
    if ( getenv( "FX_GLIDE_SWAPINTERVAL" ) ) {
       fxMesa->Glide.SwapInterval = atoi( getenv( "FX_GLIDE_SWAPINTERVAL" ) );
    } else {
-      fxMesa->Glide.SwapInterval = 1;
+      fxMesa->Glide.SwapInterval = 0;
    }
    if ( getenv( "FX_MAX_PENDING_SWAPS" ) ) {
       fxMesa->Glide.MaxPendingSwaps = atoi( getenv( "FX_MAX_PENDING_SWAPS" ) );
