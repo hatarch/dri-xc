@@ -28,11 +28,11 @@ DependSubdirs($(SUBDIRS))
      SOREV   = $(SOGLREV)
 
 #if 0
-        LOWSRC = lowpc.c
-	LOWOBJ = lowpc.o
+      LOWSRC = lowpc.c
+      LOWOBJ = lowpc.o
 
-	HISRC = highpc.c
-	HIOBJ = highpc.o
+       HISRC = highpc.c
+       HIOBJ = highpc.o
 #endif
 
      GLXOBJS = glx/?*.o
@@ -105,7 +105,7 @@ DRIMESADONES = mesa/dri/DONE
     DRVPOBJS = $(TDFXPOBJS) $(MESAPOBJS) $(DRIMESAPOBJS) $(DRMPOBJS)
     DRVDONES = $(TDFXDONES) $(MESADONES) $(DRIMESADONES) $(DRMDONES)
 
- REQUIREDLIBS += -lglide3x
+REQUIREDLIBS += -lglide3x
 
 #elif GlxBuiltInI810
 
@@ -121,11 +121,11 @@ DRIMESADONES = mesa/dri/DONE
    I810POBJS = mesa/src/drv/i810/profiled/?*.o
    I810DONES = mesa/src/drv/i810/DONE
 
-    COMMONOBJS = mesa/src/drv/common/?*.o
-   COMMONUOBJS = mesa/src/drv/common/unshared/?*.o
-   COMMONDOBJS = mesa/src/drv/common/debugger/?*.o
-   COMMONPOBJS = mesa/src/drv/common/profiled/?*.o
-   COMMONDONES = mesa/src/drv/common/DONE
+  COMMONOBJS = mesa/src/drv/common/?*.o
+ COMMONUOBJS = mesa/src/drv/common/unshared/?*.o
+ COMMONDOBJS = mesa/src/drv/common/debugger/?*.o
+ COMMONPOBJS = mesa/src/drv/common/profiled/?*.o
+ COMMONDONES = mesa/src/drv/common/DONE
 
     MESAOBJS = mesa/src/?*.o mesa/src/X86/?*.o
    MESAUOBJS = mesa/src/unshared/?*.o mesa/src/X86/unshared/?*.o
@@ -145,9 +145,6 @@ DRIMESADONES = mesa/dri/DONE
     DRVPOBJS = $(I810POBJS) $(COMMONPOBJS) $(MESAPOBJS) $(DRIMESAPOBJS) $(DRMPOBJS)
     DRVDONES = $(I810DONES) $(COMMONDONES) $(MESADONES) $(DRIMESADONES) $(DRMDONES)
 
-
-
-
 #elif GlxBuiltInMga
 
      DRMOBJS = dri/drm/?*.o
@@ -156,17 +153,17 @@ DRIMESADONES = mesa/dri/DONE
     DRMPOBJS = dri/drm/profiled/?*.o
     DRMDONES = dri/drm/DONE
 
-    MGAOBJS = mesa/src/drv/mga/?*.o
-   MGAUOBJS = mesa/src/drv/mga/unshared/?*.o
-   MGADOBJS = mesa/src/drv/mga/debugger/?*.o
-   MGAPOBJS = mesa/src/drv/mga/profiled/?*.o
-   MGADONES = mesa/src/drv/mga/DONE
+     MGAOBJS = mesa/src/drv/mga/?*.o
+    MGAUOBJS = mesa/src/drv/mga/unshared/?*.o
+    MGADOBJS = mesa/src/drv/mga/debugger/?*.o
+    MGAPOBJS = mesa/src/drv/mga/profiled/?*.o
+    MGADONES = mesa/src/drv/mga/DONE
 
-    COMMONOBJS = mesa/src/drv/common/?*.o
-   COMMONUOBJS = mesa/src/drv/common/unshared/?*.o
-   COMMONDOBJS = mesa/src/drv/common/debugger/?*.o
-   COMMONPOBJS = mesa/src/drv/common/profiled/?*.o
-   COMMONDONES = mesa/src/drv/common/DONE
+  COMMONOBJS = mesa/src/drv/common/?*.o
+ COMMONUOBJS = mesa/src/drv/common/unshared/?*.o
+ COMMONDOBJS = mesa/src/drv/common/debugger/?*.o
+ COMMONPOBJS = mesa/src/drv/common/profiled/?*.o
+ COMMONDONES = mesa/src/drv/common/DONE
 
     MESAOBJS = mesa/src/?*.o mesa/src/X86/?*.o
    MESAUOBJS = mesa/src/unshared/?*.o mesa/src/X86/unshared/?*.o
@@ -189,18 +186,18 @@ DRIMESADONES = mesa/dri/DONE
 
 #elif GlxBuiltInMesa
 #ifndef GlxDriverUsesMesa
-     DRVOBJS = mesa/src/?*.o mesa/src/X/?*.o
-    DRVUOBJS = mesa/src/unshared/?*.o mesa/src/X/unshared/?*.o
-    DRVDOBJS = mesa/src/debugger/?*.o mesa/src/X/debugger/?*.o
-    DRVPOBJS = mesa/src/profiled/?*.o mesa/src/X/profiled/?*.o
-    DRVDONES = mesa/src/DONE mesa/src/X/DONE
+     DRVOBJS = mesa/src/?*.o
+    DRVUOBJS = mesa/src/unshared/?*.o
+    DRVDOBJS = mesa/src/debugger/?*.o
+    DRVPOBJS = mesa/src/profiled/?*.o
+    DRVDONES = mesa/src/DONE
 #endif
 #endif
 #endif
 #endif
 
 #ifdef OS2Architecture
-        OBJS = $(LIBNAME).a
+       OBJS = $(LIBNAME).a
 #else
        OBJS = $(LOWOBJ) $(GLXOBJS) $(DRIOBJS) $(DRVOBJS) $(HIOBJ)
 #endif
