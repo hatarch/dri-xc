@@ -816,6 +816,21 @@ void i810DDInitState( i810ContextPtr imesa )
    imesa->Setup[I810_CTXREG_ST1] = 0;
 
 
+
+   imesa->Setup[I810_CTXREG_AA] = ( GFX_OP_ANTIALIAS |
+				    AA_UPDATE_EDGEFLAG |
+				    0 |
+				    AA_UPDATE_POLYWIDTH |
+				    AA_POLYWIDTH_05 |
+				    AA_UPDATE_LINEWIDTH |
+				    AA_LINEWIDTH_05 |
+				    AA_UPDATE_BB_EXPANSION |
+				    0 |
+				    AA_UPDATE_AA_ENABLE |
+				    0 );
+
+
+
    memset(imesa->ClipSetup, 0, sizeof(imesa->ClipSetup));
    imesa->ClipSetup[I810_CLIPREG_SCI0] = GFX_OP_SCISSOR_INFO; 
    imesa->ClipSetup[I810_CLIPREG_SCI1] = 0;

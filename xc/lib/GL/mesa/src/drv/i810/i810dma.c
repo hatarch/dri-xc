@@ -55,9 +55,9 @@ GLuint i810ActiveDmaBuffer = 0;
 
 #ifndef I810_DEBUG
 int I810_DEBUG = (0
-/*     		  | DEBUG_ALWAYS_SYNC  */
-/*  		  | DEBUG_VERBOSE_RING    */
-/*  		  | DEBUG_VERBOSE_OUTREG  */
+   		  | DEBUG_ALWAYS_SYNC 
+		  | DEBUG_VERBOSE_RING   
+		  | DEBUG_VERBOSE_OUTREG 
 /*  		  | DEBUG_VERBOSE_MSG */
 /*  		  | DEBUG_NO_OUTRING */
 /*  		  | DEBUG_NO_OUTREG */
@@ -98,11 +98,11 @@ void i810DmaFlush( i810ContextPtr imesa ) {
 #if 0
 	i810glx.dma_buffer->texture_age = ++i810glx.current_texture_age;
 
-	if ( i810Ctx && i810Ctx->CurrentTexObj[0] ) 
-		i810Ctx->CurrentTex0Obj->age = ++i810glx.current_texture_age; 
+	if ( imesa && imesa->CurrentTexObj[0] ) 
+		imesa->CurrentTex0Obj->age = ++i810glx.current_texture_age; 
 
-	if ( i810Ctx && i810Ctx->CurrentTexObj[1] ) 
-		i810Ctx->CurrentTex1Obj->age = ++i810glx.current_texture_age; 
+	if ( imesa && imesa->CurrentTexObj[1] ) 
+		imesa->CurrentTex1Obj->age = ++i810glx.current_texture_age; 
 		
 	i810ServerDmaFlush( 0 );
 #endif
@@ -120,11 +120,11 @@ void i810DmaFinish( i810ContextPtr imesa ) {
 
 	i810glx.dma_buffer_age = ++i810glx.current_texture_age;
   
-	if ( i810Ctx && i810Ctx->CurrentTexObj[0] ) 
-		i810Ctx->CurrentTex0Obj->age = ++i810glx.current_texture_age; 
+	if ( imesa && imesa->CurrentTexObj[0] ) 
+		imesa->CurrentTex0Obj->age = ++i810glx.current_texture_age; 
 
-	if ( i810Ctx && i810Ctx->CurrentTexObj[1] ) 
-		i810Ctx->CurrentTex1Obj->age = ++i810glx.current_texture_age; 
+	if ( imesa && imesa->CurrentTexObj[1] ) 
+		imesa->CurrentTex1Obj->age = ++i810glx.current_texture_age; 
 #else
 	_I810Sync( imesa );
 #endif
@@ -280,7 +280,7 @@ _I810WaitLpRing( i810ContextPtr imesa, int n, int timeout_usec )
 			I810PrintErrorState();
 			fprintf(stderr, "space: %d wanted %d\n", 
 				ring->space, n );
-			UNLOCK_HARDWARE(i810Ctx);
+			UNLOCK_HARDWARE(imesa);
 			exit(1);
 		}
 
@@ -318,3 +318,7 @@ _I810Sync( i810ContextPtr imesa )
 
 	return rv;
 }
+
+
+
+

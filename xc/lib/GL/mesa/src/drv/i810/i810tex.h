@@ -94,13 +94,15 @@ void i810DDInitTextureFuncs( GLcontext *ctx );
 
 void i810DestroyTexObj( i810ContextPtr imesa, i810TextureObjectPtr t);
 int i810UploadTexImages( i810ContextPtr imesa, i810TextureObjectPtr t );
+
+void i810ResetGlobalLRU( i810ContextPtr imesa );
 void i810TexturesGone( i810ContextPtr imesa, 
 		       GLuint start, GLuint end, 
 		       GLuint in_use ); 
 
 void i810PrintLocalLRU( i810ContextPtr imesa );
 void i810PrintGlobalLRU( i810ContextPtr imesa );
-int i810CheckGlobalLRU( i810ContextPtr imesa );
+
 
 
 #endif

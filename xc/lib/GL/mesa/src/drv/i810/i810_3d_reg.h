@@ -239,18 +239,6 @@
 #define SDM_DST_BOTH_SRC_ALPHA     (0xc<<0)
 #define SDM_DST_BOTH_INV_SRC_ALPHA (0xd<<0)
 
-/* GFXRENDERSTATE_COLOR_CHROMA_KEY, p135
- */
-#define GFX_OP_COLOR_CHROMA_KEY  ((0x3<<29)|(0x1d<<24)|(0x2<<16)|0x1)
-#define CC1_UPDATE_CC_TEST_ENABLE  (1<<28)
-#define CC1_CC_TEST_ENABLE         (1<<27)
-#define CC1_UPDATE_CI_VALUE        (1<<26)
-#define CC1_UPDATE_CK_LOW_VALUE    (1<<25)
-#define CC1_UPDATE_CK_HI_VALUE     (1<<24)
-#define CC1_CK_LOW_VALUE_MASK      ((1<<24)-1)
-#define CC2_CI_VALUE_MASK          (0xff<<24)
-#define CC2_CI_VALUE_SHIFT         24
-#define CC2_CK_HIGH_VALUE_MASK     ((1<<24)-1)
 
 /* GFXRENDERSTATE_COLOR_FACTOR, p134
  *
@@ -702,6 +690,7 @@ typedef struct {
 #define I810_CTXREG_ZA    16	/* GFX_OP_ZBIAS_ALPHAFUNC */
 #define I810_CTXREG_ST0   17    /* GFX_OP_STIPPLE */
 #define I810_CTXREG_ST1   18
+#define I810_CTXREG_AA    19	/* GFX_OP_ANTIALIAS */
 #define I810_CTX_SETUP_SIZE (20) /* pad to qword */
 
 

@@ -54,7 +54,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "i810_dri.h"
 
-i810ContextPtr      i810Ctx = 0;
+static i810ContextPtr      i810Ctx = 0;
 
 i810Glx_t	i810glx;
 
@@ -125,6 +125,11 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    i810Screen->textureOffset=gDRIPriv->textureOffset;
    i810Screen->textureSize=gDRIPriv->textureSize;
    i810Screen->logTextureGranularity = gDRIPriv->logTextureGranularity;
+
+
+   if (0)
+      fprintf(stderr, "Tex heap size %x, granularity %x bytes\n",
+	      i810Screen->textureSize, 1<<(i810Screen->logTextureGranularity));
     
    if (drmMap(sPriv->fd, 
 	      i810Screen->regs.handle, 
@@ -550,12 +555,6 @@ void i810XMesaUpdateState( i810ContextPtr imesa )
       int sz = 1 << (imesa->i810Screen->logTextureGranularity);
       int idx, nr = 0;
 
-      if (I810_DEBUG & DEBUG_VERBOSE_LRU) {
-	 fprintf(stderr, "sarea texAge %d my texAge %d\n", sarea->texAge,
-		 imesa->texAge);
-	 i810PrintGlobalLRU( imesa );
-      }
-
       /* Have to go right round from the back to ensure stuff ends up
        * LRU in our local list...
        */
@@ -567,13 +566,9 @@ void i810XMesaUpdateState( i810ContextPtr imesa )
 	    i810TexturesGone(imesa, idx * sz, sz, sarea->texList[idx].in_use);
       }
 
-      if (nr == I810_NR_TEX_REGIONS) 
-	 exit(1);
-
-      if (I810_DEBUG & DEBUG_VERBOSE_LRU) {
-	 fprintf(stderr, "After:\n");
-	 i810PrintGlobalLRU( imesa );
-	 i810PrintLocalLRU( imesa );
+      if (nr == I810_NR_TEX_REGIONS) {
+	 i810TexturesGone(imesa, 0, imesa->i810Screen->textureSize, 0);
+	 i810ResetGlobalLRU( imesa );
       }
 
       imesa->texAge = sarea->texAge;

@@ -435,18 +435,6 @@ static int i810UploadTexLevel( i810TextureObjectPtr t, int level )
 }
 
 
-int i810CheckGlobalLRU( i810ContextPtr imesa )
-{
-   int i, j;
-   i810TexRegion *list = imesa->sarea->texList;
-
-   for (i = 0, j = I810_NR_TEX_REGIONS ; i < I810_NR_TEX_REGIONS ; i++) {
-      j = list[j].next;
-      if (j == I810_NR_TEX_REGIONS) break;
-   }
-   
-   return (j == I810_NR_TEX_REGIONS);
-}
 
 void i810PrintLocalLRU( i810ContextPtr imesa ) 
 {
@@ -478,6 +466,35 @@ void i810PrintGlobalLRU( i810ContextPtr imesa )
       fprintf(stderr, "Loop detected in global LRU\n");
 }
 
+
+void i810ResetGlobalLRU( i810ContextPtr imesa )
+{
+   i810TexRegion *list = imesa->sarea->texList;
+   int sz = 1 << imesa->i810Screen->logTextureGranularity;
+   int i;
+
+   /* (Re)initialize the global circular LRU list.  The last element
+    * in the array (I810_NR_TEX_REGIONS) is the sentinal.  Keeping it
+    * at the end of the array allows it to be addressed rationally
+    * when looking up objects at a particular location in texture
+    * memory.  
+    */
+   for (i = 0 ; (i+1) * sz < imesa->i810Screen->textureSize ; i++) {
+      list[i].prev = i-1;
+      list[i].next = i+1;
+      list[i].age = 0;
+   }
+
+   i--;
+   list[0].prev = I810_NR_TEX_REGIONS;
+   list[i].prev = i-1;
+   list[i].next = I810_NR_TEX_REGIONS;
+   list[I810_NR_TEX_REGIONS].prev = i;
+   list[I810_NR_TEX_REGIONS].next = 0;
+   imesa->sarea->texAge = 0;
+}
+
+
 static void i810UpdateTexLRU( i810ContextPtr imesa, i810TextureObjectPtr t ) 
 {
    int i;
@@ -488,37 +505,16 @@ static void i810UpdateTexLRU( i810ContextPtr imesa, i810TextureObjectPtr t )
    
    imesa->texAge = ++imesa->sarea->texAge;
 
-
-   if (I810_DEBUG & DEBUG_VERBOSE_LRU)
-      fprintf(stderr, "move tex to head mem: (%x .. %x) blocks: (%d .. %d)\n", 
-	      t->MemBlock->ofs,
-	      t->MemBlock->ofs + t->MemBlock->size,
-	      start, end);
-
-   if (start < 0 ||  end > (imesa->i810Screen->textureSize >> logsz)) {
-      fprintf(stderr, "sanity failure! start %d end %d sz %d",
-	      start, end, imesa->i810Screen->textureSize >> logsz);
-      fprintf(stderr, "t %p globj %p ofs 0x%x size 0x%x\n",
-	      t, t->globj, t->MemBlock->ofs, t->MemBlock->size);
-      return;
-   }
-      
-
    /* Update our local LRU
     */
    move_to_head( &(imesa->TexObjList), t );
 
-
    /* Update the global LRU
     */
    for (i = start ; i <= end ; i++) {
-      
+
       list[i].in_use = 1;
       list[i].age = imesa->texAge;
-
-      if (I810_DEBUG & DEBUG_VERBOSE_LRU)
-	 fprintf(stderr, "move to head %d (next %d prev %d)\n", 
-		 i, list[i].next, list[i].prev);
 
       /* remove_from_list(i)
        */
@@ -531,13 +527,49 @@ static void i810UpdateTexLRU( i810ContextPtr imesa, i810TextureObjectPtr t )
       list[i].next = list[I810_NR_TEX_REGIONS].next;
       list[(unsigned)list[I810_NR_TEX_REGIONS].next].prev = i;
       list[I810_NR_TEX_REGIONS].next = i;
-
-      if (!i810CheckGlobalLRU( imesa )) {
-	 i810PrintGlobalLRU( imesa );
-	 exit(1);
-      }
    }
 }
+
+
+/* Called for every shared texture region which has increased in age
+ * since we last held the lock.
+ *
+ * Figures out which of our textures have been ejected by other clients,
+ * and pushes a placeholder texture onto the LRU list to represent 
+ * the other client's textures.  
+ */
+void i810TexturesGone( i810ContextPtr imesa,
+		       GLuint offset, 
+		       GLuint size,
+		       GLuint in_use ) 
+{
+   i810TextureObjectPtr t, tmp;
+   
+   foreach_s ( t, tmp, &imesa->TexObjList ) {
+
+      if (t->MemBlock->ofs >= offset + size ||
+	  t->MemBlock->ofs + t->MemBlock->size <= offset)
+	 continue;
+
+      /* It overlaps - kick it off.  Need to hold onto the currently bound
+       * objects, however.
+       */
+      if (t == imesa->CurrentTexObj[0] || t == imesa->CurrentTexObj[1]) 
+	 i810SwapOutTexObj( imesa, t );
+      else
+	 i810DestroyTexObj( imesa, t );
+   }
+
+   
+   if (in_use) {
+      t = (i810TextureObjectPtr) calloc(1,sizeof(*t));
+      if (!t) return;
+
+      t->MemBlock = mmAllocMem( imesa->texHeap, size, 0, offset);      
+      insert_at_head( &imesa->TexObjList, t );
+   }
+}
+
 
 
 
@@ -562,6 +594,7 @@ int i810UploadTexImages( i810ContextPtr imesa, i810TextureObjectPtr t )
 
 	 if (imesa->TexObjList.prev == &(imesa->TexObjList)) {
 	    fprintf(stderr, "Failed to upload texture, sz %d\n", t->totalSize);
+	    mmDumpMemInfo( imesa->texHeap );
 	    return -1;
 	 }
 
@@ -582,7 +615,7 @@ int i810UploadTexImages( i810ContextPtr imesa, i810TextureObjectPtr t )
    if (t->dirty_images) {
 /*        _I810Sync( imesa ); */
 
-      if (I810_DEBUG & DEBUG_VERBOSE_LRU)
+/*        if (I810_DEBUG & DEBUG_VERBOSE_LRU) */
 	 fprintf(stderr, "*");
 
       for (i = t->min_level ; i <= t->max_level ; i++)
@@ -1053,89 +1086,6 @@ void i810UpdateTextureState( GLcontext *ctx )
    i810UpdateTex0State( ctx );
    i810UpdateTex1State( ctx );
    I810_CONTEXT( ctx )->dirty |= I810_UPLOAD_CTX;
-}
-
-
-#if 0
-/* If our shared texture memory managment goes screwy, invalidate
- * all textures and start from scratch.
- */
-static void i810InvalidateTexHeap( i810ContextPtr imesa ) 
-{
-}
-#endif
-
-
-
-/* Called for every shared texture region which has increased in age
- * since we last held the lock.
- *
- * Figures out which of our textures have been ejected by other clients,
- * and pushes a placeholder texture onto the LRU list to represent 
- * the other client's textures.  
- */
-void i810TexturesGone( i810ContextPtr imesa,
-		       GLuint offset, 
-		       GLuint size,
-		       GLuint in_use ) 
-{
-   i810TextureObjectPtr t, tmp;
-   
-   foreach_s ( t, tmp, &imesa->TexObjList ) {
-
-      if (t->MemBlock->ofs >= offset + size ||
-	  t->MemBlock->ofs + t->MemBlock->size <= offset)
-	 continue;
-
-      if (I810_DEBUG & DEBUG_VERBOSE_LRU)
-	 fprintf(stderr, "Ejecting %s at %x sz %x\n", 
-		 t->globj ? "texture" : "placeholder",
-		 t->MemBlock->ofs,
-		 t->MemBlock->size);
-
-      /* It overlaps - kick it off.  Need to hold onto the currently bound
-       * objects, however.
-       */
-      if (t == imesa->CurrentTexObj[0]) 
-      {
-	 imesa->dirty |= I810_UPLOAD_TEX0IMAGE;
-	 i810SwapOutTexObj( imesa, t );
-      } 
-      else if (t == imesa->CurrentTexObj[1]) 
-      {
-	 imesa->dirty |= I810_UPLOAD_TEX1IMAGE;
-	 i810SwapOutTexObj( imesa, t );
-      }
-      else
-	 i810DestroyTexObj( imesa, t );
-   }
-
-   
-   if (in_use) {
-      t = (i810TextureObjectPtr) calloc(1,sizeof(*t));
-      if (!t) return;
-
-      t->MemBlock = mmAllocMem( imesa->texHeap, size, 0, offset);
-      
-      if (!t->MemBlock) {
-	 fprintf(stderr, "mmAlloc( ofs 0x%x sz 0x%x ) failed in i810TexturesGone\n", offset, size);
-	 mmDumpMemInfo( imesa->texHeap );
-	 free(t);
-	 return;
-      }
-      
-      if (t->MemBlock->ofs != offset ||
-	  t->MemBlock->size != size) {
-	 fprintf(stderr, "mmAlloc( ofs %x sz %x ) returns sz %x ofs %x\n",
-		 offset, size, t->MemBlock->ofs, t->MemBlock->size );
-	 free(t);
-	 return;
-      }
-
-      insert_at_head( &imesa->TexObjList, t );
-   }
-
-/*     imesa->dirty |= (I810_UPLOAD_TEX1IMAGE|I810_UPLOAD_TEX0IMAGE); */
 }
 
 
