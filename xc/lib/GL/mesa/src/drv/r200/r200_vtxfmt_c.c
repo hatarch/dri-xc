@@ -83,7 +83,7 @@ static void r200_Vertex3fv( const GLfloat *v )
 static void r200_Vertex2f( GLfloat x, GLfloat y )
 {
    int i;
-   
+
    *vb.dmaptr++ = *(int *)&x;
    *vb.dmaptr++ = *(int *)&y;
    *vb.dmaptr++ = 0;
@@ -460,10 +460,18 @@ static void r200_TexCoord2fv( const GLfloat *v )
 
 
 /* MultiTexcoord
+ * 
+ * Technically speaking, these functions should subtract GL_TEXTURE0 from
+ * \c target before masking and using it.  The value of GL_TEXTURE0 is 0x84C0,
+ * which has the low-order 5 bits 0.  For all possible valid values of 
+ * \c target.  Subtracting GL_TEXTURE0 has the net effect of masking \c target
+ * with 0x1F.  Masking with 0x1F and then masking with 0x01 is redundant, so
+ * the subtraction has been omitted.
  */
+
 static void r200_MultiTexCoord1fARB( GLenum target, GLfloat s  )
 {
-   GLfloat *dest = vb.texcoordptr[(target - GL_TEXTURE0_ARB)&1];
+   GLfloat *dest = vb.texcoordptr[target & 1];
    dest[0] = s;
    dest[1] = 0;
 }
@@ -477,14 +485,14 @@ static void r200_MultiTexCoord1fvARB( GLenum target, const GLfloat *v )
 
 static void r200_MultiTexCoord2fARB( GLenum target, GLfloat s, GLfloat t )
 {
-   GLfloat *dest = vb.texcoordptr[(target - GL_TEXTURE0_ARB)&1];
+   GLfloat *dest = vb.texcoordptr[target & 1];
    dest[0] = s;
    dest[1] = t;
 }
 
 static void r200_MultiTexCoord2fvARB( GLenum target, const GLfloat *v )
 {
-   GLfloat *dest = vb.texcoordptr[(target - GL_TEXTURE0_ARB)&1];
+   GLfloat *dest = vb.texcoordptr[target & 1];
    dest[0] = v[0];
    dest[1] = v[1];
 }

@@ -86,7 +86,7 @@ static void radeon_Vertex2f( GLfloat x, GLfloat y )
    *vb.dmaptr++ = 0;
 
    for (i = 3; i < vb.vertex_size; i++)
-      *vb.dmaptr++ = *(int *)&vb.vertex[i];
+      *vb.dmaptr++ = vb.vertex[i].i;
 
    if (--vb.counter == 0)
       vb.notify();
@@ -405,6 +405,7 @@ static void radeon_SecondaryColor3fvEXT_3f( const GLfloat *v )
 }
 
 
+
 /* Normal
  */
 static void radeon_Normal3f( GLfloat n0, GLfloat n1, GLfloat n2 )
@@ -456,31 +457,39 @@ static void radeon_TexCoord2fv( const GLfloat *v )
 
 
 /* MultiTexcoord
+ * 
+ * Technically speaking, these functions should subtract GL_TEXTURE0 from
+ * \c target before masking and using it.  The value of GL_TEXTURE0 is 0x84C0,
+ * which has the low-order 5 bits 0.  For all possible valid values of 
+ * \c target.  Subtracting GL_TEXTURE0 has the net effect of masking \c target
+ * with 0x1F.  Masking with 0x1F and then masking with 0x01 is redundant, so
+ * the subtraction has been omitted.
  */
+
 static void radeon_MultiTexCoord1fARB( GLenum target, GLfloat s  )
 {
-   GLfloat *dest = vb.texcoordptr[(target - GL_TEXTURE0_ARB)&1];
+   GLfloat *dest = vb.texcoordptr[target & 1];
    dest[0] = s;
    dest[1] = 0;
 }
 
 static void radeon_MultiTexCoord1fvARB( GLenum target, const GLfloat *v )
 {
-   GLfloat *dest = vb.texcoordptr[(target - GL_TEXTURE0_ARB)&1];
+   GLfloat *dest = vb.texcoordptr[target & 1];
    dest[0] = v[0];
    dest[1] = 0;
 }
 
 static void radeon_MultiTexCoord2fARB( GLenum target, GLfloat s, GLfloat t )
 {
-   GLfloat *dest = vb.texcoordptr[(target - GL_TEXTURE0_ARB)&1];
+   GLfloat *dest = vb.texcoordptr[target & 1];
    dest[0] = s;
    dest[1] = t;
 }
 
 static void radeon_MultiTexCoord2fvARB( GLenum target, const GLfloat *v )
 {
-   GLfloat *dest = vb.texcoordptr[(target - GL_TEXTURE0_ARB)&1];
+   GLfloat *dest = vb.texcoordptr[target & 1];
    dest[0] = v[0];
    dest[1] = v[1];
 }
@@ -595,8 +604,9 @@ static void choose_##FN ARGS1						\
    GLcontext *ctx = vb.context;						\
    radeonContextPtr rmesa = RADEON_CONTEXT(vb.context);			\
    int key = rmesa->vb.vertex_format & (MASK|ACTIVE);			\
-   struct dynfn *dfn = lookup( &rmesa->vb.dfn_cache.FN, key );		\
+   struct dynfn *dfn;							\
 									\
+   dfn = lookup( &rmesa->vb.dfn_cache.FN, key );			\
    if (dfn == 0)							\
       dfn = rmesa->vb.codegen.FN( vb.context, key );			\
    else  if (RADEON_DEBUG & DEBUG_CODEGEN)				\
