@@ -177,7 +177,6 @@ struct r128_context {
    /* Page flipping
     */
    GLuint doPageFlip;
-   GLuint currentPage;
 
    /* Busy waiting
     */

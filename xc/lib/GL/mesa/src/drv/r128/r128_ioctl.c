@@ -338,7 +338,7 @@ void r128PageFlip( const __DRIdrawablePrivate *dPriv )
 
    if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "\n%s( %p ): page=%d\n\n",
-	       __FUNCTION__, rmesa->glCtx, rmesa->currentPage );
+	       __FUNCTION__, rmesa->glCtx, rmesa->sarea->pfCurrentPage );
    }
 
    FLUSH_BATCH( rmesa );
@@ -361,23 +361,21 @@ void r128PageFlip( const __DRIdrawablePrivate *dPriv )
    /* The kernel will have been initialized to perform page flipping
     * on a swapbuffers ioctl.
     */
-   ret = drmCommandNone( rmesa->driFd, DRM_R128_SWAP );
+   ret = drmCommandNone( rmesa->driFd, DRM_R128_FLIP );
 
    UNLOCK_HARDWARE( rmesa );
 
    if ( ret ) {
-      fprintf( stderr, "DRM_R128_SWAP: return = %d\n", ret );
+      fprintf( stderr, "DRM_R128_FLIP: return = %d\n", ret );
       exit( 1 );
    }
 
-   if ( rmesa->currentPage == 0 ) {
+   if ( rmesa->sarea->pfCurrentPage == 1 ) {
 	 rmesa->drawOffset = rmesa->r128Screen->frontOffset;
 	 rmesa->drawPitch  = rmesa->r128Screen->frontPitch;
-	 rmesa->currentPage = 1;
    } else {
 	 rmesa->drawOffset = rmesa->r128Screen->backOffset;
 	 rmesa->drawPitch  = rmesa->r128Screen->backPitch;
-	 rmesa->currentPage = 0;
    }
 
    rmesa->setup.dst_pitch_offset_c = (((rmesa->drawPitch/8) << 21) |

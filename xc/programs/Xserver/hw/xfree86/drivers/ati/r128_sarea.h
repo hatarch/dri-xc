@@ -190,6 +190,8 @@ typedef struct {
     unsigned int texAge[R128_NR_TEX_HEAPS];
 
     int ctxOwner;		/* last context to upload state */
+    int pfAllowPageFlip;	/* set by the 2d driver, read by the client */
+    int pfCurrentPage;		/* set by kernel, read by others */
 } R128SAREAPriv, *R128SAREAPrivPtr;
 
 #endif
