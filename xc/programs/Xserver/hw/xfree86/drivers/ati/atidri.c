@@ -293,7 +293,9 @@ static void ATIEnterServer( ScreenPtr pScreen )
 	 xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
 		    "%s: drmMach64WaitForIdle %d, resetting engine.\n", __FUNCTION__, ret);
       }
+      /* frame age */
       pATIDRIServer->pat_reg0 = inm( PAT_REG0 );
+      /* buffer age */
       pATIDRIServer->pat_reg1 = inm( PAT_REG1 );
    }
 
@@ -309,12 +311,13 @@ static void ATILeaveServer( ScreenPtr pScreen )
    ScrnInfoPtr pScreenInfo = xf86Screens[pScreen->myNum];
    ATIPtr pATI = ATIPTR(pScreenInfo);
    ATIDRIServerInfoPtr pATIDRIServer = pATI->pDRIServerInfo;
-   CARD32 reg0, reg1;
 
    if (pATIDRIServer && pATI->directRenderingEnabled) {
       if ( pATIDRIServer->restorePatRegs ) {
 	 ATIMach64WaitForFIFO(pATI, 2);
+	 /* frame age */
 	 outm( PAT_REG0, pATIDRIServer->pat_reg0 );
+	 /* buffer age */
 	 outm( PAT_REG1, pATIDRIServer->pat_reg1 );
 	 pATIDRIServer->restorePatRegs = 0;
       }
@@ -1016,6 +1019,7 @@ Bool ATIDRIFinishScreenInit( ScreenPtr pScreen )
    pATI->pDRIInfo->driverSwapMethod = DRI_HIDE_X_CONTEXT;
 
    pATIDRI = (ATIDRIPtr)pATI->pDRIInfo->devPrivate;
+   pATIDRIServer = pATI->pDRIServerInfo;
 
    /* NOTE: DRIFinishScreenInit must be called before *DRIKernelInit
     * because *DRIKernelInit requires that the hardware lock is held by
@@ -1039,7 +1043,7 @@ Bool ATIDRIFinishScreenInit( ScreenPtr pScreen )
       ATIDRICloseScreen( pScreen );
       return FALSE;
    }
-   
+
    pATIDRIServer->restorePatRegs = 0;
 
    if ( !ATIDRIMapBuffers( pScreen ) ) {
