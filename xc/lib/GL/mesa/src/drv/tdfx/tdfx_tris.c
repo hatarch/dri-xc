@@ -745,7 +745,7 @@ static void tdfx_render_vb_quads( GLcontext *ctx,
    GLuint i;
    (void) flags;
    
-   for (i = start ; i < count-4 ; i += 4 ) {
+   for (i = start ; i <= count-4 ; i += 4 ) {
 #define VERT(x) (fxVB + ((x)<<shift))
       fxMesa->Glide.grDrawTriangle( VERT(i),   VERT(i+1), VERT(i+3) );
       fxMesa->Glide.grDrawTriangle( VERT(i+1), VERT(i+2), VERT(i+3) );
