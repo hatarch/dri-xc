@@ -451,8 +451,7 @@ int r200UploadTexImages( r200ContextPtr rmesa, r200TexObjPtr t, GLuint face )
       return 0;
 
    if (R200_DEBUG & DEBUG_SYNC) {
-      fprintf(stderr, "\nSyncing\n\n");
-      R200_FIREVERTICES( rmesa );
+      fprintf(stderr, "%s: Syncing\n", __FUNCTION__ );
       r200Finish( rmesa->glCtx );
    }
 
@@ -498,7 +497,7 @@ int r200UploadTexImages( r200ContextPtr rmesa, r200TexObjPtr t, GLuint face )
 
 
    if (R200_DEBUG & DEBUG_SYNC) {
-      fprintf(stderr, "\nSyncing\n\n");
+      fprintf(stderr, "%s: Syncing\n", __FUNCTION__ );
       r200Finish( rmesa->glCtx );
    }
 
