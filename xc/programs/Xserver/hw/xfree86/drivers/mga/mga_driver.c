@@ -804,6 +804,7 @@ MGASoftReset(ScrnInfoPtr pScrn)
 	MGAPtr pMga = MGAPTR(pScrn);
 /*  	int i; */
 
+   	ErrorF("SoftReset called!!!\n");
 	pMga->FbMapSize = 8192 * 1024;
 	MGAMapMem(pScrn);
 
@@ -1660,6 +1661,7 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
        if(pMga->SecondCrtc == FALSE) {
 	  pMgaEnt->masterFbAddress = pMga->FbAddress;
 	  pMgaEnt->masterFbMapSize = (pScrn->videoRam * 1024) / 2;
+	  pScrn->videoRam = pScrn->videoRam / 2;
 	  pMgaEnt->slaveFbAddress = pMga->FbAddress + 
 	    pMgaEnt->masterFbMapSize;
 	  pMgaEnt->slaveFbMapSize = pMgaEnt->masterFbMapSize; 
@@ -1669,8 +1671,12 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
        } else {
 	  pMga->FbAddress = pMgaEnt->slaveFbAddress;
 	  pMga->FbMapSize = pMgaEnt->slaveFbMapSize;
+	  pScrn->videoRam = pScrn->videoRam / 2;
 	  pMga->SrcOrg = pMga->DstOrg = 
 	    pMgaEnt->slaveFbAddress - pMgaEnt->masterFbAddress;
+	  ErrorF("pMga->DstOrg : 0x%x\n", pMga->DstOrg);
+	  ErrorF("pMga->FbAddress : 0x%x\n", pMga->FbAddress);
+	  ErrorF("pMga->FbMapSize : 0x%x\n", pMga->FbMapSize);
        }
        pMgaEnt->refCount++;
     } else {
@@ -1780,10 +1786,13 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
 	pMga->MaxClock = pMga->Dac.maxPixelClock;
 	from = pMga->Dac.ClockFrom;
     }
+    if(pMga->SecondCrtc == TRUE) {
+        /* Override on 2nd crtc */
+        pMga->MaxClock = 112000;
+    }
     xf86DrvMsg(pScrn->scrnIndex, from, "Max pixel clock is %d MHz\n",
 	       pMga->MaxClock / 1000);
-
-    /*
+        /*
      * Setup the ClockRanges, which describe what clock ranges are available,
      * and what sort of modes they can be used for.
      */
@@ -1911,14 +1920,12 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
         MGAUnmapMem(pScrn);    
         pMga->pMgaHwInfo = (LPMGAHWINFO) xalloc (sizeof(MGAHWINFO));
         MGAGetHardwareInfo(pMga->pBoard,pMga->pMgaHwInfo);
-        /* Restore the old FbMapSize and copy the board handles */
+        /* copy the board handles */
         if(xf86IsEntityShared(pScrn->entityList[0])) {
-	    pMga->FbMapSize = pMgaEnt->masterFbMapSize;
 	    pMgaEnt->pClientStruct = pMga->pClientStruct;
 	    pMgaEnt->pBoard = pMga->pBoard;
 	    pMgaEnt->pMgaHwInfo = pMga->pMgaHwInfo;
-	}
- 
+	} 
         mgaModeInfo.flOutput = MGAMODEINFO_ANALOG1;      
         mgaModeInfo.ulDispWidth = pScrn->virtualX;
         mgaModeInfo.ulDispHeight = pScrn->virtualY;
@@ -2014,25 +2021,52 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
 
     xf86DrvMsgVerb(pScrn->scrnIndex, X_INFO, 2, "YDstOrg is set to %d\n",
 		   pMga->YDstOrg);
-    pMga->FbUsableSize = pMga->FbMapSize - pMga->YDstOrg * bytesPerPixel;
+    if(xf86IsEntityShared(pScrn->entityList[0])) {
+        if(pMga->SecondCrtc == FALSE) {
+	    pMga->FbUsableSize = pMgaEnt->masterFbMapSize;
+            /* Allocate HW cursor buffer at the end of video ram */
+	    if( pMga->HWCursor && pMga->Dac.CursorOffscreenMemSize ) {
+	        if( pScrn->virtualY * pScrn->displayWidth * 
+		    pScrn->bitsPerPixel / 8 <=
+		    pMga->FbUsableSize - pMga->Dac.CursorOffscreenMemSize ) {
+		    pMga->FbUsableSize -= pMga->Dac.CursorOffscreenMemSize;
+		    pMga->FbCursorOffset =
+		      pMgaEnt->masterFbMapSize - 
+		      pMga->Dac.CursorOffscreenMemSize;
+		} else {
+		    pMga->HWCursor = FALSE;
+		    xf86DrvMsg(pScrn->scrnIndex, X_PROBED,
+			       "Too little offscreen memory for HW cursor; "
+			       "using SW cursor\n");
+		}
+	    }
+	} else { /* Second CRTC */
+	    pMga->FbUsableSize = pMgaEnt->slaveFbMapSize;
+	    pMga->HWCursor = FALSE;
+	}
+    } else {
+        pMga->FbUsableSize = pMga->FbMapSize - pMga->YDstOrg * bytesPerPixel;
+           /* Allocate HW cursor buffer at the end of video ram */
+        if( pMga->HWCursor && pMga->Dac.CursorOffscreenMemSize ) {
+	    if( pScrn->virtualY * pScrn->displayWidth * 
+	        pScrn->bitsPerPixel / 8 <=
+        	pMga->FbUsableSize - pMga->Dac.CursorOffscreenMemSize ) {
+	        pMga->FbUsableSize -= pMga->Dac.CursorOffscreenMemSize;
+	        pMga->FbCursorOffset =
+		  pMga->FbMapSize - pMga->Dac.CursorOffscreenMemSize;
+	    } else {
+	        pMga->HWCursor = FALSE;
+	        xf86DrvMsg(pScrn->scrnIndex, X_PROBED,
+			   "Too little offscreen memory for HW cursor; "
+			   "using SW cursor\n");
+	    }
+	}
+    }
     /*
      * XXX This should be taken into account in some way in the mode valdation
      * section.
      */
 
-    /* Allocate HW cursor buffer at the end of video ram */
-    if( pMga->HWCursor && pMga->Dac.CursorOffscreenMemSize ) {
-        if( pScrn->virtualY * pScrn->displayWidth * pScrn->bitsPerPixel / 8 <=
-        	pMga->FbUsableSize - pMga->Dac.CursorOffscreenMemSize ) {
-	    pMga->FbUsableSize -= pMga->Dac.CursorOffscreenMemSize;
-            pMga->FbCursorOffset =
-                pMga->FbMapSize - pMga->Dac.CursorOffscreenMemSize;
-        } else {
-            pMga->HWCursor = FALSE;
-            xf86DrvMsg(pScrn->scrnIndex, X_PROBED,
-                "Too little offscreen memory for HW cursor; using SW cursor\n");
-        }
-    }
 
     /* Load bpp-specific modules */
     switch (pScrn->bitsPerPixel) {
@@ -2327,8 +2361,9 @@ static void FillModeInfoStruct(ScrnInfoPtr pScrn, DisplayModePtr mode)
     pMga->pMgaModeInfo->ulVSync = mode->VSyncEnd - mode->VSyncStart;
     pMga->pMgaModeInfo->ulVBPorch = mode->VTotal - mode->VSyncEnd;
     /* Use DstOrg directly */
-    pMga->pMgaModeInfo->ulDstOrg = pMga->DstOrg;
-    pMga->pMgaModeInfo->ulDisplayOrg = pMga->DstOrg;
+    /* This is an offset in pixels not memory */
+    pMga->pMgaModeInfo->ulDstOrg = pMga->DstOrg / (pScrn->bitsPerPixel / 8);
+    pMga->pMgaModeInfo->ulDisplayOrg = pMga->DstOrg / (pScrn->bitsPerPixel / 8);
     pMga->pMgaModeInfo->ulPanXGran = 0;
     pMga->pMgaModeInfo->ulPanYGran = 0;
 }
@@ -2369,7 +2404,8 @@ MGAModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
     if(pMga->SecondCrtc == TRUE) {
         pMga->pMgaModeInfo->flOutput = MGAMODEINFO_ANALOG2 |
 	                               MGAMODEINFO_SECOND_CRTC |
-                                       MGAMODEINFO_FORCE_PITCH;
+                                       MGAMODEINFO_FORCE_PITCH |
+	 			       MGAMODEINFO_FORCE_DISPLAYORG;
     } else {
         pMga->pMgaModeInfo->flOutput = MGAMODEINFO_ANALOG1 | 
 	 			       MGAMODEINFO_FORCE_PITCH;
@@ -2511,10 +2547,14 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	  pMgaEnt->pClientStruct = pMga->pClientStruct;
 	  pMgaEnt->pBoard = pMga->pBoard;
 	  pMgaEnt->pMgaHwInfo = pMga->pMgaHwInfo;
+	  ErrorF("Crtc1 FbAddress : 0x%x, FbMapSize : 0x%x\n",
+		 pMga->FbAddress, pMga->FbMapSize);
        } else { /* Ref count is 2 */
 	  pMga->pClientStruct = pMgaEnt->pClientStruct;
 	  pMga->pBoard = pMgaEnt->pBoard;
 	  pMga->pMgaHwInfo = pMgaEnt->pMgaHwInfo;
+	  ErrorF("Crtc2 FbAddress : 0x%x, FbMapSize : 0x%x\n",
+		 pMga->FbAddress, pMga->FbMapSize);
        }
 #endif /* USEMGAHAL */
     } else {
@@ -2539,7 +2579,7 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     vgaHWGetIOBase(hwp);
 
     /* Map the VGA memory when the primary video */
-    if (pMga->Primary && !pMga->FBDev) {
+    if (pMga->Primary && !pMga->FBDev && pMga->SecondCrtc == FALSE) {
 	hwp->MapSize = 0x10000;
 	if (!vgaHWMapMem(pScrn))
 	    return FALSE;

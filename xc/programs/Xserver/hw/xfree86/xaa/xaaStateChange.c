@@ -1499,6 +1499,7 @@ XAAInitStateWrap(ScreenPtr pScreen, XAAInfoRecPtr infoRec)
 {
    ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
    XAAStateWrapPtr pStatePriv;
+   int i = 0;
    
    if (XAAStateGeneration != serverGeneration) {
       if((XAAStateIndex = AllocateScreenPrivateIndex()) < 0) return FALSE;
@@ -1508,6 +1509,14 @@ XAAInitStateWrap(ScreenPtr pScreen, XAAInfoRecPtr infoRec)
    pScreen->devPrivates[XAAStateIndex].ptr = (pointer)pStatePriv;   
    pStatePriv->RestoreAccelState = infoRec->RestoreAccelState;
    pStatePriv->pScrn = pScrn;
+   
+   /* Initialize the last screen to -1 so whenever an accel function
+    * is called the proper state is setup
+    */
+   while(i < pScrn->numEntities) {
+      xf86SetLastScrnFlag(pScrn->entityList[i], -1);
+      i++;
+   }
 /* Do the wrapping */
    XAA_STATE_WRAP(Sync);
    XAA_STATE_WRAP(SetupForScreenToScreenCopy);

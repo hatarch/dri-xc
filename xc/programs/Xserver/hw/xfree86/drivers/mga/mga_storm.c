@@ -589,6 +589,7 @@ MGARestoreAccelState(ScrnInfoPtr pScrn)
    MGAPtr pMga = MGAPTR(pScrn);
    MGAFBLayout *pLayout = &pMga->CurrentLayout;
 
+   MGAStormSync(pScrn);
    WAITFIFO(12);
    OUTREG(MGAREG_MACCESS, pMga->MAccess);
    OUTREG(MGAREG_PITCH, pLayout->displayWidth);
