@@ -10,16 +10,13 @@
  *  Inspired by cir.h
  */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/cirrus/lg.h,v 1.11 2000/12/06 15:35:16 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/cirrus/lg.h,v 1.10 2000/02/08 13:13:15 eich Exp $ */
 
 #ifndef LG_H
 #define LG_H
+
+
 #define LG_DEBUG
-
-extern ScrnInfoPtr LgProbe(int entity);
-extern OptionInfoPtr	LgAvailableOptions(int chipid);
-
-# ifdef _LG_PRIVATE_
 
 /* Saved registers that are not part of the core VGA */
 /* CRTC >= 0x19; Sequencer >= 0x05; Graphics >= 0x09; Attribute >= 0x15 */
@@ -101,7 +98,6 @@ typedef struct lgRec {
 	int			blitYDir;
 } LgRec, *LgPtr;
 
-# endif /* _LG_PRIVATE_ */
 #endif /* LG_H */
 
 

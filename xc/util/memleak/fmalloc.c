@@ -22,7 +22,7 @@ in this Software without prior written authorization from The Open Group.
  * Author:  Keith Packard, MIT X Consortium
  */
 
-/* $XFree86: xc/util/memleak/fmalloc.c,v 3.10 2000/12/08 21:43:22 keithp Exp $ */
+/* $XFree86: xc/util/memleak/fmalloc.c,v 3.9 2000/08/31 19:04:00 tsi Exp $ */
 
 
 /*
@@ -102,7 +102,10 @@ typedef struct _head {
 
 typedef struct _tail {
     magic    	    tailMagic;
+#if defined(__alpha) || defined(__alpha__) || \
+    defined(ia64) || deined(__ia64__)
     magic    	    tailPad;
+#endif
 } TailRec, *TailPtr;
 
 #define Header(p)	((HeadPtr) (((char *) (p)) - sizeof (HeadRec)))
@@ -484,7 +487,6 @@ CheckMemory ()
 {
     mem	foo;
 
-    foo = 1;
     fprintf (stderr, "\nCheckMemory\n");
     fprintf (stderr, "%d bytes active memory in %d allocations\n",
 	     activeMemoryTotal, activeMemoryCount);

@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/mesa/src/drv/i810/Imakefile,v 1.13 2000/12/12 23:24:27 dawes Exp $
+XCOMM $XFree86: xc/lib/GL/mesa/src/drv/i810/Imakefile,v 1.12 2000/11/13 23:31:27 dawes Exp $
 
 #include <Threads.tmpl>
 
@@ -13,16 +13,13 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 #endif
 
 #ifdef i386Architecture
-#if MesaUseMMX
-     MMX_DEFS = -DUSE_MMX_ASM
-#endif
-#if MesaUse3DNow
+#ifdef MesaUse3DNow
    3DNOW_DEFS = -DUSE_3DNOW_ASM
 #endif
-#if MesaUseKatmai
+#ifdef MesaUseKatmai
   KATMAI_DEFS = -DUSE_KATMAI_ASM
 #endif
-  ASM_DEFINES = -DUSE_X86_ASM $(MMX_DEFS) $(3DNOW_DEFS) $(KATMAI_DEFS)
+  ASM_DEFINES = -DUSE_X86_ASM -DUSE_MMX_ASM $(3DNOW_DEFS) $(KATMAI_DEFS)
 #endif
 
 #if BuildXF86DRI
@@ -252,13 +249,11 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		../../X86/x86_xform_raw3.o \
 		../../X86/x86_xform_raw4.o
 
-#if MesaUseMMX
      MMX_SRCS = ../../X86/mmx_blend.S
 
      MMX_OBJS = ../../X86/mmx_blend.o
-#endif
 
-#if MesaUse3DNow
+#ifdef MesaUse3DNow
    3DNOW_SRCS = ../../X86/3dnow.c \
 		../../X86/3dnow_norm_raw.S \
 		../../X86/3dnow_vertex.S \
@@ -284,7 +279,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		../../X86/3dnow_xform_raw4.o
 #endif
 
-#if MesaUseKatmai
+#ifdef MesaUseKatmai
   KATMAI_SRCS = ../../X86/katmai.c \
 		../../X86/katmai_norm_raw.S \
 		../../X86/katmai_vertex.S \

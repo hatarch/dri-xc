@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/programs/Xserver/render/glyph.c,v 1.4 2000/12/05 03:13:31 keithp Exp $
+ * $XFree86: xc/programs/Xserver/render/glyph.c,v 1.3 2000/11/20 07:13:12 keithp Exp $
  *
  * Copyright © 2000 SuSE, Inc.
  *
@@ -265,9 +265,7 @@ DeleteGlyph (GlyphSetPtr glyphSet, Glyph id)
 	gr->glyph = DeletedGlyph;
 	glyphSet->hash.tableEntries--;
 	FreeGlyph (glyph, glyphSet->fdepth);
-	return TRUE;
     }
-    return FALSE;
 }
 
 GlyphPtr
@@ -284,6 +282,7 @@ FindGlyph (GlyphSetPtr glyphSet, Glyph id)
 GlyphPtr
 AllocateGlyph (xGlyphInfo *gi, int fdepth)
 {
+    int		byteWidth;
     int		size;
     GlyphPtr	glyph;
 

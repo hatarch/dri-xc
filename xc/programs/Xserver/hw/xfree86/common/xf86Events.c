@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Events.c,v 3.104 2000/12/07 20:32:54 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Events.c,v 3.101 2000/11/18 19:37:09 tsi Exp $ */
 /*
  * Copyright 1990,91 by Thomas Roell, Dinkelscherben, Germany.
  *
@@ -1093,9 +1093,9 @@ xf86SigHandler(int signo)
 #ifdef XF86BIGFONT
   XF86BigfontCleanup();
 #endif
-#if defined(XFree86LOADER)
-  if (xf86Initialising)
-      LoaderCheckUnresolved(LD_RESOLV_IFDONE);
+#if defined(DEBUG) && defined(XFree86LOADER)
+  if (signo == SIGSEGV)
+      LoaderDumpSymbols();
 #endif
   FatalError("Caught signal %d.  Server aborting\n", signo);
 }
@@ -1323,24 +1323,11 @@ xf86EnableInputHandler(pointer handler)
 	AddEnabledDevice(ih->fd);
 }
 
-/*
- * As used currently by the DRI, the return value is ignored.
- */
 Bool
 xf86EnableVTSwitch(Bool new)
 {
-    static Bool def = TRUE;
-    Bool old;
-
-    old = VTSwitchEnabled;
-    if (!new) {
-	/* Disable VT switching */
-	def = VTSwitchEnabled;
-	VTSwitchEnabled = FALSE;
-    } else {
-	/* Restore VT switching to default */
-	VTSwitchEnabled = def;
-    }
+    Bool old        = VTSwitchEnabled;
+    VTSwitchEnabled = new;
     return old;
 }
 

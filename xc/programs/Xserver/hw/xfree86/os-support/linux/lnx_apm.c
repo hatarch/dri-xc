@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/linux/lnx_apm.c,v 3.9 2000/12/08 20:13:37 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/linux/lnx_apm.c,v 3.8 2000/12/01 17:43:07 dawes Exp $ */
 
 #include "X.h"
 #include "os.h"
@@ -121,10 +121,8 @@ xf86OSPMOpen(void)
    if (APMihPtr || !xf86Info.pmFlag)
        return NULL;
    
-   if (access( APM_PROC, R_OK ) || ((fd = open( APM_PROC, O_RDONLY)) == -1)) {
-       xf86MsgVerb(X_WARNING,3,"Cannot open APM\n");
+   if (access( APM_PROC, R_OK ) || ((fd = open( APM_PROC, O_RDONLY)) == -1))
        return NULL;
-   }
    close( fd );
 #ifdef DEBUG
    ErrorF("APM: Opening device\n");
@@ -133,10 +131,8 @@ xf86OSPMOpen(void)
        xf86PMGetEventFromOs = lnxPMGetEventFromOs;
        xf86PMConfirmEventToOs = lnxPMConfirmEventToOs;
        APMihPtr = xf86AddInputHandler(fd,xf86HandlePMEvents,NULL);
-       xf86MsgVerb(X_INFO,3,"Open APM successful\n");
        return lnxCloseAPM;
    }
-   xf86MsgVerb(X_WARNING,3,"Open APM failed\n");
    return NULL;
 }
 

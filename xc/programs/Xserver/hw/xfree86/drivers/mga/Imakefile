@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/Imakefile,v 1.39 2000/12/14 16:38:49 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/Imakefile,v 1.37 2000/10/09 23:12:45 alanh Exp $
 XCOMM
 XCOMM This is an Imakefile for the MGA driver.  
 XCOMM
@@ -19,51 +19,25 @@ DRIINCLUDES = -I$(SERVERSRC)/GL/dri -I$(LIBSRC)/GL/dri \
 DRIDEFINES = $(GLX_DEFINES)
 #endif
 
-#if DoLoadableServer && (HaveMatroxHal || BuildMatroxHal)
-#define BuildHalModule YES
-#else
-#define BuildHalModule NO
-#endif
-
-#if !DoLoadableServer && UseMatroxHal && (HaveMatroxHal || BuildMatroxHal)
-#define BuildHalStatic YES
-#else
-#define BuildHalStatic NO
-#endif
-
-#if BuildHalModule
-MGAHALMODSRC = mga_halmod.c
-MGAHALMODOBJ = mga_halmod.o
-#endif
-
 #if UseMatroxHal
+MGAHALSRCS = clientlx.c
 MGAHALDEFINES = -DUSEMGAHAL
-#if BuildMatroxHal
-MGAHALINCLUDES = -Ihallib
-#else
-MGAHALINCLUDES = -IHALlib
-#endif
-#endif
-
-#if BuildHalModule || BuildHalStatic
-MGAHALSRCS = $(MGAHALMODSRC) clientlx.c
 #if !BuildMatroxHal
-MGAHALOBJS = $(MGAHALMODOBJ) clientlx.o HALlib/mgaHALlib.a
+MGAHALOBJS = clientlx.o HALlib/mgaHALlib.a
+MGAHALINCLUDES = -IHALlib
 #else
-MGAHALOBJS = $(MGAHALMODOBJ) clientlx.o hallib/libmga_hal.a
+MGAHALOBJS = clientlx.o hallib/libmga_hal.a
+MGAHALINCLUDES = -Ihallib
 hallib/libmga_hal.a: $(SUBDIRS)
 #endif
 #endif
 
-MGASRCS = mga_driver.c mga_hwcurs.c /* mga_cmap.c */ mga_dac3026.c mga_dacG.c \
+SRCS = mga_driver.c mga_hwcurs.c /* mga_cmap.c */ mga_dac3026.c mga_dacG.c \
        mga_storm8.c mga_storm16.c mga_storm24.c mga_storm32.c mga_arc.c \
-       mga_dga.c mga_shadow.c mga_video.c  $(DRISRCS)
-MGAOBJS = mga_driver.o mga_hwcurs.o /* mga_cmap.o */ mga_dac3026.o mga_dacG.o \
+       mga_dga.c mga_shadow.c mga_video.c $(MGAHALSRCS) $(DRISRCS)
+OBJS = mga_driver.o mga_hwcurs.o /* mga_cmap.o */ mga_dac3026.o mga_dacG.o \
        mga_storm8.o mga_storm16.o mga_storm24.o mga_storm32.o mga_arc.o \
-       mga_dga.o mga_shadow.o mga_video.o  $(DRIOBJS)
-
-SRCS = $(MGASRCS) $(MGAHALSRCS)
-OBJS = $(MGAOBJS) $(MGAHALOBJS)
+       mga_dga.o mga_shadow.o mga_video.o $(MGAHALOBJS) $(DRIOBJS)
 
 #if defined(XF86DriverSDK)
 INCLUDES = -I. -I../../include
@@ -89,14 +63,7 @@ SubdirLibraryRule($(OBJS))
 
 ModuleObjectRule()
 
-#if BuildHalStatic
 ObjectModuleTarget(mga,$(OBJS))
-#else
-ObjectModuleTarget(mga,$(MGAOBJS))
-#endif
-#if BuildHalModule
-ObjectModuleTarget(mga_hal,$(MGAHALOBJS))
-#endif
 
 ObjectFromSpecialSource(mga_storm8, mga_storm, -DPSZ=8)
 ObjectFromSpecialSource(mga_storm16, mga_storm, -DPSZ=16)
@@ -104,9 +71,6 @@ ObjectFromSpecialSource(mga_storm24, mga_storm, -DPSZ=24)
 ObjectFromSpecialSource(mga_storm32, mga_storm, -DPSZ=32)
   
 InstallObjectModule(mga,$(MODULEDIR),drivers)
-#if BuildHalModule
-InstallObjectModule(mga_hal,$(MODULEDIR),drivers)
-#endif
 
 #if !defined(XF86DriverSDK)
 CppManTarget(mga,)
@@ -130,12 +94,8 @@ InstallDriverSDKNonExecFile(mga_reg.h,$(DRIVERSDKDIR)/drivers/mga)
 InstallDriverSDKNonExecFile(mga_shadow.c,$(DRIVERSDKDIR)/drivers/mga)
 InstallDriverSDKNonExecFile(mga_storm.c,$(DRIVERSDKDIR)/drivers/mga)
 InstallDriverSDKNonExecFile(mga_video.c,$(DRIVERSDKDIR)/drivers/mga)
-InstallDriverSDKNonExecFile(mga_halmod.c,$(DRIVERSDKDIR)/drivers/mga)
 
 InstallDriverSDKObjectModule(mga,$(DRIVERSDKMODULEDIR),drivers)
-#if BuildMatroxHal
-InstallDriverSDKObjectModule(mga_hal,$(DRIVERSDKMODULEDIR),drivers)
-#endif
 
 #if BuildMatroxHal
 MakeSubdirs($(SUBDIRS))

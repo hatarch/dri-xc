@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/lib/Xft/xftdraw.c,v 1.10 2000/12/15 17:12:52 keithp Exp $
+ * $XFree86: xc/lib/Xft/xftdraw.c,v 1.4 2000/12/01 21:32:01 keithp Exp $
  *
  * Copyright © 2000 Keith Packard, member of The XFree86 Project, Inc.
  *
@@ -24,7 +24,6 @@
 
 #include <stdlib.h>
 #include "xftint.h"
-#include <X11/Xutil.h>
 
 XftDraw *
 XftDrawCreate (Display   *dpy,
@@ -44,90 +43,7 @@ XftDrawCreate (Display   *dpy,
     draw->core_set = False;
     draw->render_set = False;
     draw->render_able = False;
-    draw->clip = 0;
     return draw;
-}
-
-XftDraw *
-XftDrawCreateBitmap (Display	*dpy,
-		     Pixmap	bitmap)
-{
-    XftDraw	*draw;
-
-    draw = (XftDraw *) malloc (sizeof (XftDraw));
-    if (!draw)
-	return 0;
-    draw->dpy = dpy;
-    draw->drawable = (Drawable) bitmap;
-    draw->visual = 0;
-    draw->colormap = 0;
-    draw->core_set = False;
-    draw->render_set = False;
-    draw->render_able = False;
-    draw->clip = 0;
-    return draw;
-}
-
-static XRenderPictFormat *
-_XftDrawFormat (XftDraw	*draw)
-{
-    if (draw->visual == 0)
-    {
-	XRenderPictFormat   pf;
-
-	pf.type = PictTypeDirect;
-	pf.depth = 1;
-	pf.direct.alpha = 0;
-	pf.direct.alphaMask = 1;
-	return XRenderFindFormat (draw->dpy,
-				  (PictFormatType|
-				   PictFormatDepth|
-				   PictFormatAlpha|
-				   PictFormatAlphaMask),
-				  &pf,
-				  0);
-    }
-    else
-	return XRenderFindVisualFormat (draw->dpy, draw->visual);
-}
-
-static XRenderPictFormat *
-_XftDrawFgFormat (XftDraw	*draw)
-{
-    XRenderPictFormat   pf;
-
-    if (draw->visual == 0)
-    {
-	pf.type = PictTypeDirect;
-	pf.depth = 1;
-	pf.direct.alpha = 0;
-	pf.direct.alphaMask = 1;
-	return XRenderFindFormat (draw->dpy,
-				  (PictFormatType|
-				   PictFormatDepth|
-				   PictFormatAlpha|
-				   PictFormatAlphaMask),
-				  &pf,
-				  0);
-    }
-    else
-    {
-	pf.type = PictTypeDirect;
-	pf.depth = 32;
-	pf.direct.redMask = 0xff;
-	pf.direct.greenMask = 0xff;
-	pf.direct.blueMask = 0xff;
-	pf.direct.alphaMask = 0xff;
-	return XRenderFindFormat (draw->dpy,
-				  (PictFormatType|
-				   PictFormatDepth|
-				   PictFormatRedMask|
-				   PictFormatGreenMask|
-				   PictFormatBlueMask|
-				   PictFormatAlphaMask),
-				  &pf,
-				  0);
-    }
 }
 
 void
@@ -157,8 +73,6 @@ XftDrawDestroy (XftDraw	*draw)
     }
     if (draw->core_set)
 	XFreeGC (draw->dpy, draw->core.draw_gc);
-    if (draw->clip)
-	XDestroyRegion (draw->clip);
     free (draw);
 }
 
@@ -170,13 +84,18 @@ XftDrawRenderPrepare (XftDraw	*draw,
     if (!draw->render_set)
     {
 	XRenderPictFormat	    *format;
-	XRenderPictFormat	    *pix_format;
+	XRenderPictFormat	    pf, *pix_format;
 	XRenderPictureAttributes    pa;
 
 	draw->render_set = True;
 	draw->render_able = False;
-	format = _XftDrawFormat (draw);
-	pix_format = _XftDrawFgFormat (draw);
+	format = XRenderFindVisualFormat (draw->dpy, draw->visual);
+	pf.depth = 32;
+	pf.type = PictTypeDirect;
+	pix_format = XRenderFindFormat (draw->dpy, 
+					PictFormatType|PictFormatDepth, 
+					&pf, 
+					0);
 	if (format && pix_format)
 	{
 	    draw->render_able = True;
@@ -191,9 +110,6 @@ XftDrawRenderPrepare (XftDraw	*draw,
 							 pix_format,
 							 CPRepeat, &pa);
 	    draw->render.fg_color.red = ~color->color.red;
-	    if (draw->clip)
-		XRenderSetPictureClipRegion (draw->dpy, draw->render.pict,
-					     draw->clip);
 	}
     }
     if (!draw->render_able)
@@ -212,37 +128,22 @@ XftDrawCorePrepare (XftDraw	*draw,
 		    XftColor	*color,
 		    XftFont	*font)
 {
+    XGCValues	    gcv;
 
     if (!draw->core_set)
     {
-	XGCValues	    gcv;
-	unsigned long	    mask;
 	draw->core_set = True;
 
 	draw->core.fg = color->pixel;
 	gcv.foreground = draw->core.fg;
-	mask = GCForeground;
-	if (font)
-	{
-	    draw->core.font = font->u.core.font->fid;
-	    gcv.font = draw->core.font;
-	    mask |= GCFont;
-	}
 	draw->core.draw_gc = XCreateGC (draw->dpy, draw->drawable, 
-					mask, &gcv);
-	if (draw->clip)
-	    XSetRegion (draw->dpy, draw->core.draw_gc, draw->clip);
+					GCForeground, &gcv);
+	
     }
     if (draw->core.fg != color->pixel)
-    {
-	draw->core.fg = color->pixel;
-	XSetForeground (draw->dpy, draw->core.draw_gc, draw->core.fg);
-    }
-    if (font && draw->core.font != font->u.core.font->fid)
-    {
-	draw->core.font = font->u.core.font->fid;
-	XSetFont (draw->dpy, draw->core.draw_gc, draw->core.font);
-    }
+	XSetForeground (draw->dpy, draw->core.draw_gc, color->pixel);
+    if (font && gcv.font != font->u.core.font->fid)
+	XSetFont (draw->dpy, draw->core.draw_gc, font->u.core.font->fid);
     return True;
 }
 
@@ -252,7 +153,7 @@ XftDrawString8 (XftDraw		*draw,
 		XftFont		*font,
 		int		x,
 		int		y,
-		XftChar8	*string,
+		unsigned char	*string,
 		int		len)
 {
     if (font->core)
@@ -261,13 +162,11 @@ XftDrawString8 (XftDraw		*draw,
 	XDrawString (draw->dpy, draw->drawable, draw->core.draw_gc, x, y, 
 		     (char *) string, len);
     }
-#ifdef FREETYPE2
     else if (XftDrawRenderPrepare (draw, color, font))
     {
 	XftRenderString8 (draw->dpy, draw->render.fg_pict, font->u.ft.font,
 			  draw->render.pict, 0, 0, x, y, string, len);
     }
-#endif
 }
 
 #define N16LOCAL    256
@@ -278,7 +177,7 @@ XftDrawString16 (XftDraw	*draw,
 		 XftFont	*font,
 		 int		x,
 		 int		y,
-		 XftChar16	*string,
+		 unsigned short	*string,
 		 int		len)
 {
     if (font->core)
@@ -293,13 +192,11 @@ XftDrawString16 (XftDraw	*draw,
 	if (xc != xcloc)
 	    free (xc);
     }
-#ifdef FREETYPE2
     else if (XftDrawRenderPrepare (draw, color, font))
     {
 	XftRenderString16 (draw->dpy, draw->render.fg_pict, font->u.ft.font,
 			   draw->render.pict, 0, 0, x, y, string, len);
     }
-#endif
 }
 
 void
@@ -308,7 +205,7 @@ XftDrawString32 (XftDraw	*draw,
 		 XftFont	*font,
 		 int		x,
 		 int		y,
-		 XftChar32	*string,
+		 unsigned int	*string,
 		 int		len)
 {
     if (font->core)
@@ -323,13 +220,11 @@ XftDrawString32 (XftDraw	*draw,
 	if (xc != xcloc)
 	    free (xc);
     }
-#ifdef FREETYPE2
     else if (XftDrawRenderPrepare (draw, color, font))
     {
 	XftRenderString32 (draw->dpy, draw->render.fg_pict, font->u.ft.font,
 			   draw->render.pict, 0, 0, x, y, string, len);
     }
-#endif
 }
 
 void
@@ -351,60 +246,4 @@ XftDrawRect (XftDraw	    *draw,
 	XFillRectangle (draw->dpy, draw->drawable, draw->core.draw_gc,
 			x, y, width, height);
     }
-}
-
-Bool
-XftDrawSetClip (XftDraw	*draw,
-		Region	r)
-{
-    Region			n = 0;
-
-    if (!r && !draw->clip)
-	return True;
-
-    if (r)
-    {
-	n = XCreateRegion ();
-	if (n)
-	{
-	    if (!XUnionRegion (n, r, n))
-	    {
-		XDestroyRegion (n);
-		return False;
-	    }
-	}
-    }
-    if (draw->clip)
-    {
-	XDestroyRegion (draw->clip);
-    }
-    draw->clip = n;
-    if (draw->render_able)
-    {
-	XRenderPictureAttributes	pa;
-        if (n)
-	{
-	    XRenderSetPictureClipRegion (draw->dpy, draw->render.pict, n);
-	}
-	else
-	{
-	    pa.clip_mask = None;
-	    XRenderChangePicture (draw->dpy, draw->render.pict,
-				  CPClipMask, &pa);
-	}
-    }
-    if (draw->core_set)
-    {
-	XGCValues   gv;
-	
-	if (n)
-	    XSetRegion (draw->dpy, draw->core.draw_gc, n);
-	else
-	{
-	    gv.clip_mask = None;
-	    XChangeGC (draw->dpy, draw->core.draw_gc,
-		       GCClipMask, &gv);
-	}
-    }
-    return True;
 }

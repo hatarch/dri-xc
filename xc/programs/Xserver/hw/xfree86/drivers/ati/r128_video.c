@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/r128_video.c,v 1.14 2000/12/07 20:42:52 mvojkovi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/r128_video.c,v 1.11 2000/12/03 23:41:57 mvojkovi Exp $ */
 
 #include "r128.h"
 #include "r128_reg.h"
@@ -17,6 +17,7 @@
 #define CLIENT_VIDEO_ON 0x04
 
 #define TIMER_MASK      (OFF_TIMER | FREE_TIMER)
+
 
 #ifndef XvExtension
 void R128InitVideo(ScreenPtr pScreen) {}
@@ -271,8 +272,8 @@ RegionsEqual(RegionPtr A, RegionPtr B)
 
    Takes the dst box in standard X BoxRec form (top and left
    edges inclusive, bottom and right exclusive).  The new dst
-   box is returned.  The source boundaries are given (xa, ya
-   inclusive, xb, yb exclusive) and returned are the new source
+   box is returned.  The source boundaries are given (x1, y1
+   inclusive, x2, y2 exclusive) and returned are the new source
    boundaries in 16.16 fixed point.
 */
 
@@ -281,10 +282,10 @@ RegionsEqual(RegionPtr A, RegionPtr B)
 static Bool
 R128ClipVideo(
   BoxPtr dst,
-  INT32 *xa,
-  INT32 *xb,
-  INT32 *ya,
-  INT32 *yb,
+  INT32 *x1,
+  INT32 *x2,
+  INT32 *y1,
+  INT32 *y2,
   RegionPtr reg,
   INT32 width,
   INT32 height
@@ -293,58 +294,58 @@ R128ClipVideo(
     BoxPtr extents = REGION_EXTENTS(DummyScreen, reg);
     int diff;
 
-    hscale = ((*xb - *xa) << 16) / (dst->x2 - dst->x1);
-    vscale = ((*yb - *ya) << 16) / (dst->y2 - dst->y1);
+    hscale = ((*x2 - *x1) << 16) / (dst->x2 - dst->x1);
+    vscale = ((*y2 - *y1) << 16) / (dst->y2 - dst->y1);
 
-    *xa <<= 16; *xb <<= 16;
-    *ya <<= 16; *yb <<= 16;
+    *x1 <<= 16; *x2 <<= 16;
+    *y1 <<= 16; *y2 <<= 16;
 
     diff = extents->x1 - dst->x1;
     if(diff > 0) {
 	dst->x1 = extents->x1;
-	*xa += diff * hscale;
+	*x1 += diff * hscale;
     }
     diff = dst->x2 - extents->x2;
     if(diff > 0) {
 	dst->x2 = extents->x2;
-	*xb -= diff * hscale;
+	*x2 -= diff * hscale;
     }
     diff = extents->y1 - dst->y1;
     if(diff > 0) {
 	dst->y1 = extents->y1;
-	*ya += diff * vscale;
+	*y1 += diff * vscale;
     }
     diff = dst->y2 - extents->y2;
     if(diff > 0) {
 	dst->y2 = extents->y2;
-	*yb -= diff * vscale;
+	*y2 -= diff * vscale;
     }
 
-    if(*xa < 0) {
-	diff =  (- *xa + hscale - 1)/ hscale;
+    if(*x1 < 0) {
+	diff =  (- *x1 + hscale - 1)/ hscale;
 	dst->x1 += diff;
-	*xa += diff * hscale;
+	*x1 += diff * hscale;
     }
-    delta = *xb - (width << 16);
+    delta = *x2 - (width << 16);
     if(delta > 0) {
 	diff = (delta + hscale - 1)/ hscale;
 	dst->x2 -= diff;
-	*xb -= diff * hscale;
+	*x2 -= diff * hscale;
     }
-    if(*xa >= *xb) return FALSE;
+    if(*x1 >= *x2) return FALSE;
 
-    if(*ya < 0) {
-	diff =  (- *ya + vscale - 1)/ vscale;
+    if(*y1 < 0) {
+	diff =  (- *y1 + vscale - 1)/ vscale;
 	dst->y1 += diff;
-	*ya += diff * vscale;
+	*y1 += diff * vscale;
     }
-    delta = *yb - (height << 16);
+    delta = *y2 - (height << 16);
     if(delta > 0) {
 	diff = (delta + vscale - 1)/ vscale;
 	dst->y2 -= diff;
-	*yb -= diff * vscale;
+	*y2 -= diff * vscale;
     }
-    if(*ya >= *yb) return FALSE;
+    if(*y1 >= *y2) return FALSE;
 
     if((dst->x1 != extents->x1) || (dst->x2 != extents->x2) ||
        (dst->y1 != extents->y1) || (dst->y2 != extents->y2))
@@ -494,31 +495,18 @@ R128CopyMungedData(
    int h,
    int w
 ){
-   CARD32 *dst;
-   CARD8 *s1, *s2, *s3;
+   CARD32 *dst = (CARD32*)dst1;
    int i, j;
 
+   dstPitch >>= 2;
    w >>= 1;
 
    for(j = 0; j < h; j++) {
-	dst = (CARD32*)dst1;
-	s1 = src1;  s2 = src2;  s3 = src3;
-	i = w;
-	while(i > 4) {
-	   dst[0] = s1[0] | (s1[1] << 16) | (s3[0] << 8) | (s2[0] << 24);
-	   dst[1] = s1[2] | (s1[3] << 16) | (s3[1] << 8) | (s2[1] << 24);
-	   dst[2] = s1[4] | (s1[5] << 16) | (s3[2] << 8) | (s2[2] << 24);
-	   dst[3] = s1[6] | (s1[7] << 16) | (s3[3] << 8) | (s2[3] << 24);
-	   dst += 4; s2 += 4; s3 += 4; s1 += 8;
-	   i -= 4;
+	for(i = 0; i < w; i++) {
+	    dst[i] = src1[i << 1] | (src1[(i << 1) + 1] << 16) |
+		     (src3[i] << 8) | (src2[i] << 24);
 	}
-	while(i--) {
-	   dst[0] = s1[0] | (s1[1] << 16) | (s3[0] << 8) | (s2[0] << 24);
-	   dst++; s2++; s3++;
-	   s1 += 2;
-	}
-
-	dst1 += dstPitch;
+	dst += dstPitch;
 	src1 += srcPitch;
 	if(j & 1) {
 	    src2 += srcPitch2;
@@ -549,20 +537,20 @@ R128AllocateMemory(
 
    pScreen = screenInfo.screens[pScrn->scrnIndex];
 
-   new_linear = xf86AllocateOffscreenLinear(pScreen, size, 16,
+   new_linear = xf86AllocateOffscreenLinear(pScreen, size, 8,
 						NULL, NULL, NULL);
 
    if(!new_linear) {
 	int max_size;
 
-	xf86QueryLargestOffscreenLinear(pScreen, &max_size, 16,
+	xf86QueryLargestOffscreenLinear(pScreen, &max_size, 8,
 						PRIORITY_EXTREME);
 
 	if(max_size < size)
 	   return NULL;
 
 	xf86PurgeUnlockedOffscreenAreas(pScreen);
-	new_linear = xf86AllocateOffscreenLinear(pScreen, size, 16,
+	new_linear = xf86AllocateOffscreenLinear(pScreen, size, 8,
 						NULL, NULL, NULL);
    }
 
@@ -656,27 +644,13 @@ R128PutImage(
 ){
    R128InfoPtr info = R128PTR(pScrn);
    R128PortPrivPtr pPriv = (R128PortPrivPtr)data;
-   INT32 xa, xb, ya, yb;
+   INT32 x1, x2, y1, y2;
    unsigned char *dst_start;
-   int pitch, new_size, offset, s2offset, s3offset;
-   int srcPitch, srcPitch2, dstPitch;
+   int pitch, new_size, offset, offset2 = 0, offset3 = 0;
+   int srcPitch, srcPitch2 = 0, dstPitch;
    int top, left, npixels, nlines, bpp;
    BoxRec dstBox;
    CARD32 tmp;
-
-   /*
-    * s2offset, s3offset - byte offsets into U and V plane of the
-    *                      source where copying starts.  Y plane is
-    *                      done by editing "buf".
-    *
-    * offset - byte offset to the first line of the destination.
-    *
-    * dst_start - byte address to the first displayed pel.
-    *
-    */
-
-   /* make the compiler happy */
-   s2offset = s3offset = srcPitch2 = 0;
 
    if(src_w > (drw_w << 4))
 	drw_w = src_w >> 4;
@@ -684,17 +658,17 @@ R128PutImage(
 	drw_h = src_h >> 4;
 
    /* Clip */
-   xa = src_x;
-   xb = src_x + src_w;
-   ya = src_y;
-   yb = src_y + src_h;
+   x1 = src_x;
+   x2 = src_x + src_w;
+   y1 = src_y;
+   y2 = src_y + src_h;
 
    dstBox.x1 = drw_x;
    dstBox.x2 = drw_x + drw_w;
    dstBox.y1 = drw_y;
    dstBox.y2 = drw_y + drw_h;
 
-   if(!R128ClipVideo(&dstBox, &xa, &xb, &ya, &yb, clipBoxes, width, height))
+   if(!R128ClipVideo(&dstBox, &x1, &x2, &y1, &y2, clipBoxes, width, height))
 	return Success;
 
    dstBox.x1 -= pScrn->frameX0;
@@ -705,21 +679,20 @@ R128PutImage(
    bpp = pScrn->bitsPerPixel >> 3;
    pitch = bpp * pScrn->displayWidth;
 
+   dstPitch = ((width << 1) + 15) & ~15;
+   new_size = ((dstPitch * height) + bpp - 1) / bpp;
+
    switch(id) {
    case FOURCC_YV12:
    case FOURCC_I420:
-	dstPitch = ((width << 1) + 15) & ~15;
-	new_size = ((dstPitch * height) + bpp - 1) / bpp;
 	srcPitch = (width + 3) & ~3;
-	s2offset = srcPitch * height;
+	offset2 = srcPitch * height;
 	srcPitch2 = ((width >> 1) + 3) & ~3;
-	s3offset = (srcPitch2 * (height >> 1)) + s2offset;
+	offset3 = (srcPitch2 * (height >> 1)) + offset2;
 	break;
    case FOURCC_UYVY:
    case FOURCC_YUY2:
    default:
-	dstPitch = ((width << 1) + 15) & ~15;
-	new_size = ((dstPitch * height) + bpp - 1) / bpp;
 	srcPitch = (width << 1);
 	break;
    }
@@ -733,40 +706,38 @@ R128PutImage(
    pPriv->currentBuffer ^= 1;
 
     /* copy data */
-   top = ya >> 16;
-   left = (xa >> 16) & ~1;
-   npixels = ((((xb + 0xffff) >> 16) + 1) & ~1) - left;
+   top = y1 >> 16;
+   left = (x1 >> 16) & ~1;
+   npixels = ((((x2 + 0xffff) >> 16) + 1) & ~1) - left;
+   left <<= 1;
 
-   offset = (pPriv->linear->offset * bpp) + (top * dstPitch);
+   offset = pPriv->linear->offset * bpp;
    if(pPriv->doubleBuffer)
 	offset += pPriv->currentBuffer * new_size * bpp;
-   dst_start = info->FB + offset;
+   dst_start = info->FB + offset + left + (top * dstPitch);
 
    switch(id) {
     case FOURCC_YV12:
     case FOURCC_I420:
 	top &= ~1;
-	dst_start += left << 1;
-	tmp = ((top >> 1) * srcPitch2) + (left >> 1);
-	s2offset += tmp;
-	s3offset += tmp;
+	tmp = ((top >> 1) * srcPitch2) + (left >> 2);
+	offset2 += tmp;
+	offset3 += tmp;
 	if(id == FOURCC_I420) {
-	   tmp = s2offset;
-	   s2offset = s3offset;
-	   s3offset = tmp;
+	   tmp = offset2;
+	   offset2 = offset3;
+	   offset3 = tmp;
 	}
-	nlines = ((((yb + 0xffff) >> 16) + 1) & ~1) - top;
-	R128CopyMungedData(buf + (top * srcPitch) + left, buf + s2offset,
-			   buf + s3offset, dst_start, srcPitch, srcPitch2,
-			   dstPitch, nlines, npixels);
+	nlines = ((((y2 + 0xffff) >> 16) + 1) & ~1) - top;
+	R128CopyMungedData(buf + (top * srcPitch) + (left >> 1),
+			  buf + offset2, buf + offset3, dst_start,
+			  srcPitch, srcPitch2, dstPitch, nlines, npixels);
 	break;
     case FOURCC_UYVY:
     case FOURCC_YUY2:
     default:
-	left <<= 1;
 	buf += (top * srcPitch) + left;
-	nlines = ((yb + 0xffff) >> 16) - top;
-	dst_start += left;
+	nlines = ((y2 + 0xffff) >> 16) - top;
 	R128CopyData(buf, dst_start, srcPitch, dstPitch, nlines, npixels);
 	break;
     }
@@ -781,8 +752,9 @@ R128PutImage(
 					REGION_RECTS(clipBoxes));
     }
 
+    offset += top * dstPitch;
     R128DisplayVideo(pScrn, id, offset, width, height, dstPitch,
-		     xa, xb, ya, &dstBox, src_w, src_h, drw_w, drw_h);
+		     x1, x2, y1, &dstBox, src_w, src_h, drw_w, drw_h);
 
     pPriv->videoStatus = CLIENT_VIDEO_ON;
 

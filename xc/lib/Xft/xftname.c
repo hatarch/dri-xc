@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/lib/Xft/xftname.c,v 1.5 2000/12/14 23:03:56 keithp Exp $
+ * $XFree86: xc/lib/Xft/xftname.c,v 1.4 2000/12/03 00:45:44 keithp Exp $
  *
  * Copyright © 2000 Keith Packard, member of The XFree86 Project, Inc.
  *
@@ -64,7 +64,7 @@ XftNameGetType (const char *object)
     
     for (i = 0; i < NUM_OBJECT_TYPES; i++)
     {
-	if (!_XftStrCmpIgnoreCase (object, _XftObjectTypes[i].object))
+	if (!strcmp (object, _XftObjectTypes[i].object))
 	    return &_XftObjectTypes[i];
     }
     return 0;
@@ -103,7 +103,7 @@ _XftNameConstantLookup (char *string)
     int	i;
     
     for (i = 0; i < NUM_XFT_CONSTANTS; i++)
-	if (!_XftStrCmpIgnoreCase (string, XftConstants[i].name))
+	if (!strcmp (string, XftConstants[i].name))
 	    return &XftConstants[i];
     return 0;
 }
@@ -155,6 +155,8 @@ _XftNameFindNext (const char *cur, const char *delim, char *save, char *last)
     while (*cur && !strchr (delim, *cur))
     {
 	c = *cur++;
+	if (isupper (c))
+	    c = tolower (c);
 	*save++ = c;
     }
     *save = 0;

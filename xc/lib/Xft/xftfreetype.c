@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/lib/Xft/xftfreetype.c,v 1.5 2000/12/15 17:12:53 keithp Exp $
+ * $XFree86: xc/lib/Xft/xftfreetype.c,v 1.3 2000/12/03 19:03:22 keithp Exp $
  *
  * Copyright © 2000 Keith Packard, member of The XFree86 Project, Inc.
  *
@@ -25,8 +25,7 @@
 #include <stdlib.h>
 #include "xftint.h"
 
-FT_Library  _XftFTlibrary;
-
+#ifdef FREETYPE2
 typedef struct _XftFtEncoding {
     const char	*name;
     FT_Encoding	encoding;
@@ -40,10 +39,12 @@ XftFtEncoding	xftFtEncoding[] = {
 };
 
 #define NUM_FT_ENCODINGS    (sizeof xftFtEncoding / sizeof xftFtEncoding[0])
+#endif
 
 XftPattern *
 XftFreeTypeQuery (const char *file, int id, int *count)
 {
+#ifdef FREETYPE2
     FT_Face	face;
     XftPattern	*pat;
     int		slant;
@@ -139,12 +140,14 @@ bail1:
     XftPatternDestroy (pat);
 bail0:
     FT_Done_Face (face);
+#endif
     return 0;
 }
 
 XftFontStruct *
 XftFreeTypeOpen (Display *dpy, XftPattern *pattern)
 {
+#ifdef FREETYPE2
     char	    *file;
     int		    id;
     double	    size;
@@ -362,16 +365,19 @@ bail2:
 bail1:
     FT_Done_Face (font->face);
 bail0:
+#endif
     return 0;
 }
 
 void
 XftFreeTypeClose (Display *dpy, XftFontStruct *font)
 {
+#ifdef FREETYPE2
     XRenderFreeGlyphSet (dpy, font->glyphset);
     if (font->realized)
 	free (font->realized);
     FT_Done_Face (font->face);
+#endif
 }
 		  
 XftFontStruct *
@@ -381,31 +387,3 @@ XftFreeTypeGet (XftFont *font)
 	return 0;
     return font->u.ft.font;
 }
-
-/* #define XFT_DEBUG_FONTSET */
-
-Bool
-XftInitFtLibrary (void)
-{
-    char    **d;
-    
-    if (_XftFTlibrary)
-	return True;
-    if (FT_Init_FreeType (&_XftFTlibrary))
-	return False;
-    _XftFontSet = XftFontSetCreate ();
-    if (!_XftFontSet)
-	return False;
-    for (d = XftConfigDirs; d && *d; d++)
-    {
-#ifdef XFT_DEBUG_FONTSET
-	printf ("scan dir %s\n", *d);
-#endif
-	XftDirScan (_XftFontSet, *d);
-    }
-#ifdef XFT_DEBUG_FONTSET
-    XftPrintFontSet (_XftFontSet);
-#endif
-    return True;
-}
-

@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/lib/Xft/xftpat.c,v 1.5 2000/12/14 23:03:56 keithp Exp $
+ * $XFree86: xc/lib/Xft/xftpat.c,v 1.2 2000/11/30 06:59:45 keithp Exp $
  *
  * Copyright © 2000 Keith Packard, member of The XFree86 Project, Inc.
  *
@@ -87,7 +87,7 @@ XftPatternFind (XftPattern *p, const char *object, Bool insert)
     /* match existing */
     for (i = 0; i < p->num; i++)
     {
-	if (!_XftStrCmpIgnoreCase (object, p->elts[i].object))
+	if (!strcmp (object, p->elts[i].object))
 	    return &p->elts[i];
     }
 
@@ -261,16 +261,9 @@ XftPatternGetInteger (XftPattern *p, const char *object, int id, int *i)
     r = XftPatternGet (p, object, id, &v);
     if (r != XftResultMatch)
 	return r;
-    switch (v.type) {
-    case XftTypeDouble:
-	*i = (int) v.u.d;
-	break;
-    case XftTypeInteger:
-	*i = v.u.i;
-	break;
-    default:
+    if (v.type != XftTypeInteger)
         return XftResultTypeMismatch;
-    }
+    *i = v.u.i;
     return XftResultMatch;
 }
 
@@ -283,16 +276,9 @@ XftPatternGetDouble (XftPattern *p, const char *object, int id, double *d)
     r = XftPatternGet (p, object, id, &v);
     if (r != XftResultMatch)
 	return r;
-    switch (v.type) {
-    case XftTypeDouble:
-	*d = v.u.d;
-	break;
-    case XftTypeInteger:
-	*d = (double) v.u.i;
-	break;
-    default:
+    if (v.type != XftTypeDouble)
         return XftResultTypeMismatch;
-    }
+    *d = v.u.d;
     return XftResultMatch;
 }
 
@@ -353,12 +339,57 @@ bail0:
 }
 
 XftPattern *
+_XftPatternVapBuild (XftPattern *orig, va_list *vap)
+{
+    va_list	va = *vap;
+    const char	*object;
+    XftValue	v;
+    XftPattern	*p;
+    
+    p = orig;
+    if (!p)
+    {
+	p = XftPatternCreate ();
+	if (!p)
+	    return 0;
+    }
+    for (;;)
+    {
+	object = va_arg (va, const char *);
+	if (!object)
+	    break;
+	v.type = va_arg (va, XftType);
+	switch (v.type) {
+	case XftTypeVoid:
+	    goto bail;
+	case XftTypeInteger:
+	    v.u.i = va_arg (va, int);
+	    break;
+	case XftTypeDouble:
+	    v.u.d = va_arg (va, double);
+	    break;
+	case XftTypeString:
+	    v.u.s = va_arg (va, char *);
+	    break;
+	case XftTypeBool:
+	    v.u.b = va_arg (va, Bool);
+	    break;
+	}
+	if (!XftPatternAdd (p, object, v, True))
+	    goto bail;
+    }
+    *vap = va;
+    return p;
+bail:
+    if (!orig)
+	XftPatternDestroy (p);
+    return 0;
+}
+
+XftPattern *
 XftPatternVaBuild (XftPattern *orig, va_list va)
 {
-    XftPattern	*ret;
-    
-    _XftPatternVapBuild (ret, orig, va);
-    return ret;
+    return _XftPatternVapBuild (orig, &va);
 }
 
 XftPattern *
@@ -367,7 +398,7 @@ XftPatternBuild (XftPattern *orig, ...)
     va_list	va;
     
     va_start (va, orig);
-    _XftPatternVapBuild (orig, orig, va);
+    orig = _XftPatternVapBuild (orig, &va);
     va_end (va);
     return orig;
 }

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Mode.c,v 1.36 2000/12/06 15:35:11 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Mode.c,v 1.35 2000/11/16 19:44:54 eich Exp $ */
 
 /*
  * Copyright (c) 1997,1998 by The XFree86 Project, Inc.
@@ -1399,20 +1399,9 @@ xf86ValidateModes(ScrnInfoPtr scrp, DisplayModePtr availModes,
 
     lookupNext:
 	status = xf86LookupMode(scrp, p, clockRanges, strategy);
-	if (status != MODE_OK) {
-		if (p->type & M_T_BUILTIN)
-		    xf86DrvMsg(scrp->scrnIndex, X_WARNING,
-			       "Built-in mode \"%s\" deleted (%s)\n", p->name,
+	if (status != MODE_OK) xf86DrvMsg(scrp->scrnIndex, X_WARNING,
+			       "mode \"%s\" deleted (%s)\n", p->name,
 			       xf86ModeStatusToString(status));
-		else if (p->type & M_T_DEFAULT)
-		    xf86DrvMsg(scrp->scrnIndex, X_WARNING,
-			       "Default mode \"%s\" deleted (%s)\n", p->name,
-			       xf86ModeStatusToString(status));
-		else
-		    xf86DrvMsg(scrp->scrnIndex, X_WARNING,
-			       "Mode \"%s\" deleted (%s)\n", p->name,
-			       xf86ModeStatusToString(status));
-	}
 	if (status == MODE_ERROR) {
 	    ErrorF("xf86ValidateModes: "
 		   "unexpected result from xf86LookupMode()\n");
@@ -1496,15 +1485,10 @@ xf86ValidateModes(ScrnInfoPtr scrp, DisplayModePtr availModes,
 		    xf86DrvMsg(scrp->scrnIndex, X_WARNING,
 			       "Built-in mode \"%s\" deleted (%s)\n", p->name,
 			       xf86ModeStatusToString(p->status));
-		else if (p->type & M_T_DEFAULT)
-		    xf86DrvMsg(scrp->scrnIndex, X_WARNING,
-			       "Default mode \"%s\" deleted (%s)\n", p->name,
-			       xf86ModeStatusToString(p->status));
-		else
+	        else
 		    xf86DrvMsg(scrp->scrnIndex, X_WARNING,
 			       "Mode \"%s\" deleted (%s)\n", p->name,
 			       xf86ModeStatusToString(p->status));
-
 	        goto lookupNext;
 	    }
 	}
@@ -1605,20 +1589,14 @@ xf86PruneDriverModes(ScrnInfoPtr scrp)
 	    return;
 	n = p->next;
 	if (p->status != MODE_OK) {
-#if 0
 	    if (p->type & M_T_BUILTIN)
 		xf86DrvMsg(scrp->scrnIndex, X_WARNING,
 			   "Built-in mode \"%s\" deleted (%s)\n", p->name,
 			   xf86ModeStatusToString(p->status));
-	    else if (p->type & M_T_DEFAULT)
-		    xf86DrvMsg(scrp->scrnIndex, X_WARNING,
-			       "Default mode \"%s\" deleted (%s)\n", p->name,
-			       xf86ModeStatusToString(p->status));
-	    else
-	      xf86DrvMsg(scrp->scrnIndex, X_WARNING,
-			 "Mode \"%s\" deleted (%s)\n", p->name,
-			 xf86ModeStatusToString(p->status));
-#endif
+	    else if ((p->type & M_T_DEFAULT) == 0)
+		xf86DrvMsg(scrp->scrnIndex, X_WARNING,
+			   "Mode \"%s\" deleted (%s)\n", p->name,
+			   xf86ModeStatusToString(p->status));
 	    xf86DeleteMode(&(scrp->modes), p);
 	}
 	p = n;

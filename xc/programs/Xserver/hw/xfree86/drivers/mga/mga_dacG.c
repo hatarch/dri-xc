@@ -2,7 +2,7 @@
  * MGA-1064, MGA-G100, MGA-G200, MGA-G400 RAMDAC driver
  */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_dacG.c,v 1.42 2000/12/06 15:35:20 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_dacG.c,v 1.41 2000/11/02 02:51:19 dawes Exp $ */
 
 /*
  * This is a first cut at a non-accelerated version to work with the
@@ -334,10 +334,8 @@ MGAGInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 		}
 		pReg->Option2 = 0x0000007;
 		break;
+#ifndef USEMGAHAL
 	case PCI_CHIP_MGAG400:
-#ifdef USEMGAHAL
-	       MGA_HAL(break;);
-#endif
 	       if(pMga->Dac.maxPixelClock == 360000) {  /* G400 MAX */
 	           if(pMga->OverclockMem) {
 			/* 150/200  */
@@ -378,9 +376,6 @@ MGAGInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	case PCI_CHIP_MGAG200:
 	case PCI_CHIP_MGAG200_PCI:
 	default:
-#ifdef USEMGAHAL
-	       MGA_HAL(break;);
-#endif
 		if(pMga->OverclockMem) {
                      /* 143 Mhz */
 		    pReg->DacRegs[ MGA1064_SYS_PLL_M ] = 0x06;
@@ -398,6 +393,7 @@ MGAGInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 		else
 		    pReg->Option = 0x4049cd21;
 		break;
+#endif
 	}
 
 	MGA_NOT_HAL(

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/savage/savage_accel.c,v 1.4 2000/12/07 20:26:22 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/savage/savage_accel.c,v 1.2 2000/12/02 15:30:49 tsi Exp $ */
 
 /*
  *
@@ -320,7 +320,7 @@ SavageSetGBD( ScrnInfoPtr pScrn )
     /* Set stride to use GBD. */
 
     VGAOUT8(vgaCRIndex, 0x50);
-    VGAOUT8(vgaCRReg, VGAIN8(vgaCRReg) | 0xC1);
+    VGAOUT8(vgaCRReg, inb(vgaCRReg) | 0xC1);
 
     /* Enable 2D engine. */
 

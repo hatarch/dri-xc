@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bsd/bsd_video.c,v 3.40 2000/12/13 07:02:45 herrb Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bsd/bsd_video.c,v 3.38 2000/11/19 16:38:06 tsi Exp $ */
 /*
  * Copyright 1992 by Rich Murphey <Rich@Rice.edu>
  * Copyright 1993 by David Wexelblat <dwex@goblin.org>
@@ -111,16 +111,6 @@ struct memAccess ioMemInfo = { CONSOLE_GET_IO_INFO, NULL, NULL,
 
 #ifndef MAP_FAILED
 #define MAP_FAILED ((caddr_t)-1)
-#endif
-
-#ifdef __OpenBSD__
-#define SYSCTL_MSG "\tCheck that you have set 'machdep.allowaperture=1'\n"\
-		   "\tin /etc/sysctl.conf and reboot your machine\n" \
-		   "\trefer to xf86(4) for details\n"
-#define SECURELEVEL_MSG \
-                "A card in your system needs more than the aperture driver\n" \
-                "\tYou need to rebuild a kernel with \"Option INSECURE\"\n" \
-                "\tand set securelevel=-1 in /etc/rc.securelevel\n"
 #endif
 
 #ifdef __alpha__
@@ -268,14 +258,8 @@ checkDevMem(Bool warn)
 	} else {
 	    if (warn)
 	    {
-#ifndef __OpenBSD__
 		xf86Msg(X_WARNING, "checkDevMem: failed to open %s and %s\n"
 			"\t(%s)\n", DEV_MEM, DEV_APERTURE, strerror(errno));
-#else /* __OpenBSD__ */
-		xf86Msg(X_WARNING, "checkDevMem: failed to open %s and %s\n"
-			"\t(%s)\n%s", DEV_MEM, DEV_APERTURE, strerror(errno),
-			SYSCTL_MSG);
-#endif /* __OpenBSD__ */
 	    }
 	}
 	
@@ -419,11 +403,6 @@ xf86ReadBIOS(unsigned long Base, unsigned long Offset, unsigned char *Buf,
 		xf86Msg(X_WARNING, 
 			"xf86ReadBIOS: %s mmap[s=%x,a=%x,o=%x] failed (%s)\n",
 			DEV_MEM, Len, Base, Offset, strerror(errno));
-#ifdef __OpenBSD__
-		if (Base < 0xa0000) {
-		    xf86Msg(X_WARNING, SECURELEVEL_MSG);
-		} 
-#endif
 		return(-1);
 	}
 #ifdef DEBUG
@@ -432,7 +411,7 @@ xf86ReadBIOS(unsigned long Base, unsigned long Offset, unsigned char *Buf,
 #endif
 	(void)memcpy(Buf, (void *)(ptr + Offset), Len);
 	(void)munmap((caddr_t)ptr, mlen);
-	xf86MsgVerb(X_INFO, 3, "xf86ReadBIOS(%x, %x, Buf, %x)"
+	xf86Msg(X_INFO, "xf86ReadBIOS(%x, %x, Buf, %x)"
 		"-> %02x %02x %02x %02x...\n",
 		Base, Offset, Len, Buf[0], Buf[1], Buf[2], Buf[3]);
 	return(Len);
@@ -688,13 +667,8 @@ xf86EnableIO()
 
 	if (i386_iopl(TRUE) < 0)
 	{
-#ifndef __OpenBSD__
 		FatalError("%s: Failed to set IOPL for extended I/O\n",
 			   "xf86EnableIO");
-#else
-		FatalError("%s: Failed to set IOPL for extended I/O\n%s",
-			   "xf86EnableIO", SYSCTL_MSG);
-#endif
 	}
 	ExtendedEnabled = TRUE;
 
@@ -841,6 +815,23 @@ xf86EnableInterrupts()
 
 	return;
 }
+
+/************************************************************************/
+/*  This is required for the loader                                     */
+/************************************************************************/
+#if defined(__powerpc__)
+void
+ppc_flush_icache(char *addr)
+{
+	__asm__ volatile (
+		"dcbf 0,%0;" 
+		"sync;" 
+		"icbi 0,%0;" 
+		"sync;" 
+		"isync;" 
+		: : "r"(addr) : "memory");
+}
+#endif
 
 
 #ifdef __NetBSD__

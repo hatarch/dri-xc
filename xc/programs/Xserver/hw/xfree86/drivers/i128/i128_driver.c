@@ -22,7 +22,7 @@
  *
  */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i128/i128_driver.c,v 1.17 2000/12/11 01:53:01 robin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i128/i128_driver.c,v 1.15 2000/12/02 15:30:40 tsi Exp $ */
 
 
 /* All drivers should typically include these */
@@ -188,9 +188,6 @@ static const char *vgahwSymbols[] = {
 
 static const char *fbSymbols[] = {
     "fbScreenInit",
-#ifdef RENDER
-    "fbPictureInit",
-#endif
     NULL
 };
 
@@ -1159,9 +1156,6 @@ I128PreInit(ScrnInfoPtr pScrn, int flags)
 	return FALSE;
     }
     xf86LoaderReqSymbols("fbScreenInit", NULL);
-#ifdef RENDER
-    xf86LoaderReqSymbols("fbPictureInit", NULL);
-#endif
 
     /* Load XAA if needed */
     if (!pI128->NoAccel) {
@@ -1514,9 +1508,6 @@ I128ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 			  pScrn->rgbBits, pScrn->defaultVisual))
 	return FALSE;
 
-    if (!miSetPixmapDepths())
-	return FALSE;
-
 
     /*
      * Call the framebuffer layer's ScreenInit function, and fill in other
@@ -1536,10 +1527,6 @@ I128ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     if (!ret)
 	return FALSE;
 
-#ifdef RENDER
-    fbPictureInit(pScreen, 0, 0);
-#endif
-
     if (pScrn->bitsPerPixel > 8) {
         /* Fixup RGB ordering */
         visual = pScreen->visuals + pScreen->numVisuals;
@@ -1556,9 +1543,6 @@ I128ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     }
 
     xf86SetBlackWhitePixels(pScreen);
-
-    if (!pI128->NoAccel)
-	I128DGAInit(pScreen);
 
     if (!pI128->NoAccel)
 	I128AccelInit(pScreen);
@@ -1716,8 +1700,6 @@ I128CloseScreen(int scrnIndex, ScreenPtr pScreen)
 	XAADestroyInfoRec(pI128->AccelInfoRec);
     if (pI128->CursorInfoRec)
     	xf86DestroyCursorInfoRec(pI128->CursorInfoRec);
-    if (pI128->DGAModes)
-    	xfree(pI128->DGAModes);
     pScrn->vtSema = FALSE;
 
     pScreen->CloseScreen = pI128->CloseScreen;

@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/programs/Xserver/render/mipict.h,v 1.4 2000/12/05 03:13:32 keithp Exp $
+ * $XFree86: xc/programs/Xserver/render/mipict.h,v 1.3 2000/11/20 07:13:13 keithp Exp $
  *
  * Copyright © 2000 SuSE, Inc.
  *
@@ -93,12 +93,12 @@ miGlyphs (CARD8		op,
 	  GlyphPtr	*glyphs);
 
 void
-miRenderColorToPixel (PictFormatPtr pPict,
+miRenderColorToPixel (PicturePtr    pPict,
 		      xRenderColor  *color,
 		      CARD32	    *pixel);
 
 void
-miRenderPixelToColor (PictFormatPtr pPict,
+miRenderPixelToColor (PicturePtr    pPict,
 		      CARD32	    pixel,
 		      xRenderColor  *color);
 

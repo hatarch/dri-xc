@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/sol8_x86/sol8_keynames.h,v 1.8 2000/12/18 02:25:58 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/sol8_x86/sol8_keynames.h,v 1.4 2000/12/05 00:32:04 dawes Exp $ */
 
 #ifndef _SOL8KEYNAMES_H
 #define _SOL8KEYNAMES_H
@@ -22,7 +22,7 @@ unsigned char sol8map[256] = {
 	KEY_0,			/*  11 */
 	KEY_Minus,		/*  12 */
 	KEY_Equal,		/*  13 */
-	0x7D, /*KEY_P_YEN*/	/*  14 */
+	KEY_UNKNOWN,		/*  14 */
 	KEY_BackSpace,		/*  15 */
 	KEY_Tab,		/*  16 */
 	KEY_Q,			/*  17 */
@@ -53,7 +53,7 @@ unsigned char sol8map[256] = {
 	KEY_UNKNOWN,		/*  42 */
 	KEY_Enter,		/*  43 */
 	KEY_ShiftL,		/*  44 */
-	KEY_Less,		/*  45 */
+	KEY_BSlash,		/*  45 */
 	KEY_Z,			/*  46 */
 	KEY_X,			/*  47 */
 	KEY_C,			/*  48 */
@@ -64,7 +64,7 @@ unsigned char sol8map[256] = {
 	KEY_Comma,		/*  53 */
 	KEY_Period,		/*  54 */
 	KEY_Slash,		/*  55 */
-	0x73, /*KEY_P_BKSL*/	/*  56 */
+	KEY_UNKNOWN,		/*  56 */
 	KEY_ShiftR,		/*  57 */
 	KEY_LCtrl,		/*  58 */
 	KEY_LMeta,		/*  59 */
@@ -136,14 +136,6 @@ unsigned char sol8map[256] = {
 	KEY_ScrollLock,		/* 125 */
 	KEY_Pause,		/* 126 */
 	KEY_UNKNOWN,		/* 127 */
-	KEY_UNKNOWN,		/* 128 */
-	KEY_UNKNOWN,		/* 129 */
-	KEY_UNKNOWN,		/* 130 */
-	0x7B, /*KEY_P_NFER*/	/* 131 */
-	0x79, /*KEY_P_XFER*/	/* 132 */
-	0x70, /*KEY_HKTG*/	/* 133 */
-	KEY_UNKNOWN,		/* 134 */
-	/* The rest default to KEY_UNKNOWN */
 };
 #endif
 

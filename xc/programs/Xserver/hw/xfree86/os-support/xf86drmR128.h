@@ -25,7 +25,7 @@
  *
  * Author: Kevin E. Martin <kevin@precisioninsight.com>
  *
- * $XFree86: xc/programs/Xserver/hw/xfree86/os-support/xf86drmR128.h,v 3.5 2000/12/12 17:17:13 dawes Exp $
+ * $XFree86: xc/programs/Xserver/hw/xfree86/os-support/xf86drmR128.h,v 3.3 2000/12/04 21:04:47 dawes Exp $
  *
  */
 
@@ -82,12 +82,12 @@ extern int drmR128Clear( int fd, unsigned int flags,
 			 unsigned int clear_color,
 			 unsigned int clear_depth );
 
-extern int drmR128FlushVertexBuffer( int fd, int prim, int indx,
+extern int drmR128FlushVertexBuffer( int fd, int prim, int index,
 				     int count, int discard );
-extern int drmR128FlushIndices( int fd, int prim, int indx,
+extern int drmR128FlushIndices( int fd, int prim, int index,
 				int start, int end, int discard );
 
-extern int drmR128TextureBlit( int fd, int indx,
+extern int drmR128TextureBlit( int fd, int index,
 			       int offset, int pitch, int format,
 			       int x, int y, int width, int height );
 

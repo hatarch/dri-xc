@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86isaBus.c,v 3.5 2000/12/06 15:35:11 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86isaBus.c,v 3.4 2000/06/20 05:08:45 dawes Exp $ */
 
 /*
  * Copyright (c) 1997-1999 by The XFree86 Project, Inc.
@@ -25,7 +25,6 @@
 
 #include "xf86RAC.h"
 
-Bool isaSlotClaimed = FALSE;
 
 /*
  * If the slot requested is already in use, return FALSE.
@@ -56,7 +55,6 @@ xf86ClaimIsaSlot(DriverPtr drvp, int chipset, GDevPtr dev, Bool active)
 	    p->busAcc = pbap;
 	pbap = pbap->next;
     }
-    isaSlotClaimed = TRUE;
     return num;
 }
 

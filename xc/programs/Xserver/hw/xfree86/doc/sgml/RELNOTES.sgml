@@ -6,10 +6,10 @@
 
 <title>Release Notes for XFree86&trade; &relvers;
 <author>The XFree86 Project, Inc
-<date>17 December 2000
+<date>3 July 2000
 
 <ident>
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/RELNOTES.sgml,v 1.58 2000/12/17 23:01:10 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/RELNOTES.sgml,v 1.43 2000/12/04 16:24:57 alanh Exp $
 </ident>
 
 <abstract>
@@ -23,47 +23,44 @@ in XFree86 &relvers; and their status.
 
 <sect>Introduction to the 4.x Release Series
 <p>
-XFree86 4.0 was the first official release of the new XFree86 4 series.
-The current release (&relvers;) is the latest in that series.  XFree86
+XFree86 4.0 was the first official release of the new XFree86 4.  XFree86
 4 represents a significant redesign of the XFree86 X server.
 Not all of the hardware drivers from 3.3.x have been ported to 4.x yet,
 but conversely, 4.x has some hardware support not present in 3.3.x.
-Our <htmlurl name="Driver Status document" url="Status.html"> summarizes
-how the hardware driver support compares between &legacyvers; and &relvers;.
-Please check there first before downloading  &relvers;.
+We've attempted to provide some information
+about the second point in our <htmlurl name="Driver Status document"
+url="Status.html">.  Please check there first before downloading  &relvers;.
 
-The 4.0.1 release introduced a new graphical configuration tool,
-"<tt>xf86cfg</tt>", and a text mode interface was added to it for the
-4.0.2 release.  It is work in progress, but definitely worth trying out.
-The trusty old text-based tool "<tt>xf86config</tt>" can also be used
-for generating X server config files.  In addition to these tools, we've
-been working on a configuration tool that is built-in to the X
-server.  It is included in the release, and it works well for some
-hardware.  To try it out, just run (as root) "<tt>XFree86 -configure</tt>".
-Each of these configuration options will give you a reasonable starting
-point for a suitable configuration file.  We've put some effort into
-documenting the &relvers; config file format, and you can find that
-information in the XF86Config manual page. Check that, the driver manual
-pages and the related documentation for further information.
+The 4.0.1 has a new configuration tool, "<tt>xf86cfg</tt>".  It is work
+in progress, but definitely worth trying out.  We have also updated the
+basic text-based tool "<tt>xf86config</tt>" to generate config files in
+the format required by &relvers; (3.3.x config files won't really work
+with &relvers;).  We're also on a configuration tool that is built-in
+to the X server.  An early version of this is included in the release,
+and it works well for some hardware.  To try it out, just run (as root)
+"<tt>XFree86 -configure</tt>".  Each of these configuration options will
+give you a reasonable starting point for a suitable configuration file.
+We've put some effort into documenting the &relvers; config file format,
+and you can find that information in the XF86Config manual page. Check
+that,  the driver manual pages and the related documentation for further
+information.
 
-<!--
 Oh, another thing you might notice is that our documentation is rather
 patchy.  Most of what is present should be in reasonable shape, but
 there are gaps.  We thought it better to leave out docs that were very
 out of date rather than providing inaccurate and misleading information.
 We are looking for people to also help fill those gaps in &lt;hint hint
 :-&gt;.
--->
 
-Before you go to download and install the binary distributions for
+Finally, before you download and install the binary distributions for
 this release, please have a quick read through the <htmlurl
 name="Installation Document" url="Install.html">.  It may save you some
-time and help you figure out which of the binary releases you need.
+time.
 
 The next section describes what is new in the latest version (&relvers;).
 The other sections below describe some of the new features and changes
-between 3.3.x and 4.0.  There are lot's of new features, and we definitely
-don't have enough space to cover them all here.
+between 3.3.x and 4.0.  There is a lot of new features, and we definitely
+don't have enough space to cover it all here.
 
 </sect>
 
@@ -72,192 +69,38 @@ don't have enough space to cover them all here.
 <sect1>X server
 <p>
 <itemize>
-  <item>Darwin/Mac OS X is now supported and the X server runs on PowerPC.
-	The X server for this platform is called "Xdarwin", and its
-	installation and configuration is different from the "XFree86"
-	server used on other platforms.  Please read the <htmlurl
-	url="Darwin.html" name="XFree86 on Darwin and Mac OS X"> document
-	for further information.
+  <item>New DRI drivers for Intel i810, Matrox G400 and G200 (AGP only) and 
+	the ATI Rage 128, and updates to the 3Dfx DRI driver, including
+	Voodoo5 support.
 
-  <item>Mesa has been updated to the 3.4 stable release.
+  <item>The X server now runs on Linux/Sparc including drivers for many
+	video cards used on SUN hardware.
 
-  <item>A driver for ATI Radeon adapters has been added.
+  <item>DRI support for the Linux/Sparc implementation that allows 3D direct
+	rendering with Creator3D cards.
 
-  <item>ATI driver support for multi-head configurations and non-Intel
-        platforms has been improved.
+  <item>Fixed recently publicized security issues.
 
-  <item>The ATI driver has been changed to invoke the appropriate driver for
-        any Rage 128 and Radeon adapters that it finds in the system.
+  <item>Update Mesa to the latest version.
 
-  <item>A driver (i128) for Number Nine chipsets has been added.
+  <item>Xinerama updates and fixes.
 
-  <item>A driver (savage) for S3 Savage chipsets has been added.
+  <item>Xv updates and fixes.
 
-  <item>A driver (siliconmotion) for some Silicon Motion chipsets has been
-	added.
+  <item>Mouse support in DGA 1.0 compatibility mode should now work correctly
+	for most games that make use of it.
 
-  <item>The driver (ark) for Ark Logic chips has been ported to 4.x.
+  <item>Some bugs with 8+24 overlay support have been fixed.
 
-  <item>A VESA driver has been added.
- 
-  <item>A driver for SGI newport cards has been added (Linux/mips).
+  <item>Some XKEYBOARD extension problems have been fixed, including
+	improvements to the MouseKeys support.
 
-  <item>The trident driver has lots of fixes to the CyberBlade/Blade
-	support, XVideo support for the Image/Blade series (although
-	scaling doesn't work yet on the Image series).
+  <item>Add generic DGA support to the sis, neomagic and i810 drivers.
 
-  <item>The s3virge driver has stabilized ViRGE GX2 support, includes
-	ViRGE DX and ViRGE support for XVideo YUV images, and various fixes.
-
-  <item>The 3Dlabs (glint) driver now has Permedia3 support.
-
-  <item>The SiS driver has had many updates, and XVideo support for the 630
-	is included.
-
-  <item>The NVIDIA (nv) driver has been updated to include support for the
-	GeForce2, and line acceleration has been added.  Also, DDC support
-	has been improved, and support added for Alpha platforms (dense only).
-
-  <item>The neomagic driver has had various bug fixes and extended acceleration
-	support.  DGA support has also been added.
-
-  <item>The Chips and Technologies driver (chips) has initial support for
-	the 69030.
-
-  <item>The tseng driver has multi-head fixes and DGA support has been added.
-
-  <item>Most video drivers have been converted to use the integrated "fb"
-	framebuffer code instead of the old "cfb" code.
-	
-  <item>DRI support has been updated for the Rage 128, 3Dfx Voodoo3 and
-	Voodoo5, Intel i810/i815 and Matrox G400.  DRI support for SiS
-	and Sun Creator3D is available.  The DRI is now also available on
-	Alpha platforms.
-
-  <item>An input driver (citron) for Citron Infrared Touch devices has been
-	added.
-
-  <item>An input driver (penmount) for PenMount devices has been added.
-
-  <item>An input driver (digitaledge) for DigitalEdge devices has been added.
-
-  <item>Big endian problems in Xinerama have been fixed.
-
-  <item>The new "render" extension has been added (see <ref id="render"
-	name="below">).  The design has been
-	extended in the following ways:<p>
-
-	<itemize>
-	  <item>A new FillRectangles request was added.
-
-	  <item>The 'mask' operand was changed to allow per-channel alphas.
-
-	</itemize>
-
-	<p>Server implementation:
-
-	<itemize>
-	  <item>Implemented remaining code for client clip lists.
-
-	  <item>Fixed plenty of bugs related to text rendering.
-
-	  <item>Complete compositing code, except for separate alpha.
-
-	</itemize>
-
-	<p>Todo:
-
-	<itemize>
-	  <item>Polygons
-
-	  <item>Image scaling
-
-	  <item>Separate alpha channels
-
-	  <item>Support for visuals other than TrueColor.
-
-	</itemize>
-
-	<p>Drivers with render extension support include: i128, glint, ati (r128
-	and radeon), chips, cirrus, mga, neomagic, nv, tdfx, trident, tseng,
-	vesa, s3virge.
-
-	<p>Acceleration for the render extension:
-
-	<itemize>
-	  <item>XAA infrastructure for acceleration.
-
-	  <item>Experimental MGA acceleration using XAA
-
-	  <item>kdrive (TinyX) infrastructure
-
-	  <item>Experimental TinyX Trident 9525DVD acceleration
-
-	</itemize>
-
-	<p>Xft library:
-
-	<itemize>
-	  <item>New font naming/access library.
-
-	  <item>Abstraction for core/Render text.
-
-	  <item>Uses FreeType2 rasterizer.
-
-	  <item>Allows anti-aliased/subpixel sampled text.
-
-	  <item>Gracefully falls back to core rendering.
-
-	  <item>Complicated font matching mechanism.
-
-	  <item>Uses server DPI to convert point sizes to pixel sizes, even
-		for core fonts.
-
-	</itemize>
-
-	<p>xterm:
-
-	<itemize>
-	  <item>Can use Xft, by default uses core fonts.
-
-	  <item>Uses new options '<tt>-fa</tt>' for family name and
-		'<tt>-fs</tt>' for font size (in points).
-
-	</itemize>
-
-	<p>x11perf:
-
-	<itemize>
-	  <item>Add tests for anti-aliased, subpixel sampled and aliased
-		fonts using the Xft library.
-
-	</itemize>
-
-	<p>xditview:
-
-	<itemize>
-	  <item>When the Xft library is build, uses Xft for all font access.
-
-	</itemize>
-
-	<p>Qt, Gtk, twm:
-
-	<itemize>
-	  <item>Qt changes available <url
-		url="http://XFree86.org/~keithp/download/qtkernel.tar.bz2"
-		name="here">.
-
-	  <item>Gtk changes in process.
-
-	  <item>twm hacks should never see the light of day.
-
-	</itemize>
-	
-
-  <item><tt>xf86cfg</tt>, a new graphical configuration tool for XFree86 4.x,
+  <item><tt>xf86cfg</tt>, a new graphical configuration tool for XFree86 4.0,
 	and can be used to either write the initial configuration or make
-	customisations to the current configuration.  <tt>xf86cfg</tt> is
-	a work in progress, and allows configuration of:<p>
+	customizations to the current configuration.  <tt>xf86cfg</tt> is
+	a work in progress, and allows configuration of:
 
 	<itemize>
 	  <item>Specific setup of monitors, cards, keyboards and mice, as
@@ -269,7 +112,7 @@ don't have enough space to cover them all here.
 		monitors, and allows adding a modeline specific to a
 		monitor directly to the configuration file.
 	  <item>AccessX configuration interface, that provides an interface
-		to easy setup of most AccessX options, including:<p>
+		to easy setup of most AccessX options, including:
 
 		<itemize>
 		  <item>Timeout to reset controls.
@@ -286,7 +129,7 @@ don't have enough space to cover them all here.
 		</itemize>
 	</itemize>
 	
-	<p>New configuration options are being worked on, as well as correcting
+	New configuration options are being worked on, as well as correcting
 	some of the bugs in the current options.  A protocol for plugging
 	in external modules is also planned.
 
@@ -296,197 +139,119 @@ don't have enough space to cover them all here.
 <sect1>X libraries and clients.
 <p>
 <itemize>
-  <item>Significant updates to the internationalisation support in Xlib
-	(see <ref id="i18n" name="below">).
+  <item>Thread safety issues have been resolved in a few places in the
+	libraries.  Upgrading to the latest libraries is essential for
+	multi-threaded X applications.
 
-  <item>Some xfs updates, including font path verification, and new options.
+  <item>Some fatal bugs in the big font support have been fixed.  Upgrading
+	to the latest libraries will fix this too.
 
-  <item>XTerm updates.
+  <item>Fixed recently publicized security issues in some of the X libraries.
 
-  <item>New "xvinfo" client for querying the XVideo extension.
+  <item>Updates and bug fixes for some clients, including xedit, xman,
+	xcalc, fstobdf, xdm.
+
+  <item>Fix some xfs problems.
+
+  <item>XTerm updates.  These include:
+	<itemize>
+	  <item>Improve logfile security.
+
+	  <item>Workaround for fixed fonts which are generated from
+		Unicode fonts:  they omit glyphs for some xterm's
+		less-used line-drawing characters, which caused xterm
+		to set a flag telling it to use only its internal
+		line-drawing characters.
+
+	  <item>Limit numeric parameters of control sequences to 65535
+		to simplify checks for numeric overflow.
+
+	  <item>Change index into UDK list to unsigned to guard against
+		numeric overflow making the index negative.
+
+	  <item>Add limit checks to ClearInLine(), ScrnInsertChar(),
+		ScrnDeleteChar() to correct potential out-of-bounds
+		indexing.
+
+	  <item>Add a resource (limitResize) limiting resizing via the
+		<tt>CSI 4 t</tt> and <tt>CSI 8 t</tt> sequences.
+
+	  <item>Ignore out-of-bounds resize requests, i.e., where
+		sign-extension or truncation of the parameters would
+		occur.
+
+	  <item>Change Sun function-keys resource name to sunFunctionKeys
+		to work around redefinition of the token sun by xrdb on
+		Solaris.  Similarly, renamed resource sun keyboard to
+		sunKeyboard.  Change similar resource names for HP and
+		SCO to avoid potential conflict with xrdb symbols on
+		other systems, as well as for consistency.
+
+	  <item>Change line speed from 9600bd to 38400bd to accommodate
+		users who mistakenly use $TERM set to vt100, to reduce
+		the effect of padding associated with this terminal
+		type.
+
+	  <item>Fix a problem that caused the right scrollbar to be
+		positioned incorrectly when re-enabling it.
+
+	  <item>Fix a problem with color support that showed up on some
+		platforms.
+
+	  <item>Modify logic for deleteIsDEL resource so it has internally
+		3 states:  unspecified, true and false.  If unspecified,
+		the keyboard type determines whether the Delete key
+		transmits <tt>&lt;esc&gt;[3~</tt> or <tt>\177</tt>, and
+		the popup menu entry reflects the internal state.
+		Otherwise, the popup menu entry overrides the keyboard
+		type.
+	
+	  <item>Portability fixes for os390, AIX 4.2, Digital Unix 4.0
+		and IRIX 6.5.
+
+	</itemize>
 
 </itemize>
 
-<sect1>Fonts and Internationalisation <label id="i18n">
+<sect1>Fonts and Internationalisation
 <p>
 <itemize>
   <item>Many of the "misc" bdf fonts have been updated and extended, and
-	a wider range of ISO-8859 subsets have been added.  These are now
-	auto-generated from ISO-10646 encoded master fonts.
+	a wider range of ISO-8859 subsets have been added.  Oblique/italic
+	versions of some of them have also been added.
 
-  <item>The ClearlyU ISO-10646 encoded fonts have been updated.
+  <item>The converters in Xlib have been improved and reworked.  UTF-8
+	support has been added.
 
-  <item>Functions to read keyboard input in locale independent UTF-8 encoding
-        have been added to libX11: Xutf8LookupString, Xutf8ResetIC.
-
-  <item>Functions to output strings in locale independent UTF-8 encoding
-        have been added to libX11: Xutf8DrawString, Xutf8DrawImageString,
-        Xutf8TextEscapement, Xutf8TextExtents, Xutf8TextPerCharExtents,
-        Xutf8DrawText.
-
-  <item>Functions to convert between Compound Text or locale dependent encoding
-        and UTF-8 have been added to libX11: Xutf8TextListToTextProperty,
-        Xutf8TextPropertyToTextList. The converter between Compound Text
-        and UTF-8 in Xlib has been improved; a round-trip conversion
-        now correctly converts all graphic Unicode characters back and
-        forth.
-
-  <item>libXaw now offers selected text using both selection targets,
-        UTF8_STRING and COMPOUND_TEXT.
-
-  <item>Locales with UTF-8 encodings are now supported; but the UTF-8
-        displaying facilities are not adequate yet.
+  <item>Support for ISO-8859-13 has been added to Xlib and to the UTF-8
+	converters.
 
   <item>XKB keyboard definitions have been added and updated for some
 	countries.
 
+  <item>Locale support for Celtic languages has been updated, and a Compose
+	file for ISO-8859-14 added.
+
 </itemize>
 </sect1>
 
-<sect1>Platforms
+<sect1>Miscellaneous
 <p>
 <itemize>
-  <item>Darwin/Mac OS X.
+  <item>Preliminary support for Linux/mips (no X servers yet).
 
-  <item>Greatly improved IA-64 support.
+  <item>Update support for BSD/OS.
 
-  <item>Improved Linux/mips support.
+  <item>Update Linux/IA64 support.
 
-  <item>Support has been added for more Alpha platforms under Linux.  This
-	now includes all platforms that require sparse memory mapping.
+  <item>Support for LynxOS 3.1.0.
 
 </itemize>
 </sect1>
 
 </sect>
 
-<sect>Drivers
-<p>
-
-<sect1>Video Drivers
-<p>
-
-XFree86 &relvers; includes the following video drivers:
-
-<table border=1 align="center">
-<tabular ca="|l|l|l|">
-   <tabrow>Driver Name<colsep>Description<colsep>Further Information</tabrow>
-   <hline>
-   <tabrow><tt>apm</tt><colsep>Alliance Pro Motion<colsep><htmlurl
-		name="README.apm" url="apm.html"></tabrow>
-   <tabrow><tt>ark</tt><colsep>Ark Logic<colsep>&nbsp;</tabrow>
-   <tabrow><tt>ati</tt><colsep>ATI<colsep><htmlurl
-		name="README.ati" url="ati.html">, <htmlurl
-		name="README.r128" url="r128.html">, <htmlurl
-		name="r128(4)" url="r128.4.html"></tabrow>
-   <tabrow><tt>chips</tt><colsep>Chips &amp; Technologies<colsep><htmlurl
-		name="README.chips" url="chips.html">, <htmlurl
-		name="chips(4)" url="chips.4.html"></tabrow>
-   <tabrow><tt>cirrus</tt><colsep>Cirrus Logic<colsep>&nbsp;</tabrow>
-   <tabrow><tt>cyrix</tt> (*)<colsep>Cyrix MediaGX<colsep><htmlurl
-		name="README.cyrix" url="cyrix.html"></tabrow>
-   <tabrow><tt>fbdev</tt><colsep>Linux fbdev<colsep><htmlurl
-		name="fbdev(4)" url="fbdev.4.html"></tabrow>
-   <tabrow><tt>glide</tt><colsep>Glide2x (3Dfx)<colsep><htmlurl
-		name="glide(4)" url="glide.4.html"></tabrow>
-   <tabrow><tt>glint</tt><colsep>3Dlabs, TI<colsep><htmlurl
-		name="glint(4)" url="glint.4.html"></tabrow>
-   <tabrow><tt>i128</tt><colsep>Number Nine<colsep><htmlurl
-		name="README.I128" url="I128.html">, <htmlurl
-		name="i128(4)" url="i128.4.html"></tabrow>
-   <tabrow><tt>i740</tt><colsep>Intel i740<colsep><htmlurl
-		name="README.i740" url="i740.html"></tabrow>
-   <tabrow><tt>i810</tt><colsep>Intel i810<colsep><htmlurl
-		name="README.i810" url="i810.html">, <htmlurl
-		name="i810(4)" url="i810.4.html"></tabrow>
-   <tabrow><tt>imstt</tt><colsep>Integrated Micro Solns<colsep>&nbsp;</tabrow>
-   <tabrow><tt>mga</tt><colsep>Matrox<colsep><htmlurl
-		name="mga(4)" url="mga.4.html"></tabrow>
-   <tabrow><tt>neomagic</tt><colsep>NeoMagic<colsep><htmlurl
-		name="neomagic(4)" url="neomagic.4.html"></tabrow>
-   <tabrow><tt>newport</tt> (-)<colsep>SGI Newport<colsep><htmlurl
-		name="README.newport" url="newport.html">, <htmlurl
-		name="newport(4)" url="newport.4.html"></tabrow>
-   <tabrow><tt>nv</tt><colsep>NVIDIA<colsep><htmlurl
-		name="nv(4)" url="nv.4.html"></tabrow>
-   <tabrow><tt>rendition</tt><colsep>Rendition<colsep><htmlurl
-		name="README.rendition" url="rendition.html">, <htmlurl
-		name="rendition(4)" url="rendition.4.html"></tabrow>
-   <tabrow><tt>s3virge</tt><colsep>S3 ViRGE<colsep><htmlurl
-		name="README.s3virge" url="s3virge.html">, <htmlurl
-		name="s3virge(4)" url="s3virge.4.html"></tabrow>
-   <tabrow><tt>savage</tt><colsep>S3 Savage<colsep><htmlurl
-		name="savage(4)" url="savage.4.html"></tabrow>
-   <tabrow><tt>siliconmotion</tt><colsep>Silicon Motion<colsep><htmlurl
-		name="siliconmotion(4)" url="siliconmotion.4.html"></tabrow>
-   <tabrow><tt>sis</tt><colsep>SiS<colsep><htmlurl
-		name="README.SiS" url="SiS.html"></tabrow>
-   <tabrow><tt>sunbw2</tt> (+)<colsep>Sun bw2<colsep>&nbsp;</tabrow>
-   <tabrow><tt>suncg14</tt> (+)<colsep>Sun cg14<colsep>&nbsp;</tabrow>
-   <tabrow><tt>suncg3</tt> (+)<colsep>Sun cg3<colsep>&nbsp;</tabrow>
-   <tabrow><tt>suncg6</tt> (+)<colsep>Sun GX and Turbo GX<colsep>&nbsp;</tabrow>
-   <tabrow><tt>sunffb</tt> (+)<colsep>Sun Creator/3D, Elite 3D<colsep>&nbsp;</tabrow>
-   <tabrow><tt>sunleo</tt> (+)<colsep>Sun Leo (ZX)<colsep>&nbsp;</tabrow>
-   <tabrow><tt>suntcx</tt> (+)<colsep>Sun TCX<colsep>&nbsp;</tabrow>
-   <tabrow><tt>tdfx</tt><colsep>3Dfx<colsep>&nbsp;</tabrow>
-   <tabrow><tt>tga</tt><colsep>DEC TGA<colsep><htmlurl
-		name="README.DECtga" url="DECtga.html"></tabrow>
-   <tabrow><tt>trident</tt><colsep>Trident<colsep><htmlurl
-		name="trident(4)" url="trident.4.html"></tabrow>
-   <tabrow><tt>tseng</tt><colsep>Tseng Labs<colsep>&nbsp;</tabrow>
-   <tabrow><tt>vesa</tt><colsep>VESA<colsep><htmlurl
-		name="vesa(4)" url="vesa.4.html"></tabrow>
-   <tabrow><tt>vga</tt><colsep>Generic VGA<colsep><htmlurl
-		name="vga(4)" url="vga.4.html"></tabrow>
-</tabular>
-</table>
-
-Drivers marked with (*) are present in a preliminary form in this release,
-but are not complete and/or stable yet.
-<p>
-
-Drivers marked with (+) are for Linux/Sparc only.
-<p>
-
-Drivers marked with (-) are for Linux/mips only.
-<p>
-
-Darwin/Mac OS X uses IOKit drivers and does not use the module loader drivers
-listed above. Further information can be found in
-<htmlurl name="README.Darwin" url="Darwin.html">.
-
-XFree86 &relvers; includes the following input drivers:
-
-<sect1>Input Drivers
-<p>
-
-<table border=1 align="center">
-<tabular ca="|l|l|l|">
-   <tabrow>Driver Name<colsep>Description<colsep>Further Information</tabrow>
-   <hline>
-   <tabrow><tt>acecad</tt><colsep>AceCad<colsep>&nbsp;</tabrow>
-   <tabrow><tt>citron</tt><colsep>Citron<colsep><htmlurl
-		name="citron(4)" url="citron.4.html"></tabrow>
-   <tabrow><tt>digitaledge</tt><colsep>DigitalEdge<colsep>&nbsp;</tabrow>
-   <tabrow><tt>dynapro</tt><colsep>Dynapro<colsep>&nbsp;</tabrow>
-   <tabrow><tt>elographics</tt><colsep>EloGraphics<colsep>&nbsp;</tabrow>
-   <tabrow><tt>keyboard</tt><colsep>generic keyboards<colsep><htmlurl
-		name="keyboard(4)" url="keyboard.4.html"></tabrow>
-   <tabrow><tt>microtouch</tt><colsep>MicroTouch<colsep>&nbsp;</tabrow>
-   <tabrow><tt>mouse</tt><colsep>most mouse devices<colsep><htmlurl
-		name="mouse(4)" url="mouse.4.html"></tabrow>
-   <tabrow><tt>mutouch</tt><colsep>MicroTouch<colsep>&nbsp;</tabrow>
-   <tabrow><tt>penmount</tt><colsep>PenMount<colsep>&nbsp;</tabrow>
-   <tabrow><tt>spaceorb</tt><colsep>SpaceOrb<colsep>&nbsp;</tabrow>
-   <tabrow><tt>summa</tt><colsep>SummaGraphics<colsep>&nbsp;</tabrow>
-   <tabrow><tt>void</tt><colsep>dummy device<colsep><htmlurl
-		name="void(4)" url="void.4.html"></tabrow>
-   <tabrow><tt>wacom</tt><colsep>Wacom tablets<colsep><htmlurl
-		name="wacom(4)" url="wacom.4.html"></tabrow>
-</tabular>
-</table>
-
-<sect>Summary of XFree86 4.
+<sect>The new X server
 <p>
 Unlike XFree86 3.3.x where there are multiple X server binaries, each
 of which drive different hardware, XFree86 &relvers; has a single X
@@ -496,9 +261,9 @@ load the video drivers and other modules that are needed.
 
 XFree86 &relvers; has X server support for most UNIX(R) and UNIX-like
 operating systems on Intel/x86 platforms, plus support for Linux on
-Alpha, PowerPC, IA-64, Sparc, and Mips platforms, and for Darwin on PowerPC.
-Work on support for additional architectures and operating systems is
-in progress, and is planned for future releases.
+Alpha, PowerPC and Sparc platforms.  Work on support for additional
+architectures and operating systems is in progress, and is planned for
+future releases.
 
 <sect1>Loader and Modules
 <p>
@@ -670,6 +435,15 @@ Section "InputDevice"
     Option	"SampleRate" "80"
 EndSection
 </verb></quote>
+
+<!-- what is this doing in the middle of information about the config file??
+j
+     Note: Additional sample rates have been added for some mice.
+           Matching the mouse sampling rate with the vertical refresh
+           rate can yield very noticeable improvements in smoothness of
+           pointer event driven operations such as window moves and
+           scrolling.
+-->
 
   <item>The Monitor section is mostly unchanged.  The main difference is
 	that a set of VESA modes is defined internally in the server,
@@ -882,12 +656,12 @@ The following X server command line options have been changed since 3.3.x:
 <p>
 
 The XFree86 Acceleration Architecture (XAA) has been completely rewritten
-from scratch for XFree86 4.x.  Most drivers implement acceleration by
-making use of the XAA module.
+from scratch.  Most drivers implement acceleration by making use of the
+XAA module.
 
 <sect1>Multi-head
 <p>
-Some multi-head configurations are supported in XFree86 4.x, primarily
+Some multi-head configurations are supported in this release, primarily
 with multiple PCI/AGP cards.  However, this is an area that is still
 being worked on, and we expect that the range of configurations for which
 it works well will increase in future releases.  A configuration that
@@ -914,12 +688,12 @@ an 8-bit screen together with a 16-bit screen in Xinerama mode.
 Xinerama is not enabled by default, and can be enabled with the
 <tt>+xinerama</tt> command line option for the X server.
 
-Xinerama was included with X11R6.4.  The version included in XFree86 4.x
+Xinerama was included with X11R6.4.  The version included in this release
 was completely rewritten for improved performance and correctness.
 
 Known problems:
 <itemize>
-  <item>Most window managers are not Xinerama-aware, and so some
+  <item>Most (all?) window managers are not Xinerama-aware, and so some
 	operations like window placement and resizing might not behave
 	in an ideal way.  This is an issue that needs to be dealt with
 	in the individual window managers, and isn't specifically an
@@ -965,9 +739,7 @@ of the config file.
 <p>
 
 <url name="Precision Insight" url="http://www.precisioninsight.com">
-(now part of the Professional Services group at <url name="VA Linux Systems"
-url="http://www.valinux.com">)
-was provided with funding and support from <url name="Red Hat"
+has been provided with funding and support from <url name="Red Hat"
 url="http://www.redhat.com">, <url name="SGI" url="http://www.sgi.com">,
 <url name="3Dfx" url="http://www.3dfx.com">, <url name="Intel"
 url="http://www.intel.com">, <url name="ATI" url="http://www.ati.com">,
@@ -981,131 +753,22 @@ these components into the XFree86 X Server and added a Direct Rendering
 Infrastructure (DRI).  Direct Rendering provides a highly optimized
 path for sending 3D data directly to the graphics hardware.  This
 release provides a complete implementation of direct rendering support
-for the 3Dfx Banshee, Voodoo3 and Voodoo5 graphics cards, as well as
-the Intel i810/i815 cards, ATI Rage 128, and Matrox G400.
-Updated information on DRI
+for the 3Dfx Banshee and Voodoo3 graphics cards.  Additional direct
+rendering drivers will be available for 3Dfx, Intel, ATI and Matrox
+boards during the second quarter of 2000.  Updated information on DRI
 compatible drivers can be found at the <url name="DRI Project"
 url="http://dri.sourceforge.net"> on <url name="SourceForge"
 url="http://www.sourceforge.net">.
 
-<sect1>XVideo Extension (Xv)
+<sect1>X-Video Extension (Xv)
 <p>
 
-The XVideo extension is supported in XFree86 4.x.
 An XvQueryPortAttributes function has been added as well as
 support for XvImages.  XvImages are XImages in alternate color spaces 
 such as YUV and can be passed to the server through shared memory
 segments.  This allows clients to display YUV data with high quality
-hardware scaling and filtering.
-
-<sect1>X Rendering Extension (Render) <label id="render">
-<p>
-
-The X Rendering extension provides a 2D rendering model that more
-closely matches application demands and hardware capabilities.  It provides
-a rendering model derived from Plan 9 based on Porter/Duff image
-composition rather than binary raster operations.
-
-<p>
-Using simple compositing operators provided by most hardware, Render
-can draw anti-aliased text and geometric objects as well as perform 
-translucent image overlays and other image operations not possible with 
-the core X rendering system.
-
-<p>
-XFree86 &relvers; provides a partial implementation of Render sufficient 
-for drawing anti-aliased text and image composition.  Still to be 
-implemented are geometric primitives and affine transformation of images.
-
-<p>
-Unlike the core protocol, Render provides no font support for applications,
-rather it allows applications to upload glyphs for display on the screen.
-This allows the client greater control over text rendering and complete
-access to the available font information while still providing hardware
-acceleration.  The Xft library provides font access for
-Render applications.
-
-<sect2>The Xft Library
-<p>
-
-On the client side, the Xft library provides access to fonts for
-applications using the FreeType library, version 2.  FreeType currently
-supports Type1 and TrueType font files, a future release is expected to 
-support BDF and PCF files as well, so Render applications will have access 
-to the complete range of fonts available to core applications.  One 
-important thing to note is that Xft uses the vertical size of the monitor 
-to compute accurate pixel sizes for provided point sizes; if your monitor 
-doesn't provide accurate information via DDC, you may want to add that 
-information to <tt>XF86Config</tt>.
-
-<p>
-To allow a graceful transition for applications moving from core text 
-rendering to the Render extension, Xft can use either core fonts or 
-FreeType and the Render extension for text.  By default, Xft is configured 
-to support only core fonts, see the section on building FreeType support
-for the changes needed to add FreeType/Render fonts.
-
-<p>
-The Xft library uses a configuration file, <tt>XftConfig</tt>, which
-contains information about which directories contain font files and also
-provides a sophisticated font aliasing mechanism.  Documentation for that
-file is included in the Xft man page.
-
-</sect2>
-<sect2>Building FreeType support for Xft
-<p>
-
-XFree86 &relvers; includes sources for FreeType version 2.0.1, but they are
-not built and installed automatically.  As a result, Xft is configured to
-provide only core fonts by default.  
-
-<p>
-To build FreeType support for Xft, first FreeType must be built and
-installed, either from the sources included in XFree86 in 
-<tt>extras/freetype2</tt> or from another FreeType (version 2.0.1 or later)
-release.  Early FreeType version 2 releases used a different header file 
-installation and aren't compatible with XFree86. Instructions for building and
-installing FreeType can be found in the <tt>INSTALL</tt> file included with
-the FreeType release.
-
-<p>
-Second, XFree86 needs to know the installed location for FreeType, usually
-<tt>/usr/local</tt>.  Edit (or create) <tt>config/cf/host.def</tt> to 
-include:
-<quote><p>
-	#define Freetype2Dir	/usr/local
-</quote>
-
-<p>
-Finally, build XFree86 with "make World" from the top.
-</sect2>
-
-<sect2>Application Support For Anti-Aliased Text
-<p>
-
-Only three applications have been modified in XFree86 &relvers; to work 
-with the Render extension and the Xft and FreeType libraries to provide 
-anti-aliased text.  Xterm, xditview and x11perf.  Migration of other 
-applications may occur in future releases.
-
-<p>
-By default, xterm uses core fonts through the standard core API.  It has
-two command line options and associated resources to direct it to use
-Xft instead:
-<itemize>
-  <item><tt>-fa</tt> family / <tt>.VT100.faceName:</tt> family.  Selects the 
-	font family to use.
-  <item><tt>-fs</tt> pointsize / <tt>.VT100.faceSize:</tt> pointsize.  
-	Selects the pointsize.
-</itemize>
-
-<p>
-Xditview will use Xft instead of the core API by default.  X11perf 
-includes tests to measure the performance of text rendered in three ways, 
-anti-aliased, anti-aliased with sub-pixel sampling and regular chunky 
-text, but through the Render extension, a path which has not been 
-optimized within the X server yet.
-</sect2>
+hardware scaling and filtering.   XvImages are only supported
+by the Matrox G200/G400 cards at the moment.
 
 <sect1>Other extensions
 <p>
@@ -1123,15 +786,190 @@ extension is provided.  The missing parts of this extension and some
 new features should be completed in a future release.
 
 
-<!--
+<sect1>Drivers
+<p>
+
+XFree86 &relvers; includes the following drivers:
+
+<table border=1 align="center">
+<tabular ca="|l|l|">
+   <tabrow>Driver Name<colsep>Description</tabrow>
+   <hline>
+   <tabrow><tt>apm</tt><colsep>Alliance Pro Motion</tabrow>
+   <tabrow><tt>ati</tt><colsep>ATI</tabrow>
+   <tabrow><tt>chips</tt><colsep>Chips &amp; Technologies</tabrow>
+   <tabrow><tt>cirrus</tt><colsep>Cirrus Logic</tabrow>
+   <tabrow><tt>cyrix</tt> (*)<colsep>Cyrix MediaGX</tabrow>
+   <tabrow><tt>fbdev</tt><colsep>Linux fbdev</tabrow>
+   <tabrow><tt>glide</tt><colsep>Glide2x (3Dfx)</tabrow>
+   <tabrow><tt>glint</tt><colsep>3Dlabs, TI</tabrow>
+   <tabrow><tt>i740</tt><colsep>Intel i740</tabrow>
+   <tabrow><tt>i810</tt><colsep>Intel i810</tabrow>
+   <tabrow><tt>mga</tt><colsep>Matrox</tabrow>
+   <tabrow><tt>neomagic</tt><colsep>NeoMagic</tabrow>
+   <tabrow><tt>nv</tt><colsep>NVIDIA</tabrow>
+   <tabrow><tt>r128</tt><colsep>ATI Rage 128</tabrow>
+   <tabrow><tt>rendition</tt><colsep>Rendition</tabrow>
+   <tabrow><tt>s3virge</tt><colsep>S3 ViRGE</tabrow>
+   <tabrow><tt>sis</tt><colsep>SiS</tabrow>
+   <tabrow><tt>sunbw2</tt> (+)<colsep>Sun bw2</tabrow>
+   <tabrow><tt>suncg14</tt> (+)<colsep>Sun cg14</tabrow>
+   <tabrow><tt>suncg3</tt> (+)<colsep>Sun cg3</tabrow>
+   <tabrow><tt>suncg6</tt> (+)<colsep>Sun GX and Turbo GX</tabrow>
+   <tabrow><tt>sunffb</tt> (+)<colsep>Sun Creator, Creator3D and Elite 3D</tabrow>
+   <tabrow><tt>sunleo</tt> (+)<colsep>Sun Leo (ZX)</tabrow>
+   <tabrow><tt>suntcx</tt> (+)<colsep>Sun TCX</tabrow>
+   <tabrow><tt>tdfx</tt><colsep>3Dfx</tabrow>
+   <tabrow><tt>tga</tt><colsep>DEC TGA</tabrow>
+   <tabrow><tt>trident</tt><colsep>Trident</tabrow>
+   <tabrow><tt>tseng</tt><colsep>Tseng Labs</tabrow>
+   <tabrow><tt>vga</tt><colsep>Generic VGA</tabrow>
+</tabular>
+</table>
+
+Drivers marked with (*) are present in a preliminary form in this release,
+but are not complete and/or stable yet.
+<p>
+
+Drivers marked with (+) are for Linux/Sparc only.
+
+<sect2>APM <label id="apm">
+<p>
+
+This is the driver for Alliance AT3D/AT25 and AT24 chips. There is a rather
+complete support for the functions with acceleration at 8,15,16,24 and 32 bits
+(limited by the chip at 24bpp). There is preliminary, still buggy, support
+for the AP6422 chip, which is still supported in 3.3.x servers. The Xv driver
+is almost ok. The Rush extension for glide2x works, with some additions,
+including overlay of the result. DGA and DGA2 have been tested ok.
+Further information can be found in <htmlurl name="README.apm" url="apm.html">.
+
+<sect2>Chips &amp; Technologies
+<p>
+
+Information about the C&amp;T driver can be found in <htmlurl
+name="README.chips" url="chips.html">.
+
+<sect2>s3virge
+<p>
+
+The s3virge driver is a port of the 3.3.x SVGA S3 ViRGE driver.  As
+such it should be as stable and functional as previous XFree86
+releases.  There are a couple additional benefits included primarily due
+to common enhancements:
+
+<itemize>
+  <item>Depth 24 problems resolved with clients using 24/32 bpp pixmaps.
+  <item>Our common acceleration architecture (XAA) has been re-written,
+	as has the ViRGE acceleration code.  You should find this version
+	has better performance than prior releases.
+
+  <item>Multi-head is reported to work.
+  <item>The <tt>s3virge</tt> man page lists options and has configuration
+	notes for this release of the driver.
+  <item>Trio 3D and Trio 3D/2X support has been added, matching the 3.3.6
+	driver.
+  <item>Supports screen rotation and shadow framebuffer.
+
+</itemize>
+
+Outstanding items not implemented or fully tested:
+
+<itemize>
+  <item>DGA support is implemented, but preliminary and untested.
+</itemize>
+
+Further information can be found in <htmlurl name="README.s3virge"
+url="s3virge.html">.
+
+<sect2>TGA
+<p>
+
+The TGA driver is now accelerated and supports both 8 and 32 plane
+framebuffers.  It is known to work under Linux/Alpha.  Please see the
+<htmlurl name="README.DECtga" url="DECtga.html"> file for further
+information.
+
+<sect2>Matrox
+<p>
+
+The MGA driver supports the same range or hardware as XFree86 3.3.4,
+but has a number of enhancements including multi-head support and
+support for (non-destructive) overlays (8-bit + 24-bit).
+
+This release contains performance enhancements for the G400 and particularly
+for the G400 MAX.  It also includes XvImage support for G200/G400 chips and
+improved memory autodetection support.
+
+Further information can be found in the <tt>mga</tt> <htmlurl name="man page"
+url="mga.4.html">.
+
+<sect2>ATI
+<p>
+
+Information about the ATI driver can be found in <url name="README.ati"
+url="ati.html">.  The current version is not accelerated for all supported
+chips.  Some acceleration is included for Mach64 chips.
+
+<sect2>NVIDIA
+<p>
+
+The "nv" driver supports all Riva TNT accelerators as well as the GeForce
+256 and Quadro accelerators (the GeForce2 and GeForce2 MX are not yet
+supported).  DGA 2.0 support is included.
+
+Further information can be found in the nv <htmlurl name="man page"
+url="nv.4.html">.   
+
+<sect2>Glide
+<p>
+This driver is for Voodoo 1 and Voodoo 2 boards. It runs X on top of
+the 3DFX Glide API (where this is available, like for Linux). You need
+to have Glide 2.x installed before you can run this driver. This
+driver uses no hardware acceleration (since there is no 2D
+acceleration in these boards) but is rather quick anyway since the CPU
+renders to local RAM which is then copied block-wise to the
+board. Unfortunately the Voodoo 1/2 boards are rather limited in
+resolution. The Voodoo 1 can do 800x600 and the Voodoo 2 can do
+1024x768 at best, but still it has some use as a second head in 
+Xinerama or multihead mode.
+
+16 and 24 bpp modes are supported (24 bit in 32-bit sparse-packed
+mode).
+
+Further information about this driver can be found in the 'glide' driver
+man page for XFree86. You will not get this driver running before
+reading this man page.
+
+For Voodoo Banshee and Voodoo 3 boards or later: Please use the tdfx
+driver which talks directly to the hardware and is much faster.
+
+<sect2>GLINT <label id="glint">
+<p>
+
+The "glint" driver supports most 3Dlabs/Texas Instruments GLINT/Permedia
+chips. There is a rather complete support (better than in 3.3.x) for
+acceleration at 8, 15, 16, and 24 bit depths (limited by some chips at
+some depths). 8+24 overlay is supported. The Xv extension is supported
+for some boards.
+
+Further information about this driver can be found in the 'glint' driver
+man page.
+
+<sect2>Trident <label id="trident">
+<p>
+
+The "trident" driver supports all PCI based Trident cards, including one ISA
+based - the 8900D. 3.3.x is still needed for older SVGA ISA/VLB based cards,
+yet 4.0.2 is much faster for the newer boards. 
+
 <sect>X libraries and clients
 <p>
--->
 
 <sect1>Xaw
 <p>
 
-Two versions of the Xaw library are provided with XFree86 4.x. A version with
+Two versions of the Xaw library are provided in this release. A version with
 bug fixes and a few binary compatible improvements and a new version with
 several new features.
 
@@ -1186,6 +1024,14 @@ New features:
 
 	</itemize>
 
+<!-- is this still true?
+  <item>This release shows the current state of the work to add to the Xaw
+	text widget WYSIWYG capabilities. The state is very initial, and
+	can be seen as a candidate to a candidate to a very early alpha
+	snapshot. There is no public interface for programming yet, because
+	the current one is very likely to change before ready to use.
+-->
+
 </itemize>
 
 Bug fixes:
@@ -1210,6 +1056,207 @@ Bug fixes:
 <p>
 
 Version 3.4k of the Xpm (X pixmap) library is now integrated into XFree86.
+
+<sect1>xterm
+<p>
+
+New Features:
+
+<itemize>
+  <item>Support Unix98 PTY's.
+
+  <item>Support Unicode using UTF-8 input and output.  There are a few
+	limitations, this work is still in progress:
+
+	<itemize>
+	  <item>You must use the <tt>-u8</tt> command line option to
+		use this feature, as well as compile with the
+		<tt>OPT_WIDE_CHARS</tt> definition.  (The feature is
+		compiled when using imake).
+
+	  <item>Input (from keyboard) and output (select/paste) are in
+		UTF-8 form.  There is no support in Xlib for UTF-8;
+		xterm uses a lookup table to map keysym codes.
+		Select/paste is done either via <tt>STRING</tt> or using
+		the new atom <tt>UTF8_STRING</tt>.
+
+	</itemize>
+
+  <item>Add optional feature (resource and command-line options) to make
+	xterm use the PTY's sense of erase character on startup, rather
+	than requiring it to be <tt>\177</tt>, or set the PTY's erase
+	character to match xterm's configuration.  Note that while
+	<tt>$TERMCAP</tt> is modified to reflect the actual configuration,
+	the terminfo <tt>kdch1</tt> string is not.  (This feature is
+	also in XFree86 3.3.4).
+
+  <item>Revised keyboard handling, making two modes (VT220 and Sun/PC) which
+	are switched by popup menu.  This makes the numeric keypad work as
+	expected.  Codes sent by the backarrow and delete keys also are
+	affected.
+
+  <item>Add parameters to function key escape sequences to indicate if
+	shift, control or alt are set.  This works for Sun/PC keyboard
+	mode.
+
+  <item>Separated command-line and menu settings for reverse video from that
+	done under program control.  This is a problem which was introduced
+	by X11R6.  Though correct, most users are confused by allowing
+	the reset command to undo the effect of the command-line
+	<tt>-rv</tt> option.
+
+  <item>Blinking cursor can be specified by resource or popup menu.
+
+  <item>New control sequences for switching between normal and alternate
+	screens maintain separate cursor-save locations for the two screens,
+	avoiding incorrect cursor placement on exit from vi.
+
+  <item>Support line-drawing characters when the font does not include them
+	by drawing them.
+
+  <item>Add support for switching font sizes, by stepping through the font
+	menu using shifted keypad plus and minus.
+
+  <item>New resource <tt>trimSelection</tt> allows xterm to trim trailing
+	blanks from selected lines.
+
+  <item>Provide user applications a means of determining the version of xterm
+	for feature comparison by returning the patch number (e.g., 111) in
+	the secondary DA response.
+
+  <item>Modify treatment of <tt>XK_Delete</tt> keysym so it transmits
+	parameterized VT220-style "<tt>&lt;esc&gt;[3~</tt>" if modifiers
+	(shift, control alt) are given.
+
+  <item>Add ``cacheDoublesize'' resource to limit the caching of font
+	information for double-sized characters, to accommodate X terminals
+	with limited font memory.
+
+  <item>Add ``metaSendsEscape'' resource, with corresponding control sequence
+	and menu entry.  Like ``eightBitInput'', this causes xterm to send ESC
+	prefixing the given key, but applies to all keys and is independent
+	of the 8-bit/7-bit terminal setting.
+
+  <item>Implement an 88-color model for systems where 256-colors cannot be
+	allocated.
+
+  <item>Add support for DEC Locator control sequences for xterm.  This allows
+	the xterm mouse to be used with applications that use the DEC Locator
+	sequences, such as VAX Tpu, or SMG$ based applications.
+
+  <item>Implement <tt>-hold</tt> option, allowing users to retain the window
+	after a shell has exited.
+
+  <item>Add an application resource, ``messages'' (and a corresponding
+	<tt>-</tt>/<tt>+mesg</tt> option) which controls the initial
+	permission on the terminal.
+
+  <item>Implement UTF-8 translation for Media Copy (print) operations.
+
+  <item>Implement vt320 control sequences for Print Composed Main Display and
+	for Print All Pages.  The latter directs xterm to print the current
+	screen as well as the scrollback buffer.
+
+</itemize>
+
+Bug fixes/improvements:
+
+<itemize>
+  <item>If <tt>colorMode</tt> is enabled by default, compile-in default
+	resources to match the colors listed in <tt>XTerm-col.ad</tt>.
+
+  <item>Deprecate DA answerback string, making it settable via a resource
+	value for applications which may need this.
+
+  <item>Input characters which are mapped when in vt220 National Replacement
+	Character mode.
+
+  <item>Completed support for double size characters.
+
+  <item>Remove <tt>kfnd</tt>/<tt>kll</tt>/<tt>kslt</tt> strings from
+	terminfo, because curses applications do not necessarily return
+	<tt>khome</tt>/<tt>kend</tt> pairs.
+
+  <item>Corrected ifdef's for menus, which did not allow tek4014 to be
+	suppressed properly.
+
+  <item>Improved tests for determining if xterm should use overstriking to
+	simulate bold fonts.
+
+  <item>Add test/demo scripts for double size characters, font switching,
+	screen resizing and colors.
+
+  <item>Amend treatment of ALT key so that if ALT is used as a modifier in
+	key translations, then no parameter will be sent in escape sequences
+	for Sun/PC function keys.
+
+  <item>Improved the ptyInitialErase logic to make it work better with
+	a terminfo library.
+
+  <item>Modify treatment of line-drawing characters in UTF-8 mode so that
+	Unicode values are used rather than characters 1-31 for storing the
+	translated characters.
+
+  <item>Modify translation of UTF-8 sequences to reject ``overly long''
+	variations.
+
+  <item>Correct a case where colors were not rendered properly.  This
+	happened when an application inserted several lines, then changed
+	colors.  If this was done all in one write, then there would be no
+	intervening refresh, and the new color was applied to the pending
+	scrolling operation which was awaiting the next refresh.
+
+  <item>Corrected misspelled resource name in command-line option for HP
+	function keys.
+
+  <item>Change label on ``Sun/PC Keyboard'' popup menu entry to ``VT220
+	Keyboard'', since the checked state corresponds to VT220 rather than
+	Sun/PC.
+
+  <item>Two corrections to simulation of bold font via overstriking:
+
+	<itemize>
+
+	  <item>use clipping to avoid leaving trash at end of the text, and
+
+	  <item>add brackets so wide-character logic does not fall-through
+		into the overstriking logic.
+
+	</itemize>
+
+  <item>Modify checks for repeat-character control sequence to test the
+	character class against xterm's state table, rather than the
+	<tt>isprint()</tt> macro.
+
+  <item>Modify terminfo entry for ``xterm-xfree86'' to reflect modifiers for
+	shift and control.
+
+  <item>Add several entries to termcap file to make it have the same set
+	of aliases as the terminfo file.
+
+  <item>Scale the color values used for xterm-256color terminfo entry to
+	0..1000, as expected by ncurses.
+
+  <item>Change xterm-r6 terminfo definitions for F1-F4 to match program.
+
+  <item>Remove obsolete documentation about modifiers which can be returned
+	in mouse tracking mode, and modify logic to ignore modifiers other
+	than the existing ones, e.g., NumLock.
+
+  <item>Use free bit from obsolete shift-modifier coding of mouse tracking
+	button events to encode buttons 4 and 5, e.g., for a wheel mouse.
+	Move the suggested wheel-mouse button translations into charproc.c to
+	simplify customization.
+
+  <item>Modify warning if change-ownership of PTY fails; some
+	configurations may not happen to have old-style PTY's.
+
+  <item>Add more information, i.e., with strerror for some system calls in
+	the main program which may fail due to insufficient permissions.
+
+  <item>Various improvements to configure script, e.g., tests for utmp.
+
+</itemize>
 
 <sect1>xedit
 <p>
@@ -1258,6 +1305,12 @@ version of xedit. These include:
 
 	  <item><bf>C-mode:</bf> this mode is expected to be stable, and fully
 		usable.
+<!--  This was removed, right?
+
+	  <item><bf>Html-mode:</bf> a lot of work needs to be done yet. It is
+		included in this snapshot only to show what the new text widget
+		capabilities can do.
+-->
 	</itemize>
 
 </itemize>
@@ -1265,21 +1318,16 @@ version of xedit. These include:
 <p>
 
 
-<!--
 <sect>Fonts and Internationalisation
 <p>
--->
 
-<sect1>Font support
-<p>
-
-Details about the font support in XFree86 4.x can be found
+Details about the font support in this version of XFree86 can be found
 in the <htmlurl name="README.fonts" url="fonts.html"> document.
 
 <sect1>TrueType support
 <p>
 
-XFree86 4.x comes with two TrueType backends, known as
+This version of XFree86 comes with two TrueType backends, known as
 `xfsft' (the <tt>"freetype"</tt> module) and `X-TrueType' (the
 <tt>"xtt"</tt> module).  Both of these backends are based on the FreeType
 library.
@@ -1287,7 +1335,7 @@ library.
 <sect1>CID font support
 <p>
 
-Support for CID-keyed fonts is included in XFree86 4.x.
+Support for CID-keyed fonts is included in this version of XFree86.
 The CID-keyed font format was designed by <url name="Adobe Systems"
 url="http://www.adobe.com"> for fonts with large character sets.  The
 CID-keyed font support in XFree86 was donated by <url name="SGI"
@@ -1298,7 +1346,7 @@ License.
 <sect1>Internationalisation of the scalable font backends
 <p>
 
-XFree86 4.x has a ``fontenc'' layer to allow the scalable font backends
+A new ``fontenc'' layer has been added to allow the scalable font backends
 to use a common method of font re-encoding.  This re-encoding makes it
 possible to uses fonts in encodings other than their their native
 encoding.  This layer is used by the Type1 and Speedo backends and the
@@ -1316,7 +1364,7 @@ transmitted in a compressed format.
 
 <sect1>Unicode/ISO 10646 support
 <p>
-What is included in 4.x:
+What is included:
 
 <itemize>
   <item>All ``-misc-fixed-*'' BDF fonts are now available in the
@@ -1355,6 +1403,27 @@ What is included in 4.x:
 
 </itemize>
 
+Known problems:
+
+<itemize>
+  <item>Xlib does not yet fully support UTF-8 as a locale, which means that
+	xterm UTF-8 keyboard support is at the moment a temporary hack.
+
+  <item>Most ISO10646-1 fonts encode no characters above U+31FF. This
+        avoids the inefficient allocation and transmission of a
+        >700 kB large XFontStruct structure, which would happen if the
+        (not very important) ligatures and symbols above U+f000 were
+        present.
+
+  <item>ISO 10646 Level 2 combining characters are not yet supported by
+	xterm (will be needed for instance for Thai and IPA).
+
+  <item>Switching between a half-width and full-width font pair (such
+        as 9x18 and 18x18ja) is not yet supported by xterm (will be
+        needed for CJK scripts).
+
+</itemize>
+
 <sect1>Lucidux fonts from Bigelow and Holmes
 <p>
 
@@ -1371,16 +1440,14 @@ For more information, please contact
 <email>sales@yandy.com</email>, or consult <url name="Y&amp;Y's web site"
 url="http://www.yandy.com">.
 
-<!--
 <sect>Miscellaneous
 <p>
--->
 
 <sect1>Directory rearrangements
 <p>
 
 Some changes to the installed XFree86 directory structure have been
-implemented for 4.x.
+implemented for 4.0.
 One important
 change is a modified search path for the X
 server's <tt>XF86Config</tt> file.  The details of this can be found

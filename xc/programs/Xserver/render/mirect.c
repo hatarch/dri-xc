@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/programs/Xserver/render/mirect.c,v 1.3 2000/12/08 07:52:05 keithp Exp $
+ * $XFree86: xc/programs/Xserver/render/mirect.c,v 1.1 2000/11/20 07:13:14 keithp Exp $
  *
  * Copyright © 2000 Keith Packard, member of The XFree86 Project, Inc.
  *
@@ -28,7 +28,6 @@
 #include "windowstr.h"
 #include "mi.h"
 #include "picturestr.h"
-#include "mipict.h"
 
 void
 miCompositeRects (CARD8		op,
@@ -38,12 +37,11 @@ miCompositeRects (CARD8		op,
 		  xRectangle    *rects)
 {
     ScreenPtr		pScreen = pDst->pDrawable->pScreen;
+    PictureScreenPtr	ps = GetPictureScreen(pDst->pDrawable->pScreen);
     CARD32		pixel;
     GCPtr		pGC;
-    CARD32		tmpval[4];
-    unsigned long	mask;
+    XID			tmpval[3];
     int			error;
-    RegionPtr		pClip;
     
     if (color->alpha == 0xffff)
     {
@@ -62,20 +60,8 @@ miCompositeRects (CARD8		op,
 	    return;
 	tmpval[0] = GXcopy;
 	tmpval[1] = pixel;
-	mask = GCFunction | GCForeground;
-	if (pDst->clientClipType == CT_REGION)
-	{
-	    tmpval[2] = pDst->clipOrigin.x;
-	    tmpval[3] = pDst->clipOrigin.y;
-	    mask |= CPClipXOrigin|CPClipYOrigin;
-	    
-	    pClip = REGION_CREATE (pScreen, NULL, 1);
-	    REGION_COPY (pScreen, pClip,
-			 (RegionPtr) pDst->clientClip);
-	    (*pGC->funcs->ChangeClip) (pGC, CT_REGION, pClip, 0);
-	}
 
-	ChangeGC (pGC, mask, tmpval);
+	ChangeGC (pGC, GCFunction | GCForeground, tmpval);
 	ValidateGC (pDst->pDrawable, pGC);
 	(*pGC->ops->PolyFillRect) (pDst->pDrawable, pGC, nRect, rects);
 	FreeScratchGC (pGC);

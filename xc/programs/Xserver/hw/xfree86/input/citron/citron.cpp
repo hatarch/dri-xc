@@ -1,21 +1,37 @@
 .\" Copyright (c) 2000 Peter Kunzmann <support@@citron.de>
 .\"
-.\" $XFree86: xc/programs/Xserver/hw/xfree86/input/citron/citron.cpp,v 1.4 2000/12/17 22:27:40 dawes Exp $
+.\" This is free documentation; you can redistribute it and/or
+.\" modify it under the terms of the GNU General Public License as
+.\" published by the Free Software Foundation; either version 2 of
+.\" the License, or (at your option) any later version.
 .\"
-.\" shorthand for double quote that works everywhere.
-.ds q \N'34'
-.TH CITRON __drivermansuffix__ "Version 4.0.2" "XFREE86"
+.\" The GNU General Public License's references to "object code"
+.\" and "executables" are to be interpreted as the output of any
+.\" document formatting or typesetting system, including
+.\" intermediate and printed output.
+.\"
+.\" This manual is distributed in the hope that it will be useful,
+.\" but WITHOUT ANY WARRANTY; without even the implied warranty of
+.\" MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+.\" GNU General Public License for more details.
+.\"
+.\" $XFree86: xc/programs/Xserver/hw/xfree86/input/citron/citron.cpp,v 1.1 2000/11/02 02:51:21 dawes Exp $
+.\"
+.TH CITRON 4 "Version 4.0.1" "XFREE86"
 .SH NAME
 citron \- Citron Infrared Touch Driver (CiTouch)
 .SH SYNOPSIS
-.nf
-.B "Section \*qInputDevice\*q"
-.BI "  Identifier \*q" idevname \*q
-.B  "  Driver \*qcitron\*q"
-.BI "  Option \*qDevice\*q   \*q" devpath \*q
+.B "Section ""InputDevice"""
+.br
+.BI "  Identifier """ idevname """"
+.br
+.B  "  Driver ""citron"""
+.br
+.BI "  Option ""Device""   """ devpath """"
+.br
 \ \ ...
+.br
 .B EndSection
-.fi
 .SH DESCRIPTION
 .B citron 
 is a XFree86 input driver for 
@@ -45,7 +61,7 @@ touches.
  15.1 inch Infrared Touch
 
 .SH CONFIGURATION DETAILS
-Please refer to XF86Config(__filemansuffix__) for general configuration
+Please refer to XF86Config(5x) for general configuration
 details and for options that can be used with all input drivers.  This
 section only covers configuration details specific to this driver.
 For better understanding please read also the 
@@ -62,24 +78,24 @@ The following driver
 .B Options
 are supported:
 .TP 7
-.BI "Option \*qDevice\*q \*q" devpath \*q
+.BI "Option ""Device"" """ devpath """
 Specify the device path for the citron touch.  Valid devices are:
 .PP
 .RS 12
-/dev/ttyS0, /dev/ttyS1, ...
-.RE
-.RS 7
+/dev/ttyS0, /dev/ttyS1, ....
 This option is mandatory.
+.RE
 .PP
-It's important to specify the right device Note: com1 -> /dev/ttyS0, com2 -> /dev/ttyS1, ...
+.RS 7
+It's important to specify the right device Note: com1 -> /dev/ttyS0, com2 -> /dev/ttyS1 ....
 
 .RE
 .TP 7
-.BI "Option \*qScreenNumber\*q \*q" screennumber \*q
+.BI "Option ""ScreenNumber"" """ "screennumber" """
 sets the
 .I screennumber
 for the 
-.B citron
+.I citron
 InputDevice.
 .PP
 .RS 7
@@ -88,11 +104,9 @@ ScreenNumber: "0"
 
 .RE
 .TP 7
-.BI "Option \*qMinX\*q \*q" value \*q
-.TP 7
-.BI "Option \*qMinY\*q \*q" value \*q
+.BI "Option ""MinX, MinY"" """ value """
 These are the minimum X and Y values for the 
-.B citron
+.I citron
 input device.
 .PP
 .RS 7
@@ -107,11 +121,9 @@ MinX: "0"  MinY: "0"
 
 .RE
 .TP 7
-.BI "Option \*qMaxX\*q \*q" value \*q
-.TP 7
-.BI "Option \*qMaxY\*q \*q" value \*q
+.BI "Option ""MaxX, MaxY"" """ value """
 These are the maximum X and Y values for the 
-.B citron
+.I citron
 input device.
 .PP
 .RS 7
@@ -126,7 +138,7 @@ MaxX: "65535"  MaxY: "65535"
 
 .RE
 .TP 7
-.BI "Option \*qButtonNumber\*q \*q" value \*q
+.BI "Option ""ButtonNumber"" """ value """
 This value is responsible for the 
 .I button number
 that is returned within the xf86PostButton event message 
@@ -140,7 +152,7 @@ that is returned within the xf86PostButton event message
 
 .RE
 .TP 7
-.BI "Option \*qButtonThreshold\*q \*q" value \*q
+.BI "Option ""ButtonThreshold"" """ value """
 This value is responsible for the 
 .I button threshold.
 It changes the pressure sensitivity of the touch. A higher number
@@ -184,7 +196,7 @@ the
 .PP
 .RE
 .TP 7
-.BI "Option \*qSleepMode\*q \*q" mode \*q
+.BI "Option ""SleepMode"" """ mode """
 This value is responsible for the 
 .I sleep-mode
 of the touch. 
@@ -214,7 +226,7 @@ GP_OUT output set according to the Sleep-Mode status
 
 .RE
 .TP 7
-.BI "Option \*qSleepTime\*q \*q" time \*q
+.BI "Option ""SleepTime"" """ time """
 This value is responsible for the 
 .I sleep-time
 of the touch. It is the activation time in seconds 
@@ -229,7 +241,7 @@ of the touch. It is the activation time in seconds
 
 .RE
 .TP 7
-.BI "Option \*qSleepScan\*q \*q" scan \*q
+.BI "Option ""SleepScan"" """ scan """
 This value is responsible for the 
 .I scan-time
 of the touch. This is the time interval between two scan operations
@@ -245,7 +257,7 @@ of milliseconds.
 
 .RE
 .TP 7
-.BI "Option \*qPWMActive\*q \*q" value \*q
+.BI "Option ""PWMActive"" """ value """
 This value determines the mark-to-space ratio of the 
 .I PWM
 output while in normal operation (sleep-mode not active).
@@ -264,7 +276,7 @@ to do backlight-dimming via the touch.
 
 .RE
 .TP 7
-.BI "Option \*qPWMSleep\*q \*q" value \*q
+.BI "Option ""PWMSleep"" """ value """
 This value determines the mark-to-space ratio of the 
 .I PWM
 output while in sleep-mode (->
@@ -281,27 +293,24 @@ Higher values result in longer pulse widths.
 
 .RE
 .TP 7
-.BI "Option \*qClickMode\*q \*q" mode \*q
+.BI "Option ""ClickMode"" """ mode """
 With mode one can select between 5 
 .I ClickModes
 
-.B \*q1\*q
-= ClickMode Enter
+.I """1"" = ClickMode Enter
 
 With this mode every interruption of the infrared beams will
 activate a ButtonPress event and after the interruption a
 ButtonRelease event will be sent.
 
-.B \*q2\*q
-= ClickMode Dual
+.I """2"" = ClickMode Dual
 
 With this mode every interruption will sent a Proximity event and
 every second interruption a ButtonPress event. With the release of
 the interruption (while one interruption is still active) a
 ButtonRelease event will be sent.
 
-.B \*q3\*q
-= ClickMode Dual Exit
+.I """3"" = ClickMode Dual Exit
 
 With this mode every interruption will sent a ProximityIn event and
 every second interruption a ButtonPress event. With the release of
@@ -309,18 +318,16 @@ the interruption (while one interruption is still active) no
 ButtonRelease event will be sent. Only if all interruptions are released
 a ButtonRelease followed by a ProximityOut event will be sent.
 
-.B \*q4\*q
-= ClickMode ZPress
+.I """4"" = ClickMode ZPress
 
 With this mode every interruption will sent a ProximityIn event. Only if
 a certain pressure is exceeded a ButtonPress event will occur. If the
 pressure falls below a certain limit a ButtonRelease event will be sent.
 After also the interruption is released a ProximityOut event is generated.
 
-.B \*q5\*q
-= ClickMode ZPress Exit
+.I """5"" = ClickMode ZPress Exit
 
-This mode is similar to "Clickmode Dual Exit". 
+This mode is similat to "Clickmode Dual Exit". 
 The first interruption of the beams will sent a ProximityIn event. Only if
 a certain pressure is exceeded a ButtonPress event will occur. If the
 pressure falls below a certain limit no ButtonRelease event will be sent.
@@ -336,7 +343,7 @@ a ProximityOut event is generated.
 
 .RE
 .TP 7
-.BI "Option \*qOrigin\*q \*q" value \*q
+.BI "Option ""Origin"" """ value """
 This value sets the coordinates origin to one of the four corners of 
 the screen.
 The following values are accepted:
@@ -365,7 +372,7 @@ the maximum speed.
 
 .RE
 .TP 7
-.BI "Option \*qDozeMode\*q \*q" mode \*q
+.BI "Option ""DozeMode"" """ mode """
 This value is responsible for the 
 .I doze-mode
 of the touch. 
@@ -373,20 +380,15 @@ of the touch.
 .PP
 Determines the behaviour of the Doze-Mode.
 .PP
-.B 0x00
-No message at either activation or deactivation
+0x00 No message at either activation or deactivation
 
-.B 0x01
-Message at activation
+0x01 Message at activation
 
-.B 0x02
-Message at deactivation
+0x02 Message at deactivation
 
-.B 0x03
-Message at activation and deactivation
+0x03 Message at activation and deactivation
 
-.B 0x10
-GP_OUT output set according to the Doze-Mode status
+0x10 GP_OUT output set according to the Doze-Mode status
 
 If the GP_OUT output is already controlled by the 
 .I Sleep-Mode
@@ -402,7 +404,7 @@ it is no longer available as an output port anymore.
 
 .RE
 .TP 7
-.BI "Option \*qDozeTime\*q \*q" time \*q
+.BI "Option ""DozeTime"" """ time """
 This value is responsible for the 
 .I doze-time
 of the touch. It is the activation time in seconds 
@@ -418,7 +420,7 @@ of the touch. It is the activation time in seconds
 
 .RE
 .TP 7
-.BI "Option \*qDozeScan\*q \*q" scan \*q
+.BI "Option ""DozeScan"" """ scan """
 This value is responsible for the 
 .I scan-time
 of the touch. This is the time interval between two scan operations
@@ -434,7 +436,7 @@ of milliseconds.
 
 .RE
 .TP 7
-.BI "Option \*qDeltaX\*q \*q" value \*q
+.BI "Option ""DeltaX"" """ value """
 This value determines a virtual area at the left and right
 side of the current cursor position where the cursor didn't move.
 Within this area no "MotionNotify" event will be sent.
@@ -449,7 +451,7 @@ Within this area no "MotionNotify" event will be sent.
 
 .RE
 .TP 7
-.BI "Option \*qDeltaY\*q \*q" value \*q
+.BI "Option ""DeltaY"" """ value """
 This value determines a virtual area at the top and bottom
 of the current cursor position where the cursor didn't move.
 Within this area no "MotionNotify" event will be sent.
@@ -463,7 +465,7 @@ Within this area no "MotionNotify" event will be sent.
 
 .RE
 .TP 7
-.BI "Option \*qBeep\*q \*q" value \*q
+.BI "Option ""Beep"" """ value """
 This value determines if a "ButtonPress" and/or a "ButtonRelease"
 event should sound the buzzer. "0" deactivates the buzzer while
 every other value will activate it.
@@ -477,7 +479,7 @@ every other value will activate it.
 
 .RE
 .TP 7
-.BI "Option \*qPressVol\*q \*q" value \*q
+.BI "Option ""PressVol"" """ value """
 This value determines the volume of the buzzer (0-100%)
 when a "ButtonPress" event is sent.
 .RS 7
@@ -491,7 +493,7 @@ when a "ButtonPress" event is sent.
 
 .RE
 .TP 7
-.BI "Option \*qPressPitch\*q \*q" value \*q
+.BI "Option ""PressPitch"" """ value """
 This value determines the pitch of the tone
 when a "ButtonPress" event is sent.
 .RS 7
@@ -506,7 +508,7 @@ when a "ButtonPress" event is sent.
 
 .RE
 .TP 7
-.BI "Option \*qPressDur\*q \*q" value \*q
+.BI "Option ""PressDur"" """ value """
 This value determines the duration of the tone in ms
 when a "ButtonPress" event is sent.
 .RS 7
@@ -519,7 +521,7 @@ when a "ButtonPress" event is sent.
 
 .RE
 .TP 7
-.BI "Option \*qReleaseVol\*q \*q" value \*q
+.BI "Option ""ReleaseVol"" """ value """
 This value determines the volume of the buzzer (0-100%)
 when a "ButtonRelease" event is sent.
 .RS 7
@@ -533,7 +535,7 @@ when a "ButtonRelease" event is sent.
 
 .RE
 .TP 7
-.BI "Option \*qReleasePitch\*q \*q" value \*q
+.BI "Option ""ReleasePitch"" """ value """
 This value determines the pitch of the tone when
 when a "ButtonRelease" event is sent.
 .RS 7
@@ -548,7 +550,7 @@ when a "ButtonRelease" event is sent.
 
 .RE
 .TP 7
-.BI "Option \*qReleseDur\*q \*q" value \*q
+.BI "Option ""ReleseDur"" """ value """
 This value determines the duration of the tone in ms when
 when a "ButtonRelease" event is sent.
 .RS 7
@@ -563,7 +565,7 @@ when a "ButtonRelease" event is sent.
 
 .RE
 .TP 7
-.BI "Option \*qBeamTimeout\*q \*q" value \*q
+.BI "Option ""BeamTimeout"" """ value """
 Determines the time span in seconds, that has to elapse before a beam is 
 considered defective, blanked-out and excluded from the coordinates 
 evaluation.
@@ -580,7 +582,7 @@ evaluation.
 
 .RE
 .TP 7
-.BI "Option \*qTouchTime\*q \*q" value \*q
+.BI "Option ""TouchTime"" """ value """
 Determines the minimum time span in steps of 10ms for a valid 
 interruption. In order for an interruption to be
 reported to the host computer as valid, it needs to remain at 
@@ -596,7 +598,7 @@ the same spot for at least the time span declared here.
 
 .RE
 .TP 7
-.BI "Option \*qEnterCount\*q \*q" count \*q
+.BI "Option ""EnterCount"" """ count """
 Number of skipped "enter reports". Reports are sent approx. 
 every 20ms.
 .RS 7
@@ -610,7 +612,7 @@ every 20ms.
 
 .RE
 .TP 7
-.BI "Option \*qDualCount\*q \*q" count \*q
+.BI "Option ""DualCount"" """ count """
 Number of skipped "dual touch error". Reports are sent approx. 
 every 20ms. This option is only available for "ZPress" and 
 "ZPress Exit" modes.
@@ -624,6 +626,6 @@ every 20ms. This option is only available for "ZPress" and
 
 
 .SH "SEE ALSO"
-XFree86(1), XF86Config(__filemansuffix__), xf86config(1), Xserver(1), X(__miscmansuffix__).
+XFree86(1), XF86Config(5x), xf86config(1), Xserver(1), X(1).
 .SH AUTHORS
 2000 - written  by  Citron GmbH (support@citron.de)

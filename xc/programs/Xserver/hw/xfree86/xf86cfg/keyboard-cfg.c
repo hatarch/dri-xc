@@ -26,7 +26,7 @@
  *
  * Author: Paulo César Pereira de Andrade <pcpa@conectiva.com.br>
  *
- * $XFree86: xc/programs/Xserver/hw/xfree86/xf86cfg/keyboard-cfg.c,v 1.10 2000/12/11 18:47:46 paulo Exp $
+ * $XFree86: xc/programs/Xserver/hw/xfree86/xf86cfg/keyboard-cfg.c,v 1.8 2000/10/20 14:59:05 alanh Exp $
  */
 
 #include "xf86config.h"
@@ -54,11 +54,7 @@ static XF86XkbDescInfo xkb_model;
 static XF86XkbDescInfo xkb_layout;
 static XF86XkbDescInfo xkb_variant;
 static XF86XkbDescInfo xkb_option;
-#ifdef XFREE98_XKB
-static char *XkbRulesFile = "lib/X11/xkb/rules/xfree98";
-#else
 static char *XkbRulesFile = "lib/X11/xkb/rules/xfree86";
-#endif
 static XF86ConfInputPtr current_input;
 
 static char *model, *layout;
@@ -502,10 +498,10 @@ WriteXKBConfiguration(char *filename, XkbConfigRtrnPtr conf)
 	fprintf(fp, "Rules			 =	%s\n",
 		conf->rules_file);
     if (conf->model != NULL)
-	fprintf(fp, "Model			 =	\"%s\"\n",
+	fprintf(fp, "Model			 =	%s\n",
 		conf->model);
     if (conf->layout != NULL)
-	fprintf(fp, "Layout			 =	\"%s\"\n",
+	fprintf(fp, "Layout			 =	%s\n",
 		conf->layout);
     if (conf->variant != NULL)
 	fprintf(fp, "Variant			 =	%s\n",

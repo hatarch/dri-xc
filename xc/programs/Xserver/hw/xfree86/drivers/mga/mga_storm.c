@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_storm.c,v 1.81 2000/12/14 16:33:09 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_storm.c,v 1.80 2000/11/03 18:46:11 eich Exp $ */
 
 
 /* All drivers should typically include these */
@@ -601,8 +601,8 @@ MGANAME(AccelInit)(ScreenPtr pScreen)
         pMga->AccelFlags = TRANSC_SOLID_FILL |
 			   TWO_PASS_COLOR_EXPAND;
 
-#if 1
-	if((pMga->FbMapSize > 8*1024*1024) && (pScrn->depth == 8))
+#if 0
+	if(pMga->FbMapSize > 8*1024*1024)
 	   pMga->AccelFlags |= LARGE_ADDRESSES;
 #endif
         break;
@@ -801,6 +801,7 @@ MGANAME(AccelInit)(ScreenPtr pScreen)
 
     maxlines = (min(pMga->FbUsableSize, 16*1024*1024)) / 
 	               (pScrn->displayWidth * PSZ / 8);
+
 #ifdef XF86DRI
     if (pMga->directRenderingEnabled) {
 	if(maxlines > (pMga->numXAALines + pScrn->virtualY)) 

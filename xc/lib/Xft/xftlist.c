@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/lib/Xft/xftlist.c,v 1.2 2000/12/07 23:57:28 keithp Exp $
+ * $XFree86: xc/lib/Xft/xftlist.c,v 1.1 2000/11/30 06:59:45 keithp Exp $
  *
  * Copyright © 2000 Keith Packard, member of The XFree86 Project, Inc.
  *
@@ -70,38 +70,35 @@ XftObjectSetDestroy (XftObjectSet *os)
     free (os);
 }
 
-#define _XftObjectSetVapBuild(__ret__, __first__, __va__) 		\
-{									\
-    XftObjectSet    *__os__;						\
-    const char	    *__ob__;						\
-									\
-    __ret__ = 0;						    	\
-    __os__ = XftObjectSetCreate ();					\
-    if (!__os__)							\
-	goto _XftObjectSetVapBuild_bail0;				\
-    __ob__ = __first__;							\
-    while (__ob__)							\
-    {									\
-	if (!XftObjectSetAdd (__os__, __ob__))				\
-	    goto _XftObjectSetVapBuild_bail1;				\
-	__ob__ = va_arg (__va__, const char *);				\
-    }									\
-    __ret__ = __os__;							\
-									\
-_XftObjectSetVapBuild_bail1:						\
-    if (!__ret__ && __os__)					    	\
-	XftObjectSetDestroy (__os__);					\
-_XftObjectSetVapBuild_bail0:						\
-    ;									\
+XftObjectSet *
+_XftObjectSetVapBuild (const char *first, va_list *vap)
+{
+    XftObjectSet    *os;
+    const char	    *object;
+    va_list	    va = *vap;
+    
+    os = XftObjectSetCreate ();
+    if (!os)
+	goto bail0;
+    object = first;
+    while (object)
+    {
+	if (!XftObjectSetAdd (os, object))
+	    goto bail1;
+	object = va_arg (va, const char *);
+    }
+    *vap = va;
+    return os;
+bail1:
+    XftObjectSetDestroy (os);
+bail0:
+    return 0;
 }
 
 XftObjectSet *
 XftObjectSetVaBuild (const char *first, va_list va)
 {
-    XftObjectSet    *ret;
-
-    _XftObjectSetVapBuild (ret, first, va);
-    return ret;
+    return _XftObjectSetVapBuild (first, &va);
 }
 
 XftObjectSet *
@@ -111,7 +108,7 @@ XftObjectSetBuild (const char *first, ...)
     XftObjectSet    *os;
 
     va_start (va, first);
-    _XftObjectSetVapBuild (os, first, va);
+    os = _XftObjectSetVapBuild (first, &va);
     va_end (va);
     return os;
 }
@@ -313,14 +310,10 @@ XftListFonts (Display	*dpy,
     const char	    *first;
 
     va_start (va, screen);
-    
-    _XftPatternVapBuild (pattern, 0, va);
-    
+    pattern = _XftPatternVapBuild (0, &va);
     first = va_arg (va, const char *);
-    _XftObjectSetVapBuild (os, first, va);
-    
+    os = _XftObjectSetVapBuild (first, &va);
     va_end (va);
-    
     fs = XftListFontsPatternObjects (dpy, screen, pattern, os);
     XftPatternDestroy (pattern);
     XftObjectSetDestroy (os);

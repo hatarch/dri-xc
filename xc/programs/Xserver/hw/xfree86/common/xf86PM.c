@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86PM.c,v 3.4 2000/12/08 20:13:34 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86PM.c,v 3.3 2000/11/03 18:46:07 eich Exp $ */
 
 
 #include "X.h"
@@ -119,7 +119,7 @@ xf86HandlePMEvents(int fd, pointer data)
     if ((n = xf86PMGetEventFromOs(fd,events,MAX_NO_EVENTS))) {
 	do {
 	    for (i = 0; i < n; i++) {
-		xf86MsgVerb(X_INFO,3,"PM Event received: %s\n",
+		xf86MsgVerb(3,X_INFO,"PM Event received: %s\n",
 			    eventName(events[i]));
 		DoApmEvent(events[i]);
 		switch (xf86PMConfirmEventToOs(fd,events[i])) {

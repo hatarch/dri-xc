@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/vbe/vbe.c,v 1.14 2000/12/06 15:35:32 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/vbe/vbe.c,v 1.13 2000/10/12 11:19:41 tsi Exp $ */
 
 #include "xf86.h"
 #include "xf86_ansic.h"
@@ -238,22 +238,18 @@ vbeReadEDID(vbeInfoPtr pVbe)
 
     xf86ExecX86int10(pVbe->pInt10);
 
-    if ((pVbe->pInt10->ax & 0xff) != 0x4f) {
-        xf86DrvMsgVerb(screen,X_INFO,3,"VESA VBE DDC invalid\n");
+    if ((pVbe->pInt10->ax & 0xff) != 0x4f)
 	goto error;
-    }
     switch (pVbe->pInt10->ax & 0xff00) {
-    case 0x0:
+    case 0:
 	xf86DrvMsgVerb(screen,X_INFO,3,"VESA VBE DDC read successfully\n");
   	tmp = (unsigned char *)xnfalloc(128); 
   	memcpy(tmp,page,128); 
 	break;
-    case 0x100:
+    case 1:
 	xf86DrvMsgVerb(screen,X_INFO,3,"VESA VBE DDC read failed\n");	
 	break;
     default:
-	xf86DrvMsgVerb(screen,X_INFO,3,"VESA VBE DDC unkown failure %i\n",
-		       pVbe->pInt10->ax & 0xff00);
 	break;
     }
     

@@ -1,16 +1,14 @@
-.\" Header:   //Mercury/Projects/archives/XFree86/4.0/siliconmotion.cpp-arc   1.4   29 Nov 2000 14:12:56   Frido  $
-.\" $XFree86: xc/programs/Xserver/hw/xfree86/drivers/siliconmotion/siliconmotion.cpp,v 1.4 2000/12/12 18:54:31 dawes Exp $
-.\" shorthand for double quote that works everywhere.
-.ds q \N'34'
-.TH siliconmotion __drivermansuffix__ "Version 4.0.2"  "XFree86"
+.\" Header:   //Mercury/Projects/archives/XFree86/4.0/siliconmotion.cpp-arc   1.3   21 Nov 2000 18:35:46   Frido  $
+.\" $XFree86: xc/programs/Xserver/hw/xfree86/drivers/siliconmotion/siliconmotion.cpp,v 1.1 2000/11/28 20:59:19 dawes Exp $
+.TH siliconmotion __drivermansuffix__ "Version 4.0"  "XFree86"
 .SH NAME
 siliconmotion \- Silicon Motion video driver
 .SH SYNOPSIS
-.B "Section \*qDevice\*q"
+.B "Section ""Device"""
 .br
-.BI "  Identifier \*q"  devname \*q
+.BI "  Identifier """  devname """"
 .br
-.B  "  Driver \*qsiliconmotion\*q"
+.B  "  Driver ""siliconmotion"""
 .br
 \ \ ...
 .br
@@ -52,12 +50,12 @@ SM720
 Please refer to XF86Config(__filemansuffix__) for general configuration
 details.  This section only covers configuration details specific to this
 driver.  All options names are case and white space insensitive when
-parsed by the server, for example,  "lynxe" and "LynxE" are equivalent.
+parsed by the server, for exmaple,  "lynxe" and "LynxE" are equivalent.
 .PP
 The driver auto-detects the chipset type, but the following
 .B ChipSet
 names may optionally be specified in the config file
-.B \*qDevice\*q
+.B """Device"""
 section, and will override the auto-detection:
 .PP
 .RS 4
@@ -69,10 +67,10 @@ The following Cursor
 .B Options
 are supported:
 .TP
-.BI "Option \*qHWCursor\*q \*q" boolean \*q
+.BI "Option ""HWCursor"" [""" boolean """]
 Enable or disable the HW cursor.  Default: on.
 .TP
-.BI "Option \*qSWCursor\*q \*q" boolean \*q
+.BI "Option ""SWCursor"" [""" boolean """]
 Inverse of "HWCursor".  Default: off.
 
 .PP
@@ -80,31 +78,29 @@ The following display
 .B Options
 are supported:
 .TP
-.BI "Option \*qShadowFB\*q \*q" boolean \*q
+.BI "Option ""ShadowFB"" [""" boolean """]
 Use shadow framebuffer.  Default: off.
 .TP
-.BI "Option \*qRotate\*q \*qCW\*q"
-.TP
-.BI "Option \*qRotate\*q \*qCCW\*q"
+.BI "Option ""Rotate"" """ cw " | " ccw """
 Rotate the screen CW - clockwise or CCW - counter clockwise.
 Uses ShadowFB.  Default: no rotation.
 .TP
-.BI "Option \*qVideoKey\*q \*q" integer \*q
-Set the video color key.  Default: a little off full blue.
+.BI "Option ""VideoKey"" [""" integer """]
+Set the video colorkey.  Default: a little off full blue.
 .TP
-.BI "Option \*qByteSwap\*q \*q" boolean \*q
+.BI "Option ""ByteSwap"" [""" boolean """]
 Turn on byte swapping for capturing using SMI demo board.  Default: off.
 .TP
-.BI "Option \*qUseBIOS\*q \*q" boolean \*q
+.BI "Option ""UseBIOS"" [""" boolean """]
 Use the BIOS to set the modes. This is used for custom panel timings.
-Default: on.
+Default: off.
 
 .PP
 The following video memory
 .B Options
 are supported:
 .TP
-.BI "Option \*qset_mclk\*q \*q" integer \*q
+.BI "Option ""set_mclk"" """ integer """
 sets the memory clock, where
 .I integer
 is in kHz, and
@@ -118,7 +114,7 @@ The following acceleration and graphics engine
 .B Options
 are supported:
 .TP
-.B "Option \*qNoAccel\*q"
+.B "Option ""NoAccel""
 Disable acceleration.  Very useful for determining if the
 driver has problems with drawing and acceleration routines.  This is the first
 option to try if your server runs but you see graphic corruption on the screen.
@@ -126,11 +122,7 @@ Using it decreases performance, as it uses software emulation for drawing
 operations the video driver can accelerate with hardware.
 Default: acceleration is enabled.
 .TP
-.B "Option \*qfifo_aggressive\*q"
-.TP
-.B "Option \*qfifo_moderate\*q"
-.TP
-.B "Option \*qfifo_conservative\*q"
+.BR "Option ""fifo_aggressive " | " fifo_moderate " | " fifo_conservative"""
 alter the settings
 for the threshold at which the pixel FIFO takes over the internal 
 memory bus to refill itself. The smaller this threshold, the better
@@ -151,11 +143,11 @@ The following PCI bus
 .B Options
 are supported:
 .TP
-.BI "Option \*qpci_burst\*q \*q" boolean \*q
+.BI "Option ""pci_burst"" [""" boolean """]
 will enable PCI burst mode. This should work on all but a
 few broken PCI chipsets, and will increase performance.  Default: off.
 .TP
-.BI "Option \*qpci_retry\*q \*q" boolean \*q
+.BI "Option ""pci_retry"" [""" boolean """]
 will allow the driver to rely on PCI Retry to program the 
 ViRGE registers. 
 .B "pci_burst"
@@ -170,12 +162,12 @@ The following additional
 .B Options
 are supported:
 .TP
-.BI "Option \*qShowCache\*q \*q" boolean \*q
+.BI "Option ""ShowCache"" [""" boolean """]
 Enable or disable viewing offscreen cache memory.  A
 development debug option.  Default: off.
 
 .SH SEE ALSO
-XFree86(1), XF86Config(__filemansuffix__), xf86config(1), Xserver(1), X(__miscmansuffix__)
+XFree86(1), XF86Config(__filemansuffix__), xf86config(1), Xserver(1), X(1)
 
 .SH SUPPORT
 For assistance with this driver, or XFree86 in general, check the XFree86 web

@@ -22,7 +22,7 @@ RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF
 CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
 CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 **********************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/neomagic/neo_driver.c,v 1.46 2000/12/06 18:08:54 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/neomagic/neo_driver.c,v 1.44 2000/12/04 18:49:57 dawes Exp $ */
 
 /*
  * The original Precision Insight driver for
@@ -2267,7 +2267,6 @@ neoModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
     vgaHWPtr hwp = VGAHWPTR(pScrn);
     NeoRegPtr NeoNew = &nPtr->NeoModeReg;
     vgaRegPtr NeoStd = &hwp->ModeReg;
-    Bool noLcdStretch = nPtr->noLcdStretch;
 
     neoUnlock(pScrn);
 
@@ -2400,19 +2399,21 @@ neoModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
     NeoNew->PanelDispCntlReg3 = 0x00;
     nAcl->NoCursorMode = FALSE;
 
-    if ((!noLcdStretch) &&
+    if ((!nPtr->noLcdStretch) &&
 	(NeoNew->PanelDispCntlReg1 & 0x02)) {
 	if (mode->HDisplay == nPtr->NeoPanelWidth) {
 	    /*
 	     * Don't disable the flag.  It will be needed if another mode
 	     * is selected.
 	     */
+#if 0
 	    /*
 	     * No stretching required when the requested display width
 	     * equals the panel width.
 	     */
 	    xf86DrvMsg(pScrn->scrnIndex,X_INFO,"Stretching disabled\n");
-	        noLcdStretch = TRUE;
+	    nPtr->noLcdStretch = TRUE;
+#endif
 	} else {
 
 	    switch (mode->HDisplay) {
@@ -2428,7 +2429,7 @@ neoModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 		/* No stretching in these modes. */
 		xf86DrvMsg(pScrn->scrnIndex,X_INFO,
 			   "Stretching disabled not supported in this mode\n");
-		noLcdStretch = TRUE;
+		nPtr->noLcdStretch = TRUE;
 		break;
 	    }
 	}
@@ -2463,7 +2464,7 @@ neoModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	    NeoNew->PanelDispCntlReg3 |= 0x10;
 
 	    /* Calculate the horizontal and vertical offsets. */
-	    if (noLcdStretch) {
+	    if (nPtr->noLcdStretch) {
 		hoffset = ((nPtr->NeoPanelWidth - mode->HDisplay) >> 4) - 1;
 		voffset = ((nPtr->NeoPanelHeight - mode->VDisplay) >> 1) - 2;
 	    } else {
@@ -2536,7 +2537,7 @@ neoModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 #define MAX_N 127
 #define MAX_D 31
 #define MAX_F 1
-
+#define DEBUG
 static void
 neoCalcVCLK(ScrnInfoPtr pScrn, long freq)
 {

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tseng/tseng_ramdac.c,v 1.24 2000/12/06 15:35:25 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tseng/tseng_ramdac.c,v 1.23 2000/08/08 08:58:07 eich Exp $ */
 
 
 
@@ -618,8 +618,6 @@ tseng_set_ramdac_bpp(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	cmd_array = CMD_MU4910;
 	cmd_dest = &(pTseng->ModeReg.ATTdac_cmd);
 	break;
-    default:
-        break;
     }
 
     if (cmd_array != NULL) {

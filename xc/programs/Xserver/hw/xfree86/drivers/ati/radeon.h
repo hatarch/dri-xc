@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon.h,v 1.8 2000/12/08 14:41:16 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon.h,v 1.5 2000/12/01 08:56:03 alanh Exp $ */
 /*
  * Copyright 2000 ATI Technologies Inc., Markham, Ontario, and
  *                VA Linux Systems Inc., Fremont, California.
@@ -39,6 +39,8 @@
 #define _RADEON_H_
 
 #include "xf86str.h"
+
+#include "xf86_OSproc.h"
 
 				/* PCI support */
 #include "xf86Pci.h"
@@ -226,8 +228,6 @@ typedef struct {
     RADEONSaveRec       ModeReg;          /* Current mode                            */
     Bool              (*CloseScreen)(int, ScreenPtr);
 
-    void              (*BlockHandler)(int, pointer, pointer, pointer);
-
     Bool              PaletteSavedOnVT; /* Palette saved on last VT switch   */
 
     XAAInfoRecPtr     accel;
@@ -345,9 +345,6 @@ typedef struct {
     int               log2TexGran;
 #endif
     XF86VideoAdaptorPtr adaptor;
-    void              (*VideoTimerCallback)(ScrnInfoPtr, Time);
-    int               videoKey;
-    Bool              showCache;
 } RADEONInfoRec, *RADEONInfoPtr;
 
 #define RADEONWaitForFifo(pScrn, entries)                                    \

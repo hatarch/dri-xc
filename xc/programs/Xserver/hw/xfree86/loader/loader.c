@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/loader.c,v 1.49 2000/12/13 16:52:01 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/loader.c,v 1.47 2000/11/13 23:09:55 dawes Exp $ */
 
 /*
  *
@@ -48,9 +48,6 @@
 #include "loaderProcs.h"
 #include "xf86.h"
 #include "xf86Priv.h"
-
-#define NO_COMPILER_H_EXTRAS
-#include "compiler.h"
 
 extern LOOKUP miLookupTab[];
 extern LOOKUP xfree86LookupTab[];

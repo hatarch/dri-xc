@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/config/cf/kdrive.cf,v 1.8 2000/12/08 22:09:39 keithp Exp $
+XCOMM $XFree86: xc/config/cf/kdrive.cf,v 1.7 2000/09/26 04:26:30 keithp Exp $
 /*
  * This configuration file contains all of the configuration
  * information for the XFree86 based X Servers.
@@ -28,8 +28,8 @@ XCOMM $XConsortium: $
 #ifndef XItsyServer
 #define XItsyServer	NO
 #endif
-#ifndef TinyXServer
-#define TinyXServer	NO
+#ifndef XiPAQH3600Server
+#define XiPAQH3600Server	NO
 #endif
 #ifndef XvesaServer
 #define XvesaServer	NO
@@ -39,12 +39,8 @@ XCOMM $XConsortium: $
 #include <itsy.cf>
 #endif
 
-#if TinyXServer
-#include <TinyX.cf>
-#endif
-
-#if CrossCompiling
-#include <cross.def>
+#if XiPAQH3600Server
+#include <iPAQH3600.cf>
 #endif
 
 #define XprtServer	NO

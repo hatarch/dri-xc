@@ -1,5 +1,5 @@
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tseng/tseng_acl.h,v 1.20 2000/12/14 16:33:10 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tseng/tseng_acl.h,v 1.19 2000/08/08 08:58:06 eich Exp $ */
 
 
 #ifndef _TSENG_ACL_H
@@ -222,7 +222,7 @@ tseng_wait(TsengPtr pTseng, int reg, char *name, unsigned char mask)
 
 /***********************************************************************/
 
-void tseng_init_acl(ScrnInfoPtr pScrn);
+void tseng_init_acl(ScreenPtr pScreen);
 
 Bool TsengXAAInit(ScreenPtr pScreen);
 
