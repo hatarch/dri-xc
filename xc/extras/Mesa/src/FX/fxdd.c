@@ -1053,7 +1053,6 @@ int fxDDInitFxMesaContext( fxMesaContext fxMesa )
    fxMesa->stats.memTexUpload=0;
 
    fxMesa->tmuSrc=FX_TMU_NONE;
-   fxMesa->lastUnitsMode=FX_UM_NONE;
    fxTMInit(fxMesa);
 
    /* FX units setup */

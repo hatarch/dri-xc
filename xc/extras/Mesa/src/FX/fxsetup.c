@@ -62,7 +62,6 @@ static void fxSetupTextureSingleTMU_NoLock(GLcontext *ctx, GLuint textureset);
 static void fxSetupDoubleTMU_NoLock(fxMesaContext fxMesa, 
 			     struct gl_texture_object *tObj0,
 			     struct gl_texture_object *tObj1);
-static void fxSetupTexture_NoLock(GLcontext *ctx);
 static void gl_print_fx_state_flags( const char *msg, GLuint flags);
 static GLboolean fxMultipassTexture( struct vertex_buffer *, GLuint );
 
@@ -298,6 +297,8 @@ static GLuint fxGetTexSetConfiguration(GLcontext *ctx,
   if (MESA_VERBOSE & (VERBOSE_DRIVER|VERBOSE_TEXTURE)) 
      fxPrintUnitsMode("unitsmode", unitsmode);
 
+
+  printf("fxGetTexSetConfiguration return: %x\n", unitsmode);
   return unitsmode;
 }
 
@@ -474,11 +475,6 @@ static void fxSetupTextureSingleTMU_NoLock(GLcontext *ctx, GLuint textureset)
   else
     unitsmode=fxGetTexSetConfiguration(ctx,NULL,tObj);
 
-/*    if(fxMesa->lastUnitsMode==unitsmode) */
-/*      return; */
-
-  fxMesa->lastUnitsMode=unitsmode;
-
   fxMesa->stw_hint_state = 0;
   FX_grHints_NoLock(GR_HINT_STWHINT,0);
 
@@ -596,7 +592,8 @@ static void fxSetupTextureSingleTMU_NoLock(GLcontext *ctx, GLuint textureset)
   }
 }
 
-static void fxSetupTextureSingleTMU(GLcontext *ctx, GLuint textureset) {
+static void fxSetupTextureSingleTMU(GLcontext *ctx, GLuint textureset)
+{
   BEGIN_BOARD_LOCK();
   fxSetupTextureSingleTMU_NoLock(ctx, textureset);
   END_BOARD_LOCK();
@@ -760,11 +757,6 @@ static void fxSetupTextureDoubleTMU_NoLock(GLcontext *ctx)
   fxSetupDoubleTMU_NoLock(fxMesa,tObj0,tObj1);
 
   unitsmode=fxGetTexSetConfiguration(ctx,tObj0,tObj1);
-
-/*    if(fxMesa->lastUnitsMode==unitsmode) */
-/*      return; */
-
-  fxMesa->lastUnitsMode=unitsmode;
 
   fxMesa->stw_hint_state |= GR_STWHINT_ST_DIFF_TMU1;
   FX_grHints_NoLock(GR_HINT_STWHINT, fxMesa->stw_hint_state);
@@ -1051,8 +1043,6 @@ static void fxSetupTextureNone_NoLock(GLcontext *ctx)
 			   localc,
 			   GR_COMBINE_OTHER_NONE,
 			   FXFALSE);
-
-  fxMesa->lastUnitsMode=FX_UM_NONE;
 }
 
 /************************************************************************/
@@ -1103,7 +1093,8 @@ static void fxSetupTexture_NoLock(GLcontext *ctx)
   }
 }
 
-static void fxSetupTexture(GLcontext *ctx) {
+static void fxSetupTexture(GLcontext *ctx)
+{
   BEGIN_BOARD_LOCK();
   fxSetupTexture_NoLock(ctx);
   END_BOARD_LOCK();
@@ -1867,7 +1858,7 @@ void fxSetupFXUnits( GLcontext *ctx )
 
      if (newstate & FX_NEW_ALPHA)
 	fxSetupAlphaTest(ctx);
-     
+
      if (newstate & FX_NEW_DEPTH)
 	fxSetupDepthTest(ctx);
 
@@ -1885,7 +1876,6 @@ void fxSetupFXUnits( GLcontext *ctx )
 
      if (newstate & FX_NEW_CULL)
 	fxSetupCull(ctx);     
-
      fxMesa->new_state = 0;
 /*       ctx->Driver.RenderStart = 0; */
   }
