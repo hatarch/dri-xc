@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/xf86OSmouse.h,v 1.9 2000/04/17 16:30:12 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/xf86OSmouse.h,v 1.10 2000/08/08 08:58:08 eich Exp $ */
 
 /*
  * Copyright (c) 1997-1999 by The XFree86 Project, Inc.
@@ -99,6 +99,7 @@ typedef struct _MouseDevRec {
     const char *	mseDevice;
     const char *	protocol;
     int			protocolID;
+    int                 oldProtocolID; /* hack */
     int			class;
     int			mseModel;
     int			baudRate;

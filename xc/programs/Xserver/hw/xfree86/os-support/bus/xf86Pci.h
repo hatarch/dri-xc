@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bus/xf86Pci.h,v 1.24 2000/03/27 05:10:03 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bus/xf86Pci.h,v 1.25 2000/08/04 16:13:40 eich Exp $ */
 /*
  * Copyright 1998 by Concurrent Computer Corporation
  *
@@ -641,6 +641,7 @@ ADDRESS       pciBusAddrToHostAddr(PCITAG tag, PciAddrType type, ADDRESS addr);
 ADDRESS       pciHostAddrToBusAddr(PCITAG tag, PciAddrType type, ADDRESS addr);
 PCITAG        pciTag(int busnum, int devnum, int funcnum);
 int           pciGetBaseSize(PCITAG tag, int indx, Bool destructive, Bool *min);
+CARD32        pciCheckForBrokenBase(PCITAG tag,int basereg);
 pointer       xf86MapPciMem(int ScreenNum, int Flags, PCITAG Tag,
 				unsigned long Base, unsigned long Size);
 int           xf86ReadPciBIOS(unsigned long Offset, PCITAG Tag, int basereg,

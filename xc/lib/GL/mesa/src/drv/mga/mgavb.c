@@ -24,45 +24,47 @@
  *    Wittawat Yamwong <Wittawat.Yamwong@stud.uni-hannover.de>
  */
  
-#include <stdio.h>
-#include <stdlib.h>
-#include "mgalib.h"
+#include "mgacontext.h"
 #include "mgavb.h"
-#include "mgalog.h"
+#include "mga_xmesa.h"
+
 #include "stages.h"
 #include "mem.h"
 
+#include <stdio.h>
+#include <stdlib.h>
+
 #define TEX0 {					\
-  v->warp2.tu0 = tc0[i][0];			\
-  v->warp2.tv0 = tc0[i][1];			\
+  v->v.tu0 = tc0[i][0];			\
+  v->v.tv0 = tc0[i][1];			\
 }
 
 #define TEX1 {					\
-  v->warp2.tu1 = tc1[i][0];			\
-  v->warp2.tv1 = tc1[i][1];			\
+  v->v.tu1 = tc1[i][0];			\
+  v->v.tv1 = tc1[i][1];			\
 }
 
 #define SPC {					\
   GLubyte *spec = &(VB->Spec[0][i][0]);		\
-  v->warp2.specular.red = spec[0];		\
-  v->warp2.specular.green = spec[1];		\
-  v->warp2.specular.blue = spec[2];		\
+  v->v.specular.red = spec[0];		\
+  v->v.specular.green = spec[1];		\
+  v->v.specular.blue = spec[2];		\
 }
 
 #define FOG {					\
   GLubyte *spec = &(VB->Spec[0][i][0]);		\
-  v->warp2.specular.alpha = spec[3];		\
+  v->v.specular.alpha = spec[3];		\
 }
 
 #define COL {					\
   GLubyte *col = &(VB->Color[0]->data[i][0]);	\
-  v->warp2.color.blue  = col[2];		\
-  v->warp2.color.green = col[1];		\
-  v->warp2.color.red   = col[0];		\
-  v->warp2.color.alpha = col[3];		\
+  v->v.color.blue  = col[2];		\
+  v->v.color.green = col[1];		\
+  v->v.color.red   = col[0];		\
+  v->v.color.alpha = col[3];		\
 }
 
-/* The warp2 code we have doesn't seem to support projective texturing
+/* The v code we have doesn't seem to support projective texturing
  * in the multitexture case.  (Would require another 1/w value for the
  * second set of texcoords).  This may be a problem for the g400.  
  */
@@ -74,19 +76,20 @@
      mmesa->setupdone &= ~MGA_WIN_BIT;			\
      for (i=start; i < end; i++, v++)	{		\
         float oow = 1.0 / tc[i][3];			\
-	v->warp2.rhw *= tc[i][3];			\
-	v->warp2.tu0 *= oow;				\
-	v->warp2.tv0 *= oow;				\
+	v->v.rhw *= tc[i][3];			\
+	v->v.tu0 *= oow;				\
+	v->v.tv0 *= oow;				\
      }							\
   }
 
 
-#define COORD							\
-      GLfloat *win = VB->Win.data[i];				\
-      v->warp2.rhw =               win[3];			\
-      v->warp2.z = (1.0/0x10000) * win[2];			\
-      v->warp2.x =                 win[0] + xoffset;		\
-      v->warp2.y =          -      win[1] + yoffset; 
+#define COORD						\
+      GLfloat *win = VB->Win.data[i];			\
+      v->v.rhw =               win[3];			\
+      v->v.z = depth_scale * win[2];			\
+      v->v.x =                 win[0] + xoffset;	\
+      v->v.y =          -      win[1] + yoffset;  
+
 
 #define NOP
 
@@ -100,11 +103,12 @@ static void name(struct vertex_buffer *VB, GLuint start, GLuint end)	\
    mgaVertexPtr v;							\
    GLfloat (*tc0)[4];							\
    GLfloat (*tc1)[4];							\
-   GLfloat xoffset = mmesa->drawX + SUBPIXEL_X;				\
-   GLfloat yoffset = mmesa->driDrawable->h + mmesa->drawY + SUBPIXEL_Y;	\
+   const GLfloat depth_scale = mmesa->depth_scale;			\
+   const GLfloat xoffset = mmesa->drawX + SUBPIXEL_X;			\
+   const GLfloat yoffset = mmesa->driDrawable->h + mmesa->drawY + \
+                           SUBPIXEL_Y;	\
    int i;								\
-   (void) xoffset; (void) yoffset;					\
-   if (0) fprintf(stderr, "V");						\
+   (void) xoffset; (void) yoffset; (void) depth_scale;			\
    gl_import_client_data( VB, VB->ctx->RenderFlags,			\
 			  (VB->ClipOrMask				\
 			   ? VEC_WRITABLE|VEC_GOOD_STRIDE		\
@@ -178,7 +182,7 @@ SETUPFUNC(rs_gfst0t1,	NOP,COL,TEX0,TEX1,TEX0_4,SPC,FOG)
 
 static void rs_invalid(struct vertex_buffer *VB, GLuint start, GLuint end)
 {
-  mgaError("mgaRasterSetup(): invalid combination\n");
+   fprintf(stderr, "mgaRasterSetup(): invalid combination\n");
 }
 
 typedef void (*setupFunc)(struct vertex_buffer *,GLuint,GLuint);
@@ -253,6 +257,7 @@ void mgaChooseRasterSetupFunc(GLcontext *ctx)
 {
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
    int funcindex = (MGA_WIN_BIT | MGA_RGBA_BIT);
+   int multi = mmesa->multitex;
 
    mmesa->vertsize = 8;
    mmesa->tmu_source[0] = 0;
@@ -308,6 +313,19 @@ void mgaChooseRasterSetupFunc(GLcontext *ctx)
 	 funcindex |= MGA_TEX0_BIT;
       }
    }
+
+/*       if (mmesa->multitex == 0) {  */
+/*          mmesa->tmu_source[1] = mmesa->tmu_source[0];  */
+/*          mmesa->tex_dest[1] = mmesa->tex_dest[0];  */
+/*          mmesa->vertsize = 10;  */
+/*          mmesa->multitex = 1;  */
+/*          funcindex |= MGA_TEX0_BIT|MGA_TEX1_BIT;  */
+/*       }  */
+
+/*     mmesa->vertsize = 10; */
+   if (multi != mmesa->multitex)
+        mmesa->new_state |= MGA_NEW_WARP; 
+
 
    /* Not really a good place to do this - need to make the mga state
     * management code more event-driven so this can be calculated for
@@ -420,7 +438,6 @@ static void FatalError( char *s )
 }
 
 
-
 void mgaDDResizeVB( struct vertex_buffer *VB, GLuint size )
 {
    mgaVertexBufferPtr mvb = MGA_DRIVER_DATA(VB);
@@ -428,8 +445,8 @@ void mgaDDResizeVB( struct vertex_buffer *VB, GLuint size )
    while (mvb->size < size)
       mvb->size *= 2;
 
-   free( mvb->vert_store );
-   mvb->vert_store = malloc( sizeof(mgaVertex) * mvb->size + 31);
+   FREE( mvb->vert_store );
+   mvb->vert_store = MALLOC( sizeof(mgaVertex) * mvb->size + 31);
    if (!mvb->vert_store) 
       FatalError("mga-glx: out of memory !\n");
 
@@ -440,16 +457,16 @@ void mgaDDResizeVB( struct vertex_buffer *VB, GLuint size )
    if (!mvb->clipped_elements.start) 
       FatalError("mga-glx: out of memory !\n");
 
-   ALIGN_FREE( VB->ClipMask );
-   VB->ClipMask = (GLubyte *) ALIGN_MALLOC(sizeof(GLubyte) * mvb->size, 4);
+   FREE( VB->ClipMask );
+   VB->ClipMask = (GLubyte *)MALLOC(sizeof(GLubyte) * mvb->size);
    if (!VB->ClipMask) 
       FatalError("mga-glx: out of memory !\n");
 
    if (VB->Type == VB_IMMEDIATE) {
-      free( mvb->primitive );
-      free( mvb->next_primitive );
-      mvb->primitive = (GLuint *)malloc( sizeof(GLuint) * mvb->size );
-      mvb->next_primitive = (GLuint *)malloc( sizeof(GLuint) * mvb->size );
+      FREE( mvb->primitive );
+      FREE( mvb->next_primitive );
+      mvb->primitive = (GLuint *)MALLOC( sizeof(GLuint) * mvb->size );
+      mvb->next_primitive = (GLuint *)MALLOC( sizeof(GLuint) * mvb->size );
       if (!mvb->primitive || !mvb->next_primitive)
 	 FatalError("mga-glx: out of memory!");
    }
@@ -460,14 +477,14 @@ void mgaDDRegisterVB( struct vertex_buffer *VB )
 {
    mgaVertexBufferPtr mvb;
 
-   mvb = (mgaVertexBufferPtr)calloc( 1, sizeof(*mvb) );
+   mvb = (mgaVertexBufferPtr)CALLOC( sizeof(*mvb) );
 
    /* This looks like it allocates a lot of memory, but it basically
     * just sets an upper limit on how much can be used - nothing like
     * this amount will ever be turned into 'real' memory.
     */
    mvb->size = VB->Size * 5;
-   mvb->vert_store = malloc( sizeof(mgaVertex) * mvb->size + 31);
+   mvb->vert_store = MALLOC( sizeof(mgaVertex) * mvb->size + 31);
    if (!mvb->vert_store) 
       FatalError("mga-glx: out of memory !\n");
    
@@ -477,13 +494,13 @@ void mgaDDRegisterVB( struct vertex_buffer *VB )
    if (!mvb->clipped_elements.start) 
       FatalError("mga-glx: out of memory !\n");
 
-   ALIGN_FREE( VB->ClipMask );
-   VB->ClipMask = (GLubyte *) ALIGN_MALLOC(sizeof(GLubyte) * mvb->size, 4);
+   FREE( VB->ClipMask );
+   VB->ClipMask = (GLubyte *)MALLOC(sizeof(GLubyte) * mvb->size);
    if (!VB->ClipMask) 
       FatalError("mga-glx: out of memory !\n");
 
-   mvb->primitive = (GLuint *)malloc( sizeof(GLuint) * mvb->size );
-   mvb->next_primitive = (GLuint *)malloc( sizeof(GLuint) * mvb->size );
+   mvb->primitive = (GLuint *)MALLOC( sizeof(GLuint) * mvb->size );
+   mvb->next_primitive = (GLuint *)MALLOC( sizeof(GLuint) * mvb->size );
    if (!mvb->primitive || !mvb->next_primitive)
       FatalError("mga-glx: out of memory!");
    
@@ -496,11 +513,11 @@ void mgaDDUnregisterVB( struct vertex_buffer *VB )
    mgaVertexBufferPtr mvb = MGA_DRIVER_DATA(VB);
    
    if (mvb) {
-      if (mvb->vert_store) free(mvb->vert_store);
-      if (mvb->primitive) free(mvb->primitive);
-      if (mvb->next_primitive) free(mvb->next_primitive);
+      if (mvb->vert_store) FREE(mvb->vert_store);
+      if (mvb->primitive) FREE(mvb->primitive);
+      if (mvb->next_primitive) FREE(mvb->next_primitive);
       gl_vector1ui_free( &mvb->clipped_elements );
-      free(mvb);
+      FREE(mvb);
       VB->driver_data = 0;
    }      
 }

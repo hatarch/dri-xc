@@ -22,7 +22,7 @@ RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF
 CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
 CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 **********************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/neomagic/neo.h,v 1.11 2000/06/30 17:15:12 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/neomagic/neo.h,v 1.12 2000/08/04 16:13:31 eich Exp $ */
 
 /*
  * The original Precision Insight driver for
@@ -217,7 +217,7 @@ typedef struct neoRec
     Bool onPciBurst;
     Bool progLcdRegs;
     Bool progLcdStretch;
-    Bool progLcdStrechOpt;
+    Bool progLcdStretchOpt;
     Bool overrideValidate;
     /* registers */
     NeoRegRec NeoModeReg;

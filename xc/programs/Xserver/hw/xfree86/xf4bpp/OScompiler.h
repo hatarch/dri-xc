@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/xf4bpp/OScompiler.h,v 1.3 1999/01/31 12:22:15 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/xf4bpp/OScompiler.h,v 1.4 2000/07/26 01:52:26 tsi Exp $ */
 /*
  * Copyright IBM Corporation 1987,1988,1989
  *
@@ -32,9 +32,7 @@
 #define ABS(x) (((x)>0)?(x):-(x))
 
 #include "misc.h"
-#ifdef XFree86LOADER
 #include "xf86_ansic.h"
-#endif
 #include "compiler.h"
 
 #ifdef lint

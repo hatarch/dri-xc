@@ -25,7 +25,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810.h,v 1.9 2000/06/22 17:44:03 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810.h,v 1.13 2000/08/03 02:30:24 dawes Exp $ */
 
 /*
  * Authors:
@@ -36,12 +36,14 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #ifndef _I810_H_
 #define _I810_H_
 
+#include "xf86_ansic.h"
 #include "compiler.h"
 #include "xf86PciInfo.h"
 #include "xf86Pci.h"
 #include "i810_reg.h"
 #include "xaa.h"
 #include "xf86Cursor.h"
+#include "xf86xv.h"
 
 #ifdef XF86DRI
 #include "xf86drm.h"
@@ -124,6 +126,10 @@ typedef struct {
 
    unsigned int Fence[8];
 
+   unsigned short OverlayActiveStart;
+   unsigned short OverlayActiveEnd;
+
+
 } I810RegRec, *I810RegPtr;
 
 typedef struct _I810Rec {
@@ -142,7 +148,9 @@ typedef struct _I810Rec {
    I810MemRange TexMem;
    I810MemRange Scratch;
    I810MemRange BufferMem;
-
+   I810MemRange OverlayBuf0;
+   I810MemRange OverlayBuf1;
+ 
 
    int auxPitch;
    int auxPitchBits;
@@ -150,6 +158,9 @@ typedef struct _I810Rec {
    int CursorOffset;
    int CursorPhysical;
    int CursorStart;
+   int OverlayPhysical;
+   int OverlayStart;
+
 
    DGAModePtr DGAModes;
    int numDGAModes;
@@ -168,6 +179,15 @@ typedef struct _I810Rec {
 
    int  gartfd;
    int  LmFreqSel;
+
+   int VramKey;
+   long VramOffset;
+   int DcacheKey;
+   long DcacheOffset;
+   int HwcursKey; 
+   long HwcursOffset;
+
+   int GttBound;
    
    I810MemRange DcacheMem;
    I810MemRange SysMem;
@@ -184,7 +204,8 @@ typedef struct _I810Rec {
    XAAInfoRecPtr AccelInfoRec;
    xf86CursorInfoPtr CursorInfoRec;
    CloseScreenProcPtr CloseScreen;
-
+   ScreenBlockHandlerProcPtr BlockHandler;
+ 
    I810WriteIndexedByteFunc writeControl;
    I810ReadIndexedByteFunc readControl;
    I810WriteByteFunc writeStandard;
@@ -207,8 +228,11 @@ typedef struct _I810Rec {
    Bool agpAcquired;
    drmHandle buffer_map;
    drmHandle ring_map;
+   drmHandle overlay_map;
 #endif
    Bool agpAcquired2d;
+
+   XF86VideoAdaptorPtr adaptor;
 } I810Rec;
 
 #define I810PTR(p) ((I810Ptr)((p)->driverPrivate))
@@ -246,6 +270,9 @@ extern void I810SetCursorPosition(ScrnInfoPtr pScrn, int x, int y);
 extern int I810AllocateGARTMemory( ScrnInfoPtr pScrn );
 extern void I810FreeGARTMemory( ScrnInfoPtr pScrn );
 
+extern Bool I810BindGARTMemory( ScrnInfoPtr pScrn );
+extern Bool I810UnbindGARTMemory( ScrnInfoPtr pScrn );
+
 extern Bool I810SwitchMode(int scrnIndex, DisplayModePtr mode, int flags);
 extern void I810AdjustFrame(int scrnIndex, int x, int y, int flags);
 
@@ -267,6 +294,7 @@ extern void I810RefreshRing(ScrnInfoPtr pScrn);
 extern void I810EmitFlush(ScrnInfoPtr pScrn);
 extern void I810EmitInvarientState(ScrnInfoPtr pScrn);
 
+extern Bool I810DGAInit(ScreenPtr pScreen);
 
 #define minb(p) *(volatile CARD8 *)(pI810->MMIOBase + (p))
 #define moutb(p,v) *(volatile CARD8 *)(pI810->MMIOBase + (p)) = (v)
@@ -322,7 +350,7 @@ extern void I810EmitInvarientState(ScrnInfoPtr pScrn);
 /* To remove all debugging, make sure I810_DEBUG is defined as a
  * preprocessor symbol, and equal to zero.  
  */
-#define I810_DEBUG 0 
+#define I810_DEBUG 0
 #ifndef I810_DEBUG
 #warning "Debugging enabled - expect reduced performance"
 extern int I810_DEBUG;

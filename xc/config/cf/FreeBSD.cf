@@ -2,7 +2,7 @@ XCOMM platform:  $TOG: FreeBSD.cf /main/21 1997/10/05 20:42:34 kaleb $
 XCOMM
 XCOMM
 XCOMM
-XCOMM platform:  $XFree86: xc/config/cf/FreeBSD.cf,v 3.95 2000/06/23 19:50:58 dawes Exp $
+XCOMM platform:  $XFree86: xc/config/cf/FreeBSD.cf,v 3.97 2000/08/01 23:38:45 dawes Exp $
 
 #ifndef UseElfFormat
 #define UseElfFormat		DefaultToElfFormat
@@ -39,10 +39,7 @@ XCOMM platform:  $XFree86: xc/config/cf/FreeBSD.cf,v 3.95 2000/06/23 19:50:58 da
 XCOMM operating system:  OSName (OSMajorVersion./**/OSMinorVersion./**/OSTeenyVersion) (OsRelVersion)
 
 
-#define HasGcc			YES
-#define HasGcc2			YES
 #define HasCplusplus		YES
-#define HasGcc2ForCplusplus	YES
 #define GccUsesGas		YES
 #define UseGas			YES
 #define GnuCpp			YES
@@ -90,7 +87,7 @@ XCOMM operating system:  OSName (OSMajorVersion./**/OSMinorVersion./**/OSTeenyVe
 #if defined(UseInstalled)
 #define DefaultCCOptions	/**/
 #else
-/*#define DefaultCCOptions	-ansi -pedantic -Dasm=__asm GccWarningOptions*/
+#define DefaultCCOptions	-ansi -pedantic -Dasm=__asm GccWarningOptions
 #endif
 #ifndef ExtraLibraries
 /* support for multi-byte locales is in libxpg4 rather than libc */
@@ -495,11 +492,10 @@ InstallManPageAliasesBase(file,destdir,aliases)
 #define ServerExtraSysLibs	IoLibrary
  
 /*
- * A hack to work around an optimisation problem with the compiler on
- * FreeBSD 4.0-current in late 1999/early 2000.
+ * A hack to work around an optimization problem with gcc 2.95.2
  */
 #if OSMajorVersion >= 4
-#define FreeBSDGccOptBug
+#define GccOptBug295
 #endif
 
 #include <bsdLib.rules>

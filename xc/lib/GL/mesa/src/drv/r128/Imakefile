@@ -1,4 +1,4 @@
-XCOMM $XFree86$
+XCOMM $XFree86: xc/lib/GL/mesa/src/drv/r128/Imakefile,v 1.4 2000/06/26 05:41:29 martin Exp $
 
 #include <Threads.tmpl>
 
@@ -14,9 +14,9 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 
 #ifdef i386Architecture
 #ifdef MesaUse3DNow
-     ASM_DEFS = -DUSE_MMX_ASM -DUSE_X86_ASM -DUSE_3DNOW_ASM
+  ASM_DEFINES = -DUSE_MMX_ASM -DUSE_X86_ASM -DUSE_3DNOW_ASM
 #else
-     ASM_DEFS = -DUSE_MMX_ASM -DUSE_X86_ASM
+  ASM_DEFINES = -DUSE_MMX_ASM -DUSE_X86_ASM
 #endif
 #endif
 
@@ -44,7 +44,7 @@ LinkSourceFile(hwlog.h, ../common)
 
 MESA_INCLUDES = -I. -I.. -I../../include
 
-      DEFINES = $(ALLOC_DEFINES) $(DRI_DEFINES) $(ASM_DEFS)
+      DEFINES = $(ALLOC_DEFINES) $(DRI_DEFINES) $(ASM_DEFINES)
      INCLUDES = -I$(XLIBSRC) -I$(EXTINCSRC) $(MESA_INCLUDES) $(DRI_INCLUDES)
 
      R128SRCS = r128_cce.c \
@@ -169,8 +169,7 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		../../vertices.c \
 		../../winpos.c \
 		../../xform.c \
-		../../zoom.c \
-		../../X86/common_x86.c
+		../../zoom.c
 
      MESAOBJS = ../../aatriangle.o \
 		../../accum.o \

@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/mesa/src/X86/Imakefile,v 1.5 2000/03/02 16:07:34 martin Exp $
+XCOMM $XFree86: xc/lib/GL/mesa/src/X86/Imakefile,v 1.10 2000/08/01 20:28:39 dawes Exp $
 
 #define DoNormalLib NormalLibGlx
 #define DoSharedLib SharedLibGlx
@@ -6,47 +6,34 @@ XCOMM $XFree86: xc/lib/GL/mesa/src/X86/Imakefile,v 1.5 2000/03/02 16:07:34 marti
 #define DoDebugLib DebugLibGlx
 #define DoProfileLib ProfileLibGlx
 
-LinkSourceFile(assyntax.h, ../../../../../extras/Mesa/src/X86)
-LinkSourceFile(common_x86.c, ../../../../../extras/Mesa/src/X86)
-LinkSourceFile(common_x86asm.S, ../../../../../extras/Mesa/src/X86)
-LinkSourceFile(common_x86asm.h, ../../../../../extras/Mesa/src/X86)
-LinkSourceFile(glapi_x86.S, ../../../../../extras/Mesa/src/X86)
-LinkSourceFile(x86.c, ../../../../../extras/Mesa/src/X86)
-LinkSourceFile(x86.h, ../../../../../extras/Mesa/src/X86)
-LinkSourceFile(x86a.S, ../../../../../extras/Mesa/src/X86)
-LinkSourceFile(vertex.S, ../../../../../extras/Mesa/src/X86)
-LinkSourceFile(x86flatregs.m4, ../../../../../extras/Mesa/src/X86)
+LinkSourceFile(assyntax.h, $(MESASRCDIR)/src/X86)
+LinkSourceFile(common_x86.c, $(MESASRCDIR)/src/X86)
+LinkSourceFile(common_x86asm.S, $(MESASRCDIR)/src/X86)
+LinkSourceFile(common_x86asm.h, $(MESASRCDIR)/src/X86)
+LinkSourceFile(glapi_x86.S, $(MESASRCDIR)/src/X86)
+LinkSourceFile(x86.c, $(MESASRCDIR)/src/X86)
+LinkSourceFile(x86.h, $(MESASRCDIR)/src/X86)
+LinkSourceFile(x86a.S, $(MESASRCDIR)/src/X86)
+LinkSourceFile(vertex.S, $(MESASRCDIR)/src/X86)
+LinkSourceFile(x86flatregs.m4, $(MESASRCDIR)/src/X86)
 
-LinkSourceFile(mmx.h, ../../../../../extras/Mesa/src/X86)
-LinkSourceFile(mmx_blend.S, ../../../../../extras/Mesa/src/X86)
+LinkSourceFile(mmx.h, $(MESASRCDIR)/src/X86)
+LinkSourceFile(mmx_blend.S, $(MESASRCDIR)/src/X86)
 
-LinkSourceFile(3dnow.c, ../../../../../extras/Mesa/src/X86)
-LinkSourceFile(3dnow.h, ../../../../../extras/Mesa/src/X86)
-LinkSourceFile(3dnow_norm_raw.S, ../../../../../extras/Mesa/src/X86)
-LinkSourceFile(3dnow_xform_masked1.S, ../../../../../extras/Mesa/src/X86)
-LinkSourceFile(3dnow_xform_masked2.S, ../../../../../extras/Mesa/src/X86)
-LinkSourceFile(3dnow_xform_masked3.S, ../../../../../extras/Mesa/src/X86)
-LinkSourceFile(3dnow_xform_masked4.S, ../../../../../extras/Mesa/src/X86)
-LinkSourceFile(3dnow_xform_raw1.S, ../../../../../extras/Mesa/src/X86)
-LinkSourceFile(3dnow_xform_raw2.S, ../../../../../extras/Mesa/src/X86)
-LinkSourceFile(3dnow_xform_raw3.S, ../../../../../extras/Mesa/src/X86)
-LinkSourceFile(3dnow_xform_raw4.S, ../../../../../extras/Mesa/src/X86)
-LinkSourceFile(vertex_3dnow.S, ../../../../../extras/Mesa/src/X86)
+LinkSourceFile(3dnow.c, $(MESASRCDIR)/src/X86)
+LinkSourceFile(3dnow.h, $(MESASRCDIR)/src/X86)
+LinkSourceFile(3dnow_norm_raw.S, $(MESASRCDIR)/src/X86)
+LinkSourceFile(3dnow_xform_masked1.S, $(MESASRCDIR)/src/X86)
+LinkSourceFile(3dnow_xform_masked2.S, $(MESASRCDIR)/src/X86)
+LinkSourceFile(3dnow_xform_masked3.S, $(MESASRCDIR)/src/X86)
+LinkSourceFile(3dnow_xform_masked4.S, $(MESASRCDIR)/src/X86)
+LinkSourceFile(3dnow_xform_raw1.S, $(MESASRCDIR)/src/X86)
+LinkSourceFile(3dnow_xform_raw2.S, $(MESASRCDIR)/src/X86)
+LinkSourceFile(3dnow_xform_raw3.S, $(MESASRCDIR)/src/X86)
+LinkSourceFile(3dnow_xform_raw4.S, $(MESASRCDIR)/src/X86)
+LinkSourceFile(vertex_3dnow.S, $(MESASRCDIR)/src/X86)
 
-LinkSourceFile(katmai.c, ../../../../../extras/Mesa/src/X86)
-LinkSourceFile(katmai.h, ../../../../../extras/Mesa/src/X86)
-LinkSourceFile(katmai_norm_raw.S, ../../../../../extras/Mesa/src/X86)
-LinkSourceFile(katmai_xform_masked1.S, ../../../../../extras/Mesa/src/X86)
-LinkSourceFile(katmai_xform_masked2.S, ../../../../../extras/Mesa/src/X86)
-LinkSourceFile(katmai_xform_masked3.S, ../../../../../extras/Mesa/src/X86)
-LinkSourceFile(katmai_xform_masked4.S, ../../../../../extras/Mesa/src/X86)
-LinkSourceFile(katmai_xform_raw1.S, ../../../../../extras/Mesa/src/X86)
-LinkSourceFile(katmai_xform_raw2.S, ../../../../../extras/Mesa/src/X86)
-LinkSourceFile(katmai_xform_raw3.S, ../../../../../extras/Mesa/src/X86)
-LinkSourceFile(katmai_xform_raw4.S, ../../../../../extras/Mesa/src/X86)
-LinkSourceFile(vertex_katmai.S, ../../../../../extras/Mesa/src/X86)
-
-LinkSourceFile(glapioffsets.h, ../../../../../extras/Mesa/src)
+LinkSourceFile(glapioffsets.h, $(MESASRCDIR)/src)
 
 #if Malloc0ReturnsNull
 ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL

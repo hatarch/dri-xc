@@ -1,5 +1,10 @@
 XCOMM platform:  $TOG: linux.cf /main/47 1998/04/17 11:32:51 mgreess
-XCOMM platform:  $XFree86: xc/config/cf/linux.cf,v 3.129 2000/06/24 17:43:44 dawes Exp $
+
+
+
+
+
+XCOMM platform:  $XFree86: xc/config/cf/linux.cf,v 3.133 2000/08/11 17:27:10 dawes Exp $
 
 #ifndef LinuxElfDefault
 #define LinuxElfDefault		YES
@@ -119,13 +124,11 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 				LinuxAdditionalIncludes LinuxGnuSourceDefines \
 				LinuxLocaleDefines
 #define XawI18nDefines		-DHAS_WCHAR_H -DHAS_WCTYPE_H -DNO_WIDEC_H
-#ifndef ia64Architecture
 #define HasPosixThreads		YES
 #define ThreadedX		YES
 #define HasThreadSafeAPI	YES
 #define ThreadsLibraries	-lpthread
 #define SystemMTDefines		-D_REENTRANT
-#endif /* ia64Architecture */
 #ifndef HasLibCrypt
 #define HasLibCrypt		YES
 #endif
@@ -161,10 +164,7 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 #ifndef XF86INT10_BUILD
 # ifdef i386Architecture
 #  define XF86INT10_BUILD X86VM
-# elif defined(ia64Architecture)
-#  define UseX86Emu NO
-#  define XF86INT10_BUILD XF86INT10_STUB
-# elif defined(X86EMU_LIBPATH)
+# else
 #  define XF86INT10_BUILD X86EMU_GENERIC
 # endif
 #endif
@@ -241,11 +241,6 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 #define SourceDefines		LinuxSourceDefines
 
 #define BuildLibPathVar		LD_LIBRARY_PATH
-#define HasGcc			YES
-#define HasGcc2			YES
-#ifndef HasGcc2ForCplusplus
-# define HasGcc2ForCplusplus	YES
-#endif
 #define GccUsesGas		YES
 #define UseGas			YES
 #define GnuCpp			YES
@@ -449,6 +444,14 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 #define ServerOSDefines		XFree86ServerOSDefines -DDDXTIME -DPART_NET
 #define ServerExtraDefines	-DGCCUSESGAS XFree86ServerDefines -D_XSERVER64
 #endif /* AlphaArchitecture */
+
+#ifdef Arm32Architecture
+#define DefaultCCOptions	-fsigned-char
+#define OptimizedCDebugFlags  	-O3
+#define LinuxMachineDefines	-D__arm__ -U__arm -Uarm
+#define ServerOSDefines		XFree86ServerOSDefines -DDDXTIME -DPART_NET
+#define ServerExtraDefines	-DGCCUSEGAS XFree86ServerDefines
+#endif /* Arm32Achitecture */
 
 #ifdef ia64Architecture
 #define OptimizedCDebugFlags  -O2

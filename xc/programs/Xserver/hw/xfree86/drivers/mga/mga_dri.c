@@ -38,6 +38,11 @@ static void MGADRISwapContext(ScreenPtr pScreen, DRISyncType syncType,
 			       void *readContextStore,
 			       DRIContextType writeContextType, 
 			       void *writeContextStore);
+static void MGADRISwapContext_shared(ScreenPtr pScreen, DRISyncType syncType, 
+			       DRIContextType readContextType, 
+			       void *readContextStore,
+			       DRIContextType writeContextType, 
+			       void *writeContextStore);
 extern void Mga8DRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index);
 extern void Mga8DRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg, 
 			       RegionPtr prgnSrc, CARD32 index);
@@ -143,10 +148,9 @@ MGAInitVisualConfigs(ScreenPtr pScreen)
    switch (pScrn->bitsPerPixel) {
    case 8:
    case 24:
-   case 32:
       break;
    case 16:
-      numConfigs = 4;
+      numConfigs = 8;
 
       if (!(pConfigs = (__GLXvisualConfig*)xnfcalloc(sizeof(__GLXvisualConfig),
 						     numConfigs))) {
@@ -169,8 +173,8 @@ MGAInitVisualConfigs(ScreenPtr pScreen)
       i = 0;
       depth = 1;
       for (accum = 0; accum <= 1; accum++) {
-         for (stencil = 0; stencil <= 0; stencil++) { /* no stencil for now */
-            for (db=0; db<=1; db++) {
+         for (stencil = 0; stencil <= 1; stencil++) { /* no stencil for now */
+            for (db=1; db>=0; db--) {
                pConfigs[i].vid = -1;
                pConfigs[i].class = -1;
                pConfigs[i].rgba = TRUE;
@@ -208,7 +212,7 @@ MGAInitVisualConfigs(ScreenPtr pScreen)
                   pConfigs[i].stencilSize = 0;
                pConfigs[i].auxBuffers = 0;
                pConfigs[i].level = 0;
-               if (stencil)
+               if (stencil || accum)
                   pConfigs[i].visualRating = GLX_SLOW_VISUAL_EXT;
                else
                   pConfigs[i].visualRating = GLX_NONE_EXT;
@@ -228,6 +232,94 @@ MGAInitVisualConfigs(ScreenPtr pScreen)
          return FALSE;
       }
       break;
+
+   case 32:
+      numConfigs = 8;
+
+      if (!(pConfigs = (__GLXvisualConfig*)xnfcalloc(sizeof(__GLXvisualConfig),
+						     numConfigs))) {
+	 return FALSE;
+      }
+      if (!(pMGAConfigs = (MGAConfigPrivPtr)xnfcalloc(sizeof(MGAConfigPrivRec),
+						      numConfigs))) {
+	 xfree(pConfigs);
+	 return FALSE;
+      }
+      if (!(pMGAConfigPtrs = (MGAConfigPrivPtr*)xnfcalloc(sizeof(MGAConfigPrivPtr),
+							  numConfigs))) {
+	 xfree(pConfigs);
+	 xfree(pMGAConfigs);
+	 return FALSE;
+      }
+      for (i=0; i<numConfigs; i++) 
+	 pMGAConfigPtrs[i] = &pMGAConfigs[i];
+
+      i = 0;
+      depth = 1;
+      for (accum = 0; accum <= 1; accum++) {
+         for (stencil = 0; stencil <= 1; stencil++) { 
+            for (db=1; db>=0; db--) {
+               pConfigs[i].vid = -1;
+               pConfigs[i].class = -1;
+               pConfigs[i].rgba = TRUE;
+               pConfigs[i].redSize = 5;
+               pConfigs[i].greenSize = 6;
+               pConfigs[i].blueSize = 5;
+               pConfigs[i].redMask   = 0x00FF0000;
+               pConfigs[i].greenMask = 0x0000FF00;
+               pConfigs[i].blueMask  = 0x000000FF;
+               pConfigs[i].alphaMask = 0;
+               if (accum) {
+                  pConfigs[i].accumRedSize = 16;
+                  pConfigs[i].accumGreenSize = 16;
+                  pConfigs[i].accumBlueSize = 16;
+                  pConfigs[i].accumAlphaSize = 0;
+               } else {
+                  pConfigs[i].accumRedSize = 0;
+                  pConfigs[i].accumGreenSize = 0;
+                  pConfigs[i].accumBlueSize = 0;
+                  pConfigs[i].accumAlphaSize = 0;
+               }
+               if (db)
+                  pConfigs[i].doubleBuffer = TRUE;
+               else
+                  pConfigs[i].doubleBuffer = FALSE;
+               pConfigs[i].stereo = FALSE;
+               pConfigs[i].bufferSize = 32;
+               if (depth)
+		  if (stencil) 
+		     pConfigs[i].depthSize = 24;
+		  else
+		     pConfigs[i].depthSize = 32;
+               else 
+                  pConfigs[i].depthSize = 0;
+               if (stencil)
+                  pConfigs[i].stencilSize = 8;
+               else
+                  pConfigs[i].stencilSize = 0;
+               pConfigs[i].auxBuffers = 0;
+               pConfigs[i].level = 0;
+               if (accum)
+                  pConfigs[i].visualRating = GLX_SLOW_VISUAL_EXT;
+               else
+                  pConfigs[i].visualRating = GLX_NONE_EXT;
+               pConfigs[i].transparentPixel = 0;
+               pConfigs[i].transparentRed = 0;
+               pConfigs[i].transparentGreen = 0;
+               pConfigs[i].transparentBlue = 0;
+               pConfigs[i].transparentAlpha = 0;
+               pConfigs[i].transparentIndex = 0;
+               i++;
+            }
+         }
+      }
+      if (i != numConfigs) {
+         xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+                    "[drm] Incorrect initialization of visuals\n");
+         return FALSE;
+      }
+      break;
+
    default:
       ;  /* unexpected bits/pixelx */
    }
@@ -281,9 +373,15 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
       }
    }
 
-   if ((pScrn->bitsPerPixel / 8) != 2) {
       xf86DrvMsg(pScreen->myNum, X_INFO,
-                 "[drm] Direct Rendering only supported in 16 bpp mode\n");
+                 "[drm] bpp: %d depth: %d\n", pScrn->bitsPerPixel, 
+		 pScrn->depth);
+   
+
+   if ((pScrn->bitsPerPixel / 8) != 2 &&
+       (pScrn->bitsPerPixel / 8) != 4) {
+      xf86DrvMsg(pScreen->myNum, X_INFO,
+                 "[drm] Direct Rendering only supported in 16 and 32 bpp modes\n");
       return FALSE;
    }
    
@@ -352,7 +450,10 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
 
    pDRIInfo->CreateContext = MGACreateContext;
    pDRIInfo->DestroyContext = MGADestroyContext;
-   pDRIInfo->SwapContext = MGADRISwapContext;
+   if (xf86IsEntityShared(pScrn->entityList[0]))
+      pDRIInfo->SwapContext = MGADRISwapContext_shared;
+   else
+      pDRIInfo->SwapContext = MGADRISwapContext;
   
    switch( pScrn->bitsPerPixel ) {
    case 8:
@@ -386,16 +487,17 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
    {
       drmVersionPtr version = drmGetVersion(pMGA->drmSubFD);
       if (version) {
-         if (version->version_major != 1 ||
+         if (version->version_major != 2 ||
              version->version_minor != 0 ||
              version->version_patchlevel < 0) {
             /* incompatible drm version */
             xf86DrvMsg(pScreen->myNum, X_ERROR,
-                       "[drm] MGADRIScreenInit failed (DRM version = %d.%d.%d, expected 1.0.x).  Disabling DRI.\n",
+                       "[drm] MGADRIScreenInit failed (DRM version = %d.%d.%d, expected 2.0.x).  Disabling DRI.\n",
                        version->version_major,
                        version->version_minor,
                        version->version_patchlevel);
-            MGADRICloseScreen(pScreen);
+/*              MGADRICloseScreen(pScreen); */
+	    
             drmFreeVersion(version);
             return FALSE;
          }
@@ -524,20 +626,14 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
    pMGADRI->frontOffset = 0; /* pMGA->YDstOrg * (pScrn->bitsPerPixel / 8) */
    pMGADRI->backOffset = ((pScrn->virtualY + pMGA->numXAALines + 1) * 
 			  pScrn->displayWidth *
-                          (pScrn->bitsPerPixel / 8) + 4095) & ~0xFFF;
+                          pMGADRI->cpp + 4095) & ~0xFFF;
 
 
    xf86DrvMsg(pScreen->myNum, X_INFO, "[drm] calced backoffset: 0x%x\n",
               pMGADRI->backOffset);
 
 
-#if 0
-   size = 2 * pScrn->virtualX * pScrn->virtualY;
-   pMGADRI->depthOffset = (pMGADRI->backOffset + size + 4095) & ~0xFFF;
-   pMGADRI->textureOffset = pMGADRI->depthOffset + size;
-   pMGADRI->textureSize = pMGA->FbUsableSize - pMGADRI->textureOffset;
-#else
-   size = 2 * pScrn->virtualX * pScrn->virtualY;
+   size = pMGADRI->cpp * pScrn->virtualX * pScrn->virtualY;
    size += 4095;
    size &= ~4095;
    pMGADRI->depthOffset = pMGA->FbUsableSize - size;
@@ -551,7 +647,6 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
       DRICloseScreen(pScreen);
       return FALSE;
    }
-#endif
 
    pMGADRI->mAccess = pMGA->MAccess;
 
@@ -714,7 +809,8 @@ MGADRIFinishScreenInit(ScreenPtr pScreen)
 }
 
 
-void mgaGetQuiescence( ScrnInfoPtr pScrn )
+void
+mgaGetQuiescence( ScrnInfoPtr pScrn )
 {
    MGAPtr pMga = MGAPTR(pScrn);
 
@@ -725,15 +821,17 @@ void mgaGetQuiescence( ScrnInfoPtr pScrn )
 
       MgaLockUpdate(pScrn, (DRM_LOCK_QUIESCENT | DRM_LOCK_FLUSH));	
 
-      WAITFIFO(12);
+      WAITFIFO(11);
       OUTREG(MGAREG_MACCESS, pMga->MAccess);
       OUTREG(MGAREG_PITCH, pLayout->displayWidth);
-      OUTREG(MGAREG_YDSTORG, pMga->YDstOrg);
+      pMga->PlaneMask = ~0;
       OUTREG(MGAREG_PLNWT, pMga->PlaneMask);
+      pMga->BgColor = 0;
+      pMga->FgColor = 0;
       OUTREG(MGAREG_BCOL, pMga->BgColor);
       OUTREG(MGAREG_FCOL, pMga->FgColor);
+      OUTREG(MGAREG_SRCORG, pMga->realSrcOrg);
       pMga->SrcOrg = 0;
-      OUTREG(MGAREG_SRCORG, 0);
       OUTREG(MGAREG_DSTORG, pMga->DstOrg);
       OUTREG(MGAREG_OPMODE, MGAOPM_DMA_BLIT);
       OUTREG(MGAREG_CXBNDRY, 0xFFFF0000); /* (maxX << 16) | minX */
@@ -744,8 +842,27 @@ void mgaGetQuiescence( ScrnInfoPtr pScrn )
 }
 
 
+void
+mgaGetQuiescence_shared( ScrnInfoPtr pScrn )
+{
+   MGAPtr pMga = MGAPTR(pScrn);
+   MGAEntPtr pMgaEnt = pMga->entityPrivate;
+   MGAPtr pMga2 = MGAPTR(pMgaEnt->pScrn_2);
 
-void MGASwapContext(ScreenPtr pScreen)
+   pMga = MGAPTR(pMgaEnt->pScrn_1);
+   pMga->have_quiescense = 1;
+   pMga2->have_quiescense = 1;
+   
+   if (pMgaEnt->directRenderingEnabled) {
+      MgaLockUpdate(pMgaEnt->pScrn_1, (DRM_LOCK_QUIESCENT | DRM_LOCK_FLUSH));
+      pMga->RestoreAccelState(pScrn);
+      xf86SetLastScrnFlag(pScrn->entityList[0], pScrn->scrnIndex);
+   }
+}
+   
+
+void
+MGASwapContext(ScreenPtr pScreen)
 {
    ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
    MGAPtr pMga = MGAPTR(pScrn);
@@ -757,6 +874,20 @@ void MGASwapContext(ScreenPtr pScreen)
    pMga->AccelInfoRec->NeedToSync = TRUE;
 }
 
+void
+MGASwapContext_shared(ScreenPtr pScreen)
+{
+   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+   MGAPtr pMga = MGAPTR(pScrn);
+   MGAEntPtr pMgaEnt = pMga->entityPrivate;
+   MGAPtr pMga2 = MGAPTR(pMgaEnt->pScrn_2);
+
+   pMga = MGAPTR(pMgaEnt->pScrn_1);
+   pMga->have_quiescense = 0;
+   pMga->AccelInfoRec->NeedToSync = TRUE;
+   pMga2->have_quiescense = 0;
+   pMga2->AccelInfoRec->NeedToSync = TRUE;
+}
 
 
 /* This is really only called from validate/postvalidate as we
@@ -789,6 +920,18 @@ MGADRISwapContext(ScreenPtr pScreen, DRISyncType syncType,
    }
 }
 
+static void
+MGADRISwapContext_shared(ScreenPtr pScreen, DRISyncType syncType, 
+			 DRIContextType oldContextType, void *oldContext,
+			 DRIContextType newContextType, void *newContext)
+{   
+   if (syncType == DRI_3D_SYNC && 
+       oldContextType == DRI_2D_CONTEXT &&
+       newContextType == DRI_2D_CONTEXT)
+   {
+      MGASwapContext_shared(pScreen);
+   }
+}
 
 void 
 MGASelectBuffer(ScrnInfoPtr pScrn, int which)

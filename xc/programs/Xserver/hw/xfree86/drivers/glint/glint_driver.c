@@ -28,7 +28,7 @@
  * this work is sponsored by S.u.S.E. GmbH, Fuerth, Elsa GmbH, Aachen, 
  * Siemens Nixdorf Informationssysteme and Appian Graphics.
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_driver.c,v 1.89 2000/06/22 10:40:48 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_driver.c,v 1.91 2000/07/09 21:02:18 alanh Exp $ */
 
 #include "fb.h"
 #include "cfb8_32.h"
@@ -120,7 +120,7 @@ static Bool FBDevProbed = FALSE;
  */
 
 DriverRec GLINT = {
-    GLINT_VERSION,
+    VERSION,
     GLINT_DRIVER_NAME,
 #if 0
     "accelerated driver for 3dlabs and derived chipsets",
@@ -670,7 +670,7 @@ GLINTProbe(DriverPtr drv, int flags)
   		    /* Fill in what we can of the ScrnInfoRec */
  		    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
  			       "%s successfully probed\n", dev ? dev : "default framebuffer device");
-  		    pScrn->driverVersion = GLINT_VERSION;
+  		    pScrn->driverVersion = VERSION;
   		    pScrn->driverName	 = GLINT_DRIVER_NAME;
 		    pScrn->name		 = GLINT_NAME;
 		    pScrn->Probe	 = GLINTProbe;
@@ -708,7 +708,6 @@ GLINTProbe(DriverPtr drv, int flags)
 
 		    pPci = xf86GetPciInfoForEntity(usedChips[i]);
 
-		 
 		    /* Only claim other chips when GAMMA is used */
 		    if (pPci->chipType == PCI_CHIP_GAMMA) {
 		      while (*checkusedPci != NULL) {
@@ -735,7 +734,7 @@ GLINTProbe(DriverPtr drv, int flags)
 		    }
 
 		    /* Fill in what we can of the ScrnInfoRec */
-		    pScrn->driverVersion	= GLINT_VERSION;
+		    pScrn->driverVersion	= VERSION;
 		    pScrn->driverName		= GLINT_DRIVER_NAME;
 		    pScrn->name			= GLINT_NAME;
 		    pScrn->Probe	 	= GLINTProbe;
@@ -1309,6 +1308,9 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
         	GLINTMapMem(pScrn);
 		Permedia3PreInit(pScrn, pGlint);
         	GLINTUnmapMem(pScrn);
+		pScrn->videoRam = Permedia3MemorySizeDetect(pScrn);
+        } else if (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V) {
+		/* The PM2v has the same problem detecting memory as the PM3 */
 		pScrn->videoRam = Permedia3MemorySizeDetect(pScrn);
     	} else {
 		pGlint->FbMapSize = 0; /* Need to set FbMapSize for MMIO access */
@@ -2685,11 +2687,6 @@ GLINTAdjustFrame(int scrnIndex, int x, int y, int flags)
 	return;
     }
 
-    if (pGlint->VGAcore) {
-    	vgaHWPtr hwp;
-    	hwp = VGAHWPTR(pScrn);
-    }
-
     base = ((y * pScrn->displayWidth + x) >> 1) >> pGlint->BppShift;
     if (pScrn->bitsPerPixel == 24) base *= 3;
  
@@ -2828,9 +2825,9 @@ GLINTCloseScreen(int scrnIndex, ScreenPtr pScreen)
 	if (pGlint->FBDev)
 		fbdevHWRestore(pScrn);
 	else {	
-        GLINTRestore(pScrn);
-	if (pGlint->VGAcore)
-       	    vgaHWLock(VGAHWPTR(pScrn));
+            GLINTRestore(pScrn);
+	    if (pGlint->VGAcore)
+       	        vgaHWLock(VGAHWPTR(pScrn));
 	}
         GLINTUnmapMem(pScrn);
     }
@@ -2943,22 +2940,27 @@ GLINTSaveScreen(ScreenPtr pScreen, int mode)
 
     unblank = xf86IsUnblank(mode);
 
-    switch (pGlint->Chipset) {
-    case PCI_VENDOR_TI_CHIP_PERMEDIA2:
-    case PCI_VENDOR_TI_CHIP_PERMEDIA:
-    case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3:
-    case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V:
-    case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2:
-    case PCI_VENDOR_3DLABS_CHIP_PERMEDIA:
-	temp = GLINT_READ_REG(PMVideoControl);
-	if (unblank) temp |= 1;
-	else	     temp &= 0xFFFFFFFE;
-	GLINT_SLOW_WRITE_REG(temp, PMVideoControl);
-	break;
-    case PCI_VENDOR_3DLABS_CHIP_500TX:
-    case PCI_VENDOR_3DLABS_CHIP_300SX:
-    case PCI_VENDOR_3DLABS_CHIP_MX:
-	break;
+    if (unblank)
+	SetTimeSinceLastInputEvent();
+
+    if ((pScrn != NULL ) && pScrn->vtSema) {
+	switch (pGlint->Chipset) {
+	case PCI_VENDOR_TI_CHIP_PERMEDIA2:
+	case PCI_VENDOR_TI_CHIP_PERMEDIA:
+	case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3:
+	case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V:
+	case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2:
+	case PCI_VENDOR_3DLABS_CHIP_PERMEDIA:
+	    temp = GLINT_READ_REG(PMVideoControl);
+	    if (unblank) temp |= 1;
+	    else	     temp &= 0xFFFFFFFE;
+	    GLINT_SLOW_WRITE_REG(temp, PMVideoControl);
+	    break;
+	case PCI_VENDOR_3DLABS_CHIP_500TX:
+	case PCI_VENDOR_3DLABS_CHIP_300SX:
+	case PCI_VENDOR_3DLABS_CHIP_MX:
+	    break;
+	}
     }
 
     TRACE_EXIT("GLINTSaveScreen");

@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/config/cf/xfree86.cf,v 3.300 2000/06/30 19:30:15 dawes Exp $
+XCOMM $XFree86: xc/config/cf/xfree86.cf,v 3.308 2000/08/11 19:10:36 dawes Exp $
 /*
  * This configuration file contains all of the configuration
  * information for the XFree86 based X Servers.
@@ -13,7 +13,7 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
  */
 
 #ifndef XFree86Devel
-# define XFree86Devel		NO
+# define XFree86Devel		YES
 #endif
 
 /*
@@ -34,11 +34,13 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 /* XInput drivers */
 #ifndef XInputDrivers
 #if 1
-#define XInputDrivers		mouse dynapro elographics microtouch mutouch \
+#define XInputDrivers		mouse digitaledge dynapro elographics \
+				microtouch mutouch spaceorb summa \
 				wacom void
 #else
-#define XInputDrivers		mouse dynapro elo2300 elographics magellan \
-				microtouch mutouch spaceorb wacom void
+#define XInputDrivers		mouse digitaledge dynapro elo2300 \
+				elographics magellan \
+				microtouch mutouch spaceorb summa wacom void
 #endif
 #endif
 
@@ -64,11 +66,20 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 #define GlideDriver /**/
 #endif
 
+/* Use the binary-only library from Matrox? */
+#ifndef UseMatroxHal 
+#define UseMatroxHal NO
+#endif
+
+#ifndef BuildMatroxHal
+#define BuildMatroxHal NO
+#endif
+
 /*
- * For Intel x86 platforms, the default is to build all modules which
+ * For Intel platforms, the default is to build all modules which
  * are supported on this platform.
  */
-#ifdef i386Architecture
+#if defined(i386Architecture) || defined(ia64Architecture)
 # ifndef XF86Server
 #  define XF86Server		YES
 # endif
@@ -163,88 +174,8 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 				neomagic i740 tdfx \
 				cirrus tseng trident chips apm \
 				GlideDriver fbdev \
-				ati r128 AgpGartDrivers DevelDrivers cyrix \
+				r128 ati AgpGartDrivers DevelDrivers cyrix \
 				vga XF86OSCardDrivers XF86ExtraCardDrivers
-# endif
-#endif
-
-/* IA-64 */
-
-#ifdef ia64Architecture
-# ifndef XF86Server
-#  define XF86Server		YES
-# endif
-/* 1bpp module */
-# ifndef XF1Bpp
-#  define XF1Bpp		YES
-# endif
-/* 4bpp module */
-# ifndef XF4Bpp
-#  define XF4Bpp		YES
-# endif
-/* 8/32bpp overlay module */
-# ifndef XF8_32Bpp
-#  define XF8_32Bpp		YES
-# endif
-/* 8/16bpp dual fb module */
-# ifndef XF8_16Bpp
-#  define XF8_16Bpp		YES
-# endif
-/* 24/32bpp conversion module */
-# ifndef XF24_32Bpp
-#  define XF24_32Bpp		YES
-# endif
-/* shadow fb module */
-# ifndef XFShadowFB
-#  define XFShadowFB		YES
-# endif
-/* vgahw module */
-# ifndef XF86VgaHw
-#  define XF86VgaHw		YES
-# endif
-/* fbdevhw module */
-# ifndef XF86FBDevHw
-#  define XF86FBDevHw		YES
-# endif
-/* XAA module */
-# ifndef XF86XAA
-#  define XF86XAA		YES
-# endif
-/* ramdac module */
-# ifndef XF86Ramdac
-#  define XF86Ramdac		YES
-# endif
-/* I2C module */
-# ifndef XF86I2C
-#  define XF86I2C		YES
-# endif
-/* DDC module */
-# ifndef XF86DDC
-#  define XF86DDC		YES
-# endif
-/* RAC (Resource Access Control) module */
-# ifndef XF86RAC
-#  define XF86RAC		YES
-# endif
-
-/* int10 module */
-# ifndef XF86Int10
-#  define XF86Int10		YES
-# endif
-
-/*
- * XXX Should change this to allow such drivers to be built without agpgart
- * support (when it is useful to do so).
- */
-# if HasAgpGart
-#  define AgpGartDrivers		i810
-# else
-#  define AgpGartDrivers		/**/
-# endif
-
-/* Pure PCI drivers should go first */
-# ifndef XF86CardDrivers
-#  define XF86CardDrivers	mga vga
 # endif
 #endif
 
@@ -306,6 +237,10 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 # ifndef XF86RAC
 #  define XF86RAC		YES
 # endif
+/* int10 module */
+# ifndef XF86Int10
+#  define XF86Int10		YES
+# endif
 
 /* Pure SBUS and PCI drivers should go first */
 # ifndef XF86CardDrivers
@@ -358,7 +293,7 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 # endif
 /* 1bpp module */
 # ifndef XF1Bpp
-#  define XF1Bpp		NO
+#  define XF1Bpp		YES
 # endif
 /* 4bpp module */
 # ifndef XF4Bpp
@@ -414,10 +349,19 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 #  define XF86Int10		YES
 # endif
 
+# ifndef DevelDrivers
+#  if XFree86Devel
+#   define DevelDrivers		ati
+#  else
+#   define DevelDrivers		/* */
+#  endif
+# endif
+
 /* Pure PCI drivers should go first */
 # ifndef XF86CardDrivers
 #  define XF86CardDrivers	mga tdfx glint s3virge rendition tga \
-				r128 vga XF86OSCardDrivers XF86ExtraCardDrivers
+				r128 DevelDrivers vga \
+				XF86OSCardDrivers XF86ExtraCardDrivers
 # endif
 #endif
 
@@ -490,11 +434,20 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 #  define XF86Int10		YES
 # endif
 
+# ifndef DevelDrivers
+#  if XFree86Devel
+#   define DevelDrivers		ati
+#  else
+#   define DevelDrivers		/* */
+#  endif
+# endif
+
 /* Pure PCI drivers should go first */
 # ifndef XF86CardDrivers
 #  define XF86CardDrivers	r128 mga glint s3virge sis cirrus tseng \
 				trident chips fbdev \
-				vga XF86OSCardDrivers XF86ExtraCardDrivers
+				DevelDrivers vga \
+				XF86OSCardDrivers XF86ExtraCardDrivers
 # endif
 #endif
 
@@ -503,9 +456,9 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
  * For Mips/Arc platforms, the default is to build all modules which
  * are supported on this platform. 
  */
-# ifdef ArcArchitecture
-#  ifndef XF86Server
-# define XF86Server		YES
+#ifdef ArcArchitecture
+# ifndef XF86Server
+#  define XF86Server		YES
 # endif
 #endif
 
@@ -563,7 +516,7 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
  * The server-side of PEX is not 64-bit clean.
  */
 #if !defined(BuildPexExt)
-# if XF86Server && !defined(AlphaArchitecture)
+# if XF86Server && !defined(AlphaArchitecture) && !defined(ia64Architecture)
 #  define BuildPexExt		YES
 # else
 #  define BuildPexExt		NO
@@ -615,7 +568,7 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #    define GlxDriverUsesMesa      YES
 #  endif
 
-#  if GlxBuiltInGamma || GlxBuiltInTdfx || GlxBuiltInMga || GlxBuiltInI810 || GlxBuiltInR128 || GlxBuiltInFfb || GlxBuiltInMesa
+#  if GlxBuiltInGamma || GlxBuiltInTdfx || GlxBuiltInMga || GlxBuiltInI810 || GlxBuiltInR128 || GlxBuiltInFfb || GlxBuiltInSIS || GlxBuiltInMesa
 #    define GlxUseBuiltInDRIDriver YES
 #    define DRIDynLoadDefines /**/
 #  else
@@ -775,9 +728,6 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #ifndef BuildXvLibrary
 # define BuildXvLibrary		YES
 #endif
-#ifndef BuildXantiLibrary
-# define BuildXantiLibrary	NO	/* See the note for BuildXantiExt */
-#endif
 #ifndef BuildGLXLibrary
 # define BuildGLXLibrary	YES
 #endif
@@ -847,15 +797,6 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #ifndef BuildXvExt
 # define BuildXvExt			YES
 #endif
-
-/*
- * Build the Antialiased Font Extension (this has been abandoned, at least
- * temporarily)
- */
-#ifndef BuildXantiExt
-# define BuildXantiExt			NO
-#endif
-
 
 
 #if Malloc0ReturnsNull

@@ -14,7 +14,7 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 #if defined(LinuxArchitecture)
 OS_SUBDIR = linux
 #endif
-#if defined(FreeBSDArchitecture)
+#if defined(FreeBSDArchitecture) || defined(BSDOSArchitecture)
 OS_SUBDIR = bsd
 #endif
 
@@ -45,13 +45,6 @@ MESA_INCLUDES = -I. -I.. -I../../include
       DEFINES = $(ALLOC_DEFINES) $(DRI_DEFINES) $(ASM_DEFS)
      INCLUDES = -I$(XLIBSRC) -I$(EXTINCSRC) $(MESA_INCLUDES) $(DRI_INCLUDES) 
 
-#if 0
-	LOSRC = ../../../../lowpc.c
-	LOOBJ = ../../../../lowpc.o
-
-	HISRC = ../../../../highpc.c
-	HIOBJ = ../../../../highpc.o
-#endif
 
       DRISRCS = ../../../dri/dri_mesa.c \
 		../../../../dri/dri_tmm.c
@@ -70,17 +63,15 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		../../../../dri/drm/xf86drmSL.o
 
 
-      MGASRCS = mgaclear.c mgacnvtex.c mgadd.c \
-		mgafastpath.c mgaeltpath.c \
-		mgapipeline.c	\
-		mgaspan.c mgastate.c mgatex.c		\
-		mgatris.c mgavb.c mgaioctl.c mga_xmesa.c mgabuffers.c
+      MGASRCS = mgatexcnv.c mgadd.c mgafastpath.c		\
+		mgaeltpath.c mgapipeline.c mgaspan.c mgastate.c		\
+		mgatex.c mgatexmem.c mgatris.c mgavb.c mgaioctl.c	\
+		mga_xmesa.c mgabuffers.c
 
-      MGAOBJS = mgaclear.o mgacnvtex.o mgadd.o \
-		mgafastpath.o mgaeltpath.o \
-		mgapipeline.o	\
-		mgaspan.o mgastate.o mgatex.o		\
-		mgatris.o mgavb.o mgaioctl.o mga_xmesa.o mgabuffers.o
+      MGAOBJS = mgatexcnv.o mgadd.o mgafastpath.o		\
+		mgaeltpath.o mgapipeline.o mgaspan.o mgastate.o		\
+		mgatex.o mgatexmem.o mgatris.o mgavb.o mgaioctl.o	\
+		mga_xmesa.o mgabuffers.o
 
      MESASRCS = ../../aatriangle.c \
 		../../accum.c \
@@ -155,8 +146,7 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		../../vertices.c \
 		../../winpos.c \
 		../../xform.c \
-		../../zoom.c \
-		../../X86/common_x86.c
+		../../zoom.c
 
      MESAOBJS = ../../aatriangle.o \
 		../../accum.o \
@@ -276,16 +266,25 @@ MESA_INCLUDES = -I. -I.. -I../../include
 #endif
 #endif
 
+#ifdef GlxSoProf
+       HIOBJS = ../../../../highpc.o
+       LOOBJS = ../../../../lowpc.o
+       HISRCS = ../../../../highpc.c
+       LOSRCS = ../../../../lowpc.c
+#endif
+
       ASMSRCS = $(X86_SRCS) $(MMX_SRCS) $(3DNOW_SRCS)
       ASMOBJS = $(X86_OBJS) $(MMX_OBJS) $(3DNOW_OBJS)
 
       COMMONSRCS = ../common/mm.c ../common/hwlog.c
       COMMONOBJS = ../common/mm.o ../common/hwlog.o
 
-         SRCS = $(LOWSRC) $(DRISRCS) $(DRMSRCS) $(MESASRCS) $(ASMSRCS) $(COMMONSRCS) $(MGASRCS) $(HISRC)
-         OBJS = $(LOWOBJ) $(DRIOBJS) $(DRMOBJS) $(MESAOBJS) $(ASMOBJS) $(COMMONOBJS) $(MGAOBJS) $(HIOBJ)
+         SRCS = $(LOSRCS) $(DRISRCS) $(DRMSRCS) $(MESASRCS) $(ASMSRCS)	\
+		$(COMMONSRCS) $(MGASRCS) $(HISRCS)
+         OBJS = $(LOOBJS) $(DRIOBJS) $(DRMOBJS) $(MESAOBJS) $(ASMOBJS)	\
+		$(COMMONOBJS) $(MGAOBJS) $(HIOBJS)
 
-REQUIREDLIBS += -lm
+REQUIREDLIBS += -lm 
 #if !GlxBuiltInMga
 REQUIREDLIBS += -L../../../.. -lGL -L../../../../../X11 -lX11
 #endif
@@ -311,6 +310,12 @@ ALL_OBJS = $(OBJS)
 ALL_DEPS = DONE
 SharedDepModuleTarget($(LIBNAME),$(ALL_DEPS),$(ALL_OBJS))
 InstallDynamicModule($(LIBNAME),$(MODULEDIR),dri)
+
+#ifdef GlxSoProf
+SOPROF_LIBNAME = _mga_dri_p
+NormalDepLibraryTarget($(SOPROF_LIBNAME),$(ALL_DEPS),$(ALL_OBJS))
+InstallLibrary($(SOPROF_LIBNAME),$(MODULEDIR)/dri)
+#endif
 #endif
 
 DependTarget()

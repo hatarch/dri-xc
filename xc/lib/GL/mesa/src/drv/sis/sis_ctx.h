@@ -1,3 +1,5 @@
+/* $XFree86: xc/lib/GL/mesa/src/drv/sis/sis_ctx.h,v 1.3 2000/08/04 03:51:42 tsi Exp $ */
+
 #ifndef _sis_ctx_h_
 #define _sis_ctx_h_
 
@@ -222,6 +224,7 @@ __GLSiScontext;
 /* Macros to access hwcx */
 #define GET_IOBase(x) ((x)->IOBase)
 #define GET_FbBase(x) ((x)->FbBase)
+#define GET_AGPBase(x) ((x)->AGPBase)
 #define GET_DEPTH(x) ((x)->bytesPerPixel)
 #define GET_WIDTH(x) ((x)->displayWidth)
 #define GET_PITCH(x) ((x)->pitch)

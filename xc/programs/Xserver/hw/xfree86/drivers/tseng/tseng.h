@@ -1,5 +1,5 @@
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tseng/tseng.h,v 1.27 1999/06/12 07:18:57 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tseng/tseng.h,v 1.30 2000/08/08 08:58:06 eich Exp $ */
 
 
 
@@ -8,15 +8,15 @@
 #ifndef _TSENG_H
 #define _TSENG_H
 
-/* Everything using inb/outb, etc needs "compiler.h" */
-#include "compiler.h"
-
 /* All drivers should typically include these */
 #include "xf86.h"
 #include "xf86_OSproc.h"
 
 /* All drivers need this */
 #include "xf86_ansic.h"
+
+/* Everything using inb/outb, etc needs "compiler.h" */
+#include "compiler.h"
 
 /* This is used for module versioning */
 #include "xf86Version.h"
@@ -240,6 +240,16 @@ typedef struct {
     unsigned char * XAAScanlineColorExpandBuffers[1];
     CARD32* ColExpLUT;
     EntityInfoPtr       pEnt;
+    memType   MMioBase;
+    memType scratchMemBase;
+    memType tsengCPU2ACLBase;
+    /* These will hold the ping-pong registers. */
+    int tsengFg;
+    int tsengBg;
+    int tsengPat;
+    int tseng_old_dir;
+    int old_x;
+    int old_y;
 } TsengRec, *TsengPtr;
 
 #define TsengPTR(p) ((TsengPtr)((p)->driverPrivate))
