@@ -723,10 +723,6 @@ GLXDrawable glXGetCurrentDrawable(void)
     return gc->currentDrawable;
 }
 
-GLXDrawable glXGetCurrentDrawableEXT(void)
-{
-    return glXGetCurrentDrawable();
-}
 
 /************************************************************************/
 
@@ -761,7 +757,7 @@ __DRIscreen *__glXFindDRIScreen(Display *dpy, int scrn)
 ** Make a particular context current.
 ** NOTE: this is in this file so that it can access dummyContext.
 */
-Bool glXMakeCurrent(Display *dpy, GLXDrawable draw, GLXContext gc)
+Bool GLX_PREFIX(glXMakeCurrent)(Display *dpy, GLXDrawable draw, GLXContext gc)
 {
     xGLXMakeCurrentReq *req;
     xGLXMakeCurrentReply reply;

@@ -51,6 +51,7 @@
 #define NEED_EVENTS
 #include <X11/Xproto.h>
 #include <X11/Xlibint.h>
+#define GLX_GLXEXT_PROTOTYPES
 #include <GL/glx.h>
 #include <string.h>
 #include <stdlib.h>
@@ -63,7 +64,9 @@
 #ifdef XTHREADS
 #include "Xthreads.h"
 #endif
-
+#ifdef GLX_BUILD_IN_XLIB_MESA
+#include "realglx.h"  /* just silences prototype warnings */
+#endif
 
 #define GLX_MAJOR_VERSION	1	/* current version numbers */
 #define GLX_MINOR_VERSION	2
@@ -405,6 +408,7 @@ struct __GLXcontextRec {
     ** context is not current to any drawable.
     */
     GLXDrawable currentDrawable;
+    GLXDrawable currentReadable;
 
     /*
     ** Constant strings that describe the server implementation
@@ -684,5 +688,17 @@ extern Status _XReply(Display*, xReply*, int, Bool);
 extern void _XRead(Display*, void*, long);
 extern void _XSend(Display*, const void*, long);
 #endif
+
+
+/*
+** GLX_BUILD_IN_XLIB_MESA controls whether libGL has a built-in verions of
+** Mesa that can render to non-GLX displays.
+*/
+#ifdef GLX_BUILD_IN_XLIB_MESA
+#define GLX_PREFIX(function)  _real_##function
+#else
+#define GLX_PREFIX(function)  function
+#endif
+
 
 #endif /* !__GLX_client_h__ */
