@@ -956,12 +956,13 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
     }
   }
 
-  if (!xf86ReturnOptValBool(TDFXOptions, OPTION_SHOWCACHE, FALSE)) {
-    pTDFX->ShowCache = TRUE;
-    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "ShowCache enabled\n");
+  if (xf86GetOptValBool(TDFXOptions, OPTION_SHOWCACHE, &(pTDFX->ShowCache))) {
+    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "ShowCache %s\n", pTDFX->ShowCache ? "enabled" : "disabled");
+  } else {
+    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "ShowCache disabled (default)\n");
   }
 
-  if (!xf86GetOptValInteger(TDFXOptions, OPTION_VIDEO_KEY, &(pTDFX->videoKey))) {
+  if (xf86GetOptValInteger(TDFXOptions, OPTION_VIDEO_KEY, &(pTDFX->videoKey))) {
     xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "video key set to 0x%x\n", pTDFX->videoKey);
   } else {
     xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "video key default 0x%x\n", pTDFX->videoKey = 0x1E);

@@ -698,8 +698,7 @@ TDFXPutImage(
 	break;
    }
 
-   if(!(pTDFX->videoScratch = TDFXAllocateMemory(pScrn, pTDFX->videoScratch,
-	                                         new_size)))
+   if(!(pTDFX->videoScratch = TDFXAllocateMemory(pScrn, pTDFX->videoScratch, new_size)))
    {
 	return BadAlloc;
    }
