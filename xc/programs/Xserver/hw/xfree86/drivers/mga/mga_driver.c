@@ -1148,7 +1148,10 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
     }
 
     pMga = MGAPTR(pScrn);
-
+    /* Set here until dri is enabled */
+#ifdef XF86DRI
+    pMga->have_quiescense = 1;
+#endif
     /* Get the entity, and make sure it is PCI. */
     pMga->pEnt = xf86GetEntityInfo(pScrn->entityList[0]);
     if (pMga->pEnt->location.type != BUS_PCI)
@@ -1158,6 +1161,7 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
     if (xf86IsEntityShared(pScrn->entityList[0])) {
 	pMgaEnt = xf86GetEntityPrivate(pScrn->entityList[0],
 					MGAEntityIndex)->ptr;
+        pMga->entityPrivate = pMgaEnt;
     }
 
     /* Set pMga->device to the relevant Device section */
@@ -1364,9 +1368,23 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
         pMga->SecondCrtc = TRUE;
         pMga->HWCursor = FALSE;
        	pScrn->AdjustFrame = MGAAdjustFrameCrtc2;
+        pMgaEnt->pScrn_2 = pScrn;
+#ifdef XF86DRI
+        pMga->GetQuiescence = mgaGetQuiescence_shared;
+#endif
     } else {
         pMga->SecondCrtc = FALSE;
         pMga->HWCursor = TRUE;
+        if (xf86IsEntityShared(pScrn->entityList[0])) {
+	    pMgaEnt->pScrn_1 = pScrn;
+#ifdef XF86DRI
+	    pMga->GetQuiescence = mgaGetQuiescence_shared;
+#endif
+	} else {
+#ifdef XF86DRI
+	    pMga->GetQuiescence = mgaGetQuiescence;
+#endif
+	}
     }
 #else
     /*
@@ -1843,8 +1861,16 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
     clockRanges->minClock = pMga->MinClock;
     clockRanges->maxClock = pMga->MaxClock;
     clockRanges->clockIndex = -1;		/* programmable */
-    clockRanges->interlaceAllowed = TRUE;
+#ifdef USEMGAHAL
+    clockRanges->interlaceAllowed = FALSE;
+    clockRanges->doubleScanAllowed = FALSE;
+#else
+    if (pMga->SecondCrtc == TRUE)
+        clockRanges->interlaceAllowed = FALSE;
+    else
+        clockRanges->interlaceAllowed = TRUE;
     clockRanges->doubleScanAllowed = TRUE;
+#endif
 
     /* Only set MemClk if appropriate for the ramdac */
     if (pMga->Dac.SetMemClk) {
@@ -1968,9 +1994,14 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
 	    pMgaEnt->pBoard = pMga->pBoard;
 	    pMgaEnt->pMgaHwInfo = pMga->pMgaHwInfo;
 	} 
-        mgaModeInfo.flOutput = MGAMODEINFO_ANALOG1;      
+        mgaModeInfo.flOutput = MGAMODEINFO_ANALOG1;
+#if 1
         mgaModeInfo.ulDispWidth = pScrn->virtualX;
         mgaModeInfo.ulDispHeight = pScrn->virtualY;
+#else
+        mgaModeInfo.ulDispWidth = pScrn->modes->HDisplay;
+        mgaModeInfo.ulDispHeight = pScrn->modes->VDisplay;
+#endif
         mgaModeInfo.ulDeskWidth = pScrn->virtualX;
         mgaModeInfo.ulDeskHeight = pScrn->virtualY;
         mgaModeInfo.ulBpp = pScrn->bitsPerPixel;    
@@ -1978,8 +2009,13 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
     } else { /* Second CRTC && entity is shared */
         mgaModeInfo.flOutput = MGAMODEINFO_ANALOG2 |
 	  MGAMODEINFO_SECOND_CRTC;
+#if 1
         mgaModeInfo.ulDispWidth = pScrn->virtualX;
         mgaModeInfo.ulDispHeight = pScrn->virtualY;
+#else
+        mgaModeInfo.ulDispWidth = pScrn->modes->HDisplay;
+        mgaModeInfo.ulDispHeight = pScrn->modes->VDisplay;
+#endif
         mgaModeInfo.ulDeskWidth = pScrn->virtualX;
         mgaModeInfo.ulDeskHeight = pScrn->virtualY;
         mgaModeInfo.ulBpp = pScrn->bitsPerPixel;    
@@ -2004,8 +2040,11 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
      * driver and if the driver doesn't provide code to set them.  They
      * are not pre-initialised at all.
      */
-    xf86SetCrtcForModes(pScrn, INTERLACE_HALVE_V);
-
+#ifdef USEMGAHAL
+    xf86SetCrtcForModes(pScrn, 0);
+#else
+    xf86SetCrtcForModes(pScrn, INTERLACE_HALVE_V);   
+#endif
     /* Set the current mode to the first in the list */
     pScrn->currentMode = pScrn->modes;
 
@@ -2384,9 +2423,8 @@ MGASave(ScrnInfoPtr pScrn)
 static void FillModeInfoStruct(ScrnInfoPtr pScrn, DisplayModePtr mode)
 {
     MGAPtr pMga = MGAPTR(pScrn);
-    
     pMga->pMgaModeInfo = (LPMGAMODEINFO) xalloc (sizeof(MGAMODEINFO));
- 
+      
     pMga->pMgaModeInfo->flOutput = 0;
     pMga->pMgaModeInfo->ulDispWidth = mode->HDisplay;
     pMga->pMgaModeInfo->ulDispHeight = mode->VDisplay;
@@ -2878,6 +2916,9 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
    } else {
        xf86DrvMsg(pScrn->scrnIndex, X_INFO, "direct rendering disabled\n");
    }
+   if (xf86IsEntityShared(pScrn->entityList[0]) && pMga->SecondCrtc == FALSE)
+       pMgaEnt->directRenderingEnabled = pMga->directRenderingEnabled;
+   pMga->have_quiescense = 1;
 #endif
      
     pScrn->memPhysBase = pMga->FbAddress;

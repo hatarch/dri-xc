@@ -118,6 +118,25 @@ typedef struct mgaSave {
 #endif
 
 typedef struct {
+    int			lastInstance;
+#ifdef USEMGAHAL
+    LPCLIENTDATA	pClientStruct;
+    LPBOARDHANDLE	pBoard;
+    LPMGAHWINFO		pMgaHwInfo;
+#endif
+    int			refCount;
+    CARD32		masterFbAddress;
+    long		masterFbMapSize;
+    CARD32		slaveFbAddress;
+    long		slaveFbMapSize;
+    int			mastervideoRam;
+    int			slavevideoRam;
+    Bool		directRenderingEnabled;
+    ScrnInfoPtr 	pScrn_1;
+    ScrnInfoPtr 	pScrn_2;
+} MGAEntRec, *MGAEntPtr;
+
+typedef struct {
 #ifdef USEMGAHAL
     LPCLIENTDATA	pClientStruct;
     LPBOARDHANDLE	pBoard;
@@ -225,6 +244,7 @@ typedef struct {
     MGARegRec DRContextRegs;
     MGADRIServerPrivatePtr  DRIServerInfo;
     Bool have_quiescense;
+    void (*GetQuiescence)(ScrnInfoPtr pScrn);
 #endif
 
     Bool		SecondCrtc;
@@ -232,24 +252,8 @@ typedef struct {
     /* The hardware's real SrcOrg */
     int 		realSrcOrg;
     XF86VideoAdaptorPtr adaptor;
+    MGAEntPtr		entityPrivate;
 } MGARec, *MGAPtr;
-
-typedef struct {
-    int			lastInstance;
-#ifdef USEMGAHAL
-    LPCLIENTDATA	pClientStruct;
-    LPBOARDHANDLE	pBoard;
-    LPMGAHWINFO		pMgaHwInfo;
-#endif
-    int			refCount;
-    CARD32		masterFbAddress;
-    long		masterFbMapSize;
-    CARD32		slaveFbAddress;
-    long		slaveFbMapSize;
-    int			mastervideoRam;
-    int			slavevideoRam;
-
-} MGAEntRec, *MGAEntPtr;
 
 #ifdef XF86DRI
 extern void GlxSetVisualConfigs(
@@ -317,6 +321,8 @@ Bool MgaCleanupDma(ScrnInfoPtr pScrn);
 Bool MgaInitDma(ScrnInfoPtr pScrn, int prim_size);
 #ifdef XF86DRI
 Bool MgaLockUpdate(ScrnInfoPtr pScrn, drmLockFlags flags);
+void mgaGetQuiescence( ScrnInfoPtr pScrn );
+void mgaGetQuiescence_shared( ScrnInfoPtr pScrn );
 #endif
 
 void MGARefreshArea(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
