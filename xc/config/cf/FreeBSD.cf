@@ -435,6 +435,9 @@ XCOMM operating system:  OSName (OSMajorVersion./**/OSMinorVersion./**/OSTeenyVe
 #endif
 #endif
 
+#define HasExpat		YES
+#define ExpatDir		/usr/local
+
 #undef  InstallCmd
 #define InstallCmd		/usr/bin/install
 

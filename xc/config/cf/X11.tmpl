@@ -590,7 +590,7 @@ VENDORMANVERSION = XVendorManVersionString
 #define HasExpat		NO
 #endif
 #ifndef UseExpat
-#define UseExpat		(UseFontconfig)
+#define UseExpat		(UseFontconfig || BuildXF86DRI)
 #endif
 #ifndef BuildExpatLibrary
 #define BuildExpatLibrary	(UseExpat && !HasExpat)
