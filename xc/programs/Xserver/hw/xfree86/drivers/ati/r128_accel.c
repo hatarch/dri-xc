@@ -229,7 +229,14 @@ static void R128CCEWaitForIdle(ScrnInfoPtr pScrn)
     R128InfoPtr info = R128PTR(pScrn);
     int         ret;
     int         i    = 0;
+#if 0
+    R128CCERingBufferPtr ring = &info->CCERing;
 
+    ErrorF( __FUNCTION__ "\n" );
+    ErrorF( "  head = 0x%06x\n", ring->status->head );
+    ErrorF( "  tail = 0x%06x\n", ring->status->tail );
+    ErrorF( " space = %d\n", ring->status->space );
+#endif
     for (;;) {
 	do {
 	    ret = drmR128WaitForIdleCCE(info->drmFD);
@@ -249,6 +256,11 @@ static void R128CCEWaitForIdle(ScrnInfoPtr pScrn)
 	R128CCE_RESET(pScrn, info);
 	R128CCE_START(pScrn, info);
     }
+}
+
+void R128WaitRing(ScrnInfoPtr pScrn, int entries)
+{
+
 }
 #endif
 
@@ -1005,6 +1017,346 @@ static void R128SubsequentImageWriteScanline(ScrnInfoPtr pScrn, int bufno)
 }
 #endif
 
+
+
+
+
+
+#ifdef XF86DRI
+
+
+
+
+static void
+R128CCESetupForSolidFill( ScrnInfoPtr pScrn,
+			  int color, int rop, unsigned int planemask )
+{
+    R128InfoPtr info = R128PTR(pScrn);
+    RING_LOCALS;
+
+    BEGIN_RING( 8 );
+
+    OUT_RING_REG( R128_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
+					    | R128_GMC_BRUSH_SOLID_COLOR
+					    | R128_GMC_SRC_DATATYPE_COLOR
+					    | R128_ROP[rop].pattern) );
+    OUT_RING_REG( R128_DP_BRUSH_FRGD_CLR,  color );
+    OUT_RING_REG( R128_DP_WRITE_MASK,      planemask );
+    OUT_RING_REG( R128_DP_CNTL,            (R128_DST_X_LEFT_TO_RIGHT
+					    | R128_DST_Y_TOP_TO_BOTTOM) );
+
+    ADVANCE_RING();
+}
+
+/* Subsequent XAA SolidFillRect.
+
+   Tests: xtest CH06/fllrctngl, xterm
+*/
+static void
+R128CCESubsequentSolidFillRect( ScrnInfoPtr pScrn,
+				int x, int y, int w, int h )
+{
+    R128InfoPtr info = R128PTR(pScrn);
+    RING_LOCALS;
+
+    BEGIN_RING( 4 );
+
+    OUT_RING_REG( R128_DST_Y_X,          (y << 16) | x );
+    OUT_RING_REG( R128_DST_WIDTH_HEIGHT, (w << 16) | h );
+
+    ADVANCE_RING();
+}
+
+/* Setup for XAA solid lines. */
+static void
+R128CCESetupForSolidLine( ScrnInfoPtr pScrn,
+			  int color, int rop, unsigned int planemask )
+{
+    R128InfoPtr info = R128PTR(pScrn);
+    RING_LOCALS;
+
+    BEGIN_RING( 6 );
+
+    OUT_RING_REG( R128_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
+					    | R128_GMC_BRUSH_SOLID_COLOR
+					    | R128_GMC_SRC_DATATYPE_COLOR
+					    | R128_ROP[rop].pattern) );
+    OUT_RING_REG( R128_DP_BRUSH_FRGD_CLR,  color );
+    OUT_RING_REG( R128_DP_WRITE_MASK,      planemask );
+
+    ADVANCE_RING();
+}
+
+
+/* Subsequent XAA solid Bresenham line.
+
+   Tests: xtest CH06/drwln, ico, Mark Vojkovich's linetest program
+
+   [See http://www.xfree86.org/devel/archives/devel/1999-Jun/0102.shtml for
+   Mark Vojkovich's linetest program, posted 2Jun99 to devel@xfree86.org.]
+
+   x11perf -line500
+                               1024x768@76Hz   1024x768@76Hz
+                                        8bpp           32bpp
+   not used:                     39700.0/sec     34100.0/sec
+   used:                         47600.0/sec     36800.0/sec
+*/
+static void
+R128CCESubsequentSolidBresenhamLine( ScrnInfoPtr pScrn,
+				     int x, int y, int major, int minor,
+				     int err, int len, int octant )
+{
+    R128InfoPtr info = R128PTR(pScrn);
+    int flags = 0;
+    RING_LOCALS;
+
+    if ( octant & YMAJOR )         flags |= R128_DST_Y_MAJOR;
+    if ( !(octant & XDECREASING) ) flags |= R128_DST_X_DIR_LEFT_TO_RIGHT;
+    if ( !(octant & YDECREASING) ) flags |= R128_DST_Y_DIR_TOP_TO_BOTTOM;
+
+    BEGIN_RING( 12 );
+
+    OUT_RING_REG( R128_DP_CNTL_XDIR_YDIR_YMAJOR, flags );
+    OUT_RING_REG( R128_DST_Y_X,                  (y << 16) | x );
+    OUT_RING_REG( R128_DST_BRES_ERR,             err );
+    OUT_RING_REG( R128_DST_BRES_INC,             minor );
+    OUT_RING_REG( R128_DST_BRES_DEC,             -major );
+    OUT_RING_REG( R128_DST_BRES_LNTH,            len );
+
+    ADVANCE_RING();
+}
+
+/* Subsequent XAA solid horizontal and vertical lines
+
+   1024x768@76Hz 8bpp
+                             Without             With
+   x11perf -hseg500      87600.0/sec     798000.0/sec
+   x11perf -vseg500      38100.0/sec      38000.0/sec
+*/
+static void
+R128CCESubsequentSolidHorVertLine( ScrnInfoPtr pScrn,
+				   int x, int y, int len, int dir )
+{
+    R128InfoPtr   info      = R128PTR(pScrn);
+    RING_LOCALS;
+
+    return;
+
+    BEGIN_RING( 2 );
+
+    OUT_RING_REG( R128_DP_CNTL, (R128_DST_X_LEFT_TO_RIGHT
+				 | R128_DST_Y_TOP_TO_BOTTOM) );
+
+    ADVANCE_RING();
+
+    if ( dir == DEGREES_0 ) {
+	R128SubsequentSolidFillRect( pScrn, x, y, len, 1 );
+    } else {
+	R128SubsequentSolidFillRect( pScrn, x, y, 1, len );
+    }
+}
+
+
+/* Setup for XAA dashed lines.
+
+   Tests: xtest CH05/stdshs, XFree86/drwln
+
+   NOTE: Since we can only accelerate lines with power-of-2 patterns of
+   length <= 32, these x11perf numbers are not representative of the
+   speed-up on appropriately-sized patterns.
+
+   1024x768@76Hz 8bpp
+                             Without             With
+   x11perf -dseg100     218000.0/sec     222000.0/sec
+   x11perf -dline100    215000.0/sec     221000.0/sec
+   x11perf -ddline100   178000.0/sec     180000.0/sec
+*/
+static void
+R128CCESetupForDashedLine( ScrnInfoPtr pScrn,
+			   int fg, int bg, int rop, unsigned int planemask,
+			   int length, unsigned char *pattern )
+{
+    R128InfoPtr info = R128PTR(pScrn);
+    CARD32 pat = *(CARD32 *)pattern;
+    RING_LOCALS;
+
+    switch ( length ) {
+    case  2: pat |= pat <<  2; /* fall through */
+    case  4: pat |= pat <<  4; /* fall through */
+    case  8: pat |= pat <<  8; /* fall through */
+    case 16: pat |= pat << 16;
+    }
+
+    BEGIN_RING( 10 );
+
+    OUT_RING_REG( R128_DP_GUI_MASTER_CNTL,
+		  (info->dp_gui_master_cntl
+		   | (bg == -1
+		      ? R128_GMC_BRUSH_32x1_MONO_FG_LA
+		      : R128_GMC_BRUSH_32x1_MONO_FG_BG)
+		   | R128_ROP[rop].pattern
+		   | R128_GMC_BYTE_LSB_TO_MSB) );
+
+    OUT_RING_REG( R128_DP_WRITE_MASK,      planemask );
+    OUT_RING_REG( R128_DP_BRUSH_FRGD_CLR,  fg );
+    OUT_RING_REG( R128_DP_BRUSH_BKGD_CLR,  bg );
+    OUT_RING_REG( R128_BRUSH_DATA0,        pat );
+
+    ADVANCE_RING();
+}
+
+/* Subsequent XAA dashed line. */
+static void
+R128CCESubsequentDashedBresenhamLine( ScrnInfoPtr pScrn,
+				      int x, int y, int major, int minor,
+				      int err, int len, int octant, int phase )
+{
+    R128InfoPtr info = R128PTR(pScrn);
+    int flags = 0;
+    RING_LOCALS;
+
+    if ( octant & YMAJOR )         flags |= R128_DST_Y_MAJOR;
+    if ( !(octant & XDECREASING) ) flags |= R128_DST_X_DIR_LEFT_TO_RIGHT;
+    if ( !(octant & YDECREASING) ) flags |= R128_DST_Y_DIR_TOP_TO_BOTTOM;
+
+    BEGIN_RING( 14 );
+
+    OUT_RING_REG( R128_DP_CNTL_XDIR_YDIR_YMAJOR, flags );
+    OUT_RING_REG( R128_DST_Y_X,                  (y << 16) | x );
+    OUT_RING_REG( R128_BRUSH_Y_X,                (phase << 16) | phase );
+    OUT_RING_REG( R128_DST_BRES_ERR,             err );
+    OUT_RING_REG( R128_DST_BRES_INC,             minor );
+    OUT_RING_REG( R128_DST_BRES_DEC,             -major );
+    OUT_RING_REG( R128_DST_BRES_LNTH,            len );
+
+    ADVANCE_RING();
+}
+
+/* Setup for XAA screen-to-screen copy.
+
+   Tests: xtest CH06/fllrctngl (also tests transparency).
+*/
+static void
+R128CCESetupForScreenToScreenCopy( ScrnInfoPtr pScrn,
+				   int xdir, int ydir, int rop,
+				   unsigned int planemask, int trans_color )
+{
+    R128InfoPtr info = R128PTR(pScrn);
+    RING_LOCALS;
+
+    info->xdir = xdir;
+    info->ydir = ydir;
+
+    BEGIN_RING( 6 );
+
+    OUT_RING_REG( R128_DP_GUI_MASTER_CNTL,
+		  (info->dp_gui_master_cntl
+		   | R128_GMC_BRUSH_SOLID_COLOR
+		   | R128_GMC_SRC_DATATYPE_COLOR
+		   | R128_ROP[rop].rop
+		   | R128_DP_SRC_SOURCE_MEMORY) );
+
+    OUT_RING_REG( R128_DP_WRITE_MASK, planemask );
+    OUT_RING_REG( R128_DP_CNTL, ((xdir >= 0 ? R128_DST_X_LEFT_TO_RIGHT : 0) |
+				 (ydir >= 0 ? R128_DST_Y_TOP_TO_BOTTOM : 0)) );
+
+    ADVANCE_RING();
+
+    if ( trans_color != -1 ) {
+				/* Set up for transparency */
+	BEGIN_RING( 6 );
+
+	OUT_RING_REG( R128_CLR_CMP_CLR_SRC, trans_color );
+	OUT_RING_REG( R128_CLR_CMP_MASK,    R128_CLR_CMP_MSK );
+	OUT_RING_REG( R128_CLR_CMP_CNTL,    (R128_SRC_CMP_NEQ_COLOR
+					     | R128_CLR_CMP_SRC_SOURCE) );
+
+	ADVANCE_RING();
+    }
+}
+
+/* Subsequent XAA screen-to-screen copy. */
+static void
+R128CCESubsequentScreenToScreenCopy( ScrnInfoPtr pScrn,
+				     int xa, int ya,
+				     int xb, int yb,
+				     int w, int h )
+{
+    R128InfoPtr info = R128PTR(pScrn);
+    RING_LOCALS;
+
+    if ( info->xdir < 0 ) xa += w - 1, xb += w - 1;
+    if ( info->ydir < 0 ) ya += h - 1, yb += h - 1;
+
+    BEGIN_RING( 6 );
+
+    OUT_RING_REG( R128_SRC_Y_X,          (ya << 16) | xa );
+    OUT_RING_REG( R128_DST_Y_X,          (yb << 16) | xb );
+    OUT_RING_REG( R128_DST_HEIGHT_WIDTH, (h << 16) | w );
+
+    ADVANCE_RING();
+}
+
+/* Setup for XAA mono 8x8 pattern color expansion.  Patterns with
+   transparency use `bg == -1'.  This routine is only used if the XAA
+   pixmap cache is turned on.
+
+   Tests: xtest XFree86/fllrctngl (no other test will test this routine with
+                                   both transparency and non-transparency)
+
+   1024x768@76Hz 8bpp
+                             Without             With
+   x11perf -srect100     38600.0/sec      85700.0/sec
+   x11perf -osrect100    38600.0/sec      85700.0/sec
+*/
+static void
+R128CCESetupForMono8x8PatternFill( ScrnInfoPtr pScrn,
+				   int patternx, int patterny,
+				   int fg, int bg, int rop,
+				   unsigned int planemask )
+{
+    R128InfoPtr info = R128PTR(pScrn);
+    RING_LOCALS;
+
+    BEGIN_RING( 12 );
+
+    OUT_RING_REG( R128_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
+					    | (bg == -1
+					       ? R128_GMC_BRUSH_8X8_MONO_FG_LA
+					       : R128_GMC_BRUSH_8X8_MONO_FG_BG)
+					    | R128_ROP[rop].pattern
+					    | R128_GMC_BYTE_LSB_TO_MSB) );
+    OUT_RING_REG( R128_DP_WRITE_MASK,      planemask );
+    OUT_RING_REG( R128_DP_BRUSH_FRGD_CLR,  fg );
+    OUT_RING_REG( R128_DP_BRUSH_BKGD_CLR,  bg );
+    OUT_RING_REG( R128_BRUSH_DATA0,        patternx );
+    OUT_RING_REG( R128_BRUSH_DATA1,        patterny );
+
+    ADVANCE_RING();
+}
+
+/* Subsequent XAA 8x8 pattern color expansion.  Because they are used in
+   the setup function, `patternx' and `patterny' are not used here. */
+static void
+R128CCESubsequentMono8x8PatternFillRect( ScrnInfoPtr pScrn,
+					 int patternx, int patterny,
+					 int x, int y, int w, int h )
+{
+    R128InfoPtr info = R128PTR(pScrn);
+    RING_LOCALS;
+
+    BEGIN_RING( 6 );
+
+    OUT_RING_REG( R128_BRUSH_Y_X,        (patterny << 8) | patternx );
+    OUT_RING_REG( R128_DST_Y_X,          (y << 16) | x );
+    OUT_RING_REG( R128_DST_HEIGHT_WIDTH, (h << 16) | w );
+
+    ADVANCE_RING();
+}
+
+#endif
+
+
 /* Initialize the acceleration hardware. */
 void R128EngineInit(ScrnInfoPtr pScrn)
 {
@@ -1073,14 +1425,59 @@ void R128EngineInit(ScrnInfoPtr pScrn)
 }
 
 #ifdef XF86DRI
-    /* FIXME: When direct rendering is enabled, we should use the CCE to
-       draw 2D commands */
-static void R128CCEAccelInit(XAAInfoRecPtr a)
+static void R128CCEAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
 {
-    a->Flags                            = 0;
+    a->Flags                            = (PIXMAP_CACHE
+					   | OFFSCREEN_PIXMAPS
+					   | LINEAR_FRAMEBUFFER);
 
 				/* Sync */
     a->Sync                             = R128CCEWaitForIdle;
+
+				/* Solid Filled Rectangle */
+    a->PolyFillRectSolidFlags           = 0;
+    a->SetupForSolidFill                = R128CCESetupForSolidFill;
+    a->SubsequentSolidFillRect          = R128CCESubsequentSolidFillRect;
+
+				/* Screen-to-screen Copy */
+				/* Transparency uses the wrong colors for
+				   24 bpp mode -- the transparent part is
+				   correct, but the opaque color is wrong.
+				   This can be seen with netscape's I-bar
+				   cursor when editing in the URL location
+				   box. */
+    a->ScreenToScreenCopyFlags          = ((pScrn->bitsPerPixel == 24)
+					   ? NO_TRANSPARENCY
+					   : 0);
+    a->SetupForScreenToScreenCopy       = R128CCESetupForScreenToScreenCopy;
+    a->SubsequentScreenToScreenCopy     = R128CCESubsequentScreenToScreenCopy;
+
+				/* Mono 8x8 Pattern Fill (Color Expand) */
+    a->SetupForMono8x8PatternFill       =
+       R128CCESetupForMono8x8PatternFill;
+    a->SubsequentMono8x8PatternFillRect =
+       R128CCESubsequentMono8x8PatternFillRect;
+    a->Mono8x8PatternFillFlags          = (HARDWARE_PATTERN_PROGRAMMED_BITS
+					   | HARDWARE_PATTERN_PROGRAMMED_ORIGIN
+					   | HARDWARE_PATTERN_SCREEN_ORIGIN
+					   | BIT_ORDER_IN_BYTE_LSBFIRST);
+
+    /* GH: Seems to be a problem in the line code, so I'm disabling that
+     * for now...
+     */
+#if 0
+				/* Bresenham Solid Lines */
+    a->SetupForSolidLine               = R128CCESetupForSolidLine;
+    a->SubsequentSolidBresenhamLine    = R128CCESubsequentSolidBresenhamLine;
+    a->SubsequentSolidHorVertLine      = R128CCESubsequentSolidHorVertLine;
+
+				/* Bresenham Dashed Lines*/
+    a->SetupForDashedLine              = R128CCESetupForDashedLine;
+    a->SubsequentDashedBresenhamLine   = R128CCESubsequentDashedBresenhamLine;
+    a->DashPatternMaxLength            = 32;
+    a->DashedLineFlags                 = (LINE_PATTERN_LSBFIRST_LSBJUSTIFIED
+					  | LINE_PATTERN_POWER_OF_2_ONLY);
+#endif
 }
 #endif
 
@@ -1183,9 +1580,8 @@ Bool R128AccelInit(ScreenPtr pScreen)
     if (!(a = info->accel = XAACreateInfoRec())) return FALSE;
 
 #ifdef XF86DRI
-    /* FIXME: When direct rendering is enabled, we should use the CCE to
-       draw 2D commands */
-    if (info->CCE2D) R128CCEAccelInit(a);
+    if (info->CCE2D)
+	R128CCEAccelInit(pScrn, a);
     else
 #endif
 	R128MMIOAccelInit(pScrn, a);

@@ -1186,6 +1186,9 @@ static Bool R128PreInitDRI(ScrnInfoPtr pScrn)
 	info->CCE2D = FALSE;
     }
 
+    /* HACK: Force this for now... */
+    info->CCE2D = TRUE;
+
     info->agpMode = R128_DEFAULT_AGP_MODE;
     info->agp.size = R128_DEFAULT_AGP_SIZE;
     info->ring.size = R128_DEFAULT_RING_SIZE;

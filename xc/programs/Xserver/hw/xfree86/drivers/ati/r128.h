@@ -181,6 +181,22 @@ typedef struct {
     DisplayModePtr     mode;
 } R128FBLayout;
 
+#ifdef XF86DRI
+typedef struct {
+   volatile unsigned int head;
+   unsigned int __padding[3];	/* FIXME: Do we need this??? */
+   unsigned int tail;
+   int space;
+} *R128CCERingStatusPtr;
+
+typedef struct {
+    R128CCERingStatusPtr status;
+    CARD32 *start;
+    int size;
+    CARD32 tailMask;
+} R128CCERingBufferRec, *R128CCERingBufferPtr;
+#endif
+
 typedef struct {
     EntityInfoPtr     pEnt;
     pciVideoPtr       PciInfo;
@@ -283,6 +299,8 @@ typedef struct {
     int               CCEusecTimeout;   /* CCE timeout in usecs */
     Bool              CCE2D;            /* CCE is used for X server 2D prims */
 
+    R128CCERingBufferRec CCERing;
+
 				/* CCE ring buffer data */
     drmRegion         ring;
     int               ringSizeLog2QW;
@@ -356,6 +374,8 @@ extern Bool        R128DRIScreenInit(ScreenPtr pScreen);
 extern void        R128DRICloseScreen(ScreenPtr pScreen);
 extern Bool        R128DRIFinishScreenInit(ScreenPtr pScreen);
 
+extern void        R128WaitRing(ScrnInfoPtr pScrn, int entries);
+
 #define R128CCE_START(pScrn, info)					\
 do {									\
     int _ret = drmR128StartCCE(info->drmFD);				\
@@ -408,6 +428,78 @@ do {									\
 	R128CCE_START(pScrn, info);					\
     }									\
 } while (0)
+
+
+
+#define R128_CCE_PACKET0		0x00000000
+#define R128_CCE_PACKET1		0x40000000
+#define R128_CCE_PACKET2		0x80000000
+#define R128_CCE_PACKET3		0xC0000000
+#	define R128_CNTL_HOSTDATA_BLT		0x00009400
+#	define R128_CNTL_PAINT_MULTI		0x00009A00
+#	define R128_CNTL_BITBLT_MULTI		0x00009B00
+#	define R128_3D_RNDR_GEN_INDX_PRIM	0x00002300
+
+
+#define CCE_PACKET0( reg, n )		(R128_CCE_PACKET0 |		\
+					 ((n) << 16) | ((reg) >> 2))
+#define CCE_PACKET1( reg0, reg1 )	(R128_CCE_PACKET1 |		\
+					 (((reg1) >> 2) << 11) | ((reg0) >> 2))
+#define CCE_PACKET2()			(R128_CCE_PACKET2)
+#define CCE_PACKET3( pkt, n )		(R128_CCE_PACKET3 |		\
+					 (pkt) | ((n) << 16))
+
+
+#define R128_VERBOSE	0
+
+#define RING_LOCALS							\
+   int write; unsigned int tail_mask; volatile CARD32 *ring;		\
+   R128CCERingStatusPtr status = info->CCERing.status;			\
+   unsigned char *R128MMIO = info->MMIO;
+
+#ifdef __GNUC__
+#define BEGIN_MESSAGE( n ) \
+   ErrorF( "BEGIN_RING( %d ) in %s\n", n, __FUNCTION__ )
+#else
+#define BEGIN_MESSAGE( n ) \
+   ErrorF( "BEGIN_RING( %d ) in %s:%d\n", n, __FILE__, __LINE__ )
+#endif
+
+#define BEGIN_RING( n ) do {						\
+   if ( R128_VERBOSE ) BEGIN_MESSAGE( n );				\
+   if ( status->space < (n) * sizeof(CARD32) ) {			\
+      R128WaitRing( pScrn, (n) * sizeof(CARD32) );			\
+   }									\
+   status->space -= (n) * sizeof(CARD32);				\
+   ring = info->CCERing.start;						\
+   write = status->tail;						\
+   tail_mask = info->CCERing.tailMask;					\
+} while (0)
+
+#define ADVANCE_RING() do {						\
+   if ( R128_VERBOSE ) {						\
+      ErrorF( "ADVANCE_RING() tail=0x%06x wr=0x%06x\n",			\
+	      write, status->tail );					\
+   }									\
+   status->tail = write;						\
+   OUTREG( R128_PM4_BUFFER_DL_WPTR, write );				\
+} while (0)
+
+#define OUT_RING( x ) do {						\
+   if ( R128_VERBOSE ) {						\
+      ErrorF( "   OUT_RING( 0x%08x ) at 0x%x\n",			\
+	      (unsigned int)(x), write );				\
+   }									\
+   ring[write++] = (x);							\
+   write &= tail_mask;							\
+} while (0)
+
+#define OUT_RING_REG( reg, val )					\
+do {									\
+   OUT_RING( CCE_PACKET0( reg, 0 ) );					\
+   OUT_RING( val );							\
+} while (0)
+
 #endif
 
 #endif

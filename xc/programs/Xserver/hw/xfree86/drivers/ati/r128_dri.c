@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/r128_dri.c,v 1.7 2000/12/12 17:17:12 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/r128_dri.c,v 1.7 2000/12/12 17:17:12 dawes Exp $ */ /* -*- c-basic-offset: 4 -*- */
 /*
  * Copyright 1999, 2000 ATI Technologies Inc., Markham, Ontario,
  *                      Precision Insight, Inc., Cedar Park, Texas, and
@@ -679,7 +679,8 @@ static Bool R128DRIBufInit(R128InfoPtr info, ScreenPtr pScreen)
 /* Initialize the CCE state, and start the CCE (if used by the X server) */
 static void R128DRICCEInit(ScrnInfoPtr pScrn)
 {
-    R128InfoPtr   info      = R128PTR(pScrn);
+    R128InfoPtr info = R128PTR(pScrn);
+    R128CCERingBufferPtr ring = &info->CCERing;
 
 				/* Turn on bus mastering */
     info->BusCntl &= ~R128_BUS_MASTER_DIS;
@@ -705,6 +706,12 @@ static void R128DRICCEInit(ScrnInfoPtr pScrn)
 				/* Make sure the CCE is off for the X server */
 	R128CCE_STOP(pScrn, info);
     }
+
+				/* Initialize our CCE ring information */
+    ring->status = (R128CCERingStatusPtr)info->status.map;
+    ring->start = (CARD32 *)info->ring.map;
+    ring->size = info->ring.size;
+    ring->tailMask = (ring->size / sizeof(CARD32)) - 1;
 }
 
 /* Initialize the screen-specific data structures for the DRI and the
