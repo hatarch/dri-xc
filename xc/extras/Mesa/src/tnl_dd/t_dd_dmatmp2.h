@@ -70,7 +70,7 @@ do { 						\
 /**********************************************************************/
 
 
-
+#if 0
 static void TAG(emit_elts)( GLcontext *ctx, GLuint *elts, GLuint nr )
 {
    GLint i;
@@ -87,8 +87,27 @@ static void TAG(emit_elts)( GLcontext *ctx, GLuint *elts, GLuint nr )
       EMIT_ELT( 0, elts[0] );
       INCR_ELTS( 1 );
    }
-
 }
+#else
+static void TAG(emit_elts)( GLcontext *ctx, GLuint *elts, GLuint nr )
+{
+   GLint i;
+   LOCAL_VARS;
+   ELTS_VARS;
+
+   ALLOC_ELTS( nr );
+
+   for ( i = 0 ; i < nr ; i+=2, elts += 2 ) {
+      EMIT_TWO_ELTS( 0, elts[0], elts[1] );
+      INCR_ELTS( 2 );
+   }
+
+/*     for ( i = 0 ; i < nr ; i++, elts ++ ) { */
+/*        EMIT_ELT( 0, elts[0] ); */
+/*        INCR_ELTS( 1 ); */
+/*     } */
+}
+#endif
 
 static void TAG(emit_consecutive_elts)( GLcontext *ctx, GLuint start, GLuint nr )
 {
@@ -159,7 +178,46 @@ static void TAG(render_line_strip_verts)( GLcontext *ctx,
    if ((flags & PRIM_BEGIN) && ctx->Line.StippleFlag)
       RESET_STIPPLE();
 
-   EMIT_PRIM( ctx, GL_LINE_STRIP, HW_LINE_STRIP, start, count );
+
+   if (PREFER_DISCREET_ELT_PRIM( count-start, HW_LINES ))
+   {   
+      int dmasz = GET_SUBSEQUENT_VB_MAX_ELTS();
+      int currentsz;
+      GLuint j, nr;
+
+      ELT_INIT( GL_LINES, HW_LINES );
+
+      /* Emit whole number of lines in each full buffer.
+       */
+      dmasz = dmasz/2;
+      currentsz = GET_CURRENT_VB_MAX_ELTS();
+      currentsz = currentsz/2;
+
+      if (currentsz < 4) {
+	 NEW_BUFFER();
+	 currentsz = dmasz;
+      }
+
+      for (j = start; j + 1 < count; j += nr - 1 ) {
+	 GLint i;
+	 ELTS_VARS;
+	 nr = MIN2( currentsz, count - j );
+	    
+	 ALLOC_ELTS( (nr-1)*2 );
+	    
+	 for ( i = j ; i+1 < j+nr ; i++ ) {
+	    EMIT_TWO_ELTS( 0, (i+0), (i+1) );
+	    INCR_ELTS( 2 );
+	 }
+
+	 if (nr == currentsz) {
+	    NEW_BUFFER();
+	    currentsz = dmasz;
+	 }
+      }
+   }
+   else
+      EMIT_PRIM( ctx, GL_LINE_STRIP, HW_LINE_STRIP, start, count );
 }
 
 
@@ -180,36 +238,85 @@ static void TAG(render_line_loop_verts)( GLcontext *ctx,
       j = start + 1;
 
    if (flags & PRIM_END) {
-      int dmasz = GET_SUBSEQUENT_VB_MAX_ELTS();
-      int currentsz;
 
-      if (start+1 >= count)
-	 return;
+      if (PREFER_DISCREET_ELT_PRIM( count-start, HW_LINES )) {
+	 int dmasz = GET_SUBSEQUENT_VB_MAX_ELTS();
+	 int currentsz;
 
-      ELT_INIT( GL_LINE_STRIP, HW_LINE_STRIP );
+	 ELT_INIT( GL_LINES, HW_LINES );
 
-      currentsz = GET_CURRENT_VB_MAX_ELTS();
+	 /* Emit whole number of lines in each full buffer.
+	  */
+	 dmasz = dmasz/2;
+	 currentsz = GET_CURRENT_VB_MAX_ELTS();
+	 currentsz = currentsz/2;
 
-      if (currentsz < 8) {
-	 NEW_BUFFER();
-	 currentsz = dmasz;
-      }
-
-      /* Ensure last vertex doesn't wrap:
-       */
-      currentsz--;
-      dmasz--;
-
-      for ( ; j + 1 < count;  ) {
-	 nr = MIN2( currentsz, count - j );
-	 TAG(emit_consecutive_elts)( ctx, j, nr );
-	 currentsz = dmasz;
-	 j += nr - 1;
-	 if (j + 1 < count) 
+	 if (currentsz < 4) {
 	    NEW_BUFFER();
-	 else
-	    TAG(emit_consecutive_elts)( ctx, start, 1 );
-      }   
+	    currentsz = dmasz;
+	 }
+
+	 /* Ensure last vertex doesn't wrap:
+	  */
+	 currentsz--;
+	 dmasz--;
+
+	 for (; j + 1 < count;  ) {
+	    GLint i;
+	    ELTS_VARS;
+	    nr = MIN2( currentsz, count - j );
+	    
+	    ALLOC_ELTS( (nr-1)*2 );	    
+	    for ( i = j ; i+1 < j+nr ; i++ ) {
+	       EMIT_TWO_ELTS( 0, (i+0), (i+1) );
+	       INCR_ELTS( 2 );
+	    }
+
+	    j += nr - 1;
+	    if (j + 1 < count) {
+	       NEW_BUFFER();
+	       currentsz = dmasz;
+	    }
+	    else {
+	       ALLOC_ELTS( 2 );
+	       EMIT_TWO_ELTS( 0, (j), (start) );
+	       INCR_ELTS( 2 );
+	    }
+	 }
+      }
+      else
+      {
+	 int dmasz = GET_SUBSEQUENT_VB_MAX_ELTS();
+	 int currentsz;
+
+	 if (start+1 >= count)
+	    return;
+
+	 ELT_INIT( GL_LINE_STRIP, HW_LINE_STRIP );
+
+	 currentsz = GET_CURRENT_VB_MAX_ELTS();
+
+	 if (currentsz < 8) {
+	    NEW_BUFFER();
+	    currentsz = dmasz;
+	 }
+
+	 /* Ensure last vertex doesn't wrap:
+	  */
+	 currentsz--;
+	 dmasz--;
+
+	 for ( ; j + 1 < count;  ) {
+	    nr = MIN2( currentsz, count - j );
+	    TAG(emit_consecutive_elts)( ctx, j, nr );
+	    currentsz = dmasz;
+	    j += nr - 1;
+	    if (j + 1 < count) 
+	       NEW_BUFFER();
+	    else
+	       TAG(emit_consecutive_elts)( ctx, start, 1 );
+	 }   
+      }
    } else {
       TAG(render_line_strip_verts)( ctx, j, count, flags );
    }
@@ -228,6 +335,8 @@ static void TAG(render_triangles_verts)( GLcontext *ctx,
    if (start+2 >= count) 
       return;
 
+   /* need a PREFER_DISCREET_ELT_PRIM here too..
+    */
    EMIT_PRIM( ctx, GL_TRIANGLES, HW_TRIANGLES, start, count );
 }
 
@@ -243,7 +352,7 @@ static void TAG(render_tri_strip_verts)( GLcontext *ctx,
    if (start + 2 >= count)
       return;
 
-#if 0
+   if (PREFER_DISCREET_ELT_PRIM( count-start, HW_TRIANGLES ))
    {   
       int dmasz = GET_SUBSEQUENT_VB_MAX_ELTS();
       int currentsz;
@@ -263,16 +372,17 @@ static void TAG(render_tri_strip_verts)( GLcontext *ctx,
       currentsz = currentsz/3;
       currentsz -= currentsz & 1;
 
-      if (currentsz < 4)
+      if (currentsz < 4) {
+	 NEW_BUFFER();
 	 currentsz = dmasz;
-
+      }
 
       for (j = start; j + 2 < count; j += nr - 1 ) {
 	 GLint i;
 	 ELTS_VARS;
 	 nr = MIN2( currentsz, count - j );
 	    
-	 ALLOC_ELTS_NEW_PRIMITIVE( (nr-2)*3 );
+	 ALLOC_ELTS( (nr-2)*3 );
 	    
 	 for ( i = j ; i+2 < j+nr ; i++, parity^=1 ) {
 	    EMIT_ELT( 0, (i+0+parity) );
@@ -281,12 +391,13 @@ static void TAG(render_tri_strip_verts)( GLcontext *ctx,
 	    INCR_ELTS( 3 );
 	 }
 
-	 NEW_PRIMITIVE();
-	 currentsz = dmasz;
+	 if (nr == currentsz) {
+	    NEW_BUFFER();
+	    currentsz = dmasz;
+	 }
       }
    }
-#else
-   if ((flags & PRIM_PARITY) == 0)  
+   else if ((flags & PRIM_PARITY) == 0)  
       EMIT_PRIM( ctx, GL_TRIANGLE_STRIP, HW_TRIANGLE_STRIP_0, start, count );
    else if (HAVE_TRI_STRIP_1)
       EMIT_PRIM( ctx, GL_TRIANGLE_STRIP, HW_TRIANGLE_STRIP_1, start, count );
@@ -296,7 +407,7 @@ static void TAG(render_tri_strip_verts)( GLcontext *ctx,
        */
       ELTS_VARS;
       ELT_INIT( GL_TRIANGLES, HW_TRIANGLES );
-      ALLOC_ELTS_NEW_PRIMITIVE( 3 );
+      ALLOC_ELTS( 3 );
       EMIT_ELT( 0, (start+1) );
       EMIT_ELT( 1, (start+0) );
       EMIT_ELT( 2, (start+2) );
@@ -310,7 +421,6 @@ static void TAG(render_tri_strip_verts)( GLcontext *ctx,
       EMIT_PRIM( ctx, GL_TRIANGLE_STRIP, HW_TRIANGLE_STRIP_0, start, 
 		 count );
    }
-#endif
 }
 
 static void TAG(render_tri_fan_verts)( GLcontext *ctx,
@@ -323,7 +433,46 @@ static void TAG(render_tri_fan_verts)( GLcontext *ctx,
    if (start+2 >= count) 
       return;
 
-   EMIT_PRIM( ctx, GL_TRIANGLE_FAN, HW_TRIANGLE_FAN, start, count );
+   if (PREFER_DISCREET_ELT_PRIM( count-start, HW_TRIANGLES ))
+   {   
+      int dmasz = GET_SUBSEQUENT_VB_MAX_ELTS();
+      int currentsz;
+      GLuint j, nr;
+
+      ELT_INIT( GL_TRIANGLES, HW_TRIANGLES );
+
+      dmasz = dmasz/3;
+      currentsz = GET_CURRENT_VB_MAX_ELTS();
+      currentsz = currentsz/3;
+
+      if (currentsz < 4) {
+	 NEW_BUFFER();
+	 currentsz = dmasz;
+      }
+
+      for (j = start; j + 2 < count; j += nr - 1 ) {
+	 GLint i;
+	 ELTS_VARS;
+	 nr = MIN2( currentsz, count - j );
+	    
+	 ALLOC_ELTS( (nr-2)*3 );
+	    
+	 for ( i = j ; i+2 < j+nr ; i++ ) {
+	    EMIT_ELT( 0, (start) );
+	    EMIT_ELT( 1, (i) );
+	    EMIT_ELT( 2, (i+1) );
+	    INCR_ELTS( 3 );
+	 }
+
+	 if (nr == currentsz) {
+	    NEW_BUFFER();
+	    currentsz = dmasz;
+	 }
+      }
+   }
+   else {
+      EMIT_PRIM( ctx, GL_TRIANGLE_FAN, HW_TRIANGLE_FAN, start, count );
+   }
 }
 
 
@@ -367,35 +516,34 @@ static void TAG(render_quad_strip_verts)( GLcontext *ctx,
 
       /* Emit whole number of quads in total, and in each buffer.
        */
-      dmasz -= dmasz & 1;
-      count -= (count-start) & 1;
-      currentsz -= currentsz & 1;
-      
-      if (currentsz < 12)
+      currentsz = (currentsz/6)*2;
+      dmasz = (dmasz/6)*2;
+
+      if (currentsz < 4) {
+	 NEW_BUFFER();
 	 currentsz = dmasz;
-      
-      currentsz = currentsz/6*2;
-      dmasz = dmasz/6*2;
+      }
 
       for (j = start; j + 3 < count; j += nr - 2 ) {
-	 nr = MIN2( currentsz, count - j );
-	 if (nr >= 4) {
-	    GLint quads = (nr/2)-1;
-	    GLint i;
-	    ELTS_VARS;
-	    
-	    ALLOC_ELTS_NEW_PRIMITIVE( quads*6 );
-	    
-	    for ( i = j ; i < j+quads*2 ; i+=2 ) {
-	       EMIT_TWO_ELTS( 0, (i+0), (i+1) );
-	       EMIT_TWO_ELTS( 2, (i+2), (i+1) );
-	       EMIT_TWO_ELTS( 4, (i+3), (i+2) );
-	       INCR_ELTS( 6 );
-	    }
+	 ELTS_VARS;
+	 GLint quads, i;
 
-	    NEW_PRIMITIVE();
+	 nr = MIN2( currentsz, count - j );
+	 quads = (nr/2)-1;
+	    
+	 ALLOC_ELTS( quads*6 );
+	    
+	 for ( i = j ; i < j+quads*2 ; i+=2 ) {
+	    EMIT_TWO_ELTS( 0, (i+0), (i+1) );
+	    EMIT_TWO_ELTS( 2, (i+2), (i+1) );
+	    EMIT_TWO_ELTS( 4, (i+3), (i+2) );
+	    INCR_ELTS( 6 );
 	 }
-	 currentsz = dmasz;
+
+	 if (nr == currentsz) {
+	    NEW_BUFFER();
+	    currentsz = dmasz;
+	 }
       }
    }
    else {
@@ -430,38 +578,35 @@ static void TAG(render_quads_verts)( GLcontext *ctx,
       ELT_INIT( GL_TRIANGLES, HW_TRIANGLES );
       currentsz = GET_CURRENT_VB_MAX_ELTS();
 
-      /* Emit whole number of quads in total, and in each buffer.
-       */
-      dmasz -= dmasz & 3;
-      currentsz -= currentsz & 3;
-
       /* Adjust for rendering as triangles:
        */
-      currentsz = currentsz/6*4;
-      dmasz = dmasz/6*4;
+      currentsz = (currentsz/6)*4;
+      dmasz = (dmasz/6)*4;
 
-      if (currentsz < 8)
+      if (currentsz < 8) {
+	 NEW_BUFFER();
 	 currentsz = dmasz;
+      }
 
       for (j = start; j < count; j += nr ) {
+	 ELTS_VARS;
+	 GLint quads, i;
 	 nr = MIN2( currentsz, count - j );
-	 if (nr >= 4) {
-	    GLint quads = nr/4;
-	    GLint i;
-	    ELTS_VARS;
+	 quads = nr/4;
 
-	    ALLOC_ELTS_NEW_PRIMITIVE( quads*6 );
+	 ALLOC_ELTS( quads*6 );
 
-	    for ( i = j ; i < j+quads*4 ; i+=4 ) {
-	       EMIT_TWO_ELTS( 0, (i+0), (i+1) );
-	       EMIT_TWO_ELTS( 2, (i+3), (i+1) );
-	       EMIT_TWO_ELTS( 4, (i+2), (i+3) );
-	       INCR_ELTS( 6 );
-	    }
-
-	    NEW_PRIMITIVE();
+	 for ( i = j ; i < j+quads*4 ; i+=4 ) {
+	    EMIT_TWO_ELTS( 0, (i+0), (i+1) );
+	    EMIT_TWO_ELTS( 2, (i+3), (i+1) );
+	    EMIT_TWO_ELTS( 4, (i+2), (i+3) );
+	    INCR_ELTS( 6 );
 	 }
-	 currentsz = dmasz;
+
+	 if (nr == currentsz) {
+	    NEW_BUFFER();
+	    currentsz = dmasz;
+	 }
       }
    }
 }
@@ -668,6 +813,7 @@ static void TAG(render_triangles_elts)( GLcontext *ctx,
    if (start+2 >= count)
       return;
 
+/*     NEW_PRIMITIVE(); */
    ELT_INIT( GL_TRIANGLES, HW_TRIANGLES );
 
    currentsz = GET_CURRENT_VB_MAX_ELTS();
@@ -837,7 +983,7 @@ static void TAG(render_quad_strip_elts)( GLcontext *ctx,
 	       GLint quads = (nr/2)-1;
 	       ELTS_VARS;
 
-	       ALLOC_ELTS_NEW_PRIMITIVE( quads*6 );
+	       ALLOC_ELTS( quads*6 );
 
 	       for ( i = j-start ; i < j-start+quads ; i++, elts += 2 ) {
 		  EMIT_TWO_ELTS( 0, elts[0], elts[1] );
@@ -907,7 +1053,7 @@ static void TAG(render_quads_elts)( GLcontext *ctx,
 	    GLint quads = nr/4;
 	    GLint i;
 	    ELTS_VARS;
-	    ALLOC_ELTS_NEW_PRIMITIVE( quads * 6 );
+	    ALLOC_ELTS( quads * 6 );
 
 	    for ( i = j-start ; i < j-start+quads ; i++, elts += 4 ) {
 	       EMIT_TWO_ELTS( 0, elts[0], elts[1] );
