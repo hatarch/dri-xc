@@ -7,8 +7,8 @@ XCOMM
 #include <Server.tmpl>
 
 #if BuildXF86DRI
-DRISRCS = mga_dri.c
-DRIOBJS = mga_dri.o
+DRISRCS = mga_dri.c mga_warp.c
+DRIOBJS = mga_dri.o mga_warp.o
 DRIINCLUDES = -I$(SERVERSRC)/GL/dri -I$(LIBSRC)/GL/dri
 DRIDEFINES = $(GLX_DEFINES)
 #endif

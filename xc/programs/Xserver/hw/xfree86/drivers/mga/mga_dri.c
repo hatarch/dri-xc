@@ -341,6 +341,20 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
     ErrorF("drmAddMap failed on AGP aperture\n");
     return FALSE;
   }
+  if (drmMap(pMGA->drmSubFD, (drmHandle)pMGADRI->agp,
+	     pMGADRI->agpSize, (drmAddressPtr)&pMGADRI->AGP) < -1) {
+     DRICloseScreen(pScreen);
+     ErrorF("drmMap failed on AGP aperture\n");
+     return FALSE;
+  }
+   
+  pMGADRI->microcodeSize = mgaInstallMicrocode(pScreen);
+  if(pMGADRI->microcodeSize = 0) {
+     ErrorF("microcodeSize is zero\n");
+     DRICloseScreen(pScreen);
+     return FALSE;
+  }
+
   pMGADRI->agpMode = drmAgpGetMode(pMGA->drmSubFD);
   /* Default to 1X agp mode */
   pMGADRI->agpMode &= ~0x00000002;

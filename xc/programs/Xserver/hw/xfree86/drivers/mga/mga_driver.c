@@ -1959,7 +1959,7 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
 	}
 	xf86LoaderReqSymLists(shadowSymbols, NULL);
     }
-
+   
     pMga->CurrentLayout.bitsPerPixel = pScrn->bitsPerPixel;
     pMga->CurrentLayout.depth = pScrn->depth;
     pMga->CurrentLayout.displayWidth = pScrn->displayWidth;
@@ -2325,9 +2325,10 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
       * is called.   cfbScreenInit will eventually call into the drivers
       * InitGLXVisuals call back.
       */
-     pMga->directRenderingEnabled = MGADRIScreenInit(pScreen);
-     /* Force the initialization of the context */
-     MGALostContext(pScreen);
+
+   pMga->directRenderingEnabled = MGADRIScreenInit(pScreen);
+   /* Force the initialization of the context */
+   MGALostContext(pScreen);
 #endif
      
    
@@ -2458,6 +2459,10 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 #endif
    
 #ifdef XF86DRI
+    /* Initialize the Warp engine */
+   if (pMga->directRenderingEnabled) {
+    pMga->directRenderingEnabled = mgaConfigureWarp(pScrn);
+   }
    if (pMga->directRenderingEnabled) {
       /* Now that mi, cfb, drm and others have done their thing, 
        * complete the DRI setup.
