@@ -182,6 +182,8 @@ static void dmxGetScreenAttribs(DMXScreenInfo *dmxScreen)
                             attribs.width, attribs.height);
     }
 
+    dmxScreen->x      = 0;
+    dmxScreen->y      = 0;
     dmxScreen->width  = attribs.width;
     dmxScreen->height = attribs.height;
     dmxScreen->depth  = attribs.depth; /* FIXME: verify that this works
