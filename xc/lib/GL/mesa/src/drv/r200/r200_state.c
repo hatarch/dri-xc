@@ -742,8 +742,9 @@ static void r200UpdateSpecular( GLcontext *ctx )
 	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] |= R200_LIGHTING_ENABLE;
       } else {
 	 rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_0] |= 
-	    ((R200_VTX_FP_RGBA << R200_VTX_COLOR_0_SHIFT));	
-	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] |= R200_LIGHTING_ENABLE;
+	    ((R200_VTX_FP_RGBA << R200_VTX_COLOR_1_SHIFT));	
+	 rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_COMPSEL] |= R200_OUTPUT_COLOR_1;
+/* 	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] |= R200_LIGHTING_ENABLE; */
       }
    }
    else if (ctx->Light.Enabled) {

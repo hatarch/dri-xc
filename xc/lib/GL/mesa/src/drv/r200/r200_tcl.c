@@ -60,7 +60,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define HAVE_TRI_STRIPS  1
 #define HAVE_TRI_STRIP_1 0
 #define HAVE_TRI_FANS    1
-#define HAVE_QUADS       1
+#define HAVE_QUADS       0	/* hw quad verts in wrong order??? */
 #define HAVE_QUAD_STRIPS 1
 #define HAVE_POLYGONS    1
 #define HAVE_ELTS        1
@@ -80,21 +80,22 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
 static GLboolean discreet_prim[0x10] = {
-   0,				/* none */
-   1,				/* points */
-   1,				/* lines */
-   0,				/* line_strip */
-   1,				/* tri_list */
-   0,				/* tri_fan */
-   0,				/* tri_type_2 */
-   1,				/* rect list (unused) */
-   1,				/* 3 vert point */
-   1,				/* 3 vert line */
-   0,				/* point sprite */
-   0,				/* line loop */
-   1,				/* quads */
-   0,				/* quad strip */
-   0,				/* polygon */
+   0,				/* 0 none */
+   1,				/* 1 points */
+   1,				/* 2 lines */
+   0,				/* 3 line_strip */
+   1,				/* 4 tri_list */
+   0,				/* 5 tri_fan */
+   0,				/* 6 tri_strip */
+   0,				/* 7 tri_w_flags */
+   1,				/* 8 rect list (unused) */
+   1,				/* 9 3vert point */
+   1,				/* a 3vert line */
+   0,				/* b point sprite */
+   0,				/* c line loop */
+   1,				/* d quads */
+   0,				/* e quad strip */
+   0,				/* f polygon */
 };
    
 
@@ -279,7 +280,8 @@ static GLboolean r200_run_tcl_render( GLcontext *ctx,
    if (rmesa->TclFallback)
       return GL_TRUE;	/* fallback to software t&l */
 
-   fprintf(stderr, "%s\n", __FUNCTION__);
+   if (R200_DEBUG & DEBUG_PRIMS)
+      fprintf(stderr, "%s\n", __FUNCTION__);
 
    if (VB->Count == 0)
       return GL_FALSE;

@@ -420,7 +420,7 @@ void r200EmitArrays( GLcontext *ctx, GLuint inputs )
    GLuint vfmt0 = 0, vfmt1 = 0;
    GLuint count = VB->Count;
    
-/*    if (R200_DEBUG & DEBUG_VERTS)  */
+   if (R200_DEBUG & DEBUG_VERTS) 
       _tnl_print_vert_flags( __FUNCTION__, inputs );
 
    if (1) {
