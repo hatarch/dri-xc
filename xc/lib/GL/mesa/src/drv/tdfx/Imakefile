@@ -75,6 +75,7 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		tdfx_state.c \
 		tdfx_tex.c \
 		tdfx_texman.c \
+		tdfx_texstate.c \
 		tdfx_tris.c \
 		tdfx_vb.c \
 		tdfx_wrapper.c \
@@ -92,6 +93,7 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		tdfx_state.o \
 		tdfx_tex.o \
 		tdfx_texman.o \
+		tdfx_texstate.o \
 		tdfx_tris.o \
 		tdfx_vb.o \
 		tdfx_wrapper.o \

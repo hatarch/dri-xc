@@ -115,6 +115,8 @@
 
 #define TDFX_UPLOAD_TEXTURE_ENV		0x00080000
 #define TDFX_UPLOAD_TEXTURE_PARAMS	0x00100000
+#define TDFX_UPLOAD_TEXTURE_SOURCE	0x00200000
+#define TDFX_UPLOAD_TEXTURE_PALETTE	0x00400000
 
 
 /* Flags for software fallback cases
@@ -358,7 +360,14 @@ struct tdfxSharedState {
  * when absolutely necessary.
  */
 
-/* for Voodoo3/Banshee */
+/* for grTexSource() */
+struct tdfx_texsource {
+   FxU32 StartAddress;
+   FxU32 EvenOdd;
+   GrTexInfo *Info;
+};
+
+/* for Voodoo3/Banshee's grColorCombine() and grAlphaCombine() */
 struct tdfx_combine {
    GrCombineFunction_t Function;	/* Combine function */
    GrCombineFactor_t Factor;		/* Combine scale factor */
@@ -367,7 +376,46 @@ struct tdfx_combine {
    FxBool Invert;			/* Combine result inversion flag */
 };
 
-/* for Napalm tex combiners */
+/* for Voodoo3's grTexCombine() */
+struct tdfx_texcombine {
+   GrCombineFunction_t FunctionRGB;
+   GrCombineFactor_t FactorRGB;
+   GrCombineFunction_t FunctionAlpha;
+   GrCombineFactor_t FactorAlpha;
+   FxBool InvertRGB;
+   FxBool InvertAlpha;
+};
+
+
+/* for Voodoo5's grColorCombineExt() */
+struct tdfx_combine_color_ext {
+   GrCCUColor_t SourceA;
+   GrCombineMode_t ModeA;
+   GrCCUColor_t SourceB;
+   GrCombineMode_t ModeB;
+   GrCCUColor_t SourceC;
+   FxBool InvertC;
+   GrCCUColor_t SourceD;
+   FxBool InvertD;
+   FxU32 Shift;
+   FxBool Invert;
+};
+
+/* for Voodoo5's grAlphaCombineExt() */
+struct tdfx_combine_alpha_ext {
+   GrACUColor_t SourceA;
+   GrCombineMode_t ModeA;
+   GrACUColor_t SourceB;
+   GrCombineMode_t ModeB;
+   GrACUColor_t SourceC;
+   FxBool InvertC;
+   GrACUColor_t SourceD;
+   FxBool InvertD;
+   FxU32 Shift;
+   FxBool Invert;
+};
+
+/* for Voodoo5's grTexColorCombineExt() */
 struct tdfx_color_texenv {
    GrTCCUColor_t SourceA;
    GrCombineMode_t ModeA;
@@ -381,6 +429,7 @@ struct tdfx_color_texenv {
    FxBool Invert;
 };
 
+/* for Voodoo5's grTexAlphaCombineExt() */
 struct tdfx_alpha_texenv {
    GrTACUColor_t SourceA;
    GrCombineMode_t ModeA;
@@ -399,7 +448,7 @@ struct tdfx_texenv {
    GLenum EnvMode;
    struct tdfx_alpha_texenv Alpha;
    struct tdfx_color_texenv Color;
-   GrColor_t EnvColor[4];
+   GrColor_t EnvColor;
    GrTextureFilterMode_t minFilt;
    GrTextureFilterMode_t magFilt;
    FxBool LODblend;
@@ -407,6 +456,12 @@ struct tdfx_texenv {
    GrTextureClampMode_t tClamp;
    GrMipMapMode_t mmMode;
    GLfloat LodBias;
+};
+
+/* for grTexDownloadTable() */
+struct tdfx_texpalette {
+   GrTexTable_t Type;
+   void *Data;
 };
 
 struct tdfx_color {
@@ -506,9 +561,15 @@ struct tdfx_context {
 
    /* Mirror of hardware state, Glide parameters
     */
-   struct tdfx_combine	ColorCombine;
-   struct tdfx_combine	AlphaCombine;
-   struct tdfx_texenv	TexEnv[TDFX_NUM_TMU];
+   struct tdfx_combine		ColorCombine;			/* Voodoo3 */
+   struct tdfx_combine		AlphaCombine;			/* Voodoo3 */
+   struct tdfx_combine_color_ext	ColorCombineExt;	/* Voodoo5 */
+   struct tdfx_combine_alpha_ext	AlphaCombineExt;	/* Voodoo5 */
+
+   struct tdfx_texsource	TexSource[2];
+   struct tdfx_texpalette	TexPalette[2];
+   struct tdfx_texcombine	TexCombine[TDFX_NUM_TMU];	/* Voodoo3 */
+   struct tdfx_texenv		TexEnv[TDFX_NUM_TMU];		/* Voodoo5 */
 
    GrBuffer_t		DrawBuffer;	/* Current draw buffer */
    GrBuffer_t		ReadBuffer;	/* Current read buffer */

@@ -359,29 +359,87 @@ static void uploadTextureEnv( tdfxContextPtr fxMesa )
       /* disable texture */
 
    }
-   else {
+   else if (TDFX_IS_VOODOO5(fxMesa)) {
       int unit;
       for (unit = 0; unit < 1; unit++) { /* XXX FIX */
          struct gl_texture_object *tObj = ctx->Texture.Unit[unit].CurrentD[2];
          tdfxTexInfo *ti = TDFX_TEXTURE_DATA(tObj);
-         const int tmu = TDFX_TMU0;
 
          assert(ti->isInTM);
          assert(ti->validated);
-         FX_grTexSource_NoLock(tmu, ti->tm[tmu]->startAddr,
-                               GR_MIPMAPLEVELMASK_BOTH, &(ti->info));
 
-         FX_grTexCombine_NoLock(GR_TMU0,
-                                GR_COMBINE_FUNCTION_LOCAL,
-                                GR_COMBINE_FACTOR_NONE,
-                                GR_COMBINE_FUNCTION_LOCAL,
-                                GR_COMBINE_FACTOR_NONE, FXFALSE, FXFALSE);
+         (*grTexColorCombineExtProc)(TDFX_TMU0 + unit,
+                                     fxMesa->TexEnv[unit].Color.SourceA,
+                                     fxMesa->TexEnv[unit].Color.ModeA,
+                                     fxMesa->TexEnv[unit].Color.SourceB,
+                                     fxMesa->TexEnv[unit].Color.ModeB,
+                                     fxMesa->TexEnv[unit].Color.SourceC,
+                                     fxMesa->TexEnv[unit].Color.InvertC,
+                                     fxMesa->TexEnv[unit].Color.SourceD,
+                                     fxMesa->TexEnv[unit].Color.InvertD,
+                                     0, fxMesa->TexEnv[unit].Color.Invert);
+         (*grTexAlphaCombineExtProc)(TDFX_TMU0 + unit,
+                                     fxMesa->TexEnv[unit].Alpha.SourceA,
+                                     fxMesa->TexEnv[unit].Alpha.ModeA,
+                                     fxMesa->TexEnv[unit].Alpha.SourceB,
+                                     fxMesa->TexEnv[unit].Alpha.ModeB,
+                                     fxMesa->TexEnv[unit].Alpha.SourceC,
+                                     fxMesa->TexEnv[unit].Alpha.InvertC,
+                                     fxMesa->TexEnv[unit].Alpha.SourceD,
+                                     fxMesa->TexEnv[unit].Alpha.InvertD,
+                                     0, fxMesa->TexEnv[unit].Alpha.Invert);
+      }
 
-         if (grConstantColorValueExtProc)
-            (*grConstantColorValueExtProc)(unit, fxMesa->TexEnv[unit].EnvColor);
+      (*grConstantColorValueExtProc)(unit, fxMesa->TexEnv[unit].EnvColor);
+   }
+   else {
+      /* Voodoo3 */
+      int unit;
+      for (unit = 0; unit < TDFX_NUM_TMU; unit++) {
+         struct gl_texture_object *tObj = ctx->Texture.Unit[unit].CurrentD[2];
+         tdfxTexInfo *ti = TDFX_TEXTURE_DATA(tObj);
+         struct tdfx_texcombine *comb = &fxMesa->TexCombine[unit];
+
+         assert(ti->isInTM);
+         assert(ti->validated);
+
+         FX_grTexCombine_NoLock(TDFX_TMU0 + unit,
+                                comb->FunctionRGB,
+                                comb->FactorRGB,
+                                comb->FunctionAlpha,
+                                comb->FactorAlpha,
+                                comb->InvertRGB,
+                                comb->InvertAlpha);
       }
    }
+}
 
+
+static void uploadTextureParams( tdfxContextPtr fxMesa )
+{
+   int unit;
+   for (unit = 0; unit < TDFX_NUM_TMU; unit++) {
+      const struct tdfx_texenv *env = &fxMesa->TexEnv[unit];
+      FX_grTexClampMode_NoLock(GR_TMU0 + unit, env->sClamp, env->tClamp);
+      FX_grTexFilterMode_NoLock(GR_TMU0 + unit, env->minFilt, env->magFilt);
+      FX_grTexMipMapMode_NoLock(GR_TMU0 + unit, env->mmMode, env->LODblend);
+      FX_grTexLodBiasValue_NoLock(GR_TMU0 + unit, env->LodBias);
+   }
+}
+
+
+static void uploadTextureSource( tdfxContextPtr fxMesa )
+{
+   int unit;
+   for (unit = 0; unit < TDFX_NUM_TMU; unit++) {
+      const struct tdfx_texsource *src = &fxMesa->TexSource[unit];
+      if (src->Info) {
+         FX_grTexSource_NoLock(GR_TMU0 + unit,
+                               src->StartAddress,
+                               src->EvenOdd,
+                               src->Info);
+      }
+   }
 }
 
 
@@ -391,19 +449,49 @@ void tdfxEmitHwStateLocked( tdfxContextPtr fxMesa )
       return;
 
    if ( fxMesa->dirty & TDFX_UPLOAD_COLOR_COMBINE ) {
-      grColorCombine( fxMesa->ColorCombine.Function,
-		      fxMesa->ColorCombine.Factor,
-		      fxMesa->ColorCombine.Local,
-		      fxMesa->ColorCombine.Other,
-		      fxMesa->ColorCombine.Invert );
+      if (TDFX_IS_VOODOO5(fxMesa)) {
+         (*grColorCombineExtProc)(fxMesa->ColorCombineExt.SourceA,
+                                  fxMesa->ColorCombineExt.ModeA,
+                                  fxMesa->ColorCombineExt.SourceB,
+                                  fxMesa->ColorCombineExt.ModeB,
+                                  fxMesa->ColorCombineExt.SourceC,
+                                  fxMesa->ColorCombineExt.InvertC,
+                                  fxMesa->ColorCombineExt.SourceD,
+                                  fxMesa->ColorCombineExt.InvertD,
+                                  fxMesa->ColorCombineExt.Shift,
+                                  fxMesa->ColorCombineExt.Invert);
+      }
+      else {
+         /* Voodoo 3 */
+         grColorCombine( fxMesa->ColorCombine.Function,
+                         fxMesa->ColorCombine.Factor,
+                         fxMesa->ColorCombine.Local,
+                         fxMesa->ColorCombine.Other,
+                         fxMesa->ColorCombine.Invert );
+      }
       fxMesa->dirty &= ~TDFX_UPLOAD_COLOR_COMBINE;
    }
    if ( fxMesa->dirty & TDFX_UPLOAD_ALPHA_COMBINE ) {
-      grAlphaCombine( fxMesa->AlphaCombine.Function,
-		      fxMesa->AlphaCombine.Factor,
-		      fxMesa->AlphaCombine.Local,
-		      fxMesa->AlphaCombine.Other,
-		      fxMesa->AlphaCombine.Invert );
+      if (TDFX_IS_VOODOO5(fxMesa)) {
+         (*grAlphaCombineExtProc)(fxMesa->AlphaCombineExt.SourceA,
+                                  fxMesa->AlphaCombineExt.ModeA,
+                                  fxMesa->AlphaCombineExt.SourceB,
+                                  fxMesa->AlphaCombineExt.ModeB,
+                                  fxMesa->AlphaCombineExt.SourceC,
+                                  fxMesa->AlphaCombineExt.InvertC,
+                                  fxMesa->AlphaCombineExt.SourceD,
+                                  fxMesa->AlphaCombineExt.InvertD,
+                                  fxMesa->AlphaCombineExt.Shift,
+                                  fxMesa->AlphaCombineExt.Invert);
+      }
+      else {
+         /* Voodoo 3 */
+         grAlphaCombine( fxMesa->AlphaCombine.Function,
+                         fxMesa->AlphaCombine.Factor,
+                         fxMesa->AlphaCombine.Local,
+                         fxMesa->AlphaCombine.Other,
+                         fxMesa->AlphaCombine.Invert );
+      }
       fxMesa->dirty &= ~TDFX_UPLOAD_ALPHA_COMBINE;
    }
 
@@ -499,16 +587,25 @@ void tdfxEmitHwStateLocked( tdfxContextPtr fxMesa )
    }
 
    if ( fxMesa->dirty & TDFX_UPLOAD_TEXTURE_PARAMS ) {
-      GLcontext *ctx = fxMesa->glCtx;
-      int unit;
-      for (unit = 0; unit < ctx->Const.MaxTextureUnits; unit++) {
-         const struct tdfx_texenv *env = &fxMesa->TexEnv[unit];
-         FX_grTexClampMode_NoLock(GR_TMU0 + unit, env->sClamp, env->tClamp);
-         FX_grTexFilterMode_NoLock(GR_TMU0 + unit, env->minFilt, env->magFilt);
-         FX_grTexMipMapMode_NoLock(GR_TMU0 + unit, env->mmMode, FXFALSE);
-         FX_grTexLodBiasValue_NoLock(GR_TMU0 + unit, env->LodBias);
-      }
+      uploadTextureParams(fxMesa);
       fxMesa->dirty &= ~TDFX_UPLOAD_TEXTURE_PARAMS;
+   }
+
+   if ( fxMesa->dirty & TDFX_UPLOAD_TEXTURE_SOURCE ) {
+      uploadTextureSource(fxMesa);
+      fxMesa->dirty &= ~TDFX_UPLOAD_TEXTURE_SOURCE;
+   }
+
+   if ( fxMesa->dirty & TDFX_UPLOAD_TEXTURE_PALETTE ) {
+      int u;
+      for (u = 0; u < TDFX_NUM_TMU; u++) {
+         if (fxMesa->TexPalette[u].Data) {
+            FX_grTexDownloadTable_NoLock(TDFX_TMU0 + u,
+                                         fxMesa->TexPalette[u].Type,
+                                         fxMesa->TexPalette[u].Data);
+         }
+      }
+      fxMesa->dirty &= ~TDFX_UPLOAD_TEXTURE_PALETTE;
    }
 }
 

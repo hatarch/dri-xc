@@ -1,0 +1,9 @@
+#ifndef __TDFX_TEXSTATE_H__
+#define __TDFX_TEXSTATE_H__
+
+
+extern void tdfxUpdateTextureState( GLcontext *ctx );
+
+
+#endif
+
