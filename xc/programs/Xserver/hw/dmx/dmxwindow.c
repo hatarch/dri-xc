@@ -132,6 +132,7 @@ Bool dmxCreateWindow(WindowPtr pWindow)
 				     visual,
 				     mask,
 				     &attribs);
+    pWinPriv->offscreen = TRUE;
     dmxSync(dmxScreen, False);
 
     DMX_WRAP(CreateWindow, dmxCreateWindow, dmxScreen, pScreen);
@@ -189,6 +190,10 @@ Bool dmxPositionWindow(WindowPtr pWindow, int x, int y)
 
     XConfigureWindow(dmxScreen->display, pWinPriv->window, m, &c);
     dmxSync(dmxScreen, False);
+
+    /* Determine if the window is completely off the visible portion of
+       the screen */
+    pWinPriv->offscreen = DMX_WINDOW_OFFSCREEN(pWindow);
 
     DMX_WRAP(PositionWindow, dmxPositionWindow, dmxScreen, pScreen);
 
@@ -323,6 +328,10 @@ Bool dmxRealizeWindow(WindowPtr pWindow)
     XMapWindow(dmxScreen->display, pWinPriv->window);
     dmxSync(dmxScreen, False);
 
+    /* Determine if the window is completely off the visible portion of
+       the screen */
+    pWinPriv->offscreen = DMX_WINDOW_OFFSCREEN(pWindow);
+
     DMX_WRAP(RealizeWindow, dmxRealizeWindow, dmxScreen, pScreen);
 
     return ret;
@@ -344,6 +353,10 @@ Bool dmxUnrealizeWindow(WindowPtr pWindow)
     /* Unrealize window on back-end server */
     XUnmapWindow(dmxScreen->display, pWinPriv->window);
     dmxSync(dmxScreen, False);
+
+    /* When unrealized, the window is always considered off of the
+       visible portion of the screen */
+    pWinPriv->offscreen = TRUE;
 
     DMX_WRAP(UnrealizeWindow, dmxUnrealizeWindow, dmxScreen, pScreen);
 
@@ -496,6 +509,10 @@ void dmxCopyWindow(WindowPtr pWindow, DDXPointRec ptOldOrg, RegionPtr prgnSrc)
     XConfigureWindow(dmxScreen->display, pWinPriv->window, m, &c);
     dmxSync(dmxScreen, False);
 
+    /* Determine if the window is completely off the visible portion of
+       the screen */
+    pWinPriv->offscreen = DMX_WINDOW_OFFSCREEN(pWindow);
+
     DMX_WRAP(CopyWindow, dmxCopyWindow, dmxScreen, pScreen);
 }
 
@@ -527,6 +544,10 @@ void dmxResizeWindow(WindowPtr pWindow, int x, int y,
 
     XConfigureWindow(dmxScreen->display, pWinPriv->window, m, &c);
     dmxSync(dmxScreen, False);
+
+    /* Determine if the window is completely off the visible portion of
+       the screen */
+    pWinPriv->offscreen = DMX_WINDOW_OFFSCREEN(pWindow);
 
     DMX_WRAP(ResizeWindow, dmxResizeWindow, dmxScreen, pScreen);
 }

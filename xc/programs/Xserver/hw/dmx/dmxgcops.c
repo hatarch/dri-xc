@@ -56,6 +56,12 @@ do {									\
     }									\
 } while (0)
 
+#define DMX_GCOPS_OFFSCREEN(_pDraw)					\
+    (dmxOffScreenOpt &&							\
+     (_pDraw)->type == DRAWABLE_WINDOW &&				\
+     DMX_GET_WINDOW_PRIV((WindowPtr)(_pDraw))->offscreen)
+
+
 void dmxFillSpans(DrawablePtr pDrawable, GCPtr pGC,
 		  int nInit, DDXPointPtr pptInit, int *pwidthInit,
 		  int fSorted)
@@ -77,6 +83,8 @@ void dmxPutImage(DrawablePtr pDrawable, GCPtr pGC,
     DMXScreenInfo *dmxScreen = &dmxScreens[pDrawable->pScreen->myNum];
     dmxGCPrivPtr   pGCPriv = DMX_GET_GC_PRIV(pGC);
     XImage        *img;
+
+    if (DMX_GCOPS_OFFSCREEN(pDrawable)) return;
 
     img = XCreateImage(dmxScreen->display,
 		       dmxScreen->visuals[dmxScreen->defVisualIndex].visual,
@@ -155,6 +163,9 @@ RegionPtr dmxCopyArea(DrawablePtr pSrc, DrawablePtr pDst, GCPtr pGC,
     dmxGCPrivPtr   pGCPriv = DMX_GET_GC_PRIV(pGC);
     Drawable       srcDraw, dstDraw;
 
+    if (DMX_GCOPS_OFFSCREEN(pSrc) && DMX_GCOPS_OFFSCREEN(pDst))
+	return NullRegion;
+
     DMX_GCOPS_SET_DRAWABLE(pSrc, srcDraw);
     DMX_GCOPS_SET_DRAWABLE(pDst, dstDraw);
 
@@ -173,6 +184,9 @@ RegionPtr dmxCopyPlane(DrawablePtr pSrc, DrawablePtr pDst, GCPtr pGC,
     dmxGCPrivPtr   pGCPriv = DMX_GET_GC_PRIV(pGC);
     Drawable       srcDraw, dstDraw;
 
+    if (DMX_GCOPS_OFFSCREEN(pSrc) && DMX_GCOPS_OFFSCREEN(pDst))
+	return NullRegion;
+
     DMX_GCOPS_SET_DRAWABLE(pSrc, srcDraw);
     DMX_GCOPS_SET_DRAWABLE(pDst, dstDraw);
 
@@ -190,6 +204,8 @@ void dmxPolyPoint(DrawablePtr pDrawable, GCPtr pGC,
     dmxGCPrivPtr   pGCPriv = DMX_GET_GC_PRIV(pGC);
     Drawable       draw;
 
+    if (DMX_GCOPS_OFFSCREEN(pDrawable)) return;
+
     DMX_GCOPS_SET_DRAWABLE(pDrawable, draw);
 
     XDrawPoints(dmxScreen->display, draw, pGCPriv->gc,
@@ -203,6 +219,8 @@ void dmxPolylines(DrawablePtr pDrawable, GCPtr pGC,
     DMXScreenInfo *dmxScreen = &dmxScreens[pDrawable->pScreen->myNum];
     dmxGCPrivPtr   pGCPriv = DMX_GET_GC_PRIV(pGC);
     Drawable       draw;
+
+    if (DMX_GCOPS_OFFSCREEN(pDrawable)) return;
 
     DMX_GCOPS_SET_DRAWABLE(pDrawable, draw);
 
@@ -218,6 +236,8 @@ void dmxPolySegment(DrawablePtr pDrawable, GCPtr pGC,
     dmxGCPrivPtr   pGCPriv = DMX_GET_GC_PRIV(pGC);
     Drawable       draw;
 
+    if (DMX_GCOPS_OFFSCREEN(pDrawable)) return;
+
     DMX_GCOPS_SET_DRAWABLE(pDrawable, draw);
 
     XDrawSegments(dmxScreen->display, draw, pGCPriv->gc,
@@ -231,6 +251,8 @@ void dmxPolyRectangle(DrawablePtr pDrawable, GCPtr pGC,
     DMXScreenInfo *dmxScreen = &dmxScreens[pDrawable->pScreen->myNum];
     dmxGCPrivPtr   pGCPriv = DMX_GET_GC_PRIV(pGC);
     Drawable       draw;
+
+    if (DMX_GCOPS_OFFSCREEN(pDrawable)) return;
 
     DMX_GCOPS_SET_DRAWABLE(pDrawable, draw);
 
@@ -247,6 +269,8 @@ void dmxPolyArc(DrawablePtr pDrawable, GCPtr pGC,
     dmxGCPrivPtr   pGCPriv = DMX_GET_GC_PRIV(pGC);
     Drawable       draw;
 
+    if (DMX_GCOPS_OFFSCREEN(pDrawable)) return;
+
     DMX_GCOPS_SET_DRAWABLE(pDrawable, draw);
 
     XDrawArcs(dmxScreen->display, draw, pGCPriv->gc,
@@ -260,6 +284,8 @@ void dmxFillPolygon(DrawablePtr pDrawable, GCPtr pGC,
     DMXScreenInfo *dmxScreen = &dmxScreens[pDrawable->pScreen->myNum];
     dmxGCPrivPtr   pGCPriv = DMX_GET_GC_PRIV(pGC);
     Drawable       draw;
+
+    if (DMX_GCOPS_OFFSCREEN(pDrawable)) return;
 
     DMX_GCOPS_SET_DRAWABLE(pDrawable, draw);
 
@@ -275,6 +301,8 @@ void dmxPolyFillRect(DrawablePtr pDrawable, GCPtr pGC,
     dmxGCPrivPtr   pGCPriv = DMX_GET_GC_PRIV(pGC);
     Drawable       draw;
 
+    if (DMX_GCOPS_OFFSCREEN(pDrawable)) return;
+
     DMX_GCOPS_SET_DRAWABLE(pDrawable, draw);
 
     XFillRectangles(dmxScreen->display, draw, pGCPriv->gc,
@@ -288,6 +316,8 @@ void dmxPolyFillArc(DrawablePtr pDrawable, GCPtr pGC,
     DMXScreenInfo *dmxScreen = &dmxScreens[pDrawable->pScreen->myNum];
     dmxGCPrivPtr   pGCPriv = DMX_GET_GC_PRIV(pGC);
     Drawable       draw;
+
+    if (DMX_GCOPS_OFFSCREEN(pDrawable)) return;
 
     DMX_GCOPS_SET_DRAWABLE(pDrawable, draw);
 
@@ -306,8 +336,6 @@ int dmxPolyText8(DrawablePtr pDrawable, GCPtr pGC,
     CharInfoPtr    charinfo[255];
     Drawable       draw;
 
-    DMX_GCOPS_SET_DRAWABLE(pDrawable, draw);
-
     GetGlyphs(pGC->font, (unsigned long)count, (unsigned char *)chars,
 	      Linear8Bit, &n, charinfo);
 
@@ -315,7 +343,9 @@ int dmxPolyText8(DrawablePtr pDrawable, GCPtr pGC,
     w = 0;
     for (i = 0; i < n; i++) w += charinfo[i]->metrics.characterWidth;
 
-    if (n != 0) {
+    if (n != 0 && !DMX_GCOPS_OFFSCREEN(pDrawable)) {
+	DMX_GCOPS_SET_DRAWABLE(pDrawable, draw);
+
 	XDrawString(dmxScreen->display, draw, pGCPriv->gc,
 		    x, y, chars, count);
 	dmxSync(dmxScreen, False);
@@ -334,8 +364,6 @@ int dmxPolyText16(DrawablePtr pDrawable, GCPtr pGC,
     CharInfoPtr    charinfo[255];
     Drawable       draw;
 
-    DMX_GCOPS_SET_DRAWABLE(pDrawable, draw);
-
     GetGlyphs(pGC->font, (unsigned long)count, (unsigned char *)chars,
 	      (FONTLASTROW(pGC->font) == 0) ? Linear16Bit : TwoD16Bit,
 	      &n, charinfo);
@@ -344,7 +372,9 @@ int dmxPolyText16(DrawablePtr pDrawable, GCPtr pGC,
     w = 0;
     for (i = 0; i < n; i++) w += charinfo[i]->metrics.characterWidth;
 
-    if (n != 0) {
+    if (n != 0 && !DMX_GCOPS_OFFSCREEN(pDrawable)) {
+	DMX_GCOPS_SET_DRAWABLE(pDrawable, draw);
+
 	XDrawString16(dmxScreen->display, draw, pGCPriv->gc,
 		      x, y, (XChar2b *)chars, count);
 	dmxSync(dmxScreen, False);
@@ -360,6 +390,8 @@ void dmxImageText8(DrawablePtr pDrawable, GCPtr pGC,
     dmxGCPrivPtr   pGCPriv = DMX_GET_GC_PRIV(pGC);
     Drawable       draw;
 
+    if (DMX_GCOPS_OFFSCREEN(pDrawable)) return;
+
     DMX_GCOPS_SET_DRAWABLE(pDrawable, draw);
 
     XDrawImageString(dmxScreen->display, draw, pGCPriv->gc,
@@ -373,6 +405,8 @@ void dmxImageText16(DrawablePtr pDrawable, GCPtr pGC,
     DMXScreenInfo *dmxScreen = &dmxScreens[pDrawable->pScreen->myNum];
     dmxGCPrivPtr   pGCPriv = DMX_GET_GC_PRIV(pGC);
     Drawable       draw;
+
+    if (DMX_GCOPS_OFFSCREEN(pDrawable)) return;
 
     DMX_GCOPS_SET_DRAWABLE(pDrawable, draw);
 
@@ -412,8 +446,6 @@ void dmxGetImage(DrawablePtr pDrawable, int sx, int sy, int w, int h,
     XImage        *img;
     Drawable       draw;
 
-    DMX_GCOPS_SET_DRAWABLE(pDrawable, draw);
-
     /* Cannot get image from unviewable window */
     if (pDrawable->type == DRAWABLE_WINDOW) {
 	WindowPtr pWindow = (WindowPtr)pDrawable;
@@ -426,8 +458,14 @@ void dmxGetImage(DrawablePtr pDrawable, int sx, int sy, int w, int h,
 	    if (!pWindow->viewable) {
 		return;
 	    }
-	    DMX_GCOPS_SET_DRAWABLE(&pWindow->drawable, draw);
 	}
+	DMX_GCOPS_SET_DRAWABLE(&pWindow->drawable, draw);
+	if (DMX_GCOPS_OFFSCREEN(&pWindow->drawable))
+	    return;
+    } else {
+	DMX_GCOPS_SET_DRAWABLE(pDrawable, draw);
+	if (DMX_GCOPS_OFFSCREEN(pDrawable))
+	    return;
     }
 
     img = XGetImage(dmxScreen->display, draw,

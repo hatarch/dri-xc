@@ -173,6 +173,7 @@ extern DMXScreenInfo   *dmxScreens;
 extern int              dmxShadowFB;
 extern XErrorEvent      dmxLastErrorEvent;
 extern Bool             dmxErrorOccurred;
+extern Bool             dmxOffScreenOpt;
 
 #define DMX_WRAP(_entry, _newfunc, _saved, _actual)			\
 do {									\

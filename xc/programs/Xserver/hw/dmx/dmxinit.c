@@ -67,6 +67,8 @@ Bool            dmxErrorOccurred = FALSE;
 
 char           *dmxFontPath = NULL;
 
+Bool            dmxOffScreenOpt = TRUE;
+
 /* dmxErrorHandler catches errors that occur when calling one of the
  * back-end servers. */
 static int dmxErrorHandler(Display *dpy, XErrorEvent *ev)
@@ -501,6 +503,9 @@ int ddxProcessArgument(int argc, char *argv[], int i)
     } else if (!strcmp(argv[i], "-syncbatch")) {
         if (++i < argc) dmxSyncActivate(argv[i]);
         return 3;
+    } else if (!strcmp(argv[i], "-nooffscreenopt")) {
+	dmxOffScreenOpt = FALSE;
+        return 1;
     }
     return 0;
 }
@@ -517,6 +522,7 @@ void ddxUseMsg(void)
     ErrorF("-fontpath            Sets the default font path\n");
     ErrorF("-stat inter scrns    Print out performance statistics\n");
     ErrorF("-syncbatch inter     Set interval for XSync batching\n");
+    ErrorF("-nooffscreenopt      Disable offscreen optimization\n");
     ErrorF("\n");
     ErrorF("    If the -inputfrom string matches a -display string, then\n"
            "    input is taken from that backend display.\n\n");

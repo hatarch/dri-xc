@@ -39,6 +39,7 @@
 
 typedef struct _dmxWinPriv {
     Window   window;
+    Bool     offscreen;
 } dmxWinPrivRec, *dmxWinPrivPtr;
 
 
@@ -72,7 +73,7 @@ extern int dmxWinPrivateIndex;
 
 
 #define DMX_GET_WINDOW_PRIV(_pWin)					\
-    (dmxWinPrivPtr)(_pWin)->devPrivates[dmxWinPrivateIndex].ptr
+    ((dmxWinPrivPtr)(_pWin)->devPrivates[dmxWinPrivateIndex].ptr)
 
 #define DMX_WINDOW_FUNC_PROLOGUE(_pGC)					\
 do {									\
@@ -89,5 +90,11 @@ do {									\
     if (pGCPriv->ops)							\
 	DMX_WRAP(ops, &dmxGCOps, pGCPriv, (_pGC));			\
 } while (0)
+
+#define DMX_WINDOW_OFFSCREEN(_pWin)					\
+    ((_pWin)->drawable.x > (_pWin)->drawable.pScreen->width  ||		\
+     (_pWin)->drawable.y > (_pWin)->drawable.pScreen->height ||		\
+     (_pWin)->drawable.x + (_pWin)->drawable.width  < 0      ||		\
+     (_pWin)->drawable.y + (_pWin)->drawable.height < 0)
 
 #endif /* DMXWINDOW_H */
