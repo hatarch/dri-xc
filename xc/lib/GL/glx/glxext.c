@@ -412,8 +412,8 @@ static Bool AllocAndFetchScreenConfigs(Display *dpy, __GLXdisplayPrivate *priv)
 	    ** of the reply.  They are in pairs of property type
 	    ** and property value.
 	    */
-	    config->visualRating = GLX_NONE_EXT;
-	    config->transparentPixel = GL_FALSE;
+	    config->visualRating = GLX_NONE;
+	    config->transparentPixel = GL_NONE;
 
 	    for (k = __GLX_MIN_CONFIG_PROPS; k < nprops; k+=2) {
 		switch(*bp++) {
