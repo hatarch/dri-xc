@@ -434,11 +434,6 @@ static void TAG(render_quad_strip_verts)( GLcontext *ctx,
 	 currentsz = dmasz;
       }
 
-      if (flags & PRIM_PARITY) {
-	    EMIT_VERTS( ctx, start, 1 );
-	    currentsz--;
-      }
-
       dmasz -= (dmasz & 2);
       currentsz -= (currentsz & 2);
 
@@ -867,7 +862,7 @@ static void TAG(render_tri_strip_elts)( GLcontext *ctx,
 	 currentsz = dmasz;
       }
 
-      if (flags & PRIM_PARITY) {
+      if ((flags & PRIM_PARITY) && count - start > 2) {
 	 TAG(emit_elts)( ctx, elts+start, 1 );
       }
 
