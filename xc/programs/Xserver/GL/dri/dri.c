@@ -1560,6 +1560,15 @@ DRIUnlock(ScreenPtr pScreen) {
       DRM_UNLOCK(pDRIPriv->drmFD, pDRIPriv->pSAREA, pDRIPriv->myContext);
 }
 
+void
+DRIUnlockLockQueiscent(ScreenPtr pScreen) {
+    DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
+   
+    DRM_UNLOCK(pDRIPriv->drmFD, pDRIPriv->pSAREA, pDRIPriv->myContext); 
+    DRM_LOCK(pDRIPriv->drmFD, pDRIPriv->pSAREA, pDRIPriv->myContext,
+	     DRM_LOCK_QUIESCENT|DRM_LOCK_FLUSH_ALL);
+}
+
 void *DRIGetSAREAPrivate(ScreenPtr pScreen)
 {
   DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);

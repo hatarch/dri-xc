@@ -229,6 +229,8 @@ CARD32 DRIGetDrawableIndex(
     WindowPtr pWin);
 void DRILock(ScreenPtr pScreen);
 void DRIUnlock(ScreenPtr pScreen);
+void DRIUnlockLockQueiscent(ScreenPtr pScreen);
+
 void *DRIGetSAREAPrivate(ScreenPtr pScreen);
 DRIContextPrivPtr
 DRICreateContextPriv(ScreenPtr pScreen,
