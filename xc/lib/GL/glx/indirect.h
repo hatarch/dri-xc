@@ -455,4 +455,9 @@ void __indirect_glMultiTexCoord4sARB(GLenum target, GLshort s, GLshort t, GLshor
 void __indirect_glMultiTexCoord4svARB(GLenum target, const GLshort *v);
 
 
+void __indirect_glLoadTransposeMatrixfARB(const GLfloat *m);
+void __indirect_glMultTransposeMatrixfARB(const GLfloat *m);
+void __indirect_glLoadTransposeMatrixdARB(const GLdouble *m);
+void __indirect_glMultTransposeMatrixdARB(const GLdouble *m);
+
 #endif /* _INDIRECT_H_ */

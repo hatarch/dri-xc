@@ -49,8 +49,12 @@
 static const char __glXGLClientExtensions[] = 
 			"GL_ARB_imaging "
 			"GL_ARB_multitexture "
+			"GL_ARB_texture_border_clamp "
 			"GL_ARB_texture_cube_map "
 			"GL_ARB_texture_env_add "
+			"GL_ARB_texture_env_combine "
+			"GL_ARB_texture_env_dot3 "
+			"GL_ARB_transpose_matrix "
 			"GL_EXT_abgr "
 			"GL_EXT_blend_color "
 			"GL_EXT_blend_minmax "

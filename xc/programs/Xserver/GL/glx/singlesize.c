@@ -151,6 +151,25 @@ GLint __glGetTexEnvfv_size(GLenum pname)
 	return 1;
       case GL_TEXTURE_ENV_COLOR:
 	return 4;
+      case GL_TEXTURE_LOD_BIAS_EXT:
+	return 1;
+      case GL_COMBINE_RGB_ARB:
+      case GL_COMBINE_ALPHA_ARB:
+      case GL_SOURCE0_RGB_ARB:
+      case GL_SOURCE1_RGB_ARB:
+      case GL_SOURCE2_RGB_ARB:
+      case GL_SOURCE0_ALPHA_ARB:
+      case GL_SOURCE1_ALPHA_ARB:
+      case GL_SOURCE2_ALPHA_ARB:
+      case GL_OPERAND0_RGB_ARB:
+      case GL_OPERAND1_RGB_ARB:
+      case GL_OPERAND2_RGB_ARB:
+      case GL_OPERAND0_ALPHA_ARB:
+      case GL_OPERAND1_ALPHA_ARB:
+      case GL_OPERAND2_ALPHA_ARB:
+      case GL_RGB_SCALE_ARB:
+      case GL_ALPHA_SCALE:
+	return 1;
       default:
 	return -1;
     }
@@ -885,6 +904,8 @@ GLint __glGet_size(GLenum sq)
       case GL_MAX_COLOR_MATRIX_STACK_DEPTH:
       case GL_MAX_CONVOLUTION_WIDTH:
       case GL_MAX_CONVOLUTION_HEIGHT:
+	return 1;
+      case GL_TEXTURE_CUBE_MAP_ARB:
 	return 1;
       default:
 	return -1;

@@ -584,7 +584,7 @@ int __glXTexImage2DReqSize(GLbyte *pc, Bool swap )
 	skipRows = SWAPL( skipRows );
 	alignment = SWAPL( alignment );
     }
-    if (target == GL_PROXY_TEXTURE_2D) {
+    if (target == GL_PROXY_TEXTURE_2D || target == GL_PROXY_TEXTURE_CUBE_MAP_ARB) {
 	return 0;
     } else if (format == GL_STENCIL_INDEX || format == GL_DEPTH_COMPONENT) {
 	return -1;
@@ -950,6 +950,7 @@ int __glXColorTableReqSize(GLbyte *pc, Bool swap )
       case GL_PROXY_COLOR_TABLE:
       case GL_PROXY_POST_CONVOLUTION_COLOR_TABLE:
       case GL_PROXY_POST_COLOR_MATRIX_COLOR_TABLE:
+      case GL_PROXY_TEXTURE_CUBE_MAP_ARB:
           return 0;
     }
 
