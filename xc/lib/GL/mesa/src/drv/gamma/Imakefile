@@ -257,11 +257,8 @@ XCOMM Disabling 3Dnow code for the time being.
       ASMSRCS = $(X86_SRCS) $(MMX_SRCS) $(3DNOW_SRCS)
       ASMOBJS = $(X86_OBJS) $(MMX_OBJS) $(3DNOW_OBJS)
 
-      COMMONSRCS = ../common/mm.c ../common/hwlog.c
-      COMMONOBJS = ../common/mm.o ../common/hwlog.o
-
-	 SRCS = $(LOWSRC) $(DRISRCS) $(DRMSRCS) $(MESASRCS) $(ASMSRCS) $(COMMONSRCS) $(GAMMASRCS) $(HISRC)
-	 OBJS = $(LOWOBJ) $(DRIOBJS) $(DRMOBJS) $(MESAOBJS) $(ASMOBJS) $(COMMONOBJS) $(GAMMAOBJS) $(HIOBJ)
+	 SRCS = $(LOWSRC) $(DRISRCS) $(DRMSRCS) $(MESASRCS) $(ASMSRCS) $(GAMMASRCS) $(HISRC)
+	 OBJS = $(LOWOBJ) $(DRIOBJS) $(DRMOBJS) $(MESAOBJS) $(ASMOBJS) $(GAMMAOBJS) $(HIOBJ)
 
 REQUIREDLIBS += -lm
 #if !GlxBuiltInMga
