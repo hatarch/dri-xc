@@ -1640,8 +1640,8 @@ static void SavageLeaveVT(int scrnIndex, int flags)
         psav->LockHeld = 1;
     }
 #endif
-    SavageEnableMode(pScrn, FALSE);
     SavageWriteMode(pScrn, vgaSavePtr, SavageSavePtr, FALSE);
+    SavageEnableMode(pScrn, FALSE);
     SavageDisableMMIO(pScrn);
 }
 
@@ -3001,8 +3001,8 @@ static Bool SavageModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
     pScrn->vtSema = TRUE;
 
     /* do it! */
-    SavageEnableMode(pScrn, TRUE);
     SavageWriteMode(pScrn, vganew, new, TRUE);
+    SavageEnableMode(pScrn, TRUE);
     SavageAdjustFrame(pScrn->scrnIndex, pScrn->frameX0, pScrn->frameY0, 0);
 
 #ifdef XF86DRI
@@ -3048,8 +3048,8 @@ static Bool SavageCloseScreen(int scrnIndex, ScreenPtr pScreen)
     }
 
     if (pScrn->vtSema) {
-    	SavageEnableMode(pScrn, FALSE);
 	SavageWriteMode(pScrn, vgaSavePtr, SavageSavePtr, FALSE);
+    	SavageEnableMode(pScrn, FALSE);
 	vgaHWLock(hwp);
 	SavageUnmapMem(pScrn, 0);
     }

@@ -223,6 +223,8 @@ SavageInitialize2DEngine(ScrnInfoPtr pScrn)
     unsigned int vgaCRIndex = hwp->IOBase + 4;
     unsigned int vgaCRReg = hwp->IOBase + 5;
 
+return;
+
     gpScrn = pScrn;
 
     VGAOUT16(vgaCRIndex, 0x0140);
@@ -325,6 +327,8 @@ SavageSetGBD( ScrnInfoPtr pScrn )
     unsigned int vgaCRIndex = hwp->IOBase + 4;
     unsigned int vgaCRReg = hwp->IOBase + 5;
     unsigned long GlobalBitmapDescriptor;
+
+return;
 
     GlobalBitmapDescriptor = 1 | 8 | BCI_BD_BW_DISABLE;
     BCI_BD_SET_BPP(GlobalBitmapDescriptor, pScrn->bitsPerPixel);
