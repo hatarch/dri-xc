@@ -245,6 +245,30 @@ r200CreateScreen( __DRIscreenPrivate *sPriv )
 
    screen->driScreen = sPriv;
    screen->sarea_priv_offset = dri_priv->sarea_priv_offset;
+
+   if ( driCompareGLXAPIVersion( 20030813 ) >= 0 ) {
+      PFNGLXSCRENABLEEXTENSIONPROC glx_enable_extension =
+          (PFNGLXSCRENABLEEXTENSIONPROC) glXGetProcAddress( "__glXScrEnableExtension" );
+      void * const psc = sPriv->psc->screenConfigs;
+
+      if ( glx_enable_extension != NULL ) {
+	 if ( screen->irq != 0 ) {
+	    (*glx_enable_extension)( psc, "GLX_SGI_swap_control" );
+	    (*glx_enable_extension)( psc, "GLX_SGI_video_sync" );
+	    (*glx_enable_extension)( psc, "GLX_MESA_swap_control" );
+	    (*glx_enable_extension)( psc, "GLX_MESA_swap_frame_usage" );
+	 }
+
+	 if ( driCompareGLXAPIVersion( 20030818 ) >= 0 ) {
+	    sPriv->psc->allocateMemory = r200AllocateMemoryMESA;
+	    sPriv->psc->freeMemory     = r200FreeMemoryMESA;
+	    sPriv->psc->memoryOffset   = r200GetMemoryOffsetMESA;
+
+	    (*glx_enable_extension)( psc, "GLX_MESA_allocate_memory" );
+	 }
+      }
+   }
+
    return screen;
 }
 
@@ -371,17 +395,19 @@ void *__driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
 }
 
 
-/* This function is called by libGL.so to allow the driver to dynamically
+/**
+ * This function is called by libGL.so to allow the driver to dynamically
  * extend libGL.  We can add new GLX functions and/or new GL functions.
  * Note that _mesa_create_context() will probably add most of the newer
  * OpenGL extension functions into the dispatcher.
+ * 
+ * \todo This interface has been deprecated, so we should probably remove
+ *       this function before the next XFree86 release.
  */
 void
 __driRegisterExtensions( void )
 {
    PFNGLXENABLEEXTENSIONPROC glx_enable_extension;
-   typedef void *(*registerFunc)(const char *funcName, void *funcAddr);
-   registerFunc regFunc;
 
 
    if ( driCompareGLXAPIVersion( 20030317 ) >= 0 ) {
@@ -393,31 +419,6 @@ __driRegisterExtensions( void )
 	 (*glx_enable_extension)( "GLX_SGI_video_sync", GL_FALSE );
 	 (*glx_enable_extension)( "GLX_MESA_swap_control", GL_FALSE );
 	 (*glx_enable_extension)( "GLX_MESA_swap_frame_usage", GL_FALSE );
-
-
-	 /* Get pointers to libGL's __glXRegisterGLXFunction
-	  * and __glXRegisterGLXExtensionString, if they exist.
-	  */
-	 regFunc = (registerFunc) glXGetProcAddress( "__glXRegisterGLXFunction" );
-
-	 if (regFunc) {
-	    /* register our GLX extensions with libGL */
-	    void *p;
-	    p = regFunc("glXAllocateMemoryNV", (void *) r200AllocateMemoryNV);
-	    if (p)
-		;  /* XXX already registered - what to do, wrap? */
-
-	    p = regFunc("glXFreeMemoryNV", (void *) r200FreeMemoryNV);
-	    if (p)
-		;  /* XXX already registered - what to do, wrap? */
-
-	    p = regFunc("glXGetAGPOffsetMESA", (void *) r200GetAGPOffset);
-	    if (p)
-		;  /* XXX already registered - what to do, wrap? */
-
-	    glx_enable_extension( "GLX_NV_vertex_array_range", GL_TRUE );
-	    glx_enable_extension( "GLX_MESA_agp_offset", GL_TRUE );
-	 }
       }
    }
 }
