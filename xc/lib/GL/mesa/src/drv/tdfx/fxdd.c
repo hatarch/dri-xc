@@ -41,7 +41,6 @@
  */
 
 
-#include <dlfcn.h>
 #include "image.h"
 #include "types.h"
 #include "fxdrv.h"
@@ -1251,7 +1250,7 @@ static const GLubyte *
 fxDDGetString(GLcontext * ctx, GLenum name)
 {
     fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
-   
+
     switch (name) {
     case GL_RENDERER:
         {
@@ -1345,19 +1344,12 @@ fxDDInitExtensions(GLcontext * ctx)
 int
 fxDDInitFxMesaContext(fxMesaContext fxMesa)
 {
-    /* Get Glide3vn function pointers */
-    {
-        void *handle;
-        handle = dlopen(NULL, RTLD_NOW | RTLD_GLOBAL);
-        if (!handle)
-            return 0;
-        grStencilFuncPtr = dlsym(handle, "grStencilFunc");
-        grStencilMaskPtr = dlsym(handle, "grStencilMask");
-        grStencilOpPtr = dlsym(handle, "grStencilOp");
-        grBufferClearExtPtr = dlsym(handle, "grBufferClearExt");
-        grColorMaskExtPtr = dlsym(handle, "grColorMaskExt");
-        /* call dlclose()? */
-    }
+    /* Get Glide3/napalm function pointers */
+    grStencilFuncPtr = (grStencilFunc_t) grGetProcAddress("grStencilFuncExt");
+    grStencilMaskPtr = (grStencilMask_t) grGetProcAddress("grStencilMaskExt");
+    grStencilOpPtr = (grStencilOp_t) grGetProcAddress("grStencilOpExt");
+    grBufferClearExtPtr = (grBufferClearExt_t) grGetProcAddress("grBufferClearExt");
+    grColorMaskExtPtr = (grColorMaskExt_t) grGetProcAddress("grColorMaskExt");
 
     FX_setupGrVertexLayout(fxMesa);
 
