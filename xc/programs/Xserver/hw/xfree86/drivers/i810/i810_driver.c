@@ -192,14 +192,12 @@ const char *I810vbeSymbols[] = {
    "VBEInit",
    "vbeDoEDID",
    "vbeFree",
-#ifndef XF_42_COMPAT
    "VBEFindSupportedDepths",
    "VBEGetModePool",
    "VBESetModeNames",
    "VBESetModeParameters",
    "VBEValidateModes",
    "VBEPrintModes",
-#endif
    NULL
 };
 
@@ -462,10 +460,8 @@ I810Probe(DriverPtr drv, int flags)
    GDevPtr *devSections;
    Bool foundScreen = FALSE;
    pciVideoPtr *VideoInfo;
-#ifndef XF_42_COMPAT
    pciVideoPtr *ppPci;
    PciChipsets *id;
-#endif
 
    /*
     * Find the config file Device sections that match this
@@ -483,10 +479,6 @@ I810Probe(DriverPtr drv, int flags)
    if (!(VideoInfo = xf86GetPciVideoInfo()))
       return FALSE;
 
-#ifndef XF_42_COMPAT
-   /*
-    * This needs post-4.2.0 changes to work correctly.
-    */
    /*
     * Mobile platforms may have both function 0 and 1 active, but they
     * are handled as a single entity.  To make sure that the function 1
@@ -513,7 +505,6 @@ I810Probe(DriverPtr drv, int flags)
 	 }
       }
    }
-#endif
 
    /* Look for Intel i8xx devices. */
    numUsed = xf86MatchPciInstances(I810_NAME, PCI_VENDOR_INTEL,

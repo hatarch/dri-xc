@@ -91,18 +91,6 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 # endif
 #endif
 
-#ifndef XF86Compat42
-#define XF86Compat42		NO
-#endif
-
-#if XF86Compat42
-#define XFree86CompatDefines -DXF_42_COMPAT
-#endif
-
-#ifndef XFree86CompatDefines
-#define XFree86CompatDefines /**/
-#endif
-
 #ifndef BuildDebug
 # define BuildDebug 		YES
 #endif

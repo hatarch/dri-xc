@@ -99,6 +99,8 @@ static const GLubyte *i830DDGetString( GLcontext *ctx, GLenum name )
 	 return 0;
       }
       break;
+   default:
+      return 0;
    }
 }
 

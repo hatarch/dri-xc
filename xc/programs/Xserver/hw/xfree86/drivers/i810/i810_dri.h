@@ -13,11 +13,6 @@
 #define I810_DEST_SETUP_SIZE	10
 #define I810_TEX_SETUP_SIZE	8
 #endif
-#ifndef I810_FRONT
-#define I810_FRONT		0x1
-#define I810_BACK		0x2
-#define I810_DEPTH		0x4
-#endif
 #endif
 
 #define I810_MAX_DRAWABLES 256
