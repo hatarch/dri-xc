@@ -39,26 +39,15 @@
 #define CLR_BIT(m,b)   (m[ (b) / 8 ] &= ~(1U << ((b) % 8)))
 #define IS_SET(m,b)    ((m[ (b) / 8 ] & (1U << ((b) % 8))) != 0)
 #define CONCAT(a,b) a ## b
-#define GLX(n) "GLX_" # n, CONCAT(n,_bit)
+#define GLX(n) "GLX_" # n, 4 + sizeof( # n ) - 1, CONCAT(n,_bit)
 #define VER(a,b)  a, b
 #define Y  1
 #define N  0
 #define EXT_ENABLED(bit,supported) ((bit < 255) && IS_SET( supported, bit ))
 
-struct glx_extension {
-   struct glx_extension * next;
-   struct glx_extension * prev;
-   
-   char * name;
-   GLuint      name_len;
-
-   unsigned char bit;
-   unsigned char version_major;
-   unsigned char version_minor;
-};
-
-static struct {
+static const struct {
    const char * const name;
+   unsigned   name_len;
 
    unsigned char  bit;
 
@@ -75,9 +64,9 @@ static struct {
    unsigned char  direct_only:1;     /** Is the extension for direct
 				      * contexts only?
 				      */
-} default_glx_extensions[] = {
+} known_glx_extensions[] = {
    { GLX(ARB_get_proc_address),        VER(1,4), Y, N, Y, N },
-   { GLX(ARB_multisample),             VER(0,0), Y, N, N, N },
+   { GLX(ARB_multisample),             VER(1,4), Y, N, N, N },
    { GLX(ARB_render_texture),          VER(0,0), N, N, N, N },
    { GLX(ATI_pixel_format_float),      VER(0,0), N, N, N, N },
    { GLX(EXT_import_context),          VER(0,0), Y, Y, N, N },
@@ -116,9 +105,6 @@ static struct {
    { NULL }
 };
 
-/* global list of available extensions */
-static struct glx_extension  ext_list;
-
 /* global bit-fields of available extensions and their characteristics */
 static unsigned char client_support[8];
 static unsigned char client_only[8];
@@ -150,17 +136,17 @@ static void
 set_glx_extension( const char * name, unsigned name_len, GLboolean state,
 		   unsigned char * supported )
 {
-   struct glx_extension * i;
+   unsigned   i;
 
 
-   foreach( i, & ext_list ) {
-      if ( (name_len == i->name_len)
-	   && (strncmp( i->name, name, name_len ) == 0) ) {
+   for ( i = 0 ; known_glx_extensions[i].name != NULL ; i++ ) {
+      if ( (name_len == known_glx_extensions[i].name_len)
+	   && (strncmp( known_glx_extensions[i].name, name, name_len ) == 0) ) {
 	 if ( state ) {
-	    SET_BIT( supported, i->bit );
+	    SET_BIT( supported, known_glx_extensions[i].bit );
 	 }
 	 else {
-	    CLR_BIT( supported, i->bit );
+	    CLR_BIT( supported, known_glx_extensions[i].bit );
 	 }
 
 	 return;
@@ -231,74 +217,6 @@ __glXScrEnableExtension( __GLXscreenConfigs *psc, const char * name )
 
 
 /**
- * Add an extension to the global list of known GLX extensions.
- * 
- * \param name                 Text name of the extension.
- * \param version_major        Major GLX version that requires this extension.
- * \param version_minor        Minor GLX version that requires this extension.
- * \param bit                  Bit number in the global table that is set if
- *                             this extension is enabled.
- * \param client_enabled_flag  Client-side support in libGL present?
- * \param direct_enabled_flag  Direct-rendering support in DRI driver present?
- * \param client_only_flag     Is this extension client-side only?
- * \param direct_only_flag     Is this extension direct-rendering only?
- */
-static void
-add_extension( const char * name, GLuint version_major, GLuint version_minor,
-	       GLuint bit,
-	       GLboolean client_enabled_flag, GLboolean direct_enabled_flag,
-	       GLboolean client_only_flag, GLboolean direct_only_flag )
-{
-   struct glx_extension * ext;
-   unsigned   name_len;
-
-
-   name_len = strlen( name );
-   ext = Xmalloc( sizeof( *ext ) + name_len + 1 );
-   if ( ext != NULL ) {
-      ext->bit = bit;
-      ext->version_major = version_major;
-      ext->version_minor = version_minor;
-
-      if ( client_enabled_flag ) {
-	 SET_BIT( client_support, bit );
-      }
-      else {
-	 CLR_BIT( client_support, bit );
-      }
-
-      if ( direct_enabled_flag ) {
-	 SET_BIT( direct_support, bit );
-      }
-      else {
-	 CLR_BIT( direct_support, bit );
-      }
-
-      if ( client_only_flag ) {
-	 SET_BIT( client_only, bit );
-      }
-      else {
-	 CLR_BIT( client_only, bit );
-      }
-
-      if ( direct_only_flag ) {
-	 SET_BIT( direct_only, bit );
-      }
-      else {
-	 CLR_BIT( direct_only, bit );
-      }
-
-      ext->name = (char *)(ext + 1);
-      (void) memcpy( ext->name, name, name_len );
-      ext->name[ name_len ] = '\0';
-      ext->name_len = name_len;
-      
-      insert_at_tail( & ext_list, ext );
-   }
-}
-
-
-/**
  * Initialize global extension support tables.
  */
 
@@ -317,17 +235,24 @@ __glXExtensionsCtr( void )
       (void) memset( client_only,    0, sizeof( client_only ) );
       (void) memset( direct_only,    0, sizeof( direct_only ) );
 
-      make_empty_list( & ext_list );
+      for ( i = 0 ; known_glx_extensions[i].name != NULL ; i++ ) {
+	 const unsigned  bit = known_glx_extensions[i].bit;
 
-      for ( i = 0 ; default_glx_extensions[i].name != NULL ; i++ ) {
-	 add_extension(	default_glx_extensions[i].name,
-			default_glx_extensions[i].version_major,
-			default_glx_extensions[i].version_minor,
-			default_glx_extensions[i].bit,
-			default_glx_extensions[i].client_support,
-			default_glx_extensions[i].direct_support,
-			default_glx_extensions[i].client_only,
-			default_glx_extensions[i].direct_only );
+	 if ( known_glx_extensions[i].client_support ) {
+	    SET_BIT( client_support, bit );
+	 }
+
+	 if ( known_glx_extensions[i].direct_support ) {
+	    SET_BIT( direct_support, bit );
+	 }
+
+	 if ( known_glx_extensions[i].client_only ) {
+	    SET_BIT( client_only, bit );
+	 }
+
+	 if ( known_glx_extensions[i].direct_only ) {
+	    SET_BIT( direct_only, bit );
+	 }
       }
    }
 }
@@ -380,16 +305,16 @@ __glXExtensionBitIsEnabled( __GLXscreenConfigs *psc, unsigned bit )
 static char *
 __glXGetStringFromTable( const unsigned char * supported )
 {
-   struct glx_extension * i;
+   unsigned   i;
    unsigned   ext_str_len;
    char * ext_str;
    char * point;
 
 
    ext_str_len = 0;
-   foreach( i, & ext_list ) {
-      if ( EXT_ENABLED( i->bit, supported ) ) {
-	 ext_str_len += i->name_len + 1;
+   for ( i = 0 ; known_glx_extensions[i].name != NULL ; i++ ) {
+      if ( EXT_ENABLED( known_glx_extensions[i].bit, supported ) ) {
+	 ext_str_len += known_glx_extensions[i].name_len + 1;
       }
    }
 
@@ -397,10 +322,11 @@ __glXGetStringFromTable( const unsigned char * supported )
    if ( ext_str != NULL ) {
       point = ext_str;
 
-      foreach( i, & ext_list ) {
-	 if ( EXT_ENABLED( i->bit, supported ) ) {
-	    (void) memcpy( point, i->name, i->name_len );
-	    point += i->name_len;
+      for ( i = 0 ; known_glx_extensions[i].name != NULL ; i++ ) {
+	 if ( EXT_ENABLED( known_glx_extensions[i].bit, supported ) ) {
+	    (void) memcpy( point, known_glx_extensions[i].name,
+			   known_glx_extensions[i].name_len );
+	    point += known_glx_extensions[i].name_len;
 
 	    *point = ' ';
 	    point++;
@@ -412,7 +338,7 @@ __glXGetStringFromTable( const unsigned char * supported )
 
    return ext_str;
 }
-    
+
 
 /**
  * Get the string of client library supported extensions.
