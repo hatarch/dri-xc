@@ -43,6 +43,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r200_screen.h"
 #include "r200_context.h"
 #include "r200_ioctl.h"
+#include "radeon_macros.h"
+#include "radeon_reg.h"
 
 #include "utils.h"
 #include "vblank.h"
@@ -127,10 +129,6 @@ r200CreateScreen( __DRIscreenPrivate *sPriv )
 	 return NULL;
       }
 
-      screen->agp_texture_offset = 
-	 screen->agp_buffer_offset + 2*1024*1024;
-
-
       if (sPriv->drmMinor >= 6) {
 	 gp.param = RADEON_PARAM_AGP_BASE;
 	 gp.value = &screen->agp_base;
@@ -195,6 +193,8 @@ r200CreateScreen( __DRIscreenPrivate *sPriv )
    }
 
    if ( !screen->IsPCI ) {
+      unsigned char *RADEONMMIO = screen->mmio.map;
+
       screen->agpTextures.handle = dri_priv->agpTexHandle;
       screen->agpTextures.size   = dri_priv->agpTexMapSize;
       if ( drmMap( sPriv->fd,
@@ -208,6 +208,9 @@ r200CreateScreen( __DRIscreenPrivate *sPriv )
          __driUtilMessage("%s: IsPCI failed\n", __FUNCTION__);
 	 return NULL;
       }
+
+      screen->agp_texture_offset = dri_priv->agpTexOffset
+	  + ((INREG( RADEON_MC_AGP_LOCATION ) & 0x0ffffU) << 16);
    }
 
 
@@ -234,8 +237,7 @@ r200CreateScreen( __DRIscreenPrivate *sPriv )
       screen->logTexGranularity[RADEON_AGP_HEAP] = 0;
    } else {
       screen->numTexHeaps = RADEON_NR_TEX_HEAPS;
-      screen->texOffset[RADEON_AGP_HEAP] =
-	 dri_priv->agpTexOffset + R200_AGP_TEX_OFFSET;
+      screen->texOffset[RADEON_AGP_HEAP] = screen->agp_texture_offset;
       screen->texSize[RADEON_AGP_HEAP] = dri_priv->agpTexMapSize;
       screen->logTexGranularity[RADEON_AGP_HEAP] =
 	 dri_priv->log2AGPTexGran;
@@ -387,10 +389,10 @@ __driRegisterExtensions( void )
 	  glXGetProcAddress( "__glXEnableExtension" );
 
       if ( glx_enable_extension != NULL ) {
-	 glx_enable_extension( "GLX_SGI_swap_control", GL_FALSE );
-	 glx_enable_extension( "GLX_SGI_video_sync", GL_FALSE );
-	 glx_enable_extension( "GLX_MESA_swap_control", GL_FALSE );
-	 glx_enable_extension( "GLX_MESA_swap_frame_usage", GL_FALSE );
+	 (*glx_enable_extension)( "GLX_SGI_swap_control", GL_FALSE );
+	 (*glx_enable_extension)( "GLX_SGI_video_sync", GL_FALSE );
+	 (*glx_enable_extension)( "GLX_MESA_swap_control", GL_FALSE );
+	 (*glx_enable_extension)( "GLX_MESA_swap_frame_usage", GL_FALSE );
 
 
 	 /* Get pointers to libGL's __glXRegisterGLXFunction

@@ -112,6 +112,7 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
       ret = drmCommandWriteRead( sPriv->fd, DRM_RADEON_GETPARAM,
 				 &gp, sizeof(gp));
       if (ret) {
+	 FREE( screen );
 	 fprintf(stderr, "drmRadeonGetParam (RADEON_PARAM_AGP_BUFFER_OFFSET): %d\n", ret);
 	 return NULL;
       }
@@ -165,6 +166,8 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
    }
 
    if ( !screen->IsPCI ) {
+      unsigned char *RADEONMMIO = screen->mmio.map;
+
       screen->agpTextures.handle = dri_priv->agpTexHandle;
       screen->agpTextures.size   = dri_priv->agpTexMapSize;
       if ( drmMap( sPriv->fd,
@@ -178,6 +181,9 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
          __driUtilMessage("%s: IsPCI failed\n", __FUNCTION__);
 	 return NULL;
       }
+
+      screen->agp_texture_offset = dri_priv->agpTexOffset
+	  + ((INREG( RADEON_MC_AGP_LOCATION ) & 0x0ffffU) << 16);
    }
 
    screen->chipset = 0;
@@ -221,8 +227,7 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
       screen->logTexGranularity[RADEON_AGP_HEAP] = 0;
    } else {
       screen->numTexHeaps = RADEON_NR_TEX_HEAPS;
-      screen->texOffset[RADEON_AGP_HEAP] =
-	 dri_priv->agpTexOffset + RADEON_AGP_TEX_OFFSET;
+      screen->texOffset[RADEON_AGP_HEAP] = screen->agp_texture_offset;
       screen->texSize[RADEON_AGP_HEAP] = dri_priv->agpTexMapSize;
       screen->logTexGranularity[RADEON_AGP_HEAP] =
 	 dri_priv->log2AGPTexGran;
@@ -371,10 +376,10 @@ __driRegisterExtensions( void )
 	  glXGetProcAddress( "__glXEnableExtension" );
 
       if ( glx_enable_extension != NULL ) {
-	 glx_enable_extension( "GLX_SGI_swap_control", GL_FALSE );
-	 glx_enable_extension( "GLX_SGI_video_sync", GL_FALSE );
-	 glx_enable_extension( "GLX_MESA_swap_control", GL_FALSE );
-	 glx_enable_extension( "GLX_MESA_swap_frame_usage", GL_FALSE );
+	 (*glx_enable_extension)( "GLX_SGI_swap_control", GL_FALSE );
+	 (*glx_enable_extension)( "GLX_SGI_video_sync", GL_FALSE );
+	 (*glx_enable_extension)( "GLX_MESA_swap_control", GL_FALSE );
+	 (*glx_enable_extension)( "GLX_MESA_swap_frame_usage", GL_FALSE );
       }
    }
 }
