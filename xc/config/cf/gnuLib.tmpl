@@ -1,7 +1,7 @@
-XCOMM $XFree86: xc/config/cf/gnuLib.tmpl,v 1.2 1999/06/06 12:13:22 dawes Exp $
-
 /*
  * GNU Hurd shared library template
+ *
+ * $XFree86: xc/config/cf/gnuLib.tmpl,v 1.3 2000/11/14 18:20:31 dawes Exp $
  */
 
 #ifndef FixupLibReferences
@@ -15,7 +15,6 @@ XMULIB = $(XMULIBONLY) $(XTOOLLIB) $(XLIB)
 #endif
 
 #define CplusplusLibC
-#define FrescoSysLibs	CplusplusLibC MathLibrary
 
 #define SharedX11Reqs
 #define SharedOldXReqs	$(LDPRELIB) $(XLIBONLY)
@@ -29,6 +28,3 @@ XMULIB = $(XMULIBONLY) $(XTOOLLIB) $(XLIB)
 #define SharedXtstReqs	$(LDPRELIB) $(XLIB)
 #define SharedXieReqs	$(LDPRELIB) $(XLIBONLY)
 #define SharedSMReqs	$(LDPRELIB) $(ICELIB)
-#define SharedFrescoReqs	$(LDPRELIB) $(XLIBONLY) FrescoSysLibs
-#define SharedXtfReqs	$(LDPRELIB) $(FRESCOLIB) $(XTOOLLIB) $(XLIB) FrescoSysLibs
-

@@ -1,9 +1,16 @@
 
+         SEG_TEXT
+
 #if !defined(NASM_ASSEMBLER) && !defined(MASM_ASSEMBLER)
-#define TAGLLBL(a) TAG(.L##a)
+#define _TAGLLBL(a)  CONCAT(.L,a)
+#define TAGLLBL(a)   _TAGLLBL(TAG(a))
 #else
 #define TAGLLBL(a) TAG(a)
 #endif
+
+#define TAG_GLNAME(x)  TAG( GLNAME(x) )
+
+
 
 #if !GLIDE3
 
@@ -41,7 +48,7 @@
 
 
 
-/*#define MAT_SX 0        /*  accessed by REGIND !! */
+/*#define MAT_SX 0 */       /*  accessed by REGIND !! */
 #define MAT_SY 20
 #define MAT_SZ 40
 #define MAT_TX 48
@@ -62,8 +69,9 @@
  * Rearrange fxVertices to look like grVertices.
  */
 
-GLOBL GLNAME( TAG(fx_3dnow_project_vertices) )
-GLNAME( TAG(fx_3dnow_project_vertices) ):
+ALIGNTEXT16
+GLOBL TAG_GLNAME( fx_3dnow_project_vertices )
+TAG_GLNAME( fx_3dnow_project_vertices ):
 
     PUSH_L    ( EBP )
 
@@ -186,8 +194,9 @@ TAGLLBL(FXPV_end):
  *
  */
 
-GLOBL GLNAME( TAG(fx_3dnow_project_clipped_vertices) )
-GLNAME( TAG(fx_3dnow_project_clipped_vertices) ):
+ALIGNTEXT16
+GLOBL TAG_GLNAME( fx_3dnow_project_clipped_vertices )
+TAG_GLNAME( fx_3dnow_project_clipped_vertices ):
 
     PUSH_L    ( EBP )
 
@@ -310,4 +319,7 @@ TAGLLBL(FXPCV_end):
 #undef TYPE
 #undef TAG
 #undef SIZE
+#undef _TAGLLBL
+#undef TAGLLBL
+#undef TAG_GLNAME
 

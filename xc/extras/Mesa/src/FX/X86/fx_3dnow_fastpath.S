@@ -24,17 +24,17 @@
 
 #define SIZE 8
 #define TYPE (SETUP_RGBA)
-#define TAG(x) x##_RGBA
+#define TAG(x) CONCAT(x,_RGBA)
 #include "fx_3dnow_fasttmp.h"
 
 #define SIZE 6
 #define TYPE (SETUP_TMU0)
-#define TAG(x) x##_TMU0
+#define TAG(x) CONCAT(x,_TMU0)
 #include "fx_3dnow_fasttmp.h"
 
 #define SIZE 8
 #define TYPE (SETUP_TMU0|SETUP_TMU1)
-#define TAG(x) x##_TMU0_TMU1
+#define TAG(x) CONCAT(x,_TMU0_TMU1)
 #include "fx_3dnow_fasttmp.h"
 
 #undef CLIP_S1
@@ -44,7 +44,7 @@
 
 #define SIZE 6
 #define TYPE (SETUP_TMU1)
-#define TAG(x) x##_TMU1
+#define TAG(x) CONCAT(x,_TMU1)
 #include "fx_3dnow_fasttmp.h"
 
 /* These three need to use a full 64 byte clip-space vertex.
@@ -61,12 +61,12 @@
 
 #define SIZE 10
 #define TYPE (SETUP_RGBA|SETUP_TMU0)
-#define TAG(x) x##_RGBA_TMU0
+#define TAG(x) CONCAT(x,_RGBA_TMU0)
 #include "fx_3dnow_fasttmp.h"
 
 #define SIZE 12
 #define TYPE (SETUP_RGBA|SETUP_TMU0|SETUP_TMU1)
-#define TAG(x) x##_RGBA_TMU0_TMU1
+#define TAG(x) CONCAT(x,_RGBA_TMU0_TMU1)
 #include "fx_3dnow_fasttmp.h"
 
 #undef CLIP_S1
@@ -76,7 +76,7 @@
 
 #define SIZE 10
 #define TYPE (SETUP_RGBA|SETUP_TMU1)
-#define TAG(x) x##_RGBA_TMU1
+#define TAG(x) CONCAT(x,_RGBA_TMU1)
 #include "fx_3dnow_fasttmp.h"
 
 

@@ -304,10 +304,10 @@ tfxSetupFunc fxDDChooseSetupFunction(GLcontext *ctx)
 
    if ((ctx->Texture.ReallyEnabled & (TEXTURE0_2D|TEXTURE0_3D)) == TEXTURE0_2D) 
    {
-      /* This doesn't work for non-RGBA textures
+     /* This only works for GL_RGBA texture format.
       if (ctx->Texture.Unit[0].EnvMode == GL_REPLACE) 
 	 setupindex &= ~SETUP_RGBA;
-      */
+     */
       setupindex |= SETUP_TMU0|SETUP_W;
    }
 
@@ -352,9 +352,10 @@ void fxDDDoRasterSetup( struct vertex_buffer *VB )
 
    if (VB->Type == VB_CVA_PRECALC) 
       fxDDPartialRasterSetup( VB );
-   else if (ctx->Driver.RasterSetup) /* NULL if in feedback/selection mode */
-      ctx->Driver.RasterSetup( VB, VB->CopyStart, VB->Count );
-
+   else {
+      if ((ctx != NULL) && (ctx->Driver.RasterSetup != NULL))
+         ctx->Driver.RasterSetup( VB, VB->CopyStart, VB->Count );
+   }
 }
 
 
@@ -464,8 +465,8 @@ void fxDDResizeVB( struct vertex_buffer *VB, GLuint size )
    while (fvb->size < size)
       fvb->size *= 2;
 
-   FREE( VB->ClipMask );
-   VB->ClipMask = (GLubyte *)MALLOC(sizeof(GLubyte) * fvb->size);
+   ALIGN_FREE( VB->ClipMask );
+   VB->ClipMask = (GLubyte *) ALIGN_MALLOC(sizeof(GLubyte) * fvb->size, 4);
 
    FREE( fvb->vert_store );
    fvb->vert_store = MALLOC( sizeof(fxVertex) * fvb->size + 31);
@@ -514,9 +515,9 @@ void fxDDRegisterVB( struct vertex_buffer *VB )
       gl_vector1ui_alloc( &fvb->clipped_elements, VEC_WRITABLE, fvb->size, 32 );
       if (!fvb->clipped_elements.start) goto memerror;
 
-      FREE( VB->ClipMask );
-      VB->ClipMask = (GLubyte *)MALLOC(sizeof(GLubyte) * fvb->size);
-	  if (!VB->ClipMask) goto memerror;
+      ALIGN_FREE( VB->ClipMask );
+      VB->ClipMask = (GLubyte *) ALIGN_MALLOC(sizeof(GLubyte) * fvb->size, 4);
+      if (!VB->ClipMask) goto memerror;
 
    } else {
       fvb->vert_store = MALLOC( sizeof(fxVertex) * (VB->Size + 12) + 31);

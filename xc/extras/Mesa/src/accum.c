@@ -1,7 +1,7 @@
 
 /*
  * Mesa 3-D graphics library
- * Version:  3.3
+ * Version:  3.4
  * 
  * Copyright (C) 1999-2000  Brian Paul   All Rights Reserved.
  * 
@@ -22,7 +22,7 @@
  * AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
  * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
-/* $XFree86: xc/extras/Mesa/src/accum.c,v 1.7 2000/09/26 15:56:29 tsi Exp $ */
+
 
 #ifdef PC_HEADER
 #include "all.h"
@@ -234,6 +234,8 @@ _mesa_Accum( GLenum op, GLfloat value )
          if (ctx->IntegerAccumMode && value != ctx->IntegerAccumScaler)
             rescale_accum(ctx);
             
+         RENDER_START(ctx);
+
          if (ctx->IntegerAccumMode) {
             /* simply add integer color values into accum buffer */
             GLuint j;
@@ -277,6 +279,7 @@ _mesa_Accum( GLenum op, GLfloat value )
          /* restore read buffer = draw buffer (the default) */
          (*ctx->Driver.SetReadBuffer)( ctx, ctx->DrawBuffer,
                                        ctx->Color.DriverDrawBuffer );
+         RENDER_FINISH(ctx);
 	 break;
 
       case GL_LOAD:
@@ -297,6 +300,7 @@ _mesa_Accum( GLenum op, GLfloat value )
             ctx->IntegerAccumScaler = 0.0;
          }
 
+         RENDER_START(ctx);
          if (ctx->IntegerAccumMode) {
             /* just copy values into accum buffer */
             GLuint j;
@@ -340,6 +344,7 @@ _mesa_Accum( GLenum op, GLfloat value )
          /* restore read buffer = draw buffer (the default) */
          (*ctx->Driver.SetReadBuffer)( ctx, ctx->DrawBuffer,
                                        ctx->Color.DriverDrawBuffer );
+         RENDER_FINISH(ctx);
 	 break;
 
       case GL_RETURN:
@@ -347,16 +352,18 @@ _mesa_Accum( GLenum op, GLfloat value )
          if (ctx->IntegerAccumMode && value != 1.0)
             rescale_accum(ctx);
 
+         RENDER_START(ctx);
          if (ctx->IntegerAccumMode && ctx->IntegerAccumScaler > 0) {
             /* build lookup table to avoid many floating point multiplies */
             const GLfloat mult = ctx->IntegerAccumScaler;
             static GLchan multTable[32768];
             static GLfloat prevMult = 0.0;
             GLuint j;
-            const GLint max = MIN2((GLint) (256 / mult), 32767);
+            GLint k;
+            const GLint max = MIN2((GLuint) (256 / mult), 32767);
             if (mult != prevMult) {
-               for (j = 0; j < max; j++)
-                  multTable[j] = (GLint) ((GLfloat) j * mult + 0.5F);
+               for (k = 0; k < max; k++)
+                  multTable[k] = (GLint) ((GLfloat) k * mult + 0.5F);
                prevMult = mult;
             }
 
@@ -379,7 +386,7 @@ _mesa_Accum( GLenum op, GLfloat value )
                   _mesa_mask_rgba_span( ctx, width, xpos, ypos, rgba );
                }
                (*ctx->Driver.WriteRGBASpan)( ctx, width, xpos, ypos, 
-                                             (const GLubyte (*)[4])rgba, NULL );
+                                          (CONST GLubyte (*)[4]) rgba, NULL );
                ypos++;
             }
          }
@@ -406,10 +413,11 @@ _mesa_Accum( GLenum op, GLfloat value )
                   _mesa_mask_rgba_span( ctx, width, xpos, ypos, rgba );
                }
                (*ctx->Driver.WriteRGBASpan)( ctx, width, xpos, ypos, 
-                                             (const GLubyte (*)[4])rgba, NULL );
+                                          (CONST GLubyte (*)[4]) rgba, NULL );
                ypos++;
             }
 	 }
+         RENDER_FINISH(ctx);
 	 break;
 
       default:

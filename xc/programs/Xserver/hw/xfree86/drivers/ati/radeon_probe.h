@@ -1,28 +1,30 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon_probe.h,v 1.1 2000/11/02 16:55:45 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon_probe.h,v 1.2 2000/11/09 03:24:37 martin Exp $ */
 /*
- * Copyright 2000 ATI Technologies Inc., Markham, Ontario
- *	      and VA Linux Systems, Inc., Sunnyvale, California.
+ * Copyright 2000 ATI Technologies Inc., Markham, Ontario, 
+ *                VA Linux Systems Inc., Fremont, California.
  *
  * All Rights Reserved.
  *
- * Permission is hereby granted, free of charge, to any person obtaining a copy
- * of this software and associated documentation files (the "Software"), to
- * deal in the Software without restriction, including without limitation on
- * the rights to use, copy, modify, merge, publish, distribute, sublicense,
- * and/or sell copies of the Software, and to permit persons to whom the
- * Software is furnished to do so, subject to the following conditions:
+ * Permission is hereby granted, free of charge, to any person obtaining
+ * a copy of this software and associated documentation files (the
+ * "Software"), to deal in the Software without restriction, including
+ * without limitation on the rights to use, copy, modify, merge,
+ * publish, distribute, sublicense, and/or sell copies of the Software,
+ * and to permit persons to whom the Software is furnished to do so,
+ * subject to the following conditions:
  *
- * The above copyright notice and this permission notice (including the next
- * paragraph) shall be included in all copies or substantial portions of the
- * Software.
+ * The above copyright notice and this permission notice (including the
+ * next paragraph) shall be included in all copies or substantial
+ * portions of the Software.
  *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
- * ATI, VA LINUX SYSTEMS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
- * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
- * OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
- * USE OR OTHER DEALINGS IN THE SOFTWARE.
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+ * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+ * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NON-INFRINGEMENT. IN NO EVENT SHALL ATI, VA LINUX SYSTEMS AND/OR
+ * THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+ * DEALINGS IN THE SOFTWARE.
  */
 
 /*
@@ -42,30 +44,30 @@
 /* radeon_probe.c */
 extern OptionInfoPtr RADEONAvailableOptions
 		     FunctionPrototype((int, int));
-extern void	     RADEONIdentify
+extern void          RADEONIdentify
 		     FunctionPrototype((int));
-extern Bool	     RADEONProbe
+extern Bool          RADEONProbe
 		     FunctionPrototype((DriverPtr, int));
 
 extern SymTabRec     RADEONChipsets[];
 extern PciChipsets   RADEONPciChipsets[];
 
 /* radeon_driver.c */
-extern Bool	     RADEONPreInit
+extern Bool          RADEONPreInit
 		     FunctionPrototype((ScrnInfoPtr, int));
-extern Bool	     RADEONScreenInit
+extern Bool          RADEONScreenInit
 		     FunctionPrototype((int, ScreenPtr, int, char **));
-extern Bool	     RADEONSwitchMode
+extern Bool          RADEONSwitchMode
 		     FunctionPrototype((int, DisplayModePtr, int));
-extern void	     RADEONAdjustFrame
+extern void          RADEONAdjustFrame
 		     FunctionPrototype((int, int, int, int));
-extern Bool	     RADEONEnterVT
+extern Bool          RADEONEnterVT
 		     FunctionPrototype((int, int));
-extern void	     RADEONLeaveVT
+extern void          RADEONLeaveVT
 		     FunctionPrototype((int, int));
-extern void	     RADEONFreeScreen
+extern void          RADEONFreeScreen
 		     FunctionPrototype((int, int));
-extern int	     RADEONValidMode
+extern int           RADEONValidMode
 		     FunctionPrototype((int, DisplayModePtr, Bool, int));
 
 extern OptionInfoRec RADEONOptions[];
