@@ -1,7 +1,8 @@
+/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
- * Version:  3.3
+ * Version:  3.5
  * 
  * Copyright (C) 1999-2000  Brian Paul   All Rights Reserved.
  * 
@@ -40,7 +41,7 @@ typedef int GLfixed;
 #define FloatToFixed(X) ((GLfixed) ((X) * FIXED_SCALE))
 #define IntToFixed(I)   ((I) << FIXED_SHIFT)
 #define FixedToInt(X)   ((X) >> FIXED_SHIFT)
-#define FixedToUns(X)   (((unsigned int)(X)) >> 11)
+#define FixedToUns(X)   (((unsigned int)(X)) >> FIXED_SHIFT)
 #define FixedCeil(X)    (((X) + FIXED_ONE - FIXED_EPSILON) & FIXED_INT_MASK)
 #define FixedFloor(X)   ((X) & FIXED_INT_MASK)
 /* 0.00048828125 = 1/FIXED_SCALE */
