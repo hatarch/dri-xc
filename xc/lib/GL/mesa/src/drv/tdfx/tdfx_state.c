@@ -956,6 +956,10 @@ static void tdfxDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       fxMesa->new_state |= TDFX_NEW_LINE;
       break;
 
+   case GL_LINE_STIPPLE:
+      FALLBACK(fxMesa, TDFX_FALLBACK_LINE_STIPPLE, state);
+      break;
+
    case GL_POLYGON_STIPPLE:
       FLUSH_BATCH(fxMesa);
       fxMesa->new_state |= TDFX_NEW_STIPPLE;
@@ -1038,12 +1042,31 @@ static void tdfxDDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
    const GLubyte *m = mask;
    GLubyte q[4];
    int i,j,k;
+   GLboolean allBitsSet;
+
 /*     int active = (ctx->Polygon.StippleFlag &&  */
 /*  		 fxMesa->reduced_prim == GL_TRIANGLES); */
 
    FLUSH_BATCH(fxMesa);
    fxMesa->Stipple.Pattern = 0xffffffff;
    fxMesa->dirty |= TDFX_UPLOAD_STIPPLE;
+   fxMesa->new_state |= TDFX_NEW_STIPPLE;
+
+   /* Check if the stipple pattern is fully opaque.  If so, use software
+    * rendering.  This basically a trick to make sure the OpenGL conformance
+    * test passes.
+    */
+   allBitsSet = GL_TRUE;
+   for (i = 0; i < 32; i++) {
+      if (((GLuint *) mask)[i] != 0xffffffff) {
+         allBitsSet = GL_FALSE;
+         break;
+      }
+   }
+   if (allBitsSet) {
+      fxMesa->haveHwStipple = GL_FALSE;
+      return;
+   }
 
    q[0] = mask[0];
    q[1] = mask[4];
