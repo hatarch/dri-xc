@@ -357,11 +357,11 @@ static Bool init_visuals(int *nvisualp, VisualPtr *visualp,
 		glXVisualPtr[j].redSize    = count_bits(pVisual[i].redMask);
 		glXVisualPtr[j].greenSize  = count_bits(pVisual[i].greenMask);
 		glXVisualPtr[j].blueSize   = count_bits(pVisual[i].blueMask);
-		glXVisualPtr[j].alphaSize  = count_bits(glXVisualPtr[i].alphaMask);
+		glXVisualPtr[j].alphaSize  = glXVisualPtr[j].alphaSize;
 		glXVisualPtr[j].redMask    = pVisual[i].redMask;
 		glXVisualPtr[j].greenMask  = pVisual[i].greenMask;
 		glXVisualPtr[j].blueMask   = pVisual[i].blueMask;
-		/*glXVisualPtr[j].alphaMask  = 0;   Not supported in Mesa */
+		glXVisualPtr[j].alphaMask  = glXVisualPtr[j].alphaMask;
 		glXVisualPtr[j].bufferSize = rootDepth;
 	    }
 
