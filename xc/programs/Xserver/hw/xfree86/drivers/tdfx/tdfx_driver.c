@@ -1136,7 +1136,6 @@ DoSave(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, TDFXRegPtr tdfxReg, Bool saveFonts)
       dummy=TDFXReadLongMMIO(pTDFX, DACADDR);
     } while (count++<100 && dummy!=i);
     tdfxReg->dactable[i]=TDFXReadLongMMIO(pTDFX, DACDATA);
-    dummy=tdfxReg->dactable[i];
   }
 }
 
