@@ -67,6 +67,8 @@ radeonDestroyTexObj( radeonContextPtr rmesa, radeonTexObjPtr t )
 	    rmesa->state.texture.unit[i].texobj = NULL;
 	    remove_from_list( &rmesa->hw.tex[i] );
 	    make_empty_list( &rmesa->hw.tex[i] );
+	    remove_from_list( &rmesa->hw.cube[i] );
+	    make_empty_list( &rmesa->hw.cube[i] );
 	 }
       }
    }
@@ -87,20 +89,19 @@ static void uploadSubImage( radeonContextPtr rmesa, radeonTexObjPtr t,
 			    GLuint face )
 {
    struct gl_texture_image *texImage = NULL;
-   const struct gl_texture_format *texFormat;
-   GLuint format, pitch, offset;
+   GLuint offset;
    GLint imageWidth, imageHeight;
    GLint ret;
    drmRadeonTexture tex;
    drmRadeonTexImage tmp;
-   int level = hwlevel + t->firstLevel;
+   const int level = hwlevel + t->firstLevel;
 
    if ( RADEON_DEBUG & DEBUG_TEXTURE ) {
-      fprintf( stderr, "%s( %p, %p ) level/width/height = %d/%d/%d\n", 
-	       __FUNCTION__, t, t->base.tObj, level, width, height );
+      fprintf( stderr, "%s( %p, %p ) level/width/height/face = %d/%d/%d/%u\n", 
+	       __FUNCTION__, t, t->base.tObj, level, width, height, face );
    }
 
-   ASSERT(face < 1);
+   ASSERT(face < 6);
 
    /* Ensure we have a valid texture to upload */
    if ( ( hwlevel < 0 ) || ( hwlevel >= RADEON_MAX_TEXTURE_LEVELS ) ) {
@@ -111,6 +112,21 @@ static void uploadSubImage( radeonContextPtr rmesa, radeonTexObjPtr t,
    switch (face) {
    case 0:
       texImage = t->base.tObj->Image[level];
+      break;
+   case 1:
+      texImage = t->base.tObj->NegX[level];
+      break;
+   case 2:
+      texImage = t->base.tObj->PosY[level];
+      break;
+   case 3:
+      texImage = t->base.tObj->NegY[level];
+      break;
+   case 4:
+      texImage = t->base.tObj->PosZ[level];
+      break;
+   case 5:
+      texImage = t->base.tObj->NegZ[level];
       break;
    }
 
@@ -125,20 +141,10 @@ static void uploadSubImage( radeonContextPtr rmesa, radeonTexObjPtr t,
       return;
    }
 
-   texFormat = texImage->TexFormat;
-
-   format = t->pp_txformat & RADEON_TXFORMAT_FORMAT_MASK;
-
    imageWidth = texImage->Width;
    imageHeight = texImage->Height;
 
    offset = t->bufAddr;
-
-   if (texFormat->TexelBytes == 0)
-      pitch = (t->image[face][0].width * 1) / 64;
-   else
-      pitch = (t->image[face][0].width * texFormat->TexelBytes) / 64;
-
 
    if ( RADEON_DEBUG & (DEBUG_TEXTURE|DEBUG_IOCTL) ) {
       GLint imageX = 0;
@@ -151,9 +157,8 @@ static void uploadSubImage( radeonContextPtr rmesa, radeonTexObjPtr t,
 	       imageWidth, imageHeight, imageX, imageY );
       fprintf( stderr, "   upload  blit: %d,%d at %d,%d\n",
 	       blitWidth, blitHeight, blitX, blitY );
-      fprintf( stderr, "       blit ofs: 0x%07x pitch: 0x%x "
-	       "level: %d/%d format: %x\n",
-	       (GLuint)offset, (GLuint)pitch, hwlevel, level, format );
+      fprintf( stderr, "       blit ofs: 0x%07x level: %d/%d\n",
+	       (GLuint)offset, hwlevel, level );
    }
 
    t->image[face][hwlevel].data = texImage->Data;
@@ -192,8 +197,8 @@ static void uploadSubImage( radeonContextPtr rmesa, radeonTexObjPtr t,
 
    if ( ret ) {
       fprintf( stderr, "DRM_RADEON_TEXTURE: return = %d\n", ret );
-      fprintf( stderr, "   offset=0x%08x pitch=0x%x format=%d\n",
-	       offset, pitch, format );
+      fprintf( stderr, "   offset=0x%08x\n",
+	       offset );
       fprintf( stderr, "   image width=%d height=%d\n",
 	       imageWidth, imageHeight );
       fprintf( stderr, "    blit width=%d height=%d data=%p\n",
