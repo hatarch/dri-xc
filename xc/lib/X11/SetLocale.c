@@ -51,7 +51,7 @@ other dealings in this Software without prior written authorization
 from The Open Group.
 
 */
-/* $XFree86: xc/lib/X11/SetLocale.c,v 3.11 2000/09/19 12:46:05 eich Exp $ */
+/* $XFree86: xc/lib/X11/SetLocale.c,v 3.12 2000/09/27 18:51:07 keithp Exp $ */
 
 #include "Xlibint.h"
 #include "Xlcint.h"
@@ -203,7 +203,6 @@ _XlcMapOSLocaleName(osname, siname)
 # endif
 # ifdef STARTCHAR
     if (start && (start = strchr (start, STARTCHAR))) 
-        start++;
 # elif  defined (STARTSTR)
     if (start && (start = strstr (start,STARTSTR)))
 # endif

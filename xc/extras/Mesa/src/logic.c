@@ -22,7 +22,7 @@
  * AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
  * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
-
+/* $XFree86: xc/extras/Mesa/src/logic.c,v 1.6 2000/09/26 15:56:32 tsi Exp $ */
 
 #ifdef PC_HEADER
 #include "all.h"
@@ -63,7 +63,7 @@ _mesa_LogicOp( GLenum opcode )
       case GL_OR_INVERTED:
          ctx->Color.LogicOp = opcode;
          ctx->NewState |= NEW_RASTER_OPS;
-	 return;
+	 break;
       default:
          gl_error( ctx, GL_INVALID_ENUM, "glLogicOp" );
 	 return;

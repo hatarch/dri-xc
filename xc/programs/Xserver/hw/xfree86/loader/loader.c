@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/loader.c,v 1.41 2000/04/17 16:30:12 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/loader.c,v 1.44 2000/10/02 02:32:15 tsi Exp $ */
 
 /*
  *
@@ -26,14 +26,15 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/types.h>
-#ifdef UseMMAP
+#if defined(UseMMAP) || (defined(linux) && defined(__ia64__))
 #include <sys/mman.h>
 #endif
 #include <unistd.h>
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <string.h>
-#if defined(linux) && (defined(__alpha__) || defined(__powerpc__))
+#if defined(linux) && \
+    (defined(__alpha__) || defined(__powerpc__) || defined(__ia64__))
 #include <malloc.h>
 #endif
 #include <stdarg.h>
@@ -252,7 +253,8 @@ LoaderInit(void)
     if (osname)
 	xf86MsgVerb(X_INFO, 2, "Loader running on %s\n", osname);
 
-#if defined(linux) && (defined(__alpha__) || defined(__powerpc__))
+#if defined(linux) && \
+    (defined(__alpha__) || defined(__powerpc__) || defined(__ia64__))
     /*
      * The glibc malloc uses mmap for large allocations anyway. This breaks
      * some relocation types because the offset overflow. See loader.h for more
@@ -383,6 +385,16 @@ _LoaderFileToMem(int fd, unsigned long offset,int size, char *label)
 #else
     if( (ptr=os2ldcalloc(size,1)) == NULL )
 	FatalError("_LoaderFileToMem() malloc failed\n" );
+#endif
+#if defined(linux) && defined(__ia64__)
+    {
+	unsigned long page_size = getpagesize();
+	unsigned long round;
+
+	round = (unsigned long)ptr & (page_size-1);
+	mprotect(ptr - round, (size+round+page_size-1) & ~(page_size-1),
+		 PROT_READ|PROT_WRITE|PROT_EXEC);
+    }
 #endif
 
     if(lseek(fd,offset+offsetbias,SEEK_SET)<0)

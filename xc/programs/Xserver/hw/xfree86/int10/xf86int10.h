@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/int10/xf86int10.h,v 1.6 2000/07/13 21:31:39 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/int10/xf86int10.h,v 1.9 2000/10/20 14:59:01 alanh Exp $ */
 
 /*
  *                   XFree86 int10 module
@@ -31,6 +31,7 @@ typedef  struct  {
     int si;
     int di;
     int es;
+    int bp;
     int flags;
     } xf86Int10InfoRec, *xf86Int10InfoPtr;
 
@@ -111,6 +112,7 @@ void dump_code(xf86Int10InfoPtr pInt);
 void dump_registers(xf86Int10InfoPtr pInt);
 void stack_trace(xf86Int10InfoPtr pInt);
 xf86Int10InfoPtr getInt10Rec(int entityIndex);
+CARD8 bios_checksum(CARD8 *start, int size);
 void LockLegacyVGA(int screenIndex,legacyVGAPtr vga);
 void UnlockLegacyVGA(int screenIndex, legacyVGAPtr vga);
 int port_rep_inb(xf86Int10InfoPtr pInt,
@@ -134,7 +136,7 @@ CARD32 x_inl(CARD16 port);
 void x_outl(CARD16 port, CARD32 val);
 
 #ifndef _INT10_NO_INOUT_MACROS
-#if defined(PRINT_PORT) || !defined(_PC)
+#if defined(PRINT_PORT) || (!defined(_PC) && !defined(_PC_IO))
 # define p_inb x_inb
 # define p_inw x_inw
 # define p_outb x_outb

@@ -21,7 +21,7 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
-/* $XFree86: xc/programs/Xserver/hw/kdrive/trident/tridentdraw.h,v 1.3 2000/02/23 20:30:11 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/kdrive/trident/tridentdraw.h,v 1.4 2000/10/11 06:04:40 keithp Exp $ */
 
 #ifndef _TRIDENTDRAW_H_
 #define _TRIDENTDRAW_H_
@@ -49,15 +49,21 @@
 #define _tridentRect(cop,x1,y1,x2,y2,cmd) { \
     (cop)->dst_start_xy = TRI_XY (x1,y1); \
     (cop)->dst_end_xy = TRI_XY(x2,y2); \
+    _tridentWaitDone(cop); \
     (cop)->command = (cmd); \
 }
 
 #define COP_STATUS_BUSY	(COP_STATUS_BE_BUSY | \
 			 COP_STATUS_DPE_BUSY | \
-			 COP_STATUS_MI_BUSY | \
-			 COP_STATUS_FIFO_BUSY)
+			 COP_STATUS_MI_BUSY)
 
-#define _tridentWaitDone(cop)   while ((cop)->status & COP_STATUS_BUSY)
+#define _tridentWaitDone(cop)   { \
+    int __q__ = 500000; \
+    while (__q__-- && (cop)->status & COP_STATUS_BUSY) \
+	; \
+    if (!__q__) \
+	(cop)->status = 0;  \
+}
 
 #define _tridentWaitIdleEmpty(cop)	_tridentWaitDone(cop)
 

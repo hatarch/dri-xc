@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/elfloader.c,v 1.26 2000/09/18 03:01:17 keithp Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/elfloader.c,v 1.28 2000/09/29 08:59:47 eich Exp $ */
 
 /*
  *
@@ -798,7 +798,7 @@ int		maxalign;
     ELFDEBUG( "ELFCreateGOT: %x entries in the GOT\n", elffile->gotsize/8 );
 #endif
 
-#if ELFDEBUG
+#ifdef ELFDEBUG
     /*
      * Hmmm. Someone is getting here without any got entries, but they
      * may still have R_ALPHA_GPDISP relocations against the got.
@@ -1012,7 +1012,7 @@ ELFModulePtr	elffile;
     ELFDEBUG( "ELFCreatePLT: %x entries in the PLT\n", elffile->pltsize/8 );
 #endif
 
-    if( elffile->pltsize == 0 ) elffile->pltsize=32;
+    if( elffile->pltsize == 0 ) return;
 
     if ((elffile->plt = ELFLoaderSectCalloc(elffile,32,elffile->pltsize)) == NULL) {
 	ErrorF( "ELFCreatePLT() Unable to allocate memory!!!!\n" );

@@ -5,7 +5,7 @@ XCOMM
 XCOMM
 XCOMM
 XCOMM
-XCOMM rules:  $XFree86: xc/config/cf/Imake.rules,v 3.77 2000/08/24 22:20:05 tsi Exp $
+XCOMM rules:  $XFree86: xc/config/cf/Imake.rules,v 3.79 2000/10/24 22:45:00 dawes Exp $
 
 /*
  *		   MACHINE-INDEPENDENT RULES; DO NOT MODIFY
@@ -1292,8 +1292,8 @@ ProgramTargetName($(RMAN)):						@@\
 
 #ifndef BuildInstallHtmlManPage
 #if BuildHtmlManPages
+XCOMM  Don't do: 'AllTarget(dest.suffix.html)'. It breaks external packages
 #define BuildInstallHtmlManPage(file,dest,suffix)			@@\
-AllTarget(dest.suffix.html)						@@\
 									@@\
 dest.suffix.html: file.man RmanCmdDependency				@@\
 	RemoveFiles(dest.suffix.html dest.suffix-html)			@@\
@@ -1302,7 +1302,7 @@ dest.suffix.html: file.man RmanCmdDependency				@@\
 									@@\
 install.man:: dest.suffix.html						@@\
 	MakeDir($(DESTDIR)$(DOCHTMLDIR))				@@\
-	@(SUF=`expr dest.suffix.html \: '.*\.\(.\).*\.'`; \		@@\
+	@(SUF=`expr suffix \: '\(.\)'`; \				@@\
 	 set -x; \							@@\
 	 $(INSTALL) $(INSTALLFLAGS) $(INSTMANFLAGS) dest.suffix.html $(DESTDIR)$(DOCHTMLDIR)/dest.$$SUF.html)						@@\
 									@@\
@@ -1317,10 +1317,11 @@ clean::									@@\
 #if BuildHtmlManPages
 #define InstallHtmlManPageAliases(file,aliases,suffix)			@@\
 install.man:: file.suffix.html						@@\
-	@for i in aliases; do (set -x; \				@@\
+	@SUF=`expr suffix \: '\(.\)'`; \				@@\
+	for i in aliases; do (set -x; \					@@\
 	  RemoveFile($(DESTDIR)$(DOCHTMLDIR)/$$i.suffix.html); \	@@\
 	  (cd $(DESTDIR)$(DOCHTMLDIR); \				@@\
-	    $(LN) file.suffix.html $$i.suffix.html)); \			@@\
+	    $(LN) file.$$SUF.html $$i.$$SUF.html)); \			@@\
 	done
 #else
 #define InstallHtmlManPageAliases(file,aliases,suffix) /**/

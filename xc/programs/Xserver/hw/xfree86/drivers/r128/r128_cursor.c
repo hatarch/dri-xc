@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/r128/r128_cursor.c,v 1.9 2000/06/17 00:27:32 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/r128/r128_cursor.c,v 1.11 2000/10/18 17:19:59 alanh Exp $ */
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
@@ -53,6 +53,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "xaa.h"
 #include "xf86Cursor.h"
 
+#include "xf86xv.h"
+
 				/* PCI support */
 #include "xf86PciInfo.h"
 #include "xf86Pci.h"
@@ -95,7 +97,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 /* Set cursor foreground and background colors. */
 static void R128SetCursorColors(ScrnInfoPtr pScrn, int bg, int fg)
 {
-    R128MMIO_VARS();
+    R128InfoPtr   info      = R128PTR(pScrn);
+    unsigned char *R128MMIO = info->MMIO;
 
     OUTREG(R128_CUR_CLR0, bg);
     OUTREG(R128_CUR_CLR1, fg);
@@ -105,12 +108,12 @@ static void R128SetCursorColors(ScrnInfoPtr pScrn, int bg, int fg)
    (xorigin,yorigin). */
 static void R128SetCursorPosition(ScrnInfoPtr pScrn, int x, int y)
 {
-    R128InfoPtr           info    = R128PTR(pScrn);
-    xf86CursorInfoPtr     cursor  = info->cursor;
-    int                   xorigin = 0;
-    int                   yorigin = 0;
-    int                   total_y = pScrn->frameY1 - pScrn->frameY0;
-    R128MMIO_VARS();
+    R128InfoPtr           info      = R128PTR(pScrn);
+    unsigned char         *R128MMIO = info->MMIO;
+    xf86CursorInfoPtr     cursor    = info->cursor;
+    int                   xorigin   = 0;
+    int                   yorigin   = 0;
+    int                   total_y   = pScrn->frameY1 - pScrn->frameY0;
     
     if (x < 0)                        xorigin = -x;
     if (y < 0)                        yorigin = -y;
@@ -130,12 +133,12 @@ static void R128SetCursorPosition(ScrnInfoPtr pScrn, int x, int y)
    will be called after this, so we can ignore xorigin and yorigin. */
 static void R128LoadCursorImage(ScrnInfoPtr pScrn, unsigned char *image)
 {
-    R128InfoPtr   info = R128PTR(pScrn);
-    CARD32        *s   = (CARD32 *)image;
-    CARD32        *d   = (CARD32 *)(info->FB + info->cursor_start);
+    R128InfoPtr   info      = R128PTR(pScrn);
+    unsigned char *R128MMIO = info->MMIO;
+    CARD32        *s        = (CARD32 *)image;
+    CARD32        *d        = (CARD32 *)(info->FB + info->cursor_start);
     int           y;
     CARD32        save;
-    R128MMIO_VARS();
 
     save = INREG(R128_CRTC_GEN_CNTL);
     OUTREG(R128_CRTC_GEN_CNTL, save & ~R128_CRTC_CUR_EN);
@@ -200,7 +203,8 @@ static void R128LoadCursorImage(ScrnInfoPtr pScrn, unsigned char *image)
 /* Hide hardware cursor. */
 static void R128HideCursor(ScrnInfoPtr pScrn)
 {
-    R128MMIO_VARS();
+    R128InfoPtr   info      = R128PTR(pScrn);
+    unsigned char *R128MMIO = info->MMIO;
     
     OUTREGP(R128_CRTC_GEN_CNTL, 0, ~R128_CRTC_CUR_EN);
 }
@@ -208,7 +212,8 @@ static void R128HideCursor(ScrnInfoPtr pScrn)
 /* Show hardware cursor. */
 static void R128ShowCursor(ScrnInfoPtr pScrn)
 {
-    R128MMIO_VARS();
+    R128InfoPtr   info      = R128PTR(pScrn);
+    unsigned char *R128MMIO = info->MMIO;
     
     OUTREGP(R128_CRTC_GEN_CNTL, R128_CRTC_CUR_EN, ~R128_CRTC_CUR_EN);
 }

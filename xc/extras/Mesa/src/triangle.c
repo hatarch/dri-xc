@@ -22,7 +22,7 @@
  * AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
  * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
-
+/* $XFree86: xc/extras/Mesa/src/triangle.c,v 1.7 2000/09/26 15:56:34 tsi Exp $ */
 
 /*
  * Triangle rasterizers
@@ -1534,7 +1534,8 @@ void gl_set_triangle_function( GLcontext *ctx )
              && image->Border==0
              && ((format = image->Format)==GL_RGB || format==GL_RGBA)
 	     && (filter = current2Dtex->MinFilter)==current2Dtex->MagFilter
-	     && ctx->Light.Model.ColorControl==GL_SINGLE_COLOR) {
+	     && ctx->Light.Model.ColorControl==GL_SINGLE_COLOR
+	     && ctx->Texture.Unit[0].EnvMode!=GL_COMBINE_EXT) {
 
 	    if (ctx->Hint.PerspectiveCorrection==GL_FASTEST) {
 	     

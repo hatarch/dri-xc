@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atidac.h,v 1.8 2000/08/04 21:07:13 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atidac.h,v 1.9 2000/10/11 22:52:55 tsi Exp $ */
 /*
  * Copyright 1997 through 2000 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
  *
@@ -30,9 +30,9 @@
 
 #define ___ATIDAC_H___ 1
 
-#include "ati.h"
 #include "aticrtc.h"
-#include "atiio.h"
+#include "atipriv.h"
+#include "atiproto.h"
 
 #include "colormapst.h"
 

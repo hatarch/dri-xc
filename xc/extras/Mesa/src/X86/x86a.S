@@ -1,3 +1,5 @@
+/* $XFree86: xc/extras/Mesa/src/X86/x86a.S,v 1.4 2000/09/26 15:56:40 tsi Exp $ */
+
 #include "assyntax.h"
 
 	SEG_TEXT
@@ -28,7 +30,7 @@
  *	Offsets for transform_func arguments
  *
  *	typedef void (*transform_func)( GLvector4f *to_vec, 
- *	                                const GLmatrix *mat, 
+ *	                                const GLfloat m[16], 
  *	                                const GLvector4f *from_vec, 
  *	                                const GLubyte *clipmask,
  *	                                const GLubyte flag );

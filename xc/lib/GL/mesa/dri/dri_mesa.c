@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/dri/dri_mesa.c,v 1.8 2000/06/26 05:41:29 martin Exp $ */
+/* $XFree86: xc/lib/GL/mesa/dri/dri_mesa.c,v 1.11 2000/10/11 17:27:32 martin Exp $ */
 /**************************************************************************
 
 Copyright 1998-1999 Precision Insight, Inc., Cedar Park, Texas.
@@ -132,6 +132,19 @@ static void __driMesaRemoveDrawable(__DRIdrawable *pdraw)
     }
 }
 
+static __DRIdrawable *__driMesaFindUnboundDrawable(void)
+{
+    GLXDrawable draw;
+    __DRIdrawable *pdraw;
+
+    while (drmHashFirst(drawHash, &draw, (void **)&pdraw)) {
+	__DRIdrawablePrivate *pdp = (__DRIdrawablePrivate *)pdraw->private;
+	if (!pdp->refcount)
+	    return pdraw;
+    }
+    return NULL;
+}
+
 /*****************************************************************/
 
 static void driMesaInitAPI(__MesaAPI *MesaAPI)
@@ -204,8 +217,8 @@ static Bool driMesaUnbindContext(Display *dpy, int scrn,
 	*/
 
 	/* Delete drawable if no longer referenced by any contexts */
-	(*pdraw->destroyDrawable)(dpy, pdraw->private);
 	__driMesaRemoveDrawable(pdraw);
+	(*pdraw->destroyDrawable)(dpy, pdraw->private);
 	Xfree(pdraw);
 #endif
     }
@@ -285,7 +298,7 @@ static Bool driMesaBindContext(Display *dpy, int scrn,
 	DRM_SPINUNLOCK(&psp->pSAREA->drawable_lock, psp->drawLockID);
     }
 
-    /* Bind Mesa's drawable to Mesa's context */
+    /* Call device-specific MakeCurrent */
     (*psp->MesaAPI.MakeCurrent)(pcp, pdp, pdp);
 
     return GL_TRUE;
@@ -293,6 +306,13 @@ static Bool driMesaBindContext(Display *dpy, int scrn,
 
 /*****************************************************************/
 
+/*
+ * This function basically updates the __DRIdrawablePrivate struct's
+ * cliprect information by calling XF86DRIGetDrawableInfo().
+ * This is usually called by a macro which compares the
+ * __DRIdrwablePrivate pStamp and lastStamp values.  If the values
+ * are different that means we have to update the clipping info.
+ */
 void driMesaUpdateDrawableInfo(Display *dpy, int scrn,
 			       __DRIdrawablePrivate *pdp)
 {
@@ -317,7 +337,6 @@ void driMesaUpdateDrawableInfo(Display *dpy, int scrn,
     if (pdp->pBackClipRects) {
 	Xfree(pdp->pBackClipRects); 
     }
-
 
     DRM_SPINUNLOCK(&psp->pSAREA->drawable_lock, psp->drawLockID);
 
@@ -533,11 +552,14 @@ static void driMesaDestroyContext(Display *dpy, int scrn, void *private)
                    reference this drawable, so we can destroy the
                    drawable and remove it from the hash table */
 		pdraw = __driMesaFindDrawable(pdp->draw);
-		(*pdraw->destroyDrawable)(dpy, pdraw->private);
 		__driMesaRemoveDrawable(pdraw);
+		(*pdraw->destroyDrawable)(dpy, pdraw->private);
 		Xfree(pdraw);
 	    }
 	}
+	while ((pdraw = __driMesaFindUnboundDrawable()) != NULL)
+	    __driMesaRemoveDrawable(pdraw);
+
 	(void)XF86DRIDestroyContext(dpy, scrn, pcp->contextID);
 	(*pcp->driScreenPriv->MesaAPI.DestroyContext)(pcp);
         gl_destroy_context(pcp->mesaContext);

@@ -1,3 +1,5 @@
+/* $XFree86: xc/extras/Mesa/include/GL/glext.h,v 1.4 2000/09/26 15:56:28 tsi Exp $ */
+
 #ifndef __glext_h_
 #define __glext_h_
 
@@ -2712,6 +2714,12 @@ extern void APIENTRY glCombinerOutputNV (GLenum, GLenum, GLenum, GLenum, GLenum,
 extern void APIENTRY glFinalCombinerInputNV (GLenum, GLenum, GLenum, GLenum);
 extern void APIENTRY glGetCombinerInputParameterfvNV (GLenum, GLenum, GLenum, GLenum, GLfloat *);
 extern void APIENTRY glGetCombinerInputParameterivNV (GLenum, GLenum, GLenum, GLenum, GLint *);
+#ifdef VMS
+   #define glGetCombinerOutputParameterfvNV glGetCombinerOutputParameterfvN
+   #define glGetCombinerOutputParameterivNV glGetCombinerOutputParameterivN
+   #define glGetFinalCombinerInputParameterfvNV glGetFinalCombinerInputParafvNV
+   #define glGetFinalCombinerInputParameterivNV glGetFinalCombinerInputParaivNV
+#endif
 extern void APIENTRY glGetCombinerOutputParameterfvNV (GLenum, GLenum, GLenum, GLfloat *);
 extern void APIENTRY glGetCombinerOutputParameterivNV (GLenum, GLenum, GLenum, GLint *);
 extern void APIENTRY glGetFinalCombinerInputParameterfvNV (GLenum, GLenum, GLfloat *);

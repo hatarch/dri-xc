@@ -21,7 +21,7 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
-/* $XFree86: xc/programs/Xserver/hw/kdrive/fbdev/fbdev.h,v 1.7 2000/09/22 06:25:08 keithp Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/kdrive/fbdev/fbdev.h,v 1.8 2000/09/27 20:46:36 keithp Exp $ */
 
 #ifndef _FBDEV_H_
 #define _FBDEV_H_
@@ -40,11 +40,11 @@ typedef struct _fbdevPriv {
     int				fd;
     char			*fb;
     char			*fb_base;
-    Bool			rotate;
 } FbdevPriv;
     
 typedef struct _fbdevScrPriv {
     Bool			rotate;
+    Bool			shadow;
 } FbdevScrPriv;
 
 Bool

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/xaa/xaaCpyArea.c,v 1.11 2000/04/01 22:42:04 mvojkovi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/xaa/xaaCpyArea.c,v 1.12 2000/09/28 20:47:59 mvojkovi Exp $ */
 
 #include "misc.h"
 #include "xf86.h"
@@ -69,7 +69,8 @@ XAACopyArea(
 	       IS_OFFSCREEN_PIXMAP(pSrcDrawable)) {
 	if(infoRec->ReadPixmap && (pGC->alu == GXcopy) &&
 	   (pSrcDrawable->bitsPerPixel == pDstDrawable->bitsPerPixel) &&
-	  ((pGC->planemask & infoRec->FullPlanemask) == infoRec->FullPlanemask))
+	  ((pGC->planemask & infoRec->FullPlanemasks[pSrcDrawable->depth - 1])
+              == infoRec->FullPlanemasks[pSrcDrawable->depth - 1]))
 	{
             return (XAABitBlt( pSrcDrawable, pDstDrawable,
 		pGC, srcx, srcy, width, height, dstx, dsty,

@@ -22,6 +22,7 @@
  * AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
  * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
+/* $XFree86: xc/extras/Mesa/src/render_tmp.h,v 1.6 2000/09/26 15:56:33 tsi Exp $ */
 
 /*
  * New (3.1) transformation code written by Keith Whitwell.
@@ -210,13 +211,15 @@ static void TAG(render_vb_poly)( struct vertex_buffer *VB,
 	 RENDER_TRI( start, j-1, j, start, 0 );
 	 EDGEFLAG_POLY_TRI_POST( start, j-1, j, start );
       }
+      if (VB->Flag[count] & VERT_END) {
+	 RESET_STIPPLE;
+      }
    }
    else {
       for (j=start+2;j<count;j++) {
 	 RENDER_TRI( start, j-1, j, start, 0 );
       }
    }
-   RESET_STIPPLE;
    POSTFIX;
 }
 

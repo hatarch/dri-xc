@@ -1,3 +1,4 @@
+/* $XFree86: xc/lib/font/X-TrueType/cconvversion.h,v 1.4 2000/09/26 15:57:01 tsi Exp $ */
 #if (!defined(__CODECONV_H))
 #define __CODECONV_H
 
@@ -67,7 +68,7 @@ static pointer \
 name ## Setup(pointer module, pointer opts, int *errmaj, int *errmin) \
 { \
 	ModuleSetupArg *moduleArg = (ModuleSetupArg*)opts; \
-	return (pointer) name ## _entrypoint (\
+	return (pointer)(long) name ## _entrypoint (\
 		moduleArg->charSetHints,\
 		moduleArg->refCodeConverterInfo,\
 		moduleArg->refMapID); \
@@ -78,7 +79,7 @@ static pointer \
 name ## Setup(pointer module, pointer opts, int *errmaj, int *errmin) \
 { \
 	ModuleSetupArg *moduleArg = (ModuleSetupArg*)opts; \
-	return (pointer) name ## _entrypoint (\
+	return (pointer)(long) name ## _entrypoint (\
 		moduleArg->charSetHints,\
 		moduleArg->refCodeConverterInfo,\
 		moduleArg->refMapID); \

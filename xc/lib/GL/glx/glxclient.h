@@ -1,5 +1,3 @@
-#ifndef _GLX_client_h_
-#define _GLX_client_h_
 
 /*
 ** The contents of this file are subject to the GLX Public License Version 1.0
@@ -20,6 +18,7 @@
 ** are Copyright (c) 1991-9 Silicon Graphics, Inc. All Rights Reserved.
 **
 */
+/* $XFree86: xc/lib/GL/glx/glxclient.h,v 1.9 2000/09/26 15:56:46 tsi Exp $ */
 
 /*
  * Direct rendering support added by Precision Insight, Inc.
@@ -29,6 +28,8 @@
  *
  */
 
+#ifndef _GLX_client_h_
+#define _GLX_client_h_
 #define NEED_REPLIES
 #define NEED_EVENTS
 #include <string.h>
@@ -42,6 +43,9 @@
 #include "glapitable.h"
 #ifdef NEED_GL_FUNCS_WRAPPED
 #include "indirect.h"
+#endif
+#ifdef XTHREADS
+#include "Xthreads.h"
 #endif
 
 
@@ -560,8 +564,15 @@ extern __GLXcontext *__glXcurrentContext;
 ** Global lock for all threads in this address space using the GLX
 ** extension
 */
+#if defined(GLX_DIRECT_RENDERING) && defined(XTHREADS)
+extern xmutex_rec __glXmutex;
+extern xmutex_rec __glXSwapBuffersMutex;
+#define __glXLock()    xmutex_lock(&__glXmutex)
+#define __glXUnlock()  xmutex_unlock(&__glXmutex)
+#else
 #define __glXLock()
 #define __glXUnlock()
+#endif
 
 /*
 ** Setup for a command.  Initialize the extension for dpy if necessary.

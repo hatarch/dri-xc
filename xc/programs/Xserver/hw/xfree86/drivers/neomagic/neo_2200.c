@@ -1,4 +1,4 @@
-/**********************************************************************
+/********************************************************************
 Copyright 1998, 1999 by Precision Insight, Inc., Cedar Park, Texas.
 
                         All Rights Reserved
@@ -22,8 +22,7 @@ RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF
 CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
 CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 **********************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/neomagic/neo_2200.c,v 1.8 2000/09/19 12:46:17 eich Exp $ */
-
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/neomagic/neo_2200.c,v 1.12 2000/10/17 21:36:15 mvojkovi Exp $ */
 /*
  * The original Precision Insight driver for
  * XFree86 v.3.3 has been sponsored by Red Hat.
@@ -119,6 +118,7 @@ Neo2200AccelInit(ScreenPtr pScreen)
     NEOPtr nPtr = NEOPTR(pScrn);
     NEOACLPtr nAcl = NEOACLPTR(pScrn);
     BoxRec AvailFBArea;
+    int lines;
 
     nPtr->AccelInfoRec = infoPtr = XAACreateInfoRec();
     if(!infoPtr) return FALSE;
@@ -126,8 +126,8 @@ Neo2200AccelInit(ScreenPtr pScreen)
     /*
      * Set up the main acceleration flags.
      */
-    infoPtr->Flags |= LINEAR_FRAMEBUFFER | OFFSCREEN_PIXMAPS;
-    if(nAcl->cacheEnd > nAcl->cacheStart) infoPtr->Flags = PIXMAP_CACHE;
+    infoPtr->Flags = LINEAR_FRAMEBUFFER | OFFSCREEN_PIXMAPS;
+    if(nAcl->cacheEnd > nAcl->cacheStart) infoPtr->Flags |= PIXMAP_CACHE;
 #if 0
     infoPtr->PixmapCacheFlags |= DO_NOT_BLIT_STIPPLES;
 #endif
@@ -158,9 +158,12 @@ Neo2200AccelInit(ScreenPtr pScreen)
 
 
     infoPtr->ScanlineCPUToScreenColorExpandFillFlags = ( NO_PLANEMASK |
-						  SCANLINE_PAD_DWORD |
-						 CPU_TRANSFER_PAD_DWORD |
-						 BIT_ORDER_IN_BYTE_MSBFIRST );
+#ifdef NEO_DO_CLIPPING
+							 LEFT_EDGE_CLIPPING |
+#endif
+							 SCANLINE_PAD_DWORD |
+							 CPU_TRANSFER_PAD_DWORD |
+							 BIT_ORDER_IN_BYTE_MSBFIRST );
     infoPtr->ScanlineColorExpandBuffers =
 	(unsigned char **)xnfalloc(sizeof(char*));
     infoPtr->ScanlineColorExpandBuffers[0] =
@@ -173,7 +176,7 @@ Neo2200AccelInit(ScreenPtr pScreen)
     infoPtr->SubsequentColorExpandScanline =
 	Neo2200SubsequentColorExpandScanline;
 
-
+#if 0
     /* 8x8 pattern fills */
     infoPtr->Mono8x8PatternFillFlags = NO_PLANEMASK
 	| HARDWARE_PATTERN_PROGRAMMED_ORIGIN
@@ -183,6 +186,7 @@ Neo2200AccelInit(ScreenPtr pScreen)
 	Neo2200SetupForMono8x8PatternFill;
     infoPtr->SubsequentMono8x8PatternFillRect = 
 	Neo2200SubsequentMono8x8PatternFill;
+#endif
 
     /*
      * Setup some global variables
@@ -238,15 +242,21 @@ Neo2200AccelInit(ScreenPtr pScreen)
 	return FALSE;
     }
 
+    lines =  nAcl->cacheEnd /
+      (pScrn->displayWidth * (pScrn->bitsPerPixel >> 3));
+    if(lines > 1024) lines = 1024;
+
     AvailFBArea.x1 = 0;
     AvailFBArea.y1 = 0;
     AvailFBArea.x2 = pScrn->displayWidth;
-    AvailFBArea.y2 = nAcl->cacheEnd /
-      (pScrn->displayWidth * (pScrn->bitsPerPixel >> 3));
+    AvailFBArea.y2 = lines;
     xf86InitFBManager(pScreen, &AvailFBArea); 
 
-    return(XAAInit(pScreen, infoPtr));
+    xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
+               "Using %i scanlines of offscreen memory for pixmap caching\n",
+                lines - pScrn->virtualY);
 
+    return(XAAInit(pScreen, infoPtr));
 }
 
 static void
@@ -289,7 +299,9 @@ Neo2200SubsequentScreenToScreenCopy(ScrnInfoPtr pScrn,
     if ((dstY < srcY) || ((dstY == srcY) && (dstX < srcX))) {
 	/* start with upper left corner */
 	WAIT_ENGINE_IDLE();
+#if 0
 	OUTREG(NEOREG_BLTCNTL, nAcl->tmpBltCntlFlags);
+#endif
 	OUTREG(NEOREG_SRCSTARTOFF,
             (srcY * nAcl->Pitch) + (srcX * nAcl->PixelWidth));
 	OUTREG(NEOREG_DSTSTARTOFF,
@@ -299,10 +311,12 @@ Neo2200SubsequentScreenToScreenCopy(ScrnInfoPtr pScrn,
     else {
 	/* start with lower right corner */
 	WAIT_ENGINE_IDLE();
+#if 0
 	OUTREG(NEOREG_BLTCNTL, (nAcl->tmpBltCntlFlags 
 				| NEO_BC0_X_DEC
 				| NEO_BC0_DST_Y_DEC 
 				| NEO_BC0_SRC_Y_DEC));
+#endif
 	OUTREG(NEOREG_SRCSTARTOFF,
             ((srcY+h-1) * nAcl->Pitch) + ((srcX+w-1) 
 						 * nAcl->PixelWidth));
@@ -452,7 +466,10 @@ Neo2200SetupForScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
 					 NEO_BC0_SRC_TRANS    |
 					 NEO_BC3_SKIP_MAPPING |
 					 NEO_BC3_DST_XY_ADDR  | 
-					 neo2200Rop[rop]);
+#ifdef NEO_DO_CLIPPING
+				         NEO_BC3_CLIP_ON      |
+#endif
+				         neo2200Rop[rop]);
 
 	WAIT_ENGINE_IDLE();
 	/*OUTREG16(NEOREG_BLTMODE, nAcl->BltModeFlags);*/
@@ -466,12 +483,14 @@ Neo2200SetupForScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
 					 NEO_BC0_SRC_MONO     |
 					 NEO_BC3_SKIP_MAPPING |
 					 NEO_BC3_DST_XY_ADDR  | 
+#ifdef NEO_DO_CLIPPING
+ 				         NEO_BC3_CLIP_ON      |
+#endif
 					 neo2200Rop[rop]);
 
 	WAIT_ENGINE_IDLE();
 	/*OUTREG16(NEOREG_BLTMODE, nAcl->BltModeFlags);*/
 	OUTREG(NEOREG_BLTSTAT, nAcl->BltModeFlags << 16);
-	OUTREG(NEOREG_BLTCNTL, nAcl->tmpBltCntlFlags);
 	OUTREG(NEOREG_FGCOLOR, fg);
 	OUTREG(NEOREG_BGCOLOR, bg);
     }
@@ -486,17 +505,28 @@ Neo2200SubsequentScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
 {
     NEOPtr nPtr = NEOPTR(pScrn);
     NEOACLPtr nAcl = NEOACLPTR(pScrn);
+#ifdef NEO_DO_CLIPPING
+        w = (w + 31) & ~31;
+#else
     nAcl->CPUToScreenColorExpandFill_x = x;
     nAcl->CPUToScreenColorExpandFill_y = y;
     nAcl->CPUToScreenColorExpandFill_w = w;
     nAcl->CPUToScreenColorExpandFill_h = h;
     nAcl->CPUToScreenColorExpandFill_skipleft = skipleft;
-
+#endif
     OUTREG(NEOREG_BLTCNTL, nAcl->tmpBltCntlFlags 
 	   | ((skipleft << 2) & 0x1C));
+ #ifdef NEO_DO_CLIPPING
+    OUTREG(NEOREG_CLIPLT, (y << 16) | (x + skipleft));
+    OUTREG(NEOREG_CLIPRB, ((y + h) << 16) | (x + w));
+#endif
     OUTREG(NEOREG_SRCSTARTOFF, 0);
     OUTREG(NEOREG_DSTSTARTOFF, (y<<16) | (x & 0xffff));
+#ifdef NEO_DO_CLIPPING
+    OUTREG(NEOREG_XYEXT, (h<<16) | (w & 0xffff));
+#else
     OUTREG(NEOREG_XYEXT, (1<<16) | (w & 0xffff));
+#endif
 }
 
 static void
@@ -505,6 +535,10 @@ Neo2200SubsequentColorExpandScanline(ScrnInfoPtr pScrn,	int bufno)
     NEOPtr nPtr = NEOPTR(pScrn);
     NEOACLPtr nAcl = NEOACLPTR(pScrn);
 
+#ifdef NEO_DO_CLIPPING
+    /* Should I be waiting for fifo slots to prevent retries ?
+       How do I do that on this engine ? */
+#else
     if (!(--nAcl->CPUToScreenColorExpandFill_h))
 	return;
 
@@ -516,6 +550,7 @@ Neo2200SubsequentColorExpandScanline(ScrnInfoPtr pScrn,	int bufno)
 	   | (nAcl->CPUToScreenColorExpandFill_x & 0xffff));
     OUTREG(NEOREG_XYEXT, (1<<16)
 	   | (nAcl->CPUToScreenColorExpandFill_w & 0xffff));
+#endif
 }
 
 static void

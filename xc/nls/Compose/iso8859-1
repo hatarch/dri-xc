@@ -3,7 +3,7 @@
 # ISO 8859-1 (Latin1) Compose Sequence
 #
 #
-# $XFree86: xc/nls/Compose/iso8859-1,v 1.4 2000/06/13 23:15:49 dawes Exp $
+# $XFree86: xc/nls/Compose/iso8859-1,v 1.5 2000/10/27 18:30:50 dawes Exp $
 #
 # Sequence Definition
 #
@@ -12,7 +12,7 @@
 <Multi_key> <plus> <plus>		: "#"	numbersign
 <Multi_key> <apostrophe> <space>	: "'"	apostrophe
 <Multi_key> <space> <apostrophe>	: "'"	apostrophe
-<Multi_key> <A> <A>			: "@"	at
+<Multi_key> <A> <T>			: "@"	at
 <Multi_key> <parenleft> <parenleft>	: "["	bracketleft
 <Multi_key> <slash> <slash>		: "\\"	backslash
 <Multi_key> <slash> <less>		: "\\"	backslash
@@ -99,6 +99,7 @@
 <Multi_key> <0> <c>			: "\251"	copyright
 <Multi_key> <C> <0>			: "\251"	copyright
 <Multi_key> <0> <C>			: "\251"	copyright
+<Multi_key> <parenleft> <c>		: "\251"	copyright
 <Multi_key> <a> <underscore>		: "\252"	ordfeminine
 <Multi_key> <underscore> <a>		: "\252"	ordfeminine
 <Multi_key> <A> <underscore>		: "\252"	ordfeminine
@@ -161,6 +162,7 @@
 <Multi_key> <minus> <minus>		: "\255"	hyphen
 <Multi_key> <R> <O>			: "\256"	registered
 <Multi_key> <O> <R>			: "\256"	registered
+<Multi_key> <parenleft> <r>		: "\256"	registered
 <Multi_key> <minus> <asciicircum>	: "\257"	macron
 <Multi_key> <asciicircum> <minus>	: "\257"	macron
 <Multi_key> <underscore> <asciicircum>	: "\257"	macron
@@ -193,6 +195,8 @@
 <Multi_key> <diaeresis> <A>		: "\304"	Adiaeresis
 <Multi_key> <A> <asterisk>		: "\305"	Aring
 <Multi_key> <asterisk> <A>		: "\305"	Aring
+<Multi_key> <A> <A>			: "\305"	Aring
+<Multi_key> <A> <O>			: "\305"	Aring
 <Multi_key> <A> <E>			: "\306"	AE
 <Multi_key> <a> <grave>			: "\340"	agrave
 <Multi_key> <grave> <a>			: "\340"	agrave
@@ -214,6 +218,8 @@
 <Multi_key> <diaeresis> <a>		: "\344"	adiaeresis
 <Multi_key> <a> <asterisk>		: "\345"	aring
 <Multi_key> <asterisk> <a>		: "\345"	aring
+<Multi_key> <a> <a>			: "\345"	aring
+<Multi_key> <a> <o>			: "\345"	aring
 <Multi_key> <a> <e>			: "\346"	ae
 <Multi_key> <acute> <C>                 : "\307"        Ccedilla
 <Multi_key> <acute> <c>                 : "\347"        ccedilla
@@ -385,6 +391,8 @@
 <dead_grave> <space>			: "`"	grave
 <dead_acute> <space>			: "'"	apostrophe
 <dead_doubleacute> <space>		: "\""	quotedbl
+<dead_abovering> <space>		: "\260"	degree
+<dead_abovering> <dead_abovering>	: "\260"	degree
 <dead_circumflex> <0>			: "\260"	degree
 <dead_circumflex> <1>			: "\271"	onesuperior
 <dead_circumflex> <2>			: "\262"	twosuperior
@@ -398,11 +406,13 @@
 <dead_cedilla> <comma>			: "\270"	cedilla
 <dead_diaeresis> <quotedbl>		: "\250"	diaeresis
 # Accented Alphabet
+<dead_abovering> <A>			: "\305"	Aring
 <dead_grave> <A>			: "\300"	Agrave
 <dead_acute> <A>			: "\301"	Aacute
 <dead_circumflex> <A>			: "\302"	Acircumflex
 <dead_tilde> <A>			: "\303"	Atilde
 <dead_diaeresis> <A>			: "\304"	Adiaeresis
+<dead_abovering> <a>			: "\345"	aring
 <dead_grave> <a>			: "\340"	agrave
 <dead_acute> <a>			: "\341"	aacute
 <dead_circumflex> <a>			: "\342"	acircumflex
@@ -451,10 +461,12 @@
 <dead_acute> <Y>			: "\335"	Yacute
 <dead_acute> <y>			: "\375"	yacute
 <dead_diaeresis> <y>			: "\377"	ydiaeresis
+# Useful for portuguese language
 <dead_acute> <C>                        : "\307"        Ccedilla
 <dead_acute> <c>                        : "\347"        ccedilla
 <dead_acute> <dead_acute>               : "'"           apostrophe
 <dead_grave> <dead_grave>               : "`"           grave
+# These are for us_intl, that does not has diaeresis, etc
 <dead_diaeresis> <space>                : "\""          quotedbl
 <dead_diaeresis> <dead_diaeresis>       : "\""          quotedbl
 <dead_tilde> <dead_tilde>               : "~"           asciitilde
@@ -646,6 +658,8 @@ Ctrl<T> <A> <diaeresis>			: "\304"	Adiaeresis
 Ctrl<T> <diaeresis> <A>			: "\304"	Adiaeresis
 Ctrl<T> <A> <asterisk>			: "\305"	Aring
 Ctrl<T> <asterisk> <A>			: "\305"	Aring
+Ctrl<T> <A> <A>				: "\305"	Aring
+Ctrl<T> <A> <O>				: "\305"	Aring
 Ctrl<T> <A> <E>				: "\306"	AE
 Ctrl<T> <a> <grave>			: "\340"	agrave
 Ctrl<T> <grave> <a>			: "\340"	agrave
@@ -667,6 +681,8 @@ Ctrl<T> <a> <diaeresis>			: "\344"	adiaeresis
 Ctrl<T> <diaeresis> <a>			: "\344"	adiaeresis
 Ctrl<T> <a> <asterisk>			: "\345"	aring
 Ctrl<T> <asterisk> <a>			: "\345"	aring
+Ctrl<T> <a> <a>				: "\345"	aring
+Ctrl<T> <a> <o>				: "\345"	aring
 Ctrl<T> <a> <e>				: "\346"	ae
 Ctrl<T> <C> <comma>			: "\307"	Ccedilla
 Ctrl<T> <comma> <C>			: "\307"	Ccedilla
