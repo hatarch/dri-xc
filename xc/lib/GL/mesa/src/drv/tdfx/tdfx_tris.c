@@ -403,6 +403,9 @@ void tdfxDDToggleTriCliprects( GLcontext *ctx )
    if (ctx->Driver.PointsFunc == rast_tab[oldidx].points)
       ctx->Driver.PointsFunc = rast_tab[newidx].points;
 
+   if (ctx->Driver.RenderVBRawTab == rast_tab[oldidx].render_tab)
+      ctx->Driver.RenderVBRawTab = rast_tab[newidx].render_tab;
+
    if (ctx->TriangleFunc == rast_tab[oldidx].triangle)
       ctx->TriangleFunc = rast_tab[newidx].triangle;
 
