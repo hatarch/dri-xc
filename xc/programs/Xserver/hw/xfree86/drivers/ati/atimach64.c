@@ -1035,11 +1035,35 @@ ATIMach64Sync
     if (pATI->directRenderingEnabled) {
 	ATIHWPtr pATIHW = &pATI->NewHW;
 
+	if (pATI->OptionMMIOCache) {
+	    /* "Invalidate" the MMIO cache so the cache slots get updated */
+	    UncacheRegister(SRC_CNTL);
+	    UncacheRegister(HOST_CNTL);
+/*  	    UncacheRegister(PAT_REG0); */
+/*  	    UncacheRegister(PAT_REG1); */
+	    UncacheRegister(PAT_CNTL);
+	    UncacheRegister(SC_LEFT_RIGHT);
+	    UncacheRegister(SC_TOP_BOTTOM);
+	    UncacheRegister(DP_BKGD_CLR);
+	    UncacheRegister(DP_FRGD_CLR);
+	    UncacheRegister(DP_WRITE_MASK);
+	    UncacheRegister(DP_MIX);
+	    UncacheRegister(CLR_CMP_CLR);
+	    UncacheRegister(CLR_CMP_MSK);
+	    UncacheRegister(CLR_CMP_CNTL);
+	}
+
 	ATIDRIWaitForIdle(pATI);
 
 	outr( BUS_CNTL, pATIHW->bus_cntl );
 
+	/* DRI uses GUI_TRAJ_CNTL, which is a composite of 
+	 * src_cntl, dst_cntl, and pat_cntl
+	 */
 	outf( SRC_CNTL, pATIHW->src_cntl );
+	outf( DST_CNTL, pATIHW->dst_cntl );
+	outf( PAT_CNTL, pATIHW->pat_cntl );
+
 	outf( DST_OFF_PITCH, pATIHW->dst_off_pitch );
 	outf( SRC_OFF_PITCH, pATIHW->src_off_pitch );
 	outf( DP_SRC, pATIHW->dp_src );
@@ -1055,6 +1079,25 @@ ATIMach64Sync
 	      SetWord(pATIHW->sc_right, 1) | SetWord(pATIHW->sc_left, 0) );
 	outf( SC_TOP_BOTTOM,
 	      SetWord(pATIHW->sc_bottom, 1) | SetWord(pATIHW->sc_top, 0) );
+
+	if (pATI->OptionMMIOCache) {
+	    /* Now that the cache slots reflect the register state, re-enable MMIO cache */
+	    CacheRegister(SRC_CNTL);
+	    CacheRegister(HOST_CNTL);
+/*  	    CacheRegister(PAT_REG0); */
+/*  	    CacheRegister(PAT_REG1); */
+	    CacheRegister(PAT_CNTL);
+	    CacheRegister(SC_LEFT_RIGHT);
+	    CacheRegister(SC_TOP_BOTTOM);
+	    CacheRegister(DP_BKGD_CLR);
+	    CacheRegister(DP_FRGD_CLR);
+	    CacheRegister(DP_WRITE_MASK);
+	    CacheRegister(DP_MIX);
+	    CacheRegister(CLR_CMP_CLR);
+	    CacheRegister(CLR_CMP_MSK);
+	    CacheRegister(CLR_CMP_CNTL);
+	}
+
     }
 #endif
 
