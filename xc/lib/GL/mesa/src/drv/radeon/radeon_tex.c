@@ -446,7 +446,7 @@ static void radeonTexSubImage2D( GLcontext *ctx, GLenum target, GLint level,
    }
 }
 
-
+#if 0
 static void radeonTexImage3D( GLcontext *ctx, GLenum target, GLint level,
                               GLint internalFormat,
                               GLint width, GLint height, GLint depth,
@@ -514,6 +514,7 @@ static void radeonTexSubImage3D( GLcontext *ctx, GLenum target, GLint level,
       RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_TEX1 );
    }
 }
+#endif
 
 
 #define SCALED_FLOAT_TO_BYTE( x, scale ) \
