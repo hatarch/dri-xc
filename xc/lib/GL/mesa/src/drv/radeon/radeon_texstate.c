@@ -1085,6 +1085,12 @@ static void radeonUpdateTextureUnit( GLcontext *ctx, int unit )
       radeonTexObjPtr t = (radeonTexObjPtr) tObj->DriverData;
       GLuint flag = RADEON_UPLOAD_TEX0<<unit;
 
+      /* fallback if there's a texture border */
+      if (tObj->Image[tObj->BaseLevel]->Border > 0) {
+         FALLBACK( rmesa, RADEON_FALLBACK_TEXTURE, GL_TRUE );
+         return;
+      }
+
       /* Upload teximages (not pipelined)
        */
       if (t->dirty_images) {
