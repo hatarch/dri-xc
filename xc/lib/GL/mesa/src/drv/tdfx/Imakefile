@@ -1,3 +1,4 @@
+XCOMM $XFree86: xc/lib/GL/mesa/src/drv/tdfx/Imakefile,v 1.10 2000/08/04 03:51:44 tsi Exp $
 
 #include <Threads.tmpl>
 
@@ -47,7 +48,7 @@ MESA_INCLUDES = -I. -I.. -I../../include
        HIOBJS = ../../../../highpc.o
        LOOBJS = ../../../../lowpc.o
 #else
-       HIOBJS =
+       HIOBJS = 
        LOOBJS =
 #endif
 
@@ -134,8 +135,7 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		../../vertices.c \
 		../../winpos.c \
 		../../xform.c \
-		../../zoom.c \
-		../../X86/common_x86.c
+		../../zoom.c
 
      MESAOBJS = ../../aatriangle.o \
 		../../accum.o \
