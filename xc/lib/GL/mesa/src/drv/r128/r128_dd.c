@@ -45,7 +45,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "X86/common_x86_asm.h"
 #endif
 
-#define R128_DATE	"20010101"
+#define R128_DATE	"20010405"
 
 
 /* Return the width and height of the current color buffer.
@@ -73,29 +73,33 @@ static const GLubyte *r128DDGetString( GLcontext *ctx, GLenum name )
       return (GLubyte *)"VA Linux Systems, Inc.";
 
    case GL_RENDERER:
-      sprintf((void *)buffer, "Mesa DRI Rage128 " R128_DATE );
+      sprintf( (void *)buffer, "Mesa DRI Rage128 " R128_DATE );
 
       /* Append any chipset-specific information.
        */
       if ( R128_IS_PRO( rmesa ) ) {
-	 strncat( (pointer)buffer, " Pro", 4 );
+	 strncat( buffer, " Pro", 4 );
       }
       if ( R128_IS_MOBILITY( rmesa ) ) {
-	 strncat( (pointer)buffer, " M3", 3 );
+	 strncat( buffer, " M3", 3 );
       }
 
-      /* Append any AGP-specific information.
+      /* Append any AGP/PCI-specific information.
        */
-      switch ( rmesa->r128Screen->AGPMode ) {
-      case 1:
-	 strncat( (pointer)buffer, " AGP 1x", 7 );
-	 break;
-      case 2:
-	 strncat( (pointer)buffer, " AGP 2x", 7 );
-	 break;
-      case 4:
-	 strncat( (pointer)buffer, " AGP 4x", 7 );
-	 break;
+      if ( rmesa->r128Screen->IsPCI ) {
+	 strncat( (pointer)buffer, " PCI", 4 );
+      } else {
+	 switch ( rmesa->r128Screen->AGPMode ) {
+	 case 1:
+	    strncat( (pointer)buffer, " AGP 1x", 7 );
+	    break;
+	 case 2:
+	    strncat( (pointer)buffer, " AGP 2x", 7 );
+	    break;
+	 case 4:
+	    strncat( (pointer)buffer, " AGP 4x", 7 );
+	    break;
+	 }
       }
 
       /* Append any CPU-specific information.
@@ -103,6 +107,11 @@ static const GLubyte *r128DDGetString( GLcontext *ctx, GLenum name )
 #ifdef USE_X86_ASM
       if ( gl_x86_cpu_features ) {
 	 strncat( (pointer)buffer, " x86", 4 );
+      }
+#endif
+#ifdef USE_MMX_ASM
+      if ( cpu_has_mmx ) {
+	 strncat( buffer, "/MMX", 4 );
       }
 #endif
 #ifdef USE_3DNOW_ASM
@@ -182,6 +191,7 @@ void r128DDInitExtensions( GLcontext *ctx )
    gl_extensions_disable( ctx, "GL_ARB_texture_cube_map" );
 
    gl_extensions_disable( ctx, "GL_EXT_blend_color" );
+   gl_extensions_disable( ctx, "GL_EXT_blend_func_separate" );
    gl_extensions_disable( ctx, "GL_EXT_blend_logic_op" );
    gl_extensions_disable( ctx, "GL_EXT_blend_minmax" );
    gl_extensions_disable( ctx, "GL_EXT_blend_subtract" );

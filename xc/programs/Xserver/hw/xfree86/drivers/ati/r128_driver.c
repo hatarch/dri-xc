@@ -107,6 +107,8 @@
 #define MAX(a,b) ((a)>(b)?(a):(b))
 #endif
 
+#define USE_CRT_ONLY	0
+
 				/* Forward definitions for driver functions */
 static Bool R128CloseScreen(int scrnIndex, ScreenPtr pScreen);
 static Bool R128SaveScreen(ScreenPtr pScreen, int mode);
@@ -133,6 +135,10 @@ typedef enum {
   OPTION_RING_SIZE,
   OPTION_BUFFER_SIZE,
   OPTION_USE_CCE_2D,
+#endif
+#if USE_CRT_ONLY
+  /* FIXME: Disable CRTOnly until it is tested */
+  OPTION_CRT,
 #endif
   OPTION_BIOS_DISPLAY,
   OPTION_PANEL_WIDTH,
@@ -620,7 +626,7 @@ static Bool R128GetPLLParameters(ScrnInfoPtr pScrn)
     R128InfoPtr   info = R128PTR(pScrn);
     R128PLLPtr    pll  = &info->pll;
 
-#if defined(__powerpc__)
+#if defined(__powerpc__) || defined(__alpha__)
     /* there is no bios under Linux PowerPC but Open Firmware
        does set up the PLL registers properly and we can use
        those to calculate xclk and find the reference divider */
@@ -1180,9 +1186,7 @@ static Bool R128PreInitDRI(ScrnInfoPtr pScrn)
 {
     R128InfoPtr   info = R128PTR(pScrn);
 
-    if (info->IsPCI) {
-	info->CCEMode = R128_DEFAULT_CCE_PIO_MODE;
-    } else if (xf86ReturnOptValBool(R128Options, OPTION_CCE_PIO, FALSE)) {
+    if (xf86ReturnOptValBool(R128Options, OPTION_CCE_PIO, FALSE)) {
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Forcing CCE into PIO mode\n");
 	info->CCEMode = R128_DEFAULT_CCE_PIO_MODE;
     } else {
