@@ -413,6 +413,7 @@ static Bool GLINTDRIKernelInit( ScreenPtr pScreen )
    init.mmio1 = pGlintDRI->registers1.handle;
    init.mmio2 = pGlintDRI->registers2.handle;
    init.mmio3 = pGlintDRI->registers3.handle;
+   init.num_rast = pGlint->numMultiDevices;
 
    if (!pGlint->PCIMode) {
        init.pcimode = 0;

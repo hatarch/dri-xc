@@ -55,6 +55,7 @@ typedef struct {
    unsigned int mmio2;
    unsigned int mmio3;
    unsigned int buffers_offset;
+   int num_rast;
 } drmGAMMAInit;
 
 extern int drmGAMMAInitDMA( int fd, drmGAMMAInit *info );
