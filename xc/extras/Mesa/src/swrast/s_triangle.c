@@ -2,7 +2,7 @@
 
 /*
  * Mesa 3-D graphics library
- * Version:  4.0.1
+ * Version:  4.0.2
  *
  * Copyright (C) 1999-2001  Brian Paul   All Rights Reserved.
  *
@@ -339,7 +339,7 @@ struct affine_info
    GLint smask, tmask;
    GLint twidth_log2;
    const GLchan *texture;
-   GLchan er, eg, eb, ea;
+   GLfixed er, eg, eb, ea;
    GLint tbytesline, tsize;
    GLint fixedToDepthShift;
 };
@@ -430,7 +430,12 @@ affine_span(GLcontext *ctx, struct triangle_span *span,
 
 /* shortcuts */
 
-#define NEAREST_RGB_REPLACE  NEAREST_RGB;REPLACE
+#define NEAREST_RGB_REPLACE		\
+   NEAREST_RGB;				\
+   dest[0] = sample[0];			\
+   dest[1] = sample[1];			\
+   dest[2] = sample[2];			\
+   dest[3] = FixedToInt(span->alpha);
 
 #define NEAREST_RGBA_REPLACE  COPY_CHAN4(dest, tex00)
 
@@ -641,10 +646,10 @@ static void affine_textured_triangle( GLcontext *ctx,
 									\
    if (info.envmode == GL_BLEND) {					\
       /* potential off-by-one error here? (1.0f -> 2048 -> 0) */	\
-      info.er = FloatToFixed(unit->EnvColor[RCOMP]);			\
-      info.eg = FloatToFixed(unit->EnvColor[GCOMP]);			\
-      info.eb = FloatToFixed(unit->EnvColor[BCOMP]);			\
-      info.ea = FloatToFixed(unit->EnvColor[ACOMP]);			\
+      info.er = FloatToFixed(unit->EnvColor[RCOMP] * CHAN_MAXF);	\
+      info.eg = FloatToFixed(unit->EnvColor[GCOMP] * CHAN_MAXF);	\
+      info.eb = FloatToFixed(unit->EnvColor[BCOMP] * CHAN_MAXF);	\
+      info.ea = FloatToFixed(unit->EnvColor[ACOMP] * CHAN_MAXF);	\
    }									\
    if (!info.texture) {							\
       /* this shouldn't happen */					\
@@ -688,7 +693,7 @@ struct persp_info
    GLint smask, tmask;
    GLint twidth_log2;
    const GLchan *texture;
-   GLchan er, eg, eb, ea;   /* texture env color */
+   GLfixed er, eg, eb, ea;   /* texture env color */
    GLint tbytesline, tsize;
    GLint fixedToDepthShift;
 };
@@ -933,10 +938,10 @@ static void persp_textured_triangle( GLcontext *ctx,
 									\
    if (info.envmode == GL_BLEND) {					\
       /* potential off-by-one error here? (1.0f -> 2048 -> 0) */	\
-      info.er = FloatToFixed(unit->EnvColor[RCOMP]);			\
-      info.eg = FloatToFixed(unit->EnvColor[GCOMP]);			\
-      info.eb = FloatToFixed(unit->EnvColor[BCOMP]);			\
-      info.ea = FloatToFixed(unit->EnvColor[ACOMP]);			\
+      info.er = FloatToFixed(unit->EnvColor[RCOMP] * CHAN_MAXF);	\
+      info.eg = FloatToFixed(unit->EnvColor[GCOMP] * CHAN_MAXF);	\
+      info.eb = FloatToFixed(unit->EnvColor[BCOMP] * CHAN_MAXF);	\
+      info.ea = FloatToFixed(unit->EnvColor[ACOMP] * CHAN_MAXF);	\
    }									\
    if (!info.texture) {							\
       /* this shouldn't happen */					\
