@@ -1,11 +1,11 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis_vga.c,v 1.24 2003/08/07 12:52:23 twini Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis_vga.c,v 1.26 2003/08/26 23:32:19 twini Exp $ */
 /*
  * Mode setup and basic video bridge detection
  *
  * Copyright 2001, 2002, 2003 by Thomas Winischhofer, Vienna, Austria.
  *
- * Init() function for old series (except for FIFO calculation) based on code
- * which was Copyright 1998,1999 by Alan Hourihane, Wigan, England.
+ * Init() function for old series (except for TV and FIFO calculation) based
+ * on code which was Copyright 1998,1999 by Alan Hourihane, Wigan, England.
  *
  * Permission to use, copy, modify, distribute, and sell this software and its
  * documentation for any purpose is hereby granted without fee, provided that
@@ -24,6 +24,9 @@
  * DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
+ *
+ * Authors: 	Thomas Winischhofer <thomas@winischhofer.net>
+ *          	...
  *
  */
 
@@ -948,12 +951,12 @@ SIS300Init(ScrnInfoPtr pScrn, DisplayModePtr mode)
      * the videoRAM (notably NOT the x framebuffer memory, which can/should
      * be limited by MaxXFbMem when using DRI). Also, enable the accelerators.
      */
-    if (!pSiS->NoAccel) {
+    if(!pSiS->NoAccel) {
         pReg->sisRegs3C4[0x1E] |= 0x42;  /* Enable 2D accelerator */
 	pReg->sisRegs3C4[0x1E] |= 0x18;  /* Enable 3D accelerator */
-	switch (pSiS->VGAEngine) {
+	switch(pSiS->VGAEngine) {
 	case SIS_300_VGA:
-	  if(pSiS->TurboQueue)  {    		/* set Turbo Queue as 512k */
+	  if(pSiS->TurboQueue) {    		/* set Turbo Queue as 512k */
 	    temp = ((pScrn->videoRam/64)-8);    /* 8=512k, 4=256k, 2=128k, 1=64k */
             pReg->sisRegs3C4[0x26] = temp & 0xFF;
 	    pReg->sisRegs3C4[0x27] =
@@ -961,10 +964,12 @@ SIS300Init(ScrnInfoPtr pScrn, DisplayModePtr mode)
           }	/* line above new for saving D2&3 of status register */
 	  break;
 	case SIS_315_VGA:
+#ifndef SISVRAMQ
 	  /* See comments in sis_driver.c */
 	  pReg->sisRegs3C4[0x27] = 0x1F;
 	  pReg->sisRegs3C4[0x26] = 0x22;
 	  pReg->sisMMIO85C0 = (pScrn->videoRam - 512) * 1024;
+#endif
 	  break;
 	}
     }
@@ -1044,7 +1049,7 @@ void SISSense30x(ScrnInfoPtr pScrn)
 	   testcvbs_tempbh = 0x00; testcvbs_tempbl = 0xb3;
 	   biosflag = 0;
 	}
-	if(pSiS->VBFlags & (VB_301B|VB_302B|VB_301LV|VB_302LV)) {
+	if(pSiS->VBFlags & (VB_301B|VB_301C|VB_302B|VB_301LV|VB_302LV)) {
 	   testvga2_tempbh = 0x01; testvga2_tempbl = 0x90;
 	   testsvhs_tempbh = 0x01; testsvhs_tempbl = 0x6b;
 	   testcvbs_tempbh = 0x01; testcvbs_tempbl = 0x74;
@@ -1088,7 +1093,7 @@ void SISSense30x(ScrnInfoPtr pScrn)
 	   biosflag = 0;
 	}
 	
-	if(pSiS->VBFlags & (VB_301B|VB_302B|VB_301LV|VB_302LV)) {
+	if(pSiS->VBFlags & (VB_301B|VB_301C|VB_302B|VB_301LV|VB_302LV)) {
 	   if(pSiS->sishw_ext.UseROM) {
 	      if((pSiS->Chipset == PCI_CHIP_SIS330) || (pSiS->Chipset == PCI_CHIP_SIS660)) {
 	         testvga2_tempbh = pSiS->BIOS[0xec]; testvga2_tempbl = pSiS->BIOS[0xeb];
@@ -1100,7 +1105,7 @@ void SISSense30x(ScrnInfoPtr pScrn)
 	         testcvbs_tempbh = pSiS->BIOS[0xc8]; testcvbs_tempbl = pSiS->BIOS[0xc7];
 	      }
 	   } else {
-	      if(pSiS->VBFlags & (VB_301B|VB_302B)) {
+	      if(pSiS->VBFlags & (VB_301B|VB_301C|VB_302B)) {
 	         testvga2_tempbh = 0x01; testvga2_tempbl = 0x90;
 	         testsvhs_tempbh = 0x01; testsvhs_tempbl = 0x6b;
 	         testcvbs_tempbh = 0x01; testcvbs_tempbl = 0x74;
@@ -1112,7 +1117,7 @@ void SISSense30x(ScrnInfoPtr pScrn)
 	   }
 	}
 	
-	if(pSiS->VBFlags & (VB_301|VB_301B|VB_302B)) {
+	if(pSiS->VBFlags & (VB_301|VB_301B|VB_301C|VB_302B)) {
 	   inSISIDXREG(SISPART4,0x01,myflag);
 	   if(myflag & 0x04) {
 	      testvga2_tempbh = 0x00; testvga2_tempbl = 0xfd;
@@ -1346,7 +1351,7 @@ void SISVGAPreInit(ScrnInfoPtr pScrn)
     pSiS->SiS_Pr->SiS_UseLCDA = FALSE;
     pSiS->SiS_Pr->Backup = FALSE;
 
-    /* TW: Videobridges only available for 300/315 series */
+    /* Videobridges only available for 300/315 series */
     if((pSiS->VGAEngine != SIS_300_VGA) && (pSiS->VGAEngine != SIS_315_VGA))
         return;
 	
@@ -1355,19 +1360,25 @@ void SISVGAPreInit(ScrnInfoPtr pScrn)
     if (temp == 1) {
         inSISIDXREG(SISPART4, 0x01, temp1);
 	temp1 &= 0xff;
-	if (temp1 >= 0xE0) {
+        if(temp1 >= 0xE0) {
 	   	pSiS->VBFlags |= VB_302LV;
 		pSiS->sishw_ext.ujVBChipID = VB_CHIP_302LV;
     		xf86DrvMsg(pScrn->scrnIndex, X_PROBED,
 		                "Detected SiS302LV video bridge (ID 1; Revision 0x%x)\n",
 				temp1);
-	} else if (temp1 >= 0xD0) {
+	} else if(temp1 >= 0xD0) {
 	   	pSiS->VBFlags |= VB_301LV;
 		pSiS->sishw_ext.ujVBChipID = VB_CHIP_301LV;
     		xf86DrvMsg(pScrn->scrnIndex, X_PROBED,
 		                "Detected SiS301LV video bridge (ID 1; Revision 0x%x)\n",
 				temp1);
-	} else if (temp1 >= 0xB0) {
+	} else if(temp1 >= 0xC0) {   /* guessed */
+	   	pSiS->VBFlags |= VB_301C;
+		pSiS->sishw_ext.ujVBChipID = VB_CHIP_301C;
+    		xf86DrvMsg(pScrn->scrnIndex, X_PROBED,
+		                "Detected SiS301C video bridge (ID 1; Revision 0x%x)\n",
+				temp1);
+	} else if(temp1 >= 0xB0) {
 	        pSiS->VBFlags |= VB_301B;
 		pSiS->sishw_ext.ujVBChipID = VB_CHIP_301B;
 		inSISIDXREG(SISPART4, 0x23, temp2);
@@ -1390,13 +1401,13 @@ void SISVGAPreInit(ScrnInfoPtr pScrn)
 
         inSISIDXREG(SISPART4, 0x01, temp1);
 	temp1 &= 0xff;
-	if (temp1 >= 0xE0) {
+	if(temp1 >= 0xE0) {
         	pSiS->VBFlags |= VB_302LV;
 		pSiS->sishw_ext.ujVBChipID = VB_CHIP_302LV;
     		xf86DrvMsg(pScrn->scrnIndex, X_PROBED,
 		                "Detected SiS302LV video bridge (ID 2; Revision 0x%x)\n",
 				temp1);
-	} else if (temp1 >= 0xD0) {
+	} else if(temp1 >= 0xD0) {
         	pSiS->VBFlags |= VB_301LV;
 		pSiS->sishw_ext.ujVBChipID = VB_CHIP_301LV;
     		xf86DrvMsg(pScrn->scrnIndex, X_PROBED,
@@ -1455,7 +1466,7 @@ void SISVGAPreInit(ScrnInfoPtr pScrn)
 	       }
 	}
         if((temp >= lowerlimitch) && (temp <= upperlimitch))  {
-	    /* TW: Set global for init301.c */
+	    /* Set global for init301.c */
 	    pSiS->SiS_Pr->SiS_IF_DEF_CH70xx = chronteltype;
 
 	    if(chronteltype == 1) {
@@ -1463,10 +1474,10 @@ void SISVGAPreInit(ScrnInfoPtr pScrn)
 	       SiS_SetChrontelGPIO(pSiS->SiS_Pr, 0x9c);
 	    }
 
-	    /* TW: Read Chrontel version number */
+	    /* Read Chrontel version number */
  	    temp1 = SiS_GetCH70xx(pSiS->SiS_Pr, chrontelidreg);
 	    if(chronteltype == 1) {
-	        /* TW: See Chrontel TB31 for explanation */
+	        /* See Chrontel TB31 for explanation */
 		temp2 = SiS_GetCH700x(pSiS->SiS_Pr, 0x0e);
 		if(((temp2 & 0x07) == 0x01) || (temp2 & 0x04)) {
 		    SiS_SetCH700x(pSiS->SiS_Pr, 0x0b0e);
@@ -1633,9 +1644,8 @@ void SISVGAPreInit(ScrnInfoPtr pScrn)
 	    }
 	}
 	if ((pSiS->VGAEngine == SIS_300_VGA) && (temp == 3)) {
-	    pSiS->VBFlags |= VB_TRUMPION;
 	    xf86DrvMsg(pScrn->scrnIndex, X_PROBED,
-	               "Detected Trumpion Zurac (I/II/III) LVDS scaler\n");
+	               "Detected Trumpion Zurac (I/II/III) LVDS scaler - UNSUPPORTED\n");
 	}
 	if (temp > upperlimitlvds) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,

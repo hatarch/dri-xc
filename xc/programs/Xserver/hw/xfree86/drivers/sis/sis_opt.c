@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis_opt.c,v 1.26 2003/08/23 10:25:19 twini Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis_opt.c,v 1.29 2003/08/28 13:30:21 twini Exp $ */
 /*
  * SiS driver option evaluation
  *
@@ -46,6 +46,7 @@ typedef enum {
     OPTION_FAST_VRAM,
     OPTION_NOHOSTBUS,
 /*  OPTION_SET_MEMCLOCK,   */
+    OPTION_RENDER,
     OPTION_FORCE_CRT2TYPE,
     OPTION_SHADOW_FB,
     OPTION_ROTATE,
@@ -146,6 +147,7 @@ static const OptionInfoRec SISOptions[] = {
 /*  { OPTION_SET_MEMCLOCK,      	"SetMClk",                OPTV_FREQ,      {0}, -1    },  */
     { OPTION_FAST_VRAM,         	"FastVram",               OPTV_BOOLEAN,   {0}, FALSE },
     { OPTION_NOHOSTBUS,         	"NoHostBus",              OPTV_BOOLEAN,   {0}, FALSE },
+    { OPTION_RENDER,        		"RenderAcceleration",     OPTV_BOOLEAN,   {0}, FALSE },
     { OPTION_FORCE_CRT2TYPE,    	"ForceCRT2Type",          OPTV_ANYSTR,    {0}, FALSE },
     { OPTION_SHADOW_FB,         	"ShadowFB",               OPTV_BOOLEAN,   {0}, FALSE },
     { OPTION_ROTATE,            	"Rotate",                 OPTV_ANYSTR,    {0}, FALSE },
@@ -275,6 +277,7 @@ SiSOptions(ScrnInfoPtr pScrn)
     /* But beware: sisfb does not know about this!!! */
     pSiS->cmdQueueSize = 512*1024;
 #endif
+    pSiS->doRender = TRUE;
     pSiS->HWCursor = TRUE;
     pSiS->Rotate = FALSE;
     pSiS->ShadowFB = FALSE;
@@ -366,6 +369,12 @@ SiSOptions(ScrnInfoPtr pScrn)
 
     if(pSiS->Chipset == PCI_CHIP_SIS6326) {
          pSiS->newFastVram = 1;
+    }
+
+    if(pSiS->sishw_ext.jChipType == SIS_315H ||
+       pSiS->sishw_ext.jChipType == SIS_315) {
+         /* Cursor engine seriously broken */
+         pSiS->HWCursor = FALSE;
     }
 
 #if XF86_VERSION_CURRENT < XF86_VERSION_NUMERIC(4,2,99,0,0)
@@ -461,6 +470,17 @@ SiSOptions(ScrnInfoPtr pScrn)
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "2D Acceleration disabled\n");
 #endif
 
+    }
+
+    /* RenderAcceleration
+     * En/Disables RENDER acceleration (315/330 series only)
+     */
+    if((pSiS->VGAEngine == SIS_315_VGA) && (!pSiS->NoAccel)) {
+       if(xf86GetOptValBool(pSiS->Options, OPTION_RENDER, &pSiS->doRender)) {
+          if(!pSiS->doRender) {
+	     xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "RENDER Acceleration disabled\n");
+	  }
+       }
     }
 
     /* SWCursor
@@ -988,18 +1008,19 @@ SiSOptions(ScrnInfoPtr pScrn)
 	         pSiS->UsePanelScaler ? disabledstr : enabledstr);
 	  }
 
-         /* PanelDelayCompensation (300/315/330 series only; currently used
-          *     on 300 series only)
+         /* PanelDelayCompensation (300/315/330 series only)
           * This might be required if the LCD panel shows "small waves".
-          * The parameter is an integer, usually either 4, 32 or 24.
+          * The parameter is an integer, (on 300 series usually either
+	  * 4, 32 or 24; on 315 series + LV bridge usually 3 or 51)
           * Why this option? Simply because SiS did poor BIOS design.
           * The PDC value depends on the very LCD panel used in a
           * particular machine. For most panels, the driver is able
           * to detect the correct value. However, some panels require
-          * a different setting. The value given must be within the mask 0x3c.
+          * a different setting. For 300 series, the value given must
+	  * be within the mask 0x3c.
           */
           if(xf86GetOptValInteger(pSiS->Options, OPTION_PDC, &pSiS->PDC)) {
-	     if(pSiS->PDC & ~0x3c) {
+	     if((pSiS->VGAEngine == SIS_300_VGA) && (pSiS->PDC & ~0x3c)) {
 	        xf86DrvMsg(pScrn->scrnIndex, X_WARNING,
 	            "Illegal PanelDelayCompensation parameter\n");
 	        pSiS->PDC = -1;

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis.h,v 1.47 2003/08/26 16:38:01 twini Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis.h,v 1.54 2003/08/29 08:50:54 twini Exp $ */
 /*
  * Main global data and definitions
  *
@@ -36,7 +36,7 @@
 
 #define SISDRIVERVERSIONYEAR    3
 #define SISDRIVERVERSIONMONTH   8
-#define SISDRIVERVERSIONDAY     26
+#define SISDRIVERVERSIONDAY     28
 #define SISDRIVERREVISION       1
 
 #define SISDRIVERIVERSION (SISDRIVERVERSIONYEAR << 16) | (SISDRIVERVERSIONMONTH << 8) \
@@ -65,6 +65,12 @@
 #include "vstruct.h"
 
 #ifdef XF86DRI
+#undef SISNEWDRI
+#if 0  /* Need to wait for the DRI merge */
+#if XF86_VERSION_CURRENT >= XF86_VERSION_NUMERIC(4,3,99,??,0)
+#define SISNEWDRI
+#endif
+#endif
 #include "xf86drm.h"
 #include "sarea.h"
 #define _XF86DRI_SERVER_
@@ -205,10 +211,10 @@ typedef unsigned long IOADDRESS;
 #define VB_302LV                0x08000000
 #define VB_30xLV                VB_301LV
 #define VB_30xLVX               VB_302LV
-#define VB_TRUMPION		0x10000000
-#define VB_VIDEOBRIDGE		(VB_301|VB_301B|VB_302B|VB_301LV|VB_302LV| \
-				 VB_LVDS|VB_CHRONTEL|VB_TRUMPION)
-#define VB_SISBRIDGE            (VB_301|VB_301B|VB_302B|VB_301LV|VB_302LV)
+#define VB_301C			0x10000000
+#define VB_VIDEOBRIDGE		(VB_301|VB_301B|VB_301C|VB_302B|VB_301LV|VB_302LV| \
+				 VB_LVDS|VB_CHRONTEL)
+#define VB_SISBRIDGE            (VB_301|VB_301B|VB_301C|VB_302B|VB_301LV|VB_302LV)
 #define SINGLE_MODE             0x20000000   	/* CRT1 or CRT2; determined by DISPTYPE_CRTx */
 #define VB_DISPMODE_SINGLE	SINGLE_MODE  	/* alias */
 #define MIRROR_MODE		0x40000000   	/* CRT1 + CRT2 identical (mirror mode) */
@@ -650,9 +656,13 @@ typedef struct {
     Bool		AGPInitOK;
     Bool 		irqEnabled;
     int 		irq;
+    Bool		IsAGPCard;
+    unsigned long	DRIheapstart, DRIheapend;
 
     void		(*RenderCallback)(ScrnInfoPtr);
     Time		RenderTime;
+    unsigned char       *RenderAccelArray;
+    Bool		doRender;
 
     int 		ColorExpandRingHead;
     int 		ColorExpandRingTail;
@@ -957,6 +967,30 @@ typedef struct _SiSXineramaData {
 #endif
 #endif
 
+#if 0
+/* SiS Direct access for config utility */
+
+#define SDC_ID 0x53495321
+
+#define SDC_VERSION 1
+
+#define SDC_NUM_PARM 20
+typedef struct _sisdirectcommand {
+    unsigned long sdc_id;
+    unsigned long sdc_chksum;
+    unsigned long sdc_header;
+    unsigned long sdc_command;
+    unsigned long sdc_parm[SDC_NUM_PARM];
+} sisdirectcommand;
+
+#define SDC_RESULT_OK  		0x66670000
+#define SDC_RESULT_UNDEFCMD	0x66670001
+
+#define SDC_CMD_GETVERSION 		0x98980001
+#define SDC_CMD_CHECKMODEFORCRT2 	0x98980002
+/* more to come */
+#endif
+
 extern void  sisSaveUnlockExtRegisterLock(SISPtr pSiS, unsigned char *reg1, unsigned char *reg2);
 extern void  sisRestoreExtRegisterLock(SISPtr pSiS, unsigned char reg1, unsigned char reg2);
 extern void  SiSOptions(ScrnInfoPtr pScrn);
@@ -994,7 +1028,7 @@ extern void  SiS_SetTVyposoffset(ScrnInfoPtr pScrn, int val);
 extern void  SiS_SetTVxscale(ScrnInfoPtr pScrn, int val);
 extern void  SiS_SetTVyscale(ScrnInfoPtr pScrn, int val);
 extern Bool  SISSwitchCRT2Type(ScrnInfoPtr pScrn, unsigned long newvbflags);
-extern Bool  SISCheckModeIndexForCRT2Type(ScrnInfoPtr pScrn, unsigned short cond, unsigned short index);
+extern Bool  SISCheckModeIndexForCRT2Type(ScrnInfoPtr pScrn, unsigned short cond, unsigned short index, Bool quiet);
 extern Bool  SISSwitchCRT1Status(ScrnInfoPtr pScrn, int onoff);
 extern int   SiS_GetCHTVlumabandwidthcvbs(ScrnInfoPtr pScrn);
 extern int   SiS_GetCHTVlumabandwidthsvideo(ScrnInfoPtr pScrn);

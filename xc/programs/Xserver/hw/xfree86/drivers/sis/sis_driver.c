@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis_driver.c,v 1.110 2003/08/26 16:38:01 twini Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis_driver.c,v 1.118 2003/08/28 13:21:08 twini Exp $ */
 /*
  * Copyright 2001, 2002, 2003 by Thomas Winischhofer, Vienna, Austria.
  *
@@ -359,6 +359,8 @@ static const char *vbeSymbols[] = {
     NULL
 };
 
+#ifdef XFree86LOADER
+
 #ifdef XF86DRI
 static const char *drmSymbols[] = {
     "drmAddMap",
@@ -390,8 +392,6 @@ static const char *driSymbols[] = {
     NULL
 };
 #endif
-
-#ifdef XFree86LOADER
 
 static MODULESETUPPROTO(sisSetup);
 
@@ -714,18 +714,18 @@ SISDisplayPowerManagementSet(ScrnInfoPtr pScrn, int PowerManagementMode, int fla
              setSISIDXREG(SISSR, 0x11, ~0x0c, sr11);
           }
           if(pSiS->VGAEngine == SIS_300_VGA) {
-             if((pSiS->VBFlags & (VB_301B|VB_302B)) &&
+             if((pSiS->VBFlags & (VB_301B|VB_301C|VB_302B)) &&
                 (!(pSiS->VBFlags & VB_30xBDH))) {
 	        setSISIDXREG(SISPART1, 0x13, 0x3f, p1_13);
 	     }
           } else if(pSiS->VGAEngine == SIS_315_VGA) {
-             if((pSiS->VBFlags & (VB_301B|VB_302B)) &&
+             if((pSiS->VBFlags & (VB_301B|VB_301C|VB_302B)) &&
                 (!(pSiS->VBFlags & VB_30xBDH))) {
 	        setSISIDXREG(SISPART2, 0x00, 0x1f, p2_0);
 	     }
           }
        } else if(pSiS->VBFlags & CRT2_VGA) {
-          if(pSiS->VBFlags & (VB_301B|VB_302B)) {
+          if(pSiS->VBFlags & (VB_301B|VB_301C|VB_302B)) {
 	     setSISIDXREG(SISPART2, 0x00, 0x1f, p2_0);
           }
        }
@@ -2506,10 +2506,12 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
 		         }
 		         if(sisfbversion >= 0x01050A) {
 		            /* We can trust the pdc value if sisfb is of recent version */
-		            pSiS->donttrustpdc = FALSE;
+		            if(pSiS->VGAEngine == SIS_300_VGA) pSiS->donttrustpdc = FALSE;
 		            if(sisfbversion >= 0x01050B) {
-		               /* As of 1.5.11, sisfb saved the register for us */
-		      	       pSiS->sisfbpdc = mysisfbinfo.sisfb_lcdpdc;
+			       if(pSiS->VGAEngine == SIS_300_VGA) {
+		                  /* As of 1.5.11, sisfb saved the register for us (300 series) */
+		      	          pSiS->sisfbpdc = mysisfbinfo.sisfb_lcdpdc;
+			       }
 		            }
 		            if(sisfbversion >= 0x01050E) {
 		               if(pSiS->VGAEngine == SIS_315_VGA) {
@@ -2518,6 +2520,12 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
 			       if(sisfbversion >= 0x01060D) {
 			          pSiS->sisfbscalelcd = mysisfbinfo.sisfb_scalelcd;
 				  pSiS->sisfbspecialtiming = mysisfbinfo.sisfb_specialtiming;
+			       }
+			       if(sisfbversion >= 0x010610) {
+			          if(pSiS->VGAEngine == SIS_315_VGA) {
+				     pSiS->donttrustpdc = FALSE;
+				     pSiS->sisfbpdc = mysisfbinfo.sisfb_lcdpdc;
+				  }
 			       }
 		            }
 		         }
@@ -3637,7 +3645,7 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
     }
     
     if((pSiS->VGAEngine == SIS_300_VGA) || (pSiS->VGAEngine == SIS_315_VGA)) {
-       if( (pSiS->VBFlags & (VB_301 | VB_301B | VB_302B | VB_301LV | VB_302LV)) &&
+       if( (pSiS->VBFlags & (VB_301|VB_301B|VB_301C|VB_302B|VB_301LV|VB_302LV)) &&
            (!((pSiS->VBFlags & VB_30xBDH) && (pSiS->VBFlags & CRT2_LCD))) ) {
           xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 	     	"CRT2 gamma correction is %s\n",
@@ -3791,8 +3799,6 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
 	  pSiS->NonDefaultPAL = -1;
        }
     }
-
-
 
 #ifdef SIS_CP
     SIS_CP_DRIVER_RECONFIGOPT
@@ -3949,7 +3955,6 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
     pSiS->sishw_ext.pdc = 0;
 
     if(pSiS->VGAEngine == SIS_300_VGA) {
-
         if(pSiS->VBFlags & (VB_LVDS | VB_30xBDH)) {
 	   /* Save the current PDC if the panel is used at the moment.
 	    * This seems by far the safest way to find out about it.
@@ -3960,19 +3965,19 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
 	   if(pSiS->sisfbpdc) {
 	      pSiS->sishw_ext.pdc = pSiS->sisfbpdc;
 	   } else {
-	     if(!(pSiS->donttrustpdc)) {
-	       unsigned char tmp;
-	       inSISIDXREG(SISCR, 0x30, tmp);
-	       if(tmp & 0x20) {
-	         inSISIDXREG(SISPART1, 0x13, pSiS->sishw_ext.pdc);
-               } else {
+	      if(!(pSiS->donttrustpdc)) {
+	         unsigned char tmp;
+	         inSISIDXREG(SISCR, 0x30, tmp);
+	         if(tmp & 0x20) {
+	            inSISIDXREG(SISPART1, 0x13, pSiS->sishw_ext.pdc);
+                 } else {
+	           xf86DrvMsg(pScrn->scrnIndex, X_WARNING,
+	       	       "Unable to detect LCD PanelDelayCompensation, LCD is not active\n");
+	         }
+	      } else {
 	         xf86DrvMsg(pScrn->scrnIndex, X_WARNING,
-	       	     "Unable to detect LCD PanelDelayCompensation, LCD is not active\n");
-	       }
-	     } else {
-	       xf86DrvMsg(pScrn->scrnIndex, X_WARNING,
-	       	  "Unable to detect LCD PanelDelayCompensation, please update sisfb\n");
-	     }
+	       	     "Unable to detect LCD PanelDelayCompensation, please update sisfb\n");
+	      }
 	   }
 	   pSiS->sishw_ext.pdc &= 0x3c;
 	   if(pSiS->sishw_ext.pdc) {
@@ -4034,14 +4039,50 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
 	}
     }
 
+    if(pSiS->VGAEngine == SIS_315_VGA) {
+       if(pSiS->VBFlags & (VB_301LV | VB_302LV)) {
+	  /* Save the current PDC if the panel is used at the moment.
+	   * This seems by far the safest way to find out about it.
+	   */
+	  if(pSiS->sisfbpdc) {
+	     pSiS->sishw_ext.pdc = pSiS->sisfbpdc;
+	  } else {
+	     if(!(pSiS->donttrustpdc)) {
+	        unsigned char tmp;
+	        inSISIDXREG(SISCR, 0x30, tmp);
+	        if(tmp & 0x20) {
+	           inSISIDXREG(SISPART1, 0x2D, pSiS->sishw_ext.pdc);
+                } else {
+	           xf86DrvMsg(pScrn->scrnIndex, X_WARNING,
+	      	       "Unable to detect LCD PanelDelayCompensation, LCD is not active\n");
+	        }
+	     } else {
+	        xf86DrvMsg(pScrn->scrnIndex, X_WARNING,
+	      	    "Unable to detect LCD PanelDelayCompensation, please update sisfb\n");
+	     }
+	  }
+	  if(pSiS->sishw_ext.pdc) {
+	     xf86DrvMsg(pScrn->scrnIndex, X_PROBED,
+	      	  "Detected LCD PanelDelayCompensation %d\n",
+		  pSiS->sishw_ext.pdc);
+	  }
+	  if(pSiS->PDC != -1) {
+	     pSiS->sishw_ext.pdc = pSiS->PDC & 0xff;
+	     xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+	      	  "Using LCD PanelDelayCompensation %d\n",
+		  pSiS->sishw_ext.pdc);
+	  }
+       }
+    }
+
 #ifdef SISDUALHEAD
     /* In dual head mode, both heads (currently) share the maxxfbmem equally.
      * If memory sharing is done differently, the following has to be changed;
      * the other modules (eg. accel and Xv) use dhmOffset for hardware
      * pointer settings relative to VideoRAM start and won't need to be changed.
      */
-    if (pSiS->DualHeadMode) {
-        if (pSiS->SecondHead == FALSE) {
+    if(pSiS->DualHeadMode) {
+        if(pSiS->SecondHead == FALSE) {
 	    /* ===== First head (always CRT2) ===== */
 	    /* We use only half of the memory available */
 	    pSiS->maxxfbmem /= 2;
@@ -4076,6 +4117,21 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
      * mode into account.)
      */
 
+    pSiS->DRIheapstart = pSiS->maxxfbmem;
+    pSiS->DRIheapend = pSiS->availMem;
+#ifdef SISDUALHEAD
+    if(pSiS->DualHeadMode) {
+       pSiS->DRIheapstart = pSiS->DRIheapend = 0;
+    } else
+#endif
+    if(pSiS->DRIheapstart == pSiS->DRIheapend) {
+#if 0  /* For future use */
+       xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+       	  "No memory for DRI heap. Please set the option \"MaxXFBMem\" to\n"
+	  "\tlimit the memory XFree should use and leave the rest to DRI\n");
+#endif
+       pSiS->DRIheapstart = pSiS->DRIheapend = 0;
+    }
 
     /* Now for something completely different: DDC.
      * For 300 and 315 series, we provide our
@@ -4328,7 +4384,7 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
 #ifdef SISDUALHEAD
           if(pSiS->DualHeadMode) {
 	     if(!pSiS->SecondHead) {
-	        if(pSiS->VBFlags & (VB_301|VB_301B|VB_302B)) {
+	        if(pSiS->VBFlags & (VB_301|VB_301B|VB_301C|VB_302B)) {
 		   if(!(pSiS->VBFlags & (CRT2_LCD|CRT2_VGA))) includelcdmodes   = FALSE;
 		   if(pSiS->VBFlags & CRT2_LCD)               isfordvi          = TRUE;
 		   if(pSiS->VBFlags & CRT2_TV)                acceptcustommodes = FALSE;
@@ -4346,7 +4402,7 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
 	     includelcdmodes = FALSE;
           else
 #endif
-          if(pSiS->VBFlags & (VB_301|VB_301B|VB_302B)) {
+          if(pSiS->VBFlags & (VB_301|VB_301B|VB_301C|VB_302B)) {
 	     if(!(pSiS->VBFlags & (CRT2_LCD|CRT2_VGA))) includelcdmodes   = FALSE;
 	     if(pSiS->VBFlags & CRT2_LCD)               isfordvi          = TRUE;
 	     if(pSiS->VBFlags & CRT2_TV)                acceptcustommodes = FALSE;
@@ -4639,7 +4695,7 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
        xf86DrvMsg(pScrn->scrnIndex, X_DEFAULT, "Max pixel clock for CRT2 is %d MHz\n",
                 clockRanges->maxClock / 1000);
 
-       if(pSiS->VBFlags & (VB_301|VB_301B|VB_302B)) {
+       if(pSiS->VBFlags & (VB_301|VB_301B|VB_301C|VB_302B)) {
           if(!(pSiS->VBFlags & (CRT2_LCD|CRT2_VGA))) includelcdmodes   = FALSE;
 	  if(pSiS->VBFlags & CRT2_LCD)               isfordvi          = TRUE;
 	  if(pSiS->VBFlags & CRT2_TV)                acceptcustommodes = FALSE;
@@ -5805,7 +5861,7 @@ SISRestore(ScrnInfoPtr pScrn)
 	* the option RestoreBySetMode.
         */
         if( ( (pSiS->restorebyset) ||
-	      (pSiS->VBFlags & (VB_301B|VB_302B|VB_301LV|VB_302LV)) ||
+	      (pSiS->VBFlags & (VB_301B|VB_301C|VB_302B|VB_301LV|VB_302LV)) ||
 	      ((pSiS->sishw_ext.jChipType == SIS_730) && (pSiS->VBFlags & VB_LVDS)) ) &&
 	    (pSiS->OldMode) ) {
 
@@ -5830,7 +5886,7 @@ SISRestore(ScrnInfoPtr pScrn)
 	      int backupscaler = pSiS->SiS_Pr->UsePanelScaler;
 	      unsigned long backupspecialtiming = pSiS->SiS_Pr->SiS_CustomT;
 
- 	      if((pSiS->VBFlags & (VB_301B|VB_302B|VB_301LV|VB_302LV))) {
+ 	      if((pSiS->VBFlags & (VB_301B|VB_301C|VB_302B|VB_301LV|VB_302LV))) {
 	        /* !!! REQUIRED for 630+301B-DH, otherwise the text modes
 	         *     will not be restored correctly !!!
 	         * !!! Do this ONLY for LCD; VGA2 will not be restored
@@ -5921,7 +5977,7 @@ SISRestore(ScrnInfoPtr pScrn)
 	      vgaHWRestore(pScrn, vgaReg, VGA_SR_ALL);
 
 #if 0
-	      if(pSiS->VBFlags & (VB_301B|VB_302B|VB_301LV|VB_302LV)) {
+	      if(pSiS->VBFlags & (VB_301B|VB_301C|VB_302B|VB_301LV|VB_302LV)) {
 	         if(vesasuccess) {
 		   vgaHWRestore(pScrn, vgaReg, (VGA_SR_CMAP | VGA_SR_FONTS));
 		 } else {
@@ -6021,7 +6077,25 @@ SISVESARestore(ScrnInfoPtr pScrn)
 {
    SISPtr pSiS = SISPTR(pScrn);
 
-   if(pSiS->UseVESA) SISVESASaveRestore(pScrn, MODE_RESTORE);
+   if(pSiS->UseVESA) {
+      SISVESASaveRestore(pScrn, MODE_RESTORE);
+#ifdef SISVRAMQ
+      /* Restore queue mode registers on 315/330 series */
+      /* (This became necessary due to the switch to VRAM queue) */
+      if(pSiS->VGAEngine == SIS_315_VGA) {
+         SISRegPtr sisReg = &pSiS->SavedReg;
+	 unsigned char tempCR55;
+	 inSISIDXREG(SISCR,0x55,tempCR55);
+	 andSISIDXREG(SISCR,0x55,0x33);
+	 outSISIDXREG(SISSR,0x26,0x01);
+	 MMIO_OUT32(pSiS->IOBase, 0x85c4, 0);
+	 outSISIDXREG(SISSR,0x27,sisReg->sisRegs3C4[0x27]);
+	 outSISIDXREG(SISSR,0x26,sisReg->sisRegs3C4[0x26]);
+	 MMIO_OUT32(pSiS->IOBase, 0x85C0, sisReg->sisMMIO85C0);
+	 outSISIDXREG(SISCR,0x55,tempCR55);
+      }
+#endif
+   }
 }
 
 /* Restore bridge config registers - to be called BEFORE VESARestore */
@@ -6150,7 +6224,11 @@ SISScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
      * This is done on 300 and 315 series only.
      */
     if(pSiS->UseVESA) {
-       SiSEnableTurboQueue(pScrn);
+#ifdef SISVRAMQ
+       if(pSiS->VGAEngine != SIS_315_VGA)
+#endif
+          SiSEnableTurboQueue(pScrn);
+
     }
 
     /* Save the current state */
@@ -6749,7 +6827,7 @@ SISSwitchCRT2Type(ScrnInfoPtr pScrn, unsigned long newvbflags)
 }
 
 Bool
-SISCheckModeIndexForCRT2Type(ScrnInfoPtr pScrn, unsigned short cond, unsigned short index)
+SISCheckModeIndexForCRT2Type(ScrnInfoPtr pScrn, unsigned short cond, unsigned short index, Bool quiet)
 {
     SISPtr pSiS = SISPTR(pScrn);
     BOOLEAN hcm;
@@ -6804,14 +6882,16 @@ SISCheckModeIndexForCRT2Type(ScrnInfoPtr pScrn, unsigned short cond, unsigned sh
 
     /* For RandR */
     if((mode->HDisplay > pScrn->virtualX) || (mode->VDisplay > pScrn->virtualY)) {
-       xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+       if(!quiet) {
+          xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 		"Desired mode too large for current screen size\n");
+       }
        return FALSE;
     }
 
     /* Check if the desired mode is suitable for current output device */
     if(!SiS_CheckCalcModeIndex(pScrn, mode, vbflags, hcm)) {
-        if(!cond) {
+        if((!cond) && (!quiet)) {
            xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 		"Desired mode not suitable for current CRT2 output device\n");
  	}
@@ -7463,6 +7543,11 @@ SISCloseScreen(int scrnIndex, ScreenPtr pScreen)
        pSiS->AccelLinearScratch = NULL;
     }
 
+    if(pSiS->RenderAccelArray) {
+       xfree(pSiS->RenderAccelArray);
+       pSiS->RenderAccelArray = NULL;
+    }
+
     if(pSiS->AccelInfoPtr) {
        XAADestroyInfoRec(pSiS->AccelInfoPtr);
        pSiS->AccelInfoPtr = NULL;
@@ -7830,13 +7915,16 @@ SiSEnableTurboQueue(ScrnInfoPtr pScrn)
 	      MMIO_OUT32(pSiS->IOBase, 0x85c4, 0);
 	      /* Enable VRAM Command Queue mode */
 	      switch(pSiS->cmdQueueSize) {
-    		case 1*1024*1024: SR26 = (0x40 | 0x04); break;
-    		case 2*1024*1024: SR26 = (0x40 | 0x08); break;
-    		case 4*1024*1024: SR26 = (0x40 | 0x0C); break;
+    		case 1*1024*1024: SR26 = (0x40 | 0x04 | 0x01); break;
+    		case 2*1024*1024: SR26 = (0x40 | 0x08 | 0x01); break;
+    		case 4*1024*1024: SR26 = (0x40 | 0x0C | 0x01); break;
 		default:
-		case    512*1024: SR26 = (0x40 | 0x00);
+		                  pSiS->cmdQueueSize = 512 * 1024;
+		case    512*1024: SR26 = (0x40 | 0x00 | 0x01);
 	      }
     	      outSISIDXREG(SISSR, 0x26, SR26);
+	      SR26 &= 0xfe;
+	      outSISIDXREG(SISSR, 0x26, SR26);
 	      pSiS->cmdQ_SharedWritePort_2D = (unsigned long)(MMIO_IN32(pSiS->IOBase, 0x85c8));
               *(pSiS->cmdQ_SharedWritePort) = pSiS->cmdQ_SharedWritePort_2D;
               MMIO_OUT32(pSiS->IOBase, 0x85c4, pSiS->cmdQ_SharedWritePort_2D);
@@ -8047,7 +8135,7 @@ void SiSPreSetMode(ScrnInfoPtr pScrn, DisplayModePtr mode)
 #if 0  /* For future use */
     if( (pSiS->VBFlags & VB_LVDS) ||
         (pSiS->VBFlags & VB_301)  ||
-        ( (pSiS->VBFlags & (VB_301B | VB_302B |VB_301LV | VB_302LV)) &&
+        ( (pSiS->VBFlags & (VB_301B | VB_301C | VB_302B |VB_301LV | VB_302LV)) &&
 	  (!(pSiS->VBLCDFlags & VB_LCD_1400x1050)) ) ) {
 #endif
        usScratchCR31 |= 0x04;   /* Set VB_NotSimuMode (not for 30xB/1400x1050?) */
@@ -9984,15 +10072,19 @@ void SiSPostSetMode(ScrnInfoPtr pScrn, SISRegPtr sisReg)
 	   if(doit) {
               inSISIDXREG(SISCR, 0x17, usScratchCR17);
     	      if(pSiS->CRT1off) {
-	         if(usScratchCR17 & 0x80) flag = TRUE;
-		 usScratchCR17 &= ~0x80;
+	         if(usScratchCR17 & 0x80) {
+		    flag = TRUE;
+		    usScratchCR17 &= ~0x80;
+		 }
     	      } else {
-	         if(!(usScratchCR17 & 0x80)) flag = TRUE;
-        	 usScratchCR17 |= 0x80;
+	         if(!(usScratchCR17 & 0x80)) {
+		    flag = TRUE;
+        	    usScratchCR17 |= 0x80;
+		 }
               }
-	      outSISIDXREG(SISCR, 0x17, usScratchCR17);
 	      /* Reset only if status changed */
 	      if(flag) {
+	         outSISIDXREG(SISCR, 0x17, usScratchCR17);
 	         outSISIDXREG(SISSR, 0x00, 0x01);    /* Synchronous Reset */
 	         usleep(10000);
                  outSISIDXREG(SISSR, 0x00, 0x03);    /* End Reset */
@@ -10079,7 +10171,7 @@ void SiSPostSetMode(ScrnInfoPtr pScrn, SISRegPtr sisReg)
 
 #ifdef SISVRAMQ
     if(pSiS->VGAEngine == SIS_315_VGA) {
-       /* Re-Enable TurboQueue */
+       /* Re-Enable command queue */
        SiSEnableTurboQueue(pScrn);
     }
 #endif
@@ -10847,7 +10939,7 @@ SiS_CheckCalcModeIndex(ScrnInfoPtr pScrn, DisplayModePtr mode, unsigned long VBF
 		}
 		break;
 	  case 1400:
-	        if(VBFlags & (VB_302B | VB_302LV)) {
+	        if(VBFlags & (VB_301C | VB_302B | VB_302LV)) {
 	           if(mode->VDisplay == 1050) {
 		      if(pSiS->VGAEngine == SIS_315_VGA) {
 		         ModeIndex = ModeIndex_1400x1050[i];
@@ -10856,7 +10948,7 @@ SiS_CheckCalcModeIndex(ScrnInfoPtr pScrn, DisplayModePtr mode, unsigned long VBF
 		}
 		break;
 	  case 1600:
-	        if(VBFlags & (VB_302B | VB_302LV)) {
+	        if(VBFlags & (VB_301C | VB_302B | VB_302LV)) {
 		   if(mode->VDisplay == 1200) {
 		      ModeIndex = ModeIndex_1600x1200[i];
 		   }
@@ -10961,7 +11053,7 @@ SiS_CheckCalcModeIndex(ScrnInfoPtr pScrn, DisplayModePtr mode, unsigned long VBF
 		break;
 	case 1024:
 		if(mode->VDisplay == 768) {
-		   if(VBFlags & (VB_301B|VB_302B|VB_301LV|VB_302LV)) {
+		   if(VBFlags & (VB_301B|VB_301C|VB_302B|VB_301LV|VB_302LV)) {
 		      ModeIndex = ModeIndex_1024x768[i];
 		   }
 		} else if(VBFlags & (TV_HIVISION | TV_HIVISION_LV)) {
@@ -11092,8 +11184,26 @@ SiS_CheckCalcModeIndex(ScrnInfoPtr pScrn, DisplayModePtr mode, unsigned long VBF
 	case 1600:
 	        if(mode->VDisplay == 1200) {
 		   if(pSiS->VGAEngine == SIS_315_VGA) {
-		      if(pSiS->VBFlags & (VB_301B|VB_302B)) {
+		      if(pSiS->VBFlags & (VB_301B|VB_301C|VB_302B)) {
 		         ModeIndex = ModeIndex_1600x1200[i];
+		      }
+		   }
+		}
+		break;
+	case 1920:
+	        if(mode->VDisplay == 1440) {
+		   if(pSiS->VGAEngine == SIS_315_VGA) {
+		      if(pSiS->VBFlags & VB_301C) {
+		         ModeIndex = ModeIndex_1920x1440[i];
+		      }
+		   }
+		}
+		break;
+	case 2048:
+	        if(mode->VDisplay == 1536) {
+		   if(pSiS->VGAEngine == SIS_315_VGA) {
+		      if(pSiS->VBFlags & VB_301C) {
+		         ModeIndex = ModeIndex_310_2048x1536[i];
 		      }
 		   }
 		}
