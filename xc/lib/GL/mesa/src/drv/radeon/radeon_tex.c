@@ -358,6 +358,7 @@ void radeonInitTextureFuncs( GLcontext *ctx )
    ctx->Driver.CopyTexSubImage1D	= _mesa_copy_texsubimage1d;
    ctx->Driver.CopyTexSubImage2D	= _mesa_copy_texsubimage2d;
    ctx->Driver.CopyTexSubImage3D	= _mesa_copy_texsubimage3d;
+   ctx->Driver.TestProxyTexImage	= _mesa_test_proxy_teximage;
    ctx->Driver.TexParameter		= radeonTexParameter;
    ctx->Driver.BindTexture		= radeonBindTexture;
    ctx->Driver.DeleteTexture		= radeonDeleteTexture;
