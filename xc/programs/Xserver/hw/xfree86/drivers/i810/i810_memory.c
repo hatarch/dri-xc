@@ -47,7 +47,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "i810.h"
 #include "i810_reg.h"
 
-#include "agpgart.h"
+#include <linux/agpgart.h>
 
 int I810AllocLow( I810MemRange *result, I810MemRange *pool, int size )
 {

@@ -38,6 +38,11 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 #define XF86ExtraCardDrivers /**/
 #endif
 
+/* OS.cf files may set this for OS-specific drivers */
+#ifndef HasAgpGart
+#define HasAgpGart NO
+#endif
+
 /* The glide driver only works for the loadable server at the moment */
 #if HasGlide && DoLoadableServer
 #define GlideDriver glide

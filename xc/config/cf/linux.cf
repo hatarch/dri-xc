@@ -207,6 +207,18 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 #  endif
 #endif
 
+#ifndef HasAgpGart
+#  ifdef i386Architecture
+     /* The AGPGART header file is included in os-support/linux, which
+        allows all drivers that depend on AGP to build properly. */
+#    define HasAgpGart              YES
+#  else
+#    define HasAgpGart              NO
+#  endif
+#else
+#  define HasAgpGart                NO
+#endif
+
 /*
  * The Rush extension support.
  */
@@ -383,10 +395,6 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 
 #define HasVarRun		YES
 #define VarDbDirectory		/var/state
-
-#ifndef HasAgpGart
-#define HasAgpGart		NO
-#endif
 
 #ifndef XF86ExtraCardDrivers
 #define XF86ExtraCardDrivers	v4l
