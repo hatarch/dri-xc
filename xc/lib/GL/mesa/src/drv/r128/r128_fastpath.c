@@ -68,7 +68,7 @@ typedef struct r128_fast_table {
 #define RENDER_POINTS(start, count)                                       \
 do {                                                                      \
     GLuint e;                                                             \
-    for (e = start; e <= count; e++)                                      \
+    for (e = start; e < count; e++)                                      \
 	POINT(elt[e]);                                                    \
 } while (0)
 
