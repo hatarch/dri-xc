@@ -23,6 +23,7 @@
 #include "mga_macros.h"
 #include "mga_dri.h"
 #include "mga_dripriv.h"
+#include "mga_wrap.h"
 
 static char MGAKernelDriverName[] = "mga";
 static char MGAClientDriverName[] = "mga";
@@ -224,6 +225,7 @@ static unsigned int mylog2(unsigned int n)
    return log2;
 }
 
+
 Bool MGADRIScreenInit(ScreenPtr pScreen)
 {
   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
@@ -255,19 +257,13 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
   pDRIInfo->frameBufferStride = pScrn->displayWidth*(pScrn->bitsPerPixel/8);
   pDRIInfo->ddxDrawableTableEntry = MGA_MAX_DRAWABLES;
 
+  MGADRIWrapFunctions( pScreen, pDRIInfo );
+
   if (SAREA_MAX_DRAWABLES < MGA_MAX_DRAWABLES)
     pDRIInfo->maxDrawableTableEntry = SAREA_MAX_DRAWABLES;
   else
     pDRIInfo->maxDrawableTableEntry = MGA_MAX_DRAWABLES;
 
-#ifdef NOT_DONE
-  /* FIXME need to extend DRI protocol to pass this size back to client 
-   * for SAREA mapping that includes a device private record
-   */
-  pDRIInfo->SAREASize = 
-    ((sizeof(XF86DRISAREARec) + 0xfff) & 0x1000); /* round to page */
-  /* + shared memory device private rec */
-#else
   /* For now the mapping works by using a fixed size defined
    * in the SAREA header
    */
@@ -276,7 +272,6 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
     return FALSE;
   }
   pDRIInfo->SAREASize = SAREA_MAX;
-#endif
 
   if (!(pMGADRI = (MGADRIPtr)xnfcalloc(sizeof(MGADRIRec),1))) {
     DRIDestroyInfoRec(pMGA->pDRIInfo);
@@ -376,7 +371,7 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
 		  4096 - 1) / 4096) * 4096;
    
   pMGADRIServer->agpSizep = init_offset;
-   pMGADRI->agpSize = (drmAgpSize(pMGA->drmSubFD)) - init_offset;
+  pMGADRI->agpSize = (drmAgpSize(pMGA->drmSubFD)) - init_offset;
 
   pMGADRIServer->agpBase = (drmAddress) drmAgpBase(pMGA->drmSubFD);
   if (drmAddMap(pMGA->drmSubFD, 0,
@@ -460,6 +455,8 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
   size = 2 * pScrn->virtualX * pScrn->virtualY;
   pMGADRI->depthOffset = (pMGADRI->backOffset + size + 4095) & ~0xFFF;
   pMGADRI->textureOffset = pMGADRI->depthOffset + size;
+/*    pMGADRI->depthOffset = (pMGADRI->frontOffset + size/2 + 4095) & ~0xFFF; */
+
   /*
    * The rest of the framebuffer is for textures except for the
    * memory for the hardware cursor. 
@@ -477,6 +474,20 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
 
   ErrorF( "texture granularity: 0x%x size: 0x%x\n", 
 	  (1<<i), pMGADRI->textureSize );
+
+
+  /* Calculate similar constants for AGP texture space
+   */
+  i = mylog2(pMGADRI->agpSize / MGA_NR_TEX_REGIONS);
+  if (i < MGA_LOG_MIN_TEX_REGION_SIZE)
+      i = MGA_LOG_MIN_TEX_REGION_SIZE;
+  
+  pMGADRI->logAgpTextureGranularity = i;
+  pMGADRI->agpTextureSize = (pMGADRI->agpSize >> i) << i; 
+
+  ErrorF( "agp texture granularity: 0x%x size: 0x%x\n", 
+	  (1<<i), pMGADRI->agpTextureSize );
+
 
 
   /* Here is where we need to do initialization of the dma engine */
@@ -537,16 +548,9 @@ MGADRICloseScreen(ScreenPtr pScreen)
   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
   MGAPtr pMGA = MGAPTR(pScrn);
   MGADRIServerPrivatePtr pMGADRIServer = pMGA->DRIServerInfo;
-#if 0   
-  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-	     "[drm] unmapping %d buffers\n",
-	     pMGADRIServer->drmBufs->count);
-  if (drmUnmapBufs(pMGADRIServer->drmBufs)) {
-     xf86DrvMsg(pScreen->myNum, X_INFO,
-		"[drm] unable to unmap DMA buffers\n");
-  }
-#endif
+
   mgadrmCleanupDma(pScrn);
+
   if(pMGADRIServer->agp_map) {  
      ErrorF("Unmapped agp region\n");
      drmUnmap(pMGADRIServer->agp_map, pMGADRIServer->agpSizep);
@@ -689,13 +693,16 @@ MGASelectBuffer(ScrnInfoPtr pScrn, int which)
    switch (which) {
    case MGA_BACK:
       OUTREG(MGAREG_DSTORG, pMGADRI->backOffset);
+      OUTREG(MGAREG_SRCORG, pMGADRI->backOffset);
       break;
    case MGA_DEPTH:
       OUTREG(MGAREG_DSTORG, pMGADRI->depthOffset);
+      OUTREG(MGAREG_SRCORG, pMGADRI->depthOffset);
       break;
    default:
    case MGA_FRONT:
       OUTREG(MGAREG_DSTORG, pMGADRI->frontOffset);
+      OUTREG(MGAREG_SRCORG, pMGADRI->frontOffset);
       break;
    }
 }

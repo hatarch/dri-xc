@@ -71,6 +71,7 @@ int mgadrmInitDma(ScrnInfoPtr pScrn, int prim_size)
    init.depthOffset = pMGADRI->depthOffset;
    init.textureOffset = pMGADRI->textureOffset;
    init.textureSize = pMGADRI->textureSize;
+   init.agpTextureSize = pMGADRI->agpTextureSize;
    init.cpp = pMGADRI->cpp;
    init.stride = pMGADRI->frontPitch;
 

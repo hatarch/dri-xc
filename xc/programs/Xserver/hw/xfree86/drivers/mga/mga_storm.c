@@ -373,19 +373,17 @@ MGANAME(AccelInit)(ScreenPtr pScreen)
     }
    
     AvailFBArea.x1 = 0;
+    AvailFBArea.x2 = pScrn->displayWidth;
+
 #ifndef XF86DRI
     AvailFBArea.y1 = 0;
-#else
-    AvailFBArea.y1 = pScrn->virtualY;
-#endif
-    AvailFBArea.x2 = pScrn->displayWidth;
-#ifndef XF86DRI
     AvailFBArea.y2 = (min(pMga->FbUsableSize, 16*1024*1024)) / 
 			(pScrn->displayWidth * PSZ / 8);
    
     xf86InitFBManager(pScreen, &AvailFBArea); 
 
 #else
+    AvailFBArea.y1 = pScrn->virtualY;
     AvailFBArea.y2 = pScrn->virtualY+128;
    
     REGION_INIT(pScreen, &MemRegion, &AvailFBArea, 1);
@@ -2098,8 +2096,8 @@ MGANAME(DRIMoveBuffers)(WindowPtr pParent, DDXPointRec ptOldOrg,
       int w = pbox->x2 - x1 + 1;
       int h = pbox->y2 - y1 + 1;
       
-      if ( destx < 0 ) w += destx, destx = 0; 
-      if ( desty < 0 ) h += desty, desty = 0;
+      if ( destx < 0 ) x1 -= destx, w += destx, destx = 0; 
+      if ( desty < 0 ) y1 -= desty, h += desty, desty = 0;
       if ( destx + w > screenwidth ) w = screenwidth - destx;
       if ( desty + h > screenheight ) h = screenheight - desty;
       if ( w <= 0 ) continue;

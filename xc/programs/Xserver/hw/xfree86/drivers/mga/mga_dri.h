@@ -48,8 +48,10 @@ typedef struct {
 
    int textureOffset;
    int textureSize;
-
    int logTextureGranularity;
+
+   int agpTextureSize;
+   int logAgpTextureGranularity;
 
    /* Redundant?
     */
