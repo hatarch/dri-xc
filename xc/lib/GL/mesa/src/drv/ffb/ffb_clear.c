@@ -38,7 +38,7 @@
 #include "ffb_clear.h"
 #include "ffb_lock.h"
 
-undef CLEAR_TRACE
+#undef CLEAR_TRACE
 
 #define BOX_AREA(__w, __h)	((int)(__w) * (int)(__h))
 

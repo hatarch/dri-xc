@@ -1,7 +1,7 @@
 /* $XFree86: xc/lib/GL/mesa/src/drv/ffb/ffb_state.c,v 1.1 2000/06/20 05:08:39 dawes Exp $
  *
  * GLX Hardware Device Driver for Sun Creator/Creator3D
- * Copyright (C) 2000 David S. Miller
+ * Copyright (C) 2000, 2001 David S. Miller
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
@@ -393,30 +393,87 @@ static void ffbDDStencilOp(GLcontext *ctx, GLenum fail, GLenum zfail, GLenum zpa
 	}
 }
 
-void ffbDDScissor(GLcontext *ctx, GLint cx, GLint cy,
-		  GLsizei cw, GLsizei ch)
+static void ffbCalcViewportRegs(GLcontext *ctx)
 {
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
 	__DRIdrawablePrivate *dPriv = fmesa->driDrawable;
-	GLint x, y;
+	GLuint xmin, xmax, ymin, ymax, zmin, zmax;
 	unsigned int vcmin, vcmax;
 
-#ifdef STATE_TRACE
-	fprintf(stderr, "ffbDDScissor: x(%x) y(%x) w(%x) h(%x)\n",
-		cx, cy, cw, ch);
-#endif
-	x = cx + dPriv->x;
-	y = dPriv->y + (cy - ch);
-	vcmin = ((y & 0xffff) << 16) | (x & 0xffff);
-	vcmax = ((((y + ch) & 0xffff) << 16) |
-		 (((x + cw) & 0xffff)));
+	xmin = ctx->Viewport.X + dPriv->x;
+	xmax = xmin + ctx->Viewport.Width;
+	ymax = dPriv->y + dPriv->h - ctx->Viewport.Y;
+	ymin = ymax - ctx->Viewport.Height;
+	if (ctx->Scissor.Enabled) {
+		GLuint sc_xmin, sc_xmax, sc_ymin, sc_ymax;
+
+		sc_xmin = ctx->Viewport.X + dPriv->x;
+		sc_xmax = sc_xmin + ctx->Viewport.Width;
+		sc_ymax = dPriv->y + dPriv->h - ctx->Viewport.Y;
+		sc_ymin = sc_ymax - ctx->Viewport.Height;
+		if (sc_xmin > xmin)
+			xmin = sc_xmin;
+		if (sc_xmax < xmax)
+			xmax = sc_xmax;
+		if (sc_ymin > ymin)
+			ymin = sc_ymin;
+		if (sc_ymax < ymax)
+			ymax = sc_ymax;
+	}
+	zmin = ((GLdouble)ctx->Viewport.Near * 0x0fffffff);
+	zmax = ((GLdouble)ctx->Viewport.Far  * 0x0fffffff);
+
+	vcmin = ((ymin & 0xffff) << 16) | (xmin & 0xffff);
+	vcmax = ((ymax & 0xffff) << 16) | (xmax & 0xffff);
 	if (fmesa->vclipmin != vcmin ||
-	    fmesa->vclipmax != vcmax) {
+	    fmesa->vclipmax != vcmax ||
+	    fmesa->vclipzmin != zmin ||
+	    fmesa->vclipzmax != zmax) {
 		fmesa->vclipmin = vcmin;
 		fmesa->vclipmax = vcmax;
+		fmesa->vclipzmin = zmin;
+		fmesa->vclipzmax = zmax;
 		fmesa->state_dirty |= FFB_STATE_CLIP;
 		fmesa->state_fifo_ents += 4 + (4 * 2);
 	}
+}
+
+void ffbCalcViewport(GLcontext *ctx)
+{
+	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
+	const GLfloat *v = ctx->Viewport._WindowMap.m;
+	GLfloat *m = fmesa->hw_viewport;
+	__DRIdrawablePrivate *dPriv = fmesa->driDrawable;
+
+	m[MAT_SX] =   v[MAT_SX];
+	m[MAT_TX] =   v[MAT_TX] + dPriv->x + SUBPIXEL_X;
+	m[MAT_SY] = - v[MAT_SY];
+	m[MAT_TY] = - v[MAT_TY] + dPriv->h + dPriv->y + SUBPIXEL_Y;
+	m[MAT_SZ] =   v[MAT_SZ] * ((GLdouble)1.0 / (GLdouble)0x0fffffff);
+	m[MAT_TZ] =   v[MAT_TZ] * ((GLdouble)1.0 / (GLdouble)0x0fffffff);
+
+	fmesa->depth_scale = 1.0f / v[MAT_SZ];
+
+	ffbCalcViewportRegs(ctx);
+
+	fmesa->setupnewinputs |= VERT_CLIP;
+}
+
+static void ffbDDViewport(GLcontext *ctx, GLint x, GLint y,
+			  GLsizei width, GLsizei height)
+{
+	ffbCalcViewport(ctx);
+}
+
+static void ffbDDDepthRange(GLcontext *ctx, GLclampd nearval, GLclampd farval)
+{
+	ffbCalcViewport(ctx);
+}
+
+static void ffbDDScissor(GLcontext *ctx, GLint cx, GLint cy,
+		  GLsizei cw, GLsizei ch)
+{
+	ffbCalcViewport(ctx);
 }
 
 static GLboolean ffbDDSetDrawBuffer(GLcontext *ctx, GLenum buffer)
@@ -792,14 +849,8 @@ static void ffbDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 		break;
 
 	case GL_SCISSOR_TEST:
-		tmp = fmesa->ppc & ~FFB_PPC_VCE_MASK;
-		if (state) {
-			ffbDDScissor(ctx, ctx->Scissor.X, ctx->Scissor.Y,
-				     ctx->Scissor.Width, ctx->Scissor.Height);
-			tmp |= FFB_PPC_VCE_2D;
-	        } else {
-			tmp |= FFB_PPC_VCE_DISABLE;
-		}
+		ffbDDScissor(ctx, ctx->Scissor.X, ctx->Scissor.Y,
+			     ctx->Scissor.Width, ctx->Scissor.Height);
 		break;
 
 	case GL_STENCIL_TEST:
@@ -982,20 +1033,11 @@ static void ffbDDUpdateState(GLcontext *ctx, GLuint newstate)
 	   FALLBACK( ctx, FFB_BADATTR_TEXTURE, 
 		     (ctx->Texture._ReallyEnabled != 0));
 
-	if (newstate & _FFB_NEW_TRIANGLE) 
-	   ffbChooseTriangleState(ctx);
-	
-	if (newstate & _FFB_NEW_LINE) 
-	   ffbChooseLineState(ctx);
+#ifdef STATE_TRACE
+	fprintf(stderr, "ffbDDUpdateState: newstate(%08x)\n", newstate);
+#endif
 
-	if (newstate & _FFB_NEW_POINT) 
-	   ffbChoosePointState(ctx);
-
-	if (newstate & _FFB_NEW_RENDER) 
-	   ffbChooseRenderState(ctx);
-
-	if (newstate & _FFB_NEW_VERTEX) 
-	   ffbChooseVertexState(ctx);
+	fmesa->new_gl_state |= newstate;
 
 	/* Force a reduced primitive change next rendering
 	 * pass.
@@ -1013,10 +1055,6 @@ static void ffbDDUpdateState(GLcontext *ctx, GLuint newstate)
 		ffb_update_fog();
 #endif
 }
-
-
-
-
 
 
 void ffbDDInitStateFuncs(GLcontext *ctx)
@@ -1041,6 +1079,8 @@ void ffbDDInitStateFuncs(GLcontext *ctx)
 	ctx->Driver.FrontFace = NULL;
 	ctx->Driver.ColorMask = ffbDDColorMask;
 	ctx->Driver.LogicOpcode = ffbDDLogicOp;
+	ctx->Driver.Viewport = ffbDDViewport;
+	ctx->Driver.DepthRange = ffbDDDepthRange;
 
 	if (fmesa->ffb_sarea->flags & FFB_DRI_FFB2PLUS) {
 		ctx->Driver.StencilFunc = ffbDDStencilFunc;
@@ -1098,6 +1138,7 @@ void ffbDDInitContextHwState(GLcontext *ctx)
 
 	fmesa->bad_fragment_attrs = 0;
 	fmesa->state_dirty = FFB_STATE_ALL;
+	fmesa->new_gl_state = ~0;
 
 	fifo_count = 1;
 	fmesa->fbc = (FFB_FBC_WE_FORCEON | FFB_FBC_WM_COMBINED |
@@ -1115,7 +1156,7 @@ void ffbDDInitContextHwState(GLcontext *ctx)
 
 	fifo_count += 1;
 	fmesa->ppc = (FFB_PPC_ACE_DISABLE | FFB_PPC_DCE_DISABLE |
-		      FFB_PPC_ABE_DISABLE | FFB_PPC_VCE_DISABLE |
+		      FFB_PPC_ABE_DISABLE | FFB_PPC_VCE_3D |
 		      FFB_PPC_APE_DISABLE | FFB_PPC_TBE_OPAQUE |
 		      FFB_PPC_ZS_CONST | FFB_PPC_YS_CONST |
 		      FFB_PPC_XS_WID | FFB_PPC_CS_VAR);
@@ -1185,9 +1226,9 @@ void ffbDDInitContextHwState(GLcontext *ctx)
 	/* ViewPort clip state. */
 	fifo_count += 4 + (4 * 2);
 	fmesa->vclipmin  = 0x00000000;
-	fmesa->vclipmax  = 0x00000000;
+	fmesa->vclipmax  = 0xffffffff;
 	fmesa->vclipzmin = 0x00000000;
-	fmesa->vclipzmax = 0x00000000;
+	fmesa->vclipzmax = 0x0fffffff;
 	for (i = 0; i < 4; i++) {
 		fmesa->aux_clips[0].min = 0x00000000;
 		fmesa->aux_clips[0].max = 0x00000000;

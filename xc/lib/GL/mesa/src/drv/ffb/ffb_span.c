@@ -47,7 +47,7 @@
 #define LOCAL_VARS						\
 	__DRIdrawablePrivate *dPriv = fmesa->driDrawable;	\
 	GLuint height = dPriv->h;				\
-        GLushort p;						\
+        GLuint p;						\
 	char *buf; 						\
         (void) p
 

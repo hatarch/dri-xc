@@ -34,10 +34,16 @@
 
 #include "swrast/swrast.h"
 
+#undef STENCIL_TRACE
+
 static void 
 FFBWriteStencilSpan(GLcontext *ctx, GLuint n, GLint x, GLint y,
 		    const GLstencil stencil[], const GLubyte mask[])
 {
+#ifdef STENCIL_TRACE
+	fprintf(stderr, "FFBWriteStencilSpan: n(%d) x(%d) y(%d)\n",
+		(int) n, x, y);
+#endif
 	if (ctx->Depth.Mask) {
 		ffbContextPtr fmesa = FFB_CONTEXT(ctx);
 		__DRIdrawablePrivate *dPriv = fmesa->driDrawable;
@@ -77,6 +83,9 @@ static void
 FFBWriteStencilPixels(GLcontext *ctx, GLuint n, const GLint x[], const GLint y[],
 		      const GLstencil stencil[], const GLubyte mask[])
 {
+#ifdef STENCIL_TRACE
+	fprintf(stderr, "FFBWriteStencilPixels: n(%d)\n", (int) n);
+#endif
 	if (ctx->Depth.Mask) {
 		ffbContextPtr fmesa = FFB_CONTEXT(ctx);
 		__DRIdrawablePrivate *dPriv = fmesa->driDrawable;
@@ -123,6 +132,10 @@ FFBReadStencilSpan(GLcontext *ctx, GLuint n, GLint x, GLint y, GLstencil stencil
 	GLuint *zptr;
 	GLuint i;
 
+#ifdef STENCIL_TRACE
+	fprintf(stderr, "FFBReadStencilSpan: n(%d) x(%d) y(%d)\n",
+		(int) n, x, y);
+#endif
 	if (!fmesa->hw_locked)
 		LOCK_HARDWARE(fmesa);
 	FFBFifo(fmesa, 1);
@@ -157,6 +170,9 @@ FFBReadStencilPixels(GLcontext *ctx, GLuint n, const GLint x[], const GLint y[],
 	char *zbase;
 	GLuint i;
 
+#ifdef STENCIL_TRACE
+	fprintf(stderr, "FFBReadStencilPixels: n(%d)\n", (int) n);
+#endif
 	if (!fmesa->hw_locked)
 		LOCK_HARDWARE(fmesa);
 	FFBFifo(fmesa, 1);

@@ -10,9 +10,24 @@ static void TAG(ffb_triangle)( GLcontext *ctx,
 #if (IND & FFB_TRI_FLAT_BIT)
 	GLuint const_fg;
 #endif
+	FFB_DELAYED_VIEWPORT_VARS;
+
+#ifdef TRI_DEBUG
+	fprintf(stderr, "FFB: ffb_triangle ["
+#if (IND & FFB_TRI_CULL_BIT)
+		" CULL"
+#endif
+#if (IND & FFB_TRI_FLAT_BIT)
+		" FLAT"
+#endif
+#if (IND & FFB_TRI_ALPHA_BIT)
+		" ALPHA"
+#endif
+		" ]\n");
+#endif
 
 #if (IND & FFB_TRI_CULL_BIT)
-	{
+	{	/* NOTE: These are not viewport transformed yet. */
 		GLfloat ex = v1->x - v0->x;
 		GLfloat ey = v1->y - v0->y;
 		GLfloat fx = v2->x - v0->x;
@@ -27,6 +42,13 @@ static void TAG(ffb_triangle)( GLcontext *ctx,
 
 #if (IND & FFB_TRI_FLAT_BIT)
 	const_fg = FFB_PACK_CONST_UBYTE_ARGB_COLOR( v2->color[0] );
+#ifdef TRI_DEBUG
+	fprintf(stderr, "FFB_tri: const_fg %08x (B[%f] G[%f] R[%f])\n",
+		const_fg,
+		FFB_2_30_FIXED_TO_FLOAT(v2->color[0].blue),
+		FFB_2_30_FIXED_TO_FLOAT(v2->color[0].green),
+		FFB_2_30_FIXED_TO_FLOAT(v2->color[0].red));
+#endif
 #endif
 
 
@@ -34,64 +56,6 @@ static void TAG(ffb_triangle)( GLcontext *ctx,
 	FFBFifo(fmesa, 1);
 	ffb->fg = const_fg;
 #endif
-
-	/* First, check for a triangle strip/fan sequences.
-	 * These checks rely on how MESA sends these primitives
-	 * down to us in render_tmp.h
-	 */
-	if (v0 == fmesa->vtx_cache[1] &&
-	    v1 == fmesa->vtx_cache[2] &&
-	    v2 != fmesa->vtx_cache[0]) {
-#if (IND & FFB_TRI_FLAT_BIT)
-		FFBFifo(fmesa, 3);
-#else
-#if (IND & FFB_TRI_ALPHA_BIT)
-		FFBFifo(fmesa, 7);
-#else
-		FFBFifo(fmesa, 6);
-#endif
-#endif
-		FFB_DUMP_VERTEX(v2);
-#if !(IND & FFB_TRI_FLAT_BIT)
-#if (IND & FFB_TRI_ALPHA_BIT)
-		ffb->alpha = v2->color[0].alpha;
-#endif
-		ffb->red = v2->color[0].red;
-		ffb->green = v2->color[0].green;
-		ffb->blue = v2->color[0].blue;
-#endif
-		ffb->z = v2->z;
-		ffb->y = v2->y;
-		ffb->x = v2->x;
-
-		goto update_vcache;
-	} else if (v0 == fmesa->vtx_cache[0] &&
-		   v1 == fmesa->vtx_cache[2] &&
-		   v2 != fmesa->vtx_cache[1]) {
-#if (IND & FFB_TRI_FLAT_BIT)
-		FFBFifo(fmesa, 3);
-#else
-#if (IND & FFB_TRI_ALPHA_BIT)
-		FFBFifo(fmesa, 7);
-#else
-		FFBFifo(fmesa, 6);
-#endif
-#endif
-		FFB_DUMP_VERTEX(v2);
-#if !(IND & FFB_TRI_FLAT_BIT)
-#if (IND & FFB_TRI_ALPHA_BIT)
-		ffb->alpha = v2->color[0].alpha;
-#endif
-		ffb->red = v2->color[0].red;
-		ffb->green = v2->color[0].green;
-		ffb->blue = v2->color[0].blue;
-#endif
-		ffb->z = v2->z;
-		ffb->dmyf = v2->y;
-		ffb->dmxf = v2->x;
-
-		goto update_vcache;
-	}
 
 #if (IND & FFB_TRI_FLAT_BIT)
 	FFBFifo(fmesa, 9);
@@ -112,9 +76,9 @@ static void TAG(ffb_triangle)( GLcontext *ctx,
 	ffb->green = v0->color[0].green;
 	ffb->blue = v0->color[0].blue;
 #endif
-	ffb->z = v0->z;
-	ffb->ryf = v0->y;
-	ffb->rxf = v0->x;
+	ffb->z = FFB_GET_Z(v0);
+	ffb->ryf = FFB_GET_Y(v0);
+	ffb->rxf = FFB_GET_X(v0);
 
 	FFB_DUMP_VERTEX(v1);
 #if !(IND & FFB_TRI_FLAT_BIT)
@@ -125,9 +89,9 @@ static void TAG(ffb_triangle)( GLcontext *ctx,
 	ffb->green = v1->color[0].green;
 	ffb->blue = v1->color[0].blue;
 #endif
-	ffb->z = v1->z;
-	ffb->y = v1->y;
-	ffb->x = v1->x;
+	ffb->z = FFB_GET_Z(v1);
+	ffb->y = FFB_GET_Y(v1);
+	ffb->x = FFB_GET_X(v1);
 
 	FFB_DUMP_VERTEX(v2);
 #if !(IND & FFB_TRI_FLAT_BIT)
@@ -138,14 +102,9 @@ static void TAG(ffb_triangle)( GLcontext *ctx,
 	ffb->green = v2->color[0].green;
 	ffb->blue = v2->color[0].blue;
 #endif
-	ffb->z = v2->z;
-	ffb->y = v2->y;
-	ffb->x = v2->x;
-
-update_vcache:
-	fmesa->vtx_cache[0] = (void *)v0;
-	fmesa->vtx_cache[1] = (void *)v1;
-	fmesa->vtx_cache[2] = (void *)v2;
+	ffb->z = FFB_GET_Z(v2);
+	ffb->y = FFB_GET_Y(v2);
+	ffb->x = FFB_GET_X(v2);
 
 	fmesa->ffbScreen->rp_active = 1;
 }
@@ -159,17 +118,31 @@ static void TAG(ffb_quad)(GLcontext *ctx,
 {
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
 	ffb_fbcPtr ffb = fmesa->regs;
-
 #if (IND & FFB_TRI_FLAT_BIT)
 	GLuint const_fg;
 #endif
+	FFB_DELAYED_VIEWPORT_VARS;
+
+#ifdef TRI_DEBUG
+	fprintf(stderr, "FFB: ffb_quad ["
+#if (IND & FFB_TRI_CULL_BIT)
+		" CULL"
+#endif
+#if (IND & FFB_TRI_FLAT_BIT)
+		" FLAT"
+#endif
+#if (IND & FFB_TRI_ALPHA_BIT)
+		" ALPHA"
+#endif
+		" ]\n");
+#endif /* TRI_DEBUG */
 
 #if (IND & FFB_TRI_CULL_BIT)
-	{
-		GLfloat ex = v1->x - v0->x;
-		GLfloat ey = v1->y - v0->y;
-		GLfloat fx = v2->x - v0->x;
-		GLfloat fy = v2->y - v0->y;
+	{	/* NOTE: These are not viewport transformed yet. */
+		GLfloat ex = v2->x - v0->x;
+		GLfloat ey = v2->y - v0->y;
+		GLfloat fx = v3->x - v1->x;
+		GLfloat fy = v3->y - v1->y;
 		GLfloat c = ex*fy-ey*fx;
 
 		/* Culled... */
@@ -180,6 +153,13 @@ static void TAG(ffb_quad)(GLcontext *ctx,
 
 #if (IND & FFB_TRI_FLAT_BIT)
 	const_fg = FFB_PACK_CONST_UBYTE_ARGB_COLOR( v3->color[0] );
+#ifdef TRI_DEBUG
+	fprintf(stderr, "FFB_quad: const_fg %08x (B[%f] G[%f] R[%f])\n",
+		const_fg,
+		FFB_2_30_FIXED_TO_FLOAT(v3->color[0].blue),
+		FFB_2_30_FIXED_TO_FLOAT(v3->color[0].green),
+		FFB_2_30_FIXED_TO_FLOAT(v3->color[0].red));
+#endif
 #endif
 
 
@@ -203,9 +183,9 @@ static void TAG(ffb_quad)(GLcontext *ctx,
 	ffb->green = v0->color[0].green;
 	ffb->blue = v0->color[0].blue;
 #endif
-	ffb->z = v0->z;
-	ffb->ryf = v0->y;
-	ffb->rxf = v0->x;
+	ffb->z = FFB_GET_Z(v0);
+	ffb->ryf = FFB_GET_Y(v0);
+	ffb->rxf = FFB_GET_X(v0);
 
 	FFB_DUMP_VERTEX(v1);
 #if !(IND & FFB_TRI_FLAT_BIT)
@@ -216,9 +196,9 @@ static void TAG(ffb_quad)(GLcontext *ctx,
 	ffb->green = v1->color[0].green;
 	ffb->blue = v1->color[0].blue;
 #endif
-	ffb->z = v1->z;
-	ffb->y = v1->y;
-	ffb->x = v1->x;
+	ffb->z = FFB_GET_Z(v1);
+	ffb->y = FFB_GET_Y(v1);
+	ffb->x = FFB_GET_X(v1);
 
 	FFB_DUMP_VERTEX(v2);
 #if !(IND & FFB_TRI_FLAT_BIT)
@@ -229,9 +209,9 @@ static void TAG(ffb_quad)(GLcontext *ctx,
 	ffb->green = v2->color[0].green;
 	ffb->blue = v2->color[0].blue;
 #endif
-	ffb->z = v2->z;
-	ffb->y = v2->y;
-	ffb->x = v2->x;
+	ffb->z = FFB_GET_Z(v2);
+	ffb->y = FFB_GET_Y(v2);
+	ffb->x = FFB_GET_X(v2);
 
 	FFB_DUMP_VERTEX(v3);
 #if !(IND & FFB_TRI_FLAT_BIT)
@@ -242,9 +222,9 @@ static void TAG(ffb_quad)(GLcontext *ctx,
 	ffb->green = v3->color[0].green;
 	ffb->blue = v3->color[0].blue;
 #endif
-	ffb->z = v3->z;
-	ffb->dmyf = v3->y;
-	ffb->dmxf = v3->x;
+	ffb->z = FFB_GET_Z(v3);
+	ffb->dmyf = FFB_GET_Y(v3);
+	ffb->dmxf = FFB_GET_X(v3);
 
 	fmesa->ffbScreen->rp_active = 1;
 }

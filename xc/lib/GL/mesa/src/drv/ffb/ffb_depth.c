@@ -35,10 +35,16 @@
 
 #include "swrast/swrast.h"
 
+#undef DEPTH_TRACE
+
 static void 
 FFBWriteDepthSpan(GLcontext *ctx, GLuint n, GLint x, GLint y,
 		  const GLdepth depth[], const GLubyte mask[])
 {
+#ifdef DEPTH_TRACE
+	fprintf(stderr, "FFBWriteDepthSpan: n(%d) x(%d) y(%d)\n",
+		(int) n, x, y);
+#endif
 	if (ctx->Depth.Mask) {
 		ffbContextPtr fmesa = FFB_CONTEXT(ctx);
 		__DRIdrawablePrivate *dPriv = fmesa->driDrawable;
@@ -79,6 +85,9 @@ static void
 FFBWriteDepthPixels(GLcontext *ctx, GLuint n, const GLint x[], const GLint y[],
 		    const GLdepth depth[], const GLubyte mask[])
 {
+#ifdef DEPTH_TRACE
+	fprintf(stderr, "FFBWriteDepthPixels: n(%d)\n", (int) n);
+#endif
 	if (ctx->Depth.Mask) {
 		ffbContextPtr fmesa = FFB_CONTEXT(ctx);
 		__DRIdrawablePrivate *dPriv = fmesa->driDrawable;
@@ -125,6 +134,10 @@ FFBReadDepthSpan(GLcontext *ctx, GLuint n, GLint x, GLint y, GLdepth depth[])
 	GLuint *zptr;
 	GLuint i;
 
+#ifdef DEPTH_TRACE
+	fprintf(stderr, "FFBReadDepthSpan: n(%d) x(%d) y(%d)\n",
+		(int) n, x, y);
+#endif
 	if (!fmesa->hw_locked)
 		LOCK_HARDWARE(fmesa);
 	FFBFifo(fmesa, 1);
@@ -159,6 +172,9 @@ FFBReadDepthPixels(GLcontext *ctx, GLuint n, const GLint x[], const GLint y[],
 	char *zbase;
 	GLuint i;
 
+#ifdef DEPTH_TRACE
+	fprintf(stderr, "FFBReadDepthPixels: n(%d)\n", (int) n);
+#endif
 	if (!fmesa->hw_locked)
 		LOCK_HARDWARE(fmesa);
 	FFBFifo(fmesa, 1);

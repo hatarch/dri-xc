@@ -1,7 +1,7 @@
 /* $XFree86: xc/lib/GL/mesa/src/drv/ffb/ffb_points.c,v 1.1 2000/06/20 05:08:39 dawes Exp $
  *
  * GLX Hardware Device Driver for Sun Creator/Creator3D
- * Copyright (C) 2000 David S. Miller
+ * Copyright (C) 2000, 2001 David S. Miller
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
@@ -38,16 +38,16 @@
 #include "ffb_vb.h"
 #include "ffb_lines.h"
 #include "ffb_points.h"
+#include "ffb_tris.h"
 #include "ffb_lock.h"
 #include "extensions.h"
 
 #define FFB_POINT_AA_BIT	0x01
-#define FFB_POINT_BIG_BIT	0x02
-#define FFB_POINT_ALPHA_BIT	0x04
-#define FFB_POINT_FALLBACK_BIT	0x08
+#define FFB_POINT_ALPHA_BIT	0x02
+#define FFB_POINT_FALLBACK_BIT	0x04
 
 
-static ffb_point_func ffb_point_tab[0x10];
+static ffb_point_func ffb_point_tab[0x08];
 
 #define IND (0)
 #define TAG(x) x
@@ -55,10 +55,6 @@ static ffb_point_func ffb_point_tab[0x10];
 
 #define IND (FFB_POINT_AA_BIT)
 #define TAG(x) x##_aa
-#include "ffb_pointtmp.h"
-
-#define IND (FFB_POINT_BIG_BIT)
-#define TAG(x) x##_big
 #include "ffb_pointtmp.h"
 
 #define IND (FFB_POINT_ALPHA_BIT)
@@ -69,27 +65,14 @@ static ffb_point_func ffb_point_tab[0x10];
 #define TAG(x) x##_alpha_aa
 #include "ffb_pointtmp.h"
 
-#define IND (FFB_POINT_ALPHA_BIT|FFB_POINT_BIG_BIT)
-#define TAG(x) x##_alpha_big
-#include "ffb_pointtmp.h"
-
 void ffbDDPointfuncInit(void)
 {
 	init();
 	init_aa();
-	init_big();
 	init_alpha();
 	init_alpha_aa();
-	init_alpha_big();
 }
 
-
-void ffb_fallback_point( GLcontext *ctx, ffb_vertex *v0 )
-{
-	SWvertex v[1];
-	ffb_translate_vertex( ctx, v0, &v[0] );
-	_swrast_Point( ctx, &v[0] );
-}
 
 static void ffb_dd_points( GLcontext *ctx, GLuint first, GLuint last )
 {
@@ -124,16 +107,8 @@ void ffbChoosePointState(GLcontext *ctx)
 
 	tnl->Driver.PointsFunc = ffb_dd_points;
 
-	if (flags & DD_POINT_SIZE) {
-		if (ctx->Point.SmoothFlag) {
-			fmesa->draw_point = ffb_fallback_point;
-			return;
-		}
-		else
-			ind |= FFB_POINT_BIG_BIT;
-	} else if (flags & DD_POINT_SMOOTH) {
+	if (flags & DD_POINT_SMOOTH)
 		ind |= FFB_POINT_AA_BIT;
-	}
 
 	/* If blending or the alpha test is enabled we need to
 	 * provide alpha components to the chip, else we can

@@ -53,7 +53,9 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		ffb_stencil.c \
 		ffb_tris.c \
 		ffb_vb.c \
-		ffb_xmesa.c
+		ffb_xmesa.c \
+		ffb_tex.c \
+		ffb_vtxfmt.c
 
       FFBOBJS = ffb_clear.o \
 		ffb_dd.o \
@@ -66,7 +68,9 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		ffb_stencil.o \
 		ffb_tris.o \
 		ffb_vb.o \
-		ffb_xmesa.o
+		ffb_xmesa.o \
+		ffb_tex.o \
+		ffb_vtxfmt.o
 
      MESASRCS = ../../accum.c \
 		../../alpha.c \
@@ -371,6 +375,16 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 #endif
 #endif
 
+#ifdef SparcArchitecture
+   SPARC_SRCS = ../../SPARC/sparc.c \
+		../../SPARC/xform.S \
+		../../SPARC/clip.S
+
+   SPARC_OBJS = ../../SPARC/sparc.o \
+		../../SPARC/xform.o \
+		../../SPARC/clip.o
+#endif
+
 #ifdef GlxSoProf
        LOSRCS = ../../../../lowpc.c
        HISRCS = ../../../../highpc.c
@@ -379,15 +393,12 @@ MESA_INCLUDES = -I. -I.. -I../../include \
        HIOBJS = ../../../../highpc.o
 #endif
 
-      ASMSRCS = $(X86_SRCS) $(MMX_SRCS) $(3DNOW_SRCS) $(SSE_SRCS)
-      ASMOBJS = $(X86_OBJS) $(MMX_OBJS) $(3DNOW_OBJS) $(SSE_OBJS)
+      ASMSRCS = $(SPARC_SRCS) $(X86_SRCS) $(MMX_SRCS) $(3DNOW_SRCS) $(SSE_SRCS)
+      ASMOBJS = $(SPARC_OBJS) $(X86_OBJS) $(MMX_OBJS) $(3DNOW_OBJS) $(SSE_OBJS)
 
-   COMMONSRCS = ../common/mm.c ../common/hwlog.c
-   COMMONOBJS = ../common/mm.o ../common/hwlog.o
-
-         SRCS = $(COMMONSRCS) $(FFBSRCS)
+         SRCS = $(FFBSRCS)
          OBJS = $(LOOBJS) $(DRIOBJS) $(DRMOBJS) $(MESAOBJS) \
-		$(ASMOBJS) $(COMMONOBJS) $(FFBOBJS) $(HIOBJS)
+		$(ASMOBJS) $(FFBOBJS) $(HIOBJS)
 
 REQUIREDLIBS += MathLibrary
 #if !GlxBuiltInFFB

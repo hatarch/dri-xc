@@ -10,7 +10,6 @@
 
 #include "ffb_xmesa.h"
 
-
 /* These are all in 2:30 signed fixed point format. */
 typedef struct {
 	GLuint	alpha;
@@ -48,10 +47,6 @@ typedef void (*ffb_tri_func)(GLcontext *, ffb_vertex *, ffb_vertex *,
 			     ffb_vertex *);
 typedef void (*ffb_quad_func)(GLcontext *, ffb_vertex *, ffb_vertex *,
 			      ffb_vertex *, ffb_vertex *);
-
-typedef void (*ffb_quad_func)( GLcontext *, ffb_vertex *, ffb_vertex *,
-			       ffb_vertex *, ffb_vertex * );
-
 
 /* Immediate mode fast-path support. */
 typedef struct {
@@ -94,11 +89,11 @@ struct ffb_imm_vertex {
 
 	void (*save_vertex)(GLcontext *ctx, ffbTnlVertex *v);
 	void (*flush_vertex)(GLcontext *ctx, ffbTnlVertex *v);
- 
+
 	ffb_interp_func interp;
- 
+
 	GLuint prim, format;
- 
+
 	GLvertexformat vtxfmt;
 };
 

@@ -1,7 +1,7 @@
 /* $XFree86: xc/lib/GL/mesa/src/drv/ffb/ffb_tris.c,v 1.1 2000/06/20 05:08:40 dawes Exp $
  *
  * GLX Hardware Device Driver for Sun Creator/Creator3D
- * Copyright (C) 2000 David S. Miller
+ * Copyright (C) 2000, 2001 David S. Miller
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
@@ -25,7 +25,6 @@
  *    David S. Miller <davem@redhat.com>
  */
 
-
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -38,6 +37,7 @@
 #include "tnl/t_context.h"
 #include "tnl/t_pipeline.h"
 
+#include "ffb_context.h"
 #include "ffb_tris.h"
 #include "ffb_lines.h"
 #include "ffb_lock.h"
@@ -46,40 +46,49 @@
 #include "ffb_vb.h"
 
 #undef TRI_DEBUG
+#undef FFB_RENDER_TRACE
+#undef STATE_TRACE
 
 #ifdef TRI_DEBUG
-#define FFB_DUMP_VERTEX(V)	\
-		fprintf(stderr, "FFB: VERTEX ARGB(%c%x.%08x:%c%x.%08x:%c%x.%08x:%c%x.%08x) " \
-			"XYZ(%04x.%04x:%04x.%04x:%c%x.%08x)\n", \
-			(((V)->color[0].alpha & (1 << 31)) ? '-' : ' '), \
-			(((V)->color[0].alpha & (1 << 30)) >> 30), \
-			(((V)->color[0].alpha & ((1 << 30) - 1))), \
-			(((V)->color[0].red & (1 << 31)) ? '-' : ' '), \
-			(((V)->color[0].red & (1 << 30)) >> 30), \
-			(((V)->color[0].red & ((1 << 30) - 1))), \
-			(((V)->color[0].green & (1 << 31)) ? '-' : ' '), \
-			(((V)->color[0].green & (1 << 30)) >> 30), \
-			(((V)->color[0].green & ((1 << 30) - 1))), \
-			(((V)->color[0].blue & (1 << 31)) ? '-' : ' '), \
-			(((V)->color[0].blue & (1 << 30)) >> 30), \
-			(((V)->color[0].blue & ((1 << 30) - 1))), \
-			(((V)->x >> 16)), (((V)->x & ((1 << 16) - 1))), \
-			(((V)->y >> 16)), (((V)->y & ((1 << 16) - 1))), \
-			(((V)->z & (1 << 31)) ? '-' : ' '), \
-			(((V)->z & (1 << 30)) >> 30), \
-			(((V)->z & ((1 << 30) - 1))))
+static void ffb_print_vertex(const ffb_vertex *v)
+{
+	fprintf(stderr, "Vertex @(%p): "
+		"X[%f] Y[%f] Z[%f]\n",
+		v, v->x, v->y, v->z);
+	fprintf(stderr, "Vertex @(%p): "
+		"A[%c%1d.%d] R[%c%1d.%d] G[%c%1d.%d] B[%c%1d.%d]\n",
+		v,
+		(v->color[0].alpha & (1 << 31)) ? '-' : ' ',
+		(v->color[0].alpha & (1 << 30)) >> 30,
+		(v->color[0].alpha & ((1 << 30) - 1)),
+		(v->color[0].red & (1 << 31)) ? '-' : ' ',
+		(v->color[0].red & (1 << 30)) >> 30,
+		(v->color[0].red & ((1 << 30) - 1)),
+		(v->color[0].green & (1 << 31)) ? '-' : ' ',
+		(v->color[0].green & (1 << 30)) >> 30,
+		(v->color[0].green & ((1 << 30) - 1)),
+		(v->color[0].blue & (1 << 31)) ? '-' : ' ',
+		(v->color[0].blue & (1 << 30)) >> 30,
+		(v->color[0].blue & ((1 << 30) - 1)));
+}
+#define FFB_DUMP_VERTEX(V)	ffb_print_vertex(V)
 #else
 #define FFB_DUMP_VERTEX(V)	do { } while(0)
 #endif
 
+#define FFB_OFFSET_BIT  	0x01
+#define FFB_ALPHA_BIT		0x02
+#define FFB_TRI_CULL_BIT	0x04
+#define FFB_FLAT_BIT		0x08
+#define MAX_FFB_RENDER_FUNCS	0x10
 
 /***********************************************************************
  *         Build low-level triangle/quad rasterize functions           *
  ***********************************************************************/
 
 #define FFB_TRI_FLAT_BIT	0x01
-#define FFB_TRI_CULL_BIT	0x02
-#define FFB_TRI_ALPHA_BIT	0x04
+#define FFB_TRI_ALPHA_BIT	0x02
+/*#define FFB_TRI_CULL_BIT	0x04*/
 
 static ffb_tri_func ffb_tri_tab[0x8];
 static ffb_quad_func ffb_quad_tab[0x8];
@@ -116,8 +125,7 @@ static ffb_quad_func ffb_quad_tab[0x8];
 #define TAG(x) x##_alpha_cull_flat
 #include "ffb_tritmp.h"
 
-
-static void init_tri_tab( void )
+static void init_tri_tab(void)
 {
 	ffb_init();
 	ffb_init_flat();
@@ -129,74 +137,116 @@ static void init_tri_tab( void )
 	ffb_init_alpha_cull_flat();
 }
 
+/* Build a SWvertex from a hardware vertex. */
+static void ffb_translate_vertex(GLcontext *ctx, const ffb_vertex *src,
+				 SWvertex *dst)
+{
+	GLfloat *m = ctx->Viewport._WindowMap.m;
+	const GLfloat sx = m[0];
+	const GLfloat sy = m[5];
+	const GLfloat sz = m[10];
+	const GLfloat tx = m[12];
+	const GLfloat ty = m[13];
+	const GLfloat tz = m[14];
+
+	dst->win[0] = sx * src->x + tx;
+	dst->win[1] = sy * src->y + ty;
+	dst->win[2] = sz * src->z + tz;
+	dst->win[3] = 1.0;
+      
+	dst->color[0] = FFB_UBYTE_FROM_COLOR(src->color[0].red);
+	dst->color[1] = FFB_UBYTE_FROM_COLOR(src->color[0].green);
+	dst->color[2] = FFB_UBYTE_FROM_COLOR(src->color[0].blue);
+	dst->color[3] = FFB_UBYTE_FROM_COLOR(src->color[0].alpha);
+}
+
 /***********************************************************************
  *          Build fallback triangle/quad rasterize functions           *
  ***********************************************************************/
 
-static void 
-ffb_fallback_triangle( GLcontext *ctx, ffb_vertex *v0, ffb_vertex *v1,
-		       ffb_vertex *v2 )
+static void ffb_fallback_triangle(GLcontext *ctx, ffb_vertex *v0,
+				  ffb_vertex *v1, ffb_vertex *v2)
 {
 	SWvertex v[3];
-	ffb_translate_vertex( ctx, v0, &v[0] );
-	ffb_translate_vertex( ctx, v1, &v[1] );
-	ffb_translate_vertex( ctx, v2, &v[2] );
-	_swrast_Triangle( ctx, &v[0], &v[1], &v[2] );
+
+	ffb_translate_vertex(ctx, v0, &v[0]);
+	ffb_translate_vertex(ctx, v1, &v[1]);
+	ffb_translate_vertex(ctx, v2, &v[2]);
+
+	_swrast_Triangle(ctx, &v[0], &v[1], &v[2]);
 }
 
-static void 
-ffb_fallback_quad( GLcontext *ctx, ffb_vertex *v0, ffb_vertex *v1, 
-		   ffb_vertex *v2, ffb_vertex *v3 )
+static void ffb_fallback_quad(GLcontext *ctx,
+			      ffb_vertex *v0, ffb_vertex *v1, 
+			      ffb_vertex *v2, ffb_vertex *v3)
 {
 	SWvertex v[4];
-	ffb_translate_vertex( ctx, v0, &v[0] );
-	ffb_translate_vertex( ctx, v1, &v[1] );
-	ffb_translate_vertex( ctx, v2, &v[2] );
-	ffb_translate_vertex( ctx, v3, &v[3] );
-	_swrast_Quad( ctx, &v[0], &v[1], &v[2], &v[3] );
+
+	ffb_translate_vertex(ctx, v0, &v[0]);
+	ffb_translate_vertex(ctx, v1, &v[1]);
+	ffb_translate_vertex(ctx, v2, &v[2]);
+	ffb_translate_vertex(ctx, v3, &v[3]);
+
+	_swrast_Quad(ctx, &v[0], &v[1], &v[2], &v[3]);
 }
 
+void ffb_fallback_line(GLcontext *ctx, ffb_vertex *v0, ffb_vertex *v1)
+{
+	SWvertex v[2];
+
+	ffb_translate_vertex(ctx, v0, &v[0]);
+	ffb_translate_vertex(ctx, v1, &v[1]);
+
+	_swrast_Line(ctx, &v[0], &v[1]);
+}
+
+void ffb_fallback_point(GLcontext *ctx, ffb_vertex *v0)
+{
+	SWvertex v[1];
+
+	ffb_translate_vertex(ctx, v0, &v[0]);
+
+	_swrast_Point(ctx, &v[0]);
+}
 
 /***********************************************************************
  *             Rasterization functions for culled tris/quads           *
  ***********************************************************************/
 
-static void 
-ffb_nodraw_triangle( GLcontext *ctx, ffb_vertex *v0, ffb_vertex *v1, 
-		     ffb_vertex *v2 )
+static void ffb_nodraw_triangle(GLcontext *ctx, ffb_vertex *v0,
+				ffb_vertex *v1, ffb_vertex *v2)
 {
 	(void) (ctx && v0 && v1 && v2);
 }
 
-static void 
-ffb_nodraw_quad( GLcontext *ctx, ffb_vertex *v0, ffb_vertex *v1, 
-		 ffb_vertex *v2, ffb_vertex *v3 )
+static void ffb_nodraw_quad(GLcontext *ctx,
+			    ffb_vertex *v0, ffb_vertex *v1, 
+			    ffb_vertex *v2, ffb_vertex *v3)
 {
 	(void) (ctx && v0 && v1 && v2 && v3);
 }
 
-static void
-ffb_update_cullsign( GLcontext *ctx )
+static void ffb_update_cullsign(GLcontext *ctx)
 {
 	GLfloat backface_sign = 1;
 
-	switch(ctx->Polygon.CullFaceMode) {
+	switch (ctx->Polygon.CullFaceMode) {
 	case GL_BACK:
-		if(ctx->Polygon.FrontFace==GL_CCW)
+		if (ctx->Polygon.FrontFace==GL_CCW)
 			backface_sign = -1;
 		break;
+
 	case GL_FRONT:
-		if(ctx->Polygon.FrontFace!=GL_CCW)
+		if (ctx->Polygon.FrontFace!=GL_CCW)
 			backface_sign = -1;
 		break;
+
 	default:
 		break;
-	}
+	};
 
 	FFB_CONTEXT(ctx)->backface_sign = backface_sign;
 }
-
-
 
 /***********************************************************************
  *               Choose triangle/quad rasterize functions              *
@@ -225,8 +275,9 @@ void ffbChooseTriangleState(GLcontext *ctx)
 		}
 
 		ind |= FFB_TRI_CULL_BIT;
-		ffb_update_cullsign( ctx );
-	}
+		ffb_update_cullsign(ctx);
+	} else
+		FFB_CONTEXT(ctx)->backface_sign = 0;
 		
 	/* If blending or the alpha test is enabled we need to
 	 * provide alpha components to the chip, else we can
@@ -239,7 +290,6 @@ void ffbChooseTriangleState(GLcontext *ctx)
 	fmesa->draw_tri = ffb_tri_tab[ind];
 	fmesa->draw_quad = ffb_quad_tab[ind];
 }
-
 
 static const GLenum reduced_prim[GL_POLYGON+1] = {
    GL_POINTS,
@@ -254,28 +304,22 @@ static const GLenum reduced_prim[GL_POLYGON+1] = {
    GL_TRIANGLES
 };
 
-
-static void ffbRenderPrimitive( GLcontext *ctx, GLenum prim );
+static void ffbRenderPrimitive(GLcontext *ctx, GLenum prim);
 static void ffbRasterPrimitive(GLcontext *ctx, GLenum rprim);
-
 
 /***********************************************************************
  *              Build render functions from dd templates               *
  ***********************************************************************/
 
-
-
-#define FFB_OFFSET_BIT  	0x01
+/*#define FFB_OFFSET_BIT  	0x01*/
 #define FFB_TWOSIDE_BIT 	0x02
 #define FFB_UNFILLED_BIT	0x04
 #define FFB_MAX_TRIFUNC 	0x08
-
 
 static struct {
 	triangle_func triangle;
 	quad_func quad;
 } rast_tab[FFB_MAX_TRIFUNC];
-
 
 #define DO_OFFSET   (IND & FFB_OFFSET_BIT)
 #define DO_UNFILLED (IND & FFB_UNFILLED_BIT)
@@ -299,18 +343,14 @@ static struct {
 #define VERTEX            ffb_vertex
 #define TAB               rast_tab
 
-#define DEPTH_SCALE       1.0
 #define UNFILLED_TRI      unfilled_tri
 #define UNFILLED_QUAD     unfilled_quad
-#define VERT_X(_v)        FFB_XY_TO_FLOAT(_v->x)
-#define VERT_Y(_v)        FFB_XY_TO_FLOAT(_v->y)
-#define VERT_Z(_v)        FFB_Z_TO_FLOAT(_v->z)
-#define INSANE_VERTICES
-#define VERT_SET_Z(_v,_z) _v->z = FFB_Z_FROM_FLOAT(_z)
-#define VERT_Z_ADD(_v,_z) _v->z += FFB_Z_FROM_FLOAT(_z)
-#define AREA_IS_CCW( a )  (a > 0)
+#define DEPTH_SCALE       (fmesa->depth_scale)
+#define VERT_X(_v)        _v->x
+#define VERT_Y(_v)        _v->y
+#define VERT_Z(_v)	  _v->z
+#define AREA_IS_CCW( a )  (a < 0)
 #define GET_VERTEX(e)     (&fmesa->verts[e])
-
 
 #define VERT_COPY_RGBA1( _v )     _v->color[0] = _v->color[1]
 #define VERT_COPY_RGBA( v0, v1 )  v0->color[0] = v1->color[0] 
@@ -319,9 +359,9 @@ static struct {
 
 #define LOCAL_VARS(n)				\
    ffbContextPtr fmesa = FFB_CONTEXT(ctx);	\
+   __DRIdrawablePrivate *dPriv = fmesa->driDrawable; \
    ffb_color color[n];				\
-   (void) color;
-
+   (void) color; (void) dPriv;
 
 /***********************************************************************
  *                Helpers for rendering unfilled primitives            *
@@ -369,7 +409,6 @@ static struct {
 #define TAG(x) x##_twoside_offset_unfilled
 #include "tnl_dd/t_dd_tritmp.h"
 
-
 static void init_rast_tab( void )
 {
    init();
@@ -382,6 +421,248 @@ static void init_rast_tab( void )
    init_twoside_offset_unfilled();
 }
 
+/**********************************************************************/
+/*                   Render clipped primitives                        */
+/**********************************************************************/
+
+static void ffbRenderClippedPolygon(GLcontext *ctx, const GLuint *elts, GLuint n)
+{
+	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
+	TNLcontext *tnl = TNL_CONTEXT(ctx);
+	struct vertex_buffer *VB = &tnl->vb;
+	GLuint prim = fmesa->render_primitive;
+
+	/* Render the new vertices as an unclipped polygon. */
+	{
+		GLuint *tmp = VB->Elts;
+		VB->Elts = (GLuint *)elts;
+		tnl->Driver.RenderTabElts[GL_POLYGON](ctx, 0, n, PRIM_BEGIN|PRIM_END);
+		VB->Elts = tmp;
+	}
+
+	/* Restore the render primitive. */
+	if (prim != GL_POLYGON)
+		tnl->Driver.RenderPrimitive(ctx, prim);
+}
+
+static void ffbRenderClippedLine(GLcontext *ctx, GLuint ii, GLuint jj)
+{
+	TNLcontext *tnl = TNL_CONTEXT(ctx);
+	tnl->Driver.LineFunc(ctx, ii, jj);
+}
+
+/**********************************************************************/
+/*               Render unclipped begin/end objects                   */
+/**********************************************************************/
+
+static void ffb_vb_noop(GLcontext *ctx, GLuint start, GLuint count, GLuint flags)
+{
+	(void)(ctx && start && count && flags);
+}
+
+#define ELT(x)	x
+
+#define IND	0
+#define TAG(x)	x
+#include "ffb_rendertmp.h"
+
+#define IND	(FFB_FLAT_BIT)
+#define TAG(x)	x##_flat
+#include "ffb_rendertmp.h"
+
+#define IND	(FFB_ALPHA_BIT)
+#define TAG(x)	x##_alpha
+#include "ffb_rendertmp.h"
+
+#define IND	(FFB_FLAT_BIT | FFB_ALPHA_BIT)
+#define TAG(x)	x##_flat_alpha
+#include "ffb_rendertmp.h"
+
+#define IND	(FFB_TRI_CULL_BIT)
+#define TAG(x)	x##_tricull
+#include "ffb_rendertmp.h"
+
+#define IND	(FFB_FLAT_BIT | FFB_TRI_CULL_BIT)
+#define TAG(x)	x##_flat_tricull
+#include "ffb_rendertmp.h"
+
+#define IND	(FFB_ALPHA_BIT | FFB_TRI_CULL_BIT)
+#define TAG(x)	x##_alpha_tricull
+#include "ffb_rendertmp.h"
+
+#define IND	(FFB_FLAT_BIT | FFB_ALPHA_BIT | FFB_TRI_CULL_BIT)
+#define TAG(x)	x##_flat_alpha_tricull
+#include "ffb_rendertmp.h"
+
+#define IND	(FFB_OFFSET_BIT)
+#define TAG(x)	x##_offset
+#include "ffb_rendertmp.h"
+
+#define IND	(FFB_FLAT_BIT | FFB_OFFSET_BIT)
+#define TAG(x)	x##_flat_offset
+#include "ffb_rendertmp.h"
+
+#define IND	(FFB_ALPHA_BIT | FFB_OFFSET_BIT)
+#define TAG(x)	x##_alpha_offset
+#include "ffb_rendertmp.h"
+
+#define IND	(FFB_FLAT_BIT | FFB_ALPHA_BIT | FFB_OFFSET_BIT)
+#define TAG(x)	x##_flat_alpha_offset
+#include "ffb_rendertmp.h"
+
+#define IND	(FFB_TRI_CULL_BIT | FFB_OFFSET_BIT)
+#define TAG(x)	x##_tricull_offset
+#include "ffb_rendertmp.h"
+
+#define IND	(FFB_FLAT_BIT | FFB_TRI_CULL_BIT | FFB_OFFSET_BIT)
+#define TAG(x)	x##_flat_tricull_offset
+#include "ffb_rendertmp.h"
+
+#define IND	(FFB_ALPHA_BIT | FFB_TRI_CULL_BIT | FFB_OFFSET_BIT)
+#define TAG(x)	x##_alpha_tricull_offset
+#include "ffb_rendertmp.h"
+
+#define IND	(FFB_FLAT_BIT | FFB_ALPHA_BIT | FFB_TRI_CULL_BIT | FFB_OFFSET_BIT)
+#define TAG(x)	x##_flat_alpha_tricull_offset
+#include "ffb_rendertmp.h"
+
+#undef ELT
+#define ELT(x)	elt[x]
+
+#define IND	0
+#define TAG(x)	x##_elt
+#include "ffb_rendertmp.h"
+
+#define IND	(FFB_FLAT_BIT)
+#define TAG(x)	x##_flat_elt
+#include "ffb_rendertmp.h"
+
+#define IND	(FFB_ALPHA_BIT)
+#define TAG(x)	x##_alpha_elt
+#include "ffb_rendertmp.h"
+
+#define IND	(FFB_FLAT_BIT | FFB_ALPHA_BIT)
+#define TAG(x)	x##_flat_alpha_elt
+#include "ffb_rendertmp.h"
+
+#define IND	(FFB_TRI_CULL_BIT)
+#define TAG(x)	x##_tricull_elt
+#include "ffb_rendertmp.h"
+
+#define IND	(FFB_FLAT_BIT | FFB_TRI_CULL_BIT)
+#define TAG(x)	x##_flat_tricull_elt
+#include "ffb_rendertmp.h"
+
+#define IND	(FFB_ALPHA_BIT | FFB_TRI_CULL_BIT)
+#define TAG(x)	x##_alpha_tricull_elt
+#include "ffb_rendertmp.h"
+
+#define IND	(FFB_FLAT_BIT | FFB_ALPHA_BIT | FFB_TRI_CULL_BIT)
+#define TAG(x)	x##_flat_alpha_tricull_elt
+#include "ffb_rendertmp.h"
+
+#define IND	(FFB_OFFSET_BIT)
+#define TAG(x)	x##_offset_elt
+#include "ffb_rendertmp.h"
+
+#define IND	(FFB_FLAT_BIT | FFB_OFFSET_BIT)
+#define TAG(x)	x##_flat_offset_elt
+#include "ffb_rendertmp.h"
+
+#define IND	(FFB_ALPHA_BIT | FFB_OFFSET_BIT)
+#define TAG(x)	x##_alpha_offset_elt
+#include "ffb_rendertmp.h"
+
+#define IND	(FFB_FLAT_BIT | FFB_ALPHA_BIT | FFB_OFFSET_BIT)
+#define TAG(x)	x##_flat_alpha_offset_elt
+#include "ffb_rendertmp.h"
+
+#define IND	(FFB_TRI_CULL_BIT | FFB_OFFSET_BIT)
+#define TAG(x)	x##_tricull_offset_elt
+#include "ffb_rendertmp.h"
+
+#define IND	(FFB_FLAT_BIT | FFB_TRI_CULL_BIT | FFB_OFFSET_BIT)
+#define TAG(x)	x##_flat_tricull_offset_elt
+#include "ffb_rendertmp.h"
+
+#define IND	(FFB_ALPHA_BIT | FFB_TRI_CULL_BIT | FFB_OFFSET_BIT)
+#define TAG(x)	x##_alpha_tricull_offset_elt
+#include "ffb_rendertmp.h"
+
+#define IND	(FFB_FLAT_BIT | FFB_ALPHA_BIT | FFB_TRI_CULL_BIT | FFB_OFFSET_BIT)
+#define TAG(x)	x##_flat_alpha_tricull_offset_elt
+#include "ffb_rendertmp.h"
+
+static void *render_tabs[MAX_FFB_RENDER_FUNCS];
+static void *render_tabs_elt[MAX_FFB_RENDER_FUNCS];
+
+static void init_render_tab(void)
+{
+	int i;
+
+	render_tabs[0] = render_tab;
+	render_tabs[FFB_FLAT_BIT] = render_tab_flat;
+	render_tabs[FFB_ALPHA_BIT] = render_tab_alpha;
+	render_tabs[FFB_FLAT_BIT|FFB_ALPHA_BIT] = render_tab_flat_alpha;
+	render_tabs[FFB_TRI_CULL_BIT] = render_tab_tricull;
+	render_tabs[FFB_FLAT_BIT|FFB_TRI_CULL_BIT] = render_tab_flat_tricull;
+	render_tabs[FFB_ALPHA_BIT|FFB_TRI_CULL_BIT] = render_tab_alpha_tricull;
+	render_tabs[FFB_FLAT_BIT|FFB_ALPHA_BIT|FFB_TRI_CULL_BIT] =
+		render_tab_flat_alpha_tricull;
+	render_tabs[FFB_OFFSET_BIT] = render_tab_offset;
+	render_tabs[FFB_FLAT_BIT|FFB_OFFSET_BIT] = render_tab_flat_offset;
+	render_tabs[FFB_ALPHA_BIT|FFB_OFFSET_BIT] = render_tab_alpha_offset;
+	render_tabs[FFB_FLAT_BIT|FFB_ALPHA_BIT|FFB_OFFSET_BIT] =
+		render_tab_flat_alpha_offset;
+	render_tabs[FFB_TRI_CULL_BIT|FFB_OFFSET_BIT] =
+		render_tab_tricull_offset;
+	render_tabs[FFB_FLAT_BIT|FFB_TRI_CULL_BIT|FFB_OFFSET_BIT] =
+		render_tab_flat_tricull_offset;
+	render_tabs[FFB_ALPHA_BIT|FFB_TRI_CULL_BIT|FFB_OFFSET_BIT] =
+		render_tab_alpha_tricull_offset;
+	render_tabs[FFB_FLAT_BIT|FFB_ALPHA_BIT|FFB_TRI_CULL_BIT|FFB_OFFSET_BIT] =
+		render_tab_flat_alpha_tricull_offset;
+
+	render_tabs_elt[0] = render_tab_elt;
+	render_tabs_elt[FFB_FLAT_BIT] = render_tab_flat_elt;
+	render_tabs_elt[FFB_ALPHA_BIT] = render_tab_alpha_elt;
+	render_tabs_elt[FFB_FLAT_BIT|FFB_ALPHA_BIT] = render_tab_flat_alpha_elt;
+	render_tabs_elt[FFB_TRI_CULL_BIT] = render_tab_tricull_elt;
+	render_tabs_elt[FFB_FLAT_BIT|FFB_TRI_CULL_BIT] = render_tab_flat_tricull_elt;
+	render_tabs_elt[FFB_ALPHA_BIT|FFB_TRI_CULL_BIT] = render_tab_alpha_tricull_elt;
+	render_tabs_elt[FFB_FLAT_BIT|FFB_ALPHA_BIT|FFB_TRI_CULL_BIT] =
+		render_tab_flat_alpha_tricull_elt;
+	render_tabs_elt[FFB_OFFSET_BIT] = render_tab_offset_elt;
+	render_tabs_elt[FFB_FLAT_BIT|FFB_OFFSET_BIT] = render_tab_flat_offset_elt;
+	render_tabs_elt[FFB_ALPHA_BIT|FFB_OFFSET_BIT] = render_tab_alpha_offset_elt;
+	render_tabs_elt[FFB_FLAT_BIT|FFB_ALPHA_BIT|FFB_OFFSET_BIT] =
+		render_tab_flat_alpha_offset_elt;
+	render_tabs_elt[FFB_TRI_CULL_BIT|FFB_OFFSET_BIT] =
+		render_tab_tricull_offset_elt;
+	render_tabs_elt[FFB_FLAT_BIT|FFB_TRI_CULL_BIT|FFB_OFFSET_BIT] =
+		render_tab_flat_tricull_offset_elt;
+	render_tabs_elt[FFB_ALPHA_BIT|FFB_TRI_CULL_BIT|FFB_OFFSET_BIT] =
+		render_tab_alpha_tricull_offset_elt;
+	render_tabs_elt[FFB_FLAT_BIT|FFB_ALPHA_BIT|FFB_TRI_CULL_BIT|FFB_OFFSET_BIT] =
+		render_tab_flat_alpha_tricull_offset_elt;
+
+	for (i = 0; i < MAX_FFB_RENDER_FUNCS; i++) {
+		render_func *rf = render_tabs[i];
+		render_func *rfe = render_tabs_elt[i];
+
+		if (i & (FFB_OFFSET_BIT | FFB_TRI_CULL_BIT)) {
+			int from_idx = (i & ~(FFB_OFFSET_BIT | FFB_TRI_CULL_BIT));
+			render_func *rf_from = render_tabs[from_idx];
+			render_func *rfe_from = render_tabs_elt[from_idx];
+			int j;
+
+			for (j = GL_POINTS; j < GL_TRIANGLES; j++) {
+				rf[j] = rf_from[j];
+				rfe[j] = rfe_from[j];
+			}
+		}
+	}
+}
 
 /**********************************************************************/
 /*                    Choose render functions                         */
@@ -407,9 +688,55 @@ void ffbChooseRenderState(GLcontext *ctx)
 
 	tnl->Driver.TriangleFunc = rast_tab[index].triangle;
 	tnl->Driver.QuadFunc = rast_tab[index].quad;
+
+	if ((index & ~FFB_OFFSET_BIT) == 0) {
+		GLuint render_index = 0;
+
+		if (flags & DD_FLATSHADE)
+			render_index |= FFB_FLAT_BIT;
+
+		if (ctx->Color.BlendEnabled || ctx->Color.AlphaEnabled)
+			render_index |= FFB_ALPHA_BIT;
+
+		if (ctx->Polygon.CullFlag)
+			render_index |= FFB_TRI_CULL_BIT;
+
+		if (index & FFB_OFFSET_BIT)
+			render_index |= FFB_OFFSET_BIT;
+
+		tnl->Driver.RenderTabVerts = render_tabs[render_index];
+		tnl->Driver.RenderTabElts = render_tabs_elt[render_index];
+	} else {
+		tnl->Driver.RenderTabVerts = _tnl_render_tab_verts;
+		tnl->Driver.RenderTabElts = _tnl_render_tab_elts;
+	}
+
+	tnl->Driver.RenderClippedPolygon = ffbRenderClippedPolygon;
+	tnl->Driver.RenderClippedLine    = ffbRenderClippedLine;
 }
 
+static void ffbRunPipeline(GLcontext *ctx)
+{
+	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
 
+	if (fmesa->bad_fragment_attrs == 0 &&
+	    fmesa->new_gl_state) {
+		if (fmesa->new_gl_state & _FFB_NEW_TRIANGLE)
+			ffbChooseTriangleState(ctx);
+		if (fmesa->new_gl_state & _FFB_NEW_LINE)
+			ffbChooseLineState(ctx);
+		if (fmesa->new_gl_state & _FFB_NEW_POINT)
+			ffbChoosePointState(ctx);
+		if (fmesa->new_gl_state & _FFB_NEW_RENDER)
+			ffbChooseRenderState(ctx);
+		if (fmesa->new_gl_state & _FFB_NEW_VERTEX)
+			ffbChooseVertexState(ctx);
+
+		fmesa->new_gl_state = 0;
+	}
+
+	_tnl_run_pipeline(ctx);
+}
 
 static void ffbRenderStart(GLcontext *ctx)
 {
@@ -430,7 +757,33 @@ static void ffbRenderFinish(GLcontext *ctx)
 	fmesa->hw_locked = 0;
 }
 
+/* Even when doing full software rendering we need to
+ * wrap render{start,finish} so that the hardware is kept
+ * in sync (because multipass rendering changes the write
+ * buffer etc.)
+ */
+static void ffbSWRenderStart(GLcontext *ctx)
+{
+	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
 
+	LOCK_HARDWARE(fmesa);
+	fmesa->hw_locked = 1;
+
+	if (fmesa->state_dirty != 0)
+		ffbSyncHardware(fmesa);
+
+	_swsetup_RenderStart(ctx);
+}
+
+static void ffbSWRenderFinish(GLcontext *ctx)
+{
+	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
+
+	_swsetup_RenderFinish(ctx);
+
+	UNLOCK_HARDWARE(fmesa);
+	fmesa->hw_locked = 0;
+}
 
 static void ffbRasterPrimitive(GLcontext *ctx, GLenum rprim)
 {
@@ -438,13 +791,15 @@ static void ffbRasterPrimitive(GLcontext *ctx, GLenum rprim)
 	GLuint drawop, fbc, ppc;
 	int do_sw = 0;
 
+	fmesa->raster_primitive = rprim;
+
 	drawop = fmesa->drawop;
 	fbc = fmesa->fbc;
 	ppc = fmesa->ppc & ~(FFB_PPC_ZS_MASK | FFB_PPC_CS_MASK);
 
 #ifdef STATE_TRACE
 	fprintf(stderr,
-		"ffbReducedPrimitiveChange: prim(%d) ", prim);
+		"ffbReducedPrimitiveChange: rprim(%d) ", rprim);
 #endif
 	switch(rprim) {
 	case GL_POINTS:
@@ -456,17 +811,12 @@ static void ffbRasterPrimitive(GLcontext *ctx, GLenum rprim)
 			break;
 		}
 
-		if (ctx->_TriangleCaps & DD_POINT_SIZE) {
-			ppc |= FFB_PPC_ZS_CONST | FFB_PPC_CS_CONST;
-			drawop = FFB_DRAWOP_TRIANGLE;
+		if (ctx->Point.SmoothFlag) {
+			ppc |= (FFB_PPC_ZS_VAR | FFB_PPC_CS_CONST);
+			drawop = FFB_DRAWOP_AADOT;
 		} else {
-			if (ctx->Point.SmoothFlag) {
-				ppc |= (FFB_PPC_ZS_VAR | FFB_PPC_CS_CONST);
-				drawop = FFB_DRAWOP_AADOT;
-			} else {
-				ppc |= (FFB_PPC_ZS_CONST | FFB_PPC_CS_CONST);
-				drawop = FFB_DRAWOP_DOT;
-			}
+			ppc |= (FFB_PPC_ZS_CONST | FFB_PPC_CS_CONST);
+			drawop = FFB_DRAWOP_DOT;
 		}
 		break;
 
@@ -484,14 +834,10 @@ static void ffbRasterPrimitive(GLcontext *ctx, GLenum rprim)
 		} else {
 			ppc |= FFB_PPC_ZS_VAR | FFB_PPC_CS_VAR;
 		}
-		if (ctx->_TriangleCaps & DD_LINE_WIDTH) {
-			drawop = FFB_DRAWOP_TRIANGLE;
-		} else {
-			if (ctx->Line.SmoothFlag)
-				drawop = FFB_DRAWOP_AALINE;
-			else
-				drawop = FFB_DRAWOP_DDLINE;
-		}
+		if (ctx->Line.SmoothFlag)
+			drawop = FFB_DRAWOP_AALINE;
+		else
+			drawop = FFB_DRAWOP_DDLINE;
 		break;
 
 	case GL_TRIANGLES:
@@ -563,10 +909,6 @@ static void ffbRasterPrimitive(GLcontext *ctx, GLenum rprim)
 			(fmesa->cmp & ~(0xff<<16)) | (0x80 << 16);
 	} else
 		fmesa->regs->cmp = fmesa->cmp;
-
-	/* Flush the vertex cache. */
-	fmesa->vtx_cache[0] = fmesa->vtx_cache[1] =
-		fmesa->vtx_cache[2] = fmesa->vtx_cache[3] = NULL;
 }
 
 static void ffbRenderPrimitive(GLcontext *ctx, GLenum prim)
@@ -578,7 +920,7 @@ static void ffbRenderPrimitive(GLcontext *ctx, GLenum prim)
 
 	if (rprim == GL_TRIANGLES && (ctx->_TriangleCaps & DD_TRI_UNFILLED))
 		return;
-       
+
 	if (fmesa->raster_primitive != rprim) {
 		ffbRasterPrimitive( ctx, rprim );
 	}
@@ -609,18 +951,24 @@ void ffbFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 			tnl->Driver.LineFunc = _swsetup_Line;
 			tnl->Driver.TriangleFunc = _swsetup_Triangle;
 			tnl->Driver.QuadFunc = _swsetup_Quad;
+
 			tnl->Driver.BuildProjectedVertices =
 				_swsetup_BuildProjectedVertices;
-			tnl->Driver.RenderStart = _swsetup_RenderStart;
-			tnl->Driver.RenderFinish = _swsetup_RenderFinish;
+
+			tnl->Driver.RenderStart = ffbSWRenderStart;
+			tnl->Driver.RenderFinish = ffbSWRenderFinish;
 			tnl->Driver.RenderPrimitive = _swsetup_RenderPrimitive;
-			tnl->Driver.RenderClippedLine = 
-				_swsetup_RenderClippedLine;
-			tnl->Driver.RenderClippedPolygon =
-				_swsetup_RenderClippedPolygon;
+
+			tnl->Driver.RenderInterp = _swsetup_RenderInterp;
+			tnl->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
+
+			tnl->Driver.RenderClippedLine = _swsetup_RenderClippedLine;
+			tnl->Driver.RenderClippedPolygon = _swsetup_RenderClippedPolygon;
+
+			tnl->Driver.RenderTabVerts = _tnl_render_tab_verts;
+			tnl->Driver.RenderTabElts = _tnl_render_tab_elts;
 		}
-	}
-	else {
+	} else {
 		fmesa->bad_fragment_attrs &= ~bit;
 		if (oldfallback == bit) {
 			_swrast_flush( ctx );
@@ -628,20 +976,18 @@ void ffbFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 			tnl->Driver.RenderStart = ffbRenderStart;
 			tnl->Driver.RenderPrimitive = ffbRenderPrimitive;
 			tnl->Driver.RenderFinish = ffbRenderFinish;
+			fmesa->new_gl_state = ~0;
 
 			/* Just re-choose everything:
 			 */
-			ffbChooseVertexState( ctx );
-			ffbChooseRenderState( ctx );
-			ffbChooseTriangleState( ctx );
-			ffbChooseLineState( ctx );
-			ffbChoosePointState( ctx );
+			ffbChooseVertexState(ctx);
+			ffbChooseRenderState(ctx);
+			ffbChooseTriangleState(ctx);
+			ffbChooseLineState(ctx);
+			ffbChoosePointState(ctx);
 		}
 	}
 }
-
-
-
 
 /**********************************************************************/
 /*                            Initialization.                         */
@@ -655,10 +1001,11 @@ void ffbDDInitRenderFuncs( GLcontext *ctx )
 	if (firsttime) {
 		init_rast_tab();
 		init_tri_tab();
+		init_render_tab();
 		firsttime = 0;
 	}
 
-	tnl->Driver.RunPipeline = _tnl_run_pipeline;
+	tnl->Driver.RunPipeline = ffbRunPipeline;
 	tnl->Driver.RenderStart = ffbRenderStart;
 	tnl->Driver.RenderFinish = ffbRenderFinish; 
 	tnl->Driver.RenderPrimitive = ffbRenderPrimitive;
@@ -667,4 +1014,6 @@ void ffbDDInitRenderFuncs( GLcontext *ctx )
 	tnl->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
 	tnl->Driver.RenderTabVerts = _tnl_render_tab_verts;
 	tnl->Driver.RenderTabElts = _tnl_render_tab_elts;
+	tnl->Driver.RenderClippedLine = _swsetup_RenderClippedLine;
+	tnl->Driver.RenderClippedPolygon = _swsetup_RenderClippedPolygon;
 }

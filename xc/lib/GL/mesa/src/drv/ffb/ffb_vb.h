@@ -4,27 +4,46 @@
 #define _FFB_VB_H
 
 #include "mtypes.h"
+#include "macros.h"
+#include "mmath.h"
 #include "tnl/t_context.h"
 #include "swrast/swrast.h"
 
 
-#define FFB_COLOR_FROM_UBYTE(VAL) (((((GLuint)(VAL)) + 1) & (255 << 1)) << (30 - 8))
-#define FFB_UBYTE_FROM_COLOR(VAL) (((VAL >> (30-8)) - 1) & 255)
-#define FFB_Z_FROM_FLOAT(VAL)	  ((GLint)((VAL) * 1073741824.0f))
-#define FFB_Z_TO_FLOAT(VAL)	  (((GLfloat)(VAL)) * 1.0/1073741824.0f)
-#define FFB_XY_FROM_FLOAT(VAL)	  ((GLuint)((VAL) * 65536.0f))
-#define FFB_XY_TO_FLOAT(VAL)	  (((GLfloat)(VAL)) * 1.0/65536.0f)
+#if defined(USE_SPARC_ASM) && defined(__GNUC__) && defined(__sparc__)
+static __inline__ int iround(float f)
+{
+	int r;
+	__asm__ ("fstoi %1, %0" : "=r" (r) : "f" (f));
+	return r;
+}
+#define FFB_IROUND(X)	iround(X)
+#else
+#define FFB_IROUND(X)	IROUND(X)
+#endif
+
+#define FFB_2_30_FIXED_SCALE		1073741824.0f
+#define FFB_2_30_FLOAT_TO_FIXED(X)	(FFB_IROUND((X) * FFB_2_30_FIXED_SCALE))
+#define FFB_2_30_FIXED_TO_FLOAT(X)	(((GLfloat)(X)) * 1.0f / FFB_2_30_FIXED_SCALE)
+
+#define FFB_16_16_FIXED_SCALE		65536.0f
+#define FFB_16_16_FLOAT_TO_FIXED(X)	(FFB_IROUND((X) * FFB_16_16_FIXED_SCALE))
+#define FFB_16_16_FIXED_TO_FLOAT(X)	(((GLfloat)(X)) * 1.0f / FFB_16_16_FIXED_SCALE)
+
+#define FFB_Z_FROM_FLOAT(VAL)	  FFB_2_30_FLOAT_TO_FIXED(VAL)
+#define FFB_Z_TO_FLOAT(VAL)	  FFB_2_30_FIXED_TO_FLOAT(VAL)
+#define FFB_XY_FROM_FLOAT(VAL)	  FFB_16_16_FLOAT_TO_FIXED(VAL)
+#define FFB_XY_TO_FLOAT(VAL)	  FFB_16_16_FIXED_TO_FLOAT(VAL)
+
+#define FFB_UBYTE_FROM_COLOR(VAL) (((GLuint)(FFB_2_30_FIXED_TO_FLOAT(VAL) * 255.0)))
 
 #define FFB_PACK_CONST_UBYTE_ARGB_COLOR(C) 		\
-        ((FFB_UBYTE_FROM_COLOR(C.alpha) << 0) |	\
-         (FFB_UBYTE_FROM_COLOR(C.red)   << 8) |	\
-         (FFB_UBYTE_FROM_COLOR(C.green) << 16) |	\
-         (FFB_UBYTE_FROM_COLOR(C.blue)  << 24))
+        ((FFB_UBYTE_FROM_COLOR(C.alpha) << 24) |	\
+         (FFB_UBYTE_FROM_COLOR(C.blue)  << 16) |	\
+         (FFB_UBYTE_FROM_COLOR(C.green) <<  8) |	\
+         (FFB_UBYTE_FROM_COLOR(C.red)   <<  0))
 
-
-/* FIX ME: Need to clamp colors to 0..1 (use UNCLAMPED_COLOR_TO_UBYTE_COLOR)
- */
-#define FFB_COLOR_FROM_UNCLAMPED_FLOAT(f) FFB_COLOR_FROM_UBYTE((GLubyte)(f*255.0))
+#define FFB_COLOR_FROM_UNCLAMPED_FLOAT(VAL) FFB_2_30_FLOAT_TO_FIXED(CLAMP((VAL), 0.0f, 1.0f))
 
 #define FFB_PACK_VERTEX_FLOAT_ARGB_COLOR(v, n, col) 		\
 	v->color[n].alpha = FFB_COLOR_FROM_UNCLAMPED_FLOAT(col[3]);	\
@@ -39,7 +58,5 @@ extern void ffbDDSetupInit(void);
 extern void ffbChooseVertexState(GLcontext *);
 extern void ffbInitVB( GLcontext *ctx );
 extern void ffbFreeVB( GLcontext *ctx );
-extern void ffb_translate_vertex( GLcontext *ctx, const ffb_vertex *src,
-				  SWvertex *dst );
 
 #endif /* !(_FFB_VB_H) */

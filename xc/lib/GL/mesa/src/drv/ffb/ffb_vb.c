@@ -1,7 +1,7 @@
 /* $XFree86: xc/lib/GL/mesa/src/drv/ffb/ffb_vb.c,v 1.2 2000/09/24 13:51:03 alanh Exp $
  *
  * GLX Hardware Device Driver for Sun Creator/Creator3D
- * Copyright (C) 2000 David S. Miller
+ * Copyright (C) 2000, 2001 David S. Miller
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
@@ -31,149 +31,162 @@
 #include "mem.h"
 #include "tnl/t_context.h"
 #include "swrast_setup/swrast_setup.h"
+#include "math/m_translate.h"
 
-#define GET_COLOR(ptr, idx) (((GLfloat (*)[4])((ptr)->Ptr))[idx])
+#undef VB_DEBUG
 
-#define COL {						\
-	GLfloat *col = GET_COLOR(VB->ColorPtr[0], i);	\
-        FFB_PACK_VERTEX_FLOAT_ARGB_COLOR( v, 0, col );	\
-}
-
-
-#define COL2 {						\
-	GLfloat *col0 = GET_COLOR(VB->ColorPtr[0], i);	\
-	GLfloat *col1 = GET_COLOR(VB->ColorPtr[1], i);	\
-        FFB_PACK_VERTEX_FLOAT_ARGB_COLOR( v, 0, col0 );	\
-        FFB_PACK_VERTEX_FLOAT_ARGB_COLOR( v, 1, col1 );	\
-}
-
-
-/* TODO: push all math into a hardware-specific viewport matrix.
- */
-#define COORD {						\
-	GLfloat *proj = VB->ProjectedClipPtr->data[i];	\
-	GLfloat tmp;					\
-	tmp =     s[0]  * proj[0] + s[12] + ffbxoff;	\
-	v->x = FFB_XY_FROM_FLOAT(tmp);		\
-	tmp  = - (s[5]  * proj[1] + s[13]) + ffbyoff;	\
-	v->y = FFB_XY_FROM_FLOAT(tmp);		\
-	tmp  =    s[10] * proj[2] + s[14];		\
-	v->z = FFB_Z_FROM_FLOAT(proj[2]);		\
-}	
-
-#define NOP
-
-#define SETUPFUNC(name,win,col)						\
-static void name(GLcontext *ctx, GLuint start, GLuint end)		\
-{									\
-	struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;		\
-	ffbContextPtr fmesa = FFB_CONTEXT(ctx);				\
-	__DRIdrawablePrivate *dPriv = fmesa->driDrawable;		\
-	ffb_vertex *v;							\
-	GLfloat ffbxoff = dPriv->x - 0.5;				\
-	GLfloat ffbyoff = dPriv->h - 0.5 + dPriv->y;			\
-        const GLfloat *s = ctx->Viewport._WindowMap.m;			\
-	int i;								\
-	(void) fmesa; (void) ffbxoff; (void) ffbyoff; (void) s;		\
-									\
-	if (0)								\
-		fprintf(stderr, #name ": VB(%p) start(%d) end(%d)\n",	\
-			VB, start, end);				\
-	/* Flush the vertex cache. */					\
-	fmesa->vtx_cache[0] = fmesa->vtx_cache[1] =			\
-		fmesa->vtx_cache[2] = fmesa->vtx_cache[3] = NULL;	\
-									\
-	v = &(fmesa->verts[start]);					\
-									\
-	if (VB->ClipOrMask == 0) {					\
-		for (i = start; i < end; i++, v++) {			\
-			win;						\
-			col;						\
-		}							\
-	} else {							\
-		for (i = start; i < end; i++, v++) {			\
-			if (VB->ClipMask[i] == 0) {			\
-				win;					\
-			}						\
-			col;						\
-		}							\
-	}								\
-}
-
-SETUPFUNC(rs_w,		COORD,NOP)
-SETUPFUNC(rs_g,		NOP,COL)
-SETUPFUNC(rs_g2,	NOP,COL2)
-SETUPFUNC(rs_wg,	COORD,COL)
-SETUPFUNC(rs_wg2,	COORD,COL2)
-
-
-
-static void rs_invalid(GLcontext *ctx, GLuint start, GLuint end)
-{
-	fprintf(stderr, "ffbRasterSetup(): invalid setup function\n");
-}
-
-typedef void (*setupFunc)(GLcontext *, GLuint, GLuint);
-
-
-#define FFB_VB_RGBA_BIT		0x01
-#define FFB_VB_WIN_BIT		0x02
-#define FFB_VB_TWOSIDE_BIT	0x04
-
-static setupFunc setup_func[8];
-
-static void init_setup_tab(void)
-{
-	int i;
-
-	for (i = 0; i < 4; i++)
-		setup_func[i] = rs_invalid;
-
-	setup_func[FFB_VB_WIN_BIT]					= rs_w;
-	setup_func[FFB_VB_RGBA_BIT]					= rs_g;
-	setup_func[FFB_VB_RGBA_BIT|FFB_VB_TWOSIDE_BIT]			= rs_g2;
-	setup_func[FFB_VB_WIN_BIT|FFB_VB_RGBA_BIT]			= rs_wg;
-	setup_func[FFB_VB_WIN_BIT|FFB_VB_RGBA_BIT|FFB_VB_TWOSIDE_BIT]	= rs_wg2;
-}
-
-static void ffbPrintSetupFlags(char *msg, GLuint flags)
-{
-	fprintf(stderr, "%s: %x %s%s%s\n",
-		msg, flags,
-		(flags & FFB_VB_WIN_BIT)	? " xyz,"  : "",
-		(flags & FFB_VB_TWOSIDE_BIT)	? " twoside,"  : "",
-		(flags & FFB_VB_RGBA_BIT)	? " rgba," : "");
-}
-
-static void ffbDDBuildVertices( GLcontext *ctx, GLuint start, GLuint count, 
-				GLuint newinputs )
+static void ffb_copy_pv_oneside(GLcontext *ctx, GLuint edst, GLuint esrc)
 {
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
-	GLuint ind = 0;
+	ffb_vertex *dst = &fmesa->verts[edst];
+	ffb_vertex *src = &fmesa->verts[esrc];
 
-	if (!newinputs) 
+#ifdef VB_DEBUG
+	fprintf(stderr, "ffb_copy_pv_oneside: edst(%d) esrc(%d)\n", edst, esrc);
+#endif
+	dst->color[0].alpha = src->color[0].alpha;
+	dst->color[0].red   = src->color[0].red;
+	dst->color[0].green = src->color[0].green;
+	dst->color[0].blue  = src->color[0].blue;
+}
+
+static void ffb_copy_pv_twoside(GLcontext *ctx, GLuint edst, GLuint esrc)
+{
+	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
+	ffb_vertex *dst = &fmesa->verts[edst];
+	ffb_vertex *src = &fmesa->verts[esrc];
+
+#ifdef VB_DEBUG
+	fprintf(stderr, "ffb_copy_pv_twoside: edst(%d) esrc(%d)\n", edst, esrc);
+#endif
+	dst->color[0].alpha = src->color[0].alpha;
+	dst->color[0].red   = src->color[0].red;
+	dst->color[0].green = src->color[0].green;
+	dst->color[0].blue  = src->color[0].blue;
+	dst->color[1].alpha = src->color[1].alpha;
+	dst->color[1].red   = src->color[1].red;
+	dst->color[1].green = src->color[1].green;
+	dst->color[1].blue  = src->color[1].blue;
+}
+
+#define FFB_VB_RGBA_BIT		0x01
+#define FFB_VB_XYZ_BIT		0x02
+#define FFB_VB_TWOSIDE_BIT	0x04
+#define FFB_VB_MAX		0x08
+
+typedef void (*emit_func)(GLcontext *, GLuint, GLuint);
+
+static struct {
+	emit_func	emit;
+	interp_func	interp;
+} setup_tab[FFB_VB_MAX];
+
+static void do_import(struct vertex_buffer *VB,
+		      struct gl_client_array *to,
+		      struct gl_client_array *from)
+{
+	GLuint count = VB->Count;
+
+	if (!to->Ptr) {
+		to->Ptr = ALIGN_MALLOC( VB->Size * 4 * sizeof(GLfloat), 32 );
+		to->Type = GL_FLOAT;
+	}
+
+	/* No need to transform the same value 3000 times. */
+	if (!from->StrideB) {
+		to->StrideB = 0;
+		count = 1;
+	} else
+		to->StrideB = 4 * sizeof(GLfloat);
+   
+	_math_trans_4f((GLfloat (*)[4]) to->Ptr,
+		       from->Ptr, from->StrideB,
+		       from->Type, from->Size,
+		       0, count);
+}
+
+static __inline__ void ffbImportColors(ffbContextPtr fmesa, GLcontext *ctx, int index)
+{
+	struct gl_client_array *to = &fmesa->FloatColor;
+	struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
+	do_import(VB, to, VB->ColorPtr[index]);
+	VB->ColorPtr[index] = to;
+}
+
+#define IND	(FFB_VB_XYZ_BIT)
+#define TAG(x)	x##_w
+#include "ffb_vbtmp.h"
+
+#define IND	(FFB_VB_RGBA_BIT)
+#define TAG(x)	x##_g
+#include "ffb_vbtmp.h"
+
+#define IND	(FFB_VB_XYZ_BIT | FFB_VB_RGBA_BIT)
+#define TAG(x)	x##_wg
+#include "ffb_vbtmp.h"
+
+#define IND	(FFB_VB_TWOSIDE_BIT)
+#define TAG(x)	x##_t
+#include "ffb_vbtmp.h"
+
+#define IND	(FFB_VB_XYZ_BIT | FFB_VB_TWOSIDE_BIT)
+#define TAG(x)	x##_wt
+#include "ffb_vbtmp.h"
+
+#define IND	(FFB_VB_RGBA_BIT | FFB_VB_TWOSIDE_BIT)
+#define TAG(x)	x##_gt
+#include "ffb_vbtmp.h"
+
+#define IND	(FFB_VB_XYZ_BIT | FFB_VB_RGBA_BIT | FFB_VB_TWOSIDE_BIT)
+#define TAG(x)	x##_wgt
+#include "ffb_vbtmp.h"
+
+static void init_setup_tab( void )
+{
+	init_w();
+	init_g();
+	init_wg();
+	init_t();
+	init_wt();
+	init_gt();
+	init_wgt();
+}
+
+#ifdef VB_DEBUG
+static void ffbPrintSetupFlags(char *msg, GLuint flags)
+{
+   fprintf(stderr, "%s(%x): %s%s%s\n",
+	   msg,
+	   (int)flags,
+	   (flags & FFB_VB_XYZ_BIT)     ? " xyz," : "", 
+	   (flags & FFB_VB_RGBA_BIT)    ? " rgba," : "",
+	   (flags & FFB_VB_TWOSIDE_BIT) ? " twoside," : "");
+}
+#endif
+
+static void ffbDDBuildVertices(GLcontext *ctx, GLuint start, GLuint count, 
+			       GLuint newinputs)
+{
+	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
+
+	newinputs |= fmesa->setupnewinputs;
+	fmesa->setupnewinputs = 0;
+
+	if (!newinputs)
 		return;
 
-	if (1) {
-		setup_func[fmesa->setupindex](ctx, start, count);
-	}
-	else {
-		if (newinputs & VERT_CLIP) 
-			ind = ~0;
-	
+	if (newinputs & VERT_CLIP) {
+		setup_tab[fmesa->setupindex].emit(ctx, start, count);
+	} else {
+		GLuint ind = 0;
+
 		if (newinputs & VERT_RGBA)
-			ind |= (FFB_VB_RGBA_BIT|FFB_VB_TWOSIDE_BIT);
-		
-		ind |= fmesa->setupnewinputs;
-		fmesa->setupnewinputs = 0;
-		
+			ind |= (FFB_VB_RGBA_BIT | FFB_VB_TWOSIDE_BIT);
+
 		ind &= fmesa->setupindex;
-		
-		if (MESA_VERBOSE)
-			ffbPrintSetupFlags("ffb: partial setup function", ind);
 
 		if (ind)
-			setup_func[ind](ctx, start, count);
+			setup_tab[ind].emit(ctx, start, count);
 	}
 }
 
@@ -181,42 +194,23 @@ void ffbChooseVertexState( GLcontext *ctx )
 {
  	TNLcontext *tnl = TNL_CONTEXT(ctx);
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
-	int funcindex;
-
-	/* Currently just one full vertex setup type. */
-	funcindex = FFB_VB_WIN_BIT | FFB_VB_RGBA_BIT;
+	int ind = FFB_VB_XYZ_BIT | FFB_VB_RGBA_BIT;
 
 	if (ctx->_TriangleCaps & DD_TRI_LIGHT_TWOSIDE)
-		funcindex |= FFB_VB_TWOSIDE_BIT;
+		ind |= FFB_VB_TWOSIDE_BIT;
 
-	if (MESA_VERBOSE)
-		ffbPrintSetupFlags("ffb: full setup function", funcindex);
+#ifdef VB_DEBUG
+	ffbPrintSetupFlags("ffb: full setup function", ind);
+#endif
 
-	fmesa->setupindex = funcindex;
+	fmesa->setupindex = ind;
 
 	tnl->Driver.BuildProjectedVertices = ffbDDBuildVertices;
-	tnl->Driver.RenderInterp = _swsetup_RenderInterp;
-	tnl->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
-}
-
-
-void ffb_translate_vertex( GLcontext *ctx, const ffb_vertex *src,
-			   SWvertex *dst )
-{
-	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
-	__DRIdrawablePrivate *dPriv = fmesa->driDrawable;
-	GLfloat ffbxoff = dPriv->x - 0.5;
-	GLfloat ffbyoff = dPriv->h - 0.5 + dPriv->y;
-
-	dst->win[0] =   FFB_XY_TO_FLOAT(src->x) - ffbxoff;
-	dst->win[1] =   - FFB_XY_TO_FLOAT(src->y) + ffbyoff;
-	dst->win[2] =   FFB_Z_TO_FLOAT(src->z);
-	dst->win[3] =   1.0;
-      
-	dst->color[0] = FFB_COLOR_FROM_UBYTE(src->color[0].red);
-	dst->color[1] = FFB_COLOR_FROM_UBYTE(src->color[0].green);
-	dst->color[2] = FFB_COLOR_FROM_UBYTE(src->color[0].blue);
-	dst->color[3] = FFB_COLOR_FROM_UBYTE(src->color[0].alpha);
+	tnl->Driver.RenderInterp = setup_tab[ind].interp;
+	if (ind & FFB_VB_TWOSIDE_BIT)
+		tnl->Driver.RenderCopyPV = ffb_copy_pv_twoside;
+	else
+		tnl->Driver.RenderCopyPV = ffb_copy_pv_oneside;
 }
 
 void ffbInitVB( GLcontext *ctx )

@@ -1,7 +1,7 @@
 /* $XFree86: xc/lib/GL/mesa/src/drv/ffb/ffb_xmesa.c,v 1.2 2000/12/07 20:26:05 dawes Exp $
  *
  * GLX Hardware Device Driver for Sun Creator/Creator3D
- * Copyright (C) 2000 David S. Miller
+ * Copyright (C) 2000, 2001 David S. Miller
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
@@ -40,6 +40,7 @@
 #include "swrast/swrast.h"
 #include "swrast_setup/swrast_setup.h"
 #include "tnl/tnl.h"
+#include "tnl/t_pipeline.h"
 #include "array_cache/acache.h"
 
 
@@ -56,20 +57,18 @@
 #include "ffb_lines.h"
 #include "ffb_points.h"
 #include "ffb_state.h"
+#include "ffb_tex.h"
 #include "ffb_lock.h"
-
-#if 0
-#include "xmesaP.h"
-#endif
-
-static ffbContextPtr ffbCtx = NULL;
-
+#include "ffb_vtxfmt.h"
 
 static GLboolean
 ffbInitDriver(__DRIscreenPrivate *sPriv)
 {
 	ffbScreenPrivate *ffbScreen;
 	FFBDRIPtr gDRIPriv = (FFBDRIPtr) sPriv->pDevPriv;
+
+	if (getenv("LIBGL_FORCE_XSERVER"))
+		return GL_FALSE;
 
 	/* Allocate the private area. */
 	ffbScreen = (ffbScreenPrivate *) Xmalloc(sizeof(ffbScreenPrivate));
@@ -140,6 +139,9 @@ ffbInitDriver(__DRIscreenPrivate *sPriv)
 	ffbScreen->sPriv = sPriv;
 	sPriv->private = (void *) ffbScreen;
 
+	ffbDDLinefuncInit();
+	ffbDDPointfuncInit();
+
 	return GL_TRUE;
 }
 
@@ -159,6 +161,17 @@ ffbDestroyScreen(__DRIscreenPrivate *sPriv)
 	Xfree(ffbScreen);
 }
 
+static const struct gl_pipeline_stage *ffb_pipeline[] = {
+   &_tnl_vertex_transform_stage, 
+   &_tnl_normal_transform_stage, 
+   &_tnl_lighting_stage,
+				/* REMOVE: fog coord stage */
+   &_tnl_texgen_stage, 
+   &_tnl_texture_transform_stage, 
+				/* REMOVE: point attenuation stage */
+   &_tnl_render_stage,		
+   0,
+};
 
 /* Create and initialize the Mesa and driver specific context data */
 static GLboolean
@@ -221,8 +234,22 @@ ffbCreateContext(Display *dpy, const __GLcontextModes *mesaVis,
 	fmesa->clear_depth = Z_FROM_MESA(ctx->Depth.Clear * 4294967295.0f);
 	fmesa->clear_stencil = ctx->Stencil.Clear & 0xf;
 
-	/* Initialize the software rasterizer and helper modules.
+	/* No wide points. */
+	ctx->Const.MinPointSize = 1.0;
+	ctx->Const.MinPointSizeAA = 1.0;
+	ctx->Const.MaxPointSize = 1.0;
+	ctx->Const.MaxPointSizeAA = 1.0;
+
+	/* Disable wide lines as we can't antialias them correctly in
+	 * hardware.
 	 */
+	ctx->Const.MinLineWidth = 1.0;
+	ctx->Const.MinLineWidthAA = 1.0;
+	ctx->Const.MaxLineWidth = 1.0;
+	ctx->Const.MaxLineWidthAA = 1.0;
+	ctx->Const.LineWidthGranularity = 1.0;
+
+	/* Initialize the software rasterizer and helper modules. */
 	_swrast_CreateContext( ctx );
 	_ac_CreateContext( ctx );
 	_tnl_CreateContext( ctx );
@@ -236,10 +263,13 @@ ffbCreateContext(Display *dpy, const __GLcontextModes *mesaVis,
 	ffbDDInitDepthFuncs(ctx);
 	ffbDDInitStencilFuncs(ctx);
 	ffbDDInitRenderFuncs(ctx);
+	ffbDDInitTexFuncs(ctx);
 	ffbInitVB(ctx);
 
-	if (getenv("LIBGL_SOFTWARE_RENDERING"))
-		FALLBACK( fmesa->glCtx, FFB_BADATTR_SWONLY, GL_TRUE );
+	ffbInitTnlModule(ctx);
+
+	_tnl_destroy_pipeline(ctx);
+	_tnl_install_pipeline(ctx, ffb_pipeline);
 
 	return GL_TRUE;
 }
@@ -248,9 +278,6 @@ static void
 ffbDestroyContext(__DRIcontextPrivate *driContextPriv)
 {
 	ffbContextPtr fmesa = (ffbContextPtr) driContextPriv->driverPrivate;
-
-	if (fmesa == ffbCtx)
-		ffbCtx = NULL;
 
 	if (fmesa) {
 		ffbFreeVB(fmesa->glCtx);
@@ -303,23 +330,28 @@ ffbDestroyBuffer(__DRIdrawablePrivate *driDrawPriv)
 static void
 ffbSwapBuffers(Display *dpy, void *drawablePrivate)
 {
+	__DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePrivate;
+	ffbContextPtr fmesa = (ffbContextPtr) dPriv->driContextPriv->driverPrivate;
 	unsigned int fbc, wid, wid_reg_val, dac_db_bit;
 	unsigned int shadow_dac_addr, active_dac_addr;
 	ffb_fbcPtr ffb;
 	ffb_dacPtr dac;
 
-	if (ffbCtx == NULL ||
-	    ffbCtx->glCtx->Visual.doubleBufferMode == 0)
+	if (fmesa == NULL ||
+	    fmesa->glCtx->Visual.doubleBufferMode == 0)
 		return;
 
-	ffb = ffbCtx->regs;
-	dac = ffbCtx->ffbScreen->dac;
+	/* Flush pending rendering commands */
+	_mesa_swapbuffers(fmesa->glCtx);
 
-	fbc = ffbCtx->fbc;
-	wid = ffbCtx->wid;
+	ffb = fmesa->regs;
+	dac = fmesa->ffbScreen->dac;
+
+	fbc = fmesa->fbc;
+	wid = fmesa->wid;
 
 	/* Swap the buffer we render into and read pixels from. */
-	ffbCtx->back_buffer ^= 1;
+	fmesa->back_buffer ^= 1;
 
 	/* If we are writing into both buffers, don't mess with
 	 * the WB setting.
@@ -337,16 +369,16 @@ ffbSwapBuffers(Display *dpy, void *drawablePrivate)
 	else
 		fbc = (fbc & ~FFB_FBC_RB_B) | FFB_FBC_RB_A;
 
-	LOCK_HARDWARE(ffbCtx);
+	LOCK_HARDWARE(fmesa);
 
-	if (ffbCtx->fbc != fbc) {
-		FFBFifo(ffbCtx, 1);
-		ffb->fbc = ffbCtx->fbc = fbc;
-		ffbCtx->ffbScreen->rp_active = 1;
+	if (fmesa->fbc != fbc) {
+		FFBFifo(fmesa, 1);
+		ffb->fbc = fmesa->fbc = fbc;
+		fmesa->ffbScreen->rp_active = 1;
 	}
 
 	/* And swap the buffer displayed in the WID. */
-	if (ffbCtx->ffb_sarea->flags & FFB_DRI_PAC1) {
+	if (fmesa->ffb_sarea->flags & FFB_DRI_PAC1) {
 		shadow_dac_addr = FFBDAC_PAC1_SPWLUT(wid);
 		active_dac_addr = FFBDAC_PAC1_APWLUT(wid);
 		dac_db_bit = FFBDAC_PAC1_WLUT_DB;
@@ -356,10 +388,10 @@ ffbSwapBuffers(Display *dpy, void *drawablePrivate)
 		dac_db_bit = FFBDAC_PAC2_WLUT_DB;
 	}
 
-	FFBWait(ffbCtx, ffb);
+	FFBWait(fmesa, ffb);
 
 	wid_reg_val = DACCFG_READ(dac, active_dac_addr);
-	if (ffbCtx->back_buffer == 0)
+	if (fmesa->back_buffer == 0)
 		wid_reg_val |=  dac_db_bit;
 	else
 		wid_reg_val &= ~dac_db_bit;
@@ -383,16 +415,16 @@ ffbSwapBuffers(Display *dpy, void *drawablePrivate)
 	}
 #endif
 
-	UNLOCK_HARDWARE(ffbCtx);
+	UNLOCK_HARDWARE(fmesa);
 }
 
-static void ffb_init_wid(unsigned int wid)
+static void ffb_init_wid(ffbContextPtr fmesa, unsigned int wid)
 {
-	ffb_dacPtr dac = ffbCtx->ffbScreen->dac;
+	ffb_dacPtr dac = fmesa->ffbScreen->dac;
 	unsigned int wid_reg_val, dac_db_bit, active_dac_addr;
 	unsigned int shadow_dac_addr;
 
-	if (ffbCtx->ffb_sarea->flags & FFB_DRI_PAC1) {
+	if (fmesa->ffb_sarea->flags & FFB_DRI_PAC1) {
 		shadow_dac_addr = FFBDAC_PAC1_SPWLUT(wid);
 		active_dac_addr = FFBDAC_PAC1_APWLUT(wid);
 		dac_db_bit = FFBDAC_PAC1_WLUT_DB;
@@ -436,52 +468,48 @@ ffbMakeCurrent(__DRIcontextPrivate *driContextPriv,
 		ffbContextPtr fmesa = (ffbContextPtr) driContextPriv->driverPrivate;
 		int first_time;
 
-		if (ffbCtx != NULL &&
-		    fmesa == ffbCtx &&
-		    driDrawPriv == fmesa->driDrawable)
-			return GL_TRUE;
-
-		ffbCtx = fmesa;
 		fmesa->driDrawable = driDrawPriv;
 
-		_mesa_make_current2(ffbCtx->glCtx, 
+		_mesa_make_current2(fmesa->glCtx, 
 			    (GLframebuffer *) driDrawPriv->driverPrivate, 
 			    (GLframebuffer *) driReadPriv->driverPrivate);
 
-		if (!ffbCtx->glCtx->Viewport.Width)
-			_mesa_set_viewport(ffbCtx->glCtx,
+		if (!fmesa->glCtx->Viewport.Width)
+			_mesa_set_viewport(fmesa->glCtx,
 					   0, 0,
 					   driDrawPriv->w, 
 					   driDrawPriv->h);
 		
 		first_time = 0;
-		if (ffbCtx->wid == ~0)
+		if (fmesa->wid == ~0) {
 			first_time = 1;
-
-		LOCK_HARDWARE(ffbCtx);
-		if (first_time) {
-			ffbCtx->wid = ffbCtx->ffb_sarea->wid_table[driDrawPriv->index];
-			ffbCtx->state_dirty |= FFB_STATE_WID;
-			ffb_init_wid(ffbCtx->wid);
+			if (getenv("LIBGL_SOFTWARE_RENDERING"))
+				FALLBACK( fmesa->glCtx, FFB_BADATTR_SWONLY, GL_TRUE );
 		}
 
-		ffbCtx->state_dirty |= FFB_STATE_ALL;
-		ffbCtx->state_fifo_ents = ffbCtx->state_all_fifo_ents;
-		ffbSyncHardware(ffbCtx);
-		UNLOCK_HARDWARE(ffbCtx);
+		LOCK_HARDWARE(fmesa);
+		if (first_time) {
+			fmesa->wid = fmesa->ffb_sarea->wid_table[driDrawPriv->index];
+			fmesa->state_dirty |= FFB_STATE_WID;
+			ffb_init_wid(fmesa, fmesa->wid);
+		}
+
+		fmesa->state_dirty |= FFB_STATE_ALL;
+		fmesa->state_fifo_ents = fmesa->state_all_fifo_ents;
+		ffbSyncHardware(fmesa);
+		UNLOCK_HARDWARE(fmesa);
 
 		if (first_time) {
 			/* Also, at the first switch to a new context,
 			 * we need to clear all the hw buffers.
 			 */
-			ffbDDClear(ffbCtx->glCtx,
+			ffbDDClear(fmesa->glCtx,
 				   (DD_FRONT_LEFT_BIT | DD_BACK_LEFT_BIT |
 				    DD_DEPTH_BIT | DD_STENCIL_BIT),
 				   1, 0, 0, 0, 0);
 		}
 	} else {
-		_mesa_make_current(0,0);
-		ffbCtx = NULL;
+		_mesa_make_current(NULL, NULL);
 	}
 
 	return GL_TRUE;
@@ -517,9 +545,7 @@ void ffbXMesaUpdateState(ffbContextPtr fmesa)
 	if (dPriv->lastStamp != stamp) {
 		GLcontext *ctx = fmesa->glCtx;
 
-		if (ctx->Scissor.Enabled)
-			ffbDDScissor(ctx, ctx->Scissor.X, ctx->Scissor.Y,
-				     ctx->Scissor.Width, ctx->Scissor.Height);
+		ffbCalcViewport(ctx);
 		if (ctx->Polygon.StippleFlag)
 			ffbXformAreaPattern(fmesa,
 					    (const GLubyte *)ctx->PolygonStipple);
