@@ -107,8 +107,11 @@ dmxCollectEvents(void)
 	    x.u.keyButtonPointer.rootX = curX + (X.xmotion.x - lastX);
 	    x.u.keyButtonPointer.rootY = curY + (X.xmotion.y - lastY);
 #if DEBUG
-	    ErrorF("dmxCollectEvents: cursor position is (%4d, %3d)\n", curX, curY);
-	    ErrorF("dmxCollectEvents: BE X, Y was (%4d, %3d) is (%4d, %3d), "
+	    dmxLog(dmxDebug,
+                   "dmxCollectEvents: cursor position is (%4d, %3d)\n",
+                   curX, curY);
+	    dmxLog(dmxDebug,
+                   "dmxCollectEvents: BE X, Y was (%4d, %3d) is (%4d, %3d), "
 		   "FE X, Y is (%4d, %3d)\n",
 		   lastX, lastY, X.xmotion.x, X.xmotion.y,
 		   x.u.keyButtonPointer.rootX, x.u.keyButtonPointer.rootY);
@@ -131,7 +134,7 @@ dmxCollectEvents(void)
 #endif
 
 	default:
-	    ErrorF("Xdmx warning: unhandled event: %d\n", X.type);
+            dmxLog(dmxWarning, "Unhandled event: %d\n", X.type);
 	    break;
 	}
 	

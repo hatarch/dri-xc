@@ -13,6 +13,7 @@ SRCS =	dmxinit.c \
 	dmxconsole.c \
 	$(INPUTSRCS) \
 	dmxdpms.c \
+	dmxlog.c \
 	stubs.c \
 	miinitext.c
 
@@ -23,6 +24,7 @@ OBJS =	dmxinit.o \
 	dmxconsole.o \
 	$(INPUTOBJS) \
 	dmxdpms.o \
+	dmxlog.o \
 	stubs.o \
 	miinitext.o
 

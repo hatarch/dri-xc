@@ -30,6 +30,7 @@
  * Authors:
  *   Kevin E. Martin <kem@redhat.com>
  *   David H. Dawes <dawes@xfree86.org>
+ *   Rickard E. (Rik) Faith <faith@redhat.com>
  *
  */
 
@@ -99,6 +100,19 @@ typedef enum {
     InputFromConsole,
     InputFromFrontEnd
 } InputSourceType;
+
+typedef enum {
+    dmxDebug,
+    dmxInfo,
+    dmxWarning,
+    dmxError,
+    dmxFatal
+} dmxLogLevel;
+
+extern dmxLogLevel dmxSetLogLevel(dmxLogLevel newLevel);
+extern dmxLogLevel dmxGetLogLevel(void);
+extern void dmxLog(dmxLogLevel logLevel, const char *format, ...);
+extern void dmxArgList(dmxLogLevel logLevel, int argc, char **argv);
 
 extern int            dmxNumScreens;
 extern DMXScreenInfo *dmxScreens;

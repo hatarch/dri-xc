@@ -65,9 +65,18 @@ static void dmxGetScreenAttribs(DMXScreenInfo *dmxScreen)
     XGetWindowAttributes(dmxScreen->display,
 			 DefaultRootWindow(dmxScreen->display),
 			 &attribs);
+    
+    dmxLog(dmxInfo, "%d %s %dx%d depth=%d\n",
+           dmxScreen->index,
+           dmxScreen->name,
+           attribs.width, attribs.height, attribs.depth);
+    
     dmxScreen->width = attribs.width;
     dmxScreen->height = attribs.height;
     dmxScreen->bpp = 16; /* FIXME */
+    
+    if (attribs.depth != dmxScreen->bpp)
+        dmxLog(dmxWarning, "Depth mismatch, using %dbpp\n", dmxScreen->bpp);
 }
 
 static void dmxGetVisualInfo(DMXScreenInfo *dmxScreen)
@@ -159,8 +168,9 @@ static void dmxDisplayInit(ScreenInfo *pScreenInfo, DMXScreenInfo *dmxScreen,
     dmxScreen->display = XOpenDisplay(dmxScreen->name);
 
     if (!dmxScreen->display)
-	FatalError("Unable to open display \"%s\".\n",
-		   XDisplayName(dmxScreen->name));
+	dmxLog(dmxFatal,
+               "Unable to open display \"%s\".\n",
+               XDisplayName(dmxScreen->name));
 
     dmxGetScreenAttribs(dmxScreen);
     dmxGetVisualInfo(dmxScreen);
@@ -193,7 +203,7 @@ void InitOutput(ScreenInfo *pScreenInfo, int argc, char *argv[])
 	dmxNumDisplays = 1;
 	dmxDisplays = malloc(sizeof(char *));
 	if (!dmxDisplays) 
-	    FatalError("InitOutput: malloc failed\n");
+            dmxLog(dmxFatal, "InitOutput: malloc failed\n");
 	dmxDisplays[0] = NULL;
     }
 
@@ -262,7 +272,7 @@ void InitOutput(ScreenInfo *pScreenInfo, int argc, char *argv[])
 	    }
 	}
 	if (!match) {
-	    ErrorF("Warning: Can't find a matching input source \"%s\"\n",
+	    dmxLog(dmxWarning, "Can't find a matching input source \"%s\"\n",
 		   inputName);
 	}
     }
@@ -305,7 +315,7 @@ ddxProcessArgument(int argc, char *argv[], int i)
 	    dmxNumDisplays++;
 	    dmxDisplays = realloc(dmxDisplays, dmxNumDisplays * sizeof(char *));
 	    if (!dmxDisplays)
-		FatalError("ddxProcessArgument: realloc failed\n");
+		dmxLog(dmxFatal, "ddxProcessArgument: realloc failed\n");
 	    dmxDisplays[dmxNumDisplays - 1] = argv[i];
 	    return 2;
 	}

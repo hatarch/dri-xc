@@ -221,13 +221,14 @@ XkbError:
 
 	    if (XkbQueryExtension(dmxInputRec.display,
 				  &op, &event, &error, &major, &minor) == 0) {
-		ErrorF("Unable to initialize XKEYBOARD extension.\n");
+		dmxLog(dmxError,
+                       "Unable to initialize XKEYBOARD extension.\n");
 		goto XkbError;
             }
 	    xkb = XkbGetKeyboard(dmxInputRec.display,
 			XkbGBN_AllComponentsMask, XkbUseCoreKbd);
 	    if (xkb == NULL || xkb->geom == NULL) {
-		ErrorF("Couldn't get keyboard.\n");
+		dmxLog(dmxError, "Couldn't get keyboard.\n");
 		goto XkbError;
 	    }
 	    XkbGetControls(dmxInputRec.display,
@@ -249,7 +250,7 @@ XkbError:
 	    if ((file = fopen(XKB_BASE_DIRECTORY XKB_CONFIG_FILE, "r"))
 		  != NULL) {
 		if (XkbCFParse(file, XkbCFDflts, xkb, &config) == 0) {
-		    ErrorF("Error parsing config file.\n");
+		    dmxLog(dmxError, "Error parsing config file.\n");
 		    fclose(file);
 		    goto XkbError;
 		}

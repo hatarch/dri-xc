@@ -62,7 +62,7 @@ InitInput(int argc, char **argv)
 	dmxConsoleInitInput(argc, argv);
 	break;
     case InputFromFrontEnd:
-	FatalError("InitInput: InputFromFrontEnd not implemented\n");
+	dmxLog(dmxFatal, "InitInput: InputFromFrontEnd not implemented\n");
 	break;
     }
 }
