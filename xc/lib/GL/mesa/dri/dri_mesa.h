@@ -40,7 +40,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "glxclient.h"
 #include "xf86dri.h"
 #include "sarea.h"
-#include "GL/internal/glcore.h"
+#include "glheader.h"
 
 
 typedef struct __DRIdisplayPrivateRec  __DRIdisplayPrivate;
