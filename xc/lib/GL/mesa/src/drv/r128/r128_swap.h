@@ -2,7 +2,7 @@
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
-                                               Cedar Park, Texas. 
+                                               Cedar Park, Texas.
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -38,6 +38,21 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #ifdef GLX_DIRECT_RENDERING
 
 extern void r128SwapBuffers(r128ContextPtr r128ctx);
+
+#if ENABLE_PERF_BOXES
+extern void r128PerformanceBoxesLocked(r128ContextPtr r128ctx);
+
+static __inline void r128PerformanceCounters( r128ContextPtr r128ctx )
+{
+    r128ctx->c_clears = 0;
+    r128ctx->c_drawWaits = 0;
+
+    r128ctx->c_textureSwaps = 0;
+    r128ctx->c_textureBytes = 0;
+
+    r128ctx->c_vertexBuffers = 0;
+}
+#endif
 
 #endif
 #endif /* _R128_SWAP_H_ */

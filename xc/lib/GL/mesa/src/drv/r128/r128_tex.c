@@ -179,6 +179,10 @@ static r128TexObjPtr r128CreateTexObj(r128ContextPtr r128ctx,
    while not holding the lock*/
 void r128DestroyTexObj(r128ContextPtr r128ctx, r128TexObjPtr t)
 {
+#if ENABLE_PERF_BOXES
+    /* Bump the performace counter */
+    r128ctx->c_textureSwaps++;
+#endif
     if (!t) return;
 
     if (t->memBlock) {
@@ -197,6 +201,10 @@ void r128DestroyTexObj(r128ContextPtr r128ctx, r128TexObjPtr t)
 /* NOTE: This function is only called while holding the hardware lock */
 static void r128SwapOutTexObj(r128ContextPtr r128ctx, r128TexObjPtr t)
 {
+#if ENABLE_PERF_BOXES
+    /* Bump the performace counter */
+    r128ctx->c_textureSwaps++;
+#endif
     if (t->memBlock) {
 	mmFreeMem(t->memBlock);
 	t->memBlock = NULL;
@@ -689,6 +697,11 @@ static void r128UploadSubImage(r128ContextPtr r128ctx,
     dwords = width * height / texelsPerDword;
     offset = (CARD32)(t->bufAddr + t->image[level].offset);
 
+#if ENABLE_PERF_BOXES
+    /* Bump the performace counter */
+    r128ctx->c_textureBytes += (dwords << 2);
+#endif
+
     /* Fix offset for AGP textures */
     if (t->heap == R128_AGP_TEX_HEAP)
 	offset += R128_AGP_TEX_OFFSET + r128ctx->r128Screen->agpTexOffset;
@@ -701,12 +714,11 @@ static void r128UploadSubImage(r128ContextPtr r128ctx,
 		(int)offset, pitch, dwords, level, format);
     }
 
-#define R128_MAX_BLIT_DWORDS 8192
     /* Subdivide the texture if required */
-    if (dwords < R128_MAX_BLIT_DWORDS) {
+    if (dwords < R128_CCE_PACKET_MAX_DWORDS) {
 	rows = height;
     } else {
-	rows = (R128_MAX_BLIT_DWORDS * texelsPerDword) / (2 * width);
+	rows = (R128_CCE_PACKET_MAX_DWORDS * texelsPerDword) / (2 * width);
     }
 
     /* Flush the pixel cache, and mark the contents as Read Invalid */

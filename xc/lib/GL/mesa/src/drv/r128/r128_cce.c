@@ -72,7 +72,7 @@ static void r128RingStatus( r128ContextPtr r128ctx )
 static drmBufPtr r128_get_buffer_locked( r128ContextPtr r128ctx )
 {
    int fd = r128ctx->r128Screen->driScreen->fd;
-   int num;
+   int num = 0;
    int index = 0;
    int size = 0;
    int to = 0;
@@ -84,6 +84,10 @@ static drmBufPtr r128_get_buffer_locked( r128ContextPtr r128ctx )
       if ( num > 0 ) {
 	 buf = &r128ctx->r128Screen->vbBufs->list[index];
 	 buf->used = 0;
+#if ENABLE_PERF_BOXES
+	 /* Bump the performance counter */
+	 r128ctx->c_vertexBuffers++;
+#endif
 	 return buf;
       }
    }
@@ -151,6 +155,11 @@ static drmBufPtr r128_get_ring_locked( r128ContextPtr r128ctx )
    buf->total = r128scrn->vbBufSize;
    buf->used = 0;
    buf->address = (drmAddress *) malloc( r128scrn->vbBufSize );
+
+#if ENABLE_PERF_BOXES
+   /* Bump the performance counter */
+   r128ctx->c_vertexBuffers++;
+#endif
 
    return buf;
 }

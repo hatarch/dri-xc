@@ -40,6 +40,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_cce.h"
 #include "r128_clear.h"
 #include "r128_state.h"
+#include "r128_swap.h"
 #include "r128_vb.h"
 #include "r128_pipeline.h"
 #include "r128_dd.h"
@@ -96,7 +97,7 @@ static const GLubyte *r128DDGetString(GLcontext *ctx, GLenum name)
     case GL_VENDOR:
 	return (GLubyte *)"Precision Insight, Inc.";
     case GL_RENDERER:
-	return (GLubyte *)"Mesa DRI Rage128 20000320";
+	return (GLubyte *)"Mesa DRI Rage128 20000613";
     default:
 	return NULL;
     }
@@ -111,6 +112,17 @@ static void r128DDFlush(GLcontext *ctx)
     r128ContextPtr r128ctx = R128_CONTEXT(ctx);
 
     r128FlushVertices(r128ctx);
+
+#if ENABLE_PERF_BOXES
+    if (r128ctx->boxes) {
+	LOCK_HARDWARE(r128ctx);
+	r128PerformanceBoxesLocked(r128ctx);
+	UNLOCK_HARDWARE(r128ctx);
+    }
+
+    /* Log the performance counters if necessary */
+    r128PerformanceCounters(r128ctx);
+#endif
 }
 
 /* Make sure all commands have been sent to the hardware and have
@@ -118,6 +130,11 @@ static void r128DDFlush(GLcontext *ctx)
 static void r128DDFinish(GLcontext *ctx)
 {
     r128ContextPtr r128ctx = R128_CONTEXT(ctx);
+
+#if ENABLE_PERF_BOXES
+    /* Bump the performance counter */
+    r128ctx->c_drawWaits++;
+#endif
 
     r128DDFlush(ctx);
     r128WaitForIdle(r128ctx);

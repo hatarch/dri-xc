@@ -219,6 +219,15 @@ struct r128_context {
     __DRIdrawablePrivate *driDrawable;	/* DRI drawable bound to this ctx */
 
     r128ScreenPtr         r128Screen;	/* Screen private DRI data */
+
+    /* Performance counters: */
+    int                   boxes;	/* Draw performance boxes */
+    int			  hardwareWentIdle;
+    int			  c_clears;
+    int			  c_drawWaits;
+    int			  c_textureSwaps;
+    int			  c_textureBytes;
+    int			  c_vertexBuffers;
 };
 
 #define R128_MESACTX(r128ctx)     ((r128ctx)->glCtx)

@@ -71,6 +71,11 @@ void r128ClearDepthBuffer(r128ContextPtr r128ctx, GLboolean all,
     default: return;
     }
 
+#if ENABLE_PERF_BOXES
+    /* Bump the performance counter */
+    r128ctx->c_clears++;
+#endif
+
     cx += dPriv->x;
     cy  = dPriv->y + dPriv->h - cy - ch;
 
@@ -180,6 +185,11 @@ void r128ClearColorBuffer(r128ContextPtr r128ctx, GLboolean all,
 	dst_bpp = R128_GMC_DST_32BPP;
 	break;
     }
+
+#if ENABLE_PERF_BOXES
+    /* Bump the performance counter */
+    r128ctx->c_clears++;
+#endif
 
     cx += dPriv->x;
     cy  = dPriv->y + dPriv->h - cy - ch;

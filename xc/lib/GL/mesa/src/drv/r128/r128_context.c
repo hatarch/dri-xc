@@ -152,6 +152,13 @@ GLboolean r128CreateContext(Display *dpy, GLvisual *glVisual,
 
     glCtx->Const.MaxTextureUnits = 2;
 
+#if ENABLE_PERF_BOXES
+    if (getenv("LIBGL_PERFORMANCE_BOXES"))
+	r128ctx->boxes = 1;
+    else
+	r128ctx->boxes = 0;
+#endif
+
     /* If Mesa has current a vertex buffer, make sure the driver's VB
        data is up to date */
     if (glCtx->VB) r128DDRegisterVB(glCtx->VB);
