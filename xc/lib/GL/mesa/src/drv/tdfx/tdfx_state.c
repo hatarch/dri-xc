@@ -1193,8 +1193,8 @@ void tdfxInitState( tdfxContextPtr fxMesa )
 
    fxMesa->Stencil.Function		= GR_CMP_ALWAYS;
    fxMesa->Stencil.RefValue		= 0;
-   fxMesa->Stencil.ValueMask		= 0;
-   fxMesa->Stencil.WriteMask		= 0;
+   fxMesa->Stencil.ValueMask		= 0xff;
+   fxMesa->Stencil.WriteMask		= 0xff;
    fxMesa->Stencil.FailFunc		= 0;
    fxMesa->Stencil.ZFailFunc		= 0;
    fxMesa->Stencil.ZPassFunc		= 0;
