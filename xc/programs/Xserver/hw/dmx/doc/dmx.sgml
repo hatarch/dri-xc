@@ -1047,19 +1047,28 @@ enhancements to DMX.
 
 <sect1>Common X extension support
 
-<p>The XInput, XKeyboard and Shape X extensions are commonly used and
-support for them will be added to the DMX system.  In addition, support
-for the Render extension (as well as the XTest extension mentioned
-above) will be added.
+<p>The XInput, XKeyboard and Shape extensions are commonly used
+extensions to the base X11 protocol.  XInput allows multiple and
+non-standard input devices to be accessed simultaneously.  These input
+devices can be connected to either the front-end or back-end servers.
+XKeyboard allows much better keyboard mappings control.  Shape adds
+support for arbitrarily shaped windows and is used by various window
+managers.  Nearly all potential back-end X servers make these extensions
+available, and support for each one will be added to the DMX system.
 
-<p>The XInput extension will be used to allow multiple and non-standard
-input devices to be accessed simultaneously.  These input devices might
-be connected to either the front-end or back-end servers.  The XKeyboard
-extension will allow much better keyboard mappings control.  The Shape
-extension allows arbitrarily shaped windows and is commonly used by
-various window managers.
+<p>In addition to the extensions listed above, support for the X
+Rendering extension (Render) is being developed.  Render adds digital
+image composition to the rendering model used by the X Window System.
+While this extension is still under development by Keith Packard of HP,
+support for the current version will be added to the DMX system.
 
-<p>Status: Not yet started.
+<p>Support for the XTest extension was added during the first
+development phase.
+
+<p>Status: XTest extension support has been added.  Support for XInput,
+XKeyboard, Shape and Render are being added during the current
+development phase.
+<!-- October 2002 -->
 
 
 <sect1>OpenGL support
