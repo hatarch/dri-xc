@@ -79,18 +79,22 @@ static const GLubyte *radeonDDGetString( GLcontext *ctx, GLenum name )
       /* Append any chipset-specific information.  None yet.
        */
 
-      /* Append any AGP-specific information.
+      /* Append any AGP/PCI-specific information.
        */
-      switch ( rmesa->radeonScreen->AGPMode ) {
-      case 1:
-	 strncat( buffer, " AGP 1x", 7 );
-	 break;
-      case 2:
-	 strncat( buffer, " AGP 2x", 7 );
-	 break;
-      case 4:
-	 strncat( buffer, " AGP 4x", 7 );
-	 break;
+      if ( rmesa->radeonScreen->IsPCI ) {
+	 strncat( buffer, " PCI", 4 );
+      } else {
+	 switch ( rmesa->radeonScreen->AGPMode ) {
+	 case 1:
+	    strncat( buffer, " AGP 1x", 7 );
+	    break;
+	 case 2:
+	    strncat( buffer, " AGP 2x", 7 );
+	    break;
+	 case 4:
+	    strncat( buffer, " AGP 4x", 7 );
+	    break;
+	 }
       }
 
       /* Append any CPU-specific information.

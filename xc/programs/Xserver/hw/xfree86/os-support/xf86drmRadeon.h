@@ -43,7 +43,7 @@
 #define DRM_RADEON_DEPTH	0x4
 
 typedef struct {
-   int sarea_priv_offset;
+   unsigned long sarea_priv_offset;
    int is_pci;
    int cp_mode;
    int agp_size;
@@ -56,12 +56,12 @@ typedef struct {
    unsigned int depth_bpp;
    unsigned int depth_offset, depth_pitch;
 
-   unsigned int fb_offset;
-   unsigned int mmio_offset;
-   unsigned int ring_offset;
-   unsigned int ring_rptr_offset;
-   unsigned int buffers_offset;
-   unsigned int agp_textures_offset;
+   unsigned long fb_offset;
+   unsigned long mmio_offset;
+   unsigned long ring_offset;
+   unsigned long ring_rptr_offset;
+   unsigned long buffers_offset;
+   unsigned long agp_textures_offset;
 } drmRadeonInit;
 
 typedef struct {

@@ -559,7 +559,10 @@ pciGetBaseSize(PCITAG tag, int index, Bool destructive, Bool *min)
     else
       mask1 = PCIGETIO(mask1);
   else
-    mask1 = PCIGETROM(mask1);
+    if (addr1 & PCI_MAP_ROM_DECODE_ENABLE)
+      mask1 = PCIGETROM(mask1);
+    else
+      mask1 = 0;
   if (mask1 == 0)
     return 0;
   bits = 0;

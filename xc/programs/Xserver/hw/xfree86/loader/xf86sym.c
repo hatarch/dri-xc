@@ -879,7 +879,6 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86WriteMmioNB32)
    SYMFUNC(xf86WriteMmioNB16)
    SYMFUNC(xf86WriteMmioNB8)
-   SYMFUNC(memcpy)
 #endif
 #if defined(sun) && defined(SVR4)
    SYMFUNC(inb)
