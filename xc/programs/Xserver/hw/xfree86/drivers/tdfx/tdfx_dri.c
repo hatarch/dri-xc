@@ -373,6 +373,8 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
   pDRIInfo->SwapContext = TDFXDRISwapContext;
   pDRIInfo->InitBuffers = TDFXDRIInitBuffers;
   pDRIInfo->MoveBuffers = TDFXDRIMoveBuffers;
+  pDRIInfo->OpenFullScreen = TDFXDRIOpenFullScreen;
+  pDRIInfo->CloseFullScreen = TDFXDRICloseFullScreen;
   pDRIInfo->bufferRequests = DRI_ALL_WINDOWS;
 
   if (!DRIScreenInit(pScreen, pDRIInfo, &pTDFX->drmSubFD)) {

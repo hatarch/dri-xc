@@ -206,6 +206,20 @@ static const char *vgahwSymbols[] = {
     0
 };
 
+static const char *ramdacSymbols[] = {
+    "xf86InitCursor",
+    "xf86CreateCursorInfoRec",
+    "xf86DestroyCursorInfoRec",
+    NULL
+};
+
+static const char *ddcSymbols[] = {
+    "xf86PrintEDID",
+    "xf86DoEDID_DDC1",
+    NULL
+};
+
+#ifdef XFree86LOADER
 static const char *fbSymbols[] = {
     "fbScreenInit",
 #ifdef RENDER
@@ -228,19 +242,6 @@ static const char *xaaSymbols[] = {
     "XAACachePlanarMonoStipple",
     "XAAScreenIndex",
     "XAAReverseBitOrder",
-    NULL
-};
-
-static const char *ramdacSymbols[] = {
-    "xf86InitCursor",
-    "xf86CreateCursorInfoRec",
-    "xf86DestroyCursorInfoRec",
-    NULL
-};
-
-static const char *ddcSymbols[] = {
-    "xf86PrintEDID",
-    "xf86DoEDID_DDC1",
     NULL
 };
 
@@ -288,8 +289,6 @@ static const char *driSymbols[] = {
 };
 
 #endif
-
-#ifdef XFree86LOADER
 
 static MODULESETUPPROTO(tdfxSetup);
 
@@ -1135,7 +1134,6 @@ DoSave(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, TDFXRegPtr tdfxReg, Bool saveFonts)
       dummy=TDFXReadLongMMIO(pTDFX, DACADDR);
     } while (count++<100 && dummy!=i);
     tdfxReg->dactable[i]=TDFXReadLongMMIO(pTDFX, DACDATA);
-    dummy=tdfxReg->dactable[i];
   }
 }
 

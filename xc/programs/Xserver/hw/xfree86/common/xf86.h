@@ -178,6 +178,7 @@ int xf86RemoveInputHandler(pointer handler);
 void xf86DisableInputHandler(pointer handler);
 void xf86EnableInputHandler(pointer handler);
 void xf86InterceptSignals(int *signo);
+Bool xf86EnableVTSwitch(Bool new);
 
 /* xf86Helper.c */
 

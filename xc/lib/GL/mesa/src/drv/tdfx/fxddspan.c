@@ -1216,7 +1216,7 @@ typedef struct
     void *lfbPtr;
     void *lfbWrapPtr;
     FxU32 LFBStrideInElts;
-    FxU32 firstWrappedX;
+    GLint firstWrappedX;
 }
 LFBParameters;
 
