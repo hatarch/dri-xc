@@ -301,64 +301,60 @@ void r200AllocDmaRegionVerts( r200ContextPtr rmesa,
  * SwapBuffers with client-side throttling
  */
 
-#define R200_MAX_OUTSTANDING	2
-
-
-static int r200WaitForFrameCompletion( r200ContextPtr rmesa )
-{
-   RADEONSAREAPrivPtr sarea = rmesa->sarea;
+static CARD32 r200GetLastFrame (r200ContextPtr rmesa) {
+   drmRadeonGetParam gp;
+   int ret;
    CARD32 frame;
-   int wait = 0;
-   int fd = rmesa->dri.fd;
 
-   while ( 1 ) {
-      drmRadeonGetParam gp;
-      int ret;
-      
-      gp.param = RADEON_PARAM_LAST_FRAME;
-      gp.value = (int *)&frame;
-      ret = drmCommandWriteRead( fd, DRM_RADEON_GETPARAM, &gp, sizeof(gp) );
-      if ( ret ) {
-	 fprintf( stderr, "%s: drmRadeonGetParam: %d\n", __FUNCTION__, ret );
-	 exit(1);
-      }
-
-      if ( sarea->last_frame - frame <= R200_MAX_OUTSTANDING ) {
-	 break;
-      }
-      wait++;
-
-      if (rmesa->do_irqs) {
-	 drmRadeonIrqEmit ie;
-	 drmRadeonIrqWait iw;
-
-	 ie.irq_seq = &iw.irq_seq;
-
-	 ret = drmCommandWriteRead( fd, DRM_RADEON_IRQ_EMIT, &ie, sizeof(ie) );
-	 if ( ret ) {
-	    fprintf( stderr, "%s: drmRadeonIrqEmit: %d\n", __FUNCTION__, ret );
-	    exit(1);
-	 }
-	 
-	 UNLOCK_HARDWARE( rmesa ); 
-	 ret = drmCommandWrite( fd, DRM_RADEON_IRQ_WAIT, &iw, sizeof(iw) );
-	 if ( ret ) {
-	    fprintf( stderr, "%s: drmRadeonIrqWait: %d\n", __FUNCTION__, ret );
-	    exit(1);
-	 }
-	 LOCK_HARDWARE( rmesa ); 
-      } else if (rmesa->do_usleeps) {
-	 UNLOCK_HARDWARE( rmesa ); 
-	 do_usleep(1, __FUNCTION__); 
-	 LOCK_HARDWARE( rmesa ); 
-      }
+   gp.param = RADEON_PARAM_LAST_FRAME;
+   gp.value = (int *)&frame;
+   ret = drmCommandWriteRead( rmesa->dri.fd, DRM_RADEON_GETPARAM,
+			      &gp, sizeof(gp) );
+   if ( ret ) {
+      fprintf( stderr, "%s: drmRadeonGetParam: %d\n", __FUNCTION__, ret );
+      exit(1);
    }
 
-   if ( R200_DEBUG & DEBUG_IOCTL )
-      fprintf(stderr, "%s( done, wait=%d )\n", __FUNCTION__, wait);
-
-   return wait;
+   return frame;
 }
+
+static void r200WaitForFrameCompletion( r200ContextPtr rmesa )
+{
+   RADEONSAREAPrivPtr sarea = rmesa->sarea;
+   int fd = rmesa->dri.fd;
+
+   if (rmesa->do_irqs) {
+      int ret;
+      drmRadeonIrqWait *iw = &rmesa->iw;
+      drmRadeonIrqEmit ie;
+
+      /* if there was a previous frame, wait for its IRQ */
+      if (iw->irq_seq != -1 && sarea->last_frame < r200GetLastFrame( rmesa ) ) {
+         UNLOCK_HARDWARE( rmesa ); 
+         ret = drmCommandWrite( fd, DRM_RADEON_IRQ_WAIT, iw, sizeof(*iw) );
+         if ( ret ) {
+            fprintf( stderr, "%s: drmRadeonIrqWait: %d\n", __FUNCTION__, ret );
+            exit(1);
+         }
+         LOCK_HARDWARE( rmesa ); 
+      }
+
+      /* emit an IRQ for this frame, will be waited for after the next frame */
+      ie.irq_seq = &iw->irq_seq;
+      ret = drmCommandWriteRead( fd, DRM_RADEON_IRQ_EMIT, &ie, sizeof(ie) );
+      if ( ret ) {
+         fprintf( stderr, "%s: drmRadeonIrqEmit: %d\n", __FUNCTION__, ret );
+         exit(1);
+      }
+   } else {
+      while ( sarea->last_frame < r200GetLastFrame( rmesa ) ) {
+         UNLOCK_HARDWARE( rmesa ); 
+         do_usleep(1, __FUNCTION__); 
+         LOCK_HARDWARE( rmesa ); 
+      }
+   }
+}
+
 
 
 /* Copy the back color buffer to the front color buffer.
@@ -480,8 +476,6 @@ void r200PageFlip( const __DRIdrawablePrivate *dPriv )
 /* ================================================================
  * Buffer clear
  */
-#define R200_MAX_CLEARS	256
-
 static void r200Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 			 GLint cx, GLint cy, GLint cw, GLint ch )
 {
@@ -561,7 +555,7 @@ static void r200Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	 exit(1);
       }
 
-      if ( rmesa->sarea->last_clear - clear <= R200_MAX_OUTSTANDING+1 ) {
+      if ( rmesa->sarea->last_clear - clear <= 1 ) {
 	 break;
       }
       
