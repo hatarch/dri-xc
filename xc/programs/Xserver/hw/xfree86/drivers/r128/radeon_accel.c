@@ -52,7 +52,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  * !!!! FIXME !!!!
  *   SolidFillTrap: This will probably work if we can compute the correct
  *                  Bresenham error values.
- *   TwoPointLine:  The Rage 128 supports Bresenham lines instead.
+ *   TwoPointLine:  The Radeon supports this. Not Bresenham.
  *   DashedLine with non-power-of-two pattern length: Apparently, there is
  *                  no way to set the length of the pattern -- it is always
  *                  assumed to be 8 or 32 (or 1024?).
@@ -307,35 +307,13 @@ static void RADEONSetupForSolidLine(ScrnInfoPtr pScrn,
 }
 
 
-/* Subsequent XAA solid Bresenham line.
+/* Subsequent XAA solid TwoPointLine line.
 
    Tests: xtest CH06/drwln, ico, Mark Vojkovich's linetest program
    
    [See http://www.xfree86.org/devel/archives/devel/1999-Jun/0102.shtml for
    Mark Vojkovich's linetest program, posted 2Jun99 to devel@xfree86.org.]
 */
-static void RADEONSubsequentSolidBresenhamLine(ScrnInfoPtr pScrn,
-					       int x, int y,
-					       int major, int minor,
-					       int err, int len, int octant)
-{
-    RADEONInfoPtr info        = RADEONPTR(pScrn);
-    unsigned char *RADEONMMIO = info->MMIO;
-    int           flags       = 0;
-
-    if (octant & YMAJOR)         flags |= RADEON_DST_Y_MAJOR;
-    if (!(octant & XDECREASING)) flags |= RADEON_DST_X_DIR_LEFT_TO_RIGHT;
-    if (!(octant & YDECREASING)) flags |= RADEON_DST_Y_DIR_TOP_TO_BOTTOM;
-			      
-    RADEONWaitForFifo(pScrn, 6);
-    OUTREG(RADEON_DP_CNTL_XDIR_YDIR_YMAJOR, flags);
-    OUTREG(RADEON_DST_Y_X,                  (y << 16) | x);
-    OUTREG(RADEON_DST_BRES_ERR,             err);
-    OUTREG(RADEON_DST_BRES_INC,             minor);
-    OUTREG(RADEON_DST_BRES_DEC,             -major);
-    OUTREG(RADEON_DST_BRES_LNTH,            len);
-}
-
 static void RADEONSubsequentSolidTwoPointLine(ScrnInfoPtr pScrn,
 					      int x1, int y1, int x2, int y2,
 					      int flags)
@@ -349,7 +327,8 @@ static void RADEONSubsequentSolidTwoPointLine(ScrnInfoPtr pScrn,
 			      
     RADEONWaitForFifo(pScrn, 4);
     OUTREG(RADEON_DST_Y_X,                  (y1 << 16) | x1);
-    OUTREG(RADEON_DP_CNTL_XDIR_YDIR_YMAJOR, direction);
+    if (!(flags & OMIT_LAST))
+    	OUTREG(RADEON_DP_CNTL_XDIR_YDIR_YMAJOR, direction);
     OUTREG(RADEON_DST_LINE_START,           (y1 << 16) | x1);
     OUTREG(RADEON_DST_LINE_END,             (y2 << 16) | x2);
 }
@@ -409,28 +388,26 @@ static void RADEONSetupForDashedLine(ScrnInfoPtr pScrn,
 }
 
 /* Subsequent XAA dashed line. */
-static void RADEONSubsequentDashedBresenhamLine(ScrnInfoPtr pScrn,
+static void RADEONSubsequentDashedTwoPointLine(ScrnInfoPtr pScrn,
 						int x1, int y1,
-						int major, int minor,
-						int err, int len, int octant,
+						int x2, int y2,
+						int flags,
 						int phase)
 {
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
-    int           flags       = 0;
+    int direction = 0;
 
-    if (octant & YMAJOR)         flags |= RADEON_DST_Y_MAJOR;
-    if (!(octant & XDECREASING)) flags |= RADEON_DST_X_DIR_LEFT_TO_RIGHT;
-    if (!(octant & YDECREASING)) flags |= RADEON_DST_Y_DIR_TOP_TO_BOTTOM;
+    if (x1 < x2) direction |= RADEON_DST_X_DIR_LEFT_TO_RIGHT;
+    if (y1 < y2) direction |= RADEON_DST_Y_DIR_TOP_TO_BOTTOM;
 
-    RADEONWaitForFifo(pScrn, 7);
-    OUTREG(RADEON_DP_CNTL_XDIR_YDIR_YMAJOR, flags);
-    OUTREG(RADEON_DST_Y_X,                  (y1 << 16) | x1);
-    OUTREG(RADEON_BRUSH_Y_X,                (phase << 16) | phase);
-    OUTREG(RADEON_DST_BRES_ERR,             err);
-    OUTREG(RADEON_DST_BRES_INC,             minor);
-    OUTREG(RADEON_DST_BRES_DEC,             -major);
-    OUTREG(RADEON_DST_BRES_LNTH,            len);
+    RADEONWaitForFifo(pScrn, 5);
+    if (!(flags & OMIT_LAST))
+    	OUTREG(RADEON_DP_CNTL_XDIR_YDIR_YMAJOR, direction);
+    OUTREG(RADEON_DST_Y_X,          (y1 << 16) | x1);
+    OUTREG(RADEON_BRUSH_Y_X,        (phase << 16) | phase);
+    OUTREG(RADEON_DST_LINE_START,   (y1 << 16) | x1);
+    OUTREG(RADEON_DST_LINE_END,     (y2 << 16) | x2);
 }
 
 #if RADEON_TRAPEZOIDS
@@ -1044,17 +1021,12 @@ static void RADEONMMIOAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
 	= RADEONSubsequentScanlineCPUToScreenColorExpandFill;
     a->SubsequentColorExpandScanline   = RADEONSubsequentColorExpandScanline;
 
-				/* Bresenham Solid Lines */
     a->SetupForSolidLine               = RADEONSetupForSolidLine;
-#if 0
     a->SubsequentSolidTwoPointLine     = RADEONSubsequentSolidTwoPointLine;
-#endif
-    a->SubsequentSolidBresenhamLine    = RADEONSubsequentSolidBresenhamLine;
     a->SubsequentSolidHorVertLine      = RADEONSubsequentSolidHorVertLine;
 
-				/* Bresenham Dashed Lines*/
     a->SetupForDashedLine              = RADEONSetupForDashedLine;
-    a->SubsequentDashedBresenhamLine   = RADEONSubsequentDashedBresenhamLine;
+    a->SubsequentDashedTwoPointLine    = RADEONSubsequentDashedTwoPointLine;
     a->DashPatternMaxLength            = 32;
     a->DashedLineFlags                 = (LINE_PATTERN_LSBFIRST_LSBJUSTIFIED
 					  | LINE_PATTERN_POWER_OF_2_ONLY);
