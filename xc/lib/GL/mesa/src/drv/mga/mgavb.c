@@ -28,6 +28,7 @@
 #include "mgavb.h"
 #include "mgalog.h"
 #include "stages.h"
+#include "mem.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -420,6 +421,10 @@ static void FatalError( char *s )
 }
 
 
+#ifndef ALIGN_MALLOC
+#define ALIGN_MALLOC(x,y) malloc(y)
+#define ALIGN_FREE free
+#endif
 
 void mgaDDResizeVB( struct vertex_buffer *VB, GLuint size )
 {
@@ -440,8 +445,8 @@ void mgaDDResizeVB( struct vertex_buffer *VB, GLuint size )
    if (!mvb->clipped_elements.start) 
       FatalError("mga-glx: out of memory !\n");
 
-   free( VB->ClipMask );
-   VB->ClipMask = (GLubyte *)malloc(sizeof(GLubyte) * mvb->size);
+   ALIGN_FREE( VB->ClipMask );
+   VB->ClipMask = (GLubyte *)ALIGN_MALLOC(4, sizeof(GLubyte) * mvb->size);
    if (!VB->ClipMask) 
       FatalError("mga-glx: out of memory !\n");
 
@@ -477,8 +482,8 @@ void mgaDDRegisterVB( struct vertex_buffer *VB )
    if (!mvb->clipped_elements.start) 
       FatalError("mga-glx: out of memory !\n");
 
-   free( VB->ClipMask );
-   VB->ClipMask = (GLubyte *)malloc(sizeof(GLubyte) * mvb->size);
+   ALIGN_FREE( VB->ClipMask );
+   VB->ClipMask = (GLubyte *)ALIGN_MALLOC(4, sizeof(GLubyte) * mvb->size);
    if (!VB->ClipMask) 
       FatalError("mga-glx: out of memory !\n");
 
