@@ -15,3 +15,5 @@ all::
 
 BuildIncludes($(HEADERS),GL,..)
 InstallMultipleFlags($(HEADERS),$(INCDIR)/GL,$(INSTINCFLAGS))
+
+InstallDriverSDKNonExecFile(glxint.h,$(DRIVERSDKINCLUDEDIR)/GL)
