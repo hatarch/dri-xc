@@ -96,6 +96,8 @@ static const GLubyte *r200GetString( GLcontext *ctx, GLenum name )
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    static char buffer[128];
    unsigned   offset;
+   GLuint agp_mode = rmesa->r200Screen->IsPCI ? 0 :
+      rmesa->r200Screen->AGPMode;
 
    switch ( name ) {
    case GL_VENDOR:
@@ -103,7 +105,7 @@ static const GLubyte *r200GetString( GLcontext *ctx, GLenum name )
 
    case GL_RENDERER:
       offset = driGetRendererString( buffer, "R200", DRIVER_DATE,
-				     rmesa->r200Screen->AGPMode );
+				     agp_mode );
 
       sprintf( & buffer[ offset ], " %sTCL",
 	       !(rmesa->TclFallback & R200_TCL_FALLBACK_TCL_DISABLE)

@@ -95,6 +95,8 @@ static const GLubyte *radeonGetString( GLcontext *ctx, GLenum name )
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    static char buffer[128];
    unsigned   offset;
+   GLuint agp_mode = rmesa->radeonScreen->IsPCI ? 0 :
+      rmesa->radeonScreen->AGPMode;
 
    switch ( name ) {
    case GL_VENDOR:
@@ -102,7 +104,7 @@ static const GLubyte *radeonGetString( GLcontext *ctx, GLenum name )
 
    case GL_RENDERER:
       offset = driGetRendererString( buffer, "Radeon", DRIVER_DATE,
-				     rmesa->radeonScreen->AGPMode );
+				     agp_mode );
 
       sprintf( & buffer[ offset ], "%s %sTCL",
 	       ( rmesa->dri.drmMinor < 3 ) ? " DRM-COMPAT" : "",

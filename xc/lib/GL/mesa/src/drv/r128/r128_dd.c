@@ -68,6 +68,8 @@ static const GLubyte *r128DDGetString( GLcontext *ctx, GLenum name )
    static char buffer[128];
    unsigned   offset;
    const char * card_name = "Rage 128";
+   GLuint agp_mode = rmesa->r128Screen->IsPCI ? 0 :
+      rmesa->r128Screen->AGPMode;
 
    switch ( name ) {
    case GL_VENDOR:
@@ -84,7 +86,7 @@ static const GLubyte *r128DDGetString( GLcontext *ctx, GLenum name )
       }
 
       offset = driGetRendererString( buffer, card_name, DRIVER_DATE,
-				     rmesa->r128Screen->AGPMode );
+				     agp_mode );
 
       return (GLubyte *)buffer;
 
