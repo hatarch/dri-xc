@@ -1,5 +1,3 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/common/stenciltmp.h,v 1.2 2000/09/26 15:56:46 tsi Exp $ */
-
 #ifndef DBG
 #define DBG 0
 #endif
