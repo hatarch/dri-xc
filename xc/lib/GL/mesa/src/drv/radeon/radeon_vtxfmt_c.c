@@ -459,23 +459,25 @@ static void choose_##FN ARGS1						\
 #define CHOOSE_COLOR(FN, FNTYPE, NR, MASK, ACTIVE, ARGS1, ARGS2 )	\
 static void choose_##FN ARGS1						\
 {									\
-   int key = vb.vertex_format & (MASK|ACTIVE);			\
+   int key = vb.vertex_format & (MASK|ACTIVE);				\
    struct dynfn *dfn;							\
    GLcontext *ctx = vb.context;						\
 									\
-   if (vb.vertex_format & ACTIVE_PKCOLOR) {			\
+   if (vb.vertex_format & ACTIVE_PKCOLOR) {				\
       ctx->Exec->FN = radeon_##FN##_ub;					\
    }									\
-   else if ((vb.vertex_format &					\
+   else if ((vb.vertex_format &						\
             (ACTIVE_FPCOLOR|ACTIVE_FPALPHA)) == ACTIVE_FPCOLOR) {	\
 									\
       if (vb.installed_color_3f_sz != NR) {				\
          vb.installed_color_3f_sz = NR;					\
-         radeon_copy_to_current( ctx );					\
-         if (NR == 3) ctx->Current.Color[3] = 1.0;			\
-         _mesa_install_exec_vtxfmt( ctx, &vb.vtxfmt );			\
-         ctx->Exec->FN ARGS2;						\
-         return;							\
+         if (ctx->Driver.NeedFlush & FLUSH_UPDATE_CURRENT) {		\
+            radeon_copy_to_current( ctx );				\
+            if (NR == 3) ctx->Current.Color[3] = 1.0;			\
+            _mesa_install_exec_vtxfmt( ctx, &vb.vtxfmt );		\
+            ctx->Exec->FN ARGS2;					\
+            return;							\
+         }								\
       }									\
 									\
       ctx->Exec->FN = radeon_##FN##_3f;					\
@@ -484,7 +486,7 @@ static void choose_##FN ARGS1						\
       ctx->Exec->FN = radeon_##FN##_4f;					\
    }									\
 									\
-  									\
+									\
    dfn = lookup( &vb.dfn_cache.FN, key );				\
    if (!dfn) dfn = vb.codegen.FN( &vb, key );				\
 									\
