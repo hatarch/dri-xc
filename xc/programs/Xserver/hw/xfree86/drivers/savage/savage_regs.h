@@ -219,4 +219,10 @@ enum S3CHIPTAGS {
 #define HZEXP_FACTOR_IGA1	0x59
 #define VTEXP_FACTOR_IGA1	0x5b
 
+#       define SAVAGE_AGP_1X_MODE           0x01
+#       define SAVAGE_AGP_2X_MODE           0x02
+#       define SAVAGE_AGP_4X_MODE           0x04
+#       define SAVAGE_AGP_FW_MODE           0x10
+#       define SAVAGE_AGP_MODE_MASK         0x17
+
 #endif /* _SAVAGE_REGS_H */

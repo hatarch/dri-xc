@@ -305,12 +305,15 @@ static void SAVAGEDRISwapContext(ScreenPtr pScreen, DRISyncType syncType,
  */
 static Bool SAVAGEDRIAgpInit(SavagePtr psav, ScreenPtr pScreen)
 {
-#if 0
-    unsigned char *SAVAGEMMIO = psav->MMIO;
     unsigned long  mode;
     unsigned int   vendor, device;
     int            ret;
     int            s, l;
+
+    /* FIXME: put this in the right place */
+	psav->agpSize = 8;
+	psav->agpMode = 1;
+	psav->bufSize = 2;
 
     if (drmAgpAcquire(psav->drmFD) < 0) {
 	xf86DrvMsg(pScreen->myNum, X_WARNING, "[agp] AGP not available\n");
@@ -328,7 +331,7 @@ static Bool SAVAGEDRIAgpInit(SavagePtr psav, ScreenPtr pScreen)
     case 1: default: mode |= SAVAGE_AGP_1X_MODE;
     }
 
-    if (psav->agpFastWrite) mode |= SAVAGE_AGP_FW_MODE;
+    /*    if (psav->agpFastWrite) mode |= SAVAGE_AGP_FW_MODE; */
     
     xf86DrvMsg(pScreen->myNum, X_INFO,
 	       "[agp] Mode 0x%08lx [AGP 0x%04x/0x%04x; Card 0x%04x/0x%04x]\n",
@@ -362,64 +365,17 @@ static Bool SAVAGEDRIAgpInit(SavagePtr psav, ScreenPtr pScreen)
 	return FALSE;
     }
 
-
-				/* Initialize the CP ring buffer data */
-    psav->ringStart       = psav->agpOffset;
-    psav->ringMapSize     = psav->ringSize*1024*1024 + DRM_PAGE_SIZE;
-    psav->ringSizeLog2QW  = SAVAGEMinBits(psav->ringSize*1024*1024/8)-1;
-
-    psav->ringReadOffset  = psav->ringStart + psav->ringMapSize;
-    psav->ringReadMapSize = DRM_PAGE_SIZE;
-
 				/* Reserve space for vertex/indirect buffers */
-    psav->bufStart        = psav->ringReadOffset + psav->ringReadMapSize;
+    psav->bufStart        = psav->agpOffset;
     psav->bufMapSize      = psav->bufSize*1024*1024;
 
 				/* Reserve the rest for AGP textures */
     psav->agpTexStart     = psav->bufStart + psav->bufMapSize;
     s = (psav->agpSize*1024*1024 - psav->agpTexStart);
-    l = SAVAGEMinBits((s-1) / SAVAGE_NR_TEX_REGIONS);
+    l = 0; /* FIXME: SAVAGEMinBits((s-1) / SAVAGE_NR_TEX_REGIONS); */
     if (l < SAVAGE_LOG_TEX_GRANULARITY) l = SAVAGE_LOG_TEX_GRANULARITY;
     psav->agpTexMapSize   = (s >> l) << l;
     psav->log2AGPTexGran  = l;
-
-    if (drmAddMap(psav->drmFD, psav->ringStart, psav->ringMapSize,
-		  DRM_AGP, DRM_READ_ONLY, &psav->ringHandle) < 0) {
-	xf86DrvMsg(pScreen->myNum, X_ERROR,
-		   "[agp] Could not add ring mapping\n");
-	return FALSE;
-    }
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[agp] ring handle = 0x%08lx\n", psav->ringHandle);
-
-    if (drmMap(psav->drmFD, psav->ringHandle, psav->ringMapSize,
-	       (drmAddressPtr)&psav->ring) < 0) {
-	xf86DrvMsg(pScreen->myNum, X_ERROR, "[agp] Could not map ring\n");
-	return FALSE;
-    }
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[agp] Ring mapped at 0x%08lx\n",
-	       (unsigned long)psav->ring);
-
-    if (drmAddMap(psav->drmFD, psav->ringReadOffset, psav->ringReadMapSize,
-		  DRM_AGP, DRM_READ_ONLY, &psav->ringReadPtrHandle) < 0) {
-	xf86DrvMsg(pScreen->myNum, X_ERROR,
-		   "[agp] Could not add ring read ptr mapping\n");
-	return FALSE;
-    }
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[agp] ring read ptr handle = 0x%08lx\n",
-	       psav->ringReadPtrHandle);
-
-    if (drmMap(psav->drmFD, psav->ringReadPtrHandle, psav->ringReadMapSize,
-	       (drmAddressPtr)&psav->ringReadPtr) < 0) {
-	xf86DrvMsg(pScreen->myNum, X_ERROR,
-		   "[agp] Could not map ring read ptr\n");
-	return FALSE;
-    }
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[agp] Ring read ptr mapped at 0x%08lx\n",
-	       (unsigned long)psav->ringReadPtr);
 
     if (drmAddMap(psav->drmFD, psav->bufStart, psav->bufMapSize,
 		  DRM_AGP, 0, &psav->bufHandle) < 0) {
@@ -462,9 +418,8 @@ static Bool SAVAGEDRIAgpInit(SavagePtr psav, ScreenPtr pScreen)
 	       (unsigned long)psav->agpTex);
 
 				/* Initialize Radeon's AGP registers */
-    /* Ring buffer is at AGP offset 0 */
-    OUTREG(SAVAGE_AGP_BASE, psav->ringHandle);
-#endif
+    /* Vertex buffer is at AGP offset 0 */
+    /* FIXME:    OUTREG(SAVAGE_AGP_BASE, psav->bufHandle); */
 
     return TRUE;
 }
@@ -474,7 +429,6 @@ static Bool SAVAGEDRIAgpInit(SavagePtr psav, ScreenPtr pScreen)
  */
 static Bool SAVAGEDRIPciInit(SavagePtr psav, ScreenPtr pScreen)
 {
-#if 0
     int  ret;
     int  flags;
 
@@ -490,63 +444,11 @@ static Bool SAVAGEDRIPciInit(SavagePtr psav, ScreenPtr pScreen)
 	       "[pci] %d kB allocated with handle 0x%08x\n",
 	       psav->agpSize*1024, psav->pciMemHandle);
 
-				/* Initialize the CCE ring buffer data */
-    psav->ringStart       = psav->agpOffset;
-    psav->ringMapSize     = psav->ringSize*1024*1024 + DRM_PAGE_SIZE;
-    psav->ringSizeLog2QW  = SAVAGEMinBits(psav->ringSize*1024*1024/8)-1;
-
-    psav->ringReadOffset  = psav->ringStart + psav->ringMapSize;
-    psav->ringReadMapSize = DRM_PAGE_SIZE;
-
 				/* Reserve space for vertex/indirect buffers */
-    psav->bufStart        = psav->ringReadOffset + psav->ringReadMapSize;
+    psav->bufStart        = psav->agpOffset;
     psav->bufMapSize      = psav->bufSize*1024*1024;
 
     flags = DRM_READ_ONLY | DRM_LOCKED | DRM_KERNEL;
-
-    if (drmAddMap(psav->drmFD, psav->ringStart, psav->ringMapSize,
-		  DRM_SCATTER_GATHER, flags, &psav->ringHandle) < 0) {
-	xf86DrvMsg(pScreen->myNum, X_ERROR,
-		   "[pci] Could not add ring mapping\n");
-	return FALSE;
-    }
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[pci] ring handle = 0x%08lx\n", psav->ringHandle);
-
-    if (drmMap(psav->drmFD, psav->ringHandle, psav->ringMapSize,
-	       (drmAddressPtr)&psav->ring) < 0) {
-	xf86DrvMsg(pScreen->myNum, X_ERROR, "[pci] Could not map ring\n");
-	return FALSE;
-    }
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[pci] Ring mapped at 0x%08lx\n",
-	       (unsigned long)psav->ring);
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[pci] Ring contents 0x%08lx\n",
-	       *(unsigned long *)psav->ring);
-
-    if (drmAddMap(psav->drmFD, psav->ringReadOffset, psav->ringReadMapSize,
-		  DRM_SCATTER_GATHER, flags, &psav->ringReadPtrHandle) < 0) {
-	xf86DrvMsg(pScreen->myNum, X_ERROR,
-		   "[pci] Could not add ring read ptr mapping\n");
-	return FALSE;
-    }
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[pci] ring read ptr handle = 0x%08lx\n",
-	       psav->ringReadPtrHandle);
-
-    if (drmMap(psav->drmFD, psav->ringReadPtrHandle, psav->ringReadMapSize,
-	       (drmAddressPtr)&psav->ringReadPtr) < 0) {
-	xf86DrvMsg(pScreen->myNum, X_ERROR,
-		   "[pci] Could not map ring read ptr\n");
-	return FALSE;
-    }
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[pci] Ring read ptr mapped at 0x%08lx\n",
-	       (unsigned long)psav->ringReadPtr);
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[pci] Ring read ptr contents 0x%08lx\n",
-	       *(unsigned long *)psav->ringReadPtr);
 
     if (drmAddMap(psav->drmFD, psav->bufStart, psav->bufMapSize,
 		  DRM_SCATTER_GATHER, 0, &psav->bufHandle) < 0) {
@@ -570,7 +472,6 @@ static Bool SAVAGEDRIPciInit(SavagePtr psav, ScreenPtr pScreen)
     xf86DrvMsg(pScreen->myNum, X_INFO,
 	       "[pci] Vertex/indirect buffers contents 0x%08lx\n",
 	       *(unsigned long *)psav->buf);
-#endif
 
     return TRUE;
 }
@@ -582,7 +483,7 @@ static Bool SAVAGEDRIMapInit(SavagePtr psav, ScreenPtr pScreen)
 {
 				/* Map registers */
     psav->registerSize = SAVAGE_NEWMMIO_REGSIZE;
-    if (drmAddMap(psav->drmFD, psav->MmioBase, psav->registerSize,
+    if (drmAddMap(psav->drmFD, (unsigned long) psav->MapBase, psav->registerSize,
 		  DRM_REGISTERS, DRM_READ_ONLY, &psav->registerHandle) < 0) {
 	return FALSE;
     }
@@ -633,6 +534,7 @@ static int SAVAGEDRIKernelInit(SavagePtr psav, ScreenPtr pScreen)
     drmInfo.fb_offset           = psav->FrameBufferBase;
     drmInfo.mmio_offset         = psav->registerHandle;
     drmInfo.bci_offset          = psav->bciHandle;
+    drmInfo.buffers_offset      = psav->bufHandle;
     drmInfo.agp_textures_offset = psav->agpTexHandle;
 
     if (drmCommandWrite(psav->drmFD, DRM_SAVAGE_INIT,
@@ -682,8 +584,6 @@ static void SAVAGEDRIAgpHeapInit(SavagePtr psav, ScreenPtr pScreen)
  */
 static Bool SAVAGEDRIBufInit(SavagePtr psav, ScreenPtr pScreen)
 {
-  /* FIXME: we do not support vertex buffers right now */
-#if 0
 				/* Initialize vertex buffers */
     if (psav->IsPCI) {
 #if !defined(PCIGART_ENABLED)
@@ -701,6 +601,11 @@ static Bool SAVAGEDRIBufInit(SavagePtr psav, ScreenPtr pScreen)
 				      SAVAGE_BUFFER_SIZE,
 				      DRM_AGP_BUFFER,
 				      psav->bufStart);
+	xf86DrvMsg( pScreen->myNum, X_INFO,
+		    "[drm] trying to add %d buffers of size %d at 0x%x\n",
+		    psav->bufMapSize / SAVAGE_BUFFER_SIZE,
+		    SAVAGE_BUFFER_SIZE,
+		    psav->bufStart );
     }
     if (psav->bufNumBufs <= 0) {
 	xf86DrvMsg(pScreen->myNum, X_ERROR,
@@ -719,7 +624,7 @@ static Bool SAVAGEDRIBufInit(SavagePtr psav, ScreenPtr pScreen)
     xf86DrvMsg(pScreen->myNum, X_INFO,
 	       "[drm] Mapped %d vertex/indirect buffers\n",
 	       psav->buffers->count);
-#endif
+
     return TRUE;
 }
 
@@ -795,14 +700,11 @@ void SAVAGEDRICloseScreen(ScreenPtr pScreen)
     }
 #endif
 
-    /* FIXME: we do not support vertex buffers right now */
-#if 0
 				/* De-allocate vertex buffers */
     if (psav->buffers) {
 	drmUnmapBufs(psav->buffers);
 	psav->buffers = NULL;
     }
-#endif
 
 				/* De-allocate all kernel resources */
     memset(&drmInfo, 0, sizeof(drmSavageInit));
@@ -815,13 +717,10 @@ void SAVAGEDRICloseScreen(ScreenPtr pScreen)
 	drmUnmap(psav->agpTex, psav->agpTexMapSize);
 	psav->agpTex = NULL;
     }
-    /* FIXME: we have no buffers right now */
-#if 0
     if (psav->buf) {
 	drmUnmap(psav->buf, psav->bufMapSize);
 	psav->buf = NULL;
     }
-#endif
 
     if (psav->agpMemHandle) {
 	drmAgpUnbind(psav->drmFD, psav->agpMemHandle);
@@ -1104,7 +1003,7 @@ Bool SAVAGEDRIScreenInit(ScreenPtr pScreen)
 
 				/* Initialize PCI */
     if (psav->IsPCI && !SAVAGEDRIPciInit(psav, pScreen)) {
-	SAVAGEDRICloseScreen(pScreen);
+/*	SAVAGEDRICloseScreen(pScreen); */
 	return FALSE;
     }
 

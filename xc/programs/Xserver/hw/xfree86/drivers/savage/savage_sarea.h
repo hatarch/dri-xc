@@ -24,6 +24,8 @@
 #define SAVAGE_MAX_TEXTURE_LEVELS	10
 #define SAVAGE_MAX_TEXTURE_UNITS	2
 
+#define SAVAGE_BUFFER_SIZE		65536
+
 #endif /* __SAVAGE_SAREA_DEFINES__ */
 
 typedef struct {

@@ -267,6 +267,14 @@ typedef struct _Savage {
   Bool noBackBuffer;
   unsigned long bciBase;
   drmHandle pciMemHandle;
+    unsigned long     bufStart;         /* Offset into AGP space */
+    drmHandle         bufHandle;        /* Handle from drmAddMap */
+    drmSize           bufMapSize;       /* Size of map */
+    int               bufSize;          /* Size of buffers (in MB) */
+    unsigned char     *buf;             /* Map */
+    int               bufNumBufs;       /* Number of buffers */
+    drmBufMapPtr      buffers;          /* Buffer map */
+
 #endif
     
     /* Support for XVideo */
