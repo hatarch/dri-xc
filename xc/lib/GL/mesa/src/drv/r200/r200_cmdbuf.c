@@ -132,13 +132,6 @@ extern void r200EmitVbufPrim( r200ContextPtr rmesa,
 	       R200_VF_PRIM_WALK_LIST |
 	       R200_VF_COLOR_ORDER_RGBA |
 	       (vertex_nr << R200_VF_VERTEX_NUMBER_SHIFT));
-
-
-   if (R200_DEBUG & DEBUG_SYNC) {
-      fprintf(stderr, "\nSyncing\n\n");
-      R200_FIREVERTICES( rmesa );
-      r200Finish( rmesa->glCtx );
-   }
 }
 
 
@@ -163,8 +156,7 @@ void r200FlushElts( r200ContextPtr rmesa )
    cmd[2] |= nr << R200_VF_VERTEX_NUMBER_SHIFT;
 
    if (R200_DEBUG & DEBUG_SYNC) {
-      fprintf(stderr, "\nSyncing in %s\n\n", __FUNCTION__);
-      R200_FIREVERTICES( rmesa );
+      fprintf(stderr, "%s: Syncing\n", __FUNCTION__);
       r200Finish( rmesa->glCtx );
    }
 }

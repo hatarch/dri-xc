@@ -1,5 +1,5 @@
 /* $XFree86$ */
-/*
+/**************************************************************************
 Copyright (C) The Weather Channel, Inc.  2002.  All Rights Reserved.
 
 The Weather Channel (TM) funded Tungsten Graphics to develop the
@@ -25,7 +25,8 @@ IN NO EVENT SHALL THE COPYRIGHT OWNER(S) AND/OR ITS SUPPLIERS BE
 LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-*/
+
+**************************************************************************/
 
 /*
  * Authors:
@@ -110,9 +111,7 @@ void r200GetLock( r200ContextPtr rmesa, GLuint flags )
       sarea->ctxOwner = rmesa->dri.hwContext;
    }
 
-   for ( i = 0 ; i < rmesa->texture.numHeaps ; i++ ) {
-      if ( sarea->texAge[i] != rmesa->texture.age[i] ) {
-	 r200AgeTextures( rmesa, i );
-      }
+   for ( i = 0 ; i < rmesa->nr_heaps ; i++ ) {
+      DRI_AGE_TEXTURES( rmesa->texture_heaps[ i ] );
    }
 }
