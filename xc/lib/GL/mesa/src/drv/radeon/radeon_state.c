@@ -38,6 +38,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "api_arrayelt.h"
 #include "enums.h"
 #include "colormac.h"
+#include "state.h"
 
 #include "swrast/swrast.h"
 #include "array_cache/acache.h"
@@ -1060,9 +1061,9 @@ static void radeonLightfv( GLcontext *ctx, GLenum light,
 
       /* FIXME: Set RANGE_ATTEN only when needed */
       if (p&1) 
-	 flag = RADEON_LIGHT_1_IS_LOCAL | RADEON_LIGHT_1_ENABLE_RANGE_ATTEN;
+	 flag = RADEON_LIGHT_1_IS_LOCAL;
       else
-	 flag = RADEON_LIGHT_0_IS_LOCAL | RADEON_LIGHT_0_ENABLE_RANGE_ATTEN;
+	 flag = RADEON_LIGHT_0_IS_LOCAL;
 
       RADEON_STATECHANGE(rmesa, tcl);
       if (l->EyePosition[3] != 0.0F)
@@ -1109,6 +1110,31 @@ static void radeonLightfv( GLcontext *ctx, GLenum light,
       return;
    }
 
+   /* Set RANGE_ATTEN only when needed */
+   switch (pname) {
+   case GL_POSITION:
+   case GL_LINEAR_ATTENUATION:
+   case GL_QUADRATIC_ATTENUATION:
+   {
+      GLuint flag;
+      GLuint idx = TCL_PER_LIGHT_CTL_0 + p/2;
+
+      if (p&1) 
+        flag = RADEON_LIGHT_1_ENABLE_RANGE_ATTEN;
+      else
+        flag = RADEON_LIGHT_0_ENABLE_RANGE_ATTEN;
+
+      RADEON_STATECHANGE(rmesa, tcl);
+      if (l->EyePosition[3] != 0.0F &&
+         (l->LinearAttenuation != 0.0F || l->QuadraticAttenuation != 0.0F))
+        rmesa->hw.tcl.cmd[idx] |= flag;
+      else
+        rmesa->hw.tcl.cmd[idx] &= ~flag;
+      break;
+   }
+   default:
+      break;
+   }
 }
 
 		  
