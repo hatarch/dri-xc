@@ -1,9 +1,10 @@
+/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
- * Version:  3.1
+ * Version:  3.5
  * 
- * Copyright (C) 1999  Brian Paul   All Rights Reserved.
+ * Copyright (C) 1999-2001  Brian Paul   All Rights Reserved.
  * 
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
@@ -24,215 +25,150 @@
  */
 
 
-
-
-
-/*
- * Real GLX-encoder functions.  Called from glxapi.c
- *
- * Steven Parker's code for the GLX client API functions should be
- * put in this file.
- *
- * Also, the main API functions in api.c should somehow hook into the
- * GLX-encoding functions...
- */
-
-
-
-#include <X11/Xlib.h>
-#include <X11/Xutil.h>
+#include <assert.h>
+#include <GL/glx.h>
 #include "realglx.h"
+#include "glxapi.h"
 
 
-
-XVisualInfo *Real_glXChooseVisual( Display *dpy, int screen, int *list )
+struct _glxapi_table *
+_real_GetGLXDispatchTable(void)
 {
-   (void) dpy;
-   (void) screen;
-   (void) list;
-   return 0;
-}
+   static struct _glxapi_table glx;
 
+   /* be sure our dispatch table size <= libGL's table */
+   {
+      GLuint size = sizeof(struct _glxapi_table) / sizeof(void *);
+      (void) size;
+      assert(_glxapi_get_dispatch_table_size() >= size);
+   }
 
+   /* initialize the whole table to no-ops */
+   _glxapi_set_no_op_table(&glx);
 
-int Real_glXGetConfig( Display *dpy, XVisualInfo *visinfo,
-                       int attrib, int *value )
-{
-   (void) dpy;
-   (void) visinfo;
-   (void) attrib;
-   (void) value;
-   return 0;
-}
+   /* now initialize the table with the functions I implement */
 
+   /*** GLX_VERSION_1_0 ***/
+   glx.ChooseVisual = _real_glXChooseVisual;
+   glx.CopyContext = _real_glXCopyContext;
+   glx.CreateContext = _real_glXCreateContext;
+   glx.CreateGLXPixmap = _real_glXCreateGLXPixmap;
+   glx.DestroyContext = _real_glXDestroyContext;
+   glx.DestroyGLXPixmap = _real_glXDestroyGLXPixmap;
+   glx.GetConfig = _real_glXGetConfig;
+   /*glx.GetCurrentContext = _real_glXGetCurrentContext;*/
+   /*glx.GetCurrentDrawable = _real_glXGetCurrentDrawable;*/
+   glx.IsDirect = _real_glXIsDirect;
+   glx.MakeCurrent = _real_glXMakeCurrent;
+   glx.QueryExtension = _real_glXQueryExtension;
+   glx.QueryVersion = _real_glXQueryVersion;
+   glx.SwapBuffers = _real_glXSwapBuffers;
+   glx.UseXFont = _real_glXUseXFont;
+   glx.WaitGL = _real_glXWaitGL;
+   glx.WaitX = _real_glXWaitX;
 
+   /*** GLX_VERSION_1_1 ***/
+   glx.GetClientString = _real_glXGetClientString;
+   glx.QueryExtensionsString = _real_glXQueryExtensionsString;
+   glx.QueryServerString = _real_glXQueryServerString;
 
-GLXContext Real_glXCreateContext( Display *dpy, XVisualInfo *visinfo,
-                                  GLXContext shareList, Bool direct )
-{
-   (void) dpy;
-   (void) visinfo;
-   (void) shareList;
-   (void) direct;
-   return 0;
-}
+   /*** GLX_VERSION_1_2 ***/
+   /*glx.GetCurrentDisplay = _real_glXGetCurrentDisplay;*/
 
+   /*** GLX_VERSION_1_3 ***/
+   glx.ChooseFBConfig = _real_glXChooseFBConfig;
+   glx.CreateNewContext = _real_glXCreateNewContext;
+   glx.CreatePbuffer = _real_glXCreatePbuffer;
+   glx.CreatePixmap = _real_glXCreatePixmap;
+   glx.CreateWindow = _real_glXCreateWindow;
+   glx.DestroyPbuffer = _real_glXDestroyPbuffer;
+   glx.DestroyPixmap = _real_glXDestroyPixmap;
+   glx.DestroyWindow = _real_glXDestroyWindow;
+   /*glx.GetCurrentReadDrawable = _real_glXGetCurrentReadDrawable;*/
+   glx.GetFBConfigAttrib = _real_glXGetFBConfigAttrib;
+   glx.GetFBConfigs = _real_glXGetFBConfigs;
+   glx.GetSelectedEvent = _real_glXGetSelectedEvent;
+   glx.GetVisualFromFBConfig = _real_glXGetVisualFromFBConfig;
+   glx.MakeContextCurrent = _real_glXMakeContextCurrent;
+   glx.QueryContext = _real_glXQueryContext;
+   glx.QueryDrawable = _real_glXQueryDrawable;
+   glx.SelectEvent = _real_glXSelectEvent;
 
+   /*** GLX_SGI_swap_control ***/
+   glx.SwapIntervalSGI = _real_glXSwapIntervalSGI;
 
-void Real_glXDestroyContext( Display *dpy, GLXContext ctx )
-{
-   (void) dpy;
-   (void) ctx;
-}
+   /*** GLX_SGI_video_sync ***/
+   glx.GetVideoSyncSGI = _real_glXGetVideoSyncSGI;
+   glx.WaitVideoSyncSGI = _real_glXWaitVideoSyncSGI;
 
+   /*** GLX_SGI_make_current_read ***/
+   glx.MakeCurrentReadSGI = _real_glXMakeCurrentReadSGI;
+   /*glx.GetCurrentReadDrawableSGI = _real_glXGetCurrentReadDrawableSGI;*/
 
+#if defined(_VL_H)
+   /*** GLX_SGIX_video_source ***/
+   glx.CreateGLXVideoSourceSGIX = _real_glXCreateGLXVideoSourceSGIX;
+   glx.DestroyGLXVideoSourceSGIX = _real_glXDestroyGLXVideoSourceSGIX;
+#endif
 
-void Real_glXCopyContext( Display *dpy, GLXContext src, GLXContext dst,
-                          GLuint mask )
-{
-   (void) dpy;
-   (void) src;
-   (void) dst;
-   (void) mask;
-}
+   /*** GLX_EXT_import_context ***/
+   glx.FreeContextEXT = _real_glXFreeContextEXT;
+   /*glx.GetContextIDEXT = _real_glXGetContextIDEXT;*/
+   /*glx.GetCurrentDisplayEXT = _real_glXGetCurrentDisplayEXT;*/
+   glx.ImportContextEXT = _real_glXImportContextEXT;
+   glx.QueryContextInfoEXT = _real_glXQueryContextInfoEXT;
 
+   /*** GLX_SGIX_fbconfig ***/
+   glx.GetFBConfigAttribSGIX = _real_glXGetFBConfigAttribSGIX;
+   glx.ChooseFBConfigSGIX = _real_glXChooseFBConfigSGIX;
+   glx.CreateGLXPixmapWithConfigSGIX = _real_glXCreateGLXPixmapWithConfigSGIX;
+   glx.CreateContextWithConfigSGIX = _real_glXCreateContextWithConfigSGIX;
+   glx.GetVisualFromFBConfigSGIX = _real_glXGetVisualFromFBConfigSGIX;
+   glx.GetFBConfigFromVisualSGIX = _real_glXGetFBConfigFromVisualSGIX;
 
+   /*** GLX_SGIX_pbuffer ***/
+   glx.CreateGLXPbufferSGIX = _real_glXCreateGLXPbufferSGIX;
+   glx.DestroyGLXPbufferSGIX = _real_glXDestroyGLXPbufferSGIX;
+   glx.QueryGLXPbufferSGIX = _real_glXQueryGLXPbufferSGIX;
+   glx.SelectEventSGIX = _real_glXSelectEventSGIX;
+   glx.GetSelectedEventSGIX = _real_glXGetSelectedEventSGIX;
 
-Bool Real_glXMakeCurrent( Display *dpy, GLXDrawable drawable, GLXContext ctx )
-{
-   (void) dpy;
-   (void) drawable;
-   (void) ctx;
-   return 0;
-}
+   /*** GLX_SGI_cushion ***/
+   glx.CushionSGI = _real_glXCushionSGI;
 
+   /*** GLX_SGIX_video_resize ***/
+   glx.BindChannelToWindowSGIX = _real_glXBindChannelToWindowSGIX;
+   glx.ChannelRectSGIX = _real_glXChannelRectSGIX;
+   glx.QueryChannelRectSGIX = _real_glXQueryChannelRectSGIX;
+   glx.QueryChannelDeltasSGIX = _real_glXQueryChannelDeltasSGIX;
+   glx.ChannelRectSyncSGIX = _real_glXChannelRectSyncSGIX;
 
+#if defined(_DM_BUFFER_H_)
+   /*** (GLX_SGIX_dmbuffer ***/
+   glx.AssociateDMPbufferSGIX = NULL;
+#endif
 
-GLXContext Real_glXGetCurrentContext( void )
-{
-   return 0;
-}
+   /*** GLX_SGIX_swap_group ***/
+   glx.JoinSwapGroupSGIX = _real_glXJoinSwapGroupSGIX;
 
+   /*** GLX_SGIX_swap_barrier ***/
+   glx.BindSwapBarrierSGIX = _real_glXBindSwapBarrierSGIX;
+   glx.QueryMaxSwapBarriersSGIX = _real_glXQueryMaxSwapBarriersSGIX;
 
+   /*** GLX_SUN_get_transparent_index ***/
+   glx.GetTransparentIndexSUN = _real_glXGetTransparentIndexSUN;
 
-GLXDrawable Real_glXGetCurrentDrawable( void )
-{
-   return 0;
-}
+   /*** GLX_MESA_copy_sub_buffer ***/
+   glx.CopySubBufferMESA = _real_glXCopySubBufferMESA;
 
+   /*** GLX_MESA_release_buffers ***/
+   glx.ReleaseBuffersMESA = _real_glXReleaseBuffersMESA;
 
+   /*** GLX_MESA_pixmap_colormap ***/
+   glx.CreateGLXPixmapMESA = _real_glXCreateGLXPixmapMESA;
 
-GLXPixmap Real_glXCreateGLXPixmap( Display *dpy, XVisualInfo *visinfo,
-				   Pixmap pixmap )
-{
-   (void) dpy;
-   (void) visinfo;
-   (void) pixmap;
-   return 0;
-}
+   /*** GLX_MESA_set_3dfx_mode ***/
+   glx.Set3DfxModeMESA = _real_glXSet3DfxModeMESA;
 
-
-void Real_glXDestroyGLXPixmap( Display *dpy, GLXPixmap pixmap )
-{
-   (void) dpy;
-   (void) pixmap;
-}
-
-
-
-Bool Real_glXQueryExtension( Display *dpy, int *errorb, int *event )
-{
-   (void) dpy;
-   (void) errorb;
-   (void) event;
-   return 0;
-}
-
-
-
-Bool Real_glXIsDirect( Display *dpy, GLXContext ctx )
-{
-   (void) dpy;
-   (void) ctx;
-   return 0;
-}
-
-
-
-void Real_glXSwapBuffers( Display *dpy, GLXDrawable drawable )
-{
-   (void) dpy;
-   (void) drawable;
-}
-
-
-
-Bool Real_glXQueryVersion( Display *dpy, int *maj, int *min )
-{
-   (void) dpy;
-   (void) maj;
-   (void) min;
-   return 0;
-}
-
-
-
-void Real_glXUseXFont( Font font, int first, int count, int listBase )
-{
-   (void) font;
-   (void) first;
-   (void) count;
-   (void) listBase;
-}
-
-
-typedef struct {
-   struct {
-      int major_opcode;
-   } codes;
-
-
-
-} XExtDisplayInfo;
-
-
-void Real_glXWaitGL( void )
-{
-}
-
-
-
-void Real_glXWaitX( void )
-{
-}
-
-
-
-/* GLX 1.1 and later */
-const char *Real_glXQueryExtensionsString( Display *dpy, int screen )
-{
-   (void) dpy;
-   (void) screen;
-   return 0;
-}
-
-
-
-/* GLX 1.1 and later */
-const char *Real_glXQueryServerString( Display *dpy, int screen, int name )
-{
-   (void) dpy;
-   (void) screen;
-   (void) name;
-   return 0;
-}
-
-
-
-/* GLX 1.1 and later */
-const char *Real_glXGetClientString( Display *dpy, int name )
-{
-   (void) dpy;
-   (void) name;
-   return 0;
+   return &glx;
 }

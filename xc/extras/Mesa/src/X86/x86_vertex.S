@@ -1,4 +1,4 @@
-#include "assyntax.h"
+#include "matypes.h"
 
 
 	SEG_TEXT
@@ -21,7 +21,7 @@
 
 
 /*
- * void gl_v16_x86_general_xform (	GLfloat *dest,
+ * void _mesa_v16_x86_general_xform (	GLfloat *dest,
  *				const GLfloat *m,
  *				const GLfloat *src,
  *                              GLuint src_stride,
@@ -33,8 +33,8 @@
  * routines hacked to match the above.
  */
 ALIGNTEXT16
-GLOBL GLNAME( gl_v16_x86_general_xform )
-GLNAME( gl_v16_x86_general_xform ):
+GLOBL GLNAME( _mesa_v16_x86_general_xform )
+GLNAME( _mesa_v16_x86_general_xform ):
 
 
 	PUSH_L ( EDI )
@@ -147,7 +147,7 @@ clip_table:
 /*
 ########################################
 ##
-## gl_v16_x86_cliptest_points4
+## _mesa_v16_x86_cliptest_points4
 ##
 ## Performs cliptesting equivalent to that done by cliptest_v16()
 ## in vertices.c
@@ -176,10 +176,10 @@ clip_table:
 #define ELFPIC
 #endif
 
-	GLOBL GLNAME(gl_v16_x86_cliptest_points4)
+	GLOBL GLNAME(_mesa_v16_x86_cliptest_points4)
 	ALIGNTEXT4
 
-GLNAME(gl_v16_x86_cliptest_points4):
+GLNAME(_mesa_v16_x86_cliptest_points4):
 #ifdef ELFPIC
 #define V16_FRAME_OFFSET 20
 #else
