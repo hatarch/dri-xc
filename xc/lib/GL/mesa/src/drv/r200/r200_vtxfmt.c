@@ -571,7 +571,7 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
        * directly.
        */
       if (ctx->Light.ColorMaterialEnabled) {
-         if (ctx->Color.AlphaEnabled) 
+         if (1 || ctx->Color.AlphaEnabled) 
 	    ind0 |= R200_VTX_FP_RGBA << R200_VTX_COLOR_0_SHIFT;
 	 else
 	    ind0 |= R200_VTX_FP_RGB << R200_VTX_COLOR_0_SHIFT;
