@@ -1240,6 +1240,7 @@
 #define RADEON_PP_TFACTOR_2                 0x1c98
 
 #define RADEON_RB3D_BLENDCNTL               0x1c20
+#	define RADEON_COMB_FNC_MASK                    (3  << 12)
 #       define RADEON_COMB_FCN_ADD_CLAMP               (0  << 12)
 #       define RADEON_COMB_FCN_ADD_NOCLAMP             (1  << 12)
 #       define RADEON_COMB_FCN_SUB_CLAMP               (2  << 12)
@@ -1308,6 +1309,23 @@
 #       define RADEON_DEPTH_ENDIAN_DWORD_SWAP (2 << 18)
 #define RADEON_RB3D_PLANEMASK               0x1d84
 #define RADEON_RB3D_ROPCNTL                 0x1d80
+#	define RADEON_ROP_MASK			(15 << 8)
+#	define RADEON_ROP_CLEAR			(0  << 8)
+#	define RADEON_ROP_NOR			(1  << 8)
+#	define RADEON_ROP_AND_INVERTED		(2  << 8)
+#	define RADEON_ROP_COPY_INVERTED		(3  << 8)
+#	define RADEON_ROP_AND_REVERSE		(4  << 8)
+#	define RADEON_ROP_INVERT		(5  << 8)
+#	define RADEON_ROP_XOR			(6  << 8)
+#	define RADEON_ROP_NAND			(7  << 8)
+#	define RADEON_ROP_AND			(8  << 8)
+#	define RADEON_ROP_EQUIV			(9  << 8)
+#	define RADEON_ROP_NOOP			(10 << 8)
+#	define RADEON_ROP_OR_INVERTED		(11 << 8)
+#	define RADEON_ROP_COPY			(12 << 8)
+#	define RADEON_ROP_OR_REVERSE		(13 << 8)
+#	define RADEON_ROP_OR			(14 << 8)
+#	define RADEON_ROP_SET			(15 << 8)
 #define RADEON_RB3D_STENCILREFMASK          0x1d7c
 #       define RADEON_STENCIL_REF_SHIFT       0
 #       define RADEON_STENCIL_MASK_SHIFT      16
