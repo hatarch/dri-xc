@@ -453,6 +453,8 @@ static void r128UploadSubImage( r128ContextPtr rmesa,
 
       dst = (CARD32 *)((char *)buffer->address + R128_HOSTDATA_BLIT_OFFSET);
 
+      assert(image->Data);
+
       /* Copy the next chunck of the texture image into the blit buffer */
       {
          const GLubyte *src = (const GLubyte *) image->Data +

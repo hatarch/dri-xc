@@ -106,7 +106,7 @@ static void r128SetTexImages( r128ContextPtr rmesa,
       const struct gl_texture_image *texImage;
 
       texImage = tObj->Image[i];
-      if ( !texImage ) {
+      if ( !texImage || !texImage->Data ) {
          lastLevel = i - 1;
 	 break;
       }
