@@ -587,17 +587,16 @@ static void radeonChooseRenderState(GLcontext *ctx)
 static void radeonPipelineStart( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   GLuint new_gl_state = rmesa->NewGLState;
 
-   if (new_gl_state) {
-      if (new_gl_state & _NEW_TEXTURE) 
-	 radeonUpdateTextureState( ctx );
-
-      if (new_gl_state & _RADEON_NEW_VERTEX_STATE)
+   if (rmesa->NewGLState) {
+      if (rmesa->NewGLState & _RADEON_NEW_VERTEX_STATE)
 	 radeonChooseVertexState( ctx );
 
-      if (new_gl_state & _RADEON_NEW_RENDER_STATE)
+      if (rmesa->NewGLState & _RADEON_NEW_RENDER_STATE)
 	 radeonChooseRenderState( ctx );
+
+      if (rmesa->NewGLState & _NEW_TEXTURE) 
+	 radeonUpdateTextureState( ctx ); /* do last -- fallbacks */
 
       rmesa->NewGLState = 0;
    }
@@ -630,6 +629,15 @@ static void radeonRenderPrimitive( GLcontext *ctx, GLenum prim )
 
 static void radeonRenderStart( GLcontext *ctx )
 {
+   /* Check for projective texturing.  Make sure all texcoord
+    * pointers point to something.  (fix in mesa?)  
+    */
+   radeonCheckTexSizes( ctx );
+
+   /* If using old interp, may need to import data, etc.
+    */
+   if (ctx->Driver.RenderInterp == _swsetup_RenderInterp)
+      _swsetup_RenderStart( ctx );
 }
 
 static void radeonRenderFinish( GLcontext *ctx )
@@ -651,9 +659,6 @@ void radeonFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    GLuint oldfallback = rmesa->Fallback;
-
-/*     fprintf(stderr, "radeonFallback %x %s oldmask %x\n", */
-/*  	   bit, mode ? "on" : "off", oldfallback); */
 
    if (mode) {
       rmesa->Fallback |= bit;

@@ -289,23 +289,29 @@ void radeonPrintSetupFlags(char *msg, GLuint flags )
 }
 
 
-static void transition_to_proj_tex( GLcontext *ctx )
+void radeonCheckTexSizes( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
-   GLuint ind = rmesa->SetupIndex |= (RADEON_PTEX_BIT|RADEON_RGBA_BIT);
 
-   /* Radeon handles projective textures nicely; just have to change
-    * up to the new vertex format.
-    */
-   if (setup_tab[ind].vertex_format != rmesa->vertex_format) {
-      RADEON_STATECHANGE(rmesa, 0);
-      rmesa->vertex_format = setup_tab[ind].vertex_format;
-      rmesa->vertex_size = setup_tab[ind].vertex_size;
-      rmesa->vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
+   if (!setup_tab[rmesa->SetupIndex].check_tex_sizes(ctx)) {
+      GLuint ind = rmesa->SetupIndex |= (RADEON_PTEX_BIT|RADEON_RGBA_BIT);
+
+      /* Radeon handles projective textures nicely; just have to change
+       * up to the new vertex format.
+       */
+      if (setup_tab[ind].vertex_format != rmesa->vertex_format) {
+	 RADEON_STATECHANGE(rmesa, 0);
+	 rmesa->vertex_format = setup_tab[ind].vertex_format;
+	 rmesa->vertex_size = setup_tab[ind].vertex_size;
+	 rmesa->vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
+      }
+
+      if (!(ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED))) {
+	 ctx->Driver.RenderInterp = setup_tab[rmesa->SetupIndex].interp;
+	 ctx->Driver.RenderCopyPV = setup_tab[rmesa->SetupIndex].copy_pv;
+      }
    }
 }
-
-
 
 
 void radeonBuildVertices( GLcontext *ctx, GLuint start, GLuint count,
@@ -321,9 +327,6 @@ void radeonBuildVertices( GLcontext *ctx, GLuint start, GLuint count,
    if (!newinputs)
       return;
 
-   if (start == 0 && !setup_tab[rmesa->SetupIndex].check_tex_sizes(ctx))
-      transition_to_proj_tex( ctx );
-   
    /* No longer try to repair vertices.
     */
    setup_tab[rmesa->SetupIndex].emit( ctx, start, count, v, stride );   

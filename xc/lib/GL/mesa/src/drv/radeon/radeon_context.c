@@ -314,8 +314,8 @@ radeonCreateContext( Display *dpy, GLvisual *glVisual,
 
    ctx->Const.MinLineWidth = 1.0;
    ctx->Const.MinLineWidthAA = 1.0;
-   ctx->Const.MaxLineWidth = 3.0;
-   ctx->Const.MaxLineWidthAA = 3.0;
+   ctx->Const.MaxLineWidth = 1.0;
+   ctx->Const.MaxLineWidthAA = 1.0;
    ctx->Const.LineWidthGranularity = 1.0;
 
    if (getenv("LIBGL_PERFORMANCE_BOXES"))
@@ -397,6 +397,7 @@ radeonDestroyContext( __DRIcontextPrivate *driContextPriv )
       rmesa->glCtx->DriverCtx = NULL;
       _mesa_destroy_context(rmesa->glCtx);
 
+      radeonFreeVB( rmesa );
       FREE( rmesa );
    }
 

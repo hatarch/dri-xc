@@ -46,6 +46,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 			          _NEW_TEXTURE |		\
 			          _NEW_FOG)
 
+extern void radeonCheckTexSizes( GLcontext *ctx );
 extern void radeonChooseVertexState( GLcontext *ctx );
 
 extern void radeonBuildVertices( GLcontext *ctx, GLuint start, GLuint count,
