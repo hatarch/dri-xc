@@ -370,6 +370,7 @@ GLboolean
 fxDDIsTextureResident(GLcontext *ctx, struct gl_texture_object *tObj)
 {
     tfxTexInfo *ti = fxTMGetTexInfo(tObj);
+    /*printf("resident %d\n", (int) (ti && ti->isInTM));*/
     return (GLboolean) (ti && ti->isInTM);
 }
 
@@ -649,7 +650,8 @@ fxTexGetInfo(const GLcontext *ctx, int w, int h,
  */
 void
 fxTexGetFormat(GLenum glformat, GrTextureFormat_t *glideFormat,
-               GLint *glFormat, GLboolean allow32bpp)
+               GLint *glFormat, MesaIntTexFormat *mesaFormat,
+               GLint *texelSize, GLboolean allow32bpp)
 {
     switch (glformat) {
     case 1:
@@ -659,9 +661,13 @@ fxTexGetFormat(GLenum glformat, GrTextureFormat_t *glideFormat,
     case GL_LUMINANCE12:
     case GL_LUMINANCE16:
         if (glideFormat)
-            (*glideFormat) = GR_TEXFMT_INTENSITY_8;
+            *glideFormat = GR_TEXFMT_INTENSITY_8;
         if (glFormat)
-            (*glFormat) = GL_LUMINANCE;
+            *glFormat = GL_LUMINANCE;
+        if (mesaFormat)
+            *mesaFormat = MESA_L8;
+        if (texelSize)
+            *texelSize = 1;
         break;
     case 2:
     case GL_LUMINANCE_ALPHA:
@@ -672,9 +678,13 @@ fxTexGetFormat(GLenum glformat, GrTextureFormat_t *glideFormat,
     case GL_LUMINANCE12_ALPHA12:
     case GL_LUMINANCE16_ALPHA16:
         if (glideFormat)
-            (*glideFormat) = GR_TEXFMT_ALPHA_INTENSITY_88;
+            *glideFormat = GR_TEXFMT_ALPHA_INTENSITY_88;
         if (glFormat)
-            (*glFormat) = GL_LUMINANCE_ALPHA;
+            *glFormat = GL_LUMINANCE_ALPHA;
+        if (mesaFormat)
+            *mesaFormat = MESA_A8_L8;
+        if (texelSize)
+            *texelSize = 2;
         break;
     case GL_INTENSITY:
     case GL_INTENSITY4:
@@ -682,27 +692,39 @@ fxTexGetFormat(GLenum glformat, GrTextureFormat_t *glideFormat,
     case GL_INTENSITY12:
     case GL_INTENSITY16:
         if (glideFormat)
-            (*glideFormat) = GR_TEXFMT_ALPHA_8;
+            *glideFormat = GR_TEXFMT_ALPHA_8;
         if (glFormat)
-            (*glFormat) = GL_INTENSITY;
-        break;
+            *glFormat = GL_INTENSITY;
+        if (mesaFormat)
+            *mesaFormat = MESA_I8;
+        if (texelSize)
+            *texelSize = 1;
+       break;
     case GL_ALPHA:
     case GL_ALPHA4:
     case GL_ALPHA8:
     case GL_ALPHA12:
     case GL_ALPHA16:
         if (glideFormat)
-            (*glideFormat) = GR_TEXFMT_ALPHA_8;
+            *glideFormat = GR_TEXFMT_ALPHA_8;
         if (glFormat)
-            (*glFormat) = GL_ALPHA;
+            *glFormat = GL_ALPHA;
+        if (mesaFormat)
+            *mesaFormat = MESA_A8;
+        if (texelSize)
+            *texelSize = 1;
         break;
     case GL_R3_G3_B2:
     case GL_RGB4:
     case GL_RGB5:
         if (glideFormat)
-            (*glideFormat) = GR_TEXFMT_RGB_565;
+            *glideFormat = GR_TEXFMT_RGB_565;
         if (glFormat)
-            (*glFormat) = GL_RGB;
+            *glFormat = GL_RGB;
+        if (mesaFormat)
+            *mesaFormat = MESA_R5_G6_B5;
+        if (texelSize)
+            *texelSize = 2;
         break;
     case 3:
     case GL_RGB:
@@ -710,18 +732,37 @@ fxTexGetFormat(GLenum glformat, GrTextureFormat_t *glideFormat,
     case GL_RGB10:
     case GL_RGB12:
     case GL_RGB16:
-        if (glideFormat)
-            (*glideFormat) = allow32bpp ? GR_TEXFMT_ARGB_8888
-                                        : GR_TEXFMT_ARGB_4444;
-        if (glFormat)
-            (*glFormat) = GL_RGB;
+        if (allow32bpp) {
+            if (glideFormat)
+                *glideFormat = GR_TEXFMT_ARGB_8888;
+            if (glFormat)
+                *glFormat = GL_RGB;
+            if (mesaFormat)
+                *mesaFormat = MESA_A8_R8_G8_B8;
+            if (texelSize)
+                *texelSize = 4;
+        }
+        else {
+            if (glideFormat)
+                *glideFormat = GR_TEXFMT_ARGB_4444;
+            if (glFormat)
+                *glFormat = GL_RGB;
+            if (mesaFormat)
+                *mesaFormat = MESA_A4_R4_G4_B4;
+            if (texelSize)
+                *texelSize = 2;
+        }
         break;
     case GL_RGBA2:
     case GL_RGBA4:
         if (glideFormat)
-            (*glideFormat) = GR_TEXFMT_ARGB_4444;
+            *glideFormat = GR_TEXFMT_ARGB_4444;
         if (glFormat)
-            (*glFormat) = GL_RGBA;
+            *glFormat = GL_RGBA;
+        if (mesaFormat)
+            *mesaFormat = MESA_A4_R4_G4_B4;
+        if (texelSize)
+            *texelSize = 2;
         break;
     case 4:
     case GL_RGBA:
@@ -729,17 +770,36 @@ fxTexGetFormat(GLenum glformat, GrTextureFormat_t *glideFormat,
     case GL_RGB10_A2:
     case GL_RGBA12:
     case GL_RGBA16:
-        if (glideFormat)
-            (*glideFormat) = allow32bpp ? GR_TEXFMT_ARGB_8888
-                                        : GR_TEXFMT_ARGB_4444;
-        if (glFormat)
-            (*glFormat) = GL_RGBA;
+        if (allow32bpp) {
+            if (glideFormat)
+                *glideFormat = GR_TEXFMT_ARGB_8888;
+            if (glFormat)
+                *glFormat = GL_RGBA;
+            if (mesaFormat)
+                *mesaFormat = MESA_A8_R8_G8_B8;
+            if (texelSize)
+                *texelSize = 4;
+        }
+        else {
+            if (glideFormat)
+                *glideFormat = GR_TEXFMT_ARGB_4444;
+            if (glFormat)
+                *glFormat = GL_RGBA;
+            if (mesaFormat)
+                *mesaFormat = MESA_A4_R4_G4_B4;
+            if (texelSize)
+                *texelSize = 2;
+        }
         break;
     case GL_RGB5_A1:
         if (glideFormat)
-            (*glideFormat) = GR_TEXFMT_ARGB_1555;
+            *glideFormat = GR_TEXFMT_ARGB_1555;
         if (glFormat)
-            (*glFormat) = GL_RGBA;
+            *glFormat = GL_RGBA;
+        if (mesaFormat)
+            *mesaFormat = MESA_A1_R5_G5_B5;
+        if (texelSize)
+           *texelSize = 2;
         break;
     case GL_COLOR_INDEX:
     case GL_COLOR_INDEX1_EXT:
@@ -749,27 +809,18 @@ fxTexGetFormat(GLenum glformat, GrTextureFormat_t *glideFormat,
     case GL_COLOR_INDEX12_EXT:
     case GL_COLOR_INDEX16_EXT:
         if (glideFormat)
-            (*glideFormat) = GR_TEXFMT_P_8;
+            *glideFormat = GR_TEXFMT_P_8;
         if (glFormat)
-            (*glFormat) = GL_RGBA;  /* XXX why is this RGBA? */
+            *glFormat = GL_RGBA;  /* XXX why is this RGBA? */
+        if (mesaFormat)
+            *mesaFormat = MESA_C8;
+        if (texelSize)
+            *texelSize = 1;
         break;
     default:
         gl_problem(NULL, "bad texture format in fxTexGetFormat()\n");
         break;
     }
-}
-
-static GLboolean
-fxIsTexSupported(GLenum target, GLint internalFormat,
-                 const struct gl_texture_image *image)
-{
-    if (target != GL_TEXTURE_2D)
-        return GL_FALSE;
-
-    if (image->Border > 0)
-        return GL_FALSE;
-
-    return GL_TRUE;
 }
 
 
@@ -787,167 +838,79 @@ fxDDTexImage2D(GLcontext * ctx, GLenum target, GLint level,
 {
     fxMesaContext fxMesa = FX_CONTEXT(ctx);
     const GLboolean allow32bpt = fxMesa->haveHwStencil;
+    GrTextureFormat_t gldformat;
+    tfxTexInfo *ti;
+    tfxMipMapLevel *mml;
+    GLint dstWidth, dstHeight, wScale, hScale, texelSize, dstStride;
+    MesaIntTexFormat intFormat;
 
-    if (target != GL_TEXTURE_2D)
+    if (target == GL_PROXY_TEXTURE_2D) {
+        /* XXX not possible for now */
+
+    }
+
+    if (target != GL_TEXTURE_2D || texImage->Border > 0)
         return GL_FALSE;
 
     if (!texObj->DriverData)
         texObj->DriverData = fxAllocTexObjData(fxMesa);
 
-    if (fxIsTexSupported(target, texImage->IntFormat, texImage)) {
-        GrTextureFormat_t gldformat;
-        tfxTexInfo *ti = fxTMGetTexInfo(texObj);
-        tfxMipMapLevel *mml = &ti->mipmapLevel[level];
-        GLint dstWidth, dstHeight, wScale, hScale, texelSize, dstStride;
-        MesaIntTexFormat intFormat;
+    ti = fxTMGetTexInfo(texObj);
+    mml = &ti->mipmapLevel[level];
 
-        fxTexGetFormat(texImage->IntFormat, &gldformat, NULL, allow32bpt);
+    /* Determine the apporpriate GL internal texel format, Mesa internal
+     * texel format, and texelSize (bytes) given the user's internal
+     * texture format hint.
+     */
+    fxTexGetFormat(texImage->IntFormat, &gldformat, NULL, &intFormat,
+                   &texelSize, allow32bpt);
 
-        fxTexGetInfo(ctx, texImage->Width, texImage->Height, NULL, NULL, NULL,
-                     NULL, NULL, NULL, &wScale, &hScale);
+    /* Determine width and height scale factors for texture.
+     * Remember, Glide is limited to 8:1 aspect ratios.
+     */
+    fxTexGetInfo(ctx, texImage->Width, texImage->Height, NULL, NULL, NULL,
+                 NULL, NULL, NULL, &wScale, &hScale);
+    dstWidth = texImage->Width * wScale;
+    dstHeight = texImage->Height * hScale;
 
-        dstWidth = texImage->Width * wScale;
-        dstHeight = texImage->Height * hScale;
+    /* housekeeping */
+    _mesa_set_teximage_component_sizes(intFormat, texImage);
 
-        switch (texImage->IntFormat) {
-        case GL_INTENSITY:
-        case GL_INTENSITY4:
-        case GL_INTENSITY8:
-        case GL_INTENSITY12:
-        case GL_INTENSITY16:
-            texelSize = 1;
-            intFormat = MESA_I8;
-            break;
-        case 1:
-        case GL_LUMINANCE:
-        case GL_LUMINANCE4:
-        case GL_LUMINANCE8:
-        case GL_LUMINANCE12:
-        case GL_LUMINANCE16:
-            texelSize = 1;
-            intFormat = MESA_L8;
-            break;
-        case GL_ALPHA:
-        case GL_ALPHA4:
-        case GL_ALPHA8:
-        case GL_ALPHA12:
-        case GL_ALPHA16:
-            texelSize = 1;
-            intFormat = MESA_A8;
-            break;
-        case GL_COLOR_INDEX:
-        case GL_COLOR_INDEX1_EXT:
-        case GL_COLOR_INDEX2_EXT:
-        case GL_COLOR_INDEX4_EXT:
-        case GL_COLOR_INDEX8_EXT:
-        case GL_COLOR_INDEX12_EXT:
-        case GL_COLOR_INDEX16_EXT:
-            texelSize = 1;
-            intFormat = MESA_C8;
-            break;
-        case 2:
-        case GL_LUMINANCE_ALPHA:
-        case GL_LUMINANCE4_ALPHA4:
-        case GL_LUMINANCE6_ALPHA2:
-        case GL_LUMINANCE8_ALPHA8:
-        case GL_LUMINANCE12_ALPHA4:
-        case GL_LUMINANCE12_ALPHA12:
-        case GL_LUMINANCE16_ALPHA16:
-            texelSize = 2;
-            intFormat = MESA_A8_L8;
-            break;
-        case 3:
-        case GL_RGB:
-        case GL_R3_G3_B2:
-        case GL_RGB4:
-        case GL_RGB5:
-            texelSize = 2;
-            intFormat = MESA_R5_G6_B5;
-            break;
-        case GL_RGB8:
-        case GL_RGB10:
-        case GL_RGB12:
-        case GL_RGB16:
-            if (allow32bpt) {
-                texelSize = 4;
-                intFormat = MESA_A8_R8_G8_B8;
-            }
-            else {
-                texelSize = 2;
-                intFormat = MESA_A4_R4_G4_B4;
-            }
-            break;
-        case 4:
-        case GL_RGBA:
-        case GL_RGBA2:
-        case GL_RGBA4:
-            texelSize = 2;
-            intFormat = MESA_A4_R4_G4_B4;
-            break;
-        case GL_RGBA8:
-        case GL_RGB10_A2:
-        case GL_RGBA12:
-        case GL_RGBA16:
-            if (allow32bpt) {
-                texelSize = 4;
-                intFormat = MESA_A8_R8_G8_B8;
-            }
-            else {
-                texelSize = 2;
-                intFormat = MESA_A4_R4_G4_B4;
-            }
-            break;
-        case GL_RGB5_A1:
-            texelSize = 2;
-            intFormat = MESA_A1_R5_G5_B5;
-            break;
-        default:
-            gl_problem(NULL, "tdfx driver: texbuildimagemap() bad format");
+    /* allocate new storage for texture image, if needed */
+    if (!mml->data || mml->glideFormat != gldformat ||
+        mml->width != dstWidth || mml->height != dstHeight) {
+        if (mml->data)
+            FREE(mml->data);
+        mml->data = MALLOC(dstWidth * dstHeight * texelSize);
+        if (!mml->data)
             return GL_FALSE;
-        }
-
-        _mesa_set_teximage_component_sizes(intFormat, texImage);
-
-        /*printf("teximage:\n"); */
-        /* allocate new storage for texture image, if needed */
-        if (!mml->data || mml->glideFormat != gldformat ||
-            mml->width != dstWidth || mml->height != dstHeight) {
-            if (mml->data)
-                FREE(mml->data);
-            mml->data = MALLOC(dstWidth * dstHeight * texelSize);
-            if (!mml->data)
-                return GL_FALSE;
-            mml->texelSize = texelSize;
-            mml->glideFormat = gldformat;
-            mml->width = dstWidth;
-            mml->height = dstHeight;
-            fxTexInvalidate(ctx, texObj);
-        }
-
-        dstStride = dstWidth * texelSize;
-
-        /* store the texture image */
-        if (!_mesa_convert_teximage(intFormat, dstWidth, dstHeight, mml->data,
-                                    dstStride,
-                                    texImage->Width, texImage->Height,
-                                    format, type, pixels, packing)) {
-            return GL_FALSE;
-        }
-
-        if (ti->validated && ti->isInTM) {
-            fxTMReloadMipMapLevel(ctx, texObj, level);
-        }
-        else {
-            fxTexInvalidate(ctx, texObj);
-        }
-
-        *retainInternalCopy = GL_FALSE;
-        return GL_TRUE;
+        mml->texelSize = texelSize;
+        mml->glideFormat = gldformat;
+        mml->width = dstWidth;
+        mml->height = dstHeight;
+        fxTexInvalidate(ctx, texObj);
     }
-    else {
-        gl_problem(NULL, "fx Driver: unsupported texture in fxDDTexImg()\n");
+
+    dstStride = dstWidth * texelSize;
+
+    /* store the texture image */
+    if (!_mesa_convert_teximage(intFormat, dstWidth, dstHeight, mml->data,
+                                dstStride,
+                                texImage->Width, texImage->Height,
+                                format, type, pixels, packing)) {
+       printf("convert failed\n");
         return GL_FALSE;
     }
+
+    if (ti->validated && ti->isInTM) {
+        fxTMReloadMipMapLevel(ctx, texObj, level);
+    }
+    else {
+        fxTexInvalidate(ctx, texObj);
+    }
+
+    *retainInternalCopy = GL_FALSE;
+    return GL_TRUE;
 }
 
 
@@ -1082,6 +1045,10 @@ PrintTexture(int w, int h, int c, const GLubyte * data)
 }
 
 
+/*
+ * Return a texture image to Mesa.  This is either to satisfy
+ * a glGetTexImage() call or to prepare for software texturing.
+ */
 GLvoid *
 fxDDGetTexImage(GLcontext * ctx, GLenum target, GLint level,
                 const struct gl_texture_object *texObj,

@@ -2,9 +2,13 @@
 #define FXDDTEX_H
 
 
+#include "texutil.h"
+
+
 extern void fxPrintTextureData(tfxTexInfo * ti);
 
-extern void fxTexGetFormat(GLenum, GrTextureFormat_t *, GLint *, GLboolean);
+extern void fxTexGetFormat(GLenum, GrTextureFormat_t *, GLint *,
+                           MesaIntTexFormat *, GLint *, GLboolean);
 
 extern void fxTexGetInfo(const GLcontext *, int, int, GrLOD_t *,
                          GrAspectRatio_t *,

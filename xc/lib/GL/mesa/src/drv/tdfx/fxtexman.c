@@ -158,24 +158,25 @@ fxTMDeleteRangeNode(fxMesaContext fxMesa, MemRange *range)
 static struct gl_texture_object *
 fxTMFindOldestObject(fxMesaContext fxMesa, int tmu)
 {
-    GLuint age, old, lasttime, bindnumber;
-    tfxTexInfo *info;
-    struct gl_texture_object *obj, *tmp;
+    const GLuint bindnumber = fxMesa->texBindNumber;
+    struct gl_texture_object *oldestObj, *obj, *lowestPriorityObj;
+    GLfloat lowestPriority;
+    GLuint oldestAge;
 
-    tmp = fxMesa->glCtx->Shared->TexObjectList;
-    if (!tmp)
-        return 0;
+    oldestObj = NULL;
+    oldestAge = 0;
 
-    obj = NULL;
-    old = 0;
+    lowestPriority = 1.0F;
+    lowestPriorityObj = NULL;
 
-    bindnumber = fxMesa->texBindNumber;
-    while (tmp) {
-        info = fxTMGetTexInfo(tmp);
+    for (obj = fxMesa->glCtx->Shared->TexObjectList; obj; obj = obj->Next) {
+        tfxTexInfo *info = fxTMGetTexInfo(obj);
 
         if (info && info->isInTM &&
             ((info->whichTMU == tmu) || (info->whichTMU == FX_TMU_BOTH) ||
              (info->whichTMU == FX_TMU_SPLIT))) {
+            GLuint age, lasttime;
+
             lasttime = info->lastTimeUsed;
 
             if (lasttime > bindnumber)
@@ -183,14 +184,32 @@ fxTMFindOldestObject(fxMesaContext fxMesa, int tmu)
             else
                 age = bindnumber - lasttime;
 
-            if (age >= old) {
-                old = age;
-                obj = tmp;
+            if (age >= oldestAge) {
+                oldestAge = age;
+                oldestObj = obj;
+            }
+
+            /* examine priority */
+            if (obj->Priority < lowestPriority) {
+                lowestPriority = obj->Priority;
+                lowestPriorityObj = obj;
             }
         }
-        tmp = tmp->Next;
     }
-    return obj;
+
+    if (lowestPriority < 1.0) {
+        ASSERT(lowestPriorityObj);
+        /*
+        printf("discard %d pri=%f\n", lowestPriorityObj->Name, lowestPriority);
+        */
+        return lowestPriorityObj;
+    }
+    else {
+        /*
+        printf("discard %d age=%d\n", oldestObj->Name, oldestAge);
+        */
+        return oldestObj;
+    }
 }
 
 

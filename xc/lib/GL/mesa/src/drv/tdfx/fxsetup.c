@@ -91,7 +91,8 @@ fxTexValidate(GLcontext * ctx, struct gl_texture_object *tObj)
         FX_smallLodLog2(ti->info) = FX_largeLodLog2(ti->info);
 
     fxTexGetFormat(tObj->Image[minl]->IntFormat, &(ti->info.format),
-                   &(ti->baseLevelInternalFormat), fxMesa->haveHwStencil);
+                   &(ti->baseLevelInternalFormat), NULL, NULL,
+                   fxMesa->haveHwStencil);
 
     switch (tObj->WrapS) {
     case GL_CLAMP_TO_EDGE:
