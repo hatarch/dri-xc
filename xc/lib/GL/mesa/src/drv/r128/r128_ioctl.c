@@ -118,19 +118,12 @@ void r128FlushVerticesLocked( r128ContextPtr rmesa )
    if ( rmesa->dirty & ~R128_UPLOAD_CLIPRECTS )
       r128EmitHwStateLocked( rmesa );
 
-   if ( !nbox )
-      count = 0;
-
    if ( nbox >= R128_NR_SAREA_CLIPRECTS )
       rmesa->dirty |= R128_UPLOAD_CLIPRECTS;
 
-   if ( !count || !(rmesa->dirty & R128_UPLOAD_CLIPRECTS) )
+   if ( nbox == 0 || !(rmesa->dirty & R128_UPLOAD_CLIPRECTS) )
    {
-      if ( nbox < 3 ) {
-	 rmesa->sarea->nbox = 0;
-      } else {
-	 rmesa->sarea->nbox = nbox;
-      }
+      rmesa->sarea->nbox = nbox;
 
       vertex.prim = prim;
       vertex.idx = buffer->idx;
@@ -268,7 +261,6 @@ void r128CopyBuffer( const __DRIdrawablePrivate *dPriv )
 
    LOCK_HARDWARE( rmesa );
 
-   nbox = rmesa->numClipRects;	/* must be in locked region */
 
    /* Throttle the frame rate -- only allow one pending swap buffers
     * request at a time.
@@ -283,7 +275,7 @@ void r128CopyBuffer( const __DRIdrawablePrivate *dPriv )
    driWaitForVBlank( &rmesa->vbl_seq, rmesa->vblank_flags, &missed_target );
    LOCK_HARDWARE( rmesa );
 
-   nbox = dPriv->numClipRects;
+   nbox = rmesa->numClipRects;	/* must be in locked region */
 
    for ( i = 0 ; i < nbox ; ) {
       GLint nr = MIN2( i + R128_NR_SAREA_CLIPRECTS , nbox );
@@ -292,7 +284,7 @@ void r128CopyBuffer( const __DRIdrawablePrivate *dPriv )
       GLint n = 0;
 
       for ( ; i < nr ; i++ ) {
-	 *b++ = *(XF86DRIClipRectRec *)&box[i];
+	 *b++ = box[i];
 	 n++;
       }
       rmesa->sarea->nbox = n;
