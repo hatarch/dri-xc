@@ -5,7 +5,7 @@ XCOMM $XFree86: xc/programs/Xserver/GL/mesa/src/Imakefile,v 1.18 2001/04/26 16:5
 
 #define IHaveSubdirs
 
-      SUBDIRS = X
+      SUBDIRS = math array_cache swrast swrast_setup tnl X
 
 #define NeedAllMesaSrc
 #define NeedToLinkMesaSrc
@@ -24,7 +24,14 @@ XCOMM $XFree86: xc/programs/Xserver/GL/mesa/src/Imakefile,v 1.18 2001/04/26 16:5
          OBJS = $(COREMESAOBJS) $(MOBJS)
 
      INCLUDES = -I$(INCLUDESRC) -I$(XINCLUDESRC) -I$(EXTINCSRC) \
-		-I$(MESASRCDIR)/src -I$(SERVERSRC)/include
+		-I$(MESASRCDIR)/include \
+		-I$(MESASRCDIR)/src \
+		-I$(MESASRCDIR)/src/array_cache \
+		-I$(MESASRCDIR)/src/math \
+		-I$(MESASRCDIR)/src/swrast \
+		-I$(MESASRCDIR)/src/swrast_setup \
+		-I$(MESASRCDIR)/src/tnl \
+		-I$(SERVERSRC)/include
 
       DEFINES = $(GLX_DEFINES)
 
