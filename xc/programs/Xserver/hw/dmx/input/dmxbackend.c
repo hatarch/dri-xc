@@ -205,6 +205,7 @@ void dmxBackendInitialize(pointer private)
             priv->window             = dmxScreen->window;
             priv->width              = dmxScreen->width;
             priv->height             = dmxScreen->height;
+            priv->isBackend          = 1;
             break;
         }
     }
