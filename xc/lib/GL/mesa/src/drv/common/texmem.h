@@ -193,6 +193,11 @@ struct dri_tex_heap {
 	 */
 
 	destroy_texture_object_t * destroy_texture_object;
+
+
+	/**
+	 */
+	unsigned * texture_swaps;
 };
 
 
@@ -239,5 +244,26 @@ driTexHeap * driCreateTextureHeap( unsigned heap_id, void * context,
     driTextureObject * swapped_objects, unsigned texture_object_size,
     destroy_texture_object_t * destroy_tex_obj );
 void driDestroyTextureHeap( driTexHeap * heap );
+
+unsigned
+driCalculateMaxTextureLevels( driTexHeap * const * heaps,
+			      unsigned nr_heaps,
+			      unsigned texture_units,
+			      unsigned max_bytes_per_texel, 
+			      unsigned supported_max_size,
+			      unsigned supported_mipmaps_at_once,
+			      int all_textures_one_heap );
+
+void
+driSetTextureSwapCounterLocation( driTexHeap * heap, unsigned * counter );
+
+#define DRI_TEXMGR_DO_TEXTURE_1D    0x0001
+#define DRI_TEXMGR_DO_TEXTURE_2D    0x0002
+#define DRI_TEXMGR_DO_TEXTURE_3D    0x0004
+#define DRI_TEXMGR_DO_TEXTURE_CUBE  0x0008
+#define DRI_TEXMGR_DO_TEXTURE_RECT  0x0010
+
+void driInitTextureObjects( GLcontext *ctx, driTextureObject * swapped,
+			    GLuint targets );
 
 #endif /* DRI_TEXMEM_H */

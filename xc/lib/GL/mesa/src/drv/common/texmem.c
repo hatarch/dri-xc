@@ -52,6 +52,8 @@
 
 
 
+static unsigned dummy_swap_counter;
+
 
 /**
  * Calculate \f$\log_2\f$ of a value.  This is a particularly poor
@@ -212,6 +214,7 @@ void driSwapOutTextureObject( driTextureObject * t )
 	mmFreeMem( t->memBlock );
 	t->memBlock = NULL;
 
+	t->heap->texture_swaps[0]++;
 	move_to_tail( t->heap->swapped_objects, t );
 	t->heap = NULL;
     }
@@ -254,6 +257,8 @@ void driDestroyTextureObject( driTextureObject * t )
 	{
 	    heap = t->heap;
 	    assert( heap != NULL );
+
+	    heap->texture_swaps[0]++;
 
 	    mmFreeMem( t->memBlock );
 	    t->memBlock = NULL;
@@ -497,6 +502,19 @@ driAllocateTexture( driTexHeap * const * heap_array, unsigned nr_heaps,
 
 
 /**
+ * Set the location where the texture-swap counter is stored.
+ */
+
+void
+driSetTextureSwapCounterLocation( driTexHeap * heap, unsigned * counter )
+{
+    heap->texture_swaps = (counter == NULL) ? & dummy_swap_counter : counter;
+}
+
+
+
+
+/**
  * Create a new heap for texture data.
  * 
  * \param heap_id             Device-dependent heap identifier.  This value
@@ -570,6 +588,7 @@ driCreateTextureHeap( unsigned heap_id, void * context, unsigned size,
 
 	    heap->local_age = 0;
 	    make_empty_list( & heap->texture_objects );
+	    driSetTextureSwapCounterLocation( heap, NULL );
 	}
 	else
 	{
@@ -610,4 +629,197 @@ driDestroyTextureHeap( driTexHeap * heap )
 	mmDestroy( heap->memory_heap );
 	FREE( heap );
     }
+}
+
+
+
+
+/**
+ * Determine how many texels (including all mipmap levels) would be required
+ * for a texture map of size \f$2^^\c base_size_log2\f$ would require.
+ *
+ * \param base_size_log2 \f$log_2\f$ of the size of a side of the texture
+ * \returns Number of texels
+ */
+
+static unsigned
+texels_this_map_size( int base_size_log2 )
+{
+    unsigned  texels;
+
+
+    texels = 0;
+    if ( base_size_log2 >= 0 )
+    {
+	texels = (1U << (2 * base_size_log2));
+
+	/* See http://www.mail-archive.com/dri-devel@lists.sourceforge.net/msg03636.html
+	 * for the complete explaination of why this formulation is used.
+	 * Basically, the smaller mipmap levels sum to 0.333 the size of the
+	 * level 0 map.  The total size is therefore the size of the map
+	 * multipled by 1.333.  The +2 is there to round up.
+	 */
+
+	texels = (texels * 4 + 2) / 3;
+    }
+
+    return texels;
+}
+
+
+
+
+/**
+ * Given the amount of texture memory, the number of texture units, and the
+ * maximum size of a texel, calculate the maximum texture size the driver can
+ * adverteise.
+ * 
+ * \param heaps Texture heaps for this card
+ * \param nr_heap Number of texture heaps
+ * \param texture_units Number of available hardware texture units
+ * \param max_bytes_per_texel Maximum size of a single texel, in bytes
+ * \param max_size \f$\log_2\f$ of the maximum texture size (i.e.,
+ *     1024x1024 textures, this would be 10)
+ * \param mipmaps_at_once Total number of mipmaps that can be used
+ *     at one time.  For most hardware this will be \f$\c max_size + 1\f$.
+ *     For hardware that does not support mipmapping, this will be 1.
+ * \param all_textures_one_heap True if the hardware requires that all
+ *     textures be in a single texture heap for multitexturing.
+ */
+
+unsigned
+driCalculateMaxTextureLevels( driTexHeap * const * heaps,
+			      unsigned nr_heaps,
+			      unsigned texture_units,
+			      unsigned max_bytes_per_texel, 
+			      unsigned max_size,
+			      unsigned mipmaps_at_once,
+			      int all_textures_one_heap )
+{
+    unsigned   total;
+    unsigned   max_textures[8][32];
+    unsigned   heap;
+    unsigned   log2_size;
+
+
+    /* Calculate the maximum number of texture levels in two passes.  The
+     * first pass determines how many textures of each power-of-two size
+     * (including all mipmap levels for that size) can fit in each texture
+     * heap.  The second pass finds the largest texture size that allows
+     * a texture of that size to be bound to every texture unit.
+     */
+
+
+    /* Determine how many textures of each size can be stored in each
+     * texture heap.
+     */
+
+    for ( heap = 0 ; heap < nr_heaps ; heap++ )
+    {
+	if ( 0 ) {
+	    fprintf( stderr, "[%s:%d] heap[%u] = %u bytes\n",
+		     __FILE__, __LINE__,
+		     heap, heaps[ heap ]->size );
+	}
+
+	for ( log2_size = max_size ; log2_size > 0 ; log2_size-- )
+	{
+	    total = texels_this_map_size( log2_size )
+		- texels_this_map_size( log2_size - mipmaps_at_once );
+	    total *= max_bytes_per_texel;
+	    max_textures[ heap ][ log2_size ] = heaps[ heap ]->size / total;
+	}
+    }
+
+    
+    /* Determine the largest texture size such that a texture of that size
+     * can be bound to each texture unit at the same time.  Some hardware
+     * may require that all textures be in the same texture heap for
+     * multitexturing.
+     */
+
+    for ( log2_size = max_size ; log2_size > 0 ; log2_size-- )
+    {
+	total = 0;
+	for ( heap = 0 ; heap < nr_heaps ; heap++ )
+	{
+	    total += max_textures[ heap ][ log2_size ];
+	    if ( (max_textures[ heap ][ log2_size ] >= texture_units)
+		 || (!all_textures_one_heap && (total >= texture_units)) )
+	    {
+		/* The number of mipmap levels is the log-base-2 of the
+		 * maximum texture size plus 1.  If the maximum texture size
+		 * is 1x1, the log-base-2 is 0 and 1 mipmap level (the base
+		 * level) is available.
+		 */
+
+		return log2_size + 1;
+	    }
+	}
+    }
+
+
+    /* This should NEVER happen.  It should always be possible to have at
+     * *least* a 1x1 texture in memory!
+     */
+
+    assert( log2_size != 0 );
+    return 0;
+}
+
+
+
+
+/**
+ * Perform initial binding of default textures objects on a per unit, per
+ * texture target basis.
+ *
+ * \param ctx Current OpenGL context
+ * \param swapped List of swapped-out textures
+ * \param targets Bit-mask of value texture targets
+ */
+
+void driInitTextureObjects( GLcontext *ctx, driTextureObject * swapped,
+			    GLuint targets )
+{
+   struct gl_texture_object *texObj;
+   GLuint tmp = ctx->Texture.CurrentUnit;
+   unsigned   i;
+
+
+   for ( i = 0 ; i < ctx->Const.MaxTextureUnits ; i++ ) {
+      ctx->Texture.CurrentUnit = i;
+
+      if ( (targets & DRI_TEXMGR_DO_TEXTURE_1D) != 0 ) {
+	 texObj = ctx->Texture.Unit[i].Current1D;
+	 ctx->Driver.BindTexture( ctx, GL_TEXTURE_1D, texObj );
+	 move_to_tail( swapped, (driTextureObject *) texObj->DriverData );
+      }
+
+      if ( (targets & DRI_TEXMGR_DO_TEXTURE_2D) != 0 ) {
+	 texObj = ctx->Texture.Unit[i].Current2D;
+	 ctx->Driver.BindTexture( ctx, GL_TEXTURE_2D, texObj );
+	 move_to_tail( swapped, (driTextureObject *) texObj->DriverData );
+      }
+
+      if ( (targets & DRI_TEXMGR_DO_TEXTURE_3D) != 0 ) {
+	 texObj = ctx->Texture.Unit[i].Current3D;
+	 ctx->Driver.BindTexture( ctx, GL_TEXTURE_3D, texObj );
+	 move_to_tail( swapped, (driTextureObject *) texObj->DriverData );
+      }
+
+      if ( (targets & DRI_TEXMGR_DO_TEXTURE_CUBE) != 0 ) {
+	 texObj = ctx->Texture.Unit[i].CurrentCubeMap;
+	 ctx->Driver.BindTexture( ctx, GL_TEXTURE_CUBE_MAP_ARB, texObj );
+	 move_to_tail( swapped, (driTextureObject *) texObj->DriverData );
+      }
+
+      if ( (targets & DRI_TEXMGR_DO_TEXTURE_RECT) != 0 ) {
+	 texObj = ctx->Texture.Unit[i].CurrentRect;
+	 ctx->Driver.BindTexture( ctx, GL_TEXTURE_RECTANGLE_NV, texObj );
+	 move_to_tail( swapped, (driTextureObject *) texObj->DriverData );
+      }
+   }
+
+   ctx->Texture.CurrentUnit = tmp;
 }
