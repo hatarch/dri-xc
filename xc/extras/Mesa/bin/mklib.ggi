@@ -7,6 +7,9 @@
 # $Id$
 
 # $Log$
+# Revision 1.1  2000/11/30 17:31:30  dawes
+# Initial revision
+#
 # Revision 1.4  1999/11/30 13:02:16  brianp
 # restored MAJOR version number in soname
 #

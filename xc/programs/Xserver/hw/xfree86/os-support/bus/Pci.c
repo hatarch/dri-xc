@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bus/Pci.c,v 1.37 2000/10/28 13:35:06 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bus/Pci.c,v 1.40 2000/11/18 19:37:22 tsi Exp $ */
 /*
  * Pci.c - New server PCI access functions
  *
@@ -1070,16 +1070,19 @@ readPciBIOS(unsigned long Offset, PCITAG Tag, int basereg,
 	romaddr = PCIGETROM(newbase);
 	if (romaddr != 0 && romaddr == newbase) {
 #if 1
+	  if ((basereg >= 0) && (basereg <= 5)) {
 	    savebase = pciReadLong(Tag, PCI_MAP_REG_START + (basereg << 2));
 	    if (PCIGETROM(savebase) == romaddr)
 		pciWriteLong(Tag, PCI_MAP_REG_START + (basereg << 2), 0);
-	    else
-		savebase = 0;
+	  }
 #endif
 	    pciWriteLong(Tag, PCI_MAP_ROM_REG, romaddr);
 	} else
 	    romaddr = 0;
     }
+#ifdef DEBUG
+    ErrorF("ValidBIOSBase: %x\n",newbase);
+#endif
     if (romaddr == 0) {
 	xf86Msg(X_WARNING, "xf86ReadPciBIOS: cannot locate a BIOS address\n");
 	return -1;

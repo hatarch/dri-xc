@@ -21,7 +21,7 @@
  *
  * Author:  Alan Hourihane, alanh@fairlite.demon.co.uk
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/trident_dac.c,v 1.28 2000/11/03 18:46:14 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/trident_dac.c,v 1.32 2000/11/27 23:07:27 alanh Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -314,6 +314,7 @@ TridentInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	case CYBERBLADEI7D:
 	case CYBERBLADEI1:
 	case CYBERBLADEI1D:
+	case CYBERBLADEE4:
 	case BLADE3D:
 	    OUTB(vgaIOBase + 4, RAMDACTiming);
 	    pReg->tridentRegs3x4[RAMDACTiming] |= 0x0F;
@@ -321,7 +322,6 @@ TridentInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	    /* Fall Through */
 	case CYBER9520:
 	case CYBER9525DVD:
-	case CYBER9540:
 	case CYBER9397DVD:
 	case CYBER9397:
 	case CYBER9388:
@@ -386,6 +386,10 @@ TridentInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
     	    offset = (pScrn->displayWidth * 3) >> 3;
     	    pReg->tridentRegs3x4[PixelBusReg] = 0x29;
 	    pReg->tridentRegsDAC[0x00] = 0xD0;
+	    if (pTrident->Chipset == CYBERBLADEE4) {
+    		OUTB(vgaIOBase+ 4, New32);
+		pReg->tridentRegs3x4[New32] = INB(vgaIOBase + 5) & 0x7F;
+	    }
 	    break;
 	case 32:
 	    pReg->tridentRegs3CE[MiscExtFunc] |= 0x02;
@@ -394,6 +398,12 @@ TridentInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
     	    offset = pScrn->displayWidth >> 1;
     	    pReg->tridentRegs3x4[PixelBusReg] = 0x09;
 	    pReg->tridentRegsDAC[0x00] = 0xD0;
+	    if (pTrident->Chipset == CYBERBLADEE4) {
+    		OUTB(vgaIOBase+ 4, New32);
+		pReg->tridentRegs3x4[New32] = INB(vgaIOBase + 5) | 0x80;
+		/* With new mode 32bpp we set the packed flag */
+    	    	pReg->tridentRegs3x4[PixelBusReg] |= 0x20;
+	    }
 	    break;
     }
     pReg->tridentRegs3x4[Offset] = offset & 0xFF;
@@ -414,15 +424,19 @@ TridentInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
     pReg->tridentRegs3C4[NewMode1] = 0xC0;
     pReg->tridentRegs3C4[Protection] = 0x92;
 
-    if (pTrident->Linear)
-    	pReg->tridentRegs3x4[LinearAddReg] = ((pTrident->FbAddress >> 24) << 6)|
-					 ((pTrident->FbAddress >> 20) & 0x0F)|
-					 0x20;
-    else {
+    pReg->tridentRegs3x4[LinearAddReg] = 0;
+    if (pTrident->Linear) {
+	/* This is used for VLB, when we support it again in 4.0 */
+	if (pTrident->Chipset < PROVIDIA9685)
+    	    pReg->tridentRegs3x4[LinearAddReg] |=
+					((pTrident->FbAddress >> 24) << 6)|
+					((pTrident->FbAddress >> 20) & 0x0F);
+	/* Turn on linear mapping */
+    	pReg->tridentRegs3x4[LinearAddReg] |= 0x20; 
+    } else {
 	pReg->tridentRegs3CE[MiscExtFunc] |= 0x04;
-    	pReg->tridentRegs3x4[LinearAddReg] = 0;
     }
-
+    
     pReg->tridentRegs3x4[CRTCModuleTest] = 
 				(mode->Flags & V_INTERLACE ? 0x84 : 0x80);
     OUTB(vgaIOBase+ 4, InterfaceSel);
@@ -462,6 +476,7 @@ TridentInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
     	pReg->tridentRegs3x4[PCIReg] = INB(vgaIOBase + 5) & 0xF9; 
     else
     	pReg->tridentRegs3x4[PCIReg] = INB(vgaIOBase + 5) & 0xF8; 
+
     /* Enable PCI Bursting on capable chips */
     if (pTrident->Chipset >= TGUI9660) {
 	if(pTrident->UsePCIBurst) {
@@ -523,7 +538,8 @@ TridentRestore(ScrnInfoPtr pScrn, TRIDENTRegPtr tridentReg)
     OUTW_3CE(MiscExtFunc);
     OUTW_3x4(Offset);
     if (pTrident->Chipset >= PROVIDIA9685) OUTW_3x4(Enhancement0);
-    if (pTrident->Chipset >= BLADE3D) OUTW_3x4(RAMDACTiming);
+    if (pTrident->Chipset >= BLADE3D)      OUTW_3x4(RAMDACTiming);
+    if (pTrident->Chipset == CYBERBLADEE4) OUTW_3x4(New32);
     if (pTrident->IsCyber) {
 	CARD8 tmp;
 
@@ -622,7 +638,8 @@ TridentSave(ScrnInfoPtr pScrn, TRIDENTRegPtr tridentReg)
     INB_3x4(PCIReg);
     INB_3x4(PCIRetry);
     if (pTrident->Chipset >= PROVIDIA9685) INB_3x4(Enhancement0);
-    if (pTrident->Chipset >= BLADE3D) INB_3x4(RAMDACTiming);
+    if (pTrident->Chipset >= BLADE3D)      INB_3x4(RAMDACTiming);
+    if (pTrident->Chipset == CYBERBLADEE4) INB_3x4(New32);
     if (pTrident->IsCyber) {
 	CARD8 tmp;
 	INB_3CE(VertStretch);
@@ -716,7 +733,6 @@ TridentSetCursorPosition(ScrnInfoPtr pScrn, int x, int y)
     TRIDENTPtr pTrident = TRIDENTPTR(pScrn);
     vgaHWGetIOBase(VGAHWPTR(pScrn));
     vgaIOBase = VGAHWPTR(pScrn)->IOBase;
-
     if (x < 0) {
     	OUTW(vgaIOBase + 4, (-x)<<8 | 0x46);
 	x = 0;
@@ -780,6 +796,8 @@ TridentUseHWCursor(ScreenPtr pScreen, CursorPtr pCurs)
     
     if (pTrident->MUX && pScrn->bitsPerPixel == 8) return FALSE;
 
+    if (!pTrident->HWCursor) return FALSE;
+
     return TRUE;
 }
 
@@ -794,7 +812,7 @@ TridentHWCursorInit(ScreenPtr pScreen)
     if (memory > (pScrn->videoRam * 1024 - 4096)) return FALSE;
     infoPtr = xf86CreateCursorInfoRec();
     if(!infoPtr) return FALSE;
-
+    
     pTrident->CursorInfoRec = infoPtr;
 
     infoPtr->MaxWidth = 64;
@@ -864,7 +882,10 @@ void TridentLoadPalette(
     vgaHWPtr hwp = VGAHWPTR(pScrn);
     TRIDENTPtr pTrident = TRIDENTPTR(pScrn);
     int i, index;
-
+    int sig;
+#if 0
+    sig = xf86BlockSIGIO ();
+#endif
     for(i = 0; i < numColors; i++) {
 	index = indicies[i];
     	OUTB(0x3C6, 0xFF);
@@ -878,4 +899,8 @@ void TridentLoadPalette(
         OUTB(0x3c9, colors[index].blue);
 	DACDelay(hwp);
     }
+#if 0
+    xf86UnblockSIGIO (sig);
+#endif
 }
+

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/xaa/xaaInit.c,v 1.31 2000/09/28 20:48:00 mvojkovi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/xaa/xaaInit.c,v 1.32 2000/11/16 19:45:05 eich Exp $ */
 
 #include "misc.h"
 #include "xf86.h"
@@ -108,7 +108,7 @@ XAAInit(ScreenPtr pScreen, XAAInfoRecPtr infoRec)
     XAAScreenPtr pScreenPriv;
     int i;
 #ifdef RENDER
-    PictureScreenPtr    ps = GetPictureScreen(pScreen);
+    PictureScreenPtr    ps = GetPictureScreenIfSet(pScreen);
 #endif
     
     if (XAAGeneration != serverGeneration) {

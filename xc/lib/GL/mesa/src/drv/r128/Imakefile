@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/mesa/src/drv/r128/Imakefile,v 1.5 2000/08/24 22:20:07 tsi Exp $
+XCOMM $XFree86: xc/lib/GL/mesa/src/drv/r128/Imakefile,v 1.9 2000/11/13 23:31:30 dawes Exp $
 
 #include <Threads.tmpl>
 
@@ -346,6 +346,7 @@ REQUIREDLIBS += MathLibrary
 #if !GlxBuiltInR128
 REQUIREDLIBS += -L../../../.. -lGL
 #endif
+
 
 #if !GlxUseBuiltInDRIDriver
 #undef DoNormalLib NormalLibGlx

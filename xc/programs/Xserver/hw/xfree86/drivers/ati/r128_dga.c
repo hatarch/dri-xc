@@ -1,18 +1,16 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/r128_dga.c,v 1.1 2000/11/02 16:55:32 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/r128_dga.c,v 1.4 2000/11/21 23:10:33 tsi Exp $ */
 /*
  * Authors:
  *   Ove Kåven <ovek@transgaming.com>,
  *    borrowing some code from the Chips and MGA drivers.
  */
 
-				/* X and server generic header files */
-#include "xf86.h"
-#include "xf86_OSproc.h"
-#include "xf86_ansic.h"
-
 				/* Driver data structures */
 #include "r128.h"
 #include "r128_probe.h"
+
+				/* X and server generic header files */
+#include "xf86.h"
 
 				/* DGA support */
 #include "dgaproc.h"
@@ -294,7 +292,7 @@ R128_FillRect (
     R128InfoPtr info = R128PTR(pScrn);
 
     if(info->accel) {
-	(*info->accel->SetupForSolidFill)(pScrn, color, GXcopy, ~0);
+	(*info->accel->SetupForSolidFill)(pScrn, color, GXcopy, (CARD32)(~0));
 	(*info->accel->SubsequentSolidFillRect)(pScrn, x, y, w, h);
 	SET_SYNC_FLAG(info->accel);
     }
@@ -314,7 +312,7 @@ R128_BlitRect(
 	int ydir = (srcy < dsty) ? -1 : 1;
 
 	(*info->accel->SetupForScreenToScreenCopy)(
-		pScrn, xdir, ydir, GXcopy, ~0, -1);
+		pScrn, xdir, ydir, GXcopy, (CARD32)(~0), -1);
 	(*info->accel->SubsequentScreenToScreenCopy)(
 		pScrn, srcx, srcy, dstx, dsty, w, h);
 	SET_SYNC_FLAG(info->accel);
