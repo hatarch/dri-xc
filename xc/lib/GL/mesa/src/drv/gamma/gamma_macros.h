@@ -140,7 +140,6 @@ do {                                                                  \
 
 #define FLUSH_DMA_BUFFER(gcp)                                     \
 do {                                                                  \
-   __asm__ __volatile__ ("lock; addl $0,0(%%esp)": : :"memory");	\
    if (gcp->bufCount)                                                \
 	PROCESS_DMA_BUFFER(gcp);                                  \
 } while (0)

@@ -97,7 +97,7 @@ extern GLboolean gammaCreateContext( Display *dpy, GLvisual *glVisual,
 #define GAMMA_FALLBACK_TRI	0x00000001
 
 #define FLUSH_BATCH(gmesa) do {						\
-	FLUSH_DMA_BUFFER(gmesa);					\
+	/*FLUSH_DMA_BUFFER(gmesa);*/					\
 } while(0)
 
 struct gamma_context;

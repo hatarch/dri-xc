@@ -34,6 +34,18 @@ void gammaInitHW( gammaContextPtr gmesa )
     GLINTDRIPtr gDRIPriv = (GLINTDRIPtr)gmesa->driScreen->pDevPriv;
     int i;
 
+    if (gDRIPriv->numMultiDevices == 2) {
+	/* Set up each MX's ScanLineOwnership for OpenGL */
+	CHECK_DMA_BUFFER(gmesa, 5);
+	WRITE(gmesa->buf, BroadcastMask, 1);
+	WRITE(gmesa->buf, ScanLineOwnership, 5); /* Use bottom left as [0,0] */
+	WRITE(gmesa->buf, BroadcastMask, 2);
+	WRITE(gmesa->buf, ScanLineOwnership, 1); /* Use bottom left as [0,0] */
+	/* Broadcast to both MX's */
+	WRITE(gmesa->buf, BroadcastMask, 3);
+	FLUSH_DMA_BUFFER(gmesa); 
+    }
+
     gmesa->AlphaBlendMode = (AlphaBlendModeDisable |
 			     AB_Src_One |
 			     AB_Dst_Zero |
@@ -51,10 +63,13 @@ void gammaInitHW( gammaContextPtr gmesa )
 	case 2:
     		gmesa->DitherMode |= DM_ColorFmt_5555;
 		gmesa->AlphaBlendMode |= AB_ColorFmt_5555;
+		CHECK_DMA_BUFFER(gmesa, 1);
+		WRITE(gmesa->buf, PixelSize, 1);
 		break;
 	case 4:
     		gmesa->DitherMode |= DM_ColorFmt_8888;
 		gmesa->AlphaBlendMode |= AB_ColorFmt_8888;
+		WRITE(gmesa->buf, PixelSize, 0);
 		break;
     }
 
@@ -274,20 +289,8 @@ void gammaInitHW( gammaContextPtr gmesa )
 				    XM_TexGenModeR_None |
 				    XM_TexGenModeQ_None;
 
-    if (gDRIPriv->numMultiDevices == 2) {
-	/* Set up each MX's ScanLineOwnership for OpenGL */
-	CHECK_DMA_BUFFER(gmesa, 5);
-	WRITE(gmesa->buf, BroadcastMask, 1);
-	WRITE(gmesa->buf, ScanLineOwnership, 5); /* Use bottom left as [0,0] */
-	WRITE(gmesa->buf, BroadcastMask, 2);
-	WRITE(gmesa->buf, ScanLineOwnership, 1); /* Use bottom left as [0,0] */
-	/* Broadcast to both MX's */
-	WRITE(gmesa->buf, BroadcastMask, 3);
-	FLUSH_DMA_BUFFER(gmesa); 
-    }
-
     /* Set MXs to known state */
-    CHECK_DMA_BUFFER(gmesa, 27);
+    CHECK_DMA_BUFFER(gmesa, 26);
     WRITE(gmesa->buf, RasterizerMode, 0);
     WRITE(gmesa->buf, AreaStippleMode, 0);
     WRITE(gmesa->buf, LineStippleMode, 0);
@@ -314,7 +317,6 @@ void gammaInitHW( gammaContextPtr gmesa )
     WRITE(gmesa->buf, LogicalOpMode, 0);
     WRITE(gmesa->buf, FBWriteMode, 0);
     WRITE(gmesa->buf, StatisticMode, 0);
-    WRITE(gmesa->buf, PixelSize, 0);
 
     /* Set Gamma to known state */
     CHECK_DMA_BUFFER(gmesa, 10);
