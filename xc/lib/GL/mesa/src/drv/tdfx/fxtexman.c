@@ -116,7 +116,7 @@ sanity(fxMesaContext fxMesa)
  * Try to allocate it from the pool of free MemRange nodes rather than malloc.
  */
 static MemRange *
-fxTMNewRangeNode(fxMesaContext fxMesa, FxU32 start, FxU32 end)
+NewRangeNode(fxMesaContext fxMesa, FxU32 start, FxU32 end)
 {
     struct gl_shared_state *mesaShared = fxMesa->glCtx->Shared;
     struct TdfxSharedState *shared = (struct TdfxSharedState *) mesaShared->DriverData;
@@ -151,28 +151,19 @@ fxTMNewRangeNode(fxMesaContext fxMesa, FxU32 start, FxU32 end)
  * We keep a linked list of free/available MemRange structs to
  * avoid extra malloc/free calls.
  */
+#if 0
 static void
-fxTMDeleteRangeNode(fxMesaContext fxMesa, MemRange *range)
+DeleteRangeNode_NoLock(struct TdfxSharedState *shared, MemRange *range)
 {
-    struct gl_shared_state *mesaShared = fxMesa->glCtx->Shared;
-    struct TdfxSharedState *shared = (struct TdfxSharedState *) mesaShared->DriverData;
-    /* insert at head of list */
-    _glthread_LOCK_MUTEX(mesaShared->Mutex);
-    range->next = shared->tmPool;
-    shared->tmPool = range;
-    _glthread_UNLOCK_MUTEX(mesaShared->Mutex);
-}
-
-static void
-fxTMDeleteRangeNode_NoLock(fxMesaContext fxMesa, MemRange *range)
-{
-    struct gl_shared_state *mesaShared = fxMesa->glCtx->Shared;
-    struct TdfxSharedState *shared = (struct TdfxSharedState *) mesaShared->DriverData;
     /* insert at head of list */
     range->next = shared->tmPool;
     shared->tmPool = range;
 }
+#endif
 
+#define DELETE_RANGE_NODE(shared, range) \
+    (range)->next = (shared)->tmPool;    \
+    (shared)->tmPool = (range)
 
 
 /*
@@ -181,7 +172,7 @@ fxTMDeleteRangeNode_NoLock(fxMesaContext fxMesa, MemRange *range)
  * determins the texture to throw out.
  */
 static struct gl_texture_object *
-fxTMFindOldestObject(fxMesaContext fxMesa, int tmu)
+FindOldestObject(fxMesaContext fxMesa, FxU32 tmu)
 {
     const GLuint bindnumber = fxMesa->texBindNumber;
     struct gl_texture_object *oldestObj, *obj, *lowestPriorityObj;
@@ -244,7 +235,7 @@ fxTMFindOldestObject(fxMesaContext fxMesa, int tmu)
  * <size> is the texture size in bytes.
  */
 static FxU32
-fxTMFindStartAddr(fxMesaContext fxMesa, GLint tmu, FxU32 size)
+FindStartAddr(fxMesaContext fxMesa, FxU32 tmu, FxU32 size)
 {
     struct gl_shared_state *mesaShared = fxMesa->glCtx->Shared;
     struct TdfxSharedState *shared = (struct TdfxSharedState *) mesaShared->DriverData;
@@ -273,7 +264,7 @@ fxTMFindStartAddr(fxMesaContext fxMesa, GLint tmu, FxU32 size)
                     else {
                         shared->tmFree[tmu] = block->next;
                     }
-                    fxTMDeleteRangeNode_NoLock(fxMesa, block);
+                    DELETE_RANGE_NODE(shared, block);
                 }
                 shared->freeTexMem[tmu] -= size;
                 _glthread_UNLOCK_MUTEX(mesaShared->Mutex);
@@ -283,13 +274,13 @@ fxTMFindStartAddr(fxMesaContext fxMesa, GLint tmu, FxU32 size)
             block = block->next;
         }
         /* No free space. Discard oldest */
-        obj = fxTMFindOldestObject(fxMesa, tmu);
+        obj = FindOldestObject(fxMesa, tmu);
         if (!obj) {
             /*gl_problem(NULL, "fx Driver: No space for texture\n");*/
             _glthread_UNLOCK_MUTEX(mesaShared->Mutex);
             return BAD_ADDRESS;
         }
-        fxTMMoveOutTM(fxMesa, obj);
+        fxTMMoveOutTM_NoLock(fxMesa, obj);
         texSwaps++;
     }
 
@@ -303,7 +294,7 @@ fxTMFindStartAddr(fxMesaContext fxMesa, GLint tmu, FxU32 size)
  * Remove the given MemRange node from hardware texture memory.
  */
 static void
-fxTMRemoveRange(fxMesaContext fxMesa, GLint tmu, MemRange *range)
+RemoveRange_NoLock(fxMesaContext fxMesa, FxU32 tmu, MemRange *range)
 {
     struct gl_shared_state *mesaShared = fxMesa->glCtx->Shared;
     struct TdfxSharedState *shared = (struct TdfxSharedState *) mesaShared->DriverData;
@@ -316,11 +307,8 @@ fxTMRemoveRange(fxMesaContext fxMesa, GLint tmu, MemRange *range)
     if (!range)
         return;
 
-    /*    _glthread_LOCK_MUTEX(mesaShared->Mutex);*/
-
     if (range->startAddr == range->endAddr) {
-        fxTMDeleteRangeNode_NoLock(fxMesa, range);
-        /*        _glthread_UNLOCK_MUTEX(mesaShared->Mutex);*/
+        DELETE_RANGE_NODE(shared, range);
         return;
     }
     shared->freeTexMem[tmu] += range->endAddr - range->startAddr;
@@ -344,7 +332,7 @@ fxTMRemoveRange(fxMesaContext fxMesa, GLint tmu, MemRange *range)
         if (range->endAddr == block->startAddr) {
             /* Combine */
             block->startAddr = range->startAddr;
-            fxTMDeleteRangeNode_NoLock(fxMesa, range);
+            DELETE_RANGE_NODE(shared, range);
             range = block;
         }
     }
@@ -353,7 +341,7 @@ fxTMRemoveRange(fxMesaContext fxMesa, GLint tmu, MemRange *range)
             /* Combine */
             prev->endAddr = range->endAddr;
             prev->next = range->next;
-            fxTMDeleteRangeNode_NoLock(fxMesa, range);
+            DELETE_RANGE_NODE(shared, range);
         }
         else {
             prev->next = range;
@@ -362,8 +350,16 @@ fxTMRemoveRange(fxMesaContext fxMesa, GLint tmu, MemRange *range)
     else {
         shared->tmFree[tmu] = range;
     }
+}
 
-    /*    _glthread_UNLOCK_MUTEX(mesaShared->Mutex);*/
+
+static void
+RemoveRange(fxMesaContext fxMesa, FxU32 tmu, MemRange *range)
+{
+    struct gl_shared_state *mesaShared = fxMesa->glCtx->Shared;
+    _glthread_LOCK_MUTEX(mesaShared->Mutex);
+    RemoveRange_NoLock(fxMesa, tmu, range);
+    _glthread_UNLOCK_MUTEX(mesaShared->Mutex);
 }
 
 
@@ -373,15 +369,15 @@ fxTMRemoveRange(fxMesaContext fxMesa, GLint tmu, MemRange *range)
  * <texmemsize> is the number of bytes to allocate
  */
 static MemRange *
-fxTMAllocTexMem(fxMesaContext fxMesa, GLint tmu, FxU32 texmemsize)
+AllocTexMem(fxMesaContext fxMesa, FxU32 tmu, FxU32 texmemsize)
 {
-    FxU32 startAddr = fxTMFindStartAddr(fxMesa, tmu, texmemsize);
+    FxU32 startAddr = FindStartAddr(fxMesa, tmu, texmemsize);
     if (startAddr == BAD_ADDRESS) {
         return NULL;
     }
     else {
         MemRange *range;
-        range = fxTMNewRangeNode(fxMesa, startAddr, startAddr + texmemsize);
+        range = NewRangeNode(fxMesa, startAddr, startAddr + texmemsize);
         return range;
     }
 }
@@ -527,31 +523,31 @@ fxTMMoveInTM_NoLock(fxMesaContext fxMesa, struct gl_texture_object *tObj,
     case FX_TMU1:
         texmemsize = FX_grTexTextureMemRequired_NoLock(GR_MIPMAPLEVELMASK_BOTH,
                                                        &(ti->info));
-        ti->tm[targetTMU] = fxTMAllocTexMem(fxMesa, targetTMU, texmemsize);
+        ti->tm[targetTMU] = AllocTexMem(fxMesa, targetTMU, texmemsize);
         DownloadTexture(fxMesa, tObj);
         break;
     case FX_TMU_SPLIT:
         texmemsize = FX_grTexTextureMemRequired_NoLock(GR_MIPMAPLEVELMASK_ODD,
                                                        &(ti->info));
-        ti->tm[FX_TMU0] = fxTMAllocTexMem(fxMesa, FX_TMU0, texmemsize);
+        ti->tm[FX_TMU0] = AllocTexMem(fxMesa, FX_TMU0, texmemsize);
         if (ti->tm[FX_TMU0])
            fxMesa->stats.memTexUpload += texmemsize;
 
         texmemsize = FX_grTexTextureMemRequired_NoLock(GR_MIPMAPLEVELMASK_EVEN,
                                                        &(ti->info));
-        ti->tm[FX_TMU1] = fxTMAllocTexMem(fxMesa, FX_TMU1, texmemsize);
+        ti->tm[FX_TMU1] = AllocTexMem(fxMesa, FX_TMU1, texmemsize);
         DownloadTexture(fxMesa, tObj);
         break;
     case FX_TMU_BOTH:
         texmemsize = FX_grTexTextureMemRequired_NoLock(GR_MIPMAPLEVELMASK_BOTH,
                                                        &(ti->info));
-        ti->tm[FX_TMU0] = fxTMAllocTexMem(fxMesa, FX_TMU0, texmemsize);
+        ti->tm[FX_TMU0] = AllocTexMem(fxMesa, FX_TMU0, texmemsize);
         if (ti->tm[FX_TMU0])
            fxMesa->stats.memTexUpload += texmemsize;
 
         texmemsize = FX_grTexTextureMemRequired_NoLock(GR_MIPMAPLEVELMASK_BOTH,
                                                        &(ti->info));
-        ti->tm[FX_TMU1] = fxTMAllocTexMem(fxMesa, FX_TMU1, texmemsize);
+        ti->tm[FX_TMU1] = AllocTexMem(fxMesa, FX_TMU1, texmemsize);
         DownloadTexture(fxMesa, tObj);
         break;
     default:
@@ -761,6 +757,41 @@ fxTMReloadSubMipMapLevel(GLcontext *ctx,
  * This deallocates the texture's memory space.
  */
 void
+fxTMMoveOutTM_NoLock(fxMesaContext fxMesa, struct gl_texture_object *tObj)
+{
+    struct gl_shared_state *mesaShared = fxMesa->glCtx->Shared;
+    struct TdfxSharedState *shared = (struct TdfxSharedState *) mesaShared->DriverData;
+    tfxTexInfo *ti = fxTMGetTexInfo(tObj);
+
+    if (MESA_VERBOSE & VERBOSE_DRIVER) {
+        fprintf(stderr, "fxmesa: fxTMMoveOutTM(%x (%d))\n", 
+		(GLuint)(AnyPtr)tObj, tObj->Name);
+    }
+
+    if (!ti->isInTM)
+        return;
+
+    switch (ti->whichTMU) {
+    case FX_TMU0:
+    case FX_TMU1:
+        RemoveRange_NoLock(fxMesa, ti->whichTMU, ti->tm[ti->whichTMU]);
+        break;
+    case FX_TMU_SPLIT:
+    case FX_TMU_BOTH:
+        assert(!shared->umaTexMemory);
+        RemoveRange_NoLock(fxMesa, FX_TMU0, ti->tm[FX_TMU0]);
+        RemoveRange_NoLock(fxMesa, FX_TMU1, ti->tm[FX_TMU1]);
+        break;
+    default:
+        fprintf(stderr, "fx Driver: internal error in fxTMMoveOutTM()\n");
+        return;
+    }
+
+    ti->isInTM = GL_FALSE;
+    ti->whichTMU = FX_TMU_NONE;
+}
+
+void
 fxTMMoveOutTM(fxMesaContext fxMesa, struct gl_texture_object *tObj)
 {
     struct gl_shared_state *mesaShared = fxMesa->glCtx->Shared;
@@ -778,13 +809,13 @@ fxTMMoveOutTM(fxMesaContext fxMesa, struct gl_texture_object *tObj)
     switch (ti->whichTMU) {
     case FX_TMU0:
     case FX_TMU1:
-        fxTMRemoveRange(fxMesa, (int) ti->whichTMU, ti->tm[ti->whichTMU]);
+        RemoveRange(fxMesa, ti->whichTMU, ti->tm[ti->whichTMU]);
         break;
     case FX_TMU_SPLIT:
     case FX_TMU_BOTH:
         assert(!shared->umaTexMemory);
-        fxTMRemoveRange(fxMesa, FX_TMU0, ti->tm[FX_TMU0]);
-        fxTMRemoveRange(fxMesa, FX_TMU1, ti->tm[FX_TMU1]);
+        RemoveRange(fxMesa, FX_TMU0, ti->tm[FX_TMU0]);
+        RemoveRange(fxMesa, FX_TMU1, ti->tm[FX_TMU1]);
         break;
     default:
         fprintf(stderr, "fx Driver: internal error in fxTMMoveOutTM()\n");
@@ -803,26 +834,17 @@ void
 fxTMFreeTexture(fxMesaContext fxMesa, struct gl_texture_object *tObj)
 {
     tfxTexInfo *ti = fxTMGetTexInfo(tObj);
-    int i;
-
-    fxTMMoveOutTM(fxMesa, tObj);
-
-    for (i = 0; i < MAX_TEXTURE_LEVELS; i++) {
-        if (ti->mipmapLevel[i].data) {
-            FREE(ti->mipmapLevel[i].data);
-            ti->mipmapLevel[i].data = NULL;
+    if (ti) {
+        int i;
+        fxTMMoveOutTM(fxMesa, tObj);
+        for (i = 0; i < MAX_TEXTURE_LEVELS; i++) {
+            if (ti->mipmapLevel[i].data) {
+                FREE(ti->mipmapLevel[i].data);
+                ti->mipmapLevel[i].data = NULL;
+            }
         }
-    }
-    switch (ti->whichTMU) {
-    case FX_TMU0:
-    case FX_TMU1:
-        fxTMDeleteRangeNode(fxMesa, ti->tm[ti->whichTMU]);
-        break;
-    case FX_TMU_SPLIT:
-    case FX_TMU_BOTH:
-        fxTMDeleteRangeNode(fxMesa, ti->tm[FX_TMU0]);
-        fxTMDeleteRangeNode(fxMesa, ti->tm[FX_TMU1]);
-        break;
+        FREE(ti);
+        tObj->DriverData = NULL;
     }
 }
 
@@ -850,7 +872,7 @@ fxTMInit(fxMesaContext fxMesa)
             shared->totalTexMem[0] = end - start;
             shared->totalTexMem[1] = 0;
             shared->freeTexMem[0] = end - start;
-            shared->tmFree[0] = fxTMNewRangeNode(fxMesa, start, end);
+            shared->tmFree[0] = NewRangeNode(fxMesa, start, end);
             /*printf("UMA tex memory: %d\n", (int) (end - start));*/
         }
         else {
@@ -862,7 +884,7 @@ fxTMInit(fxMesaContext fxMesa)
                 FxU32 end = FX_grTexMaxAddress(fxMesa, tmu);
                 shared->totalTexMem[tmu] = end - start;
                 shared->freeTexMem[tmu] = end - start;
-                shared->tmFree[tmu] = fxTMNewRangeNode(fxMesa, start, end);
+                shared->tmFree[tmu] = NewRangeNode(fxMesa, start, end);
                 /*printf("Split tex memory: %d\n", (int) (end - start));*/
             }
         }

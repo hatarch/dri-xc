@@ -357,20 +357,7 @@ void
 fxDDTexDel(GLcontext * ctx, struct gl_texture_object *tObj)
 {
     fxMesaContext fxMesa = FX_CONTEXT(ctx);
-    tfxTexInfo *ti = fxTMGetTexInfo(tObj);
-
-    if (MESA_VERBOSE & VERBOSE_DRIVER) {
-        fprintf(stderr, "fxmesa: fxDDTexDel(%d,%p)\n", tObj->Name, ti);
-    }
-
-    if (!ti)
-        return;
-
     fxTMFreeTexture(fxMesa, tObj);
-
-    FREE(ti);
-    tObj->DriverData = NULL;
-
     ctx->NewState |= NEW_TEXTURING;
 }
 
@@ -1004,8 +991,8 @@ fxDDTexImage2D(GLcontext * ctx, GLenum target, GLint level,
                                 dstStride,
                                 texImage->Width, texImage->Height,
                                 format, type, pixels, packing)) {
-        printf("convert failed\n");
-        return GL_FALSE;
+        /*printf("convert failed\n");*/
+        return GL_FALSE;  /* not necessarily an error */
     }
    /*
     * Now compress it if necessary.
