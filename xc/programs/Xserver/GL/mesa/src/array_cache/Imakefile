@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/programs/Xserver/GL/mesa/src/array_cache/Imakefile,v 1.5 2002/06/02 01:21:14 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/GL/mesa/src/array_cache/Imakefile,v 1.7 2002/10/30 17:58:55 alanh Exp $
 
 #if DoLoadableServer
 #if !BuildModuleInSubdir

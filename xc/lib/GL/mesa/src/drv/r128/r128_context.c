@@ -218,6 +218,7 @@ void r128DestroyContext( __DRIcontextPrivate *driContextPriv  )
                r128DestroyTexObj( rmesa, t );
             }
             mmDestroy( rmesa->texHeap[i] );
+	    rmesa->texHeap[i] = NULL;
          }
 
          foreach_s ( t, next_t, &rmesa->SwappedOut ) {

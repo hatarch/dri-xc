@@ -4,11 +4,7 @@
 #define _I830_DRI_H
 
 #include "xf86drm.h"
-#ifdef HAVE_DRM_COMMAND
 #include "i830_common.h"
-#else
-#include "xf86drmI830.h"
-#endif
 
 #define I830_MAX_DRAWABLES 256
 

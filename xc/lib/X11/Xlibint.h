@@ -1,10 +1,14 @@
-/* $Xorg: Xlibint.h,v 1.4 2000/08/17 19:45:07 cpqbld Exp $ */
+/* $Xorg: Xlibint.h,v 1.5 2001/02/09 02:03:38 xorgcvs Exp $ */
 
 /*
 
 Copyright 1984, 1985, 1987, 1989, 1998  The Open Group
 
-All Rights Reserved.
+Permission to use, copy, modify, distribute, and sell this software and its
+documentation for any purpose is hereby granted without fee, provided that
+the above copyright notice appear in all copies and that both that
+copyright notice and this permission notice appear in supporting
+documentation.
 
 The above copyright notice and this permission notice shall be included
 in all copies or substantial portions of the Software.
@@ -23,7 +27,7 @@ other dealings in this Software without prior written authorization
 from The Open Group.
 
 */
-/* $XFree86: xc/lib/X11/Xlibint.h,v 3.19 2001/08/18 02:41:28 dawes Exp $ */
+/* $XFree86: xc/lib/X11/Xlibint.h,v 3.24 2002/05/31 18:45:42 dawes Exp $ */
 
 #ifndef _XLIBINT_H_
 #define _XLIBINT_H_ 1
@@ -231,6 +235,10 @@ typedef struct _XSQEvent
 #include <stdlib.h>
 #include <string.h>
 
+#include <X11/Xfuncproto.h>
+
+_XFUNCPROTOBEGIN
+
 /*
  * The following definitions can be used for locking requests in multi-threaded
  * address spaces.
@@ -240,8 +248,6 @@ typedef struct _XSQEvent
  *
  * declarations for C Threads locking
  */
-
-#include <X11/Xfuncproto.h>
 
 typedef struct _LockInfoRec *LockInfoPtr;
 
@@ -597,12 +603,13 @@ extern void _XFlushGCCache(Display *dpy, GC gc);
  * "len" is the length of the data buffer.
  */
 #ifndef DataRoutineIsProcedure
-#define Data(dpy, data, len) \
+#define Data(dpy, data, len) {\
 	if (dpy->bufptr + (len) <= dpy->bufmax) {\
 		memcpy(dpy->bufptr, data, (int)len);\
 		dpy->bufptr += ((len) + 3) & ~3;\
 	} else\
-		_XSend(dpy, data, len)
+		_XSend(dpy, data, len);\
+	}
 #endif /* DataRoutineIsProcedure */
 
 
@@ -918,8 +925,6 @@ typedef struct _XExten {		/* private to extension mechanism */
 } _XExtension;
 
 /* extension hooks */
-
-_XFUNCPROTOBEGIN
 
 #ifdef DataRoutineIsProcedure
 extern void Data(Display *dpy, char *data, long len);
@@ -1410,7 +1415,7 @@ struct _XConnWatchInfo {	/* info from XAddConnectionWatch */
     struct _XConnWatchInfo *next;
 };
 
-#ifdef __EMX__
+#ifdef __UNIXOS2__
 extern char* __XOS2RedirRoot(
 #if NeedFunctionPrototypes
     char*
@@ -1462,6 +1467,15 @@ extern int _XAccessFile(
 
 /* EvToWire.c */
 extern Status _XEventToWire(Display *dpy, XEvent *re, xEvent *event);
+
+extern int _XF86LoadQueryLocaleFont(
+#if NeedFunctionPrototypes
+    Display*		/* dpy */,
+    _Xconst char*	/* name*/,
+    XFontStruct**	/* xfp*/,
+    Font*		/* fidp */
+#endif
+);
 
 _XFUNCPROTOEND
 
