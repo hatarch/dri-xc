@@ -419,11 +419,15 @@ typedef struct _confdrirec {
     int                 bufs_count;
     confDRIBufferRec    *bufs;
 } confDRIRec, *confDRIPtr;
+
+typedef struct _xf86fullscreenrec {
+    Bool                isFullScreen;
+} xf86FullScreenRec, *xf86FullScreenPtr;
     
 /* These values should be adjusted when new fields are added to ScrnInfoRec */
 #define NUM_RESERVED_INTS		16
-#define NUM_RESERVED_POINTERS		15
-#define NUM_RESERVED_FUNCS		16
+#define NUM_RESERVED_POINTERS		14
+#define NUM_RESERVED_FUNCS		15
 
 typedef pointer (*funcPointer)(void);
 
@@ -816,7 +820,8 @@ typedef struct _ScrnInfoRec {
      */
     int			reservedInt[NUM_RESERVED_INTS];
 
-    int *              entityInstanceList;
+    int *               entityInstanceList;
+    xf86FullScreenPtr   fullscreen;
     pointer		reservedPtr[NUM_RESERVED_POINTERS];
 
     /*
@@ -842,6 +847,7 @@ typedef struct _ScrnInfoRec {
     int			(*ChangeGamma)(int scrnIndex, Gamma newGamma);
     void		(*PointerMoved)(int scrnIndex, int x, int y);
     Bool                (*PMEvent)(int scrnIndex, pmEvent event);
+    Bool                (*FullScreenMode)(int scrnIndex, Bool fullscreen);
     
     /*
      * This can be used when the minor ABI version is incremented.

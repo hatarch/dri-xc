@@ -125,6 +125,10 @@ static void     VgaIORestore(int i, void *arg);
 static void	MGAFreeScreen(int scrnIndex, int flags);
 static int	MGAValidMode(int scrnIndex, DisplayModePtr mode, Bool verbose,
 			     int flags);
+#ifdef XF86DRI
+static Bool     MGASetFullScreenMode(int scrnIndex, Bool fullscreen);
+#endif
+
 #ifdef DPMSExtension
 static void	MGADisplayPowerManagementSet(ScrnInfoPtr pScrn,
 					     int PowerManagementMode,
@@ -327,6 +331,9 @@ static const char *driSymbols[] = {
     "DRIGetSAREAPrivate",
     "DRIGetContext",
     "DRIQueryVersion",
+    "DRIAdjustFrame",
+    "DRIOpenFullScreen",
+    "DRICloseFullScreen",
     "GlxSetVisualConfigs",
     NULL
 };
@@ -616,6 +623,9 @@ MGAProbe(DriverPtr drv, int flags)
 		pScrn->LeaveVT		= MGALeaveVT;
 		pScrn->FreeScreen	= MGAFreeScreen;
 		pScrn->ValidMode	= MGAValidMode;
+#ifdef XF86DRI
+		pScrn->FullScreenMode   = MGASetFullScreenMode;
+#endif
 		foundScreen = TRUE;
 	    }
 	
@@ -2925,6 +2935,16 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     xf86DPMSInit(pScreen, MGADisplayPowerManagementSet, 0);
 #endif
    
+    pScrn->memPhysBase = pMga->FbAddress;
+    pScrn->fbOffset = pMga->YDstOrg * (pScrn->bitsPerPixel / 8);
+
+    if(pMga->SecondCrtc == TRUE) {
+	pScreen->SaveScreen = MGASaveScreenCrtc2;
+    } else {
+	pScreen->SaveScreen = MGASaveScreen;
+	MGAInitVideo(pScreen);
+    }
+
 #ifdef XF86DRI
     /* Initialize the Warp engine */
     if (pMga->directRenderingEnabled) {
@@ -2946,16 +2966,6 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     pMga->have_quiescense = 1;
 #endif
      
-    pScrn->memPhysBase = pMga->FbAddress;
-    pScrn->fbOffset = pMga->YDstOrg * (pScrn->bitsPerPixel / 8);
-
-    if(pMga->SecondCrtc == TRUE) {
-	pScreen->SaveScreen = MGASaveScreenCrtc2;
-    } else {
-	pScreen->SaveScreen = MGASaveScreen;
-	MGAInitVideo(pScreen);
-    }
-
     /* Wrap the current CloseScreen function */
     pMga->CloseScreen = pScreen->CloseScreen;
     pScreen->CloseScreen = MGACloseScreen;
@@ -3341,6 +3351,14 @@ MGASaveScreen(ScreenPtr pScreen, int mode)
     return vgaHWSaveScreen(pScreen, mode);
 }
 
+#ifdef XF86DRI
+static Bool
+MGASetFullScreenMode(int scrnIndex, Bool fullscreen)
+{
+    xf86DrvMsg(scrnIndex, X_INFO, "Fullscreen = %d\n", fullscreen);
+    return TRUE;
+}
+#endif
 
 /*
  * MGADisplayPowerManagementSet --

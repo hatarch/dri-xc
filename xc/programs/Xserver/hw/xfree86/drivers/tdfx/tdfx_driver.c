@@ -131,6 +131,11 @@ static void TDFXFreeScreen(int scrnIndex, int flags);
 static int TDFXValidMode(int scrnIndex, DisplayModePtr mode, Bool
 		       verbose, int flags);
 
+#ifdef XF86DRI
+/* Enter or leave automatic fullscreen mode (for DRI only) */
+static Bool TDFXSetFullScreenMode(int scrnIndex, Bool fullscreen);
+#endif
+
 #ifdef DPMSExtension
 /* Switch to various Display Power Management System levels */
 static void TDFXDisplayPowerManagementSet(ScrnInfoPtr pScrn, 
@@ -274,6 +279,9 @@ static const char *driSymbols[] = {
     "DRIGetSAREAPrivate",
     "DRIGetContext",
     "DRIQueryVersion",
+    "DRIAdjustFrame",
+    "DRIOpenFullScreen",
+    "DRICloseFullScreen",
     "GlxSetVisualConfigs",
     NULL
 };
@@ -454,6 +462,9 @@ TDFXProbe(DriverPtr drv, int flags) {
 	pScrn->LeaveVT = TDFXLeaveVT;
 	pScrn->FreeScreen = TDFXFreeScreen;
 	pScrn->ValidMode = TDFXValidMode;
+#ifdef XF86DRI
+	pScrn->FullScreenMode = TDFXSetFullScreenMode;
+#endif
 	foundScreen = TRUE;
     }
   }
@@ -2061,7 +2072,17 @@ TDFXSaveScreen(ScreenPtr pScreen, int mode)
     TDFXBlankScreen(pScrn, unblank);
   }
   return TRUE;
-}                                                                             
+}
+
+#ifdef XF86DRI
+static Bool
+TDFXSetFullScreenMode(int scrnIndex, Bool fullscreen)
+{
+    xf86DrvMsg(scrnIndex, X_INFO, "Fullscreen = %d\n", fullscreen);
+    return TRUE;
+}
+#endif
+
 
 #ifdef DPMSExtension
 static void
