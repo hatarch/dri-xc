@@ -1545,7 +1545,7 @@ static void radeonSetDrawBuffer( GLcontext *ctx, GLenum mode )
    switch ( mode ) {
    case GL_FRONT_LEFT:
       FALLBACK( rmesa, RADEON_FALLBACK_DRAW_BUFFER, GL_FALSE );
-      if ( rmesa->doPageFlip && rmesa->sarea->pfCurrentPage == 1 ) {
+      if ( rmesa->sarea->pfCurrentPage == 1 ) {
         rmesa->state.color.drawOffset = rmesa->radeonScreen->backOffset;
         rmesa->state.color.drawPitch  = rmesa->radeonScreen->backPitch;
       } else {
@@ -1558,7 +1558,7 @@ static void radeonSetDrawBuffer( GLcontext *ctx, GLenum mode )
       break;
    case GL_BACK_LEFT:
       FALLBACK( rmesa, RADEON_FALLBACK_DRAW_BUFFER, GL_FALSE );
-      if ( rmesa->doPageFlip && rmesa->sarea->pfCurrentPage == 1 ) {
+      if ( rmesa->sarea->pfCurrentPage == 1 ) {
       	rmesa->state.color.drawOffset = rmesa->radeonScreen->frontOffset;
       	rmesa->state.color.drawPitch  = rmesa->radeonScreen->frontPitch;
       } else {
