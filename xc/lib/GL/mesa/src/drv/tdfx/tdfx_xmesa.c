@@ -179,12 +179,7 @@ XMesaCreateContext(Display * dpy, GLvisual * mesaVis,
     saPriv =
         (TDFXSAREAPriv *) ((char *) driScrnPriv->pSAREA +
                            sizeof(XF86DRISAREARec));
-    grDRIOpen(driScrnPriv->pFB, sPriv->regs.map, sPriv->deviceID,
-              sPriv->width, sPriv->height, sPriv->mem, sPriv->cpp,
-              sPriv->stride, sPriv->fifoOffset, sPriv->fifoSize,
-              sPriv->fbOffset, sPriv->backOffset, sPriv->depthOffset,
-              sPriv->textureOffset, sPriv->textureSize, &saPriv->fifoPtr,
-              &saPriv->fifoRead);
+    grDRIOpen(driScrnPriv->pFB, sPriv, &saPriv->fifoPtr, &saPriv->fifoRead);
 
     driContextPriv->driverPrivate = (void *) fxMesa;
 
@@ -340,6 +335,7 @@ GLboolean
 XMesaOpenFullScreen(__DRIcontextPrivate *driContextPriv)
 {
     fprintf(stderr,"XMesaOpenFullScreen\n");
+    grDRISetupFullScreen(GL_TRUE);
     return GL_TRUE;
 }
 
@@ -347,6 +343,7 @@ GLboolean
 XMesaCloseFullScreen(__DRIcontextPrivate *driContextPriv)
 {
     fprintf(stderr,"XMesaCloseFullScreen\n");
+    grDRISetupFullScreen(GL_FALSE);
     return GL_TRUE;
 }
 

@@ -62,18 +62,16 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "vbrender.h"
 #include "xform.h"
 
+#define MAX_CHIPS 4
 
-typedef struct
-{
+typedef struct {
     drmHandle handle;
     drmSize size;
     drmAddress map;
-}
-tdfxRegion, *tdfxRegionPtr;
+} tdfxRegion, *tdfxRegionPtr;
 
-typedef struct
-{
-    tdfxRegion regs;
+typedef struct {
+    tdfxRegion regs[MAX_CHIPS];
     int deviceID;
     int width;
     int height;
@@ -87,19 +85,18 @@ typedef struct
     int depthOffset;
     int textureOffset;
     int textureSize;
+    int numChips;
+    int numSamples;
     __DRIscreenPrivate *driScrnPriv;
-}
-tdfxScreenPrivate;
+} tdfxScreenPrivate;
 
-typedef struct
-{
+typedef struct {
     volatile int fifoPtr;
     volatile int fifoRead;
     volatile int fifoOwner;
     volatile int ctxOwner;
     volatile int texOwner;
-}
-TDFXSAREAPriv;
+} TDFXSAREAPriv;
 
 
 extern void fx_sanity_triangle(fxMesaContext fxMesa,
@@ -605,6 +602,8 @@ struct tfxMesaContext
     GLfloat fogStart, fogEnd;
     GrFog_t *fogTable;
 
+    /* Acc. functions */
+
     points_func PointsFunc;
     line_func LineFunc;
     triangle_func TriangleFunc;
@@ -697,12 +696,7 @@ extern void XMesaUpdateState(fxMesaContext fxMesa);
 
 
 /* This is the private interface between Glide and DRI */
-extern void grDRIOpen(char *pFB, char *pRegs, int deviceID,
-                      int width, int height,
-                      int mem, int cpp, int stride,
-                      int fifoOffset, int fifoSize,
-                      int fbOffset, int backOffset, int depthOffset,
-                      int textureOffset, int textureSize,
+extern void grDRIOpen(char *pFB, tdfxScreenPrivate *sPriv,
                       volatile int *fifoPtr, volatile int *fifoRead);
 extern void grDRIPosition(int x, int y, int w, int h,
                           int numClip, XF86DRIClipRectPtr pClip);

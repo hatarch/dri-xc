@@ -49,9 +49,12 @@ performMagic(__DRIscreenPrivate * driScrnPriv)
 {
     tdfxScreenPrivate *gPriv = (tdfxScreenPrivate *) driScrnPriv->private;
     TDFXDRIPtr gDRIPriv = (TDFXDRIPtr) driScrnPriv->pDevPriv;
+    int i;
 
-    gPriv->regs.handle = gDRIPriv->regs;
-    gPriv->regs.size = gDRIPriv->regsSize;
+    for (i=0; i<gDRIPriv->numChips; i++) {
+      gPriv->regs[i].handle = gDRIPriv->regs[i];
+      gPriv->regs[i].size = gDRIPriv->regsSize;
+    }
     gPriv->deviceID = gDRIPriv->deviceID;
     gPriv->width = gDRIPriv->width;
     gPriv->height = gDRIPriv->height;
@@ -65,19 +68,25 @@ performMagic(__DRIscreenPrivate * driScrnPriv)
     gPriv->depthOffset = gDRIPriv->depthOffset;
     gPriv->textureOffset = gDRIPriv->textureOffset;
     gPriv->textureSize = gDRIPriv->textureSize;
+    gPriv->numChips = gDRIPriv->numChips;
+    gPriv->numSamples = gDRIPriv->numSamples;
 }
 
 GLboolean
 tdfxMapAllRegions(__DRIscreenPrivate * driScrnPriv)
 {
-    tdfxScreenPrivate *gPriv = (tdfxScreenPrivate *) driScrnPriv->private;
+    tdfxScreenPrivate *gPriv = (tdfxScreenPrivate *)
+      driScrnPriv->private;
+    int i;
 
     /* First, pick apart pDevPriv & friends */
     performMagic(driScrnPriv);
 
-    if (drmMap(driScrnPriv->fd, gPriv->regs.handle, gPriv->regs.size,
-               &gPriv->regs.map)) {
+    for (i=0; i<gPriv->numChips; i++) {
+      if (drmMap(driScrnPriv->fd, gPriv->regs[i].handle, gPriv->regs[i].size,
+               &gPriv->regs[i].map)) {
         return GL_FALSE;
+      }
     }
 
     return GL_TRUE;
@@ -86,9 +95,12 @@ tdfxMapAllRegions(__DRIscreenPrivate * driScrnPriv)
 void
 tdfxUnmapAllRegions(__DRIscreenPrivate * driScrnPriv)
 {
-    tdfxScreenPrivate *gPriv = (tdfxScreenPrivate *) driScrnPriv->private;
+    tdfxScreenPrivate *gPriv = (tdfxScreenPrivate *)driScrnPriv->private;
+    int i;
 
-    drmUnmap(gPriv->regs.map, gPriv->regs.size);
+    for (i=0; i<gPriv->numChips; i++) {
+      drmUnmap(gPriv->regs[i].map, gPriv->regs[i].size);
+    }
 }
 
 
