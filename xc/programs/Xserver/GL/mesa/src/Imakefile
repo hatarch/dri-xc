@@ -355,7 +355,15 @@ LinkSourceFile(zoom.h,../../../../../extras/Mesa/src)
 
      INCLUDES = -I. -I../include -I$(SERVERSRC)/include -I$(XINCLUDESRC) \
                 -I../../include -I../../glx
-      DEFINES = $(GLX_DEFINES) /*-DUSE_X86_ASM */
+
+#ifdef AlphaArchitecture
+XCOMM Need this to ensure accuracy
+   FLOAT_DEFS = -mieee
+#else
+   FLOAT_DEFS =
+#endif
+
+      DEFINES = $(FLOAT_DEFS) $(GLX_DEFINES) /*-DUSE_X86_ASM */
 
 #if DoLoadableServer
         DONES = X/DONE
