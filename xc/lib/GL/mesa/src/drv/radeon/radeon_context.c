@@ -544,7 +544,7 @@ radeonDestroyContext( __DRIcontextPrivate *driContextPriv )
 
       radeonReleaseArrays( rmesa->glCtx, ~0 );
       if (rmesa->dma.current.buf)
-	 r200ReleaseDmaRegion( rmesa, &rmesa->dma.current, __FUNCTION__ );
+	 radeonReleaseDmaRegion( rmesa, &rmesa->dma.current, __FUNCTION__ );
 
       RADEON_FIREVERTICES( rmesa );
 
