@@ -94,6 +94,7 @@ static void i810InitExtensions( GLcontext *ctx )
    _mesa_enable_extension( ctx, "GL_ARB_texture_env_add" );
    _mesa_enable_extension( ctx, "GL_EXT_texture_env_add" );
    _mesa_enable_extension( ctx, "GL_EXT_stencil_wrap" );
+   _mesa_enable_extension( ctx, "GL_EXT_texture_lod_bias" );
 }
 
 extern const struct gl_pipeline_stage _i810_render_stage;

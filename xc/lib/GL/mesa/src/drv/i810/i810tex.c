@@ -40,6 +40,20 @@
 #include "i810ioctl.h"
 
 
+/*
+ * Compute the 'S2.4' lod bias factor from the floating point OpenGL bias.
+ */
+static GLuint i810ComputeLodBias(GLfloat bias)
+{
+   int b = (int) (bias * 16.0) + 12;
+   if (b > 63)
+      b = 63;
+   else if (b < -64)
+      b = -64;
+   return (GLuint) (b & MLC_LOD_BIAS_MASK);
+}
+
+
 static void i810SetTexWrapping(i810TextureObjectPtr t, 
 			       GLenum wraps, GLenum wrapt)
 {
@@ -54,15 +68,16 @@ static void i810SetTexWrapping(i810TextureObjectPtr t,
 
 }
 
+
 static void i810SetTexFilter(i810ContextPtr imesa, 
 			     i810TextureObjectPtr t, 
-			     GLenum minf, GLenum magf)
+			     GLenum minf, GLenum magf,
+                             GLfloat bias)
 {
    t->Setup[I810_TEXREG_MF] &= ~(MF_MIN_MASK|
 				 MF_MAG_MASK|
 				 MF_MIP_MASK);
    t->Setup[I810_TEXREG_MLC] &= ~(MLC_LOD_BIAS_MASK);
-
 
    switch (minf) {
    case GL_NEAREST:
@@ -73,8 +88,9 @@ static void i810SetTexFilter(i810ContextPtr imesa,
       break;
    case GL_NEAREST_MIPMAP_NEAREST:
       t->Setup[I810_TEXREG_MF] |= MF_MIN_NEAREST | MF_MIP_NEAREST;
-      if (magf == MF_MAG_LINEAR)
-	 t->Setup[I810_TEXREG_MLC] |= 0x10; 
+      if (magf == GL_LINEAR) {
+         /*bias -= 0.5;*/  /* this doesn't work too good */
+      }
       break;
    case GL_LINEAR_MIPMAP_NEAREST:
       t->Setup[I810_TEXREG_MF] |= MF_MIN_LINEAR | MF_MIP_NEAREST;
@@ -84,8 +100,12 @@ static void i810SetTexFilter(i810ContextPtr imesa,
 	 t->Setup[I810_TEXREG_MF] |= MF_MIN_NEAREST | MF_MIP_LINEAR;
       else 
 	 t->Setup[I810_TEXREG_MF] |= MF_MIN_NEAREST | MF_MIP_DITHER;
-      if (magf == MF_MAG_LINEAR)
-	 t->Setup[I810_TEXREG_MLC] |= 0x10; 
+      /*
+      if (magf == GL_LINEAR) {
+         bias -= 0.5;
+      }
+      */
+      bias -= 0.5; /* always biasing here looks better */
       break;
    case GL_LINEAR_MIPMAP_LINEAR:
       if (IS_I815(imesa))
@@ -106,7 +126,9 @@ static void i810SetTexFilter(i810ContextPtr imesa,
       break;
    default: 
       return;
-   }  
+   }
+
+   t->Setup[I810_TEXREG_MLC] |= i810ComputeLodBias(bias);
 }
 
 
@@ -139,7 +161,10 @@ static void i810TexParameter( GLcontext *ctx, GLenum target,
    switch (pname) {
    case GL_TEXTURE_MIN_FILTER:
    case GL_TEXTURE_MAG_FILTER:
-      i810SetTexFilter( imesa, t, tObj->MinFilter, tObj->MagFilter );
+      {
+         GLfloat bias = ctx->Texture.Unit[ctx->Texture.CurrentUnit].LodBias;
+         i810SetTexFilter( imesa, t, tObj->MinFilter, tObj->MagFilter, bias );
+      }
       break;
 
    case GL_TEXTURE_WRAP_S:
@@ -198,6 +223,16 @@ static void i810TexEnv( GLcontext *ctx, GLenum target,
    case GL_TEXTURE_ENV_MODE:
       imesa->TexEnvImageFmt[unit] = 0; /* force recalc of env state */
       break;
+
+   case GL_TEXTURE_LOD_BIAS_EXT:
+      {
+         struct gl_texture_object *tObj = ctx->Texture.Unit[unit]._Current;
+         i810TextureObjectPtr t = (i810TextureObjectPtr) tObj->DriverData;
+         t->Setup[I810_TEXREG_MLC] &= ~(MLC_LOD_BIAS_MASK);
+         t->Setup[I810_TEXREG_MLC] |= i810ComputeLodBias(*param);
+      }
+      break;
+
    default:
       break;
    }
@@ -281,6 +316,7 @@ static void i810BindTexture( GLcontext *ctx, GLenum target,
       i810TextureObjectPtr t = (i810TextureObjectPtr) tObj->DriverData;
 
       if (!t) {
+         GLfloat bias = ctx->Texture.Unit[ctx->Texture.CurrentUnit].LodBias;
 	 t = CALLOC_STRUCT(i810_texture_object_t);
 
 	 /* Initialize non-image-dependent parts of the state:
@@ -291,7 +327,8 @@ static void i810BindTexture( GLcontext *ctx, GLenum target,
 	 t->Setup[I810_TEXREG_MI2] = MI2_DIMENSIONS_ARE_LOG2;
 	 t->Setup[I810_TEXREG_MLC] = (GFX_OP_MAP_LOD_CTL | 
 				      MLC_MAP_0 |
-				      MLC_DITHER_WEIGHT_FULL |
+				      /*MLC_DITHER_WEIGHT_FULL |*/
+				      MLC_DITHER_WEIGHT_12 |
 				      MLC_UPDATE_LOD_BIAS |
 				      0x0);
 	 t->Setup[I810_TEXREG_MCS] = (GFX_OP_MAP_COORD_SETS |
@@ -315,7 +352,7 @@ static void i810BindTexture( GLcontext *ctx, GLenum target,
 	 make_empty_list( t );
 
 	 i810SetTexWrapping( t, tObj->WrapS, tObj->WrapT );
-	 i810SetTexFilter( imesa, t, tObj->MinFilter, tObj->MagFilter );
+	 i810SetTexFilter( imesa, t, tObj->MinFilter, tObj->MagFilter, bias );
 	 i810SetTexBorderColor( t, tObj->BorderColor );
       }
    }
