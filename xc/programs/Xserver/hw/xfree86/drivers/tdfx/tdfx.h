@@ -140,6 +140,7 @@ typedef struct _TDFXRec {
   CloseScreenProcPtr CloseScreen;
   Bool usePIO;
   Bool NoAccel;
+  int numDGAModes;
   DGAModePtr DGAModes;
   Bool DGAactive;
   int DGAViewportStatus;
@@ -221,6 +222,7 @@ extern void TDFXSetupForSolidFill(ScrnInfoPtr pScrn, int color, int rop,
 				  unsigned int planemask);
 extern void TDFXSubsequentSolidFillRect(ScrnInfoPtr pScrn, int x, int y, 
 					int w, int h);
+extern void TDFXLostContext(ScreenPtr pScreen);
 
 #ifndef PROP_3DFX
 #define DECLARE(a)

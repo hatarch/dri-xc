@@ -39,7 +39,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  * DDC1 & DDC2 (requires I2C)
  * shadowFb (if requested or acceleration is off)
  * Overlay planes
- * DGA
  */
 
 /*
