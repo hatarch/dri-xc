@@ -174,10 +174,16 @@ void gammaInitHW( gammaContextPtr gmesa )
     if (gDRIPriv->numMultiDevices == 2) {
 	gmesa->LBReadMode |= LBScanLineInt2;
 	gmesa->FBReadMode |= FBScanLineInt2;
+        gmesa->LBWindowBase = gmesa->driScreen->fbWidth *
+			     (gmesa->driScreen->fbHeight/2 - 1);
+    	gmesa->FBWindowBase = gmesa->driScreen->fbWidth * 
+			     (gmesa->driScreen->fbHeight/2 - 1);
+    } else {
+        gmesa->LBWindowBase = gmesa->driScreen->fbWidth *
+			     (gmesa->driScreen->fbHeight - 1);
+    	gmesa->FBWindowBase = gmesa->driScreen->fbWidth * 
+			     (gmesa->driScreen->fbHeight - 1);
     }
-
-    gmesa->FBWindowBase = gmesa->driScreen->fbWidth*(gmesa->driScreen->fbHeight/2 - 1);
-    gmesa->LBWindowBase = gmesa->driScreen->fbWidth*(gmesa->driScreen->fbHeight/2 - 1);
 
     gmesa->Begin = (B_AreaStippleDisable |
 		    B_LineStippleDisable |
@@ -337,10 +343,15 @@ void gammaInitHW( gammaContextPtr gmesa )
     CHECK_DMA_BUFFER(gmesa, 10);
     WRITE(gmesa->buf, FBSourceData, 0);
     WRITE(gmesa->buf, FBReadMode, gmesa->FBReadMode);
-    if (gmesa->EnabledFlags & GAMMA_BACK_BUFFER)
-	WRITE(gmesa->buf, FBPixelOffset,
+    if (gmesa->EnabledFlags & GAMMA_BACK_BUFFER) {
+	if (gDRIPriv->numMultiDevices == 2) {
+	    WRITE(gmesa->buf, FBPixelOffset,
 	      (gmesa->driScreen->fbHeight/2)*gmesa->driScreen->fbWidth);
-    else
+	} else {
+	    WRITE(gmesa->buf, FBPixelOffset,
+	      gmesa->driScreen->fbHeight*gmesa->driScreen->fbWidth);
+	}
+    } else
 	WRITE(gmesa->buf, FBPixelOffset, 0);
     WRITE(gmesa->buf, FBSourceOffset, 0);
     WRITE(gmesa->buf, FBHardwareWriteMask, 0xffffffff);

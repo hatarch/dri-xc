@@ -240,6 +240,8 @@ static void gammaDDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	 CHECK_DMA_BUFFER(gmesa, 1);
 	 WRITE(gmesa->buf, FBWriteMode, FBWriteModeDisable);
 
+	 mask &= ~DD_DEPTH_BIT;
+
 	 /*
 	  * Turn Rectangle2DControl off when the window is not clipped
 	  * (i.e., the GID tests are not necessary).  This dramatically
@@ -358,6 +360,8 @@ static void gammaDDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	int w = gmesa->driDrawable->w;
 	int h = gmesa->driDrawable->h;
 
+	mask &= ~(DD_FRONT_LEFT_BIT | DD_BACK_LEFT_BIT);
+
 	if (x < 0) { w -= -x; x = 0; }
 
 	/* Turn on GID clipping if window is clipped */
@@ -409,6 +413,9 @@ static void gammaDDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
     PROCESS_DMA_BUFFER_BOTTOM_HALF(gmesa);
 #endif
+
+   if ( mask )
+      _swrast_Clear( ctx, mask, all, cx, cy, cw, ch );
 }
 
 /* =============================================================

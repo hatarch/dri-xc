@@ -28,6 +28,8 @@
 #include "gamma_context.h"
 #include "context.h"
 #include "mmath.h"
+#define DONT
+#include "glint_dri.h"
 
 static GLboolean 
 gammaInitDriver(__DRIscreenPrivate *sPriv)
@@ -118,6 +120,7 @@ gammaSwapBuffers(Display *dpy, void *drawablePrivate)
 	int nRect = dPriv->numClipRects;
 	XF86DRIClipRectPtr pRect = dPriv->pClipRects;
 	__DRIscreenPrivate *driScrnPriv = gmesa->driScreen;
+   	GLINTDRIPtr gDRIPriv = (GLINTDRIPtr)driScrnPriv->pDevPriv;
 
 #ifdef DO_VALIDATE
 	DRM_SPINLOCK(&driScrnPriv->pSAREA->drawable_lock,
@@ -134,11 +137,18 @@ gammaSwapBuffers(Display *dpy, void *drawablePrivate)
 	    x0 = pRect->x1;
 	    x1 = pRect->x2;
 	    h  = pRect->y2 - pRect->y1;
-	    y0 = driScrnPriv->fbHeight - (pRect->y1+h);
 
-	    src = (y0/2)*driScrnPriv->fbWidth+x0;
+	    y0 = driScrnPriv->fbHeight - (pRect->y1+h);
+	    if (gDRIPriv->numMultiDevices == 2) 
+	    	src = (y0/2)*driScrnPriv->fbWidth+x0;
+	    else
+	    	src = y0*driScrnPriv->fbWidth+x0;
+
 	    y0 += driScrnPriv->fbHeight;
-	    dst = (y0/2)*driScrnPriv->fbWidth+x0;
+	    if (gDRIPriv->numMultiDevices == 2) 
+	    	dst = (y0/2)*driScrnPriv->fbWidth+x0;
+	    else
+	    	dst = y0*driScrnPriv->fbWidth+x0;
 
 	    CHECK_DMA_BUFFER(gmesa, 9);
 	    WRITE(gmesa->buf, StartXDom,       x0<<16);   /* X0dest */
