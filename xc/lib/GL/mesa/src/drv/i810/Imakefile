@@ -46,14 +46,14 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		../../../../dri/drm/xf86drmSL.o
 
 
-     I810SRCS = i810_xmesa.c i810clear.c	\
+     I810SRCS = i810_xmesa.c	\
 		i810dd.c  	\
-		i810pipeline.c i810span.c i810state.c i810swap.c	\
+		i810pipeline.c i810span.c i810state.c	\
 		i810tex.c i810tris.c i810vb.c i810fastpath.c i810ioctl.c
 
-     I810OBJS = i810_xmesa.o i810clear.o	\
+     I810OBJS = i810_xmesa.o \
 		i810dd.o  		\
-		i810pipeline.o i810span.o i810state.o i810swap.o	\
+		i810pipeline.o i810span.o i810state.o	\
 		i810tex.o i810tris.o i810vb.o i810fastpath.o i810ioctl.o
 
      MESASRCS = ../../accum.c \

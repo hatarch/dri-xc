@@ -593,7 +593,6 @@ int i810UploadTexImages( i810ContextPtr imesa, i810TextureObjectPtr t )
 {
    int i;
    int ofs;
-   i810glx.c_textureSwaps++;
 
    /* Do we need to eject LRU texture objects?
     */
@@ -621,7 +620,7 @@ int i810UploadTexImages( i810ContextPtr imesa, i810TextureObjectPtr t )
  
       ofs = t->MemBlock->ofs;
       t->Setup[I810_TEXREG_MI3] = imesa->i810Screen->textureOffset + ofs;
-      t->BufAddr = i810glx.texVirtual + ofs;
+      t->BufAddr = imesa->i810Screen->tex.map + ofs;
       imesa->dirty |= I810_UPLOAD_CTX;
    }
 
@@ -1124,7 +1123,8 @@ void i810UpdateTextureState( GLcontext *ctx )
  * DRIVER functions
  *****************************************/
 
-static void i810TexEnv( GLcontext *ctx, GLenum pname, const GLfloat *param )
+static void i810TexEnv( GLcontext *ctx, GLenum target, 
+			GLenum pname, const GLfloat *param )
 {
    i810ContextPtr imesa = I810_CONTEXT( ctx );
 
@@ -1205,7 +1205,6 @@ static void i810TexSubImage( GLcontext *ctx, GLenum target,
       i810DestroyTexObj( imesa, t );
       tObj->DriverData = 0;
       imesa->new_state |= I810_NEW_TEXTURE;
-      i810glx.c_textureSwaps++;
    }
 }
 

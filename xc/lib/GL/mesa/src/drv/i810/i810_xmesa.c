@@ -47,7 +47,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "i810tex.h"
 #include "i810span.h"
 #include "i810tris.h"
-#include "i810swap.h"
 #include "i810pipeline.h"
 #include "i810ioctl.h"
 
@@ -73,8 +72,6 @@ int I810_DEBUG = (0
 
 
 static i810ContextPtr      i810Ctx = 0;
-
-i810Glx_t	i810glx;
 
 static int count_bits(unsigned int n)
 {
@@ -108,7 +105,7 @@ static int count_bits(unsigned int n)
  * driver contexts.  Nothing in the X context really gets used.
  */
 
-static drmBufMapPtr *i810_create_empty_buffers(void)
+static drmBufMapPtr i810_create_empty_buffers(void)
 {
    drmBufMapPtr retval;
    
@@ -206,11 +203,6 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    }
 
 
-   /* Ditch i810glx in favor of i810Screen?
-    */
-   memset(&i810glx, 0, sizeof(i810glx));
-   i810glx.texVirtual = i810Screen->tex.map;
-   
    i810DDFastPathInit();
    i810DDTrifuncInit();
    i810DDSetupInit();
@@ -452,23 +444,6 @@ void XMesaSwapBuffers(XMesaBuffer bogus)
    i810SwapBuffers(imesa);
 }
 
-static void i810InitClipRects( i810ContextPtr imesa )
-{
-   switch (imesa->numClipRects) {
-   case 0:
-      imesa->ClipSetup[I810_CLIPREG_SC] = ( GFX_OP_SCISSOR |
-					    SC_UPDATE_SCISSOR );
-      imesa->ClipSetup[I810_CLIPREG_SCI1] = 0;
-      imesa->ClipSetup[I810_CLIPREG_SCI2] = 0;
-      break;
-   case 1:
-      break;
-   default:
-      break;
-   }
-   imesa->dirty |= I810_EMIT_CLIPRECT;
-}
-
 
 
 void i810XMesaSetFrontClipRects( i810ContextPtr imesa )
@@ -477,12 +452,12 @@ void i810XMesaSetFrontClipRects( i810ContextPtr imesa )
 
    imesa->numClipRects = dPriv->numClipRects;
    imesa->pClipRects = dPriv->pClipRects;
+   imesa->dirty |= I810_UPLOAD_CLIPRECTS;
    imesa->drawX = dPriv->x;
    imesa->drawY = dPriv->y;
 
    imesa->drawMap = imesa->driScreen->pFB;
    i810EmitDrawingRectangle( imesa );
-   i810InitClipRects( imesa );
 }
 
 
@@ -514,7 +489,7 @@ void i810XMesaSetBackClipRects( i810ContextPtr imesa )
 
    imesa->drawMap = imesa->i810Screen->back.map;
    i810EmitDrawingRectangle( imesa );
-   i810InitClipRects( imesa );
+   imesa->dirty |= I810_UPLOAD_CLIPRECTS;
 
    if (I810_DEBUG & DEBUG_VERBOSE_DRI)
       for (i = 0 ; i < imesa->numClipRects ; i++) 
@@ -626,9 +601,8 @@ void i810GetLock( i810ContextPtr imesa, GLuint flags )
     * more broken than usual.
     */
    if (sarea->ctxOwner != me) {
-      i810glx.c_ctxlost++;
       imesa->dirty |= I810_UPLOAD_CTX;
-      imesa->dirty |= I810_EMIT_CLIPRECT;
+      imesa->dirty |= I810_UPLOAD_CLIPRECTS;
       imesa->dirty |= I810_UPLOAD_BUFFERS;
       sarea->ctxOwner = me;
    }

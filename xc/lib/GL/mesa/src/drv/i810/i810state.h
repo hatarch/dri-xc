@@ -7,7 +7,5 @@ extern void i810DDUpdateState( GLcontext *ctx );
 extern void i810DDInitState( i810ContextPtr imesa );
 extern void i810DDInitStateFuncs( GLcontext *ctx );
 
-extern void i810DDPrintState( const char *msg, GLuint state );
-
 
 #endif
