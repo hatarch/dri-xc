@@ -104,6 +104,10 @@ typedef void (*InitExtension)(INITARGS);
 #ifdef XF86BIGFONT
 #include "xf86bigfstr.h"
 #endif
+#ifdef XF86SMT
+#include "Xtrans.h"
+#include "xf86smtstr.h"
+#endif
 
 /* FIXME: this whole block of externs should be from the appropriate headers */
 #ifdef BEZIER
