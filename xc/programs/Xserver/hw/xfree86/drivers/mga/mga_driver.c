@@ -2466,6 +2466,16 @@ ErrorF("Pitch for screen %s is %d\n", pMga->SecondCrtc ? "1" : "0", pScrn->displ
     if(MGASetMode(pMga->pBoard,pMga->pMgaModeInfo) != 0) { 
       return FALSE;
     }
+   
+#define outMGAdreg(reg, val) OUTREG8(RAMDAC_OFFSET + (reg), val)
+
+#define outMGAdac(reg, val) \
+	(outMGAdreg(MGA1064_INDEX, reg), outMGAdreg(MGA1064_DATA, val))
+
+    if(pMga->SecondCrtc == FALSE && pMga->HWCursor == TRUE) {
+        outMGAdac(MGA1064_CURSOR_BASE_ADR_LOW, pMga->FbCursorOffset >> 10);
+        outMGAdac(MGA1064_CURSOR_BASE_ADR_HI, pMga->FbCursorOffset >> 18);
+    }
 #endif /* USEMGAHAL */
 
 #ifndef USEMGAHAL

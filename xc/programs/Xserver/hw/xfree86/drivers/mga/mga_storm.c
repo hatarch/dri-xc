@@ -164,12 +164,20 @@ MGANAME(AccelInit)(ScreenPtr pScreen)
  			   USE_RECTS_FOR_LINES; 
         break;
     case PCI_CHIP_MGAG400:
-	pMga->MaxBlitDWORDS = 0x400000 >> 5;
+        pMga->AccelFlags = TRANSC_SOLID_FILL | 
+	 		   TWO_PASS_COLOR_EXPAND;
+        if(pMga->SecondCrtc == TRUE) {
+	    pMga->HasFBitBlt = FALSE;
+	} else {
+	    pMga->MaxBlitDWORDS = 0x400000 >> 5;
+	    if(pMga->FbMapSize > 8*1024*1024)
+	       pMga->AccelFlags |= LARGE_ADDRESSES;
+	}
+        break;
     case PCI_CHIP_MGAG200:
     case PCI_CHIP_MGAG200_PCI:
         pMga->AccelFlags = TRANSC_SOLID_FILL |
 			   TWO_PASS_COLOR_EXPAND;
-        if(pMga->SecondCrtc == TRUE) pMga->AccelFlags |= FASTBLT_BUG;
 
 	if(pMga->FbMapSize > 8*1024*1024)
 	   pMga->AccelFlags |= LARGE_ADDRESSES;
@@ -401,7 +409,7 @@ MGANAME(AccelInit)(ScreenPtr pScreen)
 #endif
     } else {
        AvailFBArea.y1 = 0;
-       AvailFBArea.y2 = (min(pMga->FbUsableSize, 16*1024*1024)) / 
+       AvailFBArea.y2 = (min(pMga->FbUsableSize, 8*1024*1024)) / 
 	 (pScrn->displayWidth * PSZ / 8);
        
        xf86InitFBManager(pScreen, &AvailFBArea); 
