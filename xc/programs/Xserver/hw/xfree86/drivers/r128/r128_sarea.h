@@ -160,8 +160,6 @@ typedef struct {
    int		texAge[R128_NR_TEX_HEAPS];
 
    int		ctxOwner;	/* last context to upload state */
-
-   int		ringWrite;	/* current ring buffer write index */
 } R128SAREAPriv, *R128SAREAPrivPtr;
 
 #endif

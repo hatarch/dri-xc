@@ -1,8 +1,8 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/r128/r128_accel.c,v 1.13 2000/06/26 05:41:32 martin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/r128/r128_accel.c,v 1.14 2000/08/24 22:20:17 tsi Exp $ */ /* -*- c-basic-offset: 4 -*- */
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
-                                               Cedar Park, Texas. 
+                                               Cedar Park, Texas.
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -138,11 +138,12 @@ static struct {
 void R128EngineFlush(ScrnInfoPtr pScrn)
 {
     int i;
+    unsigned int j;
     R128MMIO_VARS();
-    
+
     OUTREGP(R128_PC_NGUI_CTLSTAT, R128_PC_FLUSH_ALL, ~R128_PC_FLUSH_ALL);
     for (i = 0; i < R128_TIMEOUT; i++) {
-	if (!(INREG(R128_PC_NGUI_CTLSTAT) & R128_PC_BUSY)) break;
+	if (!((j=INREG(R128_PC_NGUI_CTLSTAT)) & R128_PC_BUSY)) break;
     }
 }
 
@@ -153,10 +154,11 @@ void R128EngineReset(ScrnInfoPtr pScrn)
     CARD32      clock_cntl_index;
     CARD32      mclk_cntl;
     CARD32      gen_reset_cntl;
+    unsigned int j;
     R128MMIO_VARS();
-	
+
     R128EngineFlush(pScrn);
-    
+
     clock_cntl_index = INREG(R128_CLOCK_CNTL_INDEX);
     mclk_cntl        = INPLL(pScrn, R128_MCLK_CNTL);
 
@@ -165,16 +167,18 @@ void R128EngineReset(ScrnInfoPtr pScrn)
     gen_reset_cntl   = INREG(R128_GEN_RESET_CNTL);
 
     OUTREG(R128_GEN_RESET_CNTL, gen_reset_cntl | R128_SOFT_RESET_GUI);
-    INREG(R128_GEN_RESET_CNTL);
+    j = INREG(R128_GEN_RESET_CNTL);
     OUTREG(R128_GEN_RESET_CNTL, gen_reset_cntl & ~R128_SOFT_RESET_GUI);
-    INREG(R128_GEN_RESET_CNTL);
+    j = INREG(R128_GEN_RESET_CNTL);
 
     OUTPLL(R128_MCLK_CNTL,        mclk_cntl);
     OUTREG(R128_CLOCK_CNTL_INDEX, clock_cntl_index);
     OUTREG(R128_GEN_RESET_CNTL,   gen_reset_cntl);
 
 #ifdef XF86DRI
-    if (R128CCE_USE_RING_BUFFER(info->CCEMode)) R128CCEResetRing(pScrn);
+    if (R128CCE_USE_RING_BUFFER(info->CCEMode)) {
+	drmR128ResetCCE(info->drmFD);
+    }
 #endif
 }
 
@@ -184,22 +188,26 @@ void R128WaitForFifoFunction(ScrnInfoPtr pScrn, int entries)
 {
     R128InfoPtr info = R128PTR(pScrn);
     int         i;
+    unsigned int j;
     R128MMIO_VARS();
 
     for (;;) {
 	for (i = 0; i < R128_TIMEOUT; i++) {
-	    info->fifo_slots = INREG(R128_GUI_STAT) & R128_GUI_FIFOCNT_MASK;
+	    j = INREG(R128_GUI_STAT);
+	    info->fifo_slots = j & R128_GUI_FIFOCNT_MASK;
 	    if (info->fifo_slots >= entries) return;
 	}
 	R128TRACE(("FIFO timed out: %d entries, stat=0x%08x, probe=0x%08x\n",
-		   INREG(R128_GUI_STAT) & R128_GUI_FIFOCNT_MASK,
-		   INREG(R128_GUI_STAT),
+		   j & R128_GUI_FIFOCNT_MASK,
+		   j,
 		   INREG(R128_GUI_PROBE)));
 	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 		   "FIFO timed out, resetting engine...\n");
 	R128EngineReset(pScrn);
 #ifdef XF86DRI
-	if (info->CCE2D) R128CCEStart(pScrn);
+	if (info->CCE2D) {
+	    drmR128StartCCE(info->drmFD);
+	}
 #endif
     }
 }
@@ -211,28 +219,42 @@ void R128WaitForIdle(ScrnInfoPtr pScrn)
 {
     R128InfoPtr info = R128PTR(pScrn);
     int         i;
+    unsigned int j;
     R128MMIO_VARS();
+
 
     R128WaitForFifoFunction(pScrn, 64);
 
     for (;;) {
 	for (i = 0; i < R128_TIMEOUT; i++) {
-	    if (!(INREG(R128_GUI_STAT) & R128_GUI_ACTIVE)) {
+	    if (!((j=INREG(R128_GUI_STAT)) & R128_GUI_ACTIVE)) {
 		R128EngineFlush(pScrn);
 		return;
 	    }
 	}
 	R128TRACE(("Idle timed out: %d entries, stat=0x%08x, probe=0x%08x\n",
-		   INREG(R128_GUI_STAT) & R128_GUI_FIFOCNT_MASK,
-		   INREG(R128_GUI_STAT),
+		   j & R128_GUI_FIFOCNT_MASK,
+		   j,
 		   INREG(R128_GUI_PROBE)));
 	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 		   "Idle timed out, resetting engine...\n");
 	R128EngineReset(pScrn);
 #ifdef XF86DRI
-	if (info->CCE2D) R128CCEStart(pScrn);
+	if (info->CCE2D) {
+	    drmR128StartCCE(info->drmFD);
+	}
 #endif
     }
+}
+
+/* Wait until the CCE is completely idle: the FIFO has drained and the
+ * CCE is idle.
+ */
+static void R128CCEWaitForIdle(ScrnInfoPtr pScrn)
+{
+    R128InfoPtr info = R128PTR(pScrn);
+
+    drmR128WaitForIdleCCE(info->drmFD);
 }
 
 /* Setup for XAA SolidFill. */
@@ -269,7 +291,7 @@ static void  R128SubsequentSolidFillRect(ScrnInfoPtr pScrn,
 }
 
 /* Setup for XAA solid lines. */
-static void R128SetupForSolidLine(ScrnInfoPtr pScrn, 
+static void R128SetupForSolidLine(ScrnInfoPtr pScrn,
 				  int color, int rop, unsigned int planemask)
 {
     R128InfoPtr info = R128PTR(pScrn);
@@ -288,7 +310,7 @@ static void R128SetupForSolidLine(ScrnInfoPtr pScrn,
 /* Subsequent XAA solid Bresenham line.
 
    Tests: xtest CH06/drwln, ico, Mark Vojkovich's linetest program
-   
+
    [See http://www.xfree86.org/devel/archives/devel/1999-Jun/0102.shtml for
    Mark Vojkovich's linetest program, posted 2Jun99 to devel@xfree86.org.]
 
@@ -310,7 +332,7 @@ static void R128SubsequentSolidBresenhamLine(ScrnInfoPtr pScrn,
     if (octant & YMAJOR)         flags |= R128_DST_Y_MAJOR;
     if (!(octant & XDECREASING)) flags |= R128_DST_X_DIR_LEFT_TO_RIGHT;
     if (!(octant & YDECREASING)) flags |= R128_DST_Y_DIR_TOP_TO_BOTTOM;
-			      
+
     R128WaitForFifo(pScrn, 6);
     OUTREG(R128_DP_CNTL_XDIR_YDIR_YMAJOR, flags);
     OUTREG(R128_DST_Y_X,                  (y << 16) | x);
@@ -351,7 +373,7 @@ static void R128SubsequentSolidHorVertLine(ScrnInfoPtr pScrn,
    NOTE: Since we can only accelerate lines with power-of-2 patterns of
    length <= 32, these x11perf numbers are not representative of the
    speed-up on appropriately-sized patterns.
-   
+
    1024x768@76Hz 8bpp
                              Without             With
    x11perf -dseg100     218000.0/sec     222000.0/sec
@@ -373,7 +395,7 @@ static void R128SetupForDashedLine(ScrnInfoPtr pScrn,
     case  8: pat |= pat <<  8;	/* fall through */
     case 16: pat |= pat << 16;
     }
-    
+
     R128WaitForFifo(pScrn, 5);
     OUTREG(R128_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
 				     | (bg == -1
@@ -423,7 +445,7 @@ static void R128SubsequentDashedBresenhamLine(ScrnInfoPtr pScrn,
                                    XAA wants. */
 /* Subsequent XAA SolidFillTrap.  XAA always passes data that assumes we
    fill from top to bottom, so dyL and dyR are always non-negative. */
-static void R128SubsequentSolidFillTrap(ScrnInfoPtr pScrn, int y, int h, 
+static void R128SubsequentSolidFillTrap(ScrnInfoPtr pScrn, int y, int h,
                                         int left, int dxL, int dyL, int eL,
                                         int right, int dxR, int dyR, int eR)
 {
@@ -479,7 +501,7 @@ static void R128SubsequentSolidFillTrap(ScrnInfoPtr pScrn, int y, int h,
 
    These x11perf data show why we don't use clipping for lines.  Clipping
    can improve performance for other functions.
-   
+
    1024x768@76 8bpp
                              Without           With
    x11perf -seg100c1    241000.0/sec   185000.0/sec
@@ -509,7 +531,7 @@ static void R128DisableClipping (ScrnInfoPtr pScrn)
 {
     R128InfoPtr info = R128PTR(pScrn);
     R128MMIO_VARS();
-    
+
     R128WaitForFifo(pScrn,       2);
     OUTREG(R128_SC_TOP_LEFT,     0);
     OUTREG(R128_SC_BOTTOM_RIGHT, (R128_DEFAULT_SC_RIGHT_MAX
@@ -565,7 +587,7 @@ static void R128SubsequentScreenToScreenCopy(ScrnInfoPtr pScrn,
 
     if (info->xdir < 0) x1 += w - 1, x2 += w - 1;
     if (info->ydir < 0) y1 += h - 1, y2 += h - 1;
-    
+
     R128WaitForFifo(pScrn, 3);
     OUTREG(R128_SRC_Y_X,          (y1 << 16) | x1);
     OUTREG(R128_DST_Y_X,          (y2 << 16) | x2);
@@ -635,7 +657,7 @@ static void R128SetupForColor8x8PatternFill(ScrnInfoPtr pScrn,
     R128MMIO_VARS();
 
     R128TRACE(("Color8x8 %d %d %d\n", trans_color, patx, paty));
-    
+
     R128WaitForFifo(pScrn, 2);
     OUTREG(R128_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
 				     | R128_GMC_BRUSH_8x8_COLOR
@@ -643,7 +665,7 @@ static void R128SetupForColor8x8PatternFill(ScrnInfoPtr pScrn,
 				     | R128_ROP[rop].rop
 				     | R128_DP_SRC_SOURCE_MEMORY));
     OUTREG(R128_DP_WRITE_MASK,      planemask);
-    
+
     if (trans_color != -1) {
 				/* Set up for transparency */
 	R128WaitForFifo(pScrn, 3);
@@ -667,7 +689,7 @@ static void R128SubsequentColor8x8PatternFillRect( ScrnInfoPtr pScrn,
     OUTREG(R128_DST_Y_X, (y << 16) | x);
     OUTREG(R128_DST_HEIGHT_WIDTH, (h << 16) | w);
 }
-#endif 
+#endif
 
 /* Setup for XAA indirect CPU-to-screen color expansion (indirect).
    Because of how the scratch buffer is initialized, this is really a
@@ -690,7 +712,7 @@ static void R128SubsequentColor8x8PatternFillRect( ScrnInfoPtr pScrn,
 
    1024x768@76 8bpp
                                    Indirect          Hybrid
-   x11perf -oddsrect10          50100.0/sec     71700.0/sec   
+   x11perf -oddsrect10          50100.0/sec     71700.0/sec
    x11perf -oddsrect100          4240.0/sec      6660.0/sec
    x11perf -bigsrect10          50300.0/sec     71100.0/sec
    x11perf -bigsrect100          4190.0/sec      6800.0/sec
@@ -701,7 +723,7 @@ static void R128SubsequentColor8x8PatternFillRect( ScrnInfoPtr pScrn,
    x11perf -copyplane100         4400.0/sec      6710.0/sec
    x11perf -putimagexy10         5090.0/sec      6670.0/sec
    x11perf -putimagexy100         424.0/sec       575.0/sec
-   
+
    1024x768@76 -depth 24 -fbbpp 32
                                    Indirect          Hybrid
    x11perf -oddsrect100          4240.0/sec      6670.0/sec
@@ -787,14 +809,14 @@ static void R128SubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno)
 	    return;
 	}
     }
-    
+
     R128WaitForFifo(pScrn, 2);
     OUTREG(R128_DST_Y_X,            ((info->scanline_y++ << 16)
                                      | info->scanline_x));
     OUTREG(R128_DST_HEIGHT_WIDTH,   info->scanline_h_w);
 
     if (info->scanline_direct) return;
-    
+
     while (left) {
 	if (left <= 9) {
 	    R128WaitForFifo(pScrn, left);
@@ -841,7 +863,7 @@ static void R128SetupForScanlineImageWrite(ScrnInfoPtr pScrn,
 				     | R128_GMC_BYTE_LSB_TO_MSB
 				     | R128_DP_SRC_SOURCE_HOST_DATA));
     OUTREG(R128_DP_WRITE_MASK,      planemask);
-    
+
     if (trans_color != -1) {
 				/* Set up for transparency */
 	R128WaitForFifo(pScrn, 3);
@@ -904,14 +926,14 @@ static void R128SubsequentImageWriteScanline(ScrnInfoPtr pScrn, int bufno)
 	    return;
 	}
     }
-    
+
     R128WaitForFifo(pScrn, 2);
     OUTREG(R128_DST_Y_X,            ((info->scanline_y++ << 16)
                                      | info->scanline_x));
     OUTREG(R128_DST_HEIGHT_WIDTH,   info->scanline_h_w);
 
     if (info->scanline_direct) return;
-    
+
     while (left) {
 	if (left <= 9) {
 	    R128WaitForFifo(pScrn, left);

@@ -79,24 +79,41 @@ int drmR128InitCCE( int fd, drmR128Init *info )
 {
    drm_r128_init_t init;
 
-   memset(&init, 0, sizeof(drm_r128_init_t));
+   memset( &init, 0, sizeof(drm_r128_init_t) );
 
-   init.func                = R128_INIT_CCE;
-   init.sarea_priv_offset   = info->sarea_priv_offset;
-   init.is_pci              = info->is_pci;
-   init.cce_mode            = info->cce_mode;
-   init.cce_fifo_size       = info->cce_fifo_size;
-   init.cce_secure          = info->cce_secure;
-   init.ring_size           = info->ring_size;
-   init.usec_timeout        = info->usec_timeout;
+   init.func			= R128_INIT_CCE;
+   init.sarea_priv_offset	= info->sarea_priv_offset;
+   init.is_pci			= info->is_pci;
+   init.cce_mode		= info->cce_mode;
+   init.cce_secure		= info->cce_secure;
+   init.ring_size		= info->ring_size;
+   init.usec_timeout		= info->usec_timeout;
 
-   init.fb_offset           = info->fb_offset;
-   init.agp_ring_offset     = info->agp_ring_offset;
-   init.agp_read_ptr_offset = info->agp_read_ptr_offset;
-   init.agp_vertbufs_offset = info->agp_vertbufs_offset;
-   init.agp_indbufs_offset  = info->agp_indbufs_offset;
-   init.agp_textures_offset = info->agp_textures_offset;
-   init.mmio_offset         = info->mmio_offset;
+   init.fb_bpp			= info->fb_bpp;
+   init.depth_bpp		= info->depth_bpp;
+
+   init.front_offset		= info->front_offset;
+   init.front_pitch		= info->front_pitch;
+   init.front_x			= info->front_x;
+   init.front_y			= info->front_y;
+
+   init.back_offset		= info->back_offset;
+   init.back_pitch		= info->back_pitch;
+   init.back_x			= info->back_x;
+   init.back_y			= info->back_y;
+
+   init.depth_offset		= info->depth_offset;
+   init.depth_pitch		= info->depth_pitch;
+   init.depth_x			= info->depth_x;
+   init.depth_y			= info->depth_y;
+
+   init.fb_offset		= info->fb_offset;
+   init.mmio_offset		= info->mmio_offset;
+   init.ring_offset		= info->ring_offset;
+   init.ring_rptr_offset	= info->ring_rptr_offset;
+   init.vertex_buffers_offset	= info->vertex_buffers_offset;
+   init.indirect_buffers_offset	= info->indirect_buffers_offset;
+   init.agp_textures_offset	= info->agp_textures_offset;
 
    if ( ioctl( fd, DRM_IOCTL_R128_INIT, &init ) ) {
       return -errno;
@@ -120,6 +137,42 @@ int drmR128CleanupCCE( int fd )
    }
 }
 
+int drmR128StartCCE( int fd )
+{
+   if ( ioctl( fd, DRM_IOCTL_R128_CCE_START, NULL ) ) {
+      return -errno;
+   } else {
+      return 0;
+   }
+}
+
+int drmR128StopCCE( int fd )
+{
+   if ( ioctl( fd, DRM_IOCTL_R128_CCE_STOP, NULL ) ) {
+      return -errno;
+   } else {
+      return 0;
+   }
+}
+
+int drmR128ResetCCE( int fd )
+{
+   if ( ioctl( fd, DRM_IOCTL_R128_CCE_RESET, NULL ) ) {
+      return -errno;
+   } else {
+      return 0;
+   }
+}
+
+int drmR128WaitForIdleCCE( int fd )
+{
+   if ( ioctl( fd, DRM_IOCTL_R128_CCE_IDLE, NULL ) ) {
+      return -errno;
+   } else {
+      return 0;
+   }
+}
+
 int drmR128EngineReset( int fd )
 {
    if ( ioctl( fd, DRM_IOCTL_R128_RESET, NULL ) ) {
@@ -129,88 +182,38 @@ int drmR128EngineReset( int fd )
    }
 }
 
-int drmR128EngineFlush( int fd )
+int drmR128SwapBuffers( int fd )
 {
-   if ( ioctl( fd, DRM_IOCTL_R128_FLUSH, NULL ) ) {
+   if ( ioctl( fd, DRM_IOCTL_R128_SWAP, NULL ) ) {
       return -errno;
    } else {
       return 0;
    }
 }
 
-int drmR128WaitForIdle( int fd )
+int drmR128Clear( int fd, unsigned int flags,
+		  int x, int y, int w, int h,
+		  unsigned int clear_color, unsigned int clear_depth,
+		  unsigned int color_mask, unsigned int depth_mask )
 {
-   if ( ioctl( fd, DRM_IOCTL_R128_IDLE, NULL ) ) {
+   drm_r128_clear_t clear;
+
+   clear.flags = flags;
+   clear.x = x;
+   clear.y = y;
+   clear.w = w;
+   clear.h = h;
+   clear.clear_color = clear_color;
+   clear.clear_depth = clear_depth;
+   clear.color_mask = color_mask;
+   clear.depth_mask = depth_mask;
+
+   if ( ioctl( fd, DRM_IOCTL_R128_CLEAR, &clear ) < 0 ) {
       return -errno;
    } else {
       return 0;
    }
 }
-
-int drmR128SubmitPacket( int fd, void *buffer, int *count, int flags )
-{
-   drm_r128_packet_t packet;
-   int ret;
-
-   memset( &packet, 0, sizeof(drm_r128_packet_t) );
-
-   packet.count = *count;
-   packet.flags = flags;
-
-   while (packet.count > 0) {
-      packet.buffer = (CARD32 *)buffer + (*count - packet.count);
-      ret = ioctl(fd, DRM_IOCTL_R128_PACKET, &packet);
-      if (ret < 0 && ret != -EAGAIN) {
-	 *count = packet.count;
-	 return -errno;
-      }
-   }
-
-   *count = 0;
-   return 0;
-}
-
-#if 0
-
-int drmR128GetVertexBuffers( int fd, int count, int *indices, int *sizes )
-{
-   drm_r128_vertex_t v;
-
-   v.send_count      = 0;
-   v.send_indices    = NULL;
-   v.send_sizes      = NULL;
-   v.request_count   = count;
-   v.request_indices = indices;
-   v.request_sizes   = sizes;
-   v.granted_count   = 0;
-
-   if ( ioctl( fd, DRM_IOCTL_R128_VERTEX, &v ) ) {
-      return -errno;
-   } else {
-      return v.granted_count;
-   }
-}
-
-int drmR128FlushVertexBuffers( int fd, int count, int *indices, int *sizes )
-{
-   drm_r128_vertex_t v;
-
-   v.send_count      = count;
-   v.send_indices    = indices;
-   v.send_sizes      = sizes;
-   v.request_count   = 0;
-   v.request_indices = NULL;
-   v.request_sizes   = NULL;
-   v.granted_count   = 0;
-
-   if ( ioctl( fd, DRM_IOCTL_R128_VERTEX, &v ) < 0 ) {
-      return -errno;
-   } else {
-      return 0;
-   }
-}
-
-#endif
 
 int drmR128VertexBuffer( int fd, int *index, int used,
 			 int send, int discard, int request )
@@ -231,4 +234,27 @@ int drmR128VertexBuffer( int fd, int *index, int used,
       *index = v.index;
       return 0;
    }
+}
+
+int drmR128SubmitPacket( int fd, void *buffer, int *count, int flags )
+{
+   drm_r128_packet_t packet;
+   int ret;
+
+   memset( &packet, 0, sizeof(drm_r128_packet_t) );
+
+   packet.count = *count;
+   packet.flags = flags;
+
+   while (packet.count > 0) {
+      packet.buffer = (unsigned int *)buffer + (*count - packet.count);
+      ret = ioctl(fd, DRM_IOCTL_R128_PACKET, &packet);
+      if (ret < 0 && ret != -EAGAIN) {
+	 *count = packet.count;
+	 return -errno;
+      }
+   }
+
+   *count = 0;
+   return 0;
 }

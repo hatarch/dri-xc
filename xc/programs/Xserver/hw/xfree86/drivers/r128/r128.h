@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/r128/r128.h,v 1.11 2000/08/04 16:13:32 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/r128/r128.h,v 1.12 2000/09/13 15:47:32 martin Exp $ */
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
@@ -40,6 +40,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R128_TIMEOUT  2000000	/* Fall out of wait loops after this count */
 #define R128_MMIOSIZE 0x80000
 
+#define R128_VBIOS_SIZE 0x00010000
+
 				/* R128_NAME is used for the server-side
                                    ddx driver, the client-side DRI driver,
                                    and the kernel-level DRM driver. */
@@ -67,7 +69,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R128_ALIGN(x,bytes) (((x) + ((bytes) - 1)) & ~((bytes) - 1))
 #define R128PTR(pScrn) ((R128InfoPtr)(pScrn)->driverPrivate)
 
-typedef struct {	/* All values in XCLKS    */ 
+typedef struct {	/* All values in XCLKS    */
     int  ML;		/* Memory Read Latency    */
     int  MB;		/* Memory Burst Length    */
     int  Trcd;		/* RAS to CAS delay       */
@@ -140,7 +142,7 @@ typedef struct {
     CARD32     ppll_ref_div;
     CARD32     ppll_div_3;
     CARD32     htotal_cntl;
-    
+
 				/* DDA register */
     CARD32     dda_config;
     CARD32     dda_on_off;
@@ -175,10 +177,11 @@ typedef struct {
     Bool              Primary;
 
     Bool              FBDev;
-    
+
     unsigned long     LinearAddr; /* Frame buffer physical address           */
     unsigned long     MMIOAddr;	  /* MMIO region physical address            */
     unsigned long     BIOSAddr;	  /* BIOS physical address                   */
+    Bool              BIOSFromPCI; /* BIOS is read from PCI space            */
 
     unsigned char     *MMIO;	  /* Map of MMIO region                      */
     unsigned char     *FB;	  /* Map of frame buffer                     */
@@ -187,20 +190,16 @@ typedef struct {
     CARD32            BusCntl;
     unsigned long     FbMapSize;  /* Size of frame buffer, in bytes          */
     int               Flags;	  /* Saved copy of mode flags                */
-    
-    Bool              EnableFP;     /* Enable use of FP registers            */
-    Bool              CRTOnly;      /* Only use External CRT instead of FP   */
+
     Bool              HasPanelRegs; /* Current chip can connect to a FP      */
+    Bool              CRTOnly;      /* Only use External CRT instead of FP   */
+    CARD8             *VBIOS;       /* Video BIOS for mode validation on FPs */
+    int               FPBIOSstart;  /* Start of the flat panel info          */
 
 				/* Computed values for FPs */
     int               PanelXRes;
     int               PanelYRes;
-    int               PanelHNonVis;
-    int               PanelHOverPlus;
-    int               PanelHSyncWidth;
-    int               PanelVNonVis;
-    int               PanelVOverPlus;
-    int               PanelVSyncWidth;
+    int               PanelPwrDly;
 
     R128PLLRec        pll;
     R128RAMPtr        ram;
@@ -226,6 +225,13 @@ typedef struct {
     int               pitch;
     int               datatype;
     CARD32            dp_gui_master_cntl;
+
+				/* Saved scissor values */
+    CARD32            sc_left;
+    CARD32            sc_right;
+    CARD32            sc_top;
+    CARD32            sc_bottom;
+    CARD32            aux_sc_cntl;
 
 				/* Saved values for ScreenToScreenCopy */
     int               xdir;
@@ -260,9 +266,9 @@ typedef struct {
 
     drmSize           registerSize;
     drmHandle         registerHandle;
-    
+
     Bool              IsPCI;		/* Current card is a PCI card */
-    
+
     drmSize           agpSize;
     drmHandle         agpMemHandle;     /* Handle from drmAgpAlloc */
     unsigned long     agpOffset;
@@ -355,10 +361,6 @@ extern int         R128MinBits(int val);
 extern Bool        R128DRIScreenInit(ScreenPtr pScreen);
 extern void        R128DRICloseScreen(ScreenPtr pScreen);
 extern Bool        R128DRIFinishScreenInit(ScreenPtr pScreen);
-extern void        R128CCEStart(ScrnInfoPtr pScrn);
-extern void        R128CCEStop(ScrnInfoPtr pScrn);
-extern void        R128CCEResetRing(ScrnInfoPtr pScrn);
-extern void        R128CCEWaitForIdle(ScrnInfoPtr pScrn);
 #endif
 
 #endif
