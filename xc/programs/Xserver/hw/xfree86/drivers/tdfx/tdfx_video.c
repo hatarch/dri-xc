@@ -871,7 +871,9 @@ TDFXDisplayVideoOverlay(
     if(id == FOURCC_UYVY)    pTDFX->ModeReg.vidcfg |= (6 << 21);
     else                     pTDFX->ModeReg.vidcfg |= (5 << 21);
     if(pScrn->depth == 8)    pTDFX->ModeReg.vidcfg |= (1 << 11);
-    if(pPriv->filterQuality) pTDFX->ModeReg.vidcfg |= (3 << 16);
+    /* can't do bilinear filtering when in 2X mode */
+    if(pPriv->filterQuality && !(pTDFX->ModeReg.vidcfg & SST_VIDEO_2X_MODE_EN))
+	pTDFX->ModeReg.vidcfg |= (3 << 16);
     pTDFX->writeLong(pTDFX, VIDPROCCFG, pTDFX->ModeReg.vidcfg);
 
     pTDFX->writeLong(pTDFX, VIDOVERLAYSTARTCOORDS, dstBox->x1 | (dstBox->y1 << 12));
