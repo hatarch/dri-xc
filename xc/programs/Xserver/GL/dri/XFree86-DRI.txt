@@ -5,9 +5,9 @@
 
               $Date$, $Revision$
                                      
-                   Jens Owen (jens@precisioninsight.com)
-                 Kevin Martin (kevin@precisioninsight.com)
-                 Rickard E. Faith (faith@valinux.com)
+                       Jens Owen (jens@valinux.com)
+                     Kevin Martin (martin@valinux.com
+                   Rickard E. Faith (faith@valinux.com)
 
 
 Copyright 1999 by Precision Insight, Inc., Cedar Park, Texas.
@@ -483,47 +483,10 @@ Requests for DRI Specific Commands
             4           CARD32          authenticated
            24                           unused
 
-12. Update Frame Information
 
-    Name: XF86DRIUpdateFrameInfo
+12. Open Full Screen
 
-    Request:
-        screen: CARD32
-
-    Reply:
-        [empty]
-
-    Errors:
-        BadValue
-
-    Description:
-        This request is used by the client to request that the X
-        server update the information about the frame that is
-        contained in the SAREA.  This information is updated
-        automatically by the X server whenever the viewport onto the
-        virtual desktop changes, but if the desktop has not yet been
-        changed, this information may not have been provided.  In that
-        case, the client can request an update.  (A reply is provided
-        so that the client can be certain that that SAREA has been
-        updated before continuing.  A client will use this request
-        zero or one times, so this is not a performance consideration.)
-
-    Encoding:
-        XF86DRIUpdateFrameInfo
-	    1		CARD8		opcode (X assigned)
-	    1		2		DRI opcode
-	    2		4		request length
-	    4		CARD32		screen
-        =>
-            1           1               Reply
-            1                           unused
-	    2		CARD16		sequence number
-	    4		0		reply length
-           24                           unused
-
-13. Open Full Screen Mode
-
-    Name: XF86DRIOpenFullScreenMode
+    Name: XF86DRIOpenFullScreen
 
     Request:
         screen: CARD32
@@ -533,27 +496,29 @@ Requests for DRI Specific Commands
 
     Errors:
         BadValue
+        BadAlloc (if full screen mode not possile)
 
     Description:
 
     Encoding:
-        XF86DRIOpenFullScreenMode
+        XF86DRIOpenFullScreen
 	    1		CARD8		opcode (X assigned)
 	    1		1		DRI opcode
 	    2		2		request length
 	    4		CARD32		screen
+	    4		CARD32		drawable
 	=>
 	    1		1		Reply
 	    1                           unused
 	    2		CARD16		sequence number
 	    4		0		reply length
-	    4		CARD32 		is_fullscreen
+	    4		CARD32 		isFullScreen
 	    20				unused
 
 
-14. Close Full Screen Mode
+13. Close Full Screen
 
-    Name: XF86DRICloseFullScreenMode
+    Name: XF86DRICloseFullScreen
 
     Request:
         screen: CARD32
@@ -567,7 +532,7 @@ Requests for DRI Specific Commands
     Description:
 
     Encoding:
-        XF86DRIOpenFullScreenMode
+        XF86DRIOpenFullScreen
 	    1		CARD8		opcode (X assigned)
 	    1		1		DRI opcode
 	    2		2		request length

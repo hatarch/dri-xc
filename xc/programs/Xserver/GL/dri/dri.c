@@ -2,6 +2,7 @@
 /**************************************************************************
 
 Copyright 1998-1999 Precision Insight, Inc., Cedar Park, Texas.
+Copyright 2000 VA Linux Systems, Inc.
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -28,7 +29,8 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * Authors:
- *   Jens Owen <jens@precisioninsight.com>
+ *   Jens Owen <jens@valinux.com>
+ *   Rickard E. (Rik) Faith <faith@valinux.com>
  *
  */
 
@@ -136,6 +138,7 @@ DRIScreenInit(ScreenPtr pScreen, DRIInfoPtr pDRIInfo, int *pDRMFD)
     pDRIPriv->directRenderingSupport = TRUE;
     pDRIPriv->pDriverInfo = pDRIInfo;
     pDRIPriv->nrWindows = 0;
+    pDRIPriv->fullscreen = NULL;
 
     if (drmSetBusid(pDRIPriv->drmFD, pDRIPriv->pDriverInfo->busIdString) < 0) {
 	pDRIPriv->directRenderingSupport = FALSE;
@@ -183,6 +186,7 @@ DRIScreenInit(ScreenPtr pScreen, DRIInfoPtr pDRIInfo, int *pDRMFD)
                   "[drm] drmMap failed\n");
 	return FALSE;
     }
+    memset(pDRIPriv->pSAREA, 0, pDRIPriv->pDriverInfo->SAREASize);
     DRIDrvMsg(pScreen->myNum, X_INFO, "[drm] mapped SAREA 0x%08lx to %p\n",
 	      pDRIPriv->hSAREA, pDRIPriv->pSAREA);
     
@@ -357,6 +361,12 @@ DRIFinishScreenInit(ScreenPtr pScreen)
     }
     if (pDRIInfo->wrap.ClipNotify)
        miClipNotify(pDRIInfo->wrap.ClipNotify);
+
+    if (pDRIInfo->wrap.AdjustFrame) {
+	ScrnInfoPtr pScrn          = xf86Screens[pScreen->myNum];
+	pDRIPriv->wrap.AdjustFrame = pScrn->AdjustFrame;
+	pScrn->AdjustFrame         = pDRIInfo->wrap.AdjustFrame;
+    }
    
     DRIDrvMsg(pScreen->myNum, X_INFO, "[DRI] installation complete\n");
 
@@ -371,6 +381,12 @@ DRICloseScreen(ScreenPtr pScreen)
     int              reserved_count;
 
     if (pDRIPriv && pDRIPriv->directRenderingSupport) {
+
+	if (pDRIPriv->wrap.AdjustFrame) {
+	    ScrnInfoPtr pScrn          = xf86Screens[pScreen->myNum];
+	    pScrn->AdjustFrame         = pDRIPriv->wrap.AdjustFrame;
+	    pDRIPriv->wrap.AdjustFrame = NULL;
+	}
 
 	if (pDRIPriv->pDriverInfo->driverSwapMethod != DRI_KERNEL_SWAP) {
 	    if (!drmRemoveSIGIOHandler(pDRIPriv->drmFD)) {
@@ -893,7 +909,7 @@ DRIGetDrawableInfo(ScreenPtr pScreen,
                    int* numBackClipRects,
                    XF86DRIClipRectPtr* pBackClipRects)
 {
-    DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
+    DRIScreenPrivPtr    pDRIPriv = DRI_SCREEN_PRIV(pScreen);
     DRIDrawablePrivPtr	pDRIDrawablePriv, pOldDrawPriv;
     WindowPtr		pWin, pOldWin;
     int			i;
@@ -988,6 +1004,25 @@ DRIGetDrawableInfo(ScreenPtr pScreen,
 	    *H = (int)(pWin->drawable.height);
 	    *numClipRects = REGION_NUM_RECTS(&pWin->clipList);
 	    *pClipRects = (XF86DRIClipRectPtr)REGION_RECTS(&pWin->clipList);
+
+	    if (!*numClipRects && pDRIPriv->fullscreen) {
+				/* use fake full-screen clip rect */
+		pDRIPriv->fullscreen_rect.x1 = *X;
+		pDRIPriv->fullscreen_rect.y1 = *Y;
+		pDRIPriv->fullscreen_rect.x2 = *X + *W;
+		pDRIPriv->fullscreen_rect.y2 = *Y + *H;
+
+		*numClipRects = 1;
+		*pClipRects   = &pDRIPriv->fullscreen_rect;
+				/* FIXME, remove this after debugging */
+		DRIDrvMsg(pScreen->myNum, X_INFO,
+			  "[DRI] fullscreen=%p fakecliprect=(%d,%d) (%d,%d)\n",
+			  pDRIPriv->fullscreen,
+			  pDRIPriv->fullscreen_rect.x1,
+			  pDRIPriv->fullscreen_rect.y1,
+			  pDRIPriv->fullscreen_rect.x2,
+			  pDRIPriv->fullscreen_rect.y2);
+	    }
 	    
 	    *backX = *X;
 	    *backY = *Y;
@@ -1070,6 +1105,7 @@ DRICreateInfoRec(void)
     inforec->wrap.ValidateTree          = DRIValidateTree;
     inforec->wrap.PostValidateTree      = DRIPostValidateTree;
     inforec->wrap.ClipNotify            = DRIClipNotify;
+    inforec->wrap.AdjustFrame           = DRIAdjustFrame;
 
     inforec->TransitionTo2d = 0;
     inforec->TransitionTo3d = 0;
@@ -1664,4 +1700,120 @@ DRIQueryVersion(int *majorVersion,
    *majorVersion = XF86DRI_MAJOR_VERSION;
    *minorVersion = XF86DRI_MINOR_VERSION;
    *patchVersion = XF86DRI_PATCH_VERSION;
+}
+
+static void
+_DRIAdjustFrame(ScrnInfoPtr pScrn, DRIScreenPrivPtr pDRIPriv, int x, int y)
+{
+    pDRIPriv->pSAREA->frame.x      = x;
+    pDRIPriv->pSAREA->frame.y      = y;
+    pDRIPriv->pSAREA->frame.width  = pScrn->frameX1 - x + 1;
+    pDRIPriv->pSAREA->frame.height = pScrn->frameY1 - y + 1;
+}
+
+void
+DRIAdjustFrame(int scrnIndex, int x, int y, int flags)
+{
+    ScreenPtr        pScreen  = screenInfo.screens[scrnIndex];
+    DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
+    ScrnInfoPtr      pScrn    = xf86Screens[pScreen->myNum];
+
+    if (!pDRIPriv || !pDRIPriv->pSAREA) {
+	DRIDrvMsg(scrnIndex, X_ERROR, "[DRI] No SAREA (%p %p)\n",
+		  pDRIPriv, pDRIPriv ? pDRIPriv->pSAREA : NULL);
+	return;
+    }
+
+    if (pDRIPriv->wrap.AdjustFrame) {
+	/* unwrap */
+	pScrn->AdjustFrame = pDRIPriv->wrap.AdjustFrame;
+	/* call lower layers */
+	(*pScrn->AdjustFrame)(scrnIndex, x, y, flags);
+	/* rewrap */
+	pDRIPriv->wrap.AdjustFrame = pScrn->AdjustFrame;
+	pScrn->AdjustFrame         = DRIAdjustFrame;
+    }
+
+    _DRIAdjustFrame(pScrn, pDRIPriv, x, y);
+
+				/* FIXME, remove this after debugging */
+    DRIDrvMsg(scrnIndex, X_INFO,
+	      "[DRI] Frame now at (%d,%d) (%d,%d) *************************\n",
+	      pDRIPriv->pSAREA->frame.x,
+	      pDRIPriv->pSAREA->frame.y,
+	      pDRIPriv->pSAREA->frame.width,
+	      pDRIPriv->pSAREA->frame.height);
+}
+
+Bool
+DRIOpenFullScreen(int scrnIndex, Drawable id, DrawablePtr pDrawable)
+{
+    ScreenPtr          pScreen     = screenInfo.screens[scrnIndex];
+    DRIScreenPrivPtr   pDRIPriv    = DRI_SCREEN_PRIV(pScreen);
+    ScrnInfoPtr        pScrn       = xf86Screens[pScreen->myNum];
+    WindowPtr	       pWin        = (WindowPtr)pDrawable;
+    XF86DRIClipRectPtr pClipRects  = (void *)REGION_RECTS(&pWin->clipList);
+    
+    DRIDrvMsg(scrnIndex, X_INFO,
+	      "[DRI] OpenFullScreen vtSema=%d (%d,%d) (%d,%d) rects=%d\n",
+	      pScrn->vtSema,
+	      pDrawable->x, pDrawable->y,
+	      pDrawable->width, pDrawable->height,
+	      REGION_NUM_RECTS(&pWin->clipList));
+    
+    _DRIAdjustFrame(pScrn, pDRIPriv, pScrn->frameX0, pScrn->frameY0);
+
+    if (!pScrn->vtSema) return FALSE; /* switched away */
+
+    if (pDrawable->x != pScrn->frameX0
+	|| pDrawable->y != pScrn->frameY0
+	|| pDrawable->width != pScrn->frameX1 - pScrn->frameX0 + 1
+	|| pDrawable->height != pScrn->frameY1 - pScrn->frameY0 + 1) {
+	return FALSE;
+    }
+
+    if (REGION_NUM_RECTS(&pWin->clipList) != 1) return FALSE;
+    if (pDrawable->x != pClipRects[0].x1
+	|| pDrawable->y != pClipRects[0].y1
+	|| pDrawable->width != pClipRects[0].x2 - pClipRects[0].x1
+	|| pDrawable->height != pClipRects[0].y2 - pClipRects[0].y1) {
+	return FALSE;
+    }
+
+    pScrn->EnableDisableFBAccess(scrnIndex, FALSE);
+    pScrn->vtSema        = FALSE;
+    pDRIPriv->fullscreen = pDrawable;
+    DRIClipNotify(pWin, 0, 0);
+		  
+    if (pScrn->FullScreenMode) pScrn->FullScreenMode(scrnIndex, TRUE);
+
+    DRIDrvMsg(scrnIndex, X_INFO, "[DRI] OpenFullScreen returning TRUE\n");
+    return TRUE;
+}
+
+Bool
+DRICloseFullScreen(int scrnIndex, Drawable id, DrawablePtr pDrawable)
+{
+    ScreenPtr        pScreen  = screenInfo.screens[scrnIndex];
+    DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
+    ScrnInfoPtr      pScrn    = xf86Screens[pScreen->myNum];
+    WindowPtr	     pWin     = (WindowPtr)pDrawable;
+    WindowOptPtr     optional = pWin->optional;
+    Mask             mask     = pWin->eventMask;
+
+    DRIDrvMsg(scrnIndex, X_INFO, "[DRI] CloseFullScreen\n");
+    
+    if (pScrn->FullScreenMode) pScrn->FullScreenMode(scrnIndex, FALSE);
+
+    pDRIPriv->fullscreen = NULL;
+    pScrn->vtSema        = TRUE;
+
+				/* Turn off expose events for the top window */
+    pWin->eventMask &= ~ExposureMask;
+    pWin->optional   = NULL;
+    pScrn->EnableDisableFBAccess(scrnIndex, TRUE);
+    pWin->eventMask  = mask;
+    pWin->optional   = optional;
+    
+    return TRUE;
 }
