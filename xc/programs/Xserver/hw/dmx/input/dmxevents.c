@@ -147,6 +147,9 @@ void dmxEnqueueRawEvent(xEvent *xE)
     miPointerPosition(&x, &y);
     dmxLog(dmxDebug, "Enqueuing 0x%0x @ %dx%d\n", xE->u.u.detail, x, y);
 #endif
+#if XTESTEXT1
+    if (dmxXTestEvent(xE)) return;
+#endif
 
     switch (xE->u.u.type) {
     case MotionNotify:
@@ -197,28 +200,28 @@ void dmxEnqueueXEvent(DMXInputInfo *dmxInput, XEvent *X)
         x.u.u.type                = KeyPress;
         x.u.u.detail              = X->xkey.keycode;
         x.u.keyButtonPointer.time = GetTimeInMillis();
-        mieqEnqueue(&x);
+        dmxEnqueueRawEvent(&x);
         break;
     case KeyRelease:
         if (dmxCheckFunctionKeys(dmxInput, X)) return;
         x.u.u.type                = KeyRelease;
         x.u.u.detail              = X->xkey.keycode;
         x.u.keyButtonPointer.time = GetTimeInMillis();
-        mieqEnqueue(&x);
+        dmxEnqueueRawEvent(&x);
         break;
     case ButtonPress:
         x.u.u.type                = ButtonPress;
         x.u.u.detail              = dmxGetButtonMapping(dmxInput,
                                                         X->xbutton.button);
         x.u.keyButtonPointer.time = GetTimeInMillis();
-        mieqEnqueue(&x);
+        dmxEnqueueRawEvent(&x);
         break;
     case ButtonRelease:
         x.u.u.type                = ButtonRelease;
         x.u.u.detail              = dmxGetButtonMapping(dmxInput,
                                                         X->xbutton.button);
         x.u.keyButtonPointer.time = GetTimeInMillis();
-        mieqEnqueue(&x);
+        dmxEnqueueRawEvent(&x);
         break;
     case MotionNotify:
         dmxEnqueueRawEvent(&x);
@@ -231,7 +234,7 @@ void dmxEnqueueXEvent(DMXInputInfo *dmxInput, XEvent *X)
         break;
         
     default:
-#if 1 || DMX_EVENTS_DEBUG
+#if 1 || DMX_EVENTS_DEBUG       /* FIXME: remove 1 || */
         dmxLogInput(dmxInput, "Unhandled event (%d): %s\n",
                     X->type, dmxEventName(X->type));
 #endif
