@@ -42,6 +42,10 @@ typedef struct {
    drmHandle regsHandle;
    drmSize regsSize;
 
+   drmHandle pciHandle;
+   drmSize pciSize;
+   int pciMode;
+
    drmHandle agpHandle;
    drmSize agpSize;
    int agpMode;

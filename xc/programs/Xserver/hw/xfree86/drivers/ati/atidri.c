@@ -30,6 +30,7 @@
 
 /* Driver data structures */
 #include "ati.h"
+#include "atibus.h"
 #include "atidri.h"
 #include "atiregs.h"
 #include "atistruct.h"
@@ -421,7 +422,7 @@ static Bool ATIDRIAgpInit( ScreenPtr pScreen )
 
 
    if ( drmAgpAcquire( pATI->drmFD ) < 0 ) {
-      xf86DrvMsg( pScreen->myNum, X_ERROR, "[agp] AGP not available\n" );
+      xf86DrvMsg( pScreen->myNum, X_WARNING, "[agp] AGP not available\n" );
       return FALSE;
    }
 
@@ -646,6 +647,54 @@ static Bool ATIDRIAgpInit( ScreenPtr pScreen )
    /* Enable bus mastering in PCI config space */
    xf86EnablePciBusMaster( pATI->PCIInfo, TRUE );
 
+   return TRUE;
+}
+
+static Bool ATIDRIPciInit( ScreenPtr pScreen )
+{
+   ScrnInfoPtr pScreenInfo = xf86Screens[pScreen->myNum];
+   ATIPtr pATI = ATIPTR(pScreenInfo);
+   ATIDRIServerInfoPtr pATIDRIServer = pATI->pDRIServerInfo;
+
+   int ret;
+   
+   ret = drmScatterGatherAlloc( pATI->drmFD, pATIDRIServer->agpSize*1024*1024, 
+	                        &pATIDRIServer->pciHandle );
+   if ( ret < 0 ) {
+      xf86DrvMsg( pScreen->myNum, X_ERROR, "[pci] Out of memory (%d)\n", ret );
+      return FALSE;
+   }
+   xf86DrvMsg( pScreen->myNum, X_INFO, 
+	       "[pci] %d kB allocated with handle 0x%08x\n",
+	       pATIDRIServer->agpSize*1024, pATIDRIServer->pciHandle );
+  
+
+
+   
+   if ( drmAddMap( pATI->drmFD, 0, pATIDRIServer->bufferSize,
+		   DRM_SCATTER_GATHER, 0, &pATIDRIServer->bufferHandle ) < 0 ) {
+      xf86DrvMsg( pScreen->myNum, X_ERROR,
+		  "[pci] Could not add vertex buffers mapping\n" );
+      return FALSE;
+   }
+   xf86DrvMsg( pScreen->myNum, X_INFO,
+	       "[pci] vertex buffers handle = 0x%08lx\n",
+	       pATIDRIServer->bufferHandle );
+
+   if ( drmMap( pATI->drmFD, pATIDRIServer->bufferHandle,
+		pATIDRIServer->bufferSize, &pATIDRIServer->bufferMap ) < 0 ) {
+      xf86DrvMsg( pScreen->myNum, X_ERROR,
+		  "[pci] Could not map vertex buffers\n" );
+      return FALSE;
+   }
+   xf86DrvMsg( pScreen->myNum, X_INFO,
+	       "[pci] Vertex buffers mapped at 0x%08lx\n",
+	       (unsigned long)pATIDRIServer->bufferMap );
+
+  
+
+
+   
    return TRUE;
 }
 
@@ -908,11 +957,21 @@ Bool ATIDRIScreenInit( ScreenPtr pScreen )
 
    pATI->pDRIServerInfo = pATIDRIServer;
 
-   if ( !ATIDRIAgpInit( pScreen ) ) {
+   /* Initialize AGP */
+   if ( pATI->BusType == ATI_BUS_AGP && !ATIDRIAgpInit( pScreen ) ) {
+      xf86DrvMsg( pScreen->myNum, X_WARNING, "[agp] AGP failed to initialize -- falling back to PCI mode.\n" );
+      xf86DrvMsg( pScreen->myNum, X_WARNING, "[agp] Make sure you have the agpgart kernel module loaded.\n" );
+      /* FIXME: remove this when we have IsPCI var */
       ATIDRICloseScreen( pScreen );
       return FALSE;
    }
 
+   /* Initialize PCIGART */
+   if ( pATI->BusType == ATI_BUS_PCI && !ATIDRIPciInit( pScreen ) ) {
+      ATIDRICloseScreen( pScreen );
+      return FALSE;
+   }
+   
    if ( !ATIDRIMapInit( pScreen ) ) {
       ATIDRICloseScreen( pScreen );
       return FALSE;
@@ -1027,6 +1086,10 @@ void ATIDRICloseScreen( ScreenPtr pScreen )
       drmAgpFree( pATI->drmFD, pATIDRIServer->agpHandle );
       pATIDRIServer->agpHandle = 0;
       drmAgpRelease( pATI->drmFD );
+   }
+   if ( pATIDRIServer->pciHandle ) {
+      drmScatterGatherFree( pATI->drmFD, pATIDRIServer->pciHandle );
+      pATIDRIServer->pciHandle = 0;
    }
 
    /* De-allocate all DRI resources */
