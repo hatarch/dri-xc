@@ -77,11 +77,10 @@ XMesaInitDriver( __DRIscreenPrivate *sPriv )
 
    /* Check the DRI version */
    if ( XF86DRIQueryVersion( sPriv->display, &major, &minor, &patch ) ) {
-      if ( major != 3 ||
-	   minor != 0 ||
-	   patch < 0 ) {
+      if ( major != 4 ||
+	   minor < 0 ) {
 	 sprintf( msg,
-		  "3dfx DRI driver expected DRI version 3.0.x "
+		  "3dfx DRI driver expected DRI version 4.0.x "
 		  "but got version %d.%d.%d",
 		  major, minor, patch );
 	 __driMesaMessage( msg );
@@ -91,8 +90,7 @@ XMesaInitDriver( __DRIscreenPrivate *sPriv )
 
    /* Check that the DDX driver version is compatible */
    if ( sPriv->ddxMajor != 1 ||
-	sPriv->ddxMinor != 0 ||
-	sPriv->ddxPatch < 0 ) {
+	sPriv->ddxMinor < 0 ) {
       sprintf( msg,
 	       "3dfx DRI driver expected DDX driver version 1.0.x "
 	       "but got version %d.%d.%d",
@@ -103,8 +101,7 @@ XMesaInitDriver( __DRIscreenPrivate *sPriv )
 
    /* Check that the DRM driver version is compatible */
    if ( sPriv->drmMajor != 1 ||
-	sPriv->drmMinor != 0 ||
-	sPriv->drmPatch < 0 ) {
+	sPriv->drmMinor < 0 ) {
       sprintf( msg,
 	       "3dfx DRI driver expected DRM driver version 1.0.x "
 	       "but got version %d.%d.%d",
