@@ -705,7 +705,7 @@ static void i810UpdateTex0State( GLcontext *ctx )
    struct gl_texture_object	*tObj;
    i810TextureObjectPtr t;
    int ma_modulate_op;
-
+   int format;
 
    tObj = ctx->Texture.Unit[0].Current;
 
@@ -757,9 +757,11 @@ static void i810UpdateTex0State( GLcontext *ctx )
    if (t->MemBlock)
       i810UpdateTexLRU( imesa, t );
   
+   format = t->image[0].internalFormat;
+
    switch (ctx->Texture.Unit[0].EnvMode) {
    case GL_REPLACE:
-      if (t->image[0].internalFormat == GL_ALPHA) 
+      if (format == GL_ALPHA) 
 	 imesa->Setup[I810_CTXREG_MC0] = ( GFX_OP_MAP_COLOR_STAGES |
 					   MC_STAGE_0 |
 					   MC_UPDATE_DEST |
@@ -782,7 +784,7 @@ static void i810UpdateTex0State( GLcontext *ctx )
 					   MC_UPDATE_OP |
 					   MC_OP_ARG1 );
 
-      if (t->image[0].internalFormat == GL_RGB) {
+      if (format == GL_RGB) {
 	 ma_modulate_op = MA_OP_ARG1;
       } else {
 	 ma_modulate_op = MA_OP_ARG2;
@@ -809,7 +811,7 @@ static void i810UpdateTex0State( GLcontext *ctx )
 					MC_UPDATE_OP |
 					MC_OP_MODULATE );
 
-      if (t->image[0].internalFormat == GL_RGB) {
+      if (format == GL_RGB) {
 	 ma_modulate_op = MA_OP_ARG1;
       } else {
 	 ma_modulate_op = MA_OP_MODULATE;
@@ -826,7 +828,8 @@ static void i810UpdateTex0State( GLcontext *ctx )
       break;
 
    case GL_ADD:
-      if (t->image[0].internalFormat == GL_ALPHA)
+      if (format == GL_ALPHA) {
+         /* Cv = Cf */
 	 imesa->Setup[I810_CTXREG_MC0] = ( GFX_OP_MAP_COLOR_STAGES |
 					   MC_STAGE_0 |
 					   MC_UPDATE_DEST |
@@ -837,7 +840,9 @@ static void i810UpdateTex0State( GLcontext *ctx )
 					   MC_ARG2_ITERATED_COLOR |
 					   MC_UPDATE_OP |
 					   MC_OP_ARG2 );
-      else
+      }
+      else {
+         /* Cv = Cf + Ct */
          imesa->Setup[I810_CTXREG_MC0] = ( GFX_OP_MAP_COLOR_STAGES |
                                            MC_STAGE_0 |
                                            MC_UPDATE_DEST |
@@ -848,21 +853,48 @@ static void i810UpdateTex0State( GLcontext *ctx )
                                            MC_ARG2_ITERATED_COLOR |
                                            MC_UPDATE_OP |
                                            MC_OP_ADD );
+      }
 
-
-      imesa->Setup[I810_CTXREG_MA0] = ( GFX_OP_MAP_ALPHA_STAGES |
-					MA_STAGE_0 |
-					MA_UPDATE_ARG1 |
-					MA_ARG1_ITERATED_ALPHA |
-					MA_UPDATE_ARG2 |
-					MA_ARG2_TEX0_ALPHA |
-					MA_UPDATE_OP |
-					MA_OP_ADD );
+      /* alpha */
+      if (format == GL_ALPHA ||
+          format == GL_LUMINANCE_ALPHA ||
+          format == GL_RGBA) {
+         /* Av = Af * At */
+         imesa->Setup[I810_CTXREG_MA0] = ( GFX_OP_MAP_ALPHA_STAGES |
+                                           MA_STAGE_0 |
+                                           MA_UPDATE_ARG1 |
+                                           MA_ARG1_ITERATED_ALPHA |
+                                           MA_UPDATE_ARG2 |
+                                           MA_ARG2_TEX0_ALPHA |
+                                           MA_UPDATE_OP |
+                                           MA_OP_MODULATE );
+      }
+      else if (format == GL_LUMINANCE || format == GL_RGB) {
+         /* Av = Af */
+         imesa->Setup[I810_CTXREG_MA0] = ( GFX_OP_MAP_ALPHA_STAGES |
+                                           MA_STAGE_0 |
+                                           MA_UPDATE_ARG1 |
+                                           MA_ARG1_ITERATED_ALPHA |
+                                           MA_UPDATE_ARG2 |
+                                           MA_ARG2_ITERATED_ALPHA |
+                                           MA_UPDATE_OP |
+                                           MA_OP_ARG1 );
+      }
+      else {
+         /* Av = Af + At */
+         imesa->Setup[I810_CTXREG_MA0] = ( GFX_OP_MAP_ALPHA_STAGES |
+                                           MA_STAGE_0 |
+                                           MA_UPDATE_ARG1 |
+                                           MA_ARG1_ITERATED_ALPHA |
+                                           MA_UPDATE_ARG2 |
+                                           MA_ARG2_TEX0_ALPHA |
+                                           MA_UPDATE_OP |
+                                           MA_OP_ADD );
+      }
       break;
 
    case GL_DECAL:
-
-      if (t->image[0].internalFormat == GL_RGB) {
+      if (format == GL_RGB) {
          /* C = Ct */
 	 imesa->Setup[I810_CTXREG_MC0] = ( GFX_OP_MAP_COLOR_STAGES |
 					   MC_STAGE_0 |
@@ -901,7 +933,7 @@ static void i810UpdateTex0State( GLcontext *ctx )
 					MA_OP_ARG1 );
       break;
    case GL_BLEND:
-      if (t->image[0].internalFormat == GL_ALPHA) 
+      if (format == GL_ALPHA) 
 	 imesa->Setup[I810_CTXREG_MC0] = ( GFX_OP_MAP_COLOR_STAGES |
 					   MC_STAGE_0 |
 					   MC_UPDATE_DEST |
@@ -924,16 +956,20 @@ static void i810UpdateTex0State( GLcontext *ctx )
 					   MC_UPDATE_OP |
 					   MC_OP_LIN_BLEND_TEX0_COLOR );
 
-      if (t->image[0].internalFormat == GL_RGB) {
-	 imesa->Setup[I810_CTXREG_MA0] = ( GFX_OP_MAP_ALPHA_STAGES |
-					   MA_STAGE_0 |
-					   MA_UPDATE_ARG1 |
-					   MA_ARG1_ALPHA_FACTOR |
-					   MA_UPDATE_ARG2 |
-					   MA_ARG2_ITERATED_ALPHA |
-					   MA_UPDATE_OP |
-					   MA_OP_ARG1 );
-      } else {
+      /* alpha */
+      if (format == GL_LUMINANCE || format == GL_RGB) {
+         /* Av = Af */
+         imesa->Setup[I810_CTXREG_MA0] = ( GFX_OP_MAP_ALPHA_STAGES |
+                                           MA_STAGE_0 |
+                                           MA_UPDATE_ARG1 |
+                                           MA_ARG1_ITERATED_ALPHA |
+                                           MA_UPDATE_ARG2 |
+                                           MA_ARG2_ITERATED_ALPHA |
+                                           MA_UPDATE_OP |
+                                           MA_OP_ARG1 );
+      }
+      else if (format == GL_INTENSITY) {
+         /* Av = Af(1-It)+AcIt */
 	 imesa->Setup[I810_CTXREG_MA0] = ( GFX_OP_MAP_ALPHA_STAGES |
 					   MA_STAGE_0 |
 					   MA_UPDATE_ARG1 |
@@ -942,6 +978,16 @@ static void i810UpdateTex0State( GLcontext *ctx )
 					   MA_ARG2_ITERATED_ALPHA |
 					   MA_UPDATE_OP |
 					   MA_OP_LIN_BLEND_TEX0_ALPHA );
+      } else {
+         /* Av = AfAt */
+	 imesa->Setup[I810_CTXREG_MA0] = ( GFX_OP_MAP_ALPHA_STAGES |
+					   MA_STAGE_0 |
+					   MA_UPDATE_ARG1 |
+					   MA_ARG1_TEX0_ALPHA |
+					   MA_UPDATE_ARG2 |
+					   MA_ARG2_ITERATED_ALPHA |
+					   MA_UPDATE_OP |
+					   MA_OP_MODULATE );
       }
       break;
 
@@ -959,7 +1005,7 @@ static void i810UpdateTex1State( GLcontext *ctx )
    i810ContextPtr imesa = I810_CONTEXT(ctx);
    struct gl_texture_object	*tObj;
    i810TextureObjectPtr t;
-   int ma_modulate_op;
+   int ma_modulate_op, format;
 
 
    tObj = ctx->Texture.Unit[1].Current;
@@ -1017,6 +1063,8 @@ static void i810UpdateTex1State( GLcontext *ctx )
    if (t->MemBlock)
       i810UpdateTexLRU( imesa, t );
 
+   format = t->image[0].internalFormat;
+
    switch (ctx->Texture.Unit[1].EnvMode) {
    case GL_REPLACE:
       imesa->Setup[I810_CTXREG_MC1] = ( GFX_OP_MAP_COLOR_STAGES |
@@ -1030,7 +1078,7 @@ static void i810UpdateTex1State( GLcontext *ctx )
 					MC_UPDATE_OP |
 					MC_OP_ARG1 );
 
-      if (t->image[0].internalFormat == GL_RGB) {
+      if (format == GL_RGB) {
 	 ma_modulate_op = MA_OP_ARG1;
       } else {
 	 ma_modulate_op = MA_OP_ARG2;
@@ -1057,7 +1105,7 @@ static void i810UpdateTex1State( GLcontext *ctx )
 					MC_UPDATE_OP |
 					MC_OP_MODULATE );
 
-      if (t->image[0].internalFormat == GL_RGB) {
+      if (format == GL_RGB) {
 	 ma_modulate_op = MA_OP_ARG1;
       } else {
 	 ma_modulate_op = MA_OP_MODULATE;
@@ -1085,7 +1133,7 @@ static void i810UpdateTex1State( GLcontext *ctx )
 					MC_UPDATE_OP |
 					MC_OP_ADD );
 
-      if (t->image[0].internalFormat == GL_RGB) {
+      if (format == GL_RGB) {
 	 ma_modulate_op = MA_OP_ARG1;
       } else {
 	 ma_modulate_op = MA_OP_ADD;
@@ -1103,7 +1151,7 @@ static void i810UpdateTex1State( GLcontext *ctx )
 
 
    case GL_DECAL:
-      if (t->image[0].internalFormat == GL_RGB) {
+      if (format == GL_RGB) {
 	 imesa->Setup[I810_CTXREG_MC1] = ( GFX_OP_MAP_COLOR_STAGES |
 					   MC_STAGE_1 |
 					   MC_UPDATE_DEST |
@@ -1150,7 +1198,7 @@ static void i810UpdateTex1State( GLcontext *ctx )
 					MC_UPDATE_OP |
 					MC_OP_LIN_BLEND_TEX1_COLOR );
 
-      if (t->image[0].internalFormat == GL_RGB) {
+      if (format == GL_RGB) {
 	 imesa->Setup[I810_CTXREG_MA1] = ( GFX_OP_MAP_ALPHA_STAGES |
 					   MA_STAGE_1 |
 					   MA_UPDATE_ARG1 |
@@ -1213,13 +1261,17 @@ static void i810TexEnv( GLcontext *ctx, GLenum target,
 
       struct gl_texture_unit *texUnit = 
 	 &ctx->Texture.Unit[ctx->Texture.CurrentUnit];
-      GLfloat *fc = texUnit->EnvColor;
-      GLuint col;
+      const GLfloat *fc = texUnit->EnvColor;
+      GLuint r, g, b, a, col;
+      FLOAT_COLOR_TO_UBYTE_COLOR(r, fc[0]);
+      FLOAT_COLOR_TO_UBYTE_COLOR(g, fc[1]);
+      FLOAT_COLOR_TO_UBYTE_COLOR(b, fc[2]);
+      FLOAT_COLOR_TO_UBYTE_COLOR(a, fc[3]);
 
-      col = ((((GLubyte)fc[3])<<24) | 
-	     (((GLubyte)fc[0])<<16) | 
-	     (((GLubyte)fc[1])<<8) | 
-	     (((GLubyte)fc[2])<<0));
+      col = ((a << 24) | 
+	     (r << 16) | 
+	     (g <<  8) | 
+	     (b <<  0));
     
       if (imesa->Setup[I810_CTXREG_CF1] != col) {
 	 FLUSH_BATCH(imesa);	
