@@ -92,20 +92,20 @@ GLINTInitVisualConfigs(ScreenPtr pScreen)
 	   either alpha buffer or 3D rendering in Overlay */
 	numConfigs = 5;
 
-	if (!(pConfigs = (__GLXvisualConfig *)xnfcalloc(
+	if (!(pConfigs = (__GLXvisualConfig *)xcalloc(
 					    sizeof(__GLXvisualConfig),
 					    numConfigs))) {
 	    return FALSE;
 	}
 
-	if (!(pGlintConfigs = (GLINTConfigPrivPtr)xnfcalloc(
+	if (!(pGlintConfigs = (GLINTConfigPrivPtr)xcalloc(
 					    sizeof(GLINTConfigPrivRec),
 					    numConfigs))) {
 	    xfree(pConfigs);
 	    return FALSE;
 	}
 
-	if (!(pGlintConfigPtrs = (GLINTConfigPrivPtr *)xnfcalloc(
+	if (!(pGlintConfigPtrs = (GLINTConfigPrivPtr *)xcalloc(
 					    sizeof(GLINTConfigPrivPtr),
 					    numConfigs))) {
 	    xfree(pGlintConfigs);
@@ -345,7 +345,7 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
     if (!xf86LoaderCheckSymbol("drmAvailable"))        return FALSE;
     if (!xf86LoaderCheckSymbol("DRIQueryVersion")) {
       xf86DrvMsg(pScreen->myNum, X_ERROR,
-                 "GLINTDRIScreenInit failed (libdri.a too old)\n");
+                 "[dri] GLINTDRIScreenInit failed (libdri.a too old)\n");
       return FALSE;
     }
 
@@ -355,7 +355,9 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
        DRIQueryVersion(&major, &minor, &patch);
        if (major != 4 || minor < 0) {
           xf86DrvMsg(pScreen->myNum, X_ERROR,
-                     "GLINTDRIScreenInit failed (DRI version = %d.%d.%d, expected 4.0.x).  Disabling DRI.\n",
+                     "[dri] GLINTDRIScreenInit failed because of a version mismatch.\n"
+                     "[dri] libDRI version is %d.%d.%d but version 4.0.x is needed.\n"
+                     "[dri] Disabling DRI.\n",
                      major, minor, patch);
           return FALSE;
        }
@@ -412,7 +414,7 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
     pDRIInfo->SAREASize = SAREA_MAX;
 #endif
 
-    if (!(pGlintDRI = (GLINTDRIPtr)xnfcalloc(sizeof(GLINTDRIRec),1))) {
+    if (!(pGlintDRI = (GLINTDRIPtr)xcalloc(sizeof(GLINTDRIRec),1))) {
 	DRIDestroyInfoRec(pGlint->pDRIInfo);
 	return FALSE;
     }
@@ -446,10 +448,12 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
                 version->version_minor < 0) {
                 /* incompatible drm version */
                 xf86DrvMsg(pScreen->myNum, X_ERROR,
-                           "GLINTDRIScreenInit failed (DRM version = %d.%d.%d, expected 1.0.x).  Disabling DRI.\n",
-                           version->version_major,
-                           version->version_minor,
-                           version->version_patchlevel);
+                    "[dri] GLINTDRIScreenInit failed because of a version mismatch.\n"
+                    "[dri] gamma.o kernel module version is %d.%d.%d but version 1.0.x is needed.\n"
+                    "[dri] Disabling DRI.\n",
+                    version->version_major,
+                    version->version_minor,
+                    version->version_patchlevel);
                 GLINTDRICloseScreen(pScreen);
                 drmFreeVersion(version);
                 return FALSE;
@@ -622,7 +626,7 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
 	DRICloseScreen(pScreen);
 	return FALSE;
     }
-    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "visual configs initialized\n" );
+    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[dri] visual configs initialized.\n" );
 
     return TRUE;
 }

@@ -30,6 +30,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  * Authors:
  *   Gareth Hughes <gareth@valinux.com>
  *   Kevin E. Martin <martin@valinux.com>
+ *   Michel Dänzer <michdaen@iiic.ethz.ch>
  *
  */
 
@@ -49,6 +50,7 @@ static struct {
    quad_func		quad;
 } rast_tab[R128_MAX_TRIFUNC];
 
+#if X_BYTE_ORDER ==  X_LITTLE_ENDIAN
 #define R128_COLOR( to, from )						\
 do {									\
    (to)[0] = (from)[2];							\
@@ -56,6 +58,15 @@ do {									\
    (to)[2] = (from)[0];							\
    (to)[3] = (from)[3];							\
 } while (0)
+#else
+#define R128_COLOR( to, from )						\
+do {									\
+   (to)[0] = (from)[3];							\
+   (to)[1] = (from)[0];							\
+   (to)[2] = (from)[1];							\
+   (to)[3] = (from)[2];							\
+} while (0)
+#endif
 
 
 static void r128_null_quad( GLcontext *ctx, GLuint v0,

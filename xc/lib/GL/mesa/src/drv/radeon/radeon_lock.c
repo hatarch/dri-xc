@@ -71,8 +71,8 @@ void radeonGetLock( radeonContextPtr rmesa, GLuint flags )
     */
    XMESA_VALIDATE_DRAWABLE_INFO( rmesa->display, sPriv, dPriv );
 
-   if ( rmesa->lastStamp != dPriv->lastStamp ) {
-      rmesa->lastStamp = dPriv->lastStamp;
+   if ( rmesa->lastStamp != *(dPriv->pStamp) ) {
+      rmesa->lastStamp = *(dPriv->pStamp);
       rmesa->new_state |= RADEON_NEW_WINDOW | RADEON_NEW_CLIP;
       rmesa->SetupDone = 0;
    }

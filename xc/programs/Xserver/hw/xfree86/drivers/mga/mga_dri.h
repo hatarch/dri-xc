@@ -39,7 +39,7 @@
 
 /* Buffer are aligned on 4096 byte boundaries.
  */
-#define MGA_BUFFER_ALIGN      0x00000fff
+#define MGA_BUFFER_ALIGN	0x00000fff
 
 typedef struct {
    int reserved_map_agpstart;

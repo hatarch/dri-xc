@@ -120,20 +120,20 @@ static Bool MGAInitVisualConfigs( ScreenPtr pScreen )
    case 16:
       numConfigs = 8;
 
-      pConfigs = (__GLXvisualConfig*)xnfcalloc( sizeof(__GLXvisualConfig),
+      pConfigs = (__GLXvisualConfig*)xcalloc( sizeof(__GLXvisualConfig),
 						numConfigs );
       if ( !pConfigs ) {
 	 return FALSE;
       }
 
-      pMGAConfigs = (MGAConfigPrivPtr)xnfcalloc( sizeof(MGAConfigPrivRec),
+      pMGAConfigs = (MGAConfigPrivPtr)xcalloc( sizeof(MGAConfigPrivRec),
 						 numConfigs );
       if ( !pMGAConfigs ) {
 	 xfree( pConfigs );
 	 return FALSE;
       }
 
-      pMGAConfigPtrs = (MGAConfigPrivPtr*)xnfcalloc( sizeof(MGAConfigPrivPtr),
+      pMGAConfigPtrs = (MGAConfigPrivPtr*)xcalloc( sizeof(MGAConfigPrivPtr),
 						     numConfigs );
       if ( !pMGAConfigPtrs ) {
 	 xfree( pConfigs );
@@ -216,20 +216,20 @@ static Bool MGAInitVisualConfigs( ScreenPtr pScreen )
    case 32:
       numConfigs = 8;
 
-      pConfigs = (__GLXvisualConfig*)xnfcalloc( sizeof(__GLXvisualConfig),
+      pConfigs = (__GLXvisualConfig*)xcalloc( sizeof(__GLXvisualConfig),
 						numConfigs );
       if ( !pConfigs ) {
 	 return FALSE;
       }
 
-      pMGAConfigs = (MGAConfigPrivPtr)xnfcalloc( sizeof(MGAConfigPrivRec),
+      pMGAConfigs = (MGAConfigPrivPtr)xcalloc( sizeof(MGAConfigPrivRec),
 						 numConfigs );
       if ( !pMGAConfigs ) {
 	 xfree( pConfigs );
 	 return FALSE;
       }
 
-      pMGAConfigPtrs = (MGAConfigPrivPtr*)xnfcalloc( sizeof(MGAConfigPrivPtr),
+      pMGAConfigPtrs = (MGAConfigPrivPtr*)xcalloc( sizeof(MGAConfigPrivPtr),
 						     numConfigs );
       if ( !pMGAConfigPtrs ) {
 	 xfree( pConfigs );
@@ -355,7 +355,7 @@ static void MGAWaitForIdleDMA( ScrnInfoPtr pScrn )
 	 return;
 
       xf86DrvMsg( pScrn->scrnIndex, X_ERROR,
-		  "Idle timed out, resetting engine...\n" );
+		  "[dri] Idle timed out, resetting engine...\n" );
 
       drmMGAEngineReset( pMga->drmFD );
    }
@@ -919,7 +919,7 @@ Bool MGADRIScreenInit( ScreenPtr pScreen )
    if ( !xf86LoaderCheckSymbol( "drmAvailable" ) )		return FALSE;
    if ( !xf86LoaderCheckSymbol( "DRIQueryVersion" ) ) {
       xf86DrvMsg( pScreen->myNum, X_ERROR,
-		  "MGADRIScreenInit failed (libdri.a too old)\n" );
+		  "[dri] MGADRIScreenInit failed (libdri.a too old)\n" );
       return FALSE;
    }
 
@@ -927,11 +927,11 @@ Bool MGADRIScreenInit( ScreenPtr pScreen )
    {
       int major, minor, patch;
       DRIQueryVersion( &major, &minor, &patch );
-      if ( major != 4 || minor < 0) {
+      if ( major != 4 || minor < 0 ) {
          xf86DrvMsg( pScreen->myNum, X_ERROR,
-		     "[drm] MGADRIScreenInit failed "
-		     "(DRI version = %d.%d.%d, expected 4.0.x).  "
-		     "Disabling DRI.\n",
+		     "[dri] MGADRIScreenInit failed because of a version mismatch.\n"
+		     "[dri] libDRI version = %d.%d.%d but version 4.0.x is needed.\n"
+		     "[dri] Disabling the DRI.\n",
 		     major, minor, patch );
          return FALSE;
       }
@@ -943,14 +943,17 @@ Bool MGADRIScreenInit( ScreenPtr pScreen )
 
    if ( (pScrn->bitsPerPixel / 8) != 2 &&
 	(pScrn->bitsPerPixel / 8) != 4 ) {
-      xf86DrvMsg( pScreen->myNum, X_INFO,
-		  "[drm] Direct rendering only supported in 16 and 32 bpp modes\n" );
+      xf86DrvMsg( pScreen->myNum, X_ERROR,
+		  "[dri] Direct rendering only supported in 16 and 32 bpp modes\n" );
       return FALSE;
    }
 
    pDRIInfo = DRICreateInfoRec();
-   if ( !pDRIInfo )
+   if ( !pDRIInfo ) {
+      xf86DrvMsg( pScreen->myNum, X_ERROR,
+		  "[dri] DRICreateInfoRec() failed\n" );
       return FALSE;
+   }
    pMga->pDRIInfo = pDRIInfo;
 
    pDRIInfo->drmDriverName = MGAKernelDriverName;
@@ -998,7 +1001,7 @@ Bool MGADRIScreenInit( ScreenPtr pScreen )
 
    pDRIInfo->SAREASize = SAREA_MAX;
 
-   pMGADRI = (MGADRIPtr)xnfcalloc( sizeof(MGADRIRec), 1 );
+   pMGADRI = (MGADRIPtr)xcalloc( sizeof(MGADRIRec), 1 );
    if ( !pMGADRI ) {
       DRIDestroyInfoRec( pMga->pDRIInfo );
       pMga->pDRIInfo = 0;
@@ -1008,7 +1011,7 @@ Bool MGADRIScreenInit( ScreenPtr pScreen )
    }
 
    pMGADRIServer = (MGADRIServerPrivatePtr)
-      xnfcalloc( sizeof(MGADRIServerPrivateRec), 1 );
+      xcalloc( sizeof(MGADRIServerPrivateRec), 1 );
    if ( !pMGADRIServer ) {
       xfree( pMGADRI );
       DRIDestroyInfoRec( pMga->pDRIInfo );
@@ -1056,7 +1059,7 @@ Bool MGADRIScreenInit( ScreenPtr pScreen )
       DRIDestroyInfoRec( pMga->pDRIInfo );
       pMga->pDRIInfo = 0;
       xf86DrvMsg( pScreen->myNum, X_ERROR,
-		  "[drm] DRIScreenInit Failed\n" );
+		  "[drm] DRIScreenInit failed.  Disabling DRI.\n" );
       return FALSE;
    }
 
@@ -1065,12 +1068,12 @@ Bool MGADRIScreenInit( ScreenPtr pScreen )
       drmVersionPtr version = drmGetVersion(pMga->drmFD);
       if ( version ) {
          if ( version->version_major != 3 ||
-	      version->version_minor < 0) {
+	      version->version_minor < 0 ) {
             /* incompatible drm version */
             xf86DrvMsg( pScreen->myNum, X_ERROR,
-			"[drm] MGADRIScreenInit failed "
-			"(DRM version = %d.%d.%d, expected 3.0.x).  "
-			"Disabling DRI.\n",
+			"[dri] MGADRIScreenInit failed because of a version mismatch.\n"
+			"[dri] mga.o kernel module version is %d.%d.%d but version 3.0.x is needed.\n"
+			"[dri] Disabling DRI.\n",
 			version->version_major,
 			version->version_minor,
 			version->version_patchlevel );
@@ -1114,7 +1117,7 @@ Bool MGADRIScreenInit( ScreenPtr pScreen )
       DRICloseScreen( pScreen );
       return FALSE;
    }
-   xf86DrvMsg( pScrn->scrnIndex, X_INFO, "visual configs initialized\n" );
+   xf86DrvMsg( pScrn->scrnIndex, X_INFO, "[dri] visual configs initialized\n" );
 
    return TRUE;
 }

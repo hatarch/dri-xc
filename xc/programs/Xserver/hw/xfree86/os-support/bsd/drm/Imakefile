@@ -58,6 +58,7 @@ DependSubdirs($(SUBDIRS))
 #if DoLoadableServer
 LinkSourceFile(drmmodule.c,$(XF86OSSRC)/linux/drm)
 #endif
+LinkSourceFile(xf86drm.c,$(XF86OSSRC)/linux/drm)
 LinkSourceFile(xf86drmHash.c,$(XF86OSSRC)/linux/drm)
 LinkSourceFile(xf86drmI810.c,$(XF86OSSRC)/linux/drm)
 LinkSourceFile(xf86drmMga.c,$(XF86OSSRC)/linux/drm)
