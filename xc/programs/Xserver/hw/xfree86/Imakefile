@@ -97,7 +97,7 @@ SUBDIRS = os-support common $(XAADIR) $(XF1BPPDIR) $(XF4BPPDIR) \
           $(XF8_32BPPDIR) $(XF8_16BPPDIR) $(XF24_32BPPDIR) $(SHADOWFBDIR) \
 	  drivers $(LOADERDIR) $(VGAHWDIR) $(FBDEVHWDIR) $(RAMDACDIR) \
 	  $(RACDIR) $(I2CDIR) $(DDCDIR) $(INPUTDIR) $(INT10DIR) parser \
-          scanpci doc xf86config dummylib $(XF86CFGDIR) $(XF86SETUPDIR) etc \
+          scanpci doc dummylib $(XF86CFGDIR) $(XF86SETUPDIR) etc \
           $(SUPERPROBE) $(DRIVERSDK) $(XF8_32WIDDIR)
 
 #if !defined(OS2Architecture) && !defined(cygwinArchitecture)
