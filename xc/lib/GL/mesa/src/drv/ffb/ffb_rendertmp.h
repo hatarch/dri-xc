@@ -18,16 +18,16 @@
 #define FFB_PRIM_COLOR_COST			0
 #if (IND & FFB_ALPHA_BIT)
 #define FFB_SET_VERTEX_COLOR(VTX)		\
-	ffb->alpha = (VTX)->color[0].alpha;	\
-	ffb->red = (VTX)->color[0].red;		\
-	ffb->green = (VTX)->color[0].green;	\
-	ffb->blue = (VTX)->color[0].blue
+	ffb->alpha = FFB_GET_ALPHA(VTX);	\
+	ffb->red   = FFB_GET_RED(VTX);		\
+	ffb->green = FFB_GET_GREEN(VTX);	\
+	ffb->blue  = FFB_GET_BLUE(VTX)
 #define FFB_VERTEX_COLOR_COST			4
 #else
 #define FFB_SET_VERTEX_COLOR(VTX)		\
-	ffb->red = (VTX)->color[0].red;		\
-	ffb->green = (VTX)->color[0].green;	\
-	ffb->blue = (VTX)->color[0].blue
+	ffb->red   = FFB_GET_RED(VTX);		\
+	ffb->green = FFB_GET_GREEN(VTX);	\
+	ffb->blue  = FFB_GET_BLUE(VTX)
 #define FFB_VERTEX_COLOR_COST			3
 #endif
 #endif

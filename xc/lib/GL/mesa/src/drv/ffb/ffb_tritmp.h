@@ -70,41 +70,41 @@ static void TAG(ffb_triangle)( GLcontext *ctx,
 	FFB_DUMP_VERTEX(v0);
 #if !(IND & FFB_TRI_FLAT_BIT)
 #if (IND & FFB_TRI_ALPHA_BIT)
-	ffb->alpha = v0->color[0].alpha;
+	ffb->alpha = FFB_GET_ALPHA(v0);
 #endif
-	ffb->red = v0->color[0].red;
-	ffb->green = v0->color[0].green;
-	ffb->blue = v0->color[0].blue;
+	ffb->red   = FFB_GET_RED(v0);
+	ffb->green = FFB_GET_GREEN(v0);
+	ffb->blue  = FFB_GET_BLUE(v0);
 #endif
-	ffb->z = FFB_GET_Z(v0);
-	ffb->ryf = FFB_GET_Y(v0);
-	ffb->rxf = FFB_GET_X(v0);
+	ffb->z     = FFB_GET_Z(v0);
+	ffb->ryf   = FFB_GET_Y(v0);
+	ffb->rxf   = FFB_GET_X(v0);
 
 	FFB_DUMP_VERTEX(v1);
 #if !(IND & FFB_TRI_FLAT_BIT)
 #if (IND & FFB_TRI_ALPHA_BIT)
-	ffb->alpha = v1->color[0].alpha;
+	ffb->alpha = FFB_GET_ALPHA(v1);
 #endif
-	ffb->red = v1->color[0].red;
-	ffb->green = v1->color[0].green;
-	ffb->blue = v1->color[0].blue;
+	ffb->red   = FFB_GET_RED(v1);
+	ffb->green = FFB_GET_GREEN(v1);
+	ffb->blue  = FFB_GET_BLUE(v1);
 #endif
-	ffb->z = FFB_GET_Z(v1);
-	ffb->y = FFB_GET_Y(v1);
-	ffb->x = FFB_GET_X(v1);
+	ffb->z     = FFB_GET_Z(v1);
+	ffb->y     = FFB_GET_Y(v1);
+	ffb->x     = FFB_GET_X(v1);
 
 	FFB_DUMP_VERTEX(v2);
 #if !(IND & FFB_TRI_FLAT_BIT)
 #if (IND & FFB_TRI_ALPHA_BIT)
-	ffb->alpha = v2->color[0].alpha;
+	ffb->alpha = FFB_GET_ALPHA(v2);
 #endif
-	ffb->red = v2->color[0].red;
-	ffb->green = v2->color[0].green;
-	ffb->blue = v2->color[0].blue;
+	ffb->red   = FFB_GET_RED(v2);
+	ffb->green = FFB_GET_GREEN(v2);
+	ffb->blue  = FFB_GET_BLUE(v2);
 #endif
-	ffb->z = FFB_GET_Z(v2);
-	ffb->y = FFB_GET_Y(v2);
-	ffb->x = FFB_GET_X(v2);
+	ffb->z     = FFB_GET_Z(v2);
+	ffb->y     = FFB_GET_Y(v2);
+	ffb->x     = FFB_GET_X(v2);
 
 	fmesa->ffbScreen->rp_active = 1;
 }
@@ -177,54 +177,54 @@ static void TAG(ffb_quad)(GLcontext *ctx,
 	FFB_DUMP_VERTEX(v0);
 #if !(IND & FFB_TRI_FLAT_BIT)
 #if (IND & FFB_TRI_ALPHA_BIT)
-	ffb->alpha = v0->color[0].alpha;
+	ffb->alpha = FFB_GET_ALPHA(v0);
 #endif
-	ffb->red = v0->color[0].red;
-	ffb->green = v0->color[0].green;
-	ffb->blue = v0->color[0].blue;
+	ffb->red   = FFB_GET_RED(v0);
+	ffb->green = FFB_GET_GREEN(v0);
+	ffb->blue  = FFB_GET_BLUE(v0);
 #endif
-	ffb->z = FFB_GET_Z(v0);
-	ffb->ryf = FFB_GET_Y(v0);
-	ffb->rxf = FFB_GET_X(v0);
+	ffb->z     = FFB_GET_Z(v0);
+	ffb->ryf   = FFB_GET_Y(v0);
+	ffb->rxf   = FFB_GET_X(v0);
 
 	FFB_DUMP_VERTEX(v1);
 #if !(IND & FFB_TRI_FLAT_BIT)
 #if (IND & FFB_TRI_ALPHA_BIT)
-	ffb->alpha = v1->color[0].alpha;
+	ffb->alpha = FFB_GET_ALPHA(v1);
 #endif
-	ffb->red = v1->color[0].red;
-	ffb->green = v1->color[0].green;
-	ffb->blue = v1->color[0].blue;
+	ffb->red   = FFB_GET_RED(v1);
+	ffb->green = FFB_GET_GREEN(v1);
+	ffb->blue  = FFB_GET_BLUE(v1);
 #endif
-	ffb->z = FFB_GET_Z(v1);
-	ffb->y = FFB_GET_Y(v1);
-	ffb->x = FFB_GET_X(v1);
+	ffb->z     = FFB_GET_Z(v1);
+	ffb->y     = FFB_GET_Y(v1);
+	ffb->x     = FFB_GET_X(v1);
 
 	FFB_DUMP_VERTEX(v2);
 #if !(IND & FFB_TRI_FLAT_BIT)
 #if (IND & FFB_TRI_ALPHA_BIT)
-	ffb->alpha = v2->color[0].alpha;
+	ffb->alpha = FFB_GET_ALPHA(v2);
 #endif
-	ffb->red = v2->color[0].red;
-	ffb->green = v2->color[0].green;
-	ffb->blue = v2->color[0].blue;
+	ffb->red   = FFB_GET_RED(v2);
+	ffb->green = FFB_GET_GREEN(v2);
+	ffb->blue  = FFB_GET_BLUE(v2);
 #endif
-	ffb->z = FFB_GET_Z(v2);
-	ffb->y = FFB_GET_Y(v2);
-	ffb->x = FFB_GET_X(v2);
+	ffb->z     = FFB_GET_Z(v2);
+	ffb->y     = FFB_GET_Y(v2);
+	ffb->x     = FFB_GET_X(v2);
 
 	FFB_DUMP_VERTEX(v3);
 #if !(IND & FFB_TRI_FLAT_BIT)
 #if (IND & FFB_TRI_ALPHA_BIT)
-	ffb->alpha = v3->color[0].alpha;
+	ffb->alpha = FFB_GET_ALPHA(v3);
 #endif
-	ffb->red = v3->color[0].red;
-	ffb->green = v3->color[0].green;
-	ffb->blue = v3->color[0].blue;
+	ffb->red   = FFB_GET_RED(v3);
+	ffb->green = FFB_GET_GREEN(v3);
+	ffb->blue  = FFB_GET_BLUE(v3);
 #endif
-	ffb->z = FFB_GET_Z(v3);
-	ffb->dmyf = FFB_GET_Y(v3);
-	ffb->dmxf = FFB_GET_X(v3);
+	ffb->z     = FFB_GET_Z(v3);
+	ffb->dmyf  = FFB_GET_Y(v3);
+	ffb->dmxf  = FFB_GET_X(v3);
 
 	fmesa->ffbScreen->rp_active = 1;
 }

@@ -56,20 +56,12 @@ static void ffb_print_vertex(const ffb_vertex *v)
 		"X[%f] Y[%f] Z[%f]\n",
 		v, v->x, v->y, v->z);
 	fprintf(stderr, "Vertex @(%p): "
-		"A[%c%1d.%d] R[%c%1d.%d] G[%c%1d.%d] B[%c%1d.%d]\n",
+		"A[%f] R[%f] G[%f] B[%f]\n",
 		v,
-		(v->color[0].alpha & (1 << 31)) ? '-' : ' ',
-		(v->color[0].alpha & (1 << 30)) >> 30,
-		(v->color[0].alpha & ((1 << 30) - 1)),
-		(v->color[0].red & (1 << 31)) ? '-' : ' ',
-		(v->color[0].red & (1 << 30)) >> 30,
-		(v->color[0].red & ((1 << 30) - 1)),
-		(v->color[0].green & (1 << 31)) ? '-' : ' ',
-		(v->color[0].green & (1 << 30)) >> 30,
-		(v->color[0].green & ((1 << 30) - 1)),
-		(v->color[0].blue & (1 << 31)) ? '-' : ' ',
-		(v->color[0].blue & (1 << 30)) >> 30,
-		(v->color[0].blue & ((1 << 30) - 1)));
+		v->color[0].alpha,
+		v->color[0].red,
+		v->color[0].green,
+		v->color[0].blue);
 }
 #define FFB_DUMP_VERTEX(V)	ffb_print_vertex(V)
 #else

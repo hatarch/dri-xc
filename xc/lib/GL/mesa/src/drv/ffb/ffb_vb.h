@@ -35,7 +35,7 @@ static __inline__ int iround(float f)
 #define FFB_XY_FROM_FLOAT(VAL)	  FFB_16_16_FLOAT_TO_FIXED(VAL)
 #define FFB_XY_TO_FLOAT(VAL)	  FFB_16_16_FIXED_TO_FLOAT(VAL)
 
-#define FFB_UBYTE_FROM_COLOR(VAL) (((GLuint)(FFB_2_30_FIXED_TO_FLOAT(VAL) * 255.0)))
+#define FFB_UBYTE_FROM_COLOR(VAL) (((GLuint)((VAL) * 255.0)))
 
 #define FFB_PACK_CONST_UBYTE_ARGB_COLOR(C) 		\
         ((FFB_UBYTE_FROM_COLOR(C.alpha) << 24) |	\
@@ -43,14 +43,7 @@ static __inline__ int iround(float f)
          (FFB_UBYTE_FROM_COLOR(C.green) <<  8) |	\
          (FFB_UBYTE_FROM_COLOR(C.red)   <<  0))
 
-#define FFB_COLOR_FROM_UNCLAMPED_FLOAT(VAL) FFB_2_30_FLOAT_TO_FIXED(CLAMP((VAL), 0.0f, 1.0f))
-
-#define FFB_PACK_VERTEX_FLOAT_ARGB_COLOR(v, n, col) 		\
-	v->color[n].alpha = FFB_COLOR_FROM_UNCLAMPED_FLOAT(col[3]);	\
-	v->color[n].red   = FFB_COLOR_FROM_UNCLAMPED_FLOAT(col[0]);	\
-	v->color[n].green = FFB_COLOR_FROM_UNCLAMPED_FLOAT(col[1]);	\
-	v->color[n].blue  = FFB_COLOR_FROM_UNCLAMPED_FLOAT(col[2]);	\
-
+#define FFB_COLOR_FROM_FLOAT(VAL) FFB_2_30_FLOAT_TO_FIXED(VAL)
 
 #define _FFB_NEW_VERTEX (_DD_NEW_TRI_LIGHT_TWOSIDE)
 

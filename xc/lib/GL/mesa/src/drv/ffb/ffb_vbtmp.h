@@ -73,10 +73,16 @@ static void TAG(emit)(GLcontext *ctx, GLuint start, GLuint end)
 			proj = (GLfloat (*)[4])((GLubyte *)proj + proj_stride);
 #endif
 #if (IND & (FFB_VB_RGBA_BIT))
-			FFB_PACK_VERTEX_FLOAT_ARGB_COLOR(v, 0, col0[0]);
+			v->color[0].alpha = CLAMP(col0[0][3], 0.0f, 1.0f);
+			v->color[0].red   = CLAMP(col0[0][0], 0.0f, 1.0f);
+			v->color[0].green = CLAMP(col0[0][1], 0.0f, 1.0f);
+			v->color[0].blue  = CLAMP(col0[0][2], 0.0f, 1.0f);
 			col0 = (GLfloat (*)[4])((GLubyte *)col0 + col0_stride);
 #if (IND & (FFB_VB_TWOSIDE_BIT))
-			FFB_PACK_VERTEX_FLOAT_ARGB_COLOR(v, 1, col1[0]);
+			v->color[1].alpha = CLAMP(col1[0][3], 0.0f, 1.0f);
+			v->color[1].red   = CLAMP(col1[0][0], 0.0f, 1.0f);
+			v->color[1].green = CLAMP(col1[0][1], 0.0f, 1.0f);
+			v->color[1].blue  = CLAMP(col1[0][2], 0.0f, 1.0f);
 			col1 = (GLfloat (*)[4])((GLubyte *)col1 + col1_stride);
 #endif
 #endif
@@ -91,9 +97,15 @@ static void TAG(emit)(GLcontext *ctx, GLuint start, GLuint end)
 			}
 #endif
 #if (IND & (FFB_VB_RGBA_BIT))
-			FFB_PACK_VERTEX_FLOAT_ARGB_COLOR(v, 0, col0[i]);
+			v->color[0].alpha = CLAMP(col0[i][3], 0.0f, 1.0f);
+			v->color[0].red   = CLAMP(col0[i][0], 0.0f, 1.0f);
+			v->color[0].green = CLAMP(col0[i][1], 0.0f, 1.0f);
+			v->color[0].blue  = CLAMP(col0[i][2], 0.0f, 1.0f);
 #if (IND & (FFB_VB_TWOSIDE_BIT))
-			FFB_PACK_VERTEX_FLOAT_ARGB_COLOR(v, 1, col1[i]);
+			v->color[1].alpha = CLAMP(col1[i][3], 0.0f, 1.0f);
+			v->color[1].red   = CLAMP(col1[i][0], 0.0f, 1.0f);
+			v->color[1].green = CLAMP(col1[i][1], 0.0f, 1.0f);
+			v->color[1].blue  = CLAMP(col1[i][2], 0.0f, 1.0f);
 #endif
 #endif
 		}
@@ -111,9 +123,6 @@ static void TAG(interp)(GLcontext *ctx, GLfloat t,
 	struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
 	const GLfloat *dstclip = VB->ClipPtr->data[edst];
 	GLfloat oow = 1.0 / dstclip[3];
-#endif
-#if (IND & (FFB_VB_RGBA_BIT))
-	GLfloat outTmp, inTmp, dstTmp;
 #endif
 #if (IND & (FFB_VB_XYZ_BIT | FFB_VB_RGBA_BIT))
 	ffb_vertex *dst = &fmesa->verts[edst];
@@ -145,51 +154,15 @@ static void TAG(interp)(GLcontext *ctx, GLfloat t,
 #endif
 
 #if (IND & (FFB_VB_RGBA_BIT))
-	/* XXX This interpolation would be simpler if we held the
-	 * XXX colors in float format until actual rendering just
-	 * XXX like we do now with XYZ. -DaveM
-	 */
-
-	outTmp = FFB_2_30_FIXED_TO_FLOAT(out->color[0].alpha);
-	inTmp  = FFB_2_30_FIXED_TO_FLOAT(in->color[0].alpha);
-	INTERP_F(t, dstTmp, outTmp, inTmp);
-	dst->color[0].alpha = FFB_2_30_FLOAT_TO_FIXED(dstTmp);
-
-	outTmp = FFB_2_30_FIXED_TO_FLOAT(out->color[0].red);
-	inTmp  = FFB_2_30_FIXED_TO_FLOAT(in->color[0].red);
-	INTERP_F(t, dstTmp, outTmp, inTmp);
-	dst->color[0].red = FFB_2_30_FLOAT_TO_FIXED(dstTmp);
-
-	outTmp = FFB_2_30_FIXED_TO_FLOAT(out->color[0].green);
-	inTmp  = FFB_2_30_FIXED_TO_FLOAT(in->color[0].green);
-	INTERP_F(t, dstTmp, outTmp, inTmp);
-	dst->color[0].green = FFB_2_30_FLOAT_TO_FIXED(dstTmp);
-
-	outTmp = FFB_2_30_FIXED_TO_FLOAT(out->color[0].blue);
-	inTmp  = FFB_2_30_FIXED_TO_FLOAT(in->color[0].blue);
-	INTERP_F(t, dstTmp, outTmp, inTmp);
-	dst->color[0].blue = FFB_2_30_FLOAT_TO_FIXED(dstTmp);
-
+	INTERP_F(t, dst->color[0].alpha, out->color[0].alpha, in->color[0].alpha);
+	INTERP_F(t, dst->color[0].red,   out->color[0].red,   in->color[0].red);
+	INTERP_F(t, dst->color[0].green, out->color[0].green, in->color[0].green);
+	INTERP_F(t, dst->color[0].blue,  out->color[0].blue,  in->color[0].blue);
 #if (IND & (FFB_VB_TWOSIDE_BIT))
-	outTmp = FFB_2_30_FIXED_TO_FLOAT(out->color[1].alpha);
-	inTmp  = FFB_2_30_FIXED_TO_FLOAT(in->color[1].alpha);
-	INTERP_F(t, dstTmp, outTmp, inTmp);
-	dst->color[1].alpha = FFB_2_30_FLOAT_TO_FIXED(dstTmp);
-
-	outTmp = FFB_2_30_FIXED_TO_FLOAT(out->color[1].red);
-	inTmp  = FFB_2_30_FIXED_TO_FLOAT(in->color[1].red);
-	INTERP_F(t, dstTmp, outTmp, inTmp);
-	dst->color[1].red = FFB_2_30_FLOAT_TO_FIXED(dstTmp);
-
-	outTmp = FFB_2_30_FIXED_TO_FLOAT(out->color[1].green);
-	inTmp  = FFB_2_30_FIXED_TO_FLOAT(in->color[1].green);
-	INTERP_F(t, dstTmp, outTmp, inTmp);
-	dst->color[1].green = FFB_2_30_FLOAT_TO_FIXED(dstTmp);
-
-	outTmp = FFB_2_30_FIXED_TO_FLOAT(out->color[1].blue);
-	inTmp  = FFB_2_30_FIXED_TO_FLOAT(in->color[1].blue);
-	INTERP_F(t, dstTmp, outTmp, inTmp);
-	dst->color[1].blue = FFB_2_30_FLOAT_TO_FIXED(dstTmp);
+	INTERP_F(t, dst->color[1].alpha, out->color[1].alpha, in->color[1].alpha);
+	INTERP_F(t, dst->color[1].red,   out->color[1].red,   in->color[1].red);
+	INTERP_F(t, dst->color[1].green, out->color[1].green, in->color[1].green);
+	INTERP_F(t, dst->color[1].blue,  out->color[1].blue,  in->color[1].blue);
 #endif
 #endif
 }

@@ -47,11 +47,11 @@ static __inline void TAG(ffb_line)(GLcontext *ctx, ffb_vertex *v0,
 
 #if !(IND & FFB_LINE_FLAT_BIT)
 #if (IND & FFB_LINE_ALPHA_BIT)
-	ffb->alpha	= v0->color[0].alpha;
+	ffb->alpha	= FFB_GET_ALPHA(v0);
 #endif
-	ffb->red	= v0->color[0].red;
-	ffb->green	= v0->color[0].green;
-	ffb->blue	= v0->color[0].blue;
+	ffb->red	= FFB_GET_RED(v0);
+	ffb->green	= FFB_GET_GREEN(v0);
+	ffb->blue	= FFB_GET_BLUE(v0);
 #endif
 	ffb->z		= FFB_GET_Z(v0);
 	ffb->ryf	= FFB_GET_Y(v0);
@@ -59,11 +59,11 @@ static __inline void TAG(ffb_line)(GLcontext *ctx, ffb_vertex *v0,
 
 #if !(IND & FFB_LINE_FLAT_BIT)
 #if (IND & FFB_LINE_ALPHA_BIT)
-	ffb->alpha	= v1->color[0].alpha;
+	ffb->alpha	= FFB_GET_ALPHA(v1);
 #endif
-	ffb->red	= v1->color[0].red;
-	ffb->green	= v1->color[0].green;
-	ffb->blue	= v1->color[0].blue;
+	ffb->red	= FFB_GET_RED(v1);
+	ffb->green	= FFB_GET_GREEN(v1);
+	ffb->blue	= FFB_GET_BLUE(v1);
 #endif
 	ffb->z		= FFB_GET_Z(v1);
 	ffb->y		= FFB_GET_Y(v1);

@@ -10,13 +10,21 @@
 
 #include "ffb_xmesa.h"
 
-/* These are all in 2:30 signed fixed point format. */
 typedef struct {
-	GLuint	alpha;
-	GLuint	red;
-	GLuint	green;
-	GLuint	blue;
+	GLfloat	alpha;
+	GLfloat	red;
+	GLfloat	green;
+	GLfloat	blue;
 } ffb_color;
+
+#define FFB_GET_ALPHA(VTX)	\
+	FFB_COLOR_FROM_FLOAT((VTX)->color[0].alpha)
+#define FFB_GET_RED(VTX)	\
+	FFB_COLOR_FROM_FLOAT((VTX)->color[0].red)
+#define FFB_GET_GREEN(VTX)	\
+	FFB_COLOR_FROM_FLOAT((VTX)->color[0].green)
+#define FFB_GET_BLUE(VTX)	\
+	FFB_COLOR_FROM_FLOAT((VTX)->color[0].blue)
 
 typedef struct {
 	GLfloat x, y, z;
@@ -32,6 +40,7 @@ typedef struct {
 	GLfloat		VP_TZ = fmesa->hw_viewport[MAT_TZ];	\
 	(void) VP_SX; (void) VP_SY; (void) VP_SZ; 		\
 	(void) VP_TX; (void) VP_TY; (void) VP_TZ
+
 #define FFB_GET_Z(VTX)			\
 	FFB_Z_FROM_FLOAT(VP_SZ * (VTX)->z + VP_TZ)
 #define FFB_GET_Z_ADD_OFFSET(VTX, OFF)		\
