@@ -452,42 +452,30 @@ static void mach64DDScissor( GLcontext *ctx,
 static void mach64UpdateCull( GLcontext *ctx )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
-#if 0
-   CARD32 f = mmesa->setup.pm4_vc_fpu_setup;
-
-   f &= ~MACH64_FRONT_DIR_MASK;
-
-   switch ( ctx->Polygon.FrontFace ) {
-   case GL_CW:
-      f |= MACH64_FRONT_DIR_CW;
-      break;
-   case GL_CCW:
-      f |= MACH64_FRONT_DIR_CCW;
-      break;
-   }
-
-   f |= MACH64_BACKFACE_SOLID | MACH64_FRONTFACE_SOLID;
-
-   if ( ctx->Polygon.CullFlag && ctx->PB->primitive == GL_POLYGON ) {
+   GLfloat backface_sign = 1;
+  
+   if ( ctx->Polygon.CullFlag /*&& ctx->PB->primitive == GL_POLYGON*/ ) {
+      backface_sign = 1;
       switch ( ctx->Polygon.CullFaceMode ) {
-      case GL_FRONT:
-	 f &= ~MACH64_FRONTFACE_SOLID;
-	 break;
       case GL_BACK:
-	 f &= ~MACH64_BACKFACE_SOLID;
+	 if ( ctx->Polygon.FrontFace == GL_CCW )
+	    backface_sign = -1;
 	 break;
+      case GL_FRONT:
+	 if ( ctx->Polygon.FrontFace != GL_CCW )
+	    backface_sign = -1;
+	 break;
+      default:
       case GL_FRONT_AND_BACK:
-	 f &= ~(MACH64_BACKFACE_SOLID |
-		MACH64_FRONTFACE_SOLID);
+	 backface_sign = 0;
 	 break;
       }
+   } else {
+      backface_sign = 0;
    }
 
-   if ( mmesa->setup.pm4_vc_fpu_setup != f ) {
-      mmesa->setup.pm4_vc_fpu_setup = f;
-      mmesa->dirty |= MACH64_UPLOAD_CONTEXT | MACH64_UPLOAD_SETUP;
-   }
-#endif
+   mmesa->backface_sign = backface_sign;
+
 }
 
 static void mach64DDCullFace( GLcontext *ctx, GLenum mode )
@@ -976,10 +964,9 @@ void mach64DDUpdateHWState( GLcontext *ctx )
       if ( new_state & MACH64_NEW_WINDOW )
 	 mach64CalcViewport( ctx );
 
-#if 0
       if ( new_state & MACH64_NEW_CULL )
 	 mach64UpdateCull( ctx );
-#endif
+
       if ( new_state & MACH64_NEW_MASKS )
 	 mach64UpdateMasks( ctx );
 #if 0

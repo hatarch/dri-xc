@@ -151,12 +151,13 @@ static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
 
    ooa = 0.25 * 0.25 * ((xx[0] - xx[2]) * (yy[1] - yy[2]) -
 			(yy[0] - yy[2]) * (xx[1] - xx[2]));
-   /* FIXME: do we still need to worry about backface culling here? */
-#if 0
-   if ( ooa * ctx->backface_sign < 0 ) {
+   
+   if ( ooa * mmesa->backface_sign < 0 ) {
+      /* cull quad */
+      if ( MACH64_DEBUG & DEBUG_VERBOSE_PRIMS )
+	 fprintf(stderr,"Quad culled\n");
       return;
    }
-#endif
 
    ooa = 1.0 / ooa;
 
@@ -290,12 +291,14 @@ static __inline void mach64_draw_triangle( mach64ContextPtr mmesa,
 
    ooa = 0.25 * 0.25 * ((xx[0] - xx[2]) * (yy[1] - yy[2]) -
 			(yy[0] - yy[2]) * (xx[1] - xx[2]));
- /* FIXME: do we still need to worry about backface culling here? */
-#if 0
-   if ( ooa * ctx->backface_sign < 0 ) {
+
+   if ( ooa * mmesa->backface_sign < 0 ) {
+      /* cull triangle */
+       if ( MACH64_DEBUG & DEBUG_VERBOSE_PRIMS )
+	 fprintf(stderr,"Triangle culled\n");
       return;
    }
-#endif
+
    ooa = 1.0 / ooa;
 
    LOCK_HARDWARE( mmesa );
@@ -438,12 +441,14 @@ static __inline void mach64_draw_line( mach64ContextPtr mmesa,
 
    ooa = 0.25 * 0.25 * ((xx[0] - xx[2]) * (yy[1] - yy[2]) -
 			(yy[0] - yy[2]) * (xx[1] - xx[2]));
-/* FIXME: do we still need to worry about backface culling here? */
-#if 0
-   if ( ooa * ctx->backface_sign < 0 ) {
+
+   if ( ooa * mmesa->backface_sign < 0 ) {
+      /* cull line */
+      if ( MACH64_DEBUG & DEBUG_VERBOSE_PRIMS )
+	 fprintf(stderr,"Line culled\n");
       return;
    }
-#endif
+
    ooa = 1.0 / ooa;
 
    LOCK_HARDWARE( mmesa );
@@ -543,12 +548,14 @@ static __inline void mach64_draw_point( mach64ContextPtr mmesa,
 
    ooa = 0.25 * 0.25 * ((xx[0] - xx[2]) * (yy[1] - yy[2]) -
 			(yy[0] - yy[2]) * (xx[1] - xx[2]));
-/* FIXME: do we still need to worry about backface culling here? */
-#if 0
-   if ( ooa * ctx->backface_sign < 0 ) {
+
+   if ( ooa * mmesa->backface_sign < 0 ) {
+      /* cull quad */
+      if ( MACH64_DEBUG & DEBUG_VERBOSE_PRIMS )
+	 fprintf(stderr,"Point culled\n");
       return;
    }
-#endif
+
    ooa = 1.0 / ooa;
 
    LOCK_HARDWARE( mmesa );

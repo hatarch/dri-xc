@@ -191,6 +191,9 @@ struct mach64_context {
    mach64_line_func draw_line;
    mach64_tri_func draw_tri;
 
+   /* Culling */
+   GLfloat backface_sign;
+
    /* DMA buffers
     */
    drmBufPtr vert_buf;
