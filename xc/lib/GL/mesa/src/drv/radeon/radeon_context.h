@@ -556,7 +556,10 @@ struct radeon_swtcl_info {
 };
 
 
-
+struct radeon_ioctl {
+   GLuint vertex_offset;
+   GLuint vertex_size;
+};
 
 struct radeon_context {
    GLcontext *glCtx;			/* Mesa context */
@@ -585,6 +588,7 @@ struct radeon_context {
 
    /* Vertex buffers
     */
+   struct radeon_ioctl ioctl;
    struct radeon_dma dma;
    struct radeon_store store;
 
@@ -653,6 +657,7 @@ static __inline GLuint radeonPackColor( GLuint cpp,
    }
 }
 
+#define RADEON_OLD_PACKETS 0
 
 /* ================================================================
  * Debugging:

@@ -146,6 +146,25 @@ extern void radeonEmitVbufPrim( radeonContextPtr rmesa,
       fprintf(stderr, "%s cmd_used/4: %d\n", __FUNCTION__,
 	      rmesa->store.cmd_used/4);
    
+#if RADEON_OLD_PACKETS
+   cmd = (drmRadeonCmdHeader *)radeonAllocCmdBuf( rmesa, 6 * sizeof(*cmd),
+						  __FUNCTION__ );
+   cmd[0].header.cmd_type = RADEON_CMD_PACKET3_CLIP;
+   cmd[1].i = RADEON_CP_PACKET3_3D_RNDR_GEN_INDX_PRIM | (3 << 16);
+   cmd[2].i = rmesa->ioctl.vertex_offset;
+   cmd[3].i = vertex_nr;
+   cmd[4].i = vertex_format;
+   cmd[5].i = (primitive | 
+	       RADEON_CP_VC_CNTL_PRIM_WALK_LIST |
+	       RADEON_CP_VC_CNTL_COLOR_ORDER_RGBA |
+	       RADEON_CP_VC_CNTL_VTX_FMT_RADEON_MODE |
+	       (vertex_nr << RADEON_CP_VC_CNTL_NUM_SHIFT));
+
+   if (RADEON_DEBUG & DEBUG_PRIMS)
+      fprintf(stderr, "%s: header 0x%x offt 0x%x vfmt 0x%x vfcntl %x \n",
+	      __FUNCTION__,
+	      cmd[1].i, cmd[2].i, cmd[4].i, cmd[5].i);
+#else
    cmd = (drmRadeonCmdHeader *)radeonAllocCmdBuf( rmesa, 4 * sizeof(*cmd),
 						  __FUNCTION__ );
    cmd[0].header.cmd_type = RADEON_CMD_PACKET3_CLIP;
@@ -163,6 +182,7 @@ extern void radeonEmitVbufPrim( radeonContextPtr rmesa,
       fprintf(stderr, "%s: header 0x%x vfmt 0x%x vfcntl %x \n",
 	      __FUNCTION__,
 	      cmd[1].i, cmd[2].i, cmd[3].i);
+#endif
 
 /*     radeonFlushCmdBuf( rmesa, __FUNCTION__ ); */
 /*     sleep(1); */
@@ -172,8 +192,12 @@ extern void radeonEmitVbufPrim( radeonContextPtr rmesa,
 void radeonFlushElts( radeonContextPtr rmesa )
 {
    int *cmd = (int *)(rmesa->store.cmd_buf + rmesa->store.elts_start);
-   int nr = (rmesa->store.cmd_used - (rmesa->store.elts_start + 16)) / 2;
    int dwords;
+#if RADEON_OLD_PACKETS
+   int nr = (rmesa->store.cmd_used - (rmesa->store.elts_start + 24)) / 2;
+#else
+   int nr = (rmesa->store.cmd_used - (rmesa->store.elts_start + 16)) / 2;
+#endif
 
    if (RADEON_DEBUG & DEBUG_IOCTL)
       fprintf(stderr, "%s\n", __FUNCTION__);
@@ -186,8 +210,13 @@ void radeonFlushElts( radeonContextPtr rmesa )
    rmesa->store.cmd_used = (rmesa->store.cmd_used + 2) & ~2;
    dwords = (rmesa->store.cmd_used - rmesa->store.elts_start) / 4;
 
+#if RADEON_OLD_PACKETS
+   cmd[1] |= (dwords - 3) << 16;
+   cmd[5] |= nr << RADEON_CP_VC_CNTL_NUM_SHIFT;
+#else
    cmd[1] |= (dwords - 3) << 16;
    cmd[3] |= nr << RADEON_CP_VC_CNTL_NUM_SHIFT;
+#endif
 }
 
 
@@ -197,6 +226,7 @@ GLushort *radeonAllocEltsOpenEnded( radeonContextPtr rmesa,
 				    GLuint min_nr )
 {
    drmRadeonCmdHeader *cmd;
+   GLushort *retval;
 
    if (RADEON_DEBUG & DEBUG_IOCTL)
       fprintf(stderr, "%s %d\n", __FUNCTION__, min_nr);
@@ -206,6 +236,22 @@ GLushort *radeonAllocEltsOpenEnded( radeonContextPtr rmesa,
    
    radeonEmitState( rmesa );
    
+#if RADEON_OLD_PACKETS
+   cmd = (drmRadeonCmdHeader *)radeonAllocCmdBuf( rmesa, 
+						  24 + min_nr*2,
+						  __FUNCTION__ );
+   cmd[0].header.cmd_type = RADEON_CMD_PACKET3_CLIP;
+   cmd[1].i = RADEON_CP_PACKET3_3D_RNDR_GEN_INDX_PRIM;
+   cmd[2].i = rmesa->ioctl.vertex_offset;
+   cmd[3].i = 0xffff;
+   cmd[4].i = vertex_format;
+   cmd[5].i = (primitive | 
+	       RADEON_CP_VC_CNTL_PRIM_WALK_IND |
+	       RADEON_CP_VC_CNTL_COLOR_ORDER_RGBA |
+	       RADEON_CP_VC_CNTL_VTX_FMT_RADEON_MODE);
+
+   retval = (GLushort *)(cmd+6);
+#else   
    cmd = (drmRadeonCmdHeader *)radeonAllocCmdBuf( rmesa, 
 						  16 + min_nr*2,
 						  __FUNCTION__ );
@@ -218,17 +264,20 @@ GLushort *radeonAllocEltsOpenEnded( radeonContextPtr rmesa,
 	       RADEON_CP_VC_CNTL_MAOS_ENABLE |
 	       RADEON_CP_VC_CNTL_VTX_FMT_RADEON_MODE);
 
+   retval = (GLushort *)(cmd+4);
+#endif
+
    if (RADEON_DEBUG & DEBUG_PRIMS)
-      fprintf(stderr, "%s: header 0x%x vfmt 0x%x vfcntl %x \n",
+      fprintf(stderr, "%s: header 0x%x vfmt 0x%x prim %x \n",
 	      __FUNCTION__,
-	      cmd[1].i, cmd[2].i, cmd[3].i);
+	      cmd[1].i, vertex_format, primitive);
 
    assert(!rmesa->dma.flush);
    rmesa->dma.flush = radeonFlushElts;
 
    rmesa->store.elts_start = ((char *)cmd) - rmesa->store.cmd_buf;
 
-   return (GLushort *)(cmd+4);
+   return retval;
 }
 
 
@@ -237,6 +286,12 @@ void radeonEmitVertexAOS( radeonContextPtr rmesa,
 			  GLuint vertex_size,
 			  GLuint offset )
 {
+#if RADEON_OLD_PACKETS
+   rmesa->ioctl.vertex_size = vertex_size;
+   rmesa->ioctl.vertex_offset = offset;
+/*     fprintf(stderr, "%s: size %d start %x\n",  */
+/*  	   __FUNCTION__, rmesa->ioctl.vertex_size, rmesa->ioctl.vertex_offset); */
+#else
    drmRadeonCmdHeader *cmd;
    assert(rmesa->dri.drmMinor >= 3); 
 
@@ -252,6 +307,7 @@ void radeonEmitVertexAOS( radeonContextPtr rmesa,
    cmd[2].i = 1;
    cmd[3].i = vertex_size | (vertex_size << 8);
    cmd[4].i = offset;
+#endif
 }
 		       
 
@@ -260,6 +316,16 @@ void radeonEmitAOS( radeonContextPtr rmesa,
 		    GLuint nr,
 		    GLuint offset )
 {
+#if RADEON_OLD_PACKETS
+   assert( nr == 1 );
+   assert( component[0]->aos_size == component[0]->aos_stride );
+   rmesa->ioctl.vertex_size = component[0]->aos_size;
+   rmesa->ioctl.vertex_offset = 
+      (component[0]->aos_start + offset * component[0]->aos_stride * 4);
+
+/*     fprintf(stderr, "%s: size %d start %x\n",  */
+/*  	   __FUNCTION__, rmesa->ioctl.vertex_size, rmesa->ioctl.vertex_offset); */
+#else
    drmRadeonCmdHeader *cmd;
    int sz = 3 + (nr/2 * 3) + (nr & 1) * 2;
    int i;
@@ -304,6 +370,7 @@ void radeonEmitAOS( radeonContextPtr rmesa,
       for (i = 0 ; i < sz ; i++)
 	 fprintf(stderr, "   %d: %x\n", i, tmp[i]);
    }
+#endif
 }
 
 
