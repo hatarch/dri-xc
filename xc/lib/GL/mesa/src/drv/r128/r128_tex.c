@@ -701,11 +701,12 @@ static void r128UploadSubImage(r128ContextPtr r128ctx,
 		(int)offset, pitch, dwords, level, format);
     }
 
+#define R128_MAX_BLIT_DWORDS 8192
     /* Subdivide the texture if required */
-    if (dwords < R128_CCE_PACKET_MAX_DWORDS) {
+    if (dwords < R128_MAX_BLIT_DWORDS) {
 	rows = height;
     } else {
-	rows = (R128_CCE_PACKET_MAX_DWORDS * texelsPerDword) / (2 * width);
+	rows = (R128_MAX_BLIT_DWORDS * texelsPerDword) / (2 * width);
     }
 
     /* Flush the pixel cache, and mark the contents as Read Invalid */

@@ -111,153 +111,36 @@ static void TAG(triangle)(GLcontext *ctx,
     }
 #endif  
 
-    LOCK_HARDWARE(r128ctx);
-    if (r128ctx->regs.tex_cntl_c & (R128_TEXMAP_ENABLE |
-				    R128_SEC_TEXMAP_ENABLE)) {
-	BEGIN_CLIP_LOOP(r128ctx);
+   {
+      r128_vertex *vbptr;
+      R128CCE_ALLOC_VB_SPACE(r128ctx, vbptr, 3);
 
-#if USE_RHW2
-	R128CCE3(R128_CCE_PACKET3_3D_RNDR_GEN_PRIM, 34);
-#else
-	R128CCE3(R128_CCE_PACKET3_3D_RNDR_GEN_PRIM, 31);
+      vbptr[0] = *v0;
+#if (IND & (R128_FLAT_BIT|R128_TWOSIDE_BIT))
+      *((int *)(&vbptr[0].dif_argb)) = c0;
 #endif
-	R128CCE(R128_FULL_VERTEX_FORMAT);
-	R128CCE(R128_CCE_VC_CNTL_PRIM_TYPE_TRI_LIST |
-		R128_CCE_VC_CNTL_PRIM_WALK_RING     |
-		(3 << R128_CCE_VC_CNTL_NUM_SHIFT));
-
-	R128CCEF(v0->x);
-	R128CCEF(v0->y);
 #if (IND & R128_OFFSET_BIT)
-	R128CCEF(v0->z + offset);
-#else
-	R128CCEF(v0->z);
-#endif
-	R128CCEF(v0->rhw);
-
-#if (IND & (R128_FLAT_BIT | R128_TWOSIDE_BIT))
-	R128CCE(c0);
-#else
-	R128CCE(*(int *)&v0->dif_argb);
-#endif
-	R128CCE(*(int *)&v0->spec_frgb);
-
-	R128CCEF(v0->tu0);
-	R128CCEF(v0->tv0);
-	R128CCEF(v0->tu1);
-	R128CCEF(v0->tv1);
-#if USE_RHW2
-	R128CCEF(v0->rhw2);
+      vbptr[0].z = v0->z + offset;
 #endif
 
-	R128CCEF(v1->x);
-	R128CCEF(v1->y);
+      vbptr[1] = *v1;
+#if (IND & (R128_FLAT_BIT|R128_TWOSIDE_BIT))
+      *((int *)(&vbptr[1].dif_argb)) = c1;
+#endif
 #if (IND & R128_OFFSET_BIT)
-	R128CCEF(v1->z + offset);
-#else
-	R128CCEF(v1->z);
-#endif
-	R128CCEF(v1->rhw);
-
-#if (IND & (R128_FLAT_BIT | R128_TWOSIDE_BIT))
-	R128CCE(c1);
-#else
-	R128CCE(*(int *)&v1->dif_argb);
-#endif
-	R128CCE(*(int *)&v1->spec_frgb);
-
-	R128CCEF(v1->tu0);
-	R128CCEF(v1->tv0);
-	R128CCEF(v1->tu1);
-	R128CCEF(v1->tv1);
-#if USE_RHW2
-	R128CCEF(v1->rhw2);
+      vbptr[1].z = v1->z + offset;
 #endif
 
-	R128CCEF(v2->x);
-	R128CCEF(v2->y);
+      vbptr[2] = *v2;
+#if (IND & (R128_FLAT_BIT|R128_TWOSIDE_BIT))
+      *((int *)(&vbptr[2].dif_argb)) = c2;
+#endif
 #if (IND & R128_OFFSET_BIT)
-	R128CCEF(v2->z + offset);
-#else
-	R128CCEF(v2->z);
+      vbptr[2].z = v2->z + offset;
 #endif
-	R128CCEF(v2->rhw);
-
-#if (IND & (R128_FLAT_BIT | R128_TWOSIDE_BIT))
-	R128CCE(c2);
-#else
-	R128CCE(*(int *)&v2->dif_argb);
-#endif
-	R128CCE(*(int *)&v2->spec_frgb);
-
-	R128CCEF(v2->tu0);
-	R128CCEF(v2->tv0);
-	R128CCEF(v2->tu1);
-	R128CCEF(v2->tv1);
-#if USE_RHW2
-	R128CCEF(v2->rhw2);
-#endif
-
-	R128CCE_SUBMIT_PACKETS();
-
-	END_CLIP_LOOP(r128ctx);
-    } else {
-	BEGIN_CLIP_LOOP(r128ctx);
-
-	R128CCE3(R128_CCE_PACKET3_3D_RNDR_GEN_PRIM, 13);
-	R128CCE(R128_CCE_VC_FRMT_DIFFUSE_ARGB);
-	R128CCE(R128_CCE_VC_CNTL_PRIM_TYPE_TRI_LIST |
-		R128_CCE_VC_CNTL_PRIM_WALK_RING     |
-		(3 << R128_CCE_VC_CNTL_NUM_SHIFT));
-
-	R128CCEF(v0->x);
-	R128CCEF(v0->y);
-#if (IND & R128_OFFSET_BIT)
-	R128CCEF(v0->z + offset);
-#else
-	R128CCEF(v0->z);
-#endif
-
-#if (IND & (R128_FLAT_BIT | R128_TWOSIDE_BIT))
-	R128CCE(c0);
-#else
-	R128CCE(*(int *)&v0->dif_argb);
-#endif
-
-	R128CCEF(v1->x);
-	R128CCEF(v1->y);
-#if (IND & R128_OFFSET_BIT)
-	R128CCEF(v1->z + offset);
-#else
-	R128CCEF(v1->z);
-#endif
-
-#if (IND & (R128_FLAT_BIT | R128_TWOSIDE_BIT))
-	R128CCE(c1);
-#else
-	R128CCE(*(int *)&v1->dif_argb);
-#endif
-
-	R128CCEF(v2->x);
-	R128CCEF(v2->y);
-#if (IND & R128_OFFSET_BIT)
-	R128CCEF(v2->z + offset);
-#else
-	R128CCEF(v2->z);
-#endif
-
-#if (IND & (R128_FLAT_BIT | R128_TWOSIDE_BIT))
-	R128CCE(c2);
-#else
-	R128CCE(*(int *)&v2->dif_argb);
-#endif
-
-	R128CCE_SUBMIT_PACKETS();
-
-	END_CLIP_LOOP(r128ctx);
-    }
-    UNLOCK_HARDWARE(r128ctx);
+   }
 }
+
 
 static void TAG(quad)(GLcontext *ctx,
 		      GLuint v0, GLuint v1, GLuint v2, GLuint v3,
@@ -267,7 +150,6 @@ static void TAG(quad)(GLcontext *ctx,
     TAG(triangle)(ctx, v1, v2, v3, pv);
 }
 
-#if ((IND & ~R128_FLAT_BIT) == 0)
 
 /* Draw a single line.  Note that the device-dependent vertex data might
    need to be changed based on the render state. */
@@ -277,17 +159,31 @@ static void TAG(line)(GLcontext *ctx,
 {
     r128ContextPtr  r128ctx   = R128_CONTEXT(ctx);
     r128VertexPtr   r128verts = R128_DRIVER_DATA(ctx->VB)->verts;
-    r128_vertex     tmp0      = r128verts[v0].v;
-    r128_vertex     tmp1      = r128verts[v1].v;
     float           width     = ctx->Line.Width;
 
-    if (IND & R128_FLAT_BIT) {
-	*(int *)&tmp1.dif_argb =
-	    *(int *)&tmp0.dif_argb = 
-	    *(int *)&r128verts[pv].v.dif_argb;
-    }
+   if (IND & (R128_TWOSIDE_BIT|R128_FLAT_BIT)) {
+      r128Vertex tmp0 = r128verts[v0];
+      r128Vertex tmp1 = r128verts[v1];
 
-    r128DrawLine(r128ctx, &tmp0, &tmp1, width);
+      if (IND & R128_TWOSIDE_BIT) {
+	 GLubyte (*vbcolor)[4] = ctx->VB->ColorPtr->data;
+
+	 if (IND & R128_FLAT_BIT) {
+ 	    R128_COLOR((char *)&tmp0.v.dif_argb, vbcolor[pv]);
+	    *(int *)&tmp1.v.dif_argb = *(int *)&tmp0.v.dif_argb;
+	 } else {
+	    R128_COLOR((char *)&tmp0.v.dif_argb, vbcolor[v0]);
+	    R128_COLOR((char *)&tmp1.v.dif_argb, vbcolor[v1]);
+	 }
+      } else {
+	 *(int *)&tmp0.v.dif_argb = *(int *)&r128verts[pv].v.dif_argb;
+	 *(int *)&tmp1.v.dif_argb = *(int *)&r128verts[pv].v.dif_argb;
+      }
+
+      r128DrawLineVB( r128ctx, &tmp0.v, &tmp1.v, width );
+   }
+   else
+      r128DrawLineVB( r128ctx, &r128verts[v0].v, &r128verts[v1].v, width );
 }
 
 /* Draw a set of points.  Note that the device-dependent vertex data
@@ -303,24 +199,24 @@ static void TAG(points)(GLcontext *ctx,
 
     for(i = first; i <= last; i++) {
 	if(VB->ClipMask[i] == 0) {
-            r128_vertex *tmp = &r128verts[i].v;
-            r128DrawPoint(r128ctx, tmp, size);
+	   if (IND & R128_TWOSIDE_BIT) {	
+	      GLubyte (*vbcolor)[4] = VB->ColorPtr->data;
+	      r128Vertex tmp0 = r128verts[i];
+	      R128_COLOR((char *)&tmp0.v.dif_argb, vbcolor[i]);
+	      r128DrawPointVB( r128ctx, &tmp0.v, size );
+	   } else
+	      r128DrawPointVB( r128ctx, &r128verts[i].v, size );
 	}
     }
 }
-
-#endif
 
 /* Initialize the table of primitives to render. */
 static void TAG(init)(void)
 {
     tri_tab[IND]    = TAG(triangle);
     quad_tab[IND]   = TAG(quad);
-
-#if ((IND & ~R128_FLAT_BIT) == 0)
     line_tab[IND]   = TAG(line);
     points_tab[IND] = TAG(points);
-#endif
 }
 
 #undef IND

@@ -158,7 +158,7 @@ typedef struct {
 	R128CCE3(R128_CCE_PACKET3_3D_RNDR_GEN_INDX_PRIM, 3);                 \
 	R128CCE(r128ctx->r128Screen->vbOffset + r128ctx->vb.start);          \
 	R128CCE(r128ctx->vb.count);                                          \
-	R128CCE(R128_FULL_VERTEX_FORMAT);                                    \
+	R128CCE(R128_TEX1_VERTEX_FORMAT);                                    \
 	R128CCE(prim | R128_CCE_VC_CNTL_PRIM_WALK_LIST |                     \
 		(r128ctx->vb.count << R128_CCE_VC_CNTL_NUM_SHIFT));          \
 	R128CCE_SUBMIT_PACKETS();                                            \

@@ -45,7 +45,11 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /* FIXME: These routines were copied from the i810 driver, and were only
    slightly modified for the Rage 128.  They still need to be optmizied
-   and cleaned up.  Also, support for USE_RHW2 needs to be added. */
+   and cleaned up.  Also, support for USE_RHW2 needs to be added. 
+
+   KW: The fastpath never does projective texturing, so RHW2 support
+   isn't necesary here.
+*/
 
 typedef struct r128_fast_table {
     r128BuildVerticesFunc build_vertices;
@@ -430,6 +434,8 @@ static void r128ProjectVertices(struct vertex_buffer *VB)
     m[MAT_SZ] =  mat->m[MAT_SZ];
     m[MAT_TZ] =  mat->m[MAT_TZ];
 
+    /* KW: Please precalculate this scale:
+     */
     switch (ctx->Visual->DepthBits) {
     case 16: m[MAT_SZ] /= 65536.0;      m[MAT_TZ] /= 65536.0;      break;
     case 24: m[MAT_SZ] /= 16777216.0;   m[MAT_TZ] /= 16777216.0;   break;
@@ -437,18 +443,10 @@ static void r128ProjectVertices(struct vertex_buffer *VB)
     default: m[MAT_SZ] /= 65536.0;      m[MAT_TZ] /= 65536.0;      break;
     }
 
-#if USE_RHW2
-    /* FIXME: Handle RHW2?? */
     gl_project_v16(r128VB->verts[VB->CopyStart].f,
 		   r128VB->verts[r128VB->last_vert].f,
 		   m,
 		   16 * 4);
-#else
-    gl_project_v16(r128VB->verts[VB->CopyStart].f,
-		   r128VB->verts[r128VB->last_vert].f,
-		   m,
-		   16 * 4);
-#endif
 }
 
 /* Project clipped vertices from clip to device space */
@@ -474,20 +472,11 @@ static void r128ProjectClippedVertices(struct vertex_buffer *VB)
     default: m[MAT_SZ] /= 65536.0;      m[MAT_TZ] /= 65536.0;      break;
     }
 
-#if USE_RHW2
-    /* FIXME: Handle RHW2?? */
     gl_project_clipped_v16(r128VB->verts[VB->CopyStart].f,
 			   r128VB->verts[r128VB->last_vert].f,
 			   m,
 			   16 * 4,
 			   VB->ClipMask + VB->CopyStart);
-#else
-    gl_project_clipped_v16(r128VB->verts[VB->CopyStart].f,
-			   r128VB->verts[r128VB->last_vert].f,
-			   m,
-			   16 * 4,
-			   VB->ClipMask + VB->CopyStart);
-#endif
 }
 
 static r128FastPathTable r128FastTab[0x80];

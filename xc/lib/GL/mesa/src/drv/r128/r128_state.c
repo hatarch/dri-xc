@@ -45,6 +45,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_tex.h"
 
 #include "mmath.h"
+#include "pb.h"
 
 #define INTERESTED (~(NEW_MODELVIEW      | \
 		      NEW_PROJECTION     | \
@@ -87,13 +88,43 @@ static void r128DDUpdateHWState(GLcontext *ctx)
 	r128UpdateHWState(r128ctx);
 }
 
+
+/* This is called when mesa switches between rendering triangle
+ * primitives (such as GL_POLYGON, GL_QUADS, GL_TRIANGLE_STRIP, etc),
+ * and lines, points and bitmaps.
+ *
+ * As the r128 uses triangles to render lines and points, it is
+ * necessary to turn off hardware culling when rendering these
+ * primitives.
+ */
 static void r128DDReducedPrimitiveChange(GLcontext *ctx, GLenum prim)
 {
-    r128ContextPtr r128ctx = R128_CONTEXT(ctx);
+   r128ContextPtr r128ctx = R128_CONTEXT(ctx);
+   CARD32         f       = r128ctx->regs.pm4_vc_fpu_setup;
 
-    /* FIXME: Also need to flush between tris and tristrips/fans when we
-       support them directly */
-    R128CCE_FLUSH_VB_LOCK(r128ctx);
+   f |= R128_BACKFACE_SOLID | R128_FRONTFACE_SOLID;
+
+   /* Should really use an intermediate value to hold this rather 
+    * than recalculating all the time.
+    */
+   if (prim == GL_POLYGON && ctx->Polygon.CullFlag) {
+      switch (ctx->Polygon.CullFaceMode) {
+      case GL_FRONT:          f &= ~R128_FRONTFACE_SOLID;   break;
+      case GL_BACK:           f &= ~R128_BACKFACE_SOLID;    break;
+      case GL_FRONT_AND_BACK: f &= ~(R128_BACKFACE_SOLID |
+				     R128_FRONTFACE_SOLID); break;
+      default:
+      }
+   }
+
+    if (r128ctx->regs.pm4_vc_fpu_setup != f) {
+	R128CCE_FLUSH_VB_LOCK(r128ctx);
+	r128ctx->regs.pm4_vc_fpu_setup = f;
+
+	/* FIXME: Load into hardware now??? */
+	r128ctx->dirty         |= R128_UPDATE_CONTEXT;
+	r128ctx->dirty_context |= R128_CTX_SETUPSTATE;
+    }
 }
 
 static void r128DDClearColor(GLcontext *ctx, 
@@ -207,6 +238,7 @@ static GLboolean r128DDColorMask(GLcontext *ctx,
 
     return GL_TRUE;
 }
+
 
 static void r128DDDither(GLcontext *ctx, GLboolean enable)
 {
@@ -454,6 +486,31 @@ static void r128DDDepthMask(GLcontext *ctx, GLboolean flag)
     }
 }
 
+static void r128DDLightModelfv(GLcontext *ctx, GLenum pname, 
+			       const GLfloat *param)
+{
+   if (pname == GL_LIGHT_MODEL_COLOR_CONTROL) 
+   {            
+      r128ContextPtr r128ctx = R128_CONTEXT( ctx );
+      CARD32         t       = r128ctx->regs.tex_cntl_c;
+
+      if (ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR)
+	 t |=  R128_SPEC_LIGHT_ENABLE;
+      else 
+	 t &= ~R128_SPEC_LIGHT_ENABLE;
+      
+      if (r128ctx->regs.tex_cntl_c != t) {
+	 R128CCE_FLUSH_VB_LOCK(r128ctx);
+	 r128ctx->regs.tex_cntl_c = t;
+
+	 /* FIXME: Load into hardware now??? */
+	 r128ctx->dirty         |= R128_UPDATE_CONTEXT;
+	 r128ctx->dirty_context |= R128_CTX_ENGINESTATE;
+      }
+   }
+}
+
+
 static void r128DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 {
     r128ContextPtr r128ctx = R128_CONTEXT(ctx);
@@ -487,17 +544,19 @@ static void r128DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
     case GL_COLOR_MATERIAL: return;
 
     case GL_CULL_FACE:
-	f &= ~(R128_BACKFACE_MASK | R128_FRONTFACE_MASK);
-	if (state) {
-	    switch (ctx->Polygon.CullFaceMode) {
-	    case GL_FRONT:          f |= R128_BACKFACE_SOLID;  break;
-	    case GL_BACK:           f |= R128_FRONTFACE_SOLID; break;
-	    case GL_FRONT_AND_BACK:                            break;
-	    default: return;
+        if (ctx->PB->primitive == GL_POLYGON) {
+	    f &= ~(R128_BACKFACE_MASK | R128_FRONTFACE_MASK);
+	    if (state) {
+	        switch (ctx->Polygon.CullFaceMode) {
+	        case GL_FRONT:          f |= R128_BACKFACE_SOLID;  break;
+	        case GL_BACK:           f |= R128_FRONTFACE_SOLID; break;
+	        case GL_FRONT_AND_BACK:                            break;
+	        default: return;
+	        }
+	    } else {
+	        f |= R128_BACKFACE_SOLID | R128_FRONTFACE_SOLID;
 	    }
-	} else {
-	    f |= R128_BACKFACE_SOLID | R128_FRONTFACE_SOLID;
-	}
+        }
 	break;
 
     case GL_DEPTH_TEST:
@@ -741,7 +800,7 @@ void r128DDInitStateFuncs(GLcontext *ctx)
     ctx->Driver.Fogfv                  = r128DDFogfv;
     ctx->Driver.Hint                   = NULL;
     ctx->Driver.Lightfv                = NULL;
-    ctx->Driver.LightModelfv           = NULL;
+    ctx->Driver.LightModelfv           = r128DDLightModelfv;
     ctx->Driver.PolygonMode            = NULL;
     ctx->Driver.Scissor                = r128DDScissor;
     ctx->Driver.ShadeModel             = NULL;
@@ -1003,6 +1062,17 @@ static void r128UploadFogTable(r128ContextPtr r128ctx)
 
     R128CCE0(R128_CCE_PACKET0_ONE_REG_WR, R128_FOG_TABLE_DATA, 255);
 
+
+    if (0) 
+       fprintf(stderr, "uploading fog table for %s\n", 
+	       gl_lookup_enum_by_nr(r128ctx->FogMode));
+
+
+    /* KW: I'm not sure we're doing enough here - shouldn't density
+     *  play a role in calculating the exp and exp2 tables -- is the
+     *  card really doing exponent calculations of its own?  Need to
+     *  see the spec... 
+     */
     switch (r128ctx->FogMode) {
     case GL_LINEAR:
 	for (i = 0; i < 256; i++) {
@@ -1011,12 +1081,20 @@ static void r128UploadFogTable(r128ContextPtr r128ctx)
 	break;
     case GL_EXP:
 	for (i = 0; i < 256; i++) {
-	    R128CCE(255 - FLOAT_TO_UBYTE(exp(i - 255)));
+	   float arg = (255 - i)/255.0;
+	   float exparg = (exp(arg) - 1) / (M_E - 1); /* range [0,1] */
+	   int result;
+	   FLOAT_COLOR_TO_UBYTE_COLOR(result, exparg);
+	   R128CCE(result);
 	}
 	break;
     case GL_EXP2:
 	for (i = 0; i < 256; i++) {
-	    R128CCE(255 - FLOAT_TO_UBYTE(exp((i - 255) * (i - 255))));
+	   float arg = (255 - i)/255.0;
+	   float exparg = (exp(arg*arg) - 1) / (M_E - 1); /* range [0,1] */
+	   int result;
+	   FLOAT_COLOR_TO_UBYTE_COLOR(result, exparg);
+	   R128CCE(result);
 	}
 	break;
     }

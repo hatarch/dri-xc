@@ -50,10 +50,6 @@ static GLbitfield r128DDClear(GLcontext *ctx, GLbitfield mask, GLboolean all,
 {
     r128ContextPtr r128ctx = R128_CONTEXT(ctx);
 
-    if (r128ctx->SWonly) {
-	/* FIXME: Provide software fallback for this case?? */
-    }
-
     if (mask & DD_FRONT_LEFT_BIT) {
 	r128ClearColorBuffer(r128ctx, all, x, y, width, height,
 			     r128ctx->r128Screen->fbX,
@@ -100,7 +96,7 @@ static const GLubyte *r128DDGetString(GLcontext *ctx, GLenum name)
     case GL_VENDOR:
 	return (GLubyte *)"Precision Insight, Inc.";
     case GL_RENDERER:
-	return (GLubyte *)"Mesa DRI Rage128 20000607";
+	return (GLubyte *)"Mesa DRI Rage128 20000320";
     default:
 	return NULL;
     }
@@ -127,18 +123,16 @@ static void r128DDFinish(GLcontext *ctx)
     R128CCE_WAIT_FOR_IDLE_LOCK(r128ctx);
 }
 
-/* Return various parameters requested by Mesa */
+/* Return various parameters requested by Mesa (this is deprecated) */
 static GLint r128DDGetParameteri(const GLcontext *ctx, GLint param)
 {
     switch (param) {
-#if 0
-	/* FIXME: Support for these needs to be added to Mesa */
-    case DD_MAX_TEXTURE_SIZE:  return 1024;
-    case DD_MAX_TEXTURES:      return 2;
-#endif
-#if 0
-    case DD_HAVE_HARDWARE_FOG: return 1; /* FIXME: Add HW fog support */
-#endif
+       /* Hardware fog isn't working yet -- however returning zero
+	* here means that it looks like fog is working in some cases.
+	* It is less confusing to simply have it never work until it
+	* is actually fixed.
+	*/
+    case DD_HAVE_HARDWARE_FOG: return 1; 
     default:                   return 0;
     }
 }

@@ -47,14 +47,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_screen.h"
 #include "r128_context.h"
 
-/* NOTE: The vertex buffer code is currently unstable because of the
-   switches between CCE and MMIO mode in the X server.  Fixing the X
-   server to use the CCE should fix this problem.  So, for now, it is
-   recommended that you do not use it. */
-
 #define DEBUG                       1
 #define DEBUG_LOCKING               1
-#define USE_FAST_PATH               1
 #define USE_USER_SPACE_RING         0
 
 

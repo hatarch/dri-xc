@@ -55,7 +55,6 @@ static struct gl_pipeline_stage r128FastStage = {
    return GL_FALSE */
 GLboolean r128DDBuildPrecalcPipeline(GLcontext *ctx)
 {
-#if USE_FAST_PATH
     r128ContextPtr      r128ctx = R128_CONTEXT(ctx);
     struct gl_pipeline *pipe    = &ctx->CVA.pre;
 
@@ -90,17 +89,16 @@ GLboolean r128DDBuildPrecalcPipeline(GLcontext *ctx)
 	ctx->CVA.VB->ClipAndMask  = CLIP_ALL_BITS;
 	ctx->Array.NewArrayState |= ctx->Array.Summary;
     }
-#endif
 
     return GL_FALSE;
 }
+
 
 /* Register the pipeline with our stages included */
 GLuint r128RegisterPipelineStages(struct gl_pipeline_stage *out,
 				  const struct gl_pipeline_stage *in,
 				  GLuint nr)
 {
-#if USE_FAST_PATH
     int i;
 
     for (i = 0; i < nr; i++) {
@@ -120,7 +118,6 @@ GLuint r128RegisterPipelineStages(struct gl_pipeline_stage *out,
 	    break;
 	}
     }
-#endif
 
     return nr;
 }

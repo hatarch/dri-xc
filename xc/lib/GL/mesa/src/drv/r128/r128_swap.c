@@ -53,10 +53,6 @@ void r128SwapBuffers(r128ContextPtr r128ctx)
     int                   dst_bpp;
     CARD32                swapAge;
 
-    if (r128ctx->SWonly) {
-	/* FIXME: Provide software fallback for this case?? */
-    }
-
     switch (r128ctx->r128Screen->bpp) {
     case 8:
 	dst_bpp = R128_GMC_DST_8BPP_CI;
@@ -117,7 +113,10 @@ void r128SwapBuffers(r128ContextPtr r128ctx)
     r128ctx->lastSwapAge = swapAge;
 
     r128ctx->dirty         |= R128_UPDATE_CONTEXT;
-    r128ctx->dirty_context |= R128_CTX_ALL_DIRTY;
+/*      r128ctx->dirty_context |= R128_CTX_ALL_DIRTY; */
+    r128ctx->dirty_context |= (R128_CTX_MISC        |
+			       R128_CTX_ENGINESTATE |
+			       R128_CTX_ALPHASTATE);
 
     R128CCE_SUBMIT_PACKETS();
 

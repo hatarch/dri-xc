@@ -74,6 +74,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R128_FALLBACK_READ_BUFFER   0x0004
 #define R128_FALLBACK_COLORMASK     0x0008
 #define R128_FALLBACK_STIPPLE       0x0010
+#define R128_FALLBACK_SWONLY        0x0020
+#define R128_FALLBACK_RENDER_MODE   0x0040
+#define R128_FALLBACK_MULTIDRAW     0x0080
 
 /* NOTE: The groups below need to be kept together so that a single
    memcpy can be used to transfer data to the ring buffer */
@@ -140,7 +143,6 @@ typedef struct {
     int                   dirty;	/* Hardware state to be updated */
     int                   dirty_context; /* Context state to be updated */
 
-    int                   SWonly;	/* Force software-only rendering */
     int                   SWfallbackDisable; /* Disable software fallbacks */
 
     r128TexObjPtr         CurrentTexObj[2]; /* Ptr to current texture
@@ -167,7 +169,6 @@ typedef struct {
     r128InterpFunc        interp;	/* Current vert interp function */
 
     r128CCEVertBuf        vb;		/* VB currently being filled */
-    int                   disableVB;    /* Disable the use of vertex buffers */
 
     points_func           PointsFunc;	/* Current Points, Line, Triangle */
     line_func             LineFunc;	/* and Quad rendering functions */
