@@ -107,6 +107,12 @@ extern "C" {
 #define GLX_PBUFFER_WIDTH                  0x8041
 #endif
 
+/* XXX Added by BrianP */
+#ifndef GLX_SGIS_multisample
+#define GLX_SAMPLE_BUFFERS_SGIS            100000
+#define GLX_SAMPLES_SGIS                   100001
+#endif
+
 #ifndef GLX_EXT_visual_info
 #define GLX_X_VISUAL_TYPE_EXT              0x22
 #define GLX_TRANSPARENT_TYPE_EXT           0x23
