@@ -25,8 +25,8 @@
  */
 
 
-#ifndef GLMISC_H
-#define GLMISC_H
+#ifndef BUFFERS_H
+#define BUFFERS_H
 
 
 #include "types.h"
@@ -43,25 +43,13 @@ extern void
 _mesa_Clear( GLbitfield mask );
 
 extern void
-_mesa_Finish( void );
-
-extern void
-_mesa_Flush( void );
-
-extern GLboolean
-_mesa_try_Hint( GLcontext *ctx, GLenum target, GLenum mode );
-
-extern void
-_mesa_Hint( GLenum target, GLenum mode );
-
-extern void
-_mesa_HintPGI( GLenum target, GLint mode );
-
-extern void
 _mesa_DrawBuffer( GLenum mode );
 
 extern void
 _mesa_ReadBuffer( GLenum mode );
+
+extern void
+_mesa_ResizeBuffersMESA( void );
 
 
 #endif

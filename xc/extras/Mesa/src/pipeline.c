@@ -43,6 +43,7 @@
 #include "pipeline.h"
 #include "shade.h"
 #include "stages.h"
+#include "state.h"
 #include "types.h"
 #include "translate.h"
 #include "vbcull.h"

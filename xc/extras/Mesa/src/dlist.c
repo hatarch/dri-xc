@@ -30,48 +30,39 @@
 #else
 #include "glheader.h"
 #include "accum.h"
-#include "alpha.h"
 #include "attrib.h"
 #include "bitmap.h"
 #include "bbox.h"
-#include "blend.h"
+#include "buffers.h"
 #include "clip.h"
 #include "colortab.h"
 #include "context.h"
 #include "copypix.h"
 #include "cva.h"
 #include "depth.h"
-#include "dispatch.h"
-#include "drawpix.h"
 #include "enable.h"
 #include "enums.h"
 #include "eval.h"
 #include "extensions.h"
 #include "feedback.h"
-#include "fog.h"
 #include "get.h"
 #include "glapi.h"
-#include "glmisc.h"
 #include "hash.h"
 #include "image.h"
 #include "imaging.h"
 #include "light.h"
 #include "lines.h"
 #include "dlist.h"
-#include "logic.h"
 #include "macros.h"
-#include "masking.h"
 #include "matrix.h"
 #include "mem.h"
 #include "pipeline.h"
 #include "pixel.h"
 #include "points.h"
 #include "polygon.h"
-#include "rastpos.h"
 #include "readpix.h"
 #include "rect.h"
-#include "scissor.h"
-#include "stencil.h"
+#include "state.h"
 #include "texobj.h"
 #include "teximage.h"
 #include "texstate.h"
@@ -80,7 +71,6 @@
 #include "vb.h"
 #include "vbfill.h"
 #include "vbxform.h"
-#include "winpos.h"
 #include "xform.h"
 #endif
 
@@ -2893,6 +2883,17 @@ static void save_TexImage3D( GLenum target,
 }
 
 
+static void save_TexImage3DEXT( GLenum target,
+                                GLint level, GLenum components,
+                                GLsizei width, GLsizei height, GLsizei depth,
+                                GLint border, GLenum format, GLenum type,
+                                const GLvoid *pixels )
+{
+   save_TexImage3D(target, level, (GLint) components, width, height,
+                   depth, border, format, type, pixels);
+}
+
+
 static void save_TexSubImage1D( GLenum target, GLint level, GLint xoffset,
                                 GLsizei width, GLenum format, GLenum type,
                                 const GLvoid *pixels )
@@ -4435,6 +4436,11 @@ _mesa_init_dlist_table( struct _glapi_table *table )
    table->ResetHistogram = _mesa_ResetHistogram;
    table->ResetMinmax = _mesa_ResetMinmax;
    table->SeparableFilter2D = _mesa_SeparableFilter2D;
+
+   /* 6. GL_EXT_texture3d */
+   table->CopyTexSubImage3DEXT = save_CopyTexSubImage3D;
+   table->TexImage3DEXT = save_TexImage3DEXT;
+   table->TexSubImage3DEXT = save_TexSubImage3D;
 
    /* GL_EXT_paletted_texture */
    table->ColorTableEXT = save_ColorTableEXT;

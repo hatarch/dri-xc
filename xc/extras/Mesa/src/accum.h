@@ -25,9 +25,6 @@
  */
 
 
-
-
-
 #ifndef ACCUM_H
 #define ACCUM_H
 
@@ -35,10 +32,12 @@
 #include "types.h"
 
 
-extern void gl_alloc_accum_buffer( GLcontext *ctx );
+extern void
+_mesa_alloc_accum_buffer( GLcontext *ctx );
 
 
-extern void gl_clear_accum_buffer( GLcontext *ctx );
+extern void
+_mesa_clear_accum_buffer( GLcontext *ctx );
 
 
 extern void

@@ -2,9 +2,9 @@
 
 /*
  * Mesa 3-D graphics library
- * Version:  3.1
+ * Version:  3.3
  * 
- * Copyright (C) 1999  Brian Paul   All Rights Reserved.
+ * Copyright (C) 1999-2000  Brian Paul   All Rights Reserved.
  * 
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
@@ -25,20 +25,20 @@
  */
 
 
-#ifndef DISPATCH_H
-#define DISPATCH_H
+#ifndef STATE_H
+#define STATE_H
+
+#include "types.h"
 
 
-struct _glapi_table;
+extern void gl_update_state( GLcontext *ctx );
 
 
-extern void
-_mesa_init_no_op_table(struct _glapi_table *exec);
+/* for debugging */
+extern void gl_print_state( const char *msg, GLuint state );
 
-
-extern void
-_mesa_init_exec_table(struct _glapi_table *exec);
+/* for debugging */
+extern void gl_print_enable_flags( const char *msg, GLuint flags );
 
 
 #endif
-
