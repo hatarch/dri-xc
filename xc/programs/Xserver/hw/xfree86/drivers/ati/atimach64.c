@@ -218,8 +218,10 @@ ATIMach64PreInit
          */
         if (pATI->Chip >= ATI_CHIP_264VT4)
 #ifdef XF86DRI
-	    /* Changing the FIFO depth seems to interfere with DMA */ 
-	    pATIHW->gui_cntl = inm(GUI_CNTL);
+	    /* Changing the FIFO depth seems to interfere with DMA, so use 
+	     * default of 128 entries (0x01)
+	     */
+	    pATIHW->gui_cntl = (inm(GUI_CNTL) & ~CMDFIFO_SIZE_MODE) | 0x01;
 #else
             pATIHW->gui_cntl = inm(GUI_CNTL) & ~CMDFIFO_SIZE_MODE;
 #endif
