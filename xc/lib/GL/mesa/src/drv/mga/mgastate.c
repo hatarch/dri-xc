@@ -598,7 +598,7 @@ void mgaUpdateCull( GLcontext *ctx )
 {
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
    GLuint mode = _CULL_DISABLE;
-   
+
    if (ctx->Polygon.CullFlag && 
        mmesa->raster_primitive == GL_TRIANGLES &&       
        ctx->Polygon.CullFaceMode != GL_FRONT_AND_BACK) 
@@ -608,7 +608,7 @@ void mgaUpdateCull( GLcontext *ctx )
 	 mode ^= (_CULL_POSITIVE ^ _CULL_NEGATIVE);
       if (ctx->Polygon.FrontFace != GL_CCW)
 	 mode ^= (_CULL_POSITIVE ^ _CULL_NEGATIVE);
-      if (mmesa->vertex_format & MGA_T2) 
+      if (ctx->Texture._ReallyEnabled == (TEXTURE0_2D|TEXTURE1_2D)) 
 	 mode ^= (_CULL_POSITIVE ^ _CULL_NEGATIVE); /* warp bug? */
    }
 
@@ -790,9 +790,6 @@ void mgaEmitHwStateLocked( mgaContextPtr mmesa )
 /*        mmesa->sarea->wacceptseq = mmesa->hw_primitive; */
       mmesa->sarea->WarpPipe = mmesa->vertex_format;
       mmesa->sarea->vertsize = mmesa->vertex_size;
-      fprintf(stderr, "setting sarea WarpPipe %x (vsize %d)\n",
-	      mmesa->sarea->WarpPipe,
-	      mmesa->sarea->vertsize);
    }
 
    mmesa->sarea->dirty |= mmesa->dirty;

@@ -775,6 +775,14 @@ static void mgaRunPipeline( GLcontext *ctx )
 	 mgaChooseRenderState( ctx );
       
       mmesa->new_gl_state = 0;
+
+      /* Circularity: mgaDDUpdateHwState can affect mmesa->Fallback,
+       * but mgaChooseVertexState can affect mmesa->new_state.  Hence
+       * the second check.  (Fix this...)
+       */
+      if (mmesa->new_state) {
+	 mgaDDUpdateHwState( ctx );
+      }
    }
 
    _tnl_run_pipeline( ctx );

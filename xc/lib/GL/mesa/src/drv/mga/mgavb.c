@@ -435,7 +435,6 @@ void mgaChooseVertexState( GLcontext *ctx )
       mmesa->vertex_format = setup_tab[ind].vertex_format;
       mmesa->vertex_size = setup_tab[ind].vertex_size;
       mmesa->vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
-      fprintf(stderr, "vertex format %x\n", mmesa->vertex_format);
    }
 }
 
