@@ -1,2 +1,2 @@
-Parse error on line 2 at token " "
-parse error, expecting "{" or string or dimension (e.g., 1024x768)
+parse error on line 2 at token " "
+parse error, expecting "{" or string or dimension (e.g., 2x2 or 1024x768)
