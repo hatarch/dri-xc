@@ -42,7 +42,8 @@
 /** \brief Find an option in an option cache with the name as key */
 static GLuint findOption (const driOptionCache *cache, const char *name) {
     GLuint len = strlen (name);
-    GLuint hash = 0, mask = (1<<cache->tableSize) - 1;
+    GLuint size = 1 << cache->tableSize, mask = size - 1;
+    GLuint hash = 0;
     GLuint i, shift;
 
   /* compute a hash from the variable length name */
@@ -52,8 +53,7 @@ static GLuint findOption (const driOptionCache *cache, const char *name) {
     hash = (hash >> (16-cache->tableSize/2)) & mask;
 
   /* this is just the starting point of the linear search for the option */
-    for (i = 0; i < (1 << cache->tableSize);
-	 ++i, hash = (hash+1) & mask) {
+    for (i = 0; i < size; ++i, hash = (hash+1) & mask) {
       /* if we hit an empty entry then the option is not defined (yet) */
 	if (cache->info[hash].name == 0)
 	    break;
@@ -61,9 +61,19 @@ static GLuint findOption (const driOptionCache *cache, const char *name) {
 	    break;
     }
   /* this assertion fails if the hash table is full */
-    assert (i < (1 << cache->tableSize));
+    assert (i < size);
 
     return hash;
+}
+
+/** \brief Count the real number of options in an option cache */
+static GLuint countOptions (const driOptionCache *cache) {
+    GLuint size = 1 << cache->tableSize;
+    GLuint i, count = 0;
+    for (i = 0; i < size; ++i)
+	if (cache->info[i].name)
+	    count++;
+    return count;
 }
 
 /** \brief Like strdup but using MALLOC and with error checking. */
@@ -391,6 +401,7 @@ void driParseOptionInfo (driOptionCache *info) {
     enum XML_Status s;
     struct OptInfoData userData;
     struct OptInfoData *data = &userData;
+    GLuint nOptions;
 
   /* determine hash table size and allocate memory */
     GLuint size, log2size;
@@ -421,6 +432,17 @@ void driParseOptionInfo (driOptionCache *info) {
 	XML_FATAL ("%s.", XML_ErrorString(XML_GetErrorCode(p)));
 
     XML_ParserFree (p);
+
+  /* Check if the actual number of options matches __driNConfigOptions.
+   * A mismatch is not fatal (a hash table overflow would be) but we
+   * want the driver developer's attention anyway. */
+    nOptions = countOptions (info);
+    if (nOptions != __driNConfigOptions) {
+	fprintf (stderr,
+		 "Error: __driNConfigOptions (%u) does not match the actual number of options in\n"
+		 "       __driConfigOptions (%u).\n",
+		 __driNConfigOptions, nOptions);
+    }
 }
 
 /** \brief Parser context for configuration files. */
