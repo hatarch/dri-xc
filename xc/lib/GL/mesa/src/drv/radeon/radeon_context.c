@@ -94,7 +94,7 @@ DRI_CONF_BEGIN
         DRI_CONF_THROTTLE_REFRESH(false)
     DRI_CONF_SECTION_END
 DRI_CONF_END;
-const GLuint driNConfigOptions = 10;
+const GLuint __driNConfigOptions = 10;
 
 /* Return the width and height of the given buffer.
  */
