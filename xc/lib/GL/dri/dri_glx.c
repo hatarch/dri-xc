@@ -63,7 +63,7 @@ extern void *driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
 
 #ifndef DEFAULT_DRIVER_DIR
 /* this should be defined in the Imakefile */
-#define DEFAULT_DRIVER_DIR /usr/X11R6/lib/modules/dri
+#define DEFAULT_DRIVER_DIR "/usr/X11R6/lib/modules/dri"
 #endif
 
 
