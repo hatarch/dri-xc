@@ -455,6 +455,7 @@ static const char *glcoreSymbols[] = {
     "__glXDispSwap_Vertex4iv",
     "__glXDispSwap_Vertex4sv",
     "__glXDispSwap_Viewport",
+    "__glXDispSwap_WindowPos3fARB",
     "__glXDisp_Accum",
     "__glXDisp_ActiveStencilFaceEXT",
     "__glXDisp_ActiveTextureARB",
@@ -764,6 +765,7 @@ static const char *glcoreSymbols[] = {
     "__glXDisp_Vertex4iv",
     "__glXDisp_Vertex4sv",
     "__glXDisp_Viewport",
+    "__glXDisp_WindowPos3fARB",
     "__glXDrawArraysSize",
     "__glXDrawPixelsReqSize",
     "__glXDrawableRes",
@@ -1208,6 +1210,7 @@ static const char *glcoreSymbols[] = {
     "glVertex4sv",
     "glVertexPointer",
     "glViewport",
+    "glWindowPos3fARB",
     "glxSwapQueryExtensionsStringReply",
     "glxSwapQueryServerStringReply",
     NULL
