@@ -127,9 +127,10 @@ TDFXInitVisualConfigs(ScreenPtr pScreen)
       }
     }
     if (i!=numConfigs) {
-      ErrorF("Incorrect initialization of visuals\n");
+      xf86DrvMsg(pScreen->myNum, X_ERROR,
+                 "Incorrect initialization of visuals\n");
       return FALSE;
-    } else ErrorF("Created %d visuals\n", numConfigs);
+    }
     break; /* 16bpp */
 
   case 24:
@@ -224,8 +225,6 @@ TDFXInitVisualConfigs(ScreenPtr pScreen)
       xf86DrvMsg(pScreen->myNum, X_ERROR,
                  "Incorrect initialization of visuals\n");
       return FALSE;
-    } else {
-      ErrorF("Created %d visuals\n", numConfigs);
     }
     break;
   }
