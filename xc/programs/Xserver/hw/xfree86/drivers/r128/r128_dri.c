@@ -1015,6 +1015,10 @@ Bool R128DRIScreenInit(ScreenPtr pScreen)
 	/* These modes are not supported (yet). */
     case 15:
     case 24:
+	xf86DrvMsg(pScreen->myNum, X_ERROR,
+		   "R128DRIScreenInit failed "
+		   "(Depth %d not supported for DRI).  "
+		   "Disabling DRI.\n", pR128->CurrentLayout.pixel_code);
 	return FALSE;
 
 	/* Only 16 and 32 color depths are supports currently. */

@@ -29,6 +29,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 /*
  * Authors:
  *   Kevin E. Martin <kevin@precisioninsight.com>
+ *   Michel Dänzer <daenzerm@student.ethz.ch>
  *
  */
 
@@ -41,6 +42,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_vb.h"
 #include "r128_tris.h"
 #include "r128_state.h"
+#include "r128_arch.h"
 
 static struct {
     points_func   points;
@@ -49,6 +51,18 @@ static struct {
     quad_func     quad;
 } rast_tab[0x10];
 
+#if R128_BYTE_ORDER ==  R128_BIG_ENDIAN
+
+#define R128_COLOR(to, from)                                                \
+do {                                                                        \
+    (to)[0] = (from)[3];                                                    \
+    (to)[1] = (from)[0];                                                    \
+    (to)[2] = (from)[1];                                                    \
+    (to)[3] = (from)[2];                                                    \
+} while (0)
+
+#else	/* little endian */
+
 #define R128_COLOR(to, from)                                                \
 do {                                                                        \
     (to)[0] = (from)[2];                                                    \
@@ -56,6 +70,8 @@ do {                                                                        \
     (to)[2] = (from)[0];                                                    \
     (to)[3] = (from)[3];                                                    \
 } while (0)
+
+#endif	/* R128_BYTE_ORDER */
 
 #define IND (0)
 #define TAG(x) x

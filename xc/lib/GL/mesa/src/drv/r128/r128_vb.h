@@ -29,6 +29,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 /*
  * Authors:
  *   Kevin E. Martin <kevin@precisioninsight.com>
+ *   Michel Dänzer <daenzerm@student.ethz.ch>
  *
  */
 
@@ -37,13 +38,23 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
-/* FIXME: This is endian-specific */
+#include "r128_arch.h"
+
+#if R128_BYTE_ORDER == R128_BIG_ENDIAN
+typedef struct {
+    GLubyte a;
+    GLubyte r;
+    GLubyte g;
+    GLubyte b;
+} r128Color;
+#else	/* little endian */
 typedef struct {
     GLubyte b;
     GLubyte g;
     GLubyte r;
     GLubyte a;
 } r128Color;
+#endif	/* R128_BYTE_ORDER */
 
 /* Single texture vertex, single x86 cache line.
  *

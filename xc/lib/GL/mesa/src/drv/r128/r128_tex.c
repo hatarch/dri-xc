@@ -30,6 +30,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  * Authors:
  *   Kevin E. Martin <kevin@precisioninsight.com>
  *   Gareth Hughes <gareth@precisioninsight.com>
+ *   Michel Dänzer <daenzerm@student.ethz.ch>
  *
  */
 
@@ -828,7 +829,8 @@ int r128UploadTexImages(r128ContextPtr r128ctx, r128TexObjPtr t)
 	t->memBlock = mmAllocMem(r128ctx->texHeap[heap], t->totalSize, 12, 0);
 
 	/* Try AGP before kicking anything out of local mem */
-	if (!t->memBlock && heap == R128_LOCAL_TEX_HEAP) {
+	if (!t->memBlock && heap == R128_LOCAL_TEX_HEAP
+		&& !(r128ctx->r128Screen->IsPCI)) {
 	    t->memBlock = mmAllocMem(r128ctx->texHeap[R128_AGP_TEX_HEAP],
 				     t->totalSize, 12, 0);
 

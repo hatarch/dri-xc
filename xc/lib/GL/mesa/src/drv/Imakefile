@@ -52,6 +52,14 @@ SUBDIRS += tdfx
 SUBDIRS += common
 SUBDIRS += mga
 SUBDIRS += r128
+#elif defined(PpcArchitecture)
+SUBDIRS += gamma
+#if HasGlide3
+SUBDIRS += tdfx
+#endif
+SUBDIRS += common
+SUBDIRS += mga
+SUBDIRS += r128
 #elif defined(SparcArchitecture)
 SUBDIRS += ffb
 #endif
