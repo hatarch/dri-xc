@@ -20,7 +20,7 @@
 #if defined(PpcArchitecture)
 
 #define XF86CardDrivers ati
-#define DriDrivers r128 radeon
+#define DriDrivers r128 radeon r200
 
 #else
 
