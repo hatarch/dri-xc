@@ -159,6 +159,8 @@ LinkSourceFile(texstate.c, ../../../../extras/Mesa/src)
 LinkSourceFile(texstate.h, ../../../../extras/Mesa/src)
 LinkSourceFile(texture.c, ../../../../extras/Mesa/src)
 LinkSourceFile(texture.h, ../../../../extras/Mesa/src)
+LinkSourceFile(texutil.c, ../../../../extras/Mesa/src)
+LinkSourceFile(texutil.h, ../../../../extras/Mesa/src)
 LinkSourceFile(trans_tmp.h, ../../../../extras/Mesa/src)
 LinkSourceFile(translate.c, ../../../../extras/Mesa/src)
 LinkSourceFile(translate.h, ../../../../extras/Mesa/src)
@@ -251,6 +253,7 @@ LinkSourceFile(zoom.h, ../../../../extras/Mesa/src)
 		texobj.c \
 		texstate.c \
 		texture.c \
+		texutil.c \
 		translate.c \
 		triangle.c \
 		varray.c \
@@ -322,6 +325,7 @@ LinkSourceFile(zoom.h, ../../../../extras/Mesa/src)
 		texobj.o \
 		texstate.o \
 		texture.o \
+		texutil.o \
 		translate.o \
 		triangle.o \
 		varray.o \
