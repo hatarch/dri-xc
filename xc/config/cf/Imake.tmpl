@@ -1094,7 +1094,10 @@ TCLIBDIR = TclLibDir
 #define RmCmd rm -f
 #endif
 
-/* Module cross-compile stuff */
+/*
+ * Module cross-compile stuff.  By default they are defined to be exactly the
+ * same as the non-module versions.
+ */
 #ifndef ModuleCcCmd
 #define ModuleCcCmd CcCmd
 #endif
@@ -1102,7 +1105,7 @@ TCLIBDIR = TclLibDir
 #define ModuleCppCmd CppCmd
 #endif
 #ifndef ModuleCFlags
-#define ModuleCFlags $(CDEBUGFLAGS) $(CCOPTIONS) $(THREAD_CFLAGS) $(ALLDEFINES)
+#define ModuleCFlags $(CFLAGS)
 #endif
 #ifndef ModuleAsCmd
 #define ModuleAsCmd AsCmd
