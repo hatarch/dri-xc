@@ -490,12 +490,10 @@ struct tdfx_depth {
    FxBool Mask;				/* Write enable flag */
 };
 
-#ifdef GR_STIPPLE_PATTERN
 struct tdfx_stipple {
    GrStippleMode_t Mode;		/* Stipple enable/disable */
    FxU32 Pattern;			/* 8x4 Stipple Pattern */
 };
-#endif
 
 struct tdfx_fog {
    GrFogMode_t Mode;			/* Glide fog mode */
@@ -592,9 +590,7 @@ struct tdfx_context {
    struct tdfx_stencil	Stencil;
    struct tdfx_scissor	Scissor;
    struct tdfx_viewport	Viewport;
-#ifdef GR_STIPPLE_PATTERN
    struct tdfx_stipple	Stipple;
-#endif
 
    GrCullMode_t		CullMode;
 

@@ -264,10 +264,10 @@ static void tdfxDDBlendFuncSeparate( GLcontext *ctx,
  * Check that Glide3 has the stipple functionality.
  */
 
-#ifdef GR_STIPPLE_PATTERN
 static void tdfxUpdateStipple( GLcontext *ctx )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
+   GrStippleMode_t mode = GR_STIPPLE_DISABLE;
 
    if ( TDFX_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s()\n", __FUNCTION__ );
@@ -276,13 +276,16 @@ static void tdfxUpdateStipple( GLcontext *ctx )
    FLUSH_BATCH( fxMesa );
 
    if (ctx->Polygon.StippleFlag) {
-      fxMesa->Stipple.Mode = GR_STIPPLE_PATTERN;
+      mode = GR_STIPPLE_PATTERN;
    } else {
-      fxMesa->Stipple.Mode = GR_STIPPLE_DISABLE;
+      mode = GR_STIPPLE_DISABLE;
    }
-   fxMesa->dirty |= TDFX_UPLOAD_STIPPLE;
+
+   if ( fxMesa->Stipple.Mode != mode ) {
+      fxMesa->Stipple.Mode = mode;
+      fxMesa->dirty |= TDFX_UPLOAD_STIPPLE;
+   }
 }
-#endif
 
 
 /* =============================================================
@@ -928,12 +931,10 @@ static void tdfxDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       fxMesa->new_state |= TDFX_NEW_LINE;
       break;
 
-#ifdef GR_STIPPLE_PATTERN
    case GL_POLYGON_STIPPLE:
       FLUSH_BATCH(fxMesa);
       fxMesa->new_state |= TDFX_NEW_STIPPLE;
       break;
-#endif
 
    case GL_SCISSOR_TEST:
       FLUSH_BATCH( fxMesa );
@@ -1041,7 +1042,6 @@ static void tdfxDDSetReadBuffer( GLcontext *ctx,
  * Check that Glide3 has the stipple functionality.
  */ 
 
-#ifdef GR_STIPPLE_PATTERN
 static void tdfxDDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
@@ -1078,7 +1078,6 @@ static void tdfxDDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
                                (q[3] << 24) );   
    fxMesa->dirty |= TDFX_UPLOAD_STIPPLE;
 }
-#endif
 
 /* Always called between RenderStart and RenderFinish --> We already
  * hold the lock.
@@ -1095,14 +1094,12 @@ static void tdfxDDReducedPrimitiveChange( GLcontext *ctx, GLenum prim )
       fxMesa->dirty &= ~TDFX_UPLOAD_CULL;
    }
 
-#ifdef GR_STIPPLE_PATTERN
    tdfxUpdateStipple(ctx);
    if ( fxMesa->dirty & TDFX_UPLOAD_STIPPLE ) {
       grStipplePattern ( fxMesa->Stipple.Pattern );
       grStippleMode ( fxMesa->Stipple.Mode );
       fxMesa->dirty &= ~TDFX_UPLOAD_STIPPLE;
    }
-#endif
 }
 
 
@@ -1163,10 +1160,8 @@ void tdfxDDUpdateHwState( GLcontext *ctx )
       if ( new_state & TDFX_NEW_CLIP )
 	 tdfxUpdateClipping( ctx );
 
-#ifdef GR_STIPPLE_PATTERN
       if ( new_state & TDFX_NEW_STIPPLE )
 	 tdfxUpdateStipple( ctx );
-#endif
 
       if ( new_state & TDFX_NEW_CULL )
 	 tdfxUpdateCull( ctx );
@@ -1399,10 +1394,8 @@ void tdfxInitState( tdfxContextPtr fxMesa )
    fxMesa->Stencil.ZPassFunc		= 0;
    fxMesa->Stencil.Clear		= 0;
 
-#ifdef GR_STIPPLE_PATTERN
    fxMesa->Stipple.Mode                 = GR_STIPPLE_DISABLE;
    fxMesa->Stipple.Pattern              = 0xffffffff;
-#endif
 
    fxMesa->Scissor.minX			= 0;
    fxMesa->Scissor.minY			= 0;
@@ -1477,11 +1470,7 @@ void tdfxDDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.LogicOpcode		= tdfxDDLogicOpCode;
    ctx->Driver.PolygonMode		= NULL;
 #endif
-#ifdef GR_STIPPLE_PATTERN
    ctx->Driver.PolygonStipple		= tdfxDDPolygonStipple;
-#else
-   ctx->Driver.PolygonStipple		= NULL;
-#endif
    ctx->Driver.Scissor			= tdfxDDScissor;
    ctx->Driver.ShadeModel		= tdfxDDShadeModel;
 
