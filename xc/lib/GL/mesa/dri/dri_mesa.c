@@ -288,7 +288,7 @@ static Bool driMesaBindContext(Display *dpy, int scrn,
 	DRM_SPINUNLOCK(&psp->pSAREA->drawable_lock, psp->drawLockID);
     }
 
-    /* Bind Mesa's drawable to Mesa's context */
+    /* Call device-specific MakeCurrent */
     (*psp->MesaAPI.MakeCurrent)(pcp, pdp, pdp);
 
     return GL_TRUE;
@@ -296,6 +296,13 @@ static Bool driMesaBindContext(Display *dpy, int scrn,
 
 /*****************************************************************/
 
+/*
+ * This function basically updates the __DRIdrawablePrivate struct's
+ * cliprect information by calling XF86DRIGetDrawableInfo().
+ * This is usually called by a macro which compares the
+ * __DRIdrwablePrivate pStamp and lastStamp values.  If the values
+ * are different that means we have to update the clipping info.
+ */
 void driMesaUpdateDrawableInfo(Display *dpy, int scrn,
 			       __DRIdrawablePrivate *pdp)
 {
@@ -320,7 +327,6 @@ void driMesaUpdateDrawableInfo(Display *dpy, int scrn,
     if (pdp->pBackClipRects) {
 	Xfree(pdp->pBackClipRects); 
     }
-
 
     DRM_SPINUNLOCK(&psp->pSAREA->drawable_lock, psp->drawLockID);
 
