@@ -355,24 +355,20 @@ static struct {
 #define VERTEX mgaVertex
 #define TAB rast_tab
 
-/* Only used to pull back colors into vertices (ie, we know color is
- * floating point).
- */
-#define MGA_COLOR( dst, f )			\
+#define MGA_COLOR( dst, src )			\
 do {						\
-   UNCLAMPED_FLOAT_TO_CHAN(dst[0], f[2]);	\
-   UNCLAMPED_FLOAT_TO_CHAN(dst[1], f[1]);	\
-   UNCLAMPED_FLOAT_TO_CHAN(dst[2], f[0]);	\
-   UNCLAMPED_FLOAT_TO_CHAN(dst[3], f[3]);	\
+   dst[0] = src[2];				\
+   dst[1] = src[1];				\
+   dst[2] = src[0];				\
+   dst[3] = src[3];				\
 } while (0)
 
-#define MGA_SPEC( dst, f )    			\
+#define MGA_SPEC( dst, src )			\
 do {						\
-   UNCLAMPED_FLOAT_TO_CHAN(dst[0], f[2]);	\
-   UNCLAMPED_FLOAT_TO_CHAN(dst[1], f[1]);	\
-   UNCLAMPED_FLOAT_TO_CHAN(dst[2], f[0]);	\
+   dst[0] = src[2];				\
+   dst[1] = src[1];				\
+   dst[2] = src[0];				\
 } while (0)
-
 
 #define DEPTH_SCALE mmesa->depth_scale
 #define UNFILLED_TRI unfilled_tri

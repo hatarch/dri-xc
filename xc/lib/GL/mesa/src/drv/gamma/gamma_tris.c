@@ -310,7 +310,7 @@ static struct {
 #define AREA_IS_CCW( a ) (a > 0)
 #define GET_VERTEX(e) (gmesa->verts + (e<<gmesa->vertex_stride_shift))
 
-#define VERT_SET_RGBA( v, c )    UNCLAMPED_FLOAT_TO_RGBA_CHAN( v->ub4[4], c)
+#define VERT_SET_RGBA( v, c )    COPY_4V( v->ub4[4], c)
 #define VERT_COPY_RGBA( v0, v1 ) v0->ui[4] = v1->ui[4]
 #define VERT_SAVE_RGBA( idx )    color[idx] = v[idx]->ui[4]
 #define VERT_RESTORE_RGBA( idx ) v[idx]->ui[4] = color[idx]   
