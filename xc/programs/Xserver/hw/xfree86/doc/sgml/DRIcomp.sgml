@@ -7,14 +7,14 @@
 <!-- Revised: Sat Aug 19 14:00:00 2000 by brianp@valinux.com -->
 
   <article>
+    <title>DRI Compilation Guide
+    <author>
+        <htmlurl url="http://www.valinux.com/"
+          name="VA Linux Systems, Inc."> Professional Services - Graphics.
+    <date>15 December 2000
 
-      <title>DRI Compilation Guide
-      <author>
-          <htmlurl url="http://www.valinux.com/"
-            name="VA Linux Systems, Inc."> Professional Services - Graphics.
-      <date>29 October 2000
-        
     <ident>
+    <p>
     $XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/DRIcomp.sgml,v 1.8 2000/12/01 14:28:55 dawes Exp $
     </ident>
 
@@ -54,6 +54,8 @@
 
         This document describes how to download, compile and install the
         DRI project.
+        The DRI provides 3D graphics hardware acceleration for the XFree86
+        project.
         This information is intended for experienced Linux developers.
         Beginners are probably better off installing precompiled packages.
       <p>
@@ -68,8 +70,6 @@
           <item>At least 200MB of free disk space.
             If you compile for debugging (the -g option) then you'll need
             about 600MB.
-          <item>A fast system.  Using a PIII-550 it takes about 1/2 hour to
-            build everything.
           <item>GCC compiler and related tools.
           <item>ssh (secure shell) for registered developer downloading of the
             DRI source tree
@@ -77,6 +77,10 @@
           <item>FreeBSD support is not currently being maintained and may not
             work.
         </itemize>
+
+      <p>
+        The DRI 3D drivers generally work on systems with Intel or AMD CPUs.
+        However, there is limited support for Alpha and Sparc.
 
       <p>
         For 3dfx Voodoo3 hardware, you'll also need:
@@ -190,6 +194,55 @@
         </itemize>
 
 
+    <sect>CPU Architectures <p>
+
+        In general, nothing special has to be done to use the DRI on different
+        CPU architectures.
+        There are, however, a few optimizations that are CPU-dependent.
+
+        <sect1>Intel Pentium III Features
+        <p>
+            The Pentium III SSE (Katmai) instructions are used in
+            optimized vertex transformation functions in the Mesa-based
+            DRI drivers.
+            On Linux, SSE requires a recent kernel (such as 2.4.0-test11
+            or later) both at compile time and runtime.
+
+        <sect1>AMD 3DNow! Features
+        <p>
+            AMD's 3DNow! instructions are used in optimized vertex
+            transformation functions in the Mesa-based DRI drivers.
+            3DNow! is supported in most versions of Linux.
+
+        <sect1>Alpha Features
+	<p>
+            On newer Alpha processors a significant performance increase
+            can be seen with the addition of the -mcpu= option to GCC.
+            This option is dependent on the architecture of the processor.
+            For example, -mcpu=ev6 will build specifically for the EV6 based
+            AXP's, giving both byte and word alignment access to the
+            DRI/Mesa drivers.
+
+            To enable this optimization edit your xc/config/host.def file
+            and add the line:
+
+            #define DefaultCCOptions -ansi GccWarningOptions -pipe -mcpu=ev6
+
+            Additional speed improvements to 3D rendering can be achieved
+            by installing Compaq's Math Libraries (CPML) which can be 
+            obtained from 
+            <htmlurl url="http://www.support.compaq.com/alpha-tools/software/index.html"
+            name="http://www.support.compaq.com/alpha-tools/software/index.html">
+
+            Once installed, you can add this line to your host.def to build
+            with the CPML libraries:
+
+            #define UseCompaqMathLibrary YES
+
+            The host.def file is explained below.
+
+
+
     <sect>Downloading the XFree86/DRI CVS Sources <p>
 
         The DRI project is hosted by VA Linux Systems'
@@ -291,6 +344,7 @@
         not generally recommended.
         The DRI developers will upgrade Mesa when appropriate.
       <p>
+
 
     <sect>Compiling the XFree86/DRI tree <p>
       <sect1>Make a build tree <p>
