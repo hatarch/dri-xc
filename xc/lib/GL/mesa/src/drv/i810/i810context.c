@@ -57,6 +57,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "i810vb.h"
 #include "i810ioctl.h"
 
+#include "utils.h"
 
 static const GLubyte *i810GetString( GLcontext *ctx, GLenum name )
 {
@@ -85,15 +86,23 @@ static void i810BufferSize(GLframebuffer *buffer, GLuint *width, GLuint *height)
    UNLOCK_HARDWARE(imesa);
 }
 
-static void i810InitExtensions( GLcontext *ctx )
+/* Extension strings exported by the i810 driver.
+ */
+static const char * const card_extensions[] =
 {
-   _mesa_enable_imaging_extensions( ctx);
-   _mesa_enable_extension( ctx, "GL_ARB_multitexture" );
-   _mesa_enable_extension( ctx, "GL_ARB_texture_env_add" );
-   _mesa_enable_extension( ctx, "GL_EXT_texture_env_add" );
-   _mesa_enable_extension( ctx, "GL_EXT_stencil_wrap" );
-   _mesa_enable_extension( ctx, "GL_EXT_texture_lod_bias" );
-}
+   "GL_ARB_multitexture",
+   "GL_ARB_texture_env_add",
+   "GL_ARB_texture_mirrored_repeat",
+   "GL_EXT_stencil_wrap",
+   "GL_EXT_texture_edge_clamp",
+   "GL_EXT_texture_env_add",
+   "GL_EXT_texture_lod_bias",
+   "GL_IBM_texture_mirrored_repeat",
+   "GL_SGIS_generate_mipmap",
+   "GL_SGIS_texture_border_clamp",
+   "GL_SGIS_texture_edge_clamp",
+   NULL
+};
 
 extern const struct gl_pipeline_stage _i810_render_stage;
 
@@ -221,7 +230,7 @@ i810CreateContext( const __GLcontextModes *mesaVis,
 
    _math_matrix_ctr( &imesa->ViewportMatrix );
 
-   i810InitExtensions( ctx );
+   driInitExtensions( ctx, card_extensions, GL_TRUE );
    i810InitStateFuncs( ctx );
    i810InitTextureFuncs( ctx );
    i810InitTriFuncs( ctx );
