@@ -1746,15 +1746,14 @@ DRIAdjustFrame(int scrnIndex, int x, int y, int flags)
 }
 
 Bool
-DRIOpenFullScreen(int scrnIndex, Drawable id, DrawablePtr pDrawable)
+DRIOpenFullScreen(ScreenPtr pScreen, DrawablePtr pDrawable)
 {
-    ScreenPtr          pScreen     = screenInfo.screens[scrnIndex];
     DRIScreenPrivPtr   pDRIPriv    = DRI_SCREEN_PRIV(pScreen);
     ScrnInfoPtr        pScrn       = xf86Screens[pScreen->myNum];
     WindowPtr	       pWin        = (WindowPtr)pDrawable;
     XF86DRIClipRectPtr pClipRects  = (void *)REGION_RECTS(&pWin->clipList);
     
-    DRIDrvMsg(scrnIndex, X_INFO,
+    DRIDrvMsg(pScreen->myNum, X_INFO,
 	      "[DRI] OpenFullScreen vtSema=%d (%d,%d) (%d,%d) rects=%d\n",
 	      pScrn->vtSema,
 	      pDrawable->x, pDrawable->y,
@@ -1780,30 +1779,31 @@ DRIOpenFullScreen(int scrnIndex, Drawable id, DrawablePtr pDrawable)
 	return FALSE;
     }
 
-    pScrn->EnableDisableFBAccess(scrnIndex, FALSE);
+    pScrn->EnableDisableFBAccess(pScreen->myNum, FALSE);
     pScrn->vtSema        = FALSE;
     pDRIPriv->fullscreen = pDrawable;
     DRIClipNotify(pWin, 0, 0);
 		  
-    if (pScrn->FullScreenMode) pScrn->FullScreenMode(scrnIndex, TRUE);
+    if (pDRIPriv->pDriverInfo->FullScreen)
+	pDRIPriv->pDriverInfo->FullScreen(pScreen, TRUE);
 
-    DRIDrvMsg(scrnIndex, X_INFO, "[DRI] OpenFullScreen returning TRUE\n");
+    DRIDrvMsg(pScreen->myNum, X_INFO, "[DRI] OpenFullScreen returning TRUE\n");
     return TRUE;
 }
 
 Bool
-DRICloseFullScreen(int scrnIndex, Drawable id, DrawablePtr pDrawable)
+DRICloseFullScreen(ScreenPtr pScreen, DrawablePtr pDrawable)
 {
-    ScreenPtr        pScreen  = screenInfo.screens[scrnIndex];
     DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
     ScrnInfoPtr      pScrn    = xf86Screens[pScreen->myNum];
     WindowPtr	     pWin     = (WindowPtr)pDrawable;
     WindowOptPtr     optional = pWin->optional;
     Mask             mask     = pWin->eventMask;
 
-    DRIDrvMsg(scrnIndex, X_INFO, "[DRI] CloseFullScreen\n");
+    DRIDrvMsg(pScreen->myNum, X_INFO, "[DRI] CloseFullScreen\n");
     
-    if (pScrn->FullScreenMode) pScrn->FullScreenMode(scrnIndex, FALSE);
+    if (pDRIPriv->pDriverInfo->FullScreen)
+	pDRIPriv->pDriverInfo->FullScreen(pScreen, FALSE);
 
     pDRIPriv->fullscreen = NULL;
     pScrn->vtSema        = TRUE;
@@ -1811,7 +1811,7 @@ DRICloseFullScreen(int scrnIndex, Drawable id, DrawablePtr pDrawable)
 				/* Turn off expose events for the top window */
     pWin->eventMask &= ~ExposureMask;
     pWin->optional   = NULL;
-    pScrn->EnableDisableFBAccess(scrnIndex, TRUE);
+    pScrn->EnableDisableFBAccess(pScreen->myNum, TRUE);
     pWin->eventMask  = mask;
     pWin->optional   = optional;
     

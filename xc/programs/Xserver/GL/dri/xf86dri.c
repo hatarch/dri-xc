@@ -537,7 +537,7 @@ ProcXF86DRIOpenFullScreen (
 					     SecurityReadAccess)))
 	return BadValue;
 
-    rep.isFullScreen = DRIOpenFullScreen(stuff->screen, stuff->drawable,
+    rep.isFullScreen = DRIOpenFullScreen(screenInfo.screens[stuff->screen],
 					 pDrawable);
     
     WriteToClient(client, sizeof(xXF86DRIOpenFullScreenReply), (char *)&rep);
@@ -563,7 +563,7 @@ ProcXF86DRICloseFullScreen (
 					     SecurityReadAccess)))
 	return BadValue;
     
-    DRICloseFullScreen(stuff->screen, stuff->drawable, pDrawable);
+    DRICloseFullScreen(screenInfo.screens[stuff->screen], pDrawable);
     
     WriteToClient(client, sizeof(xXF86DRICloseFullScreenReply), (char *)&rep);
     return (client->noClientException);

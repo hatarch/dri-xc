@@ -120,6 +120,7 @@ typedef struct {
     void        (*TransitionTo3d)(ScreenPtr pScreen);
     void        (*TransitionTo2d)(ScreenPtr pScreen);
     void	(*SetDrawableIndex)(WindowPtr pWin, CARD32 index);
+    Bool        (*FullScreen)(ScreenPtr pScreen, Bool fullscreen);
 
     /* wrapped functions */
     DRIWrappedFuncsRec  wrap;
@@ -299,10 +300,8 @@ extern void DRIQueryVersion(int *majorVersion,
 
 extern void DRIAdjustFrame(int scrnIndex, int x, int y, int flags);
 
-extern int  DRIOpenFullScreen(int scrnIndex, Drawable id,
-			      DrawablePtr pDrawable);
-extern int  DRICloseFullScreen(int scrnIndex, Drawable id,
-			       DrawablePtr pDrawable);
+extern int  DRIOpenFullScreen(ScreenPtr pScreen, DrawablePtr pDrawable);
+extern int  DRICloseFullScreen(ScreenPtr pScreen, DrawablePtr pDrawable);
 
 #define _DRI_H_
 
