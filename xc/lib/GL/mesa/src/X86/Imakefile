@@ -68,6 +68,9 @@ matypes.h : gen_matypes.c
 
 includes:: matypes.h
 
+clean::
+	RemoveFiles(ProgramTargetName(gen_matypes) matypes_h matypes.h)
+
      X86_SRCS = common_x86.c \
 		common_x86_asm.S \
 		glapi_x86.S \
