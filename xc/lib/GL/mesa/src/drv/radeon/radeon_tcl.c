@@ -212,7 +212,7 @@ static void emit_indexed_verts( GLcontext *ctx, GLuint start, GLuint count )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
-   fprintf(stderr, "%s vert_size %d\n", __FUNCTION__, rmesa->vertex_size);
+/*     fprintf(stderr, "%s vert_size %d\n", __FUNCTION__, rmesa->vertex_size); */
 
    radeonAllocDmaRegion( rmesa, 
 			 &rmesa->dma.indexed_verts, 
@@ -400,7 +400,7 @@ static GLboolean radeon_run_tcl_render( GLcontext *ctx,
    GLuint i,flags = 0,length;
 
    if (rmesa->dma.indexed_verts.buf && (!VB->Elts || stage->changed_inputs)) {
-      fprintf(stderr, "RELEASE_ELT_VERTS\n");
+/*        fprintf(stderr, "RELEASE_ELT_VERTS\n"); */
       RELEASE_ELT_VERTS();
    }
 

@@ -95,11 +95,13 @@ void radeonEmitPrim( radeonContextPtr rmesa )
    /* bogus:
     */
    if (rmesa->lost_context) {
-      fprintf(stderr, "%s - lost context\n", __FUNCTION__);
-/*        struct radeon_state_atom *a, *tmp; */
-/*        foreach_s( a, tmp, &(rmesa->hw.clean) ) { */
-/*  	 move_to_tail(&(rmesa->hw.dirty), a ); */
-/*        } */
+/*        fprintf(stderr, "%s - lost context\n", __FUNCTION__); */
+#if 0
+      struct radeon_state_atom *a, *tmp;
+      foreach_s( a, tmp, &(rmesa->hw.clean) ) {
+	 move_to_tail(&(rmesa->hw.dirty), a );
+      }
+#endif
       move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.ctx) );
       move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.set) );
       move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.lin) );
@@ -174,13 +176,13 @@ void radeonEmitPrim( radeonContextPtr rmesa )
       prim->numverts = num_verts;
 
 
-   fprintf(stderr, "emit_prim: hwprim 0x%x vfmt 0x%x %d..%d %d verts stateidx %x\n",
-	   prim->prim,
-	   prim->vc_format,
-	   prim->start,
-	   prim->finish,
-	   prim->numverts,
-	   prim->stateidx);
+/*     fprintf(stderr, "emit_prim: hwprim 0x%x vfmt 0x%x %d..%d %d verts stateidx %x\n", */
+/*  	   prim->prim, */
+/*  	   prim->vc_format, */
+/*  	   prim->start, */
+/*  	   prim->finish, */
+/*  	   prim->numverts, */
+/*  	   prim->stateidx); */
 
 }
 
@@ -190,7 +192,7 @@ void radeonEmitPrim( radeonContextPtr rmesa )
  */
 void radeonFlushCmdBuf( radeonContextPtr rmesa )
 {
-   fprintf(stderr, "%s\n", __FUNCTION__);
+/*     fprintf(stderr, "%s\n", __FUNCTION__); */
 
    LOCK_HARDWARE( rmesa );
 
@@ -236,7 +238,7 @@ void radeonRefillCurrentDmaRegion( radeonContextPtr rmesa )
    drmDMAReq dma;
    int ret;
 
-   fprintf(stderr, "%s\n", __FUNCTION__); 
+/*     fprintf(stderr, "%s\n", __FUNCTION__);  */
 
    if (rmesa->dma.low != rmesa->dma.last_prim)
       radeonEmitPrim( rmesa );
@@ -289,7 +291,7 @@ void radeonReleaseDmaRegion( radeonContextPtr rmesa,
 {
    if (--region->buf->refcount == 0) {
       drmRadeonCmdHeader *cmd;
-    fprintf(stderr, "%s -- DISCARD BUF\n", __FUNCTION__); 
+/*      fprintf(stderr, "%s -- DISCARD BUF\n", __FUNCTION__);  */
       cmd = (drmRadeonCmdHeader *)radeonAllocCmdBuf( rmesa, sizeof(*cmd), 
 						     __FUNCTION__ );
       cmd->dma.cmd_type = RADEON_CMD_DMA_DISCARD;
