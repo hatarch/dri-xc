@@ -677,7 +677,7 @@ static void *driMesaCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
 	return NULL;
     }
 
-    psp = (__DRIscreenPrivate *)Xmalloc(sizeof(__DRIscreenPrivate));
+    psp = (__DRIscreenPrivate *)Xcalloc(1, sizeof(__DRIscreenPrivate));
     if (!psp) {
 	return NULL;
     }

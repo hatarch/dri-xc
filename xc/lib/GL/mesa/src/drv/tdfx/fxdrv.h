@@ -696,8 +696,10 @@ extern void XMesaUpdateState(fxMesaContext fxMesa);
 
 
 /* This is the private interface between Glide and DRI */
+#if 0
 extern void grDRIOpen(char *pFB, tdfxScreenPrivate *sPriv,
                       volatile int *fifoPtr, volatile int *fifoRead);
+#endif
 extern void grDRIPosition(int x, int y, int w, int h,
                           int numClip, XF86DRIClipRectPtr pClip);
 extern void grDRILostContext(void);

@@ -179,7 +179,19 @@ XMesaCreateContext(Display * dpy, GLvisual * mesaVis,
     saPriv =
         (TDFXSAREAPriv *) ((char *) driScrnPriv->pSAREA +
                            sizeof(XF86DRISAREARec));
-    grDRIOpen(driScrnPriv->pFB, sPriv, &saPriv->fifoPtr, &saPriv->fifoRead);
+
+    if (fxMesa->isNapalm) {
+      grDRIOpen(driScrnPriv->pFB, sPriv, &saPriv->fifoPtr,
+		&saPriv->fifoRead);
+    } else {
+      /* Old init method */
+      grDRIOpen(driScrnPriv->pFB, sPriv->regs[0].map, sPriv->deviceID,
+		sPriv->width, sPriv->height, sPriv->mem, sPriv->cpp,
+		sPriv->stride, sPriv->fifoOffset, sPriv->fifoSize,
+		sPriv->fbOffset, sPriv->backOffset, sPriv->depthOffset,
+		sPriv->textureOffset, sPriv->textureSize, &saPriv->fifoPtr,
+		&saPriv->fifoRead);
+    }
 
     driContextPriv->driverPrivate = (void *) fxMesa;
 
@@ -334,7 +346,7 @@ XMesaUnbindContext(__DRIcontextPrivate * driContextPriv)
 GLboolean
 XMesaOpenFullScreen(__DRIcontextPrivate *driContextPriv)
 {
-    fprintf(stderr,"XMesaOpenFullScreen\n");
+    fprintf(stderr,"***** XMesaOpenFullScreen *****\n");
     grDRISetupFullScreen(GL_TRUE);
     return GL_TRUE;
 }
@@ -342,7 +354,7 @@ XMesaOpenFullScreen(__DRIcontextPrivate *driContextPriv)
 GLboolean
 XMesaCloseFullScreen(__DRIcontextPrivate *driContextPriv)
 {
-    fprintf(stderr,"XMesaCloseFullScreen\n");
+    fprintf(stderr,"***** XMesaCloseFullScreen *****\n");
     grDRISetupFullScreen(GL_FALSE);
     return GL_TRUE;
 }

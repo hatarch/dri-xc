@@ -1421,6 +1421,10 @@ fxDDGetString(GLcontext * ctx, GLenum name)
             strcpy(hardware, FX_grGetString(fxMesa, GR_HARDWARE));
             if (strcmp(hardware, "Voodoo3 (tm)") == 0)
                 strcpy(hardware, "Voodoo3");
+	    else if (strcmp(hardware, "Voodoo4 (tm)") == 0)
+	        strcpy(hardware, "Voodoo4");
+	    else if (strcmp(hardware, "Voodoo5 (tm)") == 0)
+	        strcpy(hardware, "Voodoo5");
             else if (strcmp(hardware, "Voodoo Banshee (tm)") == 0)
                 strcpy(hardware, "VoodooBanshee");
             else {
@@ -1432,7 +1436,7 @@ fxDDGetString(GLcontext * ctx, GLenum name)
                 }
             }
             /* now make the GL_RENDERER string */
-            sprintf(buffer, "Mesa DRI %s 20000821", hardware);
+            sprintf(buffer, "Mesa DRI %s 20001101", hardware);
             return buffer;
         }
     case GL_VENDOR:
