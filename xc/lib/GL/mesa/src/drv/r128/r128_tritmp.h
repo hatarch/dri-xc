@@ -38,9 +38,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /* Draw a single triangle.  Note that the device-dependent vertex data
    might need to be changed based on the render state. */
-static void TAG(triangle)(GLcontext *ctx,
-			  GLuint e0, GLuint e1, GLuint e2,
-			  GLuint pv)
+static __inline void TAG(triangle)(GLcontext *ctx,
+				   GLuint e0, GLuint e1, GLuint e2,
+				   GLuint pv)
 {
     r128ContextPtr        r128ctx   = R128_CONTEXT(ctx);
     int                   vertsize  = r128ctx->vertsize;
