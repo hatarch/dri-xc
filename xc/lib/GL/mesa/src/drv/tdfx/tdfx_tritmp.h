@@ -308,7 +308,7 @@ static __inline void TAG(points)( GLcontext *ctx, GLuint first, GLuint last )
    GLfloat sz = ctx->Point.Size;
    int i;
 
-   for ( i = first ; i <= last ; i++ ) {
+   for ( i = first ; i < last ; i++ ) {
       if ( VB->ClipMask[i] == 0 ) {
 	 if ( IND & (TDFX_TWOSIDE_BIT|TDFX_OFFSET_BIT) ) 
 	 {
