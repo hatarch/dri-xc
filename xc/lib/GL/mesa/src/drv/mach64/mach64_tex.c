@@ -52,6 +52,7 @@ static void mach64SetTexWrap( mach64TexObjPtr t,
    switch ( swrap ) {
    case GL_CLAMP:
    case GL_CLAMP_TO_EDGE:
+   case GL_CLAMP_TO_BORDER:
       t->ClampS = GL_TRUE;
       break;
    case GL_REPEAT:
@@ -62,6 +63,7 @@ static void mach64SetTexWrap( mach64TexObjPtr t,
    switch ( twrap ) {
    case GL_CLAMP:
    case GL_CLAMP_TO_EDGE:
+   case GL_CLAMP_TO_BORDER:
       t->ClampT = GL_TRUE;
       break;
    case GL_REPEAT:
@@ -525,8 +527,6 @@ static void mach64DDDeleteTexture( GLcontext *ctx,
 
       mach64DestroyTexObj( mmesa, t );
       tObj->DriverData = NULL;
-
-      mmesa->new_state |= MACH64_NEW_TEXTURE;
    }
 }
 
