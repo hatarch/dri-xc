@@ -41,7 +41,7 @@
 #include "matrix.h"
 #include "simple_list.h"
 #include "extensions.h"
-#include "mem.h"
+#include "imports.h"
 
 #include "swrast/swrast.h"
 #include "swrast_setup/swrast_setup.h"
@@ -59,9 +59,6 @@
 #include "i830_tris.h"
 #include "i830_vb.h"
 #include "i830_ioctl.h"
-
-#include <X11/Xlibint.h>
-#include <stdio.h>
 
 
 #ifndef I830_DEBUG
@@ -227,9 +224,9 @@ static void add_debug_flags( const char *debug )
 }
 #endif
 
-GLboolean i830CreateContext( Display *dpy, const __GLcontextModes *mesaVis,
-			    __DRIcontextPrivate *driContextPriv,
-			    void *sharedContextPrivate)
+GLboolean i830CreateContext( const __GLcontextModes *mesaVis,
+                             __DRIcontextPrivate *driContextPriv,
+                             void *sharedContextPrivate)
 {
    GLcontext *ctx , *shareCtx;
    i830ContextPtr imesa;
@@ -247,8 +244,7 @@ GLboolean i830CreateContext( Display *dpy, const __GLcontextModes *mesaVis,
      shareCtx = ((i830ContextPtr) sharedContextPrivate)->glCtx;
    else
      shareCtx = NULL;
-   
-   imesa->glCtx = _mesa_create_context(mesaVis, shareCtx, imesa, GL_TRUE);
+   imesa->glCtx = _mesa_create_context(mesaVis, shareCtx, (void*) imesa, GL_TRUE);
    if (!imesa->glCtx) {
       FREE(imesa);
       return GL_FALSE;
@@ -304,7 +300,6 @@ GLboolean i830CreateContext( Display *dpy, const __GLcontextModes *mesaVis,
    _swrast_allow_vertex_fog( ctx, GL_TRUE );
 
    /* Dri stuff */
-   imesa->display = dpy;
    imesa->hHWContext = driContextPriv->hHWContext;
    imesa->driFd = sPriv->fd;
    imesa->driHwLock = &sPriv->pSAREA->lock;
@@ -438,15 +433,16 @@ void i830XMesaSetBackClipRects( i830ContextPtr imesa )
 
 static void i830XMesaWindowMoved( i830ContextPtr imesa )
 {
-   switch (imesa->glCtx->Color.DriverDrawBuffer) {
-   case GL_FRONT_LEFT:
+   switch (imesa->glCtx->Color._DrawDestMask) {
+   case FRONT_LEFT_BIT:
       i830XMesaSetFrontClipRects( imesa );
       break;
-   case GL_BACK_LEFT:
+   case BACK_LEFT_BIT:
       i830XMesaSetBackClipRects( imesa );
       break;
    default:
-      break;
+      /* glDrawBuffer(GL_NONE or GL_FRONT_AND_BACK): software fallback */
+      i830XMesaSetFrontClipRects( imesa );
    }
 }
 
@@ -495,41 +491,6 @@ GLboolean i830MakeCurrent(__DRIcontextPrivate *driContextPriv,
    return GL_TRUE;
 }
 
-/* Turn on/off page flipping according to the flags in the sarea:
- */
-static void
-i830UpdatePageFlipping( i830ContextPtr imesa )
-{
-   GLcontext *ctx = imesa->glCtx;
-   int front = 0;
-
-   switch (ctx->Color.DriverDrawBuffer) {
-   case GL_FRONT_LEFT:
-      front = 1;
-      break;
-   case GL_BACK_LEFT:
-      front = 0;
-      break;
-   default:
-      return;
-   }
-
-   if ( imesa->sarea->pf_current_page == 1 ) 
-      front ^= 1;
-   
-   if (front) {
-      imesa->BufferSetup[I830_DESTREG_CBUFADDR] = imesa->i830Screen->fbOffset;
-      imesa->drawMap = (char *)imesa->driScreen->pFB;
-      imesa->readMap = (char *)imesa->driScreen->pFB;
-   } else {
-      imesa->BufferSetup[I830_DESTREG_CBUFADDR] = imesa->i830Screen->backOffset;
-      imesa->drawMap = imesa->i830Screen->back.map;
-      imesa->readMap = imesa->i830Screen->back.map;
-   }
-
-   imesa->dirty |= I830_UPLOAD_BUFFERS;
-}
-
 void i830GetLock( i830ContextPtr imesa, GLuint flags )
 {
    __DRIdrawablePrivate *dPriv = imesa->driDrawable;
@@ -544,7 +505,7 @@ void i830GetLock( i830ContextPtr imesa, GLuint flags )
     * NOTE: This releases and regains the hw lock, so all state
     * checking must be done *after* this call:
     */
-   DRI_VALIDATE_DRAWABLE_INFO(imesa->display, sPriv, dPriv);
+   DRI_VALIDATE_DRAWABLE_INFO( sPriv, dPriv);
 
    /* If we lost context, need to dump all registers to hardware.
     * Note that we don't care about 2d contexts, even if they perform
@@ -594,7 +555,6 @@ void i830GetLock( i830ContextPtr imesa, GLuint flags )
    }
 
    if (imesa->lastStamp != dPriv->lastStamp) {
-      i830UpdatePageFlipping( imesa );
       i830XMesaWindowMoved( imesa );
       imesa->lastStamp = dPriv->lastStamp;
    }
@@ -602,20 +562,16 @@ void i830GetLock( i830ContextPtr imesa, GLuint flags )
    sarea->last_quiescent = -1;  /* just kill it for now */
 }
 
-void i830SwapBuffers(Display *dpy, void *drawablePrivate)
+void i830SwapBuffers( __DRIdrawablePrivate *dPriv )
 {
-   __DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePrivate;
-
    if (dPriv->driContextPriv && dPriv->driContextPriv->driverPrivate) {
       i830ContextPtr imesa;
       GLcontext *ctx;
       imesa = (i830ContextPtr) dPriv->driContextPriv->driverPrivate;
       ctx = imesa->glCtx;
       if (ctx->Visual.doubleBufferMode) {
-	 /* flush pending rendering comands */
-	 _mesa_swapbuffers( ctx );
-	 if ( imesa->sarea->pf_active && 
-	      (dPriv->w * dPriv->h * imesa->i830Screen->cpp) > (300*300*4) ) {
+	 _mesa_notifySwapBuffers( ctx );  /* flush pending rendering comands */
+	 if ( 0 /*imesa->doPageFlip*/ ) { /* doPageFlip is never set !!! */
 	    i830PageFlip( dPriv );
 	 } else {
 	    i830CopyBuffer( dPriv );

@@ -38,7 +38,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "matrix.h"
 #include "simple_list.h"
 #include "extensions.h"
-#include "mem.h"
+#include "imports.h"
 
 #include "swrast/swrast.h"
 #include "swrast_setup/swrast_setup.h"
@@ -57,9 +57,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "i810vb.h"
 #include "i810ioctl.h"
 
-#include <X11/Xlibint.h>
-#include <stdio.h>
-
 
 static const GLubyte *i810GetString( GLcontext *ctx, GLenum name )
 {
@@ -67,7 +64,7 @@ static const GLubyte *i810GetString( GLcontext *ctx, GLenum name )
    case GL_VENDOR:
       return (GLubyte *)"Keith Whitwell";
    case GL_RENDERER:
-      return (GLubyte *)"Mesa DRI I810 20020221";
+      return (GLubyte *)"Mesa DRI I810 20021125";
    default:
       return 0;
    }
@@ -117,7 +114,7 @@ static const struct gl_pipeline_stage *i810_pipeline[] = {
 
 
 GLboolean
-i810CreateContext( Display *dpy, const __GLcontextModes *mesaVis,
+i810CreateContext( const __GLcontextModes *mesaVis,
                    __DRIcontextPrivate *driContextPriv,
                    void *sharedContextPrivate )
 {
@@ -139,7 +136,7 @@ i810CreateContext( Display *dpy, const __GLcontextModes *mesaVis,
       shareCtx = ((i810ContextPtr) sharedContextPrivate)->glCtx;
    else
       shareCtx = NULL;
-   imesa->glCtx = _mesa_create_context(mesaVis, shareCtx, imesa, GL_TRUE);
+   imesa->glCtx = _mesa_create_context(mesaVis, shareCtx, (void*) imesa, GL_TRUE);
    if (!imesa->glCtx) {
       FREE(imesa);
       return GL_FALSE;
@@ -201,7 +198,6 @@ i810CreateContext( Display *dpy, const __GLcontextModes *mesaVis,
 
    /* Dri stuff
     */
-   imesa->display = dpy;
    imesa->hHWContext = driContextPriv->hHWContext;
    imesa->driFd = sPriv->fd;
    imesa->driHwLock = &sPriv->pSAREA->lock;
@@ -299,16 +295,18 @@ void i810XMesaSetBackClipRects( i810ContextPtr imesa )
 
 static void i810XMesaWindowMoved( i810ContextPtr imesa )
 {
-   switch (imesa->glCtx->Color.DriverDrawBuffer) {
-   case GL_BACK_LEFT:
+   switch (imesa->glCtx->Color._DrawDestMask) {
+   case FRONT_LEFT_BIT:
+      i810XMesaSetFrontClipRects( imesa );
+      break;
+   case BACK_LEFT_BIT:
       i810XMesaSetBackClipRects( imesa );
       break;
    case GL_FRONT_LEFT:
    default:
+      /* glDrawBuffer(GL_NONE or GL_FRONT_AND_BACK): software fallback */
       i810XMesaSetFrontClipRects( imesa );
-      break;
    }
-
 }
 
 
@@ -371,7 +369,7 @@ void i810GetLock( i810ContextPtr imesa, GLuint flags )
     * NOTE: This releases and regains the hw lock, so all state
     * checking must be done *after* this call:
     */
-   DRI_VALIDATE_DRAWABLE_INFO(imesa->display, sPriv, dPriv);
+   DRI_VALIDATE_DRAWABLE_INFO(sPriv, dPriv);
 
 
    /* If we lost context, need to dump all registers to hardware.
@@ -422,18 +420,15 @@ void i810GetLock( i810ContextPtr imesa, GLuint flags )
 
 
 void
-i810SwapBuffers(Display *dpy, void *drawablePrivate)
+i810SwapBuffers( __DRIdrawablePrivate *dPriv )
 {
-   __DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePrivate;
-   (void) dpy;
-
    if (dPriv->driContextPriv && dPriv->driContextPriv->driverPrivate) {
       i810ContextPtr imesa;
       GLcontext *ctx;
       imesa = (i810ContextPtr) dPriv->driContextPriv->driverPrivate;
       ctx = imesa->glCtx;
       if (ctx->Visual.doubleBufferMode) {
-         _mesa_swapbuffers( ctx );  /* flush pending rendering comands */
+         _mesa_notifySwapBuffers( ctx );  /* flush pending rendering comands */
          if ( imesa->doPageFlip ) {
             i810PageFlip( dPriv );
          }

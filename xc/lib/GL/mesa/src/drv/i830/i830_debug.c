@@ -31,8 +31,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  * Author:
  *   Jeff Hartmann <jhartmann@2d3d.com>
  */
-#include <stdio.h>
-#include <unistd.h>
 
 #include "glheader.h"
 #include "context.h"
@@ -229,7 +227,6 @@ void i830VertexSanity( i830ContextPtr imesa, drmI830Vertex vertex )
 	      "internal state\n");
       fprintf(stderr, "Buffer size : %d\n", size);
       fprintf(stderr, "Vertex size : %d\n", vfmt_size);
-      sleep(10);
    }
 
    switch(sarea->vertex_prim) {
@@ -293,7 +290,6 @@ void i830VertexSanity( i830ContextPtr imesa, drmI830Vertex vertex )
 	 fprintf(stderr, "temp_size : %d\n", temp_size);
 	 fprintf(stderr, "remaining vertices : %d", 
 		 remaining / vfmt_size);
-	 sleep(10);
       }
    }
    if (1) {

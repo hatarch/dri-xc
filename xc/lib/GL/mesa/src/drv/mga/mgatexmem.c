@@ -26,9 +26,7 @@
  */
 /* $XFree86: xc/lib/GL/mesa/src/drv/mga/mgatexmem.c,v 1.7 2002/10/30 12:51:36 alanh Exp $ */
 
-#include <stdlib.h>
-#include <stdio.h>
-#include <GL/gl.h>
+#include "glheader.h"
 
 #include "mm.h"
 #include "mgacontext.h"
@@ -36,7 +34,7 @@
 #include "mgaregs.h"
 #include "mgaioctl.h"
 
-#include "mem.h"
+#include "imports.h"
 #include "simple_list.h"
 
 static void

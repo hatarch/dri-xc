@@ -25,7 +25,6 @@
  * Authors:
  *    Keith Whitwell <keith@tungstengraphics.com>
  */
-/* $XFree86: xc/extras/Mesa/src/tnl_dd/t_dd_dmatmp2.h,v 1.2 2002/11/05 17:46:07 tsi Exp $ */
 
 
 /* Template for render stages which build and emit vertices directly
@@ -511,6 +510,7 @@ static void TAG(render_quad_strip_verts)( GLcontext *ctx,
       EMIT_PRIM( ctx, GL_QUAD_STRIP, HW_QUAD_STRIP, start, count );
    } 
    else if (ctx->_TriangleCaps & DD_FLATSHADE) {
+      LOCAL_VARS;
       int dmasz = GET_SUBSEQUENT_VB_MAX_ELTS();
       int currentsz;
       GLuint j, nr;
@@ -576,6 +576,7 @@ static void TAG(render_quads_verts)( GLcontext *ctx,
       /* Hardware doesn't have a quad primitive type -- simulate it
        * using indexed vertices and the triangle primitive: 
        */
+      LOCAL_VARS;
       int dmasz = GET_SUBSEQUENT_VB_MAX_ELTS();
       int currentsz;
       GLuint j, nr;

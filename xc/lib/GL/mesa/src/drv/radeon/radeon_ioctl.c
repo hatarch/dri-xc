@@ -35,6 +35,11 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
 
+#include "glheader.h"
+#include "imports.h"
+#include "simple_list.h"
+#include "swrast/swrast.h"
+
 #include "radeon_context.h"
 #include "radeon_state.h"
 #include "radeon_ioctl.h"
@@ -43,15 +48,12 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "radeon_macros.h"  /* for INREG() */
 
-#include "mem.h"
-#include "macros.h"
-#include "swrast/swrast.h"
-#include "simple_list.h"
+#undef usleep
+#include <unistd.h>  /* for usleep() */
 
 #define RADEON_TIMEOUT             512
 #define RADEON_IDLE_RETRY           16
 
-#include <unistd.h>  /* for usleep() */
 
 static void do_usleep( int nr, const char *caller )
 {
@@ -470,7 +472,6 @@ void radeonFlushCmdBuf( radeonContextPtr rmesa, const char *caller )
       exit(ret);
    }
 }
-
 
 /* =============================================================
  * Hardware vertex buffer handling
@@ -1067,7 +1068,7 @@ void radeonWaitForVBlank( radeonContextPtr rmesa )
 	return;
 
     if ( getenv("LIBGL_SYNC_REFRESH") ) {
-	/* Wait for at least one vertical blank since the last call */
+	/* Wait for until the next vertical blank */
 	vbl.request.type = DRM_VBLANK_RELATIVE;
 	vbl.request.sequence = 1;
     } else if ( getenv("LIBGL_THROTTLE_REFRESH") ) {

@@ -134,7 +134,7 @@ static XMesaVisual find_mesa_visual(int screen, VisualID vid)
 
 
 /*
- * In the case the driver has no GLX visuals we'll use these.
+ * In the case the driver defines no GLX visuals we'll use these.
  * One thing is funny here: the bufferSize field doesn't always include
  * the alpha bits.  That is, bufferSize may be 24 when we have 8 bits
  * of red, green, blue and alpha.  If set set bufferSize to 32 we may
@@ -772,9 +772,8 @@ GLboolean __MESA_loseCurrent(__GLcontext *gc)
     return XMesaLoseCurrent(xmesa);
 }
 
-GLboolean __MESA_makeCurrent(__GLcontext *gc, __GLdrawablePrivate *oldglPriv)
+GLboolean __MESA_makeCurrent(__GLcontext *gc)
 {
-    /* We don't use oldglPriv - kept for backwards compatibility */
     __GLdrawablePrivate *glPriv = gc->imports.getDrawablePrivate( gc );
     __MESA_buffer buf = (__MESA_buffer)glPriv->private;
     XMesaContext xmesa = (XMesaContext) gc->DriverCtx;
@@ -823,9 +822,7 @@ void __MESA_notifyDestroy(__GLcontext *gc)
 
 void __MESA_notifySwapBuffers(__GLcontext *gc)
 {
-    /* NOT_DONE */
-    ErrorF("__MESA_notifySwapBuffers\n");
-    return;
+    _mesa_notifySwapBuffers(gc);
 }
 
 struct __GLdispatchStateRec *__MESA_dispatchExec(__GLcontext *gc)
@@ -848,6 +845,12 @@ void __MESA_endDispatchOverride(__GLcontext *gc)
     ErrorF("__MESA_endDispatchOverride\n");
     return;
 }
+
+
+/*
+ * Server-side GLX uses these functions which are normally defined
+ * in the OpenGL SI.
+ */
 
 GLint __glEvalComputeK(GLenum target)
 {

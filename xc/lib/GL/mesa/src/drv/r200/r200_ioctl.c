@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/r200/r200_ioctl.c,v 1.4 2002/12/17 00:32:56 dawes Exp $ */
+/* $XFree86$ */
 /*
 Copyright (C) The Weather Channel, Inc.  2002.  All Rights Reserved.
 
@@ -32,6 +32,12 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *   Keith Whitwell <keith@tungstengraphics.com>
  */
 
+#include "glheader.h"
+#include "imports.h"
+#include "macros.h"
+#include "context.h"
+#include "swrast/swrast.h"
+
 #include "r200_context.h"
 #include "r200_state.h"
 #include "r200_ioctl.h"
@@ -39,12 +45,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r200_sanity.h"
 #include "radeon_reg.h"
 
-#include "mem.h"
-#include "macros.h"
-#include "context.h"
-#include "swrast/swrast.h"
+#include <unistd.h>  /* for usleep() */
 
-#include <unistd.h>	/* for usleep */
 
 #define R200_TIMEOUT             512
 #define R200_IDLE_RETRY           16
@@ -52,8 +54,9 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 static void do_usleep( int nr, const char *caller )
 {
-   if (0) fprintf(stderr, "usleep %d in %s\n", nr, caller );
+   if (1) fprintf(stderr, "sleep %d in %s\n", nr, caller );
    if (1) usleep( nr );
+   sched_yield();
 }
 
 static void r200WaitForIdle( r200ContextPtr rmesa );
@@ -90,6 +93,13 @@ int r200FlushCmdBufLocked( r200ContextPtr rmesa, const char * caller )
       if (ret) {
 	 fprintf(stderr, "drmSanityCommandWrite: %d\n", ret);	 
 	 goto out;
+      }
+   }
+
+
+   if (R200_DEBUG & DEBUG_MEMORY) {
+      if (!r200ValidateTexObjs( rmesa )) {
+	 fprintf(stderr, " -- tex memory is inconsistent - expect mangled textures\n");
       }
    }
 
@@ -143,7 +153,7 @@ void r200FlushCmdBuf( r200ContextPtr rmesa, const char *caller )
    UNLOCK_HARDWARE( rmesa );
 
    if (ret) {
-      fprintf(stderr, "drmRadeonCmdBuffer: %d\n", ret);
+      fprintf(stderr, "drmRadeonCmdBuffer: %d (exiting)\n", ret);
       exit(ret);
    }
 }
@@ -440,6 +450,7 @@ void r200CopyBuffer( const __DRIdrawablePrivate *dPriv )
 
    UNLOCK_HARDWARE( rmesa );
    rmesa->lost_context = 1;
+   sched_yield();		/* Try and give other threads a shot */
 }
 
 void r200PageFlip( const __DRIdrawablePrivate *dPriv )
@@ -590,7 +601,7 @@ static void r200Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
       /* Clear throttling needs more thought.
        */
-      if ( rmesa->sarea->last_clear - clear <= 8 ) {
+      if ( rmesa->sarea->last_clear - clear <= 25 ) {
 	 break;
       }
       
@@ -701,38 +712,38 @@ static void r200WaitForIdle( r200ContextPtr rmesa )
 
 void r200WaitForVBlank( r200ContextPtr rmesa )
 {
-   drmVBlank vbl;
-   int ret;
+    drmVBlank vbl;
+    int ret;
 
-   if ( !rmesa->r200Screen->irq )
-      return;
+    if ( !rmesa->r200Screen->irq )
+	return;
 
-   if ( getenv("LIBGL_SYNC_REFRESH") ) {
-      /* Wait for until the next vertical blank */
-      vbl.request.type = DRM_VBLANK_RELATIVE;
-      vbl.request.sequence = 1;
-   } else if ( getenv("LIBGL_THROTTLE_REFRESH") ) {
-      /* Wait for at least one vertical blank since the last call */
-      vbl.request.type = DRM_VBLANK_ABSOLUTE;
-      vbl.request.sequence = rmesa->vbl_seq + 1;
-   } else {
-      return;
-   }
+    if ( getenv("LIBGL_SYNC_REFRESH") ) {
+	/* Wait for until the next vertical blank */
+	vbl.request.type = DRM_VBLANK_RELATIVE;
+	vbl.request.sequence = 1;
+    } else if ( getenv("LIBGL_THROTTLE_REFRESH") ) {
+	/* Wait for at least one vertical blank since the last call */
+	vbl.request.type = DRM_VBLANK_ABSOLUTE;
+	vbl.request.sequence = rmesa->vbl_seq + 1;
+    } else {
+	return;
+    }
 
-   UNLOCK_HARDWARE( rmesa );
+    UNLOCK_HARDWARE( rmesa );
 
-   if ((ret = drmWaitVBlank( rmesa->dri.fd, &vbl ))) {
-      fprintf(stderr, "%s: drmWaitVBlank returned %d, IRQs don't seem to be"
-	      " working correctly.\nTry running with LIBGL_THROTTLE_REFRESH"
-	      " and LIBL_SYNC_REFRESH unset.\n", __FUNCTION__, ret);
-      exit(1);
-   } else if (R200_DEBUG & DEBUG_IOCTL)
-      fprintf(stderr, "%s: drmWaitVBlank returned %d\n", __FUNCTION__, ret);
-   rmesa->vbl_seq = vbl.reply.sequence;
+    if ((ret = drmWaitVBlank( rmesa->dri.fd, &vbl ))) {
+	fprintf(stderr, "%s: drmWaitVBlank returned %d, IRQs don't seem to be"
+		" working correctly.\nTry running with LIBGL_THROTTLE_REFRESH"
+		" and LIBL_SYNC_REFRESH unset.\n", __FUNCTION__, ret);
+	exit(1);
+    } else if (R200_DEBUG & DEBUG_IOCTL)
+	fprintf(stderr, "%s: drmWaitVBlank returned %d\n", __FUNCTION__, ret);
 
-   LOCK_HARDWARE( rmesa );
+    rmesa->vbl_seq = vbl.reply.sequence;
+
+    LOCK_HARDWARE( rmesa );
 }
-
 
 void r200Flush( GLcontext *ctx )
 {

@@ -35,13 +35,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *   Keith Whitwell <keithw@tungstengraphics.com>
  */
 
-#include <stdlib.h>
-#include <stdio.h>
-
-#include <GL/gl.h>
 #include "glheader.h"
 #include "mtypes.h"
-#include "mem.h"
+#include "imports.h"
 #include "simple_list.h"
 #include "enums.h"
 #include "texstore.h"
@@ -229,7 +225,7 @@ static void i830TexParameter( GLcontext *ctx, GLenum target,
       break;
   
    case GL_TEXTURE_BORDER_COLOR:
-      i830SetTexBorderColor( t, tObj->BorderColor );
+      i830SetTexBorderColor( t, tObj->_BorderChan );
       break;
 
    case GL_TEXTURE_BASE_LEVEL:
@@ -383,7 +379,7 @@ static void i830BindTexture( GLcontext *ctx, GLenum target,
 
 	 i830SetTexWrapping( t, tObj->WrapS, tObj->WrapT );
 	 i830SetTexFilter( imesa, t, tObj->MinFilter, tObj->MagFilter, bias );
-	 i830SetTexBorderColor( t, tObj->BorderColor );
+	 i830SetTexBorderColor( t, tObj->_BorderChan );
       }
    }
 }

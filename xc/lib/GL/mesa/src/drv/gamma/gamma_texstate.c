@@ -151,7 +151,7 @@ static void gammaUpdateTexUnit( GLcontext *ctx, GLuint unit )
 
    /* fprintf(stderr, "%s\n", __FUNCTION__);  */
 
-   if (texUnit->_ReallyEnabled == TEXTURE0_2D) 
+   if (texUnit->_ReallyEnabled == TEXTURE_2D_BIT) 
    {
       struct gl_texture_object *tObj = texUnit->_Current;
       gammaTextureObjectPtr t = (gammaTextureObjectPtr)tObj->DriverData;

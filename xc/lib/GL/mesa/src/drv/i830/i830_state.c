@@ -34,7 +34,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  * Heavily based on the I810 driver, which was written by:
  *   Keith Whitwell <keith@tungstengraphics.com>
  */
-#include <stdio.h>
 
 #include "glheader.h"
 #include "context.h"
@@ -244,10 +243,11 @@ static void i830StencilOp(GLcontext *ctx, GLenum fail, GLenum zfail,
 					    STENCIL_PASS_DEPTH_PASS_OP(dpop));
 }
 
-static void i830AlphaFunc(GLcontext *ctx, GLenum func, GLchan ref)
+static void i830AlphaFunc(GLcontext *ctx, GLenum func, GLfloat ref)
 {
    i830ContextPtr imesa = I830_CONTEXT(ctx);
    int test = 0;
+   GLuint refByte = (GLint) (ref * 255.0);
 
    switch(func) {
    case GL_NEVER: 
@@ -274,7 +274,8 @@ static void i830AlphaFunc(GLcontext *ctx, GLenum func, GLchan ref)
    case GL_ALWAYS: 
       test = COMPAREFUNC_ALWAYS; 
       break;
-   default: return;
+   default:
+      return;
    }
 
    I830_STATECHANGE(imesa, I830_UPLOAD_CTX);
@@ -282,7 +283,7 @@ static void i830AlphaFunc(GLcontext *ctx, GLenum func, GLchan ref)
    imesa->Setup[I830_CTXREG_STATE2] |= (ENABLE_ALPHA_TEST_FUNC |
 					ENABLE_ALPHA_REF_VALUE |
 					ALPHA_TEST_FUNC(test) |
-					ALPHA_REF_VALUE(ref));
+					ALPHA_REF_VALUE(refByte));
 }
 
 /* This function makes sure that the proper enables are
@@ -905,44 +906,33 @@ static void i830RenderMode( GLcontext *ctx, GLenum mode )
    FALLBACK( imesa, I830_FALLBACK_RENDERMODE, (mode != GL_RENDER) );
 }
 
-#if 0
-void i830DrawBuffer(GLcontext *ctx, GLenum mode )
+static void i830DrawBuffer(GLcontext *ctx, GLenum mode )
 {
    i830ContextPtr imesa = I830_CONTEXT(ctx);
-   int front;
 
    /*
     * _DrawDestMask is easier to cope with than <mode>.
     */
    switch ( ctx->Color._DrawDestMask ) {
    case FRONT_LEFT_BIT:
-      front = 1;
+      I830_FIREVERTICES(imesa);
+      I830_STATECHANGE(imesa, I830_UPLOAD_BUFFERS);
+      imesa->BufferSetup[I830_DESTREG_CBUFADDR] = imesa->i830Screen->fbOffset;
+      i830XMesaSetFrontClipRects( imesa );
+      FALLBACK( imesa, I830_FALLBACK_DRAW_BUFFER, GL_FALSE );
       break;
    case BACK_LEFT_BIT:
-      front = 0;
+      I830_FIREVERTICES(imesa);
+      I830_STATECHANGE(imesa, I830_UPLOAD_BUFFERS);
+      imesa->BufferSetup[I830_DESTREG_CBUFADDR] = 
+					imesa->i830Screen->backOffset;
+      i830XMesaSetBackClipRects( imesa );
+      FALLBACK( imesa, I830_FALLBACK_DRAW_BUFFER, GL_FALSE );
       break;
    default:
       /* GL_NONE or GL_FRONT_AND_BACK or stereo left&right, etc */
       FALLBACK( imesa, I830_FALLBACK_DRAW_BUFFER, GL_TRUE );
       return;
-   }
-
-   if ( imesa->sarea->pf_current_page == 1 ) 
-      front ^= 1;
-   
-   FALLBACK( imesa, I830_FALLBACK_DRAW_BUFFER, GL_FALSE );
-   I830_FIREVERTICES(imesa);
-   I830_STATECHANGE(imesa, I830_UPLOAD_BUFFERS);
-   i830XMesaSetFrontClipRects( imesa );
-
-   if (front) {
-      imesa->BufferSetup[I830_DESTREG_CBUFADDR] = imesa->i830Screen->fbOffset;
-      imesa->drawMap = (char *)imesa->driScreen->pFB;
-      imesa->readMap = (char *)imesa->driScreen->pFB;
-   } else {
-      imesa->BufferSetup[I830_DESTREG_CBUFADDR] = imesa->i830Screen->backOffset;
-      imesa->drawMap = imesa->i830Screen->back.map;
-      imesa->readMap = imesa->i830Screen->back.map;
    }
 
    /* We want to update the s/w rast state too so that i830SetBuffer()
@@ -951,64 +941,25 @@ void i830DrawBuffer(GLcontext *ctx, GLenum mode )
    _swrast_DrawBuffer(ctx, mode);
 }
 
-
 static void i830ReadBuffer(GLcontext *ctx, GLenum mode )
 {
-   /* nothing, until h/w glRead/CopyPixels */
-}
-#endif
-
-
-void i830SetDrawBuffer(GLcontext *ctx, GLenum mode )
-{
-   i830ContextPtr imesa = I830_CONTEXT(ctx);
-   int front = 0;
- 
-   switch (mode) {
-   case GL_FRONT_LEFT:
-      front = 1;
-      break;
-   case GL_BACK_LEFT:
-      front = 0;
-      break;
-   default:
-      FALLBACK( imesa, I830_FALLBACK_DRAW_BUFFER, GL_TRUE );
-      return;
-   }
-
-   if ( imesa->sarea->pf_current_page == 1 ) 
-      front ^= 1;
-   
-   FALLBACK( imesa, I830_FALLBACK_DRAW_BUFFER, GL_FALSE );
-   I830_FIREVERTICES(imesa);
-   I830_STATECHANGE(imesa, I830_UPLOAD_BUFFERS);
-   i830XMesaSetFrontClipRects( imesa );
-
-   if (front) {
-      imesa->BufferSetup[I830_DESTREG_CBUFADDR] = imesa->i830Screen->fbOffset;
-      imesa->drawMap = (char *)imesa->driScreen->pFB;
-      imesa->readMap = (char *)imesa->driScreen->pFB;
-   } else {
-      imesa->BufferSetup[I830_DESTREG_CBUFADDR] = imesa->i830Screen->backOffset;
-      imesa->drawMap = imesa->i830Screen->back.map;
-      imesa->readMap = imesa->i830Screen->back.map;
-   }
+   /* nothing, until we implement h/w glRead/CopyPixels or CopyTexImage */
 }
 
-static void i830ClearColor(GLcontext *ctx, const GLchan color[4])
+static void i830ClearColor(GLcontext *ctx, const GLfloat color[4])
 {
    i830ContextPtr imesa = I830_CONTEXT(ctx);
 
-   imesa->clear_red = color[RCOMP];
-   imesa->clear_green = color[GCOMP];
-   imesa->clear_blue = color[BCOMP];
-   imesa->clear_alpha = color[ACOMP];
+   CLAMPED_FLOAT_TO_UBYTE(imesa->clear_red, color[0]);
+   CLAMPED_FLOAT_TO_UBYTE(imesa->clear_green, color[1]);
+   CLAMPED_FLOAT_TO_UBYTE(imesa->clear_blue, color[2]);
+   CLAMPED_FLOAT_TO_UBYTE(imesa->clear_alpha, color[3]);
 
    imesa->ClearColor = i830PackColor(imesa->i830Screen->fbFormat,
-				     color[RCOMP], 
-				     color[GCOMP], 
-				     color[BCOMP], 
-				     color[ACOMP] );
+				     imesa->clear_red,
+                                     imesa->clear_green,
+                                     imesa->clear_blue,
+                                     imesa->clear_alpha);
 }
 
 static void i830CullFaceFrontFace(GLcontext *ctx, GLenum unused)
@@ -1713,6 +1664,7 @@ void i830DDInitState( GLcontext *ctx )
       imesa->BufferSetup[I830_DESTREG_CBUFADDR] = i830Screen->backOffset;
       imesa->BufferSetup[I830_DESTREG_DBUFADDR] = 0;
    } else {
+      /* use front buffer by default */
       imesa->drawMap = (char *)imesa->driScreen->pFB;
       imesa->readMap = (char *)imesa->driScreen->pFB;
       imesa->BufferSetup[I830_DESTREG_CBUFADDR] = i830Screen->fbOffset;
@@ -1796,7 +1748,8 @@ void i830DDInitStateFuncs(GLcontext *ctx)
    ctx->Driver.PolygonStipple = i830PolygonStippleFallback;
    ctx->Driver.RenderMode = i830RenderMode;
    ctx->Driver.Scissor = i830Scissor;
-   ctx->Driver.SetDrawBuffer = i830SetDrawBuffer;
+   ctx->Driver.DrawBuffer = i830DrawBuffer;
+   ctx->Driver.ReadBuffer = i830ReadBuffer;
    ctx->Driver.ShadeModel = i830ShadeModel;
    ctx->Driver.DepthRange = i830DepthRange;
    ctx->Driver.Viewport = i830Viewport;
