@@ -148,10 +148,10 @@ static void multi_write_index_span( GLcontext *ctx, GLuint n,
          /* make copy of incoming indexes */
          MEMCPY( indexTmp, indexes, n * sizeof(GLuint) );
          if (ctx->Color.SWLogicOpEnabled) {
-            gl_logicop_ci_span( ctx, n, x, y, indexTmp, mask );
+            _mesa_logicop_ci_span( ctx, n, x, y, indexTmp, mask );
          }
          if (ctx->Color.SWmasking) {
-            gl_mask_index_span( ctx, n, x, y, indexTmp );
+            _mesa_mask_index_span( ctx, n, x, y, indexTmp );
          }
          (*ctx->Driver.WriteCI32Span)( ctx, n, x, y, indexTmp, mask );
       }
@@ -237,10 +237,10 @@ void gl_write_index_span( GLcontext *ctx,
    else {
       /* normal situation: draw to exactly one buffer */
       if (ctx->Color.SWLogicOpEnabled) {
-         gl_logicop_ci_span( ctx, n, x, y, index, mask );
+         _mesa_logicop_ci_span( ctx, n, x, y, index, mask );
       }
       if (ctx->Color.SWmasking) {
-         gl_mask_index_span( ctx, n, x, y, index );
+         _mesa_mask_index_span( ctx, n, x, y, index );
       }
 
       /* write pixels */
@@ -311,11 +311,11 @@ void gl_write_monoindex_span( GLcontext *ctx,
       }
 
       if (ctx->Color.SWLogicOpEnabled) {
-	 gl_logicop_ci_span( ctx, n, x, y, indexes, mask );
+	 _mesa_logicop_ci_span( ctx, n, x, y, indexes, mask );
       }
 
       if (ctx->Color.SWmasking) {
-         gl_mask_index_span( ctx, n, x, y, indexes );
+         _mesa_mask_index_span( ctx, n, x, y, indexes );
       }
 
       if (ctx->RasterMask & MULTI_DRAW_BIT) {
@@ -325,10 +325,10 @@ void gl_write_monoindex_span( GLcontext *ctx,
       else {
          /* normal situation: draw to exactly one buffer */
          if (ctx->Color.SWLogicOpEnabled) {
-            gl_logicop_ci_span( ctx, n, x, y, indexes, mask );
+            _mesa_logicop_ci_span( ctx, n, x, y, indexes, mask );
          }
          if (ctx->Color.SWmasking) {
-            gl_mask_index_span( ctx, n, x, y, indexes );
+            _mesa_mask_index_span( ctx, n, x, y, indexes );
          }
          (*ctx->Driver.WriteCI32Span)( ctx, n, x, y, indexes, mask );
       }
@@ -392,13 +392,13 @@ static void multi_write_rgba_span( GLcontext *ctx, GLuint n,
          MEMCPY( rgbaTmp, rgba, 4 * n * sizeof(GLubyte) );
 
          if (ctx->Color.SWLogicOpEnabled) {
-            gl_logicop_rgba_span( ctx, n, x, y, rgbaTmp, mask );
+            _mesa_logicop_rgba_span( ctx, n, x, y, rgbaTmp, mask );
          }
          else if (ctx->Color.BlendEnabled) {
             _mesa_blend_span( ctx, n, x, y, rgbaTmp, mask );
          }
          if (ctx->Color.SWmasking) {
-            gl_mask_rgba_span( ctx, n, x, y, rgbaTmp );
+            _mesa_mask_rgba_span( ctx, n, x, y, rgbaTmp );
          }
 
          (*ctx->Driver.WriteRGBASpan)( ctx, n, x, y, 
@@ -504,7 +504,7 @@ void gl_write_rgba_span( GLcontext *ctx,
       /* normal: write to exactly one buffer */
       /* logic op or blending */
       if (ctx->Color.SWLogicOpEnabled) {
-         gl_logicop_rgba_span( ctx, n, x, y, rgba, mask );
+         _mesa_logicop_rgba_span( ctx, n, x, y, rgba, mask );
       }
       else if (ctx->Color.BlendEnabled) {
          _mesa_blend_span( ctx, n, x, y, rgba, mask );
@@ -512,7 +512,7 @@ void gl_write_rgba_span( GLcontext *ctx,
 
       /* Color component masking */
       if (ctx->Color.SWmasking) {
-         gl_mask_rgba_span( ctx, n, x, y, rgba );
+         _mesa_mask_rgba_span( ctx, n, x, y, rgba );
       }
 
       /* write pixels */
@@ -629,7 +629,7 @@ void gl_write_monocolor_span( GLcontext *ctx,
       else {
          /* normal: write to exactly one buffer */
          if (ctx->Color.SWLogicOpEnabled) {
-            gl_logicop_rgba_span( ctx, n, x, y, rgba, mask );
+            _mesa_logicop_rgba_span( ctx, n, x, y, rgba, mask );
          }
          else if (ctx->Color.BlendEnabled) {
             _mesa_blend_span( ctx, n, x, y, rgba, mask );
@@ -637,7 +637,7 @@ void gl_write_monocolor_span( GLcontext *ctx,
 
          /* Color component masking */
          if (ctx->Color.SWmasking) {
-            gl_mask_rgba_span( ctx, n, x, y, rgba );
+            _mesa_mask_rgba_span( ctx, n, x, y, rgba );
          }
 
          /* write pixels */
@@ -807,13 +807,13 @@ void gl_write_texture_span( GLcontext *ctx,
    else {
       /* normal: write to exactly one buffer */
       if (ctx->Color.SWLogicOpEnabled) {
-         gl_logicop_rgba_span( ctx, n, x, y, rgba, mask );
+         _mesa_logicop_rgba_span( ctx, n, x, y, rgba, mask );
       }
       else  if (ctx->Color.BlendEnabled) {
          _mesa_blend_span( ctx, n, x, y, rgba, mask );
       }
       if (ctx->Color.SWmasking) {
-         gl_mask_rgba_span( ctx, n, x, y, rgba );
+         _mesa_mask_rgba_span( ctx, n, x, y, rgba );
       }
 
       (*ctx->Driver.WriteRGBASpan)( ctx, n, x, y, (const GLubyte (*)[4])rgba,
@@ -938,13 +938,13 @@ gl_write_multitexture_span( GLcontext *ctx, GLuint texUnits,
       /* normal: write to exactly one buffer */
 
       if (ctx->Color.SWLogicOpEnabled) {
-         gl_logicop_rgba_span( ctx, n, x, y, rgba, mask );
+         _mesa_logicop_rgba_span( ctx, n, x, y, rgba, mask );
       }
       else  if (ctx->Color.BlendEnabled) {
          _mesa_blend_span( ctx, n, x, y, rgba, mask );
       }
       if (ctx->Color.SWmasking) {
-         gl_mask_rgba_span( ctx, n, x, y, rgba );
+         _mesa_mask_rgba_span( ctx, n, x, y, rgba );
       }
 
       (*ctx->Driver.WriteRGBASpan)( ctx, n, x, y, (const GLubyte (*)[4])rgba, write_all ? Null : mask );
@@ -969,7 +969,7 @@ void gl_read_rgba_span( GLcontext *ctx, GLframebuffer *buffer,
        || x + (GLint) n < 0 || x >= buffer->Width) {
       /* completely above, below, or right */
       /* XXX maybe leave undefined? */
-      MEMSET( rgba, 0, 4 * n * sizeof(GLubyte));
+      BZERO(rgba, 4 * n * sizeof(GLubyte));
    }
    else {
       GLint skip, length;
@@ -1020,7 +1020,7 @@ void gl_read_index_span( GLcontext *ctx, GLframebuffer *buffer,
    if (y < 0 || y >= buffer->Height
        || x + (GLint) n < 0 || x >= buffer->Width) {
       /* completely above, below, or right */
-      MEMSET(indx, 0, n * sizeof(GLuint));
+      BZERO(indx, n * sizeof(GLuint));
    }
    else {
       GLint skip, length;

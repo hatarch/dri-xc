@@ -546,11 +546,6 @@ static GLuint gl_copy_overflow( struct vertex_buffer *VB,
    return 0;
 }
 
-
-
-
-
-
 static void gl_fast_copy_noop( struct vertex_buffer *VB,
 			       GLuint start, GLuint count,
 			       GLuint ovf)

@@ -1,3 +1,4 @@
+/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
@@ -32,6 +33,7 @@
 #include "all.h"
 #else
 #include "glheader.h"
+#include "types.h"
 #endif
 
 
@@ -108,5 +110,13 @@ extern void _mesa_ResetHistogram(GLenum target);
 extern void _mesa_ResetMinmax(GLenum target);
 
 extern void _mesa_SeparableFilter2D(GLenum target, GLenum internalformat, GLsizei width, GLsizei height, GLenum format, GLenum type, const GLvoid *row, const GLvoid *column);
+
+
+extern void
+_mesa_update_minmax(GLcontext *ctx, GLuint n, const GLchan rgba[][4]);
+
+extern void
+_mesa_update_histogram(GLcontext *ctx, GLuint n, const GLchan rgba[][4]);
+
 
 #endif

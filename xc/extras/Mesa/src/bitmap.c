@@ -167,6 +167,8 @@ _mesa_Bitmap( GLsizei width, GLsizei height,
             gl_reduced_prim_change( ctx, GL_BITMAP );
          }
 
+         ctx->OcclusionResult = GL_TRUE;
+
          if (ctx->Driver.Bitmap) {
             /* let device driver try to render the bitmap */
             completed = (*ctx->Driver.Bitmap)( ctx, x, y, width, height,

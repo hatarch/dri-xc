@@ -542,6 +542,8 @@ _mesa_CopyPixels( GLint srcx, GLint srcy, GLsizei width, GLsizei height,
       destx = (GLint) (ctx->Current.RasterPos[0] + 0.5F);
       desty = (GLint) (ctx->Current.RasterPos[1] + 0.5F);
 
+      ctx->OcclusionResult = GL_TRUE;
+
       if (ctx->Driver.CopyPixels &&
           (*ctx->Driver.CopyPixels)( ctx, srcx, srcy, width, height,
                                      destx, desty, type )) {

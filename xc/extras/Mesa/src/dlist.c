@@ -4808,7 +4808,6 @@ static void print_list( GLcontext *ctx, FILE *f, GLuint list )
 	 case OPCODE_END_OF_LIST:
             fprintf(f,"END-LIST %u\n", list);
 	    done = GL_TRUE;
-	    gl_print_cassette( (struct immediate *) n[1].data );
 	    break;
          default:
             if (opcode < 0 || opcode > OPCODE_END_OF_LIST) {

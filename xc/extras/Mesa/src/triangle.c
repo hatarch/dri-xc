@@ -1028,7 +1028,7 @@ static void general_textured_spec_triangle1( GLcontext *ctx, GLuint v0,
 /*
  * Compute the lambda value for a fragment. (texture level of detail)
  */
-static GLfloat
+static INLINE GLfloat
 compute_lambda( GLfloat dsdx, GLfloat dsdy, GLfloat dtdx, GLfloat dtdy,
                 GLfloat invQ, GLfloat width, GLfloat height ) 
 {
@@ -1426,6 +1426,35 @@ static void lambda_multitextured_triangle( GLcontext *ctx, GLuint v0,
 }
 
 
+
+static void occlusion_zless_triangle( GLcontext *ctx, GLuint v0, GLuint v1,
+                                      GLuint v2, GLuint pv )
+{
+   (void)pv;
+   if (ctx->OcclusionResult) {
+      return;
+   }
+
+#define DO_OCCLUSION_TEST
+#define INTERP_Z 1
+#define DEPTH_TYPE DEFAULT_SOFTWARE_DEPTH_TYPE
+#define INNER_LOOP( LEFT, RIGHT, Y )		\
+   {						\
+      GLint i, len = RIGHT-LEFT;		\
+      for (i=0;i<len;i++) {			\
+	 GLdepth z = FixedToDepth(ffz);		\
+	 if (z < zRow[i]) {			\
+	    ctx->OcclusionResult = GL_TRUE;	\
+	    return;				\
+	 }					\
+	 ffz += fdzdx;				\
+      }						\
+   }
+#include "tritemp.h"
+}
+
+
+
 /*
  * Null rasterizer for measuring transformation speed.
  */
@@ -1471,6 +1500,23 @@ void gl_set_triangle_function( GLcontext *ctx )
          _mesa_set_aa_triangle_function(ctx);
          ASSERT(ctx->Driver.TriangleFunc);
          return;
+      }
+
+      if (ctx->Depth.OcclusionTest &&
+          ctx->Depth.Mask == GL_FALSE &&
+          ctx->Depth.Func == GL_LESS &&
+          !ctx->Stencil.Enabled) {
+         if ((ctx->Visual->RGBAflag &&
+              ctx->Color.ColorMask[0] == 0 && 
+              ctx->Color.ColorMask[1] == 0 && 
+              ctx->Color.ColorMask[2] == 0 &&
+              ctx->Color.ColorMask[3] == 0)
+             ||
+             (!ctx->Visual->RGBAflag && ctx->Color.IndexMask == 0)) {
+            dputs("occlusion_test_triangle");
+            ctx->Driver.TriangleFunc = occlusion_zless_triangle;
+            return;
+         }
       }
 
       if (ctx->Texture.ReallyEnabled) {

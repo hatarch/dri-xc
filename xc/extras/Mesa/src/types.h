@@ -1,4 +1,5 @@
 /* -*- mode: C; tab-width:8; c-basic-offset:8 -*- */
+/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
@@ -400,6 +401,7 @@ struct gl_enable_attrib {
 	GLboolean DepthTest;
 	GLboolean Dither;
 	GLboolean Fog;
+	GLboolean Histogram;
 	GLboolean Light[MAX_LIGHTS];
 	GLboolean Lighting;
 	GLboolean LineSmooth;
@@ -424,6 +426,7 @@ struct gl_enable_attrib {
 	GLboolean Map2TextureCoord4;
 	GLboolean Map2Vertex3;
 	GLboolean Map2Vertex4;
+	GLboolean MinMax;
 	GLboolean Normalize;
 	GLboolean PointSmooth;
 	GLboolean PolygonOffsetPoint;
@@ -496,6 +499,27 @@ struct gl_hint_attrib {
 
 	/* GL_EXT_clip_volume_hint */
 	GLenum ClipVolumeClipping;
+};
+
+
+struct gl_histogram_attrib {
+        GLuint Width;
+        GLint Format;
+        GLboolean Sink;
+        GLuint RedSize;
+        GLuint GreenSize;
+        GLuint BlueSize;
+        GLuint AlphaSize;
+        GLuint LuminanceSize;
+        GLuint Count[HISTOGRAM_TABLE_SIZE][4];
+};
+
+
+struct gl_minmax_attrib {
+        GLenum Format;
+        GLboolean Sink;
+        GLint Min[4];   /* RGBA */
+        GLint Max[4];   /* RGBA */
 };
 
 
@@ -580,6 +604,8 @@ struct gl_pixel_attrib {
 	GLfloat MapGtoG[MAX_PIXEL_MAP_TABLE];
 	GLfloat MapBtoB[MAX_PIXEL_MAP_TABLE];
 	GLfloat MapAtoA[MAX_PIXEL_MAP_TABLE];
+	GLboolean HistogramEnabled;
+	GLboolean MinMaxEnabled;
 };
 
 
@@ -1180,6 +1206,7 @@ struct gl_visual {
    GLboolean RGBAflag;		/* Is frame buffer in RGBA mode, not CI? */
    GLboolean DBflag;		/* Is color buffer double buffered? */
    GLboolean StereoFlag;	/* stereo buffer? */
+   GLboolean SoftwareAlpha;	/* Implement software alpha buffer? */
 
    GLint RedBits;		/* Bits per color component */
    GLint GreenBits;
@@ -1188,11 +1215,13 @@ struct gl_visual {
 
    GLint IndexBits;		/* Bits/pixel if in color index mode */
 
-   GLint AccumBits;		/* Number of bits per color channel, or 0 */
+   GLint AccumRedBits;		/* Number of bits in red accum channel */
+   GLint AccumGreenBits;	/* Number of bits in green accum channel */
+   GLint AccumBlueBits;		/* Number of bits in blue accum channel */
+   GLint AccumAlphaBits;	/* Number of bits in alpha accum channel */
    GLint DepthBits;		/* Number of bits in depth buffer, or 0 */
    GLint StencilBits;		/* Number of bits in stencil buffer, or 0 */
-
-   GLboolean SoftwareAlpha;	/* Implement software alpha buffer? */
+   GLint NumSamples;            /* Samples/pixel for multisampling */
 
    GLuint DepthMax;		/* Max depth buffer value */
    GLfloat DepthMaxF;		/* Float max depth buffer value */
@@ -1344,6 +1373,8 @@ struct gl_extensions {
 #define DD_Z_NEVER                  0x800000 
 #define DD_STENCIL                  0x1000000 
 #define DD_CLIP_FOG_COORD           0x2000000
+
+
 
 #define DD_SW_SETUP           (DD_TRI_CULL|		\
                                DD_TRI_CULL_FRONT_BACK|	\
@@ -1718,9 +1749,11 @@ struct gl_context {
 	struct gl_eval_attrib		Eval;
 	struct gl_fog_attrib		Fog;
 	struct gl_hint_attrib		Hint;
+        struct gl_histogram_attrib	Histogram;
 	struct gl_light_attrib		Light;
 	struct gl_line_attrib		Line;
 	struct gl_list_attrib		List;
+	struct gl_minmax_attrib		MinMax;
 	struct gl_pixel_attrib		Pixel;
 	struct gl_point_attrib		Point;
 	struct gl_polygon_attrib	Polygon;
@@ -1798,6 +1831,7 @@ struct gl_context {
 	GLfloat backface_sign;
 
         GLboolean OcclusionResult;  /* GL_HP_occlusion_test */
+        GLboolean OcclusionResultSaved;  /* GL_HP_occlusion_test */
 
         /* Destination of immediate mode commands */
         struct immediate *input;
