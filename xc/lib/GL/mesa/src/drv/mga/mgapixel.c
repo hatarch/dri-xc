@@ -623,7 +623,7 @@ static GLint mgaDDGetAgpOffset( GLcontext *ctx, const void *ptr )
 
 void mgaDDInitPixelFuncs( GLcontext *ctx )
 {
-#if defined (MESA_hacked_agp_allocator)
+#if defined (MESA_experimetal_agp_allocator)
    ctx->Driver.AllocateAgpMemory = mgaDDAllocateAgpMemory;
    ctx->Driver.GetAgpOffset = mgaDDGetAgpOffset;
    ctx->Driver.FreeAgpMemory = mgaDDFreeAgpMemory;
