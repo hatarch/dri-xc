@@ -496,17 +496,11 @@ int radeonUploadTexImages( radeonContextPtr rmesa, radeonTexObjPtr t )
 #endif
 
       /* Force loading the new state into the hardware */
-      switch ( t->bound ) {
-      case 1:
+      if ( t->bound & TEX_0 ) {
 	 rmesa->dirty |= RADEON_UPLOAD_CONTEXT | RADEON_UPLOAD_TEX0;
-	 break;
-
-      case 2:
+      }
+      if ( t->bound & TEX_1 ) {
 	 rmesa->dirty |= RADEON_UPLOAD_CONTEXT | RADEON_UPLOAD_TEX1;
-	 break;
-
-      default:
-	 return -1;
       }
    }
 
