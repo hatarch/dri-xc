@@ -101,15 +101,17 @@ static const GLubyte *tdfxDDGetString( GLcontext *ctx, GLenum name )
 }
 
 
-/* Return buffer size information.
+/* Return uptodate buffer size information.
  */
 static void tdfxDDGetBufferSize( GLcontext *ctx,
 				 GLuint *width, GLuint *height )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
 
+   LOCK_HARDWARE( fxMesa );
    *width = fxMesa->width;
    *height = fxMesa->height;
+   UNLOCK_HARDWARE( fxMesa );
 }
 
 

@@ -25,6 +25,10 @@
  */
 /* $XFree86: xc/lib/GL/mesa/src/drv/tdfx/tdfxtris.c,v 1.5 2000/09/24 13:51:04 alanh Exp $ */
 
+/* Authors:
+ *    Keith Whitwell <keithw@valinux.com>
+ */
+
 #include <stdio.h>
 #include <math.h>
 
@@ -53,27 +57,27 @@ static void tdfxRenderPrimitive( GLcontext *ctx, GLenum prim );
 
 #define TRI( a, b, c )				\
 do {						\
-   if (DO_FALLBACK)		\
+   if (DO_FALLBACK)				\
       fxMesa->draw_triangle( fxMesa, a, b, c );	\
    else						\
       grDrawTriangle( a, b, c );		\
-} while (0)
+} while (0)					\
 
 #define QUAD( a, b, c, d )			\
 do {						\
-   if (DO_FALLBACK) {		\
-      fxMesa->draw_triangle( fxMesa, a, c, d );		\
-      fxMesa->draw_triangle( fxMesa, c, b, d );		\
+   if (DO_FALLBACK) {				\
+      fxMesa->draw_triangle( fxMesa, a, c, d );	\
+      fxMesa->draw_triangle( fxMesa, c, b, d );	\
    } else {					\
-      grDrawTriangle( a, c, d );		\
-      grDrawTriangle( c, b, d );		\
+      grDrawTriangle( a, b, d );		\
+      grDrawTriangle( b, c, d );		\
    }						\
 } while (0)
 
 #define LINE( v0, v1 )				\
 do {						\
-   if (DO_FALLBACK)		\
-      fxMesa->draw_line( fxMesa, v0, v1 );		\
+   if (DO_FALLBACK)				\
+      fxMesa->draw_line( fxMesa, v0, v1 );	\
    else {					\
       v0->v.x += LINE_X_OFFSET - TRI_X_OFFSET;	\
       v0->v.y += LINE_Y_OFFSET - TRI_Y_OFFSET;	\
@@ -89,7 +93,7 @@ do {						\
 
 #define POINT( v0 )				\
 do {						\
-   if (DO_FALLBACK)		\
+   if (DO_FALLBACK)				\
       fxMesa->draw_point( fxMesa, v0 );		\
    else {					\
       v0->v.x += PNT_X_OFFSET - TRI_X_OFFSET;	\
@@ -97,7 +101,7 @@ do {						\
       grDrawPoint( v0 );			\
       v0->v.x -= PNT_X_OFFSET - TRI_X_OFFSET;	\
       v0->v.y -= PNT_Y_OFFSET - TRI_Y_OFFSET;	\
-   } 						\
+   }						\
 } while (0)
 
 
@@ -273,17 +277,52 @@ static void tdfx_draw_line( tdfxContextPtr fxMesa,
 			    tdfxVertexPtr v0,
 			    tdfxVertexPtr v1 )
 {
+   /* No support for wide lines (avoid wide/aa line fallback).
+    */
    BEGIN_CLIP_LOOP_LOCKED(fxMesa) {
-      LINE( v0, v1 );
+      LINE(v0, v1);
    } END_CLIP_LOOP_LOCKED(fxMesa);
 }
 
 static void tdfx_draw_point( tdfxContextPtr fxMesa,
 			     tdfxVertexPtr v0 )
 {
-   BEGIN_CLIP_LOOP_LOCKED(fxMesa) {
-      POINT( v0 );
-   } END_CLIP_LOOP_LOCKED(fxMesa);
+   GLfloat sz = fxMesa->glCtx->Point._Size;
+
+   if ( sz <= 1.0 ) {
+      BEGIN_CLIP_LOOP_LOCKED(fxMesa) {
+	 POINT( v0 );
+      } END_CLIP_LOOP_LOCKED(fxMesa);
+   }
+   else {
+      const GLfloat xLeft  = v0->v.x - 0.5 * sz - TRI_X_OFFSET + PNT_X_OFFSET;
+      const GLfloat xRight = v0->v.x + 0.5 * sz - TRI_X_OFFSET + PNT_X_OFFSET;
+      const GLfloat yBot   = v0->v.y - 0.5 * sz - TRI_Y_OFFSET + PNT_Y_OFFSET;
+      const GLfloat yTop   = v0->v.y + 0.5 * sz - TRI_Y_OFFSET + PNT_Y_OFFSET;
+      tdfxVertex verts[4];
+
+      verts[0] = *v0;
+      verts[1] = *v0;
+      verts[2] = *v0;
+      verts[3] = *v0;
+
+      verts[0].v.x = xLeft;
+      verts[0].v.y = yBot;
+
+      verts[1].v.x = xRight;
+      verts[1].v.y = yBot;
+
+      verts[2].v.x = xRight;
+      verts[2].v.y = yTop;
+
+      verts[3].v.x = xLeft;
+      verts[3].v.y = yTop;
+
+      BEGIN_CLIP_LOOP_LOCKED(fxMesa) {
+	 grDrawVertexArrayContiguous( GR_TRIANGLE_FAN, 4, verts,
+				      sizeof(tdfxVertex) );
+      } END_CLIP_LOOP_LOCKED(fxMesa);
+   }
 }
 
 #undef DO_FALLBACK
@@ -714,6 +753,9 @@ static void tdfx_render_vb_tri_strip( GLcontext *ctx,
    GLint pass = 0;
    int mode;
 
+/*     fprintf(stderr, "%s\n", __FUNCTION__); */
+/*     if(!prevLockLine) abort(); */
+
    if (flags & PRIM_PARITY) 
       mode = GR_TRIANGLE_STRIP_CONTINUE;
    else
@@ -846,13 +888,13 @@ static void (*tdfx_render_tab_verts[GL_POLYGON+2])(GLcontext *,
 
 #define RENDER_POINTS( start, count )		\
    for ( ; start < count ; start++)		\
-      tdfx_draw_point( fxMesa, VERT(ELT(start)) );
+      grDrawPoint( VERT(ELT(start)) );
 
 #define RENDER_LINE( v0, v1 ) \
-   tdfx_draw_line( fxMesa, VERT(v0), VERT(v1) )
+   grDrawLine( VERT(v0), VERT(v1) )
 
 #define RENDER_TRI( v0, v1, v2 )  \
-   tdfx_draw_triangle( fxMesa, VERT(v0), VERT(v1), VERT(v2) )
+   grDrawTriangle( VERT(v0), VERT(v1), VERT(v2) )
 
 #define RENDER_QUAD( v0, v1, v2, v3 ) \
    tdfx_draw_quad( fxMesa, VERT(v0), VERT(v1), VERT(v2), VERT(v3) )
@@ -941,7 +983,7 @@ static void tdfxFastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 #define POINT_FALLBACK (DD_POINT_SMOOTH)
 #define LINE_FALLBACK (DD_LINE_STIPPLE)
 #define TRI_FALLBACK (DD_TRI_SMOOTH)
-#define ANY_FALLBACK_FLAGS (POINT_FALLBACK|LINE_FALLBACK|TRI_FALLBACK)
+#define ANY_FALLBACK_FLAGS (POINT_FALLBACK|LINE_FALLBACK|TRI_FALLBACK|DD_TRI_STIPPLE)
 #define ANY_RASTER_FLAGS (DD_FLATSHADE|DD_TRI_LIGHT_TWOSIDE|DD_TRI_OFFSET| \
 			  DD_TRI_UNFILLED)
 
@@ -956,6 +998,7 @@ static void tdfxFastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 			       _DD_NEW_TRI_LIGHT_TWOSIDE |	\
 			       _DD_NEW_TRI_OFFSET |		\
 			       _DD_NEW_TRI_STIPPLE |		\
+			       _DD_NEW_POINT_SIZE |		\
 			       _NEW_POLYGONSTIPPLE)
 
 
@@ -966,11 +1009,6 @@ static void tdfxChooseRenderState(GLcontext *ctx)
    GLuint index = 0;
 
 /*     fprintf(stderr, "%s\n", __FUNCTION__); */
-
-/*        fxMesa->draw_point = tdfx_draw_point; */
-/*        fxMesa->draw_line = tdfx_draw_line; */
-/*        fxMesa->draw_triangle = tdfx_draw_triangle; */
-/*        index = TDFX_FALLBACK_BIT; */
 
    if (flags & (ANY_FALLBACK_FLAGS|ANY_RASTER_FLAGS)) {
       if (flags & ANY_RASTER_FLAGS) {
@@ -989,12 +1027,17 @@ static void tdfxChooseRenderState(GLcontext *ctx)
        * DD_TRI_UNFILLED is here because the unfilled_tri functions use
        * fxMesa->draw_tri *always*, and thus can't use the multipass
        * approach to cliprects.
+       *
+       * DD_POINT_SIZE is here as the template calls grDrawPoint
+       * directly.  Could just set the maximum line and point sizes to
+       * 1.0?  
        */
       if (flags & (POINT_FALLBACK|
 		   LINE_FALLBACK|
 		   TRI_FALLBACK|
 		   DD_TRI_STIPPLE|
-		   DD_TRI_UNFILLED))
+		   DD_TRI_UNFILLED|
+		   DD_POINT_SIZE))
       {
 	 if (flags & POINT_FALLBACK) 
 	    fxMesa->draw_point = tdfx_fallback_point;
@@ -1226,7 +1269,7 @@ void tdfxFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 	 ctx->Driver.RenderPrimitive = tdfxRenderPrimitive;
 	 ctx->Driver.RenderFinish = tdfxRenderFinish;
 	 ctx->Driver.BuildProjectedVertices = tdfxValidateBuildProjVerts;
-	 fxMesa->new_state |= _TDFX_NEW_RENDERSTATE;
+	 fxMesa->new_gl_state |= _TDFX_NEW_RENDERSTATE;
       }
    }
 }
@@ -1253,4 +1296,6 @@ void tdfxDDInitTriFuncs( GLcontext *ctx )
    ctx->Driver.RenderCopyPV             = _swsetup_RenderCopyPV;
    ctx->Driver.BuildProjectedVertices   = tdfxValidateBuildProjVerts;
    ctx->Driver.MultipassFunc		= NULL;
+
+   (void) tdfx_print_vertex;
 }
