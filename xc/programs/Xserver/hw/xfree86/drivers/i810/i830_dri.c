@@ -670,6 +670,8 @@ I830DRIDoMappings(ScreenPtr pScreen)
    xf86DrvMsg(pScreen->myNum, X_INFO, "[drm] textures = 0x%08lx\n",
 	      pI830DRI->textures);
 
+
+
    if ((bufs = drmAddBufs(pI830->drmSubFD,
 			  I830_DMA_BUF_NR,
 			  I830_DMA_BUF_SZ,
@@ -709,6 +711,31 @@ I830DRIDoMappings(ScreenPtr pScreen)
 	 return FALSE;
       }
 #endif
+   }
+
+    /* Start up the simple memory manager for agp space */
+   if (pI830->drmMinor >= 4) {
+      drmI830MemInitHeap drmHeap;
+      drmHeap.region = I830_MEM_REGION_AGP;
+      drmHeap.start  = 0;
+      drmHeap.size   = pI830DRI->textureSize;
+      
+      if (drmCommandWrite(pI830->drmSubFD, DRM_I830_INIT_HEAP,
+			  &drmHeap, sizeof(drmHeap))) {
+	 xf86DrvMsg(pScreen->myNum, X_ERROR,
+		    "[drm] Failed to initialized agp heap manager\n");
+      } else {
+	 xf86DrvMsg(pScreen->myNum, X_INFO,
+		    "[drm] Initialized kernel agp heap manager, %d\n",
+		    pI830DRI->textureSize);
+
+	 I830SetParam(pScrn, I830_SETPARAM_TEX_LRU_LOG_GRANULARITY, 
+		      pI830->TexGranularity);
+      }
+   } else {
+      xf86DrvMsg(pScreen->myNum, X_INFO,
+		 "[drm] Kernel module too old (1.%d) for agp heap manager\n",
+		 pI830->drmMinor);
    }
 
 

@@ -204,6 +204,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define DRM_I830_SETPARAM                 0x0d
 #define DRM_I830_GETBUF2                  0x0e
 #define DRM_I830_VERTEX2                  0x0f
+#define DRM_I830_ALLOC                    0x10
+#define DRM_I830_FREE                     0x11
+#define DRM_I830_INIT_HEAP                0x12
 
 #endif /* _I830_DEFINES_ */
 
@@ -285,6 +288,28 @@ typedef struct drm_i830_setparam {
 
 #define I830_SETPARAM_USE_MI_BATCHBUFFER_START  1
 #define I830_SETPARAM_PERF_BOXES                2
+#define I830_SETPARAM_TEX_LRU_LOG_GRANULARITY   3
+
+
+#define I830_MEM_REGION_AGP 1
+
+typedef struct drm_i830_mem_alloc {
+	int region;
+	int alignment;
+	int size;
+	int *region_offset;	/* offset from start of fb or agp */
+} drmI830MemAlloc;
+
+typedef struct drm_i830_mem_free {
+	int region;
+	int region_offset;
+} drmI830MemFree;
+
+typedef struct drm_i830_mem_init_heap {
+	int region;
+	int size;
+	int start;	
+} drmI830MemInitHeap;
 
 
 
