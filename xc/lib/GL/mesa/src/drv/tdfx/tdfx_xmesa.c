@@ -20,6 +20,8 @@
 #include "dri_glide.h"
 
 #include "tdfx_context.h"
+#include "tdfx_render.h"
+#include "tdfx_state.h"
 #include "tdfx_texman.h"
 
 
