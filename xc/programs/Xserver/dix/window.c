@@ -70,7 +70,7 @@ SOFTWARE.
 *                                                               *
 *****************************************************************/
 
-/* $XFree86: xc/programs/Xserver/dix/window.c,v 3.24 2001/12/14 19:59:34 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/dix/window.c,v 3.26 2002/10/08 23:55:18 dawes Exp $ */
 
 #include "misc.h"
 #include "scrnintstr.h"
@@ -100,8 +100,6 @@ SOFTWARE.
 #include "security.h"
 #endif
 
-extern Bool permitOldBugs;
-
 #if defined(NEED_SCREEN_REGIONS)
 #define REGION_PTR(pScreen,pWin) \
     register ScreenPtr pScreen = pWin->drawable.pScreen;
@@ -126,15 +124,12 @@ int screenIsSaved = SCREEN_SAVER_OFF;
 
 ScreenSaverStuffRec savedScreenInfo[MAXSCREENS];
 
-extern WindowPtr *WindowTable;
-
 #if 0
 extern void DeleteWindowFromAnyEvents();
 extern Mask EventMaskForClient();
 extern void WindowHasNewCursor();
 extern void RecalculateDeliverableEvents();
 #endif
-extern int rand();
 
 static Bool TileScreenSaver(
 #if NeedFunctionPrototypes
@@ -344,6 +339,9 @@ MakeRootTile(pWin)
    for (i = 4; i > 0; i--, from++)
 	for (j = len; j > 0; j--)
 	    *to++ = *from;
+
+   if (blackRoot)
+       bzero(back, sizeof(back));
 
    (*pGC->ops->PutImage)((DrawablePtr)pWin->background.pixmap, pGC, 1,
 		    0, 0, len, 4, 0, XYBitmap, (char *)back);
@@ -3365,7 +3363,6 @@ SendVisibilityNotify(pWin)
 #define RANDOM_WIDTH 32
 
 #ifndef NOLOGOHACK
-extern int logoScreenSaver;
 static void DrawLogo(
 #if NeedFunctionPrototypes
     WindowPtr /*pWin*/

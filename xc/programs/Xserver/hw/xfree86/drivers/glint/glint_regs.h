@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_regs.h,v 1.31 2001/12/08 16:01:52 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_regs.h,v 1.34 2002/07/25 05:06:15 tsi Exp $ */
 
 /*
  * glint register file 
@@ -32,7 +32,6 @@
 #define PCI_CHIP_3DLABS_PERMEDIA4				0x0C
 #define PCI_CHIP_3DLABS_R4					0x0D
 #define PCI_CHIP_3DLABS_GAMMA2					0x0E
-#define PCI_CHIP_TI_PERMEDIA 	  				0x3d04
 
 /* The boards we know */
 #define IS_GLORIAXXL	((pGlint->PciInfo->subsysVendor == 0x1048) && \
@@ -1258,7 +1257,7 @@ do{								\
 #define GLINT_SLOW_WRITE_REG(v,r)				\
 do{								\
 	mem_barrier();						\
-	GLINT_WAIT(pGlint->FIFOSize);	     			\
+	GLINT_WAIT(pGlint->FIFOSize);		     		\
 	mem_barrier();						\
         GLINT_WRITE_REG(v,r);					\
 }while(0)

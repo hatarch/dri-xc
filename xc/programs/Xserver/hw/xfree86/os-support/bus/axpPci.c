@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bus/axpPci.c,v 1.9 2000/08/28 16:04:51 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bus/axpPci.c,v 1.12 2002/08/27 22:07:07 tsi Exp $ */
 /*
  * Copyright 1998 by Concurrent Computer Corporation
  *
@@ -57,32 +57,37 @@
 /*
  * Alpha platform specific PCI access functions
  */
-CARD32 axpPciCfgRead(PCITAG tag, int off);
-void axpPciCfgWrite(PCITAG, int off, CARD32 val);
-void axpPciCfgSetBits(PCITAG tag, int off, CARD32 mask, CARD32 bits);
+static CARD32 axpPciCfgRead(PCITAG tag, int off);
+static void axpPciCfgWrite(PCITAG, int off, CARD32 val);
+static void axpPciCfgSetBits(PCITAG tag, int off, CARD32 mask, CARD32 bits);
+
+static pciBusFuncs_t axpFuncs0 = {
+/* pciReadLong      */	axpPciCfgRead,
+/* pciWriteLong     */	axpPciCfgWrite,
+/* pciSetBitsLong   */	axpPciCfgSetBits,
+/* pciAddrHostToBus */	pciAddrNOOP,
+/* pciAddrBusToHost */	pciAddrNOOP
+};
 
 #if 0
-pciBusInfo_t axpPci0 = {
-/* configMech  */	  PCI_CFG_MECH_OTHER,
-/* numDevices  */	  32,
-/* secondary   */	  FALSE,
-/* primary_bus */	  0,
-/* ppc_io_base */	  0,
-/* ppc_io_size */	  0,		  
-/* funcs       */	  {
-	                    axpPciCfgRead,
-			    axpPciCfgWrite,
-			    axpPciCfgSetBits,
-			    pciAddrNOOP,
-			    pciAddrNOOP
-		          },
-/* pciBusPriv  */	  NULL
+static pciBusInfo_t axpPci0 = {
+/* configMech  */	PCI_CFG_MECH_OTHER,
+/* numDevices  */	32,
+/* secondary   */	FALSE,
+/* primary_bus */	0,
+#ifdef PowerMAX_OS
+/* ppc_io_base */	0,
+/* ppc_io_size */	0,
+#endif
+/* funcs       */	&axpFuncs0,
+/* pciBusPriv  */	NULL,
+/* bridge      */	NULL
 };
 #else
-pciBusInfo_t axpPci[MAX_PCI_BUSES];
+static pciBusInfo_t axpPci[MAX_PCI_BUSES];
 #endif
 
-void  
+void
 axpPciInit()
 {
 #if 0
@@ -96,11 +101,7 @@ axpPciInit()
   for (i = 0; i < MAX_PCI_BUSES; ++i) {
 	  axpPci[i].configMech = PCI_CFG_MECH_OTHER;
 	  axpPci[i].numDevices = 32;
-	  axpPci[i].funcs.pciReadLong = axpPciCfgRead;
-	  axpPci[i].funcs.pciWriteLong = axpPciCfgWrite;
-	  axpPci[i].funcs.pciSetBitsLong = axpPciCfgSetBits;
-	  axpPci[i].funcs.pciAddrHostToBus = pciAddrNOOP;
-	  axpPci[i].funcs.pciAddrBusToHost = pciAddrNOOP;
+	  axpPci[i].funcs = &axpFuncs0;
 	  pciBusInfo[i] = axpPci + i;
   }
 #endif
@@ -115,7 +116,7 @@ axpPciInit()
  * are likely have a different mechanism for getting at
  * PCI configuration space
  */
-CARD32
+static CARD32
 axpPciCfgRead(PCITAG tag, int off)
 {
 	int bus, dfn;
@@ -134,18 +135,18 @@ axpPciCfgRead(PCITAG tag, int off)
 	return(val);
 }
 
-void
+static void
 axpPciCfgWrite(PCITAG tag, int off, CARD32 val)
 {
 	int bus, dfn;
 
 	bus = PCI_BUS_FROM_TAG(tag);
 	dfn = PCI_DFN_FROM_TAG(tag);
-	
+
 	syscall(__NR_pciconfig_write, bus, dfn, off, 4, &val);
 }
 
-void
+static void
 axpPciCfgSetBits(PCITAG tag, int off, CARD32 mask, CARD32 bits)
 {
     int bus, dfn;
@@ -153,7 +154,7 @@ axpPciCfgSetBits(PCITAG tag, int off, CARD32 mask, CARD32 bits)
 
     bus = PCI_BUS_FROM_TAG(tag);
     dfn = PCI_DFN_FROM_TAG(tag);
-	
+
     syscall(__NR_pciconfig_read, bus, dfn, off, 4, &val);
     val = (val & ~mask) | (bits & mask);
     syscall(__NR_pciconfig_write, bus, dfn, off, 4, &val);

@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/os-support/linux/drm/Imakefile,v 1.10 2001/10/04 18:28:22 alanh Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/os-support/linux/drm/Imakefile,v 1.12 2002/09/16 18:47:23 dawes Exp $
 
 #define IHaveModules
 #include <Server.tmpl>
@@ -22,6 +22,7 @@ MTRR_DEFINES = -DHAS_MTRR_SUPPORT
 	xf86drmR128.c \
 	xf86drmRadeon.c \
 	xf86drmSiS.c \
+	xf86drmGamma.c \
 	xf86drmI830.c \
 	$(MSRC)
 
@@ -34,6 +35,7 @@ MTRR_DEFINES = -DHAS_MTRR_SUPPORT
 	xf86drmR128.o \
 	xf86drmRadeon.o \
 	xf86drmSiS.o \
+	xf86drmGamma.o \
 	xf86drmI830.o \
 	$(MOBJ)
 
@@ -62,6 +64,8 @@ NormalLibraryObjectRule()
 
 #define IHaveSubdirs
 SUBDIRS = kernel
+
+DependTarget()
 
 MakeSubdirs($(SUBDIRS))
 DependSubdirs($(SUBDIRS))

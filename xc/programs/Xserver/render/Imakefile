@@ -1,19 +1,25 @@
-XCOMM $XFree86: xc/programs/Xserver/render/Imakefile,v 1.7 2001/07/18 10:15:02 keithp Exp $
+XCOMM $XFree86: xc/programs/Xserver/render/Imakefile,v 1.9 2002/09/26 02:56:52 keithp Exp $
 #include <Server.tmpl>
 
-       SRCS =   glyph.c \
+       SRCS =   filter.c \
+                glyph.c \
                 miglyph.c \
 		miindex.c \
                 mipict.c \
                 mirect.c \
+                mitrap.c \
+                mitri.c \
                 picture.c \
                 render.c
 
-       OBJS =   glyph.o \
+       OBJS =   filter.o \
+                glyph.o \
                 miglyph.o \
-		miindex.o \
+                miindex.o \
                 mipict.o \
                 mirect.o \
+                mitrap.o \
+                mitri.o \
                 picture.o \
                 render.o
 

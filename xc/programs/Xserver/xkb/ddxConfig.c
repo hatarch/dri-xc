@@ -24,7 +24,7 @@ OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION  WITH
 THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ********************************************************/
-/* $XFree86: xc/programs/Xserver/xkb/ddxConfig.c,v 3.5 2001/08/23 14:33:25 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/xkb/ddxConfig.c,v 3.7 2002/05/31 18:46:06 dawes Exp $ */
 
 #include <stdio.h>
 #define	NEED_EVENTS 1
@@ -142,7 +142,7 @@ XkbConfigRtrnPtr	rtrn;
         sprintf(buf,"X%s-config%s%s",display,(dName[0]?".":""),dName);
     }
 #endif
-#ifdef __EMX__
+#ifdef __UNIXOS2__
     strcpy(buf,(char*)__XOS2RedirRoot(buf));
 #endif
 #ifdef DEBUG
@@ -193,25 +193,30 @@ XkbConfigRtrnPtr	rtrn;
 	XkbSetRulesUsed(defs);
 
 	if (rtrn->keycodes!=NULL) {
-	    names->keycodes= rtrn->keycodes;
+	    if (names->keycodes) _XkbFree(names->keycodes);
+	    names->keycodes= _XkbDupString(rtrn->keycodes);
 	    rtrn->keycodes= NULL;
 	}
 	if (rtrn->geometry!=NULL) {
-	    names->geometry= rtrn->geometry;
+	    if (names->geometry) _XkbFree(names->geometry);
+	    names->geometry= _XkbDupString(rtrn->geometry);
 	    rtrn->geometry= NULL;
 	}
 	if (rtrn->symbols!=NULL) {
 	    if (rtrn->phys_symbols==NULL)
 		rtrn->phys_symbols= _XkbDupString(names->symbols);
+	    if (names->symbols) _XkbFree(names->symbols);
 	    names->symbols= rtrn->symbols;
 	    rtrn->symbols= NULL;
 	}
 	if (rtrn->types!=NULL) {
-	    names->types= rtrn->types;
+	    if (names->types) _XkbFree(names->types);
+	    names->types= _XkbDupString(rtrn->types);
 	    rtrn->types= NULL;
 	}
 	if (rtrn->compat!=NULL) {
-	    names->compat= rtrn->compat;
+	    if (names->compat) _XkbFree(names->compat);
+	    names->compat= _XkbDupString(rtrn->compat);
 	    rtrn->compat= NULL;
 	}
     }

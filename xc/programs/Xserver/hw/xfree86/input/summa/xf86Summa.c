@@ -24,7 +24,7 @@
  * PERFORMANCE OF THIS SOFTWARE.
  */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/input/summa/xf86Summa.c,v 1.11 2001/12/26 21:49:42 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/input/summa/xf86Summa.c,v 1.12 2002/10/21 13:33:03 alanh Exp $ */
 
 static const char identification[] = "$Identification: 18 $";
 
@@ -1485,6 +1485,11 @@ xf86SumInit(InputDriverPtr	drv,
     debug_level = xf86SetIntOption(local->options, "DebugLevel", 0);
     if (debug_level > 0) {
 	xf86Msg(X_CONFIG, "Summa: debug level set to %d\n", debug_level);
+    }
+
+    priv->sumInc = xf86SetIntOption(local->options, "Increment", -1);
+    if (priv->sumInc >= 0) {
+	xf86Msg(X_CONFIG, "%s: increment set to %d\n", local->name, priv->sumInc);
     }
 
     s = xf86FindOptionValue(local->options, "Resolution");

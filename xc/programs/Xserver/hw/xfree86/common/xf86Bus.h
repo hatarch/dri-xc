@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Bus.h,v 1.18 2001/02/12 01:25:23 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Bus.h,v 1.20 2002/04/04 14:05:39 eich Exp $ */
 /*
  * Copyright (c) 1997 by The XFree86 Project, Inc.
  */
@@ -44,6 +44,7 @@ typedef struct {
     DevUnion *                  entityPrivates;
     int                         numInstances;
     GDevPtr *                   devices;   
+    IOADDRESS                   domainIO;
 } EntityRec, *EntityPtr;
 
 /* asynchronous event handling */
@@ -94,7 +95,7 @@ typedef struct x_BusAccRec {
 	    int bus;
 	    int primary_bus;
 	    PCITAG acc;
-	    pciBridgeSave save;
+	    pciBridgesSave save;
 	    void (*func)(PCITAG,int,CARD32,CARD32);
 	} pci;
     } busdep;

@@ -26,7 +26,7 @@
  *           David Thomas <davtom@dream.org.uk>. 
  *           Xavier Ducoin <x.ducoin@lectra.com>
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis300_accel.h,v 1.5 2002/01/11 15:37:33 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis300_accel.h,v 1.6 2002/04/04 14:05:47 eich Exp $ */
 
 
 /* Definitions for the SIS engine communication. */
@@ -83,7 +83,7 @@
 
 /* TW: BR(16)+2 = 0x8242 */
 
-static int     CmdQueLen;
+static	int     CmdQueLen;
 
 #define SiSIdle \
   { \

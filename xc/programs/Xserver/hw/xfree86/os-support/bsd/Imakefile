@@ -4,7 +4,7 @@ XCOMM $XConsortium: Imakefile /main/12 1996/10/27 11:06:35 kaleb $
 
 
 
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bsd/Imakefile,v 3.50 2001/12/31 18:18:49 herrb Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bsd/Imakefile,v 3.53 2002/10/11 01:40:34 dawes Exp $
 
 #include <Server.tmpl>
 
@@ -25,11 +25,14 @@ SHARED_CFLAGS = PositionIndependentCFlags
 
 #if defined(OpenBSDArchitecture) || defined(NetBSDArchitecture) \
     && ((OSMajorVersion == 1 && OSMinorVersion >= 1) || OSMajorVersion >= 2)
-# if defined(ArcArchitecture)
+# if defined(AlphaArchitecture)
+ IOPERMDEFINES = -DUSE_ALPHA_PIO
+# elif defined(ArcArchitecture)
  IOPERMDEFINES = -DUSE_ARC_MMAP
 # elif defined(Arm32Architecture)
  IOPERMDEFINES = -DUSE_ARM32_MMAP
-# elif defined(PpcArchitecture)
+# elif defined(PpcArchitecture) || \
+	defined(Sparc64Architecture)
   IOPERM_SRC = ioperm_noop.c
   IOPERM_OBJ = ioperm_noop.o
 # else
@@ -53,6 +56,9 @@ DRI_OBJ = sigio.o
 
 MOUSESRC = bsd_mouse.c
 MOUSEOBJ = bsd_mouse.o
+
+KBDSRC = bsd_kbd.c bsd_KbdMap.c at_scancode.c
+KBDOBJ = bsd_kbd.o bsd_KbdMap.o at_scancode.o
 
 #if HasMTRRSupport
 MTRRDEFINES = -DHAS_MTRR_SUPPORT
@@ -118,15 +124,34 @@ AGP_SRC=agp_noop.c
 AGP_OBJ=agp_noop.o
 #endif
 
-SRCS = bsd_init.c bsd_video.c bsd_io.c bsd_VTsw.c \
+#if defined(i386Architecture)
+VIDEO_SRC = i386_video.c
+VIDEO_OBJ = i386_video.o
+#elif defined(AlphaArchitecture)
+VIDEO_SRC = alpha_video.c
+VIDEO_OBJ = alpha_video.o
+#elif defined(PpcArchitecture)
+VIDEO_SRC = ppc_video.c
+VIDEO_OBJ = ppc_video.o
+#elif defined(Arm32Architecture)
+VIDEO_SRC = arm_video.c
+VIDEO_OBJ = arm_video.o
+#elif defined(Sparc64Architecture)
+VIDEO_SRC = sparc64_video.c
+VIDEO_OBJ = sparc64_video.o
+#else
+#error Unknown architecture !
+#endif
+
+SRCS = bsd_init.c $(VIDEO_SRC) bsd_io.c bsd_VTsw.c \
        libc_wrapper.c $(IOPERM_SRC) std_kbdEv.c posix_tty.c $(MOUSESRC) \
        $(RES_SRC) stdPci.c vidmem.c $(JOYSTICK_SRC) sigio.c $(APMSRC) \
-       $(AXP_SRC) $(KMODSRC) $(AGP_SRC)
+       $(AXP_SRC) $(KMODSRC) $(AGP_SRC) $(KBDSRC)
 
-OBJS = bsd_init.o bsd_video.o bsd_io.o bsd_VTsw.o \
+OBJS = bsd_init.o $(VIDEO_OBJ) bsd_io.o bsd_VTsw.o \
        libc_wrapper.o $(IOPERM_OBJ) std_kbdEv.o posix_tty.o $(MOUSEOBJ) \
        $(RES_OBJ) stdPci.o vidmem.o $(JOYSTICK_OBJ) sigio.o $(APMOBJ) \
-       $(AXP_OBJ) $(KMODOBJ) $(AGP_OBJ)
+       $(AXP_OBJ) $(KMODOBJ) $(AGP_OBJ) $(KBDOBJ)
 
 INCLUDES = -I$(XF86COMSRC) -I$(XF86OSSRC) -I. -I$(SERVERSRC)/include \
            -I$(XINCLUDESRC) -I$(EXTINCSRC) -I$(SERVERSRC)/mi $(APINCLUDES) \
@@ -136,9 +161,7 @@ CONSDEFINES = XFree86ConsoleDefines
 RESDEFINES = -DUSESTDRES
 
 #if HasNetBSDApertureDriver
-APDIR = NetBSDApertureDir
 APDEFINES = -DHAS_APERTURE_DRV
-APINCLUDES = -I$(APDIR)/include
 #endif
 
 DEFINES = $(CONSDEFINES) $(APDEFINES) $(IOPERMDEFINES) $(RESDEFINES) \
@@ -176,6 +199,7 @@ LinkSourceFile(pm_noop.c,../shared)
 #endif
 LinkSourceFile(ioperm_noop.c,../shared)
 LinkSourceFile(std_kbdEv.c,../shared)
+LinkSourceFile(at_scancode.c,../shared)
 LinkSourceFile(posix_tty.c,../shared)
 LinkSourceFile(libc_wrapper.c,../shared)
 LinkSourceFile(stdResource.c,../shared)

@@ -144,16 +144,11 @@ FUNC_NAME(RADEONWaitForIdle)(ScrnInfoPtr pScrn)
 
     int  ret;
 
-    if (!info->CPStarted) {
-	RADEONWaitForIdleMMIO(pScrn);
-	return;
-    }
-    
     FLUSH_RING();
 
     for (;;) {
 	do {
-	    ret = drmCommandNone(info->drmFD, DRM_RADEON_CP_IDLE);
+	    ret = drmRadeonWaitForIdleCP(info->drmFD);
 	    if (ret && ret != -EBUSY) {
 		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 			   "%s: CP idle %d\n", __FUNCTION__, ret);
@@ -583,21 +578,15 @@ FUNC_NAME(RADEONSetupForMono8x8PatternFill)(ScrnInfoPtr pScrn,
 					    unsigned int planemask)
 {
     RADEONInfoPtr  info = RADEONPTR(pScrn);
-    unsigned char pattern[8];
     ACCEL_PREAMBLE();
-
-    /* Take care of endianness */
-    pattern[0] = patternx & 0xff;               pattern[1] = (patternx & 0xff00) >> 8;
-    pattern[2] = (patternx & 0xff0000) >> 16;   pattern[3] = (patternx & 0xff000000) >> 24;
-    pattern[4] = patterny & 0xff;               pattern[5] = (patterny & 0xff00) >> 8;
-    pattern[6] = (patterny & 0xff0000) >> 16;   pattern[7] = (patterny & 0xff000000) >> 24;
 
     /* Save for later clipping */
     info->dp_gui_master_cntl_clip = (info->dp_gui_master_cntl
 				     | (bg == -1
 					? RADEON_GMC_BRUSH_8X8_MONO_FG_LA
 					: RADEON_GMC_BRUSH_8X8_MONO_FG_BG)
-				     | RADEON_ROP[rop].pattern);
+				     | RADEON_ROP[rop].pattern
+				     | RADEON_GMC_BYTE_MSB_TO_LSB);
 
     BEGIN_ACCEL((bg == -1) ? 5 : 6);
 
@@ -606,8 +595,8 @@ FUNC_NAME(RADEONSetupForMono8x8PatternFill)(ScrnInfoPtr pScrn,
     OUT_ACCEL_REG(RADEON_DP_BRUSH_FRGD_CLR,  fg);
     if (bg != -1)
 	OUT_ACCEL_REG(RADEON_DP_BRUSH_BKGD_CLR, bg);
-    OUT_ACCEL_REG(RADEON_BRUSH_DATA0,        *(CARD32 *)&pattern[0]);
-    OUT_ACCEL_REG(RADEON_BRUSH_DATA1,        *(CARD32 *)&pattern[4]);
+    OUT_ACCEL_REG(RADEON_BRUSH_DATA0,        patternx);
+    OUT_ACCEL_REG(RADEON_BRUSH_DATA1,        patterny);
 
     FINISH_ACCEL();
 }
@@ -789,7 +778,7 @@ FUNC_NAME(RADEONSetupForScanlineCPUToScreenColorExpandFill)(ScrnInfoPtr pScrn,
 #else
     BEGIN_ACCEL(2);
 
-    OUT_ACCEL_REG(RADEON_RBBM_GUICNTL,       RADEON_HOST_DATA_SWAP_32BIT);
+    OUT_ACCEL_REG(RADEON_RBBM_GUICNTL,       RADEON_HOST_DATA_SWAP_NONE);
 #endif
     OUT_ACCEL_REG(RADEON_DP_WRITE_MASK,      planemask);
 
