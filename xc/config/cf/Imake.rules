@@ -1608,6 +1608,7 @@ InstallNamedTargetNoClobber(install,srcname,$(INSTBINFLAGS),dest,dstname)
 step:: 								@@\
 	@MakeFlagsToShellFlags(i,set +e); \				@@\
 	echo "	cd" dir; cd dir && \					@@\
+	RemoveFile(list);						@@\
 	for i in list; do (set -x; $(LN) sub/$$i .); done
 #endif
 
