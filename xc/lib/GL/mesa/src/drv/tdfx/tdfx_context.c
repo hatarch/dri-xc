@@ -80,9 +80,11 @@ static void tdfxDDInitExtensions( GLcontext *ctx )
    }
 
    if ( TDFX_IS_NAPALM( fxMesa ) ) {
+#if 0
       _mesa_enable_extension( ctx, "GL_ARB_texture_compression" );
-      _mesa_enable_extension( ctx, "GL_EXT_texture_env_combine" );
       _mesa_enable_extension( ctx, "GL_3DFX_texture_compression_FXT1" );
+#endif
+      _mesa_enable_extension( ctx, "GL_EXT_texture_env_combine" );
    }
 
    if (fxMesa->haveHwStencil) {
