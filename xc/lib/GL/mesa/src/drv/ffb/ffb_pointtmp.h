@@ -18,7 +18,7 @@ static void TAG(ffb_points)(GLcontext *ctx, GLuint first, GLuint last)
 #endif
 	int i;
 
-	for (i = first; i <= last; i++) {
+	for (i = first; i < last; i++) {
 		if (VB->ClipMask[i] == 0) {
 			ffb_vertex *tmp = &ffbVB[i];
 #if !(IND & FFB_POINT_BIG_BIT)
