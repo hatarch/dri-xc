@@ -481,7 +481,7 @@ tdfxDestroyContext( __DRIcontextPrivate *driContextPriv )
    }
 
    if ( fxMesa ) {
-      if (fxMesa->glCtx->Shared->RefCount == 1) {
+      if (fxMesa->glCtx->Shared->RefCount == 1 && fxMesa->driDrawable) {
          /* This share group is about to go away, free our private
           * texture object data.
           */

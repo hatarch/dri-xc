@@ -315,7 +315,7 @@ tdfxTMInit(tdfxContextPtr fxMesa)
 void
 tdfxTMClose(tdfxContextPtr fxMesa)
 {
-    if (fxMesa->glCtx->Shared->RefCount == 1) {
+    if (fxMesa->glCtx->Shared->RefCount == 1 && fxMesa->driDrawable) {
         /* refcount will soon go to zero, free our 3dfx stuff */
         struct tdfxSharedState *shared = (struct tdfxSharedState *) fxMesa->glCtx->Shared->DriverData;
 
