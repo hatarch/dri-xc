@@ -183,6 +183,12 @@ fxVertex;
   gWin[(x)].v.a=UBYTE_COLOR_TO_FLOAT_255_COLOR(col[3]);	\
 }
 
+#if FX_USE_PARGB
+#define GOURAUD2(v, c) {			                \
+  GLubyte *col = c;     			                \
+  PACK_4F_ARGB(GET_PARGB(v), col[3], col[0], col[1], col[2]);   \
+}
+#else
 #define GOURAUD2(v, c) {			\
   GLubyte *col = c;  				\
   v->r=UBYTE_COLOR_TO_FLOAT_255_COLOR(col[0]);	\
@@ -190,6 +196,7 @@ fxVertex;
   v->b=UBYTE_COLOR_TO_FLOAT_255_COLOR(col[2]);	\
   v->a=UBYTE_COLOR_TO_FLOAT_255_COLOR(col[3]);	\
 }
+#endif /* FX_USE_PARGB */
 
 
 /* Mergable items first

@@ -305,10 +305,8 @@ static void TAG(fx_line) (GLcontext * ctx, GLuint e1, GLuint e2, GLuint pv)
     GLfloat w = ctx->Line.Width * .5;
 
     if (IND & FX_FLAT) {
-        v1->r = v2->r = UBYTE_COLOR_TO_FLOAT_255_COLOR(color[pv][0]);
-        v1->g = v2->g = UBYTE_COLOR_TO_FLOAT_255_COLOR(color[pv][1]);
-        v1->b = v2->b = UBYTE_COLOR_TO_FLOAT_255_COLOR(color[pv][2]);
-        v1->a = v2->a = UBYTE_COLOR_TO_FLOAT_255_COLOR(color[pv][3]);
+        GOURAUD2(v1, color[pv]);
+        GOURAUD2(v2, color[pv]);
     }
     else if (IND & FX_TWOSIDE) {
         /* XXX use signed area of the polygon to determine front/back color choice */
@@ -353,10 +351,7 @@ static void TAG(fx_line) (GLcontext * ctx, GLuint e1, GLuint e2, GLuint pv)
     do {							\
 	GrVertex verts[4], *tmp;				\
 	tmp = (GrVertex *) gWin[i].f;				\
-	tmp->r = UBYTE_COLOR_TO_FLOAT_255_COLOR(color[0]);	\
-	tmp->g = UBYTE_COLOR_TO_FLOAT_255_COLOR(color[1]);	\
-	tmp->b = UBYTE_COLOR_TO_FLOAT_255_COLOR(color[2]);	\
-	tmp->a = UBYTE_COLOR_TO_FLOAT_255_COLOR(color[3]);	\
+        GOURAUD2(tmp, color);                                   \
 	verts[0] = *tmp;					\
 	verts[1] = *tmp;					\
 	verts[2] = *tmp;					\

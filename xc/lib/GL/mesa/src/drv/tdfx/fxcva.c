@@ -136,17 +136,14 @@ static mergefunc merge_and_render_tab[2][MAX_MERGABLE][PRIM_CULLED + 1];
 
 #undef DO_SETUP_RGBA
 #if FX_USE_PARGB
-#define DO_SETUP_RGBA				\
-{									\
-  GLubyte *col = color[i];			\
-  GET_PARGB(v)=	((col[3] << 24) |	\
-  			    (col[0] << 16)  |	\
-  			    (col[1] << 8)   |   \
-  			    (col[2]));			\
+#define DO_SETUP_RGBA				                \
+{						                \
+  GLubyte *col = color[i];			                \
+  PACK_4F_ARGB(GET_PARGB(v), col[3], col[0], col[1], col[2]);   \
 }
 #else
-#define DO_SETUP_RGBA				\
-{							\
+#define DO_SETUP_RGBA				                \
+{						                \
   GLubyte *col = color[i];					\
   v[GR_VERTEX_R_OFFSET]=UBYTE_COLOR_TO_FLOAT_255_COLOR(col[0]);	\
   v[GR_VERTEX_G_OFFSET]=UBYTE_COLOR_TO_FLOAT_255_COLOR(col[1]);	\

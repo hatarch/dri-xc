@@ -433,10 +433,7 @@ fx_clip_line(GLcontext * ctx,
 
 #if FX_USE_PARGB
 #define DO_SETUP_RGBA				\
-  GET_PARGB(v) = (((int)data[4+3]) << 24) | 	\
-  		 (((int)data[4+0]) << 16) | 	\
-  		 (((int)data[4+1]) << 8)  |	\
-  		 (((int)data[4+2]) << 0);
+  PACK_4F_ARGB(GET_PARGB(v), data[4+3], data[4+0], data[4+1], data[4+2]);
 #else
 #define DO_SETUP_RGBA				\
   v->r = data[4+0];				\

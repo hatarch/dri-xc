@@ -129,16 +129,17 @@
 #define INCR_TMU1 STRIDE_F(tmu1_data, tmu1_stride)
 
 #if FX_USE_PARGB
-#define DO_SETUP_RGBA	\
- { GET_PARGB(v) = color[ACOMP] << 24 | color[RCOMP] << 16 | color[GCOMP] << 8 | color[BCOMP];}
-
+#define DO_SETUP_RGBA	                                                \
+{                                                                       \
+  PACK_4F_ARGB(GET_PARGB(v), color[3], color[0], color[1], color[2]);   \
+}
 #else
-#define DO_SETUP_RGBA					\
-{							\
-  UBYTE_COLOR_TO_FLOAT_255_COLOR2(v[RCOORD], color[0]);	\
-  UBYTE_COLOR_TO_FLOAT_255_COLOR2(v[GCOORD], color[1]);	\
-  UBYTE_COLOR_TO_FLOAT_255_COLOR2(v[BCOORD], color[2]);	\
-  UBYTE_COLOR_TO_FLOAT_255_COLOR2(v[ACOORD], color[3]);	\
+#define DO_SETUP_RGBA					                \
+{							                \
+  UBYTE_COLOR_TO_FLOAT_255_COLOR2(v[RCOORD], color[0]);	                \
+  UBYTE_COLOR_TO_FLOAT_255_COLOR2(v[GCOORD], color[1]);	                \
+  UBYTE_COLOR_TO_FLOAT_255_COLOR2(v[BCOORD], color[2]);	                \
+  UBYTE_COLOR_TO_FLOAT_255_COLOR2(v[ACOORD], color[3]);	                \
 }
 #endif
 
