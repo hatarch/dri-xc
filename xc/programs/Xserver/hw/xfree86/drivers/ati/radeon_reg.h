@@ -165,6 +165,7 @@
 #define RADEON_ATTRDR                       0x03c1 /* VGA */
 #define RADEON_ATTRDW                       0x03c0 /* VGA */
 #define RADEON_ATTRX                        0x03c0 /* VGA */
+#define RADEON_AUX_SC_CNTL                  0x1660
 #       define RADEON_AUX1_SC_EN            (1 << 0)
 #       define RADEON_AUX1_SC_MODE_OR       (0 << 1)
 #       define RADEON_AUX1_SC_MODE_NAND     (1 << 1)
@@ -174,7 +175,6 @@
 #       define RADEON_AUX3_SC_EN            (1 << 4)
 #       define RADEON_AUX3_SC_MODE_OR       (0 << 5)
 #       define RADEON_AUX3_SC_MODE_NAND     (1 << 5)
-#define RADEON_AUX_SC_CNTL                  0x1660
 #define RADEON_AUX1_SC_BOTTOM               0x1670
 #define RADEON_AUX1_SC_LEFT                 0x1664
 #define RADEON_AUX1_SC_RIGHT                0x1668
@@ -437,6 +437,8 @@
 #       define RADEON_GMC_BRUSH_1X8_MONO_FG_LA  (5    <<  4)
 #       define RADEON_GMC_BRUSH_32x1_MONO_FG_BG (6    <<  4)
 #       define RADEON_GMC_BRUSH_32x1_MONO_FG_LA (7    <<  4)
+#       define RADEON_GMC_BRUSH_32x32_MONO_FG_BG (8    <<  4)
+#       define RADEON_GMC_BRUSH_32x32_MONO_FG_LA (9    <<  4)
 #       define RADEON_GMC_BRUSH_8x8_COLOR       (10   <<  4)
 #       define RADEON_GMC_BRUSH_1X8_COLOR       (12   <<  4)
 #       define RADEON_GMC_BRUSH_SOLID_COLOR     (13   <<  4)
@@ -597,15 +599,6 @@
 #define RADEON_GEN_INT_STATUS               0x0044
 #       define RADEON_VSYNC_INT_AK          (1 <<  2)
 #       define RADEON_VSYNC_INT             (1 <<  2)
-#define RADEON_RBBM_SOFT_RESET              0x00f0
-#       define RADEON_SOFT_RESET_CP           (1 <<  0)
-#       define RADEON_SOFT_RESET_HI           (1 <<  1)
-#       define RADEON_SOFT_RESET_SE           (1 <<  2)
-#       define RADEON_SOFT_RESET_RE           (1 <<  3)
-#       define RADEON_SOFT_RESET_PP           (1 <<  4)
-#       define RADEON_SOFT_RESET_E2           (1 <<  5)
-#       define RADEON_SOFT_RESET_RB           (1 <<  6)
-#       define RADEON_SOFT_RESET_HDP          (1 <<  7)
 #define RADEON_GENENB                       0x03c3 /* VGA */
 #define RADEON_GENFC_RD                     0x03ca /* VGA */
 #define RADEON_GENFC_WT                     0x03da /* VGA, 0x03ba */
@@ -853,6 +846,14 @@
 #       define RADEON_PPLL_ATOMIC_UPDATE_W  (1 << 15) /* same as _R */
 #define RADEON_PWR_MNGMT_CNTL_STATUS        0x0f60 /* PCI */
 #define RADEON_RBBM_SOFT_RESET              0x00f0
+#       define RADEON_SOFT_RESET_CP           (1 <<  0)
+#       define RADEON_SOFT_RESET_HI           (1 <<  1)
+#       define RADEON_SOFT_RESET_SE           (1 <<  2)
+#       define RADEON_SOFT_RESET_RE           (1 <<  3)
+#       define RADEON_SOFT_RESET_PP           (1 <<  4)
+#       define RADEON_SOFT_RESET_E2           (1 <<  5)
+#       define RADEON_SOFT_RESET_RB           (1 <<  6)
+#       define RADEON_SOFT_RESET_HDP          (1 <<  7)
 #define RADEON_RBBM_STATUS                  0x0e40
 #       define RADEON_RBBM_FIFOCNT_MASK     0x007f
 #       define RADEON_RBBM_ACTIVE           (1 << 31)
@@ -931,7 +932,7 @@
 #define RADEON_XDLL_CNTL                    0x000c /* PLL */
 #define RADEON_XPLL_CNTL                    0x000b /* PLL */
 
-				/* Registers for CCE and Microcode Engine */
+				/* Registers for CP and Microcode Engine */
 #define RADEON_CP_ME_RAM_ADDR               0x07d4
 #define RADEON_CP_ME_RAM_RADDR              0x07d8
 #define RADEON_CP_ME_RAM_DATAH              0x07dc
@@ -942,18 +943,28 @@
 #define RADEON_CP_RB_RPTR_ADDR              0x070c
 #define RADEON_CP_RB_RPTR                   0x0710
 #define RADEON_CP_RB_WPTR                   0x0714
-#       define RADEON_PM4_BUFFER_DL_DONE    (1 << 31)
 
 #define RADEON_CP_IB_BASE                   0x0738
 #define RADEON_CP_IB_BUFSZ                  0x073c
 
 #define RADEON_CP_CSQ_CNTL                  0x0740
-#       define RADEON_CSQ_PRIDIS_INDDIS     (0  << 28)
-#       define RADEON_CSQ_PRIPIO_INDDIS     (1  << 28)
-#       define RADEON_CSQ_PRIBM_INDDIS      (2  << 28)
-#       define RADEON_CSQ_PRIPIO_INDBM      (3  << 28)
-#       define RADEON_CSQ_PRIBM_INDBM       (4  << 28)
-#       define RADEON_CSQ_PRIPIO_INDPIO     (15 << 28)
+#       define RADEON_CSQ_CNT_PRIMARY_MASK  (0xff << 0)
+#       define RADEON_CSQ_PRIDIS_INDDIS     (0    << 28)
+#       define RADEON_CSQ_PRIPIO_INDDIS     (1    << 28)
+#       define RADEON_CSQ_PRIBM_INDDIS      (2    << 28)
+#       define RADEON_CSQ_PRIPIO_INDBM      (3    << 28)
+#       define RADEON_CSQ_PRIBM_INDBM       (4    << 28)
+#       define RADEON_CSQ_PRIPIO_INDPIO     (15   << 28)
+#define RADEON_CP_CSQ_STAT                  0x07f8
+#       define RADEON_CSQ_RPTR_PRIMARY_MASK  (0xff <<  0)
+#       define RADEON_CSQ_WPTR_PRIMARY_MASK  (0xff <<  8)
+#       define RADEON_CSQ_RPTR_INDIRECT_MASK (0xff << 16)
+#       define RADEON_CSQ_WPTR_INDIRECT_MASK (0xff << 24)
+#define RADEON_CP_CSQ_ADDR                  0x07f0
+#define RADEON_CP_CSQ_DATA                  0x07f4
+#define RADEON_CP_CSQ_APER_PRIMARY          0x1000
+#define RADEON_CP_CSQ_APER_INDIRECT         0x1300
+
 #define RADEON_CP_RB_WPTR_DELAY             0x0718
 #       define RADEON_PRE_WRITE_TIMER_SHIFT      0
 #       define RADEON_PRE_WRITE_LIMIT_SHIFT     23
@@ -1177,6 +1188,7 @@
 #       define RADEON_ANTI_ALIAS                 (1 << 21)
 #       define RADEON_TEX_CACHE_FLUSH            (1 << 23)
 #       define RADEON_LOD_BIAS_SHIFT             24
+#       define RADEON_LOD_BIAS_MASK             (0xff << 24)
 #define RADEON_MISC_3D_STATE_CNTL_REG       0x1ca0
 #       define RADEON_REF_ALPHA_MASK                  0xff
 #       define RADEON_MISC_SCALE_3D_NOOP              (0  <<  8)
@@ -1402,77 +1414,77 @@
 				/* Constants */
 #define RADEON_AGP_TEX_OFFSET               0x02000000
 
-#define RADEON_VB_AGE_REG                   RADEON_GUI_SCRATCH_REG0
-#define RADEON_SWAP_AGE_REG                 RADEON_GUI_SCRATCH_REG1
+#define RADEON_LAST_FRAME_REG               RADEON_GUI_SCRATCH_REG0
 
-				/* CCE packet types */
-#define RADEON_CCE_PACKET0                         0x00000000
-#define RADEON_CCE_PACKET0_ONE_REG_WR              0x00008000
-#define RADEON_CCE_PACKET1                         0x40000000
-#define RADEON_CCE_PACKET2                         0x80000000
-#define RADEON_CCE_PACKET3_NOP                     0xC0001000
-#define RADEON_CCE_PACKET3_PAINT                   0xC0001100
-#define RADEON_CCE_PACKET3_BITBLT                  0xC0001200
-#define RADEON_CCE_PACKET3_SMALLTEXT               0xC0001300
-#define RADEON_CCE_PACKET3_HOSTDATA_BLT            0xC0001400
-#define RADEON_CCE_PACKET3_POLYLINE                0xC0001500
-#define RADEON_CCE_PACKET3_SCALING                 0xC0001600
-#define RADEON_CCE_PACKET3_TRANS_SCALING           0xC0001700
-#define RADEON_CCE_PACKET3_POLYSCANLINES           0xC0001800
-#define RADEON_CCE_PACKET3_NEXT_CHAR               0xC0001900
-#define RADEON_CCE_PACKET3_PAINT_MULTI             0xC0001A00
-#define RADEON_CCE_PACKET3_BITBLT_MULTI            0xC0001B00
-#define RADEON_CCE_PACKET3_PLY_NEXTSCAN            0xC0001D00
-#define RADEON_CCE_PACKET3_SET_SCISSORS            0xC0001E00
-#define RADEON_CCE_PACKET3_SET_MODE24BPP           0xC0001F00
-#define RADEON_CCE_PACKET3_CNTL_PAINT              0xC0009100
-#define RADEON_CCE_PACKET3_CNTL_BITBLT             0xC0009200
-#define RADEON_CCE_PACKET3_CNTL_SMALLTEXT          0xC0009300
-#define RADEON_CCE_PACKET3_CNTL_HOSTDATA_BLT       0xC0009400
-#define RADEON_CCE_PACKET3_CNTL_POLYLINE           0xC0009500
-#define RADEON_CCE_PACKET3_CNTL_SCALING            0xC0009600
-#define RADEON_CCE_PACKET3_CNTL_TRANS_SCALING      0xC0009700
-#define RADEON_CCE_PACKET3_CNTL_POLYSCANLINES      0xC0009800
-#define RADEON_CCE_PACKET3_CNTL_NEXT_CHAR          0xC0009900
-#define RADEON_CCE_PACKET3_CNTL_PAINT_MULTI        0xC0009A00
-#define RADEON_CCE_PACKET3_CNTL_BITBLT_MULTI       0xC0009B00
-#define RADEON_CCE_PACKET3_CNTL_TRANS_BITBLT       0xC0009C00
-#define RADEON_CCE_PACKET3_3D_SAVE_CONTEXT         0xC0002000
-#define RADEON_CCE_PACKET3_3D_PLAY_CONTEXT         0xC0002100
-#define RADEON_CCE_PACKET3_3D_RNDR_GEN_INDX_PRIM   0xC0002300
-#define RADEON_CCE_PACKET3_3D_RNDR_GEN_PRIM        0xC0002500
-#define RADEON_CCE_PACKET3_LOAD_PALETTE            0xC0002C00
-#define RADEON_CCE_PACKET3_PURGE                   0xC0002D00
-#define RADEON_CCE_PACKET3_NEXT_VERTEX_BUNDLE      0xC0002E00
-#       define RADEON_CCE_PACKET_MASK              0xC0000000
-#       define RADEON_CCE_PACKET_COUNT_MASK        0x3fff0000
-#       define RADEON_CCE_PACKET_MAX_DWORDS        (1 << 14)
-#       define RADEON_CCE_PACKET0_REG_MASK         0x000007ff
-#       define RADEON_CCE_PACKET1_REG0_MASK        0x000007ff
-#       define RADEON_CCE_PACKET1_REG1_MASK        0x003ff800
+				/* CP packet types */
+#define RADEON_CP_PACKET0                         0x00000000
+#define RADEON_CP_PACKET0_ONE_REG_WR              0x00008000
+#define RADEON_CP_PACKET1                         0x40000000
+#define RADEON_CP_PACKET2                         0x80000000
+#define RADEON_CP_PACKET3                         0xC0000000
+#define RADEON_CP_PACKET3_NOP                     0xC0001000
+#define RADEON_CP_PACKET3_PAINT                   0xC0001100
+#define RADEON_CP_PACKET3_BITBLT                  0xC0001200
+#define RADEON_CP_PACKET3_SMALLTEXT               0xC0001300
+#define RADEON_CP_PACKET3_HOSTDATA_BLT            0xC0001400
+#define RADEON_CP_PACKET3_POLYLINE                0xC0001500
+#define RADEON_CP_PACKET3_SCALING                 0xC0001600
+#define RADEON_CP_PACKET3_TRANS_SCALING           0xC0001700
+#define RADEON_CP_PACKET3_POLYSCANLINES           0xC0001800
+#define RADEON_CP_PACKET3_NEXT_CHAR               0xC0001900
+#define RADEON_CP_PACKET3_PAINT_MULTI             0xC0001A00
+#define RADEON_CP_PACKET3_BITBLT_MULTI            0xC0001B00
+#define RADEON_CP_PACKET3_PLY_NEXTSCAN            0xC0001D00
+#define RADEON_CP_PACKET3_SET_SCISSORS            0xC0001E00
+#define RADEON_CP_PACKET3_SET_MODE24BPP           0xC0001F00
+#define RADEON_CP_PACKET3_CNTL_PAINT              0xC0009100
+#define RADEON_CP_PACKET3_CNTL_BITBLT             0xC0009200
+#define RADEON_CP_PACKET3_CNTL_SMALLTEXT          0xC0009300
+#define RADEON_CP_PACKET3_CNTL_HOSTDATA_BLT       0xC0009400
+#define RADEON_CP_PACKET3_CNTL_POLYLINE           0xC0009500
+#define RADEON_CP_PACKET3_CNTL_SCALING            0xC0009600
+#define RADEON_CP_PACKET3_CNTL_TRANS_SCALING      0xC0009700
+#define RADEON_CP_PACKET3_CNTL_POLYSCANLINES      0xC0009800
+#define RADEON_CP_PACKET3_CNTL_NEXT_CHAR          0xC0009900
+#define RADEON_CP_PACKET3_CNTL_PAINT_MULTI        0xC0009A00
+#define RADEON_CP_PACKET3_CNTL_BITBLT_MULTI       0xC0009B00
+#define RADEON_CP_PACKET3_CNTL_TRANS_BITBLT       0xC0009C00
+#define RADEON_CP_PACKET3_3D_SAVE_CONTEXT         0xC0002000
+#define RADEON_CP_PACKET3_3D_PLAY_CONTEXT         0xC0002100
+#define RADEON_CP_PACKET3_3D_RNDR_GEN_INDX_PRIM   0xC0002300
+#define RADEON_CP_PACKET3_3D_RNDR_GEN_PRIM        0xC0002500
+#define RADEON_CP_PACKET3_LOAD_PALETTE            0xC0002C00
+#define RADEON_CP_PACKET3_PURGE                   0xC0002D00
+#define RADEON_CP_PACKET3_NEXT_VERTEX_BUNDLE      0xC0002E00
+#       define RADEON_CP_PACKET_MASK              0xC0000000
+#       define RADEON_CP_PACKET_COUNT_MASK        0x3fff0000
+#       define RADEON_CP_PACKET_MAX_DWORDS        (1 << 12)
+#       define RADEON_CP_PACKET0_REG_MASK         0x000007ff
+#       define RADEON_CP_PACKET1_REG0_MASK        0x000007ff
+#       define RADEON_CP_PACKET1_REG1_MASK        0x003ff800
 
-#define RADEON_CCE_VC_FRMT_RHW                     0x00000001
-#define RADEON_CCE_VC_FRMT_DIFFUSE_BGR             0x00000002
-#define RADEON_CCE_VC_FRMT_DIFFUSE_A               0x00000004
-#define RADEON_CCE_VC_FRMT_DIFFUSE_ARGB            0x00000008
-#define RADEON_CCE_VC_FRMT_SPEC_BGR                0x00000010
-#define RADEON_CCE_VC_FRMT_SPEC_F                  0x00000020
-#define RADEON_CCE_VC_FRMT_SPEC_FRGB               0x00000040
-#define RADEON_CCE_VC_FRMT_S_T                     0x00000080
-#define RADEON_CCE_VC_FRMT_S2_T2                   0x00000100
-#define RADEON_CCE_VC_FRMT_RHW2                    0x00000200
+#define RADEON_CP_VC_FRMT_RHW                     0x00000001
+#define RADEON_CP_VC_FRMT_DIFFUSE_BGR             0x00000002
+#define RADEON_CP_VC_FRMT_DIFFUSE_A               0x00000004
+#define RADEON_CP_VC_FRMT_DIFFUSE_ARGB            0x00000008
+#define RADEON_CP_VC_FRMT_SPEC_BGR                0x00000010
+#define RADEON_CP_VC_FRMT_SPEC_F                  0x00000020
+#define RADEON_CP_VC_FRMT_SPEC_FRGB               0x00000040
+#define RADEON_CP_VC_FRMT_S_T                     0x00000080
+#define RADEON_CP_VC_FRMT_S2_T2                   0x00000100
+#define RADEON_CP_VC_FRMT_RHW2                    0x00000200
 
-#define RADEON_CCE_VC_CNTL_PRIM_TYPE_NONE          0x00000000
-#define RADEON_CCE_VC_CNTL_PRIM_TYPE_POINT         0x00000001
-#define RADEON_CCE_VC_CNTL_PRIM_TYPE_LINE          0x00000002
-#define RADEON_CCE_VC_CNTL_PRIM_TYPE_POLY_LINE     0x00000003
-#define RADEON_CCE_VC_CNTL_PRIM_TYPE_TRI_LIST      0x00000004
-#define RADEON_CCE_VC_CNTL_PRIM_TYPE_TRI_FAN       0x00000005
-#define RADEON_CCE_VC_CNTL_PRIM_TYPE_TRI_STRIP     0x00000006
-#define RADEON_CCE_VC_CNTL_PRIM_TYPE_TRI_TYPE2     0x00000007
-#define RADEON_CCE_VC_CNTL_PRIM_WALK_IND           0x00000010
-#define RADEON_CCE_VC_CNTL_PRIM_WALK_LIST          0x00000020
-#define RADEON_CCE_VC_CNTL_PRIM_WALK_RING          0x00000030
-#define RADEON_CCE_VC_CNTL_NUM_SHIFT               16
+#define RADEON_CP_VC_CNTL_PRIM_TYPE_NONE          0x00000000
+#define RADEON_CP_VC_CNTL_PRIM_TYPE_POINT         0x00000001
+#define RADEON_CP_VC_CNTL_PRIM_TYPE_LINE          0x00000002
+#define RADEON_CP_VC_CNTL_PRIM_TYPE_POLY_LINE     0x00000003
+#define RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_LIST      0x00000004
+#define RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_FAN       0x00000005
+#define RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_STRIP     0x00000006
+#define RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_TYPE2     0x00000007
+#define RADEON_CP_VC_CNTL_PRIM_WALK_IND           0x00000010
+#define RADEON_CP_VC_CNTL_PRIM_WALK_LIST          0x00000020
+#define RADEON_CP_VC_CNTL_PRIM_WALK_RING          0x00000030
+#define RADEON_CP_VC_CNTL_NUM_SHIFT               16
 
 #endif

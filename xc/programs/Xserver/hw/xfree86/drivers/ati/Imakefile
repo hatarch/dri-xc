@@ -45,8 +45,10 @@ MODOBJS4 = radeon_misc.o
 #if BuildXF86DRI
 
 DRISRCS3 = r128_dri.c
+DRISRCS4 = radeon_dri.c
 
 DRIOBJS3 = r128_dri.o
+DRIOBJS4 = radeon_dri.o
 
 DRIINCLUDES = -I$(SERVERSRC)/GL/dri -I$(LIBSRC)/GL/dri -I$(TOP)/include
 DRIDEFINES  = $(GLX_DEFINES)
@@ -111,7 +113,7 @@ SRCS2 = atiadjust.c aticlock.c aticonfig.c aticonsole.c atidac.c atidga.c \
 SRCS3 = r128_accel.c r128_cursor.c r128_dga.c r128_driver.c r128_video.c \
         $(MODSRCS3) $(DRISRCS3)
 SRCS4 = radeon_accel.c radeon_cursor.c radeon_dga.c radeon_driver.c \
-        radeon_video.c $(MODSRCS4)
+        radeon_video.c $(MODSRCS4) $(DRISRCS4)
 
 OBJS1 = ati.o atiadapter.o atibus.o atichip.o atiident.o atioption.o \
         atiprobe.o atividmem.o $(MODOBJS1) $(CPIOOBJS1) \
@@ -122,7 +124,7 @@ OBJS2 = atiadjust.o aticlock.o aticonfig.o aticonsole.o atidac.o atidga.o \
 OBJS3 = r128_accel.o r128_cursor.o r128_dga.o r128_driver.o r128_video.o \
         $(MODOBJS3) $(DRIOBJS3)
 OBJS4 = radeon_accel.o radeon_cursor.o radeon_dga.o radeon_driver.o \
-        radeon_video.o $(MODOBJS4)
+        radeon_video.o $(MODOBJS4) $(DRIOBJS4)
 
 SRCS = $(SRCS1) $(SRCS2) $(SRCS3) $(SRCS4)
 OBJS = $(OBJS1) $(OBJS2) $(OBJS3) $(OBJS4)
@@ -266,11 +268,15 @@ InstallDriverSDKNonExecFile(radeon.h,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(radeon_accel.c,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(radeon_cursor.c,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(radeon_dga.c,$(DRIVERSDKDIR)/drivers/ati)
+InstallDriverSDKNonExecFile(radeon_dri.c,$(DRIVERSDKDIR)/drivers/ati)
+InstallDriverSDKNonExecFile(radeon_dri.h,$(DRIVERSDKDIR)/drivers/ati)
+InstallDriverSDKNonExecFile(radeon_dripriv.h,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(radeon_driver.c,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(radeon_misc.c,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(radeon_probe.c,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(radeon_probe.h,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(radeon_reg.h,$(DRIVERSDKDIR)/drivers/ati)
+InstallDriverSDKNonExecFile(radeon_sarea.c,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(radeon_version.h,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(radeon_video.c,$(DRIVERSDKDIR)/drivers/ati)
 

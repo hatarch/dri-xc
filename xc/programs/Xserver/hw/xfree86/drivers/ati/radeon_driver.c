@@ -122,8 +122,7 @@ typedef enum {
     OPTION_AGP_MODE,
     OPTION_AGP_SIZE,
     OPTION_RING_SIZE,
-    OPTION_VERT_SIZE,
-    OPTION_VBUF_SIZE,
+    OPTION_BUFFER_SIZE,
     OPTION_USE_CP_2D,
 #endif
 #ifdef ENABLE_FLAT_PANEL
@@ -151,8 +150,7 @@ OptionInfoRec RADEONOptions[] = {
     { OPTION_AGP_MODE,     "AGPMode",          OPTV_INTEGER, {0}, FALSE },
     { OPTION_AGP_SIZE,     "AGPSize",          OPTV_INTEGER, {0}, FALSE },
     { OPTION_RING_SIZE,    "RingSize",         OPTV_INTEGER, {0}, FALSE },
-    { OPTION_VERT_SIZE,    "VBListSize",       OPTV_INTEGER, {0}, FALSE },
-    { OPTION_VBUF_SIZE,    "VBSize",           OPTV_INTEGER, {0}, FALSE },
+    { OPTION_BUFFER_SIZE,  "BufferSize",       OPTV_INTEGER, {0}, FALSE },
     { OPTION_USE_CP_2D,    "UseCPfor2D",       OPTV_BOOLEAN, {0}, FALSE },
 #endif
 #ifdef ENABLE_FLAT_PANEL
@@ -1126,11 +1124,8 @@ static Bool RADEONPreInitDRI(ScrnInfoPtr pScrn)
     info->agpMode       = RADEON_DEFAULT_AGP_MODE;
     info->agpSize       = RADEON_DEFAULT_AGP_SIZE;
     info->ringSize      = RADEON_DEFAULT_RING_SIZE;
-    info->vbSize        = RADEON_DEFAULT_VB_SIZE;
-    info->indSize       = RADEON_DEFAULT_IND_SIZE;
+    info->bufSize       = RADEON_DEFAULT_BUFFER_SIZE;
     info->agpTexSize    = RADEON_DEFAULT_AGP_TEX_SIZE;
-
-    info->vbBufSize     = RADEON_DEFAULT_VB_BUF_SIZE;
 
     info->CPusecTimeout = RADEON_DEFAULT_CP_TIMEOUT;
 
@@ -1175,36 +1170,31 @@ static Bool RADEONPreInitDRI(ScrnInfoPtr pScrn)
 	}
 
 	if (xf86GetOptValInteger(RADEONOptions,
-				 OPTION_VERT_SIZE, &(info->vbSize))) {
-	    if (info->vbSize < 1 || info->vbSize >= info->agpSize) {
+				 OPTION_BUFFER_SIZE, &(info->bufSize))) {
+	    if (info->bufSize < 1 || info->bufSize >= (int)info->agpSize) {
 		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-			   "Illegal vertex buffers list size: %d MB\n",
-			   info->vbSize);
+			   "Illegal vertex/indirect buffers size: %d MB\n",
+			   info->bufSize);
 		return FALSE;
+	    }
+	    if (info->bufSize > 2) {
+		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+			   "Illegal vertex/indirect buffers size: %d MB\n",
+			   info->bufSize);
+		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+			   "Clamping vertex/indirect buffers size to 2 MB\n");
+		info->bufSize = 2;
 	    }
 	}
 
-	if (xf86GetOptValInteger(RADEONOptions,
-				 OPTION_VBUF_SIZE, &(info->vbBufSize))) {
-	    int numBufs = info->vbSize*1024*1024/info->vbBufSize;
-	    if (numBufs < 2 || numBufs > 512) { /* FIXME: 512 is arbitrary */
-		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-			   "Illegal individual vertex buffer size: %d bytes\n",
-			   info->vbBufSize);
-		return FALSE;
-	    }
-	}
-
-	if (info->ringSize + info->vbSize + info->indSize + info->agpTexSize >
+	if (info->ringSize + info->bufSize + info->agpTexSize >
 	    info->agpSize) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 		       "Buffers are too big for requested AGP space\n");
 	    return FALSE;
 	}
 
-	info->agpTexSize = info->agpSize - (info->ringSize +
-					    info->vbSize +
-					    info->indSize);
+	info->agpTexSize = info->agpSize - (info->ringSize + info->bufSize);
     }
 
     if (xf86GetOptValInteger(RADEONOptions, OPTION_USEC_TIMEOUT,
@@ -1635,13 +1625,9 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 		   "Using %d MB for the ring buffer\n", info->ringSize);
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		   "Using %d MB for vertex buffers\n", info->vbSize);
-	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		   "Using %d MB for indirect buffers\n", info->indSize);
+		   "Using %d MB for vertex/indirect buffers\n", info->bufSize);
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 		   "Using %d MB for AGP textures\n", info->agpTexSize);
-	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		   "Using %d byte vertex buffers\n", info->vbBufSize);
 
 				/* Allocate the shared back buffer */
 	if ((fbarea = xf86AllocateOffscreenArea(pScreen,
@@ -2813,13 +2799,13 @@ Bool RADEONEnterVT(int scrnIndex, int flags)
     RADEONTRACE(("RADEONEnterVT\n"));
 #ifdef XF86DRI
     if (RADEONPTR(pScrn)->directRenderingEnabled) {
-	RADEONCPStart(pScrn);
+	RADEONCP_START(pScrn, info);
 	DRIUnlock(pScrn->pScreen);
     }
 #endif
     if (!RADEONModeInit(pScrn, pScrn->currentMode)) return FALSE;
     if (info->accelOn)
-	RADEONEngineInit(pScrn);
+	RADEONEngineRestore(pScrn);
 
     info->PaletteSavedOnVT = FALSE;
     RADEONAdjustFrame(scrnIndex, pScrn->frameX0, pScrn->frameY0, 0);
@@ -2839,7 +2825,7 @@ void RADEONLeaveVT(int scrnIndex, int flags)
 #ifdef XF86DRI
     if (RADEONPTR(pScrn)->directRenderingEnabled) {
 	DRILock(pScrn->pScreen, 0);
-	RADEONCPStop(pScrn);
+	RADEONCP_STOP(pScrn, info);
     }
 #endif
     RADEONSavePalette(pScrn, save);
@@ -2855,7 +2841,8 @@ RADEONEnterVTFBDev(int scrnIndex, int flags)
     RADEONSavePtr restore = &info->SavedReg;
     fbdevHWEnterVT(scrnIndex,flags);
     RADEONRestorePalette(pScrn,restore);
-    RADEONEngineInit(pScrn);
+    if (info->accelOn)
+	RADEONEngineRestore(pScrn);
     return TRUE;
 }
 

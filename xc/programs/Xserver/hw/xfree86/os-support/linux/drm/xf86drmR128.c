@@ -22,9 +22,9 @@
  * OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
  * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
  * DEALINGS IN THE SOFTWARE.
- * 
+ *
  * Author: Kevin E. Martin <martin@valinux.com>
- * 
+ *
  */
 /* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/linux/drm/xf86drmR128.c,v 1.3 2000/08/24 22:20:18 tsi Exp $ */
 
@@ -77,124 +77,249 @@ extern int xf86RemoveSIGIOHandler(int fd);
 #include "xf86drmR128.h"
 #include "drm.h"
 
-int drmR128InitCCE(int fd, drmR128Init *info)
+#define R128_BUFFER_RETRY	32
+#define R128_IDLE_RETRY		16
+
+
+int drmR128InitCCE( int fd, drmR128Init *info )
 {
-    drm_r128_init_t init;
+   drm_r128_init_t init;
 
-    memset(&init, 0, sizeof(drm_r128_init_t));
+   memset( &init, 0, sizeof(drm_r128_init_t) );
 
-    init.func                = R128_INIT_CCE;
-    init.sarea_priv_offset   = info->sarea_priv_offset;
-    init.is_pci              = info->is_pci;
-    init.cce_mode            = info->cce_mode;
-    init.cce_fifo_size       = info->cce_fifo_size;
-    init.cce_secure          = info->cce_secure;
-    init.ring_size           = info->ring_size;
-    init.usec_timeout        = info->usec_timeout;
+   init.func			= R128_INIT_CCE;
+   init.sarea_priv_offset	= info->sarea_priv_offset;
+   init.is_pci			= info->is_pci;
+   init.cce_mode		= info->cce_mode;
+   init.cce_secure		= info->cce_secure;
+   init.ring_size		= info->ring_size;
+   init.usec_timeout		= info->usec_timeout;
 
-    init.fb_offset           = info->fb_offset;
-    init.agp_ring_offset     = info->agp_ring_offset;
-    init.agp_read_ptr_offset = info->agp_read_ptr_offset;
-    init.agp_vertbufs_offset = info->agp_vertbufs_offset;
-    init.agp_indbufs_offset  = info->agp_indbufs_offset;
-    init.agp_textures_offset = info->agp_textures_offset;
-    init.mmio_offset         = info->mmio_offset;
+   init.fb_bpp			= info->fb_bpp;
+   init.depth_bpp		= info->depth_bpp;
 
-    if (ioctl(fd, DRM_IOCTL_R128_INIT, &init)) return -errno;
+   init.front_offset		= info->front_offset;
+   init.front_pitch		= info->front_pitch;
+   init.front_x			= info->front_x;
+   init.front_y			= info->front_y;
 
-    return 0;
+   init.back_offset		= info->back_offset;
+   init.back_pitch		= info->back_pitch;
+   init.back_x			= info->back_x;
+   init.back_y			= info->back_y;
+
+   init.depth_offset		= info->depth_offset;
+   init.depth_pitch		= info->depth_pitch;
+   init.depth_x			= info->depth_x;
+   init.depth_y			= info->depth_y;
+
+   init.fb_offset		= info->fb_offset;
+   init.mmio_offset		= info->mmio_offset;
+   init.ring_offset		= info->ring_offset;
+   init.ring_rptr_offset	= info->ring_rptr_offset;
+   init.buffers_offset		= info->buffers_offset;
+   init.agp_textures_offset	= info->agp_textures_offset;
+
+   if ( ioctl( fd, DRM_IOCTL_R128_INIT, &init ) ) {
+      return -errno;
+   } else {
+      return 0;
+   }
 }
 
-int drmR128CleanupCCE(int fd)
+int drmR128CleanupCCE( int fd )
 {
-    drm_r128_init_t init;
+   drm_r128_init_t init;
 
-    memset(&init, 0, sizeof(drm_r128_init_t));
+   memset( &init, 0, sizeof(drm_r128_init_t) );
 
-    init.func = R128_CLEANUP_CCE;
+   init.func = R128_CLEANUP_CCE;
 
-    if (ioctl(fd, DRM_IOCTL_R128_INIT, &init)) return -errno;
-
-    return 0;
+   if ( ioctl( fd, DRM_IOCTL_R128_INIT, &init ) ) {
+      return -errno;
+   } else {
+      return 0;
+   }
 }
 
-int drmR128EngineReset(int fd)
+int drmR128StartCCE( int fd )
 {
-    if (ioctl(fd, DRM_IOCTL_R128_RESET, NULL)) return -errno;
-
-    return 0;
+   if ( ioctl( fd, DRM_IOCTL_R128_CCE_START, NULL ) ) {
+      return -errno;
+   } else {
+      return 0;
+   }
 }
 
-int drmR128EngineFlush(int fd)
+int drmR128StopCCE( int fd )
 {
-    if (ioctl(fd, DRM_IOCTL_R128_FLUSH, NULL)) return -errno;
+   drm_r128_cce_stop_t stop;
+   int ret, i = 0;
 
-    return 0;
+   stop.flush = 1;
+   stop.idle = 1;
+
+   ret = ioctl( fd, DRM_IOCTL_R128_CCE_STOP, &stop );
+
+   if ( ret && errno != EBUSY )
+      return -errno;
+
+   stop.flush = 0;
+
+   do {
+      ret = ioctl( fd, DRM_IOCTL_R128_CCE_STOP, &stop );
+   } while ( ret && errno == EBUSY && i++ < R128_IDLE_RETRY );
+
+   if ( ret && errno != EBUSY )
+      return -errno;
+
+   stop.idle = 0;
+
+   if ( ioctl( fd, DRM_IOCTL_R128_CCE_STOP, &stop ) ) {
+      return -errno;
+   } else {
+      return 0;
+   }
 }
 
-int drmR128WaitForIdle(int fd)
+int drmR128ResetCCE( int fd )
 {
-    if (ioctl(fd, DRM_IOCTL_R128_IDLE, NULL)) return -errno;
-
-    return 0;
+   if ( ioctl( fd, DRM_IOCTL_R128_CCE_RESET, NULL ) ) {
+      return -errno;
+   } else {
+      return 0;
+   }
 }
 
-int drmR128SubmitPacket(int fd, CARD32 *buffer, int *count, int flags)
+int drmR128WaitForIdleCCE( int fd )
 {
-    drm_r128_packet_t packet;
-    int               ret;
+   int ret, i = 0;
 
-    memset(&packet, 0, sizeof(drm_r128_packet_t));
+   do {
+      ret = ioctl( fd, DRM_IOCTL_R128_CCE_IDLE, NULL );
+   } while ( ret && errno == EBUSY && i++ < R128_IDLE_RETRY );
 
-    packet.count = *count;
-    packet.flags = flags;
-
-    while (packet.count > 0) {
-	packet.buffer = buffer + (*count - packet.count);
-	ret = ioctl(fd, DRM_IOCTL_R128_PACKET, &packet);
-	if (ret < 0 && ret != -EAGAIN) {
-	    *count = packet.count;
-	    return -errno;
-	}
-    }
-
-    *count = 0;
-    return 0;
+   if ( ret == 0 ) {
+      return 0;
+   } else {
+      return -errno;
+   }
 }
 
-int drmR128GetVertexBuffers(int fd, int count, int *indices, int *sizes)
+int drmR128EngineReset( int fd )
 {
-    drm_r128_vertex_t v;
-
-    v.send_count      = 0;
-    v.send_indices    = NULL;
-    v.send_sizes      = NULL;
-    v.prim            = DRM_R128_PRIM_NONE;
-    v.request_count   = count;
-    v.request_indices = indices;
-    v.request_sizes   = sizes;
-    v.granted_count   = 0;
-
-    if (ioctl(fd, DRM_IOCTL_R128_VERTEX, &v)) return -errno;
-
-    return v.granted_count;
+   if ( ioctl( fd, DRM_IOCTL_R128_RESET, NULL ) ) {
+      return -errno;
+   } else {
+      return 0;
+   }
 }
 
-int drmR128FlushVertexBuffers(int fd, int count, int *indices,
-			      int *sizes, drmR128PrimType prim)
+int drmR128SwapBuffers( int fd )
 {
-    drm_r128_vertex_t v;
+   if ( ioctl( fd, DRM_IOCTL_R128_SWAP, NULL ) ) {
+      return -errno;
+   } else {
+      return 0;
+   }
+}
 
-    v.send_count      = count;
-    v.send_indices    = indices;
-    v.send_sizes      = sizes;
-    v.prim            = prim;
-    v.request_count   = 0;
-    v.request_indices = NULL;
-    v.request_sizes   = NULL;
-    v.granted_count   = 0;
+int drmR128Clear( int fd, unsigned int flags,
+		  int x, int y, int w, int h,
+		  unsigned int clear_color, unsigned int clear_depth,
+		  unsigned int color_mask, unsigned int depth_mask )
+{
+   drm_r128_clear_t clear;
 
-    if (ioctl(fd, DRM_IOCTL_R128_VERTEX, &v) < 0) return -errno;
+   clear.flags = flags;
+   clear.x = x;
+   clear.y = y;
+   clear.w = w;
+   clear.h = h;
+   clear.clear_color = clear_color;
+   clear.clear_depth = clear_depth;
+   clear.color_mask = color_mask;
+   clear.depth_mask = depth_mask;
 
-    return 0;
+   if ( ioctl( fd, DRM_IOCTL_R128_CLEAR, &clear ) < 0 ) {
+      return -errno;
+   } else {
+      return 0;
+   }
+}
+
+int drmR128FlushVertexBuffer( int fd, int prim, int index,
+			      int count, int discard )
+{
+   drm_r128_vertex_t v;
+
+   v.prim = prim;
+   v.idx = index;
+   v.count = count;
+   v.discard = discard;
+
+   if ( ioctl( fd, DRM_IOCTL_R128_VERTEX, &v ) < 0 ) {
+      return -errno;
+   } else {
+      return 0;
+   }
+}
+
+int drmR128FlushIndices( int fd, int prim, int index,
+			 int start, int end, int discard )
+{
+   drm_r128_indices_t elts;
+
+   elts.prim = prim;
+   elts.idx = index;
+   elts.start = start;
+   elts.end = end;
+   elts.discard = discard;
+
+   if ( ioctl( fd, DRM_IOCTL_R128_INDICES, &elts ) < 0 ) {
+      return -errno;
+   } else {
+      return 0;
+   }
+}
+
+int drmR128TextureBlit( int fd, int offset, int pitch, int format,
+			drmR128BlitRectPtr rects, int count )
+{
+   drm_r128_blit_t blit;
+
+   blit.offset = offset;
+   blit.pitch = pitch;
+   blit.format = format;
+   blit.rects = (drm_r128_blit_rect_t *) rects;
+   blit.count = count;
+
+   if ( ioctl( fd, DRM_IOCTL_R128_BLIT, &blit ) < 0 ) {
+      return -errno;
+   } else {
+      return 0;
+   }
+}
+
+int drmR128SubmitPacket( int fd, void *buffer, int *count, int flags )
+{
+   drm_r128_packet_t packet;
+   int ret;
+
+   memset( &packet, 0, sizeof(drm_r128_packet_t) );
+
+   packet.count = *count;
+   packet.flags = flags;
+
+   while (packet.count > 0) {
+      packet.buffer = (unsigned int *)buffer + (*count - packet.count);
+      ret = ioctl(fd, DRM_IOCTL_R128_PACKET, &packet);
+      if (ret < 0 && ret != -EAGAIN) {
+	 *count = packet.count;
+	 return -errno;
+      }
+   }
+
+   *count = 0;
+   return 0;
 }
