@@ -35,8 +35,8 @@
  *
  */
 
-#ifndef __R128_SAREA_H__
-#define __R128_SAREA_H__
+#ifndef _R128_SAREA_H_
+#define _R128_SAREA_H_
 
 #include "Xmd.h"
 
@@ -104,54 +104,54 @@
 #endif /* __R128_SAREA_DEFINES__ */
 
 typedef struct {
-   /* Context state - can be written in one large chunk */
-   unsigned int dst_pitch_offset_c;
-   unsigned int dp_gui_master_cntl_c;
-   unsigned int sc_top_left_c;
-   unsigned int sc_bottom_right_c;
-   unsigned int z_offset_c;
-   unsigned int z_pitch_c;
-   unsigned int z_sten_cntl_c;
-   unsigned int tex_cntl_c;
-   unsigned int misc_3d_state_cntl_reg;
-   unsigned int texture_clr_cmp_clr_c;
-   unsigned int texture_clr_cmp_msk_c;
-   unsigned int fog_color_c;
+    /* Context state - can be written in one large chunk */
+    unsigned int dst_pitch_offset_c;
+    unsigned int dp_gui_master_cntl_c;
+    unsigned int sc_top_left_c;
+    unsigned int sc_bottom_right_c;
+    unsigned int z_offset_c;
+    unsigned int z_pitch_c;
+    unsigned int z_sten_cntl_c;
+    unsigned int tex_cntl_c;
+    unsigned int misc_3d_state_cntl_reg;
+    unsigned int texture_clr_cmp_clr_c;
+    unsigned int texture_clr_cmp_msk_c;
+    unsigned int fog_color_c;
 
-   /* Texture state */
-   unsigned int tex_size_pitch_c;
-   unsigned int constant_color_c;
+    /* Texture state */
+    unsigned int tex_size_pitch_c;
+    unsigned int constant_color_c;
 
-   /* Setup state */
-   unsigned int pm4_vc_fpu_setup;
-   unsigned int setup_cntl;
+    /* Setup state */
+    unsigned int pm4_vc_fpu_setup;
+    unsigned int setup_cntl;
 
-   /* Mask state */
-   unsigned int dp_write_mask;
-   unsigned int sten_ref_mask_c;
-   unsigned int plane_3d_mask_c;
+    /* Mask state */
+    unsigned int dp_write_mask;
+    unsigned int sten_ref_mask_c;
+    unsigned int plane_3d_mask_c;
 
-   /* Window state */
-   unsigned int window_xy_offset;
+    /* Window state */
+    unsigned int window_xy_offset;
 
-   /* Core state */
-   unsigned int scale_3d_cntl;
+    /* Core state */
+    unsigned int scale_3d_cntl;
 } r128_context_regs_t;
 
 /* Setup registers for each texture unit
  */
 typedef struct {
-   unsigned int tex_cntl;
-   unsigned int tex_combine_cntl;
-   unsigned int tex_size_pitch;
-   unsigned int tex_offset[R128_MAX_TEXTURE_LEVELS];
-   unsigned int tex_border_color;
+    unsigned int tex_cntl;
+    unsigned int tex_combine_cntl;
+    unsigned int tex_size_pitch;
+    unsigned int tex_offset[R128_MAX_TEXTURE_LEVELS];
+    unsigned int tex_border_color;
 } r128_texture_regs_t;
 
 typedef struct {
-   unsigned char next, prev;	/* indices to form a circular LRU  */
-   unsigned char in_use;	/* owned by a client, or free? */
-   int age;			/* tracked by clients to update local LRU's */
+    unsigned char next, prev;	/* indices to form a circular LRU  */
+    unsigned char in_use;	/* owned by a client, or free? */
+    int age;			/* tracked by clients to update local LRU's */
 } r128_tex_region_t;
 
 typedef struct {

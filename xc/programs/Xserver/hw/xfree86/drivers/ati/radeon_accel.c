@@ -502,8 +502,8 @@ static void RADEONSetupForDashedLine(ScrnInfoPtr pScrn,
 
 /* Subsequent XAA dashed line. */
 static void RADEONSubsequentDashedTwoPointLine(ScrnInfoPtr pScrn,
-					       int x1, int y1,
-					       int x2, int y2,
+					       int xa, int ya,
+					       int xb, int yb,
 					       int flags,
 					       int phase)
 {
@@ -511,16 +511,16 @@ static void RADEONSubsequentDashedTwoPointLine(ScrnInfoPtr pScrn,
     unsigned char *RADEONMMIO = info->MMIO;
     int           direction   = 0;
 
-    if (x1 < x2) direction |= RADEON_DST_X_DIR_LEFT_TO_RIGHT;
-    if (y1 < y2) direction |= RADEON_DST_Y_DIR_TOP_TO_BOTTOM;
+    if (xa < xb) direction |= RADEON_DST_X_DIR_LEFT_TO_RIGHT;
+    if (ya < yb) direction |= RADEON_DST_Y_DIR_TOP_TO_BOTTOM;
 
     RADEONWaitForFifo(pScrn, 5);
     if (!(flags & OMIT_LAST))
 	OUTREG(RADEON_DP_CNTL_XDIR_YDIR_YMAJOR, direction);
-    OUTREG(RADEON_DST_Y_X,          (y1 << 16) | x1);
+    OUTREG(RADEON_DST_Y_X,          (ya << 16) | xa);
     OUTREG(RADEON_BRUSH_Y_X,        (phase << 16) | phase);
-    OUTREG(RADEON_DST_LINE_START,   (y1 << 16) | x1);
-    OUTREG(RADEON_DST_LINE_END,     (y2 << 16) | x2);
+    OUTREG(RADEON_DST_LINE_START,   (ya << 16) | xa);
+    OUTREG(RADEON_DST_LINE_END,     (yb << 16) | xb);
 }
 
 /* Setup for XAA screen-to-screen copy.

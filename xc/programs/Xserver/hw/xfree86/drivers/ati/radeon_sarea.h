@@ -29,13 +29,13 @@
 
 /*
  * Authors:
- *   Gareth Hughes <gareth@valinux.com>
  *   Kevin E. Martin <martin@valinux.com>
+ *   Gareth Hughes <gareth@valinux.com>
  *
  */
 
-#ifndef __RADEON_SAREA_H__
-#define __RADEON_SAREA_H__
+#ifndef _RADEON_SAREA_H_
+#define _RADEON_SAREA_H_
 
 /* WARNING: If you change any of these defines, make sure to change the
  * defines in the kernel file (radeon_drm.h)
@@ -116,146 +116,146 @@
 #endif /* __RADEON_SAREA_DEFINES__ */
 
 typedef struct {
-   unsigned int red;
-   unsigned int green;
-   unsigned int blue;
-   unsigned int alpha;
+    unsigned int red;
+    unsigned int green;
+    unsigned int blue;
+    unsigned int alpha;
 } radeon_color_regs_t;
 
 typedef struct {
-   /* Context state */
-   unsigned int pp_misc;
-   unsigned int pp_fog_color;
-   unsigned int re_solid_color;
-   unsigned int rb3d_blendcntl;
-   unsigned int rb3d_depthoffset;
-   unsigned int rb3d_depthpitch;
-   unsigned int rb3d_zstencilcntl;
+    /* Context state */
+    unsigned int pp_misc;
+    unsigned int pp_fog_color;
+    unsigned int re_solid_color;
+    unsigned int rb3d_blendcntl;
+    unsigned int rb3d_depthoffset;
+    unsigned int rb3d_depthpitch;
+    unsigned int rb3d_zstencilcntl;
 
-   unsigned int pp_cntl;
-   unsigned int rb3d_cntl;
-   unsigned int rb3d_coloroffset;
-   unsigned int re_width_height;
-   unsigned int rb3d_colorpitch;
-   unsigned int se_cntl;
+    unsigned int pp_cntl;
+    unsigned int rb3d_cntl;
+    unsigned int rb3d_coloroffset;
+    unsigned int re_width_height;
+    unsigned int rb3d_colorpitch;
+    unsigned int se_cntl;
 
-   /* Vertex format state */
-   unsigned int se_coord_fmt;
+    /* Vertex format state */
+    unsigned int se_coord_fmt;
 
-   /* Line state */
-   unsigned int re_line_pattern;
-   unsigned int re_line_state;
+    /* Line state */
+    unsigned int re_line_pattern;
+    unsigned int re_line_state;
 
-   unsigned int se_line_width;
+    unsigned int se_line_width;
 
-   /* Bumpmap state */
-   unsigned int pp_lum_matrix;
+    /* Bumpmap state */
+    unsigned int pp_lum_matrix;
 
-   unsigned int pp_rot_matrix_0;
-   unsigned int pp_rot_matrix_1;
+    unsigned int pp_rot_matrix_0;
+    unsigned int pp_rot_matrix_1;
 
-   /* Mask state */
-   unsigned int rb3d_stencilrefmask;
-   unsigned int rb3d_ropcntl;
-   unsigned int rb3d_planemask;
+    /* Mask state */
+    unsigned int rb3d_stencilrefmask;
+    unsigned int rb3d_ropcntl;
+    unsigned int rb3d_planemask;
 
-   /* Viewport state */
-   unsigned int se_vport_xscale;
-   unsigned int se_vport_xoffset;
-   unsigned int se_vport_yscale;
-   unsigned int se_vport_yoffset;
-   unsigned int se_vport_zscale;
-   unsigned int se_vport_zoffset;
+    /* Viewport state */
+    unsigned int se_vport_xscale;
+    unsigned int se_vport_xoffset;
+    unsigned int se_vport_yscale;
+    unsigned int se_vport_yoffset;
+    unsigned int se_vport_zscale;
+    unsigned int se_vport_zoffset;
 
     /* Setup state */
-   unsigned int se_cntl_status;
+    unsigned int se_cntl_status;
 
 #ifdef TCL_ENABLE
-   /* TCL state */
-   radeon_color_regs_t se_tcl_material_emmissive;
-   radeon_color_regs_t se_tcl_material_ambient;
-   radeon_color_regs_t se_tcl_material_diffuse;
-   radeon_color_regs_t se_tcl_material_specular;
-   unsigned int se_tcl_shininess;
-   unsigned int se_tcl_output_vtx_fmt;
-   unsigned int se_tcl_output_vtx_sel;
-   unsigned int se_tcl_matrix_select_0;
-   unsigned int se_tcl_matrix_select_1;
-   unsigned int se_tcl_ucp_vert_blend_ctl;
-   unsigned int se_tcl_texture_proc_ctl;
-   unsigned int se_tcl_light_model_ctl;
-   unsigned int se_tcl_per_light_ctl[4];
+    /* TCL state */
+    radeon_color_regs_t se_tcl_material_emmissive;
+    radeon_color_regs_t se_tcl_material_ambient;
+    radeon_color_regs_t se_tcl_material_diffuse;
+    radeon_color_regs_t se_tcl_material_specular;
+    unsigned int se_tcl_shininess;
+    unsigned int se_tcl_output_vtx_fmt;
+    unsigned int se_tcl_output_vtx_sel;
+    unsigned int se_tcl_matrix_select_0;
+    unsigned int se_tcl_matrix_select_1;
+    unsigned int se_tcl_ucp_vert_blend_ctl;
+    unsigned int se_tcl_texture_proc_ctl;
+    unsigned int se_tcl_light_model_ctl;
+    unsigned int se_tcl_per_light_ctl[4];
 #endif
 
-   /* Misc state */
-   unsigned int re_top_left;
-   unsigned int re_misc;
+    /* Misc state */
+    unsigned int re_top_left;
+    unsigned int re_misc;
 } radeon_context_regs_t;
 
 /* Setup registers for each texture unit */
 typedef struct {
-   unsigned int pp_txfilter;
-   unsigned int pp_txformat;
-   unsigned int pp_txoffset;
-   unsigned int pp_txcblend;
-   unsigned int pp_txablend;
-   unsigned int pp_tfactor;
+    unsigned int pp_txfilter;
+    unsigned int pp_txformat;
+    unsigned int pp_txoffset;
+    unsigned int pp_txcblend;
+    unsigned int pp_txablend;
+    unsigned int pp_tfactor;
 
-   unsigned int pp_border_color;
+    unsigned int pp_border_color;
 
 #ifdef CUBIC_ENABLE
-   unsigned int pp_cubic_faces;
-   unsigned int pp_cubic_offset[5];
+    unsigned int pp_cubic_faces;
+    unsigned int pp_cubic_offset[5];
 #endif
 } radeon_texture_regs_t;
 
 typedef struct {
-   unsigned char next, prev;	/* indices to form a circular LRU  */
-   unsigned char in_use;	/* owned by a client, or free? */
-   int age;			/* tracked by clients to update local LRU's */
+    unsigned char next, prev;	/* indices to form a circular LRU  */
+    unsigned char in_use;	/* owned by a client, or free? */
+    int age;			/* tracked by clients to update local LRU's */
 } radeon_tex_region_t;
 
 typedef struct {
-   /* The channel for communication of state information to the kernel
-    * on firing a vertex buffer.
-    */
-   radeon_context_regs_t ContextState;
-   radeon_texture_regs_t TexState[RADEON_MAX_TEXTURE_UNITS];
-   unsigned int dirty;
-   unsigned int vertsize;
-   unsigned int vc_format;
+    /* The channel for communication of state information to the kernel
+     * on firing a vertex buffer.
+     */
+    radeon_context_regs_t ContextState;
+    radeon_texture_regs_t TexState[RADEON_MAX_TEXTURE_UNITS];
+    unsigned int dirty;
+    unsigned int vertsize;
+    unsigned int vc_format;
 
-   /* The current cliprects, or a subset thereof
-    */
-   XF86DRIClipRectRec boxes[RADEON_NR_SAREA_CLIPRECTS];
-   unsigned int nbox;
+    /* The current cliprects, or a subset thereof
+     */
+    XF86DRIClipRectRec boxes[RADEON_NR_SAREA_CLIPRECTS];
+    unsigned int nbox;
 
-   /* Counters for throttling of rendering clients
-    */
-   unsigned int last_frame;
-   unsigned int last_dispatch;
-   unsigned int last_clear;
+    /* Counters for throttling of rendering clients
+     */
+    unsigned int last_frame;
+    unsigned int last_dispatch;
+    unsigned int last_clear;
 
-   /* Maintain an LRU of contiguous regions of texture space.  If you
-    * think you own a region of texture memory, and it has an age
-    * different to the one you set, then you are mistaken and it has
-    * been stolen by another client.  If global texAge hasn't changed,
-    * there is no need to walk the list.
-    *
-    * These regions can be used as a proxy for the fine-grained texture
-    * information of other clients - by maintaining them in the same
-    * lru which is used to age their own textures, clients have an
-    * approximate lru for the whole of global texture space, and can
-    * make informed decisions as to which areas to kick out.  There is
-    * no need to choose whether to kick out your own texture or someone
-    * else's - simply eject them all in LRU order.
-    */
+    /* Maintain an LRU of contiguous regions of texture space.  If you
+     * think you own a region of texture memory, and it has an age
+     * different to the one you set, then you are mistaken and it has
+     * been stolen by another client.  If global texAge hasn't changed,
+     * there is no need to walk the list.
+     *
+     * These regions can be used as a proxy for the fine-grained texture
+     * information of other clients - by maintaining them in the same
+     * lru which is used to age their own textures, clients have an
+     * approximate lru for the whole of global texture space, and can
+     * make informed decisions as to which areas to kick out.  There is
+     * no need to choose whether to kick out your own texture or someone
+     * else's - simply eject them all in LRU order.
+     */
 				/* Last elt is sentinal */
-   radeon_tex_region_t texList[RADEON_NR_TEX_HEAPS][RADEON_NR_TEX_REGIONS+1];
+    radeon_tex_region_t texList[RADEON_NR_TEX_HEAPS][RADEON_NR_TEX_REGIONS+1];
 				/* last time texture was uploaded */
-   int texAge[RADEON_NR_TEX_HEAPS];
+    int texAge[RADEON_NR_TEX_HEAPS];
 
-   int ctxOwner;		/* last context to upload state */
+    int ctxOwner;		/* last context to upload state */
 } RADEONSAREAPriv, *RADEONSAREAPrivPtr;
 
 #endif

@@ -31,8 +31,8 @@
  *
  */
 
-#ifndef __XF86DRI_R128_H__
-#define __XF86DRI_R128_H__
+#ifndef _XF86DRI_R128_H_
+#define _XF86DRI_R128_H_
 
 #include "X11/Xmd.h"
 

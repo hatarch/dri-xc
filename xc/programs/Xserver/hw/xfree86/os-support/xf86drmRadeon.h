@@ -31,8 +31,8 @@
  *
  */
 
-#ifndef __XF86DRI_RADEON_H__
-#define __XF86DRI_RADEON_H__
+#ifndef _XF86DRI_RADEON_H_
+#define _XF86DRI_RADEON_H_
 
 /* WARNING: If you change any of these defines, make sure to change
  * the kernel include file as well (radeon_drm.h)
