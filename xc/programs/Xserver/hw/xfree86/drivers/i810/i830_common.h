@@ -207,6 +207,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define DRM_I830_ALLOC                    0x10
 #define DRM_I830_FREE                     0x11
 #define DRM_I830_INIT_HEAP                0x12
+#define DRM_I830_COPY_BLIT                0x13
 
 #endif /* _I830_DEFINES_ */
 
@@ -311,6 +312,19 @@ typedef struct drm_i830_mem_init_heap {
 	int start;	
 } drmI830MemInitHeap;
 
+
+/* 1.4: Generalized copyblit:
+ */
+typedef struct drm_i830_copy_blit {
+	int cpp;
+	int src_offset;
+	int dst_offset;
+	short src_pitch;
+	short dst_pitch;
+	short src_x, src_y;
+	short dst_x, dst_y;
+	short w, h;
+} drmI830CopyBlit;
 
 
 #endif /* _I830_DRM_H_ */
