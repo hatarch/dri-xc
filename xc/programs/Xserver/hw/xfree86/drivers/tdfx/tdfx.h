@@ -109,7 +109,9 @@ typedef struct {
   unsigned int vidpll;
   unsigned int dacmode;
   unsigned int vgainit0;
+  unsigned int vgainit1;
   unsigned int miscinit0;
+  unsigned int miscinit1;
   unsigned int screensize;
   unsigned int stride;
   unsigned int cursloc;
@@ -150,6 +152,7 @@ typedef struct _TDFXRec {
   EntityInfoPtr pEnt;
   int numChips;
   PCITAG PciTag[MAXCHIPS];
+  Bool Primary;
   int HasSGRAM;
   int PciCnt;
   int PrevDrawState;
