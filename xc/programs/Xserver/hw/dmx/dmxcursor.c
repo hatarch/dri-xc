@@ -336,9 +336,9 @@ static void *dmxPrintOverlap(DMXScreenInfo *dmxScreen, void *closure)
     DMXScreenInfo *a = closure;
     if (dmxScreen != a) {
         if (dmxScreen->cursorNotShared)
-            dmxLogAdditional(a, " [%d/%s]", dmxScreen->index, dmxScreen->name);
+            dmxLogInputCont(a, " [%d/%s]", dmxScreen->index, dmxScreen->name);
         else
-            dmxLogAdditional(a, " %d/%s", dmxScreen->index, dmxScreen->name);
+            dmxLogInputCont(a, " %d/%s", dmxScreen->index, dmxScreen->name);
     }
     return NULL;
 }
@@ -421,7 +421,7 @@ void dmxInitOverlap(void)
         if (a->over) {
             dmxLogOutput(a, "Overlaps");
             dmxIterateOverlap(a, dmxPrintOverlap, a);
-            dmxLogAdditional(a, "\n");
+            dmxLogOutputCont(a, "\n");
         }
     }
 }
@@ -510,7 +510,7 @@ static Bool _dmxRealizeCursor(ScreenPtr pScreen, CursorPtr pCursor)
     XFreePixmap(dmxScreen->display, msk);
     XFreeGC(dmxScreen->display, gc);
 
-    XSync(dmxScreen->display, False);
+    dmxSync(dmxScreen);
     return TRUE;
 }
 

@@ -56,6 +56,11 @@ typedef enum {
     PosRelative
 } PositionType;
 
+/* Forward typedef DMXInputInfo for log routines. */
+typedef struct _DMXInputInfo DMXInputInfo;
+/* Forward typedef DMXStatInfo */
+typedef struct _DMXStatInfo DMXStatInfo;
+
 typedef struct _DMXScreenInfo {
     const char   *name;           /* Name from command line or config file */
     int           index;          /* Index into dmxScreens global          */
@@ -120,6 +125,8 @@ typedef struct _DMXScreenInfo {
     /* Original screen saver timeout */
     int           savedTimeout;
 
+    DMXStatInfo   *stat;
+
     CloseScreenProcPtr             CloseScreen;
     SaveScreenProcPtr              SaveScreen;
 
@@ -158,15 +165,13 @@ typedef struct _DMXScreenInfo {
     StoreColorsProcPtr             StoreColors;
 } DMXScreenInfo;
 
-/* Typedef DMXInputInfo here because log routines use it. */
-typedef struct _DMXInputInfo DMXInputInfo;
-
 /* Global variables available to all Xserver/hw/dmx routines. */
 extern int              dmxNumScreens;
 extern DMXScreenInfo   *dmxScreens;
 extern int              dmxShadowFB;
 extern XErrorEvent      dmxLastErrorEvent;
 extern Bool             dmxErrorOccurred;
+extern void             dmxSync(DMXScreenInfo *dmxScreen);
 
 #define DMX_WRAP(_entry, _newfunc, _saved, _actual)			\
 do {									\

@@ -47,6 +47,7 @@
 #include "config/dmxconfig.h"
 #include "dmxcb.h"
 #include "dmxprop.h"
+#include "dmxstat.h"
 
 #include "dixstruct.h"
 #include "panoramiXsrv.h"
@@ -139,9 +140,9 @@ static void dmxPrintScreenInfo(DMXScreenInfo *dmxScreen)
 	}
         dmxLogOutput(dmxScreen, "Vendor release:  %d (XFree86 version: %d.%d",
                      v, major, minor);
-        if (patch > 0)    dmxLogAdditional(dmxScreen, ".%d", patch);
-        if (subpatch > 0) dmxLogAdditional(dmxScreen, ".%d", subpatch);
-        dmxLogAdditional(dmxScreen, ")\n");
+        if (patch > 0)    dmxLogInputCont(dmxScreen, ".%d", patch);
+        if (subpatch > 0) dmxLogInputCont(dmxScreen, ".%d", subpatch);
+        dmxLogInputCont(dmxScreen, ")\n");
     }
 
     
@@ -149,8 +150,8 @@ static void dmxPrintScreenInfo(DMXScreenInfo *dmxScreen)
                  attribs.width, attribs.height);
     dmxLogOutput(dmxScreen, "%d depths on screen %d: ", ndepths, scr);
     for (i = 0; i < ndepths; i++)
-        dmxLogAdditional(dmxScreen, "%c%d", i ? ',' : ' ', depths[i]);
-    dmxLogAdditional(dmxScreen, "\n");
+        dmxLogOutputCont(dmxScreen, "%c%d", i ? ',' : ' ', depths[i]);
+    dmxLogOutputCont(dmxScreen, "\n");
     dmxLogOutput(dmxScreen, "Depth of root window:  %d plane%s (%d)\n",
                  attribs.depth, attribs.depth == 1 ? "" : "s",
                  DisplayPlanes(dpy, scr));
@@ -354,6 +355,8 @@ void InitOutput(ScreenInfo *pScreenInfo, int argc, char *argv[])
             if (dmxScreens[i].display)
                 dmxLog(dmxWarning, "Display \"%s\" still open\n",
                        dmxScreens[i].name);
+            dmxStatFree(dmxScreens[i].stat);
+            dmxScreens[i].stat = NULL;
         }
         for (i = 0; i < dmxNumInputs; i++) dmxInputFree(&dmxInputs[i]);
         if (dmxScreens) free(dmxScreens);
@@ -408,6 +411,8 @@ void InitOutput(ScreenInfo *pScreenInfo, int argc, char *argv[])
      * extension is available, it will be move there.
      */
     dmxInitFonts();
+
+    dmxStatInit();
 
     dmxLog(dmxInfo, "Shadow framebuffer support %s\n",
 	   dmxShadowFB ? "enabled" : "disabled");
@@ -487,6 +492,9 @@ int ddxProcessArgument(int argc, char *argv[], int i)
     } else if (!strcmp(argv[i], "-fontpath")) {
         if (++i < argc) dmxSetDefaultFontPath(argv[i]);
         return 2;
+    } else if (!strcmp(argv[i], "-stat")) {
+        if ((i += 2) < argc) dmxStatActivate(argv[i-1], argv[i]);
+        return 3;
     }
     return 0;
 }
@@ -501,6 +509,7 @@ void ddxUseMsg(void)
     ErrorF("-config config       Select a specific configuration\n");
     ErrorF("-nomulticursor       Turn of multiple cursor support\n");
     ErrorF("-fontpath            Sets the default font path\n");
+    ErrorF("-stat int scrns      Print out performance statistics\n");
     ErrorF("\n");
     ErrorF("    If the -inputfrom string matches a -display string, then\n"
            "    input is taken from that backend display.\n\n");

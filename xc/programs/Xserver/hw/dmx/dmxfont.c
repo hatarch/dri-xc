@@ -60,13 +60,14 @@ static char **dmxGetFontPath(int *npaths)
 
     paths = GetFontPath(npaths, &len);
 
-    c = newfp = xalloc(*npaths + len);
+    newfp = xalloc(*npaths + len);
+    c = (unsigned char *)newfp;
     fp = xalloc(*npaths * sizeof(*fp));
 
     memmove(newfp, paths+1, *npaths + len - 1);
     l = *paths;
     for (i = 0; i < *npaths; i++) {
-	fp[i] = c;
+	fp[i] = (char *)c;
 	c += l;
 	l = *c;
 	*c++ = '\0';
@@ -99,7 +100,7 @@ static int dmxSetFontPath(DMXScreenInfo *dmxScreen)
     dmxFontLastError = 0;
     oldErrorHandler = XSetErrorHandler(dmxFontErrorHandler);
     XSetFontPath(dmxScreen->display, fp, npaths);
-    XSync(dmxScreen->display, False);
+    dmxSync(dmxScreen);
     XSetErrorHandler(oldErrorHandler);
 
     if (dmxFontLastError) {
@@ -130,7 +131,7 @@ static int dmxCheckFontPath(DMXScreenInfo *dmxScreen, int *error)
     /* Restore old font path */
     XSetFontPath(dmxScreen->display, oldFontPath, nOldPaths);
     XFreeFontPath(oldFontPath);
-    XSync(dmxScreen->display, False);
+    dmxSync(dmxScreen);
 
     return result;
 }
@@ -270,7 +271,7 @@ Bool dmxRealizeFont(ScreenPtr pScreen, FontPtr pFont)
     /* Restore old font path */
     XSetFontPath(dmxScreen->display, oldFontPath, nOldPaths);
     XFreeFontPath(oldFontPath);
-    XSync(dmxScreen->display, False);
+    dmxSync(dmxScreen);
 
     if (!pFontPriv->font[pScreen->myNum]) return FALSE;
 

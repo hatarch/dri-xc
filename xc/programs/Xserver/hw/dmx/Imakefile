@@ -21,6 +21,7 @@ SRCS =	dmxinit.c \
 	dmxlog.c \
 	dmxcb.c \
 	dmxprop.c \
+	dmxstat.c \
 	stubs.c \
 	miinitext.c
 
@@ -40,6 +41,7 @@ OBJS =	dmxinit.o \
 	dmxlog.o \
 	dmxcb.o \
 	dmxprop.o \
+	dmxstat.o \
 	stubs.o \
 	miinitext.o
 

@@ -126,7 +126,7 @@ void dmxInstallColormap(ColormapPtr pColormap)
     DMX_WRAP(InstallColormap, dmxInstallColormap, dmxScreen, pScreen);
 
     XInstallColormap(dmxScreen->display, pCmapPriv->cmap);
-    XSync(dmxScreen->display, False);
+    dmxSync(dmxScreen);
 }
 
 void dmxStoreColors(ColormapPtr pColormap, int ndef, xColorItem *pdef)
@@ -138,7 +138,7 @@ void dmxStoreColors(ColormapPtr pColormap, int ndef, xColorItem *pdef)
     if (pColormap->pVisual->class & DynamicClass) {
 	XStoreColors(dmxScreen->display, pCmapPriv->cmap,
 		     (XColor *)pdef, ndef);
-	XSync(dmxScreen->display, False);
+	dmxSync(dmxScreen);
     }
 
     DMX_UNWRAP(StoreColors, dmxScreen, pScreen);

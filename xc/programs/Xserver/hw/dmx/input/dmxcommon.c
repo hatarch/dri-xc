@@ -280,7 +280,7 @@ int dmxCommonMouOn(DevicePtr pDev)
                      0, 0, 0, 0,
                      priv->initPointerX,
                      priv->initPointerY);
-        XSync(priv->display, False);
+        XSync(priv->display, False); /* FIXME: dmxSync? */
     }
     if (!priv->backendScreen)
         XSelectInput(priv->display, priv->window, priv->eventMask);

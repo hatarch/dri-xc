@@ -196,7 +196,7 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
     XSetScreenSaver(dmxScreen->display, 0, interval,
 		    preferBlanking, allowExposures);
     XResetScreenSaver(dmxScreen->display);
-    XSync(dmxScreen->display, False);
+    dmxSync(dmxScreen);
 
     /* Create root window for screen */
     mask = CWBackPixel | CWEventMask | CWColormap | CWOverrideRedirect;
@@ -348,7 +348,7 @@ Bool dmxCloseScreen(int index, ScreenPtr pScreen)
 		    &preferBlanking, &allowExposures);
     XSetScreenSaver(dmxScreen->display, dmxScreen->savedTimeout, interval,
 		    preferBlanking, allowExposures);
-    XSync(dmxScreen->display, False);
+    dmxSync(dmxScreen);
 
     /* Free the screen resources */
     XUnmapWindow(dmxScreen->display, dmxScreen->window);
@@ -412,7 +412,7 @@ Bool dmxCloseScreen(int index, ScreenPtr pScreen)
     XFree(dmxScreen->depths);
     XFree(dmxScreen->pixmapFormats);
 
-    XSync(dmxScreen->display, False);
+    dmxSync(dmxScreen);
 
     if (dmxScreen->display) {
 	XCloseDisplay(dmxScreen->display);
@@ -432,12 +432,12 @@ dmxSaveScreen(ScreenPtr pScreen, int what)
     case SCREEN_SAVER_OFF:
     case SCREEN_SAVER_FORCER:
 	XResetScreenSaver(dmxScreen->display);
-	XSync(dmxScreen->display, False);
+	dmxSync(dmxScreen);
 	break;
     case SCREEN_SAVER_ON:
     case SCREEN_SAVER_CYCLE:
 	XActivateScreenSaver(dmxScreen->display);
-	XSync(dmxScreen->display, False);
+	dmxSync(dmxScreen);
 	break;
     }
     return TRUE;

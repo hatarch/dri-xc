@@ -56,5 +56,5 @@ void dmxShadowUpdateProc(ScreenPtr pScreen, shadowBufPtr pBuf)
 	pbox++;
     }
 
-    XSync(dmxScreen->display, False);
+    dmxSync(dmxScreen);
 }

@@ -206,7 +206,7 @@ static void dmxConsoleDraw(myPrivate *priv, int updateCursor)
                        scaley(priv, screenInfo.screens[i]->height));
     }
     if (priv->fine && updateCursor) dmxConsoleDrawFineCursor(priv);
-    XSync(dsp, False);
+    XSync(dsp, False);          /* Not a backend display */
 }
 
 static void dmxConsoleClearCursor(myPrivate *priv, int x, int y)
@@ -256,7 +256,7 @@ static void dmxConsoleUpdateFineCursor(myPrivate *priv)
     
     XWarpPointer(priv->display, priv->window, priv->window,
                  0, 0, 0, 0, priv->lastX, priv->lastY);
-    XSync(priv->display, False);
+    XSync(priv->display, False); /* Not a backend display */
 
     if (leave) {
         XEvent X;
@@ -327,7 +327,7 @@ void dmxConsoleUpdatePosition(pointer private, int x, int y)
         if (!priv->fine) {
             XWarpPointer(priv->display, priv->window,
                          priv->window, 0, 0, 0, 0, tmpX, tmpY);
-            XSync(priv->display, False);
+            XSync(priv->display, False); /* Not a backend display */
         }
     }
 }
@@ -645,7 +645,7 @@ int dmxConsoleFunctions(pointer private, DMXFunctionType function)
                          0, 0, 0, 0,
                          scalex(priv, priv->globalX),
                          scaley(priv, priv->globalY));
-            XSync(priv->display, False);
+            XSync(priv->display, False); /* Not a backend display */
         } else {
             priv->fine = 1;
             XRaiseWindow(priv->display, priv->window);

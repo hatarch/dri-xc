@@ -137,12 +137,30 @@ void dmxLog(dmxLogLevel logLevel, const char *format, ...)
     va_end(args);
 }
 
+void dmxLogCont(dmxLogLevel logLevel, const char *format, ...)
+{
+    va_list args;
+
+    va_start(args, format);
+    dmxMessage(logLevel, format, args);
+    va_end(args);
+}
+
 #ifndef DMX_LOG_STANDALONE
 void dmxLogOutput(DMXScreenInfo *dmxScreen, const char *format, ...)
 {
     va_list args;
 
     dmxHeader(dmxInfo, NULL, dmxScreen);
+    va_start(args, format);
+    dmxMessage(dmxInfo, format, args);
+    va_end(args);
+}
+
+void dmxLogOutputCont(DMXScreenInfo *dmxScreen, const char *format, ...)
+{
+    va_list args;
+
     va_start(args, format);
     dmxMessage(dmxInfo, format, args);
     va_end(args);
@@ -168,7 +186,7 @@ void dmxLogInput(DMXInputInfo *dmxInput, const char *format, ...)
     va_end(args);
 }
 
-void dmxLogAdditional(DMXScreenInfo *dmxScreen, const char *format, ...)
+void dmxLogInputCont(DMXScreenInfo *dmxScreen, const char *format, ...)
 {
     va_list args;
 

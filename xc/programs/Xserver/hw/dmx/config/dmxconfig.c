@@ -38,6 +38,7 @@
 #include "dmxparse.h"
 #include "dmxlog.h"
 #include "dmxcb.h"
+#include "dmxstat.h"
 #include "parser.h"
 
 typedef struct DMXConfigListStruct {
@@ -147,6 +148,7 @@ static DMXScreenInfo *dmxConfigAddDisplay(const char *name,
     dmxScreen->yoff    = yoff;
     dmxScreen->xsign   = xsign;
     dmxScreen->ysign   = ysign;
+    dmxScreen->stat    = dmxStatAlloc();
     ++dmxNumScreens;
     return dmxScreen;
 }

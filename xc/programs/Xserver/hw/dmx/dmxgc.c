@@ -229,7 +229,7 @@ void dmxChangeGC(GCPtr pGC, unsigned long mask)
 
     if (mask) {
 	XChangeGC(dmxScreen->display, pGCPriv->gc, mask, &v);
-	XSync(dmxScreen->display, False);
+	dmxSync(dmxScreen);
     }
 
     DMX_GC_FUNC_EPILOGUE(pGC);

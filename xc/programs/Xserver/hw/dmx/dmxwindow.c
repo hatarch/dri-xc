@@ -131,7 +131,7 @@ Bool dmxCreateWindow(WindowPtr pWindow)
 				     visual,
 				     mask,
 				     &attribs);
-    XSync(dmxScreen->display, False);
+    dmxSync(dmxScreen);
 
     DMX_WRAP(CreateWindow, dmxCreateWindow, dmxScreen, pScreen);
 
@@ -149,7 +149,7 @@ Bool dmxDestroyWindow(WindowPtr pWindow)
 
     /* Destroy window on back-end server */
     XDestroyWindow(dmxScreen->display, pWinPriv->window);
-    XSync(dmxScreen->display, False);
+    dmxSync(dmxScreen);
 
 #if 0
     if (pScreen->DestroyWindow)
@@ -187,7 +187,7 @@ Bool dmxPositionWindow(WindowPtr pWindow, int x, int y)
     }
 
     XConfigureWindow(dmxScreen->display, pWinPriv->window, m, &c);
-    XSync(dmxScreen->display, False);
+    dmxSync(dmxScreen);
 
     DMX_WRAP(PositionWindow, dmxPositionWindow, dmxScreen, pScreen);
 
@@ -296,7 +296,7 @@ Bool dmxChangeWindowAttributes(WindowPtr pWindow, unsigned long mask)
     if (mask) {
 	XChangeWindowAttributes(dmxScreen->display, pWinPriv->window,
 				mask, &attribs);
-	XSync(dmxScreen->display, False);
+	dmxSync(dmxScreen);
     }
 
     DMX_WRAP(ChangeWindowAttributes, dmxChangeWindowAttributes, dmxScreen,
@@ -320,7 +320,7 @@ Bool dmxRealizeWindow(WindowPtr pWindow)
 
     /* Realize window on back-end server */
     XMapWindow(dmxScreen->display, pWinPriv->window);
-    XSync(dmxScreen->display, False);
+    dmxSync(dmxScreen);
 
     DMX_WRAP(RealizeWindow, dmxRealizeWindow, dmxScreen, pScreen);
 
@@ -342,7 +342,7 @@ Bool dmxUnrealizeWindow(WindowPtr pWindow)
 
     /* Unrealize window on back-end server */
     XUnmapWindow(dmxScreen->display, pWinPriv->window);
-    XSync(dmxScreen->display, False);
+    dmxSync(dmxScreen);
 
     DMX_WRAP(UnrealizeWindow, dmxUnrealizeWindow, dmxScreen, pScreen);
 
@@ -383,7 +383,7 @@ void dmxRestackWindow(WindowPtr pWindow, WindowPtr pOldNextSib)
 	    XConfigureWindow(dmxScreen->display, pWinPriv->window, m, &c);
 	}
 
-	XSync(dmxScreen->display, False);
+	dmxSync(dmxScreen);
     }
 
     DMX_WRAP(RestackWindow, dmxRestackWindow, dmxScreen, pScreen);
@@ -404,7 +404,7 @@ void dmxWindowExposures(WindowPtr pWindow, RegionPtr prgn,
 
     DMX_UNWRAP(WindowExposures, dmxScreen, pScreen);
 
-    XSync(dmxScreen->display, False);
+    dmxSync(dmxScreen);
 
     while (XCheckIfEvent(dmxScreen->display, &ev, dmxWindowExposurePredicate,
 			 (char *)&pWinPriv->window)) {
@@ -450,7 +450,7 @@ void dmxPaintWindowBackground(WindowPtr pWindow, RegionPtr pRegion, int what)
 		   False);
 	pBox++;
     }
-    XSync(dmxScreen->display, False);
+    dmxSync(dmxScreen);
 
     DMX_WRAP(PaintWindowBackground, dmxPaintWindowBackground, dmxScreen, pScreen);
 }
@@ -493,7 +493,7 @@ void dmxCopyWindow(WindowPtr pWindow, DDXPointRec ptOldOrg, RegionPtr prgnSrc)
     c.height = pWindow->drawable.height;
 
     XConfigureWindow(dmxScreen->display, pWinPriv->window, m, &c);
-    XSync(dmxScreen->display, False);
+    dmxSync(dmxScreen);
 
     DMX_WRAP(CopyWindow, dmxCopyWindow, dmxScreen, pScreen);
 }
@@ -525,7 +525,7 @@ void dmxResizeWindow(WindowPtr pWindow, int x, int y,
     c.height = pWindow->drawable.height;
 
     XConfigureWindow(dmxScreen->display, pWinPriv->window, m, &c);
-    XSync(dmxScreen->display, False);
+    dmxSync(dmxScreen);
 
     DMX_WRAP(ResizeWindow, dmxResizeWindow, dmxScreen, pScreen);
 }
@@ -548,7 +548,7 @@ void dmxReparentWindow(WindowPtr pWindow, WindowPtr pPriorParent)
 		    pParentPriv->window,
 		    pWindow->origin.x - wBorderWidth(pWindow),
 		    pWindow->origin.x - wBorderWidth(pWindow));
-    XSync(dmxScreen->display, False);
+    dmxSync(dmxScreen);
 
     DMX_WRAP(ReparentWindow, dmxReparentWindow, dmxScreen, pScreen);
 }
@@ -572,7 +572,7 @@ void dmxChangeBorderWidth(WindowPtr pWindow, unsigned int width)
     c.border_width = width;
 
     XConfigureWindow(dmxScreen->display, pWinPriv->window, m, &c);
-    XSync(dmxScreen->display, False);
+    dmxSync(dmxScreen);
 
     DMX_WRAP(ChangeBorderWidth, dmxChangeBorderWidth, dmxScreen, pScreen);
 }

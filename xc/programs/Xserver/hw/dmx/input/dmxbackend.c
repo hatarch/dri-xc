@@ -180,7 +180,7 @@ void dmxBackendUpdatePosition(pointer private, int x, int y)
             priv->lastY = priv->height / 2;
             XWarpPointer(priv->display, None, priv->window,
                          0, 0, 0, 0, priv->lastX, priv->lastY);
-            XSync(priv->display, False);
+            dmxSync(dmxScreen);
         }
     }
 }
@@ -265,7 +265,7 @@ void dmxBackendProcessInput(pointer private)
 	priv->lastY = priv->height / 2;
         XWarpPointer(priv->display, None, priv->window,
                      0, 0, 0, 0, priv->lastX, priv->lastY);
-        XSync(priv->display, False);
+        dmxSync(&dmxScreens[priv->screen]);
     }
 }
 

@@ -92,7 +92,7 @@ PixmapPtr dmxCreatePixmap(ScreenPtr pScreen, int width, int height, int depth)
 	pPixPriv->pixmap = XCreatePixmap(dmxScreen->display,
 					 dmxScreen->window,
 					 width, height, depth);
-	XSync(dmxScreen->display, False);
+	dmxSync(dmxScreen);
     } else {
 	pPixPriv->pixmap = (Pixmap)0;
     }
@@ -120,7 +120,7 @@ Bool dmxDestroyPixmap(PixmapPtr pPixmap)
 	return TRUE;
     if (pPixPriv->pixmap) {
 	XFreePixmap(dmxScreen->display, pPixPriv->pixmap);
-	XSync(dmxScreen->display, False);
+	dmxSync(dmxScreen);
     }
     xfree(pPixmap);
 
@@ -185,6 +185,6 @@ RegionPtr dmxBitmapToRegion(PixmapPtr pPixmap)
 
     REGION_VALIDATE(pScreen, pReg, &overlap);
 
-    XSync(dmxScreen->display, False);
+    dmxSync(dmxScreen);
     return(pReg);
 }
