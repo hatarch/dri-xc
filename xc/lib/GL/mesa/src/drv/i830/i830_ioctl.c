@@ -45,6 +45,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "glheader.h"
 #include "mtypes.h"
 #include "macros.h"
+#include "context.h"
 #include "dd.h"
 #include "swrast/swrast.h"
 
@@ -828,11 +829,6 @@ void i830FlushPrims( i830ContextPtr imesa )
    }
 }
 
-int i830_check_copy(int fd)
-{
-   return drmCommandNone(fd, DRM_I830_DOCOPY);
-}
-
 static void i830DDFlush( GLcontext *ctx )
 {
    i830ContextPtr imesa = I830_CONTEXT( ctx );
@@ -844,6 +840,150 @@ static void i830DDFinish( GLcontext *ctx  )
    i830ContextPtr imesa = I830_CONTEXT( ctx );
    i830DmaFinish( imesa );
 }
+
+
+/* This version of AllocateMemoryNV allocates only agp memory, and
+ * only does so after the point at which the driver has been
+ * initialized.
+ *
+ * Theoretically a valid context isn't required.  However, in this
+ * implementation, it is, as I'm using the hardware lock to protect
+ * the kernel data structures, and the current context to get the
+ * device fd.
+ */
+void *i830AllocateMemoryNV(GLsizei size, GLfloat readfreq,
+			    GLfloat writefreq, GLfloat priority)
+{
+   GET_CURRENT_CONTEXT(ctx);
+   i830ContextPtr imesa;
+   int region_offset;
+   drmI830MemAlloc alloc;
+   int ret;
+
+   if (I830_DEBUG & DEBUG_IOCTL)
+      fprintf(stderr, "%s sz %d %f/%f/%f\n", __FUNCTION__, size, readfreq, 
+	      writefreq, priority);
+
+   if (!ctx || (imesa = I830_CONTEXT(ctx)) == 0) 
+      return NULL;
+
+   if (getenv("I830_NO_ALLOC"))
+      return NULL;
+   
+   if (imesa->i830Screen->drmMinor < 4)
+      return NULL;
+      
+   alloc.region = I830_MEM_REGION_AGP;
+   alloc.alignment = 0;
+   alloc.size = size;
+   alloc.region_offset = &region_offset;
+
+   ret = drmCommandWriteRead( imesa->driFd,
+			      DRM_I830_ALLOC,
+			      &alloc, sizeof(alloc));
+   
+   if (ret) {
+      fprintf(stderr, "%s: DRM_I830_ALLOC ret %d\n", __FUNCTION__, ret);
+      return NULL;
+   }
+   
+   {
+      char *region_start = (char *)imesa->i830Screen->tex.map;
+      return (void *)(region_start + region_offset);
+   }
+}
+
+
+/* Called via glXFreeMemoryNV() */
+void i830FreeMemoryNV(GLvoid *pointer)
+{
+   GET_CURRENT_CONTEXT(ctx);
+   i830ContextPtr imesa;
+   int region_offset;
+   drmI830MemFree memfree;
+   int ret;
+
+   if (I830_DEBUG & DEBUG_IOCTL)
+      fprintf(stderr, "%s %p\n", __FUNCTION__, pointer);
+
+   if (!ctx || (imesa = I830_CONTEXT(ctx)) == 0) {
+      fprintf(stderr, "%s: no context\n", __FUNCTION__);
+      return;
+   }
+
+   if (imesa->i830Screen->drmMinor < 4)
+      return;
+
+   region_offset = (char *)pointer - (char *)imesa->i830Screen->tex.map;
+
+   if (region_offset < 0 || 
+       region_offset > imesa->i830Screen->tex.size) {
+      fprintf(stderr, "offset %d outside range 0..%d\n", region_offset,
+	      imesa->i830Screen->tex.size);
+      return;
+   }
+
+   memfree.region = I830_MEM_REGION_AGP;
+   memfree.region_offset = region_offset;
+   
+   ret = drmCommandWrite( imesa->driFd,
+			  DRM_I830_FREE,
+			  &memfree, sizeof(memfree));
+   
+   if (ret) 
+      fprintf(stderr, "%s: DRM_I830_FREE ret %d\n", __FUNCTION__, ret);
+}
+
+/* Called via glXGetAGPOffsetMESA() */
+GLuint i830GetAGPOffset(const GLvoid *pointer)
+{
+   GET_CURRENT_CONTEXT(ctx);
+   i830ContextPtr imesa;
+   GLuint card_offset;
+
+   if (!ctx || !(imesa = I830_CONTEXT(ctx)) ) {
+      fprintf(stderr, "%s: no context\n", __FUNCTION__);
+      return ~0;
+   }
+
+   if (!i830IsAgpMemory( imesa, pointer, 0 ))
+      return ~0;
+
+   if (imesa->i830Screen->drmMinor < 4)
+      return ~0;
+
+   card_offset = i830AgpOffsetFromVirtual( imesa, pointer );
+
+   return card_offset /* - imesa->i830Screen->agp_base */;
+}
+
+
+GLboolean i830IsAgpMemory( i830ContextPtr imesa, const GLvoid *pointer,
+			   GLint size )
+{
+   int offset = (char *)pointer - (char *)imesa->i830Screen->tex.map;
+   int valid = (size >= 0 &&
+		offset >= 0 &&
+		offset + size < imesa->i830Screen->tex.size);
+
+   if (I830_DEBUG & DEBUG_IOCTL)
+      fprintf(stderr, "i830IsAgpMemory( %p ) : %d\n", pointer, valid );
+   
+   return valid;
+}
+
+
+GLuint i830AgpOffsetFromVirtual( i830ContextPtr imesa, const GLvoid *pointer )
+{
+   int offset = (char *)pointer - (char *)imesa->i830Screen->tex.map;
+
+   if (offset < 0 || offset > imesa->i830Screen->tex.size)
+      return ~0;
+   else
+      return /* imesa->i830Screen->agp_texture_offset + */ offset;
+}
+
+
 
 void i830DDInitIoctlFuncs( GLcontext *ctx )
 {

@@ -38,6 +38,8 @@
 #include "context.h"
 #include "matrix.h"
 #include "simple_list.h"
+#include "glxextensions.h"
+
 
 #include "i830_screen.h"
 #include "i830_dri.h"
@@ -371,5 +373,40 @@ void __driRegisterExtensions( void )
 
    for (i = 0 ; i < sizeof(funcs) / sizeof(*funcs) ; i++ ) 
       _glapi_add_entrypoint( funcs[i].name, funcs[i].offset );
+
+
+   if ( driCompareGLXAPIVersion( 20030317 ) >= 0 ) {
+      typedef void *(*registerFunc)(const char *funcName, void *funcAddr);
+      registerFunc regFunc;
+      PFNGLXENABLEEXTENSIONPROC glx_enable_extension = 
+	 glXGetProcAddress( "__glXEnableExtension" );
+
+      if ( glx_enable_extension != NULL ) {
+	 /* Get pointers to libGL's __glXRegisterGLXFunction
+	  * and __glXRegisterGLXExtensionString, if they exist.
+	  */
+	 regFunc = (registerFunc) glXGetProcAddress( "__glXRegisterGLXFunction" );
+
+	 if (regFunc) {
+	    /* register our GLX extensions with libGL */
+	    void *p;
+	    p = regFunc("glXAllocateMemoryNV", (void *) i830AllocateMemoryNV);
+	    if (p)
+		;  /* XXX already registered - what to do, wrap? */
+
+	    p = regFunc("glXFreeMemoryNV", (void *) i830FreeMemoryNV);
+	    if (p)
+		;  /* XXX already registered - what to do, wrap? */
+
+	    p = regFunc("glXGetAGPOffsetMESA", (void *) i830GetAGPOffset);
+	    if (p)
+		;  /* XXX already registered - what to do, wrap? */
+
+	    glx_enable_extension( "GLX_NV_vertex_array_range", GL_TRUE );
+	    glx_enable_extension( "GLX_MESA_agp_offset", GL_TRUE );
+	 }
+      }
+   }
+
 }
 

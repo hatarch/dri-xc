@@ -43,20 +43,29 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "i830_context.h"
 
-GLuint *i830AllocDwords (i830ContextPtr imesa, int dwords);
-void i830EmitPrim( i830ContextPtr imesa );
-void i830FlushPrims( i830ContextPtr mmesa );
-void i830FlushPrimsLocked( i830ContextPtr mmesa );
-void i830FlushPrimsGetBuffer( i830ContextPtr imesa );
-void i830FlushPrimsGetBufferLocked( i830ContextPtr imesa );
-void i830WaitAgeLocked( i830ContextPtr imesa, int age );
-void i830WaitAge( i830ContextPtr imesa, int age );
-void i830DmaFinish( i830ContextPtr imesa );
-void i830RegetLockQuiescent( i830ContextPtr imesa );
-void i830DDInitIoctlFuncs( GLcontext *ctx );
-void i830CopyBuffer( const __DRIdrawablePrivate *dpriv );
-void i830PageFlip( const __DRIdrawablePrivate *dpriv );
-int i830_check_copy(int fd);
+extern GLuint *i830AllocDwords (i830ContextPtr imesa, int dwords);
+extern void i830EmitPrim( i830ContextPtr imesa );
+extern void i830FlushPrims( i830ContextPtr mmesa );
+extern void i830FlushPrimsLocked( i830ContextPtr mmesa );
+extern void i830FlushPrimsGetBuffer( i830ContextPtr imesa );
+extern void i830FlushPrimsGetBufferLocked( i830ContextPtr imesa );
+extern void i830WaitAgeLocked( i830ContextPtr imesa, int age );
+extern void i830WaitAge( i830ContextPtr imesa, int age );
+extern void i830DmaFinish( i830ContextPtr imesa );
+extern void i830RegetLockQuiescent( i830ContextPtr imesa );
+extern void i830DDInitIoctlFuncs( GLcontext *ctx );
+extern void i830CopyBuffer( const __DRIdrawablePrivate *dpriv );
+extern void i830PageFlip( const __DRIdrawablePrivate *dpriv );
+
+extern void *i830AllocateMemoryNV( GLsizei size, GLfloat readfreq,
+				   GLfloat writefreq, GLfloat priority );
+extern void i830FreeMemoryNV( GLvoid *pointer );
+extern GLuint i830GetAGPOffset( const GLvoid *pointer );
+extern GLboolean i830IsAgpMemory( i830ContextPtr imesa, const GLvoid *pointer,
+				  GLint size );
+
+extern GLuint i830AgpOffsetFromVirtual( i830ContextPtr imesa, const GLvoid *p );
+
 
 #define I830_STATECHANGE(imesa, flag)               	\
 do {  							\
