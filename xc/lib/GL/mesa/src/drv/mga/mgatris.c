@@ -160,7 +160,11 @@ void mgaDDChooseRenderState( GLcontext *ctx )
       if (flags & DD_STENCIL)                      shared |= MGA_FALLBACK_BIT;
 
       ind = shared;
+#if 0
       if (flags & DD_POINT_SMOOTH)                 ind |= MGA_ANTIALIAS_BIT;
+#else
+      if (flags & DD_POINT_SMOOTH)                 ind |= MGA_FALLBACK_BIT;
+#endif
 
       mmesa->renderindex = ind;
       mmesa->PointsFunc = points_tab[ind];
@@ -168,7 +172,11 @@ void mgaDDChooseRenderState( GLcontext *ctx )
 	 mmesa->IndirectTriangles |= DD_POINT_SW_RASTERIZE;
 
       ind = shared;
+#if 0
       if (flags & DD_LINE_SMOOTH)                   ind |= MGA_ANTIALIAS_BIT;
+#else
+      if (flags & DD_LINE_SMOOTH)                   ind |= MGA_FALLBACK_BIT;
+#endif
       if (flags & DD_LINE_STIPPLE)                  ind |= MGA_FALLBACK_BIT;
 
       mmesa->renderindex |= ind;

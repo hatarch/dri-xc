@@ -43,7 +43,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "gamma_regs.h"
 #include "gamma_macros.h"
 #include "gamma_texture.h"
-#include "xmesaP.h"
 
 typedef struct {
     int           regionCount;       /* Count of register regions */
@@ -140,8 +139,8 @@ extern void       gammaLoadHWMatrix(void);
 extern void       gammaInitHW(gammaContextPrivate *gcp);
 
 extern float                IdentityMatrix[16];
-extern XMesaContext         nullCC;
-extern XMesaContext         gCC;
+extern __DRIcontextPrivate *nullCC;
+extern __DRIcontextPrivate *gCC;
 extern gammaContextPrivate *gCCPriv;
 
 #endif

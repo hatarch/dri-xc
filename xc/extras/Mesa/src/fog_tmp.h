@@ -87,7 +87,7 @@ static void TAG(make_fog_coord)( struct vertex_buffer *VB,
       GLubyte r = 255;
 
       if (ctx->Fog.Mode == GL_LINEAR) {
-	 GLfloat f = 1.0 - (ctx->Fog.End / (ctx->Fog.End - ctx->Fog.Start));
+	 GLfloat f = 1.0 - ctx->Fog.End / (ctx->Fog.End - ctx->Fog.Start);
 	 CLAMP_FLOAT_COLOR( f );
 	 FLOAT_COLOR_TO_UBYTE_COLOR(r, f);
       } 

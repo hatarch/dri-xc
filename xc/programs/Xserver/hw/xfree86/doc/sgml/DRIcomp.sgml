@@ -9,8 +9,12 @@
       <author>
           <htmlurl url="http://www.precisioninsight.com/"
             name="Precision Insight, Inc.">
-      <date>$Date$
+      <date>18 May 2000
         
+    <ident>
+    $XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/DRI.sgml,v 1.3 2000/04/05 05:38:41 brianp Exp $
+    </ident>
+
     <toc>
 
     <sect>Preamble
@@ -39,6 +43,7 @@
           3dfx, Voodoo3, Voodoo4, and Voodoo5 are registered trademarks of
           3dfx Interactive, Incorporated.
 	  Matrox is a registered trademark of Matrox Electronic Systems Ltd.
+	  ATI RAGE is a registered trademark of ATI Technologies, Inc.
           All other trademarks mentioned are the property of their
           respective owners.
 
@@ -85,6 +90,13 @@
         For Matrox G400 hardware, you'll also need:
         <itemize>
           <item>Linux kernel 2.3.51.  Other kernel versions may work but
+            this one is known to work.
+        </itemize>
+
+      <p>
+        For ATI RAGE hardware, you'll also need:
+        <itemize>
+          <item>Linux kernel 2.?.?.  Other kernel versions may work but
             this one is known to work.
         </itemize>
 
@@ -286,7 +298,7 @@
             #define DefaultGcc2i386Opt -O2
             #define LibraryCDebugFlags -O2
             #define BuildServersOnly YES
-            #define XF86CardDrivers vga tdfx mga
+            #define XF86CardDrivers vga tdfx mga r128
             #define LinuxDistribution LinuxRedHat
             #define DefaultCCOptions -ansi GccWarningOptions -pipe
             #define BuildXF86DRI YES
@@ -294,6 +306,7 @@
             /* Optionally turn these on for debugging */
             /* #define GlxBuiltInTdfx YES */
             /* #define GlxBuiltInMga YES */
+            /* #define GlxBuiltInR128 YES */
             /* #define DoLoadableServer NO */
             #define SharedLibFont NO
           </verb>
@@ -349,6 +362,7 @@
         <p>
           For the 3dfx Voodoo, you should see <em>tdfx.o</em>.
           For the Matrox G400, you should see <em>mga.o</em>.
+          For the ATI RAGE 128, you should see <em>r128.o</em>.
         <p>
           If the DRI kernel module(s) failed to build you should verify
           that you're using the right version of the Linux kernel.
@@ -449,28 +463,16 @@
 
     <sect>X Server Start-up
       <p>
-        Before starting the X server you'll need to install the DRI kernel
-        module(s).
-        For example, to install the <tt>tdfx.so</tt> module for 3dfx hardware:
-        <verb>
-            cd ~/DRI-CVS/build/xc/programs/Xserver/hw/xfree86/os-support/linux/drm/kernel
-            su
-            insmod tdfx.o
-            exit
-        </verb>
-      <p>
-        For the Matrox G400:
-        <verb>
-            insmod mga.o
-        </verb>
-      <p>
-        You can verify that the module is loaded with <tt>lsmod</tt>.
-      <p>
-        Now start the X server:
+        The X server can be started with:
       <p>
         <verb>
             xinit -- /usr/XF86-main/bin/XFree86
         </verb>
+      <p>
+        Automatic loading of DRM kernel modules was added to the X server
+        in XFree86 4.0.1.
+        This feature, and manual loading of kernel modules, is documented
+        in the DRI user guide.
       <p>
         At this point your X server should be up and running with
         hardware-accelerated direct rendering.
@@ -485,5 +487,3 @@
   <!-- Local Variables: -->
   <!-- fill-column: 72  -->
   <!-- End:             -->
-
-

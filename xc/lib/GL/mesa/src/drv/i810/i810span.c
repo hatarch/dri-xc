@@ -88,7 +88,7 @@ do {								\
    rgba[0] = (p >> 8) & 0xf8;					\
    rgba[1] = (p >> 3) & 0xfc;					\
    rgba[2] = (p << 3) & 0xf8;					\
-   rgba[3] = 0;			/* or 255? */			\
+   rgba[3] = 255;						\
 } while(0)
 
 #define TAG(x) i810##x##_565
@@ -113,7 +113,7 @@ do {								\
    rgba[0] = (p >> 7) & 0xf8;					\
    rgba[1] = (p >> 3) & 0xf8;					\
    rgba[2] = (p << 3) & 0xf8;					\
-   rgba[3] = 0;			/* or 255? */			\
+   rgba[3] = 255;						\
 } while(0)
 
 #define TAG(x) i810##x##_555
@@ -125,10 +125,10 @@ do {								\
 /* 16 bit depthbuffer functions.
  */
 #define WRITE_DEPTH( _x, _y, d ) \
-   *(GLdepth *)(buf + _x*2 + _y*pitch)  = d;
+   *(GLushort *)(buf + _x*2 + _y*pitch)  = d;
 
 #define READ_DEPTH( d, _x, _y )	\
-   d = *(GLdepth *)(buf + _x*2 + _y*pitch);	 
+   d = *(GLushort *)(buf + _x*2 + _y*pitch);	 
 
 /*     d = 0xffff; */
 
