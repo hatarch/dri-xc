@@ -131,11 +131,6 @@ static void TDFXFreeScreen(int scrnIndex, int flags);
 static int TDFXValidMode(int scrnIndex, DisplayModePtr mode, Bool
 		       verbose, int flags);
 
-#ifdef XF86DRI
-/* Enter or leave automatic fullscreen mode (for DRI only) */
-static Bool TDFXSetFullScreenMode(int scrnIndex, Bool fullscreen);
-#endif
-
 #ifdef DPMSExtension
 /* Switch to various Display Power Management System levels */
 static void TDFXDisplayPowerManagementSet(ScrnInfoPtr pScrn, 
@@ -208,6 +203,20 @@ static const char *vgahwSymbols[] = {
     0
 };
 
+static const char *ramdacSymbols[] = {
+    "xf86InitCursor",
+    "xf86CreateCursorInfoRec",
+    "xf86DestroyCursorInfoRec",
+    NULL
+};
+
+static const char *ddcSymbols[] = {
+    "xf86PrintEDID",
+    "xf86DoEDID_DDC1",
+    NULL
+};
+
+#ifdef XFree86LOADER
 static const char *fbSymbols[] = {
     "fbScreenInit",
     NULL
@@ -227,19 +236,6 @@ static const char *xaaSymbols[] = {
     "XAACachePlanarMonoStipple",
     "XAAScreenIndex",
     "XAAReverseBitOrder",
-    NULL
-};
-
-static const char *ramdacSymbols[] = {
-    "xf86InitCursor",
-    "xf86CreateCursorInfoRec",
-    "xf86DestroyCursorInfoRec",
-    NULL
-};
-
-static const char *ddcSymbols[] = {
-    "xf86PrintEDID",
-    "xf86DoEDID_DDC1",
     NULL
 };
 
@@ -287,8 +283,6 @@ static const char *driSymbols[] = {
 };
 
 #endif
-
-#ifdef XFree86LOADER
 
 static MODULESETUPPROTO(tdfxSetup);
 
@@ -390,7 +384,7 @@ TDFXAvailableOptions(int chipid, int busid)
     return TDFXOptions;
 }
 
-void
+static void
 TDFXProbeDDC(ScrnInfoPtr pScrn, int index)
 {
     vbeInfoPtr pVbe;
@@ -462,9 +456,6 @@ TDFXProbe(DriverPtr drv, int flags) {
 	pScrn->LeaveVT = TDFXLeaveVT;
 	pScrn->FreeScreen = TDFXFreeScreen;
 	pScrn->ValidMode = TDFXValidMode;
-#ifdef XF86DRI
-	pScrn->FullScreenMode = TDFXSetFullScreenMode;
-#endif
 	foundScreen = TRUE;
     }
   }
@@ -1413,7 +1404,7 @@ TDFXModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 {
   vgaHWPtr hwp;
   TDFXPtr pTDFX;
-  int hd, hbs, hss, hse, hbe, ht, hskew;
+  int hd = 0, hbs = 0, hss = 0, hse = 0, hbe = 0, ht = 0, hskew = 0;
   Bool dbl;
 
   hwp = VGAHWPTR(pScrn);
@@ -2073,16 +2064,6 @@ TDFXSaveScreen(ScreenPtr pScreen, int mode)
   }
   return TRUE;
 }
-
-#ifdef XF86DRI
-static Bool
-TDFXSetFullScreenMode(int scrnIndex, Bool fullscreen)
-{
-    xf86DrvMsg(scrnIndex, X_INFO, "Fullscreen = %d\n", fullscreen);
-    return TRUE;
-}
-#endif
-
 
 #ifdef DPMSExtension
 static void

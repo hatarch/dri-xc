@@ -26,9 +26,11 @@ static void TDFXDRISwapContext(ScreenPtr pScreen, DRISyncType syncType,
 			       void *readContextStore,
 			       DRIContextType writeContextType, 
 			       void *writeContextStore);
+static Bool TDFXDRIFullScreen(ScreenPtr pScreen, Bool fullscreen);;
 static void TDFXDRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index);
 static void TDFXDRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg, 
 			       RegionPtr prgnSrc, CARD32 index);
+
 
 static Bool
 TDFXInitVisualConfigs(ScreenPtr pScreen)
@@ -371,6 +373,7 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
   pDRIInfo->SwapContext = TDFXDRISwapContext;
   pDRIInfo->InitBuffers = TDFXDRIInitBuffers;
   pDRIInfo->MoveBuffers = TDFXDRIMoveBuffers;
+  pDRIInfo->FullScreen = TDFXDRIFullScreen;
   pDRIInfo->bufferRequests = DRI_ALL_WINDOWS;
 
   if (!DRIScreenInit(pScreen, pDRIInfo, &pTDFX->drmSubFD)) {
@@ -689,4 +692,11 @@ TDFXDRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg,
   }
 
   pTDFX->AccelInfoRec->NeedToSync = TRUE;
+}
+
+static Bool
+TDFXDRIFullScreen(ScreenPtr pScreen, Bool fullscreen)
+{
+    xf86DrvMsg(pScreen->myNum, X_INFO, "Fullscreen = %d\n", fullscreen);
+    return TRUE;
 }
