@@ -1,6 +1,6 @@
 
-#define DefaultGcc2i386Opt -g -O2
-#define LibraryCDebugFlags -g -O2
+#define DefaultGcc2i386Opt -g -O2 -mcpu=ev6
+#define LibraryCDebugFlags -g -O2 -mcpu=ev6
 #define BuildServersOnly YES
 #define XF86CardDrivers tdfx
 #define LinuxDistribution LinuxRedHat
@@ -17,8 +17,16 @@
 #define MesaUse3DNow
 #endif
 
-/* To do profiling turn on this plus one of the builtin drivers*/
-/* #define ProfileLibGlx YES */
+/* To do profiling of the dynamically loaded 'xyz_dri.so' object, turn
+ * this on.
+ * Use 'xc/lib/GL/makeprofile.sh' to make it work.
+ */
+/* #define GlxSoProf YES */
+
+#ifdef GlxSoProf
+#  undef DefaultCCOptions
+#  define DefaultCCOptions -ansi GccWarningOptions -pipe -g -p
+#endif
 
 /* Optionally turn these on for debugging */
 /* #define GlxBuiltInTdfx YES */
