@@ -26,8 +26,7 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 		-I$(XF86DRIVERSRC)/tdfx \
 		-I$(XF86COMSRC) \
 		-I$(GLXLIBSRC)/dri/drm \
-		-I$(GLXLIBSRC)/include \
-		-I$(XTOP)/include
+		-I$(GLXLIBSRC)/include
 #endif
 
 MESA_INCLUDES = -I$(MESASRCDIR)/src \
