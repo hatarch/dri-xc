@@ -31,16 +31,9 @@
 #include "texformat.h"
 
 extern GLboolean
-_mesa_convert_teximage( GLint mesaFormat,
-			GLint width, GLint height,
-			GLenum format, GLenum type,
-			const struct gl_pixelstore_attrib *packing,
-			const GLvoid *srcImage, GLvoid *dstImage );
-
-extern GLboolean
 _mesa_convert_texsubimage( GLint mesaFormat,
 			   GLint xoffset, GLint yoffset,
-			   GLint width, GLint height, GLint pitch,
+			   GLint width, GLint height, GLint stride,
 			   GLenum format, GLenum type,
 			   const struct gl_pixelstore_attrib *packing,
 			   const GLvoid *srcImage, GLvoid *dstImage );

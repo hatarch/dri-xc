@@ -42,9 +42,8 @@
 
 
 struct gl_texture_convert {
-   GLint xoffset, yoffset;		/* TexSubImage only */
-   GLint width, height;
-   GLint pitch;				/* TexSubImage only */
+   GLint xoffset, yoffset;
+   GLint width, height, stride;
 
    GLenum format, type;
 
@@ -58,7 +57,8 @@ struct gl_texture_convert {
 
 typedef GLboolean (*convert_func)( struct gl_texture_convert *convert );
 
-#define CONVERT_PACKING_BIT	0x1
+#define CONVERT_STRIDE_BIT	0x1
+#define CONVERT_PACKING_BIT	0x2
 
 
 
@@ -67,8 +67,7 @@ typedef GLboolean (*convert_func)( struct gl_texture_convert *convert );
  */
 
 #define DST_TYPE		GLuint
-#define DST_TEXEL_BYTES		4
-#define DST_DWORD_SHIFT		0
+#define DST_TEXELS_PER_DWORD	1
 
 #define CONVERT_TEXEL( src )						\
 		PACK_COLOR_8888( src[0], src[1], src[2], src[4] )
@@ -93,36 +92,30 @@ typedef GLboolean (*convert_func)( struct gl_texture_convert *convert );
 #include "texutil_tmp.h"
 
 
-#define FUNC( name )							\
-static GLboolean name##_rgba8888( struct gl_texture_convert *convert )	\
-{									\
-   convert_func *tab;							\
-   GLint index = convert->index;					\
-									\
-   if ( convert->format == GL_RGBA &&					\
-	( convert->type == GL_UNSIGNED_BYTE ||				\
-	  convert->type == GL_UNSIGNED_INT_8_8_8_8 ) )			\
-   {									\
-      tab = name##_tab_rgba8888_direct;					\
-   }									\
-   else if ( convert->format == GL_RGB &&				\
-	     convert->type == GL_UNSIGNED_BYTE )			\
-   {									\
-      tab = name##_tab_rgb888_to_rgba8888;				\
-   }									\
-   else									\
-   {									\
-      /* Can't handle this source format/type combination */		\
-      return GL_FALSE;							\
-   }									\
-									\
-   return tab[index]( convert );					\
+static GLboolean convert_rgba8888( struct gl_texture_convert *convert )
+{
+   convert_func *tab;
+   GLint index = convert->index;
+
+   if ( convert->format == GL_RGBA &&
+	( convert->type == GL_UNSIGNED_BYTE ||
+	  convert->type == GL_UNSIGNED_INT_8_8_8_8 ) )
+   {
+      tab = convert_tab_rgba8888_direct;
+   }
+   else if ( convert->format == GL_RGB &&
+	     convert->type == GL_UNSIGNED_BYTE )
+   {
+      tab = convert_tab_rgb888_to_rgba8888;
+   }
+   else
+   {
+      /* Can't handle this source format/type combination */
+      return GL_FALSE;
+   }
+
+   return tab[index]( convert );
 }
-
-FUNC( convert_teximage )
-FUNC( convert_texsubimage )
-
-#undef FUNC
 
 
 
@@ -131,8 +124,7 @@ FUNC( convert_texsubimage )
  */
 
 #define DST_TYPE		GLuint
-#define DST_TEXEL_BYTES		4
-#define DST_DWORD_SHIFT		0
+#define DST_TEXELS_PER_DWORD	1
 
 #define CONVERT_TEXEL( src )						\
 		PACK_COLOR_8888( src[3], src[0], src[1], src[2] )
@@ -169,40 +161,34 @@ FUNC( convert_texsubimage )
 #include "texutil_tmp.h"
 
 
-#define FUNC( name )							\
-static GLboolean name##_argb8888( struct gl_texture_convert *convert )	\
-{									\
-   convert_func *tab;							\
-   GLint index = convert->index;					\
-									\
-   if ( convert->format == GL_BGRA &&					\
-	convert->type == GL_UNSIGNED_INT_8_8_8_8_REV )			\
-   {									\
-      tab = name##_tab_argb8888_direct;					\
-   }									\
-   else if ( convert->format == GL_RGBA &&				\
-	     convert->type == GL_UNSIGNED_BYTE )			\
-   {									\
-      tab = name##_tab_rgba8888_to_argb8888;				\
-   }									\
-   else if ( convert->format == GL_RGB &&				\
-	     convert->type == GL_UNSIGNED_BYTE )			\
-   {									\
-      tab = name##_tab_rgb888_to_argb8888;				\
-   }									\
-   else									\
-   {									\
-      /* Can't handle this source format/type combination */		\
-      return GL_FALSE;							\
-   }									\
-									\
-   return tab[index]( convert );					\
+static GLboolean convert_argb8888( struct gl_texture_convert *convert )
+{
+   convert_func *tab;
+   GLint index = convert->index;
+
+   if ( convert->format == GL_BGRA &&
+	convert->type == GL_UNSIGNED_INT_8_8_8_8_REV )
+   {
+      tab = convert_tab_argb8888_direct;
+   }
+   else if ( convert->format == GL_RGBA &&
+	     convert->type == GL_UNSIGNED_BYTE )
+   {
+      tab = convert_tab_rgba8888_to_argb8888;
+   }
+   else if ( convert->format == GL_RGB &&
+	     convert->type == GL_UNSIGNED_BYTE )
+   {
+      tab = convert_tab_rgb888_to_argb8888;
+   }
+   else
+   {
+      /* Can't handle this source format/type combination */
+      return GL_FALSE;
+   }
+
+   return tab[index]( convert );
 }
-
-FUNC( convert_teximage )
-FUNC( convert_texsubimage )
-
-#undef FUNC
 
 
 
@@ -211,15 +197,7 @@ FUNC( convert_texsubimage )
  */
 
 static GLboolean
-convert_teximage_rgb888( struct gl_texture_convert *convert )
-{
-   /* This is a placeholder for now...
-    */
-   return GL_FALSE;
-}
-
-static GLboolean
-convert_texsubimage_rgb888( struct gl_texture_convert *convert )
+convert_rgb888( struct gl_texture_convert *convert )
 {
    /* This is a placeholder for now...
     */
@@ -233,8 +211,7 @@ convert_texsubimage_rgb888( struct gl_texture_convert *convert )
  */
 
 #define DST_TYPE		GLushort
-#define DST_TEXEL_BYTES		2
-#define DST_DWORD_SHIFT		1
+#define DST_TEXELS_PER_DWORD	2
 
 #define CONVERT_TEXEL( src )						\
 		PACK_COLOR_565( src[0], src[1], src[2] )
@@ -275,40 +252,34 @@ convert_texsubimage_rgb888( struct gl_texture_convert *convert )
 #include "texutil_tmp.h"
 
 
-#define FUNC( name )							\
-static GLboolean name##_rgb565( struct gl_texture_convert *convert )	\
-{									\
-   convert_func *tab;							\
-   GLint index = convert->index;					\
-									\
-   if ( convert->format == GL_RGB &&					\
-	convert->type == GL_UNSIGNED_SHORT_5_6_5 )			\
-   {									\
-      tab = name##_tab_rgb565_direct;					\
-   }									\
-   else if ( convert->format == GL_RGB &&				\
-	     convert->type == GL_UNSIGNED_BYTE )			\
-   {									\
-      tab = name##_tab_rgb888_to_rgb565;				\
-   }									\
-   else if ( convert->format == GL_RGBA &&				\
-	     convert->type == GL_UNSIGNED_BYTE )			\
-   {									\
-      tab = name##_tab_rgba8888_to_rgb565;				\
-   }									\
-   else									\
-   {									\
-      /* Can't handle this source format/type combination */		\
-      return GL_FALSE;							\
-   }									\
-									\
-   return tab[index]( convert );					\
+static GLboolean convert_rgb565( struct gl_texture_convert *convert )
+{
+   convert_func *tab;
+   GLint index = convert->index;
+
+   if ( convert->format == GL_RGB &&
+	convert->type == GL_UNSIGNED_SHORT_5_6_5 )
+   {
+      tab = convert_tab_rgb565_direct;
+   }
+   else if ( convert->format == GL_RGB &&
+	     convert->type == GL_UNSIGNED_BYTE )
+   {
+      tab = convert_tab_rgb888_to_rgb565;
+   }
+   else if ( convert->format == GL_RGBA &&
+	     convert->type == GL_UNSIGNED_BYTE )
+   {
+      tab = convert_tab_rgba8888_to_rgb565;
+   }
+   else
+   {
+      /* Can't handle this source format/type combination */
+      return GL_FALSE;
+   }
+
+   return tab[index]( convert );
 }
-
-FUNC( convert_teximage )
-FUNC( convert_texsubimage )
-
-#undef FUNC
 
 
 
@@ -317,8 +288,7 @@ FUNC( convert_texsubimage )
  */
 
 #define DST_TYPE		GLushort
-#define DST_TEXEL_BYTES		2
-#define DST_DWORD_SHIFT		1
+#define DST_TEXELS_PER_DWORD	2
 
 #define CONVERT_TEXEL( src )						\
 		PACK_COLOR_4444( src[3], src[0], src[1], src[2] )
@@ -345,35 +315,29 @@ FUNC( convert_texsubimage )
 #include "texutil_tmp.h"
 
 
-#define FUNC( name )							\
-static GLboolean name##_argb4444( struct gl_texture_convert *convert )	\
-{									\
-   convert_func *tab;							\
-   GLint index = convert->index;					\
-									\
-   if ( convert->format == GL_BGRA &&					\
-	convert->type == GL_UNSIGNED_SHORT_4_4_4_4_REV )		\
-   {									\
-      tab = name##_tab_argb4444_direct;					\
-   }									\
-   else if ( convert->format == GL_RGBA &&				\
-	     convert->type == GL_UNSIGNED_BYTE )			\
-   {									\
-      tab = name##_tab_rgba8888_to_argb4444;				\
-   }									\
-   else									\
-   {									\
-      /* Can't handle this source format/type combination */		\
-      return GL_FALSE;							\
-   }									\
-									\
-   return tab[index]( convert );					\
+static GLboolean convert_argb4444( struct gl_texture_convert *convert )
+{
+   convert_func *tab;
+   GLint index = convert->index;
+
+   if ( convert->format == GL_BGRA &&
+	convert->type == GL_UNSIGNED_SHORT_4_4_4_4_REV )
+   {
+      tab = convert_tab_argb4444_direct;
+   }
+   else if ( convert->format == GL_RGBA &&
+	     convert->type == GL_UNSIGNED_BYTE )
+   {
+      tab = convert_tab_rgba8888_to_argb4444;
+   }
+   else
+   {
+      /* Can't handle this source format/type combination */
+      return GL_FALSE;
+   }
+
+   return tab[index]( convert );
 }
-
-FUNC( convert_teximage )
-FUNC( convert_texsubimage )
-
-#undef FUNC
 
 
 
@@ -382,8 +346,7 @@ FUNC( convert_texsubimage )
  */
 
 #define DST_TYPE		GLushort
-#define DST_TEXEL_BYTES		2
-#define DST_DWORD_SHIFT		1
+#define DST_TEXELS_PER_DWORD	2
 
 #define CONVERT_TEXEL( src )						\
 		PACK_COLOR_1555( src[3], src[0], src[1], src[2] )
@@ -410,35 +373,29 @@ FUNC( convert_texsubimage )
 #include "texutil_tmp.h"
 
 
-#define FUNC( name )							\
-static GLboolean name##_argb1555( struct gl_texture_convert *convert )	\
-{									\
-   convert_func *tab;							\
-   GLint index = convert->index;					\
-									\
-   if ( convert->format == GL_BGRA &&					\
-	convert->type == GL_UNSIGNED_SHORT_1_5_5_5_REV )		\
-   {									\
-      tab = name##_tab_argb1555_direct;					\
-   }									\
-   else if ( convert->format == GL_RGBA &&				\
-	     convert->type == GL_UNSIGNED_BYTE )			\
-   {									\
-      tab = name##_tab_rgba8888_to_argb1555;				\
-   }									\
-   else									\
-   {									\
-      /* Can't handle this source format/type combination */		\
-      return GL_FALSE;							\
-   }									\
-									\
-   return tab[index]( convert );					\
+static GLboolean convert_argb1555( struct gl_texture_convert *convert )
+{
+   convert_func *tab;
+   GLint index = convert->index;
+
+   if ( convert->format == GL_BGRA &&
+	convert->type == GL_UNSIGNED_SHORT_1_5_5_5_REV )
+   {
+      tab = convert_tab_argb1555_direct;
+   }
+   else if ( convert->format == GL_RGBA &&
+	     convert->type == GL_UNSIGNED_BYTE )
+   {
+      tab = convert_tab_rgba8888_to_argb1555;
+   }
+   else
+   {
+      /* Can't handle this source format/type combination */
+      return GL_FALSE;
+   }
+
+   return tab[index]( convert );
 }
-
-FUNC( convert_teximage )
-FUNC( convert_texsubimage )
-
-#undef FUNC
 
 
 
@@ -447,8 +404,7 @@ FUNC( convert_texsubimage )
  */
 
 #define DST_TYPE		GLushort
-#define DST_TEXEL_BYTES		2
-#define DST_DWORD_SHIFT		1
+#define DST_TEXELS_PER_DWORD	2
 
 #define CONVERT_TEXEL( src )						\
 		PACK_COLOR_88( src[0], src[1] )
@@ -489,40 +445,34 @@ FUNC( convert_texsubimage )
 #include "texutil_tmp.h"
 
 
-#define FUNC( name )							\
-static GLboolean name##_al88( struct gl_texture_convert *convert )	\
-{									\
-   convert_func *tab;							\
-   GLint index = convert->index;					\
-									\
-   if ( convert->format == GL_LUMINANCE_ALPHA &&			\
-	convert->type == GL_UNSIGNED_BYTE )				\
-   {									\
-      tab = name##_tab_al88_direct;					\
-   }									\
-   else if ( convert->format == GL_ALPHA &&				\
-	     convert->type == GL_UNSIGNED_BYTE )			\
-   {									\
-      tab = name##_tab_a8_to_al88;					\
-   }									\
-   else if ( convert->format == GL_LUMINANCE &&				\
-	     convert->type == GL_UNSIGNED_BYTE )			\
-   {									\
-      tab = name##_tab_l8_to_al88;					\
-   }									\
-   else									\
-   {									\
-      /* Can't handle this source format/type combination */		\
-      return GL_FALSE;							\
-   }									\
-									\
-   return tab[index]( convert );					\
+static GLboolean convert_al88( struct gl_texture_convert *convert )
+{
+   convert_func *tab;
+   GLint index = convert->index;
+
+   if ( convert->format == GL_LUMINANCE_ALPHA &&
+	convert->type == GL_UNSIGNED_BYTE )
+   {
+      tab = convert_tab_al88_direct;
+   }
+   else if ( convert->format == GL_ALPHA &&
+	     convert->type == GL_UNSIGNED_BYTE )
+   {
+      tab = convert_tab_a8_to_al88;
+   }
+   else if ( convert->format == GL_LUMINANCE &&
+	     convert->type == GL_UNSIGNED_BYTE )
+   {
+      tab = convert_tab_l8_to_al88;
+   }
+   else
+   {
+      /* Can't handle this source format/type combination */
+      return GL_FALSE;
+   }
+
+   return tab[index]( convert );
 }
-
-FUNC( convert_teximage )
-FUNC( convert_texsubimage )
-
-#undef FUNC
 
 
 
@@ -531,15 +481,7 @@ FUNC( convert_texsubimage )
  */
 
 static GLboolean
-convert_teximage_rgb332( struct gl_texture_convert *convert )
-{
-   /* This is a placeholder for now...
-    */
-   return GL_FALSE;
-}
-
-static GLboolean
-convert_texsubimage_rgb332( struct gl_texture_convert *convert )
+convert_rgb332( struct gl_texture_convert *convert )
 {
    /* This is a placeholder for now...
     */
@@ -553,10 +495,9 @@ convert_texsubimage_rgb332( struct gl_texture_convert *convert )
  */
 
 #define DST_TYPE		GLubyte
-#define DST_TEXEL_BYTES		1
-#define DST_DWORD_SHIFT		2
+#define DST_TEXELS_PER_DWORD	4
 
-#define CONVERT_TEXEL( src )		src[0]
+#define CONVERT_TEXEL( src )	src[0]
 
 #define CONVERT_DIRECT
 
@@ -566,65 +507,44 @@ convert_texsubimage_rgb332( struct gl_texture_convert *convert )
 #include "texutil_tmp.h"
 
 
-#define FUNC( name )							\
-static GLboolean name##_ci8( struct gl_texture_convert *convert )	\
-{									\
-   convert_func *tab;							\
-   GLint index = convert->index;					\
-									\
-   if ( ( convert->format == GL_ALPHA ||				\
-	  convert->format == GL_LUMINANCE ||				\
-	  convert->format == GL_INTENSITY ||				\
-	  convert->format == GL_COLOR_INDEX ) &&			\
-	convert->type == GL_UNSIGNED_BYTE )				\
-   {									\
-      tab = name##_tab_ci8_direct;					\
-   }									\
-   else									\
-   {									\
-      /* Can't handle this source format/type combination */		\
-      return GL_FALSE;							\
-   }									\
-									\
-   return tab[index]( convert );					\
+static GLboolean convert_ci8( struct gl_texture_convert *convert )
+{
+   convert_func *tab;
+   GLint index = convert->index;
+
+   if ( ( convert->format == GL_ALPHA ||
+	  convert->format == GL_LUMINANCE ||
+	  convert->format == GL_INTENSITY ||
+	  convert->format == GL_COLOR_INDEX ) &&
+	convert->type == GL_UNSIGNED_BYTE )
+   {
+      tab = convert_tab_ci8_direct;
+   }
+   else
+   {
+      /* Can't handle this source format/type combination */
+      return GL_FALSE;
+   }
+
+   return tab[index]( convert );
 }
 
-FUNC( convert_teximage )
-FUNC( convert_texsubimage )
-
-#undef FUNC
 
 
 
-
-static convert_func gl_convert_teximage_tab[] = {
-   convert_teximage_rgba8888,
-   convert_teximage_argb8888,
-   convert_teximage_rgb888,
-   convert_teximage_rgb565,
-   convert_teximage_argb4444,
-   convert_teximage_argb1555,
-   convert_teximage_al88,
-   convert_teximage_rgb332,
-   convert_teximage_ci8,		/* These are all the same... */
-   convert_teximage_ci8,
-   convert_teximage_ci8,
-   convert_teximage_ci8,
-};
-
-static convert_func gl_convert_texsubimage_tab[] = {
-   convert_texsubimage_rgba8888,
-   convert_texsubimage_argb8888,
-   convert_texsubimage_rgb888,
-   convert_texsubimage_rgb565,
-   convert_texsubimage_argb4444,
-   convert_texsubimage_argb1555,
-   convert_texsubimage_al88,
-   convert_texsubimage_rgb332,
-   convert_texsubimage_ci8,		/* These are all the same... */
-   convert_texsubimage_ci8,
-   convert_texsubimage_ci8,
-   convert_texsubimage_ci8,
+static convert_func gl_convert_tab[] = {
+   convert_rgba8888,
+   convert_argb8888,
+   convert_rgb888,
+   convert_rgb565,
+   convert_argb4444,
+   convert_argb1555,
+   convert_al88,
+   convert_rgb332,
+   convert_ci8,				/* These are all the same... */
+   convert_ci8,
+   convert_ci8,
+   convert_ci8,
 };
 
 
@@ -638,8 +558,13 @@ convert_needs_packing( const struct gl_pixelstore_attrib *packing,
 		       GLenum format, GLenum type )
 {
    if ( ( packing->Alignment == 1 ||
-	  ( packing->Alignment == 4 &&	/* Pick up the common Q3 case... */
-	    format == GL_RGBA && type == GL_UNSIGNED_BYTE ) ) &&
+#if 0
+	  ( packing->Alignment == 4 &&	/* Pick up the common Q3A case... */
+	    format == GL_RGBA && type == GL_UNSIGNED_BYTE )
+#else
+	  0
+#endif
+      ) &&
 	packing->RowLength == 0 &&
 	packing->SkipPixels == 0 &&
 	packing->SkipRows == 0 &&
@@ -649,7 +574,7 @@ convert_needs_packing( const struct gl_pixelstore_attrib *packing,
 	packing->LsbFirst == GL_FALSE ) {
       return GL_FALSE;
    } else {
-      if ( DBG ) {
+      if ( 0 ) {
 	 fprintf( stderr, "convert needs packing:\n" );
 	 fprintf( stderr, "     Alignment = %d\n", packing->Alignment );
 	 fprintf( stderr, "     RowLength = %d\n", packing->RowLength );
@@ -666,44 +591,9 @@ convert_needs_packing( const struct gl_pixelstore_attrib *packing,
 
 
 GLboolean
-_mesa_convert_teximage( GLint mesaFormat,
-			GLint width, GLint height,
-			GLenum format, GLenum type,
-			const struct gl_pixelstore_attrib *packing,
-			const GLvoid *srcImage, GLvoid *dstImage )
-{
-   struct gl_texture_convert convert;
-
-   ASSERT( packing );
-   ASSERT( srcImage );
-   ASSERT( dstImage );
-
-   ASSERT( mesaFormat >= MESA_FORMAT_RGBA8888 );
-   ASSERT( mesaFormat <= MESA_FORMAT_CI8 );
-
-   /* Make it easier to pass all the parameters around.
-    */
-   convert.width = width;
-   convert.height = height;
-   convert.format = format;
-   convert.type = type;
-   convert.packing = packing;
-   convert.srcImage = srcImage;
-   convert.dstImage = dstImage;
-
-   convert.index = 0;
-
-   if ( convert_needs_packing( packing, format, type ) )
-      convert.index |= CONVERT_PACKING_BIT;
-
-   return gl_convert_teximage_tab[mesaFormat]( &convert );
-}
-
-
-GLboolean
 _mesa_convert_texsubimage( GLint mesaFormat,
 			   GLint xoffset, GLint yoffset,
-			   GLint width, GLint height, GLint pitch,
+			   GLint width, GLint height, GLint stride,
 			   GLenum format, GLenum type,
 			   const struct gl_pixelstore_attrib *packing,
 			   const GLvoid *srcImage, GLvoid *dstImage )
@@ -723,7 +613,7 @@ _mesa_convert_texsubimage( GLint mesaFormat,
    convert.yoffset = yoffset;
    convert.width = width;
    convert.height = height;
-   convert.pitch = pitch;
+   convert.stride = stride;
    convert.format = format;
    convert.type = type;
    convert.packing = packing;
@@ -732,10 +622,13 @@ _mesa_convert_texsubimage( GLint mesaFormat,
 
    convert.index = 0;
 
+   if ( width != stride )
+      convert.index |= CONVERT_STRIDE_BIT;
+
    if ( convert_needs_packing( packing, format, type ) )
       convert.index |= CONVERT_PACKING_BIT;
 
-   return gl_convert_texsubimage_tab[mesaFormat]( &convert );
+   return gl_convert_tab[mesaFormat]( &convert );
 }
 
 
