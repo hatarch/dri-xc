@@ -88,8 +88,6 @@ struct i810_texture_object_t {
 #define I810_UPDATE_PALETTE    0x2
 #define I810_FALLBACK_PALETTE  0x4
 
-typedef struct i810_texture_object_t *i810TextureObjectPtr;
-
 void i810UpdateTextureState( GLcontext *ctx );
 void i810DDInitTextureFuncs( GLcontext *ctx );
 

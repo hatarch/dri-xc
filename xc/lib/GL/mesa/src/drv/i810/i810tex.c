@@ -28,7 +28,7 @@
 #include <GL/gl.h>
 
 #include "mm.h"
-#include "i810lib.h"
+#include "i810context.h"
 #include "i810tex.h"
 #include "i810log.h"
 #include "i810ioctl.h"

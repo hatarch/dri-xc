@@ -28,6 +28,7 @@
 
 typedef struct i810_context_t i810Context;
 typedef struct i810_context_t *i810ContextPtr;
+typedef struct i810_texture_object_t *i810TextureObjectPtr;
 
 #include <X11/Xlibint.h>
 #include "dri_tmm.h"
@@ -38,6 +39,8 @@ typedef struct i810_context_t *i810ContextPtr;
 #include "types.h"
 #include "i810_init.h"
 #include "drm.h"
+#include "mm.h"
+#include "i810log.h"
 
 #include "i810tex.h"
 #include "i810vb.h"
