@@ -28,7 +28,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #define GLOBL( x )	\
 .globl x;		\
-x##:
+x:
 
 .data
 .align 4
