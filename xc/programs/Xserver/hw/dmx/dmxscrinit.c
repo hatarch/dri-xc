@@ -284,6 +284,7 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
 	DMX_WRAP(WindowExposures, dmxWindowExposures, dmxScreen, pScreen);
 	DMX_WRAP(PaintWindowBackground, dmxPaintWindowBackground, dmxScreen,
 		 pScreen);
+	DMX_WRAP(PaintWindowBorder, dmxPaintWindowBorder, dmxScreen, pScreen);
 	DMX_WRAP(CopyWindow, dmxCopyWindow, dmxScreen, pScreen);
 
 	DMX_WRAP(ResizeWindow, dmxResizeWindow, dmxScreen, pScreen);
@@ -354,6 +355,7 @@ Bool dmxCloseScreen(int index, ScreenPtr pScreen)
 	DMX_UNWRAP(RestackWindow, dmxScreen, pScreen);
 	DMX_UNWRAP(WindowExposures, dmxScreen, pScreen);
 	DMX_UNWRAP(PaintWindowBackground, dmxScreen, pScreen);
+	DMX_UNWRAP(PaintWindowBorder, dmxScreen, pScreen);
 	DMX_UNWRAP(CopyWindow, dmxScreen, pScreen);
 
 	DMX_UNWRAP(ResizeWindow, dmxScreen, pScreen);

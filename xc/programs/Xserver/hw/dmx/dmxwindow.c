@@ -455,6 +455,22 @@ void dmxPaintWindowBackground(WindowPtr pWindow, RegionPtr pRegion, int what)
     DMX_WRAP(PaintWindowBackground, dmxPaintWindowBackground, dmxScreen, pScreen);
 }
 
+void dmxPaintWindowBorder(WindowPtr pWindow, RegionPtr pRegion, int what)
+{
+    ScreenPtr      pScreen = pWindow->drawable.pScreen;
+    DMXScreenInfo *dmxScreen = &dmxScreens[pScreen->myNum];
+
+    DMX_UNWRAP(PaintWindowBorder, dmxScreen, pScreen);
+#if 0
+    if (pScreen->PaintWindowBorder)
+	pScreen->PaintWindowBorder(pWindow, pRegion, what);
+#endif
+
+    /* Paint window border on back-end server */
+
+    DMX_WRAP(PaintWindowBorder, dmxPaintWindowBorder, dmxScreen, pScreen);
+}
+
 void dmxCopyWindow(WindowPtr pWindow, DDXPointRec ptOldOrg, RegionPtr prgnSrc)
 {
     ScreenPtr       pScreen = pWindow->drawable.pScreen;
