@@ -215,8 +215,6 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 #  else
 #    define HasAgpGart              NO
 #  endif
-#else
-#  define HasAgpGart                NO
 #endif
 
 /*
