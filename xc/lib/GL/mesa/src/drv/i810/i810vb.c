@@ -359,6 +359,9 @@ void i810CheckTexSizes( GLcontext *ctx )
 	 tnl->Driver.Render.Interp = setup_tab[imesa->SetupIndex].interp;
 	 tnl->Driver.Render.CopyPV = setup_tab[imesa->SetupIndex].copy_pv;
       }
+      if (imesa->Fallback) {
+         tnl->Driver.Render.Start(ctx);
+      }
    }
 }
 

@@ -361,6 +361,9 @@ void r128CheckTexSizes( GLcontext *ctx )
 	 tnl->Driver.Render.Interp = setup_tab[rmesa->SetupIndex].interp;
 	 tnl->Driver.Render.CopyPV = setup_tab[rmesa->SetupIndex].copy_pv;
       }
+      if (rmesa->Fallback) {
+         tnl->Driver.Render.Start(ctx);
+      }
    }
 }
 
