@@ -151,7 +151,7 @@ int dmxCommonMouOn(DevicePtr pDev)
     if (!priv->backendScreen)
         XSelectInput(priv->display, priv->window, priv->eventMask);
     else
-        dmxPropertyIterateServer(priv->backendScreen, dmxCommonXSelect, priv);
+        dmxPropertyIterate(priv->backendScreen, dmxCommonXSelect, priv);
     
     return -1;
 }
@@ -165,7 +165,7 @@ void dmxCommonMouOff(DevicePtr pDev)
     if (!priv->backendScreen)
         XSelectInput(priv->display, priv->window, priv->eventMask);
     else
-        dmxPropertyIterateServer(priv->backendScreen, dmxCommonXSelect, priv);
+        dmxPropertyIterate(priv->backendScreen, dmxCommonXSelect, priv);
 }
 
 static void *dmxCommonAddEnabledDevice(DMXScreenInfo *dmxScreen, void *closure)
@@ -184,9 +184,8 @@ void dmxCommonEnableDevice(pointer private)
     if (!priv->backendScreen)
         AddEnabledDevice(XConnectionNumber(priv->display));
     else
-        dmxPropertyIterateServer(priv->backendScreen,
-                                 dmxCommonAddEnabledDevice,
-                                 NULL);
+        dmxPropertyIterate(priv->backendScreen,
+                           dmxCommonAddEnabledDevice, NULL);
 
 }
 

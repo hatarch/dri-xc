@@ -36,8 +36,8 @@
 #define _DMXPROP_H_
 extern int  dmxPropertyDisplay(DMXScreenInfo *dmxScreen);
 extern void dmxPropertyWindow(DMXScreenInfo *dmxScreen);
-extern void *dmxPropertyIterateServer(DMXScreenInfo *start,
-                                      void *(*f)(DMXScreenInfo *dmxScreen,
-                                                 void *closure),
-                                      void *closure);
+extern void *dmxPropertyIterate(DMXScreenInfo *start,
+                                void *(*f)(DMXScreenInfo *dmxScreen,
+                                           void *closure),
+                                void *closure);
 #endif

@@ -63,9 +63,9 @@ static const unsigned char *dmxPropertyIdentifier(void)
     return (unsigned char *)buf;
 }
 
-void *dmxPropertyIterateServer(DMXScreenInfo *start,
-                               void *(*f)(DMXScreenInfo *dmxScreen, void *),
-                               void *closure)
+void *dmxPropertyIterate(DMXScreenInfo *start,
+                         void *(*f)(DMXScreenInfo *dmxScreen, void *),
+                         void *closure)
 {
     DMXScreenInfo *pt;
     

@@ -1,4 +1,4 @@
-Fri May 17 10:12:48 2002
+Fri May 17 13:59:47 2002
 
 1) xset should work as expected -- only some functions currently work.
 
@@ -11,5 +11,6 @@ Fri May 17 10:12:48 2002
 
 3) When screens overlap, only one cursor is displayed for the overlapped
    region.  This can't be fixed when the screens are on the same backend
-   display.  But for other cases, it can be fixed.
-
+   display, since there is only one hardware cursor.  however, this has
+   been fixed for the more common case of only one dmxScreen per backend
+   display.  For testing, it can be disabled with -nomulticursor.

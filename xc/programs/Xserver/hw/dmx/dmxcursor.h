@@ -30,6 +30,7 @@
  * Authors:
  *   David H. Dawes <dawes@xfree86.org>
  *   Kevin E. Martin <kem@redhat.com>
+ *   Rickard E. (Rik) Faith <faith@redhat.com>
  *
  */
 
@@ -46,7 +47,8 @@ extern miPointerScreenFuncRec dmxPointerCursorFuncs;
 extern miPointerSpriteFuncRec dmxPointerSpriteFuncs;
 
 extern void dmxInitOrigins(void);
-extern Bool dmxCursorCanMoveOffScreen(int screen, int x, int y);
+extern void dmxInitOverlap(void);
+extern void dmxCursorNoMulti(void);
 
 #define DMX_GET_CURSOR_PRIV(_pCursor, _pScreen)				\
     (dmxCursorPrivPtr)(_pCursor)->devPriv[(_pScreen)->myNum]

@@ -93,9 +93,9 @@ static int dmxBackendSameDisplay(myPrivate *priv)
 
     if (priv->screen == priv->myScreen) return 1;
     if (priv->screen < 0 || priv->screen >= dmxNumScreens) return 0;
-    if ((dmxScreen = dmxPropertyIterateServer(priv->backendScreen,
-                                              dmxBackendTestScreen,
-                                              (void *)priv->screen))) {
+    if ((dmxScreen = dmxPropertyIterate(priv->backendScreen,
+                                        dmxBackendTestScreen,
+                                        (void *)priv->screen))) {
         return 1;
     }
     return 0;
@@ -122,9 +122,8 @@ static DMXScreenInfo *dmxBackendGetEvent(myPrivate *priv, XEvent *X)
 {
     DMXScreenInfo *dmxScreen;
 
-    if ((dmxScreen = dmxPropertyIterateServer(priv->backendScreen,
-                                              dmxBackendTestEvents,
-                                              NULL))) {
+    if ((dmxScreen = dmxPropertyIterate(priv->backendScreen,
+                                        dmxBackendTestEvents, NULL))) {
         XNextEvent(dmxScreen->display, X);
         return dmxScreen;
     }
@@ -135,9 +134,8 @@ static DMXScreenInfo *dmxBackendPendingMotionEvent(myPrivate *priv)
 {
     DMXScreenInfo *dmxScreen;
 
-    if ((dmxScreen = dmxPropertyIterateServer(priv->backendScreen,
-                                              dmxBackendTestMotionEvent,
-                                              NULL))) {
+    if ((dmxScreen = dmxPropertyIterate(priv->backendScreen,
+                                        dmxBackendTestMotionEvent, NULL))) {
             return dmxScreen;
     }
     return NULL;
@@ -152,9 +150,8 @@ static void *dmxBackendTestWindow(DMXScreenInfo *dmxScreen, void *closure)
 
 static DMXScreenInfo *dmxBackendFindWindow(myPrivate *priv, Window win)
 {
-    return dmxPropertyIterateServer(priv->backendScreen,
-                                    dmxBackendTestWindow,
-                                    (void *)win);
+    return dmxPropertyIterate(priv->backendScreen,
+                              dmxBackendTestWindow, (void *)win);
 }
 
 /* This routine is called from dmxAbsoluteMotion for each motion event. */

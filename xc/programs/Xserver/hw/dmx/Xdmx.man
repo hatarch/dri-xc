@@ -102,6 +102,12 @@ Note that this option has been deprecated and will be removed in the
 next release.
 .sp
 .TP 8
+.BI "-nomulticursor"
+This option turns off support for displaying multiple cursors on
+overlapped backend displays.  This option is available for testing and
+benchmarking purposes.
+.sp
+.TP 8
 .BI "-configfile " filename
 Specify the configuration file that should be read.  Note that if the
 .B \-display

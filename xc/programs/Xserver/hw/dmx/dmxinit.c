@@ -392,8 +392,11 @@ void InitOutput(ScreenInfo *pScreenInfo, int argc, char *argv[])
     /* Tell dix layer about the backend displays */
     for (i = 0; i < dmxNumScreens; i++) AddScreen(dmxScreenInit, argc, argv);
 
-    /* Compute origin and edge information. */
+    /* Compute origin information. */
     dmxInitOrigins();
+
+    /* Compute overlap information. */
+    dmxInitOverlap();
 
     /* Make sure there is a global width/height available */
     dmxComputeWidthHeight();
@@ -444,6 +447,9 @@ int ddxProcessArgument(int argc, char *argv[], int i)
 	       "since it is now the default\n");
 	dmxShadowFB = FALSE;
 	return 1;
+    } else if (!strcmp(argv[i], "-nomulticursor")) {
+        dmxCursorNoMulti();
+	return 1;
     } else if (!strcmp(argv[i], "-shadowfb")) {
 	dmxShadowFB = TRUE;
 	return 1;
@@ -465,6 +471,7 @@ void ddxUseMsg(void)
     ErrorF("-shadowfb            Enable shadow frame buffer\n");
     ErrorF("-configfile file     Read from a configuration file\n");
     ErrorF("-config config       Select a specific configuration\n");
+    ErrorF("-nomulticursor       Turn of multiple cursor support\n");
     ErrorF("\n");
     ErrorF("    If the -inputfrom string matches a -display string, then\n"
            "    input is taken from that backend display.\n\n");

@@ -65,6 +65,7 @@ typedef struct _DMXScreenInfo {
     Window        window;
     int           shared;         /* Non-zero if another Xdmx is running */
     struct _DMXScreenInfo *next; /* List of windows on same display */
+    struct _DMXScreenInfo *over; /* List of windows that overlap */
     
                                   /* Geometry and information about window */
     int           width, height, xoff, yoff, xsign, ysign;
@@ -100,6 +101,10 @@ typedef struct _DMXScreenInfo {
 
     Cursor        noCursor;
     Cursor        curCursor;
+                                /* Support for cursors on overlapped
+                                 * backend displays. */
+    CursorPtr     cursor;
+    int           cursorVisible;
 
     /* Relative layout information */
     PositionType  where;
