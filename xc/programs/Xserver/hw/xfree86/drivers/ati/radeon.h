@@ -472,9 +472,13 @@ typedef struct {
     CARD32            aux_sc_cntl;
 #endif
 
+				/* XVideo */
     XF86VideoAdaptorPtr adaptor;
     void              (*VideoTimerCallback)(ScrnInfoPtr, Time);
     int               videoKey;
+    FBLinearPtr         videoLinear;
+
+				/* general */
     Bool              showCache;
     OptionInfoPtr     Options;
 } RADEONInfoRec, *RADEONInfoPtr;

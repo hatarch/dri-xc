@@ -1774,10 +1774,29 @@ RADEONDRITransitionTo3d(ScreenPtr pScreen)
    int width, height;
 
    /* reserve offscreen area for back and depth buffers and textures */
+
+   /* If we still have an area for the back buffer reserved, free it first so
+    * we always start with all free offscreen memory, except maybe for Xv
+    */
+   if (info->backArea) {
+      xf86FreeOffscreenArea(info->backArea);
+      info->backArea = NULL;
+   }
+
    xf86PurgeUnlockedOffscreenAreas(pScreen);
 
    xf86QueryLargestOffscreenArea(pScreen, &width, &height, 0, 0, 0);
 
+   /* Free Xv linear offscreen memory if necessary */
+   if (height < (info->depthTexLines + info->backLines)) {
+      xf86FreeOffscreenLinear(info->videoLinear);
+      info->videoLinear = NULL;
+      xf86QueryLargestOffscreenArea(pScreen, &width, &height, 0, 0, 0);
+   }
+
+   /* Reserve placeholder area so the other areas will match the pre-calculated
+    * offsets
+    */
    fbarea = xf86AllocateOffscreenArea(pScreen, pScrn->displayWidth,
 				      height - info->depthTexLines - info->backLines,
 				      pScrn->displayWidth,
@@ -1786,12 +1805,10 @@ RADEONDRITransitionTo3d(ScreenPtr pScreen)
       xf86DrvMsg(pScreen->myNum, X_ERROR, "Unable to reserve placeholder "
 		 "offscreen area, you might experience screen corruption\n");
 
-   if (!info->backArea) {
-      info->backArea = xf86AllocateOffscreenArea(pScreen, pScrn->displayWidth,
-						     info->backLines,
-						     pScrn->displayWidth,
-						     NULL, NULL, NULL);
-   }
+   info->backArea = xf86AllocateOffscreenArea(pScreen, pScrn->displayWidth,
+					      info->backLines,
+					      pScrn->displayWidth,
+					      NULL, NULL, NULL);
    if (!info->backArea)
       xf86DrvMsg(pScreen->myNum, X_ERROR, "Unable to reserve offscreen area "
 		 "for back buffer, you might experience screen corruption\n");
