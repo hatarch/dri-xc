@@ -36,35 +36,37 @@
 
 struct i830_texture_object_t 
 {
-      struct i830_texture_object_t *next, *prev;
-      GLuint age;
-      struct gl_texture_object *globj;
-      int Pitch;
-      int Height;
-      int texelBytes;
-      int totalSize;
-      int bound;
-      PMemBlock MemBlock;
-      char *BufAddr;   
-      GLuint min_level;
-      GLuint max_level;
-      GLuint dirty_images;
-      GLenum palette_format;
-      GLuint palette[256];
-      struct 
-	 {
-	    const struct gl_texture_image *image;
-	    int offset;       /* into BufAddr */
-	    int height;
-	    int internalFormat;
-	 }image[I830_TEX_MAXLEVELS];
+   struct i830_texture_object_t *next, *prev;
+   GLuint age;
+   struct gl_texture_object *globj;
+   int Pitch;
+   int Height;
+   int texelBytes;
+   int totalSize;
+   int bound;
+   PMemBlock MemBlock;
+   char *BufAddr;   
+   GLuint min_level;
+   GLuint max_level;
+   GLuint dirty_images;
+   GLenum palette_format;
+   GLuint palette[256];
+   struct {
+      const struct gl_texture_image *image;
+      int offset;       /* into BufAddr */
+      int height;
+      int internalFormat;
+   } image[I830_TEX_MAXLEVELS];
+
+   /* Support for multitexture.
+    */
+
+   GLuint current_unit;
+   GLuint Setup[I830_TEX_SETUP_SIZE];
+   GLuint dirty;
+   GLuint firstLevel,lastLevel;
    
-      /* Support for multitexture.
-	   *     */
-      GLuint current_unit;
-      GLuint Setup[I830_TEX_SETUP_SIZE];
-      GLuint dirty;
-      GLuint firstLevel,lastLevel;
+   GLfloat  max_anisotropy;
 };
 
 void i830UpdateTextureState( GLcontext *ctx );

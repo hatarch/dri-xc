@@ -56,9 +56,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 /*
  * Compute the 'S2.4' lod bias factor from the floating point OpenGL bias.
  */
-static void i830ComputeLodBias(i830ContextPtr imesa,
-			       i830TextureObjectPtr t,
-			       GLfloat bias)
+static void i830ComputeLodBias( i830TextureObjectPtr t, GLfloat bias )
 {
    int b;
 
@@ -129,69 +127,88 @@ static void i830SetTexWrapping(i830TextureObjectPtr tex,
    }
 }
 
-static void i830SetTexFilter(i830ContextPtr imesa, 
-			     i830TextureObjectPtr t, 
-			     GLenum minf, GLenum magf,
-			     GLfloat bias)
+static void i830SetTexMaxAnisotropy( i830TextureObjectPtr t, GLfloat max )
+{
+   t->max_anisotropy = max;
+}
+
+
+/**
+ * Set the texture magnification and minification modes.
+ * 
+ * \param t Texture whose filter modes are to be set
+ * \param minf Texture minification mode
+ * \param magf Texture magnification mode
+ * \param bias LOD bias for this texture unit.
+ */
+
+static void i830SetTexFilter( i830TextureObjectPtr t, GLenum minf, GLenum magf,
+			      GLfloat bias )
 {
    int minFilt = 0, mipFilt = 0, magFilt = 0;
 
    if(I830_DEBUG&DEBUG_DRI)
       fprintf(stderr, "%s\n", __FUNCTION__);
 
-   switch (minf) {
-   case GL_NEAREST:
-      minFilt = FILTER_NEAREST;
-      mipFilt = MIPFILTER_NONE;
-      break;
-   case GL_LINEAR:
-      minFilt = FILTER_LINEAR;
-      mipFilt = MIPFILTER_NONE;
-      break;
-   case GL_NEAREST_MIPMAP_NEAREST:
-      minFilt = FILTER_NEAREST;
-      mipFilt = MIPFILTER_NEAREST;
-
-/*       if(magf == GL_LINEAR && 0) { */
-/* 	 bias -= 0.5; */
-/*       } */
-
-      break;
-   case GL_LINEAR_MIPMAP_NEAREST:
-      minFilt = FILTER_LINEAR;
-      mipFilt = MIPFILTER_NEAREST;
-      break;
-   case GL_NEAREST_MIPMAP_LINEAR:
-      minFilt = FILTER_NEAREST;
-      mipFilt = MIPFILTER_LINEAR;
-
-/*       if(magf == GL_LINEAR && 0) { */
-/* 	 bias -= 0.5; */
-/*       } */
-
-      break;
-   case GL_LINEAR_MIPMAP_LINEAR:
-      minFilt = FILTER_LINEAR;
-      mipFilt = MIPFILTER_LINEAR;
-      break;
-   default:
-      fprintf(stderr, "i830SetTexFilter(): not supported min. filter %d\n",
-	      (int)minf);
-      break;
+   if ( t->max_anisotropy > 1.0 ) {
+      minFilt = FILTER_ANISOTROPIC;
+      magFilt = FILTER_ANISOTROPIC;
    }
+   else {
+      switch (minf) {
+      case GL_NEAREST:
+	 minFilt = FILTER_NEAREST;
+	 mipFilt = MIPFILTER_NONE;
+	 break;
+      case GL_LINEAR:
+	 minFilt = FILTER_LINEAR;
+	 mipFilt = MIPFILTER_NONE;
+	 break;
+      case GL_NEAREST_MIPMAP_NEAREST:
+	 minFilt = FILTER_NEAREST;
+	 mipFilt = MIPFILTER_NEAREST;
 
-   switch (magf) {
-   case GL_NEAREST:
-      magFilt = FILTER_NEAREST;
-      break;
-   case GL_LINEAR:
-      magFilt = FILTER_LINEAR;
-      break;
-   default:
-      fprintf(stderr, "i830SetTexFilter(): not supported mag. filter %d\n",
-	      (int)magf);
-      break;
-   }  
+/*       if(magf == GL_LINEAR && 0) { */
+/* 	 bias -= 0.5; */
+/*       } */
+
+	 break;
+      case GL_LINEAR_MIPMAP_NEAREST:
+	 minFilt = FILTER_LINEAR;
+	 mipFilt = MIPFILTER_NEAREST;
+	 break;
+      case GL_NEAREST_MIPMAP_LINEAR:
+	 minFilt = FILTER_NEAREST;
+	 mipFilt = MIPFILTER_LINEAR;
+
+/*       if(magf == GL_LINEAR && 0) { */
+/* 	 bias -= 0.5; */
+/*       } */
+
+	 break;
+      case GL_LINEAR_MIPMAP_LINEAR:
+	 minFilt = FILTER_LINEAR;
+	 mipFilt = MIPFILTER_LINEAR;
+	 break;
+      default:
+	 _mesa_problem(NULL, "%s: Unsupported min. filter %d", __FUNCTION__,
+		       (int) minf );
+	 break;
+      }
+
+      switch (magf) {
+      case GL_NEAREST:
+	 magFilt = FILTER_NEAREST;
+	 break;
+      case GL_LINEAR:
+	 magFilt = FILTER_LINEAR;
+	 break;
+      default:
+	 _mesa_problem(NULL, "%s: Unsupported mag. filter %d", __FUNCTION__,
+		       (int) magf );
+	 break;
+      }  
+   }
 
    t->Setup[I830_TEXREG_TM0S3] &= ~TM0S3_MIN_FILTER_MASK;
    t->Setup[I830_TEXREG_TM0S3] &= ~TM0S3_MIP_FILTER_MASK;
@@ -200,7 +217,7 @@ static void i830SetTexFilter(i830ContextPtr imesa,
 				   (mipFilt << TM0S3_MIP_FILTER_SHIFT) |
 				   (magFilt << TM0S3_MAG_FILTER_SHIFT));
 
-   i830ComputeLodBias(imesa, t, bias); 
+   i830ComputeLodBias(t, bias); 
 }
 
 static void i830SetTexBorderColor(i830TextureObjectPtr t, GLubyte color[4])
@@ -235,9 +252,11 @@ static void i830TexParameter( GLcontext *ctx, GLenum target,
    switch (pname) {
    case GL_TEXTURE_MIN_FILTER:
    case GL_TEXTURE_MAG_FILTER:
+   case GL_TEXTURE_MAX_ANISOTROPY_EXT:
       {
          GLfloat bias = ctx->Texture.Unit[unit].LodBias;
-         i830SetTexFilter( imesa, t, tObj->MinFilter, tObj->MagFilter, bias );
+	 i830SetTexMaxAnisotropy( t, tObj->MaxAnisotropy );
+         i830SetTexFilter( t, tObj->MinFilter, tObj->MagFilter, bias );
       }
       break;
 
@@ -311,7 +330,7 @@ static void i830TexEnv( GLcontext *ctx, GLenum target,
 	 t = (i830TextureObjectPtr) tObj->DriverData;
 	 if (!t) return;
 
-	 i830ComputeLodBias(imesa, t, *param);
+	 i830ComputeLodBias(t, *param);
 	 /* Do a state change */
 	 if (t == imesa->CurrentTexObj[unit]) {
 	    I830_STATECHANGE( imesa, I830_UPLOAD_TEX_N(unit) );
@@ -364,11 +383,11 @@ static void i830TexSubImage2D( GLcontext *ctx,
 
 }
 
+
 static void i830BindTexture( GLcontext *ctx, GLenum target,
 			     struct gl_texture_object *tObj )
 {
    if (target == GL_TEXTURE_2D) {
-      i830ContextPtr imesa = I830_CONTEXT( ctx );
       i830TextureObjectPtr t = (i830TextureObjectPtr) tObj->DriverData;
 
       if (!t) {
@@ -405,11 +424,13 @@ static void i830BindTexture( GLcontext *ctx, GLenum target,
 	 make_empty_list( t );
 
 	 i830SetTexWrapping( t, tObj->WrapS, tObj->WrapT );
-	 i830SetTexFilter( imesa, t, tObj->MinFilter, tObj->MagFilter, bias );
+	 i830SetTexMaxAnisotropy( t, tObj->MaxAnisotropy );
+	 i830SetTexFilter( t, tObj->MinFilter, tObj->MagFilter, bias );
 	 i830SetTexBorderColor( t, tObj->_BorderChan );
       }
    }
 }
+
 
 static void i830DeleteTexture( GLcontext *ctx, struct gl_texture_object *tObj )
 {
@@ -442,6 +463,7 @@ i830ChooseTextureFormat( GLcontext *ctx, GLint internalFormat,
    switch ( internalFormat ) {
    case 4:
    case GL_RGBA:
+   case GL_COMPRESSED_RGBA:
       if ( format == GL_BGRA ) {
 	 if ( type == GL_UNSIGNED_INT_8_8_8_8_REV ) {
 	    return &_mesa_texformat_argb8888;
@@ -457,6 +479,7 @@ i830ChooseTextureFormat( GLcontext *ctx, GLint internalFormat,
 
    case 3:
    case GL_RGB:
+   case GL_COMPRESSED_RGB:
       if ( format == GL_RGB && type == GL_UNSIGNED_SHORT_5_6_5 ) {
 	 return &_mesa_texformat_rgb565;
       }
@@ -491,6 +514,7 @@ i830ChooseTextureFormat( GLcontext *ctx, GLint internalFormat,
    case GL_ALPHA8:
    case GL_ALPHA12:
    case GL_ALPHA16:
+   case GL_COMPRESSED_ALPHA:
       return &_mesa_texformat_al88;
 
    case 1:
@@ -499,6 +523,7 @@ i830ChooseTextureFormat( GLcontext *ctx, GLint internalFormat,
    case GL_LUMINANCE8:
    case GL_LUMINANCE12:
    case GL_LUMINANCE16:
+   case GL_COMPRESSED_LUMINANCE:
       return &_mesa_texformat_l8;
 
    case 2:
@@ -509,6 +534,7 @@ i830ChooseTextureFormat( GLcontext *ctx, GLint internalFormat,
    case GL_LUMINANCE12_ALPHA4:
    case GL_LUMINANCE12_ALPHA12:
    case GL_LUMINANCE16_ALPHA16:
+   case GL_COMPRESSED_LUMINANCE_ALPHA:
       return &_mesa_texformat_al88;
 
    case GL_INTENSITY:
@@ -516,6 +542,7 @@ i830ChooseTextureFormat( GLcontext *ctx, GLint internalFormat,
    case GL_INTENSITY8:
    case GL_INTENSITY12:
    case GL_INTENSITY16:
+   case GL_COMPRESSED_INTENSITY:
       return &_mesa_texformat_i8;
 
    default:
