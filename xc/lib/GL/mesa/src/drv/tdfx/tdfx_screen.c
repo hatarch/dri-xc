@@ -120,7 +120,6 @@ static GLboolean
 tdfxInitDriver( __DRIscreenPrivate *sPriv )
 {
    int major, minor, patch;
-   char msg[1024];
 
    if ( TDFX_DEBUG & DEBUG_VERBOSE_DRI ) {
       fprintf( stderr, "%s( %p )\n", __FUNCTION__, sPriv );
@@ -131,11 +130,10 @@ tdfxInitDriver( __DRIscreenPrivate *sPriv )
       if ( major != 4 ||
 	   minor < 0 ||
 	   patch < 0 ) {
-	 sprintf( msg,
+	 __driUtilMessage(
 		  "3dfx DRI driver expected DRI version 3.0.x "
 		  "but got version %d.%d.%d",
 		  major, minor, patch );
-	 __driUtilMessage( msg );
 	 return GL_FALSE;
       }
    }
@@ -144,11 +142,10 @@ tdfxInitDriver( __DRIscreenPrivate *sPriv )
    if ( sPriv->ddxMajor != 1 ||
 	sPriv->ddxMinor < 0 ||
 	sPriv->ddxPatch < 0 ) {
-      sprintf( msg,
+      __driUtilMessage(
 	       "3dfx DRI driver expected DDX driver version 1.0.x "
 	       "but got version %d.%d.%d",
 	       sPriv->ddxMajor, sPriv->ddxMinor, sPriv->ddxPatch );
-      __driUtilMessage( msg );
       return GL_FALSE;
    }
 
@@ -156,11 +153,10 @@ tdfxInitDriver( __DRIscreenPrivate *sPriv )
    if ( sPriv->drmMajor != 1 ||
 	sPriv->drmMinor < 0 ||
 	sPriv->drmPatch < 0 ) {
-      sprintf( msg,
+      __driUtilMessage(
 	       "3dfx DRI driver expected DRM driver version 1.0.x "
 	       "but got version %d.%d.%d",
 	       sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch );
-      __driUtilMessage( msg );
       return GL_FALSE;
    }
 

@@ -102,10 +102,16 @@ static Bool driFeatureOn(const char *name)
 ** Print message to stderr if LIBGL_DEBUG env var is set.
 */
 void
-__driUtilMessage(const char *msg)
+__driUtilMessage(const char *f, ...)
 {
+    va_list args;
+
     if (getenv("LIBGL_DEBUG")) {
-        fprintf(stderr, "libGL error: %s\n", msg);
+        fprintf(stderr, "libGL error: \n");
+        va_start(args, f);
+        vfprintf(stderr, f, args);
+        va_end(args);
+        fprintf(stderr, "\n");
     }
 }
 

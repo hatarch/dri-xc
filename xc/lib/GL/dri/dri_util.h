@@ -39,6 +39,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #define CAPI  /* XXX this should be globally defined somewhere */
 
+#include <stdarg.h>
 #include "glxclient.h"
 #include "xf86dri.h"
 #include "sarea.h"
@@ -305,7 +306,7 @@ struct __DRIscreenPrivateRec {
 
 
 extern void
-__driUtilMessage(const char *msg);
+__driUtilMessage(const char *f, ...);
 
 
 extern void

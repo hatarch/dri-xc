@@ -716,10 +716,8 @@ GLboolean tdfxInitGlide(tdfxContextPtr tmesa)
       break;
    default:
       {
-         char err[1000];
-         sprintf(err, "unrecognized 3dfx deviceID: 0x%x",
+         __driUtilMessage("unrecognized 3dfx deviceID: 0x%x",
                  tmesa->fxScreen->deviceID);
-         __driUtilMessage(err);
       }
       return GL_FALSE;
    }
@@ -731,13 +729,10 @@ GLboolean tdfxInitGlide(tdfxContextPtr tmesa)
        */
       libHandle = dlopen(defaultGlide, RTLD_NOW); 
       if (!libHandle) {
-         char err[1000];
-         sprintf(err,
+         __driUtilMessage(
             "can't find Glide library, dlopen(%s) and dlopen(%s) both failed.",
             libName, defaultGlide);
-         __driUtilMessage(err);
-         sprintf(err, "dlerror() message: %s", dlerror());
-         __driUtilMessage(err);
+         __driUtilMessage("dlerror() message: %s", dlerror());
          return GL_FALSE;
       }
       libName = defaultGlide;
@@ -753,10 +748,8 @@ GLboolean tdfxInitGlide(tdfxContextPtr tmesa)
 #define GET_FUNCTION(PTR, NAME)						\
    tmesa->Glide.PTR = dlsym(libHandle, NAME);				\
    if (!tmesa->Glide.PTR) {						\
-      char err[1000];							\
-      sprintf(err, "couldn't find Glide function %s in %s.",		\
+      __driUtilMessage("couldn't find Glide function %s in %s.",	\
               NAME, libName);						\
-      __driUtilMessage(err);						\
    }
 
    GET_FUNCTION(grDrawPoint, "grDrawPoint");
