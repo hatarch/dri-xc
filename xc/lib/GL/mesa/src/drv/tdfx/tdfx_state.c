@@ -77,7 +77,6 @@ static void tdfxUpdateAlphaMode( GLcontext *ctx )
 	 srcRGB = GR_BLEND_ZERO;
 	 break;
       case GL_ONE:
-      default:
 	 srcRGB = GR_BLEND_ONE;
 	 break;
       case GL_DST_COLOR:
@@ -101,6 +100,8 @@ static void tdfxUpdateAlphaMode( GLcontext *ctx )
       case GL_SRC_ALPHA_SATURATE:
 	 srcRGB = GR_BLEND_ALPHA_SATURATE;
 	 break;
+      default:
+	 srcRGB = GR_BLEND_ONE;
       }
 
       switch ( ctx->Color.BlendSrcA ) {
@@ -108,14 +109,13 @@ static void tdfxUpdateAlphaMode( GLcontext *ctx )
 	 srcA = GR_BLEND_ZERO;
 	 break;
       case GL_ONE:
-      default:
 	 srcA = GR_BLEND_ONE;
 	 break;
       case GL_DST_COLOR:
-	 srcA = GR_BLEND_DST_COLOR;
+	 srcA = GR_BLEND_DST_ALPHA;
 	 break;
       case GL_ONE_MINUS_DST_COLOR:
-	 srcA = GR_BLEND_ONE_MINUS_DST_COLOR;
+	 srcA = GR_BLEND_ONE_MINUS_DST_ALPHA;
 	 break;
       case GL_SRC_ALPHA:
 	 srcA = GR_BLEND_SRC_ALPHA;
@@ -132,11 +132,12 @@ static void tdfxUpdateAlphaMode( GLcontext *ctx )
       case GL_SRC_ALPHA_SATURATE:
 	 srcA = GR_BLEND_ALPHA_SATURATE;
 	 break;
+      default:
+	 srcA = GR_BLEND_ONE;
       }
 
       switch ( ctx->Color.BlendDstRGB ) {
       case GL_ZERO:
-      default:
 	 dstRGB = GR_BLEND_ZERO;
 	 break;
       case GL_ONE:
@@ -160,21 +161,22 @@ static void tdfxUpdateAlphaMode( GLcontext *ctx )
       case GL_ONE_MINUS_DST_ALPHA:
 	 dstRGB = GR_BLEND_ONE_MINUS_DST_ALPHA;
 	 break;
+      default:
+	 dstRGB = GR_BLEND_ZERO;
       }
 
       switch ( ctx->Color.BlendDstA ) {
       case GL_ZERO:
-      default:
 	 dstA = GR_BLEND_ZERO;
 	 break;
       case GL_ONE:
 	 dstA = GR_BLEND_ONE;
 	 break;
       case GL_SRC_COLOR:
-	 dstA = GR_BLEND_SRC_COLOR;
+	 dstA = GR_BLEND_SRC_ALPHA;
 	 break;
       case GL_ONE_MINUS_SRC_COLOR:
-	 dstA = GR_BLEND_ONE_MINUS_SRC_COLOR;
+	 dstA = GR_BLEND_ONE_MINUS_SRC_ALPHA;
 	 break;
       case GL_SRC_ALPHA:
 	 dstA = GR_BLEND_SRC_ALPHA;
@@ -188,6 +190,8 @@ static void tdfxUpdateAlphaMode( GLcontext *ctx )
       case GL_ONE_MINUS_DST_ALPHA:
 	 dstA = GR_BLEND_ONE_MINUS_DST_ALPHA;
 	 break;
+      default:
+	 dstA = GR_BLEND_ZERO;
       }
    } else {
       /* blend disabled */
