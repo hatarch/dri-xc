@@ -88,7 +88,7 @@
 #define RADEON_NR_TEX_REGIONS		32
 #define RADEON_LOG_TEX_GRANULARITY	16
 
-#define RADEON_MAX_TEXTURE_LEVELS	11
+#define RADEON_MAX_TEXTURE_LEVELS	12
 #define RADEON_MAX_TEXTURE_UNITS	3
 
 /* Blits have strict offset rules.  All blit offset must be aligned on
