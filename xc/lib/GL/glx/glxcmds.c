@@ -900,6 +900,8 @@ fbconfigs_compatible( const __GLXFBConfig * const a,
     MATCH_MINIMUM( greenSize );
     MATCH_MINIMUM( blueSize );
     MATCH_MINIMUM( alphaSize );
+    MATCH_MINIMUM( depthSize );
+    MATCH_MINIMUM( stencilSize );
     MATCH_MINIMUM( accumRedSize );
     MATCH_MINIMUM( accumGreenSize );
     MATCH_MINIMUM( accumBlueSize );
