@@ -447,9 +447,9 @@ static void radeonPolygonOffset( GLcontext *ctx,
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    GLfloat constant = units * rmesa->state.depth.scale;
 
-   RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_VIEWPORT );
-   rmesa->state.hw.viewport.se_zbias_factor   = *(GLuint *)&factor;
-   rmesa->state.hw.viewport.se_zbias_constant = *(GLuint *)&constant;
+   RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_ZBIAS );
+   rmesa->state.hw.zbias.se_zbias_factor   = *(GLuint *)&factor;
+   rmesa->state.hw.zbias.se_zbias_constant = *(GLuint *)&constant;
 }
 
 static void radeonPolygonStipple( GLcontext *ctx, const GLubyte *mask )

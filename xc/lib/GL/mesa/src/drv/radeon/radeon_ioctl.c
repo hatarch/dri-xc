@@ -739,12 +739,12 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 		     rmesa->sarea->nbox );
 	 }
 
-	 ret = drmRadeonClear2( rmesa->dri.fd, flags,
-				rmesa->state.color.clear,
-				rmesa->state.hw.mask.rb3d_planemask,
-				rmesa->state.depth.clear,
-				rmesa->state.stencil.clear,
-				rmesa->sarea->boxes, rmesa->sarea->nbox );
+	 ret = drmRadeonClear( rmesa->dri.fd, flags,
+			       rmesa->state.color.clear,
+			       rmesa->state.depth.clear,
+			       rmesa->state.hw.mask.rb3d_planemask,
+			       rmesa->state.stencil.clear,
+			       rmesa->sarea->boxes, rmesa->sarea->nbox );
 
 	 if ( ret ) {
 	    UNLOCK_HARDWARE( rmesa );

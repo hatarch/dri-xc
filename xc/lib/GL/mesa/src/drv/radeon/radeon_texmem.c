@@ -397,16 +397,8 @@ static void radeonUploadSubImage( radeonContextPtr rmesa,
 	       (GLuint)offset, (GLuint)pitch, level, format );
    }
 
-#if 0
-   ret = drmRadeonLoadTexture( rmesa->dri.fd,
-			       offset, pitch, format,
-			       imageWidth, imageHeight,
-			       &t->image[level],
-			       texImage->Data );
-#else
-   fprintf(stderr, "fix drmRadeonLoadTexture\n");
-   ret = 0;
-#endif
+   ret = drmRadeonLoadTexture( rmesa->dri.fd, offset, pitch, format,
+			       imageWidth, imageHeight, &t->image[level] );
 
    if ( ret ) {
       UNLOCK_HARDWARE( rmesa );
@@ -417,7 +409,7 @@ static void radeonUploadSubImage( radeonContextPtr rmesa,
 	       imageWidth, imageHeight );
       fprintf( stderr, "    blit width=%d height=%d data=%p\n",
 	       t->image[level].width, t->image[level].height,
-	       texImage->Data );
+	       t->image[level].data );
       exit( 1 );
    }
 

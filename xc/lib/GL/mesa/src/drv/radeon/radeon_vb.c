@@ -49,7 +49,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon_vb.h"
 #include "radeon_ioctl.h"
 #include "radeon_state.h"
-#include "radeon_vtxfmt.h"
 
 /***********************************************************************
  *              Build render functions from dd templates               *
