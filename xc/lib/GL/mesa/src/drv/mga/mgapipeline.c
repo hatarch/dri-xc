@@ -106,7 +106,7 @@ GLuint mgaDDRegisterPipelineStages( struct gl_pipeline_stage *out,
 	  * coordinates instead of messing with colors.
 	  */
       case PIPE_OP_FOG:
-	 out[o] = gl_fog_coord_stage;
+	 out[o] = _mesa_fog_coord_stage;
 	 o++;
 	 break;
 

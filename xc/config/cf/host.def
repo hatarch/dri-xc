@@ -1,14 +1,25 @@
 
-#define DefaultCCOptions -Wall
+#define ProjectRoot /home/keithw/XF40
 #define DefaultGcc2i386Opt -O2
 #define LibraryCDebugFlags -O2
 #define BuildServersOnly YES
-#define XF86CardDrivers vga tdfx
+#define XF86CardDrivers vga i810 mga tdfx
 #define LinuxDistribution LinuxRedHat
-#define DefaultCCOptions -ansi GccWarningOptions -pipe
+#define GccWarningOptions -Wall -Wpointer-arith -Wstrict-prototypes \
+                          -Wmissing-prototypes -Wmissing-declarations \
+                          -Wnested-externs
+#define DefaultCCOptions -ansi GccWarningOptions -pipe -O2 -g
+#define NormalLibGlx NO
+
 #define BuildXF86DRI YES
-#define HasGlide YES
-/* Optionally turn these on for debugging */
-/* #define GlxBuiltInTdfx YES */
-/* #define DoLoadableServer NO */
+#define GlxBuiltInI810 NO
+#define GlxBuiltInMga YES
+#define GlxBuiltInTdfx NO
+#define DoLoadableServer NO 
+#define BuildXinerama NO
 #define SharedLibFont NO
+
+#define XnestServer NO
+#define XVirtualFramebufferServer NO
+#define XprtServer NO
+

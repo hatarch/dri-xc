@@ -23,6 +23,7 @@
 #include "mga_macros.h"
 #include "mga_dri.h"
 #include "mga_dripriv.h"
+#include "mga_wrap.h"
 
 static char MGAKernelDriverName[] = "mga";
 static char MGAClientDriverName[] = "mga";
@@ -217,6 +218,14 @@ MGAInitVisualConfigs(ScreenPtr pScreen)
   return TRUE;
 }
 
+static unsigned int mylog2(unsigned int n)
+{
+   unsigned int log2 = 1;
+   while (n>1) n >>= 1, log2++;
+   return log2;
+}
+
+
 Bool MGADRIScreenInit(ScreenPtr pScreen)
 {
   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
@@ -224,9 +233,10 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
   DRIInfoPtr pDRIInfo;
   MGADRIPtr pMGADRI;
   MGADRIServerPrivatePtr pMGADRIServer;
-  int bufs;
-   int prim_size;
-   int init_offset;
+  int bufs, size;
+  int prim_size;
+  int init_offset;
+  int i;
 
   pDRIInfo = DRICreateInfoRec();
   if (!pDRIInfo) return FALSE;
@@ -247,19 +257,13 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
   pDRIInfo->frameBufferStride = pScrn->displayWidth*(pScrn->bitsPerPixel/8);
   pDRIInfo->ddxDrawableTableEntry = MGA_MAX_DRAWABLES;
 
+  MGADRIWrapFunctions( pScreen, pDRIInfo );
+
   if (SAREA_MAX_DRAWABLES < MGA_MAX_DRAWABLES)
     pDRIInfo->maxDrawableTableEntry = SAREA_MAX_DRAWABLES;
   else
     pDRIInfo->maxDrawableTableEntry = MGA_MAX_DRAWABLES;
 
-#ifdef NOT_DONE
-  /* FIXME need to extend DRI protocol to pass this size back to client 
-   * for SAREA mapping that includes a device private record
-   */
-  pDRIInfo->SAREASize = 
-    ((sizeof(XF86DRISAREARec) + 0xfff) & 0x1000); /* round to page */
-  /* + shared memory device private rec */
-#else
   /* For now the mapping works by using a fixed size defined
    * in the SAREA header
    */
@@ -267,8 +271,11 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
     ErrorF("Data does not fit in SAREA\n");
     return FALSE;
   }
+  
+  ErrorF("\n\n\nSarea %d+%d: %d\n", sizeof(XF86DRISAREARec), sizeof(drm_mga_sarea_t),
+	 sizeof(XF86DRISAREARec) + sizeof(drm_mga_sarea_t));
+
   pDRIInfo->SAREASize = SAREA_MAX;
-#endif
 
   if (!(pMGADRI = (MGADRIPtr)xnfcalloc(sizeof(MGADRIRec),1))) {
     DRIDestroyInfoRec(pMGA->pDRIInfo);
@@ -334,25 +341,44 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
 	     pMGADRIServer->regs);
    
   /* Agp Support */
+  pMGADRIServer->agpAcquired = FALSE;
+  pMGADRIServer->agpHandle = 0;
+  pMGADRIServer->agpSizep = 0;
+  pMGADRIServer->agp_map = 0;
+   
   if(drmAgpAcquire(pMGA->drmSubFD) < 0) {
      DRICloseScreen(pScreen);
      ErrorF("drmAgpAcquire failed\n");
      return FALSE;
   }
+  pMGADRIServer->agpAcquired = TRUE;
+
   pMGADRIServer->warp_ucode_size = mgaGetMicrocodeSize(pScreen);
    if(pMGADRIServer->warp_ucode_size == 0) {
       ErrorF("microcodeSize is zero\n");
       DRICloseScreen(pScreen);
       return FALSE;
    }
+   
+  pMGADRIServer->agpMode = drmAgpGetMode(pMGA->drmSubFD);
+  /* Default to 1X agp mode */
+  pMGADRIServer->agpMode &= ~0x00000002;
+  if (drmAgpEnable(pMGA->drmSubFD, pMGADRIServer->agpMode) < 0) {
+    ErrorF("drmAgpEnable failed\n");
+    DRICloseScreen(pScreen);
+    return FALSE;
+  }
+  ErrorF("drmAgpEnabled succeeded\n");
 
   prim_size = 65536;
   init_offset = ((prim_size + pMGADRIServer->warp_ucode_size + 
 		  4096 - 1) / 4096) * 4096;
    
-  pMGADRIServer->agpSizep = drmAgpSize(pMGA->drmSubFD);
-  pMGADRIServer->agpBase = drmAgpBase(pMGA->drmSubFD);
-  if (drmAddMap(pMGA->drmSubFD, (drmHandle)pMGADRIServer->agpBase,
+  pMGADRIServer->agpSizep = init_offset;
+  pMGADRI->agpSize = (drmAgpSize(pMGA->drmSubFD)) - init_offset;
+
+  pMGADRIServer->agpBase = (drmAddress) drmAgpBase(pMGA->drmSubFD);
+  if (drmAddMap(pMGA->drmSubFD, 0,
 		init_offset, DRM_AGP, 0, 
 		&pMGADRIServer->agp_private) < 0) {
     DRICloseScreen(pScreen);
@@ -384,45 +410,98 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
 
   mgaInstallMicrocode(pScreen, prim_size);
 
-   ErrorF("init_offset: %x\n", init_offset);
-  pMGADRI->agpSize = pMGADRIServer->agpSizep - init_offset;
-   ErrorF("pMGADRI->agpSize: %x\n", pMGADRI->agpSize);
-	  
-  if(drmAddMap(pMGA->drmSubFD, (drmHandle)pMGADRIServer->agpBase + init_offset,
+  if(drmAddMap(pMGA->drmSubFD, (drmHandle)init_offset,
 	       pMGADRI->agpSize, DRM_AGP, 0, 
 	       &pMGADRI->agp) < 0) {
      ErrorF("Failed to map public agp area\n");
      DRICloseScreen(pScreen);
      return FALSE;
   }
-   ErrorF("Mapped public agp area\n");
+
+
+   switch(pMGA->Chipset) {
+   case PCI_CHIP_MGAG400:
+      pMGADRI->chipset = MGA_CARD_TYPE_G400;
+      break;
+   case PCI_CHIP_MGAG200:
+      pMGADRI->chipset = MGA_CARD_TYPE_G200;
+      break;
+   case PCI_CHIP_MGAG200_PCI:
+   default:
+      ErrorF("Direct rendering not supported on this card/chipset\n");
+      return FALSE;
+   }
+
+
+  pMGADRI->width = pScrn->virtualX;
+  pMGADRI->height = pScrn->virtualY;
+  pMGADRI->mem = pScrn->videoRam * 1024;
+  pMGADRI->cpp = pScrn->bitsPerPixel / 8;
+  pMGADRI->frontPitch = pScrn->displayWidth * (pScrn->bitsPerPixel / 8);
+
+
+  pMGADRI->backOffset = ((pScrn->virtualY+129) * pScrn->displayWidth *
+			 (pScrn->bitsPerPixel / 8) + 4095) & ~0xFFF;
+
+
+  fprintf(stderr, "calced backoffset: 0x%x\n",
+	  pMGADRI->backOffset);
+
+
+  size = 2 * pScrn->virtualX * pScrn->virtualY;
+  pMGADRI->depthOffset = (pMGADRI->backOffset + size + 4095) & ~0xFFF;
+  pMGADRI->textureOffset = pMGADRI->depthOffset + size;
+
+  /*
+   * The rest of the framebuffer is for textures except for the
+   * memory for the hardware cursor. 
+   */
+  pMGADRI->textureSize = pMGA->FbUsableSize - pMGADRI->textureOffset;
+  pMGADRI->frontOffset = 0; /* pMGA->YDstOrg * (pScrn->bitsPerPixel / 8) */
+  pMGADRI->mAccess = pMGA->MAccess;
+
+  i = mylog2(pMGADRI->textureSize / MGA_NR_TEX_REGIONS);
+  if (i < MGA_LOG_MIN_TEX_REGION_SIZE)
+      i = MGA_LOG_MIN_TEX_REGION_SIZE;
+  
+  pMGADRI->logTextureGranularity = i;
+  pMGADRI->textureSize = (pMGADRI->textureSize >> i) << i; /* truncate */
+
+  ErrorF( "texture granularity: 0x%x size: 0x%x\n", 
+	  (1<<i), pMGADRI->textureSize );
+
+
+  /* Calculate similar constants for AGP texture space
+   */
+  i = mylog2(pMGADRI->agpSize / MGA_NR_TEX_REGIONS);
+  if (i < MGA_LOG_MIN_TEX_REGION_SIZE)
+      i = MGA_LOG_MIN_TEX_REGION_SIZE;
+  
+  pMGADRI->logAgpTextureGranularity = i;
+  pMGADRI->agpTextureSize = (pMGADRI->agpSize >> i) << i; 
+
+  ErrorF( "agp texture granularity: 0x%x size: 0x%x\n", 
+	  (1<<i), pMGADRI->agpTextureSize );
+
+
+
   /* Here is where we need to do initialization of the dma engine */
-   
-  pMGADRIServer->agpMode = drmAgpGetMode(pMGA->drmSubFD);
-  /* Default to 1X agp mode */
-  pMGADRIServer->agpMode &= ~0x00000002;
-  if (drmAgpEnable(pMGA->drmSubFD, pMGADRIServer->agpMode) < 0) {
-    ErrorF("drmAgpEnable failed\n");
-    DRICloseScreen(pScreen);
-    return FALSE;
-  }
-   ErrorF("drmAgpEnabled succeeded\n");
      if((bufs = drmAddBufs(pMGA->drmSubFD,
-			/*63*/ 15,
-			/* 65536 */ 524288,
+			MGA_DMA_BUF_NR,
+			MGA_DMA_BUF_SZ,
 			DRM_AGP_BUFFER,
 			init_offset)) <= 0) {
     xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 	       "[drm] failure adding %d %d byte DMA buffers\n",
-	       /* 63 */ 15,
-	       /* 65536 */ 524288);
+	       MGA_DMA_BUF_NR,
+	       MGA_DMA_BUF_SZ);
     DRICloseScreen(pScreen);
     return FALSE;
   }
    
   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 	     "[drm] added %d %d byte DMA buffers\n",
-	     bufs, /* 65536 */ 524288);
+	     bufs, MGA_DMA_BUF_SZ);
 
 
   if((mgadrmInitDma(pScrn, prim_size)) != TRUE) {
@@ -432,24 +511,7 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
   }
    
   ErrorF("Initialized Dma Engine\n");
-
    
-  if(drmMarkBufs(pMGA->drmSubFD, 0.133333, 0.266666) != 0) {
-     xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		"[drm] failure marking DMA buffers\n");
-     DRICloseScreen(pScreen);
-     return FALSE;
-  }
-  if (!(pMGADRIServer->drmBufs = drmMapBufs(pMGA->drmSubFD))) { 
-    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-	       "[drm] failure mapping DMA buffers\n");
-    DRICloseScreen(pScreen);
-    return FALSE;
-  }
-  xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[drm] buffers mapped with %p\n",
-	     pMGADRIServer->drmBufs);
-  xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[drm] %d DMA buffers mapped\n",
-	     pMGADRIServer->drmBufs->count);
   if (!pMGADRIServer->irq) {
     pMGADRIServer->irq = drmGetInterruptFromBusID(pMGA->drmSubFD,
 					    ((pciConfigPtr)pMGA->PciInfo
@@ -481,16 +543,26 @@ MGADRICloseScreen(ScreenPtr pScreen)
   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
   MGAPtr pMGA = MGAPTR(pScrn);
   MGADRIServerPrivatePtr pMGADRIServer = pMGA->DRIServerInfo;
-   
-  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-	     "[drm] unmapping %d buffers\n",
-	     pMGADRIServer->drmBufs->count);
-  if (drmUnmapBufs(pMGADRIServer->drmBufs)) {
-     xf86DrvMsg(pScreen->myNum, X_INFO,
-		"[drm] unable to unmap DMA buffers\n");
-  }
+
   mgadrmCleanupDma(pScrn);
-   
+
+  if(pMGADRIServer->agp_map) {  
+     ErrorF("Unmapped agp region\n");
+     drmUnmap(pMGADRIServer->agp_map, pMGADRIServer->agpSizep);
+     pMGADRIServer->agp_map = 0;
+  }
+  if(pMGADRIServer->agpHandle) {
+     ErrorF("Freeing agp memory\n");
+     drmAgpFree(pMGA->drmSubFD, pMGADRIServer->agpHandle);
+     pMGADRIServer->agpHandle = 0;
+     pMGADRIServer->agpSizep = 0;
+  }
+  if(pMGADRIServer->agpAcquired == TRUE) {
+     ErrorF("releasing agp module\n");
+     drmAgpRelease(pMGA->drmSubFD);
+     pMGADRIServer->agpAcquired = FALSE;
+  }
+
   DRICloseScreen(pScreen);
 
   if (pMGA->pDRIInfo) {
@@ -518,9 +590,6 @@ MGACreateContext(ScreenPtr pScreen, VisualPtr visual,
 		  drmContext hwContext, void *pVisualConfigPriv,
 		  DRIContextType contextStore)
 {
-  MGADRIContextPtr ctx;
-
-  ctx = (MGADRIContextPtr)contextStore;
   return TRUE;
 }
 
@@ -528,58 +597,38 @@ static void
 MGADestroyContext(ScreenPtr pScreen, drmContext hwContext, 
 		   DRIContextType contextStore)
 {
-  MGADRIContextPtr ctx;
-  ctx = (MGADRIContextPtr)contextStore;
 }
 
 Bool
 MGADRIFinishScreenInit(ScreenPtr pScreen)
 {
   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+  drm_mga_sarea_t *sPriv = (drm_mga_sarea_t *)DRIGetSAREAPrivate(pScreen);
   MGAPtr pMGA = MGAPTR(pScrn);
-  MGADRIPtr pMGADRI;
-  int size;
 
   pMGA->pDRIInfo->driverSwapMethod = DRI_HIDE_X_CONTEXT;
-  /* pMGA->pDRIInfo->driverSwapMethod = DRI_SERVER_SWAP; */
 
-  pMGADRI = (MGADRIPtr)pMGA->pDRIInfo->devPrivate;
-  pMGADRI->deviceID = pMGA->PciInfo->chipType;
-  pMGADRI->width = pScrn->virtualX;
-  pMGADRI->height = pScrn->virtualY;
-  pMGADRI->mem = pScrn->videoRam * 1024;
-  pMGADRI->cpp = pScrn->bitsPerPixel / 8;
-  pMGADRI->stride = pScrn->displayWidth * (pScrn->bitsPerPixel / 8);
-  pMGADRI->backOffset = ((pScrn->virtualY+129) * pScrn->displayWidth *
-			 (pScrn->bitsPerPixel / 8) + 4095) & ~0xFFF;
-  size = 2 * pScrn->virtualX * pScrn->virtualY;
-  pMGADRI->depthOffset = (pMGADRI->backOffset + size + 4095) & ~0xFFF;
-  pMGADRI->textureOffset = pMGADRI->depthOffset + size;
-  /*
-   * The rest of the framebuffer is for textures except for the
-   * memory for the hardware cursor. 
-   */
-  pMGADRI->textureSize = pMGA->FbUsableSize - pMGADRI->textureOffset;
-  pMGADRI->fbOffset = pMGA->YDstOrg * (pScrn->bitsPerPixel / 8);
+  xf86memset( sPriv, 0, sizeof(sPriv) );
 
   return DRIFinishScreenInit(pScreen);
 }
 
 void MGASwapContext(ScreenPtr pScreen)
 {
-#if 0
   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
   MGAPtr pMga = MGAPTR(pScrn);
   MGAFBLayout *pLayout = &pMga->CurrentLayout;
 
-  usleep(500);
-  ErrorF("Syncing : swap\n");
-  MGABUSYWAIT();
-  ErrorF("Sync : swap 1\n");
-  MGAStormSync(pScrn);
-  ErrorF("Syncing done\n");
+   /* The reason this works is b/c the client handles
+    * context switching not the server.
+    */
+
+  DRIUnlockLockQueiscent(pScreen);
+
   pMga->AccelInfoRec->NeedToSync = TRUE;
-   
+#if 0
+   MGAStormSync(pScreen);
+#endif
   WAITFIFO(12);
   OUTREG(MGAREG_MACCESS, pMga->MAccess);
   OUTREG(MGAREG_PITCH, pLayout->displayWidth);
@@ -594,21 +643,19 @@ void MGASwapContext(ScreenPtr pScreen)
   OUTREG(MGAREG_YTOP, 0x00000000);    /* minPixelPointer */
   OUTREG(MGAREG_YBOT, 0x007FFFFF);    /* maxPixelPointer */ 
   pMga->AccelFlags &= ~CLIPPER_ON;
-#endif
 }
 
 void MGALostContext(ScreenPtr pScreen)
 {
+/* This will eventually have to figure out if the
+ * dma engine needs to sync to get things going again
+ */
 #if 0
-  ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-  MGAPtr pMga = MGAPTR(pScrn);
-  MGAFBLayout *pLayout = &pMga->CurrentLayout;
-
-  ErrorF("Syncing : lost\n");
-  MGAStormSync(pScrn);
-  ErrorF("Sync : lost 1\n");
-  MGABUSYWAIT();
-  ErrorF("Syncing done\n");
+   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+   MGAPtr pMga = MGAPTR(pScrn);
+   MGAFBLayout *pLayout = &pMga->CurrentLayout;
+   
+   MGAStormSync(pScreen);
 #endif
 }
 
@@ -627,7 +674,25 @@ MGADRISwapContext(ScreenPtr pScreen, DRISyncType syncType,
   }
 }
 
-/* Needs to be written */
-void MGASelectBuffer(MGAPtr pMGA, int which)
+void 
+MGASelectBuffer(ScrnInfoPtr pScrn, int which)
 {
+   MGAPtr pMga = MGAPTR(pScrn);
+   MGADRIPtr pMGADRI = (MGADRIPtr)pMga->pDRIInfo->devPrivate;
+
+   switch (which) {
+   case MGA_BACK:
+      OUTREG(MGAREG_DSTORG, pMGADRI->backOffset);
+      OUTREG(MGAREG_SRCORG, pMGADRI->backOffset);
+      break;
+   case MGA_DEPTH:
+      OUTREG(MGAREG_DSTORG, pMGADRI->depthOffset);
+      OUTREG(MGAREG_SRCORG, pMGADRI->depthOffset);
+      break;
+   default:
+   case MGA_FRONT:
+      OUTREG(MGAREG_DSTORG, pMGADRI->frontOffset);
+      OUTREG(MGAREG_SRCORG, pMGADRI->frontOffset);
+      break;
+   }
 }

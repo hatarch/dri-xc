@@ -1,149 +1,177 @@
 #include "types.h"
-#include "i810buf.h"
 #include "i810dd.h"
 #include "i810lib.h"
 #include "i810dma.h"
 #include "i810log.h"
+#include "i810span.h"
+#include "i810ioctl.h"
 
-static void (*xsmWriteRGBASpan)( const GLcontext *ctx,
-				 GLuint n, GLint x, GLint y,
-				 CONST GLubyte rgba[][4], 
-				 const GLubyte mask[] );
-static void (*xsmWriteRGBSpan)( const GLcontext *ctx,
-				GLuint n, GLint x, GLint y,
-				CONST GLubyte rgb[][3], const GLubyte mask[] );
-static void (*xsmWriteMonoRGBASpan)(const GLcontext *ctx, GLuint n, 
-				    GLint x, GLint y,const GLubyte mask[] );
-static void (*xsmWriteRGBAPixels)(const GLcontext *ctx,
-				  GLuint n, const GLint x[], const GLint y[],
-				  CONST GLubyte rgba[][4], 
-				  const GLubyte mask[] );
-static void (*xsmWriteMonoRGBAPixels)(const GLcontext *ctx,GLuint n, 
-				      const GLint x[], const GLint y[],
-				      const GLubyte mask[] );
-static void (*xsmReadRGBASpan)(const GLcontext *ctx, GLuint n, 
-			       GLint x, GLint y,GLubyte rgba[][4] );
-static void (*xsmReadRGBAPixels)(const GLcontext *ctx,GLuint n, 
-				 const GLint x[], const GLint y[],
-				 GLubyte rgba[][4], const GLubyte mask[] );
 
-/* Wrapper functions */
+#define DBG 0
 
-static void WriteRGBASpan( const GLcontext *ctx,
-			   GLuint n, GLint x, GLint y,
-			   CONST GLubyte rgba[][4], 
-			   const GLubyte mask[] )
+#define LOCAL_VARS					\
+   __DRIdrawablePrivate *dPriv = imesa->driDrawable;	\
+   i810ScreenPrivate *i810Screen = imesa->i810Screen;	\
+   GLuint pitch = i810Screen->backPitch;		\
+   GLuint height = dPriv->h;				\
+   char *buf = (char *)(imesa->drawMap +		\
+			dPriv->x * 2 +			\
+			dPriv->y * pitch);		\
+   char *read_buf = (char *)(imesa->readMap +		\
+			     dPriv->x * 2 +		\
+			     dPriv->y * pitch); 	\
+   GLushort p = I810_CONTEXT( ctx )->MonoColor;         \
+   (void) read_buf; (void) buf; (void) p
+
+#define LOCAL_DEPTH_VARS				\
+   __DRIdrawablePrivate *dPriv = imesa->driDrawable;	\
+   i810ScreenPrivate *i810Screen = imesa->i810Screen;	\
+   __DRIscreenPrivate *sPriv = imesa->driScreen;	\
+   GLuint pitch = i810Screen->backPitch;		\
+   GLuint height = dPriv->h;				\
+   GLfloat scale = 1.0/DEPTH_SCALE;			\
+   GLfloat iscale = DEPTH_SCALE;			\
+   char *buf = (char *)(sPriv->pFB +			\
+			i810Screen->depthOffset +	\
+			dPriv->x * 2 +			\
+			dPriv->y * pitch);              \
+   (void) iscale ; (void) scale
+
+#define INIT_MONO_PIXEL(p) 
+
+#define CLIPPIXEL(_x,_y) (_x >= minx && _x <= maxx && \
+			  _y >= miny && _y <= maxy)
+
+
+#define CLIPSPAN(_x,_y,_n,_x1,_n1,_i)				\
+	 if (_y < miny || _y >= maxy) _n1 = 0, _x1 = x;		\
+         else {							\
+            _n1 = _n;						\
+	    _x1 = _x;						\
+	    if (_x1 < minx) _i += (minx - _x1), _x1 = minx;	\
+	    if (_x1 + _n1 > maxx) n1 -= (_x1 + n1 - maxx);	\
+         }
+
+#define Y_FLIP(_y) (height - _y)
+
+
+#define HW_LOCK()				\
+   i810ContextPtr imesa = I810_CONTEXT(ctx);	\
+   LOCK_HARDWARE_QUIESCENT(imesa);
+
+#define HW_CLIPLOOP()						\
+  do {								\
+    __DRIdrawablePrivate *dPriv = imesa->driDrawable;		\
+    int _nc = dPriv->numClipRects;				\
+    while (_nc--) {						\
+       int minx = dPriv->pClipRects[_nc].x1 - dPriv->x;		\
+       int miny = dPriv->pClipRects[_nc].y1 - dPriv->y; 	\
+       int maxx = dPriv->pClipRects[_nc].x2 - dPriv->x;		\
+       int maxy = dPriv->pClipRects[_nc].y2 - dPriv->y;
+
+
+#define HW_ENDCLIPLOOP()			\
+    }						\
+  } while (0)
+
+#define HW_UNLOCK()				\
+    UNLOCK_HARDWARE(imesa);
+
+
+
+
+/* 16 bit, 565 rgb color spanline and pixel functions
+ */
+#define WRITE_RGBA( _x, _y, r, g, b, a )				\
+   *(GLushort *)(buf + _x*2 + _y*pitch)  = ( (((int)r & 0xf8) << 8) |	\
+		                             (((int)g & 0xfc) << 3) |	\
+		                             (((int)b & 0xf8) >> 3))
+#define WRITE_PIXEL( _x, _y, p )  \
+   *(GLushort *)(buf + _x*2 + _y*pitch) = p
+
+#define READ_RGBA( rgba, _x, _y )				\
+do {								\
+   GLushort p = *(GLushort *)(read_buf + _x*2 + _y*pitch);	\
+   rgba[0] = (p >> 8) & 0xf8;					\
+   rgba[1] = (p >> 3) & 0xfc;					\
+   rgba[2] = (p << 3) & 0xf8;					\
+   rgba[3] = 0;			/* or 255? */			\
+} while(0)
+
+#define TAG(x) i810##x##_565
+#include "spantmp.h"
+
+
+
+
+/* 15 bit, 555 rgb color spanline and pixel functions
+ */
+#define WRITE_RGBA( _x, _y, r, g, b, a )			\
+   *(GLushort *)(buf + _x*2 + _y*pitch)  = (((r & 0xf8) << 7) |	\
+		                            ((g & 0xf8) << 3) |	\
+                         		    ((b & 0xf8) >> 3))
+
+#define WRITE_PIXEL( _x, _y, p )  \
+   *(GLushort *)(buf + _x*2 + _y*pitch)  = p
+
+#define READ_RGBA( rgba, _x, _y )				\
+do {								\
+   GLushort p = *(GLushort *)(read_buf + _x*2 + _y*pitch);	\
+   rgba[0] = (p >> 7) & 0xf8;					\
+   rgba[1] = (p >> 3) & 0xf8;					\
+   rgba[2] = (p << 3) & 0xf8;					\
+   rgba[3] = 0;			/* or 255? */			\
+} while(0)
+
+#define TAG(x) i810##x##_555
+#include "spantmp.h"
+
+
+
+
+/* 16 bit depthbuffer functions.
+ */
+#define WRITE_DEPTH( _x, _y, d )  \
+   *(GLdepth *)(buf + _x*2 + _y*pitch)  = d * scale;
+
+#define READ_DEPTH( d, _x, _y )			\
+   d = *(GLdepth *)(buf + _x*2 + _y*pitch) * iscale;	
+
+#define TAG(x) i810##x##_16
+#include "depthtmp.h"
+
+
+
+void i810DDInitSpanFuncs( GLcontext *ctx )
 {
-  i810Msg(12,__FUNCTION__ "\n"); 
-  i810WaitDrawingEngine();
-  (*xsmWriteRGBASpan)(ctx,n,x,y,rgba,mask);
-}
+   if (1) {
+      ctx->Driver.WriteRGBASpan = i810WriteRGBASpan_565;
+      ctx->Driver.WriteRGBSpan = i810WriteRGBSpan_565;
+      ctx->Driver.WriteMonoRGBASpan = i810WriteMonoRGBASpan_565;
+      ctx->Driver.WriteRGBAPixels = i810WriteRGBAPixels_565;
+      ctx->Driver.WriteMonoRGBAPixels = i810WriteMonoRGBAPixels_565; 
+      ctx->Driver.ReadRGBASpan = i810ReadRGBASpan_565;
+      ctx->Driver.ReadRGBAPixels = i810ReadRGBAPixels_565;
+   } else {
+      ctx->Driver.WriteRGBASpan = i810WriteRGBASpan_555;
+      ctx->Driver.WriteRGBSpan = i810WriteRGBSpan_555;
+      ctx->Driver.WriteMonoRGBASpan = i810WriteMonoRGBASpan_555;
+      ctx->Driver.WriteRGBAPixels = i810WriteRGBAPixels_555;
+      ctx->Driver.WriteMonoRGBAPixels = i810WriteMonoRGBAPixels_555;
+      ctx->Driver.ReadRGBASpan = i810ReadRGBASpan_555;
+      ctx->Driver.ReadRGBAPixels = i810ReadRGBAPixels_555;
+   }
 
-static void WriteRGBSpan( const GLcontext *ctx,
-			  GLuint n, GLint x, GLint y,
-			  CONST GLubyte rgb[][3], const GLubyte mask[] )
-{
-  i810Msg(12,__FUNCTION__ "\n");
-  i810WaitDrawingEngine();
-  (*xsmWriteRGBSpan)(ctx,n,x,y,rgb,mask);
-}
+   ctx->Driver.ReadDepthSpan = i810ReadDepthSpan_16;
+   ctx->Driver.WriteDepthSpan = i810WriteDepthSpan_16;
+   ctx->Driver.ReadDepthPixels = i810ReadDepthPixels_16;
+   ctx->Driver.WriteDepthPixels = i810WriteDepthPixels_16;
 
-static void WriteMonoRGBASpan(const GLcontext *ctx, GLuint n, 
-			      GLint x, GLint y,const GLubyte mask[] )
-{
-  i810Msg(12,__FUNCTION__ "\n");
-  i810WaitDrawingEngine();
-  (*xsmWriteMonoRGBASpan)(ctx,n,x,y,mask);
-}
-
-static void WriteRGBAPixels(const GLcontext *ctx,
-			    GLuint n, const GLint x[], const GLint y[],
-			    CONST GLubyte rgba[][4], 
-			    const GLubyte mask[] )
-{
-  i810Msg(12,__FUNCTION__ "\n");
-  i810WaitDrawingEngine();
-  (*xsmWriteRGBAPixels)(ctx,n,x,y,rgba,mask);
-}
-
-static void WriteMonoRGBAPixels(const GLcontext *ctx,GLuint n, 
-				const GLint x[], const GLint y[],
-				const GLubyte mask[] )
-{
-  i810Msg(12,__FUNCTION__ "\n");
-  i810WaitDrawingEngine();
-  (*xsmWriteMonoRGBAPixels)(ctx,n,x,y,mask);
-}
-
-static void ReadRGBASpan(const GLcontext *ctx, GLuint n, 
-			 GLint x, GLint y,GLubyte rgba[][4] )
-{
-  i810Msg(12,__FUNCTION__ "\n");
-  i810WaitDrawingEngine();
-  (*xsmReadRGBASpan)(ctx,n,x,y,rgba);
-}
-
-static void ReadRGBAPixels(const GLcontext *ctx,GLuint n, 
-			   const GLint x[], const GLint y[],
-			   GLubyte rgba[][4], const GLubyte mask[] )
-{
-  i810Msg(12,__FUNCTION__ "\n");
-  i810WaitDrawingEngine();
-  (*xsmReadRGBAPixels)(ctx,n,x,y,rgba,mask);
-}
-
-#define WRAP(x) 				\
-    xsm ## x = ctx->Driver.x;			\
-    ctx->Driver.x = x
-
-void i810DDInitSpans( GLcontext *ctx )
-{
-   /* Need another hook from mesa to synchronize hardware before
-    * write-pixels and read-spans/pixels.
-    */ 
-   WRAP(WriteRGBASpan);
-   WRAP(WriteRGBSpan);
-   WRAP(WriteMonoRGBASpan);
-   WRAP(WriteRGBAPixels);
-   WRAP(WriteMonoRGBAPixels);
-   WRAP(ReadRGBASpan);
-   WRAP(ReadRGBAPixels);
-}
-
-
-
-
-
-
-
-
-
-void fxUpdateDDSpanPointers(GLcontext *ctx)
-{
-  ctx->Driver.DepthTestSpan=fxDDDepthTestSpanGeneric;
-  ctx->Driver.DepthTestPixels=fxDDDepthTestPixelsGeneric;
-
-  ctx->Driver.ReadDepthSpanFloat=fxDDReadDepthSpanFloat;
-  ctx->Driver.ReadDepthSpanInt=fxDDReadDepthSpanInt;
-}
-
-void fxSetupDDSpanPointers(GLcontext *ctx)
-{
-  ctx->Driver.WriteRGBASpan       =fxDDWriteRGBASpan;
-  ctx->Driver.WriteRGBSpan        =fxDDWriteRGBSpan;
-  ctx->Driver.WriteMonoRGBASpan   =fxDDWriteMonoRGBASpan;
-  ctx->Driver.WriteRGBAPixels     =fxDDWriteRGBAPixels;
-  ctx->Driver.WriteMonoRGBAPixels =fxDDWriteMonoRGBAPixels;
-
-  ctx->Driver.WriteCI8Span        =NULL;
-  ctx->Driver.WriteCI32Span       =NULL;
-  ctx->Driver.WriteMonoCISpan     =NULL;
-  ctx->Driver.WriteCI32Pixels     =NULL;
-  ctx->Driver.WriteMonoCIPixels   =NULL;
-
-  ctx->Driver.ReadRGBASpan        =fxDDReadRGBASpan;
-  ctx->Driver.ReadRGBAPixels      =fxDDReadRGBAPixels;
-
-  ctx->Driver.ReadCI32Span        =NULL;
-  ctx->Driver.ReadCI32Pixels      =NULL;
+   ctx->Driver.WriteCI8Span        =NULL;
+   ctx->Driver.WriteCI32Span       =NULL;
+   ctx->Driver.WriteMonoCISpan     =NULL;
+   ctx->Driver.WriteCI32Pixels     =NULL;
+   ctx->Driver.WriteMonoCIPixels   =NULL;
+   ctx->Driver.ReadCI32Span        =NULL;
+   ctx->Driver.ReadCI32Pixels      =NULL;
 }

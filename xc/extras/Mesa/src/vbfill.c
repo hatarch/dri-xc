@@ -231,28 +231,6 @@ void gl_End( GLcontext *ctx )
    IM->Color[count][3] = a;			\
 }
 
-#if 0
-#define COLOR4F( IM, r,g,b,a )				\
-{							\
-   GLuint count = IM->Count;				\
-   IM->Flag[count] |= VERT_RGBA | VERT_FLOAT_RGBA;	\
-   IM->FloatColor[count][0] = r;			\
-   IM->FloatColor[count][1] = g;			\
-   IM->FloatColor[count][2] = b;			\
-   IM->FloatColor[count][3] = a;			\
-}
-#else
-#define COLOR4F(IM, r, g, b, a)			\
-{						\
-   GLubyte col[4];				\
-   FLOAT_COLOR_TO_UBYTE_COLOR(col[0], r);	\
-   FLOAT_COLOR_TO_UBYTE_COLOR(col[1], g);	\
-   FLOAT_COLOR_TO_UBYTE_COLOR(col[2], b);	\
-   FLOAT_COLOR_TO_UBYTE_COLOR(col[3], a);	\
-   COLORV( IM, col );				\
-}
-#endif
-
 #define COLORV( IM, v )				\
 {						\
    GLuint count = IM->Count;			\
@@ -286,8 +264,6 @@ _mesa_Color3d(GLdouble red, GLdouble green, GLdouble blue )
    FLOAT_COLOR_TO_UBYTE_COLOR(col[2], b);
    col[3] = 255;
    COLORV( IM, col );
-
-/*     COLOR4F( IM, red, green, blue, 1.0 ); */
 }
 
 
@@ -301,8 +277,6 @@ _mesa_Color3f(GLfloat red, GLfloat green, GLfloat blue )
    FLOAT_COLOR_TO_UBYTE_COLOR(col[2], blue);
    col[3] = 255;
    COLORV( IM, col );
-
-/*     COLOR4F( IM, red, green, blue, 1.0 ); */
 }
 
 
@@ -380,8 +354,6 @@ _mesa_Color4d(GLdouble red, GLdouble green, GLdouble blue, GLdouble alpha )
    FLOAT_COLOR_TO_UBYTE_COLOR(col[2], b);
    FLOAT_COLOR_TO_UBYTE_COLOR(col[3], a);
    COLORV( IM, col );
-
-/*     COLOR4F( IM, red, green, blue, alpha ); */
 }
 
 
@@ -395,8 +367,6 @@ _mesa_Color4f(GLfloat red, GLfloat green, GLfloat blue, GLfloat alpha )
    FLOAT_COLOR_TO_UBYTE_COLOR(col[2], blue);
    FLOAT_COLOR_TO_UBYTE_COLOR(col[3], alpha);
    COLORV( IM, col );
-
-/*     COLOR4F( IM, red, green, blue, alpha ); */
 }
 
 
@@ -463,8 +433,6 @@ _mesa_Color3dv(const GLdouble *v )
    FLOAT_COLOR_TO_UBYTE_COLOR(col[2], b);
    col[3]= 255;
    COLORV( IM, col );
-
-/*     COLOR4F( IM, v[0], v[1], v[2], v[3] ); */
 }
 
 
@@ -478,8 +446,6 @@ _mesa_Color3fv(const GLfloat *v )
    FLOAT_COLOR_TO_UBYTE_COLOR(col[2], v[2]);
    col[3] = 255;
    COLORV( IM, col );
-
-/*     COLOR4F( IM, v[0], v[1], v[2], v[3] ); */
 }
 
 
@@ -551,8 +517,6 @@ _mesa_Color4dv(const GLdouble *v )
    FLOAT_COLOR_TO_UBYTE_COLOR(col[2], b);
    FLOAT_COLOR_TO_UBYTE_COLOR(col[3], a);
    COLORV( IM, col );
-
-/*     COLOR4F( IM, v[0], v[1], v[2], v[3] ); */
 }
 
 
@@ -566,8 +530,6 @@ _mesa_Color4fv(const GLfloat *v )
    FLOAT_COLOR_TO_UBYTE_COLOR(col[2], v[2]);
    FLOAT_COLOR_TO_UBYTE_COLOR(col[3], v[3]);
    COLORV( IM, col );
-
-/*     COLOR4F( IM, v[0], v[1], v[2], v[3] ); */
 }
 
 
@@ -1329,9 +1291,10 @@ _mesa_Vertex4sv( const GLshort *v )
 
 
 /* KW: Do the check here so that we only have to do a single range
- *     test.  The possible compliance problem with this is that 
- *     we will throw out error-producing calls when compiling
- *     display lists.  There are ways around this if need be.
+ *     test.  The possible compliance problem with this is that we
+ *     will throw out error-producing calls when compiling display
+ *     lists.  The solution is to do dispatch on gl_error to call
+ *     gl_save_error if compiling.
  */
 
 
@@ -1344,7 +1307,8 @@ _mesa_Vertex4sv( const GLshort *v )
       texSet = target - GL_TEXTURE0_ARB;				\
    }									\
    else {								\
-      gl_error(IM->backref, GL_INVALID_ENUM, "glMultiTexCoord(target)");	\
+      gl_error(IM->backref, GL_INVALID_ENUM, 				\
+               "glMultiTexCoord(target)");				\
       return;								\
    }
 

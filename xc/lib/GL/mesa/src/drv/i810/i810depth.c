@@ -36,11 +36,12 @@
 #else
 #include <stdlib.h>
 #include <string.h>
-#include "mesaglx/context.h"
+#include "context.h"
 #include "i810depth.h"
-#include "mesaglx/types.h"
+#include "types.h"
 #include "mm.h"
 #include "i810lib.h"
+#include "i810ioctl.h"
 #endif
 
 
@@ -49,10 +50,16 @@
  * Return the address of the Z-buffer value for window coordinate (x,y):
  */
 #define Z_SETUP							\
-  GLdepth *zbstart = (GLdepth *)i810DB->ZBuffer->BufAddr;	\
-  GLint zbpitch = i810DB->ZBuffer->Pitch;			
+   i810ScreenPrivate *i810Screen = imesa->i810Screen;		\
+    __DRIdrawablePrivate *dPriv = imesa->driDrawable;		\
+   GLuint height = dPriv->h;				\
+   GLint zbpitch = i810Screen->auxPitch;			\
+   char *zbstart = (char *)(i810Screen->depth.map +	\
+				  dPriv->x * 2 +		\
+				  dPriv->y * zbpitch)
+
 #define Z_ADDRESS( X, Y )  \
-  (zbstart + zbpitch * (Y) + (X))
+  (GLdepth *)(zbstart + zbpitch * (height - (Y)) + (X) * 2)
 
 
 /**********************************************************************/
@@ -75,24 +82,26 @@
 /*
  * glDepthFunc( any ) and glDepthMask( GL_TRUE or GL_FALSE ).
  */
-GLuint i810_depth_test_span_generic( GLcontext* ctx,
-                                   GLuint n, GLint x, GLint y,
-                                   const GLdepth z[],
-                                   GLubyte mask[] )
+static GLuint i810_depth_test_span_generic( GLcontext* ctx,
+					    GLuint n, GLint x, GLint y,
+					    const GLdepth z[],
+					    GLubyte mask[] )
 {
-   Z_SETUP
-   GLdepth *zptr = Z_ADDRESS( x, y );
    GLubyte *m = mask;
    GLuint i;
    GLuint passed = 0;
+   i810ContextPtr imesa = I810_CONTEXT(ctx); 
+   LOCK_HARDWARE_QUIESCENT(imesa);
+   {
+      Z_SETUP;
+      GLdepth *zptr = Z_ADDRESS( x, y );
 
-  i810WaitDrawingEngine();
 
-   /* switch cases ordered from most frequent to less frequent */
-   switch (ctx->Depth.Func) {
+      /* switch cases ordered from most frequent to less frequent */
+      switch (ctx->Depth.Func) {
       case GL_LESS:
-         if (ctx->Depth.Mask) {
-	    /* Update Z buffer */
+	 if (ctx->Depth.Mask) {
+				/* Update Z buffer */
 	    for (i=0; i<n; i++,zptr++,m++) {
 	       if (*m) {
 		  if (z[i] < *zptr) {
@@ -108,7 +117,7 @@ GLuint i810_depth_test_span_generic( GLcontext* ctx,
 	    }
 	 }
 	 else {
-	    /* Don't update Z buffer */
+				/* Don't update Z buffer */
 	    for (i=0; i<n; i++,zptr++,m++) {
 	       if (*m) {
 		  if (z[i] < *zptr) {
@@ -124,7 +133,7 @@ GLuint i810_depth_test_span_generic( GLcontext* ctx,
 	 break;
       case GL_LEQUAL:
 	 if (ctx->Depth.Mask) {
-	    /* Update Z buffer */
+				/* Update Z buffer */
 	    for (i=0;i<n;i++,zptr++,m++) {
 	       if (*m) {
 		  if (z[i] <= *zptr) {
@@ -138,7 +147,7 @@ GLuint i810_depth_test_span_generic( GLcontext* ctx,
 	    }
 	 }
 	 else {
-	    /* Don't update Z buffer */
+				/* Don't update Z buffer */
 	    for (i=0;i<n;i++,zptr++,m++) {
 	       if (*m) {
 		  if (z[i] <= *zptr) {
@@ -154,7 +163,7 @@ GLuint i810_depth_test_span_generic( GLcontext* ctx,
 	 break;
       case GL_GEQUAL:
 	 if (ctx->Depth.Mask) {
-	    /* Update Z buffer */
+				/* Update Z buffer */
 	    for (i=0;i<n;i++,zptr++,m++) {
 	       if (*m) {
 		  if (z[i] >= *zptr) {
@@ -168,7 +177,7 @@ GLuint i810_depth_test_span_generic( GLcontext* ctx,
 	    }
 	 }
 	 else {
-	    /* Don't update Z buffer */
+				/* Don't update Z buffer */
 	    for (i=0;i<n;i++,zptr++,m++) {
 	       if (*m) {
 		  if (z[i] >= *zptr) {
@@ -184,7 +193,7 @@ GLuint i810_depth_test_span_generic( GLcontext* ctx,
 	 break;
       case GL_GREATER:
 	 if (ctx->Depth.Mask) {
-	    /* Update Z buffer */
+				/* Update Z buffer */
 	    for (i=0;i<n;i++,zptr++,m++) {
 	       if (*m) {
 		  if (z[i] > *zptr) {
@@ -198,7 +207,7 @@ GLuint i810_depth_test_span_generic( GLcontext* ctx,
 	    }
 	 }
 	 else {
-	    /* Don't update Z buffer */
+				/* Don't update Z buffer */
 	    for (i=0;i<n;i++,zptr++,m++) {
 	       if (*m) {
 		  if (z[i] > *zptr) {
@@ -214,7 +223,7 @@ GLuint i810_depth_test_span_generic( GLcontext* ctx,
 	 break;
       case GL_NOTEQUAL:
 	 if (ctx->Depth.Mask) {
-	    /* Update Z buffer */
+				/* Update Z buffer */
 	    for (i=0;i<n;i++,zptr++,m++) {
 	       if (*m) {
 		  if (z[i] != *zptr) {
@@ -228,7 +237,7 @@ GLuint i810_depth_test_span_generic( GLcontext* ctx,
 	    }
 	 }
 	 else {
-	    /* Don't update Z buffer */
+				/* Don't update Z buffer */
 	    for (i=0;i<n;i++,zptr++,m++) {
 	       if (*m) {
 		  if (z[i] != *zptr) {
@@ -244,7 +253,7 @@ GLuint i810_depth_test_span_generic( GLcontext* ctx,
 	 break;
       case GL_EQUAL:
 	 if (ctx->Depth.Mask) {
-	    /* Update Z buffer */
+				/* Update Z buffer */
 	    for (i=0;i<n;i++,zptr++,m++) {
 	       if (*m) {
 		  if (z[i] == *zptr) {
@@ -258,7 +267,7 @@ GLuint i810_depth_test_span_generic( GLcontext* ctx,
 	    }
 	 }
 	 else {
-	    /* Don't update Z buffer */
+				/* Don't update Z buffer */
 	    for (i=0;i<n;i++,zptr++,m++) {
 	       if (*m) {
 		  if (z[i] == *zptr) {
@@ -274,7 +283,7 @@ GLuint i810_depth_test_span_generic( GLcontext* ctx,
 	 break;
       case GL_ALWAYS:
 	 if (ctx->Depth.Mask) {
-	    /* Update Z buffer */
+				/* Update Z buffer */
 	    for (i=0;i<n;i++,zptr++,m++) {
 	       if (*m) {
 		  *zptr = z[i];
@@ -283,7 +292,7 @@ GLuint i810_depth_test_span_generic( GLcontext* ctx,
 	    }
 	 }
 	 else {
-	    /* Don't update Z buffer or mask */
+				/* Don't update Z buffer or mask */
 	    passed = n;
 	 }
 	 break;
@@ -293,75 +302,14 @@ GLuint i810_depth_test_span_generic( GLcontext* ctx,
 	 }
 	 break;
       default:
-         gl_problem(ctx, "Bad depth func in gl_depth_test_span_generic");
-   } /*switch*/
-
-   return passed;
-}
-
-
-
-/*
- * glDepthFunc(GL_LESS) and glDepthMask(GL_TRUE).
- */
-GLuint i810_depth_test_span_less( GLcontext* ctx,
-                                GLuint n, GLint x, GLint y, const GLdepth z[],
-                                GLubyte mask[] )
-{
-   Z_SETUP
-   GLdepth *zptr = Z_ADDRESS( x, y );
-   GLuint i;
-   GLuint passed = 0;
-
-  i810WaitDrawingEngine();
-
-   for (i=0; i<n; i++) {
-      if (mask[i]) {
-         if (z[i] < zptr[i]) {
-            /* pass */
-            zptr[i] = z[i];
-            passed++;
-         }
-         else {
-            /* fail */
-            mask[i] = 0;
-         }
-      }
+      }   
    }
+   UNLOCK_HARDWARE(imesa);
+
    return passed;
 }
 
 
-/*
- * glDepthFunc(GL_GREATER) and glDepthMask(GL_TRUE).
- */
-GLuint i810_depth_test_span_greater( GLcontext* ctx,
-                                   GLuint n, GLint x, GLint y,
-                                   const GLdepth z[],
-                                   GLubyte mask[] )
-{
-   Z_SETUP
-   GLdepth *zptr = Z_ADDRESS( x, y );
-   GLuint i;
-   GLuint passed = 0;
-
-  i810WaitDrawingEngine();
-
-   for (i=0; i<n; i++) {
-      if (mask[i]) {
-         if (z[i] > zptr[i]) {
-            /* pass */
-            zptr[i] = z[i];
-            passed++;
-         }
-         else {
-            /* fail */
-            mask[i] = 0;
-         }
-      }
-   }
-   return passed;
-}
 
 
 
@@ -372,18 +320,22 @@ GLuint i810_depth_test_span_greater( GLcontext* ctx,
 /*
  * glDepthFunc( any ) and glDepthMask( GL_TRUE or GL_FALSE ).
  */
-void i810_depth_test_pixels_generic( GLcontext* ctx,
-                                   GLuint n, const GLint x[], const GLint y[],
-                                   const GLdepth z[], GLubyte mask[] )
+static void i810_depth_test_pixels_generic( GLcontext* ctx,
+					    GLuint n, 
+					    const GLint x[], 
+					    const GLint y[],
+					    const GLdepth z[], 
+					    GLubyte mask[] )
 {
-   Z_SETUP
-   register GLdepth *zptr;
-   register GLuint i;
+   i810ContextPtr imesa = I810_CONTEXT(ctx); 
+   LOCK_HARDWARE_QUIESCENT(imesa);
+   {
+      Z_SETUP;
+      register GLdepth *zptr;
+      register GLuint i;
 
-  i810WaitDrawingEngine();
-
-   /* switch cases ordered from most frequent to less frequent */
-   switch (ctx->Depth.Func) {
+      /* switch cases ordered from most frequent to less frequent */
+      switch (ctx->Depth.Func) {
       case GL_LESS:
          if (ctx->Depth.Mask) {
 	    /* Update Z buffer */
@@ -603,68 +555,12 @@ void i810_depth_test_pixels_generic( GLcontext* ctx,
 	 }
 	 break;
       default:
-         gl_problem(ctx, "Bad depth func in gl_depth_test_pixels_generic");
-   } /*switch*/
+      } 
+   }   
+   UNLOCK_HARDWARE(imesa);
 }
 
 
-
-/*
- * glDepthFunc( GL_LESS ) and glDepthMask( GL_TRUE ).
- */
-void i810_depth_test_pixels_less( GLcontext* ctx,
-                                GLuint n, const GLint x[], const GLint y[],
-                                const GLdepth z[], GLubyte mask[] )
-{
-   Z_SETUP
-   GLdepth *zptr;
-   GLuint i;
-
-  i810WaitDrawingEngine();
-
-   for (i=0; i<n; i++) {
-      if (mask[i]) {
-         zptr = Z_ADDRESS(x[i],y[i]);
-         if (z[i] < *zptr) {
-            /* pass */
-            *zptr = z[i];
-         }
-         else {
-            /* fail */
-            mask[i] = 0;
-         }
-      }
-   }
-}
-
-
-/*
- * glDepthFunc( GL_GREATER ) and glDepthMask( GL_TRUE ).
- */
-void i810_depth_test_pixels_greater( GLcontext* ctx,
-                                   GLuint n, const GLint x[], const GLint y[],
-                                   const GLdepth z[], GLubyte mask[] )
-{
-   Z_SETUP
-   GLdepth *zptr;
-   GLuint i;
-
-  i810WaitDrawingEngine();
-
-   for (i=0; i<n; i++) {
-      if (mask[i]) {
-         zptr = Z_ADDRESS(x[i],y[i]);
-         if (z[i] > *zptr) {
-            /* pass */
-            *zptr = z[i];
-         }
-         else {
-            /* fail */
-            mask[i] = 0;
-         }
-      }
-   }
-}
 
 
 
@@ -681,29 +577,33 @@ void i810_depth_test_pixels_greater( GLcontext* ctx,
  *         x,y - location of first pixel
  * Output:  depth - the array of depth values
  */
-void i810_read_depth_span_float( GLcontext* ctx,
-                               GLuint n, GLint x, GLint y, GLfloat depth[] )
+static void i810_read_depth_span_float( GLcontext* ctx,
+					GLuint n, GLint x, GLint y, 
+					GLfloat depth[] )
 {
-   Z_SETUP
-   GLdepth *zptr;
-   GLfloat scale;
-   GLuint i;
+   i810ContextPtr imesa = I810_CONTEXT(ctx); 
+   LOCK_HARDWARE_QUIESCENT(imesa);
+   {
+      Z_SETUP;
+      GLdepth *zptr;
+      GLfloat scale;
+      GLuint i;
 
-  i810WaitDrawingEngine();
+      scale = 1.0F / DEPTH_SCALE;
 
-   scale = 1.0F / DEPTH_SCALE;
-
-   if (ctx->Buffer->Depth) {
-      zptr = Z_ADDRESS( x, y );
-      for (i=0;i<n;i++) {
-	 depth[i] = (GLfloat) zptr[i] * scale;
+      if (ctx->Buffer->Depth) {
+	 zptr = Z_ADDRESS( x, y );
+	 for (i=0;i<n;i++) {
+	    depth[i] = (GLfloat) zptr[i] * scale;
+	 }
+      }
+      else {
+	 for (i=0;i<n;i++) {
+	    depth[i] = 0.0F;
+	 }
       }
    }
-   else {
-      for (i=0;i<n;i++) {
-	 depth[i] = 0.0F;
-      }
-   }
+   UNLOCK_HARDWARE(imesa);
 }
 
 
@@ -715,21 +615,39 @@ void i810_read_depth_span_float( GLcontext* ctx,
  *         x,y - location of first pixel
  * Output:  depth - the array of depth values
  */
-void i810_read_depth_span_int( GLcontext* ctx,
-                             GLuint n, GLint x, GLint y, GLdepth depth[] )
+static void i810_read_depth_span_int( GLcontext* ctx,
+				      GLuint n, GLint x, GLint y, 
+				      GLdepth depth[] )
 {
-   Z_SETUP
-   
-   i810WaitDrawingEngine();
-
-   if (ctx->Buffer->Depth) {
-      GLdepth *zptr = Z_ADDRESS( x, y );
-      MEMCPY( depth, zptr, n * sizeof(GLdepth) );
-   }
-   else {
-      GLuint i;
-      for (i=0;i<n;i++) {
-	 depth[i] = 0;
+   i810ContextPtr imesa = I810_CONTEXT(ctx); 
+   LOCK_HARDWARE_QUIESCENT(imesa);
+   {
+      Z_SETUP;
+      
+      if (ctx->Buffer->Depth) {
+	 GLdepth *zptr = Z_ADDRESS( x, y );
+	 MEMCPY( depth, zptr, n * sizeof(GLdepth) );
+      }
+      else {
+	 GLuint i;
+	 for (i=0;i<n;i++) {
+	    depth[i] = 0;
+	 }
       }
    }
+   UNLOCK_HARDWARE(imesa);
+}
+
+static void i810_alloc_depth_buffer( GLcontext *ctx )
+{
+}
+
+
+void i810DDInitDepthFuncs( GLcontext *ctx )
+{
+   ctx->Driver.AllocDepthBuffer   = i810_alloc_depth_buffer;
+   ctx->Driver.ReadDepthSpanFloat = i810_read_depth_span_float;
+   ctx->Driver.ReadDepthSpanInt = i810_read_depth_span_int;
+   ctx->Driver.DepthTestSpan = i810_depth_test_span_generic;
+   ctx->Driver.DepthTestPixels = i810_depth_test_pixels_generic;
 }

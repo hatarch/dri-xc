@@ -69,6 +69,10 @@ typedef int DRIWindowRequests;
 #define DRI_3D_WINDOWS_ONLY  1
 #define DRI_ALL_WINDOWS      2
 
+
+typedef void (*ClipNotifyPtr)( WindowPtr, int, int );
+
+
 /*
  * These functions can be wrapped by the DRI.  Each of these have
  * generic default funcs (initialized in DRICreateInfoRec) and can be
@@ -82,7 +86,11 @@ typedef struct {
     CopyWindowProcPtr            CopyWindow;
     ValidateTreeProcPtr          ValidateTree;
     PostValidateTreeProcPtr      PostValidateTree;
+    ClipNotifyPtr                ClipNotify;
 } DRIWrappedFuncsRec, *DRIWrappedFuncsPtr;
+
+
+
 
 typedef struct {
     /* driver call back functions */
@@ -107,6 +115,8 @@ typedef struct {
 			       DDXPointRec ptOldOrg,
 			       RegionPtr prgnSrc,
 			       CARD32 index);
+    void        (*TransitionTo3d)(ScreenPtr pScreen);
+    void        (*TransitionTo2d)(ScreenPtr pScreen);
 
     /* wrapped functions */
     DRIWrappedFuncsRec  wrap;
@@ -185,7 +195,11 @@ Bool DRIGetDrawableInfo(
     int* W,
     int* H,
     int* numClipRects,
-    XF86DRIClipRectPtr* pClipRects
+    XF86DRIClipRectPtr* pClipRects,
+    int* backX,
+    int* backY,
+    int* numBackClipRects,
+    XF86DRIClipRectPtr* pBackClipRects
 );
 Bool DRIGetDeviceInfo(
     ScreenPtr pScreen,
@@ -238,7 +252,14 @@ CARD32 DRIGetDrawableIndex(
     WindowPtr pWin);
 void DRILock(ScreenPtr pScreen);
 void DRIUnlock(ScreenPtr pScreen);
+void DRIUnlockLockQueiscent(ScreenPtr pScreen);
+
+DRIWrappedFuncsRec *DRIGetWrappedFuncs( ScreenPtr pScreen );
+
 void *DRIGetSAREAPrivate(ScreenPtr pScreen);
+
+unsigned int DRIGetDrawableStamp(ScreenPtr pScreen, CARD32 drawable_index);
+
 DRIContextPrivPtr
 DRICreateContextPriv(ScreenPtr pScreen,
 		     drmContextPtr pHWContext,
@@ -248,6 +269,9 @@ DRICreateContextPrivFromHandle(ScreenPtr pScreen,
 			       drmContext hHWContext,
 			       DRIContextFlags flags);
 Bool DRIDestroyContextPriv(DRIContextPrivPtr pDRIContextPriv);
+drmContext DRIGetContext(ScreenPtr pScreen);
+
+void DRIPrintDrawableLock(ScreenPtr pScreen, char *msg);
 
 #define _DRI_H_
 

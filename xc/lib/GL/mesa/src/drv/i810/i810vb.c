@@ -28,46 +28,43 @@
 #include "i810vb.h"
 #include "i810log.h"
 #include "i810dma.h"
-#include "xsmesaP.h"
-#include "xsmesa.h"
 
 #include "stages.h"
 
-#include "os.h"
 #include <stdio.h>
 #include <stdlib.h>
 
 
 #define TEX0 {					\
-  v->v.v.tu0 = tc0[i][0];			\
-  v->v.v.tv0 = tc0[i][1];			\
+  v->v.tu0 = tc0[i][0];			\
+  v->v.tv0 = tc0[i][1];			\
 }
 
 #define TEX1 {					\
-  v->v.v.tu1 = tc1[i][0];			\
-  v->v.v.tv1 = tc1[i][1];			\
+  v->v.tu1 = tc1[i][0];			\
+  v->v.tv1 = tc1[i][1];			\
 }
 
 /* Doesn't seem to work very well (golly).
  */
 #define SPC {					\
   GLubyte *spec = &(VB->Spec[0][i][0]);		\
-  v->v.v.specular.red = spec[0];		\
-  v->v.v.specular.green = spec[1];		\
-  v->v.v.specular.blue = spec[2];		\
+  v->v.specular.red = spec[0];		\
+  v->v.specular.green = spec[1];		\
+  v->v.specular.blue = spec[2];		\
 }
 
 #define FOG {					\
   GLubyte *spec = &(VB->Spec[0][i][0]);		\
-  v->v.v.specular.alpha = spec[3];		\
+  v->v.specular.alpha = spec[3];		\
 }
 
 #define COL {					\
   GLubyte *col = &(VB->Color[0]->data[i][0]);	\
-  v->v.v.color.blue  = col[2];		\
-  v->v.v.color.green = col[1];		\
-  v->v.v.color.red   = col[0];		\
-  v->v.v.color.alpha = col[3];		\
+  v->v.color.blue  = col[2];		\
+  v->v.color.green = col[1];		\
+  v->v.color.red   = col[0];		\
+  v->v.color.alpha = col[3];		\
 }
 
 /* The vertex formats we have don't seem to support projective texturing
@@ -82,19 +79,19 @@
      imesa->setupdone &= ~I810_WIN_BIT;		\
      for (i=start; i < end; i++, v++)	{		\
         float oow = 1.0 / tc[i][3];			\
-	v->v.v.oow *= tc[i][3];				\
-	v->v.v.tu0 *= oow;				\
-	v->v.v.tv0 *= oow;				\
+	v->v.oow *= tc[i][3];				\
+	v->v.tu0 *= oow;				\
+	v->v.tv0 *= oow;				\
      }							\
   }
 
 
 #define COORD					\
       GLfloat *win = VB->Win.data[i];		\
-      v->v.v.x =                 win[0];	\
-      v->v.v.y =    i810height - win[1];	\
-      v->v.v.z = (1.0/0x10000) * win[2];	\
-      v->v.v.oow =               win[3]; 
+      v->v.x =                 win[0];	\
+      v->v.y =    i810height - win[1];	\
+      v->v.z = (1.0/0x10000) * win[2];	\
+      v->v.oow =               win[3]; 
 
 
 
@@ -104,15 +101,15 @@
 #define SETUPFUNC(name,win,col,tex0,tex1,tex0_4,spec,fog)		\
 static void name(struct vertex_buffer *VB, GLuint start, GLuint end)	\
 {									\
-   i810ContextPtr imesa = I810_CONTEXT( ctx );                          \
+   i810ContextPtr imesa = I810_CONTEXT( VB->ctx );			\
+   __DRIdrawablePrivate *dPriv = imesa->driDrawable;			\
    i810VertexPtr v;							\
    GLfloat (*tc0)[4];							\
    GLfloat (*tc1)[4];							\
-   GLfloat i810height = i810DB->Height;					\
+   GLfloat i810height = dPriv->h;					\
    int i;								\
-   (void) i810height;	                				\
+   (void) i810height; (void) imesa;					\
 									\
-   CHECK_CONTEXT( return; );						\
 									\
    gl_import_client_data( VB, VB->ctx->RenderFlags,			\
 			  (VB->ClipOrMask				\
@@ -143,7 +140,7 @@ static void name(struct vertex_buffer *VB, GLuint start, GLuint end)	\
 	    tex1;							\
 	 }								\
 	    col;							\
-      }						  		        \
+      }									\
    tex0_4;								\
 }
 
@@ -155,11 +152,13 @@ SETUPFUNC(rs_wt0t1,	COORD,NOP,TEX0,TEX1,TEX0_4,NOP,NOP)
 SETUPFUNC(rs_wft0,	COORD,NOP,TEX0,NOP,TEX0_4,NOP,FOG)
 SETUPFUNC(rs_wft0t1,	COORD,NOP,TEX0,TEX1,TEX0_4,NOP,FOG)
 SETUPFUNC(rs_wg,	COORD,COL,NOP,NOP,NOP,NOP,NOP)
+SETUPFUNC(rs_wgs,	COORD,COL,NOP,NOP,NOP,SPC,NOP)
 SETUPFUNC(rs_wgt0,	COORD,COL,TEX0,NOP,TEX0_4,NOP,NOP)
 SETUPFUNC(rs_wgt0t1,	COORD,COL,TEX0,TEX1,TEX0_4,NOP,NOP)
 SETUPFUNC(rs_wgst0,	COORD,COL,TEX0,NOP,TEX0_4,SPC,NOP)
 SETUPFUNC(rs_wgst0t1,	COORD,COL,TEX0,TEX1,TEX0_4,SPC,NOP)
 SETUPFUNC(rs_wgf,	COORD,COL,NOP,NOP,NOP,NOP,FOG)
+SETUPFUNC(rs_wgfs,	COORD,COL,NOP,NOP,NOP,SPC,FOG)
 SETUPFUNC(rs_wgft0,	COORD,COL,TEX0,NOP,TEX0_4,NOP,FOG)
 SETUPFUNC(rs_wgft0t1,	COORD,COL,TEX0,TEX1,TEX0_4,NOP,FOG)
 SETUPFUNC(rs_wgfst0,	COORD,COL,TEX0,NOP,TEX0_4,SPC,FOG)
@@ -171,11 +170,13 @@ SETUPFUNC(rs_f,		NOP,NOP,NOP,NOP,NOP,NOP,FOG)
 SETUPFUNC(rs_ft0,	NOP,NOP,TEX0,NOP,TEX0_4,NOP,FOG)
 SETUPFUNC(rs_ft0t1,	NOP,NOP,TEX0,TEX1,TEX0_4,NOP,FOG)
 SETUPFUNC(rs_g,		NOP,COL,NOP,NOP,NOP,NOP,NOP)
+SETUPFUNC(rs_gs,	NOP,COL,NOP,NOP,NOP,SPC,NOP)
 SETUPFUNC(rs_gt0,	NOP,COL,TEX0,NOP,TEX0_4,NOP,NOP)
 SETUPFUNC(rs_gt0t1,	NOP,COL,TEX0,TEX1,TEX0_4,NOP,NOP)
 SETUPFUNC(rs_gst0,	NOP,COL,TEX0,NOP,TEX0_4,SPC,NOP)
 SETUPFUNC(rs_gst0t1,	NOP,COL,TEX0,TEX1,TEX0_4,SPC,NOP)
 SETUPFUNC(rs_gf,	NOP,COL,NOP,NOP,NOP,NOP,FOG)
+SETUPFUNC(rs_gfs,	NOP,COL,NOP,NOP,NOP,SPC,FOG)
 SETUPFUNC(rs_gft0,	NOP,COL,TEX0,NOP,TEX0_4,NOP,FOG)
 SETUPFUNC(rs_gft0t1,	NOP,COL,TEX0,TEX1,TEX0_4,NOP,FOG)
 SETUPFUNC(rs_gfst0,	NOP,COL,TEX0,NOP,TEX0_4,SPC,FOG)
@@ -206,11 +207,13 @@ void i810DDSetupInit( void )
    setup_func[I810_WIN_BIT|I810_FOG_BIT|I810_TEX0_BIT] = rs_wft0;
    setup_func[I810_WIN_BIT|I810_FOG_BIT|I810_TEX0_BIT|I810_TEX1_BIT] = rs_wft0t1;
    setup_func[I810_WIN_BIT|I810_RGBA_BIT] = rs_wg;
+   setup_func[I810_WIN_BIT|I810_RGBA_BIT|I810_SPEC_BIT] = rs_wgs;
    setup_func[I810_WIN_BIT|I810_RGBA_BIT|I810_TEX0_BIT] = rs_wgt0;
    setup_func[I810_WIN_BIT|I810_RGBA_BIT|I810_TEX0_BIT|I810_TEX1_BIT] = rs_wgt0t1;
    setup_func[I810_WIN_BIT|I810_RGBA_BIT|I810_SPEC_BIT|I810_TEX0_BIT] = rs_wgst0;
    setup_func[I810_WIN_BIT|I810_RGBA_BIT|I810_SPEC_BIT|I810_TEX0_BIT|I810_TEX1_BIT] = rs_wgst0t1;
    setup_func[I810_WIN_BIT|I810_RGBA_BIT|I810_FOG_BIT] = rs_wgf;
+   setup_func[I810_WIN_BIT|I810_RGBA_BIT|I810_FOG_BIT|I810_SPEC_BIT] = rs_wgfs;
    setup_func[I810_WIN_BIT|I810_RGBA_BIT|I810_FOG_BIT|I810_TEX0_BIT] = rs_wgft0;
    setup_func[I810_WIN_BIT|I810_RGBA_BIT|I810_FOG_BIT|I810_TEX0_BIT|I810_TEX1_BIT] = rs_wgft0t1;
    setup_func[I810_WIN_BIT|I810_RGBA_BIT|I810_FOG_BIT|I810_SPEC_BIT|I810_TEX0_BIT] = rs_wgfst0;
@@ -223,11 +226,13 @@ void i810DDSetupInit( void )
    setup_func[I810_FOG_BIT|I810_TEX0_BIT] = rs_ft0;
    setup_func[I810_FOG_BIT|I810_TEX0_BIT|I810_TEX1_BIT] = rs_ft0t1;
    setup_func[I810_RGBA_BIT] = rs_g;
+   setup_func[I810_RGBA_BIT|I810_SPEC_BIT] = rs_gs;
    setup_func[I810_RGBA_BIT|I810_TEX0_BIT] = rs_gt0;
    setup_func[I810_RGBA_BIT|I810_TEX0_BIT|I810_TEX1_BIT] = rs_gt0t1;
    setup_func[I810_RGBA_BIT|I810_SPEC_BIT|I810_TEX0_BIT] = rs_gst0;
    setup_func[I810_RGBA_BIT|I810_SPEC_BIT|I810_TEX0_BIT|I810_TEX1_BIT] = rs_gst0t1;
    setup_func[I810_RGBA_BIT|I810_FOG_BIT] = rs_gf;
+   setup_func[I810_RGBA_BIT|I810_FOG_BIT|I810_SPEC_BIT] = rs_gfs;
    setup_func[I810_RGBA_BIT|I810_FOG_BIT|I810_TEX0_BIT] = rs_gft0;
    setup_func[I810_RGBA_BIT|I810_FOG_BIT|I810_TEX0_BIT|I810_TEX1_BIT] = rs_gft0t1;
    setup_func[I810_RGBA_BIT|I810_FOG_BIT|I810_SPEC_BIT|I810_TEX0_BIT] = rs_gfst0;
@@ -240,7 +245,7 @@ void i810PrintSetupFlags(char *msg, GLuint flags )
 {
    fprintf(stderr, "%s: %d %s%s%s%s%s%s%s\n",
 	   msg,
-	   flags,
+	   (int)flags,
 	   (flags & I810_WIN_BIT)      ? " xyzw," : "", 
 	   (flags & I810_RGBA_BIT)     ? " rgba," : "",
 	   (flags & I810_SPEC_BIT)     ? " spec," : "",
@@ -274,7 +279,7 @@ void i810ChooseRasterSetupFunc(GLcontext *ctx)
   if (ctx->FogMode == FOG_FRAGMENT)
      funcindex |= I810_FOG_BIT;
     
-  if (MESA_VERBOSE || I810_DEBUG)
+  if (MESA_VERBOSE)
      i810PrintSetupFlags("xsmesa: full setup function", funcindex); 
 
   imesa->setupindex = funcindex;
@@ -312,6 +317,7 @@ void i810DDCheckPartialRasterSetup( GLcontext *ctx,
  */
 void i810DDPartialRasterSetup( struct vertex_buffer *VB )
 {
+   i810ContextPtr imesa = I810_CONTEXT( VB->ctx );
    GLuint new = VB->pipeline->new_outputs;
    GLuint available = VB->pipeline->outputs;
    GLuint ind = 0;
@@ -337,7 +343,7 @@ void i810DDPartialRasterSetup( struct vertex_buffer *VB )
    ind &= imesa->setupindex;
    imesa->setupdone |= ind;
 
-   i810PrintSetupFlags("xsmesa: partial setup function", ind);
+   if (0) i810PrintSetupFlags("xsmesa: partial setup function", ind);
 
    if (ind) 
       setup_func[ind&~I810_ALPHA_BIT]( VB, VB->Start, VB->Count );   
@@ -366,28 +372,37 @@ void i810DDResizeVB( struct vertex_buffer *VB, GLuint size )
 
    free( mvb->vert_store );
    mvb->vert_store = malloc( sizeof(i810Vertex) * mvb->size + 31);
-   if (!mvb->vert_store) 
-      FatalError("i810-glx: out of memory !\n");
+   if (!mvb->vert_store) {
+      fprintf(stderr, "i810-glx: out of memory !\n");
+      exit(1);
+   }
 
    mvb->verts = (i810VertexPtr)(((unsigned long)mvb->vert_store + 31) & ~31);
 
    gl_vector1ui_free( &mvb->clipped_elements );
    gl_vector1ui_alloc( &mvb->clipped_elements, VEC_WRITABLE, mvb->size, 32 );   
-   if (!mvb->clipped_elements.start) 
-      FatalError("i810-glx: out of memory !\n");
+   if (!mvb->clipped_elements.start) {
+      fprintf(stderr, "i810-glx: out of memory !\n");
+      exit(1);
+   }
 
    free( VB->ClipMask );
    VB->ClipMask = (GLubyte *)malloc(sizeof(GLubyte) * mvb->size);
-   if (!VB->ClipMask) 
-      FatalError("i810-glx: out of memory !\n");
+   if (!VB->ClipMask) {
+      fprintf(stderr, "i810-glx: out of memory !\n");
+      exit(1);
+   }
+
 
    if (VB->Type == VB_IMMEDIATE) {
       free( mvb->primitive );
       free( mvb->next_primitive );
       mvb->primitive = (GLuint *)malloc( sizeof(GLuint) * mvb->size );
       mvb->next_primitive = (GLuint *)malloc( sizeof(GLuint) * mvb->size );
-      if (!mvb->primitive || !mvb->next_primitive)
-	 FatalError("i810-glx: out of memory!");
+      if (!mvb->primitive || !mvb->next_primitive) {
+	 fprintf(stderr, "i810-glx: out of memory !\n");
+	 exit(1);
+      }
    }
 }
 
@@ -398,31 +413,35 @@ void i810DDRegisterVB( struct vertex_buffer *VB )
 
    mvb = (i810VertexBufferPtr)calloc( 1, sizeof(*mvb) );
 
-   /* This looks like it allocates a lot of memory, but it basically
-    * just sets an upper limit on how much can be used - nothing like
-    * this amount will ever be turned into 'real' memory.
-    */
-   mvb->size = VB->Size * 5;
+   mvb->size = VB->Size * 2;
    mvb->vert_store = malloc( sizeof(i810Vertex) * mvb->size + 31);
-   if (!mvb->vert_store) 
-      FatalError("i810-glx: out of memory !\n");
+   if (!mvb->vert_store) {
+      fprintf(stderr, "i810-glx: out of memory !\n");
+      exit(1);
+   }
    
    mvb->verts = (i810VertexPtr)(((unsigned long)mvb->vert_store + 31) & ~31);
 
    gl_vector1ui_alloc( &mvb->clipped_elements, VEC_WRITABLE, mvb->size, 32 );
-   if (!mvb->clipped_elements.start) 
-      FatalError("i810-glx: out of memory !\n");
-
+   if (!mvb->clipped_elements.start) {
+      fprintf(stderr, "i810-glx: out of memory !\n");
+      exit(1);
+   }
+      
    free( VB->ClipMask );
    VB->ClipMask = (GLubyte *)malloc(sizeof(GLubyte) * mvb->size);
-   if (!VB->ClipMask) 
-      FatalError("i810-glx: out of memory !\n");
+   if (!VB->ClipMask) {
+      fprintf(stderr, "i810-glx: out of memory !\n");
+      exit(1);
+   }
 
    mvb->primitive = (GLuint *)malloc( sizeof(GLuint) * mvb->size );
    mvb->next_primitive = (GLuint *)malloc( sizeof(GLuint) * mvb->size );
-   if (!mvb->primitive || !mvb->next_primitive)
-      FatalError("i810-glx: out of memory!");
-   
+   if (!mvb->primitive || !mvb->next_primitive) {
+      fprintf(stderr, "i810-glx: out of memory !\n");
+      exit(1);
+   }
+
    VB->driver_data = mvb;
 }
 

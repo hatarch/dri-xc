@@ -705,6 +705,7 @@ struct dd_function_table {
    void (*BlendFuncSeparate)( GLcontext *ctx, GLenum sfactorRGB, 
 			      GLenum dfactorRGB, GLenum sfactorA,
 			      GLenum dfactorA );
+   void (*LogicOpcode)(GLcontext *ctx, GLenum opcode);
    void (*ClearDepth)(GLcontext *ctx, GLclampd d);
    void (*CullFace)(GLcontext *ctx, GLenum mode);
    void (*FrontFace)(GLcontext *ctx, GLenum mode);

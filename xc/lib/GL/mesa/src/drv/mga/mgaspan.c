@@ -5,18 +5,35 @@
 #include "mgalog.h"
 #include "mgaspan.h"
 
+#define DBG 0
+
 
 #define LOCAL_VARS					\
-   mgaContextPtr mmesa = MGA_CONTEXT( ctx );		\
    __DRIdrawablePrivate *dPriv = mmesa->driDrawable;	\
-   __DRIscreenPrivate *sPriv = mmesa->driScreen;	\
    mgaScreenPrivate *mgaScreen = mmesa->mgaScreen;	\
-   GLuint pitch = mgaScreen->backPitch;			\
+   __DRIscreenPrivate *sPriv = mmesa->driScreen;	\
+   GLuint pitch = mgaScreen->frontPitch;		\
    GLuint height = dPriv->h;				\
    char *buf = (char *)(sPriv->pFB +			\
 			mmesa->drawOffset +		\
 			dPriv->x * 2 +			\
 			dPriv->y * pitch)
+
+
+#define LOCAL_DEPTH_VARS				\
+   __DRIdrawablePrivate *dPriv = mmesa->driDrawable;	\
+   mgaScreenPrivate *mgaScreen = mmesa->mgaScreen;	\
+   __DRIscreenPrivate *sPriv = mmesa->driScreen;	\
+   GLuint pitch = mgaScreen->frontPitch;		\
+   GLuint height = dPriv->h;				\
+   GLfloat scale = 1.0/DEPTH_SCALE;			\
+   GLfloat iscale = DEPTH_SCALE;			\
+   char *buf = (char *)(sPriv->pFB +			\
+			mgaScreen->depthOffset +	\
+			dPriv->x * 2 +			\
+			dPriv->y * pitch);              \
+   (void) iscale ; (void) scale
+
 
 #define INIT_MONO_PIXEL(p) \
    GLushort p = MGA_CONTEXT( ctx )->MonoColor;
@@ -25,50 +42,60 @@
 			  _y >= miny && _y <= maxy)
 
 
-#define CLIPSPAN(_x,_y,_n,_x1,_n1)				\
+#define CLIPSPAN(_x,_y,_n,_x1,_n1,_i)				\
 	 if (_y < miny || _y >= maxy) _n1 = 0, _x1 = x;		\
          else {							\
             _n1 = _n;						\
 	    _x1 = _x;						\
-	    if (_x1 < minx) _n1 -= (minx - _x1), _x1 = minx;	\
+	    if (_x1 < minx) _i += (minx - _x1), _x1 = minx;	\
 	    if (_x1 + _n1 > maxx) n1 -= (_x1 + n1 - maxx);	\
          }
 
 
 
-
+#define HW_LOCK()				\
+   mgaContextPtr mmesa = MGA_CONTEXT(ctx);	\
+   LOCK_HARDWARE_QUIESCENT(mmesa);
 
 #define HW_CLIPLOOP()						\
   do {								\
     int _nc = mmesa->numClipRects;				\
-    LOCK_HARDWARE_QUIESCENT(mmesa);				\
     while (_nc--) {						\
-       int minx = mmesa->pClipRects[_nc].x1 - mmesa->drawX;		\
-       int miny = mmesa->pClipRects[_nc].y1 - mmesa->drawY; 	\
-       int maxx = mmesa->pClipRects[_nc].x2 - mmesa->drawX;		\
+       int minx = mmesa->pClipRects[_nc].x1 - mmesa->drawX;	\
+       int miny = mmesa->pClipRects[_nc].y1 - mmesa->drawY;	\
+       int maxx = mmesa->pClipRects[_nc].x2 - mmesa->drawX;	\
        int maxy = mmesa->pClipRects[_nc].y2 - mmesa->drawY;
-
 
 #define HW_ENDCLIPLOOP()			\
     }						\
-    UNLOCK_HARDWARE(mmesa);			\
   } while (0)
 
+#define HW_UNLOCK()				\
+    UNLOCK_HARDWARE(mmesa);
 
+
+
+
+
+
+
+/* 16 bit, 565 rgb color spanline and pixel functions
+ */
 #define Y_FLIP(_y) (height - _y)
 #define WRITE_RGBA( _x, _y, r, g, b, a )				\
-   *(GLushort *)(buf + _x*2 + _y*pitch)  = ( ((r & 0x1f) << 11) |	\
-		                             ((g & 0x3f) << 5) |	\
-		                             ((b & 0x1f)))
+   *(GLushort *)(buf + _x*2 + _y*pitch)  = ( (((int)r & 0xf8) << 8) |	\
+		                             (((int)g & 0xfc) << 3) |	\
+		                             (((int)b & 0xf8) >> 3))
+
 #define WRITE_PIXEL( _x, _y, p )  \
    *(GLushort *)(buf + _x*2 + _y*pitch) = p
 
 #define READ_RGBA( rgba, _x, _y )			\
 do {							\
    GLushort p = *(GLushort *)(buf + _x*2 + _y*pitch);	\
-   rgba[0] = (p >> 11) & 0x1f;				\
-   rgba[1] = (p >> 5) & 0x3f;				\
-   rgba[2] = (p >> 0) & 0x1f;				\
+   rgba[0] = (p >> 8) & 0xf8;				\
+   rgba[1] = (p >> 3) & 0xfc;				\
+   rgba[2] = (p << 3) & 0xf8;				\
    rgba[3] = 0;			/* or 255? */		\
 } while(0)
 
@@ -78,21 +105,21 @@ do {							\
 
 
 
-
-#define WRITE_RGBA( _x, _y, r, g, b, a )				\
-   *(GLushort *)(buf + _x*2 + _y*pitch)  = ( ((r & 0x1f) << 10) |	\
-		                            ((g & 0x1f) << 5) |		\
-                         		    ((b & 0x1f)))
-
+/* 15 bit, 555 rgb color spanline and pixel functions
+ */
+#define WRITE_RGBA( _x, _y, r, g, b, a )			\
+   *(GLushort *)(buf + _x*2 + _y*pitch)  = (((r & 0xf8) << 7) |	\
+		                            ((g & 0xf8) << 3) |	\
+                         		    ((b & 0xf8) >> 3))
 #define WRITE_PIXEL( _x, _y, p )  \
    *(GLushort *)(buf + _x*2 + _y*pitch)  = p
 
 #define READ_RGBA( rgba, _x, _y )			\
 do {							\
    GLushort p = *(GLushort *)(buf + _x*2 + _y*pitch);	\
-   rgba[0] = (p >> 10) & 0x1f;				\
-   rgba[1] = (p >> 5) & 0x1f;				\
-   rgba[2] = (p >> 0) & 0x1f;				\
+   rgba[0] = (p >> 7) & 0xf8;				\
+   rgba[1] = (p >> 3) & 0xf8;				\
+   rgba[2] = (p << 3) & 0xf8;				\
    rgba[3] = 0;			/* or 255? */		\
 } while(0)
 
@@ -101,27 +128,19 @@ do {							\
 
 
 
-#if 0
-#define WRITE_RGBA( _x, _y, r, g, b, a )				\
-   *(GLuint *)(buf + _x*4 + _y*pitch)  = ( ((r) << 16) |	\
-		                           ((g) << 8) |		\
-                         		   ((b)))
+/* 16 bit depthbuffer functions.
+ */
+#define WRITE_DEPTH( _x, _y, d )  \
+   *(GLdepth *)(buf + _x*2 + _y*pitch)  = d * scale;
 
-#define WRITE_PIXEL( _x, _y, p )  \
-   *(GLuint *)(buf + _x*4 + _y*pitch)  = p
+#define READ_DEPTH( d, _x, _y )			\
+   d = *(GLdepth *)(buf + _x*2 + _y*pitch) * iscale;	
 
-#define READ_RGBA( rgba, _x, _y )			\
-do {							\
-   GLuint p = *(GLuint *)(buf + _x*4 + _y*pitch);	\
-   rgba[0] = (p >> 16) & 0xff;				\
-   rgba[1] = (p >> 8) & 0xff;				\
-   rgba[2] = (p >> 0) & 0xff;				\
-   rgba[3] = 0;			/* or 255? */		\
-} while(0)
+#define TAG(x) mga##x##_16
+#include "depthtmp.h"
 
-#define TAG(x) mga##x##_888
-#include "spantmp.h"
-#endif
+
+
 
 void mgaDDInitSpanFuncs( GLcontext *ctx )
 {
@@ -142,6 +161,11 @@ void mgaDDInitSpanFuncs( GLcontext *ctx )
       ctx->Driver.ReadRGBASpan = mgaReadRGBASpan_555;
       ctx->Driver.ReadRGBAPixels = mgaReadRGBAPixels_555;
    }
+
+   ctx->Driver.ReadDepthSpan = mgaReadDepthSpan_16;
+   ctx->Driver.WriteDepthSpan = mgaWriteDepthSpan_16;
+   ctx->Driver.ReadDepthPixels = mgaReadDepthPixels_16;
+   ctx->Driver.WriteDepthPixels = mgaWriteDepthPixels_16;
 
    ctx->Driver.WriteCI8Span        =NULL;
    ctx->Driver.WriteCI32Span       =NULL;

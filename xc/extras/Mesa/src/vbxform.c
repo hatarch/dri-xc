@@ -600,9 +600,16 @@ void gl_fixup_input( GLcontext *ctx, struct immediate *IM )
 
       if (fixup & VERT_NORM) {
 	 if (IM->OrFlag & VERT_EVAL_ANY)
+	 /* Only eval cannot use the Flag member to find valid normals:
+	  */
 	    fixup_3f( IM->Normal, IM->Flag, start, VERT_NORM );
-	 else if (!(IM->Flag[IM->LastData] & VERT_NORM)) 
- 	    find_last_3f( IM->Normal, IM->Flag, VERT_NORM, IM->LastData );
+	 else {
+	    /* Copy-to-current requires a valid normal in the last slot:
+	     */
+	    if ((IM->OrFlag & VERT_NORM) &&
+		!(IM->Flag[IM->LastData] & VERT_NORM)) 
+	       find_last_3f( IM->Normal, IM->Flag, VERT_NORM, IM->LastData );
+	 }
       }
    }
 

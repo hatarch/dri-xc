@@ -3374,10 +3374,12 @@ static void execute_list( GLcontext *ctx, GLuint list )
 		(MESA_VERBOSE & VERBOSE_IMMEDIATE))
 	       gl_print_cassette( (struct immediate *) n[1].data );
 
-	    if (0)
-	       fprintf(stderr, "Run cassette %d, rows %d..%d, beginstate %x\n",
+	    if (MESA_VERBOSE & VERBOSE_DISPLAY_LIST) {
+	       fprintf(stderr, "Run cassette %d, rows %d..%d, beginstate %x ",
 		       IM->id,
 		       IM->Start, IM->Count, IM->BeginState);
+	       gl_print_vert_flags("orflag", IM->OrFlag);
+	    }
 
 	    gl_fixup_cassette( ctx, (struct immediate *) n[1].data ); 
 	    gl_execute_cassette( ctx, (struct immediate *) n[1].data ); 
@@ -4798,6 +4800,7 @@ static void print_list( GLcontext *ctx, FILE *f, GLuint list )
 	 case OPCODE_END_OF_LIST:
             fprintf(f,"END-LIST %u\n", list);
 	    done = GL_TRUE;
+	    gl_print_cassette( (struct immediate *) n[1].data );
 	    break;
          default:
             if (opcode < 0 || opcode > OPCODE_END_OF_LIST) {

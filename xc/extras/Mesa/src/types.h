@@ -1339,6 +1339,9 @@ struct gl_extensions {
 #define DD_Z_NEVER                  0x800000 
 #define DD_STENCIL                  0x1000000 
 
+#define DD_CLIP_FOG_COORD           0x2000000
+
+
 #define DD_SW_SETUP           (DD_TRI_CULL|		\
                                DD_TRI_CULL_FRONT_BACK|	\
                                DD_TRI_OFFSET|		\
@@ -1540,7 +1543,8 @@ typedef union node Node;
 #define VERT_EVAL_C2         0x2000000  /*    - or just use 3 bits */
 #define VERT_EVAL_P1         0x4000000  /*  */
 #define VERT_EVAL_P2         0x8000000  /*  */
-#define VERT_FLOAT_RGBA      0x10000000	/* allow partial support for this */
+#define VERT_SPEC_RGB        0x10000000	
+#define VERT_FOG_COORD       0x20000000	/* internal use only, currently */
 
 #define VERT_EYE             VERT_BEGIN /* for pipeline management & cva */
 #define VERT_WIN             VERT_END   /* some overlaps can be tolerated */
@@ -1591,7 +1595,7 @@ typedef union node Node;
 #define VERT_DATA          (VERT_TEX0_ANY|VERT_TEX1_ANY|VERT_RGBA| \
 			    VERT_INDEX|VERT_EDGE|VERT_NORM| \
 	                    VERT_OBJ_ANY|VERT_MATERIAL|VERT_ELT| \
-	                    VERT_EVAL_ANY)
+	                    VERT_EVAL_ANY|VERT_FOG_COORD)
 
 
 #define VERT_TO_PIPE      (~VERT_END_VB)
@@ -1863,7 +1867,8 @@ enum _verbose {
 	VERBOSE_API             = 0x40,
 	VERBOSE_TRIANGLE_CHECKS = 0x80,
 	VERBOSE_CULL            = 0x100,
-	VERBOSE_DISPLAY_LIST    = 0x200
+	VERBOSE_DISPLAY_LIST    = 0x200,
+	VERBOSE_LIGHTING        = 0x400
 }; 
 
 

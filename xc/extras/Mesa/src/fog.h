@@ -65,4 +65,6 @@ extern void
 _mesa_init_fog( void );
 
 
+extern struct gl_pipeline_stage _mesa_fog_coord_stage;
+
 #endif

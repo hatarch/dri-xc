@@ -10,9 +10,10 @@ XCOMM
 # Uncomment these to build with DRI support when available
 #
 #if BuildXF86DRI
-DRISRCS = i810_dri.c
-DRIOBJS = i810_dri.o
-DRIINCLUDES = -I$(SERVERSRC)/GL/dri -I$(LIBSRC)/GL/dri
+DRISRCS = i810_dri.c i810_drm.c
+DRIOBJS = i810_dri.o i810_drm.o
+DRIINCLUDES = -I$(SERVERSRC)/GL/dri -I$(LIBSRC)/GL/dri \
+	-I$(XF86OSSRC)/linux/drm/kernel
 DRIDEFINES = $(GLX_DEFINES)
 #endif
 

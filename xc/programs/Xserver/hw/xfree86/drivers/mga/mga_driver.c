@@ -335,6 +335,7 @@ static const char *driSymbols[] = {
     "DRICreateInfoRec",
     "DRILock",
     "DRIUnlock",
+    "DRIUnlockLockQueiscent",
     "DRIGetSAREAPrivate",
     "DRIGetContext",
     "GlxSetVisualConfigs",
@@ -2172,12 +2173,13 @@ MGAModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 #ifdef XF86DRI
    if (pMga->directRenderingEnabled) {
        DRILock(screenInfo.screens[pScrn->scrnIndex]);
-       MGASwapContext(screenInfo.screens[pScrn->scrnIndex]);
+/*         MGADRISwapContext(screenInfo.screens[pScrn->scrnIndex]); */
    }
 #endif
      
     (*pMga->Restore)(pScrn, vgaReg, mgaReg, FALSE);
-
+     
+    MGAStormSync(pScrn);	/* JEFF - Check */
     MGAStormEngineInit(pScrn);
     vgaHWProtect(pScrn, FALSE);
 

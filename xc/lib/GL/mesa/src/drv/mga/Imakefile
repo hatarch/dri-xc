@@ -13,6 +13,7 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 #if BuildXF86DRI
   DRI_DEFINES = GlxDefines -DDRIVERTS
  DRI_INCLUDES = -I../../../../dri -I../../../../glx \
+		-I../../../dri \
 		-I$(TOP)/include -I$(TOP)/include/GL \
 		-I$(XF86OSSRC) -I$(SERVERSRC)/GL/dri \
 		-I$(XF86DRIVERSRC)/mga \
@@ -27,17 +28,17 @@ MESA_INCLUDES = -I. -I.. -I../../include
       DEFINES = $(ALLOC_DEFINES) $(DRI_DEFINES)
      INCLUDES = -I$(XLIBSRC) -I$(EXTINCSRC) $(MESA_INCLUDES) $(DRI_INCLUDES) \
 		-I/usr/include/glide
-      DRISRCS = mgaclear.c mgacnvtex.c mgadd.c mgadepth.c	\
+      DRISRCS = mgaclear.c mgacnvtex.c mgadd.c \
 		mgafastpath.c					\
 		mgapipeline.c	\
 		mgaspan.c mgastate.c mgatex.c		\
-		mgatris.c mgavb.c mgaioctl.c mga_xmesa.c
+		mgatris.c mgavb.c mgaioctl.c mga_xmesa.c mgabuffers.c
 
-      DRIOBJS = mgaclear.o mgacnvtex.o mgadd.o mgadepth.o	\
+      DRIOBJS = mgaclear.o mgacnvtex.o mgadd.o \
 		mgafastpath.o					\
 		mgapipeline.o	\
 		mgaspan.o mgastate.o mgatex.o		\
-		mgatris.o mgavb.o mgaioctl.o mga_xmesa.o
+		mgatris.o mgavb.o mgaioctl.o mga_xmesa.o mgabuffers.o
 
 
 	 SRCS = $(DRISRCS) 
