@@ -1731,8 +1731,8 @@ RADEONDRIShadowUpdate (ScreenPtr pScreen, shadowBufPtr pBuf)
 						   pbox->y1,
 						   pbox->x1 + info->backX, 
 						   pbox->y1 + info->backY,
-						   pbox->x2 - pbox->x1, 
-						   pbox->y2 - pbox->y1);
+						   pbox->x2 - pbox->x1 + 1, 
+						   pbox->y2 - pbox->y1 + 1);
 	
    }
 } 
