@@ -457,8 +457,7 @@ static void r128UploadSubImage( r128ContextPtr rmesa,
       {
          const GLubyte *src = (const GLubyte *) image->Data +
             (y * image->Width + x) * image->TexFormat->TexelBytes;
-         const GLuint bytes = image->Width * height
-            * image->TexFormat->TexelBytes;
+         const GLuint bytes = width * height * image->TexFormat->TexelBytes;
          memcpy(dst, src, bytes);
       }
 
