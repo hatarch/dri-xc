@@ -375,7 +375,7 @@ _XWaitForWritable(dpy
 #endif
     int nfound;
 #ifdef XF86SMT
-    int  uses_smt  = _X11TransSmtUsing(dpy->trans_conn);
+    int  uses_smt  = _X11TransSmtClient(dpy->trans_conn);
     Bool smt_ready = False;
 #endif
 
@@ -520,7 +520,7 @@ _XWaitForWritable(dpy
 			if (uses_smt
 			    && _X11TransSmtCheckEvent(dpy->trans_conn,
 						      rep->generic.type)) {
-#if 1
+#if 0
 			    fprintf(stderr,
 				    "*** GOT type=%d seq=%d ***\n",
 				    rep->generic.type,

@@ -373,6 +373,8 @@ extern int errno;			/* Internal system error number. */
 #ifndef BUFSIZE
 #define BUFSIZE 2048			/* X output buffer size. */
 #endif
+#undef BUFSIZE
+#define BUFSIZE (64*1024)
 #ifndef PTSPERBATCH
 #define PTSPERBATCH 1024		/* point batching */
 #endif
