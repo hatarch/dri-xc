@@ -1314,6 +1314,8 @@ tdfxUpdateTextureState( GLcontext *ctx )
       }
       fxMesa->dirty |= TDFX_UPLOAD_COLOR_COMBINE;
       fxMesa->dirty |= TDFX_UPLOAD_ALPHA_COMBINE;
+      fxMesa->TexState[0].Enabled = 0;
+      fxMesa->TexState[1].Enabled = 0;
    }
 }
 
