@@ -99,16 +99,16 @@
 
 #endif /* __RADEON_SAREA_DEFINES__ */
 
-typedef struct {
-    unsigned int red;
-    unsigned int green;
-    unsigned int blue;
-    unsigned int alpha;
-} radeon_color_regs_t;
 
 
-/* Context state */
-typedef struct {
+struct radeon_color_regs {
+   unsigned int red;
+   unsigned int green;
+   unsigned int blue;
+   unsigned int alpha;
+};
+
+struct radeon_context_state {
    unsigned int pp_misc;				/* 0x1c14 */
    unsigned int pp_fog_color;
    unsigned int re_solid_color;
@@ -121,54 +121,47 @@ typedef struct {
    unsigned int rb3d_coloroffset;
    unsigned int re_width_height;
    unsigned int rb3d_colorpitch;
-} radeon_context_state_t;
+};
 
-
-/* Line state */
-typedef struct {
+struct radeon_line_state {
    unsigned int re_line_pattern;			/* 0x1cd0 */
    unsigned int re_line_state;
-   unsigned int se_line_width;			/* 0x1db8 */
-} radeon_line_state_t;
+   unsigned int se_line_width;				/* 0x1db8 */
+};
 
-/* Bumpmap state */
-typedef struct {
-   unsigned int pp_lum_matrix;			/* 0x1d00 */
+struct radeon_bumpmap_state {
+   unsigned int pp_lum_matrix;				/* 0x1d00 */
    unsigned int pp_rot_matrix_0;			/* 0x1d58 */
    unsigned int pp_rot_matrix_1;
-} radeon_bumpmap_state_t;
+};
 
-/* Mask state */
-typedef struct {
-   unsigned int rb3d_stencilrefmask;		/* 0x1d7c */
+struct radeon_mask_state {
+   unsigned int rb3d_stencilrefmask;			/* 0x1d7c */
    unsigned int rb3d_ropcntl;
    unsigned int rb3d_planemask;
-} radeon_mask_state_t;
+};
 
-/* Viewport state */
-typedef struct {
+struct radeon_viewport_state {
    unsigned int se_vport_xscale;			/* 0x1d98 */
    unsigned int se_vport_xoffset;
    unsigned int se_vport_yscale;
    unsigned int se_vport_yoffset;
    unsigned int se_vport_zscale;
    unsigned int se_vport_zoffset;
-} radeon_viewport_state_t;
+};
 
-/* Setup state */
-typedef struct {
+struct radeon_setup_state {
    unsigned int se_cntl;
-   unsigned int se_cntl_status;			/* 0x2140 */
-   unsigned int se_coord_fmt;			/* 0x1c50 */
-} radeon_setup_state_t;
+   unsigned int se_cntl_status;				/* 0x2140 */
+   unsigned int se_coord_fmt;				/* 0x1c50 */
+};
 
 #ifdef TCL_ENABLE
-/* TCL state */
-typedef struct {
-   radeon_color_regs_t se_tcl_material_emmissive;	/* 0x2210 */
-   radeon_color_regs_t se_tcl_material_ambient;
-   radeon_color_regs_t se_tcl_material_diffuse;
-   radeon_color_regs_t se_tcl_material_specular;
+struct radeon_tcl_state {
+   struct radeon_color_regs se_tcl_material_emmissive;	/* 0x2210 */
+   struct radeon_color_regs se_tcl_material_ambient;
+   struct radeon_color_regs se_tcl_material_diffuse;
+   struct radeon_color_regs se_tcl_material_specular;
    unsigned int se_tcl_shininess;
    unsigned int se_tcl_output_vtx_fmt;
    unsigned int se_tcl_output_vtx_sel;
@@ -178,17 +171,16 @@ typedef struct {
    unsigned int se_tcl_texture_proc_ctl;
    unsigned int se_tcl_light_model_ctl;
    unsigned int se_tcl_per_light_ctl[4];
-} radeon_tcl_state_t;
+};
 #endif
 
-/* Misc state */
-typedef struct {
+struct radeon_misc_state {
    unsigned int re_misc;
-} radeon_misc_state_t;
+};
 
 /* Setup registers for each texture unit
  */
-typedef struct {
+struct radeon_texture_unit_state {
    unsigned int pp_txfilter;
    unsigned int pp_txformat;
    unsigned int pp_txoffset;
@@ -200,7 +192,7 @@ typedef struct {
    unsigned int pp_cubic_faces;
    unsigned int pp_cubic_offset[5];
 #endif
-} radeon_texture_regs_t;
+};
 
 typedef struct {
    unsigned char next, prev;
@@ -210,22 +202,22 @@ typedef struct {
 
 
 typedef struct {
-   radeon_context_state_t context;
-   radeon_line_state_t line;
-   radeon_bumpmap_state_t bumpmap;
-   radeon_mask_state_t mask;
-   radeon_viewport_state_t viewport;
-   radeon_setup_state_t setup;
-   radeon_misc_state_t misc;
-   radeon_texture_regs_t texunit[RADEON_MAX_TEXTURE_UNITS];
-   int dirty;
+   struct radeon_context_state context;
+   struct radeon_line_state line;
+   struct radeon_bumpmap_state bumpmap;
+   struct radeon_mask_state mask;
+   struct radeon_viewport_state viewport;
+   struct radeon_setup_state setup;
+   struct radeon_misc_state misc;
+   struct radeon_texture_unit_state texunit[RADEON_MAX_TEXTURE_UNITS];
+   unsigned int dirty;
 } radeon_state_t;
 
 /* Space is crucial:
  */
 typedef struct {
-   unsigned int start;	
-   unsigned int finish;	
+   unsigned int start;
+   unsigned int finish;
    unsigned int prim:8;
    unsigned int stateidx:8;
    unsigned int numverts:16;
@@ -245,7 +237,7 @@ typedef struct {
     radeon_state_t state[RADEON_MAX_STATES];
     radeon_prim_t prim[RADEON_MAX_PRIMS];
     unsigned int primnr;
-   
+
 
     /* The current cliprects, or a subset thereof
      */
