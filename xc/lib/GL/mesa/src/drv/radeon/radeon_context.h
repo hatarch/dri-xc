@@ -747,7 +747,6 @@ struct radeon_context {
    /* VBI
     */
    GLuint vbl_seq;
-   GLboolean vblwait;
 
    /* radeon_tcl.c
     */

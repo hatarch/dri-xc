@@ -404,9 +404,6 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    radeonInitState( rmesa );
    radeonInitSwtcl( ctx );
 
-   if (rmesa->radeonScreen->irq && getenv("LIBGL_THROTTLE_REFRESH"))
-      rmesa->vblwait = GL_TRUE;
-
    rmesa->do_irqs = (rmesa->radeonScreen->irq && !getenv("RADEON_NO_IRQS"));
    rmesa->iw.irq_seq = -1;
 
@@ -658,10 +655,6 @@ radeonSwapBuffers(Display *dpy, void *drawablePrivate)
       ctx = rmesa->glCtx;
       if (ctx->Visual.doubleBufferMode) {
          _mesa_swapbuffers( ctx );  /* flush pending rendering comands */
-
-	 if ( rmesa->vblwait ) {
-	    radeonWaitForVBlank( rmesa );
-	 }
 
          if ( rmesa->doPageFlip ) {
             radeonPageFlip( dPriv );
