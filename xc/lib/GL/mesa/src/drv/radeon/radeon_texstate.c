@@ -55,7 +55,6 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
 {
    radeonTexObjPtr t = (radeonTexObjPtr)tObj->DriverData;
    const struct gl_texture_image *baseImage = tObj->Image[tObj->BaseLevel];
-   const struct gl_texture_format *texFormat = baseImage->TexFormat;
    GLint totalSize;
    GLint texelsPerDword = 0, blitWidth = 0, blitPitch = 0;
    GLint x, y, width, height;
@@ -108,7 +107,7 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
     * calculate the equivalent number of texels to simplify the
     * calculation of the texture image area.
     */
-   switch ( texFormat->TexelBytes ) {
+   switch ( baseImage->TexFormat->TexelBytes ) {
    case 1:
       texelsPerDword = 4;
       blitPitch = 64;
@@ -178,7 +177,7 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
 	 width = blitPitch / 2;
       }
 
-      size = width * height * texFormat->TexelBytes;
+      size = width * height * baseImage->TexFormat->TexelBytes;
       totalSize += size;
       ASSERT( (totalSize & 31) == 0 );
 
@@ -732,7 +731,6 @@ static void radeonUpdateTextureEnv( GLcontext *ctx, int unit )
    GLuint color_combine, alpha_combine;
    GLuint color_arg[3], alpha_arg[3];
    GLuint i, numColorArgs = 0, numAlphaArgs = 0;
-   GLuint op;
 
    if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, __FUNCTION__"( %p, %d ) format=%s\n",
@@ -899,7 +897,9 @@ static void radeonUpdateTextureEnv( GLcontext *ctx, int unit )
        * Extract the color and alpha combine function arguments.
        */
       for ( i = 0 ; i < numColorArgs ; i++ ) {
-	 op = texUnit->CombineOperandRGB[i] - GL_SRC_COLOR;
+	 const GLuint op = texUnit->CombineOperandRGB[i] - GL_SRC_COLOR;
+         ASSERT(op >= 0);
+         ASSERT(op <= 3);
 	 switch ( texUnit->CombineSourceRGB[i] ) {
 	 case GL_TEXTURE:
 	    color_arg[i] = radeon_texture_color[op][unit];
@@ -919,7 +919,9 @@ static void radeonUpdateTextureEnv( GLcontext *ctx, int unit )
       }
 
       for ( i = 0 ; i < numAlphaArgs ; i++ ) {
-	 op = texUnit->CombineOperandA[i] - GL_SRC_ALPHA;
+	 const GLuint op = texUnit->CombineOperandA[i] - GL_SRC_ALPHA;
+         ASSERT(op >= 0);
+         ASSERT(op <= 1);
 	 switch ( texUnit->CombineSourceA[i] ) {
 	 case GL_TEXTURE:
 	    alpha_arg[i] = radeon_texture_alpha[op][unit];
