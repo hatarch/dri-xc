@@ -1360,9 +1360,9 @@ _glxapi_get_proc_address(const char *funcName)
  * This function does not get dispatched through the dispatch table
  * since it's really a "meta" function.
  */
-void (*glXGetProcAddressARB(const GLubyte *procName))()
+void (*glXGetProcAddressARB(const GLubyte *procName))( void )
 {
-   typedef void (*gl_function)();
+   typedef void (*gl_function)( void );
    gl_function f;
 
    f = (gl_function) _glxapi_get_proc_address((const char *) procName);
@@ -1376,7 +1376,7 @@ void (*glXGetProcAddressARB(const GLubyte *procName))()
 
 
 /* GLX 1.4 */
-void (*glXGetProcAddress(const GLubyte *procName))()
+void (*glXGetProcAddress(const GLubyte *procName))( void )
 {
    return glXGetProcAddressARB(procName);
 }
