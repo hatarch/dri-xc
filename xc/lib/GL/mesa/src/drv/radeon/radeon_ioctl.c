@@ -682,9 +682,17 @@ static int radeonWaitForFrameCompletion( radeonContextPtr rmesa )
          }
          wait++;
 
-         UNLOCK_HARDWARE( rmesa ); 
-         do_usleep(1, __FUNCTION__); 
-         LOCK_HARDWARE( rmesa ); 
+	 if (rmesa->do_usleeps) {
+	    UNLOCK_HARDWARE( rmesa );
+	    do_usleep(1, __FUNCTION__);
+	    LOCK_HARDWARE( rmesa );
+	 } else {
+	    int i;
+	    /* Spin in place a bit so we aren't hammering the bus */
+	    for ( i = 0 ; i < 1024 ; i++ ) {
+	       delay();
+	    }
+	 }
       }
    }
 
@@ -907,9 +915,15 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
       if ( sarea->last_clear - clear <= RADEON_MAX_CLEARS ) {
 	 break;
       }
-      /* Spin in place a bit so we aren't hammering the bus */
-      for ( i = 0 ; i < 1024 ; i++ ) {
-         delay();
+      if ( rmesa->do_usleeps ) {
+	 UNLOCK_HARDWARE( rmesa );
+	 do_usleep(1, __FUNCTION__);
+	 LOCK_HARDWARE( rmesa );
+      } else {
+	 /* Spin in place a bit so we aren't hammering the bus */
+	 for ( i = 0 ; i < 1024 ; i++ ) {
+	    delay();
+	 }
       }
    }
 
