@@ -132,7 +132,7 @@ TDFXInitVisualConfigs(ScreenPtr pScreen)
     }
     if (i!=numConfigs) {
       xf86DrvMsg(pScreen->myNum, X_ERROR,
-                 "Incorrect initialization of visuals\n");
+                 "[dri] TDFXInitVisualConfigs: wrong number of visuals\n");
       return FALSE;
     }
     break; /* 16bpp */
@@ -227,7 +227,7 @@ TDFXInitVisualConfigs(ScreenPtr pScreen)
     }
     if (i!=numConfigs) {
       xf86DrvMsg(pScreen->myNum, X_ERROR,
-                 "Incorrect initialization of visuals\n");
+                 "[dri] TDFXInitVisualConfigs: wrong number of visuals\n");
       return FALSE;
     }
     break;
@@ -269,20 +269,20 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
   switch (pScrn->bitsPerPixel) {
   case 8:
     xf86DrvMsg(pScreen->myNum, X_ERROR,
-                 "DRI not supported in 8 bpp mode, disabling DRI.\n");
+                 "[dri] tdfx DRI not supported in 8 bpp mode, disabling DRI.\n");
     return FALSE;
   case 16:
     break;
   case 24:
     xf86DrvMsg(pScreen->myNum, X_ERROR,
-                 "DRI not supported in 24 bpp mode, disabling DRI.\n");
+                 "[dri] tdfx DRI not supported in 24 bpp mode, disabling DRI.\n");
     return FALSE;
   case 32:
      if (pTDFX->ChipType<=PCI_CHIP_VOODOO3) {
        xf86DrvMsg(pScreen->myNum, X_ERROR,
-                  "DRI requires Voodoo4/5 in 32 bpp mode, disabling DRI.\n");
+                  "[dri] DRI requires Voodoo4/5 in 32 bpp mode, disabling DRI.\n");
        xf86DrvMsg(pScreen->myNum, X_INFO,
-                  "To use DRI, invoke the server using 16 bpp (depth 16).\n");
+                  "[dri] To use DRI, invoke the server using 16 bpp (depth 16).\n");
        return FALSE;
      }
   }
@@ -304,7 +304,9 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
     DRIQueryVersion(&major, &minor, &patch);
     if (major != 4 || minor < 0) {
       xf86DrvMsg(pScreen->myNum, X_ERROR,
-                 "TDFXDRIScreenInit failed (DRI version = %d.%d.%d, expected 4.0.x).  Disabling DRI.\n",
+                 "[dri] TDFXDRIScreenInit failed because of a version mismatch.\n"
+                 "[dri] libDRI version is %d.%d.%d but version 4.0.x is needed.\n"
+                 "[dri] Disabling the DRI.\n",
                  major, minor, patch);
       return FALSE;
     }
@@ -313,7 +315,7 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
   pDRIInfo = DRICreateInfoRec();
   if (!pDRIInfo) {
     xf86DrvMsg(pScreen->myNum, X_ERROR,
-               "DRICreateInfoRect() failed, disabling DRI.\n");
+               "[dri] DRICreateInfoRect() failed, disabling DRI.\n");
     return FALSE;
   }
 
@@ -363,7 +365,8 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
 #endif
 
   if (!(pTDFXDRI = (TDFXDRIPtr)xcalloc(sizeof(TDFXDRIRec),1))) {
-    xf86DrvMsg(pScreen->myNum, X_ERROR, "DRI memory allocation failed, disabling DRI.\n");
+    xf86DrvMsg(pScreen->myNum, X_ERROR,
+               "[dri] DRI memory allocation failed, disabling DRI.\n");
     DRIDestroyInfoRec(pTDFX->pDRIInfo);
     pTDFX->pDRIInfo=0;
     return FALSE;
@@ -391,7 +394,8 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
     pDRIInfo->devPrivate=0;
     DRIDestroyInfoRec(pTDFX->pDRIInfo);
     pTDFX->pDRIInfo=0;
-    xf86DrvMsg(pScreen->myNum, X_ERROR, "DRIScreenInit failed, disabling DRI.\n");
+    xf86DrvMsg(pScreen->myNum, X_ERROR,
+               "[dri] DRIScreenInit failed, disabling DRI.\n");
 
     return FALSE;
   }
@@ -404,7 +408,9 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
             version->version_minor < 0) {
            /* incompatible drm version */
            xf86DrvMsg(pScreen->myNum, X_ERROR,
-                      "TDFXDRIScreenInit failed (DRM version = %d.%d.%d, expected 1.0.x).  Disabling DRI.\n",
+                      "[dri] TDFXDRIScreenInit failed because of a version mismatch.\n"
+                      "[dri] tdfx.o kernel module version is %d.%d.%d but version 1.0.x is needed.\n"
+                      "[dri] Disabling the DRI.\n",
                       version->version_major,
                       version->version_minor,
                       version->version_patchlevel);
