@@ -1,4 +1,4 @@
-.\" $XFree86: xc/programs/Xserver/hw/kdrive/vesa/Xvesa.man,v 1.2 2000/09/03 05:11:22 keithp Exp $
+.\" $XFree86$
 .TH Xvesa 1
 .SH NAME
 Xvesa \- VESA VBE tiny X server

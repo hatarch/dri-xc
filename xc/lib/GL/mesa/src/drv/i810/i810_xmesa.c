@@ -395,9 +395,6 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
     */
    ctx->TriangleCaps |= DD_CLIP_FOG_COORD;
 
-   ctx->Shared->DefaultD[2][0].DriverData = 0;
-   ctx->Shared->DefaultD[2][1].DriverData = 0;
-
    if (ctx->VB) 
       i810DDRegisterVB( ctx->VB );
 

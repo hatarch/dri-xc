@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/include/extensions/renderproto.h,v 1.3 2000/08/28 14:13:33 tsi Exp $
+ * $XFree86: xc/include/extensions/renderproto.h,v 1.2 2000/08/28 02:43:11 tsi Exp $
  *
  * Copyright © 2000 SuSE, Inc.
  *

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/pm3_regs.h,v 1.2 2000/09/19 14:39:15 alanh Exp $ */
+/* $XFree86: $ */
 
 /*
  * glint register file 
