@@ -8,13 +8,28 @@
 	(void) fmesa; (void) ffb; (void) elt
 
 #if (IND & FFB_FLAT_BIT)
+#define FFB_DECLARE_CACHED_COLOR(NAME)		\
+	unsigned int NAME;
+#define FFB_COMPUTE_CACHED_COLOR(NAME, VTX)	\
+	NAME = FFB_PACK_CONST_UBYTE_ARGB_COLOR((VTX)->color[0])
+#define FFB_CACHED_COLOR_SAME(NAME1, NAME2)	\
+	((NAME1) == (NAME2))
+#define FFB_CACHED_COLOR_SET(NAME)		\
+	ffb->fg = (NAME)
+#define FFB_CACHED_COLOR_UPDATE(NAME1, NAME2)	\
+	ffb->fg = (NAME1) = (NAME2)
 #define FFB_SET_PRIM_COLOR(COLOR_VERTEX)	\
 	ffb->fg = FFB_PACK_CONST_UBYTE_ARGB_COLOR((COLOR_VERTEX)->color[0])
 #define FFB_PRIM_COLOR_COST			1
-#define FFB_SET_VERTEX_COLOR(VTX)		do { } while (0)
+#define FFB_SET_VERTEX_COLOR(VTX)		/**/
 #define FFB_VERTEX_COLOR_COST			0
 #else
-#define FFB_SET_PRIM_COLOR(COLOR_VERTEX)	do { } while (0)
+#define FFB_DECLARE_CACHED_COLOR(NAME)		/**/
+#define FFB_COMPUTE_CACHED_COLOR(NAME, VTX)	/**/
+#define FFB_CACHED_COLOR_SAME(NAME1, NAME2)	0
+#define FFB_CACHED_COLOR_SET(NAME1)		/**/
+#define FFB_CACHED_COLOR_UPDATE(NAME1, NAME2)	/**/
+#define FFB_SET_PRIM_COLOR(COLOR_VERTEX)	/**/
 #define FFB_PRIM_COLOR_COST			0
 #if (IND & FFB_ALPHA_BIT)
 #define FFB_SET_VERTEX_COLOR(VTX)		\
@@ -166,6 +181,7 @@ static void TAG(ffb_vb_line_loop)(GLcontext *ctx, GLuint start, GLuint count, GL
 static void TAG(ffb_vb_line_strip)(GLcontext *ctx, GLuint start, GLuint count, GLuint flags)
 {
 	GLint i;
+	FFB_DECLARE_CACHED_COLOR(cached_fg)
 	IMPL_LOCAL_VARS;
 
 #ifdef FFB_RENDER_TRACE
@@ -182,7 +198,8 @@ static void TAG(ffb_vb_line_strip)(GLcontext *ctx, GLuint start, GLuint count, G
 		ffb_vertex *v0 = &fmesa->verts[ELT(start + 0)];
 		ffb_vertex *v1 = &fmesa->verts[ELT(start + 1)];
 
-		FFB_SET_PRIM_COLOR(v0);
+		FFB_COMPUTE_CACHED_COLOR(cached_fg, v0);
+		FFB_CACHED_COLOR_SET(cached_fg);
 
 		FFB_SET_VERTEX_COLOR(v0);
 		ffb->z = FFB_GET_Z(v0);
@@ -197,11 +214,16 @@ static void TAG(ffb_vb_line_strip)(GLcontext *ctx, GLuint start, GLuint count, G
 
 	for (i = start + 2; i < count; i++) {
 		ffb_vertex *v1 = &fmesa->verts[ELT(i - 0)];
+		FFB_DECLARE_CACHED_COLOR(new_fg)
 
-		FFBFifo(fmesa, (FFB_PRIM_COLOR_COST +
-				(FFB_VERTEX_COLOR_COST * 1) + (3 * 1)));
-
-		FFB_SET_PRIM_COLOR(v1);
+		FFB_COMPUTE_CACHED_COLOR(new_fg, v1);
+		if (FFB_CACHED_COLOR_SAME(cached_fg, new_fg)) {
+			FFBFifo(fmesa, ((FFB_VERTEX_COLOR_COST * 1) + (3 * 1)));
+		} else {
+			FFBFifo(fmesa, (FFB_PRIM_COLOR_COST +
+					(FFB_VERTEX_COLOR_COST * 1) + (3 * 1)));
+			FFB_CACHED_COLOR_UPDATE(cached_fg, new_fg);
+		}
 
 		FFB_SET_VERTEX_COLOR(v1);
 		ffb->z   = FFB_GET_Z(v1);
@@ -669,6 +691,11 @@ static void (*TAG(render_tab)[GL_POLYGON + 2])(GLcontext *, GLuint, GLuint, GLui
 #undef TAG
 
 #undef IMPL_LOCAL_VARS
+#undef FFB_DECLARE_CACHED_COLOR
+#undef FFB_COMPUTE_CACHED_COLOR
+#undef FFB_CACHED_COLOR_SAME
+#undef FFB_CACHED_COLOR_SET
+#undef FFB_CACHED_COLOR_UPDATE
 #undef FFB_SET_PRIM_COLOR
 #undef FFB_PRIM_COLOR_COST
 #undef FFB_SET_VERTEX_COLOR

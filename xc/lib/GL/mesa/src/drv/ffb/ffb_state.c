@@ -91,8 +91,7 @@ static void ffbDDAlphaFunc(GLcontext *ctx, GLenum func, GLchan ref)
 
 		if (fmesa->xclip != xclip) {
 			fmesa->xclip = xclip;
-			fmesa->state_dirty |= FFB_STATE_XCLIP;
-			fmesa->state_fifo_ents += 1;
+			FFB_MAKE_DIRTY(fmesa, FFB_STATE_XCLIP, 1);
 		}
 	}
 }
@@ -179,8 +178,7 @@ static void ffbDDBlendFunc(GLcontext *ctx, GLenum sfactor, GLenum dfactor)
 
 	if (blendc != fmesa->blendc) {
 		fmesa->blendc = blendc;
-		fmesa->state_dirty |= FFB_STATE_BLEND;
-		fmesa->state_fifo_ents += 1;
+		FFB_MAKE_DIRTY(fmesa, FFB_STATE_BLEND, 1);
 	}
 }
 
@@ -245,8 +243,7 @@ static void ffbDDDepthFunc(GLcontext *ctx, GLenum func)
 	cmp = (fmesa->cmp & ~(0xff<<16)) | cmp;
 	if (cmp != fmesa->cmp) {
 		fmesa->cmp = cmp;
-		fmesa->state_dirty |= FFB_STATE_CMP;
-		fmesa->state_fifo_ents += 1;
+		FFB_MAKE_DIRTY(fmesa, FFB_STATE_CMP, 1);
 	}
 }
 
@@ -274,8 +271,7 @@ static void ffbDDDepthMask(GLcontext *ctx, GLboolean flag)
 			fbc &= ~FFB_FBC_WB_C;
 		}
 		fmesa->fbc = fbc;
-		fmesa->state_dirty |= FFB_STATE_FBC;
-		fmesa->state_fifo_ents += 1;
+		FFB_MAKE_DIRTY(fmesa, FFB_STATE_FBC, 1);
 	}
 }
 
@@ -319,8 +315,7 @@ static void ffbDDStencilFunc(GLcontext *ctx, GLenum func, GLint ref, GLuint mask
 		fmesa->stencil = stencil;
 		fmesa->stencilctl = stencilctl;
 		fmesa->consty = consty;
-		fmesa->state_dirty |= FFB_STATE_STENCIL;
-		fmesa->state_fifo_ents += 6;
+		FFB_MAKE_DIRTY(fmesa, FFB_STATE_STENCIL, 6);
 	}
 }
 
@@ -331,8 +326,7 @@ static void ffbDDStencilMask(GLcontext *ctx, GLuint mask)
 	mask &= 0xf;
 	if (fmesa->ypmask != mask) {
 		fmesa->ypmask = mask;
-		fmesa->state_dirty |= FFB_STATE_YPMASK;
-		fmesa->state_fifo_ents += 1;
+		FFB_MAKE_DIRTY(fmesa, FFB_STATE_YPMASK, 1);
 	}
 }
 
@@ -388,8 +382,7 @@ static void ffbDDStencilOp(GLcontext *ctx, GLenum fail, GLenum zfail, GLenum zpa
 
 	if (fmesa->stencilctl != stencilctl) {
 		fmesa->stencilctl = stencilctl;
-		fmesa->state_dirty |= FFB_STATE_STENCIL;
-		fmesa->state_fifo_ents += 6;
+		FFB_MAKE_DIRTY(fmesa, FFB_STATE_STENCIL, 6);
 	}
 }
 
@@ -433,8 +426,7 @@ static void ffbCalcViewportRegs(GLcontext *ctx)
 		fmesa->vclipmax = vcmax;
 		fmesa->vclipzmin = zmin;
 		fmesa->vclipzmax = zmax;
-		fmesa->state_dirty |= FFB_STATE_CLIP;
-		fmesa->state_fifo_ents += 4 + (4 * 2);
+		FFB_MAKE_DIRTY(fmesa, FFB_STATE_CLIP, (4 + (4 * 2)));
 	}
 }
 
@@ -511,8 +503,7 @@ static GLboolean ffbDDSetDrawBuffer(GLcontext *ctx, GLenum buffer)
 
 	if (fbc != fmesa->fbc) {
 		fmesa->fbc = fbc;
-		fmesa->state_dirty |= FFB_STATE_FBC;
-		fmesa->state_fifo_ents += 1;
+		FFB_MAKE_DIRTY(fmesa, FFB_STATE_FBC, 1);
 	}
 
 	return GL_TRUE;
@@ -550,8 +541,7 @@ static void ffbDDSetReadBuffer(GLcontext *ctx, GLframebuffer *colorBuffer,
 
 	if (fbc != fmesa->fbc) {
 		fmesa->fbc = fbc;
-		fmesa->state_dirty |= FFB_STATE_FBC;
-		fmesa->state_fifo_ents += 1;
+		FFB_MAKE_DIRTY(fmesa, FFB_STATE_FBC, 1);
 	}
 }
 
@@ -600,8 +590,7 @@ static void ffbDDColorMask(GLcontext *ctx,
 
 	if (fmesa->pmask != new_pmask) {
 		fmesa->pmask = new_pmask;
-		fmesa->state_dirty |= FFB_STATE_PMASK;
-		fmesa->state_fifo_ents += 1;
+		FFB_MAKE_DIRTY(fmesa, FFB_STATE_PMASK, 1);
 	}
 }
 
@@ -639,8 +628,7 @@ static void ffbDDLogicOp(GLcontext *ctx, GLenum op)
 	rop |= fmesa->rop & ~0xff;
 	if (rop != fmesa->rop) {
 		fmesa->rop = rop;
-		fmesa->state_dirty |= FFB_STATE_ROP;
-		fmesa->state_fifo_ents += 1;
+		FFB_MAKE_DIRTY(fmesa, FFB_STATE_ROP, 1);
 
 		if (op == GL_COPY)
 			FALLBACK( ctx, FFB_BADATTR_BLENDROP, GL_FALSE );
@@ -775,8 +763,7 @@ void ffbXformAreaPattern(ffbContextPtr fmesa, const GLubyte *mask)
 		mask += 4;
 	}
 
-	fmesa->state_dirty |= FFB_STATE_APAT;
-	fmesa->state_fifo_ents += 32;
+	FFB_MAKE_DIRTY(fmesa, FFB_STATE_APAT, 32);
 }
 
 static void ffbDDPolygonStipple(GLcontext *ctx, const GLubyte *mask)
@@ -808,8 +795,7 @@ static void ffbDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 
 		if (tmp != fmesa->xclip) {
 			fmesa->xclip = tmp;
-			fmesa->state_dirty |= FFB_STATE_XCLIP;
-			fmesa->state_fifo_ents += 1;
+			FFB_MAKE_DIRTY(fmesa, FFB_STATE_XCLIP, 1);
 		}
 		break;
 
@@ -822,8 +808,7 @@ static void ffbDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 		}
 		if (fmesa->ppc != tmp) {
 			fmesa->ppc = tmp;
-			fmesa->state_dirty |= FFB_STATE_PPC;
-			fmesa->state_fifo_ents += 1;
+			FFB_MAKE_DIRTY(fmesa, FFB_STATE_PPC, 1);
 			ffbDDBlendFunc(ctx, 0, 0);
 		}
 		break;
@@ -843,8 +828,7 @@ static void ffbDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 			fmesa->fbc = fbc;
 			ffbDDDepthFunc(ctx, ctx->Depth.Func);
 			fmesa->magnc = tmp;
-			fmesa->state_dirty |= FFB_STATE_MAGNC | FFB_STATE_FBC;
-			fmesa->state_fifo_ents += 2;
+			FFB_MAKE_DIRTY(fmesa, (FFB_STATE_MAGNC | FFB_STATE_FBC), 2);
 		}
 		break;
 
@@ -873,14 +857,12 @@ static void ffbDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 		} else {
 			fmesa->stencil		= 0xf0000000;
 			fmesa->stencilctl	= 0x33300000;
-			fmesa->state_dirty |= FFB_STATE_STENCIL;
-			fmesa->state_fifo_ents += 6;
+			FFB_MAKE_DIRTY(fmesa, FFB_STATE_STENCIL, 6);
 			tmp |= FFB_FBC_YE_OFF;
 		}
 		if (tmp != fmesa->fbc) {
 			fmesa->fbc = tmp;
-			fmesa->state_dirty |= FFB_STATE_FBC;
-			fmesa->state_fifo_ents += 1;
+			FFB_MAKE_DIRTY(fmesa, FFB_STATE_FBC, 1);
 		}
 		break;
 
@@ -1023,6 +1005,13 @@ void ffbSyncHardware(ffbContextPtr fmesa)
 static void ffbDDUpdateState(GLcontext *ctx, GLuint newstate)
 {
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
+
+	/* When we are hw rendering, changing certain kinds of
+	 * state does not require flushing all of our context.
+	 */
+	if (fmesa->bad_fragment_attrs == 0 &&
+	    (newstate & ~_NEW_COLOR) == 0)
+		return;
 
 	_swrast_InvalidateState( ctx, newstate );
 	_swsetup_InvalidateState( ctx, newstate );

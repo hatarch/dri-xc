@@ -188,6 +188,13 @@ typedef struct ffb_context_t {
 
 	unsigned int		state_all_fifo_ents;
 
+#define FFB_MAKE_DIRTY(FMESA, STATE_MASK, FIFO_ENTS)	\
+do {	if ((STATE_MASK) & ~((FMESA)->state_dirty)) {	\
+		(FMESA)->state_dirty |= (STATE_MASK);	\
+		(FMESA)->state_fifo_ents += FIFO_ENTS;	\
+	}						\
+} while (0)
+
 	/* General hw reg state. */
 	unsigned int		fbc;
 	unsigned int		ppc;

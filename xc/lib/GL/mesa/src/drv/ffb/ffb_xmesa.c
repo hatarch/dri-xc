@@ -492,7 +492,6 @@ ffbMakeCurrent(__DRIcontextPrivate *driContextPriv,
 		LOCK_HARDWARE(fmesa);
 		if (first_time) {
 			fmesa->wid = fmesa->ffb_sarea->wid_table[driDrawPriv->index];
-			fmesa->state_dirty |= FFB_STATE_WID;
 			ffb_init_wid(fmesa, fmesa->wid);
 		}
 
