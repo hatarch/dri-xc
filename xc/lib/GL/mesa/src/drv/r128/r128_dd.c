@@ -177,27 +177,10 @@ static GLint r128DDGetParameteri( const GLcontext *ctx, GLint param )
  */
 void r128DDInitExtensions( GLcontext *ctx )
 {
-   gl_extensions_disable( ctx, "GL_ARB_imaging" );
-   gl_extensions_disable( ctx, "GL_ARB_texture_compression" );
-   gl_extensions_disable( ctx, "GL_ARB_texture_cube_map" );
-
-   gl_extensions_disable( ctx, "GL_EXT_blend_color" );
-   gl_extensions_disable( ctx, "GL_EXT_blend_logic_op" );
-   gl_extensions_disable( ctx, "GL_EXT_blend_minmax" );
-   gl_extensions_disable( ctx, "GL_EXT_blend_subtract" );
-   gl_extensions_disable( ctx, "GL_EXT_convolution" );
-   gl_extensions_disable( ctx, "GL_EXT_paletted_texture" );
-   gl_extensions_disable( ctx, "GL_EXT_point_parameters" );
-   gl_extensions_disable( ctx, "GL_EXT_shared_texture_palette" );
-   gl_extensions_disable( ctx, "GL_EXT_texture_env_combine" );
-
-   gl_extensions_disable( ctx, "GL_HP_occlusion_test" );
-
-   gl_extensions_disable( ctx, "GL_INGR_blend_func_separate" );
-
-   gl_extensions_disable( ctx, "GL_SGI_color_matrix" );
-   gl_extensions_disable( ctx, "GL_SGI_color_table" );
-   gl_extensions_disable( ctx, "GL_SGIX_pixel_texture" );
+   _mesa_enable_extension(ctx, "GL_ARB_multitexture");
+   _mesa_enable_extension(ctx, "GL_ARB_texture_env_add");
+   _mesa_enable_extension(ctx, "GL_EXT_point_parameters");
+   _mesa_enable_extension(ctx, "GL_EXT_texture_env_add");
 }
 
 /* Initialize the driver's misc functions.

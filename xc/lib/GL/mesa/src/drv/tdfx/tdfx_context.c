@@ -72,29 +72,21 @@ static void tdfxDDInitExtensions( GLcontext *ctx )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
 
-   gl_extensions_disable( ctx, "GL_EXT_blend_logic_op" );
-   gl_extensions_disable( ctx, "GL_EXT_blend_minmax" );
-   gl_extensions_disable( ctx, "GL_EXT_blend_subtract" );
-   gl_extensions_disable( ctx, "GL_EXT_blend_color" );
-   gl_extensions_disable( ctx, "GL_EXT_blend_func_separate" );
-   gl_extensions_disable( ctx, "GL_EXT_point_parameters" );
-   gl_extensions_disable( ctx, "GL_EXT_shared_texture_palette" );
-   gl_extensions_disable( ctx, "GL_INGR_blend_func_separate" );
-   gl_extensions_enable( ctx, "GL_HP_occlusion_test" );
+   _mesa_enable_extension( ctx, "GL_HP_occlusion_test" );
 
-   if ( !fxMesa->haveTwoTMUs ) {
-      gl_extensions_disable( ctx, "GL_EXT_texture_env_add" );
-      gl_extensions_disable( ctx, "GL_ARB_multitexture" );
+   if ( fxMesa->haveTwoTMUs ) {
+      _mesa_enable_extension( ctx, "GL_EXT_texture_env_add" );
+      _mesa_enable_extension( ctx, "GL_ARB_multitexture" );
    }
 
    if ( TDFX_IS_NAPALM( fxMesa ) ) {
-      gl_extensions_enable( ctx, "GL_ARB_texture_compression" );
-      gl_extensions_enable( ctx, "GL_EXT_texture_env_combine" );
-      gl_extensions_enable( ctx, "GL_3DFX_texture_compression_FXT1" );
+      _mesa_enable_extension( ctx, "GL_ARB_texture_compression" );
+      _mesa_enable_extension( ctx, "GL_EXT_texture_env_combine" );
+      _mesa_enable_extension( ctx, "GL_3DFX_texture_compression_FXT1" );
    }
 
    if (fxMesa->haveHwStencil) {
-      gl_extensions_enable( ctx, "GL_EXT_stencil_wrap" );
+      _mesa_enable_extension( ctx, "GL_EXT_stencil_wrap" );
    }
 
    /* Example of hooking in an extension function.

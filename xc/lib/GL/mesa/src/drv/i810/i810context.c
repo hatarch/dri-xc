@@ -92,35 +92,7 @@ static void i810BufferSize(GLcontext *ctx, GLuint *width, GLuint *height)
 
 static void i810InitExtensions( GLcontext *ctx )
 {
-   /* Turn on tex_env_add.
-    */
-   gl_extensions_enable( ctx, "GL_EXT_texture_env_add" );
-
-   /* Paletted textures currently don't work.
-    */
-   gl_extensions_disable( ctx, "GL_EXT_shared_texture_palette" );
-   gl_extensions_disable( ctx, "GL_EXT_paletted_texture" );
-
-   /* We don't support point parameters in hardware yet.
-    */
-   gl_extensions_disable( ctx, "GL_EXT_point_parameters" );
-
-   /* The imaging subset of 1.2 isn't supported.
-    */
-   gl_extensions_disable( ctx, "ARB_imaging" );
-   gl_extensions_disable( ctx, "GL_ARB_texture_compression" );   
-   gl_extensions_disable( ctx, "GL_ARB_texture_cube_map" );   
-   gl_extensions_disable( ctx, "GL_EXT_blend_color" );
-   gl_extensions_disable( ctx, "GL_EXT_blend_logic_op" );
-   gl_extensions_disable( ctx, "GL_EXT_blend_minmax" );
-   gl_extensions_disable( ctx, "GL_EXT_blend_subtract" );
-   gl_extensions_disable( ctx, "GL_EXT_convolution" );   
-   gl_extensions_disable( ctx, "GL_EXT_texture_lod_bias" );   
-   gl_extensions_disable( ctx, "GL_INGR_blend_func_separate" );
-   gl_extensions_disable( ctx, "GL_MESA_resize_buffers" );   
-   gl_extensions_disable( ctx, "GL_SGIX_pixel_texture" );   
-   gl_extensions_disable( ctx, "GL_SGI_color_matrix" );   
-   gl_extensions_disable( ctx, "GL_SGI_color_table" );   
+   _mesa_enable_extension( ctx, "GL_EXT_texture_env_add" );
 }
 
 extern const struct gl_pipeline_stage _i810_render_stage;

@@ -98,53 +98,36 @@ static void mgaBufferSize(GLcontext *ctx, GLuint *width, GLuint *height)
 void mgaDDExtensionsInit( GLcontext *ctx )
 {
    /* paletted_textures currently doesn't work, but we could fix them later */
-   gl_extensions_disable( ctx, "GL_EXT_shared_texture_palette" );
-   gl_extensions_disable( ctx, "GL_EXT_paletted_texture" );
+   /*
+   _mesa_enable_extension( ctx, "GL_EXT_shared_texture_palette" );
+   _mesa_enable_extension( ctx, "GL_EXT_paletted_texture" );
+   */
 
    /* Support multitexture only on the g400.
     */
-   if (!MGA_IS_G400(MGA_CONTEXT(ctx))) 
-   {
-      gl_extensions_disable( ctx, "GL_ARB_multitexture" );
+   if (MGA_IS_G400(MGA_CONTEXT(ctx))) {
+      _mesa_enable_extension( ctx, "GL_ARB_multitexture" );
    }
 
    /* Turn on texenv_add for the G400.
     */
-   if (MGA_IS_G400(MGA_CONTEXT(ctx)))
-   {
-      gl_extensions_enable( ctx, "GL_EXT_texture_env_add" );
+   if (MGA_IS_G400(MGA_CONTEXT(ctx))) {
+      _mesa_enable_extension( ctx, "GL_EXT_texture_env_add" );
 
 #if defined (MESA_packed_depth_stencil)
-      gl_extensions_enable( ctx, "GL_MESA_packed_depth_stencil" );
+      _mesa_enable_extension( ctx, "GL_MESA_packed_depth_stencil" );
 #endif
 
 #if defined (MESA_experimetal_agp_allocator)
       if (!getenv("MGA_DISABLE_AGP_ALLOCATOR"))  
-	 gl_extensions_enable( ctx, "GL_MESA_experimental_agp_allocator" );
+	 _mesa_enable_extension( ctx, "GL_MESA_experimental_agp_allocator" );
 #endif
    }
 
    /* we don't support point parameters in hardware yet */
-   gl_extensions_disable( ctx, "GL_EXT_point_parameters" );
-
-   /* No support for fancy imaging stuff.  This should kill off 
-    * a few rogue fallbacks.
-    */
-   gl_extensions_disable( ctx, "ARB_imaging" );
-   gl_extensions_disable( ctx, "GL_EXT_blend_color" );
-   gl_extensions_disable( ctx, "GL_EXT_blend_minmax" );
-   gl_extensions_disable( ctx, "GL_EXT_blend_logic_op" );
-   gl_extensions_disable( ctx, "GL_EXT_blend_subtract" );
-   gl_extensions_disable( ctx, "GL_INGR_blend_func_separate" );   
-   gl_extensions_disable( ctx, "GL_EXT_texture_lod_bias" );   
-   gl_extensions_disable( ctx, "GL_MESA_resize_buffers" );   
-
-   gl_extensions_disable( ctx, "GL_SGI_color_matrix" );   
-   gl_extensions_disable( ctx, "GL_SGI_color_table" );   
-   gl_extensions_disable( ctx, "GL_SGIX_pixel_texture" );   
-   gl_extensions_disable( ctx, "GL_ARB_texture_cube_map" );   
-   gl_extensions_disable( ctx, "GL_ARB_texture_compression" );   
-   gl_extensions_disable( ctx, "GL_EXT_convolution" );   
+   /*
+   _mesa_enable_extension( ctx, "GL_EXT_point_parameters" );
+   */
 }
 
 
