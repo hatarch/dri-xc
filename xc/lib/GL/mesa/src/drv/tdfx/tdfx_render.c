@@ -148,6 +148,7 @@ static GLbitfield tdfxDDClear( GLcontext *ctx,
       switch (mask & ~DD_STENCIL_BIT) {
       case DD_BACK_LEFT_BIT | DD_DEPTH_BIT:
 	 /* back buffer & depth */
+	 FX_grColorMaskv_NoLock(ctx, true4); /* work around Voodoo3 bug */
 	 FX_grDepthMask_NoLock(FXTRUE);
 	 FX_grRenderBuffer_NoLock(GR_BUFFER_BACKBUFFER);
 	 if (stencil_size > 0) {
@@ -172,18 +173,22 @@ static GLbitfield tdfxDDClear( GLcontext *ctx,
 	 FX_grRenderBuffer_NoLock(GR_BUFFER_BACKBUFFER);
 	 FX_grColorMaskv_NoLock(ctx, false4);
 	 if (stencil_size > 0)
-            FX_grBufferClearExt_NoLock(fxMesa->Color.ClearColor, fxMesa->Color.ClearAlpha,
+            FX_grBufferClearExt_NoLock(fxMesa->Color.ClearColor,
+                                       fxMesa->Color.ClearAlpha,
 				       clearD, clearS);
 	 else
-            FX_grBufferClear_NoLock(fxMesa->Color.ClearColor, fxMesa->Color.ClearAlpha, clearD);
+            FX_grBufferClear_NoLock(fxMesa->Color.ClearColor,
+                                    fxMesa->Color.ClearAlpha, clearD);
 	 /* clear front */
 	 FX_grColorMaskv_NoLock(ctx, true4);
 	 FX_grRenderBuffer_NoLock(GR_BUFFER_FRONTBUFFER);
 	 if (stencil_size > 0)
-            FX_grBufferClearExt_NoLock(fxMesa->Color.ClearColor, fxMesa->Color.ClearAlpha,
+            FX_grBufferClearExt_NoLock(fxMesa->Color.ClearColor,
+                                       fxMesa->Color.ClearAlpha,
 				       clearD, clearS);
 	 else
-            FX_grBufferClear_NoLock(fxMesa->Color.ClearColor, fxMesa->Color.ClearAlpha, clearD);
+            FX_grBufferClear_NoLock(fxMesa->Color.ClearColor,
+                                    fxMesa->Color.ClearAlpha, clearD);
 	 if (!ctx->Depth.Mask || !ctx->Depth.Test) {
             FX_grDepthMask_NoLock(FXFALSE);
 	 }
@@ -193,10 +198,12 @@ static GLbitfield tdfxDDClear( GLcontext *ctx,
 	 FX_grDepthMask_NoLock(FXFALSE);
 	 FX_grRenderBuffer_NoLock(GR_BUFFER_BACKBUFFER);
 	 if (stencil_size > 0)
-            FX_grBufferClearExt_NoLock(fxMesa->Color.ClearColor, fxMesa->Color.ClearAlpha,
+            FX_grBufferClearExt_NoLock(fxMesa->Color.ClearColor,
+                                       fxMesa->Color.ClearAlpha,
 				       clearD, clearS);
 	 else
-            FX_grBufferClear_NoLock(fxMesa->Color.ClearColor, fxMesa->Color.ClearAlpha, clearD);
+            FX_grBufferClear_NoLock(fxMesa->Color.ClearColor,
+                                    fxMesa->Color.ClearAlpha, clearD);
 	 if (ctx->Depth.Mask && ctx->Depth.Test) {
             FX_grDepthMask_NoLock(FXTRUE);
 	 }
@@ -206,10 +213,12 @@ static GLbitfield tdfxDDClear( GLcontext *ctx,
 	 FX_grDepthMask_NoLock(FXFALSE);
 	 FX_grRenderBuffer_NoLock(GR_BUFFER_FRONTBUFFER);
 	 if (stencil_size > 0)
-            FX_grBufferClearExt_NoLock(fxMesa->Color.ClearColor, fxMesa->Color.ClearAlpha,
+            FX_grBufferClearExt_NoLock(fxMesa->Color.ClearColor,
+                                       fxMesa->Color.ClearAlpha,
 				       clearD, clearS);
 	 else
-            FX_grBufferClear_NoLock(fxMesa->Color.ClearColor, fxMesa->Color.ClearAlpha, clearD);
+            FX_grBufferClear_NoLock(fxMesa->Color.ClearColor,
+                                    fxMesa->Color.ClearAlpha, clearD);
 	 if (ctx->Depth.Mask && ctx->Depth.Test) {
             FX_grDepthMask_NoLock(FXTRUE);
 	 }
@@ -219,16 +228,20 @@ static GLbitfield tdfxDDClear( GLcontext *ctx,
 	 FX_grDepthMask_NoLock(FXFALSE);
 	 FX_grRenderBuffer_NoLock(GR_BUFFER_BACKBUFFER);
 	 if (stencil_size > 0)
-            FX_grBufferClearExt_NoLock(fxMesa->Color.ClearColor, fxMesa->Color.ClearAlpha,
+            FX_grBufferClearExt_NoLock(fxMesa->Color.ClearColor,
+                                       fxMesa->Color.ClearAlpha,
 				       clearD, clearS);
 	 else
-            FX_grBufferClear_NoLock(fxMesa->Color.ClearColor, fxMesa->Color.ClearAlpha, clearD);
+            FX_grBufferClear_NoLock(fxMesa->Color.ClearColor,
+                                    fxMesa->Color.ClearAlpha, clearD);
 	 FX_grRenderBuffer_NoLock(GR_BUFFER_FRONTBUFFER);
 	 if (stencil_size > 0)
-            FX_grBufferClearExt_NoLock(fxMesa->Color.ClearColor, fxMesa->Color.ClearAlpha,
+            FX_grBufferClearExt_NoLock(fxMesa->Color.ClearColor,
+                                       fxMesa->Color.ClearAlpha,
 				       clearD, clearS);
 	 else
-            FX_grBufferClear_NoLock(fxMesa->Color.ClearColor, fxMesa->Color.ClearAlpha, clearD);
+            FX_grBufferClear_NoLock(fxMesa->Color.ClearColor,
+                                    fxMesa->Color.ClearAlpha, clearD);
 	 if (ctx->Depth.Mask && ctx->Depth.Test) {
             FX_grDepthMask_NoLock(FXTRUE);
 	 }
@@ -238,18 +251,22 @@ static GLbitfield tdfxDDClear( GLcontext *ctx,
 	 FX_grDepthMask_NoLock(FXFALSE);
 	 FX_grRenderBuffer_NoLock(GR_BUFFER_FRONTBUFFER);
 	 if (stencil_size > 0)
-            FX_grBufferClearExt_NoLock(fxMesa->Color.ClearColor, fxMesa->Color.ClearAlpha,
+            FX_grBufferClearExt_NoLock(fxMesa->Color.ClearColor,
+                                       fxMesa->Color.ClearAlpha,
 				       clearD, clearS);
 	 else
-            FX_grBufferClear_NoLock(fxMesa->Color.ClearColor, fxMesa->Color.ClearAlpha, clearD);
+            FX_grBufferClear_NoLock(fxMesa->Color.ClearColor,
+                                    fxMesa->Color.ClearAlpha, clearD);
 	 /* clear back and depth */
 	 FX_grDepthMask_NoLock(FXTRUE);
 	 FX_grRenderBuffer_NoLock(GR_BUFFER_BACKBUFFER);
 	 if (stencil_size > 0)
-            FX_grBufferClearExt_NoLock(fxMesa->Color.ClearColor, fxMesa->Color.ClearAlpha,
+            FX_grBufferClearExt_NoLock(fxMesa->Color.ClearColor,
+                                       fxMesa->Color.ClearAlpha,
 				       clearD, clearS);
 	 else
-            FX_grBufferClear_NoLock(fxMesa->Color.ClearColor, fxMesa->Color.ClearAlpha, clearD);
+            FX_grBufferClear_NoLock(fxMesa->Color.ClearColor,
+                                    fxMesa->Color.ClearAlpha, clearD);
 	 if (!ctx->Depth.Mask || !ctx->Depth.Mask) {
             FX_grDepthMask_NoLock(FXFALSE);
 	 }
@@ -260,10 +277,12 @@ static GLbitfield tdfxDDClear( GLcontext *ctx,
 	 FX_grColorMaskv_NoLock(ctx, false4);
 	 FX_grDepthMask_NoLock(FXTRUE);
 	 if (stencil_size > 0)
-            FX_grBufferClearExt_NoLock(fxMesa->Color.ClearColor, fxMesa->Color.ClearAlpha,
+            FX_grBufferClearExt_NoLock(fxMesa->Color.ClearColor,
+                                       fxMesa->Color.ClearAlpha,
 				       clearD, clearS);
 	 else
-            FX_grBufferClear_NoLock(fxMesa->Color.ClearColor, fxMesa->Color.ClearAlpha, clearD);
+            FX_grBufferClear_NoLock(fxMesa->Color.ClearColor,
+                                    fxMesa->Color.ClearAlpha, clearD);
 	 FX_grColorMaskv_NoLock(ctx, true4);
 	 if (ctx->Color.DrawDestMask & FRONT_LEFT_BIT)
             FX_grRenderBuffer_NoLock(GR_BUFFER_FRONTBUFFER);
