@@ -32,6 +32,8 @@
  *
  */
 
+#include "Xos.h"
+
 #include "dmx.h"
 #include "dmxstat.h"
 #include "dmxlog.h"

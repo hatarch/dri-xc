@@ -33,10 +33,8 @@
  *
  */
 
-#include <sys/time.h>
-#include <unistd.h>
-
 #include "globals.h"
+#include "Xos.h"
 
 #include "dmx.h"
 #include "dmxsync.h"
