@@ -72,11 +72,25 @@ Bool I810InitDma(ScrnInfoPtr pScrn)
 {
    I810Ptr pI810 = I810PTR(pScrn);
    I810RingBuffer *ring = &(pI810->LpRing);
+   drmI810Init info;
    Bool ret_val;
    
-   ret_val = drmI810InitDma(pI810->drmSubFD, ring->mem.Start,
-			    ring->mem.End, ring->mem.Size,
-			    6, 5, sizeof(XF86DRISAREARec));
+   info.start = ring->mem.Start;
+   info.end = ring->mem.End; 
+   info.size = ring->mem.Size;
+   info.ring_map_idx = 6; 
+   info.buffer_map_idx = 5; 
+   info.sarea_off = sizeof(XF86DRISAREARec);
+
+   info.front_offset = 0;
+   info.back_offset = pI810->BackBuffer.Start;
+   info.depth_offset = pI810->DepthBuffer.Start;
+   info.w = pScrn->virtualX;
+   info.h = pScrn->virtualY;
+   info.pitch = pI810->auxPitch;
+   info.pitch_bits = pI810->auxPitchBits;
+
+   ret_val = drmI810InitDma(pI810->drmSubFD, &info);
    if(ret_val == FALSE) ErrorF("I810 Dma Initialization Failed\n");
    return ret_val;
 }
@@ -281,7 +295,7 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
    
 #if XFree86LOADER
    /* Check that the GLX, DRI, and DRM modules have been loaded by testing
-    * for canonical symbols in each module. */
+    * for known symbols in each module. */
    if (!LoaderSymbol("GlxSetVisualConfigs")) return FALSE;
    if (!LoaderSymbol("DRIScreenInit"))       return FALSE;
    if (!LoaderSymbol("drmAvailable"))        return FALSE;
@@ -303,10 +317,12 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
    pDRIInfo->drmDriverName = I810KernelDriverName;
    pDRIInfo->clientDriverName = I810ClientDriverName;
    pDRIInfo->busIdString = xalloc(64);
+
    sprintf(pDRIInfo->busIdString, "PCI:%d:%d:%d",
 	   ((pciConfigPtr)pI810->PciInfo->thisCard)->busnum,
 	   ((pciConfigPtr)pI810->PciInfo->thisCard)->devnum,
 	   ((pciConfigPtr)pI810->PciInfo->thisCard)->funcnum);
+
    pDRIInfo->ddxDriverMajorVersion = 0;
    pDRIInfo->ddxDriverMinorVersion = 1;
    pDRIInfo->ddxDriverPatchVersion = 0;
@@ -404,8 +420,7 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
 
    drmAgpAlloc(pI810->drmSubFD, 4096 * 1024, 1, NULL, &dcacheHandle);
    pI810->dcacheHandle = dcacheHandle;
-
-   ErrorF("dcacheHandle : %p\n", dcacheHandle);
+   
    
 #define Elements(x) sizeof(x)/sizeof(*x)
    for (pitch_idx = 0 ; pitch_idx < Elements(i810_pitches) ; pitch_idx++) 
@@ -419,10 +434,7 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
       return FALSE;
    } else {
       back_size = i810_pitches[pitch_idx] * (pScrn->virtualY + 4);
-      ErrorF("back_size: %d\n", back_size);
-      /* Round to 4k */
       back_size = ((back_size + 4096 - 1) / 4096) * 4096;
-      ErrorF("back_size 2 : %d\n", back_size);
    }
    
    sysmem_size = pScrn->videoRam * 1024;
@@ -438,15 +450,18 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
    } else {
       sysmem_size = sysmem_size - 2*back_size;
    }
-   ErrorF("sysmem_size : %d\n", sysmem_size);
-   
-   sysmem_size -= 4096;
-   if(sysmem_size > ((48*1024*1024) - 1) ) {
-      sysmem_size = (48*1024*1024) - (2*4096);
-      xf86DrvMsg(pScrn->scrnIndex, X_INFO, "User requested more memory then fits in the agp aperture\n"
+
+   if(sysmem_size > 48*1024*1024) {
+      sysmem_size = 48*1024*1024;
+
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
+		 "User requested more memory then fits in the agp aperture\n"
 		 "Truncating to %d bytes of memory\n",
 		 sysmem_size);
    }
+
+   sysmem_size -= 4096;		/* remove 4k for the hw cursor */
+
    pI810->SysMem.Start = 0;
    pI810->SysMem.Size = sysmem_size;
    pI810->SysMem.End = sysmem_size;
@@ -456,9 +471,6 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
 
    if (dcacheHandle != 0) {
       /* The Z buffer is always aligned to the 48 mb mark in the aperture */
-      ErrorF("dcacheHandle : %p, aligned to : %lx\n",
-	     dcacheHandle, 48*1024*1024);
-
       if(drmAgpBind(pI810->drmSubFD, dcacheHandle, 48*1024*1024) == 0) {
 	 xf86memset (&pI810->DcacheMem, 0, sizeof(I810MemRange));
 	 xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
@@ -489,7 +501,6 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
    
    if(agpHandle != 0) {
       /* The backbuffer is always aligned to the 56 mb mark in the aperture */
-      ErrorF("agpHandle : %p, aligned to : %lx\n", agpHandle, 56*1024*1024);
       if(drmAgpBind(pI810->drmSubFD, agpHandle, 56*1024*1024) == 0) {
 	 xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 		    "Bound backbuffer memory\n");
@@ -517,9 +528,6 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
       pI810->zHandle = agpHandle;
 
       if(agpHandle != 0) {
-	 ErrorF("agpHandle : %p, aligned to : %lx\n", dcacheHandle, 
-		48*1024*1024);
-
 	 if(drmAgpBind(pI810->drmSubFD, agpHandle, 48*1024*1024) == 0) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Bound depthbuffer memory\n");
 	    pI810->DepthBuffer.Start = 48*1024*1024;
@@ -543,7 +551,6 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
    /* Now allocate and bind the agp space.  This memory will include the
     * regular framebuffer as well as texture memory.
     */
-   
    drmAgpAlloc(pI810->drmSubFD, sysmem_size, 0, NULL, &agpHandle);
    if(agpHandle == 0) {
       ErrorF("drmAgpAlloc failed\n");
@@ -570,7 +577,6 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
 		    "GART: Allocated 4K for mouse cursor image\n");
 	 pI810->CursorStart = tom;	 
 	 tom += 4096;
-	 ErrorF("tom : %lx\n", tom);
       } else {
 	 xf86DrvMsg(pScrn->scrnIndex, X_INFO, "GART: cursor bind failed\n");
 	 pI810->CursorPhysical = 0;    
@@ -580,27 +586,21 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
       pI810->CursorPhysical = 0;
    }
 
-   ErrorF("i : %d pI810->DepthBuffer %x\n", pitch_idx, pI810->DepthBuffer);
-         
    I810SetTiledMemory(pScrn, 1,
 		      pI810->DepthBuffer.Start,
 		      i810_pitches[pitch_idx],
 		      8*1024*1024);
-   ErrorF("i : %d\n", pitch_idx);
    
    I810SetTiledMemory(pScrn, 2,
 		      pI810->BackBuffer.Start,
 		      i810_pitches[pitch_idx],
 		      8*1024*1024);
-   ErrorF("i : %d\n", pitch_idx);
    
    pI810->auxPitch = i810_pitches[pitch_idx];
    pI810->auxPitchBits = i810_pitch_flags[pitch_idx];
-   
    pI810->SavedDcacheMem = pI810->DcacheMem;
-   
    pI810DRI->backbufferSize = pI810->BackBuffer.Size;
-   ErrorF("Backbuffer map : %lx\n", pI810->BackBuffer.Start);
+
    if (drmAddMap(pI810->drmSubFD, (drmHandle)pI810->BackBuffer.Start,
 		 pI810->BackBuffer.Size, DRM_AGP, 0, 
 		 &pI810DRI->backbuffer) < 0) {
@@ -609,7 +609,6 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
       return FALSE;
    }
    
-   ErrorF("Depth map : %lx\n", pI810->DepthBuffer.Start);
    pI810DRI->depthbufferSize = pI810->DepthBuffer.Size;
    if (drmAddMap(pI810->drmSubFD, (drmHandle)pI810->DepthBuffer.Start,
 		 pI810->DepthBuffer.Size, DRM_AGP, 0, 
@@ -625,8 +624,6 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
    /* Allocate buffer memory */
    I810AllocHigh( &(pI810->BufferMem), &(pI810->SysMem), 
 		  I810_DMA_BUF_NR * I810_DMA_BUF_SZ);
-   
-   ErrorF("Buffer map : %lx\n", pI810->BufferMem.Start);
    
    if(pI810->BufferMem.Start == 0 || 
       pI810->BufferMem.End - pI810->BufferMem.Start > 
@@ -646,7 +643,6 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
    pI810DRI->agp_buffers = pI810->buffer_map;
    pI810DRI->agp_buf_size = pI810->BufferMem.Size;
 
-   ErrorF("Ring map : %lx\n", pI810->LpRing.mem.Start);
    if (drmAddMap(pI810->drmSubFD, (drmHandle)pI810->LpRing.mem.Start,
 		 pI810->LpRing.mem.Size, DRM_AGP, 0,
 		 &pI810->ring_map) < 0) {
@@ -658,8 +654,6 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
    /* Use the rest of memory for textures. */
    pI810DRI->textureSize = pI810->SysMem.Size;
 
-   ErrorF("INITIAL texsize: %x\n", pI810DRI->textureSize);
-
    i = mylog2(pI810DRI->textureSize / I810_NR_TEX_REGIONS);
 
    if (i < I810_LOG_MIN_TEX_REGION_SIZE)
@@ -668,17 +662,15 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
    pI810DRI->logTextureGranularity = i;
    pI810DRI->textureSize = (pI810DRI->textureSize >> i) << i; /* truncate */
 
-   ErrorF("REDUCED texsize: %x (i: %d)\n", pI810DRI->textureSize, i);
-
    if(pI810DRI->textureSize < 512*1024) {
       ErrorF("Less then 512k for textures\n");
       DRICloseScreen(pScreen);
+      return FALSE;
    }
    
    I810AllocLow( &(pI810->TexMem), &(pI810->SysMem),
 		 pI810DRI->textureSize);
    
-   ErrorF("Texture map : %lx\n", pI810->TexMem.Start);
    if (drmAddMap(pI810->drmSubFD, (drmHandle)pI810->TexMem.Start,
 		 pI810->TexMem.Size, DRM_AGP, 0,
 		 &pI810DRI->textures) < 0) {
@@ -687,7 +679,6 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
       return FALSE;
    }
    
-   ErrorF("pI810->BufferMem.Start : %lx\n", pI810->BufferMem.Start);
    if((bufs = drmAddBufs(pI810->drmSubFD,
 			 I810_DMA_BUF_NR,
 			 I810_DMA_BUF_SZ,

@@ -146,7 +146,7 @@ void mgaDDChooseRenderState( GLcontext *ctx )
    if (mmesa->Fallback)
       return;
 
-   mmesa->IndirectTriangles &= ~DD_SW_RASTERIZE;
+   mmesa->IndirectTriangles = 0;
 
    if (flags) {
       GLuint ind = 0;

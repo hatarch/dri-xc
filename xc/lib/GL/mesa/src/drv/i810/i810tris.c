@@ -31,7 +31,6 @@
 #include "pipeline.h"
 
 #include "mm.h"
-#include "i810lib.h"
 #include "i810tris.h"
 #include "i810vb.h"
 #include "i810log.h"

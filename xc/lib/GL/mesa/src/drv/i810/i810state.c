@@ -7,7 +7,6 @@
 #include "dd.h"
 
 #include "mm.h"
-#include "i810lib.h"
 #include "i810dd.h"
 #include "i810context.h"
 #include "i810state.h"
@@ -17,8 +16,22 @@
 #include "i810tris.h"
 #include "i810ioctl.h"
 
+  
 
-
+static __inline__ GLuint i810PackColor(GLuint format, 
+				       GLubyte r, GLubyte g, 
+				       GLubyte b, GLubyte a)
+{
+   switch (format) {
+   case DV_PF_555:
+      return I810PACKCOLOR1555(r,g,b,a);
+   case DV_PF_565:
+      return I810PACKCOLOR565(r,g,b);
+   default:
+      fprintf(stderr, "unknown format %d\n", (int)format);
+      return 0;
+   }
+}
 
 
 static void i810DDAlphaFunc(GLcontext *ctx, GLenum func, GLclampf ref)
@@ -59,12 +72,8 @@ static void i810DDBlendEquation(GLcontext *ctx, GLenum mode)
 static void i810DDBlendFunc(GLcontext *ctx, GLenum sfactor, GLenum dfactor)
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
-   GLuint a;
-
+   GLuint a = SDM_UPDATE_SRC_BLEND | SDM_UPDATE_DST_BLEND;
    FLUSH_BATCH(imesa);
-
-
-   a = SDM_UPDATE_SRC_BLEND | SDM_UPDATE_DST_BLEND;
 
    switch (ctx->Color.BlendSrcRGB) {
    case GL_ZERO:                a |= SDM_SRC_ZERO; break;
@@ -75,13 +84,8 @@ static void i810DDBlendFunc(GLcontext *ctx, GLenum sfactor, GLenum dfactor)
    case GL_ONE_MINUS_SRC_ALPHA: a |= SDM_SRC_INV_SRC_ALPHA; break;
    case GL_DST_ALPHA:           a |= SDM_SRC_ONE; break;
    case GL_ONE_MINUS_DST_ALPHA: a |= SDM_SRC_ZERO; break;
-   case GL_SRC_ALPHA_SATURATE:      
-      a |= SDM_SRC_SRC_ALPHA;	/* use GFXRENDERSTATE_COLOR_FACTOR ??? */
-      break;
-   default: 
-      i810Error("unknown blend source func");
-      exit(1);
-      return;
+   case GL_SRC_ALPHA_SATURATE:  a |= SDM_SRC_SRC_ALPHA; break;
+   default: return;
    }
 
    switch (ctx->Color.BlendDstRGB) {
@@ -93,10 +97,7 @@ static void i810DDBlendFunc(GLcontext *ctx, GLenum sfactor, GLenum dfactor)
    case GL_ONE_MINUS_SRC_COLOR: a |= SDM_DST_INV_SRC_COLOR; break;
    case GL_DST_ALPHA:           a |= SDM_DST_ONE; break;
    case GL_ONE_MINUS_DST_ALPHA: a |= SDM_DST_ZERO; break;
-   default: 
-      i810Error( "unknown blend dst func");
-      exit(1);
-      return;      
+   default: return;      
    }  
 
    imesa->dirty |= I810_UPLOAD_CTX;
@@ -140,8 +141,7 @@ static void i810DDDepthFunc(GLcontext *ctx, GLenum func)
    }
    
    imesa->Setup[I810_CTXREG_LCS] &= ~LCS_Z_MASK;
-   imesa->Setup[I810_CTXREG_LCS] |= LCS_UPDATE_ZMODE | zmode;
-   
+   imesa->Setup[I810_CTXREG_LCS] |= LCS_UPDATE_ZMODE | zmode;   
    imesa->dirty |= I810_UPLOAD_CTX;
 }
 
@@ -195,107 +195,16 @@ static void i810DDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
 	       ctx->Driver.TriangleCaps &= ~DD_TRI_STIPPLE;
 	       return;
 	    }
-
-
    
-   imesa->poly_stipple = ( ((p[0] & 0xf) << 0) |
-			   ((p[1] & 0xf) << 4) |
-			   ((p[2] & 0xf) << 8) |
-			   ((p[3] & 0xf) << 12) );   
-   
-   if (1) {
-      imesa->Setup[I810_CTXREG_ST1] &= ~0xffff;
-      imesa->Setup[I810_CTXREG_ST1] |= ( ((p[0] & 0xf) << 0) |
-					 ((p[1] & 0xf) << 4) |
-					 ((p[2] & 0xf) << 8) |
-					 ((p[3] & 0xf) << 12) );   
-   }
+   imesa->Setup[I810_CTXREG_ST1] &= ~0xffff;
+   imesa->Setup[I810_CTXREG_ST1] |= ( ((p[0] & 0xf) << 0) |
+				      ((p[1] & 0xf) << 4) |
+				      ((p[2] & 0xf) << 8) |
+				      ((p[3] & 0xf) << 12) );   
 
    if (active)
       imesa->Setup[I810_CTXREG_ST1] |= ST1_ENABLE;
 }
-
-
-/* ============================================================
- * Line stipple -- not completed 
- *  - need to cope with stipplecounter
- */
-#if 0
-static void i810DDLineStipple( GLcontext *ctx, GLint factor, GLushort pattern )
-{
-   i810ContextPtr imesa = I810_CONTEXT(ctx);
-   GLushort p, h, test;
-
-   FLUSH_BATCH(imesa);
-   ctx->Driver.TriangleCaps |= DD_LINE_STIPPLE;
-   
-   if (ctx->Line.StippleFlag) {
-      imesa->lines_are_tris |= I810_LINE_STIPPLE;
-
-      if (ctx->PB->primitive == GL_LINE) {
-	 imesa->dirty |= I810_UPLOAD_CTX;
-	 imesa->Setup[I810_CTXREG_ST1] &= ~ST1_ENABLE;
-      }
-   }
- 
-   switch (factor) {
-   case 1:
-      p = pattern & 0xf;
-      p |= p << 4;
-      p |= p << 8;
-      test = p;
-      break;
-   case 2:
-      p = pattern & 1;
-      p |= (pattern & 2) << 2;
-      p |= p << 1;
-      p |= p << 4;
-      p |= p << 8;
-      test = pattern & 3;
-      test |= test << 2;
-      test |= test << 4;
-      test |= test << 8;
-      break;
-   default:
-      p = 0;
-      if (pattern)
-	 p = 0xffff;
-      test = p;
-      break;
-   }
-      
-   if (pattern != test) {
-      ctx->Driver.TriangleCaps &= ~DD_LINE_STIPPLE;
-      imesa->lines_are_tris &= ~I810_LINE_STIPPLE;
-      return;
-   }
-
-   h = (((p & 1) << 0) |
-	((p & 2) << 4) |
-	((p & 3) << 8) |
-	((p & 4) << 12));
-
-   h |= h << 1;
-   h |= h << 2;
-      
-   imesa->vert_line_stipple = p;
-   imesa->horiz_line_stipple = h;
-   
-   if (ctx->Line.Stipple && ctx->PB->primitive == GL_LINE)
-      imesa->Setup[I810_CTXREG_ST1] |= ST1_ENABLE;
-}
-#endif 
-
-
-/* ============================================================
- * Antialiased lines and triangles
- */
-
-/* Nothing to do...
- */
-
-
-
 
 
 
@@ -324,7 +233,7 @@ static void i810DDScissor( GLcontext *ctx, GLint x, GLint y,
 	      imesa->scissor_rect.y2);
 
 
-   imesa->dirty |= I810_EMIT_CLIPRECT;
+   imesa->dirty |= I810_UPLOAD_CLIPRECTS;
 }
 
 
@@ -390,9 +299,7 @@ static void i810DDSetColor(GLcontext *ctx,
 			   GLubyte b, GLubyte a )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
-
-   imesa->MonoColor = i810PackColor( imesa->i810Screen->fbFormat,
-				      r, g, b, a );
+   imesa->MonoColor = i810PackColor( imesa->i810Screen->fbFormat, r, g, b, a );
 }
 
 
@@ -401,9 +308,7 @@ static void i810DDClearColor(GLcontext *ctx,
 			     GLubyte b, GLubyte a )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
-
-   imesa->ClearColor = i810PackColor( imesa->i810Screen->fbFormat,
-				      r, g, b, a );
+   imesa->ClearColor = i810PackColor( imesa->i810Screen->fbFormat, r, g, b, a );
 }
 
 
@@ -460,10 +365,6 @@ static void i810DDReducedPrimitiveChange( GLcontext *ctx, GLenum prim )
 	 imesa->Setup[I810_CTXREG_AA] |= AA_ENABLE;
       break;
    case GL_LINES:
-#if 0      
-      if (ctx->Line.StippleFlag && (ctx->Driver.TriangleCaps & DD_LINE_STIPPLE))
-	 imesa->Setup[I810_CTXREG_ST1] |= ST1_ENABLE;
-#endif
       imesa->Setup[I810_CTXREG_LCS] &= ~LCS_LINEWIDTH_0_5;
       if (ctx->Line.SmoothFlag) {
 	 imesa->Setup[I810_CTXREG_AA] |= AA_ENABLE;  
@@ -533,11 +434,8 @@ static void i810DDLightModelfv(GLcontext *ctx, GLenum pname,
       FLUSH_BATCH(imesa);
 
       imesa->Fallback &= ~I810_FALLBACK_SPECULAR;
-      
       if (ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR)
 	 imesa->Fallback |= I810_FALLBACK_SPECULAR;
-
-      I810_CONTEXT(ctx)->new_state |= I810_NEW_TEXTURE;
    }
 }
 
@@ -595,7 +493,7 @@ static void i810DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
    case GL_SCISSOR_TEST:
       FLUSH_BATCH(imesa);
       imesa->scissor = state;
-      imesa->dirty |= I810_EMIT_CLIPRECT;
+      imesa->dirty |= I810_UPLOAD_CLIPRECTS;
       break;
    case GL_POLYGON_STIPPLE:      
       if ((ctx->Driver.TriangleCaps & DD_TRI_STIPPLE) &&
@@ -607,24 +505,6 @@ static void i810DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 	 if (state)
 	    imesa->Setup[I810_CTXREG_ST1] |= ST1_ENABLE;
       }
-      break;
-   case GL_LINE_STIPPLE:
-#if 0
-      if (ctx->Driver.TriangleCaps & DD_LINE_STIPPLE) 
-      {
-	 imesa->lines_are_tris &= ~I810_LINE_STIPPLE;
-	 if (state)
-	    imesa->lines_are_tris |= I810_LINE_STIPPLE;
-
-	 if (ctx->PB->primitive == GL_LINE) {
-	    FLUSH_BATCH(imesa);
-	    imesa->dirty |= I810_UPLOAD_CTX;
-	    imesa->Setup[I810_CTXREG_ST1] &= ~ST1_ENABLE;
-	    if (state) 
-	       imesa->Setup[I810_CTXREG_ST1] |= ST1_ENABLE;
-	 }
-      }
-#endif
       break;
    case GL_LINE_SMOOTH:
       if (ctx->PB->primitive == GL_LINE) {
@@ -703,17 +583,6 @@ static void i810DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 /* =============================================================
  */
 
-/* Delightfully few possibilities:
- */
-void i810DDPrintState( const char *msg, GLuint state )
-{
-   fprintf(stderr, "%s (0x%x): %s\n",
-	   msg,
-	   (unsigned int) state,
-	   (state & I810_NEW_TEXTURE) ? "texture, " : "");
-}
-
-
 
 void i810DDUpdateHwState( GLcontext *ctx )
 {
@@ -726,43 +595,6 @@ void i810DDUpdateHwState( GLcontext *ctx )
 
    imesa->new_state = 0;
 }
-
-
-
-/*
- * i810DmaExecute
- * Add a block of data to the dma buffer
- *
- * -- In ring buffer mode, must be called with lock held, and translates to 
- *    OUT_RING rather than outbatch
- *
- * -- In dma mode, probably won't be used because state updates will have
- *    to be done via the kernel for security...
- */
-static void i810DmaExecute( i810ContextPtr imesa,
-			    GLuint *code, int dwords, const char *where ) 
-{	
-   if (I810_DEBUG & DEBUG_VERBOSE_RING)
-      fprintf(stderr, "i810DmaExecute (%s)\n", where);
-
-   if (dwords & 1) {
-      i810Error( "Misaligned buffer in i810DmaExecute\n" );
-      exit(1);
-   }
-
-   {
-      int i;
-      BEGIN_BATCH( imesa, dwords);
-
-      for ( i = 0 ; i < dwords ; i++ ) {
-	 OUT_BATCH( code[i] );
-      }
-
-      ADVANCE_BATCH();
-   }
-}
-
-
 
 
 void i810EmitDrawingRectangle( i810ContextPtr imesa )
@@ -799,59 +631,61 @@ void i810EmitDrawingRectangle( i810ContextPtr imesa )
 
 static void i810DDPrintDirty( const char *msg, GLuint state )
 {
-   fprintf(stderr, "%s (0x%x): %s%s%s%s%s%s%s\n",	   
+   fprintf(stderr, "%s (0x%x): %s%s%s%s%s\n",	   
 	   msg,
 	   (unsigned int) state,
-	   (state & I810_REFRESH_RING)      ? "read-lp-ring, " : "",
-	   (state & I810_WAIT_AGE)          ? "wait-age, " : "",
 	   (state & I810_UPLOAD_TEX0IMAGE)  ? "upload-tex0, " : "",
 	   (state & I810_UPLOAD_TEX1IMAGE)  ? "upload-tex1, " : "",
 	   (state & I810_UPLOAD_CTX)        ? "upload-ctx, " : "",
 	   (state & I810_UPLOAD_BUFFERS)    ? "upload-bufs, " : "",
-	   (state & I810_EMIT_CLIPRECT)     ? "emit-single-cliprect, " : ""
+	   (state & I810_UPLOAD_CLIPRECTS)  ? "upload-cliprects, " : ""
 	   );
 }
 
 
-/* Spew the state onto the ring/batch buffer and/or texture memory.
+/* Push the state into the sarea and/or texture memory.
  */
 void i810EmitHwStateLocked( i810ContextPtr imesa )
 {
    if (I810_DEBUG & DEBUG_VERBOSE_API)
       i810DDPrintDirty( "\n\n\ni810EmitHwStateLocked", imesa->dirty );
 
-   if (imesa->dirty & ~(I810_WAIT_AGE|I810_EMIT_CLIPRECT))
+   if (imesa->dirty & ~I810_UPLOAD_CLIPRECTS)
    {
-      i810GetGeneralDmaBufferLocked( imesa );
-
       if ((imesa->dirty & I810_UPLOAD_TEX0IMAGE) && imesa->CurrentTexObj[0])
 	 i810UploadTexImages(imesa, imesa->CurrentTexObj[0]);
    
       if ((imesa->dirty & I810_UPLOAD_TEX1IMAGE) && imesa->CurrentTexObj[1])
 	 i810UploadTexImages(imesa, imesa->CurrentTexObj[1]);
   
-      if ((imesa->dirty & I810_UPLOAD_CTX)) {
-	 i810DmaExecute( imesa, imesa->Setup, I810_CTX_SETUP_SIZE, "context" );
+      if (imesa->dirty & I810_UPLOAD_CTX)
+	 memcpy( imesa->sarea->ContextState, 
+		 imesa->Setup, 
+		 sizeof(imesa->Setup) );
 
-	 if (imesa->CurrentTexObj[0])
-	    i810DmaExecute( imesa, imesa->CurrentTexObj[0]->Setup,
-			    I810_TEX_SETUP_SIZE, "tex-0");
-	 
-	 if (imesa->CurrentTexObj[1]) 
-	    i810DmaExecute( imesa, imesa->CurrentTexObj[1]->Setup,
-			    I810_TEX_SETUP_SIZE, "tex-1");
+      if ((imesa->dirty & I810_UPLOAD_TEX0) && imesa->CurrentTexObj[0]) {
+	 imesa->sarea->dirty |= I810_UPLOAD_TEX0;
+	 memcpy(imesa->sarea->TexState[0],
+		imesa->CurrentTexObj[0]->Setup,
+		sizeof(imesa->sarea->TexState[0]));
+      }
+
+      if ((imesa->dirty & I810_UPLOAD_TEX1) && imesa->CurrentTexObj[1]) {
+	 imesa->sarea->dirty |= I810_UPLOAD_TEX1;
+	 memcpy(imesa->sarea->TexState[1],
+		imesa->CurrentTexObj[1]->Setup,
+		sizeof(imesa->sarea->TexState[1]));
       }
       
       if (imesa->dirty & I810_UPLOAD_BUFFERS) 
-	 i810DmaExecute( imesa, imesa->BufferSetup, 
-			 I810_DEST_SETUP_SIZE, "buffers" );
-      
-      i810FlushGeneralLocked( imesa );
-   }
+	 memcpy( imesa->sarea->BufferState, 
+		 imesa->BufferSetup, 
+		 sizeof(imesa->BufferSetup) );
 
-   /* Clear everything but the cliprect dirty flag:
-    */
-   imesa->dirty &= (I810_EMIT_CLIPRECT|I810_WAIT_AGE);
+      imesa->sarea->dirty |= (imesa->dirty & 
+			      ~(I810_UPLOAD_TEX1|I810_UPLOAD_TEX0));
+      imesa->dirty &= I810_UPLOAD_CLIPRECTS;
+   }
 }
 
 
@@ -1057,8 +891,6 @@ void i810DDInitState( i810ContextPtr imesa )
    imesa->Setup[I810_CTXREG_ST0] = GFX_OP_STIPPLE;
    imesa->Setup[I810_CTXREG_ST1] = 0;
 
-
-
    imesa->Setup[I810_CTXREG_AA] = ( GFX_OP_ANTIALIAS |
 				    AA_UPDATE_EDGEFLAG |
 				    AA_ENABLE_EDGEFLAG | /* ? */
@@ -1071,11 +903,6 @@ void i810DDInitState( i810ContextPtr imesa )
 				    AA_UPDATE_AA_ENABLE |
 				    0 );
 
-
-
-   /* This stuff is all invarient as long as we are using
-    * shared back and depth buffers.  
-    */
    memset(imesa->BufferSetup, 0, sizeof(imesa->BufferSetup));
    imesa->BufferSetup[I810_DESTREG_DI0] = CMD_OP_DESTBUFFER_INFO;
 
@@ -1099,9 +926,6 @@ void i810DDInitState( i810ContextPtr imesa )
    imesa->BufferSetup[I810_DESTREG_DV1] = (DV_HORG_BIAS_OGL |
 					   DV_VORG_BIAS_OGL |
 					   i810Screen->fbFormat);
-   imesa->BufferSetup[I810_DESTREG_ZB0] = CMD_OP_Z_BUFFER_INFO;
-   imesa->BufferSetup[I810_DESTREG_ZB1] = (i810Screen->depthOffset | 
-					   i810Screen->backPitchBits);
 
    imesa->BufferSetup[I810_DESTREG_DR0] = GFX_OP_DRAWRECT_INFO;
    imesa->BufferSetup[I810_DESTREG_DR1] = DR1_RECT_CLIP_ENABLE;

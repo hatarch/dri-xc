@@ -14,7 +14,7 @@
 #define I810_DMA_BUF_SZ        (1<<I810_DMA_BUF_ORDER)
 #define I810_DMA_BUF_NR        256
 
-#define I810_NR_SAREA_CLIPRECTS 2
+#define I810_NR_SAREA_CLIPRECTS 8
 
 /* Each region is a minimum of 64k, and there are at most 64 of them.
  */
@@ -22,8 +22,25 @@
 #define I810_LOG_MIN_TEX_REGION_SIZE 16
 #endif
 
+typedef struct _drmI810Init {
+   unsigned int start; 
+   unsigned int end; 
+   unsigned int size; 
+   int ring_map_idx; 
+   int buffer_map_idx; 
+   int sarea_off;
+
+   unsigned int front_offset;
+   unsigned int back_offset;
+   unsigned int depth_offset;
+   unsigned int w;
+   unsigned int h;
+   unsigned int pitch;
+   unsigned int pitch_bits;
+} drmI810Init;
+
+
 Bool drmI810CleanupDma(int driSubFD);
-Bool drmI810InitDma(int driSubFD, unsigned long start, unsigned long end, 
-		    unsigned long size, int ring_map_idx, int buffer_map_idx, 
-		    int sarea_off);
+Bool drmI810InitDma(int driSubFD, drmI810Init *info );
+
 #endif
