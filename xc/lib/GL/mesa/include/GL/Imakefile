@@ -7,8 +7,8 @@ XCOMM $XFree86: xc/lib/GL/mesa/include/GL/Imakefile,v 1.5 2000/06/30 18:27:00 da
 
 LinkSourceFile(gl.h, ../../../../../extras/Mesa/include/GL)
 LinkSourceFile(glext.h, ../../../../../extras/Mesa/include/GL)
-LinkSourceFile(glx.h, ../../../../../include/GL)
-LinkSourceFile(glxtokens.h, ../../../../../include/GL)
+LinkSourceFile(glx.h, ../../../../../include/GL/)
+LinkSourceFile(glxtokens.h, ../../../../../include/GL/)
 LinkSourceFile(xmesa.h, ../../../../../extras/Mesa/include/GL)
 LinkSourceFile(xmesa_x.h, ../../../../../extras/Mesa/include/GL)
 LinkSourceFile(xmesa_xf86.h, ../../../../../extras/Mesa/include/GL)

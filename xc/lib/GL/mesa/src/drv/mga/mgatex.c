@@ -34,7 +34,6 @@
 
 #include "mm.h"
 #include "mgalib.h"
-#include "mgadma.h"
 #include "mgatex.h"
 #include "mgalog.h"
 #include "mgaregs.h"
@@ -908,15 +907,27 @@ static void mgaUpdateTextureStage( GLcontext *ctx, int unit )
 				 TD0_alpha_sel_mul);
 		break;
 	case GL_DECAL:
-		*reg = (TD0_color_arg2_fcol | 
-			TD0_color_alpha_currtex |
-			TD0_color_alpha2inv_enable |
-			TD0_color_arg2mul_alpha2 |
-			TD0_color_arg1mul_alpha1 |
-			TD0_color_add_add |
-			TD0_color_sel_add |
-			TD0_alpha_arg2_fcol |
-			TD0_alpha_sel_arg2 );
+		if (unit == 0) 
+			*reg = (TD0_color_arg2_diffuse | 
+				TD0_color_alpha_currtex |
+				TD0_color_alpha2inv_enable |
+				TD0_color_arg2mul_alpha2 |
+				TD0_color_arg1mul_alpha1 |
+				TD0_color_add_add |
+				TD0_color_sel_add |
+				TD0_alpha_arg2_diffuse |
+				TD0_alpha_sel_arg2 );
+		else
+			*reg = (TD0_color_arg2_prevstage | 
+				TD0_color_alpha_currtex |
+				TD0_color_alpha2inv_enable |
+				TD0_color_arg2mul_alpha2 |
+				TD0_color_arg1mul_alpha1 |
+				TD0_color_add_add |
+				TD0_color_sel_add |
+				TD0_alpha_arg2_prevstage |
+				TD0_alpha_sel_arg2 );
+
 		break;
 
 	case GL_ADD:
@@ -1096,8 +1107,8 @@ Driver functions called directly from mesa
 /*
  * mgaTexEnv
  */      
-void mgaTexEnv( GLcontext *ctx, GLenum target, GLenum pname,
-                const GLfloat *param ) 
+void mgaTexEnv( GLcontext *ctx, GLenum target, 
+		GLenum pname, const GLfloat *param ) 
 {
 	mgaContextPtr mmesa = MGA_CONTEXT(ctx);
 	mgaMsg( 10, "mgaTexEnv( %i )\n", pname );
@@ -1106,7 +1117,8 @@ void mgaTexEnv( GLcontext *ctx, GLenum target, GLenum pname,
 	if (pname == GL_TEXTURE_ENV_MODE) {
 		/* force the texture state to be updated */
 		FLUSH_BATCH( MGA_CONTEXT(ctx) );
-		MGA_CONTEXT(ctx)->new_state |= MGA_NEW_TEXTURE;
+		MGA_CONTEXT(ctx)->new_state |= (MGA_NEW_TEXTURE | 
+						MGA_NEW_ALPHA);
 	}
 	else if (pname == GL_TEXTURE_ENV_COLOR)
 	{

@@ -1756,7 +1756,7 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
    }
 
 #ifdef XF86DRI
-   if (pI810->LpRing.mem.Start == 0) {
+   if (pI810->LpRing.mem.Start == 0 && pI810->directRenderingEnabled) {
       pI810->directRenderingEnabled = 0;
       I810DRICloseScreen(pScreen);
    }
@@ -1852,6 +1852,9 @@ I810EnterVT(int scrnIndex, int flags) {
    if (I810_DEBUG & DEBUG_VERBOSE_DRI)
       ErrorF("\n\nENTER VT\n");
 
+   if (! I810BindGARTMemory(pScrn))
+       return FALSE;
+
 #ifdef XF86DRI
    if (pI810->directRenderingEnabled) {
       if (I810_DEBUG & DEBUG_VERBOSE_DRI)
@@ -1889,6 +1892,10 @@ I810LeaveVT(int scrnIndex, int flags) {
       I810Sync( pScrn );
    }
    I810Restore(pScrn);
+
+   if (! I810UnbindGARTMemory(pScrn))
+       return;
+
    vgaHWLock(hwp);
 }
 
@@ -1908,6 +1915,7 @@ I810CloseScreen(int scrnIndex, ScreenPtr pScreen)
     }
 #endif
 
+   if(pScrn->vtSema == TRUE) I810UnbindGARTMemory(pScrn);
    I810Restore(pScrn);
    vgaHWLock(hwp);
    I810UnmapMem(pScrn);

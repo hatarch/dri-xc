@@ -2,6 +2,7 @@
 
 #include <stdio.h>
 
+
 #include "types.h"
 #include "pb.h"
 #include "dd.h"
@@ -10,13 +11,26 @@
 #include "mgalib.h"
 #include "mgadd.h"
 #include "mgastate.h"
-#include "mgadepth.h"
 #include "mgatex.h"
 #include "mgalog.h"
 #include "mgavb.h"
 #include "mgatris.h"
 #include "mgaregs.h"
 #include "mgabuffers.h"
+
+#if defined(ACCEL_ROP)
+static GLuint mgarop_NoBLK[16] = {
+   DC_atype_rpl  | 0x00000000, DC_atype_rstr | 0x00080000, 
+   DC_atype_rstr | 0x00040000, DC_atype_rpl  | 0x000c0000,
+   DC_atype_rstr | 0x00020000, DC_atype_rstr | 0x000a0000, 
+   DC_atype_rstr | 0x00060000, DC_atype_rstr | 0x000e0000,
+   DC_atype_rstr | 0x00010000, DC_atype_rstr | 0x00090000, 
+   DC_atype_rstr | 0x00050000, DC_atype_rstr | 0x000d0000,
+   DC_atype_rpl  | 0x00030000, DC_atype_rstr | 0x000b0000, 
+   DC_atype_rstr | 0x00070000, DC_atype_rpl  | 0x000f0000
+};
+#endif
+
 
 static void mgaUpdateZMode(const GLcontext *ctx)
 {
@@ -52,7 +66,15 @@ static void mgaUpdateZMode(const GLcontext *ctx)
       zmode |= DC_zmode_nozcmp | DC_atype_i;
    }
 
-   mmesa->Setup[MGA_CTXREG_DWGCTL] &= DC_zmode_MASK & DC_atype_MASK;
+#if defined(ACCEL_ROP)
+   mmesa->Setup[MGA_CTXREG_DWGCTL] &= DC_bop_MASK;
+   if (ctx->Color.ColorLogicOpEnabled) 
+      zmode |= mgarop_NoBLK[(ctx->Color.LogicOp)&0xf];
+   else 
+      zmode |= mgarop_NoBLK[GL_COPY & 0xf];
+#endif
+
+   mmesa->Setup[MGA_CTXREG_DWGCTL] &= DC_zmode_MASK & DC_atype_MASK; 
    mmesa->Setup[MGA_CTXREG_DWGCTL] |= zmode;
    mmesa->dirty |= MGA_UPLOAD_CTX;
 }
@@ -119,7 +141,25 @@ static void mgaDDDepthMask(GLcontext *ctx, GLboolean flag)
    MGA_CONTEXT(ctx)->new_state |= MGA_NEW_DEPTH;
 }
 
-
+#if defined(ACCEL_ROP)
+static void mgaDDLogicOp( GLcontext *ctx, GLenum opcode )
+{
+   FLUSH_BATCH( MGA_CONTEXT(ctx) );
+   MGA_CONTEXT(ctx)->new_state |= MGA_NEW_DEPTH;
+}
+#else
+static void mgaDDLogicOp( GLcontext *ctx, GLenum opcode )
+{
+   if (ctx->Color.ColorLogicOpEnabled) {
+      FLUSH_BATCH( MGA_CONTEXT(ctx) );
+   
+      if (opcode == GL_COPY)
+	 MGA_CONTEXT(ctx)->Fallback &= ~MGA_FALLBACK_LOGICOP;
+      else
+	 MGA_CONTEXT(ctx)->Fallback |= MGA_FALLBACK_LOGICOP;
+   }
+}
+#endif
 
 
 static void mgaUpdateFogAttrib( GLcontext *ctx )
@@ -577,10 +617,7 @@ void mgaEmitHwStateLocked( mgaContextPtr mmesa )
 		mmesa->CurrentTexObj[1]->Setup,
 		sizeof(mmesa->sarea->TexState[1]));
 
-   mmesa->sarea->WarpPipe = ((mmesa->setupindex & MGA_WARP_T2GZSAF) | 
-			     MGA_ALPHA_BIT | MGA_SPEC_BIT | MGA_FOG_BIT);
-
-
+   mmesa->sarea->WarpPipe = mmesa->warp_pipe;
    mmesa->sarea->dirty |= mmesa->dirty;
 
 #if 0
@@ -631,7 +668,7 @@ static void mgaDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
    case GL_TEXTURE_2D:
    case GL_TEXTURE_3D:
       FLUSH_BATCH( mmesa );
-      mmesa->new_state |= MGA_NEW_TEXTURE;
+      mmesa->new_state |= (MGA_NEW_TEXTURE|MGA_NEW_ALPHA);
       break;
    case GL_POLYGON_STIPPLE:
       if ((ctx->Driver.TriangleCaps & DD_TRI_STIPPLE) &&
@@ -644,8 +681,19 @@ static void mgaDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 	    mmesa->Setup[MGA_CTXREG_DWGCTL] |= mmesa->poly_stipple;
       }
       break;
-   default:
+   case GL_COLOR_LOGIC_OP:
+   case GL_INDEX_LOGIC_OP:
+      FLUSH_BATCH( mmesa );
+#if !defined(ACCEL_ROP)
+      mmesa->Fallback &= ~MGA_FALLBACK_LOGICOP;
+      if (state && ctx->Color.LogicOp != GL_COPY)
+	 mmesa->Fallback |= MGA_FALLBACK_LOGICOP;
+#else
+      mmesa->new_state |= MGA_NEW_DEPTH;
+#endif
       break;
+   default:
+      break; 
    }    
 }
 
@@ -662,10 +710,11 @@ static void mgaWarpUpdateState( GLcontext *ctx )
    int index = mmesa->setupindex;
  
    index &= ~(MGA_WIN_BIT|MGA_TEX0_BIT|MGA_RGBA_BIT);
-   index |= MGA_ALPHA_BIT;
+   index |= MGA_ALPHA_BIT | MGA_SPEC_BIT | MGA_FOG_BIT;
 
    if (index != mmesa->warp_pipe)
    {
+      FLUSH_BATCH(mmesa);      
       mmesa->warp_pipe = index;
       mmesa->new_state |= MGA_NEW_WARP;
       mmesa->dirty |= MGA_UPLOAD_PIPE;
@@ -741,6 +790,7 @@ void mgaDDReducedPrimitiveChange( GLcontext *ctx, GLenum prim )
 
    if (ctx->Polygon.StippleFlag && (ctx->Driver.TriangleCaps & DD_TRI_STIPPLE))
    {
+      mmesa->dirty |= MGA_UPLOAD_CTX;
       mmesa->Setup[MGA_CTXREG_DWGCTL] &= ~(0xf<<20);
       if (ctx->PB->primitive == GL_POLYGON)
 	 mmesa->Setup[MGA_CTXREG_DWGCTL] |= mmesa->poly_stipple;
@@ -864,6 +914,7 @@ void mgaDDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.Color = mgaDDSetColor;
    ctx->Driver.ClearColor = mgaDDClearColor;
    ctx->Driver.Dither = mgaDDDither;
+   ctx->Driver.LogicOpcode = mgaDDLogicOp;
 
    ctx->Driver.PolygonStipple = mgaDDPolygonStipple;
 
