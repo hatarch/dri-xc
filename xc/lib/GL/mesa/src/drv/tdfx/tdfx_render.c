@@ -92,7 +92,8 @@ static GLbitfield tdfxDDClear( GLcontext *ctx,
    }
 
    /* Need this check to respond to glScissor and clipping updates */
-   if (fxMesa->new_state & TDFX_NEW_CLIP) {
+   if ((fxMesa->new_state & (TDFX_NEW_CLIP | TDFX_NEW_DEPTH)) ||
+       (fxMesa->dirty & TDFX_UPLOAD_COLOR_MASK)) {
       tdfxDDUpdateHwState(ctx);
    }
 
@@ -122,7 +123,7 @@ static GLbitfield tdfxDDClear( GLcontext *ctx,
        */
       LOCK_HARDWARE(fxMesa);
       if (mask & DD_STENCIL_BIT) {
-	 FX_grStencilMask_NoLock(ctx->Stencil.WriteMask);
+	 FX_grStencilMask_NoLock(/*ctx->Stencil.WriteMask*/ 0xff);
 	 /* set stencil ref value = desired clear value */
 	 FX_grStencilFunc_NoLock(GR_CMP_ALWAYS, ctx->Stencil.Clear, 0xff);
 	 FX_grStencilOp_NoLock(GR_STENCILOP_REPLACE,
@@ -310,7 +311,7 @@ static GLbitfield tdfxDDClear( GLcontext *ctx,
 	 break;
       default:
          /* clear no color buffers or depth buffer but might clear stencil */
-	 if (stencil_size > 0) {
+	 if (stencil_size > 0 && (mask & DD_STENCIL_BIT)) {
             FX_grDepthMask_NoLock(FXFALSE);
             FX_grColorMaskv_NoLock(ctx, false4);
             FX_grBufferClearExt_NoLock(fxMesa->Color.ClearColor,
@@ -326,23 +327,11 @@ static GLbitfield tdfxDDClear( GLcontext *ctx,
    }
    END_CLIP_LOOP(fxMesa);
 
-   if (fxMesa->haveHwStencil) {
-      LOCK_HARDWARE(fxMesa);
-      if (ctx->Stencil.Enabled) {
-	 /* restore stencil state to as it was before the clear */
-         grEnable(GR_STENCIL_MODE_EXT);
-         FX_grStencilOp_NoLock(fxMesa->Stencil.FailFunc,
-                               fxMesa->Stencil.ZFailFunc,
-                               fxMesa->Stencil.ZPassFunc);
-         FX_grStencilFunc_NoLock(fxMesa->Stencil.Function,
-                                 fxMesa->Stencil.RefValue,
-                                 fxMesa->Stencil.ValueMask);
-         FX_grStencilMask_NoLock(fxMesa->Stencil.WriteMask);
-      }
-      else {
-	 grDisable(GR_STENCIL_MODE_EXT);
-      }
-      UNLOCK_HARDWARE(fxMesa);
+   if (fxMesa->haveHwStencil && (mask & DD_STENCIL_BIT)) {
+      /* We changed the stencil state above.  Signal that we need to
+       * upload it again.
+       */
+      fxMesa->dirty |= TDFX_UPLOAD_STENCIL;
    }
 
 #endif
