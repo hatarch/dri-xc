@@ -1,6 +1,4 @@
-XCOMM platform:  $XFree86: xc/config/cf/OpenBSD.cf,v 3.30 2000/03/07 01:30:40 dawes Exp $
-XCOMM
-XCOMM $OpenBSD: OpenBSD.cf,v 1.33 1998/09/27 04:52:48 rahnds Exp $
+XCOMM platform:  $XFree86: xc/config/cf/OpenBSD.cf,v 3.37 2000/06/24 17:43:44 dawes Exp $
 XCOMM
 
 #ifndef OSName
@@ -37,28 +35,46 @@ XCOMM operating system:  OSName (OSMajorVersion./**/OSMinorVersion./**/OSTeenyVe
 #define HasWChar32		YES
 #define HasMkstemp		YES
 #define HasZlib			YES
+#ifndef HasKrbIV
+#define HasKrbIV		YES
+#endif
 #define HasDlopen		YES
 #define DlLibrary		/**/
 #define HasUsableFileMmap	YES
 
 #define HasNCurses		YES
 #define NCursesLibName		-lcurses
+#if defined(TermcapLibrary)
+#undef TermcapLibrary
+#endif
+#define TermcapLibrary		-lcurses
 
 #define HasVarRun		YES
 #define HasVarDb		YES
+
+#ifndef HasLibPthread
+#define HasLibPthread		NO
+#endif
 
 /*
  * Multi-thread safe libs 
  */	
 #if OSMajorVersion == 2 && OSMinorVersion >= 6 || OSMajorVersion >= 3
-#define HasPosixThreads		YES
-#define ThreadedX		YES
-#define BuildThreadStubLibrary  YES 
-#define NeedUIThrStubs          YES 
-#define HasThreadSafeAPI	YES
-#define SystemMTDefines		-D_REENTRANT
-#define ThreadsCompileFlags	-pthread
-#define ThreadsLibraries 	-lc_r
+# define HasPosixThreads	YES
+# define ThreadedX		YES
+# define SystemMTDefines	-D_REENTRANT
+# if HasLibPthread
+#  define ThreadsLibraries	-lpthread
+# else
+#  define BuildThreadStubLibrary  YES 
+#  define NeedUIThrStubs          YES 
+#  define ThreadsCompileFlags	-pthread
+#  define ThreadsLibraries 	-lc_r
+# endif
+#endif
+
+#if OSMajorVersion == 2 && OSMinorVersion > 6 || OSMajorVersion >= 3
+# define HasThreadSafeAPI	YES
 #endif
 
 /*
@@ -129,19 +145,19 @@ XCOMM operating system:  OSName (OSMajorVersion./**/OSMinorVersion./**/OSTeenyVe
 #  endif
 # endif
 #else
-# if defined(AlphaArchitecture)
-#  define ServerExtraDefines GccGasOption -D_XSERVER64
+# if defined(SparcArchitecture)
+#  define ServerExtraDefines  XFree86ServerDefines
 # else
-#  define ServerExtraDefines GccGasOption
+#  if defined(AlphaArchitecture)
+#   define ServerExtraDefines GccGasOption -D_XSERVER64
+#  else
+#   define ServerExtraDefines GccGasOption
+#  endif
 # endif
 #endif
 
 #define StandardDefines	-DCSRG_BASED
 #define XawI18nDefines	-DUSE_XWCHAR_STRING -DUSE_XMBTOWC
-
-#ifndef DoLoadableServer
-#define DoLoadableServer	YES
-#endif
 
 #ifndef ExtraLibraries
 #define ExtraLibraries		/**/
@@ -198,15 +214,14 @@ XCOMM operating system:  OSName (OSMajorVersion./**/OSMinorVersion./**/OSTeenyVe
 #define FileManSuffix	5
 #define ManSourcePath	$(MANPATH)/cat
 
-#define InstallManPageLong(file,destdir,dest)                           @@\
+#define InstallManPageLongBase(file,destdir,dest)			@@\
 all:: file.0								@@\
 									@@\
 file.0:: file.man							@@\
 	@if [ -f file.man ]; \						@@\
 	then \								@@\
-	cat file.man | $(NEQN) | $(TBL) | $(NROFF) $(MANMACROS) | $(COL) >/tmp/$$$$.man; \	@@\
-	cp /tmp/$$$$.man file.0; \					@@\
-	$(RM) /tmp/$$$$.man; \						@@\
+	cat file.man | $(NEQN) | $(TBL) | $(NROFF) $(MANMACROS) \	@@\
+		| $(COL) > file.0; \					@@\
 	fi 								@@\
 									@@\
 install.man::                                                           @@\
@@ -219,8 +234,15 @@ install.man::                                                           @@\
 clean::									@@\
 	RemoveFile(file.0)
 
+#define InstallManPageLong(file,destdir,dest)				@@\
+BuildInstallHtmlManPage(file,dest,$(MANSUFFIX))				@@\
+									@@\
+InstallManPageLongBase(file,destdir,dest)
+
 #define InstallGenManPageLong(file,destdir,dest,suffix)			@@\
-	InstallManPageLong(file,destdir,dest)
+BuildInstallHtmlManPage(file,dest,suffix)				@@\
+									@@\
+InstallManPageLongBase(file,destdir,dest)
 
 #define InstallMultipleMan(list,dest)                                   @@\
 install.man:: 								@@\
@@ -249,7 +271,7 @@ install.man:: 								@@\
 	  $(RM) $$i.0 ); \						@@\
 	done
 
-#define InstallManPageAliases(file,destdir,aliases)                     @@\
+#define InstallManPageAliasesBase(file,destdir,aliases)			@@\
 install.man:: 								@@\
 	@case '${MFLAGS}' in *[i]*) set +e;; esac; \                    @@\
 	for i in aliases; do \                                          @@\
@@ -259,8 +281,15 @@ install.man:: 								@@\
 		); \							@@\
 	done
 
+#define InstallManPageAliases(file,destdir,aliases)			@@\
+InstallHtmlManPageAliases(file,aliases,$(MANSUFFIX))			@@\
+									@@\
+InstallManPageAliasesBase(file,destdir,aliases)
+
 #define InstallGenManPageAliases(file,destdir,suffix,aliases)		@@\
-	InstallManPageAliases(file,destdir,aliases)
+InstallHtmlManPageAliases(file,aliases,suffix)				@@\
+									@@\
+InstallManPageAliasesBase(file,destdir,aliases)
 
 
 /*
@@ -333,27 +362,31 @@ install:: fonts.alias							@@\
  */
 #ifdef i386Architecture
 
+# ifndef DoLoadableServer
+# define DoLoadableServer	YES
+# endif
+
 /* 2.7 and later will have support for setting MTRRs */
-#ifndef HasMTRRSupport
-#if OSMajorVersion > 2 || (OSMajorVersion == 2 && OSMinorVersion > 6)
-#define HasMTRRSupport		YES
-#else
-#define HasMTRRSupport		NO
-#endif
-#endif
+# ifndef HasMTRRSupport
+#  if OSMajorVersion > 2 || (OSMajorVersion == 2 && OSMinorVersion > 6)
+#   define HasMTRRSupport		YES
+#  else
+#   define HasMTRRSupport		NO
+#  endif
+# endif
 
 /* Support for USB Mices */
-#if OSMajorVersion > 2 || (OSMajorVersion == 2 && OSMinorVersion >= 6)
-#define UsbMouseSupport		YES
-#endif
+# if OSMajorVersion > 2 || (OSMajorVersion == 2 && OSMinorVersion >= 6)
+#  define UsbMouseSupport		YES
+# endif
 
 /*
  * A hack to work around an optimisation problem with the compiler on
  * OpenBSD 2.6-current in late 1999/early 2000.
  */
-#if OSMajorVersion == 2 && OSMinorVersion == 6 
-#define FreeBSDGccOptBug
-#endif
+# if OSMajorVersion == 2 && OSMinorVersion >= 6 
+#  define FreeBSDGccOptBug
+# endif
 
 # include <xfree86.cf>
 
@@ -468,11 +501,11 @@ install:: fonts.alias							@@\
 # ifndef BuildXKBlib
 #  define BuildXKBlib     	NO
 # endif
+#endif
 
 # ifndef BuildPexExt
 #  define BuildPexExt 		(XsunServer || Xsun24Server)
 # endif
-#endif
 
 #endif /* Sun3Architecture */
 
@@ -519,18 +552,28 @@ install:: fonts.alias							@@\
 
 #endif /* PmaxArchitecture */
 
-#ifdef ppcArchitecture
+/*
+ * Definitions for the PowerPC architecture 
+ */
+#ifdef PpcArchitecture
+
+/* #define GccWarningOptions -Wall -Wpointer-artith */
+
+# include <xf86.rules>
+# ifndef BuildServer
+#  define BuildServer		NO
+# endif
+
 # define HasSharedLibraries	NO
 # define UseElfFormat		YES
 # define BuildDynamicLoading	NO
-#endif
+
+#endif /* PpcArchitecture */
 
 /*
  * Definitions for the sparc architecture
  */
 #ifdef SparcArchitecture
-
-# include <xf86.rules>
 
 # ifndef Xsun24Server
 # define Xsun24Server		YES
@@ -547,6 +590,12 @@ install:: fonts.alias							@@\
 # ifndef BuildPexExt
 #  define BuildPexExt 	(XsunServer || Xsun24Server)
 # endif
+
+# define BuildXF86VidModeExt	NO
+# define BuildXF86DGA		NO
+# define BuildXInputExt		NO
+# include <xfree86.cf>
+
 #endif /* SparcArchitecture */
 
 
@@ -554,7 +603,12 @@ install:: fonts.alias							@@\
 
 /*
  * Generic settings for all architectures
+ * which can be overridden by architecture specific sections above
  */
+
+#ifndef DoLoadableServer
+#define DoLoadableServer		NO
+#endif
 
 #ifndef XVirtualFramebufferServer
 # undef BuildServer
@@ -578,6 +632,10 @@ install:: fonts.alias							@@\
 
 #ifndef CompressAllFonts
 # define CompressAllFonts		YES
+#endif
+
+#ifndef SharedLibXdmGreet
+# define SharedLibXdmGreet		NO
 #endif
 
 /*
