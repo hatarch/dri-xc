@@ -43,7 +43,7 @@ SetupTexEnvNapalm(GLcontext *ctx, FxU32 unit, GLboolean useIteratedRGBA,
             /* Rv = Rt */
             env->Color.SourceA = GR_CMBX_LOCAL_TEXTURE_RGB;
         }
-        env->Color.ModeA =  GR_FUNC_MODE_X;
+        env->Color.ModeA = GR_FUNC_MODE_X;
         env->Color.SourceB = GR_CMBX_ZERO;
         env->Color.ModeB = GR_FUNC_MODE_ZERO;
         env->Color.SourceC = GR_CMBX_ZERO;
@@ -53,19 +53,19 @@ SetupTexEnvNapalm(GLcontext *ctx, FxU32 unit, GLboolean useIteratedRGBA,
         /* -- Setup Alpha combiner */
         if (baseFormat == GL_LUMINANCE || baseFormat == GL_RGB) {
             /* Av = Af */
-           env->Alpha.SourceC = GR_CMBX_ZERO;
+           env->Alpha.SourceD = incomingAlpha;
         }
         else {
             /* Av = At */
-           env->Alpha.SourceC = GR_CMBX_LOCAL_TEXTURE_ALPHA;
+           env->Alpha.SourceD = GR_CMBX_LOCAL_TEXTURE_ALPHA;
         }
         env->Alpha.SourceA = GR_CMBX_ITALPHA;
         env->Alpha.ModeA = GR_FUNC_MODE_ZERO;
         env->Alpha.SourceB = GR_CMBX_ITALPHA;
         env->Alpha.ModeB = GR_FUNC_MODE_ZERO;
+        env->Alpha.SourceC = GR_CMBX_ZERO;
         env->Alpha.InvertC = FXFALSE;
-        env->Alpha.SourceD = incomingAlpha;
-        env->Alpha.InvertC = FXFALSE;
+        env->Alpha.InvertD = FXFALSE;
         break;
 
     case GL_MODULATE:
@@ -260,6 +260,8 @@ SetupTexEnvNapalm(GLcontext *ctx, FxU32 unit, GLboolean useIteratedRGBA,
     default:
         gl_problem(ctx, "Bad baseFormat in SetupTexEnvNapalm");
     }
+
+    fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_ENV;
 
     fxMesa->ColorCombineExt.SourceA = GR_CMBX_TEXTURE_RGB;
     fxMesa->ColorCombineExt.ModeA = GR_FUNC_MODE_X, 
