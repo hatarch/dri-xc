@@ -1,8 +1,7 @@
 /* $XFree86$ */
 /**************************************************************************
 
-Copyright 2002 ATI Technologies Inc., Ontario, Canada, and
-                     Tungsten Graphics Inc, Cedar Park, TX.
+Copyright 2002 Tungsten Graphics Inc, Cedar Park, TX.
 
 All Rights Reserved.
 
@@ -20,7 +19,7 @@ Software.
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
-ATI, TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
+TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
@@ -29,24 +28,23 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * Authors:
- *   Keith Whitwell <keithw@tungstengraphics.com>
- *
+ *   Keith Whitwell <keith@tungstengraphics.com>
  */
 
-#include "radeon_context.h"
-#include "radeon_ioctl.h"
-#include "radeon_sanity.h"
+#include "r200_context.h"
+#include "r200_ioctl.h"
+#include "r200_sanity.h"
 
 /* Set this '1' to get more verbiage.
  */
 #define MORE_VERBOSE 0
 
 #if MORE_VERBOSE
-#define VERBOSE (RADEON_DEBUG & DEBUG_VERBOSE)
+#define VERBOSE (R200_DEBUG & DEBUG_VERBOSE)
 #define NORMAL  (1)
 #else
 #define VERBOSE 0
-#define NORMAL  (RADEON_DEBUG & DEBUG_VERBOSE)
+#define NORMAL  (R200_DEBUG & DEBUG_VERBOSE)
 #endif
 
 
@@ -58,28 +56,28 @@ static struct {
    int start; 
    int len; 
    const char *name;
-} packet[RADEON_MAX_STATE_PACKETS] = {
-   { RADEON_PP_MISC,7,"RADEON_PP_MISC" },
-   { RADEON_PP_CNTL,3,"RADEON_PP_CNTL" },
-   { RADEON_RB3D_COLORPITCH,1,"RADEON_RB3D_COLORPITCH" },
-   { RADEON_RE_LINE_PATTERN,2,"RADEON_RE_LINE_PATTERN" },
-   { RADEON_SE_LINE_WIDTH,1,"RADEON_SE_LINE_WIDTH" },
-   { RADEON_PP_LUM_MATRIX,1,"RADEON_PP_LUM_MATRIX" },
-   { RADEON_PP_ROT_MATRIX_0,2,"RADEON_PP_ROT_MATRIX_0" },
-   { RADEON_RB3D_STENCILREFMASK,3,"RADEON_RB3D_STENCILREFMASK" },
-   { RADEON_SE_VPORT_XSCALE,6,"RADEON_SE_VPORT_XSCALE" },
-   { RADEON_SE_CNTL,2,"RADEON_SE_CNTL" },
-   { RADEON_SE_CNTL_STATUS,1,"RADEON_SE_CNTL_STATUS" },
-   { RADEON_RE_MISC,1,"RADEON_RE_MISC" },
-   { RADEON_PP_TXFILTER_0,6,"RADEON_PP_TXFILTER_0" },
-   { RADEON_PP_BORDER_COLOR_0,1,"RADEON_PP_BORDER_COLOR_0" },
-   { RADEON_PP_TXFILTER_1,6,"RADEON_PP_TXFILTER_1" },
-   { RADEON_PP_BORDER_COLOR_1,1,"RADEON_PP_BORDER_COLOR_1" },
-   { RADEON_PP_TXFILTER_2,6,"RADEON_PP_TXFILTER_2" },
-   { RADEON_PP_BORDER_COLOR_2,1,"RADEON_PP_BORDER_COLOR_2" },
-   { RADEON_SE_ZBIAS_FACTOR,2,"RADEON_SE_ZBIAS_FACTOR" },
-   { RADEON_SE_TCL_OUTPUT_VTX_FMT,11,"RADEON_SE_TCL_OUTPUT_VTX_FMT" },
-   { RADEON_SE_TCL_MATERIAL_EMMISSIVE_RED,17,"RADEON_SE_TCL_MATERIAL_EMMISSIVE_RED" },
+} packet[R200_MAX_STATE_PACKETS] = {
+   { R200_PP_MISC,7,"R200_PP_MISC" },
+   { R200_PP_CNTL,3,"R200_PP_CNTL" },
+   { R200_RB3D_COLORPITCH,1,"R200_RB3D_COLORPITCH" },
+   { R200_RE_LINE_PATTERN,2,"R200_RE_LINE_PATTERN" },
+   { R200_SE_LINE_WIDTH,1,"R200_SE_LINE_WIDTH" },
+   { R200_PP_LUM_MATRIX,1,"R200_PP_LUM_MATRIX" },
+   { R200_PP_ROT_MATRIX_0,2,"R200_PP_ROT_MATRIX_0" },
+   { R200_RB3D_STENCILREFMASK,3,"R200_RB3D_STENCILREFMASK" },
+   { R200_SE_VPORT_XSCALE,6,"R200_SE_VPORT_XSCALE" },
+   { R200_SE_CNTL,2,"R200_SE_CNTL" },
+   { R200_SE_CNTL_STATUS,1,"R200_SE_CNTL_STATUS" },
+   { R200_RE_MISC,1,"R200_RE_MISC" },
+   { R200_PP_TXFILTER_0,6,"R200_PP_TXFILTER_0" },
+   { R200_PP_BORDER_COLOR_0,1,"R200_PP_BORDER_COLOR_0" },
+   { R200_PP_TXFILTER_1,6,"R200_PP_TXFILTER_1" },
+   { R200_PP_BORDER_COLOR_1,1,"R200_PP_BORDER_COLOR_1" },
+   { R200_PP_TXFILTER_2,6,"R200_PP_TXFILTER_2" },
+   { R200_PP_BORDER_COLOR_2,1,"R200_PP_BORDER_COLOR_2" },
+   { R200_SE_ZBIAS_FACTOR,2,"R200_SE_ZBIAS_FACTOR" },
+   { R200_SE_TCL_OUTPUT_VTX_FMT,11,"R200_SE_TCL_OUTPUT_VTX_FMT" },
+   { R200_SE_TCL_MATERIAL_EMMISSIVE_RED,17,"R200_SE_TCL_MATERIAL_EMMISSIVE_RED" },
 };
 
 struct reg_names {
@@ -88,131 +86,131 @@ struct reg_names {
 };
 
 static struct reg_names reg_names[] = {
-   { RADEON_PP_MISC, "RADEON_PP_MISC" },
-   { RADEON_PP_FOG_COLOR, "RADEON_PP_FOG_COLOR" },
-   { RADEON_RE_SOLID_COLOR, "RADEON_RE_SOLID_COLOR" },
-   { RADEON_RB3D_BLENDCNTL, "RADEON_RB3D_BLENDCNTL" },
-   { RADEON_RB3D_DEPTHOFFSET, "RADEON_RB3D_DEPTHOFFSET" },
-   { RADEON_RB3D_DEPTHPITCH, "RADEON_RB3D_DEPTHPITCH" },
-   { RADEON_RB3D_ZSTENCILCNTL, "RADEON_RB3D_ZSTENCILCNTL" },
-   { RADEON_PP_CNTL, "RADEON_PP_CNTL" },
-   { RADEON_RB3D_CNTL, "RADEON_RB3D_CNTL" },
-   { RADEON_RB3D_COLOROFFSET, "RADEON_RB3D_COLOROFFSET" },
-   { RADEON_RB3D_COLORPITCH, "RADEON_RB3D_COLORPITCH" },
-   { RADEON_SE_CNTL, "RADEON_SE_CNTL" },
-   { RADEON_SE_COORD_FMT, "RADEON_SE_COORDFMT" },
-   { RADEON_SE_CNTL_STATUS, "RADEON_SE_CNTL_STATUS" },
-   { RADEON_RE_LINE_PATTERN, "RADEON_RE_LINE_PATTERN" },
-   { RADEON_RE_LINE_STATE, "RADEON_RE_LINE_STATE" },
-   { RADEON_SE_LINE_WIDTH, "RADEON_SE_LINE_WIDTH" },
-   { RADEON_RB3D_STENCILREFMASK, "RADEON_RB3D_STENCILREFMASK" },
-   { RADEON_RB3D_ROPCNTL, "RADEON_RB3D_ROPCNTL" },
-   { RADEON_RB3D_PLANEMASK, "RADEON_RB3D_PLANEMASK" },
-   { RADEON_SE_VPORT_XSCALE, "RADEON_SE_VPORT_XSCALE" },
-   { RADEON_SE_VPORT_XOFFSET, "RADEON_SE_VPORT_XOFFSET" },
-   { RADEON_SE_VPORT_YSCALE, "RADEON_SE_VPORT_YSCALE" },
-   { RADEON_SE_VPORT_YOFFSET, "RADEON_SE_VPORT_YOFFSET" },
-   { RADEON_SE_VPORT_ZSCALE, "RADEON_SE_VPORT_ZSCALE" },
-   { RADEON_SE_VPORT_ZOFFSET, "RADEON_SE_VPORT_ZOFFSET" },
-   { RADEON_RE_MISC, "RADEON_RE_MISC" },
-   { RADEON_PP_TXFILTER_0, "RADEON_PP_TXFILTER_0" },
-   { RADEON_PP_TXFILTER_1, "RADEON_PP_TXFILTER_1" },
-   { RADEON_PP_TXFILTER_2, "RADEON_PP_TXFILTER_2" },
-   { RADEON_PP_TXFORMAT_0, "RADEON_PP_TXFORMAT_0" },
-   { RADEON_PP_TXFORMAT_1, "RADEON_PP_TXFORMAT_1" },
-   { RADEON_PP_TXFORMAT_2, "RADEON_PP_TXFORMAT_3" },
-   { RADEON_PP_TXOFFSET_0, "RADEON_PP_TXOFFSET_0" },
-   { RADEON_PP_TXOFFSET_1, "RADEON_PP_TXOFFSET_1" },
-   { RADEON_PP_TXOFFSET_2, "RADEON_PP_TXOFFSET_3" },
-   { RADEON_PP_TXCBLEND_0, "RADEON_PP_TXCBLEND_0" },
-   { RADEON_PP_TXCBLEND_1, "RADEON_PP_TXCBLEND_1" },
-   { RADEON_PP_TXCBLEND_2, "RADEON_PP_TXCBLEND_3" },
-   { RADEON_PP_TXABLEND_0, "RADEON_PP_TXABLEND_0" },
-   { RADEON_PP_TXABLEND_1, "RADEON_PP_TXABLEND_1" },
-   { RADEON_PP_TXABLEND_2, "RADEON_PP_TXABLEND_3" },
-   { RADEON_PP_TFACTOR_0, "RADEON_PP_TFACTOR_0" },
-   { RADEON_PP_TFACTOR_1, "RADEON_PP_TFACTOR_1" },
-   { RADEON_PP_TFACTOR_2, "RADEON_PP_TFACTOR_3" },
-   { RADEON_PP_BORDER_COLOR_0, "RADEON_PP_BORDER_COLOR_0" },
-   { RADEON_PP_BORDER_COLOR_1, "RADEON_PP_BORDER_COLOR_1" },
-   { RADEON_PP_BORDER_COLOR_2, "RADEON_PP_BORDER_COLOR_3" },
-   { RADEON_SE_ZBIAS_FACTOR, "RADEON_SE_ZBIAS_FACTOR" },
-   { RADEON_SE_ZBIAS_CONSTANT, "RADEON_SE_ZBIAS_CONSTANT" },
-   { RADEON_SE_TCL_OUTPUT_VTX_FMT, "RADEON_SE_TCL_OUTPUT_VTXFMT" },
-   { RADEON_SE_TCL_OUTPUT_VTX_SEL, "RADEON_SE_TCL_OUTPUT_VTXSEL" },
-   { RADEON_SE_TCL_MATRIX_SELECT_0, "RADEON_SE_TCL_MATRIX_SELECT_0" },
-   { RADEON_SE_TCL_MATRIX_SELECT_1, "RADEON_SE_TCL_MATRIX_SELECT_1" },
-   { RADEON_SE_TCL_UCP_VERT_BLEND_CTL, "RADEON_SE_TCL_UCP_VERT_BLEND_CTL" },
-   { RADEON_SE_TCL_TEXTURE_PROC_CTL, "RADEON_SE_TCL_TEXTURE_PROC_CTL" },
-   { RADEON_SE_TCL_LIGHT_MODEL_CTL, "RADEON_SE_TCL_LIGHT_MODEL_CTL" },
-   { RADEON_SE_TCL_PER_LIGHT_CTL_0, "RADEON_SE_TCL_PER_LIGHT_CTL_0" },
-   { RADEON_SE_TCL_PER_LIGHT_CTL_1, "RADEON_SE_TCL_PER_LIGHT_CTL_1" },
-   { RADEON_SE_TCL_PER_LIGHT_CTL_2, "RADEON_SE_TCL_PER_LIGHT_CTL_2" },
-   { RADEON_SE_TCL_PER_LIGHT_CTL_3, "RADEON_SE_TCL_PER_LIGHT_CTL_3" },
-   { RADEON_SE_TCL_MATERIAL_EMMISSIVE_RED, "RADEON_SE_TCL_EMMISSIVE_RED" },
-   { RADEON_SE_TCL_MATERIAL_EMMISSIVE_GREEN, "RADEON_SE_TCL_EMMISSIVE_GREEN" },
-   { RADEON_SE_TCL_MATERIAL_EMMISSIVE_BLUE, "RADEON_SE_TCL_EMMISSIVE_BLUE" },
-   { RADEON_SE_TCL_MATERIAL_EMMISSIVE_ALPHA, "RADEON_SE_TCL_EMMISSIVE_ALPHA" },
-   { RADEON_SE_TCL_MATERIAL_AMBIENT_RED, "RADEON_SE_TCL_AMBIENT_RED" },
-   { RADEON_SE_TCL_MATERIAL_AMBIENT_GREEN, "RADEON_SE_TCL_AMBIENT_GREEN" },
-   { RADEON_SE_TCL_MATERIAL_AMBIENT_BLUE, "RADEON_SE_TCL_AMBIENT_BLUE" },
-   { RADEON_SE_TCL_MATERIAL_AMBIENT_ALPHA, "RADEON_SE_TCL_AMBIENT_ALPHA" },
-   { RADEON_SE_TCL_MATERIAL_DIFFUSE_RED, "RADEON_SE_TCL_DIFFUSE_RED" },
-   { RADEON_SE_TCL_MATERIAL_DIFFUSE_GREEN, "RADEON_SE_TCL_DIFFUSE_GREEN" },
-   { RADEON_SE_TCL_MATERIAL_DIFFUSE_BLUE, "RADEON_SE_TCL_DIFFUSE_BLUE" },
-   { RADEON_SE_TCL_MATERIAL_DIFFUSE_ALPHA, "RADEON_SE_TCL_DIFFUSE_ALPHA" },
-   { RADEON_SE_TCL_MATERIAL_SPECULAR_RED, "RADEON_SE_TCL_SPECULAR_RED" },
-   { RADEON_SE_TCL_MATERIAL_SPECULAR_GREEN, "RADEON_SE_TCL_SPECULAR_GREEN" },
-   { RADEON_SE_TCL_MATERIAL_SPECULAR_BLUE, "RADEON_SE_TCL_SPECULAR_BLUE" },
-   { RADEON_SE_TCL_MATERIAL_SPECULAR_ALPHA, "RADEON_SE_TCL_SPECULAR_ALPHA" },
-   { RADEON_SE_TCL_SHININESS, "RADEON_SE_TCL_SHININESS" },
-   { RADEON_SE_COORD_FMT, "RADEON_SE_COORD_FMT" }
+   { R200_PP_MISC, "R200_PP_MISC" },
+   { R200_PP_FOG_COLOR, "R200_PP_FOG_COLOR" },
+   { R200_RE_SOLID_COLOR, "R200_RE_SOLID_COLOR" },
+   { R200_RB3D_BLENDCNTL, "R200_RB3D_BLENDCNTL" },
+   { R200_RB3D_DEPTHOFFSET, "R200_RB3D_DEPTHOFFSET" },
+   { R200_RB3D_DEPTHPITCH, "R200_RB3D_DEPTHPITCH" },
+   { R200_RB3D_ZSTENCILCNTL, "R200_RB3D_ZSTENCILCNTL" },
+   { R200_PP_CNTL, "R200_PP_CNTL" },
+   { R200_RB3D_CNTL, "R200_RB3D_CNTL" },
+   { R200_RB3D_COLOROFFSET, "R200_RB3D_COLOROFFSET" },
+   { R200_RB3D_COLORPITCH, "R200_RB3D_COLORPITCH" },
+   { R200_SE_CNTL, "R200_SE_CNTL" },
+   { R200_SE_COORD_FMT, "R200_SE_COORDFMT" },
+   { R200_SE_CNTL_STATUS, "R200_SE_CNTL_STATUS" },
+   { R200_RE_LINE_PATTERN, "R200_RE_LINE_PATTERN" },
+   { R200_RE_LINE_STATE, "R200_RE_LINE_STATE" },
+   { R200_SE_LINE_WIDTH, "R200_SE_LINE_WIDTH" },
+   { R200_RB3D_STENCILREFMASK, "R200_RB3D_STENCILREFMASK" },
+   { R200_RB3D_ROPCNTL, "R200_RB3D_ROPCNTL" },
+   { R200_RB3D_PLANEMASK, "R200_RB3D_PLANEMASK" },
+   { R200_SE_VPORT_XSCALE, "R200_SE_VPORT_XSCALE" },
+   { R200_SE_VPORT_XOFFSET, "R200_SE_VPORT_XOFFSET" },
+   { R200_SE_VPORT_YSCALE, "R200_SE_VPORT_YSCALE" },
+   { R200_SE_VPORT_YOFFSET, "R200_SE_VPORT_YOFFSET" },
+   { R200_SE_VPORT_ZSCALE, "R200_SE_VPORT_ZSCALE" },
+   { R200_SE_VPORT_ZOFFSET, "R200_SE_VPORT_ZOFFSET" },
+   { R200_RE_MISC, "R200_RE_MISC" },
+   { R200_PP_TXFILTER_0, "R200_PP_TXFILTER_0" },
+   { R200_PP_TXFILTER_1, "R200_PP_TXFILTER_1" },
+   { R200_PP_TXFILTER_2, "R200_PP_TXFILTER_2" },
+   { R200_PP_TXFORMAT_0, "R200_PP_TXFORMAT_0" },
+   { R200_PP_TXFORMAT_1, "R200_PP_TXFORMAT_1" },
+   { R200_PP_TXFORMAT_2, "R200_PP_TXFORMAT_3" },
+   { R200_PP_TXOFFSET_0, "R200_PP_TXOFFSET_0" },
+   { R200_PP_TXOFFSET_1, "R200_PP_TXOFFSET_1" },
+   { R200_PP_TXOFFSET_2, "R200_PP_TXOFFSET_3" },
+   { R200_PP_TXCBLEND_0, "R200_PP_TXCBLEND_0" },
+   { R200_PP_TXCBLEND_1, "R200_PP_TXCBLEND_1" },
+   { R200_PP_TXCBLEND_2, "R200_PP_TXCBLEND_3" },
+   { R200_PP_TXABLEND_0, "R200_PP_TXABLEND_0" },
+   { R200_PP_TXABLEND_1, "R200_PP_TXABLEND_1" },
+   { R200_PP_TXABLEND_2, "R200_PP_TXABLEND_3" },
+   { R200_PP_TFACTOR_0, "R200_PP_TFACTOR_0" },
+   { R200_PP_TFACTOR_1, "R200_PP_TFACTOR_1" },
+   { R200_PP_TFACTOR_2, "R200_PP_TFACTOR_3" },
+   { R200_PP_BORDER_COLOR_0, "R200_PP_BORDER_COLOR_0" },
+   { R200_PP_BORDER_COLOR_1, "R200_PP_BORDER_COLOR_1" },
+   { R200_PP_BORDER_COLOR_2, "R200_PP_BORDER_COLOR_3" },
+   { R200_SE_ZBIAS_FACTOR, "R200_SE_ZBIAS_FACTOR" },
+   { R200_SE_ZBIAS_CONSTANT, "R200_SE_ZBIAS_CONSTANT" },
+   { R200_SE_TCL_OUTPUT_VTX_FMT, "R200_SE_TCL_OUTPUT_VTXFMT" },
+   { R200_SE_TCL_OUTPUT_VTX_SEL, "R200_SE_TCL_OUTPUT_VTXSEL" },
+   { R200_SE_TCL_MATRIX_SELECT_0, "R200_SE_TCL_MATRIX_SELECT_0" },
+   { R200_SE_TCL_MATRIX_SELECT_1, "R200_SE_TCL_MATRIX_SELECT_1" },
+   { R200_SE_TCL_UCP_VERT_BLEND_CTL, "R200_SE_TCL_UCP_VERT_BLEND_CTL" },
+   { R200_SE_TCL_TEXTURE_PROC_CTL, "R200_SE_TCL_TEXTURE_PROC_CTL" },
+   { R200_SE_TCL_LIGHT_MODEL_CTL, "R200_SE_TCL_LIGHT_MODEL_CTL" },
+   { R200_SE_TCL_PER_LIGHT_CTL_0, "R200_SE_TCL_PER_LIGHT_CTL_0" },
+   { R200_SE_TCL_PER_LIGHT_CTL_1, "R200_SE_TCL_PER_LIGHT_CTL_1" },
+   { R200_SE_TCL_PER_LIGHT_CTL_2, "R200_SE_TCL_PER_LIGHT_CTL_2" },
+   { R200_SE_TCL_PER_LIGHT_CTL_3, "R200_SE_TCL_PER_LIGHT_CTL_3" },
+   { R200_SE_TCL_MATERIAL_EMMISSIVE_RED, "R200_SE_TCL_EMMISSIVE_RED" },
+   { R200_SE_TCL_MATERIAL_EMMISSIVE_GREEN, "R200_SE_TCL_EMMISSIVE_GREEN" },
+   { R200_SE_TCL_MATERIAL_EMMISSIVE_BLUE, "R200_SE_TCL_EMMISSIVE_BLUE" },
+   { R200_SE_TCL_MATERIAL_EMMISSIVE_ALPHA, "R200_SE_TCL_EMMISSIVE_ALPHA" },
+   { R200_SE_TCL_MATERIAL_AMBIENT_RED, "R200_SE_TCL_AMBIENT_RED" },
+   { R200_SE_TCL_MATERIAL_AMBIENT_GREEN, "R200_SE_TCL_AMBIENT_GREEN" },
+   { R200_SE_TCL_MATERIAL_AMBIENT_BLUE, "R200_SE_TCL_AMBIENT_BLUE" },
+   { R200_SE_TCL_MATERIAL_AMBIENT_ALPHA, "R200_SE_TCL_AMBIENT_ALPHA" },
+   { R200_SE_TCL_MATERIAL_DIFFUSE_RED, "R200_SE_TCL_DIFFUSE_RED" },
+   { R200_SE_TCL_MATERIAL_DIFFUSE_GREEN, "R200_SE_TCL_DIFFUSE_GREEN" },
+   { R200_SE_TCL_MATERIAL_DIFFUSE_BLUE, "R200_SE_TCL_DIFFUSE_BLUE" },
+   { R200_SE_TCL_MATERIAL_DIFFUSE_ALPHA, "R200_SE_TCL_DIFFUSE_ALPHA" },
+   { R200_SE_TCL_MATERIAL_SPECULAR_RED, "R200_SE_TCL_SPECULAR_RED" },
+   { R200_SE_TCL_MATERIAL_SPECULAR_GREEN, "R200_SE_TCL_SPECULAR_GREEN" },
+   { R200_SE_TCL_MATERIAL_SPECULAR_BLUE, "R200_SE_TCL_SPECULAR_BLUE" },
+   { R200_SE_TCL_MATERIAL_SPECULAR_ALPHA, "R200_SE_TCL_SPECULAR_ALPHA" },
+   { R200_SE_TCL_SHININESS, "R200_SE_TCL_SHININESS" },
+   { R200_SE_COORD_FMT, "R200_SE_COORD_FMT" }
 };
 
 static struct reg_names scalar_names[] = {
-   { RADEON_SS_LIGHT_DCD_ADDR, "LIGHT_DCD" },
-   { RADEON_SS_LIGHT_SPOT_EXPONENT_ADDR, "LIGHT_SPOT_EXPONENT" },
-   { RADEON_SS_LIGHT_SPOT_CUTOFF_ADDR, "LIGHT_SPOT_CUTOFF" },
-   { RADEON_SS_LIGHT_SPECULAR_THRESH_ADDR, "LIGHT_SPECULAR_THRESH" },
-   { RADEON_SS_LIGHT_RANGE_CUTOFF_ADDR, "LIGHT_RANGE_CUTOFF" },
-   { RADEON_SS_VERT_GUARD_CLIP_ADJ_ADDR, "VERT_GUARD_CLIP" },
-   { RADEON_SS_VERT_GUARD_DISCARD_ADJ_ADDR, "VERT_GUARD_DISCARD" },
-   { RADEON_SS_HORZ_GUARD_CLIP_ADJ_ADDR, "HORZ_GUARD_CLIP" },
-   { RADEON_SS_HORZ_GUARD_DISCARD_ADJ_ADDR, "HORZ_GUARD_DISCARD" },
-   { RADEON_SS_SHININESS, "SHININESS" },
+   { R200_SS_LIGHT_DCD_ADDR, "LIGHT_DCD" },
+   { R200_SS_LIGHT_SPOT_EXPONENT_ADDR, "LIGHT_SPOT_EXPONENT" },
+   { R200_SS_LIGHT_SPOT_CUTOFF_ADDR, "LIGHT_SPOT_CUTOFF" },
+   { R200_SS_LIGHT_SPECULAR_THRESH_ADDR, "LIGHT_SPECULAR_THRESH" },
+   { R200_SS_LIGHT_RANGE_CUTOFF_ADDR, "LIGHT_RANGE_CUTOFF" },
+   { R200_SS_VERT_GUARD_CLIP_ADJ_ADDR, "VERT_GUARD_CLIP" },
+   { R200_SS_VERT_GUARD_DISCARD_ADJ_ADDR, "VERT_GUARD_DISCARD" },
+   { R200_SS_HORZ_GUARD_CLIP_ADJ_ADDR, "HORZ_GUARD_CLIP" },
+   { R200_SS_HORZ_GUARD_DISCARD_ADJ_ADDR, "HORZ_GUARD_DISCARD" },
+   { R200_SS_SHININESS, "SHININESS" },
    { 1000, "" },
 };
 
 /* Puff these out to make them look like normal (dword) registers.
  */
 static struct reg_names vector_names[] = {
-   { RADEON_VS_MATRIX_0_ADDR * 4, "MATRIX_0" },
-   { RADEON_VS_MATRIX_1_ADDR * 4, "MATRIX_1" },
-   { RADEON_VS_MATRIX_2_ADDR * 4, "MATRIX_2" },
-   { RADEON_VS_MATRIX_3_ADDR * 4, "MATRIX_3" },
-   { RADEON_VS_MATRIX_4_ADDR * 4, "MATRIX_4" },
-   { RADEON_VS_MATRIX_5_ADDR * 4, "MATRIX_5" },
-   { RADEON_VS_MATRIX_6_ADDR * 4, "MATRIX_6" },
-   { RADEON_VS_MATRIX_7_ADDR * 4, "MATRIX_7" },
-   { RADEON_VS_MATRIX_8_ADDR * 4, "MATRIX_8" },
-   { RADEON_VS_MATRIX_9_ADDR * 4, "MATRIX_9" },
-   { RADEON_VS_MATRIX_10_ADDR * 4, "MATRIX_10" },
-   { RADEON_VS_MATRIX_11_ADDR * 4, "MATRIX_11" },
-   { RADEON_VS_MATRIX_12_ADDR * 4, "MATRIX_12" },
-   { RADEON_VS_MATRIX_13_ADDR * 4, "MATRIX_13" },
-   { RADEON_VS_MATRIX_14_ADDR * 4, "MATRIX_14" },
-   { RADEON_VS_MATRIX_15_ADDR * 4, "MATRIX_15" },
-   { RADEON_VS_LIGHT_AMBIENT_ADDR * 4, "LIGHT_AMBIENT" },
-   { RADEON_VS_LIGHT_DIFFUSE_ADDR * 4, "LIGHT_DIFFUSE" },
-   { RADEON_VS_LIGHT_SPECULAR_ADDR * 4, "LIGHT_SPECULAR" },
-   { RADEON_VS_LIGHT_DIRPOS_ADDR * 4, "LIGHT_DIRPOS" },
-   { RADEON_VS_LIGHT_HWVSPOT_ADDR * 4, "LIGHT_HWVSPOT" },
-   { RADEON_VS_LIGHT_ATTENUATION_ADDR * 4, "LIGHT_ATTENUATION" },
-   { RADEON_VS_MATRIX_EYE2CLIP_ADDR * 4, "MATRIX_EYE2CLIP" },
-   { RADEON_VS_UCP_ADDR * 4, "UCP" },
-   { RADEON_VS_GLOBAL_AMBIENT_ADDR * 4, "GLOBAL_AMBIENT" },
-   { RADEON_VS_FOG_PARAM_ADDR * 4, "FOG_PARAM" },
-   { RADEON_VS_EYE_VECTOR_ADDR * 4, "EYE_VECTOR" },
+   { R200_VS_MATRIX_0_ADDR * 4, "MATRIX_0" },
+   { R200_VS_MATRIX_1_ADDR * 4, "MATRIX_1" },
+   { R200_VS_MATRIX_2_ADDR * 4, "MATRIX_2" },
+   { R200_VS_MATRIX_3_ADDR * 4, "MATRIX_3" },
+   { R200_VS_MATRIX_4_ADDR * 4, "MATRIX_4" },
+   { R200_VS_MATRIX_5_ADDR * 4, "MATRIX_5" },
+   { R200_VS_MATRIX_6_ADDR * 4, "MATRIX_6" },
+   { R200_VS_MATRIX_7_ADDR * 4, "MATRIX_7" },
+   { R200_VS_MATRIX_8_ADDR * 4, "MATRIX_8" },
+   { R200_VS_MATRIX_9_ADDR * 4, "MATRIX_9" },
+   { R200_VS_MATRIX_10_ADDR * 4, "MATRIX_10" },
+   { R200_VS_MATRIX_11_ADDR * 4, "MATRIX_11" },
+   { R200_VS_MATRIX_12_ADDR * 4, "MATRIX_12" },
+   { R200_VS_MATRIX_13_ADDR * 4, "MATRIX_13" },
+   { R200_VS_MATRIX_14_ADDR * 4, "MATRIX_14" },
+   { R200_VS_MATRIX_15_ADDR * 4, "MATRIX_15" },
+   { R200_VS_LIGHT_AMBIENT_ADDR * 4, "LIGHT_AMBIENT" },
+   { R200_VS_LIGHT_DIFFUSE_ADDR * 4, "LIGHT_DIFFUSE" },
+   { R200_VS_LIGHT_SPECULAR_ADDR * 4, "LIGHT_SPECULAR" },
+   { R200_VS_LIGHT_DIRPOS_ADDR * 4, "LIGHT_DIRPOS" },
+   { R200_VS_LIGHT_HWVSPOT_ADDR * 4, "LIGHT_HWVSPOT" },
+   { R200_VS_LIGHT_ATTENUATION_ADDR * 4, "LIGHT_ATTENUATION" },
+   { R200_VS_MATRIX_EYE2CLIP_ADDR * 4, "MATRIX_EYE2CLIP" },
+   { R200_VS_UCP_ADDR * 4, "UCP" },
+   { R200_VS_GLOBAL_AMBIENT_ADDR * 4, "GLOBAL_AMBIENT" },
+   { R200_VS_FOG_PARAM_ADDR * 4, "FOG_PARAM" },
+   { R200_VS_EYE_VECTOR_ADDR * 4, "EYE_VECTOR" },
    { 1000, "" },
 };
 
@@ -383,9 +381,9 @@ static int print_reg_assignment( struct reg *reg, int data )
       return print_int_reg_assignment( reg, data );
 }
 
-static int radeon_emit_packets( 
-   drmRadeonCmdHeader header,
-   drmRadeonCmdBuffer *cmdbuf )
+static int r200_emit_packets( 
+   drmR200CmdHeader header,
+   drmR200CmdBuffer *cmdbuf )
 {
    int id = (int)header.packet.packet_id;
    int sz = packet[id].len;
@@ -413,9 +411,9 @@ static int radeon_emit_packets(
 }
 
 
-static int radeon_emit_scalars( 
-   drmRadeonCmdHeader header,
-   drmRadeonCmdBuffer *cmdbuf )
+static int r200_emit_scalars( 
+   drmR200CmdHeader header,
+   drmR200CmdBuffer *cmdbuf )
 {
    int sz = header.scalars.count;
    int *data = (int *)cmdbuf->buf;
@@ -448,9 +446,9 @@ static int radeon_emit_scalars(
 /* Check: inf/nan/extreme-size?
  * Check: table start, end, nr, etc.
  */
-static int radeon_emit_vectors( 
-   drmRadeonCmdHeader header,
-   drmRadeonCmdBuffer *cmdbuf )
+static int r200_emit_vectors( 
+   drmR200CmdHeader header,
+   drmR200CmdBuffer *cmdbuf )
 {
    int sz = header.vectors.count;
    int *data = (int *)cmdbuf->buf;
@@ -493,27 +491,27 @@ static int print_vertex_format( int vfmt )
 	      "vertex format",
 	      vfmt,
 	      "xy,",
-	      (vfmt & RADEON_CP_VC_FRMT_Z) ? "z," : "",
-	      (vfmt & RADEON_CP_VC_FRMT_W0) ? "w0," : "",
-	      (vfmt & RADEON_CP_VC_FRMT_FPCOLOR) ? "fpcolor," : "",
-	      (vfmt & RADEON_CP_VC_FRMT_FPALPHA) ? "fpalpha," : "",
-	      (vfmt & RADEON_CP_VC_FRMT_PKCOLOR) ? "pkcolor," : "",
-	      (vfmt & RADEON_CP_VC_FRMT_FPSPEC) ? "fpspec," : "",
-	      (vfmt & RADEON_CP_VC_FRMT_FPFOG) ? "fpfog," : "",
-	      (vfmt & RADEON_CP_VC_FRMT_PKSPEC) ? "pkspec," : "",
-	      (vfmt & RADEON_CP_VC_FRMT_ST0) ? "st0," : "",
-	      (vfmt & RADEON_CP_VC_FRMT_ST1) ? "st1," : "",
-	      (vfmt & RADEON_CP_VC_FRMT_Q1) ? "q1," : "",
-	      (vfmt & RADEON_CP_VC_FRMT_ST2) ? "st2," : "",
-	      (vfmt & RADEON_CP_VC_FRMT_Q2) ? "q2," : "",
-	      (vfmt & RADEON_CP_VC_FRMT_ST3) ? "st3," : "",
-	      (vfmt & RADEON_CP_VC_FRMT_Q3) ? "q3," : "",
-	      (vfmt & RADEON_CP_VC_FRMT_Q0) ? "q0," : "",
-	      (vfmt & RADEON_CP_VC_FRMT_N0) ? "n0," : "",
-	      (vfmt & RADEON_CP_VC_FRMT_XY1) ? "xy1," : "",
-	      (vfmt & RADEON_CP_VC_FRMT_Z1) ? "z1," : "",
-	      (vfmt & RADEON_CP_VC_FRMT_W1) ? "w1," : "",
-	      (vfmt & RADEON_CP_VC_FRMT_N1) ? "n1," : "");
+	      (vfmt & R200_CP_VC_FRMT_Z) ? "z," : "",
+	      (vfmt & R200_CP_VC_FRMT_W0) ? "w0," : "",
+	      (vfmt & R200_CP_VC_FRMT_FPCOLOR) ? "fpcolor," : "",
+	      (vfmt & R200_CP_VC_FRMT_FPALPHA) ? "fpalpha," : "",
+	      (vfmt & R200_CP_VC_FRMT_PKCOLOR) ? "pkcolor," : "",
+	      (vfmt & R200_CP_VC_FRMT_FPSPEC) ? "fpspec," : "",
+	      (vfmt & R200_CP_VC_FRMT_FPFOG) ? "fpfog," : "",
+	      (vfmt & R200_CP_VC_FRMT_PKSPEC) ? "pkspec," : "",
+	      (vfmt & R200_CP_VC_FRMT_ST0) ? "st0," : "",
+	      (vfmt & R200_CP_VC_FRMT_ST1) ? "st1," : "",
+	      (vfmt & R200_CP_VC_FRMT_Q1) ? "q1," : "",
+	      (vfmt & R200_CP_VC_FRMT_ST2) ? "st2," : "",
+	      (vfmt & R200_CP_VC_FRMT_Q2) ? "q2," : "",
+	      (vfmt & R200_CP_VC_FRMT_ST3) ? "st3," : "",
+	      (vfmt & R200_CP_VC_FRMT_Q3) ? "q3," : "",
+	      (vfmt & R200_CP_VC_FRMT_Q0) ? "q0," : "",
+	      (vfmt & R200_CP_VC_FRMT_N0) ? "n0," : "",
+	      (vfmt & R200_CP_VC_FRMT_XY1) ? "xy1," : "",
+	      (vfmt & R200_CP_VC_FRMT_Z1) ? "z1," : "",
+	      (vfmt & R200_CP_VC_FRMT_W1) ? "w1," : "",
+	      (vfmt & R200_CP_VC_FRMT_N1) ? "n1," : "");
 
    
       if (!find_or_add_value( &others[V_VTXFMT], vfmt ))
@@ -547,15 +545,15 @@ static int print_prim_and_flags( int prim )
       fprintf(stderr, "   %s(%x): %s%s%s%s%s%s%s\n",
 	      "prim flags",
 	      prim,
-	      ((prim & 0x30) == RADEON_CP_VC_CNTL_PRIM_WALK_IND) ? "IND," : "",
-	      ((prim & 0x30) == RADEON_CP_VC_CNTL_PRIM_WALK_LIST) ? "LIST," : "",
-	      ((prim & 0x30) == RADEON_CP_VC_CNTL_PRIM_WALK_RING) ? "RING," : "",
-	      (prim & RADEON_CP_VC_CNTL_COLOR_ORDER_RGBA) ? "RGBA," : "BGRA, ",
-	      (prim & RADEON_CP_VC_CNTL_MAOS_ENABLE) ? "MAOS," : "",
-	      (prim & RADEON_CP_VC_CNTL_VTX_FMT_RADEON_MODE) ? "RADEON," : "",
-	      (prim & RADEON_CP_VC_CNTL_TCL_ENABLE) ? "TCL," : "");
+	      ((prim & 0x30) == R200_CP_VC_CNTL_PRIM_WALK_IND) ? "IND," : "",
+	      ((prim & 0x30) == R200_CP_VC_CNTL_PRIM_WALK_LIST) ? "LIST," : "",
+	      ((prim & 0x30) == R200_CP_VC_CNTL_PRIM_WALK_RING) ? "RING," : "",
+	      (prim & R200_CP_VC_CNTL_COLOR_ORDER_RGBA) ? "RGBA," : "BGRA, ",
+	      (prim & R200_CP_VC_CNTL_MAOS_ENABLE) ? "MAOS," : "",
+	      (prim & R200_CP_VC_CNTL_VTX_FMT_R200_MODE) ? "R200," : "",
+	      (prim & R200_CP_VC_CNTL_TCL_ENABLE) ? "TCL," : "");
 
-   if ((prim & 0xf) > RADEON_CP_VC_CNTL_PRIM_TYPE_3VRT_LINE_LIST) {
+   if ((prim & 0xf) > R200_CP_VC_CNTL_PRIM_TYPE_3VRT_LINE_LIST) {
       fprintf(stderr, "   *** Bad primitive: %x\n", prim & 0xf);
       return -1;
    }
@@ -566,36 +564,36 @@ static int print_prim_and_flags( int prim )
       fprintf(stderr, "   prim: %s numverts %d\n", primname[prim&0xf], numverts);
 
    switch (prim & 0xf) {
-   case RADEON_CP_VC_CNTL_PRIM_TYPE_NONE:
-   case RADEON_CP_VC_CNTL_PRIM_TYPE_POINT:
+   case R200_CP_VC_CNTL_PRIM_TYPE_NONE:
+   case R200_CP_VC_CNTL_PRIM_TYPE_POINT:
       if (numverts < 1) {
 	 fprintf(stderr, "Bad nr verts for line %d\n", numverts);
 	 return -1;
       }
       break;
-   case RADEON_CP_VC_CNTL_PRIM_TYPE_LINE:
+   case R200_CP_VC_CNTL_PRIM_TYPE_LINE:
       if ((numverts & 1) || numverts == 0) {
 	 fprintf(stderr, "Bad nr verts for line %d\n", numverts);
 	 return -1;
       }
       break;
-   case RADEON_CP_VC_CNTL_PRIM_TYPE_LINE_STRIP:
+   case R200_CP_VC_CNTL_PRIM_TYPE_LINE_STRIP:
       if (numverts < 2) {
 	 fprintf(stderr, "Bad nr verts for line_strip %d\n", numverts);
 	 return -1;
       }
       break;
-   case RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_LIST:
-   case RADEON_CP_VC_CNTL_PRIM_TYPE_3VRT_POINT_LIST:
-   case RADEON_CP_VC_CNTL_PRIM_TYPE_3VRT_LINE_LIST:
-   case RADEON_CP_VC_CNTL_PRIM_TYPE_RECT_LIST:
+   case R200_CP_VC_CNTL_PRIM_TYPE_TRI_LIST:
+   case R200_CP_VC_CNTL_PRIM_TYPE_3VRT_POINT_LIST:
+   case R200_CP_VC_CNTL_PRIM_TYPE_3VRT_LINE_LIST:
+   case R200_CP_VC_CNTL_PRIM_TYPE_RECT_LIST:
       if (numverts % 3 || numverts == 0) {
 	 fprintf(stderr, "Bad nr verts for tri %d\n", numverts);
 	 return -1;
       }
       break;
-   case RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_FAN:
-   case RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_STRIP:
+   case R200_CP_VC_CNTL_PRIM_TYPE_TRI_FAN:
+   case R200_CP_VC_CNTL_PRIM_TYPE_TRI_STRIP:
       if (numverts < 3) {
 	 fprintf(stderr, "Bad nr verts for strip/fan %d\n", numverts);
 	 return -1;
@@ -610,65 +608,65 @@ static int print_prim_and_flags( int prim )
 
 /* build in knowledge about each packet type
  */
-static int radeon_emit_packet3( drmRadeonCmdBuffer *cmdbuf )
+static int r200_emit_packet3( drmR200CmdBuffer *cmdbuf )
 {
    int cmdsz;
    int *cmd = (int *)cmdbuf->buf;
    int *tmp;
    int i, stride, size, start;
 
-   cmdsz = 2 + ((cmd[0] & RADEON_CP_PACKET_COUNT_MASK) >> 16);
+   cmdsz = 2 + ((cmd[0] & R200_CP_PACKET_COUNT_MASK) >> 16);
 
-   if ((cmd[0] & RADEON_CP_PACKET_MASK) != RADEON_CP_PACKET3 ||
+   if ((cmd[0] & R200_CP_PACKET_MASK) != R200_CP_PACKET3 ||
        cmdsz * 4 > cmdbuf->bufsz ||
-       cmdsz > RADEON_CP_PACKET_MAX_DWORDS) {
+       cmdsz > R200_CP_PACKET_MAX_DWORDS) {
       fprintf(stderr, "Bad packet\n");
       return -EINVAL;
    }
 
-   switch( cmd[0] & ~RADEON_CP_PACKET_COUNT_MASK ) {
-   case RADEON_CP_PACKET3_NOP:
+   switch( cmd[0] & ~R200_CP_PACKET_COUNT_MASK ) {
+   case R200_CP_PACKET3_NOP:
       if (NORMAL)
 	 fprintf(stderr, "PACKET3_NOP, %d dwords\n", cmdsz);
       break;
-   case RADEON_CP_PACKET3_NEXT_CHAR:
+   case R200_CP_PACKET3_NEXT_CHAR:
       if (NORMAL)
 	 fprintf(stderr, "PACKET3_NEXT_CHAR, %d dwords\n", cmdsz);
       break;
-   case RADEON_CP_PACKET3_PLY_NEXTSCAN:
+   case R200_CP_PACKET3_PLY_NEXTSCAN:
       if (NORMAL)
 	 fprintf(stderr, "PACKET3_PLY_NEXTSCAN, %d dwords\n", cmdsz);
       break;
-   case RADEON_CP_PACKET3_SET_SCISSORS:
+   case R200_CP_PACKET3_SET_SCISSORS:
       if (NORMAL)
 	 fprintf(stderr, "PACKET3_SET_SCISSORS, %d dwords\n", cmdsz);
       break;
-   case RADEON_CP_PACKET3_3D_RNDR_GEN_INDX_PRIM:
+   case R200_CP_PACKET3_3D_RNDR_GEN_INDX_PRIM:
       if (NORMAL)
 	 fprintf(stderr, "PACKET3_3D_RNDR_GEN_INDX_PRIM, %d dwords\n",
 	      cmdsz);
       break;
-   case RADEON_CP_PACKET3_LOAD_MICROCODE:
+   case R200_CP_PACKET3_LOAD_MICROCODE:
       if (NORMAL)
 	 fprintf(stderr, "PACKET3_LOAD_MICROCODE, %d dwords\n", cmdsz);
       break;
-   case RADEON_CP_PACKET3_WAIT_FOR_IDLE:
+   case R200_CP_PACKET3_WAIT_FOR_IDLE:
       if (NORMAL)
 	 fprintf(stderr, "PACKET3_WAIT_FOR_IDLE, %d dwords\n", cmdsz);
       break;
 
-   case RADEON_CP_PACKET3_3D_DRAW_VBUF:
+   case R200_CP_PACKET3_3D_DRAW_VBUF:
       if (NORMAL)
 	 fprintf(stderr, "PACKET3_3D_DRAW_VBUF, %d dwords\n", cmdsz);
       print_vertex_format(cmd[1]);
       print_prim_and_flags(cmd[2]);
       break;
 
-   case RADEON_CP_PACKET3_3D_DRAW_IMMD:
+   case R200_CP_PACKET3_3D_DRAW_IMMD:
       if (NORMAL)
 	 fprintf(stderr, "PACKET3_3D_DRAW_IMMD, %d dwords\n", cmdsz);
       break;
-   case RADEON_CP_PACKET3_3D_DRAW_INDX: {
+   case R200_CP_PACKET3_3D_DRAW_INDX: {
       int neltdwords;
       if (NORMAL)
 	 fprintf(stderr, "PACKET3_3D_DRAW_INDX, %d dwords\n", cmdsz);
@@ -682,11 +680,11 @@ static int radeon_emit_packet3( drmRadeonCmdBuffer *cmdbuf )
 		 neltdwords, cmdsz);
       break;
    }
-   case RADEON_CP_PACKET3_LOAD_PALETTE:
+   case R200_CP_PACKET3_LOAD_PALETTE:
       if (NORMAL)
 	 fprintf(stderr, "PACKET3_LOAD_PALETTE, %d dwords\n", cmdsz);
       break;
-   case RADEON_CP_PACKET3_3D_LOAD_VBPNTR:
+   case R200_CP_PACKET3_3D_LOAD_VBPNTR:
       if (NORMAL) {
 	 fprintf(stderr, "PACKET3_3D_LOAD_VBPNTR, %d dwords\n", cmdsz);
 	 fprintf(stderr, "   nr arrays: %d\n", cmd[1]);
@@ -717,43 +715,43 @@ static int radeon_emit_packet3( drmRadeonCmdBuffer *cmdbuf )
 	 }
       }
       break;
-   case RADEON_CP_PACKET3_CNTL_PAINT:
+   case R200_CP_PACKET3_CNTL_PAINT:
       if (NORMAL)
 	 fprintf(stderr, "PACKET3_CNTL_PAINT, %d dwords\n", cmdsz);
       break;
-   case RADEON_CP_PACKET3_CNTL_BITBLT:
+   case R200_CP_PACKET3_CNTL_BITBLT:
       if (NORMAL)
 	 fprintf(stderr, "PACKET3_CNTL_BITBLT, %d dwords\n", cmdsz);
       break;
-   case RADEON_CP_PACKET3_CNTL_SMALLTEXT:
+   case R200_CP_PACKET3_CNTL_SMALLTEXT:
       if (NORMAL)
 	 fprintf(stderr, "PACKET3_CNTL_SMALLTEXT, %d dwords\n", cmdsz);
       break;
-   case RADEON_CP_PACKET3_CNTL_HOSTDATA_BLT:
+   case R200_CP_PACKET3_CNTL_HOSTDATA_BLT:
       if (NORMAL)
 	 fprintf(stderr, "PACKET3_CNTL_HOSTDATA_BLT, %d dwords\n", 
 	      cmdsz);
       break;
-   case RADEON_CP_PACKET3_CNTL_POLYLINE:
+   case R200_CP_PACKET3_CNTL_POLYLINE:
       if (NORMAL)
 	 fprintf(stderr, "PACKET3_CNTL_POLYLINE, %d dwords\n", cmdsz);
       break;
-   case RADEON_CP_PACKET3_CNTL_POLYSCANLINES:
+   case R200_CP_PACKET3_CNTL_POLYSCANLINES:
       if (NORMAL)
 	 fprintf(stderr, "PACKET3_CNTL_POLYSCANLINES, %d dwords\n", 
 	      cmdsz);
       break;
-   case RADEON_CP_PACKET3_CNTL_PAINT_MULTI:
+   case R200_CP_PACKET3_CNTL_PAINT_MULTI:
       if (NORMAL)
 	 fprintf(stderr, "PACKET3_CNTL_PAINT_MULTI, %d dwords\n", 
 	      cmdsz);
       break;
-   case RADEON_CP_PACKET3_CNTL_BITBLT_MULTI:
+   case R200_CP_PACKET3_CNTL_BITBLT_MULTI:
       if (NORMAL)
 	 fprintf(stderr, "PACKET3_CNTL_BITBLT_MULTI, %d dwords\n", 
 	      cmdsz);
       break;
-   case RADEON_CP_PACKET3_CNTL_TRANS_BITBLT:
+   case R200_CP_PACKET3_CNTL_TRANS_BITBLT:
       if (NORMAL)
 	 fprintf(stderr, "PACKET3_CNTL_TRANS_BITBLT, %d dwords\n", 
 	      cmdsz);
@@ -771,7 +769,7 @@ static int radeon_emit_packet3( drmRadeonCmdBuffer *cmdbuf )
 
 /* Check cliprects for bounds, then pass on to above:
  */
-static int radeon_emit_packet3_cliprect( drmRadeonCmdBuffer *cmdbuf )
+static int r200_emit_packet3_cliprect( drmR200CmdBuffer *cmdbuf )
 {   
    XF86DRIClipRectRec *boxes = (XF86DRIClipRectRec *)cmdbuf->boxes;
    int i = 0;
@@ -789,17 +787,17 @@ static int radeon_emit_packet3_cliprect( drmRadeonCmdBuffer *cmdbuf )
    if (cmdbuf->nbox == 1)
       cmdbuf->nbox = 0;
 
-   return radeon_emit_packet3( cmdbuf );
+   return r200_emit_packet3( cmdbuf );
 }
 
 
-int radeonSanityCmdBuffer( radeonContextPtr rmesa,
+int r200SanityCmdBuffer( r200ContextPtr rmesa,
 			   int nbox,
 			   XF86DRIClipRectRec *boxes )
 {
    int idx;
-   drmRadeonCmdBuffer cmdbuf;
-   drmRadeonCmdHeader header;
+   drmR200CmdBuffer cmdbuf;
+   drmR200CmdHeader header;
    static int inited = 0;
 
    if (!inited) {
@@ -819,44 +817,44 @@ int radeonSanityCmdBuffer( radeonContextPtr rmesa,
       cmdbuf.bufsz -= sizeof(header);
 
       switch (header.header.cmd_type) {
-      case RADEON_CMD_PACKET: 
-	 if (radeon_emit_packets( header, &cmdbuf )) {
-	    fprintf(stderr,"radeon_emit_packets failed\n");
+      case R200_CMD_PACKET: 
+	 if (r200_emit_packets( header, &cmdbuf )) {
+	    fprintf(stderr,"r200_emit_packets failed\n");
 	    return -EINVAL;
 	 }
 	 break;
 
-      case RADEON_CMD_SCALARS:
-	 if (radeon_emit_scalars( header, &cmdbuf )) {
-	    fprintf(stderr,"radeon_emit_scalars failed\n");
+      case R200_CMD_SCALARS:
+	 if (r200_emit_scalars( header, &cmdbuf )) {
+	    fprintf(stderr,"r200_emit_scalars failed\n");
 	    return -EINVAL;
 	 }
 	 break;
 
-      case RADEON_CMD_VECTORS:
-	 if (radeon_emit_vectors( header, &cmdbuf )) {
-	    fprintf(stderr,"radeon_emit_vectors failed\n");
+      case R200_CMD_VECTORS:
+	 if (r200_emit_vectors( header, &cmdbuf )) {
+	    fprintf(stderr,"r200_emit_vectors failed\n");
 	    return -EINVAL;
 	 }
 	 break;
 
-      case RADEON_CMD_DMA_DISCARD:
+      case R200_CMD_DMA_DISCARD:
 	 idx = header.dma.buf_idx;
 	 if (NORMAL)
-	    fprintf(stderr, "RADEON_CMD_DMA_DISCARD buf %d\n", idx);
+	    fprintf(stderr, "R200_CMD_DMA_DISCARD buf %d\n", idx);
 	 bufs++;
 	 break;
 
-      case RADEON_CMD_PACKET3:
-	 if (radeon_emit_packet3( &cmdbuf )) {
-	    fprintf(stderr,"radeon_emit_packet3 failed\n");
+      case R200_CMD_PACKET3:
+	 if (r200_emit_packet3( &cmdbuf )) {
+	    fprintf(stderr,"r200_emit_packet3 failed\n");
 	    return -EINVAL;
 	 }
 	 break;
 
-      case RADEON_CMD_PACKET3_CLIP:
-	 if (radeon_emit_packet3_cliprect( &cmdbuf )) {
-	    fprintf(stderr,"radeon_emit_packet3_clip failed\n");
+      case R200_CMD_PACKET3_CLIP:
+	 if (r200_emit_packet3_cliprect( &cmdbuf )) {
+	    fprintf(stderr,"r200_emit_packet3_clip failed\n");
 	    return -EINVAL;
 	 }
 	 break;

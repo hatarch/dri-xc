@@ -1,40 +1,43 @@
 /* $XFree86$ */
+/**************************************************************************
+
+Copyright 2002 Tungsten Graphics Inc, Cedar Park, TX.
+
+All Rights Reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of this software and associated documentation files (the "Software"),
+to deal in the Software without restriction, including without limitation
+on the rights to use, copy, modify, merge, publish, distribute, sub
+license, and/or sell copies of the Software, and to permit persons to whom
+the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice (including the next
+paragraph) shall be included in all copies or substantial portions of the
+Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
+TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+**************************************************************************/
+
 /*
- * Copyright 2000, 2001 VA Linux Systems Inc., Fremont, California.
- *
- * All Rights Reserved.
- *
- * Permission is hereby granted, free of charge, to any person obtaining a
- * copy of this software and associated documentation files (the "Software"),
- * to deal in the Software without restriction, including without limitation
- * on the rights to use, copy, modify, merge, publish, distribute, sub
- * license, and/or sell copies of the Software, and to permit persons to whom
- * the Software is furnished to do so, subject to the following conditions:
- *
- * The above copyright notice and this permission notice (including the next
- * paragraph) shall be included in all copies or substantial portions of the
- * Software.
- *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
- * VA LINUX SYSTEMS AND/OR ITS SUPPLIERS BE LIABLE FOR ANY CLAIM, DAMAGES OR
- * OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
- * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
- * OTHER DEALINGS IN THE SOFTWARE.
- *
  * Authors:
- *    Gareth Hughes <gareth@valinux.com>
- *    Keith Whitwell <keith@tungstengraphics.com>
+ *   Keith Whitwell <keith@tungstengraphics.com>
  */
 
-#include "radeon_context.h"
-#include "radeon_ioctl.h"
-#include "radeon_state.h"
-#include "radeon_tcl.h"
-#include "radeon_tex.h"
-#include "radeon_swtcl.h"
-#include "radeon_vtxfmt.h"
+#include "r200_context.h"
+#include "r200_ioctl.h"
+#include "r200_state.h"
+#include "r200_tcl.h"
+#include "r200_tex.h"
+#include "r200_swtcl.h"
+#include "r200_vtxfmt.h"
 
 #include "mem.h"
 #include "mmath.h"
@@ -62,60 +65,60 @@
  * Alpha blending
  */
 
-static void radeonAlphaFunc( GLcontext *ctx, GLenum func, GLchan ref )
+static void r200AlphaFunc( GLcontext *ctx, GLenum func, GLchan ref )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    int pp_misc = rmesa->hw.ctx.cmd[CTX_PP_MISC];
 
-   RADEON_STATECHANGE( rmesa, ctx );
+   R200_STATECHANGE( rmesa, ctx );
 
-   pp_misc &= ~(RADEON_ALPHA_TEST_OP_MASK | RADEON_REF_ALPHA_MASK);
-   pp_misc |= (ref & RADEON_REF_ALPHA_MASK);
+   pp_misc &= ~(R200_ALPHA_TEST_OP_MASK | R200_REF_ALPHA_MASK);
+   pp_misc |= (ref & R200_REF_ALPHA_MASK);
 
    switch ( func ) {
    case GL_NEVER:
-      pp_misc |= RADEON_ALPHA_TEST_FAIL;
+      pp_misc |= R200_ALPHA_TEST_FAIL;
       break;
    case GL_LESS:
-      pp_misc |= RADEON_ALPHA_TEST_LESS;
+      pp_misc |= R200_ALPHA_TEST_LESS;
       break;
    case GL_EQUAL:
-      pp_misc |= RADEON_ALPHA_TEST_EQUAL;
+      pp_misc |= R200_ALPHA_TEST_EQUAL;
       break;
    case GL_LEQUAL:
-      pp_misc |= RADEON_ALPHA_TEST_LEQUAL;
+      pp_misc |= R200_ALPHA_TEST_LEQUAL;
       break;
    case GL_GREATER:
-      pp_misc |= RADEON_ALPHA_TEST_GREATER;
+      pp_misc |= R200_ALPHA_TEST_GREATER;
       break;
    case GL_NOTEQUAL:
-      pp_misc |= RADEON_ALPHA_TEST_NEQUAL;
+      pp_misc |= R200_ALPHA_TEST_NEQUAL;
       break;
    case GL_GEQUAL:
-      pp_misc |= RADEON_ALPHA_TEST_GEQUAL;
+      pp_misc |= R200_ALPHA_TEST_GEQUAL;
       break;
    case GL_ALWAYS:
-      pp_misc |= RADEON_ALPHA_TEST_PASS;
+      pp_misc |= R200_ALPHA_TEST_PASS;
       break;
    }
 
    rmesa->hw.ctx.cmd[CTX_PP_MISC] = pp_misc;
 }
 
-static void radeonBlendEquation( GLcontext *ctx, GLenum mode )
+static void r200BlendEquation( GLcontext *ctx, GLenum mode )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   GLuint b = rmesa->hw.ctx.cmd[CTX_RB3D_BLENDCNTL] & ~RADEON_COMB_FCN_MASK;
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
+   GLuint b = rmesa->hw.ctx.cmd[CTX_RB3D_BLENDCNTL] & ~R200_COMB_FCN_MASK;
    GLboolean fallback = GL_FALSE;
 
    switch ( mode ) {
    case GL_FUNC_ADD_EXT:
    case GL_LOGIC_OP:
-      b |= RADEON_COMB_FCN_ADD_CLAMP;
+      b |= R200_COMB_FCN_ADD_CLAMP;
       break;
 
    case GL_FUNC_SUBTRACT_EXT:
-      b |= RADEON_COMB_FCN_SUB_CLAMP;
+      b |= R200_COMB_FCN_SUB_CLAMP;
       break;
 
    default:
@@ -123,52 +126,52 @@ static void radeonBlendEquation( GLcontext *ctx, GLenum mode )
       break;
    }
 
-   FALLBACK( rmesa, RADEON_FALLBACK_BLEND_EQ, fallback );
+   FALLBACK( rmesa, R200_FALLBACK_BLEND_EQ, fallback );
    if ( !fallback ) {
-      RADEON_STATECHANGE( rmesa, ctx );
+      R200_STATECHANGE( rmesa, ctx );
       rmesa->hw.ctx.cmd[CTX_RB3D_BLENDCNTL] = b;
       if ( ctx->Color.ColorLogicOpEnabled ) {
-	 rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] |=  RADEON_ROP_ENABLE;
+	 rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] |=  R200_ROP_ENABLE;
       } else {
-	 rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] &= ~RADEON_ROP_ENABLE;
+	 rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] &= ~R200_ROP_ENABLE;
       }
    }
 }
 
-static void radeonBlendFunc( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
+static void r200BlendFunc( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    GLuint b = rmesa->hw.ctx.cmd[CTX_RB3D_BLENDCNTL] & 
-      ~(RADEON_SRC_BLEND_MASK | RADEON_DST_BLEND_MASK);
+      ~(R200_SRC_BLEND_MASK | R200_DST_BLEND_MASK);
    GLboolean fallback = GL_FALSE;
 
    switch ( ctx->Color.BlendSrcRGB ) {
    case GL_ZERO:
-      b |= RADEON_SRC_BLEND_GL_ZERO;
+      b |= R200_SRC_BLEND_GL_ZERO;
       break;
    case GL_ONE:
-      b |= RADEON_SRC_BLEND_GL_ONE;
+      b |= R200_SRC_BLEND_GL_ONE;
       break;
    case GL_DST_COLOR:
-      b |= RADEON_SRC_BLEND_GL_DST_COLOR;
+      b |= R200_SRC_BLEND_GL_DST_COLOR;
       break;
    case GL_ONE_MINUS_DST_COLOR:
-      b |= RADEON_SRC_BLEND_GL_ONE_MINUS_DST_COLOR;
+      b |= R200_SRC_BLEND_GL_ONE_MINUS_DST_COLOR;
       break;
    case GL_SRC_ALPHA:
-      b |= RADEON_SRC_BLEND_GL_SRC_ALPHA;
+      b |= R200_SRC_BLEND_GL_SRC_ALPHA;
       break;
    case GL_ONE_MINUS_SRC_ALPHA:
-      b |= RADEON_SRC_BLEND_GL_ONE_MINUS_SRC_ALPHA;
+      b |= R200_SRC_BLEND_GL_ONE_MINUS_SRC_ALPHA;
       break;
    case GL_DST_ALPHA:
-      b |= RADEON_SRC_BLEND_GL_DST_ALPHA;
+      b |= R200_SRC_BLEND_GL_DST_ALPHA;
       break;
    case GL_ONE_MINUS_DST_ALPHA:
-      b |= RADEON_SRC_BLEND_GL_ONE_MINUS_DST_ALPHA;
+      b |= R200_SRC_BLEND_GL_ONE_MINUS_DST_ALPHA;
       break;
    case GL_SRC_ALPHA_SATURATE:
-      b |= RADEON_SRC_BLEND_GL_SRC_ALPHA_SATURATE;
+      b |= R200_SRC_BLEND_GL_SRC_ALPHA_SATURATE;
       break;
    case GL_CONSTANT_COLOR:
    case GL_ONE_MINUS_CONSTANT_COLOR:
@@ -180,28 +183,28 @@ static void radeonBlendFunc( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
 
    switch ( ctx->Color.BlendDstRGB ) {
    case GL_ZERO:
-      b |= RADEON_DST_BLEND_GL_ZERO;
+      b |= R200_DST_BLEND_GL_ZERO;
       break;
    case GL_ONE:
-      b |= RADEON_DST_BLEND_GL_ONE;
+      b |= R200_DST_BLEND_GL_ONE;
       break;
    case GL_SRC_COLOR:
-      b |= RADEON_DST_BLEND_GL_SRC_COLOR;
+      b |= R200_DST_BLEND_GL_SRC_COLOR;
       break;
    case GL_ONE_MINUS_SRC_COLOR:
-      b |= RADEON_DST_BLEND_GL_ONE_MINUS_SRC_COLOR;
+      b |= R200_DST_BLEND_GL_ONE_MINUS_SRC_COLOR;
       break;
    case GL_SRC_ALPHA:
-      b |= RADEON_DST_BLEND_GL_SRC_ALPHA;
+      b |= R200_DST_BLEND_GL_SRC_ALPHA;
       break;
    case GL_ONE_MINUS_SRC_ALPHA:
-      b |= RADEON_DST_BLEND_GL_ONE_MINUS_SRC_ALPHA;
+      b |= R200_DST_BLEND_GL_ONE_MINUS_SRC_ALPHA;
       break;
    case GL_DST_ALPHA:
-      b |= RADEON_DST_BLEND_GL_DST_ALPHA;
+      b |= R200_DST_BLEND_GL_DST_ALPHA;
       break;
    case GL_ONE_MINUS_DST_ALPHA:
-      b |= RADEON_DST_BLEND_GL_ONE_MINUS_DST_ALPHA;
+      b |= R200_DST_BLEND_GL_ONE_MINUS_DST_ALPHA;
       break;
    case GL_CONSTANT_COLOR:
    case GL_ONE_MINUS_CONSTANT_COLOR:
@@ -211,18 +214,18 @@ static void radeonBlendFunc( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
       break;
    }
 
-   FALLBACK( rmesa, RADEON_FALLBACK_BLEND_FUNC, fallback );
+   FALLBACK( rmesa, R200_FALLBACK_BLEND_FUNC, fallback );
    if ( !fallback ) {
-      RADEON_STATECHANGE( rmesa, ctx );
+      R200_STATECHANGE( rmesa, ctx );
       rmesa->hw.ctx.cmd[CTX_RB3D_BLENDCNTL] = b;
    }
 }
 
-static void radeonBlendFuncSeparate( GLcontext *ctx,
+static void r200BlendFuncSeparate( GLcontext *ctx,
 				     GLenum sfactorRGB, GLenum dfactorRGB,
 				     GLenum sfactorA, GLenum dfactorA )
 {
-   radeonBlendFunc( ctx, sfactorRGB, dfactorRGB );
+   r200BlendFunc( ctx, sfactorRGB, dfactorRGB );
 }
 
 
@@ -230,65 +233,65 @@ static void radeonBlendFuncSeparate( GLcontext *ctx,
  * Depth testing
  */
 
-static void radeonDepthFunc( GLcontext *ctx, GLenum func )
+static void r200DepthFunc( GLcontext *ctx, GLenum func )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
-   RADEON_STATECHANGE( rmesa, ctx );
-   rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] &= ~RADEON_Z_TEST_MASK;
+   R200_STATECHANGE( rmesa, ctx );
+   rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] &= ~R200_Z_TEST_MASK;
 
    switch ( ctx->Depth.Func ) {
    case GL_NEVER:
-      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_Z_TEST_NEVER;
+      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_Z_TEST_NEVER;
       break;
    case GL_LESS:
-      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_Z_TEST_LESS;
+      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_Z_TEST_LESS;
       break;
    case GL_EQUAL:
-      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_Z_TEST_EQUAL;
+      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_Z_TEST_EQUAL;
       break;
    case GL_LEQUAL:
-      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_Z_TEST_LEQUAL;
+      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_Z_TEST_LEQUAL;
       break;
    case GL_GREATER:
-      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_Z_TEST_GREATER;
+      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_Z_TEST_GREATER;
       break;
    case GL_NOTEQUAL:
-      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_Z_TEST_NEQUAL;
+      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_Z_TEST_NEQUAL;
       break;
    case GL_GEQUAL:
-      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_Z_TEST_GEQUAL;
+      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_Z_TEST_GEQUAL;
       break;
    case GL_ALWAYS:
-      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_Z_TEST_ALWAYS;
+      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_Z_TEST_ALWAYS;
       break;
    }
 }
 
 
-static void radeonDepthMask( GLcontext *ctx, GLboolean flag )
+static void r200DepthMask( GLcontext *ctx, GLboolean flag )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   RADEON_STATECHANGE( rmesa, ctx );
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
+   R200_STATECHANGE( rmesa, ctx );
 
    if ( ctx->Depth.Mask ) {
-      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |=  RADEON_Z_WRITE_ENABLE;
+      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |=  R200_Z_WRITE_ENABLE;
    } else {
-      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] &= ~RADEON_Z_WRITE_ENABLE;
+      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] &= ~R200_Z_WRITE_ENABLE;
    }
 }
 
-static void radeonClearDepth( GLcontext *ctx, GLclampd d )
+static void r200ClearDepth( GLcontext *ctx, GLclampd d )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    GLuint format = (rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] &
-		    RADEON_DEPTH_FORMAT_MASK);
+		    R200_DEPTH_FORMAT_MASK);
 
    switch ( format ) {
-   case RADEON_DEPTH_FORMAT_16BIT_INT_Z:
+   case R200_DEPTH_FORMAT_16BIT_INT_Z:
       rmesa->state.depth.clear = d * 0x0000ffff;
       break;
-   case RADEON_DEPTH_FORMAT_24BIT_INT_Z:
+   case R200_DEPTH_FORMAT_24BIT_INT_Z:
       rmesa->state.depth.clear = d * 0x00ffffff;
       break;
    }
@@ -300,9 +303,9 @@ static void radeonClearDepth( GLcontext *ctx, GLclampd d )
  */
 
 
-static void radeonFogfv( GLcontext *ctx, GLenum pname, const GLfloat *param )
+static void r200Fogfv( GLcontext *ctx, GLenum pname, const GLfloat *param )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    union { int i; float f; } c, d;
    GLchan col[4];
 
@@ -313,11 +316,11 @@ static void radeonFogfv( GLcontext *ctx, GLenum pname, const GLfloat *param )
    case GL_FOG_MODE:
       if (!ctx->Fog.Enabled)
 	 return;
-      RADEON_STATECHANGE(rmesa, tcl);
-      rmesa->hw.tcl.cmd[TCL_UCP_VERT_BLEND_CTL] &= ~RADEON_TCL_FOG_MASK;
+      R200_STATECHANGE(rmesa, tcl);
+      rmesa->hw.tcl.cmd[TCL_UCP_VERT_BLEND_CTL] &= ~R200_TCL_FOG_MASK;
       switch (ctx->Fog.Mode) {
       case GL_LINEAR:
-	 rmesa->hw.tcl.cmd[TCL_UCP_VERT_BLEND_CTL] |= RADEON_TCL_FOG_LINEAR;
+	 rmesa->hw.tcl.cmd[TCL_UCP_VERT_BLEND_CTL] |= R200_TCL_FOG_LINEAR;
 	 if (ctx->Fog.Start == ctx->Fog.End) {
 	    c.f = 1.0F;
 	    d.f = 1.0F;
@@ -328,12 +331,12 @@ static void radeonFogfv( GLcontext *ctx, GLenum pname, const GLfloat *param )
 	 }
 	 break;
       case GL_EXP:
-	 rmesa->hw.tcl.cmd[TCL_UCP_VERT_BLEND_CTL] |= RADEON_TCL_FOG_EXP;
+	 rmesa->hw.tcl.cmd[TCL_UCP_VERT_BLEND_CTL] |= R200_TCL_FOG_EXP;
 	 c.f = 0.0;
 	 d.f = ctx->Fog.Density;
 	 break;
       case GL_EXP2:
-	 rmesa->hw.tcl.cmd[TCL_UCP_VERT_BLEND_CTL] |= RADEON_TCL_FOG_EXP2;
+	 rmesa->hw.tcl.cmd[TCL_UCP_VERT_BLEND_CTL] |= R200_TCL_FOG_EXP2;
 	 c.f = 0.0;
 	 d.f = -(ctx->Fog.Density * ctx->Fog.Density);
 	 break;
@@ -368,10 +371,10 @@ static void radeonFogfv( GLcontext *ctx, GLenum pname, const GLfloat *param )
       }
       break;
    case GL_FOG_COLOR: 
-      RADEON_STATECHANGE( rmesa, ctx );
+      R200_STATECHANGE( rmesa, ctx );
       UNCLAMPED_FLOAT_TO_RGB_CHAN( col, ctx->Fog.Color );
       rmesa->hw.ctx.cmd[CTX_PP_FOG_COLOR] =
-	 radeonPackColor( 4, col[0], col[1], col[2], 0 );
+	 r200PackColor( 4, col[0], col[1], col[2], 0 );
       break;
    case GL_FOG_COORDINATE_SOURCE_EXT: 
       /* What to do?
@@ -382,7 +385,7 @@ static void radeonFogfv( GLcontext *ctx, GLenum pname, const GLfloat *param )
    }
 
    if (c.i != rmesa->hw.fog.cmd[FOG_C] || d.i != rmesa->hw.fog.cmd[FOG_D]) {
-      RADEON_STATECHANGE( rmesa, fog );
+      R200_STATECHANGE( rmesa, fog );
       rmesa->hw.fog.cmd[FOG_C] = c.i;
       rmesa->hw.fog.cmd[FOG_D] = d.i;
    }
@@ -409,7 +412,7 @@ static GLboolean intersect_rect( XF86DRIClipRectPtr out,
 }
 
 
-void radeonRecalcScissorRects( radeonContextPtr rmesa )
+void r200RecalcScissorRects( r200ContextPtr rmesa )
 {
    XF86DRIClipRectPtr out;
    int i;
@@ -430,7 +433,7 @@ void radeonRecalcScissorRects( radeonContextPtr rmesa )
 		 sizeof(XF86DRIClipRectRec) );
 
       if (!rmesa->state.scissor.numAllocedClipRects) {
-/*  	 FALLBACK( rmesa, RADEON_FALLBACK_MEMORY, GL_TRUE ); */
+/*  	 FALLBACK( rmesa, R200_FALLBACK_MEMORY, GL_TRUE ); */
 	 rmesa->state.scissor.numAllocedClipRects = 0;
 	 return;
       }
@@ -450,9 +453,9 @@ void radeonRecalcScissorRects( radeonContextPtr rmesa )
 }
 
 
-static void radeonUpdateScissor( GLcontext *ctx )
+static void r200UpdateScissor( GLcontext *ctx )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
    if ( rmesa->dri.drawable ) {
       __DRIdrawablePrivate *dPriv = rmesa->dri.drawable;
@@ -467,19 +470,19 @@ static void radeonUpdateScissor( GLcontext *ctx )
       rmesa->state.scissor.rect.x2 = w + dPriv->x + 1;
       rmesa->state.scissor.rect.y2 = h + dPriv->y + 1;
 
-      radeonRecalcScissorRects( rmesa );
+      r200RecalcScissorRects( rmesa );
    }
 }
 
 
-static void radeonScissor( GLcontext *ctx,
+static void r200Scissor( GLcontext *ctx,
 			   GLint x, GLint y, GLsizei w, GLsizei h )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
    if ( ctx->Scissor.Enabled ) {
-      RADEON_FIREVERTICES( rmesa );	/* don't pipeline cliprect changes */
-      radeonUpdateScissor( ctx );
+      R200_FIREVERTICES( rmesa );	/* don't pipeline cliprect changes */
+      r200UpdateScissor( ctx );
    }
 
 }
@@ -489,60 +492,60 @@ static void radeonScissor( GLcontext *ctx,
  * Culling
  */
 
-static void radeonCullFace( GLcontext *ctx, GLenum unused )
+static void r200CullFace( GLcontext *ctx, GLenum unused )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    GLuint s = rmesa->hw.set.cmd[SET_SE_CNTL];
    GLuint t = rmesa->hw.tcl.cmd[TCL_UCP_VERT_BLEND_CTL];
 
-   s |= RADEON_FFACE_SOLID | RADEON_BFACE_SOLID;
-   t &= ~(RADEON_CULL_FRONT | RADEON_CULL_BACK);
+   s |= R200_FFACE_SOLID | R200_BFACE_SOLID;
+   t &= ~(R200_CULL_FRONT | R200_CULL_BACK);
 
    if ( ctx->Polygon.CullFlag ) {
       switch ( ctx->Polygon.CullFaceMode ) {
       case GL_FRONT:
-	 s &= ~RADEON_FFACE_SOLID;
-	 t |= RADEON_CULL_FRONT;
+	 s &= ~R200_FFACE_SOLID;
+	 t |= R200_CULL_FRONT;
 	 break;
       case GL_BACK:
-	 s &= ~RADEON_BFACE_SOLID;
-	 t |= RADEON_CULL_BACK;
+	 s &= ~R200_BFACE_SOLID;
+	 t |= R200_CULL_BACK;
 	 break;
       case GL_FRONT_AND_BACK:
-	 s &= ~(RADEON_FFACE_SOLID | RADEON_BFACE_SOLID);
-	 t |= (RADEON_CULL_FRONT | RADEON_CULL_BACK);
+	 s &= ~(R200_FFACE_SOLID | R200_BFACE_SOLID);
+	 t |= (R200_CULL_FRONT | R200_CULL_BACK);
 	 break;
       }
    }
 
    if ( rmesa->hw.set.cmd[SET_SE_CNTL] != s ) {
-      RADEON_STATECHANGE(rmesa, set );
+      R200_STATECHANGE(rmesa, set );
       rmesa->hw.set.cmd[SET_SE_CNTL] = s;
    }
 
    if ( rmesa->hw.tcl.cmd[TCL_UCP_VERT_BLEND_CTL] != t ) {
-      RADEON_STATECHANGE(rmesa, tcl );
+      R200_STATECHANGE(rmesa, tcl );
       rmesa->hw.tcl.cmd[TCL_UCP_VERT_BLEND_CTL] = t;
    }
 }
 
-static void radeonFrontFace( GLcontext *ctx, GLenum mode )
+static void r200FrontFace( GLcontext *ctx, GLenum mode )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
-   RADEON_STATECHANGE( rmesa, set );
-   rmesa->hw.set.cmd[SET_SE_CNTL] &= ~RADEON_FFACE_CULL_DIR_MASK;
+   R200_STATECHANGE( rmesa, set );
+   rmesa->hw.set.cmd[SET_SE_CNTL] &= ~R200_FFACE_CULL_DIR_MASK;
 
-   RADEON_STATECHANGE( rmesa, tcl );
-   rmesa->hw.tcl.cmd[TCL_UCP_VERT_BLEND_CTL] &= ~RADEON_CULL_FRONT_IS_CCW;
+   R200_STATECHANGE( rmesa, tcl );
+   rmesa->hw.tcl.cmd[TCL_UCP_VERT_BLEND_CTL] &= ~R200_CULL_FRONT_IS_CCW;
 
    switch ( mode ) {
    case GL_CW:
-      rmesa->hw.set.cmd[SET_SE_CNTL] |= RADEON_FFACE_CULL_CW;
+      rmesa->hw.set.cmd[SET_SE_CNTL] |= R200_FFACE_CULL_CW;
       break;
    case GL_CCW:
-      rmesa->hw.set.cmd[SET_SE_CNTL] |= RADEON_FFACE_CULL_CCW;
-      rmesa->hw.tcl.cmd[TCL_UCP_VERT_BLEND_CTL] |= RADEON_CULL_FRONT_IS_CCW;
+      rmesa->hw.set.cmd[SET_SE_CNTL] |= R200_FFACE_CULL_CCW;
+      rmesa->hw.tcl.cmd[TCL_UCP_VERT_BLEND_CTL] |= R200_CULL_FRONT_IS_CCW;
       break;
    }
 }
@@ -551,28 +554,28 @@ static void radeonFrontFace( GLcontext *ctx, GLenum mode )
 /* =============================================================
  * Line state
  */
-static void radeonLineWidth( GLcontext *ctx, GLfloat widthf )
+static void r200LineWidth( GLcontext *ctx, GLfloat widthf )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
-   RADEON_STATECHANGE( rmesa, lin );
-   RADEON_STATECHANGE( rmesa, set );
+   R200_STATECHANGE( rmesa, lin );
+   R200_STATECHANGE( rmesa, set );
 
    /* Line width is stored in U6.4 format.
     */
    rmesa->hw.lin.cmd[LIN_SE_LINE_WIDTH] = (GLuint)(widthf * 16.0);
    if ( widthf > 1.0 ) {
-      rmesa->hw.set.cmd[SET_SE_CNTL] |=  RADEON_WIDELINE_ENABLE;
+      rmesa->hw.set.cmd[SET_SE_CNTL] |=  R200_WIDELINE_ENABLE;
    } else {
-      rmesa->hw.set.cmd[SET_SE_CNTL] &= ~RADEON_WIDELINE_ENABLE;
+      rmesa->hw.set.cmd[SET_SE_CNTL] &= ~R200_WIDELINE_ENABLE;
    }
 }
 
-static void radeonLineStipple( GLcontext *ctx, GLint factor, GLushort pattern )
+static void r200LineStipple( GLcontext *ctx, GLint factor, GLushort pattern )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
-   RADEON_STATECHANGE( rmesa, lin );
+   R200_STATECHANGE( rmesa, lin );
    rmesa->hw.lin.cmd[LIN_RE_LINE_PATTERN] = 
       ((((GLuint)factor & 0xff) << 16) | ((GLuint)pattern));
 }
@@ -581,19 +584,19 @@ static void radeonLineStipple( GLcontext *ctx, GLint factor, GLushort pattern )
 /* =============================================================
  * Masks
  */
-static void radeonColorMask( GLcontext *ctx,
+static void r200ColorMask( GLcontext *ctx,
 			     GLboolean r, GLboolean g,
 			     GLboolean b, GLboolean a )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   GLuint mask = radeonPackColor( rmesa->radeonScreen->cpp,
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
+   GLuint mask = r200PackColor( rmesa->r200Screen->cpp,
 				  ctx->Color.ColorMask[RCOMP],
 				  ctx->Color.ColorMask[GCOMP],
 				  ctx->Color.ColorMask[BCOMP],
 				  ctx->Color.ColorMask[ACOMP] );
 
    if ( rmesa->hw.msk.cmd[MSK_RB3D_PLANEMASK] != mask ) {
-      RADEON_STATECHANGE( rmesa, msk );
+      R200_STATECHANGE( rmesa, msk );
       rmesa->hw.msk.cmd[MSK_RB3D_PLANEMASK] = mask;
    }
 }
@@ -603,22 +606,22 @@ static void radeonColorMask( GLcontext *ctx,
  * Polygon state
  */
 
-static void radeonPolygonOffset( GLcontext *ctx,
+static void r200PolygonOffset( GLcontext *ctx,
 				 GLfloat factor, GLfloat units )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    GLfloat constant = units * rmesa->state.depth.scale;
 
-   RADEON_STATECHANGE( rmesa, zbs );
+   R200_STATECHANGE( rmesa, zbs );
    rmesa->hw.zbs.cmd[ZBS_SE_ZBIAS_FACTOR]   = *(GLuint *)&factor;
    rmesa->hw.zbs.cmd[ZBS_SE_ZBIAS_CONSTANT] = *(GLuint *)&constant;
 }
 
-static void radeonPolygonStipple( GLcontext *ctx, const GLubyte *mask )
+static void r200PolygonStipple( GLcontext *ctx, const GLubyte *mask )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    GLuint i;
-   drmRadeonStipple stipple;
+   drmR200Stipple stipple;
 
    /* Must flip pattern upside down.
     */
@@ -628,29 +631,29 @@ static void radeonPolygonStipple( GLcontext *ctx, const GLubyte *mask )
 
    /* TODO: push this into cmd mechanism
     */
-   RADEON_FIREVERTICES( rmesa );
+   R200_FIREVERTICES( rmesa );
    LOCK_HARDWARE( rmesa );
 
    /* FIXME: Use window x,y offsets into stipple RAM.
     */
    stipple.mask = rmesa->state.stipple.mask;
-   drmCommandWrite( rmesa->dri.fd, DRM_RADEON_STIPPLE, 
-                    &stipple, sizeof(drmRadeonStipple) );
+   drmCommandWrite( rmesa->dri.fd, DRM_R200_STIPPLE, 
+                    &stipple, sizeof(drmR200Stipple) );
    UNLOCK_HARDWARE( rmesa );
 }
 
-static void radeonPolygonMode( GLcontext *ctx, GLenum face, GLenum mode )
+static void r200PolygonMode( GLcontext *ctx, GLenum face, GLenum mode )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    GLboolean flag = (ctx->_TriangleCaps & DD_TRI_UNFILLED) != 0;
 
    /* Can't generally do unfilled via tcl, but some good special
     * cases work. 
     */
-   TCL_FALLBACK( ctx, RADEON_TCL_FALLBACK_UNFILLED, flag);
+   TCL_FALLBACK( ctx, R200_TCL_FALLBACK_UNFILLED, flag);
    if (rmesa->TclFallback) {
-      radeonChooseRenderState( ctx );
-      radeonChooseVertexState( ctx );
+      r200ChooseRenderState( ctx );
+      r200ChooseVertexState( ctx );
    }
 }
 
@@ -666,73 +669,73 @@ static void radeonPolygonMode( GLcontext *ctx, GLenum face, GLenum mode )
 /* Examine lighting and texture state to determine if separate specular
  * should be enabled.
  */
-static void radeonUpdateSpecular( GLcontext *ctx )
+static void r200UpdateSpecular( GLcontext *ctx )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    CARD32 p = rmesa->hw.ctx.cmd[CTX_PP_CNTL];
 
    if ( ctx->_TriangleCaps & DD_SEPARATE_SPECULAR ) {
-      p |=  RADEON_SPECULAR_ENABLE;
+      p |=  R200_SPECULAR_ENABLE;
    } else {
-      p &= ~RADEON_SPECULAR_ENABLE;
+      p &= ~R200_SPECULAR_ENABLE;
    }
 
    if ( rmesa->hw.ctx.cmd[CTX_PP_CNTL] != p ) {
-      RADEON_STATECHANGE( rmesa, ctx );
+      R200_STATECHANGE( rmesa, ctx );
       rmesa->hw.ctx.cmd[CTX_PP_CNTL] = p;
    }
 
    /* Bizzare: have to leave lighting enabled to get fog.
     */
-   RADEON_STATECHANGE( rmesa, tcl );
+   R200_STATECHANGE( rmesa, tcl );
    if ((ctx->Light.Enabled &&
 	ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR)) {
-      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] |= RADEON_TCL_COMPUTE_SPECULAR;
-      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] |= RADEON_TCL_COMPUTE_DIFFUSE;
-      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] |= RADEON_TCL_VTX_PK_SPEC;
-      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] |= RADEON_TCL_VTX_PK_DIFFUSE;
-      rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] |= RADEON_LIGHTING_ENABLE;
+      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] |= R200_TCL_COMPUTE_SPECULAR;
+      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] |= R200_TCL_COMPUTE_DIFFUSE;
+      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] |= R200_TCL_VTX_PK_SPEC;
+      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] |= R200_TCL_VTX_PK_DIFFUSE;
+      rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] |= R200_LIGHTING_ENABLE;
    }
    else if (ctx->Fog.Enabled) {
       if (ctx->Light.Enabled) {
-	 rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] |= RADEON_TCL_COMPUTE_SPECULAR;
-	 rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] |= RADEON_TCL_COMPUTE_DIFFUSE;
-	 rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] |= RADEON_TCL_VTX_PK_SPEC;
-	 rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] |= RADEON_TCL_VTX_PK_DIFFUSE;
-	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] |= RADEON_LIGHTING_ENABLE;
+	 rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] |= R200_TCL_COMPUTE_SPECULAR;
+	 rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] |= R200_TCL_COMPUTE_DIFFUSE;
+	 rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] |= R200_TCL_VTX_PK_SPEC;
+	 rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] |= R200_TCL_VTX_PK_DIFFUSE;
+	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] |= R200_LIGHTING_ENABLE;
       } else {
-	 rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] |= RADEON_TCL_COMPUTE_SPECULAR;
-	 rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] &= ~RADEON_TCL_COMPUTE_DIFFUSE;
-	 rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] |= RADEON_TCL_VTX_PK_SPEC;
-	 rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] |= RADEON_TCL_VTX_PK_DIFFUSE;
-	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] |= RADEON_LIGHTING_ENABLE;
+	 rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] |= R200_TCL_COMPUTE_SPECULAR;
+	 rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] &= ~R200_TCL_COMPUTE_DIFFUSE;
+	 rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] |= R200_TCL_VTX_PK_SPEC;
+	 rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] |= R200_TCL_VTX_PK_DIFFUSE;
+	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] |= R200_LIGHTING_ENABLE;
       }
    }
    else if (ctx->Light.Enabled) {
-      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] &= ~RADEON_TCL_COMPUTE_SPECULAR;
-      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] |= RADEON_TCL_COMPUTE_DIFFUSE;
-      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] &= ~RADEON_TCL_VTX_PK_SPEC;
-      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] |= RADEON_TCL_VTX_PK_DIFFUSE;
-      rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] |= RADEON_LIGHTING_ENABLE;
+      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] &= ~R200_TCL_COMPUTE_SPECULAR;
+      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] |= R200_TCL_COMPUTE_DIFFUSE;
+      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] &= ~R200_TCL_VTX_PK_SPEC;
+      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] |= R200_TCL_VTX_PK_DIFFUSE;
+      rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] |= R200_LIGHTING_ENABLE;
    } else if (ctx->Fog.ColorSumEnabled ) {
-      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] &= ~RADEON_TCL_COMPUTE_SPECULAR;
-      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] &= ~RADEON_TCL_COMPUTE_DIFFUSE;
-      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] |= RADEON_TCL_VTX_PK_SPEC;
-      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] |= RADEON_TCL_VTX_PK_DIFFUSE;
-      rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] &= ~RADEON_LIGHTING_ENABLE;
+      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] &= ~R200_TCL_COMPUTE_SPECULAR;
+      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] &= ~R200_TCL_COMPUTE_DIFFUSE;
+      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] |= R200_TCL_VTX_PK_SPEC;
+      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] |= R200_TCL_VTX_PK_DIFFUSE;
+      rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] &= ~R200_LIGHTING_ENABLE;
    } else {
-      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] &= ~RADEON_TCL_COMPUTE_SPECULAR;
-      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] &= ~RADEON_TCL_COMPUTE_DIFFUSE;
-      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] &= ~RADEON_TCL_VTX_PK_SPEC;
-      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] |= RADEON_TCL_VTX_PK_DIFFUSE;
-      rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] &= ~RADEON_LIGHTING_ENABLE;
+      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] &= ~R200_TCL_COMPUTE_SPECULAR;
+      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] &= ~R200_TCL_COMPUTE_DIFFUSE;
+      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] &= ~R200_TCL_VTX_PK_SPEC;
+      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] |= R200_TCL_VTX_PK_DIFFUSE;
+      rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] &= ~R200_LIGHTING_ENABLE;
    }
 
    /* Update vertex/render formats
     */
    if (rmesa->TclFallback) { 
-      radeonChooseRenderState( ctx );
-      radeonChooseVertexState( ctx );
+      r200ChooseRenderState( ctx );
+      r200ChooseVertexState( ctx );
    }
 }
 
@@ -747,14 +750,14 @@ static void radeonUpdateSpecular( GLcontext *ctx )
  */
 static void update_global_ambient( GLcontext *ctx )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   float *fcmd = (float *)RADEON_DB_STATE( glt );
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
+   float *fcmd = (float *)R200_DB_STATE( glt );
 
    /* Need to do more if both emmissive & ambient are PREMULT:
     */
    if ((rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] &
-       ((3 << RADEON_EMISSIVE_SOURCE_SHIFT) |
-	(3 << RADEON_AMBIENT_SOURCE_SHIFT))) == 0) 
+       ((3 << R200_EMISSIVE_SOURCE_SHIFT) |
+	(3 << R200_AMBIENT_SOURCE_SHIFT))) == 0) 
    {
       COPY_3V( &fcmd[GLT_RED], 
 	       ctx->Light.Material[0].Emission);
@@ -767,7 +770,7 @@ static void update_global_ambient( GLcontext *ctx )
       COPY_3V( &fcmd[GLT_RED], ctx->Light.Model.Ambient );
    }
    
-   RADEON_DB_STATECHANGE(rmesa, &rmesa->hw.glt);
+   R200_DB_STATECHANGE(rmesa, &rmesa->hw.glt);
 }
 
 /* Update on change to 
@@ -784,8 +787,8 @@ static void update_light_colors( GLcontext *ctx, GLuint p )
 /*     fprintf(stderr, "%s\n", __FUNCTION__); */
 
    if (l->Enabled) {
-      radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-      float *fcmd = (float *)RADEON_DB_STATE( lit[p] );
+      r200ContextPtr rmesa = R200_CONTEXT(ctx);
+      float *fcmd = (float *)R200_DB_STATE( lit[p] );
       GLuint bitmask = ctx->Light.ColorMaterialBitmask;
       struct gl_material *mat = &ctx->Light.Material[0];
 
@@ -805,7 +808,7 @@ static void update_light_colors( GLcontext *ctx, GLuint p )
       if ((bitmask & FRONT_SPECULAR_BIT) == 0) 
 	 SELF_SCALE_3V( &fcmd[LIT_SPECULAR_RED], mat->Specular );
 
-      RADEON_DB_STATECHANGE( rmesa, &rmesa->hw.lit[p] );
+      R200_DB_STATECHANGE( rmesa, &rmesa->hw.lit[p] );
    }
 }
 
@@ -826,47 +829,47 @@ static void check_twoside_fallback( GLcontext *ctx )
 	 fallback = GL_TRUE;
    }
 
-   TCL_FALLBACK( ctx, RADEON_TCL_FALLBACK_LIGHT_TWOSIDE, fallback );
+   TCL_FALLBACK( ctx, R200_TCL_FALLBACK_LIGHT_TWOSIDE, fallback );
 }
 
-static void radeonColorMaterial( GLcontext *ctx, GLenum face, GLenum mode )
+static void r200ColorMaterial( GLcontext *ctx, GLenum face, GLenum mode )
 {
    if (ctx->Light.ColorMaterialEnabled) {
-      radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+      r200ContextPtr rmesa = R200_CONTEXT(ctx);
       GLuint light_model_ctl = rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL];
       GLuint mask = ctx->Light.ColorMaterialBitmask;
 
       /* Default to PREMULT:
        */
-      light_model_ctl &= ~((3 << RADEON_EMISSIVE_SOURCE_SHIFT) |
-			   (3 << RADEON_AMBIENT_SOURCE_SHIFT) |
-			   (3 << RADEON_DIFFUSE_SOURCE_SHIFT) |
-			   (3 << RADEON_SPECULAR_SOURCE_SHIFT)); 
+      light_model_ctl &= ~((3 << R200_EMISSIVE_SOURCE_SHIFT) |
+			   (3 << R200_AMBIENT_SOURCE_SHIFT) |
+			   (3 << R200_DIFFUSE_SOURCE_SHIFT) |
+			   (3 << R200_SPECULAR_SOURCE_SHIFT)); 
    
       if (mask & FRONT_EMISSION_BIT) {
-	 light_model_ctl |= (RADEON_LM_SOURCE_VERTEX_DIFFUSE <<
-			     RADEON_EMISSIVE_SOURCE_SHIFT);
+	 light_model_ctl |= (R200_LM_SOURCE_VERTEX_DIFFUSE <<
+			     R200_EMISSIVE_SOURCE_SHIFT);
       }
 
       if (mask & FRONT_AMBIENT_BIT) {
-	 light_model_ctl |= (RADEON_LM_SOURCE_VERTEX_DIFFUSE <<
-			     RADEON_AMBIENT_SOURCE_SHIFT);
+	 light_model_ctl |= (R200_LM_SOURCE_VERTEX_DIFFUSE <<
+			     R200_AMBIENT_SOURCE_SHIFT);
       }
 	 
       if (mask & FRONT_DIFFUSE_BIT) {
-	 light_model_ctl |= (RADEON_LM_SOURCE_VERTEX_DIFFUSE <<
-			     RADEON_DIFFUSE_SOURCE_SHIFT);
+	 light_model_ctl |= (R200_LM_SOURCE_VERTEX_DIFFUSE <<
+			     R200_DIFFUSE_SOURCE_SHIFT);
       }
    
       if (mask & FRONT_SPECULAR_BIT) {
-	 light_model_ctl |= (RADEON_LM_SOURCE_VERTEX_DIFFUSE <<
-			     RADEON_SPECULAR_SOURCE_SHIFT);
+	 light_model_ctl |= (R200_LM_SOURCE_VERTEX_DIFFUSE <<
+			     R200_SPECULAR_SOURCE_SHIFT);
       }
    
       if (light_model_ctl != rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL]) {
 	 GLuint p;
 
-	 RADEON_STATECHANGE( rmesa, tcl );
+	 R200_STATECHANGE( rmesa, tcl );
 	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] = light_model_ctl;      
 
 	 for (p = 0 ; p < MAX_LIGHTS; p++) 
@@ -877,17 +880,17 @@ static void radeonColorMaterial( GLcontext *ctx, GLenum face, GLenum mode )
    check_twoside_fallback( ctx );
 }
 
-void radeonUpdateMaterial( GLcontext *ctx )
+void r200UpdateMaterial( GLcontext *ctx )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   GLfloat *fcmd = (GLfloat *)RADEON_DB_STATE( mtl );
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
+   GLfloat *fcmd = (GLfloat *)R200_DB_STATE( mtl );
    GLuint p;
    GLuint mask = ~0;
    
    if (ctx->Light.ColorMaterialEnabled)
       mask &= ~ctx->Light.ColorMaterialBitmask;
 
-   if (RADEON_DEBUG & DEBUG_STATE)
+   if (R200_DEBUG & DEBUG_STATE)
       fprintf(stderr, "%s\n", __FUNCTION__);
 
       
@@ -919,14 +922,14 @@ void radeonUpdateMaterial( GLcontext *ctx )
       fcmd[MTL_SHININESS]       = ctx->Light.Material[0].Shininess;
    }
 
-   if (RADEON_DB_STATECHANGE( rmesa, &rmesa->hw.mtl )) {
+   if (R200_DB_STATECHANGE( rmesa, &rmesa->hw.mtl )) {
       for (p = 0 ; p < MAX_LIGHTS; p++) 
 	 update_light_colors( ctx, p );
 
       check_twoside_fallback( ctx );
       update_global_ambient( ctx );
    }
-   else if (RADEON_DEBUG & (DEBUG_PRIMS|DEBUG_STATE))
+   else if (R200_DEBUG & (DEBUG_PRIMS|DEBUG_STATE))
       fprintf(stderr, "%s: Elided noop material call\n", __FUNCTION__);
 }
 
@@ -949,7 +952,7 @@ void radeonUpdateMaterial( GLcontext *ctx )
  */
 static void update_light( GLcontext *ctx )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
    /* Have to check these, or have an automatic shortcircuit mechanism
     * to remove noop statechanges. (Or just do a better job on the
@@ -959,9 +962,9 @@ static void update_light( GLcontext *ctx )
       GLuint tmp = rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL];
 
       if (ctx->_NeedEyeCoords)
-	 tmp &= ~RADEON_LIGHT_IN_MODELSPACE;
+	 tmp &= ~R200_LIGHT_IN_MODELSPACE;
       else
-	 tmp |= RADEON_LIGHT_IN_MODELSPACE;
+	 tmp |= R200_LIGHT_IN_MODELSPACE;
       
 
       /* Leave this test disabled: (unexplained q3 lockup) (even with
@@ -969,29 +972,29 @@ static void update_light( GLcontext *ctx )
       */
       if (tmp != rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL]) 
       {
-	 RADEON_STATECHANGE( rmesa, tcl );
+	 R200_STATECHANGE( rmesa, tcl );
 	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] = tmp;
       }
    }
 
    {
-      GLfloat *fcmd = (GLfloat *)RADEON_DB_STATE( eye );
+      GLfloat *fcmd = (GLfloat *)R200_DB_STATE( eye );
       fcmd[EYE_X] = ctx->_EyeZDir[0];
       fcmd[EYE_Y] = ctx->_EyeZDir[1];
       fcmd[EYE_Z] = - ctx->_EyeZDir[2];
       fcmd[EYE_RESCALE_FACTOR] = ctx->_ModelViewInvScale;
-      RADEON_DB_STATECHANGE( rmesa, &rmesa->hw.eye );
+      R200_DB_STATECHANGE( rmesa, &rmesa->hw.eye );
    }
 
 
-/*     RADEON_STATECHANGE( rmesa, glt ); */
+/*     R200_STATECHANGE( rmesa, glt ); */
 
    if (ctx->Light.Enabled) {
       GLint p;
       for (p = 0 ; p < MAX_LIGHTS; p++) {
 	 if (ctx->Light.Light[p].Enabled) {
 	    struct gl_light *l = &ctx->Light.Light[p];
-	    GLfloat *fcmd = (GLfloat *)RADEON_DB_STATE( lit[p] );
+	    GLfloat *fcmd = (GLfloat *)R200_DB_STATE( lit[p] );
 	    
 	    if (l->EyePosition[3] == 0.0) {
 	       COPY_3FV( &fcmd[LIT_POSITION_X], l->_VP_inf_norm ); 
@@ -1006,16 +1009,16 @@ static void update_light( GLcontext *ctx )
 	       fcmd[LIT_DIRECTION_W] = 0;
 	    }
 
-	    RADEON_DB_STATECHANGE( rmesa, &rmesa->hw.lit[p] );
+	    R200_DB_STATECHANGE( rmesa, &rmesa->hw.lit[p] );
 	 }
       }
    }
 }
 
-static void radeonLightfv( GLcontext *ctx, GLenum light,
+static void r200Lightfv( GLcontext *ctx, GLenum light,
 			   GLenum pname, const GLfloat *params )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    GLint p = light - GL_LIGHT0;
    struct gl_light *l = &ctx->Light.Light[p];
    GLfloat *fcmd = (GLfloat *)rmesa->hw.lit[p].cmd;
@@ -1034,10 +1037,10 @@ static void radeonLightfv( GLcontext *ctx, GLenum light,
 
    case GL_POSITION: {
       /* positions picked up in update_light, but can do flag here */	
-      GLuint flag = (p&1)? RADEON_LIGHT_1_IS_LOCAL : RADEON_LIGHT_0_IS_LOCAL;
+      GLuint flag = (p&1)? R200_LIGHT_1_IS_LOCAL : R200_LIGHT_0_IS_LOCAL;
       GLuint idx = TCL_PER_LIGHT_CTL_0 + p/2;
 
-      RADEON_STATECHANGE(rmesa, tcl);
+      R200_STATECHANGE(rmesa, tcl);
       if (l->EyePosition[3] != 0.0F)
 	 rmesa->hw.tcl.cmd[idx] |= flag;
       else
@@ -1046,18 +1049,18 @@ static void radeonLightfv( GLcontext *ctx, GLenum light,
    }
 
    case GL_SPOT_EXPONENT:
-      RADEON_STATECHANGE(rmesa, lit[p]);
+      R200_STATECHANGE(rmesa, lit[p]);
       fcmd[LIT_SPOT_EXPONENT] = params[0];
       break;
 
    case GL_SPOT_CUTOFF: {
-      GLuint flag = (p&1) ? RADEON_LIGHT_1_IS_SPOT : RADEON_LIGHT_0_IS_SPOT;
+      GLuint flag = (p&1) ? R200_LIGHT_1_IS_SPOT : R200_LIGHT_0_IS_SPOT;
       GLuint idx = TCL_PER_LIGHT_CTL_0 + p/2;
 
-      RADEON_STATECHANGE(rmesa, lit[p]);
+      R200_STATECHANGE(rmesa, lit[p]);
       fcmd[LIT_SPOT_CUTOFF] = l->_CosCutoff;
 
-      RADEON_STATECHANGE(rmesa, tcl);
+      R200_STATECHANGE(rmesa, tcl);
       if (l->SpotCutoff != 180.0F)
 	 rmesa->hw.tcl.cmd[idx] |= flag;
       else
@@ -1066,15 +1069,15 @@ static void radeonLightfv( GLcontext *ctx, GLenum light,
    }
 
    case GL_CONSTANT_ATTENUATION:
-      RADEON_STATECHANGE(rmesa, lit[p]);
+      R200_STATECHANGE(rmesa, lit[p]);
       fcmd[LIT_ATTEN_CONST] = params[0];
       break;
    case GL_LINEAR_ATTENUATION:
-      RADEON_STATECHANGE(rmesa, lit[p]);
+      R200_STATECHANGE(rmesa, lit[p]);
       fcmd[LIT_ATTEN_LINEAR] = params[0];
       break;
    case GL_QUADRATIC_ATTENUATION:
-      RADEON_STATECHANGE(rmesa, lit[p]);
+      R200_STATECHANGE(rmesa, lit[p]);
       fcmd[LIT_ATTEN_QUADRATIC] = params[0];
       break;
    default:
@@ -1086,10 +1089,10 @@ static void radeonLightfv( GLcontext *ctx, GLenum light,
 		  
 
 
-static void radeonLightModelfv( GLcontext *ctx, GLenum pname,
+static void r200LightModelfv( GLcontext *ctx, GLenum pname,
 				const GLfloat *param )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
    switch (pname) {
       case GL_LIGHT_MODEL_AMBIENT: 
@@ -1097,38 +1100,38 @@ static void radeonLightModelfv( GLcontext *ctx, GLenum pname,
 	 break;
 
       case GL_LIGHT_MODEL_LOCAL_VIEWER:
-	 RADEON_STATECHANGE( rmesa, tcl );
+	 R200_STATECHANGE( rmesa, tcl );
 	 if (ctx->Light.Model.LocalViewer)
-	    rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] |= RADEON_LOCAL_VIEWER;
+	    rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] |= R200_LOCAL_VIEWER;
 	 else
-	    rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] &= ~RADEON_LOCAL_VIEWER;
+	    rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] &= ~R200_LOCAL_VIEWER;
          break;
 
       case GL_LIGHT_MODEL_TWO_SIDE:
-	 RADEON_STATECHANGE( rmesa, tcl );
+	 R200_STATECHANGE( rmesa, tcl );
 	 if (ctx->Light.Model.TwoSide)
-	    rmesa->hw.tcl.cmd[TCL_UCP_VERT_BLEND_CTL] |= RADEON_LIGHT_TWOSIDE;
+	    rmesa->hw.tcl.cmd[TCL_UCP_VERT_BLEND_CTL] |= R200_LIGHT_TWOSIDE;
 	 else
-	    rmesa->hw.tcl.cmd[TCL_UCP_VERT_BLEND_CTL] &= ~RADEON_LIGHT_TWOSIDE;
+	    rmesa->hw.tcl.cmd[TCL_UCP_VERT_BLEND_CTL] &= ~R200_LIGHT_TWOSIDE;
 
 	 check_twoside_fallback( ctx );
 
 	 if (rmesa->TclFallback) {
-	    radeonChooseRenderState( ctx );
-	    radeonChooseVertexState( ctx );
+	    r200ChooseRenderState( ctx );
+	    r200ChooseVertexState( ctx );
 	 }
          break;
 
       case GL_LIGHT_MODEL_COLOR_CONTROL:
-	 radeonUpdateSpecular(ctx);
+	 r200UpdateSpecular(ctx);
 
-	 RADEON_STATECHANGE( rmesa, tcl );
+	 R200_STATECHANGE( rmesa, tcl );
 	 if (ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR) 
 	    rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] &= 
-	       ~RADEON_DIFFUSE_SPECULAR_COMBINE;
+	       ~R200_DIFFUSE_SPECULAR_COMBINE;
 	 else
 	    rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] |= 
-	       RADEON_DIFFUSE_SPECULAR_COMBINE;
+	       R200_DIFFUSE_SPECULAR_COMBINE;
          break;
 
       default:
@@ -1136,35 +1139,35 @@ static void radeonLightModelfv( GLcontext *ctx, GLenum pname,
    }
 }
 
-static void radeonShadeModel( GLcontext *ctx, GLenum mode )
+static void r200ShadeModel( GLcontext *ctx, GLenum mode )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    GLuint s = rmesa->hw.set.cmd[SET_SE_CNTL];
 
-   s &= ~(RADEON_DIFFUSE_SHADE_MASK |
-	  RADEON_ALPHA_SHADE_MASK |
-	  RADEON_SPECULAR_SHADE_MASK |
-	  RADEON_FOG_SHADE_MASK);
+   s &= ~(R200_DIFFUSE_SHADE_MASK |
+	  R200_ALPHA_SHADE_MASK |
+	  R200_SPECULAR_SHADE_MASK |
+	  R200_FOG_SHADE_MASK);
 
    switch ( mode ) {
    case GL_FLAT:
-      s |= (RADEON_DIFFUSE_SHADE_FLAT |
-	    RADEON_ALPHA_SHADE_FLAT |
-	    RADEON_SPECULAR_SHADE_FLAT |
-	    RADEON_FOG_SHADE_FLAT);
+      s |= (R200_DIFFUSE_SHADE_FLAT |
+	    R200_ALPHA_SHADE_FLAT |
+	    R200_SPECULAR_SHADE_FLAT |
+	    R200_FOG_SHADE_FLAT);
       break;
    case GL_SMOOTH:
-      s |= (RADEON_DIFFUSE_SHADE_GOURAUD |
-	    RADEON_ALPHA_SHADE_GOURAUD |
-	    RADEON_SPECULAR_SHADE_GOURAUD |
-	    RADEON_FOG_SHADE_GOURAUD);
+      s |= (R200_DIFFUSE_SHADE_GOURAUD |
+	    R200_ALPHA_SHADE_GOURAUD |
+	    R200_SPECULAR_SHADE_GOURAUD |
+	    R200_FOG_SHADE_GOURAUD);
       break;
    default:
       return;
    }
 
    if ( rmesa->hw.set.cmd[SET_SE_CNTL] != s ) {
-      RADEON_STATECHANGE( rmesa, set );
+      R200_STATECHANGE( rmesa, set );
       rmesa->hw.set.cmd[SET_SE_CNTL] = s;
    }
 }
@@ -1174,29 +1177,29 @@ static void radeonShadeModel( GLcontext *ctx, GLenum mode )
  * User clip planes
  */
 
-static void radeonClipPlane( GLcontext *ctx, GLenum plane, const GLfloat *eq )
+static void r200ClipPlane( GLcontext *ctx, GLenum plane, const GLfloat *eq )
 {
    GLint p = (GLint) plane - (GLint) GL_CLIP_PLANE0;
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    GLint *ip = (GLint *)ctx->Transform._ClipUserPlane[p];
 
-   RADEON_STATECHANGE( rmesa, ucp[p] );
+   R200_STATECHANGE( rmesa, ucp[p] );
    rmesa->hw.ucp[p].cmd[UCP_X] = ip[0];
    rmesa->hw.ucp[p].cmd[UCP_Y] = ip[1];
    rmesa->hw.ucp[p].cmd[UCP_Z] = ip[2];
    rmesa->hw.ucp[p].cmd[UCP_W] = ip[3];
 }
 
-static void radeonUpdateClipPlanes( GLcontext *ctx )
+static void r200UpdateClipPlanes( GLcontext *ctx )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    GLuint p;
 
    for (p = 0; p < ctx->Const.MaxClipPlanes; p++) {
       if (ctx->Transform.ClipEnabled[p]) {
 	 GLint *ip = (GLint *)ctx->Transform._ClipUserPlane[p];
 
-	 RADEON_STATECHANGE( rmesa, ucp[p] );
+	 R200_STATECHANGE( rmesa, ucp[p] );
 	 rmesa->hw.ucp[p].cmd[UCP_X] = ip[0];
 	 rmesa->hw.ucp[p].cmd[UCP_Y] = ip[1];
 	 rmesa->hw.ucp[p].cmd[UCP_Z] = ip[2];
@@ -1210,142 +1213,142 @@ static void radeonUpdateClipPlanes( GLcontext *ctx )
  * Stencil
  */
 
-static void radeonStencilFunc( GLcontext *ctx, GLenum func,
+static void r200StencilFunc( GLcontext *ctx, GLenum func,
 			       GLint ref, GLuint mask )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   GLuint refmask = ((ctx->Stencil.Ref << RADEON_STENCIL_REF_SHIFT) |
-		     (ctx->Stencil.ValueMask << RADEON_STENCIL_MASK_SHIFT));
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
+   GLuint refmask = ((ctx->Stencil.Ref << R200_STENCIL_REF_SHIFT) |
+		     (ctx->Stencil.ValueMask << R200_STENCIL_MASK_SHIFT));
 
-   RADEON_STATECHANGE( rmesa, ctx );
-   RADEON_STATECHANGE( rmesa, msk );
+   R200_STATECHANGE( rmesa, ctx );
+   R200_STATECHANGE( rmesa, msk );
 
-   rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] &= ~RADEON_STENCIL_TEST_MASK;
-   rmesa->hw.msk.cmd[MSK_RB3D_STENCILREFMASK] &= ~(RADEON_STENCIL_REF_MASK|
-						   RADEON_STENCIL_VALUE_MASK);
+   rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] &= ~R200_STENCIL_TEST_MASK;
+   rmesa->hw.msk.cmd[MSK_RB3D_STENCILREFMASK] &= ~(R200_STENCIL_REF_MASK|
+						   R200_STENCIL_VALUE_MASK);
 
    switch ( ctx->Stencil.Function ) {
    case GL_NEVER:
-      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_STENCIL_TEST_NEVER;
+      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_STENCIL_TEST_NEVER;
       break;
    case GL_LESS:
-      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_STENCIL_TEST_LESS;
+      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_STENCIL_TEST_LESS;
       break;
    case GL_EQUAL:
-      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_STENCIL_TEST_EQUAL;
+      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_STENCIL_TEST_EQUAL;
       break;
    case GL_LEQUAL:
-      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_STENCIL_TEST_LEQUAL;
+      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_STENCIL_TEST_LEQUAL;
       break;
    case GL_GREATER:
-      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_STENCIL_TEST_GREATER;
+      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_STENCIL_TEST_GREATER;
       break;
    case GL_NOTEQUAL:
-      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_STENCIL_TEST_NEQUAL;
+      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_STENCIL_TEST_NEQUAL;
       break;
    case GL_GEQUAL:
-      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_STENCIL_TEST_GEQUAL;
+      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_STENCIL_TEST_GEQUAL;
       break;
    case GL_ALWAYS:
-      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_STENCIL_TEST_ALWAYS;
+      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_STENCIL_TEST_ALWAYS;
       break;
    }
 
    rmesa->hw.msk.cmd[MSK_RB3D_STENCILREFMASK] |= refmask;
 }
 
-static void radeonStencilMask( GLcontext *ctx, GLuint mask )
+static void r200StencilMask( GLcontext *ctx, GLuint mask )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
-   RADEON_STATECHANGE( rmesa, msk );
-   rmesa->hw.msk.cmd[MSK_RB3D_STENCILREFMASK] &= ~RADEON_STENCIL_WRITE_MASK;
+   R200_STATECHANGE( rmesa, msk );
+   rmesa->hw.msk.cmd[MSK_RB3D_STENCILREFMASK] &= ~R200_STENCIL_WRITE_MASK;
    rmesa->hw.msk.cmd[MSK_RB3D_STENCILREFMASK] |=
-      (ctx->Stencil.WriteMask << RADEON_STENCIL_WRITEMASK_SHIFT);
+      (ctx->Stencil.WriteMask << R200_STENCIL_WRITEMASK_SHIFT);
 }
 
-static void radeonStencilOp( GLcontext *ctx, GLenum fail,
+static void r200StencilOp( GLcontext *ctx, GLenum fail,
 			     GLenum zfail, GLenum zpass )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
-   RADEON_STATECHANGE( rmesa, ctx );
-   rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] &= ~(RADEON_STENCIL_FAIL_MASK |
-					       RADEON_STENCIL_ZFAIL_MASK |
-					       RADEON_STENCIL_ZPASS_MASK);
+   R200_STATECHANGE( rmesa, ctx );
+   rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] &= ~(R200_STENCIL_FAIL_MASK |
+					       R200_STENCIL_ZFAIL_MASK |
+					       R200_STENCIL_ZPASS_MASK);
 
    switch ( ctx->Stencil.FailFunc ) {
    case GL_KEEP:
-      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_STENCIL_FAIL_KEEP;
+      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_STENCIL_FAIL_KEEP;
       break;
    case GL_ZERO:
-      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_STENCIL_FAIL_ZERO;
+      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_STENCIL_FAIL_ZERO;
       break;
    case GL_REPLACE:
-      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_STENCIL_FAIL_REPLACE;
+      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_STENCIL_FAIL_REPLACE;
       break;
    case GL_INCR:
-      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_STENCIL_FAIL_INC;
+      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_STENCIL_FAIL_INC;
       break;
    case GL_DECR:
-      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_STENCIL_FAIL_DEC;
+      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_STENCIL_FAIL_DEC;
       break;
    case GL_INVERT:
-      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_STENCIL_FAIL_INVERT;
+      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_STENCIL_FAIL_INVERT;
       break;
    }
 
    switch ( ctx->Stencil.ZFailFunc ) {
    case GL_KEEP:
-      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_STENCIL_ZFAIL_KEEP;
+      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_STENCIL_ZFAIL_KEEP;
       break;
    case GL_ZERO:
-      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_STENCIL_ZFAIL_ZERO;
+      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_STENCIL_ZFAIL_ZERO;
       break;
    case GL_REPLACE:
-      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_STENCIL_ZFAIL_REPLACE;
+      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_STENCIL_ZFAIL_REPLACE;
       break;
    case GL_INCR:
-      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_STENCIL_ZFAIL_INC;
+      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_STENCIL_ZFAIL_INC;
       break;
    case GL_DECR:
-      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_STENCIL_ZFAIL_DEC;
+      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_STENCIL_ZFAIL_DEC;
       break;
    case GL_INVERT:
-      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_STENCIL_ZFAIL_INVERT;
+      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_STENCIL_ZFAIL_INVERT;
       break;
    }
 
    switch ( ctx->Stencil.ZPassFunc ) {
    case GL_KEEP:
-      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_STENCIL_ZPASS_KEEP;
+      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_STENCIL_ZPASS_KEEP;
       break;
    case GL_ZERO:
-      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_STENCIL_ZPASS_ZERO;
+      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_STENCIL_ZPASS_ZERO;
       break;
    case GL_REPLACE:
-      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_STENCIL_ZPASS_REPLACE;
+      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_STENCIL_ZPASS_REPLACE;
       break;
    case GL_INCR:
-      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_STENCIL_ZPASS_INC;
+      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_STENCIL_ZPASS_INC;
       break;
    case GL_DECR:
-      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_STENCIL_ZPASS_DEC;
+      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_STENCIL_ZPASS_DEC;
       break;
    case GL_INVERT:
-      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_STENCIL_ZPASS_INVERT;
+      rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_STENCIL_ZPASS_INVERT;
       break;
    }
 }
 
-static void radeonClearStencil( GLcontext *ctx, GLint s )
+static void r200ClearStencil( GLcontext *ctx, GLint s )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
    rmesa->state.stencil.clear = 
       ((GLuint) ctx->Stencil.Clear |
-       (0xff << RADEON_STENCIL_MASK_SHIFT) |
-       (ctx->Stencil.WriteMask << RADEON_STENCIL_WRITEMASK_SHIFT));
+       (0xff << R200_STENCIL_MASK_SHIFT) |
+       (ctx->Stencil.WriteMask << R200_STENCIL_WRITEMASK_SHIFT));
 }
 
 
@@ -1358,9 +1361,9 @@ static void radeonClearStencil( GLcontext *ctx, GLint s )
  */
 #define SUBPIXEL_X 0.125
 
-void radeonUpdateWindow( GLcontext *ctx )
+void r200UpdateWindow( GLcontext *ctx )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    __DRIdrawablePrivate *dPriv = rmesa->dri.drawable;
    GLfloat xoffset = (GLfloat)dPriv->x;
    GLfloat yoffset = (GLfloat)dPriv->y + dPriv->h;
@@ -1373,8 +1376,8 @@ void radeonUpdateWindow( GLcontext *ctx )
    GLfloat sz = v[MAT_SZ] * rmesa->state.depth.scale;
    GLfloat tz = v[MAT_TZ] * rmesa->state.depth.scale;
 
-   RADEON_FIREVERTICES( rmesa );
-   RADEON_STATECHANGE( rmesa, vpt );
+   R200_FIREVERTICES( rmesa );
+   R200_STATECHANGE( rmesa, vpt );
 
    rmesa->hw.vpt.cmd[VPT_SE_VPORT_XSCALE]  = *(GLuint *)&sx;
    rmesa->hw.vpt.cmd[VPT_SE_VPORT_XOFFSET] = *(GLuint *)&tx;
@@ -1386,26 +1389,26 @@ void radeonUpdateWindow( GLcontext *ctx )
 
 
 
-static void radeonViewport( GLcontext *ctx, GLint x, GLint y,
+static void r200Viewport( GLcontext *ctx, GLint x, GLint y,
 			    GLsizei width, GLsizei height )
 {
    /* Don't pipeline viewport changes, conflict with window offset
     * setting below.  Could apply deltas to rescue pipelined viewport
     * values, or keep the originals hanging around.
     */
-   RADEON_FIREVERTICES( RADEON_CONTEXT(ctx) );
-   radeonUpdateWindow( ctx );
+   R200_FIREVERTICES( R200_CONTEXT(ctx) );
+   r200UpdateWindow( ctx );
 }
 
-static void radeonDepthRange( GLcontext *ctx, GLclampd nearval,
+static void r200DepthRange( GLcontext *ctx, GLclampd nearval,
 			      GLclampd farval )
 {
-   radeonUpdateWindow( ctx );
+   r200UpdateWindow( ctx );
 }
 
-void radeonUpdateViewportOffset( GLcontext *ctx )
+void r200UpdateViewportOffset( GLcontext *ctx )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    __DRIdrawablePrivate *dPriv = rmesa->dri.drawable;
    GLfloat xoffset = (GLfloat)dPriv->x;
    GLfloat yoffset = (GLfloat)dPriv->y + dPriv->h;
@@ -1428,25 +1431,25 @@ void radeonUpdateViewportOffset( GLcontext *ctx )
          GLuint stx, sty;
          GLuint m = rmesa->hw.msc.cmd[MSC_RE_MISC];
 
-         m &= ~(RADEON_STIPPLE_X_OFFSET_MASK |
-                RADEON_STIPPLE_Y_OFFSET_MASK);
+         m &= ~(R200_STIPPLE_X_OFFSET_MASK |
+                R200_STIPPLE_Y_OFFSET_MASK);
 
          /* add magic offsets, then invert */
-         stx = 31 - ((rmesa->dri.drawable->x - 1) & RADEON_STIPPLE_COORD_MASK);
+         stx = 31 - ((rmesa->dri.drawable->x - 1) & R200_STIPPLE_COORD_MASK);
          sty = 31 - ((rmesa->dri.drawable->y + rmesa->dri.drawable->h - 1)
-                     & RADEON_STIPPLE_COORD_MASK);
+                     & R200_STIPPLE_COORD_MASK);
 
-         m |= ((stx << RADEON_STIPPLE_X_OFFSET_SHIFT) |
-               (sty << RADEON_STIPPLE_Y_OFFSET_SHIFT));
+         m |= ((stx << R200_STIPPLE_X_OFFSET_SHIFT) |
+               (sty << R200_STIPPLE_Y_OFFSET_SHIFT));
 
          if ( rmesa->hw.msc.cmd[MSC_RE_MISC] != m ) {
-            RADEON_STATECHANGE( rmesa, msc );
+            R200_STATECHANGE( rmesa, msc );
 	    rmesa->hw.msc.cmd[MSC_RE_MISC] = m;
          }
       }
    }
 
-   radeonUpdateScissor( ctx );
+   r200UpdateScissor( ctx );
 }
 
 
@@ -1455,53 +1458,53 @@ void radeonUpdateViewportOffset( GLcontext *ctx )
  * Miscellaneous
  */
 
-static void radeonClearColor( GLcontext *ctx, const GLchan c[4] )
+static void r200ClearColor( GLcontext *ctx, const GLchan c[4] )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   rmesa->state.color.clear = radeonPackColor( rmesa->radeonScreen->cpp,
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
+   rmesa->state.color.clear = r200PackColor( rmesa->r200Screen->cpp,
 					       c[0], c[1], c[2], c[3] );
 }
 
 
-static void radeonRenderMode( GLcontext *ctx, GLenum mode )
+static void r200RenderMode( GLcontext *ctx, GLenum mode )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   FALLBACK( rmesa, RADEON_FALLBACK_RENDER_MODE, (mode != GL_RENDER) );
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
+   FALLBACK( rmesa, R200_FALLBACK_RENDER_MODE, (mode != GL_RENDER) );
 }
 
 
-static GLuint radeon_rop_tab[] = {
-   RADEON_ROP_CLEAR,
-   RADEON_ROP_AND,
-   RADEON_ROP_AND_REVERSE,
-   RADEON_ROP_COPY,
-   RADEON_ROP_AND_INVERTED,
-   RADEON_ROP_NOOP,
-   RADEON_ROP_XOR,
-   RADEON_ROP_OR,
-   RADEON_ROP_NOR,
-   RADEON_ROP_EQUIV,
-   RADEON_ROP_INVERT,
-   RADEON_ROP_OR_REVERSE,
-   RADEON_ROP_COPY_INVERTED,
-   RADEON_ROP_OR_INVERTED,
-   RADEON_ROP_NAND,
-   RADEON_ROP_SET,
+static GLuint r200_rop_tab[] = {
+   R200_ROP_CLEAR,
+   R200_ROP_AND,
+   R200_ROP_AND_REVERSE,
+   R200_ROP_COPY,
+   R200_ROP_AND_INVERTED,
+   R200_ROP_NOOP,
+   R200_ROP_XOR,
+   R200_ROP_OR,
+   R200_ROP_NOR,
+   R200_ROP_EQUIV,
+   R200_ROP_INVERT,
+   R200_ROP_OR_REVERSE,
+   R200_ROP_COPY_INVERTED,
+   R200_ROP_OR_INVERTED,
+   R200_ROP_NAND,
+   R200_ROP_SET,
 };
 
-static void radeonLogicOpCode( GLcontext *ctx, GLenum opcode )
+static void r200LogicOpCode( GLcontext *ctx, GLenum opcode )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    GLuint rop = (GLuint)opcode - GL_CLEAR;
 
    ASSERT( rop < 16 );
 
-   RADEON_STATECHANGE( rmesa, msk );
-   rmesa->hw.msk.cmd[MSK_RB3D_ROPCNTL] = radeon_rop_tab[rop];
+   R200_STATECHANGE( rmesa, msk );
+   rmesa->hw.msk.cmd[MSK_RB3D_ROPCNTL] = r200_rop_tab[rop];
 }
 
 
-void radeonSetCliprects( radeonContextPtr rmesa, GLenum mode )
+void r200SetCliprects( r200ContextPtr rmesa, GLenum mode )
 {
    __DRIdrawablePrivate *dPriv = rmesa->dri.drawable;
 
@@ -1523,56 +1526,56 @@ void radeonSetCliprects( radeonContextPtr rmesa, GLenum mode )
       }
       break;
    default:
-      fprintf(stderr, "bad mode in radeonSetCliprects\n");
+      fprintf(stderr, "bad mode in r200SetCliprects\n");
       return;
    }
 
    if (rmesa->state.scissor.enabled)
-      radeonRecalcScissorRects( rmesa );
+      r200RecalcScissorRects( rmesa );
 }
 
 
-static void radeonSetDrawBuffer( GLcontext *ctx, GLenum mode )
+static void r200SetDrawBuffer( GLcontext *ctx, GLenum mode )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
-   if (RADEON_DEBUG & DEBUG_DRI)
+   if (R200_DEBUG & DEBUG_DRI)
       fprintf(stderr, "%s %s\n", __FUNCTION__,
 	      _mesa_lookup_enum_by_nr( mode ));
 
-   RADEON_FIREVERTICES(rmesa);	/* don't pipeline cliprect changes */
+   R200_FIREVERTICES(rmesa);	/* don't pipeline cliprect changes */
 
    switch ( mode ) {
    case GL_FRONT_LEFT:
-      FALLBACK( rmesa, RADEON_FALLBACK_DRAW_BUFFER, GL_FALSE );
+      FALLBACK( rmesa, R200_FALLBACK_DRAW_BUFFER, GL_FALSE );
       if ( rmesa->doPageFlip && rmesa->sarea->pfCurrentPage == 1 ) {
-        rmesa->state.color.drawOffset = rmesa->radeonScreen->backOffset;
-        rmesa->state.color.drawPitch  = rmesa->radeonScreen->backPitch;
+        rmesa->state.color.drawOffset = rmesa->r200Screen->backOffset;
+        rmesa->state.color.drawPitch  = rmesa->r200Screen->backPitch;
       } else {
-      	rmesa->state.color.drawOffset = rmesa->radeonScreen->frontOffset;
-      	rmesa->state.color.drawPitch  = rmesa->radeonScreen->frontPitch;
+      	rmesa->state.color.drawOffset = rmesa->r200Screen->frontOffset;
+      	rmesa->state.color.drawPitch  = rmesa->r200Screen->frontPitch;
       }
-      radeonSetCliprects( rmesa, GL_FRONT_LEFT );
+      r200SetCliprects( rmesa, GL_FRONT_LEFT );
       break;
    case GL_BACK_LEFT:
-      FALLBACK( rmesa, RADEON_FALLBACK_DRAW_BUFFER, GL_FALSE );
+      FALLBACK( rmesa, R200_FALLBACK_DRAW_BUFFER, GL_FALSE );
       if ( rmesa->doPageFlip && rmesa->sarea->pfCurrentPage == 1 ) {
-      	rmesa->state.color.drawOffset = rmesa->radeonScreen->frontOffset;
-      	rmesa->state.color.drawPitch  = rmesa->radeonScreen->frontPitch;
+      	rmesa->state.color.drawOffset = rmesa->r200Screen->frontOffset;
+      	rmesa->state.color.drawPitch  = rmesa->r200Screen->frontPitch;
       } else {
-        rmesa->state.color.drawOffset = rmesa->radeonScreen->backOffset;
-        rmesa->state.color.drawPitch  = rmesa->radeonScreen->backPitch;
+        rmesa->state.color.drawOffset = rmesa->r200Screen->backOffset;
+        rmesa->state.color.drawPitch  = rmesa->r200Screen->backPitch;
       }
-      radeonSetCliprects( rmesa, GL_BACK_LEFT );
+      r200SetCliprects( rmesa, GL_BACK_LEFT );
       break;
    default:
-      FALLBACK( rmesa, RADEON_FALLBACK_DRAW_BUFFER, GL_TRUE );
+      FALLBACK( rmesa, R200_FALLBACK_DRAW_BUFFER, GL_TRUE );
       return;
    }
 
-   RADEON_STATECHANGE( rmesa, ctx );
+   R200_STATECHANGE( rmesa, ctx );
    rmesa->hw.ctx.cmd[CTX_RB3D_COLOROFFSET] = (rmesa->state.color.drawOffset &
-					    RADEON_COLOROFFSET_MASK);
+					    R200_COLOROFFSET_MASK);
    rmesa->hw.ctx.cmd[CTX_RB3D_COLORPITCH] = rmesa->state.color.drawPitch;
 }
 
@@ -1581,12 +1584,12 @@ static void radeonSetDrawBuffer( GLcontext *ctx, GLenum mode )
  * State enable/disable
  */
 
-static void radeonEnable( GLcontext *ctx, GLenum cap, GLboolean state )
+static void r200Enable( GLcontext *ctx, GLenum cap, GLboolean state )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    GLuint p, flag;
 
-   if ( RADEON_DEBUG & DEBUG_STATE )
+   if ( R200_DEBUG & DEBUG_STATE )
       fprintf( stderr, __FUNCTION__"( %s = %s )\n",
 	       _mesa_lookup_enum_by_nr( cap ),
 	       state ? "GL_TRUE" : "GL_FALSE" );
@@ -1600,25 +1603,25 @@ static void radeonEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       break;
 
    case GL_ALPHA_TEST:
-      RADEON_STATECHANGE( rmesa, ctx );
+      R200_STATECHANGE( rmesa, ctx );
       if (state) {
-	 rmesa->hw.ctx.cmd[CTX_PP_CNTL] |= RADEON_ALPHA_TEST_ENABLE;
+	 rmesa->hw.ctx.cmd[CTX_PP_CNTL] |= R200_ALPHA_TEST_ENABLE;
       } else {
-	 rmesa->hw.ctx.cmd[CTX_PP_CNTL] &= ~RADEON_ALPHA_TEST_ENABLE;
+	 rmesa->hw.ctx.cmd[CTX_PP_CNTL] &= ~R200_ALPHA_TEST_ENABLE;
       }
       break;
 
    case GL_BLEND:
-      RADEON_STATECHANGE( rmesa, ctx );
+      R200_STATECHANGE( rmesa, ctx );
       if (state) {
-	 rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] |=  RADEON_ALPHA_BLEND_ENABLE;
+	 rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] |=  R200_ALPHA_BLEND_ENABLE;
       } else {
-	 rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] &= ~RADEON_ALPHA_BLEND_ENABLE;
+	 rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] &= ~R200_ALPHA_BLEND_ENABLE;
       }
       if ( ctx->Color.ColorLogicOpEnabled ) {
-	 rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] |=  RADEON_ROP_ENABLE;
+	 rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] |=  R200_ROP_ENABLE;
       } else {
-	 rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] &= ~RADEON_ROP_ENABLE;
+	 rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] &= ~R200_ROP_ENABLE;
       }
       break;
 
@@ -1629,57 +1632,57 @@ static void radeonEnable( GLcontext *ctx, GLenum cap, GLboolean state )
    case GL_CLIP_PLANE4:
    case GL_CLIP_PLANE5: 
       p = cap-GL_CLIP_PLANE0;
-      RADEON_STATECHANGE( rmesa, tcl );
+      R200_STATECHANGE( rmesa, tcl );
       if (state) {
-	 rmesa->hw.tcl.cmd[TCL_UCP_VERT_BLEND_CTL] |= (RADEON_UCP_ENABLE_0<<p);
-	 radeonClipPlane( ctx, cap, NULL );
+	 rmesa->hw.tcl.cmd[TCL_UCP_VERT_BLEND_CTL] |= (R200_UCP_ENABLE_0<<p);
+	 r200ClipPlane( ctx, cap, NULL );
       }
       else {
-	 rmesa->hw.tcl.cmd[TCL_UCP_VERT_BLEND_CTL] &= ~(RADEON_UCP_ENABLE_0<<p);
+	 rmesa->hw.tcl.cmd[TCL_UCP_VERT_BLEND_CTL] &= ~(R200_UCP_ENABLE_0<<p);
       }
       break;
 
    case GL_COLOR_MATERIAL:
-      radeonColorMaterial( ctx, 0, 0 );
+      r200ColorMaterial( ctx, 0, 0 );
       if (!state) 
-	 radeonUpdateMaterial( ctx );
+	 r200UpdateMaterial( ctx );
       break;
 
    case GL_CULL_FACE:
-      radeonCullFace( ctx, 0 );
+      r200CullFace( ctx, 0 );
       break;
 
    case GL_DEPTH_TEST:
-      RADEON_STATECHANGE(rmesa, ctx );
+      R200_STATECHANGE(rmesa, ctx );
       if ( state ) {
-	 rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] |=  RADEON_Z_ENABLE;
+	 rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] |=  R200_Z_ENABLE;
       } else {
-	 rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] &= ~RADEON_Z_ENABLE;
+	 rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] &= ~R200_Z_ENABLE;
       }
       break;
 
    case GL_DITHER:
-      RADEON_STATECHANGE(rmesa, ctx );
+      R200_STATECHANGE(rmesa, ctx );
       if ( state ) {
-	 rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] |=  RADEON_DITHER_ENABLE;
+	 rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] |=  R200_DITHER_ENABLE;
       } else {
-	 rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] &= ~RADEON_DITHER_ENABLE;
+	 rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] &= ~R200_DITHER_ENABLE;
       }
       break;
 
    case GL_FOG:
-      RADEON_STATECHANGE(rmesa, ctx );
+      R200_STATECHANGE(rmesa, ctx );
       if ( state ) {
-	 rmesa->hw.ctx.cmd[CTX_PP_CNTL] |= RADEON_FOG_ENABLE;
-	 radeonFogfv( ctx, GL_FOG_MODE, 0 );
+	 rmesa->hw.ctx.cmd[CTX_PP_CNTL] |= R200_FOG_ENABLE;
+	 r200Fogfv( ctx, GL_FOG_MODE, 0 );
       } else {
-	 rmesa->hw.ctx.cmd[CTX_PP_CNTL] &= ~RADEON_FOG_ENABLE;
-	 RADEON_STATECHANGE(rmesa, tcl);
-	 rmesa->hw.ctx.cmd[TCL_UCP_VERT_BLEND_CTL] &= ~RADEON_TCL_FOG_MASK;
+	 rmesa->hw.ctx.cmd[CTX_PP_CNTL] &= ~R200_FOG_ENABLE;
+	 R200_STATECHANGE(rmesa, tcl);
+	 rmesa->hw.ctx.cmd[TCL_UCP_VERT_BLEND_CTL] &= ~R200_TCL_FOG_MASK;
       }
-      radeonUpdateSpecular( ctx ); /* for PK_SPEC */
+      r200UpdateSpecular( ctx ); /* for PK_SPEC */
       if (rmesa->TclFallback) 
-	 radeonChooseVertexState( ctx );
+	 r200ChooseVertexState( ctx );
       break;
 
    case GL_LIGHT0:
@@ -1690,16 +1693,16 @@ static void radeonEnable( GLcontext *ctx, GLenum cap, GLboolean state )
    case GL_LIGHT5:
    case GL_LIGHT6:
    case GL_LIGHT7:
-      RADEON_STATECHANGE(rmesa, tcl);
+      R200_STATECHANGE(rmesa, tcl);
       p = cap - GL_LIGHT0;
       if (p&1) 
-	 flag = (RADEON_LIGHT_1_ENABLE |
-		 RADEON_LIGHT_1_ENABLE_AMBIENT | 
-		 RADEON_LIGHT_1_ENABLE_SPECULAR);
+	 flag = (R200_LIGHT_1_ENABLE |
+		 R200_LIGHT_1_ENABLE_AMBIENT | 
+		 R200_LIGHT_1_ENABLE_SPECULAR);
       else
-	 flag = (RADEON_LIGHT_0_ENABLE |
-		 RADEON_LIGHT_0_ENABLE_AMBIENT | 
-		 RADEON_LIGHT_0_ENABLE_SPECULAR);
+	 flag = (R200_LIGHT_0_ENABLE |
+		 R200_LIGHT_0_ENABLE_AMBIENT | 
+		 R200_LIGHT_0_ENABLE_SPECULAR);
 
       if (state)
 	 rmesa->hw.tcl.cmd[p/2 + TCL_PER_LIGHT_CTL_0] |= flag;
@@ -1712,142 +1715,142 @@ static void radeonEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       break;
 
    case GL_LIGHTING:
-      RADEON_STATECHANGE(rmesa, tcl);
+      R200_STATECHANGE(rmesa, tcl);
       if (state) {
-/*  	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] |= RADEON_LIGHTING_ENABLE; */
-/*  	 rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] |= RADEON_TCL_COMPUTE_DIFFUSE; */
+/*  	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] |= R200_LIGHTING_ENABLE; */
+/*  	 rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] |= R200_TCL_COMPUTE_DIFFUSE; */
       }
       else {
-/*  	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] &= ~RADEON_LIGHTING_ENABLE; */
-/*  	 rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] &= ~RADEON_TCL_COMPUTE_DIFFUSE; */
+/*  	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] &= ~R200_LIGHTING_ENABLE; */
+/*  	 rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] &= ~R200_TCL_COMPUTE_DIFFUSE; */
       }
-      radeonUpdateSpecular(ctx);
+      r200UpdateSpecular(ctx);
       check_twoside_fallback( ctx );
       break;
 
    case GL_LINE_SMOOTH:
-      RADEON_STATECHANGE( rmesa, ctx );
+      R200_STATECHANGE( rmesa, ctx );
       if ( state ) {
-	 rmesa->hw.ctx.cmd[CTX_PP_CNTL] |=  RADEON_ANTI_ALIAS_LINE;
+	 rmesa->hw.ctx.cmd[CTX_PP_CNTL] |=  R200_ANTI_ALIAS_LINE;
       } else {
-	 rmesa->hw.ctx.cmd[CTX_PP_CNTL] &= ~RADEON_ANTI_ALIAS_LINE;
+	 rmesa->hw.ctx.cmd[CTX_PP_CNTL] &= ~R200_ANTI_ALIAS_LINE;
       }
       break;
 
    case GL_LINE_STIPPLE:
-      RADEON_STATECHANGE( rmesa, ctx );
+      R200_STATECHANGE( rmesa, ctx );
       if ( state ) {
-	 rmesa->hw.ctx.cmd[CTX_PP_CNTL] |=  RADEON_PATTERN_ENABLE;
+	 rmesa->hw.ctx.cmd[CTX_PP_CNTL] |=  R200_PATTERN_ENABLE;
       } else {
-	 rmesa->hw.ctx.cmd[CTX_PP_CNTL] &= ~RADEON_PATTERN_ENABLE;
+	 rmesa->hw.ctx.cmd[CTX_PP_CNTL] &= ~R200_PATTERN_ENABLE;
       }
       break;
 
    case GL_COLOR_LOGIC_OP:
-      RADEON_STATECHANGE( rmesa, ctx );
+      R200_STATECHANGE( rmesa, ctx );
       if ( state ) {
-	 rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] |=  RADEON_ROP_ENABLE;
+	 rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] |=  R200_ROP_ENABLE;
       } else {
-	 rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] &= ~RADEON_ROP_ENABLE;
+	 rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] &= ~R200_ROP_ENABLE;
       }
       break;
       
    case GL_NORMALIZE:
-      RADEON_STATECHANGE( rmesa, tcl );
+      R200_STATECHANGE( rmesa, tcl );
       if ( state ) {
-	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] |=  RADEON_NORMALIZE_NORMALS;
+	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] |=  R200_NORMALIZE_NORMALS;
       } else {
-	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] &= ~RADEON_NORMALIZE_NORMALS;
+	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] &= ~R200_NORMALIZE_NORMALS;
       }
       break;
 
    case GL_POLYGON_OFFSET_POINT:
       if (rmesa->dri.drmMinor == 1) {
-	 radeonChooseRenderState( ctx );
+	 r200ChooseRenderState( ctx );
       } 
       else {
-	 RADEON_STATECHANGE( rmesa, set );
+	 R200_STATECHANGE( rmesa, set );
 	 if ( state ) {
-	    rmesa->hw.set.cmd[SET_SE_CNTL] |=  RADEON_ZBIAS_ENABLE_POINT;
+	    rmesa->hw.set.cmd[SET_SE_CNTL] |=  R200_ZBIAS_ENABLE_POINT;
 	 } else {
-	    rmesa->hw.set.cmd[SET_SE_CNTL] &= ~RADEON_ZBIAS_ENABLE_POINT;
+	    rmesa->hw.set.cmd[SET_SE_CNTL] &= ~R200_ZBIAS_ENABLE_POINT;
 	 }
       }
       break;
 
    case GL_POLYGON_OFFSET_LINE:
       if (rmesa->dri.drmMinor == 1) {
-	 radeonChooseRenderState( ctx );
+	 r200ChooseRenderState( ctx );
       } 
       else {
-	 RADEON_STATECHANGE( rmesa, set );
+	 R200_STATECHANGE( rmesa, set );
 	 if ( state ) {
-	    rmesa->hw.set.cmd[SET_SE_CNTL] |=  RADEON_ZBIAS_ENABLE_LINE;
+	    rmesa->hw.set.cmd[SET_SE_CNTL] |=  R200_ZBIAS_ENABLE_LINE;
 	 } else {
-	    rmesa->hw.set.cmd[SET_SE_CNTL] &= ~RADEON_ZBIAS_ENABLE_LINE;
+	    rmesa->hw.set.cmd[SET_SE_CNTL] &= ~R200_ZBIAS_ENABLE_LINE;
 	 }
       }
       break;
 
    case GL_POLYGON_OFFSET_FILL:
       if (rmesa->dri.drmMinor == 1) {
-	 radeonChooseRenderState( ctx );
+	 r200ChooseRenderState( ctx );
       } 
       else {
-	 RADEON_STATECHANGE( rmesa, set );
+	 R200_STATECHANGE( rmesa, set );
 	 if ( state ) {
-	    rmesa->hw.set.cmd[SET_SE_CNTL] |=  RADEON_ZBIAS_ENABLE_TRI;
+	    rmesa->hw.set.cmd[SET_SE_CNTL] |=  R200_ZBIAS_ENABLE_TRI;
 	 } else {
-	    rmesa->hw.set.cmd[SET_SE_CNTL] &= ~RADEON_ZBIAS_ENABLE_TRI;
+	    rmesa->hw.set.cmd[SET_SE_CNTL] &= ~R200_ZBIAS_ENABLE_TRI;
 	 }
       }
       break;
 
    case GL_POLYGON_SMOOTH:
-      RADEON_STATECHANGE( rmesa, ctx );
+      R200_STATECHANGE( rmesa, ctx );
       if ( state ) {
-	 rmesa->hw.ctx.cmd[CTX_PP_CNTL] |=  RADEON_ANTI_ALIAS_POLY;
+	 rmesa->hw.ctx.cmd[CTX_PP_CNTL] |=  R200_ANTI_ALIAS_POLY;
       } else {
-	 rmesa->hw.ctx.cmd[CTX_PP_CNTL] &= ~RADEON_ANTI_ALIAS_POLY;
+	 rmesa->hw.ctx.cmd[CTX_PP_CNTL] &= ~R200_ANTI_ALIAS_POLY;
       }
       break;
 
    case GL_POLYGON_STIPPLE:
-      RADEON_STATECHANGE(rmesa, ctx );
+      R200_STATECHANGE(rmesa, ctx );
       if ( state ) {
-	 rmesa->hw.ctx.cmd[CTX_PP_CNTL] |=  RADEON_STIPPLE_ENABLE;
+	 rmesa->hw.ctx.cmd[CTX_PP_CNTL] |=  R200_STIPPLE_ENABLE;
       } else {
-	 rmesa->hw.ctx.cmd[CTX_PP_CNTL] &= ~RADEON_STIPPLE_ENABLE;
+	 rmesa->hw.ctx.cmd[CTX_PP_CNTL] &= ~R200_STIPPLE_ENABLE;
       }
       break;
 
    case GL_RESCALE_NORMAL_EXT: {
       GLboolean tmp = ctx->_NeedEyeCoords ? state : !state;
-      RADEON_STATECHANGE( rmesa, tcl );
+      R200_STATECHANGE( rmesa, tcl );
       if ( tmp ) {
-	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] |=  RADEON_RESCALE_NORMALS;
+	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] |=  R200_RESCALE_NORMALS;
       } else {
-	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] &= ~RADEON_RESCALE_NORMALS;
+	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] &= ~R200_RESCALE_NORMALS;
       }
       break;
    }
 
    case GL_SCISSOR_TEST:
-      RADEON_FIREVERTICES( rmesa );
+      R200_FIREVERTICES( rmesa );
       rmesa->state.scissor.enabled = state;
-      radeonUpdateScissor( ctx );
+      r200UpdateScissor( ctx );
       break;
 
    case GL_STENCIL_TEST:
       if ( rmesa->state.stencil.hwBuffer ) {
-	 RADEON_STATECHANGE( rmesa, ctx );
+	 R200_STATECHANGE( rmesa, ctx );
 	 if ( state ) {
-	    rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] |=  RADEON_STENCIL_ENABLE;
+	    rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] |=  R200_STENCIL_ENABLE;
 	 } else {
-	    rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] &= ~RADEON_STENCIL_ENABLE;
+	    rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] &= ~R200_STENCIL_ENABLE;
 	 }
       } else {
-	 FALLBACK( rmesa, RADEON_FALLBACK_STENCIL, state );
+	 FALLBACK( rmesa, R200_FALLBACK_STENCIL, state );
       }
       break;
 
@@ -1855,13 +1858,13 @@ static void radeonEnable( GLcontext *ctx, GLenum cap, GLboolean state )
    case GL_TEXTURE_GEN_R:
    case GL_TEXTURE_GEN_S:
    case GL_TEXTURE_GEN_T:
-      /* Picked up in radeonUpdateTextureState.
+      /* Picked up in r200UpdateTextureState.
        */
       rmesa->recheck_texgen[ctx->Texture.CurrentUnit] = GL_TRUE; 
       break;
 
    case GL_COLOR_SUM_EXT:
-      radeonUpdateSpecular ( ctx );
+      r200UpdateSpecular ( ctx );
       break;
 
    default:
@@ -1870,13 +1873,13 @@ static void radeonEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 }
 
 
-static void radeonLightingSpaceChange( GLcontext *ctx )
+static void r200LightingSpaceChange( GLcontext *ctx )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    GLboolean tmp;
-   RADEON_STATECHANGE( rmesa, tcl );
+   R200_STATECHANGE( rmesa, tcl );
 
-   if (RADEON_DEBUG & DEBUG_STATE)
+   if (R200_DEBUG & DEBUG_STATE)
       fprintf(stderr, "%s %d\n", __FUNCTION__, ctx->_NeedEyeCoords);
 
    if (ctx->_NeedEyeCoords)
@@ -1885,9 +1888,9 @@ static void radeonLightingSpaceChange( GLcontext *ctx )
       tmp = !ctx->Transform.RescaleNormals;
 
    if ( tmp ) {
-      rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] |=  RADEON_RESCALE_NORMALS;
+      rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] |=  R200_RESCALE_NORMALS;
    } else {
-      rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] &= ~RADEON_RESCALE_NORMALS;
+      rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] &= ~R200_RESCALE_NORMALS;
    }
 }
 
@@ -1898,9 +1901,9 @@ static void radeonLightingSpaceChange( GLcontext *ctx )
 
 
 
-static void upload_matrix( radeonContextPtr rmesa, GLfloat *src, int idx )
+static void upload_matrix( r200ContextPtr rmesa, GLfloat *src, int idx )
 {
-   float *dest = ((float *)RADEON_DB_STATE( mat[idx] ))+MAT_ELT_0;
+   float *dest = ((float *)R200_DB_STATE( mat[idx] ))+MAT_ELT_0;
    int i;
 
 
@@ -1911,20 +1914,20 @@ static void upload_matrix( radeonContextPtr rmesa, GLfloat *src, int idx )
       *dest++ = src[i+12];
    }
 
-   RADEON_DB_STATECHANGE( rmesa, &rmesa->hw.mat[idx] );
+   R200_DB_STATECHANGE( rmesa, &rmesa->hw.mat[idx] );
 }
 
-static void upload_matrix_t( radeonContextPtr rmesa, GLfloat *src, int idx )
+static void upload_matrix_t( r200ContextPtr rmesa, GLfloat *src, int idx )
 {
-   float *dest = ((float *)RADEON_DB_STATE( mat[idx] ))+MAT_ELT_0;
+   float *dest = ((float *)R200_DB_STATE( mat[idx] ))+MAT_ELT_0;
    memcpy(dest, src, 16*sizeof(float));
-   RADEON_DB_STATECHANGE( rmesa, &rmesa->hw.mat[idx] );
+   R200_DB_STATECHANGE( rmesa, &rmesa->hw.mat[idx] );
 }
 
 
 static void update_texturematrix( GLcontext *ctx )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
+   r200ContextPtr rmesa = R200_CONTEXT( ctx );
    GLuint tpc = rmesa->hw.tcl.cmd[TCL_TEXTURE_PROC_CTL];
    GLuint vs = rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL];
    int unit;
@@ -1935,12 +1938,12 @@ static void update_texturematrix( GLcontext *ctx )
       if (!ctx->Texture.Unit[unit]._ReallyEnabled) {
       }
       else if (ctx->TextureMatrix[unit].type != MATRIX_IDENTITY) {
-	 GLuint inputshift = RADEON_TEXGEN_0_INPUT_SHIFT + unit*4;
+	 GLuint inputshift = R200_TEXGEN_0_INPUT_SHIFT + unit*4;
 	 
-	 rmesa->TexMatEnabled |= (RADEON_TEXGEN_TEXMAT_0_ENABLE|
-				  RADEON_TEXMAT_0_ENABLE) << unit;
+	 rmesa->TexMatEnabled |= (R200_TEXGEN_TEXMAT_0_ENABLE|
+				  R200_TEXMAT_0_ENABLE) << unit;
 
-	 if (rmesa->TexGenEnabled & (RADEON_TEXMAT_0_ENABLE << unit)) {
+	 if (rmesa->TexGenEnabled & (R200_TEXMAT_0_ENABLE << unit)) {
 	    /* Need to preconcatenate any active texgen 
 	     * obj/eyeplane matrices:
 	     */
@@ -1951,12 +1954,12 @@ static void update_texturematrix( GLcontext *ctx )
 	 } 
 	 else {
 	    rmesa->TexMatEnabled |= 
-	       (RADEON_TEXGEN_INPUT_TEXCOORD_0+unit) << inputshift;
+	       (R200_TEXGEN_INPUT_TEXCOORD_0+unit) << inputshift;
 	    upload_matrix( rmesa, ctx->TextureMatrix[unit].m, 
 			   TEXMAT_0+unit );
 	 }
       }
-      else if (rmesa->TexGenEnabled & (RADEON_TEXMAT_0_ENABLE << unit)) {
+      else if (rmesa->TexGenEnabled & (R200_TEXMAT_0_ENABLE << unit)) {
 	 upload_matrix( rmesa, rmesa->TexGenMatrix[unit].m, 
 			TEXMAT_0+unit );
       }
@@ -1965,23 +1968,23 @@ static void update_texturematrix( GLcontext *ctx )
 
    tpc = (rmesa->TexMatEnabled | rmesa->TexGenEnabled);
 
-   vs &= ~((0xf << RADEON_TCL_TEX_0_OUTPUT_SHIFT) |
-	   (0xf << RADEON_TCL_TEX_1_OUTPUT_SHIFT));
+   vs &= ~((0xf << R200_TCL_TEX_0_OUTPUT_SHIFT) |
+	   (0xf << R200_TCL_TEX_1_OUTPUT_SHIFT));
 
-   if (tpc & RADEON_TEXGEN_TEXMAT_0_ENABLE)
-      vs |= RADEON_TCL_TEX_COMPUTED_TEX_0 << RADEON_TCL_TEX_0_OUTPUT_SHIFT;
+   if (tpc & R200_TEXGEN_TEXMAT_0_ENABLE)
+      vs |= R200_TCL_TEX_COMPUTED_TEX_0 << R200_TCL_TEX_0_OUTPUT_SHIFT;
    else
-      vs |= RADEON_TCL_TEX_INPUT_TEX_0 << RADEON_TCL_TEX_0_OUTPUT_SHIFT;
+      vs |= R200_TCL_TEX_INPUT_TEX_0 << R200_TCL_TEX_0_OUTPUT_SHIFT;
 
-   if (tpc & RADEON_TEXGEN_TEXMAT_1_ENABLE)
-      vs |= RADEON_TCL_TEX_COMPUTED_TEX_1 << RADEON_TCL_TEX_1_OUTPUT_SHIFT;
+   if (tpc & R200_TEXGEN_TEXMAT_1_ENABLE)
+      vs |= R200_TCL_TEX_COMPUTED_TEX_1 << R200_TCL_TEX_1_OUTPUT_SHIFT;
    else
-      vs |= RADEON_TCL_TEX_INPUT_TEX_1 << RADEON_TCL_TEX_1_OUTPUT_SHIFT;
+      vs |= R200_TCL_TEX_INPUT_TEX_1 << R200_TCL_TEX_1_OUTPUT_SHIFT;
 
    if (tpc != rmesa->hw.tcl.cmd[TCL_TEXTURE_PROC_CTL] ||
        vs != rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL]) {
       
-      RADEON_STATECHANGE(rmesa, tcl);
+      R200_STATECHANGE(rmesa, tcl);
       rmesa->hw.tcl.cmd[TCL_TEXTURE_PROC_CTL] = tpc;
       rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] = vs;
    }
@@ -1989,13 +1992,13 @@ static void update_texturematrix( GLcontext *ctx )
 
 
 
-void radeonValidateState( GLcontext *ctx )
+void r200ValidateState( GLcontext *ctx )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    GLuint new_state = rmesa->NewGLState;
 
    if (new_state & _NEW_TEXTURE) {
-      radeonUpdateTextureState( ctx );
+      r200UpdateTextureState( ctx );
       new_state |= rmesa->NewGLState; /* may add TEXTURE_MATRIX */
    }
 
@@ -2026,7 +2029,7 @@ void radeonValidateState( GLcontext *ctx )
     */
    if (new_state & (_NEW_PROJECTION)) {
       if (ctx->Transform._AnyClip) 
-	 radeonUpdateClipPlanes( ctx );
+	 r200UpdateClipPlanes( ctx );
    }
 
 
@@ -2034,20 +2037,20 @@ void radeonValidateState( GLcontext *ctx )
 }
 
 
-static void radeonInvalidateState( GLcontext *ctx, GLuint new_state )
+static void r200InvalidateState( GLcontext *ctx, GLuint new_state )
 {
    _swrast_InvalidateState( ctx, new_state );
    _swsetup_InvalidateState( ctx, new_state );
    _ac_InvalidateState( ctx, new_state );
    _tnl_InvalidateState( ctx, new_state );
    _ae_invalidate_state( ctx, new_state );
-   RADEON_CONTEXT(ctx)->NewGLState |= new_state;
-   radeonVtxfmtInvalidate( ctx );
+   R200_CONTEXT(ctx)->NewGLState |= new_state;
+   r200VtxfmtInvalidate( ctx );
 }
 
-static void radeonWrapRunPipeline( GLcontext *ctx )
+static void r200WrapRunPipeline( GLcontext *ctx )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    TNLcontext *tnl = TNL_CONTEXT(ctx);
 
    if (0)
@@ -2056,10 +2059,10 @@ static void radeonWrapRunPipeline( GLcontext *ctx )
    /* Validate state:
     */
    if (rmesa->NewGLState)
-      radeonValidateState( ctx );
+      r200ValidateState( ctx );
 
    if (tnl->vb.Material) {
-      TCL_FALLBACK( ctx, RADEON_TCL_FALLBACK_MATERIAL, GL_TRUE );
+      TCL_FALLBACK( ctx, R200_TCL_FALLBACK_MATERIAL, GL_TRUE );
    }
 
    /* Run the pipeline.
@@ -2067,8 +2070,8 @@ static void radeonWrapRunPipeline( GLcontext *ctx )
    _tnl_run_pipeline( ctx );
 
    if (tnl->vb.Material) {
-      TCL_FALLBACK( ctx, RADEON_TCL_FALLBACK_MATERIAL, GL_FALSE );
-      radeonUpdateMaterial( ctx ); /* not needed any more? */
+      TCL_FALLBACK( ctx, R200_TCL_FALLBACK_MATERIAL, GL_FALSE );
+      r200UpdateMaterial( ctx ); /* not needed any more? */
    }
 }
 
@@ -2077,50 +2080,50 @@ static void radeonWrapRunPipeline( GLcontext *ctx )
 
 /* Initialize the driver's state functions.
  */
-void radeonInitStateFuncs( GLcontext *ctx )
+void r200InitStateFuncs( GLcontext *ctx )
 {
-   ctx->Driver.UpdateState		= radeonInvalidateState;
-   ctx->Driver.LightingSpaceChange      = radeonLightingSpaceChange;
+   ctx->Driver.UpdateState		= r200InvalidateState;
+   ctx->Driver.LightingSpaceChange      = r200LightingSpaceChange;
 
-   ctx->Driver.SetDrawBuffer		= radeonSetDrawBuffer;
+   ctx->Driver.SetDrawBuffer		= r200SetDrawBuffer;
 
-   ctx->Driver.AlphaFunc		= radeonAlphaFunc;
-   ctx->Driver.BlendEquation		= radeonBlendEquation;
-   ctx->Driver.BlendFunc		= radeonBlendFunc;
-   ctx->Driver.BlendFuncSeparate	= radeonBlendFuncSeparate;
-   ctx->Driver.ClearColor		= radeonClearColor;
-   ctx->Driver.ClearDepth		= radeonClearDepth;
+   ctx->Driver.AlphaFunc		= r200AlphaFunc;
+   ctx->Driver.BlendEquation		= r200BlendEquation;
+   ctx->Driver.BlendFunc		= r200BlendFunc;
+   ctx->Driver.BlendFuncSeparate	= r200BlendFuncSeparate;
+   ctx->Driver.ClearColor		= r200ClearColor;
+   ctx->Driver.ClearDepth		= r200ClearDepth;
    ctx->Driver.ClearIndex		= NULL;
-   ctx->Driver.ClearStencil		= radeonClearStencil;
-   ctx->Driver.ClipPlane		= radeonClipPlane;
-   ctx->Driver.ColorMask		= radeonColorMask;
-   ctx->Driver.CullFace			= radeonCullFace;
-   ctx->Driver.DepthFunc		= radeonDepthFunc;
-   ctx->Driver.DepthMask		= radeonDepthMask;
-   ctx->Driver.DepthRange		= radeonDepthRange;
-   ctx->Driver.Enable			= radeonEnable;
-   ctx->Driver.Fogfv			= radeonFogfv;
-   ctx->Driver.FrontFace		= radeonFrontFace;
+   ctx->Driver.ClearStencil		= r200ClearStencil;
+   ctx->Driver.ClipPlane		= r200ClipPlane;
+   ctx->Driver.ColorMask		= r200ColorMask;
+   ctx->Driver.CullFace			= r200CullFace;
+   ctx->Driver.DepthFunc		= r200DepthFunc;
+   ctx->Driver.DepthMask		= r200DepthMask;
+   ctx->Driver.DepthRange		= r200DepthRange;
+   ctx->Driver.Enable			= r200Enable;
+   ctx->Driver.Fogfv			= r200Fogfv;
+   ctx->Driver.FrontFace		= r200FrontFace;
    ctx->Driver.Hint			= NULL;
    ctx->Driver.IndexMask		= NULL;
-   ctx->Driver.LightModelfv		= radeonLightModelfv;
-   ctx->Driver.Lightfv			= radeonLightfv;
-   ctx->Driver.LineStipple              = radeonLineStipple;
-   ctx->Driver.LineWidth                = radeonLineWidth;
-   ctx->Driver.LogicOpcode		= radeonLogicOpCode;
-   ctx->Driver.PolygonMode		= radeonPolygonMode;
+   ctx->Driver.LightModelfv		= r200LightModelfv;
+   ctx->Driver.Lightfv			= r200Lightfv;
+   ctx->Driver.LineStipple              = r200LineStipple;
+   ctx->Driver.LineWidth                = r200LineWidth;
+   ctx->Driver.LogicOpcode		= r200LogicOpCode;
+   ctx->Driver.PolygonMode		= r200PolygonMode;
 
-   if (RADEON_CONTEXT(ctx)->dri.drmMinor > 1)
-      ctx->Driver.PolygonOffset		= radeonPolygonOffset;
+   if (R200_CONTEXT(ctx)->dri.drmMinor > 1)
+      ctx->Driver.PolygonOffset		= r200PolygonOffset;
 
-   ctx->Driver.PolygonStipple		= radeonPolygonStipple;
-   ctx->Driver.RenderMode		= radeonRenderMode;
-   ctx->Driver.Scissor			= radeonScissor;
-   ctx->Driver.ShadeModel		= radeonShadeModel;
-   ctx->Driver.StencilFunc		= radeonStencilFunc;
-   ctx->Driver.StencilMask		= radeonStencilMask;
-   ctx->Driver.StencilOp		= radeonStencilOp;
-   ctx->Driver.Viewport			= radeonViewport;
+   ctx->Driver.PolygonStipple		= r200PolygonStipple;
+   ctx->Driver.RenderMode		= r200RenderMode;
+   ctx->Driver.Scissor			= r200Scissor;
+   ctx->Driver.ShadeModel		= r200ShadeModel;
+   ctx->Driver.StencilFunc		= r200StencilFunc;
+   ctx->Driver.StencilMask		= r200StencilMask;
+   ctx->Driver.StencilOp		= r200StencilOp;
+   ctx->Driver.Viewport			= r200Viewport;
 
    /* Pixel path fallbacks
     */
@@ -2137,6 +2140,6 @@ void radeonInitStateFuncs( GLcontext *ctx )
    ctx->Driver.CopyConvolutionFilter1D	= _swrast_CopyConvolutionFilter1D;
    ctx->Driver.CopyConvolutionFilter2D	= _swrast_CopyConvolutionFilter2D;
 
-   TNL_CONTEXT(ctx)->Driver.NotifyMaterialChange = radeonUpdateMaterial;
-   TNL_CONTEXT(ctx)->Driver.RunPipeline = radeonWrapRunPipeline;
+   TNL_CONTEXT(ctx)->Driver.NotifyMaterialChange = r200UpdateMaterial;
+   TNL_CONTEXT(ctx)->Driver.RunPipeline = r200WrapRunPipeline;
 }

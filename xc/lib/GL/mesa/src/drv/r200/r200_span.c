@@ -1,8 +1,7 @@
 /* $XFree86$ */
 /**************************************************************************
 
-Copyright 2000, 2001 ATI Technologies Inc., Ontario, Canada, and
-                     VA Linux Systems Inc., Fremont, California.
+Copyright 2002 Tungsten Graphics Inc, Cedar Park, TX.
 
 All Rights Reserved.
 
@@ -20,7 +19,7 @@ Software.
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
-ATI, VA LINUX SYSTEMS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
+TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
@@ -29,49 +28,46 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * Authors:
- *   Kevin E. Martin <martin@valinux.com>
- *   Gareth Hughes <gareth@valinux.com>
  *   Keith Whitwell <keith@tungstengraphics.com>
- *
  */
 
-#include "radeon_context.h"
-#include "radeon_ioctl.h"
-#include "radeon_state.h"
-#include "radeon_span.h"
-#include "radeon_tex.h"
+#include "r200_context.h"
+#include "r200_ioctl.h"
+#include "r200_state.h"
+#include "r200_span.h"
+#include "r200_tex.h"
 
 #include "swrast/swrast.h"
 
 #define DBG 0
 
 #define LOCAL_VARS							\
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);			\
-   radeonScreenPtr radeonScreen = rmesa->radeonScreen;			\
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);			\
+   r200ScreenPtr r200Screen = rmesa->r200Screen;			\
    __DRIscreenPrivate *sPriv = rmesa->dri.screen;			\
    __DRIdrawablePrivate *dPriv = rmesa->dri.drawable;			\
-   GLuint pitch = radeonScreen->frontPitch * radeonScreen->cpp;		\
+   GLuint pitch = r200Screen->frontPitch * r200Screen->cpp;		\
    GLuint height = dPriv->h;						\
    char *buf = (char *)(sPriv->pFB +					\
 			rmesa->state.color.drawOffset +			\
-			(dPriv->x * radeonScreen->cpp) +		\
+			(dPriv->x * r200Screen->cpp) +		\
 			(dPriv->y * pitch));				\
    char *read_buf = (char *)(sPriv->pFB +				\
 			     rmesa->state.pixel.readOffset +		\
-			     (dPriv->x * radeonScreen->cpp) +		\
+			     (dPriv->x * r200Screen->cpp) +		\
 			     (dPriv->y * pitch));			\
    GLuint p;								\
    (void) read_buf; (void) buf; (void) p
 
 #define LOCAL_DEPTH_VARS						\
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);			\
-   radeonScreenPtr radeonScreen = rmesa->radeonScreen;			\
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);			\
+   r200ScreenPtr r200Screen = rmesa->r200Screen;			\
    __DRIscreenPrivate *sPriv = rmesa->dri.screen;			\
    __DRIdrawablePrivate *dPriv = rmesa->dri.drawable;			\
    GLuint height = dPriv->h;						\
    GLuint xo = dPriv->x;						\
    GLuint yo = dPriv->y;						\
-   char *buf = (char *)(sPriv->pFB + radeonScreen->depthOffset);	\
+   char *buf = (char *)(sPriv->pFB + r200Screen->depthOffset);	\
    (void) buf
 
 #define LOCAL_STENCIL_VARS	LOCAL_DEPTH_VARS
@@ -141,7 +137,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
       rgba[3] = 0xff;							\
    } while (0)
 
-#define TAG(x) radeon##x##_RGB565
+#define TAG(x) r200##x##_RGB565
 #include "spantmp.h"
 
 /* 32 bit, ARGB8888 color spanline and pixel functions
@@ -168,7 +164,7 @@ do {									\
    rgba[3] = (p >> 24) & 0xff;						\
 } while (0)
 
-#define TAG(x) radeon##x##_ARGB8888
+#define TAG(x) r200##x##_ARGB8888
 #include "spantmp.h"
 
 
@@ -177,17 +173,17 @@ do {									\
  * Depth buffer
  */
 
-/* The Radeon has depth tiling on all the time, so we have to convert
+/* The R200 has depth tiling on all the time, so we have to convert
  * the x,y coordinates into the memory bus address (mba) in the same
  * manner as the engine.  In each case, the linear block address (ba)
  * is calculated, and then wired with x and y to produce the final
  * memory address.
  */
-static __inline GLuint radeon_mba_z16( radeonContextPtr rmesa,
+static __inline GLuint r200_mba_z16( r200ContextPtr rmesa,
 				       GLint x, GLint y )
 {
-   radeonScreenPtr radeonScreen = rmesa->radeonScreen;
-   GLuint pitch = radeonScreen->frontPitch;
+   r200ScreenPtr r200Screen = rmesa->r200Screen;
+   GLuint pitch = r200Screen->frontPitch;
    GLuint ba, address = 0;			/* a[0]    = 0           */
 
    ba = (y / 16) * (pitch / 32) + (x / 32);
@@ -203,11 +199,11 @@ static __inline GLuint radeon_mba_z16( radeonContextPtr rmesa,
    return address;
 }
 
-static GLuint radeon_mba_z32( radeonContextPtr rmesa,
+static GLuint r200_mba_z32( r200ContextPtr rmesa,
 				       GLint x, GLint y )
 {
-   radeonScreenPtr radeonScreen = rmesa->radeonScreen;
-   GLuint pitch = radeonScreen->frontPitch;
+   r200ScreenPtr r200Screen = rmesa->r200Screen;
+   GLuint pitch = r200Screen->frontPitch;
    GLuint ba, address = 0;			/* a[0..1] = 0           */
 
    ba = (y / 16) * (pitch / 16) + (x / 16);
@@ -230,19 +226,19 @@ static GLuint radeon_mba_z32( radeonContextPtr rmesa,
 /* 16-bit depth buffer functions
  */
 #define WRITE_DEPTH( _x, _y, d )					\
-   *(GLushort *)(buf + radeon_mba_z16( rmesa, _x + xo, _y + yo )) = d;
+   *(GLushort *)(buf + r200_mba_z16( rmesa, _x + xo, _y + yo )) = d;
 
 #define READ_DEPTH( d, _x, _y )						\
-   d = *(GLushort *)(buf + radeon_mba_z16( rmesa, _x + xo, _y + yo ));
+   d = *(GLushort *)(buf + r200_mba_z16( rmesa, _x + xo, _y + yo ));
 
-#define TAG(x) radeon##x##_16
+#define TAG(x) r200##x##_16
 #include "depthtmp.h"
 
 /* 24 bit depth, 8 bit stencil depthbuffer functions
  */
 #define WRITE_DEPTH( _x, _y, d )					\
 do {									\
-   GLuint offset = radeon_mba_z32( rmesa, _x + xo, _y + yo );		\
+   GLuint offset = r200_mba_z32( rmesa, _x + xo, _y + yo );		\
    GLuint tmp = *(GLuint *)(buf + offset);				\
    tmp &= 0xff000000;							\
    tmp |= ((d) & 0x00ffffff);						\
@@ -250,10 +246,10 @@ do {									\
 } while (0)
 
 #define READ_DEPTH( d, _x, _y )						\
-   d = *(GLuint *)(buf + radeon_mba_z32( rmesa, _x + xo,		\
+   d = *(GLuint *)(buf + r200_mba_z32( rmesa, _x + xo,		\
 					 _y + yo )) & 0x00ffffff;
 
-#define TAG(x) radeon##x##_24_8
+#define TAG(x) r200##x##_24_8
 #include "depthtmp.h"
 
 
@@ -265,7 +261,7 @@ do {									\
  */
 #define WRITE_STENCIL( _x, _y, d )					\
 do {									\
-   GLuint offset = radeon_mba_z32( rmesa, _x + xo, _y + yo );		\
+   GLuint offset = r200_mba_z32( rmesa, _x + xo, _y + yo );		\
    GLuint tmp = *(GLuint *)(buf + offset);				\
    tmp &= 0x00ffffff;							\
    tmp |= (((d) & 0xff) << 24);						\
@@ -274,39 +270,39 @@ do {									\
 
 #define READ_STENCIL( d, _x, _y )					\
 do {									\
-   GLuint offset = radeon_mba_z32( rmesa, _x + xo, _y + yo );		\
+   GLuint offset = r200_mba_z32( rmesa, _x + xo, _y + yo );		\
    GLuint tmp = *(GLuint *)(buf + offset);				\
    tmp &= 0xff000000;							\
    d = tmp >> 24;							\
 } while (0)
 
-#define TAG(x) radeon##x##_24_8
+#define TAG(x) r200##x##_24_8
 #include "stenciltmp.h"
 
 
-static void radeonSetReadBuffer( GLcontext *ctx,
+static void r200SetReadBuffer( GLcontext *ctx,
 				 GLframebuffer *colorBuffer,
 				 GLenum mode )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
    switch ( mode ) {
    case GL_FRONT_LEFT:
       if ( rmesa->doPageFlip && rmesa->sarea->pfCurrentPage == 1 ) {
-        rmesa->state.pixel.readOffset = rmesa->radeonScreen->backOffset;
-        rmesa->state.pixel.readPitch  = rmesa->radeonScreen->backPitch;
+        rmesa->state.pixel.readOffset = rmesa->r200Screen->backOffset;
+        rmesa->state.pixel.readPitch  = rmesa->r200Screen->backPitch;
       } else {
-      	rmesa->state.pixel.readOffset = rmesa->radeonScreen->frontOffset;
-      	rmesa->state.pixel.readPitch  = rmesa->radeonScreen->frontPitch;
+      	rmesa->state.pixel.readOffset = rmesa->r200Screen->frontOffset;
+      	rmesa->state.pixel.readPitch  = rmesa->r200Screen->frontPitch;
       }
       break;
    case GL_BACK_LEFT:
       if ( rmesa->doPageFlip && rmesa->sarea->pfCurrentPage == 1 ) {
-      	rmesa->state.pixel.readOffset = rmesa->radeonScreen->frontOffset;
-      	rmesa->state.pixel.readPitch  = rmesa->radeonScreen->frontPitch;
+      	rmesa->state.pixel.readOffset = rmesa->r200Screen->frontOffset;
+      	rmesa->state.pixel.readPitch  = rmesa->r200Screen->frontPitch;
       } else {
-        rmesa->state.pixel.readOffset = rmesa->radeonScreen->backOffset;
-        rmesa->state.pixel.readPitch  = rmesa->radeonScreen->backPitch;
+        rmesa->state.pixel.readOffset = rmesa->r200Screen->backOffset;
+        rmesa->state.pixel.readPitch  = rmesa->r200Screen->backPitch;
       }
       break;
    default:
@@ -320,47 +316,47 @@ static void radeonSetReadBuffer( GLcontext *ctx,
  * culprit.
  */
 
-static void radeonSpanRenderStart( GLcontext *ctx )
+static void r200SpanRenderStart( GLcontext *ctx )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
-   RADEON_FIREVERTICES( rmesa );
+   r200ContextPtr rmesa = R200_CONTEXT( ctx );
+   R200_FIREVERTICES( rmesa );
    LOCK_HARDWARE( rmesa );
-   radeonWaitForIdleLocked( rmesa );
+   r200WaitForIdleLocked( rmesa );
 }
 
-static void radeonSpanRenderFinish( GLcontext *ctx )
+static void r200SpanRenderFinish( GLcontext *ctx )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
+   r200ContextPtr rmesa = R200_CONTEXT( ctx );
    _swrast_flush( ctx );
    UNLOCK_HARDWARE( rmesa );
 }
 
-void radeonInitSpanFuncs( GLcontext *ctx )
+void r200InitSpanFuncs( GLcontext *ctx )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    struct swrast_device_driver *swdd = _swrast_GetDeviceDriverReference(ctx);
 
-   swdd->SetReadBuffer = radeonSetReadBuffer;
+   swdd->SetReadBuffer = r200SetReadBuffer;
 
-   switch ( rmesa->radeonScreen->cpp ) {
+   switch ( rmesa->r200Screen->cpp ) {
    case 2:
-      swdd->WriteRGBASpan	= radeonWriteRGBASpan_RGB565;
-      swdd->WriteRGBSpan	= radeonWriteRGBSpan_RGB565;
-      swdd->WriteMonoRGBASpan	= radeonWriteMonoRGBASpan_RGB565;
-      swdd->WriteRGBAPixels	= radeonWriteRGBAPixels_RGB565;
-      swdd->WriteMonoRGBAPixels	= radeonWriteMonoRGBAPixels_RGB565;
-      swdd->ReadRGBASpan	= radeonReadRGBASpan_RGB565;
-      swdd->ReadRGBAPixels      = radeonReadRGBAPixels_RGB565;
+      swdd->WriteRGBASpan	= r200WriteRGBASpan_RGB565;
+      swdd->WriteRGBSpan	= r200WriteRGBSpan_RGB565;
+      swdd->WriteMonoRGBASpan	= r200WriteMonoRGBASpan_RGB565;
+      swdd->WriteRGBAPixels	= r200WriteRGBAPixels_RGB565;
+      swdd->WriteMonoRGBAPixels	= r200WriteMonoRGBAPixels_RGB565;
+      swdd->ReadRGBASpan	= r200ReadRGBASpan_RGB565;
+      swdd->ReadRGBAPixels      = r200ReadRGBAPixels_RGB565;
       break;
 
    case 4:
-      swdd->WriteRGBASpan	= radeonWriteRGBASpan_ARGB8888;
-      swdd->WriteRGBSpan	= radeonWriteRGBSpan_ARGB8888;
-      swdd->WriteMonoRGBASpan   = radeonWriteMonoRGBASpan_ARGB8888;
-      swdd->WriteRGBAPixels     = radeonWriteRGBAPixels_ARGB8888;
-      swdd->WriteMonoRGBAPixels = radeonWriteMonoRGBAPixels_ARGB8888;
-      swdd->ReadRGBASpan	= radeonReadRGBASpan_ARGB8888;
-      swdd->ReadRGBAPixels      = radeonReadRGBAPixels_ARGB8888;
+      swdd->WriteRGBASpan	= r200WriteRGBASpan_ARGB8888;
+      swdd->WriteRGBSpan	= r200WriteRGBSpan_ARGB8888;
+      swdd->WriteMonoRGBASpan   = r200WriteMonoRGBASpan_ARGB8888;
+      swdd->WriteRGBAPixels     = r200WriteRGBAPixels_ARGB8888;
+      swdd->WriteMonoRGBAPixels = r200WriteMonoRGBAPixels_ARGB8888;
+      swdd->ReadRGBASpan	= r200ReadRGBASpan_ARGB8888;
+      swdd->ReadRGBAPixels      = r200ReadRGBAPixels_ARGB8888;
       break;
 
    default:
@@ -369,28 +365,28 @@ void radeonInitSpanFuncs( GLcontext *ctx )
 
    switch ( rmesa->glCtx->Visual.depthBits ) {
    case 16:
-      swdd->ReadDepthSpan	= radeonReadDepthSpan_16;
-      swdd->WriteDepthSpan	= radeonWriteDepthSpan_16;
-      swdd->ReadDepthPixels	= radeonReadDepthPixels_16;
-      swdd->WriteDepthPixels	= radeonWriteDepthPixels_16;
+      swdd->ReadDepthSpan	= r200ReadDepthSpan_16;
+      swdd->WriteDepthSpan	= r200WriteDepthSpan_16;
+      swdd->ReadDepthPixels	= r200ReadDepthPixels_16;
+      swdd->WriteDepthPixels	= r200WriteDepthPixels_16;
       break;
 
    case 24:
-      swdd->ReadDepthSpan	= radeonReadDepthSpan_24_8;
-      swdd->WriteDepthSpan	= radeonWriteDepthSpan_24_8;
-      swdd->ReadDepthPixels	= radeonReadDepthPixels_24_8;
-      swdd->WriteDepthPixels	= radeonWriteDepthPixels_24_8;
+      swdd->ReadDepthSpan	= r200ReadDepthSpan_24_8;
+      swdd->WriteDepthSpan	= r200WriteDepthSpan_24_8;
+      swdd->ReadDepthPixels	= r200ReadDepthPixels_24_8;
+      swdd->WriteDepthPixels	= r200WriteDepthPixels_24_8;
 
-      swdd->ReadStencilSpan	= radeonReadStencilSpan_24_8;
-      swdd->WriteStencilSpan	= radeonWriteStencilSpan_24_8;
-      swdd->ReadStencilPixels	= radeonReadStencilPixels_24_8;
-      swdd->WriteStencilPixels	= radeonWriteStencilPixels_24_8;
+      swdd->ReadStencilSpan	= r200ReadStencilSpan_24_8;
+      swdd->WriteStencilSpan	= r200WriteStencilSpan_24_8;
+      swdd->ReadStencilPixels	= r200ReadStencilPixels_24_8;
+      swdd->WriteStencilPixels	= r200WriteStencilPixels_24_8;
       break;
 
    default:
       break;
    }
 
-   swdd->SpanRenderStart          = radeonSpanRenderStart;
-   swdd->SpanRenderFinish         = radeonSpanRenderFinish; 
+   swdd->SpanRenderStart          = r200SpanRenderStart;
+   swdd->SpanRenderFinish         = r200SpanRenderFinish; 
 }

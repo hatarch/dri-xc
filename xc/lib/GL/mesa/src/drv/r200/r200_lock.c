@@ -1,8 +1,7 @@
 /* $XFree86$ */
 /**************************************************************************
 
-Copyright 2000, 2001 ATI Technologies Inc., Ontario, Canada, and
-                     VA Linux Systems Inc., Fremont, California.
+Copyright 2002 Tungsten Graphics Inc, Cedar Park, TX.
 
 All Rights Reserved.
 
@@ -20,7 +19,7 @@ Software.
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
-ATI, VA LINUX SYSTEMS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
+TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
@@ -29,16 +28,14 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * Authors:
- *   Kevin E. Martin <martin@valinux.com>
- *   Gareth Hughes <gareth@valinux.com>
- *
+ *   Keith Whitwell <keith@tungstengraphics.com>
  */
 
-#include "radeon_context.h"
-#include "radeon_lock.h"
-#include "radeon_tex.h"
-#include "radeon_state.h"
-#include "radeon_ioctl.h"
+#include "r200_context.h"
+#include "r200_lock.h"
+#include "r200_tex.h"
+#include "r200_state.h"
+#include "r200_ioctl.h"
 
 #if DEBUG_LOCKING
 char *prevLockFile = NULL;
@@ -48,7 +45,7 @@ int prevLockLine = 0;
 /* Turn on/off page flipping according to the flags in the sarea:
  */
 static void
-radeonUpdatePageFlipping( radeonContextPtr rmesa )
+r200UpdatePageFlipping( r200ContextPtr rmesa )
 {
 
    rmesa->doPageFlip = (rmesa->sarea->pfAllowPageFlip && 
@@ -60,14 +57,14 @@ radeonUpdatePageFlipping( radeonContextPtr rmesa )
 
    if ( rmesa->glCtx->Visual.doubleBufferMode && 
 	rmesa->sarea->pfCurrentPage == 0 ) {
-	 rmesa->state.color.drawOffset = rmesa->radeonScreen->backOffset;
-	 rmesa->state.color.drawPitch  = rmesa->radeonScreen->backPitch;
+	 rmesa->state.color.drawOffset = rmesa->r200Screen->backOffset;
+	 rmesa->state.color.drawPitch  = rmesa->r200Screen->backPitch;
    } else {
-	 rmesa->state.color.drawOffset = rmesa->radeonScreen->frontOffset;
-	 rmesa->state.color.drawPitch  = rmesa->radeonScreen->frontPitch;
+	 rmesa->state.color.drawOffset = rmesa->r200Screen->frontOffset;
+	 rmesa->state.color.drawPitch  = rmesa->r200Screen->frontPitch;
    }
 
-   RADEON_STATECHANGE( rmesa, ctx );
+   R200_STATECHANGE( rmesa, ctx );
    rmesa->hw.ctx.cmd[CTX_RB3D_COLOROFFSET] = rmesa->state.color.drawOffset;
    rmesa->hw.ctx.cmd[CTX_RB3D_COLORPITCH]  = rmesa->state.color.drawPitch;
 
@@ -83,11 +80,11 @@ radeonUpdatePageFlipping( radeonContextPtr rmesa )
  * the hardware lock when it changes the window state, this routine will
  * automatically be called after such a change.
  */
-void radeonGetLock( radeonContextPtr rmesa, GLuint flags )
+void r200GetLock( r200ContextPtr rmesa, GLuint flags )
 {
    __DRIdrawablePrivate *dPriv = rmesa->dri.drawable;
    __DRIscreenPrivate *sPriv = rmesa->dri.screen;
-   RADEONSAREAPrivPtr sarea = rmesa->sarea;
+   R200SAREAPrivPtr sarea = rmesa->sarea;
    int i;
 
    drmGetLock( rmesa->dri.fd, rmesa->dri.hwContext, flags );
@@ -103,9 +100,9 @@ void radeonGetLock( radeonContextPtr rmesa, GLuint flags )
    DRI_VALIDATE_DRAWABLE_INFO( rmesa->dri.display, sPriv, dPriv );
 
    if ( rmesa->lastStamp != dPriv->lastStamp ) {
-      radeonUpdatePageFlipping( rmesa );
-      radeonSetCliprects( rmesa, rmesa->glCtx->Color.DriverDrawBuffer );
-      radeonUpdateViewportOffset( rmesa->glCtx );
+      r200UpdatePageFlipping( rmesa );
+      r200SetCliprects( rmesa, rmesa->glCtx->Color.DriverDrawBuffer );
+      r200UpdateViewportOffset( rmesa->glCtx );
       rmesa->lastStamp = dPriv->lastStamp;
    }
 
@@ -114,7 +111,7 @@ void radeonGetLock( radeonContextPtr rmesa, GLuint flags )
 
       for ( i = 0 ; i < rmesa->texture.numHeaps ; i++ ) {
 	 if ( sarea->texAge[i] != rmesa->texture.age[i] ) {
-	    radeonAgeTextures( rmesa, i );
+	    r200AgeTextures( rmesa, i );
 	 }
       }
    }

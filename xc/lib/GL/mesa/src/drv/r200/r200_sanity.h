@@ -1,7 +1,7 @@
-#ifndef RADEON_SANITY_H
-#define RADEON_SANITY_H
+#ifndef R200_SANITY_H
+#define R200_SANITY_H
 
-extern int radeonSanityCmdBuffer( radeonContextPtr rmesa,
+extern int r200SanityCmdBuffer( r200ContextPtr rmesa,
 				  int nbox,
 				  XF86DRIClipRectRec *boxes );
 

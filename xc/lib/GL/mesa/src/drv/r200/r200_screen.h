@@ -1,8 +1,7 @@
 /* $XFree86$ */
 /**************************************************************************
 
-Copyright 2000, 2001 ATI Technologies Inc., Ontario, Canada, and
-                     VA Linux Systems Inc., Fremont, California.
+Copyright 2002 Tungsten Graphics Inc, Cedar Park, TX.
 
 All Rights Reserved.
 
@@ -20,7 +19,7 @@ Software.
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
-ATI, VA LINUX SYSTEMS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
+TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
@@ -29,32 +28,30 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * Authors:
- *   Kevin E. Martin <martin@valinux.com>
- *   Gareth Hughes <gareth@valinux.com>
- *
+ *   Keith Whitwell <keith@tungstengraphics.com>
  */
 
-#ifndef __RADEON_SCREEN_H__
-#define __RADEON_SCREEN_H__
+#ifndef __R200_SCREEN_H__
+#define __R200_SCREEN_H__
 
 #ifdef GLX_DIRECT_RENDERING
 
 #include <X11/Xlibint.h>
 #include "dri_util.h"
 #include "xf86drm.h"
-#include "radeon_common.h"
-#include "radeon_sarea.h"
+#include "r200_common.h"
+#include "r200_sarea.h"
 
 typedef struct {
    drmHandle handle;			/* Handle to the DRM region */
    drmSize size;			/* Size of the DRM region */
    drmAddress map;			/* Mapping of the DRM region */
-} radeonRegionRec, *radeonRegionPtr;
+} r200RegionRec, *r200RegionPtr;
 
-#define RADEON_CHIPSET_RADEON   1
-#define RADEON_CHIPSET_MOBILITY 2
+#define R200_CHIPSET_R200   1
+#define R200_CHIPSET_MOBILITY 2
 
-#define RADEON_DRM_CURRENT 3	       /* Current drm minor version */
+#define R200_DRM_CURRENT 3	       /* Current drm minor version */
 
 typedef struct {
 
@@ -73,13 +70,13 @@ typedef struct {
 
     /* Shared texture data */
    int numTexHeaps;
-   int texOffset[RADEON_NR_TEX_HEAPS];
-   int texSize[RADEON_NR_TEX_HEAPS];
-   int logTexGranularity[RADEON_NR_TEX_HEAPS];
+   int texOffset[R200_NR_TEX_HEAPS];
+   int texSize[R200_NR_TEX_HEAPS];
+   int logTexGranularity[R200_NR_TEX_HEAPS];
 
-   radeonRegionRec mmio;
-   radeonRegionRec status;
-   radeonRegionRec agpTextures;
+   r200RegionRec mmio;
+   r200RegionRec status;
+   r200RegionRec agpTextures;
 
    drmBufMapPtr buffers;
 
@@ -87,10 +84,10 @@ typedef struct {
 
    __DRIscreenPrivate *driScreen;
    unsigned int sarea_priv_offset;
-} radeonScreenRec, *radeonScreenPtr;
+} r200ScreenRec, *r200ScreenPtr;
 
-extern radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv );
-extern void radeonDestroyScreen( __DRIscreenPrivate *sPriv );
+extern r200ScreenPtr r200CreateScreen( __DRIscreenPrivate *sPriv );
+extern void r200DestroyScreen( __DRIscreenPrivate *sPriv );
 
 #endif
-#endif /* __RADEON_SCREEN_H__ */
+#endif /* __R200_SCREEN_H__ */

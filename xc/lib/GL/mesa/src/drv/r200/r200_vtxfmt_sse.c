@@ -1,8 +1,7 @@
 /* $XFree86$ */
 /**************************************************************************
 
-Copyright 2000, 2001 ATI Technologies Inc., Ontario, Canada, and
-                     Tungsten Graphics Inc., Cedar Park, Texas.
+Copyright 2002 Tungsten Graphics Inc, Cedar Park, TX.
 
 All Rights Reserved.
 
@@ -20,7 +19,7 @@ Software.
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
-ATI, TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
+TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
@@ -36,7 +35,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include <assert.h>
 #include "mem.h" 
 #include "simple_list.h" 
-#include "radeon_vtxfmt.h"
+#include "r200_vtxfmt.h"
 
 #if defined(USE_SSE_ASM)
 
@@ -61,7 +60,7 @@ static struct dynfn *makeSSENormal3fv( GLcontext *ctx, int key )
 
 
    struct dynfn *dfn = MALLOC_STRUCT( dynfn );
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    insert_at_head( &rmesa->vb.dfn_cache.Normal3fv, dfn );
    dfn->key = key;
 
@@ -71,7 +70,7 @@ static struct dynfn *makeSSENormal3fv( GLcontext *ctx, int key )
    return dfn;
 }
 
-void radeonInitSSECodegen( struct dfn_generators *gen )
+void r200InitSSECodegen( struct dfn_generators *gen )
 {
    /* Need to: 
     *    - check kernel sse support
@@ -83,7 +82,7 @@ void radeonInitSSECodegen( struct dfn_generators *gen )
 
 #else 
 
-void radeonInitX86Codegen( struct dfn_generators *gen )
+void r200InitX86Codegen( struct dfn_generators *gen )
 {
    (void) gen;
 }

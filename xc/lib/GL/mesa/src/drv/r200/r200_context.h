@@ -1,8 +1,7 @@
 /* $XFree86$ */
 /**************************************************************************
 
-Copyright 2000, 2001 ATI Technologies Inc., Ontario, Canada, and
-                     VA Linux Systems Inc., Fremont, California.
+Copyright 2002 Tungsten Graphics Inc, Cedar Park, TX.
 
 All Rights Reserved.
 
@@ -20,7 +19,7 @@ Software.
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
-ATI, VA LINUX SYSTEMS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
+TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
@@ -29,79 +28,77 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * Authors:
- *   Kevin E. Martin <martin@valinux.com>
- *   Gareth Hughes <gareth@valinux.com>
- *   Keith Whitwell <keith_whitwell@yahoo.com>
+ *   Keith Whitwell <keith@tungstengraphics.com>
  */
 
-#ifndef __RADEON_CONTEXT_H__
-#define __RADEON_CONTEXT_H__
+#ifndef __R200_CONTEXT_H__
+#define __R200_CONTEXT_H__
 
 #ifdef GLX_DIRECT_RENDERING
 
 #include <X11/Xlibint.h>
 #include "dri_util.h"
 #include "xf86drm.h"
-#include "radeon_common.h"
+#include "r200_common.h"
 
 #include "macros.h"
 #include "mtypes.h"
-#include "radeon_reg.h"
+#include "r200_reg.h"
 
-struct radeon_context;
-typedef struct radeon_context radeonContextRec;
-typedef struct radeon_context *radeonContextPtr;
+struct r200_context;
+typedef struct r200_context r200ContextRec;
+typedef struct r200_context *r200ContextPtr;
 
-#include "radeon_lock.h"
-#include "radeon_screen.h"
+#include "r200_lock.h"
+#include "r200_screen.h"
 #include "mm.h"
 
 /* Flags for software fallback cases */
-/* See correponding strings in radeon_swtcl.c */
-#define RADEON_FALLBACK_TEXTURE		0x0001
-#define RADEON_FALLBACK_DRAW_BUFFER	0x0002
-#define RADEON_FALLBACK_STENCIL		0x0004
-#define RADEON_FALLBACK_RENDER_MODE	0x0008
-#define RADEON_FALLBACK_BLEND_EQ	0x0010
-#define RADEON_FALLBACK_BLEND_FUNC	0x0020
-#define RADEON_FALLBACK_DISABLE 	0x0040
+/* See correponding strings in r200_swtcl.c */
+#define R200_FALLBACK_TEXTURE		0x0001
+#define R200_FALLBACK_DRAW_BUFFER	0x0002
+#define R200_FALLBACK_STENCIL		0x0004
+#define R200_FALLBACK_RENDER_MODE	0x0008
+#define R200_FALLBACK_BLEND_EQ	0x0010
+#define R200_FALLBACK_BLEND_FUNC	0x0020
+#define R200_FALLBACK_DISABLE 	0x0040
 
 /* Use the templated vertex format:
  */
 #define COLOR_IS_RGBA
-#define TAG(x) radeon##x
+#define TAG(x) r200##x
 #include "tnl_dd/t_dd_vertex.h"
 #undef TAG
 
-typedef void (*radeon_tri_func)( radeonContextPtr,
-				 radeonVertex *,
-				 radeonVertex *,
-				 radeonVertex * );
+typedef void (*r200_tri_func)( r200ContextPtr,
+				 r200Vertex *,
+				 r200Vertex *,
+				 r200Vertex * );
 
-typedef void (*radeon_line_func)( radeonContextPtr,
-				  radeonVertex *,
-				  radeonVertex * );
+typedef void (*r200_line_func)( r200ContextPtr,
+				  r200Vertex *,
+				  r200Vertex * );
 
-typedef void (*radeon_point_func)( radeonContextPtr,
-				   radeonVertex * );
+typedef void (*r200_point_func)( r200ContextPtr,
+				   r200Vertex * );
 
 
-struct radeon_colorbuffer_state {
+struct r200_colorbuffer_state {
    GLuint clear;
    GLint drawOffset, drawPitch;
 };
 
 
-struct radeon_depthbuffer_state {
+struct r200_depthbuffer_state {
    GLuint clear;
    GLfloat scale;
 };
 
-struct radeon_pixel_state {
+struct r200_pixel_state {
    GLint readOffset, readPitch;
 };
 
-struct radeon_scissor_state {
+struct r200_scissor_state {
    XF86DRIClipRectRec rect;
    GLboolean enabled;
 
@@ -110,12 +107,12 @@ struct radeon_scissor_state {
    XF86DRIClipRectPtr pClipRects;
 };
 
-struct radeon_stencilbuffer_state {
+struct r200_stencilbuffer_state {
    GLboolean hwBuffer;
    GLuint clear;			/* rb3d_stencilrefmask value */
 };
 
-struct radeon_stipple_state {
+struct r200_stipple_state {
    GLuint mask[32];
 };
 
@@ -125,12 +122,12 @@ struct radeon_stipple_state {
 #define TEX_1   0x2
 #define TEX_ALL 0x3
 
-typedef struct radeon_tex_obj radeonTexObj, *radeonTexObjPtr;
+typedef struct r200_tex_obj r200TexObj, *r200TexObjPtr;
 
 /* Texture object in locally shared texture space.
  */
-struct radeon_tex_obj {
-   radeonTexObjPtr next, prev;
+struct r200_tex_obj {
+   r200TexObjPtr next, prev;
 
    struct gl_texture_object *tObj;	/* Mesa texture object */
 
@@ -151,7 +148,7 @@ struct radeon_tex_obj {
 
    GLint heap;				/* Texture heap currently stored in */
 
-   drmRadeonTexImage image[RADEON_MAX_TEXTURE_LEVELS];
+   drmR200TexImage image[R200_MAX_TEXTURE_LEVELS];
 
    GLint totalSize;			/* Total size of the texture
 					   including all mipmap levels */
@@ -169,19 +166,19 @@ struct radeon_tex_obj {
 };
 
 
-struct radeon_texture_env_state {
-   radeonTexObjPtr texobj;
+struct r200_texture_env_state {
+   r200TexObjPtr texobj;
    GLenum format;
    GLenum envMode;
 };
 
-struct radeon_texture_state {
-   struct radeon_texture_env_state unit[RADEON_MAX_TEXTURE_UNITS];
+struct r200_texture_state {
+   struct r200_texture_env_state unit[R200_MAX_TEXTURE_UNITS];
 };
 
 
-struct radeon_state_atom {
-   struct radeon_state_atom *next, *prev;
+struct r200_state_atom {
+   struct r200_state_atom *next, *prev;
    const char *name;		         /* for debug */
    int cmd_size;		         /* size in bytes */
    GLuint is_tcl;
@@ -193,8 +190,8 @@ struct radeon_state_atom {
 
 
 /* Trying to keep these relatively short as the variables are becoming
- * extravagently long.  Drop the RADEON_ off the front of everything -
- * I think we know we're in the radeon driver by now, and keep the
+ * extravagently long.  Drop the R200_ off the front of everything -
+ * I think we know we're in the r200 driver by now, and keep the
  * prefix to 3 letters unless absolutely impossible.  
  */
 
@@ -393,61 +390,61 @@ struct radeon_state_atom {
 
 
 
-struct radeon_hw_state {
+struct r200_hw_state {
    /* All state should be on one of these lists:
     */
-   struct radeon_state_atom dirty; /* dirty list head placeholder */
-   struct radeon_state_atom clean; /* clean list head placeholder */
+   struct r200_state_atom dirty; /* dirty list head placeholder */
+   struct r200_state_atom clean; /* clean list head placeholder */
 
    /* Hardware state, stored as cmdbuf commands:  
     *   -- Need to doublebuffer for
     *           - reviving state after loss of context
     *           - eliding noop statechange loops? (except line stipple count)
     */
-   struct radeon_state_atom ctx;
-   struct radeon_state_atom set;
-   struct radeon_state_atom lin;
-   struct radeon_state_atom msk;
-   struct radeon_state_atom vpt;
-   struct radeon_state_atom tcl;
-   struct radeon_state_atom msc;
-   struct radeon_state_atom tex[2];
-   struct radeon_state_atom zbs;
-   struct radeon_state_atom mtl; 
-   struct radeon_state_atom mat[5]; 
-   struct radeon_state_atom lit[8]; /* includes vec, scl commands */
-   struct radeon_state_atom ucp[6];
-   struct radeon_state_atom eye; /* eye pos */
-   struct radeon_state_atom grd; /* guard band clipping */
-   struct radeon_state_atom fog; 
-   struct radeon_state_atom glt; 
+   struct r200_state_atom ctx;
+   struct r200_state_atom set;
+   struct r200_state_atom lin;
+   struct r200_state_atom msk;
+   struct r200_state_atom vpt;
+   struct r200_state_atom tcl;
+   struct r200_state_atom msc;
+   struct r200_state_atom tex[2];
+   struct r200_state_atom zbs;
+   struct r200_state_atom mtl; 
+   struct r200_state_atom mat[5]; 
+   struct r200_state_atom lit[8]; /* includes vec, scl commands */
+   struct r200_state_atom ucp[6];
+   struct r200_state_atom eye; /* eye pos */
+   struct r200_state_atom grd; /* guard band clipping */
+   struct r200_state_atom fog; 
+   struct r200_state_atom glt; 
 };
 
-struct radeon_state {
+struct r200_state {
    /* Derived state for internal purposes:
     */
-   struct radeon_colorbuffer_state color;
-   struct radeon_depthbuffer_state depth;
-   struct radeon_pixel_state pixel;
-   struct radeon_scissor_state scissor;
-   struct radeon_stencilbuffer_state stencil;
-   struct radeon_stipple_state stipple;
-   struct radeon_texture_state texture;
+   struct r200_colorbuffer_state color;
+   struct r200_depthbuffer_state depth;
+   struct r200_pixel_state pixel;
+   struct r200_scissor_state scissor;
+   struct r200_stencilbuffer_state stencil;
+   struct r200_stipple_state stipple;
+   struct r200_texture_state texture;
 };
 
-struct radeon_texture {
-   radeonTexObj objects[RADEON_NR_TEX_HEAPS];
-   radeonTexObj swapped;
+struct r200_texture {
+   r200TexObj objects[R200_NR_TEX_HEAPS];
+   r200TexObj swapped;
 
-   memHeap_t *heap[RADEON_NR_TEX_HEAPS];
-   GLint age[RADEON_NR_TEX_HEAPS];
+   memHeap_t *heap[R200_NR_TEX_HEAPS];
+   GLint age[R200_NR_TEX_HEAPS];
 
    GLint numHeaps;
 };
 
 /* Need refcounting on dma buffers:
  */
-struct radeon_dma_buffer {
+struct r200_dma_buffer {
    int refcount;		/* the number of retained regions in buf */
    drmBufPtr buf;
 };
@@ -458,8 +455,8 @@ struct radeon_dma_buffer {
 
 /* A retained region, eg vertices for indexed vertices.
  */
-struct radeon_dma_region {
-   struct radeon_dma_buffer *buf;
+struct r200_dma_region {
+   struct r200_dma_buffer *buf;
    char *address;		/* == buf->address */
    int start, end, ptr;		/* offsets from start of buf */
    int aos_start;
@@ -468,20 +465,20 @@ struct radeon_dma_region {
 };
 
 
-struct radeon_dma {
+struct r200_dma {
    /* Active dma region.  Allocations for vertices and retained
     * regions come from here.  Also used for emitting random vertices,
     * these may be flushed by calling flush_current();
     */
-   struct radeon_dma_region current;
+   struct r200_dma_region current;
    
-   void (*flush)( radeonContextPtr );
+   void (*flush)( r200ContextPtr );
 
    char *buf0_address;		/* start of buf[0], for index calcs */
    GLuint nr_released_bufs;	/* flush after so many buffers released */
 };
 
-struct radeon_dri_mirror {
+struct r200_dri_mirror {
    Display *display;			/* X server display */
 
    __DRIcontextPrivate	*context;	/* DRI context */
@@ -496,42 +493,42 @@ struct radeon_dri_mirror {
 };
 
 
-#define RADEON_CMD_BUF_SZ  (8*1024) 
+#define R200_CMD_BUF_SZ  (8*1024) 
 
-struct radeon_store {
+struct r200_store {
    GLuint statenr;
    GLuint primnr;
-   char cmd_buf[RADEON_CMD_BUF_SZ];
+   char cmd_buf[R200_CMD_BUF_SZ];
    int cmd_used;   
    int elts_start;
 };
 
 
-/* radeon_tcl.c
+/* r200_tcl.c
  */
-struct radeon_tcl_info {
+struct r200_tcl_info {
    GLuint vertex_format;
    GLint last_offset;
    GLuint hw_primitive;
 
-   struct radeon_dma_region *aos_components[8];
+   struct r200_dma_region *aos_components[8];
    GLuint nr_aos_components;
 
    GLuint *Elts;
 
-   struct radeon_dma_region indexed_verts;
-   struct radeon_dma_region obj;
-   struct radeon_dma_region rgba;
-   struct radeon_dma_region spec;
-   struct radeon_dma_region fog;
-   struct radeon_dma_region tex[RADEON_MAX_TEXTURE_UNITS];
-   struct radeon_dma_region norm;
+   struct r200_dma_region indexed_verts;
+   struct r200_dma_region obj;
+   struct r200_dma_region rgba;
+   struct r200_dma_region spec;
+   struct r200_dma_region fog;
+   struct r200_dma_region tex[R200_MAX_TEXTURE_UNITS];
+   struct r200_dma_region norm;
 };
 
 
-/* radeon_swtcl.c
+/* r200_swtcl.c
  */
-struct radeon_swtcl_info {
+struct r200_swtcl_info {
    GLuint SetupIndex;
    GLuint SetupNewInputs;
    GLuint RenderIndex;
@@ -542,26 +539,26 @@ struct radeon_swtcl_info {
 
    /* Fallback rasterization functions
     */
-   radeon_point_func draw_point;
-   radeon_line_func draw_line;
-   radeon_tri_func draw_tri;
+   r200_point_func draw_point;
+   r200_line_func draw_line;
+   r200_tri_func draw_tri;
 
    GLuint hw_primitive;
    GLenum render_primitive;
    GLuint numverts;
 
-   struct radeon_dma_region indexed_verts;
+   struct r200_dma_region indexed_verts;
 };
 
 
-struct radeon_ioctl {
+struct r200_ioctl {
    GLuint vertex_offset;
    GLuint vertex_size;
 };
 
 
 
-#define RADEON_MAX_PRIMS 64
+#define R200_MAX_PRIMS 64
 
 
 /* Want to keep a cache of these around.  Each is parameterized by
@@ -635,7 +632,7 @@ struct dfn_generators {
 };
 
 
-struct radeon_vb {
+struct r200_vb {
    /* Keep these first: referenced from codegen templates:
     */
    GLint counter, initial_counter;
@@ -653,16 +650,16 @@ struct radeon_vb {
    GLcontext *context;		/* current context : Single thread only! */
 };
 
-struct radeon_prim {
+struct r200_prim {
    GLuint start;
    GLuint end;
    GLuint prim;
 };
 
-struct radeon_vbinfo {
+struct r200_vbinfo {
    GLenum *prim;		/* &ctx->Driver.CurrentExecPrimitive */
    GLuint primflags;
-   GLboolean enabled;		/* RADEON_NO_VTXFMT//RADEON_NO_TCL env vars */
+   GLboolean enabled;		/* R200_NO_VTXFMT//R200_NO_TCL env vars */
    GLboolean installed;
    GLboolean fell_back;
    GLboolean recheck;
@@ -673,7 +670,7 @@ struct radeon_vbinfo {
    GLuint installed_vertex_format;
    GLuint installed_color_3f_sz;
 
-   struct radeon_prim primlist[RADEON_MAX_PRIMS];
+   struct r200_prim primlist[R200_MAX_PRIMS];
    int nrprims;
 
    struct dfn_lists dfn_cache;
@@ -684,17 +681,17 @@ struct radeon_vbinfo {
 
 
 
-struct radeon_context {
+struct r200_context {
    GLcontext *glCtx;			/* Mesa context */
 
    /* Driver and hardware state management
     */
-   struct radeon_hw_state hw;
-   struct radeon_state state;
+   struct r200_hw_state hw;
+   struct r200_state state;
 
    /* Texture object bookkeeping
     */
-   struct radeon_texture texture;
+   struct r200_texture texture;
 
 
    /* Rasterization and vertex state:
@@ -711,9 +708,9 @@ struct radeon_context {
 
    /* Vertex buffers
     */
-   struct radeon_ioctl ioctl;
-   struct radeon_dma dma;
-   struct radeon_store store;
+   struct r200_ioctl ioctl;
+   struct r200_dma dma;
+   struct r200_store store;
 
    /* Page flipping
     */
@@ -725,34 +722,34 @@ struct radeon_context {
    XF86DRIClipRectPtr pClipRects;
    GLuint lastStamp;
    GLboolean lost_context;
-   radeonScreenPtr radeonScreen;	/* Screen private DRI data */
-   RADEONSAREAPrivPtr sarea;		/* Private SAREA data */
+   r200ScreenPtr r200Screen;	/* Screen private DRI data */
+   R200SAREAPrivPtr sarea;		/* Private SAREA data */
 
    /* TCL stuff
     */
-   GLmatrix TexGenMatrix[RADEON_MAX_TEXTURE_UNITS];
-   GLboolean recheck_texgen[RADEON_MAX_TEXTURE_UNITS];
-   GLboolean TexGenNeedNormals[RADEON_MAX_TEXTURE_UNITS];
+   GLmatrix TexGenMatrix[R200_MAX_TEXTURE_UNITS];
+   GLboolean recheck_texgen[R200_MAX_TEXTURE_UNITS];
+   GLboolean TexGenNeedNormals[R200_MAX_TEXTURE_UNITS];
    GLuint TexMatEnabled;
    GLuint TexGenEnabled;
    GLmatrix tmpmat;
    GLuint last_ReallyEnabled;
 
-   /* radeon_tcl.c
+   /* r200_tcl.c
     */
-   struct radeon_tcl_info tcl;
+   struct r200_tcl_info tcl;
 
-   /* radeon_swtcl.c
+   /* r200_swtcl.c
     */
-   struct radeon_swtcl_info swtcl;
+   struct r200_swtcl_info swtcl;
 
-   /* radeon_vtxfmt.c
+   /* r200_vtxfmt.c
     */
-   struct radeon_vbinfo vb;
+   struct r200_vbinfo vb;
 
    /* Mirrors of some DRI state
     */
-   struct radeon_dri_mirror dri;
+   struct r200_dri_mirror dri;
 
  
    /* Performance counters
@@ -766,10 +763,10 @@ struct radeon_context {
    GLuint c_vertexBuffers;
 };
 
-#define RADEON_CONTEXT(ctx)		((radeonContextPtr)(ctx->DriverCtx))
+#define R200_CONTEXT(ctx)		((r200ContextPtr)(ctx->DriverCtx))
 
 
-static __inline GLuint radeonPackColor( GLuint cpp,
+static __inline GLuint r200PackColor( GLuint cpp,
 					GLubyte r, GLubyte g,
 					GLubyte b, GLubyte a )
 {
@@ -783,7 +780,7 @@ static __inline GLuint radeonPackColor( GLuint cpp,
    }
 }
 
-#define RADEON_OLD_PACKETS 0
+#define R200_OLD_PACKETS 0
 
 /* ================================================================
  * Debugging:
@@ -791,9 +788,9 @@ static __inline GLuint radeonPackColor( GLuint cpp,
 #define DO_DEBUG		1
 
 #if DO_DEBUG
-extern int RADEON_DEBUG;
+extern int R200_DEBUG;
 #else
-#define RADEON_DEBUG		0
+#define R200_DEBUG		0
 #endif
 
 #define DEBUG_TEXTURE	0x001
@@ -810,4 +807,4 @@ extern int RADEON_DEBUG;
 #define DEBUG_SANITY    0x800
 
 #endif
-#endif /* __RADEON_CONTEXT_H__ */
+#endif /* __R200_CONTEXT_H__ */

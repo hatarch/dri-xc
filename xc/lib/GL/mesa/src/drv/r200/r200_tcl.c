@@ -1,8 +1,7 @@
 /* $XFree86$ */
 /**************************************************************************
 
-Copyright 2000, 2001 ATI Technologies Inc., Ontario, Canada, and
-                     Tungsten Graphics Inc., Austin, Texas.
+Copyright 2002 Tungsten Graphics Inc, Cedar Park, TX.
 
 All Rights Reserved.
 
@@ -20,7 +19,7 @@ Software.
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
-ATI, TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
+TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
@@ -30,16 +29,15 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 /*
  * Authors:
  *   Keith Whitwell <keith@tungstengraphics.com>
- *
  */
 
-#include "radeon_context.h"
-#include "radeon_state.h"
-#include "radeon_ioctl.h"
-#include "radeon_tex.h"
-#include "radeon_tcl.h"
-#include "radeon_swtcl.h"
-#include "radeon_maos.h"
+#include "r200_context.h"
+#include "r200_state.h"
+#include "r200_ioctl.h"
+#include "r200_tex.h"
+#include "r200_tcl.h"
+#include "r200_swtcl.h"
+#include "r200_maos.h"
 
 #include "mmath.h"
 #include "mtypes.h"
@@ -72,17 +70,17 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define HAVE_ELTS        1
 
 
-#define HW_POINTS           RADEON_CP_VC_CNTL_PRIM_TYPE_POINT
-#define HW_LINES            RADEON_CP_VC_CNTL_PRIM_TYPE_LINE
+#define HW_POINTS           R200_CP_VC_CNTL_PRIM_TYPE_POINT
+#define HW_LINES            R200_CP_VC_CNTL_PRIM_TYPE_LINE
 #define HW_LINE_LOOP        0
-#define HW_LINE_STRIP       RADEON_CP_VC_CNTL_PRIM_TYPE_LINE_STRIP
-#define HW_TRIANGLES        RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_LIST
-#define HW_TRIANGLE_STRIP_0 RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_STRIP
+#define HW_LINE_STRIP       R200_CP_VC_CNTL_PRIM_TYPE_LINE_STRIP
+#define HW_TRIANGLES        R200_CP_VC_CNTL_PRIM_TYPE_TRI_LIST
+#define HW_TRIANGLE_STRIP_0 R200_CP_VC_CNTL_PRIM_TYPE_TRI_STRIP
 #define HW_TRIANGLE_STRIP_1 0
-#define HW_TRIANGLE_FAN     RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_FAN
+#define HW_TRIANGLE_FAN     R200_CP_VC_CNTL_PRIM_TYPE_TRI_FAN
 #define HW_QUADS            0
 #define HW_QUAD_STRIP       0
-#define HW_POLYGON          RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_FAN
+#define HW_POLYGON          R200_CP_VC_CNTL_PRIM_TYPE_TRI_FAN
 
 
 static GLboolean discreet_prim[0x10] = {
@@ -104,17 +102,17 @@ static GLboolean discreet_prim[0x10] = {
 };
    
 
-#define LOCAL_VARS radeonContextPtr rmesa = RADEON_CONTEXT(ctx)
+#define LOCAL_VARS r200ContextPtr rmesa = R200_CONTEXT(ctx)
 #define ELTS_VARS  GLushort *dest
 
 #define ELT_INIT(prim, hw_prim) \
-   radeonTclPrimitive( ctx, prim, hw_prim | RADEON_CP_VC_CNTL_PRIM_WALK_IND )
+   r200TclPrimitive( ctx, prim, hw_prim | R200_CP_VC_CNTL_PRIM_WALK_IND )
 
 #define GET_ELTS() rmesa->tcl.Elts
 
 
-#define NEW_PRIMITIVE()  RADEON_NEWPRIM( rmesa )
-#define NEW_BUFFER()  radeonRefillCurrentDmaRegion( rmesa )
+#define NEW_PRIMITIVE()  R200_NEWPRIM( rmesa )
+#define NEW_BUFFER()  r200RefillCurrentDmaRegion( rmesa )
 
 /* Don't really know how many elts will fit in what's left of cmdbuf,
  * as there is state to emit, etc:
@@ -122,8 +120,8 @@ static GLboolean discreet_prim[0x10] = {
 
 #if 0
 #define GET_CURRENT_VB_MAX_ELTS() \
-   ((RADEON_CMD_BUF_SZ - (rmesa->store.cmd_used + 16)) / 2) 
-#define GET_SUBSEQUENT_VB_MAX_ELTS() ((RADEON_CMD_BUF_SZ - 16) / 2) 
+   ((R200_CMD_BUF_SZ - (rmesa->store.cmd_used + 16)) / 2) 
+#define GET_SUBSEQUENT_VB_MAX_ELTS() ((R200_CMD_BUF_SZ - 16) / 2) 
 #else
 /* Testing on isosurf shows a maximum around here.  Don't know if it's
  * the card or driver or kernel module that is causing the behaviour.
@@ -133,19 +131,19 @@ static GLboolean discreet_prim[0x10] = {
 #endif
 
 #define RESET_STIPPLE() do {			\
-   RADEON_STATECHANGE( rmesa, lin );		\
-   radeonEmitState( rmesa );			\
+   R200_STATECHANGE( rmesa, lin );		\
+   r200EmitState( rmesa );			\
 } while (0)
 
 #define AUTO_STIPPLE( mode )  do {		\
-   RADEON_STATECHANGE( rmesa, lin );		\
+   R200_STATECHANGE( rmesa, lin );		\
    if (mode)					\
       rmesa->hw.lin.cmd[LIN_RE_LINE_PATTERN] |=	\
-	 RADEON_LINE_PATTERN_AUTO_RESET;	\
+	 R200_LINE_PATTERN_AUTO_RESET;	\
    else						\
       rmesa->hw.lin.cmd[LIN_RE_LINE_PATTERN] &=	\
-	 ~RADEON_LINE_PATTERN_AUTO_RESET;	\
-   radeonEmitState( rmesa );			\
+	 ~R200_LINE_PATTERN_AUTO_RESET;	\
+   r200EmitState( rmesa );			\
 } while (0)
 
 
@@ -153,8 +151,8 @@ static GLboolean discreet_prim[0x10] = {
  */
 #define ALLOC_ELTS(nr)							\
 do {									\
-   if (rmesa->dma.flush == radeonFlushElts &&				\
-       rmesa->store.cmd_used + nr*2 < RADEON_CMD_BUF_SZ) {		\
+   if (rmesa->dma.flush == r200FlushElts &&				\
+       rmesa->store.cmd_used + nr*2 < R200_CMD_BUF_SZ) {		\
 									\
       dest = (GLushort *)(rmesa->store.cmd_buf + 			\
 			  rmesa->store.cmd_used);			\
@@ -164,12 +162,12 @@ do {									\
       if (rmesa->dma.flush)						\
 	 rmesa->dma.flush( rmesa );					\
 									\
-      radeonEmitAOS( rmesa,						\
+      r200EmitAOS( rmesa,						\
 	  	     rmesa->tcl.aos_components,				\
 		     rmesa->tcl.nr_aos_components,			\
 		     0 );						\
 									\
-      dest = radeonAllocEltsOpenEnded( rmesa,				\
+      dest = r200AllocEltsOpenEnded( rmesa,				\
 				       rmesa->tcl.vertex_format,	\
 				       rmesa->tcl.hw_primitive,		\
 				       nr );				\
@@ -188,17 +186,17 @@ static void EMIT_PRIM( GLcontext *ctx,
 		       GLuint start, 
 		       GLuint count)	
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
-   radeonTclPrimitive( ctx, prim, hwprim );
+   r200ContextPtr rmesa = R200_CONTEXT( ctx );
+   r200TclPrimitive( ctx, prim, hwprim );
    
-   radeonEmitAOS( rmesa,
+   r200EmitAOS( rmesa,
 		  rmesa->tcl.aos_components,
 		  rmesa->tcl.nr_aos_components,
 		  start );
    
    /* Why couldn't this packet have taken an offset param?
     */
-   radeonEmitVbufPrim( rmesa,
+   r200EmitVbufPrim( rmesa,
 		       rmesa->tcl.vertex_format,
 		       rmesa->tcl.hw_primitive,
 		       count - start );
@@ -215,8 +213,8 @@ static void EMIT_PRIM( GLcontext *ctx,
   ((NR) < 20 ||							\
    ((NR) < 40 &&						\
     rmesa->tcl.hw_primitive == (PRIM|				\
-			    RADEON_CP_VC_CNTL_PRIM_WALK_IND|	\
-			    RADEON_CP_VC_CNTL_TCL_ENABLE)))
+			    R200_CP_VC_CNTL_PRIM_WALK_IND|	\
+			    R200_CP_VC_CNTL_TCL_ENABLE)))
 #endif
 
 #define EMIT_ELT(offset, x) (dest)[offset] = (GLushort) (x)
@@ -225,7 +223,7 @@ static void EMIT_PRIM( GLcontext *ctx,
 #endif
 #define INCR_ELTS( nr ) dest += nr
 #define RELEASE_ELT_VERTS() \
-   radeonReleaseArrays( ctx, ~0 )
+   r200ReleaseArrays( ctx, ~0 )
 
 
 
@@ -236,7 +234,7 @@ static void EMIT_PRIM( GLcontext *ctx,
 /*                          External entrypoints                     */
 /**********************************************************************/
 
-void radeonEmitPrimitive( GLcontext *ctx, 
+void r200EmitPrimitive( GLcontext *ctx, 
 			  GLuint first,
 			  GLuint last,
 			  GLuint flags )
@@ -244,7 +242,7 @@ void radeonEmitPrimitive( GLcontext *ctx,
    tcl_render_tab_verts[flags&PRIM_MODE_MASK]( ctx, first, last, flags );
 }
 
-void radeonEmitEltPrimitive( GLcontext *ctx, 
+void r200EmitEltPrimitive( GLcontext *ctx, 
 			     GLuint first,
 			     GLuint last,
 			     GLuint flags )
@@ -252,30 +250,30 @@ void radeonEmitEltPrimitive( GLcontext *ctx,
    tcl_render_tab_elts[flags&PRIM_MODE_MASK]( ctx, first, last, flags );
 }
 
-void radeonTclPrimitive( GLcontext *ctx, 
+void r200TclPrimitive( GLcontext *ctx, 
 			 GLenum prim,
 			 int hw_prim )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    GLuint se_cntl;
-   GLuint newprim = hw_prim | RADEON_CP_VC_CNTL_TCL_ENABLE;
+   GLuint newprim = hw_prim | R200_CP_VC_CNTL_TCL_ENABLE;
 
    if (newprim != rmesa->tcl.hw_primitive ||
        !discreet_prim[hw_prim&0xf]) {
-      RADEON_NEWPRIM( rmesa );
+      R200_NEWPRIM( rmesa );
       rmesa->tcl.hw_primitive = newprim;
    }
 
    se_cntl = rmesa->hw.set.cmd[SET_SE_CNTL];
-   se_cntl &= ~RADEON_FLAT_SHADE_VTX_LAST;
+   se_cntl &= ~R200_FLAT_SHADE_VTX_LAST;
 
    if (prim == GL_POLYGON && (ctx->_TriangleCaps & DD_FLATSHADE)) 
-      se_cntl |= RADEON_FLAT_SHADE_VTX_0;
+      se_cntl |= R200_FLAT_SHADE_VTX_0;
    else
-      se_cntl |= RADEON_FLAT_SHADE_VTX_LAST;
+      se_cntl |= R200_FLAT_SHADE_VTX_LAST;
 
    if (se_cntl != rmesa->hw.set.cmd[SET_SE_CNTL]) {
-      RADEON_STATECHANGE( rmesa, set );
+      R200_STATECHANGE( rmesa, set );
       rmesa->hw.set.cmd[SET_SE_CNTL] = se_cntl;
    }
 }
@@ -288,10 +286,10 @@ void radeonTclPrimitive( GLcontext *ctx,
 
 /* TCL render.
  */
-static GLboolean radeon_run_tcl_render( GLcontext *ctx,
+static GLboolean r200_run_tcl_render( GLcontext *ctx,
 					struct gl_pipeline_stage *stage )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    TNLcontext *tnl = TNL_CONTEXT(ctx);
    struct vertex_buffer *VB = &tnl->vb;
    GLuint i,flags = 0,length;
@@ -304,8 +302,8 @@ static GLboolean radeon_run_tcl_render( GLcontext *ctx,
    if (VB->Count == 0)
       return GL_FALSE;
 
-   radeonReleaseArrays( ctx, stage->changed_inputs );
-   radeonEmitArrays( ctx, stage->inputs );
+   r200ReleaseArrays( ctx, stage->changed_inputs );
+   r200EmitArrays( ctx, stage->inputs );
 
    rmesa->tcl.Elts = VB->Elts;
 
@@ -314,7 +312,7 @@ static GLboolean radeon_run_tcl_render( GLcontext *ctx,
       flags = VB->Primitive[i];
       length = VB->PrimitiveLength[i];
 
-      if (RADEON_DEBUG & DEBUG_PRIMS)
+      if (R200_DEBUG & DEBUG_PRIMS)
 	 fprintf(stderr, "%s: prim %s %d..%d\n", 
 		 __FUNCTION__,
 		 _mesa_lookup_enum_by_nr(flags & PRIM_MODE_MASK), 
@@ -324,9 +322,9 @@ static GLboolean radeon_run_tcl_render( GLcontext *ctx,
 	 continue;
 
       if (rmesa->tcl.Elts)
-	 radeonEmitEltPrimitive( ctx, i, i+length, flags );
+	 r200EmitEltPrimitive( ctx, i, i+length, flags );
       else
-	 radeonEmitPrimitive( ctx, i, i+length, flags );
+	 r200EmitPrimitive( ctx, i, i+length, flags );
    }
 
    return GL_FALSE;		/* finished the pipe */
@@ -334,10 +332,10 @@ static GLboolean radeon_run_tcl_render( GLcontext *ctx,
 
 
 
-static void radeon_check_tcl_render( GLcontext *ctx,
+static void r200_check_tcl_render( GLcontext *ctx,
 				     struct gl_pipeline_stage *stage )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    GLuint inputs = VERT_OBJ;
 
    if (ctx->RenderMode == GL_RENDER) {
@@ -385,10 +383,10 @@ static void radeon_check_tcl_render( GLcontext *ctx,
       stage->active = 0;
 }
 
-static void radeon_init_tcl_render( GLcontext *ctx,
+static void r200_init_tcl_render( GLcontext *ctx,
 				    struct gl_pipeline_stage *stage )
 {
-   stage->check = radeon_check_tcl_render;
+   stage->check = r200_check_tcl_render;
    stage->check( ctx, stage );
 }
 
@@ -400,9 +398,9 @@ static void dtr( struct gl_pipeline_stage *stage )
 
 /* Initial state for tcl stage.  
  */
-const struct gl_pipeline_stage _radeon_tcl_stage =
+const struct gl_pipeline_stage _r200_tcl_stage =
 {
-   "radeon render",
+   "r200 render",
    (_DD_NEW_SEPARATE_SPECULAR |
     _NEW_LIGHT|
     _NEW_TEXTURE|
@@ -413,8 +411,8 @@ const struct gl_pipeline_stage _radeon_tcl_stage =
    0, 0,			/* inputs (set in check_render), outputs */
    0, 0,			/* changed_inputs, private */
    dtr,				/* destructor */
-   radeon_init_tcl_render,	/* check - initially set to alloc data */
-   radeon_run_tcl_render	/* run */
+   r200_init_tcl_render,	/* check - initially set to alloc data */
+   r200_run_tcl_render	/* run */
 };
 
 
@@ -431,28 +429,28 @@ const struct gl_pipeline_stage _radeon_tcl_stage =
 
 static void transition_to_swtnl( GLcontext *ctx )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    TNLcontext *tnl = TNL_CONTEXT(ctx);
    GLuint se_cntl;
 
-   RADEON_NEWPRIM( rmesa );
+   R200_NEWPRIM( rmesa );
    rmesa->swtcl.vertex_format = 0;
 
-   radeonChooseVertexState( ctx );
-   radeonChooseRenderState( ctx );
+   r200ChooseVertexState( ctx );
+   r200ChooseRenderState( ctx );
 
    _mesa_validate_all_lighting_tables( ctx ); 
 
    tnl->Driver.NotifyMaterialChange = 
       _mesa_validate_all_lighting_tables;
 
-   radeonReleaseArrays( ctx, ~0 );
+   r200ReleaseArrays( ctx, ~0 );
 
    se_cntl = rmesa->hw.set.cmd[SET_SE_CNTL];
-   se_cntl |= RADEON_FLAT_SHADE_VTX_LAST;
+   se_cntl |= R200_FLAT_SHADE_VTX_LAST;
 	 
    if (se_cntl != rmesa->hw.set.cmd[SET_SE_CNTL]) {
-      RADEON_STATECHANGE( rmesa, set );
+      R200_STATECHANGE( rmesa, set );
       rmesa->hw.set.cmd[SET_SE_CNTL] = se_cntl;
    }
 }
@@ -460,20 +458,20 @@ static void transition_to_swtnl( GLcontext *ctx )
 
 static void transition_to_hwtnl( GLcontext *ctx )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    TNLcontext *tnl = TNL_CONTEXT(ctx);
-   GLuint se_coord_fmt = (RADEON_VTX_W0_IS_NOT_1_OVER_W0 |
-			  RADEON_TEX1_W_ROUTING_USE_Q1);
+   GLuint se_coord_fmt = (R200_VTX_W0_IS_NOT_1_OVER_W0 |
+			  R200_TEX1_W_ROUTING_USE_Q1);
 
    if ( se_coord_fmt != rmesa->hw.set.cmd[SET_SE_COORDFMT] ) {
-      RADEON_STATECHANGE( rmesa, set );
+      R200_STATECHANGE( rmesa, set );
       rmesa->hw.set.cmd[SET_SE_COORDFMT] = se_coord_fmt;
       _tnl_need_projected_coords( ctx, GL_FALSE );
    }
 
-   radeonUpdateMaterial( ctx );
+   r200UpdateMaterial( ctx );
 
-   tnl->Driver.NotifyMaterialChange = radeonUpdateMaterial;
+   tnl->Driver.NotifyMaterialChange = r200UpdateMaterial;
 
    if ( rmesa->dma.flush )			
       rmesa->dma.flush( rmesa );	
@@ -482,11 +480,11 @@ static void transition_to_hwtnl( GLcontext *ctx )
    rmesa->swtcl.vertex_format = 0;
    
    if (rmesa->swtcl.indexed_verts.buf) 
-      radeonReleaseDmaRegion( rmesa, &rmesa->swtcl.indexed_verts, 
+      r200ReleaseDmaRegion( rmesa, &rmesa->swtcl.indexed_verts, 
 			      __FUNCTION__ );
 
-   if (RADEON_DEBUG & DEBUG_FALLBACKS) 
-      fprintf(stderr, "Radeon end tcl fallback\n");
+   if (R200_DEBUG & DEBUG_FALLBACKS) 
+      fprintf(stderr, "R200 end tcl fallback\n");
 }
 
 static char *fallbackStrings[] = {
@@ -513,16 +511,16 @@ static char *getFallbackString(GLuint bit)
 
 
 
-void radeonTclFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
+void r200TclFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    GLuint oldfallback = rmesa->TclFallback;
 
    if (mode) {
       rmesa->TclFallback |= bit;
       if (oldfallback == 0) {
-	 if (RADEON_DEBUG & DEBUG_FALLBACKS) 
-	    fprintf(stderr, "Radeon begin tcl fallback %s\n",
+	 if (R200_DEBUG & DEBUG_FALLBACKS) 
+	    fprintf(stderr, "R200 begin tcl fallback %s\n",
 		    getFallbackString( bit ));
 	 transition_to_swtnl( ctx );
       }
@@ -530,8 +528,8 @@ void radeonTclFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
    else {
       rmesa->TclFallback &= ~bit;
       if (oldfallback == bit) {
-	 if (RADEON_DEBUG & DEBUG_FALLBACKS) 
-	    fprintf(stderr, "Radeon end tcl fallback %s\n",
+	 if (R200_DEBUG & DEBUG_FALLBACKS) 
+	    fprintf(stderr, "R200 end tcl fallback %s\n",
 		    getFallbackString( bit ));
 	 transition_to_hwtnl( ctx );
       }

@@ -1,8 +1,7 @@
 /* $XFree86$ */
 /**************************************************************************
 
-Copyright 2000, 2001 ATI Technologies Inc., Ontario, Canada, and
-                     Tungsten Graphics Inc., Cedar Park, Texas.
+Copyright 2002 Tungsten Graphics Inc, Cedar Park, TX.
 
 All Rights Reserved.
 
@@ -20,7 +19,7 @@ Software.
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
-ATI, TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
+TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
@@ -37,7 +36,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "mem.h" 
 #include "mmath.h" 
 #include "simple_list.h" 
-#include "radeon_vtxfmt.h"
+#include "r200_vtxfmt.h"
 
 #if defined(USE_X86_ASM)
 
@@ -70,12 +69,12 @@ EXTERN ( _x86_MultiTexCoord2fARB_2 );
  * the current state.  Generic x86 versions.
  */
 
-struct dynfn *radeon_makeX86Vertex3f( GLcontext *ctx, int key )
+struct dynfn *r200_makeX86Vertex3f( GLcontext *ctx, int key )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    struct dynfn *dfn = MALLOC_STRUCT( dynfn );
 
-   if (RADEON_DEBUG & DEBUG_CODEGEN)
+   if (R200_DEBUG & DEBUG_CODEGEN)
       fprintf(stderr, "%s 0x%08x %d\n", __FUNCTION__, key, vb.vertex_size );
 
    switch (vb.vertex_size) {
@@ -122,12 +121,12 @@ struct dynfn *radeon_makeX86Vertex3f( GLcontext *ctx, int key )
 
 
 
-struct dynfn *radeon_makeX86Vertex3fv( GLcontext *ctx, int key )
+struct dynfn *r200_makeX86Vertex3fv( GLcontext *ctx, int key )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    struct dynfn *dfn = MALLOC_STRUCT( dynfn );
 
-   if (RADEON_DEBUG & DEBUG_CODEGEN)
+   if (R200_DEBUG & DEBUG_CODEGEN)
       fprintf(stderr, "%s 0x%08x %d\n", __FUNCTION__, key, vb.vertex_size );
 
    switch (vb.vertex_size) {
@@ -181,13 +180,13 @@ struct dynfn *radeon_makeX86Vertex3fv( GLcontext *ctx, int key )
    return dfn;
 }
 
-struct dynfn *radeon_makeX86Normal3fv( GLcontext *ctx, int key )
+struct dynfn *r200_makeX86Normal3fv( GLcontext *ctx, int key )
 {
    struct dynfn *dfn = MALLOC_STRUCT( dynfn );
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    int i = 0;
 
-   if (RADEON_DEBUG & DEBUG_CODEGEN)
+   if (R200_DEBUG & DEBUG_CODEGEN)
       fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key );
 
    DFN ( _x86_Normal3fv, rmesa->vb.dfn_cache.Normal3fv );
@@ -199,12 +198,12 @@ struct dynfn *radeon_makeX86Normal3fv( GLcontext *ctx, int key )
    return dfn;
 }
 
-struct dynfn *radeon_makeX86Normal3f( GLcontext *ctx, int key )
+struct dynfn *r200_makeX86Normal3f( GLcontext *ctx, int key )
 {
    struct dynfn *dfn = MALLOC_STRUCT( dynfn );
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
-   if (RADEON_DEBUG & DEBUG_CODEGEN)
+   if (R200_DEBUG & DEBUG_CODEGEN)
       fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key );
 
    DFN ( _x86_Normal3f, rmesa->vb.dfn_cache.Normal3f );
@@ -212,16 +211,16 @@ struct dynfn *radeon_makeX86Normal3f( GLcontext *ctx, int key )
    return dfn;
 }
 
-struct dynfn *radeon_makeX86Color4ubv( GLcontext *ctx, int key )
+struct dynfn *r200_makeX86Color4ubv( GLcontext *ctx, int key )
 {
    struct dynfn *dfn = MALLOC_STRUCT( dynfn );
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
 
-   if (RADEON_DEBUG & DEBUG_CODEGEN)
+   if (R200_DEBUG & DEBUG_CODEGEN)
       fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key );
 
-   if (key & RADEON_CP_VC_FRMT_PKCOLOR) {
+   if (key & R200_CP_VC_FRMT_PKCOLOR) {
       DFN ( _x86_Color4ubv_ub, rmesa->vb.dfn_cache.Color4ubv);
       FIXUP(dfn->code, 5, 0x12345678, (int)vb.ubytecolorptr); 
       return dfn;
@@ -238,14 +237,14 @@ struct dynfn *radeon_makeX86Color4ubv( GLcontext *ctx, int key )
    }
 }
 
-struct dynfn *radeon_makeX86Color4ub( GLcontext *ctx, int key )
+struct dynfn *r200_makeX86Color4ub( GLcontext *ctx, int key )
 {
-   if (RADEON_DEBUG & DEBUG_CODEGEN)
+   if (R200_DEBUG & DEBUG_CODEGEN)
       fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key );
 
-   if (key & RADEON_CP_VC_FRMT_PKCOLOR) {
+   if (key & R200_CP_VC_FRMT_PKCOLOR) {
       struct dynfn *dfn = MALLOC_STRUCT( dynfn );
-      radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+      r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
       DFN ( _x86_Color4ub_ub, rmesa->vb.dfn_cache.Color4ub );
       FIXUP(dfn->code, 18, 0x0, (int)vb.ubytecolorptr); 
@@ -259,16 +258,16 @@ struct dynfn *radeon_makeX86Color4ub( GLcontext *ctx, int key )
 }
 
 
-struct dynfn *radeon_makeX86Color3fv( GLcontext *ctx, int key )
+struct dynfn *r200_makeX86Color3fv( GLcontext *ctx, int key )
 {
-   if (key & (RADEON_CP_VC_FRMT_PKCOLOR|RADEON_CP_VC_FRMT_FPALPHA))
+   if (key & (R200_CP_VC_FRMT_PKCOLOR|R200_CP_VC_FRMT_FPALPHA))
       return 0;
    else
    {
       struct dynfn *dfn = MALLOC_STRUCT( dynfn );
-      radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+      r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
-      if (RADEON_DEBUG & DEBUG_CODEGEN)
+      if (R200_DEBUG & DEBUG_CODEGEN)
 	 fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key );
 
       DFN ( _x86_Color3fv_3f, rmesa->vb.dfn_cache.Color3fv );
@@ -277,16 +276,16 @@ struct dynfn *radeon_makeX86Color3fv( GLcontext *ctx, int key )
    }
 }
 
-struct dynfn *radeon_makeX86Color3f( GLcontext *ctx, int key )
+struct dynfn *r200_makeX86Color3f( GLcontext *ctx, int key )
 {
-   if (key & (RADEON_CP_VC_FRMT_PKCOLOR|RADEON_CP_VC_FRMT_FPALPHA))
+   if (key & (R200_CP_VC_FRMT_PKCOLOR|R200_CP_VC_FRMT_FPALPHA))
       return 0;
    else
    {
       struct dynfn *dfn = MALLOC_STRUCT( dynfn );
-      radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+      r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
-      if (RADEON_DEBUG & DEBUG_CODEGEN)
+      if (R200_DEBUG & DEBUG_CODEGEN)
 	 fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key );
 
       DFN ( _x86_Color3f_3f, rmesa->vb.dfn_cache.Color3f );
@@ -297,13 +296,13 @@ struct dynfn *radeon_makeX86Color3f( GLcontext *ctx, int key )
 
 
 
-struct dynfn *radeon_makeX86TexCoord2fv( GLcontext *ctx, int key )
+struct dynfn *r200_makeX86TexCoord2fv( GLcontext *ctx, int key )
 {
 
    struct dynfn *dfn = MALLOC_STRUCT( dynfn );
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
-   if (RADEON_DEBUG & DEBUG_CODEGEN)
+   if (R200_DEBUG & DEBUG_CODEGEN)
       fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key );
 
    DFN ( _x86_TexCoord2fv, rmesa->vb.dfn_cache.TexCoord2fv );
@@ -311,13 +310,13 @@ struct dynfn *radeon_makeX86TexCoord2fv( GLcontext *ctx, int key )
    return dfn;
 }
 
-struct dynfn *radeon_makeX86TexCoord2f( GLcontext *ctx, int key )
+struct dynfn *r200_makeX86TexCoord2f( GLcontext *ctx, int key )
 {
 
    struct dynfn *dfn = MALLOC_STRUCT( dynfn );
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
-   if (RADEON_DEBUG & DEBUG_CODEGEN)
+   if (R200_DEBUG & DEBUG_CODEGEN)
       fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key );
 
    DFN ( _x86_TexCoord2f, rmesa->vb.dfn_cache.TexCoord2f );
@@ -325,7 +324,7 @@ struct dynfn *radeon_makeX86TexCoord2f( GLcontext *ctx, int key )
    return dfn;
 }
 
-struct dynfn *radeon_makeX86MultiTexCoord2fvARB( GLcontext *ctx, int key )
+struct dynfn *r200_makeX86MultiTexCoord2fvARB( GLcontext *ctx, int key )
 {
 #if 0
    static  char temp[] = {
@@ -355,13 +354,13 @@ struct dynfn *radeon_makeX86MultiTexCoord2fvARB( GLcontext *ctx, int key )
 #endif
 
    struct dynfn *dfn = MALLOC_STRUCT( dynfn );
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
-   if (RADEON_DEBUG & DEBUG_CODEGEN)
+   if (R200_DEBUG & DEBUG_CODEGEN)
       fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key );
 
-   if ((key & (RADEON_CP_VC_FRMT_ST0|RADEON_CP_VC_FRMT_ST1)) ==
-      (RADEON_CP_VC_FRMT_ST0|RADEON_CP_VC_FRMT_ST1)) {
+   if ((key & (R200_CP_VC_FRMT_ST0|R200_CP_VC_FRMT_ST1)) ==
+      (R200_CP_VC_FRMT_ST0|R200_CP_VC_FRMT_ST1)) {
       DFN ( _x86_MultiTexCoord2fvARB, rmesa->vb.dfn_cache.MultiTexCoord2fvARB );
       FIXUP(dfn->code, 26, 0xdeadbeef, (int)vb.texcoordptr[0]);	
       FIXUP(dfn->code, 32, 0xdeadbeef, (int)vb.texcoordptr[0]+4);
@@ -372,7 +371,7 @@ struct dynfn *radeon_makeX86MultiTexCoord2fvARB( GLcontext *ctx, int key )
    return dfn;
 }
 
-struct dynfn *radeon_makeX86MultiTexCoord2fARB( GLcontext *ctx, 
+struct dynfn *r200_makeX86MultiTexCoord2fARB( GLcontext *ctx, 
 						int key )
 {
 #if 0
@@ -401,13 +400,13 @@ struct dynfn *radeon_makeX86MultiTexCoord2fARB( GLcontext *ctx,
    };
 #endif
    struct dynfn *dfn = MALLOC_STRUCT( dynfn );
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
-   if (RADEON_DEBUG & DEBUG_CODEGEN)
+   if (R200_DEBUG & DEBUG_CODEGEN)
       fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key );
 
-   if ((key & (RADEON_CP_VC_FRMT_ST0|RADEON_CP_VC_FRMT_ST1)) ==
-       (RADEON_CP_VC_FRMT_ST0|RADEON_CP_VC_FRMT_ST1)) {
+   if ((key & (R200_CP_VC_FRMT_ST0|R200_CP_VC_FRMT_ST1)) ==
+       (R200_CP_VC_FRMT_ST0|R200_CP_VC_FRMT_ST1)) {
       DFN ( _x86_MultiTexCoord2fARB, rmesa->vb.dfn_cache.MultiTexCoord2fARB );
       FIXUP(dfn->code, 25, 0xdeadbeef, (int)vb.texcoordptr[0]); 
       FIXUP(dfn->code, 31, 0xdeadbeef, (int)vb.texcoordptr[0]+4); 
@@ -423,39 +422,39 @@ struct dynfn *radeon_makeX86MultiTexCoord2fARB( GLcontext *ctx,
 }
 
 
-void radeonInitX86Codegen( struct dfn_generators *gen )
+void r200InitX86Codegen( struct dfn_generators *gen )
 {
-   gen->Vertex3f = radeon_makeX86Vertex3f;
-   gen->Vertex3fv = radeon_makeX86Vertex3fv;
-   gen->Color4ub = radeon_makeX86Color4ub; /* PKCOLOR only */
-   gen->Color4ubv = radeon_makeX86Color4ubv; /* PKCOLOR only */
-   gen->Normal3f = radeon_makeX86Normal3f;
-   gen->Normal3fv = radeon_makeX86Normal3fv;
-   gen->TexCoord2f = radeon_makeX86TexCoord2f;
-   gen->TexCoord2fv = radeon_makeX86TexCoord2fv;
-   gen->MultiTexCoord2fARB = radeon_makeX86MultiTexCoord2fARB;
-   gen->MultiTexCoord2fvARB = radeon_makeX86MultiTexCoord2fvARB;
-   gen->Color3f = radeon_makeX86Color3f;
-   gen->Color3fv = radeon_makeX86Color3fv;
+   gen->Vertex3f = r200_makeX86Vertex3f;
+   gen->Vertex3fv = r200_makeX86Vertex3fv;
+   gen->Color4ub = r200_makeX86Color4ub; /* PKCOLOR only */
+   gen->Color4ubv = r200_makeX86Color4ubv; /* PKCOLOR only */
+   gen->Normal3f = r200_makeX86Normal3f;
+   gen->Normal3fv = r200_makeX86Normal3fv;
+   gen->TexCoord2f = r200_makeX86TexCoord2f;
+   gen->TexCoord2fv = r200_makeX86TexCoord2fv;
+   gen->MultiTexCoord2fARB = r200_makeX86MultiTexCoord2fARB;
+   gen->MultiTexCoord2fvARB = r200_makeX86MultiTexCoord2fvARB;
+   gen->Color3f = r200_makeX86Color3f;
+   gen->Color3fv = r200_makeX86Color3fv;
 
    /* Not done:
     */
-/*     gen->Vertex2f = radeon_makeX86Vertex2f; */
-/*     gen->Vertex2fv = radeon_makeX86Vertex2fv; */
-/*     gen->Color3ub = radeon_makeX86Color3ub; */
-/*     gen->Color3ubv = radeon_makeX86Color3ubv; */
-/*     gen->Color4f = radeon_makeX86Color4f; */
-/*     gen->Color4fv = radeon_makeX86Color4fv; */
-/*     gen->TexCoord1f = radeon_makeX86TexCoord1f; */
-/*     gen->TexCoord1fv = radeon_makeX86TexCoord1fv; */
-/*     gen->MultiTexCoord1fARB = radeon_makeX86MultiTexCoord1fARB; */
-/*     gen->MultiTexCoord1fvARB = radeon_makeX86MultiTexCoord1fvARB; */
+/*     gen->Vertex2f = r200_makeX86Vertex2f; */
+/*     gen->Vertex2fv = r200_makeX86Vertex2fv; */
+/*     gen->Color3ub = r200_makeX86Color3ub; */
+/*     gen->Color3ubv = r200_makeX86Color3ubv; */
+/*     gen->Color4f = r200_makeX86Color4f; */
+/*     gen->Color4fv = r200_makeX86Color4fv; */
+/*     gen->TexCoord1f = r200_makeX86TexCoord1f; */
+/*     gen->TexCoord1fv = r200_makeX86TexCoord1fv; */
+/*     gen->MultiTexCoord1fARB = r200_makeX86MultiTexCoord1fARB; */
+/*     gen->MultiTexCoord1fvARB = r200_makeX86MultiTexCoord1fvARB; */
 }
 
 
 #else 
 
-void radeonInitX86Codegen( struct dfn_generators *gen )
+void r200InitX86Codegen( struct dfn_generators *gen )
 {
    (void) gen;
 }

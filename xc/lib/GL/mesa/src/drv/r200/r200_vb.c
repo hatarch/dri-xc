@@ -1,8 +1,7 @@
 /* $XFree86$ */
 /**************************************************************************
 
-Copyright 2000, 2001 ATI Technologies Inc., Ontario, Canada, and
-                     VA Linux Systems Inc., Fremont, California.
+Copyright 2002 Tungsten Graphics Inc, Cedar Park, TX.
 
 All Rights Reserved.
 
@@ -20,7 +19,7 @@ Software.
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
-ATI, VA LINUX SYSTEMS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
+TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
@@ -29,8 +28,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * Authors:
- *   Keith Whitwell <keithw@valinux.com>
- *
+ *   Keith Whitwell <keith@tungstengraphics.com>
  */
 
 #include "glheader.h"
@@ -45,24 +43,24 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "tnl/tnl.h"
 #include "tnl/t_context.h"
 
-#include "radeon_context.h"
-#include "radeon_vb.h"
-#include "radeon_ioctl.h"
-#include "radeon_state.h"
+#include "r200_context.h"
+#include "r200_vb.h"
+#include "r200_ioctl.h"
+#include "r200_state.h"
 
 /***********************************************************************
  *              Build render functions from dd templates               *
  ***********************************************************************/
 
 
-#define RADEON_XYZW_BIT		0x01
-#define RADEON_RGBA_BIT		0x02
-#define RADEON_FOG_BIT		0x04
-#define RADEON_SPEC_BIT		0x08
-#define RADEON_TEX0_BIT		0x10
-#define RADEON_TEX1_BIT		0x20
-#define RADEON_PTEX_BIT		0x40
-#define RADEON_MAX_SETUP	0x80
+#define R200_XYZW_BIT		0x01
+#define R200_RGBA_BIT		0x02
+#define R200_FOG_BIT		0x04
+#define R200_SPEC_BIT		0x08
+#define R200_TEX0_BIT		0x10
+#define R200_TEX1_BIT		0x20
+#define R200_PTEX_BIT		0x40
+#define R200_MAX_SETUP	0x80
 
 static struct {
    void                (*emit)( GLcontext *, GLuint, GLuint, void *, GLuint );
@@ -72,69 +70,69 @@ static struct {
    GLuint               vertex_size;
    GLuint               vertex_stride_shift;
    GLuint               vertex_format;
-} setup_tab[RADEON_MAX_SETUP];
+} setup_tab[R200_MAX_SETUP];
 
 
-#define TINY_VERTEX_FORMAT	        (RADEON_CP_VC_FRMT_XY |		\
-					 RADEON_CP_VC_FRMT_Z |		\
-					 RADEON_CP_VC_FRMT_PKCOLOR)
+#define TINY_VERTEX_FORMAT	        (R200_CP_VC_FRMT_XY |		\
+					 R200_CP_VC_FRMT_Z |		\
+					 R200_CP_VC_FRMT_PKCOLOR)
 
-#define NOTEX_VERTEX_FORMAT	        (RADEON_CP_VC_FRMT_XY |		\
-					 RADEON_CP_VC_FRMT_Z |		\
-					 RADEON_CP_VC_FRMT_W0 |		\
-					 RADEON_CP_VC_FRMT_PKCOLOR |	\
-					 RADEON_CP_VC_FRMT_PKSPEC)
+#define NOTEX_VERTEX_FORMAT	        (R200_CP_VC_FRMT_XY |		\
+					 R200_CP_VC_FRMT_Z |		\
+					 R200_CP_VC_FRMT_W0 |		\
+					 R200_CP_VC_FRMT_PKCOLOR |	\
+					 R200_CP_VC_FRMT_PKSPEC)
 
-#define TEX0_VERTEX_FORMAT	        (RADEON_CP_VC_FRMT_XY |		\
-					 RADEON_CP_VC_FRMT_Z |		\
-					 RADEON_CP_VC_FRMT_W0 |		\
-					 RADEON_CP_VC_FRMT_PKCOLOR |	\
-					 RADEON_CP_VC_FRMT_PKSPEC |	\
-					 RADEON_CP_VC_FRMT_ST0)
+#define TEX0_VERTEX_FORMAT	        (R200_CP_VC_FRMT_XY |		\
+					 R200_CP_VC_FRMT_Z |		\
+					 R200_CP_VC_FRMT_W0 |		\
+					 R200_CP_VC_FRMT_PKCOLOR |	\
+					 R200_CP_VC_FRMT_PKSPEC |	\
+					 R200_CP_VC_FRMT_ST0)
 
-#define TEX1_VERTEX_FORMAT	        (RADEON_CP_VC_FRMT_XY |		\
-					 RADEON_CP_VC_FRMT_Z |		\
-					 RADEON_CP_VC_FRMT_W0 |		\
-					 RADEON_CP_VC_FRMT_PKCOLOR |	\
-					 RADEON_CP_VC_FRMT_PKSPEC |	\
-					 RADEON_CP_VC_FRMT_ST0 |	\
-					 RADEON_CP_VC_FRMT_ST1)
+#define TEX1_VERTEX_FORMAT	        (R200_CP_VC_FRMT_XY |		\
+					 R200_CP_VC_FRMT_Z |		\
+					 R200_CP_VC_FRMT_W0 |		\
+					 R200_CP_VC_FRMT_PKCOLOR |	\
+					 R200_CP_VC_FRMT_PKSPEC |	\
+					 R200_CP_VC_FRMT_ST0 |	\
+					 R200_CP_VC_FRMT_ST1)
 
-#define PROJ_TEX1_VERTEX_FORMAT	        (RADEON_CP_VC_FRMT_XY |		\
-					 RADEON_CP_VC_FRMT_Z |		\
-					 RADEON_CP_VC_FRMT_W0 |		\
-					 RADEON_CP_VC_FRMT_PKCOLOR |	\
-					 RADEON_CP_VC_FRMT_PKSPEC |	\
-					 RADEON_CP_VC_FRMT_ST0 |	\
-					 RADEON_CP_VC_FRMT_Q0 |         \
-					 RADEON_CP_VC_FRMT_ST1 |	\
-					 RADEON_CP_VC_FRMT_Q1)
+#define PROJ_TEX1_VERTEX_FORMAT	        (R200_CP_VC_FRMT_XY |		\
+					 R200_CP_VC_FRMT_Z |		\
+					 R200_CP_VC_FRMT_W0 |		\
+					 R200_CP_VC_FRMT_PKCOLOR |	\
+					 R200_CP_VC_FRMT_PKSPEC |	\
+					 R200_CP_VC_FRMT_ST0 |	\
+					 R200_CP_VC_FRMT_Q0 |         \
+					 R200_CP_VC_FRMT_ST1 |	\
+					 R200_CP_VC_FRMT_Q1)
 
 #define TEX2_VERTEX_FORMAT 0
 #define TEX3_VERTEX_FORMAT 0
 #define PROJ_TEX3_VERTEX_FORMAT 0
 
-#define DO_XYZW (IND & RADEON_XYZW_BIT)
-#define DO_RGBA (IND & RADEON_RGBA_BIT)
-#define DO_SPEC (IND & RADEON_SPEC_BIT)
-#define DO_FOG  (IND & RADEON_FOG_BIT)
-#define DO_TEX0 (IND & RADEON_TEX0_BIT)
-#define DO_TEX1 (IND & RADEON_TEX1_BIT)
+#define DO_XYZW (IND & R200_XYZW_BIT)
+#define DO_RGBA (IND & R200_RGBA_BIT)
+#define DO_SPEC (IND & R200_SPEC_BIT)
+#define DO_FOG  (IND & R200_FOG_BIT)
+#define DO_TEX0 (IND & R200_TEX0_BIT)
+#define DO_TEX1 (IND & R200_TEX1_BIT)
 #define DO_TEX2 0
 #define DO_TEX3 0
-#define DO_PTEX (IND & RADEON_PTEX_BIT)
+#define DO_PTEX (IND & R200_PTEX_BIT)
 
-#define VERTEX radeonVertex
+#define VERTEX r200Vertex
 #define GET_VIEWPORT_MAT() 0
 #define GET_TEXSOURCE(n)  n
-#define GET_VERTEX_FORMAT() RADEON_CONTEXT(ctx)->vertex_format
-#define GET_VERTEX_STORE() RADEON_CONTEXT(ctx)->verts
-#define GET_VERTEX_STRIDE_SHIFT() RADEON_CONTEXT(ctx)->vertex_stride_shift
-#define GET_UBYTE_COLOR_STORE() &RADEON_CONTEXT(ctx)->UbyteColor
-#define GET_UBYTE_SPEC_COLOR_STORE() &RADEON_CONTEXT(ctx)->UbyteSecondaryColor
+#define GET_VERTEX_FORMAT() R200_CONTEXT(ctx)->vertex_format
+#define GET_VERTEX_STORE() R200_CONTEXT(ctx)->verts
+#define GET_VERTEX_STRIDE_SHIFT() R200_CONTEXT(ctx)->vertex_stride_shift
+#define GET_UBYTE_COLOR_STORE() &R200_CONTEXT(ctx)->UbyteColor
+#define GET_UBYTE_SPEC_COLOR_STORE() &R200_CONTEXT(ctx)->UbyteSecondaryColor
 
 #define HAVE_HW_VIEWPORT    1
-#define HAVE_HW_DIVIDE      (IND & ~(RADEON_XYZW_BIT|RADEON_RGBA_BIT))
+#define HAVE_HW_DIVIDE      (IND & ~(R200_XYZW_BIT|R200_RGBA_BIT))
 #define HAVE_RGBA_COLOR     1
 #define HAVE_TINY_VERTICES  1
 #define HAVE_NOTEX_VERTICES 1
@@ -148,18 +146,18 @@ static struct {
                                                     DD_TRI_UNFILLED)))
 
 
-#define IMPORT_FLOAT_COLORS radeon_import_float_colors
-#define IMPORT_FLOAT_SPEC_COLORS radeon_import_float_spec_colors
+#define IMPORT_FLOAT_COLORS r200_import_float_colors
+#define IMPORT_FLOAT_SPEC_COLORS r200_import_float_spec_colors
 
-#define INTERP_VERTEX setup_tab[RADEON_CONTEXT(ctx)->SetupIndex].interp
-#define COPY_PV_VERTEX setup_tab[RADEON_CONTEXT(ctx)->SetupIndex].copy_pv
+#define INTERP_VERTEX setup_tab[R200_CONTEXT(ctx)->SetupIndex].interp
+#define COPY_PV_VERTEX setup_tab[R200_CONTEXT(ctx)->SetupIndex].copy_pv
 
 
 /***********************************************************************
  *         Generate  pv-copying and translation functions              *
  ***********************************************************************/
 
-#define TAG(x) radeon_##x
+#define TAG(x) r200_##x
 #define IND ~0
 #include "tnl_dd/t_dd_vb.c"
 #undef IND
@@ -169,94 +167,94 @@ static struct {
  *             Generate vertex emit and interp functions               *
  ***********************************************************************/
 
-#define IND (RADEON_XYZW_BIT|RADEON_RGBA_BIT)
+#define IND (R200_XYZW_BIT|R200_RGBA_BIT)
 #define TAG(x) x##_wg
 #include "tnl_dd/t_dd_vbtmp.h"
 
-#define IND (RADEON_XYZW_BIT|RADEON_RGBA_BIT|RADEON_SPEC_BIT)
+#define IND (R200_XYZW_BIT|R200_RGBA_BIT|R200_SPEC_BIT)
 #define TAG(x) x##_wgs
 #include "tnl_dd/t_dd_vbtmp.h"
 
-#define IND (RADEON_XYZW_BIT|RADEON_RGBA_BIT|RADEON_TEX0_BIT)
+#define IND (R200_XYZW_BIT|R200_RGBA_BIT|R200_TEX0_BIT)
 #define TAG(x) x##_wgt0
 #include "tnl_dd/t_dd_vbtmp.h"
 
-#define IND (RADEON_XYZW_BIT|RADEON_RGBA_BIT|RADEON_TEX0_BIT|RADEON_PTEX_BIT)
+#define IND (R200_XYZW_BIT|R200_RGBA_BIT|R200_TEX0_BIT|R200_PTEX_BIT)
 #define TAG(x) x##_wgpt0
 #include "tnl_dd/t_dd_vbtmp.h"
 
-#define IND (RADEON_XYZW_BIT|RADEON_RGBA_BIT|RADEON_TEX0_BIT|RADEON_TEX1_BIT)
+#define IND (R200_XYZW_BIT|R200_RGBA_BIT|R200_TEX0_BIT|R200_TEX1_BIT)
 #define TAG(x) x##_wgt0t1
 #include "tnl_dd/t_dd_vbtmp.h"
 
-#define IND (RADEON_XYZW_BIT|RADEON_RGBA_BIT|RADEON_TEX0_BIT|RADEON_TEX1_BIT|\
-             RADEON_PTEX_BIT)
+#define IND (R200_XYZW_BIT|R200_RGBA_BIT|R200_TEX0_BIT|R200_TEX1_BIT|\
+             R200_PTEX_BIT)
 #define TAG(x) x##_wgpt0t1
 #include "tnl_dd/t_dd_vbtmp.h"
 
-#define IND (RADEON_XYZW_BIT|RADEON_RGBA_BIT|RADEON_SPEC_BIT|RADEON_TEX0_BIT)
+#define IND (R200_XYZW_BIT|R200_RGBA_BIT|R200_SPEC_BIT|R200_TEX0_BIT)
 #define TAG(x) x##_wgst0
 #include "tnl_dd/t_dd_vbtmp.h"
 
-#define IND (RADEON_XYZW_BIT|RADEON_RGBA_BIT|RADEON_SPEC_BIT|RADEON_TEX0_BIT|\
-	     RADEON_PTEX_BIT)
+#define IND (R200_XYZW_BIT|R200_RGBA_BIT|R200_SPEC_BIT|R200_TEX0_BIT|\
+	     R200_PTEX_BIT)
 #define TAG(x) x##_wgspt0
 #include "tnl_dd/t_dd_vbtmp.h"
 
-#define IND (RADEON_XYZW_BIT|RADEON_RGBA_BIT|RADEON_SPEC_BIT|RADEON_TEX0_BIT|\
-             RADEON_TEX1_BIT)
+#define IND (R200_XYZW_BIT|R200_RGBA_BIT|R200_SPEC_BIT|R200_TEX0_BIT|\
+             R200_TEX1_BIT)
 #define TAG(x) x##_wgst0t1
 #include "tnl_dd/t_dd_vbtmp.h"
 
-#define IND (RADEON_XYZW_BIT|RADEON_RGBA_BIT|RADEON_SPEC_BIT|RADEON_TEX0_BIT|\
-             RADEON_TEX1_BIT|RADEON_PTEX_BIT)
+#define IND (R200_XYZW_BIT|R200_RGBA_BIT|R200_SPEC_BIT|R200_TEX0_BIT|\
+             R200_TEX1_BIT|R200_PTEX_BIT)
 #define TAG(x) x##_wgspt0t1
 #include "tnl_dd/t_dd_vbtmp.h"
 
-#define IND (RADEON_XYZW_BIT|RADEON_RGBA_BIT|RADEON_FOG_BIT)
+#define IND (R200_XYZW_BIT|R200_RGBA_BIT|R200_FOG_BIT)
 #define TAG(x) x##_wgf
 #include "tnl_dd/t_dd_vbtmp.h"
 
-#define IND (RADEON_XYZW_BIT|RADEON_RGBA_BIT|RADEON_FOG_BIT|RADEON_SPEC_BIT)
+#define IND (R200_XYZW_BIT|R200_RGBA_BIT|R200_FOG_BIT|R200_SPEC_BIT)
 #define TAG(x) x##_wgfs
 #include "tnl_dd/t_dd_vbtmp.h"
 
-#define IND (RADEON_XYZW_BIT|RADEON_RGBA_BIT|RADEON_FOG_BIT|RADEON_TEX0_BIT)
+#define IND (R200_XYZW_BIT|R200_RGBA_BIT|R200_FOG_BIT|R200_TEX0_BIT)
 #define TAG(x) x##_wgft0
 #include "tnl_dd/t_dd_vbtmp.h"
 
-#define IND (RADEON_XYZW_BIT|RADEON_RGBA_BIT|RADEON_FOG_BIT|RADEON_TEX0_BIT|\
-	     RADEON_PTEX_BIT)
+#define IND (R200_XYZW_BIT|R200_RGBA_BIT|R200_FOG_BIT|R200_TEX0_BIT|\
+	     R200_PTEX_BIT)
 #define TAG(x) x##_wgfpt0
 #include "tnl_dd/t_dd_vbtmp.h"
 
-#define IND (RADEON_XYZW_BIT|RADEON_RGBA_BIT|RADEON_FOG_BIT|RADEON_TEX0_BIT|\
-             RADEON_TEX1_BIT)
+#define IND (R200_XYZW_BIT|R200_RGBA_BIT|R200_FOG_BIT|R200_TEX0_BIT|\
+             R200_TEX1_BIT)
 #define TAG(x) x##_wgft0t1
 #include "tnl_dd/t_dd_vbtmp.h"
 
-#define IND (RADEON_XYZW_BIT|RADEON_RGBA_BIT|RADEON_FOG_BIT|RADEON_TEX0_BIT|\
-             RADEON_TEX1_BIT|RADEON_PTEX_BIT)
+#define IND (R200_XYZW_BIT|R200_RGBA_BIT|R200_FOG_BIT|R200_TEX0_BIT|\
+             R200_TEX1_BIT|R200_PTEX_BIT)
 #define TAG(x) x##_wgfpt0t1
 #include "tnl_dd/t_dd_vbtmp.h"
 
-#define IND (RADEON_XYZW_BIT|RADEON_RGBA_BIT|RADEON_FOG_BIT|RADEON_SPEC_BIT|\
-	     RADEON_TEX0_BIT)
+#define IND (R200_XYZW_BIT|R200_RGBA_BIT|R200_FOG_BIT|R200_SPEC_BIT|\
+	     R200_TEX0_BIT)
 #define TAG(x) x##_wgfst0
 #include "tnl_dd/t_dd_vbtmp.h"
 
-#define IND (RADEON_XYZW_BIT|RADEON_RGBA_BIT|RADEON_FOG_BIT|RADEON_SPEC_BIT|\
-	     RADEON_TEX0_BIT|RADEON_PTEX_BIT)
+#define IND (R200_XYZW_BIT|R200_RGBA_BIT|R200_FOG_BIT|R200_SPEC_BIT|\
+	     R200_TEX0_BIT|R200_PTEX_BIT)
 #define TAG(x) x##_wgfspt0
 #include "tnl_dd/t_dd_vbtmp.h"
 
-#define IND (RADEON_XYZW_BIT|RADEON_RGBA_BIT|RADEON_FOG_BIT|RADEON_SPEC_BIT|\
-	     RADEON_TEX0_BIT|RADEON_TEX1_BIT)
+#define IND (R200_XYZW_BIT|R200_RGBA_BIT|R200_FOG_BIT|R200_SPEC_BIT|\
+	     R200_TEX0_BIT|R200_TEX1_BIT)
 #define TAG(x) x##_wgfst0t1
 #include "tnl_dd/t_dd_vbtmp.h"
 
-#define IND (RADEON_XYZW_BIT|RADEON_RGBA_BIT|RADEON_FOG_BIT|RADEON_SPEC_BIT|\
-	     RADEON_TEX0_BIT|RADEON_TEX1_BIT|RADEON_PTEX_BIT)
+#define IND (R200_XYZW_BIT|R200_RGBA_BIT|R200_FOG_BIT|R200_SPEC_BIT|\
+	     R200_TEX0_BIT|R200_TEX1_BIT|R200_PTEX_BIT)
 #define TAG(x) x##_wgfspt0t1
 #include "tnl_dd/t_dd_vbtmp.h"
 
@@ -346,39 +344,39 @@ static void init_setup_tab( void )
    init_wgfst0t1();
    init_wgfspt0t1();
 
-   setup_tab[RADEON_XYZW_BIT|RADEON_RGBA_BIT|RADEON_TEX0_BIT].emit = emit_q3;
+   setup_tab[R200_XYZW_BIT|R200_RGBA_BIT|R200_TEX0_BIT].emit = emit_q3;
 }
 
 
 
-void radeonPrintSetupFlags(char *msg, GLuint flags )
+void r200PrintSetupFlags(char *msg, GLuint flags )
 {
    fprintf(stderr, "%s(%x): %s%s%s%s%s%s%s\n",
 	   msg,
 	   (int)flags,
-	   (flags & RADEON_XYZW_BIT)      ? " xyzw," : "",
-	   (flags & RADEON_RGBA_BIT)     ? " rgba," : "",
-	   (flags & RADEON_SPEC_BIT)     ? " spec," : "",
-	   (flags & RADEON_FOG_BIT)      ? " fog," : "",
-	   (flags & RADEON_TEX0_BIT)     ? " tex-0," : "",
-	   (flags & RADEON_TEX1_BIT)     ? " tex-1," : "",
-	   (flags & RADEON_PTEX_BIT)     ? " proj-tex," : "");
+	   (flags & R200_XYZW_BIT)      ? " xyzw," : "",
+	   (flags & R200_RGBA_BIT)     ? " rgba," : "",
+	   (flags & R200_SPEC_BIT)     ? " spec," : "",
+	   (flags & R200_FOG_BIT)      ? " fog," : "",
+	   (flags & R200_TEX0_BIT)     ? " tex-0," : "",
+	   (flags & R200_TEX1_BIT)     ? " tex-1," : "",
+	   (flags & R200_PTEX_BIT)     ? " proj-tex," : "");
 }
 
 
-void radeonCheckTexSizes( GLcontext *ctx )
+void r200CheckTexSizes( GLcontext *ctx )
 {
    TNLcontext *tnl = TNL_CONTEXT(ctx);
-   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
+   r200ContextPtr rmesa = R200_CONTEXT( ctx );
 
    if (!setup_tab[rmesa->SetupIndex].check_tex_sizes(ctx)) {
-      GLuint ind = rmesa->SetupIndex |= (RADEON_PTEX_BIT|RADEON_RGBA_BIT);
+      GLuint ind = rmesa->SetupIndex |= (R200_PTEX_BIT|R200_RGBA_BIT);
 
-      /* Radeon handles projective textures nicely; just have to change
+      /* R200 handles projective textures nicely; just have to change
        * up to the new vertex format.
        */
       if (setup_tab[ind].vertex_format != rmesa->vertex_format) {
-	 RADEON_STATECHANGE(rmesa, 0);
+	 R200_STATECHANGE(rmesa, 0);
 	 rmesa->vertex_format = setup_tab[ind].vertex_format;
 	 rmesa->vertex_size = setup_tab[ind].vertex_size;
 	 rmesa->vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
@@ -392,10 +390,10 @@ void radeonCheckTexSizes( GLcontext *ctx )
 }
 
 
-void radeonBuildVertices( GLcontext *ctx, GLuint start, GLuint count,
+void r200BuildVertices( GLcontext *ctx, GLuint start, GLuint count,
 			   GLuint newinputs )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
+   r200ContextPtr rmesa = R200_CONTEXT( ctx );
    GLubyte *v = ((GLubyte *)rmesa->verts + (start<<rmesa->vertex_stride_shift));
    GLuint stride = 1<<rmesa->vertex_stride_shift;
 
@@ -410,22 +408,22 @@ void radeonBuildVertices( GLcontext *ctx, GLuint start, GLuint count,
    setup_tab[rmesa->SetupIndex].emit( ctx, start, count, v, stride );
 }
 
-void radeonChooseVertexState( GLcontext *ctx )
+void r200ChooseVertexState( GLcontext *ctx )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
+   r200ContextPtr rmesa = R200_CONTEXT( ctx );
    TNLcontext *tnl = TNL_CONTEXT(ctx);
-   GLuint ind = (RADEON_XYZW_BIT | RADEON_RGBA_BIT);
+   GLuint ind = (R200_XYZW_BIT | R200_RGBA_BIT);
 
    if (ctx->_TriangleCaps & DD_SEPARATE_SPECULAR)
-      ind |= RADEON_SPEC_BIT;
+      ind |= R200_SPEC_BIT;
 
    if (ctx->Fog.Enabled)
-      ind |= RADEON_FOG_BIT;
+      ind |= R200_FOG_BIT;
 
    if (ctx->Texture._ReallyEnabled & TEXTURE1_ANY)
-      ind |= RADEON_TEX0_BIT|RADEON_TEX1_BIT;
+      ind |= R200_TEX0_BIT|R200_TEX1_BIT;
    else if (ctx->Texture._ReallyEnabled & TEXTURE0_ANY)
-      ind |= RADEON_TEX0_BIT;
+      ind |= R200_TEX0_BIT;
 
    rmesa->SetupIndex = ind;
 
@@ -437,8 +435,8 @@ void radeonChooseVertexState( GLcontext *ctx )
        * Wrap the standard functions with ones that also interpolate
        * the back colors and edgeflags.
        */
-      tnl->Driver.Render.Interp = radeon_interp_extras;
-      tnl->Driver.Render.CopyPV = radeon_copy_pv_extras;
+      tnl->Driver.Render.Interp = r200_interp_extras;
+      tnl->Driver.Render.CopyPV = r200_copy_pv_extras;
    }
    else {
       tnl->Driver.Render.Interp = setup_tab[ind].interp;
@@ -447,7 +445,7 @@ void radeonChooseVertexState( GLcontext *ctx )
 
 
    if (setup_tab[ind].vertex_format != rmesa->vertex_format) {
-      RADEON_STATECHANGE(rmesa, 0);
+      R200_STATECHANGE(rmesa, 0);
       rmesa->vertex_format = setup_tab[ind].vertex_format;
       rmesa->vertex_size = setup_tab[ind].vertex_size;
       rmesa->vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
@@ -462,18 +460,18 @@ void radeonChooseVertexState( GLcontext *ctx )
       if (setup_tab[ind].vertex_format == TINY_VERTEX_FORMAT ||
 	  (ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED))) {
 	 needproj = GL_TRUE;
-	 se_coord_fmt = (RADEON_VTX_XY_PRE_MULT_1_OVER_W0 |
-			 RADEON_VTX_Z_PRE_MULT_1_OVER_W0 |
-			 RADEON_TEX1_W_ROUTING_USE_Q1);
+	 se_coord_fmt = (R200_VTX_XY_PRE_MULT_1_OVER_W0 |
+			 R200_VTX_Z_PRE_MULT_1_OVER_W0 |
+			 R200_TEX1_W_ROUTING_USE_Q1);
       }
       else {
 	 needproj = GL_FALSE;
-	 se_coord_fmt = (RADEON_VTX_W0_IS_NOT_1_OVER_W0 |
-			 RADEON_TEX1_W_ROUTING_USE_Q1);
+	 se_coord_fmt = (R200_VTX_W0_IS_NOT_1_OVER_W0 |
+			 R200_TEX1_W_ROUTING_USE_Q1);
       }
 
       if ( se_coord_fmt != rmesa->state.hw.vertex.se_coord_fmt ) {
-	 RADEON_STATECHANGE(rmesa, RADEON_UPLOAD_VERTFMT);
+	 R200_STATECHANGE(rmesa, R200_UPLOAD_VERTFMT);
 	 rmesa->state.hw.vertex.se_coord_fmt = se_coord_fmt;
 	 _tnl_need_projected_coords( ctx, needproj );
       }
@@ -482,20 +480,20 @@ void radeonChooseVertexState( GLcontext *ctx )
 
 
 
-void radeon_emit_contiguous_verts( GLcontext *ctx, GLuint start, GLuint count )
+void r200_emit_contiguous_verts( GLcontext *ctx, GLuint start, GLuint count )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    GLuint vertex_size = rmesa->vertex_size * 4;
-   CARD32 *dest = radeonAllocDmaLow( rmesa, (count-start)*vertex_size,
+   CARD32 *dest = r200AllocDmaLow( rmesa, (count-start)*vertex_size,
 				     __FUNCTION__ );
    rmesa->num_verts += count - start;
    setup_tab[rmesa->SetupIndex].emit( ctx, start, count, dest, vertex_size );
 }
 
 
-void radeon_emit_indexed_verts( GLcontext *ctx, GLuint start, GLuint count )
+void r200_emit_indexed_verts( GLcontext *ctx, GLuint start, GLuint count )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    GLuint vertex_size = rmesa->vertex_size * 4;
    GLuint bufsz = (count-start) * vertex_size;
    CARD32 *dest;
@@ -503,11 +501,11 @@ void radeon_emit_indexed_verts( GLcontext *ctx, GLuint start, GLuint count )
    rmesa->dma.low = (rmesa->dma.low + 63) & ~63; /* alignment */
    rmesa->dma.last = rmesa->dma.low;
 
-   dest = radeonAllocDmaLow( rmesa, bufsz, __FUNCTION__);
+   dest = r200AllocDmaLow( rmesa, bufsz, __FUNCTION__);
    setup_tab[rmesa->SetupIndex].emit( ctx, start, count, dest, vertex_size );
 
    rmesa->dma.retained = rmesa->dma.buffer;
-   rmesa->dma.offset = (rmesa->dma.buffer->idx * RADEON_BUFFER_SIZE +
+   rmesa->dma.offset = (rmesa->dma.buffer->idx * R200_BUFFER_SIZE +
 			rmesa->dma.low - bufsz);
 
    rmesa->dma.low = (rmesa->dma.low + 0x7) & ~0x7;  /* alignment */
@@ -515,9 +513,9 @@ void radeon_emit_indexed_verts( GLcontext *ctx, GLuint start, GLuint count )
 }
 
 
-void radeonInitVB( GLcontext *ctx )
+void r200InitVB( GLcontext *ctx )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    GLuint size = TNL_CONTEXT(ctx)->vb.Size;
    rmesa->verts = (char *)ALIGN_MALLOC( size * 16 * 4, 32 );
 
@@ -531,9 +529,9 @@ void radeonInitVB( GLcontext *ctx )
 }
 
 
-void radeonFreeVB( GLcontext *ctx )
+void r200FreeVB( GLcontext *ctx )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    if (rmesa->verts) {
       ALIGN_FREE(rmesa->verts);
       rmesa->verts = 0;

@@ -1,40 +1,43 @@
 /* $XFree86$ */
+/**************************************************************************
+
+Copyright 2002 Tungsten Graphics Inc, Cedar Park, TX.
+
+All Rights Reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of this software and associated documentation files (the "Software"),
+to deal in the Software without restriction, including without limitation
+on the rights to use, copy, modify, merge, publish, distribute, sub
+license, and/or sell copies of the Software, and to permit persons to whom
+the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice (including the next
+paragraph) shall be included in all copies or substantial portions of the
+Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
+TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+**************************************************************************/
+
 /*
- * Copyright 2000, 2001 VA Linux Systems Inc., Fremont, California.
- *
- * All Rights Reserved.
- *
- * Permission is hereby granted, free of charge, to any person obtaining a
- * copy of this software and associated documentation files (the "Software"),
- * to deal in the Software without restriction, including without limitation
- * on the rights to use, copy, modify, merge, publish, distribute, sub
- * license, and/or sell copies of the Software, and to permit persons to whom
- * the Software is furnished to do so, subject to the following conditions:
- *
- * The above copyright notice and this permission notice (including the next
- * paragraph) shall be included in all copies or substantial portions of the
- * Software.
- *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
- * VA LINUX SYSTEMS AND/OR ITS SUPPLIERS BE LIABLE FOR ANY CLAIM, DAMAGES OR
- * OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
- * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
- * OTHER DEALINGS IN THE SOFTWARE.
- *
  * Authors:
- *    Gareth Hughes <gareth@valinux.com>
- *    Keith Whitwell <keith@tungstengraphics.com>
+ *   Keith Whitwell <keith@tungstengraphics.com>
  */
 
-#include "radeon_context.h"
-#include "radeon_ioctl.h"
-#include "radeon_state.h"
-#include "radeon_tcl.h"
-#include "radeon_tex.h"
-#include "radeon_swtcl.h"
-#include "radeon_vtxfmt.h"
+#include "r200_context.h"
+#include "r200_ioctl.h"
+#include "r200_state.h"
+#include "r200_tcl.h"
+#include "r200_tex.h"
+#include "r200_swtcl.h"
+#include "r200_vtxfmt.h"
 
 #include "mem.h"
 #include "mmath.h"
@@ -53,9 +56,9 @@
  * State initialization
  */
 
-void radeonPrintDirty( radeonContextPtr rmesa, const char *msg )
+void r200PrintDirty( r200ContextPtr rmesa, const char *msg )
 {
-   struct radeon_state_atom *l;
+   struct r200_state_atom *l;
 
    fprintf(stderr, msg);
    fprintf(stderr, ": ");
@@ -69,18 +72,18 @@ void radeonPrintDirty( radeonContextPtr rmesa, const char *msg )
 
 static int cmdpkt( int id ) 
 {
-   drmRadeonCmdHeader h;
+   drmR200CmdHeader h;
    h.i = 0;
-   h.packet.cmd_type = RADEON_CMD_PACKET;
+   h.packet.cmd_type = R200_CMD_PACKET;
    h.packet.packet_id = id;
    return h.i;
 }
 
 static int cmdvec( int offset, int stride, int count ) 
 {
-   drmRadeonCmdHeader h;
+   drmR200CmdHeader h;
    h.i = 0;
-   h.vectors.cmd_type = RADEON_CMD_VECTORS;
+   h.vectors.cmd_type = R200_CMD_VECTORS;
    h.vectors.offset = offset;
    h.vectors.stride = stride;
    h.vectors.count = count;
@@ -89,9 +92,9 @@ static int cmdvec( int offset, int stride, int count )
 
 static int cmdscl( int offset, int stride, int count ) 
 {
-   drmRadeonCmdHeader h;
+   drmR200CmdHeader h;
    h.i = 0;
-   h.scalars.cmd_type = RADEON_CMD_SCALARS;
+   h.scalars.cmd_type = R200_CMD_SCALARS;
    h.scalars.offset = offset;
    h.scalars.stride = stride;
    h.scalars.count = count;
@@ -107,7 +110,7 @@ static GLboolean check_##NM( GLcontext *ctx )	\
 #define TCL_CHECK( NM, FLAG )				\
 static GLboolean check_##NM( GLcontext *ctx )		\
 {							\
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);	\
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);	\
    return !rmesa->TclFallback && (FLAG);		\
 }
 
@@ -141,17 +144,17 @@ TCL_CHECK( tcl_eyespace_or_fog, ctx->_NeedEyeCoords || ctx->Fog.Enabled )
 
 /* Initialize the context's hardware state.
  */
-void radeonInitState( radeonContextPtr rmesa )
+void r200InitState( r200ContextPtr rmesa )
 {
    GLcontext *ctx = rmesa->glCtx;
    GLuint color_fmt, depth_fmt, i;
 
-   switch ( rmesa->radeonScreen->cpp ) {
+   switch ( rmesa->r200Screen->cpp ) {
    case 2:
-      color_fmt = RADEON_COLOR_FORMAT_RGB565;
+      color_fmt = R200_COLOR_FORMAT_RGB565;
       break;
    case 4:
-      color_fmt = RADEON_COLOR_FORMAT_ARGB8888;
+      color_fmt = R200_COLOR_FORMAT_ARGB8888;
       break;
    default:
       fprintf( stderr, "Error: Unsupported pixel depth... exiting\n" );
@@ -164,13 +167,13 @@ void radeonInitState( radeonContextPtr rmesa )
    case 16:
       rmesa->state.depth.clear = 0x0000ffff;
       rmesa->state.depth.scale = 1.0 / (GLfloat)0xffff;
-      depth_fmt = RADEON_DEPTH_FORMAT_16BIT_INT_Z;
+      depth_fmt = R200_DEPTH_FORMAT_16BIT_INT_Z;
       rmesa->state.stencil.clear = 0x00000000;
       break;
    case 24:
       rmesa->state.depth.clear = 0x00ffffff;
       rmesa->state.depth.scale = 1.0 / (GLfloat)0xffffff;
-      depth_fmt = RADEON_DEPTH_FORMAT_24BIT_INT_Z;
+      depth_fmt = R200_DEPTH_FORMAT_24BIT_INT_Z;
       rmesa->state.stencil.clear = 0xff000000;
       break;
    default:
@@ -186,11 +189,11 @@ void radeonInitState( radeonContextPtr rmesa )
    rmesa->Fallback = 0;
 
    if ( ctx->Visual.doubleBufferMode && rmesa->sarea->pfCurrentPage == 0 ) {
-      rmesa->state.color.drawOffset = rmesa->radeonScreen->backOffset;
-      rmesa->state.color.drawPitch  = rmesa->radeonScreen->backPitch;
+      rmesa->state.color.drawOffset = rmesa->r200Screen->backOffset;
+      rmesa->state.color.drawPitch  = rmesa->r200Screen->backPitch;
    } else {
-      rmesa->state.color.drawOffset = rmesa->radeonScreen->frontOffset;
-      rmesa->state.color.drawPitch  = rmesa->radeonScreen->frontPitch;
+      rmesa->state.color.drawOffset = rmesa->r200Screen->frontOffset;
+      rmesa->state.color.drawPitch  = rmesa->r200Screen->frontPitch;
    }
    rmesa->state.pixel.readOffset = rmesa->state.color.drawOffset;
    rmesa->state.pixel.readPitch  = rmesa->state.color.drawPitch;
@@ -253,147 +256,147 @@ void radeonInitState( radeonContextPtr rmesa )
 
    /* Fill in the packet headers:
     */
-   rmesa->hw.ctx.cmd[CTX_CMD_0] = cmdpkt(RADEON_EMIT_PP_MISC);
-   rmesa->hw.ctx.cmd[CTX_CMD_1] = cmdpkt(RADEON_EMIT_PP_CNTL);
-   rmesa->hw.ctx.cmd[CTX_CMD_2] = cmdpkt(RADEON_EMIT_RB3D_COLORPITCH);
-   rmesa->hw.lin.cmd[LIN_CMD_0] = cmdpkt(RADEON_EMIT_RE_LINE_PATTERN);
-   rmesa->hw.lin.cmd[LIN_CMD_1] = cmdpkt(RADEON_EMIT_SE_LINE_WIDTH);
-   rmesa->hw.msk.cmd[MSK_CMD_0] = cmdpkt(RADEON_EMIT_RB3D_STENCILREFMASK);
-   rmesa->hw.vpt.cmd[VPT_CMD_0] = cmdpkt(RADEON_EMIT_SE_VPORT_XSCALE);
-   rmesa->hw.set.cmd[SET_CMD_0] = cmdpkt(RADEON_EMIT_SE_CNTL);
-   rmesa->hw.set.cmd[SET_CMD_1] = cmdpkt(RADEON_EMIT_SE_CNTL_STATUS);
-   rmesa->hw.msc.cmd[MSC_CMD_0] = cmdpkt(RADEON_EMIT_RE_MISC);
-   rmesa->hw.tex[0].cmd[TEX_CMD_0] = cmdpkt(RADEON_EMIT_PP_TXFILTER_0);
-   rmesa->hw.tex[0].cmd[TEX_CMD_1] = cmdpkt(RADEON_EMIT_PP_BORDER_COLOR_0);
-   rmesa->hw.tex[1].cmd[TEX_CMD_0] = cmdpkt(RADEON_EMIT_PP_TXFILTER_1);
-   rmesa->hw.tex[1].cmd[TEX_CMD_1] = cmdpkt(RADEON_EMIT_PP_BORDER_COLOR_1);
-   rmesa->hw.zbs.cmd[ZBS_CMD_0] = cmdpkt(RADEON_EMIT_SE_ZBIAS_FACTOR);
-   rmesa->hw.tcl.cmd[TCL_CMD_0] = cmdpkt(RADEON_EMIT_SE_TCL_OUTPUT_VTX_FMT);
+   rmesa->hw.ctx.cmd[CTX_CMD_0] = cmdpkt(R200_EMIT_PP_MISC);
+   rmesa->hw.ctx.cmd[CTX_CMD_1] = cmdpkt(R200_EMIT_PP_CNTL);
+   rmesa->hw.ctx.cmd[CTX_CMD_2] = cmdpkt(R200_EMIT_RB3D_COLORPITCH);
+   rmesa->hw.lin.cmd[LIN_CMD_0] = cmdpkt(R200_EMIT_RE_LINE_PATTERN);
+   rmesa->hw.lin.cmd[LIN_CMD_1] = cmdpkt(R200_EMIT_SE_LINE_WIDTH);
+   rmesa->hw.msk.cmd[MSK_CMD_0] = cmdpkt(R200_EMIT_RB3D_STENCILREFMASK);
+   rmesa->hw.vpt.cmd[VPT_CMD_0] = cmdpkt(R200_EMIT_SE_VPORT_XSCALE);
+   rmesa->hw.set.cmd[SET_CMD_0] = cmdpkt(R200_EMIT_SE_CNTL);
+   rmesa->hw.set.cmd[SET_CMD_1] = cmdpkt(R200_EMIT_SE_CNTL_STATUS);
+   rmesa->hw.msc.cmd[MSC_CMD_0] = cmdpkt(R200_EMIT_RE_MISC);
+   rmesa->hw.tex[0].cmd[TEX_CMD_0] = cmdpkt(R200_EMIT_PP_TXFILTER_0);
+   rmesa->hw.tex[0].cmd[TEX_CMD_1] = cmdpkt(R200_EMIT_PP_BORDER_COLOR_0);
+   rmesa->hw.tex[1].cmd[TEX_CMD_0] = cmdpkt(R200_EMIT_PP_TXFILTER_1);
+   rmesa->hw.tex[1].cmd[TEX_CMD_1] = cmdpkt(R200_EMIT_PP_BORDER_COLOR_1);
+   rmesa->hw.zbs.cmd[ZBS_CMD_0] = cmdpkt(R200_EMIT_SE_ZBIAS_FACTOR);
+   rmesa->hw.tcl.cmd[TCL_CMD_0] = cmdpkt(R200_EMIT_SE_TCL_OUTPUT_VTX_FMT);
    rmesa->hw.mtl.cmd[MTL_CMD_0] = 
-      cmdpkt(RADEON_EMIT_SE_TCL_MATERIAL_EMMISSIVE_RED);
+      cmdpkt(R200_EMIT_SE_TCL_MATERIAL_EMMISSIVE_RED);
    rmesa->hw.grd.cmd[GRD_CMD_0] = 
-      cmdscl( RADEON_SS_VERT_GUARD_CLIP_ADJ_ADDR, 1, 4 );
+      cmdscl( R200_SS_VERT_GUARD_CLIP_ADJ_ADDR, 1, 4 );
    rmesa->hw.fog.cmd[FOG_CMD_0] = 
-      cmdvec( RADEON_VS_FOG_PARAM_ADDR, 1, 4 );
+      cmdvec( R200_VS_FOG_PARAM_ADDR, 1, 4 );
    rmesa->hw.glt.cmd[GLT_CMD_0] = 
-      cmdvec( RADEON_VS_GLOBAL_AMBIENT_ADDR, 1, 4 );
+      cmdvec( R200_VS_GLOBAL_AMBIENT_ADDR, 1, 4 );
    rmesa->hw.eye.cmd[EYE_CMD_0] = 
-      cmdvec( RADEON_VS_EYE_VECTOR_ADDR, 1, 4 );
+      cmdvec( R200_VS_EYE_VECTOR_ADDR, 1, 4 );
 
    for (i = 0 ; i < 5; i++) {
       rmesa->hw.mat[i].cmd[MAT_CMD_0] = 
-	 cmdvec( RADEON_VS_MATRIX_0_ADDR + i*4, 1, 16);
+	 cmdvec( R200_VS_MATRIX_0_ADDR + i*4, 1, 16);
    }
 
    for (i = 0 ; i < 8; i++) {
       rmesa->hw.lit[i].cmd[LIT_CMD_0] = 
-	 cmdvec( RADEON_VS_LIGHT_AMBIENT_ADDR + i, 8, 24 );
+	 cmdvec( R200_VS_LIGHT_AMBIENT_ADDR + i, 8, 24 );
       rmesa->hw.lit[i].cmd[LIT_CMD_1] = 
-	 cmdscl( RADEON_SS_LIGHT_DCD_ADDR + i, 8, 6 );
+	 cmdscl( R200_SS_LIGHT_DCD_ADDR + i, 8, 6 );
    }
 
    for (i = 0 ; i < 6; i++) {
       rmesa->hw.ucp[i].cmd[UCP_CMD_0] = 
-	 cmdvec( RADEON_VS_UCP_ADDR + i, 1, 4 );
+	 cmdvec( R200_VS_UCP_ADDR + i, 1, 4 );
    }
 
    rmesa->last_ReallyEnabled = -1;
 
    /* Initial Harware state:
     */
-   rmesa->hw.ctx.cmd[CTX_PP_MISC] = (RADEON_ALPHA_TEST_PASS |
-				     RADEON_CHROMA_FUNC_FAIL |
-				     RADEON_CHROMA_KEY_NEAREST |
-				     RADEON_SHADOW_FUNC_EQUAL |
-				     RADEON_SHADOW_PASS_1 |
-				     RADEON_RIGHT_HAND_CUBE_OGL);
+   rmesa->hw.ctx.cmd[CTX_PP_MISC] = (R200_ALPHA_TEST_PASS |
+				     R200_CHROMA_FUNC_FAIL |
+				     R200_CHROMA_KEY_NEAREST |
+				     R200_SHADOW_FUNC_EQUAL |
+				     R200_SHADOW_PASS_1 |
+				     R200_RIGHT_HAND_CUBE_OGL);
 
-   rmesa->hw.ctx.cmd[CTX_PP_FOG_COLOR] = (RADEON_FOG_VERTEX |
-					  RADEON_FOG_USE_DEPTH);
+   rmesa->hw.ctx.cmd[CTX_PP_FOG_COLOR] = (R200_FOG_VERTEX |
+					  R200_FOG_USE_DEPTH);
 
    rmesa->hw.ctx.cmd[CTX_RE_SOLID_COLOR] = 0x00000000;
 
-   rmesa->hw.ctx.cmd[CTX_RB3D_BLENDCNTL] = (RADEON_COMB_FCN_ADD_CLAMP |
-					    RADEON_SRC_BLEND_GL_ONE |
-					    RADEON_DST_BLEND_GL_ZERO );
+   rmesa->hw.ctx.cmd[CTX_RB3D_BLENDCNTL] = (R200_COMB_FCN_ADD_CLAMP |
+					    R200_SRC_BLEND_GL_ONE |
+					    R200_DST_BLEND_GL_ZERO );
 
    rmesa->hw.ctx.cmd[CTX_RB3D_DEPTHOFFSET] =
-      rmesa->radeonScreen->depthOffset;
+      rmesa->r200Screen->depthOffset;
 
    rmesa->hw.ctx.cmd[CTX_RB3D_DEPTHPITCH] = 
-      ((rmesa->radeonScreen->depthPitch &
-	RADEON_DEPTHPITCH_MASK) |
-       RADEON_DEPTH_ENDIAN_NO_SWAP);
+      ((rmesa->r200Screen->depthPitch &
+	R200_DEPTHPITCH_MASK) |
+       R200_DEPTH_ENDIAN_NO_SWAP);
 
    rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] = (depth_fmt |
-					       RADEON_Z_TEST_LESS |
-					       RADEON_STENCIL_TEST_ALWAYS |
-					       RADEON_STENCIL_FAIL_KEEP |
-					       RADEON_STENCIL_ZPASS_KEEP |
-					       RADEON_STENCIL_ZFAIL_KEEP |
-					       RADEON_Z_WRITE_ENABLE);
+					       R200_Z_TEST_LESS |
+					       R200_STENCIL_TEST_ALWAYS |
+					       R200_STENCIL_FAIL_KEEP |
+					       R200_STENCIL_ZPASS_KEEP |
+					       R200_STENCIL_ZFAIL_KEEP |
+					       R200_Z_WRITE_ENABLE);
 
-   rmesa->hw.ctx.cmd[CTX_PP_CNTL] = (RADEON_SCISSOR_ENABLE |
-				     RADEON_ANTI_ALIAS_NONE);
+   rmesa->hw.ctx.cmd[CTX_PP_CNTL] = (R200_SCISSOR_ENABLE |
+				     R200_ANTI_ALIAS_NONE);
 
-   rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] = (RADEON_PLANE_MASK_ENABLE |
+   rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] = (R200_PLANE_MASK_ENABLE |
 				       color_fmt |
 				       (1<<15));
 
    rmesa->hw.ctx.cmd[CTX_RB3D_COLOROFFSET] = (rmesa->state.color.drawOffset &
-					      RADEON_COLOROFFSET_MASK);
+					      R200_COLOROFFSET_MASK);
 
    rmesa->hw.ctx.cmd[CTX_RB3D_COLORPITCH] = ((rmesa->state.color.drawPitch &
-					      RADEON_COLORPITCH_MASK) |
-					     RADEON_COLOR_ENDIAN_NO_SWAP);
+					      R200_COLORPITCH_MASK) |
+					     R200_COLOR_ENDIAN_NO_SWAP);
 
-   rmesa->hw.set.cmd[SET_SE_CNTL] = (RADEON_FFACE_CULL_CCW |
-				     RADEON_BFACE_SOLID |
-				     RADEON_FFACE_SOLID |
-/*  			     RADEON_BADVTX_CULL_DISABLE | */
-				     RADEON_FLAT_SHADE_VTX_LAST |
-				     RADEON_DIFFUSE_SHADE_GOURAUD |
-				     RADEON_ALPHA_SHADE_GOURAUD |
-				     RADEON_SPECULAR_SHADE_GOURAUD |
-				     RADEON_FOG_SHADE_GOURAUD |
-				     RADEON_VPORT_XY_XFORM_ENABLE |
-				     RADEON_VPORT_Z_XFORM_ENABLE |
-				     RADEON_VTX_PIX_CENTER_OGL |
-				     RADEON_ROUND_MODE_TRUNC |
-				     RADEON_ROUND_PREC_8TH_PIX);
+   rmesa->hw.set.cmd[SET_SE_CNTL] = (R200_FFACE_CULL_CCW |
+				     R200_BFACE_SOLID |
+				     R200_FFACE_SOLID |
+/*  			     R200_BADVTX_CULL_DISABLE | */
+				     R200_FLAT_SHADE_VTX_LAST |
+				     R200_DIFFUSE_SHADE_GOURAUD |
+				     R200_ALPHA_SHADE_GOURAUD |
+				     R200_SPECULAR_SHADE_GOURAUD |
+				     R200_FOG_SHADE_GOURAUD |
+				     R200_VPORT_XY_XFORM_ENABLE |
+				     R200_VPORT_Z_XFORM_ENABLE |
+				     R200_VTX_PIX_CENTER_OGL |
+				     R200_ROUND_MODE_TRUNC |
+				     R200_ROUND_PREC_8TH_PIX);
 
-   rmesa->hw.set.cmd[SET_SE_CNTL_STATUS] = (RADEON_VC_NO_SWAP 
-					    /*  | RADEON_TCL_BYPASS */);
+   rmesa->hw.set.cmd[SET_SE_CNTL_STATUS] = (R200_VC_NO_SWAP 
+					    /*  | R200_TCL_BYPASS */);
 
    rmesa->hw.set.cmd[SET_SE_COORDFMT] = (
-      RADEON_VTX_W0_IS_NOT_1_OVER_W0 |
-      RADEON_TEX1_W_ROUTING_USE_Q1);
+      R200_VTX_W0_IS_NOT_1_OVER_W0 |
+      R200_TEX1_W_ROUTING_USE_Q1);
 
 
    rmesa->hw.lin.cmd[LIN_RE_LINE_PATTERN] =
-      ((0x0000 & RADEON_LINE_PATTERN_MASK) |
-       (0 << RADEON_LINE_REPEAT_COUNT_SHIFT) |
-       (0 << RADEON_LINE_PATTERN_START_SHIFT) |
-       RADEON_LINE_PATTERN_LITTLE_BIT_ORDER);
+      ((0x0000 & R200_LINE_PATTERN_MASK) |
+       (0 << R200_LINE_REPEAT_COUNT_SHIFT) |
+       (0 << R200_LINE_PATTERN_START_SHIFT) |
+       R200_LINE_PATTERN_LITTLE_BIT_ORDER);
 
    rmesa->hw.lin.cmd[LIN_RE_LINE_STATE] = 
-      ((0 << RADEON_LINE_CURRENT_PTR_SHIFT) |
-       (1 << RADEON_LINE_CURRENT_COUNT_SHIFT));
+      ((0 << R200_LINE_CURRENT_PTR_SHIFT) |
+       (1 << R200_LINE_CURRENT_COUNT_SHIFT));
 
    rmesa->hw.lin.cmd[LIN_SE_LINE_WIDTH] = (1 << 4);
 
    rmesa->hw.msk.cmd[MSK_RB3D_STENCILREFMASK] = 
-      ((0x00 << RADEON_STENCIL_REF_SHIFT) |
-       (0xff << RADEON_STENCIL_MASK_SHIFT) |
-       (0xff << RADEON_STENCIL_WRITEMASK_SHIFT));
+      ((0x00 << R200_STENCIL_REF_SHIFT) |
+       (0xff << R200_STENCIL_MASK_SHIFT) |
+       (0xff << R200_STENCIL_WRITEMASK_SHIFT));
 
-   rmesa->hw.msk.cmd[MSK_RB3D_ROPCNTL] = RADEON_ROP_COPY;
+   rmesa->hw.msk.cmd[MSK_RB3D_ROPCNTL] = R200_ROP_COPY;
    rmesa->hw.msk.cmd[MSK_RB3D_PLANEMASK] = 0xffffffff;
 
    rmesa->hw.msc.cmd[MSC_RE_MISC] = 
-      ((0 << RADEON_STIPPLE_X_OFFSET_SHIFT) |
-       (0 << RADEON_STIPPLE_Y_OFFSET_SHIFT) |
-       RADEON_STIPPLE_BIG_BIT_ORDER);
+      ((0 << R200_STIPPLE_X_OFFSET_SHIFT) |
+       (0 << R200_STIPPLE_Y_OFFSET_SHIFT) |
+       R200_STIPPLE_BIG_BIT_ORDER);
 
    rmesa->hw.vpt.cmd[VPT_SE_VPORT_XSCALE]  = 0x00000000;
    rmesa->hw.vpt.cmd[VPT_SE_VPORT_XOFFSET] = 0x00000000;
@@ -402,96 +405,96 @@ void radeonInitState( radeonContextPtr rmesa )
    rmesa->hw.vpt.cmd[VPT_SE_VPORT_ZSCALE]  = 0x00000000;
    rmesa->hw.vpt.cmd[VPT_SE_VPORT_ZOFFSET] = 0x00000000;
 
-   rmesa->hw.tex[0].cmd[TEX_PP_TXFILTER] = RADEON_BORDER_MODE_OGL;
+   rmesa->hw.tex[0].cmd[TEX_PP_TXFILTER] = R200_BORDER_MODE_OGL;
    rmesa->hw.tex[0].cmd[TEX_PP_TXFORMAT] = 
-      (RADEON_TXFORMAT_ENDIAN_NO_SWAP |
-       RADEON_TXFORMAT_PERSPECTIVE_ENABLE |
-       RADEON_TXFORMAT_ST_ROUTE_STQ0 |
-       (2 << RADEON_TXFORMAT_WIDTH_SHIFT) |
-       (2 << RADEON_TXFORMAT_HEIGHT_SHIFT));
+      (R200_TXFORMAT_ENDIAN_NO_SWAP |
+       R200_TXFORMAT_PERSPECTIVE_ENABLE |
+       R200_TXFORMAT_ST_ROUTE_STQ0 |
+       (2 << R200_TXFORMAT_WIDTH_SHIFT) |
+       (2 << R200_TXFORMAT_HEIGHT_SHIFT));
    rmesa->hw.tex[0].cmd[TEX_PP_TXOFFSET] = 0x2000;
    rmesa->hw.tex[0].cmd[TEX_PP_BORDER_COLOR] = 0;
    rmesa->hw.tex[0].cmd[TEX_PP_TXCBLEND] =  
-      (RADEON_COLOR_ARG_A_ZERO |
-       RADEON_COLOR_ARG_B_ZERO |
-       RADEON_COLOR_ARG_C_CURRENT_COLOR |
-       RADEON_BLEND_CTL_ADD |
-       RADEON_SCALE_1X |
-       RADEON_CLAMP_TX);
+      (R200_COLOR_ARG_A_ZERO |
+       R200_COLOR_ARG_B_ZERO |
+       R200_COLOR_ARG_C_CURRENT_COLOR |
+       R200_BLEND_CTL_ADD |
+       R200_SCALE_1X |
+       R200_CLAMP_TX);
    rmesa->hw.tex[0].cmd[TEX_PP_TXABLEND] = 
-      (RADEON_ALPHA_ARG_A_ZERO |
-       RADEON_ALPHA_ARG_B_ZERO |
-       RADEON_ALPHA_ARG_C_CURRENT_ALPHA |
-       RADEON_BLEND_CTL_ADD |
-       RADEON_SCALE_1X |
-       RADEON_CLAMP_TX);
+      (R200_ALPHA_ARG_A_ZERO |
+       R200_ALPHA_ARG_B_ZERO |
+       R200_ALPHA_ARG_C_CURRENT_ALPHA |
+       R200_BLEND_CTL_ADD |
+       R200_SCALE_1X |
+       R200_CLAMP_TX);
    rmesa->hw.tex[0].cmd[TEX_PP_TFACTOR] = 0;
 
-   rmesa->hw.tex[1].cmd[TEX_PP_TXFILTER] = RADEON_BORDER_MODE_OGL;
+   rmesa->hw.tex[1].cmd[TEX_PP_TXFILTER] = R200_BORDER_MODE_OGL;
    rmesa->hw.tex[1].cmd[TEX_PP_TXFORMAT] = 
-      (RADEON_TXFORMAT_ENDIAN_NO_SWAP |
-       RADEON_TXFORMAT_PERSPECTIVE_ENABLE |
-       RADEON_TXFORMAT_ST_ROUTE_STQ1 |
-       (2 << RADEON_TXFORMAT_WIDTH_SHIFT) |
-       (2 << RADEON_TXFORMAT_HEIGHT_SHIFT));
+      (R200_TXFORMAT_ENDIAN_NO_SWAP |
+       R200_TXFORMAT_PERSPECTIVE_ENABLE |
+       R200_TXFORMAT_ST_ROUTE_STQ1 |
+       (2 << R200_TXFORMAT_WIDTH_SHIFT) |
+       (2 << R200_TXFORMAT_HEIGHT_SHIFT));
    rmesa->hw.tex[1].cmd[TEX_PP_TXOFFSET] = 0x8000;
    rmesa->hw.tex[1].cmd[TEX_PP_BORDER_COLOR] = 0;
    rmesa->hw.tex[1].cmd[TEX_PP_TXCBLEND] =     
-      (RADEON_COLOR_ARG_A_ZERO |
-       RADEON_COLOR_ARG_B_ZERO |
-       RADEON_COLOR_ARG_C_CURRENT_COLOR |
-       RADEON_BLEND_CTL_ADD |
-       RADEON_SCALE_1X |
-       RADEON_CLAMP_TX);
+      (R200_COLOR_ARG_A_ZERO |
+       R200_COLOR_ARG_B_ZERO |
+       R200_COLOR_ARG_C_CURRENT_COLOR |
+       R200_BLEND_CTL_ADD |
+       R200_SCALE_1X |
+       R200_CLAMP_TX);
    rmesa->hw.tex[1].cmd[TEX_PP_TXABLEND] = 
-      (RADEON_ALPHA_ARG_A_ZERO |
-       RADEON_ALPHA_ARG_B_ZERO |
-       RADEON_ALPHA_ARG_C_CURRENT_ALPHA |
-       RADEON_BLEND_CTL_ADD |
-       RADEON_SCALE_1X |
-       RADEON_CLAMP_TX);
+      (R200_ALPHA_ARG_A_ZERO |
+       R200_ALPHA_ARG_B_ZERO |
+       R200_ALPHA_ARG_C_CURRENT_ALPHA |
+       R200_BLEND_CTL_ADD |
+       R200_SCALE_1X |
+       R200_CLAMP_TX);
    rmesa->hw.tex[1].cmd[TEX_PP_TFACTOR] = 0;
 
    /* Can oly add ST1 at the time of doing some multitex but can keep
     * it after that.  Errors if DIFFUSE is missing.
     */
    rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] = 
-      (RADEON_TCL_VTX_Z0 |
-       RADEON_TCL_VTX_W0 |
-       RADEON_TCL_VTX_PK_DIFFUSE
+      (R200_TCL_VTX_Z0 |
+       R200_TCL_VTX_W0 |
+       R200_TCL_VTX_PK_DIFFUSE
 	 );	/* need to keep this uptodate */
 						   
    rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] =
-      ( RADEON_TCL_COMPUTE_XYZW 	|
-	(RADEON_TCL_TEX_INPUT_TEX_0 << RADEON_TCL_TEX_0_OUTPUT_SHIFT) |
-	(RADEON_TCL_TEX_INPUT_TEX_1 << RADEON_TCL_TEX_1_OUTPUT_SHIFT) |
-	(RADEON_TCL_TEX_INPUT_TEX_2 << RADEON_TCL_TEX_2_OUTPUT_SHIFT));
+      ( R200_TCL_COMPUTE_XYZW 	|
+	(R200_TCL_TEX_INPUT_TEX_0 << R200_TCL_TEX_0_OUTPUT_SHIFT) |
+	(R200_TCL_TEX_INPUT_TEX_1 << R200_TCL_TEX_1_OUTPUT_SHIFT) |
+	(R200_TCL_TEX_INPUT_TEX_2 << R200_TCL_TEX_2_OUTPUT_SHIFT));
 
 
    /* XXX */
    rmesa->hw.tcl.cmd[TCL_MATRIX_SELECT_0] = 
-      ((MODEL << RADEON_MODELVIEW_0_SHIFT) |
-       (MODEL_IT << RADEON_IT_MODELVIEW_0_SHIFT));
+      ((MODEL << R200_MODELVIEW_0_SHIFT) |
+       (MODEL_IT << R200_IT_MODELVIEW_0_SHIFT));
 
    rmesa->hw.tcl.cmd[TCL_MATRIX_SELECT_1] = 
-      ((MODEL_PROJ << RADEON_MODELPROJECT_0_SHIFT) |
-       (TEXMAT_0 << RADEON_TEXMAT_0_SHIFT) |
-       (TEXMAT_1 << RADEON_TEXMAT_1_SHIFT));
+      ((MODEL_PROJ << R200_MODELPROJECT_0_SHIFT) |
+       (TEXMAT_0 << R200_TEXMAT_0_SHIFT) |
+       (TEXMAT_1 << R200_TEXMAT_1_SHIFT));
 
    rmesa->hw.tcl.cmd[TCL_UCP_VERT_BLEND_CTL] = 
-      (RADEON_UCP_IN_CLIP_SPACE |
-       RADEON_CULL_FRONT_IS_CCW);
+      (R200_UCP_IN_CLIP_SPACE |
+       R200_CULL_FRONT_IS_CCW);
 
    rmesa->hw.tcl.cmd[TCL_TEXTURE_PROC_CTL] = 0; 
 
    rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] = 
-      (RADEON_SPECULAR_LIGHTS |
-       RADEON_DIFFUSE_SPECULAR_COMBINE |
-       RADEON_LOCAL_LIGHT_VEC_GL |
-       (RADEON_LM_SOURCE_STATE_PREMULT << RADEON_EMISSIVE_SOURCE_SHIFT) |
-       (RADEON_LM_SOURCE_STATE_PREMULT << RADEON_AMBIENT_SOURCE_SHIFT) |
-       (RADEON_LM_SOURCE_STATE_PREMULT << RADEON_DIFFUSE_SOURCE_SHIFT) |
-       (RADEON_LM_SOURCE_STATE_PREMULT << RADEON_SPECULAR_SOURCE_SHIFT)); 
+      (R200_SPECULAR_LIGHTS |
+       R200_DIFFUSE_SPECULAR_COMBINE |
+       R200_LOCAL_LIGHT_VEC_GL |
+       (R200_LM_SOURCE_STATE_PREMULT << R200_EMISSIVE_SOURCE_SHIFT) |
+       (R200_LM_SOURCE_STATE_PREMULT << R200_AMBIENT_SOURCE_SHIFT) |
+       (R200_LM_SOURCE_STATE_PREMULT << R200_DIFFUSE_SOURCE_SHIFT) |
+       (R200_LM_SOURCE_STATE_PREMULT << R200_SPECULAR_SOURCE_SHIFT)); 
 
    for (i = 0 ; i < 8; i++) {
       struct gl_light *l = &ctx->Light.Light[i];

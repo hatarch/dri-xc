@@ -1,8 +1,7 @@
 /* $XFree86$ */
 /**************************************************************************
 
-Copyright 2002 ATI Technologies Inc., Ontario, Canada, and
-                     Tungsten Graphics Inc., Cedar Park, Texas.
+Copyright 2002 Tungsten Graphics Inc, Cedar Park, TX.
 
 All Rights Reserved.
 
@@ -20,7 +19,7 @@ Software.
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
-ATI, TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
+TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
@@ -31,19 +30,20 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  * Authors:
  *   Keith Whitwell <keith@tungstengraphics.com>
  */
+
 #include "mtypes.h"
 #include "colormac.h"
 #include "simple_list.h"
 #include "api_noop.h"
 #include "vtxfmt.h"
 
-#include "radeon_vtxfmt.h"
+#include "r200_vtxfmt.h"
 
 /* Fallback versions of all the entrypoints for situations where
  * codegen isn't available.  This is still a lot faster than the
  * vb/pipeline implementation in Mesa.
  */
-static void radeon_Vertex3f( GLfloat x, GLfloat y, GLfloat z )
+static void r200_Vertex3f( GLfloat x, GLfloat y, GLfloat z )
 {
    int i;
 
@@ -59,7 +59,7 @@ static void radeon_Vertex3f( GLfloat x, GLfloat y, GLfloat z )
 }
 
 
-static void radeon_Vertex3fv( const GLfloat *v )
+static void r200_Vertex3fv( const GLfloat *v )
 {
    int i;
 
@@ -75,7 +75,7 @@ static void radeon_Vertex3fv( const GLfloat *v )
 }
 
 
-static void radeon_Vertex2f( GLfloat x, GLfloat y )
+static void r200_Vertex2f( GLfloat x, GLfloat y )
 {
    int i;
 
@@ -91,7 +91,7 @@ static void radeon_Vertex2f( GLfloat x, GLfloat y )
 }
 
 
-static void radeon_Vertex2fv( const GLfloat *v )
+static void r200_Vertex2fv( const GLfloat *v )
 {
    int i;
 
@@ -110,7 +110,7 @@ static void radeon_Vertex2fv( const GLfloat *v )
 
 /* Color for ubyte (packed) color formats:
  */
-static void radeon_Color3ub_ub( GLubyte r, GLubyte g, GLubyte b )
+static void r200_Color3ub_ub( GLubyte r, GLubyte g, GLubyte b )
 {
    GLubyte *dest = vb.ubytecolorptr;
    dest[0] = r;
@@ -119,7 +119,7 @@ static void radeon_Color3ub_ub( GLubyte r, GLubyte g, GLubyte b )
    dest[3] = 0xff;
 }
 
-static void radeon_Color3ubv_ub( const GLubyte *v )
+static void r200_Color3ubv_ub( const GLubyte *v )
 {
    GLubyte *dest = vb.ubytecolorptr;
    dest[0] = v[0];
@@ -128,7 +128,7 @@ static void radeon_Color3ubv_ub( const GLubyte *v )
    dest[3] = 0xff;
 }
 
-static void radeon_Color4ub_ub( GLubyte r, GLubyte g, GLubyte b, GLubyte a )
+static void r200_Color4ub_ub( GLubyte r, GLubyte g, GLubyte b, GLubyte a )
 {
    GLubyte *dest = vb.ubytecolorptr;
    dest[0] = r;
@@ -137,14 +137,14 @@ static void radeon_Color4ub_ub( GLubyte r, GLubyte g, GLubyte b, GLubyte a )
    dest[3] = a;
 }
 
-static void radeon_Color4ubv_ub( const GLubyte *v )
+static void r200_Color4ubv_ub( const GLubyte *v )
 {
    GLubyte *dest = vb.ubytecolorptr;
    *(int *)dest = *(int *)v;
 }
 
 
-static void radeon_Color3f_ub( GLfloat r, GLfloat g, GLfloat b )
+static void r200_Color3f_ub( GLfloat r, GLfloat g, GLfloat b )
 {
    GLubyte *dest = vb.ubytecolorptr;
    UNCLAMPED_FLOAT_TO_UBYTE( dest[0], r );
@@ -153,7 +153,7 @@ static void radeon_Color3f_ub( GLfloat r, GLfloat g, GLfloat b )
    dest[3] = 255;
 }
 
-static void radeon_Color3fv_ub( const GLfloat *v )
+static void r200_Color3fv_ub( const GLfloat *v )
 {
    GLubyte *dest = vb.ubytecolorptr;
    UNCLAMPED_FLOAT_TO_UBYTE( dest[0], v[0] );
@@ -162,7 +162,7 @@ static void radeon_Color3fv_ub( const GLfloat *v )
    dest[3] = 255;
 }
 
-static void radeon_Color4f_ub( GLfloat r, GLfloat g, GLfloat b, GLfloat a )
+static void r200_Color4f_ub( GLfloat r, GLfloat g, GLfloat b, GLfloat a )
 {
    GLubyte *dest = vb.ubytecolorptr;
    UNCLAMPED_FLOAT_TO_UBYTE( dest[0], r );
@@ -171,7 +171,7 @@ static void radeon_Color4f_ub( GLfloat r, GLfloat g, GLfloat b, GLfloat a )
    UNCLAMPED_FLOAT_TO_UBYTE( dest[3], a );
 }
 
-static void radeon_Color4fv_ub( const GLfloat *v )
+static void r200_Color4fv_ub( const GLfloat *v )
 {
    GLubyte *dest = vb.ubytecolorptr;
    UNCLAMPED_FLOAT_TO_UBYTE( dest[0], v[0] );
@@ -183,7 +183,7 @@ static void radeon_Color4fv_ub( const GLfloat *v )
 
 /* Color for float color+alpha formats:
  */
-static void radeon_Color3ub_4f( GLubyte r, GLubyte g, GLubyte b )
+static void r200_Color3ub_4f( GLubyte r, GLubyte g, GLubyte b )
 {
    GLfloat *dest = vb.floatcolorptr;
    dest[0] = UBYTE_TO_FLOAT(r);
@@ -192,7 +192,7 @@ static void radeon_Color3ub_4f( GLubyte r, GLubyte g, GLubyte b )
    dest[3] = 1.0;
 }
 
-static void radeon_Color3ubv_4f( const GLubyte *v )
+static void r200_Color3ubv_4f( const GLubyte *v )
 {
    GLfloat *dest = vb.floatcolorptr;
    dest[0] = UBYTE_TO_FLOAT(v[0]);
@@ -201,7 +201,7 @@ static void radeon_Color3ubv_4f( const GLubyte *v )
    dest[3] = 1.0;
 }
 
-static void radeon_Color4ub_4f( GLubyte r, GLubyte g, GLubyte b, GLubyte a )
+static void r200_Color4ub_4f( GLubyte r, GLubyte g, GLubyte b, GLubyte a )
 {
    GLfloat *dest = vb.floatcolorptr;
    dest[0] = UBYTE_TO_FLOAT(r);
@@ -210,7 +210,7 @@ static void radeon_Color4ub_4f( GLubyte r, GLubyte g, GLubyte b, GLubyte a )
    dest[3] = UBYTE_TO_FLOAT(a);
 }
 
-static void radeon_Color4ubv_4f( const GLubyte *v )
+static void r200_Color4ubv_4f( const GLubyte *v )
 {
    GLfloat *dest = vb.floatcolorptr;
    dest[0] = UBYTE_TO_FLOAT(v[0]);
@@ -220,7 +220,7 @@ static void radeon_Color4ubv_4f( const GLubyte *v )
 }
 
 
-static void radeon_Color3f_4f( GLfloat r, GLfloat g, GLfloat b )
+static void r200_Color3f_4f( GLfloat r, GLfloat g, GLfloat b )
 {
    GLfloat *dest = vb.floatcolorptr;
    dest[0] = r;
@@ -229,7 +229,7 @@ static void radeon_Color3f_4f( GLfloat r, GLfloat g, GLfloat b )
    dest[3] = 1.0;		
 }
 
-static void radeon_Color3fv_4f( const GLfloat *v )
+static void r200_Color3fv_4f( const GLfloat *v )
 {
    GLfloat *dest = vb.floatcolorptr;
    dest[0] = v[0];
@@ -238,7 +238,7 @@ static void radeon_Color3fv_4f( const GLfloat *v )
    dest[3] = 1.0;
 }
 
-static void radeon_Color4f_4f( GLfloat r, GLfloat g, GLfloat b, GLfloat a )
+static void r200_Color4f_4f( GLfloat r, GLfloat g, GLfloat b, GLfloat a )
 {
    GLfloat *dest = vb.floatcolorptr;
    dest[0] = r;
@@ -247,7 +247,7 @@ static void radeon_Color4f_4f( GLfloat r, GLfloat g, GLfloat b, GLfloat a )
    dest[3] = a;
 }
 
-static void radeon_Color4fv_4f( const GLfloat *v )
+static void r200_Color4fv_4f( const GLfloat *v )
 {
    GLfloat *dest = vb.floatcolorptr;
    dest[0] = v[0];
@@ -259,7 +259,7 @@ static void radeon_Color4fv_4f( const GLfloat *v )
 
 /* Color for float color formats:
  */
-static void radeon_Color3ub_3f( GLubyte r, GLubyte g, GLubyte b )
+static void r200_Color3ub_3f( GLubyte r, GLubyte g, GLubyte b )
 {
    GLfloat *dest = vb.floatcolorptr;
    dest[0] = UBYTE_TO_FLOAT(r);
@@ -267,7 +267,7 @@ static void radeon_Color3ub_3f( GLubyte r, GLubyte g, GLubyte b )
    dest[2] = UBYTE_TO_FLOAT(b);
 }
 
-static void radeon_Color3ubv_3f( const GLubyte *v )
+static void r200_Color3ubv_3f( const GLubyte *v )
 {
    GLfloat *dest = vb.floatcolorptr;
    dest[0] = UBYTE_TO_FLOAT(v[0]);
@@ -275,7 +275,7 @@ static void radeon_Color3ubv_3f( const GLubyte *v )
    dest[2] = UBYTE_TO_FLOAT(v[2]);
 }
 
-static void radeon_Color4ub_3f( GLubyte r, GLubyte g, GLubyte b, GLubyte a )
+static void r200_Color4ub_3f( GLubyte r, GLubyte g, GLubyte b, GLubyte a )
 {
    GLfloat *dest = vb.floatcolorptr;
    dest[0] = UBYTE_TO_FLOAT(r);
@@ -284,7 +284,7 @@ static void radeon_Color4ub_3f( GLubyte r, GLubyte g, GLubyte b, GLubyte a )
    vb.context->Current.Color[3] = UBYTE_TO_FLOAT(a);
 }
 
-static void radeon_Color4ubv_3f( const GLubyte *v )
+static void r200_Color4ubv_3f( const GLubyte *v )
 {
    GLfloat *dest = vb.floatcolorptr;
    dest[0] = UBYTE_TO_FLOAT(v[0]);
@@ -294,7 +294,7 @@ static void radeon_Color4ubv_3f( const GLubyte *v )
 }
 
 
-static void radeon_Color3f_3f( GLfloat r, GLfloat g, GLfloat b )
+static void r200_Color3f_3f( GLfloat r, GLfloat g, GLfloat b )
 {
    GLfloat *dest = vb.floatcolorptr;
    dest[0] = r;
@@ -302,7 +302,7 @@ static void radeon_Color3f_3f( GLfloat r, GLfloat g, GLfloat b )
    dest[2] = b;
 }
 
-static void radeon_Color3fv_3f( const GLfloat *v )
+static void r200_Color3fv_3f( const GLfloat *v )
 {
    GLfloat *dest = vb.floatcolorptr;
    dest[0] = v[0];
@@ -310,7 +310,7 @@ static void radeon_Color3fv_3f( const GLfloat *v )
    dest[2] = v[2];
 }
 
-static void radeon_Color4f_3f( GLfloat r, GLfloat g, GLfloat b, GLfloat a )
+static void r200_Color4f_3f( GLfloat r, GLfloat g, GLfloat b, GLfloat a )
 {
    GLfloat *dest = vb.floatcolorptr;
    dest[0] = r;
@@ -319,7 +319,7 @@ static void radeon_Color4f_3f( GLfloat r, GLfloat g, GLfloat b, GLfloat a )
    vb.context->Current.Color[3] = a;
 }
 
-static void radeon_Color4fv_3f( const GLfloat *v )
+static void r200_Color4fv_3f( const GLfloat *v )
 {
    GLfloat *dest = vb.floatcolorptr;
    dest[0] = v[0];
@@ -331,7 +331,7 @@ static void radeon_Color4fv_3f( const GLfloat *v )
 
 /* Secondary Color:
  */
-static void radeon_SecondaryColor3ubEXT( GLubyte r, GLubyte g, GLubyte b )
+static void r200_SecondaryColor3ubEXT( GLubyte r, GLubyte g, GLubyte b )
 {
    GLubyte *dest = vb.ubytespecptr;
    dest[0] = r;
@@ -340,7 +340,7 @@ static void radeon_SecondaryColor3ubEXT( GLubyte r, GLubyte g, GLubyte b )
    dest[3] = 0xff;
 }
 
-static void radeon_SecondaryColor3ubvEXT( const GLubyte *v )
+static void r200_SecondaryColor3ubvEXT( const GLubyte *v )
 {
    GLubyte *dest = vb.ubytespecptr;
    dest[0] = v[0];
@@ -349,7 +349,7 @@ static void radeon_SecondaryColor3ubvEXT( const GLubyte *v )
    dest[3] = 0xff;
 }
 
-static void radeon_SecondaryColor3fEXT( GLfloat r, GLfloat g, GLfloat b )
+static void r200_SecondaryColor3fEXT( GLfloat r, GLfloat g, GLfloat b )
 {
    GLubyte *dest = vb.ubytespecptr;
    UNCLAMPED_FLOAT_TO_UBYTE( dest[0], r );
@@ -358,7 +358,7 @@ static void radeon_SecondaryColor3fEXT( GLfloat r, GLfloat g, GLfloat b )
    dest[3] = 255;
 }
 
-static void radeon_SecondaryColor3fvEXT( const GLfloat *v )
+static void r200_SecondaryColor3fvEXT( const GLfloat *v )
 {
    GLubyte *dest = vb.ubytespecptr;
    UNCLAMPED_FLOAT_TO_UBYTE( dest[0], v[0] );
@@ -371,7 +371,7 @@ static void radeon_SecondaryColor3fvEXT( const GLfloat *v )
 
 /* Normal
  */
-static void radeon_Normal3f( GLfloat n0, GLfloat n1, GLfloat n2 )
+static void r200_Normal3f( GLfloat n0, GLfloat n1, GLfloat n2 )
 {
    GLfloat *dest = vb.normalptr;
    dest[0] = n0;
@@ -379,7 +379,7 @@ static void radeon_Normal3f( GLfloat n0, GLfloat n1, GLfloat n2 )
    dest[2] = n2;
 }
 
-static void radeon_Normal3fv( const GLfloat *v )
+static void r200_Normal3fv( const GLfloat *v )
 {
    GLfloat *dest = vb.normalptr;
    dest[0] = v[0];
@@ -390,28 +390,28 @@ static void radeon_Normal3fv( const GLfloat *v )
 
 /* TexCoord
  */
-static void radeon_TexCoord1f( GLfloat s )
+static void r200_TexCoord1f( GLfloat s )
 {
    GLfloat *dest = vb.texcoordptr[0];
    dest[0] = s;
    dest[1] = 0;
 }
 
-static void radeon_TexCoord1fv( const GLfloat *v )
+static void r200_TexCoord1fv( const GLfloat *v )
 {
    GLfloat *dest = vb.texcoordptr[0];
    dest[0] = v[0];
    dest[1] = 0;
 }
 
-static void radeon_TexCoord2f( GLfloat s, GLfloat t )
+static void r200_TexCoord2f( GLfloat s, GLfloat t )
 {
    GLfloat *dest = vb.texcoordptr[0];
    dest[0] = s;
    dest[1] = t;
 }
 
-static void radeon_TexCoord2fv( const GLfloat *v )
+static void r200_TexCoord2fv( const GLfloat *v )
 {
    GLfloat *dest = vb.texcoordptr[0];
    dest[0] = v[0];
@@ -421,28 +421,28 @@ static void radeon_TexCoord2fv( const GLfloat *v )
 
 /* MultiTexcoord
  */
-static void radeon_MultiTexCoord1fARB( GLenum target, GLfloat s  )
+static void r200_MultiTexCoord1fARB( GLenum target, GLfloat s  )
 {
    GLfloat *dest = vb.texcoordptr[(target - GL_TEXTURE0_ARB)&1];
    dest[0] = s;
    dest[1] = 0;
 }
 
-static void radeon_MultiTexCoord1fvARB( GLenum target, const GLfloat *v )
+static void r200_MultiTexCoord1fvARB( GLenum target, const GLfloat *v )
 {
    GLfloat *dest = vb.texcoordptr[(target - GL_TEXTURE0_ARB)&1];
    dest[0] = v[0];
    dest[1] = 0;
 }
 
-static void radeon_MultiTexCoord2fARB( GLenum target, GLfloat s, GLfloat t )
+static void r200_MultiTexCoord2fARB( GLenum target, GLfloat s, GLfloat t )
 {
    GLfloat *dest = vb.texcoordptr[(target - GL_TEXTURE0_ARB)&1];
    dest[0] = s;
    dest[1] = t;
 }
 
-static void radeon_MultiTexCoord2fvARB( GLenum target, const GLfloat *v )
+static void r200_MultiTexCoord2fvARB( GLenum target, const GLfloat *v )
 {
    GLfloat *dest = vb.texcoordptr[(target - GL_TEXTURE0_ARB)&1];
    dest[0] = v[0];
@@ -467,21 +467,21 @@ static struct dynfn *lookup( struct dynfn *l, int key )
 #define CHOOSE(FN, FNTYPE, MASK, ACTIVE, ARGS1, ARGS2 )			\
 static void choose_##FN ARGS1						\
 {									\
-   radeonContextPtr rmesa = RADEON_CONTEXT(vb.context);			\
+   r200ContextPtr rmesa = R200_CONTEXT(vb.context);			\
    int key = rmesa->vb.vertex_format & (MASK|ACTIVE);			\
    struct dynfn *dfn = lookup( &rmesa->vb.dfn_cache.FN, key );		\
 									\
    if (dfn == 0)							\
       dfn = rmesa->vb.codegen.FN( vb.context, key );			\
-   else if (RADEON_DEBUG & DEBUG_CODEGEN)				\
+   else if (R200_DEBUG & DEBUG_CODEGEN)				\
       fprintf(stderr, "%s -- cached codegen\n", __FUNCTION__ );		\
 									\
    if (dfn)								\
       vb.context->Exec->FN = (FNTYPE)(dfn->code);			\
    else {								\
-      if (RADEON_DEBUG & DEBUG_CODEGEN)					\
+      if (R200_DEBUG & DEBUG_CODEGEN)					\
 	 fprintf(stderr, "%s -- generic version\n", __FUNCTION__ );	\
-      vb.context->Exec->FN = radeon_##FN;				\
+      vb.context->Exec->FN = r200_##FN;				\
    }									\
 									\
    vb.context->Driver.NeedFlush |= FLUSH_UPDATE_CURRENT;		\
@@ -501,12 +501,12 @@ static void choose_##FN ARGS1						\
 static void choose_##FN ARGS1						\
 {									\
    GLcontext *ctx = vb.context;						\
-   radeonContextPtr rmesa = RADEON_CONTEXT(vb.context);			\
+   r200ContextPtr rmesa = R200_CONTEXT(vb.context);			\
    int key = rmesa->vb.vertex_format & (MASK|ACTIVE);			\
    struct dynfn *dfn;							\
 									\
    if (rmesa->vb.vertex_format & ACTIVE_PKCOLOR) {			\
-      ctx->Exec->FN = radeon_##FN##_ub;					\
+      ctx->Exec->FN = r200_##FN##_ub;					\
    }									\
    else if ((rmesa->vb.vertex_format &					\
             (ACTIVE_FPCOLOR|ACTIVE_FPALPHA)) == ACTIVE_FPCOLOR) {	\
@@ -515,17 +515,17 @@ static void choose_##FN ARGS1						\
          rmesa->vb.installed_color_3f_sz = NR;				\
          if (NR == 3) ctx->Current.Color[3] = 1.0;			\
          if (ctx->Driver.NeedFlush & FLUSH_UPDATE_CURRENT) {		\
-            radeon_copy_to_current( ctx );				\
+            r200_copy_to_current( ctx );				\
             _mesa_install_exec_vtxfmt( ctx, &rmesa->vb.vtxfmt );	\
             ctx->Exec->FN ARGS2;					\
             return;							\
          }								\
       }									\
 									\
-      ctx->Exec->FN = radeon_##FN##_3f;					\
+      ctx->Exec->FN = r200_##FN##_3f;					\
    }									\
    else {								\
-      ctx->Exec->FN = radeon_##FN##_4f;					\
+      ctx->Exec->FN = r200_##FN##_4f;					\
    }									\
 									\
 									\
@@ -533,11 +533,11 @@ static void choose_##FN ARGS1						\
    if (!dfn) dfn = rmesa->vb.codegen.FN( ctx, key );			\
 									\
    if (dfn) {								\
-      if (RADEON_DEBUG & DEBUG_CODEGEN)					\
+      if (R200_DEBUG & DEBUG_CODEGEN)					\
          fprintf(stderr, "%s -- codegen version\n", __FUNCTION__ );	\
       ctx->Exec->FN = (FNTYPE)dfn->code;				\
    }									\
-   else if (RADEON_DEBUG & DEBUG_CODEGEN)				\
+   else if (R200_DEBUG & DEBUG_CODEGEN)				\
          fprintf(stderr, "%s -- 'c' version\n", __FUNCTION__ );		\
 									\
    ctx->Driver.NeedFlush |= FLUSH_UPDATE_CURRENT;			\
@@ -550,16 +550,16 @@ static void choose_##FN ARGS1						\
 
 /* Shorthands
  */
-#define ACTIVE_XYZW (RADEON_CP_VC_FRMT_W0|RADEON_CP_VC_FRMT_Z)
-#define ACTIVE_NORM RADEON_CP_VC_FRMT_N0
-#define ACTIVE_PKCOLOR RADEON_CP_VC_FRMT_PKCOLOR
-#define ACTIVE_FPCOLOR RADEON_CP_VC_FRMT_FPCOLOR
-#define ACTIVE_FPALPHA RADEON_CP_VC_FRMT_FPALPHA
+#define ACTIVE_XYZW (R200_CP_VC_FRMT_W0|R200_CP_VC_FRMT_Z)
+#define ACTIVE_NORM R200_CP_VC_FRMT_N0
+#define ACTIVE_PKCOLOR R200_CP_VC_FRMT_PKCOLOR
+#define ACTIVE_FPCOLOR R200_CP_VC_FRMT_FPCOLOR
+#define ACTIVE_FPALPHA R200_CP_VC_FRMT_FPALPHA
 #define ACTIVE_COLOR (ACTIVE_FPCOLOR|ACTIVE_PKCOLOR)
-#define ACTIVE_SPEC RADEON_CP_VC_FRMT_PKSPEC
-#define ACTIVE_ST0 RADEON_CP_VC_FRMT_ST0
-#define ACTIVE_ST1 RADEON_CP_VC_FRMT_ST1
-#define ACTIVE_ST_ALL (RADEON_CP_VC_FRMT_ST1|RADEON_CP_VC_FRMT_ST0)
+#define ACTIVE_SPEC R200_CP_VC_FRMT_PKSPEC
+#define ACTIVE_ST0 R200_CP_VC_FRMT_ST0
+#define ACTIVE_ST1 R200_CP_VC_FRMT_ST1
+#define ACTIVE_ST_ALL (R200_CP_VC_FRMT_ST1|R200_CP_VC_FRMT_ST0)
 
 /* Each codegen function should be able to be fully specified by a
  * subsetted version of rmesa->vb.vertex_format.
@@ -650,7 +650,7 @@ CHOOSE(Vertex2fv, pfv, MASK_VERTEX, MASK_VERTEX,
 
 
 
-void radeonVtxfmtInitChoosers( GLvertexformat *vfmt )
+void r200VtxfmtInitChoosers( GLvertexformat *vfmt )
 {
    vfmt->Color3f = choose_Color3f;
    vfmt->Color3fv = choose_Color3fv;
@@ -687,7 +687,7 @@ static struct dynfn *codegen_noop( GLcontext *ctx, int key )
    return 0;
 }
 
-void radeonInitCodegen( struct dfn_generators *gen )
+void r200InitCodegen( struct dfn_generators *gen )
 {
    gen->Vertex3f = codegen_noop;
    gen->Vertex3fv = codegen_noop;
@@ -716,13 +716,13 @@ void radeonInitCodegen( struct dfn_generators *gen )
    gen->MultiTexCoord1fARB = codegen_noop;
    gen->MultiTexCoord1fvARB = codegen_noop;
 
-   if (!getenv("RADEON_NO_CODEGEN")) {
+   if (!getenv("R200_NO_CODEGEN")) {
 #if defined(USE_X86_ASM)
-      radeonInitX86Codegen( gen );
+      r200InitX86Codegen( gen );
 #endif
 
 #if defined(USE_SSE_ASM)
-      radeonInitSSECodegen( gen );
+      r200InitSSECodegen( gen );
 #endif
    }
 }

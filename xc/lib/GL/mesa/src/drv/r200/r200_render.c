@@ -1,8 +1,7 @@
 /* $XFree86$ */
 /**************************************************************************
 
-Copyright 2000, 2001 ATI Technologies Inc., Ontario, Canada, and
-                     VA Linux Systems Inc., Fremont, California.
+Copyright 2002 Tungsten Graphics Inc, Cedar Park, TX.
 
 All Rights Reserved.
 
@@ -20,7 +19,7 @@ Software.
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
-ATI, VA LINUX SYSTEMS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
+TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
@@ -29,10 +28,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * Authors:
- *   Keith Whitwell <keithw@valinux.com>
- *
+ *   Keith Whitwell <keith@tungstengraphics.com>
  */
-
 
 #include "glheader.h"
 #include "context.h"
@@ -43,11 +40,11 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "tnl/t_context.h"
 
-#include "radeon_context.h"
-#include "radeon_tris.h"
-#include "radeon_state.h"
-#include "radeon_ioctl.h"
-#include "radeon_vb.h"
+#include "r200_context.h"
+#include "r200_tris.h"
+#include "r200_state.h"
+#include "r200_ioctl.h"
+#include "r200_vb.h"
 
 /*
  * Render unclipped vertex buffers by emitting vertices directly to
@@ -68,28 +65,28 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define HAVE_ELTS        1
 
 static const GLuint hw_prim[GL_POLYGON+1] = {
-   RADEON_CP_VC_CNTL_PRIM_TYPE_POINT,
-   RADEON_CP_VC_CNTL_PRIM_TYPE_LINE,
+   R200_CP_VC_CNTL_PRIM_TYPE_POINT,
+   R200_CP_VC_CNTL_PRIM_TYPE_LINE,
    0,
-   RADEON_CP_VC_CNTL_PRIM_TYPE_LINE_STRIP,
-   RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_LIST,
-   RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_STRIP,
-   RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_FAN,
+   R200_CP_VC_CNTL_PRIM_TYPE_LINE_STRIP,
+   R200_CP_VC_CNTL_PRIM_TYPE_TRI_LIST,
+   R200_CP_VC_CNTL_PRIM_TYPE_TRI_STRIP,
+   R200_CP_VC_CNTL_PRIM_TYPE_TRI_FAN,
    0,
    0,
    0
 };
 
-static __inline void radeonDmaPrimitive( radeonContextPtr rmesa, GLenum prim )
+static __inline void r200DmaPrimitive( r200ContextPtr rmesa, GLenum prim )
 {
-   RADEON_STATECHANGE( rmesa, 0 );
+   R200_STATECHANGE( rmesa, 0 );
    rmesa->hw_primitive = hw_prim[prim];
 }
 
-static __inline void radeonEltPrimitive( radeonContextPtr rmesa, GLenum prim )
+static __inline void r200EltPrimitive( r200ContextPtr rmesa, GLenum prim )
 {
-   RADEON_STATECHANGE( rmesa, 0 );
-   rmesa->hw_primitive = hw_prim[prim] | RADEON_CP_VC_CNTL_PRIM_WALK_IND;
+   R200_STATECHANGE( rmesa, 0 );
+   rmesa->hw_primitive = hw_prim[prim] | R200_CP_VC_CNTL_PRIM_WALK_IND;
 }
 
 
@@ -102,7 +99,7 @@ static void VERT_FALLBACK( GLcontext *ctx,
    tnl->Driver.Render.PrimitiveNotify( ctx, flags & PRIM_MODE_MASK );
    tnl->Driver.Render.BuildVertices( ctx, start, count, ~0 );
    tnl->Driver.Render.PrimTabVerts[flags&PRIM_MODE_MASK]( ctx, start, count, flags );
-   RADEON_CONTEXT(ctx)->SetupNewInputs = VERT_CLIP;
+   R200_CONTEXT(ctx)->SetupNewInputs = VERT_CLIP;
 }
 
 static void ELT_FALLBACK( GLcontext *ctx,
@@ -114,36 +111,36 @@ static void ELT_FALLBACK( GLcontext *ctx,
    tnl->Driver.Render.PrimitiveNotify( ctx, flags & PRIM_MODE_MASK );
    tnl->Driver.Render.BuildVertices( ctx, 0, tnl->vb.Count, ~0 ); /* argh! */
    tnl->Driver.Render.PrimTabElts[flags&PRIM_MODE_MASK]( ctx, start, count, flags );
-   RADEON_CONTEXT(ctx)->SetupNewInputs = VERT_CLIP;
+   R200_CONTEXT(ctx)->SetupNewInputs = VERT_CLIP;
 }
 
 
-#define LOCAL_VARS radeonContextPtr rmesa = RADEON_CONTEXT(ctx)
+#define LOCAL_VARS r200ContextPtr rmesa = R200_CONTEXT(ctx)
 #define ELTS_VARS  GLushort *dest
-#define INIT( prim ) radeonDmaPrimitive( rmesa, prim )
-#define ELT_INIT(prim) radeonEltPrimitive( rmesa, prim )
-#define NEW_PRIMITIVE()  RADEON_STATECHANGE( rmesa, 0 )
-#define NEW_BUFFER()  RADEON_FIREVERTICES( rmesa )
+#define INIT( prim ) r200DmaPrimitive( rmesa, prim )
+#define ELT_INIT(prim) r200EltPrimitive( rmesa, prim )
+#define NEW_PRIMITIVE()  R200_STATECHANGE( rmesa, 0 )
+#define NEW_BUFFER()  R200_FIREVERTICES( rmesa )
 #define GET_CURRENT_VB_MAX_ELTS() \
   (((int)rmesa->dma.high - (int)rmesa->dma.low - 20) / 2)
 #define GET_CURRENT_VB_MAX_VERTS() \
   (((int)rmesa->dma.high - (int)rmesa->dma.low) / (rmesa->vertex_size*4))
 #define GET_SUBSEQUENT_VB_MAX_ELTS() \
-  ((RADEON_BUFFER_SIZE - 20) / 2)
+  ((R200_BUFFER_SIZE - 20) / 2)
 #define GET_SUBSEQUENT_VB_MAX_VERTS() \
-  RADEON_BUFFER_SIZE / (rmesa->vertex_size * 4)
+  R200_BUFFER_SIZE / (rmesa->vertex_size * 4)
 
 #define ALLOC_ELTS_NEW_PRIMITIVE(nr) do {			\
-   dest = (GLushort *)radeonAllocDmaLow( rmesa, 20 + nr * 2,	\
+   dest = (GLushort *)r200AllocDmaLow( rmesa, 20 + nr * 2,	\
 					 __FUNCTION__);		\
-   dest += RADEON_INDEX_PRIM_OFFSET / sizeof(*dest);		\
+   dest += R200_INDEX_PRIM_OFFSET / sizeof(*dest);		\
 } while (0)
 
 #define ALLOC_ELTS(nr) do {					\
    if (rmesa->dma.low == rmesa->dma.last) {		\
       ALLOC_ELTS_NEW_PRIMITIVE( nr );				\
    } else {							\
-      dest = (GLushort *)radeonAllocDmaLow( rmesa, nr * 2,	\
+      dest = (GLushort *)r200AllocDmaLow( rmesa, nr * 2,	\
 					    __FUNCTION__);	\
    }								\
 } while (0)
@@ -151,14 +148,14 @@ static void ELT_FALLBACK( GLcontext *ctx,
 #define EMIT_ELT(offset, x) (dest)[offset] = (GLushort) (x)
 #define EMIT_TWO_ELTS(offset, x, y)  *(GLuint *)(dest+offset) = ((y)<<16)|(x);
 #define INCR_ELTS( nr ) dest += nr
-#define RELEASE_ELT_VERTS() radeonReleaseRetainedBuffer( rmesa )
+#define RELEASE_ELT_VERTS() r200ReleaseRetainedBuffer( rmesa )
 #define EMIT_VERTS( ctx, j, nr ) \
-  radeon_emit_contiguous_verts(ctx, j, (j)+(nr))
+  r200_emit_contiguous_verts(ctx, j, (j)+(nr))
 #define EMIT_INDEXED_VERTS( ctx, start, count ) \
-  radeon_emit_indexed_verts( ctx, start, count )
+  r200_emit_indexed_verts( ctx, start, count )
 
 
-#define TAG(x) radeon_##x
+#define TAG(x) r200_##x
 #include "tnl_dd/t_dd_dmatmp.h"
 
 
@@ -167,17 +164,17 @@ static void ELT_FALLBACK( GLcontext *ctx,
 /**********************************************************************/
 
 
-static GLboolean radeon_run_render( GLcontext *ctx,
+static GLboolean r200_run_render( GLcontext *ctx,
 				  struct gl_pipeline_stage *stage )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    TNLcontext *tnl = TNL_CONTEXT(ctx);
    struct vertex_buffer *VB = &tnl->vb;
    GLuint i, length, flags = 0;
    render_func *tab;
 
    if (rmesa->dma.retained && (!VB->Elts || stage->changed_inputs)) 
-      radeonReleaseRetainedBuffer( rmesa );
+      r200ReleaseRetainedBuffer( rmesa );
 
    if (VB->ClipOrMask ||	     /* No clipping */
        rmesa->RenderIndex != 0 ||    /* No per-vertex manipulations */
@@ -210,7 +207,7 @@ static GLboolean radeon_run_render( GLcontext *ctx,
 }
 
 
-static void radeon_check_render( GLcontext *ctx,
+static void r200_check_render( GLcontext *ctx,
 				 struct gl_pipeline_stage *stage )
 {
    GLuint inputs = VERT_CLIP|VERT_RGBA;
@@ -239,9 +236,9 @@ static void dtr( struct gl_pipeline_stage *stage )
 }
 
 
-const struct gl_pipeline_stage _radeon_render_stage =
+const struct gl_pipeline_stage _r200_render_stage =
 {
-   "radeon render",
+   "r200 render",
    (_DD_NEW_SEPARATE_SPECULAR |
     _NEW_TEXTURE|
     _NEW_FOG|
@@ -251,6 +248,6 @@ const struct gl_pipeline_stage _radeon_render_stage =
    0, 0,			/* inputs (set in check_render), outputs */
    0, 0,			/* changed_inputs, private */
    dtr,				/* destructor */
-   radeon_check_render,		/* check - initially set to alloc data */
-   radeon_run_render		/* run */
+   r200_check_render,		/* check - initially set to alloc data */
+   r200_run_render		/* run */
 };

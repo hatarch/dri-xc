@@ -1,8 +1,7 @@
 /* $XFree86$ */
 /**************************************************************************
 
-Copyright 2000, 2001 ATI Technologies Inc., Ontario, Canada, and
-                     VA Linux Systems Inc., Fremont, California.
+Copyright 2002 Tungsten Graphics Inc, Cedar Park, TX.
 
 All Rights Reserved.
 
@@ -20,7 +19,7 @@ Software.
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
-ATI, VA LINUX SYSTEMS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
+TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
@@ -29,76 +28,74 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * Authors:
- *   Kevin E. Martin <martin@valinux.com>
- *   Gareth Hughes <gareth@valinux.com>
- *
+ *   Keith Whitwell <keith@tungstengraphics.com>
  */
 
-#ifndef __RADEON_IOCTL_H__
-#define __RADEON_IOCTL_H__
+#ifndef __R200_IOCTL_H__
+#define __R200_IOCTL_H__
 
 #ifdef GLX_DIRECT_RENDERING
 
 #include "simple_list.h"
-#include "radeon_dri.h"
-#include "radeon_lock.h"
+#include "r200_dri.h"
+#include "r200_lock.h"
 
 #include "xf86drm.h"
-#include "radeon_common.h"
+#include "r200_common.h"
 
-extern void radeonEmitState( radeonContextPtr rmesa );
-extern void radeonEmitVertexAOS( radeonContextPtr rmesa,
+extern void r200EmitState( r200ContextPtr rmesa );
+extern void r200EmitVertexAOS( r200ContextPtr rmesa,
 				 GLuint vertex_size,
 				 GLuint offset );
 
-extern void radeonEmitVbufPrim( radeonContextPtr rmesa,
+extern void r200EmitVbufPrim( r200ContextPtr rmesa,
 				GLuint vertex_format,
 				GLuint primitive,
 				GLuint vertex_nr );
 
-extern void radeonFlushElts( radeonContextPtr rmesa );
+extern void r200FlushElts( r200ContextPtr rmesa );
 
-extern GLushort *radeonAllocEltsOpenEnded( radeonContextPtr rmesa,
+extern GLushort *r200AllocEltsOpenEnded( r200ContextPtr rmesa,
 					   GLuint vertex_format,
 					   GLuint primitive,
 					   GLuint min_nr );
 
-extern void radeonEmitAOS( radeonContextPtr rmesa,
-			   struct radeon_dma_region **regions,
+extern void r200EmitAOS( r200ContextPtr rmesa,
+			   struct r200_dma_region **regions,
 			   GLuint n,
 			   GLuint offset );
 
 
 
-extern void radeonFlushCmdBuf( radeonContextPtr rmesa, const char * );
-extern void radeonRefillCurrentDmaRegion( radeonContextPtr rmesa );
+extern void r200FlushCmdBuf( r200ContextPtr rmesa, const char * );
+extern void r200RefillCurrentDmaRegion( r200ContextPtr rmesa );
 
-extern void radeonAllocDmaRegion( radeonContextPtr rmesa,
-				  struct radeon_dma_region *region,
+extern void r200AllocDmaRegion( r200ContextPtr rmesa,
+				  struct r200_dma_region *region,
 				  int bytes, 
 				  int alignment );
 
-extern void radeonAllocDmaRegionVerts( radeonContextPtr rmesa,
-				       struct radeon_dma_region *region,
+extern void r200AllocDmaRegionVerts( r200ContextPtr rmesa,
+				       struct r200_dma_region *region,
 				       int numverts,
 				       int vertsize, 
 				       int alignment );
 
-extern void radeonReleaseDmaRegion( radeonContextPtr rmesa,
-				    struct radeon_dma_region *region,
+extern void r200ReleaseDmaRegion( r200ContextPtr rmesa,
+				    struct r200_dma_region *region,
 				    const char *caller );
 
-extern void radeonCopyBuffer( const __DRIdrawablePrivate *drawable );
-extern void radeonPageFlip( const __DRIdrawablePrivate *drawable );
-extern void radeonFlush( GLcontext *ctx );
-extern void radeonFinish( GLcontext *ctx );
-extern void radeonWaitForIdleLocked( radeonContextPtr rmesa );
-extern void radeonInitIoctlFuncs( GLcontext *ctx );
-extern void radeonGetAllParams( radeonContextPtr rmesa );
+extern void r200CopyBuffer( const __DRIdrawablePrivate *drawable );
+extern void r200PageFlip( const __DRIdrawablePrivate *drawable );
+extern void r200Flush( GLcontext *ctx );
+extern void r200Finish( GLcontext *ctx );
+extern void r200WaitForIdleLocked( r200ContextPtr rmesa );
+extern void r200InitIoctlFuncs( GLcontext *ctx );
+extern void r200GetAllParams( r200ContextPtr rmesa );
 
-/* radeon_compat.c:
+/* r200_compat.c:
  */
-extern void radeonCompatEmitPrimitive( radeonContextPtr rmesa,
+extern void r200CompatEmitPrimitive( r200ContextPtr rmesa,
 				       GLuint vertex_format,
 				       GLuint hw_primitive,
 				       GLuint nrverts );
@@ -110,7 +107,7 @@ extern void radeonCompatEmitPrimitive( radeonContextPtr rmesa,
 
 /* Close off the last primitive, if it exists.
  */
-#define RADEON_NEWPRIM( rmesa )			\
+#define R200_NEWPRIM( rmesa )			\
 do {						\
    if ( rmesa->dma.flush )			\
       rmesa->dma.flush( rmesa );	\
@@ -119,23 +116,23 @@ do {						\
 /* Can accomodate several state changes and primitive changes without
  * actually firing the buffer.
  */
-#define RADEON_STATECHANGE( rmesa, ATOM )			\
+#define R200_STATECHANGE( rmesa, ATOM )			\
 do {								\
-   RADEON_NEWPRIM( rmesa );					\
+   R200_NEWPRIM( rmesa );					\
    move_to_head( &(rmesa->hw.dirty), &(rmesa->hw.ATOM));	\
 } while (0)
 
-#define RADEON_DB_STATE( ATOM )			        \
+#define R200_DB_STATE( ATOM )			        \
    memcpy( rmesa->hw.ATOM.lastcmd, rmesa->hw.ATOM.cmd,	\
 	   rmesa->hw.ATOM.cmd_size * 4)
 
-static __inline int RADEON_DB_STATECHANGE( 
-   radeonContextPtr rmesa,
-   struct radeon_state_atom *atom )
+static __inline int R200_DB_STATECHANGE( 
+   r200ContextPtr rmesa,
+   struct r200_state_atom *atom )
 {
    if (memcmp(atom->cmd, atom->lastcmd, atom->cmd_size*4)) {
       int *tmp;
-      RADEON_NEWPRIM( rmesa );
+      R200_NEWPRIM( rmesa );
       move_to_head( &(rmesa->hw.dirty), atom );
       tmp = atom->cmd; 
       atom->cmd = atom->lastcmd;
@@ -149,20 +146,20 @@ static __inline int RADEON_DB_STATECHANGE(
 
 /* Fire the buffered vertices no matter what.
  */
-#define RADEON_FIREVERTICES( rmesa )			\
+#define R200_FIREVERTICES( rmesa )			\
 do {							\
    if ( rmesa->store.cmd_used || rmesa->dma.flush ) {	\
-      radeonFlush( rmesa->glCtx );			\
+      r200Flush( rmesa->glCtx );			\
    }							\
 } while (0)
 
 /* Alloc space in the command buffer
  */
-static __inline char *radeonAllocCmdBuf( radeonContextPtr rmesa,
+static __inline char *r200AllocCmdBuf( r200ContextPtr rmesa,
 					 int bytes, const char *where )
 {
-   if (rmesa->store.cmd_used + bytes > RADEON_CMD_BUF_SZ)
-      radeonFlushCmdBuf( rmesa, __FUNCTION__ );
+   if (rmesa->store.cmd_used + bytes > R200_CMD_BUF_SZ)
+      r200FlushCmdBuf( rmesa, __FUNCTION__ );
    
    assert(rmesa->dri.drmMinor >= 3);
 
@@ -177,4 +174,4 @@ static __inline char *radeonAllocCmdBuf( radeonContextPtr rmesa,
 
 
 #endif
-#endif /* __RADEON_IOCTL_H__ */
+#endif /* __R200_IOCTL_H__ */

@@ -1,8 +1,7 @@
 /* $XFree86$ */
 /**************************************************************************
 
-Copyright 2000, 2001 ATI Technologies Inc., Ontario, Canada, and
-                     Tungsten Graphics Inc., Cedar Park, Texas.
+Copyright 2002 Tungsten Graphics Inc, Cedar Park, TX.
 
 All Rights Reserved.
 
@@ -20,7 +19,7 @@ Software.
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
-ATI, TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
+TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
@@ -30,7 +29,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 /*
  * Authors:
  *   Keith Whitwell <keith@tungstengraphics.com>
- *
  */
 
 #include "glheader.h"
@@ -46,22 +44,22 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "tnl/t_context.h"
 #include "tnl/t_imm_debug.h"
 
-#include "radeon_context.h"
-#include "radeon_ioctl.h"
-#include "radeon_state.h"
-#include "radeon_swtcl.h"
-#include "radeon_maos.h"
+#include "r200_context.h"
+#include "r200_ioctl.h"
+#include "r200_state.h"
+#include "r200_swtcl.h"
+#include "r200_maos.h"
 
 /* Usage:
- *   - from radeon_tcl_render
- *   - call radeonEmitArrays to ensure uptodate arrays in dma
+ *   - from r200_tcl_render
+ *   - call r200EmitArrays to ensure uptodate arrays in dma
  *   - emit primitives (new type?) which reference the data
  *       -- need to use elts for lineloop, quads, quadstrip/flat
  *       -- other primitives are all well-formed (need tristrip-1,fake-poly)
  *
  */
 static void emit_ubyte_rgba3( GLcontext *ctx,
-		       struct radeon_dma_region *rvb,
+		       struct r200_dma_region *rvb,
 		       char *data,
 		       int stride,
 		       int count )
@@ -69,7 +67,7 @@ static void emit_ubyte_rgba3( GLcontext *ctx,
    int i;
    char *out = (char *)(rvb->start + rvb->address);
 
-   if (RADEON_DEBUG & DEBUG_VERTS)
+   if (R200_DEBUG & DEBUG_VERTS)
       fprintf(stderr, "%s count %d stride %d out %p\n",
 	      __FUNCTION__, count, stride, out);
 
@@ -107,7 +105,7 @@ do {						\
 
 
 static void emit_ubyte_rgba4( GLcontext *ctx,
-			      struct radeon_dma_region *rvb,
+			      struct r200_dma_region *rvb,
 			      char *data,
 			      int stride,
 			      int count )
@@ -115,7 +113,7 @@ static void emit_ubyte_rgba4( GLcontext *ctx,
    int i;
    int *out = (int *)(rvb->address + rvb->start);
 
-   if (RADEON_DEBUG & DEBUG_VERTS)
+   if (R200_DEBUG & DEBUG_VERTS)
       fprintf(stderr, "%s count %d stride %d\n",
 	      __FUNCTION__, count, stride);
 
@@ -130,28 +128,28 @@ static void emit_ubyte_rgba4( GLcontext *ctx,
 
 
 static void emit_ubyte_rgba( GLcontext *ctx,
-			     struct radeon_dma_region *rvb,
+			     struct r200_dma_region *rvb,
 			     char *data,
 			     int size,
 			     int stride,
 			     int count )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
-   if (RADEON_DEBUG & DEBUG_VERTS)
+   if (R200_DEBUG & DEBUG_VERTS)
       fprintf(stderr, "%s %d/%d\n", __FUNCTION__, count, size);
 
    assert (!rvb->buf);
 
    if (stride == 0) {
-      radeonAllocDmaRegion( rmesa, rvb, 4, 4 );
+      r200AllocDmaRegion( rmesa, rvb, 4, 4 );
       count = 1;
       rvb->aos_start = GET_START(rvb);
       rvb->aos_stride = 0;
       rvb->aos_size = 1;
    }
    else {
-      radeonAllocDmaRegion( rmesa, rvb, 4 * count, 4 );	/* alignment? */
+      r200AllocDmaRegion( rmesa, rvb, 4 * count, 4 );	/* alignment? */
       rvb->aos_start = GET_START(rvb);
       rvb->aos_stride = 1;
       rvb->aos_size = 1;
@@ -177,7 +175,7 @@ static void emit_ubyte_rgba( GLcontext *ctx,
 
 
 static void emit_vec8( GLcontext *ctx,
-		       struct radeon_dma_region *rvb,
+		       struct r200_dma_region *rvb,
 		       char *data,
 		       int stride,
 		       int count )
@@ -185,7 +183,7 @@ static void emit_vec8( GLcontext *ctx,
    int i;
    int *out = (int *)(rvb->address + rvb->start);
 
-   if (RADEON_DEBUG & DEBUG_VERTS)
+   if (R200_DEBUG & DEBUG_VERTS)
       fprintf(stderr, "%s count %d stride %d\n",
 	      __FUNCTION__, count, stride);
 
@@ -201,7 +199,7 @@ static void emit_vec8( GLcontext *ctx,
 }
 
 static void emit_vec12( GLcontext *ctx,
-		       struct radeon_dma_region *rvb,
+		       struct r200_dma_region *rvb,
 		       char *data,
 		       int stride,
 		       int count )
@@ -209,7 +207,7 @@ static void emit_vec12( GLcontext *ctx,
    int i;
    int *out = (int *)(rvb->address + rvb->start);
 
-   if (RADEON_DEBUG & DEBUG_VERTS)
+   if (R200_DEBUG & DEBUG_VERTS)
       fprintf(stderr, "%s count %d stride %d out %x data %x\n",
 	      __FUNCTION__, count, stride, out, data);
 
@@ -226,7 +224,7 @@ static void emit_vec12( GLcontext *ctx,
 }
 
 static void emit_vec16( GLcontext *ctx,
-			struct radeon_dma_region *rvb,
+			struct r200_dma_region *rvb,
 			char *data,
 			int stride,
 			int count )
@@ -234,7 +232,7 @@ static void emit_vec16( GLcontext *ctx,
    int i;
    int *out = (int *)(rvb->address + rvb->start);
 
-   if (RADEON_DEBUG & DEBUG_VERTS)
+   if (R200_DEBUG & DEBUG_VERTS)
       fprintf(stderr, "%s count %d stride %d\n",
 	      __FUNCTION__, count, stride);
 
@@ -253,28 +251,28 @@ static void emit_vec16( GLcontext *ctx,
 
 
 static void emit_vector( GLcontext *ctx,
-			 struct radeon_dma_region *rvb,
+			 struct r200_dma_region *rvb,
 			 char *data,
 			 int size,
 			 int stride,
 			 int count )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
-   if (RADEON_DEBUG & DEBUG_VERTS)
+   if (R200_DEBUG & DEBUG_VERTS)
       fprintf(stderr, "%s %d/%d\n", __FUNCTION__, count, size);
 
    assert (!rvb->buf);
 
    if (stride == 0) {
-      radeonAllocDmaRegion( rmesa, rvb, size * 4, 4 );
+      r200AllocDmaRegion( rmesa, rvb, size * 4, 4 );
       count = 1;
       rvb->aos_start = GET_START(rvb);
       rvb->aos_stride = 0;
       rvb->aos_size = size;
    }
    else {
-      radeonAllocDmaRegion( rmesa, rvb, size * count * 4, 4 );	/* alignment? */
+      r200AllocDmaRegion( rmesa, rvb, size * count * 4, 4 );	/* alignment? */
       rvb->aos_start = GET_START(rvb);
       rvb->aos_stride = size;
       rvb->aos_size = size;
@@ -303,7 +301,7 @@ static void emit_vector( GLcontext *ctx,
 
 
 static void emit_s0_vec( GLcontext *ctx,
-			 struct radeon_dma_region *rvb,
+			 struct r200_dma_region *rvb,
 			 char *data,
 			 int stride,
 			 int count )
@@ -311,7 +309,7 @@ static void emit_s0_vec( GLcontext *ctx,
    int i;
    int *out = (int *)(rvb->address + rvb->start);
 
-   if (RADEON_DEBUG & DEBUG_VERTS)
+   if (R200_DEBUG & DEBUG_VERTS)
       fprintf(stderr, "%s count %d stride %d\n",
 	      __FUNCTION__, count, stride);
 
@@ -324,7 +322,7 @@ static void emit_s0_vec( GLcontext *ctx,
 }
 
 static void emit_stq_vec( GLcontext *ctx,
-			 struct radeon_dma_region *rvb,
+			 struct r200_dma_region *rvb,
 			 char *data,
 			 int stride,
 			 int count )
@@ -332,7 +330,7 @@ static void emit_stq_vec( GLcontext *ctx,
    int i;
    int *out = (int *)(rvb->address + rvb->start);
 
-   if (RADEON_DEBUG & DEBUG_VERTS)
+   if (R200_DEBUG & DEBUG_VERTS)
       fprintf(stderr, "%s count %d stride %d\n",
 	      __FUNCTION__, count, stride);
 
@@ -349,16 +347,16 @@ static void emit_stq_vec( GLcontext *ctx,
 
 
 static void emit_tex_vector( GLcontext *ctx,
-			     struct radeon_dma_region *rvb,
+			     struct r200_dma_region *rvb,
 			     char *data,
 			     int size,
 			     int stride,
 			     int count )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    int emitsize;
 
-   if (RADEON_DEBUG & DEBUG_VERTS)
+   if (R200_DEBUG & DEBUG_VERTS)
       fprintf(stderr, "%s %d/%d\n", __FUNCTION__, count, size);
 
    assert (!rvb->buf);
@@ -370,14 +368,14 @@ static void emit_tex_vector( GLcontext *ctx,
 
 
    if (stride == 0) {
-      radeonAllocDmaRegion( rmesa, rvb, 4 * emitsize, 4 );
+      r200AllocDmaRegion( rmesa, rvb, 4 * emitsize, 4 );
       count = 1;
       rvb->aos_start = GET_START(rvb);
       rvb->aos_stride = 0;
       rvb->aos_size = emitsize;
    }
    else {
-      radeonAllocDmaRegion( rmesa, rvb, 4 * emitsize * count, 4 );
+      r200AllocDmaRegion( rmesa, rvb, 4 * emitsize * count, 4 );
       rvb->aos_start = GET_START(rvb);
       rvb->aos_stride = emitsize;
       rvb->aos_size = emitsize;
@@ -412,17 +410,17 @@ static void emit_tex_vector( GLcontext *ctx,
 /* Emit any changed arrays to new agp memory, re-emit a packet to
  * update the arrays.  
  */
-void radeonEmitArrays( GLcontext *ctx, GLuint inputs )
+void r200EmitArrays( GLcontext *ctx, GLuint inputs )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
+   r200ContextPtr rmesa = R200_CONTEXT( ctx );
    struct vertex_buffer *VB = &TNL_CONTEXT( ctx )->vb;
-   struct radeon_dma_region **component = rmesa->tcl.aos_components;
+   struct r200_dma_region **component = rmesa->tcl.aos_components;
    GLuint nr = 0;
    GLuint vfmt = 0;
    GLuint count = VB->Count;
    GLuint vtx;
    
-   if (RADEON_DEBUG & DEBUG_VERTS) 
+   if (R200_DEBUG & DEBUG_VERTS) 
       _tnl_print_vert_flags( __FUNCTION__, inputs );
 
    if (1) {
@@ -435,9 +433,9 @@ void radeonEmitArrays( GLcontext *ctx, GLuint inputs )
 		      count);
 
       switch( VB->ObjPtr->size ) {
-      case 4: vfmt |= RADEON_CP_VC_FRMT_W0;
-      case 3: vfmt |= RADEON_CP_VC_FRMT_Z;
-      case 2: vfmt |= RADEON_CP_VC_FRMT_XY;
+      case 4: vfmt |= R200_CP_VC_FRMT_W0;
+      case 3: vfmt |= R200_CP_VC_FRMT_Z;
+      case 2: vfmt |= R200_CP_VC_FRMT_XY;
       default:
       }
       component[nr++] = &rmesa->tcl.obj;
@@ -453,7 +451,7 @@ void radeonEmitArrays( GLcontext *ctx, GLuint inputs )
 		      VB->NormalPtr->stride,
 		      count);
 
-      vfmt |= RADEON_CP_VC_FRMT_N0;
+      vfmt |= R200_CP_VC_FRMT_N0;
       component[nr++] = &rmesa->tcl.norm;
    }
 
@@ -467,7 +465,7 @@ void radeonEmitArrays( GLcontext *ctx, GLuint inputs )
 			     VB->ColorPtr[0]->StrideB,
 			     count);
 
-	 vfmt |= RADEON_CP_VC_FRMT_PKCOLOR; 
+	 vfmt |= R200_CP_VC_FRMT_PKCOLOR; 
       }
       else {
 	 int emitsize;
@@ -475,11 +473,11 @@ void radeonEmitArrays( GLcontext *ctx, GLuint inputs )
 	 if (VB->ColorPtr[0]->Size == 4 &&
 	     (VB->ColorPtr[0]->StrideB != 0 ||
 	      ((GLfloat *)VB->ColorPtr[0]->Ptr)[3] != 1.0)) { 
-	    vfmt |= RADEON_CP_VC_FRMT_FPCOLOR | RADEON_CP_VC_FRMT_FPALPHA;
+	    vfmt |= R200_CP_VC_FRMT_FPCOLOR | R200_CP_VC_FRMT_FPALPHA;
 	    emitsize = 4;
 	 }
 	 else { 
-	    vfmt |= RADEON_CP_VC_FRMT_FPCOLOR;
+	    vfmt |= R200_CP_VC_FRMT_FPCOLOR;
 	    emitsize = 3;
 	 }
 
@@ -500,7 +498,7 @@ void radeonEmitArrays( GLcontext *ctx, GLuint inputs )
    if (inputs & VERT_SPEC_RGB) {
       if (!rmesa->tcl.spec.buf) {
 	 if (VB->SecondaryColorPtr[0]->Type != GL_UNSIGNED_BYTE)
-	    radeon_import_float_spec_colors( ctx );
+	    r200_import_float_spec_colors( ctx );
 
 	 emit_ubyte_rgba( ctx, 
 			  &rmesa->tcl.spec, 
@@ -510,12 +508,12 @@ void radeonEmitArrays( GLcontext *ctx, GLuint inputs )
 			  count);
       }
 
-      vfmt |= RADEON_CP_VC_FRMT_PKSPEC; 
+      vfmt |= R200_CP_VC_FRMT_PKSPEC; 
       component[nr++] = &rmesa->tcl.spec;
    }
 
    vtx = (rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] &
-	  ~(RADEON_TCL_VTX_Q0|RADEON_TCL_VTX_Q1));
+	  ~(R200_TCL_VTX_Q0|R200_TCL_VTX_Q1));
       
    if (inputs & VERT_TEX0) {
       if (!rmesa->tcl.tex[0].buf)
@@ -528,10 +526,10 @@ void radeonEmitArrays( GLcontext *ctx, GLuint inputs )
 
       switch( VB->TexCoordPtr[0]->size ) {
       case 4:
-	 vtx |= RADEON_TCL_VTX_Q0; 
-	 vfmt |= RADEON_CP_VC_FRMT_Q0;
+	 vtx |= R200_TCL_VTX_Q0; 
+	 vfmt |= R200_CP_VC_FRMT_Q0;
       default: 
-	 vfmt |= RADEON_CP_VC_FRMT_ST0;
+	 vfmt |= R200_CP_VC_FRMT_ST0;
       }
       component[nr++] = &rmesa->tcl.tex[0];
    }
@@ -547,16 +545,16 @@ void radeonEmitArrays( GLcontext *ctx, GLuint inputs )
 	 
       switch( VB->TexCoordPtr[1]->size ) {
       case 4: 
-	 vtx |= RADEON_TCL_VTX_Q1;
-	 vfmt |= RADEON_CP_VC_FRMT_Q1;
+	 vtx |= R200_TCL_VTX_Q1;
+	 vfmt |= R200_CP_VC_FRMT_Q1;
       default: 
-	 vfmt |= RADEON_CP_VC_FRMT_ST1;
+	 vfmt |= R200_CP_VC_FRMT_ST1;
       }
       component[nr++] = &rmesa->tcl.tex[1];
    }
 
    if (vtx != rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT]) {
-      RADEON_STATECHANGE( rmesa, tcl );
+      R200_STATECHANGE( rmesa, tcl );
       rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] = vtx;
    }
 
@@ -565,28 +563,28 @@ void radeonEmitArrays( GLcontext *ctx, GLuint inputs )
 }
 
 
-void radeonReleaseArrays( GLcontext *ctx, GLuint newinputs )
+void r200ReleaseArrays( GLcontext *ctx, GLuint newinputs )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
+   r200ContextPtr rmesa = R200_CONTEXT( ctx );
 
-   if (RADEON_DEBUG & DEBUG_VERTS) 
+   if (R200_DEBUG & DEBUG_VERTS) 
       _tnl_print_vert_flags( __FUNCTION__, newinputs );
 
    if (newinputs & VERT_OBJ) 
-     radeonReleaseDmaRegion( rmesa, &rmesa->tcl.obj, __FUNCTION__ );
+     r200ReleaseDmaRegion( rmesa, &rmesa->tcl.obj, __FUNCTION__ );
 
    if (newinputs & VERT_NORM) 
-      radeonReleaseDmaRegion( rmesa, &rmesa->tcl.norm, __FUNCTION__ );
+      r200ReleaseDmaRegion( rmesa, &rmesa->tcl.norm, __FUNCTION__ );
 
    if (newinputs & VERT_RGBA) 
-      radeonReleaseDmaRegion( rmesa, &rmesa->tcl.rgba, __FUNCTION__ );
+      r200ReleaseDmaRegion( rmesa, &rmesa->tcl.rgba, __FUNCTION__ );
 
    if (newinputs & VERT_SPEC_RGB) 
-      radeonReleaseDmaRegion( rmesa, &rmesa->tcl.spec, __FUNCTION__ );
+      r200ReleaseDmaRegion( rmesa, &rmesa->tcl.spec, __FUNCTION__ );
 
    if (newinputs & VERT_TEX0)
-      radeonReleaseDmaRegion( rmesa, &rmesa->tcl.tex[0], __FUNCTION__ );
+      r200ReleaseDmaRegion( rmesa, &rmesa->tcl.tex[0], __FUNCTION__ );
 
    if (newinputs & VERT_TEX1)
-      radeonReleaseDmaRegion( rmesa, &rmesa->tcl.tex[1], __FUNCTION__ );
+      r200ReleaseDmaRegion( rmesa, &rmesa->tcl.tex[1], __FUNCTION__ );
 }

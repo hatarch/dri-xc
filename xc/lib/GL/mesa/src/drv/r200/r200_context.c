@@ -1,8 +1,7 @@
 /* $XFree86$ */
 /**************************************************************************
 
-Copyright 2000, 2001 ATI Technologies Inc., Ontario, Canada, and
-                     VA Linux Systems Inc., Fremont, California.
+Copyright 2002 Tungsten Graphics Inc, Cedar Park, TX.
 
 All Rights Reserved.
 
@@ -20,7 +19,7 @@ Software.
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
-ATI, VA LINUX SYSTEMS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
+TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
@@ -29,22 +28,19 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * Authors:
- *   Kevin E. Martin <martin@valinux.com>
- *   Gareth Hughes <gareth@valinux.com>
  *   Keith Whitwell <keith@tungstengraphics.com>
- *
  */
 
 #include <stdlib.h>
 
-#include "radeon_context.h"
-#include "radeon_ioctl.h"
-#include "radeon_state.h"
-#include "radeon_span.h"
-#include "radeon_tex.h"
-#include "radeon_swtcl.h"
-#include "radeon_tcl.h"
-#include "radeon_vtxfmt.h"
+#include "r200_context.h"
+#include "r200_ioctl.h"
+#include "r200_state.h"
+#include "r200_span.h"
+#include "r200_tex.h"
+#include "r200_swtcl.h"
+#include "r200_tcl.h"
+#include "r200_vtxfmt.h"
 
 #include "swrast/swrast.h"
 #include "swrast_setup/swrast_setup.h"
@@ -64,21 +60,21 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "X86/common_x86_asm.h"
 #endif
 
-#define RADEON_DATE	"20020611"
+#define R200_DATE	"20020611"
 
-#ifndef RADEON_DEBUG
-int RADEON_DEBUG = (0);
+#ifndef R200_DEBUG
+int R200_DEBUG = (0);
 #endif
 
 
 
 /* Return the width and height of the given buffer.
  */
-static void radeonGetBufferSize( GLframebuffer *buffer,
+static void r200GetBufferSize( GLframebuffer *buffer,
 				 GLuint *width, GLuint *height )
 {
    GET_CURRENT_CONTEXT(ctx);
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
    LOCK_HARDWARE( rmesa );
    *width  = rmesa->dri.drawable->w;
@@ -88,9 +84,9 @@ static void radeonGetBufferSize( GLframebuffer *buffer,
 
 /* Return various strings for glGetString().
  */
-static const GLubyte *radeonGetString( GLcontext *ctx, GLenum name )
+static const GLubyte *r200GetString( GLcontext *ctx, GLenum name )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    static char buffer[128];
 
    switch ( name ) {
@@ -98,14 +94,14 @@ static const GLubyte *radeonGetString( GLcontext *ctx, GLenum name )
       return (GLubyte *)"Tungsten Graphics, Inc.";
 
    case GL_RENDERER:
-      sprintf( buffer, "Mesa DRI Radeon " RADEON_DATE);
+      sprintf( buffer, "Mesa DRI R200 " R200_DATE);
 
       /* Append any chipset-specific information.  None yet.
        */
 
       /* Append any AGP-specific information.
        */
-      switch ( rmesa->radeonScreen->AGPMode ) {
+      switch ( rmesa->r200Screen->AGPMode ) {
       case 1:
 	 strncat( buffer, " AGP 1x", 7 );
 	 break;
@@ -140,11 +136,11 @@ static const GLubyte *radeonGetString( GLcontext *ctx, GLenum name )
 #endif
 #endif
 
-      if ( rmesa->dri.drmMinor < RADEON_DRM_CURRENT ) {
+      if ( rmesa->dri.drmMinor < R200_DRM_CURRENT ) {
 	 strncat( buffer, " DRM-COMPAT", 11 );
       }
 	 
-      if ( !(rmesa->TclFallback & RADEON_TCL_FALLBACK_TCL_DISABLE) ) {
+      if ( !(rmesa->TclFallback & R200_TCL_FALLBACK_TCL_DISABLE) ) {
 	 strncat( buffer, " TCL", 4 );
       }
       else {
@@ -162,7 +158,7 @@ static const GLubyte *radeonGetString( GLcontext *ctx, GLenum name )
 
 /* Initialize the extensions supported by this driver.
  */
-static void radeonInitExtensions( GLcontext *ctx )
+static void r200InitExtensions( GLcontext *ctx )
 {
    _mesa_enable_imaging_extensions( ctx );
 
@@ -181,14 +177,14 @@ static void radeonInitExtensions( GLcontext *ctx )
    _mesa_enable_extension( ctx, "GL_EXT_blend_subtract" );
 }
 
-extern const struct gl_pipeline_stage _radeon_render_stage;
-extern const struct gl_pipeline_stage _radeon_tcl_stage;
+extern const struct gl_pipeline_stage _r200_render_stage;
+extern const struct gl_pipeline_stage _r200_tcl_stage;
 
-static const struct gl_pipeline_stage *radeon_pipeline[] = {
+static const struct gl_pipeline_stage *r200_pipeline[] = {
 
    /* Try and go straight to t&l
     */
-   &_radeon_tcl_stage,  
+   &_r200_tcl_stage,  
 
    /* Catch any t&l fallbacks
     */
@@ -211,7 +207,7 @@ static const struct gl_pipeline_stage *radeon_pipeline[] = {
 			
    /* Else do them here.
     */
-   &_radeon_render_stage,
+   &_r200_render_stage,
    &_tnl_render_stage,		/* FALLBACK:  */
    0,
 };
@@ -220,11 +216,11 @@ static const struct gl_pipeline_stage *radeon_pipeline[] = {
 
 /* Initialize the driver's misc functions.
  */
-static void radeonInitDriverFuncs( GLcontext *ctx )
+static void r200InitDriverFuncs( GLcontext *ctx )
 {
-    ctx->Driver.GetBufferSize		= radeonGetBufferSize;
+    ctx->Driver.GetBufferSize		= r200GetBufferSize;
     ctx->Driver.ResizeBuffers           = _swrast_alloc_buffers;
-    ctx->Driver.GetString		= radeonGetString;
+    ctx->Driver.GetString		= r200GetString;
 
     ctx->Driver.Error			= NULL;
     ctx->Driver.DrawPixels		= NULL;
@@ -236,29 +232,29 @@ static void radeonInitDriverFuncs( GLcontext *ctx )
 /* Create the device specific context.
  */
 static GLboolean
-radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
+r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
                      __DRIcontextPrivate *driContextPriv,
                      void *sharedContextPrivate)
 {
    __DRIscreenPrivate *sPriv = driContextPriv->driScreenPriv;
-   radeonScreenPtr radeonScreen = (radeonScreenPtr)(sPriv->private);
-   radeonContextPtr rmesa;
+   r200ScreenPtr r200Screen = (r200ScreenPtr)(sPriv->private);
+   r200ContextPtr rmesa;
    GLcontext *ctx, *shareCtx;
    int i;
 
    assert(dpy);
    assert(glVisual);
    assert(driContextPriv);
-   assert(radeonScreen);
+   assert(r200Screen);
 
-   /* Allocate the Radeon context */
-   rmesa = (radeonContextPtr) CALLOC( sizeof(*rmesa) );
+   /* Allocate the R200 context */
+   rmesa = (r200ContextPtr) CALLOC( sizeof(*rmesa) );
    if ( !rmesa )
       return GL_FALSE;
 
    /* Allocate the Mesa context */
    if (sharedContextPrivate)
-      shareCtx = ((radeonContextPtr) sharedContextPrivate)->glCtx;
+      shareCtx = ((r200ContextPtr) sharedContextPrivate)->glCtx;
    else
       shareCtx = NULL;
    rmesa->glCtx = _mesa_create_context(glVisual, shareCtx, rmesa, GL_TRUE);
@@ -268,7 +264,7 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    }
    driContextPriv->driverPrivate = rmesa;
 
-   /* Init radeon context data */
+   /* Init r200 context data */
    rmesa->dri.display = dpy;
    rmesa->dri.context = driContextPriv;
    rmesa->dri.screen = sPriv;
@@ -279,24 +275,24 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
 
    /* If we don't have 1.3, fallback to the 1.1 interfaces.
     */
-   if (getenv("RADEON_COMPAT") || sPriv->drmMinor < RADEON_DRM_CURRENT) 
+   if (getenv("R200_COMPAT") || sPriv->drmMinor < R200_DRM_CURRENT) 
       rmesa->dri.drmMinor = 1;
    else
       rmesa->dri.drmMinor = sPriv->drmMinor;
 
-   rmesa->radeonScreen = radeonScreen;
-   rmesa->sarea = (RADEONSAREAPrivPtr)((GLubyte *)sPriv->pSAREA +
-				       radeonScreen->sarea_priv_offset);
+   rmesa->r200Screen = r200Screen;
+   rmesa->sarea = (R200SAREAPrivPtr)((GLubyte *)sPriv->pSAREA +
+				       r200Screen->sarea_priv_offset);
 
 
-   rmesa->dma.buf0_address = rmesa->radeonScreen->buffers->list[0].address;
+   rmesa->dma.buf0_address = rmesa->r200Screen->buffers->list[0].address;
 
-   for ( i = 0 ; i < radeonScreen->numTexHeaps ; i++ ) {
+   for ( i = 0 ; i < r200Screen->numTexHeaps ; i++ ) {
       make_empty_list( &rmesa->texture.objects[i] );
-      rmesa->texture.heap[i] = mmInit( 0, radeonScreen->texSize[i] );
+      rmesa->texture.heap[i] = mmInit( 0, r200Screen->texSize[i] );
       rmesa->texture.age[i] = -1;
    }
-   rmesa->texture.numHeaps = radeonScreen->numTexHeaps;
+   rmesa->texture.numHeaps = r200Screen->numTexHeaps;
    make_empty_list( &rmesa->texture.swapped );
 
    rmesa->swtcl.RenderIndex = ~0;
@@ -308,13 +304,13 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
     * Test for 2 textures * 4 bytes/texel * size * size.
     */
    ctx = rmesa->glCtx;
-   if (radeonScreen->texSize[RADEON_CARD_HEAP] >= 2 * 4 * 2048 * 2048) {
+   if (r200Screen->texSize[R200_CARD_HEAP] >= 2 * 4 * 2048 * 2048) {
       ctx->Const.MaxTextureLevels = 12; /* 2048x2048 */
    }
-   else if (radeonScreen->texSize[RADEON_CARD_HEAP] >= 2 * 4 * 1024 * 1024) {
+   else if (r200Screen->texSize[R200_CARD_HEAP] >= 2 * 4 * 1024 * 1024) {
       ctx->Const.MaxTextureLevels = 11; /* 1024x1024 */
    }
-   else if (radeonScreen->texSize[RADEON_CARD_HEAP] >= 2 * 4 * 512 * 512) {
+   else if (r200Screen->texSize[R200_CARD_HEAP] >= 2 * 4 * 512 * 512) {
       ctx->Const.MaxTextureLevels = 10; /* 512x512 */
    }
    else {
@@ -338,13 +334,13 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    ctx->Const.LineWidthGranularity = 0.0625;
 
    /* Set maxlocksize (and hence vb size) small enough to avoid
-    * fallbacks in radeon_tcl.c.  ie. guarentee that all vertices can
+    * fallbacks in r200_tcl.c.  ie. guarentee that all vertices can
     * fit in a single dma buffer for indexed rendering of quad strips,
     * etc.
     */
 /*     ctx->Const.MaxArrayLockSize =  */
 /*        MIN2( ctx->Const.MaxArrayLockSize, */
-/*  	    RADEON_BUFFER_SIZE / RADEON_MAX_TCL_VERTSIZE ); */
+/*  	    R200_BUFFER_SIZE / R200_MAX_TCL_VERTSIZE ); */
 
    if (getenv("LIBGL_PERFORMANCE_BOXES"))
       rmesa->boxes = 1;
@@ -363,7 +359,7 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    /* Install the customized pipeline:
     */
    _tnl_destroy_pipeline( ctx );
-   _tnl_install_pipeline( ctx, radeon_pipeline );
+   _tnl_install_pipeline( ctx, r200_pipeline );
 
    /* Try and keep materials and vertices separate:
     */
@@ -385,110 +381,110 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    _math_matrix_set_identity( &rmesa->TexGenMatrix[1] );
    _math_matrix_set_identity( &rmesa->tmpmat );
 
-   radeonInitExtensions( ctx );
-   radeonInitDriverFuncs( ctx );
-   radeonInitIoctlFuncs( ctx );
-   radeonInitStateFuncs( ctx );
-   radeonInitSpanFuncs( ctx );
-   radeonInitTextureFuncs( ctx );
-   radeonInitState( rmesa );
-   radeonInitSwtcl( ctx );
+   r200InitExtensions( ctx );
+   r200InitDriverFuncs( ctx );
+   r200InitIoctlFuncs( ctx );
+   r200InitStateFuncs( ctx );
+   r200InitSpanFuncs( ctx );
+   r200InitTextureFuncs( ctx );
+   r200InitState( rmesa );
+   r200InitSwtcl( ctx );
 
    
 
 #if DO_DEBUG
-   if (getenv("RADEON_DEBUG_FALLBACKS"))
-      RADEON_DEBUG |= DEBUG_FALLBACKS;
+   if (getenv("R200_DEBUG_FALLBACKS"))
+      R200_DEBUG |= DEBUG_FALLBACKS;
 
-   if (getenv("RADEON_DEBUG_TEXTURE"))
-      RADEON_DEBUG |= DEBUG_TEXTURE;
+   if (getenv("R200_DEBUG_TEXTURE"))
+      R200_DEBUG |= DEBUG_TEXTURE;
 
-   if (getenv("RADEON_DEBUG_IOCTL"))
-      RADEON_DEBUG |= DEBUG_IOCTL;
+   if (getenv("R200_DEBUG_IOCTL"))
+      R200_DEBUG |= DEBUG_IOCTL;
 
-   if (getenv("RADEON_DEBUG_PRIMS"))
-      RADEON_DEBUG |= DEBUG_PRIMS;
+   if (getenv("R200_DEBUG_PRIMS"))
+      R200_DEBUG |= DEBUG_PRIMS;
 
-   if (getenv("RADEON_DEBUG_VERTS"))
-      RADEON_DEBUG |= DEBUG_VERTS;
+   if (getenv("R200_DEBUG_VERTS"))
+      R200_DEBUG |= DEBUG_VERTS;
 
-   if (getenv("RADEON_DEBUG_STATE"))
-      RADEON_DEBUG |= DEBUG_STATE;
+   if (getenv("R200_DEBUG_STATE"))
+      R200_DEBUG |= DEBUG_STATE;
 
-   if (getenv("RADEON_DEBUG_CODEGEN"))
-      RADEON_DEBUG |= DEBUG_CODEGEN;
+   if (getenv("R200_DEBUG_CODEGEN"))
+      R200_DEBUG |= DEBUG_CODEGEN;
 
-   if (getenv("RADEON_DEBUG_VTXFMT"))
-      RADEON_DEBUG |= DEBUG_VFMT;
+   if (getenv("R200_DEBUG_VTXFMT"))
+      R200_DEBUG |= DEBUG_VFMT;
 
-   if (getenv("RADEON_DEBUG_VERBOSE"))
-      RADEON_DEBUG |= DEBUG_VERBOSE;
+   if (getenv("R200_DEBUG_VERBOSE"))
+      R200_DEBUG |= DEBUG_VERBOSE;
 
-   if (getenv("RADEON_DEBUG_DRI"))
-      RADEON_DEBUG |= DEBUG_DRI;
+   if (getenv("R200_DEBUG_DRI"))
+      R200_DEBUG |= DEBUG_DRI;
 
-   if (getenv("RADEON_DEBUG_DMA"))
-      RADEON_DEBUG |= DEBUG_DMA;
+   if (getenv("R200_DEBUG_DMA"))
+      R200_DEBUG |= DEBUG_DMA;
 
-   if (getenv("RADEON_DEBUG_SANITY"))
-      RADEON_DEBUG |= DEBUG_SANITY;
+   if (getenv("R200_DEBUG_SANITY"))
+      R200_DEBUG |= DEBUG_SANITY;
 
-   if (getenv("RADEON_DEBUG"))
+   if (getenv("R200_DEBUG"))
    {
-      const char *debug = getenv("RADEON_DEBUG");
+      const char *debug = getenv("R200_DEBUG");
       if (strstr(debug, "fall")) 
-         RADEON_DEBUG |= DEBUG_FALLBACKS;
+         R200_DEBUG |= DEBUG_FALLBACKS;
 
       if (strstr(debug, "tex")) 
-         RADEON_DEBUG |= DEBUG_TEXTURE;
+         R200_DEBUG |= DEBUG_TEXTURE;
 
       if (strstr(debug, "ioctl")) 
-         RADEON_DEBUG |= DEBUG_IOCTL;
+         R200_DEBUG |= DEBUG_IOCTL;
 
       if (strstr(debug, "prim")) 
-         RADEON_DEBUG |= DEBUG_PRIMS;
+         R200_DEBUG |= DEBUG_PRIMS;
 
       if (strstr(debug, "vert")) 
-         RADEON_DEBUG |= DEBUG_VERTS;
+         R200_DEBUG |= DEBUG_VERTS;
 
       if (strstr(debug, "state")) 
-         RADEON_DEBUG |= DEBUG_STATE;
+         R200_DEBUG |= DEBUG_STATE;
 
       if (strstr(debug, "code")) 
-         RADEON_DEBUG |= DEBUG_CODEGEN;
+         R200_DEBUG |= DEBUG_CODEGEN;
 
       if (strstr(debug, "vfmt") || strstr(debug, "vtxf")) 
-         RADEON_DEBUG |= DEBUG_VFMT;
+         R200_DEBUG |= DEBUG_VFMT;
 
       if (strstr(debug, "verb")) 
-         RADEON_DEBUG |= DEBUG_VERBOSE;
+         R200_DEBUG |= DEBUG_VERBOSE;
 
       if (strstr(debug, "dri")) 
-         RADEON_DEBUG |= DEBUG_DRI;
+         R200_DEBUG |= DEBUG_DRI;
 
       if (strstr(debug, "dma")) 
-         RADEON_DEBUG |= DEBUG_DMA;
+         R200_DEBUG |= DEBUG_DMA;
 
       if (strstr(debug, "san")) 
-         RADEON_DEBUG |= DEBUG_SANITY;
+         R200_DEBUG |= DEBUG_SANITY;
    }
 
 
 #endif
 
-   if (getenv("RADEON_NO_RAST")) {
+   if (getenv("R200_NO_RAST")) {
       fprintf(stderr, "disabling 3D acceleration\n");
-      FALLBACK(rmesa, RADEON_FALLBACK_DISABLE, 1); 
+      FALLBACK(rmesa, R200_FALLBACK_DISABLE, 1); 
    }
-   else if (getenv("RADEON_NO_TCL") || 
-       rmesa->radeonScreen->chipset == RADEON_CHIPSET_MOBILITY ||
-       rmesa->dri.drmMinor < RADEON_DRM_CURRENT) {
+   else if (getenv("R200_NO_TCL") || 
+       rmesa->r200Screen->chipset == R200_CHIPSET_MOBILITY ||
+       rmesa->dri.drmMinor < R200_DRM_CURRENT) {
       fprintf(stderr, "disabling TCL support\n");
-      TCL_FALLBACK(rmesa->glCtx, RADEON_TCL_FALLBACK_TCL_DISABLE, 1); 
+      TCL_FALLBACK(rmesa->glCtx, R200_TCL_FALLBACK_TCL_DISABLE, 1); 
    }
    else {
-      if (!getenv("RADEON_NO_VTXFMT"))
-	 radeonVtxfmtInit( ctx );
+      if (!getenv("R200_NO_VTXFMT"))
+	 r200VtxfmtInit( ctx );
 
       _tnl_need_dlist_norm_lengths( ctx, GL_FALSE );
    }
@@ -501,36 +497,36 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
 /* Destroy the Mesa and driver specific context data.
  */
 static void
-radeonDestroyContext( __DRIcontextPrivate *driContextPriv )
+r200DestroyContext( __DRIcontextPrivate *driContextPriv )
 {
    GET_CURRENT_CONTEXT(ctx);
-   radeonContextPtr rmesa = (radeonContextPtr) driContextPriv->driverPrivate;
-   radeonContextPtr current = ctx ? RADEON_CONTEXT(ctx) : NULL;
+   r200ContextPtr rmesa = (r200ContextPtr) driContextPriv->driverPrivate;
+   r200ContextPtr current = ctx ? R200_CONTEXT(ctx) : NULL;
 
    /* check if we're deleting the currently bound context */
    if (rmesa == current) {
       _mesa_make_current2(NULL, NULL, NULL);
    }
 
-   /* Free radeon context resources */
+   /* Free r200 context resources */
    assert(rmesa); /* should never be null */
    if ( rmesa ) {
       if (rmesa->glCtx->Shared->RefCount == 1) {
          /* This share group is about to go away, free our private
           * texture object data.
           */
-         radeonTexObjPtr t, next_t;
+         r200TexObjPtr t, next_t;
          int i;
 
          for ( i = 0 ; i < rmesa->texture.numHeaps ; i++ ) {
             foreach_s ( t, next_t, &rmesa->texture.objects[i] ) {
-               radeonDestroyTexObj( rmesa, t );
+               r200DestroyTexObj( rmesa, t );
             }
             mmDestroy( rmesa->texture.heap[i] );
          }
 
          foreach_s ( t, next_t, &rmesa->texture.swapped ) {
-            radeonDestroyTexObj( rmesa, t );
+            r200DestroyTexObj( rmesa, t );
          }
       }
 
@@ -539,11 +535,11 @@ radeonDestroyContext( __DRIcontextPrivate *driContextPriv )
       _ac_DestroyContext( rmesa->glCtx );
       _swrast_DestroyContext( rmesa->glCtx );
 
-      radeonDestroySwtcl( rmesa->glCtx );
+      r200DestroySwtcl( rmesa->glCtx );
 
-      if (!rmesa->TclFallback & RADEON_TCL_FALLBACK_TCL_DISABLE)
-	 if (!getenv("RADEON_NO_VTXFMT"))
-	    radeonVtxfmtDestroy( rmesa->glCtx );
+      if (!rmesa->TclFallback & R200_TCL_FALLBACK_TCL_DISABLE)
+	 if (!getenv("R200_NO_VTXFMT"))
+	    r200VtxfmtDestroy( rmesa->glCtx );
 
       /* free the Mesa context */
       rmesa->glCtx->DriverCtx = NULL;
@@ -567,11 +563,11 @@ radeonDestroyContext( __DRIcontextPrivate *driContextPriv )
 /* Initialize the driver specific screen private data.
  */
 static GLboolean
-radeonInitDriver( __DRIscreenPrivate *sPriv )
+r200InitDriver( __DRIscreenPrivate *sPriv )
 {
-   sPriv->private = (void *) radeonCreateScreen( sPriv );
+   sPriv->private = (void *) r200CreateScreen( sPriv );
    if ( !sPriv->private ) {
-      radeonDestroyScreen( sPriv );
+      r200DestroyScreen( sPriv );
       return GL_FALSE;
    }
 
@@ -583,7 +579,7 @@ radeonInitDriver( __DRIscreenPrivate *sPriv )
  * data.
  */
 static GLboolean
-radeonCreateBuffer( Display *dpy,
+r200CreateBuffer( Display *dpy,
                     __DRIscreenPrivate *driScrnPriv,
                     __DRIdrawablePrivate *driDrawPriv,
                     const __GLcontextModes *mesaVis,
@@ -610,7 +606,7 @@ radeonCreateBuffer( Display *dpy,
 
 
 static void
-radeonDestroyBuffer(__DRIdrawablePrivate *driDrawPriv)
+r200DestroyBuffer(__DRIdrawablePrivate *driDrawPriv)
 {
    _mesa_destroy_framebuffer((GLframebuffer *) (driDrawPriv->driverPrivate));
 }
@@ -618,29 +614,29 @@ radeonDestroyBuffer(__DRIdrawablePrivate *driDrawPriv)
 
 
 static void
-radeonSwapBuffers(Display *dpy, void *drawablePrivate)
+r200SwapBuffers(Display *dpy, void *drawablePrivate)
 {
    __DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePrivate;
    (void) dpy;
 
    if (dPriv->driContextPriv && dPriv->driContextPriv->driverPrivate) {
-      radeonContextPtr rmesa;
+      r200ContextPtr rmesa;
       GLcontext *ctx;
-      rmesa = (radeonContextPtr) dPriv->driContextPriv->driverPrivate;
+      rmesa = (r200ContextPtr) dPriv->driContextPriv->driverPrivate;
       ctx = rmesa->glCtx;
       if (ctx->Visual.doubleBufferMode) {
          _mesa_swapbuffers( ctx );  /* flush pending rendering comands */
          if ( rmesa->doPageFlip ) {
-            radeonPageFlip( dPriv );
+            r200PageFlip( dPriv );
          }
          else {
-            radeonCopyBuffer( dPriv );
+            r200CopyBuffer( dPriv );
          }
       }
    }
    else {
       /* XXX this shouldn't be an error but we can't handle it for now */
-      _mesa_problem(NULL, "radeonSwapBuffers: drawable has no context!\n");
+      _mesa_problem(NULL, "r200SwapBuffers: drawable has no context!\n");
    }
 }
 
@@ -649,42 +645,42 @@ radeonSwapBuffers(Display *dpy, void *drawablePrivate)
  * buffer `b'.
  */
 static GLboolean
-radeonMakeCurrent( __DRIcontextPrivate *driContextPriv,
+r200MakeCurrent( __DRIcontextPrivate *driContextPriv,
                    __DRIdrawablePrivate *driDrawPriv,
                    __DRIdrawablePrivate *driReadPriv )
 {
    if ( driContextPriv ) {
-      radeonContextPtr newRadeonCtx = 
-	 (radeonContextPtr) driContextPriv->driverPrivate;
+      r200ContextPtr newR200Ctx = 
+	 (r200ContextPtr) driContextPriv->driverPrivate;
 
-      if (RADEON_DEBUG & DEBUG_DRI)
-	 fprintf(stderr, "%s ctx %p\n", __FUNCTION__, newRadeonCtx->glCtx);
+      if (R200_DEBUG & DEBUG_DRI)
+	 fprintf(stderr, "%s ctx %p\n", __FUNCTION__, newR200Ctx->glCtx);
 
-      if ( newRadeonCtx->dri.drawable != driDrawPriv ) {
-	 newRadeonCtx->dri.drawable = driDrawPriv;
-	 radeonUpdateWindow( newRadeonCtx->glCtx );
-	 radeonUpdateViewportOffset( newRadeonCtx->glCtx );
+      if ( newR200Ctx->dri.drawable != driDrawPriv ) {
+	 newR200Ctx->dri.drawable = driDrawPriv;
+	 r200UpdateWindow( newR200Ctx->glCtx );
+	 r200UpdateViewportOffset( newR200Ctx->glCtx );
       }
 
-      _mesa_make_current2( newRadeonCtx->glCtx,
+      _mesa_make_current2( newR200Ctx->glCtx,
 			   (GLframebuffer *) driDrawPriv->driverPrivate,
 			   (GLframebuffer *) driReadPriv->driverPrivate );
 
-      if ( !newRadeonCtx->glCtx->Viewport.Width ) {
-	 _mesa_set_viewport( newRadeonCtx->glCtx, 0, 0,
+      if ( !newR200Ctx->glCtx->Viewport.Width ) {
+	 _mesa_set_viewport( newR200Ctx->glCtx, 0, 0,
 			     driDrawPriv->w, driDrawPriv->h );
       }
 
-      if (newRadeonCtx->vb.enabled)
-	 radeonVtxfmtMakeCurrent( newRadeonCtx->glCtx );
+      if (newR200Ctx->vb.enabled)
+	 r200VtxfmtMakeCurrent( newR200Ctx->glCtx );
 
    } else {
-      if (RADEON_DEBUG & DEBUG_DRI)
+      if (R200_DEBUG & DEBUG_DRI)
 	 fprintf(stderr, "%s ctx %p\n", __FUNCTION__, NULL);
       _mesa_make_current( 0, 0 );
    }
 
-   if (RADEON_DEBUG & DEBUG_DRI)
+   if (R200_DEBUG & DEBUG_DRI)
       fprintf(stderr, "End %s\n", __FUNCTION__);
    return GL_TRUE;
 }
@@ -692,14 +688,14 @@ radeonMakeCurrent( __DRIcontextPrivate *driContextPriv,
 /* Force the context `c' to be unbound from its buffer.
  */
 static GLboolean
-radeonUnbindContext( __DRIcontextPrivate *driContextPriv )
+r200UnbindContext( __DRIcontextPrivate *driContextPriv )
 {
-   radeonContextPtr rmesa = (radeonContextPtr) driContextPriv->driverPrivate;
+   r200ContextPtr rmesa = (r200ContextPtr) driContextPriv->driverPrivate;
 
-   if (RADEON_DEBUG & DEBUG_DRI)
+   if (R200_DEBUG & DEBUG_DRI)
       fprintf(stderr, "%s ctx %p\n", __FUNCTION__, rmesa->glCtx);
 
-   radeonVtxfmtUnbindContext( rmesa->glCtx );
+   r200VtxfmtUnbindContext( rmesa->glCtx );
    return GL_TRUE;
 }
 
@@ -711,7 +707,7 @@ radeonUnbindContext( __DRIcontextPrivate *driContextPriv )
  * 3d client.
  */
 static GLboolean
-radeonOpenCloseFullScreen( __DRIcontextPrivate *driContextPriv )
+r200OpenCloseFullScreen( __DRIcontextPrivate *driContextPriv )
 {
    return GL_TRUE;
 }
@@ -728,18 +724,18 @@ __driRegisterExtensions( void )
 
 
 
-static struct __DriverAPIRec radeonAPI = {
-   radeonInitDriver,
-   radeonDestroyScreen,
-   radeonCreateContext,
-   radeonDestroyContext,
-   radeonCreateBuffer,
-   radeonDestroyBuffer,
-   radeonSwapBuffers,
-   radeonMakeCurrent,
-   radeonUnbindContext,
-   radeonOpenCloseFullScreen,
-   radeonOpenCloseFullScreen
+static struct __DriverAPIRec r200API = {
+   r200InitDriver,
+   r200DestroyScreen,
+   r200CreateContext,
+   r200DestroyContext,
+   r200CreateBuffer,
+   r200DestroyBuffer,
+   r200SwapBuffers,
+   r200MakeCurrent,
+   r200UnbindContext,
+   r200OpenCloseFullScreen,
+   r200OpenCloseFullScreen
 };
 
 
@@ -753,6 +749,6 @@ void *__driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
                         int numConfigs, __GLXvisualConfig *config)
 {
    __DRIscreenPrivate *psp;
-   psp = __driUtilCreateScreen(dpy, scrn, psc, numConfigs, config, &radeonAPI);
+   psp = __driUtilCreateScreen(dpy, scrn, psc, numConfigs, config, &r200API);
    return (void *) psp;
 }

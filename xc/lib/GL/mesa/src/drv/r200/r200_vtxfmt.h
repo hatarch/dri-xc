@@ -1,8 +1,7 @@
 /* $XFree86$ */
 /**************************************************************************
 
-Copyright 2000, 2001 ATI Technologies Inc., Ontario, Canada, and
-                     Tungsten Graphics Inc., Cedar Park, Texas.
+Copyright 2002 Tungsten Graphics Inc, Cedar Park, TX.
 
 All Rights Reserved.
 
@@ -20,7 +19,7 @@ Software.
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
-ATI, TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
+TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
@@ -30,31 +29,30 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 /*
  * Authors:
  *   Keith Whitwell <keith@tungstengraphics.com>
- *
  */
 
-#ifndef __RADEON_VTXFMT_H__
-#define __RADEON_VTXFMT_H__
+#ifndef __R200_VTXFMT_H__
+#define __R200_VTXFMT_H__
 
 #ifdef GLX_DIRECT_RENDERING
 
-#include "radeon_context.h"
+#include "r200_context.h"
 
 
 
-extern struct radeon_vb vb;
+extern struct r200_vb vb;
 
 
-extern void radeonVtxfmtUpdate( GLcontext *ctx );
-extern void radeonVtxfmtInit( GLcontext *ctx );
-extern void radeonVtxfmtInvalidate( GLcontext *ctx );
-extern void radeonVtxfmtDestroy( GLcontext *ctx );
-extern void radeonVtxfmtInitChoosers( GLvertexformat *vfmt );
+extern void r200VtxfmtUpdate( GLcontext *ctx );
+extern void r200VtxfmtInit( GLcontext *ctx );
+extern void r200VtxfmtInvalidate( GLcontext *ctx );
+extern void r200VtxfmtDestroy( GLcontext *ctx );
+extern void r200VtxfmtInitChoosers( GLvertexformat *vfmt );
 
-extern void radeonVtxfmtMakeCurrent( GLcontext *ctx );
-extern void radeonVtxfmtUnbindContext( GLcontext *ctx );
+extern void r200VtxfmtMakeCurrent( GLcontext *ctx );
+extern void r200VtxfmtUnbindContext( GLcontext *ctx );
 
-extern void radeon_copy_to_current( GLcontext *ctx );
+extern void r200_copy_to_current( GLcontext *ctx );
 
 #define DFN( FUNC, CACHE)				\
 do {							\
@@ -88,40 +86,40 @@ do {								\
 
 /* 
  */
-void radeonInitCodegen( struct dfn_generators *gen );
-void radeonInitX86Codegen( struct dfn_generators *gen );
-void radeonInitSSECodegen( struct dfn_generators *gen );
+void r200InitCodegen( struct dfn_generators *gen );
+void r200InitX86Codegen( struct dfn_generators *gen );
+void r200InitSSECodegen( struct dfn_generators *gen );
 
 
 
-/* Defined in radeon_vtxfmt_x86.c
+/* Defined in r200_vtxfmt_x86.c
  */
-struct dynfn *radeon_makeX86Vertex2f( GLcontext *, int );
-struct dynfn *radeon_makeX86Vertex2fv( GLcontext *, int );
-struct dynfn *radeon_makeX86Vertex3f( GLcontext *, int );
-struct dynfn *radeon_makeX86Vertex3fv( GLcontext *, int );
-struct dynfn *radeon_makeX86Color4ub( GLcontext *, int );
-struct dynfn *radeon_makeX86Color4ubv( GLcontext *, int );
-struct dynfn *radeon_makeX86Color3ub( GLcontext *, int );
-struct dynfn *radeon_makeX86Color3ubv( GLcontext *, int );
-struct dynfn *radeon_makeX86Color4f( GLcontext *, int );
-struct dynfn *radeon_makeX86Color4fv( GLcontext *, int );
-struct dynfn *radeon_makeX86Color3f( GLcontext *, int );
-struct dynfn *radeon_makeX86Color3fv( GLcontext *, int );
-struct dynfn *radeon_makeX86SecondaryColor3ubEXT( GLcontext *, int );
-struct dynfn *radeon_makeX86SecondaryColor3ubvEXT( GLcontext *, int );
-struct dynfn *radeon_makeX86SecondaryColor3fEXT( GLcontext *, int );
-struct dynfn *radeon_makeX86SecondaryColor3fvEXT( GLcontext *, int );
-struct dynfn *radeon_makeX86Normal3f( GLcontext *, int );
-struct dynfn *radeon_makeX86Normal3fv( GLcontext *, int );
-struct dynfn *radeon_makeX86TexCoord2f( GLcontext *, int );
-struct dynfn *radeon_makeX86TexCoord2fv( GLcontext *, int );
-struct dynfn *radeon_makeX86TexCoord1f( GLcontext *, int );
-struct dynfn *radeon_makeX86TexCoord1fv( GLcontext *, int );
-struct dynfn *radeon_makeX86MultiTexCoord2fARB( GLcontext *, int );
-struct dynfn *radeon_makeX86MultiTexCoord2fvARB( GLcontext *, int );
-struct dynfn *radeon_makeX86MultiTexCoord1fARB( GLcontext *, int );
-struct dynfn *radeon_makeX86MultiTexCoord1fvARB( GLcontext *, int );
+struct dynfn *r200_makeX86Vertex2f( GLcontext *, int );
+struct dynfn *r200_makeX86Vertex2fv( GLcontext *, int );
+struct dynfn *r200_makeX86Vertex3f( GLcontext *, int );
+struct dynfn *r200_makeX86Vertex3fv( GLcontext *, int );
+struct dynfn *r200_makeX86Color4ub( GLcontext *, int );
+struct dynfn *r200_makeX86Color4ubv( GLcontext *, int );
+struct dynfn *r200_makeX86Color3ub( GLcontext *, int );
+struct dynfn *r200_makeX86Color3ubv( GLcontext *, int );
+struct dynfn *r200_makeX86Color4f( GLcontext *, int );
+struct dynfn *r200_makeX86Color4fv( GLcontext *, int );
+struct dynfn *r200_makeX86Color3f( GLcontext *, int );
+struct dynfn *r200_makeX86Color3fv( GLcontext *, int );
+struct dynfn *r200_makeX86SecondaryColor3ubEXT( GLcontext *, int );
+struct dynfn *r200_makeX86SecondaryColor3ubvEXT( GLcontext *, int );
+struct dynfn *r200_makeX86SecondaryColor3fEXT( GLcontext *, int );
+struct dynfn *r200_makeX86SecondaryColor3fvEXT( GLcontext *, int );
+struct dynfn *r200_makeX86Normal3f( GLcontext *, int );
+struct dynfn *r200_makeX86Normal3fv( GLcontext *, int );
+struct dynfn *r200_makeX86TexCoord2f( GLcontext *, int );
+struct dynfn *r200_makeX86TexCoord2fv( GLcontext *, int );
+struct dynfn *r200_makeX86TexCoord1f( GLcontext *, int );
+struct dynfn *r200_makeX86TexCoord1fv( GLcontext *, int );
+struct dynfn *r200_makeX86MultiTexCoord2fARB( GLcontext *, int );
+struct dynfn *r200_makeX86MultiTexCoord2fvARB( GLcontext *, int );
+struct dynfn *r200_makeX86MultiTexCoord1fARB( GLcontext *, int );
+struct dynfn *r200_makeX86MultiTexCoord1fvARB( GLcontext *, int );
 
 
 #endif

@@ -1,8 +1,7 @@
 /* $XFree86$ */
 /**************************************************************************
 
-Copyright 2000, 2001 ATI Technologies Inc., Ontario, Canada, and
-                     Tungsten Graphics Inc., Austin, Texas.
+Copyright 2002 Tungsten Graphics Inc, Cedar Park, TX.
 
 All Rights Reserved.
 
@@ -20,7 +19,7 @@ Software.
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
-ATI, TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
+TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
@@ -30,16 +29,15 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 /*
  * Authors:
  *   Keith Whitwell <keith@tungstengraphics.com>
- *
  */
 
-#include "radeon_context.h"
-#include "radeon_state.h"
-#include "radeon_ioctl.h"
-#include "radeon_tex.h"
-#include "radeon_tcl.h"
-#include "radeon_swtcl.h"
-#include "radeon_maos.h"
+#include "r200_context.h"
+#include "r200_state.h"
+#include "r200_ioctl.h"
+#include "r200_tex.h"
+#include "r200_tcl.h"
+#include "r200_swtcl.h"
+#include "r200_maos.h"
 
 #include "mmath.h"
 #include "mtypes.h"
@@ -52,7 +50,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "tnl/t_pipeline.h"
 #include "tnl/t_imm_debug.h"
 
-#define RADEON_TCL_MAX_SETUP 13
+#define R200_TCL_MAX_SETUP 13
 
 union emit_union { float f; GLuint ui; GLubyte ub[4]; };
 
@@ -60,26 +58,26 @@ static struct {
    void   (*emit)( GLcontext *, GLuint, GLuint, void * );
    GLuint vertex_size;
    GLuint vertex_format;
-} setup_tab[RADEON_TCL_MAX_SETUP];
+} setup_tab[R200_TCL_MAX_SETUP];
 
-#define DO_W    (IND & RADEON_CP_VC_FRMT_W0)
-#define DO_RGBA (IND & RADEON_CP_VC_FRMT_PKCOLOR)
-#define DO_SPEC (IND & RADEON_CP_VC_FRMT_PKSPEC)
-#define DO_FOG  (IND & RADEON_CP_VC_FRMT_PKSPEC)
-#define DO_TEX0 (IND & RADEON_CP_VC_FRMT_ST0)
-#define DO_TEX1 (IND & RADEON_CP_VC_FRMT_ST1)
-#define DO_PTEX (IND & RADEON_CP_VC_FRMT_Q0)
-#define DO_NORM (IND & RADEON_CP_VC_FRMT_N0)
+#define DO_W    (IND & R200_CP_VC_FRMT_W0)
+#define DO_RGBA (IND & R200_CP_VC_FRMT_PKCOLOR)
+#define DO_SPEC (IND & R200_CP_VC_FRMT_PKSPEC)
+#define DO_FOG  (IND & R200_CP_VC_FRMT_PKSPEC)
+#define DO_TEX0 (IND & R200_CP_VC_FRMT_ST0)
+#define DO_TEX1 (IND & R200_CP_VC_FRMT_ST1)
+#define DO_PTEX (IND & R200_CP_VC_FRMT_Q0)
+#define DO_NORM (IND & R200_CP_VC_FRMT_N0)
 
 #define DO_TEX2 0
 #define DO_TEX3 0
 
 #define GET_TEXSOURCE(n)  n
-#define GET_UBYTE_COLOR_STORE() &RADEON_CONTEXT(ctx)->UbyteColor
-#define GET_UBYTE_SPEC_COLOR_STORE() &RADEON_CONTEXT(ctx)->UbyteSecondaryColor
+#define GET_UBYTE_COLOR_STORE() &R200_CONTEXT(ctx)->UbyteColor
+#define GET_UBYTE_SPEC_COLOR_STORE() &R200_CONTEXT(ctx)->UbyteSecondaryColor
 
-#define IMPORT_FLOAT_COLORS radeon_import_float_colors
-#define IMPORT_FLOAT_SPEC_COLORS radeon_import_float_spec_colors
+#define IMPORT_FLOAT_COLORS r200_import_float_colors
+#define IMPORT_FLOAT_SPEC_COLORS r200_import_float_spec_colors
 
 /***********************************************************************
  *             Generate vertex emit functions               *
@@ -89,124 +87,124 @@ static struct {
 /* Defined in order of increasing vertex size:
  */
 #define IDX 0
-#define IND (RADEON_CP_VC_FRMT_XY|		\
-	     RADEON_CP_VC_FRMT_Z|		\
-	     RADEON_CP_VC_FRMT_PKCOLOR)
+#define IND (R200_CP_VC_FRMT_XY|		\
+	     R200_CP_VC_FRMT_Z|		\
+	     R200_CP_VC_FRMT_PKCOLOR)
 #define TAG(x) x##_rgba
-#include "radeon_tcl_vbtmp.h"
+#include "r200_tcl_vbtmp.h"
 
 #define IDX 1
-#define IND (RADEON_CP_VC_FRMT_XY|		\
-	     RADEON_CP_VC_FRMT_Z|		\
-	     RADEON_CP_VC_FRMT_N0)
+#define IND (R200_CP_VC_FRMT_XY|		\
+	     R200_CP_VC_FRMT_Z|		\
+	     R200_CP_VC_FRMT_N0)
 #define TAG(x) x##_n
-#include "radeon_tcl_vbtmp.h"
+#include "r200_tcl_vbtmp.h"
 
 #define IDX 2
-#define IND (RADEON_CP_VC_FRMT_XY|		\
-	     RADEON_CP_VC_FRMT_Z|		\
-	     RADEON_CP_VC_FRMT_PKCOLOR|		\
-	     RADEON_CP_VC_FRMT_ST0)
+#define IND (R200_CP_VC_FRMT_XY|		\
+	     R200_CP_VC_FRMT_Z|		\
+	     R200_CP_VC_FRMT_PKCOLOR|		\
+	     R200_CP_VC_FRMT_ST0)
 #define TAG(x) x##_rgba_st
-#include "radeon_tcl_vbtmp.h"
+#include "r200_tcl_vbtmp.h"
 
 #define IDX 3
-#define IND (RADEON_CP_VC_FRMT_XY|		\
-	     RADEON_CP_VC_FRMT_Z|		\
-	     RADEON_CP_VC_FRMT_PKCOLOR|		\
-	     RADEON_CP_VC_FRMT_N0)
+#define IND (R200_CP_VC_FRMT_XY|		\
+	     R200_CP_VC_FRMT_Z|		\
+	     R200_CP_VC_FRMT_PKCOLOR|		\
+	     R200_CP_VC_FRMT_N0)
 #define TAG(x) x##_rgba_n
-#include "radeon_tcl_vbtmp.h"
+#include "r200_tcl_vbtmp.h"
 
 #define IDX 4
-#define IND (RADEON_CP_VC_FRMT_XY|		\
-	     RADEON_CP_VC_FRMT_Z|		\
-	     RADEON_CP_VC_FRMT_ST0|		\
-	     RADEON_CP_VC_FRMT_N0)
+#define IND (R200_CP_VC_FRMT_XY|		\
+	     R200_CP_VC_FRMT_Z|		\
+	     R200_CP_VC_FRMT_ST0|		\
+	     R200_CP_VC_FRMT_N0)
 #define TAG(x) x##_st_n
-#include "radeon_tcl_vbtmp.h"
+#include "r200_tcl_vbtmp.h"
 
 #define IDX 5
-#define IND (RADEON_CP_VC_FRMT_XY|		\
-	     RADEON_CP_VC_FRMT_Z|		\
-	     RADEON_CP_VC_FRMT_PKCOLOR|		\
-	     RADEON_CP_VC_FRMT_ST0|		\
-	     RADEON_CP_VC_FRMT_ST1)
+#define IND (R200_CP_VC_FRMT_XY|		\
+	     R200_CP_VC_FRMT_Z|		\
+	     R200_CP_VC_FRMT_PKCOLOR|		\
+	     R200_CP_VC_FRMT_ST0|		\
+	     R200_CP_VC_FRMT_ST1)
 #define TAG(x) x##_rgba_st_st
-#include "radeon_tcl_vbtmp.h"
+#include "r200_tcl_vbtmp.h"
 
 #define IDX 6
-#define IND (RADEON_CP_VC_FRMT_XY|		\
-	     RADEON_CP_VC_FRMT_Z|		\
-	     RADEON_CP_VC_FRMT_PKCOLOR|		\
-	     RADEON_CP_VC_FRMT_ST0|		\
-	     RADEON_CP_VC_FRMT_N0)
+#define IND (R200_CP_VC_FRMT_XY|		\
+	     R200_CP_VC_FRMT_Z|		\
+	     R200_CP_VC_FRMT_PKCOLOR|		\
+	     R200_CP_VC_FRMT_ST0|		\
+	     R200_CP_VC_FRMT_N0)
 #define TAG(x) x##_rgba_st_n
-#include "radeon_tcl_vbtmp.h"
+#include "r200_tcl_vbtmp.h"
 
 #define IDX 7
-#define IND (RADEON_CP_VC_FRMT_XY|		\
-	     RADEON_CP_VC_FRMT_Z|		\
-	     RADEON_CP_VC_FRMT_PKCOLOR|		\
-	     RADEON_CP_VC_FRMT_PKSPEC|		\
-	     RADEON_CP_VC_FRMT_ST0|		\
-	     RADEON_CP_VC_FRMT_ST1)
+#define IND (R200_CP_VC_FRMT_XY|		\
+	     R200_CP_VC_FRMT_Z|		\
+	     R200_CP_VC_FRMT_PKCOLOR|		\
+	     R200_CP_VC_FRMT_PKSPEC|		\
+	     R200_CP_VC_FRMT_ST0|		\
+	     R200_CP_VC_FRMT_ST1)
 #define TAG(x) x##_rgba_spec_st_st
-#include "radeon_tcl_vbtmp.h"
+#include "r200_tcl_vbtmp.h"
 
 #define IDX 8
-#define IND (RADEON_CP_VC_FRMT_XY|		\
-	     RADEON_CP_VC_FRMT_Z|		\
-	     RADEON_CP_VC_FRMT_ST0|		\
-	     RADEON_CP_VC_FRMT_ST1|		\
-	     RADEON_CP_VC_FRMT_N0)
+#define IND (R200_CP_VC_FRMT_XY|		\
+	     R200_CP_VC_FRMT_Z|		\
+	     R200_CP_VC_FRMT_ST0|		\
+	     R200_CP_VC_FRMT_ST1|		\
+	     R200_CP_VC_FRMT_N0)
 #define TAG(x) x##_st_st_n
-#include "radeon_tcl_vbtmp.h"
+#include "r200_tcl_vbtmp.h"
 
 #define IDX 9
-#define IND (RADEON_CP_VC_FRMT_XY|		\
-	     RADEON_CP_VC_FRMT_Z|		\
-	     RADEON_CP_VC_FRMT_PKCOLOR|		\
-	     RADEON_CP_VC_FRMT_PKSPEC|		\
-	     RADEON_CP_VC_FRMT_ST0|		\
-	     RADEON_CP_VC_FRMT_ST1|		\
-	     RADEON_CP_VC_FRMT_N0)
+#define IND (R200_CP_VC_FRMT_XY|		\
+	     R200_CP_VC_FRMT_Z|		\
+	     R200_CP_VC_FRMT_PKCOLOR|		\
+	     R200_CP_VC_FRMT_PKSPEC|		\
+	     R200_CP_VC_FRMT_ST0|		\
+	     R200_CP_VC_FRMT_ST1|		\
+	     R200_CP_VC_FRMT_N0)
 #define TAG(x) x##_rgpa_spec_st_st_n
-#include "radeon_tcl_vbtmp.h"
+#include "r200_tcl_vbtmp.h"
 
 #define IDX 10
-#define IND (RADEON_CP_VC_FRMT_XY|		\
-	     RADEON_CP_VC_FRMT_Z|		\
-	     RADEON_CP_VC_FRMT_PKCOLOR|		\
-	     RADEON_CP_VC_FRMT_ST0|		\
-	     RADEON_CP_VC_FRMT_Q0)
+#define IND (R200_CP_VC_FRMT_XY|		\
+	     R200_CP_VC_FRMT_Z|		\
+	     R200_CP_VC_FRMT_PKCOLOR|		\
+	     R200_CP_VC_FRMT_ST0|		\
+	     R200_CP_VC_FRMT_Q0)
 #define TAG(x) x##_rgba_stq
-#include "radeon_tcl_vbtmp.h"
+#include "r200_tcl_vbtmp.h"
 
 #define IDX 11
-#define IND (RADEON_CP_VC_FRMT_XY|		\
-	     RADEON_CP_VC_FRMT_Z|		\
-	     RADEON_CP_VC_FRMT_PKCOLOR|		\
-	     RADEON_CP_VC_FRMT_ST1|		\
-	     RADEON_CP_VC_FRMT_Q1|		\
-	     RADEON_CP_VC_FRMT_ST0|		\
-	     RADEON_CP_VC_FRMT_Q0)
+#define IND (R200_CP_VC_FRMT_XY|		\
+	     R200_CP_VC_FRMT_Z|		\
+	     R200_CP_VC_FRMT_PKCOLOR|		\
+	     R200_CP_VC_FRMT_ST1|		\
+	     R200_CP_VC_FRMT_Q1|		\
+	     R200_CP_VC_FRMT_ST0|		\
+	     R200_CP_VC_FRMT_Q0)
 #define TAG(x) x##_rgba_stq_stq
-#include "radeon_tcl_vbtmp.h"
+#include "r200_tcl_vbtmp.h"
 
 #define IDX 12
-#define IND (RADEON_CP_VC_FRMT_XY|		\
-	     RADEON_CP_VC_FRMT_Z|		\
-	     RADEON_CP_VC_FRMT_W0|		\
-	     RADEON_CP_VC_FRMT_PKCOLOR|		\
-	     RADEON_CP_VC_FRMT_PKSPEC|		\
-	     RADEON_CP_VC_FRMT_ST0|		\
-	     RADEON_CP_VC_FRMT_Q0|		\
-	     RADEON_CP_VC_FRMT_ST1|		\
-	     RADEON_CP_VC_FRMT_Q1|		\
-	     RADEON_CP_VC_FRMT_N0)
+#define IND (R200_CP_VC_FRMT_XY|		\
+	     R200_CP_VC_FRMT_Z|		\
+	     R200_CP_VC_FRMT_W0|		\
+	     R200_CP_VC_FRMT_PKCOLOR|		\
+	     R200_CP_VC_FRMT_PKSPEC|		\
+	     R200_CP_VC_FRMT_ST0|		\
+	     R200_CP_VC_FRMT_Q0|		\
+	     R200_CP_VC_FRMT_ST1|		\
+	     R200_CP_VC_FRMT_Q1|		\
+	     R200_CP_VC_FRMT_N0)
 #define TAG(x) x##_w_rgpa_spec_stq_stq_n
-#include "radeon_tcl_vbtmp.h"
+#include "r200_tcl_vbtmp.h"
 
 
 
@@ -235,13 +233,13 @@ static void init_tcl_verts( void )
 }
 
 
-void radeonEmitArrays( GLcontext *ctx, GLuint inputs )
+void r200EmitArrays( GLcontext *ctx, GLuint inputs )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
    GLuint req = 0;
    GLuint vtx = (rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] &
-		 ~(RADEON_TCL_VTX_Q0|RADEON_TCL_VTX_Q1));
+		 ~(R200_TCL_VTX_Q0|R200_TCL_VTX_Q1));
    int i;
    static int firsttime = 1;
 
@@ -251,48 +249,48 @@ void radeonEmitArrays( GLcontext *ctx, GLuint inputs )
    }
 		     
    if (1) {
-      req |= RADEON_CP_VC_FRMT_Z;
+      req |= R200_CP_VC_FRMT_Z;
       if (VB->ObjPtr->size == 4) {
-	 req |= RADEON_CP_VC_FRMT_W0;
+	 req |= R200_CP_VC_FRMT_W0;
       }
    }
 
    if (inputs & VERT_NORM) {
-      req |= RADEON_CP_VC_FRMT_N0;
+      req |= R200_CP_VC_FRMT_N0;
    }
    
    if (inputs & VERT_RGBA) {
-      req |= RADEON_CP_VC_FRMT_PKCOLOR;
+      req |= R200_CP_VC_FRMT_PKCOLOR;
    }
 
    if (inputs & VERT_SPEC_RGB) {
-      req |= RADEON_CP_VC_FRMT_PKSPEC;
+      req |= R200_CP_VC_FRMT_PKSPEC;
    }
 
    if (inputs & VERT_TEX0) {
-      req |= RADEON_CP_VC_FRMT_ST0;
+      req |= R200_CP_VC_FRMT_ST0;
 
       if (VB->TexCoordPtr[0]->size == 4) {
-	 req |= RADEON_CP_VC_FRMT_Q0;
-	 vtx |= RADEON_TCL_VTX_Q0;
+	 req |= R200_CP_VC_FRMT_Q0;
+	 vtx |= R200_TCL_VTX_Q0;
       }
    }
 
    if (inputs & VERT_TEX1) {
-      req |= RADEON_CP_VC_FRMT_ST1;
+      req |= R200_CP_VC_FRMT_ST1;
 
       if (VB->TexCoordPtr[1]->size == 4) {
-	 req |= RADEON_CP_VC_FRMT_Q1;
-	 vtx |= RADEON_TCL_VTX_Q1;
+	 req |= R200_CP_VC_FRMT_Q1;
+	 vtx |= R200_TCL_VTX_Q1;
       }
    }
 
    if (vtx != rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT]) {
-      RADEON_STATECHANGE( rmesa, tcl );
+      R200_STATECHANGE( rmesa, tcl );
       rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] = vtx;
    }
 
-   for (i = 0 ; i < RADEON_TCL_MAX_SETUP ; i++) 
+   for (i = 0 ; i < R200_TCL_MAX_SETUP ; i++) 
       if ((setup_tab[i].vertex_format & req) == req) 
 	 break;
 
@@ -301,9 +299,9 @@ void radeonEmitArrays( GLcontext *ctx, GLuint inputs )
       return;
 
    if (rmesa->tcl.indexed_verts.buf)
-      radeonReleaseArrays( ctx, ~0 );
+      r200ReleaseArrays( ctx, ~0 );
 
-   radeonAllocDmaRegionVerts( rmesa, 
+   r200AllocDmaRegionVerts( rmesa, 
 			      &rmesa->tcl.indexed_verts, 
 			      VB->Count,
 			      setup_tab[i].vertex_size * 4, 
@@ -324,13 +322,13 @@ void radeonEmitArrays( GLcontext *ctx, GLuint inputs )
 
 
 
-void radeonReleaseArrays( GLcontext *ctx, GLuint newinputs )
+void r200ReleaseArrays( GLcontext *ctx, GLuint newinputs )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
+   r200ContextPtr rmesa = R200_CONTEXT( ctx );
 
-   if (RADEON_DEBUG & DEBUG_VERTS) 
+   if (R200_DEBUG & DEBUG_VERTS) 
       _tnl_print_vert_flags( __FUNCTION__, newinputs );
 
    if (newinputs) 
-     radeonReleaseDmaRegion( rmesa, &rmesa->tcl.indexed_verts, __FUNCTION__ );
+     r200ReleaseDmaRegion( rmesa, &rmesa->tcl.indexed_verts, __FUNCTION__ );
 }

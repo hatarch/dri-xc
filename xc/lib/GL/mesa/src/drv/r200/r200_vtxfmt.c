@@ -1,8 +1,7 @@
 /* $XFree86$ */
 /**************************************************************************
 
-Copyright 2000, 2001 ATI Technologies Inc., Ontario, Canada, and
-                     Tungsten Graphics Inc., Cedar Park, Texas.
+Copyright 2002 Tungsten Graphics Inc, Cedar Park, TX.
 
 All Rights Reserved.
 
@@ -20,7 +19,7 @@ Software.
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
-ATI, TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
+TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
@@ -30,14 +29,14 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 /*
  * Authors:
  *   Keith Whitwell <keith@tungstengraphics.com>
- *
  */
-#include "radeon_context.h"
-#include "radeon_state.h"
-#include "radeon_ioctl.h"
-#include "radeon_tex.h"
-#include "radeon_tcl.h"
-#include "radeon_vtxfmt.h"
+
+#include "r200_context.h"
+#include "r200_state.h"
+#include "r200_ioctl.h"
+#include "r200_tex.h"
+#include "r200_tcl.h"
+#include "r200_vtxfmt.h"
 
 #include "api_noop.h"
 #include "api_arrayelt.h"
@@ -56,9 +55,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "tnl/t_context.h"
 #include "tnl/t_array_api.h"
 
-struct radeon_vb vb;
+struct r200_vb vb;
 
-static void radeonFlushVertices( GLcontext *, GLuint );
+static void r200FlushVertices( GLcontext *, GLuint );
 
 static void count_func( const char *name,  struct dynfn *l )
 {
@@ -68,7 +67,7 @@ static void count_func( const char *name,  struct dynfn *l )
    if (i) fprintf(stderr, "%s: %d\n", name, i );
 }
 
-static void count_funcs( radeonContextPtr rmesa )
+static void count_funcs( r200ContextPtr rmesa )
 {
    count_func( "Vertex2f", &rmesa->vb.dfn_cache.Vertex2f );
    count_func( "Vertex2fv", &rmesa->vb.dfn_cache.Vertex2fv );
@@ -99,49 +98,49 @@ static void count_funcs( radeonContextPtr rmesa )
 }
 
 
-void radeon_copy_to_current( GLcontext *ctx ) 
+void r200_copy_to_current( GLcontext *ctx ) 
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
    assert(ctx->Driver.NeedFlush & FLUSH_UPDATE_CURRENT);
    assert(vb.context == ctx);
 
-   if (rmesa->vb.vertex_format & RADEON_CP_VC_FRMT_N0) {
+   if (rmesa->vb.vertex_format & R200_CP_VC_FRMT_N0) {
       ctx->Current.Normal[0] = vb.normalptr[0];
       ctx->Current.Normal[1] = vb.normalptr[1];
       ctx->Current.Normal[2] = vb.normalptr[2];
    }
 
-   if (rmesa->vb.vertex_format & RADEON_CP_VC_FRMT_PKCOLOR) {
+   if (rmesa->vb.vertex_format & R200_CP_VC_FRMT_PKCOLOR) {
       ctx->Current.Color[0] = UBYTE_TO_FLOAT( vb.ubytecolorptr[0] );
       ctx->Current.Color[1] = UBYTE_TO_FLOAT( vb.ubytecolorptr[1] );
       ctx->Current.Color[2] = UBYTE_TO_FLOAT( vb.ubytecolorptr[2] );
       ctx->Current.Color[3] = UBYTE_TO_FLOAT( vb.ubytecolorptr[3] );
    } 
    
-   if (rmesa->vb.vertex_format & RADEON_CP_VC_FRMT_FPCOLOR) {
+   if (rmesa->vb.vertex_format & R200_CP_VC_FRMT_FPCOLOR) {
       ctx->Current.Color[0] = vb.floatcolorptr[0];
       ctx->Current.Color[1] = vb.floatcolorptr[1];
       ctx->Current.Color[2] = vb.floatcolorptr[2];
    }
 
-   if (rmesa->vb.vertex_format & RADEON_CP_VC_FRMT_FPALPHA)
+   if (rmesa->vb.vertex_format & R200_CP_VC_FRMT_FPALPHA)
       ctx->Current.Color[3] = vb.floatcolorptr[3];
       
-   if (rmesa->vb.vertex_format & RADEON_CP_VC_FRMT_PKSPEC) {
+   if (rmesa->vb.vertex_format & R200_CP_VC_FRMT_PKSPEC) {
       ctx->Current.SecondaryColor[0] = UBYTE_TO_FLOAT( vb.ubytespecptr[0] );
       ctx->Current.SecondaryColor[1] = UBYTE_TO_FLOAT( vb.ubytespecptr[1] );
       ctx->Current.SecondaryColor[2] = UBYTE_TO_FLOAT( vb.ubytespecptr[2] );
    } 
 
-   if (rmesa->vb.vertex_format & RADEON_CP_VC_FRMT_ST0) {
+   if (rmesa->vb.vertex_format & R200_CP_VC_FRMT_ST0) {
       ctx->Current.Texcoord[0][0] = vb.texcoordptr[0][0];
       ctx->Current.Texcoord[0][1] = vb.texcoordptr[0][1];
       ctx->Current.Texcoord[0][2] = 0.0F;
       ctx->Current.Texcoord[0][3] = 1.0F;
    }
 
-   if (rmesa->vb.vertex_format & RADEON_CP_VC_FRMT_ST1) {
+   if (rmesa->vb.vertex_format & R200_CP_VC_FRMT_ST1) {
       ctx->Current.Texcoord[1][0] = vb.texcoordptr[1][0];
       ctx->Current.Texcoord[1][1] = vb.texcoordptr[1][1];
       ctx->Current.Texcoord[1][2] = 0.0F;
@@ -164,10 +163,10 @@ static GLboolean discreet_gl_prim[GL_POLYGON+1] = {
    0,				/* 9 poly */
 };
 
-static void flush_prims( radeonContextPtr rmesa )
+static void flush_prims( r200ContextPtr rmesa )
 {
    int i,j;
-   struct radeon_dma_region tmp = rmesa->dma.current;
+   struct r200_dma_region tmp = rmesa->dma.current;
    
    tmp.buf->refcount++;
    tmp.aos_size = vb.vertex_size;
@@ -202,49 +201,49 @@ static void flush_prims( radeonContextPtr rmesa )
    }
 
    for (i = 0 ; i < rmesa->vb.nrprims; i++) {
-      if (RADEON_DEBUG & DEBUG_PRIMS)
+      if (R200_DEBUG & DEBUG_PRIMS)
 	 fprintf(stderr, "vtxfmt prim %d: %s %d..%d\n", i,
 		 _mesa_lookup_enum_by_nr( rmesa->vb.primlist[i].prim & 
 					  PRIM_MODE_MASK ),
 		 rmesa->vb.primlist[i].start,
 		 rmesa->vb.primlist[i].end);
 
-      radeonEmitPrimitive( vb.context,
+      r200EmitPrimitive( vb.context,
 			   rmesa->vb.primlist[i].start,
 			   rmesa->vb.primlist[i].end,
 			   rmesa->vb.primlist[i].prim );
    }
 
    rmesa->vb.nrprims = 0;
-   radeonReleaseDmaRegion( rmesa, &tmp, __FUNCTION__ );
+   r200ReleaseDmaRegion( rmesa, &tmp, __FUNCTION__ );
 }
 
 
-static void start_prim( radeonContextPtr rmesa, GLuint mode )
+static void start_prim( r200ContextPtr rmesa, GLuint mode )
 {
-   if (RADEON_DEBUG & DEBUG_VFMT)
+   if (R200_DEBUG & DEBUG_VFMT)
       fprintf(stderr, "%s %d\n", __FUNCTION__, vb.initial_counter - vb.counter);
 
    rmesa->vb.primlist[rmesa->vb.nrprims].start = vb.initial_counter - vb.counter;
    rmesa->vb.primlist[rmesa->vb.nrprims].prim = mode;
 }
 
-static void note_last_prim( radeonContextPtr rmesa, GLuint flags )
+static void note_last_prim( r200ContextPtr rmesa, GLuint flags )
 {
-   if (RADEON_DEBUG & DEBUG_VFMT)
+   if (R200_DEBUG & DEBUG_VFMT)
       fprintf(stderr, "%s %d\n", __FUNCTION__, vb.initial_counter - vb.counter);
 
    if (rmesa->vb.prim[0] != GL_POLYGON+1) {
       rmesa->vb.primlist[rmesa->vb.nrprims].prim |= flags;
       rmesa->vb.primlist[rmesa->vb.nrprims].end = vb.initial_counter - vb.counter;
 
-      if (++(rmesa->vb.nrprims) == RADEON_MAX_PRIMS)
+      if (++(rmesa->vb.nrprims) == R200_MAX_PRIMS)
 	 flush_prims( rmesa );
    }
 }
 
 
-static void copy_vertex( radeonContextPtr rmesa, GLuint n, GLfloat *dst )
+static void copy_vertex( r200ContextPtr rmesa, GLuint n, GLfloat *dst )
 {
    GLuint i;
    GLfloat *src = (GLfloat *)(rmesa->dma.current.address + 
@@ -252,7 +251,7 @@ static void copy_vertex( radeonContextPtr rmesa, GLuint n, GLfloat *dst )
 			      (rmesa->vb.primlist[rmesa->vb.nrprims].start + n) * 
 			      vb.vertex_size * 4);
 
-   if (RADEON_DEBUG & DEBUG_VFMT) 
+   if (R200_DEBUG & DEBUG_VFMT) 
       fprintf(stderr, "copy_vertex %d\n", rmesa->vb.primlist[rmesa->vb.nrprims].start + n);
 
    for (i = 0 ; i < vb.vertex_size; i++) {
@@ -264,12 +263,12 @@ static void copy_vertex( radeonContextPtr rmesa, GLuint n, GLfloat *dst )
  * memory.  Could also use the counter/notify mechanism to populate
  * tmp on the fly as vertices are generated.  
  */
-static GLuint copy_dma_verts( radeonContextPtr rmesa, GLfloat (*tmp)[15] )
+static GLuint copy_dma_verts( r200ContextPtr rmesa, GLfloat (*tmp)[15] )
 {
    GLuint ovf, i;
    GLuint nr = (vb.initial_counter - vb.counter) - rmesa->vb.primlist[rmesa->vb.nrprims].start;
 
-   if (RADEON_DEBUG & DEBUG_VFMT)
+   if (R200_DEBUG & DEBUG_VFMT)
       fprintf(stderr, "%s %d verts\n", __FUNCTION__, nr);
 
    switch( rmesa->vb.prim[0] )
@@ -329,13 +328,13 @@ static GLuint copy_dma_verts( radeonContextPtr rmesa, GLfloat (*tmp)[15] )
 static void VFMT_FALLBACK_OUTSIDE_BEGIN_END( const char *caller )
 {
    GLcontext *ctx = vb.context;
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
-   if (RADEON_DEBUG & (DEBUG_VFMT|DEBUG_FALLBACKS))
+   if (R200_DEBUG & (DEBUG_VFMT|DEBUG_FALLBACKS))
       fprintf(stderr, "%s from %s\n", __FUNCTION__, caller);
 
    if (ctx->Driver.NeedFlush) 
-      radeonFlushVertices( ctx, ctx->Driver.NeedFlush );
+      r200FlushVertices( ctx, ctx->Driver.NeedFlush );
 
    if (ctx->NewState)
       _mesa_update_state( ctx ); /* clear state so fell_back sticks */
@@ -352,14 +351,14 @@ static void VFMT_FALLBACK_OUTSIDE_BEGIN_END( const char *caller )
 static void VFMT_FALLBACK( const char *caller )
 {
    GLcontext *ctx = vb.context;
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    GLfloat tmp[3][15];
    GLuint i, prim;
    GLuint ind = rmesa->vb.vertex_format;
    GLuint nrverts;
    GLfloat alpha = 1.0;
 
-   if (RADEON_DEBUG & (DEBUG_FALLBACKS|DEBUG_VFMT))
+   if (R200_DEBUG & (DEBUG_FALLBACKS|DEBUG_VFMT))
       fprintf(stderr, "%s from %s\n", __FUNCTION__, caller);
 
    if (rmesa->vb.prim[0] == GL_POLYGON+1) {
@@ -395,35 +394,35 @@ static void VFMT_FALLBACK( const char *caller )
     */
    for (i = 0 ; i < nrverts; i++) {
       GLuint offset = 3;
-      if (ind & RADEON_CP_VC_FRMT_N0) {
+      if (ind & R200_CP_VC_FRMT_N0) {
 	 glNormal3fv( &tmp[i][offset] ); 
 	 offset += 3;
       }
 
-      if (ind & RADEON_CP_VC_FRMT_PKCOLOR) {
+      if (ind & R200_CP_VC_FRMT_PKCOLOR) {
 	 glColor4ubv( (GLubyte *)&tmp[i][offset] ); 
 	 offset++;
       }
-      else if (ind & RADEON_CP_VC_FRMT_FPALPHA) {
+      else if (ind & R200_CP_VC_FRMT_FPALPHA) {
 	 glColor4fv( &tmp[i][offset] ); 
 	 offset+=4;
       } 
-      else if (ind & RADEON_CP_VC_FRMT_FPCOLOR) {
+      else if (ind & R200_CP_VC_FRMT_FPCOLOR) {
 	 glColor3fv( &tmp[i][offset] ); 
 	 offset+=3;
       }
 
-      if (ind & RADEON_CP_VC_FRMT_PKSPEC) {
+      if (ind & R200_CP_VC_FRMT_PKSPEC) {
 	 _glapi_Dispatch->SecondaryColor3ubvEXT( (GLubyte *)&tmp[i][offset] ); 
 	 offset++;
       }
 
-      if (ind & RADEON_CP_VC_FRMT_ST0) {
+      if (ind & R200_CP_VC_FRMT_ST0) {
 	 glTexCoord2fv( &tmp[i][offset] ); 
 	 offset += 2;
       }
 
-      if (ind & RADEON_CP_VC_FRMT_ST1) {
+      if (ind & R200_CP_VC_FRMT_ST1) {
 	 glMultiTexCoord2fvARB( GL_TEXTURE1_ARB, &tmp[i][offset] );
 	 offset += 2;
       }
@@ -432,14 +431,14 @@ static void VFMT_FALLBACK( const char *caller )
 
    /* Replay current vertex
     */
-   if (ind & RADEON_CP_VC_FRMT_N0) 
+   if (ind & R200_CP_VC_FRMT_N0) 
       glNormal3fv( vb.normalptr );
 
-   if (ind & RADEON_CP_VC_FRMT_PKCOLOR) 
+   if (ind & R200_CP_VC_FRMT_PKCOLOR) 
       glColor4ubv( vb.ubytecolorptr );
-   else if (ind & RADEON_CP_VC_FRMT_FPALPHA)
+   else if (ind & R200_CP_VC_FRMT_FPALPHA)
       glColor4fv( vb.floatcolorptr );
-   else if (ind & RADEON_CP_VC_FRMT_FPCOLOR) {
+   else if (ind & R200_CP_VC_FRMT_FPCOLOR) {
       if (rmesa->vb.installed_color_3f_sz == 4 && alpha != 1.0)
 	 glColor4f( vb.floatcolorptr[0],
 		    vb.floatcolorptr[1],
@@ -449,13 +448,13 @@ static void VFMT_FALLBACK( const char *caller )
 	 glColor3fv( vb.floatcolorptr );
    }
 
-   if (ind & RADEON_CP_VC_FRMT_PKSPEC) 
+   if (ind & R200_CP_VC_FRMT_PKSPEC) 
       _glapi_Dispatch->SecondaryColor3ubvEXT( vb.ubytespecptr ); 
 
-   if (ind & RADEON_CP_VC_FRMT_ST0) 
+   if (ind & R200_CP_VC_FRMT_ST0) 
       glTexCoord2fv( vb.texcoordptr[0] );
 
-   if (ind & RADEON_CP_VC_FRMT_ST1) 
+   if (ind & R200_CP_VC_FRMT_ST1) 
       glMultiTexCoord2fvARB( GL_TEXTURE1_ARB, vb.texcoordptr[1] );
 }
 
@@ -464,11 +463,11 @@ static void VFMT_FALLBACK( const char *caller )
 static void wrap_buffer( void )
 {
    GLcontext *ctx = vb.context;
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    GLfloat tmp[3][15];
    GLuint i, nrverts;
 
-   if (RADEON_DEBUG & (DEBUG_VFMT|DEBUG_PRIMS))
+   if (R200_DEBUG & (DEBUG_VFMT|DEBUG_PRIMS))
       fprintf(stderr, "%s %d\n", __FUNCTION__, vb.initial_counter - vb.counter);
 
    /* Don't deal with parity.
@@ -484,7 +483,7 @@ static void wrap_buffer( void )
     */
    nrverts = copy_dma_verts( rmesa, tmp );
 
-   if (RADEON_DEBUG & DEBUG_VFMT)
+   if (R200_DEBUG & DEBUG_VFMT)
       fprintf(stderr, "%d vertices to copy\n", nrverts);
    
 
@@ -495,7 +494,7 @@ static void wrap_buffer( void )
 
    /* Get new buffer
     */
-   radeonRefillCurrentDmaRegion( rmesa );
+   r200RefillCurrentDmaRegion( rmesa );
 
    /* Reset counter, dmaptr
     */
@@ -513,10 +512,10 @@ static void wrap_buffer( void )
    /* Reemit saved vertices
     */
    for (i = 0 ; i < nrverts; i++) {
-      if (RADEON_DEBUG & DEBUG_VERTS) {
+      if (R200_DEBUG & DEBUG_VERTS) {
 	 int j;
 	 fprintf(stderr, "re-emit vertex %d to %p\n", i, vb.dmaptr);
-	 if (RADEON_DEBUG & DEBUG_VERBOSE)
+	 if (R200_DEBUG & DEBUG_VERBOSE)
 	    for (j = 0 ; j < vb.vertex_size; j++) 
 	       fprintf(stderr, "\t%08x/%f\n", *(int*)&tmp[i][j], tmp[i][j]);
       }
@@ -531,8 +530,8 @@ static void wrap_buffer( void )
 
 static GLboolean check_vtx_fmt( GLcontext *ctx )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   GLuint ind = RADEON_CP_VC_FRMT_Z;
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
+   GLuint ind = R200_CP_VC_FRMT_Z;
 
    if (rmesa->TclFallback || rmesa->vb.fell_back || ctx->CompileFlag)
       return GL_FALSE;
@@ -543,7 +542,7 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
    /* Make all this event-driven:
     */
    if (ctx->Light.Enabled) {
-      ind |= RADEON_CP_VC_FRMT_N0;
+      ind |= R200_CP_VC_FRMT_N0;
 
       /* TODO: make this data driven: If we receive only ubytes, send
        * color as ubytes.  Also check if converting (with free
@@ -551,58 +550,58 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
        * directly.
        */
       if (ctx->Light.ColorMaterialEnabled) {
-	 ind |= RADEON_CP_VC_FRMT_FPCOLOR;
+	 ind |= R200_CP_VC_FRMT_FPCOLOR;
          if (ctx->Color.AlphaEnabled) {
-	    ind |= RADEON_CP_VC_FRMT_FPALPHA;
+	    ind |= R200_CP_VC_FRMT_FPALPHA;
          }
       }
    }
    else {
       /* TODO: make this data driven?
        */
-      ind |= RADEON_CP_VC_FRMT_PKCOLOR;
+      ind |= R200_CP_VC_FRMT_PKCOLOR;
 	 
       if (ctx->_TriangleCaps & DD_SEPARATE_SPECULAR) {
-	 ind |= RADEON_CP_VC_FRMT_PKSPEC;
+	 ind |= R200_CP_VC_FRMT_PKSPEC;
       }
    }
 
    if (ctx->Texture.Unit[0]._ReallyEnabled) {
       if (ctx->Texture.Unit[0].TexGenEnabled) {
 	 if (rmesa->TexGenNeedNormals[0]) {
-	    ind |= RADEON_CP_VC_FRMT_N0;
+	    ind |= R200_CP_VC_FRMT_N0;
 	 }
       } else {
 	 if (ctx->Current.Texcoord[0][2] != 0.0F ||
 	     ctx->Current.Texcoord[0][3] != 1.0) {
-	    if (RADEON_DEBUG & (DEBUG_VFMT|DEBUG_FALLBACKS))
+	    if (R200_DEBUG & (DEBUG_VFMT|DEBUG_FALLBACKS))
 	       fprintf(stderr, "%s: rq0\n", __FUNCTION__);
 	    return GL_FALSE;
 	 }
-	 ind |= RADEON_CP_VC_FRMT_ST0;
+	 ind |= R200_CP_VC_FRMT_ST0;
       }
    }
 
    if (ctx->Texture.Unit[1]._ReallyEnabled) {
       if (ctx->Texture.Unit[1].TexGenEnabled) {
 	 if (rmesa->TexGenNeedNormals[1]) {
-	    ind |= RADEON_CP_VC_FRMT_N0;
+	    ind |= R200_CP_VC_FRMT_N0;
 	 }
       } else {
 	 if (ctx->Current.Texcoord[1][2] != 0.0F ||
 	     ctx->Current.Texcoord[1][3] != 1.0) {
-	    if (RADEON_DEBUG & (DEBUG_VFMT|DEBUG_FALLBACKS))
+	    if (R200_DEBUG & (DEBUG_VFMT|DEBUG_FALLBACKS))
 	       fprintf(stderr, "%s: rq1\n", __FUNCTION__);
 	    return GL_FALSE;
 	 }
-	 ind |= RADEON_CP_VC_FRMT_ST1;
+	 ind |= R200_CP_VC_FRMT_ST1;
       }
    }
 
-   if (RADEON_DEBUG & (DEBUG_VFMT|DEBUG_STATE))
+   if (R200_DEBUG & (DEBUG_VFMT|DEBUG_STATE))
       fprintf(stderr, "%s: format: 0x%x\n", __FUNCTION__, ind );
 
-   RADEON_NEWPRIM(rmesa);
+   R200_NEWPRIM(rmesa);
    rmesa->vb.vertex_format = ind;
    vb.vertex_size = 3;
    rmesa->vb.prim = &ctx->Driver.CurrentExecPrimitive;
@@ -616,7 +615,7 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
    /* Run through and initialize the vertex components in the order
     * the hardware understands:
     */
-   if (ind & RADEON_CP_VC_FRMT_N0) {
+   if (ind & R200_CP_VC_FRMT_N0) {
       vb.normalptr = &vb.vertex[vb.vertex_size].f;
       vb.vertex_size += 3;
       vb.normalptr[0] = ctx->Current.Normal[0];
@@ -624,27 +623,27 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
       vb.normalptr[2] = ctx->Current.Normal[2];
    }
 
-   if (ind & RADEON_CP_VC_FRMT_PKCOLOR) {
+   if (ind & R200_CP_VC_FRMT_PKCOLOR) {
       vb.ubytecolorptr = &vb.vertex[vb.vertex_size].ub4[0];
       vb.vertex_size += 1;
       UNCLAMPED_FLOAT_TO_RGBA_CHAN( vb.ubytecolorptr, ctx->Current.Color );
    }
 
-   if (ind & RADEON_CP_VC_FRMT_FPCOLOR) {
-      assert(!(ind & RADEON_CP_VC_FRMT_PKCOLOR));
+   if (ind & R200_CP_VC_FRMT_FPCOLOR) {
+      assert(!(ind & R200_CP_VC_FRMT_PKCOLOR));
       vb.floatcolorptr = &vb.vertex[vb.vertex_size].f;
       vb.vertex_size += 3;
       vb.floatcolorptr[0] = ctx->Current.Color[0];
       vb.floatcolorptr[1] = ctx->Current.Color[1];
       vb.floatcolorptr[2] = ctx->Current.Color[2];
 
-      if (ind & RADEON_CP_VC_FRMT_FPALPHA) {
+      if (ind & R200_CP_VC_FRMT_FPALPHA) {
 	 vb.vertex_size += 1;
 	 vb.floatcolorptr[3] = ctx->Current.Color[3];
       }
    }
    
-   if (ind & RADEON_CP_VC_FRMT_PKSPEC) {
+   if (ind & R200_CP_VC_FRMT_PKSPEC) {
       vb.ubytespecptr = &vb.vertex[vb.vertex_size].ub4[0];
       vb.vertex_size += 1;
       UNCLAMPED_FLOAT_TO_RGB_CHAN( vb.ubytespecptr, 
@@ -652,14 +651,14 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
    }
 
 
-   if (ind & RADEON_CP_VC_FRMT_ST0) {
+   if (ind & R200_CP_VC_FRMT_ST0) {
       vb.texcoordptr[0] = &vb.vertex[vb.vertex_size].f;
       vb.vertex_size += 2;
       vb.texcoordptr[0][0] = ctx->Current.Texcoord[0][0];
       vb.texcoordptr[0][1] = ctx->Current.Texcoord[0][1];   
    } 
 
-   if (ind & RADEON_CP_VC_FRMT_ST1) {
+   if (ind & R200_CP_VC_FRMT_ST1) {
       vb.texcoordptr[1] = &vb.vertex[vb.vertex_size].f;
       vb.vertex_size += 2;
       vb.texcoordptr[1][0] = ctx->Current.Texcoord[1][0];
@@ -667,39 +666,39 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
    } 
 
    if (rmesa->vb.installed_vertex_format != rmesa->vb.vertex_format) {
-      if (RADEON_DEBUG & DEBUG_VFMT)
+      if (R200_DEBUG & DEBUG_VFMT)
 	 fprintf(stderr, "reinstall on vertex_format change\n");
       _mesa_install_exec_vtxfmt( ctx, &rmesa->vb.vtxfmt );
       rmesa->vb.installed_vertex_format = rmesa->vb.vertex_format;
    }
 
-   if (RADEON_DEBUG & DEBUG_VFMT)
+   if (R200_DEBUG & DEBUG_VFMT)
       fprintf(stderr, "%s -- success\n", __FUNCTION__);
    
    return GL_TRUE;
 }
 
 
-void radeonVtxfmtInvalidate( GLcontext *ctx )
+void r200VtxfmtInvalidate( GLcontext *ctx )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
+   r200ContextPtr rmesa = R200_CONTEXT( ctx );
 
    rmesa->vb.recheck = GL_TRUE;
    rmesa->vb.fell_back = GL_FALSE;
 }
 
 
-static void radeonNewList( GLcontext *ctx, GLuint list, GLenum mode )
+static void r200NewList( GLcontext *ctx, GLuint list, GLenum mode )
 {
    VFMT_FALLBACK_OUTSIDE_BEGIN_END( __FUNCTION__ );
 }
 
 
-static void radeonVtxfmtValidate( GLcontext *ctx )
+static void r200VtxfmtValidate( GLcontext *ctx )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
+   r200ContextPtr rmesa = R200_CONTEXT( ctx );
 
-   if (RADEON_DEBUG & DEBUG_VFMT)
+   if (R200_DEBUG & DEBUG_VFMT)
       fprintf(stderr, "%s\n", __FUNCTION__);
 
    if (ctx->Driver.NeedFlush)
@@ -709,20 +708,20 @@ static void radeonVtxfmtValidate( GLcontext *ctx )
 
    if (check_vtx_fmt( ctx )) {
       if (!rmesa->vb.installed) {
-	 if (RADEON_DEBUG & DEBUG_VFMT)
+	 if (R200_DEBUG & DEBUG_VFMT)
 	    fprintf(stderr, "reinstall (new install)\n");
 
 	 _mesa_install_exec_vtxfmt( ctx, &rmesa->vb.vtxfmt );
-	 ctx->Driver.FlushVertices = radeonFlushVertices;
-	 ctx->Driver.NewList = radeonNewList;
+	 ctx->Driver.FlushVertices = r200FlushVertices;
+	 ctx->Driver.NewList = r200NewList;
 	 rmesa->vb.installed = GL_TRUE;
 	 vb.context = ctx;
       }
-      else if (RADEON_DEBUG & DEBUG_VFMT)
+      else if (R200_DEBUG & DEBUG_VFMT)
 	 fprintf(stderr, "%s: already installed", __FUNCTION__);
    } 
    else {
-      if (RADEON_DEBUG & DEBUG_VFMT)
+      if (R200_DEBUG & DEBUG_VFMT)
 	 fprintf(stderr, "%s: failed\n", __FUNCTION__);
 
       if (rmesa->vb.installed) {
@@ -739,13 +738,13 @@ static void radeonVtxfmtValidate( GLcontext *ctx )
 
 /* Materials:
  */
-static void radeon_Materialfv( GLenum face, GLenum pname, 
+static void r200_Materialfv( GLenum face, GLenum pname, 
 			       const GLfloat *params )
 {
    GLcontext *ctx = vb.context;
-   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
+   r200ContextPtr rmesa = R200_CONTEXT( ctx );
 
-   if (RADEON_DEBUG & DEBUG_VFMT)
+   if (R200_DEBUG & DEBUG_VFMT)
       fprintf(stderr, "%s\n", __FUNCTION__);
 
    if (rmesa->vb.prim[0] != GL_POLYGON+1) {
@@ -754,18 +753,18 @@ static void radeon_Materialfv( GLenum face, GLenum pname,
       return;
    }
    _mesa_noop_Materialfv( face, pname, params );
-   radeonUpdateMaterial( vb.context );
+   r200UpdateMaterial( vb.context );
 }
 
 
 /* Begin/End
  */
-static void radeon_Begin( GLenum mode )
+static void r200_Begin( GLenum mode )
 {
    GLcontext *ctx = vb.context;
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    
-   if (RADEON_DEBUG & DEBUG_VFMT)
+   if (R200_DEBUG & DEBUG_VFMT)
       fprintf(stderr, "%s\n", __FUNCTION__);
 
    if (mode > GL_POLYGON) {
@@ -782,10 +781,10 @@ static void radeon_Begin( GLenum mode )
       _mesa_update_state( ctx );
 
    if (rmesa->NewGLState)
-      radeonValidateState( ctx );
+      r200ValidateState( ctx );
 
    if (rmesa->vb.recheck) 
-      radeonVtxfmtValidate( ctx );
+      r200VtxfmtValidate( ctx );
 
    if (!rmesa->vb.installed) {
       glBegin( mode );
@@ -794,7 +793,7 @@ static void radeon_Begin( GLenum mode )
 
 
    if (rmesa->dma.flush && vb.counter < 12) {
-      if (RADEON_DEBUG & DEBUG_VFMT)
+      if (R200_DEBUG & DEBUG_VFMT)
 	 fprintf(stderr, "%s: flush almost-empty buffers\n", __FUNCTION__);
       flush_prims( rmesa );
    }
@@ -804,8 +803,8 @@ static void radeon_Begin( GLenum mode )
    if (!rmesa->dma.flush) {
       if (rmesa->dma.current.ptr + 12*vb.vertex_size*4 > 
 	  rmesa->dma.current.end) {
-	 RADEON_NEWPRIM( rmesa );
-	 radeonRefillCurrentDmaRegion( rmesa );
+	 R200_NEWPRIM( rmesa );
+	 r200RefillCurrentDmaRegion( rmesa );
       }
 
       vb.dmaptr = (int *)(rmesa->dma.current.address + rmesa->dma.current.ptr);
@@ -825,12 +824,12 @@ static void radeon_Begin( GLenum mode )
 
 
 
-static void radeon_End( void )
+static void r200_End( void )
 {
    GLcontext *ctx = vb.context;
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
-   if (RADEON_DEBUG & DEBUG_VFMT)
+   if (R200_DEBUG & DEBUG_VFMT)
       fprintf(stderr, "%s\n", __FUNCTION__);
 
    if (rmesa->vb.prim[0] == GL_POLYGON+1) {
@@ -847,20 +846,20 @@ static void radeon_End( void )
  */
 #define PRE_LOOPBACK( FUNC )			\
 do {						\
-   if (RADEON_DEBUG & DEBUG_VFMT) 		\
+   if (R200_DEBUG & DEBUG_VFMT) 		\
       fprintf(stderr, "%s\n", __FUNCTION__);	\
    VFMT_FALLBACK( __FUNCTION__ );		\
 } while (0)
-#define TAG(x) radeon_fallback_##x
+#define TAG(x) r200_fallback_##x
 #include "vtxfmt_tmp.h"
 
 
 
-static GLboolean radeonNotifyBegin( GLcontext *ctx, GLenum p )
+static GLboolean r200NotifyBegin( GLcontext *ctx, GLenum p )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
+   r200ContextPtr rmesa = R200_CONTEXT( ctx );
    
-   if (RADEON_DEBUG & DEBUG_VFMT)
+   if (R200_DEBUG & DEBUG_VFMT)
       fprintf(stderr, "%s\n", __FUNCTION__);
 
    assert(!rmesa->vb.installed);
@@ -869,48 +868,48 @@ static GLboolean radeonNotifyBegin( GLcontext *ctx, GLenum p )
       _mesa_update_state( ctx );
 
    if (rmesa->NewGLState)
-      radeonValidateState( ctx );
+      r200ValidateState( ctx );
 
    if (ctx->Driver.NeedFlush)
       ctx->Driver.FlushVertices( ctx, ctx->Driver.NeedFlush );
 
    if (rmesa->vb.recheck) 
-      radeonVtxfmtValidate( ctx );
+      r200VtxfmtValidate( ctx );
 
    if (!rmesa->vb.installed) {
-      if (RADEON_DEBUG & DEBUG_VFMT)
+      if (R200_DEBUG & DEBUG_VFMT)
 	 fprintf(stderr, "%s -- failed\n", __FUNCTION__);
       return GL_FALSE;
    }
 
-   radeon_Begin( p );
+   r200_Begin( p );
    return GL_TRUE;
 }
 
-static void radeonFlushVertices( GLcontext *ctx, GLuint flags )
+static void r200FlushVertices( GLcontext *ctx, GLuint flags )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
+   r200ContextPtr rmesa = R200_CONTEXT( ctx );
 
-   if (RADEON_DEBUG & DEBUG_VFMT)
+   if (R200_DEBUG & DEBUG_VFMT)
       fprintf(stderr, "%s\n", __FUNCTION__);
 
    assert(rmesa->vb.installed);
    assert(vb.context == ctx);
 
    if (flags & FLUSH_UPDATE_CURRENT) {
-      radeon_copy_to_current( ctx );
-      if (RADEON_DEBUG & DEBUG_VFMT)
+      r200_copy_to_current( ctx );
+      if (R200_DEBUG & DEBUG_VFMT)
 	 fprintf(stderr, "reinstall on update_current\n");
       _mesa_install_exec_vtxfmt( ctx, &rmesa->vb.vtxfmt );
       ctx->Driver.NeedFlush &= ~FLUSH_UPDATE_CURRENT;
    }
 
    if (flags & FLUSH_STORED_VERTICES) {
-      radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
+      r200ContextPtr rmesa = R200_CONTEXT( ctx );
       assert (rmesa->dma.flush == 0 ||
 	      rmesa->dma.flush == flush_prims);
       if (rmesa->dma.flush == flush_prims)
-	 flush_prims( RADEON_CONTEXT( ctx ) );
+	 flush_prims( R200_CONTEXT( ctx ) );
       ctx->Driver.NeedFlush &= ~FLUSH_STORED_VERTICES;
    }
 }
@@ -922,24 +921,24 @@ static void radeonFlushVertices( GLcontext *ctx, GLuint flags )
  */
 
 
-void radeonVtxfmtInit( GLcontext *ctx )
+void r200VtxfmtInit( GLcontext *ctx )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
+   r200ContextPtr rmesa = R200_CONTEXT( ctx );
    GLvertexformat *vfmt = &(rmesa->vb.vtxfmt);
 
    MEMSET( vfmt, 0, sizeof(GLvertexformat) );
 
    /* Hook in chooser functions for codegen, etc:
     */
-   radeonVtxfmtInitChoosers( vfmt );
+   r200VtxfmtInitChoosers( vfmt );
 
    /* Handled fully in supported states, but no codegen:
     */
-   vfmt->Materialfv = radeon_Materialfv;
+   vfmt->Materialfv = r200_Materialfv;
    vfmt->ArrayElement = _ae_loopback_array_elt;	        /* generic helper */
    vfmt->Rectf = _mesa_noop_Rectf;			/* generic helper */
-   vfmt->Begin = radeon_Begin;
-   vfmt->End = radeon_End;
+   vfmt->Begin = r200_Begin;
+   vfmt->End = r200_End;
 
    /* Fallback for performance reasons:  (Fix with cva/elt path here and
     * dmatmp2.h style primitive-merging)
@@ -947,9 +946,9 @@ void radeonVtxfmtInit( GLcontext *ctx )
     * These should call NotifyBegin(), as should _tnl_EvalMesh, to allow
     * a driver-hook.
     */
-   vfmt->DrawArrays = radeon_fallback_DrawArrays;
-   vfmt->DrawElements = radeon_fallback_DrawElements;
-   vfmt->DrawRangeElements = radeon_fallback_DrawRangeElements; 
+   vfmt->DrawArrays = r200_fallback_DrawArrays;
+   vfmt->DrawElements = r200_fallback_DrawElements;
+   vfmt->DrawRangeElements = r200_fallback_DrawRangeElements; 
 
 
    /* Not active in supported states; just keep ctx->Current uptodate:
@@ -964,29 +963,29 @@ void radeonVtxfmtInit( GLcontext *ctx )
 
    /* Active but unsupported -- fallback if we receive these:
     */
-   vfmt->CallList = radeon_fallback_CallList;
-   vfmt->EvalCoord1f = radeon_fallback_EvalCoord1f;
-   vfmt->EvalCoord1fv = radeon_fallback_EvalCoord1fv;
-   vfmt->EvalCoord2f = radeon_fallback_EvalCoord2f;
-   vfmt->EvalCoord2fv = radeon_fallback_EvalCoord2fv;
-   vfmt->EvalMesh1 = radeon_fallback_EvalMesh1;
-   vfmt->EvalMesh2 = radeon_fallback_EvalMesh2;
-   vfmt->EvalPoint1 = radeon_fallback_EvalPoint1;
-   vfmt->EvalPoint2 = radeon_fallback_EvalPoint2;
-   vfmt->TexCoord3f = radeon_fallback_TexCoord3f;
-   vfmt->TexCoord3fv = radeon_fallback_TexCoord3fv;
-   vfmt->TexCoord4f = radeon_fallback_TexCoord4f;
-   vfmt->TexCoord4fv = radeon_fallback_TexCoord4fv;
-   vfmt->MultiTexCoord3fARB = radeon_fallback_MultiTexCoord3fARB;
-   vfmt->MultiTexCoord3fvARB = radeon_fallback_MultiTexCoord3fvARB;
-   vfmt->MultiTexCoord4fARB = radeon_fallback_MultiTexCoord4fARB;
-   vfmt->MultiTexCoord4fvARB = radeon_fallback_MultiTexCoord4fvARB;
-   vfmt->Vertex4f = radeon_fallback_Vertex4f;
-   vfmt->Vertex4fv = radeon_fallback_Vertex4fv;
+   vfmt->CallList = r200_fallback_CallList;
+   vfmt->EvalCoord1f = r200_fallback_EvalCoord1f;
+   vfmt->EvalCoord1fv = r200_fallback_EvalCoord1fv;
+   vfmt->EvalCoord2f = r200_fallback_EvalCoord2f;
+   vfmt->EvalCoord2fv = r200_fallback_EvalCoord2fv;
+   vfmt->EvalMesh1 = r200_fallback_EvalMesh1;
+   vfmt->EvalMesh2 = r200_fallback_EvalMesh2;
+   vfmt->EvalPoint1 = r200_fallback_EvalPoint1;
+   vfmt->EvalPoint2 = r200_fallback_EvalPoint2;
+   vfmt->TexCoord3f = r200_fallback_TexCoord3f;
+   vfmt->TexCoord3fv = r200_fallback_TexCoord3fv;
+   vfmt->TexCoord4f = r200_fallback_TexCoord4f;
+   vfmt->TexCoord4fv = r200_fallback_TexCoord4fv;
+   vfmt->MultiTexCoord3fARB = r200_fallback_MultiTexCoord3fARB;
+   vfmt->MultiTexCoord3fvARB = r200_fallback_MultiTexCoord3fvARB;
+   vfmt->MultiTexCoord4fARB = r200_fallback_MultiTexCoord4fARB;
+   vfmt->MultiTexCoord4fvARB = r200_fallback_MultiTexCoord4fvARB;
+   vfmt->Vertex4f = r200_fallback_Vertex4f;
+   vfmt->Vertex4fv = r200_fallback_Vertex4fv;
 
-   (void)radeon_fallback_vtxfmt;
+   (void)r200_fallback_vtxfmt;
 
-   TNL_CONTEXT(ctx)->Driver.NotifyBegin = radeonNotifyBegin;
+   TNL_CONTEXT(ctx)->Driver.NotifyBegin = r200NotifyBegin;
 
    vb.context = ctx;
    rmesa->vb.enabled = 1;
@@ -1020,7 +1019,7 @@ void radeonVtxfmtInit( GLcontext *ctx )
    make_empty_list( &rmesa->vb.dfn_cache.MultiTexCoord1fARB );
    make_empty_list( &rmesa->vb.dfn_cache.MultiTexCoord1fvARB );
 
-   radeonInitCodegen( &rmesa->vb.codegen );
+   r200InitCodegen( &rmesa->vb.codegen );
 }
 
 static void free_funcs( struct dynfn *l )
@@ -1033,9 +1032,9 @@ static void free_funcs( struct dynfn *l )
    }
 }
 
-void radeonVtxfmtUnbindContext( GLcontext *ctx )
+void r200VtxfmtUnbindContext( GLcontext *ctx )
 {
-   if (RADEON_CONTEXT(ctx)->vb.installed) {
+   if (R200_CONTEXT(ctx)->vb.installed) {
       assert(vb.context == ctx);
       VFMT_FALLBACK_OUTSIDE_BEGIN_END( __FUNCTION__ );
    }
@@ -1044,9 +1043,9 @@ void radeonVtxfmtUnbindContext( GLcontext *ctx )
 }
 
 
-void radeonVtxfmtMakeCurrent( GLcontext *ctx )
+void r200VtxfmtMakeCurrent( GLcontext *ctx )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
+   r200ContextPtr rmesa = R200_CONTEXT( ctx );
 
 #if defined(THREADS)
    static GLboolean ThreadSafe = GL_FALSE;  /* In thread-safe mode? */
@@ -1060,7 +1059,7 @@ void radeonVtxfmtMakeCurrent( GLcontext *ctx )
       else if (knownID != _glthread_GetID()) {
          ThreadSafe = GL_TRUE;
 
-	 if (RADEON_DEBUG & (DEBUG_DRI|DEBUG_VFMT))
+	 if (R200_DEBUG & (DEBUG_DRI|DEBUG_VFMT))
 	    fprintf(stderr, "**** Multithread situation!\n");
       }
    }
@@ -1069,14 +1068,14 @@ void radeonVtxfmtMakeCurrent( GLcontext *ctx )
 #endif
 
    if (rmesa->vb.enabled) {
-      TNL_CONTEXT(ctx)->Driver.NotifyBegin = radeonNotifyBegin;
+      TNL_CONTEXT(ctx)->Driver.NotifyBegin = r200NotifyBegin;
    }
 }
 
 
-void radeonVtxfmtDestroy( GLcontext *ctx )
+void r200VtxfmtDestroy( GLcontext *ctx )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
+   r200ContextPtr rmesa = R200_CONTEXT( ctx );
 
    count_funcs( rmesa );
    free_funcs( &rmesa->vb.dfn_cache.Vertex2f );

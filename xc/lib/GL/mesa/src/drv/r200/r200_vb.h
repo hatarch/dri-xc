@@ -1,8 +1,7 @@
 /* $XFree86$ */
 /**************************************************************************
 
-Copyright 2000, 2001 ATI Technologies Inc., Ontario, Canada, and
-                     VA Linux Systems Inc., Fremont, California.
+Copyright 2002 Tungsten Graphics Inc, Cedar Park, TX.
 
 All Rights Reserved.
 
@@ -20,7 +19,7 @@ Software.
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
-ATI, VA LINUX SYSTEMS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
+TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
@@ -29,46 +28,45 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * Authors:
- *   Keith Whitwell <keithw@valinux.com>
- *
+ *   Keith Whitwell <keith@tungstengraphics.com>
  */
 
-#ifndef RADEONVB_INC
-#define RADEONVB_INC
+#ifndef R200VB_INC
+#define R200VB_INC
 
 #include "mtypes.h"
 #include "swrast/swrast.h"
-#include "radeon_context.h"
+#include "r200_context.h"
 
-#define _RADEON_NEW_VERTEX_STATE (_DD_NEW_SEPARATE_SPECULAR |	\
+#define _R200_NEW_VERTEX_STATE (_DD_NEW_SEPARATE_SPECULAR |	\
                                   _DD_NEW_TRI_LIGHT_TWOSIDE |	\
                                   _DD_NEW_TRI_UNFILLED |	\
 			          _NEW_TEXTURE |		\
 			          _NEW_FOG)
 
-extern void radeonCheckTexSizes( GLcontext *ctx );
-extern void radeonChooseVertexState( GLcontext *ctx );
+extern void r200CheckTexSizes( GLcontext *ctx );
+extern void r200ChooseVertexState( GLcontext *ctx );
 
-extern void radeonBuildVertices( GLcontext *ctx, GLuint start, GLuint count,
+extern void r200BuildVertices( GLcontext *ctx, GLuint start, GLuint count,
 				 GLuint newinputs );
 
-extern void radeonPrintSetupFlags(char *msg, GLuint flags );
+extern void r200PrintSetupFlags(char *msg, GLuint flags );
 
-extern void radeonInitVB( GLcontext *ctx );
-extern void radeonFreeVB( GLcontext *ctx );
+extern void r200InitVB( GLcontext *ctx );
+extern void r200FreeVB( GLcontext *ctx );
 
-extern void radeon_emit_contiguous_verts( GLcontext *ctx,
+extern void r200_emit_contiguous_verts( GLcontext *ctx,
 					  GLuint start,
 					  GLuint count );
 
-extern void radeon_emit_indexed_verts( GLcontext *ctx,
+extern void r200_emit_indexed_verts( GLcontext *ctx,
 				       GLuint start,
 				       GLuint count );
 
-extern void radeon_translate_vertex( GLcontext *ctx, 
-				     const radeonVertex *src, 
+extern void r200_translate_vertex( GLcontext *ctx, 
+				     const r200Vertex *src, 
 				     SWvertex *dst );
 
-extern void radeon_print_vertex( GLcontext *ctx, const radeonVertex *v );
+extern void r200_print_vertex( GLcontext *ctx, const r200Vertex *v );
 
 #endif
