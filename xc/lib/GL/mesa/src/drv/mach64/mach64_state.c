@@ -928,12 +928,11 @@ void mach64EmitHwStateLocked( mach64ContextPtr mmesa )
       mach64DDPrintDirty( __FUNCTION__, mmesa->dirty );
    }
 
-   if ( t0 && t1 ) {
+   if ( t0 && t1 && mmesa->mach64Screen->numTexHeaps > 1 ) {
       if (t0->heap != t1->heap || 
-	  (mmesa->dirty & MACH64_UPLOAD_TEX0IMAGE) ||
-	  (mmesa->dirty & MACH64_UPLOAD_TEX1IMAGE)) {
+	     (mmesa->dirty & MACH64_UPLOAD_TEX0IMAGE) ||
+	     (mmesa->dirty & MACH64_UPLOAD_TEX1IMAGE))
 	 mach64UploadMultiTexImages( mmesa, t0, t1 );
-      }
    } else {
       if ( mmesa->dirty & MACH64_UPLOAD_TEX0IMAGE ) {
 	 if ( t0 ) mach64UploadTexImages( mmesa, t0 );

@@ -59,7 +59,7 @@ typedef struct {
    int AGPMode;
 
    /* Shared Texture data */
-   int numTexHeaps;
+   int firstTexHeap, numTexHeaps;
    int texOffset[MACH64_NR_TEX_HEAPS];
    int texSize[MACH64_NR_TEX_HEAPS];
    int logTexGranularity[MACH64_NR_TEX_HEAPS];

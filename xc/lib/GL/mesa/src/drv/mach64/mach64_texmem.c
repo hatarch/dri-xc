@@ -647,8 +647,8 @@ void mach64UploadTexImages( mach64ContextPtr mmesa, mach64TexObjPtr t )
 	 }
 	 if ( mmesa->TexObjList[heap].prev == &mmesa->TexObjList[heap] ) {
 	    if ( mmesa->mach64Screen->IsPCI ) {
-	       fprintf( stderr, "mach64UploadTexImages: upload texture "
-			"failure on local texture heaps, sz=%d\n",
+	       fprintf( stderr, "%s: upload texture failure on "
+			"local texture heaps, sz=%d\n", __FUNCTION__,
 			t->size );
 	       return;
 	    } else if ( heap == MACH64_CARD_HEAP ) {
@@ -656,11 +656,11 @@ void mach64UploadTexImages( mach64ContextPtr mmesa, mach64TexObjPtr t )
 	       continue;
 	    } else {
 	      int i;
-	       fprintf( stderr, "mach64UploadTexImages: upload texture "
-			"failure on both local and AGP texture heaps, "
-			"sz=%d\n",
+	       fprintf( stderr, "%s: upload texture failure on "
+			"%sAGP texture heaps, sz=%d\n", __FUNCTION__,
+			mmesa->firstTexHeap == MACH64_CARD_HEAP ? "both local and " : "",
 			t->size );
-	       for ( i = 0 ; i < mmesa->lastTexHeap ; i++ ) {
+	       for ( i = mmesa->firstTexHeap ; i < mmesa->lastTexHeap ; i++ ) {
 		  mach64PrintLocalLRU( mmesa, i );
 	          mmDumpMemInfo( mmesa->texHeap[i] );
 	       }
@@ -777,9 +777,8 @@ void mach64UploadMultiTexImages( mach64ContextPtr mmesa,
 	 }
 	 if ( mmesa->TexObjList[heap].prev == &mmesa->TexObjList[heap] ) {
 	    if ( mmesa->mach64Screen->IsPCI ) {
-	       fprintf( stderr, "%s: upload texture "
-			"failure on local texture heaps, "
-			"tex0 sz=%d  tex1 sz=%d\n", __FUNCTION__, 
+	       fprintf( stderr, "%s: upload texture failure on local "
+			"texture heaps, tex0 sz=%d  tex1 sz=%d\n", __FUNCTION__, 
 			t0->size, t1->size );
 	       return;
 	    } else if ( heap == MACH64_CARD_HEAP ) {
@@ -796,11 +795,11 @@ void mach64UploadMultiTexImages( mach64ContextPtr mmesa,
 	       continue;
 	    } else {
 	      int i;
-	       fprintf( stderr, "%s: upload texture "
-			"failure on both local and AGP texture heaps, "
-			"tex0 sz=%d  tex1 sz=%d\n", __FUNCTION__,
+	       fprintf( stderr, "%s: upload texture failure on %s"
+			"AGP texture heaps, tex0 sz=%d  tex1 sz=%d\n", __FUNCTION__,
+			mmesa->firstTexHeap == MACH64_CARD_HEAP ? "both local and " : "",
 			t0->size, t1->size );
-	       for ( i = 0 ; i < mmesa->lastTexHeap ; i++ ) {
+	       for ( i = mmesa->firstTexHeap ; i < mmesa->lastTexHeap ; i++ ) {
 		  mach64PrintLocalLRU( mmesa, i );
 	          mmDumpMemInfo( mmesa->texHeap[i] );
 	       }

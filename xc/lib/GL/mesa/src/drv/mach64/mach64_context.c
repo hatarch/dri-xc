@@ -153,12 +153,14 @@ GLboolean mach64CreateContext( Display *dpy, const __GLcontextModes *glVisual,
 
    make_empty_list( &mmesa->SwappedOut );
 
-   for ( i = 0 ; i < mach64Screen->numTexHeaps ; i++ ) {
+   mmesa->firstTexHeap = mach64Screen->firstTexHeap;
+   mmesa->lastTexHeap = mach64Screen->firstTexHeap + mach64Screen->numTexHeaps;
+
+   for ( i = mmesa->firstTexHeap ; i < mmesa->lastTexHeap ; i++ ) {
       make_empty_list( &mmesa->TexObjList[i] );
       mmesa->texHeap[i] = mmInit( 0, mach64Screen->texSize[i] );
       mmesa->lastTexAge[i] = -1;
    }
-   mmesa->lastTexHeap = mach64Screen->numTexHeaps;
 
    mmesa->RenderIndex = -1;		/* Impossible value */
    mmesa->vert_buf = NULL;
@@ -239,7 +241,7 @@ void mach64DestroyContext( __DRIcontextPrivate *driContextPriv  )
          mach64TexObjPtr t, next_t;
          int i;
 
-         for ( i = 0 ; i < mmesa->mach64Screen->numTexHeaps ; i++ ) {
+         for ( i = mmesa->firstTexHeap ; i < mmesa->lastTexHeap ; i++ ) {
             foreach_s ( t, next_t, &mmesa->TexObjList[i] ) {
                mach64DestroyTexObj( mmesa, t );
             }

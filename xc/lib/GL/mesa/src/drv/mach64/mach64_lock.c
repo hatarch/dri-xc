@@ -82,7 +82,7 @@ void mach64GetLock( mach64ContextPtr mmesa, GLuint flags )
       mmesa->dirty = MACH64_UPLOAD_ALL;
    }
 
-   for ( i = 0 ; i < mmesa->lastTexHeap ; i++ ) {
+   for ( i = mmesa->firstTexHeap ; i < mmesa->lastTexHeap ; i++ ) {
       if ( sarea->texAge[i] != mmesa->lastTexAge[i] ) {
 	 mach64AgeTextures( mmesa, i );
       }

@@ -108,11 +108,18 @@ mach64CreateScreen( __DRIscreenPrivate *driScreen )
 
    if ( mach64Screen->IsPCI ) {
       mach64Screen->numTexHeaps = MACH64_NR_TEX_HEAPS - 1;
+      mach64Screen->firstTexHeap = MACH64_CARD_HEAP;
       mach64Screen->texOffset[MACH64_AGP_HEAP] = 0;
       mach64Screen->texSize[MACH64_AGP_HEAP] = 0;
       mach64Screen->logTexGranularity[MACH64_AGP_HEAP] = 0;
    } else {
-      mach64Screen->numTexHeaps = MACH64_NR_TEX_HEAPS;
+      if (mach64Screen->texSize[MACH64_CARD_HEAP] > 0) {
+	 mach64Screen->numTexHeaps = MACH64_NR_TEX_HEAPS;
+	 mach64Screen->firstTexHeap = MACH64_CARD_HEAP;
+      } else {
+	 mach64Screen->numTexHeaps = MACH64_NR_TEX_HEAPS - 1;
+	 mach64Screen->firstTexHeap = MACH64_AGP_HEAP;
+      }
       mach64Screen->texOffset[MACH64_AGP_HEAP] = serverInfo->agpTextureOffset;
       mach64Screen->texSize[MACH64_AGP_HEAP] = serverInfo->agpSize;
       mach64Screen->logTexGranularity[MACH64_AGP_HEAP] = serverInfo->logAgpTextureGranularity;
