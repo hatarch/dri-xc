@@ -94,7 +94,7 @@ GLboolean mach64CreateContext( const __GLcontextModes *glVisual,
    int i, heap;
 
 #if DO_DEBUG
-   MACH64_DEBUG = driParseDebugString(getenv("DRI_MACH64_DEBUG"), debug_control);
+   MACH64_DEBUG = driParseDebugString(getenv("MACH64_DEBUG"), debug_control);
 #endif
 
    /* Allocate the mach64 context */
