@@ -1388,8 +1388,7 @@ RADEONDRIShadowUpdate (ScreenPtr pScreen, shadowBufPtr pBuf)
    /* Don't want to do this when no 3d is active and pages are
     * right-way-round :
     */
-   if (!info->allowPageFlip ||
-       (!info->have3DWindows && pSAREAPriv->pfCurrentPage == 0))
+   if (!pSAREAPriv->pfAllowPageFlip && pSAREAPriv->pfCurrentPage == 0)
       return;
 
    (*info->accel->SetupForScreenToScreenCopy)(pScrn, 
@@ -1410,40 +1409,13 @@ RADEONDRIShadowUpdate (ScreenPtr pScreen, shadowBufPtr pBuf)
 
 
 static void
-RADEONDRITransitionSingleToMulti3d(ScreenPtr pScreen)
-{
-   /* Tell the clients not to pageflip.  How?
-    *   -- Field in sarea, plus bumping the window counters.
-    *   -- DRM needs to cope with Front-to-Back swapbuffers.
-    */
-   RADEONSAREAPrivPtr pSAREAPriv = DRIGetSAREAPrivate(pScreen);
-   pSAREAPriv->pfAllowPageFlip = 0;
-}
-
-static void
-RADEONDRITransitionMultiToSingle3d(ScreenPtr pScreen)
-{
-   /* Let the remaining 3d app start page flipping again.
-    */
-   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-   RADEONInfoPtr info = RADEONPTR(pScrn);
-   RADEONSAREAPrivPtr pSAREAPriv = DRIGetSAREAPrivate(pScreen);
-
-   if (info->allowPageFlip) 
-      pSAREAPriv->pfAllowPageFlip = 1;
-}
-
-
-static void
-RADEONDRITransitionTo3d(ScreenPtr pScreen)
+RADEONEnablePageFlip(ScreenPtr pScreen)
 {
    ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
    RADEONInfoPtr info = RADEONPTR(pScrn);
    RADEONSAREAPrivPtr pSAREAPriv = DRIGetSAREAPrivate(pScreen);
 
-   /* Do we have to repair the back buffer?
-    */
-   if (info->allowPageFlip && !pSAREAPriv->pfAllowPageFlip) {
+   if (info->allowPageFlip) {
       /* Duplicate the frontbuffer to the backbuffer:
        */
       (*info->accel->SetupForScreenToScreenCopy)(pScrn, 
@@ -1460,6 +1432,42 @@ RADEONDRITransitionTo3d(ScreenPtr pScreen)
 	
       pSAREAPriv->pfAllowPageFlip = 1;
    }
+}
+
+static void
+RADEONDisablePageFlip(ScreenPtr pScreen)
+{
+   RADEONSAREAPrivPtr pSAREAPriv = DRIGetSAREAPrivate(pScreen);
+
+   pSAREAPriv->pfAllowPageFlip = 0;
+}
+
+static void
+RADEONDRITransitionSingleToMulti3d(ScreenPtr pScreen)
+{
+   /* Tell the clients not to pageflip.  How?
+    *   -- Field in sarea, plus bumping the window counters.
+    *   -- DRM needs to cope with Front-to-Back swapbuffers.
+    */
+   RADEONDisablePageFlip(pScreen);
+}
+
+static void
+RADEONDRITransitionMultiToSingle3d(ScreenPtr pScreen)
+{
+   /* Let the remaining 3d app start page flipping again.
+    */
+   RADEONEnablePageFlip(pScreen);
+}
+
+
+static void
+RADEONDRITransitionTo3d(ScreenPtr pScreen)
+{
+   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+   RADEONInfoPtr info = RADEONPTR(pScrn);
+
+   RADEONEnablePageFlip(pScreen);
 
    info->have3DWindows = 1;
 }
@@ -1475,7 +1483,7 @@ RADEONDRITransitionTo2d(ScreenPtr pScreen)
    /* Shut down shadowing if we've made it back to the front page: 
     */
    if (pSAREAPriv->pfCurrentPage == 0) {
-      pSAREAPriv->pfAllowPageFlip = 0;
+      RADEONDisablePageFlip(pScreen);
    }
    else {
       xf86DrvMsg(pScreen->myNum, X_WARNING,
