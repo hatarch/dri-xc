@@ -1,3 +1,4 @@
+/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
@@ -255,7 +256,7 @@ get_static_proc_offset(const char *funcName)
 static GLvoid *
 get_static_proc_address(const char *funcName)
 {
-   GLuint i = get_static_proc_offset(funcName);
+   GLint i = get_static_proc_offset(funcName);
    if (i >= 0)
       return static_functions[i].Address;
    else
@@ -571,6 +572,20 @@ _glapi_check_table(const struct _glapi_table *table)
       GLuint offset = (istextureFunc - (char *) table) / sizeof(void *);
       assert(istextureOffset == _gloffset_IsTextureEXT);
       assert(istextureOffset == offset);
+   }
+   {
+      GLuint lockarraysOffset = _glapi_get_proc_offset("glLockArraysEXT");
+      char *lockarraysFunc = (char*) &table->LockArraysEXT;
+      GLuint offset = (lockarraysFunc - (char *) table) / sizeof(void *);
+      assert(lockarraysOffset == _gloffset_LockArraysEXT);
+      assert(lockarraysOffset == offset);
+   }
+   {
+      GLuint resizebuffersOffset = _glapi_get_proc_offset("glResizeBuffersMESA");
+      char *resizebuffersFunc = (char*) &table->ResizeBuffersMESA;
+      GLuint offset = (resizebuffersFunc - (char *) table) / sizeof(void *);
+      assert(resizebuffersOffset == _gloffset_ResizeBuffersMESA);
+      assert(resizebuffersOffset == offset);
    }
 #endif
 }
@@ -1415,7 +1430,30 @@ static struct name_address_pair static_functions[] = {
 #else
 #define NAME(X) NotImplemented
 #endif
-	{ "glWindowPos4fMESA", (GLvoid *) NAME(glWindowPos4fMESA) },
+        { "glWindowPos2dMESA", (GLvoid *) NAME(glWindowPos2dMESA) },
+        { "glWindowPos2dvMESA", (GLvoid *) NAME(glWindowPos2dvMESA) },
+        { "glWindowPos2fMESA", (GLvoid *) NAME(glWindowPos2fMESA) },
+        { "glWindowPos2fvMESA", (GLvoid *) NAME(glWindowPos2fvMESA) },
+        { "glWindowPos2iMESA", (GLvoid *) NAME(glWindowPos2iMESA) },
+        { "glWindowPos2ivMESA", (GLvoid *) NAME(glWindowPos2ivMESA) },
+        { "glWindowPos2sMESA", (GLvoid *) NAME(glWindowPos2sMESA) },
+        { "glWindowPos2svMESA", (GLvoid *) NAME(glWindowPos2svMESA) },
+        { "glWindowPos3dMESA", (GLvoid *) NAME(glWindowPos3dMESA) },
+        { "glWindowPos3dvMESA", (GLvoid *) NAME(glWindowPos3dvMESA) },
+        { "glWindowPos3fMESA", (GLvoid *) NAME(glWindowPos3fMESA) },
+        { "glWindowPos3fvMESA", (GLvoid *) NAME(glWindowPos3fvMESA) },
+        { "glWindowPos3iMESA", (GLvoid *) NAME(glWindowPos3iMESA) },
+        { "glWindowPos3ivMESA", (GLvoid *) NAME(glWindowPos3ivMESA) },
+        { "glWindowPos3sMESA", (GLvoid *) NAME(glWindowPos3sMESA) },
+        { "glWindowPos3svMESA", (GLvoid *) NAME(glWindowPos3svMESA) },
+        { "glWindowPos4dMESA", (GLvoid *) NAME(glWindowPos4dMESA) },
+        { "glWindowPos4dvMESA", (GLvoid *) NAME(glWindowPos4dvMESA) },
+        { "glWindowPos4fMESA", (GLvoid *) NAME(glWindowPos4fMESA) },
+        { "glWindowPos4fvMESA", (GLvoid *) NAME(glWindowPos4fvMESA) },
+        { "glWindowPos4iMESA", (GLvoid *) NAME(glWindowPos4iMESA) },
+        { "glWindowPos4ivMESA", (GLvoid *) NAME(glWindowPos4ivMESA) },
+        { "glWindowPos4sMESA", (GLvoid *) NAME(glWindowPos4sMESA) },
+        { "glWindowPos4svMESA", (GLvoid *) NAME(glWindowPos4svMESA) },
 #undef NAME
 
 	/* GL_MESA_resize_buffers */

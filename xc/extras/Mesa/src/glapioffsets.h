@@ -1,3 +1,4 @@
+/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
@@ -502,11 +503,11 @@
                               
 /* 11. GL_EXT_histogram */
 #define _gloffset_GetHistogramEXT			(_EXTBASE + 13)
-#define _gloffset_GetHistogramParameterfvEXT		(_EXTBASE + 15)
-#define _gloffset_GetHistogramParameterivEXT		(_EXTBASE + 14)
+#define _gloffset_GetHistogramParameterfvEXT		(_EXTBASE + 14)
+#define _gloffset_GetHistogramParameterivEXT		(_EXTBASE + 15)
 #define _gloffset_GetMinmaxEXT				(_EXTBASE + 16)
-#define _gloffset_GetMinmaxParameterfvEXT		(_EXTBASE + 18)
-#define _gloffset_GetMinmaxParameterivEXT		(_EXTBASE + 17)
+#define _gloffset_GetMinmaxParameterfvEXT		(_EXTBASE + 17)
+#define _gloffset_GetMinmaxParameterivEXT		(_EXTBASE + 18)
 #define _gloffset_HistogramEXT				(_EXTBASE + 19)
 #define _gloffset_MinmaxEXT				(_EXTBASE + 20)
 #define _gloffset_ResetHistogramEXT			(_EXTBASE + 21)
@@ -575,8 +576,8 @@
 /* 24. GL_SGIS_texture_lod - no functions */
 
 /* 25. GL_SGIS_multisample */
-#define _gloffset_SampleMaskSGIS			(_EXTBASE + 54)
-#define _gloffset_SamplePatternSGIS			(_EXTBASE + 55)
+#define _gloffset_SampleMaskSGIS			(_EXTBASE + 59)
+#define _gloffset_SamplePatternSGIS			(_EXTBASE + 60)
 
 /* 26. ??? */
 
@@ -587,15 +588,15 @@
 /* 29. ??? */
 
 /* 30. GL_EXT_vertex_array */
-#define _gloffset_ArrayElementEXT			(_EXTBASE + 56)
-#define _gloffset_ColorPointerEXT			(_EXTBASE + 57)
-#define _gloffset_DrawArraysEXT				(_EXTBASE + 58)
-#define _gloffset_EdgeFlagPointerEXT			(_EXTBASE + 59)
-#define _gloffset_GetPointervEXT			(_EXTBASE + 60)
-#define _gloffset_IndexPointerEXT			(_EXTBASE + 61)
-#define _gloffset_NormalPointerEXT			(_EXTBASE + 62)
-#define _gloffset_TexCoordPointerEXT			(_EXTBASE + 63)
-#define _gloffset_VertexPointerEXT			(_EXTBASE + 64)
+#define _gloffset_ArrayElementEXT			(_EXTBASE + 61)
+#define _gloffset_ColorPointerEXT			(_EXTBASE + 62)
+#define _gloffset_DrawArraysEXT				(_EXTBASE + 63)
+#define _gloffset_EdgeFlagPointerEXT			(_EXTBASE + 64)
+#define _gloffset_GetPointervEXT			(_EXTBASE + 65)
+#define _gloffset_IndexPointerEXT			(_EXTBASE + 66)
+#define _gloffset_NormalPointerEXT			(_EXTBASE + 67)
+#define _gloffset_TexCoordPointerEXT			(_EXTBASE + 68)
+#define _gloffset_VertexPointerEXT			(_EXTBASE + 69)
 
 /* 31. GL_EXT_misc_attribute - no functions */
 
@@ -610,7 +611,7 @@
 /* 36. GL_SGIS_texture_border_clamp - no functions */
 
 /* 37. GL_EXT_blend_minmax */
-#define _gloffset_BlendEquationEXT			(_EXTBASE + 65)
+#define _gloffset_BlendEquationEXT			(_EXTBASE + 70)
 
 /* 38. GL_EXT_blend_subtract - no functions */
 
@@ -641,39 +642,39 @@
 /* 51. GL_SGIS_texture_select - no functions */
 
 /* 52. GL_SGIX_sprite */
-#define _gloffset_SpriteParameterfSGIX			(_EXTBASE + 66)
-#define _gloffset_SpriteParameterfvSGIX			(_EXTBASE + 67)
-#define _gloffset_SpriteParameteriSGIX			(_EXTBASE + 68)
-#define _gloffset_SpriteParameterivSGIX			(_EXTBASE + 69)
+#define _gloffset_SpriteParameterfSGIX			(_EXTBASE + 71)
+#define _gloffset_SpriteParameterfvSGIX			(_EXTBASE + 72)
+#define _gloffset_SpriteParameteriSGIX			(_EXTBASE + 73)
+#define _gloffset_SpriteParameterivSGIX			(_EXTBASE + 74)
 
 /* 53. ??? */
 
 /* 54. GL_EXT_point_parameters */
-#define _gloffset_PointParameterfEXT			(_EXTBASE + 70)
-#define _gloffset_PointParameterfvEXT			(_EXTBASE + 71)
+#define _gloffset_PointParameterfEXT			(_EXTBASE + 75)
+#define _gloffset_PointParameterfvEXT			(_EXTBASE + 76)
 
 /* 55. GL_SGIX_instruments */
-#define _gloffset_InstrumentsBufferSGIX			(_EXTBASE + 72)
-#define _gloffset_StartInstrumentsSGIX			(_EXTBASE + 73)
-#define _gloffset_StopInstrumentsSGIX			(_EXTBASE + 74)
-#define _gloffset_ReadInstrumentsSGIX			(_EXTBASE + 75)
-#define _gloffset_PollInstrumentsSGIX			(_EXTBASE + 76)
-#define _gloffset_GetInstrumentsSGIX			(_EXTBASE + 77)
+#define _gloffset_InstrumentsBufferSGIX			(_EXTBASE + 77)
+#define _gloffset_StartInstrumentsSGIX			(_EXTBASE + 78)
+#define _gloffset_StopInstrumentsSGIX			(_EXTBASE + 79)
+#define _gloffset_ReadInstrumentsSGIX			(_EXTBASE + 80)
+#define _gloffset_PollInstrumentsSGIX			(_EXTBASE + 81)
+#define _gloffset_GetInstrumentsSGIX			(_EXTBASE + 82)
 
 /* 56. GL_SGIX_texture_scale_bias - no functions */
 
 /* 57. GL_SGIX_framezoom */
-#define _gloffset_FrameZoomSGIX				(_EXTBASE + 78)
+#define _gloffset_FrameZoomSGIX				(_EXTBASE + 83)
 
 /* 58. GL_SGIX_tag_sample_buffer - no functions */
 
 /* 59. ??? */
 
 /* 60. GL_SGIX_reference_plane */
-#define _gloffset_ReferencePlaneSGIX			(_EXTBASE + 79)
+#define _gloffset_ReferencePlaneSGIX			(_EXTBASE + 84)
 
 /* 61. GL_SGIX_flush_raster */
-#define _gloffset_FlushRasterSGIX			(_EXTBASE + 80)
+#define _gloffset_FlushRasterSGIX			(_EXTBASE + 85)
 
 /* 62. GLX_SGI_cushion - GLX functions */
 
@@ -684,12 +685,12 @@
 /* 65. GL_SGIX_fog_offset - no functions */
 
 /* 66. GL_HP_image_transform */
-#define _gloffset_GetImageTransformParameterfvHP	(_EXTBASE + 81)
-#define _gloffset_GetImageTransformParameterivHP	(_EXTBASE + 82)
-#define _gloffset_ImageTransformParameterfHP		(_EXTBASE + 83)
-#define _gloffset_ImageTransformParameterfvHP		(_EXTBASE + 84)
-#define _gloffset_ImageTransformParameteriHP		(_EXTBASE + 85)
-#define _gloffset_ImageTransformParameterivHP		(_EXTBASE + 86)
+#define _gloffset_GetImageTransformParameterfvHP	(_EXTBASE + 86)
+#define _gloffset_GetImageTransformParameterivHP	(_EXTBASE + 87)
+#define _gloffset_ImageTransformParameterfHP		(_EXTBASE + 88)
+#define _gloffset_ImageTransformParameterfvHP		(_EXTBASE + 89)
+#define _gloffset_ImageTransformParameteriHP		(_EXTBASE + 90)
+#define _gloffset_ImageTransformParameterivHP		(_EXTBASE + 91)
 
 /* 67. GL_HP_convolution_border_modes - no functions */
 
@@ -706,32 +707,32 @@
 /* 73. ??? */
 
 /* 74. GL_EXT_color_subtable */
-#define _gloffset_ColorSubTableEXT			(_EXTBASE + 87)
-#define _gloffset_CopyColorSubTableEXT			(_EXTBASE + 88)
+#define _gloffset_ColorSubTableEXT			(_EXTBASE + 92)
+#define _gloffset_CopyColorSubTableEXT			(_EXTBASE + 93)
 
 /* 75. GLU_EXT_object_space_tess - GLU functions */
 
 /* 76. GL_PGI_vertex_hints - no functions */
 
 /* 77. GL_PGI_misc_hints */
-#define _gloffset_HintPGI				(_EXTBASE + 89)
+#define _gloffset_HintPGI				(_EXTBASE + 94)
 
 /* 78. GL_EXT_paletted_texture */
 /* ColorSubTableEXT already defined */
-#define _gloffset_ColorTableEXT				(_EXTBASE + 91)
-#define _gloffset_GetColorTableEXT			(_EXTBASE + 92)
-#define _gloffset_GetColorTableParameterfvEXT		(_EXTBASE + 93)
-#define _gloffset_GetColorTableParameterivEXT		(_EXTBASE + 94)
+#define _gloffset_ColorTableEXT				(_EXTBASE + 95)
+#define _gloffset_GetColorTableEXT			(_EXTBASE + 96)
+#define _gloffset_GetColorTableParameterfvEXT		(_EXTBASE + 97)
+#define _gloffset_GetColorTableParameterivEXT		(_EXTBASE + 98)
 
 /* 79. GL_EXT_clip_volume_hint - no functions */
 
 /* 80. GL_SGIX_list_priority */
-#define _gloffset_GetListParameterfvSGIX		(_EXTBASE + 95)
-#define _gloffset_GetListParameterivSGIX		(_EXTBASE + 96)
-#define _gloffset_ListParameterfSGIX			(_EXTBASE + 97)
-#define _gloffset_ListParameterfvSGIX			(_EXTBASE + 98)
-#define _gloffset_ListParameteriSGIX			(_EXTBASE + 99)
-#define _gloffset_ListParameterivSGIX			(_EXTBASE + 100)
+#define _gloffset_GetListParameterfvSGIX		(_EXTBASE + 99)
+#define _gloffset_GetListParameterivSGIX		(_EXTBASE + 100)
+#define _gloffset_ListParameterfSGIX			(_EXTBASE + 101)
+#define _gloffset_ListParameterfvSGIX			(_EXTBASE + 102)
+#define _gloffset_ListParameteriSGIX			(_EXTBASE + 103)
+#define _gloffset_ListParameterivSGIX			(_EXTBASE + 104)
 
 /* 81. GL_SGIX_ir_instrument1 - no functions */
 
@@ -760,62 +761,62 @@
 /* 93. GL_EXT_index_texture - no functions */
 
 /* 94. GL_EXT_index_material */
-#define _gloffset_IndexMaterialEXT			(_EXTBASE + 101)
+#define _gloffset_IndexMaterialEXT			(_EXTBASE + 105)
 
 /* 95. GL_EXT_index_func */
-#define _gloffset_IndexFuncEXT				(_EXTBASE + 102)
+#define _gloffset_IndexFuncEXT				(_EXTBASE + 106)
 
 /* 96. GL_EXT_index_array_formats - no functions */
 
 /* 97. GL_EXT_compiled_vertex_array */
-#define _gloffset_LockArraysEXT				(_EXTBASE + 103)
-#define _gloffset_UnlockArraysEXT			(_EXTBASE + 104)
+#define _gloffset_LockArraysEXT				(_EXTBASE + 107)
+#define _gloffset_UnlockArraysEXT			(_EXTBASE + 108)
 
 /* 98. GL_EXT_cull_vertex */
-#define _gloffset_CullParameterfvEXT			(_EXTBASE + 105)
-#define _gloffset_CullParameterdvEXT			(_EXTBASE + 106)
+#define _gloffset_CullParameterfvEXT			(_EXTBASE + 109)
+#define _gloffset_CullParameterdvEXT			(_EXTBASE + 110)
 
 /* 99. ??? */
 
 /* 100. GLU_EXT_nurbs_tessellator - GLU functions */
 
 /* 173. GL_EXT/INGR_blend_func_separate */
-#define _gloffset_BlendFuncSeparateINGR			(_EXTBASE + 107)
+#define _gloffset_BlendFuncSeparateINGR			(_EXTBASE + 111)
 
 /* GL_MESA_window_pos */
-#define _gloffset_WindowPos2dMESA			(_EXTBASE + 108)
-#define _gloffset_WindowPos2dvMESA			(_EXTBASE + 109)
-#define _gloffset_WindowPos2fMESA			(_EXTBASE + 110)
-#define _gloffset_WindowPos2fvMESA			(_EXTBASE + 111)
-#define _gloffset_WindowPos2iMESA			(_EXTBASE + 112)
-#define _gloffset_WindowPos2ivMESA			(_EXTBASE + 113)
-#define _gloffset_WindowPos2sMESA			(_EXTBASE + 114)
-#define _gloffset_WindowPos2svMESA			(_EXTBASE + 115)
-#define _gloffset_WindowPos3dMESA			(_EXTBASE + 116)
-#define _gloffset_WindowPos3dvMESA			(_EXTBASE + 117)
-#define _gloffset_WindowPos3fMESA			(_EXTBASE + 118)
-#define _gloffset_WindowPos3fvMESA			(_EXTBASE + 119)
-#define _gloffset_WindowPos3iMESA			(_EXTBASE + 120)
-#define _gloffset_WindowPos3ivMESA			(_EXTBASE + 121)
-#define _gloffset_WindowPos3sMESA			(_EXTBASE + 122)
-#define _gloffset_WindowPos3svMESA			(_EXTBASE + 123)
-#define _gloffset_WindowPos4dMESA			(_EXTBASE + 124)
-#define _gloffset_WindowPos4dvMESA			(_EXTBASE + 125)
-#define _gloffset_WindowPos4fMESA			(_EXTBASE + 126)
-#define _gloffset_WindowPos4fvMESA			(_EXTBASE + 127)
-#define _gloffset_WindowPos4iMESA			(_EXTBASE + 128)
-#define _gloffset_WindowPos4ivMESA			(_EXTBASE + 129)
-#define _gloffset_WindowPos4sMESA			(_EXTBASE + 130)
-#define _gloffset_WindowPos4svMESA			(_EXTBASE + 131)
+#define _gloffset_WindowPos2dMESA			(_EXTBASE + 112)
+#define _gloffset_WindowPos2dvMESA			(_EXTBASE + 113)
+#define _gloffset_WindowPos2fMESA			(_EXTBASE + 114)
+#define _gloffset_WindowPos2fvMESA			(_EXTBASE + 115)
+#define _gloffset_WindowPos2iMESA			(_EXTBASE + 116)
+#define _gloffset_WindowPos2ivMESA			(_EXTBASE + 117)
+#define _gloffset_WindowPos2sMESA			(_EXTBASE + 118)
+#define _gloffset_WindowPos2svMESA			(_EXTBASE + 119)
+#define _gloffset_WindowPos3dMESA			(_EXTBASE + 120)
+#define _gloffset_WindowPos3dvMESA			(_EXTBASE + 121)
+#define _gloffset_WindowPos3fMESA			(_EXTBASE + 122)
+#define _gloffset_WindowPos3fvMESA			(_EXTBASE + 123)
+#define _gloffset_WindowPos3iMESA			(_EXTBASE + 124)
+#define _gloffset_WindowPos3ivMESA			(_EXTBASE + 125)
+#define _gloffset_WindowPos3sMESA			(_EXTBASE + 126)
+#define _gloffset_WindowPos3svMESA			(_EXTBASE + 127)
+#define _gloffset_WindowPos4dMESA			(_EXTBASE + 128)
+#define _gloffset_WindowPos4dvMESA			(_EXTBASE + 129)
+#define _gloffset_WindowPos4fMESA			(_EXTBASE + 130)
+#define _gloffset_WindowPos4fvMESA			(_EXTBASE + 131)
+#define _gloffset_WindowPos4iMESA			(_EXTBASE + 132)
+#define _gloffset_WindowPos4ivMESA			(_EXTBASE + 133)
+#define _gloffset_WindowPos4sMESA			(_EXTBASE + 134)
+#define _gloffset_WindowPos4svMESA			(_EXTBASE + 135)
 
 /* GL_MESA_resize_buffers */
-#define _gloffset_ResizeBuffersMESA			(_EXTBASE + 132)
+#define _gloffset_ResizeBuffersMESA			(_EXTBASE + 136)
 
 /* GL_ARB_transpose_matrix */
-#define _gloffset_LoadTransposeMatrixdARB		(_EXTBASE + 133)
-#define _gloffset_LoadTransposeMatrixfARB		(_EXTBASE + 134)
-#define _gloffset_MultTransposeMatrixdARB		(_EXTBASE + 135)
-#define _gloffset_MultTransposeMatrixfARB		(_EXTBASE + 136)
+#define _gloffset_LoadTransposeMatrixdARB		(_EXTBASE + 137)
+#define _gloffset_LoadTransposeMatrixfARB		(_EXTBASE + 138)
+#define _gloffset_MultTransposeMatrixdARB		(_EXTBASE + 139)
+#define _gloffset_MultTransposeMatrixfARB		(_EXTBASE + 140)
 
 
 
