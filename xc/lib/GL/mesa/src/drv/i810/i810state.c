@@ -316,8 +316,6 @@ static void i810DDScissor( GLcontext *ctx, GLint x, GLint y,
    imesa->scissor_rect.y2 = imesa->driDrawable->h - y;
 
 
-
-
    if (I810_DEBUG&DEBUG_VERBOSE_2D) 
       fprintf(stderr, "SET SCISSOR %d,%d-%d,%d\n", 
 	      imesa->scissor_rect.x1,
@@ -492,6 +490,8 @@ static void i810DDReducedPrimitiveChange( GLcontext *ctx, GLenum prim )
 
 /* Mesa calls this from the wrong place - it is called a very large
  * number of redundant times.
+ *
+ * Colormask can be simulated by multipass or multitexture techniques.
  */
 static GLboolean i810DDColorMask(GLcontext *ctx, 
 				 GLboolean r, GLboolean g, 
@@ -499,6 +499,7 @@ static GLboolean i810DDColorMask(GLcontext *ctx,
 {
    i810ContextPtr imesa = I810_CONTEXT( ctx );
    GLuint tmp = 0;
+   GLuint rv = 1;
 
    imesa->Fallback &= ~I810_FALLBACK_COLORMASK;
 
@@ -506,15 +507,17 @@ static GLboolean i810DDColorMask(GLcontext *ctx,
       tmp = imesa->Setup[I810_CTXREG_B2] | B2_FB_WRITE_ENABLE;
    } else if (!r && !g && !b) {
       tmp = imesa->Setup[I810_CTXREG_B2] & ~B2_FB_WRITE_ENABLE;
-   } else
+   } else {
+      rv = 0;
       imesa->Fallback |= I810_FALLBACK_COLORMASK;
+   }
       
    if (tmp != imesa->Setup[I810_CTXREG_B2]) {
       FLUSH_BATCH(imesa);
       imesa->Setup[I810_CTXREG_B2] = tmp;
    }
 
-   return 1;
+   return rv;
 }
 
 /* Seperate specular not fully implemented in hardware...  Needs
@@ -1124,6 +1127,10 @@ void i810DDUpdateState( GLcontext *ctx )
       i810DDChooseRenderState(ctx);  
       i810ChooseRasterSetupFunc(ctx);
    }
+
+   if (0) 
+      fprintf(stderr, "IndirectTriangles %x Fallback %x\n", 
+	      imesa->IndirectTriangles, imesa->Fallback);
    
    if (!imesa->Fallback)
    {

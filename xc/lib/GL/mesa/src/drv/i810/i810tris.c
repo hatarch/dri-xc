@@ -103,7 +103,7 @@ void i810DDTrifuncInit()
 void i810DDChooseRenderState( GLcontext *ctx )
 {
    i810ContextPtr imesa = I810_CONTEXT( ctx );
-   GLuint flags = ctx->TriangleCaps;
+   GLuint flags = ctx->IndirectTriangles;
 
    imesa->IndirectTriangles = 0;
 

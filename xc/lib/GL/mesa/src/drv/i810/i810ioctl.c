@@ -94,14 +94,17 @@ static drmBufPtr i810_get_buffer_ioctl( i810ContextPtr imesa )
 	  dma.granted_count) 
 	 break;
 
-      if (++cnt > 100) {
+      if (++cnt > 1000) {
 
-/*        if (I810_DEBUG&DEBUG_VERBOSE_IOCTL) */
-	 fprintf(stderr, "\n\nflush retcode %d idx %d sz %d count %d\n", retcode, dma.request_list[0], 
-		 dma.request_sizes[0], dma.granted_count);
+	 if (I810_DEBUG&DEBUG_VERBOSE_IOCTL) {
+	    fprintf(stderr, "\n\nflush retcode %d idx %d sz %d count %d\n", 
+		    retcode, dma.request_list[0], 
+		    dma.request_sizes[0], dma.granted_count);
 	 
-	 fprintf(stderr, "used %d size %d (ratio %.3f)\n", 
-		 _tot_used,  _tot_size, (float)_tot_size / (float)_tot_used);
+	    fprintf(stderr, "used %d size %d (ratio %.3f)\n", 
+		    _tot_used,  _tot_size, (float)_tot_size / (float)_tot_used);
+	 }
+
 	 ioctl(imesa->driFd, DRM_IOCTL_I810_FLUSH);
       }
    }
@@ -172,14 +175,15 @@ void i810WaitAgeLocked( i810ContextPtr imesa, int age  )
 {
    int i = 0;
 
-   fprintf(stderr, "waitagelocked\n");
+   if (0) fprintf(stderr, "waitagelocked\n");
 
    while (++i < 500000 && GET_DISPATCH_AGE(imesa) < age) {
       ioctl(imesa->driFd, DRM_IOCTL_I810_GETAGE);
    }
 
    if (GET_DISPATCH_AGE(imesa) < age) {
-      fprintf(stderr, "wait locked %d %d\n", age, GET_DISPATCH_AGE(imesa));
+      if (0)
+	 fprintf(stderr, "wait locked %d %d\n", age, GET_DISPATCH_AGE(imesa));
       ioctl(imesa->driFd, DRM_IOCTL_I810_FLUSH);
    }
 }
@@ -189,16 +193,17 @@ void i810WaitAge( i810ContextPtr imesa, int age  )
 {
    int i = 0, j;
 
-   fprintf(stderr, "waitage\n");
+   if (0) fprintf(stderr, "waitage\n");
 
-   while (++i < 5000 && GET_DISPATCH_AGE(imesa) < age) {
+   while (++i < 500000 && GET_DISPATCH_AGE(imesa) < age) {
       ioctl(imesa->driFd, DRM_IOCTL_I810_GETAGE);
    }
 
    if  (GET_DISPATCH_AGE(imesa) >= age)
       return;
 
-   while (++i < 500000 && GET_DISPATCH_AGE(imesa) < age) {
+   i = 0;
+   while (++i < 1000 && GET_DISPATCH_AGE(imesa) < age) {
       ioctl(imesa->driFd, DRM_IOCTL_I810_GETAGE);
       usleep(1000);
    }
@@ -210,8 +215,10 @@ void i810WaitAge( i810ContextPtr imesa, int age  )
     * touch the framebuffer, we really need to sleep *beyond* the
     * point where our last buffer clears the hardware.  
     */
-   if (imesa->any_contend)
-      usleep(30000); 
+   if (imesa->any_contend) {
+      if (0) fprintf(stderr, "zzz");
+      usleep(3000); 
+   }
 
    imesa->any_contend = 0;
 
@@ -219,7 +226,7 @@ void i810WaitAge( i810ContextPtr imesa, int age  )
 
       LOCK_HARDWARE(imesa);
       if (GET_DISPATCH_AGE(imesa) < age) {
-	 fprintf(stderr, "wait %d %d\n", age, GET_DISPATCH_AGE(imesa));
+	 if (0) fprintf(stderr, "wait %d %d\n", age, GET_DISPATCH_AGE(imesa));
 	 ioctl(imesa->driFd, DRM_IOCTL_I810_FLUSH);
       }
 
@@ -446,7 +453,7 @@ GLuint *i810AllocDwords( i810ContextPtr imesa, int dwords )
 static void i810DDFlush( GLcontext *ctx )
 {
    i810ContextPtr imesa = I810_CONTEXT( ctx );
-   fprintf(stderr, "glflush\n");
+   if (0) fprintf(stderr, "glflush\n");
    FLUSH_BATCH( imesa );
 }
 

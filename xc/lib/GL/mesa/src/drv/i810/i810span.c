@@ -34,8 +34,8 @@
 
 #define INIT_MONO_PIXEL(p) 
 
-#define CLIPPIXEL(_x,_y) (_x >= minx && _x <= maxx && \
-			  _y >= miny && _y <= maxy)
+#define CLIPPIXEL(_x,_y) (_x >= minx && _x < maxx && \
+			  _y >= miny && _y < maxy)
 
 
 #define CLIPSPAN(_x,_y,_n,_x1,_n1,_i)				\
@@ -44,10 +44,10 @@
             _n1 = _n;						\
 	    _x1 = _x;						\
 	    if (_x1 < minx) _i += (minx - _x1), _x1 = minx;	\
-	    if (_x1 + _n1 > maxx) n1 -= (_x1 + n1 - maxx);	\
+	    if (_x1 + _n1 >= maxx) n1 -= (_x1 + n1 - maxx) + 1;	\
          }
 
-#define Y_FLIP(_y) (height - _y)
+#define Y_FLIP(_y) (height - _y - 1)
 
 
 #define HW_LOCK()				\
