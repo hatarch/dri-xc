@@ -462,7 +462,7 @@ tdfx_readpixels_R5G6B5(GLcontext * ctx, GLint x, GLint y,
 
       LOCK_HARDWARE( fxMesa );
       info.size = sizeof(info);
-      if (grLfbLock(GR_LFB_READ_ONLY,
+      if (fxMesa->Glide.grLfbLock(GR_LFB_READ_ONLY,
 		    fxMesa->ReadBuffer,
 		    GR_LFBWRITEMODE_ANY,
 		    GR_ORIGIN_UPPER_LEFT, FXFALSE, &info)) {
@@ -484,7 +484,7 @@ tdfx_readpixels_R5G6B5(GLcontext * ctx, GLint x, GLint y,
 	    src -= srcStride;
 	 }
 
-	 grLfbUnlock(GR_LFB_READ_ONLY, fxMesa->ReadBuffer);
+	 fxMesa->Glide.grLfbUnlock(GR_LFB_READ_ONLY, fxMesa->ReadBuffer);
       }
       UNLOCK_HARDWARE( fxMesa );
       return;
@@ -520,7 +520,7 @@ tdfx_readpixels_R8G8B8A8(GLcontext * ctx, GLint x, GLint y,
 
       LOCK_HARDWARE(fxMesa);
       info.size = sizeof(info);
-      if (grLfbLock(GR_LFB_READ_ONLY,
+      if (fxMesa->Glide.grLfbLock(GR_LFB_READ_ONLY,
                     fxMesa->ReadBuffer,
                     GR_LFBWRITEMODE_ANY,
                     GR_ORIGIN_UPPER_LEFT, FXFALSE, &info))
@@ -544,7 +544,7 @@ tdfx_readpixels_R8G8B8A8(GLcontext * ctx, GLint x, GLint y,
             }
          }
 
-         grLfbUnlock(GR_LFB_READ_ONLY, fxMesa->ReadBuffer);
+         fxMesa->Glide.grLfbUnlock(GR_LFB_READ_ONLY, fxMesa->ReadBuffer);
       }
       UNLOCK_HARDWARE(fxMesa);
    }
@@ -614,7 +614,7 @@ tdfx_drawpixels_R8G8B8A8(GLcontext * ctx, GLint x, GLint y,
       }
 
       info.size = sizeof(info);
-      if (grLfbLock(GR_LFB_WRITE_ONLY,
+      if (fxMesa->Glide.grLfbLock(GR_LFB_WRITE_ONLY,
                     fxMesa->DrawBuffer,
                     GR_LFBWRITEMODE_8888,
                     GR_ORIGIN_UPPER_LEFT, FXTRUE, &info))
@@ -640,7 +640,7 @@ tdfx_drawpixels_R8G8B8A8(GLcontext * ctx, GLint x, GLint y,
             result = GL_TRUE;
          }
 
-         grLfbUnlock(GR_LFB_WRITE_ONLY, fxMesa->DrawBuffer);
+         fxMesa->Glide.grLfbUnlock(GR_LFB_WRITE_ONLY, fxMesa->DrawBuffer);
       }
       UNLOCK_HARDWARE(fxMesa);
    }

@@ -549,14 +549,14 @@ static void tdfxUpdateFogAttrib( GLcontext *ctx )
    {
       switch( ctx->Fog.Mode ) {
       case GL_EXP:
-	 guFogGenerateExp( fxMesa->Fog.Table, ctx->Fog.Density );
+	 fxMesa->Glide.guFogGenerateExp( fxMesa->Fog.Table, ctx->Fog.Density );
 	 break;
       case GL_EXP2:
-	 guFogGenerateExp2( fxMesa->Fog.Table, ctx->Fog.Density );
+	 fxMesa->Glide.guFogGenerateExp2( fxMesa->Fog.Table, ctx->Fog.Density);
 	 break;
       case GL_LINEAR:
-	 guFogGenerateLinear( fxMesa->Fog.Table,
-			      ctx->Fog.Start, ctx->Fog.End );
+	 fxMesa->Glide.guFogGenerateLinear( fxMesa->Fog.Table,
+                                            ctx->Fog.Start, ctx->Fog.End );
 	 break;
       }
 

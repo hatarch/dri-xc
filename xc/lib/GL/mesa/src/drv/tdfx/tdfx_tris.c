@@ -61,7 +61,7 @@ do {						\
    if (DO_FALLBACK)				\
       fxMesa->draw_triangle( fxMesa, a, b, c );	\
    else						\
-      grDrawTriangle( a, b, c );		\
+      fxMesa->Glide.grDrawTriangle( a, b, c );	\
 } while (0)					\
 
 #define QUAD( a, b, c, d )			\
@@ -70,8 +70,8 @@ do {						\
       fxMesa->draw_triangle( fxMesa, a, b, d );	\
       fxMesa->draw_triangle( fxMesa, b, c, d );	\
    } else {					\
-      grDrawTriangle( a, b, d );		\
-      grDrawTriangle( b, c, d );		\
+      fxMesa->Glide.grDrawTriangle( a, b, d );	\
+      fxMesa->Glide.grDrawTriangle( b, c, d );	\
    }						\
 } while (0)
 
@@ -84,7 +84,7 @@ do {						\
       v0->v.y += LINE_Y_OFFSET - TRI_Y_OFFSET;	\
       v1->v.x += LINE_X_OFFSET - TRI_X_OFFSET;	\
       v1->v.y += LINE_Y_OFFSET - TRI_Y_OFFSET;	\
-      grDrawLine( v0, v1 );			\
+      fxMesa->Glide.grDrawLine( v0, v1 );	\
       v0->v.x -= LINE_X_OFFSET - TRI_X_OFFSET;	\
       v0->v.y -= LINE_Y_OFFSET - TRI_Y_OFFSET;	\
       v1->v.x -= LINE_X_OFFSET - TRI_X_OFFSET;	\
@@ -99,7 +99,7 @@ do {						\
    else {					\
       v0->v.x += PNT_X_OFFSET - TRI_X_OFFSET;	\
       v0->v.y += PNT_Y_OFFSET - TRI_Y_OFFSET;	\
-      grDrawPoint( v0 );			\
+      fxMesa->Glide.grDrawPoint( v0 );		\
       v0->v.x -= PNT_X_OFFSET - TRI_X_OFFSET;	\
       v0->v.y -= PNT_Y_OFFSET - TRI_Y_OFFSET;	\
    }						\
@@ -578,7 +578,8 @@ static void tdfx_render_vb_points( GLcontext *ctx,
    }
 
    do {
-      grDrawVertexArrayContiguous( GR_POINTS, count-start, fxVB, stride);
+      fxMesa->Glide.grDrawVertexArrayContiguous( GR_POINTS, count-start,
+                                                 fxVB, stride);
    } while (tnl->Driver.MultipassFunc &&
 	    tnl->Driver.MultipassFunc( ctx, ++pass ));
 
@@ -612,7 +613,8 @@ static void tdfx_render_vb_line_strip( GLcontext *ctx,
    }
 
    do {
-      grDrawVertexArrayContiguous( GR_LINE_STRIP, count-start, fxVB, 1<<shift);
+      fxMesa->Glide.grDrawVertexArrayContiguous( GR_LINE_STRIP, count-start,
+                                                 fxVB, 1<<shift);
    } while (tnl->Driver.MultipassFunc &&
 	    tnl->Driver.MultipassFunc( ctx, ++pass ));
 
@@ -651,11 +653,12 @@ static void tdfx_render_vb_line_loop( GLcontext *ctx,
    }
 
    do {
-      grDrawVertexArrayContiguous( GR_LINE_STRIP, count-j, fxVB, 1<<shift);
+      fxMesa->Glide.grDrawVertexArrayContiguous( GR_LINE_STRIP, count-j,
+                                                 fxVB, 1<<shift);
 
       if (flags & PRIM_END) 
-	 grDrawLine( fxMesa->verts + ((count - 1)<<shift), 
-		     fxMesa->verts + (start<<shift) );
+	 fxMesa->Glide.grDrawLine( fxMesa->verts + ((count - 1)<<shift), 
+                                   fxMesa->verts + (start<<shift) );
 
    } while (tnl->Driver.MultipassFunc &&
 	    tnl->Driver.MultipassFunc( ctx, ++pass ));
@@ -690,7 +693,8 @@ static void tdfx_render_vb_lines( GLcontext *ctx,
    }
 
    do {
-      grDrawVertexArrayContiguous( GR_LINES, count-start, fxVB, 1<<shift);
+      fxMesa->Glide.grDrawVertexArrayContiguous( GR_LINES, count-start,
+                                                 fxVB, 1<<shift);
    } while (tnl->Driver.MultipassFunc &&
 	    tnl->Driver.MultipassFunc( ctx, ++pass ));
 
@@ -713,7 +717,8 @@ static void tdfx_render_vb_triangles( GLcontext *ctx,
    GLint pass = 0;
 
    do {
-      grDrawVertexArrayContiguous( GR_TRIANGLES, count-start, fxVB, 1<<shift);
+      fxMesa->Glide.grDrawVertexArrayContiguous( GR_TRIANGLES, count-start,
+                                                 fxVB, 1<<shift);
    } while (tnl->Driver.MultipassFunc &&
 	    tnl->Driver.MultipassFunc( ctx, ++pass ));
 
@@ -742,7 +747,8 @@ static void tdfx_render_vb_tri_strip( GLcontext *ctx,
       mode = GR_TRIANGLE_STRIP;
 
    do {
-      grDrawVertexArrayContiguous( mode, count-start, fxVB, 1<<shift);
+      fxMesa->Glide.grDrawVertexArrayContiguous( mode, count-start,
+                                                 fxVB, 1<<shift);
    } while (tnl->Driver.MultipassFunc &&
 	    tnl->Driver.MultipassFunc( ctx, ++pass ));
 
@@ -762,8 +768,8 @@ static void tdfx_render_vb_tri_fan( GLcontext *ctx,
    GLint pass = 0;
 
    do {
-      grDrawVertexArrayContiguous( GR_TRIANGLE_FAN, count-start, fxVB,
-				   1<<shift );
+      fxMesa->Glide.grDrawVertexArrayContiguous( GR_TRIANGLE_FAN, count-start,
+                                                 fxVB, 1<<shift );
    } while (tnl->Driver.MultipassFunc &&
 	    tnl->Driver.MultipassFunc( ctx, ++pass ));
 
@@ -786,8 +792,8 @@ static void tdfx_render_vb_quads( GLcontext *ctx,
    do {
       for (i = start ; i < count-3 ; i += 3 ) {
 #define VERT(x) (fxVB + ((x)<<shift))
-	 grDrawTriangle( VERT(i),   VERT(i+1), VERT(i+3) );
-	 grDrawTriangle( VERT(i+1), VERT(i+2), VERT(i+3) );
+	 fxMesa->Glide.grDrawTriangle( VERT(i),   VERT(i+1), VERT(i+3) );
+	 fxMesa->Glide.grDrawTriangle( VERT(i+1), VERT(i+2), VERT(i+3) );
 #undef VERT
       }
    } while (tnl->Driver.MultipassFunc &&
@@ -809,8 +815,8 @@ static void tdfx_render_vb_quad_strip( GLcontext *ctx,
    count -= (count-start)&1;
 
    do {
-      grDrawVertexArrayContiguous( GR_TRIANGLE_STRIP, count-start, fxVB,
-				   1<<shift);
+      fxMesa->Glide.grDrawVertexArrayContiguous( GR_TRIANGLE_STRIP,
+                                                 count-start, fxVB, 1<<shift);
    } while (tnl->Driver.MultipassFunc &&
 	    tnl->Driver.MultipassFunc( ctx, ++pass ));
 
@@ -829,7 +835,8 @@ static void tdfx_render_vb_poly( GLcontext *ctx,
    GLint pass = 0;
    
    do {
-      grDrawVertexArrayContiguous( GR_POLYGON, count-start, fxVB, 1<<shift);
+      fxMesa->Glide.grDrawVertexArrayContiguous( GR_POLYGON, count-start,
+                                                 fxVB, 1<<shift);
    } while (tnl->Driver.MultipassFunc &&
 	    tnl->Driver.MultipassFunc( ctx, ++pass ));
 
@@ -872,13 +879,13 @@ static void (*tdfx_render_tab_verts[GL_POLYGON+2])(GLcontext *,
 
 #define RENDER_POINTS( start, count )		\
    for ( ; start < count ; start++)		\
-      grDrawPoint( VERT(ELT(start)) );
+      fxMesa->Glide.grDrawPoint( VERT(ELT(start)) );
 
 #define RENDER_LINE( v0, v1 ) \
-   grDrawLine( VERT(v0), VERT(v1) )
+   fxMesa->Glide.grDrawLine( VERT(v0), VERT(v1) )
 
 #define RENDER_TRI( v0, v1, v2 )  \
-   grDrawTriangle( VERT(v0), VERT(v1), VERT(v2) )
+   fxMesa->Glide.grDrawTriangle( VERT(v0), VERT(v1), VERT(v2) )
 
 #define RENDER_QUAD( v0, v1, v2, v3 ) \
    tdfx_draw_quad( fxMesa, VERT(v0), VERT(v1), VERT(v2), VERT(v3) )
@@ -952,7 +959,7 @@ static void tdfxFastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
    int i;
 
    for (i = 2 ; i < n ; i++) {
-      grDrawTriangle( start, VERT(elts[i-1]), VERT(elts[i]) );
+      fxMesa->Glide.grDrawTriangle( start, VERT(elts[i-1]), VERT(elts[i]) );
    }
 }
 
@@ -1069,7 +1076,7 @@ static GLboolean multipass_cliprect( GLcontext *ctx, GLuint pass )
    if (pass >= fxMesa->numClipRects)
       return GL_FALSE;
    else {   
-      grClipWindow(fxMesa->pClipRects[pass].x1,
+      fxMesa->Glide.grClipWindow(fxMesa->pClipRects[pass].x1,
 		   fxMesa->screen_height - fxMesa->pClipRects[pass].y2,
 		   fxMesa->pClipRects[pass].x2,
 		   fxMesa->screen_height - fxMesa->pClipRects[pass].y1);
@@ -1122,7 +1129,7 @@ static void tdfxRenderStart( GLcontext *ctx )
    }
 
    if (fxMesa->numClipRects && !(fxMesa->RenderIndex & TDFX_FALLBACK_BIT)) {
-      grClipWindow(fxMesa->pClipRects[0].x1,
+      fxMesa->Glide.grClipWindow(fxMesa->pClipRects[0].x1,
 		   fxMesa->screen_height - fxMesa->pClipRects[0].y2,
 		   fxMesa->pClipRects[0].x2,
 		   fxMesa->screen_height - fxMesa->pClipRects[0].y1);
@@ -1161,14 +1168,14 @@ static void tdfxRasterPrimitive( GLcontext *ctx, GLenum prim )
 
    tdfxUpdateCull(ctx);
    if ( fxMesa->dirty & TDFX_UPLOAD_CULL ) {
-      grCullMode( fxMesa->CullMode );
+      fxMesa->Glide.grCullMode( fxMesa->CullMode );
       fxMesa->dirty &= ~TDFX_UPLOAD_CULL;
    }
 
    tdfxUpdateStipple(ctx);
    if ( fxMesa->dirty & TDFX_UPLOAD_STIPPLE ) {
-      grStipplePattern ( fxMesa->Stipple.Pattern );
-      grStippleMode ( fxMesa->Stipple.Mode );
+      fxMesa->Glide.grStipplePattern ( fxMesa->Stipple.Pattern );
+      fxMesa->Glide.grStippleMode ( fxMesa->Stipple.Mode );
       fxMesa->dirty &= ~TDFX_UPLOAD_STIPPLE;
    }
 }

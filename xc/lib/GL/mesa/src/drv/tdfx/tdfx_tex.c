@@ -1306,12 +1306,12 @@ tdfxDDTestProxyTexImage(GLcontext *ctx, GLenum target,
             /* determine where texture will reside */
             if (ti->LODblend && !shared->umaTexMemory) {
                 /* XXX GR_MIPMAPLEVELMASK_BOTH might not be right, but works */
-                memNeeded = FX_grTexTextureMemRequired_NoLock(
+                memNeeded = fxMesa->Glide.grTexTextureMemRequired(
                                         GR_MIPMAPLEVELMASK_BOTH, &(ti->info));
             }
             else {
                 /* XXX GR_MIPMAPLEVELMASK_BOTH might not be right, but works */
-                memNeeded = FX_grTexTextureMemRequired_NoLock(
+                memNeeded = fxMesa->Glide.grTexTextureMemRequired(
                                         GR_MIPMAPLEVELMASK_BOTH, &(ti->info));
             }
             /*
@@ -1367,6 +1367,8 @@ tdfxDDSpecificCompressedTexFormat(GLcontext *ctx,
                                   GLint internalFormat,
                                   GLint numDimensions)
 {
+    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+
     if (numDimensions != 2) {
         return internalFormat;
     }
@@ -1378,7 +1380,7 @@ tdfxDDSpecificCompressedTexFormat(GLcontext *ctx,
     * This is just to ease the transition to a Glide with
     * the texus2 library.
     */
-    if (!txImgQuantizeProc || !txImgDequantizeFXT1Proc) {
+    if (!fxMesa->Glide.txImgQuantize || !fxMesa->Glide.txImgDequantizeFXT1) {
         return internalFormat;
     }
     switch (internalFormat) {

@@ -207,7 +207,7 @@ GrVertex;
 
 
 
-extern FxI32 FX_grGetInteger_NoLock(FxU32 pname);
+extern FxI32 FX_grGetInteger_NoLock(tdfxContextPtr fxMesa, FxU32 pname);
 
 extern FxI32 FX_grGetInteger(tdfxContextPtr fxMesa, FxU32 pname);
 
@@ -217,25 +217,25 @@ extern const char *FX_grGetString(tdfxContextPtr fxMesa, FxU32 pname);
 #define FX_grTexDownloadTable(fxMesa, type, data)	\
   do { 							\
     LOCK_HARDWARE(fxMesa); 				\
-    grTexDownloadTable(type,data); 			\
+    fxMesa->Glide.grTexDownloadTable(type,data); 			\
     UNLOCK_HARDWARE(fxMesa); 				\
   } while (0);
 
 #define FX_grTexDownloadTable_NoLock(type, data) \
-  grTexDownloadTable(type, data)
+  fxMesa->Glide.grTexDownloadTable(type, data)
 
 
 #define FX_grFlush(fxMesa)	\
   do {				\
     LOCK_HARDWARE(fxMesa);	\
-    grFlush();			\
+    fxMesa->Glide.grFlush();			\
     UNLOCK_HARDWARE(fxMesa);	\
   } while (0)
 
 #define FX_grFinish(fxMesa)	\
   do {				\
     LOCK_HARDWARE(fxMesa); \
-    grFinish();			\
+    fxMesa->Glide.grFinish();			\
     UNLOCK_HARDWARE(fxMesa);	\
   } while (0)
 
@@ -243,7 +243,7 @@ extern const char *FX_grGetString(tdfxContextPtr fxMesa, FxU32 pname);
 #define FX_grLfbWriteRegion(fxMesa,dst_buffer,dst_x,dst_y,src_format,src_width,src_height,src_stride,src_data)		\
   do {				\
     LOCK_HARDWARE(fxMesa);		\
-    grLfbWriteRegion(dst_buffer,dst_x,dst_y,src_format,src_width,src_height,FXFALSE,src_stride,src_data);	\
+    fxMesa->Glide.grLfbWriteRegion(dst_buffer,dst_x,dst_y,src_format,src_width,src_height,FXFALSE,src_stride,src_data);	\
     UNLOCK_HARDWARE(fxMesa);		\
   } while(0)
 
@@ -251,7 +251,7 @@ extern const char *FX_grGetString(tdfxContextPtr fxMesa, FxU32 pname);
 #define FX_grLfbReadRegion(fxMesa,src_buffer,src_x,src_y,src_width,src_height,dst_stride,dst_data)			\
   do {				\
     LOCK_HARDWARE(fxMesa);		\
-    grLfbReadRegion(src_buffer,src_x,src_y,src_width,src_height,dst_stride,dst_data);				\
+    fxMesa->Glide.grLfbReadRegion(src_buffer,src_x,src_y,src_width,src_height,dst_stride,dst_data);				\
     UNLOCK_HARDWARE(fxMesa);		\
   } while (0);
 
@@ -260,13 +260,13 @@ extern const char *FX_grGetString(tdfxContextPtr fxMesa, FxU32 pname);
 #define FX_grDrawTriangle(fxMesa, a,b,c)	\
   do {						\
     BEGIN_CLIP_LOOP(fxMesa);			\
-    FX_grDrawTriangle_NoLock(a,b,c);		\
+    fxMesa->Glide.grDrawTriangle(a,b,c);		\
     END_CLIP_LOOP(fxMesa);			\
   } while (0)
 
 
 
-extern void FX_grHints_NoLock(GrHint_t hintType, FxU32 hintMask);
+extern void FX_grHints_NoLock(tdfxContextPtr fxMesa, GrHint_t hintType, FxU32 hintMask);
 extern void FX_grHints(tdfxContextPtr fxMesa, GrHint_t hintType, FxU32 hintMask);
 
 
@@ -291,7 +291,7 @@ extern FX_GrContext_t FX_grSstWinOpen(tdfxContextPtr fxMesa,
 #define FX_grDrawLine(fxMesa, v1, v2)	\
   do {					\
     BEGIN_CLIP_LOOP(fxMesa);		\
-    FX_grDrawLine_NoLock(v1, v2);	\
+    fxMesa->Glide.grDrawLine(v1, v2);	\
     END_CLIP_LOOP(fxMesa);		\
   } while (0)
 
@@ -299,7 +299,7 @@ extern FX_GrContext_t FX_grSstWinOpen(tdfxContextPtr fxMesa,
 #define FX_grDrawPoint(fxMesa, p)	\
   do {					\
     BEGIN_CLIP_LOOP(fxMesa);		\
-    FX_grDrawPoint_NoLock(p);		\
+    fxMesa->Glide.grDrawPoint(p);		\
     END_CLIP_LOOP(fxMesa);		\
   } while (0)
 
@@ -309,14 +309,14 @@ extern void FX_grDrawPolygonVertexList(tdfxContextPtr fxMesa,
 #define FX_grDitherMode(fxMesa, m)	\
   do {					\
     LOCK_HARDWARE(fxMesa);		\
-    grDitherMode(m);			\
+    fxMesa->Glide.grDitherMode(m);			\
     UNLOCK_HARDWARE(fxMesa);		\
   } while (0)
 
 #define FX_grRenderBuffer(fxMesa, b)	\
   do {					\
     LOCK_HARDWARE(fxMesa);		\
-    grRenderBuffer(b);			\
+    fxMesa->Glide.grRenderBuffer(b);			\
     UNLOCK_HARDWARE(fxMesa);		\
   } while (0)
 
@@ -325,7 +325,7 @@ extern void FX_grDrawPolygonVertexList(tdfxContextPtr fxMesa,
 #define FX_grBufferClear(fxMesa, c, a, d)	\
   do {						\
     BEGIN_CLIP_LOOP(fxMesa);			\
-    grBufferClear(c, a, d);			\
+    fxMesa->Glide.grBufferClear(c, a, d);			\
     END_CLIP_LOOP(fxMesa);			\
   } while (0)
 
@@ -337,14 +337,14 @@ extern void FX_grDrawPolygonVertexList(tdfxContextPtr fxMesa,
 #define FX_grBufferClearExt(fxMesa, c, a, d, s)	\
   do {						\
     BEGIN_CLIP_LOOP(fxMesa);			\
-    grBufferClearExtProc(c, a, d, s);		\
+    fxMesa->Glide.grBufferClearExt(c, a, d, s);	\
     END_CLIP_LOOP(fxMesa);			\
   } while (0)
 
 #define FX_grEnable(fxMesa, m)           \
   do {				         \
     LOCK_HARDWARE(fxMesa);	         \
-    grEnable(m);                         \
+    fxMesa->Glide.grEnable(m);           \
     UNLOCK_HARDWARE(fxMesa);	         \
   } while (0)
 
@@ -353,7 +353,7 @@ extern void FX_grDrawPolygonVertexList(tdfxContextPtr fxMesa,
 #define FX_grDisable(fxMesa, m)          \
   do {				         \
     LOCK_HARDWARE(fxMesa);	         \
-    grDisable(m);                        \
+    fxMesa->Glide.grDisable(m);          \
     UNLOCK_HARDWARE(fxMesa);	         \
   } while (0)
 
@@ -363,7 +363,7 @@ extern void FX_grDrawPolygonVertexList(tdfxContextPtr fxMesa,
 #define FX_grStencilFunc(fxMesa, fnc, ref, mask)	\
   do {							\
     LOCK_HARDWARE(fxMesa);				\
-    grStencilFuncProc((fnc), (ref), (mask));		\
+    fxMesa->Glide.grStencilFunc((fnc), (ref), (mask));	\
     UNLOCK_HARDWARE(fxMesa);				\
   } while (0)
 
@@ -372,7 +372,7 @@ extern void FX_grDrawPolygonVertexList(tdfxContextPtr fxMesa,
 #define FX_grStencilMask(fxMesa, write_mask)	\
   do {						\
     LOCK_HARDWARE(fxMesa);			\
-    grStencilMaskProc(write_mask);		\
+    fxMesa->Glide.grStencilMask(write_mask);	\
     UNLOCK_HARDWARE(fxMesa);			\
   } while (0)
 
@@ -381,7 +381,7 @@ extern void FX_grDrawPolygonVertexList(tdfxContextPtr fxMesa,
 #define FX_grStencilOp(fxMesa, stencil_fail, depth_fail, depth_pass)	\
   do {									\
     LOCK_HARDWARE(fxMesa);						\
-    grStencilOpProc((stencil_fail), (depth_fail), (depth_pass));	\
+    fxMesa->Glide.grStencilOpProc((stencil_fail), (depth_fail), (depth_pass));	\
     UNLOCK_HARDWARE(fxMesa);						\
   } while (0)
 
@@ -390,7 +390,7 @@ extern void FX_grDrawPolygonVertexList(tdfxContextPtr fxMesa,
 #define FX_grDepthMask(fxMesa, m)	\
   do {					\
     LOCK_HARDWARE(fxMesa);		\
-    grDepthMask(m);			\
+    fxMesa->Glide.grDepthMask(m);			\
     UNLOCK_HARDWARE(fxMesa);		\
   } while (0)
 
@@ -417,14 +417,14 @@ extern FxBool FX_grLfbLock(tdfxContextPtr fxMesa,
 #define FX_grLfbUnlock(fxMesa, t, b)	\
   do {					\
     LOCK_HARDWARE(fxMesa);		\
-    grLfbUnlock(t, b);			\
+    fxMesa->Glide.grLfbUnlock(t, b);			\
     UNLOCK_HARDWARE(fxMesa);		\
   } while (0)
 
 #define FX_grConstantColorValue(fxMesa, v)	\
   do {						\
     LOCK_HARDWARE(fxMesa);			\
-    grConstantColorValue(v);			\
+    fxMesa->Glide.grConstantColorValue(v);			\
     UNLOCK_HARDWARE(fxMesa);			\
   } while (0)
 
@@ -433,21 +433,21 @@ extern FxBool FX_grLfbLock(tdfxContextPtr fxMesa,
 #define FX_grAADrawTriangle(fxMesa, a, b, c, ab, bc, ca)	\
   do {								\
     BEGIN_CLIP_LOOP(fxMesa);					\
-    grAADrawTriangle(a, b, c, ab, bc, ca);			\
+    fxMesa->Glide.grAADrawTriangle(a, b, c, ab, bc, ca);			\
     END_CLIP_LOOP(fxMesa);					\
   } while (0)
 
 #define FX_grAlphaBlendFunction(rs, rd, as, ad)		\
   do {							\
     LOCK_HARDWARE(fxMesa);				\
-    grAlphaBlendFunction(rs, rd, as, ad);		\
+    fxMesa->Glide.grAlphaBlendFunction(rs, rd, as, ad);		\
     UNLOCK_HARDWARE(fxMesa);				\
   } while (0)
 
 #define FX_grAlphaCombine(func, fact, loc, oth, inv)	\
   do {							\
     LOCK_HARDWARE(fxMesa);				\
-    grAlphaCombine(func, fact, loc, oth, inv);		\
+    fxMesa->Glide.grAlphaCombine(func, fact, loc, oth, inv);		\
     UNLOCK_HARDWARE(fxMesa);				\
   } while (0)
 
@@ -456,81 +456,65 @@ extern FxBool FX_grLfbLock(tdfxContextPtr fxMesa,
 #define FX_grAlphaTestFunction(fxMesa, f)	\
   do {						\
     LOCK_HARDWARE(fxMesa);			\
-    grAlphaTestFunction(f);			\
+    fxMesa->Glide.grAlphaTestFunction(f);			\
     UNLOCK_HARDWARE(fxMesa);			\
   } while (0)
 
 #define FX_grAlphaTestReferenceValue(fxMesa, v)	\
   do {						\
     LOCK_HARDWARE(fxMesa);			\
-    grAlphaTestReferenceValue(v);		\
+    fxMesa->Glide.grAlphaTestReferenceValue(v);		\
     UNLOCK_HARDWARE(fxMesa);			\
   } while (0)
-
-#define FX_grClipWindow(fxMesa, minx, miny, maxx, maxy)	\
-  do {							\
-    LOCK_HARDWARE(fxMesa);				\
-    grClipWindow(minx, miny, maxx, maxy);		\
-    UNLOCK_HARDWARE(fxMesa);				\
-  } while (0)
-
-#define FX_grClipWindow_NoLock grClipWindow
 
 #define FX_grColorCombine(fxMesa, func, fact, loc, oth, inv)	\
   do {								\
     LOCK_HARDWARE(fxMesa);					\
-    grColorCombine(func, fact, loc, oth, inv);			\
+    fxMesa->Glide.grColorCombine(func, fact, loc, oth, inv);			\
     UNLOCK_HARDWARE(fxMesa);					\
   } while (0)
 
 #define FX_grColorCombine_NoLock grColorCombine
 
-#define FX_grCullMode(fxMesa, m)	\
-  do {					\
-    LOCK_HARDWARE(fxMesa);		\
-    grCullMode(m);			\
-    UNLOCK_HARDWARE(fxMesa);		\
-  } while (0)
-
 #define FX_grDepthBiasLevel(fxMesa, lev)	\
   do {						\
     LOCK_HARDWARE(fxMesa);			\
-    grDepthBiasLevel(lev);			\
+    fxMesa->Glide.grDepthBiasLevel(lev);			\
     UNLOCK_HARDWARE(fxMesa);			\
   } while (0)
 
 #define FX_grDepthBufferFunction(fxMesa, func)	\
   do {						\
     LOCK_HARDWARE(fxMesa);			\
-    grDepthBufferFunction(func);		\
+    fxMesa->Glide.grDepthBufferFunction(func);		\
     UNLOCK_HARDWARE(fxMesa);			\
   } while (0)
 
 #define FX_grFogColorValue(fxMesa, c)	\
   do {					\
     LOCK_HARDWARE(fxMesa);		\
-    grFogColorValue(c);			\
+    fxMesa->Glide.grFogColorValue(c);			\
     UNLOCK_HARDWARE(fxMesa);		\
   } while (0)
 
 #define FX_grFogMode(fxMesa, m)	\
   do {				\
     LOCK_HARDWARE(fxMesa);	\
-    grFogMode(m);		\
+    fxMesa->Glide.grFogMode(m);		\
     UNLOCK_HARDWARE(fxMesa);	\
   } while (0)
 
 #define FX_grFogTable(fxMesa, t)\
   do {				\
     LOCK_HARDWARE(fxMesa);	\
-    grFogTable(t);		\
+    fxMesa->Glide.grFogTable(t);		\
     UNLOCK_HARDWARE(fxMesa);	\
   } while (0)
 
 #define FX_grTexClampMode(fxMesa, t, sc, tc)	\
   do {						\
     LOCK_HARDWARE(fxMesa);			\
-    grTexClampMode(t, sc, tc);			\
+    fxMesa->Glide.grTexClampMode(t, sc, tc);			\
     UNLOCK_HARDWARE(fxMesa);			\
   } while (0)
 
@@ -539,32 +523,23 @@ extern FxBool FX_grLfbLock(tdfxContextPtr fxMesa,
 #define FX_grTexCombine(fxMesa, t, rfunc, rfact, afunc, afact, rinv, ainv)	\
   do {									\
     LOCK_HARDWARE(fxMesa);						\
-    grTexCombine(t, rfunc, rfact, afunc, afact, rinv, ainv);		\
+    fxMesa->Glide.grTexCombine(t, rfunc, rfact, afunc, afact, rinv, ainv);		\
     UNLOCK_HARDWARE(fxMesa);						\
   } while (0)
 
 #define FX_grTexCombine_NoLock grTexCombine
 
-#define FX_grTexDownloadMipMapLevel(fxMesa, t, sa, tlod, llod, ar, f, eo, d)	\
-  do {									\
-    LOCK_HARDWARE(fxMesa);						\
-    grTexDownloadMipMapLevel(t, sa, tlod, llod, ar, f, eo, d);		\
-    UNLOCK_HARDWARE(fxMesa);						\
-  } while (0)
-
-#define FX_grTexDownloadMipMapLevel_NoLock grTexDownloadMipMapLevel
-
 #define FX_grTexDownloadMipMapLevelPartial(fxMesa, t, sa, tlod, llod, ar, f, eo, d, s, e);	\
   do {									    \
     LOCK_HARDWARE(fxMesa);						    \
-    grTexDownloadMipMapLevelPartial(t, sa, tlod, llod, ar, f, eo, d, s, e); \
+    fxMesa->Glide.grTexDownloadMipMapLevelPartial(t, sa, tlod, llod, ar, f, eo, d, s, e); \
     UNLOCK_HARDWARE(fxMesa);						    \
   } while (0)
 
 #define FX_grTexFilterMode(fxMesa, t, minf, magf)	\
   do {							\
     LOCK_HARDWARE(fxMesa);				\
-    grTexFilterMode(t, minf, magf);			\
+    fxMesa->Glide.grTexFilterMode(t, minf, magf);			\
     UNLOCK_HARDWARE(fxMesa);				\
   } while (0)
 
@@ -576,7 +551,7 @@ extern FxU32 FX_grTexMaxAddress(tdfxContextPtr fxMesa, GrChipID_t tmu);
 #define FX_grTexMipMapMode(t, m, lod)	\
   do {					\
     LOCK_HARDWARE(fxMesa);		\
-    grTexMipMapMode(t, m, lod);		\
+    fxMesa->Glide.grTexMipMapMode(t, m, lod);		\
     UNLOCK_HARDWARE(fxMesa);		\
   } while (0)
 
@@ -585,7 +560,7 @@ extern FxU32 FX_grTexMaxAddress(tdfxContextPtr fxMesa, GrChipID_t tmu);
 #define FX_grTexSource(t, sa, eo, i)	\
   do {					\
     LOCK_HARDWARE(fxMesa);		\
-    grTexSource(t, sa, eo, i);		\
+    fxMesa->Glide.grTexSource(t, sa, eo, i);		\
     UNLOCK_HARDWARE(fxMesa);		\
   } while (0)
 
@@ -599,7 +574,7 @@ extern FxU32 FX_grTexTextureMemRequired(tdfxContextPtr fxMesa,
 #define FX_grGlideGetState(fxMesa, s)	\
   do {					\
     LOCK_HARDWARE(fxMesa);		\
-    grGlideGetState(s);			\
+    fxMesa->Glide.grGlideGetState(s);			\
     UNLOCK_HARDWARE(fxMesa);		\
   } while (0)
 #define FX_grGlideGetState_NoLock(s) grGlideGetState(s);
@@ -607,14 +582,14 @@ extern FxU32 FX_grTexTextureMemRequired(tdfxContextPtr fxMesa,
 #define FX_grDRIBufferSwap(fxMesa, i)	\
   do {					\
     LOCK_HARDWARE(fxMesa);		\
-    grDRIBufferSwap(i);			\
+    fxMesa->Glide.grDRIBufferSwap(i);			\
     UNLOCK_HARDWARE(fxMesa);		\
   } while (0)
 
 #define FX_grSstSelect(fxMesa, b)	\
   do {					\
     LOCK_HARDWARE(fxMesa);		\
-    grSstSelect(b);			\
+    fxMesa->Glide.grSstSelect(b);			\
     UNLOCK_HARDWARE(fxMesa);		\
   } while (0)
 
@@ -623,7 +598,7 @@ extern FxU32 FX_grTexTextureMemRequired(tdfxContextPtr fxMesa,
 #define FX_grGlideSetState(fxMesa, s)	\
   do {					\
     LOCK_HARDWARE(fxMesa);		\
-    grGlideSetState(s);			\
+    fxMesa->Glide.grGlideSetState(s);			\
     UNLOCK_HARDWARE(fxMesa);		\
   } while (0)
 #define FX_grGlideSetState_NoLock(s) grGlideSetState(s);
@@ -631,28 +606,28 @@ extern FxU32 FX_grTexTextureMemRequired(tdfxContextPtr fxMesa,
 #define FX_grDepthBufferMode(fxMesa, m)	\
   do {					\
     LOCK_HARDWARE(fxMesa);		\
-    grDepthBufferMode(m);		\
+    fxMesa->Glide.grDepthBufferMode(m);		\
     UNLOCK_HARDWARE(fxMesa);		\
   } while (0)
 
 #define FX_grLfbWriteColorFormat(fxMesa, f)	\
   do {						\
     LOCK_HARDWARE(fxMesa);			\
-    grLfbWriteColorFormat(f);			\
+    fxMesa->Glide.grLfbWriteColorFormat(f);			\
     UNLOCK_HARDWARE(fxMesa);			\
   } while (0)
 
 #define FX_grDrawVertexArray(fxMesa, m, c, p)	\
   do {						\
     BEGIN_CLIP_LOOP(fxMesa);			\
-    grDrawVertexArray(m, c, p);			\
+    fxMesa->Glide.grDrawVertexArray(m, c, p);			\
     END_CLIP_LOOP(fxMesa);			\
   } while (0)
 
 #define FX_grGlideShutdown(fxMesa)	\
   do {					\
     LOCK_HARDWARE(fxMesa);		\
-    grGlideShutdown();			\
+    fxMesa->Glide.grGlideShutdown();			\
     UNLOCK_HARDWARE(fxMesa);		\
   } while (0)
 
@@ -661,7 +636,7 @@ extern FxU32 FX_grTexTextureMemRequired(tdfxContextPtr fxMesa,
 #define FX_grTexLodBiasValue(t, v)	\
   do {					\
     LOCK_HARDWARE(fxMesa);		\
-    grTexLodBiasValue(t, v);		\
+    fxMesa->Glide.grTexLodBiasValue(t, v);		\
     UNLOCK_HARDWARE(fxMesa);		\
   } while (0)
 
