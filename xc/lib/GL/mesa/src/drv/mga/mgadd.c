@@ -15,9 +15,9 @@
  * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
  * OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
  * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
- * WITTAWAT YAMWONG, OR ANY OTHER CONTRIBUTORS BE LIABLE FOR ANY CLAIM, 
- * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR 
- * OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE 
+ * WITTAWAT YAMWONG, OR ANY OTHER CONTRIBUTORS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+ * OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  *
@@ -47,6 +47,8 @@
 #include "vb.h"
 #include "dd.h"
 
+#define MGA_DATE	"20010128"
+
 
 
 /***************************************
@@ -59,11 +61,11 @@ static const GLubyte *mgaDDGetString( GLcontext *ctx, GLenum name )
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
    switch (name) {
    case GL_VENDOR:
-      return (GLubyte *) "Precision Insight, Inc.";
+      return (GLubyte *) "Gareth Hughes, VA Linux Systems Inc.";
    case GL_RENDERER:
-      if (MGA_IS_G200(mmesa)) return (GLubyte *) "Mesa DRI G200 20000510";
-      if (MGA_IS_G400(mmesa)) return (GLubyte *) "Mesa DRI G400 20000510";
-      return (GLubyte *) "Mesa DRI MGA 20000510";
+      if (MGA_IS_G200(mmesa)) return (GLubyte *) "Mesa DRI G200 " MGA_DATE;
+      if (MGA_IS_G400(mmesa)) return (GLubyte *) "Mesa DRI G400 " MGA_DATE;
+      return (GLubyte *) "Mesa DRI MGA " MGA_DATE;
    default:
       return 0;
    }
@@ -73,8 +75,8 @@ static const GLubyte *mgaDDGetString( GLcontext *ctx, GLenum name )
 static GLint mgaGetParameteri(const GLcontext *ctx, GLint param)
 {
    switch (param) {
-   case DD_HAVE_HARDWARE_FOG:  
-      return 1; 
+   case DD_HAVE_HARDWARE_FOG:
+      return 1;
    default:
       fprintf(stderr, "mgaGetParameteri(): unknown parameter!\n");
       return 0;
@@ -84,16 +86,16 @@ static GLint mgaGetParameteri(const GLcontext *ctx, GLint param)
 
 static void mgaBufferSize(GLcontext *ctx, GLuint *width, GLuint *height)
 {
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);  
+   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
 
    /* Need to lock to make sure the driDrawable is uptodate.  This
     * information is used to resize Mesa's software buffers, so it has
     * to be correct.
     */
-   LOCK_HARDWARE( mmesa ); 
+   LOCK_HARDWARE( mmesa );
    *width = mmesa->driDrawable->w;
    *height = mmesa->driDrawable->h;
-   UNLOCK_HARDWARE( mmesa ); 
+   UNLOCK_HARDWARE( mmesa );
 }
 
 void mgaDDExtensionsInit( GLcontext *ctx )
@@ -104,7 +106,7 @@ void mgaDDExtensionsInit( GLcontext *ctx )
 
    /* Support multitexture only on the g400.
     */
-   if (!MGA_IS_G400(MGA_CONTEXT(ctx))) 
+   if (!MGA_IS_G400(MGA_CONTEXT(ctx)))
    {
       gl_extensions_disable( ctx, "GL_ARB_multitexture" );
    }
@@ -119,7 +121,7 @@ void mgaDDExtensionsInit( GLcontext *ctx )
    /* we don't support point parameters in hardware yet */
    gl_extensions_disable( ctx, "GL_EXT_point_parameters" );
 
-   /* No support for fancy imaging stuff.  This should kill off 
+   /* No support for fancy imaging stuff.  This should kill off
     * a few rogue fallbacks.
     */
    gl_extensions_disable( ctx, "ARB_imaging" );
@@ -127,16 +129,16 @@ void mgaDDExtensionsInit( GLcontext *ctx )
    gl_extensions_disable( ctx, "GL_EXT_blend_minmax" );
    gl_extensions_disable( ctx, "GL_EXT_blend_logic_op" );
    gl_extensions_disable( ctx, "GL_EXT_blend_subtract" );
-   gl_extensions_disable( ctx, "GL_INGR_blend_func_separate" );   
-   gl_extensions_disable( ctx, "GL_EXT_texture_lod_bias" );   
-   gl_extensions_disable( ctx, "GL_MESA_resize_buffers" );   
+   gl_extensions_disable( ctx, "GL_INGR_blend_func_separate" );
+   gl_extensions_disable( ctx, "GL_EXT_texture_lod_bias" );
+   gl_extensions_disable( ctx, "GL_MESA_resize_buffers" );
 
-   gl_extensions_disable( ctx, "GL_SGI_color_matrix" );   
-   gl_extensions_disable( ctx, "GL_SGI_color_table" );   
-   gl_extensions_disable( ctx, "GL_SGIX_pixel_texture" );   
-   gl_extensions_disable( ctx, "GL_ARB_texture_cube_map" );   
-   gl_extensions_disable( ctx, "GL_ARB_texture_compression" );   
-   gl_extensions_disable( ctx, "GL_EXT_convolution" );   
+   gl_extensions_disable( ctx, "GL_SGI_color_matrix" );
+   gl_extensions_disable( ctx, "GL_SGI_color_table" );
+   gl_extensions_disable( ctx, "GL_SGIX_pixel_texture" );
+   gl_extensions_disable( ctx, "GL_ARB_texture_cube_map" );
+   gl_extensions_disable( ctx, "GL_ARB_texture_compression" );
+   gl_extensions_disable( ctx, "GL_EXT_convolution" );
 }
 
 

@@ -1,3 +1,32 @@
+/* xf86drmMga.c -- User-level interface to MGA DRM device
+ * Created: Sun Apr  9 18:13:54 2000 by gareth@valinux.com
+ *
+ * Copyright 1999, 2000 Precision Insight, Inc., Cedar Park, Texas.
+ * All Rights Reserved.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a
+ * copy of this software and associated documentation files (the "Software"),
+ * to deal in the Software without restriction, including without limitation
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense,
+ * and/or sell copies of the Software, and to permit persons to whom the
+ * Software is furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice (including the next
+ * paragraph) shall be included in all copies or substantial portions of the
+ * Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
+ * PRECISION INSIGHT AND/OR ITS SUPPLIERS BE LIABLE FOR ANY CLAIM, DAMAGES OR
+ * OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+ * DEALINGS IN THE SOFTWARE.
+ *
+ * Author:
+ *   Gareth Hughes <gareth@valinux.com>
+ *
+ */
 /* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/linux/drm/xf86drmMga.c,v 1.3 2000/08/24 22:20:17 tsi Exp $ */
 
 #ifdef XFree86Server
@@ -49,73 +78,164 @@ extern int xf86RemoveSIGIOHandler(int fd);
 #include "xf86drmMga.h"
 #include "drm.h"
 
-Bool drmMgaCleanupDma(int driSubFD)
+#define MGA_IDLE_RETRY		128
+
+
+int drmMGAInitDMA( int fd, drmMGAInit *info )
 {
    drm_mga_init_t init;
-   memset(&init, 0, sizeof(drm_mga_init_t));
-   init.func = MGA_CLEANUP_DMA;
-   if(ioctl(driSubFD, DRM_IOCTL_MGA_INIT, &init)) {
-      return FALSE;
+
+   memset( &init, 0, sizeof(drm_mga_init_t) );
+
+   init.func			= MGA_INIT_DMA;
+
+   init.sarea_priv_offset	= info->sarea_priv_offset;
+   init.sgram			= info->sgram;
+   init.chipset			= info->chipset;
+   init.maccess			= info->maccess;
+
+   init.fb_cpp			= info->fb_cpp;
+   init.front_offset		= info->front_offset;
+   init.front_pitch		= info->front_pitch;
+   init.back_offset		= info->back_offset;
+   init.back_pitch		= info->back_pitch;
+
+   init.depth_cpp		= info->depth_cpp;
+   init.depth_offset		= info->depth_offset;
+   init.depth_pitch		= info->depth_pitch;
+
+   init.texture_offset[0]	= info->texture_offset[0];
+   init.texture_size[0]		= info->texture_size[0];
+   init.texture_offset[1]	= info->texture_offset[1];
+   init.texture_size[1]		= info->texture_size[1];
+
+   init.fb_offset		= info->fb_offset;
+   init.mmio_offset		= info->mmio_offset;
+   init.warp_offset		= info->warp_offset;
+   init.primary_offset		= info->primary_offset;
+   init.buffers_offset		= info->buffers_offset;
+
+   if ( ioctl( fd, DRM_IOCTL_MGA_INIT, &init ) ) {
+      return -errno;
+   } else {
+      return 0;
    }
-   
-   return TRUE;
 }
 
-Bool drmMgaLockUpdate(int driSubFD, drmLockFlags flags)
+int drmMGACleanupDMA( int fd )
+{
+   drm_mga_init_t init;
+
+   memset( &init, 0, sizeof(drm_mga_init_t) );
+
+   init.func = MGA_CLEANUP_DMA;
+
+   if ( ioctl( fd, DRM_IOCTL_MGA_INIT, &init ) ) {
+      return -errno;
+   } else {
+      return 0;
+   }
+}
+
+int drmMGAFlushDMA( int fd, drmLockFlags flags )
 {
    drm_lock_t lock;
-   
-   memset(&lock, 0, sizeof(drm_lock_t));
-   
-   if (flags & DRM_LOCK_QUIESCENT)  lock.flags |= _DRM_LOCK_QUIESCENT;
-   if (flags & DRM_LOCK_FLUSH)      lock.flags |= _DRM_LOCK_FLUSH;
-   if (flags & DRM_LOCK_FLUSH_ALL)  lock.flags |= _DRM_LOCK_FLUSH_ALL;
-   
-   if(ioctl(driSubFD, DRM_IOCTL_MGA_FLUSH, &lock)) {
-      return FALSE;
+   int ret, i = 0;
+
+   memset( &lock, 0, sizeof(drm_lock_t) );
+
+   if ( flags & DRM_LOCK_QUIESCENT )	lock.flags |= _DRM_LOCK_QUIESCENT;
+   if ( flags & DRM_LOCK_FLUSH )	lock.flags |= _DRM_LOCK_FLUSH;
+   if ( flags & DRM_LOCK_FLUSH_ALL )	lock.flags |= _DRM_LOCK_FLUSH_ALL;
+
+   ret = ioctl( fd, DRM_IOCTL_MGA_FLUSH, &lock );
+
+   if ( ret == 0 )
+      return 0;
+   if ( errno != EBUSY )
+      return -errno;
+
+   if ( lock.flags & _DRM_LOCK_QUIESCENT ) {
+      /* Only keep trying if we need quiescence.
+       */
+      lock.flags &= ~(_DRM_LOCK_FLUSH | _DRM_LOCK_FLUSH_ALL);
+
+      do {
+	 ret = ioctl( fd, DRM_IOCTL_MGA_FLUSH, &lock );
+      } while ( ret && errno == EBUSY && i++ < MGA_IDLE_RETRY );
    }
-   
-   return TRUE;
+
+   if ( ret == 0 ) {
+      return 0;
+   } else {
+      return -errno;
+   }
 }
 
-Bool drmMgaInitDma(int driSubFD, drmMgaInit *info)
+int drmMGAEngineReset( int fd )
 {
-      drm_mga_init_t init;
-      int i;
-   
-      memset(&init, 0, sizeof(drm_mga_init_t));
-      init.func = MGA_INIT_DMA;
-      init.reserved_map_agpstart = info->reserved_map_agpstart;
-      init.reserved_map_idx = info->reserved_map_idx;
-      init.buffer_map_idx = info->buffer_map_idx;
-      init.sarea_priv_offset = info->sarea_priv_offset;
-      init.primary_size = info->primary_size;
-      init.warp_ucode_size = info->warp_ucode_size;
-      init.frontOffset = info->frontOffset;
-      init.backOffset = info->backOffset;
-      init.depthOffset = info->depthOffset;
-      init.textureOffset = info->textureOffset;
-      init.textureSize = info->textureSize;
-      init.agpTextureSize = info->agpTextureSize;
-      init.agpTextureOffset = info->agpTextureOffset;
-      init.cpp = info->cpp;
-      init.stride = info->stride;
-      init.sgram = info->sgram;
-      init.chipset = info->chipset;
-   
-      for(i = 0; i < MGA_MAX_WARP_PIPES; i++) {
-	       init.WarpIndex[i].installed = info->WarpIndex[i].installed;
-	       init.WarpIndex[i].phys_addr = info->WarpIndex[i].phys_addr;
-	       init.WarpIndex[i].size = info->WarpIndex[i].size;
-      }
-   
-      init.mAccess = info->mAccess;
-   
-   
-   
-      if(ioctl(driSubFD, DRM_IOCTL_MGA_INIT, &init)) {
-	       return FALSE;
-      }
-      return TRUE;
+   if ( ioctl( fd, DRM_IOCTL_MGA_RESET, NULL ) ) {
+      return -errno;
+   } else {
+      return 0;
+   }
 }
 
+int drmMGAFullScreen( int fd, int enable )
+{
+   return -EINVAL;
+}
+
+int drmMGASwapBuffers( int fd )
+{
+   if ( ioctl( fd, DRM_IOCTL_MGA_SWAP, NULL ) ) {
+      return -errno;
+   } else {
+      return 0;
+   }
+}
+
+int drmMGAClear( int fd, unsigned int flags,
+		 unsigned int clear_color, unsigned int clear_depth,
+		 unsigned int color_mask, unsigned int depth_mask )
+{
+   drm_mga_clear_t clear;
+
+   clear.flags = flags;
+   clear.clear_color = clear_color;
+   clear.clear_depth = clear_depth;
+   clear.color_mask = color_mask;
+   clear.depth_mask = depth_mask;
+
+   if ( ioctl( fd, DRM_IOCTL_MGA_CLEAR, &clear ) ) {
+      return -errno;
+   } else {
+      return 0;
+   }
+}
+
+int drmMGAFlushVertexBuffer( int fd, int index, int used, int discard )
+{
+   drm_mga_vertex_t vertex;
+
+   vertex.idx = index;
+   vertex.used = used;
+   vertex.discard = discard;
+
+   if ( ioctl( fd, DRM_IOCTL_MGA_VERTEX, &vertex ) ) {
+      return -errno;
+   } else {
+      return 0;
+   }
+}
+
+int drmMGAFlushIndices( int fd, int index, int start, int end, int discard )
+{
+   return -EINVAL;
+}
+
+int drmMGATextureLoad( int fd, int index,
+		       unsigned int dstorg, int length )
+{
+   return -EINVAL;
+}

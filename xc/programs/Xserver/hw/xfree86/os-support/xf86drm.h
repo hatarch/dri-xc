@@ -11,11 +11,11 @@
  * the rights to use, copy, modify, merge, publish, distribute, sublicense,
  * and/or sell copies of the Software, and to permit persons to whom the
  * Software is furnished to do so, subject to the following conditions:
- * 
+ *
  * The above copyright notice and this permission notice (including the next
  * paragraph) shall be included in all copies or substantial portions of the
  * Software.
- * 
+ *
  * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
  * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
  * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
@@ -23,11 +23,11 @@
  * OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
  * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
  * DEALINGS IN THE SOFTWARE.
- * 
+ *
  * Author: Rickard E. (Rik) Faith <faith@valinux.com>
  *
  * $XFree86: xc/programs/Xserver/hw/xfree86/os-support/xf86drm.h,v 1.12 2000/09/24 13:51:32 alanh Exp $
- * 
+ *
  */
 
 #ifndef _XF86DRM_H_
@@ -147,7 +147,7 @@ typedef struct _drmBufMap {
 typedef struct _drmLock {
     volatile unsigned int lock;
     char                      padding[60];
-    /* This is big enough for most current (and future?) architectures: 
+    /* This is big enough for most current (and future?) architectures:
        DEC Alpha:              32 bytes
        Intel Merced:           ?
        Intel P5/PPro/PII/PIII: 32 bytes
@@ -174,6 +174,20 @@ typedef struct _drmDMAReq {
     int           *request_sizes; /* Minimum acceptable sizes               */
     int           granted_count;  /* Number of buffers granted at this size */
 } drmDMAReq, *drmDMAReqPtr;
+
+typedef struct _drmRegion {
+    drmHandle     handle;
+    drmSize       size;
+    drmAddress    map;
+} drmRegion, *drmRegionPtr;
+
+typedef struct _drmTextureRegion {
+    unsigned char next;
+    unsigned char prev;
+    unsigned char in_use;
+    unsigned char padding;	/* Explicitly pad this out                 */
+    unsigned int  age;
+} drmTextureRegion, *drmTextureRegionPtr;
 
 #if 0
 				/* The kernel does this, but it doesn't
@@ -227,7 +241,7 @@ typedef struct { unsigned int a[100]; } __drm_dummy_lock_t;
  		: "r" (old),			\
  		  "r" (new));			\
  	} while(0)
- 
+
 #elif defined(__sparc__)
 
 #define DRM_CAS(lock,old,new,__ret)				\
@@ -314,7 +328,7 @@ do {	register unsigned int __old __asm("o0");		\
 		if (flags) drmGetLock(fd,context,flags);               \
 		else       DRM_LIGHT_LOCK(fd,lock,context);            \
 	} while(0)
-			      
+
 #define DRM_UNLOCK(fd,lock,context)                                    \
 	do {                                                           \
                 DRM_CAS_RESULT(__ret);                                 \
@@ -384,7 +398,7 @@ extern int           drmAddMap(int fd,
 			       drmMapType type,
 			       drmMapFlags flags,
 			       drmHandlePtr handle);
-extern int           drmAddBufs(int fd, int count, int size, 
+extern int           drmAddBufs(int fd, int count, int size,
 				drmBufDescFlags flags,
 				int agp_offset);
 extern int           drmMarkBufs(int fd, double low, double high);
@@ -431,7 +445,7 @@ extern int           drmFinish(int fd, int context, drmLockFlags flags);
 extern int           drmAgpAcquire(int fd);
 extern int           drmAgpRelease(int fd);
 extern int           drmAgpEnable(int fd, unsigned long mode);
-extern int           drmAgpAlloc(int fd, unsigned long size, 
+extern int           drmAgpAlloc(int fd, unsigned long size,
 				 unsigned long type, unsigned long *address,
 				 unsigned long *handle);
 extern int           drmAgpFree(int fd, unsigned long handle);

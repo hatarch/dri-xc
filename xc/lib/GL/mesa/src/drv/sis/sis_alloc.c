@@ -40,7 +40,9 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #if defined(XFree86Server) && !defined(XF86DRI)
 # include "xf86fbman.h"
 #else
+# define CONFIG_DRM_SIS
 # include "drm.h"
+# undef CONFIG_DRM_SIS
 # include "sis_drm.h"
 # include <sys/ioctl.h>
 #endif
