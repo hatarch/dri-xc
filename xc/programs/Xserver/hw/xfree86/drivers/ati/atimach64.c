@@ -742,10 +742,6 @@ ATIMach64Set
         outf(PAT_REG0, pATIHW->pat_reg0);
         outf(PAT_REG1, pATIHW->pat_reg1);
         outf(PAT_CNTL, pATIHW->pat_cntl);
-#ifdef XF86DRI
-	if (pATI->pDRIServerInfo)
-	    pATI->pDRIServerInfo->restorePatRegs = 1;
-#endif
 
         /* Load scissor registers */
         ATIMach64WaitForFIFO(pATI, 2);
@@ -1044,8 +1040,6 @@ ATIMach64Sync
 	    /* "Invalidate" the MMIO cache so the cache slots get updated */
 	    UncacheRegister(SRC_CNTL);
 	    UncacheRegister(HOST_CNTL);
-/*  	    UncacheRegister(PAT_REG0); */
-/*  	    UncacheRegister(PAT_REG1); */
 	    UncacheRegister(PAT_CNTL);
 	    UncacheRegister(SC_LEFT_RIGHT);
 	    UncacheRegister(SC_TOP_BOTTOM);
@@ -1089,8 +1083,6 @@ ATIMach64Sync
 	    /* Now that the cache slots reflect the register state, re-enable MMIO cache */
 	    CacheRegister(SRC_CNTL);
 	    CacheRegister(HOST_CNTL);
-/*  	    CacheRegister(PAT_REG0); */
-/*  	    CacheRegister(PAT_REG1); */
 	    CacheRegister(PAT_CNTL);
 	    CacheRegister(SC_LEFT_RIGHT);
 	    CacheRegister(SC_TOP_BOTTOM);
@@ -1543,10 +1535,6 @@ ATIMach64SetupForMono8x8PatternFill
     ATIPtr pATI = ATIPTR(pScreenInfo);
 
     ATIDRISync(pScreenInfo);
-#ifdef XF86DRI
-    if (pATI->pDRIServerInfo)
-        pATI->pDRIServerInfo->restorePatRegs = 1;
-#endif
 
     ATIMach64WaitForFIFO(pATI, 3);
     outf(DP_WRITE_MASK, planemask);

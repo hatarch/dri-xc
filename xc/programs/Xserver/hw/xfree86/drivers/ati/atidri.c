@@ -269,78 +269,30 @@ static void ATIDestroyContext( ScreenPtr pScreen, drmContext hwContext,
 }
 
 /* Called when the X server is woken up to allow the last client's
- * context to be saved and the X server's context to be loaded.  This is
- * not necessary for the Rage Pro since the client detects when it's
- * context is not currently loaded and then loads it itself.
+ * context to be saved and the X server's context to be loaded.
+ * The client detects when it's context is not currently loaded and 
+ * then loads it itself.  The X server's context is loaded in the
+ * XAA Sync callback if NeedDRISync is set.
  */
 static void ATIEnterServer( ScreenPtr pScreen )
 {
    ScrnInfoPtr pScreenInfo = xf86Screens[pScreen->myNum];
    ATIPtr pATI = ATIPTR(pScreenInfo);
-#if 0
-   ATIDRIServerInfoPtr pATIDRIServer = pATI->pDRIServerInfo;
-#endif
 
-   /* FIXME: What else is required? ... */
    if ( pATI->directRenderingEnabled && pATI->pXAAInfo ) { 
       pATI->pXAAInfo->NeedToSync = TRUE;
       pATI->NeedDRISync = TRUE;
    }
-
-   /* FIXME: Only sync and save/restore registers when 
-    * absolutely necessary since this is happening for every mouse move!
-    */
-#if 0
-   if (pATIDRIServer && pATI->directRenderingEnabled) {
-      int ret;
-      ret = drmCommandNone(pATI->drmFD, DRM_MACH64_IDLE);
-      if (ret) {
-	 drmCommandNone(pATI->drmFD, DRM_MACH64_RESET);
-	 xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
-		    "%s: drmMach64WaitForIdle %d, resetting engine.\n", __FUNCTION__, ret);
-      }
-      /* frame age */
-      pATIDRIServer->pat_reg0 = inm( PAT_REG0 );
-      /* buffer age */
-      pATIDRIServer->pat_reg1 = inm( PAT_REG1 );
-   }
-#endif
 }
 
 /* Called when the X server goes to sleep to allow the X server's
- * context to be saved and the last client's context to be loaded.  This
- * is not necessary for the Rage Pro since the client detects when it's
- * context is not currently loaded and then loads it itself.
+ * context to be saved and the last client's context to be loaded.
+ * The client detects when it's context is not currently loaded and 
+ * then loads it itself.  The X server keeps track of it's own state.
  */
 static void ATILeaveServer( ScreenPtr pScreen )
 {
-#if 0
-   ScrnInfoPtr pScreenInfo = xf86Screens[pScreen->myNum];
-   ATIPtr pATI = ATIPTR(pScreenInfo);
-   ATIDRIServerInfoPtr pATIDRIServer = pATI->pDRIServerInfo;
-
-   if (pATI->directRenderingEnabled && pATI->EngineIsBusy) {
-      int ret;
-      ret = drmCommandNone(pATI->drmFD, DRM_MACH64_IDLE);
-      if (ret) {
-	 drmCommandNone(pATI->drmFD, DRM_MACH64_RESET);
-	 xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
-		    "%s: drmMach64WaitForIdle %d, resetting engine.\n", __FUNCTION__, ret);
-      }
-      pATI->EngineIsBusy = FALSE;
-   }
-
-   if (pATIDRIServer && pATI->directRenderingEnabled) {
-      if ( pATIDRIServer->restorePatRegs ) {
-	 ATIMach64WaitForFIFO(pATI, 2);
-	 /* frame age */
-	 outm( PAT_REG0, pATIDRIServer->pat_reg0 );
-	 /* buffer age */
-	 outm( PAT_REG1, pATIDRIServer->pat_reg1 );
-	 pATIDRIServer->restorePatRegs = 0;
-      }
-   }
-#endif
+   /* Nothing yet */
 }
 
 /* Contexts can be swapped by the X server if necessary.  This callback
@@ -1380,8 +1332,6 @@ Bool ATIDRIFinishScreenInit( ScreenPtr pScreen )
 
    pATIDRI = (ATIDRIPtr)pATI->pDRIInfo->devPrivate;
    pATIDRIServer = pATI->pDRIServerInfo;
-
-   pATIDRIServer->restorePatRegs = 0;
 
    pATIDRI->width = pScreenInfo->virtualX;
    pATIDRI->height = pScreenInfo->virtualY;
