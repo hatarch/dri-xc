@@ -12,6 +12,12 @@
 #include "xf86OSpriv.h"
 
 Bool
+xf86GARTCloseScreen(int screenNum)
+{
+	return FALSE;
+}
+
+Bool
 xf86AgpGARTSupported()
 {
 	return FALSE;

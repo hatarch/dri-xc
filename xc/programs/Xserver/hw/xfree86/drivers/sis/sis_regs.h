@@ -141,7 +141,6 @@ extern int sisReg32MMIO[];
  * Modified for Sis by Xavier Ducoin (xavier@rd.lectra.fr) 
  */
 
-
 #define sisLEFT2RIGHT       0x10
 #define sisRIGHT2LEFT       0x00
 #define sisTOP2BOTTOM       0x20

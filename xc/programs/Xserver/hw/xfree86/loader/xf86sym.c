@@ -208,7 +208,7 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86UnbindGARTMemory)
    SYMFUNC(xf86EnableAGP)
    SYMFUNC(xf86SoundKbdBell)
-   
+   SYMFUNC(xf86GARTCloseScreen)
 #ifdef XINPUT
 /* XISB routines  (Merged from Metrolink tree) */
    SYMFUNC(XisbNew)

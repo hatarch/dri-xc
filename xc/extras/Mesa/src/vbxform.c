@@ -169,7 +169,7 @@ void gl_reset_vb( struct vertex_buffer *VB )
    }
 
    if (clipor & CLIP_USER_BIT) 
-      MEMSET(VB->UserClipMask + VB->Start, 0, VB->Count);
+      MEMSET(VB->UserClipMask + VB->Start, 0, VB->Count - VB->Start);
 
    VB->NormCullStart = 0;
    VB->Parity = (VB->LastPrimitive^VB->Count)&1;
