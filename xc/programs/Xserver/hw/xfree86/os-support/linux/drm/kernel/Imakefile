@@ -18,9 +18,3 @@ all::
 clean::
 	$(MAKE) -f Makefile.linux clean
 
-
-radeon.o:
-	$(MAKE) -f Makefile.linux radeon.o
-
-install::
-	$(INSTALL) radeon.o /opt/XF4/kernel-1.3
