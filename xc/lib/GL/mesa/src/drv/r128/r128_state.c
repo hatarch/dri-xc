@@ -101,6 +101,8 @@ static void r128UpdateAlphaMode( GLcontext *ctx )
       t &= ~R128_ALPHA_TEST_ENABLE;
    }
 
+   FALLBACK( rmesa, R128_FALLBACK_BLEND_FUNC, GL_FALSE );
+
    if ( ctx->Color.BlendEnabled ) {
       a &= ~(R128_ALPHA_BLEND_SRC_MASK | R128_ALPHA_BLEND_DST_MASK);
 
@@ -132,6 +134,8 @@ static void r128UpdateAlphaMode( GLcontext *ctx )
       case GL_SRC_ALPHA_SATURATE:
 	 a |= R128_ALPHA_BLEND_SRC_SRCALPHASAT;
 	 break;
+      default:
+         FALLBACK( rmesa, R128_FALLBACK_BLEND_FUNC, GL_TRUE );
       }
 
       switch ( ctx->Color.BlendDstRGB ) {
@@ -159,6 +163,8 @@ static void r128UpdateAlphaMode( GLcontext *ctx )
       case GL_ONE_MINUS_DST_ALPHA:
 	 a |= R128_ALPHA_BLEND_DST_INVDESTALPHA;
 	 break;
+      default:
+         FALLBACK( rmesa, R128_FALLBACK_BLEND_FUNC, GL_TRUE );
       }
 
       t |=  R128_ALPHA_ENABLE;
@@ -197,13 +203,11 @@ static void r128DDBlendEquation( GLcontext *ctx, GLenum mode )
 	     (ctx->Color.ColorLogicOpEnabled &&
 	      ctx->Color.LogicOp != GL_COPY));
 
-   rmesa->new_state |= R128_NEW_ALPHA;
+   /* Can only do blend addition, not min, max, subtract, etc. */
+   FALLBACK( R128_CONTEXT(ctx), R128_FALLBACK_BLEND_EQ,
+	     mode != GL_FUNC_ADD_EXT);
 
-   if ( ctx->Color.ColorLogicOpEnabled && ctx->Color.LogicOp != GL_COPY ) {
-      rmesa->Fallback |= R128_FALLBACK_LOGICOP;
-   } else {
-      rmesa->Fallback &= ~R128_FALLBACK_LOGICOP;
-   }
+   rmesa->new_state |= R128_NEW_ALPHA;
 }
 
 static void r128DDBlendFunc( GLcontext *ctx, GLenum sfactor, GLenum dfactor )

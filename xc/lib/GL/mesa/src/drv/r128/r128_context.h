@@ -82,6 +82,8 @@ typedef struct r128_context *r128ContextPtr;
 #define R128_FALLBACK_MULTIDRAW		0x0020
 #define R128_FALLBACK_LOGICOP		0x0040
 #define R128_FALLBACK_SEP_SPECULAR	0x0080
+#define R128_FALLBACK_BLEND_EQ		0x0100
+#define R128_FALLBACK_BLEND_FUNC	0x0200
 
 
 /* Use the templated vertex format:
