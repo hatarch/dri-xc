@@ -53,6 +53,20 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "context.h"
 
 /*
+ * This define is for the glcore.h header file.
+ * If you add it here, then make sure you also add it in
+ * ../../../glx/Imakefile.
+ */
+#if 0
+#define DEBUG
+#include <GL/internal/glcore.h>
+#undef DEBUG
+#else
+#include <GL/internal/glcore.h>
+#endif
+
+
+/*
  * This structure is statically allocated in the __glXScreens[]
  * structure.  This struct is not used anywhere other than in
  * __glXScreenInit to initialize each of the active screens
