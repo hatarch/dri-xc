@@ -335,7 +335,7 @@ LinkSourceFile(zoom.h, ../../../../extras/Mesa/src)
 #ifdef i386Architecture
      ASM_SRCS = 
      ASM_OBJS = 
-     ASM_DEFS = -DUSE_MMX_ASM -DUSE_X86_ASM -DUSE_3DNOW_ASM
+     ASM_DEFS = -DUSE_MMX_ASM -DUSE_X86_ASM
 #endif
 
       DEFINES = $(ALLOC_DEFINES) GlxDefines $(TDFX_DEFS) $(ASM_DEFS)
