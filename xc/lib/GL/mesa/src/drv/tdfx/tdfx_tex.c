@@ -835,7 +835,8 @@ tdfxDDTexImage2D(GLcontext *ctx, GLenum target, GLint level,
          * simple (format = simpleFormat, type = CHAN_TYPE).
          */
         _mesa_transfer_teximage(ctx, 2, /* dimensions */
-                                simpleFormat, /* dest format */
+                                /*simpleFormat,*/ /* dest format */
+                                texImage->TexFormat,
                                 tempImage,  /* dest addr */
                                 width, height, 1,  /* src size */
                                 0, 0, 0, /* dst offsets */
@@ -957,7 +958,8 @@ tdfxDDTexSubImage2D(GLcontext *ctx, GLenum target, GLint level,
          * simple (format = simpleFormat, type = CHAN_TYPE).
          */
         _mesa_transfer_teximage(ctx, 2,	/* dimensions */
-                                simpleFormat,	/* dest format */
+                                /*simpleFormat,*/	/* dest format */
+                                texImage->TexFormat,
                                 tempImage,	/* dest addr */
                                 width, height, 1,	/* src size */
                                 0, 0, 0,	/* dst offsets */

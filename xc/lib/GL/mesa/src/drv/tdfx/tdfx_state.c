@@ -37,6 +37,7 @@
  */
 
 #include "mtypes.h"
+#include "texformat.h"
 #include "texstore.h"
 
 #include "dri_glide.h"
@@ -1376,6 +1377,7 @@ void tdfxDDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.TexParameter		= tdfxDDTexParameter;
 /*     ctx->Driver.TexImage2D		= tdfxDDTexImage2D; */
 /*     ctx->Driver.TexSubImage2D		= tdfxDDTexSubImage2D; */
+   ctx->Driver.ChooseTextureFormat      = _mesa_choose_tex_format;
    ctx->Driver.TexImage2D               = _mesa_store_teximage2d;
    ctx->Driver.TexSubImage2D            = _mesa_store_texsubimage2d;
 

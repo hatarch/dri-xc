@@ -31,6 +31,7 @@
 #include "simple_list.h"
 #include "enums.h"
 #include "texstore.h"
+#include "texformat.h"
 #include "swrast/swrast.h"
 
 #include "mm.h"
@@ -394,6 +395,7 @@ static GLboolean i810IsTextureResident( GLcontext *ctx,
 void i810InitTextureFuncs( GLcontext *ctx )
 {
    ctx->Driver.TexEnv = i810TexEnv;
+   ctx->Driver.ChooseTextureFormat = _mesa_choose_tex_format;
    ctx->Driver.TexImage1D = _mesa_store_teximage1d;
    ctx->Driver.TexImage2D = i810TexImage2D;
    ctx->Driver.TexImage3D = _mesa_store_teximage3d;

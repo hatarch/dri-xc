@@ -68,8 +68,5 @@ typedef struct {
 } tdfxScreenPrivate;
 
 
-extern GLboolean tdfxCreateScreen( __DRIscreenPrivate *driScrnPriv );
-extern void tdfxDestroyScreen( __DRIscreenPrivate *driScrnPriv );
-
 #endif
 #endif

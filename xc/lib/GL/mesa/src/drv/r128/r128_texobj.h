@@ -75,7 +75,6 @@ struct r128_tex_obj {
    GLuint internFormat;			/* Internal GL format used to store
 					   texture on card */
    CARD32 textureFormat;		/* Actual hardware format */
-   GLint texelBytes;			/* Number of bytes per texel */
 
    r128_texture_regs_t setup;		/* Setup regs for texture */
 };

@@ -30,7 +30,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  * Authors:
  *   Gareth Hughes <gareth@valinux.com>
  *   Kevin E. Martin <martin@valinux.com>
- *
+ *   Brian Paul <brianp@valinux.com>
  */
 
 #include "r128_context.h"
@@ -40,10 +40,12 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_tris.h"
 #include "r128_tex.h"
 
+#include "context.h"
 #include "mmath.h"
 #include "simple_list.h"
 #include "enums.h"
 #include "texstore.h"
+#include "texformat.h"
 #include "mem.h"
 
 #define TEX_0	1
@@ -125,7 +127,7 @@ static r128TexObjPtr r128CreateTexObj( r128ContextPtr rmesa,
    int totalSize;
    int i;
 
-   image = tObj->Image[0];
+   image = tObj->Image[tObj->BaseLevel];
    if ( !image )
       return NULL;
 
@@ -136,45 +138,25 @@ static r128TexObjPtr r128CreateTexObj( r128ContextPtr rmesa,
    if ( R128_DEBUG & DEBUG_VERBOSE_API )
       fprintf( stderr, "%s( %p )\n", __FUNCTION__, tObj );
 
-   switch ( image->Format ) {
-   case GL_RGBA:
-   case GL_ALPHA:
-   case GL_LUMINANCE_ALPHA:
-      if ( rmesa->r128Screen->cpp == 4 ) {
-	 t->texelBytes = 4;
-	 t->textureFormat = R128_DATATYPE_ARGB8888;
-      } else {
-	 t->texelBytes = 2;
-	 t->textureFormat = R128_DATATYPE_ARGB4444;
-      }
+   switch (image->TexFormat->MesaFormat) {
+   case MESA_FORMAT_ARGB8888:
+      t->textureFormat = R128_DATATYPE_ARGB8888;
       break;
-
-   case GL_RGB:
-      if ( rmesa->r128Screen->cpp == 4 ) {
-	 t->texelBytes = 4;
-	 t->textureFormat = R128_DATATYPE_ARGB8888;
-      } else {
-	 t->texelBytes = 2;
-	 t->textureFormat = R128_DATATYPE_RGB565;
-      }
+   case MESA_FORMAT_ARGB4444:
+      t->textureFormat = R128_DATATYPE_ARGB4444;
       break;
-
-   case GL_LUMINANCE:
-   case GL_INTENSITY:
-      t->texelBytes = 1;
+   case MESA_FORMAT_RGB565:
+      t->textureFormat = R128_DATATYPE_RGB565;
+      break;
+   case MESA_FORMAT_RGB332:
       t->textureFormat = R128_DATATYPE_RGB8;
       break;
-
-   case GL_COLOR_INDEX:
-      t->texelBytes = 1;
+   case MESA_FORMAT_CI8:
       t->textureFormat = R128_DATATYPE_CI8;
       break;
-
    default:
-      fprintf( stderr, "%s: bad image->Format\n", __FUNCTION__ );
-      FREE( t );
-      return NULL;
-   }
+      _mesa_problem(rmesa->glCtx, "Bad texture format in r128CreateTexObj");
+   };
 
    /* Calculate dimensions in log domain */
    for ( i = 1, log2Height = 0 ; i < image->Height ; i *= 2 ) {
@@ -189,6 +171,10 @@ static r128TexObjPtr r128CreateTexObj( r128ContextPtr rmesa,
       log2Size = log2Height;
    }
 
+   assert(log2Pitch == image->WidthLog2);
+   assert(log2Height == image->HeightLog2);
+   assert(log2Size == image->MaxLog2);
+
    t->dirty_images = 0;
 
    /* Calculate mipmap offsets and dimensions */
@@ -202,7 +188,7 @@ static r128TexObjPtr r128CreateTexObj( r128ContextPtr rmesa,
 
       totalSize += (tObj->Image[i]->Height *
 		    tObj->Image[i]->Width *
-		    t->texelBytes);
+		    tObj->Image[i]->TexFormat->TexelBytes);
 
       /* Offsets must be 32-byte aligned for host data blits and tiling */
       totalSize = (totalSize + 31) & ~31;
@@ -519,166 +505,6 @@ void r128AgeTextures( r128ContextPtr rmesa, int heap )
 }
 
 
-/* ================================================================
- * Texture image conversions
- */
-
-/* Convert a block of Mesa-formatted texture to an 8bpp hardware format.
- */
-static void r128ConvertTexture8bpp( CARD32 *dst,
-				    struct gl_texture_image *image,
-				    int x, int y, int width, int height,
-				    int pitch )
-{
-   CARD8 *src;
-   int i, j;
-
-   switch ( image->Format ) {
-   case GL_LUMINANCE:
-   case GL_INTENSITY:
-   case GL_COLOR_INDEX:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x);
-	 for ( j = width >> 2 ; j ; j-- ) {
-	    *dst++ = src[0] | (src[1] << 8) | (src[2] << 16) | (src[3] << 24);
-	    src += 4;
-	 }
-      }
-      break;
-
-   default:
-      fprintf( stderr, "%s: unsupported format 0x%x\n",
-	       __FUNCTION__, image->Format );
-      break;
-   }
-}
-
-/* Convert a block of Mesa-formatted texture to a 16bpp hardware format.
- */
-static void r128ConvertTexture16bpp( CARD32 *dst,
-				     struct gl_texture_image *image,
-				     int x, int y, int width, int height,
-				     int pitch )
-{
-   CARD8 *src;
-   int i, j;
-
-   if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, "%s: %d,%d at %d,%d\n",
-	       __FUNCTION__, width, height, x, y );
-   }
-
-
-   switch ( image->Format ) {
-   case GL_RGBA:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 4;
-	 for ( j = width >> 1 ; j ; j-- ) {
-	    *dst++ = ((R128PACKCOLOR4444( src[0], src[1], src[2], src[3] )) |
-		      (R128PACKCOLOR4444( src[4], src[5], src[6], src[7] ) << 16));
-	    src += 8;
-	 }
-      }
-      break;
-
-   case GL_RGB:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 3;
-	 for ( j = width >> 1 ; j ; j-- ) {
-	    *dst++ = ((R128PACKCOLOR565( src[0], src[1], src[2] )) |
-		      (R128PACKCOLOR565( src[3], src[4], src[5] ) << 16));
-	    src += 6;
-	 }
-      }
-      break;
-
-   case GL_ALPHA:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x);
-	 for ( j = width >> 1 ; j ; j-- ) {
-	    *dst++ = ((R128PACKCOLOR4444( 0xff, 0xff, 0xff, src[0] )) |
-		      (R128PACKCOLOR4444( 0xff, 0xff, 0xff, src[1] ) << 16));
-	    src += 2;
-	 }
-      }
-      break;
-
-   case GL_LUMINANCE_ALPHA:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 2;
-	 for ( j = width >> 1 ; j ; j-- ) {
-	    *dst++ = ((R128PACKCOLOR4444( src[0], src[0], src[0], src[1] )) |
-		      (R128PACKCOLOR4444( src[2], src[2], src[2], src[3] ) << 16));
-	    src += 4;
-	 }
-      }
-      break;
-
-   default:
-      fprintf( stderr, "%s: unsupported format 0x%x\n",
-	       __FUNCTION__, image->Format );
-      break;
-   }
-}
-
-/* Convert a block of Mesa-formatted texture to a 32bpp hardware format.
- */
-static void r128ConvertTexture32bpp( CARD32 *dst,
-				     struct gl_texture_image *image,
-				     int x, int y, int width, int height,
-				     int pitch )
-{
-   CARD8 *src;
-   int i, j;
-
-   switch ( image->Format ) {
-   case GL_RGBA:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 4;
-	 for ( j = width ; j ; j-- ) {
-	    *dst++ = R128PACKCOLOR8888( src[0], src[1], src[2], src[3] );
-	    src += 4;
-	 }
-      }
-      break;
-
-   case GL_RGB:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 3;
-	 for ( j = width ; j ; j-- ) {
-	    *dst++ = R128PACKCOLOR8888( src[0], src[1], src[2], 0xff );
-	    src += 3;
-	 }
-      }
-      break;
-
-   case GL_ALPHA:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x);
-	 for ( j = width ; j ; j-- ) {
-	    *dst++ = R128PACKCOLOR8888( 0xff, 0xff, 0xff, src[0] );
-	    src += 1;
-	 }
-      }
-      break;
-
-   case GL_LUMINANCE_ALPHA:
-      for ( i = 0 ; i < height ; i++ ) {
-	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 2;
-	 for ( j = width ; j ; j-- ) {
-	    *dst++ = R128PACKCOLOR8888( src[0], src[0], src[0], src[1] );
-	    src += 2;
-	 }
-      }
-      break;
-
-   default:
-      fprintf( stderr, "%s: unsupported format 0x%x\n",
-	       __FUNCTION__, image->Format );
-      break;
-   }
-}
-
 /* Upload the texture image associated with texture `t' at level `level'
  * at the address relative to `start'.
  */
@@ -704,7 +530,7 @@ static void r128UploadSubImage( r128ContextPtr rmesa,
    if ( !image )
       return;
 
-   switch ( t->texelBytes ) {
+   switch ( image->TexFormat->TexelBytes ) {
    case 1: texelsPerDword = 4; break;
    case 2: texelsPerDword = 2; break;
    case 4: texelsPerDword = 1; break;
@@ -822,21 +648,9 @@ static void r128UploadSubImage( r128ContextPtr rmesa,
 
       dst = (CARD32 *)((char *)buffer->address + R128_HOSTDATA_BLIT_OFFSET);
 
-      /* Actually do the texture conversion */
-      switch ( t->texelBytes ) {
-      case 1:
-	 r128ConvertTexture8bpp( dst, image,
-				 x, y, width, height, width );
-	 break;
-      case 2:
-	 r128ConvertTexture16bpp( dst, image,
-				  x, y, width, height, width );
-	 break;
-      case 4:
-	 r128ConvertTexture32bpp( dst, image,
-				  x, y, width, height, width );
-	 break;
-      }
+      /* Copy the texture image into the blit buffer */
+      memcpy(dst, image->Data, image->Width * image->Height
+             * image->TexFormat->TexelBytes);
 
       r128FireBlitLocked( rmesa, buffer,
 			  offset, pitch, format,
@@ -1021,23 +835,15 @@ static void r128UpdateTextureEnv( GLcontext *ctx, int unit )
 {
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
    GLint source = rmesa->tmu_source[unit];
-   struct gl_texture_object *tObj;
-   GLuint enabled;
+   const struct gl_texture_unit *texUnit = &ctx->Texture.Unit[source];
+   const struct gl_texture_object *tObj = texUnit->_Current;
+   const GLenum format = tObj->Image[tObj->BaseLevel]->Format;
    GLuint combine;
 
    if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s( %p, %d )\n",
 	       __FUNCTION__, ctx, unit );
    }
-
-   enabled = ctx->Texture.Unit[source]._ReallyEnabled;
-   if ( enabled != TEXTURE0_2D && enabled != TEXTURE0_1D )
-      return;
-
-   /* Only update the hardware texture state if the texture is current,
-    * complete and enabled.
-    */
-   tObj = ctx->Texture.Unit[source]._Current;
 
    if ( unit == 0 ) {
       combine = INPUT_INTERP;
@@ -1046,9 +852,9 @@ static void r128UpdateTextureEnv( GLcontext *ctx, int unit )
    }
 
    /* Set the texture environment state */
-   switch ( ctx->Texture.Unit[source].EnvMode ) {
+   switch ( texUnit->EnvMode ) {
    case GL_REPLACE:
-      switch ( tObj->Image[0]->Format ) {
+      switch ( format ) {
       case GL_RGBA:
       case GL_LUMINANCE_ALPHA:
       case GL_INTENSITY:
@@ -1071,7 +877,7 @@ static void r128UpdateTextureEnv( GLcontext *ctx, int unit )
       break;
 
    case GL_MODULATE:
-      switch ( tObj->Image[0]->Format ) {
+      switch ( format ) {
       case GL_RGBA:
       case GL_LUMINANCE_ALPHA:
       case GL_INTENSITY:
@@ -1094,7 +900,7 @@ static void r128UpdateTextureEnv( GLcontext *ctx, int unit )
       break;
 
    case GL_DECAL:
-      switch ( tObj->Image[0]->Format ) {
+      switch ( format ) {
       case GL_RGBA:
 	 combine |= (COLOR_COMB_BLEND_TEX |		/* C = Cf(1-At)+CtAt */
 		     ALPHA_COMB_COPY_INPUT);		/* A = Af            */
@@ -1121,7 +927,7 @@ static void r128UpdateTextureEnv( GLcontext *ctx, int unit )
       /* Rage 128 Pro and M3 can handle GL_BLEND texturing.
        */
       if ( !R128_IS_PLAIN( rmesa ) ) {
-	 switch ( tObj->Image[0]->Format ) {
+	 switch ( format ) {
 	 case GL_RGBA:
 	 case GL_LUMINANCE_ALPHA:
 	    combine |= (COLOR_COMB_BLEND_COLOR |	/* C = Cf(1-Ct)+CcCt */
@@ -1166,7 +972,7 @@ static void r128UpdateTextureEnv( GLcontext *ctx, int unit )
       if ( rmesa->blend_flags ) {
 	 FALLBACK( rmesa, R128_FALLBACK_TEXTURE, GL_TRUE );
       }
-      switch ( tObj->Image[0]->Format ) {
+      switch ( format ) {
       case GL_RGBA:
       case GL_LUMINANCE_ALPHA:
 	 switch ( rmesa->env_color & 0x00ffffff ) {
@@ -1265,7 +1071,7 @@ static void r128UpdateTextureEnv( GLcontext *ctx, int unit )
       break;
 
    case GL_ADD:
-      switch ( tObj->Image[0]->Format ) {
+      switch ( format ) {
       case GL_RGBA:
       case GL_LUMINANCE_ALPHA:
 	 combine |= (COLOR_COMB_ADD |			/* C = Cf+Ct         */
@@ -1520,6 +1326,87 @@ static void r128DDTexEnv( GLcontext *ctx, GLenum target,
 }
 
 
+/* Called by the _mesa_store_teximage[123]d() functions. */
+static const struct gl_texture_format *
+r128ChooseTextureFormat( GLcontext *ctx, GLint internalFormat,
+                         GLenum format, GLenum type )
+{
+   r128ContextPtr rmesa = R128_CONTEXT(ctx);
+   (void) format;
+   (void) type;
+
+   switch ( internalFormat ) {
+   case GL_ALPHA:
+   case GL_ALPHA4:
+   case GL_ALPHA8:
+   case GL_ALPHA12:
+   case GL_ALPHA16:
+   case 2:
+   case GL_LUMINANCE_ALPHA:
+   case GL_LUMINANCE4_ALPHA4:
+   case GL_LUMINANCE6_ALPHA2:
+   case GL_LUMINANCE8_ALPHA8:
+   case GL_LUMINANCE12_ALPHA4:
+   case GL_LUMINANCE12_ALPHA12:
+   case GL_LUMINANCE16_ALPHA16:
+   case 4:
+   case GL_RGBA:
+   case GL_RGBA2:
+   case GL_RGBA4:
+   case GL_RGB5_A1:
+   case GL_RGBA8:
+   case GL_RGB10_A2:
+   case GL_RGBA12:
+   case GL_RGBA16:
+      if (rmesa->r128Screen->cpp == 4)
+         return &_mesa_texformat_argb8888;
+      else
+         return &_mesa_texformat_argb4444;
+
+   case 3:
+   case GL_RGB:
+   case GL_R3_G3_B2:
+   case GL_RGB4:
+   case GL_RGB5:
+   case GL_RGB8:
+   case GL_RGB10:
+   case GL_RGB12:
+   case GL_RGB16:
+      if (rmesa->r128Screen->cpp == 4)
+         return &_mesa_texformat_argb8888;
+      else
+         return &_mesa_texformat_rgb565;
+
+   case 1:
+   case GL_LUMINANCE:
+   case GL_LUMINANCE4:
+   case GL_LUMINANCE8:
+   case GL_LUMINANCE12:
+   case GL_LUMINANCE16:
+   case GL_INTENSITY:
+   case GL_INTENSITY4:
+   case GL_INTENSITY8:
+   case GL_INTENSITY12:
+   case GL_INTENSITY16:
+      /*return &_mesa_texformat_rgb332;*/
+      return &_mesa_texformat_rgb565;
+
+   case GL_COLOR_INDEX:
+   case GL_COLOR_INDEX1_EXT:
+   case GL_COLOR_INDEX2_EXT:
+   case GL_COLOR_INDEX4_EXT:
+   case GL_COLOR_INDEX8_EXT:
+   case GL_COLOR_INDEX12_EXT:
+   case GL_COLOR_INDEX16_EXT:
+      return &_mesa_texformat_ci8;
+
+   default:
+      _mesa_problem( ctx, "unexpected format in r128ChooseTextureFormat" );
+      return NULL;
+   }
+}
+
+
 static void r128TexImage1D( GLcontext *ctx, GLenum target, GLint level,
 			    GLint internalFormat,
 			    GLint width, GLint border,
@@ -1532,6 +1419,8 @@ static void r128TexImage1D( GLcontext *ctx, GLenum target, GLint level,
    if (t) {
       r128SwapOutTexObj( R128_CONTEXT(ctx), t );
    }
+
+   /* Note, this will call r128ChooseTextureFormat */
    _mesa_store_teximage1d( ctx, target, level, internalFormat,
 			   width, border, format, type,
 			   pixels, packing, texObj, texImage );
@@ -1552,10 +1441,10 @@ static void r128TexSubImage1D( GLcontext *ctx,
    if (t) {
       r128SwapOutTexObj( R128_CONTEXT(ctx), t );
    }
+
    _mesa_store_texsubimage1d(ctx, target, level, xoffset, width,
 			     format, type, pixels, packing, texObj,
 			     texImage);
-
 }
 
 static void r128TexImage2D( GLcontext *ctx, GLenum target, GLint level,
@@ -1566,13 +1455,17 @@ static void r128TexImage2D( GLcontext *ctx, GLenum target, GLint level,
 			    struct gl_texture_object *texObj,
 			    struct gl_texture_image *texImage )
 {
+   r128ContextPtr rmesa = R128_CONTEXT(ctx);
    r128TexObjPtr t = (r128TexObjPtr) texObj->DriverData;
    if (t) {
-      r128SwapOutTexObj( R128_CONTEXT(ctx), t );
+      /*r128SwapOutTexObj( R128_CONTEXT(ctx), t );*/
+      r128DestroyTexObj( rmesa, t);
    }
-   _mesa_store_teximage2d( ctx, target, level, internalFormat,
-			   width, height, border, format, type,
-			   pixels, packing, texObj, texImage );
+
+   /* Note, this will call r128ChooseTextureFormat */
+   _mesa_store_teximage2d(ctx, target, level, internalFormat,
+                          width, height, border, format, type, pixels,
+                          &ctx->Unpack, texObj, texImage);
 }
 
 static void r128TexSubImage2D( GLcontext *ctx,
@@ -1590,10 +1483,10 @@ static void r128TexSubImage2D( GLcontext *ctx,
    if (t) {
       r128SwapOutTexObj( R128_CONTEXT(ctx), t );
    }
+
    _mesa_store_texsubimage2d(ctx, target, level, xoffset, yoffset, width,
 			     height, format, type, pixels, packing, texObj,
 			     texImage);
-
 }
 
 static void r128DDTexParameter( GLcontext *ctx, GLenum target,
@@ -1698,6 +1591,7 @@ static GLboolean r128DDIsTextureResident( GLcontext *ctx,
 void r128DDInitTextureFuncs( GLcontext *ctx )
 {
    ctx->Driver.TexEnv			= r128DDTexEnv;
+   ctx->Driver.ChooseTextureFormat	= r128ChooseTextureFormat;
    ctx->Driver.TexImage1D		= r128TexImage1D;
    ctx->Driver.TexSubImage1D		= r128TexSubImage1D;
    ctx->Driver.TexImage2D		= r128TexImage2D;

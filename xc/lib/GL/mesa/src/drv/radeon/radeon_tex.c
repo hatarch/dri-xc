@@ -41,8 +41,9 @@
 #include "mem.h"
 #include "mmath.h"
 #include "simple_list.h"
-#include "texutil.h"
+#include "texformat.h"
 #include "texstore.h"
+#include "texutil.h"
 
 
 /* =============================================================
@@ -187,106 +188,66 @@ static radeonTexObjPtr radeonAllocTexObj( struct gl_texture_object *texObj )
 }
 
 
-static GLint radeonChooseTexFormat( radeonContextPtr rmesa,
-				    struct gl_texture_image *texImage,
-				    GLenum format, GLenum type )
+static const struct gl_texture_format *
+radeonChooseTextureFormat( GLcontext *ctx, GLint internalFormat,
+                           GLenum format, GLenum type )
 {
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    const GLboolean do32bpt = ( rmesa->radeonScreen->cpp == 4 );
-   const struct gl_texture_format *texFormat;
-   GLint ret;
 
-   if ( 0 )
-      fprintf( stderr, "internal=%s format=%s type=%s\n",
-	       texImage->IntFormat == 3 ? "GL_RGB (3)" :
-	       texImage->IntFormat == 4 ? "GL_RGBA (4)" :
-	       _mesa_lookup_enum_by_nr( texImage->IntFormat ),
-	       _mesa_lookup_enum_by_nr( format ),
-	       _mesa_lookup_enum_by_nr( type ) );
-
-#define SET_FORMAT( r, gl )						\
-   do {									\
-      ret = (r);							\
-      texFormat = &(gl);						\
-   } while (0)
-
-#define SET_FORMAT_32BPT( r32, gl32, r16, gl16 )			\
-   do {									\
-      if ( do32bpt ) {							\
-	 ret = (r32);							\
-	 texFormat = &(gl32);						\
-      } else {								\
-	 ret = (r16);							\
-	 texFormat = &(gl16);						\
-      }									\
-   } while (0)
-
-   switch ( texImage->IntFormat ) {
+   switch ( internalFormat ) {
    case 4:
    case GL_RGBA:
       if ( format == GL_BGRA ) {
 	 if ( type == GL_UNSIGNED_INT_8_8_8_8_REV ) {
-	    SET_FORMAT( RADEON_TXFORMAT_ARGB8888, _mesa_texformat_argb8888 );
-	    break;
-	 } else if ( type == GL_UNSIGNED_SHORT_4_4_4_4_REV ) {
-	    SET_FORMAT( RADEON_TXFORMAT_ARGB4444, _mesa_texformat_argb4444 );
-	    break;
-	 } else if ( type == GL_UNSIGNED_SHORT_1_5_5_5_REV ) {
-	    SET_FORMAT( RADEON_TXFORMAT_ARGB1555, _mesa_texformat_argb1555 );
-	    break;
+	    return &_mesa_texformat_argb8888;
+	 }
+         else if ( type == GL_UNSIGNED_SHORT_4_4_4_4_REV ) {
+            return &_mesa_texformat_argb4444;
+	 }
+         else if ( type == GL_UNSIGNED_SHORT_1_5_5_5_REV ) {
+	    return &_mesa_texformat_argb1555;
 	 }
       }
-      SET_FORMAT_32BPT( RADEON_TXFORMAT_RGBA8888, _mesa_texformat_rgba8888,
-			RADEON_TXFORMAT_ARGB4444, _mesa_texformat_argb4444 );
-      break;
+      return do32bpt ? &_mesa_texformat_rgba8888 : &_mesa_texformat_argb4444;
 
    case 3:
    case GL_RGB:
       if ( format == GL_RGB && type == GL_UNSIGNED_SHORT_5_6_5 ) {
-	 SET_FORMAT( RADEON_TXFORMAT_RGB565, _mesa_texformat_rgb565 );
-	 break;
+	 return &_mesa_texformat_rgb565;
       }
-      SET_FORMAT_32BPT( RADEON_TXFORMAT_RGBA8888, _mesa_texformat_rgba8888,
-			RADEON_TXFORMAT_RGB565,   _mesa_texformat_rgb565 );
-      break;
+      return do32bpt ? &_mesa_texformat_rgba8888 : &_mesa_texformat_rgb565;
 
    case GL_RGBA8:
    case GL_RGB10_A2:
    case GL_RGBA12:
    case GL_RGBA16:
-      SET_FORMAT_32BPT( RADEON_TXFORMAT_RGBA8888, _mesa_texformat_rgba8888,
-			RADEON_TXFORMAT_ARGB4444, _mesa_texformat_argb4444 );
-      break;
+      return do32bpt ? &_mesa_texformat_rgba8888 : &_mesa_texformat_argb4444;
 
    case GL_RGBA4:
    case GL_RGBA2:
-      SET_FORMAT( RADEON_TXFORMAT_ARGB4444, _mesa_texformat_argb4444 );
-      break;
+      return &_mesa_texformat_argb4444;
 
    case GL_RGB5_A1:
-      SET_FORMAT( RADEON_TXFORMAT_ARGB1555, _mesa_texformat_argb1555 );
-      break;
+      return &_mesa_texformat_argb1555;
 
    case GL_RGB8:
    case GL_RGB10:
    case GL_RGB12:
    case GL_RGB16:
-      SET_FORMAT_32BPT( RADEON_TXFORMAT_RGBA8888, _mesa_texformat_rgba8888,
-			RADEON_TXFORMAT_RGB565,   _mesa_texformat_rgb565 );
-      break;
+      return do32bpt ? &_mesa_texformat_rgba8888 : &_mesa_texformat_rgb565;
 
    case GL_RGB5:
    case GL_RGB4:
    case GL_R3_G3_B2:
-      SET_FORMAT( RADEON_TXFORMAT_RGB565, _mesa_texformat_rgb565 );
-      break;
+      return &_mesa_texformat_rgb565;
 
    case GL_ALPHA:
    case GL_ALPHA4:
    case GL_ALPHA8:
    case GL_ALPHA12:
    case GL_ALPHA16:
-      SET_FORMAT( RADEON_TXFORMAT_AI88, _mesa_texformat_al88 );
-      break;
+      return &_mesa_texformat_al88;
 
    case 1:
    case GL_LUMINANCE:
@@ -294,8 +255,7 @@ static GLint radeonChooseTexFormat( radeonContextPtr rmesa,
    case GL_LUMINANCE8:
    case GL_LUMINANCE12:
    case GL_LUMINANCE16:
-      SET_FORMAT( RADEON_TXFORMAT_AI88, _mesa_texformat_al88 );
-      break;
+      return &_mesa_texformat_al88;
 
    case 2:
    case GL_LUMINANCE_ALPHA:
@@ -305,25 +265,22 @@ static GLint radeonChooseTexFormat( radeonContextPtr rmesa,
    case GL_LUMINANCE12_ALPHA4:
    case GL_LUMINANCE12_ALPHA12:
    case GL_LUMINANCE16_ALPHA16:
-      SET_FORMAT( RADEON_TXFORMAT_AI88, _mesa_texformat_al88 );
-      break;
+      return &_mesa_texformat_al88;
 
    case GL_INTENSITY:
    case GL_INTENSITY4:
    case GL_INTENSITY8:
    case GL_INTENSITY12:
    case GL_INTENSITY16:
-      SET_FORMAT( RADEON_TXFORMAT_I8, _mesa_texformat_i8 );
-      break;
+      return &_mesa_texformat_i8;
 
    default:
-      return -1;
+      _mesa_problem(ctx, "unexpected texture format in radeonChoosTexFormat");
+      return NULL;
    }
 
-   texImage->TexFormat = texFormat;
-   return ret;
+   return NULL; /* never get here */
 }
-
 
 
 /* =============================================================
@@ -340,9 +297,7 @@ static void radeonTexImage1D( GLcontext *ctx, GLenum target, GLint level,
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    radeonTexObjPtr t = (radeonTexObjPtr) texObj->DriverData;
-   const struct gl_texture_format *texFormat;
-   GLint txformat;
-   GLboolean done = GL_FALSE;
+   GLint txformat = 0;
 
    if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, __FUNCTION__"( %p, %d )\n", texObj, level );
@@ -356,69 +311,35 @@ static void radeonTexImage1D( GLcontext *ctx, GLenum target, GLint level,
       texObj->DriverData = t;
    }
 
-   /* Just return an error if we don't support the given format.
-    */
-   txformat = radeonChooseTexFormat( rmesa, texImage, format, type );
-   if ( txformat < 0 ) {
-      /* FIXME: ... */
-      return;
-   }
-   texFormat = texImage->TexFormat;
+   /* Note, this will call r128ChooseTextureFormat */
+   _mesa_store_teximage1d(ctx, target, level, internalFormat,
+                          width, border, format, type, pixels,
+                          &ctx->Unpack, texObj, texImage);
 
-   /* Allocate space for the final texture image.  Even if we have to
-    * make two passes at the conversion, the final hardware-format image
-    * will end up in this block of memory.
-    */
-   if ( texImage->Data )
-      FREE( texImage->Data );
-
-   texImage->Data = (GLubyte *) MALLOC( texImage->Width *
-					texFormat->TexelBytes );
-   if ( !texImage->Data ) {
-      _mesa_error( ctx, GL_OUT_OF_MEMORY, "glTexImage1D" );
-      return;
-   }
-
-   /* First attempt at image conversion.  This is a fast path for common
-    * image formats, but can only be used when there are no pixel
-    * transfer operations enabled.
-    */
-   if ( !ctx->_ImageTransferState ) {
-      done = _mesa_convert_texsubimage1d( texFormat->MesaFormat,
-					  0, texImage->Width,
-					  format, type, packing,
-					  pixels, texImage->Data );
-   }
-
-   /* Second attempt at image conversion.  This must not fail.
-    */
-   if ( !done ) {
-      GLint texelBytes = _mesa_components_in_format( texImage->Format );
-      GLubyte *temp;
-
-      temp = (GLubyte *) MALLOC( texImage->Width *  texelBytes );
-      if ( !temp ) {
-	 _mesa_error( ctx, GL_OUT_OF_MEMORY, "glTexImage1D" );
-	 return;
-      }
-
-      _mesa_transfer_teximage( ctx, 1, texImage->Format, temp,
-			       texImage->Width, 1, 1,
-			       0, 0, 0,
-			       0, 0,
-			       format, type, pixels, packing );
-
-      done = _mesa_convert_texsubimage1d( texFormat->MesaFormat,
-					  0, texImage->Width,
-					  texImage->Format, CHAN_TYPE,
-					  &_mesa_native_packing,
-					  temp, texImage->Data );
-      FREE( temp );
-
-      if ( !done ) {
-	 _mesa_problem( ctx, "failed to convert texture" );
-	 return;
-      }
+   switch (texImage->TexFormat->MesaFormat) {
+   case MESA_FORMAT_I8:
+      txformat = RADEON_TXFORMAT_I8;
+      break;
+   case MESA_FORMAT_AL88:
+      txformat = RADEON_TXFORMAT_AI88;
+      break;
+   case MESA_FORMAT_RGBA8888:
+      txformat = RADEON_TXFORMAT_RGBA8888;
+      break;
+   case MESA_FORMAT_ARGB8888:
+      txformat = RADEON_TXFORMAT_ARGB8888;
+      break;
+   case MESA_FORMAT_RGB565:
+      txformat = RADEON_TXFORMAT_RGB565;
+      break;
+   case MESA_FORMAT_ARGB1555:
+      txformat = RADEON_TXFORMAT_ARGB1555;
+      break;
+   case MESA_FORMAT_ARGB4444:
+      txformat = RADEON_TXFORMAT_ARGB4444;
+      break;
+   default:
+      _mesa_problem(ctx, "unexpected texture format in radeonTexImage2D");
    }
 
    t->dirty_images |= (1 << level);
@@ -435,8 +356,6 @@ static void radeonTexImage1D( GLcontext *ctx, GLenum target, GLint level,
 	txformat == RADEON_TXFORMAT_AI88 ) {
       t->pp_txformat |= RADEON_TXFORMAT_ALPHA_IN_MAP;
    }
-
-   ASSERT( texImage->Data );
 
    if ( t == rmesa->state.texture.unit[0].texobj ) {
       RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_TEX0 );
@@ -456,9 +375,7 @@ static void radeonTexImage2D( GLcontext *ctx, GLenum target, GLint level,
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    radeonTexObjPtr t = (radeonTexObjPtr)texObj->DriverData;
-   const struct gl_texture_format *texFormat;
-   GLint txformat;
-   GLboolean done = GL_FALSE;
+   GLint txformat = 0;
 
    if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, __FUNCTION__"( %p, %d )\n", texObj, level );
@@ -471,70 +388,35 @@ static void radeonTexImage2D( GLcontext *ctx, GLenum target, GLint level,
       texObj->DriverData = t;
    }
 
-   txformat = radeonChooseTexFormat( rmesa, texImage, format, type );
-   if ( txformat < 0 ) {
-      /* FIXME: ... */
-      return;
-   }
-   texFormat = texImage->TexFormat;
+   /* Note, this will call r128ChooseTextureFormat */
+   _mesa_store_teximage2d(ctx, target, level, internalFormat,
+                          width, height, border, format, type, pixels,
+                          &ctx->Unpack, texObj, texImage);
 
-   /* Allocate space for the final texture image.  Even if we have to
-    * make two passes at the conversion, the final hardware-format image
-    * will end up in this block of memory.
-    */
-   if ( texImage->Data )
-      FREE( texImage->Data );
-
-   texImage->Data = (GLubyte *) MALLOC( texImage->Width * texImage->Height *
-					texFormat->TexelBytes );
-   if ( !texImage->Data ) {
-      _mesa_error( ctx, GL_OUT_OF_MEMORY, "glTexImage2D" );
-      return;
-   }
-
-   /* First attempt at image conversion.  This is a fast path for common
-    * image formats, but can only be used when there are no pixel
-    * transfer operations enabled.
-    */
-   if ( !ctx->_ImageTransferState ) {
-      done = _mesa_convert_texsubimage2d( texFormat->MesaFormat,
-					  0, 0, texImage->Width,
-					  texImage->Height, texImage->Width,
-					  format, type, packing,
-					  pixels, texImage->Data );
-   }
-
-   /* Second attempt at image conversion.  This must not fail.
-    */
-   if ( !done ) {
-      GLint texelBytes = _mesa_components_in_format( texImage->Format );
-      GLubyte *temp;
-
-      temp = (GLubyte *) MALLOC( texImage->Width * texImage->Height *
-				 texelBytes );
-      if ( !temp ) {
-	 _mesa_error( ctx, GL_OUT_OF_MEMORY, "glTexImage2D" );
-	 return;
-      }
-
-      _mesa_transfer_teximage( ctx, 2, texImage->Format, temp,
-			       texImage->Width, texImage->Height, 1,
-			       0, 0, 0,
-			       texImage->Width * texelBytes, 0,
-			       format, type, pixels, packing );
-
-      done = _mesa_convert_texsubimage2d( texFormat->MesaFormat,
-					  0, 0, texImage->Width,
-					  texImage->Height, texImage->Width,
-					  texImage->Format, CHAN_TYPE,
-					  &_mesa_native_packing,
-					  temp, texImage->Data );
-      FREE( temp );
-
-      if ( !done ) {
-	 _mesa_problem( ctx, "failed to convert texture" );
-	 return;
-      }
+   switch (texImage->TexFormat->MesaFormat) {
+   case MESA_FORMAT_I8:
+      txformat = RADEON_TXFORMAT_I8;
+      break;
+   case MESA_FORMAT_AL88:
+      txformat = RADEON_TXFORMAT_AI88;
+      break;
+   case MESA_FORMAT_RGBA8888:
+      txformat = RADEON_TXFORMAT_RGBA8888;
+      break;
+   case MESA_FORMAT_ARGB8888:
+      txformat = RADEON_TXFORMAT_ARGB8888;
+      break;
+   case MESA_FORMAT_RGB565:
+      txformat = RADEON_TXFORMAT_RGB565;
+      break;
+   case MESA_FORMAT_ARGB1555:
+      txformat = RADEON_TXFORMAT_ARGB1555;
+      break;
+   case MESA_FORMAT_ARGB4444:
+      txformat = RADEON_TXFORMAT_ARGB4444;
+      break;
+   default:
+      _mesa_problem(ctx, "unexpected texture format in radeonTexImage2D");
    }
 
    t->dirty_images |= (1 << level);
@@ -551,8 +433,6 @@ static void radeonTexImage2D( GLcontext *ctx, GLenum target, GLint level,
 	txformat == RADEON_TXFORMAT_AI88 ) {
       t->pp_txformat |= RADEON_TXFORMAT_ALPHA_IN_MAP;
    }
-
-   ASSERT( texImage->Data );
 
    if ( t == rmesa->state.texture.unit[0].texobj ) {
       RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_TEX0 );
@@ -974,12 +854,13 @@ static void radeonInitTextureObjects( GLcontext *ctx )
 
 void radeonInitTextureFuncs( GLcontext *ctx )
 {
+   ctx->Driver.ChooseTextureFormat	= radeonChooseTextureFormat;
    ctx->Driver.TexImage1D		= radeonTexImage1D;
    ctx->Driver.TexImage2D		= radeonTexImage2D;
-   ctx->Driver.TexImage3D		= NULL;
+   ctx->Driver.TexImage3D		= _mesa_store_teximage3d;
    ctx->Driver.TexSubImage1D		= radeonTexSubImage1D;
    ctx->Driver.TexSubImage2D		= radeonTexSubImage2D;
-   ctx->Driver.TexSubImage3D		= NULL;
+   ctx->Driver.TexSubImage3D		= _mesa_store_texsubimage3d;
    ctx->Driver.CopyTexImage1D		= _swrast_copy_teximage1d;
    ctx->Driver.CopyTexImage2D		= _swrast_copy_teximage2d;
    ctx->Driver.CopyTexSubImage1D	= _swrast_copy_texsubimage1d;

@@ -43,6 +43,7 @@
 #include "simple_list.h"
 #include "mem.h"
 #include "macros.h"
+#include "texformat.h"
 #include "texstore.h"
 
 #include "swrast/swrast.h"
@@ -737,6 +738,7 @@ mgaDDInitTextureFuncs( GLcontext *ctx )
 {
    ctx->Driver.TexEnv = mgaDDTexEnv;
 
+   ctx->Driver.ChooseTextureFormat = _mesa_choose_tex_format;
    ctx->Driver.TexImage1D = _mesa_store_teximage1d;
    ctx->Driver.TexImage2D = mgaTexImage2D;
    ctx->Driver.TexImage3D = _mesa_store_teximage3d;
