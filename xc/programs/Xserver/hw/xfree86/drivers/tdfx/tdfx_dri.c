@@ -266,17 +266,20 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
   switch (pScrn->bitsPerPixel) {
   case 8:
     xf86DrvMsg(pScreen->myNum, X_ERROR,
-                 "DRI not supported in 8 bpp mode, disabling.\n");
+                 "DRI not supported in 8 bpp mode, disabling DRI.\n");
     return FALSE;
   case 16:
     break;
   case 24:
     xf86DrvMsg(pScreen->myNum, X_ERROR,
-                 "DRI not supported in 24 bpp mode, disabling.\n");
+                 "DRI not supported in 24 bpp mode, disabling DRI.\n");
     return FALSE;
   case 32:
-    if (pTDFX->ChipType<=PCI_CHIP_VOODOO3)
-      return FALSE;
+     if (pTDFX->ChipType<=PCI_CHIP_VOODOO3) {
+       xf86DrvMsg(pScreen->myNum, X_ERROR,
+                  "DRI requires Voodoo3 or later, disabling DRI.\n");
+       return FALSE;
+     }
   }
 
     /* Check that the GLX, DRI, and DRM modules have been loaded by testing
@@ -303,8 +306,12 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
   }
 
   pDRIInfo = DRICreateInfoRec();
-  if (!pDRIInfo)
-     return FALSE;
+  if (!pDRIInfo) {
+    xf86DrvMsg(pScreen->myNum, X_ERROR,
+               "DRICreatInfoRect() failed, disabling DRI.\n");
+    return FALSE;
+  }
+
   pTDFX->pDRIInfo = pDRIInfo;
 
   pDRIInfo->drmDriverName = TDFXKernelDriverName;
@@ -344,13 +351,14 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
    * in the SAREA header
    */
   if (sizeof(XF86DRISAREARec)+sizeof(TDFXSAREAPriv)>SAREA_MAX) {
-     xf86DrvMsg(pScreen->myNum, X_ERROR, "Data does not fit in SAREA\n");
+    xf86DrvMsg(pScreen->myNum, X_ERROR, "Data does not fit in SAREA\n");
     return FALSE;
   }
   pDRIInfo->SAREASize = SAREA_MAX;
 #endif
 
   if (!(pTDFXDRI = (TDFXDRIPtr)xnfcalloc(sizeof(TDFXDRIRec),1))) {
+    xf86DrvMsg(pScreen->myNum, X_ERROR, "DRI memory allocation failed, disabling DRI.\n");
     DRIDestroyInfoRec(pTDFX->pDRIInfo);
     pTDFX->pDRIInfo=0;
     return FALSE;
@@ -371,6 +379,8 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
     pDRIInfo->devPrivate=0;
     DRIDestroyInfoRec(pTDFX->pDRIInfo);
     pTDFX->pDRIInfo=0;
+    xf86DrvMsg(pScreen->myNum, X_ERROR, "DRIScreenInit failed, disabling DRI.\n");
+
     return FALSE;
   }
 
@@ -399,6 +409,7 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
   if (drmAddMap(pTDFX->drmSubFD, (drmHandle)pTDFX->MMIOAddr[0], 
 		pTDFXDRI->regsSize, DRM_REGISTERS, 0, &pTDFXDRI->regs)<0) {
     TDFXDRICloseScreen(pScreen);
+    xf86DrvMsg(pScreen->myNum, X_ERROR, "drmAddMap failed, disabling DRI.\n");
     return FALSE;
   }
   xf86DrvMsg(pScreen->myNum, X_INFO, "[drm] Registers = 0x%08lx\n",
@@ -406,6 +417,7 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
 
   if (!(TDFXInitVisualConfigs(pScreen))) {
     TDFXDRICloseScreen(pScreen);
+    xf86DrvMsg(pScreen->myNum, X_ERROR, "TDFXInitVisualConfigs failed, disabling DRI.\n");
     return FALSE;
   }
   xf86DrvMsg(pScrn->scrnIndex, X_INFO, "visual configs initialized\n" );
