@@ -52,7 +52,7 @@
  * This server does not yet support these XFree86 4.0 features:
  * !!!! FIXME !!!!
  *   DDC1 & DDC2
- *   shadowfb
+ *   shadowfb (Note: dri uses shadow for another purpose in radeon_dri_shadow.c)
  *   overlay planes
  *
  * Modified by Marc Aurele La France (tsi@xfree86.org) for ATI driver merge.
@@ -130,6 +130,7 @@ typedef enum {
     OPTION_RING_SIZE,
     OPTION_BUFFER_SIZE,
     OPTION_DEPTH_MOVE,
+    OPTION_NO_PAGE_FLIP,
 #endif
     OPTION_CRT_SCREEN,
     OPTION_PANEL_SIZE,
@@ -150,6 +151,7 @@ const OptionInfoRec RADEONOptions[] = {
     { OPTION_RING_SIZE,    "RingSize",         OPTV_INTEGER, {0}, FALSE },
     { OPTION_BUFFER_SIZE,  "BufferSize",       OPTV_INTEGER, {0}, FALSE },
     { OPTION_DEPTH_MOVE,   "EnableDepthMoves", OPTV_BOOLEAN, {0}, FALSE },
+    { OPTION_NO_PAGE_FLIP, "DisablePageFlip",  OPTV_BOOLEAN, {0}, FALSE },
 #endif
     { OPTION_CRT_SCREEN,   "CrtScreen",        OPTV_BOOLEAN, {0}, FALSE},
     { OPTION_PANEL_SIZE,   "PanelSize",        OPTV_ANYSTR,  {0}, FALSE },
@@ -291,6 +293,11 @@ static const char *driSymbols[] = {
     "DRIScreenInit",
     "DRIUnlock",
     "GlxSetVisualConfigs",
+    NULL
+};
+
+static const char *driShadowSymbols[] = {
+    "shadowInit",
     NULL
 };
 #endif
@@ -1980,6 +1987,22 @@ static Bool RADEONPreInitDRI(ScrnInfoPtr pScrn)
 		   "Depth moves disabled by default\n");
     }
 
+    if ((info->allowPageFlip = !xf86ReturnOptValBool(info->Options,
+						     OPTION_NO_PAGE_FLIP, 
+						     FALSE))) {
+       if (!xf86LoadSubModule(pScrn, "shadow")) {
+	  info->allowPageFlip = 0;
+	  xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Disabling page flipping\n");
+       }
+       else {
+	  xf86LoaderReqSymLists(driShadowSymbols, NULL);
+	  xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Page flipping enabled\n");
+       }
+    } else {
+	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Disabling page flipping\n");
+    }
+
+
     return TRUE;
 }
 #endif
@@ -2637,7 +2660,7 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	 * pixmap cache.  Should be enough for a fullscreen background
 	 * image plus some leftovers.
 	 */
-	info->textureSize = info->FbMapSize - 6 * bufferSize;
+	info->textureSize = info->FbMapSize - 4 * bufferSize;
 
 	/* If that gives us less than half the available memory, let's
 	 * be greedy and grab some more.  Sorry, I care more about 3D
@@ -2700,6 +2723,9 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 
 	scanlines = info->backOffset / width_bytes - 1;
 	if (scanlines > 8191) scanlines = 8191;
+
+	info->backY = scanlines;
+	info->backX = (info->backOffset - (scanlines * width_bytes - 1)) / cpp;
 
 	MemBox.x1 = 0;
 	MemBox.y1 = 0;

@@ -46,6 +46,8 @@
 #include "xf86.h"
 #include "windowstr.h"
 
+
+#include "shadow.h"
 				/* GLX/DRI/DRM definitions */
 #define _XF86DRI_SERVER_
 #include "GL/glxtokens.h"
@@ -67,6 +69,16 @@
 #else
 # define DRM_PAGE_SIZE 4096
 #endif
+
+
+static Bool RADEONDRICloseFullScreen(ScreenPtr pScreen);
+static Bool RADEONDRIOpenFullScreen(ScreenPtr pScreen);
+static void RADEONDRITransitionTo2d(ScreenPtr pScreen);
+static void RADEONDRITransitionTo3d(ScreenPtr pScreen);
+static void RADEONDRITransitionMultiToSingle3d(ScreenPtr pScreen);
+static void RADEONDRITransitionSingleToMulti3d(ScreenPtr pScreen);
+
+static void RADEONDRIShadowUpdate (ScreenPtr pScreen, shadowBufPtr pBuf);
 
 /* Initialize the visual configs that are supported by the hardware.
    These are combined with the visual configs that the indirect
@@ -662,6 +674,9 @@ static void RADEONDRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg,
 
     info->accel->NeedToSync = TRUE;
 }
+
+
+
 
 /* Initialize the AGP state.  Request memory for use in AGP space, and
    initialize the Radeon registers to point to that memory. */
@@ -1301,6 +1316,12 @@ Bool RADEONDRIScreenInit(ScreenPtr pScreen)
     pDRIInfo->InitBuffers    = RADEONDRIInitBuffers;
     pDRIInfo->MoveBuffers    = RADEONDRIMoveBuffers;
     pDRIInfo->bufferRequests = DRI_ALL_WINDOWS;
+    pDRIInfo->OpenFullScreen = RADEONDRIOpenFullScreen;
+    pDRIInfo->CloseFullScreen = RADEONDRICloseFullScreen;
+    pDRIInfo->TransitionTo2d = RADEONDRITransitionTo2d;
+    pDRIInfo->TransitionTo3d = RADEONDRITransitionTo3d;
+    pDRIInfo->TransitionSingleToMulti3D = RADEONDRITransitionSingleToMulti3d;
+    pDRIInfo->TransitionMultiToSingle3D = RADEONDRITransitionMultiToSingle3d;
 
     pDRIInfo->createDummyCtx     = TRUE;
     pDRIInfo->createDummyCtxPriv = FALSE;
@@ -1330,6 +1351,15 @@ Bool RADEONDRIScreenInit(ScreenPtr pScreen)
             drmFreeVersion(version);
             RADEONDRICloseScreen(pScreen);
             return FALSE;
+	}
+	if (version->version_minor < 3) {
+            xf86DrvMsg(pScreen->myNum, X_WARNING,
+                "[dri] Some DRI features disabled because of version mismatch.\n"
+ 	        "[dri] radeon.o kernel module version is %d.%d.%d but 1.1.3 is preferred.\n",
+                version->version_major,
+                version->version_minor,
+                version->version_patchlevel);
+	    info->drmMinor = version->version_minor;
 	}
 	drmFreeVersion(version);
     }
@@ -1460,6 +1490,16 @@ Bool RADEONDRIFinishScreenInit(ScreenPtr pScreen)
 
     pRADEONDRI->sarea_priv_offset = sizeof(XF86DRISAREARec);
 
+
+   /* Have shadow run only while there is 3d active.
+    */
+    if (info->allowPageFlip /*  && info->drmMinor >= 3 */) {
+       shadowSetup (pScreen);   
+       shadowAdd( pScreen, 0, RADEONDRIShadowUpdate, 0, 0, 0 );
+    }
+    else
+       info->allowPageFlip = 0;
+
     return TRUE;
 }
 
@@ -1533,3 +1573,164 @@ void RADEONDRICloseScreen(ScreenPtr pScreen)
 	info->pVisualConfigsPriv = NULL;
     }
 }
+
+
+
+/* Fullscreen hooks.  The DRI fullscreen mode can probably be removed
+ * as it adds little or nothing above the mechanism below.  (and isn't
+ * widely used)
+ */
+static Bool
+RADEONDRIOpenFullScreen(ScreenPtr pScreen)
+{
+  return TRUE;
+}
+
+static Bool
+RADEONDRICloseFullScreen(ScreenPtr pScreen)
+{
+  return TRUE;
+}
+
+
+
+/* Use callbacks from dri.c to support pageflipping mode for a single
+ * 3d context without need for any specific full-screen extension.
+ *
+ * Also see tdfx driver for example of using these callbacks to
+ * allocate and free 3d-specific memory on demand.  
+ */
+
+
+/* Use the miext/shadow module to maintain a list of dirty rectangles.
+ * These are blitted to the back buffer to keep both buffers clean
+ * during page-flipping when the 3d application isn't fullscreen.
+ *
+ * Unlike most use of the shadow code, both buffers are in video
+ * memory.  
+ *
+ * An alternative to this would be to organize for all on-screen
+ * drawing operations to be duplicated for the two buffers.  That
+ * might be faster, but seems like a lot more work...  
+ */
+
+
+/* This should be done *before* XAA syncs or fires its buffer.
+ * Otherwise will have to fire it again???
+ */
+static void
+RADEONDRIShadowUpdate (ScreenPtr pScreen, shadowBufPtr pBuf)
+{
+   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+   RADEONInfoPtr info = RADEONPTR(pScrn);
+   RegionPtr damage = &pBuf->damage;
+   int i, num =  REGION_NUM_RECTS(damage);
+   BoxPtr pbox = REGION_RECTS(damage);
+   RADEONSAREAPrivPtr pSAREAPriv = DRIGetSAREAPrivate(pScreen);
+
+   /* Don't want to do this when no 3d is active and pages are
+    * right-way-round :
+    */
+   if (!info->allowPageFlip ||
+       (!info->have3DWindows && pSAREAPriv->pfCurrentPage == 0))
+      return;
+
+   (*info->accel->SetupForScreenToScreenCopy)(pScrn, 
+					      1, 1, GXcopy,
+					      (CARD32)(-1), -1);
+
+   for (i = 0 ; i < num ; i++, pbox++) {
+      (*info->accel->SubsequentScreenToScreenCopy)(pScrn,
+						   pbox->x1,
+						   pbox->y1,
+						   pbox->x1 + info->backX, 
+						   pbox->y1 + info->backY,
+						   pbox->x2 - pbox->x1, 
+						   pbox->y2 - pbox->y1);
+	
+   }
+} 
+
+
+static void
+RADEONDRITransitionSingleToMulti3d(ScreenPtr pScreen)
+{
+   /* Tell the clients not to pageflip.  How?
+    *   -- Field in sarea, plus bumping the window counters.
+    *   -- DRM needs to cope with Front-to-Back swapbuffers.
+    */
+   RADEONSAREAPrivPtr pSAREAPriv = DRIGetSAREAPrivate(pScreen);
+   pSAREAPriv->pfAllowPageFlip = 0;
+}
+
+static void
+RADEONDRITransitionMultiToSingle3d(ScreenPtr pScreen)
+{
+   /* Let the remaining 3d app start page flipping again.
+    */
+   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+   RADEONInfoPtr info = RADEONPTR(pScrn);
+   RADEONSAREAPrivPtr pSAREAPriv = DRIGetSAREAPrivate(pScreen);
+
+   if (info->allowPageFlip) 
+      pSAREAPriv->pfAllowPageFlip = 1;
+}
+
+
+static void
+RADEONDRITransitionTo3d(ScreenPtr pScreen)
+{
+   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+   RADEONInfoPtr info = RADEONPTR(pScrn);
+   RADEONSAREAPrivPtr pSAREAPriv = DRIGetSAREAPrivate(pScreen);
+
+   /* Do we have to repair the back buffer?
+    */
+   if (info->allowPageFlip && !pSAREAPriv->pfAllowPageFlip) {
+      /* Duplicate the frontbuffer to the backbuffer:
+       */
+      (*info->accel->SetupForScreenToScreenCopy)(pScrn, 
+						 1, 1, GXcopy,
+						 (CARD32)(-1), -1);
+
+      (*info->accel->SubsequentScreenToScreenCopy)(pScrn,
+						   0,
+						   0,
+						   info->backX, 
+						   info->backY,
+						   pScrn->virtualX, 
+						   pScrn->virtualY);
+	
+      pSAREAPriv->pfAllowPageFlip = 1;
+   }
+
+   info->have3DWindows = 1;
+}
+
+
+static void
+RADEONDRITransitionTo2d(ScreenPtr pScreen)
+{
+   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+   RADEONInfoPtr info = RADEONPTR(pScrn);
+   RADEONSAREAPrivPtr pSAREAPriv = DRIGetSAREAPrivate(pScreen);
+
+   /* Go back to the front buffer if things were left in a flipped state.
+    */
+   if (pSAREAPriv->pfCurrentPage != 0) {
+      drmRadeonFlipBuffers( info->drmFD );
+   }
+
+   /* Shut down shadowing if we've made it back to the front page: 
+    */
+   if (pSAREAPriv->pfCurrentPage == 0) {
+      pSAREAPriv->pfAllowPageFlip = 0;
+   }
+   else 
+      xf86DrvMsg(pScreen->myNum, X_WARNING,
+		 "[dri] RADEONDRITransitionTo2d failed to unflip buffers.\n");
+
+   info->have3DWindows = 0;
+}
+
+
