@@ -9,6 +9,10 @@ extern void ffbXMesaUpdateState(ffbContextPtr fmesa);
 #define FFB_UPDATE_STATE(fmesa)	ffbXMesaUpdateState(fmesa)
 
 /* Lock the hardware and validate our state. */
+#if defined(__i386__) 
+#define LOCK_HARDWARE(fmesa)			
+#define UNLOCK_HARDWARE(fmesa)			
+#else
 #define LOCK_HARDWARE(fmesa)				\
   do {							\
     int __ret=0;					\
@@ -24,5 +28,6 @@ extern void ffbXMesaUpdateState(ffbContextPtr fmesa);
 /* Unlock the hardware. */
 #define UNLOCK_HARDWARE(fmesa)					\
     DRM_UNLOCK(fmesa->driFd, fmesa->driHwLock, fmesa->hHWContext);	
+#endif
 
 #endif /* !(_FFB_LOCK_H) */

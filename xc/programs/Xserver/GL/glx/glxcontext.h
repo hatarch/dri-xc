@@ -39,6 +39,9 @@
 
 typedef struct __GLXcontextRec __GLXcontext;
 
+/* XXX: should be defined somewhere globally */
+#define CAPI
+
 #include "GL/internal/glcore.h"
 
 struct __GLXcontextRec {
