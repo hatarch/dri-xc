@@ -184,6 +184,7 @@ void gammaDDChooseRasterState(GLcontext *ctx)
 
    /* Hook in fallbacks for specific primitives.  CURRENTLY DISABLED
     */
+#if 0
    if (flags & LINE_FALLBACK) 
       gmesa->draw_line = gamma_fallback_line;
 	 
@@ -191,6 +192,7 @@ void gammaDDChooseRasterState(GLcontext *ctx)
       gmesa->draw_tri = gamma_fallback_tri;
       gmesa->draw_quad = gamma_fallback_quad;
    }
+#endif
 }
 
 
@@ -478,6 +480,9 @@ static void gammaPipelineStart( GLcontext *ctx )
    }
 
    if (!gmesa->Fallback && gmesa->new_gl_state) {
+      if (gmesa->new_gl_state & _NEW_TEXTURE)
+	 gammaUpdateTextureState( ctx );
+
       if (gmesa->new_gl_state & _GAMMA_NEW_VERTEX)
 	 gammaChooseVertexState( ctx );
       

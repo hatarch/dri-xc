@@ -1477,12 +1477,6 @@ void gammaEmitHwState( gammaContextPtr gmesa )
 
     PROCESS_DMA_BUFFER_BOTTOM_HALF(gmesa);
 #endif
-    if (gmesa->dirty & GAMMA_UPLOAD_TEX0IMAGE) {
-	gmesa->dirty &= ~GAMMA_UPLOAD_TEX0IMAGE;
-        if (gmesa->CurrentTexObj[0]) {
-	 	gammaUploadTexImages(gmesa, gmesa->CurrentTexObj[0]);
-	}
-    }
     if (gmesa->dirty & GAMMA_UPLOAD_TEX0) {
 	gammaTextureObjectPtr curTex = gmesa->CurrentTexObj[0];
 	gmesa->dirty &= ~GAMMA_UPLOAD_TEX0;

@@ -23,7 +23,6 @@
  *
  */
 
-#include "dri_tmm.h"
 #include "dri_mesa.h"
 
 #include "gamma_regs.h"
@@ -78,9 +77,8 @@ extern GLboolean gammaCreateContext( Display *dpy,
 #define GAMMA_UPLOAD_LIGHT	0x00008000
 #define GAMMA_UPLOAD_CONTEXT	0x00010000
 #define GAMMA_UPLOAD_TEX0	0x00020000
-#define GAMMA_UPLOAD_TEX0IMAGE	0x00040000
-#define GAMMA_UPLOAD_STIPPLE	0x00080000
-#define GAMMA_UPLOAD_TRANSFORM	0x00100000
+#define GAMMA_UPLOAD_STIPPLE	0x00040000
+#define GAMMA_UPLOAD_TRANSFORM	0x00080000
 
 #define GAMMA_NEW_CLIP		0x00000001
 #define GAMMA_NEW_WINDOW	0x00000002

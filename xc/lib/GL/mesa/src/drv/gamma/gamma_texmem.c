@@ -517,9 +517,6 @@ void gammaUploadTexImages( gammaContextPtr gmesa, gammaTextureObjectPtr t )
       if (t->dirty_images & (1<<i))
 	 gammaUploadTexLevel( gmesa, t, i );
 
-   if (t->dirty_images)
-	gmesa->dirty |= GAMMA_UPLOAD_TEX0IMAGE;
-
    t->dirty_images = 0;
 
 #if 0
