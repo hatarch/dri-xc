@@ -805,6 +805,10 @@ struct r200_context {
    GLuint do_irqs;
    drmRadeonIrqWait iw;
 
+   /* Clientdata textures;
+    */
+   GLuint prefer_agp_client_texturing;
+
    /* Drawable, cliprect and scissor information
     */
    GLuint numClipRects;			/* Cliprects for the draw buffer */

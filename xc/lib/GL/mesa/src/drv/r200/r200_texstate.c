@@ -1329,7 +1329,7 @@ static GLboolean enable_tex_rect( GLcontext *ctx, int unit )
    if ( t->dirty_images ) {
       R200_FIREVERTICES( rmesa );
       r200SetTexImages( rmesa, tObj, GL_TEXTURE_RECTANGLE_NV );
-      if ( !t->memBlock ) 
+      if ( !t->memBlock && !rmesa->prefer_agp_client_texturing ) 
 	 return GL_FALSE;
    }
 
