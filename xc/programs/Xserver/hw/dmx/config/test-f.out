@@ -1,0 +1,2 @@
+Parse error on line 2 at token "}"
+parse error, expecting "display" or "wall" or comment (e.g., #...)

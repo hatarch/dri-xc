@@ -1,0 +1,340 @@
+/* $XFree86$ */
+/*
+ * Copyright 2002 Red Hat Inc., Durham, North Carolina.
+ *
+ * All Rights Reserved.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining
+ * a copy of this software and associated documentation files (the
+ * "Software"), to deal in the Software without restriction, including
+ * without limitation on the rights to use, copy, modify, merge,
+ * publish, distribute, sublicense, and/or sell copies of the Software,
+ * and to permit persons to whom the Software is furnished to do so,
+ * subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice (including the
+ * next paragraph) shall be included in all copies or substantial
+ * portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+ * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+ * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NON-INFRINGEMENT.  IN NO EVENT SHALL RED HAT AND/OR THEIR SUPPLIERS
+ * BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+ * ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+ * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+/*
+ * Authors:
+ *   Rickard E. (Rik) Faith <faith@redhat.com>
+ *
+ */
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdarg.h>
+#include "dmxparse.h"
+
+void dmxConfigLog(const char *format, ...)
+{
+    va_list args;
+    
+    va_start(args, format);
+    vprintf(format, args);
+    va_end(args);
+}
+
+void *dmxConfigAlloc(unsigned long bytes)
+{
+    void *area = malloc(bytes);
+    if (!area) {
+        dmxConfigLog("dmxConfigAlloc: out of memory\n");
+        return NULL;
+    }
+    memset(area, 0, bytes);
+    return area;
+}
+
+const char *dmxConfigCopyString(const char *string, int length)
+{
+    char *copy;
+    
+    if (!length) length = strlen(string);
+    copy = dmxConfigAlloc(length + 1);
+    if (length) strncpy(copy, string, length);
+    copy[length] = '\0';
+    return copy;
+}
+
+void dmxConfigFree(void *area)
+{
+    if (area) free(area);
+}
+
+DMXConfigTokenPtr dmxConfigCreateToken(int token, int line,
+                                       const char *comment)
+{
+    DMXConfigTokenPtr pToken = dmxConfigAlloc(sizeof(*pToken));
+    pToken->token   = token;
+    pToken->line    = line;
+    pToken->comment = comment;
+    return pToken;
+}
+
+void dmxConfigFreeToken(DMXConfigTokenPtr p)
+{
+    if (!p) return;
+    dmxConfigFree((void *)p->comment);
+    dmxConfigFree(p);
+}
+
+DMXConfigStringPtr dmxConfigCreateString(int token, int line,
+                                         const char *comment,
+                                         const char *string)
+{
+    DMXConfigStringPtr pString = dmxConfigAlloc(sizeof(*pString));
+
+    pString->token   = token;
+    pString->line    = line;
+    pString->comment = comment;
+    pString->string  = string;
+    return pString;
+}
+
+void dmxConfigFreeString(DMXConfigStringPtr p)
+{
+    DMXConfigStringPtr next;
+
+    if (!p) return;
+    do {
+        next = p->next;
+        dmxConfigFree((void *)p->comment);
+        dmxConfigFree((void *)p->string);
+        dmxConfigFree(p);
+    } while ((p = next));
+}
+ 
+DMXConfigNumberPtr dmxConfigCreateNumber(int token, int line,
+                                         const char *comment,
+                                         int number)
+{
+    DMXConfigNumberPtr pNumber = dmxConfigAlloc(sizeof(*pNumber));
+
+    pNumber->token   = token;
+    pNumber->line    = line;
+    pNumber->comment = comment;
+    pNumber->number  = number;
+    return pNumber;
+}
+
+void dmxConfigFreeNumber(DMXConfigNumberPtr p)
+{
+    if (!p) return;
+    dmxConfigFree((void *)p->comment);
+    dmxConfigFree(p);
+}
+
+DMXConfigPairPtr dmxConfigCreatePair(int token, int line,
+                                     const char *comment,
+                                     int x, int y)
+{
+    DMXConfigPairPtr pPair = dmxConfigAlloc(sizeof(*pPair));
+
+    pPair->token   = token;
+    pPair->line    = line;
+    pPair->comment = comment;
+    pPair->x       = x;
+    pPair->y       = y;
+    return pPair;
+}
+
+void dmxConfigFreePair(DMXConfigPairPtr p)
+{
+    if (!p) return;
+    dmxConfigFree((void *)p->comment);
+    dmxConfigFree(p);
+}
+
+DMXConfigCommentPtr dmxConfigCreateComment(int token, int line,
+                                           const char *comment)
+{
+    DMXConfigCommentPtr pComment = dmxConfigAlloc(sizeof(*pComment));
+
+    pComment->token   = token;
+    pComment->line    = line;
+    pComment->comment = comment;
+    return pComment;
+}
+
+void dmxConfigFreeComment(DMXConfigCommentPtr p)
+{
+    if (!p) return;
+    dmxConfigFree((void *)p->comment);
+    dmxConfigFree(p);
+}
+
+DMXConfigDisplayPtr dmxConfigCreateDisplay(DMXConfigTokenPtr pStart,
+                                           DMXConfigStringPtr pName,
+                                           DMXConfigPairPtr pDim,
+                                           DMXConfigPairPtr pOffset,
+                                           DMXConfigTokenPtr pEnd)
+{
+    DMXConfigDisplayPtr pDisplay = dmxConfigAlloc(sizeof(*pDisplay));
+
+    pDisplay->start  = pStart;
+    pDisplay->dname  = pName;
+    pDisplay->dim    = pDim;
+    pDisplay->offset = pOffset;
+    pDisplay->end    = pEnd;
+
+    pDisplay->name   = pName->string;
+    pDisplay->width  = pDim ? pDim->x : 0;
+    pDisplay->height = pDim ? pDim->y : 0;
+    pDisplay->xoff   = pOffset ? pOffset->x : 0;
+    pDisplay->yoff   = pOffset ? pOffset->y : 0;
+
+    return pDisplay;
+}
+
+void dmxConfigFreeDisplay(DMXConfigDisplayPtr p)
+{
+    if (!p) return;
+    dmxConfigFreeToken(p->start);
+    dmxConfigFreeString(p->dname);
+    dmxConfigFreePair(p->dim);
+    dmxConfigFreePair(p->offset);
+    dmxConfigFreeToken(p->end);
+    dmxConfigFree(p);
+}
+
+DMXConfigWallPtr dmxConfigCreateWall(DMXConfigTokenPtr pStart,
+                                     DMXConfigPairPtr pWallDim,
+                                     DMXConfigPairPtr pDisplayDim,
+                                     DMXConfigStringPtr pNameList,
+                                     DMXConfigTokenPtr pEnd)
+{
+    DMXConfigWallPtr pWall = dmxConfigAlloc(sizeof(*pWall));
+
+    pWall->start      = pStart;
+    pWall->wallDim    = pWallDim;
+    pWall->displayDim = pDisplayDim;
+    pWall->nameList   = pNameList;
+    pWall->end        = pEnd;
+
+    return pWall;
+}
+
+void dmxConfigFreeWall(DMXConfigWallPtr p)
+{
+    if (!p) return;
+    dmxConfigFreeToken(p->start);
+    dmxConfigFreePair(p->wallDim);
+    dmxConfigFreePair(p->displayDim);
+    dmxConfigFreeString(p->nameList);
+    dmxConfigFreeToken(p->end);
+    dmxConfigFree(p);
+}
+
+DMXConfigSubPtr dmxConfigCreateSub(DMXConfigType type,
+                                   DMXConfigCommentPtr comment,
+                                   DMXConfigDisplayPtr display,
+                                   DMXConfigWallPtr wall)
+{
+    DMXConfigSubPtr pSub = dmxConfigAlloc(sizeof(*pSub));
+    pSub->type = type;
+    switch (type) {
+    case dmxConfigComment: pSub->comment = comment;                     break;
+    case dmxConfigDisplay: pSub->display = display;                     break;
+    case dmxConfigWall:    pSub->wall    = wall;                        break;
+    default: dmxConfigLog("Type %d not supported in subentry\n", type); break;
+    }
+    return pSub;
+}
+
+DMXConfigSubPtr dmxConfigSubComment(DMXConfigCommentPtr comment)
+{
+    return dmxConfigCreateSub(dmxConfigComment, comment, NULL, NULL);
+}
+
+DMXConfigSubPtr dmxConfigSubDisplay(DMXConfigDisplayPtr display)
+{
+    return dmxConfigCreateSub(dmxConfigDisplay, NULL, display, NULL);
+}
+
+DMXConfigSubPtr dmxConfigSubWall(DMXConfigWallPtr wall)
+{
+    return dmxConfigCreateSub(dmxConfigWall, NULL, NULL, wall);
+}
+
+extern DMXConfigSubPtr dmxConfigAddSub(DMXConfigSubPtr head,
+                                       DMXConfigSubPtr sub)
+{
+    DMXConfigSubPtr pt;
+    
+    if (!head) return sub;
+    for (pt = head; pt->next; pt = pt->next);
+    pt->next = sub;
+    return head;
+}
+
+DMXConfigVirtualPtr dmxConfigCreateVirtual(DMXConfigTokenPtr start,
+                                           DMXConfigStringPtr name,
+                                           DMXConfigPairPtr dim,
+                                           DMXConfigTokenPtr open,
+                                           DMXConfigSubPtr subentry,
+                                           DMXConfigTokenPtr close)
+{
+    DMXConfigVirtualPtr pVirtual = dmxConfigAlloc(sizeof(*pVirtual));
+
+    pVirtual->start    = start;
+    pVirtual->name     = name;
+    pVirtual->dim      = dim;
+    pVirtual->open     = open;
+    pVirtual->subentry = subentry;
+    pVirtual->close    = close;
+    
+    return pVirtual;
+}
+
+DMXConfigEntryPtr dmxConfigCreateEntry(DMXConfigType type,
+                                       DMXConfigCommentPtr comment,
+                                       DMXConfigVirtualPtr virtual)
+{
+    DMXConfigEntryPtr pEntry = dmxConfigAlloc(sizeof(*pEntry));
+    pEntry->type = type;
+    switch (type) {
+    case dmxConfigComment: pEntry->comment = comment;                break;
+    case dmxConfigVirtual: pEntry->virtual = virtual;                break;
+    default: dmxConfigLog("Type %d not supported in entry\n", type); break;
+    }
+    return pEntry;
+}
+
+DMXConfigEntryPtr dmxConfigAddEntry(DMXConfigEntryPtr head,
+                                    DMXConfigType type,
+                                    DMXConfigCommentPtr comment,
+                                    DMXConfigVirtualPtr virtual)
+{
+    DMXConfigEntryPtr child = dmxConfigCreateEntry(type, comment, virtual);
+    DMXConfigEntryPtr pt;
+
+    if (!head) return child;
+
+    for (pt = head; pt->next; pt = pt->next);
+    pt->next = child;
+
+    return head;
+}
+
+DMXConfigEntryPtr dmxConfigEntryComment(DMXConfigCommentPtr comment)
+{
+    return dmxConfigCreateEntry(dmxConfigComment, comment, NULL);
+}
+
+DMXConfigEntryPtr dmxConfigEntryVirtual(DMXConfigVirtualPtr virtual)
+{
+    return dmxConfigCreateEntry(dmxConfigVirtual, NULL, virtual);
+}

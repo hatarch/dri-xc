@@ -1,0 +1,2 @@
+Parse error on line 2 at token " "
+parse error, expecting "{" or string or dimension (e.g., 1024x768)

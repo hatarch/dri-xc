@@ -1,0 +1,262 @@
+/* $XFree86$ */
+/*
+ * Copyright 2002 Red Hat Inc., Durham, North Carolina.
+ *
+ * All Rights Reserved.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining
+ * a copy of this software and associated documentation files (the
+ * "Software"), to deal in the Software without restriction, including
+ * without limitation on the rights to use, copy, modify, merge,
+ * publish, distribute, sublicense, and/or sell copies of the Software,
+ * and to permit persons to whom the Software is furnished to do so,
+ * subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice (including the
+ * next paragraph) shall be included in all copies or substantial
+ * portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+ * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+ * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NON-INFRINGEMENT.  IN NO EVENT SHALL RED HAT AND/OR THEIR SUPPLIERS
+ * BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+ * ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+ * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+/*
+ * Authors:
+ *   Rickard E. (Rik) Faith <faith@redhat.com>
+ *
+ */
+
+#include "dmxconfig.h"
+#include "dmxparse.h"
+#include "dmxprint.h"
+#include "parser.h"
+#include <stdio.h>
+#include <stdarg.h>
+#include <ctype.h>
+
+static FILE *str   = NULL;
+static int  indent = 0;
+static int  pos    = 0;
+
+static struct stack {
+    int          base;
+    int          comment;
+    int          step;
+    struct stack *next;
+} *stack, initialStack = { 0, 0, 4, NULL };
+
+static void dmxConfigIndent(void)
+{
+    int i;
+    if (indent < 0)  indent = 0;
+    if (indent > 40) indent = 40;
+    for (i = 0; i < indent; i++) fprintf(str, " ");
+}
+
+static void dmxConfigNewline(void)
+{
+    if (pos) fprintf(str, "\n");
+    pos = 0;
+}
+
+static void dmxConfigPushState(int base, int comment, int step)
+{
+    struct stack *new = dmxConfigAlloc(sizeof(*new));
+    new->base    = base;
+    new->comment = comment;
+    new->step    = step;
+    new->next    = stack;
+    stack        = new;
+    indent       = base;
+    dmxConfigNewline();
+}
+
+static void dmxConfigPushComment(void)
+{
+    if (stack) indent = stack->comment;
+}
+
+static void dmxConfigPushStep(void)
+{
+    if (stack) indent = stack->step;
+}
+
+static void dmxConfigPopState(void)
+{
+    struct stack *old = stack;
+
+    if (!stack) return;
+    indent = old->base;
+    stack  = old->next;
+    if (!stack) {
+        dmxConfigLog("Stack underflow\n");
+        return;
+    }
+    dmxConfigFree(old);
+    dmxConfigNewline();
+}
+
+static void dmxConfigOutput(int addSpace, int doNewline, const char *comment,
+                            const char *format, ...)
+{
+    va_list args;
+
+    if (!pos) dmxConfigIndent();
+    else if (addSpace) fprintf(str, " ");
+
+    if (format) {
+        va_start(args, format);
+        pos += vfprintf(str, format, args); /* assumes no newlines! */
+        va_end(args);
+    }
+
+    if (comment) {
+        if (pos) fprintf(str, " ");
+        pos += fprintf(str, "#%s", comment);
+        dmxConfigNewline();
+        dmxConfigPushComment();
+    } else if (doNewline) dmxConfigNewline();
+}
+
+static void dmxConfigPrintComment(DMXConfigCommentPtr p)
+{
+    dmxConfigOutput(1, 1, p->comment, NULL);
+}
+
+static void dmxConfigPrintToken(DMXConfigTokenPtr p)
+{
+    if (!p) return;
+    switch (p->token) {
+    case T_VIRTUAL:
+        dmxConfigPushState(0, 4, 4);
+        dmxConfigOutput(0, 0, p->comment, "virtual");
+        break;
+    case T_DISPLAY:
+        dmxConfigPushState(4, 12, 16);
+        dmxConfigOutput(0, 0, p->comment, "display");
+        break;
+    case ';':
+        dmxConfigOutput(0, 1, p->comment, ";");
+        dmxConfigPopState();
+        break;
+    case '{':
+        dmxConfigOutput(1, 1, p->comment, "{");
+        dmxConfigPushStep();
+        break;
+    case '}':
+        dmxConfigPopState();
+        dmxConfigOutput(0, 1, p->comment, "}");
+        break;
+    default:
+        dmxConfigLog("unknown token %d on line %d\n", p->token, p->line);
+    }
+}
+
+static int dmxConfigPrintQuotedString(const char *s)
+{
+    const char *pt;
+
+    for (pt = s; *pt; ++pt) if (isspace(*pt)) return 1;
+    return 0;
+}
+
+static void dmxConfigPrintString(DMXConfigStringPtr p)
+{
+    DMXConfigStringPtr pt;
+    
+    if (!p) return;
+    for (pt = p; pt; pt = pt->next)
+        if (dmxConfigPrintQuotedString(pt->string))
+            dmxConfigOutput(1, 0, p->comment, "\"%s\"", pt->string);
+        else
+            dmxConfigOutput(1, 0, p->comment, "%s", pt->string);
+}
+
+static void dmxConfigPrintPair(DMXConfigPairPtr p)
+{
+    const char *format = NULL;
+    
+    if (!p) return;
+    switch (p->token) {
+    case T_OFFSET:    format = "@%dx%d"; break;
+    case T_DIMENSION: format = "%dx%d";  break;
+    }
+    dmxConfigOutput(1, 0, p->comment, format, p->x, p->y);
+}
+
+static void dmxConfigPrintDisplay(DMXConfigDisplayPtr p)
+{
+    DMXConfigToken dummyStart = { T_DISPLAY, 0, NULL };
+    DMXConfigToken dummyEnd   = { ';', 0, NULL };
+    
+    dmxConfigPrintToken(p->start ? p->start : &dummyStart);
+    dmxConfigPrintString(p->dname);
+    dmxConfigPrintPair(p->dim);
+    dmxConfigPrintPair(p->offset);
+    dmxConfigPrintToken(p->end ? p->end : &dummyEnd);
+}
+
+static void dmxConfigPrintWall(DMXConfigWallPtr p)
+{
+    dmxConfigPrintToken(p->start);
+    dmxConfigPrintPair(p->wallDim);
+    dmxConfigPrintPair(p->displayDim);
+    dmxConfigPrintString(p->nameList);
+    dmxConfigPrintToken(p->end);
+}
+
+static void dmxConfigPrintSub(DMXConfigSubPtr p)
+{
+    DMXConfigSubPtr pt;
+
+    if (!p) return;
+    for (pt = p; pt; pt = pt->next) {
+        switch (pt->type) {
+        case dmxConfigComment: dmxConfigPrintComment(pt->comment); break;
+        case dmxConfigDisplay: dmxConfigPrintDisplay(pt->display); break;
+        case dmxConfigWall:    dmxConfigPrintWall(pt->wall);       break;
+        default:
+            dmxConfigLog("dmxConfigPrintSub:"
+                         " cannot handle type %d in subentry\n", pt->type);
+        }
+    }
+}
+
+static void dmxConfigPrintVirtual(DMXConfigVirtualPtr p)
+{
+    DMXConfigToken dummyStart = { T_VIRTUAL, 0, NULL };
+    DMXConfigToken dummyOpen  = { '{', 0, NULL };
+    DMXConfigToken dummyClose = { '}', 0, NULL };
+
+    dmxConfigPrintToken(p->start ? p->start : &dummyStart);
+    dmxConfigPrintString(p->name);
+    dmxConfigPrintPair(p->dim);
+    dmxConfigPrintToken(p->open ? p->open : &dummyOpen);
+    dmxConfigPrintSub(p->subentry);
+    dmxConfigPrintToken(p->close ? p->close : &dummyClose);
+}
+
+void dmxConfigPrint(DMXConfigEntryPtr entry)
+{
+    DMXConfigEntryPtr pt;
+
+    if (!str) str = stdout;
+    stack = &initialStack;
+    
+    for (pt = entry; pt; pt = pt->next) {
+        switch (pt->type) {
+        case dmxConfigComment: dmxConfigPrintComment(pt->comment); break;
+        case dmxConfigVirtual: dmxConfigPrintVirtual(pt->virtual); break;
+        default:
+            dmxConfigLog("dmxConfigPrint: cannot handle type %d in entry\n",
+                         pt->type);
+        }
+    }
+    if (pos) dmxConfigNewline();
+}
