@@ -36,7 +36,10 @@ struct _TDFXRec;
 typedef struct _TDFXRec *TDFXPtr;
 
 #ifdef XF86DRI
-#define PIXMAP_CACHE_LINES 128
+/* I'm increasing this value to 480 so that I can use this space for a 
+ * temporary video buffer. */
+#define PIXMAP_CACHE_LINES 480
+/* #define PIXMAP_CACHE_LINES 128 */
 #else
 #define PIXMAP_CACHE_LINES 512
 #endif
@@ -198,6 +201,19 @@ typedef struct _TDFXRec {
   TDFXConfigPrivPtr pVisualConfigsPriv;
   TDFXRegRec DRContextRegs;
 #endif
+
+  /* State for video */
+  FBAreaPtr offscreenYUVBuf;
+  int offscreenYUVBufWidth;
+  int offscreenYUVBufHeight;
+  
+  /* This is a small register shadow.  I'm only shadowing 
+   *   sst2dDstFmt
+   *   sst2dSrcFmt
+   * If a real register shadow is ever needed we should probably
+   * shadow everything and make it happen automatically for every write. */
+  INT32 sst2DSrcFmtShadow;
+  INT32 sst2DDstFmtShadow;
 } TDFXRec;
 
 typedef struct {
