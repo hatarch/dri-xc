@@ -1361,6 +1361,18 @@ xf86geteuid(void)
     return geteuid();
 }
 
+xf86gid_t
+xf86getegid(void)
+{
+    return getegid();
+}
+
+int
+xf86getpid(void)
+{
+    return getpid();
+}
+
 static mode_t
 xfToOsMknodMode(xf86mode_t xfmode)
 {

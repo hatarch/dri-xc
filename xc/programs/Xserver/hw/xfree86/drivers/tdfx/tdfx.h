@@ -25,6 +25,13 @@
 #include "tdfx_dripriv.h"
 #endif
 
+#define TDFX_VERSION 4000
+#define TDFX_NAME "TDFX"
+#define TDFX_DRIVER_NAME "tdfx"
+#define TDFX_MAJOR_VERSION 1
+#define TDFX_MINOR_VERSION 0
+#define TDFX_PATCHLEVEL 0
+
 struct _TDFXRec;
 typedef struct _TDFXRec *TDFXPtr;
 
@@ -37,6 +44,7 @@ typedef struct _TDFXRec *TDFXPtr;
 extern Bool TDFXInitPrivate(ScreenPtr pScreen);
 extern void TDFXShutdownPrivate(ScreenPtr pScreen);
 extern void TDFXSwapContextPrivate(ScreenPtr pScreen);
+extern void TDFXLostContext(ScreenPtr pScreen);
 
 #ifdef XF86DRI
 extern void FillPrivateDRI(TDFXPtr pTDFX, TDFXDRIPtr pTDFXDRI);
@@ -218,6 +226,7 @@ extern Bool TDFXDRIFinishScreenInit(ScreenPtr pScreen);
 extern Bool TDFXDGAInit(ScreenPtr pScreen);
 extern void TDFXCursorGrabMemory(ScreenPtr pScreen);
 extern void TDFXSetLFBConfig(TDFXPtr pTDFX);
+extern void TDFXSendNOPPrivate(ScrnInfoPtr pScrn);
 
 extern Bool TDFXSwitchMode(int scrnIndex, DisplayModePtr mode, int flags);
 extern void TDFXAdjustFrame(int scrnIndex, int x, int y, int flags);
@@ -241,6 +250,9 @@ extern void TDFXSetupForSolidFill(ScrnInfoPtr pScrn, int color, int rop,
 				  unsigned int planemask);
 extern void TDFXSubsequentSolidFillRect(ScrnInfoPtr pScrn, int x, int y, 
 					int w, int h);
+
+extern void TDFXSelectBuffer(TDFXPtr pTDFX, int which);
+
 
 #ifndef PROP_3DFX
 #define DECLARE(a)

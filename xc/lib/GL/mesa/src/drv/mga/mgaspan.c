@@ -132,11 +132,11 @@ do {								\
 
 /* 16 bit depthbuffer functions.
  */
-#define WRITE_DEPTH( _x, _y, d )  \
-   *(GLdepth *)(buf + _x*2 + _y*pitch)  = d;
+#define WRITE_DEPTH( _x, _y, d )	\
+   *(GLushort *)(buf + _x*2 + _y*pitch) = d;
 
-#define READ_DEPTH( d, _x, _y )			\
-   d = *(GLdepth *)(buf + _x*2 + _y*pitch);	
+#define READ_DEPTH( d, _x, _y )		\
+   d = *(GLushort *)(buf + _x*2 + _y*pitch);	
 
 #define TAG(x) mga##x##_16
 #include "depthtmp.h"

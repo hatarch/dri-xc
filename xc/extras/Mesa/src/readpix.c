@@ -508,7 +508,9 @@ read_fast_rgba_pixels( GLcontext *ctx,
                       ctx->Pixel.ScaleOrBiasRGBApcm ||
                       ctx->Pixel.ColorTableEnabled ||
                       ctx->Pixel.PostColorMatrixColorTableEnabled ||
-                      ctx->Pixel.MinMaxEnabled;
+                      ctx->Pixel.MinMaxEnabled ||
+                      ctx->Pixel.HistogramEnabled;
+
    /* can't do scale, bias, mapping, etc */
    if (applyTransferOps)
        return GL_FALSE;
@@ -567,7 +569,7 @@ read_fast_rgba_pixels( GLcontext *ctx,
          for (row=0; row<readHeight; row++) {
             (*ctx->Driver.ReadRGBASpan)(ctx, readWidth, srcX, srcY,
                                         (GLubyte (*)[4]) dest);
-            if (ctx->ReadBuffer->UseSoftwareAlphaBuffers) {
+            if (ctx->DrawBuffer->UseSoftwareAlphaBuffers) {
                _mesa_read_alpha_span(ctx, readWidth, srcX, srcY,
                                      (GLubyte (*)[4]) dest);
             }

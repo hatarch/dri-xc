@@ -970,11 +970,32 @@ static void R128DRICCEInit(ScrnInfoPtr pScrn)
    create the DRI data structures and initialize the DRI state. */
 Bool R128DRIScreenInit(ScreenPtr pScreen)
 {
-    ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-    R128InfoPtr pR128 = R128PTR(pScrn);
-    DRIInfoPtr  pDRIInfo;
-    R128DRIPtr  pR128DRI;
+    ScrnInfoPtr   pScrn = xf86Screens[pScreen->myNum];
+    R128InfoPtr   pR128 = R128PTR(pScrn);
+    DRIInfoPtr    pDRIInfo;
+    R128DRIPtr    pR128DRI;
+    int           major, minor, patch;
+    drmVersionPtr version;
     
+#if XFree86LOADER
+    /* Check that the GLX, DRI, and DRM modules have been loaded by testing
+     * for known symbols in each module. */
+    if (!LoaderSymbol("GlxSetVisualConfigs")) return FALSE;
+    if (!LoaderSymbol("DRIScreenInit"))       return FALSE;
+    if (!LoaderSymbol("drmAvailable"))        return FALSE;
+#endif     
+   
+    /* Check the DRI version */
+    DRIQueryVersion(&major, &minor, &patch);
+    if (major != 3 || minor != 0 || patch < 0) {
+	xf86DrvMsg(pScreen->myNum, X_ERROR,
+		   "R128DRIScreenInit failed "
+		   "(DRI version = %d.%d.%d, expected 3.0.x).  "
+		   "Disabling DRI.\n",
+		   major, minor, patch);
+	return FALSE;
+    }
+
     switch (pR128->pixel_code) {
     case 8:
 	/* These modes are not supported (yet). */
@@ -1054,6 +1075,27 @@ Bool R128DRIScreenInit(ScreenPtr pScreen)
 	DRIDestroyInfoRec(pDRIInfo);
 	pDRIInfo = NULL;
 	return FALSE;
+    }
+
+    /* Check the r128 DRM version */
+    version = drmGetVersion(pR128->drmFD);
+    if (version) {
+	if (version->version_major != 1 ||
+	    version->version_minor != 0 ||
+	    version->version_patchlevel < 0) {
+            /* incompatible drm version */
+            xf86DrvMsg(pScreen->myNum, X_ERROR,
+                       "R128DRIScreenInit failed "
+		       "(DRM version = %d.%d.%d, expected 1.0.x).  "
+		       "Disabling DRI.\n",
+                       version->version_major,
+                       version->version_minor,
+                       version->version_patchlevel);
+            drmFreeVersion(version);
+            R128DRICloseScreen(pScreen);
+            return FALSE;
+	}
+	drmFreeVersion(version);
     }
 
 				/* Initialize AGP */

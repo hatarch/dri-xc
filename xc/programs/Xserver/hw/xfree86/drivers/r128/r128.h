@@ -45,8 +45,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
                                    and the kernel-level DRM driver. */
 #define R128_NAME "r128"
 #define R128_VERSION_MAJOR 3
-#define R128_VERSION_MINOR 0
-#define R128_VERSION_PATCH 0
+#define R128_VERSION_MINOR 1
+#define R128_VERSION_PATCH 1
 #define R128_VERSION ((R128_VERSION_MAJOR << 16)  \
 		      | (R128_VERSION_MINOR << 8) \
 		      | R128_VERSION_PATCH)

@@ -314,9 +314,9 @@ void *driCreateDisplay(Display *dpy, __DRIdisplay *pdisp)
 	return NULL;
     }
 
-    pdpyp->major = major;
-    pdpyp->minor = minor;
-    pdpyp->patch = patch;
+    pdpyp->driMajor = major;
+    pdpyp->driMinor = minor;
+    pdpyp->driPatch = patch;
 
     pdisp->destroyDisplay = driDestroyDisplay;
 

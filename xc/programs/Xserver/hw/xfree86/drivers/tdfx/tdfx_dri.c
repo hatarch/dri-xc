@@ -4,7 +4,6 @@
 #include "xf86_OSproc.h"
 #include "xf86_ansic.h"
 #include "xf86Priv.h"
-
 #include "xf86PciInfo.h"
 #include "xf86Pci.h"
 #define PSZ 8
@@ -12,11 +11,8 @@
 #undef PSZ
 #include "cfb16.h"
 #include "cfb32.h"
-
 #include "miline.h"
-
 #include "GL/glxtokens.h"
-
 #include "tdfx.h"
 #include "tdfx_dri.h"
 #include "tdfx_dripriv.h"
@@ -24,7 +20,6 @@
 static char TDFXKernelDriverName[] = "tdfx";
 static char TDFXClientDriverName[] = "tdfx";
 
-static Bool TDFXInitVisualConfigs(ScreenPtr pScreen);
 static Bool TDFXCreateContext(ScreenPtr pScreen, VisualPtr visual, 
 			      drmContext hwContext, void *pVisualConfigPriv,
 			      DRIContextType contextStore);
@@ -145,22 +140,24 @@ TDFXInitVisualConfigs(ScreenPtr pScreen)
   case 32:
     numConfigs = 8;
 
-    if (!(pConfigs = (__GLXvisualConfig*)xnfcalloc(sizeof(__GLXvisualConfig),
-						   numConfigs))) {
+    pConfigs = (__GLXvisualConfig*) xnfcalloc(sizeof(__GLXvisualConfig), numConfigs);
+    if (!pConfigs)
       return FALSE;
-    }
-    if (!(pTDFXConfigs = (TDFXConfigPrivPtr)xnfcalloc(sizeof(TDFXConfigPrivRec),
-						     numConfigs))) {
+
+    pTDFXConfigs = (TDFXConfigPrivPtr) xnfcalloc(sizeof(TDFXConfigPrivRec), numConfigs);
+    if (!pTDFXConfigs) {
       xfree(pConfigs);
       return FALSE;
     }
-    if (!(pTDFXConfigPtrs = (TDFXConfigPrivPtr*)xnfcalloc(sizeof(TDFXConfigPrivPtr),
-							 numConfigs))) {
+
+    pTDFXConfigPtrs = (TDFXConfigPrivPtr *) xnfcalloc(sizeof(TDFXConfigPrivPtr), numConfigs);
+    if (!pTDFXConfigPtrs) {
       xfree(pConfigs);
       xfree(pTDFXConfigs);
       return FALSE;
     }
-    for (i=0; i<numConfigs; i++) 
+
+    for (i = 0; i < numConfigs; i++) 
       pTDFXConfigPtrs[i] = &pTDFXConfigs[i];
 
     i=0;
@@ -228,7 +225,8 @@ TDFXInitVisualConfigs(ScreenPtr pScreen)
       }
     }
     if (i!=numConfigs) {
-      ErrorF("Incorrect initialization of visuals\n");
+      xf86DrvMsg(pScreen->myNum, X_ERROR,
+                 "Incorrect initialization of visuals\n");
       return FALSE;
     } else ErrorF("Created %d visuals\n", numConfigs);
     break;
@@ -285,8 +283,21 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
     if (!LoaderSymbol("drmAvailable"))        return FALSE;
 #endif
 
+  /* Check the DRI version */
+  {
+    int major, minor, patch;
+    DRIQueryVersion(&major, &minor, &patch);
+    if (major != 3 || minor != 0 || patch < 0) {
+      xf86DrvMsg(pScreen->myNum, X_ERROR,
+                 "TDFXDRIScreenInit failed (DRI version = %d.%d.%d, expected 3.0.x).  Disabling DRI.\n",
+                 major, minor, patch);
+      return FALSE;
+    }
+  }
+
   pDRIInfo = DRICreateInfoRec();
-  if (!pDRIInfo) return FALSE;
+  if (!pDRIInfo)
+     return FALSE;
   pTDFX->pDRIInfo = pDRIInfo;
 
   pDRIInfo->drmDriverName = TDFXKernelDriverName;
@@ -296,10 +307,10 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
 	  ((pciConfigPtr)pTDFX->PciInfo->thisCard)->busnum,
 	  ((pciConfigPtr)pTDFX->PciInfo->thisCard)->devnum,
 	  ((pciConfigPtr)pTDFX->PciInfo->thisCard)->funcnum);
-  pDRIInfo->ddxDriverMajorVersion = 0;
-  pDRIInfo->ddxDriverMinorVersion = 1;
-  pDRIInfo->ddxDriverPatchVersion = 0;
-  pDRIInfo->frameBufferPhysicalAddress = pTDFX->LinearAddr[0];
+  pDRIInfo->ddxDriverMajorVersion = TDFX_MAJOR_VERSION;
+  pDRIInfo->ddxDriverMinorVersion = TDFX_MINOR_VERSION;
+  pDRIInfo->ddxDriverPatchVersion = TDFX_PATCHLEVEL;
+  pDRIInfo->frameBufferPhysicalAddress = pTDFX->LinearAddr;
   pDRIInfo->frameBufferSize = pTDFX->FbMapSize;
   pDRIInfo->frameBufferStride = pTDFX->stride;
   pDRIInfo->ddxDrawableTableEntry = TDFX_MAX_DRAWABLES;
@@ -326,7 +337,7 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
    * in the SAREA header
    */
   if (sizeof(XF86DRISAREARec)+sizeof(TDFXSAREAPriv)>SAREA_MAX) {
-    ErrorF("Data does not fit in SAREA\n");
+     xf86DrvMsg(pScreen->myNum, X_ERROR, "Data does not fit in SAREA\n");
     return FALSE;
   }
   pDRIInfo->SAREASize = SAREA_MAX;
@@ -354,6 +365,27 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
     DRIDestroyInfoRec(pTDFX->pDRIInfo);
     pTDFX->pDRIInfo=0;
     return FALSE;
+  }
+
+  /* Check the TDFX DRM version */
+  {
+     drmVersionPtr version = drmGetVersion(pTDFX->drmSubFD);
+     if (version) {
+        if (version->version_major != 1 ||
+            version->version_minor != 0 ||
+            version->version_patchlevel < 0) {
+           /* incompatible drm version */
+           xf86DrvMsg(pScreen->myNum, X_ERROR,
+                      "TDFXDRIScreenInit failed (DRM version = %d.%d.%d, expected 1.0.x).  Disabling DRI.\n",
+                      version->version_major,
+                      version->version_minor,
+                      version->version_patchlevel);
+           TDFXDRICloseScreen(pScreen);
+           drmFreeVersion(version);
+           return FALSE;
+        }
+        drmFreeVersion(version);
+     }
   }
 
   pTDFXDRI->regsSize=TDFXIOMAPSIZE;

@@ -176,6 +176,11 @@ struct __DRIvisualPrivateRec {
 
 struct __DRIscreenPrivateRec {
     /*
+    ** Display for this screen
+    */
+    Display *display;
+
+    /*
     ** Current screen's number
     */
     int myNum;
@@ -193,11 +198,18 @@ struct __DRIscreenPrivateRec {
     __MesaAPI MesaAPI;
 
     /*
-    ** Core rendering library's driver version information.
+    ** DDX / 2D driver version information.
     */
-    int major;
-    int minor;
-    int patch;
+    int ddxMajor;
+    int ddxMinor;
+    int ddxPatch;
+
+    /*
+    ** DRM version information.
+    */
+    int drmMajor;
+    int drmMinor;
+    int drmPatch;
 
     /*
     ** ID used when the client sets the drawable lock.  The X server
