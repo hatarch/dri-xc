@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_macros.h,v 1.17 2000/11/02 02:51:20 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_macros.h,v 1.18 2000/12/06 15:35:21 eich Exp $ */
 
 #ifndef _MGA_MACROS_H_
 #define _MGA_MACROS_H_
@@ -97,11 +97,11 @@ while(INREG(MGAREG_DWGSYNC) != MGA_SYNC_XTAG) ; \
 		  (pMga->Chipset == PCI_CHIP_MGAG400))
 #define MGA_HAL(x) { \
 	MGAPtr pMga = MGAPTR(pScrn); \
-	if (HAL_CHIPSETS) { x; } \
+	if (pMga->HALLoaded && HAL_CHIPSETS) { x; } \
 }
 #define MGA_NOT_HAL(x) { \
 	MGAPtr pMga = MGAPTR(pScrn); \
-	if (!HAL_CHIPSETS) { x; } \
+	if (!pMga->HALLoaded || !HAL_CHIPSETS) { x; } \
 }
 #else
 #define MGA_NOT_HAL(x) { x; }

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga.h,v 1.69 2000/12/03 01:51:05 mvojkovi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga.h,v 1.70 2000/12/06 15:35:19 eich Exp $ */
 /*
  * MGA Millennium (MGA2064W) functions
  *
@@ -301,6 +301,10 @@ typedef struct {
     Time		RenderTime;
     MGAPaletteInfo	palinfo[256];  /* G400 hardware bug workaround */
     FBLinearPtr		LinearScratch;
+    Bool                softbooted;
+#ifdef USEMGAHAL
+    Bool                HALLoaded;
+#endif
 } MGARec, *MGAPtr;
 
 #ifdef XF86DRI

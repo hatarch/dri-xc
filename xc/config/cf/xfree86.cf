@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/config/cf/xfree86.cf,v 3.332 2000/12/04 18:49:13 dawes Exp $
+XCOMM $XFree86: xc/config/cf/xfree86.cf,v 3.338 2000/12/14 16:59:06 dawes Exp $
 /*
  * This configuration file contains all of the configuration
  * information for the XFree86 based X Servers.
@@ -13,7 +13,7 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
  */
 
 #ifndef XFree86Devel
-# define XFree86Devel		YES
+# define XFree86Devel		NO
 #endif
 
 #ifndef BuildDebug
@@ -78,13 +78,43 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 #define GlideDriver /**/
 #endif
 
-/* Use the binary-only library from Matrox? */
-#ifndef UseMatroxHal 
-#define UseMatroxHal NO
+/*
+ * There are three parameters that determine where and how the Matrox HAL
+ * library is used:
+ *
+ *   HaveMatroxHal  -- You have the HALlib.a binary library installed
+ *                     in xfree86/drivers/mga/HALlib, and you want it to
+ *                     be used.
+ *                     Default: NO
+ *
+ *   BuildMatroxHal -- You have the source for the HALlib library (installed
+ *                     in xfree86/drivers/mga/hallib), and want to build and
+ *                     use it.
+ *                     Default: NO
+ *
+ *   UseMatroxHal   -- You want to build support for loading/using the HAL
+ *                     library into the mga driver.  For module server builds
+ *                     you don't need to have the HALlib library to do this.
+ *                     but you want to build support for loading it and using
+ *                     it into the mga driver module.
+ *                     Default: YES for loadable server build
+ *                              (HaveMatroxHal || BuildMatroxHal) for static
+ */
+
+#ifndef HaveMatroxHal
+#define HaveMatroxHal NO
 #endif
 
 #ifndef BuildMatroxHal
 #define BuildMatroxHal NO
+#endif
+
+#ifndef UseMatroxHal 
+#if DoLoadableServer
+#define UseMatroxHal YES
+#else
+#define UseMatroxHal (HaveMatroxHal || BuildMatroxHal)
+#endif
 #endif
 
 /*
@@ -264,7 +294,23 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 
 #ifdef MipsArchitecture
 # ifndef XF86Server
-#  define XF86Server            YES
+#  define XF86Server		YES
+# endif
+/* 1bpp module */
+# ifndef XF1Bpp
+#  define XF1Bpp		YES
+# endif
+/* 4bpp module */
+# ifndef XF4Bpp
+#  define XF4Bpp		YES
+# endif
+/* 8/32bpp overlay module */
+# ifndef XF8_32Bpp
+#  define XF8_32Bpp		YES
+# endif
+/* 8/16bpp dual fb module */
+# ifndef XF8_16Bpp
+#  define XF8_16Bpp		YES
 # endif
 /* 24/32bpp conversion module */
 # ifndef XF24_32Bpp
@@ -272,20 +318,37 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 # endif
 /* shadow fb module */
 # ifndef XFShadowFB
-#  define XFShadowFB            YES
+#  define XFShadowFB		YES
+# endif
+/* vgahw module */
+# ifndef XF86VgaHw
+#  define XF86VgaHw		YES
+# endif
+/* fbdevhw module */
+# ifndef XF86FBDevHw
+#  define XF86FBDevHw		YES
 # endif
 /* XAA module */
 # ifndef XF86XAA
-#  define XF86XAA               YES
+#  define XF86XAA		YES
 # endif
 /* ramdac module */
 # ifndef XF86Ramdac
-#  define XF86Ramdac            YES
+#  define XF86Ramdac		YES
+# endif
+/* I2C module */
+# ifndef XF86I2C
+#  define XF86I2C		YES
+# endif
+/* DDC module */
+# ifndef XF86DDC
+#  define XF86DDC		YES
 # endif
 /* RAC (Resource Access Control) module */
 # ifndef XF86RAC
 #  define XF86RAC		YES
 # endif
+
 /* int10 module */
 # ifndef XF86Int10
 #  define XF86Int10		YES
@@ -550,7 +613,11 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #  define BuildGlxExt    YES
 #endif
 
-#ifdef BuildXF86DRI
+#ifndef BuildXF86DRI
+#define BuildXF86DRI	NO
+#endif
+
+#if BuildXF86DRI
 
 /*
  * One and ONLY one of the GlxBuiltIn* drivers can be defined to be YES.
@@ -594,9 +661,6 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #    define DRIDynLoadDefines -DGLX_USE_DLOPEN
 #  endif
 
-#else
-/* BuildXF86DRI can defined to be YES only in an OS specific .cf file */
-#  define BuildXF86DRI   NO
 #endif
 
 /*
@@ -1114,7 +1178,7 @@ XFREE86JAPANESEDOCDIR = $(DOCDIR)/Japanese
  *
  */
 #ifndef XFree86Version
-# define XFree86Version	4001
+# define XFree86Version	4002
 #endif
 
 #ifndef XVendorString
@@ -1200,6 +1264,28 @@ XFREE86JAPANESEDOCDIR = $(DOCDIR)/Japanese
 #  define Egcs112Bug YES
 # else
 #  define Egcs112Bug NO
+# endif
+#endif
+
+#ifdef i386Architecture
+# ifndef HasMMXSupport
+#  define HasMMXSupport YES
+# endif
+# ifndef HasKatmaiSupport
+#  define HasKatmaiSupport NO
+# endif
+# ifndef Has3DNowSupport
+#  define Has3DNowSupport NO
+# endif
+#else
+# ifndef HasMMXSupport
+#  define HasMMXSupport NO
+# endif
+# ifndef HasKatmaiSupport
+#  define HasKatmaiSupport NO
+# endif
+# ifndef Has3DNowSupport
+#  define Has3DNowSupport NO
 # endif
 #endif
 
