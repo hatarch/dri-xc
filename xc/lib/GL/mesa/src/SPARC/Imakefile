@@ -47,5 +47,7 @@ NormalLintTarget($(SRCS))
 
 ObjectFromAsmSource(xform, NullParameter)
 ObjectFromAsmSource(clip, NullParameter)
+ObjectFromAsmSource(misc, NullParameter)
+ObjectFromAsmSource(glapi_sparc, NullParameter)
 
 DependTarget()

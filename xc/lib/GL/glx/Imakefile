@@ -36,6 +36,8 @@ XCOMM 	glw
 LinkSourceFile(glapi.c, $(MESASRCDIR)/src)
 LinkSourceFile(glthread.c, $(MESASRCDIR)/src)
 LinkSourceFile(glapi_x86.S, $(MESASRCDIR)/src/X86)
+LinkSourceFile(glapi_sparc.S, $(MESASRCDIR)/src/SPARC)
+LinkSourceFile(misc.S, $(MESASRCDIR)/src/SPARC)
 
 
 
@@ -96,8 +98,8 @@ LinkSourceFile(glapi_x86.S, $(MESASRCDIR)/src/X86)
      ASM_DEFS = -DUSE_X86_ASM
 #endif
 #if defined(SparcArchitecture)
-     ASM_SRCS =
-     ASM_OBJS =
+     ASM_SRCS = glapi_sparc.S misc.S
+     ASM_OBJS = glapi_sparc.o misc.o
      ASM_DEFS = -DUSE_SPARC_ASM
 #endif
 #endif
@@ -119,6 +121,7 @@ LinkSourceFile(glapi_x86.S, $(MESASRCDIR)/src/X86)
 		-I$(MESASRCDIR)/src \
 		-I$(MESASRCDIR)/src/X \
 		-I$(MESASRCDIR)/src/X86 \
+		-I$(MESASRCDIR)/src/SPARC \
 		-I$(MESASRCDIR)/include \
 		$(DRI_INCS)
 
@@ -128,6 +131,11 @@ LibraryObjectRule()
 
 #if BuildXF86DRI && defined(i386Architecture)
 ObjectFromAsmSource(glapi_x86, NullParameter)
+#endif
+#if BuildXF86DRI && defined(SparcArchitecture)
+STD_CPP_DEFINES = StandardDefines $(PROJECT_DEFINES)
+ObjectFromAsmSource(misc, NullParameter)
+ObjectFromAsmSource(glapi_sparc, NullParameter)
 #endif
 
 SubdirLibraryRule($(OBJS))
