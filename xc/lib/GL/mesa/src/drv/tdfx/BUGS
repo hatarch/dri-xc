@@ -44,3 +44,18 @@ Q3 demo crashes after changing display settings
 	but the full Q3 game version seems OK.
 
 
+
+
+PERFORMANCE COMPARISON
+
+                  tdfx-2-1-branch        tdfx-3-0-0-branch
+demo             V3/16 V5/16 V5/32       V3/16 V5/16 V5/32
+----------------------------------------------------------
+gloss             257   183   174         320    308  177
+fire               42                      39
+fire (no help)     98    80    50         106    113   73
+tunnel             61                      50         
+tunnel (no help)  167   142    57         138    152  113
+gears             663   554   540         881   1232  776
+teapot             20                      21
+teapot (no help)   22    14    14          24     30   30
