@@ -91,43 +91,6 @@ static const GLubyte *gammaDDGetString( GLcontext *ctx, GLenum name )
    }
 }
 
-/* Send all commands to the hardware.  If vertex buffers or indirect
- * buffers are in use, then we need to make sure they are sent to the
- * hardware.  All commands that are normally sent to the ring are
- * already considered `flushed'.
- */
-static void gammaDDFlush( GLcontext *ctx )
-{
-   gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
-
-   FLUSH_BATCH( gmesa );
-
-#if ENABLE_PERF_BOXES
-   if ( gmesa->boxes ) {
-      LOCK_HARDWARE( gmesa );
-      gammaPerformanceBoxesLocked( gmesa );
-      UNLOCK_HARDWARE( gmesa );
-   }
-
-   /* Log the performance counters if necessary */
-   gammaPerformanceCounters( gmesa );
-#endif
-}
-
-/* Make sure all commands have been sent to the hardware and have
- * completed processing.
- */
-static void gammaDDFinish( GLcontext *ctx )
-{
-#if ENABLE_PERF_BOXES
-   /* Bump the performance counter */
-   gmesa->c_drawWaits++;
-#endif
-
-   gammaDDFlush( ctx );
-}
-
-
 /* Enable the extensions supported by this driver.
  */
 void gammaDDInitExtensions( GLcontext *ctx )
@@ -141,8 +104,6 @@ void gammaDDInitDriverFuncs( GLcontext *ctx )
 {
    ctx->Driver.GetBufferSize		= gammaDDGetBufferSize;
    ctx->Driver.GetString		= gammaDDGetString;
-   ctx->Driver.Finish			= gammaDDFinish;
-   ctx->Driver.Flush			= gammaDDFlush;
 
    ctx->Driver.Error			= NULL;
 
