@@ -497,10 +497,6 @@ tdfxDDTexturePalette(GLcontext * ctx, struct gl_texture_object *tObj)
     if (tObj) {
         /* per-texture palette */
         tdfxTexInfo *ti;
-        if (MESA_VERBOSE & VERBOSE_DRIVER) {
-            fprintf(stderr, "fxmesa: fxDDTexPalette(%d,%x)\n",
-                    tObj->Name, (GLuint)(AnyPtr) tObj->DriverData);
-        }
         if (!tObj->DriverData)
             tObj->DriverData = fxAllocTexObjData(fxMesa);
         ti = TDFX_TEXTURE_DATA(tObj);
@@ -509,12 +505,9 @@ tdfxDDTexturePalette(GLcontext * ctx, struct gl_texture_object *tObj)
     }
     else {
         /* global texture palette */
-        if (MESA_VERBOSE & VERBOSE_DRIVER) {
-            fprintf(stderr, "fxmesa: fxDDTexPalette(global)\n");
-        }
         convertPalette(fxMesa->glbPalette.data, &ctx->Texture.Palette);
-        fxMesa->new_state |= TDFX_NEW_TEXTURE;
     }
+    fxMesa->new_state |= TDFX_NEW_TEXTURE; /* XXX too heavy-handed */
 }
 
 

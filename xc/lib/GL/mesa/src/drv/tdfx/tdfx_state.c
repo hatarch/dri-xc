@@ -1966,6 +1966,7 @@ void tdfxDDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.TexParameter		= tdfxDDTexParameter;
    ctx->Driver.TexImage2D		= tdfxDDTexImage2D;
    ctx->Driver.TexSubImage2D		= tdfxDDTexSubImage2D;
+   ctx->Driver.UpdateTexturePalette	= tdfxDDTexturePalette;
 
    if ( fxMesa->haveHwStencil ) {
       ctx->Driver.StencilFunc		= tdfxDDStencilFunc;
