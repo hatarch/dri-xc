@@ -734,8 +734,8 @@ static void mgaChooseRenderState(GLcontext *ctx)
       }
    }
 
-   if (mmesa->renderindex != index) {
-      mmesa->renderindex = index;
+   if (mmesa->RenderIndex != index) {
+      mmesa->RenderIndex = index;
 
       tnl->Driver.PointsFunc = rast_tab[index].points;
       tnl->Driver.LineFunc = rast_tab[index].line;
@@ -761,7 +761,7 @@ static void mgaChooseRenderState(GLcontext *ctx)
 /**********************************************************************/
 
 
-static void mgaPipelineStart( GLcontext *ctx )
+static void mgaRunPipeline( GLcontext *ctx )
 {
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
 
@@ -778,11 +778,8 @@ static void mgaPipelineStart( GLcontext *ctx )
       
       mmesa->new_gl_state = 0;
    }
-}
 
-static void mgaRenderStart( GLcontext *ctx )
-{
-   mgaCheckTexSizes( ctx );
+   _tnl_run_pipeline( ctx );
 }
 
 
@@ -850,7 +847,8 @@ static void mgaRenderPrimitive( GLcontext *ctx, GLenum prim )
 
 static void mgaRenderFinish( GLcontext *ctx )
 {
-   _swrast_flush( ctx );
+   if (MGA_CONTEXT(ctx)->RenderIndex & MGA_FALLBACK_BIT)
+      _swrast_flush( ctx );
 }
 
 
@@ -884,14 +882,14 @@ void mgaFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 	 tnl->Driver.RenderClippedLine = _swsetup_RenderClippedLine;
 	 tnl->Driver.RenderClippedPolygon = _swsetup_RenderClippedPolygon;
 	 tnl->Driver.MultipassFunc = 0;
-	 mmesa->renderindex = ~0;
+	 mmesa->RenderIndex = ~0;
       }
    }
    else {
       mmesa->Fallback &= ~bit;
       if (oldfallback == bit) {
 	 _swrast_flush( ctx );
-	 tnl->Driver.RenderStart = mgaRenderStart;
+	 tnl->Driver.RenderStart = mgaCheckTexSizes;
 	 tnl->Driver.RenderPrimitive = mgaRenderPrimitive;
 	 tnl->Driver.RenderFinish = mgaRenderFinish;
 	 tnl->Driver.BuildProjectedVertices = mgaBuildVertices;
@@ -912,10 +910,10 @@ void mgaDDInitTriFuncs( GLcontext *ctx )
       firsttime = 0;
    }
 
-   mmesa->renderindex = ~0;
+   mmesa->RenderIndex = ~0;
 	
-   tnl->Driver.PipelineStart            = mgaPipelineStart;
-   tnl->Driver.RenderStart              = mgaRenderStart;
+   tnl->Driver.RunPipeline              = mgaRunPipeline;
+   tnl->Driver.RenderStart              = mgaCheckTexSizes;
    tnl->Driver.RenderFinish             = mgaRenderFinish; 
    tnl->Driver.RenderPrimitive          = mgaRenderPrimitive;
    tnl->Driver.ResetLineStipple         = _swrast_ResetLineStipple;

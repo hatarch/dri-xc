@@ -554,7 +554,7 @@ void mgaGetLock( mgaContextPtr mmesa, GLuint flags )
 
    if (*(dPriv->pStamp) != mmesa->lastStamp) { 
       mmesa->lastStamp = *(dPriv->pStamp);
-      mmesa->setupnewinputs |= VERT_CLIP;
+      mmesa->SetupNewInputs |= VERT_CLIP;
       mmesa->dirty_cliprects = (MGA_FRONT|MGA_BACK);
       mgaUpdateRects( mmesa, (MGA_FRONT|MGA_BACK) );
    }

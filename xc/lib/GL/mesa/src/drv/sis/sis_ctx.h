@@ -331,6 +331,22 @@ typedef struct __GLSiSHardwareRec
 }
 __GLSiSHardware;
 
+
+/* Use the templated vertex format:
+ */
+#define TAG(x) sis##x
+#include "tnl_dd/t_dd_vertex.h"
+#undef TAG
+
+typedef void (*sis_tri_func)( GLcontext *ctx, 
+			      sisVertexPtr v0,
+			      sisVertexPtr v1,
+			      sisVertexPtr v2 );
+
+typedef void (*sis_line_func)( GLcontext *ctx, 
+			       sisVertexPtr v0,
+			       sisVertexPtr v1 );
+
 /* Device dependent context state */
 
 typedef struct __GLSiScontextRec
@@ -352,6 +368,9 @@ typedef struct __GLSiScontextRec
   GLuint swZPitch;
   GLuint pixelValue;
   GLboolean swForceRender;
+
+   sis_tri_func mmio_tri;
+   sis_tri_func mmio_line;
 
   /* HW RGBA layout */
   unsigned int redMask, greenMask, blueMask, alphaMask;

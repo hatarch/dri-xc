@@ -102,7 +102,7 @@ static void VERT_FALLBACK( GLcontext *ctx, GLuint start, GLuint count,
    tnl->Driver.RenderPrimitive( ctx, flags & PRIM_MODE_MASK );
    tnl->Driver.BuildProjectedVertices( ctx, start, count, ~0 );
    tnl->Driver.RenderTabVerts[flags&PRIM_MODE_MASK]( ctx, start, count, flags );
-   MGA_CONTEXT(ctx)->setupnewinputs |= VERT_CLIP;
+   MGA_CONTEXT(ctx)->SetupNewInputs |= VERT_CLIP;
 }
 
 #define LOCAL_VARS mgaContextPtr mmesa = MGA_CONTEXT(ctx) 
@@ -146,7 +146,7 @@ static GLboolean mga_run_render( GLcontext *ctx,
    }
    
    tnl->Driver.RenderStart( ctx );
-   mmesa->setupnewinputs = ~0;      
+   mmesa->SetupNewInputs = ~0;      
 
    for (i = 0 ; !(flags & PRIM_LAST) ; i += length)
    {

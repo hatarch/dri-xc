@@ -640,7 +640,7 @@ static void i810RenderPrimitive( GLcontext *ctx, GLenum prim )
    }
 }
 
-static void i810PipelineStart( GLcontext *ctx )
+static void i810RunPipeline( GLcontext *ctx )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
 
@@ -658,6 +658,8 @@ static void i810PipelineStart( GLcontext *ctx )
 
       imesa->new_state = 0;
    }
+
+   _tnl_run_pipeline( ctx );
 }
 
 static void i810RenderStart( GLcontext *ctx )
@@ -670,7 +672,8 @@ static void i810RenderStart( GLcontext *ctx )
 
 static void i810RenderFinish( GLcontext *ctx )
 {
-   _swrast_flush( ctx );
+   if (I810_CONTEXT(ctx)->RenderIndex & I810_FALLBACK_BIT)
+      _swrast_flush( ctx );
 }
 
 
@@ -802,7 +805,7 @@ void i810InitTriFuncs( GLcontext *ctx )
       firsttime = 0;
    }
 
-   tnl->Driver.PipelineStart = i810PipelineStart;
+   tnl->Driver.RunPipeline = i810RunPipeline;
    tnl->Driver.RenderStart = i810RenderStart;
    tnl->Driver.RenderFinish = i810RenderFinish;
    tnl->Driver.RenderPrimitive = i810RenderPrimitive;

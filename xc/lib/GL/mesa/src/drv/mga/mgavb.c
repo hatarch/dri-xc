@@ -331,14 +331,14 @@ void mgaCheckTexSizes( GLcontext *ctx )
 
    /*fprintf(stderr, "%s\n", __FUNCTION__);*/
 
-   if (!setup_tab[mmesa->setupindex].check_tex_sizes(ctx)) {
-      mmesa->setupindex |= MGA_PTEX_BIT;
-      mmesa->setupnewinputs = ~0;
+   if (!setup_tab[mmesa->SetupIndex].check_tex_sizes(ctx)) {
+      mmesa->SetupIndex |= MGA_PTEX_BIT;
+      mmesa->SetupNewInputs = ~0;
 
       if (!mmesa->Fallback &&
 	  !(ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED))) {
-	 tnl->Driver.RenderInterp = setup_tab[mmesa->setupindex].interp;
-	 tnl->Driver.RenderCopyPV = setup_tab[mmesa->setupindex].copy_pv;
+	 tnl->Driver.RenderInterp = setup_tab[mmesa->SetupIndex].interp;
+	 tnl->Driver.RenderCopyPV = setup_tab[mmesa->SetupIndex].copy_pv;
       }
    }
 }
@@ -353,14 +353,14 @@ void mgaBuildVertices( GLcontext *ctx,
    GLubyte *v = ((GLubyte *)mmesa->verts + (start<<mmesa->vertex_stride_shift));
    GLuint stride = 1<<mmesa->vertex_stride_shift;
 
-   newinputs |= mmesa->setupnewinputs;
-   mmesa->setupnewinputs = 0;
+   newinputs |= mmesa->SetupNewInputs;
+   mmesa->SetupNewInputs = 0;
 
    if (!newinputs)
       return;
 
    if (newinputs & VERT_CLIP) {
-      setup_tab[mmesa->setupindex].emit( ctx, start, count, v, stride );   
+      setup_tab[mmesa->SetupIndex].emit( ctx, start, count, v, stride );   
    } else {
       GLuint ind = 0;
 
@@ -379,10 +379,10 @@ void mgaBuildVertices( GLcontext *ctx,
       if (newinputs & VERT_FOG_COORD)
 	 ind |= MGA_FOG_BIT;
 
-      if (mmesa->setupindex & MGA_PTEX_BIT)
+      if (mmesa->SetupIndex & MGA_PTEX_BIT)
 	 ind = ~0;
 
-      ind &= mmesa->setupindex;
+      ind &= mmesa->SetupIndex;
 
       if (ind) {
 	 setup_tab[ind].emit( ctx, start, count, v, stride );   
@@ -420,7 +420,7 @@ void mgaChooseVertexState( GLcontext *ctx )
       ind |= MGA_TEX0_BIT;
    }
    
-   mmesa->setupindex = ind;
+   mmesa->SetupIndex = ind;
 
    if (ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED)) {
       tnl->Driver.RenderInterp = mga_interp_extras;
@@ -449,7 +449,7 @@ void mga_emit_contiguous_verts( GLcontext *ctx,
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
    GLuint vertex_size = mmesa->vertex_size * 4;
    GLuint *dest = mgaAllocDmaLow( mmesa, (count-start) * vertex_size);
-   setup_tab[mmesa->setupindex].emit( ctx, start, count, dest, vertex_size );
+   setup_tab[mmesa->SetupIndex].emit( ctx, start, count, dest, vertex_size );
 }
 				   
 

@@ -32,7 +32,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *    Keith Whitwell <keithw@valinux.com>
  */
 
-static inline void TAG(mmio_vertex)( sisVertexPtr *v, int i ) 
+static inline void TAG(mmio_vertex)( float *MMIOBase, sisVertexPtr *v, int i ) 
 {
    MMIOBase[(REG_3D_TSXa+(i)*0x30)/4] = v->v.x;
    MMIOBase[(REG_3D_TSYa+(i)*0x30)/4] = v->v.y;
@@ -42,6 +42,12 @@ static inline void TAG(mmio_vertex)( sisVertexPtr *v, int i )
       MMIOBase[(REG_3D_TSWGa+(i)*0x30)/4] = v->v.w;
 
       ((DWORD *) MMIOBase)[(REG_3D_TSARGBa+(i)*0x30)/4] = *(DWORD *)v->v.color;
+
+      if (SIS_STATES & SIS_FOG) {
+      }
+
+      if (SIS_STATES & SIS_SPEC) {
+      }
 
       if (SIS_STATES & SIS_TEXTURE0) {
 	 MMIOBase[(REG_3D_TSUAa+(i)*0x30)/4] = v->v.u0;
@@ -66,20 +72,12 @@ static void TAG (sis_mmio_line) (GLcontext * ctx,
 {
   XMesaContext xmesa = (XMesaContext) ctx->DriverCtx;
   __GLSiScontext *hwcx = (__GLSiScontext *) xmesa->private;
-
   float *MMIOBase = (float *) GET_IOBase (hwcx);
 
   mWait3DCmdQueue (10 * 2 + 1);
-
   ((DWORD *) MMIOBase)[REG_3D_PrimitiveSet / 4] = hwcx->dwPrimitiveSet;
-  SIS_MMIO_WRITE_VERTEX (vert0, 0);
-  SIS_MMIO_WRITE_VERTEX (vert1, 1);
-
-  /* debug
-  mEndPrimitive ();
-  WaitEngIdle(hwcx);  
-  d2f_once (ctx);
-  */
+  TAG(mmio_vertex) (MMIOBase, vert0, 0);
+  TAG(mmio_vertex) (MMIOBase, vert1, 1);
 }
 
 
@@ -93,20 +91,18 @@ static void TAG (sis_mmio_tri) (GLcontext * ctx,
   __GLSiScontext *hwcx = (__GLSiScontext *) xmesa->private;
   float *MMIOBase = (float *) GET_IOBase (hwcx);
   
-  /* specular color is considered */
   mWait3DCmdQueue (10 * 3 + 1);
-
   ((DWORD *) MMIOBase)[REG_3D_PrimitiveSet / 4] = hwcx->dwPrimitiveSet;
   SIS_MMIO_WRITE_VERTEX (v0, 0);
   SIS_MMIO_WRITE_VERTEX (v1, 1);
   SIS_MMIO_WRITE_VERTEX (v2, 2);
-
-  /* debug
-  mEndPrimitive ();
-  WaitEngIdle(hwcx); 
-  d2f_once (ctx);
-  */
 }
 
 
+
+static void TAG(init_mmio)( void )
+{
+   setup_tab[IND].line = TAG(sis_mmio_line);
+   setup_tab[IND].triangle = TAG(sis_mmio_tri);
+}
 

@@ -530,7 +530,7 @@ static void gammaRenderPrimitive( GLcontext *ctx, GLenum prim )
    gmesa->render_primitive = prim;
 }
 
-static void gammaPipelineStart( GLcontext *ctx )
+static void gammaRunPipeline( GLcontext *ctx )
 {
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
 
@@ -553,6 +553,8 @@ static void gammaPipelineStart( GLcontext *ctx )
       
       gmesa->new_gl_state = 0;
    }
+
+   _tnl_run_pipeline( ctx );
 }
 
 static void gammaRenderStart( GLcontext *ctx )
@@ -565,7 +567,8 @@ static void gammaRenderStart( GLcontext *ctx )
 
 static void gammaRenderFinish( GLcontext *ctx )
 {
-   _swrast_flush( ctx );
+   if (0)
+      _swrast_flush( ctx );	/* never needed */
 }
 
 static void gammaResetLineStipple( GLcontext *ctx )
@@ -650,7 +653,7 @@ void gammaDDInitTriFuncs( GLcontext *ctx )
    
    gmesa->RenderIndex = ~0;
 
-   tnl->Driver.PipelineStart = gammaPipelineStart;
+   tnl->Driver.RunPipeline = gammaRunPipeline;
    tnl->Driver.RenderStart = gammaRenderStart;
    tnl->Driver.RenderFinish = gammaRenderFinish; 
    tnl->Driver.RenderPrimitive = gammaRenderPrimitive;

@@ -582,7 +582,7 @@ static void r128ChooseRenderState(GLcontext *ctx)
 /*                 Validate state at pipeline start                   */
 /**********************************************************************/
 
-static void r128PipelineStart( GLcontext *ctx )
+static void r128RunPipeline( GLcontext *ctx )
 {
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
 
@@ -598,6 +598,8 @@ static void r128PipelineStart( GLcontext *ctx )
 
       rmesa->NewGLState = 0;
    }
+
+   _tnl_run_pipeline( ctx );
 }
 
 /**********************************************************************/
@@ -656,7 +658,8 @@ static void r128RenderStart( GLcontext *ctx )
 
 static void r128RenderFinish( GLcontext *ctx )
 {
-   _swrast_flush( ctx );
+   if (R128_CONTEXT(ctx)->RenderIndex & R128_FALLBACK_BIT)
+      _swrast_flush( ctx );
 }
 
 
@@ -720,7 +723,7 @@ void r128InitTriFuncs( GLcontext *ctx )
       firsttime = 0;
    }
 
-   tnl->Driver.PipelineStart = r128PipelineStart;
+   tnl->Driver.RunPipeline = r128RunPipeline;
    tnl->Driver.RenderStart = r128RenderStart;
    tnl->Driver.RenderFinish = r128RenderFinish;
    tnl->Driver.RenderPrimitive = r128RenderPrimitive;

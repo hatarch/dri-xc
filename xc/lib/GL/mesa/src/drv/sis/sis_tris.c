@@ -815,7 +815,7 @@ sis_ReducedPrimitiveChange (GLcontext * ctx, GLenum primitive)
 
 
 
-static void sisPipelineStart( GLcontext *ctx )
+static void sisRunPipeline( GLcontext *ctx )
 {
    sisContextPtr imesa = SIS_CONTEXT(ctx);
 
@@ -833,6 +833,8 @@ static void sisPipelineStart( GLcontext *ctx )
 
       imesa->new_state = 0;
    }
+   
+   _tnl_run_pipeline( ctx );
 }
 
 static void sisRenderStart( GLcontext *ctx )
@@ -852,7 +854,8 @@ static void sisRenderStart( GLcontext *ctx )
 
 static void sisRenderFinish( GLcontext *ctx )
 {
-   _swrast_flush( ctx );
+   if (SIS_CONTEXT(ctx)->RenderIndex & SIS_FALLBACK_BIT)
+      _swrast_flush( ctx );
 }
 
 
@@ -952,7 +955,7 @@ void sisInitTriFuncs( GLcontext *ctx )
       firsttime = 0;
    }
 
-   tnl->Driver.PipelineStart = sisPipelineStart;
+   tnl->Driver.RunPipeline = sisRunPipeline;
    tnl->Driver.RenderStart = sisRenderStart;
    tnl->Driver.RenderFinish = sisRenderFinish; 
    tnl->Driver.RenderPrimitive = sisRenderPrimitive;

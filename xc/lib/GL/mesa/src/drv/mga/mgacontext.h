@@ -147,12 +147,12 @@ struct mga_context_t {
 
    /* Manage fallbacks 
     */
-   int Fallback;  
+   GLuint Fallback;  
 
    /* Support for limited GL_BLEND fallback
     */
-   unsigned int blend_flags;
-   unsigned int envcolor;
+   GLuint blend_flags;
+   GLuint envcolor;
 
    /* Temporaries for translating away float colors:
     */
@@ -161,9 +161,9 @@ struct mga_context_t {
 
    /* Rasterization state 
     */
-   unsigned int setupnewinputs;
-   unsigned int setupindex;
-   unsigned int renderindex;
+   GLuint SetupNewInputs;
+   GLuint SetupIndex;
+   GLuint RenderIndex;
    
    GLuint hw_primitive;
    GLenum raster_primitive;

@@ -658,6 +658,7 @@ void ffbDDInitRenderFuncs( GLcontext *ctx )
 		firsttime = 0;
 	}
 
+	tnl->Driver.RunPipeline = _tnl_run_pipeline;
 	tnl->Driver.RenderStart = ffbRenderStart;
 	tnl->Driver.RenderFinish = ffbRenderFinish; 
 	tnl->Driver.RenderPrimitive = ffbRenderPrimitive;

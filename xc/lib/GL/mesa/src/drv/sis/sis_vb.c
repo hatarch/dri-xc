@@ -64,6 +64,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define USE_FLAT   0x00001000 
 #define USE_SMOOTH 0x00004000 
 
+
 static struct {
    void                (*emit)( GLcontext *, GLuint, GLuint, void *, GLuint );
    interp_func		interp;
@@ -105,6 +106,8 @@ static struct {
 #define GET_VERTEX_STORE() SIS_CONTEXT(ctx)->verts
 #define GET_VERTEX_STRIDE_SHIFT() SIS_CONTEXT(ctx)->vertex_stride_shift
 #define INVALIDATE_STORED_VERTICES()
+#define GET_UBYTE_COLOR_STORE() &SIS_CONTEXT(ctx)->UbyteColor
+#define GET_UBYTE_SPEC_COLOR_STORE() &SIS_CONTEXT(ctx)->UbyteSecondaryColor
 
 #define HAVE_HW_VIEWPORT    0
 #define HAVE_HW_DIVIDE      0
@@ -123,6 +126,13 @@ static struct {
 #define UNVIEWPORT_Z(z)  z * (float)0xffff
 
 #define PTEX_FALLBACK() FALLBACK(SIS_CONTEXT(ctx), SIS_FALLBACK_TEXTURE, 1)
+
+#define IMPORT_FLOAT_COLORS sis_import_float_colors
+#define IMPORT_FLOAT_SPEC_COLORS sis_import_float_spec_colors
+
+#define INTERP_VERTEX setup_tab[SIS_CONTEXT(ctx)->SetupIndex].interp
+#define COPY_PV_VERTEX setup_tab[SIS_CONTEXT(ctx)->SetupIndex].copy_pv
+
 
 /***********************************************************************
  *         Generate  pv-copying and translation functions              *
@@ -217,23 +227,23 @@ sis_FlushAGP (GLcontext * ctx)
 
 #define IND (SIS_XYZW_BIT|SIS_RGBA_BIT)
 #define TAG(x) x##_wg
-#include "tnl_dd/t_dd_vbtmp.h"
 #include "sis_mmio_tris.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (SIS_XYZW_BIT|SIS_RGBA_BIT|SIS_SPEC_BIT)
 #define TAG(x) x##_wgs
-#include "tnl_dd/t_dd_vbtmp.h"
 #include "sis_mmio_tris.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (SIS_XYZW_BIT|SIS_RGBA_BIT|SIS_TEX0_BIT)
 #define TAG(x) x##_wgt0
-#include "tnl_dd/t_dd_vbtmp.h"
 #include "sis_mmio_tris.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (SIS_XYZW_BIT|SIS_RGBA_BIT|SIS_TEX0_BIT|SIS_TEX1_BIT)
 #define TAG(x) x##_wgt0t1
-#include "tnl_dd/t_dd_vbtmp.h"
 #include "sis_mmio_tris.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (SIS_XYZW_BIT|SIS_RGBA_BIT|SIS_TEX0_BIT|SIS_PTEX_BIT)
 #define TAG(x) x##_wgpt0
@@ -241,14 +251,14 @@ sis_FlushAGP (GLcontext * ctx)
 
 #define IND (SIS_XYZW_BIT|SIS_RGBA_BIT|SIS_SPEC_BIT|SIS_TEX0_BIT)
 #define TAG(x) x##_wgst0
-#include "tnl_dd/t_dd_vbtmp.h"
 #include "sis_mmio_tris.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (SIS_XYZW_BIT|SIS_RGBA_BIT|SIS_SPEC_BIT|SIS_TEX0_BIT|\
              SIS_TEX1_BIT)
 #define TAG(x) x##_wgst0t1
-#include "tnl_dd/t_dd_vbtmp.h"
 #include "sis_mmio_tris.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (SIS_XYZW_BIT|SIS_RGBA_BIT|SIS_SPEC_BIT|SIS_TEX0_BIT|\
              SIS_PTEX_BIT)
@@ -257,24 +267,24 @@ sis_FlushAGP (GLcontext * ctx)
 
 #define IND (SIS_XYZW_BIT|SIS_RGBA_BIT|SIS_FOG_BIT)
 #define TAG(x) x##_wgf
-#include "tnl_dd/t_dd_vbtmp.h"
 #include "sis_mmio_tris.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (SIS_XYZW_BIT|SIS_RGBA_BIT|SIS_FOG_BIT|SIS_SPEC_BIT)
 #define TAG(x) x##_wgfs
-#include "tnl_dd/t_dd_vbtmp.h"
 #include "sis_mmio_tris.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (SIS_XYZW_BIT|SIS_RGBA_BIT|SIS_FOG_BIT|SIS_TEX0_BIT)
 #define TAG(x) x##_wgft0
-#include "tnl_dd/t_dd_vbtmp.h"
 #include "sis_mmio_tris.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (SIS_XYZW_BIT|SIS_RGBA_BIT|SIS_FOG_BIT|SIS_TEX0_BIT|\
              SIS_TEX1_BIT)
 #define TAG(x) x##_wgft0t1
-#include "tnl_dd/t_dd_vbtmp.h"
 #include "sis_mmio_tris.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (SIS_XYZW_BIT|SIS_RGBA_BIT|SIS_FOG_BIT|SIS_TEX0_BIT|\
              SIS_PTEX_BIT)
@@ -284,14 +294,14 @@ sis_FlushAGP (GLcontext * ctx)
 #define IND (SIS_XYZW_BIT|SIS_RGBA_BIT|SIS_FOG_BIT|SIS_SPEC_BIT|\
              SIS_TEX0_BIT)
 #define TAG(x) x##_wgfst0
-#include "tnl_dd/t_dd_vbtmp.h"
 #include "sis_mmio_tris.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (SIS_XYZW_BIT|SIS_RGBA_BIT|SIS_FOG_BIT|SIS_SPEC_BIT|\
              SIS_TEX0_BIT|SIS_TEX1_BIT)
 #define TAG(x) x##_wgfst0t1
-#include "tnl_dd/t_dd_vbtmp.h"
 #include "sis_mmio_tris.h"
+#include "tnl_dd/t_dd_vbtmp.h"
 
 #define IND (SIS_XYZW_BIT|SIS_RGBA_BIT|SIS_FOG_BIT|SIS_SPEC_BIT|\
              SIS_TEX0_BIT|SIS_PTEX_BIT)
@@ -403,6 +413,20 @@ static void init_setup_tab( void )
    init_gft0t1();
    init_gfst0();
    init_gfst0t1();
+
+
+   init_mmio_wg();
+   init_mmio_wgs();
+   init_mmio_wgt0();
+   init_mmio_wgt0t1();
+   init_mmio_wgst0();
+   init_mmio_wgst0t1();
+   init_mmio_wgf();
+   init_mmio_wgfs();
+   init_mmio_wgft0();
+   init_mmio_wgft0t1();
+   init_mmio_wgfst0();
+   init_mmio_wgfst0t1();
 }
 
 
@@ -565,18 +589,19 @@ void sisInitVB( GLcontext *ctx )
 void sisFreeVB( GLcontext *ctx )
 {
    sisContextPtr smesa = SIS_CONTEXT(ctx);
+
    if (smesa->verts) {
       ALIGN_FREE(smesa->verts);
       smesa->verts = 0;
    }
 
-   if (rmesa->UbyteSecondaryColor.Ptr) {
-      ALIGN_FREE(rmesa->UbyteSecondaryColor.Ptr);
-      rmesa->UbyteSecondaryColor.Ptr = 0;
+   if (smesa->UbyteSecondaryColor.Ptr) {
+      ALIGN_FREE(smesa->UbyteSecondaryColor.Ptr);
+      smesa->UbyteSecondaryColor.Ptr = 0;
    }
 
-   if (rmesa->UbyteColor.Ptr) {
-      ALIGN_FREE(rmesa->UbyteColor.Ptr);
-      rmesa->UbyteColor.Ptr = 0;
+   if (smesa->UbyteColor.Ptr) {
+      ALIGN_FREE(smesa->UbyteColor.Ptr);
+      smesa->UbyteColor.Ptr = 0;
    }
 }
