@@ -41,6 +41,7 @@
  */
 
 
+#include <dlfcn.h>
 #include "image.h"
 #include "types.h"
 #include "fxdrv.h"
@@ -1351,12 +1352,36 @@ fxDDInitExtensions(GLcontext * ctx)
 int
 fxDDInitFxMesaContext(fxMesaContext fxMesa)
 {
-    /* Get Glide3/napalm function pointers */
-    grStencilFuncPtr = (grStencilFunc_t) grGetProcAddress("grStencilFuncExt");
-    grStencilMaskPtr = (grStencilMask_t) grGetProcAddress("grStencilMaskExt");
-    grStencilOpPtr = (grStencilOp_t) grGetProcAddress("grStencilOpExt");
-    grBufferClearExtPtr = (grBufferClearExt_t) grGetProcAddress("grBufferClearExt");
-    grColorMaskExtPtr = (grColorMaskExt_t) grGetProcAddress("grColorMaskExt");
+    /* Get Glide3vn function pointers */
+    {
+        void *handle;
+        grStencilFuncPtr = grGetProcAddress("grStencilFunc");
+        grStencilMaskPtr = grGetProcAddress("grStencilMask");
+        grStencilOpPtr = grGetProcAddress("grStencilOp");
+        grBufferClearExtPtr = grGetProcAddress("grBufferClearExt");
+        grColorMaskExtPtr = grGetProcAddress("grColorMaskExt");
+        ASSERT(grStencilFuncPtr);
+        ASSERT(grStencilMaskPtr);
+        ASSERT(grStencilOpPtr);
+        ASSERT(grBufferClearExtPtr);
+        ASSERT(grColorMaskExtPtr);
+       /*
+        * These are not exported by Glide.
+        */
+        handle = dlopen(NULL, RTLD_NOW | RTLD_GLOBAL);
+        if (!handle) {
+            txImgQuantizePtr = 0;
+            txImgDequantizeFXT1Ptr = 0;
+            txErrorSetCallbackPtr = 0;
+            return 0;
+        } else {
+            txImgQuantizePtr = dlsym(handle, "txImgQuantize");
+            txImgDequantizeFXT1Ptr = dlsym(handle, "_txImgDequantizeFXT1");
+            txErrorSetCallbackPtr = dlsym(handle, "txErrorSetCallback");
+        }
+        dlclose(handle);
+        /* call dlclose()? */
+    }
 
     FX_setupGrVertexLayout(fxMesa);
 
@@ -1453,10 +1478,12 @@ fxDDInitFxMesaContext(fxMesaContext fxMesa)
     if (fxMesa->isNapalm) {
        fxMesa->glCtx->Const.MaxTextureLevels = 12;
        fxMesa->glCtx->Const.MaxTextureSize = 2048;
+       fxMesa->glCtx->Const.NumCompressedTextureFormats = 1;
     }
     else {
        fxMesa->glCtx->Const.MaxTextureLevels = 9;
        fxMesa->glCtx->Const.MaxTextureSize = 256;
+       fxMesa->glCtx->Const.NumCompressedTextureFormats = 0;
     }
     fxMesa->glCtx->Const.MaxTextureUnits = fxMesa->emulateTwoTMUs ? 2 : 1;
     fxMesa->glCtx->NewState |= NEW_DRVSTATE1;
@@ -1725,6 +1752,13 @@ fxSetupDDPointers(GLcontext * ctx)
     ctx->Driver.TexImage2D = fxDDTexImage2D;
     ctx->Driver.TexSubImage2D = fxDDTexSubImage2D;
     ctx->Driver.GetTexImage = fxDDGetTexImage;
+    ctx->Driver.CompressedTexImage2D = fxDDCompressedTexImage2D;
+    ctx->Driver.CompressedTexSubImage2D = fxDDCompressedTexSubImage2D;
+    ctx->Driver.GetCompressedTexImage = fxDDGetCompressedTexImage;
+    ctx->Driver.SpecificCompressedTexFormat = fxDDSpecificCompressedTexFormat;
+    ctx->Driver.BaseCompressedTexFormat = fxDDBaseCompressedTexFormat;
+    ctx->Driver.IsCompressedFormat = fxDDIsCompressedFormat;
+    ctx->Driver.CompressedImageSize = fxDDCompressedImageSize;
     ctx->Driver.TexEnv = fxDDTexEnv;
     ctx->Driver.TexParameter = fxDDTexParam;
     ctx->Driver.BindTexture = fxDDTexBind;

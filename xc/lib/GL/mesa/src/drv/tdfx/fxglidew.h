@@ -83,13 +83,34 @@ typedef void (*grStencilOp_t) (GrStencilOp_t stencil_fail,
 typedef void (*grBufferClearExt_t) (GrColor_t color, GrAlpha_t alpha,
                                     FxU32 depth, GrStencil_t stencil);
 typedef void (*grColorMaskExt_t) (FxBool r, FxBool g, FxBool b, FxBool a);
+/*
+ * These are functions to compress and decompress images.
+ * The types of the first and second parameters are not exactly
+ * right.  The texus library declares them to be "char *", not
+ * "void *".  However, "void *" is more correct, and more convenient.
+ */
+typedef void (*txImgQuantize_t)  (void *dst, void *src, 
+                                  int w, int h, 
+                                  FxU32 format, FxU32 dither);
+typedef void (*txImgDeQuantize_t)(void *dst, void *src, 
+                                  int w, int h);
+/*
+ * These next three declarations should probably be taken from
+ * texus.h.  However, there are duplicate declarations in g3ext.h
+ * and texus.h which make it hard to include them both.
+ */
+typedef void (*TxErrorCallbackFnc_t)( const char *string, FxBool fatal );
+typedef void (*txErrorSetCallback_t)(TxErrorCallbackFnc_t  fnc,
+                                     TxErrorCallbackFnc_t *old_fnc);
 
 extern grStencilFunc_t grStencilFuncPtr;
 extern grStencilMask_t grStencilMaskPtr;
 extern grStencilOp_t grStencilOpPtr;
 extern grBufferClearExt_t grBufferClearExtPtr;
 extern grColorMaskExt_t grColorMaskExtPtr;
-
+extern txImgQuantize_t  txImgQuantizePtr;
+extern txImgDeQuantize_t txImgDequantizeFXT1Ptr;
+extern txErrorSetCallback_t txErrorSetCallbackPtr;
 
 FX_ENTRY void FX_CALL grEnable(GrEnableMode_t mode);
 

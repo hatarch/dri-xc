@@ -53,7 +53,9 @@ grStencilMask_t grStencilMaskPtr = NULL;
 grStencilOp_t grStencilOpPtr = NULL;
 grBufferClearExt_t grBufferClearExtPtr = NULL;
 grColorMaskExt_t grColorMaskExtPtr = NULL;
-
+txImgQuantize_t  txImgQuantizePtr = NULL;
+txImgDeQuantize_t txImgDequantizeFXT1Ptr = NULL;
+txErrorSetCallback_t txErrorSetCallbackPtr = NULL;
 
 FxI32
 FX_grGetInteger_NoLock(FxU32 pname)

@@ -306,10 +306,11 @@ MemRange;
 
 typedef struct
 {
-    GLsizei width, height;      /* image size */
-    GLint texelSize;            /* How many bytes to a texel */
-    GrTextureFormat_t glideFormat; /* Glide image format */
-    unsigned short *data;       /* Glide-formated texture image */
+    GLsizei width, height;              /* image size */
+    GLint texelSize;                    /* How many bytes to a texel */
+    GrTextureFormat_t glideFormat;      /* Glide image format */
+    unsigned short *data;               /* Glide-formated texture image */
+    FxU32           dataSize;           /* Count of the data size */
 }
 tfxMipMapLevel;
 
@@ -323,6 +324,7 @@ typedef struct tfxTexInfo_t
     FxU32 whichTMU;
     GLboolean isInTM;
 
+    GrAspectRatio_t aspectRatio;
     tfxMipMapLevel mipmapLevel[MAX_TEXTURE_LEVELS];
 
     MemRange *tm[FX_NUM_TMU];
@@ -439,7 +441,6 @@ struct tfxMesaVertexBuffer
 #define FX_DRIVER_DATA(vb) ((struct tfxMesaVertexBuffer *)((vb)->driver_data))
 #define FX_CONTEXT(ctx) ((fxMesaContext)((ctx)->DriverCtx))
 #define FX_TEXTURE_DATA(t) fxTMGetTexInfo((t)->Current)
-
 
 
 #if !defined(FX_PXCONV_TABULAR) \

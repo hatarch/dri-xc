@@ -395,13 +395,13 @@ fxTMMoveInTM_NoLock(fxMesaContext fxMesa, struct gl_texture_object *tObj,
             for (i = FX_largeLodValue(ti->info), l = ti->minLevel;
                  i <= FX_smallLodValue(ti->info); i++, l++)
                 FX_grTexDownloadMipMapLevel_NoLock(where,
-                                                 ti->tm[where]->startAddr,
-                                                 FX_valueToLod(i),
-                                                 FX_largeLodLog2(ti->info),
-                                                 FX_aspectRatioLog2(ti->info),
-                                                 ti->info.format,
-                                                 GR_MIPMAPLEVELMASK_BOTH,
-                                                 ti->mipmapLevel[l].data);
+                                                   ti->tm[where]->startAddr,
+                                                   FX_valueToLod(i),
+                                                   FX_largeLodLog2(ti->info),
+                                                   FX_aspectRatioLog2(ti->info),
+                                                   ti->info.format,
+                                                   GR_MIPMAPLEVELMASK_BOTH,
+                                                   ti->mipmapLevel[l].data);
         }
         break;
     case FX_TMU_SPLIT:
@@ -581,6 +581,10 @@ fxTMReloadMipMapLevel(GLcontext *ctx, struct gl_texture_object *tObj,
     }
 }
 
+#if	0
+/*
+ * This doesn't work.  It can't work for compressed textures.
+ */
 void
 fxTMReloadSubMipMapLevel(GLcontext *ctx,
                          struct gl_texture_object *tObj,
@@ -669,7 +673,7 @@ fxTMReloadSubMipMapLevel(GLcontext *ctx,
         return;
     }
 }
-
+#endif
 
 /*
  * Move the given texture out of hardware texture memory.
