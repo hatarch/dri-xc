@@ -254,39 +254,41 @@ static __inline void radeon_draw_point( radeonContextPtr rmesa,
    GLuint vertsize = rmesa->vertsize;
    CARD32 *vb = radeonAllocVerticesInline( rmesa, 6 );
    GLuint j;
+   const float x = tmp->v.x + PNT_X_OFFSET;
+   const float y = tmp->v.y + PNT_Y_OFFSET;
 
-   *(float *)&vb[0] = tmp->v.x - sz;
-   *(float *)&vb[1] = tmp->v.y - sz;
+   *(float *)&vb[0] = x - sz;
+   *(float *)&vb[1] = y - sz;
    for (j = 2 ; j < vertsize ; j++)
       vb[j] = tmp->ui[j];
    vb += vertsize;
 
-   *(float *)&vb[0] = tmp->v.x + sz;
-   *(float *)&vb[1] = tmp->v.y - sz;
+   *(float *)&vb[0] = x + sz;
+   *(float *)&vb[1] = y - sz;
    for (j = 2 ; j < vertsize ; j++)
       vb[j] = tmp->ui[j];
    vb += vertsize;
 
-   *(float *)&vb[0] = tmp->v.x + sz;
-   *(float *)&vb[1] = tmp->v.y + sz;
+   *(float *)&vb[0] = x + sz;
+   *(float *)&vb[1] = y + sz;
    for (j = 2 ; j < vertsize ; j++)
       vb[j] = tmp->ui[j];
    vb += vertsize;
 
-   *(float *)&vb[0] = tmp->v.x + sz;
-   *(float *)&vb[1] = tmp->v.y + sz;
+   *(float *)&vb[0] = x + sz;
+   *(float *)&vb[1] = y + sz;
    for (j = 2 ; j < vertsize ; j++)
       vb[j] = tmp->ui[j];
    vb += vertsize;
 
-   *(float *)&vb[0] = tmp->v.x - sz;
-   *(float *)&vb[1] = tmp->v.y + sz;
+   *(float *)&vb[0] = x - sz;
+   *(float *)&vb[1] = y + sz;
    for (j = 2 ; j < vertsize ; j++)
       vb[j] = tmp->ui[j];
    vb += vertsize;
 
-   *(float *)&vb[0] = tmp->v.x - sz;
-   *(float *)&vb[1] = tmp->v.y - sz;
+   *(float *)&vb[0] = x - sz;
+   *(float *)&vb[1] = y - sz;
    for (j = 2 ; j < vertsize ; j++)
       vb[j] = tmp->ui[j];
 
