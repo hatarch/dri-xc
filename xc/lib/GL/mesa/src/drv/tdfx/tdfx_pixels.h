@@ -48,12 +48,5 @@ tdfx_drawpixels_R8G8B8A8( GLcontext *ctx, GLint x, GLint y,
 			  const struct gl_pixelstore_attrib *unpack,
 			  const GLvoid *pixels );
 
-extern GLboolean
-tdfx_drawpixels_R8G8B8A8_v2( GLcontext *ctx, GLint x, GLint y,
-			     GLsizei width, GLsizei height,
-			     GLenum format, GLenum type,
-			     const struct gl_pixelstore_attrib *unpack,
-			     const GLvoid *pixels );
-
 #endif
 #endif

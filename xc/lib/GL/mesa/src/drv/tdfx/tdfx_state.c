@@ -269,6 +269,10 @@ static void tdfxUpdateZMode( GLcontext *ctx )
    FxI32 bias;
    FxBool mask;
 
+   if ( TDFX_DEBUG & DEBUG_VERBOSE_API ) {
+      fprintf( stderr, "%s()\n", __FUNCTION__ );
+   }
+
    bias = (FxI32) (ctx->Polygon.OffsetUnits * TDFX_DEPTH_BIAS_SCALE);
 
    if ( ctx->Depth.Test ) {
@@ -388,6 +392,11 @@ static GrStencil_t convertGLStencilOp( GLenum op )
 static void tdfxUpdateStencil( GLcontext *ctx )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+
+   if ( TDFX_DEBUG & DEBUG_VERBOSE_API ) {
+      fprintf( stderr, "%s()\n", __FUNCTION__ );
+   }
+
    if (fxMesa->haveHwStencil) {
       if (ctx->Stencil.Enabled) {
          fxMesa->Stencil.Function = ctx->Stencil.Function - GL_NEVER;
@@ -440,6 +449,10 @@ static void tdfxUpdateFogAttrib( GLcontext *ctx )
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GrFogMode_t mode;
    GrColor_t color;
+
+   if ( TDFX_DEBUG & DEBUG_VERBOSE_API ) {
+      fprintf( stderr, "%s()\n", __FUNCTION__ );
+   }
 
    if ( ctx->Fog.Enabled ) {
       mode = GR_FOG_WITH_TABLE_ON_Q;
@@ -522,6 +535,10 @@ void tdfxUpdateClipping( GLcontext *ctx )
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    __DRIdrawablePrivate *dPriv = fxMesa->driDrawable;
 
+   if ( TDFX_DEBUG & DEBUG_VERBOSE_API ) {
+      fprintf( stderr, "%s()\n", __FUNCTION__ );
+   }
+
    assert(ctx);
    assert(fxMesa);
    assert(dPriv);
@@ -598,6 +615,10 @@ static void tdfxUpdateCull( GLcontext *ctx )
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GrCullMode_t mode = GR_CULL_DISABLE;
 
+   if ( TDFX_DEBUG & DEBUG_VERBOSE_API ) {
+      fprintf( stderr, "%s()\n", __FUNCTION__ );
+   }
+
    if ( ctx->Polygon.CullFlag &&
         (ctx->PB->primitive == GL_POLYGON ||
          ctx->PB->primitive == GL_BITMAP) ) {
@@ -655,6 +676,11 @@ static void tdfxDDFrontFace( GLcontext *ctx, GLenum mode )
 static void tdfxUpdateLine( GLcontext *ctx )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
+
+   if ( TDFX_DEBUG & DEBUG_VERBOSE_API ) {
+      fprintf( stderr, "%s()\n", __FUNCTION__ );
+   }
+
    FLUSH_BATCH( fxMesa );
    fxMesa->dirty |= TDFX_UPLOAD_LINE;
 }
@@ -779,12 +805,27 @@ tdfxDDScissor(GLcontext * ctx, GLint x, GLint y, GLsizei w, GLsizei h)
 }
 
 /* =============================================================
+ * Render
+ */
+
+static void tdfxUpdateRenderAttrib( GLcontext *ctx )
+{
+   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   FLUSH_BATCH( fxMesa );
+   fxMesa->dirty |= TDFX_UPLOAD_RENDER_BUFFER;
+}
+
+/* =============================================================
  * Viewport
  */
 
 static void tdfxUpdateViewport( GLcontext *ctx )
 {
    /* FIXME: Implement this when we're doing clip coordinates */
+
+   if ( TDFX_DEBUG & DEBUG_VERBOSE_API ) {
+      fprintf( stderr, "%s()\n", __FUNCTION__ );
+   }
 }
 
 static void tdfxDDViewport( GLcontext *ctx, GLint x, GLint y,
@@ -917,12 +958,12 @@ static GLboolean tdfxDDSetDrawBuffer( GLcontext *ctx, GLenum mode )
    switch ( mode ) {
    case GL_FRONT_LEFT:
       fxMesa->DrawBuffer = GR_BUFFER_FRONTBUFFER;
-      fxMesa->dirty |= TDFX_UPLOAD_RENDER_BUFFER;
+      fxMesa->new_state |= TDFX_NEW_RENDER;
       return GL_TRUE;
 
    case GL_BACK_LEFT:
       fxMesa->DrawBuffer = GR_BUFFER_BACKBUFFER;
-      fxMesa->dirty |= TDFX_UPLOAD_RENDER_BUFFER;
+      fxMesa->new_state |= TDFX_NEW_RENDER;
       return GL_TRUE;
 
    case GL_NONE:
@@ -985,12 +1026,13 @@ static void tdfxDDReducedPrimitiveChange( GLcontext *ctx, GLenum prim )
 static void tdfxDDPrintState( const char *msg, GLuint flags )
 {
    fprintf( stderr,
-	    "%s: (0x%x) %s%s%s%s%s%s%s%s%s%s%s\n",
+	    "%s: (0x%x) %s%s%s%s%s%s%s%s%s%s%s%s\n",
 	    msg,
 	    flags,
 	    (flags & TDFX_NEW_COLOR) ? "color, " : "",
 	    (flags & TDFX_NEW_ALPHA) ? "alpha, " : "",
 	    (flags & TDFX_NEW_DEPTH) ? "depth, " : "",
+	    (flags & TDFX_NEW_RENDER) ? "render, " : "",
 	    (flags & TDFX_NEW_FOG) ? "fog, " : "",
 	    (flags & TDFX_NEW_STENCIL) ? "stencil, " : "",
 	    (flags & TDFX_NEW_CLIP) ? "clip, " : "",
@@ -1044,10 +1086,8 @@ void tdfxDDUpdateHwState( GLcontext *ctx )
       if ( new_state & TDFX_NEW_VIEWPORT )
 	 tdfxUpdateViewport( ctx );
 
-#if 0
       if ( new_state & TDFX_NEW_RENDER )
 	 tdfxUpdateRenderAttrib( ctx );
-#endif
 
       if ( new_state & TDFX_NEW_STENCIL )
          tdfxUpdateStencil( ctx );

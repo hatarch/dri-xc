@@ -247,18 +247,7 @@ void XMesaSwapBuffers( __DRIdrawablePrivate *driDrawPriv )
                      driDrawPriv->numClipRects, driDrawPriv->pClipRects );
    }
 
-   /* XXX prototype grDRISwapClipRects() function may not be
-    * needed after all
-    */
-#if 0
-   FX_grDRIBufferSwap( fxMesa, fxMesa->swapInterval );
-#elif 1
    grDRIBufferSwap( fxMesa->Glide.SwapInterval );
-#else
-   grDRISwapClipRects( fxMesa->Glide.SwapInterval,
-		       driDrawPriv->numClipRects,
-		       driDrawPriv->pClipRects );
-#endif
 
    if (fxMesa->scissoredClipRects) {
       /* restore clip rects WITH scissor box */

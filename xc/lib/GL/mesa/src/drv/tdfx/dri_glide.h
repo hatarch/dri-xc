@@ -33,9 +33,5 @@ extern void grDRIImportFifo( int fifoPtr, int fifoRead );
 extern void grDRIInvalidateAll( void );
 extern void grDRIResetSAREA( void );
 extern void grDRIBufferSwap( FxU32 swapInterval );
-extern void grDRISwapClipRects( FxU32 swapInterval,
-				int numClip,
-				const XF86DRIClipRectPtr pClip );
-
 #endif
 #endif

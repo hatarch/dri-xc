@@ -79,6 +79,7 @@
 #define TDFX_NEW_TEXTURE	0x0200
 #define TDFX_NEW_CONTEXT	0x0400
 #define TDFX_NEW_LINE		0x0800
+#define TDFX_NEW_RENDER         0x1000
 
 
 /* Flags for fxMesa->dirty
@@ -613,7 +614,6 @@ struct tdfx_context {
    void *state;                 /* Glide state buffer */
 
    GLint textureAlign;
-   GLboolean bgrOrder;
    GLboolean verbose;
 #endif
    GLboolean haveTwoTMUs;      /* True if we have 2 tmu's  */
