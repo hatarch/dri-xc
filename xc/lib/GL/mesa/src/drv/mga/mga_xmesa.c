@@ -388,7 +388,7 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
    mmesa->texAge[1] = 0;
 
    mmesa->status = (GLuint *)mmesa->mgaScreen->status.map;
-   mmesa->status_offset = mmesa->mgaScreen->primary.handle;
+   mmesa->status_offset = mmesa->mgaScreen->status.handle;
 
    ctx->DriverCtx = (void *) mmesa;
    mmesa->glCtx = ctx;
