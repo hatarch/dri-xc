@@ -557,7 +557,9 @@ static void r200Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	 exit(1);
       }
 
-      if ( rmesa->sarea->last_clear - clear <= 1 ) {
+      /* Clear throttling needs more thought.
+       */
+      if ( rmesa->sarea->last_clear - clear <= 8 ) {
 	 break;
       }
       
