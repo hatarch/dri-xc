@@ -1537,9 +1537,6 @@ static void setupTextureSingleTMU(GLcontext * ctx, GLuint unit)
    if (ti->reloadImages)
       fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_IMAGES;
 
-   /* Some texture environments not supported */
-   FALLBACK(fxMesa, TDFX_FALLBACK_TEXTURE_ENV, GL_FALSE);
-
    /* Check if we really need to update the texenv state */
    envMode = ctx->Texture.Unit[unit].EnvMode;
    baseFormat = tObj->Image[tObj->BaseLevel]->Format;
@@ -1834,7 +1831,7 @@ static void setupTextureDoubleTMU(GLcontext * ctx)
    const GLenum envMode0 = ctx->Texture.Unit[0].EnvMode;
    const GLenum envMode1 = ctx->Texture.Unit[1].EnvMode;
 
-   if (baseImage0->Border > 0 || baseImage1->Border >0) {
+   if (baseImage0->Border > 0 || baseImage1->Border > 0) {
       FALLBACK(fxMesa, TDFX_FALLBACK_TEXTURE_BORDER, GL_TRUE);
       return;
    }
@@ -1845,9 +1842,6 @@ static void setupTextureDoubleTMU(GLcontext * ctx)
       fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_IMAGES;
 
    fxMesa->tmuSrc = TDFX_TMU_BOTH;
-
-   /* Some texture environments not supported */
-   FALLBACK(fxMesa, TDFX_FALLBACK_TEXTURE_ENV, GL_FALSE);
 
    if (TDFX_IS_NAPALM(fxMesa)) {
       /* Remember, Glide has its texture units numbered in backward
@@ -1926,6 +1920,9 @@ tdfxUpdateTextureState( GLcontext *ctx )
 
    if (!fxMesa->haveTwoTMUs)
       tex2Denabled &= TEXTURE0_2D;
+
+   FALLBACK(fxMesa, TDFX_FALLBACK_TEXTURE_BORDER, GL_FALSE);
+   FALLBACK(fxMesa, TDFX_FALLBACK_TEXTURE_ENV, GL_FALSE);
 
    switch (tex2Denabled) {
    case TEXTURE0_2D:
