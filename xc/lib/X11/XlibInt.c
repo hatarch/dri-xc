@@ -213,6 +213,7 @@ _XWaitForWritable(dpy
 #ifdef XF86SMT
     int  uses_smt  = _X11TransSmtUsing(dpy->trans_conn);
     Bool smt_ready = False;
+    struct timeval tv;
 #endif
 
 #ifdef USE_POLL
@@ -225,8 +226,55 @@ _XWaitForWritable(dpy
 
 #ifdef XF86SMT
     if (uses_smt) {
+				/* The SMT buffer is full, and we may have
+                                   quite a bit of time left in our slice.
+                                   Instead of doing a complete round-trip
+                                   through the pipe, we try to force
+                                   another process to be scheduled and then
+                                   recheck the SMT buffer status. */
+	int i;
 #if 0
-	fprintf(stderr,"Xlib: requesting event...\n");
+#ifdef USE_POLL
+	poll (&filedes, 0, 1);
+#else
+	struct timeval tv;
+	tv.tv_sec  = 0;
+	tv.tv_usec = 1;
+	Select (0, &r_mask, &w_mask, NULL, &tv);
+#endif
+#endif
+	gettimeofday(&tv, NULL);
+	for (i = 0; i < 10; i ++) {
+#if 1
+ 	    sched_yield();
+#else
+	    {
+		struct timeval tv;
+		fd_set r;
+		fd_set w;
+		FD_ZERO(&r);
+		FD_ZERO(&w);
+		tv.tv_sec  = 0;
+		tv.tv_usec = 1;
+		select(0, &r, &w, NULL, &tv);
+	    }
+#endif
+	    if (_X11TransSmtAvailable(dpy->trans_conn)) {
+#if 0
+		struct timeval end;
+		gettimeofday(&end, NULL);
+		if (i > 20) fprintf(stderr,"Xlib: looped %d times, %f, %d\n",
+			i,
+			((end.tv_sec - tv.tv_sec) * 1000000.0
+			 + (end.tv_usec - tv.tv_usec)) / 1000000.0,
+			       _X11TransSmtAvailable(dpy->trans_conn));
+#endif
+		return;
+	    }
+	}
+#if 0
+	fprintf(stderr,"Xlib: requesting event..., %d\n",
+		_X11TransSmtAvailable(dpy->trans_conn));
 #endif
 	if (_X11TransSmtRequestEvent(dpy->trans_conn) < 0) {
 	    fprintf(stderr,
@@ -374,8 +422,19 @@ _XWaitForWritable(dpy
 	    }
 #endif
 #if 0
-	    fprintf(stderr,"filedes.revents = %x, smt_ready = %d\n",
-		    filedes.revents, smt_ready);
+	    {
+		struct timeval end;
+		static int count = 0;
+		gettimeofday(&end, NULL);
+		
+		fprintf(stderr,"%ld %ld  %ld %ld  %f  %d  %d\n",
+			tv.tv_sec, tv.tv_usec,
+			end.tv_sec, end.tv_usec,
+			((end.tv_sec - tv.tv_sec) * 1000000.0
+			 + (end.tv_usec - tv.tv_usec)) / 1000000.0,
+			++count,
+			_X11TransSmtAvailable(dpy->trans_conn));
+	    }
 #endif
 	    return;
 	}
