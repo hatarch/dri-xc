@@ -45,6 +45,21 @@
 
 int ChangeKeyboardDevice(DeviceIntPtr old_dev, DeviceIntPtr new_dev)
 {
+#if 0
+    DMXLocalInputInfoPtr dmxLocalOld = old_dev->public.devicePrivate;
+    DMXLocalInputInfoPtr dmxLocalNew = new_dev->public.devicePrivate;
+    
+                                /* Switch our notion of core keyboard */
+    dmxLocalOld->isCore         = 0;
+    dmxLocalOld->sendsCore      = dmxLocalOld->savedSendsCore;
+
+    dmxLocalNew->isCore         = 1;
+    dmxLocalNew->savedSendsCore = dmxLocalNew->sendsCore;
+    dmxLocalNew->sendsCore      = 1;
+    dmxLocalCorePointer         = dmxLocalNew;
+    
+    return Success;
+#endif
     return BadMatch;
 }
 
@@ -61,7 +76,7 @@ int ChangePointerDevice(DeviceIntPtr old_dev,
                                 /* Make sure the new device can focus */
     InitFocusClassDeviceStruct(old_dev);
 
-                                /* Switch the event queues */
+                                /* Switch the motion history buffers */
     if (dmxLocalOld->savedMotionProc) {
         old_dev->valuator->GetMotionProc   = dmxLocalOld->savedMotionProc;
         old_dev->valuator->numMotionEvents = dmxLocalOld->savedMotionEvents;

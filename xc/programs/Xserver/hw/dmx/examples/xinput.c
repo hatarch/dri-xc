@@ -136,7 +136,7 @@ int main(int argc, char **argv)
     if (newmouse >= 0) {
         XDevice     *dev;
 
-        printf("Trying to make devid %d core mouse\n", newmouse);
+        printf("Trying to make device %d core mouse\n", newmouse);
         dev = XOpenDevice(display, devInfo[newmouse].id);
         printf("Status = %d\n",
                XChangePointerDevice(display, dev, 0, 1));
@@ -146,7 +146,7 @@ int main(int argc, char **argv)
     if (newkbd >= 0) {
         XDevice     *dev;
 
-        printf("Trying to make devid %d core keyboard\n", newkbd);
+        printf("Trying to make device %d core keyboard\n", newkbd);
         dev = XOpenDevice(display, devInfo[newkbd].id);
         printf("Status = %d\n",
                XChangeKeyboardDevice(display, dev));
