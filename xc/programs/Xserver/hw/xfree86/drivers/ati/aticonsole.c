@@ -232,7 +232,25 @@ ATISwitchMode
     if (pScreenInfo->vtSema)
     {
         pScreenInfo->currentMode = pMode;
+
+#ifdef XF86DRI
+        if (pATI->Chip >= ATI_CHIP_264GT &&
+            pATI->directRenderingEnabled) 
+        {
+            DRILock(pScreenInfo->pScreen,0);
+        }
+#endif
+
         ATIModeSet(pScreenInfo, pATI, &pATI->NewHW);
+
+#ifdef XF86DRI
+        if (pATI->Chip >= ATI_CHIP_264GT &&
+            pATI->directRenderingEnabled) 
+        {
+            DRIUnlock(pScreenInfo->pScreen);
+        }
+#endif
+
     }
 
     SetTimeSinceLastInputEvent();
@@ -262,18 +280,18 @@ ATIEnterVT
     if (!ATIEnterGraphics(NULL, pScreenInfo, pATI))
         return FALSE;
 
-#ifdef XF86DRI
-    if (pATI->Chip >= ATI_CHIP_264GT &&
-        pATI->directRenderingEnabled) 
-    {
-        DRIUnlock(pScreen);
-    }
-#endif
-    
-
     /* The rest of this isn't needed for shadowfb */
     if (pATI->OptionShadowFB)
+    {
+#ifdef XF86DRI
+        if (pATI->Chip >= ATI_CHIP_264GT &&
+            pATI->directRenderingEnabled) 
+        {
+            DRIUnlock(pScreen);
+        }
+#endif
         return TRUE;
+    }
 
 #ifndef AVOID_CPIO
 
@@ -298,6 +316,14 @@ ATIEnterVT
         pScreenPixmap->devPrivate.ptr = NULL;
     }
 
+#ifdef XF86DRI
+    if (pATI->Chip >= ATI_CHIP_264GT &&
+        pATI->directRenderingEnabled) 
+    {
+        DRIUnlock(pScreen);
+    }
+#endif
+
     return Entered;
 }
 
@@ -317,7 +343,7 @@ ATILeaveVT
     ScrnInfoPtr pScreenInfo = xf86Screens[iScreen];
     ScreenPtr   pScreen     = pScreenInfo->pScreen;
     ATIPtr      pATI        = ATIPTR(pScreenInfo);
-    
+
 #ifdef XF86DRI
     if (pATI->Chip >= ATI_CHIP_264GT &&
         pATI->directRenderingEnabled) 
@@ -325,8 +351,9 @@ ATILeaveVT
         DRILock(pScreen,0);
     }
 #endif
-
+    
     ATILeaveGraphics(pScreenInfo, ATIPTR(pScreenInfo));
+
 }
 
 /*
