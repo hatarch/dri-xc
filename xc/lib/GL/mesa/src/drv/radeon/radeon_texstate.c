@@ -1071,11 +1071,11 @@ static void radeonUpdateTextureEnv( GLcontext *ctx, int unit )
       return;
    }
 
-   if ( rmesa->state.hw.texture.unit[unit].pp_txcblend != color_combine ||
-	rmesa->state.hw.texture.unit[unit].pp_txablend != alpha_combine ) {
+   if ( rmesa->state.hw.texture[unit].pp_txcblend != color_combine ||
+	rmesa->state.hw.texture[unit].pp_txablend != alpha_combine ) {
       RADEON_STATECHANGE( rmesa, (RADEON_UPLOAD_TEX0 << unit) );
-      rmesa->state.hw.texture.unit[unit].pp_txcblend = color_combine;
-      rmesa->state.hw.texture.unit[unit].pp_txablend = alpha_combine;
+      rmesa->state.hw.texture[unit].pp_txcblend = color_combine;
+      rmesa->state.hw.texture[unit].pp_txablend = alpha_combine;
    }
 }
 

@@ -344,7 +344,7 @@ static void radeonScissor( GLcontext *ctx,
 static void radeonCullFace( GLcontext *ctx, GLenum unused )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   GLuint s = rmesa->state.hw.setup.se_cntl;
+   GLuint s = rmesa->state.hw.context.se_cntl;
 
    s |= RADEON_FFACE_SOLID | RADEON_BFACE_SOLID;
 
@@ -362,9 +362,9 @@ static void radeonCullFace( GLcontext *ctx, GLenum unused )
       }
    }
 
-   if ( rmesa->state.hw.setup.se_cntl != s ) {
-      RADEON_STATECHANGE(rmesa, RADEON_UPLOAD_SETUP);
-      rmesa->state.hw.setup.se_cntl = s;
+   if ( rmesa->state.hw.context.se_cntl != s ) {
+      RADEON_STATECHANGE(rmesa, RADEON_UPLOAD_CONTEXT);
+      rmesa->state.hw.context.se_cntl = s;
    }
 }
 
@@ -372,15 +372,15 @@ static void radeonFrontFace( GLcontext *ctx, GLenum mode )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
-   RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_SETUP );
-   rmesa->state.hw.setup.se_cntl &= ~RADEON_FFACE_CULL_DIR_MASK;
+   RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
+   rmesa->state.hw.context.se_cntl &= ~RADEON_FFACE_CULL_DIR_MASK;
 
    switch ( mode ) {
    case GL_CW:
-      rmesa->state.hw.setup.se_cntl |= RADEON_FFACE_CULL_CW;
+      rmesa->state.hw.context.se_cntl |= RADEON_FFACE_CULL_CW;
       break;
    case GL_CCW:
-      rmesa->state.hw.setup.se_cntl |= RADEON_FFACE_CULL_CCW;
+      rmesa->state.hw.context.se_cntl |= RADEON_FFACE_CULL_CCW;
       break;
    }
 }
@@ -393,15 +393,15 @@ static void radeonLineWidth( GLcontext *ctx, GLfloat widthf )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
-   RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_LINE | RADEON_UPLOAD_SETUP );
+   RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_LINE | RADEON_UPLOAD_CONTEXT );
 
    /* Line width is stored in U6.4 format.
     */
    rmesa->state.hw.line.se_line_width = (GLuint)(widthf * 16.0);
    if ( widthf > 1.0 ) {
-      rmesa->state.hw.setup.se_cntl |=  RADEON_WIDELINE_ENABLE;
+      rmesa->state.hw.context.se_cntl |=  RADEON_WIDELINE_ENABLE;
    } else {
-      rmesa->state.hw.setup.se_cntl &= ~RADEON_WIDELINE_ENABLE;
+      rmesa->state.hw.context.se_cntl &= ~RADEON_WIDELINE_ENABLE;
    }
 }
 
@@ -490,7 +490,7 @@ static void radeonUpdateSpecular( GLcontext *ctx )
    CARD32 p = rmesa->state.hw.context.pp_cntl;
 
    if ( ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR &&
-        ctx->Light.Enabled /*&& ctx->Texture._ReallyEnabled*/) {
+        ctx->Light.Enabled) {
       p |=  RADEON_SPECULAR_ENABLE;
    } else {
       p &= ~RADEON_SPECULAR_ENABLE;
@@ -514,7 +514,7 @@ static void radeonLightModelfv( GLcontext *ctx, GLenum pname,
 static void radeonShadeModel( GLcontext *ctx, GLenum mode )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   GLuint s = rmesa->state.hw.setup.se_cntl;
+   GLuint s = rmesa->state.hw.context.se_cntl;
 
    s &= ~(RADEON_DIFFUSE_SHADE_MASK |
 	  RADEON_ALPHA_SHADE_MASK |
@@ -538,9 +538,9 @@ static void radeonShadeModel( GLcontext *ctx, GLenum mode )
       return;
    }
 
-   if ( rmesa->state.hw.setup.se_cntl != s ) {
-      RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_SETUP );
-      rmesa->state.hw.setup.se_cntl = s;
+   if ( rmesa->state.hw.context.se_cntl != s ) {
+      RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
+      rmesa->state.hw.context.se_cntl = s;
    }
 }
 
@@ -1012,29 +1012,29 @@ static void radeonEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       break;
 
    case GL_POLYGON_OFFSET_POINT:
-      RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_SETUP );
+      RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
       if ( state ) {
-	 rmesa->state.hw.setup.se_cntl |=  RADEON_ZBIAS_ENABLE_POINT;
+	 rmesa->state.hw.context.se_cntl |=  RADEON_ZBIAS_ENABLE_POINT;
       } else {
-	 rmesa->state.hw.setup.se_cntl &= ~RADEON_ZBIAS_ENABLE_POINT;
+	 rmesa->state.hw.context.se_cntl &= ~RADEON_ZBIAS_ENABLE_POINT;
       }
       break;
 
    case GL_POLYGON_OFFSET_LINE:
-      RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_SETUP );
+      RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
       if ( state ) {
-	 rmesa->state.hw.setup.se_cntl |=  RADEON_ZBIAS_ENABLE_LINE;
+	 rmesa->state.hw.context.se_cntl |=  RADEON_ZBIAS_ENABLE_LINE;
       } else {
-	 rmesa->state.hw.setup.se_cntl &= ~RADEON_ZBIAS_ENABLE_LINE;
+	 rmesa->state.hw.context.se_cntl &= ~RADEON_ZBIAS_ENABLE_LINE;
       }
       break;
 
    case GL_POLYGON_OFFSET_FILL:
-      RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_SETUP );
+      RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
       if ( state ) {
-	 rmesa->state.hw.setup.se_cntl |=  RADEON_ZBIAS_ENABLE_TRI;
+	 rmesa->state.hw.context.se_cntl |=  RADEON_ZBIAS_ENABLE_TRI;
       } else {
-	 rmesa->state.hw.setup.se_cntl &= ~RADEON_ZBIAS_ENABLE_TRI;
+	 rmesa->state.hw.context.se_cntl &= ~RADEON_ZBIAS_ENABLE_TRI;
       }
       break;
 
@@ -1229,7 +1229,7 @@ void radeonInitState( radeonContextPtr rmesa )
 					    RADEON_COLORPITCH_MASK) |
 					   RADEON_COLOR_ENDIAN_NO_SWAP);
 
-   rmesa->state.hw.setup.se_cntl = (RADEON_FFACE_CULL_CCW |
+   rmesa->state.hw.context.se_cntl = (RADEON_FFACE_CULL_CCW |
 				 RADEON_BFACE_SOLID |
 				 RADEON_FFACE_SOLID |
 				 RADEON_FLAT_SHADE_VTX_LAST |
@@ -1243,7 +1243,7 @@ void radeonInitState( radeonContextPtr rmesa )
 				 RADEON_ROUND_MODE_TRUNC |
 				 RADEON_ROUND_PREC_8TH_PIX);
 
-   rmesa->state.hw.setup.se_coord_fmt = (
+   rmesa->state.hw.vertex.se_coord_fmt = (
 #if 1
       RADEON_VTX_XY_PRE_MULT_1_OVER_W0 |
       RADEON_VTX_Z_PRE_MULT_1_OVER_W0 |
@@ -1255,13 +1255,13 @@ void radeonInitState( radeonContextPtr rmesa )
    rmesa->state.hw.setup.se_cntl_status = (RADEON_VC_NO_SWAP |
 					RADEON_TCL_BYPASS);
 
-   rmesa->state.hw.line.re_line_pattern = ((0x0000 & RADEON_PATTERN_MASK) |
-					(0 << RADEON_REPEAT_COUNT_SHIFT) |
-					(0 << RADEON_PATTERN_START_SHIFT) |
-					RADEON_PATTERN_LITTLE_BIT_ORDER);
+   rmesa->state.hw.line.re_line_pattern = ((0x0000 & RADEON_LINE_PATTERN_MASK) |
+					(0 << RADEON_LINE_REPEAT_COUNT_SHIFT) |
+					(0 << RADEON_LINE_PATTERN_START_SHIFT) |
+					RADEON_LINE_PATTERN_LITTLE_BIT_ORDER);
 
-   rmesa->state.hw.line.re_line_state = ((0 << RADEON_CURRENT_PTR_SHIFT) |
-				      (1 << RADEON_CURRENT_COUNT_SHIFT));
+   rmesa->state.hw.line.re_line_state = ((0 << RADEON_LINE_CURRENT_PTR_SHIFT) |
+				      (1 << RADEON_LINE_CURRENT_COUNT_SHIFT));
 
    rmesa->state.hw.line.se_line_width = (1 << 4);
 
@@ -1270,8 +1270,8 @@ void radeonInitState( radeonContextPtr rmesa )
    rmesa->state.hw.bumpmap.pp_rot_matrix_1 = 0x00000000;
 
    rmesa->state.hw.mask.rb3d_stencilrefmask = ((0x00 << RADEON_STENCIL_REF_SHIFT) |
-					    (0xff << RADEON_STENCIL_MASK_SHIFT) |
-					    (0xff << RADEON_STENCIL_WRITEMASK_SHIFT));
+					       (0xff << RADEON_STENCIL_MASK_SHIFT) |
+					       (0xff << RADEON_STENCIL_WRITEMASK_SHIFT));
 
    rmesa->state.hw.mask.rb3d_ropcntl = RADEON_ROP_COPY;
    rmesa->state.hw.mask.rb3d_planemask = 0xffffffff;
@@ -1284,8 +1284,8 @@ void radeonInitState( radeonContextPtr rmesa )
    rmesa->state.hw.viewport.se_vport_zoffset = 0x00000000;
 
    rmesa->state.hw.misc.re_misc = ((0 << RADEON_STIPPLE_X_OFFSET_SHIFT) |
-				(0 << RADEON_STIPPLE_Y_OFFSET_SHIFT) |
-				RADEON_STIPPLE_BIG_BIT_ORDER);
+				   (0 << RADEON_STIPPLE_Y_OFFSET_SHIFT) |
+				   RADEON_STIPPLE_BIG_BIT_ORDER);
 
    rmesa->state.hw.dirty = RADEON_UPLOAD_CONTEXT_ALL;
 }

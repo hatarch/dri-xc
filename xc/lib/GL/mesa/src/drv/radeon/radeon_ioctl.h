@@ -79,7 +79,7 @@ do {									\
    if ( 0 ) radeonPrintDirty( __FUNCTION__, flag );			\
    if ( rmesa->dma.low != rmesa->dma.last )				\
       radeonEmitPrim( rmesa );						\
-   rmesa->state.dirty |= flag;						\
+   rmesa->state.hw.dirty |= flag;					\
 } while (0)
 
 

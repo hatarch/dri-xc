@@ -111,59 +111,57 @@ static GLboolean intersect_rect( XF86DRIClipRectPtr out,
 }
 
 static void emit_state( radeonContextPtr rmesa,
-			radeon_state_t *dest,
+			drmRadeonState *dest,
 			int dirty )
 {
    struct radeon_state *state = &rmesa->state;
 
    if ( dirty & RADEON_UPLOAD_CONTEXT )
-      memcpy( &dest->context, &state->hw.context, sizeof(state->hw.context) );
+      memcpy( &dest->context, &state->hw.context, sizeof(dest->context) );
 
    if ( dirty & RADEON_UPLOAD_LINE )
-      memcpy( &dest->line, &state->hw.line, sizeof(state->hw.line) );
+      memcpy( &dest->line, &state->hw.line, sizeof(dest->line) );
 
    if ( dirty & RADEON_UPLOAD_BUMPMAP )
-      memcpy( &dest->bumpmap, &state->hw.bumpmap, sizeof(state->hw.bumpmap) );
+      memcpy( &dest->bumpmap, &state->hw.bumpmap, sizeof(dest->bumpmap) );
 
    if ( dirty & RADEON_UPLOAD_MASKS )
-      memcpy( &dest->mask, &state->hw.mask, sizeof(state->hw.mask) );
+      memcpy( &dest->mask, &state->hw.mask, sizeof(dest->mask) );
 
    if ( dirty & RADEON_UPLOAD_VIEWPORT )
-      memcpy( &dest->viewport, &state->hw.viewport, sizeof(state->hw.viewport) );
+      memcpy( &dest->viewport, &state->hw.viewport, sizeof(dest->viewport) );
 
    if ( dirty & RADEON_UPLOAD_SETUP )
-      memcpy( &dest->setup, &state->hw.setup, sizeof(state->hw.setup) );
+      memcpy( &dest->setup, &state->hw.setup, sizeof(dest->setup) );
 
    if ( dirty & RADEON_UPLOAD_MISC )
-      memcpy( &dest->misc, &state->hw.misc, sizeof(state->hw.misc) );
+      memcpy( &dest->misc, &state->hw.misc, sizeof(dest->misc) );
 
    /* Assemble the texture state, combining the texture object and
     * texture environment state into the hardware texture unit state.
     */
    if ( dirty & RADEON_UPLOAD_TEX0 ) {
-      struct radeon_texture_unit_state *tex = &dest->texunit[0];
       radeonTexObjPtr t0 = state->texture.unit[0].texobj;
 
-      tex->pp_txfilter = t0->pp_txfilter | state->hw.texture.unit[0].pp_txfilter;
-      tex->pp_txformat = t0->pp_txformat | RADEON_TXFORMAT_ST_ROUTE_STQ0;
-      tex->pp_txoffset = t0->pp_txoffset;
-      tex->pp_border_color = t0->pp_border_color;
-      tex->pp_txcblend = state->hw.texture.unit[0].pp_txcblend;
-      tex->pp_txablend = state->hw.texture.unit[0].pp_txablend;
-      tex->pp_tfactor = state->hw.texture.unit[0].pp_tfactor;
+      dest->texture[0].pp_txfilter = t0->pp_txfilter | state->hw.texture[0].pp_txfilter;
+      dest->texture[0].pp_txformat = t0->pp_txformat | RADEON_TXFORMAT_ST_ROUTE_STQ0;
+      dest->texture[0].pp_txoffset = t0->pp_txoffset;
+      dest->texture[0].pp_border_color = t0->pp_border_color;
+      dest->texture[0].pp_txcblend = state->hw.texture[0].pp_txcblend;
+      dest->texture[0].pp_txablend = state->hw.texture[0].pp_txablend;
+      dest->texture[0].pp_tfactor = state->hw.texture[0].pp_tfactor;
    }
 
    if ( dirty & RADEON_UPLOAD_TEX1 ) {
-      struct radeon_texture_unit_state *tex = &dest->texunit[1];
       radeonTexObjPtr t1 = state->texture.unit[1].texobj;
 
-      tex->pp_txfilter = t1->pp_txfilter | state->hw.texture.unit[1].pp_txfilter;
-      tex->pp_txformat = t1->pp_txformat | RADEON_TXFORMAT_ST_ROUTE_STQ1;
-      tex->pp_txoffset = t1->pp_txoffset;
-      tex->pp_border_color = t1->pp_border_color;
-      tex->pp_txcblend = state->hw.texture.unit[1].pp_txcblend;
-      tex->pp_txablend = state->hw.texture.unit[1].pp_txablend;
-      tex->pp_tfactor = state->hw.texture.unit[1].pp_tfactor;
+      dest->texture[1].pp_txfilter = t1->pp_txfilter | state->hw.texture[1].pp_txfilter;
+      dest->texture[1].pp_txformat = t1->pp_txformat | RADEON_TXFORMAT_ST_ROUTE_STQ1;
+      dest->texture[1].pp_txoffset = t1->pp_txoffset;
+      dest->texture[1].pp_border_color = t1->pp_border_color;
+      dest->texture[1].pp_txcblend = state->hw.texture[1].pp_txcblend;
+      dest->texture[1].pp_txablend = state->hw.texture[1].pp_txablend;
+      dest->texture[1].pp_tfactor = state->hw.texture[1].pp_tfactor;
    }
 }
 
@@ -261,10 +259,10 @@ void radeonFlushPrimsLocked( radeonContextPtr rmesa )
 	 drmRadeonFlushPrims( fd, 
 			       buffer->idx,
 			       discard,
-			       rmesa->store.primnr,
-			       rmesa->store.prim,
 			       rmesa->store.statenr,
-			       rmesa->store.state);
+			       rmesa->store.state,
+			       rmesa->store.primnr,
+			       rmesa->store.prim);
    }
    else
    {
@@ -310,10 +308,10 @@ void radeonFlushPrimsLocked( radeonContextPtr rmesa )
 	 drmRadeonFlushPrims( fd, 
 			       buffer->idx,
 			       discard_now,
-			       rmesa->store.primnr,
-			       rmesa->store.prim,
 			       rmesa->store.statenr,
-			       rmesa->store.state);
+			       rmesa->store.state,
+			       rmesa->store.primnr,
+			       rmesa->store.prim);
       }
    }
 
@@ -591,8 +589,8 @@ void radeonPageFlip( const __DRIdrawablePrivate *dPriv )
    }
 
    RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
-   rmesa->state.context.rb3d_coloroffset = rmesa->state.color.drawOffset;
-   rmesa->state.context.rb3d_colorpitch  = rmesa->state.color.drawPitch;
+   rmesa->state.hw.context.rb3d_coloroffset = rmesa->state.color.drawOffset;
+   rmesa->state.hw.context.rb3d_colorpitch  = rmesa->state.color.drawPitch;
 
    /* Log the performance counters if necessary */
    radeonPerformanceCounters( rmesa );
@@ -805,11 +803,11 @@ void radeonReleaseRetainedBuffer( radeonContextPtr rmesa )
       LOCK_HARDWARE(rmesa);
       rmesa->store.primnr = 0;
       rmesa->store.statenr = 0;
-      drmRadeonFlushPrims2( rmesa->dri.fd,
+      drmRadeonFlushPrims( rmesa->dri.fd,
 			    rmesa->dma.retained->idx, 
 			    1,
-			    0, rmesa->store.prims, 
-			    0, rmesa->store.state);
+			   0, rmesa->store.state,
+			    0, rmesa->store.prim);
       UNLOCK_HARDWARE(rmesa);
    }
 

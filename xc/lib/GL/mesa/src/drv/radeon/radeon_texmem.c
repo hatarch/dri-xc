@@ -75,12 +75,12 @@ void radeonDestroyTexObj( radeonContextPtr rmesa, radeonTexObjPtr t )
 
       if ( t == rmesa->state.texture.unit[0].texobj ) {
          rmesa->state.texture.unit[0].texobj = NULL;
-         rmesa->state.dirty &= ~RADEON_UPLOAD_TEX0;
+         rmesa->state.hw.dirty &= ~RADEON_UPLOAD_TEX0;
       }
 
       if ( t == rmesa->state.texture.unit[1].texobj ) {
          rmesa->state.texture.unit[1].texobj = NULL;
-         rmesa->state.dirty &= ~RADEON_UPLOAD_TEX1;
+         rmesa->state.hw.dirty &= ~RADEON_UPLOAD_TEX1;
       }
    }
 
@@ -397,11 +397,16 @@ static void radeonUploadSubImage( radeonContextPtr rmesa,
 	       (GLuint)offset, (GLuint)pitch, level, format );
    }
 
+#if 0
    ret = drmRadeonLoadTexture( rmesa->dri.fd,
 			       offset, pitch, format,
 			       imageWidth, imageHeight,
 			       &t->image[level],
 			       texImage->Data );
+#else
+   fprintf(stderr, "fix drmRadeonLoadTexture\n");
+   ret = 0;
+#endif
 
    if ( ret ) {
       UNLOCK_HARDWARE( rmesa );
