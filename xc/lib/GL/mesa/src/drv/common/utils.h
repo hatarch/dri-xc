@@ -29,6 +29,8 @@
 #ifndef DRI_DEBUG_H
 #define DRI_DEBUG_H
 
+#include "dri_util.h"
+
 struct dri_debug_control
 {
     const char * string;
@@ -43,5 +45,9 @@ extern unsigned driGetRendererString( char * buffer,
 
 extern void driInitExtensions( GLcontext * ctx, 
     const char * const card_extensions[], GLboolean enable_imaging );
+
+extern GLboolean driCheckDriDdxDrmVersions( __DRIscreenPrivate *sPriv,
+    const char * driver_name, int dri_major, int dri_minor,
+    int ddx_major, int ddx_minor, int drm_major, int drm_minor );
 
 #endif /* DRI_DEBUG_H */
