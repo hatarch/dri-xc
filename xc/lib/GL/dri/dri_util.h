@@ -1,3 +1,4 @@
+/* $XFree86: xc/lib/GL/dri/dri_util.h,v 1.1 2002/02/22 21:32:52 dawes Exp $ */
 /**
  * \file dri_util.h
  * DRI utility functions definitions.
