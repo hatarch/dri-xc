@@ -508,8 +508,7 @@ static void mgaUpdateTextureEnvG400( GLcontext *ctx, int unit )
                     TD0_alpha_sel_arg2 );
          }
       }
-      else {
-         /* RGBA, other formats undefined */
+      else if ( format == GL_RGBA ) {
 #if 0
          if (unit == 0) {
             /* this doesn't work */
@@ -541,6 +540,20 @@ static void mgaUpdateTextureEnvG400( GLcontext *ctx, int unit )
          /* s/w fallback, pretty sure we can't do in h/w */
 	 mmesa->Fallback |= MGA_FALLBACK_TEXTURE;
 #endif
+      }
+      else {
+	 if (unit == 0) {
+	    *reg = ( TD0_color_arg2_diffuse |
+		     TD0_color_sel_arg2 |
+		     TD0_alpha_arg2_diffuse |
+		     TD0_alpha_sel_arg2);
+	 }
+	 else {
+	    *reg = ( TD0_color_arg2_prevstage |
+		     TD0_color_sel_arg2 |
+		     TD0_alpha_arg2_prevstage |
+		     TD0_alpha_sel_arg2);
+	 }
       }
       break;
 

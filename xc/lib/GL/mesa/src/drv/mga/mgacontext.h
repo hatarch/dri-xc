@@ -223,7 +223,6 @@ struct mga_context_t {
     */
    unsigned int texAge[MGA_NR_TEX_HEAPS];/* texture LRU age  */
    unsigned int dirtyAge;		/* buffer age for synchronization */
-   unsigned int lastSwap;		/* throttling runaway apps */
    GLuint *status;
    GLuint status_offset;
 

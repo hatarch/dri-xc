@@ -291,7 +291,6 @@ void mgaSwapBuffers( mgaContextPtr mmesa )
    int nbox;
    int ret;
    int i;
-   int tmp = 0;
    GLuint last_frame, last_wrap;
 
    FLUSH_BATCH( mmesa );
@@ -300,6 +299,16 @@ void mgaSwapBuffers( mgaContextPtr mmesa )
 
    last_frame = mmesa->sarea->last_frame.head;
    last_wrap = mmesa->sarea->last_frame.wrap;
+
+   /* FIXME: Add a timeout to this loop...
+    */
+   while ( 1 ) {
+      if ( last_wrap < mmesa->sarea->last_wrap ||
+	   ( last_wrap == mmesa->sarea->last_wrap &&
+	     last_frame <= *mmesa->status - mmesa->status_offset ) ) {
+	 break;
+      }
+   }
 
    /* Use the frontbuffer cliprects
     */
@@ -330,32 +339,8 @@ void mgaSwapBuffers( mgaContextPtr mmesa )
       }
    }
 
-   if ( 0 ) {
-      fprintf( stderr, "waiting...\n" );
-   }
-
-   while ( 1 ) {
-      if ( last_wrap < mmesa->sarea->last_wrap ||
-	   ( last_wrap == mmesa->sarea->last_wrap &&
-	      last_frame <= *mmesa->status - mmesa->status_offset ) ) {
-	 break;
-      }
-      if ( 0 ) {
-	 fprintf( stderr, "   head=0x%06x wrap=%d\n",
-		  *mmesa->status - mmesa->status_offset,
-		  mmesa->sarea->last_wrap );
-	 fprintf( stderr, "  frame=0x%06x wrap=%d\n\n",
-		  last_frame, last_wrap );
-      }
-   }
-
-   if ( 0 )
-      fprintf( stderr, "waiting... done.\n" );
-
    UNLOCK_HARDWARE( mmesa );
 
-
-   mmesa->lastSwap = tmp;
    mmesa->dirty |= MGA_UPLOAD_CLIPRECTS;
 }
 
