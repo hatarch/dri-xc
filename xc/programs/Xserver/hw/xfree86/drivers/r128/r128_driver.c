@@ -2891,11 +2891,7 @@ static Bool R128EnterVT(int scrnIndex, int flags)
     R128TRACE(("R128EnterVT\n"));
 #ifdef XF86DRI
     if (R128PTR(pScrn)->directRenderingEnabled) {
-	int ret = drmR128StartCCE(info->drmFD);
-	if (ret) {
-	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		       "%s: CCE start %d\n", __FUNCTION__, ret);
-	}
+	R128CCE_START(pScrn, info);
 	DRIUnlock(pScrn->pScreen);
     }
 #endif
@@ -2920,13 +2916,8 @@ static void R128LeaveVT(int scrnIndex, int flags)
     R128TRACE(("R128LeaveVT\n"));
 #ifdef XF86DRI
     if (R128PTR(pScrn)->directRenderingEnabled) {
-	int ret;
 	DRILock(pScrn->pScreen, 0);
-	ret = drmR128StopCCE(info->drmFD);
-	if (ret) {
-	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		       "%s: CCE stop %d\n", __FUNCTION__, ret);
-	}
+	R128CCE_STOP(pScrn, info);
     }
 #endif
     R128SavePalette(pScrn, save);

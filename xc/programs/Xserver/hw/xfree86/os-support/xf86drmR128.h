@@ -76,8 +76,8 @@ extern int drmR128InitCCE( int fd, drmR128Init *info );
 extern int drmR128CleanupCCE( int fd );
 
 extern int drmR128StartCCE( int fd );
-extern int drmR128ResetCCE( int fd );
 extern int drmR128StopCCE( int fd );
+extern int drmR128ResetCCE( int fd );
 extern int drmR128WaitForIdleCCE( int fd );
 
 extern int drmR128EngineReset( int fd );
@@ -87,8 +87,12 @@ extern int drmR128Clear( int fd, unsigned int flags,
 			 int x, int y, int w, int h,
 			 unsigned int clear_color, unsigned int clear_depth,
 			 unsigned int color_mask, unsigned int depth_mask );
+
 extern int drmR128FlushVertexBuffer( int fd, int prim, int index,
-				     int used, int discard );
+				     int count, int discard );
+extern int drmR128FlushIndices( int fd, int prim, int index,
+				int start, int end, int discard );
+
 extern int drmR128TextureBlit( int fd, int offset, int pitch, int format,
 			       drmR128BlitRectPtr rects, int count );
 

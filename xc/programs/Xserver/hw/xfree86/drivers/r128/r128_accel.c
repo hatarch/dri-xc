@@ -177,12 +177,9 @@ void R128EngineReset(ScrnInfoPtr pScrn)
 
 #ifdef XF86DRI
     if (R128CCE_USE_RING_BUFFER(info->CCEMode)) {
-	int ret = drmR128ResetCCE(info->drmFD);
-	if (ret) {
-	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		       "%s: CCE reset %d\n", __FUNCTION__, ret);
-	}
+	R128CCE_RESET(pScrn, info);
     }
+    info->CCEInUse = FALSE;
 #endif
 }
 
@@ -210,11 +207,7 @@ void R128WaitForFifoFunction(ScrnInfoPtr pScrn, int entries)
 	R128EngineReset(pScrn);
 #ifdef XF86DRI
 	if (info->CCE2D) {
-	    int ret = drmR128StartCCE(info->drmFD);
-	    if (ret) {
-		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-			   "%s: CCE start %d\n", __FUNCTION__, ret);
-	    }
+	    R128CCE_START(pScrn, info);
 	}
 #endif
     }
@@ -248,11 +241,7 @@ void R128WaitForIdle(ScrnInfoPtr pScrn)
 	R128EngineReset(pScrn);
 #ifdef XF86DRI
 	if (info->CCE2D) {
-	    int ret = drmR128StartCCE(info->drmFD);
-	    if (ret) {
-		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-			   "%s: CCE start %d\n", __FUNCTION__, ret);
-	    }
+	    R128CCE_START(pScrn, info);
 	}
 #endif
     }
@@ -285,13 +274,7 @@ static void R128CCEWaitForIdle(ScrnInfoPtr pScrn)
 
 	/* Always restart the engine when doing CCE 2D acceleration.
 	 */
-	{
-	    int ret = drmR128StartCCE(info->drmFD);
-	    if (ret) {
-		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-			   "%s: CCE start %d\n", __FUNCTION__, ret);
-	    }
-	}
+	R128CCE_START(pScrn, info);
     }
 }
 #endif
@@ -302,6 +285,10 @@ static void R128SetupForSolidFill(ScrnInfoPtr pScrn,
 {
     R128InfoPtr info = R128PTR(pScrn);
     R128MMIO_VARS();
+
+#ifdef XF86DRI
+    R128CCE_TO_MMIO(pScrn, info);
+#endif
 
     R128WaitForFifo(pScrn, 4);
     OUTREG(R128_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
@@ -324,6 +311,10 @@ static void  R128SubsequentSolidFillRect(ScrnInfoPtr pScrn,
     R128InfoPtr info = R128PTR(pScrn);
     R128MMIO_VARS();
 
+#ifdef XF86DRI
+    R128CCE_TO_MMIO(pScrn, info);
+#endif
+
     R128WaitForFifo(pScrn, 2);
     OUTREG(R128_DST_Y_X,          (y << 16) | x);
     OUTREG(R128_DST_WIDTH_HEIGHT, (w << 16) | h);
@@ -335,6 +326,10 @@ static void R128SetupForSolidLine(ScrnInfoPtr pScrn,
 {
     R128InfoPtr info = R128PTR(pScrn);
     R128MMIO_VARS();
+
+#ifdef XF86DRI
+    R128CCE_TO_MMIO(pScrn, info);
+#endif
 
     R128WaitForFifo(pScrn, 3);
     OUTREG(R128_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
@@ -368,6 +363,10 @@ static void R128SubsequentSolidBresenhamLine(ScrnInfoPtr pScrn,
     int         flags = 0;
     R128MMIO_VARS();
 
+#ifdef XF86DRI
+    R128CCE_TO_MMIO(pScrn, info);
+#endif
+
     if (octant & YMAJOR)         flags |= R128_DST_Y_MAJOR;
     if (!(octant & XDECREASING)) flags |= R128_DST_X_DIR_LEFT_TO_RIGHT;
     if (!(octant & YDECREASING)) flags |= R128_DST_Y_DIR_TOP_TO_BOTTOM;
@@ -393,6 +392,10 @@ static void R128SubsequentSolidHorVertLine(ScrnInfoPtr pScrn,
 {
     R128InfoPtr info = R128PTR(pScrn);
     R128MMIO_VARS();
+
+#ifdef XF86DRI
+    R128CCE_TO_MMIO(pScrn, info);
+#endif
 
     R128WaitForFifo(pScrn, 1);
     OUTREG(R128_DP_CNTL, (R128_DST_X_LEFT_TO_RIGHT
@@ -428,6 +431,10 @@ static void R128SetupForDashedLine(ScrnInfoPtr pScrn,
     CARD32      pat  = *(CARD32 *)pattern;
     R128MMIO_VARS();
 
+#ifdef XF86DRI
+    R128CCE_TO_MMIO(pScrn, info);
+#endif
+
     switch (length) {
     case  2: pat |= pat <<  2;	/* fall through */
     case  4: pat |= pat <<  4;	/* fall through */
@@ -458,6 +465,10 @@ static void R128SubsequentDashedBresenhamLine(ScrnInfoPtr pScrn,
     R128InfoPtr info  = R128PTR(pScrn);
     int         flags = 0;
     R128MMIO_VARS();
+
+#ifdef XF86DRI
+    R128CCE_TO_MMIO(pScrn, info);
+#endif
 
     if (octant & YMAJOR)         flags |= R128_DST_Y_MAJOR;
     if (!(octant & XDECREASING)) flags |= R128_DST_X_DIR_LEFT_TO_RIGHT;
@@ -494,6 +505,10 @@ static void R128SubsequentSolidFillTrap(ScrnInfoPtr pScrn, int y, int h,
     int origdxL = dxL;
     int origdxR = dxR;
     R128MMIO_VARS();
+
+#ifdef XF86DRI
+    R128CCE_TO_MMIO(pScrn, info);
+#endif
 
     R128TRACE(("Trap %d %d; L %d %d %d %d; R %d %d %d %d\n",
                y, h,
@@ -554,6 +569,10 @@ static void R128SetClippingRectangle(ScrnInfoPtr pScrn,
     R128InfoPtr info = R128PTR(pScrn);
     R128MMIO_VARS();
 
+#ifdef XF86DRI
+    R128CCE_TO_MMIO(pScrn, info);
+#endif
+
     if (left > 8191 || top > 8191 || right > 8191 || bottom > 8191
 	|| left < 0 || top < 0 || right < 0 || bottom < 0
 	|| left > 4000 || right > 4000 || top > 4000 || bottom > 4000
@@ -570,6 +589,10 @@ static void R128DisableClipping (ScrnInfoPtr pScrn)
 {
     R128InfoPtr info = R128PTR(pScrn);
     R128MMIO_VARS();
+
+#ifdef XF86DRI
+    R128CCE_TO_MMIO(pScrn, info);
+#endif
 
     R128WaitForFifo(pScrn,       2);
     OUTREG(R128_SC_TOP_LEFT,     0);
@@ -590,6 +613,10 @@ static void R128SetupForScreenToScreenCopy(ScrnInfoPtr pScrn,
 {
     R128InfoPtr info = R128PTR(pScrn);
     R128MMIO_VARS();
+
+#ifdef XF86DRI
+    R128CCE_TO_MMIO(pScrn, info);
+#endif
 
     info->xdir = xdir;
     info->ydir = ydir;
@@ -624,6 +651,10 @@ static void R128SubsequentScreenToScreenCopy(ScrnInfoPtr pScrn,
     R128InfoPtr info = R128PTR(pScrn);
     R128MMIO_VARS();
 
+#ifdef XF86DRI
+    R128CCE_TO_MMIO(pScrn, info);
+#endif
+
     if (info->xdir < 0) x1 += w - 1, x2 += w - 1;
     if (info->ydir < 0) y1 += h - 1, y2 += h - 1;
 
@@ -653,6 +684,10 @@ static void R128SetupForMono8x8PatternFill(ScrnInfoPtr pScrn,
     R128InfoPtr info = R128PTR(pScrn);
     R128MMIO_VARS();
 
+#ifdef XF86DRI
+    R128CCE_TO_MMIO(pScrn, info);
+#endif
+
     R128WaitForFifo(pScrn, 6);
     OUTREG(R128_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
 				     | (bg == -1
@@ -676,6 +711,10 @@ static void R128SubsequentMono8x8PatternFillRect(ScrnInfoPtr pScrn,
     R128InfoPtr info = R128PTR(pScrn);
     R128MMIO_VARS();
 
+#ifdef XF86DRI
+    R128CCE_TO_MMIO(pScrn, info);
+#endif
+
     R128WaitForFifo(pScrn, 3);
     OUTREG(R128_BRUSH_Y_X,        (patterny << 8) | patternx);
     OUTREG(R128_DST_Y_X,          (y << 16) | x);
@@ -694,6 +733,10 @@ static void R128SetupForColor8x8PatternFill(ScrnInfoPtr pScrn,
 {
     R128InfoPtr info = R128PTR(pScrn);
     R128MMIO_VARS();
+
+#ifdef XF86DRI
+    R128CCE_TO_MMIO(pScrn, info);
+#endif
 
     R128TRACE(("Color8x8 %d %d %d\n", trans_color, patx, paty));
 
@@ -721,6 +764,10 @@ static void R128SubsequentColor8x8PatternFillRect( ScrnInfoPtr pScrn,
 						   int x, int y, int w, int h)
 {
     R128MMIO_VARS();
+
+#ifdef XF86DRI
+    R128CCE_TO_MMIO(pScrn, info);
+#endif
 
     R128TRACE(("Color8x8 %d,%d %d,%d %d %d\n", patx, paty, x, y, w, h));
     R128WaitForFifo(pScrn, 3);
@@ -782,6 +829,10 @@ static void R128SetupForScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
     R128InfoPtr info = R128PTR(pScrn);
     R128MMIO_VARS();
 
+#ifdef XF86DRI
+    R128CCE_TO_MMIO(pScrn, info);
+#endif
+
     R128WaitForFifo(pScrn, 4);
     OUTREG(R128_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
 				     | R128_GMC_BRUSH_1X8_COLOR
@@ -805,6 +856,10 @@ static void R128SubsequentScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
 {
     R128InfoPtr info = R128PTR(pScrn);
     R128MMIO_VARS();
+
+#ifdef XF86DRI
+    R128CCE_TO_MMIO(pScrn, info);
+#endif
 
     info->scanline_y      = y;
     info->scanline_x      = x;
@@ -838,6 +893,10 @@ static void R128SubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno)
     int             left = info->scanline_words;
     volatile CARD32 *d;
     R128MMIO_VARS();
+
+#ifdef XF86DRI
+    R128CCE_TO_MMIO(pScrn, info);
+#endif
 
     --info->scanline_h;
     if (info->scanline_direct) {
@@ -892,6 +951,10 @@ static void R128SetupForScanlineImageWrite(ScrnInfoPtr pScrn,
     R128InfoPtr info = R128PTR(pScrn);
     R128MMIO_VARS();
 
+#ifdef XF86DRI
+    R128CCE_TO_MMIO(pScrn, info);
+#endif
+
     info->scanline_bpp = bpp;
 
     R128WaitForFifo(pScrn, 2);
@@ -922,6 +985,10 @@ static void R128SubsequentScanlineImageWriteRect(ScrnInfoPtr pScrn,
 {
     R128InfoPtr info = R128PTR(pScrn);
     R128MMIO_VARS();
+
+#ifdef XF86DRI
+    R128CCE_TO_MMIO(pScrn, info);
+#endif
 
     info->scanline_y      = y;
     info->scanline_x      = x;
@@ -955,6 +1022,10 @@ static void R128SubsequentImageWriteScanline(ScrnInfoPtr pScrn, int bufno)
     int             left = info->scanline_words;
     volatile CARD32 *d;
     R128MMIO_VARS();
+
+#ifdef XF86DRI
+    R128CCE_TO_MMIO(pScrn, info);
+#endif
 
     --info->scanline_h;
     if (info->scanline_direct) {

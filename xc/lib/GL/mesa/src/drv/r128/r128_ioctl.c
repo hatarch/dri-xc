@@ -97,10 +97,12 @@ void r128FlushVerticesLocked( r128ContextPtr r128ctx )
    XF86DRIClipRectPtr pbox = r128ctx->pClipRects;
    int nbox = r128ctx->numClipRects;
    drmBufPtr buffer = r128ctx->vert_buf;
+   int count = r128ctx->num_verts;
    int prim = R128_TRIANGLES;
    int fd = r128ctx->driScreen->fd;
    int i;
 
+   r128ctx->num_verts = 0;
    r128ctx->vert_buf = NULL;
 
    if ( !buffer ) {
@@ -112,21 +114,21 @@ void r128FlushVerticesLocked( r128ContextPtr r128ctx )
    }
 
    if ( !nbox ) {
-      buffer->used = 0;
+      count = 0;
    }
    if ( nbox >= R128_NR_SAREA_CLIPRECTS ) {
       r128ctx->dirty |= R128_UPLOAD_CLIPRECTS;
    }
 
-   if ( !buffer->used || !(r128ctx->dirty & R128_UPLOAD_CLIPRECTS) )
+   if ( !count || !(r128ctx->dirty & R128_UPLOAD_CLIPRECTS) )
    {
-      if ( nbox == 1 ) {
+      if ( nbox < 3 ) {
 	 r128ctx->sarea->nbox = 0;
       } else {
 	 r128ctx->sarea->nbox = nbox;
       }
 
-      drmR128FlushVertexBuffer( fd, prim, buffer->idx, buffer->used, 1 );
+      drmR128FlushVertexBuffer( fd, prim, buffer->idx, count, 1 );
    }
    else
    {
@@ -147,8 +149,7 @@ void r128FlushVerticesLocked( r128ContextPtr r128ctx )
 	 }
 
 	 r128ctx->sarea->dirty |= R128_UPLOAD_CLIPRECTS;
-	 drmR128FlushVertexBuffer( fd, prim, buffer->idx,
-				   buffer->used, discard );
+	 drmR128FlushVertexBuffer( fd, prim, buffer->idx, count, discard );
       }
    }
 
@@ -161,111 +162,84 @@ void r128FlushVerticesLocked( r128ContextPtr r128ctx )
  * Indexed vertex buffer handling
  */
 
-static drmBufPtr r128_get_index_locked( r128ContextPtr r128ctx )
-{
-   drmBufPtr buf = NULL;
-
-   buf = (drmBufPtr) MALLOC( sizeof(*buf) );
-
-   buf->idx = -666;
-   buf->total = 16 * 1024;
-   buf->used = 0;
-   buf->address = (drmAddress *) MALLOC( 16 * 1024 );
-
-#if ENABLE_PERF_BOXES
-   /* Bump the performance counter */
-   r128ctx->c_vertexBuffers++;
-#endif
-
-   return buf;
-}
-
 void r128GetEltBufLocked( r128ContextPtr r128ctx )
 {
    r128ctx->elt_buf = r128GetBufferLocked( r128ctx );
-   r128ctx->index_buf = r128_get_index_locked( r128ctx );
 }
 
 void r128FireEltsLocked( r128ContextPtr r128ctx,
-			 GLuint num_elts, GLuint discard )
+			 GLuint start, GLuint end,
+			 GLuint discard )
 {
-#if 0
-   r128ScreenPtr r128scrn = r128ctx->r128Screen;
-   int vertsize = r128ctx->vertsize;
-   int format = r128ctx->vc_format;
-   int index = r128ctx->elt_buf->idx;
-   int offset = r128scrn->vbOffset;
-   int size = r128ctx->elt_buf->total / (vertsize * sizeof(GLuint));
-   int total = r128scrn->vbRgn.size / (vertsize * sizeof(GLuint));
-   int dwords = (num_elts + 1) >> 1;
-   int fd = r128scrn->driScreen->fd;
-   int to = 0;
-   int ret;
-   CARD32 prim;
+   XF86DRIClipRectPtr pbox = r128ctx->pClipRects;
+   int nbox = r128ctx->numClipRects;
+   drmBufPtr buffer = r128ctx->elt_buf;
+   int prim = R128_TRIANGLES;
+   int fd = r128ctx->driScreen->fd;
+   int i;
 
-   fprintf( stderr, "%s: ofs=0x%x sz=%d tot=%d elts=%d dw=%d discard=%d\n",
-	    __FUNCTION__, offset, size, total, num_elts, dwords, discard );
+   fprintf( stderr, "%s: start=%d end=%d discard=%d\n",
+	    __FUNCTION__, start, end, discard );
 
-   prim = R128_CCE_VC_CNTL_PRIM_TYPE_TRI_LIST;
-
-   /* Send the vertex buffer to the hardware */
-   BEGIN_CLIP_LOOP( r128ctx );
-   {
-      R128CCE3( R128_CCE_PACKET3_3D_RNDR_GEN_INDX_PRIM, dwords + 3 );
-      R128CCE( offset );
-      R128CCE( total );
-      R128CCE( format );
-      R128CCE( prim | R128_CCE_VC_CNTL_PRIM_WALK_IND |
-	       (num_elts << R128_CCE_VC_CNTL_NUM_SHIFT) );
-
-      memcpy( &r128ctx->CCEbuf[r128ctx->CCEcount],
-	      r128ctx->index_buf->address, dwords * sizeof(CARD32) );
-      r128ctx->CCEcount += dwords;
-
-      R128CCE_SUBMIT_PACKET();
+   if ( !buffer ) {
+      return;
    }
-   END_CLIP_LOOP( r128ctx );
 
-   if ( discard ) {
-      /* Tell the kernel to release the vertex buffer */
-      do {
-	 ret = drmR128FlushVertexBuffers( fd, 1, &index, &size );
-      } while ( ( ret == -EBUSY ) && ( to++ < r128ctx->CCEtimeout ) );
+   if ( r128ctx->dirty & ~R128_UPLOAD_CLIPRECTS ) {
+      r128EmitHwStateLocked( r128ctx );
+   }
 
-      if ( ret < 0 ) {
-	 drmR128EngineReset( fd );
-	 fprintf( stderr, "Error: Could not flush VB... exiting\n" );
-	 exit( -1 );
+   if ( !nbox ) {
+      end = start;
+   }
+   if ( nbox >= R128_NR_SAREA_CLIPRECTS ) {
+      r128ctx->dirty |= R128_UPLOAD_CLIPRECTS;
+   }
+
+   if ( start == end || !(r128ctx->dirty & R128_UPLOAD_CLIPRECTS) )
+   {
+      if ( nbox < 3 ) {
+	 r128ctx->sarea->nbox = 0;
+      } else {
+	 r128ctx->sarea->nbox = nbox;
+      }
+
+      drmR128FlushIndices( fd, prim, buffer->idx, start, end, discard );
+   }
+   else
+   {
+      for (i = 0 ; i < nbox ; ) {
+	 int nr = MIN2( i + R128_NR_SAREA_CLIPRECTS, nbox );
+	 XF86DRIClipRectPtr b = r128ctx->sarea->boxes;
+	 int d = 0;
+
+	 r128ctx->sarea->nbox = nr - i;
+	 for ( ; i < nr ; i++) {
+	    *b++ = pbox[i];
+	 }
+
+	 /* Finished with the buffer?
+	  */
+	 if ( nr == nbox ) {
+	    d = discard;
+	 }
+
+	 r128ctx->sarea->dirty |= R128_UPLOAD_CLIPRECTS;
+	 drmR128FlushIndices( fd, prim, buffer->idx, start, end, discard );
       }
    }
 
-   to = 0;
-
-   do {
-      ret = drmR128WaitForIdle( fd );
-   } while ( ( ret == -EBUSY ) && ( to++ < r128ctx->CCEtimeout ) );
-
-   if ( ret < 0 ) {
-      drmR128EngineReset( fd );
-      fprintf( stderr, "Error: Could not wait for idle... exiting\n" );
-      exit( -1 );
-   }
-
-   FREE( r128ctx->index_buf->address );
-   FREE( r128ctx->index_buf );
-
-   r128ctx->elt_buf = NULL;
-   r128ctx->index_buf = NULL;
-
-#endif
+   r128ctx->dirty &= ~R128_UPLOAD_CLIPRECTS;
 }
 
 void r128FlushEltsLocked( r128ContextPtr r128ctx )
 {
    if ( r128ctx->first_elt != r128ctx->next_elt ) {
       r128FireEltsLocked( r128ctx,
-			  (GLuint)r128ctx->next_elt -
-			  (GLuint)r128ctx->first_elt,
+			  ((GLuint)r128ctx->first_elt -
+			   (GLuint)r128ctx->elt_buf->address),
+			  ((GLuint)r128ctx->next_elt -
+			   (GLuint)r128ctx->elt_buf->address),
 			  0 );
       r128ctx->first_elt = r128ctx->next_elt;
    }
@@ -273,38 +247,21 @@ void r128FlushEltsLocked( r128ContextPtr r128ctx )
 
 void r128ReleaseBufLocked( r128ContextPtr r128ctx, drmBufPtr buffer )
 {
-#if 0
-   int index;
-   int size;
-   int fd = r128ctx->r128Screen->driScreen->fd;
-   int to = 0;
-   int ret;
+   int fd = r128ctx->driScreen->fd;
 
-   if ( !buffer ) return;
+   if ( !buffer )
+      return;
 
-   index = buffer->idx;
-   size = buffer->used = 0;
-
-   /* Tell the kernel to release the vertex buffer */
-   do {
-      ret = drmR128FlushVertexBuffers( fd, 1, &index, &size );
-   } while ( ( ret == -EBUSY ) && ( to++ < r128ctx->CCEtimeout ) );
-
-   if ( ret < 0 ) {
-      drmR128EngineReset( fd );
-      fprintf( stderr, "Error: Could not release VB... exiting\n" );
-      exit( -1 );
-   }
-#endif
+   drmR128FlushVertexBuffer( fd, R128_TRIANGLES, buffer->idx, 0, 1 );
 }
 
 
 /* Allocate some space in the current vertex buffer.  If the current
  * buffer is full, flush it and grab another one.
  */
-CARD32 *r128AllocVertexDwords( r128ContextPtr r128ctx, int dwords )
+CARD32 *r128AllocVertices( r128ContextPtr r128ctx, int count )
 {
-   return r128AllocVertexDwordsInline( r128ctx, dwords );
+   return r128AllocVerticesInline( r128ctx, count );
 }
 
 
@@ -312,12 +269,12 @@ CARD32 *r128AllocVertexDwords( r128ContextPtr r128ctx, int dwords )
 /* ================================================================
  * Texture uploads
  */
+static int blit_index[R128_MAX_BLIT_BUFFERS];
+static int blit_sizes[R128_MAX_BLIT_BUFFERS];
 
 void r128GetBlitBuffersLocked( r128ContextPtr r128ctx, GLint count )
 {
    int fd = r128ctx->r128Screen->driScreen->fd;
-   int index[R128_MAX_BLIT_BUFFERS];
-   int sizes[R128_MAX_BLIT_BUFFERS];
    drmDMAReq dma;
    drmBufPtr buf = NULL;
    int i, to = 0;
@@ -330,8 +287,8 @@ void r128GetBlitBuffersLocked( r128ContextPtr r128ctx, GLint count )
    dma.flags = 0;
    dma.request_count = count;
    dma.request_size = R128_BUFFER_SIZE;
-   dma.request_list = index;
-   dma.request_sizes = sizes;
+   dma.request_list = blit_index;
+   dma.request_sizes = blit_sizes;
    dma.granted_count = 0;
 
    while ( to++ < r128ctx->CCEtimeout ) {
@@ -339,10 +296,10 @@ void r128GetBlitBuffersLocked( r128ContextPtr r128ctx, GLint count )
 
       if ( ret == 0 ) {
 	 for ( i = 0 ; i < dma.granted_count ; i++ ) {
-	    buf = &r128ctx->r128Screen->buffers->list[index[i]];
+	    buf = &r128ctx->r128Screen->buffers->list[blit_index[i]];
 	    buf->used = 0;
 
-	    r128ctx->BlitRects[i].index = index[i];
+	    r128ctx->BlitRects[i].index = blit_index[i];
 	    r128ctx->BlitRects[i].x = 0;
 	    r128ctx->BlitRects[i].y = 0;
 	    r128ctx->BlitRects[i].width = 0;
@@ -417,6 +374,7 @@ static int r128WaitForFrameCompletion( r128ContextPtr r128ctx )
 /* Copy the back color buffer to the front color buffer */
 void r128SwapBuffers( r128ContextPtr r128ctx )
 {
+   GLint nbox = r128ctx->numClipRects;
    GLint i;
    GLint ret;
 
@@ -438,8 +396,8 @@ void r128SwapBuffers( r128ContextPtr r128ctx )
       r128ctx->hardwareWentIdle = 0;
    }
 
-   for ( i = 0 ; i < r128ctx->numClipRects ; ) {
-      GLint nr = MIN2( i + R128_NR_SAREA_CLIPRECTS , r128ctx->numClipRects );
+   for ( i = 0 ; i < nbox ; ) {
+      GLint nr = MIN2( i + R128_NR_SAREA_CLIPRECTS , nbox );
       XF86DRIClipRectPtr box = r128ctx->pClipRects;
       XF86DRIClipRectPtr b = r128ctx->sarea->boxes;
       GLint n = 0;

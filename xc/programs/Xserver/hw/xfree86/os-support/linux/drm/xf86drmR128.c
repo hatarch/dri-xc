@@ -77,7 +77,8 @@ extern int xf86RemoveSIGIOHandler(int fd);
 #include "xf86drmR128.h"
 #include "drm.h"
 
-#define R128_RETRY_COUNT	64
+#define R128_BUFFER_RETRY	32
+#define R128_IDLE_RETRY		16
 
 
 int drmR128InitCCE( int fd, drmR128Init *info )
@@ -152,18 +153,32 @@ int drmR128StartCCE( int fd )
 
 int drmR128StopCCE( int fd )
 {
-   int ret, i;
+   drm_r128_cce_stop_t stop;
+   int ret, i = 0;
 
-   while ( 1 ) {
-      for ( i = 0 ; i < R128_RETRY_COUNT ; i++ ) {
-	 ret = ioctl( fd, DRM_IOCTL_R128_CCE_STOP, NULL );
-	 if ( ret == 0 ) return 0;
-	 if ( errno != EBUSY ) {
-	    return -errno;
-	 }
-      }
+   stop.flush = 1;
+   stop.idle = 1;
 
-      drmR128EngineReset( fd );
+   ret = ioctl( fd, DRM_IOCTL_R128_CCE_STOP, &stop );
+
+   if ( ret && errno != EBUSY )
+      return -errno;
+
+   stop.flush = 0;
+
+   do {
+      ret = ioctl( fd, DRM_IOCTL_R128_CCE_STOP, &stop );
+   } while ( ret && errno == EBUSY && i++ < R128_IDLE_RETRY );
+
+   if ( ret && errno != EBUSY )
+      return -errno;
+
+   stop.idle = 0;
+
+   if ( ioctl( fd, DRM_IOCTL_R128_CCE_STOP, &stop ) ) {
+      return -errno;
+   } else {
+      return 0;
    }
 }
 
@@ -180,10 +195,9 @@ int drmR128WaitForIdleCCE( int fd )
 {
    int ret, i = 0;
 
-   /* HACK: Q3 menu seems jerky with MMIO 2D, try and fix it */
    do {
       ret = ioctl( fd, DRM_IOCTL_R128_CCE_IDLE, NULL );
-   } while ( ( ret == -EBUSY ) && ( i++ < 16 * 1024 ) );
+   } while ( ret && errno == EBUSY && i++ < R128_IDLE_RETRY );
 
    if ( ret == 0 ) {
       return 0;
@@ -235,16 +249,34 @@ int drmR128Clear( int fd, unsigned int flags,
 }
 
 int drmR128FlushVertexBuffer( int fd, int prim, int index,
-			      int used, int discard )
+			      int count, int discard )
 {
    drm_r128_vertex_t v;
 
    v.prim = prim;
    v.idx = index;
-   v.used = used;
+   v.count = count;
    v.discard = discard;
 
    if ( ioctl( fd, DRM_IOCTL_R128_VERTEX, &v ) < 0 ) {
+      return -errno;
+   } else {
+      return 0;
+   }
+}
+
+int drmR128FlushIndices( int fd, int prim, int index,
+			 int start, int end, int discard )
+{
+   drm_r128_indices_t elts;
+
+   elts.prim = prim;
+   elts.idx = index;
+   elts.start = start;
+   elts.end = end;
+   elts.discard = discard;
+
+   if ( ioctl( fd, DRM_IOCTL_R128_INDICES, &elts ) < 0 ) {
       return -errno;
    } else {
       return 0;

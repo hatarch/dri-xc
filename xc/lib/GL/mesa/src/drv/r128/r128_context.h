@@ -158,15 +158,16 @@ struct r128_context {
 
    /* Vertex buffers
     */
+   GLuint		num_verts;
    drmBufPtr		vert_buf;
 
    /* Elt path
     */
-   drmBufPtr		elt_buf, retained_buf, index_buf;
-   GLushort		*first_elt, *next_elt, *last_elt;
-   GLfloat		*next_vert, *last_vert;
-   CARD32		next_vert_index;
-   CARD32		first_vert_index;
+   drmBufPtr		elt_buf, retained_buf;
+   GLushort		*first_elt, *next_elt;
+   GLfloat		*next_vert;
+   GLushort		next_vert_index;
+   GLushort		first_vert_index;
    struct r128_elt_tab	*elt_tab;
    GLfloat		device_matrix[16];
 

@@ -354,6 +354,57 @@ extern int         R128MinBits(int val);
 extern Bool        R128DRIScreenInit(ScreenPtr pScreen);
 extern void        R128DRICloseScreen(ScreenPtr pScreen);
 extern Bool        R128DRIFinishScreenInit(ScreenPtr pScreen);
+
+#define R128CCE_START(pScrn, info)					\
+do {									\
+    int ret = drmR128StartCCE(info->drmFD);				\
+    if (ret) {								\
+	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,				\
+		   "%s: CCE start %d\n", __FUNCTION__, ret);		\
+    }									\
+    info->CCEInUse = TRUE;						\
+} while (0)
+
+#define R128CCE_STOP(pScrn, info)					\
+do {									\
+    int ret = drmR128StopCCE(info->drmFD);				\
+    if (ret) {								\
+	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,				\
+		   "%s: CCE stop %d\n", __FUNCTION__, ret);		\
+    }									\
+    info->CCEInUse = FALSE;						\
+} while (0)
+
+#define R128CCE_RESET(pScrn, info)					\
+do {									\
+    int ret = drmR128ResetCCE(info->drmFD);				\
+    if (ret) {								\
+	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,				\
+		   "%s: CCE reset %d\n", __FUNCTION__, ret);		\
+    }									\
+    info->CCEInUse = FALSE;						\
+} while (0)
+
+#define R128CCE_TO_MMIO(pScrn, info)					\
+do {									\
+    if (info->CCEInUse) {						\
+	R128CCE_STOP(pScrn, info);					\
+									\
+	R128WaitForFifo(pScrn, 5);					\
+	OUTREG(R128_SC_LEFT,     info->sc_left);			\
+	OUTREG(R128_SC_RIGHT,    info->sc_right);			\
+	OUTREG(R128_SC_TOP,      info->sc_top);				\
+	OUTREG(R128_SC_BOTTOM,   info->sc_bottom);			\
+	OUTREG(R128_AUX_SC_CNTL, info->aux_sc_cntl);			\
+    }									\
+} while (0)
+
+#define R128MMIO_TO_CCE(pScrn, info)					\
+do {									\
+    if (!info->CCEInUse) {						\
+	R128CCE_START(pScrn, info);					\
+    }									\
+} while (0)
 #endif
 
 #endif

@@ -344,24 +344,29 @@ static void r128DDFogfv( GLcontext *ctx, GLenum pname, const GLfloat *param )
 
 static void r128UpdateClipping( GLcontext *ctx )
 {
-#if 0
-   if ( 1 /*R128_DEBUG & DEBUG_VERBOSE_API*/ ) {
-      fprintf( stderr, "%s( %d, %d, %d, %d )\n",
-	       __FUNCTION__, x, y, w, h );
+   r128ContextPtr r128ctx = R128_CONTEXT( ctx );
+
+   /* FIXME: This is broken...
+    */
+   if ( r128ctx->driDrawable ) {
+      int x1 = r128ctx->driDrawable->x;
+      int y1 = r128ctx->driDrawable->y;
+
+      int x2 = r128ctx->driDrawable->x + r128ctx->driDrawable->w - 1;
+      int y2 = r128ctx->driDrawable->y + r128ctx->driDrawable->h - 1;
+
+      if ( x1 < 0 ) x1 = 0;
+      if ( y1 < 0 ) y1 = 0;
+      if ( x2 < 0 ) x2 = 0;
+      if ( y2 < 0 ) y2 = 0;
+
+      r128ctx->setup.sc_top_left_c = ((x1 << 0) |
+				      (y1 << 16));
+      r128ctx->setup.sc_bottom_right_c = ((x2 << 0) |
+					  (y2 << 16));
+
+      r128ctx->dirty |= R128_UPLOAD_CONTEXT;
    }
-
-   x1 =                            x          /*+ r128ctx->drawX*/;
-   y1 = r128ctx->driDrawable->h - (y + h - 1) /*+ r128ctx->drawY*/;
-   x2 =                            x + w - 1  /*+ r128ctx->drawX*/;
-   y2 = r128ctx->driDrawable->h -  y          /*+ r128ctx->drawY*/;
-
-   r128ctx->setup.sc_top_left_c = ((x1 << 0) |
-				   (y1 << 16));
-   r128ctx->setup.sc_bottom_right_c = ((x2 << 0) |
-				       (y2 << 16));
-
-   r128ctx->dirty |= R128_UPLOAD_CONTEXT;
-#endif
 }
 
 static void r128DDScissor( GLcontext *ctx,
@@ -371,63 +376,6 @@ static void r128DDScissor( GLcontext *ctx,
 
    FLUSH_BATCH( r128ctx );
    r128ctx->new_state |= R128_NEW_CLIP;
-}
-
-void r128SetClipRects( r128ContextPtr r128ctx,
-		       XF86DRIClipRectPtr pc, int nc )
-{
-   CARD32 aux_sc_cntl = 0x00000000;
-
-   return;
-
-   if ( !pc ) return;
-
-   if ( 0 ) {
-      int i;
-      fprintf( stderr, "%s:\n", __FUNCTION__ );
-      for ( i = 0 ; i < nc ; i++ ) {
-	 fprintf( stderr, "    x=%d y=%d  x=%d y=%d\n",
-		  pc[i].x1, pc[i].y1, pc[i].x2, pc[i].y2 );
-      }
-   }
-
-   switch ( nc ) {
-   case 3:
-      R128CCE0( R128_CCE_PACKET0, R128_AUX3_SC_LEFT, 3 );
-      R128CCE( pc[2].x1   + r128ctx->drawX );
-      R128CCE( pc[2].x2-1 + r128ctx->drawX );
-      R128CCE( pc[2].y1   + r128ctx->drawY );
-      R128CCE( pc[2].y2-1 + r128ctx->drawY );
-
-      aux_sc_cntl |= R128_AUX3_SC_EN | R128_AUX3_SC_MODE_OR;
-
-   case 2:
-      R128CCE0( R128_CCE_PACKET0, R128_AUX2_SC_LEFT, 3 );
-      R128CCE( pc[1].x1   + r128ctx->drawX );
-      R128CCE( pc[1].x2-1 + r128ctx->drawX );
-      R128CCE( pc[1].y1   + r128ctx->drawY );
-      R128CCE( pc[1].y2-1 + r128ctx->drawY );
-
-      aux_sc_cntl |= R128_AUX2_SC_EN | R128_AUX2_SC_MODE_OR;
-
-   case 1:
-      R128CCE0( R128_CCE_PACKET0, R128_AUX1_SC_LEFT, 3 );
-      R128CCE( pc[0].x1   + r128ctx->drawX );
-      R128CCE( pc[0].x2-1 + r128ctx->drawX );
-      R128CCE( pc[0].y1   + r128ctx->drawY );
-      R128CCE( pc[0].y2-1 + r128ctx->drawY );
-
-      aux_sc_cntl |= R128_AUX1_SC_EN | R128_AUX1_SC_MODE_OR;
-      break;
-
-   default:
-      return;
-   }
-
-   R128CCE0( R128_CCE_PACKET0, R128_AUX_SC_CNTL, 0 );
-   R128CCE( aux_sc_cntl );
-
-   R128CCE_SUBMIT_PACKET();
 }
 
 

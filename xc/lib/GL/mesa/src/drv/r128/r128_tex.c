@@ -758,63 +758,6 @@ static void r128UploadSubImage( r128ContextPtr r128ctx,
       rows = (R128_CCE_PACKET_MAX_DWORDS * texelsPerDword) / (2 * width);
    }
 
-#if 0
-   /* Build the CCE host data blit header */
-   R128CCE3( R128_CCE_PACKET3_CNTL_HOSTDATA_BLT, 0 );
-
-   R128CCE( R128_GMC_DST_PITCH_OFFSET_CNTL
-	    | R128_GMC_BRUSH_NONE
-	    | (format << 8)
-	    | R128_GMC_SRC_DATATYPE_COLOR
-	    | R128_ROP3_S
-	    | R128_DP_SRC_SOURCE_HOST_DATA
-	    | R128_GMC_CLR_CMP_CNTL_DIS
-	    | R128_GMC_AUX_CLIP_DIS
-	    | R128_GMC_WR_MSK_DIS );
-
-   R128CCE( (pitch << 21) | (offset >> 5) );
-
-   R128CCE( 0xffffffff );
-   R128CCE( 0xffffffff );
-
-   for ( remaining = height ; remaining > 0 ; remaining -= rows, y += rows ) {
-      height = (remaining >= rows) ? rows : remaining;
-      dwords = width * height / texelsPerDword;
-
-      if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
-	 fprintf( stderr, "          blitting: %d,%d at %d,%d - %d dwords\n",
-		 width, height, x, y, dwords );
-      }
-
-      r128ctx->CCEbuf[0] &= ~R128_CCE_PACKET_COUNT_MASK;
-      r128ctx->CCEbuf[0] |= (dwords + 6) << 16;
-
-      /* Blit coords, size */
-      R128CCE( (y << 16) | x );
-      R128CCE( (height << 16) | width );
-      R128CCE( dwords );
-
-      /* Actually do the texture conversion */
-      switch ( t->texelBytes ) {
-      case 1:
-	 r128ConvertTexture8bpp( r128ctx, image,
-				 x, y, width, height, width );
-	 break;
-      case 2:
-	 r128ConvertTexture16bpp( r128ctx, image,
-				  x, y, width, height, width );
-	 break;
-      case 4:
-	 r128ConvertTexture32bpp( r128ctx, image,
-				  x, y, width, height, width );
-	 break;
-      }
-
-      /* Save the partial blit header */
-      R128CCE_SUBMIT_PACKET();
-      r128ctx->CCEcount = 5;
-   }
-#else
    for ( i = 0, remaining = height ;
 	 remaining > 0 ;
 	 remaining -= rows, y += rows, i++ )
@@ -835,7 +778,7 @@ static void r128UploadSubImage( r128ContextPtr r128ctx,
       blit->width = width;
       blit->height = height;
 
-      dst = (CARD32 *)((char *)buffer->address + 32);
+      dst = (CARD32 *)((char *)buffer->address + R128_HOSTDATA_BLIT_OFFSET);
 
       /* Actually do the texture conversion */
       switch ( t->texelBytes ) {
@@ -855,7 +798,6 @@ static void r128UploadSubImage( r128ContextPtr r128ctx,
    }
 
    r128FireBlitLocked( r128ctx, offset, pitch, format );
-#endif
 
    r128ctx->new_state |= R128_NEW_CONTEXT;
    r128ctx->dirty |= R128_UPLOAD_CONTEXT | R128_UPLOAD_MASKS;

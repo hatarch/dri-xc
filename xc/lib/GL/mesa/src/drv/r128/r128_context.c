@@ -96,6 +96,7 @@ GLboolean r128CreateContext(Display *dpy, GLvisual *glVisual,
     r128ctx->useFastPath = GL_FALSE;
     r128ctx->lod_bias = 0x3f;
 
+    r128ctx->num_verts = 0;
     r128ctx->vert_buf = NULL;
 
     r128ctx->BlitRects = (drmR128BlitRectPtr)

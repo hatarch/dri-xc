@@ -24,19 +24,19 @@
 
 #include <stdio.h>
 
-#include "types.h"
-#include "enums.h"
-#include "cva.h"
-#include "vertices.h"
-#include "mmath.h"
-#include "xform.h"
-
 #include "r128_context.h"
 #include "r128_pipeline.h"
 #include "r128_ioctl.h"
 #include "r128_tris.h"
 #include "r128_state.h"
 #include "r128_vb.h"
+
+#include "types.h"
+#include "enums.h"
+#include "cva.h"
+#include "vertices.h"
+#include "mmath.h"
+#include "xform.h"
 
 /* Always use a full-sized stride for vertices. [FIXME]
  * Stride in the buffers must be a quadword multiple.
@@ -69,8 +69,10 @@ static void fire_elts( r128ContextPtr r128ctx )
 
       if ( r128ctx->first_elt != r128ctx->next_elt ) {
 	 r128FireEltsLocked( r128ctx,
+			     ((GLuint)r128ctx->first_elt -
+			      (GLuint)r128ctx->elt_buf->address),
 			     ((GLuint)r128ctx->next_elt -
-			      (GLuint)r128ctx->first_elt) / sizeof(GLushort),
+			      (GLuint)r128ctx->elt_buf->address),
 			     !retain );
       } else if ( !retain ) {
 	 r128ReleaseBufLocked( r128ctx, r128ctx->elt_buf );
@@ -88,36 +90,29 @@ static void fire_elts( r128ContextPtr r128ctx )
    UNLOCK_HARDWARE( r128ctx );
 
    switch ( vertsize ) {
-   case 10:
-      exit( -1 );
-      offset = r128ctx->elt_buf->idx * R128_BUFFER_SIZE;
-      adjust = 10 * sizeof(GLuint) - (offset % 10);
-      r128ctx->next_vert = (GLfloat *)r128ctx->elt_buf->address + adjust;
-      r128ctx->next_vert_index = (offset + adjust) / (10 * sizeof(GLuint));
-      fprintf( stderr, "offset=0x%x (%d) adjust=0x%x\n",
-	       offset, offset % 10, adjust );
+   case 8:
+      r128ctx->next_vert = (GLfloat *)((GLuint)r128ctx->elt_buf->address +
+				       r128ctx->elt_buf->total -
+				       8 * sizeof(GLfloat));
+
+      r128ctx->next_vert_index = (GLushort)(((r128ctx->elt_buf->idx + 1) *
+					     R128_BUFFER_SIZE /
+					     (8 * sizeof(GLuint))) - 1);
       break;
 
-   case 8:
-      r128ctx->next_vert = (GLfloat *)r128ctx->elt_buf->address;
-      r128ctx->next_vert_index = (r128ctx->elt_buf->idx *
-				  R128_BUFFER_SIZE /
-				  (8 * sizeof(GLuint)));
+   case 10:
+      fprintf( stderr, "*** multitextured elt path not done! ***\n" );
+      exit( -1 );
       break;
    }
-   r128ctx->last_vert = (GLfloat *)((GLuint)r128ctx->elt_buf->address +
-				    r128ctx->elt_buf->total);
 
-   fprintf( stderr, "new elt=%p idx=%d tot=%d next=%p last=%p idx=%d\n",
-	    r128ctx->elt_buf, r128ctx->elt_buf->idx,
-	    r128ctx->elt_buf->total,
-	    r128ctx->next_vert, r128ctx->last_vert,
-	    r128ctx->next_vert_index );
+   r128ctx->first_elt = r128ctx->next_elt = (GLushort *)
+      ((GLubyte *)r128ctx->elt_buf->address + R128_INDEX_PRIM_OFFSET);
 
-   r128ctx->first_elt = (GLushort *)r128ctx->index_buf->address;
-   r128ctx->next_elt = (GLushort *)r128ctx->index_buf->address;
-   r128ctx->last_elt = (GLushort *)((GLuint)r128ctx->index_buf->address +
-				    r128ctx->index_buf->total);
+
+   fprintf( stderr, "new elt=%p idx=%d tot=%d next=%p idx=%d\n\n",
+	    r128ctx->elt_buf, r128ctx->elt_buf->idx, r128ctx->elt_buf->total,
+	    r128ctx->next_vert, r128ctx->next_vert_index );
 }
 
 
@@ -125,15 +120,15 @@ static void release_bufs( r128ContextPtr r128ctx )
 {
    fprintf( stderr, "%s\n", __FUNCTION__ );
 
-#if 0
    if ( r128ctx->retained_buf && r128ctx->retained_buf != r128ctx->elt_buf )
    {
-#endif
       LOCK_HARDWARE( r128ctx );
       if ( r128ctx->first_elt != r128ctx->next_elt ) {
 	 r128FireEltsLocked( r128ctx,
+			     ((GLuint)r128ctx->first_elt -
+			      (GLuint)r128ctx->elt_buf->address),
 			     ((GLuint)r128ctx->next_elt -
-			      (GLuint)r128ctx->first_elt) / sizeof(GLushort),
+			      (GLuint)r128ctx->elt_buf->address),
 			     0 );
 
 	 r128ctx->first_elt = r128ctx->next_elt;
@@ -141,9 +136,7 @@ static void release_bufs( r128ContextPtr r128ctx )
 
       r128ReleaseBufLocked( r128ctx, r128ctx->retained_buf );
       UNLOCK_HARDWARE( r128ctx );
-#if 0
    }
-#endif
 
    r128ctx->retained_buf = 0;
 }
@@ -239,9 +232,9 @@ static void r128_tri_clip( r128ContextPtr r128ctx,
 
    {
       GLuint *out = inlist[in];
-      GLuint space = ((GLuint)r128ctx->last_elt - (GLuint)r128ctx->next_elt);
+      GLuint space = ((GLuint)r128ctx->next_vert - (GLuint)r128ctx->next_elt);
 
-      if ( space < n * vertsize * sizeof(GLuint) ) {
+      if ( space < n * (vertsize + 2) * sizeof(GLuint) ) {
 	 fire_elts( r128ctx );
       }
 
@@ -273,87 +266,94 @@ static void r128_tri_clip( r128ContextPtr r128ctx,
 
 #define INIT(x)
 
-#define TRI_THRESHOLD		(3 * sizeof(GLuint))
-
 #if 1
-#define UNCLIPPED_VERT(x)	(r128ctx->first_vert_index + x)
+#define TRI_THRESHOLD		(3 * sizeof(GLuint))
 #else
-#define UNCLIPPED_VERT(x)	(x)
+#define TRI_THRESHOLD		(16230)
 #endif
 
-#define TRIANGLE( e2, e1, e0 )					\
-do {								\
-   if ((GLuint)r128ctx->last_elt - 				\
-       (GLuint)r128ctx->next_elt < TRI_THRESHOLD)		\
-      { fire_elts(r128ctx); return; }					\
-   r128ctx->next_elt[0] = UNCLIPPED_VERT(e2);			\
-   r128ctx->next_elt[1] = UNCLIPPED_VERT(e1);			\
-   r128ctx->next_elt[2] = UNCLIPPED_VERT(e0);			\
-   if ( 1 )fprintf(stderr, "    tri %d,%d,%d -> %d,%d,%d\n",		\
-	   e2, e1, e0,						\
-	   r128ctx->next_elt[0],				\
-	   r128ctx->next_elt[1],				\
-	   r128ctx->next_elt[2]);				\
-   r128ctx->next_elt += 3;					\
+#define UNCLIPPED_VERT(x)	(GLushort)(r128ctx->first_vert_index - x)
+
+#define TRIANGLE( e2, e1, e0 )						\
+do {									\
+   fprintf( stderr, "    nv=%p ne=%p space=%d thresh=%d %d\n",		\
+	    r128ctx->next_vert, r128ctx->next_elt,			\
+	    (GLuint)r128ctx->next_vert -				\
+	    (GLuint)r128ctx->next_elt, TRI_THRESHOLD,			\
+	    ( (GLuint)r128ctx->next_vert -				\
+	      (GLuint)r128ctx->next_elt < TRI_THRESHOLD ) );		\
+   if ( (GLuint)r128ctx->next_vert -					\
+        (GLuint)r128ctx->next_elt < TRI_THRESHOLD ) {			\
+      fprintf( stderr, "      firing elts...\n" );			\
+      fire_elts( r128ctx );						\
+   }									\
+   r128ctx->next_elt[0] = UNCLIPPED_VERT( e2 );				\
+   r128ctx->next_elt[1] = UNCLIPPED_VERT( e1 );				\
+   r128ctx->next_elt[2] = UNCLIPPED_VERT( e0 );				\
+   if ( 1 )								\
+      fprintf( stderr, "    tri %d,%d,%d -> %hd,%hd,%hd\n",		\
+	       e2, e1, e0, r128ctx->next_elt[0],			\
+	       r128ctx->next_elt[1], r128ctx->next_elt[2]);		\
+   r128ctx->next_elt += 3;						\
 } while (0)
 
-#define CLIP_TRIANGLE( e2, e1, e0 )				\
-do {								\
-   GLubyte ormask = mask[e2] | mask[e1] | mask[e0];		\
-   if (ormask == 0) {						\
-      TRIANGLE( e2, e1, e0 );					\
-   } else if ((mask[e2] & mask[e1] & mask[e0]) == 0) {		\
-      out[0] = e2;						\
-      out[1] = e1;						\
-      out[2] = e0;						\
-      r128_tri_clip( r128ctx, VB, out, ormask );		\
-   }								\
+#define CLIP_TRIANGLE( e2, e1, e0 )					\
+do {									\
+   GLubyte ormask = mask[e2] | mask[e1] | mask[e0];			\
+   if ( ormask == 0 ) {							\
+      TRIANGLE( e2, e1, e0 );						\
+   } else if ( (mask[e2] & mask[e1] & mask[e0]) == 0 ) {		\
+      out[0] = e2;							\
+      out[1] = e1;							\
+      out[2] = e0;							\
+      r128_tri_clip( r128ctx, VB, out, ormask );			\
+   }									\
 } while (0)
 
-#define LOCAL_VARS						\
-   r128ContextPtr r128ctx = R128_CONTEXT( VB->ctx );		\
-   GLuint *elt = VB->EltPtr->data;				\
-   GLuint out[VB_MAX_CLIPPED_VERTS];				\
-   GLubyte *mask = VB->ClipMask; 				\
+#define LOCAL_VARS							\
+   r128ContextPtr r128ctx = R128_CONTEXT( VB->ctx );			\
+   GLuint *elt = VB->EltPtr->data;					\
+   GLuint out[VB_MAX_CLIPPED_VERTS];					\
+   GLubyte *mask = VB->ClipMask; 					\
    (void) mask; (void) out; (void) elt; (void) r128ctx;
 
 
 
-#define RENDER_POINTS(start, count)
-#define RENDER_LINE(i1, i0)
-#define RENDER_TRI(i2, i1, i0, pv, parity)			\
-do {								\
-   GLuint e2 = elt[i2], e1 = elt[i1], e0 = elt[i0];		\
-   if (parity) e2 = elt[i1], e1 = elt[i2];			\
-   CLIP_TRIANGLE( e2, e1, e0 );					\
+#define RENDER_POINTS( start, count )
+#define RENDER_LINE( i1, i0 )
+#define RENDER_TRI( i2, i1, i0, pv, parity )				\
+do {									\
+   GLuint e2 = elt[i2], e1 = elt[i1], e0 = elt[i0];			\
+   if (parity) e2 = elt[i1], e1 = elt[i2];				\
+   CLIP_TRIANGLE( e2, e1, e0 );						\
 } while (0)
 
-#define RENDER_QUAD(i3, i2, i1, i0, pv )			\
-  CLIP_TRIANGLE(elt[i3], elt[i2], elt[i0]);     		\
-  CLIP_TRIANGLE(elt[i2], elt[i1], elt[i0])
+#define RENDER_QUAD( i3, i2, i1, i0, pv )				\
+  CLIP_TRIANGLE( elt[i3], elt[i2], elt[i0] );     			\
+  CLIP_TRIANGLE( elt[i2], elt[i1], elt[i0] )
 
 #define TAG(x) r128_##x##_elt
 #include "render_tmp.h"
 
 
 
-#define LOCAL_VARS						\
-   r128ContextPtr r128ctx = R128_CONTEXT( VB->ctx );		\
-   GLuint *elt = VB->EltPtr->data;				\
+#define LOCAL_VARS							\
+   r128ContextPtr r128ctx = R128_CONTEXT( VB->ctx );			\
+   GLuint *elt = VB->EltPtr->data;					\
    (void) elt; (void) r128ctx;
 
-#define RENDER_POINTS(start, count)
-#define RENDER_LINE(i1, i0)
-#define RENDER_TRI(i2, i1, i0, pv, parity)			\
-do {								\
-   GLuint e2 = elt[i2], e1 = elt[i1], e0 = elt[i0];		\
-   if (parity) e2 = elt[i1], e1 = elt[i2];			\
-   TRIANGLE( e2, e1, e0 );					\
+#define RENDER_POINTS( start, count )
+#define RENDER_LINE( i1, i0 )
+#define RENDER_TRI( i2, i1, i0, pv, parity )				\
+do {									\
+   GLuint e2 = elt[i2], e1 = elt[i1], e0 = elt[i0];			\
+   if (parity) e2 = elt[i1], e1 = elt[i2];				\
+   TRIANGLE( e2, e1, e0 );						\
 } while (0)
 
-#define RENDER_QUAD(i3, i2, i1, i0, pv )			\
-  TRIANGLE(elt[i3], elt[i2], elt[i0]);				\
-  TRIANGLE(elt[i2], elt[i1], elt[i0])
+#define RENDER_QUAD(i3, i2, i1, i0, pv )				\
+  TRIANGLE( elt[i3], elt[i2], elt[i0] );				\
+  TRIANGLE( elt[i2], elt[i1], elt[i0] )
 
 #define TAG(x) r128_##x##_elt_unclipped
 #include "render_tmp.h"
@@ -371,8 +371,8 @@ static void refresh_projection_matrix( GLcontext *ctx )
    m[MAT_TX] =  mat->m[MAT_TX];
    m[MAT_SY] = -mat->m[MAT_SY];
    m[MAT_TY] = -mat->m[MAT_TY] + r128ctx->driDrawable->h;
-   m[MAT_SZ] =  mat->m[MAT_SZ] / r128ctx->depth_scale;
-   m[MAT_TZ] =  mat->m[MAT_TZ] / r128ctx->depth_scale;
+   m[MAT_SZ] =  mat->m[MAT_SZ] * r128ctx->depth_scale;
+   m[MAT_TZ] =  mat->m[MAT_TZ] * r128ctx->depth_scale;
 }
 
 #define CLIP_UBYTE_B 0
@@ -476,9 +476,17 @@ void r128DDEltPath( struct vertex_buffer *VB )
    /* Allocate a single buffer to hold unclipped vertices.  All
     * unclipped vertices must be contiguous.
     */
-   if ( (GLuint)r128ctx->last_vert - (GLuint)r128ctx->next_vert <
+   if ( (GLuint)r128ctx->next_vert - (GLuint)r128ctx->next_elt <
 	VB->Count * vertsize * sizeof(GLuint) ) {
       fire_elts( r128ctx );
+   } else {
+      /* Make room for the next indexed prim packet header, and
+       * dword-align the resulting address.
+       */
+      r128ctx->next_elt = (GLushort *)((GLubyte *)r128ctx->next_elt
+				       + R128_INDEX_PRIM_OFFSET);
+      r128ctx->next_elt = (GLushort *)(((GLuint)r128ctx->next_elt + 3) & ~0x3);
+      r128ctx->first_elt = r128ctx->next_elt;
    }
 
    r128ctx->retained_buf = r128ctx->elt_buf;

@@ -510,8 +510,7 @@ void r128DDFastPath( struct vertex_buffer *VB )
 
 #if 0
    if ( ( gl_reduce_prim[prim] == GL_TRIANGLES ) &&
-	( VB->Count < (R128_BUFFER_SIZE /
-		       (r128ctx->vertsize * sizeof(GLuint))) ) &&
+	( VB->Count < (R128_BUFFER_SIZE / (10 * sizeof(GLuint))) ) &&
 	( ctx->ModelProjectMatrix.flags & (MAT_FLAG_GENERAL|
 					   MAT_FLAG_PERSPECTIVE) ) )
    {

@@ -105,24 +105,5 @@ extern int   prevLockLine;
       DEBUG_RESET();							\
    } while (0)
 
-/*
- * This pair of macros makes a loop over the drawing operations, so it
- * is not self contained and does not have the nice single statement
- * semantics of most macros.
- */
-#define BEGIN_CLIP_LOOP( r128ctx )					\
-    do {                                                                \
-	__DRIdrawablePrivate *_dPriv = r128ctx->driDrawable;		\
-	XF86DRIClipRectPtr _pc = _dPriv->pClipRects;			\
-	int _nc, _sc;							\
-									\
-	for (_nc = _dPriv->numClipRects; _nc > 0; _nc -= 3, _pc += 3) {	\
-	    _sc = (_nc <= 3) ? _nc : 3;					\
-	    r128SetClipRects( r128ctx, _pc, _sc );
-
-#define END_CLIP_LOOP( r128ctx )					\
-	}								\
-    } while (0)
-
 #endif
 #endif /* _R128_LOCK_H_ */

@@ -58,13 +58,13 @@ static void TAG(emit_unclipped_verts)( struct vertex_buffer *VB )
    r128ctx->retained_buf = r128ctx->elt_buf;
    r128ctx->first_vert_index = r128ctx->next_vert_index;
 
-   for (i = 0 ; i < count ; f += buffer_stride, i++)
+   for ( i = 0 ; i < count ; f -= buffer_stride, i++ )
    {
-      if (!clipmask[i])
+      if ( !clipmask[i] )
       {
 	 if ( 1 )
 	    fprintf( stderr, "vert=%d addr=%p space=0x%x\n",
-		     i, f, (GLuint)r128ctx->last_vert - (GLuint)f );
+		     i, f, (GLuint)f - (GLuint)r128ctx->elt_buf->address );
 
 	 f[0] = sx * dev[0] + tx;
 	 f[1] = sy * dev[1] + ty;
@@ -91,8 +91,6 @@ static void TAG(emit_unclipped_verts)( struct vertex_buffer *VB )
 	 }
 
 	 if (TYPE & R128_TEX0_BIT) {
-/*	    fprintf(stderr, "i %d tex0 %f, %f\n", i, */
-/*	    tex0_data[0], tex0_data[1]); */
 	    *(int*)&f[6] = *(int*)&tex0_data[0];
 	    *(int*)&f[7] = *(int*)&tex0_data[1];
 	 }
@@ -110,7 +108,7 @@ static void TAG(emit_unclipped_verts)( struct vertex_buffer *VB )
    }
 
    r128ctx->next_vert = f;
-   r128ctx->next_vert_index += count;
+   r128ctx->next_vert_index -= count;
 }
 
 
@@ -125,7 +123,7 @@ static void TAG(build_tri_verts)( r128ContextPtr r128ctx,
 {
    int i;
 
-   for (i = 0 ; i < 3 ; i++, O += CLIP_STRIDE) {
+   for ( i = 0 ; i < 3 ; i++, O += CLIP_STRIDE ) {
       GLfloat *clip = VB->Clip.start + elt[i]*4;
 
       O[0] = clip[0];
@@ -142,7 +140,7 @@ static void TAG(build_tri_verts)( r128ContextPtr r128ctx,
 	 b[CLIP_UBYTE_A] = col[3];
       }
 
-      if (1)
+      if ( 1 )
 	 fprintf(stderr,
 		 "build_tri_vert elt[%d]: %d phys: %x (first_index %x elt_buf %x\n",
 		 i, elt[i], (GLuint)UNCLIPPED_VERT(elt[i]),
@@ -210,9 +208,8 @@ static void TAG(project_and_emit_verts)( r128ContextPtr r128ctx,
 					 GLuint *elt,
 					 int nr)
 {
-
    GLfloat *O = r128ctx->next_vert;
-   GLuint index = r128ctx->next_vert_index;
+   GLushort index = r128ctx->next_vert_index;
    GLuint buffer_stride = r128ctx->vertsize * sizeof(GLuint);
 
    const GLfloat *m = r128ctx->device_matrix;

@@ -58,7 +58,7 @@ static __inline void r128_draw_triangle( r128ContextPtr r128ctx,
 					 r128Vertex *v2 )
 {
    int vertsize = r128ctx->vertsize;
-   CARD32 *vb = r128AllocVertexDwordsInline( r128ctx, 3 * vertsize );
+   CARD32 *vb = r128AllocVerticesInline( r128ctx, 3 );
    int j;
 
 #if defined (USE_X86_ASM)
@@ -101,7 +101,7 @@ static __inline void r128_draw_quad( r128ContextPtr r128ctx,
 				     r128Vertex *v3 )
 {
    int vertsize = r128ctx->vertsize;
-   CARD32 *vb = r128AllocVertexDwordsInline( r128ctx, 6 * vertsize );
+   CARD32 *vb = r128AllocVerticesInline( r128ctx, 6 );
    int j;
 
 #if defined (USE_X86_ASM)
@@ -168,7 +168,7 @@ static __inline void r128_draw_line( r128ContextPtr r128ctx,
 {
 #if 1
    int vertsize = r128ctx->vertsize;
-   CARD32 *vb = r128AllocVertexDwordsInline( r128ctx, 6 * vertsize );
+   CARD32 *vb = r128AllocVerticesInline( r128ctx, 6 );
    float dx, dy, ix, iy;
    int j;
 
@@ -222,7 +222,7 @@ static __inline void r128_draw_line( r128ContextPtr r128ctx,
 #else
 
    int vertsize = r128ctx->vertsize;
-   CARD32 *vb = r128AllocVertexDwordsInline( r128ctx, 2 * vertsize );
+   CARD32 *vb = r128AllocVerticesInline( r128ctx, 2 );
    int j;
 
 #if defined (USE_X86_ASM)
@@ -256,7 +256,7 @@ static __inline void r128_draw_point( r128ContextPtr r128ctx,
 {
 #if 1
    int vertsize = r128ctx->vertsize;
-   CARD32 *vb = r128AllocVertexDwordsInline( r128ctx, 6 * vertsize );
+   CARD32 *vb = r128AllocVerticesInline( r128ctx, 6 );
    int j;
 
    *(float *)&vb[0] = tmp->v.x - sz;
@@ -296,7 +296,7 @@ static __inline void r128_draw_point( r128ContextPtr r128ctx,
 #else
 
    int vertsize = r128ctx->vertsize;
-   CARD32 *vb = r128AllocVertexDwordsInline( r128ctx, vertsize );
+   CARD32 *vb = r128AllocVerticesInline( r128ctx, 1 );
    int j;
 
 #if defined (USE_X86_ASM)

@@ -282,31 +282,6 @@ static void R128DestroyContext(ScreenPtr pScreen, drmContext hwContext,
     /* Nothing yet */
 }
 
-
-static const char *print_error_code( int retcode )
-{
-    switch ( retcode ) {
-    case -xf86_UNKNOWN:
-	return "UNKNOWN";
-    case -xf86_EACCES:
-	return "EACCES";
-    case -xf86_EAGAIN:
-	return "EAGAIN";
-    case -xf86_EBUSY:
-	return "EBUSY";
-    case -xf86_EFAULT:
-	return "EFAULT";
-    case -xf86_EINTR:
-	return "EINTR";
-    case -xf86_EINVAL:
-	return "EINVAL";
-    case -xf86_ENOMEM:
-	return "ENOMEM";
-    default:
-	return "Unknown";
-    }
-}
-
 /* Called when the X server is woken up to allow the last client's
    context to be saved and the X server's context to be loaded.  This is
    not necessary for the Rage 128 since the client detects when it's
@@ -317,31 +292,8 @@ static void R128EnterServer(ScreenPtr pScreen)
 {
     ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
     R128InfoPtr info = R128PTR(pScrn);
-    R128MMIO_VARS();
 
     if (info->accel) info->accel->NeedToSync = TRUE;
-
-    if (!info->CCE2D) {
-	int ret = drmR128StopCCE(info->drmFD);
-	if (ret) {
-	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		       "%s: CCE stop %d = %s\n",
-		       __FUNCTION__, ret, print_error_code(ret));
-	}
-
-	/* Restore all hardware scissors */
-
-	/* FIXME: This is an evil macro.  It requires the 'info'
-	 * variable above.
-	 */
-	R128WaitForFifo(pScrn, 5);
-
-	OUTREG(R128_SC_LEFT,     info->sc_left);
-	OUTREG(R128_SC_RIGHT,    info->sc_right);
-	OUTREG(R128_SC_TOP,      info->sc_top);
-	OUTREG(R128_SC_BOTTOM,   info->sc_bottom);
-	OUTREG(R128_AUX_SC_CNTL, info->aux_sc_cntl);
-    }
 }
 
 /* Called when the X server goes to sleep to allow the X server's
@@ -357,19 +309,16 @@ static void R128LeaveServer(ScreenPtr pScreen)
     R128MMIO_VARS();
 
     if (!info->CCE2D) {
-	int ret = drmR128StartCCE(info->drmFD);
-	if (ret) {
-	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		       "%s: CCE start %d = %s\n",
-		       __FUNCTION__, ret, print_error_code(ret));
+	if (!info->CCEInUse) {
+	    /* Save all hardware scissors */
+	    info->sc_left     = INREG(R128_SC_LEFT);
+	    info->sc_right    = INREG(R128_SC_RIGHT);
+	    info->sc_top      = INREG(R128_SC_TOP);
+	    info->sc_bottom   = INREG(R128_SC_BOTTOM);
+	    info->aux_sc_cntl = INREG(R128_SC_BOTTOM);
 	}
 
-	/* Save all hardware scissors */
-	info->sc_left     = INREG(R128_SC_LEFT);
-	info->sc_right    = INREG(R128_SC_RIGHT);
-	info->sc_top      = INREG(R128_SC_TOP);
-	info->sc_bottom   = INREG(R128_SC_BOTTOM);
-	info->aux_sc_cntl = INREG(R128_SC_BOTTOM);
+	R128MMIO_TO_CCE(pScrn, info);
     }
 }
 
@@ -801,18 +750,10 @@ static void R128DRICCEInit(ScrnInfoPtr pScrn)
 
     if (info->CCE2D) {
 	/* Make sure the CCE is on for the X server */
-	int ret = drmR128StartCCE(info->drmFD);
-	if (ret) {
-	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		       "%s: CCE start %d\n", __FUNCTION__, ret);
-	}
+	R128CCE_START(pScrn, info);
     } else {
 	/* Make sure the CCE is off for the X server */
-	int ret = drmR128StopCCE(info->drmFD);
-	if (ret) {
-	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		       "%s: CCE stop %d\n", __FUNCTION__, ret);
-	}
+	R128CCE_STOP(pScrn, info);
     }
 }
 
@@ -1083,11 +1024,7 @@ void R128DRICloseScreen(ScreenPtr pScreen)
 
 				/* Stop the CCE if it is still in use */
     if (pR128->CCE2D) {
-	int ret = drmR128StopCCE(pR128->drmFD);
-	if (ret) {
-	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		       "%s: CCE stop %d\n", __FUNCTION__, ret);
-	}
+	R128CCE_STOP(pScrn, pR128);
     }
 
 				/* De-allocate vertex/indirect buffers */

@@ -46,7 +46,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #define R128_DEFAULT_TOTAL_CCE_TIMEOUT 1000000 /* usecs */
 
-#define R128_MAX_BLIT_BUFFERS	256
+#define R128_MAX_BLIT_BUFFERS	((2048 * 2048 * 4) / R128_BUFFER_SIZE)
 
 
 #define FLUSH_BATCH( r128ctx )						\
@@ -82,18 +82,19 @@ do {						\
 extern void r128GetEltBufLocked( r128ContextPtr r128ctx );
 extern void r128FlushEltsLocked( r128ContextPtr r128ctx );
 extern void r128FireEltsLocked( r128ContextPtr r128ctx,
-				GLuint num_elts, GLuint discard );
+				GLuint start, GLuint end,
+				GLuint discard );
 extern void r128ReleaseBufLocked( r128ContextPtr r128ctx, drmBufPtr buffer );
 
 
 /* Make this available as both a regular and an inline function.
  */
-extern CARD32 *r128AllocVertexDwords( r128ContextPtr r128ctx, int dwords );
+extern CARD32 *r128AllocVertices( r128ContextPtr r128ctx, int count );
 
-static __inline CARD32 *r128AllocVertexDwordsInline( r128ContextPtr r128ctx,
-						     int dwords )
+static __inline CARD32 *r128AllocVerticesInline( r128ContextPtr r128ctx,
+						 int count )
 {
-    int bytes = dwords * 4;
+    int bytes = count * r128ctx->vertsize * 4;
     CARD32 *head;
 
     if ( !r128ctx->vert_buf ) {
@@ -118,6 +119,7 @@ static __inline CARD32 *r128AllocVertexDwordsInline( r128ContextPtr r128ctx,
     head = (CARD32 *)((char *)r128ctx->vert_buf->address +
 		      r128ctx->vert_buf->used);
 
+    r128ctx->num_verts += count;
     r128ctx->vert_buf->used += bytes;
     return head;
 }

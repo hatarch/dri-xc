@@ -197,6 +197,11 @@ GLboolean XMesaMakeCurrent(__DRIcontextPrivate *driContextPriv,
 	gl_make_current2(R128_MESACTX(r128Context),
 			 driDrawPriv->mesaBuffer, driReadPriv->mesaBuffer);
 
+	if (r128Context->driDrawable != driDrawPriv) {
+	   r128Context->driDrawable = driDrawPriv;
+	   r128Context->dirty = R128_UPLOAD_ALL;
+	}
+
 	if (!R128_MESACTX(r128Context)->Viewport.Width) {
 	    gl_Viewport(R128_MESACTX(r128Context), 0, 0,
 			driDrawPriv->w, driDrawPriv->h);
@@ -251,7 +256,7 @@ void r128GetLock( r128ContextPtr r128ctx, GLuint flags )
    XMESA_VALIDATE_DRAWABLE_INFO( r128ctx->display, sPriv, dPriv );
 
    if ( stamp != dPriv->lastStamp ) {
-      r128ctx->new_state |= R128_NEW_WINDOW;
+      r128ctx->new_state |= R128_NEW_WINDOW | R128_NEW_CLIP;
       r128ctx->SetupDone = 0;
    }
 
