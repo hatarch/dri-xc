@@ -19,7 +19,7 @@
 #include "pb.h"
 
 
-#define TDFX_DATE	"20000925"
+#define TDFX_DATE	"20001030"
 
 
 /* These are used in calls to FX_grColorMaskv() */
