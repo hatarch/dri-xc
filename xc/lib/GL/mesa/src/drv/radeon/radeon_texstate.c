@@ -106,11 +106,6 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
       if ( !texImage )
 	 break;
 
-      if ( 0 )
-	 fprintf( stderr, "total size=%d %d\n",
-		  totalSize,
-		  totalSize / (texImage->Width * texFormat->TexelBytes) );
-
       width = texImage->Width;
       height = texImage->Height;
 
@@ -1049,23 +1044,6 @@ static void radeonUpdateTextureObject( GLcontext *ctx, int unit )
    if ( ( tObj != ctx->Texture.Unit[source].CurrentD[2] ) &&
 	( tObj != ctx->Texture.Unit[source].CurrentD[1] ) )
       return;
-
-#if 0
-   if ( !tObj->DriverData ) {
-      /* If this is the first time the texture has been used, then create
-       * a new texture object for it.
-       */
-      radeonCreateTexObj( rmesa, tObj );
-
-      if ( !tObj->DriverData ) {
-	 /* Can't create a texture object... */
-	 fprintf( stderr, "%s: texture object creation failed!\n",
-		  __FUNCTION__ );
-	 rmesa->Fallback |= RADEON_FALLBACK_TEXTURE;
-	 return;
-      }
-   }
-#endif
 
    /* We definately have a valid texture now */
    t = tObj->DriverData;

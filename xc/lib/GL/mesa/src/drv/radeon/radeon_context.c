@@ -52,7 +52,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #ifndef RADEON_DEBUG
 int RADEON_DEBUG = (0
 /*		    | DEBUG_ALWAYS_SYNC */
-		    | DEBUG_VERBOSE_API
+/*		    | DEBUG_VERBOSE_API */
 /*		    | DEBUG_VERBOSE_MSG */
 /*		    | DEBUG_VERBOSE_LRU */
 /*		    | DEBUG_VERBOSE_DRI */
@@ -133,15 +133,7 @@ GLboolean radeonCreateContext( Display *dpy, GLvisual *glVisual,
       ctx->Const.MaxTextureSize = (1 << 10);
    }
 
-   /* FIXME: Support all available texture units... */
    ctx->Const.MaxTextureUnits = 2;
-
-#if ENABLE_PERF_BOXES
-   if (getenv("LIBGL_PERFORMANCE_BOXES"))
-      rmesa->boxes = 1;
-   else
-      rmesa->boxes = 0;
-#endif
 
    ctx->DriverCtx = (void *)rmesa;
 

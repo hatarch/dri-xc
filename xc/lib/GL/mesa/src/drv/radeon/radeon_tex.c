@@ -469,6 +469,8 @@ radeonDDTexImage2D( GLcontext *ctx, GLenum target, GLint level,
    return GL_TRUE;
 }
 
+/* GH: This is undoubtedly broken...
+ */
 static GLboolean
 radeonDDTexImage3D( GLcontext *ctx, GLenum target, GLint level,
 		    GLenum format, GLenum type, const GLvoid *pixels,
@@ -554,8 +556,26 @@ radeonDDTexSubImage1D( GLcontext *ctx, GLenum target, GLint level,
    if ( target != GL_TEXTURE_1D )
       return GL_FALSE;
 
+   /* FIXME: Can this ever be NULL???
+    */
+   ASSERT( t );
 
-   return GL_FALSE;
+   if ( t->bound )
+      FLUSH_BATCH( rmesa );
+
+   texFormat = texImage->TexFormat;
+
+   if ( !_mesa_convert_texsubimage1d( texFormat->IntFormat,
+				      xoffset, width, format, type, packing,
+				      pixels, t->image[level].data ) ) {
+      fprintf( stderr, "   *** convert failed!\n" );
+      return GL_FALSE;
+   }
+
+   t->dirty_images |= (1 << level);
+   rmesa->new_state |= RADEON_NEW_TEXTURE;
+
+   return GL_TRUE;
 }
 
 static GLboolean
@@ -575,7 +595,9 @@ radeonDDTexSubImage2D( GLcontext *ctx, GLenum target, GLint level,
    if ( target != GL_TEXTURE_2D )
       return GL_FALSE;
 
-   assert( t );
+   /* FIXME: Can this ever be NULL???
+    */
+   ASSERT( t );
 
    if ( t->bound )
       FLUSH_BATCH( rmesa );
@@ -596,6 +618,8 @@ radeonDDTexSubImage2D( GLcontext *ctx, GLenum target, GLint level,
    return GL_TRUE;
 }
 
+/* GH: This is undoubtedly broken...
+ */
 static GLboolean
 radeonDDTexSubImage3D( GLcontext *ctx, GLenum target, GLint level,
 		       GLint xoffset, GLint yoffset, GLint zoffset,
@@ -613,8 +637,29 @@ radeonDDTexSubImage3D( GLcontext *ctx, GLenum target, GLint level,
    if ( target != GL_TEXTURE_3D )
       return GL_FALSE;
 
+   /* FIXME: Can this ever be NULL???
+    */
+   ASSERT( t );
 
-   return GL_FALSE;
+   if ( t->bound )
+      FLUSH_BATCH( rmesa );
+
+   texFormat = texImage->TexFormat;
+
+   if ( !_mesa_convert_texsubimage3d( texFormat->IntFormat,
+				      xoffset, yoffset, zoffset,
+				      width, height, depth,
+				      texImage->Width, texImage->Height,
+				      format, type, packing,
+				      pixels, t->image[level].data ) ) {
+      fprintf( stderr, "   *** convert failed!\n" );
+      return GL_FALSE;
+   }
+
+   t->dirty_images |= (1 << level);
+   rmesa->new_state |= RADEON_NEW_TEXTURE;
+
+   return GL_TRUE;
 }
 
 
@@ -790,10 +835,10 @@ void radeonDDInitTextureFuncs( GLcontext *ctx )
 {
    ctx->Driver.TexImage1D		= radeonDDTexImage1D;
    ctx->Driver.TexImage2D		= radeonDDTexImage2D;
-   ctx->Driver.TexImage3D		= radeonDDTexImage3D;
+   ctx->Driver.TexImage3D		= NULL /*radeonDDTexImage3D*/;
    ctx->Driver.TexSubImage1D		= radeonDDTexSubImage1D;
    ctx->Driver.TexSubImage2D		= radeonDDTexSubImage2D;
-   ctx->Driver.TexSubImage3D		= radeonDDTexSubImage3D;
+   ctx->Driver.TexSubImage3D		= NULL /*radeonDDTexSubImage3D*/;
    ctx->Driver.TexEnv			= radeonDDTexEnv;
    ctx->Driver.TexParameter		= radeonDDTexParameter;
    ctx->Driver.BindTexture		= radeonDDBindTexture;
