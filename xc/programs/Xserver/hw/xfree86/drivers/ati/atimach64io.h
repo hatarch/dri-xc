@@ -222,30 +222,6 @@ do {								\
     }								\
 } while (0)
 
-#define ATIDRIWaitForQuiescense(_pATI)				\
-do {								\
-    ATIDRIServerInfoPtr pATIDRIServer = _pATI->pDRIServerInfo;	\
-    int ret;							\
-								\
-    if (pATIDRIServer && pATI->directRenderingEnabled) {	\
-	/* Wait for DMA to complete */				\
-	ret = drmMach64FlushDMA(_pATI->drmFD);			\
-	if (ret) {						\
-            drmMach64EngineReset(_pATI->drmFD);			\
-	}							\
-	ret = drmMach64WaitForIdle(_pATI->drmFD);		\
-	if (ret) {						\
-            drmMach64EngineReset(_pATI->drmFD);			\
-	}							\
-								\
-	/* Force updating of FIFO entry counters */		\
-	pATI->EngineIsBusy = TRUE;				\
-	ATIMach64PollEngineStatus(_pATI);			\
-    } else {							\
-        ATIMach64WaitForIdle(_pATI);				\
-    }								\
-} while (0)
-
 #define ATIDRILock(_pScrInfo)			\
 do						\
 {						\
@@ -266,15 +242,15 @@ do						\
     }						\
 } while (0)
 
-#define ATIDRISync(_pScrInfo)						\
-do									\
-{									\
-    ATIPtr _pATI=ATIPTR(_pScrInfo);					\
-    if (_pATI->directRenderingEnabled && _pATI->pXAAInfo)		\
-    {									\
-        /*  fprintf(stderr, "ATIDRISync() in %s\n", __FUNCTION__); */	\
-        if (_pATI->pXAAInfo->NeedToSync) ATIMach64Sync(_pScrInfo);	\
-    }									\
+#define ATIDRISync(_pScrInfo)							\
+do										\
+{										\
+    ATIPtr _pATI=ATIPTR(_pScrInfo);						\
+    if (_pATI->directRenderingEnabled && _pATI->pXAAInfo)			\
+    {										\
+        /*  fprintf(stderr, "ATIDRISync() in %s\n", __FUNCTION__); */		\
+        if (_pATI->pXAAInfo->NeedToSync) (*_pATI->pXAAInfo->Sync)(_pScrInfo);	\
+    }										\
 } while (0)
 
 #else

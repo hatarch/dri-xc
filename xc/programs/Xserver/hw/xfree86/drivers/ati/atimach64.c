@@ -1037,11 +1037,10 @@ ATIMach64Sync
 {
     ATIPtr pATI = ATIPTR(pScreenInfo);
 #ifdef XF86DRI
-#if 0
     ATIHWPtr pATIHW = &pATI->NewHW;
-#endif
-    ATIDRIWaitForQuiescense(pATI);
-#if 0
+
+    ATIDRIWaitForIdle(pATI);
+
     outr( BUS_CNTL, pATIHW->bus_cntl );
     outr( SRC_CNTL, pATIHW->src_cntl );
 
@@ -1053,9 +1052,7 @@ ATIMach64Sync
     outf( DP_WRITE_MASK, pATIHW->dp_write_mask );
     outf( DP_PIX_WIDTH, pATIHW->dp_pix_width );
     outf( CLR_CMP_CNTL, pATIHW->clr_cmp_cntl );
-    /*  outf( ALPHA_TST_CNTL, ); */
-    /*  outf( GUI_TRAJ_CNTL, (DST_X_LEFT_TO_RIGHT | */
-    /*  					  DST_Y_TOP_TO_BOTTOM) ); */
+    outf( ALPHA_TST_CNTL, 0 );
     outf( Z_CNTL, 0 );
     outf( SCALE_3D_CNTL, 0 );
     outf( SC_LEFT_RIGHT,
@@ -1063,7 +1060,6 @@ ATIMach64Sync
     outf( SC_TOP_BOTTOM,
 	  SetWord(pATIHW->sc_bottom, 1) | SetWord(pATIHW->sc_top, 0) );
     ATIMach64WaitForIdle(pATI);
-#endif
 #else
     ATIMach64WaitForIdle(pATI);
 #endif
@@ -1784,12 +1780,6 @@ ATIMach64AccelInit
 
     /* Sync */
     pXAAInfo->Sync = ATIMach64Sync;
-
-    /* FIXME: This is a big dirty hack.  Turn off all MMIO acceleration
-     * until we get the 2D and 3D command streams playing nicely together.
-     */
-    if (pATI->directRenderingEnabled)
-        return ATIMach64MaxY;
 
     /* Screen-to-screen copy */
     pXAAInfo->SetupForScreenToScreenCopy = ATIMach64SetupForScreenToScreenCopy;

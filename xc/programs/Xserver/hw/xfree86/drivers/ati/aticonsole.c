@@ -357,9 +357,10 @@ ATILeaveVT
     if (pATI->directRenderingEnabled) 
     {
         DRILock(pScreen,0);
+        ATIDRIWaitForIdle(pATI);
     }
 #endif
-    
+
     ATILeaveGraphics(pScreenInfo, ATIPTR(pScreenInfo));
 }
 

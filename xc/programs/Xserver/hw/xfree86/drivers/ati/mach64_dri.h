@@ -65,6 +65,13 @@ typedef struct {
    drmAddress        agpTexMap;        /* Map */
    int               log2AGPTexGran;
 
+   int fbX;
+   int fbY;
+   int backX;
+   int backY;
+   int depthX;
+   int depthY;
+
    int frontOffset;
    int frontPitch;
    int backOffset;

@@ -174,14 +174,15 @@ ATIScreenInit
 	int cpp = pATI->bitsPerPixel >> 3;
 	int maxY = pScreenInfo->videoRam * 1024 / (pATI->displayWidth * cpp);
 
-	if ( maxY > pScreenInfo->virtualY * 2     /* front, back buffers */
+	if (!pATI->OptionAccel) {
+	    xf86DrvMsg(iScreen, X_WARNING,
+		       "Acceleration disabled, not initializing the DRI\n");
+	    pATI->directRenderingEnabled = FALSE;
+	} else if ( maxY > pScreenInfo->virtualY * 2     /* front, back buffers */
 	     + (pScreenInfo->virtualY * cpp / 2)  /* depth buffer (always 16-bit) */
-	     + ATI_DRI_XAA_LINES )                /* pixmap cache */
-	{
+	     + ATI_DRI_XAA_LINES ) {              /* pixmap cache */
 	    pATI->directRenderingEnabled = ATIDRIScreenInit(pScreen);
-	}
-	else
-	{
+	} else {
 	    xf86DrvMsg(iScreen, X_WARNING,
 		       "DRI static buffer allocation failed -- "
 		       "need at least %d kB video memory\n",
@@ -306,12 +307,19 @@ ATIScreenInit
 	int l, total;
 	int scanlines;
 
+	pATIDRIServer->fbX = 0;
+	pATIDRIServer->fbY = 0;
 	pATIDRIServer->frontOffset = 0;
 	pATIDRIServer->frontPitch = pScreenInfo->displayWidth;
 
 	/* Try for front, back, depth, and one viewport's worth of
 	 * pixmap cache.  Should be enough for at least a fullscreen
 	 * background image.
+	 */
+	/* FIXME: We're only allocating 128 scanlines regardless of the
+	 * viewport size.  We need to consider cards with only 4M of memory
+	 * and balancing the 2D accel and local texture needs.  We should
+	 * probably make this configurable
 	 */
 	pATIDRIServer->textureSize = fbSize - (2 * bufferSize + zBufferSize
 					       + ATI_DRI_XAA_LINES * widthBytes);
@@ -327,6 +335,9 @@ ATIScreenInit
 	pATIDRIServer->textureSize =
 	    (pATIDRIServer->textureSize >> l) << l;
 
+	/* FIXME: Need to account for the 16-bit depth buffer with 24-bit color depth
+	 * in these calculations
+	 */
 	total = fbSize - pATIDRIServer->textureSize;
 	scanlines = total / widthBytes;
 	if (scanlines > ATIMach64MaxY) scanlines = ATIMach64MaxY;
@@ -353,9 +364,19 @@ ATIScreenInit
 	}
 	else
 	{
+	    int width, height;
+
 	    xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
 		       "Memory manager initialized to (%d,%d) (%d,%d)\n",
 		       ScreenArea.x1, ScreenArea.y1, ScreenArea.x2, ScreenArea.y2);
+
+	    if (xf86QueryLargestOffscreenArea(pScreen, &width, &height,
+					      0, 0, 0)) {
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+			   "Largest offscreen area available: %d x %d\n",
+			   width, height);
+	    }
+
 	}
 
 	/*
@@ -371,7 +392,8 @@ ATIScreenInit
 		       "Reserved back buffer from (%d,%d) to (%d,%d)\n",
 		       fbarea->box.x1, fbarea->box.y1,
 		       fbarea->box.x2, fbarea->box.y2);
-
+	    pATIDRIServer->backX = fbarea->box.x1;
+	    pATIDRIServer->backY = fbarea->box.y1;
 	    pATIDRIServer->backOffset = (fbarea->box.y1 * widthBytes +
 					 fbarea->box.x1 * cpp);
 	    pATIDRIServer->backPitch = pScreenInfo->displayWidth;
@@ -380,6 +402,8 @@ ATIScreenInit
 	{
 	    xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
 		       "Unable to reserve back buffer\n");
+	    pATIDRIServer->backX = -1;
+	    pATIDRIServer->backY = -1;
 	    pATIDRIServer->backOffset = -1;
 	    pATIDRIServer->backPitch = -1;
 	}
@@ -398,7 +422,8 @@ ATIScreenInit
 		       "Reserved depth buffer from (%d,%d) to (%d,%d)\n",
 		       fbarea->box.x1, fbarea->box.y1,
 		       fbarea->box.x2, fbarea->box.y2);
-
+	    pATIDRIServer->depthX = fbarea->box.x1;
+	    pATIDRIServer->depthY = fbarea->box.y1;
 	    pATIDRIServer->depthOffset = (fbarea->box.y1 * widthBytes +
 					  fbarea->box.x1 * cpp);
 	    pATIDRIServer->depthPitch = pScreenInfo->displayWidth;
@@ -407,6 +432,8 @@ ATIScreenInit
 	{
 	    xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
 		       "Unable to reserve depth buffer\n");
+	    pATIDRIServer->depthX = -1;
+	    pATIDRIServer->depthY = -1;
 	    pATIDRIServer->depthOffset = -1;
 	    pATIDRIServer->depthPitch = -1;
 	}
@@ -416,19 +443,11 @@ ATIScreenInit
 		   pATIDRIServer->textureSize/1024,
 			   pATIDRIServer->textureOffset);
     }
-    else
 #endif
-    {
-	ScreenArea.x1 = ScreenArea.y1 = 0;
-	ScreenArea.x2 = pATI->displayWidth;
-	ScreenArea.y2 = pScreenInfo->videoRam * 1024 * 8 / pATI->displayWidth /
-	    pATI->bitsPerPixel;
-	if ((unsigned)ScreenArea.y2 > ATIMach64MaxY)
-	    ScreenArea.y2 = ATIMach64MaxY;
-	xf86InitFBManager(pScreen, &ScreenArea);
-    }
 
     /* Setup acceleration */
+    /* If direct rendering is not enabled, the framebuffer memory 
+     * manager is initialized by this function call */
     if (!ATIInitializeAcceleration(pScreen, pScreenInfo, pATI))
         return FALSE;
 
