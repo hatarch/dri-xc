@@ -12,7 +12,7 @@ static __inline void TAG(triangle)( GLcontext *ctx, GLuint e0,
    int i, j;
 
 #if (IND & MGA_OFFSET_BIT)
-   GLfloat offset = ctx->Polygon.OffsetUnits * 1.0/0x10000;
+   GLfloat offset = 0.0;
 #endif
 
 #if (IND & (MGA_FLAT_BIT|MGA_TWOSIDE_BIT))
@@ -52,9 +52,10 @@ static __inline void TAG(triangle)( GLcontext *ctx, GLuint e0,
 #endif
       
 #if (IND & MGA_OFFSET_BIT) 
+      if (ctx->Polygon.OffsetFill)
       {
+	 offset = ctx->Polygon.OffsetUnits * (1.0/0x10000);
 	 if (cc * cc > 1e-16) {
-	    GLfloat factor = ctx->Polygon.OffsetFactor;
 	    GLfloat ez = v[0]->warp1.z - v[2]->warp1.z;
 	    GLfloat fz = v[1]->warp1.z - v[2]->warp1.z;
 	    GLfloat a = ey*fz-ez*fy;
@@ -64,14 +65,13 @@ static __inline void TAG(triangle)( GLcontext *ctx, GLuint e0,
 	    GLfloat bc = b * ic;
 	    if (ac<0.0F)  ac = -ac;
 	    if (bc<0.0F)  bc = -bc;
-	    offset += MAX2( ac, bc ) * factor;
+	    offset += MAX2( ac, bc ) * ctx->Polygon.OffsetFactor;
 	 }
       }
 #endif
    }
 #endif  
 
-   mgaglx.c_triangles++;
 
    for (j = 0 ; j < 3 ; j++, wv += vertsize) {
 
@@ -104,7 +104,7 @@ static void TAG(line)( GLcontext *ctx, GLuint v0, GLuint v1, GLuint pv )
    mgaVertexPtr mgaVB = MGA_DRIVER_DATA(ctx->VB)->verts;
    float width = ctx->Line.Width;
 
-   if (IND & (MGA_TWOSIDE_BIT|MGA_FLAT_BIT)) {
+   if (IND & (MGA_TWOSIDE_BIT|MGA_FLAT_BIT|MGA_OFFSET_BIT)) {
       mgaVertex tmp0 = mgaVB[v0];
       mgaVertex tmp1 = mgaVB[v1];
 
@@ -119,10 +119,17 @@ static void TAG(line)( GLcontext *ctx, GLuint v0, GLuint v1, GLuint pv )
 	    MGA_COLOR((char *)&tmp1.warp1.color,vbcolor[v1]);
 	 }
 
-      } else {
+      } else if (IND & MGA_FLAT_BIT) {
 	 *(int *)&tmp0.warp1.color = *(int *)&mgaVB[pv].warp1.color;
 	 *(int *)&tmp1.warp1.color = *(int *)&mgaVB[pv].warp1.color;
       }
+
+      if (IND & MGA_OFFSET_BIT) {
+	 GLfloat offset = ctx->LineZoffset * (1.0 / 0x10000); 
+	 tmp0.warp1.z += offset;
+	 tmp1.warp1.z += offset;
+      }
+
       mga_draw_line( mmesa, &tmp0, &tmp1, width );
    }
    else
@@ -141,9 +148,15 @@ static void TAG(points)( GLcontext *ctx, GLuint first, GLuint last )
    for(i=first;i<=last;i++) 
       if(VB->ClipMask[i]==0) {
 	 if (IND & MGA_TWOSIDE_BIT) {	
-	    GLubyte (*vbcolor)[4] = VB->ColorPtr->data;
 	    mgaVertex tmp0 = mgaVB[i];
-	    MGA_COLOR((char *)&tmp0.warp1.color, vbcolor[i]);
+	    if (IND & MGA_TWOSIDE_BIT) {
+	       GLubyte (*vbcolor)[4] = VB->ColorPtr->data;
+	       MGA_COLOR((char *)&tmp0.warp1.color, vbcolor[i]);
+	    }
+	    if (IND & MGA_OFFSET_BIT) {
+	       GLfloat offset = ctx->PointZoffset * (1.0 / 0x10000);
+	       tmp0.warp1.z += offset;
+	    }
 	    mga_draw_point( mmesa, &tmp0, sz );
 	 } else
 	    mga_draw_point( mmesa, &mgaVB[i], sz );
@@ -157,10 +170,8 @@ static void TAG(init)( void )
 {
    tri_tab[IND] = TAG(triangle);
    quad_tab[IND] = TAG(quad);
-
    line_tab[IND] = TAG(line);
    points_tab[IND] = TAG(points);
-
 }
 
 
