@@ -437,11 +437,18 @@ typedef struct _ATIRec
    ATIDRIServerInfoPtr pDRIServerInfo;
    Bool NeedDRISync;
 
-   CARD8 OptionIsPCI;        /* Force PCI mode */
-   CARD8 OptionPseudoDMA;    /* Force MMIO pseudo-DMA mode */
-   CARD8 OptionAGPMode;      /* AGP mode */
-   CARD8 OptionAGPSize;      /* AGP size in MB */
-   CARD8 OptionBufferSize;   /* Command/dma buffer size in MB */
+   /* offscreen memory management */
+   int               backLines;
+   FBAreaPtr         backArea;
+   int               depthTexLines;
+   FBAreaPtr         depthTexArea;
+
+   CARD8 OptionIsPCI;           /* Force PCI mode */
+   CARD8 OptionPseudoDMA;       /* Force MMIO pseudo-DMA mode */
+   CARD8 OptionAGPMode;         /* AGP mode */
+   CARD8 OptionAGPSize;         /* AGP size in MB */
+   CARD8 OptionLocalTextures;   /* Use local textures + AGP textures (only valid for AGP) */
+   CARD8 OptionBufferSize;      /* Command/dma buffer size in MB */
 #endif
 } ATIRec;
 

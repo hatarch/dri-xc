@@ -110,6 +110,7 @@ ATIProcessOptions
 #   define PseudoDMA   PublicOption[ATI_OPTION_PSEUDO_DMA].value.bool
 #   define AGPMode     PublicOption[ATI_OPTION_AGP_MODE].value.num
 #   define AGPSize     PublicOption[ATI_OPTION_AGP_SIZE].value.num
+#   define LocalTex    PublicOption[ATI_OPTION_LOCAL_TEXTURES].value.bool
 #   define BufferSize  PublicOption[ATI_OPTION_BUFFER_SIZE].value.num
 
 #endif
@@ -200,6 +201,7 @@ ATIProcessOptions
     pATI->OptionPseudoDMA = PseudoDMA;
     pATI->OptionAGPMode = AGPMode;
     pATI->OptionAGPSize = AGPSize;
+    pATI->OptionLocalTextures = LocalTex;
     pATI->OptionBufferSize = BufferSize;
 #endif
 

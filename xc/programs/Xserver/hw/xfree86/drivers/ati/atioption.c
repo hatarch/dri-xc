@@ -109,6 +109,13 @@ const OptionInfoRec ATIPublicOptions[] =
         FALSE,
     },
     {
+        ATI_OPTION_LOCAL_TEXTURES,
+        "local_textures",
+        OPTV_BOOLEAN,
+        {0, },
+        FALSE,
+    },
+    {
         ATI_OPTION_BUFFER_SIZE,
         "buffer_size",
         OPTV_INTEGER,

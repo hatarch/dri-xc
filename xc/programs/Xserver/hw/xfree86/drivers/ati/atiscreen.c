@@ -24,6 +24,7 @@
  */
 
 #include "ati.h"
+#include "atibus.h"
 #include "atichip.h"
 #include "atiaccel.h"
 #include "aticonsole.h"
@@ -173,7 +174,8 @@ ATIScreenInit
      */
     if (pATI->Chip < ATI_CHIP_264GTPRO) {
 	xf86DrvMsg(iScreen, X_WARNING,
-		   "Direct rendering is not supported for ATI chips earlier than the ATI 3D Rage Pro.\n");
+		   "Direct rendering is not supported for ATI chips earlier than "
+		   "the ATI 3D Rage Pro.\n");
 	pATI->directRenderingEnabled = FALSE;
     } else {
 	/* FIXME: When we move to dynamic allocation of back and depth
@@ -184,9 +186,8 @@ ATIScreenInit
 	int maxY = pScreenInfo->videoRam * 1024 / (pATI->displayWidth * cpp);
 	int requiredY;
 
-	requiredY = pScreenInfo->virtualY * 2    /* front, back buffers */
-	    + (pScreenInfo->virtualY * 2 / cpp)  /* depth buffer (always 16-bit) */
-	    + ATI_DRI_XAA_LINES;                 /* XAA cache */
+	requiredY = pScreenInfo->virtualY * 2     /* front, back buffers */
+	    + (pScreenInfo->virtualY * 2 / cpp);  /* depth buffer (always 16-bit) */
 
 	if (!pATI->OptionAccel) {
 	    xf86DrvMsg(iScreen, X_WARNING,
@@ -307,43 +308,64 @@ ATIScreenInit
     if (pATI->directRenderingEnabled)
     {
 	ATIDRIServerInfoPtr pATIDRIServer = pATI->pDRIServerInfo;
-	FBAreaPtr fbarea;
 	int cpp = pATI->bitsPerPixel >> 3;
 	int widthBytes = pScreenInfo->displayWidth * cpp;
 	int zWidthBytes = pScreenInfo->displayWidth * 2; /* always 16-bit z-buffer */
 	int fbSize = pScreenInfo->videoRam * 1024;
 	int bufferSize = pScreenInfo->virtualY * widthBytes;
 	int zBufferSize = pScreenInfo->virtualY * zWidthBytes;
-	int l, total;
-	int scanlines;
+	int offscreenBytes, total, scanlines;
 
 	pATIDRIServer->fbX = 0;
 	pATIDRIServer->fbY = 0;
 	pATIDRIServer->frontOffset = 0;
 	pATIDRIServer->frontPitch = pScreenInfo->displayWidth;
 
-	/* Try for front, back, depth, and one viewport's worth of
-	 * pixmap cache.  Should be enough for at least a fullscreen
-	 * background image.
+	/* Calculate memory remaining for pixcache and textures after 
+	 * front, back, and depth buffers
 	 */
-	/* FIXME: We're only allocating 128 scanlines regardless of the
-	 * viewport size.  We need to consider cards with only 4M of memory
-	 * and balancing the 2D accel and local texture needs.  We should
-	 * probably make this configurable
-	 */
-	pATIDRIServer->textureSize = fbSize - (2 * bufferSize + zBufferSize
-					       + ATI_DRI_XAA_LINES * widthBytes);
+	offscreenBytes = fbSize - ( 2 * bufferSize + zBufferSize );
 
-	l = ATIMinBits((pATIDRIServer->textureSize-1) / MACH64_NR_TEX_REGIONS);
-	if (l < MACH64_LOG_TEX_GRANULARITY) l = MACH64_LOG_TEX_GRANULARITY;
+	if ( pATI->BusType == ATI_BUS_AGP && !pATI->OptionIsPCI &&
+	     !pATI->OptionLocalTextures ) {
+	    /* Don't allocate a local texture heap for AGP unless requested */
+	    pATIDRIServer->textureSize = 0;
+	} else {
+	    int l, maxPixcache;
+#ifdef XvExtension
+	    int xvBytes;
 
-	/* Round the texture size up to the nearest whole number of
-	 * texture regions.  Again, be greedy about this, don't round
-	 * down.
-	 */
-	pATIDRIServer->logTextureGranularity = l;
-	pATIDRIServer->textureSize =
-	    (pATIDRIServer->textureSize >> l) << l;
+	    /* Try for enough pixmap cache for DVD and a full viewport
+	     */
+	    xvBytes = 720*480*cpp; /* enough for single-buffered DVD */
+	    maxPixcache = xvBytes > bufferSize ? xvBytes : bufferSize;
+#else
+	    /* Try for one viewport */
+	    maxPixcache = bufferSize;
+#endif
+	    pATIDRIServer->textureSize = offscreenBytes - maxPixcache;
+
+	    /* If that gives us less than half the offscreen mem available for textures, split 
+	     * the available mem between textures and pixmap cache
+	     */
+	    if (pATIDRIServer->textureSize < (offscreenBytes/2)) {
+		pATIDRIServer->textureSize = offscreenBytes/2;
+	    }
+
+	    if (pATIDRIServer->textureSize <= 0)
+		pATIDRIServer->textureSize = 0;
+
+	    l = ATIMinBits((pATIDRIServer->textureSize-1) / MACH64_NR_TEX_REGIONS);
+	    if (l < MACH64_LOG_TEX_GRANULARITY) l = MACH64_LOG_TEX_GRANULARITY;
+
+	    /* Round the texture size up to the nearest whole number of
+	     * texture regions.  Again, be greedy about this, don't round
+	     * down.
+	     */
+	    pATIDRIServer->logTextureGranularity = l;
+	    pATIDRIServer->textureSize =
+		(pATIDRIServer->textureSize >> l) << l;
+	}
 
 	total = fbSize - pATIDRIServer->textureSize;
 	scanlines = total / widthBytes;
@@ -356,100 +378,94 @@ ATIScreenInit
 	pATIDRIServer->textureOffset = scanlines * widthBytes;
 	pATIDRIServer->textureSize = fbSize - pATIDRIServer->textureOffset;
 
-	ScreenArea.x1 = 0;
-	ScreenArea.y1 = 0;
-	ScreenArea.x2 = pATI->displayWidth;
-	ScreenArea.y2 = scanlines;
-
-	if (!xf86InitFBManager(pScreen, &ScreenArea))
-	{
-	    xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
-		       "Memory manager initialization to (%d,%d) (%d,%d) failed\n",
-		       ScreenArea.x1, ScreenArea.y1,
-		       ScreenArea.x2, ScreenArea.y2);
-	    return FALSE;
+	/* Set a minimum usable local texture heap size.  This will fit
+	 * two 256x256 textures.  We check this after any rounding of
+	 * the texture area.
+	 */
+	if (pATIDRIServer->textureSize < 256*256 * cpp * 2) {
+	    pATIDRIServer->textureOffset = 0;
+	    pATIDRIServer->textureSize = 0;
+	    scanlines = fbSize / widthBytes;
+	    if (scanlines > ATIMach64MaxY) scanlines = ATIMach64MaxY;
 	}
-	else
-	{
-	    int width, height;
 
-	    xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
-		       "Memory manager initialized to (%d,%d) (%d,%d)\n",
-		       ScreenArea.x1, ScreenArea.y1, ScreenArea.x2, ScreenArea.y2);
+	pATIDRIServer->depthOffset = scanlines * widthBytes - zBufferSize;
+	pATIDRIServer->depthPitch = pScreenInfo->displayWidth;
+	pATIDRIServer->depthY = pATIDRIServer->depthOffset/widthBytes;
+	pATIDRIServer->depthX =  (pATIDRIServer->depthOffset - 
+				  (pATIDRIServer->depthY * widthBytes)) / cpp;
 
-	    if (xf86QueryLargestOffscreenArea(pScreen, &width, &height,
-					      0, 0, 0)) {
+	pATIDRIServer->backOffset = pATIDRIServer->depthOffset - bufferSize;
+	pATIDRIServer->backPitch = pScreenInfo->displayWidth;
+	pATIDRIServer->backY = pATIDRIServer->backOffset/widthBytes;
+	pATIDRIServer->backX =  (pATIDRIServer->backOffset - 
+				  (pATIDRIServer->backY * widthBytes)) / cpp;
+
+	scanlines = fbSize / widthBytes;
+	if (scanlines > ATIMach64MaxY) scanlines = ATIMach64MaxY;
+
+	if ( (pATI->BusType == ATI_BUS_PCI || pATI->OptionIsPCI) && 
+	     pATIDRIServer->textureSize == 0 ) {
+	    xf86DrvMsg(iScreen, X_WARNING,
+		       "Not enough memory for local textures, disabling DRI\n");
+	    ATIDRICloseScreen(pScreen);
+	    pATI->directRenderingEnabled = FALSE;
+	} else {
+
+	    ScreenArea.x1 = 0;
+	    ScreenArea.y1 = 0;
+	    ScreenArea.x2 = pATI->displayWidth;
+	    ScreenArea.y2 = scanlines;
+
+	    if (!xf86InitFBManager(pScreen, &ScreenArea)) {
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
+			   "Memory manager initialization to (%d,%d) (%d,%d) failed\n",
+			   ScreenArea.x1, ScreenArea.y1,
+			   ScreenArea.x2, ScreenArea.y2);
+		return FALSE;
+	    } else {
+		int width, height;
+
 		xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
-			   "Largest offscreen area available: %d x %d\n",
-			   width, height);
+			   "Memory manager initialized to (%d,%d) (%d,%d)\n",
+			   ScreenArea.x1, ScreenArea.y1, ScreenArea.x2, ScreenArea.y2);
+
+		if (xf86QueryLargestOffscreenArea(pScreen, &width, &height, 0, 0, 0)) {
+		    xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+			       "Largest offscreen area available: %d x %d\n",
+			       width, height);
+
+		    /* lines in offscreen area needed for depth buffer and textures */
+		    pATI->depthTexLines = scanlines
+			- pATIDRIServer->depthOffset / widthBytes;
+		    pATI->backLines     = scanlines
+			- pATIDRIServer->backOffset / widthBytes
+			- pATI->depthTexLines;
+		    pATI->depthTexArea  = NULL;
+		    pATI->backArea      = NULL;
+		} else {
+		    xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR, 
+			       "Unable to determine largest offscreen area available\n");
+		    return FALSE;
+		}
+
 	    }
 
-	}
+	    xf86DrvMsg(iScreen, X_INFO, "Will use %d kB of offscreen memory for XAA\n", 
+		       (offscreenBytes - pATIDRIServer->textureSize)/1024);
 
-	/*
-	 * Allocate the shared back buffer.
-	 */
-	fbarea = xf86AllocateOffscreenArea(pScreen,
-					   pScreenInfo->virtualX,
-					   pScreenInfo->virtualY,
-					   32, NULL, NULL, NULL);
-	if (fbarea)
-	{
-	    xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
-		       "Reserved back buffer from (%d,%d) to (%d,%d)\n",
-		       fbarea->box.x1, fbarea->box.y1,
-		       fbarea->box.x2, fbarea->box.y2);
-	    pATIDRIServer->backX = fbarea->box.x1;
-	    pATIDRIServer->backY = fbarea->box.y1;
-	    pATIDRIServer->backOffset = (fbarea->box.y1 * widthBytes +
-					 fbarea->box.x1 * cpp);
-	    pATIDRIServer->backPitch = pScreenInfo->displayWidth;
-	}
-	else
-	{
-	    xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
-		       "Unable to reserve back buffer\n");
-	    pATIDRIServer->backX = -1;
-	    pATIDRIServer->backY = -1;
-	    pATIDRIServer->backOffset = -1;
-	    pATIDRIServer->backPitch = -1;
-	}
+	    xf86DrvMsg(iScreen, X_INFO, "Will use back buffer at offset 0x%x\n",
+		       pATIDRIServer->backOffset);
 
-        /* Allocate the shared depth buffer */
-	/* We always want a 16-bit z-buffer, so divide scan lines in half
-	 * for 32fbbpp
-	 */
-	fbarea = xf86AllocateOffscreenArea(pScreen,
-					   pScreenInfo->virtualX,
-					   (pScreenInfo->virtualY * 2 / cpp),
-					   32, NULL, NULL, NULL);
-	if (fbarea)
-	{
-	    xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
-		       "Reserved depth buffer from (%d,%d) to (%d,%d)\n",
-		       fbarea->box.x1, fbarea->box.y1,
-		       fbarea->box.x2, fbarea->box.y2);
-	    pATIDRIServer->depthX = fbarea->box.x1;
-	    pATIDRIServer->depthY = fbarea->box.y1;
-	    pATIDRIServer->depthOffset = (fbarea->box.y1 * widthBytes +
-					  fbarea->box.x1 * cpp);
-	    pATIDRIServer->depthPitch = pScreenInfo->displayWidth;
-	}
-	else
-	{
-	    xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
-		       "Unable to reserve depth buffer\n");
-	    pATIDRIServer->depthX = -1;
-	    pATIDRIServer->depthY = -1;
-	    pATIDRIServer->depthOffset = -1;
-	    pATIDRIServer->depthPitch = -1;
-	}
+	    xf86DrvMsg(iScreen, X_INFO, "Will use depth buffer at offset 0x%x\n",
+		       pATIDRIServer->depthOffset);
 
-	if (pATIDRIServer->textureSize > 0) {
-	    xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
-		       "Reserved %d kb for local textures at offset 0x%x\n",
-		       pATIDRIServer->textureSize/1024,
-		       pATIDRIServer->textureOffset);
+	    if (pATIDRIServer->textureSize > 0) {
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+			   "Will use %d kB for local textures at offset 0x%x\n",
+			   pATIDRIServer->textureSize/1024,
+			   pATIDRIServer->textureOffset);
+	    }
 	}
     }
 #endif

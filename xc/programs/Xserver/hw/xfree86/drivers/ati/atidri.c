@@ -367,6 +367,71 @@ static void ATIDRISwapContext( ScreenPtr pScreen,
    }
 }
 
+static void ATIDRITransitionTo2d(ScreenPtr pScreen)
+{
+   ScrnInfoPtr pScreenInfo = xf86Screens[pScreen->myNum];
+   ATIPtr pATI = ATIPTR(pScreenInfo);
+
+   if (pATI->backArea) {
+      xf86FreeOffscreenArea(pATI->backArea);
+      pATI->backArea = NULL;
+   }
+   if (pATI->depthTexArea) {
+      xf86FreeOffscreenArea(pATI->depthTexArea);
+      pATI->depthTexArea = NULL;
+   }
+}
+
+static void ATIDRITransitionTo3d(ScreenPtr pScreen)
+{
+   ScrnInfoPtr pScreenInfo = xf86Screens[pScreen->myNum];
+   ATIPtr pATI = ATIPTR(pScreenInfo);
+   FBAreaPtr fbArea;
+   int width, height;
+
+   xf86PurgeUnlockedOffscreenAreas(pScreen);
+
+   xf86QueryLargestOffscreenArea(pScreen, &width, &height, 0, 0, 0);
+
+   xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+	      "Largest offscreen area available: %d x %d\n",
+	      width, height);
+
+   fbArea = xf86AllocateOffscreenArea(pScreen, pScreenInfo->displayWidth,
+				      height - pATI->depthTexLines - 
+				      pATI->backLines,
+				      pScreenInfo->displayWidth, NULL, NULL, NULL);
+
+   if (!fbArea)
+      xf86DrvMsg(pScreen->myNum, X_ERROR, "Unable to reserve placeholder "
+		 "offscreen area, you might experience screen corruption\n");
+
+   if (!pATI->backArea) {
+      pATI->backArea = 
+	 xf86AllocateOffscreenArea(pScreen, pScreenInfo->displayWidth,
+				   pATI->backLines,
+				   pScreenInfo->displayWidth,
+				   NULL, NULL, NULL);
+   }
+   if (!pATI->backArea)
+      xf86DrvMsg(pScreen->myNum, X_ERROR, "Unable to reserve offscreen area "
+		 "for back buffer, you might experience screen corruption\n");
+
+   if (!pATI->depthTexArea) {
+      pATI->depthTexArea = 
+	 xf86AllocateOffscreenArea(pScreen, pScreenInfo->displayWidth,
+				   pATI->depthTexLines,
+				   pScreenInfo->displayWidth,
+				   NULL, NULL, NULL);
+   }
+   if (!pATI->depthTexArea)
+      xf86DrvMsg(pScreen->myNum, X_ERROR, "Unable to reserve offscreen area "
+		 "for depth buffer and textures, you might experience screen corruption\n");
+
+   if (fbArea)
+      xf86FreeOffscreenArea(fbArea);
+}
+
 /* Initialize the state of the back and depth buffers. */
 static void ATIDRIInitBuffers( WindowPtr pWin, RegionPtr prgn, CARD32 indx )
 {
@@ -627,6 +692,15 @@ static Bool ATIDRIAgpInit( ScreenPtr pScreen )
    pATIDRIServer->agpMode = ATI_DEFAULT_AGP_MODE;
    pATIDRIServer->bufferSize = ATI_DEFAULT_BUFFER_SIZE;
 
+   if ( drmAgpAcquire( pATI->drmFD ) < 0 ) {
+      xf86DrvMsg( pScreen->myNum, X_WARNING, "[agp] AGP not available\n" );
+      return FALSE;
+   }
+
+   mode   = drmAgpGetMode( pATI->drmFD );        /* Default mode */
+   vendor = drmAgpVendorId( pATI->drmFD );
+   device = drmAgpDeviceId( pATI->drmFD );
+
    if (pATI->OptionAGPMode > 0 && pATI->OptionAGPMode <= ATI_AGP_MAX_MODE) {
       pATIDRIServer->agpMode = pATI->OptionAGPMode;
       xf86DrvMsg( pScreen->myNum, X_CONFIG, "[agp] Using AGP %dx Mode\n", 
@@ -636,8 +710,20 @@ static Bool ATIDRIAgpInit( ScreenPtr pScreen )
 		  pATI->OptionAGPMode );
       return FALSE;
    } else {
-      xf86DrvMsg( pScreen->myNum, X_INFO, "[agp] Using AGP %dx Mode\n", 
+      /* If no mode configured, use the default mode obtained from agpgart */
+      if ( mode & AGP_MODE_2X ) {
+	 pATIDRIServer->agpMode = 2;
+      } else if ( mode & AGP_MODE_1X ) {
+	 pATIDRIServer->agpMode = 1;
+      }
+      xf86DrvMsg( pScreen->myNum, X_DEFAULT, "[agp] Using AGP %dx Mode\n", 
 		  pATIDRIServer->agpMode );
+   }
+
+   mode &= ~AGP_MODE_MASK;
+   switch ( pATIDRIServer->agpMode ) {
+   case 2:          mode |= AGP_MODE_2X;
+   case 1: default: mode |= AGP_MODE_1X;
    }
 
    if (pATI->OptionAGPSize) {
@@ -659,23 +745,8 @@ static Bool ATIDRIAgpInit( ScreenPtr pScreen )
 	 return FALSE;
       }
    } else {
-      xf86DrvMsg( pScreen->myNum, X_INFO, "[agp] Using %d MB AGP aperture\n", 
+      xf86DrvMsg( pScreen->myNum, X_DEFAULT, "[agp] Using %d MB AGP aperture\n", 
 		  pATIDRIServer->agpSize );
-   }
-
-   if ( drmAgpAcquire( pATI->drmFD ) < 0 ) {
-      xf86DrvMsg( pScreen->myNum, X_WARNING, "[agp] AGP not available\n" );
-      return FALSE;
-   }
-
-   mode   = drmAgpGetMode( pATI->drmFD );        /* Default mode */
-   vendor = drmAgpVendorId( pATI->drmFD );
-   device = drmAgpDeviceId( pATI->drmFD );
-
-   mode &= ~AGP_MODE_MASK;
-   switch ( pATIDRIServer->agpMode ) {
-   case 2:          mode |= AGP_MODE_2X;
-   case 1: default: mode |= AGP_MODE_1X;
    }
 
    xf86DrvMsg( pScreen->myNum, X_INFO,
@@ -728,7 +799,7 @@ static Bool ATIDRIAgpInit( ScreenPtr pScreen )
 		     pATIDRIServer->bufferSize );
       }
    } else {
-      xf86DrvMsg( pScreen->myNum, X_INFO, "[agp] Using %d MB for DMA buffers\n",
+      xf86DrvMsg( pScreen->myNum, X_DEFAULT, "[agp] Using %d MB for DMA buffers\n",
 		  pATIDRIServer->bufferSize );
    }
 
@@ -814,8 +885,12 @@ static Bool ATIDRIAgpInit( ScreenPtr pScreen )
 
    /* 1 = generate all reads as high priority */
    /* 0 = generate all reads as their default priority (default) */
-   /* Setting this only works for me at AGP 1x mode, so I'm leaving it disabled (LLD) */
-   cntl &= ~HIGH_PRIORITY_READ_EN;
+   /* Setting this only works for me at AGP 1x mode (LLD) */
+   if (pATIDRIServer->agpMode == 1) {
+      cntl |= HIGH_PRIORITY_READ_EN;
+   } else {
+      cntl &= ~HIGH_PRIORITY_READ_EN;
+   }
 
    /* Vertex buffers are at AGP offset 0 */
    outm( AGP_BASE, pATIDRIServer->bufferHandle );
@@ -1073,6 +1148,8 @@ Bool ATIDRIScreenInit( ScreenPtr pScreen )
    pDRIInfo->SwapContext	= ATIDRISwapContext;
    pDRIInfo->InitBuffers	= ATIDRIInitBuffers;
    pDRIInfo->MoveBuffers	= ATIDRIMoveBuffers;
+   pDRIInfo->TransitionTo2d     = ATIDRITransitionTo2d;
+   pDRIInfo->TransitionTo3d     = ATIDRITransitionTo3d;
    pDRIInfo->bufferRequests	= DRI_ALL_WINDOWS;
 
    pDRIInfo->createDummyCtx     = TRUE;
@@ -1147,11 +1224,9 @@ Bool ATIDRIScreenInit( ScreenPtr pScreen )
 
    pATIDRIServer->IsPCI = (pATI->BusType == ATI_BUS_PCI || pATI->OptionIsPCI) ? TRUE : FALSE;
 
-   if ( pATIDRIServer->IsPCI && pATI->OptionIsPCI ) {
-      if ( pATI->BusType != ATI_BUS_PCI ) {
-	 outm( AGP_BASE, 0 );
-	 outm( AGP_CNTL, 0 );
-      }
+   if ( pATI->BusType != ATI_BUS_PCI && pATI->OptionIsPCI ) {
+       outm( AGP_BASE, 0 );
+       outm( AGP_CNTL, 0 );
        xf86DrvMsg(pScreen->myNum, X_CONFIG, "[dri] Forcing PCI mode\n");
    }
 
@@ -1177,7 +1252,7 @@ Bool ATIDRIScreenInit( ScreenPtr pScreen )
 			pATIDRIServer->bufferSize );
 	 }
       } else {
-	 xf86DrvMsg( pScreen->myNum, X_INFO, "[pci] Using %d MB DMA buffer size\n",
+	 xf86DrvMsg( pScreen->myNum, X_DEFAULT, "[pci] Using %d MB DMA buffer size\n",
 		     pATIDRIServer->bufferSize );
       }
    }
