@@ -1,0 +1,123 @@
+3dfx Voodoo5 Conformance results
+Date: 4 June 2001
+Tester:  Brian Paul
+
+
+32bpp:
+
+conform -d 42 -v 2 -direct
+
+-p 0
+
+    Stencil Plane Operation test (Test number #22) failed.  *
+    Blend test (Test number #26) failed.  *
+    CopyPixels test (Test number #30) failed.
+    Horizontal and Vertical Line test (Test number #37) failed.
+    Fog Exponential test (Test number #66) failed.  **
+    Fog Linear test (Test number #67) failed.  **
+    Texture Border test (Test number #69) failed.  ****
+    Mipmaps Interpolation test (Test number #71) failed.
+
+-p 1
+
+    Depth Buffer Function test (Test number #25) failed.  *
+    Fog Exponential test (Test number #66) failed.  **
+    Fog Linear test (Test number #67) failed. **
+
+-p 2  ***
+
+    Matrix Stack Mixing test (Test number #4) failed.  **,***
+    Vertex Order test (Test number #5) failed.  **, ***
+    Transformations test (Test number #6) failed.
+    Viewport Transformation test (Test number #8) failed.
+    Buffer Corners test (Test number #10) failed.
+    Buffer Color test (Test number #11) failed.
+    Color Ramp test (Test number #12) failed.
+    Mask test (Test number #13) failed.
+    Scissor test (Test number #18) failed.
+    Stencil Plane Operation test (Test number #22) failed.
+    Stencil Plane Function test (Test number #23) failed.
+    Depth Buffer Function test (Test number #25) failed.
+    Blend test (Test number #26) failed.
+    DrawPixels test (Test number #29) failed.
+    CopyPixels test (Test number #30) failed.
+    Point Rasterization test (Test number #32) failed.
+    Line Rasterization test (Test number #34) failed.
+    Horizontal and Vertical Line test (Test number #37) failed.
+    Triangle Rasterization test (Test number #38) failed.
+    Triangle Tile test (Test number #39) failed.
+    Quad Rasterization test (Test number #42) failed.
+    Polygon Face test (Test number #43) failed.
+    Polygon Cull test (Test number #44) failed.
+    Polygon Edge test (Test number #46) failed.
+    Fog Exponential test (Test number #66) failed.
+    Fog Linear test (Test number #67) failed.
+    Texture Decal test (Test number #68) failed.
+    Texture Border test (Test number #69) failed.  ****
+    Mipmaps Selection test (Test number #70) failed.
+    Mipmaps Interpolation test (Test number #71) failed.
+    Display Lists test (Test number #72) failed.
+    Evaluator test (Test number #73) failed.
+    Evaluator Color test (Test number #74) failed.
+
+-p 3  ***
+
+    Matrix Stack Mixing test (Test number #4) failed.  **,***
+    Vertex Order test (Test number #5) failed.  **, ***
+    Transformations test (Test number #6) failed.
+    Viewport Transformation test (Test number #8) failed.
+    Buffer Corners test (Test number #10) failed.
+    Buffer Color test (Test number #11) failed.
+    Color Ramp test (Test number #12) failed.
+    Mask test (Test number #13) failed.
+    Scissor test (Test number #18) failed.
+    Stencil Plane Operation test (Test number #22) failed.
+    Stencil Plane Function test (Test number #23) failed.
+    Depth Buffer Function test (Test number #25) failed.
+    Blend test (Test number #26) failed.
+    DrawPixels test (Test number #29) failed.
+    CopyPixels test (Test number #30) failed.
+    Point Rasterization test (Test number #32) failed.
+    Line Rasterization test (Test number #34) failed.
+    Horizontal and Vertical Line test (Test number #37) failed.
+    Triangle Rasterization test (Test number #38) failed.
+    Triangle Tile test (Test number #39) failed.
+    Quad Rasterization test (Test number #42) failed.
+    Polygon Face test (Test number #43) failed.
+    Polygon Cull test (Test number #44) failed.
+    Polygon Edge test (Test number #46) failed.
+    Fog Exponential test (Test number #66) failed.
+    Fog Linear test (Test number #67) failed.
+    Texture Decal test (Test number #68) failed.
+    Texture Border test (Test number #69) failed.  ****
+    Mipmaps Selection test (Test number #70) failed.
+    Mipmaps Interpolation test (Test number #71) failed.
+    Display Lists test (Test number #72) failed.
+    Evaluator test (Test number #73) failed.
+    Evaluator Color test (Test number #74) failed.
+
+-p 4  ***
+
+    Stencil Plane Operation test (Test number #22) failed.
+    Blend test (Test number #26) failed.
+    CopyPixels test (Test number #30) failed.
+    Horizontal and Vertical Line test (Test number #37) failed.
+    Fog Exponential test (Test number #66) failed.
+    Fog Linear test (Test number #67) failed.
+    Texture Border test (Test number #69) failed.  ****
+    Mipmaps Interpolation test (Test number #71) failed.
+
+
+
+* = Test uses glBegin(GL_POINTS) to test the feature.  For some reason
+Glide draws each GR_POINT with two pixels on top of each other.  This
+causes blending, stencil and other operations to get fouled up.  If we
+draw triangles instead of points the test passes.
+
+** = Fog in orthographic mode is broken in Glide.
+
+*** = -p [1234] enable fog, blending, etc in such a way that they should
+have no net effect.  These tests probably fail because of the fog and
+GR_POINT problems mentioned above.
+
+**** = 3dfx / Glide doesn't have a texture border color feature
