@@ -188,10 +188,12 @@ static void RADEONCPWaitForIdle(ScrnInfoPtr pScrn)
     RADEONInfoPtr info = RADEONPTR(pScrn);
     int ret, i;
 
+#ifdef RADEON_DRI_REINIT
     if (!info->directRenderingEnabled) {
 	RADEONWaitForIdle(pScrn);
 	return;
     }
+#endif
 
     FLUSH_RING();
 
@@ -1134,10 +1136,12 @@ static void RADEONCPSetupForSolidFill(ScrnInfoPtr pScrn,
     RADEONInfoPtr info = RADEONPTR(pScrn);
     RING_LOCALS;
 
+#ifdef RADEON_DRI_REINIT
     if (!info->directRenderingEnabled) {
 	RADEONSetupForSolidFill(pScrn, color, rop, planemask);
 	return;
     }
+#endif
 
     RADEONCP_REFRESH( pScrn, info );
 
@@ -1166,10 +1170,12 @@ static void RADEONCPSubsequentSolidFillRect(ScrnInfoPtr pScrn,
     RADEONInfoPtr info  = RADEONPTR(pScrn);
     RING_LOCALS;
 
+#ifdef RADEON_DRI_REINIT
     if (!info->directRenderingEnabled) {
 	RADEONSubsequentSolidFillRect(pScrn, x, y, w, h);
 	return;
     }
+#endif
 
     RADEONCP_REFRESH( pScrn, info );
 
@@ -1193,11 +1199,13 @@ static void RADEONCPSetupForScreenToScreenCopy(ScrnInfoPtr pScrn,
     RADEONInfoPtr info = RADEONPTR(pScrn);
     RING_LOCALS;
 
+#ifdef RADEON_DRI_REINIT
     if (!info->directRenderingEnabled) {
 	RADEONSetupForScreenToScreenCopy(pScrn, xdir, ydir, rop, planemask,
 					 trans_color);
 	return;
     }
+#endif
 
     RADEONCP_REFRESH( pScrn, info );
 
@@ -1244,10 +1252,12 @@ static void RADEONCPSubsequentScreenToScreenCopy(ScrnInfoPtr pScrn,
     RADEONInfoPtr info = RADEONPTR(pScrn);
     RING_LOCALS;
 
+#ifdef RADEON_DRI_REINIT
     if (!info->directRenderingEnabled) {
 	RADEONSubsequentScreenToScreenCopy(pScrn, xa, ya, xb, yb, w, h);
 	return;
     }
+#endif
 
     RADEONCP_REFRESH( pScrn, info );
 
@@ -1279,11 +1289,13 @@ static void RADEONCPSetupForScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn
     RADEONInfoPtr info = RADEONPTR(pScrn);
     RING_LOCALS;
 
+#ifdef RADEON_DRI_REINIT
     if (!info->directRenderingEnabled) {
 	RADEONSetupForScanlineCPUToScreenColorExpandFill(pScrn, fg, bg, rop,
 							 planemask);
 	return;
     }
+#endif
 
     RADEONCP_REFRESH( pScrn, info );
 
@@ -1324,11 +1336,13 @@ static void RADEONCPSetupForScanlineImageWrite(ScrnInfoPtr pScrn,
     RADEONInfoPtr info = RADEONPTR(pScrn);
     RING_LOCALS;
 
+#ifdef RADEON_DRI_REINIT
     if (!info->directRenderingEnabled) {
 	RADEONSetupForScanlineImageWrite(pScrn, rop, planemask, trans_color,
 					 bpp, depth);
 	return;
     }
+#endif
 
     RADEONCP_REFRESH( pScrn, info );
 
@@ -1412,11 +1426,13 @@ static void RADEONCPSubsequentScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pSc
 {
     RADEONInfoPtr info = RADEONPTR(pScrn);
 
+#ifdef RADEON_DRI_REINIT
     if (!info->directRenderingEnabled) {
 	RADEONSubsequentScanlineCPUToScreenColorExpandFill(pScrn, x, y, w, h,
 							   skipleft);
 	return;
     }
+#endif
 
     info->scanline_x      = x;
     info->scanline_y      = y;
@@ -1447,10 +1463,12 @@ static void RADEONCPSubsequentScanlineImageWriteRect(ScrnInfoPtr pScrn,
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     int           pad         = 0; /* 32bpp */
 
+#ifdef RADEON_DRI_REINIT
     if (!info->directRenderingEnabled) {
 	RADEONSubsequentScanlineImageWriteRect(pScrn, x, y, w, h, skipleft);
 	return;
     }
+#endif
 
     if (pScrn->bitsPerPixel == 8) pad = 3;
     else if (pScrn->bitsPerPixel == 16) pad = 1;
@@ -1482,10 +1500,12 @@ static void RADEONCPSubsequentScanline(ScrnInfoPtr pScrn,
 {
     RADEONInfoPtr info = RADEONPTR(pScrn);
 
+#ifdef RADEON_DRI_REINIT
     if (!info->directRenderingEnabled) {
 	RADEONSubsequentScanline(pScrn, bufno);
 	return;
     }
+#endif
 
     if ( RADEON_VERBOSE )
         xf86DrvMsg( pScrn->scrnIndex, X_INFO,
@@ -1514,10 +1534,12 @@ static void RADEONCPSetupForSolidLine(ScrnInfoPtr pScrn,
     RADEONInfoPtr info = RADEONPTR(pScrn);
     RING_LOCALS;
 
+#ifdef RADEON_DRI_REINIT
     if (!info->directRenderingEnabled) {
 	RADEONSetupForSolidLine(pScrn, color, rop, planemask);
 	return;
     }
+#endif
 
     BEGIN_RING( 6 );
     OUT_RING_REG(RADEON_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
@@ -1546,10 +1568,12 @@ static void RADEONCPSubsequentSolidTwoPointLine(ScrnInfoPtr pScrn,
     RADEONInfoPtr info = RADEONPTR(pScrn);
     RING_LOCALS;
 
+#ifdef RADEON_DRI_REINIT
     if (!info->directRenderingEnabled) {
 	RADEONSubsequentSolidTwoPointLine(pScrn, xa, ya, xb, yb, flags);
 	return;
     }
+#endif
 
     BEGIN_RING( 4 );
 
@@ -1572,10 +1596,12 @@ static void RADEONCPSubsequentSolidHorVertLine(ScrnInfoPtr pScrn,
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     RING_LOCALS;
 
+#ifdef RADEON_DRI_REINIT
     if (!info->directRenderingEnabled) {
 	RADEONSubsequentSolidHorVertLine(pScrn, x, y, len, dir );
 	return;
     }
+#endif
 
     BEGIN_RING( 6 );
 
@@ -1612,11 +1638,13 @@ static void RADEONCPSetupForDashedLine(ScrnInfoPtr pScrn,
     CARD32        pat         = *(CARD32 *)(pointer)pattern;
     RING_LOCALS;
 
+#ifdef RADEON_DRI_REINIT
     if (!info->directRenderingEnabled) {
 	RADEONSetupForDashedLine(pScrn, fg, bg, rop, planemask, length,
 				 pattern);
 	return;
     }
+#endif
 
     switch (length) {
     case  2: pat |= pat <<  2;  /* fall through */
@@ -1650,11 +1678,13 @@ static void RADEONCPSubsequentDashedTwoPointLine(ScrnInfoPtr pScrn,
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     RING_LOCALS;
 
+#ifdef RADEON_DRI_REINIT
     if (!info->directRenderingEnabled) {
 	RADEONSubsequentDashedTwoPointLine(pScrn, xa, ya, xb, yb, flags,
 					   phase);
 	return;
     }
+#endif
 
     if (!(flags & OMIT_LAST))
 	{
@@ -1675,10 +1705,12 @@ static void RADEONCPSetClippingRectangle(ScrnInfoPtr pScrn,
 	RADEONInfoPtr   info        = RADEONPTR(pScrn);
 	unsigned long tmp1 = 0, tmp2 = 0;
 
+#ifdef RADEON_DRI_REINIT
 	if (!info->directRenderingEnabled) {
 		RADEONSetClippingRectangle(pScrn, xa, ya, xb, yb);
 		return;
 	}
+#endif
 
 	if(xa < 0)
 	{
@@ -1728,10 +1760,12 @@ RADEONCPDisableClipping(ScrnInfoPtr pScrn)
 	/* unsigned char *RADEONMMIO = info->MMIO;*/
     RING_LOCALS;
 
+#ifdef RADEON_DRI_REINIT
     if (!info->directRenderingEnabled) {
 	RADEONDisableClipping(pScrn);
 	return;
     }
+#endif
 
     BEGIN_RING( 3 );
     OUT_RING_REG(RADEON_DP_GUI_MASTER_CNTL, 
@@ -1928,10 +1962,14 @@ static void RADEONCPAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
 					       | LEFT_EDGE_CLIPPING_NEGATIVE_X;
     a->NumScanlineColorExpandBuffers   = 1;
     a->ScanlineColorExpandBuffers      = info->scratch_buffer;
+#ifdef RADEON_DRI_REINIT
     info->scratch_save                 = xalloc(((pScrn->virtualX+31)/32*4)
 					    + (pScrn->virtualX
 					    * info->CurrentLayout.pixel_bytes));
     info->scratch_buffer[0]            = info->scratch_save;
+#else
+    info->scratch_buffer[0]            = NULL;
+#endif
     a->SetupForScanlineCPUToScreenColorExpandFill
 	= RADEONCPSetupForScanlineCPUToScreenColorExpandFill;
     a->SubsequentScanlineCPUToScreenColorExpandFill
@@ -1941,7 +1979,6 @@ static void RADEONCPAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
 				/* ImageWrite */
     a->NumScanlineImageWriteBuffers    = 1;
     a->ScanlineImageWriteBuffers       = info->scratch_buffer;
-    info->scratch_buffer[0]            = info->scratch_save;
     a->SetupForScanlineImageWrite      = RADEONCPSetupForScanlineImageWrite;
     a->SubsequentScanlineImageWriteRect
 	= RADEONCPSubsequentScanlineImageWriteRect;

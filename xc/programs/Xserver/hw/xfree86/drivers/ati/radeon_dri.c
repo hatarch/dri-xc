@@ -1565,10 +1565,14 @@ Bool RADEONDRIFinishScreenInit(ScreenPtr pScreen)
    /* Have shadow run only while there is 3d active.
     */
     if (info->allowPageFlip /*  && info->drmMinor >= 3 */) {
+#ifdef RADEON_DRI_REINIT
 	if (!info->directRenderingInitialized) {
+#endif
 	    shadowSetup (pScreen);
 	    shadowAdd( pScreen, 0, RADEONDRIShadowUpdate, 0, 0, 0 );
+#ifdef RADEON_DRI_REINIT
 	}
+#endif
     }
     else
        info->allowPageFlip = 0;

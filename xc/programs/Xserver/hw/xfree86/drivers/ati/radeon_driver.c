@@ -2921,7 +2921,9 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	info->directRenderingEnabled = RADEONDRIFinishScreenInit(pScreen);
     }
     if (info->directRenderingEnabled) {
+#ifdef RADEON_DRI_REINIT
 	info->directRenderingInitialized = TRUE;
+#endif
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Direct rendering enabled\n");
     } else {
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Direct rendering disabled\n");
@@ -4439,7 +4441,9 @@ Bool RADEONEnterVT(int scrnIndex, int flags)
     ScrnInfoPtr   pScrn = xf86Screens[scrnIndex];
     RADEONInfoPtr info  = RADEONPTR(pScrn);
 #ifdef XF86DRI
+#ifdef RADEON_DRI_REINIT
     Bool directRenderingWasEnabled = info->directRenderingEnabled;
+#endif
 #endif
 
     RADEONTRACE(("RADEONEnterVT\n"));
@@ -4456,6 +4460,7 @@ Bool RADEONEnterVT(int scrnIndex, int flags)
 	RADEONEngineRestore(pScrn);
 
 #ifdef XF86DRI
+#ifdef RADEON_DRI_REINIT
     if (!info->directRenderingEnabled && info->directRenderingInitialized) {
 	if (RADEONDRIScreenInit(pScrn->pScreen)
 	    && RADEONDRIFinishScreenInit(pScrn->pScreen)) {
@@ -4465,6 +4470,7 @@ Bool RADEONEnterVT(int scrnIndex, int flags)
 		       "Direct rendering disabled after VT switch.\n");
 	}
     }
+#endif
 
     if (info->directRenderingEnabled) {
 	/* This seems to fix that !@#$ irritating switch to VT and back X-freeze
@@ -4476,9 +4482,10 @@ Bool RADEONEnterVT(int scrnIndex, int flags)
 
 	RADEONCP_START(pScrn, info);
 
-	if (directRenderingWasEnabled) {
+#ifdef RADEON_DRI_REINIT
+	if (directRenderingWasEnabled)
+#endif
 	    DRIUnlock(pScrn->pScreen);
-	}
     }
 #endif
 
@@ -4497,13 +4504,17 @@ void RADEONLeaveVT(int scrnIndex, int flags)
     RADEONTRACE(("RADEONLeaveVT\n"));
 #ifdef XF86DRI
     if (info->directRenderingEnabled) {
+#ifdef RADEON_DRI_REINIT
 	if (info->have3DWindows) {
+#endif
 	    DRILock(pScrn->pScreen, 0);
 	    RADEONCP_STOP(pScrn, info);
+#ifdef RADEON_DRI_REINIT
 	} else {
 	    RADEONDRICloseScreen(pScrn->pScreen);
 	    info->directRenderingEnabled = FALSE;
 	}
+#endif
     }
 #endif
 
