@@ -24,9 +24,10 @@ static void s3vSetTexImages( s3vContextPtr vmesa,
    const struct gl_texture_image *baseImage = tObj->Image[tObj->BaseLevel];
    GLint firstLevel, lastLevel, numLevels;
    GLint log2Width, log2Height;
+#if TEX_DEBUG_ON
    static unsigned int times=0;
-
    DEBUG_TEX(("*** s3vSetTexImages: #%i ***\n", ++times));
+#endif
 
    t->texelBytes = 2; /* FIXME: always 2 ? */
 
@@ -96,17 +97,20 @@ static void s3vUpdateTexEnv( GLcontext *ctx, GLuint unit )
    const struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
    const struct gl_texture_object *tObj = texUnit->_Current;
    const GLuint format = tObj->Image[tObj->BaseLevel]->Format;
+/*
    s3vTextureObjectPtr t = (s3vTextureObjectPtr)tObj->DriverData;
    GLuint tc;
+*/
    GLuint alpha = 0;
    CARD32 cmd = vmesa->CMD;
+#if TEX_DEBUG_ON
    static unsigned int times=0;
+   DEBUG_TEX(("*** s3vUpdateTexEnv: %i ***\n", ++times));
+#endif
 
    cmd &= ~TEX_COL_MASK;
    cmd &= ~TEX_BLEND_MAKS;
 /*   cmd &= ~ALPHA_BLEND_MASK; */
-
-   DEBUG_TEX(("*** s3vUpdateTexEnv: %i ***\n", ++times));
 
    DEBUG(("format = "));
 
@@ -202,10 +206,11 @@ static void s3vUpdateTexUnit( GLcontext *ctx, GLuint unit )
    s3vContextPtr vmesa = S3V_CONTEXT(ctx);
    struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
    CARD32 cmd = vmesa->CMD;
+#if TEX_DEBUG_ON
    static unsigned int times=0;
-
    DEBUG_TEX(("*** s3vUpdateTexUnit: %i ***\n", ++times));
    DEBUG_TEX(("and vmesa->CMD was 0x%x\n", vmesa->CMD));
+#endif
 
    if (texUnit->_ReallyEnabled == TEXTURE0_2D) 
    {
@@ -278,9 +283,10 @@ static void s3vUpdateTexUnit( GLcontext *ctx, GLuint unit )
 void s3vUpdateTextureState( GLcontext *ctx )
 {
    s3vContextPtr vmesa = S3V_CONTEXT(ctx);
+#if TEX_DEBUG_ON
    static unsigned int times=0;
-
    DEBUG_TEX(("*** s3vUpdateTextureState: #%i ***\n", ++times));
+#endif
 
    if (!ctx->Texture._ReallyEnabled) {
 		DEBUG_TEX(("!ctx->Texture._ReallyEnabled\n"));

@@ -92,12 +92,12 @@ extern int prevLockLine;
     /* VALIDATE_DRAWABLE_INFO_NO_LOCK_POST(vmesa); */
 
 #define S3V_SIMPLE_LOCK( vmesa ) \
-	ioctl(vmesa->driFd, 0x6a) 
+	ioctl(vmesa->driFd, 0x4a) 
 
 #define S3V_SIMPLE_FLUSH_LOCK( vmesa ) \
-	ioctl(vmesa->driFd, 0x6b) 
+	ioctl(vmesa->driFd, 0x4b) 
 
 #define S3V_SIMPLE_UNLOCK( vmesa ) \
-	ioctl(vmesa->driFd, 0x6c) 
+	ioctl(vmesa->driFd, 0x4c) 
 
 #endif /* __S3V_LOCK_H__ */

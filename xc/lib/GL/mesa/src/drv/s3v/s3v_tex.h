@@ -5,10 +5,12 @@
 #ifndef _S3V_TEX_H
 #define _S3V_TEX_H
 
-#if 1
-        #define DEBUG_TEX(str) /* str */
-#else
+#define TEX_DEBUG_ON 0
+
+#if TEX_DEBUG_ON
         #define DEBUG_TEX(str) printf str
+#else
+        #define DEBUG_TEX(str) /* str */
 #endif
 
 #define _TEXFLUSH 1 /* flush before uploading */

@@ -23,9 +23,10 @@ void s3vUpdateTexLRU( s3vContextPtr vmesa, s3vTextureObjectPtr t );
 
 void s3vDestroyTexObj(s3vContextPtr vmesa, s3vTextureObjectPtr t)
 {
+#if TEX_DEBUG_ON
    static unsigned int times=0;
-
    DEBUG_TEX(("*** s3vDestroyTexObj: #%i ***\n", ++times));
+#endif
 
    if (!t) return;
 
@@ -70,10 +71,11 @@ void s3vDestroyTexObj(s3vContextPtr vmesa, s3vTextureObjectPtr t)
 
 void s3vSwapOutTexObj(s3vContextPtr vmesa, s3vTextureObjectPtr t)
 {
-   int i;
+/*   int i; */
+#if TEX_DEBUG_ON
    static unsigned int times=0;
-
    DEBUG_TEX(("*** s3vSwapOutTexObj: #%i ***\n", ++times));
+#endif
 
    if (t->MemBlock) {
 
@@ -102,8 +104,9 @@ static void s3vUploadTexLevel( s3vContextPtr vmesa, s3vTextureObjectPtr t,
 	/* int offset = 0; */
 	int words;
 	CARD32* dest;
+#if TEX_DEBUG_ON
 	static unsigned int times=0;
-
+#endif
 	if ( !image ) return;
 	if (image->Data == 0) return;
 
@@ -305,9 +308,11 @@ void s3vPrintLocalLRU( s3vContextPtr vmesa )
 {
    s3vTextureObjectPtr t;
    int sz = 1 << (vmesa->s3vScreen->logTextureGranularity);
-   static unsigned int times=0;
 
+#if TEX_DEBUG_ON
+   static unsigned int times=0;
    DEBUG_TEX(("*** s3vPrintLocalLRU: #%i ***\n", ++times));
+#endif
 
    foreach( t, &vmesa->TexObjList ) {
       if (!t->globj)
@@ -327,9 +332,10 @@ void s3vPrintGlobalLRU( s3vContextPtr vmesa )
 {
    int i, j;
    S3VTexRegionPtr list = vmesa->sarea->texList;
+#if TEX_DEBUG_ON
    static unsigned int times=0;
-
    DEBUG_TEX(("*** s3vPrintGlobalLRU: #%i ***\n", ++times));
+#endif
 
    for (i = 0, j = S3V_NR_TEX_REGIONS ; i < S3V_NR_TEX_REGIONS ; i++) {
       fprintf(stderr, "list[%d] age %d next %d prev %d\n",
@@ -348,9 +354,11 @@ void s3vResetGlobalLRU( s3vContextPtr vmesa )
    S3VTexRegionPtr list = vmesa->sarea->texList;
    int sz = 1 << vmesa->s3vScreen->logTextureGranularity;
    int i;
-   static unsigned int times=0;
 
+#if TEX_DEBUG_ON
+   static unsigned int times=0;
    DEBUG_TEX(("*** s3vResetGlobalLRU: #%i ***\n", ++times));
+#endif
 
    /* (Re)initialize the global circular LRU list.  The last element
     * in the array (S3V_NR_TEX_REGIONS) is the sentinal.  Keeping it
@@ -383,9 +391,11 @@ void s3vUpdateTexLRU( s3vContextPtr vmesa, s3vTextureObjectPtr t )
    int end = (t->MemBlock->ofs + t->MemBlock->size - 1) >> logsz;
    S3VTexRegionPtr list = vmesa->sarea->texList;
 */
-   static unsigned int times=0;
 
+#if TEX_DEBUG_ON
+   static unsigned int times=0;
    DEBUG_TEX(("*** s3vUpdateTexLRU: #%i ***\n", ++times));
+#endif
 
    vmesa->texAge = ++vmesa->sarea->texAge;
 
@@ -430,9 +440,10 @@ void s3vTexturesGone( s3vContextPtr vmesa,
 		       GLuint in_use )
 {
    s3vTextureObjectPtr t, tmp;
+#if TEX_DEBUG_ON
    static unsigned int times=0;
-
    DEBUG_TEX(("*** s3vTexturesGone: #%i ***\n", ++times));
+#endif
 
    foreach_s ( t, tmp, &vmesa->TexObjList ) {
 
@@ -488,11 +499,14 @@ void s3vUploadTexImages( s3vContextPtr vmesa, s3vTextureObjectPtr t )
 	int i;
 	int ofs;
 	int numLevels;
+#if TEX_DEBUG_ON
 	static unsigned int times=0;
+	static unsigned int try=0;
 
 	DEBUG_TEX(("*** s3vUploadTexImages: #%i ***\n", ++times));
 	DEBUG_TEX(("vmesa->texHeap = 0x%x; t->totalSize = %i\n",
-								(unsigned int)vmesa->texHeap, t->totalSize));
+		(unsigned int)vmesa->texHeap, t->totalSize));
+#endif
 
 	/* Do we need to eject LRU texture objects?
 	 */
@@ -500,7 +514,7 @@ void s3vUploadTexImages( s3vContextPtr vmesa, s3vTextureObjectPtr t )
 
 		while (1)
 		{
-			int try = 0;
+			/* int try = 0; */
 			DEBUG_TEX(("trying to alloc mem for tex (try %i)\n", ++try));
 
 			t->MemBlock = mmAllocMem( vmesa->texHeap, t->totalSize, 12, 0 );

@@ -26,7 +26,9 @@ extern void s3vDestroyTexObj(s3vContextPtr vmesa, s3vTextureObjectPtr t);
 /*
 static GLuint s3vComputeLodBias(GLfloat bias)
 {
+#if TEX_DEBUG_ON
 	DEBUG_TEX(("*** s3vComputeLodBias ***\n"));
+#endif
 	return bias;
 }
 */
@@ -37,9 +39,10 @@ static void s3vSetTexWrapping(s3vContextPtr vmesa,
 {
 	CARD32 t0 = t->TextureCMD;
 	CARD32 cmd = vmesa->CMD;
+#if TEX_DEBUG_ON
 	static unsigned int times=0;
-
 	DEBUG_TEX(("*** s3vSetTexWrapping: #%i ***\n", ++times));
+#endif
 
 
 	t0 &= ~TEX_WRAP_MASK;
@@ -63,9 +66,10 @@ static void s3vSetTexFilter(s3vContextPtr vmesa,
 {
 	CARD32 t0 = t->TextureCMD;
 	CARD32 cmd = vmesa->CMD;
+#if TEX_DEBUG_ON
 	static unsigned int times=0;
-
 	DEBUG_TEX(("*** s3vSetTexFilter: #%i ***\n", ++times));
+#endif
 
 	t0 &= ~TEX_FILTER_MASK;
 	cmd &= ~TEX_FILTER_MASK;
@@ -131,9 +135,10 @@ static void s3vSetTexBorderColor(s3vContextPtr vmesa,
 				  s3vTextureObjectPtr t, 
 				  GLubyte color[4])
 {
+#if TEX_DEBUG_ON
 	static unsigned int times=0;
-
 	DEBUG_TEX(("*** s3vSetTexBorderColor: #%i ***\n", ++times));
+#endif
 
 	/*FIXME: it should depend on tex col format */
 	/* switch(t0 ... t->TextureColorMode) */
@@ -153,9 +158,10 @@ static void s3vTexParameter( GLcontext *ctx, GLenum target,
 {
 	s3vContextPtr vmesa = S3V_CONTEXT(ctx);
 	s3vTextureObjectPtr t = (s3vTextureObjectPtr) tObj->DriverData;
+#if TEX_DEBUG_ON
 	static unsigned int times=0;
-
 	DEBUG_TEX(("*** s3vTexParameter: #%i ***\n", ++times));
+#endif
    
 	if (!t) return;
 
@@ -212,9 +218,10 @@ static void s3vTexEnv( GLcontext *ctx, GLenum target,
 {
 	s3vContextPtr vmesa = S3V_CONTEXT( ctx );
 	GLuint unit = ctx->Texture.CurrentUnit;
+#if TEX_DEBUG_ON
 	static unsigned int times=0;
-
 	DEBUG_TEX(("*** s3vTexEnv: #%i ***\n", ++times));
+#endif
 
 	/* Only one env color.  Need a fallback if env colors are different
 	 * and texture setup references env color in both units.  
@@ -264,9 +271,10 @@ static void s3vTexImage1D( GLcontext *ctx, GLenum target, GLint level,
 {
 	s3vContextPtr vmesa = S3V_CONTEXT( ctx );
 	s3vTextureObjectPtr t = (s3vTextureObjectPtr) texObj->DriverData;
+#if TEX_DEBUG_ON
 	static unsigned int times=0;
-
 	DEBUG_TEX(("*** s3vTexImage1D: #%i ***\n", ++times));
+#endif
 
 #if 1 
 	if (t) {
@@ -298,9 +306,11 @@ static void s3vTexSubImage1D( GLcontext *ctx,
 {
 	s3vContextPtr vmesa = S3V_CONTEXT( ctx );
 	s3vTextureObjectPtr t = (s3vTextureObjectPtr) texObj->DriverData;
+#if TEX_DEBUG_ON
 	static unsigned int times=0;
-
 	DEBUG_TEX(("*** s3vTexSubImage1D: #%i ***\n", ++times));
+#endif
+
 #if 1
 	if (t) {
 #if _TEXFLUSH
@@ -328,9 +338,12 @@ static void s3vTexImage2D( GLcontext *ctx, GLenum target, GLint level,
 {
 	s3vContextPtr vmesa = S3V_CONTEXT( ctx );
 	s3vTextureObjectPtr t = (s3vTextureObjectPtr) texObj->DriverData;
-	static unsigned int times=0;
 
+#if TEX_DEBUG_ON
+	static unsigned int times=0;
 	DEBUG_TEX(("*** s3vTexImage2D: #%i ***\n", ++times));
+#endif
+
 #if 1 
 	if (t) {
 #if _TEXFLUSH
@@ -361,9 +374,11 @@ static void s3vTexSubImage2D( GLcontext *ctx,
 {
 	s3vContextPtr vmesa = S3V_CONTEXT( ctx );
 	s3vTextureObjectPtr t = (s3vTextureObjectPtr) texObj->DriverData;
+#if TEX_DEBUG_ON
 	static unsigned int times=0;
-
 	DEBUG_TEX(("*** s3vTexSubImage2D: #%i ***\n", ++times));
+#endif
+
 #if 1
 	if (t) {
 #if _TEXFLUSH
@@ -388,9 +403,10 @@ static void s3vBindTexture( GLcontext *ctx, GLenum target,
 	s3vContextPtr vmesa = S3V_CONTEXT( ctx );
 	s3vTextureObjectPtr t = (s3vTextureObjectPtr) tObj->DriverData;
 	CARD32 cmd = vmesa->CMD;
+#if TEX_DEBUG_ON
 	static unsigned int times=0;
-
 	DEBUG_TEX(("*** s3vBindTexture: #%i ***\n", ++times));
+#endif
 
 	if (!t) {
 /*
@@ -447,9 +463,10 @@ static void s3vBindTexture( GLcontext *ctx, GLenum target,
 static void s3vDeleteTexture( GLcontext *ctx, struct gl_texture_object *tObj )
 {
 	s3vTextureObjectPtr t = (s3vTextureObjectPtr)tObj->DriverData;
+#if TEX_DEBUG_ON
 	static unsigned int times=0;
-
 	DEBUG_TEX(("*** s3vDeleteTexture: #%i ***\n", ++times));
+#endif
 
 	if (t) {
 		s3vContextPtr vmesa = S3V_CONTEXT( ctx );
@@ -470,9 +487,10 @@ static GLboolean s3vIsTextureResident( GLcontext *ctx,
 					struct gl_texture_object *tObj )
 {
 	s3vTextureObjectPtr t = (s3vTextureObjectPtr)tObj->DriverData;
+#if TEX_DEBUG_ON
 	static unsigned int times=0;
-
 	DEBUG_TEX(("*** s3vIsTextureResident: #%i ***\n", ++times));
+#endif
    
 	return (t && t->MemBlock);
 }
@@ -482,9 +500,10 @@ static void s3vInitTextureObjects( GLcontext *ctx )
 	/* s3vContextPtr vmesa = S3V_CONTEXT(ctx); */
 	struct gl_texture_object *texObj;
 	GLuint tmp = ctx->Texture.CurrentUnit;
+#if TEX_DEBUG_ON
 	static unsigned int times=0;
-
 	DEBUG_TEX(("*** s3vInitTextureObjects: #%i ***\n", ++times));
+#endif
 
 #if 1
 	ctx->Texture.CurrentUnit = 0;
@@ -512,9 +531,10 @@ static void s3vInitTextureObjects( GLcontext *ctx )
 
 void s3vInitTextureFuncs( GLcontext *ctx )
 {
+#if TEX_DEBUG_ON
 	static unsigned int times=0;
-
 	DEBUG_TEX(("*** s3vInitTextureFuncs: #%i ***\n", ++times));
+#endif
 
 	ctx->Driver.TexEnv = s3vTexEnv;
 	ctx->Driver.ChooseTextureFormat = _mesa_choose_tex_format;

@@ -52,7 +52,7 @@ int S3VCleanupDma(ScrnInfoPtr pScrn)
    ret_val = drmCommandWrite( ps3v->drmFD, DRM_S3V_INIT_DMA, 
                           &info, sizeof(drmS3VInit) );
 
-   if (ret_val == FALSE)
+   if (ret_val < 0)
       xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "[dri] S3V Dma Cleanup Failed\n");
    return ret_val;
 }
@@ -83,28 +83,29 @@ int S3VInitDma(ScrnInfoPtr pScrn)
    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
               "[drm] info.buffers_offset = %x\n", info.buffers_offset);
 
-   info.sarea_offset = sizeof(XF86DRISAREARec);
+   info.sarea_priv_offset = sizeof(XF86DRISAREARec);
 
    info.func = S3V_INIT_DMA;
    info.front_offset = 0;
    info.back_offset = ps3v->backOffset;
    info.depth_offset = ps3v->depthOffset;
-   info.w = pScrn->virtualX;
-   info.h = pScrn->virtualY;
-   info.pitch = ps3v->frontPitch;
+   info.front_width = pScrn->virtualX;
+   info.front_height = pScrn->virtualY;
+   info.front_pitch = ps3v->frontPitch;
 
    ret_val = drmCommandWrite( ps3v->drmFD, DRM_S3V_INIT_DMA, 
                           &info, sizeof(drmS3VInit) );
 
-   if(ret_val == FALSE) {
+   if(ret_val < 0) {
       xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
       "[drm] S3V Dma Initialization failed.\n");
+      return FALSE;
    }
    else
    {
       xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[drm] S3V Dma Initialized\n");
    }
-   return ret_val;
+   return TRUE;
 }
 
 static int S3VDRIBufInit(S3VPtr info, ScreenPtr pScreen)

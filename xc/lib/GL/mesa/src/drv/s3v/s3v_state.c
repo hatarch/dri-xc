@@ -506,7 +506,7 @@ static void s3vDDClearColor( GLcontext *ctx, const GLchan color[4])
 #endif
 }
 
-static GLboolean s3vDDSetDrawBuffer( GLcontext *ctx, GLenum mode )
+static void s3vDDSetDrawBuffer( GLcontext *ctx, GLenum mode )
 {
 	s3vContextPtr vmesa = S3V_CONTEXT(ctx);
 	int found = GL_TRUE;
@@ -531,7 +531,7 @@ static GLboolean s3vDDSetDrawBuffer( GLcontext *ctx, GLenum mode )
 	}
 
 	DEBUG(("vmesa->drawOffset = 0x%x\n", vmesa->drawOffset));
-	return GL_TRUE;
+/*	return GL_TRUE; */
 }
 
 /* =============================================================
@@ -842,7 +842,7 @@ void s3vInitStateFuncs( GLcontext *ctx )
    ctx->Driver.Clear			= s3vDDClear;
    ctx->Driver.ClearIndex		= NULL;
    ctx->Driver.ClearColor		= s3vDDClearColor;
-   ctx->Driver.SetDrawBuffer	= s3vDDSetDrawBuffer; 
+   ctx->Driver.SetDrawBuffer		= s3vDDSetDrawBuffer; 
 
    ctx->Driver.IndexMask		= NULL;
    ctx->Driver.ColorMask		= NULL; /* s3vDDColorMask; */ /* FIXME */
@@ -863,7 +863,7 @@ void s3vInitStateFuncs( GLcontext *ctx )
 #if 1
    ctx->Driver.Fogfv			= NULL; /* s3vDDFogfv; */
 #endif
-   ctx->Driver.Hint				= NULL;
+   ctx->Driver.Hint			= NULL;
    ctx->Driver.LineWidth		= NULL; /* s3vDDLineWidth; */
    ctx->Driver.LineStipple		= NULL; /* s3vDDLineStipple; */
 #if ENABLELIGHTING

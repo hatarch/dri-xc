@@ -51,25 +51,33 @@
 #define DRM_S3V_CLEANUP_DMA           0x01
 
 typedef struct _drmS3VInit {
-   enum {
-	S3V_INIT_DMA = 0x01,
-	S3V_CLEANUP_DMA = 0x02
-   } func;
-   unsigned int Chipset;
-   unsigned int pcimode;
+    enum {
+        S3V_INIT_DMA = 0x01,
+        S3V_CLEANUP_DMA = 0x02
+    } func;
 
-   unsigned int mmio_offset;
-   unsigned int buffers_offset;
-   unsigned int sarea_offset;
+    unsigned int pcimode;   /* bool: 1=pci 0=agp */
 
-   unsigned int front_offset;
-   unsigned int back_offset;
-   unsigned int depth_offset;
-   unsigned int texture_offset;
-   unsigned int w;
-   unsigned int h;
-   unsigned int pitch;
-/* unsigned int pitch_bits; */
+    unsigned int mmio_offset;
+    unsigned int buffers_offset;
+    unsigned int sarea_priv_offset;
+
+    unsigned int front_offset;
+    unsigned int front_width;
+    unsigned int front_height;
+    unsigned int front_pitch;
+
+    unsigned int back_offset;
+    unsigned int back_width;
+    unsigned int back_height;
+    unsigned int back_pitch;
+
+    unsigned int depth_offset;
+    unsigned int depth_width;
+    unsigned int depth_height;
+    unsigned int depth_pitch;
+
+    unsigned int texture_offset;
 } drmS3VInit;
 
 /* Bool not defined ; (*/

@@ -17,7 +17,7 @@
 
 /* Return the width and height of the current color buffer.
  */
-static void s3vDDGetBufferSize( GLcontext *ctx,
+static void s3vDDGetBufferSize( GLframebuffer *buffer,
 				 GLuint *width, GLuint *height )
 {
    GET_CURRENT_CONTEXT(ctx);

@@ -120,6 +120,7 @@ static __inline void s3vEndPrimitive( s3vContextPtr vmesa )
 #define INIT( prim ) s3vStartPrimitive( vmesa, prim )
 #define FINISH s3vEndPrimitive( vmesa )
 #define NEW_PRIMITIVE() (void) vmesa
+#define NEW_BUFFER() (void) vmesa
 #define FIRE_VERTICES() (void) vmesa
 #define GET_CURRENT_VB_MAX_VERTS() \
 	(vmesa->bufSize - vmesa->bufCount) / 2

@@ -20,10 +20,10 @@ void s3vInitHW( s3vContextPtr vmesa )
 	DEBUG(("textureOffset = 0x%x\n", vmesa->s3vScreen->texOffset));
 
 /*	if (_reset) { */
-/*	ioctl(vmesa->driFd, 0x6a); */
-		ioctl(vmesa->driFd, 0x61); /* reset */
+/*	ioctl(vmesa->driFd, 0x4a); */
+		ioctl(vmesa->driFd, 0x41); /* reset */
 		_reset = 0;
-/*	ioctl(vmesa->driFd, 0x6c); */
+/*	ioctl(vmesa->driFd, 0x4c); */
 /*	} */
 
 	/* FIXME */
