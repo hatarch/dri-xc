@@ -86,6 +86,7 @@ XF86BIGFOBJS = xf86bigfont.o
 #if XdmxServer
 	 DMXSRCS = dmx.c
 	 DMXOBJS = dmx.o
+     DMXINCLUDES = -I../hw/dmx
 #endif
 #if BuildDPMS
         DPMSSRCS = dpms.c
@@ -125,7 +126,7 @@ XF86INCLUDES = -I$(XF86COMSRC)
 #endif
     INCLUDES = -I. -I../include -I$(XINCLUDESRC) -I$(EXTINCSRC) \
 		$(PNRXINCLUDES) $(XF86INCLUDES) -I$(FONTINCSRC) \
- 		$(FONTCACHEINCLUDES)
+		$(FONTCACHEINCLUDES) $(DMXINCLUDES)
     LINTLIBS = ../dix/llib-ldix.ln ../os/llib-los.ln
 
      DEFINES = $(EXT_DEFINES)
