@@ -609,9 +609,16 @@ static void radeonRenderFinish( GLcontext *ctx )
 static void radeonResetLineStipple( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_LINE );
-   /* FIXME: Do we still need to call the swrast function?
+
+   /* Reset the hardware stipple counter.
     */
+   RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_LINE );
+
+#if 0
+   /* FIXME: Do we need to pass this on here as well?
+    */
+   _swsetup_ResetLineStipple( ctx );
+#endif
 }
 
 
