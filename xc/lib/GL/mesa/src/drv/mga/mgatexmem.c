@@ -66,41 +66,40 @@ mgaDestroyTexObj( mgaContextPtr mmesa, mgaTextureObjectPtr t )
 }
 
 
-static void copy_rect( GLubyte *destPtr,
-		       const struct gl_texture_image *image,
-		       int x, int y, int width, int height )
-{
-   const GLubyte * src;
-
-
-   src = (GLubyte *) image->Data + ((y * image->Width + x) 
-				    * image->TexFormat->TexelBytes);
-
-   while( height-- ) {
-      (void) memcpy( destPtr, src, width * image->TexFormat->TexelBytes );
-      src += image->Width * image->TexFormat->TexelBytes;
-      destPtr += width * image->TexFormat->TexelBytes;
-   }
-}
-
 /**
- * Perform an iload based update of a resident buffer.  This is used for
- * both initial loading of the entire image, and texSubImage updates.
+ * Upload a texture image from system memory to either on-card or AGP
+ * memory.  Uploads to on-card memory are performed using an ILOAD operation.
+ * This is used for both initial loading of the entire image, and texSubImage
+ * updates.
  *
  * Performed with the hardware lock held.
+ * 
+ * Even though this function is named "upload subimage," the entire image
+ * is uploaded.
+ * 
+ * \param mmesa  Driver context.
+ * \param t      Texture to be uploaded.
+ * \param level  Mipmap level of the texture to be uploaded.
+ * 
+ * \bug As mentioned above, this fuction actually copies the entier mipmap
+ *      level.  There should be a version of this function that performs
+ *      sub-rectangle uploads.  This will perform quite a bit better if only
+ *      a small portion of a larger texture has been updated.  Care would
+ *      need to be take with such an implementation once glCopyTexImage has
+ *      been hardware accelerated.
  */
 static void mgaUploadSubImage( mgaContextPtr mmesa,
-			       mgaTextureObjectPtr t, GLint level,
-			       GLint x, GLint y, GLint width, GLint height )
+			       mgaTextureObjectPtr t, GLint level )
 {
-   int		x2;
-   int		dwords;
-   int		offset;
-   struct gl_texture_image *texImage;
-   int		texelBytes, texelsPerDword, length;
+   struct gl_texture_image * texImage;
+   unsigned     offset;
+   unsigned     texelBytes;
+   unsigned     length;
 
 
-   if ( level < 0 || level >= MGA_TEX_MAXLEVELS ) {
+   if ( (level < 0) 
+	|| (level >= (MGA_IS_G200(mmesa) 
+		      ? G200_TEX_MAXLEVELS : G400_TEX_MAXLEVELS)) ) {
       fprintf( stderr, "[%s:%d] level = %d\n", __FILE__, __LINE__, level );
       return;
    }
@@ -121,110 +120,78 @@ static void mgaUploadSubImage( mgaContextPtr mmesa,
 
 
    /* find the proper destination offset for this level */
-   offset = (t->base.memBlock->ofs +
-	     t->offsets[level]);
-
-
-   texelBytes = texImage->TexFormat->TexelBytes;
-   switch( texelBytes ) {
-   case 1: texelsPerDword = 4; break;
-   case 2: texelsPerDword = 2; break;
-   case 4: texelsPerDword = 1; break;
-   default: {
-      fprintf( stderr, "[%s:%d] texelBytes = %d\n",
-	       __FILE__, __LINE__,
-	       texelBytes );
-      return;
+   if ( MGA_IS_G200(mmesa) ) {
+      offset = (t->base.memBlock->ofs + t->offsets[level]);
    }
-   }
+   else {
+      unsigned  i;
 
-
-   /* We can't do a subimage update if pitch is < 32 texels due
-    * to hardware XY addressing limits, so we will need to
-    * linearly upload all modified rows.
-    */
-   if ( texImage->Width < 32 ) {
-      x = 0;
-      width = texImage->Width * height;
-      height = 1;
-
-      /* Assume that 1x1 textures aren't going to cause a
-       * bus error if we read up to four texels from that
-       * location:
-       */
-/*        if ( width < texelsPerDword ) { */
-/*  	 width = texelsPerDword; */
-/*        } */
-   } else {
-      /* Pad the size out to dwords.  The image is a pointer to the entire
-       * image, so we can safely reference outside the x,y,width,height
-       * bounds if we need to 
-       */
-
-      x2 = x + width;
-      x2 = (x2 + (texelsPerDword-1)) & ~(texelsPerDword-1);
-      x = (x + (texelsPerDword-1)) & ~(texelsPerDword-1);
-      width = x2 - x;
-   }
-
-   /* we may not be able to upload the entire texture in one
-    * batch due to register limits or dma buffer limits.
-    * Recursively split it up. */
-   while ( 1 ) {
-      dwords = height * width / texelsPerDword;
-      if ( dwords * 4 <= MGA_BUFFER_SIZE ) {
-	 break;
+      offset = t->base.memBlock->ofs;
+      for ( i = 0 ; i < level ; i++ ) {
+	 offset += (t->offsets[1] >> (i * 2));
       }
 
-      mgaUploadSubImage( mmesa, t, level, x, y,
-			       width, height >> 1 );
-      y += ( height >> 1 );
-      height -= ( height >> 1 );
+      /* Each mipmap must be DWORD aligned.
+       */
+      offset &= ~0x03;
    }
 
-   length = dwords * 4;
 
-   /* Fill in the secondary buffer with properly converted texels
-    * from the mesa buffer. */
-   /* FIXME: the sync for direct copy reduces speed.. */
-   if(t->base.heap->heapId == MGA_CARD_HEAP  ) {
-      mgaGetILoadBufferLocked( mmesa );
+   /* Copy the texture from system memory to a memory space that can be
+    * directly used by the hardware for texturing.
+    */
 
-      copy_rect( mmesa->iload_buffer->address,
-		 texImage, x, y, width, height );
+   texelBytes = texImage->TexFormat->TexelBytes;
+   length = texImage->Width * texImage->Height * texelBytes;
+   if ( t->base.heap->heapId == MGA_CARD_HEAP ) {
+      unsigned  tex_offset = 0;
+      unsigned  to_copy;
 
-      if(length < 64) length = 64;
 
-      if ( MGA_DEBUG & DEBUG_VERBOSE_TEXTURE )
-	 fprintf(stderr, "[%s:%d] texelBytes/address/size = %d/0x%08lx/%d\n",
-		 __FILE__, __LINE__,
-		 texelBytes,
-		 (long) (mmesa->mgaScreen->textureOffset[t->base.heap->heapId]
-			 + offset + ((y * width * 4) / texelsPerDword)),
-		 length);
+      /* We may not be able to upload the entire texture in one batch due to
+       * register limits or dma buffer limits.  Split the copy up into maximum
+       * sized chunks.
+       */
 
-      mgaFireILoadLocked( mmesa,
-			  mmesa->mgaScreen->textureOffset[t->base.heap->heapId] +
-			  offset +
-			  y * width * 4/texelsPerDword,
-			  length);
+      offset += mmesa->mgaScreen->textureOffset[ t->base.heap->heapId ];
+      while ( length != 0 ) {
+	 mgaGetILoadBufferLocked( mmesa );
+
+	 /* The kernel ILOAD ioctl requires that the lenght be an even multiple
+	  * of MGA_ILOAD_ALIGN.
+	  */
+	 length = ((length) + MGA_ILOAD_MASK) & ~MGA_ILOAD_MASK;
+
+	 to_copy = MIN2( length, MGA_BUFFER_SIZE );
+	 (void) memcpy( mmesa->iload_buffer->address,
+			(GLubyte *) texImage->Data + tex_offset, to_copy );
+
+	 if ( MGA_DEBUG & DEBUG_VERBOSE_TEXTURE )
+	     fprintf(stderr, "[%s:%d] address/size = 0x%08lx/%d\n",
+		     __FILE__, __LINE__,
+		     (long) (offset + tex_offset),
+		     to_copy );
+
+	 mgaFireILoadLocked( mmesa, offset + tex_offset, to_copy );
+	 tex_offset += to_copy;
+	 length -= to_copy;
+      }
    } else {
+      /* FIXME: the sync for direct copy reduces speed.. */
       /* This works, is slower for uploads to card space and needs
        * additional synchronization with the dma stream.
        */
        
       UPDATE_LOCK(mmesa, DRM_LOCK_FLUSH | DRM_LOCK_QUIESCENT);
 
-      copy_rect( (mmesa->mgaScreen->texVirtual[t->base.heap->heapId] +
-		  offset + y * width * 4/texelsPerDword),
-		  texImage, x, y, width, height );
+      memcpy( mmesa->mgaScreen->texVirtual[t->base.heap->heapId] + offset,
+	      texImage->Data, length );
 
       if ( MGA_DEBUG & DEBUG_VERBOSE_TEXTURE )
-	 fprintf(stderr, "[%s:%d] texelBytes/address/size = %d/0x%08lx/%d\n",
+	 fprintf(stderr, "[%s:%d] address/size = 0x%08lx/%d\n",
 		 __FILE__, __LINE__,
-		 texelBytes,
 		 (long) (mmesa->mgaScreen->texVirtual[t->base.heap->heapId] 
-			 + offset + ((y * width * 4) / texelsPerDword)),
+			 + offset),
 		 length);
    }
 }
@@ -262,11 +229,20 @@ int mgaUploadTexImages( mgaContextPtr mmesa, mgaTextureObjectPtr t )
       ofs = mmesa->mgaScreen->textureOffset[ heap ]
 	   + t->base.memBlock->ofs;
 
-      t->setup.texorg  = ofs;
-      t->setup.texorg1 = ofs + t->offsets[1];
-      t->setup.texorg2 = ofs + t->offsets[2];
-      t->setup.texorg3 = ofs + t->offsets[3];
-      t->setup.texorg4 = ofs + t->offsets[4];
+      if ( MGA_IS_G200(mmesa) ) {
+	 t->setup.texorg  = ofs;
+	 t->setup.texorg1 = ofs + t->offsets[1];
+	 t->setup.texorg2 = ofs + t->offsets[2];
+	 t->setup.texorg3 = ofs + t->offsets[3];
+	 t->setup.texorg4 = ofs + t->offsets[4];
+      }
+      else {
+	 t->setup.texorg  = ofs | TO_texorgoffsetsel;
+	 t->setup.texorg1 = t->offsets[1];
+	 t->setup.texorg2 = 0;
+	 t->setup.texorg3 = 0;
+	 t->setup.texorg4 = 0;
+      }
 
       mmesa->dirty |= MGA_UPLOAD_CONTEXT;
    }
@@ -290,9 +266,7 @@ int mgaUploadTexImages( mgaContextPtr mmesa, mgaTextureObjectPtr t )
 
       for (i = 0 ; i <= t->lastLevel ; i++) {
 	 if ( (t->base.dirty_images[0] & (1U << i)) != 0 ) {
-	    mgaUploadSubImage( mmesa, t, i, 0, 0,
-			       t->base.tObj->Image[i]->Width,
-			       t->base.tObj->Image[i]->Height );
+	    mgaUploadSubImage( mmesa, t, i );
 	 }
       }
       t->base.dirty_images[0] = 0;

@@ -102,7 +102,9 @@ mgaSetTexImages( mgaContextPtr mmesa,
     * allows the filtering mode to change without forcing another upload
     * of the images.
     */
-   lastLevel = MGA_TEX_MAXLEVELS-1;
+
+   lastLevel = ((MGA_IS_G200(mmesa)) ? G200_TEX_MAXLEVELS : G400_TEX_MAXLEVELS) 
+       - 1;
 
    totalSize = 0;
    for ( i = 0 ; i <= lastLevel ; i++ ) {
@@ -137,8 +139,15 @@ mgaSetTexImages( mgaContextPtr mmesa,
       t->setup.texctl |= (TMC_tpitchlin_enable |
 			  (baseImage->Width << TMC_tpitchext_SHIFT));
 
-   t->setup.texfilter &= TF_mapnb_MASK;
-   t->setup.texfilter |= (lastLevel << TF_mapnb_SHIFT);
+   /* G400 specifies the number of mip levels in a strange way.  Since there
+    * are up to 12 levels, it requires 4 bits.  Three of the bits are at the
+    * high end of TEXFILTER.  The other bit is in the middle.  Weird.
+    */
+   /* FIXME: Is this correct for G200?
+    */
+   t->setup.texfilter &= TF_mapnb_MASK & ~(1U << 18) & ~(0x1ff00);
+   t->setup.texfilter |= ((lastLevel & 0x01e) << (TF_mapnb_SHIFT - 1));
+   t->setup.texfilter |= ((lastLevel & 0x001) << 18);
 
    /* warp texture registers */
    ofs = MGA_IS_G200(mmesa) ? 28 : 11;

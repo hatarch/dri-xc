@@ -51,9 +51,7 @@
 #include "mgatris.h"
 #include "mgavb.h"
 #include "mgapixel.h"
-
 #include "mga_xmesa.h"
-
 #include "mga_dri.h"
 
 
@@ -341,19 +339,33 @@ mgaCreateContext( const __GLcontextModes *mesaVis,
     * on the card at once.
     */
    ctx = mmesa->glCtx;
-   ctx->Const.MaxTextureUnits = (mgaScreen->chipset == MGA_CARD_TYPE_G200)
-	? 1 : 2;
+   if ( mgaScreen->chipset == MGA_CARD_TYPE_G200 ) {
+      ctx->Const.MaxTextureUnits = 1;
+      driCalculateMaxTextureLevels( mmesa->texture_heaps,
+				    mmesa->nr_heaps,
+				    & ctx->Const,
+				    4,
+				    10, /* max 2D texture size is 1024x1024 */
+				    0,  /* 3D textures unsupported. */
+				    0,  /* cube textures unsupported. */
+				    0,  /* texture rectangles unsupported. */
+				    G200_TEX_MAXLEVELS,
+				    GL_FALSE );
+   }
+   else {
+      ctx->Const.MaxTextureUnits = 2;
+      driCalculateMaxTextureLevels( mmesa->texture_heaps,
+				    mmesa->nr_heaps,
+				    & ctx->Const,
+				    4,
+				    11, /* max 2D texture size is 2048x2048 */
+				    0,  /* 3D textures unsupported. */
+				    0,  /* cube textures unsupported. */
+				    0,  /* texture rectangles unsupported. */
+				    G400_TEX_MAXLEVELS,
+				    GL_FALSE );
+   }
 
-   driCalculateMaxTextureLevels( mmesa->texture_heaps,
-				 mmesa->nr_heaps,
-				 & ctx->Const,
-				 4,
-				 10, /* max 2D texture size is 1024x1024 */
-				 0,  /* 3D textures unsupported. */
-				 0,  /* cube textures unsupported. */
-				 0,  /* texture rectangles unsupported. */
-				 5,
-				 GL_FALSE );
 
    ctx->Const.MinLineWidth = 1.0;
    ctx->Const.MinLineWidthAA = 1.0;
