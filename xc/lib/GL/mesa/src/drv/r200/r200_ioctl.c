@@ -440,8 +440,6 @@ void r200RefillCurrentDmaRegion( r200ContextPtr rmesa )
    rmesa->dma.current.end = dmabuf->buf->total;
    rmesa->dma.current.start = 0;
    rmesa->dma.current.ptr = 0;
-
-   rmesa->c_vertexBuffers++;
 }
 
 void r200ReleaseDmaRegion( r200ContextPtr rmesa,
@@ -527,33 +525,41 @@ void r200AllocDmaRegionVerts( r200ContextPtr rmesa,
 
 #define R200_MAX_OUTSTANDING	2
 
-static void delay( void ) {
-/* Prevent an optimizing compiler from removing a spin loop */
-}
+#undef usleep
 
 static int r200WaitForFrameCompletion( r200ContextPtr rmesa )
 {
-   int wait = 0;
-   unsigned char *RADEONMMIO = rmesa->r200Screen->mmio.map;
    RADEONSAREAPrivPtr sarea = rmesa->sarea;
    CARD32 frame;
-   int i;
+   int wait = 0;
 
    while ( 1 ) {
-      frame = INREG( RADEON_LAST_FRAME_REG );
+      drmRadeonGetParam gp;
+      int ret;
+
+      gp.param = RADEON_PARAM_LAST_FRAME;
+      gp.value = (int *)&frame;
+      ret = drmCommandWriteRead( rmesa->dri.fd,
+				 DRM_RADEON_GETPARAM, &gp, sizeof(gp) );
+
+      if ( ret ) {
+	 fprintf( stderr, "%s: drmRadeonGetParam: %d\n", __FUNCTION__, ret );
+	 exit(1);
+      }
+
       if ( sarea->last_frame - frame <= R200_MAX_OUTSTANDING ) {
 	 break;
       }
       wait++;
-      /* Spin in place a bit so we aren't hammering the bus */
-      for ( i = 0 ; i < 10000 ; i++ ) {
-	 delay();
-      }
+/*       usleep(1); */
    }
 
-/*     fprintf(stderr, "%d\n", wait); */
+   if ( R200_DEBUG & DEBUG_IOCTL )
+      fprintf(stderr, "%s( done, wait=%d )\n", __FUNCTION__, wait);
+
    return wait;
 }
+
 
 /* Copy the back color buffer to the front color buffer.
  */
@@ -580,11 +586,7 @@ void r200CopyBuffer( const __DRIdrawablePrivate *dPriv )
    /* Throttle the frame rate -- only allow one pending swap buffers
     * request at a time.
     */
-   if ( !r200WaitForFrameCompletion( rmesa ) ) {
-      rmesa->hardwareWentIdle = 1;
-   } else {
-      rmesa->hardwareWentIdle = 0;
-   }
+   r200WaitForFrameCompletion( rmesa );
 
    nbox = rmesa->dri.drawable->numClipRects; /* must be in locked region */
 
@@ -635,11 +637,7 @@ void r200PageFlip( const __DRIdrawablePrivate *dPriv )
    /* Throttle the frame rate -- only allow one pending swap buffers
     * request at a time.
     */
-   if ( !r200WaitForFrameCompletion( rmesa ) ) {
-      rmesa->hardwareWentIdle = 1;
-   } else {
-      rmesa->hardwareWentIdle = 0;
-   }
+   r200WaitForFrameCompletion( rmesa );
 
    ret = drmCommandNone( rmesa->dri.fd, DRM_RADEON_FLIP );
 
@@ -726,23 +724,28 @@ static void r200Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
    /* Throttle the number of clear ioctls we do.
     */
-#if 0
-   {
-      RADEONSAREAPrivPtr sarea = rmesa->sarea;
-      unsigned char *RADEONMMIO = rmesa->r200Screen->mmio.map;
-      CARD32 clear;
+   while ( 1 ) {
+      drmRadeonGetParam gp;
+      int ret;
+      int clear;
 
-      while ( 1 ) {
-	 clear = INREG( RADEON_LAST_CLEAR_REG );
-	 if ( sarea->last_clear - clear <= RADEON_MAX_CLEARS ) {
-	    break;
-	 }
-	 /* Spin in place a bit so we aren't hammering the bus */
-	 for ( i = 0 ; i < 1024 ; i++ ) {
-	 }
+      gp.param = RADEON_PARAM_LAST_CLEAR;
+      gp.value = (int *)&clear;
+      ret = drmCommandWriteRead( rmesa->dri.fd,
+		      DRM_RADEON_GETPARAM, &gp, sizeof(gp) );
+
+      if ( ret ) {
+	 fprintf( stderr, "%s: drmRadeonGetParam: %d\n", __FUNCTION__, ret );
+	 exit(1);
       }
+
+      if ( rmesa->sarea->last_clear - clear <= R200_MAX_CLEARS ) {
+	 break;
+      }
+      
+/*       usleep(1); */
+      fprintf(stderr, ".");
    }
-#endif
 
    for ( i = 0 ; i < dPriv->numClipRects ; ) {
       GLint nr = MIN2( i + RADEON_NR_SAREA_CLIPRECTS, dPriv->numClipRects );
@@ -819,8 +822,6 @@ void r200WaitForIdleLocked( r200ContextPtr rmesa )
     int fd = rmesa->dri.fd;
     int to = 0;
     int ret, i = 0;
-
-    rmesa->c_drawWaits++;
 
     do {
         do {

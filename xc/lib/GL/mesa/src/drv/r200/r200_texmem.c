@@ -70,9 +70,6 @@ void r200DestroyTexObj( r200ContextPtr rmesa, r200TexObjPtr t )
       t->tObj->DriverData = NULL;
 
    if ( rmesa ) {
-      /* Bump the performace counter */
-      rmesa->c_textureSwaps++;
-
       if ( t == rmesa->state.texture.unit[0].texobj ) {
          rmesa->state.texture.unit[0].texobj = NULL;
 	 remove_from_list( &rmesa->hw.tex[0] );
@@ -98,9 +95,6 @@ void r200SwapOutTexObj( r200ContextPtr rmesa, r200TexObjPtr t )
    if ( R200_DEBUG & DEBUG_TEXTURE ) {
       fprintf( stderr, __FUNCTION__"( %p, %p )\n", t, t->tObj );
    }
-
-   /* Bump the performace counter */
-   rmesa->c_textureSwaps++;
 
    if ( t->memBlock ) {
       mmFreeMem( t->memBlock );
