@@ -542,6 +542,11 @@ tdfxDDTexturePalette(GLcontext * ctx, struct gl_texture_object *tObj)
     if (tObj) {
         /* per-texture palette */
         tdfxTexInfo *ti;
+        
+        /* This might be a proxy texture. */
+        if (!tObj->Palette.Table)
+            return;
+            
         if (!tObj->DriverData)
             tObj->DriverData = fxAllocTexObjData(fxMesa);
         ti = TDFX_TEXTURE_DATA(tObj);
