@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/xf86cfg/Imakefile,v 1.9 2000/10/23 21:16:51 tsi Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/xf86cfg/Imakefile,v 1.10 2000/11/30 20:55:16 paulo Exp $
 
 XCOMM CDEBUGFLAGS=-g -Wall -ansi -pedantic
 
@@ -12,6 +12,7 @@ SRCS	=\
 	card-cfg.c\
 	cards.c\
 	config.c\
+	expert.c\
 	help.c\
 	interface.c\
 	keyboard-cfg.c\
@@ -31,6 +32,7 @@ OBJS	=\
 	cards.o\
 	config.o\
 	card-cfg.o\
+	expert.o\
 	help.o\
 	interface.o\
 	keyboard-cfg.o\
@@ -72,11 +74,13 @@ AllTarget(ProgramTargetName($(PROG)))
 
 #if DoLoadableServer
 LOADERLIB      = -L../loader -lxloader -L../dummylib -ldummy
-DEFINES        = -DUSE_MODULES
+MODULEDEFINES  = -DUSE_MODULES
 INCLUDES       = -I../common -I../loader -I$(XF86OSSRC) \
 		 -I$(SERVERSRC)/include -I$(XINCLUDESRC)
 WRAPPERDEFINES = -DSELF_CONTAINED_WRAPPER
 #endif
+
+DEFINES        = -DXF86CONFIG=\"XConfigFile\" $(MODULEDEFINES)
 
 #if HasDlopen
 DLLIB = DlLibrary

@@ -5,7 +5,7 @@ XCOMM
 XCOMM
 XCOMM
 XCOMM
-XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.82 2000/11/28 16:10:21 dawes Exp $
+XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.86 2000/12/04 18:49:11 dawes Exp $
 
 /***************************************************************************
  *                                                                         *
@@ -308,7 +308,7 @@ XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.82 2000/11/28 16:10:21 dawes Exp $
 #define BuildRenderLibrary	BuildRender
 #endif
 #ifndef BuildXftLibrary
-#define BuildXftLibrary		BuildRenderLibrary && defined(Freetype2Dir)
+#define BuildXftLibrary		BuildRenderLibrary
 #endif
 
 #ifndef BuildMiscDocs
@@ -319,6 +319,10 @@ XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.82 2000/11/28 16:10:21 dawes Exp $
 #endif
 #ifndef BuildAllSpecsDocs
 #define BuildAllSpecsDocs	NO
+#endif
+
+#ifndef FSUseSyslog
+#define FSUseSyslog		NO
 #endif
 
 #ifndef InstallLibManPages
@@ -1249,7 +1253,7 @@ XCOMM X Window System make variables; these need to be coordinated with rules
           XLIBSRC = $(LIBSRC)/X11
 #if SharedLibX11
 #ifndef SharedX11Rev
-#define SharedX11Rev 6.1
+#define SharedX11Rev 6.2
 #endif
 SharedLibReferences(XONLY,X11,$(XLIBSRC),SOXLIBREV,SharedX11Rev)
 #else
@@ -1770,7 +1774,7 @@ ProjectUnsharedLibReferences(XDMCP,Xdmcp,$(XDMCPLIBSRC),XBuildLibDir)
            XMUSRC = $(LIBSRC)/Xmu
 #if SharedLibXmu
 #ifndef SharedXmuRev
-#define SharedXmuRev 6.1
+#define SharedXmuRev 6.2
 #endif
 SharedDSLibReferences(XMU,Xmu,$(XMUSRC),SOXMUREV,SharedXmuRev)
 #else
@@ -2205,10 +2209,10 @@ FREETYPE2DEFINES = -DFREETYPE2
 #endif
 
 #ifndef XftClientDepLibs
-#define XftClientDepLibs $(DEPXFTLIB)
+#define XftClientDepLibs $(DEPXFTLIB) $(DEPXRENDERLIB)
 #endif
 #ifndef XftClientLibs
-#define XftClientLibs $(XFTLIB) $(FREETYPE2LIB)
+#define XftClientLibs $(XFTLIB) $(FREETYPE2LIB) $(XRENDERLIB)
 #endif
 
 #ifndef LdLibraryPath

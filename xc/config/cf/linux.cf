@@ -4,7 +4,7 @@ XCOMM platform:  $TOG: linux.cf /main/47 1998/04/17 11:32:51 mgreess
 
 
 
-XCOMM platform:  $XFree86: xc/config/cf/linux.cf,v 3.146 2000/11/29 17:40:19 dawes Exp $
+XCOMM platform:  $XFree86: xc/config/cf/linux.cf,v 3.150 2000/12/02 19:06:57 herrb Exp $
 
 #ifndef LinuxElfDefault
 # define LinuxElfDefault	YES
@@ -107,7 +107,9 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 #define InstallXinitConfig	YES
 #define InstallXdmConfig	YES
 #define InstallFSConfig		YES
+#if 0
 #define HasXdmAuth		YES
+#endif
 #define DebuggableLibraries	YES
 #define ForceNormalLib		YES
 #define BuildSpecsDocs		YES
@@ -133,6 +135,11 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 #define NormalLibGlu		YES
 #define BuildRman		NO
 #define BuildHtmlManPages	NO
+#define FSUseSyslog		YES
+#endif
+
+#if LinuxDistribution == LinuxRedHat
+#define FSUseSyslog		YES
 #endif
 
 /*
@@ -190,6 +197,13 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 # define XawI18nDefines		-DUSE_XWCHAR_STRING -DUSE_XMBTOWC
 # ifndef HasLibCrypt
 #  define HasLibCrypt		NO
+# endif
+#endif
+
+/* <linux/input.h> support mainly for USB support */
+#ifndef HasLinuxInput
+# if OSMajorVersion > 2 || (OSMajorVersion == 2 && OSMinorVersion >= 4)
+#  define HasLinuxInput YES
 # endif
 #endif
 
@@ -351,6 +365,11 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 #define UseStaticTermcapLib	NO
 #endif
 
+#ifndef HasCookieMaker
+#define HasCookieMaker		YES
+#define MkCookieCmd		mcookie
+#endif
+
 #ifndef BourneShell
 /*
  * This will cause builds/installs to terminate on errors, as on other
@@ -482,6 +501,7 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 /* Some Linux distributions have yacc, some don't. All have bison. */
 #define YaccCmd			bison -y
 #define LexCmd			flex -l
+#define HasFlex			YES
 #define LexLib			-lfl
 #define PreProcessCmd		CcCmd -E
 #define PostIncDir		DefaultGccIncludeDir
@@ -595,6 +615,10 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 
 #ifndef PamLibraries
 #define PamLibraries		-lpam DlLibrary
+#endif
+
+#ifndef PamMiscLibraries
+#define PamMiscLibraries	-lpam_misc
 #endif
 
 #if HasDECnet
