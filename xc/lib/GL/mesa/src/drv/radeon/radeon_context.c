@@ -360,9 +360,9 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
     * fit in a single dma buffer for indexed rendering of quad strips,
     * etc.
     */
-/*     ctx->Const.MaxArrayLockSize =  */
-/*        MIN2( ctx->Const.MaxArrayLockSize, */
-/*  	    RADEON_BUFFER_SIZE / RADEON_MAX_TCL_VERTSIZE ); */
+   ctx->Const.MaxArrayLockSize = 
+      MIN2( ctx->Const.MaxArrayLockSize,
+  	    RADEON_BUFFER_SIZE / RADEON_MAX_TCL_VERTSIZE );
 
    if (getenv("LIBGL_PERFORMANCE_BOXES"))
       rmesa->boxes = 1;
