@@ -620,7 +620,7 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
    }
 
    if (R200_DEBUG & (DEBUG_VFMT|DEBUG_STATE))
-      fprintf(stderr, "%s: format: 0x%x\n", __FUNCTION__, ind0 );
+      fprintf(stderr, "%s: format: 0x%x, 0x%x\n", __FUNCTION__, ind0, ind1 );
 
    R200_NEWPRIM(rmesa);
    rmesa->vb.vtxfmt_0 = ind0;
@@ -786,7 +786,7 @@ static void r200_Begin( GLenum mode )
 {
    GLcontext *ctx = vb.context;
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
-   
+
    if (R200_DEBUG & DEBUG_VFMT)
       fprintf(stderr, "%s\n", __FUNCTION__);
 

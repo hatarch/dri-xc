@@ -134,8 +134,8 @@ extern void r200EmitVbufPrim( r200ContextPtr rmesa,
    r200EmitState( rmesa );
    
    if (R200_DEBUG & DEBUG_IOCTL)
-      fprintf(stderr, "%s cmd_used/4: %d\n", __FUNCTION__,
-	      rmesa->store.cmd_used/4);
+      fprintf(stderr, "%s cmd_used/4: %d prim %x nr %d\n", __FUNCTION__,
+	      rmesa->store.cmd_used/4, primitive, vertex_nr);
    
    cmd = (drmRadeonCmdHeader *)r200AllocCmdBuf( rmesa, 3 * sizeof(*cmd),
 						  __FUNCTION__ );
@@ -437,9 +437,11 @@ void r200RefillCurrentDmaRegion( r200ContextPtr rmesa )
 	 r200FlushCmdBufLocked( rmesa, __FUNCTION__ );
       }
       
-      UNLOCK_HARDWARE( rmesa );
-      do_usleep(1, __FUNCTION__);
-      LOCK_HARDWARE( rmesa );
+      if (rmesa->do_usleeps) {
+	 UNLOCK_HARDWARE( rmesa );
+	 do_usleep(1, __FUNCTION__);
+	 LOCK_HARDWARE( rmesa );
+      }
    }
 
    UNLOCK_HARDWARE(rmesa);
@@ -566,9 +568,12 @@ static int r200WaitForFrameCompletion( r200ContextPtr rmesa )
 	 break;
       }
       wait++;
-      UNLOCK_HARDWARE( rmesa );
-      do_usleep(1, __FUNCTION__);
-      LOCK_HARDWARE( rmesa );
+
+      if (rmesa->do_usleeps) {
+	 UNLOCK_HARDWARE( rmesa );
+	 do_usleep(1, __FUNCTION__);
+	 LOCK_HARDWARE( rmesa );
+      }
    }
 
    if ( R200_DEBUG & DEBUG_IOCTL )
@@ -782,9 +787,11 @@ static void r200Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	 break;
       }
       
-      UNLOCK_HARDWARE( rmesa );
-      do_usleep(1, __FUNCTION__);
-      LOCK_HARDWARE( rmesa );
+      if (rmesa->do_usleeps) {
+	 UNLOCK_HARDWARE( rmesa );
+	 do_usleep(1, __FUNCTION__);
+	 LOCK_HARDWARE( rmesa );
+      }
    }
 
 
@@ -828,7 +835,7 @@ static void r200Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
       clear.flags       = flags;
       clear.clear_color = rmesa->state.color.clear;
-      clear.clear_depth = rmesa->state.depth.clear;
+      clear.clear_depth = 0;	/* not used */
       clear.color_mask  = rmesa->hw.msk.cmd[MSK_RB3D_PLANEMASK];
       clear.depth_mask  = rmesa->state.stencil.clear;
       clear.depth_boxes = depth_boxes;
@@ -870,7 +877,7 @@ void r200WaitForIdleLocked( r200ContextPtr rmesa )
         do {
             ret = drmCommandNone( fd, DRM_RADEON_CP_IDLE);
         } while ( ret && errno == EBUSY && i++ < R200_IDLE_RETRY );
-	if (ret == -EBUSY) {
+	if (ret == -EBUSY && rmesa->do_usleeps) {
 	   UNLOCK_HARDWARE( rmesa );
 	   do_usleep(1, __FUNCTION__);
 	   LOCK_HARDWARE( rmesa );

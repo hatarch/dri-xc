@@ -79,14 +79,14 @@ static void r200_Vertex3fv( const GLfloat *v )
 static void r200_Vertex2f( GLfloat x, GLfloat y )
 {
    int i;
-
+   
    *vb.dmaptr++ = *(int *)&x;
    *vb.dmaptr++ = *(int *)&y;
    *vb.dmaptr++ = 0;
 
    for (i = 3; i < vb.vertex_size; i++)
-      *vb.dmaptr++ = *(int *)&vb.vertex[i];
-   
+      *vb.dmaptr++ = vb.vertex[i].i;
+
    if (--vb.counter == 0)
       vb.notify();
 }

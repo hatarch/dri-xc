@@ -91,7 +91,6 @@ struct r200_colorbuffer_state {
 
 
 struct r200_depthbuffer_state {
-   GLuint clear;
    GLfloat scale;
 };
 
@@ -801,6 +800,10 @@ struct r200_context {
    /* Page flipping
     */
    GLuint doPageFlip;
+
+   /* Busy waiting
+    */
+   GLuint do_usleeps;
 
    /* Drawable, cliprect and scissor information
     */

@@ -286,26 +286,12 @@ static void r200DepthMask( GLcontext *ctx, GLboolean flag )
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    R200_STATECHANGE( rmesa, ctx );
 
+   fprintf(stderr, "%s %d\n", __FUNCTION__, flag );
+
    if ( ctx->Depth.Mask ) {
       rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |=  R200_Z_WRITE_ENABLE;
    } else {
       rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] &= ~R200_Z_WRITE_ENABLE;
-   }
-}
-
-static void r200ClearDepth( GLcontext *ctx, GLclampd d )
-{
-   r200ContextPtr rmesa = R200_CONTEXT(ctx);
-   GLuint format = (rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] &
-		    R200_DEPTH_FORMAT_MASK);
-
-   switch ( format ) {
-   case R200_DEPTH_FORMAT_16BIT_INT_Z:
-      rmesa->state.depth.clear = d * 0x0000ffff;
-      break;
-   case R200_DEPTH_FORMAT_24BIT_INT_Z:
-      rmesa->state.depth.clear = d * 0x00ffffff;
-      break;
    }
 }
 
@@ -2088,7 +2074,7 @@ void r200InitStateFuncs( GLcontext *ctx )
    ctx->Driver.BlendFunc		= r200BlendFunc;
    ctx->Driver.BlendFuncSeparate	= r200BlendFuncSeparate;
    ctx->Driver.ClearColor		= r200ClearColor;
-   ctx->Driver.ClearDepth		= r200ClearDepth;
+   ctx->Driver.ClearDepth		= NULL;
    ctx->Driver.ClearIndex		= NULL;
    ctx->Driver.ClearStencil		= r200ClearStencil;
    ctx->Driver.ClipPlane		= r200ClipPlane;
