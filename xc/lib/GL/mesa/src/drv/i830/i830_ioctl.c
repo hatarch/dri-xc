@@ -696,8 +696,8 @@ void i830WaitAge( i830ContextPtr imesa, int age  )
 
 static void age_imesa( i830ContextPtr imesa, int age )
 {
-   if (imesa->CurrentTexObj[0]) imesa->CurrentTexObj[0]->age = age;
-   if (imesa->CurrentTexObj[1]) imesa->CurrentTexObj[1]->age = age;
+   if (imesa->CurrentTexObj[0]) imesa->CurrentTexObj[0]->base.timestamp = age;
+   if (imesa->CurrentTexObj[1]) imesa->CurrentTexObj[1]->base.timestamp = age;
 }
 
 void i830FlushPrimsLocked( i830ContextPtr imesa )

@@ -58,11 +58,7 @@ void i830DestroyTexObj(i830ContextPtr imesa, i830TextureObjectPtr t)
 
    /* See if it was the driver's current object.
     */
-
    if ( imesa != NULL ) { 
-      if ( t->age > imesa->dirtyAge )
-	  imesa->dirtyAge = t->age;
-
       for ( i = 0 ; i < imesa->glCtx->Const.MaxTextureUnits ; i++ ) {
 	 if ( t == imesa->CurrentTexObj[ i ] ) {
 	    imesa->CurrentTexObj[ i ] = NULL;
@@ -96,16 +92,14 @@ return (to);
 
 /* Upload an image from mesa's internal copy.
  */
-static void i830UploadTexLevel( i830TextureObjectPtr t, int hwlevel )
+static void i830UploadTexLevel( i830ContextPtr imesa,
+				i830TextureObjectPtr t, int hwlevel )
 {
-   int level = hwlevel + t->firstLevel;
    const struct gl_texture_image *image = t->image[0][hwlevel].image;
    int j;
 
    if (!image || !image->Data)
       return;
-
-   if (0) fprintf(stderr, "Uploading level : %d\n", level);
 
    if (image->Width * image->TexFormat->TexelBytes == t->Pitch) {
 	 GLubyte *dst = (GLubyte *)(t->BufAddr + t->image[0][hwlevel].offset);
@@ -199,9 +193,8 @@ int i830UploadTexImagesLocked( i830ContextPtr imesa, i830TextureObjectPtr t )
     */
    driUpdateTextureLRU( (driTextureObject *) t );
 
-
-   if (imesa->dirtyAge >= GET_DISPATCH_AGE(imesa))
-      i830WaitAgeLocked( imesa, imesa->dirtyAge );
+   if (imesa->texture_heaps[0]->timestamp >= GET_DISPATCH_AGE(imesa)) 
+      i830WaitAgeLocked( imesa, imesa->texture_heaps[0]->timestamp ); 
 
    /* Upload any images that are new */
    if (t->base.dirty_images[0]) {
@@ -210,7 +203,7 @@ int i830UploadTexImagesLocked( i830ContextPtr imesa, i830TextureObjectPtr t )
 
       for (i = 0 ; i < numLevels ; i++) { 
          if ( (t->base.dirty_images[0] & (1 << (i+t->firstLevel))) != 0 ) {
-	    i830UploadTexLevel( t, i );
+	    i830UploadTexLevel( imesa, t, i );
          }
       }
       t->base.dirty_images[0] = 0;

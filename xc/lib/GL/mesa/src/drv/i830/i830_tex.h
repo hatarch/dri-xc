@@ -39,7 +39,6 @@ struct i830_texture_object_t
    driTextureObject    base;
 
    int texelBytes;
-   GLuint age;
    int Pitch;
    int Height;
    char *BufAddr;   
