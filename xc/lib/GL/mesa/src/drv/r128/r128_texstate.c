@@ -488,6 +488,7 @@ static void disable_tex( GLcontext *ctx, int unit )
    rmesa->setup.tex_cntl_c &= ~(R128_TEXMAP_ENABLE << unit);
    rmesa->setup.tex_size_pitch_c &= ~(R128_TEX_SIZE_PITCH_MASK << 
 				      (R128_SEC_TEX_SIZE_PITCH_SHIFT * unit));
+   rmesa->dirty |= R128_UPLOAD_CONTEXT;
 
    /* If either texture unit is disabled, then multitexturing is not
     * happening.
@@ -510,6 +511,8 @@ static GLboolean enable_tex_2d( GLcontext *ctx, int unit )
       /* FIXME: For Radeon, RADEON_FIREVERTICES is called here.  Should
        * FIXME: something similar be done for R128?
        */
+      /*  FLUSH_BATCH( rmesa ); */
+
       r128SetTexImages( rmesa, tObj );
       r128UploadTexImages( rmesa, t );
       if ( !t->base.memBlock ) 
@@ -555,6 +558,9 @@ static GLboolean update_tex_common( GLcontext *ctx, int unit )
    }
 
    /* register setup */
+   rmesa->setup.tex_size_pitch_c &= ~(R128_TEX_SIZE_PITCH_MASK << 
+				      (R128_SEC_TEX_SIZE_PITCH_SHIFT * unit));
+
    if ( unit == 0 ) {
       rmesa->setup.tex_cntl_c       |= R128_TEXMAP_ENABLE;
       rmesa->setup.tex_size_pitch_c |= t->setup.tex_size_pitch << 0;
