@@ -1228,8 +1228,8 @@ void r200FlushVertices( GLcontext *ctx, GLuint flags )
 {
    _tnl_flush_vertices( ctx, flags );
 
-   if (flags & FLUSH_STORED_VERTICES) 
-      R200_FIREVERTICES( R200_CONTEXT( ctx ) );
+   if (flags & FLUSH_STORED_VERTICES)
+      R200_NEWPRIM( R200_CONTEXT( ctx ) );
 }
 
 /**********************************************************************/
