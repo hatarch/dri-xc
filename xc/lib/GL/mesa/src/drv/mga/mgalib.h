@@ -287,4 +287,12 @@ static __inline__ mgaUI32 mgaPackColor(mgaUI32 format,
   }
 }
 
+
+/*
+ * Subpixel offsets for window coordinates:
+ */
+#define SUBPIXEL_X (-0.5F)
+#define SUBPIXEL_Y (-0.5F + 0.125)
+
+
 #endif

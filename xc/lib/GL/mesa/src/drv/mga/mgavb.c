@@ -100,8 +100,8 @@ static void name(struct vertex_buffer *VB, GLuint start, GLuint end)	\
    mgaVertexPtr v;							\
    GLfloat (*tc0)[4];							\
    GLfloat (*tc1)[4];							\
-   GLfloat xoffset = 0.5 + mmesa->drawX;		\
-   GLfloat yoffset = mmesa->driDrawable->h - 0.5 + mmesa->drawY;	\
+   GLfloat xoffset = mmesa->drawX + SUBPIXEL_X;				\
+   GLfloat yoffset = mmesa->driDrawable->h + mmesa->drawY + SUBPIXEL_Y;	\
    int i;								\
    (void) xoffset; (void) yoffset;					\
 									\
