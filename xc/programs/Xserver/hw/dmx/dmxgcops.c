@@ -98,6 +98,55 @@ void dmxPutImage(DrawablePtr pDrawable, GCPtr pGC,
     }
 }
 
+static Bool dmxHandleBltExpPredicate(Display *display, XEvent *event,
+				     char *args)
+{
+    return (event->type == GraphicsExpose || event->type == NoExpose);
+}
+
+static RegionPtr dmxHandleBltExposures(GCPtr pGC)
+{
+    ScreenPtr      pScreen = pGC->pScreen;
+    DMXScreenInfo *dmxScreen = &dmxScreens[pScreen->myNum];
+    XEvent         event;
+    RegionPtr      pReg, pTmpReg;
+    BoxRec         box;
+    Bool           pending, overlap;
+
+    if (!pGC->graphicsExposures)
+	return NullRegion;
+
+    pReg    = REGION_CREATE(pScreen, NULL, 1);
+    pTmpReg = REGION_CREATE(pScreen, NULL, 1);
+    if (!pReg || !pTmpReg) return NullRegion;
+
+    pending = TRUE;
+    while (pending) {
+	XIfEvent(dmxScreen->display, &event, dmxHandleBltExpPredicate, NULL);
+
+	switch (event.type) {
+	case NoExpose:
+	    pending = FALSE;
+	    break;
+
+	case GraphicsExpose:
+	    box.x1 = event.xgraphicsexpose.x;
+	    box.y1 = event.xgraphicsexpose.y;
+	    box.x2 = event.xgraphicsexpose.x + event.xgraphicsexpose.width;
+	    box.y2 = event.xgraphicsexpose.y + event.xgraphicsexpose.height;
+	    REGION_RESET(pScreen, pTmpReg, &box);
+	    REGION_APPEND(pScreen, pReg, pTmpReg);
+	    pending = event.xgraphicsexpose.count;
+	    break;
+	}
+    }
+
+    REGION_DESTROY(pScreen, pTmpReg);
+    REGION_VALIDATE(pScreen, pReg, &overlap);
+
+    return pReg;
+}
+
 RegionPtr dmxCopyArea(DrawablePtr pSrc, DrawablePtr pDst, GCPtr pGC,
 		      int srcx, int srcy, int w, int h, int dstx, int dsty)
 {
@@ -112,7 +161,7 @@ RegionPtr dmxCopyArea(DrawablePtr pSrc, DrawablePtr pDst, GCPtr pGC,
 	      srcx, srcy, w, h, dstx, dsty);
     XSync(dmxScreen->display, False);
 
-    return NullRegion; /* KEM: Return regions that exposed during blt */
+    return dmxHandleBltExposures(pGC);
 }
 
 RegionPtr dmxCopyPlane(DrawablePtr pSrc, DrawablePtr pDst, GCPtr pGC,
@@ -130,7 +179,7 @@ RegionPtr dmxCopyPlane(DrawablePtr pSrc, DrawablePtr pDst, GCPtr pGC,
 	       srcx, srcy, width, height, dstx, dsty, bitPlane);
     XSync(dmxScreen->display, False);
 
-    return NullRegion; /* KEM: Return regions that exposed during blt */
+    return dmxHandleBltExposures(pGC);
 }
 
 void dmxPolyPoint(DrawablePtr pDrawable, GCPtr pGC,
@@ -370,9 +419,18 @@ void dmxGetImage(DrawablePtr pDrawable, int sx, int sy, int w, int h,
 
     /* Cannot get image from unviewable window */
     if (pDrawable->type == DRAWABLE_WINDOW) {
-	WindowPtr pWin = (WindowPtr)pDrawable;
-	if (!pWin->viewable)
-	    return;
+	WindowPtr pWindow = (WindowPtr)pDrawable;
+	if (!pWindow->viewable) {
+	    while (!pWindow->viewable && pWindow->parent) {
+		sx += pWindow->origin.x - wBorderWidth(pWindow);
+		sx += pWindow->origin.y - wBorderWidth(pWindow);
+		pWindow = pWindow->parent;
+	    }
+	    if (!pWindow->viewable) {
+		return;
+	    }
+	    DMX_GCOPS_SET_DRAWABLE(&pWindow->drawable, draw);
+	}
     }
 
     img = XGetImage(dmxScreen->display, draw,

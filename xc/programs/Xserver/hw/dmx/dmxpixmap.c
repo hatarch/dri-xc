@@ -66,9 +66,8 @@ PixmapPtr dmxCreatePixmap(ScreenPtr pScreen, int width, int height, int depth)
 #endif
 
     /* Create pixmap on back-end server */
-    if (depth <= 8)       bpp = 8;
-    else if (depth <= 16) bpp = 16;
-    else                  bpp = 32;
+    if (depth == 24) bpp = 32;
+    else             bpp = depth;
 
     pPixmap = AllocatePixmap(pScreen, 0);
     if (!pPixmap)

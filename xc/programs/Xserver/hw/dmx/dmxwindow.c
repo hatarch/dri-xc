@@ -177,9 +177,11 @@ Bool dmxPositionWindow(WindowPtr pWindow, int x, int y)
 #endif
 
     /* Position window on back-end server */
-    m = CWX | CWY;
+    m = CWX | CWY | CWWidth | CWHeight;
     c.x = pWindow->origin.x - wBorderWidth(pWindow);
     c.y = pWindow->origin.y - wBorderWidth(pWindow);
+    c.width = pWindow->drawable.width;
+    c.height = pWindow->drawable.height;
     if (pWindow->drawable.class != InputOnly) {
 	m |= CWBorderWidth;
 	c.border_width = pWindow->borderWidth;
@@ -446,15 +448,28 @@ void dmxPaintWindowBorder(WindowPtr pWindow, RegionPtr pRegion, int what)
 
 void dmxCopyWindow(WindowPtr pWindow, DDXPointRec ptOldOrg, RegionPtr prgnSrc)
 {
-    ScreenPtr      pScreen = pWindow->drawable.pScreen;
-    DMXScreenInfo *dmxScreen = &dmxScreens[pScreen->myNum];
+    ScreenPtr       pScreen = pWindow->drawable.pScreen;
+    DMXScreenInfo  *dmxScreen = &dmxScreens[pScreen->myNum];
+    dmxWinPrivPtr   pWinPriv = DMX_GET_WINDOW_PRIV(pWindow);
+    unsigned int    m;
+    XWindowChanges  c;
 
     DMX_UNWRAP(CopyWindow, dmxScreen, pScreen);
 #if 0
     if (pScreen->CopyWindow)
 	pScreen->CopyWindow(pWindow, ptOldOrg, prgnSrc);
 #endif
-    /* KEM: Copy window on back-end server */
+
+    /* Move window on back-end server */
+    m = CWX | CWY | CWWidth | CWHeight;
+    c.x = pWindow->origin.x - wBorderWidth(pWindow);
+    c.y = pWindow->origin.y - wBorderWidth(pWindow);
+    c.width = pWindow->drawable.width;
+    c.height = pWindow->drawable.height;
+
+    XConfigureWindow(dmxScreen->display, pWinPriv->window, m, &c);
+    XSync(dmxScreen->display, False);
+
     DMX_WRAP(CopyWindow, dmxCopyWindow, dmxScreen, pScreen);
 }
 

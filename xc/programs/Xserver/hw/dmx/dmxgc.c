@@ -147,7 +147,7 @@ void dmxChangeGC(GCPtr pGC, unsigned long mask)
     pGC->funcs->ChangeGC(pGC, mask);
 #endif
 
-    /* XChangeGC -- update back-end server's gc */
+    /* Update back-end server's gc */
     if (mask & GCFunction)          v.function = pGC->alu;
     if (mask & GCPlaneMask)         v.plane_mask = pGC->planemask;
     if (mask & GCForeground)        v.foreground = pGC->fgPixel;
@@ -210,7 +210,7 @@ void dmxCopyGC(GCPtr pGCSrc, unsigned long changes, GCPtr pGCDst)
     DMX_GC_FUNC_PROLOGUE(pGCDst);
     pGCDst->funcs->CopyGC(pGCSrc, changes, pGCDst);
 
-    /* XCopyGC -- do the copy */
+    /* Copy the GC on the back-end server */
     XCopyGC(dmxScreen->display, pGCSrcPriv->gc, changes, pGCDstPriv->gc);
 
     DMX_GC_FUNC_EPILOGUE(pGCDst);
@@ -225,7 +225,7 @@ void dmxDestroyGC(GCPtr pGC)
     DMX_GC_FUNC_PROLOGUE(pGC);
     pGC->funcs->DestroyGC(pGC);
 
-    /* XFreeGC -- free the gc */
+    /* Free the GC on the back-end server */
     XFreeGC(dmxScreen->display, pGCPriv->gc);
 
     DMX_GC_FUNC_EPILOGUE(pGC);
@@ -233,17 +233,64 @@ void dmxDestroyGC(GCPtr pGC)
 
 void dmxChangeClip(GCPtr pGC, int type, pointer pvalue, int nrects)
 {
+    ScreenPtr      pScreen = pGC->pScreen;
+    DMXScreenInfo *dmxScreen = &dmxScreens[pScreen->myNum];
+    dmxGCPrivPtr   pGCPriv = DMX_GET_GC_PRIV(pGC);
+    XRectangle    *pRects;
+    BoxPtr         pBox;
+    int            i, nRects;
+
     DMX_GC_FUNC_PROLOGUE(pGC);
     pGC->funcs->ChangeClip(pGC, type, pvalue, nrects);
-    /* KEM: XSetClipMask and XSetClipRectangles */
+
+    /* Set the client clip on the back-end server */
+    switch (pGC->clientClipType) {
+    case CT_NONE:
+	XSetClipMask(dmxScreen->display, pGCPriv->gc, None);
+	break;
+
+    case CT_REGION:
+	nRects = REGION_NUM_RECTS((RegionPtr)pGC->clientClip);
+	pRects = xalloc(nRects * sizeof(*pRects));
+	pBox   = REGION_RECTS((RegionPtr)pGC->clientClip);
+
+	for (i = 0; i < nRects; i++) {
+	    pRects[i].x      = pBox[i].x1;
+	    pRects[i].y      = pBox[i].y1;
+	    pRects[i].width  = pBox[i].x2 - pBox[i].x1;
+	    pRects[i].height = pBox[i].y2 - pBox[i].y1;
+	}
+
+	XSetClipRectangles(dmxScreen->display, pGCPriv->gc,
+			   0, 0, pRects, nRects, Unsorted);
+
+	xfree(pRects);
+	break;
+
+    case CT_PIXMAP:
+    case CT_UNSORTED:
+    case CT_YSORTED:
+    case CT_YXSORTED:
+    case CT_YXBANDED:
+	/* These clip types are condensed down to either NONE or REGION
+           in the mi code */
+	break;
+    }
+
     DMX_GC_FUNC_EPILOGUE(pGC);
 }
 
 void dmxDestroyClip(GCPtr pGC)
 {
+    ScreenPtr      pScreen = pGC->pScreen;
+    DMXScreenInfo *dmxScreen = &dmxScreens[pScreen->myNum];
+    dmxGCPrivPtr   pGCPriv = DMX_GET_GC_PRIV(pGC);
     DMX_GC_FUNC_PROLOGUE(pGC);
     pGC->funcs->DestroyClip(pGC);
-    /* KEM: XSetClipMask */
+
+    /* Set the client clip on the back-end server to None */
+    XSetClipMask(dmxScreen->display, pGCPriv->gc, None);
+
     DMX_GC_FUNC_EPILOGUE(pGC);
 }
 
@@ -251,6 +298,5 @@ void dmxCopyClip(GCPtr pGCDst, GCPtr pGCSrc)
 {
     DMX_GC_FUNC_PROLOGUE(pGCDst);
     pGCDst->funcs->CopyClip(pGCDst, pGCSrc);
-    /* KEM: call dmxChangeClip or dmxDestroyClip depending on clientClipType */
     DMX_GC_FUNC_EPILOGUE(pGCDst);
 }
