@@ -1689,12 +1689,13 @@ static Bool RADEONDRICloseFullScreen(ScreenPtr pScreen)
  * during page-flipping when the 3d application isn't fullscreen.
  *
  * Unlike most use of the shadowfb code, both buffers are in video memory.
+ *
+ * An alternative to this would be to organize for all on-screen drawing
+ * operations to be duplicated for the two buffers.  That might be
+ * faster, but seems like a lot more work...
  */
 
 
-/* This should be done *before* XAA syncs or fires its buffer.
- * Otherwise will have to fire it again???
- */
 static void RADEONDRIRefreshArea(ScrnInfoPtr pScrn, int num, BoxPtr pbox)
 {
     RADEONInfoPtr       info       = RADEONPTR(pScrn);
@@ -1712,8 +1713,8 @@ static void RADEONDRIRefreshArea(ScrnInfoPtr pScrn, int num, BoxPtr pbox)
 					       (CARD32)(-1), -1);
 
     for (i = 0 ; i < num ; i++, pbox++) {
-	int x1 = max(pbox->x1, 0), y1 = max(pbox->y1, 0);
-	int x2 = min(pbox->x2, pScrn->virtualX-1), y2 = min(pbox->y2, pScrn->virtualY-1);
+	int x1 = max(pbox->x1, 0), x2 = min(pbox->x2, pScrn->virtualX-1);
+	int y1 = max(pbox->y1, 0), y2 = min(pbox->y2, pScrn->virtualY-1);
 
 	if (x1 <= x2 && y1 <= y2) {
 	    (*info->accel->SubsequentScreenToScreenCopy)(pScrn, x1, y1,
