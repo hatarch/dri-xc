@@ -109,9 +109,9 @@ static void TAG(fast_clipped_poly)( GLcontext *ctx, const GLuint *elts,
    int i,j;
 
    for (i = 2 ; i < n ; i++) {
-      COPY_DWORDS( j, vb, vertsize, start );
       COPY_DWORDS( j, vb, vertsize, VERT(elts[i-1]) );
       COPY_DWORDS( j, vb, vertsize, VERT(elts[i]) );
+      COPY_DWORDS( j, vb, vertsize, start );
    }
 }
 
