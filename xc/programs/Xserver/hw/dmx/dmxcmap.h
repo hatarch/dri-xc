@@ -52,9 +52,8 @@ extern Bool dmxCreateDefColormap(ScreenPtr pScreen);
 extern int dmxColormapPrivateIndex;
 
 #define DMX_SET_COLORMAP_PRIV(_pCMap, _pCMapPriv)			\
-    (dmxColormapPrivPtr)						\
-	(_pCMap)->devPrivates[dmxColormapPrivateIndex].ptr		\
-	= (_pCMapPriv);
+    (_pCMap)->devPrivates[dmxColormapPrivateIndex].ptr			\
+	= (pointer)(_pCMapPriv);
 
 #define DMX_GET_COLORMAP_PRIV(_pCMap)					\
     (dmxColormapPrivPtr)(_pCMap)->devPrivates[dmxColormapPrivateIndex].ptr
