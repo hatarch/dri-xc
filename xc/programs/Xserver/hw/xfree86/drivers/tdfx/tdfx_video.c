@@ -536,17 +536,17 @@ TDFXScreenToScreenYUVStretchBlit (ScrnInfoPtr pScrn,
    INT32 dst_w = (dst_x2 - dst_x1) & 0x1FFF;
    INT32 dst_h = (dst_y2 - dst_y1) & 0x1FFF;
    /* Setup for blit src and dest */
-   TDFXMakeRoom(pTDFX, 5);
-   DECLARE(SSTCP_DSTSIZE|SSTCP_SRCSIZE|SSTCP_DSTXY|SSTCP_COMMAND|SSTCP_COMMANDEXTRA);
-   TDFXWriteLong(pTDFX, SST_2D_COMMANDEXTRA, SST_COMMANDEXTRA_VSYNC);
+   TDFXMakeRoom(pTDFX, 4);
+   DECLARE(SSTCP_DSTSIZE|SSTCP_SRCSIZE|SSTCP_DSTXY|SSTCP_COMMAND/*|SSTCP_COMMANDEXTRA*/);
+   /* TDFXWriteLong(pTDFX, SST_2D_COMMANDEXTRA, SST_COMMANDEXTRA_VSYNC);*/
    TDFXWriteLong(pTDFX, SST_2D_SRCSIZE, src_w | (src_h<<16));
    TDFXWriteLong(pTDFX, SST_2D_DSTSIZE, dst_w | (dst_h<<16));
    TDFXWriteLong(pTDFX, SST_2D_DSTXY,   dst_x | (dst_y<<16));
-   TDFXWriteLong(pTDFX, SST_2D_COMMAND, (0xCC<<24)|SST_2D_SCRNTOSCRNSTRETCH);
+   TDFXWriteLong(pTDFX, SST_2D_COMMAND, SST_2D_SCRNTOSCRNSTRETCH | 0xCC000000);
    /* Write to the launch area to start the blit */
    TDFXMakeRoom(pTDFX, 1);
    DECLARE_LAUNCH(1, 0);
-   TDFXWriteLong(pTDFX, SST_2D_LAUNCH, src_x | (src_y<<16));
+   TDFXWriteLong(pTDFX, SST_2D_LAUNCH, (src_x<<1) | (src_y<<16));
    /* Wait for it to happen */
    TDFXSendNOPFifo2D(pScrn);
 }
@@ -561,11 +561,9 @@ YUVPlanarToPacked (ScrnInfoPtr pScrn,
                    FBAreaPtr fbarea)
 {
    TDFXPtr pTDFX = TDFXPTR(pScrn);
-   INT32 y;
-   char *psrc;
-   char *pdst = 0;
-   int count = 0;
-   int baseaddr = 0;
+   char *psrc, *pdst;
+   int count;
+   int baseaddr;
    INT32 yuvBaseAddr, yuvStride;
 
    /* Save these registers so I can restore them when we are done. */
@@ -573,7 +571,7 @@ YUVPlanarToPacked (ScrnInfoPtr pScrn,
    yuvStride =   TDFXReadLongMMIO(pTDFX, YUVSTRIDE);
 
    /* Set yuvBaseAddress and yuvStride. */
-   baseaddr = pTDFX->fbOffset + fbarea->box.x1 + pTDFX->stride * (fbarea->box.y1 + pScrn->virtualY);
+   baseaddr = pTDFX->fbOffset + pTDFX->cpp * fbarea->box.x1 + pTDFX->stride * fbarea->box.y1;
    TDFXWriteLongMMIO(pTDFX, YUVSTRIDE, pTDFX->stride);
    TDFXWriteLongMMIO(pTDFX, YUVBASEADDR, baseaddr);
 
@@ -641,22 +639,17 @@ TDFXPutImageTexture(
                       id, (char *)buf, width, height,
                       pTDFX->textureBuffer);
 
-   /* Blit packed YUV data from offscreen memory, respecting clips */
+   /* Setup source and destination pixel formats (yuv -> rgb) */
    TDFXMakeRoom(pTDFX, 2);
    DECLARE(SSTCP_SRCFORMAT|SSTCP_DSTFORMAT);
    TDFXWriteLong(pTDFX, SST_2D_DSTFORMAT, pTDFX->stride|((pTDFX->cpp+1)<<16));
    TDFXWriteLong(pTDFX, SST_2D_SRCFORMAT, pTDFX->stride|((format)<<16));
 
-   /* The destination clip regions come with the clip boxes, but
-    * the src coordinates have to be computed because we are doing
-    * a stretch blit.  These macros perform that compuation, but
-    * they could use some work.  When testing with still images these
-    * computations caused some jitter in the resulting output, but
-    * with actual video playback I haven't noticed any problems. */
+   /* Blit packed YUV data from offscreen memory, respecting clips */
 #define SRC_X1 (pTDFX->textureBuffer->box.x1)
-#define SRC_Y1 (pTDFX->textureBuffer->box.y1 + pScrn->virtualY)
-#define SCALEX(dx) ((int)(((dx) * src_w + (drw_w>>1)) / drw_w))
-#define SCALEY(dy) ((int)(((dy) * src_h + (drw_h>>1)) / drw_h))
+#define SRC_Y1 (pTDFX->textureBuffer->box.y1)
+#define SCALEX(dx) ((int)(((dx) * src_w) / drw_w))
+#define SCALEY(dy) ((int)(((dy) * src_h) / drw_h))
    for (nbox = REGION_NUM_RECTS(clipBoxes),
         pbox = REGION_RECTS(clipBoxes); nbox > 0; nbox--, pbox++)
    {
