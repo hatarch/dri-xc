@@ -85,10 +85,10 @@ do {									\
 
 #define OUTPLLP(pScrn, addr, val, mask)					\
 do {									\
-    CARD32 tmp = INPLL(pScrn, addr);					\
-    tmp &= (mask);							\
-    tmp |= (val);							\
-    OUTPLL(addr, tmp);							\
+    CARD32 tmp_ = INPLL(pScrn, addr);					\
+    tmp_ &= (mask);							\
+    tmp_ |= (val);							\
+    OUTPLL(addr, tmp_);							\
 } while (0)
 
 #define OUTPAL_START(idx)						\
