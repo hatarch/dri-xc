@@ -106,11 +106,10 @@ static void i830UploadTexLevel( i830ContextPtr imesa,
    if (!image || !image->Data)
       return;
 
-   if (0) fprintf(stderr, "Uploading level : %d\n", level);
-
 
    if (image->IsClientData) {
-      fprintf(stderr, "Blit uploading level : %d\n", level);
+      if (I830_DEBUG & DEBUG_TEXTURE)
+	 fprintf(stderr, "Blit uploading level : %d\n", level);
 
       /* Do it with a blit.
        */
@@ -130,12 +129,14 @@ static void i830UploadTexLevel( i830ContextPtr imesa,
       GLubyte *dst = (GLubyte *)(t->BufAddr + t->image[0][hwlevel].offset);
       GLubyte *src = (GLubyte *)image->Data;
 	
-      fprintf(stderr, "memcpy uploading level : %d\n", level);
+      if (I830_DEBUG & DEBUG_TEXTURE)
+	 fprintf(stderr, "memcpy uploading level : %d\n", level);
  
       memcpy( dst, src, t->Pitch * image->Height );
    }
    else {
-      fprintf(stderr, "spanline uploading level : %d\n", level);
+      if (I830_DEBUG & DEBUG_TEXTURE)
+	 fprintf(stderr, "spanline uploading level : %d\n", level);
 
       switch (image->TexFormat->TexelBytes) {
       case 1:
@@ -212,7 +213,8 @@ int i830UploadTexImagesLocked( i830ContextPtr imesa, i830TextureObjectPtr t )
 	firstImage->IsClientData &&
 	(pitch & 3) == 0) {
 
-      fprintf(stderr, "AGP texturing from client memory\n");
+      if (I830_DEBUG & DEBUG_TEXTURE)      
+	 fprintf(stderr, "AGP texturing from client memory\n");
 
       ofs = i830AgpOffsetFromVirtual( imesa, firstImage->Data );
       t->Setup[I830_TEXREG_TM0S0] = (TM0S0_USE_FENCE | ofs);
@@ -222,7 +224,11 @@ int i830UploadTexImagesLocked( i830ContextPtr imesa, i830TextureObjectPtr t )
       return GL_TRUE;
    }
    else {
-      fprintf(stderr, "Uploading client data to agp\n");
+      if (I830_DEBUG & DEBUG_TEXTURE)      
+	 fprintf(stderr, "Uploading client data to agp %d %d %d\n",
+		 numLevels,
+		 firstImage->IsClientData,
+		 (pitch & 3));
 
       if ( t->base.memBlock == NULL ) {
 	 int heap;
