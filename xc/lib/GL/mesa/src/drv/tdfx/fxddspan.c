@@ -1380,7 +1380,7 @@ fxDDWriteDepthSpan(GLcontext * ctx,
                     wrappedPartStart = n;
                 }
                 else {
-                    wrappedPartStart = n - (ReadParams.firstWrappedX - x);
+                    wrappedPartStart = (ReadParams.firstWrappedX - x);
                 }
                 for (i = 0; i < wrappedPartStart; i++) {
                     if (mask[i] && visMask[i]) {
@@ -1419,7 +1419,7 @@ fxDDWriteDepthSpan(GLcontext * ctx,
                     wrappedPartStart = n;
                 }
                 else {
-                    wrappedPartStart = n - (ReadParams.firstWrappedX - x);
+                    wrappedPartStart = (ReadParams.firstWrappedX - x);
                 }
                 for (i = 0; i < wrappedPartStart; i++) {
                     GLuint d32;
@@ -1486,7 +1486,7 @@ fxDDWriteDepthSpan(GLcontext * ctx,
                     wrappedPartStart = n;
                 }
                 else {
-                    wrappedPartStart = n - (ReadParams.firstWrappedX - x);
+                    wrappedPartStart = (ReadParams.firstWrappedX - x);
                 }
                 for (i = 0; i < wrappedPartStart; i++) {
                     if (visMask[i]) {
@@ -1532,7 +1532,7 @@ fxDDWriteDepthSpan(GLcontext * ctx,
                     wrappedPartStart = n;
                 }
                 else {
-                    wrappedPartStart = n - (ReadParams.firstWrappedX - x);
+                    wrappedPartStart = (ReadParams.firstWrappedX - x);
                 }
                 for (i = 0; i < wrappedPartStart; i++) {
                     if (visMask[i]) {
@@ -1576,7 +1576,6 @@ fxDDReadDepthSpan(GLcontext * ctx,
     GLushort depth16[MAX_WIDTH];
     GLuint i;
     GLuint depth_size = fxMesa->glVis->DepthBits;
-    GLuint stencil_size = fxMesa->glVis->StencilBits;
     GrLfbInfo_t info;
 
     if (MESA_VERBOSE & VERBOSE_DRIVER) {
@@ -1590,17 +1589,48 @@ fxDDReadDepthSpan(GLcontext * ctx,
     y = bottom - y;
     switch (depth_size) {
     case 16:
-        FX_grLfbReadRegion(fxMesa, GR_BUFFER_AUXBUFFER, x, y, n, 1, 0, depth16);
-        for (i = 0; i < n; i++) {
-            depth[i] = depth16[i];
+        {
+            LFBParameters ReadParams;
+            GrLfbInfo_t backBufferInfo;
+            int wrappedPartStart;
+            GetBackBufferInfo(fxMesa, &backBufferInfo);
+           /*
+            * Note that the _LOCK macro adds a curly brace,
+            * and the UNLOCK macro removes it.
+            */
+            READ_FB_SPAN_LOCK(fxMesa, info, GR_BUFFER_AUXBUFFER);
+            GetFbParams(fxMesa, &info, &backBufferInfo,
+                        &ReadParams, sizeof(GLushort));
+            if (ReadParams.firstWrappedX <= x) {
+                wrappedPartStart = 0;
+            }
+            else if (n <= (ReadParams.firstWrappedX - x)) {
+                wrappedPartStart = n;
+            }
+            else {
+                wrappedPartStart = (ReadParams.firstWrappedX - x);
+            }
+            /*
+             * Read the line.
+             */
+            for (i = 0; i < wrappedPartStart; i++) {
+                depth16[i] =
+                    GET_ORDINARY_FB_DATA(&ReadParams, GLushort, x + i, y);
+            }
+            for (; i < n; i++) {
+                depth[i] = GET_WRAPPED_FB_DATA(&ReadParams, GLushort,
+                                               x + i, y);
+            }
+            READ_FB_SPAN_UNLOCK(fxMesa, GR_BUFFER_AUXBUFFER);
+            break;
         }
-        break;
     case 24:
     case 32:
         {
             LFBParameters ReadParams;
             GrLfbInfo_t backBufferInfo;
             int wrappedPartStart;
+            GLuint stencil_size = fxMesa->glVis->StencilBits;
             GetBackBufferInfo(fxMesa, &backBufferInfo);
            /*
             * Note that the _LOCK macro adds a curly brace,
