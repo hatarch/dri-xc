@@ -382,6 +382,21 @@ void tdfxDDResizeVB( struct vertex_buffer *VB, GLuint size )
 
 void tdfxDDResizeElts( struct vertex_buffer *VB, GLuint size )
 {
+#if 0
+   tdfxVertexBufferPtr fxVB = TDFX_DRIVER_DATA(VB);
+
+   FREE(fxVB->elts);
+
+   while (fxVB->elt_size < size)
+      fxVB->elt_size *= 2;
+   
+   FREE(fxVB->elts);
+   fxVB->elts = MALLOC( sizeof(tdfxVertex *) * fxVB->elt_size );
+   if ( !fxVB->elts ) {
+      fprintf( stderr, "Cannot allocate vertex indirection!  Exiting...\n" );
+      exit( 1 );
+   }
+#endif
 }
 
 void tdfxDDRegisterVB( struct vertex_buffer *VB )
@@ -390,7 +405,7 @@ void tdfxDDRegisterVB( struct vertex_buffer *VB )
 
    fxVB = (tdfxVertexBufferPtr) CALLOC( sizeof(*fxVB) );
 
-   fxVB->size = VB->Size * 2;
+   fxVB->elt_size = fxVB->size = VB->Size * 2;
    fxVB->vert_store = ALIGN_MALLOC( sizeof(tdfxVertex) * fxVB->size, 32 );
    if ( !fxVB->vert_store ) {
       fprintf( stderr, "Cannot allocate vertex store!  Exiting...\n" );
@@ -398,6 +413,14 @@ void tdfxDDRegisterVB( struct vertex_buffer *VB )
    }
 
    fxVB->verts = (tdfxVertexPtr)fxVB->vert_store;
+
+#if 0
+   fxVB->elts = MALLOC( sizeof(tdfxVertex *) * fxVB->elt_size );
+   if ( !fxVB->elts ) {
+      fprintf( stderr, "Cannot allocate vertex indirection!  Exiting...\n" );
+      exit( 1 );
+   }
+#endif
 
    gl_vector1ui_alloc( &fxVB->clipped_elements,
 		       VEC_WRITABLE, fxVB->size, 32 );

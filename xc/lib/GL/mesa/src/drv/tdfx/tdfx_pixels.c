@@ -17,6 +17,7 @@
 
 #include "../../image.h"
 
+#if 0
 /* test if window coord (px,py) is visible */
 static GLboolean
 inClipRects(tdfxContextPtr fxMesa, int px, int py)
@@ -30,6 +31,7 @@ inClipRects(tdfxContextPtr fxMesa, int px, int py)
     }
     return GL_FALSE;
 }
+#endif
 
 /* test if rectangle of pixels (px,py) (px+width,py+height) is visible */
 static GLboolean

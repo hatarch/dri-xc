@@ -12,12 +12,14 @@
 #include "tdfx_tris.h"
 
 #include "pipeline.h"
+#include "vbindirect.h"
 
 static struct {
    points_func		points;
    line_func    	line;
    triangle_func	triangle;
    quad_func		quad;
+   render_func          *render_tab;
 } rast_tab[TDFX_MAX_TRIFUNC];
 
 #define TDFX_COLOR( to, from )						\
@@ -104,6 +106,135 @@ static void tdfxPrintRenderState( const char *msg, GLuint state )
 #define TAG(x) x##_twoside_offset_flat_cliprect
 #include "tdfx_tritmp.h"
 
+static void tdfx_render_vb_points( struct vertex_buffer *VB,
+				      GLuint start,
+				      GLuint count,
+				      GLuint parity )
+{
+   tdfxVertexPtr fxVB = TDFX_DRIVER_DATA(VB)->verts;
+   grDrawVertexArrayContiguous( GR_POINTS, count-start, fxVB+start,
+				sizeof(*fxVB));
+   (void) parity;
+}
+
+static void tdfx_render_vb_line_strip( struct vertex_buffer *VB,
+				      GLuint start,
+				      GLuint count,
+				      GLuint parity )
+{
+   tdfxVertexPtr fxVB = TDFX_DRIVER_DATA(VB)->verts;
+   grDrawVertexArrayContiguous( GR_LINE_STRIP, count-start, fxVB+start,
+				sizeof(*fxVB));
+   (void) parity;
+}
+
+static void tdfx_render_vb_lines( struct vertex_buffer *VB,
+				      GLuint start,
+				      GLuint count,
+				      GLuint parity )
+{
+   tdfxVertexPtr fxVB = TDFX_DRIVER_DATA(VB)->verts;
+   grDrawVertexArrayContiguous( GR_LINES, count-start, fxVB+start,
+				sizeof(*fxVB));
+   (void) parity;
+}
+
+static void tdfx_render_vb_triangles( struct vertex_buffer *VB,
+				      GLuint start,
+				      GLuint count,
+				      GLuint parity )
+{
+   tdfxVertexPtr fxVB = TDFX_DRIVER_DATA(VB)->verts;
+   grDrawVertexArrayContiguous( GR_TRIANGLES, count-start, fxVB+start,
+				sizeof(*fxVB));
+   (void) parity;
+}
+
+
+static void tdfx_render_vb_tri_strip( struct vertex_buffer *VB,
+				      GLuint start,
+				      GLuint count,
+				      GLuint parity )
+{
+   tdfxVertexPtr fxVB = TDFX_DRIVER_DATA(VB)->verts;
+   grDrawVertexArrayContiguous( GR_TRIANGLE_STRIP, count-start, fxVB+start,
+				sizeof(*fxVB)); 
+   (void) parity;
+}
+
+
+static void tdfx_render_vb_tri_fan( struct vertex_buffer *VB,
+				    GLuint start,
+				    GLuint count,
+				    GLuint parity )
+{
+   tdfxVertexPtr fxVB = TDFX_DRIVER_DATA(VB)->verts;
+   grDrawVertexArrayContiguous( GR_TRIANGLE_FAN, count-start, fxVB+start,
+				sizeof(*fxVB) );
+   (void) parity;
+}
+
+
+static void tdfx_render_vb_poly( struct vertex_buffer *VB,
+				 GLuint start,
+				 GLuint count,
+				 GLuint parity )
+{
+   tdfxVertexPtr fxVB = TDFX_DRIVER_DATA(VB)->verts;
+   grDrawVertexArrayContiguous( GR_POLYGON, count-start, fxVB+start,
+				sizeof(*fxVB));
+   (void) parity;
+}
+
+
+#define RENDER_POINTS( start, count ) 		\
+do {						\
+   int i;					\
+   for(i = start ; i <= count ; i++) {		\
+      grDrawPoint(&v[elt[i]]);			\
+   }						\
+} while (0)
+
+#define RENDER_LINE( i1, i ) grDrawLine( &v[elt[i1]], &v[elt[i]] )
+
+#define RENDER_TRI( i2, i1, i, pv, parity )				\
+do {									\
+   if (parity) grDrawTriangle( &v[elt[i1]], &v[elt[i2]], &v[elt[i]] );	\
+   else        grDrawTriangle( &v[elt[i2]], &v[elt[i1]], &v[elt[i]] );	\
+} while (0)
+
+#define RENDER_QUAD( i3, i2, i1, i, pv )			\
+do {								\
+   grDrawTriangle( &v[elt[i3]], &v[elt[i2]], &v[elt[i]] );	\
+   grDrawTriangle( &v[elt[i2]], &v[elt[i1]], &v[elt[i]] );	\
+} while (0)
+
+
+#define LOCAL_VARS				\
+   GLcontext *ctx = VB->ctx;			\
+   const GLuint *elt = VB->EltPtr->data;        \
+   tdfxVertexPtr v = TDFX_DRIVER_DATA(VB)->verts; \
+   (void) v; (void) ctx;
+
+#define TAG(x) tdfx_##x##_elts
+#include "render_tmp.h"
+
+
+static void tdfxDDRenderEltsRaw( struct vertex_buffer *VB ) 
+{
+   GLcontext *ctx = VB->ctx;
+   struct vertex_buffer *OldVB = ctx->VB;
+   GLenum prim = ctx->CVA.elt_mode;
+   GLuint nr = VB->EltPtr->count;
+   render_func func = tdfx_render_tab_elts[prim];
+
+   ctx->VB = VB;
+   ctx->Driver.RenderStart( ctx );
+   func( VB, 0, nr, 0 );
+   ctx->Driver.RenderFinish( ctx );
+   ctx->VB = OldVB;
+}
+
 
 void tdfxDDTriangleFuncsInit( void )
 {
@@ -124,6 +255,16 @@ void tdfxDDTriangleFuncsInit( void )
    init_twoside_flat_cliprect();
    init_twoside_offset_cliprect();
    init_twoside_offset_flat_cliprect();
+
+   rast_tab[0].render_tab[GL_POINTS] = tdfx_render_vb_points;
+   rast_tab[0].render_tab[GL_LINE_STRIP] = tdfx_render_vb_line_strip;
+   rast_tab[0].render_tab[GL_LINES] = tdfx_render_vb_lines;
+   rast_tab[0].render_tab[GL_TRIANGLES] = tdfx_render_vb_triangles;
+   rast_tab[0].render_tab[GL_TRIANGLE_STRIP] = tdfx_render_vb_tri_strip;
+   rast_tab[0].render_tab[GL_TRIANGLE_FAN] = tdfx_render_vb_tri_fan;
+   rast_tab[0].render_tab[GL_POLYGON] = tdfx_render_vb_poly;
+
+   tdfx_render_init_elts();
 }
 
 
@@ -131,7 +272,12 @@ void tdfxDDTriangleFuncsInit( void )
 #define POINT_FALLBACK	(ALL_FALLBACK | DD_POINT_SMOOTH | DD_POINT_ATTEN)
 #define LINE_FALLBACK	(ALL_FALLBACK | DD_LINE_STIPPLE)
 #define TRI_FALLBACK	(ALL_FALLBACK | DD_TRI_SMOOTH | DD_TRI_STIPPLE | DD_TRI_UNFILLED)
-#define ANY_FALLBACK	(POINT_FALLBACK | LINE_FALLBACK | TRI_FALLBACK | DD_LINE_SMOOTH)
+#define ANY_FALLBACK	(POINT_FALLBACK | LINE_FALLBACK | TRI_FALLBACK | DD_LINE_SMOOTH | DD_LINE_WIDTH | DD_POINT_SIZE )
+#define ANY_RENDER_FLAGS (DD_FLATSHADE | DD_TRI_LIGHT_TWOSIDE | DD_TRI_OFFSET)
+
+
+
+
 
 /* Setup the Point, Line, Triangle and Quad functions based on the
  * current rendering state.  Wherever possible, use the hardware to
@@ -142,16 +288,19 @@ void tdfxDDChooseRenderState( GLcontext *ctx )
    tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
    GLuint flags = ctx->TriangleCaps;
    CARD32 index = 0;
+   fxMesa->RenderElementsRaw = tdfxDDRenderEltsRaw;
 
    if ( fxMesa->Fallback ) {
+      fxMesa->RenderElementsRaw = gl_render_elts;
       fxMesa->RenderIndex = TDFX_FALLBACK_BIT;
       return;
    }
 
-   if ( flags & (DD_FLATSHADE | DD_TRI_LIGHT_TWOSIDE | DD_TRI_OFFSET) ) {
+   if ( flags & ANY_RENDER_FLAGS ) {
       if ( flags & DD_FLATSHADE )		index |= TDFX_FLAT_BIT;
       if ( flags & DD_TRI_LIGHT_TWOSIDE )	index |= TDFX_TWOSIDE_BIT;
       if ( flags & DD_TRI_OFFSET )		index |= TDFX_OFFSET_BIT;
+      fxMesa->RenderElementsRaw = gl_render_elts;
    }
 
    if ( fxMesa->numClipRects > 1 )
@@ -161,18 +310,21 @@ void tdfxDDChooseRenderState( GLcontext *ctx )
    fxMesa->LineFunc	= rast_tab[index].line;
    fxMesa->TriangleFunc	= rast_tab[index].triangle;
    fxMesa->QuadFunc	= rast_tab[index].quad;
+   fxMesa->RenderVBRawTab = rast_tab[index].render_tab;
    fxMesa->RenderIndex = index;
    fxMesa->IndirectTriangles = 0;
 
    if ( flags & ANY_FALLBACK ) {
       if ( flags & POINT_FALLBACK ) {
 	 fxMesa->PointsFunc = 0;
+	 fxMesa->RenderVBRawTab = 0;
 	 fxMesa->IndirectTriangles |= DD_POINT_SW_RASTERIZE;
 	 fxMesa->RenderIndex |= TDFX_FALLBACK_BIT;
       }
 
       if ( flags & LINE_FALLBACK ) {
 	 fxMesa->LineFunc = 0;
+	 fxMesa->RenderVBRawTab = 0;
 	 fxMesa->IndirectTriangles |= DD_LINE_SW_RASTERIZE;
 	 fxMesa->RenderIndex |= TDFX_FALLBACK_BIT;
       }
@@ -180,6 +332,7 @@ void tdfxDDChooseRenderState( GLcontext *ctx )
       if ( flags & TRI_FALLBACK ) {
 	 fxMesa->TriangleFunc = 0;
 	 fxMesa->QuadFunc = 0;
+	 fxMesa->RenderVBRawTab = 0;
 	 fxMesa->IndirectTriangles |= (DD_TRI_SW_RASTERIZE |
 				       DD_QUAD_SW_RASTERIZE);
 	 fxMesa->RenderIndex |= TDFX_FALLBACK_BIT;
@@ -188,12 +341,19 @@ void tdfxDDChooseRenderState( GLcontext *ctx )
       /* Special case:  wide, AA lines must be done in software */
       if (flags & DD_LINE_SMOOTH) {
          if (ctx->Line.Width != 1.0) {
+	    fxMesa->RenderVBRawTab = 0;
             fxMesa->LineFunc = 0;
             fxMesa->IndirectTriangles |= DD_LINE_SW_RASTERIZE;
             fxMesa->RenderIndex |= TDFX_FALLBACK_BIT;
          }
       }
+      
+      if (flags & (DD_LINE_WIDTH | DD_POINT_SIZE)) 
+	 fxMesa->RenderVBRawTab = 0;
+
+      fxMesa->RenderElementsRaw = gl_render_elts;
    }
+
 
    if ( 0 ) {
       gl_print_tri_caps( "tricaps", ctx->TriangleCaps );
@@ -207,6 +367,9 @@ void tdfxDDToggleTriCliprects( GLcontext *ctx )
    tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
    int oldidx = fxMesa->RenderIndex;
    int newidx;
+
+   if (fxMesa->Fallback)
+      return;
        
    if (fxMesa->numClipRects > 1) 
       newidx = (fxMesa->RenderIndex |= TDFX_CLIPRECT_BIT);
@@ -230,6 +393,18 @@ void tdfxDDToggleTriCliprects( GLcontext *ctx )
 
    if (ctx->QuadFunc == rast_tab[oldidx].quad)
       ctx->QuadFunc = rast_tab[newidx].quad;
+
+   fxMesa->PointsFunc	= rast_tab[newidx].points;
+   fxMesa->LineFunc	= rast_tab[newidx].line;
+   fxMesa->TriangleFunc	= rast_tab[newidx].triangle;
+   fxMesa->QuadFunc	= rast_tab[newidx].quad;
+   fxMesa->RenderVBRawTab = rast_tab[newidx].render_tab;
+
+   if (newidx == 0 && 
+       (ctx->IndirectTriangles & (DD_LINE_WIDTH|DD_POINT_SIZE)) == 0)       
+      fxMesa->RenderElementsRaw = tdfxDDRenderEltsRaw;
+   else
+      fxMesa->RenderElementsRaw = gl_render_elts;
 
    if (0)
       tdfxPrintRenderState( "toggle tdfx render state", fxMesa->RenderIndex );

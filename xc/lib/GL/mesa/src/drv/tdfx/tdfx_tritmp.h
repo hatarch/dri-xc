@@ -111,9 +111,10 @@ static __inline void TAG(triangle)( GLcontext *ctx,
 }
 
 
-static void TAG(quad)( GLcontext *ctx, GLuint e0,
-		       GLuint e1, GLuint e2, GLuint e3,
-		       GLuint pv )
+
+static __inline void TAG(quad)( GLcontext *ctx, GLuint e0,
+				GLuint e1, GLuint e2, GLuint e3,
+				GLuint pv )
 {
    struct vertex_buffer *VB = ctx->VB;
    tdfxVertexPtr fxverts = TDFX_DRIVER_DATA(VB)->verts;
@@ -132,12 +133,14 @@ static void TAG(quad)( GLcontext *ctx, GLuint e0,
     tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx); 
 #endif
 
-/*     fprintf(stderr, "%s\n", __FUNCTION__); */
 
    v[0] = &fxverts[e0];
    v[1] = &fxverts[e1];
    v[2] = &fxverts[e2];
    v[3] = &fxverts[e3];
+
+
+/*     fprintf(stderr, "%s\n", __FUNCTION__); */
 
 #if (IND & (TDFX_TWOSIDE_BIT | TDFX_FLAT_BIT))
    c[0] = v[0]->ui[4];
@@ -208,12 +211,19 @@ static void TAG(quad)( GLcontext *ctx, GLuint e0,
    }
 #endif
 
+/* Marginally faster to call grDrawTriangle twice
+ * than calling grDrawVertexArray.
+ */
 #if (IND & TDFX_CLIPRECT_BIT)
    BEGIN_CLIP_LOOP_LOCKED( fxMesa );
-   grDrawVertexArray( GR_TRIANGLE_FAN, 4, v );
+/*     grDrawVertexArray( GR_TRIANGLE_FAN, 4, v );  */
+   grDrawTriangle( v[0], v[1], v[3] );
+   grDrawTriangle( v[1], v[2], v[3] );
    END_CLIP_LOOP_LOCKED( fxMesa ); 
 #else
-   grDrawVertexArray( GR_TRIANGLE_FAN, 4, v );
+/*     grDrawVertexArray( GR_TRIANGLE_FAN, 4, v );  */
+   grDrawTriangle( v[0], v[1], v[3] );
+   grDrawTriangle( v[1], v[2], v[3] );
 #endif
 
 #if (IND & TDFX_OFFSET_BIT)
@@ -232,7 +242,11 @@ static void TAG(quad)( GLcontext *ctx, GLuint e0,
 }
 
 
-static void TAG(line)( GLcontext *ctx, GLuint v0, GLuint v1, GLuint pv )
+
+
+
+static __inline void TAG(line)( GLcontext *ctx, GLuint v0, GLuint v1, 
+				GLuint pv )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
    tdfxVertexPtr fxVB = TDFX_DRIVER_DATA(ctx->VB)->verts;
@@ -286,7 +300,7 @@ static void TAG(line)( GLcontext *ctx, GLuint v0, GLuint v1, GLuint pv )
 }
 
 
-static void TAG(points)( GLcontext *ctx, GLuint first, GLuint last )
+static __inline void TAG(points)( GLcontext *ctx, GLuint first, GLuint last )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
    struct vertex_buffer *VB = ctx->VB;
@@ -332,6 +346,26 @@ static void TAG(points)( GLcontext *ctx, GLuint first, GLuint last )
 
 
 
+/* Accelerate unclipped VB rendering when fxMesa->renderIndex != 0
+ * 
+ * The versions for renderIndex == 0 are further optimized and appear
+ * in tdfx_tris.c
+ */
+#if (TYPE == 0)
+#define RENDER_POINTS( start, count ) TAG(points)( ctx, start, count )
+#define RENDER_LINE( i1, i ) TAG(line)( ctx, i1, i, i )
+#define RENDER_TRI( i2, i1, i, pv, parity )			\
+  do {								\
+    if (parity) TAG(triangle)( ctx, i1, i2, i, pv );	\
+    else        TAG(triangle)( ctx, i2, i1, i, pv );	\
+  } while (0)
+#define RENDER_QUAD( i3, i2, i1, i, pv ) TAG(quad)( ctx, i3, i2, i1, i, pv )
+#define LOCAL_VARS GLcontext *ctx = VB->ctx;
+#define PRESERVE_TAG
+#include "render_tmp.h"
+#endif
+
+
 
 static void TAG(init)( void )
 {
@@ -339,6 +373,12 @@ static void TAG(init)( void )
    rast_tab[IND].quad		= TAG(quad);
    rast_tab[IND].line		= TAG(line);
    rast_tab[IND].points		= TAG(points);
+#if (TYPE == 0)
+   rast_tab[IND].render_tab     = TAG(render_tab);
+#else
+   rast_tab[IND].render_tab     = 0;
+#endif
+   TAG(render_init)();
 }
 
 

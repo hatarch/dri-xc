@@ -1071,6 +1071,7 @@ static void tdfxDDUpdateState( GLcontext *ctx )
       ctx->Driver.LineFunc	= fxMesa->LineFunc;
       ctx->Driver.TriangleFunc	= fxMesa->TriangleFunc;
       ctx->Driver.QuadFunc	= fxMesa->QuadFunc;
+      ctx->Driver.RenderVBRawTab = fxMesa->RenderVBRawTab;
    }
 }
 

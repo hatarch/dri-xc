@@ -33,3 +33,6 @@ onscreen, and X server rendering is corrupted generally.
 book/fog - not fogging
 
 Q3 demo crashes after changing display settings
+
+
+demos/reflect - not reflecting (16bpp, v3)

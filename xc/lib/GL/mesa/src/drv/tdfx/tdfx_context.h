@@ -223,24 +223,7 @@
       (((GLuint) (G) & 0xF8)     << 2)  | \
       (((GLuint) (R) & 0xF8)     >> 3))
 
-typedef void (*tdfxRenderVBFunc) (GLcontext *);
-
-typedef void (*tdfxSetupFunc) (struct vertex_buffer *, GLuint, GLuint);
-
-typedef void (*tdfxTriViewClipFunc) (struct vertex_buffer * VB,
-				     GLuint v[], GLubyte mask);
-
-typedef void (*tdfxTriClipFunc) (struct vertex_buffer * VB,
-				 GLuint v[], GLuint mask);
-
-
-typedef void (*tdfxLineClipFunc) (struct vertex_buffer * VB,
-				  GLuint v1, GLuint v2, GLubyte mask);
-
-
-extern tdfxTriViewClipFunc tdfxTriViewClipTab[0x8];
-extern tdfxTriClipFunc tdfxTriClipStrideTab[0x8];
-extern tdfxLineClipFunc tdfxLineClipTab[0x8];
+typedef void (*tdfxRenderEltsFunc)( struct vertex_buffer * );
 
 /* Used in calls to grColorMaskv()...
  */
@@ -603,8 +586,6 @@ struct tdfx_context {
 
    GLuint SetupIndex;
    GLuint SetupDone;
-   GLuint MergeIndex;
-   GLuint MergeInputs;
    GLuint RenderIndex;
 
    GLuint IndirectTriangles;
@@ -662,21 +643,15 @@ struct tdfx_context {
 
    GuTexPalette glbPalette;         /* global texture palette */
 
-   tdfxLineClipFunc clip_line;
-   tdfxTriClipFunc clip_tri_stride;
-   tdfxTriViewClipFunc view_clip_tri;
-
    tdfx_interp_func interp;
 
    points_func PointsFunc;
    line_func LineFunc;
    triangle_func TriangleFunc;
    quad_func QuadFunc;
-
-   render_func **RenderVBTables;
-   render_func *RenderVBClippedTab;
-   render_func *RenderVBCulledTab;
    render_func *RenderVBRawTab;
+   tdfxRenderEltsFunc RenderElementsRaw;
+
 
    tdfxStats stats;
 

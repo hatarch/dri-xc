@@ -206,12 +206,6 @@ GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
 			       /*DD_TRI_STIPPLE |*/
 			       DD_TRI_OFFSET);
 
-#if 0
-   /* Ask mesa to clip fog coordinates for us.
-    */
-   ctx->TriangleCaps |= DD_CLIP_FOG_COORD;
-#endif
-
    if ( ctx->VB )
       tdfxDDRegisterVB( ctx->VB );
 

@@ -13,7 +13,7 @@
 #include "tdfx_vb.h"
 #include "tdfx_tris.h"
 
-#include "fog.h"
+#include "vbindirect.h"
 
 static struct gl_pipeline_stage tdfx_fast_stage = {
    "TDFX Fast Path",
@@ -78,16 +78,24 @@ static void tdfxDDCheckRasterSetup( GLcontext *ctx,
    d->type = PIPE_IMMEDIATE | PIPE_PRECALC;
    d->inputs = ctx->RenderFlags;
 
-   /* tdfx requires an extra input:
-    */
-   if ( ctx->FogMode == FOG_FRAGMENT )
-      d->inputs |= VERT_FOG_COORD;
-
    d->outputs = VERT_SETUP_FULL;
 
    if ( ctx->IndirectTriangles & DD_SW_SETUP )
       d->type = PIPE_IMMEDIATE;
 }
+
+
+static void tdfxDDRenderElements(struct vertex_buffer *VB)
+{
+    if (VB->ClipOrMask) {
+       gl_render_elts( VB );
+    } else {
+       GLcontext *ctx = VB->ctx;
+       tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+       fxMesa->RenderElementsRaw( VB );
+    }
+}
+
 
 /* Register the pipeline with our stages included */
 GLuint tdfxDDRegisterPipelineStages( struct gl_pipeline_stage *out,
@@ -98,13 +106,6 @@ GLuint tdfxDDRegisterPipelineStages( struct gl_pipeline_stage *out,
 
    for ( i = o = 0 ; i < nr ; i++ ) {
       switch ( in[i].ops ) {
-	 /* Completely replace Mesa's fog processing to generate fog
-	  * coordinates instead of messing with colors.
-	  */
-      case PIPE_OP_FOG:
-	 out[o] = gl_fog_coord_stage;
-	 o++;
-	 break;
 
       case PIPE_OP_RAST_SETUP_0:
 	 out[o] = in[i];
@@ -121,6 +122,13 @@ GLuint tdfxDDRegisterPipelineStages( struct gl_pipeline_stage *out,
 	 out[o] = in[i];
 	 out[o].check = tdfxDDCheckRasterSetup;
 	 out[o].run = tdfxDDDoRasterSetup;
+	 o++;
+	 break;
+
+      case PIPE_OP_RENDER:
+	 out[o] = in[i];
+	 if (in[i].type == PIPE_PRECALC) 
+	    out[o].run = tdfxDDRenderElements;
 	 o++;
 	 break;
 

@@ -146,7 +146,6 @@ do {									\
 #define DIFFERENT_SIGNS(a,b)	((a*b) < 0)
 #define LINTERP(T, A, B)	((A) + (T) * ((B) - (A)))
 
-
 #define INTERP_RGBA( t, out, a, b )					\
 do {									\
    int i;								\
@@ -157,7 +156,6 @@ do {									\
       FLOAT_COLOR_TO_UBYTE_COLOR( out[i], fo );				\
    }									\
 } while (0)
-
 
 #define CLIP( SGN, V, PLANE )						\
 do {									\

@@ -122,6 +122,7 @@
 
 
 /* 16 bit, BGR565 color spanline and pixel functions */			\
+#if 0
 
 #define WRITE_RGBA( _x, _y, r, g, b, a )				\
    *(GLushort *)(buf + _x*2 + _y*pitch) = ((((int)b & 0xf8) << 8) |	\
@@ -144,6 +145,7 @@
 #define BYTESPERPIXEL 2
 #include "spantmp.h"
 #undef BYTESPERPIXEL
+#endif
 
 
 #undef LFB_MODE
