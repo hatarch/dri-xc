@@ -89,9 +89,35 @@
         It's recommended that you become a registered SourceForge user so
         that you may submit non-annonymous bug reports and can participate
         in the mailing lists.
-      <p>
-        Follow these steps to download the DRI CVS sources:
 
+      <sect1>Anonymous CVS download:
+      <p>
+        <enum>
+          <item>Create a directory to store the CVS files:
+            <p>
+            <verb>
+            cd ~
+            mkdir DRI-CVS
+            </verb>
+            You could put your CVS directory in a different place but we'll
+            use <tt>~/DRI-CVS/</tt> here.
+            <p>
+          <item>Check out the CVS sources:
+            <p>
+            <verb>
+            cd ~/DRI-CVS
+            cvs -d:pserver:anonymous@cvs.dri.sourceforge.net:/cvsroot/dri login
+              (hit ENTER when prompted for a password)
+            cvs -z3 -d:pserver:anonymous@cvs.dri.sourceforge.net:/cvsroot/dri co xc
+            </verb>
+            <p>
+            The -z3 flag causes compression to be used in order to reduce
+            the download time.
+        </enum>
+
+
+      <sect1>Registered CVS download:
+      <p>
         <enum>
           <item>Create a directory to store the CVS files:
             <p>
@@ -115,10 +141,7 @@
             cvs -z3 -dYOURID@cvs.dri.sourceforge.net:/cvsroot/dri co xc
             </verb>
             Replace <tt>YOURID</tt> with your CVS login name.
-            You'll have to enter your SourceForge password too.
-            <p>
-            Anonymous users should replace <tt>YOURID</tt> with "anonymous"
-            and just hit RETURN when prompted for a password.
+            You'll be prompted to enter your sourceforge password.
             <p>
             The -z3 flag causes compression to be used in order to reduce
             the download time.
