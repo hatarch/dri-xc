@@ -421,6 +421,8 @@ static void mach64UpdateClipping( GLcontext *ctx )
       /* clamp to screen borders */
       if (x1 < 0) x1 = 0;
       if (y1 < 0) y1 = 0;
+      if (x2 < 0) x2 = 0;
+      if (y2 < 0) y2 = 0;
       if (x2 > mach64Screen->width-1) x2 = mach64Screen->width-1;
       if (y2 > mach64Screen->height-1) y2 = mach64Screen->height-1;
 
@@ -448,7 +450,7 @@ static void mach64UpdateClipping( GLcontext *ctx )
       mmesa->setup.sc_left_right = ((x1 << 0) |
 				    (x2 << 16));
 
-      mmesa->dirty |= MACH64_UPLOAD_CONTEXT;
+      mmesa->dirty |= MACH64_UPLOAD_CONTEXT | MACH64_UPLOAD_CLIPRECTS;
    }
 }
 
@@ -942,7 +944,7 @@ void mach64EmitHwStateLocked( mach64ContextPtr mmesa )
    mmesa->setup.tex_cntl &= ~MACH64_TEX_CACHE_FLUSH;
 
    sarea->dirty |= mmesa->dirty;
-   mmesa->dirty &= MACH64_UPLOAD_CLIPRECTS; /* was &= 0 */
+   mmesa->dirty &= 0; /*MACH64_UPLOAD_CLIPRECTS;*/
 }
 
 static void mach64DDPrintState( const char *msg, GLuint flags )
