@@ -149,12 +149,6 @@ typedef struct {
 } r128_texture_regs_t;
 
 typedef struct {
-    unsigned char next, prev;	/* indices to form a circular LRU  */
-    unsigned char in_use;	/* owned by a client, or free? */
-    int age;			/* tracked by clients to update local LRU's */
-} r128_tex_region_t;
-
-typedef struct {
     /* The channel for communication of state information to the kernel
      * on firing a vertex buffer.
      */
@@ -191,11 +185,13 @@ typedef struct {
      * else's - simply eject them all in LRU order.
      */
 				/* Last elt is sentinal */
-    r128_tex_region_t texList[R128_NR_TEX_HEAPS][R128_NR_TEX_REGIONS+1];
+    drmTextureRegion texList[R128_NR_TEX_HEAPS][R128_NR_TEX_REGIONS+1];
 				/* last time texture was uploaded */
-    int texAge[R128_NR_TEX_HEAPS];
+    unsigned int texAge[R128_NR_TEX_HEAPS];
 
     int ctxOwner;		/* last context to upload state */
+    int pfAllowPageFlip;	/* set by the 2d driver, read by the client */
+    int pfCurrentPage;		/* set by kernel, read by others */
 } R128SAREAPriv, *R128SAREAPrivPtr;
 
 #endif

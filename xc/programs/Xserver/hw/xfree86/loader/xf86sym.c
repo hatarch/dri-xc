@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/xf86sym.c,v 1.227 2003/02/26 20:08:02 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/xf86sym.c,v 1.235 2003/08/24 19:58:05 dawes Exp $ */
 
 /*
  *
@@ -22,6 +22,33 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
+/*
+ * Copyright (c) 1997-2003 by The XFree86 Project, Inc.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a
+ * copy of this software and associated documentation files (the "Software"),
+ * to deal in the Software without restriction, including without limitation
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense,
+ * and/or sell copies of the Software, and to permit persons to whom the
+ * Software is furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
+ * THE COPYRIGHT HOLDER(S) OR AUTHOR(S) BE LIABLE FOR ANY CLAIM, DAMAGES OR
+ * OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+ * OTHER DEALINGS IN THE SOFTWARE.
+ *
+ * Except as contained in this notice, the name of the copyright holder(s)
+ * and author(s) shall not be used in advertising or otherwise to promote
+ * the sale, use or other dealings in this Software without prior written
+ * authorization from the copyright holder(s) and author(s).
+ */
+
 
 #define INCLUDE_DEPRECATED 1
 
@@ -63,8 +90,9 @@
 #include "compiler.h"
 
 #ifndef HAS_GLIBC_SIGSETJMP
-#if defined(setjmp) && \
-    defined(__GLIBC__) && __GLIBC__ == 2 && __GLIBC_MINOR__ < 2
+#if defined(setjmp) && defined(__GNU_LIBRARY__) && \
+    (!defined(__GLIBC__) || (__GLIBC__ < 2) || \
+     ((__GLIBC__ == 2) && (__GLIBC_MINOR__ < 3)))
 #define HAS_GLIBC_SIGSETJMP 1
 #endif
 #endif
@@ -107,14 +135,18 @@ extern void* __remqu(long, long);
 #endif
 
 #if defined(__GNUC__)
+#ifndef __UNIXOS2__
 extern long __div64(long, long);
+#endif
 extern long __divdf3(long, long);
 extern long __divdi3(long, long);
 extern long __divsf3(long, long);
 extern long __divsi3(long, long);
 extern long __moddi3(long, long);
 extern long __modsi3(long, long);
+#ifndef __UNIXOS2__
 extern long __mul64(long, long);
+#endif
 extern long __muldf3(long, long);
 extern long __muldi3(long, long);
 extern long __mulsf3(long, long);
@@ -123,14 +155,18 @@ extern long __udivdi3(long, long);
 extern long __udivsi3(long, long);
 extern long __umoddi3(long, long);
 extern long __umodsi3(long, long);
+#ifndef __UNIXOS2__
 #pragma weak __div64
+#endif
 #pragma weak __divdf3
 #pragma weak __divdi3
 #pragma weak __divsf3
 #pragma weak __divsi3
 #pragma weak __moddi3
 #pragma weak __modsi3
+#ifndef __UNIXOS2__
 #pragma weak __mul64
+#endif
 #pragma weak __muldf3
 #pragma weak __muldi3
 #pragma weak __mulsf3
@@ -568,6 +604,8 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86XVFreeVideoAdaptorRec)
    SYMFUNC(xf86XVFillKeyHelper)
    SYMFUNC(xf86XVClipVideoHelper)
+   SYMFUNC(xf86XVCopyYUV12ToPacked)
+   SYMFUNC(xf86XVCopyPacked)
 
    /* xf86xvmc.c */
    SYMFUNC(xf86XvMCScreenInit)
@@ -605,6 +643,10 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(VidModeGetGammaRampSize)
 #endif
 
+   /* xf86Versions.c */
+   SYMFUNC(xf86GetBuiltinInterfaceVersion)
+   SYMFUNC(xf86RegisterBuiltinInterfaceVersion)
+
    /* xf86MiscExt.c */
 #ifdef XF86MISC
    SYMFUNC(MiscExtGetMouseSettings)
@@ -619,6 +661,7 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(MiscExtDestroyStruct)
    SYMFUNC(MiscExtApply)
    SYMFUNC(MiscExtGetFilePaths)
+   SYMFUNC(MiscExtPassMessage)
 #endif
 
    /* Misc */
@@ -655,49 +698,6 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86STimestamp)
 #endif
    
-#if 0 /* we want to move the hw stuff in a module */
-   SYMFUNC(xf86dactopel)
-   SYMFUNC(xf86dactocomm)
-   SYMFUNC(xf86getdaccomm)
-   SYMFUNC(xf86setdaccomm)
-   SYMFUNC(xf86setdaccommbit)
-   SYMFUNC(xf86clrdaccommbit)
-   SYMFUNC(s3IBMRGB_Probe)
-   SYMFUNC(s3IBMRGB_Init)
-   SYMFUNC(s3InIBMRGBIndReg)
-   SYMFUNC(Ti3025SetClock)
-   SYMFUNC(Ti3026SetClock)
-   SYMFUNC(Ti3030SetClock)
-   SYMFUNC(AltICD2061SetClock)
-   SYMFUNC(SC11412SetClock)
-   SYMFUNC(ICS2595SetClock)
-   SYMFUNC(Att409SetClock)
-   SYMFUNC(Chrontel8391SetClock)
-   SYMFUNC(IBMRGBSetClock)
-   SYMFUNC(ICS5342SetClock)
-   SYMFUNC(S3TrioSetClock)
-   SYMFUNC(S3Trio64V2SetClock)
-   SYMFUNC(S3gendacSetClock)
-   SYMFUNC(STG1703SetClock)
-   SYMFUNC(ET6000SetClock)
-   SYMFUNC(S3AuroraSetClock)
-   SYMFUNC(commonCalcClock)
-   SYMFUNC(xf86writepci)
-   SYMFUNC(dacOutTi3026IndReg)
-   SYMFUNC(dacInTi3026IndReg)
-   SYMFUNC(s3OutIBMRGBIndReg)
-   SYMFUNC(CirrusFindClock)
-   SYMFUNC(CirrusSetClock)
-   SYMFUNC(STG1703getIndex)
-   SYMFUNC(STG1703setIndex)
-   SYMFUNC(STG1703magic)
-   SYMFUNC(gendacMNToClock)
-   SYMFUNC(Et4000AltICD2061SetClock)
-   SYMFUNC(ET4000stg1703SetClock)
-   SYMFUNC(ET4000gendacSetClock)
-
-#endif
-   
    SYMFUNC(pciFindFirst)
    SYMFUNC(pciFindNext)
    SYMFUNC(pciWriteByte)
@@ -713,8 +713,6 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86MapPciMem)
    SYMFUNC(xf86scanpci)
    SYMFUNC(xf86ReadPciBIOS)
-   SYMFUNC(AllocatePixmapPrivateIndex)
-   SYMFUNC(AllocatePixmapPrivate)
 
    /* Loader functions */
    SYMFUNC(LoaderDefaultFunc)
@@ -897,9 +895,15 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86shmctl)
 #ifdef HAS_GLIBC_SIGSETJMP
    SYMFUNC(xf86setjmp)
+   SYMFUNC(xf86setjmp0)
+#if defined(__GLIBC__) && (__GLIBC__ >= 2)
    SYMFUNCALIAS("xf86setjmp1",__sigsetjmp)
 #else
+   SYMFUNC(xf86setjmp1)		/* For libc5 */
+#endif
+#else
    SYMFUNCALIAS("xf86setjmp",setjmp)
+   SYMFUNCALIAS("xf86setjmp0",setjmp)
    SYMFUNC(xf86setjmp1)
 #endif
    SYMFUNCALIAS("xf86longjmp",longjmp)
@@ -1030,14 +1034,18 @@ LOOKUP xfree86LookupTab[] = {
 # endif
 #endif
 #if defined(__GNUC__)
+#ifndef __UNIXOS2__
    SYMFUNC(__div64)
+#endif
    SYMFUNC(__divdf3)
    SYMFUNC(__divdi3)
    SYMFUNC(__divsf3)
    SYMFUNC(__divsi3)
    SYMFUNC(__moddi3)
    SYMFUNC(__modsi3)
+#ifndef __UNIXOS2__
    SYMFUNC(__mul64)
+#endif
    SYMFUNC(__muldf3)
    SYMFUNC(__muldi3)
    SYMFUNC(__mulsf3)

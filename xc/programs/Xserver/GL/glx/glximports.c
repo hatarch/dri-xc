@@ -167,5 +167,14 @@ __GLdrawablePrivate *__glXImpGetDrawablePrivate(__GLcontext *gc)
     __GLinterface *glci = (__GLinterface *) gc;
     __GLXcontext *glrc = (__GLXcontext *) glci->imports.other;
 
-    return &glrc->glxPriv->glPriv;
+    return &glrc->drawPriv->glPriv;
+}
+
+
+__GLdrawablePrivate *__glXImpGetReadablePrivate(__GLcontext *gc)
+{
+    __GLinterface *glci = (__GLinterface *) gc;
+    __GLXcontext *glrc = (__GLXcontext *) glci->imports.other;
+
+    return &glrc->readPriv->glPriv;
 }

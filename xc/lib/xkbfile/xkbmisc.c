@@ -24,7 +24,7 @@
  THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
  ********************************************************/
-/* $XFree86: xc/lib/xkbfile/xkbmisc.c,v 1.4 2002/12/20 20:18:35 paulo Exp $ */
+/* $XFree86: xc/lib/xkbfile/xkbmisc.c,v 1.7 2003/07/16 02:31:10 dawes Exp $ */
 
 #include <stdio.h>
 #include <ctype.h>
@@ -55,6 +55,7 @@
 #define XKBSRV_NEED_FILE_FUNCS	1
 #include "XKBsrv.h"
 #include <X11/extensions/XKBgeom.h>
+#include "xkb.h"
 
 #endif
 
@@ -297,7 +298,7 @@ _AddIncl(file,result,topLevel,showImplicit,index,priv)
     void *		priv;
 #endif
 {
-    if ((priv)&&(strcmp(priv,"%")!=0))
+    if ((priv)&&(strcmp((char *)priv,"%")!=0))
 	fprintf(file,"    include \"%s\"\n",(char *)priv);
     return;
 }
@@ -508,7 +509,7 @@ XkbMergeFile(XkbDescPtr xkb,XkbFileInfo finfo)
 #else
 XkbMergeFile(xkb,finfo)
     XkbDescPtr	 xkb;
-    XkbFileInfo	*finfo;
+    XkbFileInfo	finfo;
 #endif
 {
     return BadImplementation;

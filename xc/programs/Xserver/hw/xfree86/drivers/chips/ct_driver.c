@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/chips/ct_driver.c,v 1.122 2002/11/25 14:04:58 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/chips/ct_driver.c,v 1.128 2003/08/23 16:09:15 dawes Exp $ */
 
 /*
  * Copyright 1993 by Jon Block <block@frc.com>
@@ -679,12 +679,14 @@ static const char *vgahwSymbols[] = {
     NULL
 };
 
+#ifdef XFree86LOADER
 static const char *miscfbSymbols[] = {
     "xf1bppScreenInit",
     "xf4bppScreenInit",
     "cfb8_16ScreenInit",
     NULL
 };
+#endif
 
 static const char *fbSymbols[] = {
     "fbScreenInit",
@@ -695,7 +697,6 @@ static const char *fbSymbols[] = {
 static const char *xaaSymbols[] = {
     "XAACreateInfoRec",
     "XAADestroyInfoRec",
-    "XAAFillSolidRects" ,
     "XAAInit",
     "XAAInitDualFramebufferOverlay",
     "XAAStippleScanlineFuncMSBFirst",
@@ -1390,7 +1391,7 @@ chipsPreInitHiQV(ScrnInfoPtr pScrn, int flags)
     pScrn->monitor = pScrn->confScreen->monitor;
     
     /* All HiQV chips support 16/24/32 bpp */
-    if (!xf86SetDepthBpp(pScrn, 8, 8, 8, Support24bppFb | Support32bppFb |
+    if (!xf86SetDepthBpp(pScrn, 0, 0, 0, Support24bppFb | Support32bppFb |
 				SupportConvert32to24 | PreferConvert32to24))
 	return FALSE;
     else {
@@ -2416,10 +2417,10 @@ chipsPreInitWingine(ScrnInfoPtr pScrn, int flags)
     pScrn->monitor = pScrn->confScreen->monitor;
 
     if (cPtr->Flags & ChipsHDepthSupport)
-	i = xf86SetDepthBpp(pScrn, 8, 8, 8, Support24bppFb |
+	i = xf86SetDepthBpp(pScrn, 0, 0, 0, Support24bppFb |
 				SupportConvert32to24 | PreferConvert32to24);
     else
-	i = xf86SetDepthBpp(pScrn, 8, 8, 8, NoDepth24Support);
+	i = xf86SetDepthBpp(pScrn, 8, 0, 0, NoDepth24Support);
 
     if (!i)
 	return FALSE;
@@ -2877,10 +2878,10 @@ chipsPreInit655xx(ScrnInfoPtr pScrn, int flags)
     pScrn->monitor = pScrn->confScreen->monitor;
 
     if (cPtr->Flags & ChipsHDepthSupport)
-	i = xf86SetDepthBpp(pScrn, 8, 8, 8, Support24bppFb |
+	i = xf86SetDepthBpp(pScrn, 0, 0, 0, Support24bppFb |
 				SupportConvert32to24 | PreferConvert32to24);
     else
-	i = xf86SetDepthBpp(pScrn, 8, 8, 8, NoDepth24Support);
+	i = xf86SetDepthBpp(pScrn, 8, 0, 0, NoDepth24Support);
 
     if (!i)
 	return FALSE;
@@ -4546,7 +4547,8 @@ CHIPSValidMode(int scrnIndex, DisplayModePtr mode, Bool verbose, int flags)
     /* The tests here need to be expanded */
     if ((mode->Flags & V_INTERLACE) && (cPtr->PanelType & ChipsLCD))
 	return MODE_NO_INTERLACE;
-    if ((cPtr->PanelType & ChipsLCD) 
+    if ((cPtr->PanelType & ChipsLCD)
+	&& !xf86ReturnOptValBool(cPtr->Options, OPTION_PANEL_SIZE, FALSE)
 	&& ((cPtr->PanelSize.HDisplay < mode->HDisplay)
 	    || (cPtr->PanelSize.VDisplay < mode->VDisplay)))
       return MODE_PANEL;
@@ -5768,9 +5770,11 @@ chipsModeInitHiQV(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	     * This handles 1024 and 1280 interlaced modes only. Its 
 	     * pretty arbitrary, but its what C&T recommends
 	     */
+#if 0
 	    if (mode->CrtcHDisplay == 1024)
 		cPtr->OverlaySkewY += 5;
-	    if (mode->CrtcHDisplay == 1280)
+	    else  if (mode->CrtcHDisplay == 1280)
+#endif
 		cPtr->OverlaySkewY *= 2;
 	    
 	}
@@ -7444,7 +7448,7 @@ chipsSetPanelType(CHIPSPtr cPtr)
 	    /* LCD                                                 */
 	    tmp = cPtr->readFR(cPtr, 0x01);
 	    if ((tmp & 0x03) == 0x02) {
-	        cPtr->PanelType |= ChipsLCD;
+	        cPtr->PanelType |= ChipsLCD | ChipsLCDProbed;
 	    }
 	    tmp = cPtr->readXR(cPtr,0xD0);	
 	    if (tmp & 0x01) {

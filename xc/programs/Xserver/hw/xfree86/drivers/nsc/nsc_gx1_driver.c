@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/nsc/nsc_gx1_driver.c,v 1.7 2003/02/14 13:28:29 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/nsc/nsc_gx1_driver.c,v 1.9 2003/08/23 15:03:09 dawes Exp $ */
 /*
  * $Workfile: nsc_gx1_driver.c $
  * $Revision$
@@ -204,12 +204,10 @@
 #include "extensions/xf86dgastr.h"
 #endif /* XFreeXDGA */
 
-#ifdef DPMSExtension
 #include "globals.h"
 #include "opaque.h"
 #define DPMS_SERVER
 #include "extensions/dpms.h"
-#endif /* DPMSExtension */
 
 /* Our private include file (this also includes the durango headers) */
 #include "nsc.h"
@@ -562,7 +560,7 @@ GX1PreInit(ScrnInfoPtr pScreenInfo, int flags)
    pScreenInfo->monitor = pScreenInfo->confScreen->monitor;
    GeodeDebug(("GX1PreInit(2)!\n"));
    /* Determine depth, bpp, etc. */
-   if (!xf86SetDepthBpp(pScreenInfo, 8, 8, 8, 0)) {
+   if (!xf86SetDepthBpp(pScreenInfo, 16, 0, 0, 0)) {
       return FALSE;
 
    } else {
@@ -1704,7 +1702,6 @@ GX1CloseScreen(int scrnIndex, ScreenPtr pScreen)
 
 }
 
-#ifdef DPMSExtension
 /*----------------------------------------------------------------------------
  * GX1DPMSet.
  *
@@ -1791,7 +1788,6 @@ GX1DPMSSet(ScrnInfoPtr pScreenInfo, int mode, int flags)
       break;
    }
 }
-#endif
 
 /*----------------------------------------------------------------------------
  * GX1ScreenInit.
@@ -2135,9 +2131,7 @@ GX1ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
       }
       ShadowFBInit(pScreen, refreshArea);
    }
-#ifdef DPMSExtension
    xf86DPMSInit(pScreen, GX1DPMSSet, 0);
-#endif
    GeodeDebug(("GX1ScreenInit(12)!\n"));
 
    if (pGeode->TV_Overscan_On) {

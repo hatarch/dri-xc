@@ -29,7 +29,7 @@
  * holders shall not be used in advertising or otherwise to promote the sale,
  * use or other dealings in this Software without prior written authorization.
  */
-/* $XFree86: xc/programs/Xserver/hw/darwin/quartz/quartz.c,v 1.7 2003/01/23 00:34:26 torrey Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/darwin/quartz/quartz.c,v 1.10 2003/08/12 23:47:10 torrey Exp $ */
 
 #include "quartzCommon.h"
 #include "quartz.h"
@@ -39,6 +39,8 @@
 #include "fullscreen.h"
 #include "rootlessAqua.h"
 #include "pseudoramiX.h"
+#define _APPLEWM_SERVER_
+#include "applewmstr.h"
 
 // X headers
 #include "scrnintstr.h"
@@ -59,9 +61,9 @@ int                     quartzUseAGL = 1;
 int                     quartzServerVisible = TRUE;
 int                     quartzServerQuitting = FALSE;
 int                     quartzScreenIndex = 0;
+int                     quartzUsesNSWindow = TRUE;
 int                     aquaMenuBarHeight = 0;
 int                     noPseudoramiXExtension = TRUE;
-int                     aquaNumScreens = 0;
 
 
 /*
@@ -73,10 +75,10 @@ int                     aquaNumScreens = 0;
 */
 
 /*
- * QuartzAddScreen
+ * DarwinModeAddScreen
  *  Do mode dependent initialization of each screen for Quartz.
  */
-Bool QuartzAddScreen(
+Bool DarwinModeAddScreen(
     int index,
     ScreenPtr pScreen)
 {
@@ -94,10 +96,10 @@ Bool QuartzAddScreen(
 
 
 /*
- * QuartzSetupScreen
+ * DarwinModeSetupScreen
  *  Finalize mode specific setup of each screen.
  */
-Bool QuartzSetupScreen(
+Bool DarwinModeSetupScreen(
     int index,
     ScreenPtr pScreen)
 {
@@ -119,10 +121,10 @@ Bool QuartzSetupScreen(
 
 
 /*
- * QuartzInitOutput
+ * DarwinModeInitOutput
  *  Quartz display initialization.
  */
-void QuartzInitOutput(
+void DarwinModeInitOutput(
     int argc,
     char **argv )
 {
@@ -163,14 +165,18 @@ void QuartzInitOutput(
 
 
 /*
- * QuartzInitInput
+ * DarwinModeInitInput
  *  Inform the main thread the X server is ready to handle events.
  */
-void QuartzInitInput(
+void DarwinModeInitInput(
     int argc,
     char **argv )
 {
     QuartzMessageMainThread(kQuartzServerStarted, NULL, 0);
+
+    if (quartzRootless) {
+        AquaInitInput(argc, argv);
+    }
 }
 
 
@@ -243,10 +249,10 @@ static void QuartzSetRootClip(
 
 
 /*
- * QuartzProcessEvent
+ * DarwinModeProcessEvent
  *  Process Quartz specific events.
  */
-void QuartzProcessEvent(
+void DarwinModeProcessEvent(
     xEvent *xe)
 {
     switch (xe->u.u.type) {
@@ -276,6 +282,13 @@ void QuartzProcessEvent(
             QuartzWritePasteboard();
             break;
 
+        case kXDarwinControllerNotify:
+            AppleWMSendEvent(AppleWMControllerNotify,
+                             AppleWMControllerNotifyMask,
+			     xe->u.clientMessage.u.l.longs0,
+			     xe->u.clientMessage.u.l.longs1);
+            break;
+
         default:
             ErrorF("Unknown application defined event.\n");
     }
@@ -283,11 +296,11 @@ void QuartzProcessEvent(
 
 
 /*
- * QuartzGiveUp
+ * DarwinModeGiveUp
  *  Cleanup before X server shutdown
  *  Release the screen and restore the Aqua cursor.
  */
-void QuartzGiveUp(void)
+void DarwinModeGiveUp(void)
 {
 #if 0
 // Trying to switch cursors when quitting causes deadlock

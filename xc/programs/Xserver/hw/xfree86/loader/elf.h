@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/elf.h,v 1.15 2002/10/30 17:50:19 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/elf.h,v 1.16 2003/06/12 14:12:34 eich Exp $ */
 
 
 typedef unsigned int	Elf32_Addr;
@@ -141,7 +141,7 @@ extern Elf32_Dyn _DYNAMIC [];
 #define R_386_GOTPC	10
 #define R_386_NUM	11
 
-/* x86_64 Relocation Types */
+/* AMD64 Relocation Types */
 #define R_X86_64_NONE                   0
 #define R_X86_64_64                     1
 #define R_X86_64_PC32                   2

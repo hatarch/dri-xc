@@ -79,120 +79,6 @@ static GLubyte HighBitsMask[9] = {
     0x00, 0x80, 0xc0, 0xe0, 0xf0, 0xf8, 0xfc, 0xfe, 0xff,
 };
 
-/*
-** Return the number of elements per group of a specified format
-*/
-static GLint ElementsPerGroup(GLenum format, GLenum type) 
-{
-    /*
-    ** To make row length computation valid for image extraction,
-    ** packed pixel types assume elements per group equals one.
-    */
-    switch(type) {
-    case GL_UNSIGNED_BYTE_3_3_2:
-    case GL_UNSIGNED_BYTE_2_3_3_REV:
-    case GL_UNSIGNED_SHORT_5_6_5:
-    case GL_UNSIGNED_SHORT_5_6_5_REV:
-    case GL_UNSIGNED_SHORT_4_4_4_4:
-    case GL_UNSIGNED_SHORT_4_4_4_4_REV:
-    case GL_UNSIGNED_SHORT_5_5_5_1:
-    case GL_UNSIGNED_SHORT_1_5_5_5_REV:
-    case GL_UNSIGNED_INT_8_8_8_8:
-    case GL_UNSIGNED_INT_8_8_8_8_REV:
-    case GL_UNSIGNED_INT_10_10_10_2:
-    case GL_UNSIGNED_INT_2_10_10_10_REV:
-      return 1;
-    default:
-      break;
-    }
-
-    switch(format) {
-      case GL_RGB:
-      case GL_BGR:
-	return 3;
-      case GL_LUMINANCE_ALPHA:
-	return 2;
-      case GL_RGBA:
-      case GL_BGRA:
-      case GL_ABGR_EXT:
-	return 4;
-      case GL_COLOR_INDEX:
-      case GL_STENCIL_INDEX:
-      case GL_DEPTH_COMPONENT:
-      case GL_RED:
-      case GL_GREEN:
-      case GL_BLUE:
-      case GL_ALPHA:
-      case GL_LUMINANCE:
-      case GL_INTENSITY:
-	return 1;
-      default:
-	return 0;
-    }
-}
-
-/*
-** Return the number of bytes per element, based on the element type (other
-** than GL_BITMAP).
-*/
-static GLint BytesPerElement(GLenum type) 
-{
-    switch(type) {
-      case GL_UNSIGNED_SHORT:
-      case GL_SHORT:
-      case GL_UNSIGNED_SHORT_5_6_5:
-      case GL_UNSIGNED_SHORT_5_6_5_REV:
-      case GL_UNSIGNED_SHORT_4_4_4_4:
-      case GL_UNSIGNED_SHORT_4_4_4_4_REV:
-      case GL_UNSIGNED_SHORT_5_5_5_1:
-      case GL_UNSIGNED_SHORT_1_5_5_5_REV:
-	return 2;
-      case GL_UNSIGNED_BYTE:
-      case GL_BYTE:
-      case GL_UNSIGNED_BYTE_3_3_2:
-      case GL_UNSIGNED_BYTE_2_3_3_REV:
-	return 1;
-      case GL_INT:
-      case GL_UNSIGNED_INT:
-      case GL_FLOAT:
-      case GL_UNSIGNED_INT_8_8_8_8:
-      case GL_UNSIGNED_INT_8_8_8_8_REV:
-      case GL_UNSIGNED_INT_10_10_10_2:
-      case GL_UNSIGNED_INT_2_10_10_10_REV:
-	return 4;
-      default:
-	return 0;
-    }
-}
-
-/*
-** Compute memory required for internal packed array of data of given type
-** and format.
-*/
-GLint __glImageSize(GLsizei width, GLsizei height, GLsizei depth,
-		    GLenum format, GLenum type) 
-{
-    int bytes_per_row;
-    int components;
-
-    if (width < 0 || height < 0 || depth < 0) {
-	return 0;
-    }
-    /*
-    ** Zero is returned if either format or type are invalid.
-    */
-    components = ElementsPerGroup(format,type);
-    if (type == GL_BITMAP) {
-	if (format == GL_COLOR_INDEX || format == GL_STENCIL_INDEX) {
-	    bytes_per_row = (width + 7) >> 3;
-	} else {
-	    return 0;
-	}
-    } else {
-	bytes_per_row = BytesPerElement(type) * width;
-    }
-    return bytes_per_row * height * depth * components;
-}
 
 /*
 ** Copy bitmap data from clients packed memory applying unpacking modes as the
@@ -218,7 +104,7 @@ static void FillBitmap(__GLXcontext *gc, GLint width, GLint height,
     } else {
 	groupsPerRow = width;
     }
-    components = ElementsPerGroup(format,GL_BITMAP);
+    components = __glElementsPerGroup(format,GL_BITMAP);
     rowSize = (groupsPerRow * components + 7) >> 3;
     padding = (rowSize % alignment);
     if (padding) {
@@ -294,7 +180,7 @@ void __glFillImage(__GLXcontext *gc, GLint dim, GLint width, GLint height,
     if (type == GL_BITMAP) {
 	FillBitmap(gc, width, height, format, userdata, newimage);
     } else {
-	components = ElementsPerGroup(format,type);
+	components = __glElementsPerGroup(format,type);
 	if (rowLength > 0) {
 	    groupsPerRow = rowLength;
 	} else {
@@ -306,7 +192,7 @@ void __glFillImage(__GLXcontext *gc, GLint dim, GLint width, GLint height,
 	    rowsPerImage = height;
 	}
 
-	elementSize = BytesPerElement(type);
+	elementSize = __glBytesPerElement(type);
 	groupSize = elementSize * components;
 	if (elementSize == 1) swapBytes = 0;
 
@@ -409,7 +295,7 @@ static void EmptyBitmap(__GLXcontext *gc, GLint width, GLint height,
     GLint writeMask, i;
     GLubyte writeByte;
 
-    components = ElementsPerGroup(format,GL_BITMAP);
+    components = __glElementsPerGroup(format,GL_BITMAP);
     if (rowLength > 0) {
 	groupsPerRow = rowLength;
     } else {
@@ -522,7 +408,7 @@ void __glEmptyImage(__GLXcontext *gc, GLint dim, GLint width, GLint height,
     if (type == GL_BITMAP) {
 	EmptyBitmap(gc, width, height, format, sourceImage, userdata);
     } else {
-	components = ElementsPerGroup(format,type);
+	components = __glElementsPerGroup(format,type);
 	if (rowLength > 0) {
 	    groupsPerRow = rowLength;
 	} else {
@@ -533,7 +419,7 @@ void __glEmptyImage(__GLXcontext *gc, GLint dim, GLint width, GLint height,
 	} else {
 	    rowsPerImage = height;
 	}
-	elementSize = BytesPerElement(type);
+	elementSize = __glBytesPerElement(type);
 	groupSize = elementSize * components;
 	rowSize = groupsPerRow * groupSize;
 	padding = (rowSize % alignment);

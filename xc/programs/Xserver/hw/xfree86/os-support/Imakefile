@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/os-support/Imakefile,v 3.56 2003/02/17 17:06:45 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/os-support/Imakefile,v 3.58 2003/06/12 14:12:35 eich Exp $
 
 
 
@@ -18,7 +18,7 @@ XCOMM $XConsortium: Imakefile /main/9 1996/10/25 15:38:46 kaleb $
 	(defined(NetBSDArchitecture) && defined(SparcArchitecture)) || \
 	defined(OpenBSDArchitecture) || \
 	(defined(LynxOSArchitecture) && defined(PpcArchitecture)) || \
-	defined(x86_64Architecture) || defined(LinuxArchitecture)
+	defined(AMD64Architecture) || defined(LinuxArchitecture)
 BUS_SUBDIR = bus
 #endif
 
@@ -119,3 +119,5 @@ InstallDriverSDKNonExecFile(xf86_OSlib.h,$(DRIVERSDKINCLUDEDIR))
 InstallDriverSDKNonExecFile(xf86_ansic.h,$(DRIVERSDKINCLUDEDIR))
 InstallDriverSDKNonExecFile(xf86_libc.h,$(DRIVERSDKINCLUDEDIR))
 InstallDriverSDKNonExecFile(xf86drm.h,$(DRIVERSDKINCLUDEDIR))
+InstallDriverSDKNonExecFile(xf86drmCompat.h,$(DRIVERSDKINCLUDEDIR))
+InstallDriverSDKNonExecFile(assyntax.h,$(DRIVERSDKINCLUDEDIR))

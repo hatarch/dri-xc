@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/r128_driver.c,v 1.75 2003/02/19 01:19:41 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/r128_driver.c,v 1.79 2003/08/23 15:02:54 dawes Exp $ */
 /*
  * Copyright 1999, 2000 ATI Technologies Inc., Markham, Ontario,
  *                      Precision Insight, Inc., Cedar Park, Texas, and
@@ -70,20 +70,7 @@
 #include "r128_sarea.h"
 #endif
 
-#define USE_FB                  /* not until overlays */
-#ifdef USE_FB
 #include "fb.h"
-#else
-
-				/* CFB support */
-#define PSZ 8
-#include "cfb.h"
-#undef PSZ
-#include "cfb16.h"
-#include "cfb24.h"
-#include "cfb32.h"
-#include "cfb24_32.h"
-#endif
 
 				/* colormap initialization */
 #include "micmap.h"
@@ -135,6 +122,7 @@ typedef enum {
   OPTION_AGP_SIZE,
   OPTION_RING_SIZE,
   OPTION_BUFFER_SIZE,
+  OPTION_PAGE_FLIP,
 #endif
 #if USE_CRT_ONLY
   /* FIXME: Disable CRTOnly until it is tested */
@@ -164,6 +152,7 @@ const OptionInfoRec R128Options[] = {
   { OPTION_AGP_SIZE,     "AGPSize",          OPTV_INTEGER, {0}, FALSE },
   { OPTION_RING_SIZE,    "RingSize",         OPTV_INTEGER, {0}, FALSE },
   { OPTION_BUFFER_SIZE,  "BufferSize",       OPTV_INTEGER, {0}, FALSE },
+  { OPTION_PAGE_FLIP,    "EnablePageFlip",   OPTV_BOOLEAN, {0}, FALSE },
 #endif
   { OPTION_DISPLAY,      "Display",          OPTV_STRING,  {0}, FALSE },
   { OPTION_PANEL_WIDTH,  "PanelWidth",       OPTV_INTEGER, {0}, FALSE },
@@ -238,22 +227,11 @@ static const char *i2cSymbols[] = {
     NULL
 };
 
-#ifdef USE_FB
 static const char *fbSymbols[] = {
     "fbPictureInit",
     "fbScreenInit",
     NULL
 };
-#else
-static const char *cfbSymbols[] = {
-    "cfbScreenInit",
-    "cfb16ScreenInit",
-    "cfb24ScreenInit",
-    "cfb32ScreenInit",
-    "cfb24_32ScreenInit",
-    NULL
-};
-#endif
 
 static const char *xaaSymbols[] = {
     "XAACreateInfoRec",
@@ -275,6 +253,7 @@ static const char *drmSymbols[] = {
     "drmAddMap",
     "drmAgpAcquire",
     "drmAgpAlloc",
+    "drmAgpBase",
     "drmAgpBind",
     "drmAgpDeviceId",
     "drmAgpEnable",
@@ -288,8 +267,11 @@ static const char *drmSymbols[] = {
     "drmCommandRead",
     "drmCommandWrite",
     "drmCommandWriteRead",
+    "drmCtlInstHandler",
+    "drmCtlUninstHandler",
     "drmFreeBufs",
     "drmFreeVersion",
+    "drmGetInterruptFromBusID",
     "drmGetLibVersion",
     "drmGetVersion",
     "drmMap",
@@ -307,12 +289,18 @@ static const char *driSymbols[] = {
     "DRICreateInfoRec",
     "DRIDestroyInfoRec",
     "DRIFinishScreenInit",
+    "DRIGetDeviceInfo",
     "DRIGetSAREAPrivate",
     "DRILock",
     "DRIQueryVersion",
     "DRIScreenInit",
     "DRIUnlock",
     "GlxSetVisualConfigs",
+    NULL
+};
+
+static const char *driShadowFBSymbols[] = {
+    "ShadowFBInit",
     NULL
 };
 #endif
@@ -338,16 +326,13 @@ void R128LoaderRefSymLists(void)
      * refer to.
      */
     xf86LoaderRefSymLists(vgahwSymbols,
-#ifdef USE_FB
 		      fbSymbols,
-#else
-		      cfbSymbols,
-#endif
 		      xaaSymbols,
 		      ramdacSymbols,
 #ifdef XF86DRI
 		      drmSymbols,
 		      driSymbols,
+		      driShadowFBSymbols,
 #endif
 		      fbdevHWSymbols,
 		      int10Symbols,
@@ -741,7 +726,7 @@ static Bool R128PreInitVisual(ScrnInfoPtr pScrn)
 {
     R128InfoPtr info          = R128PTR(pScrn);
 
-    if (!xf86SetDepthBpp(pScrn, 8, 8, 8, (Support24bppFb
+    if (!xf86SetDepthBpp(pScrn, 0, 0, 0, (Support24bppFb
 					  | Support32bppFb
 					  | SupportConvert32to24
 					  )))
@@ -1582,10 +1567,6 @@ static Bool R128PreInitModes(ScrnInfoPtr pScrn)
     R128InfoPtr   info = R128PTR(pScrn);
     ClockRangePtr clockRanges;
     int           modesFound;
-    char          *mod = NULL;
-#ifndef USE_FB
-    const char    *Sym = NULL;
-#endif
 
     if(info->isDFP) {
         R128MapMem(pScrn);
@@ -1640,7 +1621,6 @@ static Bool R128PreInitModes(ScrnInfoPtr pScrn)
                 R128SetSyncRangeFromEdid(pScrn, 0);
         }
 
-
         modesFound = xf86ValidateModes(pScrn,
 				   pScrn->monitor->Modes,
 				   pScrn->display->modes,
@@ -1677,28 +1657,8 @@ static Bool R128PreInitModes(ScrnInfoPtr pScrn)
     xf86SetDpi(pScrn, 0, 0);
 
 				/* Get ScreenInit function */
-#ifdef USE_FB
-    mod = "fb";
-#else
-    switch (pScrn->bitsPerPixel) {
-    case  8: mod = "cfb";   Sym = "cfbScreenInit";   break;
-    case 16: mod = "cfb16"; Sym = "cfb16ScreenInit"; break;
-    case 24:
-	if (info->pix24bpp == 24) {
-	    mod = "cfb24";      Sym = "cfb24ScreenInit";
-	} else {
-	    mod = "xf24_32bpp"; Sym = "cfb24_32ScreenInit";
-	}
-	break;
-    case 32: mod = "cfb32"; Sym = "cfb32ScreenInit"; break;
-    }
-#endif
-    if (mod && !xf86LoadSubModule(pScrn, mod)) return FALSE;
-#ifdef USE_FB
+    if (!xf86LoadSubModule(pScrn, "fb")) return FALSE;
     xf86LoaderReqSymLists(fbSymbols, NULL);
-#else
-    xf86LoaderReqSymbols(Sym, NULL);
-#endif
 
     info->CurrentLayout.displayWidth = pScrn->displayWidth;
     info->CurrentLayout.mode = pScrn->currentMode;
@@ -1844,6 +1804,21 @@ static Bool R128PreInitDRI(ScrnInfoPtr pScrn)
 			     &(info->CCEusecTimeout))) {
 	/* This option checked by the R128 DRM kernel module */
     }
+
+    if (!xf86LoadSubModule(pScrn, "shadowfb")) {
+	info->allowPageFlip = 0;
+	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+		   "Couldn't load shadowfb module:\n");
+    } else {
+	xf86LoaderReqSymLists(driShadowFBSymbols, NULL);
+
+	info->allowPageFlip = xf86ReturnOptValBool(info->Options,
+						   OPTION_PAGE_FLIP,
+						   FALSE);
+    }
+
+    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Page flipping %sabled\n",
+	       info->allowPageFlip ? "en" : "dis");
 
     return TRUE;
 }
@@ -2121,8 +2096,8 @@ Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 
 #ifdef XF86DRI
 				/* Setup DRI after visuals have been
-				   established, but before cfbScreenInit is
-				   called.  cfbScreenInit will eventually
+				   established, but before fbScreenInit is
+				   called.  fbScreenInit will eventually
 				   call the driver's InitGLXVisuals call
 				   back. */
     {
@@ -2150,53 +2125,12 @@ Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     }
 #endif
 
-#ifdef USE_FB
     if (!fbScreenInit (pScreen, info->FB,
 		       pScrn->virtualX, pScrn->virtualY,
 		       pScrn->xDpi, pScrn->yDpi, pScrn->displayWidth,
 		       pScrn->bitsPerPixel))
 	return FALSE;
-#else
-    switch (pScrn->bitsPerPixel) {
-    case 8:
-	if (!cfbScreenInit(pScreen, info->FB,
-			   pScrn->virtualX, pScrn->virtualY,
-			   pScrn->xDpi, pScrn->yDpi, pScrn->displayWidth))
-	    return FALSE;
-	break;
-    case 16:
-	if (!cfb16ScreenInit(pScreen, info->FB,
-			     pScrn->virtualX, pScrn->virtualY,
-			     pScrn->xDpi, pScrn->yDpi, pScrn->displayWidth))
-	    return FALSE;
-	break;
-    case 24:
-	if (info->pix24bpp == 24) {
-	    if (!cfb24ScreenInit(pScreen, info->FB,
-				 pScrn->virtualX, pScrn->virtualY,
-				 pScrn->xDpi, pScrn->yDpi,
-				 pScrn->displayWidth))
-		return FALSE;
-	} else {
-	    if (!cfb24_32ScreenInit(pScreen, info->FB,
-				 pScrn->virtualX, pScrn->virtualY,
-				 pScrn->xDpi, pScrn->yDpi,
-				 pScrn->displayWidth))
-		return FALSE;
-	}
-	break;
-    case 32:
-	if (!cfb32ScreenInit(pScreen, info->FB,
-			     pScrn->virtualX, pScrn->virtualY,
-			     pScrn->xDpi, pScrn->yDpi, pScrn->displayWidth))
-	    return FALSE;
-	break;
-    default:
-	xf86DrvMsg(scrnIndex, X_ERROR,
-		   "Invalid bpp (%d)\n", pScrn->bitsPerPixel);
-	return FALSE;
-    }
-#endif
+
     xf86SetBlackWhitePixels(pScreen);
 
     if (pScrn->bitsPerPixel > 8) {
@@ -2215,10 +2149,9 @@ Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	}
     }
 
-#ifdef USE_FB    
     /* must be after RGB order fixed */
     fbPictureInit (pScreen, 0, 0);
-#endif
+
 				/* Memory manager setup */
 #ifdef XF86DRI
     if (info->directRenderingEnabled) {
@@ -2523,7 +2456,7 @@ Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 #ifdef XF86DRI
 				/* DRI finalization */
     if (info->directRenderingEnabled) {
-				/* Now that mi, cfb, drm and others have
+				/* Now that mi, fb, drm and others have
 				   done their thing, complete the DRI
 				   setup. */
 	info->directRenderingEnabled = R128DRIFinishScreenInit(pScreen);
@@ -2915,7 +2848,11 @@ static void R128InitCommonRegisters(R128SavePtr save, R128InfoPtr info)
     save->subpic_cntl        = 0;
     save->viph_control       = 0;
     save->i2c_cntl_1         = 0;
+#ifdef XF86DRI
+    save->gen_int_cntl       = info->gen_int_cntl;
+#else
     save->gen_int_cntl       = 0;
+#endif
     save->cap0_trig_cntl     = 0;
     save->cap1_trig_cntl     = 0;
     save->bus_cntl           = info->BusCntl;
@@ -3444,6 +3381,11 @@ int R128ValidMode(int scrnIndex, DisplayModePtr mode,
 
 	    if (mode->CrtcHDisplay == R128_BIOS16(j) &&
 		mode->CrtcVDisplay == R128_BIOS16(j+2)) {
+		xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+			   "Modifying mode according to VBIOS: %ix%i [pclk %.1f MHz] for FP to: ",
+			   mode->CrtcHDisplay,mode->CrtcVDisplay,
+			   (float)mode->Clock/1000);
+		
 		/* Assume we are using expanded mode */
 		if (R128_BIOS16(j+5)) j  = R128_BIOS16(j+5);
 		else                  j += 9;
@@ -3467,10 +3409,18 @@ int R128ValidMode(int scrnIndex, DisplayModePtr mode,
 		    mode->CrtcVSyncStart + ((R128_BIOS16(j+19) >> 11) & 0x1f);
 		mode->VTotal     = mode->CrtcVTotal     =
 		    (R128_BIOS16(j+15) & 0x07ff)+1;
-
+		xf86ErrorF("%ix%i [pclk %.1f MHz]\n",
+			   mode->CrtcHDisplay,mode->CrtcVDisplay,
+			   (float)mode->Clock/1000);
+		
 		return MODE_OK;
 	    }
 	}
+	xf86DrvMsgVerb(5,pScrn->scrnIndex, X_INFO,
+		       "Mode rejected for FP %ix%i [pclk: %.1f] "
+		       "(not listed in VBIOS)\n",
+		       mode->CrtcHDisplay, mode->CrtcVDisplay,
+		       mode->Clock / 1000);
 	return MODE_NOMODE;
     }
 

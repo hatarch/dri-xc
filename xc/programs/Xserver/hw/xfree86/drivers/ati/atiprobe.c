@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atiprobe.c,v 1.54 2003/01/01 19:16:33 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atiprobe.c,v 1.58 2003/07/02 17:31:29 martin Exp $ */
 /*
  * Copyright 1997 through 2003 by Marc Aurele La France (TSI @ UQV), tsi@xfree86.org
  *
@@ -279,7 +279,9 @@ ATIVGAProbe
             pVGA->Adapter = ATI_ADAPTER_VGA;
     }
     else
+    {
         pVGA->VGAAdapter = ATI_ADAPTER_NONE;
+    }
 
     return pVGA;
 }
@@ -525,13 +527,13 @@ ATI8514Probe
 #endif /* AVOID_CPIO */
 
 /*
- * ATIDetectMach64 --
+ * ATIMach64Detect --
  *
  * This function determines if a Mach64 is detectable at a particular base
  * address.
  */
 static Bool
-ATIDetectMach64
+ATIMach64Detect
 (
     ATIPtr            pATI,
     const CARD16      ChipType,
@@ -662,11 +664,11 @@ ATIMach64Probe
         {
             pATI->Block0Base += 0x007FFC00U;
             if ((pVideo->size[0] >= 23) &&
-                ATIDetectMach64(pATI, ChipType, Chip))
+                ATIMach64Detect(pATI, ChipType, Chip))
                 return pATI;
 
             pATI->Block0Base -= 0x00400000U;
-            if (ATIDetectMach64(pATI, ChipType, Chip))
+            if (ATIMach64Detect(pATI, ChipType, Chip))
                 return pATI;
         }
     }
@@ -679,7 +681,7 @@ ATIMach64Probe
     pATI->Block0Base = 0x000BFC00U;
 
 LastProbe:
-    if (ATIDetectMach64(pATI, ChipType, Chip))
+    if (ATIMach64Detect(pATI, ChipType, Chip))
         return pATI;
 
     xfree(pATI);
@@ -725,7 +727,7 @@ ATIMach64Probe
     pATI->CPIODecoding = IODecoding;
     pATI->PCIInfo = pVideo;
 
-    if (!ATIDetectMach64(pATI, ChipType, Chip))
+    if (!ATIMach64Detect(pATI, ChipType, Chip))
     {
         xfree(pATI);
         return NULL;
@@ -736,7 +738,9 @@ ATIMach64Probe
      * controllers.  For the GX/CX, it's a board strap.
      */
     if (pATI->Chip >= ATI_CHIP_264CT)
+    {
         pATI->VGAAdapter = ATI_ADAPTER_MACH64;
+    }
     else
     {
         IOValue = inr(CONFIG_STATUS64_0);
@@ -1155,10 +1159,9 @@ ATIProbe
         {
             for (i = 0;  (pVideo = xf86PciVideoInfo[i++]);  )
             {
-                if (pVideo->vendor == PCI_VENDOR_ATI)
+                if ((pVideo->vendor == PCI_VENDOR_ATI) ||
+                    !(pPCI = pVideo->thisCard))
                     continue;
-
-                pPCI = pVideo->thisCard;
 
                 ATIScanPCIBases(&PCIPorts, &nPCIPort,
                     &pPCI->pci_base0, pVideo->size,
@@ -1343,10 +1346,10 @@ ATIProbe
             {
                 if ((pVideo->vendor != PCI_VENDOR_ATI) ||
                     (pVideo->chipType == PCI_CHIP_MACH32) ||
-                    pVideo->size[1])
+                    pVideo->size[1] ||
+                    !(pPCI = pVideo->thisCard))
                     continue;
 
-                pPCI = pVideo->thisCard;
                 PciReg = pciReadLong(pPCI->tag, PCI_REG_USERCONFIG);
 
                 /* Possibly fix block I/O indicator */
@@ -1384,10 +1387,9 @@ ATIProbe
 
                 /* For now, ignore Rage128's and Radeon's */
                 Chip = ATIChipID(pVideo->chipType, pVideo->chipRev);
-                if (Chip > ATI_CHIP_Mach64)
+                if ((Chip > ATI_CHIP_Mach64) ||
+                    !(pPCI = pVideo->thisCard))
                     continue;
-
-                pPCI = pVideo->thisCard;
 
                 /*
                  * Possibly fix block I/O indicator in PCI configuration space.
@@ -1521,10 +1523,12 @@ ATIProbe
                         xf86SetPciVideo(pVideo, MEM_IO);
 
                         if (!(pATI = ATI8514Probe(pVideo)))
+                        {
                             xf86Msg(X_WARNING,
                                 ATI_NAME ":  PCI Mach32 in slot %d:%d:%d could"
                                 " not be detected!\n",
                                 pVideo->bus, pVideo->device, pVideo->func);
+                        }
                         else
                         {
                             sprintf(Identifier,
@@ -1565,11 +1569,13 @@ ATIProbe
                 PciReg = pciReadLong(pPCI->tag, PCI_REG_USERCONFIG);
                 j = PciReg & 0x03U;
                 if (j == 0x03U)
+                {
                     xf86Msg(X_WARNING,
                         ATI_NAME ":  PCI Mach64 in slot %d:%d:%d cannot be"
                         " enabled\n because it has neither a block, nor a"
                         " sparse, I/O base.\n",
                         pVideo->bus, pVideo->device, pVideo->func);
+                }
                 else switch(ATICheckSparseIOBases(pVideo, ProbeFlags,
                     Mach64SparseIOBases[j], 4, TRUE))
                 {
@@ -1621,10 +1627,12 @@ ATIProbe
                         pATI = ATIMach64Probe(pVideo, Mach64SparseIOBases[j],
                             SPARSE_IO, Chip);
                         if (!pATI)
+                        {
                             xf86Msg(X_WARNING,
                                 ATI_NAME ":  PCI Mach64 in slot %d:%d:%d could"
                                 " not be detected!\n",
                                 pVideo->bus, pVideo->device, pVideo->func);
+                        }
                         else
                         {
                             sprintf(Identifier,
@@ -1731,12 +1739,20 @@ ATIProbe
                     case ATI_CHIP_RADEON:
                     case ATI_CHIP_RADEONVE:
                     case ATI_CHIP_RADEONMOBILITY6:
+                    case ATI_CHIP_RS100:
+                    case ATI_CHIP_RS200:
+                    case ATI_CHIP_RS250:
                     case ATI_CHIP_RADEONMOBILITY7:
                     case ATI_CHIP_R200:
                     case ATI_CHIP_RV200:
                     case ATI_CHIP_RV250:
                     case ATI_CHIP_RADEONMOBILITY9:
+                    case ATI_CHIP_RS300:
+                    case ATI_CHIP_RV280:
+                    case ATI_CHIP_RADEONMOBILITY9PLUS:
                     case ATI_CHIP_R300:
+                    case ATI_CHIP_RV350:
+                    case ATI_CHIP_R350:
                         DoRadeon = TRUE;
                         continue;
 

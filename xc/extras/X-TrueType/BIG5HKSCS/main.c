@@ -30,7 +30,7 @@
 Notice===
  */
 
-/* $XFree86: xc/extras/X-TrueType/BIG5HKSCS/main.c,v 1.1 2001/03/06 18:54:42 dawes Exp $ */
+/* $XFree86: xc/extras/X-TrueType/BIG5HKSCS/main.c,v 1.2 2003/07/27 02:01:18 dawes Exp $ */
 
 #include "xttversion.h"
 
@@ -50,6 +50,7 @@ typedef enum
 
 static CharSetRelation const charSetRelations[] = {
     { "big5hkscs",  NULL, NULL, BIG5HKSCS, { 0x40, 0xff, 0x81, 0xfe, 0x8140 } },
+    { "hkscs",  NULL, NULL, BIG5HKSCS, { 0x40, 0xff, 0x81, 0xfe, 0x8140 } },
     { NULL, NULL, NULL, 0, { 0, 0, 0, 0, 0 } }
 };
 

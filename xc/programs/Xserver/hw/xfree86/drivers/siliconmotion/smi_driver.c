@@ -26,7 +26,7 @@ Silicon Motion shall not be used in advertising or otherwise to promote the
 sale, use or other dealings in this Software without prior written
 authorization from The XFree86 Project or Silicon Motion.
 */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/siliconmotion/smi_driver.c,v 1.28 2003/02/05 17:45:29 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/siliconmotion/smi_driver.c,v 1.32 2003/08/23 15:03:13 dawes Exp $ */
 
 #include "xf86Resources.h"
 #include "xf86RAC.h"
@@ -149,13 +149,11 @@ typedef enum
 	OPTION_HWCURSOR,
 	OPTION_SHADOW_FB,
 	OPTION_ROTATE,
-#ifdef XvExtension
 	OPTION_VIDEOKEY,
 	OPTION_BYTESWAP,
-    /* CZ 26.10.2001: interlaced video */
-    OPTION_INTERLACED,
-    /* end CZ */
-#endif
+	/* CZ 26.10.2001: interlaced video */
+	OPTION_INTERLACED,
+	/* end CZ */
 	OPTION_USEBIOS,
 	OPTION_ZOOMONLCD,
 	NUMBER_OF_OPTIONS
@@ -164,28 +162,26 @@ typedef enum
 
 static const OptionInfoRec SMIOptions[] =
 {
-   { OPTION_PCI_BURST,		 "pci_burst",		  OPTV_BOOLEAN, {0}, FALSE },
-   { OPTION_FIFO_CONSERV,	 "fifo_conservative", OPTV_BOOLEAN, {0}, FALSE },
-   { OPTION_FIFO_MODERATE,	 "fifo_moderate",	  OPTV_BOOLEAN, {0}, FALSE },
+   { OPTION_PCI_BURST,	     "pci_burst",	  OPTV_BOOLEAN, {0}, FALSE },
+   { OPTION_FIFO_CONSERV,    "fifo_conservative", OPTV_BOOLEAN, {0}, FALSE },
+   { OPTION_FIFO_MODERATE,   "fifo_moderate",	  OPTV_BOOLEAN, {0}, FALSE },
    { OPTION_FIFO_AGGRESSIVE, "fifo_aggressive",	  OPTV_BOOLEAN, {0}, FALSE },
-   { OPTION_PCI_RETRY,		 "pci_retry",		  OPTV_BOOLEAN, {0}, FALSE },
-   { OPTION_NOACCEL,		 "NoAccel",			  OPTV_BOOLEAN, {0}, FALSE },
-   { OPTION_MCLK,			 "set_mclk",		  OPTV_FREQ,	{0}, FALSE },
-   { OPTION_SHOWCACHE,		 "show_cache",		  OPTV_BOOLEAN, {0}, FALSE },
-   { OPTION_HWCURSOR,		 "HWCursor",		  OPTV_BOOLEAN, {0}, FALSE },
-   { OPTION_SWCURSOR,		 "SWCursor",		  OPTV_BOOLEAN, {0}, FALSE },
-   { OPTION_SHADOW_FB,		 "ShadowFB",		  OPTV_BOOLEAN, {0}, FALSE },
-   { OPTION_ROTATE,			 "Rotate",			  OPTV_ANYSTR,  {0}, FALSE },
-#ifdef XvExtension
-   { OPTION_VIDEOKEY,		 "VideoKey",		  OPTV_INTEGER, {0}, FALSE },
-   { OPTION_BYTESWAP,		 "ByteSwap",		  OPTV_BOOLEAN, {0}, FALSE },
+   { OPTION_PCI_RETRY,	     "pci_retry",	  OPTV_BOOLEAN, {0}, FALSE },
+   { OPTION_NOACCEL,	     "NoAccel",		  OPTV_BOOLEAN, {0}, FALSE },
+   { OPTION_MCLK,	     "set_mclk",	  OPTV_FREQ,	{0}, FALSE },
+   { OPTION_SHOWCACHE,	     "show_cache",	  OPTV_BOOLEAN, {0}, FALSE },
+   { OPTION_HWCURSOR,	     "HWCursor",	  OPTV_BOOLEAN, {0}, FALSE },
+   { OPTION_SWCURSOR,	     "SWCursor",	  OPTV_BOOLEAN, {0}, FALSE },
+   { OPTION_SHADOW_FB,	     "ShadowFB",	  OPTV_BOOLEAN, {0}, FALSE },
+   { OPTION_ROTATE,	     "Rotate",		  OPTV_ANYSTR,  {0}, FALSE },
+   { OPTION_VIDEOKEY,	     "VideoKey",	  OPTV_INTEGER, {0}, FALSE },
+   { OPTION_BYTESWAP,	     "ByteSwap",	  OPTV_BOOLEAN, {0}, FALSE },
     /* CZ 26.10.2001: interlaced video */
-   { OPTION_INTERLACED,      "Interlaced",        OPTV_BOOLEAN, {0}, FALSE },
+   { OPTION_INTERLACED,	     "Interlaced",        OPTV_BOOLEAN, {0}, FALSE },
    /* end CZ */
-#endif
-   { OPTION_USEBIOS,		 "UseBIOS",			  OPTV_BOOLEAN,	{0}, FALSE },
-   { OPTION_ZOOMONLCD,		 "ZoomOnLCD",		  OPTV_BOOLEAN,	{0}, FALSE },
-   { -1,					 NULL,				  OPTV_NONE,	{0}, FALSE }
+   { OPTION_USEBIOS,	     "UseBIOS",		  OPTV_BOOLEAN,	{0}, FALSE },
+   { OPTION_ZOOMONLCD,	     "ZoomOnLCD",	  OPTV_BOOLEAN,	{0}, FALSE },
+   { -1,		     NULL,		  OPTV_NONE,	{0}, FALSE }
 };
 
 /*
@@ -223,10 +219,8 @@ static const char *xaaSymbols[] =
 	"XAACreateInfoRec",
 	"XAADestroyInfoRec",
 	"XAAFallbackOps",
-	"XAAFillSolidRects",
 	"XAAInit",
 	"XAAPatternROP",
-	"XAAScreenIndex",
 	NULL
 };
 
@@ -567,11 +561,10 @@ SMI_PreInit(ScrnInfoPtr pScrn, int flags)
 	pScrn->monitor = pScrn->confScreen->monitor;
 
 	/*
-	 * The first thing we should figure out is the depth, bpp, etc.  Our
-	 * default depth is 8, so pass it to the helper function.  We support
-	 * only 24bpp layouts, so indicate that.
+	 * The first thing we should figure out is the depth, bpp, etc.
+	 * We support only 24bpp layouts, so indicate that.
 	 */
-	if (!xf86SetDepthBpp(pScrn, 8, 8, 8, Support24bppFb))
+	if (!xf86SetDepthBpp(pScrn, 0, 0, 0, Support24bppFb))
 	{
 		LEAVE_PROC("SMI_PreInit");
 		return(FALSE);
@@ -792,7 +785,6 @@ SMI_PreInit(ScrnInfoPtr pScrn, int flags)
 		}
 	}
 
-#ifdef XvExtension
 	if (xf86GetOptValInteger(pSmi->Options, OPTION_VIDEOKEY, &pSmi->videoKey))
 	{
 		xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Option: Video key set to "
@@ -815,18 +807,17 @@ SMI_PreInit(ScrnInfoPtr pScrn, int flags)
 		pSmi->ByteSwap = FALSE;
 	}
 
-    /* CZ 26.10.2001: interlaced video */
-    if (xf86ReturnOptValBool(pSmi->Options, OPTION_INTERLACED, FALSE))
-    {
-        pSmi->interlaced = TRUE;
-        xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Option: Interlaced enabled.\n");
-    }
-    else
-    {
-        pSmi->interlaced = FALSE;
-    }
-    /* end CZ */
-#endif
+	/* CZ 26.10.2001: interlaced video */
+	if (xf86ReturnOptValBool(pSmi->Options, OPTION_INTERLACED, FALSE))
+	{
+		pSmi->interlaced = TRUE;
+		xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Option: Interlaced enabled.\n");
+	}
+	else
+	{
+		pSmi->interlaced = FALSE;
+	}
+	/* end CZ */
 
 	if (xf86GetOptValBool(pSmi->Options, OPTION_USEBIOS, &pSmi->useBIOS))
 	{
@@ -1410,7 +1401,7 @@ SMI_Save(ScrnInfoPtr pScrn)
 	ENTER_PROC("SMI_Save");
 
 	/* Save the standard VGA registers */
-	vgaHWSave(pScrn, vgaSavePtr, VGA_SR_MODE);
+	vgaHWSave(pScrn, vgaSavePtr, VGA_SR_ALL);
 	save->smiDACMask = VGAIN8(pSmi, VGA_DAC_MASK);
 	VGAOUT8(pSmi, VGA_DAC_READ_ADDR, 0);
 	for (i = 0; i < 256; i++)
@@ -1601,7 +1592,7 @@ SMI_WriteMode(ScrnInfoPtr pScrn, vgaRegPtr vgaSavePtr, SMIRegPtr restore)
 		VGAOUT8_INDEX(pSmi, VGA_SEQ_INDEX, VGA_SEQ_DATA, 0xA0, restore->SRA0);
 
 		/* Restore the standard VGA registers */
-		vgaHWRestore(pScrn, vgaSavePtr, VGA_SR_MODE);
+		vgaHWRestore(pScrn, vgaSavePtr, VGA_SR_ALL);
 		if (restore->smiDACMask)
 		{
 			VGAOUT8(pSmi, VGA_DAC_MASK, restore->smiDACMask);
@@ -1672,7 +1663,7 @@ SMI_WriteMode(ScrnInfoPtr pScrn, vgaRegPtr vgaSavePtr, SMIRegPtr restore)
 		} 
 
 		if (restore->modeInit)
-		    vgaHWRestore(pScrn, vgaSavePtr, VGA_SR_MODE);
+		    vgaHWRestore(pScrn, vgaSavePtr, VGA_SR_ALL);
 
 		if (!SMI_LYNXM_SERIES(pSmi->Chipset))
 		{
@@ -2093,7 +2084,7 @@ SMI_ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 		numLines = maxLines;
 	    } else {
 		/* CZ 3.11.2001: What does the following code? see also smi_video.c aaa line 1226 */
-/*#if defined(XvExtension) && SMI_USE_VIDEO */
+/*#if SMI_USE_VIDEO */
 #if 0
 		numLines = ((pSmi->FBReserved - pSmi->width * pSmi->Bpp
 			     * pSmi->height) * 25 / 100 + pSmi->width
@@ -2786,7 +2777,6 @@ SMI_CloseScreen(int scrnIndex, ScreenPtr pScreen)
 		xf86FreeInt10(pSmi->pInt10);
 		pSmi->pInt10 = NULL;
 	}
-#ifdef XvExtension
 	if (pSmi->ptrAdaptor != NULL)
 	{
 		xfree(pSmi->ptrAdaptor);
@@ -2794,13 +2784,6 @@ SMI_CloseScreen(int scrnIndex, ScreenPtr pScreen)
 	if (pSmi->BlockHandler != NULL)
 	{
 		pScreen->BlockHandler = pSmi->BlockHandler;
-	}
-#endif
-	if (pSmi->I2C != NULL)
-	{
-		xf86DestroyI2CBusRec(pSmi->I2C, FALSE, TRUE);
-		xfree(pSmi->I2C);
-		pSmi->I2C = NULL;
 	}
 	/* #670 */
 	if (pSmi->pSaveBuffer)

@@ -28,7 +28,7 @@
  * this work is sponsored by S.u.S.E. GmbH, Fuerth, Elsa GmbH, Aachen, 
  * Siemens Nixdorf Informationssysteme and Appian Graphics.
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_driver.c,v 1.156 2003/02/17 16:08:28 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_driver.c,v 1.159 2003/08/26 15:22:17 tsi Exp $ */
 
 #include "fb.h"
 #include "cfb8_32.h"
@@ -236,11 +236,9 @@ static const char *xf8_32bppSymbols[] = {
 static const char *xaaSymbols[] = {
     "XAACreateInfoRec",
     "XAADestroyInfoRec",
-    "XAAFillSolidRects",
     "XAAInit",
     "XAAPolyLines",
     "XAAPolySegment",
-    "XAAScreenIndex",
     NULL
 };
 
@@ -339,17 +337,30 @@ const char *GLINTint10Symbols[] = {
     NULL
 };
 
+#ifdef XFree86LOADER
+
 #ifdef XF86DRI
 static const char *drmSymbols[] = {
     "drmAddBufs",
     "drmAddMap",
+    "drmAgpAcquire",
+    "drmAgpAlloc",
+    "drmAgpBind",
+    "drmAgpEnable",
+    "drmAgpFree",
+    "drmAgpGetMode",
+    "drmAgpRelease",
+    "drmAgpUnbind",
     "drmCommandWrite",
     "drmCtlInstHandler",
+    "drmFreeBufs",
     "drmFreeVersion",
     "drmGetInterruptFromBusID",
     "drmGetLibVersion",
     "drmGetVersion",
+    "drmMap",
     "drmMapBufs",
+    "drmUnmap",
     "drmUnmapBufs",
     NULL
 };
@@ -366,8 +377,6 @@ static const char *driSymbols[] = {
     NULL
 };
 #endif
-
-#ifdef XFree86LOADER
 
 static MODULESETUPPROTO(glintSetup);
 
