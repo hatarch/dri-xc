@@ -39,6 +39,7 @@ LinkSourceFile(glapitemp.h, ../../../extras/Mesa/src)
 LinkSourceFile(glthread.c, ../../../extras/Mesa/src)
 LinkSourceFile(glthread.h, ../../../extras/Mesa/src)
 LinkSourceFile(glapi_x86.S, ../../../extras/Mesa/src/X86)
+LinkSourceFile(assyntax.h, ../../../extras/Mesa/src/X86)
 
      GLX_SRCS = \
 		clientattrib.c \
