@@ -941,40 +941,41 @@ void mgaInitState( mgaContextPtr mmesa )
       mmesa->readOffset = mmesa->mgaScreen->backOffset;
       mmesa->Setup[MGA_CTXREG_DSTORG] = mgaScreen->backOffset;
    } else {
-      mmesa->drawOffset = mmesa->mgaScreen->frontOffset;
-      mmesa->readOffset = mmesa->mgaScreen->frontOffset;
       mmesa->draw_buffer = MGA_FRONT;
       mmesa->read_buffer = MGA_FRONT;
+      mmesa->drawOffset = mmesa->mgaScreen->frontOffset;
+      mmesa->readOffset = mmesa->mgaScreen->frontOffset;
       mmesa->Setup[MGA_CTXREG_DSTORG] = mgaScreen->frontOffset;
+   }
+
+   mmesa->Setup[MGA_CTXREG_MACCESS] = (MA_memreset_disable |
+                                       MA_fogen_disable |
+                                       MA_tlutload_disable |
+                                       MA_nodither_disable |
+                                       MA_dit555_disable);
+
+   switch (mmesa->mgaScreen->cpp) {
+   case 2:
+      mmesa->Setup[MGA_CTXREG_MACCESS] |= MA_pwidth_16;
+      break;
+   case 4:
+      mmesa->Setup[MGA_CTXREG_MACCESS] |= MA_pwidth_32;
+      break;
+   default:
+      fprintf( stderr, "Error: unknown cpp %d, exiting...\n",
+	       mmesa->mgaScreen->cpp );
+      exit( 1 );
    }
 
    switch (mmesa->glCtx->Visual.depthBits) {
    case 16:
-      mmesa->Setup[MGA_CTXREG_MACCESS] = (MA_pwidth_16 |
-					  MA_zwidth_16 | /* 1bit stencil? */
-					  MA_memreset_disable |
-					  MA_fogen_disable |
-					  MA_tlutload_disable |
-					  MA_nodither_disable |
-					  MA_dit555_disable);
+      mmesa->Setup[MGA_CTXREG_MACCESS] |= MA_zwidth_16;
       break;
    case 24:
-      mmesa->Setup[MGA_CTXREG_MACCESS] = (MA_pwidth_32 |
-					  MA_zwidth_24 | 
-					  MA_memreset_disable |
-					  MA_fogen_disable |
-					  MA_tlutload_disable |
-					  MA_nodither_enable |
-					  MA_dit555_disable);
+      mmesa->Setup[MGA_CTXREG_MACCESS] |= MA_zwidth_24;
       break;
    case 32:
-      mmesa->Setup[MGA_CTXREG_MACCESS] = (MA_pwidth_32 |
-					  MA_zwidth_32 | 
-					  MA_memreset_disable |
-					  MA_fogen_disable |
-					  MA_tlutload_disable |
-					  MA_nodither_enable |
-					  MA_dit555_disable);
+      mmesa->Setup[MGA_CTXREG_MACCESS] |= MA_pwidth_32;
       break;
    }
 
