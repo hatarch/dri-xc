@@ -119,7 +119,13 @@ static void i830UploadTexLevel( i830TextureObjectPtr t, int hwlevel )
 
    if (0) fprintf(stderr, "Uploading level : %d\n", level);
 
-   switch (image->TexFormat->TexelBytes) {
+   if (image->Width * image->TexFormat->TexelBytes == t->Pitch) {
+	 GLubyte *dst = (GLubyte *)(t->BufAddr + t->image[hwlevel].offset);
+	 GLubyte *src = (GLubyte *)image->Data;
+	 
+	 memcpy( dst, src, t->Pitch * image->Height );
+   }
+   else switch (image->TexFormat->TexelBytes) {
    case 1:
       {
 	 GLubyte *dst = (GLubyte *)(t->BufAddr + t->image[hwlevel].offset);
