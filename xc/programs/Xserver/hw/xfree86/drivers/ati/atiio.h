@@ -59,10 +59,11 @@ extern void ATIModifyExtReg FunctionPrototype((ATIPtr, const CARD8, int,
         inb((_Register) + 1)      \
     )
 #define PutReg(_Register, _Index, _Value) \
-    (                                     \
-        outb(_Register, _Index),          \
-        outb((_Register) + 1, _Value)     \
-    )
+    do                                    \
+    {                                     \
+        outb(_Register, _Index);          \
+        outb((_Register) + 1, _Value);    \
+    } while(0)
 
 #define ATIGetExtReg(_Index)                    \
     GetReg(pATI->CPIO_VGAWonder, _Index)

@@ -21,7 +21,7 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
-/* $XFree86: xc/programs/Xserver/fb/fbscreen.c,v 1.9 2000/05/06 21:09:34 keithp Exp $ */
+/* $XFree86: xc/programs/Xserver/fb/fbscreen.c,v 1.11 2000/09/03 05:09:47 keithp Exp $ */
 
 #include "fb.h"
 
@@ -36,6 +36,9 @@ fbCloseScreen (int index, ScreenPtr pScreen)
     xfree (depths);
     xfree (pScreen->visuals);
     xfree (pScreen->devPrivate);
+#ifdef FB_SCREEN_PRIVATE
+    xfree (pScreen->devPrivates[fbScreenPrivateIndex].ptr);
+#endif
     return TRUE;
 }
 
@@ -192,6 +195,11 @@ fbFinishScreenInit(ScreenPtr	pScreen,
 	fbGetScreenPrivate(pScreen)->win32bpp = bpp;
 	fbGetScreenPrivate(pScreen)->pix32bpp = bpp;
     }
+    else
+    {
+	fbGetScreenPrivate(pScreen)->win32bpp = 32;
+	fbGetScreenPrivate(pScreen)->pix32bpp = 32;
+    }
 #endif
     rootdepth = 0;
     if (!fbInitVisuals (&visuals, &depths, &nvisuals, &ndepths, &rootdepth,
@@ -255,6 +263,7 @@ const miBSFuncRec fbBSFuncRec = {
 };
 #endif
 
+#if 0
 void
 fbInitializeBackingStore (ScreenPtr pScreen)
 {
@@ -264,3 +273,4 @@ fbInitializeBackingStore (ScreenPtr pScreen)
     miInitializeBackingStore (pScreen);
 #endif
 }
+#endif

@@ -45,11 +45,6 @@
 #include "xf86_OSlib.h"
 
 
-void xf86KbdOn()
-{
-	
-	return;
-}
 
 void
 xf86SoundKbdBell(loudness, pitch, duration)
@@ -91,23 +86,12 @@ xf86KbdInit()
 	return;
 }
 
-void
-xf86KbdOff()
-{
-
-	return;
-}
-
 
 void xf86MouseInit()
 {
 	return;
 }
 
-void OsVendorVErrorFProc()
-{
-	return FALSE;
-}
 
 void xf86ProtocolIDToName()
 {

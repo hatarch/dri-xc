@@ -84,7 +84,7 @@ extern unsigned long serverGeneration;
 #ifndef X_NOT_STDC_ENV
 #include <stddef.h>
 #else
-#define NULL            0
+#define NULL            ((void *)0)
 #endif
 #endif
 #endif

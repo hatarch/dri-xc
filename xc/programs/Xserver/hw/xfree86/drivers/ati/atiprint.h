@@ -30,7 +30,6 @@
 #include "xf86str.h"
 
 extern void ATIPrintBIOS      FunctionPrototype((const CARD8 *,
-                                                 const unsigned int,
                                                  const unsigned int));
 extern void ATIPrintRegisters FunctionPrototype((ATIPtr));
 extern void ATIPrintMode      FunctionPrototype((DisplayModePtr));

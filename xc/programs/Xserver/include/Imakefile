@@ -14,7 +14,7 @@ LinkSourceFile(compiler.h,$(XF86COMSRC))
 
 LinkSourceFile(osdep.h,../os)
 #ifdef cygwinArchitecture
-LinkFile(window.h,xxwindow.h)
+LinkFile(xxwindow.h,window.h)
 #endif
 
 all::

@@ -837,7 +837,7 @@ mfbUnnaturalTileFS(pDrawable, pGC, nInit, pptInit, pwidthInit, fSorted)
 		    {
 			putbitsrop(*psrc, (x & PIM), nstart, pdst, rop);
 			pdst++;
-#ifdef __alpha__
+#if defined(__alpha__) || defined(__alpha)
 			/*
 			 * XXX workaround an egcs 1.1.2 code generation
 			 * bug. This version might actually be faster.

@@ -1475,8 +1475,8 @@
 #define CLR_CMP_FN_TRUE				0x00000001ul
 /*	?					0x00000002ul */
 /*	?					0x00000003ul */
-#define CLR_CMP_FN_EQUAL			0x00000004ul
-#define CLR_CMP_FN_NOT_EQUAL			0x00000005ul
+#define CLR_CMP_FN_NOT_EQUAL			0x00000004ul
+#define CLR_CMP_FN_EQUAL			0x00000005ul
 /*	?					0x00000006ul */
 /*	?					0x00000007ul */
 /*	?				0x00fffff8ul */

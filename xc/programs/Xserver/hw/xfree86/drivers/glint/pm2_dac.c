@@ -247,7 +247,7 @@ Permedia2Init(ScrnInfoPtr pScrn, DisplayModePtr mode)
 				 	PM2DAC_GRAPHICS | PM2DAC_8888;
 	if (pScrn->overlayFlags & OVERLAY_8_32_PLANAR) {
 	    pReg->DacRegs[PM2DACIndexColorKeyControl] = 0x11;
-	    pReg->DacRegs[PM2DACIndexColorKeyOverlay] = 0xFF;
+	    pReg->DacRegs[PM2DACIndexColorKeyOverlay] = pScrn->colorKey;
 	} else
 	    pReg->DacRegs[PM2DACIndexCMR] |= PM2DAC_TRUECOLOR;
     	break;

@@ -13,12 +13,12 @@ BIOS_MOD = bios_mmap
 SRCS = cygwin_init.c ioperm_noop.c cygwin_io.c libc_wrapper.c cygwin_video.c \
         posix_tty.c stdPci.c $(BIOS_MOD).c  VTsw_noop.c \
 	stdResource.c sigiostubs.c std_kbdEv.c vidmem.c \
-	stdResource.c stdPci.c sigiostubs.c pm_noop.c
+	stdResource.c stdPci.c sigiostubs.c pm_noop.c kmod_noop.c agp_noop.c
        
 OBJS = cygwin_init.o ioperm_noop.o cygwin_io.o libc_wrapper.o cygwin_video.o \
        posix_tty.o stdPci.o $(BIOS_MOD).o  VTsw_noop.o \
        stdResource.o sigiostubs.o std_kbdEv.o vidmem.o \
-       stdResource.o stdPci.o sigiostubs.o pm_noop.o
+       stdResource.o stdPci.o sigiostubs.o pm_noop.o kmod_noop.o agp_noop.o
 
 INCLUDES = -I$(XF86COMSRC) -I$(XF86OSSRC) -I. -I$(SERVERSRC)/include \
            -I$(XINCLUDESRC)
@@ -30,18 +30,18 @@ SubdirLibraryRule($(OBJS))
 NormalLibraryObjectRule()
 NormalAsmObjectRule()
 
-ObjectFromSpecialSource(VTsw_noop,../shared/VTsw_noop,/**/)
-ObjectFromSpecialSource(posix_tty,../shared/posix_tty,/**?)
-ObjectFromSpecialSource(ioperm_noop,../shared/ioperm_noop,/**/)
-ObjectFromSpecialSource(stdPci,../shared/stdPci,/**/)
-ObjectFromSpecialSource(libc_wrapper,../shared/libc_wrapper,/**/)
-ObjectFromSpecialSource(sigiostubs,../shared/sigiostubs,/**/)
-ObjectFromSpecialSource(std_kbdEv,../shared/std_kbdEv,/**/)
-ObjectFromSpecialSource(vidmem,../shared/vidmem,/**/)
-ObjectFromSpecialSource(stdResource,../shared/stdResource,/**/)
-ObjectFromSpecialSource(pm_noop,../shared/pm_noop,/**/)
-
-
+LinkSourceFile(VTsw_noop.c,../shared)
+LinkSourceFile(posix_tty.c,../shared)
+LinkSourceFile(ioperm_noop.c,../shared)
+LinkSourceFile(stdPci.c,../shared)
+LinkSourceFile(libc_wrapper.c,../shared)
+LinkSourceFile(sigiostubs.c,../shared)
+LinkSourceFile(std_kbdEv.c,../shared)
+LinkSourceFile(vidmem.c,../shared)
+LinkSourceFile(stdResource.c,../shared)
+LinkSourceFile(pm_noop.c,../shared)
+LinkSourceFile(kmod_noop.c,../shared)
+LinkSourceFile(agp_noop.c,../shared)
 
 
 DependTarget()

@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/programs/Xserver/fb/Imakefile,v 1.8 2000/05/06 21:09:29 keithp Exp $
+XCOMM $XFree86: xc/programs/Xserver/fb/Imakefile,v 1.8tsi Exp $
 XCOMM 
 XCOMM 
 XCOMM Id: Imakefile,v 1.1 1999/11/02 03:54:44 keithp Exp $
@@ -15,6 +15,10 @@ DEFINES=-DFBNOPIXADDR -DFBNO24BIT
 XFMODSRC = fbmodule.c
 XFMODOBJ = fbmodule.o
 #endif
+#endif
+#if BuildRender
+PICTSRCS = fbpict.c
+PICTOBJS = fbpict.o
 #endif
 
 SRCS =	$(XFMODSRC) \
@@ -45,7 +49,8 @@ SRCS =	$(XFMODSRC) \
 	fbtile.c \
 	fbutil.c \
 	fbwindow.c \
-	fb24_32.c
+	fb24_32.c \
+	$(PICTSRCS)
 
 OBJS =	$(XFMODOBJ) \
 	fbarc.o \
@@ -76,15 +81,17 @@ OBJS =	$(XFMODOBJ) \
 	fbtile.o \
 	fbutil.o \
 	fbwindow.o \
-	fb24_32.o
+	fb24_32.o \
+	$(PICTOBJS)
 	
    INCLUDES = -I. -I../mi -I../include -I$(XINCLUDESRC) \
-	      -I$(FONTINCSRC) -I$(XF86SRC)/common $(EXTRAINCLUDES)
+	      -I$(FONTINCSRC) -I$(XF86SRC)/common $(EXTRAINCLUDES) \
+	      -I../render -I$(EXTINCSRC)
    LINTLIBS = ../dix/llib-ldix.ln ../os/llib-los.ln \
 	     ../mi/llib-lmi.ln
 
 NormalLibraryObjectRule()
-NormalLibraryTarget(fb,$(OBJS))
+LibraryModuleTarget(fb,$(OBJS))
 LintLibraryTarget(fb,$(SRCS))
 
 NormalLintTarget($(SRCS))

@@ -4,7 +4,7 @@ XCOMM $XConsortium: Imakefile /main/34 1996/10/27 11:05:08 kaleb $
 
 
 
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/common/Imakefile,v 3.120 2000/08/11 19:51:01 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/common/Imakefile,v 3.119 2000/08/04 16:13:21 eich Exp $
 
 
 
@@ -40,6 +40,11 @@ XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/common/Imakefile,v 3.120 2000/08/
 #if BuildXKB
      XKBDDXSRC = xf86XKB.c
      XKBDDXOBJ = xf86XKB.o
+#endif
+
+#if BuildDebug
+     DEBUGSRC = xf86Debug.c
+     DEBUGOBJ = xf86Debug.o
 #endif
 
 #if BuildXInputExt
@@ -105,6 +110,7 @@ SRCS =	\
 	xf86xv.c \
 	xf86cmap.c\
 	xf86PM.c \
+	$(DEBUGSRC) \
 	$(KBD).c \
 	$(SBUSSRC) \
 	$(XF86_XINPUT_SRC) \
@@ -137,6 +143,7 @@ OBJS = \
 	xf86xv.o \
 	xf86cmap.o\
 	xf86PM.o \
+	$(DEBUGOBJ) \
 	$(SBUSOBJ) \
 	$(XF86_XINPUT_OBJ) \
 	$(XKBDDXOBJ) \

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/parser/Input.c,v 1.4 2000/01/26 02:00:51 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/parser/Input.c,v 1.2 1999/05/23 14:38:06 dawes Exp $ */
 /* 
  * 
  * Copyright (c) 1997  Metro Link Incorporated

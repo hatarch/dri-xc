@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/nv/nv_dga.c,v 1.9 2000/02/08 17:19:09 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/nv/nv_dga.c,v 1.8 1999/11/16 03:27:59 tsi Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"

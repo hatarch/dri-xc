@@ -309,7 +309,7 @@ SOFTWARE.
 #endif /* alpha */
 
 
-#if defined(__ia64__)
+#if defined(__ia64__) || defined(ia64)
 # define IMAGE_BYTE_ORDER	LSBFirst
 
 # if defined(XF86MONOVGA) || defined(XF86VGA16) || defined(XF86MONO)
@@ -362,7 +362,7 @@ SOFTWARE.
 
 #if	(defined(AMOEBA) && defined(i80386)) || \
 	(defined(SVR4) && defined(i386)) || \
-	defined(__alpha__) || \
+	defined(__alpha__) || defined(__alpha) || \
 	defined(__i386__) || \
 	defined(__EMX__) || \
 	defined(__OS2ELF__) || \

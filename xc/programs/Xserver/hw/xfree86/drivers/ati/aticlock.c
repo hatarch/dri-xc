@@ -419,7 +419,7 @@ static const CARD8 ClockMaps[][4] =
 #define ATIProgrammableClockMap      ClockMaps[0]
 #define ATIProgrammableClockUnmap    ATIProgrammableClockMap
 #define MapClockIndex(_ClockMap, _Index) \
-    (SetBits((_ClockMap)[GetBits((_Index), 0x0CU)], 0x0CU) | \
+    (SetBits((_ClockMap)[GetBits(_Index, 0x0CU)], 0x0CU) | \
      ((_Index) & ~0x0CU))
 
 /*

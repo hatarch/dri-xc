@@ -46,6 +46,11 @@ copyright holders.
 */
 /* $XFree86: xc/programs/Xserver/Xprint/pcl/PclMisc.c,v 1.6 1999/12/13 02:12:56 robin Exp $ */
 
+#ifdef __CYGWIN__
+#include <signal.h>
+#include <stdlib.h>
+#endif
+
 #include "Xos.h"	/* for SIGCLD on pre-POSIX systems */
 #include "Pcl.h"
 

@@ -21,7 +21,7 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
-/* $XFree86: xc/programs/Xserver/fb/fbseg.c,v 1.5 2000/02/23 20:29:46 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/fb/fbseg.c,v 1.4 2000/02/14 19:20:31 dawes Exp $ */
 
 #include "fb.h"
 #include "miline.h"
@@ -387,7 +387,7 @@ fbBresSolid24RRop (DrawablePtr  pDrawable,
     {
 	d = dst + (x1 >> FB_STIP_SHIFT);
 	x = x1 & FB_STIP_MASK;
-	rot = x % 24;
+	rot = FbFirst24Rot (x);
 	andT = FbRot24Stip(and,rot);
 	xorT = FbRot24Stip(xor,rot);
 	FbMaskStip (x, 24, leftMask, nl, rightMask);
@@ -491,7 +491,7 @@ fbBresDash24RRop (DrawablePtr	pDrawable,
 	    }
 	    d = dst + (x1 >> FB_STIP_SHIFT);
 	    x = x1 & FB_STIP_MASK;
-	    rot = x % 24;
+	    rot = FbFirst24Rot (x);
 	    andT = FbRot24Stip (andT, rot);
 	    xorT = FbRot24Stip (xorT, rot);
 	    FbMaskStip (x, 24, leftMask, nl, rightMask);

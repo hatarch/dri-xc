@@ -1,4 +1,4 @@
-.\" $XFree86: xc/programs/Xserver/hw/xfree86/drivers/suntcx/suntcx.cpp,v 1.1 2000/06/30 17:15:16 dawes Exp $ 
+.\" $XFree86:$ 
 .\" shorthand for double quote that works everywhere.
 .ds q \N'34'
 .TH SUNTCX __drivermansuffix__ "Version 4.0"  "XFree86"

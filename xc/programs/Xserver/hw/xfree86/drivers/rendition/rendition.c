@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/rendition/rendition.c,v 1.34 2000/06/13 02:28:33 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/rendition/rendition.c,v 1.35 2000/09/19 12:46:18 eich Exp $ */
 /*
  * Copyright (C) 1998 The XFree86 Project, Inc.  All Rights Reserved.
  *
@@ -1102,8 +1102,9 @@ renditionCloseScreen(int scrnIndex, ScreenPtr pScreen)
         prenditionPriv->CloseScreen = NULL;
         Closed = (*pScreen->CloseScreen)(scrnIndex, pScreen);
     }
-
-    renditionLeaveGraphics(pScreenInfo);
+    
+    if (pScreenInfo->vtSema)
+	renditionLeaveGraphics(pScreenInfo);
     pScreenInfo->vtSema = FALSE;
 
 #ifdef DEBUG

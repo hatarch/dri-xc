@@ -331,7 +331,7 @@ igsGetClock (int target, int *Mp, int *Np, int *Pp, int maxM, int maxN, int maxP
     *Pp = P;
 }
 
-void
+Bool
 igsEnable (ScreenPtr pScreen)
 {
     KdScreenPriv(pScreen);
@@ -562,6 +562,7 @@ igsEnable (ScreenPtr pScreen)
 		    VgaFetch (&igsvga->card, reg));
     }
 #endif
+    return TRUE;
 }
 
 Bool

@@ -3,7 +3,7 @@
 
 
 /*	$NetBSD: btreg.h,v 1.2 1994/11/20 20:51:55 deraadt Exp $ */
-/*	$XFree86: xc/programs/Xserver/hw/sunLynx/btreg.h,v 3.1 1996/12/27 06:51:31 dawes Exp $ */
+/*	$XFree86: xc/programs/Xserver/hw/sunLynx/btreg.h,v 3.0 1996/09/29 12:47:16 dawes Exp $ */
 
 /*
  * Copyright (c) 1993
