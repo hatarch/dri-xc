@@ -45,7 +45,7 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 XCOMM We'll learn at runtime whether 3dNow, MMX, etc are really present.
       X86_SRCS = x86a.S common_x86.c common_x86asm.S glapi_x86.S x86.c vertex.S
 
-      X86_OBJS = x86a.o common_x86.o common_x86asm.o glapi_x86.o x86.o vertex.o
+      X86_OBJS = x86a.o common_x86.o common_x86asm.o x86.o vertex.o
 
       X86_DEFS = -DUSE_X86_ASM
 
