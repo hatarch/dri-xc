@@ -657,8 +657,6 @@ struct radeon_prim {
 };
 
 struct radeon_vbinfo {
-   struct radeon_vb shadow;		/* when context isn't current */
-
    GLenum *prim;		/* &ctx->Driver.CurrentExecPrimitive */
    GLuint primflags;
    GLboolean enabled;		/* RADEON_NO_VTXFMT//RADEON_NO_TCL env vars */

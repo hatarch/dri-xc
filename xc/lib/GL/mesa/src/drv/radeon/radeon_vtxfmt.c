@@ -871,6 +871,9 @@ static GLboolean radeonNotifyBegin( GLcontext *ctx, GLenum p )
    if (rmesa->NewGLState)
       radeonValidateState( ctx );
 
+   if (ctx->Driver.NeedFlush)
+      ctx->Driver.FlushVertices( ctx, ctx->Driver.NeedFlush );
+
    if (rmesa->vb.recheck) 
       radeonVtxfmtValidate( ctx );
 
@@ -1056,6 +1059,9 @@ void radeonVtxfmtMakeCurrent( GLcontext *ctx )
       }
       else if (knownID != _glthread_GetID()) {
          ThreadSafe = GL_TRUE;
+
+	 if (RADEON_DEBUG & (DEBUG_DRI|DEBUG_VFMT))
+	    fprintf(stderr, "**** Multithread situation!\n");
       }
    }
    if (ThreadSafe) 
@@ -1063,7 +1069,6 @@ void radeonVtxfmtMakeCurrent( GLcontext *ctx )
 #endif
 
    if (rmesa->vb.enabled) {
-/*        vb = rmesa->vb.shadow; */
       TNL_CONTEXT(ctx)->Driver.NotifyBegin = radeonNotifyBegin;
    }
 }
