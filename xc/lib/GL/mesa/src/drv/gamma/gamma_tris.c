@@ -572,13 +572,17 @@ void gammaFallback( gammaContextPtr gmesa, GLuint bit, GLboolean mode )
 
 void gammaDDInitTriFuncs( GLcontext *ctx )
 {
+   gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
    TNLcontext *tnl = TNL_CONTEXT(ctx);
    static int firsttime = 1;
 
    if (firsttime) {
       init_rast_tab();
+      init_render_tab();
       firsttime = 0;
    }
+   
+   gmesa->RenderIndex = ~0;
 
    tnl->Driver.PipelineStart = gammaPipelineStart;
    tnl->Driver.RenderStart = gammaRenderStart;

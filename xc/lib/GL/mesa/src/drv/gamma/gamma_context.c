@@ -103,6 +103,8 @@ GLboolean gammaCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    gmesa->CurrentTexObj[0] = 0;
    gmesa->CurrentTexObj[1] = 0; /* Permedia 3, second texture */
 
+   gmesa->RenderIndex = ~0;
+
 
    /* Initialize the software rasterizer and helper modules.
     */

@@ -86,7 +86,7 @@ static struct {
 #define GET_VERTEX_STRIDE_SHIFT() 5 /* 8 dword stride */
 #define INVALIDATE_STORED_VERTICES()
 
-#define HAVE_HW_VIEWPORT    1	/* actually, it does, but I can't test it */
+#define HAVE_HW_VIEWPORT    1
 #define HAVE_HW_DIVIDE      0	/* probably this too */
 #define HAVE_RGBA_COLOR     0
 #define HAVE_TINY_VERTICES  0

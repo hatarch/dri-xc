@@ -1591,7 +1591,7 @@ void gammaDDUpdateState( GLcontext *ctx, GLuint new_state )
    _swsetup_InvalidateState( ctx, new_state );
    _ac_InvalidateState( ctx, new_state );
    _tnl_InvalidateState( ctx, new_state );
-   GAMMA_CONTEXT(ctx)->new_state |= new_state;
+   GAMMA_CONTEXT(ctx)->new_gl_state |= new_state;
 }
 
 
