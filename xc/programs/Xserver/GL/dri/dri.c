@@ -717,7 +717,7 @@ DRIClipNotifyAllDrawables( ScreenPtr pScreen )
 static void 
 DRITransitionToSharedBuffers( ScreenPtr pScreen )
 {
-   ErrorF("DRITransitionToSharedBuffers\n");
+/*     ErrorF("DRITransitionToSharedBuffers\n"); */
    DRIClipNotifyAllDrawables( pScreen );
 }
 
@@ -725,7 +725,7 @@ DRITransitionToSharedBuffers( ScreenPtr pScreen )
 static void 
 DRITransitionToPrivateBuffers( ScreenPtr pScreen )
 {
-   ErrorF("DRITransitionToPrivateBuffers\n");
+/*     ErrorF("DRITransitionToPrivateBuffers\n"); */
    DRIClipNotifyAllDrawables( pScreen );
 }
 
@@ -733,25 +733,25 @@ DRITransitionToPrivateBuffers( ScreenPtr pScreen )
 static void
 DRITransitionTo3d( ScreenPtr pScreen )
 {
-    DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
-    DRIInfoPtr pDRIInfo = pDRIPriv->pDriverInfo;
+   DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
+   DRIInfoPtr pDRIInfo = pDRIPriv->pDriverInfo;
 
-   ErrorF("DRITransitionTo3d\n");
+/*     ErrorF("DRITransitionTo3d\n"); */
 
-    if (pDRIInfo->TransitionTo3d)
-       pDRIInfo->TransitionTo3d( pScreen );
+   if (pDRIInfo->TransitionTo3d)
+      pDRIInfo->TransitionTo3d( pScreen );
 }
 
 static void
 DRITransitionTo2d( ScreenPtr pScreen )
 {
-    DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
-    DRIInfoPtr pDRIInfo = pDRIPriv->pDriverInfo;
+   DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
+   DRIInfoPtr pDRIInfo = pDRIPriv->pDriverInfo;
 
-   ErrorF("DRITransitionTo2d\n");
+/*     ErrorF("DRITransitionTo2d\n"); */
 
-    if (pDRIInfo->TransitionTo2d)
-       pDRIInfo->TransitionTo2d( pScreen );
+   if (pDRIInfo->TransitionTo2d)
+      pDRIInfo->TransitionTo2d( pScreen );
 }
 
 

@@ -203,8 +203,6 @@ GLbitfield mgaClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
       xf86drmClipRectRec *b = mmesa->sarea->boxes;
       int n = 0;
 
-      clear.idx = -1;
-
       if (!all) {
 	 for ( ; i < nr ; i++) {
 	    GLint x = box[i].x1;
@@ -302,11 +300,6 @@ void mgaSwapBuffers( mgaContextPtr mmesa )
       for ( ; i < nr ; i++) 
 	 *b++ = pbox[i];
       
-      /* We don't really need a buffer as all the info is passed via
-       * the sarea.  
-       */
-      swap.idx = -1;
-      
       if (0)
 	 fprintf(stderr, "DRM_IOCTL_MGA_SWAP\n"); 
 
@@ -371,9 +364,9 @@ void mgaWaitAge( mgaContextPtr mmesa, int age  )
 }
 
 
-static int intersect_rect( XF86DRIClipRectRec *out,
-			   XF86DRIClipRectRec *a,
-			   XF86DRIClipRectRec *b )
+static int intersect_rect( xf86drmClipRectRec *out,
+			   xf86drmClipRectRec *a,
+			   xf86drmClipRectRec *b )
 {
    *out = *a;
    if (b->x1 > out->x1) out->x1 = b->x1;
@@ -396,19 +389,17 @@ static void age_mmesa( mgaContextPtr mmesa, int age )
 
 void mgaFlushVerticesLocked( mgaContextPtr mmesa )
 {
-   drmBufPtr real_buffer = mmesa->vertex_dma_buffer;
+   xf86drmClipRectRec *pbox = (xf86drmClipRectRec *)mmesa->pClipRects;
+   int nbox = mmesa->numClipRects;
+   drmBufPtr buffer = mmesa->vertex_dma_buffer;
    drm_mga_vertex_t vertex;
-   XF86DRIClipRectPtr pbox;
-   int nbox;
    int i;
 
-   if (!real_buffer)
+   if (!buffer)
       return;
 
    if (mmesa->dirty_cliprects & mmesa->draw_buffer)
       mgaUpdateRects( mmesa, mmesa->draw_buffer );
-
-   
 
    if (mmesa->dirty & ~MGA_UPLOAD_CLIPRECTS) 
       mgaEmitHwStateLocked( mmesa );
@@ -417,7 +408,6 @@ void mgaFlushVerticesLocked( mgaContextPtr mmesa )
     */
    mmesa->sarea->dirty |= MGA_UPLOAD_CTX; 
       
-
    /* FIXME: dstorg bug
     */
    if (0)
@@ -428,101 +418,67 @@ void mgaFlushVerticesLocked( mgaContextPtr mmesa )
 
 
    mmesa->vertex_dma_buffer = 0;
-   vertex.real_idx = real_buffer->idx;
-   vertex.real_used = real_buffer->used;
+   vertex.idx = buffer->idx;
+   vertex.used = buffer->used;
+   vertex.discard = 0;
 
-
-   pbox = mmesa->pClipRects;
-   nbox = mmesa->numClipRects;
+   if (!nbox)
+      vertex.used = 0;
 
    if (nbox >= MGA_NR_SAREA_CLIPRECTS)
       mmesa->dirty |= MGA_UPLOAD_CLIPRECTS;
 
-   if (nbox == 0 
-       || !(mmesa->dirty & MGA_UPLOAD_CLIPRECTS)
-      ) {
-      vertex.idx = vertex.real_idx;
-      vertex.discard = (nbox == 0);      
+   if (!vertex.used || !(mmesa->dirty & MGA_UPLOAD_CLIPRECTS)) 
+   {
+      if (nbox == 1) 
+	 mmesa->sarea->nbox = 0;
+      else
+	 mmesa->sarea->nbox = nbox;
 
       if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL)  
 	 fprintf(stderr, "Firing vertex -- case a nbox %d\n", nbox);
 
-      if (nbox == 1) nbox = 0;
-      mmesa->sarea->nbox = nbox;
-      if (ioctl(mmesa->driFd, DRM_IOCTL_MGA_VERTEX, &vertex) != 0)
-	 exit(1);
-
+      vertex.discard = 1;
+      ioctl(mmesa->driFd, DRM_IOCTL_MGA_VERTEX, &vertex);
       age_mmesa(mmesa, mmesa->sarea->last_enqueue);
-   } else {      
-
-      if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL) 
-	 fprintf(stderr, "Firing vertex -- case b, nbox %d dirty %x\n",
-		 nbox, mmesa->sarea->dirty);
-
+   } 
+   else 
+   {      
       for (i = 0 ; i < nbox ; )
       {
 	 int nr = MIN2(i + MGA_NR_SAREA_CLIPRECTS, nbox);
-	 XF86DRIClipRectRec *b = (XF86DRIClipRectRec *)mmesa->sarea->boxes;
-	 int discard = 1;
+	 xf86drmClipRectRec *b = mmesa->sarea->boxes;
 
 	 if (mmesa->scissor) {
 	    mmesa->sarea->nbox = 0;	 
+
 	    for ( ; i < nr ; i++) {	       
 	       *b = pbox[i];
 	       if (intersect_rect(b, b, &mmesa->scissor_rect)) {
-		  discard = 0;
 		  mmesa->sarea->nbox++;
 		  b++;
-	       } else {
-		  if (0)
-		     fprintf(stderr, 
-			     "Discarded box %d: %d,%d-%d,%d (scissor %d,%d-%d,%d)\n", 
-			     i,
-			     pbox[i].x1,
-			     pbox[i].y1,
-			     pbox[i].x2,
-			     pbox[i].y2,
-			     mmesa->scissor_rect.x1,
-			     mmesa->scissor_rect.y1,
-			     mmesa->scissor_rect.x2,
-			     mmesa->scissor_rect.y2);
-	       }
+	       } 
 	    }
-	    if (discard && nr < nbox) continue;
+
+	    /* Culled?
+	     */
+	    if (!mmesa->sarea->nbox) {
+	       if (nr < nbox) continue;
+	       vertex.used = 0;
+	    }
 	 } else {
-	    discard = 0;
 	    mmesa->sarea->nbox = nr - i;
 	    for ( ; i < nr ; i++) 
 	       *b++ = pbox[i];
 	 }
 
-	 if (nr < nbox) {	    
-	    if (discard) continue;
-	    vertex.idx = -1;
-	 } else 
-	    vertex.idx = vertex.real_idx;
-	 	 
-	 vertex.discard = discard;
-
-	 if (0 && mmesa->sarea->nbox < nbox) {
-	    int j;
-	    fprintf(stderr, "fire, boxes %d discard %d\n",
-		    mmesa->sarea->nbox,
-		    vertex.discard);
-	    for (j = 0 ; j < mmesa->sarea->nbox ; j++)
-	       fprintf(stderr, "\tbox %d: %d,%d-%d,%d\n",
-		       j, 
-		       mmesa->sarea->boxes[j].x1,
-		       mmesa->sarea->boxes[j].y1,
-		       mmesa->sarea->boxes[j].x2,
-		       mmesa->sarea->boxes[j].y2);
-	 }
-      
+	 /* Finished with the buffer?
+	  */
+	 if (nr == nbox) 
+	    vertex.discard = 1;
 
 	 mmesa->sarea->dirty |= MGA_UPLOAD_CLIPRECTS;
-	 if (ioctl(mmesa->driFd, DRM_IOCTL_MGA_VERTEX, &vertex) != 0)
-	    exit(1);
-
+	 ioctl(mmesa->driFd, DRM_IOCTL_MGA_VERTEX, &vertex);
 	 age_mmesa(mmesa, mmesa->sarea->last_enqueue);
       }
    }

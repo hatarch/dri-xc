@@ -242,27 +242,18 @@ XMesaVisual XMesaCreateVisual(XMesaDisplay *display,
 
    v->display = display;
    v->level = level;
-  
-   v->gl_visual = (GLvisual *)Xmalloc(sizeof(GLvisual));
+   v->gl_visual = gl_create_visual(rgb_flag, GL_FALSE, db_flag, stereo_flag,
+				   depth_size, stencil_size, accum_size, 0,
+				   count_bits(visinfo->red_mask),
+				   count_bits(visinfo->green_mask),
+				   count_bits(visinfo->blue_mask),
+				   GL_FALSE);
    if (!v->gl_visual) {
       Xfree(v->visinfo);
-      XFree(v);
-      return 0;
+      Xfree(v);
+      return NULL;
    }
-
-   v->gl_visual->RGBAflag   = rgb_flag;
-   v->gl_visual->DBflag     = db_flag;
-   v->gl_visual->StereoFlag = stereo_flag;
-
-   v->gl_visual->RedBits   = count_bits(visinfo->red_mask);
-   v->gl_visual->GreenBits = count_bits(visinfo->green_mask);
-   v->gl_visual->BlueBits  = count_bits(visinfo->blue_mask);
-   v->gl_visual->AlphaBits = 0; /* Not currently supported */
-
-   v->gl_visual->AccumBits   = accum_size;
-   v->gl_visual->DepthBits   = depth_size;
-   v->gl_visual->StencilBits = stencil_size;
-
+  
    return v;
 }
 

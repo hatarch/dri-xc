@@ -186,7 +186,7 @@ struct mga_context_t {
    GLuint numClipRects;		/* cliprects for the draw buffer */
    XF86DRIClipRectPtr pClipRects;
    XF86DRIClipRectRec draw_rect;
-   XF86DRIClipRectRec scissor_rect;
+   xf86drmClipRectRec scissor_rect;
    int scissor;
 
 

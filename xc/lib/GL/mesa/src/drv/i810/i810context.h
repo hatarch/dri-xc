@@ -166,8 +166,8 @@ struct i810_context_t {
 
    int poly_stipple;
 
-   XF86DRIClipRectRec draw_rect;
-   XF86DRIClipRectRec scissor_rect;
+   xf86drmClipRectRec draw_rect;
+   xf86drmClipRectRec scissor_rect;
 
    drmContext hHWContext;
    drmLock *driHwLock;
