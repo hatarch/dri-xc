@@ -1242,11 +1242,6 @@ _mesa_compute_light_positions( GLcontext *ctx )
 
       if (ctx->_NeedEyeCoords) {
 	 COPY_4FV( light->_Position, light->EyePosition );
-#if 0
-         light->_Position[0] /= light->_Position[3];
-         light->_Position[1] /= light->_Position[3];
-         light->_Position[2] /= light->_Position[3];
-#endif
       }
       else {
 	 TRANSFORM_POINT( light->_Position, ctx->ModelviewMatrixStack.Top->inv,

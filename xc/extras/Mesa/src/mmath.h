@@ -3,7 +3,7 @@
  * Mesa 3-D graphics library
  * Version:  5.0.1
  *
- * Copyright (C) 1999-2002 Brian Paul   All Rights Reserved.
+ * Copyright (C) 1999-2003  Brian Paul   All Rights Reserved.
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
@@ -188,11 +188,11 @@ do {						\
 /*
  * Single precision ceiling, floor, and absolute value functions
  */
-#if defined(__sparc__) /* XXX this probably isn't the ideal test */
+#if defined(__sparc__) || defined(__NeXT__) /* XXX this probably isn't the ideal test */
 #define CEILF(x)   ceil(x)
 #define FLOORF(x)  floor(x)
 #define FABSF(x)   fabs(x)
-#elif defined(__WIN32__)
+#elif defined(__WIN32__) || defined(__IBMC__) || defined(__IBMCPP__)
 #define CEILF(x)   ((GLfloat)ceil(x))
 #define FLOORF(x)  ((GLfloat)floor(x))
 #define FABSF(x)   ((GLfloat)fabs(x))
