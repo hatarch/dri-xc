@@ -1214,6 +1214,14 @@ static void
 fxDDFinish(GLcontext *ctx)
 {
     fxMesaContext fxMesa = FX_CONTEXT(ctx);
+    FX_grFinish(fxMesa);
+}
+
+
+static void
+fxDDFlush(GLcontext *ctx)
+{
+    fxMesaContext fxMesa = FX_CONTEXT(ctx);
     FX_grFlush(fxMesa);
 }
 
@@ -1673,7 +1681,7 @@ fxSetupDDPointers(GLcontext * ctx)
     ctx->Driver.SetReadBuffer = fxDDSetReadBuffer;
     ctx->Driver.GetBufferSize = fxDDBufferSize;
     ctx->Driver.Finish = fxDDFinish;
-    ctx->Driver.Flush = NULL;
+    ctx->Driver.Flush = fxDDFlush;
     ctx->Driver.GetString = fxDDGetString;
     ctx->Driver.NearFar = fxDDSetNearFar;
     ctx->Driver.GetParameteri = fxDDGetParameteri;
