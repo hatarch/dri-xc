@@ -2680,13 +2680,19 @@ MGACrtc2FillStrip(ScrnInfoPtr pScrn)
 {
     MGAPtr pMga = MGAPTR(pScrn);
 
-    xf86SetLastScrnFlag(pScrn->entityList[0], pScrn->scrnIndex);
-    pMga->RestoreAccelState(pScrn);
-    pMga->SetupForSolidFill(pScrn, 0, GXcopy, 0xFFFFFFFF);
-    pMga->SubsequentSolidFillRect(pScrn, pScrn->virtualX, 0,
+    if (pMga->NoAccel) {
+	/* Clears the whole screen, but ... */
+	bzero(pMga->FbStart,
+	    pScrn->bitsPerPixel >> 3 * pScrn->displayWidth * pScrn->virtualY);
+    } else {
+	xf86SetLastScrnFlag(pScrn->entityList[0], pScrn->scrnIndex);
+	pMga->RestoreAccelState(pScrn);
+	pMga->SetupForSolidFill(pScrn, 0, GXcopy, 0xFFFFFFFF);
+	pMga->SubsequentSolidFillRect(pScrn, pScrn->virtualX, 0,
 				  pScrn->displayWidth - pScrn->virtualX,
 				  pScrn->virtualY);
-    MGAStormSync(pScrn);
+	MGAStormSync(pScrn);
+    }
 }
 
 
