@@ -78,7 +78,7 @@ extern int xf86RemoveSIGIOHandler(int fd);
 #include "xf86drmMga.h"
 #include "drm.h"
 
-#define MGA_IDLE_RETRY		128
+#define MGA_IDLE_RETRY		2048
 
 
 int drmMGAInitDMA( int fd, drmMGAInit *info )
