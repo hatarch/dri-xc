@@ -43,7 +43,7 @@ XCOMM $XFree86: xc/lib/GL/mesa/src/drv/gamma/Imakefile,v 1.22 2001/04/03 02:29:3
 
          SRCS = $(GAMMASRCS)
          OBJS = $(LOWOBJS) $(DRIOBJS) $(DRMOBJS) $(COREMESAOBJS) \
-		$(MESA_ASM_OBJS) $(GAMMAOBJS) $(HIOBJS)
+		$(MESA_ASM_OBJS) $(COMMONOBJS) $(GAMMAOBJS) $(HIOBJS)
 
 REQUIREDLIBS = MathLibrary $(LDPRELIB) $(GLXLIB)
 
