@@ -259,9 +259,10 @@ static void TAG(fx_quad)(GLcontext *ctx, GLuint e1, GLuint e2, GLuint e3,
    }   
 }
 
-#define DRAW_LINE(tmp0, tmp1, width)	\
-  do {					\
-    GrVertex verts[4];			\
+#define DRAW_LINE(tmp0, tmp1, width)		\
+  do {						\
+    const float xoff = 0.125, yoff = 0.125;	\
+    GrVertex verts[4];				\
     float dx, dy, wx, wy;		\
 					\
     dx = tmp0->x - tmp1->x;		\
@@ -280,17 +281,17 @@ static void TAG(fx_quad)(GLcontext *ctx, GLuint e1, GLuint e2, GLuint e3,
    verts[2] = *tmp1;			\
    verts[3] = *tmp1;			\
 					\
-   verts[0].x = tmp0->x - wx;		\
-   verts[0].y = tmp0->y - wy;		\
+   verts[0].x = tmp0->x - wx + xoff;	\
+   verts[0].y = tmp0->y - wy + yoff;	\
 					\
-   verts[1].x = tmp0->x + wx;		\
-   verts[1].y = tmp0->y + wy;		\
+   verts[1].x = tmp0->x + wx + xoff;	\
+   verts[1].y = tmp0->y + wy + yoff;	\
 					\
-   verts[2].x = tmp1->x + wx;		\
-   verts[2].y = tmp1->y + wy;		\
+   verts[2].x = tmp1->x + wx + xoff;	\
+   verts[2].y = tmp1->y + wy + yoff;	\
 					\
-   verts[3].x = tmp1->x - wx;		\
-   verts[3].y = tmp1->y - wy;		\
+   verts[3].x = tmp1->x - wx + xoff;	\
+   verts[3].y = tmp1->y - wy + yoff;	\
 	 				\
    FX_grDrawPolygonVertexList(4, verts); \
   } while (0)
