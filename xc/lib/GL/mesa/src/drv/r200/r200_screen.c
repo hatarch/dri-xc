@@ -169,7 +169,7 @@ r200CreateScreen( __DRIscreenPrivate *sPriv )
       }
 
       if (sPriv->drmMinor >= 6) {
-	 gp.param = RADEON_PARAM_IRQ_ACTIVE;
+	 gp.param = RADEON_PARAM_IRQ_NR;
 	 gp.value = &r200Screen->irq_active;
 
 	 ret = drmCommandWriteRead( sPriv->fd, DRM_RADEON_GETPARAM,
