@@ -457,11 +457,14 @@ static void do_lighting( struct vertex_buffer *VB )
    /* Make sure we can talk about elements 0..2 in the vector we are
     * lighting.
     */
-   if (VB->Unprojected->size == 2) {
-      if (VB->Unprojected->flags & VEC_WRITABLE)
-	 gl_vector4f_clean_elem(VB->Unprojected, VB->Count, 2);
-      else 
-	 clean_unprojected( VB );
+
+   if (VB->Unprojected) {
+      if (VB->Unprojected->size == 2) {
+         if (VB->Unprojected->flags & VEC_WRITABLE)
+	    gl_vector4f_clean_elem(VB->Unprojected, VB->Count, 2);
+         else 
+	    clean_unprojected( VB );
+      }
    }
 
    VB->ctx->shade_func_tab[flags]( VB );
