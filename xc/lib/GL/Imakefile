@@ -68,6 +68,22 @@ DependSubdirs($(SUBDIRS))
     DRVPOBJS = $(TDFXPOBJS) $(MESAPOBJS)
     DRVDONES = $(TDFXDONES) $(MESADONES)
 REQUIREDLIBS += -lglide3x
+#elif GlxBuiltInR128
+    R128OBJS = mesa/src/drv/r128/?*.o
+   R128UOBJS = mesa/src/drv/r128/unshared/?*.o
+   R128DOBJS = mesa/src/drv/r128/debugger/?*.o
+   R128POBJS = mesa/src/drv/r128/profiled/?*.o
+   R128DONES = mesa/src/drv/r128/DONE
+    MESAOBJS = mesa/src/?*.o mesa/src/X86/?*.o
+   MESAUOBJS = mesa/src/unshared/?*.o mesa/src/X86/unshared/?*.o
+   MESADOBJS = mesa/src/debugger/?*.o mesa/src/X86/debugger/?*.o
+   MESAPOBJS = mesa/src/profiled/?*.o mesa/src/X86/profiled/?*.o
+   MESADONES = mesa/src/DONE mesa/src/X86/DONE
+     DRVOBJS = $(R128OBJS) $(MESAOBJS)
+    DRVUOBJS = $(R128UOBJS) $(MESAUOBJS)
+    DRVDOBJS = $(R128DOBJS) $(MESADOBJS)
+    DRVPOBJS = $(R128POBJS) $(MESAPOBJS)
+    DRVDONES = $(R128DONES) $(MESADONES)
 #elif GlxBuiltInMesa
 #ifndef GlxDriverUsesMesa
      DRVOBJS = mesa/src/?*.o mesa/src/X/?*.o
