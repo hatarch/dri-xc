@@ -7,14 +7,14 @@
 <!-- Revised: Tue Aug 22 14:00:00 2000 by brianp@valinux.com -->
 
   <article>
-
-      <title>DRI User Guide
-      <author>
-          <htmlurl url="http://www.valinux.com/"
-            name="VA Linux Systems, Inc."> Professional Services - Graphics.
-      <date>15 December 2000
+    <title>DRI User Guide
+    <author>
+        <htmlurl url="http://www.valinux.com/"
+          name="VA Linux Systems, Inc."> Professional Services - Graphics.
+    <date>15 December 2000
 
     <ident>
+    <p>
     $XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/DRI.sgml,v 1.13 2000/12/01 14:28:55 dawes Exp $
     </ident>
 
@@ -76,54 +76,35 @@
 
     <sect>Supported Architectures & Hardware
 	<p>
-      <sect1>Architectures
+      <sect1>CPU Architectures
 	<p>
-          The Architectures currently supported by the DRI have grown
-          from the initial Intel i386 based machines to now include, 
-          the Alpha Processor and the Sun SPARC machines.
+          The architectures currently supported by the DRI have grown
+          from the initial Intel i386 systems to now include the Alpha
+          Processor and the Sun SPARC machines.
 
-          The build environment for both of these new architectures 
-          have a pre-build environment that will correctly build the 
-          DRI drivers and Mesa meaning no extra configuration is necessary
-          to build the DRI for these architectures.
+          Intel's SSE (a.k.a. Katmai) instructions are used in optimized
+          vertex transformation functions in Mesa-based drivers.
+          This requires a recent Linux kernel both at compile and runtime.
+          See the DRI Compile Guide for compile-time requirements.
+          At runtime a check is made to determine if the CPU can execute
+          SSE instructions.  They're disabled otherwise.
 
-        <sect2>Alpha Features
-	<p>
-            On newer Alpha processors, it should be noted that a
-            significant performance increase can be seen with the 
-            addition of the -mcpu= command that should be passed to
-            GCC upon compilation. Dependent of the architecture of the 
-            processor, for example -mcpu=ev6 will build specifically
-            for the EV6 based AXP's, giving both byte and word alignment 
-            access to the DRI/Mesa drivers.
+          AMD's 3DNow! instructions are also used in optimized vertex
+          transformation functions in the Mesa-based DRI drivers.
+          3DNow! is supported in most versions of Linux.
+          Like the SSE optimizations, a runtime check is made to determine
+          if the CPU can execute 3DNow! instructions.
 
-            Use this as an example of compiling with this extra speed.
-            In your host.def file that should reside in the xc/config 
-            directory, add the line.
-
-            #define DefaultCCOptions -ansi GccWarningOptions -pipe -mcpu=ev6
-
-            Additional speed improvements to 3D rendering can be achieved
-            by installing Compaq's Math Libraries (CPML) which can be 
-            obtained from the following URL.
-
-            http://www.support.compaq.com/alpha-tools/software/index.html
-
-            Once installed, you can set this option in your host.def
-            to build against the CPML libraries.
-
-            #define UseCompaqMathLibrary YES
+          Alpha systems can benefit from several compile-time optimizations
+          which are described in the DRI Compile Guide.
 
       <sect1> Graphics Hardware
 	<p>
           XFree86 4.0 (or later versions) includes 3D acceleration for the
           following graphics hardware:
 
-          NOTE: This is a complete list of graphics hardware supported. It
-          may not be supported on your platform.
-
         <itemize>
-          <item>3dfx:
+          <item>3dfx, supported on Intel x86, AMD and Alpha:
             <itemize>
               <item>Voodoo5 5500
               <item>Voodoo4 4500
@@ -137,18 +118,18 @@
             </itemize>
             There are many configurations of 3dfx cards on the market.
             Not all have been tested.
-          <item>Matrox:
+          <item>Matrox, supported on Intel x86 and AMD:
             <itemize>
 	      <item>Matrox G200
 	      <item>Matrox G400
             </itemize>
-          <item>Intel i810
+          <item>Intel i810 (motherboard chipset)
             <itemize>
               <item>i810
               <item>i810-dc100
               <item>i810e
             </itemize>
-	  <item>ATI Rage 128
+	  <item>ATI Rage 128, supported on Intel x86 and AMD:
             <itemize>
               <item>Rage Fury AGP
               <item>Rage Magnum AGP
@@ -158,13 +139,21 @@
 	      <item>All-in-Wonder 128 AGP
             </itemize>
 	    The PCI versions of these cards also have minimal support.
-	    Note that there are also Rage 128 Pro based boards on the
-	    market, and these are not yet supported.
-          <item>3Dlabs Oxygen GMX 2000 (MX/Gamma based)
+	    Note that there are Rage 128 Pro boards on the market but they're
+            not yet supported.
+          <item>3Dlabs, supported on Intel x86 and AMD:
+            <itemize>
+              <item>Oxygen GMX 2000 (MX/Gamma based).
+                Note:  this driver is no longer being actively developed.
+            </itemize>
         </itemize>
 
       <p>
         Support for other hardware is underway.
+        Most of the DRI development work is funded by contracts with IHVs.
+        These contracts often prevent us from announcing drivers before
+        they're released.
+        Queries about upcoming drivers may not be answerable.
       <p>
 
 
@@ -386,17 +375,17 @@
           Among the output you should see something like this:
         <p>
         <verb>
-          OpenGL vendor string: Precision Insight, Inc.
+          OpenGL vendor string: VA Linux Systems, Inc.
           OpenGL renderer string: Mesa DRI Voodoo3 20000224
-          OpenGL version string: 1.2 Mesa 3.3 beta
+          OpenGL version string: 1.2 Mesa 3.4
         </verb>
         <p>
           or this:
         <p>
         <verb>
-          OpenGL vendor string: Precision Insight, Inc.
+          OpenGL vendor string: VA Linux Systems, Inc.
           OpenGL renderer string: Mesa GLX Indirect
-          OpenGL version string: 1.2 Mesa 3.3 beta
+          OpenGL version string: 1.2 Mesa 3.4
         </verb>
         <p>
           The first example indicates that the 3dfx driver is using
@@ -1092,7 +1081,7 @@
           overlays, stereo, hardware-accelerated indirect rendering.
         <p>
           OpenGL-like functionality is provided with the Mesa library.
-          XFree86 4.0.1 uses Mesa 3.3.
+          XFree86 4.0.2 uses Mesa 3.4.
           Subsequent releases of XFree86 will use newer versions of Mesa.
           When newer versions of Mesa are available, the 3D drivers can
           be updated without reinstalling XFree86 or libGL.so.
