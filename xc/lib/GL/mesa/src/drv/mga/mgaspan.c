@@ -23,9 +23,8 @@
 			mmesa->drawOffset +		\
 			dPriv->x * mgaScreen->cpp +	\
 			dPriv->y * pitch);		\
-   GLushort p = MGA_CONTEXT( ctx )->MonoColor;		\
+   GLuint p = MGA_CONTEXT( ctx )->MonoColor;		\
    (void) read_buf; (void) buf; (void) p
-   
 
 
 #define LOCAL_DEPTH_VARS				\
@@ -36,7 +35,7 @@
    GLuint height = dPriv->h;				\
    char *buf = (char *)(sPriv->pFB +			\
 			mgaScreen->depthOffset +	\
-			dPriv->x * 2 +			\
+			dPriv->x * mgaScreen->cpp +	\
 			dPriv->y * pitch)
 
 #define LOCAL_STENCIL_VARS LOCAL_DEPTH_VARS 
@@ -46,21 +45,22 @@
 #define CLIPPIXEL(_x,_y) (_x >= minx && _x < maxx && \
 			  _y >= miny && _y < maxy)
 
-
-#define CLIPSPAN(_x,_y,_n,_x1,_n1,_i)				\
-	 if (_y < miny || _y >= maxy) _n1 = 0, _x1 = x;		\
-         else {							\
-            _n1 = _n;						\
-	    _x1 = _x;						\
-	    if (_x1 < minx) _i += (minx - _x1), _x1 = minx;	\
-	    if (_x1 + _n1 >= maxx) n1 -= (_x1 + n1 - maxx) + 1;	\
-         }
-
+#define CLIPSPAN( _x, _y, _n, _x1, _n1, _i )				\
+   if ( _y < miny || _y >= maxy ) {					\
+      _n1 = 0, _x1 = x;							\
+   } else {								\
+      _n1 = _n;								\
+      _x1 = _x;								\
+      if ( _x1 < minx ) _i += (minx-_x1), n1 -= (minx-_x1), _x1 = minx; \
+      if ( _x1 + _n1 >= maxx ) n1 -= (_x1 + n1 - maxx);		        \
+   }
 
 
 #define HW_LOCK()				\
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);	\
+   FLUSH_BATCH(mmesa);				\
    LOCK_HARDWARE_QUIESCENT(mmesa);
+
 
 #define HW_CLIPLOOP()						\
   do {								\
@@ -98,9 +98,9 @@
 #define READ_RGBA( rgba, _x, _y )				\
 do {								\
    GLushort p = *(GLushort *)(read_buf + _x*2 + _y*pitch);	\
-   rgba[0] = (p >> 8) & 0xf8;					\
-   rgba[1] = (p >> 3) & 0xfc;					\
-   rgba[2] = (p << 3) & 0xf8;					\
+   rgba[0] = (((p >> 11) & 0x1f) * 255) / 31;			\
+   rgba[1] = (((p >>  5) & 0x3f) * 255) / 63;			\
+   rgba[2] = (((p >>  0) & 0x1f) * 255) / 31;			\
    rgba[3] = 255;						\
 } while(0)
 
@@ -128,7 +128,7 @@ do {								\
 	rgba[0] = (p >> 16) & 0xff;				\
 	rgba[1] = (p >> 8)  & 0xff;				\
 	rgba[2] = (p >> 0)  & 0xff;				\
-	rgba[3] = (p >> 24) & 0xff;				\
+	rgba[3] = 0xff;						\
     } while (0)
 
 #define TAG(x) mga##x##_8888
@@ -169,13 +169,13 @@ do {								\
 #define WRITE_DEPTH( _x, _y, d ) {			\
    GLuint tmp = *(GLuint *)(buf + _x*4 + _y*pitch);	\
    tmp &= 0xff;						\
-   tmp |= (d) & 0xffffff00;				\
+   tmp |= (d) << 8;					\
    *(GLuint *)(buf + _x*4 + _y*pitch) = tmp;		\
 }
 
-#define READ_DEPTH( d, _x, _y )		\
-   d = *(GLuint *)(buf + _x*4 + _y*pitch) >> 8;	
-
+#define READ_DEPTH( d, _x, _y )	{				\
+   d = (*(GLuint *)(buf + _x*4 + _y*pitch) & ~0xff) >> 8;	\
+}
 
 #define TAG(x) mga##x##_24_8
 #include "depthtmp.h"
@@ -225,7 +225,7 @@ void mgaDDInitSpanFuncs( GLcontext *ctx )
       ctx->Driver.ReadRGBASpan = mgaReadRGBASpan_8888;
       ctx->Driver.ReadRGBAPixels = mgaReadRGBAPixels_8888;
       
-      if (mmesa->hw_stencil) {
+      if (!mmesa->hw_stencil) {
 	 ctx->Driver.ReadDepthSpan = mgaReadDepthSpan_32;
 	 ctx->Driver.WriteDepthSpan = mgaWriteDepthSpan_32;
 	 ctx->Driver.ReadDepthPixels = mgaReadDepthPixels_32;
@@ -243,13 +243,4 @@ void mgaDDInitSpanFuncs( GLcontext *ctx )
       }
       break;
    }
-
-
-   ctx->Driver.WriteCI8Span = 0;
-   ctx->Driver.WriteCI32Span = 0;
-   ctx->Driver.WriteMonoCISpan = 0;
-   ctx->Driver.WriteCI32Pixels = 0;
-   ctx->Driver.WriteMonoCIPixels = 0;
-   ctx->Driver.ReadCI32Span = 0;
-   ctx->Driver.ReadCI32Pixels = 0;
 }

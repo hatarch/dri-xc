@@ -576,6 +576,8 @@ static Bool R128DRIAgpInit(R128InfoPtr info, ScreenPtr pScreen)
     OUTREG(R128_AGP_BASE, info->ringHandle); /* Ring buf is at AGP offset 0 */
     OUTREG(R128_AGP_CNTL, cntl);
 
+    xf86EnableBusMaster(info->PciTag);
+
     return TRUE;
 }
 
@@ -666,12 +668,6 @@ static Bool R128DRIBufInit(R128InfoPtr info, ScreenPtr pScreen)
 	       "[drm] Added %d %d byte vertex/indirect buffers\n",
 	       info->bufNumBufs, R128_BUFFER_SIZE);
 
-    if (drmMarkBufs(info->drmFD, 0.133333, 0.266666)) {
-	xf86DrvMsg(pScreen->myNum, X_ERROR,
-		   "[drm] Failed to mark vertex/indirect buffers list\n");
-	return FALSE;
-    }
-
     if (!(info->buffers = drmMapBufs(info->drmFD))) {
 	xf86DrvMsg(pScreen->myNum, X_ERROR,
 		   "[drm] Failed to map vertex/indirect buffers list\n");
@@ -741,10 +737,10 @@ Bool R128DRIScreenInit(ScreenPtr pScreen)
 
     /* Check the DRI version */
     DRIQueryVersion(&major, &minor, &patch);
-    if (major != 3 || minor != 0 || patch < 0) {
+    if (major != 4 || minor < 0) {
 	xf86DrvMsg(pScreen->myNum, X_ERROR,
 		   "R128DRIScreenInit failed "
-		   "(DRI version = %d.%d.%d, expected 3.0.x).  "
+		   "(DRI version = %d.%d.%d, expected 4.0.x).  "
 		   "Disabling DRI.\n",
 		   major, minor, patch);
 	return FALSE;
@@ -823,6 +819,9 @@ Bool R128DRIScreenInit(ScreenPtr pScreen)
     pDRIInfo->MoveBuffers    = R128DRIMoveBuffers;
     pDRIInfo->bufferRequests = DRI_ALL_WINDOWS;
 
+    pDRIInfo->createDummyCtx     = TRUE;
+    pDRIInfo->createDummyCtxPriv = FALSE;
+
     if (!DRIScreenInit(pScreen, pDRIInfo, &info->drmFD)) {
 	xf86DrvMsg(pScreen->myNum, X_ERROR, "DRIScreenInit failed!\n");
 	xfree(pDRIInfo->devPrivate);
@@ -836,8 +835,7 @@ Bool R128DRIScreenInit(ScreenPtr pScreen)
     version = drmGetVersion(info->drmFD);
     if (version) {
 	if (version->version_major != 2 ||
-	    version->version_minor != 1 ||
-	    version->version_patchlevel < 0) {
+	    version->version_minor < 1) {
 	    /* incompatible drm version */
 	    xf86DrvMsg(pScreen->myNum, X_ERROR,
 		       "R128DRIScreenInit failed "
@@ -932,30 +930,15 @@ Bool R128DRIFinishScreenInit(ScreenPtr pScreen)
     memset(pSAREAPriv, 0, sizeof(*pSAREAPriv));
 
     pR128DRI                 = (R128DRIPtr)info->pDRIInfo->devPrivate;
-    pR128DRI->registerHandle = info->registerHandle;
-    pR128DRI->registerSize   = info->registerSize;
-
-    pR128DRI->ringHandle     = info->ringHandle;
-    pR128DRI->ringMapSize    = info->ringMapSize;
-    pR128DRI->ringSize       = info->ringSize*1024*1024;
-
-    pR128DRI->ringReadPtrHandle = info->ringReadPtrHandle;
-    pR128DRI->ringReadMapSize   = info->ringReadMapSize;
-
-    pR128DRI->bufHandle      = info->bufHandle;
-    pR128DRI->bufMapSize     = info->bufMapSize;
-    pR128DRI->bufOffset      = info->bufStart;
-
-    pR128DRI->agpTexHandle   = info->agpTexHandle;
-    pR128DRI->agpTexMapSize  = info->agpTexMapSize;
-    pR128DRI->log2AGPTexGran = info->log2AGPTexGran;
-    pR128DRI->agpTexOffset   = info->agpTexStart;
 
     pR128DRI->deviceID       = info->Chipset;
     pR128DRI->width          = pScrn->virtualX;
     pR128DRI->height         = pScrn->virtualY;
     pR128DRI->depth          = pScrn->depth;
     pR128DRI->bpp            = pScrn->bitsPerPixel;
+
+    pR128DRI->IsPCI          = info->IsPCI;
+    pR128DRI->AGPMode        = info->agpMode;
 
     pR128DRI->frontOffset    = info->frontOffset;
     pR128DRI->frontPitch     = info->frontPitch;
@@ -968,11 +951,14 @@ Bool R128DRIFinishScreenInit(ScreenPtr pScreen)
     pR128DRI->textureSize    = info->textureSize;
     pR128DRI->log2TexGran    = info->log2TexGran;
 
-    pR128DRI->IsPCI          = info->IsPCI;
-    pR128DRI->AGPMode        = info->agpMode;
+    pR128DRI->registerHandle = info->registerHandle;
+    pR128DRI->registerSize   = info->registerSize;
 
-    pR128DRI->CCEMode        = info->CCEMode;
-    pR128DRI->CCEFifoSize    = info->CCEFifoSize;
+    pR128DRI->agpTexHandle   = info->agpTexHandle;
+    pR128DRI->agpTexMapSize  = info->agpTexMapSize;
+    pR128DRI->log2AGPTexGran = info->log2AGPTexGran;
+    pR128DRI->agpTexOffset   = info->agpTexStart;
+    pR128DRI->sarea_priv_offset      = sizeof(XF86DRISAREARec);
 
     return TRUE;
 }

@@ -6,6 +6,7 @@
 #include "dgaproc.h"
 
 #include "tdfx.h"
+#include "vgaHW.h"
 
 static Bool TDFX_OpenFramebuffer(ScrnInfoPtr, char **, unsigned char **, 
 				 int *, int *, int *);
@@ -93,24 +94,20 @@ SECOND_PASS:
       currentMode->imageHeight =  pScrn->virtualY;
       currentMode->pixmapWidth = currentMode->imageWidth;
       currentMode->pixmapHeight = currentMode->imageHeight;
-      currentMode->maxViewportX = currentMode->imageWidth - 
-	currentMode->viewportWidth;
+      currentMode->maxViewportX = currentMode->imageWidth - currentMode->viewportWidth;
       /* this might need to get clamped to some maximum */
-      currentMode->maxViewportY = currentMode->imageHeight -
-	currentMode->viewportHeight;
+      currentMode->maxViewportY = currentMode->imageHeight - currentMode->viewportHeight;
       oneMore = FALSE;
       goto SECOND_PASS;
     } else {
       currentMode->bytesPerScanline = ((pScrn->displayWidth * pTDFX->cpp) + 3) & ~3L;
       currentMode->imageWidth = pScrn->displayWidth;
-      currentMode->imageHeight =  pScrn->virtualY;
+      currentMode->imageHeight = pScrn->virtualY;
       currentMode->pixmapWidth = currentMode->imageWidth;
       currentMode->pixmapHeight = currentMode->imageHeight;
-      currentMode->maxViewportX = currentMode->imageWidth - 
-	currentMode->viewportWidth;
+      currentMode->maxViewportX = currentMode->imageWidth - currentMode->viewportWidth;
       /* this might need to get clamped to some maximum */
-      currentMode->maxViewportY = currentMode->imageHeight -
-	currentMode->viewportHeight;
+      currentMode->maxViewportY = currentMode->imageHeight - currentMode->viewportHeight;
     }	    
     
     pMode = pMode->next;
@@ -125,25 +122,26 @@ SECOND_PASS:
 static Bool
 TDFX_SetMode(ScrnInfoPtr pScrn, DGAModePtr pMode)
 {
-   static int OldDisplayWidth[MAXSCREENS];
+   static DisplayModePtr OldModes[MAXSCREENS];
    int index = pScrn->pScreen->myNum;
 
    TDFXPtr pTDFX = TDFXPTR(pScrn);
 
    if (!pMode) { /* restore the original mode */
      /* put the ScreenParameters back */
-     pScrn->displayWidth = OldDisplayWidth[index];
-     TDFXSwitchMode(index, pScrn->currentMode, 0);
-     pTDFX->DGAactive = FALSE;
+     if (pTDFX->DGAactive) {
+       TDFXSwitchMode(index, OldModes[index], 0);
+       TDFXAdjustFrame(pScrn->pScreen->myNum, 0, 0, 0);
+       pTDFX->DGAactive = FALSE;
+     }
    } else {
-     if (!pTDFX->DGAactive) {  /* save the old parameters */
-       OldDisplayWidth[index] = pScrn->displayWidth;
-       
+     /* save the old ScreenParameters */
+     if (!pTDFX->DGAactive) {
+       OldModes[index] = pScrn->currentMode;
        pTDFX->DGAactive = TRUE;
      }
 
      pScrn->displayWidth = pMode->bytesPerScanline / pTDFX->cpp;
-
      TDFXSwitchMode(index, pMode->mode, 0);
    }
    
@@ -162,9 +160,14 @@ static void
 TDFX_SetViewport(ScrnInfoPtr pScrn, int x, int y, int flags)
 {
    TDFXPtr pTDFX = TDFXPTR(pScrn);
+   vgaHWPtr hwp = VGAHWPTR(pScrn);
 
    TDFXAdjustFrame(pScrn->pScreen->myNum, x, y, flags);
-   pTDFX->DGAViewportStatus = 0;  /* TDFXAdjustFrame loops until finished */
+
+   while (hwp->readST01(hwp) & 0x08);
+   while (!(hwp->readST01(hwp) & 0x08));
+
+   pTDFX->DGAViewportStatus = 0; 
 }
 
 static void 
@@ -189,10 +192,8 @@ TDFX_BlitRect(ScrnInfoPtr pScrn, int srcx, int srcy, int w, int h,
     int xdir = ((srcx < dstx) && (srcy == dsty)) ? -1 : 1;
     int ydir = (srcy < dsty) ? -1 : 1;
 
-    (*pTDFX->AccelInfoRec->SetupForScreenToScreenCopy)(pScrn, xdir, ydir, 
-						       GXcopy, ~0, -1);
-    (*pTDFX->AccelInfoRec->SubsequentScreenToScreenCopy)(pScrn, srcx, srcy, 
-							 dstx, dsty, w, h);
+    (*pTDFX->AccelInfoRec->SetupForScreenToScreenCopy)(pScrn, xdir, ydir, GXcopy, ~0, -1);
+    (*pTDFX->AccelInfoRec->SubsequentScreenToScreenCopy)(pScrn, srcx, srcy, dstx, dsty, w, h);
   }
 }
 
@@ -224,7 +225,7 @@ TDFX_OpenFramebuffer(
     *name = NULL; 		/* no special device */
     *mem = (unsigned char*)pTDFX->LinearAddr[0];
     *size = pTDFX->FbMapSize;
-    *offset = 0;
+    *offset =  0;
     *flags = DGA_NEED_ROOT;
 
     return TRUE;
