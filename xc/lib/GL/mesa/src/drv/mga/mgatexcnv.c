@@ -119,8 +119,8 @@ void mgaConvertTexture( GLuint *destPtr, int texelBytes, int texelFmt,
 	 } else {
 	    for ( i = height ; i ; i-- ) {
 	       for ( j = width >> 1  ; j ; j-- ) {
-		  *destPtr++ = (MGAPACKCOLOR88(src[0],255) |  
-				(MGAPACKCOLOR88(src[1],255) << 16 ));
+		  *destPtr++ = (MGAPACKCOLOR88(255,src[0]) |  
+				(MGAPACKCOLOR88(255,src[1]) << 16 ));
 		  src += 2;
 	       }
 	       src += stride;
@@ -179,8 +179,8 @@ void mgaConvertTexture( GLuint *destPtr, int texelBytes, int texelFmt,
 	 } else  {
 	    for ( i = height ; i ; i-- ) {
 	       for ( j = width >> 1  ; j ; j-- ) {
-		  *destPtr++ = (MGAPACKCOLOR88(src[0],src[1]) |  
-				(MGAPACKCOLOR88(src[2],src[3]) << 16 ));
+		  *destPtr++ = (MGAPACKCOLOR88(src[1],src[0]) |  
+				(MGAPACKCOLOR88(src[3],src[2]) << 16 ));
 		  src += 4;
 	       }
 	       src += stride;

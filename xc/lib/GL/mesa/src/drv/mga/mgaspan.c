@@ -151,13 +151,17 @@ do {								\
 
 
 
-/* 32 bit depthbuffer functions. 
- */
+/* 32 bit depthbuffer functions.  Using memcpy to accelerate span
+ * reading actually seems to slow it down...
+*/
 #define WRITE_DEPTH( _x, _y, d )	\
    *(GLuint *)(buf + _x*4 + _y*pitch) = d;
 
 #define READ_DEPTH( d, _x, _y )		\
    d = *(GLuint *)(buf + _x*4 + _y*pitch); 	
+
+/*  #define READ_DEPTH_SPAN( _depth, _i, _n, _x, _y ) \ */
+/*    memcpy(_depth+_i, (buf + _x*4 + _y*pitch), (_n-_i)*4)  */
 
 #define TAG(x) mga##x##_32
 #include "depthtmp.h"

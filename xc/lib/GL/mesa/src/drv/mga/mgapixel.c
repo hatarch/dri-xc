@@ -44,15 +44,14 @@ check_depth_stencil_24_8( const GLcontext *ctx, GLenum type,
 }
 
 static GLboolean 
-check_depth_32( const GLcontext *ctx, GLenum type,
+check_depth( const GLcontext *ctx, GLenum type,
 		const struct gl_pixelstore_attrib *packing,
 		const void *pixels, GLint sz, GLint pitch )
 {
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
 
-   return (type == GL_UNSIGNED_INT &&
-	   ( ctx->Visual->DepthBits == 32 || ctx->Visual->DepthBits == 24) &&
-	   mmesa->mgaScreen->cpp == 4 &&
+   return (((type == GL_UNSIGNED_INT && mmesa->mgaScreen->cpp == 4) ||
+	    (type == GL_UNSIGNED_SHORT && mmesa->mgaScreen->cpp == 2)) &&
 	   ctx->Pixel.DepthBias == 0.0 && 
 	   ctx->Pixel.DepthScale == 1.0 &&
 	   !packing->SwapBytes &&
@@ -65,28 +64,31 @@ check_depth_32( const GLcontext *ctx, GLenum type,
 
 
 static GLboolean
-check_color_32( const GLcontext *ctx, GLenum type,
+check_color( const GLcontext *ctx, GLenum type, GLenum format, 
 		const struct gl_pixelstore_attrib *packing,
 		const void *pixels, GLint sz, GLint pitch )
 {
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
+   GLuint cpp = mmesa->mgaScreen->cpp;
 
-   return (type == GL_UNSIGNED_BYTE && 
-	   mmesa->mgaScreen->cpp == 4 && 
-	   ctx->ColorMatrix.type == MATRIX_IDENTITY && 
-	   !ctx->Pixel.ScaleOrBiasRGBA && 
-	   !ctx->Pixel.ScaleOrBiasRGBApcm && 
-	   !ctx->Pixel.MapColorFlag && 
-	   !ctx->Pixel.ColorTableEnabled && 
-	   !ctx->Pixel.PostColorMatrixColorTableEnabled && 
-	   !ctx->Pixel.MinMaxEnabled && 
-	   !ctx->Pixel.HistogramEnabled && 
-	   !packing->SwapBytes &&   
-	   !packing->LsbFirst && 
-	   pitch % 32 == 0 &&
-	   pitch < 4096 &&
-	   IS_AGP_MEM(mmesa, (char *)pixels) && 
-	   IS_AGP_MEM(mmesa, (char *)pixels + sz));
+   return 
+      (((type == GL_UNSIGNED_BYTE && cpp == 4 && format == GL_BGRA) ||
+	(type == GL_UNSIGNED_INT_8_8_8_8 && cpp == 4 && format == GL_BGRA) ||
+	(type == GL_UNSIGNED_SHORT_5_6_5_REV && cpp==2 && format == GL_RGB)) &&
+       ctx->ColorMatrix.type == MATRIX_IDENTITY && 
+       !ctx->Pixel.ScaleOrBiasRGBA && 
+       !ctx->Pixel.ScaleOrBiasRGBApcm && 
+       !ctx->Pixel.MapColorFlag && 
+       !ctx->Pixel.ColorTableEnabled && 
+       !ctx->Pixel.PostColorMatrixColorTableEnabled && 
+       !ctx->Pixel.MinMaxEnabled && 
+       !ctx->Pixel.HistogramEnabled && 
+       !packing->SwapBytes &&   
+       !packing->LsbFirst && 
+       pitch % 32 == 0 &&
+       pitch < 4096 &&
+       IS_AGP_MEM(mmesa, (char *)pixels) && 
+       IS_AGP_MEM(mmesa, (char *)pixels + sz));
 }
 
 static GLboolean
@@ -204,11 +206,12 @@ mgaDDDrawPixels( GLcontext *ctx,
       else
 	 blit.planemask = ~0;
 
-      if (!check_depth_32(ctx, type, unpack, pixels, size, pitch) ||
+      if (!check_depth(ctx, type, unpack, pixels, size, pitch) ||
 	  !check_depth_per_fragment_ops(ctx))
 	 return GL_FALSE;
       break;
 
+   case GL_RGB:
    case GL_BGRA:
       blit.dest = (mmesa->draw_buffer == MGA_FRONT ?
 		   mmesa->mgaScreen->frontOffset :
@@ -219,8 +222,10 @@ mgaDDDrawPixels( GLcontext *ctx,
 				    ctx->Color.ColorMask[GCOMP],
 				    ctx->Color.ColorMask[BCOMP],
 				    ctx->Color.ColorMask[ACOMP]);
+      if (mmesa->mgaScreen->cpp == 2)
+	 blit.planemask |= blit.planemask << 16;
 
-      if (!check_color_32(ctx, type, unpack, pixels, size, pitch)) {
+      if (!check_color(ctx, type, format, unpack, pixels, size, pitch)) {
 	 return GL_FALSE;
       }
       if (!check_color_per_fragment_ops(ctx)) {
@@ -260,8 +265,13 @@ mgaDDDrawPixels( GLcontext *ctx,
       blit.delta_sy = -y;
       blit.delta_dx = 0;
       blit.delta_dy = 0;
-      blit.height = height;
-      blit.ydir = -1;
+      if (ctx->Pixel.ZoomY == -1) {
+	 blit.height = height;
+	 blit.ydir = 1;
+      } else {
+	 blit.height = height;
+	 blit.ydir = -1;
+      }
 
       if (0) fprintf(stderr, "XX doing drawpixel blit src_pitch %d dst_pitch %d\n", 
 		     blit.source_pitch, blit.dest_pitch);
@@ -337,12 +347,13 @@ mgaDDReadPixels( GLcontext *ctx,
       break;
 
    case GL_DEPTH_COMPONENT:
-      ok = check_depth_32(ctx, type, pack, pixels, size, pitch);
+      ok = check_depth(ctx, type, pack, pixels, size, pitch);
       blit.source = mmesa->mgaScreen->depthOffset;
       break;
 
+   case GL_RGB:
    case GL_BGRA:
-      ok = check_color_32(ctx, type, pack, pixels, size, pitch);
+      ok = check_color(ctx, type, format, pack, pixels, size, pitch);
       blit.source = (mmesa->draw_buffer == MGA_FRONT ?
 		     mmesa->mgaScreen->frontOffset :
 		     mmesa->mgaScreen->backOffset);

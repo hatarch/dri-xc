@@ -169,8 +169,6 @@ static void mgaTexturesGone( mgaContextPtr mmesa,
 {
    mgaTextureObjectPtr t, tmp;
 
-
-
    foreach_s ( t, tmp, &(mmesa->TexObjList[heap]) ) {
 
       if (t->MemBlock->ofs >= offset + size ||
@@ -364,19 +362,6 @@ static void mgaUploadSubImageLocked( mgaContextPtr mmesa,
 }
 
 
-static void mgaUploadTexLevel( mgaContextPtr mmesa, 
-			       mgaTextureObjectPtr t,
-			       int l )
-{
-/*     return; */
-	mgaUploadSubImageLocked( mmesa,
-				 t,
-				 l,
-				 0, 0,
-				 t->tObj->Image[l]->Width,
-				 t->tObj->Image[l]->Height);
-}
-
 
 
 
@@ -459,7 +444,9 @@ int mgaUploadTexImages( mgaContextPtr mmesa, mgaTextureObjectPtr t )
 
       for (i = 0 ; i <= t->lastLevel ; i++)
 	 if (t->dirty_images & (1<<i)) 
-	    mgaUploadTexLevel( mmesa, t, i );
+	    mgaUploadSubImageLocked( mmesa, t, i, 0, 0,
+				     t->tObj->Image[i]->Width,
+				     t->tObj->Image[i]->Height);
    }
 
 
