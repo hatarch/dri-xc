@@ -75,6 +75,8 @@ static void gammaUploadTexLevel( gammaContextPtr gmesa, gammaTextureObjectPtr t,
    int offset = 0;
    int words, depthLog2;
 
+   /* fprintf(stderr, "%s\n", __FUNCTION__);  */
+
    l2d = 5; /* 32bits per texel == 1<<5 */
 
    if (level == 0) {
@@ -461,6 +463,7 @@ void gammaUploadTexImages( gammaContextPtr gmesa, gammaTextureObjectPtr t )
    int ofs;
    int numLevels;
 
+   /* /fprintf(stderr, "%s\n", __FUNCTION__); */
 #if 0
    LOCK_HARDWARE( gmesa );
 #endif
@@ -494,14 +497,11 @@ void gammaUploadTexImages( gammaContextPtr gmesa, gammaTextureObjectPtr t )
       t->BufAddr = gmesa->LBWindowBase + ofs;
 
       if (t == gmesa->CurrentTexObj[0])
-#if 0
-	 GAMMA_STATECHANGE(gmesa, GAMMA_UPLOAD_TEX0);
-#endif
 	 gmesa->dirty |= GAMMA_UPLOAD_TEX0;
 
 #if 0
       if (t == gmesa->CurrentTexObj[1])
-	 GAMMA_STATECHANGE(gmesa, GAMMA_UPLOAD_TEX1);
+	 gmesa->dirty |= GAMMA_UPLOAD_TEX1;
 #endif
 
       gammaUpdateTexLRU( gmesa, t );

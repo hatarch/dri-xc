@@ -29,8 +29,6 @@
 #include "context.h"
 #include "mmath.h"
 
-static gammaContextPtr gammaCtx = NULL;
-
 static GLboolean 
 gammaInitDriver(__DRIscreenPrivate *sPriv)
 {
@@ -43,13 +41,6 @@ gammaInitDriver(__DRIscreenPrivate *sPriv)
 
     return GL_TRUE;
 }
-
-static void 
-gammaResetDriver(__DRIscreenPrivate *sPriv)
-{
-    gammaDestroyScreen( sPriv );
-}
-
 
 static void 
 gammaDestroyContext(__DRIcontextPrivate *driContextPriv)
@@ -103,39 +94,41 @@ gammaDestroyBuffer(__DRIdrawablePrivate *driDrawPriv)
    _mesa_destroy_framebuffer((GLframebuffer *) (driDrawPriv->driverPrivate));
 }
 
-
-static void 
-gammaSwapBuffers(Display *dpy, __DRIdrawablePrivate *driDrawPriv)
+static void
+gammaSwapBuffers(Display *dpy, void *drawablePrivate)
 {
-    /*
-    ** NOT_DONE: This assumes buffer is currently bound to a context.
-    ** This needs to be able to swap buffers when not currently bound.
-    */
-    if (gammaCtx == NULL)
-	return;
+   __DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePrivate;
+   (void) dpy;
 
-    VALIDATE_DRAWABLE_INFO(gammaCtx);
+   if (dPriv->driContextPriv && dPriv->driContextPriv->driverPrivate) {
+    gammaContextPtr gmesa;
+    GLcontext *ctx;
+
+    gmesa = (gammaContextPtr) dPriv->driContextPriv->driverPrivate;
+    ctx = gmesa->glCtx;
+
+    VALIDATE_DRAWABLE_INFO(gmesa);
 
     /* Flush any partially filled buffers */
-    FLUSH_DMA_BUFFER(gammaCtx);
+    FLUSH_DMA_BUFFER(gmesa);
 
-    if (gammaCtx->EnabledFlags & GAMMA_BACK_BUFFER) {
+    if (gmesa->EnabledFlags & GAMMA_BACK_BUFFER) {
 	int src, dst, x0, y0, x1, h;
 	int i;
-	int nRect = driDrawPriv->numClipRects;
-	XF86DRIClipRectPtr pRect = driDrawPriv->pClipRects;
-	__DRIscreenPrivate *driScrnPriv = gammaCtx->driScreen;
+	int nRect = dPriv->numClipRects;
+	XF86DRIClipRectPtr pRect = dPriv->pClipRects;
+	__DRIscreenPrivate *driScrnPriv = gmesa->driScreen;
 
 #ifdef DO_VALIDATE
 	DRM_SPINLOCK(&driScrnPriv->pSAREA->drawable_lock,
 		     driScrnPriv->drawLockID);
-	VALIDATE_DRAWABLE_INFO_NO_LOCK(gammaCtx);
+	VALIDATE_DRAWABLE_INFO_NO_LOCK(gmesa);
 #endif
 
-	CHECK_DMA_BUFFER(gammaCtx, 2);
-	WRITE(gammaCtx->buf, FBReadMode, (gammaCtx->FBReadMode |
+	CHECK_DMA_BUFFER(gmesa, 2);
+	WRITE(gmesa->buf, FBReadMode, (gmesa->FBReadMode |
 					 FBReadSrcEnable));
-	WRITE(gammaCtx->buf, LBWriteMode, LBWriteModeDisable);
+	WRITE(gmesa->buf, LBWriteMode, LBWriteModeDisable);
 
 	for (i = 0; i < nRect; i++, pRect++) {
 	    x0 = pRect->x1;
@@ -147,16 +140,16 @@ gammaSwapBuffers(Display *dpy, __DRIdrawablePrivate *driDrawPriv)
 	    y0 += driScrnPriv->fbHeight;
 	    dst = (y0/2)*driScrnPriv->fbWidth+x0;
 
-	    CHECK_DMA_BUFFER(gammaCtx, 9);
-	    WRITE(gammaCtx->buf, StartXDom,       x0<<16);   /* X0dest */
-	    WRITE(gammaCtx->buf, StartY,          y0<<16);   /* Y0dest */
-	    WRITE(gammaCtx->buf, StartXSub,       x1<<16);   /* X1dest */
-	    WRITE(gammaCtx->buf, GLINTCount,      h);        /* H */
-	    WRITE(gammaCtx->buf, dY,              1<<16);    /* ydir */
-	    WRITE(gammaCtx->buf, dXDom,           0<<16);
-	    WRITE(gammaCtx->buf, dXSub,           0<<16);
-	    WRITE(gammaCtx->buf, FBSourceOffset, (dst-src));
-	    WRITE(gammaCtx->buf, Render,          0x00040048); /* NOT_DONE */
+	    CHECK_DMA_BUFFER(gmesa, 9);
+	    WRITE(gmesa->buf, StartXDom,       x0<<16);   /* X0dest */
+	    WRITE(gmesa->buf, StartY,          y0<<16);   /* Y0dest */
+	    WRITE(gmesa->buf, StartXSub,       x1<<16);   /* X1dest */
+	    WRITE(gmesa->buf, GLINTCount,      h);        /* H */
+	    WRITE(gmesa->buf, dY,              1<<16);    /* ydir */
+	    WRITE(gmesa->buf, dXDom,           0<<16);
+	    WRITE(gmesa->buf, dXSub,           0<<16);
+	    WRITE(gmesa->buf, FBSourceOffset, (dst-src));
+	    WRITE(gmesa->buf, Render,          0x00040048); /* NOT_DONE */
 	}
 
 	/*
@@ -167,24 +160,27 @@ gammaSwapBuffers(Display *dpy, __DRIdrawablePrivate *driDrawPriv)
 	*/
 
 	/* Restore FBReadMode */
-	CHECK_DMA_BUFFER(gammaCtx, 2);
-	WRITE(gammaCtx->buf, FBReadMode, (gammaCtx->FBReadMode |
-					 gammaCtx->AB_FBReadMode));
-	WRITE(gammaCtx->buf, LBWriteMode, LBWriteModeEnable);
+	CHECK_DMA_BUFFER(gmesa, 2);
+	WRITE(gmesa->buf, FBReadMode, (gmesa->FBReadMode |
+				       gmesa->AB_FBReadMode));
+	WRITE(gmesa->buf, LBWriteMode, LBWriteModeEnable);
 
 #ifdef DO_VALIDATE
-	PROCESS_DMA_BUFFER_TOP_HALF(gammaCtx);
+	PROCESS_DMA_BUFFER_TOP_HALF(gmesa);
 
 	DRM_SPINUNLOCK(&driScrnPriv->pSAREA->drawable_lock,
 		       driScrnPriv->drawLockID);
-	VALIDATE_DRAWABLE_INFO_NO_LOCK_POST(gammaCtx);
+	VALIDATE_DRAWABLE_INFO_NO_LOCK_POST(gmesa);
 
-	PROCESS_DMA_BUFFER_BOTTOM_HALF(gammaCtx);
+	PROCESS_DMA_BUFFER_BOTTOM_HALF(gmesa);
 #else
-	FLUSH_DMA_BUFFER(gammaCtx);
+	FLUSH_DMA_BUFFER(gmesa);
 #endif
 
     }
+  } else {
+    _mesa_problem(NULL, "gammaSwapBuffers: drawable has no context!\n");
+  }
 }
 
 static GLboolean 
@@ -193,33 +189,37 @@ gammaMakeCurrent(__DRIcontextPrivate *driContextPriv,
 		 __DRIdrawablePrivate *driReadPriv)
 {
     if (driContextPriv) {
-	gammaCtx = (gammaContextPtr)driContextPriv->driverPrivate;
+	GET_CURRENT_CONTEXT(ctx);
+	gammaContextPtr oldGammaCtx = ctx ? GAMMA_CONTEXT(ctx) : NULL;
+	gammaContextPtr newGammaCtx = (gammaContextPtr) driContextPriv->driverPrivate;
 
-	_mesa_make_current2( gammaCtx->glCtx, 
+	if ( newGammaCtx != oldGammaCtx ) {
+	    newGammaCtx->dirty = ~0;
+	}
+
+	if (newGammaCtx->driDrawable != driDrawPriv) {
+	    newGammaCtx->driDrawable = driDrawPriv;
+	    gammaUpdateWindow ( newGammaCtx->glCtx );
+	    gammaUpdateViewportOffset( newGammaCtx->glCtx );
+	}
+
+#if 0
+	newGammaCtx->Window &= ~W_GIDMask;
+	newGammaCtx->Window |= (driDrawPriv->index << 5);
+	CHECK_DMA_BUFFER(newGammaCtx,1);
+	WRITE(newGammaCtx->buf, GLINTWindow, newGammaCtx->Window);
+#endif
+
+	_mesa_make_current2( newGammaCtx->glCtx, 
 			  (GLframebuffer *) driDrawPriv->driverPrivate,
 			  (GLframebuffer *) driReadPriv->driverPrivate );
 
-	if (gammaCtx->driDrawable != driDrawPriv) {
-	    gammaCtx->driDrawable = driDrawPriv;
-	    gammaCtx->dirty = ~0;
+	if (!newGammaCtx->glCtx->Viewport.Width) {
+	    _mesa_set_viewport(newGammaCtx->glCtx, 0, 0, 
+					driDrawPriv->w, driDrawPriv->h);
 	}
-
-	gammaCtx->Window &= ~W_GIDMask;
-	gammaCtx->Window |= (driDrawPriv->index << 5);
-	CHECK_DMA_BUFFER(gammaCtx,1);
-	WRITE(gammaCtx->buf, GLINTWindow, gammaCtx->Window);
-
-	gammaCtx->new_state = GAMMA_NEW_WINDOW | GAMMA_NEW_CLIP;
-
-#if 0
-	if (!gammaCtx->glCtx->Viewport.Width) {
-#endif
-	    _mesa_set_viewport(gammaCtx->glCtx, 0, 0, driDrawPriv->w, driDrawPriv->h);
-#if 0
-	}
-#endif
     } else {
-	gammaCtx = NULL;
+	_mesa_make_current( 0, 0 );
     }
     return GL_TRUE;
 }

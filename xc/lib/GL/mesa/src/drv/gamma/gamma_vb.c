@@ -206,8 +206,10 @@ void gammaBuildVertices( GLcontext *ctx,
       if (newinputs & VERT_RGBA)
 	 ind |= GAMMA_RGBA_BIT;
       
-      if (newinputs & VERT_TEX0) 
+      if (newinputs & VERT_TEX0) { 
 	 ind |= GAMMA_TEX0_BIT;
+	printf("enabling vb tex bit\n");
+      }
 
       if (gmesa->SetupIndex & GAMMA_PTEX_BIT)
 	 ind = ~0;

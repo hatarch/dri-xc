@@ -248,9 +248,6 @@ void gammaInitHW( gammaContextPtr gmesa )
     gmesa->Texture1DEnabled = GL_FALSE;
     gmesa->Texture2DEnabled = GL_FALSE;
 
-    gmesa->zNear = 0.0f;
-    gmesa->zFar  = 1.0f;
-
     gmesa->DepthMode |= (DepthModeDisable |
 			DM_WriteMask |
 			DM_Less);

@@ -19,7 +19,7 @@ static void gammaSetTexImages( gammaContextPtr gmesa,
    GLint firstLevel, lastLevel, numLevels;
    GLint log2Width, log2Height;
 
-/*     fprintf(stderr, "%s\n", __FUNCTION__); */
+   /* fprintf(stderr, "%s\n", __FUNCTION__);  */
 
    t->texelBytes = 2;
 
@@ -87,6 +87,8 @@ static void gammaUpdateTexEnv( GLcontext *ctx, GLuint unit )
    gammaTextureObjectPtr t = (gammaTextureObjectPtr)tObj->DriverData;
    GLuint tc;
 
+   /* fprintf(stderr, "%s\n", __FUNCTION__);  */
+
    tc = t->TextureColorMode & ~(TCM_BaseFormatMask | TCM_ApplicationMask);
 
    switch (format) {
@@ -144,6 +146,8 @@ static void gammaUpdateTexUnit( GLcontext *ctx, GLuint unit )
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
    struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
 
+   /* fprintf(stderr, "%s\n", __FUNCTION__);  */
+
    if (texUnit->_ReallyEnabled == TEXTURE0_2D) 
    {
       struct gl_texture_object *tObj = texUnit->_Current;
@@ -173,9 +177,7 @@ static void gammaUpdateTexUnit( GLcontext *ctx, GLuint unit )
        * time.
        */
       if (gmesa->CurrentTexObj[unit] != t) {
-#if 0
-	 GAMMA_STATECHANGE(gmesa, (GAMMA_UPLOAD_TEX0<<unit));
-#endif
+	 gmesa->dirty |= GAMMA_UPLOAD_TEX0 /* << unit */;
 	 gmesa->CurrentTexObj[unit] = t;
 	 gammaUpdateTexLRU( gmesa, t ); /* done too often */
       }
@@ -195,9 +197,6 @@ static void gammaUpdateTexUnit( GLcontext *ctx, GLuint unit )
       gmesa->CurrentTexObj[unit] = 0;
       gmesa->TexEnvImageFmt[unit] = 0;	
       gmesa->dirty &= ~(GAMMA_UPLOAD_TEX0<<unit); 
-#if 0
-      GAMMA_STATECHANGE( gmesa, GAMMA_UPLOAD_CTX );
-#endif
    }
 }
 
@@ -205,7 +204,7 @@ static void gammaUpdateTexUnit( GLcontext *ctx, GLuint unit )
 void gammaUpdateTextureState( GLcontext *ctx )
 {
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
-   /*  fprintf(stderr, "%s\n", __FUNCTION__); */
+   /* fprintf(stderr, "%s\n", __FUNCTION__);  */
    FALLBACK( gmesa, GAMMA_FALLBACK_TEXTURE, GL_FALSE );
    gammaUpdateTexUnit( ctx, 0 );
 #if 0

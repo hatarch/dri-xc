@@ -93,7 +93,6 @@ extern GLboolean gammaCreateContext( Display *dpy,
 #define GAMMA_NEW_FOG		0x00000400
 #define GAMMA_NEW_LIGHT		0x00000800
 #define GAMMA_NEW_STIPPLE	0x00001000
-#define GAMMA_NEW_TEXGEN	0x00002000
 #define GAMMA_NEW_ALL		0xffffffff
 
 #define GAMMA_FALLBACK_TRI	0x00000001
@@ -295,7 +294,6 @@ struct gamma_context {
     int                 MatrixMode;
     int                 DepthMode;
     int			TransformMode;
-    float               zNear, zFar;
     int                 LBReadMode;
     int                 FBReadMode;
     int                 FBWindowBase;

@@ -166,16 +166,12 @@ static void gammaTexParameter( GLcontext *ctx, GLenum target,
       return;
    }
 
-   if (t == gmesa->CurrentTexObj[0]) {
-#if 0
-      GAMMA_STATECHANGE( gmesa, GAMMA_UPLOAD_TEX0 );
-#endif
+   if (t == gmesa->CurrentTexObj[0])
       gmesa->dirty |= GAMMA_UPLOAD_TEX0;
-   }
 
 #if 0
    if (t == gmesa->CurrentTexObj[1]) {
-      GAMMA_STATECHANGE( gmesa, GAMMA_UPLOAD_TEX1 );
+      gmesa->dirty |= GAMMA_UPLOAD_TEX1;
    }
 #endif
 }

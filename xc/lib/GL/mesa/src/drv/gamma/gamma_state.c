@@ -159,12 +159,10 @@ static void gammaUpdateAlphaMode( GLcontext *ctx )
    if ( gmesa->AlphaTestMode != a ) {
       gmesa->AlphaTestMode = a;
       gmesa->dirty |= GAMMA_UPLOAD_ALPHA;
-      gmesa->new_state |= GAMMA_NEW_CONTEXT;
    }
    if ( gmesa->AlphaBlendMode != b) {
       gmesa->AlphaBlendMode = b;
       gmesa->dirty |= GAMMA_UPLOAD_BLEND;
-      gmesa->new_state |= GAMMA_NEW_CONTEXT;
    }
    gmesa->AB_FBReadMode_Save = f;
 }
@@ -471,7 +469,6 @@ static void gammaUpdateZMode( GLcontext *ctx )
       gmesa->Window = window;
       gmesa->LBReadMode = lbread;
       gmesa->dirty |= GAMMA_UPLOAD_DEPTH;
-      gmesa->new_state |= GAMMA_NEW_CONTEXT;
 #if 0
    }
 #endif
@@ -627,8 +624,10 @@ static void gammaUpdatePolygon( GLcontext *ctx )
 
    if ( gmesa->GeometryMode != g ) {
       gmesa->GeometryMode = g;
-      gmesa->dirty |= GAMMA_UPLOAD_GEOMETRY | GAMMA_UPLOAD_POLYGON;
+      gmesa->dirty |= GAMMA_UPLOAD_GEOMETRY;
    }
+
+   gmesa->dirty |= GAMMA_UPLOAD_POLYGON;
 }
 
 static void gammaDDPolygonMode( GLcontext *ctx, GLenum face, GLenum mode)
@@ -687,7 +686,6 @@ static void gammaUpdateClipping( GLcontext *ctx )
          gmesa->ScissorMode &= ~UserScissorEnable;
 
       gmesa->dirty |= GAMMA_UPLOAD_CLIP;
-      gmesa->new_state |= GAMMA_NEW_CONTEXT;
    }
 }
 
@@ -772,7 +770,6 @@ static void gammaUpdateMasks( GLcontext *ctx )
    if ( gmesa->FBHardwareWriteMask != mask ) {
       gmesa->FBHardwareWriteMask = mask;
       gmesa->dirty |= GAMMA_UPLOAD_MASKS;
-      gmesa->new_state |= GAMMA_NEW_CONTEXT;
    }
 }
 
@@ -944,7 +941,6 @@ static void gammaDDShadeModel( GLcontext *ctx, GLenum mode )
       FLUSH_BATCH( gmesa );
       gmesa->ColorDDAMode = c;
 
-      gmesa->new_state |= GAMMA_NEW_CONTEXT;
       gmesa->dirty |= GAMMA_UPLOAD_SHADE;
    }
 
@@ -952,7 +948,6 @@ static void gammaDDShadeModel( GLcontext *ctx, GLenum mode )
       FLUSH_BATCH( gmesa );
       gmesa->GeometryMode = g;
 
-      gmesa->new_state |= GAMMA_NEW_CONTEXT;
       gmesa->dirty |= GAMMA_UPLOAD_GEOMETRY;
    }
 }
@@ -1009,11 +1004,6 @@ static GLboolean gammaDDSetDrawBuffer( GLcontext *ctx, GLenum mode )
  * Window position and viewport transformation
  */
 
-/*
- * To correctly position primitives:
- */
-#define SUBPIXEL_X 0.0
-
 void gammaUpdateWindow( GLcontext *ctx )
 {
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
@@ -1023,9 +1013,9 @@ void gammaUpdateWindow( GLcontext *ctx )
    const GLfloat *v = ctx->Viewport._WindowMap.m;
 
    GLfloat sx = v[MAT_SX];
-   GLfloat tx = v[MAT_TX] + xoffset + SUBPIXEL_X;
-   GLfloat sy =  v[MAT_SY];
-   GLfloat ty = ( v[MAT_TY]) + yoffset;
+   GLfloat tx = v[MAT_TX] + xoffset;
+   GLfloat sy = v[MAT_SY];
+   GLfloat ty = v[MAT_TY] + yoffset;
    GLfloat sz = v[MAT_SZ] * gmesa->depth_scale;
    GLfloat tz = v[MAT_TZ] * gmesa->depth_scale;
 
@@ -1058,11 +1048,11 @@ void gammaUpdateViewportOffset( GLcontext *ctx )
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
    __DRIdrawablePrivate *dPriv = gmesa->driDrawable;
    GLfloat xoffset = (GLfloat)dPriv->x;
-   GLfloat yoffset = (GLfloat)dPriv->y + dPriv->h;
+   GLfloat yoffset = gmesa->driScreen->fbHeight - (GLfloat)dPriv->y - dPriv->h;
    const GLfloat *v = ctx->Viewport._WindowMap.m;
 
    GLfloat tx = v[MAT_TX] + xoffset;
-   GLfloat ty = (- v[MAT_TY]) + yoffset;
+   GLfloat ty = v[MAT_TY] + yoffset;
 
    if ( gmesa->ViewportOffsetX != tx ||
         gmesa->ViewportOffsetY != ty )
@@ -1070,10 +1060,10 @@ void gammaUpdateViewportOffset( GLcontext *ctx )
       gmesa->ViewportOffsetX = tx;
       gmesa->ViewportOffsetY = ty;
 
-      gmesa->dirty |= GAMMA_UPLOAD_VIEWPORT;
+      gmesa->new_state |= GAMMA_NEW_WINDOW;
    }
 
-   gammaUpdateClipping( ctx );
+   gmesa->new_state |= GAMMA_NEW_CLIP;
 }
 
 /* 
@@ -1480,7 +1470,7 @@ void gammaEmitHwState( gammaContextPtr gmesa )
     if (gmesa->dirty & GAMMA_UPLOAD_TEX0) {
 	gammaTextureObjectPtr curTex = gmesa->CurrentTexObj[0];
 	gmesa->dirty &= ~GAMMA_UPLOAD_TEX0;
-	if (gmesa->CurrentTexObj[0]) {
+	if (curTex) {
 	CHECK_DMA_BUFFER(gmesa, 20);
 	WRITE(gmesa->buf, GeometryMode, gmesa->GeometryMode | GM_TextureEnable);
 	WRITE(gmesa->buf, DeltaMode, gmesa->DeltaMode | DM_TextureEnable);
@@ -1578,7 +1568,7 @@ void gammaDDUpdateState( GLcontext *ctx, GLuint new_state )
  */
 void gammaDDInitState( gammaContextPtr gmesa )
 {
-   gmesa->new_state = GAMMA_NEW_ALL;
+   gmesa->new_state = 0; /* already setup */
 }
 
 /* Initialize the driver's state functions.

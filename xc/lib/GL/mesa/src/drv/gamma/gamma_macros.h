@@ -254,21 +254,8 @@ do {                                                                       \
 	    CHECK_WC_DMA_BUFFER(gcp, 1);                                   \
 	    WRITE(gcp->WCbuf, GLINTWindow, gcp->Window|(gcp->FrameCount<<9));\
 	}                                                                  \
-                                                                           \
-	if (pdp->x != gcp->x ||                                       \
-	    pdp->y != gcp->y) {                                            \
-	    GLfloat ox, oy;                                        \
-                                                                           \
-	    gcp->x = pdp->x;                                               \
-	    gcp->y = psp->fbHeight - (pdp->y+pdp->h);                      \
-                                                                           \
-	    ox = gcp->x;                                              \
-	    oy = gcp->y;                                              \
-                                                                           \
-	    CHECK_WC_DMA_BUFFER(gcp, 2);                                   \
-	    WRITEF(gcp->WCbuf, ViewPortOffsetX, ox);                       \
-	    WRITEF(gcp->WCbuf, ViewPortOffsetY, oy);                       \
-	}                                                                  \
+									\
+	gammaUpdateViewportOffset( gcp->glCtx);				\
                                                                            \
 	if (pdp->numClipRects == 1 &&                                      \
 	    pdp->pClipRects->x1 ==  pdp->x &&                              \

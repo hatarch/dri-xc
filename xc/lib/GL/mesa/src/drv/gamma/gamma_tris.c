@@ -249,8 +249,8 @@ static struct {
 #define DO_FLAT      0
 #define DO_TRI       1
 #define DO_QUAD      1
-#define DO_LINE      0
-#define DO_POINTS    0
+#define DO_LINE      1
+#define DO_POINTS    1
 #define DO_FULL_QUAD 1
 
 #define HAVE_RGBA         1
@@ -414,14 +414,11 @@ static void gammaChooseRenderState(GLcontext *ctx)
    GLuint flags = ctx->_TriangleCaps;
    GLuint index = 0;
 
-#if 0
    if (flags & ANY_RASTER_FLAGS) {
       if (flags & DD_TRI_LIGHT_TWOSIDE)       index |= GAMMA_TWOSIDE_BIT;
       if (flags & DD_TRI_OFFSET)	      index |= GAMMA_OFFSET_BIT;
       if (flags & DD_TRI_UNFILLED)	      index |= GAMMA_UNFILLED_BIT;
    }
-#endif
-
 
    if (gmesa->RenderIndex != index) {
       gmesa->RenderIndex = index;
@@ -480,9 +477,6 @@ static void gammaPipelineStart( GLcontext *ctx )
    }
 
    if (!gmesa->Fallback && gmesa->new_gl_state) {
-      if (gmesa->new_gl_state & _NEW_TEXTURE)
-	 gammaUpdateTextureState( ctx );
-
       if (gmesa->new_gl_state & _GAMMA_NEW_VERTEX)
 	 gammaChooseVertexState( ctx );
       
