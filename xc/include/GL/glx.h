@@ -115,6 +115,8 @@ extern void (*glXGetProcAddress(const GLubyte *procname))(void);
 /* AGP memory allocation */
 extern void *glXAllocateMemoryNV(GLsizei size, GLfloat readfreq, GLfloat writefreq, GLfloat priority);
 extern void glXFreeMemoryNV(GLvoid *pointer);
+typedef void * ( * PFNGLXALLOCATEMEMORYNVPROC) (GLsizei size, GLfloat readfreq, GLfloat writefreq, GLfloat priority);
+typedef void ( * PFNGLXFREEMEMORYNVPROC) (GLvoid *pointer);
 
 
 #ifndef GLX_GLXEXT_LEGACY
