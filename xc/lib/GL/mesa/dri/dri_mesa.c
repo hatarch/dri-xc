@@ -146,6 +146,8 @@ static void driMesaInitAPI(__MesaAPI *MesaAPI)
     MesaAPI->SwapBuffers = XMesaSwapBuffers;
     MesaAPI->MakeCurrent = XMesaMakeCurrent;
     MesaAPI->UnbindContext = XMesaUnbindContext;
+    MesaAPI->OpenFullScreen = XMesaOpenFullScreen;
+    MesaAPI->CloseFullScreen = XMesaCloseFullScreen;
 }
 
 /*****************************************************************/
@@ -183,6 +185,7 @@ static Bool driMesaUnbindContext(Display *dpy, int scrn,
     }
 
     if (psp->fullscreen) {
+	psp->MesaAPI.CloseFullScreen(pcp);
 	XF86DRICloseFullScreen(dpy, scrn, draw);
 	psp->fullscreen = NULL;
     }
@@ -332,8 +335,10 @@ static Bool driMesaBindContext(Display *dpy, int scrn,
 		   psp->pSAREA->frame.y,
 		   psp->pSAREA->frame.width,
 		   psp->pSAREA->frame.height);
-	    if (XF86DRIOpenFullScreen(dpy, scrn, draw))
+	    if (XF86DRIOpenFullScreen(dpy, scrn, draw)) {
 		psp->fullscreen = pdp;
+		psp->MesaAPI.OpenFullScreen(pcp);
+	    }
 	}
     }
 

@@ -218,6 +218,18 @@ GLboolean XMesaUnbindContext(__DRIcontextPrivate *driContextPriv)
     return GL_TRUE;
 }
 
+GLboolean
+XMesaOpenFullScreen(__DRIcontextPrivate *driContextPriv)
+{
+    return GL_TRUE;
+}
+
+GLboolean
+XMesaCloseFullScreen(__DRIcontextPrivate *driContextPriv)
+{
+    return GL_TRUE;
+}
+
 /* Update the hardware state.  This is called if another context has
    grabbed the hardware lock, which includes the X server.  This
    function also updates the driver's window state after the X server

@@ -556,6 +556,18 @@ GLboolean XMesaUnbindContext(__DRIcontextPrivate *driContextPriv)
    return GL_TRUE;
 }
 
+GLboolean
+XMesaOpenFullScreen(__DRIcontextPrivate *driContextPriv)
+{
+    return GL_TRUE;
+}
+
+GLboolean
+XMesaCloseFullScreen(__DRIcontextPrivate *driContextPriv)
+{
+    return GL_TRUE;
+}
+
 
 GLboolean XMesaMakeCurrent(__DRIcontextPrivate *driContextPriv,
 			   __DRIdrawablePrivate *driDrawPriv,

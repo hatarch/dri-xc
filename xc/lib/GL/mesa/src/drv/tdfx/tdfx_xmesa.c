@@ -1,6 +1,7 @@
 /**************************************************************************
 
 Copyright 1998-1999 Precision Insight, Inc., Cedar Park, Texas.
+Copyright 2000 VA Linux Systems, Inc.
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -332,6 +333,20 @@ XMesaUnbindContext(__DRIcontextPrivate * driContextPriv)
         fxMesaContext fxMesa = FX_CONTEXT(ctx);
         FX_grGlideGetState(fxMesa, (GrState *) fxMesa->state);
     }
+    return GL_TRUE;
+}
+
+GLboolean
+XMesaOpenFullScreen(__DRIcontextPrivate *driContextPriv)
+{
+    fprintf(stderr,"XMesaOpenFullScreen\n");
+    return GL_TRUE;
+}
+
+GLboolean
+XMesaCloseFullScreen(__DRIcontextPrivate *driContextPriv)
+{
+    fprintf(stderr,"XMesaCloseFullScreen\n");
     return GL_TRUE;
 }
 
