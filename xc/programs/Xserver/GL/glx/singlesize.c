@@ -896,6 +896,9 @@ GLint __glGet_size(GLenum sq)
 	return 1;
       case GL_RESCALE_NORMAL:
 	return 1;
+      case GL_MAX_ELEMENTS_INDICES:
+      case GL_MAX_ELEMENTS_VERTICES:
+         return 1;
       case GL_ACTIVE_TEXTURE_ARB:
       case GL_CLIENT_ACTIVE_TEXTURE_ARB:
       case GL_MAX_TEXTURE_UNITS_ARB:
