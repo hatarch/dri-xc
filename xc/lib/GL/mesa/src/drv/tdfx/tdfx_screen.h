@@ -39,8 +39,6 @@
 
 #ifdef GLX_DIRECT_RENDERING
 
-#include "dri_mesaint.h"
-
 typedef struct {
    drmHandle handle;
    drmSize size;
@@ -70,9 +68,6 @@ typedef struct {
    unsigned int sarea_priv_offset;
 } tdfxScreenPrivate;
 
-
-extern GLboolean tdfxCreateScreen( __DRIscreenPrivate *driScrnPriv );
-extern void tdfxDestroyScreen( __DRIscreenPrivate *driScrnPriv );
 
 #endif
 #endif
