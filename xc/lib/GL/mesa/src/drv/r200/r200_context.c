@@ -496,6 +496,7 @@ void r200DestroyContext( __DRIcontextPrivate *driContextPriv )
                r200DestroyTexObj( rmesa, t );
             }
             mmDestroy( rmesa->texture.heap[i] );
+	    rmesa->texture.heap[i] = NULL;
          }
 
          foreach_s ( t, next_t, &rmesa->texture.swapped ) {
