@@ -326,10 +326,6 @@ int dmxPolyText8(DrawablePtr pDrawable, GCPtr pGC,
 int dmxPolyText16(DrawablePtr pDrawable, GCPtr pGC,
 		  int x, int y, int count, unsigned short *chars)
 {
-#if 1
-    /* KEM: Implement PolyText16 properly */
-    return 0;
-#else
     DMXScreenInfo *dmxScreen = &dmxScreens[pDrawable->pScreen->myNum];
     dmxGCPrivPtr   pGCPriv = DMX_GET_GC_PRIV(pGC);
     unsigned long  n, i;
@@ -340,7 +336,8 @@ int dmxPolyText16(DrawablePtr pDrawable, GCPtr pGC,
     DMX_GCOPS_SET_DRAWABLE(pDrawable, draw);
 
     GetGlyphs(pGC->font, (unsigned long)count, (unsigned char *)chars,
-	      Linear8Bit, &n, charinfo);
+	      (FONTLASTROW(pGC->font) == 0) ? Linear16Bit : TwoD16Bit,
+	      &n, charinfo);
 
     /* Calculate text width */
     w = 0;
@@ -348,12 +345,11 @@ int dmxPolyText16(DrawablePtr pDrawable, GCPtr pGC,
 
     if (n != 0) {
 	XDrawString16(dmxScreen->display, draw, pGCPriv->gc,
-		      x, y, (XChars2b *)chars, count);
+		      x, y, (XChar2b *)chars, count);
 	XSync(dmxScreen->display, False);
     }
 
     return x+w;
-#endif
 }
 
 void dmxImageText8(DrawablePtr pDrawable, GCPtr pGC,

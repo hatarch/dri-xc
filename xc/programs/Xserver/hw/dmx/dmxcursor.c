@@ -511,33 +511,60 @@ static Bool dmxRealizeCursor(ScreenPtr pScreen, CursorPtr pCursor)
     DMXScreenInfo    *dmxScreen = &dmxScreens[pScreen->myNum];
     CursorBitsPtr     pBits = pCursor->bits;
     dmxCursorPrivPtr  pCursorPriv;
-    Pixmap            source, mask;
+    Pixmap            src, msk;
     XColor            fg, bg;
+    XImage           *img;
+    XlibGC            gc;
+    XGCValues         v;
+    unsigned long     m;
+    int               i;
 
     pCursor->devPriv[pScreen->myNum] = xalloc(sizeof(*pCursorPriv));
     if (!pCursor->devPriv[pScreen->myNum])
 	return FALSE;
 
-    source = XCreateBitmapFromData(dmxScreen->display, dmxScreen->window,
-				   (char *)pBits->source,
-				   pBits->width, pBits->height);
-    if (source == None) {
-	XFreePixmap(dmxScreen->display, source);
-	xfree(pCursor->devPriv[pScreen->myNum]);
-	pCursor->devPriv[pScreen->myNum] = NULL;
-	return FALSE;
+    m = GCFunction | GCPlaneMask | GCForeground | GCBackground | GCClipMask;
+    v.function = GXcopy;
+    v.plane_mask = AllPlanes;
+    v.foreground = 1L;
+    v.background = 0L;
+    v.clip_mask = None;
+
+    for (i = 0; i < dmxScreen->numPixmapFormats; i++) {
+	if (dmxScreen->pixmapFormats[i].depth == 1) {
+	    /* Create GC in the back-end servers */
+	    gc = XCreateGC(dmxScreen->display, dmxScreen->defDrawables[i],
+			   m, &v);
+	    break;
+	}
     }
 
-    mask = XCreateBitmapFromData(dmxScreen->display, dmxScreen->window,
-				 (char *)pBits->mask,
-				 pBits->width, pBits->height);
-    if (mask == None) {
-	XFreePixmap(dmxScreen->display, source);
-	XFreePixmap(dmxScreen->display, mask);
-	xfree(pCursor->devPriv[pScreen->myNum]);
-	pCursor->devPriv[pScreen->myNum] = NULL;
-	return FALSE;
-    }
+    src = XCreatePixmap(dmxScreen->display, dmxScreen->window,
+			pBits->width, pBits->height, 1);
+    msk = XCreatePixmap(dmxScreen->display, dmxScreen->window,
+			pBits->width, pBits->height, 1);
+
+    img = XCreateImage(dmxScreen->display,
+		       dmxScreen->visuals[dmxScreen->defVisualIndex].visual,
+		       1, XYBitmap, 0, (char *)pBits->source,
+		       pBits->width, pBits->height,
+		       BitmapPad(dmxScreen->display), 0);
+
+    XPutImage(dmxScreen->display, src, gc, img, 0, 0, 0, 0,
+	      pBits->width, pBits->height);
+
+    XFree(img);
+  
+    img = XCreateImage(dmxScreen->display,
+		       dmxScreen->visuals[dmxScreen->defVisualIndex].visual,
+		       1, XYBitmap, 0, (char *)pBits->mask,
+		       pBits->width, pBits->height,
+		       BitmapPad(dmxScreen->display), 0);
+
+    XPutImage(dmxScreen->display, msk, gc, img, 0, 0, 0, 0,
+	      pBits->width, pBits->height);
+
+    XFree(img);
 
     fg.red   = pCursor->foreRed;
     fg.green = pCursor->foreGreen;
@@ -549,12 +576,13 @@ static Bool dmxRealizeCursor(ScreenPtr pScreen, CursorPtr pCursor)
 
     pCursorPriv = DMX_GET_CURSOR_PRIV(pCursor, pScreen);
     pCursorPriv->cursor = XCreatePixmapCursor(dmxScreen->display,
-					      source, mask,
+					      src, msk,
 					      &fg, &bg,
 					      pBits->xhot, pBits->yhot);
 
-    XFreePixmap(dmxScreen->display, source);
-    XFreePixmap(dmxScreen->display, mask);
+    XFreePixmap(dmxScreen->display, src);
+    XFreePixmap(dmxScreen->display, msk);
+    XFreeGC(dmxScreen->display, gc);
 
     XSync(dmxScreen->display, False);
     return TRUE;
@@ -586,16 +614,12 @@ static void dmxSetCursor(ScreenPtr pScreen, CursorPtr pCursor, int x, int y)
     DMXScreenInfo    *dmxScreen = &dmxScreens[pScreen->myNum];
 
     if (pCursor) {
-#if 0
 	dmxCursorPrivPtr  pCursorPriv = DMX_GET_CURSOR_PRIV(pCursor, pScreen);
 	if (dmxScreen->curCursor != pCursorPriv->cursor) {
 	    XDefineCursor(dmxScreen->display, dmxScreen->window,
 			  pCursorPriv->cursor);
 	    dmxScreen->curCursor = pCursorPriv->cursor;
 	}
-#else
-	XDefineCursor(dmxScreen->display, dmxScreen->window, None);
-#endif
 	dmxMoveCursor(pScreen, x, y);
     } else {
 	XDefineCursor(dmxScreen->display, dmxScreen->window,
