@@ -5,12 +5,23 @@ demos/pointblast - floor not visible
 		 - visible but unstable when partially clipped by eg, an xterm
 		 (OK on Voodoo5, but broken on Voodoo3. -BP)
 
+demos/reflect - reading back Z on Voodoo3 also broken (offset to right)
+
+
+demos/reflect - reflection/stencil seems to work but displaying the
+	depth buffer or stencil buffer is broken on Voodoo5
+
 
 parsec - segfault inside glide
+	Works OK for me as of Oct 24.
 
-q3 - still some texture errors on fastpath
 
-book/cube -- nothing renders (Looks OK to me. -BP)
+Q3 - still some texture errors on fastpath
+	Looks OK now with my latest texture fixes.
+
+Q3 - some polygons drawn as vertical strips, similar to bug that was
+	seen in demos/fire.  Voodoo3 only.  May be related to glDepthMask
+	or glColorMask.
 
 
 --------------------------------------
@@ -30,6 +41,6 @@ onscreen, and X server rendering is corrupted generally.
 book/fog - not fogging
 
 Q3 demo crashes after changing display settings
+	but the full Q3 game version seems OK.
 
 
-demos/reflect - not reflecting (16bpp, v3)
