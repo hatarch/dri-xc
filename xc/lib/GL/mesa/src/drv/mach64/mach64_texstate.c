@@ -46,10 +46,12 @@ static void mach64SetTexImages( mach64ContextPtr mmesa,
 {
    mach64TexObjPtr t = (mach64TexObjPtr) tObj->DriverData;
    struct gl_texture_image *baseImage = tObj->Image[tObj->BaseLevel];
+#if 0
    int log2Pitch, log2Height, log2Size, log2MinSize;
-   int totalSize;
    int i;
    GLint firstLevel, lastLevel;
+#endif
+   int totalSize;
 
    assert(t);
    assert(baseImage);
@@ -221,7 +223,7 @@ static void mach64UpdateTextureEnv( GLcontext *ctx, int unit )
        * Need to verify these are working correctly, but the
        * texenv Mesa demo seems to work.
        */
-      switch ( ctx->Texture.Unit[source].EnvMode ) {
+      switch ( texUnit->EnvMode ) {
       case GL_REPLACE:
 	 switch ( format ) {
 	 case GL_ALPHA:
@@ -307,7 +309,7 @@ static void mach64UpdateTextureEnv( GLcontext *ctx, int unit )
       /* blend = 0, modulate = 1 - initialize to blend */
       mmesa->setup.tex_cntl &= ~MACH64_COMP_COMBINE_MODULATE;
       /* Set the texture composite function for multitexturing*/
-      switch ( ctx->Texture.Unit[source].EnvMode ) {
+      switch ( texUnit->EnvMode ) {
       case GL_BLEND:
 	 /* GL_BLEND not supported by RagePRO, use software */
 	 FALLBACK( mmesa, MACH64_FALLBACK_TEXTURE, GL_TRUE );
@@ -368,10 +370,6 @@ static void mach64UpdateTextureUnit( GLcontext *ctx, int unit )
       fprintf( stderr, "%s( %p, %d ) really=0x%x\n",
 	       __FUNCTION__, ctx, unit, texUnit->_ReallyEnabled );
    }
-
-   /* Need to make sure state is uploaded, but is this necessary here? */
-   mmesa->dirty |= (MACH64_UPLOAD_SCALE_3D_CNTL |
-		    MACH64_UPLOAD_TEXTURE);
 
    if (texUnit->_ReallyEnabled & (TEXTURE0_1D | TEXTURE0_2D)) {
 
@@ -452,14 +450,14 @@ static void mach64UpdateTextureUnit( GLcontext *ctx, int unit )
 				   MACH64_SECONDARY_STW);
    
          if ( t->BilinearMin ) {
-	    s |= MACH64_COMP_BLEND_BILINEAR;
+	    mmesa->setup.tex_cntl |= MACH64_COMP_BLEND_BILINEAR;
          } else {
-	    s &= ~MACH64_COMP_BLEND_BILINEAR;
+	    mmesa->setup.tex_cntl &= ~MACH64_COMP_BLEND_BILINEAR;
          }
          if ( t->BilinearMag ) {
-	    s |=  MACH64_COMP_FILTER_BILINEAR;
+	    mmesa->setup.tex_cntl |=  MACH64_COMP_FILTER_BILINEAR;
          } else {
-	    s &= ~MACH64_COMP_FILTER_BILINEAR;
+	    mmesa->setup.tex_cntl &= ~MACH64_COMP_FILTER_BILINEAR;
          }
          
          if ( t->hasAlpha ) {
