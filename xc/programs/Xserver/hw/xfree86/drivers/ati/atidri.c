@@ -70,12 +70,23 @@ static Bool ATIInitVisualConfigs( ScreenPtr pScreen )
    case 8:  /* 8bpp mode is not support */
    case 15: /* FIXME */
    case 24: /* FIXME */
+      xf86DrvMsg(pScreen->myNum, X_ERROR,
+		 "[dri] ATIInitVisualConfigs failed (%d bpp not supported).  "
+		 "Disabling DRI.\n", pATI->bitsPerPixel);
       return FALSE;
 
 #define ATI_USE_ACCUM   1
 #define ATI_USE_STENCIL 1
 
    case 16:
+
+      if ( pATI->depth != 16) {
+	 xf86DrvMsg(pScreen->myNum, X_ERROR,
+		    "[dri] ATIInitVisualConfigs failed (depth %d at 16 bpp not supported).  "
+		     "Disabling DRI.\n", pATI->depth);
+	 return FALSE;
+      }
+
       numConfigs = 1;
       if ( ATI_USE_ACCUM )   numConfigs *= 2;
       if ( ATI_USE_STENCIL ) numConfigs *= 2;
@@ -121,7 +132,7 @@ static Bool ATIInitVisualConfigs( ScreenPtr pScreen )
 	       pConfigs[i].accumBlueSize	= 16;
 	       pConfigs[i].accumAlphaSize	= 0;
 	    } else {
-	       pConfigs[i].accumRedSize	= 0;
+	       pConfigs[i].accumRedSize	        = 0;
 	       pConfigs[i].accumGreenSize	= 0;
 	       pConfigs[i].accumBlueSize	= 0;
 	       pConfigs[i].accumAlphaSize	= 0;
@@ -145,7 +156,7 @@ static Bool ATIInitVisualConfigs( ScreenPtr pScreen )
 	    pConfigs[i].transparentPixel	= GLX_NONE;
 	    pConfigs[i].transparentRed		= 0;
 	    pConfigs[i].transparentGreen	= 0;
-	    pConfigs[i].transparentBlue	= 0;
+	    pConfigs[i].transparentBlue	        = 0;
 	    pConfigs[i].transparentAlpha	= 0;
 	    pConfigs[i].transparentIndex	= 0;
 	    i++;
@@ -679,7 +690,7 @@ static Bool ATIDRIKernelInit( ScreenPtr pScreen )
    info.back_offset		= pATIDRIServer->backOffset;
    info.back_pitch		= pATIDRIServer->backPitch;
 
-   info.depth_bpp		= pATI->bitsPerPixel;
+   info.depth_bpp		= 16; /*pATI->bitsPerPixel;*/
    info.depth_offset		= pATIDRIServer->depthOffset;
    info.depth_pitch		= pATIDRIServer->depthPitch;
 
@@ -754,7 +765,7 @@ Bool ATIDRIScreenInit( ScreenPtr pScreen )
    if ( !xf86LoaderCheckSymbol("drmAvailable") ) return FALSE;
    if ( !xf86LoaderCheckSymbol("DRIQueryVersion") ) {
       xf86DrvMsg( pScreen->myNum, X_ERROR,
-		  "ATIDRIScreenInit failed (libdri.a too old)\n" );
+		  "[dri] ATIDRIScreenInit failed (libdri.a too old)\n" );
       return FALSE;
    }
 
@@ -762,7 +773,7 @@ Bool ATIDRIScreenInit( ScreenPtr pScreen )
    DRIQueryVersion( &major, &minor, &patch );
    if ( major != 4 || minor != 0 || patch < 0 ) {
       xf86DrvMsg( pScreen->myNum, X_ERROR,
-		  "ATIDRIScreenInit failed "
+		  "[dri] ATIDRIScreenInit failed "
 		  "(DRI version = %d.%d.%d, expected 4.0.x).  "
 		  "Disabling DRI.\n",
 		  major, minor, patch );
@@ -775,11 +786,17 @@ Bool ATIDRIScreenInit( ScreenPtr pScreen )
    case 15:
    case 24:
       xf86DrvMsg( pScreen->myNum, X_ERROR,
-		  "[drm] Direct rendering only supported in 16 and 32 bpp modes\n");
+		  "[dri] Direct rendering only supported in 16 and 32 bpp modes\n");
       return FALSE;
 
-      /* Only 16 and 32 color depths are supports currently. */
+      /* Only 16 and 32 color depths are supported currently. */
    case 16:
+      if ( pATI->depth != 16) {
+	 xf86DrvMsg( pScreen->myNum, X_ERROR,
+		  "[dri] Direct rendering not supported for depth %d at fbbpp 16.\n", pATI->depth );
+	 return FALSE;
+      }
+      break;
    case 32:
       break;
    }
@@ -818,7 +835,7 @@ Bool ATIDRIScreenInit( ScreenPtr pScreen )
     * in the SAREA header
     */
    if ( sizeof(XF86DRISAREARec) + sizeof(ATISAREAPrivRec) > SAREA_MAX ) {
-      ErrorF( "[drm] Data does not fit in SAREA\n" );
+      ErrorF( "[dri] Data does not fit in SAREA\n" );
       return FALSE;
    }
    xf86DrvMsg( pScreenInfo->scrnIndex, X_INFO, "[drm] SAREA %d+%d: %d\n",
@@ -831,7 +848,7 @@ Bool ATIDRIScreenInit( ScreenPtr pScreen )
       DRIDestroyInfoRec( pATI->pDRIInfo );
       pATI->pDRIInfo = NULL;
       xf86DrvMsg( pScreenInfo->scrnIndex, X_ERROR,
-		  "[drm] Failed to allocate memory for private record\n" );
+		  "[dri] Failed to allocate memory for private record\n" );
       return FALSE;
    }
    pATIDRIServer = (ATIDRIServerInfoPtr)
@@ -841,7 +858,7 @@ Bool ATIDRIScreenInit( ScreenPtr pScreen )
       DRIDestroyInfoRec( pATI->pDRIInfo );
       pATI->pDRIInfo = NULL;
       xf86DrvMsg( pScreenInfo->scrnIndex, X_ERROR,
-		  "[drm] Failed to allocate memory for private record\n" );
+		  "[dri] Failed to allocate memory for private record\n" );
       return FALSE;
    }
 
@@ -864,7 +881,7 @@ Bool ATIDRIScreenInit( ScreenPtr pScreen )
       DRIDestroyInfoRec( pDRIInfo );
       pDRIInfo = NULL;
       xf86DrvMsg( pScreen->myNum, X_ERROR,
-		  "[drm] DRIScreenInit Failed\n" );
+		  "[dri] DRIScreenInit Failed\n" );
       return FALSE;
    }
 
@@ -876,7 +893,7 @@ Bool ATIDRIScreenInit( ScreenPtr pScreen )
 	   version->version_patchlevel < 0 ) {
 	 /* Incompatible DRM version */
 	 xf86DrvMsg( pScreen->myNum, X_ERROR,
-		     "ATIDRIScreenInit failed "
+		     "[dri] ATIDRIScreenInit failed "
 		     "(DRM version = %d.%d.%d, expected 1.0.x).  "
 		     "Disabling DRI.\n",
 		     version->version_major,
@@ -906,10 +923,10 @@ Bool ATIDRIScreenInit( ScreenPtr pScreen )
       return FALSE;
    }
    xf86DrvMsg( pScreenInfo->scrnIndex, X_INFO,
-	       "Visual configs initialized\n" );
+	       "[dri] Visual configs initialized\n" );
 
    xf86DrvMsg( pScreenInfo->scrnIndex, X_INFO,
-	       "Block 0 base at 0x%08lx\n", pATI->Block0Base );
+	       "[dri] Block 0 base at 0x%08lx\n", pATI->Block0Base );
 
    return TRUE;
 }
