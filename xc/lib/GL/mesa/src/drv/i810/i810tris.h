@@ -60,7 +60,7 @@ static i810_vertex __inline__ *i810AllocTriangles( i810ContextPtr imesa, int nr)
 
 static i810_vertex __inline__ *i810AllocLine( i810ContextPtr imesa ) 
 {
-   GLuint *start = i810AllocDwords( imesa, 20, PR_LINESTRIP );
+   GLuint *start = i810AllocDwords( imesa, 20, PR_LINES );
    return (i810_vertex *)start;
 }
 
