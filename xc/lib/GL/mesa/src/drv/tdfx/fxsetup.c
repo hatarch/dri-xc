@@ -373,14 +373,15 @@ fxSetupSingleTMU_NoLock(fxMesaContext fxMesa, struct gl_texture_object *tObj)
     else {
         FxU32 tmu;
 
-        if (shared->umaTexMemory) {
-            assert(ti->whichTMU == FX_TMU0);
-        }
-
         if (ti->whichTMU == FX_TMU_BOTH)
             tmu = FX_TMU0;
         else
             tmu = ti->whichTMU;
+
+        if (shared->umaTexMemory) {
+            assert(ti->whichTMU == FX_TMU0);
+            assert(tmu == FX_TMU0);
+        }
 
         if ((ti->info.format == GR_TEXFMT_P_8)
             && (!fxMesa->haveGlobalPaletteTexture)) {
@@ -426,12 +427,22 @@ fxSelectSingleTMUSrc_NoLock(fxMesaContext fxMesa, GLint tmu, FxBool LODblend)
                                GR_COMBINE_FACTOR_ONE_MINUS_LOD_FRACTION,
                                FXFALSE, FXFALSE);
 
-        if (fxMesa->haveTwoTMUs)
-            FX_grTexCombine_NoLock(GR_TMU1,
+        if (fxMesa->haveTwoTMUs) {
+            const struct gl_shared_state *mesaShared = fxMesa->glCtx->Shared;
+            const struct TdfxSharedState *shared = (struct TdfxSharedState *) mesaShared->DriverData;
+            int tmu;
+
+            if (shared->umaTexMemory)
+                tmu = GR_TMU0;
+            else
+                tmu = GR_TMU1;
+
+            FX_grTexCombine_NoLock(tmu,
                                    GR_COMBINE_FUNCTION_LOCAL,
                                    GR_COMBINE_FACTOR_NONE,
                                    GR_COMBINE_FUNCTION_LOCAL,
                                    GR_COMBINE_FACTOR_NONE, FXFALSE, FXFALSE);
+        }
         fxMesa->tmuSrc = FX_TMU_SPLIT;
     }
     else {
