@@ -623,12 +623,20 @@ static void *driMesaCreateContext(Display *dpy, XVisualInfo *vis, void *shared,
 static void driMesaDestroyContext(Display *dpy, int scrn, void *private)
 {
     __DRIcontextPrivate  *pcp   = (__DRIcontextPrivate *)private;
+    __DRIscreenPrivate   *psp;
     __DRIdrawablePrivate *pdp;
     __DRIdrawable        *pdraw;
 
     if (pcp) {
 	pdp = pcp->driDrawablePriv;
 	if (pdp) {
+	    /* Shut down fullscreen mode */
+	    psp = pdp->driScreenPriv;
+	    if (psp->fullscreen) {
+		psp->MesaAPI.CloseFullScreen(pcp);
+		XF86DRICloseFullScreen(dpy, scrn, pdp->draw);
+		psp->fullscreen = NULL;
+	    }
 	    /* Unbind Mesa's drawable from Mesa's context */
 	    (*pcp->driScreenPriv->MesaAPI.UnbindContext)(pcp);
 
@@ -858,6 +866,7 @@ static void driMesaDestroyScreen(Display *dpy, int scrn, void *private)
     __DRIscreenPrivate *psp = (__DRIscreenPrivate *)private;
 
     if (psp) {
+	/* If open, close fullscreen first */
 	if (psp->dummyContextPriv.driScreenPriv) {
 	    (void)XF86DRIDestroyContext(dpy, scrn,
 					psp->dummyContextPriv.contextID);
