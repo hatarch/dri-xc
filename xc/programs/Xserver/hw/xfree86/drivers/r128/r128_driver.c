@@ -206,9 +206,7 @@ typedef enum {
   OPTION_USE_CCE_2D,
 #endif
   OPTION_ENABLE_FP,
-#if 0
   OPTION_CRT,
-#endif
   OPTION_FBDEV
 } R128Opts;
 
@@ -231,9 +229,7 @@ static OptionInfoRec R128Options[] = {
   { OPTION_USE_CCE_2D,   "UseCCEfor2D",      OPTV_BOOLEAN, {0}, FALSE },
 #endif
   { OPTION_ENABLE_FP,    "EnableFP",         OPTV_BOOLEAN, {0}, FALSE },
-#if 0
   { OPTION_CRT,          "CRTOnly",          OPTV_BOOLEAN, {0}, FALSE },
-#endif
   { OPTION_FBDEV,        "UseFBDev",         OPTV_BOOLEAN, {0}, FALSE },
   { -1,                  NULL,               OPTV_NONE,    {0}, FALSE }
 };
@@ -1020,7 +1016,6 @@ static Bool R128PreInitConfig(ScrnInfoPtr pScrn)
 					       OPTION_ENABLE_FP, FALSE))) {
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
 		   "Enabling use of flat panel registers\n");
-#if 0
 	if ((info->CRTOnly = xf86ReturnOptValBool(R128Options,
 						  OPTION_CRT, FALSE))) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
@@ -1030,7 +1025,6 @@ static Bool R128PreInitConfig(ScrnInfoPtr pScrn)
 	    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 		       "Using flat panel for display\n");
 	}
-#endif
     }
 
     if (info->HasPanelRegs) {
@@ -1978,6 +1972,7 @@ static void R128RestoreFPRegisters(ScrnInfoPtr pScrn, R128SavePtr restore)
 {
     R128MMIO_VARS();
 
+    OUTREG(R128_CRTC2_GEN_CNTL,       restore->crtc2_gen_cntl);
     OUTREG(R128_FP_CRTC_H_TOTAL_DISP, restore->fp_crtc_h_total_disp);
     OUTREG(R128_FP_CRTC_V_TOTAL_DISP, restore->fp_crtc_v_total_disp);
     OUTREG(R128_FP_GEN_CNTL,          restore->fp_gen_cntl);
@@ -1986,6 +1981,7 @@ static void R128RestoreFPRegisters(ScrnInfoPtr pScrn, R128SavePtr restore)
     OUTREG(R128_FP_PANEL_CNTL,        restore->fp_panel_cntl);
     OUTREG(R128_FP_V_SYNC_STRT_WID,   restore->fp_v_sync_strt_wid);
     OUTREG(R128_FP_VERT_STRETCH,      restore->fp_vert_stretch);
+    OUTREG(R128_LVDS_GEN_CNTL,        restore->lvds_gen_cntl);
     OUTREG(R128_TMDS_CRC,             restore->tmds_crc);
 }
 
@@ -2121,6 +2117,7 @@ static void R128SaveFPRegisters(ScrnInfoPtr pScrn, R128SavePtr save)
 {
     R128MMIO_VARS();
 
+    save->crtc2_gen_cntl       = INREG(R128_CRTC2_GEN_CNTL);
     save->fp_crtc_h_total_disp = INREG(R128_FP_CRTC_H_TOTAL_DISP);
     save->fp_crtc_v_total_disp = INREG(R128_FP_CRTC_V_TOTAL_DISP);
     save->fp_gen_cntl          = INREG(R128_FP_GEN_CNTL);
@@ -2129,6 +2126,7 @@ static void R128SaveFPRegisters(ScrnInfoPtr pScrn, R128SavePtr save)
     save->fp_panel_cntl        = INREG(R128_FP_PANEL_CNTL);
     save->fp_v_sync_strt_wid   = INREG(R128_FP_V_SYNC_STRT_WID);
     save->fp_vert_stretch      = INREG(R128_FP_VERT_STRETCH);
+    save->lvds_gen_cntl        = INREG(R128_LVDS_GEN_CNTL);
     save->tmds_crc             = INREG(R128_TMDS_CRC);
 }
 
@@ -2357,10 +2355,26 @@ static void R128InitFPRegisters(ScrnInfoPtr pScrn, R128SavePtr orig,
 				R128SavePtr save, DisplayModePtr mode,
 				R128InfoPtr info)
 {
-    int xres = mode->CrtcHDisplay;
-    int yres = mode->CrtcVDisplay;
+    int   xres = mode->CrtcHDisplay;
+    int   yres = mode->CrtcVDisplay;
     float Hratio, Vratio;
-    int disp_end; /* FIXME: remove this! */
+    int   disp_end;
+
+    if (info->CRTOnly) {
+	save->crtc_ext_cntl  |= R128_CRTC_CRT_ON;
+	save->crtc2_gen_cntl  = 0;
+	save->fp_gen_cntl     = orig->fp_gen_cntl;
+	save->fp_gen_cntl    &= ~(R128_FP_FPON |
+				  R128_FP_CRTC_USE_SHADOW_VEND |
+				  R128_FP_CRTC_HORZ_DIV2_EN |
+				  R128_FP_CRTC_HOR_CRT_DIV2_DIS |
+				  R128_FP_USE_SHADOW_EN);
+	save->fp_gen_cntl    |= (R128_FP_SEL_CRTC2 |
+				 R128_FP_CRTC_DONT_SHADOW_VPAR);
+	save->fp_panel_cntl   = orig->fp_panel_cntl & ~R128_FP_DIGON;
+	save->lvds_gen_cntl   = orig->lvds_gen_cntl & ~R128_LVDS_ON;
+	return;
+    }
 
     if (xres > info->PanelXRes) xres = info->PanelXRes;
     if (yres > info->PanelYRes) yres = info->PanelYRes;
@@ -2398,36 +2412,32 @@ static void R128InitFPRegisters(ScrnInfoPtr pScrn, R128SavePtr orig,
     save->fp_crtc_v_total_disp = orig->fp_crtc_v_total_disp;
     save->fp_h_sync_strt_wid   = orig->fp_h_sync_strt_wid;
     save->fp_v_sync_strt_wid   = orig->fp_v_sync_strt_wid;
+    save->lvds_gen_cntl        = orig->lvds_gen_cntl;
 
     save->tmds_crc             = orig->tmds_crc;
 
-#if 0
-    if (info->CRTOnly) {
-	save->crtc_ext_cntl |= R128_CRTC_CRT_ON;
-	save->fp_panel_cntl &= ~(R128_FP_DIGON | R128_FP_BLON);
-	save->fp_gen_cntl   &= ~(R128_FP_FPON);
-	return;
-    }
-#endif
+    /* Disable CRT output by disabling CRT output and setting the CRT
+       DAC to use CRTC2, which we set to 0's.  In the future, we will
+       want to use the dual CRTC capabilities of the R128 to allow both
+       the flat panel and external CRT to either simultaneously display
+       the same image or display two different images. */
+    save->crtc_ext_cntl  &= ~R128_CRTC_CRT_ON;
+    save->dac_cntl       |= R128_DAC_CRT_SEL_CRTC2;
+    save->crtc2_gen_cntl  = 0;
 
-    save->crtc_ext_cntl &= ~R128_CRTC_CRT_ON;
-    save->fp_panel_cntl |= (R128_FP_DIGON | R128_FP_BLON);
-    save->fp_gen_cntl   |= (R128_FP_FPON);
+    save->fp_panel_cntl  |= (R128_FP_DIGON | R128_FP_BLON);
+    save->fp_gen_cntl    |= (R128_FP_FPON);
 
-    save->crtc_gen_cntl &= ~(R128_CRTC_DBL_SCAN_EN |
-			     R128_CRTC_INTERLACE_EN |
-			     R128_CRTC_CSYNC_EN |
-			     R128_CRTC_CUR_EN |
-			     R128_CRTC_CUR_MODE_MASK |
-			     R128_CRTC_ICON_EN |
-			     R128_CRTC_EXT_DISP_EN |
-			     R128_CRTC_EN |
-			     R128_CRTC_DISP_REQ_EN_B);
-    save->crtc_gen_cntl |= R128_CRTC_EXT_DISP_EN | R128_CRTC_EN;
-
-#if 0
-    save->crtc_pitch = xres/8;
-#endif
+    save->crtc_gen_cntl  &= ~(R128_CRTC_DBL_SCAN_EN |
+			      R128_CRTC_INTERLACE_EN |
+			      R128_CRTC_CSYNC_EN |
+			      R128_CRTC_CUR_EN |
+			      R128_CRTC_CUR_MODE_MASK |
+			      R128_CRTC_ICON_EN |
+			      R128_CRTC_EXT_DISP_EN |
+			      R128_CRTC_EN |
+			      R128_CRTC_DISP_REQ_EN_B);
+    save->crtc_gen_cntl  |= R128_CRTC_EXT_DISP_EN | R128_CRTC_EN;
 
     disp_end = xres/8 - 1;
     save->crtc_h_total_disp = ((disp_end << R128_CRTC_H_DISP_SHIFT) |

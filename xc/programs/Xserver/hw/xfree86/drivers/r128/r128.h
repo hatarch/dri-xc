@@ -103,7 +103,7 @@ typedef struct {
     CARD32     amcgpio_en_reg;
     CARD32     amcgpio_mask;
 
-				/* Crtc registers */
+				/* CRTC registers */
     CARD32     crtc_gen_cntl;
     CARD32     crtc_ext_cntl;
     CARD32     dac_cntl;
@@ -115,6 +115,9 @@ typedef struct {
     CARD32     crtc_offset_cntl;
     CARD32     crtc_pitch;
 
+				/* CRTC2 registers */
+    CARD32     crtc2_gen_cntl;
+
 				/* Flat panel registers */
     CARD32     fp_crtc_h_total_disp;
     CARD32     fp_crtc_v_total_disp;
@@ -124,6 +127,7 @@ typedef struct {
     CARD32     fp_panel_cntl;
     CARD32     fp_v_sync_strt_wid;
     CARD32     fp_vert_stretch;
+    CARD32     lvds_gen_cntl;
     CARD32     tmds_crc;
 
 				/* Computed values for PLL */
