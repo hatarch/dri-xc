@@ -56,6 +56,16 @@ extern void radeonVtxfmtUnbindContext( GLcontext *ctx );
 
 extern void radeon_copy_to_current( GLcontext *ctx );
 
+#define DFN( FUNC, CACHE)				\
+do {							\
+   char *start = (char *)&FUNC;				\
+   char *end = (char *)&FUNC##_end;			\
+   insert_at_head( &CACHE, dfn );			\
+   dfn->key = key;					\
+   dfn->code = ALIGN_MALLOC( end - start, 16 );		\
+   memcpy (dfn->code, start, end - start);		\
+}							\
+while ( 0 )
 
 #define FIXUP( CODE, OFFSET, CHECKVAL, NEWVAL )	\
 do {						\

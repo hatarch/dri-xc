@@ -41,6 +41,31 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #if defined(USE_X86_ASM)
 
+#define EXTERN( FUNC )		\
+extern const char *FUNC;	\
+extern const char *FUNC##_end
+
+EXTERN ( _x86_Normal3fv );
+EXTERN ( _x86_Normal3f );
+EXTERN ( _x86_Vertex3fv_6 );
+EXTERN ( _x86_Vertex3fv_8 );
+EXTERN ( _x86_Vertex3fv );
+EXTERN ( _x86_Vertex3f_4 );
+EXTERN ( _x86_Vertex3f_6 );
+EXTERN ( _x86_Vertex3f );
+EXTERN ( _x86_Color4ubv_ub );
+EXTERN ( _x86_Color4ubv_4f );
+EXTERN ( _x86_Color4ub_ub );
+EXTERN ( _x86_Color3fv_3f );
+EXTERN ( _x86_Color3f_3f );
+EXTERN ( _x86_TexCoord2fv );
+EXTERN ( _x86_TexCoord2f );
+EXTERN ( _x86_MultiTexCoord2fvARB );
+EXTERN ( _x86_MultiTexCoord2fvARB_2 );
+EXTERN ( _x86_MultiTexCoord2fARB );
+EXTERN ( _x86_MultiTexCoord2fARB_2 );
+
+
 /* Build specialized versions of the immediate calls on the fly for
  * the current state.  Generic x86 versions.
  */
@@ -51,32 +76,12 @@ struct dynfn *radeon_makeX86Vertex3f( GLcontext *ctx, int key )
    struct dynfn *dfn = MALLOC_STRUCT( dynfn );
 
    if (RADEON_DEBUG & DEBUG_CODEGEN)
-      fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key );
+      fprintf(stderr, "%s 0x%08x %d\n", __FUNCTION__, key, vb.vertex_size );
 
    switch (vb.vertex_size) {
    case 4: {
-      static  char temp[] = {
-	 0x8b, 0x0d, 0,0,0,0,    	/* mov    DMAPTR,%ecx */
-	 0x8b, 0x44, 0x24, 0x04,       	/* mov    0x4(%esp,1),%eax */
-	 0x8b, 0x54, 0x24, 0x08,       	/* mov    0x8(%esp,1),%edx */
-	 0x89, 0x01,                	/* mov    %eax,(%ecx) */
-	 0x89, 0x51, 0x04,             	/* mov    %edx,0x4(%ecx) */
-	 0x8b, 0x44, 0x24, 0x0c,       	/* mov    0xc(%esp,1),%eax */
-	 0x8b, 0x15, 0,0,0,0,    	/* mov    VERTEX[3],%edx */
-	 0x89, 0x41, 0x08,             	/* mov    %eax,0x8(%ecx) */
-	 0x89, 0x51, 0x0c,             	/* mov    %edx,0xc(%ecx) */
-	 0xa1, 0, 0, 0, 0,       	/* mov    COUNTER,%eax */
-	 0x83, 0xc1, 0x10,             	/* add    $0x10,%ecx */
-	 0x48,                   	/* dec    %eax */
-	 0x89, 0x0d, 0,0,0,0,    	/* mov    %ecx,DMAPTR */
-	 0xa3, 0, 0, 0, 0,      	/* mov    %eax,COUNTER */
-	 0x74, 0x01,                	/* je     +1 */
-	 0xc3,                   	/* ret     */
-	 0xff, 0x25, 0,0,0,0    	/* jmp    *NOTIFY */
-      };
 
-      dfn->code = ALIGN_MALLOC( sizeof(temp), 16 );
-      memcpy (dfn->code, temp, sizeof(temp));
+      DFN ( _x86_Vertex3f_4, rmesa->vb.dfn_cache.Vertex3f );
       FIXUP(dfn->code, 2, 0x0, (int)&vb.dmaptr);
       FIXUP(dfn->code, 25, 0x0, (int)&vb.vertex[3]);
       FIXUP(dfn->code, 36, 0x0, (int)&vb.counter);
@@ -86,34 +91,8 @@ struct dynfn *radeon_makeX86Vertex3f( GLcontext *ctx, int key )
       break;
    }
    case 6: {
-      static  char temp[] = {
-	 0x57,                   	/* push   %edi */
-	 0x8b, 0x3d, 0, 0, 0, 0,    	/* mov    DMAPTR,%edi */
-	 0x8b, 0x44, 0x24, 0x8,       	/* mov    0x8(%esp,1),%eax */
-	 0x8b, 0x54, 0x24, 0xc,       	/* mov    0xc(%esp,1),%edx */
-	 0x8b, 0x4c, 0x24, 0x10,       	/* mov    0x10(%esp,1),%ecx */
-	 0x89, 0x07,                	/* mov    %eax,(%edi) */
-	 0x89, 0x57, 0x04,             	/* mov    %edx,0x4(%edi) */
-	 0x89, 0x4f, 0x08,             	/* mov    %ecx,0x8(%edi) */
-	 0xa1, 0, 0, 0, 0,       	/* mov    VERTEX[3],%eax */
-	 0x8b, 0x15, 0, 0, 0, 0,    	/* mov    VERTEX[4],%edx */
-	 0x8b, 0x0d, 0, 0, 0, 0,    	/* mov    VERTEX[5],%ecx */
-	 0x89, 0x47, 0x0c,             	/* mov    %eax,0xc(%edi) */
-	 0x89, 0x57, 0x10,             	/* mov    %edx,0x10(%edi) */
-	 0x89, 0x4f, 0x14,             	/* mov    %ecx,0x14(%edi) */
-	 0x83, 0xc7, 0x18,             	/* add    $0x18,%edi */
-	 0xa1, 0, 0, 0, 0,       	/* mov    COUNTER,%eax */
-	 0x89, 0x3d, 0, 0, 0, 0,    	/* mov    %edi,DMAPTR */
-	 0x48,                   	/* dec    %eax */
-	 0x5f,                   	/* pop    %edi */
-	 0xa3, 0, 0, 0, 0,       	/* mov    %eax,COUNTER */
-	 0x74, 0x01,                	/* je     +1 */
-	 0xc3,                   	/* ret     */
-	 0xff, 0x25, 0,0,0,0,    	/* jmp    *NOTIFY */
-      };
 
-      dfn->code = ALIGN_MALLOC( sizeof(temp), 16 );
-      memcpy (dfn->code, temp, sizeof(temp));
+      DFN ( _x86_Vertex3f_6, rmesa->vb.dfn_cache.Vertex3f );
       FIXUP(dfn->code, 3, 0x0, (int)&vb.dmaptr);
       FIXUP(dfn->code, 28, 0x0, (int)&vb.vertex[3]);
       FIXUP(dfn->code, 34, 0x0, (int)&vb.vertex[4]);
@@ -125,37 +104,8 @@ struct dynfn *radeon_makeX86Vertex3f( GLcontext *ctx, int key )
       break;
    }
    default: {
-      /* Repz convenient as it's possible to emit code for any size
-       * vertex with little tweaking.  Might as well read vertsize
-       * though, and have only one of these.
-       */
-      static  char temp[] = {
-	 0x57,                     	/* push   %edi */
-	 0x56,                     	/* push   %esi */
-	 0xbe, 0, 0, 0, 0,         	/* mov    $VERTEX+3,%esi */
-	 0x8b, 0x3d, 0, 0, 0, 0,    	/* mov    DMAPTR,%edi */
-	 0x8b, 0x44, 0x24, 0x0c,        /* mov    0x0c(%esp,1),%eax */
-	 0x8b, 0x54, 0x24, 0x10,        /* mov    0x10(%esp,1),%edx */
-	 0x8b, 0x4c, 0x24, 0x14,        /* mov    0x14(%esp,1),%ecx */
-	 0x89, 0x07,                	/* mov    %eax,(%edi) */
-	 0x89, 0x57, 0x04,             	/* mov    %edx,0x4(%edi) */
-	 0x89, 0x4f, 0x08,             	/* mov    %ecx,0x8(%edi) */
-	 0x83, 0xc7, 0x0c,             	/* add    $0xc,%edi */
-	 0xb9, 0, 0, 0, 0,         	/* mov    $VERTSIZE-3,%ecx */
-	 0xf3, 0xa5,                	/* repz movsl %ds:(%esi),%es:(%edi)*/
-	 0xa1, 0, 0, 0, 0,         	/* mov    COUNTER,%eax */
-	 0x89, 0x3d, 0, 0, 0, 0,    	/* mov    %edi,DMAPTR */
-	 0x48,                     	/* dec    %eax */
-	 0xa3, 0, 0, 0, 0,          	/* mov    %eax,COUNTER */
-	 0x5e,                     	/* pop    %esi */
-	 0x5f,                     	/* pop    %edi */
-	 0x74, 0x01,                	/* je     +1 */
-	 0xc3,                     	/* ret     */
-	 0xff, 0x25, 0, 0, 0, 0    	/* jmp    NOTIFY */
-      };
 
-      dfn->code = ALIGN_MALLOC( sizeof(temp), 16 );
-      memcpy (dfn->code, temp, sizeof(temp));
+      DFN ( _x86_Vertex3f, rmesa->vb.dfn_cache.Vertex3f );
       FIXUP(dfn->code, 3, 0x0, (int)&vb.vertex[3]);
       FIXUP(dfn->code, 9, 0x0, (int)&vb.dmaptr);
       FIXUP(dfn->code, 37, 0x0, vb.vertex_size-3);
@@ -167,8 +117,6 @@ struct dynfn *radeon_makeX86Vertex3f( GLcontext *ctx, int key )
    }
    }
 
-   insert_at_head( &rmesa->vb.dfn_cache.Vertex3f, dfn );
-   dfn->key = key;
    return dfn;
 }
 
@@ -180,37 +128,12 @@ struct dynfn *radeon_makeX86Vertex3fv( GLcontext *ctx, int key )
    struct dynfn *dfn = MALLOC_STRUCT( dynfn );
 
    if (RADEON_DEBUG & DEBUG_CODEGEN)
-      fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key );
+      fprintf(stderr, "%s 0x%08x %d\n", __FUNCTION__, key, vb.vertex_size );
 
    switch (vb.vertex_size) {
    case 6: {
-      static  char temp[] = {
-	 0xa1, 0x00, 0x00, 0, 0,       	/* mov    0x0,%eax */
-	 0x8b, 0x4c, 0x24, 0x04,       	/* mov    0x4(%esp,1),%ecx */
-	 0x8b, 0x11,                	/* mov    (%ecx),%edx */
-	 0x89, 0x10,                	/* mov    %edx,(%eax) */
-	 0x8b, 0x51, 0x04,             	/* mov    0x4(%ecx),%edx */
-	 0x8b, 0x49, 0x08,             	/* mov    0x8(%ecx),%ecx */
-	 0x89, 0x50, 0x04,             	/* mov    %edx,0x4(%eax) */
-	 0x89, 0x48, 0x08,             	/* mov    %ecx,0x8(%eax) */
-	 0x8b, 0x15, 0x1c, 0, 0, 0,    	/* mov    0x1c,%edx */
-	 0x8b, 0x0d, 0x20, 0, 0, 0,    	/* mov    0x20,%ecx */
-	 0x89, 0x50, 0x0c,             	/* mov    %edx,0xc(%eax) */
-	 0x89, 0x48, 0x10,             	/* mov    %ecx,0x10(%eax) */
-	 0x8b, 0x15, 0x24, 0, 0, 0,    	/* mov    0x24,%edx */
-	 0x89, 0x50, 0x14,             	/* mov    %edx,0x14(%eax) */
-	 0x83, 0xc0, 0x18,             	/* add    $0x18,%eax */
-	 0xa3, 0x00, 0x00, 0, 0,       	/* mov    %eax,0x0 */
-	 0xa1, 0x04, 0x00, 0, 0,       	/* mov    0x4,%eax */
-	 0x48,                   	/* dec    %eax */
-	 0xa3, 0x04, 0x00, 0, 0,       	/* mov    %eax,0x4 */
-	 0x74, 0x01,                	/* je     2a4 <.f11> */
-	 0xc3,                   	/* ret     */
-	 0xff, 0x25, 0x08, 0, 0, 0,    	/* jmp    *0x8 */
-      };
 
-      dfn->code = ALIGN_MALLOC( sizeof(temp), 16 );
-      memcpy (dfn->code, temp, sizeof(temp));
+      DFN ( _x86_Vertex3fv_6, rmesa->vb.dfn_cache.Vertex3fv );
       FIXUP(dfn->code, 1, 0x00000000, (int)&vb.dmaptr);
       FIXUP(dfn->code, 27, 0x0000001c, (int)&vb.vertex[3]);
       FIXUP(dfn->code, 33, 0x00000020, (int)&vb.vertex[4]);
@@ -224,37 +147,8 @@ struct dynfn *radeon_makeX86Vertex3fv( GLcontext *ctx, int key )
    
 
    case 8: {
-      static  char temp[] = {
-	 0xa1, 0x00, 0x00, 0, 0,       	/* mov    0x0,%eax */
-	 0x8b, 0x4c, 0x24, 0x04,       	/* mov    0x4(%esp,1),%ecx */
-	 0x8b, 0x11,                	/* mov    (%ecx),%edx */
-	 0x89, 0x10,                	/* mov    %edx,(%eax) */
-	 0x8b, 0x51, 0x04,             	/* mov    0x4(%ecx),%edx */
-	 0x8b, 0x49, 0x08,             	/* mov    0x8(%ecx),%ecx */
-	 0x89, 0x50, 0x04,             	/* mov    %edx,0x4(%eax) */
-	 0x89, 0x48, 0x08,             	/* mov    %ecx,0x8(%eax) */
-	 0x8b, 0x15, 0x1c, 0, 0, 0,    	/* mov    0x1c,%edx */
-	 0x8b, 0x0d, 0x20, 0, 0, 0,    	/* mov    0x20,%ecx */
-	 0x89, 0x50, 0x0c,             	/* mov    %edx,0xc(%eax) */
-	 0x89, 0x48, 0x10,             	/* mov    %ecx,0x10(%eax) */
-	 0x8b, 0x15, 0x1c, 0, 0, 0,    	/* mov    0x1c,%edx */
-	 0x8b, 0x0d, 0x20, 0, 0, 0,    	/* mov    0x20,%ecx */
-	 0x89, 0x50, 0x14,             	/* mov    %edx,0x14(%eax) */
-	 0x89, 0x48, 0x18,             	/* mov    %ecx,0x18(%eax) */
-	 0x8b, 0x15, 0x24, 0, 0, 0,    	/* mov    0x24,%edx */
-	 0x89, 0x50, 0x1c,             	/* mov    %edx,0x1c(%eax) */
-	 0x83, 0xc0, 0x20,             	/* add    $0x20,%eax */
-	 0xa3, 0x00, 0x00, 0, 0,       	/* mov    %eax,0x0 */
-	 0xa1, 0x04, 0x00, 0, 0,       	/* mov    0x4,%eax */
-	 0x48,                   	/* dec    %eax */
-	 0xa3, 0x04, 0x00, 0, 0,       	/* mov    %eax,0x4 */
-	 0x74, 0x01,                	/* je     2a4 <.f11> */
-	 0xc3,                   	/* ret     */
-	 0xff, 0x25, 0x08, 0, 0, 0,    	/* jmp    *0x8 */
-      };
 
-      dfn->code = ALIGN_MALLOC( sizeof(temp), 16 );
-      memcpy (dfn->code, temp, sizeof(temp));
+      DFN ( _x86_Vertex3fv_8, rmesa->vb.dfn_cache.Vertex3fv );
       FIXUP(dfn->code, 1, 0x00000000, (int)&vb.dmaptr);
       FIXUP(dfn->code, 27, 0x0000001c, (int)&vb.vertex[3]);
       FIXUP(dfn->code, 33, 0x00000020, (int)&vb.vertex[4]);
@@ -271,38 +165,8 @@ struct dynfn *radeon_makeX86Vertex3fv( GLcontext *ctx, int key )
 
 
    default: {
-      /* Repz convenient as it's possible to emit code for any size
-       * vertex with little tweaking.  Might as well read vertsize
-       * though, and have only one of these.
-       */
-      static  char temp[] = {
-	 0x8b, 0x54, 0x24, 0x04,        /* mov    0x4(%esp,1),%edx */
-	 0x57,                   	/* push   %edi */
-	 0x56,                   	/* push   %esi */
-	 0x8b, 0x3d, 1,1,1,1,    	/* mov    DMAPTR,%edi */
-	 0x8b, 0x02,                	/* mov    (%edx),%eax */
-	 0x8b, 0x4a, 0x04,             	/* mov    0x4(%edx),%ecx */
-	 0x8b, 0x72, 0x08,             	/* mov    0x8(%edx),%esi */
-	 0x89, 0x07,                	/* mov    %eax,(%edi) */
-	 0x89, 0x4f, 0x04,             	/* mov    %ecx,0x4(%edi) */
-	 0x89, 0x77, 0x08,             	/* mov    %esi,0x8(%edi) */
-	 0x83, 0xc7, 0x0c,             	/* add    $0xc,%edi */
-	 0xb9, 0x06, 0x00, 0x00, 0x00,  /* mov    $VERTSIZE-3,%ecx */
-	 0xbe, 0x58, 0x00, 0x00, 0x00,	/* mov    $VERTEX[3],%esi */
-	 0xf3, 0xa5,                	/* repz movsl %ds:(%esi),%es:(%edi)*/
-	 0x89, 0x3d, 1, 1, 1, 1,    	/* mov    %edi,DMAPTR */
-	 0xa1, 2, 2, 2, 2,       	/* mov    COUNTER,%eax */
-	 0x5e,                   	/* pop    %esi */
-	 0x5f,                   	/* pop    %edi */
-	 0x48,                   	/* dec    %eax */
-	 0xa3, 2, 2, 2, 2,       	/* mov    %eax,COUNTER */
-	 0x74, 0x01,                	/* je     +1 */
-	 0xc3,                     	/* ret     */
-	 0xff, 0x25, 0, 0, 0, 0    	/* jmp    NOTIFY */
-      };
 
-      dfn->code = ALIGN_MALLOC( sizeof(temp), 16 );
-      memcpy (dfn->code, temp, sizeof(temp));
+      DFN ( _x86_Vertex3fv, rmesa->vb.dfn_cache.Vertex3fv );
       FIXUP(dfn->code, 8, 0x01010101, (int)&vb.dmaptr);
       FIXUP(dfn->code, 32, 0x00000006, vb.vertex_size-3);
       FIXUP(dfn->code, 37, 0x00000058, (int)&vb.vertex[3]);
@@ -314,31 +178,20 @@ struct dynfn *radeon_makeX86Vertex3fv( GLcontext *ctx, int key )
    }
    }
 
-   insert_at_head( &rmesa->vb.dfn_cache.Vertex3fv, dfn );
-   dfn->key = key;
    return dfn;
 }
-
-extern const char *_x86_3fv_3f;
-extern const char *_x86_3fv_3f_end;
-
 
 struct dynfn *radeon_makeX86Normal3fv( GLcontext *ctx, int key )
 {
    struct dynfn *dfn = MALLOC_STRUCT( dynfn );
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   char *start = (char *)&_x86_3fv_3f;
-   char *end = (char *)&_x86_3fv_3f_end;
    int i = 0;
 
    if (RADEON_DEBUG & DEBUG_CODEGEN)
       fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key );
 
-   insert_at_head( &rmesa->vb.dfn_cache.Normal3fv, dfn );
-   dfn->key = key;
-   dfn->code = ALIGN_MALLOC( end - start, 16 );
+   DFN ( _x86_Normal3fv, rmesa->vb.dfn_cache.Normal3fv );
 
-   memcpy (dfn->code, start, end - start);
    FIXUP2(dfn->code, i, 0x0, (int)vb.normalptr); 
    FIXUP2(dfn->code, i, 0x4, 4+(int)vb.normalptr); 
    FIXUP2(dfn->code, i, 0x8, 8+(int)vb.normalptr); 
@@ -348,27 +201,13 @@ struct dynfn *radeon_makeX86Normal3fv( GLcontext *ctx, int key )
 
 struct dynfn *radeon_makeX86Normal3f( GLcontext *ctx, int key )
 {
-   static  char temp[] = {
-      0xba, 0x78, 0x56, 0x34, 0x12,    	/*  mov    $DEST,%edx */
-      0x8b, 0x44, 0x24, 0x04,          	/*  mov    0x4(%esp,1),%eax */
-      0x89, 0x02,                	/*  mov    %eax,(%edx) */
-      0x8b, 0x44, 0x24, 0x08,          	/*  mov    0x8(%esp,1),%eax */
-      0x89, 0x42, 0x04,             	/*  mov    %eax,0x4(%edx) */
-      0x8b, 0x44, 0x24, 0x0c,          	/*  mov    0xc(%esp,1),%eax */
-      0x89, 0x42, 0x08,             	/*  mov    %eax,0x8(%edx) */
-      0xc3,                     	/*  ret     */
-   };
-
    struct dynfn *dfn = MALLOC_STRUCT( dynfn );
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
    if (RADEON_DEBUG & DEBUG_CODEGEN)
       fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key );
 
-   insert_at_head( &rmesa->vb.dfn_cache.Normal3f, dfn );
-   dfn->key = key;
-   dfn->code = ALIGN_MALLOC( sizeof(temp), 16 );
-   memcpy (dfn->code, temp, sizeof(temp));
+   DFN ( _x86_Normal3f, rmesa->vb.dfn_cache.Normal3f );
    FIXUP(dfn->code, 1, 0x12345678, (int)vb.normalptr); 
    return dfn;
 }
@@ -378,55 +217,18 @@ struct dynfn *radeon_makeX86Color4ubv( GLcontext *ctx, int key )
    struct dynfn *dfn = MALLOC_STRUCT( dynfn );
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
-   insert_at_head( &rmesa->vb.dfn_cache.Color4ubv, dfn );
-   dfn->key = key;
 
    if (RADEON_DEBUG & DEBUG_CODEGEN)
       fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key );
 
    if (key & RADEON_CP_VC_FRMT_PKCOLOR) {
-      static  char temp[] = {
-	 0x8b, 0x44, 0x24, 0x04,        /*  mov    0x4(%esp,1),%eax */
-	 0xba, 0x78, 0x56, 0x34, 0x12,  /*  mov    $DEST,%edx */
-	 0x8b, 0x00,                	/*  mov    (%eax),%eax */
-	 0x89, 0x02,               	/*  mov    %eax,(%edx) */
-	 0xc3,                     	/*  ret     */
-      };
-
-      dfn->code = ALIGN_MALLOC( sizeof(temp), 16 );
-      memcpy (dfn->code, temp, sizeof(temp));
+      DFN ( _x86_Color4ubv_ub, rmesa->vb.dfn_cache.Color4ubv);
       FIXUP(dfn->code, 5, 0x12345678, (int)vb.ubytecolorptr); 
       return dfn;
    } 
    else {
-      static  char temp[] = {
-	 0x53,					/* push   %ebx */
-	 0xba, 0x00, 0x00, 0x00, 0x00,       	/* mov    $0x0,%edx */
-	 0x31, 0xc0,                    	/* xor    %eax,%eax */
-	 0x31, 0xc9,                    	/* xor    %ecx,%ecx */
-	 0x8b, 0x5c, 0x24, 0x08,		/* mov	  0x8(%esp,1), %ebx */
-	 0x8b, 0x1b,				/* mov    (%ebx), %ebx */
-	 0x88, 0xd8,				/* mov    %bl, %al */
-	 0x88, 0xf9, 	         		/* mov    %bh, %cl */
-	 0x8b, 0x04, 0x82,              	/* mov    (%edx,%eax,4),%eax */
-	 0x8b, 0x0c, 0x8a,              	/* mov    (%edx,%ecx,4),%ecx */
-	 0xa3, 0xaf, 0xbe, 0xad, 0xde,       	/* mov    %eax,0xdeadbeaf */
-	 0x89, 0x0d, 0xaf, 0xbe, 0xad, 0xde,   	/* mov    %ecx,0xdeadbeaf */
-	 0x31, 0xc0,                    	/* xor    %eax,%eax */
-	 0x31, 0xc9,                    	/* xor    %ecx,%ecx */
-	 0xc1, 0xeb, 0x10,			/* shr    $0x10, %ebx */
-	 0x88, 0xd8,				/* mov    %bl, %al */
-	 0x88, 0xf9, 	         		/* mov    %bh, %cl */
-	 0x8b, 0x04, 0x82,               	/* mov    (%edx,%eax,4),%eax */
-	 0x8b, 0x0c, 0x8a,               	/* mov    (%edx,%ecx,4),%ecx */
-	 0xa3, 0xaf, 0xbe, 0xad, 0xde,       	/* mov    %eax,0xdeadbeaf */
-	 0x89, 0x0d, 0xaf, 0xbe, 0xad, 0xde,   	/* mov    %ecx,0xdeadbeaf */
-	 0x5b,                      		/* pop    %ebx */
-	 0xc3,                          	/* ret     */
-      };
 
-      dfn->code = ALIGN_MALLOC( sizeof(temp), 16 );
-      memcpy (dfn->code, temp, sizeof(temp));
+      DFN ( _x86_Color4ubv_4f, rmesa->vb.dfn_cache.Color4ubv);
       FIXUP(dfn->code, 2, 0x00000000, (int)_mesa_ubyte_to_float_color_tab); 
       FIXUP(dfn->code, 27, 0xdeadbeaf, (int)vb.floatcolorptr); 
       FIXUP(dfn->code, 33, 0xdeadbeaf, (int)vb.floatcolorptr+4); 
@@ -442,28 +244,10 @@ struct dynfn *radeon_makeX86Color4ub( GLcontext *ctx, int key )
       fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key );
 
    if (key & RADEON_CP_VC_FRMT_PKCOLOR) {
-      /* XXX push/pop */
-      static  char temp[] = {
-	 0x53,                     	/* push   %ebx */
-	 0x8b, 0x44, 0x24, 0x08,          	/* mov    0x8(%esp,1),%eax */
-	 0x8b, 0x54, 0x24, 0x0c,          	/* mov    0xc(%esp,1),%edx */
-	 0x8b, 0x4c, 0x24, 0x10,          	/* mov    0x10(%esp,1),%ecx */
-	 0x8b, 0x5c, 0x24, 0x14,          	/* mov    0x14(%esp,1),%ebx */
-	 0xa2, 0, 0, 0, 0,		/* mov    %al,DEST */
-	 0x88, 0x15, 0, 0, 0, 0,	/* mov    %dl,DEST+1 */
-	 0x88, 0x0d, 0, 0, 0, 0,	/* mov    %cl,DEST+2 */
-	 0x88, 0x1d, 0, 0, 0, 0,	/* mov    %bl,DEST+3 */
-	 0x5b,                      	/* pop    %ebx */
-	 0xc3,                     	/* ret     */
-      };
-
       struct dynfn *dfn = MALLOC_STRUCT( dynfn );
       radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-      insert_at_head( &rmesa->vb.dfn_cache.Color4ub, dfn );
-      dfn->key = key;
 
-      dfn->code = ALIGN_MALLOC( sizeof(temp), 16 );
-      memcpy (dfn->code, temp, sizeof(temp));
+      DFN ( _x86_Color4ub_ub, rmesa->vb.dfn_cache.Color4ub );
       FIXUP(dfn->code, 18, 0x0, (int)vb.ubytecolorptr); 
       FIXUP(dfn->code, 24, 0x0, (int)vb.ubytecolorptr+1); 
       FIXUP(dfn->code, 30, 0x0, (int)vb.ubytecolorptr+2); 
@@ -481,28 +265,13 @@ struct dynfn *radeon_makeX86Color3fv( GLcontext *ctx, int key )
       return 0;
    else
    {
-      static  char temp[] = {
-	 0x8b, 0x44, 0x24, 0x04,          	/* mov    0x4(%esp,1),%eax */
-	 0xba, 0, 0, 0, 0,         	/* mov    $DEST,%edx */
-	 0x8b, 0x08,                	/* mov    (%eax),%ecx */
-	 0x89, 0x0a,                	/* mov    %ecx,(%edx) */
-	 0x8b, 0x48, 0x04,             	/* mov    0x4(%eax),%ecx */
-	 0x89, 0x4a, 0x04,             	/* mov    %ecx,0x4(%edx) */
-	 0x8b, 0x48, 0x08,             	/* mov    0x8(%eax),%ecx */
-	 0x89, 0x4a, 0x08,             	/* mov    %ecx,0x8(%edx) */
-	 0xc3,                     	/* ret    */
-      };
-
       struct dynfn *dfn = MALLOC_STRUCT( dynfn );
       radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
       if (RADEON_DEBUG & DEBUG_CODEGEN)
 	 fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key );
 
-      insert_at_head( &rmesa->vb.dfn_cache.Color3fv, dfn );
-      dfn->key = key;
-      dfn->code = ALIGN_MALLOC( sizeof(temp), 16 );
-      memcpy (dfn->code, temp, sizeof(temp));
+      DFN ( _x86_Color3fv_3f, rmesa->vb.dfn_cache.Color3fv );
       FIXUP(dfn->code, 5, 0x0, (int)vb.floatcolorptr); 
       return dfn;
    }
@@ -514,27 +283,13 @@ struct dynfn *radeon_makeX86Color3f( GLcontext *ctx, int key )
       return 0;
    else
    {
-      static  char temp[] = {
-	 0xba, 0x78, 0x56, 0x34, 0x12,    	/*  mov    $DEST,%edx */
-	 0x8b, 0x44, 0x24, 0x04,          	/*  mov    0x4(%esp,1),%eax */
-	 0x89, 0x02,                	/*  mov    %eax,(%edx) */
-	 0x8b, 0x44, 0x24, 0x08,          	/*  mov    0x8(%esp,1),%eax */
-	 0x89, 0x42, 0x04,             	/*  mov    %eax,0x4(%edx) */
-	 0x8b, 0x44, 0x24, 0x0c,          	/*  mov    0xc(%esp,1),%eax */
-	 0x89, 0x42, 0x08,             	/*  mov    %eax,0x8(%edx) */
-	 0xc3,                     	/*  ret     */
-      };
-
       struct dynfn *dfn = MALLOC_STRUCT( dynfn );
       radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
       if (RADEON_DEBUG & DEBUG_CODEGEN)
 	 fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key );
 
-      insert_at_head( &rmesa->vb.dfn_cache.Color3f, dfn );
-      dfn->key = key;
-      dfn->code = ALIGN_MALLOC( sizeof(temp), 16 );
-      memcpy (dfn->code, temp, sizeof(temp));
+      DFN ( _x86_Color3f_3f, rmesa->vb.dfn_cache.Color3f );
       FIXUP(dfn->code, 1, 0x12345678, (int)vb.floatcolorptr); 
       return dfn;
    }
@@ -544,15 +299,6 @@ struct dynfn *radeon_makeX86Color3f( GLcontext *ctx, int key )
 
 struct dynfn *radeon_makeX86TexCoord2fv( GLcontext *ctx, int key )
 {
-   static  char temp[] = {
-      0x8b, 0x44, 0x24, 0x04,          	/* mov    0x4(%esp,1),%eax */
-      0xba, 0x78, 0x56, 0x34, 0x12,     /* mov    $DEST,%edx */
-      0x8b, 0x08,                	/* mov    (%eax),%ecx */
-      0x8b, 0x40, 0x04,             	/* mov    0x4(%eax),%eax */
-      0x89, 0x0a,                	/* mov    %ecx,(%edx) */
-      0x89, 0x42, 0x04,             	/* mov    %eax,0x4(%edx) */
-      0xc3,                     	/* ret     */
-   };
 
    struct dynfn *dfn = MALLOC_STRUCT( dynfn );
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
@@ -560,24 +306,13 @@ struct dynfn *radeon_makeX86TexCoord2fv( GLcontext *ctx, int key )
    if (RADEON_DEBUG & DEBUG_CODEGEN)
       fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key );
 
-   insert_at_head( &rmesa->vb.dfn_cache.TexCoord2fv, dfn );
-   dfn->key = key;
-   dfn->code = ALIGN_MALLOC( sizeof(temp), 16 );
-   memcpy (dfn->code, temp, sizeof(temp));
+   DFN ( _x86_TexCoord2fv, rmesa->vb.dfn_cache.TexCoord2fv );
    FIXUP(dfn->code, 5, 0x12345678, (int)vb.texcoordptr[0]); 
    return dfn;
 }
 
 struct dynfn *radeon_makeX86TexCoord2f( GLcontext *ctx, int key )
 {
-   static  char temp[] = {
-      0xba, 0x78, 0x56, 0x34, 0x12,    	/* mov    $DEST,%edx */
-      0x8b, 0x44, 0x24, 0x04,          	/* mov    0x4(%esp,1),%eax */
-      0x8b, 0x4c, 0x24, 0x08,          	/* mov    0x8(%esp,1),%ecx */
-      0x89, 0x02,                	/* mov    %eax,(%edx) */
-      0x89, 0x4a, 0x04,             	/* mov    %ecx,0x4(%edx) */
-      0xc3,                     	/* ret     */
-   };
 
    struct dynfn *dfn = MALLOC_STRUCT( dynfn );
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
@@ -585,16 +320,14 @@ struct dynfn *radeon_makeX86TexCoord2f( GLcontext *ctx, int key )
    if (RADEON_DEBUG & DEBUG_CODEGEN)
       fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key );
 
-   insert_at_head( &rmesa->vb.dfn_cache.TexCoord2f, dfn );
-   dfn->key = key;
-   dfn->code = ALIGN_MALLOC( sizeof(temp), 16 );
-   memcpy (dfn->code, temp, sizeof(temp));
+   DFN ( _x86_TexCoord2f, rmesa->vb.dfn_cache.TexCoord2f );
    FIXUP(dfn->code, 1, 0x12345678, (int)vb.texcoordptr[0]); 
    return dfn;
 }
 
 struct dynfn *radeon_makeX86MultiTexCoord2fvARB( GLcontext *ctx, int key )
 {
+#if 0
    static  char temp[] = {
       0x8b, 0x44, 0x24, 0x04,          	/* mov    0x4(%esp,1),%eax */
       0x8b, 0x4c, 0x24, 0x08,          	/* mov    0x8(%esp,1),%ecx */
@@ -607,7 +340,6 @@ struct dynfn *radeon_makeX86MultiTexCoord2fvARB( GLcontext *ctx, int key )
       0x89, 0x88, 0, 0, 0, 0,/* mov    %ecx,DEST+8(%eax) */
       0xc3,                     	/* ret     */
    };
-
    static char temp2[] = {
       0x8b, 0x44, 0x24, 0x04,          	/* mov    0x4(%esp,1),%eax */
       0x8b, 0x4c, 0x24, 0x08,          	/* mov    0x8(%esp,1),%ecx */
@@ -620,6 +352,7 @@ struct dynfn *radeon_makeX86MultiTexCoord2fvARB( GLcontext *ctx, int key )
       0x89, 0x42, 0x04,             	/* mov    %eax,0x4(%edx) */
       0xc3,                     	/* ret     */
    };
+#endif
 
    struct dynfn *dfn = MALLOC_STRUCT( dynfn );
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
@@ -627,18 +360,13 @@ struct dynfn *radeon_makeX86MultiTexCoord2fvARB( GLcontext *ctx, int key )
    if (RADEON_DEBUG & DEBUG_CODEGEN)
       fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key );
 
-   insert_at_head( &rmesa->vb.dfn_cache.MultiTexCoord2fvARB, dfn );
-   dfn->key = key;
-
    if ((key & (RADEON_CP_VC_FRMT_ST0|RADEON_CP_VC_FRMT_ST1)) ==
       (RADEON_CP_VC_FRMT_ST0|RADEON_CP_VC_FRMT_ST1)) {
-      dfn->code = ALIGN_MALLOC( sizeof(temp), 16 );
-      memcpy (dfn->code, temp, sizeof(temp));
-      FIXUP(dfn->code, 26, 0x0, (int)vb.texcoordptr[0]);	
-      FIXUP(dfn->code, 32, 0x0, (int)vb.texcoordptr[0]+4);
+      DFN ( _x86_MultiTexCoord2fvARB, rmesa->vb.dfn_cache.MultiTexCoord2fvARB );
+      FIXUP(dfn->code, 26, 0xdeadbeef, (int)vb.texcoordptr[0]);	
+      FIXUP(dfn->code, 32, 0xdeadbeef, (int)vb.texcoordptr[0]+4);
    } else {
-      dfn->code = ALIGN_MALLOC( sizeof(temp2), 16 );
-      memcpy (dfn->code, temp2, sizeof(temp2));
+      DFN ( _x86_MultiTexCoord2fvARB_2, rmesa->vb.dfn_cache.MultiTexCoord2fvARB );
       FIXUP(dfn->code, 19, 0x0, (int)vb.texcoordptr);
    }
    return dfn;
@@ -647,6 +375,7 @@ struct dynfn *radeon_makeX86MultiTexCoord2fvARB( GLcontext *ctx, int key )
 struct dynfn *radeon_makeX86MultiTexCoord2fARB( GLcontext *ctx, 
 						int key )
 {
+#if 0
    static  char temp[] = {
       0x8b, 0x44, 0x24, 0x04,          	/* mov    0x4(%esp,1),%eax */
       0x8b, 0x54, 0x24, 0x08,          	/* mov    0x8(%esp,1),%edx */
@@ -670,29 +399,24 @@ struct dynfn *radeon_makeX86MultiTexCoord2fARB( GLcontext *ctx,
       0x89, 0x48, 0x04,             	/* mov    %ecx,0x4(%eax) */
       0xc3,                   	        /* ret     */
    };
-
+#endif
    struct dynfn *dfn = MALLOC_STRUCT( dynfn );
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
    if (RADEON_DEBUG & DEBUG_CODEGEN)
       fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key );
 
-   insert_at_head( &rmesa->vb.dfn_cache.MultiTexCoord2fARB, dfn );
-   dfn->key = key;
-
    if ((key & (RADEON_CP_VC_FRMT_ST0|RADEON_CP_VC_FRMT_ST1)) ==
        (RADEON_CP_VC_FRMT_ST0|RADEON_CP_VC_FRMT_ST1)) {
-      dfn->code = ALIGN_MALLOC( sizeof(temp), 16 );
-      memcpy (dfn->code, temp, sizeof(temp));
-      FIXUP(dfn->code, 25, 0x0, (int)vb.texcoordptr[0]); 
-      FIXUP(dfn->code, 31, 0x0, (int)vb.texcoordptr[0]+4); 
+      DFN ( _x86_MultiTexCoord2fARB, rmesa->vb.dfn_cache.MultiTexCoord2fARB );
+      FIXUP(dfn->code, 25, 0xdeadbeef, (int)vb.texcoordptr[0]); 
+      FIXUP(dfn->code, 31, 0xdeadbeef, (int)vb.texcoordptr[0]+4); 
    }
    else {
       /* Note: this might get generated multiple times, even though the
        * actual emitted code is the same.
        */
-      dfn->code = ALIGN_MALLOC( sizeof(temp2), 16 );
-      memcpy (dfn->code, temp2, sizeof(temp2));
+      DFN ( _x86_MultiTexCoord2fARB_2, rmesa->vb.dfn_cache.MultiTexCoord2fARB );
       FIXUP(dfn->code, 23, 0x0, (int)vb.texcoordptr); 
    }      
    return dfn;
