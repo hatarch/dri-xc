@@ -1402,7 +1402,7 @@ fxDDGetString(GLcontext * ctx, GLenum name)
                 }
             }
             /* now make the GL_RENDERER string */
-            sprintf(buffer, "Mesa DRI %s 20000807", hardware);
+            sprintf(buffer, "Mesa DRI %s 20000821", hardware);
             return buffer;
         }
     case GL_VENDOR:
@@ -1447,6 +1447,8 @@ fxDDInitExtensions(GLcontext * ctx)
     if (!fxMesa->emulateTwoTMUs)
         gl_extensions_disable(ctx, "GL_ARB_multitexture");
 
+    if (fxMesa->isNapalm)
+        gl_extensions_enable(ctx, "GL_ARB_texture_compression");
 
     /* Example of hooking in an extension function.
      * For DRI-based drivers, also see __driRegisterExtensions in the
