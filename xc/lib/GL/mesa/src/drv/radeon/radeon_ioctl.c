@@ -613,23 +613,8 @@ static int radeonWaitForFrameCompletion( radeonContextPtr rmesa )
    int wait = 0;
    int i;
 
-   while ( 0 ) {
-      /* frame = INREG( RADEON_LAST_FRAME_REG ); */
-      drmRadeonGetParam gp;
-      int ret;
-
-      gp.param = RADEON_PARAM_LAST_FRAME;
-      gp.value = &frame;
-      ret = drmCommandWriteRead( rmesa->dri.fd,
-		      DRM_RADEON_GETPARAM,&gp, sizeof(gp));
-      if (ret) {
-	 fprintf(stderr, "drmRadeonGetParam: %d\n", ret);
-	 exit(1);
-      }
-      if ( RADEON_DEBUG & DEBUG_IOCTL ) {
-	 fprintf( stderr, "%s( %d )\n", __FUNCTION__, frame );
-      }
-
+   while ( 1 ) {
+      frame = INREG( RADEON_LAST_FRAME_REG );
       if ( sarea->last_frame - frame <= RADEON_MAX_OUTSTANDING ) {
 	 break;
       }
@@ -640,9 +625,7 @@ static int radeonWaitForFrameCompletion( radeonContextPtr rmesa )
       }
    }
 
-   if (0 && wait > 1) 
-      fprintf(stderr, "%s: %d\n", __FUNCTION__, wait); 
-
+/*     fprintf(stderr, "%d\n", wait); */
    return wait;
 }
 
@@ -771,7 +754,6 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
    GLuint flags = 0;
    GLuint color_mask = 0;
    GLint ret, i;
-   int wait = 0;
 
    if ( RADEON_DEBUG & DEBUG_IOCTL ) {
       fprintf( stderr, "%s:  all=%d cx=%d cy=%d cw=%d ch=%d\n",
@@ -822,35 +804,15 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
    /* Throttle the number of clear ioctls we do.
     */
-   while ( 0 ) {
-      /* clear = INREG( RADEON_LAST_CLEAR_REG ); */
-      drmRadeonGetParam gp;
-      int ret;
-
-      gp.param = RADEON_PARAM_LAST_CLEAR;
-      gp.value = &clear;
-      ret = drmCommandWriteRead( rmesa->dri.fd,
-		      DRM_RADEON_GETPARAM,&gp, sizeof(gp));
-      if (ret) {
-	 fprintf(stderr, "drmRadeonGetParam: %d\n", ret);
-	 exit(1);
-      }
-      if ( RADEON_DEBUG & DEBUG_IOCTL ) {
-	 fprintf( stderr, "%s( %d )\n", __FUNCTION__, clear );
-      }
-
+   while ( 1 ) {
+      clear = INREG( RADEON_LAST_CLEAR_REG );
       if ( sarea->last_clear - clear <= RADEON_MAX_CLEARS ) {
 	 break;
       }
-      wait++;
       /* Spin in place a bit so we aren't hammering the bus */
       for ( i = 0 ; i < 1024 ; i++ ) {
-         delay();
       }
    }
-
-   if (0 && wait > 1) 
-      fprintf(stderr, "%s: %d\n", __FUNCTION__, wait); 
 
    for ( i = 0 ; i < dPriv->numClipRects ; ) {
       GLint nr = MIN2( i + RADEON_NR_SAREA_CLIPRECTS, dPriv->numClipRects );
