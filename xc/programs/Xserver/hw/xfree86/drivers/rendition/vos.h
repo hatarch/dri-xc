@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/rendition/vos.h,v 1.6 1999/12/03 19:17:34 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/rendition/vos.h,v 1.7 2000/02/25 21:03:06 dawes Exp $ */
 /*
  * file vos.h
  *
@@ -46,7 +46,6 @@
 #define v_write_memory8(base, offset, data)  MMIO_OUT8(base, offset, data)
 
 /* the rest of it */
-
 void v_enableio(void);
 void v_disableio(void);
 vu8 *v_mapmemory(vu8 *membase, vu32 size);

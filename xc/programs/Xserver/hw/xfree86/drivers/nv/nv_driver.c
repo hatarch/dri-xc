@@ -24,7 +24,7 @@
 /* Hacked together from mga driver and 3.3.4 NVIDIA driver by Jarno Paananen
    <jpaana@s2.org> */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/nv/nv_driver.c,v 1.34 2000/02/21 19:23:06 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/nv/nv_driver.c,v 1.40 2000/03/05 23:47:51 dawes Exp $ */
 
 #include "nv_include.h"
 
@@ -142,6 +142,7 @@ static const char *vgahwSymbols[] = {
     NULL
 };
 
+#ifndef NV_USE_FB
 static const char *cfbSymbols[] = {
     "cfbScreenInit",
     "cfb16ScreenInit",
@@ -152,6 +153,13 @@ static const char *cfbSymbols[] = {
     "cfb32BresS",
     NULL
 };
+#else
+static const char *fbSymbols[] = {
+    "fbScreenInit",
+    "fbBres",
+    NULL
+};
+#endif
 
 static const char *xaaSymbols[] = {
     "XAADestroyInfoRec",
@@ -337,7 +345,12 @@ nvSetup(pointer module, pointer opts, int *errmaj, int *errmin)
          * Tell the loader about symbols from other modules that this module
          * might refer to.
          */
-        LoaderRefSymLists(vgahwSymbols, cfbSymbols, xaaSymbols,
+        LoaderRefSymLists(vgahwSymbols, xaaSymbols,
+#ifndef NV_USE_FB
+                          cfbSymbols,
+#else
+                          fbSymbols,
+#endif                          
                           ramdacSymbols, shadowSymbols,
                           i2cSymbols, ddcSymbols,
                           fbdevHWSymbols, int10Symbols, NULL);
@@ -394,9 +407,6 @@ NVProbe(DriverPtr drv, int flags)
      * data structures.
      */
 
-    if (flags & PROBE_DETECTISA) return FALSE;
-    if (flags & PROBE_DETECTFBDEV) return FALSE;
-
     /*
      * Check if there has been a chipset override in the config file.
      * For this we must find out if there is an active device section which
@@ -444,10 +454,9 @@ NVProbe(DriverPtr drv, int flags)
     if (numUsed <= 0)
         return FALSE;
 
-    if (flags & PROBE_DETECTPCI)
-	return TRUE;
-
-    for (i = 0; i < numUsed; i++) {
+    if (flags & PROBE_DETECT)
+	foundScreen = TRUE;
+    else for (i = 0; i < numUsed; i++) {
         ScrnInfoPtr pScrn;
         
         /* Allocate a ScrnInfoRec and claim the slot */
@@ -655,7 +664,9 @@ NVdoDDC(ScrnInfoPtr pScrn)
     /* Initialize I2C bus - used by DDC if available */
     if (pNv->i2cInit) {
         pNv->i2cInit(pScrn);
+#if 0
         ErrorF("I2C initialized on %p\n",pNv->I2C);
+#endif
     }
     /* Read and output monitor info using DDC2 over I2C bus */
     if (pNv->I2C) {
@@ -697,6 +708,8 @@ NVPreInit(ScrnInfoPtr pScrn, int flags)
     char *mod = NULL;
     const char *reqSym = NULL;
     const char *s;
+
+    if (flags & PROBE_DETECT) return FALSE;
 
     DEBUG(xf86DrvMsg(pScrn->scrnIndex, X_INFO, "NVPreInit\n"));
     /*
@@ -761,14 +774,12 @@ NVPreInit(ScrnInfoPtr pScrn, int flags)
         resRange vgaio[] =      { {ResShrIoBlock,0x3B0,0x3BB},
                                   {ResShrIoBlock,0x3C0,0x3DF},
                                   _END };
- 	resRange vga1mem[] =	{ {ResShrMemBlock,0xA0000,0xAFFFF},
+ 	resRange vgamem[] =	{ {ResShrMemBlock,0xA0000,0xAFFFF},
  				  {ResShrMemBlock,0xB8000,0xBFFFF},
- 				  _END };
- 	resRange vga2mem[] =	{ {ResShrMemBlock,0xB0000,0xB7FFF},
+                                  {ResShrMemBlock,0xB0000,0xB7FFF},
  				  _END };
         xf86SetOperatingState(vgaio, pNv->pEnt->index, ResUnusedOpr);
- 	xf86SetOperatingState(vga1mem, pNv->pEnt->index, ResDisableOpr);
- 	xf86SetOperatingState(vga2mem, pNv->pEnt->index, ResDisableOpr);
+ 	xf86SetOperatingState(vgamem, pNv->pEnt->index, ResDisableOpr);
     }
 
     /* Set pScrn->monitor */
@@ -1144,8 +1155,8 @@ NVPreInit(ScrnInfoPtr pScrn, int flags)
     clockRanges->minClock = pNv->MinClock;
     clockRanges->maxClock = pNv->MaxClock;
     clockRanges->clockIndex = -1;		/* programmable */
-    clockRanges->interlaceAllowed = FALSE;
-    clockRanges->doubleScanAllowed = FALSE;
+    clockRanges->interlaceAllowed = TRUE;
+    clockRanges->doubleScanAllowed = TRUE;
 
     /*
      * xf86ValidateModes will check that the mode HTotal and VTotal values
@@ -1205,7 +1216,8 @@ NVPreInit(ScrnInfoPtr pScrn, int flags)
      * XXX This should be taken into account in some way in the mode valdation
      * section.
      */
-    
+
+#ifndef NV_USE_FB    
     /* Load bpp-specific modules */
     switch (pScrn->bitsPerPixel) {
         case 8:
@@ -1229,7 +1241,15 @@ NVPreInit(ScrnInfoPtr pScrn, int flags)
     }
 
     xf86LoaderReqSymbols(reqSym, NULL);
+#else
+    if (xf86LoadSubModule(pScrn, "fb") == NULL) {
+	NVFreeRec(pScrn);
+	return FALSE;
+    }
 
+    xf86LoaderReqSymLists(fbSymbols, NULL);
+#endif
+    
     /* Load XAA if needed */
     if (!pNv->NoAccel) {
 	if (!xf86LoadSubModule(pScrn, "xaa")) {
@@ -1534,6 +1554,7 @@ NVScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     }
 
     switch (pScrn->bitsPerPixel) {
+#ifndef NV_USE_FB        
         case 8:
             ret = cfbScreenInit(pScreen, FBStart, width, height,
                                 pScrn->xDpi, pScrn->yDpi, displayWidth);
@@ -1546,6 +1567,15 @@ NVScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
             ret = cfb32ScreenInit(pScreen, FBStart, width, height,
                                   pScrn->xDpi, pScrn->yDpi, displayWidth);
             break;
+#else
+        case 8:
+        case 16:
+        case 32:
+            ret = fbScreenInit(pScreen, FBStart, pScrn->virtualX,
+                               pScrn->virtualY, pScrn->xDpi, pScrn->yDpi,
+                               displayWidth, pScrn->bitsPerPixel);
+            break;
+#endif           
         default:
             xf86DrvMsg(scrnIndex, X_ERROR,
                        "Internal error: invalid bpp (%d) in NVScreenInit\n",
@@ -1654,7 +1684,7 @@ NVScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	XF86VideoAdaptorPtr *ptr;
 	int n;
 	
-	n = xf86XVListGenericAdaptors(&ptr);
+	n = xf86XVListGenericAdaptors(pScrn,&ptr);
 	if (n) { 
 	    xf86XVScreenInit(pScreen, ptr, n);
 	}

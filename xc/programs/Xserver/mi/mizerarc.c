@@ -1,3 +1,4 @@
+/* $XFree86: xc/programs/Xserver/mi/mizerarc.c,v 1.3 2000/03/01 01:04:22 dawes Exp $ */
 /************************************************************
 
 Copyright 1989, 1998  The Open Group
@@ -734,7 +735,7 @@ miZeroPolyArc(pDraw, pGC, narcs, parcs)
     if (!maxPts)
 	return;
     numPts = maxPts << 2;
-    dospans = (pGC->lineStyle != LineSolid) || (pGC->fillStyle != FillSolid);
+    dospans = (pGC->fillStyle != FillSolid);
     if (dospans)
     {
 	widths = (int *)ALLOCATE_LOCAL(sizeof(int) * numPts);

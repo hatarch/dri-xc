@@ -5,7 +5,7 @@ XCOMM
 XCOMM
 XCOMM
 XCOMM
-XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.59 2000/02/18 16:23:07 dawes Exp $
+XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.62 2000/03/02 17:52:50 dawes Exp $
 
 /***************************************************************************
  *                                                                         *
@@ -205,6 +205,9 @@ XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.59 2000/02/18 16:23:07 dawes Exp $
 #endif
 #ifndef BuildXinerama
 #define BuildXinerama		NO
+#endif
+#ifndef BuildXineramaLibrary
+#define BuildXineramaLibrary	BuildXinerama
 #endif
 #ifndef BuildXCSecurity
 #define BuildXCSecurity		YES
@@ -1338,6 +1341,22 @@ ProjectUnsharedLibReferences(XTHRSTUB,XThrStub,$(XTHRSTUBSRC),XBuildLibDir)
 #endif
 #endif
 
+#if BuildXineramaLibrary
+#ifndef SharedLibXinerama
+#define SharedLibXinerama	NO
+#endif
+#ifndef NormalLibXinerama
+#define NormalLibXinerama	YES
+#endif
+#ifndef DebugLibXinerama
+#define DebugLibXinerama	NO
+#endif
+#ifndef ProfileLibXinerama
+#define ProfileLibXinerama	NO
+#endif
+#endif
+
+
 #if BuildDPSLibrary
 #ifndef SharedLibDps
 #define SharedLibDps		HasSharedLibraries
@@ -1510,6 +1529,18 @@ ProjectUnsharedLibReferences(XXF86RUSH,Xxf86rush,$(XXF86RUSHLIBSRC),XBuildLibDir
 SharedLibReferences(XV,Xv,$(XVLIBSRC),SOXVREV,SharedXvRev)
 #else
 ProjectUnsharedLibReferences(XV,Xv,$(XVLIBSRC),XBuildLibDir)
+#endif
+#endif
+
+#if BuildXineramaLibrary
+    XINERAMALIBSRC = $(LIBSRC)/Xinerama
+#if SharedLibXinerama
+#ifndef SharedXineramaRev
+#define SharedXineramaRev 1.0
+#endif
+SharedLibReferences(XINERAMA,Xinerama,$(XINERAMALIBSRC),SOXINERAMAREV,SharedXineramaRev)
+#else
+ProjectUnsharedLibReferences(XINERAMA,Xinerama,$(XINERAMALIBSRC),XBuildLibDir)
 #endif
 #endif
 
@@ -2373,7 +2404,7 @@ clean::									@@\
 
 #ifndef MakeSimpleDoc
 #define MakeSimpleDoc(file,srcs)					@@\
-all:: file.PS								@@\
+all:: file.PS file.txt							@@\
 .PRECIOUS: file.PS							@@\
 									@@\
 file.PS: srcs								@@\
@@ -2390,7 +2421,7 @@ clean::									@@\
 
 #ifndef MakeTblDoc
 #define MakeTblDoc(file,srcs)						@@\
-all:: file.PS								@@\
+all:: file.PS file.txt							@@\
 .PRECIOUS: file.PS							@@\
 									@@\
 file.PS: srcs								@@\
@@ -2407,7 +2438,7 @@ clean::									@@\
 
 #ifndef MakeEqnDoc
 #define MakeEqnDoc(file,srcs)						@@\
-all:: file.PS								@@\
+all:: file.PS file.txt							@@\
 .PRECIOUS: file.PS							@@\
 									@@\
 file.PS: srcs								@@\
@@ -2460,7 +2491,7 @@ file.PS: src								@@\
 #endif /* MakeLatexDoc */
 
 #ifndef InstallDoc
-#define InstallDoc(name,deps)					@@\
+#define InstallDoc(name,deps)						@@\
 install:: deps								@@\
 	MakeDir($(DESTDIR)$(DOCPSDIR))					@@\
 	@if [ -f name.PS ]; then set -x; \				@@\
@@ -2473,5 +2504,6 @@ install:: deps								@@\
 #endif
 
 #ifndef InstallRoffDoc
+
 #define InstallRoffDoc(name) InstallDoc(name,name.PS name.txt)
 #endif

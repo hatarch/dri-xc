@@ -25,7 +25,7 @@
  *           Mitani Hiroshi <hmitani@drl.mei.co.jp> 
  *           David Thomas <davtom@dream.org.uk>. 
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis_driver.c,v 1.40 2000/02/21 19:23:08 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis_driver.c,v 1.43 2000/03/03 21:26:18 dawes Exp $ */
 
 
 #define PSZ 8
@@ -126,11 +126,13 @@ DriverRec SIS = {
 };
 
 static SymTabRec SISChipsets[] = {
+#if 0
     { PCI_CHIP_SG86C201,	"SIS86c201" },
     { PCI_CHIP_SG86C202,	"SIS86c202" },
     { PCI_CHIP_SG86C205,	"SIS86c205" },
     { PCI_CHIP_SG86C215,	"SIS86c215" },
     { PCI_CHIP_SG86C225,	"SIS86c225" },
+#endif
     { PCI_CHIP_SIS5597, 	"SIS5597" },
     { PCI_CHIP_SIS5597, 	"SIS5598" },
     { PCI_CHIP_SIS530,		"SIS530" },
@@ -142,10 +144,12 @@ static SymTabRec SISChipsets[] = {
 };
 
 static PciChipsets SISPciChipsets[] = {
+#if 0
     { PCI_CHIP_SG86C201,	PCI_CHIP_SG86C201,	RES_SHARED_VGA },
     { PCI_CHIP_SG86C202,	PCI_CHIP_SG86C202,	RES_SHARED_VGA },
     { PCI_CHIP_SG86C205,	PCI_CHIP_SG86C205,	RES_SHARED_VGA },
     { PCI_CHIP_SG86C205,	PCI_CHIP_SG86C205,	RES_SHARED_VGA },
+#endif
     { PCI_CHIP_SIS5597,		PCI_CHIP_SIS5597,	RES_SHARED_VGA },
     { PCI_CHIP_SIS530,		PCI_CHIP_SIS530,	RES_SHARED_VGA },
     { PCI_CHIP_SIS6326,		PCI_CHIP_SIS6326,	RES_SHARED_VGA },
@@ -398,8 +402,6 @@ SISProbe(DriverPtr drv, int flags)
      * we'll ignore that.
      */
 
-    if (flags & PROBE_DETECTISA) return FALSE;
-    if (flags & PROBE_DETECTFBDEV) return FALSE;
     /*
      * We need to probe the hardware first.  We then need to see how this
      * fits in with what is given in the config file, and allow the config
@@ -429,10 +431,9 @@ SISProbe(DriverPtr drv, int flags)
     if (numUsed <= 0)
 	return FALSE;
 
-    if (flags & PROBE_DETECTPCI)
-	return TRUE;
-
-    for (i = 0; i < numUsed; i++) {
+    if (flags & PROBE_DETECT)
+	foundScreen = TRUE;
+    else for (i = 0; i < numUsed; i++) {
 	ScrnInfoPtr pScrn;
 
 	/* Allocate a ScrnInfoRec and claim the slot */
@@ -487,6 +488,8 @@ SISPreInit(ScrnInfoPtr pScrn, int flags)
     char *mod = NULL;
     const char *Sym = NULL;
     int	pix24flags;
+
+    if (flags & PROBE_DETECT) return FALSE;
 
     /*
      * Note: This function is only called once at server startup, and

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/xf8_32bpp/cfbimage.c,v 1.1 1999/01/03 03:58:56 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/xf8_32bpp/cfbimage.c,v 1.2 2000/02/25 00:21:40 mvojkovi Exp $ */
 
 #include "X.h"
 #include "windowstr.h"
@@ -23,6 +23,9 @@ cfb8_32GetImage (
     char *pdstLine
 ){
     if(!w || !h) return;
+
+    if (!cfbDrawableEnabled (pDraw))
+	    return;
 
     if(pDraw->depth == 24){
 	cfb32GetImage(pDraw, sx, sy, w, h, format, planemask, pdstLine);
@@ -129,6 +132,9 @@ cfb8_32GetSpans(
 ){
    int pitch, i;
    CARD8 *ptr, *ptrBase;
+
+   if (!cfbDrawableEnabled (pDraw))
+        return;
 
    if(pDraw->bitsPerPixel == 1) {
 	mfbGetSpans(pDraw, wMax, ppt, pwidth, nspans, pDst);

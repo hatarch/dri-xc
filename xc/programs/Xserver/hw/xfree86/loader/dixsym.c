@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/dixsym.c,v 1.29 2000/02/02 21:24:22 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/dixsym.c,v 1.30 2000/03/05 23:47:52 dawes Exp $ */
 
 
 /*
@@ -248,6 +248,7 @@ LOOKUP dixLookupTab[] = {
   SYMFUNC(LocalClient)
   /* util.c */
   SYMFUNC(Error)
+  SYMFUNC(VErrorF)
   SYMFUNC(ErrorF)
   SYMFUNC(FatalError)
   SYMFUNC(Xstrdup)

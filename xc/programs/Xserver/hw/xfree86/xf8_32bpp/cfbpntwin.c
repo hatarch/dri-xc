@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/xf8_32bpp/cfbpntwin.c,v 1.3 2000/02/11 06:33:46 mvojkovi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/xf8_32bpp/cfbpntwin.c,v 1.4 2000/02/29 00:17:16 mvojkovi Exp $ */
 
 #include "X.h"
 
@@ -25,7 +25,6 @@ cfb8_32PaintWindow(
     RegionPtr   pRegion,
     int         what
 ){
-    cfb8_32ScreenPtr pScreenPriv;
     WindowPtr pBgWin;
     int xorg, yorg;
 

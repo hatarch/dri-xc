@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Init.c,v 3.152 2000/02/21 19:22:52 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Init.c,v 3.157 2000/03/05 23:47:46 dawes Exp $ */
 
 /*
  * Copyright 1991-1999 by The XFree86 Project, Inc.
@@ -115,7 +115,9 @@ xf86CreateRootWindow(WindowPtr pWin)
   CreateWindowProcPtr CreateWindow =
     (CreateWindowProcPtr)(pScreen->devPrivates[xf86CreateRootWindowIndex].ptr);
 
-ErrorF("xf86CreateRootWindow(%p)\n", pWin);
+#ifdef DEBUG
+  ErrorF("xf86CreateRootWindow(%p)\n", pWin);
+#endif
 
   if ( pScreen->CreateWindow != xf86CreateRootWindow ) {
     /* Can't find hook we are hung on */
@@ -162,23 +164,22 @@ ErrorF("xf86CreateRootWindow(%p)\n", pWin);
       
       /* free memory */
       pOldRegProp = xf86RegisteredPropertiesTable[pScreen->myNum];
-      while (pOldRegProp!=NULL) { 
-	xfree(pOldRegProp->data);
-	pOldRegProp->data = NULL;
-	
+      while (pOldRegProp!=NULL) { 	
 	pRegProp = pOldRegProp->next;
 	xfree(pOldRegProp);
 	pOldRegProp = pRegProp;
       }  
       xf86RegisteredPropertiesTable[pScreen->myNum] = NULL;
     } else {
-      ErrorF("xf86CreateRootWindow unexpectedly called with non-root window %p (parent %p)\n",
-	     pWin, pWin->parent);
+      xf86Msg(X_ERROR, "xf86CreateRootWindow unexpectedly called with "
+	      "non-root window %p (parent %p)\n", pWin, pWin->parent);
       ret = FALSE;
     }
   }
 
+#ifdef DEBUG
   ErrorF("xf86CreateRootWindow() returns %d\n", ret);
+#endif
   return (ret);
 }
 
@@ -348,18 +349,25 @@ InitOutput(ScreenInfo *pScreenInfo, int argc, char **argv)
 
 #ifdef XFree86LOADER
     /* Load all modules specified explicitly in the config file */
-    if ((modulelist = xf86ModulelistFromConfig(&optionlist)))
+    if ((modulelist = xf86ModulelistFromConfig(&optionlist))) {
       xf86LoadModules(modulelist, optionlist);
+      xfree(modulelist);
+      xfree(optionlist);
+    }
 
     /* Load all driver modules specified in the config file */
-    if ((modulelist = xf86DriverlistFromConfig()))
+    if ((modulelist = xf86DriverlistFromConfig())) {
       xf86LoadModules(modulelist, NULL);
+      xfree(modulelist);
+    }
 
     /* Setup the builtin input drivers */
     xf86AddInputDriver(&xf86KEYBOARD, NULL, 0);
     /* Load all input driver modules specified in the config file. */
-    if ((modulelist = xf86InputDriverlistFromConfig()))
+    if ((modulelist = xf86InputDriverlistFromConfig())) {
       xf86LoadModules(modulelist, NULL);
+      xfree(modulelist);
+    }
 
     /*
      * It is expected that xf86AddDriver()/xf86AddInputDriver will be
@@ -808,10 +816,12 @@ InitOutput(ScreenInfo *pScreenInfo, int argc, char **argv)
 	FatalError("AddScreen/ScreenInit failed for driver %d\n", i);
       }
 
+#ifdef DEBUG
       ErrorF("InitOutput - xf86Screens[%d]->pScreen = %p\n",
 	     i, xf86Screens[i]->pScreen );
       ErrorF("xf86Screens[%d]->pScreen->CreateWindow = %p\n",
 	     i, xf86Screens[i]->pScreen->CreateWindow );
+#endif
 
       screenInfo.screens[scr_index]->devPrivates[xf86CreateRootWindowIndex].ptr
 	= (void*)(xf86Screens[i]->pScreen->CreateWindow);
@@ -1431,7 +1441,12 @@ ddxProcessArgument(int argc, char **argv, int i)
   }
   if (!strcmp(argv[i], "-configure"))
   {
+    if (getuid() != 0) {
+	ErrorF("The '-configure' option can only be used by root.\n");
+	exit(1);
+    }
     xf86DoConfigure = TRUE;
+    xf86AllowMouseOpenFail = TRUE;
     return 1;
   }
   /* OS-specific processing */
@@ -1455,7 +1470,7 @@ ddxUseMsg()
     ErrorF("-xf86config file       specify a configuration file\n");
     ErrorF("-modulepath paths      specify the module search path\n");
     ErrorF("-logfile file          specify a log file name\n");
-    ErrorF("-scanpci               execute the scanpci module and exit\n");
+    ErrorF("-configure             probe for devices and write an XF86Config\n");
   }
   else
   {
@@ -1463,6 +1478,7 @@ ddxUseMsg()
     ErrorF("                       XF86Config search path, only root can use absolute\n");
   }
   ErrorF("-probeonly             probe for devices, then exit\n");
+  ErrorF("-scanpci               execute the scanpci module and exit\n");
   ErrorF("-verbose [n]           verbose startup messages\n");
   ErrorF("-logverbose [n]        verbose log messages\n");
   ErrorF("-quiet                 minimal startup messages\n");
@@ -1479,6 +1495,7 @@ ddxUseMsg()
   ErrorF("-screen name           specify the Screen section name\n");
   ErrorF("-keyboard name         specify the core keyboard InputDevice name\n");
   ErrorF("-pointer name          specify the core pointer InputDevice name\n");
+  ErrorF("-nosilk                disable Silken Mouse\n");
   ErrorF("-flipPixels            swap default black/white Pixel values\n");
 #ifdef XF86VIDMODE
   ErrorF("-disableVidMode        disable mode adjustments with xvidtune\n");

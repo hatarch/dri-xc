@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Helper.c,v 1.76 2000/02/21 19:22:52 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Helper.c,v 1.83 2000/03/06 19:07:15 dawes Exp $ */
 
 /*
  * Copyright (c) 1997-1998 by The XFree86 Project, Inc.
@@ -137,6 +137,7 @@ xf86AllocateScreen(DriverPtr drv, int flags)
     xf86Screens[i]->CurrentAccess = &xf86CurrentAccess;
     xf86Screens[i]->resourceType = MEM_IO;
 
+#ifdef DEBUG
     /* OOps -- What's this ? */
     ErrorF("xf86AllocateScreen - xf86Screens[%d]->pScreen = %p\n",
 	   i, xf86Screens[i]->pScreen );
@@ -144,6 +145,7 @@ xf86AllocateScreen(DriverPtr drv, int flags)
       ErrorF("xf86Screens[%d]->pScreen->CreateWindow = %p\n",
 	     i, xf86Screens[i]->pScreen->CreateWindow );
     }
+#endif
 
     return xf86Screens[i];
 }
@@ -1448,8 +1450,12 @@ xf86MatchDevice(const char *drivername, GDevPtr **driversectlist)
     static int	      count[MAXDRIVERS];
     confScreenPtr screensecptr;
     int i,j;
+
+    *driversectlist = NULL;
     
-if (xf86DoProbe || xf86DoConfigure) return 1;
+    if (xf86DoProbe) return 1;
+  
+    if (xf86DoConfigure && xf86DoConfigurePass1) return 1;
 
     /*
      * This is a very important function that matches the device sections
@@ -1554,7 +1560,6 @@ if (xf86DoProbe || xf86DoConfigure) return 1;
     return count[i];
 }
 
-#define DEBUG
 struct Inst {
     pciVideoPtr	pci;
     GDevPtr		dev;
@@ -1603,6 +1608,7 @@ xf86MatchPciInstances(const char *driverName, int vendorID,
 	            instances[allocatedInstances - 1].claimed = FALSE;
 	            instances[allocatedInstances - 1].foundHW = TRUE;
 		    instances[allocatedInstances - 1].chip = id->numChipset;
+		    numFound++;
 	        }
 	    }
         }
@@ -1618,6 +1624,7 @@ xf86MatchPciInstances(const char *driverName, int vendorID,
 		    instances[allocatedInstances - 1].claimed = FALSE;
 		    instances[allocatedInstances - 1].foundHW = TRUE;
 		    instances[allocatedInstances - 1].chip = id->numChipset;
+		    numFound++;
 		}
 	    }
 	}
@@ -1639,6 +1646,7 @@ xf86MatchPciInstances(const char *driverName, int vendorID,
 			instances[allocatedInstances - 1].chip
 			    = id->numChipset;
 			instances[allocatedInstances - 1].foundHW = TRUE;
+			numFound++;
 			break;
 		    }
 		}
@@ -1654,28 +1662,30 @@ xf86MatchPciInstances(const char *driverName, int vendorID,
 	xfree(instances);
 	return 0;
     }
-    if (xf86DoProbe) return 1;
 
-    if (xf86DoConfigure) {
-	pciVideoPtr ConfCard;
+    if (xf86DoProbe) {
+	xfree(instances);
+	return numFound;
+    }
+
+    if (xf86DoConfigure && xf86DoConfigurePass1) {
+	GDevPtr pGDev;
 	int actualcards = 0;
-	ConfiguredPciCard = xnfrealloc((pciVideoPtr)ConfiguredPciCard, sizeof(pciVideoRec) * (allocatedInstances + FoundPciCards));
-	ConfCard = ConfiguredPciCard;
-	for (i = 0; i < FoundPciCards; i++) 
-	    ConfCard++;
 	for (i = 0; i < allocatedInstances; i++) {
 	    if (instances[i].foundHW) {
 		actualcards++;
-	    	pPci = instances[i].pci;
-	    	ConfCard->vendor = pPci->vendor;
-	    	ConfCard->chipType = pPci->chipType;
-	    	ConfCard->device = pPci->device;
-	    	ConfCard->bus = pPci->bus;
-	    	ConfCard->func = pPci->func;
-	    	ConfCard++;
+	    	pGDev = xf86AddDeviceToConfigure(driverName,
+						 instances[i].pci, -1);
+		if (pGDev) {
+		   /*
+		    * XF86Match???Instances() treat chipID and chipRev as
+		    * overrides, so clobber them here.
+		    */
+		   pGDev->chipID = pGDev->chipRev = -1;
+		}
 	    }
 	}
-	FoundPciCards += actualcards;
+	xfree(instances);
 	return actualcards;
     }
 
@@ -1815,6 +1825,7 @@ xf86MatchPciInstances(const char *driverName, int vendorID,
      * Of the claimed instances, check that another driver hasn't already
      * claimed its slot.
      */
+    numFound = 0;
     for (i = 0; i < allocatedInstances && numClaimedInstances > 0; i++) {
 	
 	if (!instances[i].claimed)
@@ -1836,7 +1847,6 @@ xf86MatchPciInstances(const char *driverName, int vendorID,
 			       pPci->func,drvp,	instances[i].chip,
 			       instances[i].dev,instances[i].dev->active ?
 			       TRUE : FALSE);
-
     }
     xfree(instances);
     if (numFound > 0) {
@@ -1856,25 +1866,24 @@ xf86MatchIsaInstances(const char *driverName, SymTabPtr chipsets,
     IsaChipsets *Chips;
     int i;
     int numFound = 0;
+    int foundChip = -1;
     int *retEntities = NULL;
 
     *foundEntities = NULL;
 
-    /* For now, bail here when xf86DoProbe is set. */
-    if (xf86DoProbe)
+    if (xf86DoProbe || (xf86DoConfigure && xf86DoConfigurePass1)) {
+	if (FindIsaDevice &&
+	    ((foundChip = (*FindIsaDevice)(NULL)) != -1)) {
+	    xf86AddDeviceToConfigure(driverName, NULL, foundChip);
+	    return 1;
+	}
 	return 0;
-
-    if (xf86DoConfigure) {
-	if (FindIsaDevice) ConfiguredIsaCard = (*FindIsaDevice)(NULL);
-	if (ConfiguredIsaCard != -1) return 1;
-	else return 0;
     }
 
     for (i = 0; i < numDevs; i++) {
 	MessageType from = X_CONFIG;
 	GDevPtr dev = NULL;
 	GDevPtr devBus = NULL;
-	int foundChip = -1;
 
 	if (devList[i]->busID && *devList[i]->busID) {
 	    if (xf86ParseIsaBusString(devList[i]->busID)) {
@@ -2545,8 +2554,10 @@ xf86RegisterRootWindowProperty(int ScrnIndex, Atom property, Atom type,
     PropertyPtr pNewProp, pRegProp;
     int i;
 
-ErrorF("xf86RegisterRootWindowProperty(%d, %d, %d, %d, %d, %p)\n",
-       ScrnIndex, property, type, format, len, value);
+#ifdef DEBUG
+    ErrorF("xf86RegisterRootWindowProperty(%d, %d, %d, %d, %d, %p)\n",
+	   ScrnIndex, property, type, format, len, value);
+#endif
 
     if (ScrnIndex<0 || ScrnIndex>=xf86NumScreens) {
       return(BadMatch);
@@ -2566,11 +2577,15 @@ ErrorF("xf86RegisterRootWindowProperty(%d, %d, %d, %d, %d, %p)\n",
      */
     pNewProp->next = NULL;
  
+#ifdef DEBUG
     ErrorF("new property filled\n");
+#endif
 
     if (NULL==xf86RegisteredPropertiesTable) {
+#ifdef DEBUG
       ErrorF("creating xf86RegisteredPropertiesTable[] size %d\n",
 	     xf86NumScreens);
+#endif
       if ( NULL==(xf86RegisteredPropertiesTable=(PropertyPtr*)xnfcalloc(sizeof(PropertyPtr),xf86NumScreens) )) {
 	return(BadAlloc);
       }
@@ -2579,22 +2594,28 @@ ErrorF("xf86RegisterRootWindowProperty(%d, %d, %d, %d, %d, %p)\n",
       }
     }
 
+#ifdef DEBUG
     ErrorF("xf86RegisteredPropertiesTable %p\n",
 	   xf86RegisteredPropertiesTable);
     ErrorF("xf86RegisteredPropertiesTable[%d] %p\n",
 	   ScrnIndex, xf86RegisteredPropertiesTable[ScrnIndex]);
+#endif
 
     if ( xf86RegisteredPropertiesTable[ScrnIndex] == NULL) {
       xf86RegisteredPropertiesTable[ScrnIndex] = pNewProp;
     } else {
       pRegProp = xf86RegisteredPropertiesTable[ScrnIndex];
       while (pRegProp->next != NULL) {
+#ifdef DEBUG
 	ErrorF("- next %p\n", pRegProp);
+#endif
 	pRegProp = pRegProp->next;
       }
       pRegProp->next = pNewProp;
     }
-ErrorF("xf86RegisterRootWindowProperty succeeded\n");
+#ifdef DEBUG
+    ErrorF("xf86RegisterRootWindowProperty succeeded\n");
+#endif
     return(Success);    
 }
 
@@ -2613,5 +2634,3 @@ xf86IsUnblank(int mode)
 	return TRUE;
     }
 }
-
-

@@ -45,7 +45,7 @@
    * Support static loading.  
 */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glide/glide_driver.c,v 1.10 2000/02/15 18:01:06 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glide/glide_driver.c,v 1.12 2000/03/01 16:01:08 tsi Exp $ */
 
 #include "xaa.h"
 #include "xf86Cursor.h"
@@ -393,8 +393,10 @@ GLIDEProbe(DriverPtr drv, int flags)
   
   
   /* hw.num_sst : number of Glide boards available */
-  if (hw.num_sst > 0 && (flags & PROBE_DETECT))
+  if (hw.num_sst > 0 && (flags & PROBE_DETECT)) {
+    /* XXX Need to call xf886AddDeviceToConfigure() here */
     return TRUE;
+  }
 
   for (sst = 0; sst < hw.num_sst; sst++)
   {
@@ -456,6 +458,8 @@ GLIDEPreInit(ScrnInfoPtr pScrn, int flags)
   char *mod = NULL;
   const char *reqSym = NULL;
   int sst;
+
+  if (flags & PROBE_DETECT) return FALSE;
 
   /* Check the number of entities, and fail if it isn't one. */
   if (pScrn->numEntities != 1)

@@ -25,7 +25,7 @@
 #define _h_remap
 
 /*
- * $Id$
+ * Id: remap.h,v 1.4 1999/05/03 17:07:04 mleisher Exp $
  */
 
 #ifdef __cplusplus

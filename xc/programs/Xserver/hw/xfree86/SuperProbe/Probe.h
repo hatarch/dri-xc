@@ -26,7 +26,7 @@
  *
  */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/SuperProbe/Probe.h,v 3.72 2000/02/12 20:45:14 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/SuperProbe/Probe.h,v 3.73 2000/02/22 01:00:15 mvojkovi Exp $ */
 
 /*
  * Includes
@@ -45,6 +45,10 @@
 #endif	/* MACH386 */
 #include <ctype.h>
 #if defined(SYSV) || defined(SVR4) || defined(linux) || defined(__QNX__) || defined(__QNXNTO__)
+#if defined(__ia64__)
+#include <sys/io.h>
+#include <asm/io.h>
+#endif
 # include <string.h>
 #if !(defined(__QNX__) && !defined(__QNXNTO__))
 # include <memory.h>

@@ -1,4 +1,4 @@
-XCOMM platform:  $XFree86: xc/config/cf/gnu.cf,v 1.4 1999/03/21 01:44:58 dawes Exp $
+XCOMM platform:  $XFree86: xc/config/cf/gnu.cf,v 1.6 2000/02/29 15:24:13 tsi Exp $
 
 #ifndef OSName
 #define OSName			GNU
@@ -97,7 +97,6 @@ XCOMM operating system:  OSName (OSMajorVersion./**/OSMinorVersion./**/OSTeenyVe
 #define NeedNestedPrototypes	YES
 #define NeedVarargsPrototypes	YES
 #define NeedWidePrototypes	NO
-#define StripInstalledPrograms	YES
 #ifndef HasLibCrypt
 # define HasLibCrypt		YES
 #endif
@@ -121,7 +120,6 @@ XCOMM operating system:  OSName (OSMajorVersion./**/OSMinorVersion./**/OSTeenyVe
 #endif
 
 #define BuildXTrueType		NO
-#define BuildXTT		NO
 
 #ifdef i386Architecture
 # include <xfree86.cf>
