@@ -29,6 +29,7 @@
 #else
 #include "glheader.h"
 #include "accum.h"
+#include "alphabuf.h"
 #include "context.h"
 #include "mem.h"
 #include "masking.h"
@@ -387,6 +388,11 @@ _mesa_Accum( GLenum op, GLfloat value )
                }
                (*ctx->Driver.WriteRGBASpan)( ctx, width, xpos, ypos, 
                                           (CONST GLubyte (*)[4]) rgba, NULL );
+               if (ctx->DrawBuffer->UseSoftwareAlphaBuffers
+                   && ctx->Color.ColorMask[ACOMP]) {
+                  _mesa_write_alpha_span(ctx, width, xpos, ypos,
+                                         (CONST GLubyte (*)[4]) rgba, NULL);
+               }
                ypos++;
             }
          }
@@ -414,6 +420,11 @@ _mesa_Accum( GLenum op, GLfloat value )
                }
                (*ctx->Driver.WriteRGBASpan)( ctx, width, xpos, ypos, 
                                           (CONST GLubyte (*)[4]) rgba, NULL );
+               if (ctx->DrawBuffer->UseSoftwareAlphaBuffers
+                   && ctx->Color.ColorMask[ACOMP]) {
+                  _mesa_write_alpha_span(ctx, width, xpos, ypos,
+                                         (CONST GLubyte (*)[4]) rgba, NULL);
+               }
                ypos++;
             }
 	 }
