@@ -366,7 +366,7 @@ void driDestroyTextureObject( driTextureObject * t )
  * \param heap Heap whose state is to be updated
  * \param offset Byte offset in the heap that has been stolen
  * \param size Size, in bytes, of the stolen block
- * \param in_use Non-zero if the block is in-use by another context
+ * \param in_use Non-zero if the block is pinned/reserved by the kernel
  */
 
 static void driTexturesGone( driTexHeap * heap, int offset, int size, 
@@ -412,6 +412,7 @@ static void driTexturesGone( driTexHeap * heap, int offset, int size,
 	 return;
       }
       t->heap = heap;
+      t->bound = 99;
       insert_at_head( & heap->texture_objects, t );
    }
 }

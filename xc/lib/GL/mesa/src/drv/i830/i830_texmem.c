@@ -222,7 +222,7 @@ int i830UploadTexImagesLocked( i830ContextPtr imesa, i830TextureObjectPtr t )
       return GL_TRUE;
    }
    else {
-/*       if (I830_DEBUG & DEBUG_TEXTURE)       */
+      if (I830_DEBUG & DEBUG_TEXTURE)       
 	 fprintf(stderr, "Uploading client data to agp, current_unit %d\n",
 		 t->current_unit);
 
@@ -247,12 +247,12 @@ int i830UploadTexImagesLocked( i830ContextPtr imesa, i830TextureObjectPtr t )
        */
       driUpdateTextureLRU( (driTextureObject *) t );
 
-      if (imesa->dirtyAge >= imesa->sarea->last_dispatch)
-	 i830WaitAgeLocked( imesa, imesa->dirtyAge, GL_FALSE );
 
       /* Upload any images that are new */
       if (t->base.dirty_images[0]) {
 	 int i;
+
+ 	 i830WaitForIdleLocked( imesa ); 
 
 	 for (i = 0 ; i < numLevels ; i++) { 
 	    if ( (t->base.dirty_images[0] & (1 << (i+t->firstLevel))) != 0 ) {

@@ -966,16 +966,29 @@ void *i830AllocateMemoryNV(GLsizei size, GLfloat readfreq,
    alloc.size = size;
    alloc.region_offset = &region_offset;
 
+   LOCK_HARDWARE(imesa);
+
    ret = drmCommandWriteRead( imesa->driFd,
 			      DRM_I830_ALLOC,
 			      &alloc, sizeof(alloc));
    
    if (ret) {
       fprintf(stderr, "%s: DRM_I830_ALLOC ret %d\n", __FUNCTION__, ret);
+      UNLOCK_HARDWARE(imesa);
       return NULL;
    }
    
-   fprintf(stderr, "%s: allocated %d bytes\n", __FUNCTION__, size);
+   if (0)
+      fprintf(stderr, "%s: allocated %d bytes\n", __FUNCTION__, size);
+
+   /* Need to propogate this information (agp memory in use) to our
+    * local texture lru.  The kernel has already updated the global
+    * lru.  An alternative would have been to allocate memory the
+    * usual way and then notify the kernel to pin the allocation.
+    */
+   driAgeTextures( imesa->texture_heaps[0] );
+
+   UNLOCK_HARDWARE(imesa);   
 
    {
       char *region_start = (char *)imesa->i830Screen->tex.map;

@@ -1335,7 +1335,7 @@ static void i830UpdateTexEnv( GLcontext *ctx, GLuint unit )
  */
 static void i830TexSetUnit( i830TextureObjectPtr t, GLuint unit )
 {
-/*    if(I830_DEBUG&DEBUG_TEXTURE) */
+   if(I830_DEBUG&DEBUG_TEXTURE) 
       fprintf(stderr, "%s unit(%d)\n", __FUNCTION__, unit);
    
    t->Setup[I830_TEXREG_TM0LI] = (STATE3D_LOAD_STATE_IMMEDIATE_2 | 
