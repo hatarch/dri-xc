@@ -1,7 +1,6 @@
 /* Build with DRI? */
 #define BuildGlxExt                 NO
 #define BuildXF86DRI                NO
-#define DoLoadableServer            NO
 #define BuildXF86DRM                NO
 #define GlxBuiltInTdfx             YES
 
@@ -13,8 +12,11 @@
 #define XVirtualFramebufferServer   NO
 #define XnestServer                 NO
 
+/* Build loadable server? */
+#define DoLoadableServer            NO
+
 /* Build only some drivers */
-#define XF86CardDrivers             r128 tdfx
+#define XF86CardDrivers             r128 tdfx nv
 
 /* Build debuggable server */
 #define DefaultGcc2i386Opt -O -pipe -g
