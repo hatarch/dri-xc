@@ -25,8 +25,7 @@
  *
  * Authors:
  *   Kevin E. Martin <kevin@precisioninsight.com>
- *
- * $PI: xc/lib/GL/glx/glxcmds.c,v 1.8 1999/06/10 04:39:13 martin Exp $
+ *   Brian Paul <brian@precisioninsight.com>
  */
 
 #include "packsingle.h"
@@ -34,6 +33,7 @@
 #include <extutil.h>
 #include <Xext.h>
 #include <string.h>
+#include "glapi.h"
 #ifdef GLX_DIRECT_RENDERING
 #include "indirect_init.h"
 #endif
@@ -1542,10 +1542,17 @@ static struct name_address_pair GLX_functions[] = {
    { "glXSelectEvent", (GLvoid *) glXSelectEvent },
 #endif
 
+   /* extension functions */
+   { "glXGetContextIDEXT", (GLvoid *) glXGetContextIDEXT },
+   { "glXGetCurrentDrawableEXT", (GLvoid *) glXGetCurrentDrawableEXT },
+   { "glXImportContextEXT", (GLvoid *) glXImportContextEXT },
+   { "glXFreeContextEXT", (GLvoid *) glXFreeContextEXT },
+   { "glXQueryContextInfoEXT", (GLvoid *) glXQueryContextInfoEXT },
    { "glXGetProcAddressARB", (GLvoid *) glXGetProcAddressARB },
 
    { NULL, NULL }   /* end of list */
 };
+
 
 static const GLvoid *
 get_glx_proc_address(const char *funcName)
