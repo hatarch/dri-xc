@@ -81,6 +81,7 @@ static void XF86SMTResetProc (ExtensionEntry *extEntry)
 
 static int XF86SMTDetachSegment(pointer value, XID shmseg)
 {
+    ErrorF("******************* SMT DETACH ********************\n");
     return 0;
 }
 
@@ -110,6 +111,8 @@ void XFree86SMTWriteBufferEmptyEvent(ClientPtr client, int sequenceNumber)
     ev.type           = XF86SmtEventBase + XF86SmtBufferEmptyEvent;
     ev.sequenceNumber = sequenceNumber;
     WriteEventsToClient(client, 1, (xEvent *)&ev);
+				/* Cast to OsCommPtr for LBX #define. */
+    FlushClient(client, (OsCommPtr)client->osPrivate, NULL, 0);
 }
 
 static int ProcXF86SMTQueryVersion(ClientPtr client)
