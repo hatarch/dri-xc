@@ -26,7 +26,7 @@ XCOMM $XFree86$
       DEFINES = $(ALLOC_DEFINES) $(DRI_DEFINES) $(MESA_ASM_DEFINES)
      INCLUDES = $(X_INCLUDES) $(MESA_INCLUDES) $(DRI_INCLUDES)
 
-      DRIOBJS = $(GLXLIBSRC)/mesa/dri/dri_mesa.o
+      DRIOBJS = $(GLXLIBSRC)/dri/dri_util.o
 
       DRMOBJS = $(GLXLIBSRC)/dri/drm/xf86drm.o \
 		$(GLXLIBSRC)/dri/drm/xf86drmHash.o \

@@ -16,7 +16,7 @@ LIBGLBUILDDIR = GL
 #endif
 
 #if BuildXF86DRI
-      DRIDIRS = dri mesa/dri
+      DRIDIRS = dri
      MESADIRS = mesa/src
    DRIVERDIRS = mesa/src/drv
 #endif

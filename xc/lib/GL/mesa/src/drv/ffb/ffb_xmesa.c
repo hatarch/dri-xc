@@ -512,7 +512,7 @@ void ffbXMesaUpdateState(ffbContextPtr fmesa)
 	__DRIscreenPrivate *sPriv = fmesa->driScreen;
 	int stamp = dPriv->lastStamp;
 
-	XMESA_VALIDATE_DRAWABLE_INFO(fmesa->display, sPriv, dPriv);
+	VALIDATE_DRAWABLE_INFO(fmesa->display, sPriv, dPriv);
 
 	if (dPriv->lastStamp != stamp) {
 		GLcontext *ctx = fmesa->glCtx;
@@ -559,7 +559,7 @@ void *__driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
                         int numConfigs, __GLXvisualConfig *config)
 {
    __DRIscreenPrivate *psp;
-   psp = __driMesaCreateScreen(dpy, scrn, psc, numConfigs, config, &ffbAPI);
+   psp = __driUtilCreateScreen(dpy, scrn, psc, numConfigs, config, &ffbAPI);
    return (void *) psp;
 }
 

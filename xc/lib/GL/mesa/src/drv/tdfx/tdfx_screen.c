@@ -136,7 +136,7 @@ tdfxInitDriver( __DRIscreenPrivate *sPriv )
 		  "3dfx DRI driver expected DRI version 3.0.x "
 		  "but got version %d.%d.%d",
 		  major, minor, patch );
-	 __driMesaMessage( msg );
+	 __driUtilMessage( msg );
 	 return GL_FALSE;
       }
    }
@@ -149,7 +149,7 @@ tdfxInitDriver( __DRIscreenPrivate *sPriv )
 	       "3dfx DRI driver expected DDX driver version 1.0.x "
 	       "but got version %d.%d.%d",
 	       sPriv->ddxMajor, sPriv->ddxMinor, sPriv->ddxPatch );
-      __driMesaMessage( msg );
+      __driUtilMessage( msg );
       return GL_FALSE;
    }
 
@@ -161,7 +161,7 @@ tdfxInitDriver( __DRIscreenPrivate *sPriv )
 	       "3dfx DRI driver expected DRM driver version 1.0.x "
 	       "but got version %d.%d.%d",
 	       sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch );
-      __driMesaMessage( msg );
+      __driUtilMessage( msg );
       return GL_FALSE;
    }
 
@@ -372,6 +372,6 @@ void *__driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
                         int numConfigs, __GLXvisualConfig *config)
 {
    __DRIscreenPrivate *psp;
-   psp = __driMesaCreateScreen(dpy, scrn, psc, numConfigs, config, &tdfxAPI);
+   psp = __driUtilCreateScreen(dpy, scrn, psc, numConfigs, config, &tdfxAPI);
    return (void *) psp;
 }

@@ -83,7 +83,7 @@ GLboolean XMesaInitDriver (__DRIscreenPrivate * driScrnPriv)
          if (major != 3 || minor != 1 || patch < 0) {
             char msg[1000];
             sprintf(msg, "sis DRI driver expected DRI version 3.1.x but got version %d.%d.%d", major, minor, patch);
-            __driMesaMessage(msg);
+            __driUtilMessage(msg);
             return GL_FALSE;
          }
       }
@@ -95,7 +95,7 @@ GLboolean XMesaInitDriver (__DRIscreenPrivate * driScrnPriv)
        driScrnPriv->ddxPatch < 0) {
       char msg[1000];
       sprintf(msg, "sis DRI driver expected DDX driver version 1.0.x but got version %d.%d.%d", driScrnPriv->ddxMajor, driScrnPriv->ddxMinor, driScrnPriv->ddxPatch);
-      __driMesaMessage(msg);
+      __driUtilMessage(msg);
       return GL_FALSE;
   }
 
@@ -105,7 +105,7 @@ GLboolean XMesaInitDriver (__DRIscreenPrivate * driScrnPriv)
        driScrnPriv->drmPatch < 0) {
       char msg[1000];
       sprintf(msg, "sis DRI driver expected DRM driver version 1.0.x but got version %d.%d.%d", driScrnPriv->drmMajor, driScrnPriv->drmMinor, driScrnPriv->drmPatch);
-      __driMesaMessage(msg);
+      __driUtilMessage(msg);
       return GL_FALSE;
   }
 

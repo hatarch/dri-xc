@@ -38,7 +38,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #ifdef GLX_DIRECT_RENDERING
 
 #include <sys/time.h>
-#include "dri_mesa.h"
+#include "dri_util.h"
 #include "mtypes.h"
 #include "mgaregs.h"
 

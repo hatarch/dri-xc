@@ -2,7 +2,7 @@
 #define _FFB_CONTEXT_H
 
 #include <X11/Xlibint.h>
-#include "dri_mesa.h"
+#include "dri_util.h"
 
 #include "mtypes.h"
 

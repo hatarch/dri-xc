@@ -381,7 +381,7 @@ void i810GetLock( i810ContextPtr imesa, GLuint flags )
     * NOTE: This releases and regains the hw lock, so all state
     * checking must be done *after* this call:
     */
-   XMESA_VALIDATE_DRAWABLE_INFO(imesa->display, sPriv, dPriv);
+   DRI_VALIDATE_DRAWABLE_INFO(imesa->display, sPriv, dPriv);
 
 
    /* If we lost context, need to dump all registers to hardware.

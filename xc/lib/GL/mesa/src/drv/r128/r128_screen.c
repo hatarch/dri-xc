@@ -306,7 +306,7 @@ r128InitDriver( __DRIscreenPrivate *sPriv )
          if ( major != 4 || minor < 0 ) {
             char msg[1000];
             sprintf( msg, "R128 DRI driver expected DRI version 4.0.x but got version %d.%d.%d", major, minor, patch );
-            __driMesaMessage( msg );
+            __driUtilMessage( msg );
             return GL_FALSE;
          }
       }
@@ -317,7 +317,7 @@ r128InitDriver( __DRIscreenPrivate *sPriv )
 	sPriv->ddxMinor < 0 ) {
       char msg[1000];
       sprintf( msg, "R128 DRI driver expected DDX driver version 4.0.x but got version %d.%d.%d", sPriv->ddxMajor, sPriv->ddxMinor, sPriv->ddxPatch );
-      __driMesaMessage( msg );
+      __driUtilMessage( msg );
       return GL_FALSE;
    }
 
@@ -326,7 +326,7 @@ r128InitDriver( __DRIscreenPrivate *sPriv )
 	sPriv->drmMinor < 1 ) {
       char msg[1000];
       sprintf( msg, "R128 DRI driver expected DRM driver version 2.1.x but got version %d.%d.%d", sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch );
-      __driMesaMessage( msg );
+      __driUtilMessage( msg );
       return GL_FALSE;
    }
 
@@ -373,6 +373,6 @@ void *__driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
                         int numConfigs, __GLXvisualConfig *config)
 {
    __DRIscreenPrivate *psp;
-   psp = __driMesaCreateScreen(dpy, scrn, psc, numConfigs, config, &r128API);
+   psp = __driUtilCreateScreen(dpy, scrn, psc, numConfigs, config, &r128API);
    return (void *) psp;
 }

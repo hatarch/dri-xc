@@ -40,7 +40,7 @@
 #ifdef GLX_DIRECT_RENDERING
 
 #include <glide.h>
-#include "dri_mesa.h"
+#include "dri_util.h"
 
 /*
  * This is the private interface between Glide and the DRI.

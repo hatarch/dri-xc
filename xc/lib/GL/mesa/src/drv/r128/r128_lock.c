@@ -67,7 +67,7 @@ void r128GetLock( r128ContextPtr rmesa, GLuint flags )
     * Since the hardware state depends on having the latest drawable
     * clip rects, all state checking must be done _after_ this call.
     */
-   XMESA_VALIDATE_DRAWABLE_INFO( rmesa->display, sPriv, dPriv );
+   DRI_VALIDATE_DRAWABLE_INFO( rmesa->display, sPriv, dPriv );
 
    if ( rmesa->lastStamp != dPriv->lastStamp ) {
       rmesa->lastStamp = dPriv->lastStamp;

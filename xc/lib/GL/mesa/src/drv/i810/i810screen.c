@@ -96,7 +96,7 @@ i810InitDriver(__DRIscreenPrivate *sPriv)
          if (major != 4 || minor < 0) {
             char msg[1000];
             sprintf(msg, "i810 DRI driver expected DRI version 4.0.x but got version %d.%d.%d", major, minor, patch);
-            __driMesaMessage(msg);
+            __driUtilMessage(msg);
             return GL_FALSE;
          }
       }
@@ -107,7 +107,7 @@ i810InitDriver(__DRIscreenPrivate *sPriv)
        sPriv->ddxMinor < 0) {
       char msg[1000];
       sprintf(msg, "i810 DRI driver expected DDX driver version 1.0.x but got version %d.%d.%d", sPriv->ddxMajor, sPriv->ddxMinor, sPriv->ddxPatch);
-      __driMesaMessage(msg);
+      __driUtilMessage(msg);
       return GL_FALSE;
    }
 
@@ -116,14 +116,14 @@ i810InitDriver(__DRIscreenPrivate *sPriv)
        sPriv->drmMinor < 1) {
       char msg[1000];
       sprintf(msg, "i810 DRI driver expected DRM driver version 1.1.x but got version %d.%d.%d", sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch);
-      __driMesaMessage(msg);
+      __driUtilMessage(msg);
       return GL_FALSE;
    }
 
    /* Allocate the private area */
    i810Screen = (i810ScreenPrivate *)Xmalloc(sizeof(i810ScreenPrivate));
    if (!i810Screen) {
-      __driMesaMessage("i810InitDriver: alloc i810ScreenPrivate struct failed");
+      __driUtilMessage("i810InitDriver: alloc i810ScreenPrivate struct failed");
       return GL_FALSE;
    }
 
@@ -153,7 +153,7 @@ i810InitDriver(__DRIscreenPrivate *sPriv)
 
    i810Screen->bufs = i810_create_empty_buffers();
    if (i810Screen->bufs == NULL) {
-      __driMesaMessage("i810InitDriver: i810_create_empty_buffers() failed");
+      __driUtilMessage("i810InitDriver: i810_create_empty_buffers() failed");
       Xfree(i810Screen);
       return GL_FALSE;
    }
@@ -176,7 +176,7 @@ i810InitDriver(__DRIscreenPrivate *sPriv)
 	      (drmAddress *)&i810Screen->back.map) != 0) {
       Xfree(i810Screen);
       sPriv->private = NULL;
-      __driMesaMessage("i810InitDriver: drmMap failed");
+      __driUtilMessage("i810InitDriver: drmMap failed");
       return GL_FALSE;
    }
 
@@ -190,7 +190,7 @@ i810InitDriver(__DRIscreenPrivate *sPriv)
       Xfree(i810Screen);
       drmUnmap(i810Screen->back.map, i810Screen->back.size);
       sPriv->private = NULL;
-      __driMesaMessage("i810InitDriver: drmMap (2) failed");
+      __driUtilMessage("i810InitDriver: drmMap (2) failed");
       return GL_FALSE;
    }
 
@@ -205,7 +205,7 @@ i810InitDriver(__DRIscreenPrivate *sPriv)
       drmUnmap(i810Screen->back.map, i810Screen->back.size);
       drmUnmap(i810Screen->depth.map, i810Screen->depth.size);
       sPriv->private = NULL;
-      __driMesaMessage("i810InitDriver: drmMap (3) failed");
+      __driUtilMessage("i810InitDriver: drmMap (3) failed");
       return GL_FALSE;
    }
 
@@ -214,8 +214,6 @@ i810InitDriver(__DRIscreenPrivate *sPriv)
    return GL_TRUE;
 }
 
-/* Accessed by dlsym from dri_mesa_init.c
- */
 static void
 i810DestroyScreen(__DRIscreenPrivate *sPriv)
 {
@@ -333,6 +331,6 @@ void *__driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
                         int numConfigs, __GLXvisualConfig *config)
 {
    __DRIscreenPrivate *psp;
-   psp = __driMesaCreateScreen(dpy, scrn, psc, numConfigs, config, &i810API);
+   psp = __driUtilCreateScreen(dpy, scrn, psc, numConfigs, config, &i810API);
    return (void *) psp;
 }

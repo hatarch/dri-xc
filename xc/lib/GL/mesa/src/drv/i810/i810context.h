@@ -31,7 +31,6 @@ typedef struct i810_context_t *i810ContextPtr;
 typedef struct i810_texture_object_t *i810TextureObjectPtr;
 
 #include <X11/Xlibint.h>
-#include "dri_mesa.h"
 
 #include "mtypes.h"
 #include "drm.h"

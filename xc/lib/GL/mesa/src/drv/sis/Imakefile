@@ -68,9 +68,9 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		sis_span.o
 
 #if !GlxUseBuiltInDRIDriver
-      DRISRCS = ../../../dri/dri_mesa.c
+      DRISRCS = ../../../../dri/dri_util.c
 
-      DRIOBJS = ../../../dri/dri_mesa.o
+      DRIOBJS = ../../../../dri/dri_util.o
 
       DRMSRCS = ../../../../dri/drm/xf86drm.c \
 		../../../../dri/drm/xf86drmHash.c \

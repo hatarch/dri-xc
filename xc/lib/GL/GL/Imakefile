@@ -58,10 +58,10 @@ NormalLintTarget($(PROFSRC))
    MESADOBJS = $(COREMESADOBJS) $(MESA_ASM_DOBJS)
    MESAPOBJS = $(COREMESAPOBJS) $(MESA_ASM_POBJS)
 
- DRIMESAOBJS = $(GLXLIBSRC)/mesa/dri/?*.o
-DRIMESAUOBJS = $(GLXLIBSRC)/mesa/dri/unshared/?*.o
-DRIMESADOBJS = $(GLXLIBSRC)/mesa/dri/debugger/?*.o
-DRIMESAPOBJS = $(GLXLIBSRC)/mesa/dri/profiled/?*.o
+ DRIMESAOBJS = $(GLXLIBSRC)/dri/?*.o
+DRIMESAUOBJS = $(GLXLIBSRC)/dri/unshared/?*.o
+DRIMESADOBJS = $(GLXLIBSRC)/dri/debugger/?*.o
+DRIMESAPOBJS = $(GLXLIBSRC)/dri/profiled/?*.o
 
 #if GlxUseBuiltInDRIDriver
 #include "../mesa/src/drv/common/Imakefile.inc"

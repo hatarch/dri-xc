@@ -28,9 +28,9 @@ MESA_INCLUDES = -I. -I.. -I../../include \
       DEFINES = $(ALLOC_DEFINES) $(DRI_DEFINES) $(ASM_DEFINES)
      INCLUDES = -I$(XLIBSRC) -I$(EXTINCSRC) $(MESA_INCLUDES) $(DRI_INCLUDES)
 
-      DRISRCS = ../../../dri/dri_mesa.c
+      DRISRCS = ../../../../dri/dri_util.c
 
-      DRIOBJS = ../../../dri/dri_mesa.o
+      DRIOBJS = ../../../../dri/dri_util.o
 
       DRMSRCS = ../../../../dri/drm/xf86drm.c \
 		../../../../dri/drm/xf86drmHash.c \

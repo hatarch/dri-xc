@@ -26,7 +26,7 @@
 #ifndef _GAMMA_CONTEXT_H_
 #define _GAMMA_CONTEXT_H_
 
-#include "dri_mesa.h"
+#include "dri_util.h"
 
 #include "gamma_regs.h"
 #include "gamma_macros.h"

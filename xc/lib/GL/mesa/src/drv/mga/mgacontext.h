@@ -30,11 +30,12 @@
 #define MGALIB_INC
 
 #include <X11/Xlibint.h>
-#include "dri_mesa.h"
+#include "dri_util.h"
 #include "mtypes.h"
 #include "drm.h"
 #include "mm.h"
 #include "mem.h"
+#include "mga_sarea.h"
 
 
 #define MGA_SET_FIELD(reg,mask,val)  reg = ((reg) & (mask)) | ((val) & ~(mask))
@@ -94,6 +95,10 @@ struct mga_texture_object_s;
 struct mga_screen_private_s;
 
 #define MGA_TEX_MAXLEVELS 5
+
+#define MGA_TEX_SETUP_SIZE (sizeof(mga_texture_regs_t) / sizeof(int))
+
+#define MGA_CTX_SETUP_SIZE (sizeof(mga_context_regs_t) / sizeof(int))
 
 typedef struct mga_texture_object_s 
 {

@@ -41,7 +41,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include <X11/Xlibint.h>
 
-#include "dri_mesa.h"
+#include "dri_util.h"
 
 #include "xf86drm.h"
 #include "xf86drmRadeon.h"

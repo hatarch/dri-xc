@@ -196,7 +196,7 @@ struct __DRIcontextRec {
 /*
 ** Drawable dependent methods.  This structure is initialized during the
 ** (*createDrawable)() call.  createDrawable() is not called by libGL at
-** this time.  It's currently used via the dri_mesa.c glue code instead.
+** this time.  It's currently used via the dri_util.c utility code instead.
 */
 struct __DRIdrawableRec {
     /*

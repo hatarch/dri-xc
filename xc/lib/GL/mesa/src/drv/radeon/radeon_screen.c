@@ -65,7 +65,7 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
          if ( major != 4 || minor < 0 ) {
             char msg[128];
             sprintf( msg, "Radeon DRI driver expected DRI version 3.0.x but got version %d.%d.%d", major, minor, patch );
-            __driMesaMessage( msg );
+            __driUtilMessage( msg );
             return NULL;
          }
       }
@@ -76,7 +76,7 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
 	sPriv->ddxMinor < 0 ) {
       char msg[128];
       sprintf( msg, "Radeon DRI driver expected DDX driver version 4.0.x but got version %d.%d.%d", sPriv->ddxMajor, sPriv->ddxMinor, sPriv->ddxPatch );
-      __driMesaMessage( msg );
+      __driUtilMessage( msg );
       return NULL;
    }
 
@@ -85,14 +85,14 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
 	sPriv->drmMinor < 0 ) {
       char msg[128];
       sprintf( msg, "Radeon DRI driver expected DRM driver version 2.0.x but got version %d.%d.%d", sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch );
-      __driMesaMessage( msg );
+      __driUtilMessage( msg );
       return NULL;
    }
 
    /* Allocate the private area */
    radeonScreen = (radeonScreenPtr) CALLOC( sizeof(*radeonScreen) );
    if ( !radeonScreen ) {
-      __driMesaMessage("radeonCreateScreen(): CALLOC radeonScreen struct failed");
+      __driUtilMessage("radeonCreateScreen(): CALLOC radeonScreen struct failed");
       return NULL;
    }
 
@@ -108,7 +108,7 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
 		radeonScreen->mmio.size,
 		&radeonScreen->mmio.map ) ) {
       FREE( radeonScreen );
-      __driMesaMessage("radeonCreateScreen(): drmMap failed\n");
+      __driUtilMessage("radeonCreateScreen(): drmMap failed\n");
       return NULL;
    }
 
@@ -120,7 +120,7 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
 		&radeonScreen->status.map ) ) {
       drmUnmap( radeonScreen->mmio.map, radeonScreen->mmio.size );
       FREE( radeonScreen );
-      __driMesaMessage("radeonCreateScreen(): drmMap (2) failed\n");
+      __driUtilMessage("radeonCreateScreen(): drmMap (2) failed\n");
       return NULL;
    }
    radeonScreen->scratch = (__volatile__ CARD32 *)
@@ -131,7 +131,7 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
       drmUnmap( radeonScreen->status.map, radeonScreen->status.size );
       drmUnmap( radeonScreen->mmio.map, radeonScreen->mmio.size );
       FREE( radeonScreen );
-      __driMesaMessage("radeonCreateScreen(): drmMapBufs failed\n");
+      __driUtilMessage("radeonCreateScreen(): drmMapBufs failed\n");
       return NULL;
    }
 
@@ -146,7 +146,7 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
 	 drmUnmap( radeonScreen->status.map, radeonScreen->status.size );
 	 drmUnmap( radeonScreen->mmio.map, radeonScreen->mmio.size );
 	 FREE( radeonScreen );
-         __driMesaMessage("radeonCreateScreen(): IsPCI failed\n");
+         __driUtilMessage("radeonCreateScreen(): IsPCI failed\n");
 	 return NULL;
       }
    }

@@ -209,9 +209,7 @@ void mgaUpdateRects( mgaContextPtr mmesa, GLuint buffers )
 
 /*     fprintf(stderr, "%s\n", __FUNCTION__); */
 
-   XMESA_VALIDATE_DRAWABLE_INFO(mmesa->display, 
-				mmesa->driScreen, 
-				driDrawable); 
+   DRI_VALIDATE_DRAWABLE_INFO(mmesa->display, mmesa->driScreen, driDrawable); 
    mmesa->dirty_cliprects = 0;	
 
    if (mmesa->draw_buffer == MGA_FRONT)

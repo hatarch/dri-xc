@@ -43,7 +43,7 @@ gammaScreenPtr gammaCreateScreen( __DRIscreenPrivate *sPriv )
          if ( major != 3 || minor != 1 || patch < 0 ) {
             char msg[128];
             sprintf( msg, "r128 DRI driver expected DRI version 3.1.x but got version %d.%d.%d", major, minor, patch );
-            __driMesaMessage( msg );
+            __driUtilMessage( msg );
             return GL_FALSE;
          }
       }
@@ -55,7 +55,7 @@ gammaScreenPtr gammaCreateScreen( __DRIscreenPrivate *sPriv )
 	sPriv->ddxPatch < 0 ) {
       char msg[128];
       sprintf( msg, "r128 DRI driver expected DDX driver version 4.0.x but got version %d.%d.%d", sPriv->ddxMajor, sPriv->ddxMinor, sPriv->ddxPatch );
-      __driMesaMessage( msg );
+      __driUtilMessage( msg );
       return GL_FALSE;
    }
 
@@ -65,7 +65,7 @@ gammaScreenPtr gammaCreateScreen( __DRIscreenPrivate *sPriv )
 	sPriv->drmPatch < 0 ) {
       char msg[128];
       sprintf( msg, "r128 DRI driver expected DRM driver version 2.1.x but got version %d.%d.%d", sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch );
-      __driMesaMessage( msg );
+      __driUtilMessage( msg );
       return GL_FALSE;
    }
 #endif

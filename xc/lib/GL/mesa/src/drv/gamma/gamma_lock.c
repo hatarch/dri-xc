@@ -30,7 +30,7 @@ void gammaGetLock( gammaContextPtr gmesa, GLuint flags )
     * Since the hardware state depends on having the latest drawable
     * clip rects, all state checking must be done _after_ this call.
     */
-   XMESA_VALIDATE_DRAWABLE_INFO( gmesa->display, sPriv, dPriv );
+   DRI_VALIDATE_DRAWABLE_INFO( gmesa->display, sPriv, dPriv );
 
    if ( gmesa->lastStamp != dPriv->lastStamp ) {
       gmesa->lastStamp = dPriv->lastStamp;

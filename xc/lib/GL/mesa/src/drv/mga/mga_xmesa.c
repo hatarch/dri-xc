@@ -99,7 +99,7 @@ mgaInitDriver(__DRIscreenPrivate *sPriv)
          if (major != 3 || minor != 0 || patch < 0) {
             char msg[1000];
             sprintf(msg, "MGA DRI driver expected DRI version 3.0.x but got version %d.%d.%d", major, minor, patch);
-            __driMesaMessage(msg);
+            __driUtilMessage(msg);
             return GL_FALSE;
          }
       }
@@ -111,7 +111,7 @@ mgaInitDriver(__DRIscreenPrivate *sPriv)
        sPriv->ddxPatch < 0) {
       char msg[1000];
       sprintf(msg, "MGA DRI driver expected DDX driver version 1.0.x but got version %d.%d.%d", sPriv->ddxMajor, sPriv->ddxMinor, sPriv->ddxPatch);
-      __driMesaMessage(msg);
+      __driUtilMessage(msg);
       return GL_FALSE;
    }
 
@@ -121,7 +121,7 @@ mgaInitDriver(__DRIscreenPrivate *sPriv)
        sPriv->drmPatch < 0) {
       char msg[1000];
       sprintf(msg, "MGA DRI driver expected DRM driver version 2.{0,1}.x but got version %d.%d.%d", sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch);
-      __driMesaMessage(msg);
+      __driUtilMessage(msg);
       return GL_FALSE;
    }
 
@@ -129,7 +129,7 @@ mgaInitDriver(__DRIscreenPrivate *sPriv)
    /* Allocate the private area */
    mgaScreen = (mgaScreenPrivate *)MALLOC(sizeof(mgaScreenPrivate));
    if (!mgaScreen) {
-      __driMesaMessage("Couldn't malloc screen struct");
+      __driUtilMessage("Couldn't malloc screen struct");
       return GL_FALSE;
    }
 
@@ -140,7 +140,7 @@ mgaInitDriver(__DRIscreenPrivate *sPriv)
        serverInfo->chipset != MGA_CARD_TYPE_G400) {
       XFree(mgaScreen);
       sPriv->private = NULL;
-      __driMesaMessage("Unrecognized chipset");
+      __driUtilMessage("Unrecognized chipset");
       return GL_FALSE;
    }
 
@@ -165,7 +165,7 @@ mgaInitDriver(__DRIscreenPrivate *sPriv)
 		&mgaScreen->mmio.map ) < 0 ) {
       FREE( mgaScreen );
       sPriv->private = NULL;
-      __driMesaMessage( "Couldn't map MMIO registers" );
+      __driUtilMessage( "Couldn't map MMIO registers" );
       return GL_FALSE;
    }
 
@@ -178,7 +178,7 @@ mgaInitDriver(__DRIscreenPrivate *sPriv)
       drmUnmap( mgaScreen->mmio.map, mgaScreen->mmio.size );
       FREE( mgaScreen );
       sPriv->private = NULL;
-      __driMesaMessage( "Couldn't map status page" );
+      __driUtilMessage( "Couldn't map status page" );
       return GL_FALSE;
    }
 #endif
@@ -199,7 +199,7 @@ mgaInitDriver(__DRIscreenPrivate *sPriv)
    {
       Xfree(mgaScreen);
       sPriv->private = NULL;
-      __driMesaMessage("Couldn't map agp region");
+      __driUtilMessage("Couldn't map agp region");
       return GL_FALSE;
    }
 #endif
@@ -235,7 +235,7 @@ mgaInitDriver(__DRIscreenPrivate *sPriv)
       /*drmUnmap(mgaScreen->agp_tex.map, mgaScreen->agp_tex.size);*/
       XFree(mgaScreen);
       sPriv->private = NULL;
-      __driMesaMessage("Couldn't map dma buffers");
+      __driUtilMessage("Couldn't map dma buffers");
       return GL_FALSE;
    }
 
@@ -243,8 +243,6 @@ mgaInitDriver(__DRIscreenPrivate *sPriv)
 }
 
 
-/* Accessed by dlsym from dri_mesa_init.c
- */
 static void
 mgaDestroyScreen(__DRIscreenPrivate *sPriv)
 {
@@ -605,7 +603,7 @@ void *__driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
                         int numConfigs, __GLXvisualConfig *config)
 {
    __DRIscreenPrivate *psp;
-   psp = __driMesaCreateScreen(dpy, scrn, psc, numConfigs, config, &mgaAPI);
+   psp = __driUtilCreateScreen(dpy, scrn, psc, numConfigs, config, &mgaAPI);
    return (void *) psp;
 }
 

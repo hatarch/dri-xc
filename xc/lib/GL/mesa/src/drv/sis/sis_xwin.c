@@ -127,7 +127,7 @@ sis_get_clip_rects (XMesaContext xmesa, BoxPtr * ppExtents, int *pCount)
 */
 
 /*
-  XMESA_VALIDATE_DRAWABLE_INFO (xmesa->display, 
+  DRI_VALIDATE_DRAWABLE_INFO (xmesa->display, 
                                 xmesa->driContextPriv->driScreenPriv, 
                                 dPriv);
 */
@@ -146,7 +146,7 @@ sis_get_drawable_pos (XMesaContext xmesa)
   __DRIdrawablePrivate *dPriv = xmesa->driContextPriv->driDrawablePriv;
 
 /*
-  XMESA_VALIDATE_DRAWABLE_INFO (xmesa->display, 
+  DRI_VALIDATE_DRAWABLE_INFO (xmesa->display, 
                                 xmesa->driContextPriv->driScreenPriv, 
                                 dPriv);
 */
@@ -161,7 +161,7 @@ sis_get_drawable_origin (XMesaContext xmesa, GLuint * x, GLuint * y)
   __DRIdrawablePrivate *dPriv = xmesa->driContextPriv->driDrawablePriv;
 
 /*
-  XMESA_VALIDATE_DRAWABLE_INFO (xmesa->display, 
+  DRI_VALIDATE_DRAWABLE_INFO (xmesa->display, 
                                 xmesa->driContextPriv->driScreenPriv, 
                                 dPriv);
 */
@@ -176,7 +176,7 @@ sis_get_drawable_size (XMesaContext xmesa, GLuint * w, GLuint * h)
   __DRIdrawablePrivate *dPriv = xmesa->driContextPriv->driDrawablePriv;
 
 /*
-  XMESA_VALIDATE_DRAWABLE_INFO (xmesa->display, 
+  DRI_VALIDATE_DRAWABLE_INFO (xmesa->display, 
                                 xmesa->driContextPriv->driScreenPriv, 
                                 dPriv);
 */
@@ -191,7 +191,7 @@ sis_get_drawable_box (XMesaContext xmesa, BoxPtr pBox)
   __DRIdrawablePrivate *dPriv = xmesa->driContextPriv->driDrawablePriv;
 
 /*
-  XMESA_VALIDATE_DRAWABLE_INFO (xmesa->display, 
+  DRI_VALIDATE_DRAWABLE_INFO (xmesa->display, 
                                 xmesa->driContextPriv->driScreenPriv, 
                                 dPriv);
 */
