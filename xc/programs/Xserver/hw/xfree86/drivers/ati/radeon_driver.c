@@ -131,6 +131,9 @@ typedef enum {
     OPTION_BUFFER_SIZE,
     OPTION_DEPTH_MOVE,
     OPTION_PAGE_FLIP,
+#ifdef RADEON_DRI_REINIT
+    OPTION_DRI_REINIT,
+#endif
 #endif
     OPTION_CRT_SCREEN,
     OPTION_PANEL_SIZE,
@@ -152,6 +155,9 @@ const OptionInfoRec RADEONOptions[] = {
     { OPTION_BUFFER_SIZE,  "BufferSize",       OPTV_INTEGER, {0}, FALSE },
     { OPTION_DEPTH_MOVE,   "EnableDepthMoves", OPTV_BOOLEAN, {0}, FALSE },
     { OPTION_PAGE_FLIP, "EnablePageFlip",  OPTV_BOOLEAN, {0}, FALSE },
+#ifdef RADEON_DRI_REINIT
+    { OPTION_DRI_REINIT,   "DRIReinit",        OPTV_BOOLEAN, {0}, FALSE },
+#endif
 #endif
     { OPTION_CRT_SCREEN,   "CrtScreen",        OPTV_BOOLEAN, {0}, FALSE},
     { OPTION_PANEL_SIZE,   "PanelSize",        OPTV_ANYSTR,  {0}, FALSE },
@@ -2921,13 +2927,22 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	info->directRenderingEnabled = RADEONDRIFinishScreenInit(pScreen);
     }
     if (info->directRenderingEnabled) {
-#ifdef RADEON_DRI_REINIT
-	info->directRenderingInitialized = TRUE;
-#endif
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Direct rendering enabled\n");
     } else {
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Direct rendering disabled\n");
     }
+
+#ifdef RADEON_DRI_REINIT
+    if ((info->directRenderingInitialized = info->directRenderingEnabled)) {
+	info->DRIReinit = xf86ReturnOptValBool(info->Options,
+					       OPTION_DRI_REINIT, FALSE);
+
+	if (info->DRIReinit)
+	    xf86DrvMsg(scrnIndex, X_CONFIG, "Will re-initialize the DRI on VT "
+					    "switches\n");
+    }
+#endif
+
 #endif
 
     info->BlockHandler = pScreen->BlockHandler;
@@ -4461,9 +4476,12 @@ Bool RADEONEnterVT(int scrnIndex, int flags)
 
 #ifdef XF86DRI
 #ifdef RADEON_DRI_REINIT
-    if (!info->directRenderingEnabled && info->directRenderingInitialized) {
+    if (info->DRIReinit && !info->directRenderingEnabled
+	&& info->directRenderingInitialized)
+    {
 	if (RADEONDRIScreenInit(pScrn->pScreen)
-	    && RADEONDRIFinishScreenInit(pScrn->pScreen)) {
+	    && RADEONDRIFinishScreenInit(pScrn->pScreen))
+	{
 	    info->directRenderingEnabled = TRUE;
 	} else {
 	    xf86DrvMsg(pScrn->scrnIndex, X_WARNING, 
@@ -4505,7 +4523,7 @@ void RADEONLeaveVT(int scrnIndex, int flags)
 #ifdef XF86DRI
     if (info->directRenderingEnabled) {
 #ifdef RADEON_DRI_REINIT
-	if (info->have3DWindows) {
+	if (!info->DRIReinit || info->have3DWindows) {
 #endif
 	    DRILock(pScrn->pScreen, 0);
 	    RADEONCP_STOP(pScrn, info);

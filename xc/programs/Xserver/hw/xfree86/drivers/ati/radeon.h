@@ -362,6 +362,7 @@ typedef struct {
     Bool              directRenderingEnabled;
 #ifdef RADEON_DRI_REINIT
     Bool              directRenderingInitialized;
+    Bool              DRIReinit;
 #endif
     DRIInfoPtr        pDRIInfo;
     int               drmFD;
