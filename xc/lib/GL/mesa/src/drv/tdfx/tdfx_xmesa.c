@@ -370,6 +370,7 @@ XMesaCloseFullScreen(__DRIcontextPrivate *driContextPriv)
 #endif
 }
 
+
 /*
  * This function sends the window position and cliprect list to
  * Glide for the given context.

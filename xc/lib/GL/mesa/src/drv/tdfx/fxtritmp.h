@@ -384,12 +384,12 @@ static void TAG(fx_points) (GLcontext * ctx, GLuint first, GLuint last)
     }
 
     if (!VB->ClipOrMask) {
-        for (i = first; i <= last; i++) {
+        for (i = first; i < last; i++) {
             DRAW_POINT(i, radius, color[i]);
         }
     }
     else {
-        for (i = first; i <= last; i++) {
+        for (i = first; i < last; i++) {
             if (VB->ClipMask[i] == 0) {
                 DRAW_POINT(i, radius, color[i]);
             }
@@ -403,12 +403,12 @@ static void TAG(fx_points) (GLcontext * ctx, GLuint first, GLuint last)
         FX_grRenderBuffer(fxMesa, GR_BUFFER_FRONTBUFFER);
 
         if (!VB->ClipOrMask) {
-            for (i = first; i <= last; i++) {
+            for (i = first; i < last; i++) {
                 DRAW_POINT(i, radius, color[i]);
             }
         }
         else {
-            for (i = first; i <= last; i++) {
+            for (i = first; i < last; i++) {
                 if (VB->ClipMask[i] == 0) {
                     DRAW_POINT(i, radius, color[i]);
                 }
