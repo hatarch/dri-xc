@@ -30,6 +30,7 @@
 #include "macros.h"
 #define DONT
 #include "glint_dri.h"
+#include "colormac.h"
 
 #define ENABLELIGHTING 0
 
@@ -1342,9 +1343,9 @@ void gammaEmitHwState( gammaContextPtr gmesa )
     }
 #if 1
     if (gmesa->dirty & GAMMA_UPLOAD_FOG) {
-	GLuint c[4], col;
-   	FLOAT_RGBA_TO_UBYTE_RGBA( c, gmesa->glCtx->Fog.Color );
-	col = gammaPackColor(4, c[0], c[1], c[2], c[3]);
+	GLchan c[3], col;
+   	UNCLAMPED_FLOAT_TO_RGB_CHAN( c, gmesa->glCtx->Fog.Color );
+	col = gammaPackColor(4, c[0], c[1], c[2], 0);
 	gmesa->dirty &= ~GAMMA_UPLOAD_FOG;
 	CHECK_DMA_BUFFER(gmesa, 5);
 	WRITE(gmesa->buf, FogMode, gmesa->FogMode);
@@ -1484,12 +1485,14 @@ void gammaEmitHwState( gammaContextPtr gmesa )
 
     PROCESS_DMA_BUFFER_BOTTOM_HALF(gmesa);
 #endif
+#if 0
     if (gmesa->dirty & GAMMA_UPLOAD_TEX0IMAGE) {
 	gmesa->dirty &= ~GAMMA_UPLOAD_TEX0IMAGE;
         if (gmesa->CurrentTexObj[0]) {
 	 	gammaUploadTexImages(gmesa, gmesa->CurrentTexObj[0]);
 	}
     }
+#endif
     if (gmesa->dirty & GAMMA_UPLOAD_TEX0) {
 	gammaTextureObjectPtr curTex = gmesa->CurrentTexObj[0];
 	gmesa->dirty &= ~GAMMA_UPLOAD_TEX0;
@@ -1567,11 +1570,13 @@ void gammaDDUpdateHWState( GLcontext *ctx )
       if ( new_state & GAMMA_NEW_STIPPLE )
 	 gammaUpdateStipple( ctx );
 
+#if 0
       if ( new_state & GAMMA_NEW_TEXGEN )
 	 gammaUpdateTexGen( ctx );
 
       if ( new_state & GAMMA_NEW_TEXTURE )
 	 gammaUpdateTextureState( ctx );
+#endif
    }
 
    /* HACK ! */

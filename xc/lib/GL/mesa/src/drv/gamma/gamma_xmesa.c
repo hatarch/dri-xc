@@ -195,7 +195,7 @@ gammaMakeCurrent(__DRIcontextPrivate *driContextPriv,
     if (driContextPriv) {
 	gammaCtx = (gammaContextPtr)driContextPriv->driverPrivate;
 
-	gl_make_current2( gammaCtx->glCtx, 
+	_mesa_make_current2( gammaCtx->glCtx, 
 			  (GLframebuffer *) driDrawPriv->driverPrivate,
 			  (GLframebuffer *) driReadPriv->driverPrivate );
 
@@ -214,7 +214,7 @@ gammaMakeCurrent(__DRIcontextPrivate *driContextPriv,
 #if 0
 	if (!gammaCtx->glCtx->Viewport.Width) {
 #endif
-	    gl_Viewport(gammaCtx->glCtx, 0, 0, driDrawPriv->w, driDrawPriv->h);
+	    _mesa_set_viewport(gammaCtx->glCtx, 0, 0, driDrawPriv->w, driDrawPriv->h);
 #if 0
 	}
 #endif

@@ -99,6 +99,7 @@ extern GLboolean gammaCreateContext( Display *dpy,
 #define GAMMA_NEW_ALL		0xffffffff
 
 #define GAMMA_FALLBACK_TRI	0x00000001
+#define GAMMA_FALLBACK_TEXTURE	0x00000002
 
 #define FLUSH_BATCH(gmesa) do {						\
 	/*FLUSH_DMA_BUFFER(gmesa);*/					\
@@ -178,6 +179,8 @@ void gammaTexturesGone( gammaContextPtr gmesa,
 void gammaPrintLocalLRU( gammaContextPtr gmesa );
 void gammaPrintGlobalLRU( gammaContextPtr gmesa );
 
+extern void gammaFallback( gammaContextPtr gmesa, GLuint bit, GLboolean mode );
+#define FALLBACK( imesa, bit, mode ) gammaFallback( imesa, bit, mode )
 
 /* Use the templated vertex formats.  Only one of these is used in gamma.
  */

@@ -7,6 +7,8 @@
 #include "gamma_context.h"
 #include "simple_list.h"
 #include "enums.h"
+#include "swrast/swrast.h"
+#include "texstore.h"
 
 static void gammaSetTexWrapping(gammaContextPtr gmesa, gammaTextureObjectPtr tex, GLenum s, GLenum t)
 {
@@ -713,7 +715,7 @@ static void gammaUpdateTexState( GLcontext *ctx, GLuint unit )
       /* Upload teximages (not pipelined)
        */
       if (t->dirty_images) {
-	 FLUSH_DMA(gmesa);
+         FLUSH_DMA_BUFFER(gmesa);
 	 gammaSetTexImages( gmesa, tObj );
 	 if (!t->MemBlock) {
 	    FALLBACK( gmesa, GAMMA_FALLBACK_TEXTURE, GL_TRUE );

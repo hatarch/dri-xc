@@ -64,13 +64,12 @@ GLboolean gammaCreateContext( Display *dpy, const __GLcontextModes *glVisual,
       shareCtx = ((gammaContextPtr) sharedContextPrivate)->glCtx;
    else
       shareCtx = NULL;
+
    gmesa->glCtx = _mesa_create_context(glVisual, shareCtx, gmesa, GL_TRUE);
    if (!gmesa->glCtx) {
       FREE(gmesa);
       return GL_FALSE;
    }
-
-   ctx->DriverCtx = (void *)gmesa;
 
    gmesa->display = dpy;
 
@@ -84,6 +83,8 @@ GLboolean gammaCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    gmesa->sarea = saPriv;
 
    gammascrn = gmesa->gammaScreen = (gammaScreenPtr)(sPriv->private);
+
+   ctx = gmesa->glCtx;
 
    ctx->Const.MaxTextureLevels = 11;
    ctx->Const.MaxTextureSize = 1<<10;
@@ -102,16 +103,6 @@ GLboolean gammaCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    gmesa->CurrentTexObj[0] = 0;
    gmesa->CurrentTexObj[1] = 0; /* Permedia 3, second texture */
 
-   gammaDDInitExtensions( ctx );
-   gammaDDInitDriverFuncs( ctx );
-   gammaDDInitStateFuncs( ctx );
-   gammaDDInitSpanFuncs( ctx );
-#if 0
-   gammaDDInitTextureFuncs( ctx );
-#endif
-   gammaDDInitState( gmesa );
-   gammaInitVB( ctx );
-
 
    /* Initialize the software rasterizer and helper modules.
     */
@@ -124,6 +115,17 @@ GLboolean gammaCreateContext( Display *dpy, const __GLcontextModes *glVisual,
     */
    _swrast_allow_pixel_fog( ctx, GL_TRUE );
    _swrast_allow_vertex_fog( ctx, GL_FALSE );
+
+   gammaInitVB( ctx );
+   gammaDDInitExtensions( ctx );
+   gammaDDInitDriverFuncs( ctx );
+   gammaDDInitStateFuncs( ctx );
+   gammaDDInitSpanFuncs( ctx );
+#if 0
+   gammaDDInitTextureFuncs( ctx );
+#endif
+   gammaDDInitTriFuncs( ctx );
+   gammaDDInitState( gmesa );
 
    driContextPriv->driverPrivate = (void *)gmesa;
 

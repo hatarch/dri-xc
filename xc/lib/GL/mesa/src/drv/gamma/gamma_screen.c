@@ -80,14 +80,14 @@ gammaScreenPtr gammaCreateScreen( __DRIscreenPrivate *sPriv )
     gammaScreen->regions = Xmalloc(gammaScreen->regionCount * 
 							sizeof(gammaRegion));
 
-    gammaScreen->regions[0].handle = gDRIPriv->hControlRegs0;
-    gammaScreen->regions[0].size   = gDRIPriv->sizeControlRegs0;
-    gammaScreen->regions[1].handle = gDRIPriv->hControlRegs1;
-    gammaScreen->regions[1].size   = gDRIPriv->sizeControlRegs1;
-    gammaScreen->regions[2].handle = gDRIPriv->hControlRegs2;
-    gammaScreen->regions[2].size   = gDRIPriv->sizeControlRegs2;
-    gammaScreen->regions[3].handle = gDRIPriv->hControlRegs3;
-    gammaScreen->regions[3].size   = gDRIPriv->sizeControlRegs3;
+    gammaScreen->regions[0].handle = gDRIPriv->registers0.handle;
+    gammaScreen->regions[0].size   = gDRIPriv->registers0.size;
+    gammaScreen->regions[1].handle = gDRIPriv->registers1.handle;
+    gammaScreen->regions[1].size   = gDRIPriv->registers1.size;
+    gammaScreen->regions[2].handle = gDRIPriv->registers2.handle;
+    gammaScreen->regions[2].size   = gDRIPriv->registers2.size;
+    gammaScreen->regions[3].handle = gDRIPriv->registers3.handle;
+    gammaScreen->regions[3].size   = gDRIPriv->registers3.size;
     
     /* Next, map all the regions */
     for (i = 0; i < gammaScreen->regionCount; i++) {
@@ -128,9 +128,6 @@ gammaScreenPtr gammaCreateScreen( __DRIscreenPrivate *sPriv )
    gammaScreen->depthPitch	= gDRIPriv->depthPitch;
 
    gammaScreen->driScreen = sPriv;
-
-   gammaDDSetupInit();
-   gammaDDTriangleFuncsInit();
 
    return gammaScreen;
 }

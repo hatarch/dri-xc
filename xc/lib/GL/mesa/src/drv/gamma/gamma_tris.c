@@ -69,7 +69,7 @@ static gamma_quad_func gamma_quad_tab[0x4];
 #define TAG(x) x##_alpha_tex
 #include "gamma_tritmp.h"
 
-static void init_rast_funcs( void )
+static void init_rast_tab( void )
 {
    gamma_init();
    gamma_init_alpha();
@@ -449,6 +449,18 @@ static void gammaChooseRenderState(GLcontext *ctx)
  * which renders strips as strips, the equivalent calculations are
  * performed in gammarender.c.
  */
+
+static void gammaRasterPrimitive( GLcontext *ctx, GLuint hwprim )
+{
+   gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
+   if (gmesa->hw_primitive != hwprim) {
+#if 0
+      GAMMA_STATECHANGE( gmesa, 0 );
+#endif
+      gmesa->hw_primitive = hwprim;
+   }
+}
+
 static void gammaRenderPrimitive( GLcontext *ctx, GLenum prim )
 {
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
@@ -516,7 +528,10 @@ void gammaFallback( gammaContextPtr gmesa, GLuint bit, GLboolean mode )
    if (mode) {
       gmesa->Fallback |= bit;
       if (oldfallback == 0) {
+#if 0
 	 GAMMA_FIREVERTICES(gmesa);
+#endif
+	 FLUSH_DMA_BUFFER(gmesa);
 	 tnl->Driver.PointsFunc = _swsetup_Points;
 	 tnl->Driver.LineFunc = _swsetup_Line;
 	 tnl->Driver.TriangleFunc = _swsetup_Triangle;
@@ -555,7 +570,7 @@ void gammaFallback( gammaContextPtr gmesa, GLuint bit, GLboolean mode )
 /**********************************************************************/
 
 
-void gammaInitTriFuncs( GLcontext *ctx )
+void gammaDDInitTriFuncs( GLcontext *ctx )
 {
    TNLcontext *tnl = TNL_CONTEXT(ctx);
    static int firsttime = 1;
