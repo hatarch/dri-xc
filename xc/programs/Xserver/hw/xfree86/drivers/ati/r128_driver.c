@@ -282,6 +282,7 @@ static const char *drmSymbols[] = {
     "drmCommandWrite",
     "drmCommandWriteRead",
     "drmFreeVersion",
+    "drmGetLibVersion",
     "drmGetVersion",
     "drmMap",
     "drmMapBufs",

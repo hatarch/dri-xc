@@ -214,6 +214,7 @@ static const char *drmSymbols[] = {
    "drmDestroyContext",
    "drmFreeVersion",
    "drmGetInterruptFromBusID",
+   "drmGetLibVersion",
    "drmGetVersion",
    NULL
 };
