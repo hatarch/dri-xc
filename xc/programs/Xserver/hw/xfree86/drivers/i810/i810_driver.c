@@ -295,15 +295,16 @@ static const char *driSymbols[] = {
    NULL
 };
 
+#endif
+#endif
+
+#ifdef XF86DRI
+
 static const char *driShadowFBSymbols[] = {
     "ShadowFBInit",
     NULL
 };
 
-#endif
-#endif
-
-#ifdef XF86DRI
 const char *I810shadowSymbols[] = {
     "shadowInit",
     "shadowSetup",
