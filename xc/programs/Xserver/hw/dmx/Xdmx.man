@@ -7,8 +7,8 @@ Xdmx - Distributed Multi-head X server
 [:display] [option ...]
 .SH DESCRIPTION
 .I Xdmx
-is an X server that uses one or more other X servers as it's display
-devices.  It provides multi-head X functionality for displays that maybe
+is an X server that uses one or more other X servers as its display
+devices.  It provides multi-head X functionality for displays that might
 located on different machines.
 .I Xdmx
 functions as a front-end X server that acts as a proxy to a set of
@@ -16,8 +16,8 @@ back-end X servers.  All of the visible rendering is passed to the
 back-end X servers.  Clients connect to the
 .I Xdmx
 front-end, and everything appears as it would in a regular multi-head
-configuration.  If Xinerama is enabled, the clients see a single large
-screen.
+configuration.  If Xinerama is enabled (e.g., with +xinerama on the
+command line), the clients see a single large screen.
 .PP
 .I Xdmx
 communicates to the back-end X servers using the standard X11 protocol,
@@ -37,20 +37,9 @@ etc.  If this option is omitted, the
 .B $DISPLAY
 environment variable is used as the single back-end X server display.
 .TP 8
-.BI "\-console " display-name
-This requests that a console window be created on the X server display
-specified.  By default no console window is created.  The console window
-shows the layout of the back-end display(s).  It's also possible
-for the input events to be taken from the console window (see below).
-.TP 8
 .BI "\-inputfrom " input-source
 This specifies the source to use for the core input devices.  The choices are:
 .RS 8
-.TP 4
-.B console
-Core input events are taken from the console window.  The pointer movement
-on the back-end screens tracks it's movement over the console window.
-Button and key press/release events are also passed through.
 .TP 4
 .B dummy
 A set of dummy core input drivers are used.  These never generate any
@@ -67,17 +56,47 @@ Additional drivers may be implemented in the future.  Appropriate
 defaults will be used if no comma-separated list is provided.
 .TP 4
 .I display-name
-Core input events are taken from the back-end server specified.
+If the display-name is a back-end server, then core input events are
+taken from the server specified.  Otherwise, a console window will be
+opened on the specified display.  
 .PP
 If this option isn't specified, the default input source is the first
-back-end server (the one used for screen 0).  If the
-console window has been enabled, then it is the default input source.
+back-end server (the one used for screen 0).  The console window shows
+the layout of the back-end display(s) and pointer movements and key
+presses within the console window will be used as core input devices.
 .RE
+.SH EXAMPLES
+The backend machines are d0 and d1, core input is from the pointer and
+keyboard attached to d0, clients will refer to :1 when opening windows:
+.RS 8
+Xdmx :1 -display d0:0 -display d1:0 +xinerama
+.RE
+.PP
+As above, except with core input from d1:
+.RS 8
+Xdmx :1 -display d0:0 -display d1:0 -inputfrom d1:0 +xinerama
+.RE
+.PP
+As above, except with core input from a console window on the local
+display:
+.RS 8
+Xdmx :1 -display d0:0 -display d1:0 -inputfrom :0 +xinerama
+.RE
+.PP
+As above, except with core input from the local keyboard and mouse:
+.RS 8
+Xdmx :1 -display d0:0 -display d1:0 -inputfrom local,kbd,ps2 +xinerama
+.RE
+Note that local input can be used under Linux while another X session is
+running on :0 (assuming the user can access the Linux console tty and
+mouse devices): a new (blank) VC will be used for keyboard input on the
+local machine and the Ctrl-Alt-F* sequence will be available to change
+to another VC (possibly back to another X session running on the local
+machine).  Using Ctrl-Alt-Backspace on the blank VC will terminate the
+Xdmx session and return to the original VC.
+.ig
 .SH ENVIRONMENT
-.TP 8
-.B DISPLAY
-This is used as the single back-end display name when no displays have been
-specified on the command line.
+..
 .ig
 .SH FILES
 ..

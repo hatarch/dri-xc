@@ -1,0 +1,21 @@
+Wed Feb 27 12:47:52 2002
+
+1) If the input is from the backend that is not in the upper-left
+   corner, and -noshadowfb, then the first mouse movement may not be as
+   desired.  This will probably be handled in the cursor initialization
+   code for -noshdowfb.
+
+2) When using -noshadowfb, the cursor does not appear to be movable
+   within about 7 pixels of the left edge of the screen.  This happens
+   regardless of which backend is providing input, and happens when a
+   console is providing input.  Debugging deferred until higher-level
+   -noshadowfb cursor support finished.
+
+3) A hot-key should grab and ungrab the console window.
+
+4) xmodmap and xset should work as expected -- only some functions
+   currently work.
+
+5) Allow multiple -inputfrom command line options to work as expected.
+   Currently, only one kind of each input is allowed, and multiple kinds
+   of input can "fight" each other.
