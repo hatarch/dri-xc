@@ -371,103 +371,103 @@ static void VisualDmaTest(MGAClientPtr cr)
 
 int main(int argc, char **argv)
 {
-    int                  c;
-    int                  verbose_flag   = 0;
-    MGAClientRec         cr;
-    int                  eventBase;
-    int                  errorBase;
-    int                  majorVersion;
-    int                  minorVersion;
-    int                  patchVersion;
-    char                 *clientDriverName;
-    int                  ret;
-    Bool                 isDirect;
-    int                  loops  = 1;
-    int                  wait   = 10;
-    int                  method = 0;
+   int                  c;
+   int                  verbose_flag   = 0;
+   MGAClientRec         cr;
+   int                  eventBase;
+   int                  errorBase;
+   int                  majorVersion;
+   int                  minorVersion;
+   int                  patchVersion;
+   char                 *clientDriverName;
+   int                  ret;
+   Bool                 isDirect;
+   int                  loops  = 1;
+   int                  wait   = 10;
+   int                  method = 0;
    Window w;
-    XVisualInfo *visinfo;
-    GC gc;
-    GC gc2;
+   XVisualInfo *visinfo;
+   GC gc;
+   GC gc2;
    int x, y, width, height;
    
    x = y = width = height = 200;
    
-    while ((c = getopt(argc, argv, "vl:w:m" )) != EOF)
-	switch (c) {
-	case 'v': ++verbose_flag;       break;
-	case 'l': loops = atoi(optarg); break;
-	case 'w': wait  = atoi(optarg); break;
-	case 'm': ++method;             break;
-	default:  usage();              break;
-	}
+   while ((c = getopt(argc, argv, "vl:w:m" )) != EOF)
+      switch (c) {
+      case 'v': ++verbose_flag;       break;
+      case 'l': loops = atoi(optarg); break;
+      case 'w': wait  = atoi(optarg); break;
+      case 'm': ++method;             break;
+      default:  usage();              break;
+      }
 
-    cr.display = XOpenDisplay(NULL);
-    cvp(cr.display, NULL, "XOpenDisplay");
-    cr.screen  = DefaultScreen(cr.display);
+   cr.display = XOpenDisplay(NULL);
+   cvp(cr.display, NULL, "XOpenDisplay");
+   cr.screen  = DefaultScreen(cr.display);
 
-    ret = XF86DRIQueryExtension(cr.display, &eventBase, &errorBase);
-    printf("XF86DRIQueryExtension              [%d]: evBase %x; erBase %x\n",
-	   ret, eventBase, errorBase);
-    cv(ret, 0, "XF86DRIQueryExtension");
+   ret = XF86DRIQueryExtension(cr.display, &eventBase, &errorBase);
+   printf("XF86DRIQueryExtension              [%d]: evBase %x; erBase %x\n",
+	  ret, eventBase, errorBase);
+   cv(ret, 0, "XF86DRIQueryExtension");
 
-    ret = XF86DRIQueryVersion(cr.display,
-			      &majorVersion, &minorVersion, &patchVersion);
-    printf("XF86DRIQueryVersion                [%d]: %d.%d.%d\n",
-	   ret, majorVersion, minorVersion, patchVersion);
-    cv(ret, 0, "XF86DRIQueryVersion");
+   ret = XF86DRIQueryVersion(cr.display,
+			     &majorVersion, &minorVersion, &patchVersion);
+   printf("XF86DRIQueryVersion                [%d]: %d.%d.%d\n",
+	  ret, majorVersion, minorVersion, patchVersion);
+   cv(ret, 0, "XF86DRIQueryVersion");
 
-    ret = XF86DRIQueryDirectRenderingCapable(cr.display, cr.screen, &isDirect);
-    printf("XF86DRIQueryDirectRenderingCapable [%d]: isDirect=%d\n",
-	   ret, isDirect);
-    cv(ret, 0, "XF86DRIQueryDirectRenderingCapable");
+   ret = XF86DRIQueryDirectRenderingCapable(cr.display, cr.screen, &isDirect);
+   printf("XF86DRIQueryDirectRenderingCapable [%d]: isDirect=%d\n",
+	  ret, isDirect);
+   cv(ret, 0, "XF86DRIQueryDirectRenderingCapable");
 
-    if (!isDirect) {
-	printf("No direct rendering available.\n");
-	return 0;
-    }
+   if (!isDirect) {
+      printf("No direct rendering available.\n");
+      return 0;
+   }
 
-    ret = XF86DRIOpenConnection(cr.display,
-				cr.screen,
-				&cr.sareaHandle,
-				&cr.busid);
-    printf("XF86DRIOpenConnection              [%d]: 0x%08lx %s\n",
-	   ret, cr.sareaHandle, cr.busid);
-    cv(ret, 0, "XF86DRIOpenConnection");
-
-    ret = XF86DRIGetClientDriverName(cr.display,
-				     cr.screen,
-				     &majorVersion,
-				     &minorVersion, 
-				     &patchVersion,
-				     &clientDriverName);
-    printf("XF86DRIGetClientDriverName         [%d], %d.%d.%d %s\n",
-	   ret, majorVersion, minorVersion, patchVersion, clientDriverName);
-    cv(ret, 0, "XF86DRIGetClientDriverName");
-
-    ret = XF86DRIGetDeviceInfo(cr.display,
+   ret = XF86DRIOpenConnection(cr.display,
 			       cr.screen,
-			       &cr.fbHandle,
-			       &cr.fbOrigin,
-			       &cr.fbSize,
-			       &cr.fbStride,
-			       &cr.privSize,
-			       (void **)&cr.priv);
-    printf("XF86DRIGetDeviceInfo               [%d]: 0x08%lx %d %d [%d %p]\n",
-	   ret, cr.fbHandle, cr.fbSize, cr.fbStride, cr.privSize, &cr.priv);
-    cv(ret, 0, "XF86DRIGetDeviceInfo");
+			       &cr.sareaHandle,
+			       &cr.busid);
+   printf("XF86DRIOpenConnection              [%d]: 0x%08lx %s\n",
+	  ret, cr.sareaHandle, cr.busid);
+   cv(ret, 0, "XF86DRIOpenConnection");
 
-    cr.fd = drmOpen(NULL, cr.busid);
-    printf("drmOpen                            [%d]: %s\n", cr.fd, cr.busid);
-    cv(cr.fd, -1, "drmOpen");
+   ret = XF86DRIGetClientDriverName(cr.display,
+				    cr.screen,
+				    &majorVersion,
+				    &minorVersion, 
+				    &patchVersion,
+				    &clientDriverName);
+   printf("XF86DRIGetClientDriverName         [%d], %d.%d.%d %s\n",
+	  ret, majorVersion, minorVersion, patchVersion, clientDriverName);
+   cv(ret, 0, "XF86DRIGetClientDriverName");
 
-    ret = drmGetMagic(cr.fd, &cr.magic);
-    printf("drmGetMagic                        [%d]: %d\n", ret, cr.magic);
-    cv(ret, -1, "drmGetMagic");
+   ret = XF86DRIGetDeviceInfo(cr.display,
+			      cr.screen,
+			      &cr.fbHandle,
+			      &cr.fbOrigin,
+			      &cr.fbSize,
+			      &cr.fbStride,
+			      &cr.privSize,
+			      (void **)&cr.priv);
+   printf("XF86DRIGetDeviceInfo               [%d]: 0x08%lx %d %d [%d %p]\n",
+	  ret, cr.fbHandle, cr.fbSize, cr.fbStride, cr.privSize, &cr.priv);
+   cv(ret, 0, "XF86DRIGetDeviceInfo");
 
-    ret = XF86DRIAuthConnection(cr.display, cr.screen, cr.magic);
-    printf("XF86DRIAuthConnection              [%d]\n", ret);
-    cv(ret, 0, "XF86DRIAuthConnection");
+   cr.fd = drmOpen(NULL, cr.busid);
+   printf("drmOpen                            [%d]: %s\n", cr.fd, cr.busid);
+   cv(cr.fd, -1, "drmOpen");
+
+   ret = drmGetMagic(cr.fd, &cr.magic);
+   printf("drmGetMagic                        [%d]: %d\n", ret, cr.magic);
+   cv(ret, -1, "drmGetMagic");
+
+   ret = XF86DRIAuthConnection(cr.display, cr.screen, cr.magic);
+   printf("XF86DRIAuthConnection              [%d]\n", ret);
+   cv(ret, 0, "XF86DRIAuthConnection");
    
    w = XCreateSimpleWindow(cr.display,
 			   DefaultRootWindow(cr.display),
@@ -478,13 +478,17 @@ int main(int argc, char **argv)
 			   WhitePixel(cr.display, DefaultScreen(cr.display)));
    
    gc = XCreateGC(cr.display, w, 0, NULL);
-   XSetBackground(cr.display, gc, BlackPixel(cr.display, DefaultScreen(cr.display)));
-   XSetForeground(cr.display, gc, WhitePixel(cr.display, DefaultScreen(cr.display)));
+   XSetBackground(cr.display, gc, 
+		  BlackPixel(cr.display, DefaultScreen(cr.display)));
+   XSetForeground(cr.display, gc, 
+		  WhitePixel(cr.display, DefaultScreen(cr.display)));
    XSetLineAttributes(cr.display, gc, 1, LineSolid, CapRound, JoinRound);
    
    gc2 = XCreateGC(cr.display, w, 0, NULL);
-   XSetBackground(cr.display, gc2, WhitePixel(cr.display, DefaultScreen(cr.display)));
-   XSetForeground(cr.display, gc2, BlackPixel(cr.display, DefaultScreen(cr.display)));
+   XSetBackground(cr.display, gc2, 
+		  WhitePixel(cr.display, DefaultScreen(cr.display)));
+   XSetForeground(cr.display, gc2, 
+		  BlackPixel(cr.display, DefaultScreen(cr.display)));
    XSetLineAttributes(cr.display, gc2, 1, LineSolid, CapRound, JoinRound);
    if (!(visinfo = glXChooseVisual(cr.display, cr.screen, attrib))) {
       printf("Error: couldn't get an RGB, Double-buffered visual\n");
@@ -503,29 +507,29 @@ int main(int argc, char **argv)
    printf("XF86DRICreateContext               [%d]: %d\n",
 	  ret, cr.hHWContext);
    
-    MGAMapAllRegions(&cr);
+   MGAMapAllRegions(&cr);
 
 				/* FIXME: we'll hardcode 0 for everything
                                    for now, but the server should pass the
                                    offsets to the client. */
-    cr.agpStart    = 0;
+   cr.agpStart    = 0;
 #if 0    
-    DRM_LIGHT_LOCK(cr.fd, cr.SAREA, cr.hHWContext);
-	/* Do something here */
+   DRM_LIGHT_LOCK(cr.fd, cr.SAREA, cr.hHWContext);
+   /* Do something here */
 #endif
-    VisualDmaTest(&cr);
+   VisualDmaTest(&cr);
 #if 0
-    DRM_UNLOCK(cr.fd, cr.SAREA, cr.hHWContext);
+   DRM_UNLOCK(cr.fd, cr.SAREA, cr.hHWContext);
 #endif
 
 				/* Cleanup */
-    ret = drmClose(cr.fd);
-    printf("drmClose                           [%d]\n", ret);
+   ret = drmClose(cr.fd);
+   printf("drmClose                           [%d]\n", ret);
     
-    ret = XF86DRICloseConnection(cr.display, cr.screen);
-    printf("XF86DRICloseConnection             [%d]\n", ret);
+   ret = XF86DRICloseConnection(cr.display, cr.screen);
+   printf("XF86DRICloseConnection             [%d]\n", ret);
 
-    XCloseDisplay(cr.display);
+   XCloseDisplay(cr.display);
 
-    return 0;
+   return 0;
 }

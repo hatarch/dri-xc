@@ -179,6 +179,7 @@ typedef struct {
     CARD32		PlaneMask;
     CARD32		FgColor;
     CARD32		BgColor;
+    CARD32              MAccess;
     int			StyleLen;
     XAAInfoRecPtr	AccelInfoRec;
     xf86CursorInfoPtr	CursorInfoRec;

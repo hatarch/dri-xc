@@ -104,7 +104,7 @@ static unsigned int mgaG400InstallMicrocode(MGAPtr pMGA, int agp_offset)
    
    MGADRIServerPrivatePtr pMGADRIServer = pMGA->DRIServerInfo;
    CARD8 *vcbase = pMGADRIServer->agp_map + agp_offset;
-   CARD32 pcbase = pMGADRIServer->agpBase + agp_offset;   
+   CARD32 pcbase = (CARD32)pMGADRIServer->agpBase + agp_offset;   
    unsigned int microcode_size = 0;
 
    memset(pMGADRIServer->WarpIndex, 0, 
@@ -112,21 +112,21 @@ static unsigned int mgaG400InstallMicrocode(MGAPtr pMGA, int agp_offset)
    microcode_size = mgaG400GetMicrocodeSize(pMGA);
 
    mgaWarpInstallCode(tgz,     MGA_WARP_TGZ);
+   mgaWarpInstallCode(tgzf,    MGA_WARP_TGZF);
    mgaWarpInstallCode(tgza,    MGA_WARP_TGZA);
    mgaWarpInstallCode(tgzaf,   MGA_WARP_TGZAF);
-   mgaWarpInstallCode(tgzf,    MGA_WARP_TGZF);
    mgaWarpInstallCode(tgzs,    MGA_WARP_TGZS);
+   mgaWarpInstallCode(tgzsf,   MGA_WARP_TGZSF);
    mgaWarpInstallCode(tgzsa,   MGA_WARP_TGZSA);
    mgaWarpInstallCode(tgzsaf,  MGA_WARP_TGZSAF);
-   mgaWarpInstallCode(tgzsf,   MGA_WARP_TGZSF);
    mgaWarpInstallCode(t2gz,    MGA_WARP_T2GZ);
+   mgaWarpInstallCode(t2gzf,   MGA_WARP_T2GZF);
    mgaWarpInstallCode(t2gza,   MGA_WARP_T2GZA);
    mgaWarpInstallCode(t2gzaf,  MGA_WARP_T2GZAF);
-   mgaWarpInstallCode(t2gzf,   MGA_WARP_T2GZF);
    mgaWarpInstallCode(t2gzs,   MGA_WARP_T2GZS);
+   mgaWarpInstallCode(t2gzsf,  MGA_WARP_T2GZSF);
    mgaWarpInstallCode(t2gzsa,  MGA_WARP_T2GZSA);
    mgaWarpInstallCode(t2gzsaf, MGA_WARP_T2GZSAF);
-   mgaWarpInstallCode(t2gzsf,  MGA_WARP_T2GZSF);
    
 #undef mgaWarpInstallCode
    
@@ -146,7 +146,7 @@ static unsigned int mgaG200InstallMicrocode(MGAPtr pMGA, int agp_offset)
 
    MGADRIServerPrivatePtr pMGADRIServer = pMGA->DRIServerInfo;
    CARD8 *vcbase = pMGADRIServer->agp_map + agp_offset;
-   CARD32 pcbase = pMGADRIServer->agpBase + agp_offset;   
+   CARD32 pcbase = (CARD32)pMGADRIServer->agpBase + agp_offset;   
    unsigned int microcode_size = 0;
 
    memset(pMGADRIServer->WarpIndex, 0, 

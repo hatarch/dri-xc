@@ -263,7 +263,7 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
   /* For now the mapping works by using a fixed size defined
    * in the SAREA header
    */
-  if (sizeof(XF86DRISAREARec)+sizeof(MGASAREAPriv)>SAREA_MAX) {
+  if (sizeof(XF86DRISAREARec)+sizeof(drm_mga_sarea_t)>SAREA_MAX) {
     ErrorF("Data does not fit in SAREA\n");
     return FALSE;
   }
@@ -339,15 +339,15 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
      ErrorF("drmAgpAcquire failed\n");
      return FALSE;
   }
-  pMGADRIServer->warp_mc_size = mgaGetMicrocodeSize(pScreen);
-   if(pMGADRIServer->warp_mc_size == 0) {
+  pMGADRIServer->warp_ucode_size = mgaGetMicrocodeSize(pScreen);
+   if(pMGADRIServer->warp_ucode_size == 0) {
       ErrorF("microcodeSize is zero\n");
       DRICloseScreen(pScreen);
       return FALSE;
    }
 
   prim_size = 65536;
-  init_offset = ((prim_size + pMGADRIServer->warp_mc_size + 
+  init_offset = ((prim_size + pMGADRIServer->warp_ucode_size + 
 		  4096 - 1) / 4096) * 4096;
    
   pMGADRIServer->agpSizep = drmAgpSize(pMGA->drmSubFD);
@@ -370,7 +370,7 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
    
   /* Now allocate and bind a default of 8 megs */
 
-  pMGADRIServer->agpHandle = drmAgpAlloc(pMGA->drmSubFD, 0x00800000, 0);
+  pMGADRIServer->agpHandle = drmAgpAlloc(pMGA->drmSubFD, 0x00800000, 0, 0);
   if(pMGADRIServer->agpHandle == 0) {
     ErrorF("drmAgpAlloc failed\n");
     DRICloseScreen(pScreen);
@@ -477,7 +477,6 @@ MGADRICloseScreen(ScreenPtr pScreen)
 {
   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
   MGAPtr pMGA = MGAPTR(pScrn);
-  MGADRIPtr pMGADRI = pMGA->pDRIInfo->devPrivate;
   MGADRIServerPrivatePtr pMGADRIServer = pMGA->DRIServerInfo;
    
   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
@@ -516,9 +515,6 @@ MGACreateContext(ScreenPtr pScreen, VisualPtr visual,
 		  drmContext hwContext, void *pVisualConfigPriv,
 		  DRIContextType contextStore)
 {
-  ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-  MGAPtr pMGA = MGAPTR(pScrn);
-  MGAConfigPrivPtr pMGAConfig = (MGAConfigPrivPtr)pVisualConfigPriv;
   MGADRIContextPtr ctx;
 
   ctx = (MGADRIContextPtr)contextStore;

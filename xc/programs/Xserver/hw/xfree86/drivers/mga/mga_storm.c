@@ -489,6 +489,7 @@ void MGAStormEngineInit(ScrnInfoPtr pScrn)
     OUTREG(MGAREG_PITCH, pLayout->displayWidth);
     OUTREG(MGAREG_YDSTORG, pMga->YDstOrg);
     OUTREG(MGAREG_MACCESS, maccess);
+    pMga->MAccess = maccess;
     pMga->PlaneMask = ~0;
     if(pMga->Chipset != PCI_CHIP_MGAG100)
 	OUTREG(MGAREG_PLNWT, pMga->PlaneMask);

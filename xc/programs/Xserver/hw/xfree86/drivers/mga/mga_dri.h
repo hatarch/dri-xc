@@ -12,8 +12,8 @@ typedef struct _mga_dri_server_private {
    int buffer_map_idx;
    int sarea_priv_offset;
    int primary_size;
-   int warp_mc_size;
-   int type;
+   int warp_ucode_size;
+   int chipset;
    int sgram;
    unsigned long agpMode;
    unsigned long agpHandle;
@@ -45,42 +45,6 @@ typedef struct {
   drmSize agpSize;
 } MGADRIRec, *MGADRIPtr;
 
-/* Not useful?
- */
-#define MGASAREA_NEW_CONTEXT    0x1
-#define MGASAREA_NEW_TEX0       0x2
-#define MGASAREA_NEW_TEX1       0x4
-#define MGASAREA_NEW_PIPE       0x8
-#define MGASAREA_NEW_2D_CONTEXT 0x10 /* does it ever happen? */
 
 
-typedef struct {
-   int CtxOwner;
-   int TexOwner;
-
-   /* Keep the 2D context seperate from the active 3D state. ??
-    * Hide the 2d context altogether (the austin optimization)
-    *
-   CARD32 ServerState[MGA_X_SETUP_SIZE];
-    */
-
-   /* Outstanding 3D state will be pushed into primary DMA by the
-    * kernel module whenever we fire a TT_VERTEX buffer. 
-    */
-   CARD32 ContextState[MGA_SETUP_SIZE];
-   CARD32 Tex0State[MGA_TEX_SETUP_SIZE];
-   CARD32 Tex1State[MGA_TEX_SETUP_SIZE];
-   CARD32 WarpPipe;   
-
-   CARD32 BufferState[MGA_SETUP_SIZE];
-
-   CARD32 dirty;		/* bitmap */
-
-   /* Pass upto 256 cliprects in a single ioctl.
-    */
-   int nbox;
-   XF86DRIClipRectRec boxes[256];
-
-
-} MGASAREAPriv;
 #endif

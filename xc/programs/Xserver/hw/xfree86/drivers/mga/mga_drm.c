@@ -43,7 +43,6 @@ int mgadrmInitDma(ScrnInfoPtr pScrn, int prim_size)
    MGADRIPtr pMGADRI = (MGADRIPtr)pMGA->pDRIInfo->devPrivate;
    MGADRIServerPrivatePtr pMGADRIServer = pMGA->DRIServerInfo;
    drm_mga_init_t init;
-   int type;
    
    memset(&init, 0, sizeof(drm_mga_init_t));
    init.func = MGA_INIT_DMA;
@@ -52,21 +51,21 @@ int mgadrmInitDma(ScrnInfoPtr pScrn, int prim_size)
    init.buffer_map_idx = 4;
    init.sarea_priv_offset = sizeof(XF86DRISAREARec);
    init.primary_size = prim_size;
-   init.warp_mc_size = pMGADRIServer->warp_mc_size;
+   init.warp_ucode_size = pMGADRIServer->warp_ucode_size;
+
    switch(pMGA->Chipset) {
-    case PCI_CHIP_MGAG400:
-      type = MGA_CARD_TYPE_G400;
+   case PCI_CHIP_MGAG400:
+      init.chipset = MGA_CARD_TYPE_G400;
       break;
-    case PCI_CHIP_MGAG200:
-      type = MGA_CARD_TYPE_G200;
+   case PCI_CHIP_MGAG200:
+      init.chipset = MGA_CARD_TYPE_G200;
       break;
-#if 0
-    case PCI_CHIP_MGAG200_PCI:
-#endif
-    default:
+   case PCI_CHIP_MGAG200_PCI:
+   default:
+      ErrorF("Direct rendering not supported on this card/chipset\n");
       return FALSE;
    }
-   init.type = type;
+
    init.fbOffset = pMGADRI->fbOffset;
    init.backOffset = pMGADRI->backOffset;
    init.depthOffset = pMGADRI->depthOffset;
@@ -74,10 +73,22 @@ int mgadrmInitDma(ScrnInfoPtr pScrn, int prim_size)
    init.textureSize = pMGADRI->textureSize;
    init.cpp = pMGADRI->cpp;
    init.stride = pMGADRI->stride;
-   if(pMGA->HasSDRAM == TRUE) init.sgram = 0;
-   else init.sgram = 1;
+
+   init.frontOrg = pMGA->DstOrg;
+   init.backOrg = pMGADRI->backOffset; /*  */
+   init.depthOrg = pMGADRI->textureOffset;
+   init.mAccess = pMGA->MAccess;
+
+   if (pMGA->HasSDRAM) 
+      init.sgram = 0;
+   else 
+      init.sgram = 1;
+
    memcpy(&init.WarpIndex, &pMGADRIServer->WarpIndex, 
 	  sizeof(mgaWarpIndex) * MGA_MAX_WARP_PIPES);
+
+
+
    ErrorF("Mga Dma Initialization start\n");
 
    if(ioctl(pMGA->drmSubFD, DRM_IOCTL_MGA_INIT, &init)) {
