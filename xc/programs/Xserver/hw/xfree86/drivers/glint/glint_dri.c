@@ -148,7 +148,7 @@ GLINTInitVisualConfigs(ScreenPtr pScreen)
                   pConfigs[i].doubleBuffer	= FALSE;
 	       }
                pConfigs[i].stereo		= FALSE;
-               pConfigs[i].bufferSize		= 20;
+               pConfigs[i].bufferSize		= 16;
                if ( depth ) {
                   pConfigs[i].depthSize		= 16;
                } else {
@@ -230,7 +230,7 @@ GLINTInitVisualConfigs(ScreenPtr pScreen)
                   pConfigs[i].accumRedSize	= 16;
                   pConfigs[i].accumGreenSize	= 16;
                   pConfigs[i].accumBlueSize	= 16;
-                  pConfigs[i].accumAlphaSize	= 0;
+                  pConfigs[i].accumAlphaSize	= 16;
                } else {
                   pConfigs[i].accumRedSize	= 0;
                   pConfigs[i].accumGreenSize	= 0;
@@ -243,7 +243,7 @@ GLINTInitVisualConfigs(ScreenPtr pScreen)
                   pConfigs[i].doubleBuffer	= FALSE;
 	       }
                pConfigs[i].stereo		= FALSE;
-               pConfigs[i].bufferSize		= 24;
+               pConfigs[i].bufferSize		= 32;
                if ( depth ) {
 		     pConfigs[i].depthSize	= 16;
                      pConfigs[i].stencilSize	= 8;
