@@ -16,6 +16,9 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
     TDFX_DEFS = -DFX
 #endif
 
+LinkSourceFile(aatriangle.c, ../../../../extras/Mesa/src)
+LinkSourceFile(aatriangle.h, ../../../../extras/Mesa/src)
+LinkSourceFile(aatritemp.h, ../../../../extras/Mesa/src)
 LinkSourceFile(accum.c, ../../../../extras/Mesa/src)
 LinkSourceFile(accum.h, ../../../../extras/Mesa/src)
 LinkSourceFile(all.h, ../../../../extras/Mesa/src)
@@ -189,7 +192,8 @@ LinkSourceFile(xform_tmp.h, ../../../../extras/Mesa/src)
 LinkSourceFile(zoom.c, ../../../../extras/Mesa/src)
 LinkSourceFile(zoom.h, ../../../../extras/Mesa/src)
 
-    CORE_SRCS = accum.c \
+    CORE_SRCS = aatriangle.c \
+		accum.c \
 		alpha.c \
 		alphabuf.c \
 		attrib.c \
@@ -262,7 +266,8 @@ LinkSourceFile(zoom.h, ../../../../extras/Mesa/src)
 		xform.c \
 		zoom.c
 
-    CORE_OBJS = accum.o \
+    CORE_OBJS = aatriangle.o \
+		accum.o \
 		alpha.o \
 		alphabuf.o \
 		attrib.o \
@@ -372,7 +377,8 @@ SUBDIRS = $(MESASUBDIRS) $(ASMSUBDIRS) drv
 MakeSubdirs($(SUBDIRS))
 DependSubdirs($(SUBDIRS))
 
-#if !GlxUseBuiltInDRIDriver && !GlxDriverUsesMesa
+XCOMM #if !GlxUseBuiltInDRIDriver && !GlxDriverUsesMesa
+#if 0
 LIBNAME = mesa_dri.so
 ALL_OBJS = $(CORE_OBJS) X/?*.o X86/?*.o
 ALL_DEPS = $(SUBDIRS) DONE X/DONE X86/DONE
