@@ -3,19 +3,19 @@
 /*
  * Mesa 3-D graphics library
  * Version:  3.4
- * 
+ *
  * Copyright (C) 1999-2000  Brian Paul   All Rights Reserved.
- * 
+ *
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
  * to deal in the Software without restriction, including without limitation
  * the rights to use, copy, modify, merge, publish, distribute, sublicense,
  * and/or sell copies of the Software, and to permit persons to whom the
  * Software is furnished to do so, subject to the following conditions:
- * 
+ *
  * The above copyright notice and this permission notice shall be included
  * in all copies or substantial portions of the Software.
- * 
+ *
  * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
  * OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
  * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
@@ -33,7 +33,7 @@
 #include "image.h"
 #include "mem.h"
 #include "texutil.h"
-#include "types.h"
+#include "mtypes.h"
 #endif
 
 
@@ -135,6 +135,10 @@ _mesa_convert_teximage(MesaIntTexFormat dstFormat,
                GLubyte *dst = (GLubyte *) dstImage;
                GLint row;
                for (row = 0; row < dstHeight; row++) {
+		  GLuint i;
+		  for (i = 0 ; i < dstWidth ; i++)
+		     fprintf(stderr, "%02x ", src[i]);
+		  fprintf(stderr, "\n");
                   MEMCPY(dst, src, dstWidth * sizeof(GLubyte));
                   dst += dstRowStride;
                   src += srcStride;
@@ -802,7 +806,7 @@ _mesa_convert_texsubimage(MesaIntTexFormat dstFormat,
    dstYoffset *= hScale;
 
    /* XXX hscale != 1 and wscale != 1 not tested!!!! */
-   
+
    switch (dstFormat) {
       case MESA_I8:
       case MESA_L8:
@@ -823,21 +827,15 @@ _mesa_convert_texsubimage(MesaIntTexFormat dstFormat,
                const GLubyte *src = (const GLubyte *)
                   _mesa_image_address(packing, srcImage, srcWidth, srcHeight,
                                       srcFormat, srcType, 0, 0, 0);
-               const GLint srcRowStride = _mesa_image_row_stride(packing,
+               const GLint srcStride = _mesa_image_row_stride(packing,
                                                   width, srcFormat, srcType);
                GLubyte *dst = (GLubyte *) dstImage
                             + dstYoffset * dstRowStride + dstXoffset;
-               const GLint rowSize = width * sizeof(GLubyte);
                GLint row;
-               if (dstRowStride == srcRowStride && dstRowStride == rowSize) {
-                  MEMCPY(dst, src, rowSize * height);
-               }
-               else {
-                  for (row = 0; row < height; row++) {
-                     MEMCPY(dst, src, rowSize);
-                     dst += dstRowStride;
-                     src += srcRowStride;
-                  }
+               for (row = 0; row < height; row++) {
+                  MEMCPY(dst, src, width * sizeof(GLubyte));
+                  dst += dstRowStride;
+                  src += srcStride;
                }
             }
             else {
