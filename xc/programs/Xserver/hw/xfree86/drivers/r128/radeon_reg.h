@@ -695,17 +695,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define RADEON_PALETTE_DATA                 0x00b4
 #define RADEON_PALETTE_30_DATA              0x00b8
 #define RADEON_PALETTE_INDEX                0x00b0
-#define RADEON_PC_DEBUG_MODE                0x1760
-#define RADEON_PC_GUI_CTLSTAT               0x1748
-#define RADEON_PC_GUI_MODE                  0x1744
-#       define RADEON_PC_IGNORE_UNIFY       (1 << 5)
-#define RADEON_PC_MISC_CNTL                 0x0188
-#define RADEON_PC_NGUI_CTLSTAT              0x0184
-#       define RADEON_PC_FLUSH_GUI          (3 << 0)
-#       define RADEON_PC_RI_GUI             (1 << 2)
-#       define RADEON_PC_FLUSH_ALL          0x00ff
-#       define RADEON_PC_BUSY               (1 << 31)
-#define RADEON_PC_NGUI_MODE                 0x0180
 #define RADEON_PCI_GART_PAGE                0x017c
 #define RADEON_PLANE_3D_MASK_C              0x1d44
 #define RADEON_PLL_TEST_CNTL                0x0013 /* PLL */
@@ -734,6 +723,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define RADEON_RBBM_STATUS                  0x1740
 #       define RADEON_RBBM_FIFOCNT_MASK     0x007f
 #       define RADEON_RBBM_ACTIVE           (1 << 31)
+#define RADEON_RB2D_DSTCACHE_CTLSTAT        0x342c
+#       define RADEON_RB2D_DC_FLUSH_ALL     0xf
+#       define RADEON_RB2D_DC_BUSY          (1 << 31)
 #define RADEON_REG_BASE                     0x0f18 /* PCI */
 #define RADEON_REGPROG_INF                  0x0f09 /* PCI */
 #define RADEON_REVISION_ID                  0x0f08 /* PCI */

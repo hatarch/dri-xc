@@ -135,16 +135,15 @@ static struct {
 /* Flush all dirty data in the Pixel Cache to memory. */
 void RADEONEngineFlush(ScrnInfoPtr pScrn)
 {
-#if 0 /* Radeon doesn't have these registers - Are they elsewhere ? */
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
     int           i;
 
-    OUTREGP(RADEON_PC_NGUI_CTLSTAT, RADEON_PC_FLUSH_ALL, ~RADEON_PC_FLUSH_ALL);
+    OUTREGP(RADEON_RB2D_DSTCACHE_CTLSTAT, RADEON_RB2D_DC_FLUSH_ALL, 
+						~RADEON_RB2D_DC_FLUSH_ALL); 
     for (i = 0; i < RADEON_TIMEOUT; i++) {
-	if (!(INREG(RADEON_PC_NGUI_CTLSTAT) & RADEON_PC_BUSY)) break;
+	if (!(INREG(RADEON_RB2D_DSTCACHE_CTLSTAT) & RADEON_RB2D_DC_BUSY)) break;
     }
-#endif
 }
 
 /* Reset graphics card to known state. */
@@ -216,6 +215,7 @@ void RADEONWaitForIdle(ScrnInfoPtr pScrn)
     unsigned char *RADEONMMIO = info->MMIO;
     int           i;
 
+    /* Reset clipping to off */
     info->dp_gui_master_cntl &= ~RADEON_GMC_DST_CLIPPING;
 
     RADEONWaitForFifoFunction(pScrn, 64);
