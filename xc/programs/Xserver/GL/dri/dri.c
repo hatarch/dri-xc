@@ -66,6 +66,10 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "mi.h"
 #include "mipointer.h"
 
+#if defined(XFree86LOADER) || defined(PANORAMIX)
+extern Bool noPanoramiXExtension;
+#endif
+
 static int DRIScreenPrivIndex = -1;
 static int DRIWindowPrivIndex = -1;
 static unsigned long DRIGeneration = 0;
@@ -111,12 +115,34 @@ DRIScreenInit(ScreenPtr pScreen, DRIInfoPtr pDRIInfo, int *pDRMFD)
     drmContextPtr       reserved;
     int                 reserved_count;
     int	                i, fd, drmWasAvailable;
+    Bool                xineramaInCore = FALSE;
 
     if (DRIGeneration != serverGeneration) {
 	if ((DRIScreenPrivIndex = AllocateScreenPrivateIndex()) < 0)
 	    return FALSE;
 	DRIGeneration = serverGeneration;
     }
+
+    /*
+     * If Xinerama is on, don't allow DRI to initialise.  It won't be usable
+     * anyway.
+     */
+#if defined(PANORAMIX) && !defined(XFree86LOADER)
+    xineramaInCore = TRUE;
+#elif defined(XFree86LOADER)
+    if (xf86LoaderCheckSymbol("noPanoramiXExtension"))
+	xineramaInCore = TRUE;
+#endif
+
+#if defined(PANORAMIX) || defined(XFree86LOADER)
+    if (xineramaInCore) {
+	if (!noPanoramiXExtension) {
+	    DRIDrvMsg(pScreen->myNum, X_WARNING,
+		"Direct rendering is not supported when Xinerama is enabled\n");
+	    return FALSE;
+	}
+    }
+#endif
 
     drmWasAvailable = drmAvailable();
 
