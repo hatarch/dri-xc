@@ -236,7 +236,6 @@ static void mgaCreateTexObj(mgaContextPtr mmesa,
 	       MAX2( tObj->Image[i]->Height, 8 ) *
 	       t->texelBytes) + 31) & ~31;
    }
-
    t->totalSize = ofs;
    t->lastLevel = LastLevel;
    t->tObj = tObj;
@@ -531,6 +530,11 @@ static void mgaUpdateTextureObject( GLcontext *ctx, int unit )
    }
 
    if ( !tObj || tObj != ctx->Texture.Unit[source].CurrentD[2] ) {
+      mmesa->Fallback |= MGA_FALLBACK_TEXTURE;
+      return;
+   }
+
+   if (tObj->Image[tObj->BaseLevel]->Border > 0) {
       mmesa->Fallback |= MGA_FALLBACK_TEXTURE;
       return;
    }
