@@ -283,8 +283,8 @@ static void gammaDDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
 	/* Clear part of the depth and FCP buffers */
 	{
-	    int y = gmesa->y;
-	    int h = gmesa->h;
+	    int y = gmesa->driScreen->fbHeight - gmesa->driDrawable->y - gmesa->driDrawable->h;
+	    int h = gmesa->driDrawable->h;
 #ifndef TURN_OFF_FCP
 	    float hsub = h;
 
@@ -315,9 +315,9 @@ static void gammaDDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 #if 1
 		CHECK_DMA_BUFFER(gmesa, 2);
 		WRITE(gmesa->buf, Rectangle2DMode, ((h & 0xfff)<<12) |
-						   (gmesa->w & 0xfff) );
+						   (gmesa->driDrawable->w & 0xfff) );
 		WRITE(gmesa->buf, DrawRectangle2D, ((y & 0xffff)<<16) |
-						   (gmesa->x & 0xffff) );
+						   (gmesa->driDrawable->x & 0xffff) );
 #else
 		CHECK_DMA_BUFFER(gmesa, 8);
 		WRITE(gmesa->buf, StartXDom,   gmesa->x<<16);
@@ -370,10 +370,10 @@ static void gammaDDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	WRITE(gmesa->buf, dY,          1<<16);
 	WRITE(gmesa->buf, dXDom,       0<<16);
 	WRITE(gmesa->buf, dXSub,       0<<16);
-	WRITE(gmesa->buf, StartXSub,  (gmesa->x+gmesa->w)<<16);
-	WRITE(gmesa->buf, GLINTCount,  gmesa->h);
-	WRITE(gmesa->buf, StartXDom,   gmesa->x<<16);
-	WRITE(gmesa->buf, StartY,      gmesa->y<<16);
+	WRITE(gmesa->buf, StartXSub,  (gmesa->driDrawable->x+gmesa->driDrawable->w)<<16);
+	WRITE(gmesa->buf, GLINTCount,  gmesa->driDrawable->h);
+	WRITE(gmesa->buf, StartXDom,   gmesa->driDrawable->x<<16);
+	WRITE(gmesa->buf, StartY,      (gmesa->driScreen->fbHeight - gmesa->driDrawable->y - gmesa->driDrawable->h)<<16);
 	WRITE(gmesa->buf, Render,      0x00000048); /* NOT_DONE */
 #else
 	WRITE(gmesa->buf, Rectangle2DMode, (((gmesa->h & 0xfff)<<12) |
@@ -491,22 +491,6 @@ static void gammaDDDepthMask( GLcontext *ctx, GLboolean flag )
 
    FLUSH_BATCH( gmesa );
    gmesa->new_state |= GAMMA_NEW_DEPTH;
-}
-
-static void gammaDDDepthRange( GLcontext *ctx, GLclampd zNear, GLclampd zFar)
-{
-   gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
-   GLfloat sz, oz;
-
-   gmesa->zNear = zNear;
-   gmesa->zFar = zFar;
-
-   oz = (zFar+zNear) * gmesa->depth_scale;
-   sz = (zFar-zNear) * gmesa->depth_scale;
-
-   CHECK_DMA_BUFFER(gmesa, 2);
-   WRITEF(gmesa->buf, ViewPortScaleZ,  sz);
-   WRITEF(gmesa->buf, ViewPortOffsetZ, oz);
 }
 
 static void gammaDDClearDepth( GLcontext *ctx, GLclampd d )
@@ -974,26 +958,6 @@ static void gammaDDShadeModel( GLcontext *ctx, GLenum mode )
 }
 
 /* =============================================================
- * Window position
- */
-
-void gammaUpdateWindow( GLcontext *ctx )
-{
-   gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
-
-   if (!gmesa->driDrawable) return;
-
-   gmesa->WindowOrigin = gmesa->driDrawable->x | (gmesa->driDrawable->y<<16);
-#if 0
-   gmesa->FBWindowBase = gmesa->driScreen->fbWidth*((gmesa->driScreen->fbHeight/2) - 1 - gmesa->driDrawable->y) + gmesa->driDrawable->x;
-   gmesa->LBWindowBase = gmesa->driScreen->fbWidth*((gmesa->driScreen->fbHeight/2) - 1 - gmesa->driDrawable->y) + gmesa->driDrawable->x;
-#endif
-
-   gmesa->new_state |= GAMMA_NEW_CONTEXT;
-   gmesa->dirty |= GAMMA_UPLOAD_WINDOW;
-}
-
-/* =============================================================
  * Miscellaneous
  */
 
@@ -1042,40 +1006,75 @@ static GLboolean gammaDDSetDrawBuffer( GLcontext *ctx, GLenum mode )
 }
 
 /* =============================================================
- * Viewport
+ * Window position and viewport transformation
  */
 
-static void gammaDDViewport( GLcontext *ctx, GLint x, GLint y, GLsizei width,
-				GLsizei height)
+/*
+ * To correctly position primitives:
+ */
+#define SUBPIXEL_X 0.0
+
+void gammaUpdateWindow( GLcontext *ctx )
 {
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
+   __DRIdrawablePrivate *dPriv = gmesa->driDrawable;
+   GLfloat xoffset = (GLfloat)dPriv->x;
+   GLfloat yoffset = gmesa->driScreen->fbHeight - (GLfloat)dPriv->y - dPriv->h;
+   const GLfloat *v = ctx->Viewport._WindowMap.m;
 
-   gmesa->x = (gmesa->driDrawable->x) + x;
-   gmesa->y = (gmesa->driScreen->fbHeight) - 
-	     (gmesa->driDrawable->y + gmesa->driDrawable->h) + y;
-   gmesa->w = width;
-   gmesa->h = height;
+   GLfloat sx = v[MAT_SX];
+   GLfloat tx = v[MAT_TX] + xoffset + SUBPIXEL_X;
+   GLfloat sy =  v[MAT_SY];
+   GLfloat ty = ( v[MAT_TY]) + yoffset;
+   GLfloat sz = v[MAT_SZ] * gmesa->depth_scale;
+   GLfloat tz = v[MAT_TZ] * gmesa->depth_scale;
 
-   gmesa->new_state |= GAMMA_NEW_CONTEXT;
    gmesa->dirty |= GAMMA_UPLOAD_VIEWPORT;
+
+   gmesa->ViewportScaleX = sx;
+   gmesa->ViewportScaleY = sy;
+   gmesa->ViewportScaleZ = sz;
+   gmesa->ViewportOffsetX = tx;
+   gmesa->ViewportOffsetY = ty;
+   gmesa->ViewportOffsetZ = tz;
 }
 
-#if 0
-/* fix me?
- */
-static void gammaDDDepthRange( GLcontext *ctx, 
-			       GLclampd nearval, GLclampd farval )
+
+
+static void gammaDDViewport( GLcontext *ctx, GLint x, GLint y,
+			    GLsizei width, GLsizei height )
 {
+   gammaUpdateWindow( ctx );
 }
 
-#define COORD {					\
-	GLfloat *win = VB->Win.data[i];		\
-	v->w = win[3]; \
-	v->x = (GLfloat)(win[0]/gmesa->driScreen->fbWidth) + gammaxoff;	\
-	v->y = (GLfloat)(win[1]/gmesa->driScreen->fbHeight) + gammayoff;\
-	v->z = (GLfloat)(win[2] * gmesa->depth_scale);	\
-}	
-#endif
+static void gammaDDDepthRange( GLcontext *ctx, GLclampd nearval,
+			      GLclampd farval )
+{
+   gammaUpdateWindow( ctx );
+}
+
+void gammaUpdateViewportOffset( GLcontext *ctx )
+{
+   gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
+   __DRIdrawablePrivate *dPriv = gmesa->driDrawable;
+   GLfloat xoffset = (GLfloat)dPriv->x;
+   GLfloat yoffset = (GLfloat)dPriv->y + dPriv->h;
+   const GLfloat *v = ctx->Viewport._WindowMap.m;
+
+   GLfloat tx = v[MAT_TX] + xoffset;
+   GLfloat ty = (- v[MAT_TY]) + yoffset;
+
+   if ( gmesa->ViewportOffsetX != tx ||
+        gmesa->ViewportOffsetY != ty )
+   {
+      gmesa->ViewportOffsetX = tx;
+      gmesa->ViewportOffsetY = ty;
+
+      gmesa->dirty |= GAMMA_UPLOAD_VIEWPORT;
+   }
+
+   gammaUpdateClipping( ctx );
+}
 
 /* 
  * Matrix 
@@ -1334,12 +1333,13 @@ void gammaEmitHwState( gammaContextPtr gmesa )
 
     if (gmesa->dirty & GAMMA_UPLOAD_VIEWPORT) {
 	gmesa->dirty &= ~GAMMA_UPLOAD_VIEWPORT;
-	CHECK_DMA_BUFFER(gmesa, 3);
-	WRITEF(gmesa->buf, ViewPortOffsetX, gmesa->x);
-	WRITEF(gmesa->buf, ViewPortOffsetY, gmesa->y);
-#if 0
-	WRITEF(gmesa->buf, ViewPortOffsetZ, (gmesa->zFar+gmesa->zNear)/65536.0);
-#endif
+ 	CHECK_DMA_BUFFER(gmesa, 6);
+ 	WRITEF(gmesa->buf, ViewPortOffsetX, gmesa->ViewportOffsetX);
+ 	WRITEF(gmesa->buf, ViewPortOffsetY, gmesa->ViewportOffsetY);
+ 	WRITEF(gmesa->buf, ViewPortOffsetZ, gmesa->ViewportOffsetZ);
+ 	WRITEF(gmesa->buf, ViewPortScaleX, gmesa->ViewportScaleX);
+ 	WRITEF(gmesa->buf, ViewPortScaleY, gmesa->ViewportScaleY);
+ 	WRITEF(gmesa->buf, ViewPortScaleZ, gmesa->ViewportScaleZ);
     }
 #if 1
     if (gmesa->dirty & GAMMA_UPLOAD_FOG) {

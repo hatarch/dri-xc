@@ -258,7 +258,7 @@ static struct {
 #define VERTEX            gammaVertex
 #define TAB               rast_tab
 
-#define DEPTH_SCALE (1.0/0xffff)
+#define DEPTH_SCALE 1.0
 #define UNFILLED_TRI unfilled_tri
 #define UNFILLED_QUAD unfilled_quad
 #define VERT_X(_v) _v->v.x
@@ -412,11 +412,13 @@ static void gammaChooseRenderState(GLcontext *ctx)
    GLuint flags = ctx->_TriangleCaps;
    GLuint index = 0;
 
+#if 0
    if (flags & ANY_RASTER_FLAGS) {
       if (flags & DD_TRI_LIGHT_TWOSIDE)       index |= GAMMA_TWOSIDE_BIT;
       if (flags & DD_TRI_OFFSET)	      index |= GAMMA_OFFSET_BIT;
       if (flags & DD_TRI_UNFILLED)	      index |= GAMMA_UNFILLED_BIT;
    }
+#endif
 
 
    if (gmesa->RenderIndex != index) {

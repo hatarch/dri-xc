@@ -51,9 +51,9 @@ static struct {
    interp_func		interp;
    copy_pv_func	        copy_pv;
    GLboolean           (*check_tex_sizes)( GLcontext *ctx );
-   GLuint               vertex_size;         /* unused */
-   GLuint               vertex_stride_shift; /* unused */
-   GLuint               vertex_format;       /* unused */
+   GLuint               vertex_size;
+   GLuint               vertex_stride_shift;
+   GLuint               vertex_format;
 } setup_tab[GAMMA_MAX_SETUP];
 
 
@@ -83,11 +83,11 @@ static struct {
 #define GET_TEXSOURCE(n)  n
 #define GET_VERTEX_FORMAT() 0
 #define GET_VERTEX_STORE() GAMMA_CONTEXT(ctx)->verts
-#define GET_VERTEX_STRIDE_SHIFT() 5 /* 8 dword stride */
+#define GET_VERTEX_STRIDE_SHIFT() GAMMA_CONTEXT(ctx)->vertex_stride_shift
 #define INVALIDATE_STORED_VERTICES()
 
 #define HAVE_HW_VIEWPORT    1
-#define HAVE_HW_DIVIDE      0	/* probably this too */
+#define HAVE_HW_DIVIDE      0
 #define HAVE_RGBA_COLOR     0
 #define HAVE_TINY_VERTICES  0
 #define HAVE_NOTEX_VERTICES 0
@@ -253,6 +253,7 @@ void gammaInitVB( GLcontext *ctx )
       if (firsttime) {
 	 init_setup_tab();
 	 firsttime = 0;
+	 gmesa->vertex_stride_shift = 5; /* FIXME - only one vertex setup */
       }
    }
 }

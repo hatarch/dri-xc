@@ -579,8 +579,8 @@ void gammaInitHW( gammaContextPtr gmesa )
     WRITEF(gmesa->buf, YBias, 0.0);
 
     CHECK_DMA_BUFFER(gmesa, 6);
-    WRITEF(gmesa->buf, ViewPortScaleX, gmesa->driScreen->fbWidth);
-    WRITEF(gmesa->buf, ViewPortScaleY, gmesa->driScreen->fbHeight);
+    WRITEF(gmesa->buf, ViewPortScaleX, gmesa->driScreen->fbWidth/4);
+    WRITEF(gmesa->buf, ViewPortScaleY, gmesa->driScreen->fbHeight/4);
     WRITEF(gmesa->buf, ViewPortScaleZ, 1.0f);
     WRITEF(gmesa->buf, ViewPortOffsetX, gmesa->x);
     WRITEF(gmesa->buf, ViewPortOffsetY, gmesa->y);

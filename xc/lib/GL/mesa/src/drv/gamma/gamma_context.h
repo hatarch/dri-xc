@@ -253,9 +253,12 @@ struct gamma_context {
 	GLuint SetupNewInputs;
 	GLuint SetupIndex;
 
+	GLuint vertex_format;
+	GLuint vertex_size;
 	GLuint vertex_stride_shift;
 	char *verts;
 
+	GLfloat hw_viewport[16];
 	GLuint hw_primitive;
 	GLenum render_primitive;
 
@@ -282,6 +285,12 @@ struct gamma_context {
 	CARD32			AreaStippleMode;
 	CARD32			LBReadFormat;
 	CARD32			LBWriteFormat;
+	GLfloat			ViewportScaleX;
+	GLfloat			ViewportScaleY;
+	GLfloat			ViewportScaleZ;
+	GLfloat			ViewportOffsetX;
+	GLfloat			ViewportOffsetY;
+	GLfloat			ViewportOffsetZ;
     int                 MatrixMode;
     int                 DepthMode;
     int			TransformMode;
