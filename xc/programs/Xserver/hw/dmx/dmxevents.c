@@ -44,18 +44,23 @@
 
 extern char dispatchException;
 
-void dmxCheckSpecialKeys(xEvent *xE,
-                         KeySym keySym,
-                         unsigned short state)
+#define DMX_EVENT_DEBUG 1
+
+int dmxCheckSpecialKeys(DMXInputInfo * dmxInput,
+                        xEvent *xE,
+                        KeySym keySym,
+                        unsigned short state)
 {
+    int          vt        = 0;
+    
+#if DMX_EVENT_DEBUG
     dmxLog(dmxDebug,
            "dmxCheckSpecialKeys: scan=0x%02x %s keySym=0x%04x state=0x%04x\n",
            xE->u.u.detail, xE->u.u.type == KeyPress ? "press" : "release",
            keySym, state);
+#endif
     
-/*    if (xE->u.u.type != KeyPress) return; */
-
-    if ((state & (ControlMask|Mod1Mask)) != (ControlMask|Mod1Mask)) return;
+    if ((state & (ControlMask|Mod1Mask)) != (ControlMask|Mod1Mask)) return 0;
     
     switch (keySym) {
     case XK_F1:
@@ -68,7 +73,12 @@ void dmxCheckSpecialKeys(xEvent *xE,
     case XK_F8:
     case XK_F9:
     case XK_F10:
-        dmxLog(dmxInfo, "Request to switch to VT %d\n", keySym - XK_F1);
+        vt = keySym - XK_F1 + 1;
+        break;
+
+    case XK_F11:
+    case XK_F12:
+        vt = keySym - XK_F11 + 10;
         break;
         
     case XK_BackSpace:
@@ -76,9 +86,16 @@ void dmxCheckSpecialKeys(xEvent *xE,
     case XK_KP_Delete:
         dmxLog(dmxInfo, "Set dispatch exception flag\n");
         dispatchException |= DE_TERMINATE;
+        return -1;              /* Terminate */
         break;
     }
 
+    if (vt) {
+        dmxLog(dmxInfo, "Request to switch to VT %d\n", vt);
+        dmxInput->vt_switch_pending = vt;
+    }
+
+    return 0;                   /* Do nothing */
 }
 
 void dmxEnqueueEvent(xEvent *xE)
@@ -86,7 +103,9 @@ void dmxEnqueueEvent(xEvent *xE)
     int x, y;
     
     miPointerPosition(&x, &y);
-    
-    dmxLog(dmxInfo, "Enqueuing 0x%0x @ %dx%d\n", xE->u.u.detail, x, y);
+
+#if DMX_EVENT_DEBUG
+    dmxLog(dmxDebug, "Enqueuing 0x%0x @ %dx%d\n", xE->u.u.detail, x, y);
+#endif
     mieqEnqueue(xE);
 }

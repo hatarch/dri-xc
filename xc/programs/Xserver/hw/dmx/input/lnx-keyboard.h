@@ -37,20 +37,27 @@
 
 extern pointer kbdLinuxCreatePrivate(DeviceIntPtr pKeyboard);
 extern void    kbdLinuxDestroyPrivate(pointer private);
-extern void    kbdLinuxBell(int percent, DeviceIntPtr pKeybaord, pointer ctrl,
-                            int unused);
-extern void    kbdLinuxLeds(void);
-extern Bool    kbdLinuxLegalModifier(unsigned int key, DevicePtr pDev);
-extern void    kbdLinuxOpenConsole(DevicePtr pDev);
-extern void    kbdLinuxCloseConsole(DevicePtr pDev);
+
 extern void    kbdLinuxInit(DevicePtr pDev);
 extern int     kbdLinuxOn(DevicePtr pDev);
 extern void    kbdLinuxOff(DevicePtr pDev);
+
+extern void    kbdLinuxVTPreSwitch(pointer p);
+extern void    kbdLinuxVTPostSwitch(pointer p);
+extern void    kbdLinuxVTSwitch(pointer p, int vt,
+                                void (*switch_return)(pointer),
+                                pointer switch_return_data);
+
+extern void    kbdLinuxRead(pointer priv,
+                            dmxEnqueueProcPtr enqueue,
+                            dmxCheckSpecialProcPtr checkspecial,
+                            pointer data);
+
 extern void    kbdLinuxGetMapping(DevicePtr pDev,
                                   KeySymsPtr pKeySyms, CARD8 *pModMap);
-extern void    kbdLinuxRead(pointer private,
-                            void (*enqueue)(xEvent *xE),
-                            void (*checkspecial)(xEvent *xE,
-                                                 KeySym keySym,
-                                                 unsigned short state));
+extern void    kbdLinuxLeds(DevicePtr pDev, int leds);
+extern void    kbdLinuxBell(DevicePtr pDev,
+                            int volume, int pitch, int duration);
+
+extern Bool    kbdLinuxLegalModifier(unsigned int key, DevicePtr pDev);
 #endif

@@ -50,24 +50,6 @@
 #include "lnx-keyboard.h"
 
 
-/* Driver functions must export:  FIXME: UPDATE FROM HEADER FILE
-   void *keyboardInit(void)        returns a device private to pass later
-   int  keyboardOn(void *)
-   int  keyboardOff(void *)
-   void keyboardRead(void *)
-
-   void keyboardBellProc(int percent, DeviceIntPtr device, pointer ctrl, int)
-   void keyboardControlProc(DeviceIntPtr device, KeybdCtrl ctrl)
-   
-   int  keyboardSoundBell(void *, int loudness, int pitch, int duration)
-   void keyboardBell(int percent, DeviceIntPtr pKeyboard, pointer ctrl, int 
-   int  keyboardSetLeds(void *, int leds)
-   int  keyboardGetLeds(void *)
-   int  keyboardSetRepeat(void *, int rate, int delay)
-   void keyboardGetMapping(void *, KeySymsPtr *pKeySyms, CARD8 *pModMap)
-   Bool LegalModifier(unsigned int key, DevicePtr pDev)
-*/
-
 static int nButtons = 3;
 static unsigned char map[3] = {1, 2, 3};
 
@@ -94,49 +76,66 @@ static int MouseOnOff(DeviceIntPtr pDevice, int what)
     return Success;
 }
 
+static void dmxKeyboardKbdCtrlProc(DeviceIntPtr pDevice, KeybdCtrl *ctrl)
+{
+    DevicePtr       pDev         = &pDevice->public;
+    DMXInputInfo    *dmxInput    = pDev->devicePrivate;
+
+    dmxInput->kbd->ledState = ctrl->leds;
+    dmxInput->kbd->pitch    = ctrl->bell_pitch;
+    dmxInput->kbd->duration = ctrl->bell_duration;
+
+    if (dmxInput->kbd->leds)
+        dmxInput->kbd->leds(pDev,  dmxInput->kbd->ledState);
+}
+
+static void dmxKeyboardBellProc(int percent, DeviceIntPtr pDevice,
+                                pointer ctrl, int unknown)
+{
+    DevicePtr       pDev         = &pDevice->public;
+    DMXInputInfo    *dmxInput    = pDev->devicePrivate;
+
+    if (dmxInput->kbd->bell)
+        dmxInput->kbd->bell(pDev,
+                            percent,
+                            dmxInput->kbd->pitch,
+                            dmxInput->kbd->duration);
+}
+
 static int dmxKeyboardOnOff(DeviceIntPtr pDevice, int what)
 {
     DevicePtr       pDev         = &pDevice->public;
     DMXInputInfo    *dmxInput    = pDev->devicePrivate;
-    KeySymsRec      keysyms;
-    CARD8           modmap[MAP_LENGTH];
+    static KeySymsRec      keysyms;
+    static CARD8           modmap[MAP_LENGTH];
     int             fd;
 
     switch (what) {
     case DEVICE_INIT:
-        dmxInput->init(pDev);
-        dmxInput->getmap(pDev, &keysyms, modmap);
+        dmxInput->kbd->init(pDev);
+        dmxInput->kbd->getmap(pDev, &keysyms, modmap);
         if (!InitKeyboardDeviceStruct(pDev, &keysyms, modmap,
-                                      (BellProcPtr)NoopDDA,
-                                      (KbdCtrlProcPtr)NoopDDA))
+                                      dmxKeyboardBellProc,
+                                      dmxKeyboardKbdCtrlProc))
             return BadImplementation;
         break;
     case DEVICE_ON:
-        if ((fd = dmxInput->on(pDev)) >= 0) dmxSigioRegister(dmxInput, fd);
+        if ((fd = dmxInput->kbd->on(pDev)) >= 0)
+            dmxSigioRegister(dmxInput, fd);
         pDev->on = TRUE;
         break;
     case DEVICE_OFF:
     case DEVICE_CLOSE:
         dmxSigioUnregister(dmxInput);
-        dmxInput->off(pDev);
+        dmxInput->kbd->off(pDev);
         pDev->on = FALSE;
         break;
     }
     return Success;
 }
 
-static void dmxLocalCollectEvents(DMXInputInfo *dmxInput)
-{
-#if 0
-    dmxLog(dmxDebug,"dmxLocalCollectEvents\n");
-#endif
-}
-
 static void dmxLocalProcessInputEvents(DMXInputInfo *dmxInput)
 {
-#if 0
-    dmxLog(dmxDebug,"dmxLocalCollectEvents\n");
-#endif
     mieqProcessInputEvents();
     miPointerUpdate();
 }
@@ -146,12 +145,40 @@ static void dmxLocalBlockHandler(pointer blockData, OSTimePtr pTimeout,
 {
 }
 
+static void dmxLocalSwitchReturn(pointer p)
+{
+    DMXInputInfo *dmxInput = p;
+    
+    dmxLog(dmxInfo, "Returning from VT %d\n", dmxInput->vt_switched);
+
+    if (!dmxInput->vt_switched)
+        dmxLog(dmxFatal, "dmxLocalSwitchReturn called, but not switched\n");
+    if (dmxInput->kbd && dmxInput->kbd->vt_post_switch)
+        dmxInput->kbd->vt_post_switch(dmxInput->kbd->private);
+    if (dmxInput->mou && dmxInput->mou->vt_post_switch)
+        dmxInput->mou->vt_post_switch(dmxInput->mou->private);
+    dmxInput->vt_switched = 0;
+}
+
 static void dmxLocalWakeupHandler(pointer blockData, int result,
                                   pointer pReadMask)
 {
     DMXInputInfo *dmxInput = blockData;
-    
-    dmxLocalCollectEvents(dmxInput);
+
+    if (dmxInput->vt_switch_pending) {
+        dmxLog(dmxInfo, "Switching to VT %d\n", dmxInput->vt_switch_pending);
+        if (dmxInput->kbd && dmxInput->kbd->vt_pre_switch)
+            dmxInput->kbd->vt_pre_switch(dmxInput->kbd->private);
+        if (dmxInput->mou && dmxInput->mou->vt_pre_switch)
+            dmxInput->mou->vt_pre_switch(dmxInput->mou->private);
+        dmxInput->vt_switched       = dmxInput->vt_switch_pending;
+        dmxInput->vt_switch_pending = 0;
+        if (dmxInput->kbd && dmxInput->kbd->vt_switch)
+            dmxInput->kbd->vt_switch(dmxInput->kbd->private,
+                                     dmxInput->vt_switched,
+                                     dmxLocalSwitchReturn,
+                                     dmxInput);
+    }
 }
 
 void dmxLocalInitInput(DMXInputInfo *dmxInput)
@@ -165,17 +192,32 @@ void dmxLocalInitInput(DMXInputInfo *dmxInput)
     miRegisterPointerDevice(screenInfo.screens[0], pPointer);
     mieqInit(&pKeyboard->public, &pPointer->public);
 
-    dmxInput->init    = kbdLinuxInit;
-    dmxInput->on      = kbdLinuxOn;
-    dmxInput->off     = kbdLinuxOff;
-    dmxInput->getmap  = kbdLinuxGetMapping;
-    dmxInput->private = kbdLinuxCreatePrivate(pKeyboard);
-    dmxInput->read    = kbdLinuxRead;
+    dmxInput->kbd                   = malloc(sizeof(*dmxInput->kbd));
+    memset(dmxInput->kbd, 0, sizeof(*dmxInput->kbd));
+
+    dmxInput->kbd->private          = kbdLinuxCreatePrivate(pKeyboard);
+    dmxInput->kbd->destroy_private  = kbdLinuxDestroyPrivate;
+    dmxInput->kbd->init             = kbdLinuxInit;
+    dmxInput->kbd->on               = kbdLinuxOn;
+    dmxInput->kbd->off              = kbdLinuxOff;
+
+    dmxInput->kbd->vt_pre_switch    = kbdLinuxVTPreSwitch;
+    dmxInput->kbd->vt_post_switch   = kbdLinuxVTPostSwitch;
+    dmxInput->kbd->vt_switch        = kbdLinuxVTSwitch;
+    
+    dmxInput->kbd->read             = kbdLinuxRead;
+    dmxInput->kbd->getmap           = kbdLinuxGetMapping;
+    dmxInput->kbd->leds             = kbdLinuxLeds;
+    dmxInput->kbd->bell             = kbdLinuxBell;
+
+
+    dmxInput->mou                   = malloc(sizeof(*dmxInput->mou));
+    memset(dmxInput->mou, 0, sizeof(*dmxInput->mou));
 
     pKeyboard->public.devicePrivate = dmxInput;
     pPointer->public.devicePrivate  = dmxInput;
 
-    dmxInput->processInputEvents = dmxLocalProcessInputEvents;
+    dmxInput->processInputEvents    = dmxLocalProcessInputEvents;
     
     RegisterBlockAndWakeupHandlers(dmxLocalBlockHandler, dmxLocalWakeupHandler,
                                    dmxInput);

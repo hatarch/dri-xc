@@ -127,9 +127,10 @@
 #include <termios.h>
 #include <unistd.h>
 
-#include "lnx-keyboard.h"
 #include "dmx.h"
+#include "dmxlocal.h"
 #include "dmxlog.h"
+#include "lnx-keyboard.h"
 
 #include "atKeynames.h"
 #include "xf86Keymap.h"
@@ -146,12 +147,19 @@ typedef struct _myPrivate {
     struct termios kbdtty;
     int            kbdType;
     CARD32         kbdState[NUM_STATE_ENTRIES];
+    CARD32         modState;
     DeviceIntPtr   pKeyboard;
+
+    int            switched;
+    void           (*switch_return)(void *);
+    void           *switch_return_data;
 
                                 /* For bell */
     int            pitch;
     unsigned long  duration;
 } myPrivate;
+
+static myPrivate *PRIV = NULL;
 
 #undef SYSCALL
 #define SYSCALL(call) while(((call) == -1) && (errno == EINTR))
@@ -181,13 +189,15 @@ static void kbdLinuxKeyState(myPrivate *priv, xEvent *xE)
 /* Define some macros to make it easier to move this file to another
  * part of the Xserver tree.  All calls to the dmx* layer are #defined
  * here. */
-#define GETPRIV       myPrivate *priv \
-                      = ((DMXInputInfo *)(pDev->devicePrivate))->private
+#define GETPRIV       myPrivate *priv                            \
+                      = ((DMXKeyboardInfo *)                     \
+                         ((DMXInputInfo *)                       \
+                          (pDev->devicePrivate))->kbd)->private
 
-#define LOG0(f)       dmxLog(dmxInfo,f)
-#define LOG1(f,a)     dmxLog(dmxInfo,f,a)
-#define LOG2(f,a,b)   dmxLog(dmxInfo,f,a,b)
-#define LOG3(f,a,b,c) dmxLog(dmxInfo,f,a,b,c)
+#define LOG0(f)       dmxLog(dmxDebug,f)
+#define LOG1(f,a)     dmxLog(dmxDebug,f,a)
+#define LOG2(f,a,b)   dmxLog(dmxDebug,f,a,b)
+#define LOG3(f,a,b,c) dmxLog(dmxDebug,f,a,b,c)
 #define FATAL0(f)     dmxLog(dmxFatal,f)
 #define FATAL1(f,a)   dmxLog(dmxFatal,f,a)
 #define FATAL2(f,a,b) dmxLog(dmxFatal,f,a,b)
@@ -339,22 +349,30 @@ pointer kbdLinuxCreatePrivate(DeviceIntPtr pKeyboard)
     return priv;
 }
 
-void kbdLinuxBell(int percent, DeviceIntPtr pKeyboard, pointer ctrl,
-                  int unused)
+void kbdLinuxDestroyPrivate(pointer priv)
 {
-    DevicePtr     pDev     = &pKeyboard->public;
-    GETPRIV;
+    if (priv) xfree(priv);
+}
 
-    if (percent && priv->pitch) {
+void kbdLinuxBell(DevicePtr pDev, int volume, int pitch, int duration)
+{
+    GETPRIV;
+    
+    LOG3("kbdLinuxBell %d %d %d\n", volume, pitch, duration);
+    if (volume && pitch) {
         ioctl(priv->fd,
               KDMKTONE,
-              ((1193190 / priv->pitch) & 0xffff)
-              | ((priv->duration * percent / 50) << 16));
+              ((1193190 / pitch) & 0xffff)
+              | (((unsigned long)duration * volume / 50) << 16));
     }
 }
 
-void kbdLinuxLeds(void)
+void kbdLinuxLeds(DevicePtr pDev, int leds)
 {
+    GETPRIV;
+
+    LOG1("kbdLinuxLeds 0x%x\n", leds);
+    ioctl(priv->fd, KDSETLED, leds & 0x07);
 }
 
 Bool kbdLinuxLegalModifier(unsigned int key, DevicePtr pDev)
@@ -372,10 +390,10 @@ static int kbdLinuxGetFreeVTNumber(void)
     for (i = 0; tty0[i]; i++)
         if ((fd = open(tty0[i], O_WRONLY, 0)) >= 0) break;
     if (fd < 0)
-        FATAL1("kbdLinuxOpenConsole: Cannot open tty0 (%s)\n",
+        FATAL1("kbdLinuxGetFreeVTNumber: Cannot open tty0 (%s)\n",
                strerror(errno));
     if (ioctl(fd, VT_OPENQRY, &vtno) < 0 || vtno < 0)
-        FATAL0("kbdLinuxOpenConsole: Cannot find a free VT\n");
+        FATAL0("kbdLinuxGetFreeVTNumber: Cannot find a free VT\n");
     return vtno;
 }
 
@@ -400,9 +418,49 @@ static int kbdLinuxGetCurrentVTNumber(int fd)
 {
     struct vt_stat vts;
     
-    LOG1("KbdLinuxGetCurrentVTNumber %d\n", fd);
+    LOG1("kbdLinuxGetCurrentVTNumber %d\n", fd);
     if (!ioctl(fd, VT_GETSTATE, &vts)) return vts.v_active;
     return -1;
+}
+
+static int kbdLinuxActivate(int fd, int vtno, int setSig);
+
+void kbdLinuxVTPreSwitch(pointer p)
+{
+    LOG0("kbdLinuxVTPreSwitch\n");
+}
+
+void kbdLinuxVTPostSwitch(pointer p)
+{
+    LOG0("kbdLinuxVTPostSwitch\n");
+}
+
+void kbdLinuxVTSwitch(pointer p, int vt,
+                      void (*switch_return)(pointer),
+                      pointer switch_return_data)
+{
+    myPrivate *priv = p;
+
+    if (priv->switched) FATAL0("kbdLinuxVTSwitch: already switched...\n");
+
+    PRIV                     = priv;
+    priv->switched           = 1;
+    priv->switch_return      = switch_return;
+    priv->switch_return_data = switch_return_data;
+    kbdLinuxActivate(priv->fd, vt, 0);
+}
+
+static void kbdLinuxVTSignalHandler(int sig)
+{
+    myPrivate *priv = PRIV;
+    
+    signal(sig, kbdLinuxVTSignalHandler);
+    if (priv) {
+        ioctl(priv->fd, VT_RELDISP, VT_ACKACQ);
+        priv->switched = !priv->switched;
+        LOG2("kbdLinuxVTSignalHandler: got signal %d, switched = %d\n",
+             sig, priv->switched);
+    }
 }
 
 static int kbdLinuxActivate(int fd, int vtno, int setSig)
@@ -423,11 +481,12 @@ static int kbdLinuxActivate(int fd, int vtno, int setSig)
         VT.acqsig = SIGUSR1;
         if (ioctl(fd, VT_SETMODE, &VT))
             FATAL0("kbdLinuxActivate: VT_SETMODE VT_PROCESS failed\n");
+        signal(SIGUSR1, kbdLinuxVTSignalHandler);
     }
     return Success;
 }
 
-void kbdLinuxOpenConsole(DevicePtr pDev)
+static void kbdLinuxOpenConsole(DevicePtr pDev)
 {
     GETPRIV;
 
@@ -441,7 +500,7 @@ void kbdLinuxOpenConsole(DevicePtr pDev)
     kbdLinuxActivate(priv->fd, priv->vtno, 1);
 }
 
-void kbdLinuxCloseConsole(DevicePtr pDev)
+static void kbdLinuxCloseConsole(DevicePtr pDev)
 {
     GETPRIV;
     struct vt_mode VT;
@@ -474,12 +533,32 @@ void kbdLinuxInit(DevicePtr pDev)
     tcgetattr (priv->fd, &priv->kbdtty);
 }
 
+static int kbdLinuxModIgnore(myPrivate *priv, xEvent *xE, KeySym keySym)
+{
+    int mask = 0;
+    int old, new;
+    
+    switch (keySym) {
+    case XK_Num_Lock:      mask = (1 << 0); break;
+    case XK_Scroll_Lock:   mask = (1 << 1); break;
+    case XK_Shift_Lock:    mask = (1 << 2); break;
+    case XK_Caps_Lock:     mask = (1 << 3); break;
+    }
+
+    old = priv->modState & mask;
+    if (xE->u.u.type == KeyPress) priv->modState |= mask;
+    else                          priv->modState &= ~mask;
+    new = priv->modState & mask;
+    
+    if (old == new || xE->u.u.type == KeyRelease) return 1;
+    return 0;
+}
+
 static void kbdLinuxConvert(myPrivate *priv,
                             unsigned char scanCode,
-                            void (*enqueue)(xEvent *xE),
-                            void (*checkspecial)(xEvent *xE,
-                                                 KeySym keySym,
-                                                 unsigned short state))
+                            dmxEnqueueProcPtr enqueue,
+                            dmxCheckSpecialProcPtr checkspecial,
+                            pointer data)
 {
     KeySymsPtr     pKeySyms = &priv->pKeyboard->key->curKeySyms;
     unsigned short state    = priv->pKeyboard->key->state;
@@ -494,16 +573,19 @@ static void kbdLinuxConvert(myPrivate *priv,
     if (keyCode >= pKeySyms->minKeyCode && keyCode <= pKeySyms->maxKeyCode) {
         keySym = pKeySyms->map[(keyCode - pKeySyms->minKeyCode)
                                * pKeySyms->mapWidth];
+#if 0
         switch (keySym) {
         case XK_Num_Lock:
         case XK_Scroll_Lock:
         case XK_Shift_Lock:
         case XK_Caps_Lock:
-            if (xE.u.u.type == KeyRelease) return; /* ignore */
+            /* Ignore releases and all but first press */
+            if (kbdLinuxModIgnore(priv, &xE, keySym)) return;
             if (kbdLinuxKeyDown(priv, &xE)) xE.u.u.type = KeyRelease;
             else                            xE.u.u.type = KeyPress;
             break;
         }
+#endif
         
         /* If key is already down, ignore or autorepeat */
         if (xE.u.u.type == KeyPress && kbdLinuxKeyDown(priv, &xE)) {
@@ -526,24 +608,24 @@ static void kbdLinuxConvert(myPrivate *priv,
         if (xE.u.u.type == KeyRelease && !kbdLinuxKeyDown(priv, &xE)) return;
     }
     
-    if (checkspecial) checkspecial(&xE, keySym, state);
+    if (checkspecial) checkspecial(data, &xE, keySym, state);
     if (enqueue)      enqueue(&xE);
     kbdLinuxKeyState(priv, &xE); /* Update our state bitmap */
 }
 
-void kbdLinuxRead(pointer private, void (*enqueue)(xEvent *xE),
-                  void (*checkspecial)(xEvent *xE,
-                                       KeySym keySym,
-                                       unsigned short state))
+void kbdLinuxRead(pointer p,
+                  dmxEnqueueProcPtr enqueue,
+                  dmxCheckSpecialProcPtr checkspecial,
+                  pointer data)
 {
-    myPrivate     *priv = private;
+    myPrivate     *priv = p;
     unsigned char buf[256];
     unsigned char *pt;
     int           n;
 
     while ((n = read(priv->fd, buf, sizeof(buf))) > 0)
         for (pt = buf; n; --n, ++pt)
-            kbdLinuxConvert(priv, *pt, enqueue, checkspecial);
+            kbdLinuxConvert(priv, *pt, enqueue, checkspecial, data);
 }
 
 int kbdLinuxOn(DevicePtr pDev)
