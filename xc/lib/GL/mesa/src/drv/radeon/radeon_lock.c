@@ -90,11 +90,11 @@ void radeonGetLock( radeonContextPtr rmesa, GLuint flags )
 	    rmesa->store.state[0].dirty |= RADEON_UPLOAD_TEX1;
       }
       else {
-	 rmesa->state.dirty = RADEON_UPLOAD_CONTEXT_ALL;
+	 rmesa->state.hw.dirty = RADEON_UPLOAD_CONTEXT_ALL;
 	 if ( rmesa->state.texture.unit[0].texobj )
-	    rmesa->state.dirty |= RADEON_UPLOAD_TEX0;
+	    rmesa->state.hw.dirty |= RADEON_UPLOAD_TEX0;
 	 if ( rmesa->state.texture.unit[1].texobj )
-	    rmesa->state.dirty |= RADEON_UPLOAD_TEX1;
+	    rmesa->state.hw.dirty |= RADEON_UPLOAD_TEX1;
       }
 
       for ( i = 0 ; i < rmesa->texture.numHeaps ; i++ ) {

@@ -56,43 +56,43 @@ static void radeonAlphaFunc( GLcontext *ctx, GLenum func, GLchan ref )
 
    RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
 
-   rmesa->state.context.pp_misc &= ~(RADEON_ALPHA_TEST_OP_MASK |
+   rmesa->state.hw.context.pp_misc &= ~(RADEON_ALPHA_TEST_OP_MASK |
 				     RADEON_REF_ALPHA_MASK);
 
    switch ( func ) {
    case GL_NEVER:
-      rmesa->state.context.pp_misc |= RADEON_ALPHA_TEST_FAIL;
+      rmesa->state.hw.context.pp_misc |= RADEON_ALPHA_TEST_FAIL;
       break;
    case GL_LESS:
-      rmesa->state.context.pp_misc |= RADEON_ALPHA_TEST_LESS;
+      rmesa->state.hw.context.pp_misc |= RADEON_ALPHA_TEST_LESS;
       break;
    case GL_EQUAL:
-      rmesa->state.context.pp_misc |= RADEON_ALPHA_TEST_EQUAL;
+      rmesa->state.hw.context.pp_misc |= RADEON_ALPHA_TEST_EQUAL;
       break;
    case GL_LEQUAL:
-      rmesa->state.context.pp_misc |= RADEON_ALPHA_TEST_LEQUAL;
+      rmesa->state.hw.context.pp_misc |= RADEON_ALPHA_TEST_LEQUAL;
       break;
    case GL_GREATER:
-      rmesa->state.context.pp_misc |= RADEON_ALPHA_TEST_GREATER;
+      rmesa->state.hw.context.pp_misc |= RADEON_ALPHA_TEST_GREATER;
       break;
    case GL_NOTEQUAL:
-      rmesa->state.context.pp_misc |= RADEON_ALPHA_TEST_NEQUAL;
+      rmesa->state.hw.context.pp_misc |= RADEON_ALPHA_TEST_NEQUAL;
       break;
    case GL_GEQUAL:
-      rmesa->state.context.pp_misc |= RADEON_ALPHA_TEST_GEQUAL;
+      rmesa->state.hw.context.pp_misc |= RADEON_ALPHA_TEST_GEQUAL;
       break;
    case GL_ALWAYS:
-      rmesa->state.context.pp_misc |= RADEON_ALPHA_TEST_PASS;
+      rmesa->state.hw.context.pp_misc |= RADEON_ALPHA_TEST_PASS;
       break;
    }
 
-   rmesa->state.context.pp_misc |= (ref & RADEON_REF_ALPHA_MASK);
+   rmesa->state.hw.context.pp_misc |= (ref & RADEON_REF_ALPHA_MASK);
 }
 
 static void radeonBlendEquation( GLcontext *ctx, GLenum mode )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   GLuint b = rmesa->state.context.rb3d_blendcntl & ~RADEON_COMB_FCN_MASK;
+   GLuint b = rmesa->state.hw.context.rb3d_blendcntl & ~RADEON_COMB_FCN_MASK;
    GLboolean fallback = GL_FALSE;
 
    switch ( mode ) {
@@ -113,11 +113,11 @@ static void radeonBlendEquation( GLcontext *ctx, GLenum mode )
    FALLBACK( rmesa, RADEON_FALLBACK_BLEND_EQ, fallback );
    if ( !fallback ) {
       RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
-      rmesa->state.context.rb3d_blendcntl = b;
+      rmesa->state.hw.context.rb3d_blendcntl = b;
       if ( ctx->Color.ColorLogicOpEnabled ) {
-	 rmesa->state.context.rb3d_cntl |=  RADEON_ROP_ENABLE;
+	 rmesa->state.hw.context.rb3d_cntl |=  RADEON_ROP_ENABLE;
       } else {
-	 rmesa->state.context.rb3d_cntl &= ~RADEON_ROP_ENABLE;
+	 rmesa->state.hw.context.rb3d_cntl &= ~RADEON_ROP_ENABLE;
       }
    }
 }
@@ -125,7 +125,7 @@ static void radeonBlendEquation( GLcontext *ctx, GLenum mode )
 static void radeonBlendFunc( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   GLuint b = rmesa->state.context.rb3d_blendcntl & ~(RADEON_SRC_BLEND_MASK |
+   GLuint b = rmesa->state.hw.context.rb3d_blendcntl & ~(RADEON_SRC_BLEND_MASK |
 						      RADEON_DST_BLEND_MASK);
    GLboolean fallback = GL_FALSE;
 
@@ -201,7 +201,7 @@ static void radeonBlendFunc( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
    FALLBACK( rmesa, RADEON_FALLBACK_BLEND_FUNC, fallback );
    if ( !fallback ) {
       RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
-      rmesa->state.context.rb3d_blendcntl = b;
+      rmesa->state.hw.context.rb3d_blendcntl = b;
    }
 }
 
@@ -222,32 +222,32 @@ static void radeonDepthFunc( GLcontext *ctx, GLenum func )
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
    RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
-   rmesa->state.context.rb3d_zstencilcntl &= ~RADEON_Z_TEST_MASK;
+   rmesa->state.hw.context.rb3d_zstencilcntl &= ~RADEON_Z_TEST_MASK;
 
    switch ( ctx->Depth.Func ) {
    case GL_NEVER:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_Z_TEST_NEVER;
+      rmesa->state.hw.context.rb3d_zstencilcntl |= RADEON_Z_TEST_NEVER;
       break;
    case GL_LESS:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_Z_TEST_LESS;
+      rmesa->state.hw.context.rb3d_zstencilcntl |= RADEON_Z_TEST_LESS;
       break;
    case GL_EQUAL:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_Z_TEST_EQUAL;
+      rmesa->state.hw.context.rb3d_zstencilcntl |= RADEON_Z_TEST_EQUAL;
       break;
    case GL_LEQUAL:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_Z_TEST_LEQUAL;
+      rmesa->state.hw.context.rb3d_zstencilcntl |= RADEON_Z_TEST_LEQUAL;
       break;
    case GL_GREATER:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_Z_TEST_GREATER;
+      rmesa->state.hw.context.rb3d_zstencilcntl |= RADEON_Z_TEST_GREATER;
       break;
    case GL_NOTEQUAL:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_Z_TEST_NEQUAL;
+      rmesa->state.hw.context.rb3d_zstencilcntl |= RADEON_Z_TEST_NEQUAL;
       break;
    case GL_GEQUAL:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_Z_TEST_GEQUAL;
+      rmesa->state.hw.context.rb3d_zstencilcntl |= RADEON_Z_TEST_GEQUAL;
       break;
    case GL_ALWAYS:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_Z_TEST_ALWAYS;
+      rmesa->state.hw.context.rb3d_zstencilcntl |= RADEON_Z_TEST_ALWAYS;
       break;
    }
 }
@@ -259,16 +259,16 @@ static void radeonDepthMask( GLcontext *ctx, GLboolean flag )
    RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
 
    if ( ctx->Depth.Mask ) {
-      rmesa->state.context.rb3d_zstencilcntl |=  RADEON_Z_WRITE_ENABLE;
+      rmesa->state.hw.context.rb3d_zstencilcntl |=  RADEON_Z_WRITE_ENABLE;
    } else {
-      rmesa->state.context.rb3d_zstencilcntl &= ~RADEON_Z_WRITE_ENABLE;
+      rmesa->state.hw.context.rb3d_zstencilcntl &= ~RADEON_Z_WRITE_ENABLE;
    }
 }
 
 static void radeonClearDepth( GLcontext *ctx, GLclampd d )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   GLuint format = (rmesa->state.context.rb3d_zstencilcntl &
+   GLuint format = (rmesa->state.hw.context.rb3d_zstencilcntl &
 		    RADEON_DEPTH_FORMAT_MASK);
 
    switch ( format ) {
@@ -293,7 +293,7 @@ static void radeonFogfv( GLcontext *ctx, GLenum pname, const GLfloat *param )
 
    RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
    UNCLAMPED_FLOAT_TO_RGB_CHAN( c, ctx->Fog.Color );
-   rmesa->state.context.pp_fog_color =
+   rmesa->state.hw.context.pp_fog_color =
       radeonPackColor( 4, c[0], c[1], c[2], 0 );
 }
 
@@ -344,7 +344,7 @@ static void radeonScissor( GLcontext *ctx,
 static void radeonCullFace( GLcontext *ctx, GLenum unused )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   GLuint s = rmesa->state.setup.se_cntl;
+   GLuint s = rmesa->state.hw.setup.se_cntl;
 
    s |= RADEON_FFACE_SOLID | RADEON_BFACE_SOLID;
 
@@ -362,9 +362,9 @@ static void radeonCullFace( GLcontext *ctx, GLenum unused )
       }
    }
 
-   if ( rmesa->state.setup.se_cntl != s ) {
+   if ( rmesa->state.hw.setup.se_cntl != s ) {
       RADEON_STATECHANGE(rmesa, RADEON_UPLOAD_SETUP);
-      rmesa->state.setup.se_cntl = s;
+      rmesa->state.hw.setup.se_cntl = s;
    }
 }
 
@@ -373,14 +373,14 @@ static void radeonFrontFace( GLcontext *ctx, GLenum mode )
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
    RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_SETUP );
-   rmesa->state.setup.se_cntl &= ~RADEON_FFACE_CULL_DIR_MASK;
+   rmesa->state.hw.setup.se_cntl &= ~RADEON_FFACE_CULL_DIR_MASK;
 
    switch ( mode ) {
    case GL_CW:
-      rmesa->state.setup.se_cntl |= RADEON_FFACE_CULL_CW;
+      rmesa->state.hw.setup.se_cntl |= RADEON_FFACE_CULL_CW;
       break;
    case GL_CCW:
-      rmesa->state.setup.se_cntl |= RADEON_FFACE_CULL_CCW;
+      rmesa->state.hw.setup.se_cntl |= RADEON_FFACE_CULL_CCW;
       break;
    }
 }
@@ -397,11 +397,11 @@ static void radeonLineWidth( GLcontext *ctx, GLfloat widthf )
 
    /* Line width is stored in U6.4 format.
     */
-   rmesa->state.line.se_line_width = (GLuint)(widthf * 16.0);
+   rmesa->state.hw.line.se_line_width = (GLuint)(widthf * 16.0);
    if ( widthf > 1.0 ) {
-      rmesa->state.setup.se_cntl |=  RADEON_WIDELINE_ENABLE;
+      rmesa->state.hw.setup.se_cntl |=  RADEON_WIDELINE_ENABLE;
    } else {
-      rmesa->state.setup.se_cntl &= ~RADEON_WIDELINE_ENABLE;
+      rmesa->state.hw.setup.se_cntl &= ~RADEON_WIDELINE_ENABLE;
    }
 }
 
@@ -411,7 +411,7 @@ static void radeonLineStipple( GLcontext *ctx, GLint factor, GLushort pattern )
 
    RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_LINE );
 
-   rmesa->state.line.re_line_pattern = ((((GLuint)factor & 0xff) << 16) |
+   rmesa->state.hw.line.re_line_pattern = ((((GLuint)factor & 0xff) << 16) |
 					((GLuint)pattern));
 }
 
@@ -430,9 +430,9 @@ static void radeonColorMask( GLcontext *ctx,
 				  ctx->Color.ColorMask[BCOMP],
 				  ctx->Color.ColorMask[ACOMP] );
 
-   if ( rmesa->state.mask.rb3d_planemask != mask ) {
+   if ( rmesa->state.hw.mask.rb3d_planemask != mask ) {
       RADEON_STATECHANGE( rmesa,  RADEON_UPLOAD_MASKS );
-      rmesa->state.mask.rb3d_planemask = mask;
+      rmesa->state.hw.mask.rb3d_planemask = mask;
    }
 }
 
@@ -448,8 +448,8 @@ static void radeonPolygonOffset( GLcontext *ctx,
    GLfloat constant = units * rmesa->state.depth.scale;
 
    RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_VIEWPORT );
-   rmesa->state.viewport.se_zbias_factor   = *(GLuint *)&factor;
-   rmesa->state.viewport.se_zbias_constant = *(GLuint *)&constant;
+   rmesa->state.hw.viewport.se_zbias_factor   = *(GLuint *)&factor;
+   rmesa->state.hw.viewport.se_zbias_constant = *(GLuint *)&constant;
 }
 
 static void radeonPolygonStipple( GLcontext *ctx, const GLubyte *mask )
@@ -487,7 +487,7 @@ static void radeonPolygonStipple( GLcontext *ctx, const GLubyte *mask )
 static void radeonUpdateSpecular( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   CARD32 p = rmesa->state.context.pp_cntl;
+   CARD32 p = rmesa->state.hw.context.pp_cntl;
 
    if ( ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR &&
         ctx->Light.Enabled /*&& ctx->Texture._ReallyEnabled*/) {
@@ -496,9 +496,9 @@ static void radeonUpdateSpecular( GLcontext *ctx )
       p &= ~RADEON_SPECULAR_ENABLE;
    }
 
-   if ( rmesa->state.context.pp_cntl != p ) {
+   if ( rmesa->state.hw.context.pp_cntl != p ) {
       RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
-      rmesa->state.context.pp_cntl = p;
+      rmesa->state.hw.context.pp_cntl = p;
    }
 }
 
@@ -514,7 +514,7 @@ static void radeonLightModelfv( GLcontext *ctx, GLenum pname,
 static void radeonShadeModel( GLcontext *ctx, GLenum mode )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   GLuint s = rmesa->state.setup.se_cntl;
+   GLuint s = rmesa->state.hw.setup.se_cntl;
 
    s &= ~(RADEON_DIFFUSE_SHADE_MASK |
 	  RADEON_ALPHA_SHADE_MASK |
@@ -538,9 +538,9 @@ static void radeonShadeModel( GLcontext *ctx, GLenum mode )
       return;
    }
 
-   if ( rmesa->state.setup.se_cntl != s ) {
+   if ( rmesa->state.hw.setup.se_cntl != s ) {
       RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_SETUP );
-      rmesa->state.setup.se_cntl = s;
+      rmesa->state.hw.setup.se_cntl = s;
    }
 }
 
@@ -558,38 +558,38 @@ static void radeonStencilFunc( GLcontext *ctx, GLenum func,
 
    RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT | RADEON_UPLOAD_MASKS );
 
-   rmesa->state.context.rb3d_zstencilcntl &= ~RADEON_STENCIL_TEST_MASK;
-   rmesa->state.mask.rb3d_stencilrefmask &= ~(RADEON_STENCIL_REF_MASK|
+   rmesa->state.hw.context.rb3d_zstencilcntl &= ~RADEON_STENCIL_TEST_MASK;
+   rmesa->state.hw.mask.rb3d_stencilrefmask &= ~(RADEON_STENCIL_REF_MASK|
 					      RADEON_STENCIL_VALUE_MASK);
 
    switch ( ctx->Stencil.Function ) {
    case GL_NEVER:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_TEST_NEVER;
+      rmesa->state.hw.context.rb3d_zstencilcntl |= RADEON_STENCIL_TEST_NEVER;
       break;
    case GL_LESS:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_TEST_LESS;
+      rmesa->state.hw.context.rb3d_zstencilcntl |= RADEON_STENCIL_TEST_LESS;
       break;
    case GL_EQUAL:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_TEST_EQUAL;
+      rmesa->state.hw.context.rb3d_zstencilcntl |= RADEON_STENCIL_TEST_EQUAL;
       break;
    case GL_LEQUAL:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_TEST_LEQUAL;
+      rmesa->state.hw.context.rb3d_zstencilcntl |= RADEON_STENCIL_TEST_LEQUAL;
       break;
    case GL_GREATER:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_TEST_GREATER;
+      rmesa->state.hw.context.rb3d_zstencilcntl |= RADEON_STENCIL_TEST_GREATER;
       break;
    case GL_NOTEQUAL:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_TEST_NEQUAL;
+      rmesa->state.hw.context.rb3d_zstencilcntl |= RADEON_STENCIL_TEST_NEQUAL;
       break;
    case GL_GEQUAL:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_TEST_GEQUAL;
+      rmesa->state.hw.context.rb3d_zstencilcntl |= RADEON_STENCIL_TEST_GEQUAL;
       break;
    case GL_ALWAYS:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_TEST_ALWAYS;
+      rmesa->state.hw.context.rb3d_zstencilcntl |= RADEON_STENCIL_TEST_ALWAYS;
       break;
    }
 
-   rmesa->state.mask.rb3d_stencilrefmask |= refmask;
+   rmesa->state.hw.mask.rb3d_stencilrefmask |= refmask;
 }
 
 static void radeonStencilMask( GLcontext *ctx, GLuint mask )
@@ -597,9 +597,9 @@ static void radeonStencilMask( GLcontext *ctx, GLuint mask )
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
    RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_MASKS );
-   rmesa->state.mask.rb3d_stencilrefmask &= ~RADEON_STENCIL_WRITE_MASK;
+   rmesa->state.hw.mask.rb3d_stencilrefmask &= ~RADEON_STENCIL_WRITE_MASK;
 
-   rmesa->state.mask.rb3d_stencilrefmask |=
+   rmesa->state.hw.mask.rb3d_stencilrefmask |=
       (ctx->Stencil.WriteMask << RADEON_STENCIL_WRITEMASK_SHIFT);
 }
 
@@ -609,70 +609,70 @@ static void radeonStencilOp( GLcontext *ctx, GLenum fail,
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
    RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
-   rmesa->state.context.rb3d_zstencilcntl &= ~(RADEON_STENCIL_FAIL_MASK |
+   rmesa->state.hw.context.rb3d_zstencilcntl &= ~(RADEON_STENCIL_FAIL_MASK |
 					       RADEON_STENCIL_ZFAIL_MASK |
 					       RADEON_STENCIL_ZPASS_MASK);
 
    switch ( ctx->Stencil.FailFunc ) {
    case GL_KEEP:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_FAIL_KEEP;
+      rmesa->state.hw.context.rb3d_zstencilcntl |= RADEON_STENCIL_FAIL_KEEP;
       break;
    case GL_ZERO:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_FAIL_ZERO;
+      rmesa->state.hw.context.rb3d_zstencilcntl |= RADEON_STENCIL_FAIL_ZERO;
       break;
    case GL_REPLACE:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_FAIL_REPLACE;
+      rmesa->state.hw.context.rb3d_zstencilcntl |= RADEON_STENCIL_FAIL_REPLACE;
       break;
    case GL_INCR:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_FAIL_INC;
+      rmesa->state.hw.context.rb3d_zstencilcntl |= RADEON_STENCIL_FAIL_INC;
       break;
    case GL_DECR:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_FAIL_DEC;
+      rmesa->state.hw.context.rb3d_zstencilcntl |= RADEON_STENCIL_FAIL_DEC;
       break;
    case GL_INVERT:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_FAIL_INVERT;
+      rmesa->state.hw.context.rb3d_zstencilcntl |= RADEON_STENCIL_FAIL_INVERT;
       break;
    }
 
    switch ( ctx->Stencil.ZFailFunc ) {
    case GL_KEEP:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_ZFAIL_KEEP;
+      rmesa->state.hw.context.rb3d_zstencilcntl |= RADEON_STENCIL_ZFAIL_KEEP;
       break;
    case GL_ZERO:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_ZFAIL_ZERO;
+      rmesa->state.hw.context.rb3d_zstencilcntl |= RADEON_STENCIL_ZFAIL_ZERO;
       break;
    case GL_REPLACE:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_ZFAIL_REPLACE;
+      rmesa->state.hw.context.rb3d_zstencilcntl |= RADEON_STENCIL_ZFAIL_REPLACE;
       break;
    case GL_INCR:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_ZFAIL_INC;
+      rmesa->state.hw.context.rb3d_zstencilcntl |= RADEON_STENCIL_ZFAIL_INC;
       break;
    case GL_DECR:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_ZFAIL_DEC;
+      rmesa->state.hw.context.rb3d_zstencilcntl |= RADEON_STENCIL_ZFAIL_DEC;
       break;
    case GL_INVERT:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_ZFAIL_INVERT;
+      rmesa->state.hw.context.rb3d_zstencilcntl |= RADEON_STENCIL_ZFAIL_INVERT;
       break;
    }
 
    switch ( ctx->Stencil.ZPassFunc ) {
    case GL_KEEP:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_ZPASS_KEEP;
+      rmesa->state.hw.context.rb3d_zstencilcntl |= RADEON_STENCIL_ZPASS_KEEP;
       break;
    case GL_ZERO:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_ZPASS_ZERO;
+      rmesa->state.hw.context.rb3d_zstencilcntl |= RADEON_STENCIL_ZPASS_ZERO;
       break;
    case GL_REPLACE:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_ZPASS_REPLACE;
+      rmesa->state.hw.context.rb3d_zstencilcntl |= RADEON_STENCIL_ZPASS_REPLACE;
       break;
    case GL_INCR:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_ZPASS_INC;
+      rmesa->state.hw.context.rb3d_zstencilcntl |= RADEON_STENCIL_ZPASS_INC;
       break;
    case GL_DECR:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_ZPASS_DEC;
+      rmesa->state.hw.context.rb3d_zstencilcntl |= RADEON_STENCIL_ZPASS_DEC;
       break;
    case GL_INVERT:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_ZPASS_INVERT;
+      rmesa->state.hw.context.rb3d_zstencilcntl |= RADEON_STENCIL_ZPASS_INVERT;
       break;
    }
 }
@@ -715,12 +715,12 @@ void radeonUpdateWindow( GLcontext *ctx )
 /*  	   dPriv->x, dPriv->y, dPriv->w, dPriv->h); */
 
    RADEON_STATECHANGE(rmesa, RADEON_UPLOAD_VIEWPORT);
-   rmesa->state.viewport.se_vport_xscale  = *(GLuint *)&sx;
-   rmesa->state.viewport.se_vport_xoffset = *(GLuint *)&tx;
-   rmesa->state.viewport.se_vport_yscale  = *(GLuint *)&sy;
-   rmesa->state.viewport.se_vport_yoffset = *(GLuint *)&ty;
-   rmesa->state.viewport.se_vport_zscale  = *(GLuint *)&sz;
-   rmesa->state.viewport.se_vport_zoffset = *(GLuint *)&tz;
+   rmesa->state.hw.viewport.se_vport_xscale  = *(GLuint *)&sx;
+   rmesa->state.hw.viewport.se_vport_xoffset = *(GLuint *)&tx;
+   rmesa->state.hw.viewport.se_vport_yscale  = *(GLuint *)&sy;
+   rmesa->state.hw.viewport.se_vport_yoffset = *(GLuint *)&ty;
+   rmesa->state.hw.viewport.se_vport_zscale  = *(GLuint *)&sz;
+   rmesa->state.hw.viewport.se_vport_zoffset = *(GLuint *)&tz;
 }
 
 
@@ -753,11 +753,11 @@ void radeonUpdateViewportOffset( GLcontext *ctx )
    GLfloat tx = v[MAT_TX] + xoffset;
    GLfloat ty = (- v[MAT_TY]) + yoffset;
 
-   if ( rmesa->state.viewport.se_vport_xoffset != tx ||
-	rmesa->state.viewport.se_vport_yoffset != ty )
+   if ( rmesa->state.hw.viewport.se_vport_xoffset != tx ||
+	rmesa->state.hw.viewport.se_vport_yoffset != ty )
    {
-      rmesa->state.viewport.se_vport_xoffset = *(GLuint *)&tx;
-      rmesa->state.viewport.se_vport_yoffset = *(GLuint *)&ty;
+      rmesa->state.hw.viewport.se_vport_xoffset = *(GLuint *)&tx;
+      rmesa->state.hw.viewport.se_vport_yoffset = *(GLuint *)&ty;
 
       if (rmesa->store.statenr) {
 	 int i;
@@ -769,13 +769,13 @@ void radeonUpdateViewportOffset( GLcontext *ctx )
 	    rmesa->store.state[i].viewport.se_vport_yoffset = *(GLuint *)&ty;
 	 }
       } else {
-	 rmesa->state.dirty |= RADEON_UPLOAD_VIEWPORT;
+	 rmesa->state.hw.dirty |= RADEON_UPLOAD_VIEWPORT;
       }
 
       /* update polygon stipple x/y screen offset */
       {
          GLuint stx, sty;
-         GLuint m = rmesa->state.misc.re_misc;
+         GLuint m = rmesa->state.hw.misc.re_misc;
 
          m &= ~(RADEON_STIPPLE_X_OFFSET_MASK |
                 RADEON_STIPPLE_Y_OFFSET_MASK);
@@ -788,8 +788,8 @@ void radeonUpdateViewportOffset( GLcontext *ctx )
          m |= ((stx << RADEON_STIPPLE_X_OFFSET_SHIFT) |
                (sty << RADEON_STIPPLE_Y_OFFSET_SHIFT));
 
-         if ( rmesa->state.misc.re_misc != m ) {
-            rmesa->state.misc.re_misc = m;
+         if ( rmesa->state.hw.misc.re_misc != m ) {
+            rmesa->state.hw.misc.re_misc = m;
             RADEON_STATECHANGE(rmesa, RADEON_UPLOAD_MISC);
          }
       }
@@ -846,7 +846,7 @@ static void radeonLogicOpCode( GLcontext *ctx, GLenum opcode )
    ASSERT( rop < 16 );
 
    RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_MASKS );
-   rmesa->state.mask.rb3d_ropcntl = radeon_rop_tab[rop];
+   rmesa->state.hw.mask.rb3d_ropcntl = radeon_rop_tab[rop];
 }
 
 
@@ -902,9 +902,9 @@ static GLboolean radeonSetDrawBuffer( GLcontext *ctx, GLenum mode )
    }
 
    RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
-   rmesa->state.context.rb3d_coloroffset = (rmesa->state.color.drawOffset &
+   rmesa->state.hw.context.rb3d_coloroffset = (rmesa->state.color.drawOffset &
 					    RADEON_COLOROFFSET_MASK);
-   rmesa->state.context.rb3d_colorpitch = rmesa->state.color.drawPitch;
+   rmesa->state.hw.context.rb3d_colorpitch = rmesa->state.color.drawPitch;
 
    return GL_TRUE;
 }
@@ -934,18 +934,18 @@ static void radeonEnable( GLcontext *ctx, GLenum cap, GLboolean state )
    case GL_ALPHA_TEST:
       RADEON_STATECHANGE(rmesa, RADEON_UPLOAD_CONTEXT);
       if (state) {
-	 rmesa->state.context.pp_cntl |= RADEON_ALPHA_TEST_ENABLE;
+	 rmesa->state.hw.context.pp_cntl |= RADEON_ALPHA_TEST_ENABLE;
       } else {
-	 rmesa->state.context.pp_cntl &= ~RADEON_ALPHA_TEST_ENABLE;
+	 rmesa->state.hw.context.pp_cntl &= ~RADEON_ALPHA_TEST_ENABLE;
       }
       break;
 
    case GL_BLEND:
       RADEON_STATECHANGE(rmesa, RADEON_UPLOAD_CONTEXT);
       if (state) {
-	 rmesa->state.context.rb3d_cntl |=  RADEON_ALPHA_BLEND_ENABLE;
+	 rmesa->state.hw.context.rb3d_cntl |=  RADEON_ALPHA_BLEND_ENABLE;
       } else {
-	 rmesa->state.context.rb3d_cntl &= ~RADEON_ALPHA_BLEND_ENABLE;
+	 rmesa->state.hw.context.rb3d_cntl &= ~RADEON_ALPHA_BLEND_ENABLE;
       }
       break;
 
@@ -956,27 +956,27 @@ static void radeonEnable( GLcontext *ctx, GLenum cap, GLboolean state )
    case GL_DEPTH_TEST:
       RADEON_STATECHANGE(rmesa, RADEON_UPLOAD_CONTEXT);
       if ( state ) {
-	 rmesa->state.context.rb3d_cntl |=  RADEON_Z_ENABLE;
+	 rmesa->state.hw.context.rb3d_cntl |=  RADEON_Z_ENABLE;
       } else {
-	 rmesa->state.context.rb3d_cntl &= ~RADEON_Z_ENABLE;
+	 rmesa->state.hw.context.rb3d_cntl &= ~RADEON_Z_ENABLE;
       }
       break;
 
    case GL_DITHER:
       RADEON_STATECHANGE(rmesa, RADEON_UPLOAD_CONTEXT);
       if ( state ) {
-	 rmesa->state.context.rb3d_cntl |=  RADEON_DITHER_ENABLE;
+	 rmesa->state.hw.context.rb3d_cntl |=  RADEON_DITHER_ENABLE;
       } else {
-	 rmesa->state.context.rb3d_cntl &= ~RADEON_DITHER_ENABLE;
+	 rmesa->state.hw.context.rb3d_cntl &= ~RADEON_DITHER_ENABLE;
       }
       break;
 
    case GL_FOG:
       RADEON_STATECHANGE(rmesa, RADEON_UPLOAD_CONTEXT);
       if ( state ) {
-	 rmesa->state.context.pp_cntl |=  RADEON_FOG_ENABLE;
+	 rmesa->state.hw.context.pp_cntl |=  RADEON_FOG_ENABLE;
       } else {
-	 rmesa->state.context.pp_cntl &= ~RADEON_FOG_ENABLE;
+	 rmesa->state.hw.context.pp_cntl &= ~RADEON_FOG_ENABLE;
       }
       break;
 
@@ -987,72 +987,72 @@ static void radeonEnable( GLcontext *ctx, GLenum cap, GLboolean state )
    case GL_LINE_SMOOTH:
       RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
       if ( state ) {
-	 rmesa->state.context.pp_cntl |=  RADEON_ANTI_ALIAS_LINE;
+	 rmesa->state.hw.context.pp_cntl |=  RADEON_ANTI_ALIAS_LINE;
       } else {
-	 rmesa->state.context.pp_cntl &= ~RADEON_ANTI_ALIAS_LINE;
+	 rmesa->state.hw.context.pp_cntl &= ~RADEON_ANTI_ALIAS_LINE;
       }
       break;
 
    case GL_LINE_STIPPLE:
       RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
       if ( state ) {
-	 rmesa->state.context.pp_cntl |=  RADEON_PATTERN_ENABLE;
+	 rmesa->state.hw.context.pp_cntl |=  RADEON_PATTERN_ENABLE;
       } else {
-	 rmesa->state.context.pp_cntl &= ~RADEON_PATTERN_ENABLE;
+	 rmesa->state.hw.context.pp_cntl &= ~RADEON_PATTERN_ENABLE;
       }
       break;
 
    case GL_COLOR_LOGIC_OP:
       RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
       if ( state ) {
-	 rmesa->state.context.rb3d_cntl |=  RADEON_ROP_ENABLE;
+	 rmesa->state.hw.context.rb3d_cntl |=  RADEON_ROP_ENABLE;
       } else {
-	 rmesa->state.context.rb3d_cntl &= ~RADEON_ROP_ENABLE;
+	 rmesa->state.hw.context.rb3d_cntl &= ~RADEON_ROP_ENABLE;
       }
       break;
 
    case GL_POLYGON_OFFSET_POINT:
       RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_SETUP );
       if ( state ) {
-	 rmesa->state.setup.se_cntl |=  RADEON_ZBIAS_ENABLE_POINT;
+	 rmesa->state.hw.setup.se_cntl |=  RADEON_ZBIAS_ENABLE_POINT;
       } else {
-	 rmesa->state.setup.se_cntl &= ~RADEON_ZBIAS_ENABLE_POINT;
+	 rmesa->state.hw.setup.se_cntl &= ~RADEON_ZBIAS_ENABLE_POINT;
       }
       break;
 
    case GL_POLYGON_OFFSET_LINE:
       RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_SETUP );
       if ( state ) {
-	 rmesa->state.setup.se_cntl |=  RADEON_ZBIAS_ENABLE_LINE;
+	 rmesa->state.hw.setup.se_cntl |=  RADEON_ZBIAS_ENABLE_LINE;
       } else {
-	 rmesa->state.setup.se_cntl &= ~RADEON_ZBIAS_ENABLE_LINE;
+	 rmesa->state.hw.setup.se_cntl &= ~RADEON_ZBIAS_ENABLE_LINE;
       }
       break;
 
    case GL_POLYGON_OFFSET_FILL:
       RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_SETUP );
       if ( state ) {
-	 rmesa->state.setup.se_cntl |=  RADEON_ZBIAS_ENABLE_TRI;
+	 rmesa->state.hw.setup.se_cntl |=  RADEON_ZBIAS_ENABLE_TRI;
       } else {
-	 rmesa->state.setup.se_cntl &= ~RADEON_ZBIAS_ENABLE_TRI;
+	 rmesa->state.hw.setup.se_cntl &= ~RADEON_ZBIAS_ENABLE_TRI;
       }
       break;
 
    case GL_POLYGON_SMOOTH:
       RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
       if ( state ) {
-	 rmesa->state.context.pp_cntl |=  RADEON_ANTI_ALIAS_POLY;
+	 rmesa->state.hw.context.pp_cntl |=  RADEON_ANTI_ALIAS_POLY;
       } else {
-	 rmesa->state.context.pp_cntl &= ~RADEON_ANTI_ALIAS_POLY;
+	 rmesa->state.hw.context.pp_cntl &= ~RADEON_ANTI_ALIAS_POLY;
       }
       break;
 
    case GL_POLYGON_STIPPLE:
       RADEON_STATECHANGE(rmesa, RADEON_UPLOAD_CONTEXT);
       if ( state ) {
-	 rmesa->state.context.pp_cntl |=  RADEON_STIPPLE_ENABLE;
+	 rmesa->state.hw.context.pp_cntl |=  RADEON_STIPPLE_ENABLE;
       } else {
-	 rmesa->state.context.pp_cntl &= ~RADEON_STIPPLE_ENABLE;
+	 rmesa->state.hw.context.pp_cntl &= ~RADEON_STIPPLE_ENABLE;
       }
       break;
 
@@ -1066,9 +1066,9 @@ static void radeonEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       if ( rmesa->state.stencil.hwBuffer ) {
 	 RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
 	 if ( state ) {
-	    rmesa->state.context.rb3d_cntl |=  RADEON_STENCIL_ENABLE;
+	    rmesa->state.hw.context.rb3d_cntl |=  RADEON_STENCIL_ENABLE;
 	 } else {
-	    rmesa->state.context.rb3d_cntl &= ~RADEON_STENCIL_ENABLE;
+	    rmesa->state.hw.context.rb3d_cntl &= ~RADEON_STENCIL_ENABLE;
 	 }
       } else {
 	 FALLBACK( rmesa, RADEON_FALLBACK_STENCIL, state );
@@ -1181,30 +1181,30 @@ void radeonInitState( radeonContextPtr rmesa )
 
    /* Harware state:
     */
-   rmesa->state.context.pp_misc = (RADEON_ALPHA_TEST_PASS |
+   rmesa->state.hw.context.pp_misc = (RADEON_ALPHA_TEST_PASS |
 				   RADEON_CHROMA_FUNC_FAIL |
 				   RADEON_CHROMA_KEY_NEAREST |
 				   RADEON_SHADOW_FUNC_EQUAL |
 				   RADEON_SHADOW_PASS_1 |
 				   RADEON_RIGHT_HAND_CUBE_OGL);
 
-   rmesa->state.context.pp_fog_color = ((0x00000000 & RADEON_FOG_COLOR_MASK) |
+   rmesa->state.hw.context.pp_fog_color = ((0x00000000 & RADEON_FOG_COLOR_MASK) |
 					RADEON_FOG_VERTEX |
 					RADEON_FOG_USE_DEPTH);
 
-   rmesa->state.context.re_solid_color = 0x00000000;
+   rmesa->state.hw.context.re_solid_color = 0x00000000;
 
-   rmesa->state.context.rb3d_blendcntl = (RADEON_COMB_FCN_ADD_CLAMP |
+   rmesa->state.hw.context.rb3d_blendcntl = (RADEON_COMB_FCN_ADD_CLAMP |
 					  RADEON_SRC_BLEND_GL_ONE |
 					  RADEON_DST_BLEND_GL_ZERO );
 
-   rmesa->state.context.rb3d_depthoffset = rmesa->radeonScreen->depthOffset;
+   rmesa->state.hw.context.rb3d_depthoffset = rmesa->radeonScreen->depthOffset;
 
-   rmesa->state.context.rb3d_depthpitch = ((rmesa->radeonScreen->depthPitch &
+   rmesa->state.hw.context.rb3d_depthpitch = ((rmesa->radeonScreen->depthPitch &
 					    RADEON_DEPTHPITCH_MASK) |
 					   RADEON_DEPTH_ENDIAN_NO_SWAP);
 
-   rmesa->state.context.rb3d_zstencilcntl = (depth_fmt |
+   rmesa->state.hw.context.rb3d_zstencilcntl = (depth_fmt |
 					     RADEON_Z_TEST_LESS |
 					     RADEON_STENCIL_TEST_ALWAYS |
 					     RADEON_STENCIL_FAIL_KEEP |
@@ -1212,24 +1212,24 @@ void radeonInitState( radeonContextPtr rmesa )
 					     RADEON_STENCIL_ZFAIL_KEEP |
 					     RADEON_Z_WRITE_ENABLE);
 
-   rmesa->state.context.pp_cntl = (RADEON_SCISSOR_ENABLE |
+   rmesa->state.hw.context.pp_cntl = (RADEON_SCISSOR_ENABLE |
 				   RADEON_ANTI_ALIAS_NONE);
 
-   rmesa->state.context.rb3d_cntl = (RADEON_PLANE_MASK_ENABLE |
+   rmesa->state.hw.context.rb3d_cntl = (RADEON_PLANE_MASK_ENABLE |
 				     color_fmt |
 				     RADEON_ZBLOCK16);
 
-   rmesa->state.context.rb3d_coloroffset = (rmesa->state.color.drawOffset &
+   rmesa->state.hw.context.rb3d_coloroffset = (rmesa->state.color.drawOffset &
 					    RADEON_COLOROFFSET_MASK);
 
-   rmesa->state.context.re_width_height = ((0x7ff << RADEON_RE_WIDTH_SHIFT) |
+   rmesa->state.hw.context.re_width_height = ((0x7ff << RADEON_RE_WIDTH_SHIFT) |
 					   (0x7ff << RADEON_RE_HEIGHT_SHIFT));
 
-   rmesa->state.context.rb3d_colorpitch = ((rmesa->state.color.drawPitch &
+   rmesa->state.hw.context.rb3d_colorpitch = ((rmesa->state.color.drawPitch &
 					    RADEON_COLORPITCH_MASK) |
 					   RADEON_COLOR_ENDIAN_NO_SWAP);
 
-   rmesa->state.setup.se_cntl = (RADEON_FFACE_CULL_CCW |
+   rmesa->state.hw.setup.se_cntl = (RADEON_FFACE_CULL_CCW |
 				 RADEON_BFACE_SOLID |
 				 RADEON_FFACE_SOLID |
 				 RADEON_FLAT_SHADE_VTX_LAST |
@@ -1243,7 +1243,7 @@ void radeonInitState( radeonContextPtr rmesa )
 				 RADEON_ROUND_MODE_TRUNC |
 				 RADEON_ROUND_PREC_8TH_PIX);
 
-   rmesa->state.setup.se_coord_fmt = (
+   rmesa->state.hw.setup.se_coord_fmt = (
 #if 1
       RADEON_VTX_XY_PRE_MULT_1_OVER_W0 |
       RADEON_VTX_Z_PRE_MULT_1_OVER_W0 |
@@ -1252,78 +1252,42 @@ void radeonInitState( radeonContextPtr rmesa )
 #endif
       RADEON_TEX1_W_ROUTING_USE_Q1);
 
-   rmesa->state.setup.se_cntl_status = (RADEON_VC_NO_SWAP |
+   rmesa->state.hw.setup.se_cntl_status = (RADEON_VC_NO_SWAP |
 					RADEON_TCL_BYPASS);
 
-   rmesa->state.line.re_line_pattern = ((0x0000 & RADEON_PATTERN_MASK) |
+   rmesa->state.hw.line.re_line_pattern = ((0x0000 & RADEON_PATTERN_MASK) |
 					(0 << RADEON_REPEAT_COUNT_SHIFT) |
 					(0 << RADEON_PATTERN_START_SHIFT) |
 					RADEON_PATTERN_LITTLE_BIT_ORDER);
 
-   rmesa->state.line.re_line_state = ((0 << RADEON_CURRENT_PTR_SHIFT) |
+   rmesa->state.hw.line.re_line_state = ((0 << RADEON_CURRENT_PTR_SHIFT) |
 				      (1 << RADEON_CURRENT_COUNT_SHIFT));
 
-   rmesa->state.line.se_line_width = (1 << 4);
+   rmesa->state.hw.line.se_line_width = (1 << 4);
 
-   rmesa->state.bumpmap.pp_lum_matrix = 0x00000000;
-   rmesa->state.bumpmap.pp_rot_matrix_0 = 0x00000000;
-   rmesa->state.bumpmap.pp_rot_matrix_1 = 0x00000000;
+   rmesa->state.hw.bumpmap.pp_lum_matrix = 0x00000000;
+   rmesa->state.hw.bumpmap.pp_rot_matrix_0 = 0x00000000;
+   rmesa->state.hw.bumpmap.pp_rot_matrix_1 = 0x00000000;
 
-   rmesa->state.mask.rb3d_stencilrefmask = ((0x00 << RADEON_STENCIL_REF_SHIFT) |
+   rmesa->state.hw.mask.rb3d_stencilrefmask = ((0x00 << RADEON_STENCIL_REF_SHIFT) |
 					    (0xff << RADEON_STENCIL_MASK_SHIFT) |
 					    (0xff << RADEON_STENCIL_WRITEMASK_SHIFT));
 
-   rmesa->state.mask.rb3d_ropcntl = RADEON_ROP_COPY;
-   rmesa->state.mask.rb3d_planemask = 0xffffffff;
+   rmesa->state.hw.mask.rb3d_ropcntl = RADEON_ROP_COPY;
+   rmesa->state.hw.mask.rb3d_planemask = 0xffffffff;
 
-   rmesa->state.viewport.se_vport_xscale  = 0x00000000;
-   rmesa->state.viewport.se_vport_xoffset = 0x00000000;
-   rmesa->state.viewport.se_vport_yscale  = 0x00000000;
-   rmesa->state.viewport.se_vport_yoffset = 0x00000000;
-   rmesa->state.viewport.se_vport_zscale  = 0x00000000;
-   rmesa->state.viewport.se_vport_zoffset = 0x00000000;
+   rmesa->state.hw.viewport.se_vport_xscale  = 0x00000000;
+   rmesa->state.hw.viewport.se_vport_xoffset = 0x00000000;
+   rmesa->state.hw.viewport.se_vport_yscale  = 0x00000000;
+   rmesa->state.hw.viewport.se_vport_yoffset = 0x00000000;
+   rmesa->state.hw.viewport.se_vport_zscale  = 0x00000000;
+   rmesa->state.hw.viewport.se_vport_zoffset = 0x00000000;
 
-#ifdef TCL_ENABLE
-   /* FIXME: Obviously these need to be properly initialized */
-   rmesa->state.tcl.se_tcl_material_emmissive.red	= 0x00000000;
-   rmesa->state.tcl.se_tcl_material_emmissive.green	= 0x00000000;
-   rmesa->state.tcl.se_tcl_material_emmissive.blue	= 0x00000000;
-   rmesa->state.tcl.se_tcl_material_emmissive.alpha	= 0x00000000;
-
-   rmesa->state.tcl.se_tcl_material_ambient.red		= 0x00000000;
-   rmesa->state.tcl.se_tcl_material_ambient.green	= 0x00000000;
-   rmesa->state.tcl.se_tcl_material_ambient.blue	= 0x00000000;
-   rmesa->state.tcl.se_tcl_material_ambient.alpha	= 0x00000000;
-
-   rmesa->state.tcl.se_tcl_material_diffuse.red		= 0x00000000;
-   rmesa->state.tcl.se_tcl_material_diffuse.green	= 0x00000000;
-   rmesa->state.tcl.se_tcl_material_diffuse.blue	= 0x00000000;
-   rmesa->state.tcl.se_tcl_material_diffuse.alpha	= 0x00000000;
-
-   rmesa->state.tcl.se_tcl_material_specular.red	= 0x00000000;
-   rmesa->state.tcl.se_tcl_material_specular.green	= 0x00000000;
-   rmesa->state.tcl.se_tcl_material_specular.blue	= 0x00000000;
-   rmesa->state.tcl.se_tcl_material_specular.alpha	= 0x00000000;
-
-   rmesa->state.tcl.se_tcl_shininess			= 0x00000000;
-   rmesa->state.tcl.se_tcl_output_vtx_fmt		= 0x00000000;
-   rmesa->state.tcl.se_tcl_output_vtx_sel		= 0x00000000;
-   rmesa->state.tcl.se_tcl_matrix_select_0		= 0x00000000;
-   rmesa->state.tcl.se_tcl_matrix_select_1		= 0x00000000;
-   rmesa->state.tcl.se_tcl_ucp_vert_blend_ctl		= 0x00000000;
-   rmesa->state.tcl.se_tcl_texture_proc_ctl		= 0x00000000;
-   rmesa->state.tcl.se_tcl_light_model_ctl		= 0x00000000;
-   for ( i = 0 ; i < 4 ; i++ ) {
-      rmesa->state.tcl.se_tcl_per_light_ctl[i]		= 0x00000000;
-   }
-#endif
-
-
-   rmesa->state.misc.re_misc = ((0 << RADEON_STIPPLE_X_OFFSET_SHIFT) |
+   rmesa->state.hw.misc.re_misc = ((0 << RADEON_STIPPLE_X_OFFSET_SHIFT) |
 				(0 << RADEON_STIPPLE_Y_OFFSET_SHIFT) |
 				RADEON_STIPPLE_BIG_BIT_ORDER);
 
-   rmesa->state.dirty = RADEON_UPLOAD_CONTEXT_ALL;
+   rmesa->state.hw.dirty = RADEON_UPLOAD_CONTEXT_ALL;
 }
 
 /* Initialize the driver's state functions.

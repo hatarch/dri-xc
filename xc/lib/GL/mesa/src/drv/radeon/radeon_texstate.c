@@ -1071,11 +1071,11 @@ static void radeonUpdateTextureEnv( GLcontext *ctx, int unit )
       return;
    }
 
-   if ( rmesa->state.texture.unit[unit].pp_txcblend != color_combine ||
-	rmesa->state.texture.unit[unit].pp_txablend != alpha_combine ) {
+   if ( rmesa->state.hw.texture.unit[unit].pp_txcblend != color_combine ||
+	rmesa->state.hw.texture.unit[unit].pp_txablend != alpha_combine ) {
       RADEON_STATECHANGE( rmesa, (RADEON_UPLOAD_TEX0 << unit) );
-      rmesa->state.texture.unit[unit].pp_txcblend = color_combine;
-      rmesa->state.texture.unit[unit].pp_txablend = alpha_combine;
+      rmesa->state.hw.texture.unit[unit].pp_txcblend = color_combine;
+      rmesa->state.hw.texture.unit[unit].pp_txablend = alpha_combine;
    }
 }
 
@@ -1113,7 +1113,7 @@ static void radeonUpdateTextureUnit( GLcontext *ctx, int unit )
       if ( rmesa->state.texture.unit[unit].texobj != t ) {
 	 if ( rmesa->state.texture.unit[unit].texobj == NULL ) {
 	    RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
-	    rmesa->state.context.pp_cntl |= (RADEON_TEX_0_ENABLE |
+	    rmesa->state.hw.context.pp_cntl |= (RADEON_TEX_0_ENABLE |
 					     RADEON_TEX_BLEND_0_ENABLE)<<unit;
 	 }
 	 RADEON_STATECHANGE( rmesa, flag );
@@ -1136,10 +1136,10 @@ static void radeonUpdateTextureUnit( GLcontext *ctx, int unit )
    else {
       /* Texture unit disabled */
       rmesa->state.texture.unit[unit].texobj = 0;
-      rmesa->state.dirty &= ~(RADEON_UPLOAD_TEX0 << unit);
+      rmesa->state.hw.dirty &= ~(RADEON_UPLOAD_TEX0 << unit);
       RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
-      rmesa->state.context.pp_cntl &= ~((RADEON_TEX_0_ENABLE |
-					 RADEON_TEX_BLEND_0_ENABLE) << unit);
+      rmesa->state.hw.context.pp_cntl &= ~((RADEON_TEX_0_ENABLE |
+					    RADEON_TEX_BLEND_0_ENABLE) << unit);
    }
 }
 

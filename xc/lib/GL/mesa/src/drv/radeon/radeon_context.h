@@ -57,8 +57,8 @@ typedef struct radeon_context radeonContextRec;
 typedef struct radeon_context *radeonContextPtr;
 
 #include "radeon_lock.h"
-#include "radeon_texobj.h"
 #include "radeon_screen.h"
+#include "mm.h"
 
 /* Flags for software fallback cases */
 /* See correponding strings in radeon_tris.c */
@@ -103,21 +103,10 @@ struct radeon_colorbuffer_state {
    GLint drawOffset, drawPitch;
 };
 
-struct radeon_current_state {
-   GLubyte color[4];
-   GLubyte specular[4];			/* RGB = secondary, A = fog coord */
-   GLfloat normal[4];
-   GLfloat texture[RADEON_MAX_TEXTURE_UNITS][4];
-};
 
 struct radeon_depthbuffer_state {
    GLuint clear;
    GLfloat scale;
-};
-
-struct radeon_light_state {
-   GLfloat base_color[3];
-   GLubyte base_alpha;
 };
 
 struct radeon_pixel_state {
@@ -138,18 +127,53 @@ struct radeon_stipple_state {
    GLuint mask[32];
 };
 
+
+
+#define TEX_0 1
+#define TEX_1 2
+
+typedef struct radeon_tex_obj radeonTexObj, *radeonTexObjPtr;
+
+/* Texture object in locally shared texture space.
+ */
+struct radeon_tex_obj {
+   radeonTexObjPtr next, prev;
+
+   struct gl_texture_object *tObj;	/* Mesa texture object */
+
+   PMemBlock memBlock;			/* Memory block containing texture */
+   GLuint bufAddr;			/* Offset to start of locally
+					   shared texture block */
+
+   GLuint dirty_images;			/* Flags for whether or not
+					   images need to be uploaded to
+					   local or AGP texture space */
+
+   GLint bound;				/* Texture unit currently bound to */
+   GLint heap;				/* Texture heap currently stored in */
+
+   drmRadeonTexImage image[RADEON_MAX_TEXTURE_LEVELS];
+
+   GLint totalSize;			/* Total size of the texture
+					   including all mipmap levels */
+
+   GLuint pp_txfilter;		        /* hardware register values */
+   GLuint pp_txformat;
+   GLuint pp_txoffset;
+   GLuint pp_border_color;
+
+   /* texObj->Image[firstLevel] through texObj->Image[lastLevel] are the
+    * images to upload.
+    */
+   GLint firstLevel;     
+   GLint lastLevel;      
+};
+
+
 struct radeon_texture_env_state {
    radeonTexObjPtr texobj;
-
    GLenum format;
    GLenum envMode;
-
-   /* Hardware state:
-    */
-   GLuint pp_txcblend;
-   GLuint pp_txablend;
-   GLuint pp_tfactor;
-   GLuint pp_txfilter;
 };
 
 struct radeon_texture_state {
@@ -157,23 +181,16 @@ struct radeon_texture_state {
 };
 
 struct radeon_state {
-   struct radeon_bumpmap_state bumpmap;
+   drmRadeonState hw;
+
+
    struct radeon_colorbuffer_state color;
-   struct radeon_current_state current;
-   struct radeon_context_state context;
    struct radeon_depthbuffer_state depth;
-   struct radeon_light_state light;
-   struct radeon_line_state line;
-   struct radeon_mask_state mask;
-   struct radeon_misc_state misc;
    struct radeon_pixel_state pixel;
    struct radeon_scissor_state scissor;
-   struct radeon_setup_state setup;
    struct radeon_stencilbuffer_state stencil;
    struct radeon_stipple_state stipple;
    struct radeon_texture_state texture;
-   struct radeon_viewport_state viewport;
-   GLuint dirty;
 };
 
 struct radeon_texture {
@@ -209,39 +226,13 @@ struct radeon_dri_mirror {
 
 struct radeon_store {
    radeonTexObjPtr texture[2][RADEON_MAX_STATES];
-   radeon_state_t state[RADEON_MAX_STATES];
-   radeon_prim_t prim[RADEON_MAX_PRIMS];
+   drmRadeonState state[RADEON_MAX_STATES];
+   drmRadeonPrim prim[RADEON_MAX_PRIMS];
    GLuint statenr;
    GLuint primnr;
 };
 
 
-struct radeon_imm_vertex {
-   /* The immediate mode vertex cache.
-    */
-   radeonTnlVertex vertices[8];
-
-   /* Current vertices out of the cache.  This makes the state machine
-    * a lot simpler, and avoids the need to swap lots of function
-    * pointers around.
-    */
-   radeonTnlVertex *v0;
-   radeonTnlVertex *v1;
-   radeonTnlVertex *v2;
-   radeonTnlVertex *v3;
-
-   radeon_flush_func *flush_tab;
-
-   void (*save_vertex)( GLcontext *ctx, radeonTnlVertex *v );
-   void (*flush_vertex)( GLcontext *ctx, radeonTnlVertex *v );
-
-   radeon_interp_func interp;
-
-   GLuint prim;
-   GLuint format;
-
-   GLvertexformat vtxfmt;
-};
 
 
 struct radeon_context {
@@ -284,10 +275,6 @@ struct radeon_context {
     */
    struct radeon_dma dma;
 
-   /* Our tnl module
-    */
-   struct radeon_imm_vertex imm;
-
    /* This will become a per-client shared mapping.  For now it just
     * lives here.
     */
@@ -314,10 +301,6 @@ struct radeon_context {
 
    radeonScreenPtr radeonScreen;	/* Screen private DRI data */
    RADEONSAREAPrivPtr sarea;		/* Private SAREA data */
-
-#ifdef CONTEXT_PRIVATE_SAREA
-   GLubyte *private_sarea;		/* Context-private SAREA */
-#endif
 
    GLboolean debugFallbacks;
 

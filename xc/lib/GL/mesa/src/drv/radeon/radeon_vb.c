@@ -468,10 +468,10 @@ void radeonChooseVertexState( GLcontext *ctx )
 
       RADEON_STATECHANGE(rmesa, 0);
 
-      if ( se_coord_fmt != rmesa->state.setup.se_coord_fmt )
-	 rmesa->state.dirty |= RADEON_UPLOAD_SETUP;
+      if ( se_coord_fmt != rmesa->state.hw.setup.se_coord_fmt )
+	 rmesa->state.hw.dirty |= RADEON_UPLOAD_SETUP;
 
-      rmesa->state.setup.se_coord_fmt = se_coord_fmt;
+      rmesa->state.hw.setup.se_coord_fmt = se_coord_fmt;
       rmesa->vertex_format = setup_tab[ind].vertex_format;
       rmesa->vertex_size = setup_tab[ind].vertex_size;
       rmesa->vertex_stride_shift = setup_tab[ind].vertex_stride_shift;

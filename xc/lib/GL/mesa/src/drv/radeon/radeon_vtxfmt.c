@@ -49,6 +49,34 @@
 #include "radeon_vtxfmt.h"
 
 
+struct radeon_imm_vertex {
+   /* The immediate mode vertex cache.
+    */
+   radeonTnlVertex vertices[8];
+
+   /* Current vertices out of the cache.  This makes the state machine
+    * a lot simpler, and avoids the need to swap lots of function
+    * pointers around.
+    */
+   radeonTnlVertex *v0;
+   radeonTnlVertex *v1;
+   radeonTnlVertex *v2;
+   radeonTnlVertex *v3;
+
+   radeon_flush_func *flush_tab;
+
+   void (*save_vertex)( GLcontext *ctx, radeonTnlVertex *v );
+   void (*flush_vertex)( GLcontext *ctx, radeonTnlVertex *v );
+
+   radeon_interp_func interp;
+
+   GLuint prim;
+   GLuint format;
+
+   GLvertexformat vtxfmt;
+};
+
+
 #define VERTEX				radeonVertex
 #define TNL_VERTEX			radeonTnlVertex
 

@@ -538,11 +538,11 @@ static void radeonTexEnv( GLcontext *ctx, GLenum target,
       GLuint envColor;
       UNCLAMPED_FLOAT_TO_RGBA_CHAN( c, texUnit->EnvColor );
       envColor = radeonPackColor( 4, c[0], c[1], c[2], c[3] );
-      if ( rmesa->state.texture.unit[unit].pp_tfactor != envColor ) {
+      if ( rmesa->state.hw.texture.unit[unit].pp_tfactor != envColor ) {
 	 if ( rmesa->state.texture.unit[unit].texobj ) {
 	    RADEON_STATECHANGE( rmesa, (RADEON_UPLOAD_TEX0 << unit) );
          }
-	 rmesa->state.texture.unit[unit].pp_tfactor = envColor;
+	 rmesa->state.hw.texture.unit[unit].pp_tfactor = envColor;
       }
       break;
    }
@@ -564,10 +564,10 @@ static void radeonTexEnv( GLcontext *ctx, GLenum target,
       } else {
 	 b = ((GLuint)SCALED_FLOAT_TO_BYTE( bias, 1.0 )) << 8;
       }
-      if ( rmesa->state.texture.unit[unit].pp_txfilter != b ) {
+      if ( rmesa->state.hw.texture.unit[unit].pp_txfilter != b ) {
 	 if ( rmesa->state.texture.unit[unit].texobj )
 	    RADEON_STATECHANGE( rmesa, (RADEON_UPLOAD_TEX0 << unit) );
-	 rmesa->state.texture.unit[unit].pp_txfilter = b;
+	 rmesa->state.hw.texture.unit[unit].pp_txfilter = b;
       }
       break;
    }
