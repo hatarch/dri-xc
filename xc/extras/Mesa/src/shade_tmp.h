@@ -135,7 +135,7 @@ static void TAG(shade_rgba_spec)( struct vertex_buffer *VB )
 	       SUB_3V(VP, light->Position, vertex);
 	    }
 
-	    d = LEN_3FV( VP );
+	    d = (GLfloat) LEN_3FV( VP );
 
 	    if (d > 1e-6) {
 	       GLfloat invd = 1.0F / d;
@@ -157,7 +157,7 @@ static void TAG(shade_rgba_spec)( struct vertex_buffer *VB )
 	       else {
 		  double x = PV_dot_dir * (EXP_TABLE_SIZE-1);
 		  int k = (int) x;
-		  GLfloat spot = (light->SpotExpTable[k][0]
+		  GLfloat spot = (GLfloat) (light->SpotExpTable[k][0]
 				  + (x-k)*light->SpotExpTable[k][1]);
 		  attenuation *= spot;
 	       }
@@ -234,7 +234,7 @@ static void TAG(shade_rgba_spec)( struct vertex_buffer *VB )
 	    }
 	    
 	    if (n_dot_h>1.0) {
-	       spec_coef = pow( n_dot_h, tab->shininess );
+	       spec_coef = (GLfloat) pow( n_dot_h, tab->shininess );
 	    } else 
 	       GET_SHINE_TAB_ENTRY( tab, n_dot_h, spec_coef );
 	    
@@ -554,7 +554,8 @@ static void TAG(shade_fast_rgba)( struct vertex_buffer *VB )
 	    COPY_3V(sum[0], base[0]);
 	    if (NR_SIDES == 2)  COPY_3V(sum[1], base[1]);
 
-	    if (MESA_VERBOSE&VERBOSE_LIGHTING)
+	    if (0)
+/*  	       if (ctx->Light.ShadeModel == GL_SMOOTH) */
 	       fprintf(stderr, "light normal %d/%d, %f %f %f\n",
 		       j, VB->Start, normal[0], normal[1], normal[2]);
 
@@ -732,7 +733,7 @@ static void TAG(shade_ci)( struct vertex_buffer *VB )
 	       SUB_3V(VP, light->Position, vertex);
 	    }
 
-	    d = (GLfloat) LEN_3FV( VP );
+	    d = LEN_3FV( VP );
 	    if ( d > 1e-6) {
 	       GLfloat invd = 1.0F / d;
 	       SELF_SCALE_SCALAR_3V(VP, invd);
@@ -752,7 +753,7 @@ static void TAG(shade_ci)( struct vertex_buffer *VB )
 	       else {
 		  double x = PV_dot_dir * (EXP_TABLE_SIZE-1);
 		  int k = (int) x;
-		  GLfloat spot = (GLfloat) (light->SpotExpTable[k][0]
+		  GLfloat spot = (light->SpotExpTable[k][0]
 				  + (x-k)*light->SpotExpTable[k][1]);
 		  attenuation *= spot;
 	       }
@@ -815,7 +816,7 @@ static void TAG(shade_ci)( struct vertex_buffer *VB )
 	    }
 	    
 	    if (n_dot_h>1.0) {
-	       spec_coef = (GLfloat) pow( n_dot_h, tab->shininess );
+	       spec_coef = pow( n_dot_h, tab->shininess );
 	    } else {
 	       GET_SHINE_TAB_ENTRY( tab, n_dot_h, spec_coef);
 	    }

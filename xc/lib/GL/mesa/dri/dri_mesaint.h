@@ -41,7 +41,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include <GL/glx.h>
 #include "xf86dri.h"
 #include "sarea.h"
-#include "dri_glapi.h"
 #include "GL/xmesa.h"
 #include "dri_mesa.h"
 #include "dri_xmesaapi.h"
@@ -169,12 +168,8 @@ struct __DRIscreenPrivateRec {
     int numVisuals;
 
     /*
-    ** Function pointers associated with the core rendering library's GL
-    ** and GLX functions.  The handle to the library is saved so that it
-    ** can be closed when it is no longer needed.
+    ** Function pointers associated with Mesa's GLX functions.
     */
-    void *hLibrary;
-    __GLapi  glAPI;
     __XMESAapi XMesaAPI;
 
     /*
@@ -243,14 +238,6 @@ struct __DRIscreenPrivateRec {
     void *private;
 };
 
-struct __DRIdisplayPrivateRec {
-    /*
-    ** XFree86-DRI version information
-    */
-    int major;
-    int minor;
-    int patch;
-};
 
 extern void driMesaUpdateDrawableInfo(Display *dpy, int scrn,
 				      __DRIdrawablePrivate *pdp);

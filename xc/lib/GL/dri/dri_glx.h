@@ -1,4 +1,3 @@
-/* $XFree86: xc/lib/GL/dri/dri_mesa_init.h,v 1.1 1999/06/14 07:23:32 dawes Exp $ */
 /**************************************************************************
 
 Copyright 1998-1999 Precision Insight, Inc., Cedar Park, Texas.
@@ -29,20 +28,34 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 /*
  * Authors:
  *   Kevin E. Martin <kevin@precisioninsight.com>
+ *   Brian Paul <brian@precisioninsight.com>
  *
- * $PI: xc/lib/GL/dri/dri_mesa_init.h,v 1.2 1999/04/05 05:24:31 martin Exp $
  */
 
-#ifndef _DRI_MESA_INIT_H_
-#define _DRI_MESA_INIT_H_
+#ifndef _DRI_GLX_H_
+#define _DRI_GLX_H_
 
 #ifdef GLX_DIRECT_RENDERING
 
-#include "dri_glapi.h"
-#include "dri_xmesaapi.h"
+struct __DRIdisplayPrivateRec {
+    /*
+    ** XFree86-DRI version information
+    */
+    int major;
+    int minor;
+    int patch;
 
-extern void *driMesaInitAPI(char *name, __XMESAapi *xmesa, __GLapi *gl);
-extern void  driMesaDestroyAPI(void *handle);
+    /*
+    ** Array of library handles [indexed by screen number]
+    */
+    void **libraryHandles;
+};
+
+typedef struct __DRIdisplayPrivateRec  __DRIdisplayPrivate;
+typedef struct __DRIscreenPrivateRec   __DRIscreenPrivate;
+typedef struct __DRIvisualPrivateRec   __DRIvisualPrivate;
+typedef struct __DRIcontextPrivateRec  __DRIcontextPrivate;
+typedef struct __DRIdrawablePrivateRec __DRIdrawablePrivate;
 
 #endif
-#endif /* _DRI_MESA_INIT_H_ */
+#endif /* _DRI_GLX_H_ */

@@ -25,17 +25,20 @@
  */
 
 
+#ifndef DISPATCH_H
+#define DISPATCH_H
 
 
-
-#include "types.h"
-
-
-#ifndef POINTERS_H
-#define POINTERS_H
+struct _glapi_table;
 
 
-extern void gl_init_api_function_pointers( GLcontext *ctx );
+extern void
+_mesa_init_no_op_table(struct _glapi_table *exec);
+
+
+extern void
+_mesa_init_exec_table(struct _glapi_table *exec);
 
 
 #endif
+

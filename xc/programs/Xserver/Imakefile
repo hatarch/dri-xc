@@ -84,8 +84,8 @@ INSTPGMFLAGS =
                GL/mesa/src/ModuleLibraryTargetName(GLcore)
 #else
       GLXLIB = GL/glx/ModuleLibraryTargetName(glx) \
-               GL/mesa/src/ModuleLibraryTargetName(GLcore) \
                GL/mesa/src/X/ModuleLibraryTargetName(GLcoreX) \
+               GL/mesa/src/ModuleLibraryTargetName(GLcore) \
                $(DRILIB)
 #endif
 #endif

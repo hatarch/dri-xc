@@ -37,10 +37,44 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "indirect_init.h"
 #include "indirect.h"
-#include "dri_glapi.h"
+#include "glapi.h"
 
-void glInitIndirectAPI(__GLapi *glAPI)
+
+/*
+** No-op function
+*/
+static int NoOp(void)
 {
+    return 0;
+}
+
+
+/*
+** Initialize the given dispatch table to all no-op functions.
+*/
+static void InitNoOpAPI(__GLapi *glAPI)
+{
+    const int entries = sizeof(__GLapi) / sizeof(void *);
+    int i;
+    void **dispatch = (void **) glAPI;
+
+    for (i = 0; i < entries; i++) {
+       dispatch[i] = (void *) NoOp;
+    }
+}
+
+
+__GLapi *__glXNewIndirectAPI(void)
+{
+    __GLapi *glAPI;
+    const GLuint entries = _glapi_get_dispatch_table_size();
+
+    glAPI = (__GLapi *) Xmalloc(entries * sizeof(void *));
+
+    /* first, set all entries to point to no-op functions */
+    InitNoOpAPI(glAPI);
+
+    /* now, initialize the entries we understand */
     glAPI->Accum = __indirect_glAccum;
     glAPI->AlphaFunc = __indirect_glAlphaFunc;
     glAPI->AreTexturesResident = __indirect_glAreTexturesResident;
@@ -377,6 +411,8 @@ void glInitIndirectAPI(__GLapi *glAPI)
     glAPI->Vertex4sv = __indirect_glVertex4sv;
     glAPI->VertexPointer = __indirect_glVertexPointer;
     glAPI->Viewport = __indirect_glViewport;
+
+    return glAPI;
 }
 
 #endif
