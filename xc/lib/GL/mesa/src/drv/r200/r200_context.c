@@ -32,8 +32,6 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *   Keith Whitwell <keith@tungstengraphics.com>
  */
 
-#include <stdlib.h>
-#include <dlfcn.h>
 
 #include "r200_context.h"
 #include "r200_ioctl.h"
@@ -76,7 +74,7 @@ int R200_DEBUG = (0);
 /* Return the width and height of the given buffer.
  */
 static void r200GetBufferSize( GLframebuffer *buffer,
-				 GLuint *width, GLuint *height )
+			       GLuint *width, GLuint *height )
 {
    GET_CURRENT_CONTEXT(ctx);
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
@@ -141,10 +139,6 @@ static const GLubyte *r200GetString( GLcontext *ctx, GLenum name )
 #endif
 #endif
 
-      if ( rmesa->dri.drmMinor < R200_DRM_CURRENT ) {
-	 strncat( buffer, " DRM-COMPAT", 11 );
-      }
-	 
       if ( !(rmesa->TclFallback & R200_TCL_FALLBACK_TCL_DISABLE) ) {
 	 strncat( buffer, " TCL", 4 );
       }
@@ -279,10 +273,9 @@ static void add_debug_flags( const char *debug )
 
 /* Create the device specific context.
  */
-static GLboolean
-r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
-                     __DRIcontextPrivate *driContextPriv,
-                     void *sharedContextPrivate)
+GLboolean r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
+			     __DRIcontextPrivate *driContextPriv,
+			     void *sharedContextPrivate)
 {
    __DRIscreenPrivate *sPriv = driContextPriv->driScreenPriv;
    r200ScreenPtr r200Screen = (r200ScreenPtr)(sPriv->private);
@@ -320,13 +313,7 @@ r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    rmesa->dri.hwContext = driContextPriv->hHWContext;
    rmesa->dri.hwLock = &sPriv->pSAREA->lock;
    rmesa->dri.fd = sPriv->fd;
-
-   /* If we don't have 1.3, fallback to the 1.1 interfaces.
-    */
-   if (getenv("R200_COMPAT") || sPriv->drmMinor < R200_DRM_CURRENT) 
-      rmesa->dri.drmMinor = 5;
-   else
-      rmesa->dri.drmMinor = sPriv->drmMinor;
+   rmesa->dri.drmMinor = sPriv->drmMinor;
 
    rmesa->r200Screen = r200Screen;
    rmesa->sarea = (RADEONSAREAPrivPtr)((GLubyte *)sPriv->pSAREA +
@@ -455,14 +442,11 @@ r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
  */
 /* Destroy the Mesa and driver specific context data.
  */
-static void
-r200DestroyContext( __DRIcontextPrivate *driContextPriv )
+void r200DestroyContext( __DRIcontextPrivate *driContextPriv )
 {
    GET_CURRENT_CONTEXT(ctx);
    r200ContextPtr rmesa = (r200ContextPtr) driContextPriv->driverPrivate;
    r200ContextPtr current = ctx ? R200_CONTEXT(ctx) : NULL;
-
-   fprintf(stderr, "%s\n", __FUNCTION__);
 
    /* check if we're deleting the currently bound context */
    if (rmesa == current) {
@@ -520,68 +504,12 @@ r200DestroyContext( __DRIcontextPrivate *driContextPriv )
 
       FREE( rmesa );
    }
-
-#if 0
-   /* Use this to force shared object profiling. */
-   glx_fini_prof();
-#endif
-}
-
-
-/* Initialize the driver specific screen private data.
- */
-static GLboolean
-r200InitDriver( __DRIscreenPrivate *sPriv )
-{
-   sPriv->private = (void *) r200CreateScreen( sPriv );
-   if ( !sPriv->private ) {
-      r200DestroyScreen( sPriv );
-      return GL_FALSE;
-   }
-
-   return GL_TRUE;
-}
-
-
-/* Create and initialize the Mesa and driver specific pixmap buffer
- * data.
- */
-static GLboolean
-r200CreateBuffer( Display *dpy,
-                    __DRIscreenPrivate *driScrnPriv,
-                    __DRIdrawablePrivate *driDrawPriv,
-                    const __GLcontextModes *mesaVis,
-                    GLboolean isPixmap )
-{
-   if (isPixmap) {
-      return GL_FALSE; /* not implemented */
-   }
-   else {
-      const GLboolean swDepth = GL_FALSE;
-      const GLboolean swAlpha = GL_FALSE;
-      const GLboolean swAccum = mesaVis->accumRedBits > 0;
-      const GLboolean swStencil = mesaVis->stencilBits > 0 &&
-         mesaVis->depthBits != 24;
-      driDrawPriv->driverPrivate = (void *)
-         _mesa_create_framebuffer( mesaVis,
-                                   swDepth,
-                                   swStencil,
-                                   swAccum,
-                                   swAlpha );
-      return (driDrawPriv->driverPrivate != NULL);
-   }
-}
-
-
-static void
-r200DestroyBuffer(__DRIdrawablePrivate *driDrawPriv)
-{
-   _mesa_destroy_framebuffer((GLframebuffer *) (driDrawPriv->driverPrivate));
 }
 
 
 
-static void
+
+void
 r200SwapBuffers(Display *dpy, void *drawablePrivate)
 {
    __DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePrivate;
@@ -612,7 +540,7 @@ r200SwapBuffers(Display *dpy, void *drawablePrivate)
 /* Force the context `c' to be the current context and associate with it
  * buffer `b'.
  */
-static GLboolean
+GLboolean
 r200MakeCurrent( __DRIcontextPrivate *driContextPriv,
                    __DRIdrawablePrivate *driDrawPriv,
                    __DRIdrawablePrivate *driReadPriv )
@@ -658,7 +586,7 @@ r200MakeCurrent( __DRIcontextPrivate *driContextPriv,
 
 /* Force the context `c' to be unbound from its buffer.
  */
-static GLboolean
+GLboolean
 r200UnbindContext( __DRIcontextPrivate *driContextPriv )
 {
    r200ContextPtr rmesa = (r200ContextPtr) driContextPriv->driverPrivate;
@@ -670,90 +598,8 @@ r200UnbindContext( __DRIcontextPrivate *driContextPriv )
    return GL_TRUE;
 }
 
-/* Fullscreen mode isn't used for much -- could be a way to shrink
- * front/back buffers & get more texture memory if the client has
- * changed the video resolution.
- * 
- * Pageflipping is now done automatically whenever there is a single
- * 3d client.
- */
-static GLboolean
-r200OpenCloseFullScreen( __DRIcontextPrivate *driContextPriv )
-{
-   return GL_TRUE;
-}
-
-
-static void *
-r200AllocateAGP(GLsizei size, GLfloat readfreq, GLfloat writefreq, GLfloat priority)
-{
-   printf("r200::glXAllocateMemoryNV(%d, %f, %f, %f) not implemented yet.\n",
-          size, readfreq, writefreq, priority);
-   return NULL;
-}
-
-
-static void
-r200FreeAGP(GLvoid *pointer)
-{
-   printf("r200::glXFreeMemoryNV(%p) not implemented yet.\n", pointer);
-}
-
-
-/* This function is called by libGL.so as soon as libGL.so is loaded.
- * This is where we'd register new extension functions with the dispatcher.
- */
-void
-__driRegisterExtensions( void )
-{
-   /* dlopen ourself */
-   void *dll = dlopen(NULL, RTLD_GLOBAL);
-   if (dll) {
-      /* get pointer to libGL's __glXRegisterGLXFunction, if it exists */
-      typedef void *(*registerFunc)(const char *funcName, void *funcAddr);
-      registerFunc reg = (registerFunc) dlsym(dll, "__glXRegisterGLXFunction");
-      if (reg) {
-         /* register our GLX extensions with libGL */
-         void *p;
-         p = reg("glXAllocateMemoryNV", (void *) r200AllocateAGP);
-         if (p)
-            ;  /* XXX already registered - what to do, wrap? */
-
-         p = reg("glXFreeMemoryNV", (void *) r200FreeAGP);
-         if (p)
-            ;  /* XXX already registered - what to do, wrap? */
-      }
-      dlclose(dll);
-   }
-}
 
 
 
-static struct __DriverAPIRec r200API = {
-   r200InitDriver,
-   r200DestroyScreen,
-   r200CreateContext,
-   r200DestroyContext,
-   r200CreateBuffer,
-   r200DestroyBuffer,
-   r200SwapBuffers,
-   r200MakeCurrent,
-   r200UnbindContext,
-   r200OpenCloseFullScreen,
-   r200OpenCloseFullScreen
-};
 
 
-
-/*
- * This is the bootstrap function for the driver.
- * The __driCreateScreen name is the symbol that libGL.so fetches.
- * Return:  pointer to a __DRIscreenPrivate.
- */
-void *__driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
-                        int numConfigs, __GLXvisualConfig *config)
-{
-   __DRIscreenPrivate *psp;
-   psp = __driUtilCreateScreen(dpy, scrn, psc, numConfigs, config, &r200API);
-   return (void *) psp;
-}

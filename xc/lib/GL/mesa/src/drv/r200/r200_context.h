@@ -533,7 +533,7 @@ struct r200_dma_buffer {
    drmBufPtr buf;
 };
 
-#define GET_START(rvb) (rmesa->dri.agp_buffer_offset +			\
+#define GET_START(rvb) (rmesa->r200Screen->agp_buffer_offset +		\
 			(rvb)->address - rmesa->dma.buf0_address +	\
 			(rvb)->start)
 
@@ -573,8 +573,6 @@ struct r200_dri_mirror {
    drmLock *hwLock;
    int fd;
    int drmMinor;
-   int agp_buffer_offset;	/* offset in card memory space */
-   int agp_texture_offset;	/* offset in card memory space */
 };
 
 
@@ -861,6 +859,18 @@ static __inline GLuint r200PackColor( GLuint cpp,
 }
 
 #define R200_OLD_PACKETS 0
+
+
+extern void r200DestroyContext( __DRIcontextPrivate *driContextPriv );
+extern GLboolean r200CreateContext( Display *dpy, 
+				    const __GLcontextModes *glVisual,
+				    __DRIcontextPrivate *driContextPriv,
+				    void *sharedContextPrivate);
+extern void r200SwapBuffers(Display *dpy, void *drawablePrivate);
+extern GLboolean r200MakeCurrent( __DRIcontextPrivate *driContextPriv,
+				  __DRIdrawablePrivate *driDrawPriv,
+				  __DRIdrawablePrivate *driReadPriv );
+extern GLboolean r200UnbindContext( __DRIcontextPrivate *driContextPriv );
 
 /* ================================================================
  * Debugging:

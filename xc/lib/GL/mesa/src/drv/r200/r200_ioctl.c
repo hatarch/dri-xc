@@ -896,28 +896,6 @@ static void r200WaitForIdle( r200ContextPtr rmesa )
     UNLOCK_HARDWARE(rmesa);
 }
 
-void r200GetAllParams( r200ContextPtr rmesa )
-{
-   int ret;
-   drmRadeonGetParam gp;
-
-   gp.param = RADEON_PARAM_AGP_BUFFER_OFFSET;
-   gp.value = &rmesa->dri.agp_buffer_offset;
-
-   ret = drmCommandWriteRead( rmesa->dri.fd,
-			      DRM_RADEON_GETPARAM,
-			      &gp, sizeof(gp));
-   if (ret) {
-      fprintf(stderr, "drmR200GetParam: %d\n", ret);
-      exit(1);
-   }
-   if (0) fprintf(stderr, "drmR200GetParam: agp_buffer_offset 0x%x\n",
-	   *(gp.value));
-
-   rmesa->dri.agp_texture_offset = rmesa->dri.agp_buffer_offset + 2*1024*1024;
-
-   
-}
 
 void r200Flush( GLcontext *ctx )
 {
@@ -952,7 +930,5 @@ void r200InitIoctlFuncs( GLcontext *ctx )
     ctx->Driver.Clear = r200Clear;
     ctx->Driver.Finish = r200Finish;
     ctx->Driver.Flush = r200Flush;
-    
-    r200GetAllParams( R200_CONTEXT( ctx ) );
 }
 

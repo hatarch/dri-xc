@@ -52,7 +52,6 @@ typedef struct {
 #define R200_CHIPSET_R200   1
 #define R200_CHIPSET_MOBILITY 2
 
-#define R200_DRM_CURRENT 5	       /* Current drm minor version */
 
 #define R200_NR_TEX_HEAPS 2
 
@@ -87,10 +86,9 @@ typedef struct {
 
    __DRIscreenPrivate *driScreen;
    unsigned int sarea_priv_offset;
+   unsigned int agp_buffer_offset;	/* offset in card memory space */
+   unsigned int agp_texture_offset;	/* offset in card memory space */
 } r200ScreenRec, *r200ScreenPtr;
-
-extern r200ScreenPtr r200CreateScreen( __DRIscreenPrivate *sPriv );
-extern void r200DestroyScreen( __DRIscreenPrivate *sPriv );
 
 #endif
 #endif /* __R200_SCREEN_H__ */

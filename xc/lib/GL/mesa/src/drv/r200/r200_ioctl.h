@@ -90,7 +90,6 @@ extern void r200Flush( GLcontext *ctx );
 extern void r200Finish( GLcontext *ctx );
 extern void r200WaitForIdleLocked( r200ContextPtr rmesa );
 extern void r200InitIoctlFuncs( GLcontext *ctx );
-extern void r200GetAllParams( r200ContextPtr rmesa );
 
 /* ================================================================
  * Helper macros:

@@ -32,11 +32,15 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *   Keith Whitwell <keith@tungstengraphics.com>
  */
 
+#include <dlfcn.h>
+#include <stdlib.h>
+
 #include "r200_screen.h"
 #include "r200_context.h"
 #include "r200_ioctl.h"
 
 #include "mem.h"
+#include "context.h"
 
 #if 1
 /* Including xf86PciInfo.h introduces a bunch of errors...
@@ -53,10 +57,12 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define PCI_CHIP_RV200_QW	0x5157 
 #endif
 
+static r200ScreenPtr __r200Screen;
 
 /* Create the device specific screen private data struct.
  */
-r200ScreenPtr r200CreateScreen( __DRIscreenPrivate *sPriv )
+static r200ScreenPtr 
+r200CreateScreen( __DRIscreenPrivate *sPriv )
 {
    r200ScreenPtr r200Screen;
    RADEONDRIPtr r200DRIPriv = (RADEONDRIPtr)sPriv->pDevPriv;
@@ -95,6 +101,7 @@ r200ScreenPtr r200CreateScreen( __DRIscreenPrivate *sPriv )
    }
 
 
+
    /* Allocate the private area */
    r200Screen = (r200ScreenPtr) CALLOC( sizeof(*r200Screen) );
    if ( !r200Screen ) {
@@ -104,10 +111,48 @@ r200ScreenPtr r200CreateScreen( __DRIscreenPrivate *sPriv )
    }
 
 
+   switch ( r200DRIPriv->deviceID ) {
+   case PCI_CHIP_R200_QD:
+   case PCI_CHIP_R200_QE:
+   case PCI_CHIP_R200_QF:
+   case PCI_CHIP_R200_QG:
+   case PCI_CHIP_R200_QY:
+   case PCI_CHIP_R200_QZ:
+   case PCI_CHIP_RV200_QW:
+   case PCI_CHIP_R200_LW:
+   case PCI_CHIP_R200_LY:
+   case PCI_CHIP_R200_LZ:
+      __driUtilMessage("r200CreateScreen(): Device isn't an r200!\n");
+      FREE( r200Screen );
+      return NULL;      
+   default:
+      r200Screen->chipset = R200_CHIPSET_R200;
+      break;
+   }
+
+
    /* This is first since which regions we map depends on whether or
     * not we are using a PCI card.
     */
    r200Screen->IsPCI = r200DRIPriv->IsPCI;
+
+   {
+      int ret;
+      drmRadeonGetParam gp;
+
+      gp.param = RADEON_PARAM_AGP_BUFFER_OFFSET;
+      gp.value = &r200Screen->agp_buffer_offset;
+
+      ret = drmCommandWriteRead( sPriv->fd, DRM_RADEON_GETPARAM,
+				 &gp, sizeof(gp));
+      if (ret) {
+	 fprintf(stderr, "drmR200GetParam: %d\n", ret);
+	 return NULL;
+      }
+
+      r200Screen->agp_texture_offset = 
+	 r200Screen->agp_buffer_offset + 2*1024*1024;
+   }
 
    r200Screen->mmio.handle = r200DRIPriv->registerHandle;
    r200Screen->mmio.size   = r200DRIPriv->registerSize;
@@ -160,24 +205,6 @@ r200ScreenPtr r200CreateScreen( __DRIscreenPrivate *sPriv )
    }
 
 
-   switch ( r200DRIPriv->deviceID ) {
-   case PCI_CHIP_R200_QD:
-   case PCI_CHIP_R200_QE:
-   case PCI_CHIP_R200_QF:
-   case PCI_CHIP_R200_QG:
-   case PCI_CHIP_R200_QY:
-   case PCI_CHIP_R200_QZ:
-   case PCI_CHIP_RV200_QW:
-   case PCI_CHIP_R200_LW:
-   case PCI_CHIP_R200_LY:
-   case PCI_CHIP_R200_LZ:
-      __driUtilMessage("r200CreateScreen(): Device isn't an r200!\n");
-      return NULL;      
-      break;
-   default:
-      r200Screen->chipset = R200_CHIPSET_R200;
-      break;
-   }
 
    r200Screen->cpp = r200DRIPriv->bpp / 8;
    r200Screen->AGPMode = r200DRIPriv->AGPMode;
@@ -208,6 +235,7 @@ r200ScreenPtr r200CreateScreen( __DRIscreenPrivate *sPriv )
 	 r200DRIPriv->log2AGPTexGran;
    }
 
+
    r200Screen->driScreen = sPriv;
    r200Screen->sarea_priv_offset = r200DRIPriv->sarea_priv_offset;
    return r200Screen;
@@ -215,7 +243,8 @@ r200ScreenPtr r200CreateScreen( __DRIscreenPrivate *sPriv )
 
 /* Destroy the device specific screen private data struct.
  */
-void r200DestroyScreen( __DRIscreenPrivate *sPriv )
+static void 
+r200DestroyScreen( __DRIscreenPrivate *sPriv )
 {
    r200ScreenPtr r200Screen = (r200ScreenPtr)sPriv->private;
 
@@ -232,4 +261,201 @@ void r200DestroyScreen( __DRIscreenPrivate *sPriv )
 
    FREE( r200Screen );
    sPriv->private = NULL;
+}
+
+
+/* Initialize the driver specific screen private data.
+ */
+static GLboolean
+r200InitDriver( __DRIscreenPrivate *sPriv )
+{
+   __r200Screen = r200CreateScreen( sPriv );
+
+   sPriv->private = (void *) __r200Screen;
+
+   return sPriv->private ? GL_TRUE : GL_FALSE;
+}
+
+
+
+/* Create and initialize the Mesa and driver specific pixmap buffer
+ * data.
+ */
+static GLboolean
+r200CreateBuffer( Display *dpy,
+                    __DRIscreenPrivate *driScrnPriv,
+                    __DRIdrawablePrivate *driDrawPriv,
+                    const __GLcontextModes *mesaVis,
+                    GLboolean isPixmap )
+{
+   if (isPixmap) {
+      return GL_FALSE; /* not implemented */
+   }
+   else {
+      const GLboolean swDepth = GL_FALSE;
+      const GLboolean swAlpha = GL_FALSE;
+      const GLboolean swAccum = mesaVis->accumRedBits > 0;
+      const GLboolean swStencil = mesaVis->stencilBits > 0 &&
+         mesaVis->depthBits != 24;
+      driDrawPriv->driverPrivate = (void *)
+         _mesa_create_framebuffer( mesaVis,
+                                   swDepth,
+                                   swStencil,
+                                   swAccum,
+                                   swAlpha );
+      return (driDrawPriv->driverPrivate != NULL);
+   }
+}
+
+
+static void
+r200DestroyBuffer(__DRIdrawablePrivate *driDrawPriv)
+{
+   _mesa_destroy_framebuffer((GLframebuffer *) (driDrawPriv->driverPrivate));
+}
+
+
+/* This version of AllocateMemoryNV allocates only agp memory, and
+ * only does so after the point at which the driver has been
+ * initialized.
+ *
+ * Hardware lock or valid context not required.  Kernel module does
+ * all necessary locking to protect its internal structures.
+ */
+static void *
+r200AllocateMemoryNV(GLsizei size, GLfloat readfreq,
+		     GLfloat writefreq, GLfloat priority)
+{
+   int region_offset;
+   drmRadeonMemAlloc alloc;
+   int ret;
+
+   fprintf(stderr, "%s sz %d %f/%f/%f\n", __FUNCTION__, size, readfreq, 
+	   writefreq, priority);
+
+   if (!__r200Screen || __r200Screen->IsPCI ) 
+      return NULL;
+
+   alloc.region = RADEON_MEM_REGION_AGP;
+   alloc.alignment = 0;
+   alloc.size = size;
+   alloc.region_offset = &region_offset;
+
+   ret = drmCommandWriteRead( __r200Screen->driScreen->fd,
+			      DRM_RADEON_ALLOC,
+			      &alloc, sizeof(alloc));
+   
+   if (ret) {
+      fprintf(stderr, "%s: DRM_RADEON_ALLOC ret %d\n", __FUNCTION__, ret);
+      return NULL;
+   }
+   
+   {
+      char *region_start = (char *)__r200Screen->agpTextures.map;
+      return (void *)(region_start + region_offset);
+   }
+}
+
+
+static void 
+r200FreeMemoryNV(GLvoid *pointer)
+{
+   int region_offset;
+   drmRadeonMemFree memfree;
+   int ret;
+
+   fprintf(stderr, "%s %p\n", __FUNCTION__, pointer);
+
+   if (!__r200Screen || __r200Screen->IsPCI ) 
+      return;
+
+   region_offset = (char *)pointer - (char *)__r200Screen->agpTextures.map;
+
+   if (region_offset < 0 || 
+       region_offset > __r200Screen->agpTextures.size) {
+      fprintf(stderr, "offset %d outside range 0..%d\n", region_offset,
+	      __r200Screen->agpTextures.size);
+      return;
+   }
+
+   memfree.region = RADEON_MEM_REGION_AGP;
+   memfree.region_offset = region_offset;
+   
+   ret = drmCommandWrite( __r200Screen->driScreen->fd,
+			  DRM_RADEON_FREE,
+			  &memfree, sizeof(memfree));
+   
+   if (ret) 
+      fprintf(stderr, "%s: DRM_RADEON_FREE ret %d\n", __FUNCTION__, ret);
+}
+
+/* Fullscreen mode isn't used for much -- could be a way to shrink
+ * front/back buffers & get more texture memory if the client has
+ * changed the video resolution.
+ * 
+ * Pageflipping is now done automatically whenever there is a single
+ * 3d client.
+ */
+static GLboolean
+r200OpenCloseFullScreen( __DRIcontextPrivate *driContextPriv )
+{
+   return GL_TRUE;
+}
+
+static struct __DriverAPIRec r200API = {
+   r200InitDriver,
+   r200DestroyScreen,
+   r200CreateContext,
+   r200DestroyContext,
+   r200CreateBuffer,
+   r200DestroyBuffer,
+   r200SwapBuffers,
+   r200MakeCurrent,
+   r200UnbindContext,
+   r200OpenCloseFullScreen,
+   r200OpenCloseFullScreen
+};
+
+
+
+/*
+ * This is the bootstrap function for the driver.
+ * The __driCreateScreen name is the symbol that libGL.so fetches.
+ * Return:  pointer to a __DRIscreenPrivate.
+ *
+ */
+void *__driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
+                        int numConfigs, __GLXvisualConfig *config)
+{
+   __DRIscreenPrivate *psp;
+   psp = __driUtilCreateScreen(dpy, scrn, psc, numConfigs, config, &r200API);
+   return (void *) psp;
+}
+
+
+/* This function is called by libGL.so as soon as libGL.so is loaded.
+ * This is where we'd register new extension functions with the dispatcher.
+ */
+void
+__driRegisterExtensions( void )
+{
+   /* dlopen ourself */
+   void *dll = dlopen(NULL, RTLD_GLOBAL);
+   if (dll) {
+      /* get pointer to libGL's __glXRegisterGLXFunction, if it exists */
+      typedef void *(*registerFunc)(const char *funcName, void *funcAddr);
+      registerFunc reg = (registerFunc) dlsym(dll, "__glXRegisterGLXFunction");
+      if (reg) {
+         /* register our GLX extensions with libGL */
+         void *p;
+         p = reg("glXAllocateMemoryNV", (void *) r200AllocateMemoryNV);
+         if (p)
+            ;  /* XXX already registered - what to do, wrap? */
+
+         p = reg("glXFreeMemoryNV", (void *) r200FreeMemoryNV);
+         if (p)
+            ;  /* XXX already registered - what to do, wrap? */
+      }
+      dlclose(dll);
+   }
 }
