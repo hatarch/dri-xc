@@ -460,7 +460,7 @@ static void radeon_do_fallback( GLcontext *ctx )
     */
 
    if ( ctx->Light.Enabled ) {
-      glColor4ubv( ctx->Current.Color );	/* Catch ColorMaterial */
+      glColor4fv( ctx->Current.Color );	/* Catch ColorMaterial */
       glNormal3fv( current->normal );
    } else {
       glColor4ubv( current->color );

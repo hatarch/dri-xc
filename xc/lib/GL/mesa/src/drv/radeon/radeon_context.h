@@ -276,6 +276,11 @@ struct radeon_context {
    GLuint vertex_format;
    GLuint num_verts;
    char *verts;
+   
+   /* Temporaries for translating away float colors:
+    */
+   struct gl_client_array UbyteColor;
+   struct gl_client_array UbyteSecondaryColor;
 
    /* Vertex buffers
     */
