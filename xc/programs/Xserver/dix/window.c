@@ -100,9 +100,6 @@ SOFTWARE.
 #include "security.h"
 #endif
 
-extern Bool permitOldBugs;
-extern Bool blackRoot;
-
 #if defined(NEED_SCREEN_REGIONS)
 #define REGION_PTR(pScreen,pWin) \
     register ScreenPtr pScreen = pWin->drawable.pScreen;
