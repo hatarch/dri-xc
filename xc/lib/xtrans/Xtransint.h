@@ -74,6 +74,8 @@ from The Open Group.
 #define XTRANSDEBUG 1
 #endif
 
+#define XF86SMT_STATS 1		/* Print performance stats at close? */
+
 #ifdef WIN32
 #define _WILLWINSOCK_
 #endif
@@ -221,7 +223,12 @@ struct _XtransConnInfo {
 #ifdef TRANS_CLIENT		/* Until SMT is symmetric */
     int                  smt_eventBase;
     int                  smt_errorBase;
-#endif
+#if XF86SMT_STATS
+    unsigned long        smt_stats_possible_kicks;
+    unsigned long        smt_stats_actual_kicks;
+    unsigned long        smt_stats_event_requests;
+#endif /* XF86SMT_STATS */
+#endif /* TRANS_CLIENT */
 #ifdef TRANS_SERVER
     void                 *smt_client;
     int                  smt_pending;
@@ -229,8 +236,11 @@ struct _XtransConnInfo {
     int                  smt_counter; /* FIXME: just for debugging */
     int                  smt_rp; /* server-side notion of read pointer */
     int                  smt_slot;
-#endif    
-#endif
+#if XF86SMT_STATS
+    unsigned long        smt_stats_events_sent;
+#endif /* XF86SMT_STATS */
+#endif /* TRANS_SERVER */
+#endif /* XF86SMT */
 };
 
 #define XTRANS_OPEN_COTS_CLIENT       1

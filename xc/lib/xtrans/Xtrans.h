@@ -54,7 +54,6 @@ from The Open Group.
 #include <X11/Xfuncproto.h>
 #include <X11/Xos.h>
 
-
 /*
  * Set the functions names according to where this code is being compiled.
  */

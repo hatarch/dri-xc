@@ -33,7 +33,6 @@
 
 #include <X11/Xpoll.h>
 
-
 int
 TRANS(SmtClient)(XtransConnInfo ciptr)
 {
@@ -55,7 +54,13 @@ TRANS(SmtKickServer)(XtransConnInfo ciptr, int always)
     PRMSG (2, "   rp = %d, wp = %d, sendEvent = %d\n",
 	   ciptr->smt_buf->rp, ciptr->smt_buf->wp, ciptr->smt_buf->sendEvent);
 
+#if XF86SMT_STATS
+    ++ciptr->smt_stats_possible_kicks;
+#endif
     if (/*always || */ciptr->smt_server->sleeping) {
+#if XF86SMT_STATS
+	++ciptr->smt_stats_actual_kicks;
+#endif
 	ret = ciptr->smt_orig->Write(ciptr, (char *)&zero, sizeof(zero));
 	return ret;
     }
@@ -217,6 +222,18 @@ TRANS(SmtClose) (XtransConnInfo ciptr)
     ciptr->smt_buf  = NULL;
     ciptr->smt_size = 0;
 
+#if XF86SMT_STATS
+    fprintf(stderr,
+	    "XF86SMT Stats:\n"
+	    "        Kicks: possible = %lu, actual = %lu (%lu%%)\n"
+	    "        Event requests = %lu\n",
+	    ciptr->smt_stats_possible_kicks,
+	    ciptr->smt_stats_actual_kicks,
+	    100 * ciptr->smt_stats_actual_kicks
+	    / ciptr->smt_stats_possible_kicks,
+	    ciptr->smt_stats_event_requests);
+#endif
+    
     return ciptr->transptr->Close ? ciptr->transptr->Close(ciptr) : 0;
 }
 
@@ -248,6 +265,12 @@ TRANS(SmtStart) (XtransConnInfo ciptr, char *buf, int size,
     ciptr->smt_last           = ciptr->smt_size - 1;
     ciptr->smt_eventBase      = eventBase;
     ciptr->smt_errorBase      = errorBase;
+
+#if XF86SMT_STATS
+    ciptr->smt_stats_possible_kicks = 0;
+    ciptr->smt_stats_actual_kicks   = 0;
+    ciptr->smt_stats_event_requests = 0;
+#endif
     return 0;
 }
 
@@ -261,6 +284,9 @@ TRANS(SmtRequestEvent)(XtransConnInfo ciptr)
 	return 0;
     }
 
+#if XF86SMT_STATS
+    ++ciptr->smt_stats_event_requests;
+#endif
     ciptr->smt_buf->sendEvent = 1; /* Client sets */
     return TRANS(SmtKickServer)(ciptr, 1);
 }
@@ -383,6 +409,9 @@ TRANS(SmtSendBufferEmptyEvent) (XtransConnInfo ciptr)
 {
     PRMSG (2, "SmtSendBufferEmptyEvent wp=%d rp=%d smt_rp=%d\n",
 	   ciptr->smt_buf->wp, ciptr->smt_buf->rp, ciptr->smt_rp);
+#if XF86SMT_STATS
+    ++ciptr->smt_stats_events_sent;
+#endif
     ciptr->smt_buf->sendEvent = 0; /* Server resets */
     XFree86SMTWriteBufferEmptyEvent(ciptr->smt_client, ciptr->smt_counter++);
 }
@@ -418,7 +447,7 @@ TRANS(SmtReadPointers) (XtransConnInfo ciptr, int gotnow,
     int  retval;
     int  errno_save;
     int  count;
-    char buf[1024];
+    char trash[1024];
     
     PRMSG (2, "SmtReadPointers wp=%d rp=%d smt_rp=%d\n",
 	   ciptr->smt_buf->wp,
@@ -449,7 +478,7 @@ TRANS(SmtReadPointers) (XtransConnInfo ciptr, int gotnow,
 				/* Clear pipe.  FIXME: this can be
                                    optimized away using a pair of counters
                                    in shared memory. */
-    while ((retval = ciptr->smt_orig->Read(ciptr, buf, sizeof(buf))) > 0)
+    while ((retval = ciptr->smt_orig->Read(ciptr, trash, sizeof(trash))) > 0)
 	;
     errno_save = errno;
 #endif
@@ -527,14 +556,15 @@ TRANS(SmtReadPointers) (XtransConnInfo ciptr, int gotnow,
 static int
 TRANS(SmtRead) (XtransConnInfo ciptr, char *buf, int size)
 {
-    int rp    = ciptr->smt_rp;
-    int wp    = ciptr->smt_buf->wp;
-    int avail = (rp + ciptr->smt_last - wp) % ciptr->smt_size;
-    int total = ciptr->smt_last - avail;
-    int retval;
-    int errno_save;
-    int pend;
-    int count;
+    int  rp    = ciptr->smt_rp;
+    int  wp    = ciptr->smt_buf->wp;
+    int  avail = (rp + ciptr->smt_last - wp) % ciptr->smt_size;
+    int  total = ciptr->smt_last - avail;
+    int  retval;
+    int  errno_save;
+    int  pend;
+    int  count;
+    char trash[1024];
 
     PRMSG (2,"SmtRead(%d,%d)\n", ciptr->fd, size, 0);
 
@@ -559,7 +589,7 @@ TRANS(SmtRead) (XtransConnInfo ciptr, char *buf, int size)
 				/* Clear pipe.  FIXME: this can be
                                    optimized away using a pair of counters
                                    in shared memory. */
-    while ((retval = ciptr->smt_orig->Read(ciptr, buf, sizeof(buf))) > 0)
+    while ((retval = ciptr->smt_orig->Read(ciptr, trash, sizeof(trash))) > 0)
 	;
     errno_save = errno;
 #endif
@@ -645,6 +675,13 @@ TRANS(SmtClose) (XtransConnInfo ciptr)
     ciptr->smt_buf             = NULL;
     ciptr->smt_size            = 0;
     SmtClient[ciptr->smt_slot] = NULL;
+
+#if XF86SMT_STATS
+    fprintf(stderr,
+	    "XF86SMT Stats:\n"
+	    "        Events sent= %lu\n",
+	    ciptr->smt_stats_events_sent);
+#endif    
     
     return ciptr->transptr->Close ? ciptr->transptr->Close(ciptr) : 0;
 }
@@ -688,6 +725,10 @@ TRANS(SmtStart) (XtransConnInfo ciptr, char *buf, int size, void *client)
     ciptr->smt_last             = ciptr->smt_size - 1;
     ciptr->smt_client           = client;
     ciptr->smt_counter          = 0;
+
+#if XF86SMT_STATS
+    ciptr->smt_stats_events_sent = 0;
+#endif
     
     if (!SmtClientsPendingInit) {
 	FD_ZERO(&SmtClientsPending);
