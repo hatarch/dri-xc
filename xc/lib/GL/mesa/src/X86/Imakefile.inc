@@ -14,7 +14,10 @@ MESA_X86_SRCS = $(MESAX86BUILDDIR)common_x86.c \
 		$(MESAX86BUILDDIR)x86_vertex.S \
 		$(MESAX86BUILDDIR)x86_xform2.S \
 		$(MESAX86BUILDDIR)x86_xform3.S \
-		$(MESAX86BUILDDIR)x86_xform4.S
+		$(MESAX86BUILDDIR)x86_xform4.S \
+		$(MESAX86BUILDDIR)gen_matypes.c
+
+LinkSourceFile(gen_matypes.c, $(MESASRCDIR)/src/X86)
 
 #ifdef NeedToLinkMesaSrc
 LinkSourceFile(3dnow.h, $(MESASRCDIR)/src/X86)
@@ -26,7 +29,6 @@ LinkSourceFile(common_x86_asm.h, $(MESASRCDIR)/src/X86)
 LinkSourceFile(common_x86_features.h, $(MESASRCDIR)/src/X86)
 LinkSourceFile(common_x86_macros.h, $(MESASRCDIR)/src/X86)
 LinkSourceFile(glapi_x86.S, $(MESASRCDIR)/src/X86)
-LinkSourceFile(matypes.h, $(MESASRCDIR)/src/X86)
 LinkSourceFile(mmx.h, $(MESASRCDIR)/src/X86)
 LinkSourceFile(norm_args.h, $(MESASRCDIR)/src/X86)
 LinkSourceFile(sse.h, $(MESASRCDIR)/src/X86)
@@ -230,4 +232,17 @@ MESA_ASM_POBJS = $(MESA_X86_POBJS) $(MESA_MMX_POBJS) $(MESA_3DNOW_POBJS) \
 		$(MESA_SSE_POBJS)
 
 MESA_ASM_DEFINES = -DUSE_X86_ASM $(MESA_MMX_DEFS) $(MESA_3DNOW_DEFS) $(MESA_SSE_DEFS)
+
+MATYPES = ./gen_matypes
+
+matypes.h: gen_matypes.c
+	RemoveFiles($@ ProgramTargetName(gen_matypes))
+	-HostLinkRule(ProgramTargetName(gen_matypes),$(CFLAGS) $(LOCAL_LDFLAGS),gen_matypes.c,$(LDLIBS))
+	RunProgram(MATYPES,> matypes_h)
+	$(MV) matypes_h $@
+	RemoveFiles(ProgramTargetName(gen_matypes))
+
+includes:: matypes.h
+
+depend:: matypes.h
 
