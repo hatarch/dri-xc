@@ -32,11 +32,7 @@
  *
  */
 
-#include "inputstr.h"
-#include "Xos.h"
-#include <errno.h>
-#include <linux/input.h>
-#include <X11/Xmu/SysUtil.h>
+#include "usb-common.h"
 
 #define USB_MOUSE_DEBUG 1
 

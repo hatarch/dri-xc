@@ -66,12 +66,8 @@
  *
  */
 
-#include "inputstr.h"
-#include "Xos.h"
 #include "atKeynames.h"
-#include <errno.h>
-#include <linux/input.h>
-#include <X11/Xmu/SysUtil.h>
+#include "usb-common.h"
 
 #define NUM_STATE_ENTRIES (256/32)
 #define USB_KEYBOARD_DEBUG 1
