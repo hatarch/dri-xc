@@ -667,7 +667,7 @@ boards peak out at about 225 MB/sec, with 2 or 4 MDRAMs.
 
 Whatever you may have read in press releases, the ET6000 has a 32-bit memory
 bus (not 128 bits; that's only the accelerator data path within the chip, if
-anything). That means that, with their 16-bit busses, 2 MDRAM chips already
+anything). That means that, with their 16-bit buses, 2 MDRAM chips already
 use the full bus capacity. Having 4 memory chips on an ET6000 board will not
 give you extra memory bandwidth.
 
@@ -884,7 +884,7 @@ the horizontal timing parameters).
             cause a very small slowdown of accelerated operations.
 
             The "pci_retry" option applies not only to the PCI bus systems,
-            but has a similar effect on other busses.
+            but has a similar effect on other buses.
 
       "Cannot read colourmap from VGA.  Will restore with default"
             If this error occurs, the server was unable to properly initial-
@@ -920,6 +920,15 @@ In fact, reports (success or failure) are very welcome, especially on config-
 urations that have not been tested. You can do this via the BetaReport form
 (mail it to report@XFree86.org). You may want to keep an eye on forthcoming
 beta releases at www.xfree86.org.
+
+Gerald Delafond provided information how he got a Viewtop Vesa LocalBus 2MB
+card to work under Linux with 8 or 16 bit:
+
+   o  limit PC memory to 56 MB (mem=56M as boot option).
+
+   o  use MemBase 0x03800000 in Device section.
+
+   o  use Option "linear"
 
 16.  Acknowledgments
 
@@ -1009,9 +1018,9 @@ incomplete):
 
    o Kurt Olsen
 
-     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/tseng.sgml,v 3.32 1999/08/23 06:38:54 dawes Exp $
+     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/tseng.sgml,v 3.35 tsi Exp $
 
      $XConsortium: tseng.sgml /main/6 1996/10/27 11:06:09 kaleb $
 
 
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/README.tseng,v 3.41 2000/03/01 01:48:28 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/README.tseng,v 3.43 2003/08/29 21:07:47 tsi Exp $

@@ -34,7 +34,7 @@
  * sale, use or other dealings in this Software without prior written
  * authorization.
  */
-/* $XFree86: xc/programs/Xserver/hw/darwin/quartz/XServer.m,v 1.8 2003/01/23 00:34:26 torrey Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/darwin/quartz/XServer.m,v 1.11 2003/08/19 19:21:13 torrey Exp $ */
 
 #include "quartzCommon.h"
 
@@ -43,6 +43,8 @@
 #include "Xproto.h"
 #include "os.h"
 #include "darwin.h"
+#define _APPLEWM_SERVER_
+#include "applewm.h"
 #undef BOOL
 
 #import "XServer.h"
@@ -90,7 +92,7 @@ static shellList_t const shellList[] = {
     { "sh",     shell_Bourne },		// standard Bourne shell
     { "zsh",    shell_Bourne },		// Z shell
     { "bash",   shell_Bourne },		// GNU Bourne again shell
-    { NULL,	shell_Unknown }
+    { NULL,     shell_Unknown }
 };
 
 extern int argcGlobal;
@@ -130,7 +132,6 @@ static io_connect_t root_port;
     quartzServerQuitting = NO;
     mouseState = 0;
     eventWriteFD = quartzEventWriteFD;
-    windowClass = [NSWindow class];
 
     // set up a port to safely send messages to main thread from server thread
     signalPort = [[NSPort port] retain];
@@ -164,7 +165,7 @@ static io_connect_t root_port;
     [self showServer:NO];
     sendServerEvents = NO;
 
-    if (clientPID != 0 || !quartzStartClients) {
+    if (!quitWithoutQuery && (clientPID != 0 || !quartzStartClients)) {
         int but;
 
         but = NSRunAlertPanel(NSLocalizedString(@"Quit X server?",@""),
@@ -270,11 +271,13 @@ static io_connect_t root_port;
             break;
         case NSLeftMouseDown:
             [self getMousePosition:&xe fromEvent:anEvent];
-            if (quartzRootless &&
-                ! ([anEvent window] &&
-                   [[anEvent window] isKindOfClass:windowClass])) {
-                // Click in non X window - ignore
-                return NO;
+            if (quartzRootless) {
+                NSWindow *theWindow = [anEvent window];
+                if ((quartzUsesNSWindow && !theWindow) ||
+                    (!quartzUsesNSWindow && theWindow)) {
+                    // Click in non X window - ignore
+                    return NO;
+                }
             }
             mouse1Pressed = YES;
             xe.u.u.type = ButtonPress;
@@ -335,14 +338,13 @@ static io_connect_t root_port;
 
     [self sendXEvent:&xe];
 
-    // Rootless: Send first NSLeftMouseDown to windows and views so window
-    // ordering can be suppressed.
+    // Rootless: Send first NSLeftMouseDown to Cocoa windows and views so
+    // window ordering can be suppressed.
     // Don't pass further events - they (incorrectly?) bring the window
     // forward no matter what.
     if (quartzRootless  &&
         (type == NSLeftMouseDown || type == NSLeftMouseUp) &&
-        [anEvent clickCount] == 1 &&
-        [[anEvent window] isKindOfClass:windowClass])
+        [anEvent clickCount] == 1 && [anEvent window])
     {
         return NO;
     }
@@ -918,6 +920,35 @@ static io_connect_t root_port;
             break;
         }
 
+        case kQuartzSetWindowMenu:
+        {
+            NSArray *list;
+            [[[portMessage components] lastObject] getBytes:&list];
+            [self setX11WindowList:list];
+            [list release];
+            break;
+        }
+
+        case kQuartzSetWindowMenuCheck:
+        {
+            int n;
+            [[[portMessage components] lastObject] getBytes:&n];
+            [self setX11WindowCheck:[NSNumber numberWithInt:n]];
+            break;
+        }
+
+        case kQuartzSetFrontProcess:
+            [NSApp activateIgnoringOtherApps:YES];
+            break;
+
+        case kQuartzSetCanQuit:
+        {
+            int n;
+            [[[portMessage components] lastObject] getBytes:&n];
+            quitWithoutQuery = (BOOL) n;
+            break;
+        }
+
         default:
             NSLog(@"Unknown message from server thread.");
     }
@@ -937,6 +968,108 @@ static io_connect_t root_port;
     if (!quartzServerQuitting) {
         [NSApp terminate:nil];	// quit if we aren't already
     }
+}
+
+// User selected an X11 window from a menu
+- (void)itemSelected:sender
+{
+    xEvent xe;
+
+    [NSApp activateIgnoringOtherApps:YES];
+
+    // Notify the client of the change through the X server thread
+    xe.u.u.type = kXDarwinControllerNotify;
+    xe.u.clientMessage.u.l.longs0 = AppleWMWindowMenuItem;
+    xe.u.clientMessage.u.l.longs1 = [sender tag];
+    [self sendXEvent:&xe];
+}
+
+// Set the Apple-WM specifiable part of the window menu
+- (void)setX11WindowList:(NSArray *)list
+{
+    NSMenuItem *item;
+    int first, count, i;
+    xEvent xe;
+
+    /* Work backwards so we don't mess up the indices */
+    first = [windowMenu indexOfItem:windowSeparator] + 1;
+    if (first > 0) {
+        count = [windowMenu numberOfItems];
+        for (i = count - 1; i >= first; i--)
+            [windowMenu removeItemAtIndex:i];
+    } else {
+        windowSeparator = [windowMenu addItemWithTitle:@""
+                           action:nil
+                           keyEquivalent:@""];
+    }
+
+    count = [dockMenu numberOfItems];
+    for (i = 0; i < count; i++)
+        [dockMenu removeItemAtIndex:0];
+
+    count = [list count];
+
+    for (i = 0; i < count; i++)
+    {
+        NSString *name, *shortcut;
+
+        name = [[list objectAtIndex:i] objectAtIndex:0];
+        shortcut = [[list objectAtIndex:i] objectAtIndex:1];
+
+        item = [windowMenu addItemWithTitle:name
+                           action:@selector(itemSelected:)
+                           keyEquivalent:shortcut];
+        [item setTarget:self];
+        [item setTag:i];
+        [item setEnabled:YES];
+
+        item = [dockMenu insertItemWithTitle:name
+                         action:@selector(itemSelected:)
+                         keyEquivalent:shortcut atIndex:i];
+        [item setTarget:self];
+        [item setTag:i];
+        [item setEnabled:YES];
+    }
+
+    if (checkedWindowItem >= 0 && checkedWindowItem < count)
+    {
+        item = [windowMenu itemAtIndex:first + checkedWindowItem];
+        [item setState:NSOnState];
+        item = [dockMenu itemAtIndex:checkedWindowItem];
+        [item setState:NSOnState];
+    }
+
+    // Notify the client of the change through the X server thread
+    xe.u.u.type = kXDarwinControllerNotify;
+    xe.u.clientMessage.u.l.longs0 = AppleWMWindowMenuNotify;
+    [self sendXEvent:&xe];
+}
+
+// Set the checked item on the Apple-WM specifiable window menu
+- (void)setX11WindowCheck:(NSNumber *)nn
+{
+    NSMenuItem *item;
+    int first, count;
+    int n = [nn intValue];
+
+    first = [windowMenu indexOfItem:windowSeparator] + 1;
+    count = [windowMenu numberOfItems] - first;
+
+    if (checkedWindowItem >= 0 && checkedWindowItem < count)
+    {
+        item = [windowMenu itemAtIndex:first + checkedWindowItem];
+        [item setState:NSOffState];
+        item = [dockMenu itemAtIndex:checkedWindowItem];
+        [item setState:NSOffState];
+    }
+    if (n >= 0 && n < count)
+    {
+        item = [windowMenu itemAtIndex:first + n];
+        [item setState:NSOnState];
+        item = [dockMenu itemAtIndex:n];
+        [item setState:NSOnState];
+    }
+    checkedWindowItem = n;
 }
 
 // Called when the user clicks the application icon,
@@ -970,7 +1103,7 @@ static io_connect_t root_port;
 // NSPort is not thread safe.
 void QuartzMessageMainThread(unsigned msg, void *data, unsigned length)
 {
-    if (msg == kQuartzPostEvent) {
+    if (length > 0) {
         NSData *eventData = [NSData dataWithBytes:data length:length];
         NSArray *eventArray = [NSArray arrayWithObject:eventData];
         NSPortMessage *newMessage =
@@ -984,6 +1117,36 @@ void QuartzMessageMainThread(unsigned msg, void *data, unsigned length)
         [signalMessage setMsgid:msg];
         [signalMessage sendBeforeDate:[NSDate distantPast]];
     }
+}
+
+void
+QuartzSetWindowMenu(int nitems, const char **items,
+                    const char *shortcuts)
+{
+    NSMutableArray *array;
+    int i;
+
+    array = [[NSMutableArray alloc] initWithCapacity:nitems];
+
+    for (i = 0; i < nitems; i++) {
+        NSMutableArray *subarray = [NSMutableArray arrayWithCapacity:2];
+        NSString *string = [NSString stringWithUTF8String:items[i]];
+
+        [subarray addObject:string];
+
+        if (shortcuts[i] != 0) {
+            NSString *number = [NSString stringWithFormat:@"%d",
+                                         shortcuts[i]];
+            [subarray addObject:number];
+        } else
+            [subarray addObject:@""];
+
+        [array addObject:subarray];
+    }
+
+    /* Send the array of strings over to the main thread. */
+    /* Will we released in main thread. */
+    QuartzMessageMainThread(kQuartzSetWindowMenu, &array, sizeof(NSArray *));
 }
 
 // Handle SIGCHLD signals

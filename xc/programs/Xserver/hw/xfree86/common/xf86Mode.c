@@ -1,10 +1,36 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Mode.c,v 1.63 2003/01/22 21:44:09 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Mode.c,v 1.67 2003/08/24 17:36:53 dawes Exp $ */
+/*
+ * Copyright (c) 1997-2003 by The XFree86 Project, Inc.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a
+ * copy of this software and associated documentation files (the "Software"),
+ * to deal in the Software without restriction, including without limitation
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense,
+ * and/or sell copies of the Software, and to permit persons to whom the
+ * Software is furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
+ * THE COPYRIGHT HOLDER(S) OR AUTHOR(S) BE LIABLE FOR ANY CLAIM, DAMAGES OR
+ * OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+ * OTHER DEALINGS IN THE SOFTWARE.
+ *
+ * Except as contained in this notice, the name of the copyright holder(s)
+ * and author(s) shall not be used in advertising or otherwise to promote
+ * the sale, use or other dealings in this Software without prior written
+ * authorization from the copyright holder(s) and author(s).
+ */
 
 /*
- * Copyright (c) 1997,1998 by The XFree86 Project, Inc.
- *
  * Authors: Dirk Hohndel <hohndel@XFree86.Org>
  *          David Dawes <dawes@XFree86.Org>
+ *          Marc La France <tsi@XFree86.Org>
+ *          ... and others
  *
  * This file includes helper functions for mode related things.
  */
@@ -13,6 +39,7 @@
 #include "os.h"
 #include "servermd.h"
 #include "mibank.h"
+#include "globals.h"
 #include "xf86.h"
 #include "xf86Priv.h"
 #include "xf86DDC.h"
@@ -1186,7 +1213,7 @@ xf86ValidateModes(ScrnInfoPtr scrp, DisplayModePtr availModes,
     int linePitch = -1, virtX = 0, virtY = 0;
     int newLinePitch, newVirtX, newVirtY;
     int modeSize;					/* in pixels */
-    Bool validateAllDefaultModes;
+    Bool validateAllDefaultModes = FALSE;
     Bool userModes = FALSE;
     int saveType;
     PixmapFormatRec *BankFormat;
@@ -1319,7 +1346,7 @@ xf86ValidateModes(ScrnInfoPtr scrp, DisplayModePtr availModes,
 		scrp->monitor->vrefresh[0].hi = 72;
 	    }
 	    xf86DrvMsg(scrp->scrnIndex, X_WARNING,
-		       "%s: using default vrefresh range of %.2f-%.2fHz\n",
+		       "%s: Using default vrefresh range of %.2f-%.2fHz\n",
 		       scrp->monitor->id,
 		       scrp->monitor->vrefresh[0].lo,
 		       scrp->monitor->vrefresh[0].hi);
@@ -1520,7 +1547,15 @@ xf86ValidateModes(ScrnInfoPtr scrp, DisplayModePtr availModes,
     }
 
     /* Lookup each mode */
-    validateAllDefaultModes = TRUE;
+#ifdef RANDR
+    if (!xf86Info.disableRandR	
+#ifdef PANORAMIX
+	&& noPanoramiXExtension
+#endif
+	)
+	validateAllDefaultModes = TRUE;
+#endif
+
     for (p = scrp->modes; ; p = p->next) {
 	Bool repeat;
 
@@ -1639,7 +1674,7 @@ xf86ValidateModes(ScrnInfoPtr scrp, DisplayModePtr availModes,
 	/*
 	 * Don't let non-user defined modes increase the virtual size
 	 */
-	if (!(p->type & M_T_USERDEF)) {
+	if (!(p->type & M_T_USERDEF) && (numModes > 0)) {
 	    if (p->HDisplay > virtX) {
 		p->status = MODE_VIRTUAL_X;
 		goto lookupNext;
@@ -1732,16 +1767,17 @@ xf86ValidateModes(ScrnInfoPtr scrp, DisplayModePtr availModes,
     scrp->virtualX = virtX;
     scrp->virtualY = virtY;
     scrp->displayWidth = linePitch;
+
+    if (numModes <= 0)
+	return 0;
     
     /* Make the mode list into a circular list by joining up the ends */
-    if (numModes > 0) {
-	p = scrp->modes;
-	while (p->next != NULL)
-	    p = p->next;
-	/* p is now the last mode on the list */
-	p->next = scrp->modes;
-	scrp->modes->prev = p;
-    }
+    p = scrp->modes;
+    while (p->next != NULL)
+	p = p->next;
+    /* p is now the last mode on the list */
+    p->next = scrp->modes;
+    scrp->modes->prev = p;
 
     if (minHeight > 0 && virtY < minHeight) {
 	xf86DrvMsg(scrp->scrnIndex, X_ERROR,

@@ -1,52 +1,45 @@
-XCOMM $XFree86: xc/programs/Xserver/hw/darwin/quartz/Imakefile,v 1.5 2002/12/05 01:07:40 torrey Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/darwin/quartz/Imakefile,v 1.9 2003/08/12 23:47:10 torrey Exp $
 
 #include <Server.tmpl>
+#define IHaveSubdirs
+
+#if HasXplugin
+APPLEWMSRC = applewm.c
+APPLEWMOBJ = applewm.o
+#endif
 
 SRCS =  Preferences.m \
         XApplication.m \
         XServer.m \
-        XView.m \
-        aquaPicture.c \
-        aquaWindow.c \
         fullscreen.c \
         quartz.c \
         quartzAudio.c \
         quartzCocoa.m \
-        quartzCursor.c \
         quartzPasteboard.c \
-        rootlessAquaGlue.c \
-        rootlessAquaImp.m \
-        rootlessCommon.c \
-        rootlessGC.c \
-        rootlessScreen.c \
-        rootlessValTree.c \
-        rootlessWindow.c \
-        pseudoramiX.c
+        quartzStartup.c \
+        pseudoramiX.c \
+        aquaPicture.c \
+        aquaWindow.c \
+        $(APPLEWMSRC)
 
 OBJS =  Preferences.o \
         XApplication.o \
         XServer.o \
-        XView.o \
-        aquaPicture.o \
-        aquaWindow.o \
         fullscreen.o \
         quartz.o \
         quartzAudio.o \
         quartzCocoa.o \
-        quartzCursor.o \
         quartzPasteboard.o \
-        rootlessAquaGlue.o \
-        rootlessAquaImp.o \
-        rootlessCommon.o \
-        rootlessGC.o \
-        rootlessScreen.o \
-        rootlessValTree.o \
-        rootlessWindow.o \
-        pseudoramiX.o
+        quartzStartup.o \
+        pseudoramiX.o \
+        aquaPicture.o \
+        aquaWindow.o \
+        $(APPLEWMOBJ)
 
 INCLUDES = -I. -I$(SERVERSRC)/fb -I$(SERVERSRC)/mi -I$(SERVERSRC)/include \
            -I$(XINCLUDESRC) -I$(FONTINCSRC) -I$(SERVERSRC)/render \
-           -I$(SERVERSRC)/miext/shadow -I$(EXTINCSRC) -I.. -I$(SERVERSRC)/Xext
+           -I$(SERVERSRC)/miext/shadow -I$(EXTINCSRC) -I$(SERVERSRC)/Xext \
+           -I.. -I$(APPLEWMLIBSRC) -I$(SERVERSRC)/miext/rootless
 
 #if defined(XFree86CustomVersion)
 CUSTOMVERSION = XFree86CustomVersion
@@ -72,10 +65,14 @@ XDARWINROOT = $(BINDIR)
 XDARWINROOT = /Applications
 #endif
 
+#if HasXplugin
+SUBDIRS = cr xpr
+#else
+SUBDIRS = cr
+#endif
+
 NormalLibraryObjectRule()
 NormalLibraryTarget(XQuartz,$(OBJS))
-
-AllTarget(quartzStartup.o)
 
 AllTarget(XDarwinStartup)
 NormalProgramTarget(XDarwinStartup,XDarwinStartup.o, \
@@ -100,3 +97,5 @@ clean::
 
 DependTarget()
 
+MakeSubdirs($(SUBDIRS))
+DependSubdirs($(SUBDIRS))
