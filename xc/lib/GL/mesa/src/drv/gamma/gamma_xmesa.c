@@ -286,7 +286,6 @@ GLboolean XMesaCreateContext( Display *dpy,
 #else
     cPriv->DepthSize = mesaVis->DepthBits;
 #endif
-    DEBUG_ERROR(("DepthSize is 0x%x\n",cPriv->DepthSize));
     cPriv->zNear = 0.0;
     cPriv->zFar  = 1.0;
 
