@@ -72,10 +72,6 @@ file that should reside in the xc/config directory, add the line.
 
 3.2    Graphics Hardware
 
-3D acceleration is currently only available for systems with Intel-compatible
-CPUs.  Support for Alpha, and perhaps other CPUs, should be available in the
-future.
-
 XFree86 4.0 (or later versions) includes 3D acceleration for the following
 graphics hardware:
 
