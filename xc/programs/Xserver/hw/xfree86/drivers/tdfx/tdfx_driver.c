@@ -1709,8 +1709,8 @@ static void allocateMemory(ScrnInfoPtr pScrn) {
   }
   /* Give the cmd fifo at least             */
   /* CMDFIFO_PAGES pages, but no more than  */
-  /* 255. We give 4096 bytes to the cursor  */
-  fifoSize = ((255 <= CMDFIFO_PAGES) ? 255 : CMDFIFO_PAGES) << 12;
+  /* 64. We give 4096 bytes to the cursor  */
+  fifoSize = ((64 <= CMDFIFO_PAGES) ? 64 : CMDFIFO_PAGES) << 12;
   cursorSize = 4096;
   pTDFX->cursorOffset = 0;
   pTDFX->fifoOffset = pTDFX->cursorOffset + cursorSize;
