@@ -1,5 +1,5 @@
-Mesa 3.5 / Rage128 Conformance results
-Date: 13 April 2001
+Mesa 3.5 / Rage128 Conformance/Glean results
+Date: 18 April 2001
 Tester:  Brian Paul
 
 
@@ -89,3 +89,183 @@ conform -d 38 -v 2 -direct
     Texture Border test (Test number #69) failed.
     Mipmaps Selection test (Test number #70) failed.
     Mipmaps Interpolation test (Test number #71) failed.
+
+
+----------------------------------------------------------------------
+
+32bpp:
+
+glean -r r0 --visuals 'id==38' 
+
+basic:  PASS rgb8, db, z24, s8, accrgb16, win+pmap, id 0
+
+basicPerf:  PASS rgb8, db, z24, s8, accrgb16, win+pmap, id 0
+        Average = 0.109315      Range = [0.109304, 0.109322]
+
+makeCurrent:  PASS rgb8, db, z24, s8, accrgb16, win+pmap, id 0
+
+blendFunc:  FAIL rgb8, db, z24, s8, accrgb16, win+pmap, id 0
+        source factor = GL_DST_COLOR, dest factor = GL_SRC_ALPHA
+        Readback had 0 bits in error; blending had 1.07047 bits in error.
+blendFunc:  FAIL rgb8, db, z24, s8, accrgb16, win+pmap, id 0
+        source factor = GL_SRC_ALPHA, dest factor = GL_SRC_ALPHA
+        Readback had 0 bits in error; blending had 1.0295 bits in error.
+
+texBindPerf:  PASS rgb8, db, z24, s8, accrgb16, win+pmap, id 0
+        Approximate texture binding time = 81.5707 microseconds.
+        Range of valid measurements = [81.3638, 81.7041]
+
+getString:  PASS rgb8, db, z24, s8, accrgb16, win+pmap, id 0
+
+maskedClear:  PASS rgb8, db, z24, s8, accrgb16, win+pmap, id 0
+
+orthoPosRandTris:  PASS rgb8, db, z24, s8, accrgb16, win+pmap, id 0
+        Immediate-mode triangles:  No gaps, overlaps, or incorrect edges.
+
+orthoPosRandRects:  PASS rgb8, db, z24, s8, accrgb16, win+pmap, id 0
+        Immediate-mode axis-aligned rectangles:  No gaps, overlaps, or incorrect edges.
+
+orthoPosTinyQuads:  PASS rgb8, db, z24, s8, accrgb16, win+pmap, id 0
+        Immediate-mode 1x1 quads:  No gaps, overlaps, or incorrect edges.
+
+orthoPosHLines:  PASS rgb8, db, z24, s8, accrgb16, win+pmap, id 0
+        Immediate-mode horizontal lines:  No gaps, overlaps, or incorrect edges.
+
+orthoPosVLines:  PASS rgb8, db, z24, s8, accrgb16, win+pmap, id 0
+        Immediate-mode vertical lines:  No gaps, overlaps, or incorrect edges.
+
+orthoPosPoints:  PASS rgb8, db, z24, s8, accrgb16, win+pmap, id 0
+        Immediate-mode points:  No gaps, overlaps, or incorrect edges.
+
+paths:  PASS rgb8, db, z24, s8, accrgb16, win+pmap, id 0
+
+pgos:  FAIL rgb8, db, z24, s8, accrgb16, win+pmap, id 0
+        Test 0 (f=0,u=-1) (n=1,f=100) ZF:  PASS.
+        Test 1 (f=0,u=-1) (n=1,f=1000) ZF:  PASS.
+        Test 2 (f=0,u=-1) (n=1.5,f=10000) ZF:  PASS.
+        Test 3 (f=-1,u=-1) (n=1,f=100) ZF:  PASS.
+        Test 4 (f=-1,u=-1) (n=1,f=1000) ZF:  PASS.
+        Test 5 (f=-1,u=-1) (n=1.5,f=10000) ZF:  PASS.
+        Test 6 (f=-1,u=-1) (n=1,f=100) PT(0.1):  Edge. Middle.
+        Test 7 (f=-1,u=-1) (n=1,f=1000) PT(1):  Edge. Middle.
+        Test 8 (f=-1,u=-1) (n=1.5,f=10000) PT(15):  Edge. Middle.
+
+rgbTriStrip:  NOTE rgb8, db, z24, s8, accrgb16, win+pmap, id 0
+        Image number 1
+
+scissor:  PASS rgb8, db, z24, s8, accrgb16, win+pmap, id 0
+
+teapot:  PASS Teapots/Sec: 316.605  rgb8, db, z24, s8, accrgb16, win+pmap, id 0
+
+texgen:  FAIL rgb8, db, z24, s8, accrgb16, win+pmap, id 0
+        during mode GL_SPHERE_MAP, glArrayElement-style rendering, arrays not locked, built into a display list, expected [1.000000,0.000000,0.000000], read back [0.000000,0.000000,1.000000]
+
+coloredTexPerf:  PASS rgb8, db, z24, s8, accrgb16, win+pmap, id 0
+        Immediate-mode independent triangle rate = 547243 tri/sec.
+                Range of valid measurements = [546759, 547663]
+                Image sanity check passed
+                Image consistency check passed
+        Display-listed independent triangle rate = 856744 tri/sec.
+                Range of valid measurements = [856413, 857226]
+                Image sanity check passed
+                Image consistency check passed
+        DrawArrays independent triangle rate = 846326 tri/sec.
+                Range of valid measurements = [845133, 847286]
+                Image sanity check passed
+                Image consistency check passed
+        Locked DrawArrays independent triangle rate = 846353 tri/sec.
+                Range of valid measurements = [845532, 846843]
+                Image sanity check passed
+                Image consistency check passed
+        DrawElements independent triangle rate = 678030 tri/sec.
+                Range of valid measurements = [677555, 678351]
+                Image sanity check passed
+                Image consistency check passed
+        Locked DrawElements independent triangle rate = 677724 tri/sec.
+                Range of valid measurements = [677427, 677909]
+                Image sanity check passed
+                Image consistency check passed
+        Immediate-mode triangle strip rate = 1.31548e+06 tri/sec.
+                Range of valid measurements = [1.31484e+06, 1.31626e+06]
+                Image sanity check passed
+                Image consistency check passed
+        Display-listed triangle strip rate = 1.26953e+06 tri/sec.
+                Range of valid measurements = [1.26872e+06, 1.27106e+06]
+                Image sanity check passed
+                Image consistency check passed
+        DrawArrays triangle strip rate = 1.22865e+06 tri/sec.
+                Range of valid measurements = [1.22806e+06, 1.22983e+06]
+                Image sanity check passed
+                Image consistency check passed
+        Locked DrawArrays triangle strip rate = 1.23176e+06 tri/sec.
+                Range of valid measurements = [1.22773e+06, 1.2393e+06]
+                Image sanity check passed
+                Image consistency check passed
+        DrawElements triangle strip rate = 1.26746e+06 tri/sec.
+                Range of valid measurements = [1.26731e+06, 1.26771e+06]
+                Image sanity check passed
+                Image consistency check passed
+        Locked DrawElements triangle strip rate = 1.26737e+06 tri/sec.
+                Range of valid measurements = [1.26692e+06, 1.26764e+06]
+                Image sanity check passed
+                Image consistency check passed
+
+coloredLitPerf:  FAIL rgb8, db, z24, s8, accrgb16, win+pmap, id 0
+        DrawArrays triangle strip rendering is missing
+                some triangles.
+        DrawArrays triangle strip image differs from
+                the reference image.
+        Locked DrawArrays triangle strip rendering is missing
+                some triangles.
+        Locked DrawArrays triangle strip image differs from
+                the reference image.
+
+        Immediate-mode independent triangle rate = 205789 tri/sec.
+                Range of valid measurements = [205760, 205810]
+                Image sanity check passed
+                Image consistency check passed
+        Display-listed independent triangle rate = 242166 tri/sec.
+                Range of valid measurements = [242110, 242208]
+                Image sanity check passed
+                Image consistency check passed
+        DrawArrays independent triangle rate = 234714 tri/sec.
+                Range of valid measurements = [234626, 234799]
+                Image sanity check passed
+                Image consistency check passed
+        Locked DrawArrays independent triangle rate = 234735 tri/sec.
+                Range of valid measurements = [234546, 234854]
+                Image sanity check passed
+                Image consistency check passed
+        DrawElements independent triangle rate = 216271 tri/sec.
+                Range of valid measurements = [216233, 216301]
+                Image sanity check passed
+                Image consistency check passed
+        Locked DrawElements independent triangle rate = 216318 tri/sec.
+                Range of valid measurements = [216225, 216416]
+                Image sanity check passed
+                Image consistency check passed
+        Immediate-mode triangle strip rate = 565530 tri/sec.
+                Range of valid measurements = [565245, 565684]
+                Image sanity check passed
+                Image consistency check passed
+        Display-listed triangle strip rate = 658108 tri/sec.
+                Range of valid measurements = [657642, 658449]
+                Image sanity check passed
+                Image consistency check passed
+        DrawArrays triangle strip rate = 692376 tri/sec.
+                Range of valid measurements = [692239, 692565]
+                Image sanity check failed
+                Image consistency check failed
+        Locked DrawArrays triangle strip rate = 692368 tri/sec.
+                Range of valid measurements = [692178, 692463]
+                Image sanity check failed
+                Image consistency check failed
+        DrawElements triangle strip rate = 608508 tri/sec.
+                Range of valid measurements = [608405, 608567]
+                Image sanity check passed
+                Image consistency check passed
+        Locked DrawElements triangle strip rate = 607992 tri/sec.
+                Range of valid measurements = [607721, 608336]
+                Image sanity check passed
+                Image consistency check passed
+
