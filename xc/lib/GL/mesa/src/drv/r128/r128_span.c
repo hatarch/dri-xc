@@ -61,7 +61,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 			     rmesa->readOffset +			\
 			     (dPriv->x * r128scrn->cpp) +		\
 			     (dPriv->y * pitch));			\
-   GLushort p;								\
+   GLuint p;								\
    (void) read_buf; (void) buf; (void) p
 
 #define LOCAL_DEPTH_VARS						\

@@ -124,11 +124,13 @@ GLframebuffer *XMesaCreateWindowBuffer( Display *dpy,
 					__DRIdrawablePrivate *driDrawPriv,
 					GLvisual *mesaVis )
 {
+   GLboolean swStencil;
+   swStencil = (mesaVis->StencilBits > 0) /* && (mesaVis->RedBits < 8) */ ;
    return gl_create_framebuffer( mesaVis,
 				 GL_FALSE,  /* software depth buffer? */
-				 mesaVis->StencilBits > 0,
+				 swStencil,
 				 mesaVis->AccumRedBits > 0,
-				 mesaVis->AlphaBits > 0 );
+				 GL_FALSE   /* software alpha buffer? */ );
 }
 
 /* Create and initialize the Mesa and driver specific pixmap buffer
