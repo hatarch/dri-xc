@@ -443,7 +443,7 @@ read_R5G6B5_pixels(const GLcontext * ctx,
  */
 
 static void
-write_R8G8B8_rgb_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
+write_R8G8B8_rgb_span(const GLcontext *ctx, GLuint n, GLint x, GLint y,
                       const GLubyte rgb[][3], const GLubyte mask[])
 {
     fxMesaContext fxMesa = FX_CONTEXT(ctx);

@@ -41,13 +41,6 @@
  */
 
 
-#ifdef HAVE_CONFIG_H
-#include "conf.h"
-#endif
-
-
-
-#if defined(FX)
 #include "fxdrv.h"
 
 /* I have found this quite useful in tracking down transformation &
@@ -114,11 +107,3 @@ fx_sanity_triangle(fxMesaContext fxMesa,
         fprintf(stderr, "\n\n\n");
 }
 
-#else
-
-void
-gl_fxsanity_dummy()
-{
-}
-
-#endif

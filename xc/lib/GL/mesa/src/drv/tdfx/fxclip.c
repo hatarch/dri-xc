@@ -42,6 +42,7 @@
 
 
 #include "fxdrv.h"
+#include "fxtexman.h"
 #include "mmath.h"
 #include "macros.h"
 #include "vector.h"

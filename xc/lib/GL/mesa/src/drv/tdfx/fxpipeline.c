@@ -41,14 +41,9 @@
  */
 
 
-#ifdef HAVE_CONFIG_H
-#include "conf.h"
-#endif
-
-
-#if defined(FX)
-
 #include "fxdrv.h"
+#include "fxcva.h"
+#include "fxpipeline.h"
 #include "vbindirect.h"
 
 
@@ -287,22 +282,11 @@ fxDDOptimizePrecalcPipeline(GLcontext * ctx, struct gl_pipeline *pipe)
 
 
 /* unused?
-void fxDDOptimizeEltPipeline( GLcontext *ctx, struct gl_pipeline *pipe )
+void
+fxDDOptimizeEltPipeline( GLcontext *ctx, struct gl_pipeline *pipe )
 {
    (void) ctx;
    (void) pipe;
 }
 */
 
-#else
-
-/*
- * Need this to provide at least one external definition.
- */
-int
-gl_fxpipeline_dummy(void)
-{
-    return 0;
-}
-
-#endif

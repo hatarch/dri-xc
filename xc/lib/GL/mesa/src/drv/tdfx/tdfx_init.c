@@ -91,36 +91,5 @@ tdfxUnmapAllRegions(__DRIscreenPrivate * driScrnPriv)
     drmUnmap(gPriv->regs.map, gPriv->regs.size);
 }
 
-/*
- * Shutdown Glide library
- */
-void
-fxCloseHardware(void)
-{
-    GET_CURRENT_CONTEXT(ctx);
-    fxMesaContext fxMesa = FX_CONTEXT(ctx);
-
-    if (getenv("MESA_FX_INFO")) {
-        GrSstPerfStats_t st;
-
-        FX_grSstPerfStats(&st);
-        fprintf(stderr, "Pixels Stats:\n");
-        fprintf(stderr, "  # pixels processed (minus buffer clears): %u\n",
-                (unsigned) st.pixelsIn);
-        fprintf(stderr,
-                "  # pixels not drawn due to chroma key test failure: %u\n",
-                (unsigned) st.chromaFail);
-        fprintf(stderr,
-                "  # pixels not drawn due to depth test failure: %u\n",
-                (unsigned) st.zFuncFail);
-        fprintf(stderr,
-                "  # pixels not drawn due to alpha test failure: %u\n",
-                (unsigned) st.aFuncFail);
-        fprintf(stderr,
-                "  # pixels drawn (including buffer clears and LFB writes): %u\n",
-                (unsigned) st.pixelsOut);
-    }
-    FX_grGlideShutdown(fxMesa);
-}
 
 #endif

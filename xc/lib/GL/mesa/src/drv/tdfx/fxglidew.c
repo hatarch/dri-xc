@@ -41,11 +41,6 @@
  */
 
 
-#ifdef HAVE_CONFIG_H
-#include "conf.h"
-#endif
-
-#if defined(FX)
 #include "glide.h"
 #include "fxglidew.h"
 #include "fxdrv.h"
@@ -424,16 +419,3 @@ FX_grSstWinOpen(fxMesaContext fxMesa,
     return i;
 }
 
-#else
-
-/*
- * Need this to provide at least one external definition.
- */
-
-int
-gl_fx_dummy_function_glidew(void)
-{
-    return 0;
-}
-
-#endif /* FX */

@@ -44,17 +44,12 @@
 /* fxsetup.c - 3Dfx VooDoo rendering mode setup functions */
 
 #include "fxdrv.h"
+#include "fxddtex.h"
+#include "fxtexman.h"
+#include "fxsetup.h"
 #include "enums.h"
 
-static GLuint fxGetTexSetConfiguration(GLcontext * ctx,
-                                       struct gl_texture_object *tObj0,
-                                       struct gl_texture_object *tObj1);
-static void fxSetupTextureSingleTMU_NoLock(GLcontext * ctx,
-                                           GLuint textureset);
-static void fxSetupDoubleTMU_NoLock(fxMesaContext fxMesa,
-                                    struct gl_texture_object *tObj0,
-                                    struct gl_texture_object *tObj1);
-static void gl_print_fx_state_flags(const char *msg, GLuint flags);
+
 static GLboolean fxMultipassTexture(struct vertex_buffer *, GLuint);
 
 
@@ -390,8 +385,10 @@ fxSetupSingleTMU_NoLock(fxMesaContext fxMesa, struct gl_texture_object *tObj)
         FX_grTexFilterMode_NoLock(tmu, ti->minFilt, ti->maxFilt);
         FX_grTexMipMapMode_NoLock(tmu, ti->mmMode, FXFALSE);
 
-        FX_grTexSource_NoLock(tmu, ti->tm[tmu]->startAddr,
-                              GR_MIPMAPLEVELMASK_BOTH, &(ti->info));
+        if (ti->tm[tmu]) {
+           FX_grTexSource_NoLock(tmu, ti->tm[tmu]->startAddr,
+                                 GR_MIPMAPLEVELMASK_BOTH, &(ti->info));
+        }
     }
 }
 
@@ -1267,10 +1264,8 @@ fxDDAlphaFunc(GLcontext * ctx, GLenum func, GLclampf ref)
         newfunc = GR_CMP_ALWAYS;
         break;
     default:
-        fprintf(stderr, "fx Driver: internal error in fxDDAlphaFunc()\n");
-        fxCloseHardware();
-        exit(-1);
-        break;
+        gl_problem(ctx, "fx Driver: internal error in fxDDAlphaFunc()\n");
+        return;
     }
 
     if (newfunc != us->alphaTestFunc) {

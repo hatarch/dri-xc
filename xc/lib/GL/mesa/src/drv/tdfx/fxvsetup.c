@@ -44,16 +44,13 @@
 /* fxvsetup.c - 3Dfx VooDoo vertices setup functions */
 
 
-#ifdef HAVE_CONFIG_H
-#include "conf.h"
-#endif
-
-#if defined(FX)
-
 #include "fxdrv.h"
+#include "fxtexman.h"
+#include "fxsetup.h"
 #include "mmath.h"
 #include "pipeline.h"
 #include "fxvsetup.h"
+
 
 void
 fxPrintSetupFlags(const char *msg, GLuint flags)
@@ -481,8 +478,7 @@ fxDDResizeVB(struct vertex_buffer *VB, GLuint size)
     fvb->vert_store = MALLOC(sizeof(fxVertex) * fvb->size + 31);
     if (!fvb->vert_store || !VB->ClipMask) {
         fprintf(stderr, "fx Driver: out of memory !\n");
-        fxCloseHardware();
-        exit(-1);
+        return;
     }
     fvb->verts = (fxVertex *) (((unsigned long) fvb->vert_store + 31) & ~31);
 
@@ -495,8 +491,6 @@ fxDDResizeVB(struct vertex_buffer *VB, GLuint size)
     return;
   memerror:
     fprintf(stderr, "fx Driver: out of memory !\n");
-    fxCloseHardware();
-    exit(-1);
 }
 
 
@@ -559,9 +553,8 @@ fxDDRegisterVB(struct vertex_buffer *VB)
     return;
   memerror:
     fprintf(stderr, "fx Driver: out of memory !\n");
-    fxCloseHardware();
-    exit(-1);
 }
+
 
 void
 fxDDUnregisterVB(struct vertex_buffer *VB)
@@ -582,20 +575,3 @@ fxDDUnregisterVB(struct vertex_buffer *VB)
         VB->driver_data = 0;
     }
 }
-
-
-
-#else
-
-
-/*
- * Need this to provide at least one external definition.
- */
-
-int
-gl_fx_dummy_function_vsetup(void)
-{
-    return 0;
-}
-
-#endif /* FX */

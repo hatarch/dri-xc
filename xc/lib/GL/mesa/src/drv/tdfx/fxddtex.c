@@ -42,6 +42,9 @@
 
 
 #include "fxdrv.h"
+#include "fxddtex.h"
+#include "fxtexman.h"
+#include "fxsetup.h"
 #include "image.h"
 #include "texutil.h"
 
@@ -357,6 +360,17 @@ fxDDTexDel(GLcontext * ctx, struct gl_texture_object *tObj)
     tObj->DriverData = NULL;
 
     ctx->NewState |= NEW_TEXTURING;
+}
+
+
+/*
+ * Return true if texture is resident, false otherwise.
+ */
+GLboolean
+fxDDIsTextureResident(GLcontext *ctx, struct gl_texture_object *tObj)
+{
+    tfxTexInfo *ti = fxTMGetTexInfo(tObj);
+    return (GLboolean) (ti && ti->isInTM);
 }
 
 
@@ -682,8 +696,6 @@ fxTexGetFormat(GLenum glformat, GrTextureFormat_t *glideFormat,
         if (glFormat)
             (*glFormat) = GL_ALPHA;
         break;
-    case 3:
-    case GL_RGB:
     case GL_R3_G3_B2:
     case GL_RGB4:
     case GL_RGB5:
@@ -692,6 +704,8 @@ fxTexGetFormat(GLenum glformat, GrTextureFormat_t *glideFormat,
         if (glFormat)
             (*glFormat) = GL_RGB;
         break;
+    case 3:
+    case GL_RGB:
     case GL_RGB8:
     case GL_RGB10:
     case GL_RGB12:
@@ -702,8 +716,6 @@ fxTexGetFormat(GLenum glformat, GrTextureFormat_t *glideFormat,
         if (glFormat)
             (*glFormat) = GL_RGB;
         break;
-    case 4:
-    case GL_RGBA:
     case GL_RGBA2:
     case GL_RGBA4:
         if (glideFormat)
@@ -711,6 +723,8 @@ fxTexGetFormat(GLenum glformat, GrTextureFormat_t *glideFormat,
         if (glFormat)
             (*glFormat) = GL_RGBA;
         break;
+    case 4:
+    case GL_RGBA:
     case GL_RGBA8:
     case GL_RGB10_A2:
     case GL_RGBA12:

@@ -49,17 +49,15 @@
 extern GLboolean fxMergeAndRenderCVA(struct vertex_buffer *VB,
                                      struct vertex_buffer *cvaVB);
 
-
-
 extern void fxRenderCVAElements(struct vertex_buffer *VB,
                                 GLenum mode, GLuint * elts, GLuint n);
 
-
 extern GLboolean fxCheckCVA(GLcontext * ctx);
-
 
 extern void fxPrecalcCVA(struct vertex_buffer *VB);
 
+extern void fxDDCheckMergeAndRender(GLcontext * ctx,
+                                    struct gl_pipeline_stage *d);
 
 
 #endif

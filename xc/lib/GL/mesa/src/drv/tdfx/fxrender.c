@@ -45,6 +45,8 @@
 
 #include "fxdrv.h"
 #include "vbcull.h"
+#include "fxsetup.h"
+
 
 
 /*

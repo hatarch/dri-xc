@@ -40,6 +40,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "matrix.h"
 #include "mmath.h"
 #include "vbxform.h"
+#include "fxtexman.h"
 
 
 /* including xf86PciInfo.h causes a bunch of errors */
@@ -130,10 +131,17 @@ XMesaCreateVisual(Display * dpy,
                                config->doubleBuffer,
                                config->stereo,
                                _mesa_bitcount(visinfo->red_mask),
-                               _mesa_bitcount(visinfo->green_mask), _mesa_bitcount(visinfo->blue_mask), config->alphaSize, 0, /* index bits */
-                               config->depthSize, config->stencilSize,
-                               config->accumRedSize, config->accumGreenSize,
-                               config->accumBlueSize, config->accumAlphaSize, 0 /* num samples */
+                               _mesa_bitcount(visinfo->green_mask),
+                               _mesa_bitcount(visinfo->blue_mask),
+                               config->alphaSize,
+                               0, /* index bits */
+                               config->depthSize,
+                               config->stencilSize,
+                               config->accumRedSize,
+                               config->accumGreenSize,
+                               config->accumBlueSize,
+                               config->accumAlphaSize,
+                               0 /* num samples */
         );
 }
 
@@ -142,41 +150,31 @@ GLboolean
 XMesaCreateContext(Display * dpy, GLvisual * mesaVis,
                    __DRIcontextPrivate * driContextPriv)
 {
-    fxMesaContext cPriv;
+    fxMesaContext fxMesa;
     __DRIscreenPrivate *driScrnPriv = driContextPriv->driScreenPriv;
     tdfxScreenPrivate *sPriv = (tdfxScreenPrivate *) driScrnPriv->private;
     TDFXSAREAPriv *saPriv;
 
-    cPriv = (fxMesaContext) Xmalloc(sizeof(struct tfxMesaContext));
-    if (!cPriv) {
+    fxMesa = (fxMesaContext) Xmalloc(sizeof(struct tfxMesaContext));
+    if (!fxMesa) {
         return GL_FALSE;
     }
 
-    cPriv->hHWContext = driContextPriv->hHWContext;
-    cPriv->tdfxScrnPriv = sPriv;
+    fxMesa->hHWContext = driContextPriv->hHWContext;
+    fxMesa->tdfxScrnPriv = sPriv;
     /* deviceID = 0x05 = Voodoo3 */
     /* deviceID = 0x09 = Voodoo5 (and Voodoo4?) */
-    cPriv->isNapalm = sPriv->deviceID == PCI_CHIP_VOODOO5;
-    cPriv->haveHwStencil = cPriv->isNapalm && sPriv->cpp == 4;
+    fxMesa->isNapalm = sPriv->deviceID == PCI_CHIP_VOODOO5;
+    fxMesa->haveHwStencil = fxMesa->isNapalm && sPriv->cpp == 4;
 
 
-    cPriv->glVis = mesaVis;
-#if 000
-    cPriv->glBuffer = gl_create_framebuffer(mesaVis,
-                                            GL_FALSE, /* software Z buffer? */
-                                            mesaVis->StencilBits > 0
-                                            && !cPriv->haveHwStencil,
-                                            mesaVis->AccumRedBits > 0,
-                                            GL_FALSE /* software alpha chan? */
-                                            );
-#endif
-
-    cPriv->screen_width = sPriv->width;
-    cPriv->screen_height = sPriv->height;
-    cPriv->new_state = ~0;
-    cPriv->driContextPriv = driContextPriv;
-    cPriv->glCtx = driContextPriv->mesaContext;
-    cPriv->initDone = GL_FALSE;
+    fxMesa->glVis = mesaVis;
+    fxMesa->screen_width = sPriv->width;
+    fxMesa->screen_height = sPriv->height;
+    fxMesa->new_state = ~0;
+    fxMesa->driContextPriv = driContextPriv;
+    fxMesa->glCtx = driContextPriv->mesaContext;
+    fxMesa->initDone = GL_FALSE;
 
     saPriv =
         (TDFXSAREAPriv *) ((char *) driScrnPriv->pSAREA +
@@ -188,7 +186,7 @@ XMesaCreateContext(Display * dpy, GLvisual * mesaVis,
               sPriv->textureOffset, sPriv->textureSize, &saPriv->fifoPtr,
               &saPriv->fifoRead);
 
-    driContextPriv->driverPrivate = (void *) cPriv;
+    driContextPriv->driverPrivate = (void *) fxMesa;
 
     return GL_TRUE;
 }
@@ -197,9 +195,9 @@ XMesaCreateContext(Display * dpy, GLvisual * mesaVis,
 void
 XMesaDestroyContext(__DRIcontextPrivate * driContextPriv)
 {
-    fxMesaContext cPriv = (fxMesaContext) driContextPriv->driverPrivate;
-    if (cPriv) {
-        XFree(cPriv);
+    fxMesaContext fxMesa = (fxMesaContext) driContextPriv->driverPrivate;
+    if (fxMesa) {
+        XFree(fxMesa);
         driContextPriv->driverPrivate = NULL;
     }
 }

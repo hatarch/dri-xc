@@ -44,10 +44,13 @@
 /* fxcva.c - the CVA related code */
 
 #include "fxdrv.h"
+#include "fxtexman.h"
 #include "mmath.h"
 #include "vbindirect.h"
 #include "pb.h"
+#include "fxsetup.h"
 #include "fxvsetup.h"
+#include "fxcva.h"
 #include "pipeline.h"
 #include "stages.h"
 

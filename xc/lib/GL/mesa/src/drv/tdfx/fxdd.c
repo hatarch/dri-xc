@@ -45,6 +45,10 @@
 #include "image.h"
 #include "types.h"
 #include "fxdrv.h"
+#include "fxsetup.h"
+#include "fxpipeline.h"
+#include "fxddtex.h"
+#include "fxtexman.h"
 #include "enums.h"
 #include "extensions.h"
 #include "pb.h"
@@ -959,19 +963,18 @@ fxDDGetParameteri(const GLcontext * ctx, GLint param)
         fprintf(stderr,
                 "fx Driver: internal error in fxDDGetParameteri(): %x\n",
                 (int) param);
-        fxCloseHardware();
-        exit(-1);
         return 0;
     }
 }
 
 
-void
+static void
 fxDDSetNearFar(GLcontext * ctx, GLfloat n, GLfloat f)
 {
     FX_CONTEXT(ctx)->new_state |= FX_NEW_FOG;
     ctx->Driver.RenderStart = fxSetupFXUnits;
 }
+
 
 /* KW: Put the word Mesa in the render string because quakeworld
  * checks for this rather than doing a glGet(GL_MAX_TEXTURE_SIZE).
@@ -1412,15 +1415,24 @@ fxSetupDDPointers(GLcontext * ctx)
 
     if (ctx->Visual->RedBits == 8 &&
         ctx->Visual->GreenBits == 8 &&
-        ctx->Visual->BlueBits == 8 && ctx->Visual->AlphaBits == 8) {
+        ctx->Visual->BlueBits == 8 &&
+        ctx->Visual->AlphaBits == 8) {
         ctx->Driver.Bitmap = bitmap_R8G8B8A8;
         ctx->Driver.DrawPixels = NULL;
         ctx->Driver.ReadPixels = NULL;
     }
-    else {
+    else if (ctx->Visual->RedBits == 5 &&
+             ctx->Visual->GreenBits == 6 &&
+             ctx->Visual->BlueBits == 5 &&
+             ctx->Visual->AlphaBits == 0) {
         ctx->Driver.Bitmap = bitmap_R5G6B5;
         ctx->Driver.DrawPixels = NULL;
         ctx->Driver.ReadPixels = readpixels_R5G6B5;
+    }
+    else {
+        ctx->Driver.Bitmap = NULL;
+        ctx->Driver.DrawPixels = NULL;
+        ctx->Driver.ReadPixels = NULL;
     }
 
     ctx->Driver.RenderStart = NULL;
@@ -1433,6 +1445,7 @@ fxSetupDDPointers(GLcontext * ctx)
     ctx->Driver.TexParameter = fxDDTexParam;
     ctx->Driver.BindTexture = fxDDTexBind;
     ctx->Driver.DeleteTexture = fxDDTexDel;
+    ctx->Driver.IsTextureResident = fxDDIsTextureResident;
     ctx->Driver.UpdateTexturePalette = fxDDTexPalette;
 
     ctx->Driver.RectFunc = NULL;

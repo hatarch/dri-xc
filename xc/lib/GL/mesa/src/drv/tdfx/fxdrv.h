@@ -171,7 +171,7 @@ fxVertex;
 	FX_grConstantColorValue(fxm, FXCOLOR4(color));	\
       }							\
     } else {						\
-      FX_grConstantColorValue(fxm, FXCOLOR4(color));		\
+      FX_grConstantColorValue(fxm, FXCOLOR4(color));	\
     }							\
   } while (0)
 
@@ -428,9 +428,6 @@ struct tfxMesaContext
 {
     GLcontext *glCtx;           /* the core Mesa context */
     GLvisual *glVis;            /* describes the color buffer */
-#if 000
-    GLframebuffer *glBuffer;    /* the ancillary buffers */
-#endif
 
     GLint board;                /* the board used for this context */
     GLint width, height;        /* size of color buffer */
@@ -541,16 +538,12 @@ typedef void (*tfxSetupFunc) (struct vertex_buffer *, GLuint, GLuint);
 extern int texSwaps;
 
 extern void fxPrintSetupFlags(const char *msg, GLuint flags);
-extern void fxSetupFXUnits(GLcontext *);
 extern void fxSetupDDPointers(GLcontext *);
-extern void fxDDSetNearFar(GLcontext *, GLfloat, GLfloat);
 
 extern void fxDDSetupInit(void);
 extern void fxDDCvaInit(void);
 extern void fxDDTrifuncInit(void);
 extern void fxDDFastPathInit(void);
-
-extern GrStencil_t fxConvertGLStencilOp(GLenum op);
 
 extern void fxDDRenderInitGlide3(GLcontext * ctx);
 
@@ -576,44 +569,10 @@ extern void fxDDClipInit(void);
 
 extern void fxSetupDDSpanPointers(GLcontext *);
 
-extern void fxPrintTextureData(tfxTexInfo * ti);
-extern GLboolean fxDDTexImage2D(GLcontext * ctx, GLenum target, GLint level,
-                                GLenum format, GLenum type,
-                                const GLvoid * pixels,
-                                const struct gl_pixelstore_attrib *packing,
-                                struct gl_texture_object *texObj,
-                                struct gl_texture_image *texImage,
-                                GLboolean * retainInternalCopy);
-extern GLboolean fxDDTexSubImage2D(GLcontext * ctx, GLenum target,
-                                   GLint level, GLint xoffset, GLint yoffset,
-                                   GLsizei width, GLsizei height,
-                                   GLenum format, GLenum type,
-                                   const GLvoid * pixels,
-                                   const struct gl_pixelstore_attrib *packing,
-                                   struct gl_texture_object *texObj,
-                                   struct gl_texture_image *texImage);
-extern GLvoid *fxDDGetTexImage(GLcontext * ctx, GLenum target, GLint level,
-                               const struct gl_texture_object *texObj,
-                               GLenum * formatOut, GLenum * typeOut,
-                               GLboolean * freeImageOut);
-extern void fxDDTexEnv(GLcontext *, GLenum, GLenum, const GLfloat *);
-extern void fxDDTexParam(GLcontext *, GLenum, struct gl_texture_object *,
-                         GLenum, const GLfloat *);
-extern void fxDDTexBind(GLcontext *, GLenum, struct gl_texture_object *);
-extern void fxDDTexDel(GLcontext *, struct gl_texture_object *);
-extern void fxDDTexPalette(GLcontext *, struct gl_texture_object *);
-extern void fxDDTexUseGlbPalette(GLcontext *, GLboolean);
-
-extern void fxDDEnable(GLcontext *, GLenum, GLboolean);
-extern void fxDDAlphaFunc(GLcontext *, GLenum, GLclampf);
-extern void fxDDBlendFunc(GLcontext *, GLenum, GLenum);
 
 extern void fxDDRegisterVB(struct vertex_buffer *VB);
 extern void fxDDUnregisterVB(struct vertex_buffer *VB);
 extern void fxDDResizeVB(struct vertex_buffer *VB, GLuint size);
-
-extern void fxDDCheckMergeAndRender(GLcontext * ctx,
-                                    struct gl_pipeline_stage *d);
 
 extern void fxDDMergeAndRender(struct vertex_buffer *VB);
 
@@ -624,50 +583,10 @@ extern void fxDDPartialRasterSetup(struct vertex_buffer *VB);
 
 extern void fxDDDoRasterSetup(struct vertex_buffer *VB);
 
-extern GLuint fxDDRegisterPipelineStages(struct gl_pipeline_stage *out,
-                                         const struct gl_pipeline_stage *in,
-                                         GLuint nr);
-
-extern GLboolean fxDDBuildPrecalcPipeline(GLcontext * ctx);
-
-extern void fxDDOptimizePrecalcPipeline(GLcontext * ctx,
-                                        struct gl_pipeline *pipe);
-
 extern void fxDDRenderElementsDirect(struct vertex_buffer *VB);
 extern void fxDDRenderVBIndirectDirect(struct vertex_buffer *VB);
 
-#define fxTMGetTexInfo(o) ((tfxTexInfo*)((o)->DriverData))
-extern void fxTMInit(fxMesaContext ctx);
-extern void fxTMClose(fxMesaContext ctx);
-extern void fxTMRestoreTextures_NoLock(fxMesaContext ctx);
-extern void fxTMMoveInTM(fxMesaContext, struct gl_texture_object *, GLint);
-extern void fxTMMoveOutTM(fxMesaContext, struct gl_texture_object *);
-#define fxTMMoveOutTM_NoLock fxTMMoveOutTM
-extern void fxTMFreeTexture(fxMesaContext, struct gl_texture_object *);
-extern void fxTMReloadMipMapLevel(GLcontext *, struct gl_texture_object *,
-                                  GLint);
-extern void fxTMReloadSubMipMapLevel(GLcontext *,
-                                     struct gl_texture_object *, GLint, GLint,
-                                     GLint);
-
-extern void fxTexGetFormat(GLenum, GrTextureFormat_t *, GLint *, GLboolean);
-extern void fxTexGetInfo(const GLcontext *, int, int, GrLOD_t *,
-                         GrAspectRatio_t *,
-                         float *, float *, int *, int *, int *, int *);
-
-extern void fxDDScissor(GLcontext * ctx,
-                        GLint x, GLint y, GLsizei w, GLsizei h);
-extern void fxDDFogfv(GLcontext * ctx, GLenum pname, const GLfloat * params);
-extern GLboolean fxDDColorMask(GLcontext * ctx,
-                               GLboolean r, GLboolean g,
-                               GLboolean b, GLboolean a);
-
 extern void fxDDFastPath(struct vertex_buffer *VB);
-
-extern void fxDDShadeModel(GLcontext * ctx, GLenum mode);
-
-extern void fxDDCullFace(GLcontext * ctx, GLenum mode);
-extern void fxDDFrontFace(GLcontext * ctx, GLenum mode);
 
 extern void fxPrintRenderState(const char *msg, GLuint state);
 extern void fxPrintHintState(const char *msg, GLuint state);
@@ -688,8 +607,6 @@ extern GLboolean tdfxMapAllRegions(__DRIscreenPrivate * driScrnPriv);
 extern void tdfxUnmapAllRegions(__DRIscreenPrivate * driScrnPriv);
 extern GLboolean tdfxInitHW(__DRIdrawablePrivate * driDrawPrivate,
                             fxMesaContext cPriv);
-
-extern void fxCloseHardware(void);
 
 extern void XMesaUpdateState(fxMesaContext fxMesa);
 

@@ -41,17 +41,11 @@
  */
 
 
-#ifdef HAVE_CONFIG_H
-#include "conf.h"
-#endif
-
-
-#if defined(FX)
-
 #include "types.h"
 #include "cva.h"
 #include "mmath.h"
 #include "fxdrv.h"
+#include "fxtexman.h"
 #include "vertices.h"
 #include "X86/common_x86asm.h"
 
@@ -406,16 +400,3 @@ fxDDFastPath(struct vertex_buffer *VB)
     VB->pipeline->pipeline_valid = 0;
 }
 
-
-#else
-
-/*
- * Need this to provide at least one external definition.
- */
-int
-gl_fxfastpath_dummy(void)
-{
-    return 0;
-}
-
-#endif
