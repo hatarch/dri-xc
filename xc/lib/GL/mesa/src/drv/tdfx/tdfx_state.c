@@ -1641,8 +1641,9 @@ void tdfxDDUpdateHwState( GLcontext *ctx )
 
       /* Update the various parts of the context's state.
        */
-      if ( new_state & TDFX_NEW_ALPHA )
+      if ( new_state & TDFX_NEW_ALPHA ) {
 	 tdfxUpdateAlphaMode( ctx );
+      }
 
       if ( new_state & TDFX_NEW_DEPTH )
 	 tdfxUpdateZMode( ctx );
@@ -1805,6 +1806,9 @@ void tdfxInitState( tdfxContextPtr fxMesa )
    /* XXX more */
    fxMesa->AlphaCombineExt.SourceA	= 0;
    /* XXX more */
+
+   fxMesa->sScale0 = fxMesa->tScale0 = 1.0;
+   fxMesa->sScale1 = fxMesa->tScale1 = 1.0;
 
    for ( i = 0 ; i < TDFX_NUM_TMU ; i++ ) {
       fxMesa->TexSource[i].StartAddress	= 0;

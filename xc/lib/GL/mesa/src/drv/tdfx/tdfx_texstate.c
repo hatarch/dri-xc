@@ -742,7 +742,10 @@ setupSingleTMU(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
          fxMesa->TexEnv[u].mmMode = ti->mmMode;
          fxMesa->TexEnv[u].LODblend = ti->LODblend;
       }
-      fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_ENV;
+      fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_PARAMS;
+
+      fxMesa->sScale0 = ti->sScale;
+      fxMesa->tScale0 = ti->tScale;
 
       fxMesa->TexSource[0].StartAddress = ti->tm[TDFX_TMU0]->startAddr;
       fxMesa->TexSource[0].EvenOdd = GR_MIPMAPLEVELMASK_ODD;
@@ -779,13 +782,23 @@ setupSingleTMU(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
          fprintf(stderr,
                  "fxmesa: not blending texture - only on one tmu\n");
 
-      fxMesa->TexEnv[tmu].sClamp = ti->sClamp;
-      fxMesa->TexEnv[tmu].tClamp = ti->tClamp;
-      fxMesa->TexEnv[tmu].minFilt = ti->minFilt;
-      fxMesa->TexEnv[tmu].magFilt = ti->magFilt;
-      fxMesa->TexEnv[tmu].mmMode = ti->mmMode;
-      fxMesa->TexEnv[tmu].LODblend = FXFALSE;
-      fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_ENV;
+      if (fxMesa->TexEnv[tmu].sClamp != ti->sClamp ||
+          fxMesa->TexEnv[tmu].tClamp != ti->tClamp ||
+          fxMesa->TexEnv[tmu].minFilt != ti->minFilt ||
+          fxMesa->TexEnv[tmu].magFilt != ti->magFilt ||
+          fxMesa->TexEnv[tmu].mmMode != ti->mmMode ||
+          fxMesa->TexEnv[tmu].LODblend != FXFALSE) {
+         fxMesa->TexEnv[tmu].sClamp = ti->sClamp;
+         fxMesa->TexEnv[tmu].tClamp = ti->tClamp;
+         fxMesa->TexEnv[tmu].minFilt = ti->minFilt;
+         fxMesa->TexEnv[tmu].magFilt = ti->magFilt;
+         fxMesa->TexEnv[tmu].mmMode = ti->mmMode;
+         fxMesa->TexEnv[tmu].LODblend = FXFALSE;
+         fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_PARAMS;
+      }
+
+      fxMesa->sScale0 = ti->sScale;
+      fxMesa->tScale0 = ti->tScale;
 
       if (ti->tm[tmu]) {
          fxMesa->TexSource[tmu].StartAddress = ti->tm[tmu]->startAddr;
@@ -1056,7 +1069,7 @@ setupDoubleTMU(tdfxContextPtr fxMesa,
     fxMesa->TexEnv[tmu0].magFilt = ti0->magFilt;
     fxMesa->TexEnv[tmu0].mmMode = ti0->mmMode;
     fxMesa->TexEnv[tmu0].LODblend = FXFALSE;
-    fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_ENV;
+    fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_PARAMS;
 
     if (shared->umaTexMemory) {
         fxMesa->TexSource[tmu1].StartAddress = ti1->tm[tmu0]->startAddr;
@@ -1077,7 +1090,7 @@ setupDoubleTMU(tdfxContextPtr fxMesa,
     fxMesa->TexEnv[tmu1].magFilt = ti1->magFilt;
     fxMesa->TexEnv[tmu1].mmMode = ti1->mmMode;
     fxMesa->TexEnv[tmu1].LODblend = FXFALSE;
-    fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_ENV;
+    fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_PARAMS;
 
 #undef T0_NOT_IN_TMU
 #undef T1_NOT_IN_TMU

@@ -500,6 +500,7 @@ void tdfxEmitHwStateLocked( tdfxContextPtr fxMesa )
       fxMesa->dirty &= ~TDFX_UPLOAD_RENDER_BUFFER;
    }
 
+#if 0
    if ( fxMesa->dirty & TDFX_UPLOAD_ALPHA_TEST ) {
       grAlphaTestFunction( fxMesa->Color.AlphaFunc );
       fxMesa->dirty &= ~TDFX_UPLOAD_ALPHA_TEST;
@@ -508,6 +509,7 @@ void tdfxEmitHwStateLocked( tdfxContextPtr fxMesa )
       grAlphaTestReferenceValue( fxMesa->Color.AlphaRef );
       fxMesa->dirty &= ~TDFX_UPLOAD_ALPHA_REF;
    }
+#endif
    if ( fxMesa->dirty & TDFX_UPLOAD_BLEND_FUNC ) {
       grAlphaBlendFunction( fxMesa->Color.BlendSrcRGB,
 			    fxMesa->Color.BlendDstRGB,

@@ -16,14 +16,16 @@
 
 #define TEX0								\
 do {									\
-   v->v.tu0 = tc0[i][0];						\
-   v->v.tv0 = tc0[i][1];						\
+   GLfloat oow = VB->Win.data[i][3];					\
+   v->v.tu0 = tc0[i][0] * sScale0 * oow;				\
+   v->v.tv0 = tc0[i][1] * tScale0 * oow;				\
 } while (0)
 
 #define TEX1								\
 do {									\
-   v->v.tu1 = tc1[i][0];						\
-   v->v.tv1 = tc1[i][1];						\
+   GLfloat oow = VB->Win.data[i][3];					\
+   v->v.tu1 = tc1[i][0] * sScale1 * oow;				\
+   v->v.tv1 = tc1[i][1] * tScale1 * oow;				\
 } while (0)
 
 #define SPC
@@ -44,6 +46,7 @@ do {									\
    if ( VB->TexCoordPtr[0]->size == 4 ) {				\
       GLfloat (*tc)[4] = VB->TexCoordPtr[0]->data;			\
       v = &(TDFX_DRIVER_DATA(VB)->verts[start]);			\
+     printf("tex0_4\n");\
       for ( i = start ; i < end ; i++, v++ )   {			\
 	 float oow = 1.0 / tc[i][3];					\
 	 v->v.rhw *= tc[i][3];						\
@@ -78,8 +81,14 @@ static void name( struct vertex_buffer *VB, GLuint start, GLuint end )	\
    GLfloat (*tc1)[4];							\
    const GLfloat xoffset = fxMesa->x_offset + SUBPIXEL_X;		\
    const GLfloat yoffset = fxMesa->y_delta + SUBPIXEL_Y;		\
+   const GLfloat sScale0 = fxMesa->sScale0;				\
+   const GLfloat tScale0 = fxMesa->tScale0;				\
+   const GLfloat sScale1 = fxMesa->sScale1;				\
+   const GLfloat tScale1 = fxMesa->tScale1;				\
    int i;								\
    (void) xoffset; (void) yoffset;					\
+   (void) sScale0; (void) tScale0;					\
+   (void) sScale1; (void) tScale1;					\
 									\
    gl_import_client_data( VB, VB->ctx->RenderFlags,			\
 			  (VB->ClipOrMask				\

@@ -603,6 +603,9 @@ struct tdfx_context {
    GLuint IndirectTriangles;
    GLuint Fallback;
 
+   GLfloat sScale0, tScale0;
+   GLfloat sScale1, tScale1;
+
 #if 0
    GLuint last_tri_caps;
    GLuint stw_hint_state;      /* for grHints */
