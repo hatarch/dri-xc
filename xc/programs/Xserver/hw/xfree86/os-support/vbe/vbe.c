@@ -14,6 +14,8 @@
 #include "xf86_ansic.h"
 #include "vbe.h"
 #include "Xarch.h"
+#define DPMS_SERVER
+#include "extensions/dpms.h"
 
 #define VERSION(x) *((CARD8*)(&x) + 1),(CARD8)(x)
 
@@ -898,3 +900,72 @@ VBEGetVBEpmi(vbeInfoPtr pVbe)
 
     return (pmi);
 }
+
+int
+VBEGetPixelClock(vbeInfoPtr pVbe, int mode, int clock)
+{
+    /*
+    Input:
+	AX := 4F0Bh VBE Get Pixel Clock
+	BL := 01h Get Pixel Clock
+	ECX := pixel clock in units of Hz
+        DX := mode number
+     
+    Output:
+	AX := VBE Return Status
+	ECX := Closest pixel clock
+     */
+
+    pVbe->pInt10->num = 0x10;
+    pVbe->pInt10->ax = 0x4f0b;
+    pVbe->pInt10->bx = 0x01;
+    pVbe->pInt10->cx = clock;
+    pVbe->pInt10->dx = mode;
+    xf86ExecX86int10(pVbe->pInt10);
+
+    if (pVbe->pInt10->ax != 0x4f)
+	return (0);
+
+    /*
+     * Note: in XFree86 4.2 and earlier, the returned registers are
+     * truncated to 16 bits, so check for that.
+     */
+    if ((clock & 0xFFFF0000) && !(pVbe->pInt10->cx & 0xFFFF0000))
+	return (clock);
+    else
+	return (pVbe->pInt10->cx);
+}
+
+Bool
+VBEDPMSSet(vbeInfoPtr pVbe, int mode)
+{
+    /*
+    Input:
+	AX := 4F10h DPMS
+	BL := 01h Set Display Power State
+	BH := requested power state
+     
+    Output:
+	AX := VBE Return Status
+     */
+
+    pVbe->pInt10->num = 0x10;
+    pVbe->pInt10->ax = 0x4f10;
+    pVbe->pInt10->bx = 0x01;
+    switch (mode) {
+    case DPMSModeOn:
+	break;
+    case DPMSModeStandby:
+	pVbe->pInt10->bx |= 0x100;
+	break;
+    case DPMSModeSuspend:
+	pVbe->pInt10->bx |= 0x200;
+	break;
+    case DPMSModeOff:
+	pVbe->pInt10->bx |= 0x400;
+	break;
+    }
+    xf86ExecX86int10(pVbe->pInt10);
+    return (pVbe->pInt10->ax == 0x4f);
+}
+

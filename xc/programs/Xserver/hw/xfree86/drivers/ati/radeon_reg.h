@@ -29,7 +29,7 @@
 
 /*
  * Authors:
- *   Kevin E. Martin <martin@valinux.com>
+ *   Kevin E. Martin <martin@xfree86.org>
  *   Rickard E. Faith <faith@valinux.com>
  *   Alan Hourihane <ahourihane@valinux.com>
  *
@@ -611,8 +611,6 @@
 #define RADEON_DST_Y                        0x1420
 #define RADEON_DST_Y_SUB                    0x15a8
 #define RADEON_DST_Y_X                      0x1438
-
-#define RADEON_FCP_CNTL                     0x0012 /* PLL */
 #define RADEON_FLUSH_1                      0x1704
 #define RADEON_FLUSH_2                      0x1708
 #define RADEON_FLUSH_3                      0x170c
@@ -815,13 +813,9 @@
 
 #define RADEON_N_VIF_COUNT                  0x0248
 
-#define RADEON_OV0_SCALE_CNTL               0x0420 /* ? */
 #define RADEON_OVR_CLR                      0x0230
 #define RADEON_OVR_WID_LEFT_RIGHT           0x0234
 #define RADEON_OVR_WID_TOP_BOTTOM           0x0238
-
-/* first overlay unit (there is only one) */
-
 #define RADEON_OV0_Y_X_START                0x0400
 #define RADEON_OV0_Y_X_END                  0x0404
 #define RADEON_OV0_EXCLUSIVE_HORZ           0x0408
@@ -838,10 +832,8 @@
 #       define  RADEON_REG_LD_CTL_STALL_GUI_UNTIL_FLIP 0x00000004L
 #       define  RADEON_REG_LD_CTL_LOCK_READBACK        0x00000008L
 #define RADEON_OV0_SCALE_CNTL               0x0420
-#       define  RADEON_SCALER_PIX_EXPAND           0x00000001L
-#       define  RADEON_SCALER_Y2R_TEMP             0x00000002L
-#       define  RADEON_SCALER_HORZ_PICK_NEAREST    0x00000003L
-#       define  RADEON_SCALER_VERT_PICK_NEAREST    0x00000004L
+#       define  RADEON_SCALER_HORZ_PICK_NEAREST    0x00000004L
+#       define  RADEON_SCALER_VERT_PICK_NEAREST    0x00000008L
 #       define  RADEON_SCALER_SIGNED_UV            0x00000010L
 #       define  RADEON_SCALER_GAMMA_SEL_MASK       0x00000060L
 #       define  RADEON_SCALER_GAMMA_SEL_BRIGHT     0x00000000L
@@ -857,14 +849,17 @@
 #       define  RADEON_SCALER_SOURCE_YUV12         0x00000A00L
 #       define  RADEON_SCALER_SOURCE_VYUY422       0x00000B00L
 #       define  RADEON_SCALER_SOURCE_YVYU422       0x00000C00L
+#       define  RADEON_SCALER_ADAPTIVE_DEINT       0x00001000L
+#       define  R200_SCALER_TEMPORAL_DEINT         0x00002000L
 #       define  RADEON_SCALER_SMART_SWITCH         0x00008000L
-#       define  RADEON_SCALER_BURST_PER_PLANE      0x00ff0000L
+#       define  RADEON_SCALER_BURST_PER_PLANE      0x007F0000L
 #       define  RADEON_SCALER_DOUBLE_BUFFER        0x01000000L
 #       define  RADEON_SCALER_DIS_LIMIT            0x08000000L
-#       define  RADEON_SCALER_PRG_LOAD_START       0x10000000L
 #       define  RADEON_SCALER_INT_EMU              0x20000000L
 #       define  RADEON_SCALER_ENABLE               0x40000000L
 #       define  RADEON_SCALER_SOFT_RESET           0x80000000L
+#       define  RADEON_SCALER_ADAPTIVE_DEINT       0x00001000L
+
 #define RADEON_OV0_V_INC                    0x0424
 #define RADEON_OV0_P1_V_ACCUM_INIT          0x0428
 #       define  RADEON_OV0_P1_MAX_LN_IN_PER_LN_OUT 0x00000003L
@@ -912,30 +907,88 @@
 #define RADEON_OV0_FOUR_TAP_COEF_3          0x04BC
 #define RADEON_OV0_FOUR_TAP_COEF_4          0x04C0
 #define RADEON_OV0_COLOUR_CNTL              0x04E0
-#define RADEON_OV0_VIDEO_KEY_CLR            0x04E4
-#define RADEON_OV0_VIDEO_KEY_MSK            0x04E8
-#define RADEON_OV0_GRAPHICS_KEY_CLR         0x04EC
-#define RADEON_OV0_GRAPHICS_KEY_MSK         0x04F0
+#define RADEON_OV0_VIDEO_KEY_CLR_LOW        0x04E4
+#define RADEON_OV0_VIDEO_KEY_CLR_HIGH       0x04E8
+#define RADEON_OV0_GRAPHICS_KEY_CLR_LOW     0x04EC
+#define RADEON_OV0_GRAPHICS_KEY_CLR_HIGH    0x04F0
+
 #define RADEON_OV0_KEY_CNTL                 0x04F4
-#       define  RADEON_VIDEO_KEY_FN_MASK           0x00000007L
-#       define  RADEON_VIDEO_KEY_FN_FALSE          0x00000000L
-#       define  RADEON_VIDEO_KEY_FN_TRUE           0x00000001L
-#       define  RADEON_VIDEO_KEY_FN_EQ             0x00000004L
-#       define  RADEON_VIDEO_KEY_FN_NE             0x00000005L
-#       define  RADEON_GRAPHIC_KEY_FN_MASK         0x00000070L
-#       define  RADEON_GRAPHIC_KEY_FN_FALSE        0x00000000L
-#       define  RADEON_GRAPHIC_KEY_FN_TRUE         0x00000010L
-#       define  RADEON_GRAPHIC_KEY_FN_EQ           0x00000040L
-#       define  RADEON_GRAPHIC_KEY_FN_NE           0x00000050L
-#       define  RADEON_CMP_MIX_MASK                0x00000100L
-#       define  RADEON_CMP_MIX_OR                  0x00000000L
-#       define  RADEON_CMP_MIX_AND                 0x00000100L
+#       define  RADEON_VIDEO_KEY_FN_MASK    0x00000003L
+#       define  RADEON_VIDEO_KEY_FN_FALSE   0x00000000L
+#       define  RADEON_VIDEO_KEY_FN_TRUE    0x00000001L
+#       define  RADEON_VIDEO_KEY_FN_EQ      0x00000002L
+#       define  RADEON_VIDEO_KEY_FN_NE      0x00000003L
+#       define  RADEON_GRAPHIC_KEY_FN_MASK  0x00000030L
+#       define  RADEON_GRAPHIC_KEY_FN_FALSE 0x00000000L
+#       define  RADEON_GRAPHIC_KEY_FN_TRUE  0x00000010L
+#       define  RADEON_GRAPHIC_KEY_FN_EQ    0x00000020L
+#       define  RADEON_GRAPHIC_KEY_FN_NE    0x00000030L
+#       define  RADEON_CMP_MIX_MASK         0x00000100L
+#       define  RADEON_CMP_MIX_OR           0x00000000L
+#       define  RADEON_CMP_MIX_AND          0x00000100L
 #define RADEON_OV0_TEST                     0x04F8
 
+#define RADEON_OV0_GAMMA_0_F                0x0d40
+#define RADEON_OV0_GAMMA_10_1F              0x0d44
+#define RADEON_OV0_GAMMA_20_3F              0x0d48
+#define RADEON_OV0_GAMMA_40_7F              0x0d4c
+/* the registers that control gamma in the 80-37f range do not
+   exist on pre-R200 radeons */
+#define RADEON_OV0_GAMMA_80_BF              0x0e00
+#define RADEON_OV0_GAMMA_C0_FF              0x0e04
+#define RADEON_OV0_GAMMA_100_13F            0x0e08
+#define RADEON_OV0_GAMMA_140_17F            0x0e0c
+#define RADEON_OV0_GAMMA_180_1BF            0x0e10
+#define RADEON_OV0_GAMMA_1C0_1FF            0x0e14
+#define RADEON_OV0_GAMMA_200_23F            0x0e18
+#define RADEON_OV0_GAMMA_240_27F            0x0e1c
+#define RADEON_OV0_GAMMA_280_2BF            0x0e20
+#define RADEON_OV0_GAMMA_2C0_2FF            0x0e24
+#define RADEON_OV0_GAMMA_300_33F            0x0e28
+#define RADEON_OV0_GAMMA_340_37F            0x0e2c
+#define RADEON_OV0_GAMMA_380_3BF            0x0d50
+#define RADEON_OV0_GAMMA_3C0_3FF            0x0d54
+#define RADEON_OV0_LIN_TRANS_A              0x0d20
+#define RADEON_OV0_LIN_TRANS_B              0x0d24
+#define RADEON_OV0_LIN_TRANS_C              0x0d28
+#define RADEON_OV0_LIN_TRANS_D              0x0d2c
+#define RADEON_OV0_LIN_TRANS_E              0x0d30
+#define RADEON_OV0_LIN_TRANS_F              0x0d34
+
+/* capture related registers */
+
+/* this is _not_ a PLL register, unlike in rage128 */
+#define RADEON_FCP_CNTL                     0x0012 /* PLL */
+#      define RADEON_FCP_CNTL__PCICLK            0
+#      define RADEON_FCP_CNTL__PCLK              1
+#      define RADEON_FCP_CNTL__PCLKb             2
+#      define RADEON_FCP_CNTL__HREF              3
+#      define RADEON_FCP_CNTL__GND               4
+#      define RADEON_FCP_CNTL__HREFb             5
+
+#define RADEON_P2PLL_CNTL                   0x002a /* P2PLL */
+#       define RADEON_P2PLL_RESET                (1 <<  0)
+#       define RADEON_P2PLL_SLEEP                (1 <<  1)
+#       define RADEON_P2PLL_ATOMIC_UPDATE_EN     (1 << 16)
+#       define RADEON_P2PLL_VGA_ATOMIC_UPDATE_EN (1 << 17)
+#       define RADEON_P2PLL_ATOMIC_UPDATE_VSYNC  (1 << 18)
+#define RADEON_P2PLL_DIV_0                  0x002c
+#       define RADEON_P2PLL_FB0_DIV_MASK    0x07ff
+#       define RADEON_P2PLL_POST0_DIV_MASK  0x00070000
+#define RADEON_P2PLL_REF_DIV                0x002B /* PLL */
+#       define RADEON_P2PLL_REF_DIV_MASK    0x03ff
+#       define RADEON_P2PLL_ATOMIC_UPDATE_R (1 << 15) /* same as _W */
+#       define RADEON_P2PLL_ATOMIC_UPDATE_W (1 << 15) /* same as _R */
 #define RADEON_PALETTE_DATA                 0x00b4
 #define RADEON_PALETTE_30_DATA              0x00b8
 #define RADEON_PALETTE_INDEX                0x00b0
 #define RADEON_PCI_GART_PAGE                0x017c
+#define RADEON_PIXCLKS_CNTL                 0x002d
+#       define RADEON_PIX2CLK_SRC_SEL_MASK     0x03
+#       define RADEON_PIX2CLK_SRC_SEL_CPUCLK   0x00
+#       define RADEON_PIX2CLK_SRC_SEL_PSCANCLK 0x01
+#       define RADEON_PIX2CLK_SRC_SEL_BYTECLK  0x02
+#       define RADEON_PIX2CLK_SRC_SEL_P2PLLCLK 0x03
 #define RADEON_PLANE_3D_MASK_C              0x1d44
 #define RADEON_PLL_TEST_CNTL                0x0013 /* PLL */
 #define RADEON_PMI_CAP_ID                   0x0f5c /* PCI */
@@ -1004,8 +1057,14 @@
 #define RADEON_SC_TOP                       0x1648
 #define RADEON_SC_TOP_LEFT                  0x16ec
 #define RADEON_SC_TOP_LEFT_C                0x1c88
-#       define RADEON_SC_SIGN_MASK_LO	      0x8000
-#       define RADEON_SC_SIGN_MASK_HI	      0x80000000
+#       define RADEON_SC_SIGN_MASK_LO       0x8000
+#       define RADEON_SC_SIGN_MASK_HI       0x80000000
+#define RADEON_SCLK_CNTL                    0x000d /* PLL */
+#       define RADEON_DYN_STOP_LAT_MASK     0x00007ff8
+#       define RADEON_CP_MAX_DYN_STOP_LAT   0x0008
+#       define RADEON_SCLK_FORCEON_MASK     0xffff8000
+#define RADEON_SCLK_MORE_CNTL               0x0035 /* PLL */
+#       define RADEON_SCLK_MORE_FORCEON     0x0700
 #define RADEON_SDRAM_MODE_REG               0x0158
 #define RADEON_SEQ8_DATA                    0x03c5 /* VGA */
 #define RADEON_SEQ8_IDX                     0x03c4 /* VGA */

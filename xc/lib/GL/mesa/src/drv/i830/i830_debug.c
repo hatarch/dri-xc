@@ -288,7 +288,7 @@ void i830VertexSanity( i830ContextPtr imesa, drmI830Vertex vertex )
 	 sleep(10);
       }
    }
-   if (PRINT_VERTEX_INFO) {
+   if (1) {
       fprintf(stderr, "\n\nPrim name (%s), vertices (%d)\n",
 	      prim_name,
 	      size / vfmt_size);

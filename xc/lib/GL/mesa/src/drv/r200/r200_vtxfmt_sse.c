@@ -84,7 +84,7 @@ void r200InitSSECodegen( struct dfn_generators *gen )
 
 #else 
 
-void r200InitX86Codegen( struct dfn_generators *gen )
+void r200InitSSECodegen( struct dfn_generators *gen )
 {
    (void) gen;
 }

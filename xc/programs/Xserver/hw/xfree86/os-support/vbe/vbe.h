@@ -236,7 +236,7 @@ typedef enum {
 	VBESetGetLogicalScanlineLength(pVbe, SCANWID_SET, \
 					width, NULL, NULL, NULL)
 #define VBESetLogicalScanlineBytes(pVbe, width)	\
-	VBESetGetLogicalScanlineLength(pVbe, width, SCANWID_SET_BYTES, \
+	VBESetGetLogicalScanlineLength(pVbe, SCANWID_SET_BYTES, width, \
 					NULL, NULL, NULL)
 #define VBEGetLogicalScanline(pVbe, pixels, bytes, max)	\
 	VBESetGetLogicalScanlineLength(pVbe, SCANWID_GET, NULL, \
@@ -289,5 +289,8 @@ typedef struct _VBEpmi {
 
 VBEpmi *VBEGetVBEpmi(vbeInfoPtr pVbe);
 #define VESAFreeVBEpmi(pmi)	xfree(pmi)
+
+int VBEGetPixelClock(vbeInfoPtr pVbe, int mode, int clock);
+Bool VBEDPMSSet(vbeInfoPtr pVbe, int mode);
 
 #endif

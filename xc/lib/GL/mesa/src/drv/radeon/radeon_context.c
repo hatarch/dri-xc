@@ -141,7 +141,7 @@ static const GLubyte *radeonGetString( GLcontext *ctx, GLenum name )
 #endif
 #endif
 
-      if ( rmesa->dri.drmMinor < RADEON_DRM_CURRENT ) {
+      if ( rmesa->dri.drmMinor < 3 ) {
 	 strncat( buffer, " DRM-COMPAT", 11 );
       }
 	 
@@ -167,9 +167,14 @@ static void radeonInitExtensions( GLcontext *ctx )
 {
    _mesa_enable_imaging_extensions( ctx );
 
+   _mesa_enable_extension( ctx, "GL_ARB_multisample" );
    _mesa_enable_extension( ctx, "GL_ARB_multitexture" );
+   _mesa_enable_extension( ctx, "GL_ARB_texture_border_clamp" );
+   _mesa_enable_extension( ctx, "GL_ARB_texture_compression" );
    _mesa_enable_extension( ctx, "GL_ARB_texture_env_add" );
    _mesa_enable_extension( ctx, "GL_ARB_texture_env_combine" );
+   _mesa_enable_extension( ctx, "GL_ARB_texture_env_dot3" );
+   _mesa_enable_extension( ctx, "GL_ARB_texture_mirrored_repeat" );
 
    _mesa_enable_extension( ctx, "GL_EXT_blend_logic_op" );
    _mesa_enable_extension( ctx, "GL_EXT_texture_env_add" );
@@ -181,6 +186,9 @@ static void radeonInitExtensions( GLcontext *ctx )
 /*     _mesa_enable_extension( ctx, "GL_EXT_fog_coord" ); */
    _mesa_enable_extension( ctx, "GL_EXT_secondary_color" );
    _mesa_enable_extension( ctx, "GL_EXT_blend_subtract" );
+
+   _mesa_enable_extension( ctx, "GL_IBM_texture_mirrored_repeat" );
+   _mesa_enable_extension( ctx, "GL_SGIS_generate_mipmap" );
 }
 
 extern const struct gl_pipeline_stage _radeon_render_stage;
@@ -281,7 +289,7 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
 
    /* If we don't have 1.3, fallback to the 1.1 interfaces.
     */
-   if (getenv("RADEON_COMPAT") || sPriv->drmMinor < RADEON_DRM_CURRENT) 
+   if (getenv("RADEON_COMPAT") || sPriv->drmMinor < 3 ) 
       rmesa->dri.drmMinor = 1;
    else
       rmesa->dri.drmMinor = sPriv->drmMinor;
@@ -482,13 +490,19 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
       fprintf(stderr, "disabling 3D acceleration\n");
       FALLBACK(rmesa, RADEON_FALLBACK_DISABLE, 1); 
    }
-   else if (getenv("RADEON_NO_TCL") || 
-       rmesa->radeonScreen->chipset == RADEON_CHIPSET_MOBILITY ||
-       rmesa->dri.drmMinor < RADEON_DRM_CURRENT) {
+   else if (getenv("RADEON_TCL_FORCE_ENABLE")) {
+      fprintf(stderr, "Enabling TCL support...  this will probably crash\n");
+      fprintf(stderr, "         your card if it isn't capable of TCL!\n");
+      rmesa->radeonScreen->chipset |= RADEON_CHIPSET_TCL;
+   } else if (getenv("RADEON_TCL_FORCE_DISABLE") ||
+	    rmesa->dri.drmMinor < 3 ||
+	    !(rmesa->radeonScreen->chipset & RADEON_CHIPSET_TCL)) {
+      rmesa->radeonScreen->chipset &= ~RADEON_CHIPSET_TCL;
       fprintf(stderr, "disabling TCL support\n");
       TCL_FALLBACK(rmesa->glCtx, RADEON_TCL_FALLBACK_TCL_DISABLE, 1); 
    }
-   else {
+
+   if (rmesa->radeonScreen->chipset & RADEON_CHIPSET_TCL) {
       if (!getenv("RADEON_NO_VTXFMT"))
 	 radeonVtxfmtInit( ctx );
 

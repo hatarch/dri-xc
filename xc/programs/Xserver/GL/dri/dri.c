@@ -483,7 +483,8 @@ DRICloseScreen(ScreenPtr pScreen)
 		      reserved_count, reserved_count > 1 ? "s" : "");
 	}
 
-	DRIUnlock(pScreen);
+	/* Make sure signals get unblocked etc. */
+	drmUnlock(pDRIPriv->drmFD, pDRIPriv->myContext);
 	lockRefCount=0;
 	DRIDrvMsg(pScreen->myNum, X_INFO,
 		  "[drm] unmapping %d bytes of SAREA 0x%08lx at %p\n",

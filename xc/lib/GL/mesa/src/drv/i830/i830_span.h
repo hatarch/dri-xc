@@ -40,4 +40,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 extern void i830DDInitSpanFuncs( GLcontext *ctx );
 
+extern void i830SpanRenderFinish( GLcontext *ctx );
+extern void i830SpanRenderStart( GLcontext *ctx );
+
 #endif

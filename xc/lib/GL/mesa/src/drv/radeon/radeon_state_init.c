@@ -362,12 +362,16 @@ void radeonInitState( radeonContextPtr rmesa )
 				     RADEON_ROUND_MODE_TRUNC |
 				     RADEON_ROUND_PREC_8TH_PIX);
 
-   rmesa->hw.set.cmd[SET_SE_CNTL_STATUS] = (/* RADEON_TCL_BYPASS | */
+   rmesa->hw.set.cmd[SET_SE_CNTL_STATUS] =
 #ifdef MESA_BIG_ENDIAN
-					    RADEON_VC_32BIT_SWAP);
+					    RADEON_VC_32BIT_SWAP;
 #else
-					    RADEON_VC_NO_SWAP);
+  					    RADEON_VC_NO_SWAP;
 #endif
+
+   if (!(rmesa->radeonScreen->chipset & RADEON_CHIPSET_TCL)) {
+     rmesa->hw.set.cmd[SET_SE_CNTL_STATUS] |= RADEON_TCL_BYPASS;
+   }
 
    rmesa->hw.set.cmd[SET_SE_COORDFMT] = (
       RADEON_VTX_W0_IS_NOT_1_OVER_W0 |

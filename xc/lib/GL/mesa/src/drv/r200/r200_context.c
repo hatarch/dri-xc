@@ -64,7 +64,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "X86/common_x86_asm.h"
 #endif
 
-#define R200_DATE	"20020611"
+#define R200_DATE	"20020827"
 
 #ifndef R200_DEBUG
 int R200_DEBUG = (0);
@@ -416,10 +416,11 @@ GLboolean r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    r200InitState( rmesa );
    r200InitSwtcl( ctx );
 
-   /* Does busy waiting sleep?
-    */
-   rmesa->do_irqs = rmesa->dri.drmMinor >= 6 && !getenv("R200_NO_IRQS");
-   rmesa->do_usleeps = !rmesa->do_irqs && !getenv("R200_NO_USLEEPS");
+   rmesa->do_irqs = (rmesa->dri.drmMinor >= 6 && 
+		     !getenv("R200_NO_IRQS") &&
+		     rmesa->r200Screen->irq_active);
+
+   rmesa->do_usleeps = !getenv("R200_NO_USLEEPS");
    
 #if DO_DEBUG
    if (getenv("R200_DEBUG"))

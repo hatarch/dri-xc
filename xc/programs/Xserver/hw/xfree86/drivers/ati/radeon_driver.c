@@ -136,7 +136,8 @@ typedef enum {
     OPTION_NO_PIXCACHE,
     OPTION_CRT_SCREEN,
     OPTION_PANEL_SIZE,
-    OPTION_FBDEV
+    OPTION_FBDEV,
+    OPTION_VIDEO_KEY
 } RADEONOpts;
 
 const OptionInfoRec RADEONOptions[] = {
@@ -160,6 +161,7 @@ const OptionInfoRec RADEONOptions[] = {
     { OPTION_CRT_SCREEN,   "CrtScreen",        OPTV_BOOLEAN, {0}, FALSE},
     { OPTION_PANEL_SIZE,   "PanelSize",        OPTV_ANYSTR,  {0}, FALSE },
     { OPTION_FBDEV,        "UseFBDev",         OPTV_BOOLEAN, {0}, FALSE },
+    { OPTION_VIDEO_KEY,	   "VideoKey",	       OPTV_INTEGER, {0}, FALSE },
     { -1,                  NULL,               OPTV_NONE,    {0}, FALSE }
 };
 
@@ -2284,6 +2286,13 @@ Bool RADEONPreInit(ScrnInfoPtr pScrn, int flags)
 
     if (!RADEONPreInitWeight(pScrn))    goto fail;
 
+    if(xf86GetOptValInteger(info->Options, OPTION_VIDEO_KEY, &(info->videoKey))) {
+        xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "video key set to 0x%x\n",
+                                info->videoKey);
+    } else {
+        info->videoKey = 0x1E;
+    }
+
     if (xf86ReturnOptValBool(info->Options, OPTION_FBDEV, FALSE)) {
 	info->FBDev = TRUE;
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
@@ -2635,7 +2644,6 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 				/* Memory manager setup */
 #ifdef XF86DRI
     if (info->directRenderingEnabled) {
-	FBAreaPtr fbarea;
 	int width_bytes = (pScrn->displayWidth *
 			   info->CurrentLayout.pixel_bytes);
 	int cpp = info->CurrentLayout.pixel_bytes;
@@ -2691,6 +2699,10 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	if (info->noPixCache) {
  	    info->textureSize = info->FbMapSize - 3 * bufferSize;
 	    info->textureSize -= RADEON_BUFFER_ALIGN;
+	}
+	/* If there's still no space for textures, try without pixmap cache */
+	if (info->textureSize < 0) {
+	    info->textureSize = info->FbMapSize - 3 * bufferSize - 64/4*64;
 	}
 
 	/* Check to see if there is more room available after the 8192nd
@@ -2752,11 +2764,11 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	   info->backPitch = pScrn->displayWidth;
 	}
 
-	scanlines = info->backOffset / width_bytes - 1;
-	if (scanlines > 8191) scanlines = 8191;
+	info->backY = info->backOffset / width_bytes;
+	info->backX = (info->backOffset - (info->backY * width_bytes)) / cpp;
 
-	info->backY = scanlines;
-	info->backX = (info->backOffset - (scanlines * width_bytes - 1)) / cpp;
+	scanlines = info->FbMapSize / width_bytes;
+	if (scanlines > 8191) scanlines = 8191;
 
 	MemBox.x1 = 0;
 	MemBox.y1 = 0;
@@ -2774,32 +2786,34 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	    xf86DrvMsg(scrnIndex, X_INFO,
 		       "Memory manager initialized to (%d,%d) (%d,%d)\n",
 		       MemBox.x1, MemBox.y1, MemBox.x2, MemBox.y2);
-	    if ((fbarea = xf86AllocateOffscreenArea(pScreen,
-						    pScrn->displayWidth,
-						    2, 0, NULL, NULL, NULL))) {
-		xf86DrvMsg(scrnIndex, X_INFO,
-			   "Reserved area from (%d,%d) to (%d,%d)\n",
-			   fbarea->box.x1, fbarea->box.y1,
-			   fbarea->box.x2, fbarea->box.y2);
-	    } else {
-		xf86DrvMsg(scrnIndex, X_ERROR, "Unable to reserve area\n");
-	    }
 	    if (xf86QueryLargestOffscreenArea(pScreen, &width,
 					      &height, 0, 0, 0)) {
 		xf86DrvMsg(scrnIndex, X_INFO,
 			   "Largest offscreen area available: %d x %d\n",
 			   width, height);
+
+		/* lines in offscreen area needed for depth buffer and textures */
+		info->depthTexLines = scanlines
+				    - info->depthOffset / width_bytes;
+		info->backLines	    = scanlines
+				    - info->backOffset / width_bytes
+				    - info->depthTexLines;
+		info->backArea	    = NULL;
+	    } else {
+		xf86DrvMsg(scrnIndex, X_ERROR, "Unable to determine largest "
+					       "offscreen area available\n");
+		return FALSE;
 	    }
 	}
 
 	xf86DrvMsg(scrnIndex, X_INFO,
-		   "Reserved back buffer at offset 0x%x\n",
+		   "Will use back buffer at offset 0x%x\n",
 		   info->backOffset);
 	xf86DrvMsg(scrnIndex, X_INFO,
-		   "Reserved depth buffer at offset 0x%x\n",
+		   "Will use depth buffer at offset 0x%x\n",
 		   info->depthOffset);
 	xf86DrvMsg(scrnIndex, X_INFO,
-		   "Reserved %d kb for textures at offset 0x%x\n",
+		   "Will use %d kb for textures at offset 0x%x\n",
 		   info->textureSize/1024, info->textureOffset);
 
 	info->frontPitchOffset = (((info->frontPitch * cpp / 64) << 22) |
@@ -2893,7 +2907,8 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 
 	    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 		       "Using hardware cursor (scanline %d)\n",
-		       info->cursor_start / pScrn->displayWidth);
+		       info->cursor_start / pScrn->displayWidth
+		       / info->CurrentLayout.pixel_bytes);
 	    if (xf86QueryLargestOffscreenArea(pScreen, &width, &height,
 					      0, 0, 0)) {
 		xf86DrvMsg(scrnIndex, X_INFO,

@@ -147,18 +147,46 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /* Cursor control registers, pp383-384
  */
+/* Desktop (845G) */
 #define CURSOR_CONTROL     0x70080
-#define CURSOR_ORIGIN_SCREEN   0x00
-#define CURSOR_ORIGIN_DISPLAY  0x10
-#define CURSOR_MODE            0x07
+#define CURSOR_ENABLE          0x80000000
+#define CURSOR_GAMMA_ENABLE    0x40000000
+#define CURSOR_STRIDE_MASK     0x30000000
+#define CURSOR_FORMAT_SHIFT    24
+#define CURSOR_FORMAT_MASK     (0x07 << CURSOR_FORMAT_SHIFT)
+#define CURSOR_FORMAT_2C       (0x00 << CURSOR_FORMAT_SHIFT)
+#define CURSOR_FORMAT_3C       (0x01 << CURSOR_FORMAT_SHIFT)
+#define CURSOR_FORMAT_4C       (0x02 << CURSOR_FORMAT_SHIFT)
+#define CURSOR_FORMAT_ARGB     (0x04 << CURSOR_FORMAT_SHIFT)
+#define CURSOR_FORMAT_XRGB     (0x05 << CURSOR_FORMAT_SHIFT)
+
+/* Mobile and i810 */
+#define CURSOR_A_CONTROL   CURSOR_CONTROL
+#define CURSOR_ORIGIN_SCREEN   0x00	/* i810 only */
+#define CURSOR_ORIGIN_DISPLAY  0x1	/* i810 only */
+#define CURSOR_MODE            0x27
 #define CURSOR_MODE_DISABLE    0x00
-#define CURSOR_MODE_32_4C_AX   0x01
+#define CURSOR_MODE_32_4C_AX   0x01	/* i810 only */
 #define CURSOR_MODE_64_3C      0x04
 #define CURSOR_MODE_64_4C_AX   0x05
 #define CURSOR_MODE_64_4C      0x06
-#define CURSOR_MODE_RESERVED   0x07
+#define CURSOR_MODE_64_32B_AX  0x07
+#define CURSOR_MODE_64_ARGB_AX (0x20 | CURSOR_MODE_64_32B_AX)
+#define MCURSOR_PIPE_SELECT    (1 << 28)
+#define MCURSOR_PIPE_A         0x00
+#define MCURSOR_PIPE_B         (1 << 28)
+#define MCURSOR_GAMMA_ENABLE   (1 << 26)
+#define MCURSOR_MEM_TYPE_LOCAL (1 << 25)
+
+
 #define CURSOR_BASEADDR    0x70084
+#define CURSOR_A_BASE      CURSOR_BASEADDR
 #define CURSOR_BASEADDR_MASK 0x1FFFFF00
+#define CURSOR_A_POSITION  0x70088
+#define CURSOR_POS_SIGN        0x8000
+#define CURSOR_POS_MASK        0x007FF
+#define CURSOR_X_SHIFT	       0
+#define CURSOR_Y_SHIFT         16
 #define CURSOR_X_LO        0x70088
 #define CURSOR_X_HI        0x70089
 #define CURSOR_X_POS           0x00
@@ -168,6 +196,15 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define CURSOR_Y_POS           0x00
 #define CURSOR_Y_NEG           0x80
 
+#define CURSOR_A_PALETTE0  0x70090
+#define CURSOR_A_PALETTE1  0x70094
+#define CURSOR_A_PALETTE2  0x70098
+#define CURSOR_A_PALETTE3  0x7009C
+
+#define CURSOR_SIZE	   0x700A0
+#define CURSOR_SIZE_MASK       0x3FF
+#define CURSOR_SIZE_HSHIFT     0
+#define CURSOR_SIZE_VSHIFT     12
 
 
 /* Similar registers exist in Device 0 on the i810 (pp55-65), but I'm
@@ -393,14 +430,17 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #define RING_TAIL      0x00
 #define TAIL_ADDR           0x000FFFF8
+#define I830_TAIL_MASK	    0x001FFFF8
 
 #define RING_HEAD      0x04
 #define HEAD_WRAP_COUNT     0xFFE00000
 #define HEAD_WRAP_ONE       0x00200000
 #define HEAD_ADDR           0x001FFFFC
+#define I830_HEAD_MASK      0x001FFFFC
 
 #define RING_START     0x08
 #define START_ADDR          0x00FFFFF8
+#define I830_RING_START_MASK	0xFFFFF000
 
 #define RING_LEN       0x0C
 #define RING_NR_PAGES       0x000FF000 
@@ -655,53 +695,39 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define PIPEBCONF_PALETTE	0
 
 #define DSPACNTR		0x70180
-#define DSPACNTR_PLANE_A_ENABLE 	(1<<31)
-#define DSPACNTR_PLANE_A_DISABLE	0
-#define DSPACNTR_GAMMA_ENABLE		(1<<30)
-#define DSPACNTR_GAMMA_DISABLE		0
-#define DSPACNTR_8BPP			(1<<27)
-#define DSPACNTR_16BPP			((1<<26)|(1<<28))
-#define DSPACNTR_32BPP_NO_ALPHA 	((1<<27)|(1<<28))
-#define DSPACNTR_32BPP			((1<<26)|(1<<27)|(1<<28))
-#define DSPACNTR_STEREO_ENABLE		(1<<25)
-#define DSPACNTR_STEREO_DISABLE 	0
-#define DSPACNTR_SEL_PIPE_A		0
-#define DSPACNTR_SEL_PIPE_B		(1<<24)
-#define DSPACNTR_SRC_KEY_ENABLE 	(1<<22)
-#define DSPACNTR_SRC_KEY_DISABLE	0
-#define DSPACNTR_LINE_DOUBLE		(1<<20)
-#define DSPACNTR_NO_LINE_DOUBLE 	0
-#define DSPACNTR_STEREO_POLARITY_FIRST	0
-#define DSPACNTR_STEREO_POLARITY_SECOND (1<<18)
+#define DSPBCNTR		0x71180
+#define DISPLAY_PLANE_ENABLE 			(1<<31)
+#define DISPLAY_PLANE_DISABLE			0
+#define DISPPLANE_GAMMA_ENABLE			(1<<30)
+#define DISPPLANE_GAMMA_DISABLE			0
+#define DISPPLANE_PIXFORMAT_MASK		(0xf<<26)
+#define DISPPLANE_8BPP				(0x2<<26)
+#define DISPPLANE_15_16BPP			(0x4<<26)
+#define DISPPLANE_16BPP				(0x5<<26)
+#define DISPPLANE_32BPP_NO_ALPHA 		(0x6<<26)
+#define DISPPLANE_32BPP				(0x7<<26)
+#define DISPPLANE_STEREO_ENABLE			(1<<25)
+#define DISPPLANE_STEREO_DISABLE		0
+#define DISPPLANE_SEL_PIPE_MASK			(1<<24)
+#define DISPPLANE_SEL_PIPE_A			0
+#define DISPPLANE_SEL_PIPE_B			(1<<24)
+#define DISPPLANE_SRC_KEY_ENABLE		(1<<22)
+#define DISPPLANE_SRC_KEY_DISABLE		0
+#define DISPPLANE_LINE_DOUBLE			(1<<20)
+#define DISPPLANE_NO_LINE_DOUBLE		0
+#define DISPPLANE_STEREO_POLARITY_FIRST		0
+#define DISPPLANE_STEREO_POLARITY_SECOND	(1<<18)
+/* plane B only */
+#define DISPPLANE_ALPHA_TRANS_ENABLE		(1<<15)
+#define DISPPLANE_ALPHA_TRANS_DISABLE		0
+#define DISPPLANE_SPRITE_ABOVE_DISPLAYA		0
+#define DISPPLANE_SPRITE_ABOVE_OVERLAY		(1)
 
 #define DSPABASE		0x70184
 #define DSPASTRIDE		0x70188
 
-#define DSPBCNTR		0x71180
-#define DSPBCNTR_PLANE_B_ENABLE 	(1<<31)
-#define DSPBCNTR_PLANE_B_DISABLE	0
-#define DSPBCNTR_GAMMA_ENABLE		(1<<30)
-#define DSPBCNTR_GAMMA_DISABLE		0
-#define DSPBCNTR_8BPP			(1<<27)
-#define DSPBCNTR_16BPP			((1<<26)|(1<<28))
-#define DSPBCNTR_32BPP_NO_ALPHA 	((1<<27)|(1<<28))
-#define DSPBCNTR_32BPP			((1<<26)|(1<<27)|(1<<28))
-#define DSPBCNTR_STEREO_ENABLE		(1<<25)
-#define DSPBCNTR_STEREO_DISABLE 	0
-#define DSPBCNTR_SEL_PIPE_A		0
-#define DSPBCNTR_SEL_PIPE_B		(1<<24)
-#define DSPBCNTR_SRC_KEY_ENABLE 	(1<<22)
-#define DSPBCNTR_SRC_KEY_DISABLE	0
-#define DSPBCNTR_LINE_DOUBLE		(1<<20)
-#define DSPBCNTR_NO_LINE_DOUBLE 	0
-#define DSPBCNTR_STEREO_POLARITY_FIRST	0
-#define DSPBCNTR_STEREO_POLARITY_SECOND (1<<18)
-#define DSPBCNTR_ALPHA_TRANS_ENABLE	(1<<15)
-#define DSPBCNTR_ALPHA_TRANS_DISABLE	0
-#define DSPBCNTR_SPRITE_ABOVE_DISPLAYA	0
-#define DSPBCNTR_SPRITE_ABOVE_OVERLAY	(1)
-
 #define DSPBBASE		0x71184
+#define DSPBADDR		DSPBBASE
 #define DSPBSTRIDE		0x71188
 
 /* Various masks for reserved bits, etc. */
@@ -750,6 +776,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define I830_RDRAM_CHANNEL_TYPE		0x03010
 #define I830_RDRAM_ND(x)			(((x) & 0x20) >> 5)
 #define I830_RDRAM_DDT(x)			(((x) & 0x18) >> 3)
+
 
 /* BLT commands */
 #define COLOR_BLT_CMD		((2<<29)|(0x40<<22)|(0x3))
@@ -806,9 +833,83 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 /* Dword 1 */
 #define MI_VERTEX_BUFFER_DISABLE	(1)
 
+/* Overlay Flip */
+#define MI_OVERLAY_FLIP			(0x11<<23)
+#define MI_OVERLAY_FLIP_CONTINUE	(0<<21)
+#define MI_OVERLAY_FLIP_ON		(1<<21)
+#define MI_OVERLAY_FLIP_OFF		(2<<21)
+
+/* Wait for Events */
+#define MI_WAIT_FOR_EVENT		(0x03<<23)
+#define MI_WAIT_FOR_OVERLAY_FLIP	(1<<16)
+
+/* Flush */
+#define MI_FLUSH			(0x04<<23)
+#define MI_WRITE_DIRTY_STATE		(1<<4)
+#define MI_END_SCENE			(1<<3)
+#define MI_INHIBIT_RENDER_CACHE_FLUSH	(1<<2)
+#define MI_INVALIDATE_MAP_CACHE		(1<<0)
+
+/* Noop */
+#define MI_NOOP				0x00
+#define MI_NOOP_WRITE_ID		(1<<22)
+#define MI_NOOP_ID_MASK			(1<<22 - 1)
+
 #define STATE3D_COLOR_FACTOR	((0x3<<29)|(0x1d<<24)|(0x01<<16))
 
 /* STATE3D_FOG_MODE stuff */
 #define ENABLE_FOG_SOURCE	(1<<27)
 #define ENABLE_FOG_CONST	(1<<24)
 #define ENABLE_FOG_DENSITY	(1<<23)
+
+
+/* What's connected to the pipes (as reported by the BIOS) */
+#define PIPE_ACTIVE_MASK		0xff
+#define PIPE_CRT_ACTIVE			0x01
+#define PIPE_TV_ACTIVE			0x02
+#define PIPE_DFP_ACTIVE			0x04
+#define PIPE_LCD_ACTIVE			0x08	/* LFP */
+#define PIPE_TV2_ACTIVE			0x10
+#define PIPE_DFP2_ACTIVE		0x20
+#define PIPE_UNKNOWN_ACTIVE		0xc0
+
+#define PIPE_A_SHIFT			0
+#define PIPE_B_SHIFT			8
+
+/*
+ * Some BIOS scratch area registers.  The 845 (and 830?) store the amount
+ * of video memory available to the BIOS in SWF1.
+ */
+
+#define SWF0			0x71410
+#define SWF1			0x71414
+#define SWF2			0x71418
+#define SWF3			0x7141c
+#define SWF4			0x71420
+#define SWF5			0x71424
+#define SWF6			0x71428
+
+
+/*
+ * Overlay registers.  These are overlay registers accessed via MMIO.
+ * Those loaded via the overlay register page are defined in i830_video.c.
+ */
+#define OVADD			0x30000
+
+#define DOVSTA			0x30008
+#define OC_BUF			(0x3<<20)
+
+#define OGAMC5			0x30010
+#define OGAMC4			0x30014
+#define OGAMC3			0x30018
+#define OGAMC2			0x3001c
+#define OGAMC1			0x30020
+#define OGAMC0			0x30024
+
+
+/*
+ * Palette registers
+ */
+#define PALETTE_A		0x0a000
+#define PALETTE_B		0x0a800
+

@@ -167,6 +167,19 @@ r200CreateScreen( __DRIscreenPrivate *sPriv )
 	    return NULL;
 	 }
       }
+
+      if (sPriv->drmMinor >= 6) {
+	 gp.param = RADEON_PARAM_IRQ_ACTIVE;
+	 gp.value = &r200Screen->irq_active;
+
+	 ret = drmCommandWriteRead( sPriv->fd, DRM_RADEON_GETPARAM,
+				    &gp, sizeof(gp));
+	 if (ret) {
+	    fprintf(stderr, "drmR200GetParam: %d\n", ret);
+	    return NULL;
+	 }
+      }
+
    }
 
    r200Screen->mmio.handle = r200DRIPriv->registerHandle;
