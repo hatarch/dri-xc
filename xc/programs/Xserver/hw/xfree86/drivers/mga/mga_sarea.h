@@ -217,6 +217,8 @@ typedef struct {
    /* Last context that uploaded statel
     */
    int ctxOwner;
+
+   unsigned int wacceptseq;
 } MGASAREAPrivRec, *MGASAREAPrivPtr;
 
 #endif
