@@ -293,6 +293,7 @@ static void mach64UpdateTextureEnv( GLcontext *ctx, int unit )
 	 s |= MACH64_TEX_LIGHT_FCN_MODULATE;
 	 break;
       case GL_ADD:
+      case GL_COMBINE:
 	 FALLBACK( mmesa, MACH64_FALLBACK_TEXTURE, GL_TRUE );
 	 s |= MACH64_TEX_LIGHT_FCN_MODULATE;
 	 break;
@@ -344,6 +345,7 @@ static void mach64UpdateTextureEnv( GLcontext *ctx, int unit )
 	 }
 	 break;
       case GL_ADD:
+      case GL_COMBINE:
 	 FALLBACK( mmesa, MACH64_FALLBACK_TEXTURE, GL_TRUE );
 	 mmesa->setup.tex_cntl |= MACH64_COMP_COMBINE_MODULATE;
 	 break;
@@ -515,8 +517,9 @@ void mach64UpdateTextureState( GLcontext *ctx )
    mmesa->CurrentTexObj[1] = NULL;
 
    /* Disable all texturing until it is known to be good */
-   mmesa->setup.scale_3d_cntl	|=  MACH64_TEXTURE_DISABLE;
-   mmesa->setup.tex_cntl	&= ~MACH64_TEXTURE_COMPOSITE;
+   mmesa->setup.scale_3d_cntl  |=  MACH64_TEXTURE_DISABLE;
+   mmesa->setup.scale_3d_cntl  &= ~MACH64_TEX_MAP_AEN;
+   mmesa->setup.tex_cntl       &= ~MACH64_TEXTURE_COMPOSITE;
 
    mmesa->setup.tex_size_pitch = 0x00000000;
 
