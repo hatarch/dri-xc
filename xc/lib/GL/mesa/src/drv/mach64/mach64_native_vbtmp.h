@@ -239,9 +239,7 @@ static void TAG(emit)( GLcontext *ctx,
 #endif /* DO_PTEX */
 	 tc0 =  (GLfloat (*)[4])((GLubyte *)tc0 +  tc0_stride);
 #elif DO_TEX1
-	 LE32_OUT_FLOAT( p++, 0.0 );
-	 LE32_OUT_FLOAT( p++, 0.0 );
-	 LE32_OUT_FLOAT( p++, 0.0 );
+	 p += 3;
 #endif
 
 #if DO_SPEC
@@ -298,6 +296,8 @@ static void TAG(emit)( GLcontext *ctx,
 			*(GLuint *)(p - 1) );
 	    }
 	 }
+#endif
+#if DO_TEX1 || DO_TEX0 || DO_XYZW
 	 coord =  (GLfloat (*)[4])((GLubyte *)coord +  coord_stride);
 #endif
 	 
@@ -376,9 +376,7 @@ static void TAG(emit)( GLcontext *ctx,
 	 }
 #endif /* DO_PTEX */
 #elif DO_TEX1
-	 LE32_OUT_FLOAT( p++, 0.0 );
-	 LE32_OUT_FLOAT( p++, 0.0 );
-	 LE32_OUT_FLOAT( p++, 0.0 );
+	 p += 3;
 #endif
 
 #if DO_SPEC
@@ -594,10 +592,7 @@ static void TAG(interp)( GLcontext *ctx,
 #endif /* !DO_PTEX */
    }
 #elif DO_TEX1
-   LE32_OUT_FLOAT( dst++, 0.0 );
-   LE32_OUT_FLOAT( dst++, 0.0 );
-   LE32_OUT_FLOAT( dst++, 0.0 );
-   out += 3; in += 3;
+   dst += 3; out += 3; in += 3;
 #endif /* DO_TEX1 */
    
 #if DO_SPEC
