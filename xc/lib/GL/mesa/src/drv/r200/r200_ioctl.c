@@ -301,7 +301,8 @@ void r200AllocDmaRegionVerts( r200ContextPtr rmesa,
  * SwapBuffers with client-side throttling
  */
 
-static CARD32 r200GetLastFrame (r200ContextPtr rmesa) {
+static CARD32 r200GetLastFrame(r200ContextPtr rmesa)
+{
    drmRadeonGetParam gp;
    int ret;
    CARD32 frame;
@@ -318,41 +319,66 @@ static CARD32 r200GetLastFrame (r200ContextPtr rmesa) {
    return frame;
 }
 
+static void r200EmitIrqLocked( r200ContextPtr rmesa )
+{
+   drmRadeonIrqEmit ie;
+   int ret;
+
+   ie.irq_seq = &rmesa->iw.irq_seq;
+   ret = drmCommandWriteRead( rmesa->dri.fd, DRM_RADEON_IRQ_EMIT, 
+			      &ie, sizeof(ie) );
+   if ( ret ) {
+      fprintf( stderr, "%s: drmRadeonIrqEmit: %d\n", __FUNCTION__, ret );
+      exit(1);
+   }
+}
+
+
+static void r200WaitIrq( r200ContextPtr rmesa )
+{
+   int ret;
+
+   do {
+      ret = drmCommandWrite( rmesa->dri.fd, DRM_RADEON_IRQ_WAIT,
+			     &rmesa->iw, sizeof(rmesa->iw) );
+   } while (ret && (errno == EINTR || errno == EAGAIN));
+
+   if ( ret ) {
+      fprintf( stderr, "%s: drmRadeonIrqWait: %d\n", __FUNCTION__, ret );
+      exit(1);
+   }
+}
+
+
 static void r200WaitForFrameCompletion( r200ContextPtr rmesa )
 {
    RADEONSAREAPrivPtr sarea = rmesa->sarea;
-   int fd = rmesa->dri.fd;
 
    if (rmesa->do_irqs) {
-      int ret;
-      drmRadeonIrqWait *iw = &rmesa->iw;
-      drmRadeonIrqEmit ie;
-
-      /* if there was a previous frame, wait for its IRQ */
-      if (iw->irq_seq != -1 && r200GetLastFrame( rmesa ) < sarea->last_frame ) {
-         UNLOCK_HARDWARE( rmesa ); 
-         do {
-	    ret = drmCommandWrite( fd, DRM_RADEON_IRQ_WAIT, iw, sizeof(*iw) );
-	 } while (ret && (errno == EINTR || errno == EAGAIN));
-         if ( ret ) {
-            fprintf( stderr, "%s: drmRadeonIrqWait: %d\n", __FUNCTION__, ret );
-            exit(1);
-         }
-         LOCK_HARDWARE( rmesa ); 
+      if (r200GetLastFrame(rmesa) < sarea->last_frame) {
+	 if (!rmesa->irqsEmitted) {
+	    while (r200GetLastFrame (rmesa) < sarea->last_frame)
+	       ;
+	 }
+	 else {
+	    UNLOCK_HARDWARE( rmesa ); 
+	    r200WaitIrq( rmesa );	
+	    LOCK_HARDWARE( rmesa ); 
+	 }
+	 rmesa->irqsEmitted = 10;
       }
 
-      /* emit an IRQ for this frame, will be waited for after the next frame */
-      ie.irq_seq = &iw->irq_seq;
-      ret = drmCommandWriteRead( fd, DRM_RADEON_IRQ_EMIT, &ie, sizeof(ie) );
-      if ( ret ) {
-         fprintf( stderr, "%s: drmRadeonIrqEmit: %d\n", __FUNCTION__, ret );
-         exit(1);
+      if (rmesa->irqsEmitted) {
+	 r200EmitIrqLocked( rmesa );
+	 rmesa->irqsEmitted--;
       }
-   } else {
-      while ( sarea->last_frame < r200GetLastFrame( rmesa ) ) {
-         UNLOCK_HARDWARE( rmesa ); 
-         do_usleep(1, __FUNCTION__); 
-         LOCK_HARDWARE( rmesa ); 
+   } 
+   else {
+      while (r200GetLastFrame (rmesa) < sarea->last_frame) {
+	 UNLOCK_HARDWARE( rmesa ); 
+	 if (rmesa->do_usleeps) 
+	    do_usleep(1, __FUNCTION__); 
+	 LOCK_HARDWARE( rmesa ); 
       }
    }
 }
@@ -713,30 +739,10 @@ void r200Finish( GLcontext *ctx )
    r200Flush( ctx );
 
    if (rmesa->do_irqs) {
-      int fd = rmesa->dri.fd;
-      int ret;
-
-      drmRadeonIrqEmit ie;
-      drmRadeonIrqWait iw;
-
-      ie.irq_seq = &iw.irq_seq;
-
       LOCK_HARDWARE( rmesa );
-      ret = drmCommandWriteRead( fd, DRM_RADEON_IRQ_EMIT, &ie, sizeof(ie) );
-      if ( ret ) {
-	 fprintf( stderr, "%s: drmRadeonIrqEmit: %d\n", __FUNCTION__, ret );
-	 exit(1);
-      }
+      r200EmitIrqLocked( rmesa );
       UNLOCK_HARDWARE( rmesa );
-
-      do {
-	 ret = drmCommandWrite( fd, DRM_RADEON_IRQ_WAIT, &iw, sizeof(iw) );
-      } while (ret && (errno == EINTR || errno == EAGAIN));
-
-      if ( ret ) {
-	 fprintf( stderr, "%s: drmRadeonIrqWait: %d\n", __FUNCTION__, ret );
-	 exit(1);
-      }
+      r200WaitIrq( rmesa );
    }
    else 
       r200WaitForIdle( rmesa );

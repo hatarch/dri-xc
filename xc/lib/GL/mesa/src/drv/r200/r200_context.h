@@ -803,6 +803,7 @@ struct r200_context {
     */
    GLuint do_usleeps;
    GLuint do_irqs;
+   GLuint irqsEmitted;
    drmRadeonIrqWait iw;
 
    /* Clientdata textures;
