@@ -54,18 +54,19 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
 				struct gl_texture_object *tObj )
 {
    radeonTexObjPtr t = (radeonTexObjPtr)tObj->DriverData;
-   struct gl_texture_image *image = tObj->Image[tObj->BaseLevel];
-   GLint log2Width, log2Height, log2Size, log2MinSize;
+   const struct gl_texture_image *baseImage = tObj->Image[tObj->BaseLevel];
    GLint totalSize;
    GLint texelsPerDword = 0, blitWidth = 0, blitPitch = 0;
    GLint x, y, width, height;
    GLint i;
    GLuint txformat, txalpha;
+   GLint firstLevel, lastLevel, numLevels;
+   GLint log2Width, log2Height;
 
-   switch ( image->Format ) {
+   switch ( baseImage->Format ) {
    case GL_RGBA:
-      if ( image->IntFormat != GL_RGBA4 &&
-	   ( image->IntFormat == GL_RGBA8 ||
+      if ( baseImage->IntFormat != GL_RGBA4 &&
+	   ( baseImage->IntFormat == GL_RGBA8 ||
 	     rmesa->radeonScreen->cpp == 4 ) ) {
 	 t->texelBytes = 4;
 	 txformat = RADEON_TXF_32BPP_ARGB8888;
@@ -77,8 +78,8 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
       break;
 
    case GL_RGB:
-      if ( image->IntFormat != GL_RGB5 &&
-	   ( image->IntFormat == GL_RGB8 ||
+      if ( baseImage->IntFormat != GL_RGB5 &&
+	   ( baseImage->IntFormat == GL_RGB8 ||
 	     rmesa->radeonScreen->cpp == 4 ) ) {
 	 t->texelBytes = 4;
 	 txformat = RADEON_TXF_32BPP_ARGB8888;
@@ -114,21 +115,6 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
       return;
    }
 
-   /* Calculate dimensions in log domain.
-    */
-   for ( i = 1, log2Height = 0 ; i < image->Height ; i *= 2 ) {
-      log2Height++;
-   }
-   for ( i = 1, log2Width = 0 ;  i < image->Width ;  i *= 2 ) {
-      log2Width++;
-   }
-   if ( image->Width > image->Height ) {
-      log2Size = log2Width;
-   } else {
-      log2Size = log2Height;
-   }
-
-
    /* The Radeon has a 64-byte minimum pitch for all blits.  We
     * calculate the equivalent number of texels to simplify the
     * calculation of the texture image area.
@@ -153,7 +139,7 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
     * can't upload mipmaps directly and have to reference their location
     * from the aligned start of the whole image.
     */
-   blitWidth = MAX2( image->Width, blitPitch );
+   blitWidth = MAX2( baseImage->Width, blitPitch );
 
    /* Calculate mipmap offsets and dimensions.
     */
@@ -161,11 +147,34 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
    x = 0;
    y = 0;
 
-   /* XXX loop from tObj->BaseLevel to tObj->MaxLevel! */
-   for ( i = 0 ; i <= log2Size ; i++ ) {
+
+   /* Compute which mipmap levels we really want to send to the hardware.
+    * This depends on the base image size, GL_TEXTURE_MIN_LOD,
+    * GL_TEXTURE_MAX_LOD, GL_TEXTURE_BASE_LEVEL, and GL_TEXTURE_MAX_LEVEL.
+    * Yes, this looks overly complicated, but it's all needed.
+    */
+   firstLevel = tObj->BaseLevel + (GLint) (tObj->MinLod + 0.5);
+   firstLevel = MAX2(firstLevel, tObj->BaseLevel);
+   lastLevel = tObj->BaseLevel + (GLint) (tObj->MaxLod + 0.5);
+   lastLevel = MAX2(lastLevel, tObj->BaseLevel);
+   lastLevel = MIN2(lastLevel, tObj->BaseLevel + baseImage->MaxLog2);
+   lastLevel = MIN2(lastLevel, tObj->MaxLevel);
+   lastLevel = MAX2(firstLevel, lastLevel); /* need at least one level */
+
+   /* save these values */
+   t->firstLevel = firstLevel;
+   t->lastLevel = lastLevel;
+
+   numLevels = lastLevel - firstLevel + 1;
+
+   log2Width = tObj->Image[firstLevel]->WidthLog2;
+   log2Height = tObj->Image[firstLevel]->HeightLog2;
+
+   for ( i = 0 ; i < numLevels ; i++ ) {
+      const struct gl_texture_image *image;
       GLuint size;
 
-      image = tObj->Image[i];
+      image = tObj->Image[i + firstLevel];
       if ( !image )
 	 break;
 
@@ -213,13 +222,11 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
 
       if ( 0 )
 	 fprintf( stderr, "level=%d p=%d   %dx%d -> %dx%d at (%d,%d)  %d dwords\n",
-		  i, blitWidth, image->Width, image->Height,
+		  i, blitWidth, baseImage->Width, baseImage->Height,
 		  t->image[i].width, t->image[i].height,
 		  t->image[i].x, t->image[i].y,
 		  t->image[i].dwords );
    }
-
-   log2MinSize = log2Size - i + 1;
 
    /* Align the total size of texture memory block.
     */
@@ -228,7 +235,7 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
    /* Hardware state:
     */
    t->pp_txfilter &= ~RADEON_MAX_MIP_LEVEL_MASK;
-   t->pp_txfilter |= log2Size << RADEON_MAX_MIP_LEVEL_SHIFT;
+   t->pp_txfilter |= (numLevels - 1) << RADEON_MAX_MIP_LEVEL_SHIFT;
 
    t->pp_txformat = (txformat | txalpha |
 		     (log2Width << RADEON_TXF_WIDTH_SHIFT) |

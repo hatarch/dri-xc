@@ -83,6 +83,8 @@ struct radeon_tex_obj {
    GLuint pp_txformat;
    GLuint pp_txoffset;
    GLuint pp_border_color;
+   GLint firstLevel;     /* tObj->Image[firstLevel] through Image[lastLevel] */
+   GLint lastLevel;      /* are the images to upload. */
 };
 
 #endif /* __RADEON_TEXOBJ_H__ */

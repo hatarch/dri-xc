@@ -201,6 +201,8 @@ static void radeonInitExtensions( GLcontext *ctx )
    _mesa_enable_extension( ctx, "GL_EXT_texture_env_combine" );
    _mesa_enable_extension( ctx, "GL_EXT_texture_env_dot3" );
    _mesa_enable_extension( ctx, "GL_EXT_texture_filter_anisotropic" );
+   _mesa_enable_extension( ctx, "GL_EXT_texture_lod_bias" );
+
 }
 
 extern const struct gl_pipeline_stage _radeon_render_stage;

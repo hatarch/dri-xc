@@ -235,10 +235,10 @@ static void radeonSetTexFilter( radeonTexObjPtr t, GLenum minf, GLenum magf )
       case GL_NEAREST_MIPMAP_NEAREST:
 	 t->pp_txfilter |= RADEON_MIN_FILTER_NEAREST_MIP_NEAREST;
 	 break;
-      case GL_LINEAR_MIPMAP_NEAREST:
+      case GL_NEAREST_MIPMAP_LINEAR:
 	 t->pp_txfilter |= RADEON_MIN_FILTER_LINEAR_MIP_NEAREST;
 	 break;
-      case GL_NEAREST_MIPMAP_LINEAR:
+      case GL_LINEAR_MIPMAP_NEAREST:
 	 t->pp_txfilter |= RADEON_MIN_FILTER_NEAREST_MIP_LINEAR;
 	 break;
       case GL_LINEAR_MIPMAP_LINEAR:
@@ -324,6 +324,18 @@ static void radeonTexParameter( GLcontext *ctx, GLenum target,
 
    case GL_TEXTURE_MAX_ANISOTROPY_EXT:
       radeonSetTexMaxAnisotropy( t, tObj->MaxAnisotropy );
+      break;
+
+   case GL_TEXTURE_BASE_LEVEL:
+   case GL_TEXTURE_MAX_LEVEL:
+   case GL_TEXTURE_MIN_LOD:
+   case GL_TEXTURE_MAX_LOD:
+      /* This isn't the most efficient solution but there doesn't appear to
+       * be a nice alternative for Radeon.  Since there's no LOD clamping,
+       * we just have to rely on loading the right subset of mipmap levels
+       * to simulate a clamped LOD.
+       */
+      radeonSwapOutTexObj( RADEON_CONTEXT(ctx), t );
       break;
 
    default:

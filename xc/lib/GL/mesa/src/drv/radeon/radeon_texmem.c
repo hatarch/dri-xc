@@ -513,7 +513,7 @@ static void radeonUploadSubImage( radeonContextPtr rmesa,
    if ( ( level < 0 ) || ( level >= RADEON_MAX_TEXTURE_LEVELS ) )
       return;
 
-   image = t->tObj->Image[level];
+   image = t->tObj->Image[level + t->firstLevel];
    if ( !image )
       return;
 
@@ -626,12 +626,9 @@ static void radeonUploadSubImage( radeonContextPtr rmesa,
 /* NOTE: This function is only called while holding the hardware lock */
 int radeonUploadTexImages( radeonContextPtr rmesa, radeonTexObjPtr t )
 {
+   const int numLevels = t->lastLevel - t->firstLevel + 1;
    int i;
    int heap;
-   int num_levels = ((t->pp_txfilter & RADEON_MAX_MIP_LEVEL_MASK) >>
-		     RADEON_MAX_MIP_LEVEL_SHIFT);
-
-
 
    if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s( %p, %p )\n",
@@ -729,7 +726,7 @@ int radeonUploadTexImages( radeonContextPtr rmesa, radeonTexObjPtr t )
    radeonUpdateTexLRU( rmesa, t );
 
    /* Upload any images that are new */
-   for ( i = 0 ; i <= num_levels ; i++ ) {
+   for ( i = 0 ; i < numLevels ; i++ ) {
       if ( t->dirty_images & (1 << i) ) {
 	 radeonUploadSubImage( rmesa, t, i, 0, 0,
 			       t->image[i].width, t->image[i].height );
