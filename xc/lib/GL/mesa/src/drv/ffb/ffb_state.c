@@ -1061,6 +1061,17 @@ void ffbDDInitStateFuncs(GLcontext *ctx)
 	/* We will support color index modes later... -DaveM */
 	ctx->Driver.ClearIndex = 0;
 	ctx->Driver.IndexMask = 0;
+
+
+
+	/* Pixel path fallbacks.
+	 */
+	ctx->Driver.Accum = _swrast_Accum;
+	ctx->Driver.Bitmap = _swrast_Bitmap;
+	ctx->Driver.CopyPixels = _swrast_CopyPixels;
+	ctx->Driver.DrawPixels = _swrast_DrawPixels;
+	ctx->Driver.ReadPixels = _swrast_ReadPixels;
+	ctx->Driver.ResizeBuffersMESA = _swrast_alloc_buffers;
 }
 
 void ffbDDInitContextHwState(GLcontext *ctx)
