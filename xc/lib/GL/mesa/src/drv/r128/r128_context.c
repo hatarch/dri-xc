@@ -38,6 +38,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "simple_list.h"
 #include "imports.h"
 #include "matrix.h"
+#include "extensions.h"
 
 #include "swrast/swrast.h"
 #include "swrast_setup/swrast_setup.h"
@@ -209,6 +210,9 @@ GLboolean r128CreateContext( const __GLcontextModes *glVisual,
    _swrast_allow_vertex_fog( ctx, GL_TRUE );
 
    driInitExtensions( ctx, card_extensions, GL_TRUE );
+   if (sPriv->drmMinor >= 4)
+      _mesa_enable_extension( ctx, "GL_MESA_ycbcr_texture" );
+
    r128InitVB( ctx );
    r128InitTriFuncs( ctx );
    r128DDInitDriverFuncs( ctx );

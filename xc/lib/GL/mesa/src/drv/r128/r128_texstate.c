@@ -79,6 +79,12 @@ static void r128SetTexImages( r128ContextPtr rmesa,
    case MESA_FORMAT_CI8:
       t->textureFormat = R128_DATATYPE_CI8;
       break;
+   case MESA_FORMAT_YCBCR:
+      t->textureFormat = R128_DATATYPE_YVYU422;
+      break;
+   case MESA_FORMAT_YCBCR_REV:
+      t->textureFormat = R128_DATATYPE_VYUY422;
+      break;
    default:
       _mesa_problem(rmesa->glCtx, "Bad texture format in %s", __FUNCTION__);
    };
