@@ -286,6 +286,77 @@ r200ChooseTextureFormat( GLcontext *ctx, GLint internalFormat,
 }
 
 
+static GLboolean
+r200ValidateClientStorage( GLcontext *ctx, GLint internalFormat,
+			   GLint srcWidth, GLint srcHeight, 
+                           GLenum format, GLenum type,  const void *pixels,
+			   const struct gl_pixelstore_attrib *packing,
+			   struct gl_texture_object *texObj,
+			   struct gl_texture_image *texImage)
+
+{
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);
+   int texelBytes;
+
+   fprintf(stderr, "%s\n", __FUNCTION__);
+   fprintf(stderr, "intformat %s format %s type %s\n",
+	   _mesa_lookup_enum_by_nr( internalFormat ),
+	   _mesa_lookup_enum_by_nr( format ),
+	   _mesa_lookup_enum_by_nr( type ));
+
+   if (!ctx->Unpack.ClientStorage)
+      return 0;
+
+   if ((ctx->_ImageTransferState & IMAGE_CONVOLUTION_BIT) ||
+       texImage->IsCompressed ||
+       texObj->GenerateMipmap)
+      return 0;
+
+
+   /* This list is incomplete, may be different on ppc???
+    */
+   switch ( internalFormat ) {
+   case GL_RGBA:
+      if ( format == GL_BGRA && type == GL_UNSIGNED_INT_8_8_8_8_REV ) {
+	 texImage->TexFormat = &_mesa_texformat_argb8888;
+	 texelBytes = 4;
+      }
+      else
+	 return 0;
+      break;
+	 
+   default:
+      return 0;
+   }
+
+   {      
+      const GLint dstRowStride = texImage->Width * texelBytes;
+      const GLint srcRowStride = _mesa_image_row_stride(packing, srcWidth,
+							format, type);
+      const GLint widthInBytes = srcWidth * texelBytes;
+
+      /* Could check this later in upload
+       */
+      if (!r200IsAgpMemory( rmesa, pixels, srcHeight * widthInBytes ))
+	 return 0;
+
+      if (srcRowStride == widthInBytes && dstRowStride == widthInBytes) {
+
+	 /* Have validated that _mesa_transfer_teximage would be a straight
+	  * memcpy at this point.  NOTE: future calls to TexSubImage will
+	  * overwrite the client data.  This is explicitly mentioned in the
+	  * extension spec.
+	  */
+	 texImage->Data = (void *)pixels;
+	 texImage->IsClientData = GL_TRUE;
+	 return 1;
+      }
+      else
+	 return 0;
+   }
+}
+
+
 static void r200TexImage1D( GLcontext *ctx, GLenum target, GLint level,
                               GLint internalFormat,
                               GLint width, GLint border,
@@ -363,8 +434,6 @@ static void r200TexImage2D( GLcontext *ctx, GLenum target, GLint level,
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    r200TexObjPtr t = (r200TexObjPtr)texObj->DriverData;
 
-/*     fprintf(stderr, "%s\n", __FUNCTION__); */
-
    if ( t ) {
       r200SwapOutTexObj( rmesa, t );
    }
@@ -377,12 +446,27 @@ static void r200TexImage2D( GLcontext *ctx, GLenum target, GLint level,
       texObj->DriverData = t;
    }
 
-   /* Note, this will call r200ChooseTextureFormat */
-   _mesa_store_teximage2d(ctx, target, level, internalFormat,
-                          width, height, border, format, type, pixels,
-                          &ctx->Unpack, texObj, texImage);
+   if (r200ValidateClientStorage( ctx, internalFormat, 
+				  width, height, 
+				  format, type, pixels, 
+				  packing, texObj, texImage)) {
+      fprintf(stderr, "%s: Using client storage\n", __FUNCTION__); 
+   }
+   else {
+      fprintf(stderr, "%s: Using normal storage\n", __FUNCTION__); 
 
-   t->dirty_images |= (1 << level);
+      /* Normal path: copy (to cached memory) and eventually upload
+       * via another copy to agp memory and then a blit...  Could
+       * eliminate one copy by going straight to (permanent) agp.
+       *
+       * Note, this will call r200ChooseTextureFormat.
+       */
+      _mesa_store_teximage2d(ctx, target, level, internalFormat,
+			     width, height, border, format, type, pixels,
+			     &ctx->Unpack, texObj, texImage);
+      
+      t->dirty_images |= (1 << level);
+   }
 }
 
 

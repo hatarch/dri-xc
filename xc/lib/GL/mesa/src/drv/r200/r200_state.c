@@ -2112,14 +2112,6 @@ void r200InitStateFuncs( GLcontext *ctx )
    ctx->Driver.StencilOp		= r200StencilOp;
    ctx->Driver.Viewport			= r200Viewport;
 
-   /* Pixel path fallbacks
-    */
-   ctx->Driver.Accum                    = _swrast_Accum;
-   ctx->Driver.Bitmap                   = _swrast_Bitmap;
-   ctx->Driver.CopyPixels               = _swrast_CopyPixels;
-   ctx->Driver.DrawPixels               = _swrast_DrawPixels;
-   ctx->Driver.ReadPixels               = _swrast_ReadPixels;
-
    /* Swrast hooks for imaging extensions:
     */
    ctx->Driver.CopyColorTable		= _swrast_CopyColorTable;

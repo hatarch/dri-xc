@@ -67,6 +67,8 @@ r200CreateScreen( __DRIscreenPrivate *sPriv )
    r200ScreenPtr r200Screen;
    RADEONDRIPtr r200DRIPriv = (RADEONDRIPtr)sPriv->pDevPriv;
 
+   fprintf(stderr, "%s\n", __FUNCTION__);
+
    /* Check the DRI version */
    {
       int major, minor, patch;
@@ -90,7 +92,7 @@ r200CreateScreen( __DRIscreenPrivate *sPriv )
    }
 
    /* Check that the DRM driver version is compatible 
-    *    -- R200 support added at 1.4.0.
+    *    -- R200 support added at 1.5.0.
     */
    if ( sPriv->drmMajor != 1 ||
 	sPriv->drmMinor < 5) {
@@ -315,79 +317,7 @@ r200DestroyBuffer(__DRIdrawablePrivate *driDrawPriv)
 }
 
 
-/* This version of AllocateMemoryNV allocates only agp memory, and
- * only does so after the point at which the driver has been
- * initialized.
- *
- * Hardware lock or valid context not required.  Kernel module does
- * all necessary locking to protect its internal structures.
- */
-static void *
-r200AllocateMemoryNV(GLsizei size, GLfloat readfreq,
-		     GLfloat writefreq, GLfloat priority)
-{
-   int region_offset;
-   drmRadeonMemAlloc alloc;
-   int ret;
 
-   fprintf(stderr, "%s sz %d %f/%f/%f\n", __FUNCTION__, size, readfreq, 
-	   writefreq, priority);
-
-   if (!__r200Screen || __r200Screen->IsPCI ) 
-      return NULL;
-
-   alloc.region = RADEON_MEM_REGION_AGP;
-   alloc.alignment = 0;
-   alloc.size = size;
-   alloc.region_offset = &region_offset;
-
-   ret = drmCommandWriteRead( __r200Screen->driScreen->fd,
-			      DRM_RADEON_ALLOC,
-			      &alloc, sizeof(alloc));
-   
-   if (ret) {
-      fprintf(stderr, "%s: DRM_RADEON_ALLOC ret %d\n", __FUNCTION__, ret);
-      return NULL;
-   }
-   
-   {
-      char *region_start = (char *)__r200Screen->agpTextures.map;
-      return (void *)(region_start + region_offset);
-   }
-}
-
-
-static void 
-r200FreeMemoryNV(GLvoid *pointer)
-{
-   int region_offset;
-   drmRadeonMemFree memfree;
-   int ret;
-
-   fprintf(stderr, "%s %p\n", __FUNCTION__, pointer);
-
-   if (!__r200Screen || __r200Screen->IsPCI ) 
-      return;
-
-   region_offset = (char *)pointer - (char *)__r200Screen->agpTextures.map;
-
-   if (region_offset < 0 || 
-       region_offset > __r200Screen->agpTextures.size) {
-      fprintf(stderr, "offset %d outside range 0..%d\n", region_offset,
-	      __r200Screen->agpTextures.size);
-      return;
-   }
-
-   memfree.region = RADEON_MEM_REGION_AGP;
-   memfree.region_offset = region_offset;
-   
-   ret = drmCommandWrite( __r200Screen->driScreen->fd,
-			  DRM_RADEON_FREE,
-			  &memfree, sizeof(memfree));
-   
-   if (ret) 
-      fprintf(stderr, "%s: DRM_RADEON_FREE ret %d\n", __FUNCTION__, ret);
-}
 
 /* Fullscreen mode isn't used for much -- could be a way to shrink
  * front/back buffers & get more texture memory if the client has

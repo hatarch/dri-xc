@@ -37,6 +37,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r200_ioctl.h"
 #include "r200_state.h"
 #include "r200_span.h"
+#include "r200_pixel.h"
 #include "r200_tex.h"
 #include "r200_swtcl.h"
 #include "r200_tcl.h"
@@ -405,6 +406,7 @@ GLboolean r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    r200InitIoctlFuncs( ctx );
    r200InitStateFuncs( ctx );
    r200InitSpanFuncs( ctx );
+   r200InitPixelFuncs( ctx );
    r200InitTextureFuncs( ctx );
    r200InitState( rmesa );
    r200InitSwtcl( ctx );

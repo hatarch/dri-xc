@@ -96,6 +96,7 @@ static void r200SetTexImages( r200ContextPtr rmesa,
    t->pp_txformat |= txformat;
 
    if ( txformat == R200_TXFORMAT_RGBA8888 ||
+	txformat == R200_TXFORMAT_ARGB8888 ||
 	txformat == R200_TXFORMAT_ARGB4444 ||
 	txformat == R200_TXFORMAT_ARGB1555 ||
 	txformat == R200_TXFORMAT_AI88 ) {

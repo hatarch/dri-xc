@@ -314,6 +314,74 @@ void r200AgeTextures( r200ContextPtr rmesa, int heap )
  * Texture image conversions
  */
 
+
+static void r200UploadAGPClientSubImage( r200ContextPtr rmesa,
+					 r200TexObjPtr t, 
+					 struct gl_texture_image *texImage,
+					 GLint hwlevel,
+					 GLint x, GLint y, 
+					 GLint width, GLint height )
+{
+   const struct gl_texture_format *texFormat = texImage->TexFormat;
+   GLuint pitch = (t->image[0].width * texFormat->TexelBytes) / 64;
+   int blit_format;
+   int srcOffset;
+
+
+   switch ( texFormat->TexelBytes ) {
+   case 1:
+      blit_format = R200_CP_COLOR_FORMAT_CI8;
+      break;
+   case 2:
+      blit_format = R200_CP_COLOR_FORMAT_RGB565;
+      break;
+   case 4:
+      blit_format = R200_CP_COLOR_FORMAT_ARGB8888;
+      break;
+   default:
+      return;
+   }
+
+   t->image[hwlevel].data = texImage->Data;
+   srcOffset = r200AgpOffsetFromVirtual( rmesa, texImage->Data );
+
+   assert( srcOffset != ~0 );
+
+   /* Need to cope with small pitches?
+    */
+   width = texImage->Width;
+   height = texImage->Height;
+   if (pitch < 64) {
+      pitch = 64;
+      if (width * height < (64 / texFormat->TexelBytes)) {
+	 width = width * height;
+	 height = 1;
+      }
+      else {
+	 width = (64 / texFormat->TexelBytes);
+	 height = (width * height) / (64 / texFormat->TexelBytes);
+      }
+   }
+
+   if (1)
+      r200EmitBlit( rmesa, blit_format, 
+		    pitch,  
+		    srcOffset,   
+		    t->image[0].width * texFormat->TexelBytes, /* dst pitch! */
+		    t->bufAddr,
+		    0, 
+		    0, 
+		    t->image[hwlevel].x,
+		    t->image[hwlevel].y, 
+		    width,
+		    height );
+   else {
+      t->bufAddr = 0;
+      t->pp_txoffset = t->bufAddr;
+   }
+}
+
+
 /* Upload the texture image associated with texture `t' at level `level'
  * at the address relative to `start'.
  */
@@ -346,14 +414,27 @@ static void r200UploadSubImage( r200ContextPtr rmesa,
    texImage = t->tObj->Image[level];
    if ( !texImage ) {
       if ( R200_DEBUG & DEBUG_TEXTURE )
-	 fprintf( stderr, __FUNCTION__ ": texImage %d is NULL!\n", level );
+	 fprintf( stderr, "%s: texImage %d is NULL!\n", __FUNCTION__, level );
       return;
    }
    if ( !texImage->Data ) {
       if ( R200_DEBUG & DEBUG_TEXTURE )
-	 fprintf( stderr, __FUNCTION__ ": image data is NULL!\n" );
+	 fprintf( stderr, "%s: image data is NULL!\n", __FUNCTION__ );
       return;
    }
+
+   if (texImage->IsClientData) {
+/*       if ( R200_DEBUG & DEBUG_TEXTURE ) */
+	 fprintf( stderr, "%s: image data is in agp client storage\n",
+		  __FUNCTION__);
+      r200UploadAGPClientSubImage( rmesa, t, texImage, hwlevel,
+				   x, y, width, height );
+      return;
+   }
+   else
+      fprintf( stderr, "%s: image data is in normal memory\n",
+	       __FUNCTION__);
+      
 
    texFormat = texImage->TexFormat;
 
@@ -377,10 +458,6 @@ static void r200UploadSubImage( r200ContextPtr rmesa,
    offset = t->bufAddr;
    pitch = (t->image[0].width * texFormat->TexelBytes) / 64;
 
-#if 0
-   /* Bump the performace counter */
-   rmesa->c_textureBytes += (dwords << 2);
-#endif
 
    if ( R200_DEBUG & (DEBUG_TEXTURE|DEBUG_IOCTL) )
    {
@@ -434,6 +511,8 @@ static void r200UploadSubImage( r200ContextPtr rmesa,
    }
 }
 
+
+
 /* Upload the texture images associated with texture `t'.  This might
  * require removing our own and/or other client's texture objects to
  * make room for these images.
@@ -464,12 +543,6 @@ int r200UploadTexImages( r200ContextPtr rmesa, r200TexObjPtr t )
 
    /* Choose the heap appropriately */
    heap = t->heap = RADEON_CARD_HEAP;
-#if 0
-   if ( !rmesa->r200Screen->IsPCI &&
-	t->totalSize > rmesa->r200Screen->texSize[heap] ) {
-      heap = t->heap = RADEON_AGP_HEAP;
-   }
-#endif
 
    /* Do we need to eject LRU texture objects? */
    if ( !t->memBlock ) {
@@ -477,16 +550,6 @@ int r200UploadTexImages( r200ContextPtr rmesa, r200TexObjPtr t )
       t->memBlock = mmAllocMem( rmesa->texture.heap[heap],
 				t->totalSize, 12, 0 );
 
-#if 0
-      /* Try AGP before kicking anything out of local mem */
-      if ( !t->memBlock && heap == R200_CARD_HEAP ) {
-	 t->memBlock = mmAllocMem( rmesa->texture.heap[R200_AGP_HEAP],
-				   t->totalSize, 12, 0 );
-
-	 if ( t->memBlock )
-	    heap = t->heap = R200_AGP_HEAP;
-      }
-#endif
 
       /* Kick out textures until the requested texture fits */
       while ( !t->memBlock ) {
@@ -505,11 +568,6 @@ int r200UploadTexImages( r200ContextPtr rmesa, r200TexObjPtr t )
 			t->totalSize );
 	       UNLOCK_HARDWARE( rmesa );
 	       return -1;
-#if 0
-	    } else if ( heap == R200_CARD_HEAP ) {
-	       heap = t->heap = R200_AGP_HEAP;
-	       continue;
-#endif
 	    } else {
 	       fprintf( stderr, "r200UploadTexImages: upload texture "
 			"failure on both local and AGP texture heaps, "
@@ -529,15 +587,6 @@ int r200UploadTexImages( r200ContextPtr rmesa, r200TexObjPtr t )
       /* Set the base offset of the texture image */
       t->bufAddr = rmesa->r200Screen->texOffset[heap] + t->memBlock->ofs;
       t->pp_txoffset = t->bufAddr;
-
-#if 0
-      /* Fix AGP texture offsets */
-      if ( heap == RADEON_AGP_HEAP ) {
-	 t->pp_txoffset -= rmesa->r200Screen->texOffset[heap];
-	 t->pp_txoffset += rmesa->dri.agp_texture_offset;
-	 t->bufAddr = t->pp_txoffset;
-      }
-#endif
 
       /* Mark this texobj as dirty on all units:
        */
