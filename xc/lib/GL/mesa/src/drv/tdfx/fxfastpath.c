@@ -170,7 +170,7 @@ do {									\
 } while (0)
 
 
-/* DRIVERTS: add window offset to window coords to get screen coords */
+/* Add window offset to window coords to get screen coords */
 
 #define VARS_XYZ				\
   GLfloat vsx = mat[MAT_SX];			\
@@ -321,7 +321,7 @@ fxDDFastPath(struct vertex_buffer *VB)
 
     first = FX_DRIVER_DATA(VB)->verts;
 
-    /* DRIVERTS: add window offset to window coords to get screen coords */
+    /* Add window offset to window coords to get screen coords */
     tx = mat[MAT_TX];
     ty = mat[MAT_TY];
     mat[MAT_TX] = tx + fxMesa->x_offset;
@@ -352,7 +352,7 @@ fxDDFastPath(struct vertex_buffer *VB)
         fxDDRenderElementsDirect(VB); /* render using orig list */
     }
 
-    /* DRIVERTS: add window offset to window coords to get screen coords */
+    /* Add window offset to window coords to get screen coords */
     mat[MAT_TX] = tx;
     mat[MAT_TY] = ty;
 

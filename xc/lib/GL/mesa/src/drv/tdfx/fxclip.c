@@ -354,7 +354,7 @@ fx_clip_line(GLcontext * ctx,
 }
 
 
-/* DRIVERTS: add window offset to window coords to get screen coords */
+/* Add window offset to window coords to get screen coords */
 
 #define VARS_XYZW				\
   GLfloat vsx = mat[MAT_SX];			\

@@ -78,7 +78,7 @@
 #define INCR_XY win += 4
 
 
-/* DRIVERTS: add window offset to window coords to get screen coords */
+/* Add window offset to window coords to get screen coords */
 #  define DO_SETUP_XY 				\
   v[XCOORD]=win[0]+fxMesa->x_offset;		\
   v[YCOORD]=win[1]+fxMesa->y_delta;
