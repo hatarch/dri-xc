@@ -682,10 +682,7 @@ static Bool RADEONPreInitVisual(ScrnInfoPtr pScrn)
 {
     RADEONInfoPtr info          = RADEONPTR(pScrn);
 
-    if (!xf86SetDepthBpp(pScrn, 8, 8, 8, (Support24bppFb
-					  | Support32bppFb
-					  | SupportConvert32to24
-					  )))
+    if (!xf86SetDepthBpp(pScrn, 8, 8, 8, Support32bppFb))
 	return FALSE;
 
     switch (pScrn->depth) {
@@ -711,6 +708,12 @@ static Bool RADEONPreInitVisual(ScrnInfoPtr pScrn)
     info->CurrentLayout.pixel_code   = (pScrn->bitsPerPixel != 16
 				       ? pScrn->bitsPerPixel
 				       : pScrn->depth);
+
+    if (info->pix24bpp == 24) {
+    	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+	       "Radeon does NOT support 24bpp\n");
+	return FALSE;
+    }
 
     xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 	       "Pixel depth = %d bits stored in %d byte%s (%d bpp pixmaps)\n",
@@ -1079,13 +1082,6 @@ static Bool RADEONPreInitModes(ScrnInfoPtr pScrn)
     switch (pScrn->bitsPerPixel) {
     case  8: mod = "cfb";   Sym = "cfbScreenInit";   break;
     case 16: mod = "cfb16"; Sym = "cfb16ScreenInit"; break;
-    case 24:
-	if (info->pix24bpp == 24) {
-	    mod = "cfb24";      Sym = "cfb24ScreenInit";
-        } else {
-	    mod = "xf24_32bpp"; Sym = "cfb24_32ScreenInit";
-	}
-	break;
     case 32: mod = "cfb32"; Sym = "cfb32ScreenInit"; break;
     }
 #endif
@@ -1539,21 +1535,6 @@ static Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen,
 			     pScrn->virtualX, pScrn->virtualY,
 			     pScrn->xDpi, pScrn->yDpi, pScrn->displayWidth))
 	    return FALSE;
-	break;
-    case 24:
-	if (info->pix24bpp == 24) {
-	    if (!cfb24ScreenInit(pScreen, info->FB,
-				 pScrn->virtualX, pScrn->virtualY,
-				 pScrn->xDpi, pScrn->yDpi,
-				 pScrn->displayWidth))
-		return FALSE;
-	} else {
-	    if (!cfb24_32ScreenInit(pScreen, info->FB,
-				 pScrn->virtualX, pScrn->virtualY,
-				 pScrn->xDpi, pScrn->yDpi,
-				 pScrn->displayWidth))
-		return FALSE;
-	}
 	break;
     case 32:
 	if (!cfb32ScreenInit(pScreen, info->FB,
