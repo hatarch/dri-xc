@@ -84,6 +84,7 @@ _mesa_alloc_texture_object( struct gl_shared_state *shared,
       obj->MinLod = -1000.0;
       obj->MaxLod = 1000.0;
       obj->BaseLevel = 0;
+      obj->LodBias = 0.0;  /* OpenGL 1.4 */
       obj->MaxLevel = 1000;
       obj->MaxAnisotropy = 1.0;
       obj->CompareFlag = GL_FALSE;                      /* SGIX_shadow */
@@ -190,6 +191,7 @@ _mesa_copy_texture_object( struct gl_texture_object *dest,
    dest->MagFilter = src->MagFilter;
    dest->MinLod = src->MinLod;
    dest->MaxLod = src->MaxLod;
+   dest->LodBias = src->LodBias;
    dest->BaseLevel = src->BaseLevel;
    dest->MaxLevel = src->MaxLevel;
    dest->MaxAnisotropy = src->MaxAnisotropy;

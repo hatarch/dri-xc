@@ -1,7 +1,6 @@
-
 /*
  * Mesa 3-D graphics library
- * Version:  5.0.1
+ * Version:  5.0.2
  *
  * Copyright (C) 1999-2003  Brian Paul   All Rights Reserved.
  *
@@ -296,6 +295,7 @@ _mesa_enable_1_4_extensions(GLcontext *ctx)
       "GL_EXT_multi_draw_arrays",
       "GL_EXT_secondary_color",
       "GL_EXT_stencil_wrap",
+      "GL_EXT_texture_lod_bias",
       "GL_SGIS_generate_mipmap",
       NULL
    };

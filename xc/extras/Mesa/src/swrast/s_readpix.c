@@ -1,9 +1,8 @@
-
 /*
  * Mesa 3-D graphics library
  * Version:  4.1
  *
- * Copyright (C) 1999-2002  Brian Paul   All Rights Reserved.
+ * Copyright (C) 1999-2003  Brian Paul   All Rights Reserved.
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
@@ -63,7 +62,7 @@ read_index_pixels( GLcontext *ctx,
 
    _swrast_use_read_buffer(ctx);
 
-   readWidth = (width > MAX_WIDTH) ? MAX_WIDTH : width;
+   readWidth = MIN2(width, MAX_WIDTH);
 
    /* process image row by row */
    for (i = 0; i < height; i++) {
@@ -331,7 +330,7 @@ read_rgba_pixels( GLcontext *ctx,
       return; /* done! */
    }
 
-   readWidth = (width > MAX_WIDTH) ? MAX_WIDTH : width;
+   readWidth = MIN2(width, MAX_WIDTH);
 
    /* do error checking on pixel type, format was already checked by caller */
    switch (type) {

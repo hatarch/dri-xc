@@ -1141,5 +1141,6 @@ Mesa Version History
 	- fixed invalid memory references in glTexGen functions (bug 781602)
 	- integer-valued color arrays weren't handled correctly
 	- glDrawPixels(GL_DEPTH_COMPONENT) with glPixelZoom didn't work
+	- GL_EXT_texture_lod_bias is part of 1.4, overlooked in 5.0.1
     Changes:
 
