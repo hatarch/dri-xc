@@ -150,6 +150,9 @@ typedef struct ffb_context_t {
 	struct ffb_vertex_state	vtx_state;
 	struct ffb_imm_vertex	imm;
 
+	/* Debugging knobs. */
+	GLboolean debugFallbacks;
+
 	/* This records state bits when a per-fragment attribute has
 	 * been set which prevents us from rendering in hardware.
 	 *

@@ -861,15 +861,32 @@ static void ffbRenderPrimitive(GLcontext *ctx, GLenum prim)
 /*           Transition to/from hardware rasterization.               */
 /**********************************************************************/
 
+static char *fallbackStrings[] = {
+	"Fog enabled",
+	"Blend function",
+	"Blend ROP",
+	"Blend equation",
+	"Stencil",
+	"Texture",
+	"LIBGL_SOFTWARE_RENDERING"
+};
+
+static char *getFallbackString(GLuint bit)
+{
+	int i = 0;
+
+	while (bit > 1) {
+		i++;
+		bit >>= 1;
+	}
+	return fallbackStrings[i];
+}
 
 void ffbFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 {
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
  	TNLcontext *tnl = TNL_CONTEXT(ctx);
 	GLuint oldfallback = fmesa->bad_fragment_attrs;
-
-/*     fprintf(stderr, "%s old %x bit %x mode %d\n", __FUNCTION__, */
-/*  	   fmesa->bad_fragment_attrs, bit, mode ); */
 
 	if (mode) {
 		fmesa->bad_fragment_attrs |= bit;
@@ -895,6 +912,10 @@ void ffbFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 
 			tnl->Driver.RenderTabVerts = _tnl_render_tab_verts;
 			tnl->Driver.RenderTabElts = _tnl_render_tab_elts;
+
+			if (fmesa->debugFallbacks)
+				fprintf(stderr, "FFB begin software fallback: 0x%x %s\n",
+					bit, getFallbackString(bit));
 		}
 	} else {
 		fmesa->bad_fragment_attrs &= ~bit;
@@ -913,6 +934,10 @@ void ffbFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 			ffbChooseTriangleState(ctx);
 			ffbChooseLineState(ctx);
 			ffbChoosePointState(ctx);
+
+			if (fmesa->debugFallbacks)
+				fprintf(stderr, "FFB end software fallback: 0x%x %s\n",
+					bit, getFallbackString(bit));
 		}
 	}
 }

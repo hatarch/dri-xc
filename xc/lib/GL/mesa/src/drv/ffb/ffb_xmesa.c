@@ -184,6 +184,7 @@ ffbCreateContext(Display *dpy, const __GLcontextModes *mesaVis,
 	GLcontext *ctx, *shareCtx;
 	__DRIscreenPrivate *sPriv;
 	ffbScreenPrivate *ffbScreen;
+	char *debug;
 
         /* Allocate ffb context */
 	fmesa = (ffbContextPtr) CALLOC(sizeof(ffbContextRec));
@@ -259,6 +260,11 @@ ffbCreateContext(Display *dpy, const __GLcontextModes *mesaVis,
 	fmesa->ffb_one_over_16_16_fixed_scale = (1.0 / __FFB_16_16_FIXED_SCALE);
 	fmesa->ffb_ubyte_color_scale          = 255.0f;
 	fmesa->ffb_zero			      = 0.0f;
+
+	fmesa->debugFallbacks = GL_FALSE;
+	debug = getenv("LIBGL_DEBUG");
+	if (debug && strstr(debug, "fallbacks"))
+		fmesa->debugFallbacks = GL_TRUE;
 
 	/* Initialize the software rasterizer and helper modules. */
 	_swrast_CreateContext( ctx );
