@@ -147,7 +147,7 @@ static void TAG(quad)( GLcontext *ctx, GLuint e0,
 
 #if (IND & TDFX_TWOSIDE_BIT)
       {
-	 GLuint facing = ( cc > 0.0 ) ^ ctx->Polygon.FrontBit;
+	 GLuint facing = ( cc < 0.0 ) ^ ctx->Polygon.FrontBit;
 	 GLubyte (*vbcolor)[4] = VB->Color[facing]->data;
 	 if (IND & TDFX_FLAT_BIT) {
 	    TDFX_COLOR( (char *)&v[0]->ui[4], vbcolor[pv] );
@@ -156,6 +156,7 @@ static void TAG(quad)( GLcontext *ctx, GLuint e0,
 	    TDFX_COLOR( (char *)&v[0]->ui[4], vbcolor[e0] );
 	    TDFX_COLOR( (char *)&v[1]->ui[4], vbcolor[e1] );
 	    TDFX_COLOR( (char *)&v[2]->ui[4], vbcolor[e2] );
+	    TDFX_COLOR( (char *)&v[3]->ui[4], vbcolor[e3] );
 	 }
       }
 #endif
