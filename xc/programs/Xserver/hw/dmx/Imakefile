@@ -17,6 +17,8 @@ SRCS =	dmxinit.c \
 	dmxwindow.c \
 	dmxpixmap.c \
 	dmxfont.c \
+	dmxcmap.c \
+	dmxvisual.c \
 	dmxlog.c \
 	dmxcb.c \
 	stubs.c \
@@ -33,6 +35,8 @@ OBJS =	dmxinit.o \
 	dmxwindow.o \
 	dmxpixmap.o \
 	dmxfont.o \
+	dmxcmap.o \
+	dmxvisual.o \
 	dmxlog.o \
 	dmxcb.o \
 	stubs.o \

@@ -35,6 +35,8 @@
 #include "dmx.h"
 #include "dmxwindow.h"
 #include "dmxpixmap.h"
+#include "dmxcmap.h"
+#include "dmxvisual.h"
 
 #include "windowstr.h"
 
@@ -58,6 +60,8 @@ Bool dmxCreateWindow(WindowPtr pWindow)
     Visual               *visual;
     unsigned long         mask;
     XSetWindowAttributes  attribs;
+    ColormapPtr           pCmap;
+    dmxColormapPrivPtr    pCmapPriv;
 
     DMX_UNWRAP(CreateWindow, dmxScreen, pScreen);
 #if 0
@@ -84,32 +88,22 @@ Bool dmxCreateWindow(WindowPtr pWindow)
 
 	    if (pWindow->optional &&
 		pWindow->optional->visual != wVisual(pWindow->parent)) {
-		int i;
 
 		/* Find the matching visual */
-		visual = NULL;
-		for (i = 0; i < pScreen->numVisuals; i++) {
-		    if (pScreen->visuals[i].vid == wVisual(pWindow)) {
-			VisualPtr pVisual = &pScreen->visuals[i];
-			int       j;
+		visual = dmxLookupVisualFromID(pScreen, wVisual(pWindow));
 
-			for (j = 0; j < dmxScreen->numVisuals; j++) {
-			    if (pVisual->class == dmxScreen->visuals[j].class &&
-				pVisual->bitsPerRGBValue == dmxScreen->visuals[j].bits_per_rgb &&
-				pVisual->ColormapEntries == dmxScreen->visuals[j].colormap_size &&
-				pVisual->nplanes == dmxScreen->visuals[j].depth &&
-				pVisual->redMask == dmxScreen->visuals[j].red_mask &&
-				pVisual->greenMask == dmxScreen->visuals[j].green_mask &&
-				pVisual->blueMask == dmxScreen->visuals[j].blue_mask) {
-				visual = dmxScreen->visuals[j].visual;
-				break;
-			    }
-			}
-			break;
-		    }
+		/* Handle optional colormaps */
+		mask |= CWColormap;
+
+		if (pWindow->optional->colormap) {
+		    pCmap = (ColormapPtr)LookupIDByType(wColormap(pWindow),
+							RT_COLORMAP);
+		    pCmapPriv = DMX_GET_COLORMAP_PRIV(pCmap);
+		    attribs.colormap = pCmapPriv->cmap;
+		} else {
+		    attribs.colormap = dmxColormapFromDefaultVisual(pScreen,
+								    visual);
 		}
-
-		/* KEM: Handle optional colormaps */
 	    } else {
 		visual = CopyFromParent;
 	    }
@@ -117,7 +111,12 @@ Bool dmxCreateWindow(WindowPtr pWindow)
 	    /* Root window */
 	    parent = dmxScreen->window; /* This is our root window */
 	    visual = dmxScreen->visuals[dmxScreen->defVisualIndex].visual;
-	    mask = 0L; /* KEM: Use private colormap for root window */
+
+	    mask |= CWColormap;
+	    pCmap = (ColormapPtr)LookupIDByType(wColormap(pWindow),
+						RT_COLORMAP);
+	    pCmapPriv = DMX_GET_COLORMAP_PRIV(pCmap);
+	    attribs.colormap = pCmapPriv->cmap;
 	}
     }
     pWinPriv->window = XCreateWindow(dmxScreen->display,
@@ -282,8 +281,14 @@ Bool dmxChangeWindowAttributes(WindowPtr pWindow, unsigned long mask)
     if (mask & CWDontPropagate)
 	mask &= ~CWDontPropagate; /* KEM: Where are these handled? */
 
-    if (mask & CWColormap)
-	mask &= ~CWColormap; /* KEM: FIXME */
+    if (mask & CWColormap) {
+	ColormapPtr         pCmap;
+	dmxColormapPrivPtr  pCmapPriv;
+
+	pCmap = (ColormapPtr)LookupIDByType(wColormap(pWindow), RT_COLORMAP);
+	pCmapPriv = DMX_GET_COLORMAP_PRIV(pCmap);
+	attribs.colormap = pCmapPriv->cmap;
+    }
 
     if (mask & CWCursor)
 	mask &= ~CWCursor; /* KEM: Handle this in the cursor code??? */

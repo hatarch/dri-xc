@@ -42,6 +42,7 @@
 #include "dmxwindow.h"
 #include "dmxpixmap.h"
 #include "dmxfont.h"
+#include "dmxcmap.h"
 
 #include "fb.h"
 #include "mipointer.h"
@@ -58,6 +59,7 @@ int dmxWinPrivateIndex;
 int dmxPixPrivateIndex;
 int dmxFontPrivateIndex;
 int dmxScreenPrivateIndex;
+int dmxColormapPrivateIndex;
 
 Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
 {
@@ -303,6 +305,12 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
 	DMX_WRAP(RealizeFont, dmxRealizeFont, dmxScreen, pScreen);
 	DMX_WRAP(UnrealizeFont, dmxUnrealizeFont, dmxScreen, pScreen);
 
+	/* Wrap Colormap functions */
+	DMX_WRAP(CreateColormap, dmxCreateColormap, dmxScreen, pScreen);
+	DMX_WRAP(DestroyColormap, dmxDestroyColormap, dmxScreen, pScreen);
+	DMX_WRAP(InstallColormap, dmxInstallColormap, dmxScreen, pScreen);
+	DMX_WRAP(StoreColors, dmxStoreColors, dmxScreen, pScreen);
+
 	/* Create default drawables (used during GC creation) */
 	for (i = 0; i < dmxScreen->numPixmapFormats; i++) 
 	    for (j = 0; j < dmxScreen->numDepths; j++)
@@ -316,7 +324,7 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
 		}
     }
 
-    if (!fbCreateDefColormap(pScreen))
+    if (!dmxCreateDefColormap(pScreen))
 	return FALSE;
 
     return TRUE;
@@ -364,6 +372,11 @@ Bool dmxCloseScreen(int index, ScreenPtr pScreen)
 
 	DMX_UNWRAP(RealizeFont, dmxScreen, pScreen);
 	DMX_UNWRAP(UnrealizeFont, dmxScreen, pScreen);
+
+	DMX_UNWRAP(CreateColormap, dmxScreen, pScreen);
+	DMX_UNWRAP(DestroyColormap, dmxScreen, pScreen);
+	DMX_UNWRAP(InstallColormap, dmxScreen, pScreen);
+	DMX_UNWRAP(StoreColors, dmxScreen, pScreen);
     }
 
     DMX_UNWRAP(SaveScreen, dmxScreen, pScreen);

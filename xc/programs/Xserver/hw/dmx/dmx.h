@@ -70,6 +70,8 @@ typedef struct _DMXScreenInfo {
 
     void         *shadow;
 
+    Bool          WMRunningOnBE;
+
     XlibGC        gc;
     XImage       *image;
 
@@ -134,6 +136,11 @@ typedef struct _DMXScreenInfo {
 
     RealizeFontProcPtr             RealizeFont;
     UnrealizeFontProcPtr           UnrealizeFont;
+
+    CreateColormapProcPtr          CreateColormap;
+    DestroyColormapProcPtr         DestroyColormap;
+    InstallColormapProcPtr         InstallColormap;
+    StoreColorsProcPtr             StoreColors;
 } DMXScreenInfo;
 
 /* Typedef DMXInputInfo here because log routines use it. */

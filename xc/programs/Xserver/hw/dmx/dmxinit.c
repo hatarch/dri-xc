@@ -177,6 +177,14 @@ static void dmxPrintScreenInfo(DMXScreenInfo *dmxScreen)
                  (DoesBackingStore (s) == NotUseful) ? "no" :
                  ((DoesBackingStore (s) == Always) ? "yes" : "when mapped"),
                  DoesSaveUnders (s) ? "yes" : "no");
+    dmxLogOutput(dmxScreen, "Window Manager running: %s\n",
+		 (dmxScreen->WMRunningOnBE) ? "yes" : "no");
+
+    if (dmxScreen->WMRunningOnBE) {
+	dmxLogOutputWarning(dmxScreen,
+			    "Window manager running "
+			    "-- colormaps not supported\n");
+    }
 }
 
 static void dmxGetScreenAttribs(DMXScreenInfo *dmxScreen)
@@ -307,10 +315,25 @@ static Bool dmxSetPixmapFormats(ScreenInfo *pScreenInfo,
     return TRUE;
 }
 
+static void dmxCheckForWM(DMXScreenInfo *dmxScreen)
+{
+    Status status;
+    XWindowAttributes xwa;
+
+    status = XGetWindowAttributes(dmxScreen->display,
+				  DefaultRootWindow(dmxScreen->display),
+				  &xwa);
+    dmxScreen->WMRunningOnBE =
+	(status &&
+	 ((xwa.all_event_masks & SubstructureRedirectMask) ||
+	  (xwa.all_event_masks & SubstructureNotifyMask)));
+}
+
 static void dmxDisplayInit(ScreenInfo *pScreenInfo, DMXScreenInfo *dmxScreen,
 		    int argc, char *charv[])
 {
     dmxOpenDisplay(dmxScreen);
+    dmxCheckForWM(dmxScreen);
     dmxGetScreenAttribs(dmxScreen);
     dmxGetVisualInfo(dmxScreen);
     dmxGetColormaps(dmxScreen);
