@@ -1,6 +1,6 @@
 <!doctype linuxdoc system>
 <!-- Created: Sun Mar 12 13:00:00 2000 by brian@precisioninsight.com -->
-<!-- Revised: Sun Mar 12 13:00:00 2000 by brian@precisioninsight.com -->
+<!-- Revised: Sun Mar 12 16:00:00 2000 by brian@precisioninsight.com -->
 <!-- $Id$ -->
 
   <article>
@@ -175,7 +175,7 @@
             #define LinuxDistribution LinuxRedHat
             #define DefaultCCOptions -ansi GccWarningOptions -pipe
             #define BuildXF86DRI YES
-            #define HasGlide YES
+            #define HasGlide3 YES
             /* Optionally turn these on for debugging */
             /* #define GlxBuiltInTdfx YES */
             /* #define DoLoadableServer NO */
@@ -194,7 +194,7 @@
           installed in <tt>/usr/include/glide3/</tt> and that the Glide 3x
           library is installed at <tt>/usr/lib/libglide3x.so</tt>.
         <p>
-          If you do not have 3dfx hardware comment out the <tt>HasGlide</tt>
+          If you do not have 3dfx hardware comment out the <tt>HasGlide3</tt>
           line in <tt>host.def</tt>.
         <p>
 
