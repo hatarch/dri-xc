@@ -192,11 +192,14 @@ static void gammaReadRGBASpan8888( const GLcontext *ctx,
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
    gammaScreenPtr gammascrn = gmesa->gammaScreen;
    CARD32 dwords1, dwords2, i = 0;
-   GLint read = (GLint)n;
+   char *src = (char *)rgba[0];
+   GLuint read = n * gammascrn->cpp; /* Number of bytes we are expecting */
    CARD32 data;
 
-   CHECK_DMA_BUFFER(gmesa, 14);
+   FLUSH_DMA_BUFFER(gmesa);
+   CHECK_DMA_BUFFER(gmesa, 16);
    WRITE(gmesa->buf, LBReadMode, gmesa->LBReadMode & ~(LBReadSrcEnable | LBReadDstEnable));
+   WRITE(gmesa->buf, ColorDDAMode, ColorDDAEnable);
    WRITE(gmesa->buf, LBWriteMode, LBWriteModeDisable);
    WRITE(gmesa->buf, FBReadMode, (gmesa->FBReadMode & ~FBReadSrcEnable) | FBReadDstEnable | FBDataTypeColor);
    WRITE(gmesa->buf, FilterMode, 0x200); /* Pass FBColorData */
@@ -206,8 +209,9 @@ static void gammaReadRGBASpan8888( const GLcontext *ctx,
    WRITE(gmesa->buf, StartY, y<<16);
    WRITE(gmesa->buf, GLINTCount, 1);
    WRITE(gmesa->buf, dXDom, 0<<16);
+   WRITE(gmesa->buf, dXSub, 0<<16);
    WRITE(gmesa->buf, dY, 1<<16);
-   WRITE(gmesa->buf, Render, 1<<18 | 1<<3 | PrimitiveTrapezoid);
+   WRITE(gmesa->buf, Render, PrimitiveTrapezoid);
    FLUSH_DMA_BUFFER(gmesa);
 
 moredata:
@@ -215,47 +219,24 @@ moredata:
    dwords1 = *(volatile CARD32*)(void *)(((CARD8*)gammascrn->regions[0].map) + (GlintOutFIFOWords));
    dwords2 = *(volatile CARD32*)(void *)(((CARD8*)gammascrn->regions[2].map) + (GlintOutFIFOWords));
 
-#if 0
-printf("dwords1 %d dwords2 %d n %d x %d y %d\n",dwords1,dwords2,read,x,y);
-#endif
-
-if ((dwords1 == 0) && (dwords2 == 0) && (read < 0)) goto done;
-
-if (dwords1) memcpy((char*)rgba[0], (char*)gammascrn->regions[1].map + 0x1000, dwords1 << 2);
-if (dwords2) memcpy((char*)rgba[0], (char*)gammascrn->regions[3].map + 0x1000, dwords2 << 2);
-
-#if 0
-   while (dwords1--) {
-	data = *(volatile CARD32*)(void *)(((CARD8*)gammascrn->regions[1].map) + (0x1000));
-	read--;
-#if 1
-	rgba[i][0] = (GLubyte)(data & 0xff);
-	rgba[i][1] = (GLubyte)((data & 0xff00)>>8);
-	rgba[i][2] = (GLubyte)((data & 0xff0000)>>16);
-	rgba[i][3] = (GLubyte)((data & 0xff000000)>>24);
-#endif
-        i++;
+   if (dwords1) {
+	memcpy(src, (char*)gammascrn->regions[1].map + 0x1000, dwords1 << 2);
+	src += dwords1 << 2;
+	read -= dwords1 << 2;
    }
-
-   while (dwords2--) {
-	data = *(volatile CARD32*)(void *)(((CARD8*)gammascrn->regions[3].map) + (0x1000));
-	read--;
-#if 1
-	rgba[i][0] = (GLubyte)(data & 0xff);
-	rgba[i][1] = (GLubyte)((data & 0xff00)>>8);
-	rgba[i][2] = (GLubyte)((data & 0xff0000)>>16);
-	rgba[i][3] = (GLubyte)((data & 0xff000000)>>24);
-#endif
-        i++;
+   if (dwords2) {
+	memcpy(src, (char*)gammascrn->regions[3].map + 0x1000, dwords2 << 2);
+	src += dwords2 << 2;
+	read -= dwords2 << 2;
    }
-#endif
 
    if (read)
 	goto moredata;
 
 done:
 
-   CHECK_DMA_BUFFER(gmesa, 5);
+   CHECK_DMA_BUFFER(gmesa, 6);
+   WRITE(gmesa->buf, ColorDDAMode, gmesa->ColorDDAMode);
    WRITE(gmesa->buf, LBWriteMode, LBWriteModeEnable);
    WRITE(gmesa->buf, LBReadMode, gmesa->LBReadMode);
    WRITE(gmesa->buf, FBReadMode, gmesa->FBReadMode);

@@ -244,7 +244,6 @@ do {                                                                       \
 	while (*(pdp->pStamp) != pdp->lastStamp) {                         \
 	    DRI_MESA_VALIDATE_DRAWABLE_INFO(gcp->display, psp->myNum, pdp);\
         }                                                                  \
-                                                                           \
 	if (pdp->index != old_index) {                                     \
 	    gcp->Window &= ~W_GIDMask;                                     \
 	    gcp->Window |= (pdp->index << 5);                              \

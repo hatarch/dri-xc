@@ -36,7 +36,7 @@
 
 #define GAMMA_TRI_FLAT_BIT	0x01
 #define GAMMA_TRI_ALPHA_BIT	0x02
-#define GAMMA_TRI_FOG_BIT	0x04
+#define GAMMA_TRI_TEX_BIT	0x04
 #define GAMMA_TRI_FALLBACK_BIT	0x20
 
 static line_func gamma_line_tab[0x40];
@@ -55,36 +55,37 @@ static quad_func gamma_quad_tab[0x40];
 #define TAG(x) x##_alpha
 #include "gamma_tritmp.h"
 
-#define IND (GAMMA_TRI_FOG_BIT)
-#define TAG(x) x##_fog
-#include "gamma_tritmp.h"
-
 #define IND (GAMMA_TRI_ALPHA_BIT|GAMMA_TRI_FLAT_BIT)
 #define TAG(x) x##_alpha_flat
 #include "gamma_tritmp.h"
 
-#define IND (GAMMA_TRI_FLAT_BIT|GAMMA_TRI_FOG_BIT)
-#define TAG(x) x##_flat_fog
+#define IND (GAMMA_TRI_TEX_BIT)
+#define TAG(x) x##_tex
 #include "gamma_tritmp.h"
 
-#define IND (GAMMA_TRI_ALPHA_BIT|GAMMA_TRI_FOG_BIT)
-#define TAG(x) x##_alpha_fog
+#define IND (GAMMA_TRI_FLAT_BIT|GAMMA_TRI_TEX_BIT)
+#define TAG(x) x##_flat_tex
 #include "gamma_tritmp.h"
 
-#define IND (GAMMA_TRI_ALPHA_BIT|GAMMA_TRI_FLAT_BIT|GAMMA_TRI_FOG_BIT)
-#define TAG(x) x##_alpha_flat_fog
+#define IND (GAMMA_TRI_ALPHA_BIT|GAMMA_TRI_TEX_BIT)
+#define TAG(x) x##_alpha_tex
 #include "gamma_tritmp.h"
+
+#define IND (GAMMA_TRI_ALPHA_BIT|GAMMA_TRI_FLAT_BIT|GAMMA_TRI_TEX_BIT)
+#define TAG(x) x##_alpha_flat_tex
+#include "gamma_tritmp.h"
+
 
 void gammaDDTriangleFuncsInit()
 {
 	init();
-	init_fog();
 	init_flat();
-	init_flat_fog();
 	init_alpha();
-	init_alpha_fog();
 	init_alpha_flat();
-	init_alpha_flat_fog();
+	init_tex();
+	init_flat_tex();
+	init_alpha_tex();
+	init_alpha_flat_tex();
 }
 
 #define ALL_FALLBACK	(DD_MULTIDRAW | DD_SELECT | DD_FEEDBACK | DD_STENCIL)
@@ -107,15 +108,23 @@ void gammaDDChooseTriRenderState(GLcontext *ctx)
 		return;
 	}
 
-	if (flags & DD_TRI_STIPPLE) {
-		gmesa->IndirectTriangles |= DD_TRI_SW_RASTERIZE | DD_QUAD_SW_RASTERIZE;
-		gmesa->TriangleFunc = NULL;
-		gmesa->QuadFunc = NULL;
-		return;
-	}
+#if 0
+   	if ( ctx->Texture.ReallyEnabled & ENABLE_TEX0 ) {
+      		ind |= GAMMA_TRI_TEX_BIT;
+		gmesa->Begin |= B_TextureEnable;
+	} else
+		gmesa->Begin &= ~B_TextureEnable;
+#endif
+
+	if (flags & DD_TRI_STIPPLE)
+		gmesa->Begin |= B_AreaStippleEnable;
+	else
+		gmesa->Begin &= ~B_AreaStippleEnable;
 
 	if (ctx->Fog.Enabled) 
-		ind |= GAMMA_TRI_FOG_BIT;
+		gmesa->Begin |= B_FogEnable;
+	else
+		gmesa->Begin &= ~B_FogEnable;
 
 	if (flags & DD_FLATSHADE)
 		ind |= GAMMA_TRI_FLAT_BIT;

@@ -35,6 +35,7 @@ void gammaInitHW( gammaContextPtr gmesa )
 						   | DM_ColorFmt_8888;
     gmesa->FogMode = FogModeDisable;
     gmesa->ClearDepth = 0xffffffff;
+    gmesa->AreaStippleMode = AreaStippleModeDisable;
     gmesa->x = 0;
     gmesa->y = 0;
     gmesa->w = 0;

@@ -221,7 +221,7 @@ GLboolean XMesaMakeCurrent(__DRIcontextPrivate *driContextPriv,
 
 	if (gammaCtx->driDrawable != driDrawPriv) {
 	    gammaCtx->driDrawable = driDrawPriv;
-	    gammaCtx->dirty = GAMMA_UPLOAD_ALL;
+	    gammaCtx->dirty = ~GAMMA_UPLOAD_TEX0IMAGE;
 	}
 
 	gammaCtx->Window &= ~W_GIDMask;

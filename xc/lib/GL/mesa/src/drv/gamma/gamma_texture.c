@@ -291,42 +291,81 @@ static void gammaUploadTexLevel( gammaContextPtr gmesa, gammaTextureObjectPtr t,
 
       words = (image->Width * image->Height) >> (5-depthLog2);
 
-      CHECK_DMA_BUFFER(gmesa, 5);
-      WRITE(gmesa->buf, TextureAddressMode, TextureAddressModeDisable);
-      WRITE(gmesa->buf, TextureReadMode, TextureReadModeDisable);
-      WRITE(gmesa->buf, TextureColorMode, TextureColorModeDisable);
+printf("UPLOADING DATA LEVEL %d\n",level);
+
+      CHECK_DMA_BUFFER(gmesa, 3);
       WRITE(gmesa->buf, LBWindowBase, dst);
       WRITE(gmesa->buf, TextureCacheControl, (TCC_Enable | TCC_Invalidate));
+      WRITE(gmesa->buf, WaitForCompletion, 0);
       FLUSH_DMA_BUFFER(gmesa);
 
       while (offset < words) {
          int count = gmesa->bufSize;
 	 int i;
-         count -= 5;
+	count -= 3;
          if (count > words-offset) count = words-offset;
 
-      	 WRITE(gmesa->buf, WaitForCompletion, 0);
-         WRITE(gmesa->buf, TextureDownloadOffset, offset);
-         gmesa->buf++->i = GlintTextureDataTag | ((count-1) << 16);
+printf("offset %d count %d\n",offset,count);
 
+      WRITE(gmesa->buf, TextureDownloadOffset, offset);
+      gmesa->buf++->i = GlintTextureDataTag | ((count-1) << 16);
+      gmesa->bufCount++;
 	 for (i = 0; i < count; i++) {
-		gmesa->buf++->i = (src[0] << 0) |
-				  (src[1] << 8) |
-				  (src[2] << 16);
+#if 0
+		gmesa->buf++->i = (*(src[0]) << 0) |
+				  (*(src[1]) << 8) |
+				  (*(src[2]) << 16);
+#endif
+		gmesa->buf++->i = 0x00345678;
 		src += 3;
 	 }
 		
-         gmesa->buf += count;
-         gmesa->bufCount = count+5;
+         gmesa->bufCount = count+3;
          FLUSH_DMA_BUFFER(gmesa);
-
-         offset += count;
-         src += count;
+	offset += count;
       }   
 
       CHECK_DMA_BUFFER(gmesa, 3);
       WRITE(gmesa->buf, WaitForCompletion, 0);
       WRITE(gmesa->buf, LBWindowBase, gmesa->LBWindowBase);
+      switch (level) {
+         case 0:
+            WRITE(gmesa->buf, TxBaseAddr0, dst);
+            break;
+         case 1:
+            WRITE(gmesa->buf, TxBaseAddr1, dst);
+            break;
+         case 2:
+            WRITE(gmesa->buf, TxBaseAddr2, dst);
+            break;
+         case 3:
+            WRITE(gmesa->buf, TxBaseAddr3, dst);
+            break;
+         case 4:
+            WRITE(gmesa->buf, TxBaseAddr4, dst);
+            break;
+         case 5:
+            WRITE(gmesa->buf, TxBaseAddr5, dst);
+            break;
+         case 6:
+            WRITE(gmesa->buf, TxBaseAddr6, dst);
+            break;
+         case 7:
+            WRITE(gmesa->buf, TxBaseAddr7, dst);
+            break;
+         case 8:
+            WRITE(gmesa->buf, TxBaseAddr8, dst);
+            break;
+         case 9:
+            WRITE(gmesa->buf, TxBaseAddr9, dst);
+            break;
+         case 10:
+            WRITE(gmesa->buf, TxBaseAddr10, dst);
+            break;
+         case 11:
+            WRITE(gmesa->buf, TxBaseAddr11, dst);
+            break;
+      }
       FLUSH_DMA_BUFFER(gmesa);
    }
    break;
@@ -714,6 +753,23 @@ static void gammaUpdateTex0State( GLcontext *ctx )
    t->TextureColorMode = tc;
 }
 
+void gammaUpdateTexGen( GLcontext *ctx )
+{
+   gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
+
+   if (ctx->Texture.Unit[0].TexGenEnabled & S_BIT)
+   	gmesa->TransformMode |= XM_TexGenS;
+   else 
+   	gmesa->TransformMode &= ~XM_TexGenS;
+
+   if (ctx->Texture.Unit[0].TexGenEnabled & T_BIT)
+   	gmesa->TransformMode |= XM_TexGenT;
+   else 
+   	gmesa->TransformMode &= ~XM_TexGenT;
+
+   gmesa->dirty |= GAMMA_UPLOAD_TRANSFORM;
+}
+
 void gammaUpdateTextureState( GLcontext *ctx )
 {
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
@@ -722,8 +778,9 @@ void gammaUpdateTextureState( GLcontext *ctx )
    gmesa->CurrentTexObj[0] = 0;
    gmesa->CurrentTexObj[1] = 0;   
    gammaUpdateTex0State( ctx );
-   GAMMA_CONTEXT( ctx )->dirty |= (GAMMA_UPLOAD_CONTEXT |
-				  GAMMA_UPLOAD_TEX0);
+#if 0
+   GAMMA_CONTEXT( ctx )->dirty |= (GAMMA_UPLOAD_CONTEXT | GAMMA_UPLOAD_TEX0);
+#endif
 }
 
 

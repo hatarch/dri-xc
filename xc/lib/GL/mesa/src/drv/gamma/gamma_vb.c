@@ -24,7 +24,6 @@
 do {									\
    v->ts0 = tc0[i][0];					\
    v->tt0 = tc0[i][1];					\
-printf("%2.2f %2.2f %2.2f\n",v->ts0,v->tt0,v->w);\
 } while (0)
 
 #define TEX0_4								\

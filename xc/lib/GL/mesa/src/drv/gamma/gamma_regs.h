@@ -139,6 +139,12 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define AB_AlphaConversionScale       0x00000000
 #define AB_AlphaConversionShift       0x00020000
 
+/* AreaStippleMode */
+#define AreaStippleModeDisable        0x00000000
+#define AreaStippleModeEnable         0x00000001
+#define ASM_X32                       0x00000008
+#define ASM_Y32                       0x00000040
+
 /* DepthMode */
 #define DepthModeDisable              0x00000000
 #define DepthModeEnable               0x00000001

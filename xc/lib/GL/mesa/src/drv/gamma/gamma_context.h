@@ -80,6 +80,8 @@ extern float                IdentityMatrix[16];
 #define GAMMA_UPLOAD_CONTEXT	0x00010000
 #define GAMMA_UPLOAD_TEX0	0x00020000
 #define GAMMA_UPLOAD_TEX0IMAGE	0x00040000
+#define GAMMA_UPLOAD_STIPPLE	0x00080000
+#define GAMMA_UPLOAD_TRANSFORM	0x00100000
 
 #define GAMMA_NEW_CLIP		0x00000001
 #define GAMMA_NEW_WINDOW	0x00000002
@@ -93,6 +95,8 @@ extern float                IdentityMatrix[16];
 #define GAMMA_NEW_LOGICOP	0x00000200
 #define GAMMA_NEW_FOG		0x00000400
 #define GAMMA_NEW_LIGHT		0x00000800
+#define GAMMA_NEW_STIPPLE	0x00001000
+#define GAMMA_NEW_TEXGEN	0x00002000
 #define GAMMA_NEW_ALL		0xffffffff
 
 #define GAMMA_FALLBACK_TRI	0x00000001
@@ -245,6 +249,7 @@ struct gamma_context {
 	CARD32			DitherMode;
     	CARD32			ClearDepth;
 	CARD32			FogMode;
+	CARD32			AreaStippleMode;
     int                 MatrixMode;
     int                 DepthMode;
     int			TransformMode;

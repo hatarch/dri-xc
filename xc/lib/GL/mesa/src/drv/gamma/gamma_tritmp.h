@@ -9,12 +9,6 @@ static void TAG(gamma_line)(GLcontext *ctx, GLuint e0, GLuint e1, GLuint pv)
     CARD32 vColor;
 
     vBegin = gmesa->Begin | B_PrimType_Lines;
-#if (IND & GAMMA_TRI_FOG_BIT)
-    vBegin |= B_FogEnable;
-#endif
-#if (IND & GAMMA_TRI_TEX_BIT)
-    vBegin |= B_TextureEnable;
-#endif
 
     CHECK_DMA_BUFFER(gmesa, 1);
     WRITE(gmesa->buf, Begin, vBegin);
@@ -33,6 +27,12 @@ static void TAG(gamma_line)(GLcontext *ctx, GLuint e0, GLuint e1, GLuint pv)
 
     CHECK_DMA_BUFFER(gmesa, 1);
     WRITE(gmesa->buf, PackedColor4, vColor);
+
+#if (IND & GAMMA_TRI_TEX_BIT)
+    CHECK_DMA_BUFFER(gmesa, 2);
+    WRITEF(gmesa->buf, Tt2, v0->tt0);
+    WRITEF(gmesa->buf, Ts2, v0->ts0);
+#endif
 
     CHECK_DMA_BUFFER(gmesa, 3);
     WRITEF(gmesa->buf, Vz, v0->z);
@@ -53,6 +53,12 @@ static void TAG(gamma_line)(GLcontext *ctx, GLuint e0, GLuint e1, GLuint pv)
 
     CHECK_DMA_BUFFER(gmesa, 1);
     WRITE(gmesa->buf, PackedColor4, vColor);
+
+#if (IND & GAMMA_TRI_TEX_BIT)
+    CHECK_DMA_BUFFER(gmesa, 2);
+    WRITEF(gmesa->buf, Tt2, v1->tt0);
+    WRITEF(gmesa->buf, Ts2, v1->ts0);
+#endif
 
     CHECK_DMA_BUFFER(gmesa, 3);
     WRITEF(gmesa->buf, Vz, v1->z);
@@ -75,12 +81,6 @@ static void TAG(gamma_triangle)(GLcontext *ctx, GLuint e0, GLuint e1, GLuint e2,
     CARD32 vColor;
 
     vBegin = gmesa->Begin | B_PrimType_Triangles;
-#if (IND & GAMMA_TRI_FOG_BIT)
-    vBegin |= B_FogEnable;
-#endif
-#if (IND & GAMMA_TRI_TEX_BIT)
-    vBegin |= B_TextureEnable;
-#endif
 
     CHECK_DMA_BUFFER(gmesa, 1);
     WRITE(gmesa->buf, Begin, vBegin);
@@ -180,12 +180,6 @@ static void TAG(gamma_quad)(GLcontext *ctx, GLuint e0, GLuint e1, GLuint e2, GLu
     CARD32 vColor;
 
     vBegin = gmesa->Begin | B_PrimType_Quads;
-#if (IND & GAMMA_TRI_FOG_BIT)
-    vBegin |= B_FogEnable;
-#endif
-#if (IND & GAMMA_TRI_TEX_BIT)
-    vBegin |= B_TextureEnable;
-#endif
 
     CHECK_DMA_BUFFER(gmesa, 1);
     WRITE(gmesa->buf, Begin, vBegin);
