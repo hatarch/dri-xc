@@ -141,8 +141,11 @@ int main (int argc, char *argv[]) {
 	break;
       case DRIVER: {
 	  const char *name = (*GetScreenDriver) (dpy, screenNum);
-	  if (!name)
+	  if (!name) {
+	      fprintf (stderr, "Screen \"%d\" is not direct rendering capable.\n",
+		       screenNum);
 	      return 1;
+	  }
 	  printf ("%s", name);
 	  if (isatty (STDOUT_FILENO))
 	      printf ("\n");
@@ -150,11 +153,18 @@ int main (int argc, char *argv[]) {
       }
       case OPTIONS: {
 	  const char *name = (*GetScreenDriver) (dpy, screenNum), *options;
-	  if (!name)
+	  if (!name) {
+	      fprintf (stderr, "Screen \"%d\" is not direct rendering capable.\n",
+		       screenNum);
 	      return 1;
+	  }
 	  options = (*GetDriverConfig) (name);
-	  if (!options)
+	  if (!options) {
+	      fprintf (stderr,
+		       "Driver \"%s\" is not installed or does not support configuration.\n",
+		       name);
 	      return 1;
+	  }
 	  printf ("%s", options);
 	  if (isatty (STDOUT_FILENO))
 	      printf ("\n");
