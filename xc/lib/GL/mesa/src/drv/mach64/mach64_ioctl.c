@@ -189,7 +189,7 @@ void mach64FlushVerticesLocked( mach64ContextPtr mmesa )
       }
    }
 #else
-   fprintf(stderr, "idx = %u, offset=0x%08x, used=%u\n", buffer->idx, buffer->address, buffer->used );
+   /*fprintf(stderr, "idx = %u, offset=0x%08x, used=%u\n", buffer->idx, buffer->address, buffer->used );*/
    /* HACK!!!  This is evil shit...
     */
    if ( mmesa->dirty ) {
