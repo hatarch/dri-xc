@@ -146,31 +146,20 @@ static void Find_CreateScreenFuncs(Display *dpy,
 }
 
 
-/*
- * Free the createScreen array and libraryHandle array attached
- * to a __DRIdisplay struct.  Also, dlclose() any open libraries.
- */
-void driFreeDisplayData(Display *dpy, __DRIdisplay *pdisp)
-{
-    const int numScreens = ScreenCount(dpy);
-    int i;
-
-    for (i = 0; i < numScreens; i++) {
-        if (pdisp->libraryHandles[i])
-            dlclose(pdisp->libraryHandles[i]);
-    }
-
-    Xfree((char*) pdisp->createScreen);
-    Xfree((char*) pdisp->libraryHandles);
-}
-
-
 static void driDestroyDisplay(Display *dpy, void *private)
 {
     __DRIdisplayPrivate *pdpyp = (__DRIdisplayPrivate *)private;
 
-    if (pdpyp)
+    if (pdpyp) {
+        const int numScreens = ScreenCount(dpy);
+        int i;
+        for (i = 0; i < numScreens; i++) {
+            if (pdpyp->libraryHandles[i])
+                dlclose(pdpyp->libraryHandles[i]);
+        }
+        Xfree(pdpyp->libraryHandles);
 	Xfree(pdpyp);
+    }
 }
 
 
@@ -206,13 +195,13 @@ void *driCreateDisplay(Display *dpy, __DRIdisplay *pdisp)
        return NULL;
 
     /* allocate array of library handles */
-    pdisp->libraryHandles = (void **) Xmalloc(numScreens * sizeof(void*));
-    if (!pdisp->libraryHandles) {
+    pdpyp->libraryHandles = (void **) Xmalloc(numScreens * sizeof(void*));
+    if (!pdpyp->libraryHandles) {
        Xfree(pdisp->createScreen);
        return NULL;
     }
 
-    Find_CreateScreenFuncs(dpy, pdisp->createScreen, pdisp->libraryHandles);
+    Find_CreateScreenFuncs(dpy, pdisp->createScreen, pdpyp->libraryHandles);
 
     return (void *)pdpyp;
 }

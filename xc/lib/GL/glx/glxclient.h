@@ -85,12 +85,9 @@ struct __DRIdisplayRec {
     ** Methods to create the private DRI screen data and initialize the
     ** screen dependent methods.
     ** This is an array [indexed by screen number] of function pointers.
-    ** libraryHandles is an array [index by screen number] of handles
-    ** to the per-screen DRI drivers.
     */
     void *(**createScreen)(Display *dpy, int scrn, __DRIscreen *psc,
 			  int numConfigs, __GLXvisualConfig *config);
-    void **libraryHandles;
 
     /*
     ** Opaque pointer to private per display direct rendering data.
@@ -198,8 +195,6 @@ struct __DRIdrawableRec {
 ** dependent methods.
 */
 extern void *driCreateDisplay(Display *dpy, __DRIdisplay *pdisp);
-
-extern void driFreeDisplayData(Display *dpy, __DRIdisplay *pdisp);
 
 extern void DRI_glXUseXFont( Font font, int first, int count, int listbase );
 

@@ -44,6 +44,11 @@ struct __DRIdisplayPrivateRec {
     int major;
     int minor;
     int patch;
+
+    /*
+    ** Array of library handles [indexed by screen number]
+    */
+    void **libraryHandles;
 };
 
 typedef struct __DRIdisplayPrivateRec  __DRIdisplayPrivate;

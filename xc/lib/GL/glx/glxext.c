@@ -204,7 +204,7 @@ static int __glXFreeDisplayPrivate(XExtData *extension)
 #endif
 
 #ifdef GLX_DIRECT_RENDERING
-    driFreeDisplayData(priv->dpy, &priv->driDisplay);
+    XFree(priv->driDisplay.createScreen);
 #endif
 
     Xfree((char*) priv);
