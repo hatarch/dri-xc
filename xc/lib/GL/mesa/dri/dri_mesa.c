@@ -376,7 +376,7 @@ static Bool driMesaBindContext(Display *dpy, int scrn,
 	if (try) {
 	    if (psp->fullscreen && !psp->pSAREA->frame.fullscreen) {
 				/* Server has closed fullscreen mode */
-		psp->MesaAPI.CloseFullScreen(NULL);
+		__driMesaMessage("server closed fullscreen mode\n");
 		psp->fullscreen = NULL;
 	    }
 	    if (XF86DRIOpenFullScreen(dpy, scrn, draw)) {
