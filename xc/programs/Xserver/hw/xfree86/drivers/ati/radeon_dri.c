@@ -665,10 +665,6 @@ static Bool RADEONDRIAgpInit(RADEONInfoPtr info, ScreenPtr pScreen)
     /* Ring buffer is at AGP offset 0 */
     OUTREG(RADEON_AGP_BASE, info->ringHandle);
 
-				/* Enable bus mastering in PCI config
-				   space */
-    xf86EnablePciBusMaster(info->PciInfo, TRUE);
-
     return TRUE;
 }
 
@@ -1194,6 +1190,10 @@ Bool RADEONDRIScreenInit(ScreenPtr pScreen)
 	return FALSE;
     }
 #endif
+
+				/* Enable bus mastering in PCI config
+				   space */
+    xf86EnablePciBusMaster(info->PciInfo, TRUE);
 
 				/* DRIScreenInit doesn't add all the
                                    common mappings.  Add additional
