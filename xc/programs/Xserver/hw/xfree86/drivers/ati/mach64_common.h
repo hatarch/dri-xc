@@ -92,6 +92,7 @@ typedef struct {
 
    unsigned long fb_offset;
    unsigned long mmio_offset;
+   unsigned long ring_offset;
    unsigned long buffers_offset;
    unsigned long agp_textures_offset;
 } drmMach64Init;

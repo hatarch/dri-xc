@@ -47,6 +47,13 @@ typedef struct {
    drmSize agpSize;
    int agpMode;
 
+   /* DMA descriptor ring */
+   unsigned long     ringStart;        /* Offset into AGP space */
+   drmHandle         ringHandle;       /* Handle from drmAddMap */
+   drmSize           ringMapSize;      /* Size of map */
+   int               ringSize;         /* Size of ring (in kB) */
+   drmAddress        ringMap;          /* Map */
+
    /* vertex buffer data */
    unsigned long     bufferStart;      /* Offset into AGP space */
    drmHandle         bufferHandle;     /* Handle from drmAddMap */

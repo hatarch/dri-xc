@@ -652,6 +652,7 @@ static Bool ATIDRIAgpInit( ScreenPtr pScreen )
    pATIDRIServer->agpSize = ATI_DEFAULT_AGP_SIZE;
    pATIDRIServer->agpMode = ATI_DEFAULT_AGP_MODE;
    pATIDRIServer->bufferSize = ATI_DEFAULT_BUFFER_SIZE;
+   pATIDRIServer->ringSize = 16; /* 16 kB ring */
 
    if ( drmAgpAcquire( pATI->drmFD ) < 0 ) {
       xf86DrvMsg( pScreen->myNum, X_WARNING, "[agp] AGP not available\n" );
@@ -742,6 +743,9 @@ static Bool ATIDRIAgpInit( ScreenPtr pScreen )
       return FALSE;
    }
 
+   xf86DrvMsg(pScreen->myNum, X_INFO,
+	      "[agp] Using %d kB for DMA descriptor ring\n", pATIDRIServer->ringSize);
+
    if (pATI->OptionBufferSize) {
       if (pATI->OptionBufferSize < 1 || pATI->OptionBufferSize > pATIDRIServer->agpSize  ) {
 	 xf86DrvMsg( pScreen->myNum, X_ERROR, "[agp] Illegal DMA buffers size: %d MB\n",
@@ -765,11 +769,13 @@ static Bool ATIDRIAgpInit( ScreenPtr pScreen )
    }
 
    pATIDRIServer->agpTexSize    = pATIDRIServer->agpSize - pATIDRIServer->bufferSize;
-   xf86DrvMsg(pScreen->myNum, X_INFO,
-	      "[agp] Using %d MB for AGP textures\n", pATIDRIServer->agpTexSize);
+
+   /* Reserve space for the DMA descriptor ring */
+   pATIDRIServer->ringStart   = pATIDRIServer->agpOffset;
+   pATIDRIServer->ringMapSize = pATIDRIServer->ringSize*1024; /* ringSize is in kB */
 
    /* Reserve space for the vertex buffer */
-   pATIDRIServer->bufferStart   = pATIDRIServer->agpOffset;
+   pATIDRIServer->bufferStart   = pATIDRIServer->ringStart + pATIDRIServer->ringMapSize;
    pATIDRIServer->bufferMapSize = pATIDRIServer->bufferSize*1024*1024;
     
    /* Reserve the rest for AGP textures */
@@ -779,6 +785,30 @@ static Bool ATIDRIAgpInit( ScreenPtr pScreen )
    if (l < MACH64_LOG_TEX_GRANULARITY) l = MACH64_LOG_TEX_GRANULARITY;
    pATIDRIServer->agpTexMapSize   = (s >> l) << l;
    pATIDRIServer->log2AGPTexGran  = l;
+
+   xf86DrvMsg(pScreen->myNum, X_INFO,
+	      "[agp] Using %d kB for AGP textures\n", pATIDRIServer->agpTexMapSize/1024);
+
+   /* Map DMA descriptor ring */
+   if ( drmAddMap( pATI->drmFD, pATIDRIServer->ringStart, pATIDRIServer->ringMapSize,
+		   DRM_AGP, DRM_RESTRICTED, &pATIDRIServer->ringHandle ) < 0 ) {
+      xf86DrvMsg( pScreen->myNum, X_ERROR,
+		  "[agp] Could not add ring mapping\n" );
+      return FALSE;
+   }
+   xf86DrvMsg( pScreen->myNum, X_INFO,
+	       "[agp] ring handle = 0x%08lx\n",
+	       pATIDRIServer->ringHandle );
+
+   if ( drmMap( pATI->drmFD, pATIDRIServer->ringHandle,
+		pATIDRIServer->ringMapSize, &pATIDRIServer->ringMap ) < 0 ) {
+      xf86DrvMsg( pScreen->myNum, X_ERROR,
+		  "[agp] Could not map ring\n" );
+      return FALSE;
+   }
+   xf86DrvMsg( pScreen->myNum, X_INFO,
+	       "[agp] Ring mapped at 0x%08lx\n",
+	       (unsigned long)pATIDRIServer->ringMap );
 
    /* Map vertex buffers */
    if ( drmAddMap( pATI->drmFD, pATIDRIServer->bufferStart, pATIDRIServer->bufferMapSize,
@@ -853,8 +883,7 @@ static Bool ATIDRIAgpInit( ScreenPtr pScreen )
       cntl &= ~HIGH_PRIORITY_READ_EN;
    }
 
-   /* Vertex buffers are at AGP offset 0 */
-   outm( AGP_BASE, pATIDRIServer->bufferHandle );
+   outm( AGP_BASE, drmAgpBase(pATI->drmFD) );
    outm( AGP_CNTL, cntl );
 
    return TRUE;
@@ -906,12 +935,13 @@ static Bool ATIDRIKernelInit( ScreenPtr pScreen )
    info.back_offset		= pATIDRIServer->backOffset;
    info.back_pitch		= pATIDRIServer->backPitch;
 
-   info.depth_bpp		= 16; /*pATI->bitsPerPixel;*/
+   info.depth_bpp		= 16;
    info.depth_offset		= pATIDRIServer->depthOffset;
    info.depth_pitch		= pATIDRIServer->depthPitch;
 
    info.fb_offset		= pATI->LinearBase;
    info.mmio_offset		= pATIDRIServer->regsHandle;
+   info.ring_offset		= pATIDRIServer->ringHandle;
    info.buffers_offset		= pATIDRIServer->bufferHandle;
    info.agp_textures_offset	= pATIDRIServer->agpTexHandle;
 
