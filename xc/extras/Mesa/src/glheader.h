@@ -61,7 +61,6 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
-#include <unistd.h>
 #if defined(__linux__) && defined(__i386__)
 #include <fpu_control.h>
 #endif
