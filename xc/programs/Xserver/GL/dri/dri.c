@@ -92,24 +92,6 @@ static void    DRIDestroyDummyContext(ScreenPtr pScreen, Bool hasCtxPriv);
 				   messages later, based on verbosity
 				   level. */
 
-/* Support for adding the version number to the end of the kernel module
- * name.
- */
-
-#define __STRINGIFY(x)		#x
-#define STRINGIFY(x)		__STRINGIFY(x)
-
-#define XF86_V_MAJOR_STR	STRINGIFY(XF86_VERSION_MAJOR)
-#define XF86_V_MINOR_STR	STRINGIFY(XF86_VERSION_MINOR)
-#define XF86_V_PATCH_STR	STRINGIFY(XF86_VERSION_PATCH)
-
-#if (defined(__STDC__) && !defined(UNIXCPP)) || defined(ANSICPP)
-#define XF86_V_STR	XF86_V_MAJOR_STR##"_"##XF86_V_MINOR_STR##"_"##XF86_V_PATCH_STR
-#else
-#define XF86_V_STR	XF86_V_MAJOR_STR/**/"_"/**/XF86_V_MINOR_STR/**/"_"/**/XF86_V_PATCH_STR
-#endif
-
-
 /*
  * Since we're already referencing things from the XFree86 common layer in
  * this file, we'd might as well just call xf86VDrvMsgVerb, and have
@@ -135,7 +117,6 @@ DRIScreenInit(ScreenPtr pScreen, DRIInfoPtr pDRIInfo, int *pDRMFD)
     int                 reserved_count;
     int	                i, fd, drmWasAvailable;
     Bool                xineramaInCore = FALSE;
-    char		*drmDriverName;
 
     if (DRIGeneration != serverGeneration) {
 	if ((DRIScreenPrivIndex = AllocateScreenPrivateIndex()) < 0)
@@ -166,26 +147,10 @@ DRIScreenInit(ScreenPtr pScreen, DRIInfoPtr pDRIInfo, int *pDRMFD)
 
     drmWasAvailable = drmAvailable();
 
-    drmDriverName = (char *) xcalloc(1, 
-				     strlen(pDRIInfo->drmDriverName) +
-				     strlen(XF86_V_STR) + 2);
-
-    if (!drmDriverName) {
-        pScreen->devPrivates[DRIScreenPrivIndex].ptr = NULL;
-        return FALSE;
-    }
-
-    sprintf(drmDriverName, "%s-%s",
-	    pDRIInfo->drmDriverName,
-	    XF86_V_STR);
-
-    pDRIInfo->drmDriverName = drmDriverName;
-
     /* Note that drmOpen will try to load the kernel module, if needed. */
     fd = drmOpen(pDRIInfo->drmDriverName, NULL /*pDRIInfo->busIdString*/);
     if (fd < 0) {
         /* failed to open DRM */
-        xfree(drmDriverName);
         pScreen->devPrivates[DRIScreenPrivIndex].ptr = NULL;
         DRIDrvMsg(pScreen->myNum, X_INFO,
                   "[drm] drmOpen failed\n");
@@ -195,13 +160,12 @@ DRIScreenInit(ScreenPtr pScreen, DRIInfoPtr pDRIInfo, int *pDRMFD)
     if (!drmWasAvailable) {
        /* drmOpen loaded the kernel module, print a message to say so */
        DRIDrvMsg(pScreen->myNum, X_INFO,
-                 "[drm] loaded kernel module \"%s\"\n",
+                 "[drm] loaded kernel module for \"%s\" driver\n",
                  pDRIInfo->drmDriverName);
     }
 
     pDRIPriv = (DRIScreenPrivPtr) xcalloc(1, sizeof(DRIScreenPrivRec));
     if (!pDRIPriv) {
-        xfree(drmDriverName);
         pScreen->devPrivates[DRIScreenPrivIndex].ptr = NULL;
         return FALSE;
     }
@@ -217,7 +181,6 @@ DRIScreenInit(ScreenPtr pScreen, DRIInfoPtr pDRIInfo, int *pDRMFD)
     pDRIPriv->createDummyCtxPriv = pDRIInfo->createDummyCtxPriv;
 
     if (drmSetBusid(pDRIPriv->drmFD, pDRIPriv->pDriverInfo->busIdString) < 0) {
-        xfree(drmDriverName);
 	pDRIPriv->directRenderingSupport = FALSE;
 	pScreen->devPrivates[DRIScreenPrivIndex].ptr = NULL;
 	drmClose(pDRIPriv->drmFD);
@@ -240,7 +203,6 @@ DRIScreenInit(ScreenPtr pScreen, DRIInfoPtr pDRIInfo, int *pDRMFD)
 		   DRM_CONTAINS_LOCK,
 		   &pDRIPriv->hSAREA) < 0)
     {
-        xfree(drmDriverName);
 	pDRIPriv->directRenderingSupport = FALSE;
 	pScreen->devPrivates[DRIScreenPrivIndex].ptr = NULL;
 	drmClose(pDRIPriv->drmFD);
@@ -257,7 +219,6 @@ DRIScreenInit(ScreenPtr pScreen, DRIInfoPtr pDRIInfo, int *pDRMFD)
 		pDRIPriv->pDriverInfo->SAREASize,
 		(drmAddressPtr)(&pDRIPriv->pSAREA)) < 0)
     {
-        xfree(drmDriverName);
 	pDRIPriv->directRenderingSupport = FALSE;
 	pScreen->devPrivates[DRIScreenPrivIndex].ptr = NULL;
 	drmClose(pDRIPriv->drmFD);
@@ -276,7 +237,6 @@ DRIScreenInit(ScreenPtr pScreen, DRIInfoPtr pDRIInfo, int *pDRMFD)
 		   0,
 		   &pDRIPriv->hFrameBuffer) < 0)
     {
-        xfree(drmDriverName);
 	pDRIPriv->directRenderingSupport = FALSE;
 	pScreen->devPrivates[DRIScreenPrivIndex].ptr = NULL;
 	drmUnmap(pDRIPriv->pSAREA, pDRIPriv->pDriverInfo->SAREASize);
@@ -515,11 +475,6 @@ DRICloseScreen(ScreenPtr pScreen)
 	}
 
 	drmClose(pDRIPriv->drmFD);
-
-        if(pDRIPriv->pDriverInfo->drmDriverName) {
-	    xfree(pDRIPriv->pDriverInfo->drmDriverName);
-	    pDRIPriv->pDriverInfo->drmDriverName = NULL;
-	}
 
 	xfree(pDRIPriv);
 	pScreen->devPrivates[DRIScreenPrivIndex].ptr = NULL;
