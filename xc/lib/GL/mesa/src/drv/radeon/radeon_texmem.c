@@ -63,8 +63,9 @@ void radeonDestroyTexObj( radeonContextPtr rmesa, radeonTexObjPtr t )
 
    if ( t->tObj )
       t->tObj->DriverData = NULL;
-   if ( t->bound )
-      rmesa->CurrentTexObj[t->bound-1] = NULL;
+
+   if ( t->bound & TEX_0 ) rmesa->CurrentTexObj[0] = NULL;
+   if ( t->bound & TEX_1 ) rmesa->CurrentTexObj[1] = NULL;
 
    remove_from_list( t );
    FREE( t );
@@ -392,7 +393,7 @@ int radeonUploadTexImages( radeonContextPtr rmesa, radeonTexObjPtr t )
 
    if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s( %p, %p )\n",
-	       __FUNCTION__, rmesa->glCtx, t );
+	       __FUNCTION__, rmesa->glCtx, t->tObj );
    }
 
    if ( !t )

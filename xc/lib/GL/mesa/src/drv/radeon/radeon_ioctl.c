@@ -618,12 +618,6 @@ static GLbitfield radeonDDClear( GLcontext *ctx, GLbitfield mask,
    }
 #endif
 
-#if 0
-   if ( rmesa->dirty & ~RADEON_UPLOAD_CLIPRECTS ) {
-      radeonEmitHwStateLocked( rmesa );
-   }
-#endif
-
    for ( i = 0 ; i < rmesa->numClipRects ; ) {
       GLint nr = MIN2( i + RADEON_NR_SAREA_CLIPRECTS, rmesa->numClipRects );
       XF86DRIClipRectPtr box = rmesa->pClipRects;

@@ -34,6 +34,10 @@
 /*** Internal functions ***/
 
 
+extern GLint
+_mesa_base_tex_format( GLcontext *ctx, GLint format );
+
+
 extern struct gl_texture_image *
 _mesa_alloc_texture_image( void );
 

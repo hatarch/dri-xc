@@ -155,7 +155,7 @@ static void tdfxTMDumpTexMem( tdfxContextPtr fxMesa )
 #ifdef TEXSANITY
 static void fubar( void )
 {
-   /* What am I meant to do??? */
+   /* GH: What am I meant to do??? */
 }
 
 /* Sanity Check

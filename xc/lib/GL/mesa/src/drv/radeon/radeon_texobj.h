@@ -40,6 +40,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon_sarea.h"
 #include "mm.h"
 
+#define TEX_0 1
+#define TEX_1 2
+
 typedef struct radeon_tex_obj radeonTexObj, *radeonTexObjPtr;
 
 /* Texture object in locally shared texture space.

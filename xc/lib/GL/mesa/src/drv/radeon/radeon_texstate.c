@@ -673,7 +673,7 @@ static void radeonUpdateTextureEnv( GLcontext *ctx, int unit )
    GLuint i, numColorArgs = 0, numAlphaArgs = 0;
    GLuint op;
 
-   if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
+   if ( RADEON_DEBUG & DEBUG_VERBOSE_MSG ) {
       fprintf( stderr, "%s( %p, %d )\n",
 	       __FUNCTION__, ctx, unit );
    }
@@ -1022,7 +1022,7 @@ static void radeonUpdateTextureObject( GLcontext *ctx, int unit )
    radeonTexObjPtr t;
    GLuint enabled;
 
-   if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
+   if ( RADEON_DEBUG & DEBUG_VERBOSE_MSG ) {
       fprintf( stderr, "%s( %p, %d )\n",
 	       __FUNCTION__, ctx, unit );
    }
@@ -1053,13 +1053,12 @@ static void radeonUpdateTextureObject( GLcontext *ctx, int unit )
 
    /* Force any texture images to be loaded into the hardware */
    if ( t->dirty_images ) {
+      if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
+	 fprintf( stderr, "   t->dirty_images = 0x%x\n", t->dirty_images );
+      }
       radeonSetTexImages( rmesa, tObj );
       rmesa->dirty |= (RADEON_UPLOAD_TEX0IMAGES << unit);
    }
-
-   /* Bind to the given texture unit */
-   rmesa->CurrentTexObj[unit] = t;
-   t->bound = unit + 1;
 
    if ( t->memBlock )
       radeonUpdateTexLRU( rmesa, t );
@@ -1087,12 +1086,6 @@ void radeonUpdateTextureState( GLcontext *ctx )
 
    /* Clear any texturing fallbacks */
    rmesa->Fallback &= ~RADEON_FALLBACK_TEXTURE;
-
-   /* Unbind any currently bound textures */
-   if ( rmesa->CurrentTexObj[0] ) rmesa->CurrentTexObj[0]->bound = 0;
-   if ( rmesa->CurrentTexObj[1] ) rmesa->CurrentTexObj[1]->bound = 0;
-   rmesa->CurrentTexObj[0] = NULL;
-   rmesa->CurrentTexObj[1] = NULL;
 
    /* Disable all texturing until it is known to be good */
    rmesa->setup.pp_cntl &= ~(RADEON_TEX_ENABLE_MASK |
