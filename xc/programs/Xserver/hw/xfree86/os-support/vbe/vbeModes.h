@@ -24,9 +24,9 @@
  * dealings in this Software without prior written authorization from
  * the author(s).
  *
- * Authors: David Dawes <dawes@tungstengraphics.com>
+ * Authors: David Dawes <dawes@xfree86.org>
  *
- * $DHD: xc/programs/Xserver/hw/xfree86/os-support/vbe/vbeModes.h,v 1.1.2.4 2002/07/30 18:42:33 dawes Exp $
+ * $XFree86: xc/programs/Xserver/hw/xfree86/os-support/vbe/vbeModes.h,v 1.1 2002/08/06 13:46:28 dawes Exp $
  */
 
 #ifndef _VBE_MODES_H
@@ -77,8 +77,8 @@ extern void VBESetModeParameters(ScrnInfoPtr pScrn, vbeInfoPtr pVbe);
 
 
 /*
- * Note: These are alternatives to the standard helpers.  In most
- * cases they should simply call the standard helpers.
+ * Note: These are alternatives to the standard helpers.  They should
+ * usually just wrap the standard helpers.
  */
 extern int VBEValidateModes(ScrnInfoPtr scrp, DisplayModePtr availModes,
 			    char **modeNames, ClockRangePtr clockRanges,

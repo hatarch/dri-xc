@@ -1,5 +1,5 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis_dac.h,v 1.4 2002/01/17 09:57:30 eich Exp $ */
-int SiScompute_vclk(int Clock, int *out_n, int *out_dn, int *out_div, 
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis_dac.h,v 1.5 2002/04/04 14:05:48 eich Exp $ */
+int sis_compute_vclk(int Clock, int *out_n, int *out_dn, int *out_div, 
 	     			    int *out_sbit, int *out_scale);
 void SISDACPreInit(ScrnInfoPtr pScrn);
 unsigned int SiSddc1Read(ScrnInfoPtr pScrn);

@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/programs/Xserver/render/mipict.c,v 1.10 2001/07/19 04:42:10 keithp Exp $
+ * $XFree86: xc/programs/Xserver/render/mipict.c,v 1.12 2002/09/26 02:56:52 keithp Exp $
  *
  * Copyright © 1999 Keith Packard
  *
@@ -290,6 +290,9 @@ miClipPictureSrc (RegionPtr	pRegion,
 		  int		dx,
 		  int		dy)
 {
+    /* XXX what to do with clipping from transformed pictures? */
+    if (pPicture->transform)
+	return TRUE;
     if (pPicture->repeat)
     {
 	if (pPicture->clientClipType != CT_NONE)
@@ -492,5 +495,15 @@ miPictureInit (ScreenPtr pScreen, PictFormatPtr formats, int nformats)
     ps->InitIndexed = miInitIndexed;
     ps->CloseIndexed = miCloseIndexed;
     ps->UpdateIndexed = miUpdateIndexed;
+
+    /* MI rendering routines */
+    ps->Composite	= 0;			/* requires DDX support */
+    ps->Glyphs		= miGlyphs;
+    ps->CompositeRects	= miCompositeRects;
+    ps->Trapezoids	= miTrapezoids;
+    ps->Triangles	= miTriangles;
+    ps->TriStrip	= miTriStrip;
+    ps->TriFan		= miTriFan;
+    
     return TRUE;
 }

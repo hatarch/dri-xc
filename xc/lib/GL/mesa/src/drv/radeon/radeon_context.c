@@ -421,6 +421,7 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    radeonInitSwtcl( ctx );
 
    rmesa->do_irqs = (rmesa->radeonScreen->irq && !getenv("RADEON_NO_IRQS"));
+   rmesa->irqsEmitted = 0;
    rmesa->iw.irq_seq = -1;
 
    rmesa->do_usleeps = !getenv("RADEON_NO_USLEEPS");
@@ -544,6 +545,7 @@ radeonDestroyContext( __DRIcontextPrivate *driContextPriv )
 
    /* check if we're deleting the currently bound context */
    if (rmesa == current) {
+      RADEON_FIREVERTICES( rmesa );
       _mesa_make_current2(NULL, NULL, NULL);
    }
 
@@ -564,8 +566,6 @@ radeonDestroyContext( __DRIcontextPrivate *driContextPriv )
       radeonReleaseArrays( rmesa->glCtx, ~0 );
       if (rmesa->dma.current.buf)
 	 radeonReleaseDmaRegion( rmesa, &rmesa->dma.current, __FUNCTION__ );
-
-      RADEON_FIREVERTICES( rmesa );
 
       if (!rmesa->TclFallback & RADEON_TCL_FALLBACK_TCL_DISABLE)
 	 if (!getenv("RADEON_NO_VTXFMT"))

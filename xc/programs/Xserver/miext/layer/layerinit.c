@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/programs/Xserver/miext/layer/layerinit.c,v 1.4 2001/10/28 03:34:16 tsi Exp $
+ * $XFree86: xc/programs/Xserver/miext/layer/layerinit.c,v 1.5 2002/10/03 22:50:21 keithp Exp $
  *
  * Copyright © 2001 Keith Packard, member of The XFree86 Project, Inc.
  *
@@ -230,7 +230,7 @@ LayerCreate (ScreenPtr		pScreen,
 	     PixmapPtr		pPixmap,
 	     ShadowUpdateProc	update,
 	     ShadowWindowProc	window,
-	     int		rotate,
+	     int		randr,
 	     void		*closure)
 {
     layerScrPriv(pScreen);
@@ -254,7 +254,7 @@ LayerCreate (ScreenPtr		pScreen,
     pLay->pPixmap = pPixmap;
     pLay->update = update;
     pLay->window = window;
-    pLay->rotate = rotate;
+    pLay->randr = randr;
     pLay->closure = closure;
     if (pPixmap == LAYER_SCREEN_PIXMAP)
 	pLay->freePixmap = FALSE;

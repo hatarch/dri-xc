@@ -1,4 +1,4 @@
-/* $XFree86$ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/radeon/radeon_ioctl.c,v 1.7 2002/09/16 18:05:19 eich Exp $ */
 /**************************************************************************
 
 Copyright 2000, 2001 ATI Technologies Inc., Ontario, Canada, and
@@ -31,7 +31,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  * Authors:
  *   Kevin E. Martin <martin@valinux.com>
  *   Gareth Hughes <gareth@valinux.com>
- *   Keith Whitwell <keithw@tungstengraphics.com>
+ *   Keith Whitwell <keith@tungstengraphics.com>
  *
  */
 
@@ -615,93 +615,96 @@ void radeonAllocDmaRegionVerts( radeonContextPtr rmesa,
  * SwapBuffers with client-side throttling
  */
 
-#define RADEON_MAX_OUTSTANDING	2
-
-static void delay( void ) {
-/* Prevent an optimizing compiler from removing a spin loop */
-}
-
-static int radeonWaitForFrameCompletion( radeonContextPtr rmesa )
+static CARD32 radeonGetLastFrame (radeonContextPtr rmesa) 
 {
-   RADEONSAREAPrivPtr sarea = rmesa->sarea;
-   int fd = rmesa->dri.fd;
-   int wait = 0;
+   unsigned char *RADEONMMIO = rmesa->radeonScreen->mmio.map;
+   int ret;
+   CARD32 frame;
 
-   if (rmesa->do_irqs) {
-      int ret;
-      drmRadeonIrqWait *iw = &rmesa->iw;
-      drmRadeonIrqEmit ie;
+   if (rmesa->dri.screen->drmMinor >= 4) {
+      drmRadeonGetParam gp;
 
-      /* if there was a previous frame, wait for its IRQ */
-      if (iw->irq_seq != -1) {
-         UNLOCK_HARDWARE( rmesa ); 
-         do {
-	    ret = drmCommandWrite( fd, DRM_RADEON_IRQ_WAIT, iw, sizeof(*iw) );
-	 } while (ret && errno == EINTR);
-         if ( ret ) {
-            fprintf( stderr, "%s: drmRadeonIrqWait: %d\n", __FUNCTION__, ret );
-            exit(1);
-         }
-         LOCK_HARDWARE( rmesa ); 
-      }
+      gp.param = RADEON_PARAM_LAST_FRAME;
+      gp.value = (int *)&frame;
+      ret = drmCommandWriteRead( rmesa->dri.fd, DRM_RADEON_GETPARAM,
+				 &gp, sizeof(gp) );
+   } 
+   else
+      ret = -EINVAL;
 
-      /* emit an IRQ for this frame, will be waited for after the next frame */
-      ie.irq_seq = &iw->irq_seq;
-      ret = drmCommandWriteRead( fd, DRM_RADEON_IRQ_EMIT, &ie, sizeof(ie) );
-      if ( ret ) {
-         fprintf( stderr, "%s: drmRadeonIrqEmit: %d\n", __FUNCTION__, ret );
-         exit(1);
-      }
-   } else {
-      unsigned char *RADEONMMIO = rmesa->radeonScreen->mmio.map;
-      CARD32 frame;
-
-      while ( 1 ) {
-         int ret;
-
-         if (rmesa->dri.screen->drmMinor >= 4) {
-            drmRadeonGetParam gp;
-
-            gp.param = RADEON_PARAM_LAST_FRAME;
-            gp.value = (int *)&frame;
-            ret = drmCommandWriteRead( fd, DRM_RADEON_GETPARAM, &gp, sizeof(gp) );
-         } else
-            ret = -EINVAL;
-
-         if ( ret == -EINVAL ) {
-            frame = INREG( RADEON_LAST_FRAME_REG );
-         } else if ( ret ) {
-            fprintf( stderr, "%s: drmRadeonGetParam: %d\n", __FUNCTION__, ret );
-            exit(1);
-         }
-         if ( RADEON_DEBUG & DEBUG_IOCTL ) {
-            fprintf( stderr, "%s( %d )\n", __FUNCTION__, (int)frame );
-            if ( ret ) fprintf( stderr, " ( RADEON_LAST_FRAME register read directly )\n" );
-         }
-
-         if ( sarea->last_frame - frame <= RADEON_MAX_OUTSTANDING ) {
-            break;
-         }
-         wait++;
-
-	 if (rmesa->do_usleeps) {
-	    UNLOCK_HARDWARE( rmesa );
-	    do_usleep(1, __FUNCTION__);
-	    LOCK_HARDWARE( rmesa );
-	 } else {
-	    int i;
-	    /* Spin in place a bit so we aren't hammering the bus */
-	    for ( i = 0 ; i < 1024 ; i++ ) {
-	       delay();
-	    }
-	 }
-      }
+   if ( ret == -EINVAL ) {
+      frame = INREG( RADEON_LAST_FRAME_REG );
+   } 
+   else if ( ret ) {
+      fprintf( stderr, "%s: drmRadeonGetParam: %d\n", __FUNCTION__, ret );
+      exit(1);
    }
 
-   if ( RADEON_DEBUG & DEBUG_IOCTL )
-      fprintf(stderr, "%s( done, wait=%d )\n", __FUNCTION__, wait);
+   return frame;
+}
 
-   return wait;
+static void radeonEmitIrqLocked( radeonContextPtr rmesa )
+{
+   drmRadeonIrqEmit ie;
+   int ret;
+
+   ie.irq_seq = &rmesa->iw.irq_seq;
+   ret = drmCommandWriteRead( rmesa->dri.fd, DRM_RADEON_IRQ_EMIT, 
+			      &ie, sizeof(ie) );
+   if ( ret ) {
+      fprintf( stderr, "%s: drmRadeonIrqEmit: %d\n", __FUNCTION__, ret );
+      exit(1);
+   }
+}
+
+
+static void radeonWaitIrq( radeonContextPtr rmesa )
+{
+   int ret;
+
+   do {
+      ret = drmCommandWrite( rmesa->dri.fd, DRM_RADEON_IRQ_WAIT,
+			     &rmesa->iw, sizeof(rmesa->iw) );
+   } while (ret && (errno == EINTR || errno == EAGAIN));
+
+   if ( ret ) {
+      fprintf( stderr, "%s: drmRadeonIrqWait: %d\n", __FUNCTION__, ret );
+      exit(1);
+   }
+}
+
+
+static void radeonWaitForFrameCompletion( radeonContextPtr rmesa )
+{
+   RADEONSAREAPrivPtr sarea = rmesa->sarea;
+
+   if (rmesa->do_irqs) {
+      if (radeonGetLastFrame(rmesa) < sarea->last_frame) {
+	 if (!rmesa->irqsEmitted) {
+	    while (radeonGetLastFrame (rmesa) < sarea->last_frame)
+	       ;
+	 }
+	 else {
+	    UNLOCK_HARDWARE( rmesa ); 
+	    radeonWaitIrq( rmesa );	
+	    LOCK_HARDWARE( rmesa ); 
+	 }
+	 rmesa->irqsEmitted = 10;
+      }
+
+      if (rmesa->irqsEmitted) {
+	 radeonEmitIrqLocked( rmesa );
+	 rmesa->irqsEmitted--;
+      }
+   } 
+   else {
+      while (radeonGetLastFrame (rmesa) < sarea->last_frame) {
+	 UNLOCK_HARDWARE( rmesa ); 
+	 if (rmesa->do_usleeps) 
+	    do_usleep(1, __FUNCTION__); 
+	 LOCK_HARDWARE( rmesa ); 
+      }
+   }
 }
 
 /* Copy the back color buffer to the front color buffer.
@@ -729,12 +732,7 @@ void radeonCopyBuffer( const __DRIdrawablePrivate *dPriv )
    /* Throttle the frame rate -- only allow one pending swap buffers
     * request at a time.
     */
-   if ( !radeonWaitForFrameCompletion( rmesa ) ) {
-      rmesa->hardwareWentIdle = 1;
-   } else {
-      rmesa->hardwareWentIdle = 0;
-   }
-
+   radeonWaitForFrameCompletion( rmesa );
    radeonWaitForVBlank( rmesa );
 
    nbox = rmesa->dri.drawable->numClipRects; /* must be in locked region */
@@ -797,12 +795,7 @@ void radeonPageFlip( const __DRIdrawablePrivate *dPriv )
    /* Throttle the frame rate -- only allow one pending swap buffers
     * request at a time.
     */
-   if ( !radeonWaitForFrameCompletion( rmesa ) ) {
-      rmesa->hardwareWentIdle = 1;
-   } else {
-      rmesa->hardwareWentIdle = 0;
-   }
-
+   radeonWaitForFrameCompletion( rmesa );
    radeonWaitForVBlank( rmesa );
 
    ret = drmCommandNone( rmesa->dri.fd, DRM_RADEON_FLIP );
@@ -921,15 +914,11 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
       if ( sarea->last_clear - clear <= RADEON_MAX_CLEARS ) {
 	 break;
       }
+
       if ( rmesa->do_usleeps ) {
 	 UNLOCK_HARDWARE( rmesa );
 	 do_usleep(1, __FUNCTION__);
 	 LOCK_HARDWARE( rmesa );
-      } else {
-	 /* Spin in place a bit so we aren't hammering the bus */
-	 for ( i = 0 ; i < 1024 ; i++ ) {
-	    delay();
-	 }
       }
    }
 
@@ -1050,7 +1039,7 @@ void radeonWaitForVBlank( radeonContextPtr rmesa )
 	return;
 
     if ( getenv("LIBGL_SYNC_REFRESH") ) {
-	/* Wait for at least one vertical blank since the last call */
+	/* Wait for until the next vertical blank */
 	vbl.type = DRM_VBLANK_RELATIVE;
 	vbl.sequence = 1;
     } else if ( getenv("LIBGL_THROTTLE_REFRESH") ) {
@@ -1074,37 +1063,6 @@ void radeonWaitForVBlank( radeonContextPtr rmesa )
     rmesa->vbl_seq = vbl.sequence;
 
     LOCK_HARDWARE( rmesa );
-}
-
-
-void radeonGetAllParams( radeonContextPtr rmesa )
-{
-   int ret;
-   drmRadeonGetParam gp;
-
-   gp.param = RADEON_PARAM_AGP_BUFFER_OFFSET;
-   gp.value = &rmesa->dri.agp_buffer_offset;
-
-   ret = drmCommandWriteRead( rmesa->dri.fd,
-			      DRM_RADEON_GETPARAM,
-			      &gp, sizeof(gp));
-   if (ret) {
-      fprintf(stderr, "drmRadeonGetParam (RADEON_PARAM_AGP_BUFFER_OFFSET): %d\n", ret);
-      exit(1);
-   }
-
-   if ( rmesa->dri.drmMinor >= 6 ) {
-      gp.param = RADEON_PARAM_IRQ_NR;
-      gp.value = &rmesa->radeonScreen->irq;
-
-         ret = drmCommandWriteRead( rmesa->dri.fd,
-				    DRM_RADEON_GETPARAM,
-				    &gp, sizeof(gp));
-	 if (ret) {
-	    fprintf(stderr, "drmRadeonGetParam (RADEON_PARAM_IRQ): %d\n", ret);
-	    exit(1);
-	 }
-   }
 }
 
 void radeonFlush( GLcontext *ctx )
@@ -1133,30 +1091,12 @@ void radeonFinish( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    radeonFlush( ctx );
+
    if (rmesa->do_irqs) {
-      int fd = rmesa->dri.fd;
-      int ret;
-
-      drmRadeonIrqEmit ie;
-      drmRadeonIrqWait iw;
-
-      ie.irq_seq = &iw.irq_seq;
-
       LOCK_HARDWARE( rmesa );
-      ret = drmCommandWriteRead( fd, DRM_RADEON_IRQ_EMIT, &ie, sizeof(ie) );
-      if ( ret ) {
-	 fprintf( stderr, "%s: drmRadeonIrqEmit: %d\n", __FUNCTION__, ret );
-	 exit(1);
-      }
+      radeonEmitIrqLocked( rmesa );
       UNLOCK_HARDWARE( rmesa );
-
-      do {
-	 ret = drmCommandWrite( fd, DRM_RADEON_IRQ_WAIT, &iw, sizeof(iw) );
-      } while (ret && errno == EINTR);
-      if ( ret ) {
-	 fprintf( stderr, "%s: drmRadeonIrqWait: %d\n", __FUNCTION__, ret );
-	 exit(1);
-      }
+      radeonWaitIrq( rmesa );
    }
    else
       radeonWaitForIdle( rmesa );
@@ -1168,9 +1108,5 @@ void radeonInitIoctlFuncs( GLcontext *ctx )
     ctx->Driver.Clear = radeonClear;
     ctx->Driver.Finish = radeonFinish;
     ctx->Driver.Flush = radeonFlush;
-    
-    if (RADEON_CONTEXT(ctx)->dri.drmMinor >= 3) {
-       radeonGetAllParams( RADEON_CONTEXT( ctx ) );
-    }
 }
 

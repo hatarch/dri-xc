@@ -27,7 +27,7 @@
  *
  * Authors:	Harold L Hunt II
  */
-/* $XFree86: xc/programs/Xserver/hw/xwin/winblock.c,v 1.4 2001/11/21 08:51:24 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xwin/winblock.c,v 1.5 2002/10/17 08:18:22 alanh Exp $ */
 
 #include "win.h"
 
@@ -42,8 +42,11 @@ winBlockHandler (int nScreen,
   MSG			msg;
 
   /* Process all messages on our queue */
-  while (PeekMessage (&msg, pScreenPriv->hwndScreen, 0, 0, PM_REMOVE))
+  while (PeekMessage (&msg, NULL, 0, 0, PM_REMOVE))
     {
-      DispatchMessage (&msg);
+      if (g_hDlgDepthChange == 0 || !IsDialogMessage (g_hDlgDepthChange, &msg))
+	{
+	  DispatchMessage (&msg);
+	}
     }
 }

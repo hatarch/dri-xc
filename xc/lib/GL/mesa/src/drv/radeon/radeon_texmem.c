@@ -1,4 +1,4 @@
-/* $XFree86$ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/radeon/radeon_texmem.c,v 1.4 2002/09/16 18:05:20 eich Exp $ */
 /**************************************************************************
 
 Copyright 2000, 2001 ATI Technologies Inc., Ontario, Canada, and
@@ -58,7 +58,7 @@ void
 radeonDestroyTexObj( radeonContextPtr rmesa, radeonTexObjPtr t )
 {
    if ( RADEON_DEBUG & DEBUG_TEXTURE ) {
-      fprintf( stderr, __FUNCTION__"( %p, %p )\n", t, t->base.tObj );
+      fprintf( stderr, "%s( %p, %p )\n", __FUNCTION__, t, t->base.tObj );
    }
 
     if ( rmesa != NULL )
@@ -100,7 +100,7 @@ static void radeonUploadSubImage( radeonContextPtr rmesa,
    drmRadeonTexImage tmp;
 
    if ( RADEON_DEBUG & DEBUG_TEXTURE ) {
-      fprintf( stderr, __FUNCTION__"( %p, %p )\n", t, t->base.tObj );
+      fprintf( stderr, "%s( %p, %p )\n", __FUNCTION__, t, t->base.tObj );
    }
 
    /* Ensure we have a valid texture to upload */
@@ -113,12 +113,12 @@ static void radeonUploadSubImage( radeonContextPtr rmesa,
    texImage = t->base.tObj->Image[level];
    if ( !texImage ) {
       if ( RADEON_DEBUG & DEBUG_TEXTURE )
-	 fprintf( stderr, __FUNCTION__ ": texImage %d is NULL!\n", level );
+	 fprintf( stderr, "%s: texImage %d is NULL!\n", __FUNCTION__, level );
       return;
    }
    if ( !texImage->Data ) {
       if ( RADEON_DEBUG & DEBUG_TEXTURE )
-	 fprintf( stderr, __FUNCTION__ ": image data is NULL!\n" );
+	 fprintf( stderr, "%s: image data is NULL!\n", __FUNCTION__ );
       return;
    }
 
@@ -210,7 +210,7 @@ int radeonUploadTexImages( radeonContextPtr rmesa, radeonTexObjPtr t )
    int i;
 
    if ( RADEON_DEBUG & (DEBUG_TEXTURE|DEBUG_IOCTL) ) {
-      fprintf( stderr, __FUNCTION__"( %p, %p ) sz=%d lvls=%d-%d\n",
+      fprintf( stderr, "%s( %p, %p ) sz=%d lvls=%d-%d\n", __FUNCTION__,
 	       rmesa->glCtx, t->base.tObj, t->base.totalSize,
 	       t->firstLevel, t->lastLevel );
    }

@@ -27,11 +27,11 @@
  *
  * Authors:	Harold L Hunt II
  */
-/* $XFree86: xc/programs/Xserver/hw/xwin/winlayer.c,v 1.6 2001/08/16 08:23:36 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xwin/winlayer.c,v 1.8 2002/07/05 09:19:26 alanh Exp $ */
 
 #include "win.h"
 
-
+#if WIN_LAYER_SUPPORT
 /*
  * Create initial layer.  Cygwin only needs one initial layer.
  */
@@ -44,8 +44,8 @@ winLayerCreate (ScreenPtr pScreen)
   PixmapPtr		pPixmap = NULL;
   DWORD			dwLayerKind;
 
-  ErrorF ("winLayerCreate () - dwDepth %d\n",
-	  pScreenInfo->dwDepth);
+  ErrorF ("winLayerCreate - dwDepth: %d dwBPP %d\n",
+	  pScreenInfo->dwDepth, pScreenInfo->dwBPP);
 
   /* We only need a single layer kind: shadow */
   dwLayerKind = LAYER_SHADOW;
@@ -53,7 +53,7 @@ winLayerCreate (ScreenPtr pScreen)
 
   return LayerCreate (pScreen,
 		      dwLayerKind,
-		      pScreenInfo->dwDepth,
+		      pScreenInfo->dwBPP,
 		      pPixmap,
 		      pScreenPriv->pwinShadowUpdate,
 		      NULL, /* No ShadowWindowProc */
@@ -61,7 +61,7 @@ winLayerCreate (ScreenPtr pScreen)
 		      0);
 }
 
-#ifdef RANDR
+
 /*
  * Used as a function parameter to WalkTree.
  */
@@ -98,7 +98,7 @@ winLayerRemove (WindowPtr pWindow, pointer value)
   return WT_WALKCHILDREN;
 }
 
-
+#ifdef RANDR
 /*
  * Answer queries about the RandR features supported.
  */
@@ -233,4 +233,5 @@ winRandRInit (ScreenPtr pScreen)
 
   return TRUE;
 }
+#endif
 #endif

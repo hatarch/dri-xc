@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_dri.c,v 1.23 2001/05/21 21:43:55 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_dri.c,v 1.24 2002/10/17 01:02:08 dawes Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -634,6 +634,11 @@ TDFXDRITransitionTo3d(ScreenPtr pScreen)
   if(pTDFX->overlayBuffer) {
 	xf86FreeOffscreenLinear(pTDFX->overlayBuffer);
 	pTDFX->overlayBuffer = NULL;
+  }
+
+  if(pTDFX->overlayBuffer2) {
+	xf86FreeOffscreenLinear(pTDFX->overlayBuffer2);
+	pTDFX->overlayBuffer2 = NULL;
   }
 
   if(pTDFX->textureBuffer) {

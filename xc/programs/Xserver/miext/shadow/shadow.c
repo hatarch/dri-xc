@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/programs/Xserver/miext/shadow/shadow.c,v 1.10 2001/10/28 03:34:16 tsi Exp $
+ * $XFree86: xc/programs/Xserver/miext/shadow/shadow.c,v 1.12 2002/10/03 22:50:21 keithp Exp $
  *
  * Copyright © 2000 Keith Packard
  *
@@ -67,7 +67,7 @@ shadowRedisplay (ScreenPtr pScreen)
 	if (REGION_NOTEMPTY (pScreen, &pBuf->damage))
 	{
 	    REGION_INTERSECT (pScreen, &pBuf->damage, &pBuf->damage,
-			      &WindowTable[pScreen->myNum]->borderSize);
+			      &WindowTable[pScreen->myNum]->borderClip);
 	    (*pBuf->update) (pScreen, pBuf);
 	    REGION_EMPTY (pScreen, &pBuf->damage);
 	}
@@ -96,7 +96,8 @@ shadowDamageRegion (WindowPtr pWindow, RegionPtr pRegion)
 
     if (!pBuf)
 	abort ();
-    
+
+    REGION_INTERSECT(pWindow->drawable.pScree,pRegion,pRegion,&pWindow->borderClip);
     REGION_UNION (pWindow->drawable.pScreen, &pBuf->damage, &pBuf->damage, pRegion);
 #ifdef ALWAYS_DISPLAY
     shadowRedisplay (pWindow->drawable.pScreen);
@@ -1399,7 +1400,7 @@ shadowAdd (ScreenPtr	    pScreen,
 	   PixmapPtr	    pPixmap,
 	   ShadowUpdateProc update,
 	   ShadowWindowProc window,
-	   int		    rotate,
+	   int		    randr,
 	   void		    *closure)
 {
     shadowScrPriv(pScreen);
@@ -1408,12 +1409,30 @@ shadowAdd (ScreenPtr	    pScreen,
     pBuf = (shadowBufPtr) xalloc (sizeof (shadowBufRec));
     if (!pBuf)
 	return FALSE;
+    /*
+     * Map simple rotation values to bitmasks; fortunately,
+     * these are all unique
+     */
+    switch (randr) {
+    case 0:
+	randr = SHADOW_ROTATE_0;
+	break;
+    case 90:
+	randr = SHADOW_ROTATE_90;
+	break;
+    case 180:
+	randr = SHADOW_ROTATE_180;
+	break;
+    case 270:
+	randr = SHADOW_ROTATE_270;
+	break;
+    }
     pBuf->pPixmap = pPixmap;
     pBuf->update = update;
     pBuf->window = window;
     REGION_INIT (pScreen, &pBuf->damage, NullBox, 0);
     pBuf->pNext = pScrPriv->pBuf;
-    pBuf->rotate = rotate;
+    pBuf->randr = randr;
     pBuf->closure = 0;
     pScrPriv->pBuf = pBuf;
     return TRUE;
@@ -1470,7 +1489,7 @@ shadowInit (ScreenPtr pScreen, ShadowUpdateProc update, ShadowWindowProc window)
     if (!shadowSetup (pScreen))
 	return FALSE;
     
-    if (!shadowAdd (pScreen, 0, update, window, 0, 0))
+    if (!shadowAdd (pScreen, 0, update, window, SHADOW_ROTATE_0, 0))
 	return FALSE;
 
     return TRUE;

@@ -27,7 +27,7 @@
  * Authors:
  *   Gareth Hughes <gareth@valinux.com>
  *   Kevin E. Martin <martin@valinux.com>
- *   Keith Whitwell <keith_whitwell@yahoo.com>
+ *   Keith Whitwell <keith@tungstengraphics.com>
  *
  * Backwards compatability modules broken out by:
  *   Jens Owen <jens@tungstengraphics.com>

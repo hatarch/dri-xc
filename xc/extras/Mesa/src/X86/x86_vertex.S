@@ -1,3 +1,5 @@
+/* $XFree86: xc/extras/Mesa/src/X86/x86_vertex.S,v 1.2 2002/03/05 20:27:24 dawes Exp $ */
+
 #include "matypes.h"
 
 

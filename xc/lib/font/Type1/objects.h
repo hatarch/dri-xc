@@ -43,7 +43,7 @@
  * The Original Software is CID font code that was developed by Silicon
  * Graphics, Inc.
  */
-/* $XFree86: xc/lib/font/Type1/objects.h,v 1.12 2001/08/27 19:49:52 dawes Exp $ */
+/* $XFree86: xc/lib/font/Type1/objects.h,v 1.13 2002/02/18 20:51:57 herrb Exp $ */
 /*SHARED*/
  
 /*END SHARED*/
@@ -105,8 +105,7 @@ __attribute((noreturn))
 extern void ErrorF(const char *f, ...);
 #endif
 
-#undef abort
-#define   abort(line)       FatalError(line)
+#define   Abort(line)       FatalError(line)
 #define   Allocate(n,t,s)   t1_Allocate(n,t,s)
 #define   Free(obj)         t1_Free(obj)
 #define   NonObjectFree(a)  xiFree((long *)(a))

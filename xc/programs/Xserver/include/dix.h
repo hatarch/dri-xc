@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/include/dix.h,v 3.22 2001/12/14 19:59:54 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/include/dix.h,v 3.24 2002/09/16 18:06:18 eich Exp $ */
 /***********************************************************
 
 Copyright 1987, 1998  The Open Group
@@ -504,9 +504,8 @@ extern ClientPtr LookupClient(
 );
 
 extern void NoopDDA(
-#if NeedVarargsPrototypes
-    void *,
-    ...
+#if NeedFunctionPrototypes
+    void
 #endif
 );
 
@@ -569,6 +568,12 @@ extern void InitBlockAndWakeupHandlers(
 );
 
 extern void ProcessWorkQueue(
+#if NeedFunctionPrototypes
+    void
+#endif
+);
+
+extern void ProcessWorkQueueZombies(
 #if NeedFunctionPrototypes
     void
 #endif

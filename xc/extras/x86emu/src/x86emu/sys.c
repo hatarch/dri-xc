@@ -39,9 +39,10 @@
 *				user library.
 *
 ****************************************************************************/
-/* $XFree86: xc/extras/x86emu/src/x86emu/sys.c,v 1.5 2000/08/23 22:10:01 tsi Exp $ */
+/* $XFree86: xc/extras/x86emu/src/x86emu/sys.c,v 1.6 2002/09/16 18:05:18 eich Exp $ */
 
 #include "x86emu.h"
+#include "x86emu/x86emui.h"
 #include "x86emu/regs.h"
 #include "x86emu/debug.h"
 #include "x86emu/prim_ops.h"
@@ -522,7 +523,7 @@ and hook them out as necessary for their application.
 void X86EMU_setupMemFuncs(
 	X86EMU_memFuncs *funcs)
 {
-	sys_rdb = funcs->rdb;
+    sys_rdb = funcs->rdb;
     sys_rdw = funcs->rdw;
     sys_rdl = funcs->rdl;
     sys_wrb = funcs->wrb;

@@ -213,10 +213,11 @@ struct dri_tex_heap {
  * \hideinitializer
  */
 
-#define DRI_AGE_TEXTURES( heap )			\
-   do {							\
-       if ( (heap)->local_age > (heap)->global_age[0] )	\
-	   driAgeTextures( heap );			\
+#define DRI_AGE_TEXTURES( heap )				\
+   do {								\
+       if ( ((heap) != NULL)					\
+	    && ((heap)->local_age > (heap)->global_age[0]) )	\
+	   driAgeTextures( heap );				\
    } while( 0 )
 
 

@@ -26,7 +26,7 @@
  *
  * Author: Paulo César Pereira de Andrade <pcpa@conectiva.com.br>
  *
- * $XFree86: xc/programs/Xserver/hw/xfree86/xf86cfg/screen-cfg.c,v 1.10 2001/10/28 03:34:08 tsi Exp $
+ * $XFree86: xc/programs/Xserver/hw/xfree86/xf86cfg/screen-cfg.c,v 1.11 2002/09/18 17:11:49 tsi Exp $
  */
 
 #include "xf86config.h"
@@ -377,10 +377,13 @@ MoveCallback(Widget w, XtPointer user_data, XtPointer call_data)
 	return;
 
     tmp = defmodes[unsel_index];
-    if (down)
-	defmodes[unsel_index] = defmodes[++unsel_index];
-    else
-	defmodes[unsel_index] = defmodes[--unsel_index];
+    if (down) {
+	defmodes[unsel_index] = defmodes[unsel_index + 1];
+	unsel_index++;
+    } else {
+	defmodes[unsel_index] = defmodes[unsel_index - 1];
+	unsel_index--;
+    }
     defmodes[unsel_index] = tmp;
 
     XawListUnhighlight(listR);
