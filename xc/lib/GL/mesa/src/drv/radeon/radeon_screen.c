@@ -85,9 +85,13 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
    }
 
    /* Check that the DRM driver version is compatible */
-   if ( sPriv->drmMajor != 1 ) {
-      __driUtilMessage( "Radeon DRI driver expected DRM driver version 1.x.x "
-			"but got version %d.%d.%d", 
+   /* KW:  Check minor number here too -- compatibility mode is broken
+    * atm. 
+    */
+   if ( sPriv->drmMajor != 1 ||
+	sPriv->drmMinor < 3) {
+      __driUtilMessage( "Radeon DRI driver expected DRM driver version 1.3.x "
+			"or newer but got version %d.%d.%d", 
 			sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch );
       return NULL;
    }
