@@ -388,19 +388,13 @@ static void driTexturesGone( driTexHeap * heap, int offset, int size,
 	    driSwapOutTextureObject( t );
 	 }
 	 else {
-	    if ( in_use && 
-		 offset == t->memBlock->ofs && size == t->memBlock->size ) {
-	       /* Matching placeholder already exists */
-	       return;
-	    } else {
-	       driDestroyTextureObject( t );
-	    }
+	    driDestroyTextureObject( t );
 	 }
       }
    }
 
 
-   if ( in_use ) {
+   {
       t = (driTextureObject *) CALLOC( heap->texture_object_size );
       if ( t == NULL ) return;
 
@@ -412,7 +406,8 @@ static void driTexturesGone( driTexHeap * heap, int offset, int size,
 	 return;
       }
       t->heap = heap;
-      t->bound = 99;
+      if (in_use) 
+	 t->bound = 99;
       insert_at_head( & heap->texture_objects, t );
    }
 }
@@ -663,7 +658,7 @@ driCreateTextureHeap( unsigned heap_id, void * context, unsigned size,
 	 heap->destroy_texture_object = destroy_tex_obj;
 
 	 /* Force global heap init */
-	 if (heap->global_age == 0)
+	 if (heap->global_age[0] == 0)
 	     heap->local_age = ~0;
 	 else
 	     heap->local_age = 0;
