@@ -61,7 +61,7 @@ typedef struct mach64_context *mach64ContextPtr;
 #define ENABLE_PERF_BOXES               1
 
 /* Native vertex format */
-#define MACH64_NATIVE_VTXFMT		0
+#define MACH64_NATIVE_VTXFMT		1
 
 /* Flags for what context state needs to be updated:
  */

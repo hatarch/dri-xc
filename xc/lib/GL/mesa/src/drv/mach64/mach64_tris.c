@@ -701,6 +701,82 @@ static __inline void mach64_draw_line( mach64ContextPtr mmesa,
 				     mach64VertexPtr v1 )
 {
 #if MACH64_NATIVE_VTXFMT
+   GLcontext *ctx = mmesa->glCtx;
+   const GLuint vertsize = mmesa->vertex_size;
+   GLint width = (GLint)(mmesa->glCtx->Line._Width * 2.0); /* 2 fractional bits for hardware */
+   GLfloat ooa;
+   GLuint *pxy0, *pxy1;
+   GLuint xy0old, xy0, xy1old, xy1;
+   const GLuint xyoffset = vertsize - 1;
+   GLint x0, y0, x1, y1;
+   GLint dx, dy, ix, iy;
+   unsigned vbsiz = (vertsize + (vertsize > 7 ? 2 : 1)) * 4 + 4;
+   CARD32 *vb, *vbchk;
+
+   if ( MACH64_DEBUG & DEBUG_VERBOSE_PRIMS ) {
+      fprintf(stderr, "%s:\n", __FUNCTION__);
+      fprintf(stderr,"Vertex 1:\n");
+      mach64_print_vertex( ctx, v0 );
+      fprintf(stderr,"Vertex 2:\n");
+      mach64_print_vertex( ctx, v1 );
+   }
+  
+   if( !width )
+      width = 1;	/* round to the nearest supported width */
+      
+   pxy0 = &v0->ui[xyoffset];
+   xy0old = *pxy0;
+   xy0 = LE32_IN( &xy0old );
+   x0 = (GLshort)( xy0 >> 16 );
+   y0 = (GLshort)( xy0 & 0xffff );
+   
+   pxy1 = &v1->ui[xyoffset];
+   xy1old = *pxy1;
+   xy1 = LE32_IN( &xy1old );
+   x1 = (GLshort)( xy1 >> 16 );
+   y1 = (GLshort)( xy1 & 0xffff );
+   
+   if ( (dx = x1 - x0) < 0 ) {
+      dx = -dx;
+   }
+   if ( (dy = y1 - y0) < 0 ) {
+      dy = -dy;
+   }
+   
+   /* adjust vertices depending on line direction */
+   if ( dx > dy ) {
+      ix = 0;
+      iy = width;
+      ooa = 8.0 / ((x1 - x0) * width);
+   } else {
+      ix = width;
+      iy = 0;
+      ooa = 8.0 / ((y0 - y1) * width);
+   }
+
+   vb = (CARD32 *)mach64AllocDmaLow( mmesa, vbsiz * sizeof(CARD32) );
+   vbchk = vb + vbsiz;
+
+   LE32_OUT( pxy0, (( x0 - ix ) << 16) | (( y0 - iy ) & 0xffff) );
+   COPY_VERTEX( vb, vertsize, v0, 1 );
+   LE32_OUT( pxy1, (( x1 - ix ) << 16) | (( y1 - iy ) & 0xffff) );
+   COPY_VERTEX( vb, vertsize, v1, 2 );
+   LE32_OUT( pxy0, (( x0 + ix ) << 16) | (( y0 + iy ) & 0xffff) );
+   COPY_VERTEX( vb, vertsize, v0, 3 );
+
+   LE32_OUT( vb++, ADRINDEX( MACH64_ONE_OVER_AREA_UC ) );
+   LE32_OUT( vb++, *(CARD32 *)&ooa );
+
+   LE32_OUT( pxy1, (( x1 + ix ) << 16) | (( y1 + iy ) & 0xffff) );
+   COPY_VERTEX( vb, vertsize, v1, 1 );
+
+   ooa = -ooa;
+   
+   LE32_OUT( vb++, ADRINDEX( MACH64_ONE_OVER_AREA_UC ) );
+   LE32_OUT( vb++, *(CARD32 *)&ooa );
+
+   *pxy0 = xy0old;
+   *pxy1 = xy1old;
 #else /* !MACH64_NATIVE_VTXFMT */
    GLuint vertsize = mmesa->vertex_size;
    GLint coloridx;
@@ -919,7 +995,7 @@ static __inline void mach64_draw_point( mach64ContextPtr mmesa,
 #if MACH64_NATIVE_VTXFMT
    GLcontext *ctx = mmesa->glCtx;
    const GLuint vertsize = mmesa->vertex_size;
-   GLint sz = (GLint)(mmesa->glCtx->Point._Size * 2.0); /* 2 fractional bita for hardware */
+   GLint sz = (GLint)(mmesa->glCtx->Point._Size * 2.0); /* 2 fractional bits for hardware */
    GLfloat ooa;
    GLuint *pxy;
    GLuint xyold, xy;
@@ -934,13 +1010,16 @@ static __inline void mach64_draw_point( mach64ContextPtr mmesa,
       mach64_print_vertex( ctx, v0 );
    }
   
+   if( !sz )
+      sz = 1;	/* round to the nearest supported size */
+      
    pxy = &v0->ui[xyoffset];
    xyold = *pxy;
    xy = LE32_IN( &xyold );
    x = (GLshort)( xy >> 16 );
    y = (GLshort)( xy & 0xffff );
    
-   ooa = 32.0 / (sz * sz);
+   ooa = 4.0 / (sz * sz);
    
    vb = (CARD32 *)mach64AllocDmaLow( mmesa, vbsiz * sizeof(CARD32) );
    vbchk = vb + vbsiz;
@@ -958,11 +1037,12 @@ static __inline void mach64_draw_point( mach64ContextPtr mmesa,
    LE32_OUT( pxy, (( x - sz ) << 16) | (( y + sz ) & 0xffff) );
    COPY_VERTEX( vb, vertsize, v0, 1 );
    
+   ooa = -ooa;
+   
    LE32_OUT( vb++, ADRINDEX( MACH64_ONE_OVER_AREA_UC ) );
    LE32_OUT( vb++, *(CARD32 *)&ooa );
 
    *pxy = xyold;
-
 #else /* !MACH64_NATIVE_VTXFMT */
    GLuint vertsize = mmesa->vertex_size; 
    GLint coloridx;
