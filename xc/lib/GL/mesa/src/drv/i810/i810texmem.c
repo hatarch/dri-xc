@@ -91,123 +91,74 @@ void i810SwapOutTexObj(i810ContextPtr imesa, i810TextureObjectPtr t)
 }
 
 
+/* From linux kernel i386 header files, copes with odd sizes better
+ * than COPY_DWORDS would:
+ */
+static __inline__ void * __memcpy(void * to, const void * from, size_t n)
+{
+int d0, d1, d2;
+__asm__ __volatile__(
+	"rep ; movsl\n\t"
+	"testb $2,%b4\n\t"
+	"je 1f\n\t"
+	"movsw\n"
+	"1:\ttestb $1,%b4\n\t"
+	"je 2f\n\t"
+	"movsb\n"
+	"2:"
+	: "=&c" (d0), "=&D" (d1), "=&S" (d2)
+	:"0" (n/4), "q" (n),"1" ((long) to),"2" ((long) from)
+	: "memory");
+return (to);
+}
 
 /* Upload an image from mesa's internal copy.
  */
-static void i810UploadTexLevel( i810TextureObjectPtr t, int level )
+static void i810UploadTexLevel( i810ContextPtr imesa,
+				i810TextureObjectPtr t, int hwlevel )
 {
-   const struct gl_texture_image *image = t->image[level].image;
-   int i,j;
+   const struct gl_texture_image *image = t->image[hwlevel].image;
+   int j;
 
-   switch (t->image[level].internalFormat) {
-   case GL_RGB:
-   {
-      GLushort *dst = (GLushort *)(t->BufAddr + t->image[level].offset);
-      GLubyte  *src = (GLubyte *)image->Data;
+   if (!image || !image->Data)
+      return;
 
-      for (j = 0 ; j < image->Height ; j++, dst += (t->Pitch/2)) {
-	 for (i = 0 ; i < image->Width ; i++) {
-	    dst[i] = PACK_COLOR_565( src[0], src[1], src[2] );
-	    src += 3;
-	 }
-      }
+   if (image->Width * image->TexFormat->TexelBytes == t->Pitch) {
+	 GLubyte *dst = (GLubyte *)(t->BufAddr + t->image[hwlevel].offset);
+	 GLubyte *src = (GLubyte *)image->Data;
+	 
+	 memcpy( dst, src, t->Pitch * image->Height );
    }
-   break;
-
-   case GL_RGBA:
-   {
-      GLushort *dst = (GLushort *)(t->BufAddr + t->image[level].offset);
-      GLubyte  *src = (GLubyte *)image->Data;
-
-      for (j = 0 ; j < image->Height ; j++, dst += (t->Pitch/2)) {
-	 for (i = 0 ; i < image->Width ; i++) {
-	    dst[i] = PACK_COLOR_4444( src[3], src[0], src[1], src[2] );
-	    src += 4;
-	 }
-      }
-   }
-   break;
-
-   case GL_LUMINANCE:
-   {
-      GLushort *dst = (GLushort *)(t->BufAddr + t->image[level].offset);
-      GLubyte  *src = (GLubyte *)image->Data;
-
-      for (j = 0 ; j < image->Height ; j++, dst += (t->Pitch/2)) {
-	 for (i = 0 ; i < image->Width ; i++) {
-	    dst[i] = PACK_COLOR_565( src[0], src[0], src[0] );
-	    src ++;
-	 }
-      }
-   }
-   break;
-
-   case GL_INTENSITY:
-   {
-      GLushort *dst = (GLushort *)(t->BufAddr + t->image[level].offset);
-      GLubyte  *src = (GLubyte *)image->Data;
-      int i;
-
-      for (j = 0 ; j < image->Height ; j++, dst += (t->Pitch/2)) {
-	 for (i = 0 ; i < image->Width ; i++) {
-	    dst[i] = PACK_COLOR_4444( src[0], src[0], src[0], src[0] );
-	    src ++;
-	 }
-      }
-   }
-   break;
-
-   case GL_LUMINANCE_ALPHA:
-   {
-      GLushort *dst = (GLushort *)(t->BufAddr + t->image[level].offset);
-      GLubyte  *src = (GLubyte *)image->Data;
-
-      for (j = 0 ; j < image->Height ; j++, dst += (t->Pitch/2)) {
-	 for (i = 0 ; i < image->Width ; i++) {
-	    dst[i] = PACK_COLOR_4444( src[1], src[0], src[0], src[0] );
-	    src += 2;
-	 }
-      }
-   }
-   break;
-
-   case GL_ALPHA:
-   {
-      GLushort *dst = (GLushort *)(t->BufAddr + t->image[level].offset);
-      GLubyte  *src = (GLubyte *)image->Data;
-
-      for (j = 0 ; j < image->Height ; j++, dst += (t->Pitch/2)) {
-	 for (i = 0 ; i < image->Width ; i++) {
-	    dst[i] = PACK_COLOR_4444( src[0], 255, 255, 255 );
-	    src += 1;
-	 }
-      }
-   }
-   break;
-
-   /* TODO: Translate color indices *now*:
-    */
-   case GL_COLOR_INDEX:
+   else switch (image->TexFormat->TexelBytes) {
+   case 1:
       {
-	 GLubyte *dst = (GLubyte *)(t->BufAddr + t->image[level].offset);
+	 GLubyte *dst = (GLubyte *)(t->BufAddr + t->image[hwlevel].offset);
 	 GLubyte *src = (GLubyte *)image->Data;
 
 	 for (j = 0 ; j < image->Height ; j++, dst += t->Pitch) {
-	    for (i = 0 ; i < image->Width ; i++) {
-	       dst[i] = src[0];
-	       src += 1;
-	    }
+	    __memcpy(dst, src, image->Width );
+	    src += image->Width;
 	 }
       }
-   break;
+      break;
+
+   case 2:
+      {
+	 GLushort *dst = (GLushort *)(t->BufAddr + t->image[hwlevel].offset);
+	 GLushort *src = (GLushort *)image->Data;
+
+	 for (j = 0 ; j < image->Height ; j++, dst += (t->Pitch/2)) {
+	    __memcpy(dst, src, image->Width * 2 );
+	    src += image->Width;
+	 }
+      }
+      break;
 
    default:
-      fprintf(stderr, "Not supported texture format %s\n",
-              _mesa_lookup_enum_by_nr(image->Format));
+      fprintf(stderr, "%s: Not supported texel size %d\n",
+	      __FUNCTION__, image->TexFormat->TexelBytes);
    }
 }
-
-
 
 void i810PrintLocalLRU( i810ContextPtr imesa )
 {
@@ -403,7 +354,7 @@ void i810UploadTexImages( i810ContextPtr imesa, i810TextureObjectPtr t )
    numLevels = t->lastLevel - t->firstLevel + 1;
    for (i = 0 ; i < numLevels ; i++)
       if (t->dirty_images & (1<<i))
-	 i810UploadTexLevel( t, i );
+	 i810UploadTexLevel( imesa, t, i );
 
    t->dirty_images = 0;
 
