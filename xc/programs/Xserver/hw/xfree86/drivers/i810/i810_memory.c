@@ -384,17 +384,17 @@ I810UnbindGARTMemory( ScrnInfoPtr pScrn )
       unbind.priority = 0;
       unbind.key = pI810->VramKey;
       if (ioctl(pI810->gartfd, AGPIOC_UNBIND, &unbind) != 0)
-	 FatalError("i810: Unable to bind agp memory on VT switch!!\n");
+	 FatalError("i810: Unable to unbind agp memory on VT switch!!\n");
       if (pI810->DcacheKey != -1) {
 	 unbind.key = pI810->DcacheKey;
 	 if (ioctl(pI810->gartfd, AGPIOC_UNBIND, &unbind) != 0)
-	    FatalError("i810: Unable to bind agp dcache on VT switch!!\n");
+	    FatalError("i810: Unable to unbind agp dcache on VT switch!!\n");
       }
 
       if (pI810->HwcursKey != -1) {
 	 unbind.key = pI810->HwcursKey;
 	 if (ioctl(pI810->gartfd, AGPIOC_UNBIND, &unbind) != 0)
-	    FatalError("i810: Unable to bind agp hardware cursor on "
+	    FatalError("i810: Unable to unbind agp hardware cursor on "
 		       "VT switch!!\n");
       }
       if (ioctl(pI810->gartfd, AGPIOC_RELEASE, 0) != 0)
