@@ -419,6 +419,8 @@ read_R5G6B5_pixels(const GLcontext * ctx,
                    GLuint n, const GLint x[], const GLint y[],
                    GLubyte rgba[][4], const GLubyte mask[])
 {
+#if 0
+    /* XXX grLfbReadRegion seems broken */
     fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
     GLint bottom = fxMesa->height + fxMesa->y_offset - 1;
     GLuint i;
@@ -435,6 +437,38 @@ read_R5G6B5_pixels(const GLcontext * ctx,
             rgba[i][ACOMP] = 255;
         }
     }
+
+#else
+
+    fxMesaContext fxMesa = FX_CONTEXT(ctx);
+    GrLfbInfo_t info;
+    BEGIN_BOARD_LOCK(fxMesa);
+    info.size = sizeof(info);
+    if (grLfbLock(GR_LFB_READ_ONLY,
+                  fxMesa->currentFB,
+                  GR_LFBWRITEMODE_ANY,
+                  GR_ORIGIN_UPPER_LEFT, FXFALSE, &info)) {
+        const GLint winX = fxMesa->x_offset;
+        const GLint winY = fxMesa->y_offset + fxMesa->height - 1;
+        const GLint srcStride = (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT)
+            ? (fxMesa->screen_width) : (info.strideInBytes / 2);
+        GLuint i;
+        for (i = 0; i < n; i++) {
+            if (mask[i]) {
+               const GLushort *data16 = (const GLushort *) info.lfbPtr
+                  + (winY - y[i]) * srcStride + (winX + x[i]);
+               GLushort pixel = *data16;
+               rgba[i][RCOMP] = FX_PixelToR[pixel];
+               rgba[i][GCOMP] = FX_PixelToG[pixel];
+               rgba[i][BCOMP] = FX_PixelToB[pixel];
+               rgba[i][ACOMP] = 255;
+            }
+        }
+        grLfbUnlock(GR_LFB_READ_ONLY, fxMesa->currentFB);
+    }
+    END_BOARD_LOCK(fxMesa);
+
+#endif
 }
 
 
