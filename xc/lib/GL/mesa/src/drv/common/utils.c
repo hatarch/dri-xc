@@ -32,6 +32,10 @@
 #include "extensions.h"
 #include "utils.h"
 
+#if defined(USE_X86_ASM)
+#include "X86/common_x86_asm.h"
+#endif
+
 unsigned
 driParseDebugString( const char * debug, 
 		     const struct dri_debug_control * control  )
@@ -109,6 +113,11 @@ driGetRendererString( char * buffer, const char * hardware_name,
 
    offset += sprintf( & buffer[ offset ], "%s%s%s%s", 
 		      x86_str, mmx_str, tdnow_str, sse_str );
+
+#elif defined(USE_SPARC_ASM)
+
+   offset += sprintf( & buffer[ offset ], " Sparc" );
+
 #endif
 
    return offset;
