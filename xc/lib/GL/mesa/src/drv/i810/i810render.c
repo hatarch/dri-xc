@@ -129,9 +129,9 @@ static void VERT_FALLBACK( GLcontext *ctx,
 #define NEW_PRIMITIVE()  I810_STATECHANGE( imesa, 0 )
 #define FIRE_VERTICES()  I810_FIREVERTICES( imesa )
 #define GET_CURRENT_VB_MAX_VERTS() \
-  ((imesa->vertex_high - imesa->vertex_low) / (imesa->vertex_size * 4))
+  (((int)imesa->vertex_high - (int)imesa->vertex_low) / (imesa->vertex_size*4))
 #define GET_SUBSEQUENT_VB_MAX_VERTS() \
-  I810_DMA_BUF_SZ / (imesa->vertex_size * 4)
+  (I810_DMA_BUF_SZ-4) / (imesa->vertex_size * 4)
 
 
 #define EMIT_VERTS( ctx, j, nr ) \
