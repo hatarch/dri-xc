@@ -115,14 +115,24 @@ do {									\
    }									\
 } while (0)
 
+/* According to a comment in ATIMach64Sync (atimach64.c) in the DDX:
+ *
+ * "For VTB's and later, the first CPU read of the framebuffer will return
+ * zeroes [...] This appears to be due to some kind of engine
+ * caching of framebuffer data I haven't found any way of disabling, or
+ * otherwise circumventing."
+ */
 #define FINISH_DMA_LOCKED( mmesa )					\
 do {									\
+   CARD32 _tmp;								\
    if ( MACH64_DEBUG & DEBUG_VERBOSE_IOCTL )				\
       fprintf( stderr, "DMA_QUIESCENT_LOCKED in %s\n", __FUNCTION__ );	\
    if ( mmesa->vert_buf ) {						\
       mach64FlushVerticesLocked( mmesa );				\
    }									\
    mach64WaitForIdleLocked( mmesa );					\
+   /* pre-read framebuffer to counter caching problem */		\
+   _tmp = *(volatile CARD32 *)mmesa->driScreen->pFB;			\
 } while (0)
 
 #define FLUSH_DMA_LOCKED( mmesa )					\

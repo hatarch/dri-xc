@@ -94,36 +94,13 @@
 
 #define HW_CLIPLOOP()							\
    do {									\
-      __DRIdrawablePrivate *dPriv = mmesa->driDrawable;			\
-      int _nc = dPriv->numClipRects;					\
+      int _nc = mmesa->numClipRects;					\
 									\
       while ( _nc-- ) {							\
-	 int minx = dPriv->pClipRects[_nc].x1 - mmesa->drawX;		\
-	 int miny = dPriv->pClipRects[_nc].y1 - mmesa->drawY;		\
-	 int maxx = dPriv->pClipRects[_nc].x2 - mmesa->drawX;		\
-	 int maxy = dPriv->pClipRects[_nc].y2 - mmesa->drawY;
-
-/* According to a comment in ATIMach64Sync (atimach64.c) in the DDX:
- *
- * "For VTB's and later, the first CPU read of the framebuffer will return
- * zeroes [...] This appears to be due to some kind of engine
- * caching of framebuffer data I haven't found any way of disabling, or
- * otherwise circumventing."
- */
-#define HW_READ_CLIPLOOP()						\
-   do {									\
-      __DRIdrawablePrivate *dPriv = mmesa->driDrawable;			\
-      int _nc = dPriv->numClipRects;					\
-      /* pre-read framebuffer to counter caching problem */		\
-      /* This fixes a failure on the glean maskedClear test */		\
-      CARD32 _tmp;							\
-      _tmp = *(volatile CARD32 *)(read_buf);				\
-									\
-      while ( _nc-- ) {							\
-	 int minx = dPriv->pClipRects[_nc].x1 - mmesa->drawX;		\
-	 int miny = dPriv->pClipRects[_nc].y1 - mmesa->drawY;		\
-	 int maxx = dPriv->pClipRects[_nc].x2 - mmesa->drawX;		\
-	 int maxy = dPriv->pClipRects[_nc].y2 - mmesa->drawY;
+	 int minx = mmesa->pClipRects[_nc].x1 - mmesa->drawX;		\
+	 int miny = mmesa->pClipRects[_nc].y1 - mmesa->drawY;		\
+	 int maxx = mmesa->pClipRects[_nc].x2 - mmesa->drawX;		\
+	 int maxy = mmesa->pClipRects[_nc].y2 - mmesa->drawY;
 
 #define HW_ENDCLIPLOOP()						\
       }									\
