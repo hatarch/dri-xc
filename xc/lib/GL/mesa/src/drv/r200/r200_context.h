@@ -802,6 +802,7 @@ struct r200_context {
    /* Busy waiting
     */
    GLuint do_usleeps;
+   GLuint do_irqs;
 
    /* Drawable, cliprect and scissor information
     */
