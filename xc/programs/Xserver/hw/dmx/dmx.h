@@ -119,7 +119,6 @@ typedef struct _DMXScreenInfo {
     RestackWindowProcPtr           RestackWindow;
     WindowExposuresProcPtr         WindowExposures;
     PaintWindowBackgroundProcPtr   PaintWindowBackground;
-    PaintWindowBorderProcPtr       PaintWindowBorder;
     CopyWindowProcPtr              CopyWindow;
 
     ResizeWindowProcPtr            ResizeWindow;

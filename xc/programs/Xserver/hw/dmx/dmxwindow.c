@@ -258,28 +258,28 @@ Bool dmxChangeWindowAttributes(WindowPtr pWindow, unsigned long mask)
 	attribs.bit_gravity = pWindow->bitGravity;
 
     if (mask & CWWinGravity)
-	mask &= ~CWWinGravity; /* KEM: Do we need this? */
+	mask &= ~CWWinGravity; /* Handled by dix */
 
     if (mask & CWBackingStore)
-	mask &= ~CWBackingStore; /* KEM: Backing store not supported */
+	mask &= ~CWBackingStore; /* Backing store not supported */
 
     if (mask & CWBackingPlanes)
-	mask &= ~CWBackingPlanes; /* KEM: Backing store not supported */
+	mask &= ~CWBackingPlanes; /* Backing store not supported */
 
     if (mask & CWBackingPixel)
-	mask &= ~CWBackingPixel; /* KEM: Backing store not supported */
+	mask &= ~CWBackingPixel; /* Backing store not supported */
 
     if (mask & CWOverrideRedirect)
 	attribs.override_redirect = pWindow->overrideRedirect;
 
     if (mask & CWSaveUnder)
-	mask &= ~CWSaveUnder; /* KEM: Save unders not supported */
+	mask &= ~CWSaveUnder; /* Save unders not supported */
 
     if (mask & CWEventMask)
-	mask &= ~CWEventMask; /* KEM: Where are these handled? */
+	mask &= ~CWEventMask; /* Events are handled by dix */
 
     if (mask & CWDontPropagate)
-	mask &= ~CWDontPropagate; /* KEM: Where are these handled? */
+	mask &= ~CWDontPropagate; /* Events are handled by dix */
 
     if (mask & CWColormap) {
 	ColormapPtr         pCmap;
@@ -291,7 +291,7 @@ Bool dmxChangeWindowAttributes(WindowPtr pWindow, unsigned long mask)
     }
 
     if (mask & CWCursor)
-	mask &= ~CWCursor; /* KEM: Handle this in the cursor code??? */
+	mask &= ~CWCursor; /* Handled by the cursor code */
 
     if (mask) {
 	XChangeWindowAttributes(dmxScreen->display, pWinPriv->window,
@@ -453,23 +453,6 @@ void dmxPaintWindowBackground(WindowPtr pWindow, RegionPtr pRegion, int what)
     XSync(dmxScreen->display, False);
 
     DMX_WRAP(PaintWindowBackground, dmxPaintWindowBackground, dmxScreen, pScreen);
-}
-
-void dmxPaintWindowBorder(WindowPtr pWindow, RegionPtr pRegion, int what)
-{
-    ScreenPtr      pScreen = pWindow->drawable.pScreen;
-    DMXScreenInfo *dmxScreen = &dmxScreens[pScreen->myNum];
-
-    DMX_UNWRAP(PaintWindowBorder, dmxScreen, pScreen);
-#if 0
-    if (pScreen->PaintWindowBorder)
-	pScreen->PaintWindowBorder(pWindow, pRegion, what);
-#endif
-
-    /* KEM: Paint window border on back-end server */
-    /* KEM: Is this handled by the back-end server via the window config??? */
-
-    DMX_WRAP(PaintWindowBorder, dmxPaintWindowBorder, dmxScreen, pScreen);
 }
 
 void dmxCopyWindow(WindowPtr pWindow, DDXPointRec ptOldOrg, RegionPtr prgnSrc)
