@@ -56,41 +56,36 @@ conform -d 38 -v 2 -direct
 
 -p 0
 
-    Buffer Color test (Test number #11) failed. **
-    Mask test (Test number #13) failed. **
-    Accumulation Buffer test (Test number #15) failed. **
-    Blend test (Test number #26) failed.**
     Triangle Stipple test (Test number #40) failed.
     Polygon Stipple test (Test number #45) failed.
     Texture Border test (Test number #69) failed.
     Mipmaps Selection test (Test number #70) failed.
     Mipmaps Interpolation test (Test number #71) failed.
-
-	** = test passes if alpha channel is disabled
 
 -p 1
 
-    Mask test (Test number #13) failed. **
-    Accumulation Buffer test (Test number #15) failed. **
-	** = test passes if alpha channel is disabled
+    all tests pass
 
 -p 2
 
-    Buffer Color test (Test number #11) failed. **
-    Mask test (Test number #13) failed. **
-    Accumulation Buffer test (Test number #15) failed. **
-    Blend test (Test number #26) failed. **
     Triangle Stipple test (Test number #40) failed.
     Polygon Stipple test (Test number #45) failed.
     Texture Border test (Test number #69) failed.
     Mipmaps Selection test (Test number #70) failed.
     Mipmaps Interpolation test (Test number #71) failed.
-	** = test passes if alpha channel is disabled
 
 -p 3
 
-	todo
+    Triangle Stipple test (Test number #40) failed.
+    Polygon Stipple test (Test number #45) failed.
+    Texture Border test (Test number #69) failed.
+    Mipmaps Selection test (Test number #70) failed.
+    Mipmaps Interpolation test (Test number #71) failed.
 
 -p 4
 
-	todo
+    Triangle Stipple test (Test number #40) failed.
+    Polygon Stipple test (Test number #45) failed.
+    Texture Border test (Test number #69) failed.
+    Mipmaps Selection test (Test number #70) failed.
+    Mipmaps Interpolation test (Test number #71) failed.
