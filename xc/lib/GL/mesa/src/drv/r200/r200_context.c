@@ -34,6 +34,23 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *   Keith Whitwell <keith@tungstengraphics.com>
  */
 
+#include "glheader.h"
+#include "api_arrayelt.h"
+#include "context.h"
+#include "simple_list.h"
+#include "imports.h"
+#include "matrix.h"
+#include "state.h"
+#include "extensions.h"
+#include "state.h"
+
+#include "swrast/swrast.h"
+#include "swrast_setup/swrast_setup.h"
+#include "array_cache/acache.h"
+
+#include "tnl/tnl.h"
+#include "tnl/t_pipeline.h"
+
 #include "r200_context.h"
 #include "r200_ioctl.h"
 #include "r200_state.h"
@@ -45,26 +62,11 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r200_vtxfmt.h"
 #include "r200_maos.h"
 
-#include "swrast/swrast.h"
-#include "swrast_setup/swrast_setup.h"
-#include "array_cache/acache.h"
-
-#include "tnl/tnl.h"
-#include "tnl/t_pipeline.h"
-
-#include "attrib.h"
-#include "api_arrayelt.h"
-#include "context.h"
-#include "simple_list.h"
-#include "mem.h"
-#include "matrix.h"
-#include "state.h"
-#include "extensions.h"
 #if defined(USE_X86_ASM)
 #include "X86/common_x86_asm.h"
 #endif
 
-#define DRIVER_DATE	"20021113"
+#define DRIVER_DATE	"20021125"
 
 #include "utils.h"
 #ifndef R200_DEBUG
@@ -222,7 +224,7 @@ static const struct dri_debug_control debug_control[] =
 
 /* Create the device specific context.
  */
-GLboolean r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
+GLboolean r200CreateContext( const __GLcontextModes *glVisual,
 			     __DRIcontextPrivate *driContextPriv,
 			     void *sharedContextPrivate)
 {
@@ -232,7 +234,6 @@ GLboolean r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    GLcontext *ctx, *shareCtx;
    int i;
 
-   assert(dpy);
    assert(glVisual);
    assert(driContextPriv);
    assert(screen);
@@ -247,7 +248,7 @@ GLboolean r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
       shareCtx = ((r200ContextPtr) sharedContextPrivate)->glCtx;
    else
       shareCtx = NULL;
-   rmesa->glCtx = _mesa_create_context(glVisual, shareCtx, rmesa, GL_TRUE);
+   rmesa->glCtx = _mesa_create_context(glVisual, shareCtx, (void *) rmesa, GL_TRUE);
    if (!rmesa->glCtx) {
       FREE(rmesa);
       return GL_FALSE;
@@ -255,7 +256,6 @@ GLboolean r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    driContextPriv->driverPrivate = rmesa;
 
    /* Init r200 context data */
-   rmesa->dri.display = dpy;
    rmesa->dri.context = driContextPriv;
    rmesa->dri.screen = sPriv;
    rmesa->dri.drawable = NULL; /* Set by XMesaMakeCurrent */
@@ -298,13 +298,20 @@ GLboolean r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    ctx = rmesa->glCtx;
    ctx->Const.MaxTextureUnits = 2;
 
-   ctx->Const.MaxTextureLevels = driCalculateMaxTextureLevels( rmesa->texture_heaps,
-				       rmesa->nr_heaps,
-				       ctx->Const.MaxTextureUnits,
-				       4,
-				       11, /* max texture size is 2048x2048 */
-				       12,
-				       GL_FALSE );
+   driCalculateMaxTextureLevels( rmesa->texture_heaps,
+				 rmesa->nr_heaps,
+				 & ctx->Const,
+				 4,
+				 11, /* max 2D texture size is 2048x2048 */
+#if ENABLE_HW_3D_TEXTURE
+				 8,  /* max 3D texture size is 256^3 */
+#else
+				 0,  /* 3D textures unsupported */
+#endif
+				 11, /* max cube texture size is 2048x2048 */
+				 11, /* max texture rectangle size is 2048x2048 */
+				 12,
+				 GL_FALSE );
 
    ctx->Const.MaxTextureMaxAnisotropy = 16.0;
 
@@ -320,7 +327,6 @@ GLboolean r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    ctx->Const.MaxLineWidth = 10.0;
    ctx->Const.MaxLineWidthAA = 10.0;
    ctx->Const.LineWidthGranularity = 0.0625;
-
 
    /* Initialize the software rasterizer and helper modules.
     */
@@ -354,6 +360,9 @@ GLboolean r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    _math_matrix_set_identity( &rmesa->tmpmat );
 
    driInitExtensions( ctx, card_extensions, GL_TRUE );
+   if (rmesa->r200Screen->drmSupportsCubeMaps)
+      _mesa_enable_extension( ctx, "GL_ARB_texture_cube_map" );
+
    r200InitDriverFuncs( ctx );
    r200InitIoctlFuncs( ctx );
    r200InitStateFuncs( ctx );
@@ -438,8 +447,10 @@ void r200DestroyContext( __DRIcontextPrivate *driContextPriv )
       r200DestroySwtcl( rmesa->glCtx );
       r200ReleaseArrays( rmesa->glCtx, ~0 );
 
-      if (rmesa->dma.current.buf)
+      if (rmesa->dma.current.buf) {
 	 r200ReleaseDmaRegion( rmesa, &rmesa->dma.current, __FUNCTION__ );
+	 r200FlushCmdBuf( rmesa, __FUNCTION__ );
+      }
 
       if (!rmesa->TclFallback & R200_TCL_FALLBACK_TCL_DISABLE)
 	 if (!getenv("R200_NO_VTXFMT"))
@@ -478,19 +489,15 @@ void r200DestroyContext( __DRIcontextPrivate *driContextPriv )
 
 
 void
-r200SwapBuffers(Display *dpy, void *drawablePrivate)
+r200SwapBuffers( __DRIdrawablePrivate *dPriv )
 {
-   __DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePrivate;
-   (void) dpy;
-
    if (dPriv->driContextPriv && dPriv->driContextPriv->driverPrivate) {
       r200ContextPtr rmesa;
       GLcontext *ctx;
       rmesa = (r200ContextPtr) dPriv->driContextPriv->driverPrivate;
       ctx = rmesa->glCtx;
       if (ctx->Visual.doubleBufferMode) {
-         _mesa_swapbuffers( ctx );  /* flush pending rendering comands */
-
+         _mesa_notifySwapBuffers( ctx );  /* flush pending rendering comands */
          if ( rmesa->doPageFlip ) {
             r200PageFlip( dPriv );
          }

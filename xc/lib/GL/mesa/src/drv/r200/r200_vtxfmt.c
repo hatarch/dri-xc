@@ -35,6 +35,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
 #include "glheader.h"
+#include "imports.h"
 #include "r200_context.h"
 #include "r200_state.h"
 #include "r200_ioctl.h"
@@ -45,7 +46,6 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "api_noop.h"
 #include "api_arrayelt.h"
 #include "context.h"
-#include "mem.h"
 #include "mmath.h"
 #include "mtypes.h"
 #include "enums.h"
@@ -110,30 +110,30 @@ void r200_copy_to_current( GLcontext *ctx )
    assert(vb.context == ctx);
 
    if (rmesa->vb.vtxfmt_0 & R200_VTX_N0) {
-      ctx->Current.Normal[0] = vb.normalptr[0];
-      ctx->Current.Normal[1] = vb.normalptr[1];
-      ctx->Current.Normal[2] = vb.normalptr[2];
+      ctx->Current.Attrib[VERT_ATTRIB_NORMAL][0] = vb.normalptr[0];
+      ctx->Current.Attrib[VERT_ATTRIB_NORMAL][1] = vb.normalptr[1];
+      ctx->Current.Attrib[VERT_ATTRIB_NORMAL][2] = vb.normalptr[2];
    }
 
    switch( VTX_COLOR(rmesa->vb.vtxfmt_0, 0) ) {
    case R200_VTX_PK_RGBA:
-      ctx->Current.Color[0] = UBYTE_TO_FLOAT( vb.ubytecolorptr[0] );
-      ctx->Current.Color[1] = UBYTE_TO_FLOAT( vb.ubytecolorptr[1] );
-      ctx->Current.Color[2] = UBYTE_TO_FLOAT( vb.ubytecolorptr[2] );
-      ctx->Current.Color[3] = UBYTE_TO_FLOAT( vb.ubytecolorptr[3] );
+      ctx->Current.Attrib[VERT_ATTRIB_COLOR0][0] = UBYTE_TO_FLOAT( vb.colorptr->red );
+      ctx->Current.Attrib[VERT_ATTRIB_COLOR0][1] = UBYTE_TO_FLOAT( vb.colorptr->green );
+      ctx->Current.Attrib[VERT_ATTRIB_COLOR0][2] = UBYTE_TO_FLOAT( vb.colorptr->blue );
+      ctx->Current.Attrib[VERT_ATTRIB_COLOR0][3] = UBYTE_TO_FLOAT( vb.colorptr->alpha );
       break;
 
    case R200_VTX_FP_RGB:
-      ctx->Current.Color[0] = vb.floatcolorptr[0];
-      ctx->Current.Color[1] = vb.floatcolorptr[1];
-      ctx->Current.Color[2] = vb.floatcolorptr[2];
+      ctx->Current.Attrib[VERT_ATTRIB_COLOR0][0] = vb.floatcolorptr[0];
+      ctx->Current.Attrib[VERT_ATTRIB_COLOR0][1] = vb.floatcolorptr[1];
+      ctx->Current.Attrib[VERT_ATTRIB_COLOR0][2] = vb.floatcolorptr[2];
       break;
 
    case R200_VTX_FP_RGBA:
-      ctx->Current.Color[0] = vb.floatcolorptr[0];
-      ctx->Current.Color[1] = vb.floatcolorptr[1];
-      ctx->Current.Color[2] = vb.floatcolorptr[2];
-      ctx->Current.Color[3] = vb.floatcolorptr[3];
+      ctx->Current.Attrib[VERT_ATTRIB_COLOR0][0] = vb.floatcolorptr[0];
+      ctx->Current.Attrib[VERT_ATTRIB_COLOR0][1] = vb.floatcolorptr[1];
+      ctx->Current.Attrib[VERT_ATTRIB_COLOR0][2] = vb.floatcolorptr[2];
+      ctx->Current.Attrib[VERT_ATTRIB_COLOR0][3] = vb.floatcolorptr[3];
       break;
       
    default:
@@ -141,23 +141,23 @@ void r200_copy_to_current( GLcontext *ctx )
    }
       
    if (VTX_COLOR(rmesa->vb.vtxfmt_0, 1) == R200_VTX_PK_RGBA) {
-      ctx->Current.SecondaryColor[0] = UBYTE_TO_FLOAT( vb.ubytespecptr[0] );
-      ctx->Current.SecondaryColor[1] = UBYTE_TO_FLOAT( vb.ubytespecptr[1] );
-      ctx->Current.SecondaryColor[2] = UBYTE_TO_FLOAT( vb.ubytespecptr[2] );
+      ctx->Current.Attrib[VERT_ATTRIB_COLOR1][0] = UBYTE_TO_FLOAT( vb.specptr->red );
+      ctx->Current.Attrib[VERT_ATTRIB_COLOR1][1] = UBYTE_TO_FLOAT( vb.specptr->green );
+      ctx->Current.Attrib[VERT_ATTRIB_COLOR1][2] = UBYTE_TO_FLOAT( vb.specptr->blue );
    } 
 
    if (rmesa->vb.vtxfmt_1 & (7 << R200_VTX_TEX0_COMP_CNT_SHIFT)) {
-      ctx->Current.Texcoord[0][0] = vb.texcoordptr[0][0];
-      ctx->Current.Texcoord[0][1] = vb.texcoordptr[0][1];
-      ctx->Current.Texcoord[0][2] = 0.0F;
-      ctx->Current.Texcoord[0][3] = 1.0F;
+      ctx->Current.Attrib[VERT_ATTRIB_TEX0][0] = vb.texcoordptr[0][0];
+      ctx->Current.Attrib[VERT_ATTRIB_TEX0][1] = vb.texcoordptr[0][1];
+      ctx->Current.Attrib[VERT_ATTRIB_TEX0][2] = 0.0F;
+      ctx->Current.Attrib[VERT_ATTRIB_TEX0][3] = 1.0F;
    }
 
    if (rmesa->vb.vtxfmt_1 & (7 << R200_VTX_TEX1_COMP_CNT_SHIFT)) {
-      ctx->Current.Texcoord[1][0] = vb.texcoordptr[1][0];
-      ctx->Current.Texcoord[1][1] = vb.texcoordptr[1][1];
-      ctx->Current.Texcoord[1][2] = 0.0F;
-      ctx->Current.Texcoord[1][3] = 1.0F;
+      ctx->Current.Attrib[VERT_ATTRIB_TEX1][0] = vb.texcoordptr[1][0];
+      ctx->Current.Attrib[VERT_ATTRIB_TEX1][1] = vb.texcoordptr[1][1];
+      ctx->Current.Attrib[VERT_ATTRIB_TEX1][2] = 0.0F;
+      ctx->Current.Attrib[VERT_ATTRIB_TEX1][3] = 1.0F;
    }
 
    ctx->Driver.NeedFlush &= ~FLUSH_UPDATE_CURRENT;
@@ -411,7 +411,7 @@ static void VFMT_FALLBACK( const char *caller )
    glBegin( prim );
    
    if (rmesa->vb.installed_color_3f_sz == 4)
-      alpha = ctx->Current.Color[3];
+      alpha = ctx->Current.Attrib[VERT_ATTRIB_COLOR0][3];
 
    /* Replay saved vertices
     */
@@ -459,7 +459,7 @@ static void VFMT_FALLBACK( const char *caller )
       glNormal3fv( vb.normalptr );
 
    if (VTX_COLOR(ind0, 0) == R200_VTX_PK_RGBA) 
-         glColor4ubv( vb.ubytecolorptr );
+         glColor4ub( vb.colorptr->red, vb.colorptr->green, vb.colorptr->blue, vb.colorptr->alpha );
    else if (VTX_COLOR(ind0, 0) == R200_VTX_FP_RGBA) 
       glColor4fv( vb.floatcolorptr );
    else if (VTX_COLOR(ind0, 0) == R200_VTX_FP_RGB) {
@@ -473,7 +473,7 @@ static void VFMT_FALLBACK( const char *caller )
    }
 
    if (VTX_COLOR(ind0, 1) == R200_VTX_PK_RGBA) 
-      _glapi_Dispatch->SecondaryColor3ubvEXT( vb.ubytespecptr ); 
+      _glapi_Dispatch->SecondaryColor3ubEXT( vb.specptr->red, vb.specptr->green, vb.specptr->blue ); 
 
    if (ind1 & (7 << R200_VTX_TEX0_COMP_CNT_SHIFT)) 
       glTexCoord2fv( vb.texcoordptr[0] );
@@ -505,15 +505,21 @@ static void wrap_buffer( void )
 
    /* Copy vertices out of dma:
     */
-   nrverts = copy_dma_verts( rmesa, tmp );
+   if (rmesa->vb.prim[0] == GL_POLYGON+1) 
+      nrverts = 0;
+   else {
+      nrverts = copy_dma_verts( rmesa, tmp );
 
-   if (R200_DEBUG & DEBUG_VFMT)
-      fprintf(stderr, "%d vertices to copy\n", nrverts);
+      if (R200_DEBUG & DEBUG_VFMT)
+	 fprintf(stderr, "%d vertices to copy\n", nrverts);
    
+      /* Finish the prim at this point:
+       */
+      note_last_prim( rmesa, 0 );
+   }
 
-   /* Finish the prim at this point:
+   /* Fire any buffered primitives
     */
-   note_last_prim( rmesa, 0 );
    flush_prims( rmesa );
 
    /* Get new buffer
@@ -530,7 +536,11 @@ static void wrap_buffer( void )
    vb.notify = wrap_buffer;
 
    rmesa->dma.flush = flush_prims;
-   start_prim( rmesa, rmesa->vb.prim[0] );
+
+   /* Restart wrapped primitive:
+    */
+   if (rmesa->vb.prim[0] != GL_POLYGON+1)
+      start_prim( rmesa, rmesa->vb.prim[0] );
 
 
    /* Reemit saved vertices
@@ -597,8 +607,8 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
 	    ind0 |= R200_VTX_N0;
 	 }
       } else {
-	 if (ctx->Current.Texcoord[0][2] != 0.0F ||
-	     ctx->Current.Texcoord[0][3] != 1.0) {
+	 if (ctx->Current.Attrib[VERT_ATTRIB_TEX0][2] != 0.0F ||
+	     ctx->Current.Attrib[VERT_ATTRIB_TEX0][3] != 1.0) {
 	    if (R200_DEBUG & (DEBUG_VFMT|DEBUG_FALLBACKS))
 	       fprintf(stderr, "%s: rq0\n", __FUNCTION__);
 	    return GL_FALSE;
@@ -613,8 +623,8 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
 	    ind0 |= R200_VTX_N0;
 	 }
       } else {
-	 if (ctx->Current.Texcoord[1][2] != 0.0F ||
-	     ctx->Current.Texcoord[1][3] != 1.0) {
+	 if (ctx->Current.Attrib[VERT_ATTRIB_TEX1][2] != 0.0F ||
+	     ctx->Current.Attrib[VERT_ATTRIB_TEX1][3] != 1.0) {
 	    if (R200_DEBUG & (DEBUG_VFMT|DEBUG_FALLBACKS))
 	       fprintf(stderr, "%s: rq1\n", __FUNCTION__);
 	    return GL_FALSE;
@@ -632,11 +642,13 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
    rmesa->vb.prim = &ctx->Driver.CurrentExecPrimitive;
 
    vb.vertex_size = 3;
-   vb.normalptr = ctx->Current.Normal;
-   vb.ubytecolorptr = 0;
-   vb.floatcolorptr = ctx->Current.Color;
-   vb.texcoordptr[0] = ctx->Current.Texcoord[0];
-   vb.texcoordptr[1] = ctx->Current.Texcoord[1];
+   vb.normalptr = ctx->Current.Attrib[VERT_ATTRIB_NORMAL];
+   vb.colorptr = NULL;
+   vb.floatcolorptr = ctx->Current.Attrib[VERT_ATTRIB_COLOR0];
+   vb.specptr = NULL;
+   vb.floatspecptr = ctx->Current.Attrib[VERT_ATTRIB_COLOR1];
+   vb.texcoordptr[0] = ctx->Current.Attrib[VERT_ATTRIB_TEX0];
+   vb.texcoordptr[1] = ctx->Current.Attrib[VERT_ATTRIB_TEX1];
 
    /* Run through and initialize the vertex components in the order
     * the hardware understands:
@@ -644,52 +656,56 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
    if (ind0 & R200_VTX_N0) {
       vb.normalptr = &vb.vertex[vb.vertex_size].f;
       vb.vertex_size += 3;
-      vb.normalptr[0] = ctx->Current.Normal[0];
-      vb.normalptr[1] = ctx->Current.Normal[1];
-      vb.normalptr[2] = ctx->Current.Normal[2];
+      vb.normalptr[0] = ctx->Current.Attrib[VERT_ATTRIB_NORMAL][0];
+      vb.normalptr[1] = ctx->Current.Attrib[VERT_ATTRIB_NORMAL][1];
+      vb.normalptr[2] = ctx->Current.Attrib[VERT_ATTRIB_NORMAL][2];
    }
 
    if (VTX_COLOR(ind0, 0) == R200_VTX_PK_RGBA) {
-      vb.ubytecolorptr = &vb.vertex[vb.vertex_size].ub4[0];
+      vb.colorptr = &vb.vertex[vb.vertex_size].color;
       vb.vertex_size += 1;
-      UNCLAMPED_FLOAT_TO_RGBA_CHAN( vb.ubytecolorptr, ctx->Current.Color );
+      UNCLAMPED_FLOAT_TO_CHAN( vb.colorptr->red,   ctx->Current.Attrib[VERT_ATTRIB_COLOR0][0] );
+      UNCLAMPED_FLOAT_TO_CHAN( vb.colorptr->green, ctx->Current.Attrib[VERT_ATTRIB_COLOR0][1] );
+      UNCLAMPED_FLOAT_TO_CHAN( vb.colorptr->blue,  ctx->Current.Attrib[VERT_ATTRIB_COLOR0][2] );
+      UNCLAMPED_FLOAT_TO_CHAN( vb.colorptr->alpha, ctx->Current.Attrib[VERT_ATTRIB_COLOR0][3] );
    }
    else if (VTX_COLOR(ind0, 0) == R200_VTX_FP_RGBA) {
       vb.floatcolorptr = &vb.vertex[vb.vertex_size].f;
       vb.vertex_size += 4;
-      vb.floatcolorptr[0] = ctx->Current.Color[0];
-      vb.floatcolorptr[1] = ctx->Current.Color[1];
-      vb.floatcolorptr[2] = ctx->Current.Color[2];
-      vb.floatcolorptr[3] = ctx->Current.Color[3];
+      vb.floatcolorptr[0] = ctx->Current.Attrib[VERT_ATTRIB_COLOR0][0];
+      vb.floatcolorptr[1] = ctx->Current.Attrib[VERT_ATTRIB_COLOR0][1];
+      vb.floatcolorptr[2] = ctx->Current.Attrib[VERT_ATTRIB_COLOR0][2];
+      vb.floatcolorptr[3] = ctx->Current.Attrib[VERT_ATTRIB_COLOR0][3];
    }
    else if (VTX_COLOR(ind0, 0) == R200_VTX_FP_RGB) {
       vb.floatcolorptr = &vb.vertex[vb.vertex_size].f;
       vb.vertex_size += 3;
-      vb.floatcolorptr[0] = ctx->Current.Color[0];
-      vb.floatcolorptr[1] = ctx->Current.Color[1];
-      vb.floatcolorptr[2] = ctx->Current.Color[2];
+      vb.floatcolorptr[0] = ctx->Current.Attrib[VERT_ATTRIB_COLOR0][0];
+      vb.floatcolorptr[1] = ctx->Current.Attrib[VERT_ATTRIB_COLOR0][1];
+      vb.floatcolorptr[2] = ctx->Current.Attrib[VERT_ATTRIB_COLOR0][2];
    }   
    
    if (VTX_COLOR(ind0, 1) == R200_VTX_PK_RGBA) {
-      vb.ubytespecptr = &vb.vertex[vb.vertex_size].ub4[0];
+      vb.specptr = &vb.vertex[vb.vertex_size].color;
       vb.vertex_size += 1;
-      UNCLAMPED_FLOAT_TO_RGB_CHAN( vb.ubytespecptr, 
-				   ctx->Current.SecondaryColor );
+      UNCLAMPED_FLOAT_TO_CHAN( vb.specptr->red,   ctx->Current.Attrib[VERT_ATTRIB_COLOR1][0] );
+      UNCLAMPED_FLOAT_TO_CHAN( vb.specptr->green, ctx->Current.Attrib[VERT_ATTRIB_COLOR1][1] );
+      UNCLAMPED_FLOAT_TO_CHAN( vb.specptr->blue,  ctx->Current.Attrib[VERT_ATTRIB_COLOR1][2] );
    }
 
 
    if (ind1 & (7 << R200_VTX_TEX0_COMP_CNT_SHIFT)) {
       vb.texcoordptr[0] = &vb.vertex[vb.vertex_size].f;
       vb.vertex_size += 2;
-      vb.texcoordptr[0][0] = ctx->Current.Texcoord[0][0];
-      vb.texcoordptr[0][1] = ctx->Current.Texcoord[0][1];   
+      vb.texcoordptr[0][0] = ctx->Current.Attrib[VERT_ATTRIB_TEX0][0];
+      vb.texcoordptr[0][1] = ctx->Current.Attrib[VERT_ATTRIB_TEX0][1];   
    } 
 
    if (ind1 & (7 << R200_VTX_TEX1_COMP_CNT_SHIFT)) {
       vb.texcoordptr[1] = &vb.vertex[vb.vertex_size].f;
       vb.vertex_size += 2;
-      vb.texcoordptr[1][0] = ctx->Current.Texcoord[1][0];
-      vb.texcoordptr[1][1] = ctx->Current.Texcoord[1][1];
+      vb.texcoordptr[1][0] = ctx->Current.Attrib[VERT_ATTRIB_TEX1][0];
+      vb.texcoordptr[1][1] = ctx->Current.Attrib[VERT_ATTRIB_TEX1][1];
    } 
 
    if (rmesa->vb.installed_vertex_format != rmesa->vb.vtxfmt_0) {

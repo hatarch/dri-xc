@@ -39,15 +39,15 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
-#include <X11/Xlibint.h>
 #include "dri_util.h"
-#include "xf86drm.h"
 #include "radeon_common.h"
 #include "texmem.h"
 
 #include "macros.h"
 #include "mtypes.h"
 #include "r200_reg.h"
+
+#define ENABLE_HW_3D_TEXTURE 0  /* XXX this is temporary! */
 
 struct r200_context;
 typedef struct r200_context r200ContextRec;
@@ -66,6 +66,10 @@ typedef struct r200_context *r200ContextPtr;
 #define R200_FALLBACK_BLEND_EQ          0x10
 #define R200_FALLBACK_BLEND_FUNC        0x20
 #define R200_FALLBACK_DISABLE           0x40
+
+/* The blit width for texture uploads
+ */
+#define BLIT_WIDTH_BYTES 1024
 
 /* Use the templated vertex format:
  */
@@ -142,14 +146,18 @@ struct r200_tex_obj {
 					   brought into the
 					   texunit. */
 
-   drmRadeonTexImage image[RADEON_MAX_TEXTURE_LEVELS];
+   drmRadeonTexImage image[6][RADEON_MAX_TEXTURE_LEVELS];
+					/* Six, for the cube faces */
 
    GLuint pp_txfilter;		        /* hardware register values */
    GLuint pp_txformat;
-   GLuint pp_txoffset;
+   GLuint pp_txformat_x;
+   GLuint pp_txoffset;		        /* Image location in texmem.
+					   All cube faces follow. */
    GLuint pp_txsize;		        /* npot only */
    GLuint pp_txpitch;		        /* npot only */
    GLuint pp_border_color;
+   GLuint pp_cubic_faces;	        /* cube face 1,2,3,4 log2 sizes */
 
    /* texObj->Image[firstLevel] through texObj->Image[lastLevel] are the
     * images to upload.
@@ -237,10 +245,10 @@ struct r200_state_atom {
 #define VPT_SE_VPORT_ZOFFSET         6
 #define VPT_STATE_SIZE      7
 
-#define ZBS_CMD_0              0
-#define ZBS_SE_ZBIAS_FACTOR             1
-#define ZBS_SE_ZBIAS_CONSTANT           2
-#define ZBS_STATE_SIZE         3
+#define ZBS_CMD_0               0
+#define ZBS_SE_ZBIAS_FACTOR     1
+#define ZBS_SE_ZBIAS_CONSTANT   2
+#define ZBS_STATE_SIZE          3
 
 #define MSC_CMD_0               0
 #define MSC_RE_MISC             1
@@ -251,15 +259,25 @@ struct r200_state_atom {
 #define TAM_STATE_SIZE          2
 
 #define TEX_CMD_0                   0
-#define TEX_PP_TXFILTER             1
-#define TEX_PP_TXFORMAT             2
-#define TEX_PP_TXFORMAT_X           3
-#define TEX_PP_TXSIZE               4
-#define TEX_PP_TXPITCH              5
-#define TEX_PP_BORDER_COLOR         6
+#define TEX_PP_TXFILTER             1  /*2c00*/
+#define TEX_PP_TXFORMAT             2  /*2c04*/
+#define TEX_PP_TXFORMAT_X           3  /*2c08*/
+#define TEX_PP_TXSIZE               4  /*2c0c*/
+#define TEX_PP_TXPITCH              5  /*2c10*/
+#define TEX_PP_BORDER_COLOR         6  /*2c14*/
 #define TEX_CMD_1                   7
-#define TEX_PP_TXOFFSET             8
+#define TEX_PP_TXOFFSET             8  /*2d00 */
 #define TEX_STATE_SIZE              9
+
+#define CUBE_CMD_0                  0  /* 1 register follows */
+#define CUBE_PP_CUBIC_FACES         1  /* 0x2c18 */
+#define CUBE_CMD_1                  2  /* 5 registers follow */
+#define CUBE_PP_CUBIC_OFFSET_F1     3  /* 0x2d04 */
+#define CUBE_PP_CUBIC_OFFSET_F2     4  /* 0x2d08 */
+#define CUBE_PP_CUBIC_OFFSET_F3     5  /* 0x2d0c */
+#define CUBE_PP_CUBIC_OFFSET_F4     6  /* 0x2d10 */
+#define CUBE_PP_CUBIC_OFFSET_F5     7  /* 0x2d14 */
+#define CUBE_STATE_SIZE             8
 
 #define PIX_CMD_0                   0
 #define PIX_PP_TXCBLEND             1
@@ -483,6 +501,7 @@ struct r200_hw_state {
    struct r200_state_atom tam;
    struct r200_state_atom tf;
    struct r200_state_atom tex[2];
+   struct r200_state_atom cube[2];
    struct r200_state_atom zbs;
    struct r200_state_atom mtl[2]; 
    struct r200_state_atom mat[5]; 
@@ -544,8 +563,6 @@ struct r200_dma {
 };
 
 struct r200_dri_mirror {
-   Display *display;			/* X server display */
-
    __DRIcontextPrivate	*context;	/* DRI context */
    __DRIscreenPrivate	*screen;	/* DRI screen */
    __DRIdrawablePrivate	*drawable;	/* DRI drawable bound to this ctx */
@@ -703,12 +720,24 @@ struct r200_vb {
    GLint *dmaptr;
    void (*notify)( void );
    GLint vertex_size;
-   union { float f; int i; GLubyte ub4[4]; } vertex[15];
+
+   /* A maximum total of 15 elements per vertex:  3 floats for position, 3
+    * floats for normal, 4 floats for color, 4 bytes for secondary color,
+    * 2 floats for each texture unit (4 floats total).
+    * 
+    * As soon as the 3rd TMU is supported or cube maps (or 3D textures) are
+    * supported, this value will grow.
+    * 
+    * The position data is never actually stored here, so 3 elements could be
+    * trimmed out of the buffer.
+    */
+   union { float f; int i; r200_color_t color; } vertex[15];
 
    GLfloat *normalptr;
    GLfloat *floatcolorptr;
-   GLubyte *ubytecolorptr;
-   GLubyte *ubytespecptr;
+   r200_color_t *colorptr;
+   GLfloat *floatspecptr;
+   r200_color_t *specptr;
    GLfloat *texcoordptr[2];
 
    GLcontext *context;		/* current context : Single thread only! */
@@ -797,7 +826,7 @@ struct r200_context {
     */
    GLuint numClipRects;			/* Cliprects for the draw buffer */
    XF86DRIClipRectPtr pClipRects;
-   GLuint lastStamp;
+   unsigned int lastStamp;
    GLboolean lost_context;
    r200ScreenPtr r200Screen;	/* Screen private DRI data */
    RADEONSAREAPrivPtr sarea;		/* Private SAREA data */
@@ -856,11 +885,10 @@ static __inline GLuint r200PackColor( GLuint cpp,
 
 
 extern void r200DestroyContext( __DRIcontextPrivate *driContextPriv );
-extern GLboolean r200CreateContext( Display *dpy, 
-				    const __GLcontextModes *glVisual,
+extern GLboolean r200CreateContext( const __GLcontextModes *glVisual,
 				    __DRIcontextPrivate *driContextPriv,
 				    void *sharedContextPrivate);
-extern void r200SwapBuffers(Display *dpy, void *drawablePrivate);
+extern void r200SwapBuffers( __DRIdrawablePrivate *dPriv );
 extern GLboolean r200MakeCurrent( __DRIcontextPrivate *driContextPriv,
 				  __DRIdrawablePrivate *driDrawPriv,
 				  __DRIdrawablePrivate *driReadPriv );

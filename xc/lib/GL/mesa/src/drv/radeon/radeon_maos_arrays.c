@@ -34,9 +34,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
 #include "glheader.h"
+#include "imports.h"
 #include "mtypes.h"
-#include "colormac.h"
-#include "mem.h"
 #include "mmath.h"
 #include "macros.h"
 
@@ -445,7 +444,7 @@ void radeonEmitArrays( GLcontext *ctx, GLuint inputs )
    }
    
 
-   if (inputs & VERT_NORM) {
+   if (inputs & VERT_BIT_NORMAL) {
       if (!rmesa->tcl.norm.buf)
 	 emit_vector( ctx, 
 		      &(rmesa->tcl.norm), 
@@ -458,7 +457,7 @@ void radeonEmitArrays( GLcontext *ctx, GLuint inputs )
       component[nr++] = &rmesa->tcl.norm;
    }
 
-   if (inputs & VERT_RGBA) {
+   if (inputs & VERT_BIT_COLOR0) {
       if (VB->ColorPtr[0]->Type == GL_UNSIGNED_BYTE) {
 	 if (!rmesa->tcl.rgba.buf)
 	    emit_ubyte_rgba( ctx, 
@@ -497,7 +496,7 @@ void radeonEmitArrays( GLcontext *ctx, GLuint inputs )
    }
 
 
-   if (inputs & VERT_SPEC_RGB) {
+   if (inputs & VERT_BIT_COLOR1) {
       if (!rmesa->tcl.spec.buf) {
 	 if (VB->SecondaryColorPtr[0]->Type != GL_UNSIGNED_BYTE)
 	    radeon_import_float_spec_colors( ctx );
@@ -517,7 +516,7 @@ void radeonEmitArrays( GLcontext *ctx, GLuint inputs )
    vtx = (rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] &
 	  ~(RADEON_TCL_VTX_Q0|RADEON_TCL_VTX_Q1));
       
-   if (inputs & VERT_TEX0) {
+   if (inputs & VERT_BIT_TEX0) {
       if (!rmesa->tcl.tex[0].buf)
 	 emit_tex_vector( ctx, 
 			  &(rmesa->tcl.tex[0]), 
@@ -536,7 +535,7 @@ void radeonEmitArrays( GLcontext *ctx, GLuint inputs )
       component[nr++] = &rmesa->tcl.tex[0];
    }
 
-   if (inputs & VERT_TEX1) {
+   if (inputs & VERT_BIT_TEX1) {
       if (!rmesa->tcl.tex[1].buf)
 	 emit_tex_vector( ctx, 
 			  &(rmesa->tcl.tex[1]), 
@@ -572,21 +571,21 @@ void radeonReleaseArrays( GLcontext *ctx, GLuint newinputs )
    if (RADEON_DEBUG & DEBUG_VERTS) 
       _tnl_print_vert_flags( __FUNCTION__, newinputs );
 
-   if (newinputs & VERT_OBJ) 
+   if (newinputs & VERT_BIT_POS) 
      radeonReleaseDmaRegion( rmesa, &rmesa->tcl.obj, __FUNCTION__ );
 
-   if (newinputs & VERT_NORM) 
+   if (newinputs & VERT_BIT_NORMAL) 
       radeonReleaseDmaRegion( rmesa, &rmesa->tcl.norm, __FUNCTION__ );
 
-   if (newinputs & VERT_RGBA) 
+   if (newinputs & VERT_BIT_COLOR0) 
       radeonReleaseDmaRegion( rmesa, &rmesa->tcl.rgba, __FUNCTION__ );
 
-   if (newinputs & VERT_SPEC_RGB) 
+   if (newinputs & VERT_BIT_COLOR1) 
       radeonReleaseDmaRegion( rmesa, &rmesa->tcl.spec, __FUNCTION__ );
 
-   if (newinputs & VERT_TEX0)
+   if (newinputs & VERT_BIT_TEX0)
       radeonReleaseDmaRegion( rmesa, &rmesa->tcl.tex[0], __FUNCTION__ );
 
-   if (newinputs & VERT_TEX1)
+   if (newinputs & VERT_BIT_TEX1)
       radeonReleaseDmaRegion( rmesa, &rmesa->tcl.tex[1], __FUNCTION__ );
 }

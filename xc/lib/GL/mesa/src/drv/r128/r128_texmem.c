@@ -45,7 +45,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "mmath.h"
 #include "simple_list.h"
 #include "texformat.h"
-#include "mem.h"
+#include "imports.h"
 
 #define TEX_0	1
 #define TEX_1	2
@@ -74,12 +74,13 @@ void r128DestroyTexObj( r128ContextPtr rmesa, r128TexObjPtr t )
 }
 
 
-/* Upload the texture image associated with texture `t' at level `level'
- * at the address relative to `start'.
+/**
+ * Upload the texture image associated with texture \a t at the specified
+ * level at the address relative to \a start.
  */
-static void r128UploadSubImage( r128ContextPtr rmesa,
-				r128TexObjPtr t, int level,
-				int x, int y, int width, int height )
+static void uploadSubImage( r128ContextPtr rmesa, r128TexObjPtr t,
+			    GLint level,
+			    GLint x, GLint y, GLint width, GLint height )
 {
    struct gl_texture_image *image;
    int texelsPerDword = 0;
@@ -205,14 +206,15 @@ static void r128UploadSubImage( r128ContextPtr rmesa,
       CARD32 *dst;
       drmBufPtr buffer;
 
+      assert(image->Data);
+
       height = MIN2(remaining, rows);
 
       /* Grab the indirect buffer for the texture blit */
+      LOCK_HARDWARE( rmesa );
       buffer = r128GetBufferLocked( rmesa );
 
       dst = (CARD32 *)((char *)buffer->address + R128_HOSTDATA_BLIT_OFFSET);
-
-      assert(image->Data);
 
       /* Copy the next chunck of the texture image into the blit buffer */
       {
@@ -225,6 +227,7 @@ static void r128UploadSubImage( r128ContextPtr rmesa,
       r128FireBlitLocked( rmesa, buffer,
 			  offset, pitch, format,
 			  x, y, width, height );
+      UNLOCK_HARDWARE( rmesa );
    }
 
    rmesa->new_state |= R128_NEW_CONTEXT;
@@ -236,7 +239,6 @@ static void r128UploadSubImage( r128ContextPtr rmesa,
  * require removing our own and/or other client's texture objects to
  * make room for these images.
  */
-/* NOTE: This function is only called while holding the hardware lock */
 void r128UploadTexImages( r128ContextPtr rmesa, r128TexObjPtr t )
 {
    const GLint numLevels = t->lastLevel - t->firstLevel + 1;
@@ -298,14 +300,15 @@ void r128UploadTexImages( r128ContextPtr rmesa, r128TexObjPtr t )
    /* Let the world know we've used this memory recently.
     */
    driUpdateTextureLRU( (driTextureObject *) t );
+   UNLOCK_HARDWARE( rmesa );
 
    /* Upload any images that are new */
    if ( t->base.dirty_images[0] ) {
       for ( i = 0 ; i < numLevels; i++ ) {
          const GLint j = t->firstLevel + i;  /* the texObj's level */
 	 if ( t->base.dirty_images[0] & (1 << j) ) {
-	    r128UploadSubImage( rmesa, t, j, 0, 0,
-				t->image[i].width, t->image[i].height );
+	    uploadSubImage( rmesa, t, j, 0, 0,
+			    t->image[i].width, t->image[i].height );
 	 }
       }
 

@@ -40,11 +40,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #ifdef GLX_DIRECT_RENDERING
 
 #include "simple_list.h"
-#include "radeon_dri.h"
 #include "radeon_lock.h"
 
-#include "xf86drm.h"
-#include "radeon_common.h"
 
 extern void radeonEmitState( radeonContextPtr rmesa );
 extern void radeonEmitVertexAOS( radeonContextPtr rmesa,

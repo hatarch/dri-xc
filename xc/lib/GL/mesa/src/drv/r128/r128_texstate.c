@@ -33,17 +33,18 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *   Brian Paul <brianp@valinux.com>
  */
 
+#include "glheader.h"
+#include "imports.h"
+#include "context.h"
+#include "macros.h"
+#include "texformat.h"
+
 #include "r128_context.h"
 #include "r128_state.h"
 #include "r128_ioctl.h"
 #include "r128_vb.h"
 #include "r128_tris.h"
 #include "r128_tex.h"
-
-#include "context.h"
-#include "macros.h"
-#include "mem.h"
-#include "texformat.h"
 
 
 static void r128SetTexImages( r128ContextPtr rmesa,
@@ -151,7 +152,7 @@ static void r128SetTexImages( r128ContextPtr rmesa,
    else
       t->setup.tex_cntl &= ~R128_MIP_MAP_DISABLE;
 
-   r128UploadTexImages( rmesa, t );
+   /* FYI: r128UploadTexImages( rmesa, t ); used to be called here */
 }
 
 
@@ -493,9 +494,6 @@ static void disable_tex( GLcontext *ctx, int unit )
     */
 
    rmesa->blend_flags &= ~R128_BLEND_MULTITEX;
-
-
-   rmesa->new_state |= R128_NEW_TEXTURE;
 }
 
 static GLboolean enable_tex_2d( GLcontext *ctx, int unit )
@@ -513,6 +511,7 @@ static GLboolean enable_tex_2d( GLcontext *ctx, int unit )
        * FIXME: something similar be done for R128?
        */
       r128SetTexImages( rmesa, tObj );
+      r128UploadTexImages( rmesa, t );
       if ( !t->base.memBlock ) 
 	  return GL_FALSE;
    }
@@ -550,8 +549,6 @@ static GLboolean update_tex_common( GLcontext *ctx, int unit )
 
       rmesa->CurrentTexObj[unit] = t;
       t->base.bound |= (1UL << unit);
-
-      rmesa->new_state |= R128_NEW_TEXTURE;
       rmesa->dirty |= R128_UPLOAD_TEX0 << unit;
 
       driUpdateTextureLRU( (driTextureObject *) t ); /* XXX: should be locked! */
@@ -576,20 +573,23 @@ static GLboolean update_tex_common( GLcontext *ctx, int unit )
 	  rmesa->blend_flags            |= R128_BLEND_MULTITEX;
    }
 
+   rmesa->dirty |= R128_UPLOAD_CONTEXT;
+
+
    /* FIXME: The Radeon has some cached state so that it can avoid calling
     * FIXME: UpdateTextureEnv in some cases.  Is that possible here?
     */
    return r128UpdateTextureEnv( ctx, unit );
 }
 
-static GLboolean r128UpdateTextureUnit( GLcontext *ctx, int unit )
+static GLboolean updateTextureUnit( GLcontext *ctx, int unit )
 {
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
    const int source = rmesa->tmu_source[unit];
    const struct gl_texture_unit *texUnit = &ctx->Texture.Unit[source];
 
 
-   if (texUnit->_ReallyEnabled & (TEXTURE0_1D | TEXTURE0_2D)) {
+   if (texUnit->_ReallyEnabled & (TEXTURE_1D_BIT | TEXTURE_2D_BIT)) {
       return (enable_tex_2d( ctx, unit ) &&
 	      update_tex_common( ctx, unit ));
    }
@@ -617,17 +617,14 @@ void r128UpdateTextureState( GLcontext *ctx )
    rmesa->tmu_source[0] = 0;
    rmesa->tmu_source[1] = 1;
 
-   if (ctx->Texture._ReallyEnabled & TEXTURE1_ANY) {
-      if ( ! (ctx->Texture._ReallyEnabled & TEXTURE0_ANY) ) {
-         /* only texture 1 enabled */
-	 rmesa->tmu_source[0] = 1;
-	 rmesa->tmu_source[1] = 0;
-      }
+   if ((ctx->Texture._EnabledUnits & 0x03) == 0x02) {
+      /* only texture 1 enabled */
+      rmesa->tmu_source[0] = 1;
+      rmesa->tmu_source[1] = 0;
    }
 
-   ok = (r128UpdateTextureUnit( ctx, 0 ) &&
-	 r128UpdateTextureUnit( ctx, 1 ));
+   ok = (updateTextureUnit( ctx, 0 ) &&
+	 updateTextureUnit( ctx, 1 ));
 
    FALLBACK( rmesa, R128_FALLBACK_TEXTURE, !ok );
-   rmesa->dirty |= R128_UPLOAD_CONTEXT;
 }

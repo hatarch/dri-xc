@@ -34,6 +34,12 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *   Keith Whitwell <keith@tungstengraphics.com>
  */
 
+#include "glheader.h"
+#include "imports.h"
+#include "macros.h"
+#include "context.h"
+#include "swrast/swrast.h"
+
 #include "r200_context.h"
 #include "r200_state.h"
 #include "r200_ioctl.h"
@@ -41,15 +47,12 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r200_sanity.h"
 #include "radeon_reg.h"
 
-#include "mem.h"
-#include "macros.h"
-#include "context.h"
-#include "swrast/swrast.h"
+#include <unistd.h>  /* for usleep() */
+
 
 #define R200_TIMEOUT             512
 #define R200_IDLE_RETRY           16
 
-#undef usleep
 
 static void do_usleep( int nr, const char *caller )
 {
@@ -143,7 +146,7 @@ void r200FlushCmdBuf( r200ContextPtr rmesa, const char *caller )
    UNLOCK_HARDWARE( rmesa );
 
    if (ret) {
-      fprintf(stderr, "drmRadeonCmdBuffer: %d\n", ret);
+      fprintf(stderr, "drmRadeonCmdBuffer: %d (exiting)\n", ret);
       exit(ret);
    }
 }
@@ -482,6 +485,10 @@ void r200PageFlip( const __DRIdrawablePrivate *dPriv )
    r200WaitForFrameCompletion( rmesa );
    r200WaitForVBlank( rmesa );
 
+   r200WaitForVBlank( rmesa );
+
+   r200WaitForVBlank( rmesa );
+
    ret = drmCommandNone( rmesa->dri.fd, DRM_RADEON_FLIP );
 
    UNLOCK_HARDWARE( rmesa );
@@ -708,12 +715,12 @@ void r200WaitForVBlank( r200ContextPtr rmesa )
 
     if ( getenv("LIBGL_SYNC_REFRESH") ) {
 	/* Wait for until the next vertical blank */
-	vbl.type = DRM_VBLANK_RELATIVE;
-	vbl.sequence = 1;
+	vbl.request.type = DRM_VBLANK_RELATIVE;
+	vbl.request.sequence = 1;
     } else if ( getenv("LIBGL_THROTTLE_REFRESH") ) {
 	/* Wait for at least one vertical blank since the last call */
-	vbl.type = DRM_VBLANK_ABSOLUTE;
-	vbl.sequence = rmesa->vbl_seq + 1;
+	vbl.request.type = DRM_VBLANK_ABSOLUTE;
+	vbl.request.sequence = rmesa->vbl_seq + 1;
     } else {
 	return;
     }
@@ -728,7 +735,7 @@ void r200WaitForVBlank( r200ContextPtr rmesa )
     } else if (R200_DEBUG & DEBUG_IOCTL)
 	fprintf(stderr, "%s: drmWaitVBlank returned %d\n", __FUNCTION__, ret);
 
-    rmesa->vbl_seq = vbl.sequence;
+    rmesa->vbl_seq = vbl.reply.sequence;
 
     LOCK_HARDWARE( rmesa );
 }

@@ -34,6 +34,15 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *   Gareth Hughes <gareth@valinux.com>
  */
 
+#include "glheader.h"
+#include "imports.h"
+#include "colormac.h"
+#include "context.h"
+#include "enums.h"
+#include "macros.h"
+#include "mmath.h"
+#include "texformat.h"
+
 #include "radeon_context.h"
 #include "radeon_state.h"
 #include "radeon_ioctl.h"
@@ -41,111 +50,87 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon_tex.h"
 #include "radeon_tcl.h"
 
-#include "colormac.h"
-#include "context.h"
-#include "enums.h"
-#include "macros.h"
-#include "mem.h"
-#include "mmath.h"
-#include "simple_list.h"
-#include "texformat.h"
 
+#define RADEON_TXFORMAT_AL88  RADEON_TXFORMAT_AI88
 
+#define _COLOR(f) \
+    [ MESA_FORMAT_ ## f ] = { RADEON_TXFORMAT_ ## f, 0 }
+#define _ALPHA(f) \
+    [ MESA_FORMAT_ ## f ] = { RADEON_TXFORMAT_ ## f | RADEON_TXFORMAT_ALPHA_IN_MAP, 0 }
+#define _INVALID(f) \
+    [ MESA_FORMAT_ ## f ] = { 0xffffffff, 0 }
+#define VALID_FORMAT(f) ( ((f) <= MESA_FORMAT_YCBCR_REV) \
+			     && (tx_table[f].format != 0xffffffff) )
+
+static const struct {
+   GLuint format, filter;
+}
+tx_table[] =
+{
+   _ALPHA(RGBA8888),
+   _ALPHA(ARGB8888),
+   _INVALID(RGB888),
+   _COLOR(RGB565),
+   _ALPHA(ARGB4444),
+   _ALPHA(ARGB1555),
+   _ALPHA(AL88),
+   _INVALID(A8),
+   _INVALID(L8),
+   _COLOR(I8),
+   _INVALID(CI8),
+   _INVALID(YCBCR),
+   _INVALID(YCBCR_REV),
+};
+
+#undef _COLOR
+#undef _ALPHA
+#undef _INVALID
+
+/**
+ * This function computes the number of bytes of storage needed for
+ * the given texture object (all mipmap levels, all cube faces).
+ * The \c image[face][level].x/y/width/height parameters for upload/blitting
+ * are computed here.  \c pp_txfilter, \c pp_txformat, etc. will be set here
+ * too.
+ * 
+ * \param rmesa Context pointer
+ * \param tObj GL texture object whose images are to be posted to
+ *                 hardware state.
+ */
 static void radeonSetTexImages( radeonContextPtr rmesa,
-				struct gl_texture_object *tObj,
-				GLenum target )
+				struct gl_texture_object *tObj )
 {
    radeonTexObjPtr t = (radeonTexObjPtr)tObj->DriverData;
    const struct gl_texture_image *baseImage = tObj->Image[tObj->BaseLevel];
-   GLint totalSize;
-   GLint texelsPerDword = 0, blitWidth = 0, blitPitch = 0;
-   GLint x, y, width, height;
+   GLint curOffset;
    GLint i;
-   GLint firstLevel, lastLevel, numLevels;
-   GLint log2Width, log2Height;
-   GLuint txformat = 0;
-
+   GLint firstLevel=0, lastLevel=0, numLevels;
+   GLint log2Width, log2Height, log2Depth;
 
    /* Set the hardware texture format
     */
-   switch (baseImage->TexFormat->MesaFormat) {
-   case MESA_FORMAT_I8:
-      txformat = RADEON_TXFORMAT_I8;
-      break;
-   case MESA_FORMAT_AL88:
-      txformat = RADEON_TXFORMAT_AI88;
-      break;
-   case MESA_FORMAT_RGBA8888:
-      txformat = RADEON_TXFORMAT_RGBA8888;
-      break;
-   case MESA_FORMAT_ARGB8888:
-      txformat = RADEON_TXFORMAT_ARGB8888;
-      break;
-   case MESA_FORMAT_RGB565:
-      txformat = RADEON_TXFORMAT_RGB565;
-      break;
-   case MESA_FORMAT_ARGB1555:
-      txformat = RADEON_TXFORMAT_ARGB1555;
-      break;
-   case MESA_FORMAT_ARGB4444:
-      txformat = RADEON_TXFORMAT_ARGB4444;
-      break;
-   default:
+
+   t->pp_txformat &= ~(RADEON_TXFORMAT_FORMAT_MASK |
+		       RADEON_TXFORMAT_ALPHA_IN_MAP);
+   t->pp_txfilter &= ~RADEON_YUV_TO_RGB;
+
+   if ( VALID_FORMAT( baseImage->TexFormat->MesaFormat ) ) {
+      t->pp_txformat |= tx_table[ baseImage->TexFormat->MesaFormat ].format;
+      t->pp_txfilter |= tx_table[ baseImage->TexFormat->MesaFormat ].filter;
+   }
+   else {
       _mesa_problem(NULL, "unexpected texture format in radeonTexImage2D");
       return;
    }
 
-   t->pp_txformat &= ~(RADEON_TXFORMAT_FORMAT_MASK |
-		       RADEON_TXFORMAT_ALPHA_IN_MAP);
-   t->pp_txformat |= txformat;
 
-   if ( txformat == RADEON_TXFORMAT_RGBA8888 ||
-	txformat == RADEON_TXFORMAT_ARGB4444 ||
-	txformat == RADEON_TXFORMAT_ARGB1555 ||
-	txformat == RADEON_TXFORMAT_AI88 ) {
-      t->pp_txformat |= RADEON_TXFORMAT_ALPHA_IN_MAP;
-   }
-
-   /* There is a 64-byte minimum pitch for all blits.  We calculate the
-    * equivalent number of texels to simplify the calculation of the texture
-    * image area.
-    */
-   switch ( baseImage->TexFormat->TexelBytes ) {
-   case 1:
-      texelsPerDword = 4;
-      blitPitch = 64;
-      break;
-   case 2:
-      texelsPerDword = 2;
-      blitPitch = 32;
-      break;
-   case 4:
-      texelsPerDword = 1;
-      blitPitch = 16;
-      break;
-   default:
-      assert(0);
-   }
-
-   /* Select the larger of the two widths for our global texture image
-    * coordinate space.  As the chip has very strict offset rules, we
-    * can't upload mipmaps directly and have to reference their location
-    * from the aligned start of the whole image.
-    */
-   blitWidth = MAX2( baseImage->Width, blitPitch );
-
-   /* Calculate mipmap offsets and dimensions.
-    */
-   totalSize = 0;
-   x = 0;
-   y = 0;
 
    /* Compute which mipmap levels we really want to send to the hardware.
     * This depends on the base image size, GL_TEXTURE_MIN_LOD,
     * GL_TEXTURE_MAX_LOD, GL_TEXTURE_BASE_LEVEL, and GL_TEXTURE_MAX_LEVEL.
     * Yes, this looks overly complicated, but it's all needed.
     */
-   switch (target) {
+   switch (tObj->Target) {
    case GL_TEXTURE_1D:
    case GL_TEXTURE_2D:
       firstLevel = tObj->BaseLevel + (GLint)(tObj->MinLod + 0.5);
@@ -157,6 +142,7 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
       lastLevel = MAX2(firstLevel, lastLevel); /* need at least one level */
       log2Width = tObj->Image[firstLevel]->WidthLog2;
       log2Height = tObj->Image[firstLevel]->HeightLog2;
+      log2Depth = 0;
       break;
    default:
       return;
@@ -170,7 +156,13 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
 
    assert(numLevels <= RADEON_MAX_TEXTURE_LEVELS);
 
-   for ( i = 0 ; i < numLevels ; i++ ) {
+   /* Calculate mipmap offsets and dimensions for blitting (uploading)
+    * The idea is that we lay out the mipmap levels within a block of
+    * memory organized as a rectangle of width BLIT_WIDTH_BYTES.
+    */
+   curOffset = 0;
+
+   for (i = 0; i < numLevels; i++) {
       const struct gl_texture_image *texImage;
       GLuint size;
 
@@ -178,55 +170,47 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
       if ( !texImage )
 	 break;
 
-      width = texImage->Width;
-      height = texImage->Height;
+      /* find image size in bytes */
+      if (texImage->IsCompressed) {
+         size = texImage->CompressedSize;
+      }
+      else {
+         int w = texImage->Width * texImage->TexFormat->TexelBytes;
+         if (w < 32)
+            w = 32;
+         size = w * texImage->Height * texImage->Depth;
+      }
+      assert(size > 0);
 
-      /* Texture images have a minimum pitch of 32 bytes (half of the
-       * 64-byte minimum pitch for blits).  For images that have a
-       * width smaller than this, we must pad each texture image
-       * scanline out to this amount.
-       */
-      if ( width < blitPitch / 2 ) {
-	 width = blitPitch / 2;
+      if (curOffset & 0x1f) {
+         /* align to 32-byte offset */
+         curOffset = (curOffset + 0x1f) & ~0x1f;
       }
 
-      size = width * height * baseImage->TexFormat->TexelBytes;
-      totalSize += size;
+      t->image[0][i].x = curOffset % BLIT_WIDTH_BYTES;
+      t->image[0][i].y = curOffset / BLIT_WIDTH_BYTES;
+      t->image[0][i].width  = MIN2(size, BLIT_WIDTH_BYTES);
+      t->image[0][i].height = size / t->image[0][i].width;
 
-      while ( width < blitWidth && height > 1 ) {
-	 width *= 2;
-	 height /= 2;
-      }
+#if 0
+      /* for debugging only and only  applicable to non-rectangle targets */
+      assert(size % t->image[0][i].width == 0);
+      assert(t->image[0][i].x == 0
+             || (size < BLIT_WIDTH_BYTES && t->image[0][i].height == 1));
+#endif
+      curOffset += size;
 
-      t->image[i].x = x;
-      t->image[i].y = y;
-      t->image[i].width  = width;
-      t->image[i].height = height;
-
-      /* While blits must have a pitch of at least 64 bytes, mipmaps
-       * must be aligned on a 32-byte boundary (just like each texture
-       * image scanline).
-       */
-      if ( width >= blitWidth ) {
-	 y += height;
-      } else {
-	 x += width;
-	 if ( x >= blitWidth ) {
-	    x = 0;
-	    y++;
-	 }
-      }
-
-      if ( 0 )
-	 fprintf( stderr, "level=%d p=%d   %dx%d -> %dx%d at (%d,%d)\n",
-		  i, blitWidth, baseImage->Width, baseImage->Height,
-		  t->image[i].width, t->image[i].height,
-		  t->image[i].x, t->image[i].y );
+      if (0)
+         fprintf(stderr,
+                 "level %d: %dx%d x=%d y=%d w=%d h=%d size=%d at %d\n",
+                 i, texImage->Width, texImage->Height,
+                 t->image[0][i].x, t->image[0][i].y,
+                 t->image[0][i].width, t->image[0][i].height, size, curOffset);
    }
 
    /* Align the total size of texture memory block.
     */
-   t->base.totalSize = (totalSize + RADEON_OFFSET_MASK) & ~RADEON_OFFSET_MASK;
+   t->base.totalSize = (curOffset + RADEON_OFFSET_MASK) & ~RADEON_OFFSET_MASK;
 
    /* Hardware state:
     */
@@ -234,13 +218,27 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
    t->pp_txfilter |= (numLevels - 1) << RADEON_MAX_MIP_LEVEL_SHIFT;
 
    t->pp_txformat &= ~(RADEON_TXFORMAT_WIDTH_MASK |
-		       RADEON_TXFORMAT_HEIGHT_MASK);
+		       RADEON_TXFORMAT_HEIGHT_MASK |
+                       RADEON_TXFORMAT_CUBIC_MAP_ENABLE);
    t->pp_txformat |= ((log2Width << RADEON_TXFORMAT_WIDTH_SHIFT) |
 		      (log2Height << RADEON_TXFORMAT_HEIGHT_SHIFT));
 
+   t->pp_txsize = (((tObj->Image[firstLevel]->Width - 1) << 0) |
+                   ((tObj->Image[firstLevel]->Height - 1) << 16));
+
+   /* Only need to round to nearest 32 for textures, but the blitter
+    * requires 64-byte aligned pitches, and we may/may not need the
+    * blitter.   NPOT only!
+    */
+   if (baseImage->IsCompressed)
+      t->pp_txpitch = (tObj->Image[firstLevel]->Width + 63) & ~(63);
+   else
+      t->pp_txpitch = ((tObj->Image[firstLevel]->Width * baseImage->TexFormat->TexelBytes) + 63) & ~(63);
+   t->pp_txpitch -= 32;
+
    t->dirty_state = TEX_ALL;
 
-   radeonUploadTexImages( rmesa, t );
+   /* FYI: radeonUploadTexImages( rmesa, t ); used to be called here */
 }
 
 
@@ -1341,9 +1339,17 @@ static GLboolean enable_tex_2d( GLcontext *ctx, int unit )
 
    /* Need to load the 2d images associated with this unit.
     */
+   if (t->pp_txformat & RADEON_TXFORMAT_NON_POWER2) {
+      t->pp_txformat &= ~RADEON_TXFORMAT_NON_POWER2;
+      t->base.dirty_images[0] = ~0;
+   }
+
+   ASSERT(tObj->Target == GL_TEXTURE_2D || tObj->Target == GL_TEXTURE_1D);
+
    if ( t->base.dirty_images[0] ) {
       RADEON_FIREVERTICES( rmesa );
-      radeonSetTexImages( rmesa, tObj, GL_TEXTURE_2D );
+      radeonSetTexImages( rmesa, tObj );
+      radeonUploadTexImages( rmesa, (radeonTexObjPtr) tObj->DriverData, 0 );
       if ( !t->base.memBlock ) 
 	  return GL_FALSE;
    }
@@ -1359,7 +1365,6 @@ static GLboolean update_tex_common( GLcontext *ctx, int unit )
    struct gl_texture_object *tObj = texUnit->_Current;
    radeonTexObjPtr t = (radeonTexObjPtr) tObj->DriverData;
    GLenum format;
-
 
    /* Fallback if there's a texture border */
    if ( tObj->Image[tObj->BaseLevel]->Border > 0 )
@@ -1432,7 +1437,7 @@ static GLboolean radeonUpdateTextureUnit( GLcontext *ctx, int unit )
 {
    struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
 
-   if ( texUnit->_ReallyEnabled & (TEXTURE0_1D|TEXTURE0_2D) ) {
+   if ( texUnit->_ReallyEnabled & (TEXTURE_1D_BIT | TEXTURE_2D_BIT) ) {
       return (enable_tex_2d( ctx, unit ) &&
 	      update_tex_common( ctx, unit ));
    }

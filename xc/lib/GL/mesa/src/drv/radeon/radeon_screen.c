@@ -35,11 +35,12 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
 
-#include "radeon_screen.h"
-#include "radeon_context.h"
-#include "radeon_ioctl.h"
+#include "glheader.h"
+#include "imports.h"
 
-#include "mem.h"
+#include "radeon_context.h"
+#include "radeon_screen.h"
+
 #include "utils.h"
 
 #if 1
@@ -116,11 +117,11 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
 	 ret = drmCommandWriteRead( sPriv->fd, DRM_RADEON_GETPARAM,
 				    &gp, sizeof(gp));
 	 if (ret) {
+	    FREE( screen );
 	    fprintf(stderr, "drmRadeonGetParam (RADEON_PARAM_IRQ_NR): %d\n", ret);
 	    return NULL;
 	 }
       }
-
    }
 
    screen->mmio.handle = dri_priv->registerHandle;
@@ -268,8 +269,7 @@ radeonInitDriver( __DRIscreenPrivate *sPriv )
  * data.
  */
 static GLboolean
-radeonCreateBuffer( Display *dpy,
-                    __DRIscreenPrivate *driScrnPriv,
+radeonCreateBuffer( __DRIscreenPrivate *driScrnPriv,
                     __DRIdrawablePrivate *driDrawPriv,
                     const __GLcontextModes *mesaVis,
                     GLboolean isPixmap )

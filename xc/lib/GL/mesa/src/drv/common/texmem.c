@@ -43,10 +43,9 @@
  * application.
  */
 
-#include <stdio.h>
 #include "texmem.h"
 #include "simple_list.h"
-#include "mem.h"
+#include "imports.h"
 
 #include <assert.h>
 
@@ -640,24 +639,30 @@ driDestroyTextureHeap( driTexHeap * heap )
 
 
 
+/****************************************************************************/
 /**
  * Determine how many texels (including all mipmap levels) would be required
  * for a texture map of size \f$2^^\c base_size_log2\f$ would require.
  *
  * \param base_size_log2 \f$log_2\f$ of the size of a side of the texture
+ * \param dimensions Number of dimensions of the texture.  Either 2 or 3.
+ * \param faces Number of faces of the texture.  Either 1 or 6 (for cube maps).
  * \returns Number of texels
  */
 
 static unsigned
-texels_this_map_size( int base_size_log2 )
+texels_this_map_size( int base_size_log2, unsigned dimensions, unsigned faces )
 {
     unsigned  texels;
 
 
+    assert( (faces == 1) || (faces == 6) );
+    assert( (dimensions == 2) || (dimensions == 3) );
+
     texels = 0;
     if ( base_size_log2 >= 0 )
     {
-	texels = (1U << (2 * base_size_log2));
+	texels = (1U << (dimensions * base_size_log2));
 
 	/* See http://www.mail-archive.com/dri-devel@lists.sourceforge.net/msg03636.html
 	 * for the complete explaination of why this formulation is used.
@@ -666,7 +671,7 @@ texels_this_map_size( int base_size_log2 )
 	 * multipled by 1.333.  The +2 is there to round up.
 	 */
 
-	texels = (texels * 4 + 2) / 3;
+	texels = (texels * 4 * faces + 2) / 3;
     }
 
     return texels;
@@ -675,45 +680,18 @@ texels_this_map_size( int base_size_log2 )
 
 
 
-/**
- * Given the amount of texture memory, the number of texture units, and the
- * maximum size of a texel, calculate the maximum texture size the driver can
- * adverteise.
- * 
- * \param heaps Texture heaps for this card
- * \param nr_heap Number of texture heaps
- * \param texture_units Number of available hardware texture units
- * \param max_bytes_per_texel Maximum size of a single texel, in bytes
- * \param max_size \f$\log_2\f$ of the maximum texture size (i.e.,
- *     1024x1024 textures, this would be 10)
- * \param mipmaps_at_once Total number of mipmaps that can be used
- *     at one time.  For most hardware this will be \f$\c max_size + 1\f$.
- *     For hardware that does not support mipmapping, this will be 1.
- * \param all_textures_one_heap True if the hardware requires that all
- *     textures be in a single texture heap for multitexturing.
- */
+struct maps_per_heap {
+   unsigned  c[8];
+};
 
-unsigned
-driCalculateMaxTextureLevels( driTexHeap * const * heaps,
-			      unsigned nr_heaps,
-			      unsigned texture_units,
-			      unsigned max_bytes_per_texel, 
-			      unsigned max_size,
-			      unsigned mipmaps_at_once,
-			      int all_textures_one_heap )
+static void
+fill_in_maximums( driTexHeap * const * heaps, unsigned nr_heaps,
+		  unsigned max_bytes_per_texel, unsigned max_size,
+		  unsigned mipmaps_at_once, unsigned dimensions,
+		  unsigned faces, struct maps_per_heap * max_textures )
 {
-    unsigned   total;
-    unsigned   max_textures[8][32];
     unsigned   heap;
     unsigned   log2_size;
-
-
-    /* Calculate the maximum number of texture levels in two passes.  The
-     * first pass determines how many textures of each power-of-two size
-     * (including all mipmap levels for that size) can fit in each texture
-     * heap.  The second pass finds the largest texture size that allows
-     * a texture of that size to be bound to every texture unit.
-     */
 
 
     /* Determine how many textures of each size can be stored in each
@@ -730,14 +708,42 @@ driCalculateMaxTextureLevels( driTexHeap * const * heaps,
 
 	for ( log2_size = max_size ; log2_size > 0 ; log2_size-- )
 	{
-	    total = texels_this_map_size( log2_size )
-		- texels_this_map_size( log2_size - mipmaps_at_once );
+	    unsigned   total;
+
+
+	    /* Determine the total number of bytes required by a texture of
+	     * size log2_size.
+	     */
+
+	    total = texels_this_map_size( log2_size, dimensions, faces )
+		- texels_this_map_size( log2_size - mipmaps_at_once,
+					dimensions, faces );
 	    total *= max_bytes_per_texel;
-	    max_textures[ heap ][ log2_size ] = heaps[ heap ]->size / total;
+
+
+	    /* The number of textures of a given size that will fit in a heap
+	     * is equal to the size of the heap divided by the size of the
+	     * texture.
+	     */
+
+	    max_textures[ heap ].c[ log2_size ] = 
+		heaps[ heap ]->size / total;
 	}
     }
+}
 
-    
+
+static unsigned
+get_max_size( unsigned nr_heaps,
+	      unsigned texture_units,
+	      unsigned max_size,
+	      int all_textures_one_heap,
+	      struct maps_per_heap * max_textures )
+{
+    unsigned   heap;
+    unsigned   log2_size;
+
+
     /* Determine the largest texture size such that a texture of that size
      * can be bound to each texture unit at the same time.  Some hardware
      * may require that all textures be in the same texture heap for
@@ -746,11 +752,12 @@ driCalculateMaxTextureLevels( driTexHeap * const * heaps,
 
     for ( log2_size = max_size ; log2_size > 0 ; log2_size-- )
     {
-	total = 0;
+	unsigned   total = 0;
+
 	for ( heap = 0 ; heap < nr_heaps ; heap++ )
 	{
-	    total += max_textures[ heap ][ log2_size ];
-	    if ( (max_textures[ heap ][ log2_size ] >= texture_units)
+	    total += max_textures[ heap ].c[ log2_size ];
+	    if ( (max_textures[ heap ].c[ log2_size ] >= texture_units)
 		 || (!all_textures_one_heap && (total >= texture_units)) )
 	    {
 		/* The number of mipmap levels is the log-base-2 of the
@@ -764,13 +771,104 @@ driCalculateMaxTextureLevels( driTexHeap * const * heaps,
 	}
     }
 
-
     /* This should NEVER happen.  It should always be possible to have at
      * *least* a 1x1 texture in memory!
      */
-
     assert( log2_size != 0 );
     return 0;
+}
+
+#define SET_MAX(f,v) \
+    do { if ( max_sizes[v] != 0 ) { limits-> f = max_sizes[v]; } } while( 0 )
+
+#define SET_MAX_RECT(f,v) \
+    do { if ( max_sizes[v] != 0 ) { limits-> f = 1 << max_sizes[v]; } } while( 0 )
+
+
+/**
+ * Given the amount of texture memory, the number of texture units, and the
+ * maximum size of a texel, calculate the maximum texture size the driver can
+ * adverteise.
+ * 
+ * \param heaps Texture heaps for this card
+ * \param nr_heap Number of texture heaps
+ * \param limits OpenGL contants.  MaxTextureUnits must be set.
+ * \param max_bytes_per_texel Maximum size of a single texel, in bytes
+ * \param max_2D_size \f$\log_2\f$ of the maximum 2D texture size (i.e.,
+ *     1024x1024 textures, this would be 10)
+ * \param max_3D_size \f$\log_2\f$ of the maximum 3D texture size (i.e.,
+ *     1024x1024x1024 textures, this would be 10)
+ * \param max_cube_size \f$\log_2\f$ of the maximum cube texture size (i.e.,
+ *     1024x1024 textures, this would be 10)
+ * \param max_rect_size \f$\log_2\f$ of the maximum texture rectangle size
+ *     (i.e., 1024x1024 textures, this would be 10).  This is a power-of-2
+ *     even though texture rectangles need not be a power-of-2.
+ * \param mipmaps_at_once Total number of mipmaps that can be used
+ *     at one time.  For most hardware this will be \f$\c max_size + 1\f$.
+ *     For hardware that does not support mipmapping, this will be 1.
+ * \param all_textures_one_heap True if the hardware requires that all
+ *     textures be in a single texture heap for multitexturing.
+ */
+
+void
+driCalculateMaxTextureLevels( driTexHeap * const * heaps,
+			      unsigned nr_heaps,
+			      struct gl_constants * limits,
+			      unsigned max_bytes_per_texel, 
+			      unsigned max_2D_size,
+			      unsigned max_3D_size,
+			      unsigned max_cube_size,
+			      unsigned max_rect_size,
+			      unsigned mipmaps_at_once,
+			      int all_textures_one_heap )
+{
+    struct maps_per_heap  max_textures[32];
+    unsigned         i;
+    const unsigned   dimensions[4] = { 2, 3, 2, 2 };
+    const unsigned   faces[4]      = { 1, 1, 6, 1 };
+    unsigned         max_sizes[4];
+    unsigned         mipmaps[4];
+
+
+    max_sizes[0] = max_2D_size;
+    max_sizes[1] = max_3D_size;
+    max_sizes[2] = max_cube_size;
+    max_sizes[3] = max_rect_size;
+
+    mipmaps[0] = mipmaps_at_once;
+    mipmaps[1] = mipmaps_at_once;
+    mipmaps[2] = 1;
+    mipmaps[3] = mipmaps_at_once;
+
+
+    /* Calculate the maximum number of texture levels in two passes.  The
+     * first pass determines how many textures of each power-of-two size
+     * (including all mipmap levels for that size) can fit in each texture
+     * heap.  The second pass finds the largest texture size that allows
+     * a texture of that size to be bound to every texture unit.
+     */
+
+    for ( i = 0 ; i < 4 ; i++ )
+    {
+	if ( max_sizes[ i ] != 0 ) 
+	{
+	    fill_in_maximums( heaps, nr_heaps, max_bytes_per_texel, 
+			      max_sizes[ i ], mipmaps[ i ],
+			      dimensions[ i ], faces[ i ],
+			      max_textures );
+
+	    max_sizes[ i ] = get_max_size( nr_heaps, 
+					   limits->MaxTextureUnits,
+					   max_sizes[ i ],
+					   all_textures_one_heap,
+					   max_textures );
+	}
+    }
+
+    SET_MAX( MaxTextureLevels,        0 );
+    SET_MAX( Max3DTextureLevels,      1 );
+    SET_MAX( MaxCubeTextureLevels,    2 );
+    SET_MAX_RECT( MaxTextureRectSize, 3 );
 }
 
 

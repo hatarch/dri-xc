@@ -33,9 +33,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *   Keith Whitwell <keith@tungstengraphics.com>
  */
 
-#include <stdio.h>
-#include <assert.h>
-#include "mem.h" 
+#include "glheader.h"
+#include "imports.h"
 #include "mmath.h" 
 #include "simple_list.h" 
 #include "radeon_vtxfmt.h"

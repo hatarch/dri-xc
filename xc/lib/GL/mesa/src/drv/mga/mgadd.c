@@ -29,10 +29,6 @@
 
 #include "mtypes.h"
 
-
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "mm.h"
 #include "mgacontext.h"
 #include "mgadd.h"
@@ -48,7 +44,7 @@
 #include "X86/common_x86_asm.h"
 #endif
 
-#define DRIVER_DATE	"20020221"
+#define DRIVER_DATE	"20021125"
 
 
 /***************************************

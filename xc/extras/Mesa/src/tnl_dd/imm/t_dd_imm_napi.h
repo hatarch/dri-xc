@@ -1,4 +1,3 @@
-/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
@@ -213,8 +212,6 @@ static void TAG(init_norm)( void )
    norm_tab[IND].normal3f_multi = TAG(Normal3f_multi);
    norm_tab[IND].normal3fv_multi = TAG(Normal3fv_multi);
 }
-
-#endif
 
 
 

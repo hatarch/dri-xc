@@ -36,20 +36,15 @@ SOFTWARE.
  *
  */
 
-#include "radeon_context.h"
-#include "radeon_state.h"
-#include "radeon_ioctl.h"
-#include "radeon_swtcl.h"
-#include "radeon_tex.h"
-
+#include "glheader.h"
+#include "imports.h"
 #include "context.h"
-#include "colormac.h"
 #include "mmath.h"
 #include "macros.h"
 #include "simple_list.h"
-#include "enums.h"
-#include "mem.h"
 
+#include "radeon_context.h"
+#include "radeon_tex.h"
 
 
 /**
@@ -86,14 +81,13 @@ radeonDestroyTexObj( radeonContextPtr rmesa, radeonTexObjPtr t )
  * Upload the texture image associated with texture \a t at the specified
  * level at the address relative to \a start.
  */
-static void radeonUploadSubImage( radeonContextPtr rmesa,
-				  radeonTexObjPtr t, 
-				  GLint hwlevel,
-				  GLint x, GLint y, GLint width, GLint height )
+static void uploadSubImage( radeonContextPtr rmesa, radeonTexObjPtr t, 
+			    GLint hwlevel,
+			    GLint x, GLint y, GLint width, GLint height,
+			    GLuint face )
 {
-   struct gl_texture_image *texImage;
+   struct gl_texture_image *texImage = NULL;
    const struct gl_texture_format *texFormat;
-   GLint texelsPerDword = 0;
    GLuint format, pitch, offset;
    GLint imageWidth, imageHeight;
    GLint ret;
@@ -106,13 +100,20 @@ static void radeonUploadSubImage( radeonContextPtr rmesa,
 	       __FUNCTION__, t, t->base.tObj, level, width, height );
    }
 
+   ASSERT(face < 1);
+
    /* Ensure we have a valid texture to upload */
    if ( ( hwlevel < 0 ) || ( hwlevel >= RADEON_MAX_TEXTURE_LEVELS ) ) {
       _mesa_problem(NULL, "bad texture level in radeonUploadSubimage");
       return;
    }
 
-   texImage = t->base.tObj->Image[level];
+   switch (face) {
+   case 0:
+      texImage = t->base.tObj->Image[level];
+      break;
+   }
+
    if ( !texImage ) {
       if ( RADEON_DEBUG & DEBUG_TEXTURE )
 	 fprintf( stderr, "%s: texImage %d is NULL!\n", __FUNCTION__, level );
@@ -126,34 +127,26 @@ static void radeonUploadSubImage( radeonContextPtr rmesa,
 
    texFormat = texImage->TexFormat;
 
-   switch ( texFormat->TexelBytes ) {
-   case 1:
-      texelsPerDword = 4;
-      break;
-   case 2:
-      texelsPerDword = 2;
-      break;
-   case 4:
-      texelsPerDword = 1;
-      break;
-   }
-
    format = t->pp_txformat & RADEON_TXFORMAT_FORMAT_MASK;
 
    imageWidth = texImage->Width;
    imageHeight = texImage->Height;
 
    offset = t->bufAddr;
-   pitch = (t->image[0].width * texFormat->TexelBytes) / 64;
+
+   if (texFormat->TexelBytes == 0)
+      pitch = (t->image[face][0].width * 1) / 64;
+   else
+      pitch = (t->image[face][0].width * texFormat->TexelBytes) / 64;
 
 
    if ( RADEON_DEBUG & (DEBUG_TEXTURE|DEBUG_IOCTL) ) {
       GLint imageX = 0;
       GLint imageY = 0;
-      GLint blitX = t->image[hwlevel].x;
-      GLint blitY = t->image[hwlevel].y;
-      GLint blitWidth = t->image[hwlevel].width;
-      GLint blitHeight = t->image[hwlevel].height;
+      GLint blitX = t->image[face][hwlevel].x;
+      GLint blitY = t->image[face][hwlevel].y;
+      GLint blitWidth = t->image[face][hwlevel].width;
+      GLint blitHeight = t->image[face][hwlevel].height;
       fprintf( stderr, "   upload image: %d,%d at %d,%d\n",
 	       imageWidth, imageHeight, imageX, imageY );
       fprintf( stderr, "   upload  blit: %d,%d at %d,%d\n",
@@ -163,32 +156,49 @@ static void radeonUploadSubImage( radeonContextPtr rmesa,
 	       (GLuint)offset, (GLuint)pitch, hwlevel, level, format );
    }
 
-   t->image[hwlevel].data = texImage->Data;
+   t->image[face][hwlevel].data = texImage->Data;
 
+   /* Init the DRM_RADEON_TEXTURE command / drmRadeonTexture struct.
+    * NOTE: we're always use a 1KB-wide blit and I8 texture format.
+    * We used to use 1, 2 and 4-byte texels and used to use the texture
+    * width to dictate the blit width - but that won't work for compressed
+    * textures. (Brian)
+    */
    tex.offset = offset;
-   tex.pitch = pitch;
-   tex.format = format;
-   tex.width = imageWidth;
-   tex.height = imageHeight;
+   tex.pitch = BLIT_WIDTH_BYTES / 64;
+   tex.format = RADEON_TXFORMAT_I8; /* any 1-byte texel format */
+   if (texImage->TexFormat->TexelBytes) {
+      tex.width = imageWidth * texImage->TexFormat->TexelBytes; /* in bytes */
+      tex.height = imageHeight;
+   }
+   else {
+      tex.width = imageWidth; /* compressed */
+      tex.height = imageHeight;
+      if (tex.height < 4)
+         tex.height = 4;
+   }
    tex.image = &tmp;
 
-   memcpy( &tmp, &t->image[hwlevel], sizeof(drmRadeonTexImage) );
+   /* copy (x,y,width,height,data) */
+   memcpy( &tmp, &t->image[face][hwlevel], sizeof(drmRadeonTexImage) );
 
+   LOCK_HARDWARE( rmesa );
    do {
       ret = drmCommandWriteRead( rmesa->dri.fd, DRM_RADEON_TEXTURE,
                                  &tex, sizeof(drmRadeonTexture) );
    } while ( ret && errno == EAGAIN );
 
+   UNLOCK_HARDWARE( rmesa );
+
    if ( ret ) {
-      UNLOCK_HARDWARE( rmesa );
       fprintf( stderr, "DRM_RADEON_TEXTURE: return = %d\n", ret );
       fprintf( stderr, "   offset=0x%08x pitch=0x%x format=%d\n",
 	       offset, pitch, format );
       fprintf( stderr, "   image width=%d height=%d\n",
 	       imageWidth, imageHeight );
       fprintf( stderr, "    blit width=%d height=%d data=%p\n",
-	       t->image[hwlevel].width, t->image[hwlevel].height,
-	       t->image[hwlevel].data );
+	       t->image[face][hwlevel].width, t->image[face][hwlevel].height,
+	       t->image[face][hwlevel].data );
       exit( 1 );
    }
 }
@@ -198,11 +208,12 @@ static void radeonUploadSubImage( radeonContextPtr rmesa,
  * Upload the texture images associated with texture \a t.  This might
  * require the allocation of texture memory.
  * 
- * \param mmesa Context pointer
+ * \param rmesa Context pointer
  * \param t Texture to be uploaded
+ * \param face Cube map face to be uploaded.  Zero for non-cube maps.
  */
 
-int radeonUploadTexImages( radeonContextPtr rmesa, radeonTexObjPtr t )
+int radeonUploadTexImages( radeonContextPtr rmesa, radeonTexObjPtr t, GLuint face )
 {
    const int numLevels = t->lastLevel - t->firstLevel + 1;
 
@@ -241,21 +252,19 @@ int radeonUploadTexImages( radeonContextPtr rmesa, radeonTexObjPtr t )
    /* Let the world know we've used this memory recently.
     */
    driUpdateTextureLRU( (driTextureObject *) t );
+   UNLOCK_HARDWARE( rmesa );
 
    /* Upload any images that are new */
-   if (t->base.dirty_images[0]) {
+   if (t->base.dirty_images[face]) {
       int i;
       for ( i = 0 ; i < numLevels ; i++ ) {
-         if ( (t->base.dirty_images[0] & (1 << i)) != 0 ) {
-            radeonUploadSubImage( rmesa, t, i, 0, 0,
-                                  t->image[i].width, t->image[i].height );
+         if ( (t->base.dirty_images[face] & (1 << (i+t->firstLevel))) != 0 ) {
+            uploadSubImage( rmesa, t, i, 0, 0, t->image[face][i].width,
+			    t->image[face][i].height, face );
          }
       }
-      t->base.dirty_images[0] = 0;
+      t->base.dirty_images[face] = 0;
    }
-
-
-   UNLOCK_HARDWARE( rmesa );
 
    return 0;
 }

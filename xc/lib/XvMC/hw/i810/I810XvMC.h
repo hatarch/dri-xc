@@ -43,7 +43,7 @@ THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "xf86drm.h"
 #include "i810_common.h"
-#include <Xlibint.h>
+#include <X11/Xlibint.h>
 
 
 /***************************************************************************

@@ -26,6 +26,7 @@
  */
 /* $XFree86: xc/lib/GL/mesa/src/drv/mga/mgatex.c,v 1.13 2002/02/22 21:44:55 dawes Exp $ */
 
+#include "glheader.h"
 #include "mm.h"
 #include "mgacontext.h"
 #include "mgatex.h"
@@ -36,8 +37,9 @@
 #include "colormac.h"
 #include "context.h"
 #include "enums.h"
-#include "mem.h"
 #include "simple_list.h"
+#include "imports.h"
+#include "macros.h"
 #include "texformat.h"
 #include "texstore.h"
 
@@ -269,7 +271,7 @@ mgaAllocTexObj( struct gl_texture_object *tObj )
 
       mgaSetTexWrapping( t, tObj->WrapS, tObj->WrapT );
       mgaSetTexFilter( t, tObj->MinFilter, tObj->MagFilter );
-      mgaSetTexBorderColor( t, tObj->BorderColor );
+      mgaSetTexBorderColor( t, tObj->_BorderChan );
    }
 
    return( t );
@@ -450,7 +452,7 @@ mgaDDTexParameter( GLcontext *ctx, GLenum target,
 
    case GL_TEXTURE_BORDER_COLOR:
       FLUSH_BATCH(mmesa);
-      mgaSetTexBorderColor(t,tObj->BorderColor);
+      mgaSetTexBorderColor(t, tObj->_BorderChan);
       break;
 
    default:

@@ -34,14 +34,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *   Keith Whitwell <keith@tungstengraphics.com>
  */
 
-#include "r200_context.h"
-#include "r200_state.h"
-#include "r200_ioctl.h"
-#include "r200_tex.h"
-#include "r200_tcl.h"
-#include "r200_swtcl.h"
-#include "r200_maos.h"
-
+#include "glheader.h"
+#include "imports.h"
 #include "mmath.h"
 #include "mtypes.h"
 #include "enums.h"
@@ -52,6 +46,15 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "tnl/tnl.h"
 #include "tnl/t_pipeline.h"
 #include "tnl/t_imm_debug.h"
+
+#include "r200_context.h"
+#include "r200_state.h"
+#include "r200_ioctl.h"
+#include "r200_tex.h"
+#include "r200_tcl.h"
+#include "r200_swtcl.h"
+#include "r200_maos.h"
+
 
 #define R200_TCL_MAX_SETUP 13
 
@@ -258,19 +261,19 @@ void r200EmitArrays( GLcontext *ctx, GLuint inputs )
       }
    }
 
-   if (inputs & VERT_NORM) {
+   if (inputs & VERT_BIT_NORMAL) {
       req |= R200_CP_VC_FRMT_N0;
    }
    
-   if (inputs & VERT_RGBA) {
+   if (inputs & VERT_BIT_COLOR0) {
       req |= R200_CP_VC_FRMT_PKCOLOR;
    }
 
-   if (inputs & VERT_SPEC_RGB) {
+   if (inputs & VERT_BIT_COLOR1) {
       req |= R200_CP_VC_FRMT_PKSPEC;
    }
 
-   if (inputs & VERT_TEX0) {
+   if (inputs & VERT_BIT_TEX0) {
       req |= R200_CP_VC_FRMT_ST0;
 
       if (VB->TexCoordPtr[0]->size == 4) {
@@ -279,7 +282,7 @@ void r200EmitArrays( GLcontext *ctx, GLuint inputs )
       }
    }
 
-   if (inputs & VERT_TEX1) {
+   if (inputs & VERT_BIT_TEX1) {
       req |= R200_CP_VC_FRMT_ST1;
 
       if (VB->TexCoordPtr[1]->size == 4) {

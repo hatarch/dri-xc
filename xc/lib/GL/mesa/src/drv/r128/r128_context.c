@@ -33,7 +33,18 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
 
-#include <stdlib.h>
+#include "glheader.h"
+#include "context.h"
+#include "simple_list.h"
+#include "imports.h"
+#include "matrix.h"
+
+#include "swrast/swrast.h"
+#include "swrast_setup/swrast_setup.h"
+#include "array_cache/acache.h"
+
+#include "tnl/tnl.h"
+#include "tnl/t_pipeline.h"
 
 #include "r128_context.h"
 #include "r128_ioctl.h"
@@ -44,20 +55,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_tris.h"
 #include "r128_vb.h"
 
-
-#include "swrast/swrast.h"
-#include "swrast_setup/swrast_setup.h"
-#include "array_cache/acache.h"
-
-#include "tnl/tnl.h"
-#include "tnl/t_pipeline.h"
-
-#include "context.h"
-#include "simple_list.h"
-#include "mem.h"
-#include "matrix.h"
-
 #include "utils.h"
+#include "texmem.h"
+
 #ifndef R128_DEBUG
 int R128_DEBUG = 0;
 #endif
@@ -86,7 +86,7 @@ static const struct dri_debug_control debug_control[] =
 
 /* Create the device specific context.
  */
-GLboolean r128CreateContext( Display *dpy, const __GLcontextModes *glVisual,
+GLboolean r128CreateContext( const __GLcontextModes *glVisual,
 			     __DRIcontextPrivate *driContextPriv,
                              void *sharedContextPrivate )
 {
@@ -106,7 +106,7 @@ GLboolean r128CreateContext( Display *dpy, const __GLcontextModes *glVisual,
       shareCtx = ((r128ContextPtr) sharedContextPrivate)->glCtx;
    else 
       shareCtx = NULL;
-   rmesa->glCtx = _mesa_create_context(glVisual, shareCtx, rmesa, GL_TRUE);
+   rmesa->glCtx = _mesa_create_context(glVisual, shareCtx, (void *) rmesa, GL_TRUE);
    if (!rmesa->glCtx) {
       FREE(rmesa);
       return GL_FALSE;
@@ -114,7 +114,6 @@ GLboolean r128CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    driContextPriv->driverPrivate = rmesa;
    ctx = rmesa->glCtx;
 
-   rmesa->display = dpy;
    rmesa->driContext = driContextPriv;
    rmesa->driScreen = sPriv;
    rmesa->driDrawable = NULL;
@@ -161,13 +160,16 @@ GLboolean r128CreateContext( Display *dpy, const __GLcontextModes *glVisual,
 
    ctx->Const.MaxTextureUnits = 2;
 
-   ctx->Const.MaxTextureLevels = driCalculateMaxTextureLevels( rmesa->texture_heaps,
-				       rmesa->nr_heaps,
-				       ctx->Const.MaxTextureUnits,
-				       4,
-				       10, /* max texture size is 1024x1024 */
-				       11,
-				       GL_FALSE );
+   driCalculateMaxTextureLevels( rmesa->texture_heaps,
+				 rmesa->nr_heaps,
+				 & ctx->Const,
+				 4,
+				 10, /* max 2D texture size is 1024x1024 */
+				 0,  /* 3D textures unsupported. */
+				 0,  /* cube textures unsupported. */
+				 0,  /* texture rectangles unsupported. */
+				 11,
+				 GL_FALSE );
 
    /* No wide points.
     */

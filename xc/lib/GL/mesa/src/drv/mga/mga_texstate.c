@@ -38,7 +38,8 @@
 #include "context.h"
 #include "enums.h"
 #include "macros.h"
-#include "mem.h"
+#include "imports.h"
+
 #include "simple_list.h"
 #include "texformat.h"
 
@@ -530,7 +531,7 @@ static void mgaUpdateTextureUnit( GLcontext *ctx, int hw_unit )
    struct gl_texture_unit *texUnit = &ctx->Texture.Unit[ mmesa->tmu_source[hw_unit] ];
 
 
-   if ( texUnit->_ReallyEnabled == TEXTURE0_2D) {
+   if ( texUnit->_ReallyEnabled == TEXTURE_2D_BIT) {
       struct gl_texture_object	*tObj = texUnit->_Current;
       mgaTextureObjectPtr t = (mgaTextureObjectPtr) tObj->DriverData;
 
@@ -572,7 +573,8 @@ static void mgaUpdateTextureUnit( GLcontext *ctx, int hw_unit )
        }
 
        t->setup.texctl2 &= ~TMC_dualtex_enable;
-       if (ctx->Texture._ReallyEnabled == (TEXTURE0_2D|TEXTURE1_2D)) 
+       if ((ctx->Texture.Unit[0]._ReallyEnabled == TEXTURE_2D_BIT)
+	   && (ctx->Texture.Unit[1]._ReallyEnabled == TEXTURE_2D_BIT))
 	   t->setup.texctl2 |= TMC_dualtex_enable;
 
        t->setup.texctl2 &= ~TMC_specen_enable;
@@ -618,7 +620,8 @@ void mgaUpdateTextureState( GLcontext *ctx )
     * hardware TEXTURE1 can ONLY be used when hardware TEXTURE0 is also used.
     */
 
-   if (ctx->Texture._ReallyEnabled == TEXTURE1_2D) {
+   if ((ctx->Texture.Unit[0]._ReallyEnabled == 0) &&
+       (ctx->Texture.Unit[1]._ReallyEnabled == TEXTURE_2D_BIT)) {
       mmesa->tmu_source[0] = 1;
    } else {
       mmesa->tmu_source[0] = 0;
@@ -634,7 +637,7 @@ void mgaUpdateTextureState( GLcontext *ctx )
    /* FIXME: I have a feeling that this should be in mgaUpdateTextureUnit. */
 
    mmesa->setup.dwgctl &= DC_opcod_MASK;
-   mmesa->setup.dwgctl |= (ctx->Texture._ReallyEnabled
+   mmesa->setup.dwgctl |= (ctx->Texture._EnabledUnits
 			   ? DC_opcod_texture_trap
 			   : DC_opcod_trap);
 }

@@ -48,7 +48,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "enums.h"
 #include "texstore.h"
 #include "texformat.h"
-#include "mem.h"
+#include "imports.h"
 
 #define TEX_0	1
 #define TEX_1	2
@@ -160,7 +160,7 @@ static r128TexObjPtr r128AllocTexObj( struct gl_texture_object *texObj )
 
       r128SetTexWrap( t, texObj->WrapS, texObj->WrapT );
       r128SetTexFilter( t, texObj->MinFilter, texObj->MagFilter );
-      r128SetTexBorderColor( t, texObj->BorderColor );
+      r128SetTexBorderColor( t, texObj->_BorderChan );
    }
 
    return t;
@@ -271,7 +271,6 @@ static void r128TexImage1D( GLcontext *ctx, GLenum target, GLint level,
 			    struct gl_texture_object *texObj,
 			    struct gl_texture_image *texImage )
 {
-   r128ContextPtr rmesa = R128_CONTEXT(ctx);
    driTextureObject * t = (driTextureObject *) texObj->DriverData;
 
    if ( t ) {
@@ -291,7 +290,6 @@ static void r128TexImage1D( GLcontext *ctx, GLenum target, GLint level,
 			   pixels, packing, texObj, texImage );
 
    t->dirty_images[0] |= (1 << level);
-   rmesa->new_state |= R128_NEW_TEXTURE;
 }
 
 
@@ -306,7 +304,6 @@ static void r128TexSubImage1D( GLcontext *ctx,
 			       struct gl_texture_object *texObj,
 			       struct gl_texture_image *texImage )
 {
-   r128ContextPtr rmesa = R128_CONTEXT(ctx);
    driTextureObject * t = (driTextureObject *) texObj->DriverData;
 
    assert( t ); /* this _should_ be true */
@@ -326,7 +323,6 @@ static void r128TexSubImage1D( GLcontext *ctx,
 			     texImage);
 
    t->dirty_images[0] |= (1 << level);
-   rmesa->new_state |= R128_NEW_TEXTURE;
 }
 
 
@@ -338,7 +334,6 @@ static void r128TexImage2D( GLcontext *ctx, GLenum target, GLint level,
 			    struct gl_texture_object *texObj,
 			    struct gl_texture_image *texImage )
 {
-   r128ContextPtr rmesa = R128_CONTEXT(ctx);
    driTextureObject * t = (driTextureObject *) texObj->DriverData;
 
    if ( t ) {
@@ -358,7 +353,6 @@ static void r128TexImage2D( GLcontext *ctx, GLenum target, GLint level,
                           &ctx->Unpack, texObj, texImage);
 
    t->dirty_images[0] |= (1 << level);
-   rmesa->new_state |= R128_NEW_TEXTURE;
 }
 
 
@@ -373,7 +367,6 @@ static void r128TexSubImage2D( GLcontext *ctx,
 			       struct gl_texture_object *texObj,
 			       struct gl_texture_image *texImage )
 {
-   r128ContextPtr rmesa = R128_CONTEXT(ctx);
    driTextureObject * t = (driTextureObject *) texObj->DriverData;
 
    assert( t ); /* this _should_ be true */
@@ -392,7 +385,6 @@ static void r128TexSubImage2D( GLcontext *ctx,
 			     height, format, type, pixels, packing, texObj,
 			     texImage);
    t->dirty_images[0] |= (1 << level);
-   rmesa->new_state |= R128_NEW_TEXTURE;
 }
 
 
@@ -411,7 +403,7 @@ static void r128DDTexEnv( GLcontext *ctx, GLenum target,
    switch ( pname ) {
    case GL_TEXTURE_ENV_MODE:
       FLUSH_BATCH( rmesa );
-      rmesa->new_state |= R128_NEW_TEXTURE | R128_NEW_ALPHA;
+      rmesa->new_state |= R128_NEW_ALPHA;
       break;
 
    case GL_TEXTURE_ENV_COLOR:
@@ -424,8 +416,6 @@ static void r128DDTexEnv( GLcontext *ctx, GLenum target,
       if ( rmesa->setup.constant_color_c != rmesa->env_color ) {
 	 FLUSH_BATCH( rmesa );
 	 rmesa->setup.constant_color_c = rmesa->env_color;
-
-	 rmesa->new_state |= R128_NEW_TEXTURE;
 
 	 /* More complex multitexture/multipass fallbacks for GL_BLEND
 	  * can be done later, but this allows a single pass GL_BLEND
@@ -516,7 +506,7 @@ static void r128DDTexParameter( GLcontext *ctx, GLenum target,
 
    case GL_TEXTURE_BORDER_COLOR:
       if ( t->base.bound ) FLUSH_BATCH( rmesa );
-      r128SetTexBorderColor( t, tObj->BorderColor );
+      r128SetTexBorderColor( t, tObj->_BorderChan );
       break;
 
    case GL_TEXTURE_BASE_LEVEL:
@@ -535,8 +525,6 @@ static void r128DDTexParameter( GLcontext *ctx, GLenum target,
    default:
       return;
    }
-
-   rmesa->new_state |= R128_NEW_TEXTURE;
 }
 
 static void r128DDBindTexture( GLcontext *ctx, GLenum target,
@@ -563,8 +551,6 @@ static void r128DDDeleteTexture( GLcontext *ctx,
    if ( t ) {
       if ( t->bound ) {
 	 FLUSH_BATCH( rmesa );
-
-	 rmesa->new_state |= R128_NEW_TEXTURE;
       }
 
       driDestroyTextureObject( t );

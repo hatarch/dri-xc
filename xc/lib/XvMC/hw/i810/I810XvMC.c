@@ -44,7 +44,7 @@ THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include <string.h>
 
 #include <sys/ioctl.h>
-#include <Xlibint.h>
+#include <X11/Xlibint.h>
 #include <fourcc.h>
 #include <Xv.h>
 #include <Xvlib.h>

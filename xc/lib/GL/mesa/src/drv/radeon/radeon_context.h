@@ -40,23 +40,16 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
-#include <X11/Xlibint.h>
-#include "dri_util.h"
-#include "xf86drm.h"
-#include "radeon_common.h"
-#include "texmem.h"
-
-#include "macros.h"
-#include "mtypes.h"
-#include "radeon_reg.h"
-
 struct radeon_context;
 typedef struct radeon_context radeonContextRec;
 typedef struct radeon_context *radeonContextPtr;
 
+#include "mtypes.h"
+#include "macros.h"
 #include "radeon_lock.h"
 #include "radeon_screen.h"
 #include "mm.h"
+#include "texmem.h"
 
 /* Flags for software fallback cases */
 /* See correponding strings in radeon_swtcl.c */
@@ -67,6 +60,10 @@ typedef struct radeon_context *radeonContextPtr;
 #define RADEON_FALLBACK_BLEND_EQ	0x0010
 #define RADEON_FALLBACK_BLEND_FUNC	0x0020
 #define RADEON_FALLBACK_DISABLE 	0x0040
+
+/* The blit width for texture uploads
+ */
+#define BLIT_WIDTH_BYTES 1024
 
 /* Use the templated vertex format:
  */
@@ -144,12 +141,18 @@ struct radeon_tex_obj {
 					   brought into the
 					   texunit. */
 
-   drmRadeonTexImage image[RADEON_MAX_TEXTURE_LEVELS];
+   drmRadeonTexImage image[6][RADEON_MAX_TEXTURE_LEVELS];
+					/* Six, for the cube faces */
 
    GLuint pp_txfilter;		        /* hardware register values */
    GLuint pp_txformat;
-   GLuint pp_txoffset;
+   GLuint pp_txformat_x;
+   GLuint pp_txoffset;		        /* Image location in texmem.
+					   All cube faces follow. */
+   GLuint pp_txsize;		        /* npot only */
+   GLuint pp_txpitch;		        /* npot only */
    GLuint pp_border_color;
+   GLuint pp_cubic_faces;	        /* cube face 1,2,3,4 log2 sizes */
 
    /* texObj->Image[firstLevel] through texObj->Image[lastLevel] are the
     * images to upload.
@@ -463,8 +466,6 @@ struct radeon_dma {
 };
 
 struct radeon_dri_mirror {
-   Display *display;			/* X server display */
-
    __DRIcontextPrivate	*context;	/* DRI context */
    __DRIscreenPrivate	*screen;	/* DRI screen */
    __DRIdrawablePrivate	*drawable;	/* DRI drawable bound to this ctx */
@@ -622,11 +623,23 @@ struct radeon_vb {
    GLint *dmaptr;
    void (*notify)( void );
    GLint vertex_size;
+
+   /* A maximum total of 15 elements per vertex:  3 floats for position, 3
+    * floats for normal, 4 floats for color, 4 bytes for secondary color,
+    * 2 floats for each texture unit (4 floats total).
+    * 
+    * As soon as the 3rd TMU is supported or cube maps (or 3D textures) are
+    * supported, this value will grow.
+    * 
+    * The position data is never actually stored here, so 3 elements could be
+    * trimmed out of the buffer.
+    */
    union { float f; int i; radeon_color_t color; } vertex[15];
 
    GLfloat *normalptr;
    GLfloat *floatcolorptr;
    radeon_color_t *colorptr;
+   GLfloat *floatspecptr;
    radeon_color_t *specptr;
    GLfloat *texcoordptr[2];
 
@@ -712,7 +725,7 @@ struct radeon_context {
     */
    GLuint numClipRects;			/* Cliprects for the draw buffer */
    XF86DRIClipRectPtr pClipRects;
-   GLuint lastStamp;
+   unsigned int lastStamp;
    GLboolean lost_context;
    radeonScreenPtr radeonScreen;	/* Screen private DRI data */
    RADEONSAREAPrivPtr sarea;		/* Private SAREA data */
@@ -780,11 +793,10 @@ static __inline GLuint radeonPackColor( GLuint cpp,
 
 
 extern void radeonDestroyContext( __DRIcontextPrivate *driContextPriv );
-extern GLboolean radeonCreateContext( Display *dpy,
-				     const __GLcontextModes *glVisual,
+extern GLboolean radeonCreateContext(const __GLcontextModes *glVisual,
 				     __DRIcontextPrivate *driContextPriv,
 				     void *sharedContextPrivate);
-extern void radeonSwapBuffers(Display *dpy, void *drawablePrivate);
+extern void radeonSwapBuffers( __DRIdrawablePrivate *dPriv );
 extern GLboolean radeonMakeCurrent( __DRIcontextPrivate *driContextPriv,
 				    __DRIdrawablePrivate *driDrawPriv,
 				    __DRIdrawablePrivate *driReadPriv );

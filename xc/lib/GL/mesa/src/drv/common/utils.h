@@ -29,6 +29,7 @@
 #ifndef DRI_DEBUG_H
 #define DRI_DEBUG_H
 
+#include "context.h"
 #include "dri_util.h"
 
 struct dri_debug_control

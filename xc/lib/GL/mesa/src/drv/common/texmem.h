@@ -248,13 +248,16 @@ driTexHeap * driCreateTextureHeap( unsigned heap_id, void * context,
     destroy_texture_object_t * destroy_tex_obj );
 void driDestroyTextureHeap( driTexHeap * heap );
 
-unsigned
+void
 driCalculateMaxTextureLevels( driTexHeap * const * heaps,
 			      unsigned nr_heaps,
-			      unsigned texture_units,
+			      struct gl_constants * limits,
 			      unsigned max_bytes_per_texel, 
-			      unsigned supported_max_size,
-			      unsigned supported_mipmaps_at_once,
+			      unsigned max_2D_size,
+			      unsigned max_3D_size,
+			      unsigned max_cube_size,
+			      unsigned max_rect_size,
+			      unsigned mipmaps_at_once,
 			      int all_textures_one_heap );
 
 void

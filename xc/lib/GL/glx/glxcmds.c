@@ -38,6 +38,7 @@
 #include "glxclient.h"
 #include <extutil.h>
 #include <Xext.h>
+#include <assert.h>
 #include <string.h>
 #include "glapi.h"
 #ifdef GLX_DIRECT_RENDERING
@@ -45,18 +46,26 @@
 #endif
 
 static const char __glXGLClientExtensions[] = 
+			"GL_ARB_depth_texture "
 			"GL_ARB_imaging "
 			"GL_ARB_multitexture "
+			"GL_ARB_point_parameters "
+			"GL_ARB_shadow "
+			"GL_ARB_shadow_ambient "
 			"GL_ARB_texture_border_clamp "
 			"GL_ARB_texture_cube_map "
 			"GL_ARB_texture_env_add "
 			"GL_ARB_texture_env_combine "
+			"GL_ARB_texture_env_crossbar "
 			"GL_ARB_texture_env_dot3 "
+			"GL_ARB_texture_mirrored_repeat "
 			"GL_ARB_transpose_matrix "
+			"GL_ARB_window_pos "
 			"GL_EXT_abgr "
 			"GL_EXT_blend_color "
 			"GL_EXT_blend_minmax "
 			"GL_EXT_blend_subtract "
+			"GL_EXT_stencil_two_side "
 			"GL_EXT_texture_env_add "
 			"GL_EXT_texture_env_combine "
 			"GL_EXT_texture_env_dot3 "
@@ -2184,6 +2193,18 @@ static struct name_address_pair GLX_functions[] = {
    /*** GLX_MESA_agp_pointer ***/
    { "glXGetAGPOffsetMESA", (GLvoid *) glXGetAGPOffsetMESA, NULL },
 
+   /***
+    *** Internal functions useful to DRI drivers
+    *** With this, the DRI drivers shouldn't need dlopen()/dlsym() to
+    *** access internal libGL functions which may or may not exist.
+    ***/
+   { "__glXInitialize", (GLvoid *) __glXInitialize, NULL },
+   { "__glXFindDRIScreen", (GLvoid *) __glXFindDRIScreen, NULL },
+   { "__glXGetInternalVersion", (GLvoid *) __glXGetInternalVersion, NULL },
+   { "__glXRegisterGLXExtensionString", (GLvoid *) __glXRegisterGLXExtensionString, NULL },
+   { "__glXRegisterGLXFunction", (GLvoid *) __glXRegisterGLXFunction, NULL },
+   { "__glXWindowExists", (GLvoid *) __glXWindowExists, NULL },
+
    { NULL, NULL, NULL }   /* end of list */
 };
 
@@ -2229,6 +2250,11 @@ void *
 __glXRegisterGLXFunction(const char *funcName, void *funcAddr)
 {
    struct name_address_pair *ext;
+
+   assert(funcName);
+   assert(funcName[0] == 'g');
+   assert(funcName[1] == 'l');
+   assert(funcName[2] == 'X');
 
    /* look if the function is already registered */
    for (ext = Dynamic_GLX_functions; ext; ext = ext->Next) {
@@ -2286,15 +2312,22 @@ void (*glXGetProcAddressARB(const GLubyte *procName))( void )
    typedef void (*gl_function)( void );
    gl_function f;
 
-#if defined(GLX_DIRECT_RENDERING)
-   __glXRegisterExtensions();
-#endif
-
    f = (gl_function) get_glx_proc_address((const char *) procName);
    if (f) {
       return f;
    }
-
+#if defined(GLX_DIRECT_RENDERING)
+   else if (procName[0] == 'g' && procName[1] == 'l' && procName[2] == 'X') {
+      /* The user might be asking for a glX function that might be
+       * dynamically added by a driver.  Call __glXRegisterExtensions()
+       * to try to make that happen.
+       */
+      __glXRegisterExtensions();
+      f = (gl_function) get_glx_proc_address((const char *) procName);
+      return f; /* may be NULL */
+   }
+#endif
+   /* try regular "gl*" functions */
    f = (gl_function) _glapi_get_proc_address((const char *) procName);
    return f;
 }
@@ -2388,4 +2421,47 @@ GLuint GLX_PREFIX(glXGetAGPOffsetMESA)( const GLvoid *pointer )
       return (*f)(pointer);
    else
       return ~0;
+}
+
+
+
+/*
+ * Return our version number (YYYYMMDD format).  This might be used by
+ * the DRI drivers to determine how new libGL is at runtime.
+ */
+int __glXGetInternalVersion(void)
+{
+    /* History:
+     * 20021121 - Initial version
+     * 20021128 - Added __glXWindowExists() function
+     */
+    return 20021128;
+}
+
+
+
+static Bool windowExistsFlag;
+
+static int windowExistsErrorHandler(Display *dpy, XErrorEvent *xerr)
+{
+    if (xerr->error_code == BadWindow) {
+        windowExistsFlag = GL_FALSE;
+    }
+    return 0;
+}
+
+/*
+ * Utility function useful to DRI drivers.
+ */
+Bool __glXWindowExists(Display *dpy, GLXDrawable draw)
+{
+    XWindowAttributes xwa;
+    int (*oldXErrorHandler)(Display *, XErrorEvent *);
+
+    XSync(dpy, GL_FALSE);
+    windowExistsFlag = GL_TRUE;
+    oldXErrorHandler = XSetErrorHandler(windowExistsErrorHandler);
+    XGetWindowAttributes(dpy, draw, &xwa); /* dummy request */
+    XSetErrorHandler(oldXErrorHandler);
+    return windowExistsFlag;
 }

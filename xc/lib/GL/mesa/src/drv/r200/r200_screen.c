@@ -35,14 +35,15 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
 #include <dlfcn.h>
-#include <stdlib.h>
+
+#include "glheader.h"
+#include "imports.h"
+#include "context.h"
 
 #include "r200_screen.h"
 #include "r200_context.h"
 #include "r200_ioctl.h"
 
-#include "mem.h"
-#include "context.h"
 #include "utils.h"
 
 #if 1
@@ -81,6 +82,9 @@ r200CreateScreen( __DRIscreenPrivate *sPriv )
       return NULL;
    }
 
+   /* Check if kernel module is new enough to support cube maps */
+   screen->drmSupportsCubeMaps = (sPriv->drmMajor * 100 
+				  + sPriv->drmMinor >= 107);
 
    switch ( dri_priv->deviceID ) {
    case PCI_CHIP_R200_QD:
@@ -117,6 +121,7 @@ r200CreateScreen( __DRIscreenPrivate *sPriv )
       ret = drmCommandWriteRead( sPriv->fd, DRM_RADEON_GETPARAM,
 				 &gp, sizeof(gp));
       if (ret) {
+	 FREE( screen );
 	 fprintf(stderr, "drmRadeonGetParam (RADEON_PARAM_AGP_BUFFER_OFFSET): %d\n", ret);
 	 return NULL;
       }
@@ -132,6 +137,7 @@ r200CreateScreen( __DRIscreenPrivate *sPriv )
 	 ret = drmCommandWriteRead( sPriv->fd, DRM_RADEON_GETPARAM,
 				    &gp, sizeof(gp));
 	 if (ret) {
+	    FREE( screen );
 	    fprintf(stderr, "drmR200GetParam (RADEON_PARAM_AGP_BASE): %d\n", ret);
 	    return NULL;
 	 }
@@ -144,6 +150,7 @@ r200CreateScreen( __DRIscreenPrivate *sPriv )
 	 ret = drmCommandWriteRead( sPriv->fd, DRM_RADEON_GETPARAM,
 				    &gp, sizeof(gp));
 	 if (ret) {
+	    FREE( screen );
 	    fprintf(stderr, "drmRadeonGetParam (RADEON_PARAM_IRQ_NR): %d\n", ret);
 	    return NULL;
 	 }
@@ -278,11 +285,10 @@ r200InitDriver( __DRIscreenPrivate *sPriv )
  * data.
  */
 static GLboolean
-r200CreateBuffer( Display *dpy,
-                    __DRIscreenPrivate *driScrnPriv,
-                    __DRIdrawablePrivate *driDrawPriv,
-                    const __GLcontextModes *mesaVis,
-                    GLboolean isPixmap )
+r200CreateBuffer( __DRIscreenPrivate *driScrnPriv,
+                  __DRIdrawablePrivate *driDrawPriv,
+                  const __GLcontextModes *mesaVis,
+                  GLboolean isPixmap )
 {
    if (isPixmap) {
       return GL_FALSE; /* not implemented */
@@ -357,8 +363,10 @@ void *__driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
 }
 
 
-/* This function is called by libGL.so as soon as libGL.so is loaded.
- * This is where we'd register new extension functions with the dispatcher.
+/* This function is called by libGL.so to allow the driver to dynamically
+ * extend libGL.  We can add new GLX functions and/or new GL functions.
+ * Note that _mesa_create_context() will probably add most of the newer
+ * OpenGL extension functions into the dispatcher.
  */
 void
 __driRegisterExtensions( void )
