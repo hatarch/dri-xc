@@ -1,7 +1,7 @@
 
 /*
  * Mesa 3-D graphics library
- * Version:  3.3
+ * Version:  3.4
  * 
  * Copyright (C) 1999-2000  Brian Paul   All Rights Reserved.
  * 
@@ -626,9 +626,12 @@ _mesa_CopyPixels( GLint srcx, GLint srcy, GLsizei width, GLsizei height,
 
       ctx->OcclusionResult = GL_TRUE;
 
+      RENDER_START(ctx);
+
       if (ctx->Driver.CopyPixels &&
           (*ctx->Driver.CopyPixels)( ctx, srcx, srcy, width, height,
                                      destx, desty, type )) {
+         RENDER_FINISH(ctx);
          return;
       }
 
@@ -647,6 +650,8 @@ _mesa_CopyPixels( GLint srcx, GLint srcy, GLsizei width, GLsizei height,
       else {
 	 gl_error( ctx, GL_INVALID_ENUM, "glCopyPixels" );
       }
+
+      RENDER_FINISH(ctx);
    }
    else if (ctx->RenderMode == GL_FEEDBACK) {
       GLfloat color[4];

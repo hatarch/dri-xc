@@ -204,7 +204,7 @@ void gl_update_lighting_function( GLcontext *ctx )
 
    if (ctx->Visual->RGBAflag) {
       if (ctx->Light.NeedVertices) {
-	 if (ctx->Texture.Enabled && 
+	 if (ctx->Texture.ReallyEnabled && 
 	     ctx->Light.Model.ColorControl==GL_SEPARATE_SPECULAR_COLOR) 
 	    tab = gl_shade_spec_tab;
 	 else

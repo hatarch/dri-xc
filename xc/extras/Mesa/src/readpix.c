@@ -1,7 +1,7 @@
 
 /*
  * Mesa 3-D graphics library
- * Version:  3.3
+ * Version:  3.4
  * 
  * Copyright (C) 1999-2000  Brian Paul   All Rights Reserved.
  * 
@@ -705,6 +705,8 @@ _mesa_ReadPixels( GLint x, GLint y, GLsizei width, GLsizei height,
                                  format, type, &ctx->Pack, pixels))
       return;
 
+   RENDER_START(ctx);
+
    switch (format) {
       case GL_COLOR_INDEX:
          read_index_pixels(ctx, x, y, width, height, type, pixels, &ctx->Pack);
@@ -732,4 +734,6 @@ _mesa_ReadPixels( GLint x, GLint y, GLsizei width, GLsizei height,
       default:
 	 gl_error( ctx, GL_INVALID_ENUM, "glReadPixels(format)" );
    }
+
+   RENDER_FINISH(ctx);
 }

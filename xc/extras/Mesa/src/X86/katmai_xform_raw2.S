@@ -3,9 +3,9 @@
   * - insert PREFETCH instructions to avoid cache-misses !
   * - some more optimizations are possible...
   * - for 40-50% more performance in the SSE-functions, the
-  *   data (trans-matrix, src_vert, dst_vert) needs to be 16byte aligned !	
+  *   data (trans-matrix, src_vert, dst_vert) needs to be 16byte aligned !
   */
-	
+
    SEG_TEXT
 
 
@@ -31,9 +31,9 @@
 /*
  *	Offsets for transform_func arguments
  *
- *	typedef void (*transform_func)( GLvector4f *to_vec, 
- *	                                const GLfloat m[16], 
- *	                                const GLvector4f *from_vec, 
+ *	typedef void (*transform_func)( GLvector4f *to_vec,
+ *	                                const GLfloat m[16],
+ *	                                const GLvector4f *from_vec,
  *	                                const GLubyte *clipmask,
  *	                                const GLubyte flag );
  */
@@ -57,7 +57,7 @@ GLNAME( gl_katmai_transform_points2_general_raw ):
 #define FRAME_OFFSET 8
     PUSH_L    ( ESI )
     PUSH_L    ( EDI )
-	
+
     MOV_L( REGOFF(OFFSET_SOURCE+8, ESP), ESI ) 	/* ptr to source GLvector4f */
     MOV_L( REGOFF(OFFSET_DEST+8, ESP), EDI ) 	/* ptr to dest GLvector4f */
 
@@ -66,7 +66,7 @@ GLNAME( gl_katmai_transform_points2_general_raw ):
 
     TEST_L( ECX, ECX )
     JZ( LLBL(K_GTP2GR_finish) )			/* count was zero; go to finish */
-	
+
     MOV_L( REGOFF(V4F_STRIDE, ESI), EAX ) 	/* stride */
     OR_L( CONST(VEC_SIZE_4), REGOFF(V4F_FLAGS, EDI) ) 	/* set dest flags */
 
@@ -80,9 +80,9 @@ GLNAME( gl_katmai_transform_points2_general_raw ):
     ADD_L( EDI, ECX ) 				/* count += dest ptr */
 
 ALIGNTEXT32
-    MOVUPS( M(0), XMM0 )			/* m3  | m2  | m1  | m0 */
-    MOVUPS( M(4), XMM1 )			/* m7  | m6  | m5  | m4 */
-    MOVUPS( M(12), XMM2 )			/* m15 | m14 | m13 | m12 */
+    MOVAPS( M(0), XMM0 )			/* m3  | m2  | m1  | m0 */
+    MOVAPS( M(4), XMM1 )			/* m7  | m6  | m5  | m4 */
+    MOVAPS( M(12), XMM2 )			/* m15 | m14 | m13 | m12 */
 
 ALIGNTEXT32
 LLBL(K_GTP2GR_top):
@@ -95,8 +95,8 @@ LLBL(K_GTP2GR_top):
 
     ADDPS( XMM4, XMM3 )
     ADDPS( XMM2, XMM3 )
-    MOVUPS( XMM3, D(0) )	
-	
+    MOVAPS( XMM3, D(0) )
+
 LLBL(K_GTP2GR_skip):
     ADD_L     ( CONST(16), EDI )
     ADD_L     ( EAX, ESI )
@@ -148,7 +148,7 @@ LLBL(K_GTP2IR_top):
     MOV_L     ( EDX, D(0) )
     MOV_L     ( S(1), EDX )
     MOV_L     ( EDX, D(1) )
-	
+
 LLBL(K_GTP2IR_skip):
     ADD_L     ( CONST(16), EDI )
     ADD_L     ( EAX, ESI )
@@ -198,7 +198,7 @@ ALIGNTEXT32
     UNPCKLPS ( XMM2, XMM1 )			/* - | - | m5  | m0  */
     MOVLPS   ( M(12), XMM2 )			/* - | - | m13 | m12 */
     MOVSS    ( M(14), XMM3 )			/* - | - |  -  | m14 */
-	
+
 ALIGNTEXT32
 LLBL(K_GTP23DNRR_top):
     MOVLPS   ( S(0), XMM0 )			/* - | - |  oy   | ox */
@@ -220,7 +220,7 @@ LLBL(K_GTP23DNRR_finish):
     RET
 #undef FRAME_OFFSET
 
-    
+
 ALIGNTEXT4
 GLOBL GLNAME(gl_katmai_transform_points2_perspective_raw)
 GLNAME(gl_katmai_transform_points2_perspective_raw):
@@ -256,7 +256,7 @@ ALIGNTEXT32
     UNPCKLPS ( XMM2, XMM1 )			/* -  | -  | m5  | m0  */
     MOVSS    ( M(14), XMM3 )			/* m14 */
     XORPS    ( XMM0, XMM0 )			/* 0 | 0 | 0 | 0 */
-	
+
 ALIGNTEXT32
 LLBL(K_GTP23PR_top):
     MOVLPS( S(0), XMM4 )			/* oy | ox */
@@ -264,7 +264,7 @@ LLBL(K_GTP23PR_top):
     MOVLPS( XMM4, D(0) )			/* ->D(1) | ->D(0) */
     MOVSS( XMM3, D(2) )				/* ->D(2) */
     MOVSS( XMM0, D(3) )				/* ->D(3) */
-	
+
 LLBL(K_GTP23PR_skip):
     ADD_L( CONST(16), EDI )
     ADD_L( EAX, ESI )
@@ -312,7 +312,7 @@ ALIGNTEXT32
     MOVLPS( M(0), XMM0 )			/* m1  | m0 */
     MOVLPS( M(4), XMM1 )			/* m5  | m4 */
     MOVLPS( M(12), XMM2 )			/* m13 | m12 */
-	
+
 ALIGNTEXT32
 LLBL(K_GTP23P2DR_top):
     MOVSS( S(0), XMM3 )				/* ox */
@@ -375,14 +375,14 @@ ALIGNTEXT32
 	MOVSS    ( M(5), XMM2 )			/* m5 */
 	UNPCKLPS ( XMM2, XMM1 )			/* m5 | m0 */
 	MOVLPS   ( M(12), XMM2 )		/* m13 | m12 */
-	
+
 ALIGNTEXT32
 LLBL(K_GTP23P2DNRR_top):
 	MOVLPS( S(0), XMM0 )			/* oy | ox */
 	MULPS( XMM1, XMM0 )			/* oy*m5 | ox*m0 */
 	ADDPS( XMM2, XMM0 )			/* +m13 | +m12 */
 	MOVLPS( XMM0, D(0) )			/* ->D(1) | ->D(0) */
-	
+
 LLBL(K_GTP23P2DNRR_skip):
 	ADD_L( CONST(16), EDI )
 	ADD_L( EAX, ESI )
@@ -427,11 +427,11 @@ GLNAME(gl_katmai_transform_points2_3d_raw):
 	ADD_L( EDI, ECX ) 			/* count += dest ptr */
 
 ALIGNTEXT32
-	MOVUPS( M(0), XMM0 )			/* m2  | m1  | m0 */
-	MOVUPS( M(4), XMM1 )			/* m6  | m5  | m4 */
-	MOVUPS( M(12), XMM2 )			/* m14 | m13 | m12 */
+	MOVAPS( M(0), XMM0 )			/* m2  | m1  | m0 */
+	MOVAPS( M(4), XMM1 )			/* m6  | m5  | m4 */
+	MOVAPS( M(12), XMM2 )			/* m14 | m13 | m12 */
 
-ALIGNTEXT32	
+ALIGNTEXT32
 LLBL(K_GTP23P3DR_top):
 	MOVSS( S(0), XMM3 )			/* ox */
 	SHUFPS( CONST(0x0), XMM3, XMM3 )	/* ox | ox | ox */
@@ -447,7 +447,7 @@ LLBL(K_GTP23P3DR_top):
 	MOVLPS( XMM3, D(0) )			/* ->D(1) | ->D(0) */
 	UNPCKHPS( XMM3, XMM3 )
 	MOVSS( XMM3, D(2) )			/* ->D(2) */
-	
+
 LLBL(K_GTP23P3DR_skip):
 	ADD_L( CONST(16), EDI )
 	ADD_L( EAX, ESI )
@@ -459,5 +459,3 @@ LLBL(K_GTP23P3DR_finish):
 	POP_L( ESI )
 	RET
 #undef FRAME_OFFSET
-
-

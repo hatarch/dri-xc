@@ -48,7 +48,7 @@
 #include "fxtexman.h"
 #include "vertices.h"
 #ifdef __i386__
-#include "X86/common_x86asm.h"
+#include "X86/common_x86_asm.h"
 #endif
 
 
