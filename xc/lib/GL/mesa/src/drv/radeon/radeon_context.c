@@ -502,7 +502,8 @@ radeonDestroyContext( __DRIcontextPrivate *driContextPriv )
       _swrast_DestroyContext( rmesa->glCtx );
 
       radeonFreeVB( rmesa->glCtx );
-      radeonDestroyVtxfmt( rmesa->glCtx );
+      if (!rmesa->TclFallback & RADEON_TCL_FALLBACK_TCL_DISABLE)
+         radeonDestroyVtxfmt( rmesa->glCtx );
 
       /* free the Mesa context */
       rmesa->glCtx->DriverCtx = NULL;
