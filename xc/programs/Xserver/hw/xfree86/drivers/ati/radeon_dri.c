@@ -52,6 +52,12 @@
 #include "GL/glxtokens.h"
 #include "sarea.h"
 
+#if defined(__alpha__)
+# define PCIGART_ENABLED
+#else
+# undef PCIGART_ENABLED
+#endif
+
 /* ?? HACK - for now, put this here... */
 /* ?? Alpha - this may need to be a variable to handle UP1x00 vs TITAN */
 #if defined(__alpha__)
@@ -873,7 +879,7 @@ static Bool RADEONDRIAgpInit(RADEONInfoPtr info, ScreenPtr pScreen)
     return TRUE;
 }
 
-#if 0
+#if defined(PCIGART_ENABLED)
 /* Initialize the PCIGART state.  Request memory for use in PCI space,
    and initialize the Radeon registers to point to that memory. */
 static Bool RADEONDRIPciInit(RADEONInfoPtr info, ScreenPtr pScreen)
@@ -1041,7 +1047,7 @@ static Bool RADEONDRIBufInit(RADEONInfoPtr info, ScreenPtr pScreen)
 {
 				/* Initialize vertex buffers */
     if (info->IsPCI) {
-#if 1
+#if !defined(PCIGART_ENABLED)
 	return TRUE;
 #else
 	info->bufNumBufs = drmAddBufs(info->drmFD,
@@ -1423,7 +1429,7 @@ Bool RADEONDRIScreenInit(ScreenPtr pScreen)
 	drmFreeVersion(version);
     }
 
-#if 1
+#if !defined(PCIGART_ENABLED)
 				/* Initialize AGP */
     if (!info->IsPCI && !RADEONDRIAgpInit(info, pScreen)) {
 	RADEONDRICloseScreen(pScreen);
