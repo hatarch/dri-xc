@@ -988,9 +988,15 @@ Bool R128DRIScreenInit(ScreenPtr pScreen)
 
     if (!info->IsPCI) {
 				/* Initialize AGP */
-	if (!R128DRIAgpInit(info, pScreen))
+	if (!R128DRIAgpInit(info, pScreen)) {
 	    /* fall back to PCI mode */
 	    info->IsPCI = TRUE;
+	    xf86DrvMsg(pScreen->myNum, X_ERROR,
+		       "Falling back to PCI mode.  It is strongly"
+		       "recommended that\n"
+		       "you load the agpgart.o kernel module.\n");
+	}
+		
     }
 
     if (info->IsPCI) {

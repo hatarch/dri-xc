@@ -291,6 +291,11 @@ typedef struct {
     unsigned char     *AGP;             /* Map */
     int               agpMode;
 
+    drmSize	      pciSize;
+    drmHandle	      pciMemHandle;
+    drmHandle	      pciRingHandle;
+    unsigned char     *pci;
+
     Bool              CPInUse;          /* CP has been used by X server */
     int               CPMode;           /* CP mode that server/clients use */
     int               CPFifoSize;       /* Size of the CP command FIFO */
