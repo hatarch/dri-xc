@@ -85,9 +85,12 @@ typedef void    (*dmxMReadProcPtr)(pointer, dmxEnqueueProcPtr,
                 
 typedef pointer (*dmxGetkbmapProcPtr)(DevicePtr, KeySymsPtr, CARD8 *);
 typedef void    (*dmxGetmmapProcPtr)(DevicePtr, unsigned char *, int *);
-typedef void    (*dmxLedsProcPtr)(DevicePtr, int leds);
-typedef void    (*dmxBellProcPtr)(DevicePtr, int percent,
-                                  int volume, int pitch, int duration);
+
+typedef void    (*dmxKBCtrlProcPtr)(DevicePtr, KeybdCtrl *ctrl);
+typedef void    (*dmxMCtrlProcPtr)(DevicePtr, PtrCtrl *ctrl);
+
+typedef void    (*dmxKBBellProcPtr)(DevicePtr, int percent,
+                                    int volume, int pitch, int duration);
 
 typedef enum {
     DMX_LOCAL_HIGHLEVEL,
@@ -113,11 +116,12 @@ typedef struct _DMXLocalInputInfo {
     
     dmxMReadProcPtr          mRead;
     dmxGetmmapProcPtr        mGetmap;
+    dmxMCtrlProcPtr          mCtrl;
     
     dmxKBReadProcPtr         kRead;
     dmxGetkbmapProcPtr       kGetmap;
-    dmxLedsProcPtr           leds;
-    dmxBellProcPtr           bell;
+    dmxKBCtrlProcPtr         kCtrl;
+    dmxKBBellProcPtr         kBell;
     
                                 /* High-level (e.g., X server proxy) */
     dmxCreateGenPrivateProcPtr  create_gen_private;
@@ -129,10 +133,8 @@ typedef struct _DMXLocalInputInfo {
     dmxFunctionsProcPtr      functions;
 
     pointer                  private;
-    int                      ledState;
-    int                      volume; /* base volume (percent) */
-    int                      pitch;
-    int                      duration;
+    KeybdCtrl                kctrl;
+    PtrCtrl                  mctrl;
 } DMXLocalInputInfoRec;
 
 extern void dmxLocalInitInput(DMXInputInfo *dmxInput);

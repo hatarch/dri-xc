@@ -391,11 +391,11 @@ void kbdLinuxBell(DevicePtr pDev, int percent,
     }
 }
 
-void kbdLinuxLeds(DevicePtr pDev, int leds)
+void kbdLinuxCtrl(DevicePtr pDev, KeybdCtrl *ctrl)
 {
     GETPRIV;
 
-    ioctl(priv->fd, KDSETLED, leds & 0x07);
+    ioctl(priv->fd, KDSETLED, ctrl->leds & 0x07);
 }
 
 Bool kbdLinuxLegalModifier(unsigned int key, DevicePtr pDev)

@@ -76,7 +76,8 @@ typedef struct _myPrivate {
     XlibGC                  gc, gcRev, gcCur;
     int                     grabbed, fine, entered;
     Cursor                  cursorNormal, cursorGrabbed, cursorEmpty;
-    int                     oldLeds;
+    KeybdCtrl               conkctrl, oldkctrl;
+    int                     conkctrlset;
     
     CloseScreenProcPtr      CloseScreen;
     struct _myPrivate       *next; /* for closing multiple consoles */
@@ -115,29 +116,43 @@ void dmxConsoleDestroyPrivate(pointer private)
     if (private) xfree(private);
 }
 
-static void dmxConsoleEnter(myPrivate *priv)
-{
-    XKeyboardState   ks;
-
-    XGetKeyboardControl(priv->display, &ks);
-    priv->oldLeds = ks.led_mask;
-    dmxCommonSetLeds(priv->display,
-                     priv->oldLeds, priv->dmxInput->kbd->ledState);
-    priv->leds = priv->dmxInput->kbd->ledState;
-}
-
-static void dmxConsoleLeave(myPrivate *priv)
-{
-    dmxCommonSetLeds(priv->display, priv->leds, priv->oldLeds);
-}
-
-void dmxConsoleKbdLeds(pointer private, int leds)
+void dmxConsoleKbdSetCtrl(pointer private, KeybdCtrl *ctrl)
 {
     GETONLYPRIVFROMPRIVATE;
      
     if (!priv->entered) return;
-    dmxCommonSetLeds(priv->display, priv->leds, priv->dmxInput->kbd->ledState);
-    priv->leds = priv->dmxInput->kbd->ledState;
+    dmxCommonKbdSetCtrl(priv->display,
+                        priv->conkctrlset ? &priv->conkctrl : NULL,
+                        ctrl);
+    priv->conkctrl    = *ctrl;
+    priv->conkctrlset = 1;
+}
+
+static void dmxConsoleEnter(myPrivate *priv)
+{
+    XKeyboardState   ks;
+    int              i;
+
+    XGetKeyboardControl(priv->display, &ks);
+    priv->oldkctrl.click              = ks.key_click_percent;
+    priv->oldkctrl.bell               = ks.bell_percent;
+    priv->oldkctrl.bell_pitch         = ks.bell_pitch;
+    priv->oldkctrl.bell_duration      = ks.bell_duration;
+    priv->oldkctrl.leds               = ks.led_mask;
+    priv->oldkctrl.autoRepeat         = ks.global_auto_repeat;
+    for (i = 0; i < 32; i++)
+        priv->oldkctrl.autoRepeats[i] = ks.auto_repeats[i];
+
+    dmxConsoleKbdSetCtrl(priv, &priv->dmxInput->kbd->kctrl);
+}
+
+static void dmxConsoleLeave(myPrivate *priv)
+{
+    dmxCommonKbdSetCtrl(priv->display,
+                        priv->conkctrlset ? &priv->conkctrl : NULL,
+                        &priv->oldkctrl);
+    priv->conkctrl    = priv->oldkctrl;
+    priv->conkctrlset = 1;
 }
 
 static void dmxConsoleDrawFineCursor(myPrivate *priv)

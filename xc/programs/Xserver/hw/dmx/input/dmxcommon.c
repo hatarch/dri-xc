@@ -56,30 +56,121 @@ typedef struct _myPrivate {
     DMX_COMMON_PRIVATE;
 } myPrivate;
 
-void dmxCommonSetLeds(Display *display, unsigned long old, unsigned long new)
+static void dmxCommonKbdSetAR(Display *display,
+                              unsigned char *old, unsigned char *new)
+{
+    XKeyboardControl kc;
+    XKeyboardState   ks;
+    unsigned long    mask = KBKey | KBAutoRepeatMode;
+    int              i, j;
+
+    if (!old) {
+        XGetKeyboardControl(display, &ks);
+        old = (unsigned char *)ks.auto_repeats;
+    }
+
+    for (i = 1; i < 32; i++) {
+        if (!old || old[i] != new[i]) {
+            for (j = 0; j < 8; j++) {
+                if ((new[i] & (1 << j)) != (old[i] & (1 << j))) {
+                    kc.key              = i * 8 + j;
+                    kc.auto_repeat_mode = ((new[i] & (1 << j))
+                                           ? AutoRepeatModeOn
+                                           : AutoRepeatModeOff);
+                    XChangeKeyboardControl(display, mask, &kc);
+                }
+            }
+        }
+    }
+}
+
+static void dmxCommonKbdSetLeds(Display *display,
+                                unsigned long old, unsigned long new)
 {
     unsigned long    change = old ^ new;
     int              i;
     XKeyboardControl kc;
     unsigned long    mask = KBLed | KBLedMode;
 
+    if (!change) return;
     for (i = 0; i < 32; i++) {
         if (change & (1 << i)) {
-            kc.led_mode = (new & (1 << i)) ? LedModeOn : LedModeOff;
             kc.led      = i + 1;
+            kc.led_mode = (new & (1 << i)) ? LedModeOn : LedModeOff;
             XChangeKeyboardControl(display, mask, &kc);
         }
     }
 }
 
-void dmxCommonKbdLeds(DevicePtr pDev, int leds)
+void dmxCommonKbdSetCtrl(Display *display, KeybdCtrl *old, KeybdCtrl *new)
+{
+    XKeyboardControl kc;
+    unsigned long    mask = KBKeyClickPercent | KBAutoRepeatMode;
+
+    if (!old
+        || old->click         != new->click
+        || old->autoRepeat    != new->autoRepeat) {
+        
+        kc.key_click_percent = new->click;
+        kc.auto_repeat_mode  = new->autoRepeat;
+
+        XChangeKeyboardControl(display, mask, &kc);
+    }
+
+    dmxCommonKbdSetLeds(display, old ? old->leds : ~new->leds, new->leds);
+    dmxCommonKbdSetAR(display, old ? old->autoRepeats : NULL,
+                      new->autoRepeats);
+}
+
+void dmxCommonMouSetCtrl(Display *display, PtrCtrl *old, PtrCtrl *new)
+{
+    Bool do_accel, do_threshold;
+    
+    if (!old
+        || old->num != new->num
+        || old->den != new->den
+        || old->threshold != new->threshold) {
+        do_accel     = (new->num > 0 && new->den > 0);
+        do_threshold = (new->threshold > 0);
+        if (do_accel || do_threshold) {
+            XChangePointerControl(display, do_accel, do_threshold,
+                                  new->num, new->den, new->threshold);
+        }
+    }
+}
+
+void dmxCommonKbdCtrl(DevicePtr pDev, KeybdCtrl *ctrl)
 {
     GETPRIVFROMPDEV;
 
-    if (!priv->backendScreen) dmxConsoleKbdLeds(priv, leds);
-    else dmxCommonSetLeds(priv->display, priv->leds,
-                          priv->dmxInput->kbd->ledState);
-    priv->leds = priv->dmxInput->kbd->ledState;
+    if (!priv->backendScreen) dmxConsoleKbdSetCtrl(priv, ctrl);
+    else {
+        dmxCommonKbdSetCtrl(priv->display,
+                            priv->kctrlset ? &priv->kctrl : NULL,
+                            ctrl);
+        priv->kctrl    = *ctrl;
+        priv->kctrlset = 1;
+    }
+}
+
+void dmxCommonMouCtrl(DevicePtr pDev, PtrCtrl *ctrl)
+{
+    GETPRIVFROMPDEV;
+
+                                /* Don't set the acceleration for the
+                                 * console, because that should be
+                                 * controlled by the X server that the
+                                 * console is running on.  Otherwise,
+                                 * the acceleration for the console
+                                 * window would be unexpected for the
+                                 * scale of the window. */
+    if (priv->backendScreen) {
+        dmxCommonMouSetCtrl(priv->display,
+                            priv->mctrlset ? &priv->mctrl : NULL,
+                            ctrl);
+        priv->mctrl    = *ctrl;
+        priv->mctrlset = 1;
+    }
 }
 
 void dmxCommonKbdBell(DevicePtr pDev, int percent,

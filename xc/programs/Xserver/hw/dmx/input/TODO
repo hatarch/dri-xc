@@ -1,7 +1,9 @@
-Sat May 18 07:36:49 2002
+Fri May 24 00:14:59 2002
 
-1) xset should work as expected -- only some functions currently work.
-   Leds, bell done.  Accelleration?
+1) xset should work as expected. Done.
+
+   The raw mouse input is not accelerated.
+   Console mode isn't accelerated because this doesn't make sense.
 
 2) Allow multiple -inputfrom command line options to work as expected.  Done.
 

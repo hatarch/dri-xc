@@ -45,6 +45,7 @@ extern int     msLinuxOn(DevicePtr pDev);
 extern void    msLinuxOff(DevicePtr pDev);
 extern void    msLinuxGetMap(DevicePtr pDev,
                              unsigned char *map, int *nButtons);
+extern void    msLinuxCtrl(DevicePtr pDev, PtrCtrl *ctrl);
 extern void    msLinuxVTPreSwitch(pointer p);
 extern void    msLinuxVTPostSwitch(pointer p);
 

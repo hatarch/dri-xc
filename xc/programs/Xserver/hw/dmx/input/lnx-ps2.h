@@ -44,6 +44,7 @@ extern int     ps2LinuxOn(DevicePtr pDev);
 extern void    ps2LinuxOff(DevicePtr pDev);
 extern void    ps2LinuxGetMap(DevicePtr pDev,
                              unsigned char *map, int *nButtons);
+extern void    ps2LinuxCtrl(DevicePtr pDev, PtrCtrl *ctrl);
 extern void    ps2LinuxVTPreSwitch(pointer p);
 extern void    ps2LinuxVTPostSwitch(pointer p);
 

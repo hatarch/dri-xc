@@ -58,6 +58,7 @@ static DMXLocalInputInfoRec DMXDummyKbd = {
     NULL, NULL, NULL, NULL,
     NULL, NULL, NULL,
     NULL, NULL, NULL,
+    NULL,
     dmxDummyKbdGetMap,
 };
 
@@ -81,8 +82,9 @@ static DMXLocalInputInfoRec DMXCommonKbd = {
     NULL,
     NULL, NULL, NULL,
     NULL, NULL, NULL,
+    NULL,
     dmxCommonKbdGetMap,
-    dmxCommonKbdLeds,
+    dmxCommonKbdCtrl,
     dmxCommonKbdBell
 };
 
@@ -96,7 +98,8 @@ static DMXLocalInputInfoRec DMXCommonMou = {
     NULL,
     NULL, NULL, NULL,
     NULL,
-    dmxCommonMouGetMap
+    dmxCommonMouGetMap,
+    dmxCommonMouCtrl
 };
 
 static DMXLocalInputInfoRec DMXBackendGen = {
@@ -107,7 +110,7 @@ static DMXLocalInputInfoRec DMXBackendGen = {
     dmxBackendUpdatePosition,
     NULL, NULL, NULL,
     NULL, NULL,
-    NULL, NULL, NULL, NULL,
+    NULL, NULL, NULL, NULL, NULL,
     dmxBackendCreatePrivate,
     dmxBackendDestroyPrivate,
     dmxBackendInitialize,
@@ -125,7 +128,7 @@ static DMXLocalInputInfoRec DMXConsoleGen = {
     dmxConsoleUpdatePosition,
     NULL, NULL, NULL,
     NULL, NULL,
-    NULL, NULL, NULL, NULL,
+    NULL, NULL, NULL, NULL, NULL,
     dmxConsoleCreatePrivate,
     dmxConsoleDestroyPrivate,
     dmxConsoleInitialize,
@@ -148,10 +151,10 @@ static DMXLocalInputInfoRec DMXLocalDevices[] = {
         kbdLinuxVTPreSwitch,
         kbdLinuxVTPostSwitch,
         kbdLinuxVTSwitch,
-        NULL, NULL,
+        NULL, NULL, NULL,
         kbdLinuxRead,
         kbdLinuxGetMap,
-        kbdLinuxLeds,
+        kbdLinuxCtrl,
         kbdLinuxBell
     },
     {
@@ -189,6 +192,16 @@ static DMXLocalInputInfoRec DMXLocalDevices[] = {
 
 static void dmxChangePointerControl(DeviceIntPtr pDev, PtrCtrl *ctrl)
 {
+    int i;
+
+    for (i = 0; i < dmxNumInputs; i++) {
+        DMXInputInfo *dmxInput = &dmxInputs[i];
+        if (dmxInput->mou) {
+            dmxInput->mou->mctrl = *ctrl;
+            if (dmxInput->mou->mCtrl)
+                dmxInput->mou->mCtrl(&dmxInput->pPointer->public, ctrl);
+        }
+    }
 #if 0
     DMXInputInfo *dmxInput = pDev->public.devicePrivate;
     Display      *dsp      = dmxInput->gen->display;
@@ -235,18 +248,14 @@ static int dmxMouseOnOff(DeviceIntPtr pDevice, int what)
 
 static void dmxKeyboardKbdCtrlProc(DeviceIntPtr pDevice, KeybdCtrl *ctrl)
 {
-    int             i;
+    int i;
 
     for (i = 0; i < dmxNumInputs; i++) {
         DMXInputInfo *dmxInput = &dmxInputs[i];
         if (dmxInput->kbd) {
-            dmxInput->kbd->ledState = ctrl->leds;
-            dmxInput->kbd->volume   = ctrl->bell;
-            dmxInput->kbd->pitch    = ctrl->bell_pitch;
-            dmxInput->kbd->duration = ctrl->bell_duration;
-
-            if (dmxInput->kbd->leds)
-                dmxInput->kbd->leds(&dmxInput->pKeyboard->public, ctrl->leds);
+            dmxInput->kbd->kctrl = *ctrl;
+            if (dmxInput->kbd->kCtrl)
+                dmxInput->kbd->kCtrl(&dmxInput->pKeyboard->public, ctrl);
         }
     }
 }
@@ -258,12 +267,12 @@ static void dmxKeyboardBellProc(int percent, DeviceIntPtr pDevice,
 
     for (i = 0; i < dmxNumInputs; i++) {
         DMXInputInfo *di = &dmxInputs[i];
-        if (di->kbd && di->kbd->bell)
-            di->kbd->bell(&di->pKeyboard->public,
-                          percent,
-                          di->kbd->volume,
-                          di->kbd->pitch,
-                          di->kbd->duration);
+        if (di->kbd && di->kbd->kBell)
+            di->kbd->kBell(&di->pKeyboard->public,
+                           percent,
+                           di->kbd->kctrl.bell,
+                           di->kbd->kctrl.bell_pitch,
+                           di->kbd->kctrl.bell_duration);
     }
 }
 
