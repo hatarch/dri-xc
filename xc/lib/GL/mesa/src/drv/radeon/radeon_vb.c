@@ -447,33 +447,36 @@ void radeonChooseVertexState( GLcontext *ctx )
 
 
    if (setup_tab[ind].vertex_format != rmesa->vertex_format) {
-      GLuint se_coord_fmt;
+      RADEON_STATECHANGE(rmesa, 0);
+      rmesa->vertex_format = setup_tab[ind].vertex_format;
+      rmesa->vertex_size = setup_tab[ind].vertex_size;
+      rmesa->vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
+   }
+
+   {
+      GLuint se_coord_fmt, needproj;
 
       /* HW perspective divide is a win, but tiny vertex formats are a
        * bigger one.
        */
       if (setup_tab[ind].vertex_format == TINY_VERTEX_FORMAT ||
 	  (ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED))) {
-	 _tnl_need_projected_coords( ctx, GL_TRUE );
+	 needproj = GL_TRUE;
 	 se_coord_fmt = (RADEON_VTX_XY_PRE_MULT_1_OVER_W0 |
 			 RADEON_VTX_Z_PRE_MULT_1_OVER_W0 |
 			 RADEON_TEX1_W_ROUTING_USE_Q1);
       }
       else {
-	 _tnl_need_projected_coords( ctx, GL_FALSE );
+	 needproj = GL_FALSE;
 	 se_coord_fmt = (RADEON_VTX_W0_IS_NOT_1_OVER_W0 |
 			 RADEON_TEX1_W_ROUTING_USE_Q1);
       }
 
-      RADEON_STATECHANGE(rmesa, 0);
-
-      if ( se_coord_fmt != rmesa->state.hw.vertex.se_coord_fmt )
-	 rmesa->state.hw.dirty |= RADEON_UPLOAD_VERTFMT;
-
-      rmesa->state.hw.vertex.se_coord_fmt = se_coord_fmt;
-      rmesa->vertex_format = setup_tab[ind].vertex_format;
-      rmesa->vertex_size = setup_tab[ind].vertex_size;
-      rmesa->vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
+      if ( se_coord_fmt != rmesa->state.hw.vertex.se_coord_fmt ) {
+	 RADEON_STATECHANGE(rmesa, RADEON_UPLOAD_VERTFMT);
+	 rmesa->state.hw.vertex.se_coord_fmt = se_coord_fmt;
+	 _tnl_need_projected_coords( ctx, needproj );
+      }
    }
 }
 
