@@ -646,7 +646,6 @@ static void RADEONDRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg,
 static Bool RADEONDRIAgpInit(RADEONInfoPtr info, ScreenPtr pScreen)
 {
     unsigned char *RADEONMMIO = info->MMIO;
-    unsigned long cntl;
     unsigned long mode;
     unsigned int  vendor, device;
     int           ret;
@@ -804,26 +803,8 @@ static Bool RADEONDRIAgpInit(RADEONInfoPtr info, ScreenPtr pScreen)
 	       (unsigned long)info->agpTex);
 
 				/* Initialize Radeon's AGP registers */
-    cntl  = INREG(RADEON_AGP_CNTL);
-    cntl &= ~RADEON_AGP_APER_SIZE_MASK;
-    switch (info->agpSize) {
-    case 256: cntl |= RADEON_AGP_APER_SIZE_256MB; break;
-    case 128: cntl |= RADEON_AGP_APER_SIZE_128MB; break;
-    case  64: cntl |= RADEON_AGP_APER_SIZE_64MB;  break;
-    case  32: cntl |= RADEON_AGP_APER_SIZE_32MB;  break;
-    case  16: cntl |= RADEON_AGP_APER_SIZE_16MB;  break;
-    case   8: cntl |= RADEON_AGP_APER_SIZE_8MB;   break;
-    case   4: cntl |= RADEON_AGP_APER_SIZE_4MB;   break;
-    default:
-	xf86DrvMsg(pScreen->myNum, X_ERROR,
-		   "[agp] Illegal aperture size %d kB\n",
-		   info->agpSize*1024);
-	return FALSE;
-    }
-
     /* Ring buffer is at AGP offset 0 */
     OUTREG(RADEON_AGP_BASE, info->ringHandle);
-    OUTREG(RADEON_AGP_CNTL, cntl);
 
     return TRUE;
 }
