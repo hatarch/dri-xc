@@ -110,7 +110,7 @@ LinkSourceFile(fxvs_tmp.h, ../../../../../../extras/Mesa/src/FX)
 		../../glthread.c \
 		../../hash.c \
 		../../image.c \
-		../../imaging.o \
+		../../imaging.c \
 		../../light.c \
 		../../lines.c \
 		../../logic.c \
@@ -121,6 +121,7 @@ LinkSourceFile(fxvs_tmp.h, ../../../../../../extras/Mesa/src/FX)
 		../../pb.c \
 		../../pipeline.c \
 		../../pixel.c \
+		../../pixeltex.c \
 		../../points.c \
 		../../polygon.c \
 		../../quads.c \
@@ -194,6 +195,7 @@ LinkSourceFile(fxvs_tmp.h, ../../../../../../extras/Mesa/src/FX)
 		../../pb.o \
 		../../pipeline.o \
 		../../pixel.o \
+		../../pixeltex.o \
 		../../points.o \
 		../../polygon.o \
 		../../quads.o \
@@ -277,7 +279,11 @@ LinkSourceFile(fxvs_tmp.h, ../../../../../../extras/Mesa/src/FX)
 	 SRCS = $(DRISRCS) $(DRMSRCS) $(TDFXSRCS) $(MESASRCS) $(ASMSRCS)
 	 OBJS = $(DRIOBJS) $(DRMOBJS) $(TDFXOBJS) $(MESAOBJS) $(ASMOBJS)
 
-REQUIREDLIBS += -lglide3x -lm
+REQUIREDLIBS = -lglide3x -lm
+#if !GlxBuiltInTdfx
+REQUIREDLIBS += -L../../../.. -lGL
+#endif
+
 
 #if !GlxUseBuiltInDRIDriver
 #undef DoNormalLib NormalLibGlx

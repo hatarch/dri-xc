@@ -185,6 +185,8 @@ Bool XF86DRIOpenConnection(dpy, screen, hSAREA, busIdString)
     if (rep.length) {
         if (!(*busIdString = (char *)Xcalloc(rep.length + 1, 1))) {
             _XEatData(dpy, ((rep.busIdStringLength+3) & ~3));
+            UnlockDisplay(dpy);
+            SyncHandle();
             return False;
         }
 	_XReadPad(dpy, *busIdString, rep.busIdStringLength);

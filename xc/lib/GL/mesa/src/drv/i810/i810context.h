@@ -34,7 +34,6 @@ typedef struct i810_texture_object_t *i810TextureObjectPtr;
 #include "dri_tmm.h"
 #include "dri_mesaint.h"
 #include "dri_mesa.h"
-#include "xmesaP.h"
 
 #include "types.h"
 #include "i810_init.h"

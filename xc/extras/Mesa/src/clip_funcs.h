@@ -41,7 +41,6 @@ static GLuint TAG(viewclip_line)( struct vertex_buffer *VB,
 				  GLubyte mask )
 {
    GLfloat (*coord)[4] = VB->ClipPtr->data;
-   GLfloat t, dx, dy, dz, dw, neww;
    GLuint ii = *i, jj = *j;
    GLuint vlist[2];
    GLuint n;
@@ -50,31 +49,29 @@ static GLuint TAG(viewclip_line)( struct vertex_buffer *VB,
 
 /*
  * We use 6 instances of this code to clip agains the 6 planes.
- * For each plane, we define the OUTSIDE and COMPUTE_INTERSECTION
- * macros apprpriately.
  */
-#define GENERAL_CLIP					\
-   if (mask & PLANE) {					\
-      GLuint flagI = INSIDE( ii );			\
-      GLuint flagJ = INSIDE( jj );			\
-							\
-      if (!(flagI|flagJ))				\
-	 return 0;					\
-							\
-      if (flagI ^ flagJ) {				\
-	 COMPUTE_INTERSECTION( jj, ii, vb_free );	\
-	 interp( VB, vb_free, t, jj, ii);		\
-							\
-	 if (flagI) {					\
-            VB->ClipMask[jj] |= PLANE;			\
-	    jj = vb_free;				\
-	 } else {					\
-            VB->ClipMask[ii] |= PLANE;			\
-	    ii = vb_free;				\
-	 }						\
-							\
-         VB->ClipMask[vb_free++] = 0;			\
-      }							\
+#define GENERAL_CLIP							\
+   if (mask & PLANE) {							\
+      GLfloat dpI = CLIP_DOTPROD( ii );					\
+      GLfloat dpJ = CLIP_DOTPROD( jj );					\
+									\
+      if (DIFFERENT_SIGNS(dpI, dpJ)) {					\
+	 GLfloat t = dpI / (dpI - dpJ);					\
+	 INTERP_SZ( t, VB->ClipPtr->data, vb_free, ii, jj, SIZE );	\
+	 interp( VB, vb_free, t, ii, jj);				\
+									\
+	 if (NEGATIVE(dpJ)) {						\
+            VB->ClipMask[jj] |= PLANE;					\
+	    jj = vb_free;						\
+            VB->ClipMask[vb_free++] = 0;				\
+	 } else {							\
+            VB->ClipMask[ii] |= PLANE;					\
+	    ii = vb_free;						\
+            VB->ClipMask[vb_free++] = 0;				\
+	 }								\
+      }									\
+      else if (NEGATIVE(dpI))						\
+	 return 0;							\
    }
 
 #include "general_clip.h"
@@ -142,74 +139,78 @@ static GLuint TAG(viewclip_polygon)( struct vertex_buffer *VB,
    GLfloat (*coord)[4] = VB->ClipPtr->data;
    GLuint vlist2[VB_SIZE-VB_MAX];
    GLuint *inlist = vlist, *outlist = vlist2;
-   GLdouble dx, dy, dz, dw, t = 0, neww;
    GLuint i;
    GLuint vb_free = VB->FirstFree;
+   GLubyte *clipmask = VB->ClipMask;
    clip_interp_func interp = VB->ctx->ClipInterpFunc;
 
    if (mask & CLIP_ALL_BITS) {
 
 #define GENERAL_CLIP							\
    if (mask & PLANE) {							\
-      GLuint prevj = inlist[0];						\
-      GLuint prevflag = INSIDE(prevj);					\
+      GLuint idxPrev = inlist[0];					\
+      GLfloat dpPrev = CLIP_DOTPROD(idxPrev);				\
       GLuint outcount = 0;						\
       GLuint i;								\
-      									\
+									\
       inlist[n] = inlist[0];						\
-      									\
+									\
       for (i = 1; i < n+1; i++) {					\
-	 GLuint j = inlist[i];						\
-	 GLuint flag = INSIDE(j);					\
-	 								\
-	 if (prevflag) {						\
-	    outlist[outcount++] = prevj;				\
-	 } else {							\
-	    VB->ClipMask[prevj] |= (PLANE&CLIP_ALL_BITS);		\
+	 GLuint idx = inlist[i];					\
+	 GLfloat dp = CLIP_DOTPROD(idx);				\
+									\
+	 clipmask[idxPrev] |= (PLANE&CLIP_ALL_BITS);			\
+									\
+	 if (!NEGATIVE(dpPrev)) {					\
+	    outlist[outcount++] = idxPrev;				\
+ 	    clipmask[idxPrev] &= ~(PLANE&CLIP_ALL_BITS);		\
 	 }								\
-	 								\
-	 if (flag ^ prevflag) {						\
-	    if (flag) {							\
-	       /* Coming back in					\
+									\
+	 if (DIFFERENT_SIGNS(dp, dpPrev)) {				\
+	    if (NEGATIVE(dp)) { 					\
+	       /* Coming back in.  Avoid division by zero as we know    \
+		* dp != dpPrev from DIFFERENT_SIGNS, above.		\
 		*/							\
-	       COMPUTE_INTERSECTION( j, prevj, vb_free );		\
-	       interp( VB, vb_free, t, j, prevj );			\
+	       GLfloat t = dp / (dp - dpPrev);				\
+               INTERP_SZ( t, VB->ClipPtr->data, vb_free,		\
+			  idx, idxPrev, SIZE );				\
+	       interp( VB, vb_free, t, idx, idxPrev );			\
 									\
 	       if (IND&CLIP_TAB_EDGEFLAG)				\
 		  VB->EdgeFlagPtr->data[vb_free] =			\
-		     VB->EdgeFlagPtr->data[prevj];			\
-									\
-									\
+		     VB->EdgeFlagPtr->data[idxPrev];			\
 	    } else {							\
 	       /* Going out of bounds					\
 		*/							\
-	       COMPUTE_INTERSECTION( prevj, j, vb_free );		\
-	       interp( VB, vb_free, t, prevj, j );			\
+	       GLfloat t = dpPrev / (dpPrev - dp);			\
+               INTERP_SZ( t, VB->ClipPtr->data, vb_free, 		\
+			  idxPrev, idx, SIZE );				\
+	       interp( VB, vb_free, t, idxPrev, idx );			\
 									\
-	       if (IND&CLIP_TAB_EDGEFLAG) {				\
+	       if (IND&CLIP_TAB_EDGEFLAG)				\
 		  VB->EdgeFlagPtr->data[vb_free] = 3;			\
-	       }							\
 	    }								\
 									\
-	    if (IND&CLIP_TAB_EDGEFLAG) {		  		\
+	    if (IND&CLIP_TAB_EDGEFLAG) {				\
 	       /* Demote trailing edge to internal edge.		\
 		*/							\
-	       if (outcount && 						\
+	       if (outcount &&						\
 		   (VB->EdgeFlagPtr->data[outlist[outcount-1]] & 0x2))	\
 		  VB->EdgeFlagPtr->data[outlist[outcount-1]] = 1;	\
 	    }								\
 									\
 	    outlist[outcount++] = vb_free;				\
-	    VB->ClipMask[vb_free++] = 0;				\
+	    clipmask[vb_free++] = 0;					\
 	 }								\
 									\
-	 prevj = j;							\
-	 prevflag = flag;						\
+	 idxPrev = idx;							\
+	 dpPrev = dp;							\
       }									\
 									\
       if (outcount < 3)							\
 	 return 0;							\
-      else {								\
+									\
+      {									\
 	 GLuint *tmp = inlist;						\
 	 inlist = outlist;						\
 	 outlist = tmp;							\

@@ -152,6 +152,10 @@
       oneOverArea = 1.0F / area;
    }
 
+#ifndef DO_OCCLUSION_TEST
+   ctx->OcclusionResult = GL_TRUE;
+#endif
+
    /* Edge setup.  For a triangle strip these could be reused... */
    {
       /* fixed point Y coordinates */
@@ -1078,3 +1082,5 @@
 #undef T_SCALE
 
 #undef FixedToDepth
+
+#undef DO_OCCLUSION_TEST

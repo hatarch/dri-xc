@@ -1,9 +1,8 @@
-/* #define ProjectRoot /mnt/src/XF39 */
 
 #define DefaultGcc2i386Opt -O2
 #define LibraryCDebugFlags -O2
 #define BuildServersOnly YES
-#define XF86CardDrivers vga tdfx i810 mga 
+#define XF86CardDrivers vga tdfx i810 mga r128
 #define LinuxDistribution LinuxRedHat
 #define GccWarningOptions -Wall -Wpointer-arith -Wstrict-prototypes \
                           -Wmissing-prototypes -Wmissing-declarations \
@@ -21,10 +20,16 @@
 /* #define GlxBuiltInTdfx YES */
 /* #define GlxBuiltInI810 YES */
 /* #define GlxBuiltInMga YES */
+/* #define GlxBuiltInR128 YES */
 /* #define DoLoadableServer NO */
 
-#define SharedLibFont NO
+/* Optionally turn this on to change the place where you install the build */
+/* #define ProjectRoot /usr/XF86-main */
 
+/* Optionally turn this on to force the kernel modules to build */
+/* #define BuildXF86DRM YES */
+
+#define SharedLibFont NO
 #define XnestServer NO
 #define XVirtualFramebufferServer NO
 #define XprtServer NO
