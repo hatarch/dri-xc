@@ -48,9 +48,7 @@ SUBDIRS += i810
 SUBDIRS += r128
 SUBDIRS += radeon
 XCOMM SUBDIRS += sis
-#if HasGlide3
 SUBDIRS += tdfx
-#endif
 XCOMM BP SUBDIRS += ffb
 
 #elif defined(AlphaArchitecture)
@@ -60,9 +58,7 @@ SUBDIRS += gamma
 SUBDIRS += mga
 SUBDIRS += r128
 SUBDIRS += radeon
-#if HasGlide3
 SUBDIRS += tdfx
-#endif
 
 #elif defined(SparcArchitecture)
 
