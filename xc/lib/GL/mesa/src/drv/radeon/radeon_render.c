@@ -182,7 +182,12 @@ static GLboolean do_render( GLcontext *ctx,
 
    if (rmesa->dma.indexed_verts.buf && (!VB->Elts || stage->changed_inputs)) 
       RELEASE_ELT_VERTS();
-   			
+   	
+   if (VB->ClipOrMask ||	     /* No clipping */
+       rmesa->RenderIndex != 0 ||    /* No per-vertex manipulations */
+       ctx->Line.StippleFlag)        /* GH: THIS IS A HACK!!! */
+      return GL_TRUE;		
+		
    if (VB->Elts) {
 #if HAVE_ELTS
       tab = TAG(render_tab_elts);
