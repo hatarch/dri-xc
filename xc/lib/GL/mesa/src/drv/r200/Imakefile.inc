@@ -70,10 +70,13 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVR200BUILDDIR)r200_texmem.o \
 		$(MESADRVR200BUILDDIR)r200_texstate.o \
 		$(MESADRVR200BUILDDIR)r200_vtxfmt.o \
-		$(MESADRVR200BUILDDIR)r200_vtxfmt_c.o \
-		$(MESADRVR200BUILDDIR)r200_vtxfmt_x86.o \
+		$(MESADRVR200BUILDDIR)r200_vtxfmt_c.o
+
+#ifdef i386Architecture
+   R200OBJS +=	$(MESADRVR200BUILDDIR)r200_vtxfmt_x86.o \
 		$(MESADRVR200BUILDDIR)r200_vtxtmp_x86.o \
 		$(MESADRVR200BUILDDIR)r200_vtxfmt_sse.o 
+#endif
 
    R200UOBJS = $(MESADRVR200BUILDDIR)unshared/r200_context.o \
 		$(MESADRVR200BUILDDIR)unshared/r200_sanity.o \
@@ -90,10 +93,13 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVR200BUILDDIR)unshared/r200_texmem.o \
 		$(MESADRVR200BUILDDIR)unshared/r200_texstate.o \
 		$(MESADRVR200BUILDDIR)unshared/r200_vtxfmt.o \
-		$(MESADRVR200BUILDDIR)unshared/r200_vtxfmt_c.o \
-		$(MESADRVR200BUILDDIR)unshared/r200_vtxfmt_x86.o \
+		$(MESADRVR200BUILDDIR)unshared/r200_vtxfmt_c.o
+
+#ifdef i386Architecture
+   R200UOBJS +=	$(MESADRVR200BUILDDIR)unshared/r200_vtxfmt_x86.o \
 		$(MESADRVR200BUILDDIR)unshared/r200_vtxtmp_x86.o \
 		$(MESADRVR200BUILDDIR)unshared/r200_vtxfmt_sse.o 
+#endif
 
    R200DOBJS = $(MESADRVR200BUILDDIR)debugger/r200_context.o \
 		$(MESADRVR200BUILDDIR)debugger/r200_sanity.o \
@@ -110,10 +116,13 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVR200BUILDDIR)debugger/r200_texmem.o \
 		$(MESADRVR200BUILDDIR)debugger/r200_texstate.o \
 		$(MESADRVR200BUILDDIR)debugger/r200_vtxfmt.o \
-		$(MESADRVR200BUILDDIR)debugger/r200_vtxfmt_c.o \
-		$(MESADRVR200BUILDDIR)debugger/r200_vtxfmt_x86.o \
+		$(MESADRVR200BUILDDIR)debugger/r200_vtxfmt_c.o
+
+#ifdef i386Architecture
+   R200DOBJS +=	$(MESADRVR200BUILDDIR)debugger/r200_vtxfmt_x86.o \
 		$(MESADRVR200BUILDDIR)debugger/r200_vtxtmp_x86.o \
 		$(MESADRVR200BUILDDIR)debugger/r200_vtxfmt_sse.o 
+#endif
 
    R200POBJS = $(MESADRVR200BUILDDIR)profiled/r200_context.o \
 		$(MESADRVR200BUILDDIR)profiled/r200_sanity.o \
@@ -130,10 +139,13 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVR200BUILDDIR)profiled/r200_texmem.o \
 		$(MESADRVR200BUILDDIR)profiled/r200_texstate.o \
 		$(MESADRVR200BUILDDIR)profiled/r200_vtxfmt.o \
-		$(MESADRVR200BUILDDIR)profiled/r200_vtxfmt_c.o \
-		$(MESADRVR200BUILDDIR)profiled/r200_vtxfmt_x86.o \
+		$(MESADRVR200BUILDDIR)profiled/r200_vtxfmt_c.o
+
+#ifdef i386Architecture
+   R200POBJS +=	$(MESADRVR200BUILDDIR)profiled/r200_vtxfmt_x86.o \
 		$(MESADRVR200BUILDDIR)profiled/r200_vtxtmp_x86.o \
 		$(MESADRVR200BUILDDIR)profiled/r200_vtxfmt_sse.o 
+#endif
 
 #ifdef NeedToLinkMesaSrc
 LinkSourceFile(r200_context.c, $(MESADRVSRCDIR)/r200)

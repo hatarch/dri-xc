@@ -98,7 +98,7 @@ do {									\
 do {						\
    int j;					\
    for ( j = 0 ; j < nr ; j++ )			\
-      dst[j] = ((int *)v)[j];			\
+      dst[j] = ((int *)src)[j];			\
    dst += nr;					\
 } while (0)
 #endif
