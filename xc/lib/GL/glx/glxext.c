@@ -72,7 +72,7 @@ static __GLapi *IndirectAPI = NULL;
 
 
 /*
- * Current context management
+ * Current context management and locking
  */
 
 #if defined(GLX_DIRECT_RENDERING) && defined(XTHREADS)
@@ -106,6 +106,10 @@ void __glXSetCurrentContext(__GLXcontext *c)
    }
    xthread_set_specific(ContextTSD, c);
 }
+
+
+/* Used by the __glXLock() and __glXUnlock() macros */
+xmutex_rec __glXmutex;
 
 #else
 
@@ -451,6 +455,17 @@ __GLXdisplayPrivate *__glXInitialize(Display* dpy)
     XEDataObject dataObj;
     int major, minor;
 
+#if defined(GLX_DIRECT_RENDERING) && defined(XTHREADS)
+    {
+        static int firstCall = 1;
+        if (firstCall) {
+            /* initialize the GLX mutex */
+            xmutex_init(&__glXmutex);
+            firstCall = 0;
+        }
+    }
+#endif
+
     /* The one and only long long lock */
     __glXLock();
 
@@ -510,8 +525,16 @@ __GLXdisplayPrivate *__glXInitialize(Display* dpy)
     ** Note: This _must_ be done before calling any other DRI routines
     ** (e.g., those called in AllocAndFetchScreenConfigs).
     */
-    dpyPriv->driDisplay.private =
-	driCreateDisplay(dpy, &dpyPriv->driDisplay);
+    if (getenv("LIBGL_ALWAYS_INDIRECT")) {
+        /* Assinging zero here assures we'll never go direct */
+        dpyPriv->driDisplay.private = 0;
+        dpyPriv->driDisplay.destroyDisplay = 0;
+        dpyPriv->driDisplay.createScreen = 0;
+    }
+    else {
+        dpyPriv->driDisplay.private =
+            driCreateDisplay(dpy, &dpyPriv->driDisplay);
+    }
 #endif
 
     if (!AllocAndFetchScreenConfigs(dpy, dpyPriv)) {
@@ -820,14 +843,15 @@ Bool glXMakeCurrent(Display *dpy, GLXDrawable draw, GLXContext gc)
 	req->context = gc ? gc->xid : None;
 	req->oldContextTag = oldGC->currentContextTag;
 	bindReturnValue = _XReply(dpy, (xReply*) &reply, 0, False);
+        UnlockDisplay(dpy);
 #ifdef GLX_DIRECT_RENDERING
     }
 #endif
 
+
     if (!bindReturnValue) {
 	/* The make current failed. */
 	if (!gc->isDirect) {
-	    UnlockDisplay(dpy);
 	    SyncHandle();
 	}
 
@@ -884,6 +908,9 @@ Bool glXMakeCurrent(Display *dpy, GLXDrawable draw, GLXContext gc)
 		** request, and cannot adhere to the "no-op" behavior.
 		*/
 	    }
+            else {
+		UnlockDisplay(dpy);
+            }
 	    oldGC->currentContextTag = reply.contextTag;
 	}
 	return GL_FALSE;
