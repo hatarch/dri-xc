@@ -59,7 +59,9 @@ static void mach64UpdateAlphaMode( GLcontext *ctx )
    GLuint m = mmesa->setup.dp_write_mask;
 
    if ( ctx->Color.AlphaEnabled ) {
-      GLubyte ref = ctx->Color.AlphaRef;
+      GLubyte ref;
+
+      CLAMPED_FLOAT_TO_UBYTE(ref, ctx->Color.AlphaRef);
 
       a &= ~(MACH64_ALPHA_TEST_MASK | MACH64_REF_ALPHA_MASK);
 
