@@ -431,6 +431,9 @@
 #define MGAREG_ALPHACTRL	0x2c7c
 #define MGAREG_DWGSYNC		0x2c4c
 
+#define MGAREG_AGP_PLL			0x1e4c
+#define AGP_PLL_agp2xpllen_enable	0x1
+#define AGP_PLL_agp2xpllen_disable	0x0
 
 #endif
 

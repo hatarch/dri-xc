@@ -133,6 +133,7 @@ static __inline__ void i810_draw_line( i810ContextPtr imesa,
 {
    GLuint vertsize = imesa->vertsize;
    GLuint *vb = i810AllocDwordsInline( imesa, 2 * vertsize );
+   int j;
 
 #if defined(USE_X86_ASM)
     __asm__ __volatile__( "rep ; movsl"
@@ -144,8 +145,6 @@ static __inline__ void i810_draw_line( i810ContextPtr imesa,
 			  : "0" (vertsize), "S" ((long)v1)
 			  : "memory" );
 #else
-    int j;
-
     for (j = 0 ; j < vertsize ; j++)
         vb[j] = v0->ui[j];
 

@@ -1,3 +1,4 @@
+/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
@@ -22,7 +23,6 @@
  * AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
  * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
-/* $XFree86: xc/extras/Mesa/src/varray.c,v 1.6 2000/09/26 15:56:34 tsi Exp $ */
 
 #ifdef PC_HEADER
 #include "all.h"
@@ -548,11 +548,11 @@ _mesa_DrawArrays(GLenum mode, GLint start, GLsizei count)
    {
       GLint remaining = count;
       GLint i;
-      struct gl_client_array *Normal;
-      struct gl_client_array *Color;
-      struct gl_client_array *Index;
+      struct gl_client_array *Normal = 0;
+      struct gl_client_array *Color = 0;
+      struct gl_client_array *Index = 0;
       struct gl_client_array *TexCoord[MAX_TEXTURE_UNITS];
-      struct gl_client_array *EdgeFlag;
+      struct gl_client_array *EdgeFlag = 0;
       struct immediate *IM = VB->IM;
       struct gl_pipeline *elt = &ctx->CVA.elt;
       GLboolean relock;
@@ -978,12 +978,12 @@ void
 _mesa_InterleavedArrays(GLenum format, GLsizei stride, const GLvoid *pointer)
 {
    GET_CURRENT_CONTEXT(ctx);
-   GLboolean tflag, cflag, nflag;  /* enable/disable flags */
-   GLint tcomps, ccomps, vcomps;   /* components per texcoord, color, vertex */
+   GLboolean tflag, cflag, nflag;              /* enable/disable flags */
+   GLint tcomps, ccomps, vcomps;               /* components per texcoord, color, vertex */
 
-   GLenum ctype;                   /* color type */
-   GLint coffset, noffset, voffset;/* color, normal, vertex offsets */
-   GLint defstride;                /* default stride */
+   GLenum ctype = 0;                           /* color type */
+   GLint coffset = 0, noffset = 0, voffset = 0;/* color, normal, vertex offsets */
+   GLint defstride;                            /* default stride */
    GLint c, f;
    GLint coordUnitSave;
    
@@ -1124,14 +1124,14 @@ _mesa_InterleavedArrays(GLenum format, GLsizei stride, const GLvoid *pointer)
          glTexCoordPointer( tcomps, GL_FLOAT, stride,
                              (GLubyte *) pointer + i * coffset );
       }
-      for (i = factor; i < ctx->Const.MaxTextureUnits; i++) {
+      for (i = factor; i < (GLint) ctx->Const.MaxTextureUnits; i++) {
          _mesa_ClientActiveTextureARB( (GLenum) (GL_TEXTURE0_ARB + i) );
          _mesa_DisableClientState( GL_TEXTURE_COORD_ARRAY );
       }
    }
    else {
       GLint i;
-      for (i = 0; i < ctx->Const.MaxTextureUnits; i++) {
+      for (i = 0; i < (GLint) ctx->Const.MaxTextureUnits; i++) {
          _mesa_ClientActiveTextureARB( (GLenum) (GL_TEXTURE0_ARB + i) );
          _mesa_DisableClientState( GL_TEXTURE_COORD_ARRAY );
       }

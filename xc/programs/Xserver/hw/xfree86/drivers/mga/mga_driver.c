@@ -214,11 +214,13 @@ typedef enum {
     OPTION_XAALINES,
     OPTION_CRTC2HALF,
     OPTION_INT10,
+    OPTION_AGP_MODE_2X,
+    OPTION_AGP_MODE_4X,
     OPTION_DIGITAL,
     OPTION_TV,
     OPTION_TVSTANDARD,
-    OPTION_CABLETYPE
-
+    OPTION_CABLETYPE,
+    OPTION_USEIRQZERO
 } MGAOpts;
 
 static OptionInfoRec MGAOptions[] = {
@@ -241,10 +243,13 @@ static OptionInfoRec MGAOptions[] = {
     { OPTION_XAALINES,		"XAALines",	OPTV_INTEGER,	{0}, FALSE },
     { OPTION_CRTC2HALF,		"Crtc2Half",	OPTV_BOOLEAN,	{0}, FALSE },
     { OPTION_INT10,		"Int10",	OPTV_BOOLEAN,	{0}, FALSE },
+    { OPTION_AGP_MODE_2X,	"AGPMode2x",	OPTV_BOOLEAN,	{0}, FALSE },
+    { OPTION_AGP_MODE_4X,	"AGPMode4x",	OPTV_BOOLEAN,	{0}, FALSE },
     { OPTION_DIGITAL,		"DigitalScreen",OPTV_BOOLEAN,	{0}, FALSE },
     { OPTION_TV,		"TV",		OPTV_BOOLEAN,	{0}, FALSE },
     { OPTION_TVSTANDARD,	"TVStandard",	OPTV_ANYSTR,	{0}, FALSE },
     { OPTION_CABLETYPE,		"CableType",	OPTV_ANYSTR,	{0}, FALSE },
+    { OPTION_USEIRQZERO,	"UseIrqZero",	OPTV_BOOLEAN,	{0}, FALSE },
     { -1,			NULL,		OPTV_NONE,	{0}, FALSE }
 };
 
@@ -1433,6 +1438,40 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
                    "will be limited to %d lines if the DRI is enabled.\n",
 		   pMga->numXAALines);
     }
+
+#ifdef XF86DRI
+    {
+        Bool temp;
+
+        from = X_DEFAULT;
+
+        pMga->agp_mode = 1;
+        if (xf86GetOptValBool(MGAOptions, OPTION_AGP_MODE_2X,
+			      &temp)) {
+	    pMga->agp_mode = 2;
+	    from = X_CONFIG;
+	}
+
+        if (xf86GetOptValBool(MGAOptions, OPTION_AGP_MODE_4X,
+			      &temp)) {
+	    pMga->agp_mode = 4;
+	    from = X_CONFIG;
+	}
+        xf86DrvMsg(pScrn->scrnIndex, from, "Using AGP Mode %dx\n",
+		   pMga->agp_mode);
+
+        pMga->ReallyUseIrqZero = 0;
+
+        if (xf86GetOptValBool(MGAOptions, OPTION_USEIRQZERO,
+			      &temp)) {
+	    pMga->ReallyUseIrqZero = 1;
+	    from = X_CONFIG;
+	    xf86DrvMsg(pScrn->scrnIndex, from, "Enabling use of IRQ "
+		       "Zero (Dangerous)\n");
+	}
+
+    }
+#endif
 
     from = X_DEFAULT;
 

@@ -162,7 +162,7 @@ static void TAG(points)( GLcontext *ctx, GLuint first, GLuint last )
     * ctx->Driver.ReducedPrimitiveChange() callback.  
     */
    
-   for(i=first;i<=last;i++) {
+   for(i=first;i<last;i++) {
       if(VB->ClipMask[i]==0) {
 	 if (IND & I810_TWOSIDE_BIT) {	
 	    i810Vertex tmp0 = i810VB[i];

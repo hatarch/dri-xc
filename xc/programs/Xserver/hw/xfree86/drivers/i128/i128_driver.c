@@ -22,7 +22,7 @@
  *
  */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i128/i128_driver.c,v 1.13 2000/11/06 02:56:03 robin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i128/i128_driver.c,v 1.9 2000/10/27 22:30:29 robin Exp $ */
 
 
 /* All drivers should typically include these */
@@ -40,9 +40,6 @@
 
 /* Drivers that need to access the PCI config space directly need this */
 #include "xf86Pci.h"
-
-/* vgaHW module is only used to save/restore fonts by this driver */
-#include "vgaHW.h"
 
 /* All drivers initialising the SW cursor need this */
 #include "mipointer.h"
@@ -174,18 +171,6 @@ XF86ModuleData i128ModuleData = { &i128VersRec, i128Setup, NULL };
  * LoaderRefSymLists() function in the module specific Setup() function.
  */
 
-static const char *vgahwSymbols[] = {
-    "vgaHWFreeHWRec",
-    "vgaHWGetHWRec",
-    "vgaHWGetIOBase",  
-    "vgaHWLock",
-    "vgaHWProtect",
-    "vgaHWRestore",
-    "vgaHWSave",
-    "vgaHWUnlock",
-    NULL
-};      
-
 static const char *fbSymbols[] = {
     "fbScreenInit",
     NULL
@@ -282,7 +267,6 @@ i128Setup(pointer module, pointer opts, int *errmaj, int *errmin)
 			  i2cSymbols,
 			  vbeSymbols,
 			  int10Symbols,
-			  vgahwSymbols,
 			  NULL);
 
 	/*
@@ -561,20 +545,6 @@ I128PreInit(ScrnInfoPtr pScrn, int flags)
 
     pI128->Primary = xf86IsPrimaryPci(pI128->PciInfo);
 
-    /* The vgahw module should be allocated here when needed */
-    if (!xf86LoadSubModule(pScrn, "vgahw"))
-        return FALSE;
-    
-    xf86LoaderReqSymLists(vgahwSymbols, NULL);
-
-    /*
-     * Allocate a vgaHWRec
-     */
-    if (!vgaHWGetHWRec(pScrn))
-        return FALSE;
- 
-    vgaHWGetIOBase(VGAHWPTR(pScrn));
-
     /* Set pScrn->monitor */
     pScrn->monitor = pScrn->confScreen->monitor;
 
@@ -823,7 +793,8 @@ I128PreInit(ScrnInfoPtr pScrn, int flags)
     if (!pI128->Primary)
         I128SoftReset(pScrn);
 
-    if (pI128->Chipset != PCI_CHIP_I128) {
+    if ((pI128->Chipset == PCI_CHIP_I128_T2R) ||
+        (pI128->Chipset == PCI_CHIP_I128_T2R4)) {
 	pI128->ddc1Read = NULL /*I128DDC1Read*/;
 	pI128->i2cInit = I128I2CInit;
     }
@@ -1103,8 +1074,8 @@ I128PreInit(ScrnInfoPtr pScrn, int flags)
 			      linePitches, minPitch, maxPitch,
 			      pitchAlignment * pI128->bitsPerPixel,
 			      128, 2048,
-			      pScrn->display->virtualX,
-			      pScrn->display->virtualY,
+			      pScrn->virtualX,
+			      pScrn->virtualY,
 			      pI128->MemorySize,
 			      LOOKUP_BEST_REFRESH);
 
@@ -1353,7 +1324,9 @@ I128MapMem(ScrnInfoPtr pScrn)
 static Bool
 I128UnmapMem(ScrnInfoPtr pScrn)
 {
-    I128Ptr pI128 = I128PTR(pScrn);
+    I128Ptr pI128;
+
+    pI128 = I128PTR(pScrn);
 
     xf86DrvMsg(pScrn->scrnIndex, X_PROBED, "Unmapping memory\n");
 
@@ -1385,12 +1358,6 @@ I128UnmapMem(ScrnInfoPtr pScrn)
 static void
 I128Save(ScrnInfoPtr pScrn)
 {
-    I128Ptr pI128 = I128PTR(pScrn);
-    vgaHWPtr vgaHWP = VGAHWPTR(pScrn);
-
-    if (pI128->Primary)
-	vgaHWSave(pScrn, &vgaHWP->SavedReg, VGA_SR_ALL);
-
     I128SaveState(pScrn);
 }
 
@@ -1400,16 +1367,7 @@ I128Save(ScrnInfoPtr pScrn)
 static void 
 I128Restore(ScrnInfoPtr pScrn)
 {
-    I128Ptr pI128 = I128PTR(pScrn);
-    vgaHWPtr vgaHWP = VGAHWPTR(pScrn);
-
     I128RestoreState(pScrn);
-
-    if (pI128->Primary) {
-	vgaHWProtect(pScrn, TRUE);
-	vgaHWRestore(pScrn, &vgaHWP->SavedReg, VGA_SR_ALL);
-	vgaHWProtect(pScrn, FALSE);
-    }
 }
 
 /* Usually mandatory */
@@ -1720,9 +1678,6 @@ I128FreeScreen(int scrnIndex, int flags)
      * This only gets called when a screen is being deleted.  It does not
      * get called routinely at the end of a server generation.
      */
-    if (xf86LoaderCheckSymbol("vgaHWFreeHWRec"))
-        vgaHWFreeHWRec(xf86Screens[scrnIndex]);
-
     I128FreeRec(xf86Screens[scrnIndex]);
 }
 

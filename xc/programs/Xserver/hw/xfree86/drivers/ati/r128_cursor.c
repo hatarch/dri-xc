@@ -1,34 +1,37 @@
 /* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/r128_cursor.c,v 1.1 2000/11/02 16:55:31 tsi Exp $ */
 /*
- * Copyright 1999, 2000 ATI Technologies Inc., Markham, Ontario
- *		    and Precision Insight, Inc., Cedar Park, Texas.
+ * Copyright 1999, 2000 ATI Technologies Inc., Markham, Ontario, 
+ *                      Precision Insight, Inc., Cedar Park, Texas, and
+ *                      VA Linux Systems Inc., Fremont, California.
  *
  * All Rights Reserved.
  *
- * Permission is hereby granted, free of charge, to any person obtaining a copy
- * of this software and associated documentation files (the "Software"), to
- * deal in the Software without restriction, including without limitation on
- * the rights to use, copy, modify, merge, publish, distribute, sublicense,
- * and/or sell copies of the Software, and to permit persons to whom the
- * Software is furnished to do so, subject to the following conditions:
+ * Permission is hereby granted, free of charge, to any person obtaining
+ * a copy of this software and associated documentation files (the
+ * "Software"), to deal in the Software without restriction, including
+ * without limitation on the rights to use, copy, modify, merge,
+ * publish, distribute, sublicense, and/or sell copies of the Software,
+ * and to permit persons to whom the Software is furnished to do so,
+ * subject to the following conditions:
  *
- * The above copyright notice and this permission notice (including the next
- * paragraph) shall be included in all copies or substantial portions of the
- * Software.
+ * The above copyright notice and this permission notice (including the
+ * next paragraph) shall be included in all copies or substantial
+ * portions of the Software.
  *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
- * ATI, PRECISION INSIGHT AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
- * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
- * OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
- * USE OR OTHER DEALINGS IN THE SOFTWARE.
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+ * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+ * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NON-INFRINGEMENT. IN NO EVENT SHALL ATI, PRECISION INSIGHT, VA LINUX
+ * SYSTEMS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM, DAMAGES OR
+ * OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+ * OTHER DEALINGS IN THE SOFTWARE.
  */
 
 /*
  * Authors:
- *   Rickard E. Faith <faith@precisioninsight.com>
- *   Kevin E. Martin <kevin@precisioninsight.com>
+ *   Rickard E. Faith <faith@valinux.com>
+ *   Kevin E. Martin <martin@valinux.com>
  *
  * References:
  *
@@ -79,24 +82,24 @@
 #include "r128_reg.h"
 
 #if X_BYTE_ORDER == X_BIG_ENDIAN
-#define P_SWAP32( a , b )		  \
-       ((char *)a)[0] = ((char *)b)[3];	  \
-       ((char *)a)[1] = ((char *)b)[2];	  \
-       ((char *)a)[2] = ((char *)b)[1];	  \
+#define P_SWAP32( a , b )                \
+       ((char *)a)[0] = ((char *)b)[3];  \
+       ((char *)a)[1] = ((char *)b)[2];  \
+       ((char *)a)[2] = ((char *)b)[1];  \
        ((char *)a)[3] = ((char *)b)[0]
 
-#define P_SWAP16( a , b )		    \
-	((char *)a)[0] = ((char *)b)[1];  \
-	((char *)a)[1] = ((char *)b)[0];  \
-	((char *)a)[2] = ((char *)b)[3];  \
-	((char *)a)[3] = ((char *)b)[2]
+#define P_SWAP16( a , b )                \
+       ((char *)a)[0] = ((char *)b)[1];  \
+       ((char *)a)[1] = ((char *)b)[0];  \
+       ((char *)a)[2] = ((char *)b)[3];  \
+       ((char *)a)[3] = ((char *)b)[2]
 #endif
 
 
 /* Set cursor foreground and background colors. */
 static void R128SetCursorColors(ScrnInfoPtr pScrn, int bg, int fg)
 {
-    R128InfoPtr	  info	    = R128PTR(pScrn);
+    R128InfoPtr   info      = R128PTR(pScrn);
     unsigned char *R128MMIO = info->MMIO;
 
     OUTREG(R128_CUR_CLR0, bg);
@@ -107,17 +110,17 @@ static void R128SetCursorColors(ScrnInfoPtr pScrn, int bg, int fg)
    (xorigin,yorigin). */
 static void R128SetCursorPosition(ScrnInfoPtr pScrn, int x, int y)
 {
-    R128InfoPtr		  info	    = R128PTR(pScrn);
-    unsigned char	  *R128MMIO = info->MMIO;
-    xf86CursorInfoPtr	  cursor    = info->cursor;
-    int			  xorigin   = 0;
-    int			  yorigin   = 0;
-    int			  total_y   = pScrn->frameY1 - pScrn->frameY0;
+    R128InfoPtr           info      = R128PTR(pScrn);
+    unsigned char         *R128MMIO = info->MMIO;
+    xf86CursorInfoPtr     cursor    = info->cursor;
+    int                   xorigin   = 0;
+    int                   yorigin   = 0;
+    int                   total_y   = pScrn->frameY1 - pScrn->frameY0;
 
-    if (x < 0)			      xorigin = -x;
-    if (y < 0)			      yorigin = -y;
-    if (y > total_y)		      y	      = total_y;
-    if (info->Flags & V_DBLSCAN)      y	      *= 2;
+    if (x < 0)                        xorigin = -x;
+    if (y < 0)                        yorigin = -y;
+    if (y > total_y)                  y       = total_y;
+    if (info->Flags & V_DBLSCAN)      y       *= 2;
     if (xorigin >= cursor->MaxWidth)  xorigin = cursor->MaxWidth - 1;
     if (yorigin >= cursor->MaxHeight) yorigin = cursor->MaxHeight - 1;
 
@@ -125,19 +128,19 @@ static void R128SetCursorPosition(ScrnInfoPtr pScrn, int x, int y)
     OUTREG(R128_CUR_HORZ_VERT_POSN, (R128_CUR_LOCK
 				     | ((xorigin ? 0 : x) << 16)
 				     | (yorigin ? 0 : y)));
-    OUTREG(R128_CUR_OFFSET,	    info->cursor_start + yorigin * 16);
+    OUTREG(R128_CUR_OFFSET,         info->cursor_start + yorigin * 16);
 }
 
 /* Copy cursor image from `image' to video memory.  R128SetCursorPosition
    will be called after this, so we can ignore xorigin and yorigin. */
 static void R128LoadCursorImage(ScrnInfoPtr pScrn, unsigned char *image)
 {
-    R128InfoPtr	  info	    = R128PTR(pScrn);
+    R128InfoPtr   info      = R128PTR(pScrn);
     unsigned char *R128MMIO = info->MMIO;
-    CARD32	  *s	    = (CARD32 *)image;
-    CARD32	  *d	    = (CARD32 *)(info->FB + info->cursor_start);
-    int		  y;
-    CARD32	  save;
+    CARD32        *s        = (CARD32 *)image;
+    CARD32        *d        = (CARD32 *)(info->FB + info->cursor_start);
+    int           y;
+    CARD32        save;
 
     save = INREG(R128_CRTC_GEN_CNTL);
     OUTREG(R128_CRTC_GEN_CNTL, save & ~R128_CRTC_CUR_EN);
@@ -202,7 +205,7 @@ static void R128LoadCursorImage(ScrnInfoPtr pScrn, unsigned char *image)
 /* Hide hardware cursor. */
 static void R128HideCursor(ScrnInfoPtr pScrn)
 {
-    R128InfoPtr	  info	    = R128PTR(pScrn);
+    R128InfoPtr   info      = R128PTR(pScrn);
     unsigned char *R128MMIO = info->MMIO;
 
     OUTREGP(R128_CRTC_GEN_CNTL, 0, ~R128_CRTC_CUR_EN);
@@ -211,7 +214,7 @@ static void R128HideCursor(ScrnInfoPtr pScrn)
 /* Show hardware cursor. */
 static void R128ShowCursor(ScrnInfoPtr pScrn)
 {
-    R128InfoPtr	  info	    = R128PTR(pScrn);
+    R128InfoPtr   info      = R128PTR(pScrn);
     unsigned char *R128MMIO = info->MMIO;
 
     OUTREGP(R128_CRTC_GEN_CNTL, R128_CRTC_CUR_EN, ~R128_CRTC_CUR_EN);
@@ -229,20 +232,20 @@ static Bool R128UseHWCursor(ScreenPtr pScreen, CursorPtr pCurs)
 /* Initialize hardware cursor support. */
 Bool R128CursorInit(ScreenPtr pScreen)
 {
-    ScrnInfoPtr		  pScrn	  = xf86Screens[pScreen->myNum];
-    R128InfoPtr		  info	  = R128PTR(pScrn);
-    xf86CursorInfoPtr	  cursor;
-    FBAreaPtr		  fbarea;
-    int			  width;
-    int			  height;
-    int			  size;
+    ScrnInfoPtr           pScrn   = xf86Screens[pScreen->myNum];
+    R128InfoPtr           info    = R128PTR(pScrn);
+    xf86CursorInfoPtr     cursor;
+    FBAreaPtr             fbarea;
+    int                   width;
+    int                   height;
+    int                   size;
 
 
     if (!(cursor = info->cursor = xf86CreateCursorInfoRec())) return FALSE;
 
-    cursor->MaxWidth	      = 64;
-    cursor->MaxHeight	      = 64;
-    cursor->Flags	      = (HARDWARE_CURSOR_TRUECOLOR_AT_8BPP
+    cursor->MaxWidth          = 64;
+    cursor->MaxHeight         = 64;
+    cursor->Flags             = (HARDWARE_CURSOR_TRUECOLOR_AT_8BPP
 
 #if X_BYTE_ORDER == X_LITTLE_ENDIAN
 				 | HARDWARE_CURSOR_BIT_ORDER_MSBFIRST
@@ -255,14 +258,14 @@ Bool R128CursorInit(ScreenPtr pScreen)
     cursor->SetCursorColors   = R128SetCursorColors;
     cursor->SetCursorPosition = R128SetCursorPosition;
     cursor->LoadCursorImage   = R128LoadCursorImage;
-    cursor->HideCursor	      = R128HideCursor;
-    cursor->ShowCursor	      = R128ShowCursor;
-    cursor->UseHWCursor	      = R128UseHWCursor;
+    cursor->HideCursor        = R128HideCursor;
+    cursor->ShowCursor        = R128ShowCursor;
+    cursor->UseHWCursor       = R128UseHWCursor;
 
-    size		      = (cursor->MaxWidth/4) * cursor->MaxHeight;
-    width		      = pScrn->displayWidth;
-    height		      = (size*2 + 1023) / pScrn->displayWidth;
-    fbarea		      = xf86AllocateOffscreenArea(pScreen,
+    size                      = (cursor->MaxWidth/4) * cursor->MaxHeight;
+    width                     = pScrn->displayWidth;
+    height                    = (size*2 + 1023) / pScrn->displayWidth;
+    fbarea                    = xf86AllocateOffscreenArea(pScreen,
 							  width,
 							  height,
 							  16,
