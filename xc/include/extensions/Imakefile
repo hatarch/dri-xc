@@ -72,7 +72,10 @@ HEADERS = Xext.h multibuf.h shape.h sync.h XShm.h MITMisc.h \
 all::
 
 BuildIncludes($(HEADERS),X11/extensions,../..)
+
+#if BuildLibraries
 InstallMultipleFlags($(HEADERS),$(INCDIR)/X11/extensions,$(INSTINCFLAGS))
+#endif
 
 InstallDriverSDKNonExecFile(XI.h,$(DRIVERSDKINCLUDEDIR)/extensions)
 InstallDriverSDKNonExecFile(XIproto.h,$(DRIVERSDKINCLUDEDIR)/extensions)

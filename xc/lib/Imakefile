@@ -146,11 +146,19 @@ FONTSUBDIR = font
 FONTENCSUBDIR = fontenc
 #endif
 
+#if BuildXauLib
 XAULIBDIR = Xau
-XDMCPLIBDIR = Xdmcp
-X11LIBDIR = X11
+#endif
 
-#if BuildLibraries || XnestServer || BuildGLXLibrary
+#if BuildXdmcpLib
+XDMCPLIBDIR = Xdmcp
+#endif
+
+#if BuildX11Lib
+X11LIBDIR = X11
+#endif
+
+#if BuildXextLib
 XEXTLIBDIR = Xext
 #endif
 

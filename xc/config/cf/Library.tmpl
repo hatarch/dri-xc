@@ -441,16 +441,22 @@ AllTarget($(OBJS))
 # ifdef IncSubdir
 #  ifdef IncSubSubdir
 BuildIncludes($(HEADERS),IncSubdir/IncSubSubdir,../..)
+#   if BuildLibraries
 InstallMultipleFlags($(HEADERS),$(INCDIR)/IncSubdir/IncSubSubdir,$(INSTINCFLAGS))
+#   endif
 #  else
 BuildIncludes($(HEADERS),IncSubdir,..)
+#   if BuildLibraries
 InstallMultipleFlags($(HEADERS),$(INCDIR)/IncSubdir,$(INSTINCFLAGS))
+#   endif
 #  endif
 # else
 #  ifndef CplusplusSource
 #   if !defined(LibHeaders) || LibHeaders
 BuildIncludesTop($(HEADERS))
+#    if BuildLibraries
 InstallMultipleFlags($(HEADERS),$(INCDIR),$(INSTINCFLAGS))
+#    endif
 #   endif
 #  endif
 # endif
