@@ -239,12 +239,12 @@ void tdfxDDChooseRasterSetupFunc( GLcontext *ctx )
    fxMesa->tex_dest[1] = TDFX_TEX1_BIT;
    fxMesa->multitex = 0;
 
-   if ( ctx->Texture.Enabled & ENABLE_TEX0 ) {
+   if ( ctx->Texture.ReallyEnabled & ENABLE_TEX0 ) {
       index |= TDFX_TEX0_BIT;
    }
 
-   if ( ctx->Texture.Enabled & ENABLE_TEX1 ) {
-      if ( ctx->Texture.Enabled & ENABLE_TEX0 ) {
+   if ( ctx->Texture.ReallyEnabled & ENABLE_TEX1 ) {
+      if ( ctx->Texture.ReallyEnabled & ENABLE_TEX0 ) {
 	 fxMesa->multitex = 1;
 	 fxMesa->vertsize = 10;
 	 index |= TDFX_TEX1_BIT;
@@ -262,7 +262,8 @@ void tdfxDDChooseRasterSetupFunc( GLcontext *ctx )
    }
 
 #if 0
-   /* Leave this in here for now...
+   /* FIXME: Leave this in here for now, but separate specular should
+    * cause a software fallback.  This is done in tdfxDDLightModelfv().
     */
    if ( ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR )
       index |= TDFX_SPEC_BIT;
