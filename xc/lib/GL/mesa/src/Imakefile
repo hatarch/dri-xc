@@ -18,6 +18,9 @@ LinkSourceFile(all.h, $(MESASRCDIR)/src)
 LinkSourceFile(alpha.c, $(MESASRCDIR)/src)
 LinkSourceFile(alpha.h, $(MESASRCDIR)/src)
 LinkSourceFile(api_arrayelt.c, $(MESASRCDIR)/src)
+LinkSourceFile(api_arrayelt.h, $(MESASRCDIR)/src)
+LinkSourceFile(api_eval.c, $(MESASRCDIR)/src)
+LinkSourceFile(api_eval.h, $(MESASRCDIR)/src)
 LinkSourceFile(api_loopback.c, $(MESASRCDIR)/src)
 LinkSourceFile(api_loopback.h, $(MESASRCDIR)/src)
 LinkSourceFile(api_noop.c, $(MESASRCDIR)/src)
@@ -150,6 +153,7 @@ LinkSourceFile(winpos.h, $(MESASRCDIR)/src)
     CORE_SRCS = accum.c \
 		alpha.c \
 		api_arrayelt.c \
+		api_eval.c \
 		api_loopback.c \
 		api_noop.c \
 		api_validate.c \
@@ -212,6 +216,8 @@ LinkSourceFile(winpos.h, $(MESASRCDIR)/src)
 
     CORE_OBJS = accum.o \
 		alpha.o \
+		api_arrayelt.o \
+		api_eval.o \
 		api_loopback.o \
 		api_noop.o \
 		api_validate.o \
