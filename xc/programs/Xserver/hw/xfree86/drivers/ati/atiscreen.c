@@ -24,6 +24,7 @@
  */
 
 #include "ati.h"
+#include "atichip.h"
 #include "atiaccel.h"
 #include "aticonsole.h"
 #include "aticursor.h"
@@ -166,7 +167,15 @@ ATIScreenInit
      * cfbScreenInit is called.  cfbScreenInit will eventually call the
      * driver's InitGLXVisuals call back.
      */
-    {
+
+    /* According to atiregs.h, GTPro (3D Rage Pro) is the first chip type with
+     * 3D triangle setup (the VERTEX_* registers)
+     */
+    if (pATI->Chip < ATI_CHIP_264GTPRO) {
+	xf86DrvMsg(iScreen, X_WARNING,
+		   "Direct rendering is not supported for ATI chips earlier than the ATI 3D Rage Pro.\n");
+	pATI->directRenderingEnabled = FALSE;
+    } else {
 	/* FIXME: When we move to dynamic allocation of back and depth
 	 * buffers, we will want to revisit the following check for 3
 	 * times the virtual size (or 2.5 times for 24-bit depth) of the screen below.
