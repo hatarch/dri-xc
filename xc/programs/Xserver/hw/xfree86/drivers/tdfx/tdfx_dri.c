@@ -305,6 +305,7 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
   pDRIInfo->ddxDrawableTableEntry = TDFX_MAX_DRAWABLES;
 
   pDRIInfo->wrap.ValidateTree = 0;
+  pDRIInfo->wrap.PostValidateTree = 0;
   pDRIInfo->wrap.BlockHandler = TDFXDoBlockHandler;
   pDRIInfo->wrap.WakeupHandler = TDFXDoWakeupHandler;
 
