@@ -110,6 +110,11 @@ _tnl_save_Begin( GLenum mode )
    if (ctx->NewState)
       _mesa_update_state(ctx);
 
+   if (IM->Count > IMM_MAXDATA-8) {
+      _tnl_flush_immediate( IM );
+      IM = TNL_CURRENT_IM(ctx);
+   }
+
    /* Check for and flush buffered vertices from internal operations.
     */
    if (IM->SavedBeginState) {
@@ -176,6 +181,15 @@ _tnl_Begin( GLenum mode )
 
    if (ctx->NewState)
       _mesa_update_state(ctx);
+
+   {
+      struct immediate *IM = TNL_CURRENT_IM(ctx);
+      if (IM->Count > IMM_MAXDATA-8) {
+	 _tnl_flush_immediate( IM );
+	 IM = TNL_CURRENT_IM(ctx);
+      }
+   }
+
 
    {
       struct immediate *IM = TNL_CURRENT_IM(ctx);
