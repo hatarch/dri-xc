@@ -417,8 +417,6 @@ void i810GetLock( i810ContextPtr imesa, GLuint flags )
       i810XMesaWindowMoved( imesa );
       imesa->lastStamp = dPriv->lastStamp;
    }
-
-   sarea->last_quiescent = -1;	/* just kill it for now */
 }
 
 
