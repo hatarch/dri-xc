@@ -326,7 +326,6 @@ typedef struct _drm_i810_mc {
    }                                              \
  }while(0);
 
-/* IOCTLs */
 #define OVERLAY_INFO(c,i) drmCommandRead(c->fd, DRM_I810_OV0INFO, &i, sizeof(i))
 #define OVERLAY_FLIP(c) drmCommandNone(c->fd, DRM_I810_OV0FLIP)
 #define GET_FSTATUS(c) drmCommandNone(c->fd, DRM_I810_FSTATUS)
