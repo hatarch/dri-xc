@@ -39,7 +39,6 @@
 #include "imports.h"
 #include "mtypes.h"
 #include "enums.h"
-#include "mmath.h"
 
 #include "tnl/t_context.h"
 

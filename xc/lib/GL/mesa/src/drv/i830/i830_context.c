@@ -491,41 +491,6 @@ GLboolean i830MakeCurrent(__DRIcontextPrivate *driContextPriv,
    return GL_TRUE;
 }
 
-/* Turn on/off page flipping according to the flags in the sarea:
- */
-static void
-i830UpdatePageFlipping( i830ContextPtr imesa )
-{
-   GLcontext *ctx = imesa->glCtx;
-   int front = 0;
-
-   switch (ctx->Color.DriverDrawBuffer) {
-   case GL_FRONT_LEFT:
-      front = 1;
-      break;
-   case GL_BACK_LEFT:
-      front = 0;
-      break;
-   default:
-      return;
-   }
-
-   if ( imesa->sarea->pf_current_page == 1 ) 
-      front ^= 1;
-   
-   if (front) {
-      imesa->BufferSetup[I830_DESTREG_CBUFADDR] = imesa->i830Screen->fbOffset;
-      imesa->drawMap = (char *)imesa->driScreen->pFB;
-      imesa->readMap = (char *)imesa->driScreen->pFB;
-   } else {
-      imesa->BufferSetup[I830_DESTREG_CBUFADDR] = imesa->i830Screen->backOffset;
-      imesa->drawMap = imesa->i830Screen->back.map;
-      imesa->readMap = imesa->i830Screen->back.map;
-   }
-
-   imesa->dirty |= I830_UPLOAD_BUFFERS;
-}
-
 void i830GetLock( i830ContextPtr imesa, GLuint flags )
 {
    __DRIdrawablePrivate *dPriv = imesa->driDrawable;
@@ -590,7 +555,6 @@ void i830GetLock( i830ContextPtr imesa, GLuint flags )
    }
 
    if (imesa->lastStamp != dPriv->lastStamp) {
-      i830UpdatePageFlipping( imesa );
       i830XMesaWindowMoved( imesa );
       imesa->lastStamp = dPriv->lastStamp;
    }
@@ -607,7 +571,7 @@ void i830SwapBuffers( __DRIdrawablePrivate *dPriv )
       ctx = imesa->glCtx;
       if (ctx->Visual.doubleBufferMode) {
 	 _mesa_notifySwapBuffers( ctx );  /* flush pending rendering comands */
-	 if ( imesa->doPageFlip ) {
+	 if ( 0 /*imesa->doPageFlip*/ ) { /* doPageFlip is never set !!! */
 	    i830PageFlip( dPriv );
 	 } else {
 	    i830CopyBuffer( dPriv );
