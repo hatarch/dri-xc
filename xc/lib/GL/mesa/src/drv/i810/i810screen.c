@@ -41,13 +41,14 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "matrix.h"
 #include "simple_list.h"
 
+#include "i810screen.h"
+#include "i810_dri.h"
+
 #include "i810state.h"
 #include "i810tex.h"
 #include "i810span.h"
 #include "i810tris.h"
 #include "i810ioctl.h"
-
-#include "i810_dri.h"
 
 
 

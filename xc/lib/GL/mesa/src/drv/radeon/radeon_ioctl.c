@@ -43,6 +43,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "swrast/swrast.h"
 
 #define RADEON_TIMEOUT             512
+#define RADEON_IDLE_RETRY           16
 
 
 /* =============================================================
@@ -284,6 +285,7 @@ void radeonFlushPrimsLocked( radeonContextPtr rmesa )
    XF86DRIClipRectPtr pbox = (XF86DRIClipRectPtr)rmesa->pClipRects;
    int nbox = rmesa->numClipRects;
    drmBufPtr buffer = rmesa->dma.buffer;
+   drmRadeonVertex2 v;
    RADEONSAREAPrivPtr sarea = rmesa->sarea;
    int fd = rmesa->dri.fd;
    int discard_sz = rmesa->dma.high - rmesa->dma.low < 4096;
@@ -319,14 +321,16 @@ void radeonFlushPrimsLocked( radeonContextPtr rmesa )
 
 /*        fprintf(stderr, "case a %d boxes %d prims %d states\n", */
 /*  	      sarea->nbox, rmesa->store.primnr, rmesa->store.statenr); */
-      if (discard || rmesa->store.primnr)
-	 drmRadeonFlushPrims( fd, 
-			       buffer->idx,
-			       discard,
-			       rmesa->store.statenr,
-			       rmesa->store.state,
-			       rmesa->store.primnr,
-			       rmesa->store.prim);
+      if (discard || rmesa->store.primnr) {
+         v.idx       = buffer->idx;
+         v.discard   = discard;
+         v.nr_states = rmesa->store.statenr;
+         v.state     = rmesa->store.state;
+         v.nr_prims  = rmesa->store.primnr;
+         v.prim      = rmesa->store.prim;
+
+         drmCommandWrite( fd, DRM_RADEON_VERTEX2, &v, sizeof(drmRadeonVertex2));
+      }
    }
    else
    {
@@ -369,13 +373,14 @@ void radeonFlushPrimsLocked( radeonContextPtr rmesa )
 
 /*  	 fprintf(stderr, "case a %d boxes %d prims %d states, discard: %d\n", */
 /*  		 sarea->nbox, rmesa->store.primnr, rmesa->store.statenr, discard); */
-	 drmRadeonFlushPrims( fd, 
-			       buffer->idx,
-			       discard_now,
-			       rmesa->store.statenr,
-			       rmesa->store.state,
-			       rmesa->store.primnr,
-			       rmesa->store.prim);
+         v.idx       = buffer->idx;
+         v.discard   = discard_now;
+         v.nr_states = rmesa->store.statenr;
+         v.state     = rmesa->store.state;
+         v.nr_prims  = rmesa->store.primnr;
+         v.prim      = rmesa->store.prim;
+
+         drmCommandWrite( fd, DRM_RADEON_VERTEX2, &v, sizeof(drmRadeonVertex2));
       }
    }
 
@@ -458,15 +463,24 @@ void radeonFireBlitLocked( radeonContextPtr rmesa, drmBufPtr buffer,
 			   GLint x, GLint y, GLint width, GLint height )
 {
 #if 0
+   drmRadeonTextureBlitType texture;
    GLint ret;
 
-   ret = drmRadeonTextureBlit( rmesa->dri.fd, buffer->idx,
-			       offset, pitch, format,
-			       x, y, width, height );
+   texture.idx    = buffer->idx;
+   texture.offset = offset;
+   texture.pitch  = pitch;
+   texture.format = format;
+   texture.x      = x;
+   texture.y      = y;
+   texture.width  = width;
+   texture.height = height;
+
+   ret = drmCommandWrite( rmesa->dri.fd, DRM_RADEON_TEXTURE_BLIT,
+                          &texture, sizeof(drmRadeonTexture));
 
    if ( ret ) {
       UNLOCK_HARDWARE( rmesa );
-      fprintf( stderr, "drmRadeonTextureBlit: return = %d\n", ret );
+      fprintf( stderr, "DRM_RADEON_TEXTURE_BLIT: return = %d\n", ret );
       exit( 1 );
    }
 #endif
@@ -552,10 +566,10 @@ void radeonCopyBuffer( const __DRIdrawablePrivate *dPriv )
       }
       rmesa->sarea->nbox = n;
 
-      ret = drmRadeonSwapBuffers( rmesa->dri.fd );
+      ret = drmCommandNone( rmesa->dri.fd, DRM_RADEON_SWAP );
 
       if ( ret ) {
-	 fprintf( stderr, "drmRadeonSwapBuffers: return = %d\n", ret );
+	 fprintf( stderr, "DRM_RADEON_SWAP_BUFFERS: return = %d\n", ret );
 	 UNLOCK_HARDWARE( rmesa );
 	 exit( 1 );
       }
@@ -608,12 +622,12 @@ void radeonPageFlip( const __DRIdrawablePrivate *dPriv )
    /* The kernel will have been initialized to perform page flipping
     * on a swapbuffers ioctl.
     */
-   ret = drmRadeonSwapBuffers( rmesa->dri.fd );
+   ret = drmCommandNone( rmesa->dri.fd, DRM_RADEON_SWAP );
 
    UNLOCK_HARDWARE( rmesa );
 
    if ( ret ) {
-      fprintf( stderr, "drmRadeonSwapBuffers: return = %d\n", ret );
+      fprintf( stderr, "DRM_RADEON_SWAP_BUFFERS: return = %d\n", ret );
       exit( 1 );
    }
 
@@ -725,6 +739,8 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	 GLint nr = MIN2( i + RADEON_NR_SAREA_CLIPRECTS, dPriv->numClipRects );
 	 XF86DRIClipRectPtr box = dPriv->pClipRects;
 	 XF86DRIClipRectPtr b = rmesa->sarea->boxes;
+         drmRadeonClearType clear;
+         drmRadeonClearRect depth_boxes[RADEON_NR_SAREA_CLIPRECTS];
 	 GLint n = 0;
 
 	 if ( !all ) {
@@ -758,23 +774,37 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	 rmesa->sarea->nbox = n;
 
 /*  	    fprintf( stderr, */
-/*  		     "drmRadeonClear: flag 0x%x color %x depth %x sten %x nbox %d\n", */
+/*  		     "DRM_RADEON_CLEAR: flag 0x%x color %x depth %x sten %x nbox %d\n", */
 /*  		     flags, */
 /*  		     rmesa->state.color.clear, */
 /*  		     rmesa->state.depth.clear, */
 /*  		     rmesa->state.stencil.clear, */
 /*  		     rmesa->sarea->nbox ); */
 
-	 ret = drmRadeonClear( rmesa->dri.fd, flags,
-			       rmesa->state.color.clear,
-			       rmesa->state.depth.clear,
-			       rmesa->state.hw.mask.rb3d_planemask,
-			       rmesa->state.stencil.clear,
-			       rmesa->sarea->boxes, rmesa->sarea->nbox );
+         clear.flags       = flags;
+         clear.clear_color = rmesa->state.color.clear;
+         clear.clear_depth = rmesa->state.depth.clear;
+         clear.color_mask  = rmesa->state.hw.mask.rb3d_planemask,
+         clear.depth_mask  = rmesa->state.stencil.clear,
+         clear.depth_boxes = depth_boxes;
+
+         nr = rmesa->sarea->nbox;
+         b = rmesa->sarea->boxes;
+         for ( i = 0 ; i < nr ; i++ ) {
+           depth_boxes[i].f[RADEON_CLEAR_X1] = (float)b[i].x1;
+           depth_boxes[i].f[RADEON_CLEAR_Y1] = (float)b[i].y1;
+           depth_boxes[i].f[RADEON_CLEAR_X2] = (float)b[i].x2;
+           depth_boxes[i].f[RADEON_CLEAR_Y2] = (float)b[i].y2;
+           depth_boxes[i].f[RADEON_CLEAR_DEPTH] = 
+                              (float)rmesa->state.depth.clear;
+         }
+
+         ret = drmCommandWrite( rmesa->dri.fd, DRM_RADEON_CLEAR,
+                                &clear, sizeof(drmRadeonClearType));
 
 	 if ( ret ) {
 	    UNLOCK_HARDWARE( rmesa );
-	    fprintf( stderr, "drmRadeonClear: return = %d\n", ret );
+	    fprintf( stderr, "DRM_RADEON_CLEAR: return = %d\n", ret );
 	    exit( 1 );
 	 }
       }
@@ -798,10 +828,20 @@ void radeonWaitForIdleLocked( radeonContextPtr rmesa )
 {
     int fd = rmesa->dri.fd;
     int to = 0;
-    int ret;
+    int ret, i;
 
     do {
-	ret = drmRadeonWaitForIdleCP( fd );
+        do {
+            ret = drmCommandNone( fd, DRM_RADEON_CP_IDLE);
+        } while ( ret && errno == EBUSY && i++ < RADEON_IDLE_RETRY );
+        if (ret && ret != -EBUSY) {
+            /*
+             * JO - I'm reluctant to print this message while holding the lock
+             *
+            xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+                   "%s: CP idle %d\n", __FUNCTION__, ret);
+             */
+        }
     } while ( ( ret == -EBUSY ) && ( to++ < RADEON_TIMEOUT ) );
 
     if ( ret < 0 ) {
@@ -821,6 +861,7 @@ void radeonInitIoctlFuncs( GLcontext *ctx )
 
 void radeonReleaseRetainedBuffer( radeonContextPtr rmesa )
 {
+   drmRadeonVertex2 v;
    ASSERT(rmesa->dma.retained);
 
    if (rmesa->dma.retained &&
@@ -831,11 +872,15 @@ void radeonReleaseRetainedBuffer( radeonContextPtr rmesa )
 /*  	      rmesa->dma.retained, rmesa->dma.buffer); */
       
       LOCK_HARDWARE(rmesa);
-      drmRadeonFlushPrims( rmesa->dri.fd,
-			   rmesa->dma.retained->idx, 
-			   1,
-			   0, rmesa->store.state,
-			   0, rmesa->store.prim);
+      v.idx       = rmesa->dma.retained->idx;
+      v.discard   = 1;
+      v.nr_states = 0;
+      v.state     = rmesa->store.state;
+      v.nr_prims  = 0;
+      v.prim      = rmesa->store.prim;
+
+      drmCommandWrite( rmesa->dri.fd, DRM_RADEON_VERTEX2,
+                       &v, sizeof(drmRadeonVertex2));
       UNLOCK_HARDWARE(rmesa);
    }
 

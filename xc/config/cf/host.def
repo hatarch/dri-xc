@@ -19,7 +19,7 @@
 
 #define XF86CardDrivers tdfx i810 mga ati glint vga
 
-#define DriDrivers ffb tdfx mga i810 r128 radeon gamma /* i830 sis */
+#define DriDrivers tdfx mga i810 r128 radeon gamma /* i830 sis ffb */
 
 #define GccWarningOptions -Wall -Wpointer-arith -Wstrict-prototypes \
                           -Wmissing-prototypes -Wmissing-declarations \

@@ -36,8 +36,8 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #ifndef _GLINT_DRI_H_
 #define _GLINT_DRI_H_
 
-#include <xf86drm.h>
-#include <xf86drmGamma.h>
+#include "xf86drm.h"
+#include "glint_common.h"
 
 typedef struct {
 	unsigned int	GDeltaMode;

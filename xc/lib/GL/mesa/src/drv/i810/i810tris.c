@@ -44,6 +44,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "tnl/t_context.h"
 #include "tnl/t_pipeline.h"
 
+#include "i810screen.h"
+#include "i810_dri.h"
+
 #include "i810tris.h"
 #include "i810state.h"
 #include "i810vb.h"

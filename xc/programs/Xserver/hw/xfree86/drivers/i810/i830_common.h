@@ -1,6 +1,7 @@
 /**************************************************************************
 
 Copyright 2001 VA Linux Systems Inc., Fremont, California.
+Copyright 2002 Tungsten Graphics Inc., Cedar Park, Texas.
 
 All Rights Reserved.
 
@@ -29,10 +30,13 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 /* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/xf86drmI830.h,v 1.2 2001/10/04 18:32:29 alanh Exp $ */
 
 /* Author: Jeff Hartmann <jhartmann@valinux.com> 
+
+   Converted to common header format:
+     Jens Owen <jens@tungstengraphics.com>
  */
 
-#ifndef _I830_XF86DRM_H_
-#define _I830_XF86DRM_H_
+#ifndef _I830_COMMON_H_
+#define _I830_COMMON_H_
 
 /* WARNING: These defines must be the same as what the Xserver uses.
  * if you change them, you must change the defines in the Xserver.
@@ -161,15 +165,33 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define I830_FRONT   0x1
 #define I830_BACK    0x2
 #define I830_DEPTH   0x4
+
+/* Driver specific DRM command indices
+ * NOTE: these are not OS specific, but they are driver specific
+ */
+#define DRM_I830_INIT                     0x00
+#define DRM_I830_VERTEX                   0x01
+#define DRM_I830_CLEAR                    0x02
+#define DRM_I830_FLUSH                    0x03
+#define DRM_I830_GETAGE                   0x04
+#define DRM_I830_GETBUF                   0x05
+#define DRM_I830_SWAP                     0x06
+#define DRM_I830_COPY                     0x07
+#define DRM_I830_DOCOPY                   0x08
+
 #endif /* _I830_DEFINES_ */
 
-typedef struct _drmI830Init {
-   unsigned int start;
-   unsigned int end;
-   unsigned int size;
+typedef struct {
+   enum {
+      I830_INIT_DMA = 0x01,
+      I830_CLEANUP_DMA = 0x02
+   } func;
    unsigned int mmio_offset;
    unsigned int buffers_offset;
-   int sarea_off;
+   int sarea_priv_offset;
+   unsigned int ring_start;
+   unsigned int ring_end;
+   unsigned int ring_size;
    unsigned int front_offset;
    unsigned int back_offset;
    unsigned int depth_offset;
@@ -177,10 +199,9 @@ typedef struct _drmI830Init {
    unsigned int h;
    unsigned int pitch;
    unsigned int pitch_bits;
+   unsigned int back_pitch;
+   unsigned int depth_pitch;
    unsigned int cpp;
 } drmI830Init;
-
-Bool drmI830CleanupDma(int driSubFD);
-Bool drmI830InitDma(int driSubFD, drmI830Init *info );
 
 #endif /* _I830_DRM_H_ */

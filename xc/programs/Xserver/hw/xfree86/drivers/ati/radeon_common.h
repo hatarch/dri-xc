@@ -1,7 +1,7 @@
-/* xf86drmRadeon.h -- OS-independent header for Radeon DRM user-level
- *                    library interface
+/* radeon_common.h -- common header definitions for Radeon 2D/3D/DRM suite
  *
  * Copyright 2000 VA Linux Systems, Inc., Fremont, California.
+ * Copyright 2002 Tungsten Graphics, Inc., Cedar Park, Texas.
  * All Rights Reserved.
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
@@ -28,25 +28,60 @@
  *   Kevin E. Martin <martin@valinux.com>
  *   Keith Whitwell <keith_whitwell@yahoo.com>
  *
+ * Converted to common header format:
+ *   Jens Owen <jens@tungstengraphics.com>
+ *
  * $XFree86: xc/programs/Xserver/hw/xfree86/os-support/xf86drmRadeon.h,v 1.6 2001/04/16 15:02:13 tsi Exp $
  *
  */
 
-#ifndef _XF86DRI_RADEON_H_
-#define _XF86DRI_RADEON_H_
+#ifndef _RADEON_COMMON_H_
+#define _RADEON_COMMON_H_
 
 /* WARNING: If you change any of these defines, make sure to change
  * the kernel include file as well (radeon_drm.h)
  */
+
+/* Driver specific DRM command indices
+ * NOTE: these are not OS specific, but they are driver specific
+ */
+#define DRM_RADEON_CP_INIT                0x00
+#define DRM_RADEON_CP_START               0x01
+#define DRM_RADEON_CP_STOP                0x02
+#define DRM_RADEON_CP_RESET               0x03
+#define DRM_RADEON_CP_IDLE                0x04
+#define DRM_RADEON_RESET                  0x05
+#define DRM_RADEON_FULLSCREEN             0x06
+#define DRM_RADEON_SWAP                   0x07
+#define DRM_RADEON_CLEAR                  0x08
+#define DRM_RADEON_VERTEX                 0x09
+#define DRM_RADEON_INDICES                0x0a
+#define DRM_RADEON_STIPPLE                0x0c
+#define DRM_RADEON_INDIRECT               0x0d
+#define DRM_RADEON_TEXTURE                0x0e
+#define DRM_RADEON_VERTEX2                0x0f
+#define DRM_RADEON_CMDBUF                 0x10
+#define DRM_RADEON_GETPARAM               0x11
+#define DRM_RADEON_MAX_DRM_COMMAND_INDEX  0x39
+
 
 #define RADEON_FRONT	0x1
 #define RADEON_BACK	0x2
 #define RADEON_DEPTH	0x4
 #define RADEON_STENCIL	0x8
 
+#define RADEON_CLEAR_X1        0
+#define RADEON_CLEAR_Y1        1
+#define RADEON_CLEAR_X2        2
+#define RADEON_CLEAR_Y2        3
+#define RADEON_CLEAR_DEPTH     4
 
 
 typedef struct {
+   enum {
+      DRM_RADEON_INIT_CP    = 0x01,
+      DRM_RADEON_CLEANUP_CP = 0x02
+   } func;
    unsigned long sarea_priv_offset;
    int is_pci;
    int cp_mode;
@@ -69,12 +104,58 @@ typedef struct {
 } drmRadeonInit;
 
 typedef struct {
-   unsigned int x;
-   unsigned int y;
-   unsigned int width;
-   unsigned int height;
-   void *data;
+   int flush;
+   int idle;
+} drmRadeonCPStop;
+
+typedef struct {
+   int idx;
+   int start;
+   int end;
+   int discard;
+} drmRadeonIndirect;
+
+typedef union drmRadeonClearR {
+        float f[5];
+        unsigned int ui[5];
+} drmRadeonClearRect;
+
+typedef struct drmRadeonClearT {
+        unsigned int flags;
+        unsigned int clear_color;
+        unsigned int clear_depth;
+        unsigned int color_mask;
+        unsigned int depth_mask;   /* misnamed field:  should be stencil */
+        drmRadeonClearRect *depth_boxes;
+} drmRadeonClearType;
+
+typedef struct drmRadeonFullscreenT {
+        enum {
+                RADEON_INIT_FULLSCREEN    = 0x01,
+                RADEON_CLEANUP_FULLSCREEN = 0x02
+        } func;
+} drmRadeonFullscreenType;
+
+typedef struct {
+        unsigned int *mask;
+} drmRadeonStipple;
+
+typedef struct {
+        unsigned int x;
+        unsigned int y;
+        unsigned int width;
+        unsigned int height;
+        const void *data;
 } drmRadeonTexImage;
+
+typedef struct {
+        int offset;
+        int pitch;
+        int format;
+        int width;                      /* Texture image coordinates */
+        int height;
+        drmRadeonTexImage *image;
+} drmRadeonTexture;
 
 
 #define RADEON_MAX_TEXTURE_UNITS 3
@@ -148,7 +229,6 @@ typedef struct {
 	unsigned int dirty;
 } drmRadeonState;
 
-
 typedef struct {
 	unsigned int start;
 	unsigned int finish;
@@ -158,52 +238,16 @@ typedef struct {
         unsigned int vc_format;
 } drmRadeonPrim;
 
+typedef struct {
+        int idx;                        /* Index of vertex buffer */
+        int discard;                    /* Client finished with buffer? */
+        int nr_states;
+        drmRadeonState *state;
+        int nr_prims;
+        drmRadeonPrim *prim;
+} drmRadeonVertex2;
+
 #define RADEON_MAX_STATES 16
 #define RADEON_MAX_PRIMS  64
-
-extern int drmRadeonInitCP( int fd, drmRadeonInit *info );
-extern int drmRadeonCleanupCP( int fd );
-
-extern int drmRadeonStartCP( int fd );
-extern int drmRadeonStopCP( int fd );
-extern int drmRadeonResetCP( int fd );
-extern int drmRadeonWaitForIdleCP( int fd );
-
-extern int drmRadeonEngineReset( int fd );
-
-extern int drmRadeonFullScreen( int fd, int enable );
-
-extern int drmRadeonSwapBuffers( int fd );
-extern int drmRadeonClear( int fd, unsigned int flags,
-			   unsigned int clear_color, unsigned int clear_depth,
-			   unsigned int color_mask, unsigned int stencil,
-			   void *boxes, int nbox );
-
-/* Obsolete
- */
-extern int drmRadeonFlushVertexBuffer( int fd, int prim, int indx,
-				       int count, int discard );
-/* Obsolete
- */
-extern int drmRadeonFlushIndices( int fd, int prim, int indx,
-				  int start, int end, int discard );
-
-/* Replaces FlushVertexBuffer, FlushIndices
- */
-extern int drmRadeonFlushPrims( int fd, int indx,
-				int discard, 
-				int nr_states, 
-				drmRadeonState *state, 
-				int nr_prims,
-				drmRadeonPrim *prim );
-
-extern int drmRadeonLoadTexture( int fd, int offset, int pitch, int format,
-				 int width, int height,
-				 drmRadeonTexImage *image );
-
-extern int drmRadeonPolygonStipple( int fd, unsigned int *mask );
-
-extern int drmRadeonFlushIndirectBuffer( int fd, int indx,
-					 int start, int end, int discard );
 
 #endif

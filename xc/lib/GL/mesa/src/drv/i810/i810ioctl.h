@@ -5,7 +5,6 @@
 
 #include "i810context.h"
 
-
 void i810EmitPrim( i810ContextPtr imesa );
 void i810FlushPrims( i810ContextPtr mmesa ); 
 void i810FlushPrimsLocked( i810ContextPtr mmesa );
