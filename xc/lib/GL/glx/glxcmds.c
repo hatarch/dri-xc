@@ -2410,3 +2410,17 @@ GLuint GLX_PREFIX(glXGetAGPOffsetMESA)( const GLvoid *pointer )
    else
       return ~0;
 }
+
+
+
+/*
+ * Return our version number (YYYYMMDD format).  This might be used by
+ * the DRI drivers to determine how new libGL is at runtime.
+ */
+int __glXGetInternalVersion(void)
+{
+    /* History:
+     * 20021121 - Initial version
+     */
+    return 20021121;
+}

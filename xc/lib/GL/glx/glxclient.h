@@ -680,4 +680,6 @@ extern void _XSend(Display*, const void*, long);
 
 extern char *__glXstrdup(const char *str);
 
+extern int __glXGetInternalVersion(void);
+
 #endif /* !__GLX_client_h__ */
