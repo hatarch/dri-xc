@@ -786,6 +786,11 @@ static void r128DDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       rmesa->new_state |= R128_NEW_CLIP;
       break;
 
+   case GL_STENCIL_TEST:
+      FLUSH_BATCH( rmesa );
+      FALLBACK( rmesa, R128_FALLBACK_STENCIL, state );
+      break;
+
    case GL_TEXTURE_1D:
    case GL_TEXTURE_2D:
    case GL_TEXTURE_3D:
