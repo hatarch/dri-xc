@@ -46,6 +46,7 @@ from The Open Group.
 /*
  * By Stephen Gildea, X Consortium, and Martha Zimet, NCD.
  */
+/* $XFree86: xc/lib/Xtst/XRecord.c,v 1.2 2001/08/17 22:08:10 tsi Exp $ */
 
 #include <stdio.h>
 #include <assert.h>
@@ -924,7 +925,6 @@ record_async_handler(dpy, rep, buf, len, adata)
     register record_async_state *state = (record_async_state *)adata;
     struct reply_buffer *reply;
     enum parser_return status;
-    extern void _XGetAsyncData();
 
     if (dpy->last_request_read != state->enable_seq)
     {
@@ -953,7 +953,7 @@ record_async_handler(dpy, rep, buf, len, adata)
 	    return False;
 	}
 	
-	_XGetAsyncData(dpy, reply->buf, buf, len,
+	_XGetAsyncData(dpy, (char *)reply->buf, buf, len,
 		       SIZEOF(xRecordEnableContextReply),
 		       rep->generic.length << 2, 0);
     } else {

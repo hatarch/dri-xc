@@ -20,22 +20,13 @@ used in advertising or otherwise to promote the sale, use or other dealings
 in this Software without prior written authorization from The Open Group.
 
 */
-/* $XFree86: xc/lib/X11/StrKeysym.c,v 3.4 2001/01/17 19:41:44 dawes Exp $ */
+/* $XFree86: xc/lib/X11/StrKeysym.c,v 3.5 2001/07/25 15:04:44 dawes Exp $ */
 
 #include "Xlibint.h"
 #include <X11/Xresource.h>
 #include <X11/keysymdef.h>
-#ifdef X_NOT_STDC_ENV
-extern char *getenv();
-#endif
 
 extern XrmQuark _XrmInternalStringToQuark();
-
-#ifdef __STDC__
-#define Const const
-#else
-#define Const /**/
-#endif
 
 typedef unsigned long Signature;
 
@@ -82,10 +73,10 @@ KeySym XStringToKeysym(s)
     register int i, n;
     int h;
     register Signature sig = 0;
-    register Const char *p = s;
+    register const char *p = s;
     register int c;
     register int idx;
-    Const unsigned char *entry;
+    const unsigned char *entry;
     unsigned char sig1, sig2;
     KeySym val;
 

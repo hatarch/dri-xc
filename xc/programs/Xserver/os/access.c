@@ -41,7 +41,7 @@ ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS
 SOFTWARE.
 
 ******************************************************************/
-/* $XFree86: xc/programs/Xserver/os/access.c,v 3.32 2001/01/17 22:37:10 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/os/access.c,v 3.34 2001/07/25 15:05:11 dawes Exp $ */
 
 #ifdef WIN32
 #include <X11/Xwinsock.h>
@@ -57,36 +57,12 @@ SOFTWARE.
 #include <errno.h>
 #include <sys/types.h>
 #ifndef WIN32
-#if !defined(AMOEBA) && !defined(MINIX)
-#ifdef ESIX
-#include <lan/socket.h>
-#else
 #ifndef Lynx
 #include <sys/socket.h>
 #else
 #include <socket.h>
 #endif
-#endif
 #include <sys/ioctl.h>
-#else
-#ifdef AMOEBA
-#define port am_port_t
-#include <amoeba.h>
-#include <cmdreg.h>
-#include <stdcom.h>
-#include <stderr.h>
-#include <ampolicy.h>
-#include <server/ip/hton.h>
-#include <server/ip/types.h>
-#include <server/ip/tcpip.h>
-#include <server/ip/tcp_io.h>
-#include <server/ip/gen/in.h>
-#include <server/ip/gen/tcp.h>
-#include <server/ip/gen/tcp_io.h>
-#include <server/ip/gen/socket.h>
-#undef port
-#endif
-#endif /* AMOEBA || MINIX */
 #include <ctype.h>
 
 #if defined(TCPCONN) || defined(STREAMSCONN) || defined(ISC) || defined(SCO)
@@ -112,14 +88,13 @@ SOFTWARE.
 #endif
 
 
-#if !defined(AMOEBA)
 #if defined(hpux) || defined(__QNXNTO__)
 # include <sys/utsname.h>
 # ifdef HAS_IFREQ
 #  include <net/if.h>
 # endif
 #else
-#if defined(SVR4) ||  (defined(SYSV) && defined(i386)) || defined(MINIX) || defined(__GNU__)
+#if defined(SVR4) ||  (defined(SYSV) && defined(i386)) || defined(__GNU__)
 # include <sys/utsname.h>
 #endif
 #if defined(SYSV) &&  defined(i386)
@@ -129,20 +104,13 @@ SOFTWARE.
 #  include <sys/sioctl.h>
 # endif /* ISC */
 #endif
-#ifdef ESIX
-# include <lan/if.h>
-#else
 #ifdef __GNU__
 #undef SIOCGIFCONF
 #include <netdb.h>
 #else /*!__GNU__*/
-#ifndef MINIX
 # include <net/if.h>
-#endif
 #endif /*__GNU__ */
-#endif
 #endif /* hpux */
-#endif /* !AMOEBA */
 
 #ifdef SVR4
 #ifndef SCO
@@ -151,22 +119,7 @@ SOFTWARE.
 #include <sys/stropts.h>
 #endif
 
-#ifdef ESIX
-#include <lan/netdb.h>
-#else
-#if !defined(AMOEBA) && !defined(MINIX)
 #include <netdb.h>
-#else
-#ifdef AMOEBA
-#include <server/ip/gen/netdb.h>
-#endif
-#ifdef MINIX
-#include <net/hton.h>
-#include <net/gen/netdb.h>
-#define INADDR_BROADCAST 0xFFFFFFFF
-#endif
-#endif /* AMOEBA || MINIX */
-#endif /* ESIX */
 
 #ifdef CSRG_BASED
 #include <sys/param.h>
@@ -817,7 +770,6 @@ ResetHosts (char *display)
     FILE		*fd;
     char		*ptr;
     int                 i, hostlen;
-#ifndef AMOEBA
     union {
         struct sockaddr	sa;
 #if defined(TCPCONN) || defined(STREAMSCONN) || defined(MNX_TCPCONN)
@@ -827,7 +779,6 @@ ResetHosts (char *display)
         struct sockaddr_dn dn;
 #endif
     } 			saddr;
-#endif /* AMOEBA */
 #ifdef DNETCONN
     struct nodeent 	*np;
     struct dn_naddr 	dnaddr, *dnaddrp, *dnet_addr();
@@ -1257,11 +1208,7 @@ CheckAddr (
     {
 #if defined(TCPCONN) || defined(STREAMSCONN) || defined(AMTCPCONN) || defined(MNX_TCPCONN)
       case FamilyInternet:
-#if !defined(AMOEBA)
 	if (length == sizeof (struct in_addr))
-#else
-	if (length == sizeof(ipaddr_t))
-#endif
 	    len = length;
 	else
 	    len = -1;
@@ -1293,11 +1240,7 @@ CheckAddr (
 
 int
 InvalidHost (
-#ifndef AMOEBA_ORIG
     register struct sockaddr	*saddr,
-#else
-    register ipaddr_t		*saddr,
-#endif
     int				len)
 {
     int 			family;
@@ -1340,15 +1283,10 @@ InvalidHost (
 
 static int
 ConvertAddr (
-#ifndef AMOEBA_ORIG
     register struct sockaddr	*saddr,
-#else
-    register ipaddr_t		*saddr,
-#endif
     int				*len,
     pointer			*addr)
 {
-#ifndef AMOEBA
     if (*len == 0)
         return (FamilyLocal);
     switch (saddr->sa_family)
@@ -1383,12 +1321,6 @@ ConvertAddr (
     default:
         return -1;
     }
-#else /* AMOEBA */
-    if (*len == 0) return -1;
-    *len = sizeof (ipaddr_t);
-    *addr = (pointer) saddr;
-    return FamilyInternet;
-#endif /* AMOEBA */
 }
 
 int

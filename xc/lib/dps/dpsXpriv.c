@@ -35,12 +35,13 @@
  * 
  * Author:  Adobe Systems Incorporated
  */
-/* $XFree86: xc/lib/dps/dpsXpriv.c,v 1.4 2001/04/01 14:00:03 tsi Exp $ */
+/* $XFree86: xc/lib/dps/dpsXpriv.c,v 1.5 2001/08/17 22:08:10 tsi Exp $ */
 
 #include <stdlib.h>
 #include <stdio.h>
 #include <errno.h>
 #include <string.h>
+#include <sys/time.h>
 
 #ifdef GC
 #undef GC

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Bus.c,v 1.61.2.2 2001/06/02 15:27:54 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Bus.c,v 1.65 2001/08/16 14:33:51 dawes Exp $ */
 /*
  * Copyright (c) 1997-1999 by The XFree86 Project, Inc.
  */
@@ -53,16 +53,16 @@ resPtr osRes = NULL;
 resPtr ResRange = NULL;
 
 /* predefined special resources */
-const resRange resVgaExclusive[] = {_VGA_EXCLUSIVE, _END};
-const resRange resVgaShared[] = {_VGA_SHARED, _END};
-const resRange resVgaMemShared[] = {_VGA_SHARED_MEM,_END};
-const resRange resVgaIoShared[] = {_VGA_SHARED_IO,_END};
-const resRange resVgaUnusedExclusive[] = {_VGA_EXCLUSIVE_UNUSED, _END};
-const resRange resVgaUnusedShared[] = {_VGA_SHARED_UNUSED, _END};
-const resRange resVgaSparseExclusive[] = {_VGA_EXCLUSIVE_SPARSE, _END};
-const resRange resVgaSparseShared[] = {_VGA_SHARED_SPARSE, _END};
-const resRange res8514Exclusive[] = {_8514_EXCLUSIVE, _END};
-const resRange res8514Shared[] = {_8514_SHARED, _END};
+resRange resVgaExclusive[] = {_VGA_EXCLUSIVE, _END};
+resRange resVgaShared[] = {_VGA_SHARED, _END};
+resRange resVgaMemShared[] = {_VGA_SHARED_MEM,_END};
+resRange resVgaIoShared[] = {_VGA_SHARED_IO,_END};
+resRange resVgaUnusedExclusive[] = {_VGA_EXCLUSIVE_UNUSED, _END};
+resRange resVgaUnusedShared[] = {_VGA_SHARED_UNUSED, _END};
+resRange resVgaSparseExclusive[] = {_VGA_EXCLUSIVE_SPARSE, _END};
+resRange resVgaSparseShared[] = {_VGA_SHARED_SPARSE, _END};
+resRange res8514Exclusive[] = {_8514_EXCLUSIVE, _END};
+resRange res8514Shared[] = {_8514_SHARED, _END};
 
 /* Flag: do we need RAC ? */
 static Bool needRAC = FALSE;
@@ -615,7 +615,7 @@ xf86AccessLeaveState(void)
  * xf86AccessRestoreState() - Restore the access registers to the
  * state before X was started. This is handy for framebuffers.
  */
-void 
+static void 
 xf86AccessRestoreState(void)
 {
     if (!xf86ResAccessEnter)
@@ -1678,6 +1678,8 @@ xf86GetResourcesImplicitly(int entityIndex)
 	return NULL;
     case BUS_PCI:
 	return GetImplicitPciResources(entityIndex);
+    case BUS_last:
+	return NULL;
     }
     return NULL;
 }

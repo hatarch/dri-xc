@@ -22,7 +22,7 @@ other dealings in this Software without prior written authorization
 from The Open Group.
 
 */
-/* $XFree86: xc/programs/Xserver/Xext/xtest.c,v 3.4 2001/01/17 22:13:19 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/Xext/xtest.c,v 3.5 2001/08/01 00:44:44 tsi Exp $ */
 
 #include "X.h"
 #define NEED_EVENTS
@@ -35,6 +35,7 @@ from The Open Group.
 #include "inputstr.h"
 #include "scrnintstr.h"
 #include "dixevents.h"
+#include "sleepuntil.h"
 #define _XTEST_SERVER_
 #include "XTest.h"
 #include "xteststr.h"

@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/loader/Imakefile,v 1.27 2001/04/21 20:14:39 herrb Exp $ */
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/loader/Imakefile,v 1.28 2001/08/13 21:46:51 dawes Exp $ */
 
 
 
@@ -22,7 +22,11 @@ DLSRC=dlloader.c
 DLOBJ=dlloader.o
 #endif
 
-DEFINES = $(DBMALLOCDEFINE) $(DLOPENDEFINES) $(OS_DEFINES)
+#if FontencCompatibility
+ COMPAT_DEFINES = -DFONTENC_COMPATIBILITY
+#endif
+
+DEFINES = $(DBMALLOCDEFINE) $(DLOPENDEFINES) $(OS_DEFINES) $(COMPAT_DEFINES)
 
 MODULEDEFINES = -DDEFAULT_MODULE_PATH=\"$(MODULEDIR)\"
 

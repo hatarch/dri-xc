@@ -41,16 +41,12 @@ ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS
 SOFTWARE.
 
 ******************************************************************/
-/* $XFree86: xc/programs/Xserver/include/windowstr.h,v 1.4 2001/01/17 22:36:58 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/include/windowstr.h,v 1.5 2001/07/31 19:59:49 alanh Exp $ */
 
 #ifndef WINDOWSTRUCT_H
 #define WINDOWSTRUCT_H
 
-#ifndef __CYGWIN__
 #include "window.h"
-#else
-#include "xxwindow.h"
-#endif
 #include "pixmapstr.h"
 #include "regionstr.h"
 #include "cursor.h"

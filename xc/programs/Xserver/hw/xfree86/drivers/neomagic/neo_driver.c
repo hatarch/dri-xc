@@ -22,7 +22,7 @@ RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF
 CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
 CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 **********************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/neomagic/neo_driver.c,v 1.52 2001/05/15 10:19:39 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/neomagic/neo_driver.c,v 1.56 2001/08/07 07:04:48 keithp Exp $ */
 
 /*
  * The original Precision Insight driver for
@@ -76,9 +76,6 @@ CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 /* Needed by Resources Access Control (RAC) */
 #include "xf86RAC.h"
-
-/* Needed by the Shadow Framebuffer */
-#include "shadow.h"
 
 /* int10 */
 #include "xf86int10.h"
@@ -316,49 +313,53 @@ static const OptionInfoRec NEOOptions[] = {
  */
 
 static const char *vgahwSymbols[] = {
-    "vgaHWGetHWRec",
-    "vgaHWUnlock",
-    "vgaHWInit",
-    "vgaHWProtect",
-    "vgaHWGetIOBase",
-    "vgaHWMapMem",
-    "vgaHWLock",
     "vgaHWFreeHWRec",
+    "vgaHWGetHWRec",
+    "vgaHWGetIOBase",
+    "vgaHWGetIndex",
+    "vgaHWInit",
+    "vgaHWLock",
+    "vgaHWMapMem",
+    "vgaHWProtect",
+    "vgaHWRestore",
+    "vgaHWSave",
     "vgaHWSaveScreen",
+    "vgaHWSetStdFuncs",
+    "vgaHWUnlock",
+    "vgaHWddc1SetSpeed",
     NULL
 };
 
 static const char *fbSymbols[] = {
+    "fbPictureInit",
     "fbScreenInit",
     NULL
 };
 
 static const char *xaaSymbols[] = {
-    "XAADestroyInfoRec",
     "XAACreateInfoRec",
+    "XAADestroyInfoRec",
     "XAAInit",
     NULL
 };
 
 static const char *ramdacSymbols[] = {
-    "xf86InitCursor",
     "xf86CreateCursorInfoRec",
     "xf86DestroyCursorInfoRec",
+    "xf86InitCursor",
     NULL
 };
 
 static const char *shadowSymbols[] = {
     "shadowInit",
-#if 0
-    "ShadowFBInit",
-#endif
     NULL
 };
 
 static const char *ddcSymbols[] = {
-    "xf86PrintEDID",
     "xf86DoEDID_DDC1",
     "xf86DoEDID_DDC2",
+    "xf86PrintEDID",
+    "xf86SetDDCproperties",
     NULL
 };
 
@@ -612,7 +613,7 @@ NEOPreInit(ScrnInfoPtr pScrn, int flags)
     int linearSize = 1024;
     int maxWidth = 1024;
     int maxHeight = 1024;
-    unsigned char type, display;
+    unsigned char type, dpy;
     int w;
     int apertureSize;
     char *s;
@@ -707,7 +708,7 @@ NEOPreInit(ScrnInfoPtr pScrn, int flags)
     /* Determine the panel type */
     VGAwGR(0x09,0x26);
     type = VGArGR(0x21);
-    display = VGArGR(0x20);
+    dpy = VGArGR(0x20);
     
     /* Determine panel width -- used in NeoValidMode. */
     w = VGArGR(0x20);
@@ -970,8 +971,8 @@ NEOPreInit(ScrnInfoPtr pScrn, int flags)
 	xf86DrvMsg(pScrn->scrnIndex,X_CONFIG,
 		   "Internal LCD only display mode\n");
     else {
-	nPtr->internDisp = ((display & 0x02) == 0x02);
-    	nPtr->externDisp = ((display & 0x01) == 0x01);
+	nPtr->internDisp = ((dpy & 0x02) == 0x02);
+    	nPtr->externDisp = ((dpy & 0x01) == 0x01);
 	if (nPtr->internDisp && nPtr->externDisp)
 	    xf86DrvMsg(pScrn->scrnIndex,X_PROBED,
 		       "Simultaneous LCD/CRT display mode\n");
@@ -1190,7 +1191,7 @@ NEOPreInit(ScrnInfoPtr pScrn, int flags)
 	RETURN;
     }
 
-    xf86LoaderReqSymbols("fbScreenInit", "fbPictureInit", NULL);
+    xf86LoaderReqSymLists(fbSymbols, NULL);
 
     if (!nPtr->noLinear) {
 	if (!xf86LoadSubModule(pScrn, "xaa")) 
@@ -1370,8 +1371,6 @@ NEOScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     if (!ret)
 	return FALSE;
 
-    fbPictureInit(pScreen, 0, 0);
-
     if (pScrn->depth > 8) {
         /* Fixup RGB ordering */
         visual = pScreen->visuals + pScreen->numVisuals;
@@ -1387,6 +1386,9 @@ NEOScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	}
     }
     
+    /* must be after RGB ordering fixed */
+    fbPictureInit(pScreen, 0, 0);
+
     xf86SetBlackWhitePixels(pScreen);
 
     if (!nPtr->shadowFB)
@@ -2744,6 +2746,7 @@ neoDoDDCVBE(ScrnInfoPtr pScrn)
 
     VGAwGR(0x09,0x26);
     if (xf86LoadSubModule(pScrn, "vbe")) {
+	xf86LoaderReqSymLists(vbeSymbols, NULL);
         if ((pVbe = VBEInit(NULL,nPtr->pEnt->index))) {
 	  ret = xf86SetDDCproperties(
 				     pScrn,xf86PrintEDID(vbeDoEDID(pVbe,NULL)));

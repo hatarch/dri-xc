@@ -1,3 +1,4 @@
+/* $XFree86: xc/include/extensions/Xag.h,v 1.3 2001/07/29 05:01:10 tsi Exp $ */
 /*
 Copyright 1996, 1998  The Open Group
 
@@ -47,11 +48,7 @@ from The Open Group.
 
 #ifndef _XAG_SERVER_
 
-#if NeedVarargsPrototypes
 #include <stdarg.h>
-#else
-#include <varargs.h>
-#endif
 
 _XFUNCPROTOBEGIN
 

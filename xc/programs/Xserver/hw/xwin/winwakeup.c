@@ -30,14 +30,15 @@
  *		Peter Busch
  *		Harold L Hunt II
  */
-/* $XFree86: xc/programs/Xserver/hw/xwin/winwakeup.c,v 1.3 2001/05/02 00:45:26 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xwin/winwakeup.c,v 1.4 2001/07/02 09:37:17 alanh Exp $ */
 
 #include "win.h"
 
 /* See Porting Layer Definition - p. 7 */
 void
-winWakeupHandler (pointer pWakeupData,
-		  int err,
+winWakeupHandler (int nScreen,
+		  pointer pWakeupData,
+		  unsigned long ulResult,
 		  pointer pReadmask)
 {
   winScreenPriv((ScreenPtr)pWakeupData);

@@ -23,7 +23,7 @@ in this Software without prior written authorization from The Open Group.
  * Author:  Keith Packard, MIT X Consortium
  */
 
-/* $XFree86: xc/lib/Xdmcp/Fill.c,v 3.7 2001/01/17 19:42:43 dawes Exp $ */
+/* $XFree86: xc/lib/Xdmcp/Fill.c,v 3.8 2001/07/23 13:15:42 dawes Exp $ */
 
 #ifdef WIN32
 #define _WILLWINSOCK_
@@ -39,17 +39,14 @@ in this Software without prior written authorization from The Open Group.
 #ifdef WIN32
 #include <X11/Xwinsock.h>
 #else
-#ifndef MINIX
 #ifndef Lynx
 #include <sys/socket.h>
 #else
 #include <socket.h>
 #endif /* !Lynx */
-#endif /* !MINIX */
 #endif
 #endif
 
-#ifndef MINIX
 int
 XdmcpFill (fd, buffer, from, fromlen)
     int		    fd;
@@ -96,49 +93,3 @@ XdmcpFill (fd, buffer, from, fromlen)
     }
     return TRUE;
 }
-#else /* MINIX */
-int
-MNX_XdmcpFill (fd, buffer, from, fromlen, data, datalen)
-    int		    fd;
-    XdmcpBufferPtr  buffer;
-    XdmcpNetaddr    from;	/* return */
-    int		    *fromlen;	/* return */
-    char	    *data;
-    int		    datalen;
-{
-    BYTE    *newBuf;
-    struct sockaddr_in *from_addr;
-    udp_io_hdr_t *udp_io_hdr;
-
-    if (buffer->size < XDM_MAX_MSGLEN)
-    {
-	newBuf = (BYTE *) Xalloc (XDM_MAX_MSGLEN);
-	if (newBuf)
-	{
-	    Xfree (buffer->data);
-	    buffer->data = newBuf;
-	    buffer->size = XDM_MAX_MSGLEN;
-	}
-    }
-    buffer->pointer = 0;
-    udp_io_hdr= (udp_io_hdr_t *)data;
-    data += sizeof(udp_io_hdr_t) + udp_io_hdr->uih_ip_opt_len;
-    datalen -= sizeof(udp_io_hdr_t) + udp_io_hdr->uih_ip_opt_len;
-    buffer->count= udp_io_hdr->uih_data_len;
-    if (buffer->count > datalen)
-    {
-    	buffer->count= 0;
-    	return FALSE;
-    }
-    bcopy(data, (char *)buffer->data, buffer->count);
-    from_addr= (struct sockaddr_in *)from;
-    from_addr->sin_family= AF_INET;
-    from_addr->sin_addr.s_addr= udp_io_hdr->uih_src_addr;
-    from_addr->sin_port= udp_io_hdr->uih_src_port;
-    if (buffer->count < 6) {
-	buffer->count = 0;
-	return FALSE;
-    }
-    return TRUE;
-}
-#endif /* !MINIX */

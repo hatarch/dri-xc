@@ -30,7 +30,7 @@
  *		Peter Busch
  *		Harold L Hunt II
  */
-/* $XFree86: xc/programs/Xserver/hw/xwin/winwndproc.c,v 1.4 2001/05/08 08:14:09 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xwin/winwndproc.c,v 1.11 2001/08/06 11:02:30 alanh Exp $ */
 
 #include "win.h"
 
@@ -42,18 +42,32 @@ LRESULT CALLBACK
 winWindowProc (HWND hWnd, UINT message, 
 	       WPARAM wParam, LPARAM lParam)
 {
-  winPrivScreenPtr      pScreenPriv = NULL;
-  winScreenInfo		*pScreenInfo = NULL;
-  ScreenPtr		pScreen = NULL;
-  xEvent		xCurrentEvent;
-  LPCREATESTRUCT	pcs;
-  HRESULT		ddrval;
-  RECT			rcClient, rcSrc;
-  int			iScanCode;
+  winPrivScreenPtr		pScreenPriv = NULL;
+  winScreenInfo			*pScreenInfo = NULL;
+  ScreenPtr			pScreen = NULL;
+  static HWND			hwndLastMouse = NULL;
+  static unsigned long		ulServerGeneration = 0;
+  winPrivScreenPtr		pScreenPrivLast;
+  xEvent			xCurrentEvent;
+  LPCREATESTRUCT		pcs;
+  HRESULT			ddrval;
+  RECT				rcClient, rcSrc;
+  int				iScanCode;
+  int				i;
 
-  /* Initialize our event structure */
-  ZeroMemory (&xCurrentEvent, sizeof (xCurrentEvent));
-
+  /* Watch for server regeneration */
+  if (g_ulServerGeneration != ulServerGeneration)
+    {
+      /*
+       * Might as well declare that this window received 
+       * the last mouse message
+       */
+      hwndLastMouse = hWnd;
+      
+      /* Store new server generation */
+      ulServerGeneration = g_ulServerGeneration;
+    }
+  
   /* Retrieve screen privates pointers for this window */
   pScreenPriv = GetProp (hWnd, WIN_SCR_PROP);
   if (pScreenPriv != NULL)
@@ -66,6 +80,10 @@ winWindowProc (HWND hWnd, UINT message,
   switch (message)
     {
     case WM_CREATE:
+#if CYGDEBUG
+      ErrorF ("winWindowProc () - WM_CREATE\n");
+#endif
+      
       /*
        * Add a property to our display window that references
        * this screens' privates.
@@ -87,6 +105,9 @@ winWindowProc (HWND hWnd, UINT message,
       return 0;
 
     case WM_PAINT:
+#if CYGDEBUG
+      ErrorF ("winWindowProc () - WM_PAINT\n");
+#endif
       /* Only paint if we have privates and the server is enabled */
       if (pScreenPriv == NULL
 	  || !pScreenPriv->fEnabled
@@ -100,13 +121,78 @@ winWindowProc (HWND hWnd, UINT message,
       (*pScreenPriv->pwinBltExposedRegions) (pScreen);
       return 0;
 
+    case WM_PALETTECHANGED:
+      {
+#if CYGDEBUG
+	ErrorF ("winWindowProc () WM_PALETTECHANGED\n");
+#endif
+	/* Don't process if we don't have privates */
+	if (pScreenPriv == NULL
+#if 0
+	    || pScreenInfo->dwEngine != WIN_SERVER_SHADOW_GDI
+#endif
+	    || pScreenPriv->pcmapInstalled == NULL)
+	  break;
+
+	/* Return if we changed the palette */
+	if ((HWND) wParam == hWnd)
+	  {
+	    /* Redraw the screen */
+	    (*pScreenPriv->pwinRedrawScreen) (pScreen);
+	    return 0;
+	  }
+	
+	/* Reinstall the windows palette */
+	(*pScreenPriv->pwinRealizeInstalledPalette) (pScreen);
+	
+	/* Redraw the screen */
+	(*pScreenPriv->pwinRedrawScreen) (pScreen);
+	return 0;
+      }
+
     case WM_MOUSEMOVE:
       /* We can't do anything without privates */
       if (pScreenPriv == NULL)
 	break;
+      
+      /* Has the mouse pointer crossed screens? */
+      if (pScreen != miPointerCurrentScreen ())
+	{
+	  /*
+	   * Tell mi that we are changing the screen that receives
+	   * mouse input events.
+	   */
+	  miPointerSetNewScreen (pScreenInfo->dwScreen,
+				 0, 0);
+	}
 
       /* Sometimes we hide, sometimes we show */
-      if (pScreenPriv->fActive
+      if (hwndLastMouse != NULL && hwndLastMouse != hWnd)
+	{
+	  /* Cursor is now over NC area of another screen */
+	  pScreenPrivLast = GetProp (hwndLastMouse, WIN_SCR_PROP);
+	  if (pScreenPrivLast == NULL)
+	    {
+	      ErrorF ("winWindowProc () - WM_NCMOUSEMOVE - Couldn't obtain "
+		      "last screen privates\n");
+	      return 0;
+	    }
+
+	  /* Show cursor if last screen is still hiding it */
+	  if (!pScreenPrivLast->fCursor)
+	    {
+	      pScreenPrivLast->fCursor = TRUE;
+	      ShowCursor (TRUE);
+	    }
+
+	  /* Hide cursor for our screen if we are not hiding it */
+	  if (pScreenPriv->fCursor)
+	    {
+	      pScreenPriv->fCursor = FALSE;
+	      ShowCursor (FALSE);
+	    }
+	}
+      else if (pScreenPriv->fActive
 	  && pScreenPriv->fCursor)
 	{
 	  /* Hide Windows cursor */
@@ -125,15 +211,46 @@ winWindowProc (HWND hWnd, UINT message,
       miPointerAbsoluteCursor (GET_X_LPARAM(lParam),
 			       GET_Y_LPARAM(lParam),
 			       g_c32LastInputEventTime = GetTickCount ());
+
+      /* Store pointer to last window handle */
+      hwndLastMouse = hWnd;
       return 0;
 
     case WM_NCMOUSEMOVE:
       /* Non-client mouse movement, show Windows cursor */
-      if (!pScreenPriv->fCursor)
+      if (hwndLastMouse != NULL && hwndLastMouse != hWnd)
+	{
+	  /* Cursor is now over NC area of another screen */
+	  pScreenPrivLast = GetProp (hwndLastMouse, WIN_SCR_PROP);
+	  if (pScreenPrivLast == NULL)
+	    {
+	      ErrorF ("winWindowProc () - WM_NCMOUSEMOVE - Couldn't obtain "
+		      "last screen privates\n");
+	      return 0;
+	    }
+
+	  /* Show cursor if last screen is still hiding it */
+	  if (!pScreenPrivLast->fCursor)
+	    {
+	      pScreenPrivLast->fCursor = TRUE;
+	      ShowCursor (TRUE);
+	    }
+
+	  /* Hide cursor for our screen if we are not hiding it */
+	  if (pScreenPriv->fCursor)
+	    {
+	      pScreenPriv->fCursor = FALSE;
+	      ShowCursor (FALSE);
+	    }
+	}
+      else if (!pScreenPriv->fCursor)
 	{
 	  pScreenPriv->fCursor = TRUE;
 	  ShowCursor (TRUE);
 	}
+
+      /* Store pointer to last window handle */
+      hwndLastMouse = hWnd;
       return 0;
 
     case WM_LBUTTONDBLCLK:
@@ -177,22 +294,95 @@ winWindowProc (HWND hWnd, UINT message,
     case WM_MOUSEWHEEL:
       return winMouseWheel (pScreen, GET_WHEEL_DELTA_WPARAM(wParam));
 
+    case WM_KILLFOCUS:
+#if CYGDEBUG      
+      ErrorF ("winWindowProc () - WM_KILLFOCUS hWnd %08x\n", hWnd);
+#endif     
+
+      winKeybdReleaseModifierKeys ();
+      return 0;
+
     case WM_SYSKEYDOWN:
     case WM_KEYDOWN:
+      /*
+       * FIXME: Catching Alt-F4 like this is really terrible.  This should
+       * be generalized to handle other Windows keyboard signals.  Actually,
+       * the list keys to catch and the actions to perform when caught should
+       * be configurable; that way user's can customize the keys that they
+       * need to have passed through to their window manager or apps, or they
+       * can remap certain actions to new key codes that do not conflict
+       * with the X apps that they are using.  Yeah, that'll take awhile.
+       */
+      if ((pScreenInfo != NULL) && (
+             (pScreenInfo->fUseWinKillKey && 
+              wParam == VK_F4 &&
+              (GetKeyState (VK_MENU) & 0x8000)) || 
+             (pScreenInfo->fUseUnixKillKey &&
+              wParam == VK_BACK &&
+              (GetKeyState (VK_MENU) & 0x8000) && 
+              (GetKeyState (VK_CONTROL) & 0x8000)))) 
+	{
+	  /*
+	   * Better leave this message here, just in case some unsuspecting
+	   * user enters Alt + F4 and is surprised when the application
+	   * quits.
+	   */
+	  ErrorF ("winWindowProc () - Closekey hit, quitting\n");
+	  
+	  /* Tell our message queue to give up */
+	  PostMessage (hWnd, WM_CLOSE, 0, 0);
+	  return 0;
+	}
+      
+      /*
+       * Don't do anything for the Windows keys, as focus will soon
+       * be returned to Windows.  We may be able to trap the Windows keys,
+       * but we should determine if that is desirable before doing so.
+       */
+      if (wParam == VK_LWIN
+	  || wParam == VK_RWIN)
+	{
+	  break;
+	}
+
+      /* Discard fake Ctrl_L presses that precede AltGR on non-US keyboards */
       if (winIsFakeCtrl_L (message, wParam, lParam))
 	return 0;
+      
+      /* Handle normal keyboard keys */
+      ZeroMemory (&xCurrentEvent, sizeof (xCurrentEvent));
       winTranslateKey (wParam, lParam, &iScanCode);
       xCurrentEvent.u.u.type = KeyPress;
       xCurrentEvent.u.u.detail = iScanCode;
-      xCurrentEvent.u.keyButtonPointer.time
-	= g_c32LastInputEventTime = GetTickCount ();
-      mieqEnqueue (&xCurrentEvent);
+
+      /* Handle the Windows keypress repeat count */
+      for (i = 0; i < LOWORD(lParam); ++i)
+	{
+	  xCurrentEvent.u.keyButtonPointer.time
+	    = g_c32LastInputEventTime = GetTickCount ();
+	  mieqEnqueue (&xCurrentEvent);
+	}
       return 0;
 
     case WM_SYSKEYUP:
     case WM_KEYUP:
+      /*
+       * Don't do anything for the Windows keys, as focus will soon
+       * be returned to Windows.  We may be able to trap the Windows keys,
+       * but we should determine if that is desirable before doing so.
+       */
+      if (wParam == VK_LWIN
+	  || wParam == VK_RWIN)
+	{
+	  break;
+	}
+
+      /* Ignore the fake Ctrl_L that follows an AltGr release */
       if (winIsFakeCtrl_L (message, wParam, lParam))
 	return 0;
+
+      /* Enqueue a keyup event */
+      ZeroMemory (&xCurrentEvent, sizeof (xCurrentEvent));
       winTranslateKey (wParam, lParam, &iScanCode);
       xCurrentEvent.u.u.type = KeyRelease;
       xCurrentEvent.u.u.detail = iScanCode;
@@ -299,6 +489,9 @@ winWindowProc (HWND hWnd, UINT message,
       break;
 
     case WM_ACTIVATE:
+#if CYGDEBUG
+      ErrorF ("winWindowProc () - WM_ACTIVATE\n");
+#endif
       /*
        * Focus is being changed to another window.
        * The other window may or may not belong to
@@ -337,7 +530,37 @@ winWindowProc (HWND hWnd, UINT message,
 	}
 
       /* Are we activating or deactivating? */
-      if ((LOWORD(wParam) == WA_ACTIVE
+      if (hwndLastMouse != NULL && hwndLastMouse != hWnd)
+	{
+	  /*
+	   * Activation has transferred between screens.
+	   * This section is processed by the screen receiving
+	   * focus, as it is the only one that notices the difference
+	   * between pScreen and pScreenLast.
+	   */
+	  pScreenPrivLast = GetProp (hwndLastMouse, WIN_SCR_PROP);
+	  if (pScreenPrivLast == NULL)
+	    {
+	      ErrorF ("winWindowProc () - WM_ACTIVATE - Couldn't obtain last "
+		      "screen privates\n");
+	      return 0;
+	    }
+
+	  /* Show cursor if last screen is still hiding it */
+	  if (!pScreenPrivLast->fCursor)
+	    {
+	      pScreenPrivLast->fCursor = TRUE;
+	      ShowCursor (TRUE);
+	    }
+
+	  /* Hide cursor for our screen if we are not hiding it */
+	  if (pScreenPriv->fCursor)
+	    {
+	      pScreenPriv->fCursor = FALSE;
+	      ShowCursor (FALSE);
+	    }
+	}
+      else if ((LOWORD(wParam) == WA_ACTIVE
 	  || LOWORD(wParam) == WA_CLICKACTIVE)
 	  && pScreenPriv->fCursor)
 	{
@@ -352,9 +575,17 @@ winWindowProc (HWND hWnd, UINT message,
 	  pScreenPriv->fCursor = TRUE;
 	  ShowCursor (TRUE);
 	}
+
+      /* Store last active window handle */
+      hwndLastMouse = hWnd;
+
       return 0;
 
     case WM_ACTIVATEAPP:
+#if CYGDEBUG
+      ErrorF ("winWindowProc () - WM_ACTIVATEAPP\n");
+#endif
+
       /* We can't do anything if we don't have screen privates */
       if (pScreenPriv == NULL)
 	break;

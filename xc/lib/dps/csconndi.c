@@ -47,7 +47,7 @@
  *  
  * Author:  Adobe Systems Incorporated and MIT X Consortium
  */
-/* $XFree86: xc/lib/dps/csconndi.c,v 1.6 2001/04/16 20:33:08 tsi Exp $ */
+/* $XFree86: xc/lib/dps/csconndi.c,v 1.9 2001/08/01 00:44:42 tsi Exp $ */
 
 #if defined(sun) && !defined(SVR4)
 #define memmove(t,f,c) bcopy(f,t,c)
@@ -63,6 +63,7 @@
 #include <sys/param.h>
 #include <X11/Xlibint.h>
 #include "Xlibnet.h"		/* New for R5, delete for R4 */
+#include <arpa/inet.h>
 
 #ifndef hpux	/* HP doesn't include Xauth.h :-( */
 #include <X11/Xauth.h>
@@ -417,9 +418,7 @@ DPSCAPConnect(
 #include <netinet/tcp.h>
 #endif /* NO_TCP_H */
 #else  /* apollo */
-#ifndef __CYGWIN__
 #include <netinet/tcp.h>
-#endif /* __CYGWIN__ */
 #endif /* apollo */
 #endif
 #endif /* NEED_BSDISH */
@@ -722,9 +721,7 @@ int N_XDisconnectDisplay (int server)
 }
 
 
-
-#undef NULL
-#define NULL ((char *) 0)
+#include <stddef.h>
 /*
  * This is an OS dependent routine which:
  * 1) returns as soon as the connection can be written on....

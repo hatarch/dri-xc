@@ -42,12 +42,9 @@ ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS
 SOFTWARE.
 
 ******************************************************************/
+/* $XFree86: xc/lib/Xt/util/StrDefs.ct,v 3.4 2001/07/29 05:01:12 tsi Exp $ */
 
-#ifdef __STDC__
 #define Const const
-#else
-#define Const /**/
-#endif
 
 <<<STRING_TABLE_GOES_HERE>>>
 

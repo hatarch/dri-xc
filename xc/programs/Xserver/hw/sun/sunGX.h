@@ -21,13 +21,10 @@ in this Software without prior written authorization from The Open Group.
  *
  * Author:  Keith Packard, MIT X Consortium
  */
+/* $XFree86: xc/programs/Xserver/hw/sun/sunGX.h,v 1.3 2001/07/29 05:01:13 tsi Exp $ */
 
 typedef unsigned int	Uint;
-#if __STDC__
 typedef volatile Uint VUint;
-#else
-typedef Uint VUint;
-#endif
 
 /* modes */
 #define GX_INDEX(n)	    ((n) << 4)

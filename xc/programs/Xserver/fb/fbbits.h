@@ -21,7 +21,7 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
-/* $XFree86: xc/programs/Xserver/fb/fbbits.h,v 1.10 2001/03/18 08:35:30 keithp Exp $ */
+/* $XFree86: xc/programs/Xserver/fb/fbbits.h,v 1.11 2001/05/29 04:54:08 keithp Exp $ */
 
 /*
  * This file defines functions for drawing some primitives using
@@ -83,14 +83,15 @@ BRESSOLID (DrawablePtr	pDrawable,
     FbBits	*dst;
     FbStride	dstStride;
     int		dstBpp;
+    int		dstXoff, dstYoff;
     FbGCPrivPtr	pPriv = fbGetGCPrivate (pGC);
     UNIT	*bits;
     FbStride	bitsStride;
     FbStride	majorStep, minorStep;
     BITS	xor = (BITS) pPriv->xor;
     
-    fbGetDrawable (pDrawable, dst, dstStride, dstBpp);
-    bits = ((UNIT *) (dst + (y1 * dstStride))) + x1 * MUL;
+    fbGetDrawable (pDrawable, dst, dstStride, dstBpp, dstXoff, dstYoff);
+    bits = ((UNIT *) (dst + ((y1 + dstYoff) * dstStride))) + (x1 + dstXoff) * MUL;
     bitsStride = dstStride * (sizeof (FbBits) / sizeof (UNIT));
     if (signdy < 0)
 	bitsStride = -bitsStride;
@@ -136,6 +137,7 @@ BRESDASH (DrawablePtr	pDrawable,
     FbBits	*dst;
     FbStride	dstStride;
     int		dstBpp;
+    int		dstXoff, dstYoff;
     FbGCPrivPtr	pPriv = fbGetGCPrivate (pGC);
     UNIT	*bits;
     FbStride	bitsStride;
@@ -146,14 +148,14 @@ BRESDASH (DrawablePtr	pDrawable,
     Bool	even;
     Bool	doOdd;
     
-    fbGetDrawable (pDrawable, dst, dstStride, dstBpp);
+    fbGetDrawable (pDrawable, dst, dstStride, dstBpp, dstXoff, dstYoff);
     doOdd = pGC->lineStyle == LineDoubleDash;
     xorfg = (BITS) pPriv->xor;
     xorbg = (BITS) pPriv->bgxor;
     
     FbDashInit (pGC, pPriv, dashOffset, dashlen, even);
     
-    bits = ((UNIT *) (dst + (y1 * dstStride))) + x1 * MUL;
+    bits = ((UNIT *) (dst + ((y1 + dstYoff) * dstStride))) + (x1 + dstXoff) * MUL;
     bitsStride = dstStride * (sizeof (FbBits) / sizeof (UNIT));
     if (signdy < 0)
 	bitsStride = -bitsStride;
@@ -669,6 +671,7 @@ POLYLINE (DrawablePtr	pDrawable,
     FbBits	    *dst;
     int		    dstStride;
     int		    dstBpp;
+    int		    dstXoff, dstYoff;
     
     UNIT	    *bits, *bitsBase;
     FbStride	    bitsStride;
@@ -687,9 +690,9 @@ POLYLINE (DrawablePtr	pDrawable,
     if (mode == CoordModePrevious)
 	fbFixCoordModePrevious (npt, ptsOrig);
     
-    fbGetDrawable (pDrawable, dst, dstStride, dstBpp);
+    fbGetDrawable (pDrawable, dst, dstStride, dstBpp, dstXoff, dstYoff);
     bitsStride = dstStride * (sizeof (FbBits) / sizeof (UNIT));
-    bitsBase = ((UNIT *) dst) + yoff * bitsStride + xoff * MUL;
+    bitsBase = ((UNIT *) dst) + (yoff + dstYoff) * bitsStride + (xoff + dstXoff) * MUL;
     off = coordToInt(xoff,yoff);
     off -= (off & 0x8000) << 1;
     ul = *((int *) &pBox->x1) - off;
@@ -803,6 +806,7 @@ POLYSEGMENT (DrawablePtr    pDrawable,
     FbBits	    *dst;
     int		    dstStride;
     int		    dstBpp;
+    int		    dstXoff, dstYoff;
     
     UNIT	    *bits, *bitsBase;
     FbStride	    bitsStride;
@@ -821,9 +825,9 @@ POLYSEGMENT (DrawablePtr    pDrawable,
     int		    octant;
     Bool	    capNotLast;
 
-    fbGetDrawable (pDrawable, dst, dstStride, dstBpp);
+    fbGetDrawable (pDrawable, dst, dstStride, dstBpp, dstXoff, dstYoff);
     bitsStride = dstStride * (sizeof (FbBits) / sizeof (UNIT));
-    bitsBase = ((UNIT *) dst) + yoff * bitsStride + xoff * MUL;
+    bitsBase = ((UNIT *) dst) + (yoff + dstYoff) * bitsStride + (xoff + dstXoff) * MUL;
     off = coordToInt(xoff,yoff);
     off -= (off & 0x8000) << 1;
     ul = *((int *) &pBox->x1) - off;
@@ -876,10 +880,10 @@ POLYSEGMENT (DrawablePtr    pDrawable,
 		    if (!capNotLast)
 			x2++;
 		}
-		dstX = (x1 + xoff) * (sizeof (UNIT) * 8 * MUL);
+		dstX = (x1 + xoff + dstXoff) * (sizeof (UNIT) * 8 * MUL);
 		width = (x2 - x1) * (sizeof (UNIT) * 8 * MUL);
 		
-		dstLine = dst + (intToY(pt1) + yoff) * dstStride;
+		dstLine = dst + (intToY(pt1) + yoff + dstYoff) * dstStride;
 		dstLine += dstX >> FB_SHIFT;
 		dstX &= FB_MASK;
 		FbMaskBits (dstX, width, startmask, nmiddle, endmask);

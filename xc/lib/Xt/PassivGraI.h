@@ -47,6 +47,7 @@ used in advertising or otherwise to promote the sale, use or other dealings
 in this Software without prior written authorization from The Open Group.
 
 */
+/* $XFree86: xc/lib/Xt/PassivGraI.h,v 1.2 2001/08/01 00:44:40 tsi Exp $ */
 
 #ifndef _PDI_h_
 #define _PDI_h_
@@ -183,6 +184,12 @@ extern Widget _XtProcessPointerEvent(
 );
 
 extern void _XtRegisterPassiveGrabs(
+#if NeedFunctionPrototypes
+    Widget		/* widget */
+#endif
+);
+
+extern void _XtClearAncestorCache(
 #if NeedFunctionPrototypes
     Widget		/* widget */
 #endif

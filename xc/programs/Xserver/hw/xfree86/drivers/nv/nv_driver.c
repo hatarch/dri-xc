@@ -24,7 +24,7 @@
 /* Hacked together from mga driver and 3.3.4 NVIDIA driver by Jarno Paananen
    <jpaana@s2.org> */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/nv/nv_driver.c,v 1.66 2001/05/15 10:19:39 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/nv/nv_driver.c,v 1.71 2001/08/07 07:04:49 keithp Exp $ */
 
 #include "nv_include.h"
 
@@ -105,12 +105,13 @@ static SymTabRec NVChipsets[] = {
     { NV_CHIP_QUADRO2PRO,   "Quadro 2 Pro"},
     { NV_CHIP_GEFORCE2MX,   "GeForce2 MX"},
     { NV_CHIP_GEFORCE2MXDDR, "GeForce2 MX DDR"},
+    { NV_CHIP_IGEFORCE2,    "GeForce2 Integrated"},
     { NV_CHIP_QUADRO2MXR,   "Quadro 2 MXR"},
     { NV_CHIP_GEFORCE2GO,   "GeForce 2 Go"},
     { NV_CHIP_GEFORCE3,     "GeForce3"},
     { NV_CHIP_GEFORCE3_1,   "GeForce3 (rev 1)"},
     { NV_CHIP_GEFORCE3_2,   "GeForce3 (rev 2)"},
-    { NV_CHIP_GEFORCE3_3,   "GeForce3 (rev 3)"},
+    { NV_CHIP_QUADRO_DDC,   "Quadro DDC"},
     {-1,                        NULL }
 };
 
@@ -133,12 +134,13 @@ static PciChipsets NVPciChipsets[] = {
     { NV_CHIP_QUADRO2PRO,       NV_CHIP_QUADRO2PRO,     RES_SHARED_VGA },
     { NV_CHIP_GEFORCE2MX,       NV_CHIP_GEFORCE2MX,     RES_SHARED_VGA },
     { NV_CHIP_GEFORCE2MXDDR,    NV_CHIP_GEFORCE2MXDDR,  RES_SHARED_VGA },
+    { NV_CHIP_IGEFORCE2,        NV_CHIP_IGEFORCE2,      RES_SHARED_VGA },
     { NV_CHIP_QUADRO2MXR,       NV_CHIP_QUADRO2MXR,     RES_SHARED_VGA },
     { NV_CHIP_GEFORCE2GO,       NV_CHIP_GEFORCE2GO,     RES_SHARED_VGA },
     { NV_CHIP_GEFORCE3,         NV_CHIP_GEFORCE3,       RES_SHARED_VGA },
     { NV_CHIP_GEFORCE3_1,       NV_CHIP_GEFORCE3_1,     RES_SHARED_VGA },
     { NV_CHIP_GEFORCE3_2,       NV_CHIP_GEFORCE3_2,     RES_SHARED_VGA },
-    { NV_CHIP_GEFORCE3_3,       NV_CHIP_GEFORCE3_3,     RES_SHARED_VGA },
+    { NV_CHIP_QUADRO_DDC,       NV_CHIP_QUADRO_DDC,     RES_SHARED_VGA },
     { -1,                       -1,                     RES_UNDEFINED  }
 };
 
@@ -152,17 +154,19 @@ static PciChipsets NVPciChipsets[] = {
  */
 
 static const char *vgahwSymbols[] = {
-    "vgaHWGetHWRec",
-    "vgaHWUnlock",
-    "vgaHWInit",
-    "vgaHWProtect",
-    "vgaHWGetIOBase",
-    "vgaHWMapMem",
-    "vgaHWLock",
-    "vgaHWFreeHWRec",
-    "vgaHWSaveScreen",
-    "vgaHWddc1SetSpeed",
     "vgaHWDPMSSet",
+    "vgaHWFreeHWRec",
+    "vgaHWGetHWRec",
+    "vgaHWGetIndex",
+    "vgaHWInit",
+    "vgaHWLock",
+    "vgaHWMapMem",
+    "vgaHWProtect",
+    "vgaHWRestore",
+    "vgaHWSave",
+    "vgaHWSaveScreen",
+    "vgaHWUnlock",
+    "vgaHWddc1SetSpeed",
     NULL
 };
 
@@ -179,24 +183,26 @@ static const char *cfbSymbols[] = {
 };
 #else
 static const char *fbSymbols[] = {
-    "fbScreenInit",
-    "fbBres",
     "fbPictureInit",
+    "fbScreenInit",
     NULL
 };
 #endif
 
 static const char *xaaSymbols[] = {
-    "XAADestroyInfoRec",
+    "XAACopyROP",
     "XAACreateInfoRec",
+    "XAADestroyInfoRec",
+    "XAAFallbackOps",
     "XAAInit",
+    "XAAPatternROP",
     NULL
 };
 
 static const char *ramdacSymbols[] = {
-    "xf86InitCursor",
     "xf86CreateCursorInfoRec",
     "xf86DestroyCursorInfoRec",
+    "xf86InitCursor",
     NULL
 };
 
@@ -208,6 +214,7 @@ static const char *ddcSymbols[] = {
 #if NVuseI2C
     "xf86DoEDID_DDC2",
 #endif
+    "xf86SetDDCproperties",
     NULL
 };
 
@@ -233,24 +240,20 @@ static const char *fbdevHWSymbols[] = {
     "fbdevHWInit",
     "fbdevHWUseBuildinMode",
 
-    "fbdevHWGetDepth",
     "fbdevHWGetVidmem",
 
     /* colormap */
     "fbdevHWLoadPalette",
 
     /* ScrnInfo hooks */
-    "fbdevHWSwitchMode",
     "fbdevHWAdjustFrame",
     "fbdevHWEnterVT",
     "fbdevHWLeaveVT",
-    "fbdevHWValidMode",
-    "fbdevHWRestore",
     "fbdevHWModeInit",
     "fbdevHWSave",
+    "fbdevHWSwitchMode",
+    "fbdevHWValidMode",
 
-    "fbdevHWUnmapMMIO",
-    "fbdevHWUnmapVidmem",
     "fbdevHWMapMMIO",
     "fbdevHWMapVidmem",
 
@@ -258,8 +261,8 @@ static const char *fbdevHWSymbols[] = {
 };
 
 static const char *int10Symbols[] = {
-    "xf86InitInt10",
     "xf86FreeInt10",
+    "xf86InitInt10",
     NULL
 };
 
@@ -839,8 +842,10 @@ NVPreInit(ScrnInfoPtr pScrn, int flags)
     int i;
     int bytesPerPixel;
     ClockRangePtr clockRanges;
+#ifndef NV_USE_FB
     char *mod = NULL;
     const char *reqSym = NULL;
+#endif
     const char *s;
 
     if (flags & PROBE_DETECT) {
@@ -1242,6 +1247,7 @@ NVPreInit(ScrnInfoPtr pScrn, int flags)
         case NV_CHIP_QUADRO2PRO:
         case NV_CHIP_GEFORCE2MX:
         case NV_CHIP_GEFORCE2MXDDR:
+        case NV_CHIP_IGEFORCE2:
         case NV_CHIP_QUADRO2MXR:
 	case NV_CHIP_GEFORCE2GO:
             NV10Setup(pScrn);
@@ -1249,7 +1255,7 @@ NVPreInit(ScrnInfoPtr pScrn, int flags)
 	case NV_CHIP_GEFORCE3:
 	case NV_CHIP_GEFORCE3_1:
 	case NV_CHIP_GEFORCE3_2:
-	case NV_CHIP_GEFORCE3_3:
+	case NV_CHIP_QUADRO_DDC:
             NV20Setup(pScrn);
             break;
     }
@@ -1656,6 +1662,7 @@ NVScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     VisualPtr visual;
     unsigned char *FBStart;
     int width, height, displayWidth;
+    BoxRec AvailFBArea;
 
     /* 
      * First get the ScrnInfoRec
@@ -1728,13 +1735,13 @@ NVScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     /* Setup the visuals we support. */
 
     if ((pScrn->bitsPerPixel > 8) && (pNv->riva.Architecture == NV_ARCH_03)) {
-          if (!miSetVisualTypes(pScrn->depth, TrueColorMask, pScrn->rgbBits,
+          if (!miSetVisualTypes(pScrn->depth, TrueColorMask, 8,
                                 pScrn->defaultVisual))
               return FALSE;
     } else {
           if (!miSetVisualTypes(pScrn->depth, 
-                                miGetDefaultVisualMask(pScrn->depth),
-                                pScrn->rgbBits, pScrn->defaultVisual))
+                                miGetDefaultVisualMask(pScrn->depth), 8,
+                                pScrn->defaultVisual))
 	  return FALSE;
      }
 #ifdef NV_USE_FB
@@ -1789,8 +1796,6 @@ NVScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
             ret = fbScreenInit(pScreen, FBStart, pScrn->virtualX,
                                pScrn->virtualY, pScrn->xDpi, pScrn->yDpi,
                                displayWidth, pScrn->bitsPerPixel);
-            if (ret)
-                fbPictureInit (pScreen, 0, 0);
             break;
 #endif           
         default:
@@ -1820,12 +1825,23 @@ NVScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	}
     }
 
+#ifdef NV_USE_FB
+    fbPictureInit (pScreen, 0, 0);
+#endif
+    
     xf86SetBlackWhitePixels(pScreen);
 
     DEBUG(xf86DrvMsg(pScrn->scrnIndex, X_INFO, "- B & W\n"));
 
     if(!pNv->ShadowFB) /* hardware cursor needs to wrap this layer */
 	NVDGAInit(pScreen);
+
+    AvailFBArea.x1 = 0;
+    AvailFBArea.y1 = 0;
+    AvailFBArea.x2 = pScrn->displayWidth;
+    AvailFBArea.y2 = (min(pNv->FbUsableSize, 32*1024*1024)) / 
+                     (pScrn->displayWidth * pScrn->bitsPerPixel / 8);
+    xf86InitFBManager(pScreen, &AvailFBArea);
     
     if (!pNv->NoAccel)
 	NVAccelInit(pScreen);

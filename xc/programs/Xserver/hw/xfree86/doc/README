@@ -6,7 +6,7 @@
 
                                   Abstract
 
-     XFree86 is the Open Source port of X.Org's X11R6.4 release that
+     XFree86 is the Open Source port of X.Org's X11R6.5.1 release that
      supports several UNIX(R) and UNIX-like (such as Linux, the BSDs and
      Solaris x86) operating systems on Intel and other platforms.
 
@@ -37,6 +37,8 @@ While some driver available in the old 3.3.x release series have not been
 converted over to the 4.x series, those required for most modern video hard-
 ware are available.  Please check the Driver Status document first to see
 whether your hardware is supported before upgrading to the 4.x series.
+
+Specific release enhancements can be viewed in the Release Notes.
 
 The XFree86 version numbering system has had some changes as of the 4.0.2
 release.  Information about this can be found in the Versions Document.
@@ -168,7 +170,7 @@ yourself, send the entire log file with your bug report but not the operating
 system core dump.  Do not edit  the log file as our developers use it to
 reproduce and debug your problem.
 
-     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/README.sgml,v 3.113.2.3 2001/06/02 16:17:40 dawes Exp $
+     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/README.sgml,v 3.117 2001/06/05 20:12:14 dawes Exp $
 
 
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/README,v 3.111.2.3 2001/06/02 16:21:49 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/README,v 3.113 2001/06/30 22:58:10 tsi Exp $

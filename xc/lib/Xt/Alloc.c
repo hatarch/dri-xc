@@ -54,6 +54,7 @@ used in advertising or otherwise to promote the sale, use or other dealings
 in this Software without prior written authorization from The Open Group.
 
 */
+/* $XFree86: xc/lib/Xt/Alloc.c,v 1.7 2001/07/29 05:01:12 tsi Exp $ */
 
 /*
  * X Toolkit Memory Allocation Routines
@@ -64,11 +65,7 @@ in this Software without prior written authorization from The Open Group.
 #include "IntrinsicI.h"
 #undef _XBCOPYFUNC
 
-#ifndef X_NOT_STDC_ENV
 #include <stdlib.h>
-#else
-char *malloc(), *realloc(), *calloc();
-#endif
 
 #define Xmalloc(size) malloc((size))
 #define Xrealloc(ptr, size) realloc((ptr), (size))

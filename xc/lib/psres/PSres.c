@@ -35,6 +35,7 @@
  * 
  * Author:  Adobe Systems Incorporated
  */
+/* $XFree86: xc/lib/psres/PSres.c,v 1.2 2001/08/01 00:44:43 tsi Exp $ */
 
 #include <stdio.h>
 
@@ -605,7 +606,7 @@ static char *ReadFullLine(f)
     return inputline;
 }
 
-static FreeLineBuf()
+static void FreeLineBuf()
 {
     if (inputline != NULL) FREE(inputline);
     inputline = NULL;

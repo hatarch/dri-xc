@@ -20,6 +20,7 @@ Except as contained in this notice, the name of The Open Group shall not be
 used in advertising or otherwise to promote the sale, use or other dealings
 in this Software without prior written authorization from The Open Group.
 */
+/* $XFree86: xc/config/util/checktree.c,v 1.3 2001/07/29 05:01:10 tsi Exp $ */
 
 #include <X11/Xos.h>
 #include <stdio.h>
@@ -57,10 +58,6 @@ in this Software without prior written authorization from The Open Group.
 #define fmode_bits_maxset 0777
 #define fmode_bits_write  0222
 #define dmode_bits_minset 0775
-
-#ifdef X_NOT_STDC_ENV
-extern int errno;
-#endif
 
 int dorcs = 1;			/* check RCS file */
 int do83 = 1;			/* check for 8+3 clash */

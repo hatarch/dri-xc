@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/Xext/shape.c,v 3.13.2.1 2001/05/31 16:33:38 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/Xext/shape.c,v 3.14 2001/05/31 16:35:16 dawes Exp $ */
 /************************************************************
 
 Copyright 1989, 1998  The Open Group

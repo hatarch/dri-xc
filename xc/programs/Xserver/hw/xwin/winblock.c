@@ -27,14 +27,15 @@
  *
  * Authors:	Harold L Hunt II
  */
-/* $XFree86: xc/programs/Xserver/hw/xwin/winblock.c,v 1.2 2001/04/18 17:14:06 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xwin/winblock.c,v 1.3 2001/07/02 09:37:17 alanh Exp $ */
 
 #include "win.h"
 
 /* See Porting Layer Definition - p. 6 */
 void
-winBlockHandler (pointer pBlockData,
-		 OSTimePtr pptv,
+winBlockHandler (int nScreen,
+		 pointer pBlockData,
+		 pointer pTimeout,
 		 pointer pReadMask)
 {
 }

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atiscreen.c,v 1.21 2001/05/09 03:12:03 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atiscreen.c,v 1.25 2001/08/15 11:54:26 tsi Exp $ */
 /*
  * Copyright 1999 through 2001 by Marc Aurele La France (TSI @ UQV), tsi@xfree86.org
  *
@@ -112,7 +112,7 @@ ATIScreenInit
     else
         VisualMask = miGetDefaultVisualMask(pATI->depth);
 
-    if (!miSetVisualTypes(pATI->depth, VisualMask, pScreenInfo->rgbBits,
+    if (!miSetVisualTypes(pATI->depth, VisualMask, pATI->rgbBits,
                           pScreenInfo->defaultVisual))
         return FALSE;
 
@@ -162,28 +162,6 @@ ATIScreenInit
                 pScreenInfo->virtualX, pScreenInfo->virtualY,
                 pScreenInfo->xDpi, pScreenInfo->yDpi, pATI->displayWidth,
                 pATI->bitsPerPixel);
-
-            if (!pATI->Closeable)
-                return FALSE;
-
-            if (pATI->OptionShadowFB)
-                xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
-                    "RENDER extension not supported with a shadowed"
-                    " framebuffer.\n");
-
-#ifndef AVOID_CPIO
-
-            else if (pATI->BankInfo.BankSize)
-                xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
-                    "RENDER extension not supported with a banked"
-                    " framebuffer.\n");
-
-#endif /* AVOID_CPIO */
-
-            else if (!fbPictureInit(pScreen, NULL, 0))
-                xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
-                    "RENDER extension initialisation failed.\n");
-
             break;
 
         default:
@@ -213,6 +191,27 @@ ATIScreenInit
         }
     }
 
+    /* If applicable, initialise RENDER extension */
+    if (pATI->bitsPerPixel > 4)
+    {
+        if (pATI->OptionShadowFB)
+            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+                "RENDER extension not supported with a shadowed"
+                " framebuffer.\n");
+
+#ifndef AVOID_CPIO
+
+        else if (pATI->BankInfo.BankSize)
+            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+                "RENDER extension not supported with a banked framebuffer.\n");
+
+#endif /* AVOID_CPIO */
+
+        else if (!fbPictureInit(pScreen, NULL, 0))
+            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+                "RENDER extension initialisation failed.\n");
+    }
+
     xf86SetBlackWhitePixels(pScreen);
 
 #ifndef AVOID_CPIO
@@ -225,12 +224,12 @@ ATIScreenInit
 
 #endif /* AVOID_CPIO */
 
-    /* Initialise DGA support */
-    (void)ATIDGAInit(pScreenInfo, pScreen, pATI);
-
     /* Setup acceleration */
     if (!ATIInitializeAcceleration(pScreen, pScreenInfo, pATI))
         return FALSE;
+
+    /* Initialise DGA support */
+    (void)ATIDGAInit(pScreenInfo, pScreen, pATI);
 
     /* Initialise backing store */
     miInitializeBackingStore(pScreen);
@@ -246,8 +245,7 @@ ATIScreenInit
 
 #ifdef AVOID_CPIO
 
-    if (!xf86HandleColormaps(pScreen, 256, pScreenInfo->rgbBits,
-                             ATILoadPalette, NULL,
+    if (!xf86HandleColormaps(pScreen, 256, pATI->rgbBits, ATILoadPalette, NULL,
                              CMAP_PALETTED_TRUECOLOR |
                              CMAP_LOAD_EVEN_IF_OFFSCREEN))
             return FALSE;
@@ -256,7 +254,7 @@ ATIScreenInit
 
     if (pATI->depth > 1)
         if (!xf86HandleColormaps(pScreen, (pATI->depth == 4) ? 16 : 256,
-                                 pScreenInfo->rgbBits, ATILoadPalette, NULL,
+                                 pATI->rgbBits, ATILoadPalette, NULL,
                                  CMAP_PALETTED_TRUECOLOR |
                                  CMAP_LOAD_EVEN_IF_OFFSCREEN))
             return FALSE;

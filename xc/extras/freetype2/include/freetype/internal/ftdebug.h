@@ -14,7 +14,7 @@
 /*  understand and accept it fully.                                        */
 /*                                                                         */
 /***************************************************************************/
-
+/* $XFree86: xc/extras/freetype2/include/freetype/internal/ftdebug.h,v 1.2 2001/08/01 00:44:34 tsi Exp $ */
 
 #ifndef __FTDEBUG_H__
 #define __FTDEBUG_H__
@@ -181,7 +181,7 @@ FT_BEGIN_HEADER
 #if defined( FT_DEBUG_LEVEL_TRACE ) || defined( FT_DEBUG_LEVEL_ERROR )
 
 
-#include "stdio.h"  /* for vprintf() */
+#include <stdio.h>  /* for vprintf() */
 
 
 #define FT_Assert( condition )                                      \
