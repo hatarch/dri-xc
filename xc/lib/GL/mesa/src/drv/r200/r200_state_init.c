@@ -336,7 +336,7 @@ void r200InitState( r200ContextPtr rmesa )
       rmesa->hw.lit[i].cmd[LIT_CMD_0] = 
 	 cmdvec( R200_VS_LIGHT_AMBIENT_ADDR + i, 8, 24 );
       rmesa->hw.lit[i].cmd[LIT_CMD_1] = 
-	 cmdscl( R200_SS_LIGHT_DCD_ADDR + i, 8, 6 );
+	 cmdscl( R200_SS_LIGHT_DCD_ADDR + i, 8, 7 );
    }
 
    for (i = 0 ; i < 6; i++) {
@@ -540,7 +540,6 @@ void r200InitState( r200ContextPtr rmesa )
        R200_VAP_D3D_TEX_DEFAULT |
        (0x9 << R200_VAP_VF_MAX_VTX_NUM__SHIFT));
 
-/*    rmesa->hw.vap.cmd[VAP_SE_VAP_CNTL] = 0x240001; */
    rmesa->hw.vte.cmd[VTE_SE_VTE_CNTL] = 
       (R200_VPORT_X_SCALE_ENA |
        R200_VPORT_Y_SCALE_ENA |
@@ -597,6 +596,8 @@ void r200InitState( r200ContextPtr rmesa )
        (R200_LM1_SOURCE_LIGHT_PREMULT << R200_BACK_AMBIENT_SOURCE_SHIFT) |
        (R200_LM1_SOURCE_LIGHT_PREMULT << R200_BACK_DIFFUSE_SOURCE_SHIFT) |
        (R200_LM1_SOURCE_LIGHT_PREMULT << R200_BACK_SPECULAR_SOURCE_SHIFT)); 
+
+/*     rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_1] = 0x11111111; */
 
    rmesa->hw.tcl.cmd[TCL_PER_LIGHT_CTL_0] = 0; /* filled in via callbacks */
    rmesa->hw.tcl.cmd[TCL_PER_LIGHT_CTL_1] = 0;

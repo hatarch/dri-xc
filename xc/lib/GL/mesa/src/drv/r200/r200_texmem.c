@@ -408,6 +408,11 @@ static void r200UploadSubImage( r200ContextPtr rmesa,
    do {
       ret = drmCommandWriteRead( rmesa->dri.fd, DRM_RADEON_TEXTURE,
                                  &tex, sizeof(drmRadeonTexture) );
+      if (ret) {
+	 if (R200_DEBUG & DEBUG_IOCTL)
+	    fprintf(stderr, "DRM_RADEON_TEXTURE:  again!\n");
+	 usleep(1);
+      }
    } while ( ret && errno == EAGAIN );
 
    if ( ret ) {

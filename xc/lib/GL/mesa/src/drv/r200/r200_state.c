@@ -717,8 +717,8 @@ static void r200UpdateSpecular( GLcontext *ctx )
    rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL_0] |= R200_DIFFUSE_SPECULAR_COMBINE;
 
 
-   if ((ctx->Light.Enabled &&
-	ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR)) {
+   if (ctx->Light.Enabled &&
+       ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR) {
       rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_0] |= 
 	 ((R200_VTX_FP_RGBA << R200_VTX_COLOR_0_SHIFT) |
 	  (R200_VTX_FP_RGBA << R200_VTX_COLOR_1_SHIFT));	
@@ -1095,6 +1095,7 @@ static void r200Lightfv( GLcontext *ctx, GLenum light,
 	 rmesa->hw.tcl.cmd[idx] |= flag;
       else
 	 rmesa->hw.tcl.cmd[idx] &= ~flag;
+
       break;
    }
 

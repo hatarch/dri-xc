@@ -507,6 +507,7 @@ union fi { float f; int i; };
 
 #define ISVEC   1
 #define ISFLOAT 2
+#define TOUCHED 4
 
 struct reg {
    int idx; 
@@ -673,11 +674,40 @@ static int print_float_reg_assignment( struct reg *reg, float data )
 
 static int print_reg_assignment( struct reg *reg, int data )
 {
+   reg->flags |= TOUCHED;
    if (reg->flags & ISFLOAT)
       return print_float_reg_assignment( reg, *(float *)&data );
    else
       return print_int_reg_assignment( reg, data );
 }
+
+static void print_reg( struct reg *reg )
+{
+   if (reg->flags & TOUCHED) {
+      if (reg->flags & ISFLOAT) {
+	 fprintf(stderr, "   %s == %f\n", get_reg_name(reg), reg->current.f);
+      } else {
+	 fprintf(stderr, "   %s == 0x%x\n", get_reg_name(reg), reg->current.i);
+      }
+   }
+}
+
+
+static void dump_state( void )
+{
+   int i;
+
+   for (i = 0 ; i < Elements(regs) ; i++) 
+      print_reg( &regs[i] );
+
+   for (i = 0 ; i < Elements(scalars) ; i++) 
+      print_reg( &scalars[i] );
+
+   for (i = 0 ; i < Elements(vectors) ; i++) 
+      print_reg( &vectors[i] );
+}
+
+
 
 static int radeon_emit_packets( 
    drmRadeonCmdHeader header,
@@ -1137,6 +1167,8 @@ static int radeon_emit_packet3_cliprect( drmRadeonCmdBuffer *cmdbuf )
 {   
    XF86DRIClipRectRec *boxes = (XF86DRIClipRectRec *)cmdbuf->boxes;
    int i = 0;
+
+   if (0) dump_state();
 
    if (NORMAL) {
       do {
