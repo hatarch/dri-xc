@@ -695,11 +695,13 @@ void tdfxEmitHwStateLocked( tdfxContextPtr fxMesa )
       fxMesa->dirty &= ~TDFX_UPLOAD_RENDER_BUFFER;
    }
 
+#if defined(__linux__) || defined(__FreeBSD__)
    if ( fxMesa->dirty & TDFX_UPLOAD_STIPPLE) {
       fxMesa->Glide.grStipplePattern( fxMesa->Stipple.Pattern );
       fxMesa->Glide.grStippleMode( fxMesa->Stipple.Mode );
       fxMesa->dirty &= ~TDFX_UPLOAD_STIPPLE;
    }
+#endif /* __linux__ || __FreeBSD__ */
 
    if ( fxMesa->dirty & TDFX_UPLOAD_ALPHA_TEST ) {
       fxMesa->Glide.grAlphaTestFunction( fxMesa->Color.AlphaFunc );
