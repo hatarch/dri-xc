@@ -342,7 +342,7 @@ struct xmesa_buffer {
 #define _DITH(C,c,d)	(((unsigned)((_D*(C-1)+1)*c+d)) >> 12)
 
 #define MAXC	256
-static int kernel8[_DY*_DX] = {
+static const int kernel8[_DY*_DX] = {
     0 * MAXC,  8 * MAXC,  2 * MAXC, 10 * MAXC,
    12 * MAXC,  4 * MAXC, 14 * MAXC,  6 * MAXC,
     3 * MAXC, 11 * MAXC,  1 * MAXC,  9 * MAXC,
@@ -379,7 +379,6 @@ static int kernel8[_DY*_DX] = {
  * Dithering for flat-shaded triangles.  Precompute all 16 possible
  * pixel values given the triangle's RGB color.  Contributed by Martin Shenk.
  */
-static GLushort DitherValues[16];   /* array of (up to) 16-bit pixel values */
 
 #define FLAT_DITHER_SETUP( R, G, B )					\
 	{								\

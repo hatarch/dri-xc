@@ -1316,7 +1316,6 @@ static GLboolean initialize_visual_and_buffer( int client,
 }
 
 
-
 /*
  * Convert an RGBA color to a pixel value.
  */

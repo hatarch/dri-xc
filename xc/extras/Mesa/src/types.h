@@ -1046,6 +1046,9 @@ struct gl_texture_attrib {
 	GLuint PaletteSize;
 	GLenum PaletteIntFormat;
 	GLenum PaletteFormat;
+
+	/* GL_EXT_texture_env_add */
+	GLboolean ExtAddEnv;	/* is the extension enabled? */
 };
 
 

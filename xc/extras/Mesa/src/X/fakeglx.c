@@ -68,8 +68,6 @@
 /* Silence compiler warnings */
 void Fake_glXDummyFunc( void )
 {
-   (void) kernel8;
-   (void) DitherValues;
    (void) HPCR_DRGB;
    (void) kernel1;
 }

@@ -64,6 +64,8 @@ int MESA_VERBOSE = 0
 /*                 | VERBOSE_DISPLAY_LIST */
 /*                 | VERBOSE_LIGHTING */
 ;
+
+#warning "Mesa debugging enabled"
 #endif
 
 #ifndef MESA_DEBUG_FLAGS

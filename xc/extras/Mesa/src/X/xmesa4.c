@@ -671,6 +671,7 @@ static void flat_DITHER_5R6G5B_z_triangle( GLcontext *ctx, GLuint v0,
 #include "tritemp.h"
 }
 
+static GLushort DitherValues[16];   /* array of (up to) 16-bit pixel values */
 
 /*
  * XImage, flat, depth-buffered, 8-bit PF_DITHER triangle.

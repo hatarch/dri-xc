@@ -56,6 +56,7 @@
 #include "GL/xf86glx.h"
 #endif
 
+static GLushort DitherValues[16];   /* array of (up to) 16-bit pixel values */
 
 
 /*

@@ -425,6 +425,9 @@ extern GLubyte FX_PixelToG[0x10000];
 extern GLubyte FX_PixelToB[0x10000];
 
 
+
+
+
 struct tfxMesaContext {
   GuTexPalette glbPalette;
 

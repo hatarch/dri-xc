@@ -389,8 +389,6 @@ bm_height);
 void xmesa_xfonts_dummy( void )
 {
    /* silence unused var warnings */
-   (void) kernel8;
-   (void) DitherValues;
    (void) HPCR_DRGB;
    (void) kernel1;
 }

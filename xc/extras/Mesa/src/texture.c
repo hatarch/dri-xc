@@ -2045,10 +2045,86 @@ static void apply_texture( const GLcontext *ctx,
 	 }
 	 break;
 
+      case GL_ADD:  /* GL_EXT_texture_add_env */
+         switch (format) {
+            case GL_ALPHA:
+               for (i=0;i<n;i++) {
+                  /* Rv = Rf */
+                  /* Gv = Gf */
+                  /* Bv = Bf */
+                  rgba[i][ACOMP] = PROD(rgba[i][ACOMP], texel[i][ACOMP]);
+               }
+               break;
+            case GL_LUMINANCE:
+               for (i=0;i<n;i++) {
+                  GLuint Lt = texel[i][RCOMP];
+                  GLuint r = rgba[i][RCOMP] + Lt;
+                  GLuint g = rgba[i][GCOMP] + Lt;
+                  GLuint b = rgba[i][BCOMP] + Lt;
+                  rgba[i][RCOMP] = r < 256 ? (GLubyte) r : 255;
+                  rgba[i][GCOMP] = g < 256 ? (GLubyte) g : 255;
+                  rgba[i][BCOMP] = b < 256 ? (GLubyte) b : 255;
+                  /* Av = Af */
+               }
+               break;
+            case GL_LUMINANCE_ALPHA:
+               for (i=0;i<n;i++) {
+                  GLuint Lt = texel[i][RCOMP];
+                  GLuint r = rgba[i][RCOMP] + Lt;
+                  GLuint g = rgba[i][GCOMP] + Lt;
+                  GLuint b = rgba[i][BCOMP] + Lt;
+                  rgba[i][RCOMP] = r < 256 ? (GLubyte) r : 255;
+                  rgba[i][GCOMP] = g < 256 ? (GLubyte) g : 255;
+                  rgba[i][BCOMP] = b < 256 ? (GLubyte) b : 255;
+                  rgba[i][ACOMP] = PROD(rgba[i][ACOMP], texel[i][ACOMP]);
+               }
+               break;
+            case GL_INTENSITY:
+               for (i=0;i<n;i++) {
+                  GLubyte It = texel[i][RCOMP];
+                  GLuint r = rgba[i][RCOMP] + It;
+                  GLuint g = rgba[i][GCOMP] + It;
+                  GLuint b = rgba[i][BCOMP] + It;
+                  GLuint a = rgba[i][ACOMP] + It;
+                  rgba[i][RCOMP] = r < 256 ? (GLubyte) r : 255;
+                  rgba[i][GCOMP] = g < 256 ? (GLubyte) g : 255;
+                  rgba[i][BCOMP] = b < 256 ? (GLubyte) b : 255;
+                  rgba[i][ACOMP] = a < 256 ? (GLubyte) a : 255;
+               }
+               break;
+	    case GL_RGB:
+	       for (i=0;i<n;i++) {
+                  GLuint r = rgba[i][RCOMP] + texel[i][RCOMP];
+                  GLuint g = rgba[i][GCOMP] + texel[i][GCOMP];
+                  GLuint b = rgba[i][BCOMP] + texel[i][BCOMP];
+		  rgba[i][RCOMP] = r < 256 ? (GLubyte) r : 255;
+		  rgba[i][GCOMP] = g < 256 ? (GLubyte) g : 255;
+		  rgba[i][BCOMP] = b < 256 ? (GLubyte) b : 255;
+		  /* Av = Af */
+	       }
+	       break;
+	    case GL_RGBA:
+	       for (i=0;i<n;i++) {
+                  GLuint r = rgba[i][RCOMP] + texel[i][RCOMP];
+                  GLuint g = rgba[i][GCOMP] + texel[i][GCOMP];
+                  GLuint b = rgba[i][BCOMP] + texel[i][BCOMP];
+		  rgba[i][RCOMP] = r < 256 ? (GLubyte) r : 255;
+		  rgba[i][GCOMP] = g < 256 ? (GLubyte) g : 255;
+		  rgba[i][BCOMP] = b < 256 ? (GLubyte) b : 255;
+                  rgba[i][ACOMP] = PROD(rgba[i][ACOMP], texel[i][ACOMP]);
+               }
+               break;
+            default:
+               gl_problem(ctx, "Bad format (GL_ADD) in apply_texture");
+               return;
+	 }
+	 break;
+
       default:
          gl_problem(ctx, "Bad env mode in apply_texture");
          return;
    }
+
 #undef PROD
 }
 

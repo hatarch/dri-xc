@@ -665,6 +665,7 @@ fprintf (stderr, "\n");
    XMesaSetFillStyle( xmesa->display, xmesa->xm_buffer->gc2, FillSolid );
 }
 
+static GLushort DitherValues[16];   /* array of (up to) 16-bit pixel values */
 
 
 /*

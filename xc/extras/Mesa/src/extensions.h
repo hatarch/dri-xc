@@ -46,7 +46,7 @@ extern void gl_extensions_dtr( struct gl_context *ctx );
 extern void gl_extensions_ctr( struct gl_context *ctx );
 extern const char *gl_extensions_get_string( struct gl_context *ctx );
 
-extern void (*gl_get_proc_address( const GLubyte *procName ))();
+extern void (*gl_get_proc_address( const GLubyte *procName ))( void );
 
 #endif
 

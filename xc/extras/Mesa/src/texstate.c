@@ -90,6 +90,16 @@ void gl_TexEnvfv( GLcontext *ctx,
    if (pname==GL_TEXTURE_ENV_MODE) {
       GLenum mode = (GLenum) (GLint) *param;
       switch (mode) {
+         case GL_ADD:
+	    if (!ctx->Texture.ExtAddEnv) {
+	       if (gl_extension_is_enabled(ctx, "GL_EXT_texture_env_add")) 
+		  ctx->Texture.ExtAddEnv = 1;
+	       else {
+		  gl_error( ctx, GL_INVALID_VALUE, "glTexEnv(param)" );
+		  return;
+	       }
+	    }
+	    /* FALLTHROUGH */
 	 case GL_MODULATE:
 	 case GL_BLEND:
 	 case GL_DECAL:
