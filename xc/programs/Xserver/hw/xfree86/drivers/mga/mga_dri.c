@@ -567,17 +567,17 @@ MGADRIFinishScreenInit(ScreenPtr pScreen)
 
 void MGASwapContext(ScreenPtr pScreen)
 {
-#if 0
   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
   MGAPtr pMga = MGAPTR(pScrn);
   MGAFBLayout *pLayout = &pMga->CurrentLayout;
 
-  usleep(500);
-  ErrorF("Syncing : swap\n");
-  MGABUSYWAIT();
-  ErrorF("Sync : swap 1\n");
-  MGAStormSync(pScrn);
-  ErrorF("Syncing done\n");
+#define MGA_DMA_TAG         	     0x423f4200
+#define MGAREG_STATUS 				0x1e14
+   /* The reason this works is b/c the client handles
+    * context switching not the server.
+    */
+   
+  DRIUnlockLockQueiscent(pScreen);
   pMga->AccelInfoRec->NeedToSync = TRUE;
    
   WAITFIFO(12);
@@ -594,22 +594,17 @@ void MGASwapContext(ScreenPtr pScreen)
   OUTREG(MGAREG_YTOP, 0x00000000);    /* minPixelPointer */
   OUTREG(MGAREG_YBOT, 0x007FFFFF);    /* maxPixelPointer */ 
   pMga->AccelFlags &= ~CLIPPER_ON;
-#endif
 }
 
 void MGALostContext(ScreenPtr pScreen)
 {
-#if 0
   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
   MGAPtr pMga = MGAPTR(pScrn);
   MGAFBLayout *pLayout = &pMga->CurrentLayout;
 
   ErrorF("Syncing : lost\n");
-  MGAStormSync(pScrn);
-  ErrorF("Sync : lost 1\n");
   MGABUSYWAIT();
   ErrorF("Syncing done\n");
-#endif
 }
 
 static void

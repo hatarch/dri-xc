@@ -5,7 +5,7 @@
 
 #include <xf86drm.h>
 #include "mga_drm_public.h"
-
+#include <dristruct.h>
 typedef struct _mga_dri_server_private {
    int reserved_map_agpstart;
    int reserved_map_idx;

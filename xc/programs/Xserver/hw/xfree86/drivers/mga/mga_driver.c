@@ -335,6 +335,7 @@ static const char *driSymbols[] = {
     "DRICreateInfoRec",
     "DRILock",
     "DRIUnlock",
+    "DRIUnlockLockQueiscent",
     "DRIGetSAREAPrivate",
     "DRIGetContext",
     "GlxSetVisualConfigs",
