@@ -51,11 +51,12 @@ backend servers will soon be supported as extension devices under
 .TP 8
 .BI "\-input " input-source
 This specifies the source to use for the core input devices.  The choices are:
-.RS 8
+.RS
 .TP 4
 .B dummy
 A set of dummy core input drivers are used.  These never generate any
 input events.
+.sp
 .TP 4
 .B local
 The raw keyboard and pointer from the local computer are used.  A
@@ -63,22 +64,28 @@ comma-separated list of driver names can be appended.  For example, to
 select the example Linux keyboard and PS/2 mouse driver use:
 .BR "-input local,kbd,ps2" .
 The following drivers have been implemented for Linux: kbd, ms (a
-two-button Microsoft mouse driver), and ps2 (a PS/2 mouse driver).
-Additional drivers may be implemented in the future.  Appropriate
-defaults will be used if no comma-separated list is provided.
+two-button Microsoft mouse driver), ps2 (a PS/2 mouse driver), usb-mou
+(a USB mouse driver), usb-kbd (a USB keyboard driver), and usb-oth (a
+USB non-keyboard, non-mouse driver).  Additional drivers may be
+implemented in the future.  Appropriate defaults will be used if no
+comma-separated list is provided.
+.sp
 .TP 4
 .I display-name
 If the display-name is a back-end server, then core input events are
 taken from the server specified.  Otherwise, a console window will be
-opened on the specified display.  
-.PP
+opened on the specified display.
+.RE
+.sp
+.RS
 If this option isn't specified, the default input source is the first
 back-end server (the one used for screen 0).  The console window shows
 the layout of the back-end display(s) and pointer movements and key
 presses within the console window will be used as core input devices.
-.PP
+.sp
 Several special function keys are active, depending on the input
 source:
+.sp
 .RS
 .B Ctrl-Alt-q
 will terminate the
@@ -203,18 +210,22 @@ or a similar directory for complete information.
 .TP 8
 .B XkbRules
 Defaults to "xfree86".  Other values may include "sgi" and "sun".
+.sp
 .TP 8
 .B XkbModel
 Defaults to "pc101".  When used with "xfree86" rules, other values may
 include "pc102", "pc104", "pc105", "microsoft", and many others.  When
 used with "sun" rules, other values may include "type4" and "type5".
+.sp
 .TP 8
 .B XkbLayout
 Defaults to "us".  Other country codes and "dvorak" are usually
 available.
+.sp
 .TP 8
 .B XkbVariant
 Defaults to "".
+.sp
 .TP 8
 .B XkbOptions
 Defaults to "".
@@ -377,7 +388,7 @@ server's default font path with the
 command line option described above.
 .PP
 For example, if you specify a font path with the following command line:
-.RS 8
+.RS
 Xdmx :1 -display d0:0 -fontpath /usr/fonts/75dpi/ -fontpath /usr/fonts/Type1/ +xinerama
 .RE
 Then, /usr/fonts/75dpi/ and /usr/fonts/Type1/ must be valid font paths
@@ -389,7 +400,7 @@ Font servers can also be specified with the
 .I "-fontpath"
 option.  For example, let's assume that a properly configured font
 server is running on host d0.  Then, the following command line
-.RS 8
+.RS
 Xdmx :1 -display d0:0 -display d1:0 -fontpath tcp/d0:7100 +xinerama
 .RE
 will initialize the front-end
@@ -428,23 +439,23 @@ option can also be added to the configuration file as described above.
 .SH "COMMAND-LINE EXAMPLES"
 The back-end machines are d0 and d1, core input is from the pointer and
 keyboard attached to d0, clients will refer to :1 when opening windows:
-.RS 8
+.RS
 Xdmx :1 -display d0:0 -display d1:0 +xinerama
 .RE
 .PP
 As above, except with core input from d1:
-.RS 8
+.RS
 Xdmx :1 -display d0:0 -display d1:0 -input d1:0 +xinerama
 .RE
 .PP
 As above, except with core input from a console window on the local
 display:
-.RS 8
+.RS
 Xdmx :1 -display d0:0 -display d1:0 -input :0 +xinerama
 .RE
 .PP
 As above, except with core input from the local keyboard and mouse:
-.RS 8
+.RS
 Xdmx :1 -display d0:0 -display d1:0 -input local,kbd,ps2 +xinerama
 .RE
 Note that local input can be used under Linux while another X session is
@@ -494,12 +505,12 @@ as an input device (this is quite helpful for laptop users and is set up
 by default under some Linux distributions, but should be changed if USB
 devices are to be used with
 .IR Xdmx ).
-.P
+.PP
 The USB device drivers search through the Linux devices for the first
 mouse, keyboard, or non-mouse-non-keyboard Linux device and use that
 device.
 .SH "KEYBOARD INITIALIZATION"
-.P
+.PP
 If
 .I Xdmx
 was invoked with
@@ -509,7 +520,7 @@ or was
 compiled to use the XKEYBOARD extension, then a keyboard on a backend or
 console will be initialized using the map that the host X server
 provides.
-.P
+.PP
 If the XKEYBOARD extension is used for both
 .I Xdmx
 and the host X server for the keyboard (i.e., the backend or console X
@@ -526,7 +537,7 @@ by running XKEYBOARD on all servers and by avoiding the use of
 .I xmodmap
 on the backend or console X servers prior to starting
 .IR Xdmx .
-.P
+.PP
 If
 .I \-xkbmap
 is specified on the
