@@ -303,6 +303,6 @@ do {	if ((STATE_MASK) & ~((FMESA)->state_dirty)) {	\
  * we tell the hw to discard those top 4 bits).
  */
 #define Z_TO_MESA(VAL)		((GLdepth)(((VAL) & 0x0fffffff) << (32 - 28)))
-#define Z_FROM_MESA(VAL)	(((GLuint)(VAL)) >> (32 - 28))
+#define Z_FROM_MESA(VAL)	(((GLuint)((GLdouble)(VAL))) >> (32 - 28))
 
 #endif /* !(_FFB_CONTEXT_H) */

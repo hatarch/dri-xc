@@ -9,28 +9,15 @@
 #include "tnl/t_context.h"
 #include "swrast/swrast.h"
 
-
-#if defined(USE_SPARC_ASM) && defined(__GNUC__) && defined(__sparc__)
-static __inline__ int iround(float f)
-{
-	int r;
-	__asm__ ("fstoi %1, %0" : "=r" (r) : "f" (f));
-	return r;
-}
-#define FFB_IROUND(X)	iround(X)
-#else
-#define FFB_IROUND(X)	IROUND(X)
-#endif
-
 #define __FFB_2_30_FIXED_SCALE		1073741824.0f
 #define FFB_2_30_FLOAT_TO_FIXED(X)	\
-	(FFB_IROUND((X) * fmesa->ffb_2_30_fixed_scale))
+	(IROUND((X) * fmesa->ffb_2_30_fixed_scale))
 #define FFB_2_30_FIXED_TO_FLOAT(X)	\
 	(((GLfloat)(X)) * fmesa->ffb_one_over_2_30_fixed_scale)
 
 #define __FFB_16_16_FIXED_SCALE		65536.0f
 #define FFB_16_16_FLOAT_TO_FIXED(X)	\
-	(FFB_IROUND((X) * fmesa->ffb_16_16_fixed_scale))
+	(IROUND((X) * fmesa->ffb_16_16_fixed_scale))
 #define FFB_16_16_FIXED_TO_FLOAT(X)	\
 	(((GLfloat)(X)) * fmesa->ffb_one_over_16_16_fixed_scale)
 
@@ -39,7 +26,7 @@ static __inline__ int iround(float f)
 #define FFB_XY_FROM_FLOAT(VAL)	  FFB_16_16_FLOAT_TO_FIXED(VAL)
 #define FFB_XY_TO_FLOAT(VAL)	  FFB_16_16_FIXED_TO_FLOAT(VAL)
 
-#define FFB_UBYTE_FROM_COLOR(VAL) (((GLuint)((VAL) * fmesa->ffb_ubyte_color_scale)))
+#define FFB_UBYTE_FROM_COLOR(VAL) ((IROUND((VAL) * fmesa->ffb_ubyte_color_scale)))
 
 #define FFB_PACK_CONST_UBYTE_ARGB_COLOR(C) 		\
         ((FFB_UBYTE_FROM_COLOR(C.alpha) << 24) |	\
