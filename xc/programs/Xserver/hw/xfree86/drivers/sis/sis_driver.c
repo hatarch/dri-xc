@@ -1352,10 +1352,6 @@ SISScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 #ifdef XF86DRI
     pSiS->directRenderingEnabled = SISDRIScreenInit(pScreen);
     /* Force the initialization of the context */
-#if 0
-    SISLostContext(pScreen);
-#endif
-
 #endif
 
     /*

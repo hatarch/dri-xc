@@ -795,9 +795,11 @@ static void tdfxDDDeleteTexture( GLcontext *ctx,
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
 
-   LOCK_HARDWARE( fxMesa );
-   tdfxTMFreeTextureLocked( fxMesa, tObj );
-   UNLOCK_HARDWARE( fxMesa );
+   if ( fxMesa->driDrawable ) {
+      LOCK_HARDWARE( fxMesa );
+      tdfxTMFreeTextureLocked( fxMesa, tObj );
+      UNLOCK_HARDWARE( fxMesa );
+   }
 
    fxMesa->new_state |= TDFX_NEW_TEXTURE;
 }

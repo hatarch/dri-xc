@@ -90,10 +90,10 @@ static void radeonSetTexFilter( radeonTexObjPtr t, GLenum minf, GLenum magf )
    case GL_NEAREST_MIPMAP_NEAREST:
       t->pp_txfilter |= RADEON_MIN_FILTER_NEAREST_MIP_NEAREST;
       break;
-   case GL_LINEAR_MIPMAP_NEAREST:
+   case GL_NEAREST_MIPMAP_LINEAR:
       t->pp_txfilter |= RADEON_MIN_FILTER_LINEAR_MIP_NEAREST;
       break;
-   case GL_NEAREST_MIPMAP_LINEAR:
+   case GL_LINEAR_MIPMAP_NEAREST:
       t->pp_txfilter |= RADEON_MIN_FILTER_NEAREST_MIP_LINEAR;
       break;
    case GL_LINEAR_MIPMAP_LINEAR:

@@ -850,6 +850,7 @@ static Bool RADEONPreInitConfig(ScrnInfoPtr pScrn)
     case PCI_CHIP_RADEON_QE:
     case PCI_CHIP_RADEON_QF:
     case PCI_CHIP_RADEON_QG:
+    case PCI_CHIP_RADEON_VE:
     default:                 info->HasPanelRegs = FALSE; break;
     }
 #endif
@@ -941,6 +942,7 @@ static Bool RADEONPreInitConfig(ScrnInfoPtr pScrn)
 	case PCI_CHIP_RADEON_QE:
 	case PCI_CHIP_RADEON_QF:
 	case PCI_CHIP_RADEON_QG:
+	case PCI_CHIP_RADEON_VE:
 	default:                 info->IsPCI = FALSE; break;
 	}
     }
