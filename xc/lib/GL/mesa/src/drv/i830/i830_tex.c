@@ -70,12 +70,22 @@ static void i830ComputeLodBias(i830ContextPtr imesa,
 				   TM0S3_LOD_BIAS_MASK);
 }
 
+
+/**
+ * Set the texture wrap modes.
+ * 
+ * The i830M (and related graphics cores) do not support GL_CLAMP.  The Intel
+ * drivers for windows implement GL_CLAMP as GL_CLAMP_TO_EDGE, so the same is
+ * done here.
+ * 
+ * \param t Texture object whose wrap modes are to be set
+ * \param swrap Wrap mode for the \a s texture coordinate
+ * \param twrap Wrap mode for the \a t texture coordinate
+ */
+
 static void i830SetTexWrapping(i830TextureObjectPtr tex,
 			       GLenum swrap, GLenum twrap)
 {
-   if(I830_DEBUG&DEBUG_DRI)
-      fprintf(stderr, "%s\n", __FUNCTION__);
-
    tex->Setup[I830_TEXREG_MCS] &= ~(TEXCOORD_ADDR_U_MASK|TEXCOORD_ADDR_V_MASK);
 
    switch( swrap ) {
@@ -83,13 +93,19 @@ static void i830SetTexWrapping(i830TextureObjectPtr tex,
       tex->Setup[I830_TEXREG_MCS] |= TEXCOORD_ADDR_U_MODE(TEXCOORDMODE_WRAP);
       break;
    case GL_CLAMP:
+   case GL_CLAMP_TO_EDGE:
       tex->Setup[I830_TEXREG_MCS] |= TEXCOORD_ADDR_U_MODE(TEXCOORDMODE_CLAMP);
       break;
-   case GL_CLAMP_TO_EDGE:
+   case GL_CLAMP_TO_BORDER:
       tex->Setup[I830_TEXREG_MCS] |= 
 			TEXCOORD_ADDR_U_MODE(TEXCOORDMODE_CLAMP_BORDER);
       break;
-   default: break;
+   case GL_MIRRORED_REPEAT:
+      tex->Setup[I830_TEXREG_MCS] |= 
+			TEXCOORD_ADDR_U_MODE(TEXCOORDMODE_MIRROR);
+      break;
+   default:
+      _mesa_problem(NULL, "bad S wrap mode in %s", __FUNCTION__);
    }
 
    switch( twrap ) {
@@ -97,13 +113,19 @@ static void i830SetTexWrapping(i830TextureObjectPtr tex,
       tex->Setup[I830_TEXREG_MCS] |= TEXCOORD_ADDR_V_MODE(TEXCOORDMODE_WRAP);
       break;
    case GL_CLAMP:
+   case GL_CLAMP_TO_EDGE:
       tex->Setup[I830_TEXREG_MCS] |= TEXCOORD_ADDR_V_MODE(TEXCOORDMODE_CLAMP);
       break;
-   case GL_CLAMP_TO_EDGE:
+   case GL_CLAMP_TO_BORDER:
       tex->Setup[I830_TEXREG_MCS] |= 
 			TEXCOORD_ADDR_V_MODE(TEXCOORDMODE_CLAMP_BORDER);
       break;
-   default: break;
+   case GL_MIRRORED_REPEAT:
+      tex->Setup[I830_TEXREG_MCS] |=
+			TEXCOORD_ADDR_V_MODE(TEXCOORDMODE_MIRROR);
+      break;
+   default:
+      _mesa_problem(NULL, "bad T wrap mode in %s", __FUNCTION__);
    }
 }
 

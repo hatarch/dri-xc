@@ -61,6 +61,7 @@
 #include "i830_ioctl.h"
 
 
+#include "utils.h"
 #ifndef I830_DEBUG
 int I830_DEBUG = (0);
 #endif
@@ -73,57 +74,44 @@ int I830_DEBUG = (0);
 
 static const GLubyte *i830DDGetString( GLcontext *ctx, GLenum name )
 {
-   switch (I830_CONTEXT(ctx)->i830Screen->deviceID) {
-   case PCI_CHIP_845_G:
-      switch (name) {
-      case GL_VENDOR:
+   const char * chipset;
+   static char buffer[128];
+
+   switch (name) {
+   case GL_VENDOR:
+      switch (I830_CONTEXT(ctx)->i830Screen->deviceID) {
+      case PCI_CHIP_845_G:
 	 return (GLubyte *)"2d3D, Inc";
-      case GL_RENDERER:
-	 return (GLubyte *)"Mesa DRI Intel(R) 845G " DRIVER_DATE;
-      default:
-	 return 0;
-      }
-      break;
-   case PCI_CHIP_I830_M:
-      switch (name) {
-      case GL_VENDOR:
+      
+      case PCI_CHIP_I830_M:
 	 return (GLubyte *)"VA Linux, Inc";
-      case GL_RENDERER:
-	 return (GLubyte *)"Mesa DRI Intel(R) 830M " DRIVER_DATE;
+
+      case PCI_CHIP_I855_GM:
+      case PCI_CHIP_I865_G:
       default:
-	 return 0;
-      }
-      break;
-   case PCI_CHIP_I855_GM:
-      switch (name) {
-      case GL_VENDOR:
 	 return (GLubyte *)"Tungsten Graphics, Inc";
-      case GL_RENDERER:
-	 return (GLubyte *)"Mesa DRI Intel(R) 852GM/855GM " DRIVER_DATE;
-      default:
-	 return 0;
       }
       break;
-   case PCI_CHIP_I865_G:
-      switch (name) {
-      case GL_VENDOR:
-	 return (GLubyte *)"Tungsten Graphics, Inc";
-      case GL_RENDERER:
-	 return (GLubyte *)"Mesa DRI Intel(R) 865G " DRIVER_DATE;
+      
+   case GL_RENDERER:
+      switch (I830_CONTEXT(ctx)->i830Screen->deviceID) {
+      case PCI_CHIP_845_G:
+	 chipset = "Intel(R) 845G"; break;
+      case PCI_CHIP_I830_M:
+	 chipset = "Intel(R) 830M"; break;
+      case PCI_CHIP_I855_GM:
+	 chipset = "Intel(R) 852GM/855GM"; break;
+      case PCI_CHIP_I865_G:
+	 chipset = "Intel(R) 865G"; break;
       default:
-	 return 0;
+	 chipset = "Unknown Intel Chipset"; break;
       }
-      break;
+
+      (void) driGetRendererString( buffer, chipset, DRIVER_DATE, 0 );
+      return (GLubyte *) buffer;
+
    default:
-      switch (name) {
-      case GL_VENDOR:
-	 return (GLubyte *)"Tungsten Graphics, Inc";
-      case GL_RENDERER:
-	 return (GLubyte *)"Mesa DRI Unknown Intel Chipset " DRIVER_DATE;
-      default:
-	 return 0;
-      }
-      break;
+      return NULL;
    }
 }
 
@@ -142,28 +130,40 @@ static void i830BufferSize(GLframebuffer *buffer,
    UNLOCK_HARDWARE(imesa);
 }
 
-/* Enable all the extensions we need */
-static void i830InitExtensions( GLcontext *ctx )
+
+/* Extension strings exported by the i830 driver.
+ */
+static const char * const card_extensions[] =
 {
-   _mesa_enable_imaging_extensions( ctx );
-   _mesa_enable_extension( ctx, "GL_ARB_multitexture" );
-   _mesa_enable_extension( ctx, "GL_ARB_texture_env_add" );
-   _mesa_enable_extension( ctx, "GL_EXT_texture_env_add" );
-   _mesa_enable_extension( ctx, "GL_ARB_texture_env_combine" ); 
-   _mesa_enable_extension( ctx, "GL_EXT_texture_env_combine" ); 
-   _mesa_enable_extension( ctx, "GL_EXT_blend_color" );
-   _mesa_enable_extension( ctx, "GL_EXT_blend_minmax" );
-   _mesa_enable_extension( ctx, "GL_EXT_blend_subtract" );
-   _mesa_enable_extension( ctx, "GL_EXT_blend_func_separate" );
-   _mesa_enable_extension( ctx, "GL_EXT_texture_lod_bias" );
-   _mesa_enable_extension( ctx, "GL_EXT_secondary_color" );
-   _mesa_enable_extension( ctx, "GL_EXT_fog_coord" );
+   "GL_ARB_multisample",
+   "GL_ARB_multitexture",
+   "GL_ARB_texture_border_clamp",
+   "GL_ARB_texture_env_add",
+   "GL_ARB_texture_env_combine",
+   "GL_ARB_texture_mirrored_repeat",
+   "GL_EXT_blend_color",
+   "GL_EXT_blend_minmax",
+   "GL_EXT_blend_subtract",
+   "GL_EXT_blend_func_separate",
+   "GL_EXT_fog_coord",
+   "GL_EXT_secondary_color",
+   "GL_EXT_texture_edge_clamp",
+   "GL_EXT_texture_env_add",
+   "GL_EXT_texture_env_combine",
+   "GL_EXT_texture_lod_bias",
 
    /* Leave this for later */
 #if 0
-   _mesa_enable_extension( ctx, "GL_EXT_stencil_wrap" );
+   "GL_EXT_stencil_wrap",
 #endif
-}
+
+   "GL_IBM_texture_mirrored_repeat",
+   "GL_SGIS_generate_mipmap",
+   "GL_SGIS_texture_border_clamp",
+   "GL_SGIS_texture_edge_clamp",
+   NULL
+};
+
 
 extern const struct gl_pipeline_stage _i830_render_stage;
 
@@ -351,7 +351,7 @@ GLboolean i830CreateContext( const __GLcontextModes *mesaVis,
 
    _math_matrix_ctr (&imesa->ViewportMatrix);
 
-   i830InitExtensions (ctx);
+   driInitExtensions( ctx, card_extensions, GL_TRUE );
    i830DDInitStateFuncs( ctx );
    i830DDInitTextureFuncs( ctx );
    i830InitTriFuncs (ctx);
