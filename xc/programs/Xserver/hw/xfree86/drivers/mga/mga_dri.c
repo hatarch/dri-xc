@@ -217,6 +217,13 @@ MGAInitVisualConfigs(ScreenPtr pScreen)
   return TRUE;
 }
 
+static unsigned int mylog2(unsigned int n)
+{
+   unsigned int log2 = 0;
+   while (n>1) n >>= 1, log2++;
+   return log2;
+}
+
 Bool MGADRIScreenInit(ScreenPtr pScreen)
 {
   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
@@ -227,6 +234,7 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
   int bufs, size;
    int prim_size;
    int init_offset;
+   int i;
 
   pDRIInfo = DRICreateInfoRec();
   if (!pDRIInfo) return FALSE;
@@ -417,8 +425,19 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
   pMGADRI->mem = pScrn->videoRam * 1024;
   pMGADRI->cpp = pScrn->bitsPerPixel / 8;
   pMGADRI->frontPitch = pScrn->displayWidth * (pScrn->bitsPerPixel / 8);
+
+
+  fprintf(stderr, "calc backoffset vY %d dW %d bPP %d\n",
+	  pScrn->virtualY, pScrn->displayWidth,
+	  pScrn->bitsPerPixel);
+
   pMGADRI->backOffset = ((pScrn->virtualY+129) * pScrn->displayWidth *
 			 (pScrn->bitsPerPixel / 8) + 4095) & ~0xFFF;
+
+
+  fprintf(stderr, "calced backoffset: 0x%x\n",
+	  pMGADRI->backOffset);
+
 
   size = 2 * pScrn->virtualX * pScrn->virtualY;
   pMGADRI->depthOffset = (pMGADRI->backOffset + size + 4095) & ~0xFFF;
@@ -431,6 +450,15 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
   pMGADRI->frontOffset = pMGA->YDstOrg * (pScrn->bitsPerPixel / 8);
   pMGADRI->mAccess = pMGA->MAccess;
 
+  i = mylog2(pMGADRI->textureSize / MGA_NR_TEX_REGIONS);
+  if (i < MGA_LOG_MIN_TEX_REGION_SIZE)
+      i = MGA_LOG_MIN_TEX_REGION_SIZE;
+  
+  pMGADRI->logTextureGranularity = i;
+  pMGADRI->textureSize = (pMGADRI->textureSize >> i) << i; /* truncate */
+
+  ErrorF( "texture granularity: 0x%x size: 0x%x\n", 
+	  (1<<i), pMGADRI->textureSize );
 
 
   /* Here is where we need to do initialization of the dma engine */
@@ -573,9 +601,12 @@ Bool
 MGADRIFinishScreenInit(ScreenPtr pScreen)
 {
   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+  drm_mga_sarea_t *sPriv = (drm_mga_sarea_t *)DRIGetSAREAPrivate(pScreen);
   MGAPtr pMGA = MGAPTR(pScrn);
 
   pMGA->pDRIInfo->driverSwapMethod = DRI_HIDE_X_CONTEXT;
+
+  xf86memset( sPriv, 0, sizeof(sPriv) );
 
   return DRIFinishScreenInit(pScreen);
 }

@@ -169,7 +169,7 @@ static void MGAGetDmaBuffer(MGAClientPtr cr, mgaBufferInfo *buf_info)
    dma.send_sizes = NULL;
    dma.flags = DRM_DMA_WAIT;
    dma.request_count = 1;
-   dma.request_size = 524288;
+   dma.request_size = MGA_DMA_BUF_SZ;
    dma.request_list = &idx;
    dma.request_sizes = &size;
    
@@ -193,17 +193,17 @@ static void MGASendBuffer(MGAClientPtr cr, mgaBufferInfo *buf_info)
 {
    int retcode;
    drm_mga_iload_t iload;
-   
+   MGADRIPtr p = cr->priv;
+
    iload.idx = buf_info->idx;
-#if 0
    /* Fill these in keith */
-   iload.destOrg = ;
-   iload.mAccess = ;
-   iload.texture.x1 = ;
-   iload.texture.y1 = ;
-   iload.texture.y2 = ;
-   iload.texture.x2 = ;
-#endif
+   iload.destOrg = 0;
+   iload.mAccess = 1;
+   iload.pitch = p->frontPitch;
+   iload.texture.x1 = 0;
+   iload.texture.y1 = 0;
+   iload.texture.y2 = 256;
+   iload.texture.x2 = 256;
    
    if((retcode = ioctl(cr->fd, DRM_IOCTL_MGA_ILOAD, &iload))) {
       printf("send iload retcode = %d\n", retcode);
@@ -280,7 +280,7 @@ static void VisualDmaTest(MGAClientPtr cr)
    for(j = 0; j <1280-512; j+=5) {
 	for ( i = 0 ; i < 512 ; i+=20 ) {
 	   MGAGetDmaBuffer(cr, &buf_info);
-	   buf_info.size = 524288;
+	   buf_info.size = MGA_DMA_BUF_SZ;
 	   MGASendBuffer(cr, &buf_info);
 	}
    }
