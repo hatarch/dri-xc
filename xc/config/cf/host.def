@@ -1,4 +1,4 @@
-#define ProjectRoot /usr/XF39-r128
+#define ProjectRoot /usr/XF86-r128
 #define XF86CardDrivers vga r128
 #define GlxBuiltInR128 YES
 #define NormalLibGlx NO
