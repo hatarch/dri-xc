@@ -302,6 +302,7 @@ int __glXImageSize( GLenum format, GLenum type, GLsizei w, GLsizei h,
 	  case GL_BLUE:
 	  case GL_ALPHA:
 	  case GL_LUMINANCE:
+	  case GL_INTENSITY:
 	    elementsPerGroup = 1;
 	    break;
 	  case GL_LUMINANCE_ALPHA:
@@ -413,6 +414,7 @@ int __glXImage3DSize( GLenum format, GLenum type, GLsizei w, GLsizei h,
 	  case GL_BLUE:
 	  case GL_ALPHA:
 	  case GL_LUMINANCE:
+	  case GL_INTENSITY:
 	    elementsPerGroup = 1;
 	    break;
 	  case GL_LUMINANCE_ALPHA:

@@ -48,12 +48,14 @@
 #include "glxutil.h"
 
 static char GLServerExtensions[] = 
-			"GL_ARB_multitexture "
 			"GL_ARB_imaging "
+			"GL_ARB_multitexture "
+			"GL_ARB_texture_env_add "
 			"GL_EXT_abgr "
 			"GL_EXT_blend_color "
 			"GL_EXT_blend_minmax "
 			"GL_EXT_blend_subtract "
+			"GL_EXT_texture_env_add "
 			;
 
 /*

@@ -64,6 +64,7 @@ GLint __glReadPixels_size(GLenum format, GLenum type, GLint w, GLint h)
       case GL_BLUE:
       case GL_ALPHA:
       case GL_LUMINANCE:
+      case GL_INTENSITY:
 	elements = 1;
 	break;
       case GL_LUMINANCE_ALPHA:
@@ -956,6 +957,7 @@ GLint __glGetTexImage_size(GLenum target, GLint level, GLenum format,
       case GL_BLUE:
       case GL_ALPHA:
       case GL_LUMINANCE:
+      case GL_INTENSITY:
 	elements = 1;
 	break;
       case GL_LUMINANCE_ALPHA:

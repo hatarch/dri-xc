@@ -95,6 +95,7 @@ GLint __glDrawPixels_size(GLenum format, GLenum type, GLsizei w, GLsizei h)
       case GL_BLUE:
       case GL_ALPHA:
       case GL_LUMINANCE:
+      case GL_INTENSITY:
 	elements = 1;
 	break;
       case GL_LUMINANCE_ALPHA:
@@ -244,6 +245,7 @@ GLint __glTexImage1D_size(GLenum format, GLenum type, GLsizei w)
       case GL_BLUE:
       case GL_ALPHA:
       case GL_LUMINANCE:
+      case GL_INTENSITY:
 	elements = 1;
 	break;
       case GL_LUMINANCE_ALPHA:
@@ -321,6 +323,7 @@ GLint __glTexImage2D_size(GLenum format, GLenum type, GLsizei w, GLsizei h)
       case GL_BLUE:
       case GL_ALPHA:
       case GL_LUMINANCE:
+      case GL_INTENSITY:
 	elements = 1;
 	break;
       case GL_LUMINANCE_ALPHA:
@@ -400,6 +403,7 @@ GLint __glTexImage3D_size(GLenum format, GLenum type, GLsizei w, GLsizei h,
       case GL_BLUE:
       case GL_ALPHA:
       case GL_LUMINANCE:
+      case GL_INTENSITY:
 	elements = 1;
 	break;
       case GL_LUMINANCE_ALPHA:
