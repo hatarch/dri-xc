@@ -400,12 +400,6 @@ mgaCreateContext( Display *dpy, const __GLcontextModes *mesaVis,
    _ac_CreateContext( ctx );
    _tnl_CreateContext( ctx );
    
-   fprintf(stderr, "1 sizeof(GLcontext) %d DriverCtx %p (addr %p) vb.size %d\n",
-	   sizeof(GLcontext),
-	   ctx->Shared, 
-	   &(ctx->Shared),
-	   0);
-   
    _swsetup_CreateContext( ctx );
 
    /* Install the customized pipeline:
@@ -423,9 +417,6 @@ mgaCreateContext( Display *dpy, const __GLcontextModes *mesaVis,
    ctx->DriverCtx = (void *) mmesa;
    mmesa->glCtx = ctx;
 
-   fprintf(stderr, "2 tnl ctx %p vb.size %d\n",
-	   ctx->swtnl_context, TNL_CONTEXT(ctx)->vb.Size);
-
    mgaDDExtensionsInit( ctx );
 
    mgaDDInitStateFuncs( ctx );
@@ -436,8 +427,6 @@ mgaCreateContext( Display *dpy, const __GLcontextModes *mesaVis,
    mgaDDInitPixelFuncs( ctx );
    mgaDDInitTriFuncs( ctx );
 
-   fprintf(stderr, "3 tnl ctx %p vb.size %d\n",
-	   ctx->swtnl_context, TNL_CONTEXT(ctx)->vb.Size);
    mgaInitVB( ctx );
    mgaInitState( mmesa );
 
