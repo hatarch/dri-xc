@@ -79,41 +79,42 @@ typedef void (*build_f_func)( GLfloat *f,
  *     gains to texture generation, but it is still necessary to cope
  *     with the two different formats.
  */
+#define IDX              0
 #define TAG(x)           x
 #define FIRST_NORMAL     normals->start
+#define CUR_NORMAL       (void) normal
 #define NEXT_NORMAL      STRIDE_F(normal, normals->stride)
-#define LOCAL_VARS
 #define CHECK            
-#define IDX              0
+#define LOCAL_VARS
 #include "texgen_tmp.h"
 
 
+#define IDX              2
 #define TAG(x)           x##_compacted
 #define FIRST_NORMAL     normals->start
-#define NEXT_NORMAL      ((flags[i]&VERT_NORM) ? (normal=first_normal[i]) : (normal))
+#define CUR_NORMAL       ((flags[i]&VERT_NORM) ? normal=normal_ptr : normal)
+#define NEXT_NORMAL      STRIDE_F(normal_ptr, normals->stride)
 #define CHECK            
-#define IDX              2
-#define LOCAL_VARS        \
-   GLfloat (*first_normal)[3] = (GLfloat (*)[3]) FIRST_NORMAL;
-
+#define LOCAL_VARS       GLfloat *normal_ptr = FIRST_NORMAL;
 #include "texgen_tmp.h"
 
+
+#define IDX              1
 #define TAG(x)           x##_masked
 #define FIRST_NORMAL     normals->start
+#define CUR_NORMAL       (void) normal
 #define NEXT_NORMAL      STRIDE_F(normal, normals->stride)
-#define LOCAL_VARS       
 #define CHECK            if (cullmask[i])
-#define IDX              1
+#define LOCAL_VARS       
 #include "texgen_tmp.h"
 
+#define IDX              3
 #define TAG(x)           x##_compacted_masked
 #define FIRST_NORMAL     normals->start
-#define NEXT_NORMAL      ((flags[i]&VERT_NORM) ? normal=first_normal[i] : 0)
+#define CUR_NORMAL       ((flags[i]&VERT_NORM) ? normal=normal_ptr : normal)
+#define NEXT_NORMAL      STRIDE_F(normal_ptr, normals->stride)
 #define CHECK            if (cullmask[i])
-#define IDX              3
-#define LOCAL_VARS       \
-   GLfloat (*first_normal)[3] = (GLfloat (*)[3]) FIRST_NORMAL;
-
+#define LOCAL_VARS       GLfloat *normal_ptr = FIRST_NORMAL;
 #include "texgen_tmp.h"
 
 
