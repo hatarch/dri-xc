@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86.h,v 3.128 2000/02/21 19:22:51 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86.h,v 3.131 2000/03/02 23:15:03 tsi Exp $ */
 
 /*
  * Copyright (c) 1997 by The XFree86 Project, Inc.
@@ -23,9 +23,7 @@
 
 /* General parameters */
 extern int xf86DoConfigure;
-extern int FoundPciCards;
-extern pciVideoPtr ConfiguredPciCard;
-extern int ConfiguredIsaCard;
+extern Bool xf86DoConfigurePass1;
 extern int xf86ScreenIndex;		/* Index into pScreen.devPrivates */
 extern int xf86CreateRootWindowIndex;	/* Index into pScreen.devPrivates */
 extern int xf86PixmapIndex;
@@ -123,6 +121,9 @@ Bool xf86DeregisterStateChangeNotificationCallback(xf86StateChangeNotificationCa
 Bool xf86QueueAsyncEvent(void (*func)(pointer),pointer arg);
 #endif
  
+/* xf86Configure.c */
+GDevPtr xf86AddDeviceToConfigure(const char *driver, pciVideoPtr pVideo,
+				 int chipset);
  
 /* xf86Cursor.c */
 

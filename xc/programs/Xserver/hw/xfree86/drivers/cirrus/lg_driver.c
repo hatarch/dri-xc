@@ -13,7 +13,7 @@
  *	David Dawes, Andrew E. Mileski, Leonard N. Zubkoff,
  *	Guy DESBIEF, Itai Nahshon.
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/cirrus/lg_driver.c,v 1.22 2000/02/21 19:23:00 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/cirrus/lg_driver.c,v 1.24 2000/02/27 02:45:26 alanh Exp $ */
 
 #define EXPERIMENTAL
 
@@ -431,6 +431,8 @@ LgPreInit(ScrnInfoPtr pScrn, int flags)
 	char *mod = NULL;
 	int fbPCIReg, ioPCIReg;
 	char *s;
+
+	if (flags & PROBE_DETECT) return FALSE;
 	
 #ifdef LG_DEBUG
 	ErrorF("LgPreInit\n");
@@ -1544,7 +1546,7 @@ LgScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 		XF86VideoAdaptorPtr *ptr;
 		int n;
 
-		n = xf86XVListGenericAdaptors(&ptr);
+		n = xf86XVListGenericAdaptors(pScrn,&ptr);
 		if (n)
 			xf86XVScreenInit(pScreen, ptr, n);
 	}

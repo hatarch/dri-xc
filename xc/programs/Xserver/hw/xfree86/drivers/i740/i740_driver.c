@@ -25,13 +25,12 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i740/i740_driver.c,v 1.11 2000/02/21 19:23:02 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i740/i740_driver.c,v 1.18 2000/03/06 23:54:09 dawes Exp $ */
 
 /*
  * Authors:
  *   Daryll Strauss <daryll@precisioninsight.com>
  *
- * $PI$
  */
 
 /*
@@ -92,6 +91,8 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "xf86xv.h"
 #include "Xv.h"
+
+#include "vbe.h"
 
 /* Required Functions: */
 static OptionInfoPtr I740AvailableOptions(int chipid, int busid);
@@ -242,6 +243,12 @@ static const char *ramdacSymbols[] = {
     NULL
 };
 
+static const char *vbeSymbols[] = {
+    "VBEInit",
+    "vbeDoEDID",
+    NULL
+};
+
 #ifdef XFree86LOADER
 
 static MODULESETUPPROTO(i740Setup);
@@ -283,7 +290,7 @@ i740Setup(pointer module, pointer opts, int *errmaj, int *errmin)
 	 * might refer to.
 	 */
 	LoaderRefSymLists(vgahwSymbols, cfbSymbols, xaaSymbols, 
-			  xf8_32bppSymbols, ramdacSymbols,
+			  xf8_32bppSymbols, ramdacSymbols, vbeSymbols,
 			  0 /* ddcsymbols */, 0 /* i2csymbols */, 0 /* shadowSymbols */,
 			  0 /* fbdevsymbols */, NULL);
 
@@ -356,9 +363,6 @@ I740Probe(DriverPtr drv, int flags) {
   Bool foundScreen = FALSE;
   EntityInfoPtr pEnt;
 
-  if (flags & PROBE_DETECTISA) return FALSE;
-  if (flags & PROBE_DETECTFBDEV) return FALSE;
-    
   /*
    Find the config file Device sections that match this
    driver, and return if there are none.
@@ -379,10 +383,10 @@ I740Probe(DriverPtr drv, int flags) {
 				  devSections, numDevSections,
 				  drv, &usedChips);
 
-  if (numUsed > 0 && (flags & PROBE_DETECTPCI))
-    return TRUE;
-
-  for (i=0; i<numUsed; i++) {
+  if (numUsed > 0) {
+   if (flags & PROBE_DETECT)
+    foundScreen = TRUE;
+   else for (i=0; i<numUsed; i++) {
     pEnt = xf86GetEntityInfo(usedChips[i]);
 
     if (pEnt->active) {
@@ -408,8 +412,9 @@ I740Probe(DriverPtr drv, int flags) {
       xf86ConfigActivePciEntity(pScrn, usedChips[i], I740PciChipsets, 0, 0, 0, 0, 0);
     }
     xfree(pEnt);
+   }
+   xfree(usedChips);
   }
-  if (numUsed) xfree(usedChips);
 
   /* Look for Real3D based chips */
   numUsed = xf86MatchPciInstances(I740_NAME, PCI_VENDOR_REAL3D,
@@ -417,10 +422,10 @@ I740Probe(DriverPtr drv, int flags) {
 				  devSections, numDevSections,
 				  drv, &usedChips);
 
-  if (numUsed > 0 && (flags & PROBE_DETECTPCI))
-    return TRUE;
-
-  for (i=0; i<numUsed; i++) {
+  if (numUsed > 0) {
+   if (flags & PROBE_DETECT)
+    foundScreen = TRUE;
+   else for (i=0; i<numUsed; i++) {
     pEnt = xf86GetEntityInfo(usedChips[i]);
 
     if (pEnt->active) {
@@ -446,13 +451,26 @@ I740Probe(DriverPtr drv, int flags) {
       xf86ConfigActivePciEntity(pScrn, usedChips[i], I740PciChipsets, 0, 0, 0, 0, 0);
     }
     xfree(pEnt);
+   }
+   xfree(usedChips);
   }
-  if (numUsed) xfree(usedChips);
 
   if (devSections)
     xfree(devSections);
 
   return foundScreen;
+}
+
+extern xf86MonPtr ConfiguredMonitor;
+
+void
+I740ProbeDDC(ScrnInfoPtr pScrn, int index)
+{
+    vbeInfoPtr pVbe;
+    if (xf86LoadSubModule(pScrn, "vbe")) {
+	pVbe = VBEInit(NULL,index);
+	ConfiguredMonitor = vbeDoEDID(pVbe);
+    }
 }
 
 /*
@@ -476,14 +494,6 @@ I740PreInit(ScrnInfoPtr pScrn, int flags) {
 
   if (pScrn->numEntities != 1) return FALSE;
 
-  /* The vgahw module should be loaded here when needed */
-  if (!xf86LoadSubModule(pScrn, "vgahw")) return FALSE;
-
-  xf86LoaderReqSymLists(vgahwSymbols, NULL);
-
-  /* Allocate a vgaHWRec */
-  if (!vgaHWGetHWRec(pScrn)) return FALSE;
-
   /* Allocate driverPrivate */
   if (!I740GetRec(pScrn)) {
     return FALSE;
@@ -493,6 +503,19 @@ I740PreInit(ScrnInfoPtr pScrn, int flags) {
 
   pI740->pEnt = xf86GetEntityInfo(pScrn->entityList[0]);
   if (pI740->pEnt->location.type != BUS_PCI) return FALSE;
+
+  if (flags & PROBE_DETECT) {
+	I740ProbeDDC(pScrn, pI740->pEnt->index);
+	return TRUE;
+  }
+
+  /* The vgahw module should be loaded here when needed */
+  if (!xf86LoadSubModule(pScrn, "vgahw")) return FALSE;
+
+  xf86LoaderReqSymLists(vgahwSymbols, NULL);
+
+  /* Allocate a vgaHWRec */
+  if (!vgaHWGetHWRec(pScrn)) return FALSE;
 
   pI740->PciInfo = xf86GetPciInfoForEntity(pI740->pEnt->index);
   pI740->PciTag = pciTag(pI740->PciInfo->bus, pI740->PciInfo->device,
@@ -1540,7 +1563,7 @@ I740ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
     XF86VideoAdaptorPtr *ptr;
     int n;
     
-    n = xf86XVListGenericAdaptors(&ptr);
+    n = xf86XVListGenericAdaptors(pScrn,&ptr);
     if (n) {
       xf86XVScreenInit(pScreen, ptr, n);
     }

@@ -1,25 +1,30 @@
-<!DOCTYPE linuxdoc PUBLIC "-//XFree86//DTD linuxdoc//EN">
+<!DOCTYPE linuxdoc PUBLIC "-//XFree86//DTD linuxdoc//EN" [
+<!ENTITY % defs SYSTEM "defs.ent"> %defs;
+]>
 
 <article>
 <title>Information for i740 Users
 <author>Precision Insight, Inc.
 <date>18 February 1999
+<ident>
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/i740.sgml,v 1.3 2000/03/04 00:26:30 dawes Exp $
+</ident>
 <toc>
 
 <sect>Supported Hardware
 <p>
 <itemize>
-  <item>Intel 740 based cards
+  <item>Intel 740 based cards.
 </itemize>
 
 
 <sect>Features
 <p>
 <itemize>
-  <item>Full support for 8, 15, 16, 24 and 32 bit per pixel depths.
+  <item>Full support for 8, 15, 16, and 24 bit pixel depths.
   <item>Hardware cursor support to reduce sprite flicker.
   <item>Hardware accelerated 2D drawing engine support for 8, 15, 16 and
-        24 bit per pixel depths.
+        24 bit pixel depths.
   <item>Support for high resolution video modes up to 1600x1200.
   <item>Support for doublescan video modes (e.g., 320x200 and 320x240).
   <item>Support for gamma correction at all pixel depths.
@@ -31,7 +36,8 @@
 <sect>Technical Notes
 <p>
 <itemize>
-  <item>Hardware acceleration is not possible in 32 bit per pixel depth.
+  <item>Hardware acceleration is not possible when using the framebuffer
+	in 32 bit per pixel format.
   <item>Interlace modes cannot be supported.
 </itemize>
 
@@ -87,10 +93,11 @@ initialize the card.  The only lines you need in the "Device"
 section of your XF86Config file are:
 <verb>
        Section "Device"
-           Identifier "i740"
+           Identifier "Intel i740"
+           Driver     "i740"
        EndSection
 </verb>
-or let xf86config or XF86Setup do this for you.
+or let <tt>xf86config</tt> do this for you.
 
 However, if you have problems with auto-detection, you can specify:
 <itemize>
@@ -104,11 +111,13 @@ However, if you have problems with auto-detection, you can specify:
 <sect>Driver Options
 <p>
 <itemize>
-  <item>"hw_cursor" - request hardware cursor (default)
-  <item>"sw_cursor" - software cursor only
-  <item>"no_accel"  - software rendering only
-  <item>"sgram"     - force the use of SGRAM timing info
-  <item>"sdram"     - force the use of SDRAM timing info
+  <item>"NoAccel"  - Turn off hardware acceleration
+  <item>"SWCursor" - Request a software cursor (hardware is default)
+  <item>"SDRAM"    - Force the use of SDRAM timings
+  <item>"SGRAM"    - Force the use of SGRAM timings
+  <item>"SlowRam"  - Force the use of slower ram timings
+  <item>"Dac6Bit"  - Force the use of a 6 Bit Dac (8 Bit is the default)
+  <item>"UsePIO    - Force the use of programmed IO (Memory mapped is the default)
 </itemize>
 
 Note: the i740 X server should automatically detect whether your
@@ -119,15 +128,17 @@ if it is incorrectly detected.
 <sect>Known Limitations
 <p>
 <itemize>
-  <item>Certain drawing operations are very slow when using 24 bit per
-        pixel depth mode.  We hope to fix this in a future release.
+  <item>Certain drawing operations are very slow when using 24 bit
+        pixel depth mode.
 </itemize>
 
 
 <sect>Author
 <p>
 <itemize>
-   <item>Kevin E. Martin <it>&lt;kevin@precisioninsight.com&gt;</it>
+   <item>Original version by Kevin E Martin
+	<email>kevin@precisioninsight.com</email>
+   <item>Daryll Strauss <email>daryll@precisioninsight.com</email>
 </itemize>
 
 This driver was donated to The XFree86 Project by:
@@ -140,8 +151,5 @@ This driver was donated to The XFree86 Project by:
 <htmlurl name="http://www.precisioninsight.com"
           url="http://www.precisioninsight.com">
 
-<verb>
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/i740.sgml,v 1.2 1999/08/23 06:18:34 dawes Exp $
-</verb>
 
 </article>

@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/config/cf/xf86site.def,v 3.153 1999/12/03 19:17:17 eich Exp $
+XCOMM $XFree86: xc/config/cf/xf86site.def,v 3.159 2000/03/07 15:23:00 dawes Exp $
 /******************************************************************************/
 /*
  * This file is to provide a quick method for most people to change the
@@ -24,6 +24,13 @@ XCOMM $XFree86: xc/config/cf/xf86site.def,v 3.153 1999/12/03 19:17:17 eich Exp $
  *
 #define InstallEmptyHostDef
  */
+
+/*
+ * If you want to enable some developer settings, like more verbose
+ * compiler warnings, uncomment this.
+ *
+#define XFree86Devel	YES
+*/
 
 /*
  * If using GCC 2.x on a system where it isn't the default, uncomment
@@ -327,7 +334,7 @@ XCOMM $XFree86: xc/config/cf/xf86site.def,v 3.153 1999/12/03 19:17:17 eich Exp $
  * To disable support for TrueType fonts, uncomment these.
  *
 #define BuildFreeType		NO
-#define BuildXTT		NO
+#define BuildXTrueType		NO
  */
 
 /*
@@ -402,8 +409,8 @@ XCOMM $XFree86: xc/config/cf/xf86site.def,v 3.153 1999/12/03 19:17:17 eich Exp $
 /*
  * Select the XInput devices you want by uncommenting this.
  *
-#define XInputDrivers dynapro elo2300 elographics magellan microtouch \
-	mutouch spaceorb wacom
+#define XInputDrivers mouse dynapro elo2300 elographics magellan microtouch \
+	mutouch spaceorb wacom void
  */
 
 /*
@@ -628,25 +635,45 @@ XCOMM $XFree86: xc/config/cf/xf86site.def,v 3.153 1999/12/03 19:17:17 eich Exp $
  */
 
 /*
- * By default, XF86Contrib is defined so build only those parts of
- * of the contrib distribution supported by XFree86.  To prevent this
- * from being defined, uncomment the following.
+ * To build/install X specs docs, uncomment the following.
+ * The SpecsDocDirs setting here is recommended because it covers
+ * the docs that XFree86 has changed or added.
  *
-#define DontDefineXF86Contrib
+#define BuildSpecsDocs		YES
+#define SpecsDocDirs		GL Xext Xv xterm
+ */
+
+/*
+ * To build all specs docs, not just those listed in SpecsDocDirs, uncomment
+ * the following.
+ *
+#define BuildAllSpecsDocs	YES
  */
 
 /* 
  * To enable building the glide driver, you need to define 
- * HasGlide to YES and set the GlideIncDir variable. 
- * HasGlide is per default NO.
+ * HasGlide2 to YES and set the Glide2IncDir variable. 
+ * HasGlide2 is per default NO.
  *
-#define HasGlide YES
+#define HasGlide2 YES
  */
 
 /*
  * Set the path to your Glide include files.
  *
-#define GlideIncDir /usr/include/glide
+#define Glide2IncDir /usr/include/glide
+ */
+
+/* 
+ * The 3Dfx 3D DRI driver requires glide 3.
+ *
+#define HasGlide3 YES
+ */
+
+/*
+ * Set the path to your Glide 3 include files.
+ *
+#define Glide3IncDir /usr/include/glide3
  */
 
 /*
@@ -655,3 +682,5 @@ XCOMM $XFree86: xc/config/cf/xf86site.def,v 3.153 1999/12/03 19:17:17 eich Exp $
  *
 #define X86EMU_LIBPATH /usr/local/lib
  */ 
+
+

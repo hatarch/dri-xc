@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/rendition/vramdac.h,v 1.3 1999/10/13 04:21:24 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/rendition/vramdac.h,v 1.4 2000/02/25 21:03:07 dawes Exp $ */
 /*
  * file vramdac.h
  *
@@ -39,9 +39,10 @@
 int v_initdac(ScrnInfoPtr pScreenInfo, vu8 bpp, vu8 doubleclock);
 void v_enablecursor(ScrnInfoPtr pScreenInfo, int type, int size);
 void v_movecursor(ScrnInfoPtr pScreenInfo, vu16 x, vu16 y, vu8 xo, vu8 yo);
-void v_setcursorcolor(ScrnInfoPtr pScreenInfo, vu32 fg, vu32 bg);
+void v_setcursorcolor(ScrnInfoPtr pScreenInfo, vu32 bg, vu32 fg);
 void v_loadcursor(ScrnInfoPtr pScreenInfo, vu8 type, vu8 *cursorimage);
-void v_setpalette(ScrnInfoPtr pScreenInfo, vu8 start, vu8 count, vu8 *table);
+void v_setpalette(ScrnInfoPtr pScreenInfo, int numColors, int *indices,
+		  LOCO *colors, VisualPtr pVisual);
 
 
 

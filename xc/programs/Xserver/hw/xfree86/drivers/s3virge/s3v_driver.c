@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3virge/s3v_driver.c,v 1.49 2000/02/15 18:01:13 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3virge/s3v_driver.c,v 1.54 2000/03/06 22:59:29 dawes Exp $ */
 
 /*
 Copyright (C) 1994-1999 The XFree86 Project, Inc.  All Rights Reserved.
@@ -121,9 +121,9 @@ static int pix24bpp = 0;
 
 #define S3VIRGE_NAME "S3VIRGE"
 #define S3VIRGE_DRIVER_NAME "s3virge"
-#define S3VIRGE_VERSION_NAME "0.11.0"
-#define S3VIRGE_VERSION_MAJOR   0
-#define S3VIRGE_VERSION_MINOR   11
+#define S3VIRGE_VERSION_NAME "1.0.0"
+#define S3VIRGE_VERSION_MAJOR   1
+#define S3VIRGE_VERSION_MINOR   0
 #define S3VIRGE_PATCHLEVEL      0
 #define S3VIRGE_DRIVER_VERSION ((S3VIRGE_VERSION_MAJOR << 24) | \
 				(S3VIRGE_VERSION_MINOR << 16) | \
@@ -501,9 +501,6 @@ S3VProbe(DriverPtr drv, int flags)
     
     PVERB5("	S3VProbe begin\n");
 
-    if (flags & PROBE_DETECTISA) return FALSE;
-    if (flags & PROBE_DETECTFBDEV) return FALSE;
-    
     if ((numDevSections = xf86MatchDevice(S3VIRGE_DRIVER_NAME,
 					  &devSections)) <= 0) {
 	/*
@@ -527,10 +524,9 @@ S3VProbe(DriverPtr drv, int flags)
     if (numUsed <= 0)
 	return FALSE;
 
-    if (flags & PROBE_DETECTPCI)
-	return TRUE;
-
-    for (i = 0; i < numUsed; i++) {
+    if (flags & PROBE_DETECT)
+	foundScreen = TRUE;
+    else for (i = 0; i < numUsed; i++) {
 	/* Allocate a ScrnInfoRec and claim the slot */
 	ScrnInfoPtr pScrn = xf86AllocateScreen(drv, 0);
 	
@@ -577,6 +573,8 @@ S3VPreInit(ScrnInfoPtr pScrn, int flags)
     
     vgaHWPtr hwp;
     int vgaCRIndex, vgaCRReg, vgaIOBase;
+
+    if (flags & PROBE_DETECT) return FALSE;
     
     PVERB5("	S3VPreInit 1\n");
     	      
@@ -803,7 +801,7 @@ S3VPreInit(ScrnInfoPtr pScrn, int flags)
 
     if (xf86GetOptValFreq(S3VOptions, OPTION_REFCLK, OPTUNITS_MHZ, &real)) {
 	ps3v->REFCLK = (int)(real * 1000.0);
-	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Option: set_mclk set to %1.3f Mhz\n",
+	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Option: set_refclk set to %1.3f Mhz\n",
 		   ps3v->REFCLK / 1000.0 );
     } else
    	ps3v->REFCLK = 0;
@@ -2452,7 +2450,7 @@ S3VScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	XF86VideoAdaptorPtr *ptr;
 	int n;
 
-	n = xf86XVListGenericAdaptors(&ptr);
+	n = xf86XVListGenericAdaptors(pScrn,&ptr);
 	if (n) {
 	    xf86XVScreenInit(pScreen, ptr, n);
 	}

@@ -6,10 +6,10 @@
 
 <title>Driver Status for XFree86&trade; &relvers;
 <author>The XFree86 Project, Inc
-<date>12 February 2000
+<date>3 March 2000
 
 <ident>
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/Status.sgml,v 1.13 2000/02/21 22:29:08 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/Status.sgml,v 1.15 2000/03/03 21:28:10 dawes Exp $
 </ident>
 
 <abstract>
@@ -89,7 +89,6 @@ dependencies/limitations, other architectures known to work on
 	Support (including acceleration?) for the AT24, AT25 and AT3D.
 	This support is provided by the "apm" driver.  This driver
 	currently has only incomplete support for the AP6422.
-	NEED TO CHECK IF THESE CARDS WILL WORK WITH fbdev.
 
 <tag>Summary:</tag>
 	The AP6422 is supported in &legacyvers; but not fully in
@@ -109,7 +108,6 @@ dependencies/limitations, other architectures known to work on
 <tag>&relvers;:</tag>
 	No native support for these chipsets, because the old driver
 	has not been ported.
-	NEED TO CHECK IF THESE CARDS WILL WORK WITH fbdev.
 
 <tag>Summary:</tag>
 	No ARK Logic chips are supported in &relvers;.
@@ -161,7 +159,6 @@ dependencies/limitations, other architectures known to work on
 <tag>&relvers;:</tag>
 	No native support for these chipsets, because the old drivers
 	have not been ported.
-	NEED TO CHECK IF THESE CARDS WILL WORK WITH fbdev.
 
 <tag>Summary:</tag>
 	No Avance Logic chips are supported in &relvers;.
@@ -203,7 +200,6 @@ dependencies/limitations, other architectures known to work on
 	Support (accelerated) for the Alpine (5430, 5434, 5436, 5446,
 	5480), and Laguna (5462, 5464, 5465) chips is provided by the
 	"cirrus" driver.
-	NEED TO CHECK IF THE OTHERS WILL WORK WITH fbdev.
 
 <tag>Summary:</tag>
 	The following chips are supported in &legacyvers; but not in
@@ -249,7 +245,6 @@ dependencies/limitations, other architectures known to work on
 <tag>&relvers;:</tag>
 	A preliminary port of the driver is available, but it isn't
 	ready for widespread use.
-	NEED TO CHECK IF THESE CARDS WILL WORK WITH fbdev.
 
 <tag>Summary:</tag>
 	No Cyrix chips are well-supported in &relvers;.
@@ -266,7 +261,6 @@ dependencies/limitations, other architectures known to work on
 <tag>&relvers;:</tag>
 	No native support for this chipset, because the old driver
 	has not been ported.
-	NEED TO CHECK IF THESE CARDS WILL WORK WITH fbdev.
 
 <tag>Summary:</tag>
 	No Epson chips are supported in &relvers;.
@@ -285,7 +279,6 @@ dependencies/limitations, other architectures known to work on
 <tag>&relvers;:</tag>
 	No native support for this chipset, because the old driver
 	has not been ported.
-	NEED TO CHECK IF THESE CARDS WILL WORK WITH fbdev.
 
 <tag>Summary:</tag>
 	No Genoa chips are supported in &relvers;.
@@ -328,7 +321,6 @@ dependencies/limitations, other architectures known to work on
 <tag>&relvers;:</tag>
 	No native support for these chipsets, because the old driver
 	has not been ported.
-	NEED TO CHECK IF THESE CARDS WILL WORK WITH fbdev.
 
 <tag>Summary:</tag>
 	No IIT chips are supported in &relvers;.
@@ -347,12 +339,13 @@ dependencies/limitations, other architectures known to work on
 
 <tag>&relvers;:</tag>
 	Support (accelerated) for the Intel i740 is provided by the
-	"i740" driver.  The i810 driver has not yet been ported and/or
-	contributed.
+	"i740" driver, and support for the Intel i810 is provided by
+	the "i810" driver.  The "i810" driver is currently Linux-only,
+	and requires the agpgart.o kernel module.
 
 <tag>Summary:</tag>
-	The i740 is supported in both version, but the i810 is not supported
-	in &relvers; or on non-Linux/x86 platforms.
+	The i740 and i810 are supported in both versions, but the i810 is
+	only supported on Linux/x86 platforms at present.
 
 </descrip>
 
@@ -387,7 +380,6 @@ dependencies/limitations, other architectures known to work on
 <tag>&relvers;:</tag>
 	No native support for this chipset, because the old driver
 	has not been ported.
-	NEED TO CHECK IF THESE CARDS WILL WORK WITH fbdev.
 
 <tag>Summary:</tag>
 	No MX (???) chips are supported in &relvers;.
@@ -406,7 +398,6 @@ dependencies/limitations, other architectures known to work on
 <tag>&relvers;:</tag>
 	No native support for this chipset, because the old driver
 	has not been ported.
-	NEED TO CHECK IF THESE CARDS WILL WORK WITH fbdev.
 
 <tag>Summary:</tag>
 	No NCR chips are supported in &relvers;.
@@ -462,7 +453,6 @@ dependencies/limitations, other architectures known to work on
 <tag>&relvers;:</tag>
 	No native support for these chipsets, because the old driver
 	has not been ported.
-	NEED TO CHECK IF THESE CARDS WILL WORK WITH fbdev.
 
 <tag>Summary:</tag>
 	No Number Nine chips are supported in &relvers;.
@@ -480,7 +470,6 @@ dependencies/limitations, other architectures known to work on
 <tag>&relvers;:</tag>
 	No native support for these chipsets, because the old driver
 	has not been ported.
-	NEED TO CHECK IF THESE CARDS WILL WORK WITH fbdev.
 
 <tag>Summary:</tag>
 	No Oak chips are supported in &relvers;.
@@ -500,7 +489,6 @@ dependencies/limitations, other architectures known to work on
 <tag>&relvers;:</tag>
 	No native support for these chipsets, because the old driver
 	has not been ported.
-	NEED TO CHECK IF THESE CARDS WILL WORK WITH fbdev.
 
 <tag>Summary:</tag>
 	No Paradise/Western Digital chips are supported in &relvers;.
@@ -519,7 +507,6 @@ dependencies/limitations, other architectures known to work on
 <tag>&relvers;:</tag>
 	No native support for these chipsets, because the old driver
 	has not been ported.
-	NEED TO CHECK IF THESE CARDS WILL WORK WITH fbdev.
 
 <tag>Summary:</tag>
 	No RealTek chips are supported in &relvers;.
@@ -587,9 +574,8 @@ dependencies/limitations, other architectures known to work on
 	there are some problems with it in this version.
 
 <tag>Summary:</tag>
-	Support for the older (CHECK: are they all older than the
-	supported chips?) chips: 86C201, 86C202 and 620,
-	is only available in &legacyvers;.
+	Support for the 86C201, 86C202, 86C215, 86C225, 5597 and 5598
+	is currently only available in &legacyvers;.
 
 </descrip>
 
@@ -604,7 +590,6 @@ dependencies/limitations, other architectures known to work on
 <tag>&relvers;:</tag>
 	No native support for these chipsets, because the driver
 	has not been ported.
-	NEED TO CHECK IF THESE CARDS WILL WORK WITH fbdev.
 
 <tag>Summary:</tag>
 	No SMI chips are supported in &relvers;.
@@ -632,7 +617,6 @@ dependencies/limitations, other architectures known to work on
 	Cyber9397, Cyber9520, Cyber9397/DVD, Cyber9525/DVD, 3DImage975,
 	3DImage875, Blade3D, CyberBlade/i7, CyberBlade/DSTN/i7 and
 	CyberBlade/i1 is provided by the "trident" driver.
-	NEED TO CHECK IF THE OTHERS WILL WORK WITH fbdev.
 
 <tag>Summary:</tag>
 	The following (older) chipsets that are supported in &legacyvers;
@@ -676,7 +660,6 @@ dependencies/limitations, other architectures known to work on
 <tag>&relvers;:</tag>
 	No native support for these chipsets, because the old driver
 	has not been ported.
-	NEED TO CHECK IF THESE CARDS WILL WORK WITH fbdev.
 
 <tag>Summary:</tag>
 	No Video 7 chips are supported in &relvers;.
@@ -694,7 +677,6 @@ dependencies/limitations, other architectures known to work on
 <tag>&relvers;:</tag>
 	No native support for these chipsets, because the old drivers
 	have not been ported.
-	NEED TO CHECK IF THESE CARDS WILL WORK WITH fbdev.
 
 <tag>Summary:</tag>
 	No Weitek chips are supported in &relvers;.

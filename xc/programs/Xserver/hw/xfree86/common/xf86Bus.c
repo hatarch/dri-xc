@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Bus.c,v 1.43 2000/02/12 23:59:09 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Bus.c,v 1.44 2000/03/05 23:47:44 dawes Exp $ */
 /*
  * Copyright (c) 1997-1999 by The XFree86 Project, Inc.
  */
@@ -2357,15 +2357,15 @@ xf86PostPreInit()
 	needRAC = TRUE;
 
 #ifdef XFree86LOADER
-    ErrorF("do I need RAC?\n");
+    xf86MsgVerb(X_INFO, 3, "do I need RAC?");
     
     if (needRAC) {
-	ErrorF("  Yes, I do.\n");
+	xf86ErrorFVerb(3, "  Yes, I do.\n");
 	
 	if (!xf86LoadOneModule("rac",NULL))
 	    FatalError("Cannot load RAC module\n");
     } else
-	ErrorF("  No, I don't.\n");
+	xf86ErrorFVerb(3, "  No, I don't.\n");
 #endif    
  	
     xf86MsgVerb(X_INFO, 3, "resource ranges after preInit:\n");

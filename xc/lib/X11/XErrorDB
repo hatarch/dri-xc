@@ -19,7 +19,7 @@
 ! other dealings in this Software without prior written authorization
 ! from The Open Group.
 !
-! $XFree86: xc/lib/X11/XErrorDB,v 3.30 2000/02/10 22:33:22 dawes Exp $
+! $XFree86: xc/lib/X11/XErrorDB,v 3.32 2000/02/29 18:29:01 dawes Exp $
 !
 ! these are used in XGetErrorMessage.
 XlibMessage.XError: X Error of failed request
@@ -759,13 +759,21 @@ XRequest.XINERAMA.0: XINERAMAQueryVersion
 XRequest.XINERAMA.1: XINERAMAGetState
 XRequest.XINERAMA.2: XINERAMAGetScreenCount
 XRequest.XINERAMA.3: XINERAMAGetScreenSize
+XRequest.XINERAMA.4: XINERAMAIsActive
+XRequest.XINERAMA.5: XINERAMAQueryScreens
 ! XF86Rush extension, not a standard spec
 Xrequest.XFree86-Rush.0: XF86RushQueryVersion
 Xrequest.XFree86-Rush.1: XF86RushLockPixmap
 Xrequest.XFree86-Rush.2: XF86RushUnlockPixmap
 Xrequest.XFree86-Rush.3: XF86RushUnlockAllPixmaps
-Xrequest.XFree86-Rush.4: XF86RushSetCopyMode
-Xrequest.XFree86-Rush.5: XF86RushSetPixelStride
+Xrequest.XFree86-Rush.4: XF86RushGetCopyMode
+Xrequest.XFree86-Rush.5: XF86RushSetCopyMode
+Xrequest.XFree86-Rush.6: XF86RushGetPixelStride
+Xrequest.XFree86-Rush.7: XF86RushSetPixelStride
+Xrequest.XFree86-Rush.8: XF86RushOverlayPixmap
+Xrequest.XFree86-Rush.9: XF86RushStatusRegOffset
+Xrequest.XFree86-Rush.10: XF86RushAT3DEnableRegs
+Xrequest.XFree86-Rush.11: XF86RushAT3DDisableRegs
 ! XVideo
 Xrequest.XVideo.0: XvQueryExtension
 Xrequest.XVideo.1: XvQueryAdaptors

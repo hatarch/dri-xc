@@ -1,4 +1,4 @@
-XCOMM platform:  $XFree86: xc/config/cf/OpenBSD.cf,v 3.27 2000/02/11 18:06:37 dawes Exp $
+XCOMM platform:  $XFree86: xc/config/cf/OpenBSD.cf,v 3.30 2000/03/07 01:30:40 dawes Exp $
 XCOMM
 XCOMM $OpenBSD: OpenBSD.cf,v 1.33 1998/09/27 04:52:48 rahnds Exp $
 XCOMM
@@ -46,6 +46,20 @@ XCOMM operating system:  OSName (OSMajorVersion./**/OSMinorVersion./**/OSTeenyVe
 
 #define HasVarRun		YES
 #define HasVarDb		YES
+
+/*
+ * Multi-thread safe libs 
+ */	
+#if OSMajorVersion == 2 && OSMinorVersion >= 6 || OSMajorVersion >= 3
+#define HasPosixThreads		YES
+#define ThreadedX		YES
+#define BuildThreadStubLibrary  YES 
+#define NeedUIThrStubs          YES 
+#define HasThreadSafeAPI	YES
+#define SystemMTDefines		-D_REENTRANT
+#define ThreadsCompileFlags	-pthread
+#define ThreadsLibraries 	-lc_r
+#endif
 
 /*
  * Compiler Features
@@ -142,7 +156,6 @@ XCOMM operating system:  OSName (OSMajorVersion./**/OSMinorVersion./**/OSTeenyVe
 
 #define HasBsdMake		YES
 
-#define StripInstalledPrograms	YES
 #define BuildCyrillicFonts	YES
 #define GzipFontCompression	YES
 #define DefaultUserPath		/bin:/usr/bin:/usr/local/bin:$(BINDIR)
@@ -265,13 +278,6 @@ install:: fonts.alias							@@\
 	$(RM) _fonts.alias
 #endif /* InstallFontAliasesNoComment */
 
-/* We now only use the XFree86 tree - thus we can define this
- * independent of the architecture
- */
-#ifndef XF86Contrib
-#define XF86Contrib
-#endif
-
 /*
  * Architecture specific sections - put all architecture dependent
  * options and setting here into the correct section
@@ -329,7 +335,7 @@ install:: fonts.alias							@@\
 
 /* 2.7 and later will have support for setting MTRRs */
 #ifndef HasMTRRSupport
-#if OSMajorVersion > 2 || (OSMajorVersion == 2 && OSMinorVersion >= 6)
+#if OSMajorVersion > 2 || (OSMajorVersion == 2 && OSMinorVersion > 6)
 #define HasMTRRSupport		YES
 #else
 #define HasMTRRSupport		NO

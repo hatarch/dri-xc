@@ -1,14 +1,19 @@
-<!DOCTYPE linuxdoc PUBLIC "-//XFree86//DTD linuxdoc//EN">
+<!DOCTYPE linuxdoc PUBLIC "-//XFree86//DTD linuxdoc//EN" [
+<!ENTITY % defs SYSTEM "defs.ent"> %defs;
+]>
 
 <article>
 <title>Information for Cyrix Chipset Users
 <author>The XFree86 Project Inc.
-<date>22 June 1999
+<date>7 March 2000
+<ident>
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/cyrix.sgml,v 1.3 2000/03/08 05:38:43 dawes Exp $
+</ident>
 <toc>
 
 <sect>Supported hardware <p>
 
-This driver (as used in the SVGA (VGA256), VGA16 and VGA_Mono servers) 
+This driver
 supports a single chipset `mediagx' that should work on the following Cyrix
 CPUs with integrated graphics:
 
@@ -20,62 +25,38 @@ CPUs with integrated graphics:
 
 <sect>Features <p>
 <itemize>
-<item>accelerated
-<item>hardware cursor
-<item>support color depths 1, 4, 8 and 16
+<item>Rather sparse (color depth hardcoded to 8)
 </itemize>
 
 <sect>XF86Config Option <p>
 <descrip>
 <tag>Option "sw_cursor"</tag>
-disable the hardware cursor.
+disable the hardware cursor. (Code not verified yet!)
 <tag>Option "no_accel"</tag>
 completely disables acceleration. Usually not recommended.
 </descrip>
 
 <sect>Bugs and Limitations<p>
 <itemize>
+<item>As a first cut at the new design, known problems are everywhere.
+The console font is corrupted upon exit.  The server seems stable if
+the virtual desktop and resolution size match.  I found 1024x768 usable
+and that's why I released this version.  Geeks can have fun with this
+but NEWBIES should use the 3.3.3.1 release instead!
 <item>On some older chipsets, the driver may trigger an illegal instruction
 just after probing for the ``scratchpad size''.  If this is the case,
-email to hecker@cat.dfrc.nasa.gov with the output of 
+email to <email>hecker@cat.dfrc.nasa.gov</email> with the output of 
 <verb>
-XF86_SVGA -probeonly -verbose
+XFree86 -probeonly -verbose
 </verb>
 and this will be fixed.
-<item>There are limitations to the modeline values that can be specified.
-Particularly, the difference between the first two horizontal
-timings (e.g. 640 656, 1024 1048) must be at least 16 and at most 24.
-The modeline values are not used in the 3.3.4 server since there is a
-static array used to load the registers.  The modeline only identifies
-that a particular resolution is desired.  The standard VESA modes up
-to 1280x768 are supported.  For more specific information, consult
-the source code.
-<item>The 4 colour server is slow due to the VGA banking mode used.
-Moreover,
-it does not work the way it is run by XF86Setup, which is probably
-due to the timing limitations.
-<item>The 3.3.4 server MAY totally hang the machine at times.  It is
-reported to be stable on a BSD platform using twm.  It has crashed
-when using resolutions greater than 800x600 on a Linux (Debian 
-based) system using wm as the window manager.  The safest course is
-to use the 3.3.3.1 server instead.  Efforts are under way to resolve
-this issue and provide a more robust server under the 4.x release.
-
 </itemize>
 
 <sect>Authors<p>
 <itemize>
-<item>Annius Groenink <it>&lt;Annius.Groenink@cwi.nl&gt;</it>
-<item>Dirk Hohndel <it>&lt;hohndel@XFree86.org&gt;</it>
-<item>Brian Falardeau 
-<item>Special thanks to Cyrix and Wyse for helping us with the development of
-this server.  Brian, a Cyrix employee, made the 3.3.4 update possible since
-the new 4.0 server has been our top priority.
+<item>Richard Hecker <email>hecker@cat.dfrc.nasa.gov</email>
 </itemize>
 
-<verb>
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/cyrix.sgml,v 1.2 1999/08/23 06:18:33 dawes Exp $
-</verb>
 
 </article>
 

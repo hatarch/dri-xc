@@ -24,8 +24,9 @@
  * OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
  * SUCH DAMAGE.
  *
- *	$Id$
+ *	Id: fontcacheP.h,v 1.6 1999/01/31 12:43:53 akiyama Exp $
  */
+/* $XFree86: xc/include/extensions/fontcacheP.h,v 1.4 2000/03/01 01:04:21 dawes Exp $ */
 
 #ifndef _FONTCACHEP_H_
 #define _FONTCACHEP_H_
@@ -54,7 +55,7 @@ struct fc_cache_statistics {
 typedef struct fc_cache_settings FontCacheSettings, *FontCacheSettingsPtr;
 typedef struct fc_cache_statistics FontCacheStatistics, *FontCacheStatisticsPtr;
 
-int	FontCahceChangeSettings(FontCacheSettingsPtr /* cinfo */);
+int	FontCacheChangeSettings(FontCacheSettingsPtr /* cinfo */);
 void	FontCacheGetSettings(FontCacheSettingsPtr /* cinfo */);
 void	FontCacheGetStatistics(FontCacheStatisticsPtr /* cstats */);
 

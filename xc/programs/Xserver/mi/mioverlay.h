@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/mi/mioverlay.h,v 3.2 2000/02/12 05:43:26 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/mi/mioverlay.h,v 3.3 2000/02/29 00:16:03 mvojkovi Exp $ */
 
 #ifndef __MIOVERLAY_H
 #define __MIOVERLAY_H
@@ -23,5 +23,6 @@ Bool miOverlayCollectUnderlayRegions(WindowPtr, RegionPtr*);
 void miOverlayComputeCompositeClip(GCPtr, WindowPtr);
 Bool miOverlayCopyUnderlay(ScreenPtr);
 void miOverlaySetTransFunction(ScreenPtr, miOverlayTransFunc);
+void miOverlaySetRootClip(ScreenPtr, Bool);
 
 #endif /* __MIOVERLAY_H */

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/xf8_32bpp/cfbgcmisc.c,v 1.2 2000/02/11 06:33:46 mvojkovi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/xf8_32bpp/cfbgcmisc.c,v 1.3 2000/02/29 00:17:16 mvojkovi Exp $ */
 
 #include "X.h"
 #include "Xmd.h"
@@ -51,8 +51,6 @@ GCFuncs cfb32GCFuncs_Underlay = {
 static void
 cfb32DestroyGC_Underlay(GCPtr pGC)
 {
-    cfb8_32GCPtr pGCPriv = CFB8_32_GET_GC_PRIVATE(pGC);
-
     if (pGC->freeCompClip)
         REGION_DESTROY(pGC->pScreen, pGC->pCompositeClip);
 

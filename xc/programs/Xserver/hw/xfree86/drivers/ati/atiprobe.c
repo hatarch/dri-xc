@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atiprobe.c,v 1.17 2000/02/18 12:19:32 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atiprobe.c,v 1.19 2000/03/07 16:13:36 tsi Exp $ */
 /*
  * Copyright 1997 through 2000 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
  *
@@ -714,7 +714,9 @@ ATIAssignVGA
         {
             /*
              * Some adapters are reputed to append ATI extended VGA registers
-             * to the VGA Graphics controller registers.
+             * to the VGA Graphics controller registers.  In particular, 0x01CE
+             * cannot, in general, be used in a PCI environment due to routing
+             * of I/O through the bus tree.
              */
             pATI->CPIO_VGAWonder = GRAX;
             ATIVGAWonderProbe(pATI, p8514, ProbeFlags);
@@ -832,14 +834,6 @@ ATIProbe
         ATIPtrs[nATIPtr - 1] = (_p);                                       \
         (_p)->iEntity = -2;                                                \
     } while (0)
-
-    /*
-     * This driver doesn't invoke, nor depend on, any support for fbdev.  Also,
-     * temporarily disable -configure support until it gets fixed to not depend
-     * on optional driver behaviour.
-     */
-    if (flags & (PROBE_DETECTFBDEV | PROBE_DETECTPCI | PROBE_DETECTISA))
-        return FALSE;
 
     if (!(flags & PROBE_DETECT))
     {
@@ -1519,7 +1513,17 @@ NoVGAWonder:;
                 ((pATI->Adapter != ATI_ADAPTER_8514A) ||
                  ((pATI->VGAAdapter != ATI_ADAPTER_VGA) &&
                   (pATI->VGAAdapter != ATI_ADAPTER_NONE))))
+            {
                 nAdapter++;
+                pGDev = xf86AddDeviceToConfigure(ATI_DRIVER_NAME,
+                    pATI->PCIInfo, ATI_CHIPSET_ATI);
+                if (pGDev)
+                {
+                    /* Fill in additional information */
+                    pGDev->vendor = ATI_NAME;
+                    pGDev->chipset = (char *)ATIChipsetNames[ATI_CHIPSET_ATI];
+                }
+            }
 
             xfree(pATI);
         }

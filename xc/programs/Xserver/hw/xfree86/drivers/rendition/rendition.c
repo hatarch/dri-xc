@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/rendition/rendition.c,v 1.24 2000/02/21 19:23:07 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/rendition/rendition.c,v 1.30 2000/03/06 23:54:12 dawes Exp $ */
 /*
  * Copyright (C) 1998 The XFree86 Project, Inc.  All Rights Reserved.
  *
@@ -59,6 +59,8 @@
 #include "vmodes.h"
 #include "vvga.h"
 #include "accel.h"
+#include "vramdac.h"
+#include "rendition_shadow.h"
 
 /*
  * defines
@@ -97,6 +99,7 @@ static Bool renditionUnmapMem(ScrnInfoPtr pScreenInfo);
 static xf86MonPtr renditionDDC(ScrnInfoPtr pScreenInfo);
 static unsigned int renditionDDC1Read (ScrnInfoPtr pScreenInfo);
 
+static void renditionLoadPalette(ScrnInfoPtr, int, int *, LOCO *, VisualPtr);
 
 /* 
  * global data
@@ -107,7 +110,9 @@ OptionInfoRec renditionOptions[]={
     { OPTION_SW_CURSOR, "SW_Cursor", OPTV_BOOLEAN, {0}, FALSE },
     { OPTION_NOACCEL,   "NoAccel",  OPTV_BOOLEAN, {0}, FALSE },
     { OPTION_OVERCLOCK_MEM,"Overclock_Mem",  OPTV_BOOLEAN, {0}, FALSE },
-    { OPTION_NO_DDC,    "NoDDC",    OPTV_BOOLEAN, {0}, FALSE },    
+    { OPTION_NO_DDC,    "NoDDC",    OPTV_BOOLEAN, {0}, FALSE },
+    { OPTION_SHADOW_FB, "ShadowFB", OPTV_BOOLEAN, {0}, FALSE },
+    { OPTION_ROTATE,    "Rotate",   OPTV_ANYSTR,  {0}, FALSE },
     { -1,                NULL,      OPTV_NONE,    {0}, FALSE }
 };
 
@@ -185,6 +190,13 @@ static const char *fbSymbols[]={
     NULL
 };
 
+static const char *shadowfbSymbols[] = {
+    "ShadowFBInit",
+    NULL
+};
+
+
+
 #ifdef XFree86LOADER
 
 /* Module loader interface */
@@ -218,7 +230,7 @@ renditionSetup(pointer Module, pointer Options, int *ErrorMajor,
         xf86AddDriver(&RENDITION, Module, 0);
         LoaderRefSymLists(vgahwSymbols, ramdacSymbols, fbSymbols, 
 			  xaaSymbols, ddcSymbols, int10Symbols,
-			  NULL);
+			  shadowfbSymbols, NULL);
         return (pointer)TRUE;
     }
 
@@ -253,8 +265,7 @@ static PciChipsets renditionPCIchipsets[] = {
  * functions
  */
 
-static
-OptionInfoPtr
+static OptionInfoPtr
 renditionAvailableOptions(int chipid, int busid)
 {
     return renditionOptions;
@@ -283,9 +294,6 @@ renditionProbe(DriverPtr drv, int flags)
     int *usedChips;
     int c;
 
-    if (flags & PROBE_DETECTISA) return FALSE;
-    if (flags & PROBE_DETECTFBDEV) return FALSE;
-
     /* Find the config file Device sections that match this
      * driver, and return if there are none. */
     if ((numDevSections=xf86MatchDevice(RENDITION_NAME, &devSections)) <= 0)
@@ -297,10 +305,15 @@ renditionProbe(DriverPtr drv, int flags)
                     renditionChipsets, renditionPCIchipsets, 
                     devSections, numDevSections, drv, &usedChips);
 
-	if (numUsed > 0 && (flags & PROBE_DETECTPCI))
-	    return TRUE;
+	if (devSections)
+	    xfree(devSections);
+	devSections = NULL;
+	if (numUsed <= 0)
+	    return FALSE;
 
-        for (c=0; c<numUsed; c++) {
+        if (flags & PROBE_DETECT)
+            foundScreen = TRUE;
+        else for (c=0; c<numUsed; c++) {
             ScrnInfoPtr pScrn;
             /* Allocate a ScrnInfoRec and claim the slot */
             pScrn=xf86AllocateScreen(drv, 0);
@@ -320,10 +333,8 @@ renditionProbe(DriverPtr drv, int flags)
             xf86ConfigActivePciEntity(pScrn, usedChips[c],
                     renditionPCIchipsets, NULL, NULL, NULL, NULL, NULL);
         }
-        if (numUsed > 0)
-            xfree(usedChips);
     }
-    xfree(devSections);
+    xfree(usedChips);
     return foundScreen;
 }
 
@@ -451,7 +462,9 @@ renditionPreInit(ScrnInfoPtr pScreenInfo, int flags)
     const char       *Sym;
     vgaHWPtr          pvgaHW;
     renditionPtr      pRendition;
+    char             *in_string;
     
+    if (flags & PROBE_DETECT) return FALSE;
 
 #ifdef DEBUG
     ErrorF("Rendition: renditionPreInit() called\n");
@@ -550,7 +563,7 @@ renditionPreInit(ScrnInfoPtr pScreenInfo, int flags)
 
     /* determine colour weights */
     pScreenInfo->rgbBits=8;
-
+    
     if (pScreenInfo->depth > 8) {
       rgb defaultWeight = {0, 0, 0};
       rgb defaultMask = {0, 0, 0};
@@ -654,8 +667,54 @@ renditionPreInit(ScrnInfoPtr pScreenInfo, int flags)
     }
     xf86LoaderReqSymLists(vgahwSymbols, NULL);
 
+
+    pRendition->board.shadowfb=TRUE;
+
+    if ((in_string = xf86GetOptValString(renditionOptions, OPTION_ROTATE))) {
+      if(!xf86NameCmp(in_string, "CW")) {
+	/* accel is disabled below for shadowFB */
+	pRendition->board.shadowfb = TRUE;
+	pRendition->board.rotate = 1;
+	xf86DrvMsg(pScreenInfo->scrnIndex, X_CONFIG,
+		   "Rotating screen clockwise - acceleration disabled\n");
+      } else if(!xf86NameCmp(in_string, "CCW")) {
+	pRendition->board.shadowfb = TRUE;
+	pRendition->board.rotate = -1;
+	xf86DrvMsg(pScreenInfo->scrnIndex, X_CONFIG,  "Rotating screen "
+		   "counter clockwise - acceleration disabled\n");
+      } else {
+	xf86DrvMsg(pScreenInfo->scrnIndex, X_CONFIG, "\"%s\" is not a valid"
+		   "value for Option \"Rotate\"\n", in_string);
+	xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+		   "Valid options are \"CW\" or \"CCW\"\n");
+      }
+    }
+    xf86MarkOptionUsedByName(renditionOptions,"Rotate");
+
+    if (xf86ReturnOptValBool(renditionOptions, OPTION_SHADOW_FB,1)||
+	pRendition->board.rotate) {
+      if (!xf86LoadSubModule(pScreenInfo, "shadowfb")) {
+	xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+	 "Oops, \"ShadowFB\" module loading failed, disabling ShadowFB!\n");
+      }
+      else{
+	xf86LoaderReqSymLists(shadowfbSymbols, NULL);
+	pRendition->board.shadowfb=TRUE;
+	xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+		   "Using \"Shadow Framebuffer\"\n");
+      }
+    }
+    else {
+      pRendition->board.shadowfb=FALSE;
+      xf86DrvMsg(pScreenInfo->scrnIndex, X_CONFIG,
+		 "\"Shadow Framebuffer\" disabled\n");
+    }
+    xf86MarkOptionUsedByName(renditionOptions,"ShadowFB");
+
+
     /* Load Ramdac module if needed */
-    if (!xf86ReturnOptValBool(renditionOptions, OPTION_SW_CURSOR,0)){
+    if (!xf86ReturnOptValBool(renditionOptions, OPTION_SW_CURSOR,0) &&
+	!pRendition->board.rotate){
       if (!xf86LoadSubModule(pScreenInfo, "ramdac")) {
 	return FALSE;
       }
@@ -665,9 +724,10 @@ renditionPreInit(ScrnInfoPtr pScreenInfo, int flags)
 
 #if USE_ACCEL
     /* Load XAA if needed */
-    if (!xf86ReturnOptValBool(renditionOptions, OPTION_NOACCEL,0)) {
+    if (!xf86ReturnOptValBool(renditionOptions, OPTION_NOACCEL,0) &&
+	!pRendition->board.rotate) {
       if (!xf86LoadSubModule(pScreenInfo, "xaa")) {
-            return FALSE;
+	return FALSE;
       }
       xf86LoaderReqSymLists(xaaSymbols, NULL);
     }
@@ -763,16 +823,23 @@ renditionPreInit(ScrnInfoPtr pScreenInfo, int flags)
         pScreenInfo->chipset = (char *)renditionChipsets[0].name;
 
     if(!xf86ReturnOptValBool(renditionOptions, OPTION_SW_CURSOR,0)){
-      /* Do preemtive things for HW cursor */
-      RenditionHWCursorPreInit(pScreenInfo);
+      if(!pRendition->board.rotate)
+	/* Do preemtive things for HW cursor */
+	RenditionHWCursorPreInit(pScreenInfo);
+      else{
+	xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+		   "Hardware cursor not supported on rotated screen\n");
+	xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+		   "Software cursor activated\n");
+      }
     }
-    else {
-      ErrorF("RENDITION: Software cursor selected\n");
-    }
+    else 
+      xf86DrvMsg(pScreenInfo->scrnIndex, X_CONFIG,
+		 "Software cursor selected\n");
 
     renditionUnmapMem(pScreenInfo);
 
-#if USE_ACCEL
+#ifdef DEBUG
     ErrorF("PreInit OK...!!!!\n");
     sleep(2);
 #endif
@@ -785,13 +852,13 @@ renditionPreInit(ScrnInfoPtr pScreenInfo, int flags)
 static void
 renditionSave(ScrnInfoPtr pScreenInfo)
 {
-#if USE_ACCEL
+#ifdef DEBUG
     ErrorF("Save...!!!!\n");
     sleep(1);
 #endif
     vgaHWSave(pScreenInfo, &VGAHWPTR(pScreenInfo)->SavedReg,VGA_SR_ALL);
 	
-#if USE_ACCEL
+#ifdef DEBUG
     ErrorF("Save OK...!!!!\n");
     sleep(1);
 #endif
@@ -812,7 +879,6 @@ renditionRestore(ScrnInfoPtr pScreenInfo)
     vgaHWProtect(pScreenInfo, FALSE);
 
     v_setmode(pScreenInfo, &RENDITIONPTR(pScreenInfo)->mode);
-
 #ifdef DEBUG
     ErrorF("Restore OK...!!!!\n");
     sleep(1);
@@ -922,9 +988,7 @@ renditionEnterGraphics(ScreenPtr pScreen, ScrnInfoPtr pScreenInfo)
 
 #ifdef DEBUG
     ErrorF("RENDITION: renditionEnterGraphics() called\n");
-
-    ErrorF("Entergraphics...!!!!\n");
-    sleep(1);
+    sleep(2);
 #endif
 
     /* Map VGA aperture */
@@ -1031,11 +1095,12 @@ static Bool
 renditionScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 {
     ScrnInfoPtr pScreenInfo = xf86Screens[scrnIndex];
-
+    renditionPtr pRendition = RENDITIONPTR(pScreenInfo);
     renditionPtr prenditionPriv;
     Bool Inited = FALSE;
-    unsigned char *FBBase=RENDITIONPTR(pScreenInfo)->board.vmem_base;
+    unsigned char *FBBase;
     VisualPtr visual;
+    int displayWidth,width,height;
 
     vgaHWPtr          pvgaHW;
 
@@ -1061,29 +1126,50 @@ renditionScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     if (!miSetVisualTypes(pScreenInfo->depth,
               miGetDefaultVisualMask(pScreenInfo->depth),
               pScreenInfo->rgbBits, pScreenInfo->defaultVisual))
-    return FALSE;
+      return FALSE;
+
+    if (pRendition->board.rotate) {
+      height = pScreenInfo->virtualX;
+      width = pScreenInfo->virtualY;
+    } else {
+      width = pScreenInfo->virtualX;
+      height = pScreenInfo->virtualY;
+    }
+
+    if(pRendition->board.shadowfb) {
+      pRendition->board.shadowPitch = BitmapBytePad(pScreenInfo->bitsPerPixel * width);
+      pRendition->board.shadowPtr = xalloc(pRendition->board.shadowPitch * height);
+      displayWidth = pRendition->board.shadowPitch / 
+	             (pScreenInfo->bitsPerPixel >> 3);
+      FBBase = pRendition->board.shadowPtr;
+    } else {
+      pRendition->board.shadowPtr = NULL;
+      FBBase = pRendition->board.vmem_base+prenditionPriv->board.fbOffset;
+      displayWidth=pScreenInfo->displayWidth;
+    }
+
 
     /* initialise the framebuffer */
     switch (pScreenInfo->bitsPerPixel)
     {
         case 8:
-            Inited = cfbScreenInit(pScreen, FBBase+prenditionPriv->board.fbOffset,
-                pScreenInfo->virtualX, pScreenInfo->virtualY,
-                pScreenInfo->xDpi, pScreenInfo->yDpi,
-                pScreenInfo->displayWidth);
+            Inited = cfbScreenInit(pScreen, FBBase,
+				   width, height,
+				   pScreenInfo->xDpi, pScreenInfo->yDpi,
+				   displayWidth);
             break;
         case 16:
-            Inited = cfb16ScreenInit(pScreen, FBBase+prenditionPriv->board.fbOffset,
-        pScreenInfo->virtualX, pScreenInfo->virtualY,
-                pScreenInfo->xDpi, pScreenInfo->yDpi,
-                pScreenInfo->displayWidth);
-        break;
+            Inited = cfb16ScreenInit(pScreen, FBBase,
+				     width, height,
+				     pScreenInfo->xDpi, pScreenInfo->yDpi,
+				     displayWidth);
+	    break;
         case 32:
-            Inited = cfb32ScreenInit(pScreen, FBBase+prenditionPriv->board.fbOffset,
-                pScreenInfo->virtualX, pScreenInfo->virtualY,
-                pScreenInfo->xDpi, pScreenInfo->yDpi,
-                pScreenInfo->displayWidth);
-        break;
+            Inited = cfb32ScreenInit(pScreen, FBBase,
+				     width, height,
+				     pScreenInfo->xDpi, pScreenInfo->yDpi,
+				     displayWidth);
+	    break;
     default:
         xf86DrvMsg(scrnIndex, X_ERROR,
                    "Internal error: invalid bpp (%d) in renditionScreenInit\n",
@@ -1125,16 +1211,8 @@ renditionScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 		        visual->greenMask=0x7e0;
 		        visual->blueMask=0x1f;
 		}
-/*
-		        visual->offsetRed=0;
-		        visual->offsetGreen=5;
-		        visual->offsetBlue=11;
-		        visual->redMask=0x1f;
-		        visual->greenMask=0x7e0;
-		        visual->blueMask=0xf800;
-*/
             }
-	    }
+	}
     }
 
     xf86SetBlackWhitePixels(pScreen);
@@ -1151,23 +1229,49 @@ renditionScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     /* Initialise cursor functions */
     miDCInitialize(pScreen, xf86GetPointerScreenFuncs());
 
-    if(!xf86ReturnOptValBool(renditionOptions, OPTION_SW_CURSOR,0)){
+    if(!xf86ReturnOptValBool(renditionOptions, OPTION_SW_CURSOR,0)&&
+       !pRendition->board.rotate){
       /* Initialise HW cursor */
-      ErrorF("RENDITION: Hardware cursor used\n");
       if(!RenditionHWCursorInit(scrnIndex, pScreen)){
-	ErrorF("Hardware Cursor initalization failed!!\n");
+	xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
+		   "Hardware Cursor initalization failed!!\n");
       }
     }
-    else {
-      ErrorF("RENDITION: Software cursor selected\n");
+
+    if (pRendition->board.shadowfb) {
+      RefreshAreaFuncPtr refreshArea = renditionRefreshArea;
+
+      if(pRendition->board.rotate) {
+	if (!pRendition->board.PointerMoved) {
+	  pRendition->board.PointerMoved = pScreenInfo->PointerMoved;
+	  pScreenInfo->PointerMoved = renditionPointerMoved;
+	}
+
+	switch(pScreenInfo->bitsPerPixel) {
+	case 8:         refreshArea = renditionRefreshArea8;  break;
+	case 16:        refreshArea = renditionRefreshArea16; break;
+	case 24:        refreshArea = renditionRefreshArea24; break;
+	case 32:        refreshArea = renditionRefreshArea32; break;
+	}
+      }
+
+      ShadowFBInit(pScreen, refreshArea);
     }
 
     /* Setup default colourmap */
-    Inited = miCreateDefColormap(pScreen);
+    if (!miCreateDefColormap(pScreen))
+      return FALSE;
 
     /* Try the new code based on the new colormap layer */
     if (pScreenInfo->depth > 1)
-        vgaHWHandleColormaps(pScreen);
+      if (!xf86HandleColormaps(pScreen, 256, pScreenInfo->rgbBits,
+			       renditionLoadPalette, NULL,
+			       CMAP_LOAD_EVEN_IF_OFFSCREEN|
+			       CMAP_RELOAD_ON_MODE_SWITCH)) {
+        xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR, "Colormap initialization failed\n");
+        return FALSE;
+      }
+
 
 #ifdef DPMSExtension
     xf86DPMSInit(pScreen, renditionDPMSSet, 0);
@@ -1268,12 +1372,13 @@ renditionValidMode(int scrnIndex, DisplayModePtr pMode, Bool Verbose, int flags)
     return MODE_OK;
 }
 
-static Bool renditionMapMem(ScrnInfoPtr pScreenInfo)
+static Bool
+renditionMapMem(ScrnInfoPtr pScreenInfo)
 {
   Bool WriteCombine;
   int mapOption;
 
-#ifdef DEBUG0
+#ifdef DEBUG
   ErrorF("Mapping ...\n");
   ErrorF("%d %d %d %x %d\n", pScreenInfo->scrnIndex, VIDMEM_FRAMEBUFFER, 
      RENDITIONPTR(pScreenInfo)->pcitag,
@@ -1314,9 +1419,10 @@ static Bool renditionMapMem(ScrnInfoPtr pScreenInfo)
 #endif
 }
 
-static Bool renditionUnmapMem(ScrnInfoPtr pScreenInfo)
+static Bool
+renditionUnmapMem(ScrnInfoPtr pScreenInfo)
 {
-#ifdef DEBUG0
+#ifdef DEBUG
   ErrorF("Unmapping ...\n");
 #endif
     xf86UnMapVidMem(pScreenInfo->scrnIndex,
@@ -1327,7 +1433,17 @@ static Bool renditionUnmapMem(ScrnInfoPtr pScreenInfo)
 #endif
 }
 
-static xf86MonPtr renditionDDC (ScrnInfoPtr pScreenInfo)
+static void
+renditionLoadPalette(ScrnInfoPtr pScreenInfo, int numColors,
+		     int *indices, LOCO *colors,
+		     VisualPtr pVisual)
+{
+  v_setpalette(pScreenInfo, numColors, indices, colors, pVisual);
+}
+
+
+static xf86MonPtr
+renditionDDC (ScrnInfoPtr pScreenInfo)
 {
   renditionPtr pRendition = RENDITIONPTR(pScreenInfo);
   vu16 iob=pRendition->board.io_base;
@@ -1359,7 +1475,8 @@ static xf86MonPtr renditionDDC (ScrnInfoPtr pScreenInfo)
   return MonInfo;
 }
 
-static unsigned int renditionDDC1Read (ScrnInfoPtr pScreenInfo)
+static unsigned int
+renditionDDC1Read (ScrnInfoPtr pScreenInfo)
 {
   renditionPtr pRendition = RENDITIONPTR(pScreenInfo);
   vu16 iob=pRendition->board.io_base;

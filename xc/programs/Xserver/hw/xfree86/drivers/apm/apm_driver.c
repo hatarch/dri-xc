@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/apm/apm_driver.c,v 1.33 2000/02/21 19:22:56 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/apm/apm_driver.c,v 1.38 2000/03/08 19:25:09 dawes Exp $ */
 
 
 #include "apm.h"
@@ -375,8 +375,6 @@ ApmProbe(DriverPtr drv, int flags)
     EntityInfoPtr	pEnt;
     int			foundScreen = FALSE;
 
-    if (flags & PROBE_DETECTFBDEV) return FALSE;
-
     /*
      * Check if there is a chipset override in the config file
      */
@@ -397,12 +395,10 @@ ApmProbe(DriverPtr drv, int flags)
 		    ApmChipsets, ApmPciChipsets, DevSections, numDevSections,
 		    drv, &usedChips);
 
-    if ((numUsed > 0) && (flags & PROBE_DETECTPCI))
-	return TRUE;
-    if ((numUsed <= 0) && (flags & PROBE_DETECTPCI))
-	return FALSE;
     if (numUsed > 0) {
-	for (i = 0; i < numUsed; i++) {
+	if (flags & PROBE_DETECT)
+	    foundScreen = TRUE;
+	else for (i = 0; i < numUsed; i++) {
 	    pEnt = xf86GetEntityInfo(usedChips[i]);
 
 	    if (pEnt && pEnt->active) {
@@ -430,9 +426,9 @@ ApmProbe(DriverPtr drv, int flags)
 			ApmIsaChipsets, drv, ApmFindIsaDevice, DevSections,
 			numDevSections, &usedChips);
     if (numUsed > 0) {
-	if (flags & PROBE_DETECTISA)
-	    return TRUE;
-	for (i = 0; i < numUsed; i++) {
+	if (flags & PROBE_DETECT)
+	    foundScreen = TRUE;
+	else for (i = 0; i < numUsed; i++) {
 	    ScrnInfoPtr pScrn = xf86AllocateScreen(drv,0);
 
 	    /*
@@ -444,9 +440,10 @@ ApmProbe(DriverPtr drv, int flags)
 				      NULL, NULL, NULL, NULL, NULL);
 	}
     }
+#if 0	/* This causes problems with -configure? */
     if (DevSections)
 	xfree(DevSections);
-    DevSections = NULL;
+#endif
     return foundScreen;
 }
 
@@ -494,6 +491,8 @@ ApmPreInit(ScrnInfoPtr pScrn, int flags)
     int			i;
     xf86MonPtr		MonInfo = NULL;
     double		real;
+
+    if (flags & PROBE_DETECT) return FALSE;
 
     /*
      * Note: This function is only called once at server startup, and
@@ -2053,7 +2052,7 @@ ApmEnterVT(int scrnIndex, int flags)
     if (pApm->Chipset >= AT3D) {
 	if (!pApm->noLinear) {
 	    /* If you change it, change it also in apm_funcs.c */
-	    WRXB(0xDB, (pApm->db & 0xF4) | 0x0A);
+	    WRXB(0xDB, (pApm->db & 0xF4) | 0x0A | pApm->Rush);
 	    WRXB(0xD9, (pApm->d9 & 0xCF) | 0x20);
 	}
 	else {
@@ -2068,9 +2067,10 @@ ApmEnterVT(int scrnIndex, int flags)
      * Set color mode
      */
     hwp->writeMiscOut(hwp, pApm->MiscOut | 0x0F);
-    /* Should we re-save the text mode on each VT enter? */
+
     if (!ApmModeInit(pScrn, pScrn->currentMode))
 	return FALSE;
+    ApmAdjustFrame(scrnIndex, pScrn->frameX0, pScrn->frameY0, 0);
 
     return TRUE;
 }

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/chips/ct_driver.c,v 1.80 2000/02/21 19:22:58 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/chips/ct_driver.c,v 1.84 2000/03/06 23:54:08 dawes Exp $ */
 
 /*
  * Copyright 1993 by Jon Block <block@frc.com>
@@ -7,20 +7,20 @@
  *
  * Major Contributors to XFree86 3.2
  *   Modified 1995/6 by Nozomi Ytow
- *   Modified 1996 by Egbert Eich <Egbert.Eich@Physik.TH-Darmstadt.DE>
- *   Modified 1996 by David Bateman <dbateman@ee.uts.edu.au>
+ *   Modified 1996 by Egbert Eich <eich@xfree86.org>
+ *   Modified 1996 by David Bateman <dbateman@club-internet.fr>
  *   Modified 1996 by Xavier Ducoin <xavier@rd.lectra.fr>
  *
  * Contributors to XFree86 3.2
  *   Modified 1995/6 by Ken Raeburn <raeburn@raeburn.org>
  *   Modified 1996 by Shigehiro Nomura <nomura@sm.sony.co.jp>
- *   Modified 1996 by Marc de Courville <courvill@sig.enst.fr>
+ *   Modified 1996 by Marc de Courville <marc@courville.org>
  *   Modified 1996 by Adam Sulmicki <adam@cfar.umd.edu>
  *   Modified 1996 by Jens Maurer <jmaurer@cck.uni-kl.de>
  *
  * Large parts rewritten for XFree86 4.0
- *   Modified 1998 by David Bateman <dbateman@eng.uts.edu.au>
- *   Modified 1998 by Egbert Eich <Egbert.Eich@Physik.TH-Darmstadt.DE>
+ *   Modified 1998 by David Bateman <dbateman@club-internet.fr>
+ *   Modified 1998 by Egbert Eich <eich@xfree86.org>
  *   Modified 1998 by Nozomi Ytow
  *
  * Permission to use, copy, modify, distribute, and sell this software and its
@@ -699,6 +699,11 @@ static const char *shadowSymbols[] = {
     NULL
 };
 
+static const char *vbeSymbols[] = {
+    "VBEInit",
+    NULL
+};
+
 #ifdef XFree86LOADER
 
 static MODULESETUPPROTO(chipsSetup);
@@ -743,7 +748,7 @@ chipsSetup(pointer module, pointer opts, int *errmaj, int *errmin)
 	 */
 	LoaderRefSymLists(vgahwSymbols, cfbSymbols, xaaSymbols,
 			  ramdacSymbols, ddcSymbols, i2cSymbols,
-			  shadowSymbols, NULL);
+			  shadowSymbols, vbeSymbols, NULL);
 
 	/*
 	 * The return value must be non-NULL on success even though there
@@ -822,7 +827,6 @@ CHIPSProbe(DriverPtr drv, int flags)
     int *usedChips;
     int i;
     
-    if (flags & PROBE_DETECTFBDEV) return FALSE;
     /*
      * Find the config file Device sections that match this
      * driver, and return if there are none.
@@ -837,12 +841,10 @@ CHIPSProbe(DriverPtr drv, int flags)
 					CHIPSChipsets, CHIPSPCIchipsets, 
 					devSections,numDevSections, drv,
 					&usedChips);
-	if ((numUsed > 0) && (flags & PROBE_DETECTPCI))
-		return TRUE;
-	if ((numUsed <= 0) && (flags & PROBE_DETECTPCI))
-		return FALSE; 
 	if (numUsed > 0) {
-	    for (i = 0; i < numUsed; i++) {
+	    if (flags & PROBE_DETECT)
+		foundScreen = TRUE;
+	    else for (i = 0; i < numUsed; i++) {
 		/* Allocate a ScrnInfoRec  */
 		ScrnInfoPtr pScrn = xf86AllocateScreen(drv,0);
 		pScrn->driverVersion = VERSION;
@@ -860,6 +862,8 @@ CHIPSProbe(DriverPtr drv, int flags)
 		foundScreen = TRUE;
 		xf86ConfigActivePciEntity(pScrn,usedChips[i],CHIPSPCIchipsets,
 					  NULL,NULL,NULL,NULL,NULL);
+	    }
+	    xfree(usedChips);
 	}
     }
     
@@ -867,10 +871,10 @@ CHIPSProbe(DriverPtr drv, int flags)
     numUsed = xf86MatchIsaInstances(CHIPS_NAME,CHIPSChipsets,CHIPSISAchipsets,
 				     drv,chipsFindIsaDevice,devSections,
 				     numDevSections,&usedChips);
-    if(numUsed > 0)
-	if (flags & PROBE_DETECTISA)
-	    return TRUE;
-	for (i = 0; i < numUsed; i++) {
+    if (numUsed > 0) {
+	if (flags & PROBE_DETECT)
+	    foundScreen = TRUE;
+	else for (i = 0; i < numUsed; i++) {
 	    ScrnInfoPtr pScrn = xf86AllocateScreen(drv,0);
 	    
 	    pScrn->driverVersion = VERSION;
@@ -889,9 +893,9 @@ CHIPSProbe(DriverPtr drv, int flags)
 	    xf86ConfigActiveIsaEntity(pScrn,usedChips[i],CHIPSISAchipsets,
 				      NULL,NULL,NULL,NULL,NULL);
 	}
+	xfree(usedChips);
     }
-    if (devSections)
-	xfree(devSections);
+    xfree(devSections);
     return foundScreen;
 }
 
@@ -991,6 +995,8 @@ CHIPSPreInit(ScrnInfoPtr pScrn, int flags)
     const char *reqSym = NULL;
     Bool res = FALSE;
 
+    if (flags & PROBE_DETECT) return FALSE;
+
     /* The vgahw module should be loaded here when needed */
     if (!xf86LoadSubModule(pScrn, "vgahw"))
 	return FALSE;
@@ -1040,12 +1046,10 @@ CHIPSPreInit(ScrnInfoPtr pScrn, int flags)
 #endif
     }
 #endif
-#ifdef XFree86LOADER
     if (xf86LoadSubModule(pScrn, "vbe")) {
 	
 	cPtr->pVbe =  VBEInit(NULL,cPtr->pEnt->index);
     }
-#endif
     
     /* Now that we've identified the chipset, setup the capabilities flags */
     switch (cPtr->Chipset) {

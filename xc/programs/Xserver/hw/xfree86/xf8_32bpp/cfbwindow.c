@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/xf8_32bpp/cfbwindow.c,v 1.5 2000/02/11 06:33:47 mvojkovi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/xf8_32bpp/cfbwindow.c,v 1.6 2000/02/29 00:17:16 mvojkovi Exp $ */
 
 
 #include "X.h"
@@ -12,6 +12,7 @@
 #include "mistruct.h"
 #include "regionstr.h"
 #include "cfbmskbits.h"
+#include "mioverlay.h"
 
 
 /* We don't bother with cfb's fastBackground/Border so we don't
