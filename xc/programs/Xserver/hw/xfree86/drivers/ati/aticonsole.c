@@ -21,11 +21,13 @@
  * PERFORMANCE OF THIS SOFTWARE.
  */
 
+#include "ati.h"
 #include "atiadapter.h"
 #include "aticonsole.h"
 #include "aticrtc.h"
 #include "atilock.h"
 #include "atimach64.h"
+#include "atimach64io.h"
 #include "atimode.h"
 #include "atistruct.h"
 #include "ativga.h"
@@ -244,18 +246,17 @@ ATISwitchMode
         pScreenInfo->currentMode = pMode;
 
 #ifdef XF86DRI
-        if (pATI->Chip >= ATI_CHIP_264GT &&
-            pATI->directRenderingEnabled) 
+        if (pATI->directRenderingEnabled) 
         {
             DRILock(pScreenInfo->pScreen,0);
+	    ATIDRIWaitForIdle(pATI);
         }
 #endif
 
         ATIModeSet(pScreenInfo, pATI, &pATI->NewHW);
 
 #ifdef XF86DRI
-        if (pATI->Chip >= ATI_CHIP_264GT &&
-            pATI->directRenderingEnabled) 
+        if (pATI->directRenderingEnabled) 
         {
             DRIUnlock(pScreenInfo->pScreen);
         }
@@ -294,8 +295,7 @@ ATIEnterVT
     if (pATI->OptionShadowFB)
     {
 #ifdef XF86DRI
-        if (pATI->Chip >= ATI_CHIP_264GT &&
-            pATI->directRenderingEnabled) 
+        if (pATI->directRenderingEnabled) 
         {
             DRIUnlock(pScreen);
         }
@@ -327,8 +327,7 @@ ATIEnterVT
     }
 
 #ifdef XF86DRI
-    if (pATI->Chip >= ATI_CHIP_264GT &&
-        pATI->directRenderingEnabled) 
+    if (pATI->directRenderingEnabled) 
     {
         DRIUnlock(pScreen);
     }
@@ -355,8 +354,7 @@ ATILeaveVT
     ATIPtr      pATI        = ATIPTR(pScreenInfo);
 
 #ifdef XF86DRI
-    if (pATI->Chip >= ATI_CHIP_264GT &&
-        pATI->directRenderingEnabled) 
+    if (pATI->directRenderingEnabled) 
     {
         DRILock(pScreen,0);
     }

@@ -625,7 +625,7 @@ static void mach64UploadLocalSubImage( mach64ContextPtr mmesa,
    }
 
    mmesa->new_state |= MACH64_NEW_CONTEXT;
-   mmesa->dirty |= MACH64_UPLOAD_CONTEXT | MACH64_UPLOAD_MISC | MACH64_UPLOAD_CLIPRECTS;
+   mmesa->dirty |= MACH64_UPLOAD_CONTEXT | MACH64_UPLOAD_MISC;
 }
 
 

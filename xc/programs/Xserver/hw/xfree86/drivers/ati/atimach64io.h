@@ -200,37 +200,67 @@ extern void ATIMach64PollEngineStatus FunctionPrototype((ATIPtr));
     while (pATI->EngineIsBusy)           \
         ATIMach64PollEngineStatus(pATI)
 
-/*
- * Macros for locking/unlocking DRM 
- */
 #ifdef XF86DRI
-#define ATILockDRM(_pScrInfo)                   \
-    do                                          \
-    {                                           \
-        ATIPtr _pATI=ATIPTR(pScreenInfo);       \
-        if (_pATI->Chip >= ATI_CHIP_264GT &&    \
-            _pATI->directRenderingEnabled)      \
-        {                                       \
-            DRILock(_pScrInfo->pScreen, 0);     \
-        }                                       \
-    } while (0)
-    
-#define ATIUnlockDRM(_pScrInfo)                 \
-    do                                          \
-    {                                           \
-        ATIPtr _pATI=ATIPTR(pScreenInfo);       \
-        if (_pATI->Chip >= ATI_CHIP_264GT &&    \
-            _pATI->directRenderingEnabled)      \
-        {                                       \
-            DRIUnlock(_pScrInfo->pScreen);      \
-        }                                       \
-    } while (0)
-#else /* ifdef XF86DRI */
 
-#define ATILockDRM()
-#define ATIUnlockDRM()
+#define ATIDRIWaitForIdle(_pATI)						\
+do {										\
+    ATIDRIServerInfoPtr pATIDRIServer = _pATI->pDRIServerInfo;			\
+    int ret;									\
+										\
+    if (pATIDRIServer && pATI->directRenderingEnabled) {			\
+	/* Wait for DMA to complete */						\
+	ret = drmMach64WaitForIdle(_pATI->drmFD);				\
+	if (ret) {								\
+            drmMach64EngineReset(_pATI->drmFD);					\
+	}									\
+										\
+	/* Force updating of FIFO entry counters */				\
+	pATI->EngineIsBusy = TRUE;						\
+	ATIMach64PollEngineStatus(_pATI);					\
+    } else {									\
+        ATIMach64WaitForIdle(_pATI);						\
+    }										\
+} while (0)
 
-#endif
+#define ATIDRILock(_pScrInfo)			\
+do						\
+{						\
+    ATIPtr _pATI=ATIPTR(_pScrInfo);		\
+    if (_pATI->directRenderingEnabled)		\
+    {						\
+        DRILock(_pScrInfo->pScreen, 0);		\
+    }						\
+} while (0)
+
+#define ATIDRIUnlock(_pScrInfo)		        \
+do						\
+{						\
+    ATIPtr _pATI=ATIPTR(_pScrInfo);		\
+    if (_pATI->directRenderingEnabled)		\
+    {						\
+        DRIUnlock(_pScrInfo->pScreen);		\
+    }						\
+} while (0)
+
+#define ATIDRISync(_pScrInfo)						\
+do									\
+{									\
+    ATIPtr _pATI=ATIPTR(_pScrInfo);					\
+    if (_pATI->directRenderingEnabled && _pATI->pXAAInfo)		\
+    {									\
+        /*  fprintf(stderr, "ATIDRISync() in %s\n", __FUNCTION__); */	\
+        if (_pATI->pXAAInfo->NeedToSync) ATIMach64Sync(_pScrInfo);	\
+    }									\
+} while (0)
+
+#else
+
+#define ATIDRIWaitForIdle(_pATI)
+#define ATIDRILock(_pScrInfo)
+#define ATIDRIUnlock(_pScrInfo)
+#define ATIDRISync(_pScrInfo)
+
+#endif /* ifdef XF86DRI */
 
 
 extern void ATIAccessMach64PLLReg FunctionPrototype((ATIPtr, const CARD8,

@@ -182,7 +182,7 @@ static void mach64UpdateAlphaMode( GLcontext *ctx )
    }
    if ( mmesa->setup.dp_write_mask != m ) {
       mmesa->setup.dp_write_mask = m;
-      mmesa->dirty |= MACH64_UPLOAD_CONTEXT | MACH64_UPLOAD_DP_WRITE_MASK;
+      mmesa->dirty |= MACH64_UPLOAD_DP_WRITE_MASK;
    }
 }
 
@@ -364,11 +364,11 @@ static void mach64UpdateFogAttrib( GLcontext *ctx )
 
    if ( mmesa->setup.dp_fog_clr != col ) {
       mmesa->setup.dp_fog_clr = col;
-      mmesa->dirty |= MACH64_UPLOAD_CONTEXT | MACH64_UPLOAD_DP_FOG_CLR;
+      mmesa->dirty |= MACH64_UPLOAD_DP_FOG_CLR;
    }
    if ( mmesa->setup.scale_3d_cntl != s ) {
       mmesa->setup.scale_3d_cntl = s;
-      mmesa->dirty |= MACH64_UPLOAD_CONTEXT | MACH64_UPLOAD_SCALE_3D_CNTL;
+      mmesa->dirty |= MACH64_UPLOAD_SCALE_3D_CNTL;
    }
 
 }
@@ -450,7 +450,8 @@ static void mach64UpdateClipping( GLcontext *ctx )
       mmesa->setup.sc_left_right = ((x1 << 0) |
 				    (x2 << 16));
 
-      mmesa->dirty |= MACH64_UPLOAD_CONTEXT | MACH64_UPLOAD_CLIPRECTS;
+      /* mark scissors for upload - Note these are NOT cliprects */
+      mmesa->dirty |= MACH64_UPLOAD_MISC;
    }
 }
 
@@ -472,7 +473,7 @@ static void mach64UpdateCull( GLcontext *ctx )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
    GLfloat backface_sign = 1;
-  
+
    if ( ctx->Polygon.CullFlag /*&& ctx->PB->primitive == GL_POLYGON*/ ) {
       backface_sign = 1;
       switch ( ctx->Polygon.CullFaceMode ) {
@@ -534,7 +535,7 @@ static void mach64UpdateMasks( GLcontext *ctx )
 
    if ( mmesa->setup.dp_write_mask != mask ) {
       mmesa->setup.dp_write_mask = mask;
-      mmesa->dirty |= MACH64_UPLOAD_CONTEXT | MACH64_UPLOAD_DP_WRITE_MASK;
+      mmesa->dirty |= MACH64_UPLOAD_DP_WRITE_MASK;
    }
 }
 
@@ -756,8 +757,8 @@ static GLboolean mach64DDSetDrawBuffer( GLcontext *ctx, GLenum mode )
       mmesa->setup.dst_off_pitch = (((mmesa->drawPitch/8) << 22) |
 				    (mmesa->drawOffset >> 3));
 
-      mmesa->dirty |= MACH64_UPLOAD_DST_OFF_PITCH | MACH64_UPLOAD_CONTEXT;
-      
+      mmesa->dirty |= MACH64_UPLOAD_DST_OFF_PITCH;
+
    }
 
    return found;
@@ -823,7 +824,7 @@ static void mach64DDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 
 	 if ( mmesa->setup.scale_3d_cntl != s ) {
 	    mmesa->setup.scale_3d_cntl = s;
-	    mmesa->dirty |= ( MACH64_UPLOAD_SCALE_3D_CNTL | MACH64_UPLOAD_CONTEXT );
+	    mmesa->dirty |= ( MACH64_UPLOAD_SCALE_3D_CNTL );
 	 }
       } while (0);
       break;
@@ -958,7 +959,7 @@ void mach64EmitHwStateLocked( mach64ContextPtr mmesa )
 
    sarea->dirty |= mmesa->dirty;
 
-   mmesa->dirty &= 0; /*MACH64_UPLOAD_CLIPRECTS;*/
+   mmesa->dirty &= MACH64_UPLOAD_CLIPRECTS;
 }
 
 static void mach64DDPrintState( const char *msg, GLuint flags )

@@ -74,7 +74,9 @@ void mach64GetLock( mach64ContextPtr mmesa, GLuint flags )
       mmesa->new_state |= MACH64_NEW_CLIP;
    }
 
-   mmesa->dirty |= MACH64_UPLOAD_CONTEXT | MACH64_UPLOAD_CLIPRECTS;
+   mmesa->dirty |= (MACH64_UPLOAD_CONTEXT
+		    | MACH64_UPLOAD_MISC
+		    | MACH64_UPLOAD_CLIPRECTS);
 
    if ( sarea->ctxOwner != mmesa->hHWContext ) {
       sarea->ctxOwner = mmesa->hHWContext;

@@ -152,7 +152,7 @@ void mach64FlushVerticesLocked( mach64ContextPtr mmesa )
       }
    }
 #else
-   if ( mmesa->dirty ) {
+   if ( mmesa->dirty & ~MACH64_UPLOAD_CLIPRECTS ) {
       mach64EmitHwStateLocked( mmesa );
    }
 
@@ -713,6 +713,8 @@ void mach64UploadHwStateLocked( mach64ContextPtr mmesa )
       DMAOUTREG( MACH64_DP_SRC, regs->dp_src );
       DMAOUTREG( MACH64_CLR_CMP_CNTL, regs->clr_cmp_cntl );
       DMAOUTREG( MACH64_GUI_TRAJ_CNTL, regs->gui_traj_cntl );
+      DMAOUTREG( MACH64_SC_LEFT_RIGHT, regs->sc_left_right );
+      DMAOUTREG( MACH64_SC_TOP_BOTTOM, regs->sc_top_bottom );
       sarea->dirty &= ~MACH64_UPLOAD_MISC;
    }
 
@@ -758,11 +760,13 @@ void mach64UploadHwStateLocked( mach64ContextPtr mmesa )
       sarea->dirty &= ~MACH64_UPLOAD_TEXTURE;
    }
 
+#if 0
    if ( dirty & MACH64_UPLOAD_CLIPRECTS ) {
       DMAOUTREG( MACH64_SC_LEFT_RIGHT, regs->sc_left_right );
       DMAOUTREG( MACH64_SC_TOP_BOTTOM, regs->sc_top_bottom );
       sarea->dirty &= ~MACH64_UPLOAD_CLIPRECTS;
    }
+#endif
 
    sarea->dirty = 0;
 

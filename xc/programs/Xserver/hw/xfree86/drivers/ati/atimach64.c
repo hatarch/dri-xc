@@ -1027,30 +1027,39 @@ ATIMach64Sync
 )
 {
     ATIPtr pATI = ATIPTR(pScreenInfo);
-
-    ATILockDRM(pScreenInfo);
-
+#ifdef XF86DRI
 #if 0
-    ATIDRIServerInfoPtr pATIDRIServer = pATI->pDRIServerInfo;
-    int ret;
-
-    if (pATIDRIServer && pATI->directRenderingEnabled) {
-	/* Wait for DMA to complete */
-	ret = drmMach64WaitForIdle(pATI->drmFD);
-	if (ret) {
-	    drmMach64EngineReset(pATI->drmFD);
-	    xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
-		       "%s: drmMach64WaitForIdle %d, resetting engine.\n", __FUNCTION__, ret);
-	}
-
-	/* Force updating of FIFO entry counters */
-	pATI->EngineIsBusy = TRUE;
-	ATIMach64PollEngineStatus( pATI );
-    } else {
+    ATIHWPtr pATIHW = &pATI->NewHW;
 #endif
-	ATIMach64WaitForIdle(pATI);
+
+    ATIDRIWaitForIdle(pATI);
 #if 0
-    }
+    outr( BUS_CNTL, pATIHW->bus_cntl );
+    outr( SRC_CNTL, pATIHW->src_cntl );
+
+    ATIMach64WaitForFIFO(pATI, 8);
+    outf( DST_OFF_PITCH, pATIHW->dst_off_pitch );
+    outf( SRC_OFF_PITCH, pATIHW->src_off_pitch );
+    outf( DP_SRC, pATIHW->dp_src );
+    outf( DP_MIX, pATIHW->dp_mix );
+    outf( DP_FRGD_CLR,  pATIHW->dp_frgd_clr );
+    outf( DP_WRITE_MASK, pATIHW->dp_write_mask );
+    outf( DP_PIX_WIDTH, pATIHW->dp_pix_width );
+    outf( CLR_CMP_CNTL, pATIHW->clr_cmp_cntl );
+    /*  outf( ALPHA_TST_CNTL, ); */
+    /*  outf( GUI_TRAJ_CNTL, (DST_X_LEFT_TO_RIGHT | */
+    /*  					  DST_Y_TOP_TO_BOTTOM) ); */
+    ATIMach64WaitForFIFO(pATI, 4);
+    outf( Z_CNTL, 0 );
+    outf( SCALE_3D_CNTL, 0 );
+    outf( SC_LEFT_RIGHT,
+	  SetWord(pATIHW->sc_right, 1) | SetWord(pATIHW->sc_left, 0) );
+    outf( SC_TOP_BOTTOM,
+	  SetWord(pATIHW->sc_bottom, 1) | SetWord(pATIHW->sc_top, 0) );
+    ATIMach64WaitForIdle(pATI);
+#endif
+#else
+    ATIMach64WaitForIdle(pATI);
 #endif
 
     if (pATI->OptionMMIOCache)
@@ -1182,8 +1191,6 @@ ATIMach64Sync
      */
     pATI->pXAAInfo->NeedToSync = FALSE;
     pATI = *(volatile ATIPtr *)pATI->pMemory;
-
-    ATIUnlockDRM(pScreenInfo);
     
 }
 
@@ -1206,7 +1213,7 @@ ATIMach64SetupForScreenToScreenCopy
 {
     ATIPtr pATI = ATIPTR(pScreenInfo);
 
-    ATILockDRM(pScreenInfo);
+    ATIDRISync(pScreenInfo);
 
     ATIMach64WaitForFIFO(pATI, 3);
     outf(DP_WRITE_MASK, planemask);
@@ -1244,7 +1251,6 @@ ATIMach64SetupForScreenToScreenCopy
     else
         pATI->dst_cntl |= DST_24_ROT_EN;
 
-    ATIUnlockDRM(pScreenInfo);
 }
 
 /*
@@ -1285,7 +1291,7 @@ ATIMach64SubsequentScreenToScreenCopy
         yDst += h - 1;
     }
 
-    ATILockDRM(pScreenInfo);
+    ATIDRISync(pScreenInfo);
     
     if (pATI->XModifier != 1)
         outf(DST_CNTL, pATI->dst_cntl | SetBits((xDst / 4) % 6, DST_24_ROT));
@@ -1296,7 +1302,6 @@ ATIMach64SubsequentScreenToScreenCopy
     outf(DST_Y_X, SetWord(xDst, 1) | SetWord(yDst, 0));
     outf(DST_HEIGHT_WIDTH, SetWord(w, 1) | SetWord(h, 0));
 
-    ATIUnlockDRM(pScreenInfo);
 }
 
 /*
@@ -1315,7 +1320,7 @@ ATIMach64SetupForSolidFill
 {
     ATIPtr pATI = ATIPTR(pScreenInfo);
 
-    ATILockDRM(pScreenInfo);
+    ATIDRISync(pScreenInfo);
     
     ATIMach64WaitForFIFO(pATI, 5);
     outf(DP_WRITE_MASK, planemask);
@@ -1329,7 +1334,6 @@ ATIMach64SetupForSolidFill
     if (pATI->XModifier == 1)
         outf(DST_CNTL, DST_X_DIR | DST_Y_DIR);
 
-    ATIUnlockDRM(pScreenInfo);
 }
 
 /*
@@ -1349,7 +1353,7 @@ ATIMach64SubsequentSolidFillRect
 {
     ATIPtr pATI = ATIPTR(pScreenInfo);
 
-    ATILockDRM(pScreenInfo);
+    ATIDRISync(pScreenInfo);
     
     if (pATI->XModifier != 1)
     {
@@ -1367,7 +1371,6 @@ ATIMach64SubsequentSolidFillRect
     outf(DST_Y_X, SetWord(x, 1) | SetWord(y, 0));
     outf(DST_HEIGHT_WIDTH, SetWord(w, 1) | SetWord(h, 0));
 
-    ATIUnlockDRM(pScreenInfo);
 }
 
 /*
@@ -1387,7 +1390,7 @@ ATIMach64SetupForSolidLine
 {
     ATIPtr pATI = ATIPTR(pScreenInfo);
 
-    ATILockDRM(pScreenInfo);
+    ATIDRISync(pScreenInfo);
     
     ATIMach64WaitForFIFO(pATI, 5);
     outf(DP_WRITE_MASK, planemask);
@@ -1401,7 +1404,6 @@ ATIMach64SetupForSolidLine
     ATIMach64ValidateClip(pATI, pATI->NewHW.sc_left, pATI->NewHW.sc_right,
         pATI->NewHW.sc_top, pATI->NewHW.sc_bottom);
 
-    ATIUnlockDRM(pScreenInfo);
 }
 
 /*
@@ -1422,7 +1424,7 @@ ATIMach64SubsequentSolidHorVertLine
 {
     ATIPtr pATI = ATIPTR(pScreenInfo);
 
-    ATILockDRM(pScreenInfo);
+    ATIDRISync(pScreenInfo);
     ATIMach64WaitForFIFO(pATI, 3);
     outf(DST_CNTL, DST_X_DIR | DST_Y_DIR);
     outf(DST_Y_X, SetWord(x, 1) | SetWord(y, 0));
@@ -1432,7 +1434,6 @@ ATIMach64SubsequentSolidHorVertLine
     else /* if (dir == DEGREES_270) */
         outf(DST_HEIGHT_WIDTH, SetWord(1, 1) | SetWord(len, 0));
 
-    ATIUnlockDRM(pScreenInfo);
 }
 
 /*
@@ -1465,7 +1466,7 @@ ATIMach64SubsequentSolidBresenhamLine
     if (!(octant & YDECREASING))
         dst_cntl |= DST_Y_DIR;
 
-    ATILockDRM(pScreenInfo);
+    ATIDRISync(pScreenInfo);
     ATIMach64WaitForFIFO(pATI, 6);
     outf(DST_CNTL, dst_cntl);
     outf(DST_Y_X, SetWord(x, 1) | SetWord(y, 0));
@@ -1473,7 +1474,6 @@ ATIMach64SubsequentSolidBresenhamLine
     outf(DST_BRES_INC, minor);
     outf(DST_BRES_DEC, minor - major);
     outf(DST_BRES_LNTH, len);
-    ATIUnlockDRM(pScreenInfo);
 }
 
 /*
@@ -1496,7 +1496,7 @@ ATIMach64SetupForMono8x8PatternFill
 {
     ATIPtr pATI = ATIPTR(pScreenInfo);
 
-    ATILockDRM(pScreenInfo);
+    ATIDRISync(pScreenInfo);
 #ifdef XF86DRI
     if (pATI->pDRIServerInfo)
         pATI->pDRIServerInfo->restorePatRegs = 1;
@@ -1529,7 +1529,6 @@ ATIMach64SetupForMono8x8PatternFill
     if (pATI->XModifier == 1)
         outf(DST_CNTL, DST_X_DIR | DST_Y_DIR);
 
-    ATIUnlockDRM(pScreenInfo);
 }
 
 /*
@@ -1551,7 +1550,7 @@ ATIMach64SubsequentMono8x8PatternFillRect
 {
     ATIPtr pATI = ATIPTR(pScreenInfo);
     
-    ATILockDRM(pScreenInfo);
+    ATIDRISync(pScreenInfo);
     if (pATI->XModifier != 1)
     {
         x *= pATI->XModifier;
@@ -1568,7 +1567,6 @@ ATIMach64SubsequentMono8x8PatternFillRect
     outf(DST_Y_X, SetWord(x, 1) | SetWord(y, 0));
     outf(DST_HEIGHT_WIDTH, SetWord(w, 1) | SetWord(h, 0));
 
-    ATIUnlockDRM(pScreenInfo);
 }
 
 /*
@@ -1588,7 +1586,7 @@ ATIMach64SetupForScanlineCPUToScreenColorExpandFill
 {
     ATIPtr pATI = ATIPTR(pScreenInfo);
 
-    ATILockDRM(pScreenInfo);
+    ATIDRISync(pScreenInfo);
     ATIMach64WaitForFIFO(pATI, 3);
     outf(DP_WRITE_MASK, planemask);
     outf(DP_SRC, DP_MONO_SRC_HOST |
@@ -1611,7 +1609,6 @@ ATIMach64SetupForScanlineCPUToScreenColorExpandFill
     if (pATI->XModifier == 1)
         outf(DST_CNTL, DST_X_DIR | DST_Y_DIR);
 
-    ATIUnlockDRM(pScreenInfo);
 }
 
 /*
@@ -1632,7 +1629,7 @@ ATIMach64SubsequentScanlineCPUToScreenColorExpandFill
 {
     ATIPtr pATI = ATIPTR(pScreenInfo);
 
-    ATILockDRM(pScreenInfo);
+    ATIDRISync(pScreenInfo);
     
     if (pATI->XModifier != 1)
     {
@@ -1654,8 +1651,7 @@ ATIMach64SubsequentScanlineCPUToScreenColorExpandFill
     outf(DST_Y_X, SetWord(x, 1) | SetWord(y, 0));
     outf(DST_HEIGHT_WIDTH,
         SetWord(pATI->ExpansionBitmapWidth * 32, 1) | SetWord(h, 0));
-    
-    ATIUnlockDRM(pScreenInfo);
+
 }
 
 /*
@@ -1677,7 +1673,7 @@ ATIMach64SubsequentColorExpandScanline
     int             w            = pATI->ExpansionBitmapWidth;
     int             nDWord;
 
-    ATILockDRM(pScreenInfo);
+    ATIDRISync(pScreenInfo);
     
     while (w > 0)
     {
@@ -1749,7 +1745,6 @@ ATIMach64SubsequentColorExpandScanline
     }
 
     pATI->EngineIsBusy = TRUE;
-    ATIUnlockDRM(pScreenInfo);
 }
 
 /*
@@ -1788,7 +1783,7 @@ ATIMach64AccelInit
      * until we get the 2D and 3D command streams playing nicely together.
      */
     if (pATI->directRenderingEnabled)
-      return ATIMach64MaxY;
+        return ATIMach64MaxY;
 
     /* Screen-to-screen copy */
     pXAAInfo->SetupForScreenToScreenCopy = ATIMach64SetupForScreenToScreenCopy;
@@ -1961,6 +1956,11 @@ ATIMach64LoadCursorImage
     volatile CARD32 *pDst     = pATI->pCursorImage;
 
     /* Synchronise video memory accesses */
+
+#ifdef XF86DRI
+    ATIDRILock(pScreenInfo);
+#endif
+
     if (pXAAInfo && pXAAInfo->NeedToSync)
         (*pXAAInfo->Sync)(pScreenInfo);
 
@@ -2100,6 +2100,10 @@ ATIMach64LoadCursorImage
         pDst[252] = pSrc[252];  pDst[253] = pSrc[253];
         pDst[254] = pSrc[254];  pDst[255] = pSrc[255];
 
+#endif
+
+#ifdef XF86DRI
+    ATIDRIUnlock(pScreenInfo);
 #endif
 
 }

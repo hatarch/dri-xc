@@ -278,15 +278,16 @@ static void ATIEnterServer( ScreenPtr pScreen )
    ScrnInfoPtr pScreenInfo = xf86Screens[pScreen->myNum];
    ATIPtr pATI = ATIPTR(pScreenInfo);
    ATIDRIServerInfoPtr pATIDRIServer = pATI->pDRIServerInfo;
-   int ret;
-
+   
    /* FIXME: What else is required? ... */
    if ( pATI->pXAAInfo ) pATI->pXAAInfo->NeedToSync = TRUE;
 
    /* FIXME: Only sync and save/restore registers when 
     * absolutely necessary since this is happening for every mouse move!
     */
+#if 0
    if (pATIDRIServer && pATI->directRenderingEnabled) {
+      int ret;
       ret = drmMach64WaitForIdle(pATI->drmFD);
       if (ret) {
 	 drmMach64EngineReset(pATI->drmFD);
@@ -298,7 +299,7 @@ static void ATIEnterServer( ScreenPtr pScreen )
       /* buffer age */
       pATIDRIServer->pat_reg1 = inm( PAT_REG1 );
    }
-
+#endif
 }
 
 /* Called when the X server goes to sleep to allow the X server's
@@ -312,6 +313,18 @@ static void ATILeaveServer( ScreenPtr pScreen )
    ATIPtr pATI = ATIPTR(pScreenInfo);
    ATIDRIServerInfoPtr pATIDRIServer = pATI->pDRIServerInfo;
 
+#if 0
+   if (pATI->directRenderingEnabled && pATI->EngineIsBusy) {
+      int ret;
+      ret = drmMach64WaitForIdle(pATI->drmFD);
+      if (ret) {
+	 drmMach64EngineReset(pATI->drmFD);
+	 xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
+		    "%s: drmMach64WaitForIdle %d, resetting engine.\n", __FUNCTION__, ret);
+      }
+      pATI->EngineIsBusy = FALSE;
+   }
+
    if (pATIDRIServer && pATI->directRenderingEnabled) {
       if ( pATIDRIServer->restorePatRegs ) {
 	 ATIMach64WaitForFIFO(pATI, 2);
@@ -322,6 +335,7 @@ static void ATILeaveServer( ScreenPtr pScreen )
 	 pATIDRIServer->restorePatRegs = 0;
       }
    }
+#endif
 }
 
 /* Contexts can be swapped by the X server if necessary.  This callback
