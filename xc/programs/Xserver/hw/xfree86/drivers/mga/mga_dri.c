@@ -223,6 +223,7 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
   MGAPtr pMGA = MGAPTR(pScrn);
   DRIInfoPtr pDRIInfo;
   MGADRIPtr pMGADRI;
+  int bufs;
 
   pDRIInfo = DRICreateInfoRec();
   if (!pDRIInfo) return FALSE;
@@ -351,7 +352,45 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
     DRICloseScreen(pScreen);
     return FALSE;
   }
-
+   
+  if((bufs = drmAddBufs(pMGA->drmSubFD,
+			63,
+			65536,
+			DRM_AGP_BUFFER)) <= 0) {
+    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+	       "[drm] failure adding %d %d byte DMA buffers\n",
+	       63,
+	       65536);
+    DRICloseScreen(pScreen);
+    return FALSE;
+  }
+  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+	     "[drm] added %d %d byte DMA buffers\n",
+	     bufs, 65536);
+  if (!(pMGADRI->drmBufs = drmMapBufs(pMGA->drmSubFD))) { 
+    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+	       "[drm] failure mapping DMA buffers\n");
+    DRICloseScreen(pScreen);
+    return FALSE;
+  }
+  xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[drm] buffers mapped with %p\n",
+	     pMGADRI->drmBufs);
+  xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[drm] %d DMA buffers mapped\n",
+	     pMGADRI->drmBufs->count);
+  if (!pMGADRI->irq) {
+    pMGADRI->irq = drmGetInterruptFromBusID(pMGA->drmSubFD,
+					    ((pciConfigPtr)pMGA->PciInfo
+					     ->thisCard)->busnum,
+					    ((pciConfigPtr)pMGA->PciInfo
+					     ->thisCard)->devnum,
+					    ((pciConfigPtr)pMGA->PciInfo
+					     ->thisCard)->funcnum);
+  }
+  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+	     "[drm] dma control initialized, using IRQ %d\n",
+	     pMGADRI->irq);
+   
+   
   if (!(MGAInitVisualConfigs(pScreen))) {
     DRICloseScreen(pScreen);
     return FALSE;

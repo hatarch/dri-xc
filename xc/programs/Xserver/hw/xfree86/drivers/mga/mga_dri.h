@@ -30,6 +30,8 @@ typedef struct {
   unsigned long agpSize;
   unsigned long agpBase;
   unsigned long agpHandle;
+  drmBufMapPtr drmBufs;
+  int irq;
 } MGADRIRec, *MGADRIPtr;
 
 typedef struct {
