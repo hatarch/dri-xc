@@ -226,6 +226,11 @@ struct gamma_context {
 
   	drm_gamma_sarea_t	*sarea; 
 
+        /* Temporaries for translating away float colors:
+	 */
+        struct gl_client_array UbyteColor;
+        struct gl_client_array UbyteSecondaryColor;
+
    	/* Mirrors of some DRI state
     	 */
    	Display *display;			/* X server display */

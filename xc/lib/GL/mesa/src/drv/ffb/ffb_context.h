@@ -40,6 +40,11 @@ typedef struct ffb_context_t {
 	GLcontext		*glCtx;
 	GLframebuffer		*glBuffer;
 
+        /* Temporaries for translating away float colors:
+         */
+        struct gl_client_array UbyteColor;
+        struct gl_client_array UbyteSecondaryColor;
+
 	ffb_fbcPtr		regs;
 	volatile char		*sfb32;
 

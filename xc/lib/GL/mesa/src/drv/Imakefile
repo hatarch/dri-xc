@@ -49,9 +49,8 @@ SUBDIRS += r128
 SUBDIRS += radeon
 XCOMM SUBDIRS += sis
 #if HasGlide3
-XCOMM SUBDIRS += tdfx
+SUBDIRS += tdfx
 #endif
-
 SUBDIRS += ffb
 
 #elif defined(AlphaArchitecture)

@@ -117,6 +117,14 @@ static struct {
 
 #define PTEX_FALLBACK() FALLBACK(ctx, MGA_FALLBACK_TEXTURE, 1)
 
+
+#define IMPORT_FLOAT_COLORS mga_import_float_colors
+#define IMPORT_FLOAT_SPEC_COLORS mga_import_float_spec_colors
+
+#define INTERP_VERTEX setup_tab[MGA_CONTEXT(ctx)->SetupIndex].interp
+#define COPY_PV_VERTEX setup_tab[MGA_CONTEXT(ctx)->SetupIndex].copy_pv
+
+
 /***********************************************************************
  *         Generate  pv-copying and translation functions              *
  ***********************************************************************/
@@ -415,8 +423,8 @@ void mgaChooseVertexState( GLcontext *ctx )
    mmesa->setupindex = ind;
 
    if (ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED)) {
-      tnl->Driver.RenderInterp = _swsetup_RenderInterp;
-      tnl->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
+      tnl->Driver.RenderInterp = mga_interp_extras;
+      tnl->Driver.RenderCopyPV = mga_copy_pv_extras;
    } else {
       tnl->Driver.RenderInterp = setup_tab[ind].interp;
       tnl->Driver.RenderCopyPV = setup_tab[ind].copy_pv;
@@ -475,6 +483,16 @@ void mgaFreeVB( GLcontext *ctx )
    if (mmesa->verts) {
       ALIGN_FREE(mmesa->verts);
       mmesa->verts = 0;
+   }
+
+   if (mmesa->UbyteSecondaryColor.Ptr) {
+      ALIGN_FREE(mmesa->UbyteSecondaryColor.Ptr);
+      mmesa->UbyteSecondaryColor.Ptr = 0;
+   }
+
+   if (mmesa->UbyteColor.Ptr) {
+      ALIGN_FREE(mmesa->UbyteColor.Ptr);
+      mmesa->UbyteColor.Ptr = 0;
    }
 }
 

@@ -104,6 +104,8 @@ static struct {
 #define GET_VERTEX_FORMAT() I810_CONTEXT(ctx)->Setup[I810_CTXREG_VF]
 #define GET_VERTEX_STORE() I810_CONTEXT(ctx)->verts
 #define GET_VERTEX_STRIDE_SHIFT() I810_CONTEXT(ctx)->vertex_stride_shift
+#define GET_UBYTE_COLOR_STORE() &I810_CONTEXT(ctx)->UbyteColor
+#define GET_UBYTE_SPEC_COLOR_STORE() &I810_CONTEXT(ctx)->UbyteSecondaryColor
 #define INVALIDATE_STORED_VERTICES()
 
 #define HAVE_HW_VIEWPORT    0
@@ -123,6 +125,13 @@ static struct {
 #define UNVIEWPORT_Z(z)  z * (float)0xffff
 
 #define PTEX_FALLBACK() FALLBACK(I810_CONTEXT(ctx), I810_FALLBACK_TEXTURE, 1)
+
+#define IMPORT_FLOAT_COLORS i810_import_float_colors
+#define IMPORT_FLOAT_SPEC_COLORS i810_import_float_spec_colors
+
+#define INTERP_VERTEX setup_tab[I810_CONTEXT(ctx)->SetupIndex].interp
+#define COPY_PV_VERTEX setup_tab[I810_CONTEXT(ctx)->SetupIndex].copy_pv
+
 
 /***********************************************************************
  *         Generate  pv-copying and translation functions              *
@@ -336,16 +345,16 @@ void i810CheckTexSizes( GLcontext *ctx )
    TNLcontext *tnl = TNL_CONTEXT(ctx);
    i810ContextPtr imesa = I810_CONTEXT( ctx );
 
-   if (!setup_tab[imesa->setupindex].check_tex_sizes(ctx)) {
+   if (!setup_tab[imesa->SetupIndex].check_tex_sizes(ctx)) {
       /* Invalidate stored verts
        */
       imesa->SetupNewInputs = ~0;
-      imesa->setupindex |= I810_PTEX_BIT;
+      imesa->SetupIndex |= I810_PTEX_BIT;
 
       if (!imesa->Fallback &&
 	  !(ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED))) {
-	 tnl->Driver.RenderInterp = setup_tab[imesa->setupindex].interp;
-	 tnl->Driver.RenderCopyPV = setup_tab[imesa->setupindex].copy_pv;
+	 tnl->Driver.RenderInterp = setup_tab[imesa->SetupIndex].interp;
+	 tnl->Driver.RenderCopyPV = setup_tab[imesa->SetupIndex].copy_pv;
       }
    }
 }
@@ -368,7 +377,7 @@ void i810BuildVertices( GLcontext *ctx,
       return;
 
    if (newinputs & VERT_CLIP) {
-      setup_tab[imesa->setupindex].emit( ctx, start, count, v, stride );
+      setup_tab[imesa->SetupIndex].emit( ctx, start, count, v, stride );
    } else {
       GLuint ind = 0;
 
@@ -387,10 +396,10 @@ void i810BuildVertices( GLcontext *ctx,
       if (newinputs & VERT_FOG_COORD)
 	 ind |= I810_FOG_BIT;
 
-      if (imesa->setupindex & I810_PTEX_BIT)
+      if (imesa->SetupIndex & I810_PTEX_BIT)
 	 ind = ~0;
 
-      ind &= imesa->setupindex;
+      ind &= imesa->SetupIndex;
 
       if (ind) {
 	 setup_tab[ind].emit( ctx, start, count, v, stride );
@@ -415,11 +424,11 @@ void i810ChooseVertexState( GLcontext *ctx )
    else if (ctx->Texture._ReallyEnabled & 0xf)
       ind |= I810_TEX0_BIT;
 
-   imesa->setupindex = ind;
+   imesa->SetupIndex = ind;
 
    if (ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED)) {
-      tnl->Driver.RenderInterp = _swsetup_RenderInterp;
-      tnl->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
+      tnl->Driver.RenderInterp = i810_interp_extras;
+      tnl->Driver.RenderCopyPV = i810_copy_pv_extras;
    } else {
       tnl->Driver.RenderInterp = setup_tab[ind].interp;
       tnl->Driver.RenderCopyPV = setup_tab[ind].copy_pv;
@@ -442,7 +451,7 @@ void i810_emit_contiguous_verts( GLcontext *ctx,
    i810ContextPtr imesa = I810_CONTEXT(ctx);
    GLuint vertex_size = imesa->vertex_size * 4;
    GLuint *dest = i810AllocDmaLow( imesa, (count-start) * vertex_size);
-   setup_tab[imesa->setupindex].emit( ctx, start, count, dest, vertex_size );
+   setup_tab[imesa->SetupIndex].emit( ctx, start, count, dest, vertex_size );
 }
 
 
@@ -470,5 +479,15 @@ void i810FreeVB( GLcontext *ctx )
    if (imesa->verts) {
       ALIGN_FREE(imesa->verts);
       imesa->verts = 0;
+   }
+
+   if (imesa->UbyteSecondaryColor.Ptr) {
+      ALIGN_FREE(imesa->UbyteSecondaryColor.Ptr);
+      imesa->UbyteSecondaryColor.Ptr = 0;
+   }
+
+   if (imesa->UbyteColor.Ptr) {
+      ALIGN_FREE(imesa->UbyteColor.Ptr);
+      imesa->UbyteColor.Ptr = 0;
    }
 }

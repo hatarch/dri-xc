@@ -145,7 +145,7 @@ static GLboolean i810_run_render( GLcontext *ctx,
 
    /* Don't handle clipping or indexed vertices.
     */
-   if (VB->ClipOrMask || imesa->renderindex != 0 || VB->Elts) {
+   if (VB->ClipOrMask || imesa->RenderIndex != 0 || VB->Elts) {
       return GL_TRUE;
    }
 

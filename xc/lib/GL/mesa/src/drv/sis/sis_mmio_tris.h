@@ -32,8 +32,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *    Keith Whitwell <keithw@valinux.com>
  */
 
-#define SIS_TRI_FUNC 0
-
 static inline void TAG(mmio_vertex)( sisVertexPtr *v, int i ) 
 {
    MMIOBase[(REG_3D_TSXa+(i)*0x30)/4] = v->v.x;

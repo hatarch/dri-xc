@@ -85,6 +85,8 @@ static struct {
 #define GET_VERTEX_STORE() GAMMA_CONTEXT(ctx)->verts
 #define GET_VERTEX_STRIDE_SHIFT() GAMMA_CONTEXT(ctx)->vertex_stride_shift
 #define INVALIDATE_STORED_VERTICES()
+#define GET_UBYTE_COLOR_STORE() &GAMMA_CONTEXT(ctx)->UbyteColor
+#define GET_UBYTE_SPEC_COLOR_STORE() &GAMMA_CONTEXT(ctx)->UbyteSecondaryColor
 
 #define HAVE_HW_VIEWPORT    1
 #define HAVE_HW_DIVIDE      1
@@ -98,6 +100,15 @@ static struct {
 #define HAVE_PTEX_VERTICES  1
 
 #define PTEX_FALLBACK()		/* never needed */
+
+#define IMPORT_QUALIFIER
+#define IMPORT_FLOAT_COLORS gamma_import_float_colors
+#define IMPORT_FLOAT_SPEC_COLORS gamma_import_float_spec_colors
+
+#define INTERP_VERTEX setup_tab[GAMMA_CONTEXT(ctx)->SetupIndex].interp
+#define COPY_PV_VERTEX setup_tab[GAMMA_CONTEXT(ctx)->SetupIndex].copy_pv
+
+
 
 /***********************************************************************
  *         Generate  pv-copying and translation functions              *
@@ -235,8 +246,8 @@ void gammaChooseVertexState( GLcontext *ctx )
    gmesa->SetupIndex = ind;
 
    if (ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED)) {
-      tnl->Driver.RenderInterp = _swsetup_RenderInterp;
-      tnl->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
+      tnl->Driver.RenderInterp = gamma_interp_extras;
+      tnl->Driver.RenderCopyPV = gamma_copy_pv_extras;
    } else {
       tnl->Driver.RenderInterp = setup_tab[ind].interp;
       tnl->Driver.RenderCopyPV = setup_tab[ind].copy_pv;
@@ -268,5 +279,15 @@ void gammaFreeVB( GLcontext *ctx )
    if (gmesa->verts) {
       ALIGN_FREE(gmesa->verts);
       gmesa->verts = 0;
+   }
+
+   if (gmesa->UbyteSecondaryColor.Ptr) {
+      ALIGN_FREE(gmesa->UbyteSecondaryColor.Ptr);
+      gmesa->UbyteSecondaryColor.Ptr = 0;
+   }
+
+   if (gmesa->UbyteColor.Ptr) {
+      ALIGN_FREE(gmesa->UbyteColor.Ptr);
+      gmesa->UbyteColor.Ptr = 0;
    }
 }

@@ -627,9 +627,6 @@ static void mgaRenderClippedPoly( GLcontext *ctx, const GLuint *elts, GLuint n )
    struct vertex_buffer *VB = &tnl->vb;
    GLuint prim = mmesa->render_primitive;
 
-   if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
-      _swsetup_RenderProjectInterpVerts( ctx );
-
    /* Render the new vertices as an unclipped polygon. 
     */
    {
@@ -648,8 +645,6 @@ static void mgaRenderClippedPoly( GLcontext *ctx, const GLuint *elts, GLuint n )
 static void mgaRenderClippedLine( GLcontext *ctx, GLuint ii, GLuint jj )
 {
    TNLcontext *tnl = TNL_CONTEXT(ctx);
-   if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
-      _swsetup_RenderProjectInterpVerts( ctx );
    tnl->Driver.LineFunc( ctx, ii, jj );
 }
 
@@ -780,13 +775,7 @@ static void mgaPipelineStart( GLcontext *ctx )
 
 static void mgaRenderStart( GLcontext *ctx )
 {
-   TNLcontext *tnl = TNL_CONTEXT(ctx);
    mgaCheckTexSizes( ctx );
-
-   /* If using old interp, may need to import data, etc.
-    */
-   if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
-      _swsetup_RenderStart( ctx );
 }
 
 

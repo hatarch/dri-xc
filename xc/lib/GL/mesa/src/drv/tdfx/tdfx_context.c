@@ -228,6 +228,12 @@ GLboolean tdfxCreateContext( Display *dpy, const __GLcontextModes *mesaVis,
    }
    ctx->Const.MaxTextureUnits = TDFX_IS_BANSHEE( fxMesa ) ? 1 : 2;
 
+   /* No wide points.
+    */
+   ctx->Const.MinPointSize = 1.0;
+   ctx->Const.MinPointSizeAA = 1.0;
+   ctx->Const.MaxPointSize = 1.0;
+   ctx->Const.MaxPointSizeAA = 1.0;
 
    /* Disable wide lines as we can't antialias them correctly in
     * hardware.

@@ -470,9 +470,6 @@ static void i810RenderClippedPoly( GLcontext *ctx, const GLuint *elts,
    struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
    GLuint prim = imesa->render_primitive;
 
-   if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
-      _swsetup_RenderProjectInterpVerts( ctx );
-
    /* Render the new vertices as an unclipped polygon.
     */
    {
@@ -491,8 +488,6 @@ static void i810RenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 static void i810RenderClippedLine( GLcontext *ctx, GLuint ii, GLuint jj )
 {
    TNLcontext *tnl = TNL_CONTEXT(ctx);
-   if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
-      _swsetup_RenderProjectInterpVerts( ctx );
    tnl->Driver.LineFunc( ctx, ii, jj );
 }
 
@@ -572,8 +567,8 @@ static void i810ChooseRenderState(GLcontext *ctx)
       }
    }
 
-   if (imesa->renderindex != index) {
-      imesa->renderindex = index;
+   if (imesa->RenderIndex != index) {
+      imesa->RenderIndex = index;
 
       tnl->Driver.PointsFunc = rast_tab[index].points;
       tnl->Driver.LineFunc = rast_tab[index].line;
@@ -660,17 +655,10 @@ static void i810PipelineStart( GLcontext *ctx )
 
 static void i810RenderStart( GLcontext *ctx )
 {
-   TNLcontext *tnl = TNL_CONTEXT(ctx);
-
    /* Check for projective textureing.  Make sure all texcoord
     * pointers point to something.  (fix in mesa?)
     */
    i810CheckTexSizes( ctx );
-
-   /* If using old interp, may need to import data, etc.
-    */
-   if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
-      _swsetup_RenderStart( ctx );
 }
 
 static void i810RenderFinish( GLcontext *ctx )
@@ -774,7 +762,7 @@ void i810Fallback( i810ContextPtr imesa, GLuint bit, GLboolean mode )
 	 tnl->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
 	 tnl->Driver.RenderClippedLine = _swsetup_RenderClippedLine;
 	 tnl->Driver.RenderClippedPolygon = _swsetup_RenderClippedPolygon;
-	 imesa->renderindex = ~0;
+	 imesa->RenderIndex = ~0;
       }
    }
    else {

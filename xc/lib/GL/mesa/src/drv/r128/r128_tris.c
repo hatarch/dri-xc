@@ -466,9 +466,6 @@ static void r128RenderClippedPoly( GLcontext *ctx, const GLuint *elts,
    TNLcontext *tnl = TNL_CONTEXT(ctx);
    struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
 
-   if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
-      _swsetup_RenderProjectInterpVerts( ctx );
-
    /* Render the new vertices as an unclipped polygon.
     */
    {
@@ -482,8 +479,6 @@ static void r128RenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 static void r128RenderClippedLine( GLcontext *ctx, GLuint ii, GLuint jj )
 {
    TNLcontext *tnl = TNL_CONTEXT(ctx);
-   if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
-      _swsetup_RenderProjectInterpVerts( ctx );
    tnl->Driver.LineFunc( ctx, ii, jj );
 }
 
@@ -650,17 +645,10 @@ static void r128RenderPrimitive( GLcontext *ctx, GLenum prim )
 
 static void r128RenderStart( GLcontext *ctx )
 {
-   TNLcontext *tnl = TNL_CONTEXT(ctx);
-
    /* Check for projective texturing.  Make sure all texcoord
     * pointers point to something.  (fix in mesa?)
     */
    r128CheckTexSizes( ctx );
-
-   /* If using old interp, may need to import data, etc.
-    */
-   if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
-      _swsetup_RenderStart( ctx );
 }
 
 static void r128RenderFinish( GLcontext *ctx )

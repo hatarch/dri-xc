@@ -262,12 +262,6 @@ static void tdfx_draw_triangle( tdfxContextPtr fxMesa,
 				tdfxVertexPtr v1,
 				tdfxVertexPtr v2 )
 {
-/*     fprintf(stderr, "%s\n", __FUNCTION__); */
-
-/*     tdfx_print_vertex( fxMesa->glCtx, v0 ); */
-/*     tdfx_print_vertex( fxMesa->glCtx, v1 ); */
-/*     tdfx_print_vertex( fxMesa->glCtx, v2 ); */
-
    BEGIN_CLIP_LOOP_LOCKED(fxMesa) {
       TRI( v0, v1, v2 );
    } END_CLIP_LOOP_LOCKED(fxMesa);
@@ -287,42 +281,11 @@ static void tdfx_draw_line( tdfxContextPtr fxMesa,
 static void tdfx_draw_point( tdfxContextPtr fxMesa,
 			     tdfxVertexPtr v0 )
 {
-   GLfloat sz = fxMesa->glCtx->Point._Size;
-
-   if ( sz <= 1.0 ) {
-      BEGIN_CLIP_LOOP_LOCKED(fxMesa) {
-	 POINT( v0 );
-      } END_CLIP_LOOP_LOCKED(fxMesa);
-   }
-   else {
-      const GLfloat xLeft  = v0->v.x - 0.5 * sz - TRI_X_OFFSET + PNT_X_OFFSET;
-      const GLfloat xRight = v0->v.x + 0.5 * sz - TRI_X_OFFSET + PNT_X_OFFSET;
-      const GLfloat yBot   = v0->v.y - 0.5 * sz - TRI_Y_OFFSET + PNT_Y_OFFSET;
-      const GLfloat yTop   = v0->v.y + 0.5 * sz - TRI_Y_OFFSET + PNT_Y_OFFSET;
-      tdfxVertex verts[4];
-
-      verts[0] = *v0;
-      verts[1] = *v0;
-      verts[2] = *v0;
-      verts[3] = *v0;
-
-      verts[0].v.x = xLeft;
-      verts[0].v.y = yBot;
-
-      verts[1].v.x = xRight;
-      verts[1].v.y = yBot;
-
-      verts[2].v.x = xRight;
-      verts[2].v.y = yTop;
-
-      verts[3].v.x = xLeft;
-      verts[3].v.y = yTop;
-
-      BEGIN_CLIP_LOOP_LOCKED(fxMesa) {
-	 grDrawVertexArrayContiguous( GR_TRIANGLE_FAN, 4, verts,
-				      sizeof(tdfxVertex) );
-      } END_CLIP_LOOP_LOCKED(fxMesa);
-   }
+   /* No support for wide points.
+    */
+   BEGIN_CLIP_LOOP_LOCKED(fxMesa) {
+      POINT( v0 );
+   } END_CLIP_LOOP_LOCKED(fxMesa);
 }
 
 #undef DO_FALLBACK
@@ -818,8 +781,8 @@ static void tdfx_render_vb_quads( GLcontext *ctx,
    do {
       for (i = start ; i < count-3 ; i += 3 ) {
 #define VERT(x) (fxVB + ((x)<<shift))
-	 grDrawTriangle( VERT(i),   VERT(i+2), VERT(i+3) );
-	 grDrawTriangle( VERT(i+3), VERT(i+1), VERT(i+3) );
+	 grDrawTriangle( VERT(i),   VERT(i+1), VERT(i+3) );
+	 grDrawTriangle( VERT(i+1), VERT(i+2), VERT(i+3) );
 #undef VERT
       }
    } while (tnl->Driver.MultipassFunc &&
@@ -1016,7 +979,6 @@ static void tdfxFastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 			       _DD_NEW_TRI_LIGHT_TWOSIDE |	\
 			       _DD_NEW_TRI_OFFSET |		\
 			       _DD_NEW_TRI_STIPPLE |		\
-			       _DD_NEW_POINT_SIZE |		\
 			       _NEW_POLYGONSTIPPLE)
 
 
@@ -1047,16 +1009,12 @@ static void tdfxChooseRenderState(GLcontext *ctx)
        * fxMesa->draw_tri *always*, and thus can't use the multipass
        * approach to cliprects.
        *
-       * DD_POINT_SIZE is here as the template calls grDrawPoint
-       * directly.  Could just set the maximum line and point sizes to
-       * 1.0?  
        */
       if (flags & (POINT_FALLBACK|
 		   LINE_FALLBACK|
 		   TRI_FALLBACK|
 		   DD_TRI_STIPPLE|
-		   DD_TRI_UNFILLED|
-		   DD_POINT_SIZE))
+		   DD_TRI_UNFILLED))
       {
 	 if (flags & POINT_FALLBACK) 
 	    fxMesa->draw_point = tdfx_fallback_point;

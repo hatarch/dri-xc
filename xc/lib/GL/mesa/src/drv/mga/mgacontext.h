@@ -97,20 +97,21 @@ struct mga_screen_private_s;
 
 typedef struct mga_texture_object_s 
 {
-	struct mga_texture_object_s *next;	
-	struct mga_texture_object_s *prev;	
-	struct gl_texture_object *tObj;
-        struct mga_context_t *ctx;
-	PMemBlock	MemBlock;               
-	GLuint		offsets[MGA_TEX_MAXLEVELS];
-        int             lastLevel;
-        GLuint         dirty_images;
-	GLuint		totalSize;		
-	int		texelBytes;
-	GLuint 	age;
-        int             bound;
-        int             heap;	/* agp or card */
-        int             Setup[MGA_TEX_SETUP_SIZE];
+   struct mga_texture_object_s *next;	
+   struct mga_texture_object_s *prev;	
+   struct gl_texture_object *tObj;
+   struct mga_context_t *ctx;
+   PMemBlock	MemBlock;               
+   GLuint		offsets[MGA_TEX_MAXLEVELS];
+   int             lastLevel;
+   GLuint         dirty_images;
+   GLuint		totalSize;		
+   int		texelBytes;
+   GLuint 	age;
+   int             bound;
+   int             heap;	/* agp or card */
+
+   mga_texture_regs_t setup;
 } mgaTextureObject_t;
 
 
@@ -148,6 +149,11 @@ struct mga_context_t {
    unsigned int blend_flags;
    unsigned int envcolor;
 
+   /* Temporaries for translating away float colors:
+    */
+   struct gl_client_array UbyteColor;
+   struct gl_client_array UbyteSecondaryColor;
+
    /* Rasterization state 
     */
    unsigned int setupnewinputs;
@@ -175,7 +181,9 @@ struct mga_context_t {
    GLuint        new_gl_state; 
    GLuint        new_state; 
    GLuint        dirty;
-   GLuint        Setup[MGA_CTX_SETUP_SIZE];
+
+   mga_context_regs_t setup;
+
    GLuint        ClearColor;
    GLuint        ClearDepth;
    GLuint        poly_stipple;

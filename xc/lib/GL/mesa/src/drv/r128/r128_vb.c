@@ -110,6 +110,8 @@ static struct {
 #define GET_VERTEX_STORE() rmesa->verts
 #define GET_VERTEX_STRIDE_SHIFT() rmesa->vertex_stride_shift
 #define INVALIDATE_STORED_VERTICES()
+#define GET_UBYTE_COLOR_STORE() &rmesa->UbyteColor
+#define GET_UBYTE_SPEC_COLOR_STORE() &rmesa->UbyteSecondaryColor
 
 #define HAVE_HW_VIEWPORT    0
 #define HAVE_HW_DIVIDE      0
@@ -128,6 +130,12 @@ static struct {
 #define UNVIEWPORT_Z(z)  z / rmesa->depth_scale
 
 #define PTEX_FALLBACK() FALLBACK(R128_CONTEXT(ctx), R128_FALLBACK_TEXTURE, 1)
+
+#define IMPORT_FLOAT_COLORS r128_import_float_colors
+#define IMPORT_FLOAT_SPEC_COLORS r128_import_float_colors
+
+#define INTERP_VERTEX setup_tab[rmesa->SetupIndex].interp
+#define COPY_PV_VERTEX setup_tab[rmesa->SetupIndex].copy_pv
 
 /***********************************************************************
  *         Generate  pv-copying and translation functions              *
@@ -424,8 +432,8 @@ void r128ChooseVertexState( GLcontext *ctx )
    rmesa->SetupIndex = ind;
 
    if (ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED)) {
-      tnl->Driver.RenderInterp = _swsetup_RenderInterp;
-      tnl->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
+      tnl->Driver.RenderInterp = r128_interp_extras;
+      tnl->Driver.RenderCopyPV = r128_copy_pv_extras;
    } else {
       tnl->Driver.RenderInterp = setup_tab[ind].interp;
       tnl->Driver.RenderCopyPV = setup_tab[ind].copy_pv;
@@ -499,5 +507,16 @@ void r128FreeVB( GLcontext *ctx )
    if (rmesa->verts) {
       ALIGN_FREE(rmesa->verts);
       rmesa->verts = 0;
+   }
+
+
+   if (rmesa->UbyteSecondaryColor.Ptr) {
+      ALIGN_FREE(rmesa->UbyteSecondaryColor.Ptr);
+      rmesa->UbyteSecondaryColor.Ptr = 0;
+   }
+
+   if (rmesa->UbyteColor.Ptr) {
+      ALIGN_FREE(rmesa->UbyteColor.Ptr);
+      rmesa->UbyteColor.Ptr = 0;
    }
 }

@@ -158,6 +158,37 @@ mgaInitDriver(__DRIscreenPrivate *sPriv)
    mgaScreen->depthPitch  =  serverInfo->depthPitch;
 
 
+   mgaScreen->mmio.handle = serverInfo->registers.handle;
+   mgaScreen->mmio.size = serverInfo->registers.size;
+   if ( drmMap( sPriv->fd,
+		mgaScreen->mmio.handle, mgaScreen->mmio.size,
+		&mgaScreen->mmio.map ) < 0 ) {
+      FREE( mgaScreen );
+      sPriv->private = NULL;
+      __driMesaMessage( "Couldn't map MMIO registers" );
+      return GL_FALSE;
+   }
+
+#if 0
+   mgaScreen->status.handle = serverInfo->status.handle;
+   mgaScreen->status.size = serverInfo->status.size;
+   if ( drmMap( sPriv->fd,
+		mgaScreen->status.handle, mgaScreen->status.size,
+		&mgaScreen->status.map ) < 0 ) {
+      drmUnmap( mgaScreen->mmio.map, mgaScreen->mmio.size );
+      FREE( mgaScreen );
+      sPriv->private = NULL;
+      __driMesaMessage( "Couldn't map status page" );
+      return GL_FALSE;
+   }
+#endif
+
+   mgaScreen->primary.handle = serverInfo->primary.handle;
+   mgaScreen->primary.size = serverInfo->primary.size;
+   mgaScreen->buffers.handle = serverInfo->buffers.handle;
+   mgaScreen->buffers.size = serverInfo->buffers.size;
+
+#if 0
    mgaScreen->agp.handle = serverInfo->agp;
    mgaScreen->agp.size = serverInfo->agpSize;
 
@@ -171,6 +202,7 @@ mgaInitDriver(__DRIscreenPrivate *sPriv)
       __driMesaMessage("Couldn't map agp region");
       return GL_FALSE;
    }
+#endif
 
    mgaScreen->textureOffset[MGA_CARD_HEAP] = serverInfo->textureOffset;
    mgaScreen->textureOffset[MGA_AGP_HEAP] = (serverInfo->agpTextureOffset |
@@ -186,8 +218,10 @@ mgaInitDriver(__DRIscreenPrivate *sPriv)
 
    mgaScreen->texVirtual[MGA_CARD_HEAP] = (char *)(mgaScreen->sPriv->pFB + 
 					   serverInfo->textureOffset);
+#if 0
    mgaScreen->texVirtual[MGA_AGP_HEAP] = (mgaScreen->agp.map + 
 					  serverInfo->agpTextureOffset);
+#endif
 
    mgaScreen->mAccess = serverInfo->mAccess;
 

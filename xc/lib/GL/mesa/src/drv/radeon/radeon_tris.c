@@ -330,9 +330,6 @@ static void radeonRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
    TNLcontext *tnl = TNL_CONTEXT(ctx);
    struct vertex_buffer *VB = &tnl->vb;
 
-   if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
-      _swsetup_RenderProjectInterpVerts( ctx );
-
    /* Render the new vertices as an unclipped polygon.
     */
    {
@@ -341,14 +338,6 @@ static void radeonRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
       tnl->Driver.RenderTabElts[GL_POLYGON]( ctx, 0, n, PRIM_BEGIN|PRIM_END );
       VB->Elts = tmp;
    }
-}
-
-static void radeonRenderClippedLine( GLcontext *ctx, GLuint ii, GLuint jj )
-{
-   TNLcontext *tnl = TNL_CONTEXT(ctx);
-   if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
-      _swsetup_RenderProjectInterpVerts( ctx );
-   tnl->Driver.LineFunc( ctx, ii, jj );
 }
 
 static void radeonFastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
@@ -398,18 +387,17 @@ static void radeonChooseRenderState(GLcontext *ctx)
    if (index != rmesa->RenderIndex) {
       tnl->Driver.PointsFunc = rast_tab[index].points;
       tnl->Driver.LineFunc = rast_tab[index].line;
+      tnl->Driver.RenderClippedLine = tnl->Driver.LineFunc;
       tnl->Driver.TriangleFunc = rast_tab[index].triangle;
       tnl->Driver.QuadFunc = rast_tab[index].quad;
 
       if (index == 0) {
 	 tnl->Driver.RenderTabVerts = radeon_render_tab_verts;
 	 tnl->Driver.RenderTabElts = radeon_render_tab_elts;
-	 tnl->Driver.RenderClippedLine = tnl->Driver.LineFunc;
 	 tnl->Driver.RenderClippedPolygon = radeonFastRenderClippedPoly;
       } else {
 	 tnl->Driver.RenderTabVerts = _tnl_render_tab_verts;
 	 tnl->Driver.RenderTabElts = _tnl_render_tab_elts;
-	 tnl->Driver.RenderClippedLine = radeonRenderClippedLine;
 	 tnl->Driver.RenderClippedPolygon = radeonRenderClippedPoly;
       }
 
@@ -468,17 +456,10 @@ static void radeonRenderPrimitive( GLcontext *ctx, GLenum prim )
 
 static void radeonRenderStart( GLcontext *ctx )
 {
-   TNLcontext *tnl = TNL_CONTEXT(ctx);
-
    /* Check for projective texturing.  Make sure all texcoord
     * pointers point to something.  (fix in mesa?)
     */
    radeonCheckTexSizes( ctx );
-
-   /* If using old interp, may need to import data, etc.
-    */
-   if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
-      _swsetup_RenderStart( ctx );
 }
 
 static void radeonRenderFinish( GLcontext *ctx )

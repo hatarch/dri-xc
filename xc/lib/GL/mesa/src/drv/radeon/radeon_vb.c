@@ -131,6 +131,8 @@ static struct {
 #define GET_VERTEX_FORMAT() RADEON_CONTEXT(ctx)->vertex_format
 #define GET_VERTEX_STORE() RADEON_CONTEXT(ctx)->verts
 #define GET_VERTEX_STRIDE_SHIFT() RADEON_CONTEXT(ctx)->vertex_stride_shift
+#define GET_UBYTE_COLOR_STORE() &RADEON_CONTEXT(ctx)->UbyteColor
+#define GET_UBYTE_SPEC_COLOR_STORE() &RADEON_CONTEXT(ctx)->UbyteSecondaryColor
 
 #define HAVE_HW_VIEWPORT    1
 #define HAVE_HW_DIVIDE      (IND & ~(RADEON_XYZW_BIT|RADEON_RGBA_BIT))
@@ -143,66 +145,12 @@ static struct {
 #define HAVE_TEX3_VERTICES  0
 #define HAVE_PTEX_VERTICES  1
 
-static void IMPORT_FLOAT_COLORS( GLcontext *ctx )
-{
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
-   struct gl_client_array *to = &rmesa->UbyteColor;
-   struct gl_client_array *from = VB->ColorPtr[0];
-   GLuint count = VB->Count;
-   
-   if (!to->Ptr) {
-      to->Ptr = ALIGN_MALLOC( VB->Size * 4 * sizeof(GLubyte), 32 );
-      to->Type = GL_UNSIGNED_BYTE;
-   }
+#define IMPORT_FLOAT_COLORS radeon_import_float_colors
+#define IMPORT_FLOAT_SPEC_COLORS radeon_import_float_spec_colors
 
+#define INTERP_VERTEX setup_tab[RADEON_CONTEXT(ctx)->SetupIndex].interp
+#define COPY_PV_VERTEX setup_tab[RADEON_CONTEXT(ctx)->SetupIndex].copy_pv
 
-   /* No need to transform the same value 3000 times.
-    */
-   if (!from->StrideB) {
-      to->StrideB = 0;
-      count = 1;
-   }
-   else
-      to->StrideB = 4 * sizeof(GLubyte);
-   
-   if (0) fprintf(stderr, "%s stride %d count %d\n", __FUNCTION__, 
-		  from->StrideB, count);
-
-   _math_trans_4ub( (GLubyte (*)[4]) to->Ptr,
-		    from->Ptr,
-		    from->StrideB,
-		    from->Type,
-		    from->Size,
-		    0,
-		    count);
-
-   VB->ColorPtr[0] = to;
-}
-
-static void IMPORT_FLOAT_SPEC_COLORS( GLcontext *ctx )
-{
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
-   struct gl_client_array *to = &rmesa->UbyteSecondaryColor;
-   struct gl_client_array *from = VB->SecondaryColorPtr[0];
-   
-   if (!to->Ptr) {
-      to->Ptr = ALIGN_MALLOC( VB->Size * 4 * sizeof(GLubyte), 32 );
-      to->StrideB = 4 * sizeof(GLubyte);
-      to->Type = GL_UNSIGNED_BYTE;
-   }
-
-   _math_trans_4ub( (GLubyte (*)[4]) to->Ptr,
-		    from->Ptr,
-		    from->StrideB,
-		    from->Type,
-		    from->Size,
-		    0,
-		    VB->Count);
-
-   VB->SecondaryColorPtr[0] = to;
-}
 
 /***********************************************************************
  *         Generate  pv-copying and translation functions              *
@@ -309,7 +257,9 @@ static void IMPORT_FLOAT_SPEC_COLORS( GLcontext *ctx )
 #define TAG(x) x##_wgfspt0t1
 #include "tnl_dd/t_dd_vbtmp.h"
 
-
+/***********************************************************************
+ *                         Initialization 
+ ***********************************************************************/
 
 static void init_setup_tab( void )
 {
@@ -419,13 +369,18 @@ void radeonChooseVertexState( GLcontext *ctx )
       /* In these modes the hardware vertices don't contain all the
        * necessary information for interpolation (edgeflag,
        * back-colors).
+       *
+       * Wrap the standard functions with ones that also interpolate
+       * the back colors and edgeflags.
        */
-      tnl->Driver.RenderInterp = _swsetup_RenderInterp;
-      tnl->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
-   } else {
+      tnl->Driver.RenderInterp = radeon_interp_extras;
+      tnl->Driver.RenderCopyPV = radeon_copy_pv_extras;
+   }
+   else {
       tnl->Driver.RenderInterp = setup_tab[ind].interp;
       tnl->Driver.RenderCopyPV = setup_tab[ind].copy_pv;
    }
+
 
    if (setup_tab[ind].vertex_format != rmesa->vertex_format) {
       GLuint se_coord_fmt;

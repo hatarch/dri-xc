@@ -31,6 +31,7 @@
 #include "colormac.h"
 #include "mmath.h"
 
+#include "math/m_translate.h"
 #include "swrast_setup/swrast_setup.h"
 
 #include "tdfx_context.h"
@@ -70,6 +71,91 @@ static struct {
    GLuint               vertex_stride_shift;
    GLuint               vertex_format;
 } setup_tab[TDFX_MAX_SETUP];
+
+
+static void import_float_colors( GLcontext *ctx )
+{
+   struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
+   struct gl_client_array *from = VB->ColorPtr[0];
+   struct gl_client_array *to = &TDFX_CONTEXT(ctx)->UbyteColor;
+   GLuint count = VB->Count;
+
+   if (!to->Ptr) {
+      to->Ptr = ALIGN_MALLOC( VB->Size * 4 * sizeof(GLubyte), 32 );
+      to->Type = GL_UNSIGNED_BYTE;
+   }
+
+   /* No need to transform the same value 3000 times.
+    */
+   if (!from->StrideB) {
+      to->StrideB = 0;
+      count = 1;
+   }
+   else
+      to->StrideB = 4 * sizeof(GLubyte);
+   
+   _math_trans_4ub( (GLubyte (*)[4]) to->Ptr,
+		    from->Ptr,
+		    from->StrideB,
+		    from->Type,
+		    from->Size,
+		    0,
+		    count);
+
+   VB->ColorPtr[0] = to;
+}
+
+
+#define GET_COLOR(ptr, idx) (((GLfloat (*)[4])((ptr)->Ptr))[idx])
+
+
+static void interp_extras( GLcontext *ctx,
+			   GLfloat t,
+			   GLuint dst, GLuint out, GLuint in,
+			   GLboolean force_boundary )
+{
+   struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
+
+   fprintf(stderr, "%s\n", __FUNCTION__);
+
+   if (VB->ColorPtr[1]) {
+      INTERP_4F( t,
+		 GET_COLOR(VB->ColorPtr[1], dst),
+		 GET_COLOR(VB->ColorPtr[1], out),
+		 GET_COLOR(VB->ColorPtr[1], in) );
+
+      if (VB->SecondaryColorPtr[1]) {
+	 INTERP_3F( t,
+		    GET_COLOR(VB->SecondaryColorPtr[1], dst),
+		    GET_COLOR(VB->SecondaryColorPtr[1], out),
+		    GET_COLOR(VB->SecondaryColorPtr[1], in) );
+      }
+   }
+
+   if (VB->EdgeFlag) {
+      VB->EdgeFlag[dst] = VB->EdgeFlag[out] || force_boundary || 1;
+   }
+
+   setup_tab[TDFX_CONTEXT(ctx)->SetupIndex].interp(ctx, t, dst, out, in,
+						   force_boundary);
+}
+
+static void copy_pv_extras( GLcontext *ctx, GLuint dst, GLuint src )
+{
+   struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
+
+   if (VB->ColorPtr[1]) {
+	 COPY_4FV( GET_COLOR(VB->ColorPtr[1], dst), 
+		   GET_COLOR(VB->ColorPtr[1], src) );
+
+	 if (VB->SecondaryColorPtr[1]) {
+	    COPY_4FV( GET_COLOR(VB->SecondaryColorPtr[1], dst), 
+		      GET_COLOR(VB->SecondaryColorPtr[1], src) );
+	 }
+   }
+
+   setup_tab[TDFX_CONTEXT(ctx)->SetupIndex].copy_pv(ctx, dst, src);
+}
 
 
 
@@ -156,14 +242,17 @@ void tdfxCheckTexSizes( GLcontext *ctx )
 	 fxMesa->dirty |= TDFX_UPLOAD_VERTEX_LAYOUT;      
 	 fxMesa->vertexFormat = setup_tab[ind].vertex_format;
 	 fxMesa->vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
-      }
 
-#if 000
-      if (!(ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED))) {
-	 tnl->Driver.RenderInterp = setup_tab[fxMesa->setupindex].interp;
-	 tnl->Driver.RenderCopyPV = setup_tab[fxMesa->setupindex].copy_pv;
+	 /* This is required as we have just changed the vertex
+	  * format, so the interp and copy routines must also change.
+	  * In the unfilled and twosided cases we are using the
+	  * swrast_setup ones anyway, so leave them in place.
+	  */
+	 if (!(ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED))) {
+	    tnl->Driver.RenderInterp = setup_tab[fxMesa->SetupIndex].interp;
+	    tnl->Driver.RenderCopyPV = setup_tab[fxMesa->SetupIndex].copy_pv;
+	 }
       }
-#endif
    }
 }
 
@@ -219,13 +308,10 @@ void tdfxChooseVertexState( GLcontext *ctx )
       ind |= TDFX_TEX0_BIT;
    
    fxMesa->SetupIndex = ind;
-#if 000
-   tnl->Driver.BuildProjectedVertices = tdfxBuildProjVerts;
-#endif
 
    if (ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED)) {
-      tnl->Driver.RenderInterp = _swsetup_RenderInterp;
-      tnl->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
+      tnl->Driver.RenderInterp = interp_extras;
+      tnl->Driver.RenderCopyPV = copy_pv_extras;
    } else {
       tnl->Driver.RenderInterp = setup_tab[ind].interp;
       tnl->Driver.RenderCopyPV = setup_tab[ind].copy_pv;
@@ -266,4 +352,15 @@ void tdfxFreeVB( GLcontext *ctx )
       ALIGN_FREE(fxMesa->verts);
       fxMesa->verts = 0;
    }
+
+   if (fxMesa->UbyteSecondaryColor.Ptr) {
+      ALIGN_FREE(fxMesa->UbyteSecondaryColor.Ptr);
+      fxMesa->UbyteSecondaryColor.Ptr = 0;
+   }
+
+   if (fxMesa->UbyteColor.Ptr) {
+      ALIGN_FREE(fxMesa->UbyteColor.Ptr);
+      fxMesa->UbyteColor.Ptr = 0;
+   }
+
 }

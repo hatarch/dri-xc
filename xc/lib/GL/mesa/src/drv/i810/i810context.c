@@ -214,7 +214,7 @@ i810CreateContext( Display *dpy, const __GLcontextModes *mesaVis,
 
    imesa->texHeap = mmInit( 0, i810Screen->textureSize );
    imesa->stipple_in_hw = 1;
-   imesa->renderindex = ~0;
+   imesa->RenderIndex = ~0;
    imesa->dirty = I810_UPLOAD_CTX|I810_UPLOAD_BUFFERS;
    imesa->upload_cliprects = GL_TRUE;
 

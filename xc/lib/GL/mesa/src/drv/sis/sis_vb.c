@@ -425,18 +425,18 @@ void sisPrintSetupFlags(char *msg, GLuint flags )
 void sisCheckTexSizes( GLcontext *ctx )
 {
    TNLcontext *tnl = TNL_CONTEXT(ctx);
-   sisContextPtr imesa = SIS_CONTEXT( ctx );
+   sisContextPtr smesa = SIS_CONTEXT( ctx );
 
-   if (!setup_tab[imesa->setupindex].check_tex_sizes(ctx)) {
+   if (!setup_tab[smesa->setupindex].check_tex_sizes(ctx)) {
       /* Invalidate stored verts
        */
-      imesa->SetupNewInputs = ~0;
-      imesa->setupindex |= SIS_PTEX_BIT;
+      smesa->SetupNewInputs = ~0;
+      smesa->setupindex |= SIS_PTEX_BIT;
 
-      if (!imesa->Fallback &&
+      if (!smesa->Fallback &&
 	  !(ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED))) {
-	 tnl->Driver.RenderInterp = setup_tab[imesa->setupindex].interp;
-	 tnl->Driver.RenderCopyPV = setup_tab[imesa->setupindex].copy_pv;
+	 tnl->Driver.RenderInterp = setup_tab[smesa->setupindex].interp;
+	 tnl->Driver.RenderCopyPV = setup_tab[smesa->setupindex].copy_pv;
       }
    }
 }
@@ -446,20 +446,20 @@ void sisBuildVertices( GLcontext *ctx,
 			GLuint count,
 			GLuint newinputs )
 {
-   sisContextPtr imesa = SIS_CONTEXT( ctx );
-   GLubyte *v = ((GLubyte *)imesa->verts + (start<<imesa->vertex_stride_shift));
-   GLuint stride = 1<<imesa->vertex_stride_shift;
+   sisContextPtr smesa = SIS_CONTEXT( ctx );
+   GLubyte *v = ((GLubyte *)smesa->verts + (start<<smesa->vertex_stride_shift));
+   GLuint stride = 1<<smesa->vertex_stride_shift;
 
    if (0) fprintf(stderr, "%s\n", __FUNCTION__);
 
-   newinputs |= imesa->SetupNewInputs;
-   imesa->SetupNewInputs = 0;
+   newinputs |= smesa->SetupNewInputs;
+   smesa->SetupNewInputs = 0;
 
    if (!newinputs)
       return;
 
    if (newinputs & VERT_CLIP) {
-      setup_tab[imesa->setupindex].emit( ctx, start, count, v, stride );
+      setup_tab[smesa->setupindex].emit( ctx, start, count, v, stride );
    } else {
       GLuint ind = 0;
 
@@ -478,10 +478,10 @@ void sisBuildVertices( GLcontext *ctx,
       if (newinputs & VERT_FOG_COORD)
 	 ind |= SIS_FOG_BIT;
 
-      if (imesa->setupindex & SIS_PTEX_BIT)
+      if (smesa->setupindex & SIS_PTEX_BIT)
 	 ind = ~0;
 
-      ind &= imesa->setupindex;
+      ind &= smesa->setupindex;
 
       if (ind) {
 	 setup_tab[ind].emit( ctx, start, count, v, stride );
@@ -494,7 +494,7 @@ void sisBuildVertices( GLcontext *ctx,
 void sisChooseVertexState( GLcontext *ctx )
 {
    TNLcontext *tnl = TNL_CONTEXT(ctx);
-   sisContextPtr imesa = SIS_CONTEXT( ctx );
+   sisContextPtr smesa = SIS_CONTEXT( ctx );
    GLuint ind = SIS_XYZW_BIT|SIS_RGBA_BIT;
 
    if (ctx->_TriangleCaps & DD_SEPARATE_SPECULAR)
@@ -508,7 +508,7 @@ void sisChooseVertexState( GLcontext *ctx )
    else if (ctx->Texture._ReallyEnabled & 0xf)
       ind |= SIS_TEX0_BIT;
 
-   imesa->setupindex = ind;
+   smesa->setupindex = ind;
 
    if (ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED)) {
       tnl->Driver.RenderInterp = _swsetup_RenderInterp;
@@ -519,9 +519,9 @@ void sisChooseVertexState( GLcontext *ctx )
    }
 
    if (setup_tab[ind].vertex_format != hwcx->AGPParseSet & 0xfff7000) {
-      SIS_STATECHANGE(imesa, SIS_UPLOAD_CTX);
-      imesa->vertex_size = setup_tab[ind].vertex_size;
-      imesa->vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
+      SIS_STATECHANGE(smesa, SIS_UPLOAD_CTX);
+      smesa->vertex_size = setup_tab[ind].vertex_size;
+      smesa->vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
 
       hwcx->mmio_line = setup_tab[ind].line;
       hwcx->mmio_triangle = setup_tab[ind].triangle;
@@ -537,20 +537,20 @@ void sis_emit_contiguous_verts( GLcontext *ctx,
 				 GLuint start,
 				 GLuint count )
 {
-   sisContextPtr imesa = SIS_CONTEXT(ctx);
-   GLuint vertex_size = imesa->vertex_size * 4;
-   GLuint *dest = sisAllocDmaLow( imesa, (count-start) * vertex_size);
-   setup_tab[imesa->setupindex].emit( ctx, start, count, dest, vertex_size );
+   sisContextPtr smesa = SIS_CONTEXT(ctx);
+   GLuint vertex_size = smesa->vertex_size * 4;
+   GLuint *dest = sisAllocDmaLow( smesa, (count-start) * vertex_size);
+   setup_tab[smesa->setupindex].emit( ctx, start, count, dest, vertex_size );
 }
 
 
 
 void sisInitVB( GLcontext *ctx )
 {
-   sisContextPtr imesa = SIS_CONTEXT(ctx);
+   sisContextPtr smesa = SIS_CONTEXT(ctx);
    GLuint size = TNL_CONTEXT(ctx)->vb.Size;
 
-   imesa->verts = (char *)ALIGN_MALLOC(size * 4 * 16, 32);
+   smesa->verts = (char *)ALIGN_MALLOC(size * 4 * 16, 32);
 
    {
       static int firsttime = 1;
@@ -564,9 +564,19 @@ void sisInitVB( GLcontext *ctx )
 
 void sisFreeVB( GLcontext *ctx )
 {
-   sisContextPtr imesa = SIS_CONTEXT(ctx);
-   if (imesa->verts) {
-      ALIGN_FREE(imesa->verts);
-      imesa->verts = 0;
+   sisContextPtr smesa = SIS_CONTEXT(ctx);
+   if (smesa->verts) {
+      ALIGN_FREE(smesa->verts);
+      smesa->verts = 0;
+   }
+
+   if (rmesa->UbyteSecondaryColor.Ptr) {
+      ALIGN_FREE(rmesa->UbyteSecondaryColor.Ptr);
+      rmesa->UbyteSecondaryColor.Ptr = 0;
+   }
+
+   if (rmesa->UbyteColor.Ptr) {
+      ALIGN_FREE(rmesa->UbyteColor.Ptr);
+      rmesa->UbyteColor.Ptr = 0;
    }
 }
