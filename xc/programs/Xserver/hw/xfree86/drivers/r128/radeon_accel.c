@@ -520,7 +520,7 @@ static void RADEONSetupForColor8x8PatternFill(ScrnInfoPtr pScrn,
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
 
-    RADEONTRACE(("Color8x8 %d %d %d\n", trans_color, patx, paty));
+    ErrorF("Color8x8 %d %d %d\n", trans_color, patx, paty);
     
     RADEONWaitForFifo(pScrn, 3);
     OUTREG(RADEON_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
@@ -552,9 +552,10 @@ static void RADEONSubsequentColor8x8PatternFillRect(ScrnInfoPtr pScrn,
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
 
-    RADEONTRACE(("Color8x8 %d,%d %d,%d %d %d\n", patx, paty, x, y, w, h));
-    RADEONWaitForFifo(pScrn, 3);
-    OUTREG(RADEON_BRUSH_Y_X,        (paty << 8) | patx);
+    ErrorF("Color8x8 %d,%d %d,%d %d %d\n", patx, paty, x, y, w, h);
+
+    RADEONWaitForFifo(pScrn, 4);
+    OUTREG(RADEON_BRUSH_Y_X, (paty << 16) | patx);
     OUTREG(RADEON_DST_Y_X, (y << 16) | x);
     OUTREG(RADEON_DST_HEIGHT_WIDTH, (h << 16) | w);
 }
@@ -740,7 +741,7 @@ static void RADEONSubsequentScanlineImageWriteRect(ScrnInfoPtr pScrn,
     OUTREG(RADEON_DST_HEIGHT_WIDTH, (h << 16)       | ((w + shift) & ~shift));
 }
 
-/* Subsequent XAA indirect iamge write.  This is called once for each
+/* Subsequent XAA indirect image write.  This is called once for each
    scanline. */
 static void RADEONSubsequentImageWriteScanline(ScrnInfoPtr pScrn, int bufno)
 {
@@ -910,13 +911,13 @@ static void RADEONMMIOAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
 #if X_BYTE_ORDER == X_LITTLE_ENDIAN
     a->ScanlineCPUToScreenColorExpandFillFlags = LEFT_EDGE_CLIPPING
 		/* RADEON gets upset, when using HOST provided data
-		 * without a source rop. To show use 'xtest's drwarc */
+		 * without a source rop. To show run 'xtest's drwarc */
 					       | ROP_NEEDS_SOURCE
 					       | LEFT_EDGE_CLIPPING_NEGATIVE_X;
 #else
     a->ScanlineCPUToScreenColorExpandFillFlags = BIT_ORDER_IN_BYTE_MSBFIRST
 		/* RADEON gets upset, when using HOST provided data
-		 * without a source rop. To show use 'xtest's drwarc */
+		 * without a source rop. To show run 'xtest's drwarc */
 					       | ROP_NEEDS_SOURCE
 					       | LEFT_EDGE_CLIPPING
 					       | LEFT_EDGE_CLIPPING_NEGATIVE_X;
@@ -952,11 +953,12 @@ static void RADEONMMIOAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
 	= RADEONSubsequentScanlineImageWriteRect;
     a->SubsequentImageWriteScanline    = RADEONSubsequentImageWriteScanline;
     a->ScanlineImageWriteFlags           = CPU_TRANSFER_PAD_DWORD
+		/* Performance tests show that we shouldn't use GXcopy for
+		 * uploads as a memcpy is faster */
+					 | NO_GXCOPY
 		/* RADEON gets upset, when using HOST provided data
 		 * without a source rop. To show run 'xtest's ptimg */
-#if 0
 					 | ROP_NEEDS_SOURCE
-#endif
 					 | SCANLINE_PAD_DWORD
 					 | LEFT_EDGE_CLIPPING
 					 | LEFT_EDGE_CLIPPING_NEGATIVE_X;
