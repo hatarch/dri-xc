@@ -427,6 +427,9 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    if (getenv("RADEON_DEBUG_DRI"))
       RADEON_DEBUG |= DEBUG_DRI;
 
+   if (getenv("RADEON_DEBUG_DMA"))
+      RADEON_DEBUG |= DEBUG_DMA;
+
    if (getenv("RADEON_DEBUG"))
    {
       const char *debug = getenv("RADEON_DEBUG");
@@ -459,6 +462,9 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
 
       if (strstr(debug, "dri")) 
          RADEON_DEBUG |= DEBUG_DRI;
+
+      if (strstr(debug, "dma")) 
+         RADEON_DEBUG |= DEBUG_DMA;
    }
 
 
@@ -693,6 +699,7 @@ radeonUnbindContext( __DRIcontextPrivate *driContextPriv )
 static GLboolean
 radeonOpenFullScreen( __DRIcontextPrivate *driContextPriv )
 {
+   fprintf(stderr, "%s\n", __FUNCTION__);
 #if 0
    radeonContextPtr rmesa = (radeonContextPtr)driContextPriv->driverPrivate;
    GLint ret;
@@ -721,6 +728,7 @@ radeonOpenFullScreen( __DRIcontextPrivate *driContextPriv )
 static GLboolean
 radeonCloseFullScreen( __DRIcontextPrivate *driContextPriv )
 {
+   fprintf(stderr, "%s\n", __FUNCTION__);
 #if 0
    radeonContextPtr rmesa = (radeonContextPtr)driContextPriv->driverPrivate;
 

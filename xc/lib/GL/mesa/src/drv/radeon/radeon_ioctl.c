@@ -359,13 +359,10 @@ void radeonEmitAOS( radeonContextPtr rmesa,
 }
 
 
-
-/* Note: does not emit any commands to avoid recursion on
- * radeonAllocCmdBuf.
- */
-void radeonFlushCmdBuf( radeonContextPtr rmesa, const char *caller )
+static int radeonFlushCmdBufLocked( radeonContextPtr rmesa, 
+				    const char * caller )
 {
-   int i, ret;
+   int ret, i;
 
    if (RADEON_DEBUG & DEBUG_IOCTL) {
       fprintf(stderr, "%s from %s\n", __FUNCTION__, caller); 
@@ -375,10 +372,11 @@ void radeonFlushCmdBuf( radeonContextPtr rmesa, const char *caller )
 	    fprintf(stderr, "%d: %x\n", i/4, 
 		    *(int *)(&rmesa->store.cmd_buf[i]));
    }
-	      
-   assert (rmesa->dri.drmMinor >= 3);
 
-   LOCK_HARDWARE( rmesa );
+   if (RADEON_DEBUG & DEBUG_DMA)
+      fprintf(stderr, "Flushing %d buffers\n", 
+	      rmesa->dma.nr_released_bufs);
+		   
 
    if (rmesa->state.scissor.enabled) 
       ret = drmRadeonCmdBuffer( rmesa->dri.fd, 
@@ -394,18 +392,35 @@ void radeonFlushCmdBuf( radeonContextPtr rmesa, const char *caller )
 				rmesa->numClipRects,
 				(drmClipRectPtr) rmesa->pClipRects);
 
+   rmesa->store.primnr = 0;
+   rmesa->store.statenr = 0;
+   rmesa->store.cmd_used = 0;
+   rmesa->dma.nr_released_bufs = 0;
+   rmesa->lost_context = 1;	
+   return ret;
+}
+
+
+/* Note: does not emit any commands to avoid recursion on
+ * radeonAllocCmdBuf.
+ */
+void radeonFlushCmdBuf( radeonContextPtr rmesa, const char *caller )
+{
+   int ret;
+
+	      
+   assert (rmesa->dri.drmMinor >= 3);
+
+   LOCK_HARDWARE( rmesa );
+
+   ret = radeonFlushCmdBufLocked( rmesa, caller );
+
    UNLOCK_HARDWARE( rmesa );
 
    if (ret) {
       fprintf(stderr, "drmRadeonCmdBuffer: %d\n", ret);
       exit(ret);
    }
-
-   rmesa->store.primnr = 0;
-   rmesa->store.statenr = 0;
-   rmesa->store.cmd_used = 0;
-   rmesa->dma.nr_released_bufs = 0;
-   rmesa->lost_context = 1;	
 }
 
 
@@ -423,7 +438,7 @@ void radeonRefillCurrentDmaRegion( radeonContextPtr rmesa )
    drmDMAReq dma;
    int ret;
 
-   if (RADEON_DEBUG & DEBUG_IOCTL)
+   if (RADEON_DEBUG & (DEBUG_IOCTL|DEBUG_DMA))
       fprintf(stderr, "%s\n", __FUNCTION__);  
 
    if (rmesa->dma.flush) {
@@ -448,14 +463,31 @@ void radeonRefillCurrentDmaRegion( radeonContextPtr rmesa )
    dma.granted_count = 0;
 
    LOCK_HARDWARE(rmesa);	/* no need to validate */
+
    ret = drmDMA( fd, &dma );
-    
-   if ( ret != 0 ) {
-      UNLOCK_HARDWARE( rmesa );
-      fprintf( stderr, "Error: Could not get dma buffer... exiting\n" );
-      exit( -1 );
+      
+   if (ret != 0) {
+      if (rmesa->dma.nr_released_bufs) {
+	 radeonFlushCmdBufLocked( rmesa, __FUNCTION__ );
+      }
+      
+      if (RADEON_DEBUG & DEBUG_DMA)
+	 fprintf(stderr, "Waiting for buffers\n");
+
+      radeonWaitForIdleLocked( rmesa );
+      ret = drmDMA( fd, &dma );
+
+      if ( ret != 0 ) {
+	 UNLOCK_HARDWARE( rmesa );
+	 fprintf( stderr, "Error: Could not get dma buffer... exiting\n" );
+	 exit( -1 );
+      }
    }
+
    UNLOCK_HARDWARE(rmesa);
+
+   if (RADEON_DEBUG & DEBUG_DMA)
+      fprintf(stderr, "Allocated buffer %d\n", index);
 
    dmabuf = CALLOC_STRUCT( radeon_dma_buffer );
    dmabuf->buf = &rmesa->radeonScreen->buffers->list[index];
@@ -486,7 +518,7 @@ void radeonReleaseDmaRegion( radeonContextPtr rmesa,
    if (--region->buf->refcount == 0) {
       drmRadeonCmdHeader *cmd;
 
-      if (RADEON_DEBUG & DEBUG_IOCTL)
+      if (RADEON_DEBUG & (DEBUG_IOCTL|DEBUG_DMA))
 	 fprintf(stderr, "%s -- DISCARD BUF %d\n", __FUNCTION__,
 		 region->buf->buf->idx);  
       

@@ -806,6 +806,7 @@ extern int RADEON_DEBUG;
 #define DEBUG_CODEGEN	0x080
 #define DEBUG_VERBOSE	0x100
 #define DEBUG_DRI       0x200
+#define DEBUG_DMA       0x400
 
 #endif
 #endif /* __RADEON_CONTEXT_H__ */
