@@ -512,30 +512,12 @@ mgaDDDeleteTexture( GLcontext *ctx, struct gl_texture_object *tObj )
 }
 
 
-static void 
-mgaInitTextureObjects( GLcontext *ctx )
-{
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
-   struct gl_texture_object *texObj;
-   GLuint tmp = ctx->Texture.CurrentUnit;
-   unsigned   i;
-
-
-   for ( i = 0 ; i < ctx->Const.MaxTextureUnits ; i++ ) {
-      ctx->Texture.CurrentUnit = i;
-
-      texObj = ctx->Texture.Unit[i].Current2D;
-      mgaDDBindTexture( ctx, GL_TEXTURE_2D, texObj );
-      move_to_tail( &mmesa->swapped,
-		    (driTextureObject *)texObj->DriverData );
-   }
-
-   ctx->Texture.CurrentUnit = tmp;
-}
-
 void
 mgaDDInitTextureFuncs( GLcontext *ctx )
 {
+   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
+
+
    ctx->Driver.ChooseTextureFormat	= mgaChooseTextureFormat;
    ctx->Driver.TexImage1D		= _mesa_store_teximage1d;
    ctx->Driver.TexImage2D		= mgaTexImage2D;
@@ -560,6 +542,6 @@ mgaDDInitTextureFuncs( GLcontext *ctx )
 
    ctx->Driver.TexEnv			= mgaDDTexEnv;
    ctx->Driver.TexParameter		= mgaDDTexParameter;
-   
-   mgaInitTextureObjects( ctx );
+
+   driInitTextureObjects( ctx, & mmesa->swapped, DRI_TEXMGR_DO_TEXTURE_2D );
 }

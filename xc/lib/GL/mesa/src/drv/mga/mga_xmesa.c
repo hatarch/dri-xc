@@ -352,22 +352,16 @@ mgaCreateContext( Display *dpy, const __GLcontextModes *mesaVis,
     * on the card at once.
     */
    ctx = mmesa->glCtx;
-   { 
-      int nr = 2;
+   ctx->Const.MaxTextureUnits = (mgaScreen->chipset == MGA_CARD_TYPE_G200)
+	? 1 : 2;
 
-      if (mgaScreen->chipset == MGA_CARD_TYPE_G200)
-	 nr = 1;
-
-      if (mgaScreen->textureSize[0] < nr*1024*1024) {
-	 ctx->Const.MaxTextureLevels = 9;
-      } else if (mgaScreen->textureSize[0] < nr*4*1024*1024) {
-	 ctx->Const.MaxTextureLevels = 10;
-      } else {
-	 ctx->Const.MaxTextureLevels = 11;
-      }
-
-      ctx->Const.MaxTextureUnits = nr;
-   }
+   ctx->Const.MaxTextureLevels = driCalculateMaxTextureLevels( mmesa->texture_heaps,
+				       mmesa->nr_heaps,
+				       ctx->Const.MaxTextureUnits,
+				       4,
+				       10, /* max texture size is 1024x1024 */
+				       5,
+				       GL_FALSE );
 
    ctx->Const.MinLineWidth = 1.0;
    ctx->Const.MinLineWidthAA = 1.0;
