@@ -38,7 +38,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
-extern void r128DDInitExtensions( GLcontext *ctx );
 extern void r128DDInitDriverFuncs( GLcontext *ctx );
 
 #endif

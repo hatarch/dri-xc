@@ -214,8 +214,6 @@ static void TAG(init_norm)( void )
    norm_tab[IND].normal3fv_multi = TAG(Normal3fv_multi);
 }
 
-#endif
-
 
 
 #ifndef PRESERVE_NORMAL_DEFS

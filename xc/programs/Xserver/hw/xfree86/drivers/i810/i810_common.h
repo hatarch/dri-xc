@@ -123,6 +123,7 @@
 #define DRM_I810_OV0FLIP                  0x0b
 #define DRM_I810_MC                       0x0c
 #define DRM_I810_RSTATUS                  0x0d
+#define DRM_I810_FLIP                     0x0e
 
 #endif
 

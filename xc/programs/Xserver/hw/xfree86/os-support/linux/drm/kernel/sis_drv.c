@@ -32,7 +32,7 @@
 #include "sis_drv.h"
 
 #include "drm_auth.h"
-#include "drm_agpsupport.h"
+#include "drm_agp_tmp.h"
 #include "drm_bufs.h"
 #include "drm_context.h"
 #include "drm_dma.h"
@@ -41,7 +41,6 @@
 #include "drm_fops.h"
 #include "drm_init.h"
 #include "drm_ioctl.h"
-#include "drm_lists.h"
 #include "drm_lock.h"
 #include "drm_memory.h"
 #include "drm_proc.h"

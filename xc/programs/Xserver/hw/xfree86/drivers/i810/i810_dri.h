@@ -107,6 +107,11 @@ typedef struct {
 
    int vertex_prim;
 
+   int pf_enabled;                  /* is pageflipping allowed? */
+   int pf_active;                   /* is pageflipping active right now? */
+   int pf_current_page; 	    /* which buffer is being displayed? */
+
+
 } I810SAREARec, *I810SAREAPtr;
 
 typedef struct {
