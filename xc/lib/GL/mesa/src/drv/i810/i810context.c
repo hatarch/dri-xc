@@ -69,9 +69,9 @@ static const GLubyte *i810GetString( GLcontext *ctx, GLenum name )
 {
    switch (name) {
    case GL_VENDOR:
-      return (GLubyte *)"Keith Whitwell, Precision Insight Inc.";
+      return (GLubyte *)"Keith Whitwell, VA Linux Systems, Inc.";
    case GL_RENDERER:
-      return (GLubyte *)"Mesa DRI I810 20010105";
+      return (GLubyte *)"Mesa DRI I810 20010305";
    default:
       return 0;
    }
@@ -93,7 +93,7 @@ static void i810BufferSize(GLcontext *ctx, GLuint *width, GLuint *height)
 
 static void i810InitExtensions( GLcontext *ctx )
 {
-   /*_mesa_enable_extension( ctx, "GL_ARB_multitexture" );*/
+   _mesa_enable_extension( ctx, "GL_ARB_multitexture" );
    _mesa_enable_extension( ctx, "GL_ARB_texture_env_add" );
    _mesa_enable_extension( ctx, "GL_EXT_texture_env_add" );
 }
@@ -145,6 +145,7 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
       ctx->Const.MaxTextureLevels = 11;
       ctx->Const.MaxTextureSize = 1<<10;
    }      
+   ctx->Const.MaxTextureUnits = 2;
 
    ctx->Const.MinLineWidth = 1.0;
    ctx->Const.MinLineWidthAA = 1.0;
