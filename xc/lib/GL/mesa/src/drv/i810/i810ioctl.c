@@ -225,7 +225,6 @@ void i810WaitAgeLocked( i810ContextPtr imesa, int age  )
 {
    int i = 0;
 
-   fprintf(stderr, "waitagelocked\n");
 
    while (++i < 500000 && GET_DISPATCH_AGE(imesa) < age) {
       ioctl(imesa->driFd, DRM_IOCTL_I810_GETAGE);
@@ -234,7 +233,6 @@ void i810WaitAgeLocked( i810ContextPtr imesa, int age  )
    if (GET_DISPATCH_AGE(imesa) < age) {
       if (0)
 	 fprintf(stderr, "wait locked %d %d\n", age, GET_DISPATCH_AGE(imesa));
-      fprintf(stderr, "flush2\n");
       ioctl(imesa->driFd, DRM_IOCTL_I810_FLUSH);
    }
 }
@@ -243,8 +241,6 @@ void i810WaitAgeLocked( i810ContextPtr imesa, int age  )
 void i810WaitAge( i810ContextPtr imesa, int age  ) 
 {
    int i = 0;
-
-   fprintf(stderr, "waitage\n");
 
    while (++i < 500000 && GET_DISPATCH_AGE(imesa) < age) {
       ioctl(imesa->driFd, DRM_IOCTL_I810_GETAGE);
@@ -272,7 +268,6 @@ void i810WaitAge( i810ContextPtr imesa, int age  )
 
    if (GET_DISPATCH_AGE(imesa) < age) {
       LOCK_HARDWARE(imesa);
-      fprintf(stderr, "flush3\n");
       if (GET_DISPATCH_AGE(imesa) < age) 
 	 ioctl(imesa->driFd, DRM_IOCTL_I810_FLUSH);
       UNLOCK_HARDWARE(imesa);
