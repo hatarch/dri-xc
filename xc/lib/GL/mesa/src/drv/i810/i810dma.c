@@ -100,7 +100,6 @@ void i810DmaFinish( i810ContextPtr imesa ) {
 void i810DmaFlush( i810ContextPtr imesa ) {
 #if I810_USE_BATCH
 #else
-	_I810Sync( imesa );
 #endif
 }
 

@@ -301,10 +301,14 @@ static void i810DDReducedPrimitiveChange( GLcontext *ctx, GLenum prim )
 
       if (ctx->PB->primitive != GL_POLYGON)
 	 mode = LCS_CULL_DISABLE;
-   
+
       imesa->dirty |= I810_UPLOAD_CTX;
       imesa->Setup[I810_CTXREG_LCS] &= ~LCS_CULL_MASK;
       imesa->Setup[I810_CTXREG_LCS] |= (LCS_UPDATE_CULL_MODE | mode);
+
+      LOCK_HARDWARE(imesa);
+      i810EmitHwStateLocked( imesa );	
+      UNLOCK_HARDWARE(imesa);
    }
 }
 

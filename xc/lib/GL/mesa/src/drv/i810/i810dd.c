@@ -122,7 +122,10 @@ static void i810DDFlush( GLcontext *ctx )
 
 static void i810DDFinish( GLcontext *ctx )
 {
-   i810DmaFinish( I810_CONTEXT(ctx) );
+   i810ContextPtr imesa = I810_CONTEXT(ctx);
+   LOCK_HARDWARE( imesa );
+   i810DmaFinish( imesa );
+   UNLOCK_HARDWARE( imesa );
 }
 
 
