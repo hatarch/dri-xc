@@ -784,12 +784,10 @@ static void mach64DDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       mmesa->new_state |= MACH64_NEW_ALPHA;
       break;
 
-#if 0
    case GL_CULL_FACE:
       FLUSH_BATCH( mmesa );
       mmesa->new_state |= MACH64_NEW_CULL;
       break;
-#endif
 
    case GL_DEPTH_TEST:
       FLUSH_BATCH( mmesa );
