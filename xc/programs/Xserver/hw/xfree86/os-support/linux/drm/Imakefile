@@ -22,6 +22,7 @@ MTRR_DEFINES = -DHAS_MTRR_SUPPORT
 	xf86drmR128.c \
 	xf86drmRadeon.c \
 	xf86drmSiS.c \
+	xf86drmMach64.c \
 	xf86drmGamma.c \
 	xf86drmI830.c \
 	$(MSRC)
@@ -35,6 +36,7 @@ MTRR_DEFINES = -DHAS_MTRR_SUPPORT
 	xf86drmR128.o \
 	xf86drmRadeon.o \
 	xf86drmSiS.o \
+	xf86drmMach64.o \
 	xf86drmGamma.o \
 	xf86drmI830.o \
 	$(MOBJ)

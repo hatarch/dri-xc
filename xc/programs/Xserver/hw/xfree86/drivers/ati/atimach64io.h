@@ -200,6 +200,39 @@ extern void ATIMach64PollEngineStatus FunctionPrototype((ATIPtr));
     while (pATI->EngineIsBusy)           \
         ATIMach64PollEngineStatus(pATI)
 
+/*
+ * Macros for locking/unlocking DRM 
+ */
+#ifdef XF86DRI
+#define ATILockDRM(_pScrInfo)                   \
+    do                                          \
+    {                                           \
+        ATIPtr _pATI=ATIPTR(pScreenInfo);       \
+        if (_pATI->Chip >= ATI_CHIP_264GT &&    \
+            _pATI->directRenderingEnabled)      \
+        {                                       \
+            DRILock(_pScrInfo->pScreen, 0);     \
+        }                                       \
+    } while (0)
+    
+#define ATIUnlockDRM(_pScrInfo)                 \
+    do                                          \
+    {                                           \
+        ATIPtr _pATI=ATIPTR(pScreenInfo);       \
+        if (_pATI->Chip >= ATI_CHIP_264GT &&    \
+            _pATI->directRenderingEnabled)      \
+        {                                       \
+            DRIUnlock(_pScrInfo->pScreen);      \
+        }                                       \
+    } while (0)
+#else /* ifdef XF86DRI */
+
+#define ATILockDRM()
+#define ATIUnlockDRM()
+
+#endif
+
+
 extern void ATIAccessMach64PLLReg FunctionPrototype((ATIPtr, const CARD8,
                                                      const Bool));
 
