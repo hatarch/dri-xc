@@ -370,8 +370,6 @@ typedef int xf86jmp_buf[20];
 #define strstr(ccp1,ccp2)	xf86strstr(ccp1,ccp2)
 #undef strtod
 #define strtod(ccp,cpp)		xf86strtod(ccp,cpp)
-#undef strtof
-#define strtof(ccp,cpp)		xf86strtof(ccp,cpp)
 #undef strtok
 #define strtok(cp,ccp)		xf86strtok(cp,ccp)
 #undef strtol

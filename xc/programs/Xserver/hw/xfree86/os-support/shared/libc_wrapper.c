@@ -1611,12 +1611,6 @@ xf86sqrt(double x)
 	return(sqrt(x));
 }
 
-float
-xf86strtof(const char *s, char **end)
-{
-	return strtof(s,end);
-}
-
 double
 xf86strtod(const char *s, char **end)
 {
