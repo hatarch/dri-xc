@@ -39,6 +39,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVMGABUILDDIR)mgadd.c \
 		$(MESADRVMGABUILDDIR)mgarender.c \
 		$(MESADRVMGABUILDDIR)mgaioctl.c \
+		$(MESADRVMGABUILDDIR)mgapixel.c \
 		$(MESADRVMGABUILDDIR)mgaspan.c \
 		$(MESADRVMGABUILDDIR)mgastate.c \
 		$(MESADRVMGABUILDDIR)mgatex.c \
@@ -52,6 +53,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVMGABUILDDIR)mgadd.o \
 		$(MESADRVMGABUILDDIR)mgarender.o \
 		$(MESADRVMGABUILDDIR)mgaioctl.o \
+		$(MESADRVMGABUILDDIR)mgapixel.o \
 		$(MESADRVMGABUILDDIR)mgaspan.o \
 		$(MESADRVMGABUILDDIR)mgastate.o \
 		$(MESADRVMGABUILDDIR)mgatex.o \
@@ -65,6 +67,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVMGABUILDDIR)unshared/mgadd.o \
 		$(MESADRVMGABUILDDIR)unshared/mgarender.o \
 		$(MESADRVMGABUILDDIR)unshared/mgaioctl.o \
+		$(MESADRVMGABUILDDIR)unshared/mgapixel.o \
 		$(MESADRVMGABUILDDIR)unshared/mgaspan.o \
 		$(MESADRVMGABUILDDIR)unshared/mgastate.o \
 		$(MESADRVMGABUILDDIR)unshared/mgatex.o \
@@ -78,6 +81,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVMGABUILDDIR)debugger/mgadd.o \
 		$(MESADRVMGABUILDDIR)debugger/mgarender.o \
 		$(MESADRVMGABUILDDIR)debugger/mgaioctl.o \
+		$(MESADRVMGABUILDDIR)debugger/mgapixel.o \
 		$(MESADRVMGABUILDDIR)debugger/mgaspan.o \
 		$(MESADRVMGABUILDDIR)debugger/mgastate.o \
 		$(MESADRVMGABUILDDIR)debugger/mgatex.o \
@@ -91,6 +95,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVMGABUILDDIR)profiled/mgadd.o \
 		$(MESADRVMGABUILDDIR)profiled/mgarender.o \
 		$(MESADRVMGABUILDDIR)profiled/mgaioctl.o \
+		$(MESADRVMGABUILDDIR)profiled/mgapixel.o \
 		$(MESADRVMGABUILDDIR)profiled/mgaspan.o \
 		$(MESADRVMGABUILDDIR)profiled/mgastate.o \
 		$(MESADRVMGABUILDDIR)profiled/mgatex.o \
@@ -105,6 +110,7 @@ LinkSourceFile(mgabuffers.c, $(MESADRVSRCDIR)/mga)
 LinkSourceFile(mgadd.c, $(MESADRVSRCDIR)/mga)
 LinkSourceFile(mgarender.c, $(MESADRVSRCDIR)/mga)
 LinkSourceFile(mgaioctl.c, $(MESADRVSRCDIR)/mga)
+LinkSourceFile(mgapixel.c, $(MESADRVSRCDIR)/mga)
 LinkSourceFile(mgaspan.c, $(MESADRVSRCDIR)/mga)
 LinkSourceFile(mgastate.c, $(MESADRVSRCDIR)/mga)
 LinkSourceFile(mgatex.c, $(MESADRVSRCDIR)/mga)

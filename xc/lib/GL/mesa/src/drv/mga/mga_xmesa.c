@@ -445,7 +445,7 @@ mgaCreateContext( Display *dpy, const __GLcontextModes *mesaVis,
    mgaDDInitSpanFuncs( ctx );
    mgaDDInitDriverFuncs( ctx );
    mgaDDInitIoctlFuncs( ctx );
-/*   mgaDDInitPixelFuncs( ctx );*/
+   mgaDDInitPixelFuncs( ctx );
    mgaDDInitTriFuncs( ctx );
 
    mgaInitVB( ctx );

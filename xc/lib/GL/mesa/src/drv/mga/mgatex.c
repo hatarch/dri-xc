@@ -738,11 +738,8 @@ void mgaUpdateTextureState( GLcontext *ctx )
 
       mmesa->setup.tdualstage1 = mmesa->setup.tdualstage0;
 
-      if (1) {
-	 mgaUpdateTextureObject( ctx, 1 );	
-	 mgaUpdateTextureEnvG400( ctx, 1 );
-      } 
-      		
+      mgaUpdateTextureObject( ctx, 1 );	
+      mgaUpdateTextureEnvG400( ctx, 1 );
       mmesa->dirty |= MGA_UPLOAD_TEX1;
    } else {
       mgaUpdateTextureObject( ctx, 0 );

@@ -769,7 +769,7 @@ void mgaEmitHwStateLocked( mgaContextPtr mmesa )
    }
 
    if (mmesa->dirty & MGA_UPLOAD_PIPE) {
-/*        mmesa->sarea->wacceptseq = mmesa->hw_primitive; */
+      mmesa->sarea->wacceptseq = mmesa->hw_primitive;
       mmesa->sarea->WarpPipe = mmesa->vertex_format;
       mmesa->sarea->vertsize = mmesa->vertex_size;
    }

@@ -38,6 +38,7 @@
 #include "mgabuffers.h"
 
 #include "drm.h"
+#include "xf86drmMga.h"
 
 #include "swrast/swrast.h"
 
@@ -290,6 +291,7 @@ mgaTryReadPixels( GLcontext *ctx,
 
    LOCK_HARDWARE( mmesa );
 
+#if 0
    {
       __DRIdrawablePrivate *dPriv = mmesa->driDrawable;
       int nbox, retcode, i;
@@ -360,6 +362,7 @@ mgaTryReadPixels( GLcontext *ctx,
 
       UPDATE_LOCK( mmesa, DRM_LOCK_FLUSH | DRM_LOCK_QUIESCENT );
    }
+#endif
 
    UNLOCK_HARDWARE( mmesa );
 
@@ -397,6 +400,7 @@ static void do_draw_pix( GLcontext *ctx,
    x += mmesa->drawX;
    y += mmesa->drawY;
 
+#if 0
    blit.dest = dest;
    blit.planemask = planemask;
    blit.source = ((mmesa->mgaScreen->agp.handle + AGP_OFFSET(mmesa, pixels))
@@ -455,6 +459,7 @@ static void do_draw_pix( GLcontext *ctx,
 	 exit(1);
       }
    }
+#endif
 }
 
 
@@ -551,7 +556,8 @@ mgaTryDrawPixels( GLcontext *ctx,
        */
 /*        drmBufPtr buf = mgaGetBufferLocked(mmesa); */
       GLuint bufferpitch = (width*cpp+31)&~31;
-      char *address = mmesa->mgaScreen->agp.map;
+
+      char *address = 0; /*  mmesa->mgaScreen->agp.map; */
 
       do {
 /*  	 GLuint rows = MIN2( height, MGA_DMA_BUF_SZ / bufferpitch ); */

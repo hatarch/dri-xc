@@ -46,7 +46,7 @@
 
 
 #include "drm.h"
-#include <sys/ioctl.h>
+#include "xf86drmMga.h"
 
 static void mga_iload_dma_ioctl(mgaContextPtr mmesa,
 				unsigned long dest,
