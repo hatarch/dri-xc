@@ -34,13 +34,33 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "r128_init.h"
 #include "r128_mesa.h"
+#include "r128_cce.h"
+#include "r128_clear.h"
 #include "r128_dd.h"
 
-/* FIXME: This will be moved to r128_clear.c when it is ready */
 static GLbitfield r128DDClear(GLcontext *ctx, GLbitfield mask, GLboolean all,
 			      GLint x, GLint y, GLint width, GLint height)
 {
-    return 0;
+    r128ContextPtr r128ctx = R128_CONTEXT(ctx);
+
+    if (mask & GL_COLOR_BUFFER_BIT) {
+	r128ClearColorBuffer(r128ctx, all, x, y, width, height);
+	mask &= ~GL_COLOR_BUFFER_BIT;
+    }
+
+    if (mask & GL_DEPTH_BUFFER_BIT) {
+	r128ClearDepthBuffer(r128ctx, all, x, y, width, height);
+	mask &= ~GL_DEPTH_BUFFER_BIT;
+    }
+
+#if 0
+    if (mask & GL_STENCIL_BUFFER_BIT) {
+	r128ClearStencilBuffer(r128ctx, all, x, y, width, height);
+	mask &= ~GL_STENCIL_BUFFER_BIT;
+    }
+#endif
+
+    return mask;
 }
 
 static void r128DDGetBufferSize(GLcontext *ctx, GLuint *width, GLuint *height)
@@ -109,7 +129,4 @@ void r128DDInitDriverFuncs(GLcontext *ctx)
 
     ctx->Driver.DrawPixels    = NULL;
     ctx->Driver.Bitmap        = NULL;
-
-    ctx->Driver.ClearDepth    = NULL;
-    ctx->Driver.ClearStencil  = NULL;
 }

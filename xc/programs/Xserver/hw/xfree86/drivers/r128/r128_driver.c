@@ -1113,7 +1113,11 @@ static Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen,
     
     if (!R128MapMem(pScrn)) return FALSE;
     pScrn->fbOffset    = 0;
-    
+#ifdef XF86DRI
+    info->fbX          = 0;
+    info->fbY          = 0;
+#endif
+
     R128Save(pScrn);
     if (!R128ModeInit(pScrn, pScrn->currentMode)) return FALSE;
 
@@ -1231,21 +1235,6 @@ static Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen,
     xf86DPMSInit(pScreen, R128DisplayPowerManagementSet, 0);
 #endif
 
-				/* DRI finalization */
-#ifdef XF86DRI
-    if (info->directRenderingEnabled) {
-				/* Now that mi, cfb, drm and others have
-                                   done their thing, complete the DRI
-                                   setup. */
-        info->directRenderingEnabled = R128DRIFinishScreenInit(pScreen);
-    }
-    if (info->directRenderingEnabled) {
-        xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Direct rendering enabled\n");
-    } else {
-        xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Direct rendering disabled\n");
-    }
-#endif
-
 				/* Xv setup */
 #ifdef XvExtension
     {
@@ -1298,6 +1287,47 @@ static Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen,
 	}
     }
 
+#ifdef XF86DRI
+    if (info->directRenderingEnabled) {
+	FBAreaPtr fbarea;
+	
+				/* Back buffer setup */
+	if ((fbarea = xf86AllocateOffscreenArea(pScreen,
+						pScrn->virtualX,
+						pScrn->virtualY,
+						32, NULL, NULL, NULL))) {
+	    xf86DrvMsg(scrnIndex, X_INFO,
+		       "Reserved back buffer from (%d,%d) to (%d,%d)\n",
+		       fbarea->box.x1, fbarea->box.y1,
+		       fbarea->box.x2, fbarea->box.y2);
+
+	    info->backX = fbarea->box.x1;
+	    info->backY = fbarea->box.y1;
+	} else {
+	    xf86DrvMsg(scrnIndex, X_ERROR, "Unable to reserve back buffer\n");
+	    info->backX = -1;
+	    info->backY = -1;
+	}
+
+				/* Depth buffer setup */
+	if ((fbarea = xf86AllocateOffscreenArea(pScreen,
+						pScrn->virtualX,
+						pScrn->virtualY,
+						32, NULL, NULL, NULL))) {
+	    xf86DrvMsg(scrnIndex, X_INFO,
+		       "Reserved depth buffer from (%d,%d) to (%d,%d)\n",
+		       fbarea->box.x1, fbarea->box.y1,
+		       fbarea->box.x2, fbarea->box.y2);
+
+	    info->depthX = fbarea->box.x1;
+	    info->depthY = fbarea->box.y1;
+	} else {
+	    xf86DrvMsg(scrnIndex, X_ERROR, "Unable to reserve depth buffer\n");
+	    info->depthX = -1;
+	    info->depthY = -1;
+	}
+    }
+#endif
 				/* Hardware cursor setup */
     if (!xf86ReturnOptValBool(R128Options, OPTION_SW_CURSOR, FALSE)) {
 	if (R128CursorInit(pScreen)) {
@@ -1344,6 +1374,21 @@ static Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen,
 				/* Note unused options */
     if (serverGeneration == 1)
 	xf86ShowUnusedOptions(pScrn->scrnIndex, pScrn->options);
+
+				/* DRI finalization */
+#ifdef XF86DRI
+    if (info->directRenderingEnabled) {
+				/* Now that mi, cfb, drm and others have
+                                   done their thing, complete the DRI
+                                   setup. */
+        info->directRenderingEnabled = R128DRIFinishScreenInit(pScreen);
+    }
+    if (info->directRenderingEnabled) {
+        xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Direct rendering enabled\n");
+    } else {
+        xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Direct rendering disabled\n");
+    }
+#endif
 
     return TRUE;
 }

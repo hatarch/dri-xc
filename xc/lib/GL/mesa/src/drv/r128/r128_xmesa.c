@@ -47,6 +47,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_span.h"
 #include "r128_depth.h"
 #include "r128_tex.h"
+#include "r128_swap.h"
 
 /* Mesa src includes */
 #include "context.h"
@@ -115,10 +116,22 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
     r128Screen->fbStride       = sPriv->fbStride;
     r128Screen->fbSize         = sPriv->fbSize;
 
-    r128Screen->backOffset     = r128DRIPriv->backOffset;
-    r128Screen->depthOffset    = r128DRIPriv->depthOffset;
-    r128Screen->textureOffset  = r128DRIPriv->textureOffset;
+    r128Screen->fbX            = r128DRIPriv->fbX;
+    r128Screen->fbY            = r128DRIPriv->fbY;
+    r128Screen->backX          = r128DRIPriv->backX;
+    r128Screen->backY          = r128DRIPriv->backY;
+    r128Screen->depthX         = r128DRIPriv->depthX;
+    r128Screen->depthY         = r128DRIPriv->depthY;
+    r128Screen->textureX       = r128DRIPriv->textureX;
+    r128Screen->textureY       = r128DRIPriv->textureY;
     r128Screen->textureSize    = r128DRIPriv->textureSize;
+
+#if 0
+    r128Screen->backX          = 0;
+    r128Screen->backY          = r128DRIPriv->height/2;
+    r128Screen->depthX         = r128DRIPriv->width/2;
+    r128Screen->depthY         = r128DRIPriv->height/2;
+#endif
 
     r128Screen->CCEMode        = r128DRIPriv->CCEMode;
     r128Screen->CCEFifoSize    = r128DRIPriv->CCEFifoSize;
@@ -182,7 +195,7 @@ XMesaVisual XMesaCreateVisual(XMesaDisplay *display,
     v->display = display;
     v->level = level;
   
-    v->gl_visual = (GLvisual *)Xmalloc(sizeof(v->gl_visual));
+    v->gl_visual = (GLvisual *)Xmalloc(sizeof(*v->gl_visual));
     if (!v->gl_visual) {
 	Xfree(v->visinfo);
 	XFree(v);
@@ -334,9 +347,7 @@ void XMesaSwapBuffers(XMesaBuffer b)
     */
     if (r128Context == NULL) return;
 
-#if 0
     r128SwapBuffers(r128Context);
-#endif
 }
 
 GLboolean XMesaMakeCurrent(XMesaContext c, XMesaBuffer b)
@@ -394,14 +405,11 @@ void XMesaUpdateState(XMesaContext c)
 
     r128ctx->dirty |= R128_ALL_DIRTY; /* FIXME: Optimize this!! */
 
-    if (stamp != dPriv->lastStamp) { /* FIXME: handle window moves */
+    if (stamp != dPriv->lastStamp) { /* FIXME??: handle window moves */
 	r128ctx->dirty |= R128_UPDATE_CLIPRECTS;
-#if 0
-	r128MoveWindow(r128ctx);
-#endif
     }
 
-    if (r128ctx->dirty) r128UpdateState(r128ctx);
+    if (r128ctx->dirty) r128UpdateStateLocked(r128ctx);
 }
 
 #endif

@@ -148,10 +148,10 @@ static Bool R128InitVisualConfigs(ScreenPtr pScreen)
     
     switch (pScrn->bitsPerPixel) {
     case 8:
-    case 24:
-    case 32:
-	break;
     case 16:
+    case 24:
+	break;
+    case 32:
 #if 0
 	numConfigs = 4;
 #else
@@ -182,12 +182,21 @@ static Bool R128InitVisualConfigs(ScreenPtr pScreen)
 	pConfigs[0].vid              = -1;
 	pConfigs[0].class            = -1;
 	pConfigs[0].rgba             = TRUE;
-	pConfigs[0].redSize          = 5;
-	pConfigs[0].greenSize        = 6;
-	pConfigs[0].blueSize         = 5;
-	pConfigs[0].redMask          = 0x0000F800;
-	pConfigs[0].greenMask        = 0x000007E0;
-	pConfigs[0].blueMask         = 0x0000001F;
+	if (pScrn->depth == 16) {
+	    pConfigs[0].redSize      = 5;
+	    pConfigs[0].greenSize    = 6;
+	    pConfigs[0].blueSize     = 5;
+	    pConfigs[0].redMask      = 0x0000F800;
+	    pConfigs[0].greenMask    = 0x000007E0;
+	    pConfigs[0].blueMask     = 0x0000001F;
+	} else {
+	    pConfigs[0].redSize      = 8;
+	    pConfigs[0].greenSize    = 8;
+	    pConfigs[0].blueSize     = 8;
+	    pConfigs[0].redMask      = 0x00FF0000;
+	    pConfigs[0].greenMask    = 0x0000FF00;
+	    pConfigs[0].blueMask     = 0x000000FF;
+	}
 	pConfigs[0].alphaMask        = 0;
 	pConfigs[0].accumRedSize     = 0;
 	pConfigs[0].accumGreenSize   = 0;
@@ -195,9 +204,9 @@ static Bool R128InitVisualConfigs(ScreenPtr pScreen)
 	pConfigs[0].accumAlphaSize   = 0;
 	pConfigs[0].doubleBuffer     = TRUE;
 	pConfigs[0].stereo           = FALSE;
-	pConfigs[0].bufferSize       = 16;
+	pConfigs[0].bufferSize       = pScrn->depth;
 	pConfigs[0].depthSize        = 16;
-	pConfigs[0].stencilSize      = 8;
+	pConfigs[0].stencilSize      = 0;
 	pConfigs[0].auxBuffers       = 0;
 	pConfigs[0].level            = 0;
 	pConfigs[0].visualRating     = 0;
@@ -261,11 +270,38 @@ static void R128DRISwapContext(ScreenPtr pScreen, DRISyncType syncType,
 
 static void R128DRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index)
 {
+    ScreenPtr   pScreen = pWin->drawable.pScreen;
+    ScrnInfoPtr pScrn   = xf86Screens[pScreen->myNum];
+    R128InfoPtr pR128   = R128PTR(pScrn);
+    BoxPtr      pbox;
+    int         nbox;
+
+    /* FIXME: Copy XAAPaintWindow() and use REGION_TRANSLATE() */
+
+    pbox = REGION_RECTS(prgn);
+    nbox = REGION_NUM_RECTS(prgn);
+
+    (*pR128->accel->SetupForSolidFill)(pScrn, 0, GXcopy, -1);
+    for (; nbox; nbox--, pbox++) {
+	(*pR128->accel->SubsequentSolidFillRect)(pScrn,
+						 pbox->x1 + pR128->backX,
+						 pbox->y1 + pR128->backY,
+						 pbox->x2 - pbox->x1,
+						 pbox->y2 - pbox->y1);
+	(*pR128->accel->SubsequentSolidFillRect)(pScrn,
+						 pbox->x1 + pR128->depthX,
+						 pbox->y1 + pR128->depthY,
+						 pbox->x2 - pbox->x1,
+						 pbox->y2 - pbox->y1);
+    }
+
+    pR128->accel->NeedToSync = TRUE;
 }
 
-static void R128DRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg, 
+static void R128DRIMoveBuffers(WindowPtr pWin, DDXPointRec ptOldOrg, 
 			       RegionPtr prgnSrc, CARD32 index)
 {
+    /* FIXME: Copy XAACopyWindow() and use REGION_TRANSLATE() */
 }
 
 static Bool R128DRIAgpInit(R128InfoPtr pR128, ScreenPtr pScreen)
@@ -499,7 +535,7 @@ Bool R128DRIScreenInit(ScreenPtr pScreen)
     pDRIInfo->ddxDriverPatchVersion      = R128_VERSION_PATCH;
     pDRIInfo->frameBufferPhysicalAddress = pR128->LinearAddr;
     pDRIInfo->frameBufferSize            = pR128->FbMapSize;
-    pDRIInfo->frameBufferStride          = (pScrn->displayWidth/8
+    pDRIInfo->frameBufferStride          = (pScrn->displayWidth
 					    * pR128->pixel_bytes);
     pDRIInfo->ddxDrawableTableEntry      = R128_MAX_DRAWABLES;
     pDRIInfo->maxDrawableTableEntry      = (SAREA_MAX_DRAWABLES
@@ -643,9 +679,14 @@ Bool R128DRIFinishScreenInit(ScreenPtr pScreen)
     pR128DRI->depth          = pScrn->depth;
     pR128DRI->bpp            = pScrn->bitsPerPixel;
 
-    pR128DRI->backOffset     = pR128->backOffset;
-    pR128DRI->depthOffset    = pR128->depthOffset;
-    pR128DRI->textureOffset  = pR128->textureOffset;
+    pR128DRI->fbX            = pR128->fbX;
+    pR128DRI->fbY            = pR128->fbY;
+    pR128DRI->backX          = pR128->backX;
+    pR128DRI->backY          = pR128->backY;
+    pR128DRI->depthX         = pR128->depthX;
+    pR128DRI->depthY         = pR128->depthY;
+    pR128DRI->textureX       = pR128->textureX;
+    pR128DRI->textureY       = pR128->textureY;
     pR128DRI->textureSize    = pR128->textureSize;
 
     pR128DRI->CCEMode        = pR128->CCEMode;

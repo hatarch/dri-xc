@@ -99,6 +99,10 @@ typedef struct {
     CARD32  fog_3d_table_start;            /* 0x1810 */
     CARD32  fog_3d_table_end;
     CARD32  fog_3d_table_density;          /* 0x181c */
+
+    CARD32  window_xy_offset;              /* 0x1bcc */
+
+    CARD32  dp_write_mask;                 /* 0x16cc */
 } r128ContextRegs;
 
 typedef struct {
@@ -113,6 +117,7 @@ typedef struct {
     quad_func             QuadFunc;
 
     CARD32                ClearColor;
+    CARD32                ClearDepth;
 
     r128ContextRegs       regs;
 

@@ -61,9 +61,14 @@ typedef struct {
     int                 fbStride;
     int                 fbSize;
 
-    unsigned long       backOffset;
-    unsigned long       depthOffset;
-    unsigned long       textureOffset;
+    int                 fbX;
+    int                 fbY;
+    int                 backX;
+    int                 backY;
+    int                 depthX;
+    int                 depthY;
+    int                 textureX;
+    int                 textureY;
     int                 textureSize;
 
     int                 CCEMode;
