@@ -1631,8 +1631,8 @@ struct gl_context {
 	struct gl_shared_state *Shared;
 
 	/* API function pointer tables */
-	struct _glapi_table Save;	/* Display list save funcs */
-	struct _glapi_table Exec;	/* Execute funcs */
+	struct _glapi_table *Save;	/* Display list save funcs */
+	struct _glapi_table *Exec;	/* Execute funcs */
         struct _glapi_table *CurrentDispatch;  /* == Save or Exec !! */
 
         GLvisual *Visual;

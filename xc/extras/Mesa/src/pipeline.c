@@ -62,7 +62,7 @@ int MESA_VERBOSE = 0
 /*                 | VERBOSE_VARRAY */
 /*                 | VERBOSE_TEXTURE */
 /*                 | VERBOSE_API */
-               | VERBOSE_DRIVER
+/*                 | VERBOSE_DRIVER */
 /*                 | VERBOSE_STATE */
 /*                 | VERBOSE_CULL */
 /*                 | VERBOSE_DISPLAY_LIST */

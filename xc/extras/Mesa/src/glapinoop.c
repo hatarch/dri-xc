@@ -83,29 +83,6 @@ warn(void)
 
 static void Dummy(void)
 {
-   (void) NoOpWindowPos2iMESA;
-   (void) NoOpWindowPos2sMESA;
-   (void) NoOpWindowPos2fMESA;
-   (void) NoOpWindowPos2dMESA;
-   (void) NoOpWindowPos2ivMESA;
-   (void) NoOpWindowPos2svMESA;
-   (void) NoOpWindowPos2fvMESA;
-   (void) NoOpWindowPos2dvMESA;
-   (void) NoOpWindowPos3iMESA;
-   (void) NoOpWindowPos3sMESA;
-   (void) NoOpWindowPos3fMESA;
-   (void) NoOpWindowPos3dMESA;
-   (void) NoOpWindowPos3ivMESA;
-   (void) NoOpWindowPos3svMESA;
-   (void) NoOpWindowPos3fvMESA;
-   (void) NoOpWindowPos3dvMESA;
-   (void) NoOpWindowPos4iMESA;
-   (void) NoOpWindowPos4sMESA;
-   (void) NoOpWindowPos4dMESA;
-   (void) NoOpWindowPos4ivMESA;
-   (void) NoOpWindowPos4svMESA;
-   (void) NoOpWindowPos4fvMESA;
-   (void) NoOpWindowPos4dvMESA;
 }
 
 
@@ -713,7 +690,30 @@ struct _glapi_table __glapi_noop_table = {
    NoOpBlendFuncSeparateINGR,
 
    /* GL_MESA_window_pos */
+   NoOpWindowPos2dMESA,
+   NoOpWindowPos2dvMESA,
+   NoOpWindowPos2fMESA,
+   NoOpWindowPos2fvMESA,
+   NoOpWindowPos2iMESA,
+   NoOpWindowPos2ivMESA,
+   NoOpWindowPos2sMESA,
+   NoOpWindowPos2svMESA,
+   NoOpWindowPos3dMESA,
+   NoOpWindowPos3dvMESA,
+   NoOpWindowPos3fMESA,
+   NoOpWindowPos3fvMESA,
+   NoOpWindowPos3iMESA,
+   NoOpWindowPos3ivMESA,
+   NoOpWindowPos3sMESA,
+   NoOpWindowPos3svMESA,
+   NoOpWindowPos4dMESA,
+   NoOpWindowPos4dvMESA,
    NoOpWindowPos4fMESA,
+   NoOpWindowPos4fvMESA,
+   NoOpWindowPos4iMESA,
+   NoOpWindowPos4ivMESA,
+   NoOpWindowPos4sMESA,
+   NoOpWindowPos4svMESA,
 
    /* GL_MESA_resize_buffers */
    NoOpResizeBuffersMESA,
