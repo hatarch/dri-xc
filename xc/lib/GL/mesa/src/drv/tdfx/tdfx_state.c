@@ -1346,6 +1346,7 @@ void tdfxDDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.ShadeModel		= tdfxDDShadeModel;
 
    ctx->Driver.BindTexture		= tdfxDDBindTexture;
+   ctx->Driver.DeleteTexture		= tdfxDDDeleteTexture;
    ctx->Driver.TexEnv			= tdfxDDTexEnv;
    ctx->Driver.TexParameter		= tdfxDDTexParameter;
    ctx->Driver.TexImage2D		= tdfxDDTexImage2D;

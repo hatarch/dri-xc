@@ -531,6 +531,12 @@ static void uploadTextureSource( tdfxContextPtr fxMesa )
       printf("upload source %d @ %d %p\n", unit, src->StartAddress, src->Info);
       */
       if (src->Info) {
+         /*
+         printf("  smallLodLog2=%d largeLodLog2=%d ar=%d format=%d data=%p\n",
+                src->Info->smallLodLog2, src->Info->largeLodLog2, 
+                src->Info->aspectRatioLog2, src->Info->format,
+                src->Info->data);
+         */
          FX_grTexSource_NoLock(GR_TMU0 + unit,
                                src->StartAddress,
                                src->EvenOdd,

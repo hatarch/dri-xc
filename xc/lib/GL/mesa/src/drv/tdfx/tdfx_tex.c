@@ -457,7 +457,7 @@ tdfxDDTexParameter(GLcontext * ctx, GLenum target,
  * Here, we delete the Glide data associated with the texture.
  */
 void
-tfxDDDeleteTexture(GLcontext * ctx, struct gl_texture_object *tObj)
+tdfxDDDeleteTexture(GLcontext * ctx, struct gl_texture_object *tObj)
 {
     tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
     tdfxTMFreeTexture(fxMesa, tObj);
@@ -818,6 +818,11 @@ tdfxDDTexImage2D(GLcontext * ctx, GLenum target, GLint level,
     GLint texsize;
     void *uncompressedImage;
 
+    /*
+    printf("TexImage int 0x%x  format 0x%x  type 0x%x\n", texImage->IntFormat,
+           format, type);
+    */
+
     isCompressedFormat = texImage->IsCompressed;
     if (target != GL_TEXTURE_2D || texImage->Border > 0)
         return GL_FALSE;
@@ -988,11 +993,18 @@ tdfxDDTexSubImage2D(GLcontext * ctx, GLenum target, GLint level,
     FxU32 uncompressedSize;
     TxErrorCallbackFnc_t oldErrorCallback;
 
+
     if (target != GL_TEXTURE_2D)
         return GL_FALSE;
 
     if (!texObj->DriverData)
         return GL_FALSE;
+
+    /*
+    printf("TexSubImage int=0x%x format=0x%x type=0x%x  x=%d y=%d w=%d h=%d fullW=%d fullH=%d\n",
+           texImage->IntFormat, format, type, xoffset, yoffset, width, height,
+           texImage->Width, texImage->Height);
+    */
 
     ti = TDFX_TEXTURE_DATA(texObj);
     mml = &ti->mipmapLevel[level];
@@ -1150,13 +1162,16 @@ tdfxDDTexSubImage2D(GLcontext * ctx, GLenum target, GLint level,
         return GL_FALSE;
     }
 
-    if (ti->validated && ti->isInTM)
+    if (ti->validated && ti->isInTM) {
         /* Reload whole mipmap level (subtex load broken in glide?) */
         tdfxTMReloadMipMapLevel(ctx, texObj, level);
-    else
+    }
+    else {
         tdfxTexInvalidate(ctx, texObj);
+        fxMesa->new_state |= TDFX_NEW_TEXTURE;
+    }
 
-    fxMesa->new_state |= TDFX_NEW_TEXTURE;
+        fxMesa->new_state |= TDFX_NEW_TEXTURE;
 
     return GL_TRUE;
 }

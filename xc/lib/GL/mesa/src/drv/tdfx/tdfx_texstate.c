@@ -1372,6 +1372,9 @@ setupSingleTMU(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
          fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_PARAMS;
       }
 
+      /* Glide texture source info */
+      fxMesa->TexSource[0].Info = NULL;
+      fxMesa->TexSource[1].Info = NULL;
       if (ti->tm[tmu]) {
          fxMesa->TexSource[tmu].StartAddress = ti->tm[tmu]->startAddr;
          fxMesa->TexSource[tmu].EvenOdd = GR_MIPMAPLEVELMASK_BOTH;
@@ -1569,104 +1572,117 @@ setupDoubleTMU(tdfxContextPtr fxMesa,
         fprintf(stderr, "fxmesa: fxSetupDoubleTMU(...)\n");
     }
 
-    /* We shouldn't need to do this. There is something wrong with
-       mutlitexturing when the TMUs are swapped. So, we're forcing
-       them to always be loaded correctly. !!! */
-    if (ti0->whichTMU == TDFX_TMU1)
-        tdfxTMMoveOutTM_NoLock(fxMesa, tObj0);
-    if (ti1->whichTMU == TDFX_TMU0)
-        tdfxTMMoveOutTM_NoLock(fxMesa, tObj1);
-
-    if (ti0->isInTM) {
-        switch (ti0->whichTMU) {
-        case TDFX_TMU0:
-            tstate |= T0_IN_TMU0;
-            break;
-        case TDFX_TMU1:
-            tstate |= T0_IN_TMU1;
-            break;
-        case TDFX_TMU_BOTH:
-            tstate |= T0_IN_TMU0 | T0_IN_TMU1;
-            break;
-        case TDFX_TMU_SPLIT:
-            tstate |= T0_NOT_IN_TMU;
-            break;
-        }
+    if (shared->umaTexMemory) {
+       if (!ti0->isInTM) {
+          tdfxTMMoveInTM_NoLock(fxMesa, tObj0, TDFX_TMU0);
+          assert(ti0->isInTM);
+       }
+       if (!ti1->isInTM) {
+          tdfxTMMoveInTM_NoLock(fxMesa, tObj1, TDFX_TMU0);
+          assert(ti1->isInTM);
+       }
     }
-    else
-        tstate |= T0_NOT_IN_TMU;
+    else {
+       /* We shouldn't need to do this. There is something wrong with
+          multitexturing when the TMUs are swapped. So, we're forcing
+          them to always be loaded correctly. !!! */
+       if (ti0->whichTMU == TDFX_TMU1)
+           tdfxTMMoveOutTM_NoLock(fxMesa, tObj0);
+       if (ti1->whichTMU == TDFX_TMU0)
+           tdfxTMMoveOutTM_NoLock(fxMesa, tObj1);
 
-    if (ti1->isInTM) {
-        switch (ti1->whichTMU) {
-        case TDFX_TMU0:
-            tstate |= T1_IN_TMU0;
-            break;
-        case TDFX_TMU1:
-            tstate |= T1_IN_TMU1;
-            break;
-        case TDFX_TMU_BOTH:
-            tstate |= T1_IN_TMU0 | T1_IN_TMU1;
-            break;
-        case TDFX_TMU_SPLIT:
-            tstate |= T1_NOT_IN_TMU;
-            break;
-        }
+       if (ti0->isInTM) {
+           switch (ti0->whichTMU) {
+           case TDFX_TMU0:
+               tstate |= T0_IN_TMU0;
+               break;
+           case TDFX_TMU1:
+               tstate |= T0_IN_TMU1;
+               break;
+           case TDFX_TMU_BOTH:
+               tstate |= T0_IN_TMU0 | T0_IN_TMU1;
+               break;
+           case TDFX_TMU_SPLIT:
+               tstate |= T0_NOT_IN_TMU;
+               break;
+           }
+       }
+       else
+           tstate |= T0_NOT_IN_TMU;
+
+       if (ti1->isInTM) {
+           switch (ti1->whichTMU) {
+           case TDFX_TMU0:
+               tstate |= T1_IN_TMU0;
+               break;
+           case TDFX_TMU1:
+               tstate |= T1_IN_TMU1;
+               break;
+           case TDFX_TMU_BOTH:
+               tstate |= T1_IN_TMU0 | T1_IN_TMU1;
+               break;
+           case TDFX_TMU_SPLIT:
+               tstate |= T1_NOT_IN_TMU;
+               break;
+           }
+       }
+       else
+           tstate |= T1_NOT_IN_TMU;
+
+       /* Move texture maps into TMUs */
+
+       if (!(((tstate & T0_IN_TMU0) && (tstate & T1_IN_TMU1)) ||
+             ((tstate & T0_IN_TMU1) && (tstate & T1_IN_TMU0)))) {
+           if (tObj0 == tObj1) {
+               if (shared->umaTexMemory)
+                  tdfxTMMoveInTM_NoLock(fxMesa, tObj1, TDFX_TMU0);
+               else
+                  tdfxTMMoveInTM_NoLock(fxMesa, tObj1, TDFX_TMU_BOTH);
+           }
+           else {
+               /* Find the minimal way to correct the situation */
+               if ((tstate & T0_IN_TMU0) || (tstate & T1_IN_TMU1)) {
+                   /* We have one in the standard order, setup the other */
+                   if (tstate & T0_IN_TMU0) { /* T0 is in TMU0, put T1 in TMU1 */
+                       if (shared->umaTexMemory)
+                           tdfxTMMoveInTM_NoLock(fxMesa, tObj1, TDFX_TMU0);
+                       else
+                           tdfxTMMoveInTM_NoLock(fxMesa, tObj1, TDFX_TMU1);
+                   }
+                   else {
+                       tdfxTMMoveInTM_NoLock(fxMesa, tObj0, TDFX_TMU0);
+                   }
+                   /* tmu0 and tmu1 are setup */
+               }
+               else if ((tstate & T0_IN_TMU1) || (tstate & T1_IN_TMU0)) {
+                   /* we have one in the reverse order, setup the other */
+                   if (tstate & T1_IN_TMU0) { /* T1 is in TMU0, put T0 in TMU1 */
+                       if (shared->umaTexMemory)
+                           tdfxTMMoveInTM_NoLock(fxMesa, tObj0, TDFX_TMU0);
+                       else
+                           tdfxTMMoveInTM_NoLock(fxMesa, tObj0, TDFX_TMU1);
+                   }
+                   else {
+                       tdfxTMMoveInTM_NoLock(fxMesa, tObj1, TDFX_TMU0);
+                   }
+                   tmu0 = 1;
+                   tmu1 = 0;
+               }
+               else {              /* Nothing is loaded */
+                   tdfxTMMoveInTM_NoLock(fxMesa, tObj0, TDFX_TMU0);
+                   if (shared->umaTexMemory)
+                       tdfxTMMoveInTM_NoLock(fxMesa, tObj1, TDFX_TMU0);
+                   else
+                       tdfxTMMoveInTM_NoLock(fxMesa, tObj1, TDFX_TMU1);
+                   /* tmu0 and tmu1 are setup */
+               }
+           }
+       }
     }
-    else
-        tstate |= T1_NOT_IN_TMU;
 
     ti0->lastTimeUsed = fxMesa->texBindNumber;
     ti1->lastTimeUsed = fxMesa->texBindNumber;
 
-    /* Move texture maps into TMUs */
-
-    if (!(((tstate & T0_IN_TMU0) && (tstate & T1_IN_TMU1)) ||
-          ((tstate & T0_IN_TMU1) && (tstate & T1_IN_TMU0)))) {
-        if (tObj0 == tObj1) {
-            if (shared->umaTexMemory)
-               tdfxTMMoveInTM_NoLock(fxMesa, tObj1, TDFX_TMU0);
-            else
-               tdfxTMMoveInTM_NoLock(fxMesa, tObj1, TDFX_TMU_BOTH);
-        }
-        else {
-            /* Find the minimal way to correct the situation */
-            if ((tstate & T0_IN_TMU0) || (tstate & T1_IN_TMU1)) {
-                /* We have one in the standard order, setup the other */
-                if (tstate & T0_IN_TMU0) { /* T0 is in TMU0, put T1 in TMU1 */
-                    if (shared->umaTexMemory)
-                        tdfxTMMoveInTM_NoLock(fxMesa, tObj1, TDFX_TMU0);
-                    else
-                        tdfxTMMoveInTM_NoLock(fxMesa, tObj1, TDFX_TMU1);
-                }
-                else {
-                    tdfxTMMoveInTM_NoLock(fxMesa, tObj0, TDFX_TMU0);
-                }
-                /* tmu0 and tmu1 are setup */
-            }
-            else if ((tstate & T0_IN_TMU1) || (tstate & T1_IN_TMU0)) {
-                /* we have one in the reverse order, setup the other */
-                if (tstate & T1_IN_TMU0) { /* T1 is in TMU0, put T0 in TMU1 */
-                    if (shared->umaTexMemory)
-                        tdfxTMMoveInTM_NoLock(fxMesa, tObj0, TDFX_TMU0);
-                    else
-                        tdfxTMMoveInTM_NoLock(fxMesa, tObj0, TDFX_TMU1);
-                }
-                else {
-                    tdfxTMMoveInTM_NoLock(fxMesa, tObj1, TDFX_TMU0);
-                }
-                tmu0 = 1;
-                tmu1 = 0;
-            }
-            else {              /* Nothing is loaded */
-                tdfxTMMoveInTM_NoLock(fxMesa, tObj0, TDFX_TMU0);
-                if (shared->umaTexMemory)
-                    tdfxTMMoveInTM_NoLock(fxMesa, tObj1, TDFX_TMU0);
-                else
-                    tdfxTMMoveInTM_NoLock(fxMesa, tObj1, TDFX_TMU1);
-                /* tmu0 and tmu1 are setup */
-            }
-        }
-    }
 
     if (!ctx->Texture.SharedPalette) {
         if (ti0->info.format == GR_TEXFMT_P_8) {
@@ -1684,6 +1700,11 @@ setupDoubleTMU(tdfxContextPtr fxMesa,
         }
     }
 
+    /*
+     * Setup Unit 0
+     */
+    assert(ti0->isInTM);
+    assert(ti0->tm[tmu0]);
     fxMesa->TexSource[tmu0].StartAddress = ti0->tm[tmu0]->startAddr;
     fxMesa->TexSource[tmu0].EvenOdd = GR_MIPMAPLEVELMASK_BOTH;
     fxMesa->TexSource[tmu0].Info = &(ti0->info);
@@ -1706,18 +1727,24 @@ setupDoubleTMU(tdfxContextPtr fxMesa,
        fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_PARAMS;
     }
 
+    /*
+     * Setup Unit 1
+     */
     if (shared->umaTexMemory) {
+       assert(ti1->isInTM);
+       assert(ti1->tm[0]);
         fxMesa->TexSource[tmu1].StartAddress = ti1->tm[0]->startAddr;
         fxMesa->TexSource[tmu1].EvenOdd = GR_MIPMAPLEVELMASK_BOTH;
         fxMesa->TexSource[tmu1].Info = &(ti1->info);
     }
     else {
+       assert(ti1->isInTM);
+       assert(ti1->tm[tmu1]);
         fxMesa->TexSource[tmu1].StartAddress = ti1->tm[tmu1]->startAddr;
         fxMesa->TexSource[tmu1].EvenOdd = GR_MIPMAPLEVELMASK_BOTH;
         fxMesa->TexSource[tmu1].Info = &(ti1->info);
     }
 
-    /* XXX add conditional */
     if (fxMesa->TexParams[tmu1].sClamp != ti1->sClamp ||
         fxMesa->TexParams[tmu1].tClamp != ti1->tClamp ||
         fxMesa->TexParams[tmu1].minFilt != ti1->minFilt ||

@@ -32,7 +32,7 @@ tdfxDDBindTexture(GLcontext * ctx, GLenum target,
                   struct gl_texture_object *tObj);
 
 extern void
-tfxDDDeleteTexture(GLcontext * ctx, struct gl_texture_object *tObj);
+tdfxDDDeleteTexture(GLcontext * ctx, struct gl_texture_object *tObj);
 
 extern GLboolean
 tdfxDDIsTextureResident(GLcontext *ctx, struct gl_texture_object *tObj);

@@ -52,6 +52,182 @@
 #define BAD_ADDRESS ((FxU32) -1)
 
 
+#if 0 /* DEBUG use */
+/*
+ * Verify the consistancy of the texture memory manager.
+ * This involves:
+ *    Traversing all texture objects and computing total memory used.
+ *    Traverse the free block list and computing total memory free.
+ *    Compare the total free and total used amounts to the total memory size.
+ *    Make various assertions about the results.
+ */
+static void
+VerifyFreeList(tdfxContextPtr fxMesa, FxU32 tmu)
+{
+    struct gl_shared_state *mesaShared = fxMesa->glCtx->Shared;
+    struct tdfxSharedState *shared = (struct tdfxSharedState *) mesaShared->DriverData;
+    tdfxMemRange *block;
+    int prevStart = -1, prevEnd = -1;
+    int totalFree = 0;
+    int numObj = 0, numRes = 0;
+    int totalUsed = 0;
+
+    for (block = shared->tmFree[tmu]; block; block = block->next) {
+       assert( block->endAddr > 0 );
+       assert( block->startAddr <= shared->totalTexMem[tmu] );
+       assert( block->endAddr <= shared->totalTexMem[tmu] );
+       assert( (int) block->startAddr > prevStart );
+       assert( (int) block->startAddr >= prevEnd );
+       prevStart = (int) block->startAddr;
+       prevEnd = (int) block->endAddr;
+       totalFree += (block->endAddr - block->startAddr);
+    }
+    assert(totalFree == shared->freeTexMem[tmu]);
+
+    {
+       struct gl_texture_object *obj;
+       for (obj = mesaShared->TexObjectList; obj; obj = obj->Next) {
+          tdfxTexInfo *ti = TDFX_TEXTURE_DATA(obj);
+          numObj++;
+          if (ti) {
+             if (ti->isInTM) {
+                numRes++;
+                assert(ti->tm[0]);
+                if (ti->tm[tmu])
+                   totalUsed += (ti->tm[tmu]->endAddr - ti->tm[tmu]->startAddr);
+             }
+             else {
+                assert(!ti->tm[0]);
+             }
+          }
+       }
+    }
+
+    printf("totalFree: %d  totalUsed: %d  totalMem: %d #objs=%d  #res=%d\n",
+           shared->freeTexMem[tmu], totalUsed, shared->totalTexMem[tmu],
+           numObj, numRes);
+
+    assert(totalUsed + totalFree == shared->totalTexMem[tmu]);
+}
+
+
+static void
+dump_texmem(tdfxContextPtr fxMesa)
+{
+    struct gl_shared_state *mesaShared = fxMesa->glCtx->Shared;
+    struct tdfxSharedState *shared = (struct tdfxSharedState *) mesaShared->DriverData;
+    struct gl_texture_object *oldestObj, *obj, *lowestPriorityObj;
+    tdfxMemRange *r;
+    FxU32 prev;
+
+    printf("DUMP Objects:\n");
+    for (obj = mesaShared->TexObjectList; obj; obj = obj->Next) {
+        tdfxTexInfo *info = TDFX_TEXTURE_DATA(obj);
+
+        if (info && info->isInTM) {
+        printf("Obj %8p: %4d  info = %p\n", obj, obj->Name, info);
+
+           printf("  isInTM=%d  whichTMU=%d  lastTimeUsed=%d\n",
+                  info->isInTM, info->whichTMU, info->lastTimeUsed);
+           printf("    tm[0] = %p", info->tm[0]);
+           assert(info->tm[0]);
+           if (info->tm[0]) {
+              printf("  tm startAddr = %d  endAddr = %d",
+                     info->tm[0]->startAddr,
+                     info->tm[0]->endAddr);
+           }
+           printf("\n");
+           printf("    tm[1] = %p", info->tm[1]);
+           if (info->tm[1]) {
+              printf("  tm startAddr = %d  endAddr = %d",
+                     info->tm[1]->startAddr,
+                     info->tm[1]->endAddr);
+           }
+           printf("\n");
+        }
+    }
+
+    VerifyFreeList(fxMesa, 0);
+    VerifyFreeList(fxMesa, 1);
+
+    printf("Free memory unit 0:  %d bytes\n", shared->freeTexMem[0]);
+    prev = 0;
+    for (r = shared->tmFree[0]; r; r = r->next) {
+       printf("%8p:  start %8d  end %8d  size %8d  gap %8d\n", r, r->startAddr, r->endAddr, r->endAddr - r->startAddr, r->startAddr - prev);
+       prev = r->endAddr;
+    }
+
+    printf("Free memory unit 1:  %d bytes\n", shared->freeTexMem[1]);
+    prev = 0;
+    for (r = shared->tmFree[1]; r; r = r->next) {
+       printf("%8p:  start %8d  end %8d  size %8d  gap %8d\n", r, r->startAddr, r->endAddr, r->endAddr - r->startAddr, r->startAddr - prev);
+       prev = r->endAddr;
+    }
+
+}
+#endif
+
+
+
+#ifdef TEXSANITY
+static void
+fubar(void)
+{
+}
+
+/*
+ * Sanity Check
+ */
+static void
+sanity(tdfxContextPtr fxMesa)
+{
+    tdfxMemRange *tmp, *prev, *pos;
+
+    prev = 0;
+    tmp = fxMesa->tmFree[0];
+    while (tmp) {
+        if (!tmp->startAddr && !tmp->endAddr) {
+            fprintf(stderr, "Textures fubar\n");
+            fubar();
+        }
+        if (tmp->startAddr >= tmp->endAddr) {
+            fprintf(stderr, "Node fubar\n");
+            fubar();
+        }
+        if (prev && (prev->startAddr >= tmp->startAddr ||
+                     prev->endAddr > tmp->startAddr)) {
+            fprintf(stderr, "Sorting fubar\n");
+            fubar();
+        }
+        prev = tmp;
+        tmp = tmp->next;
+    }
+    prev = 0;
+    tmp = fxMesa->tmFree[1];
+    while (tmp) {
+        if (!tmp->startAddr && !tmp->endAddr) {
+            fprintf(stderr, "Textures fubar\n");
+            fubar();
+        }
+        if (tmp->startAddr >= tmp->endAddr) {
+            fprintf(stderr, "Node fubar\n");
+            fubar();
+        }
+        if (prev && (prev->startAddr >= tmp->startAddr ||
+                     prev->endAddr > tmp->startAddr)) {
+            fprintf(stderr, "Sorting fubar\n");
+            fubar();
+        }
+        prev = tmp;
+        tmp = tmp->next;
+    }
+}
+#endif
+
+
+
+
+
 /*
  * Allocate and initialize a new MemRange struct.
  * Try to allocate it from the pool of free MemRange nodes rather than malloc.
@@ -86,6 +262,7 @@ NewRangeNode(tdfxContextPtr fxMesa, FxU32 start, FxU32 end)
     return result;
 }
 
+
 /*
  * Initialize texture memory.
  * We take care of one or both TMU's here.
@@ -105,11 +282,13 @@ tdfxTMInit(tdfxContextPtr fxMesa)
             shared->umaTexMemory = GL_TRUE;
             FX_grEnable(fxMesa, GR_TEXTURE_UMA_EXT);
             start = FX_grTexMinAddress(fxMesa, 0);
-            end = FX_grTexMaxAddress(fxMesa, 0);
+            end = FX_grTexMaxAddress(fxMesa, 0) / 5;
             shared->totalTexMem[0] = end - start;
             shared->totalTexMem[1] = 0;
             shared->freeTexMem[0] = end - start;
+            shared->freeTexMem[1] = 0;
             shared->tmFree[0] = NewRangeNode(fxMesa, start, end);
+            shared->tmFree[1] = NULL;
             /*printf("UMA tex memory: %d\n", (int) (end - start));*/
         }
         else {
@@ -172,63 +351,6 @@ tdfxTMClose(tdfxContextPtr fxMesa)
 
 
 
-#ifdef TEXSANITY
-static void
-fubar(void)
-{
-}
-
-/*
- * Sanity Check
- */
-static void
-sanity(tdfxContextPtr fxMesa)
-{
-    tdfxMemRange *tmp, *prev, *pos;
-
-    prev = 0;
-    tmp = fxMesa->tmFree[0];
-    while (tmp) {
-        if (!tmp->startAddr && !tmp->endAddr) {
-            fprintf(stderr, "Textures fubar\n");
-            fubar();
-        }
-        if (tmp->startAddr >= tmp->endAddr) {
-            fprintf(stderr, "Node fubar\n");
-            fubar();
-        }
-        if (prev && (prev->startAddr >= tmp->startAddr ||
-                     prev->endAddr > tmp->startAddr)) {
-            fprintf(stderr, "Sorting fubar\n");
-            fubar();
-        }
-        prev = tmp;
-        tmp = tmp->next;
-    }
-    prev = 0;
-    tmp = fxMesa->tmFree[1];
-    while (tmp) {
-        if (!tmp->startAddr && !tmp->endAddr) {
-            fprintf(stderr, "Textures fubar\n");
-            fubar();
-        }
-        if (tmp->startAddr >= tmp->endAddr) {
-            fprintf(stderr, "Node fubar\n");
-            fubar();
-        }
-        if (prev && (prev->startAddr >= tmp->startAddr ||
-                     prev->endAddr > tmp->startAddr)) {
-            fprintf(stderr, "Sorting fubar\n");
-            fubar();
-        }
-        prev = tmp;
-        tmp = tmp->next;
-    }
-}
-#endif
-
-
-
 /*
  * Delete a tdfxMemRange struct.
  * We keep a linked list of free/available tdfxMemRange structs to
@@ -247,6 +369,7 @@ DeleteRangeNode_NoLock(struct TdfxSharedState *shared, tdfxMemRange *range)
 #define DELETE_RANGE_NODE(shared, range) \
     (range)->next = (shared)->tmPool;    \
     (shared)->tmPool = (range)
+
 
 
 /*
@@ -276,6 +399,7 @@ FindOldestObject(tdfxContextPtr fxMesa, FxU32 tmu)
              (info->whichTMU == TDFX_TMU_SPLIT))) {
             GLuint age, lasttime;
 
+            assert(info->tm[0]);
             lasttime = info->lastTimeUsed;
 
             if (lasttime > bindnumber)
@@ -312,6 +436,24 @@ FindOldestObject(tdfxContextPtr fxMesa, FxU32 tmu)
 }
 
 
+#if 0
+static void
+FlushTexMemory(tdfxContextPtr fxMesa)
+{
+    struct gl_shared_state *mesaShared = fxMesa->glCtx->Shared;
+    struct tdfxSharedState *shared = (struct tdfxSharedState *) mesaShared->DriverData;
+    struct gl_texture_object *obj;
+
+    for (obj = mesaShared->TexObjectList; obj; obj = obj->Next) {
+       if (obj->RefCount < 2) {
+          /* don't flush currently bound textures */
+          tdfxTMMoveOutTM_NoLock(fxMesa, obj);
+       }
+    }
+}
+#endif
+
+
 /*
  * Find the address (offset?) at which we can store a new texture.
  * <tmu> is the texture unit.
@@ -324,7 +466,10 @@ FindStartAddr(tdfxContextPtr fxMesa, FxU32 tmu, FxU32 size)
     struct tdfxSharedState *shared = (struct tdfxSharedState *) mesaShared->DriverData;
     tdfxMemRange *prev, *block;
     FxU32 result;
-    struct gl_texture_object *obj;
+#if 0
+    int discardedCount = 0;
+#define MAX_DISCARDS 10
+#endif
 
     if (shared->umaTexMemory) {
         assert(tmu == TDFX_TMU0);
@@ -356,15 +501,34 @@ FindStartAddr(tdfxContextPtr fxMesa, FxU32 tmu, FxU32 size)
             prev = block;
             block = block->next;
         }
-        /* No free space. Discard oldest */
-        obj = FindOldestObject(fxMesa, tmu);
-        if (!obj) {
-            /*gl_problem(NULL, "fx Driver: No space for texture\n");*/
+        /* We failed to find a block large enough to accomodate <size> bytes.
+         * Find the oldest texObject and free it.
+         */
+#if 0
+        discardedCount++;
+        if (discardedCount > MAX_DISCARDS + 1) {
+            gl_problem(NULL, "tdfx driver: extreme texmem fragmentation");
             _glthread_UNLOCK_MUTEX(mesaShared->Mutex);
             return BAD_ADDRESS;
         }
-        tdfxTMMoveOutTM_NoLock(fxMesa, obj);
-        fxMesa->stats.texSwaps++;
+        else if (discardedCount > MAX_DISCARDS) {
+            /* texture memory is probably really fragmented, flush it */
+            FlushTexMemory(fxMesa);
+        }
+        else
+#endif
+        {
+            struct gl_texture_object *obj = FindOldestObject(fxMesa, tmu);
+            if (obj) {
+                tdfxTMMoveOutTM_NoLock(fxMesa, obj);
+                fxMesa->stats.texSwaps++;
+            }
+            else {
+                gl_problem(NULL, "tdfx driver: extreme texmem fragmentation");
+                _glthread_UNLOCK_MUTEX(mesaShared->Mutex);
+                return BAD_ADDRESS;
+            }
+        }
     }
 
     /* never get here, but play it safe */
@@ -400,6 +564,7 @@ RemoveRange_NoLock(tdfxContextPtr fxMesa, FxU32 tmu, tdfxMemRange *range)
     prev = NULL;
     block = shared->tmFree[tmu];
     while (block) {
+        assert(range->startAddr != block->startAddr);
         if (range->startAddr > block->startAddr) {
             prev = block;
             block = block->next;
@@ -436,6 +601,7 @@ RemoveRange_NoLock(tdfxContextPtr fxMesa, FxU32 tmu, tdfxMemRange *range)
 }
 
 
+#if 0 /* NOT USED */
 static void
 RemoveRange(tdfxContextPtr fxMesa, FxU32 tmu, tdfxMemRange *range)
 {
@@ -444,6 +610,7 @@ RemoveRange(tdfxContextPtr fxMesa, FxU32 tmu, tdfxMemRange *range)
     RemoveRange_NoLock(fxMesa, tmu, range);
     _glthread_UNLOCK_MUTEX(mesaShared->Mutex);
 }
+#endif
 
 
 /*
@@ -454,8 +621,11 @@ RemoveRange(tdfxContextPtr fxMesa, FxU32 tmu, tdfxMemRange *range)
 static tdfxMemRange *
 AllocTexMem(tdfxContextPtr fxMesa, FxU32 tmu, FxU32 texmemsize)
 {
-    FxU32 startAddr = FindStartAddr(fxMesa, tmu, texmemsize);
+    FxU32 startAddr;
+    startAddr = FindStartAddr(fxMesa, tmu, texmemsize);
     if (startAddr == BAD_ADDRESS) {
+       printf("AllocTexMem returned NULL!  tmu=%d texmemsize=%d\n",
+              tmu, texmemsize);
         return NULL;
     }
     else {
@@ -582,6 +752,7 @@ tdfxTMMoveInTM_NoLock( tdfxContextPtr fxMesa, struct gl_texture_object *tObj,
     }
 
     if (ti->isInTM) {
+       assert(ti->tm[0]);
         if (ti->whichTMU == targetTMU)
             return;
         if (targetTMU == TDFX_TMU_SPLIT || ti->whichTMU == TDFX_TMU_SPLIT) {
@@ -608,9 +779,11 @@ tdfxTMMoveInTM_NoLock( tdfxContextPtr fxMesa, struct gl_texture_object *tObj,
         texmemsize = FX_grTexTextureMemRequired_NoLock(GR_MIPMAPLEVELMASK_BOTH,
                                                        &(ti->info));
         ti->tm[targetTMU] = AllocTexMem(fxMesa, targetTMU, texmemsize);
+    ti->isInTM = GL_TRUE;
         DownloadTexture(fxMesa, tObj);
         break;
     case TDFX_TMU_SPLIT:
+        abort();
         texmemsize = FX_grTexTextureMemRequired_NoLock(GR_MIPMAPLEVELMASK_ODD,
                                                        &(ti->info));
         ti->tm[TDFX_TMU0] = AllocTexMem(fxMesa, TDFX_TMU0, texmemsize);
@@ -620,9 +793,13 @@ tdfxTMMoveInTM_NoLock( tdfxContextPtr fxMesa, struct gl_texture_object *tObj,
         texmemsize = FX_grTexTextureMemRequired_NoLock(GR_MIPMAPLEVELMASK_EVEN,
                                                        &(ti->info));
         ti->tm[TDFX_TMU1] = AllocTexMem(fxMesa, TDFX_TMU1, texmemsize);
+        abort();
+    ti->isInTM = GL_TRUE;
         DownloadTexture(fxMesa, tObj);
+        abort();
         break;
     case TDFX_TMU_BOTH:
+        abort();
         texmemsize = FX_grTexTextureMemRequired_NoLock(GR_MIPMAPLEVELMASK_BOTH,
                                                        &(ti->info));
         ti->tm[TDFX_TMU0] = AllocTexMem(fxMesa, TDFX_TMU0, texmemsize);
@@ -632,6 +809,8 @@ tdfxTMMoveInTM_NoLock( tdfxContextPtr fxMesa, struct gl_texture_object *tObj,
         texmemsize = FX_grTexTextureMemRequired_NoLock(GR_MIPMAPLEVELMASK_BOTH,
                                                        &(ti->info));
         ti->tm[TDFX_TMU1] = AllocTexMem(fxMesa, TDFX_TMU1, texmemsize);
+        abort();
+    ti->isInTM = GL_TRUE;
         DownloadTexture(fxMesa, tObj);
         break;
     default:
@@ -639,9 +818,16 @@ tdfxTMMoveInTM_NoLock( tdfxContextPtr fxMesa, struct gl_texture_object *tObj,
         return;
     }
 
+
     fxMesa->stats.texUpload++;
 
     ti->isInTM = GL_TRUE;
+    assert(ti->tm[0]);
+
+    /*
+    VerifyFreeList(fxMesa, 0);
+    VerifyFreeList(fxMesa, 1);
+    */
 }
 
 void
@@ -735,8 +921,15 @@ tdfxTMMoveOutTM_NoLock( tdfxContextPtr fxMesa, struct gl_texture_object *tObj )
         fprintf(stderr, "fxmesa: fxTMMoveOutTM(%p (%d))\n", tObj, tObj->Name);
     }
 
-    if (!ti->isInTM)
+    /*
+    VerifyFreeList(fxMesa, 0);
+    VerifyFreeList(fxMesa, 1);
+    */
+
+    if (!ti || !ti->isInTM)
         return;
+
+    assert(ti->tm[0]);
 
     switch (ti->whichTMU) {
     case TDFX_TMU0:
@@ -750,13 +943,21 @@ tdfxTMMoveOutTM_NoLock( tdfxContextPtr fxMesa, struct gl_texture_object *tObj )
         RemoveRange_NoLock(fxMesa, TDFX_TMU1, ti->tm[TDFX_TMU1]);
         break;
     default:
-        fprintf(stderr, "fx Driver: internal error in fxTMMoveOutTM()\n");
+        gl_problem(NULL, "tdfx driver: bad tmu in tdfxTMMOveOutTM()");
         return;
     }
 
     ti->isInTM = GL_FALSE;
+    ti->tm[0] = NULL;
+    ti->tm[1] = NULL;
     ti->whichTMU = TDFX_TMU_NONE;
+
+    /*
+    VerifyFreeList(fxMesa, 0);
+    VerifyFreeList(fxMesa, 1);
+    */
 }
+
 
 /*
  * Called via glDeleteTexture to delete a texture object.
@@ -777,6 +978,10 @@ tdfxTMFreeTexture(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
         FREE(ti);
         tObj->DriverData = NULL;
     }
+    /*
+    VerifyFreeList(fxMesa, 0);
+    VerifyFreeList(fxMesa, 1);
+    */
 }
 
 
@@ -805,4 +1010,8 @@ void tdfxTMRestoreTextures_NoLock( tdfxContextPtr fxMesa )
 	 }
       }
    }
+   /*
+   VerifyFreeList(fxMesa, 0);
+   VerifyFreeList(fxMesa, 1);
+   */
 }
