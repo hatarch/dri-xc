@@ -302,8 +302,8 @@ GLint _mesa_bytes_per_pixel( GLenum format, GLenum type )
             return sizeof(GLuint);
          else
             return -1;
-      case GL_UNSIGNED_INT_1_15_MESA:
-      case GL_UNSIGNED_INT_15_1_REV_MESA:
+      case GL_UNSIGNED_SHORT_1_15_MESA:
+      case GL_UNSIGNED_SHORT_15_1_REV_MESA:
          if (format == GL_DEPTH_STENCIL_MESA)
             return sizeof(GLushort);
          else
