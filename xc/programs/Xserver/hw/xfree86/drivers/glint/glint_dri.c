@@ -478,12 +478,12 @@ static Bool GLINTDRIAgpInit(ScreenPtr pScreen)
 			       0,
 			       DRM_RESTRICTED /* flags */)) <= 0) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		       "[drm] 0x%x failure adding 21 2MB byte DMA buffers\n",bufs);
+		       "[drm] 0x%x failure adding page table buffer\n",bufs);
 	    DRICloseScreen(pScreen);
 	    return FALSE;
 	}
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		   "[drm] added 1 2MB byte DMA buffers\n");
+		   "[drm] added 1 page table buffer\n");
     }
 
     pGlint->PCIMode = FALSE;
@@ -791,12 +791,12 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
 			       0,
 			       DRM_RESTRICTED /* flags */)) <= 0) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		       "[drm] 0x%x failure adding 21 2MB byte DMA buffers\n",bufs);
+		       "[drm] 0x%x failure adding page table buffer\n",bufs);
 	    DRICloseScreen(pScreen);
 	    return FALSE;
 	}
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		   "[drm] added 1 2MB byte DMA buffers\n");
+		   "[drm] added 1 page table buffer\n");
     }
 
     /* tell the generic kernel driver how to handle Gamma DMA */
@@ -813,8 +813,6 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
 	       pGlint->drmBufs);
     xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[drm] %d DMA buffers mapped\n",
 	       pGlint->drmBufs->count);
-
-xf86DrvMsg(pScrn->scrnIndex, X_INFO, "MAPPING 21st buffer at 0x%x\n",pGlint->drmBufs->list[21].address);
     } /* PCIMODE */
 
     if (pGlint->irq <= 0) {

@@ -108,7 +108,7 @@ typedef struct {
     int 		logTextureGranularity;
 } GLINTDRIRec, *GLINTDRIPtr;
 
-#define GLINT_DRI_BUF_COUNT 20
+#define GLINT_DRI_BUF_COUNT 256
 #define GLINT_DRI_BUF_SIZE  4096
 
 #define GAMMA_NR_TEX_REGIONS 64
