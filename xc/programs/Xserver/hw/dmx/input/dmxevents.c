@@ -388,9 +388,9 @@ void dmxGetGlobalPosition(int *x, int *y)
 void dmxMotion(DevicePtr pDev, int numAxes, int *v,
                int first, int count, DMXMotionType type, DMXBlockType block)
 {
-    GETDMXLOCALFROMPDEV;
-    
 #ifdef XINPUT
+    GETDMXLOCALFROMPDEV;
+
     if (!dmxLocal->sendsCore) {
         dmxExtMotion(dmxLocal, numAxes, v, first, count, type, block);
         return;

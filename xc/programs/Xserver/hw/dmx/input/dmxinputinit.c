@@ -74,6 +74,14 @@
 #include "extinit.h"
 #endif
 
+/* From XI.h */
+#ifndef Relative
+#define Relative 0
+#endif
+#ifndef Absolute
+#define Absolute 1
+#endif
+
 static DMXLocalInputInfoRec DMXDummyMou = {
     "dummy-mou", DMX_LOCAL_MOUSE, 1,
     NULL, NULL, NULL, dmxDummyMouGetInfo
@@ -266,8 +274,12 @@ void dmxKeyboardBellProc(int percent, DeviceIntPtr pDevice,
 
 static int dmxKeyboardOn(DeviceIntPtr pDevice, DMXLocalInitInfo *info)
 {
+#ifdef XKB
     GETDMXLOCALFROMPDEVICE;
-    
+#else
+    DevicePtr pDev = &pDevice->public;
+#endif
+
 #ifdef XKB
     if (noXkbExtension) {
 #endif
@@ -343,7 +355,9 @@ static int dmxDeviceOnOff(DeviceIntPtr pDevice, int what)
     GETDMXLOCALFROMPDEVICE;
     int              fd;
     DMXLocalInitInfo info;
+#ifdef XINPUT
     int              i;
+#endif
     
     if (!dmxLocal) return BadImplementation;
 
@@ -368,33 +382,41 @@ static int dmxDeviceOnOff(DeviceIntPtr pDevice, int what)
                                               miPointerGetMotionEvents,
                                               miPointerGetMotionBufferSize(),
                                               Relative);
+#ifdef XINPUT
                 for (i = 0; i < info.numRelAxes; i++)
                     InitValuatorAxisStruct(pDevice, i, info.minval[0],
                                            info.maxval[0], info.res[0],
                                            info.minres[0], info.maxres[0]);
+#endif
             } else if (info.numRelAxes) {
                 InitValuatorClassDeviceStruct(pDevice, info.numRelAxes,
                                               dmxPointerGetMotionEvents,
                                               dmxPointerGetMotionBufferSize(),
                                               Relative);
+#ifdef XINPUT
                 for (i = 0; i < info.numRelAxes; i++)
                     InitValuatorAxisStruct(pDevice, i, info.minval[0],
                                            info.maxval[0], info.res[0],
                                            info.minres[0], info.maxres[0]);
+#endif
             } else if (info.numAbsAxes) {
                 InitValuatorClassDeviceStruct(pDevice, info.numAbsAxes,
                                               dmxPointerGetMotionEvents,
                                               dmxPointerGetMotionBufferSize(),
                                               Absolute);
+#ifdef XINPUT
                 for (i = 0; i < info.numAbsAxes; i++)
                     InitValuatorAxisStruct(pDevice, i+info.numRelAxes,
                                            info.minval[i+1], info.maxval[i+1],
                                            info.res[i+1], info.minres[i+1],
                                            info.maxres[i+1]);
+#endif
             }
         }
         if (info.focusClass)       InitFocusClassDeviceStruct(pDevice);
+#ifdef XINPUT
         if (info.proximityClass)   InitProximityClassDeviceStruct(pDevice);
+#endif
         if (info.ptrFeedbackClass)
             InitPtrFeedbackClassDeviceStruct(pDevice, dmxChangePointerControl);
         if (info.kbdFeedbackClass)
@@ -421,7 +443,9 @@ static int dmxDeviceOnOff(DeviceIntPtr pDevice, int what)
         pDev->on = FALSE;
         break;
     }
+#ifdef XKB
     if (info.xkb) XkbFreeKeyboard(info.xkb, 0, True);
+#endif
     return Success;
 }
 
@@ -540,10 +564,12 @@ static DeviceIntPtr dmxAddDevice(DMXLocalInputInfoPtr dmxLocal)
         }
     }
 
+#ifdef XINPUT
     if (!name) {
         name            = "extension";
         registerProcPtr = RegisterOtherDevice;
     }
+#endif
 
     if (!name || !registerProcPtr)
         dmxLog(dmxFatal, "Cannot add device %s\n", dmxLocal->name);
@@ -560,9 +586,10 @@ static DeviceIntPtr dmxAddDevice(DMXLocalInputInfoPtr dmxLocal)
     if (dmxLocal->create_private)
         dmxLocal->private = dmxLocal->create_private(pDevice);
 
-    devname = dmxMakeUniqueDeviceName(dmxLocal);
-    atom    = MakeAtom((char *)devname, strlen(devname), TRUE);
-    AssignTypeAndName(pDevice, atom, devname);
+    devname       = dmxMakeUniqueDeviceName(dmxLocal);
+    atom          = MakeAtom((char *)devname, strlen(devname), TRUE);
+    pDevice->type = atom;
+    pDevice->name = devname;
 
     dmxLogInput(dmxLocal->dmxInput, "Added %s as %s device called %s%s\n",
                 dmxLocal->name, name, devname,
@@ -700,7 +727,7 @@ void dmxInputInit(DMXInputInfo *dmxInput)
         DeviceIntPtr         pDevice  = dmxAddDevice(dmxLocal);
 
 #ifndef XINPUT
-        if (!dmxLocal->core)
+        if (!dmxInput->core)
             dmxLog(dmxFatal,
                    "This server was not compiled to support the XInput"
                    " extension, but %s is not a core device.\n",

@@ -386,9 +386,9 @@ void dmxBackendMouGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info)
 
 void dmxBackendKbdGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info)
 {
+#ifdef XKB
     GETPRIVFROMPDEV;
 
-#ifdef XKB
     if (priv->xkb) {
         info->names.keymap   = NULL;
 #define NAME(x) \
