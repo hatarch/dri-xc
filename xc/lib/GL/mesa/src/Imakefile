@@ -283,10 +283,7 @@ LinkSourceFile(zoom.h, ../../../../extras/Mesa/src)
 		feedback.o \
 		fog.o \
 		get.o \
-		glapi.o \
-		glapinoop.o \
 		glmisc.o \
-		glthread.o \
 		hash.o \
 		image.o \
 		imaging.o \
@@ -330,10 +327,11 @@ LinkSourceFile(zoom.h, ../../../../extras/Mesa/src)
 		xform.o \
 		zoom.o
 
+#ifdef i386Architecture
      ASM_SRCS = 
      ASM_OBJS = 
-     ASM_DEFS = -DUSE_MMX_ASM -DUSE_X86_ASM 
-# -DUSE_3DNOW_ASM
+     ASM_DEFS = -DUSE_MMX_ASM -DUSE_X86_ASM -DUSE_3DNOW_ASM
+#endif
 
       DEFINES = $(ALLOC_DEFINES) GlxDefines $(TDFX_DEFS) $(ASM_DEFS)
      INCLUDES = -I$(XLIBSRC) -I$(EXTINCSRC) -I../include -I../../dri
