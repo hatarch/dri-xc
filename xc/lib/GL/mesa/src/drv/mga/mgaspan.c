@@ -13,7 +13,7 @@
    __DRIdrawablePrivate *dPriv = mmesa->driDrawable;			\
    mgaScreenPrivate *mgaScreen = mmesa->mgaScreen;			\
    __DRIscreenPrivate *sPriv = mmesa->driScreen;			\
-   GLuint pitch = mgaScreen->frontPitch * mgaScreen->cpp;		\
+   GLuint pitch = mgaScreen->frontPitch;				\
    GLuint height = dPriv->h;						\
    char *read_buf = (char *)(sPriv->pFB +				\
 			mmesa->readOffset +				\
@@ -31,7 +31,7 @@
    __DRIdrawablePrivate *dPriv = mmesa->driDrawable;			\
    mgaScreenPrivate *mgaScreen = mmesa->mgaScreen;			\
    __DRIscreenPrivate *sPriv = mmesa->driScreen;			\
-   GLuint pitch = mgaScreen->frontPitch * mgaScreen->cpp;		\
+   GLuint pitch = mgaScreen->frontPitch;				\
    GLuint height = dPriv->h;						\
    char *buf = (char *)(sPriv->pFB +					\
 			mgaScreen->depthOffset +			\
