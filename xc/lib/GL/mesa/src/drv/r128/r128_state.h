@@ -37,6 +37,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
+#include "r128_context.h"
+
 extern void r128DDInitState( r128ContextPtr r128ctx );
 extern void r128DDInitStateFuncs( GLcontext *ctx );
 

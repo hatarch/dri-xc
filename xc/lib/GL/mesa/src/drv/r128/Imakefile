@@ -37,44 +37,35 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 		-I../common
 #endif
 
-LinkSourceFile(mm.c, ../common)
-LinkSourceFile(mm.h, ../common)
-LinkSourceFile(hwlog.c, ../common)
-LinkSourceFile(hwlog.h, ../common)
-
 MESA_INCLUDES = -I. -I.. -I../../include \
 		-I../../../../dri/drm
 
       DEFINES = $(ALLOC_DEFINES) $(DRI_DEFINES) $(ASM_DEFINES)
      INCLUDES = -I$(XLIBSRC) -I$(EXTINCSRC) $(MESA_INCLUDES) $(DRI_INCLUDES)
 
-     R128SRCS = r128_cce.c \
-		r128_clear.c \
-		r128_context.c \
+     R128SRCS = r128_context.c \
 		r128_dd.c \
 		r128_fastpath.c \
 		r128_eltpath.c \
+		r128_ioctl.c \
 		r128_pipeline.c \
                 r128_screen.c \
 		r128_span.c \
 		r128_state.c \
-		r128_swap.c \
 		r128_tex.c \
 		r128_tris.c \
 		r128_vb.c \
 		r128_xmesa.c
 
-     R128OBJS = r128_cce.o \
-		r128_clear.o \
-		r128_context.o \
+     R128OBJS = r128_context.o \
 		r128_dd.o \
 		r128_fastpath.o \
 		r128_eltpath.o \
+		r128_ioctl.o \
 		r128_pipeline.o \
                 r128_screen.o \
 		r128_span.o \
 		r128_state.o \
-		r128_swap.o \
 		r128_tex.o \
 		r128_tris.o \
 		r128_vb.o \

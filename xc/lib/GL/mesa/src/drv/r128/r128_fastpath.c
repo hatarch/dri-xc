@@ -32,11 +32,10 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
 
-#include "r128_init.h"
 #include "r128_state.h"
 #include "r128_vb.h"
 #include "r128_pipeline.h"
-#include "r128_cce.h"
+#include "r128_ioctl.h"
 #include "r128_tris.h"
 
 #include "mmath.h"
@@ -495,7 +494,7 @@ void r128DDFastPath( struct vertex_buffer *VB )
 
 #if 0
    if ( ( gl_reduce_prim[prim] == GL_TRIANGLES ) &&
-	( VB->Count < (r128ctx->r128Screen->vbBufSize /
+	( VB->Count < (R128_BUFFER_SIZE /
 		       (r128ctx->vertsize * sizeof(GLuint))) ) &&
 	( ctx->ModelProjectMatrix.flags & (MAT_FLAG_GENERAL|
 					   MAT_FLAG_PERSPECTIVE) ) )

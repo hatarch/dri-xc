@@ -35,18 +35,17 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #ifdef GLX_DIRECT_RENDERING
 
 /* r128 Mesa driver includes */
-#include "r128_init.h"
 #include "r128_context.h"
-#include "r128_xmesa.h"
+#include "r128_ioctl.h"
 #include "r128_state.h"
 #include "r128_tex.h"
-#include "r128_swap.h"
-#include "r128_lock.h"
 
 /* Mesa src includes */
 #include "context.h"
 #include "simple_list.h"
 #include "mmath.h"
+
+extern void __driRegisterExtensions( void );
 
 #ifndef R128_DEBUG
 int R128_DEBUG = (0

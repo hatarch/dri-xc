@@ -33,13 +33,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
 
-#include "r128_init.h"
-#include "r128_xmesa.h"
 #include "r128_context.h"
-#include "r128_lock.h"
 #include "r128_state.h"
-#include "r128_reg.h"
-#include "r128_cce.h"
+#include "r128_ioctl.h"
 #include "r128_vb.h"
 #include "r128_tex.h"
 
@@ -47,6 +43,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "simple_list.h"
 #include "enums.h"
 #include "mem.h"
+
+#define R128_BLIT_BUFFER_SHIFT		13
+
 
 static void r128SetTexWrap(r128TexObjPtr t, GLenum srwap, GLenum twrap);
 static void r128SetTexFilter(r128TexObjPtr t, GLenum minf, GLenum magf);
@@ -650,7 +649,7 @@ static void r128UploadSubImage( r128ContextPtr r128ctx,
    int texelsPerDword = 0;
    int imageWidth, imageHeight;
    int remaining, rows;
-   int format, dwords;
+   int format, dwords, buffers;
    CARD32 pitch, offset;
 
    /* Ensure we have a valid texture to upload */
@@ -667,11 +666,13 @@ static void r128UploadSubImage( r128ContextPtr r128ctx,
    case 4: texelsPerDword = 1; break;
    }
 
+#if 0
    /* FIXME: The subimage index calcs are wrong - who changed them? */
    x = 0;
    y = 0;
    width = image->Width;
    height = image->Height;
+#endif
 
    imageWidth  = image->Width;
    imageHeight = image->Height;
@@ -750,16 +751,20 @@ static void r128UploadSubImage( r128ContextPtr r128ctx,
    r128ctx->c_textureBytes += (dwords << 2);
 #endif
 
-   if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
+   /* Grab the indirect buffers for the texture blit */
+   buffers = ((dwords + (1 << R128_BLIT_BUFFER_SHIFT) - 1) >>
+	      R128_BLIT_BUFFER_SHIFT);
+
+   if ( 1 /*R128_DEBUG & DEBUG_VERBOSE_API*/ ) {
       fprintf( stderr, "r128UploadSubImage: %d,%d of %d,%d at %d,%d\n",
 	       width, height, image->Width, image->Height, x, y );
-      fprintf( stderr, "          blit ofs: 0x%08x pitch: 0x%x dwords: %d "
+      fprintf( stderr, "          blit ofs: 0x%07x pitch: 0x%x dwords: %d "
 	       "level: %d format: %x\n",
 	       (int)offset, pitch, dwords, level, format );
    }
 
    /* Subdivide the texture if required */
-   if ( dwords < R128_CCE_PACKET_MAX_DWORDS ) {
+   if ( dwords <= R128_CCE_PACKET_MAX_DWORDS / 2 ) {
       rows = height;
    } else {
       rows = (R128_CCE_PACKET_MAX_DWORDS * texelsPerDword) / (2 * width);
@@ -793,7 +798,7 @@ static void r128UploadSubImage( r128ContextPtr r128ctx,
       height = (remaining >= rows) ? rows : remaining;
       dwords = width * height / texelsPerDword;
 
-      if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
+      if ( 1 /*R128_DEBUG & DEBUG_VERBOSE_API*/ ) {
 	 fprintf( stderr, "          blitting: %d,%d at %d,%d - %d dwords\n",
 		 width, height, x, y, dwords );
       }

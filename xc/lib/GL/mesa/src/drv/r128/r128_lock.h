@@ -37,6 +37,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
+extern void r128GetLock( r128ContextPtr r128ctx, GLuint flags );
+
+
 /* Turn DEBUG_LOCKING on to find locking conflicts (see r128_init.h) */
 #if DEBUG_LOCKING
 extern char *prevLockFile;

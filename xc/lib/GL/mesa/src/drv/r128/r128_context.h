@@ -37,12 +37,26 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
+#include <X11/Xlibint.h>
+
+#include "dri_mesaint.h"
+#include "dri_tmm.h"
+
+#include "xf86drm.h"
+#include "xf86drmR128.h"
+
+#include "types.h"
+
 #include "r128_sarea.h"
-#include "r128_texobj.h"
+#include "r128_reg.h"
 
 struct r128_context;
 typedef struct r128_context r128ContextRec;
 typedef struct r128_context *r128ContextPtr;
+
+#include "r128_lock.h"
+#include "r128_texobj.h"
+#include "r128_screen.h"
 
 /* Flags for what context state needs to be updated */
 #define R128_NEW_ALPHA		0x0001
@@ -155,6 +169,11 @@ struct r128_context {
    struct r128_elt_tab	*elt_tab;
    GLfloat		device_matrix[16];
 
+   /* Texture blit buffers
+    */
+   drmBufPtr		*BlitBuffers;
+   GLint		numBlitBuffers;
+
    /* CCE command packets
     */
    CARD32		*CCEbuf;	/* buffer to submit to CCE */
@@ -226,6 +245,28 @@ extern void           r128DestroyContext(r128ContextPtr r128ctx);
 extern r128ContextPtr r128MakeCurrent(r128ContextPtr oldCtx,
 				      r128ContextPtr newCtx,
 				      __DRIdrawablePrivate *dPriv);
+
+
+/* ================================================================
+ * Debugging:
+ */
+#define DEBUG			0
+#define DEBUG_LOCKING		0
+#define ENABLE_PERF_BOXES	0
+
+#if DEBUG
+extern int R128_DEBUG;
+#else
+#define R128_DEBUG		0
+#endif
+
+#define DEBUG_ALWAYS_SYNC	0x01
+#define DEBUG_VERBOSE_API	0x02
+#define DEBUG_VERBOSE_MSG	0x04
+#define DEBUG_VERBOSE_LRU	0x08
+#define DEBUG_VERBOSE_DRI	0x10
+#define DEBUG_VERBOSE_IOCTL	0x20
+#define DEBUG_VERBOSE_2D	0x40
 
 #endif
 #endif /* _R128_CONTEXT_H_ */

@@ -31,11 +31,9 @@
 #include "mmath.h"
 #include "xform.h"
 
-#include "r128_init.h"
 #include "r128_context.h"
-#include "r128_lock.h"
 #include "r128_pipeline.h"
-#include "r128_cce.h"
+#include "r128_ioctl.h"
 #include "r128_tris.h"
 #include "r128_state.h"
 #include "r128_vb.h"

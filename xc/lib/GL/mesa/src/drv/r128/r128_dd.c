@@ -32,14 +32,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
 
-#include "r128_init.h"
-#include "r128_xmesa.h"
 #include "r128_context.h"
-#include "r128_lock.h"
-#include "r128_cce.h"
-#include "r128_clear.h"
+#include "r128_ioctl.h"
 #include "r128_state.h"
-#include "r128_swap.h"
 #include "r128_vb.h"
 #include "r128_pipeline.h"
 #include "r128_dd.h"
@@ -47,125 +42,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "extensions.h"
 
 #define R128_DATE	"20001016"
-
-
-/* Driver entry point for clearing color and ancillary buffers */
-static GLbitfield r128DDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
-			       GLint cx, GLint cy, GLint cw, GLint ch )
-{
-   r128ContextPtr r128ctx = R128_CONTEXT(ctx);
-   __DRIdrawablePrivate *dPriv = r128ctx->driDrawable;
-   GLuint flags = 0;
-   GLint i;
-   GLint ret;
-
-   if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, "%s:\n", __FUNCTION__ );
-   }
-
-   FLUSH_BATCH( r128ctx );
-
-   /* Update and emit any new state.  We need to do this here to catch
-    * changes to the masks.
-    * FIXME: Just update the masks?
-    */
-   if ( r128ctx->new_state )
-      r128DDUpdateHWState( ctx );
-
-   if ( mask & DD_FRONT_LEFT_BIT ) {
-      flags |= DRM_R128_FRONT;
-      mask &= ~DD_FRONT_LEFT_BIT;
-   }
-
-   if ( mask & DD_BACK_LEFT_BIT ) {
-      flags |= DRM_R128_BACK;
-      mask &= ~DD_BACK_LEFT_BIT;
-   }
-
-   if ( ( mask & DD_DEPTH_BIT ) && ctx->Depth.Mask ) {
-      flags |= DRM_R128_DEPTH;
-      mask &= ~DD_DEPTH_BIT;
-   }
-#if 0
-   /* FIXME: Add stencil support */
-   if ( mask & DD_STENCIL_BIT ) {
-      flags |= DRM_R128_DEPTH;
-      mask &= ~DD_STENCIL_BIT;
-   }
-#endif
-
-   /* Flip top to bottom */
-   cx += dPriv->x;
-   cy  = dPriv->y + dPriv->h - cy - ch;
-
-   LOCK_HARDWARE( r128ctx );
-
-   if ( r128ctx->dirty & ~R128_UPLOAD_CLIPRECTS ) {
-      r128EmitHwStateLocked( r128ctx );
-   }
-
-   for ( i = 0 ; i < r128ctx->numClipRects ; ) {
-      GLint nr = MIN2( i + R128_NR_SAREA_CLIPRECTS , r128ctx->numClipRects );
-      XF86DRIClipRectPtr box = r128ctx->pClipRects;
-      XF86DRIClipRectPtr b = r128ctx->sarea->boxes;
-      GLint n = 0;
-
-      if ( !all ) {
-	 for ( ; i < nr ; i++ ) {
-	    GLint x = box[i].x1;
-	    GLint y = box[i].y1;
-	    GLint w = box[i].x2 - x;
-	    GLint h = box[i].y2 - y;
-
-	    if ( x < cx ) w -= cx - x, x = cx;
-	    if ( y < cy ) h -= cy - y, y = cy;
-	    if ( x + w > cx + cw ) w = cx + cw - x;
-	    if ( y + h > cy + ch ) h = cy + ch - y;
-	    if ( w <= 0 ) continue;
-	    if ( h <= 0 ) continue;
-
-	    b->x1 = x;
-	    b->y1 = y;
-	    b->x2 = x + w;
-	    b->y2 = y + h;
-	    b++;
-	    n++;
-	 }
-      } else {
-	 for ( ; i < nr ; i++ ) {
-	    *b++ = *(XF86DRIClipRectRec *)&box[i];
-	    n++;
-	 }
-      }
-
-      r128ctx->sarea->nbox = n;
-
-      if ( R128_DEBUG & DEBUG_VERBOSE_IOCTL ) {
-	 fprintf( stderr,
-		  "drmR128Clear: flag 0x%x color %x depth %x nbox %d\n",
-		  flags,
-		  (GLuint)r128ctx->ClearColor,
-		  (GLuint)r128ctx->ClearDepth,
-		  r128ctx->sarea->nbox );
-      }
-
-      ret = drmR128Clear( r128ctx->driFd, flags,
-			  cx, cy, cw, ch,
-			  r128ctx->ClearColor, r128ctx->ClearDepth,
-			  0xffffffff, 0xffffffff );
-
-      if ( ret ) {
-	 fprintf( stderr, "drmR128Clear: return = %d\n", ret );
-	 exit( 1 );
-      }
-   }
-
-   UNLOCK_HARDWARE( r128ctx );
-
-   r128ctx->dirty |= R128_UPLOAD_CLIPRECTS;
-
-   return mask;
-}
 
 /* Return the current color buffer size */
 static void r128DDGetBufferSize( GLcontext *ctx,
@@ -205,9 +81,10 @@ static const GLubyte *r128DDGetString( GLcontext *ctx, GLenum name )
 }
 
 /* Send all commands to the hardware.  If vertex buffers or indirect
-   buffers are in use, then we need to make sure they are sent to the
-   hardware.  All commands that are normally sent to the ring are
-   already considered `flushed'. */
+ * buffers are in use, then we need to make sure they are sent to the
+ * hardware.  All commands that are normally sent to the ring are
+ * already considered `flushed'.
+ */
 static void r128DDFlush( GLcontext *ctx )
 {
    r128ContextPtr r128ctx = R128_CONTEXT( ctx );
@@ -215,7 +92,7 @@ static void r128DDFlush( GLcontext *ctx )
    FLUSH_BATCH( r128ctx );
 
 #if ENABLE_PERF_BOXES
-   if (r128ctx->boxes) {
+   if ( r128ctx->boxes ) {
       LOCK_HARDWARE( r128ctx );
       r128PerformanceBoxesLocked( r128ctx );
       UNLOCK_HARDWARE( r128ctx );
@@ -280,8 +157,6 @@ void r128DDInitExtensions( GLcontext *ctx )
 /* Initialize the driver's misc functions */
 void r128DDInitDriverFuncs( GLcontext *ctx )
 {
-    ctx->Driver.Clear			= r128DDClear;
-
     ctx->Driver.GetBufferSize		= r128DDGetBufferSize;
     ctx->Driver.GetString		= r128DDGetString;
     ctx->Driver.Finish			= r128DDFinish;

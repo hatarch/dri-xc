@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_cce.h,v 1.2 2000/08/25 13:42:27 dawes Exp $ */
+/* $XFree86$ */
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
@@ -28,25 +28,125 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * Authors:
- *   Kevin E. Martin <kevin@precisioninsight.com>
- *   Gareth Hughes <gareth@precisioninsight.com>
+ *   Gareth Hughes <gareth@valinux.com>
  *
  */
 
-#ifndef _R128_CCE_H_
-#define _R128_CCE_H_
+#ifndef __R128_IOCTL_H__
+#define __R128_IOCTL_H__
 
 #ifdef GLX_DIRECT_RENDERING
 
 #include "r128_dri.h"
 #include "r128_reg.h"
 #include "r128_lock.h"
-#include "r128_xmesa.h"
 
 #include "xf86drm.h"
 #include "xf86drmR128.h"
 
 #define R128_DEFAULT_TOTAL_CCE_TIMEOUT 1000000 /* usecs */
+
+#define R128_MAX_BLIT_BUFFERS	256
+
+
+#define FLUSH_BATCH( r128ctx )						\
+do {									\
+   if ( R128_DEBUG & DEBUG_VERBOSE_IOCTL )				\
+      fprintf( stderr, "FLUSH_BATCH in %s\n", __FUNCTION__ );		\
+   if ( r128ctx->vert_buf ) {						\
+      r128FlushVertices( r128ctx );					\
+   } else if ( r128ctx->next_elt != r128ctx->first_elt ) {		\
+      r128FlushElts( r128ctx );						\
+   }									\
+} while (0)
+
+#define r128FlushVertices( r128ctx )		\
+do {						\
+   LOCK_HARDWARE( r128ctx );			\
+   r128FlushVerticesLocked( r128ctx );		\
+   UNLOCK_HARDWARE( r128ctx );			\
+} while (0)
+
+
+extern drmBufPtr r128GetBufferLocked( r128ContextPtr r128ctx );
+extern void r128FlushVerticesLocked( r128ContextPtr r128ctx );
+
+
+#define r128FlushElts( r128ctx )		\
+do {						\
+   LOCK_HARDWARE( r128ctx );			\
+   r128FlushEltsLocked( r128ctx );		\
+   UNLOCK_HARDWARE( r128ctx );			\
+} while (0)
+
+extern void r128GetEltBufLocked( r128ContextPtr r128ctx );
+extern void r128FlushEltsLocked( r128ContextPtr r128ctx );
+extern void r128FireEltsLocked( r128ContextPtr r128ctx,
+				GLuint num_elts, GLuint discard );
+extern void r128ReleaseBufLocked( r128ContextPtr r128ctx, drmBufPtr buffer );
+
+
+/* Make this available as both a regular and an inline function.
+ */
+extern CARD32 *r128AllocVertexDwords( r128ContextPtr r128ctx, int dwords );
+
+static __inline CARD32 *r128AllocVertexDwordsInline( r128ContextPtr r128ctx,
+						     int dwords )
+{
+    int bytes = dwords * 4;
+    CARD32 *head;
+
+    if ( !r128ctx->vert_buf ) {
+	LOCK_HARDWARE( r128ctx );
+
+	if ( r128ctx->first_elt != r128ctx->next_elt ) {
+	    r128FlushEltsLocked( r128ctx );
+	}
+
+	r128ctx->vert_buf = r128GetBufferLocked( r128ctx );
+
+	UNLOCK_HARDWARE( r128ctx );
+    } else if ( r128ctx->vert_buf->used + bytes > r128ctx->vert_buf->total ) {
+	LOCK_HARDWARE( r128ctx );
+
+	r128FlushVerticesLocked( r128ctx );
+	r128ctx->vert_buf = r128GetBufferLocked( r128ctx );
+
+	UNLOCK_HARDWARE( r128ctx );
+    }
+
+    head = (CARD32 *)((char *)r128ctx->vert_buf->address +
+		      r128ctx->vert_buf->used);
+
+    r128ctx->vert_buf->used += bytes;
+    return head;
+}
+
+
+extern void r128GetBlitBuffersLocked( r128ContextPtr r128ctx, GLint count );
+extern void r128FireBlitLocked( r128ContextPtr r128ctx );
+
+
+extern void r128SwapBuffers( r128ContextPtr r128ctx );
+
+
+#define r128WaitForIdle( r128ctx )		\
+do {						\
+   LOCK_HARDWARE( r128ctx );			\
+   r128WaitForIdleLocked( r128ctx );		\
+   UNLOCK_HARDWARE( r128ctx );			\
+} while (0)
+
+extern void r128WaitForIdleLocked( r128ContextPtr r128ctx );
+
+
+extern void r128DDInitIoctlFuncs( GLcontext *ctx );
+
+
+
+/* ================================================================
+ * Deprecated functions:
+ */
 
 typedef union {
     float f;
@@ -81,121 +181,8 @@ do {									  \
    r128ctx->CCEcount = 0;						  \
 } while (0)
 
-static __inline void r128SubmitPacketLocked( r128ContextPtr r128ctx,
-					     CARD32 *buf, GLuint count )
-{
-   CARD32 *b;
-   int c = count;
-   int fd = r128ctx->r128Screen->driScreen->fd;
-   int to = 0;
-   int ret;
-
-   do {
-      b = buf + (count - c);
-      ret = drmR128SubmitPacket( fd, b, &c, 0 );
-   } while ( ( ret == -EBUSY ) && ( to++ < r128ctx->CCEtimeout ) );
-
-   if ( ret < 0 ) {
-      drmR128EngineReset( fd );
-      fprintf( stderr, "Error: Could not submit packet... exiting\n" );
-      exit( -1 );
-   }
-}
-
-static __inline void r128WaitForIdleLocked( r128ContextPtr r128ctx )
-{
-    int fd = r128ctx->r128Screen->driScreen->fd;
-    int to = 0;
-    int ret;
-
-    do {
-	ret = drmR128WaitForIdleCCE( fd );
-    } while ( ( ret == -EBUSY ) && ( to++ < r128ctx->CCEtimeout ) );
-
-    if ( ret < 0 ) {
-	drmR128EngineReset( fd );
-	fprintf( stderr, "Error: Rage 128 timed out... exiting\n" );
-	exit( -1 );
-    }
-}
-
-/* Vertex buffer handling functions:
- */
-extern CARD32 *r128AllocVertexDwords( r128ContextPtr r128ctx, int dwords );
-
-extern drmBufPtr r128GetBufferLocked( r128ContextPtr r128ctx );
-extern void r128FlushVerticesLocked( r128ContextPtr r128ctx );
-
-extern void r128GetEltBufLocked( r128ContextPtr r128ctx );
-extern void r128FlushEltsLocked( r128ContextPtr r128ctx );
-extern void r128FireEltsLocked( r128ContextPtr r128ctx,
-				GLuint num_elts, GLuint discard );
-extern void r128ReleaseBufLocked( r128ContextPtr r128ctx, drmBufPtr buffer );
-
-
-static __inline CARD32 *r128AllocVertexDwordsInline( r128ContextPtr r128ctx,
-						     int dwords )
-{
-    int bytes = dwords * 4;
-    CARD32 *head;
-
-    if ( !r128ctx->vert_buf ) {
-	LOCK_HARDWARE( r128ctx );
-
-	if ( r128ctx->first_elt != r128ctx->next_elt ) {
-	    r128FlushEltsLocked( r128ctx );
-	}
-
-	r128ctx->vert_buf = r128GetBufferLocked( r128ctx );
-
-	UNLOCK_HARDWARE( r128ctx );
-    } else if ( r128ctx->vert_buf->used + bytes > r128ctx->vert_buf->total ) {
-	LOCK_HARDWARE( r128ctx );
-
-	r128FlushVerticesLocked( r128ctx );
-	r128ctx->vert_buf = r128GetBufferLocked( r128ctx );
-
-	UNLOCK_HARDWARE( r128ctx );
-    }
-
-    head = (CARD32 *)((char *)r128ctx->vert_buf->address +
-		      r128ctx->vert_buf->used);
-
-    r128ctx->vert_buf->used += bytes;
-    return head;
-}
-
-#define r128WaitForIdle( r128ctx )		\
-do {						\
-   LOCK_HARDWARE( r128ctx );			\
-   r128WaitForIdleLocked( r128ctx );		\
-   UNLOCK_HARDWARE( r128ctx );			\
-} while (0)
-
-#define r128FlushVertices( r128ctx )		\
-do {						\
-   LOCK_HARDWARE( r128ctx );			\
-   r128FlushVerticesLocked( r128ctx );		\
-   UNLOCK_HARDWARE( r128ctx );			\
-} while (0)
-
-#define r128FlushElts( r128ctx )		\
-do {						\
-   LOCK_HARDWARE( r128ctx );			\
-   r128FlushEltsLocked( r128ctx );		\
-   UNLOCK_HARDWARE( r128ctx );			\
-} while (0)
-
-#define FLUSH_BATCH( r128ctx )						\
-do {									\
-   if ( R128_DEBUG & DEBUG_VERBOSE_IOCTL )				\
-      fprintf( stderr, "FLUSH_BATCH in %s\n", __FUNCTION__ );		\
-   if ( r128ctx->vert_buf ) {						\
-      r128FlushVertices( r128ctx );					\
-   } else if ( r128ctx->next_elt != r128ctx->first_elt ) {		\
-      r128FlushElts( r128ctx );						\
-   }									\
-} while (0)
+extern void r128SubmitPacketLocked( r128ContextPtr r128ctx,
+				    CARD32 *buf, GLuint count );
 
 #endif
-#endif /* _R128_CCE_H_ */
+#endif /* __R128_IOCTL_H__ */

@@ -34,13 +34,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
 
-#include "r128_init.h"
-#include "r128_xmesa.h"
 #include "r128_context.h"
-#include "r128_lock.h"
+#include "r128_ioctl.h"
 #include "r128_state.h"
-#include "r128_reg.h"
-#include "r128_cce.h"
 #include "r128_span.h"
 
 #define DBG 0

@@ -34,10 +34,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include <stdlib.h>
 
-#include "r128_init.h"
-#include "r128_xmesa.h"
 #include "r128_context.h"
-#include "r128_cce.h"
+#include "r128_ioctl.h"
 #include "r128_dd.h"
 #include "r128_state.h"
 #include "r128_span.h"
@@ -98,6 +96,10 @@ GLboolean r128CreateContext(Display *dpy, GLvisual *glVisual,
     r128ctx->lod_bias = 0x3f;
     r128ctx->vert_buf = NULL;
 
+    r128ctx->BlitBuffers = (drmBufPtr *) MALLOC( R128_MAX_BLIT_BUFFERS *
+						 sizeof(drmBufPtr) );
+    r128ctx->numBlitBuffers = 0;
+
     r128ctx->CCEbuf= (CARD32 *)MALLOC(sizeof(*r128ctx->CCEbuf) *
 				      r128scrn->ringEntries);
     r128ctx->CCEcount = 0;
@@ -115,6 +117,7 @@ GLboolean r128CreateContext(Display *dpy, GLvisual *glVisual,
     r128DDInitExtensions(ctx);
 
     r128DDInitDriverFuncs(ctx);
+    r128DDInitIoctlFuncs(ctx);
     r128DDInitStateFuncs(ctx);
     r128DDInitSpanFuncs(ctx);
     r128DDInitTextureFuncs(ctx);
@@ -181,7 +184,8 @@ void r128DestroyContext(r128ContextPtr r128ctx)
 	r128TexObjPtr t, next_t;
 	int           i;
 
-	FREE(r128ctx->CCEbuf);
+	FREE( r128ctx->BlitBuffers );
+	FREE( r128ctx->CCEbuf );
 
 	for (i = 0; i < r128ctx->r128Screen->NRTexHeaps; i++) {
 	    foreach_s (t, next_t, &r128ctx->TexObjList[i])

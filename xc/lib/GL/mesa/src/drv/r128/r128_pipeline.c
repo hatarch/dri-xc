@@ -32,7 +32,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
 
-#include "r128_init.h"
+#include "r128_context.h"
 #include "r128_vb.h"
 #include "r128_pipeline.h"
 
