@@ -2353,8 +2353,10 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
       * is called.   cfbScreenInit will eventually call into the drivers
       * InitGLXVisuals call back.
       */
-
-   pMga->directRenderingEnabled = MGADRIScreenInit(pScreen);
+    if (!pMga->NoAccel)
+     pMga->directRenderingEnabled = MGADRIScreenInit(pScreen);
+    else
+     pMga->directRenderingEnabled = FALSE;
    /* Force the initialization of the context */
    MGALostContext(pScreen);
 #endif

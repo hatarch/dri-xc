@@ -37,6 +37,23 @@ Bool mgadrmCleanupDma(ScrnInfoPtr pScrn)
    return TRUE;
 }
 
+Bool mgadrmLockUpdate(ScrnInfoPtr pScrn, drmLockFlags flags)
+{
+   MGAPtr pMGA = MGAPTR(pScrn);
+   drm_lock_t lock;
+   
+   if (flags & DRM_LOCK_QUIESCENT)  lock.flags |= _DRM_LOCK_QUIESCENT;
+   if (flags & DRM_LOCK_FLUSH)      lock.flags |= _DRM_LOCK_FLUSH;
+   if (flags & DRM_LOCK_FLUSH_ALL)  lock.flags |= _DRM_LOCK_FLUSH_ALL;
+
+   if(ioctl(pMGA->drmSubFD, DRM_IOCTL_MGA_FLUSH, &lock)) {
+      ErrorF("LockUpdate failed\n");
+      return FALSE;
+   }
+   
+   return TRUE;
+}
+
 int mgadrmInitDma(ScrnInfoPtr pScrn, int prim_size)
 {
    MGAPtr pMGA = MGAPTR(pScrn);

@@ -276,6 +276,7 @@ unsigned int mgaInstallMicrocode(ScreenPtr pScreen, int agp_offset);
 unsigned int mgaGetMicrocodeSize(ScreenPtr pScreen);
 Bool mgadrmCleanupDma(ScrnInfoPtr pScrn);
 Bool mgadrmInitDma(ScrnInfoPtr pScrn, int prim_size);
+Bool mgadrmLockUpdate(ScrnInfoPtr pScrn, drmLockFlags flags);
 
 void MGARefreshArea(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
 void MGARefreshArea8(ScrnInfoPtr pScrn, int num, BoxPtr pbox);

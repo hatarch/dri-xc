@@ -615,48 +615,35 @@ MGADRIFinishScreenInit(ScreenPtr pScreen)
 
 void MGASwapContext(ScreenPtr pScreen)
 {
-  ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-  MGAPtr pMga = MGAPTR(pScrn);
-  MGAFBLayout *pLayout = &pMga->CurrentLayout;
+   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+   MGAPtr pMga = MGAPTR(pScrn);
+   MGAFBLayout *pLayout = &pMga->CurrentLayout;
 
    /* The reason this works is b/c the client handles
     * context switching not the server.
     */
-
-  DRIUnlockLockQueiscent(pScreen);
-
-  pMga->AccelInfoRec->NeedToSync = TRUE;
-#if 0
-   MGAStormSync(pScreen);
-#endif
-  WAITFIFO(12);
-  OUTREG(MGAREG_MACCESS, pMga->MAccess);
-  OUTREG(MGAREG_PITCH, pLayout->displayWidth);
-  OUTREG(MGAREG_YDSTORG, pMga->YDstOrg);
-  OUTREG(MGAREG_PLNWT, pMga->PlaneMask);
-  OUTREG(MGAREG_BCOL, pMga->BgColor);
-  OUTREG(MGAREG_FCOL, pMga->FgColor);
-  OUTREG(MGAREG_SRCORG, pMga->SrcOrg);
-  OUTREG(MGAREG_DSTORG, pMga->DstOrg);
-  OUTREG(MGAREG_OPMODE, MGAOPM_DMA_BLIT);
-  OUTREG(MGAREG_CXBNDRY, 0xFFFF0000); /* (maxX << 16) | minX */
-  OUTREG(MGAREG_YTOP, 0x00000000);    /* minPixelPointer */
-  OUTREG(MGAREG_YBOT, 0x007FFFFF);    /* maxPixelPointer */ 
-  pMga->AccelFlags &= ~CLIPPER_ON;
+   
+   mgadrmLockUpdate(pScrn, (DRM_LOCK_QUIESCENT | DRM_LOCK_FLUSH)); 
+   pMga->AccelInfoRec->NeedToSync = TRUE;
+   WAITFIFO(12);
+   OUTREG(MGAREG_MACCESS, pMga->MAccess);
+   OUTREG(MGAREG_PITCH, pLayout->displayWidth);
+   OUTREG(MGAREG_YDSTORG, pMga->YDstOrg);
+   OUTREG(MGAREG_PLNWT, pMga->PlaneMask);
+   OUTREG(MGAREG_BCOL, pMga->BgColor);
+   OUTREG(MGAREG_FCOL, pMga->FgColor);
+   OUTREG(MGAREG_SRCORG, pMga->SrcOrg);
+   OUTREG(MGAREG_DSTORG, pMga->DstOrg);
+   OUTREG(MGAREG_OPMODE, MGAOPM_DMA_BLIT);
+   OUTREG(MGAREG_CXBNDRY, 0xFFFF0000); /* (maxX << 16) | minX */
+   OUTREG(MGAREG_YTOP, 0x00000000);    /* minPixelPointer */
+   OUTREG(MGAREG_YBOT, 0x007FFFFF);    /* maxPixelPointer */ 
+   pMga->AccelFlags &= ~CLIPPER_ON;
 }
 
 void MGALostContext(ScreenPtr pScreen)
 {
-/* This will eventually have to figure out if the
- * dma engine needs to sync to get things going again
- */
-#if 0
-   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-   MGAPtr pMga = MGAPTR(pScrn);
-   MGAFBLayout *pLayout = &pMga->CurrentLayout;
-   
-   MGAStormSync(pScreen);
-#endif
+   /* Noop for now */
 }
 
 static void

@@ -185,6 +185,8 @@ void MGADRIWrapFunctions(ScreenPtr pScreen, DRIInfoPtr pDRIInfo)
 {
    return;
    pDRIInfo->wrap.BlockHandler = MGABlockHandler;   
+   pDRIInfo->wrap.ValidateTree = NULL;
+   pDRIInfo->wrap.PostValidateTree = NULL;
 }
 
 
