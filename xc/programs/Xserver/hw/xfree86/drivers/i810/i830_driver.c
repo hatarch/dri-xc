@@ -199,6 +199,7 @@ typedef enum {
    OPTION_CACHE_LINES,
    OPTION_DRI,
    OPTION_PAGEFLIP,
+   OPTION_NO_BACKBUFFER,
    OPTION_XVIDEO,
    OPTION_VIDEO_KEY,
    OPTION_COLOR_KEY,
@@ -212,6 +213,7 @@ static OptionInfoRec I830BIOSOptions[] = {
    {OPTION_CACHE_LINES,	"CacheLines",	OPTV_INTEGER,	{0},	FALSE},
    {OPTION_DRI,		"DRI",		OPTV_BOOLEAN,	{0},	TRUE},
    {OPTION_PAGEFLIP,	"PageFlip",	OPTV_BOOLEAN,	{0},	FALSE},
+   {OPTION_NO_BACKBUFFER,"NoBackBuffer",OPTV_BOOLEAN,	{0},	FALSE},
    {OPTION_XVIDEO,	"XVideo",	OPTV_BOOLEAN,	{0},	TRUE},
    {OPTION_COLOR_KEY,	"ColorKey",	OPTV_INTEGER,	{0},	FALSE},
    {OPTION_VIDEO_KEY,	"VideoKey",	OPTV_INTEGER,	{0},	FALSE},
@@ -1508,6 +1510,9 @@ I830BIOSPreInit(ScrnInfoPtr pScrn, int flags)
 	 pI830->directRenderingDisabled = TRUE;
       }
    }
+
+   pI830->nobackbuffer =
+	xf86ReturnOptValBool(pI830->Options, OPTION_NO_BACKBUFFER, FALSE);
 #endif
 
    /*

@@ -774,11 +774,15 @@ I830Allocate3DMemory(ScrnInfoPtr pScrn, const int flags)
    }
 
    size = ROUND_TO_PAGE(pScrn->displayWidth * lines * pI830->cpp);
+
    /*
     * Try to allocate on the best tile-friendly boundaries.
     */
    alloced = 0;
-   if (tileable) {
+   if (pI830->noBackBuffer) {
+      size = 0;   
+   }
+   else if (tileable) {
       align = GetBestTileAlignment(size);
       for (align = GetBestTileAlignment(size); align >= KB(512); align >>= 1) {
 	 alloced = I830AllocVidMem(pScrn, &(pI830->BackBuffer),

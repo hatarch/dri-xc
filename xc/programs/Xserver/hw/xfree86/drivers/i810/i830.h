@@ -178,6 +178,7 @@ typedef struct _I830Rec {
    int TexGranularity;
    int drmMinor;
    Bool have3DWindows;
+   Bool noBackBuffer;
 #endif
 
    Bool NeedRingBufferLow;
