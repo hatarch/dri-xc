@@ -339,6 +339,12 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
       ctx->Const.MaxTextureSize = 1<<10;
    }      
 
+   ctx->Const.MinLineWidth = 1.0;
+   ctx->Const.MinLineWidthAA = 1.0;
+   ctx->Const.MaxLineWidth = 3.0;
+   ctx->Const.MaxLineWidthAA = 3.0;
+   ctx->Const.LineWidthGranularity = 1.0;
+
 
    /* Dri stuff
     */
@@ -381,6 +387,7 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
 
    ctx->Driver.TriangleCaps = (DD_TRI_CULL|
 			       DD_TRI_LIGHT_TWOSIDE|
+			       DD_LIGHTING_CULL|
 			       DD_TRI_STIPPLE|
 			       DD_TRI_OFFSET);
 
@@ -480,7 +487,6 @@ void i810XMesaSetFrontClipRects( i810ContextPtr imesa )
    imesa->drawX = dPriv->x;
    imesa->drawY = dPriv->y;
 
-   imesa->drawMap = (char *)imesa->driScreen->pFB;
    i810EmitDrawingRectangle( imesa );
 }
 
@@ -511,7 +517,6 @@ void i810XMesaSetBackClipRects( i810ContextPtr imesa )
       imesa->drawY = dPriv->backY;
    }
 
-   imesa->drawMap = imesa->i810Screen->back.map;
    i810EmitDrawingRectangle( imesa );
    imesa->dirty |= I810_UPLOAD_CLIPRECTS;
 

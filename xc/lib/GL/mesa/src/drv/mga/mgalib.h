@@ -39,7 +39,6 @@
 #include "mgacommon.h"
 #include "mm.h"
 #include "mgalog.h"
-#include "mgaioctl.h"
 #include "mgatex.h"
 #include "mgavb.h"
 
@@ -61,7 +60,7 @@
  */
 #define MGA_FALLBACK_TEXTURE   0x1
 #define MGA_FALLBACK_BUFFER    0x2
-#define MGA_FALLBACK_STIPPLE   0x3
+#define MGA_FALLBACK_LOGICOP   0x4
 
 
 /* For mgaCtx->new_state.
