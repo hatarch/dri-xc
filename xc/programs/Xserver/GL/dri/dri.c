@@ -344,11 +344,8 @@ DRIFinishScreenInit(ScreenPtr pScreen)
 	pDRIPriv->wrap.CopyWindow = pScreen->CopyWindow;
 	pScreen->CopyWindow = pDRIInfo->wrap.CopyWindow;
     }
-
-    if (pDRIInfo->wrap.ClipNotify)          
+    if (pDRIInfo->wrap.ClipNotify)
        miClipNotify(pDRIInfo->wrap.ClipNotify);
-    else
-       miClipNotify(DRIClipNotify);
 
     DRIDrvMsg(pScreen->myNum, X_INFO, "[DRI] installation complete\n");
 
@@ -1100,6 +1097,7 @@ DRICreateInfoRec(void)
     inforec->wrap.CopyWindow            = DRICopyWindow;
     inforec->wrap.ValidateTree          = DRIValidateTree;
     inforec->wrap.PostValidateTree      = DRIPostValidateTree;
+    inforec->wrap.ClipNotify            = DRIClipNotify;
 
     return inforec;
 }
@@ -1348,7 +1346,6 @@ DRIPaintWindow(
      * windows computed 
      */
     if(what == PW_BACKGROUND) {
-       if (1 || pDRIPriv->nrWindows) {
 	if ((pDRIPriv->pDriverInfo->bufferRequests == DRI_3D_WINDOWS_ONLY) &&
 	      (pDRIDrawablePriv)) {
 
@@ -1370,7 +1367,6 @@ DRIPaintWindow(
 				pDRIPriv->pDriverInfo->ddxDrawableTableEntry);
 	    }
 	}
-       }
 
 	/* unwrap */
 	pScreen->PaintWindowBackground = pDRIPriv->wrap.PaintWindowBackground;
@@ -1383,13 +1379,11 @@ DRIPaintWindow(
 	pScreen->PaintWindowBackground = DRIPaintWindow;
     }
     else {
-       if (1 || pDRIPriv->nrWindows) {
 	if (pDRIPriv->pDriverInfo->bufferRequests == DRI_ALL_WINDOWS) {
 	    /* call DDX driver's DRI specific InitBuffer */
 	    (*pDRIPriv->pDriverInfo->InitBuffers)(pWin, prgn,
 			    pDRIPriv->pDriverInfo->ddxDrawableTableEntry);
 	}
-       }
 
 	/* unwrap */
 	pScreen->PaintWindowBorder = pDRIPriv->wrap.PaintWindowBorder;
@@ -1413,7 +1407,6 @@ DRICopyWindow(
     DRIScreenPrivPtr pDRIPriv = DRI_SCREEN_PRIV(pScreen);
     DRIDrawablePrivPtr pDRIDrawablePriv = DRI_DRAWABLE_PRIV_FROM_WINDOW(pWin);
 
-    if (1 || pDRIPriv->nrWindows) {
        /* HACK until we have newly transitioned 3D->2D windows repainted */
        if ((pDRIPriv->pDriverInfo->bufferRequests == DRI_3D_WINDOWS_ONLY) &&
 	   (pDRIDrawablePriv)) {
@@ -1433,7 +1426,7 @@ DRICopyWindow(
 			   pDRIPriv->pDriverInfo->ddxDrawableTableEntry);
 	  }
        }
-    }
+
     /* unwrap */
     pScreen->CopyWindow = pDRIPriv->wrap.CopyWindow;
 
@@ -1545,7 +1538,6 @@ DRIValidateTree(
 					      DRI_2D_CONTEXT,
 					      pDRIPriv->hiddenContextStore);
     }
-
     /* unwrap */
     pScreen->ValidateTree = pDRIPriv->wrap.ValidateTree;
 
