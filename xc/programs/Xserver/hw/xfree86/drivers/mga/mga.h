@@ -34,8 +34,8 @@
 
 #ifdef USEMGAHAL
 #include "client.h"
-#include "mga_bios.h"
 #endif
+#include "mga_bios.h"
 
 #if !defined(EXTRADEBUG)
 #define INREG8(addr) MMIO_IN8(pMga->IOBase, addr)
