@@ -9,9 +9,6 @@ conform -d 38 -v 2 -direct
 
 -p 0
 
-    Must Pass test (Test number #0) failed.
-	- blend color failure
-    Blend test (Test number #26) failed.
     Triangle Stipple test (Test number #40) failed.
     Polygon Stipple test (Test number #45) failed.
 	- need to adjust polygon offset depending on window position
@@ -21,12 +18,8 @@ conform -d 38 -v 2 -direct
 
 -p 1
 
-    Must Pass test (Test number #0) failed.
-
 -p 2
 
-    Must Pass test (Test number #0) failed.
-    Blend test (Test number #26) failed.
     Triangle Stipple test (Test number #40) failed.
     Polygon Stipple test (Test number #45) failed.
     Texture Border test (Test number #69) failed.
@@ -35,8 +28,6 @@ conform -d 38 -v 2 -direct
 
 -p 3
 
-    Must Pass test (Test number #0) failed.
-    Blend test (Test number #26) failed.
     Triangle Stipple test (Test number #40) failed.
     Polygon Stipple test (Test number #45) failed.
     Texture Border test (Test number #69) failed.
@@ -45,8 +36,6 @@ conform -d 38 -v 2 -direct
 
 -p 4
 
-    Must Pass test (Test number #0) failed.
-    Blend test (Test number #26) failed.
     Triangle Stipple test (Test number #40) failed.
     Polygon Stipple test (Test number #45) failed.
     Texture Border test (Test number #69) failed.
