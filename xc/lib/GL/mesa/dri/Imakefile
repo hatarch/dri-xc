@@ -12,7 +12,7 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 
 #if BuildXF86DRI
   DRI_DEFINES = GlxDefines
- DRI_INCLUDES = -I../../glx -I../../dri \
+ DRI_INCLUDES = -I../../glx -I../../dri -I../../include/GL \
 		-I$(TOP)/include -I$(TOP)/include/GL \
 		-I$(XF86OSSRC) -I$(SERVERSRC)/GL/dri
 #endif

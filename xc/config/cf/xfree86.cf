@@ -105,6 +105,30 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 #endif
 
 /*
+ * BuildXFree86ConfigTools:
+ *
+ * Turning this on allows the XFree86 config tools to build when
+ * BuildServersOnly is YES.  This requires more than the servonly CVS
+ * module.  This cannot be used to disable building the config tools with
+ * a full build.
+ */
+#ifndef BuildXFree86ConfigTools
+#ifdef BuildServersOnly
+#define BuildXFree86ConfigTools	!BuildServersOnly
+#else
+#define BuildXFree86ConfigTools	YES
+#endif
+#endif
+
+#if BuildXFree86ConfigTools
+#define BuildLibraries		YES
+#define BuildXF86MiscLibrary	YES
+#define BuildXF86VidModeLibrary	YES
+#define BuildXKBlib		YES
+#define BuildXKBuilib		YES
+#endif
+
+/*
  * Default settings for which X Servers to build.
  */
 
@@ -689,6 +713,10 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 
 #if BuildXF86DRI
 
+#ifndef BuildGLXLibrary
+#define BuildGLXLibrary	YES
+#endif
+
 /*
  * One and ONLY one of the GlxBuiltIn* drivers can be defined to be YES.
  * If more than one are defined, the compilation will fail with multiply
@@ -869,6 +897,7 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #endif
 #endif
 
+#if 0
 /*
  * Build the extra extension libs even when not including the extra extensions
  * in the servers
@@ -888,11 +917,9 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #ifndef BuildXvLibrary
 # define BuildXvLibrary		YES
 #endif
-#ifndef BuildGLULibrary
-# define BuildGLULibrary	HasCplusplus
-#endif
 #ifndef BuildGLXLibrary
 # define BuildGLXLibrary	YES
+#endif
 #endif
 
 /*

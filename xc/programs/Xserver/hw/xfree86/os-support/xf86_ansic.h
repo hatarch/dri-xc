@@ -318,6 +318,8 @@ extern void xf86longjmp(xf86jmp_buf env, int val);
 #include <sys/ipc.h>
 #include <sys/shm.h>
 #endif
+#include <sys/stat.h>
+#define stat_t struct stat
 #endif /* XFree86LOADER || NEED_XF86_PROTOTYPES */
 
 /*

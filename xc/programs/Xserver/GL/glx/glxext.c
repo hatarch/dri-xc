@@ -16,7 +16,8 @@
 ** Those portions of the Subject Software created by Silicon Graphics, Inc.
 ** are Copyright (c) 1991-9 Silicon Graphics, Inc. All Rights Reserved.
 **
-** $SGI$
+** $Date$ $Revision$
+** $Header$
 */
 
 #define NEED_REPLIES
@@ -217,7 +218,7 @@ GLboolean __glXErrorOccured(void)
 */
 void GlxExtensionInit(void)
 {
-    ExtensionEntry *extEntry, *AddExtension();
+    ExtensionEntry *extEntry;
     int i;
     
 #ifdef X11R5

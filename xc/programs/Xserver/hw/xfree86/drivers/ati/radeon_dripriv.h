@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon_dripriv.h,v 1.1 2001/01/08 01:07:35 martin Exp $ */
+/* $XFree86$ */
 /*
  * Copyright 2000 ATI Technologies Inc., Markham, Ontario, 
  *                VA Linux Systems Inc., Fremont, California.
@@ -38,6 +38,8 @@
 #define _RADEON_DRIPRIV_H_
 
 #include "GL/glxint.h"
+#include "xf86drm.h"
+#include "xf86drmRadeon.h"
 
 #define RADEON_MAX_DRAWABLES 256
 
@@ -50,8 +52,13 @@ typedef struct {
 } RADEONConfigPrivRec, *RADEONConfigPrivPtr;
 
 typedef struct {
+#ifdef PER_CONTEXT_SAREA
+    drmContext ctx_id;
+    drmHandle sarea_handle;
+#else
     /* Nothing here yet */
     int dummy;
+#endif
 } RADEONDRIContextRec, *RADEONDRIContextPtr;
 
 #endif

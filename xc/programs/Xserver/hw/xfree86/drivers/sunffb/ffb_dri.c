@@ -80,19 +80,19 @@ FFBDRIInitVisualConfigs(ScreenPtr pScreen)
 	FFBConfigPrivPtr *pFfbConfigPtrs;
 
 	pConfigs = (__GLXvisualConfig *)
-		xnfcalloc(sizeof(__GLXvisualConfig), 1);
+		xcalloc(sizeof(__GLXvisualConfig), 1);
 	if (!pConfigs)
 		return FALSE;
 
 	pFfbConfigs = (FFBConfigPrivPtr)
-		xnfcalloc(sizeof(FFBConfigPrivRec), 1);
+		xcalloc(sizeof(FFBConfigPrivRec), 1);
 	if (!pFfbConfigs) {
 		xfree(pConfigs);
 		return FALSE;
 	}
 
 	pFfbConfigPtrs = (FFBConfigPrivPtr *)
-		xnfcalloc(sizeof(FFBConfigPrivPtr), 1);
+		xcalloc(sizeof(FFBConfigPrivPtr), 1);
 	if (!pFfbConfigPtrs) {
 		xfree(pConfigs);
 		xfree(pFfbConfigs);
@@ -254,7 +254,7 @@ FFBDRIScreenInit(ScreenPtr pScreen)
 	pDRIInfo->maxDrawableTableEntry = 15;
 	pDRIInfo->SAREASize = (SAREA_MAX + (0x2000 - 1)) & ~(0x2000 - 1);
 
-	pFfbDRI = (FFBDRIPtr) xnfcalloc(sizeof(FFBDRIRec), 1);
+	pFfbDRI = (FFBDRIPtr) xcalloc(sizeof(FFBDRIRec), 1);
 	if (pFfbDRI == NULL) {
 		DRIDestroyInfoRec(pFfb->pDRIInfo);
 		return FALSE;
@@ -272,6 +272,9 @@ FFBDRIScreenInit(ScreenPtr pScreen)
 
 	/* Our InitBuffers depends heavily on this setting. */
 	pDRIInfo->bufferRequests	= DRI_3D_WINDOWS_ONLY;
+
+	pDRIInfo->createDummyCtx	= TRUE;
+	pDRIInfo->createDummyCtxPriv	= FALSE;
 
 	if (!DRIScreenInit(pScreen, pDRIInfo, &(pFfb->drmSubFD))) {
 		DRIDestroyInfoRec(pFfb->pDRIInfo);
