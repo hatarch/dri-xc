@@ -1175,7 +1175,9 @@ XDMXOBJS = hw/dmx/miinitext.o
 #else
 XDMXOBJS = hw/dmx/miinitext.o dix/main.o
 #endif
-XDMX = hw/dmx/LibraryTargetName(dmx) hw/dmx/input/LibraryTargetName(dmxinput)
+XDMX = hw/dmx/LibraryTargetName(dmx) \
+       hw/dmx/input/LibraryTargetName(dmxinput) \
+       hw/dmx/config/LibraryTargetName(dmxconfig)
 XDMXLIBS = PreFbLibs $(XDMX) MiExtLibs FbPostFbLibs $(XDMX)
 XDMXSYSLIBS = $(FONTLIBS) $(LDPRELIBS) $(XILIB) $(XLIB) $(SYSLIBS)
 #if HasParallelMake
