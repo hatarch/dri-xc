@@ -96,21 +96,23 @@ void dmxBackendCollectEvents(pointer private)
                 if (N.type == MotionNotify) continue;
             }
             if (priv->screen == priv->myScreen) {
+                int newX, newY;
+                
                 x.u.keyButtonPointer.time  = GetTimeInMillis();
-                x.u.keyButtonPointer.rootX = X.xmotion.x;
-                x.u.keyButtonPointer.rootY = X.xmotion.y;
+                x.u.keyButtonPointer.rootX = newX = X.xmotion.x;
+                x.u.keyButtonPointer.rootY = newY = X.xmotion.y;
                 x.u.keyButtonPointer.pad1  = 0; /* absolute motion */
                 x.u.u.type                 = MotionNotify;
                 x.u.u.detail               = 0;
 
-                if (x.u.keyButtonPointer.rootX == 0)
-                    --x.u.keyButtonPointer.rootX;
-                if (x.u.keyButtonPointer.rootX >= priv->width - 1)
-                    x.u.keyButtonPointer.rootX = priv->width;
-                if (x.u.keyButtonPointer.rootY == 0)
-                    --x.u.keyButtonPointer.rootY;
-                if (x.u.keyButtonPointer.rootY >= priv->width - 1)
-                    x.u.keyButtonPointer.rootY = priv->height;
+                if (!newX)                    newX = -1;
+                if (newX >= priv->width - 1)  newX = priv->width;
+                if (!newY)                    newY = -1;
+                if (newY >= priv->height - 1) newY = priv->height;
+                if (dmxCursorCanMoveOffScreen(priv->screen, newX, newY)) {
+                    x.u.keyButtonPointer.rootX = newX;
+                    x.u.keyButtonPointer.rootY = newY;
+                }
             } else {
                 miPointerPosition(&curX, &curY);
                 x.u.keyButtonPointer.time  = GetTimeInMillis();

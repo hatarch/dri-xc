@@ -35,6 +35,7 @@
 
 #include "dmx.h"
 #include "dmxcursor.h"
+#include "dmxlog.h"
 
 #include "mipointer.h"
 #include "globals.h"
@@ -170,6 +171,17 @@ dmxCursorOffScreen(ScreenPtr *ppScreen, int *x, int *y)
 #endif
 
     return TRUE;
+}
+
+Bool dmxCursorCanMoveOffScreen(int screen, int x, int y)
+{
+    ScreenPtr pScreen   = screenInfo.screens[screen];
+    ScreenPtr tmpScreen = pScreen;
+    int       tmpX      = x;
+    int       tmpY      = y;
+
+    dmxCursorOffScreen(&tmpScreen, &tmpX, &tmpY);
+    return tmpScreen != pScreen ? TRUE : FALSE;
 }
 
 static void dmxCrossScreen(ScreenPtr pScreen, Bool entering)
@@ -472,6 +484,24 @@ dmxInitOrigins()
 	    FillOutEdge(pLayout->up, pScreen->width);
 	if (pLayout->down)
 	    FillOutEdge(pLayout->down, pScreen->width);
+    }
+
+    for (i = 0; i < dmxNumScreens; i++) {
+        DMXScreenInfo *p = &dmxScreens[i];
+        dmxLogOutput(p, "Edges for screen %02d: ", i);
+        if (dmxScreenLayout[i].left)
+             dmxLogAdditional(p, "L%02d ", dmxScreenLayout[i].left->screen);
+        else dmxLogAdditional(p, "L   ");
+        if (dmxScreenLayout[i].right)
+             dmxLogAdditional(p, "R%02d ", dmxScreenLayout[i].right->screen);
+        else dmxLogAdditional(p, "R   ");
+        if (dmxScreenLayout[i].up)
+             dmxLogAdditional(p, "U%02d ", dmxScreenLayout[i].up->screen);
+        else dmxLogAdditional(p, "U   ");
+        if (dmxScreenLayout[i].down)
+             dmxLogAdditional(p, "D%02d", dmxScreenLayout[i].down->screen);
+        else dmxLogAdditional(p, "D");
+        dmxLogAdditional(p, "\n");
     }
 }
 	

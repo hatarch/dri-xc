@@ -42,5 +42,6 @@ extern miPointerScreenFuncRec dmxPointerCursorFuncs;
 extern miPointerSpriteFuncRec dmxPointerSpriteFuncs;
 
 extern void dmxInitOrigins(void);
+extern Bool dmxCursorCanMoveOffScreen(int screen, int x, int y);
 
 #endif /* DMXCURSOR_H */
