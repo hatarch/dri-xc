@@ -1573,7 +1573,6 @@ fxDDReadDepthSpan(GLcontext * ctx,
 {
     fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
     GLint bottom = fxMesa->height + fxMesa->y_offset - 1;
-    GLushort depth16[MAX_WIDTH];
     GLuint i;
     GLuint depth_size = fxMesa->glVis->DepthBits;
     GrLfbInfo_t info;
@@ -1614,7 +1613,7 @@ fxDDReadDepthSpan(GLcontext * ctx,
              * Read the line.
              */
             for (i = 0; i < wrappedPartStart; i++) {
-                depth16[i] =
+                depth[i] =
                     GET_ORDINARY_FB_DATA(&ReadParams, GLushort, x + i, y);
             }
             for (; i < n; i++) {
