@@ -29,16 +29,129 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 /*
  * Authors:
  *   Kevin E. Martin <kevin@precisioninsight.com>
- *
+ *   Brian E. Paul <brian@precisioninsight.com>
  */
+
 
 #ifndef _DRI_XMESAAPI_H_
 #define _DRI_XMESAAPI_H_
 
-#ifdef GLX_DIRECT_RENDERING
-
-#include "GL/xmesa.h"
 #include "dri_mesa.h"
+#include "../src/types.h"
+
+
+typedef struct xmesa_context *XMesaContext;
+
+typedef struct xmesa_visual *XMesaVisual;
+
+typedef struct xmesa_buffer *XMesaBuffer;
+
+typedef GLXDrawable XMesaWindow;
+
+
+
+struct xmesa_context {
+   GLcontext *gl_ctx;		/* the core library context */
+   Display *display;
+
+   __DRIcontextPrivate *driContextPriv; /* back pointer to DRI context
+					 * used for locking
+					 */
+   void *private;			/* device-specific private context */
+};
+
+
+struct xmesa_visual {
+   GLvisual *gl_visual;		/* Device independent visual parameters */
+   Display *display;
+   int level;
+   int VisualCaveat;
+};
+
+
+struct xmesa_buffer {
+   GLframebuffer *gl_buffer;	/* depth, stencil, accum, etc buffers */
+   XMesaContext xm_context;     /* the context associated with this buffer */
+
+   __DRIdrawablePrivate *driDrawPriv;	/* back pointer to DRI drawable used
+					 * for direct access to framebuffer
+					 */
+   void *private;			/* device-specific private drawable */
+};
+
+
+
+extern GLboolean XMesaInitDriver( __DRIscreenPrivate *driScrnPriv );
+
+extern void XMesaResetDriver( __DRIscreenPrivate *driScrnPriv );
+
+extern XMesaVisual XMesaCreateVisual( Display *display,
+                                      XVisualInfo *visinfo,
+                                      GLboolean rgb_flag,
+                                      GLboolean alpha_flag,
+                                      GLboolean db_flag,
+                                      GLboolean stereo_flag,
+                                      GLboolean ximage_flag,
+                                      GLint depth_size,
+                                      GLint stencil_size,
+                                      GLint accum_red_size,
+                                      GLint accum_green_size,
+                                      GLint accum_blue_size,
+                                      GLint accum_alpha_size,
+                                      GLint num_samples,
+                                      GLint level,
+                                      GLint visualCaveat );
+
+extern void XMesaDestroyVisual( XMesaVisual v );
+
+extern XMesaContext XMesaCreateContext( XMesaVisual v,
+					XMesaContext share_list,
+					__DRIcontextPrivate *driContextPriv);
+
+extern void XMesaDestroyContext( XMesaContext c );
+
+extern XMesaBuffer XMesaCreateWindowBuffer( XMesaVisual v,
+					    XMesaWindow w,
+					    __DRIdrawablePrivate *driDrawPriv);
+
+extern XMesaBuffer XMesaCreatePixmapBuffer( XMesaVisual v,
+					    GLXDrawable p,
+					    Colormap cmap,
+					    __DRIdrawablePrivate *driDrawPriv);
+
+extern void XMesaDestroyBuffer( XMesaBuffer b );
+
+extern GLboolean XMesaMakeCurrent( XMesaContext c,
+				   XMesaBuffer b );
+
+extern GLboolean XMesaMakeCurrent2( XMesaContext c,
+                                    XMesaBuffer drawBuffer,
+                                    XMesaBuffer readBuffer );
+
+extern GLboolean XMesaUnbindContext( XMesaContext c );
+
+extern void XMesaSwapBuffers( XMesaBuffer b );
+
+
+
+
+
+#define XMESA_VALIDATE_DRAWABLE_INFO(dpy, psp, pdp)                     \
+do {                                                                    \
+    while (*(pdp->pStamp) != pdp->lastStamp) {                          \
+	DRM_UNLOCK(psp->fd, &psp->pSAREA->lock,                         \
+		   pdp->driContextPriv->hHWContext);                    \
+                                                                        \
+	DRM_SPINLOCK(&psp->pSAREA->drawable_lock, psp->drawLockID);     \
+	DRI_MESA_VALIDATE_DRAWABLE_INFO(dpy, psp->myNum, pdp);          \
+	DRM_SPINUNLOCK(&psp->pSAREA->drawable_lock, psp->drawLockID);   \
+                                                                        \
+	DRM_LIGHT_LOCK(psp->fd, &psp->pSAREA->lock,                     \
+		       pdp->driContextPriv->hHWContext);                \
+    }                                                                   \
+} while (0)
+
+
 
 typedef struct __XMESAapiRec __XMESAapi;
 
@@ -46,8 +159,8 @@ struct __XMESAapiRec {
     /* XMESA Functions */
     GLboolean    (*InitDriver)(__DRIscreenPrivate *driScrnPriv);
     void         (*ResetDriver)(__DRIscreenPrivate *driScrnPriv);
-    XMesaVisual  (*CreateVisual)(XMesaDisplay *display,
-                                 XMesaVisualInfo visinfo,
+    XMesaVisual  (*CreateVisual)(Display *display,
+                                 XVisualInfo *visinfo,
                                  GLboolean rgb_flag,
                                  GLboolean alpha_flag,
                                  GLboolean db_flag,
@@ -68,8 +181,8 @@ struct __XMESAapiRec {
     void         (*DestroyContext)(XMesaContext c);
     XMesaBuffer  (*CreateWindowBuffer)(XMesaVisual v, XMesaWindow w,
 				       __DRIdrawablePrivate *driDrawPriv);
-    XMesaBuffer  (*CreatePixmapBuffer)(XMesaVisual v, XMesaPixmap p,
-				       XMesaColormap c,
+    XMesaBuffer  (*CreatePixmapBuffer)(XMesaVisual v, GLXDrawable p,
+				       Colormap c,
 				       __DRIdrawablePrivate *driDrawPriv);
     void         (*DestroyBuffer)(XMesaBuffer b);
     void         (*SwapBuffers)(XMesaBuffer b);
@@ -77,5 +190,6 @@ struct __XMESAapiRec {
     GLboolean    (*UnbindContext)(XMesaContext c);
 };
 
-#endif
+
+
 #endif /* _DRI_XMESAAPI_H_ */

@@ -43,7 +43,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "gamma_regs.h"
 #include "gamma_macros.h"
 #include "gamma_texture.h"
-#include "xmesaP.h"
 
 typedef struct {
     int           regionCount;       /* Count of register regions */

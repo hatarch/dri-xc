@@ -39,16 +39,11 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include <Xext.h>
 #include <extutil.h>
 #include "glxclient.h"
-#include "GL/xmesa.h"
 #include "xf86dri.h"
 #include "sarea.h"
 #include "dri_mesaint.h"
 #include "dri_xmesaapi.h"
 
-
-#if XMESA_MAJOR_VERSION != 3 || XMESA_MINOR_VERSION != 3
-#error using wrong version of Mesa (need 3.3)
-#endif
 
 
 /* Context binding */
@@ -386,7 +381,7 @@ static void *driMesaCreateDrawable(Display *dpy, int scrn, GLXDrawable draw,
 	pdp->xm_buf = (*psp->XMesaAPI.CreateWindowBuffer)(xm_vis, draw, pdp);
     } else {
 	XMesaVisual xm_vis = NULL;
-	XMesaColormap cmap = 0;
+	Colormap cmap = 0;
 	pdp->xm_buf = (*psp->XMesaAPI.CreatePixmapBuffer)(xm_vis, draw, cmap,
 							  pdp);
     }

@@ -211,8 +211,8 @@ void XMesaResetDriver(__DRIscreenPrivate *sPriv)
 
 /* Accessed by dlsym from dri_mesa_init.c
  */
-XMesaVisual XMesaCreateVisual(XMesaDisplay *display,
-			      XMesaVisualInfo visinfo,
+XMesaVisual XMesaCreateVisual(Display *display,
+			      XVisualInfo *visinfo,
 			      GLboolean rgb_flag,
 			      GLboolean alpha_flag,
 			      GLboolean db_flag,
@@ -236,13 +236,6 @@ XMesaVisual XMesaCreateVisual(XMesaDisplay *display,
    v = (XMesaVisual)Xmalloc(sizeof(struct xmesa_visual));
    if (!v) return 0;
 
-   v->visinfo = (XVisualInfo *)Xmalloc(sizeof(*visinfo));
-   if(!v->visinfo) {
-      Xfree(v);
-      return 0;
-   }
-   memcpy(v->visinfo, visinfo, sizeof(*visinfo));
-
    v->display = display;
    v->level = level;  
    v->VisualCaveat = visualCaveat;
@@ -263,7 +256,6 @@ XMesaVisual XMesaCreateVisual(XMesaDisplay *display,
                                       accum_alpha_size,
                                       0 /* num samples */ );
    if (!v->gl_visual) {
-      Xfree(v->visinfo);
       Xfree(v);
       return NULL;
    }
@@ -274,7 +266,6 @@ XMesaVisual XMesaCreateVisual(XMesaDisplay *display,
 void XMesaDestroyVisual(XMesaVisual v)
 {
    _mesa_destroy_visual(v->gl_visual);
-   Xfree(v->visinfo);
    Xfree(v);
 }
 
@@ -305,8 +296,6 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
    }
 
    c->driContextPriv = driContextPriv;
-   c->xm_visual = v;
-   c->xm_buffer = 0; /* Set by MakeCurrent */
    c->display = v->display;
    c->private = (void *)mmesa;
 
@@ -324,13 +313,7 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
    mmesa->mgaScreen = mgaScreen;
    mmesa->driScreen = sPriv;
    mmesa->sarea = saPriv;
-
-   mmesa->glBuffer=gl_create_framebuffer(v->gl_visual,
-					 GL_FALSE,  /* software depth buffer? */
-					 v->gl_visual->StencilBits > 0,
-					 v->gl_visual->AccumRedBits > 0,
-					 v->gl_visual->AlphaBits > 0);
-
+   mmesa->glBuffer = NULL;
 
    make_empty_list(&mmesa->SwappedOut);
 
@@ -395,7 +378,6 @@ void XMesaDestroyContext(XMesaContext c)
 /*        mgaTextureObjectPtr next_t, t; */
 
       gl_destroy_context(mmesa->glCtx);
-      gl_destroy_framebuffer(mmesa->glBuffer);
 
 /*        foreach_s (t, next_t, &(mmesa->TexObjList)) */
 /*  	 mgaDestroyTexObj(mmesa, t); */
@@ -409,21 +391,37 @@ void XMesaDestroyContext(XMesaContext c)
    }
 }
 
-XMesaBuffer XMesaCreateWindowBuffer(XMesaVisual v, XMesaWindow w,
+XMesaBuffer XMesaCreateWindowBuffer(XMesaVisual v, GLXDrawable w,
 				    __DRIdrawablePrivate *driDrawPriv)
 {
-  return (XMesaBuffer)1;
+   XMesaBuffer xmb = Xmalloc(sizeof(struct xmesa_buffer));
+   if (xmb) {
+      xmb->gl_buffer = gl_create_framebuffer(v->gl_visual,
+                                        GL_FALSE,  /* software depth buffer? */
+                                        v->gl_visual->StencilBits > 0,
+                                        v->gl_visual->AccumRedBits > 0,
+                                        v->gl_visual->AlphaBits > 0
+                                        );
+      xmb->driDrawPriv = driDrawPriv;
+
+      if (!xmb->gl_buffer) {
+         XFree(xmb);
+      }
+   }
+   return xmb;
 }
 
-XMesaBuffer XMesaCreatePixmapBuffer(XMesaVisual v, XMesaPixmap p,
-				    XMesaColormap c, 
+XMesaBuffer XMesaCreatePixmapBuffer(XMesaVisual v, GLXDrawable p,
+				    Colormap c, 
 				    __DRIdrawablePrivate *driDrawPriv)
 {
-  return (XMesaBuffer)1;
+   return NULL;  /* not implemented yet */
 }
 
 void XMesaDestroyBuffer(XMesaBuffer b)
 {
+   gl_destroy_framebuffer(b->gl_buffer);
+   Xfree(b);
 }
 
 void XMesaSwapBuffers(XMesaBuffer bogus_value_do_not_use)
@@ -453,16 +451,15 @@ GLboolean XMesaUnbindContext(XMesaContext c)
  */
 GLboolean XMesaMakeCurrent(XMesaContext c, XMesaBuffer b)
 {
-
-   if (c->private==(void *)mgaCtx) return GL_TRUE;
+   if (c->private==(void *)mgaCtx)
+      return GL_TRUE;
 
    if (c) {
       __DRIdrawablePrivate *dPriv = c->driContextPriv->driDrawablePriv;
 
       mgaCtx = (mgaContextPtr)c->private;
 
-
-      gl_make_current(mgaCtx->glCtx, mgaCtx->glBuffer);
+      gl_make_current(mgaCtx->glCtx, b->gl_buffer);
 
       mgaCtx->driDrawable = dPriv;
       mgaCtx->dirty = ~0;
@@ -471,7 +468,8 @@ GLboolean XMesaMakeCurrent(XMesaContext c, XMesaBuffer b)
       if (!mgaCtx->glCtx->Viewport.Width)
 	 gl_Viewport(mgaCtx->glCtx, 0, 0, dPriv->w, dPriv->h);
 
-   } else {
+   }
+   else {
       gl_make_current(0,0);
       mgaCtx = NULL;
    }
@@ -511,10 +509,6 @@ void mgaGetLock( mgaContextPtr mmesa, GLuint flags )
 
    sarea->last_quiescent = -1;	/* just kill it for now */
 }
-
-
-
-
 
 
 #endif

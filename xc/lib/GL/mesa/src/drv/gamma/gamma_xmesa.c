@@ -85,8 +85,8 @@ void XMesaResetDriver(__DRIscreenPrivate *driScrnPriv)
     Xfree(driScrnPriv->private);
 }
 
-XMesaVisual XMesaCreateVisual(XMesaDisplay *display,
-			      XMesaVisualInfo visinfo,
+XMesaVisual XMesaCreateVisual(Display *display,
+			      XVisualInfo *visinfo,
 			      GLboolean rgb_flag,
 			      GLboolean alpha_flag,
 			      GLboolean db_flag,
@@ -113,13 +113,6 @@ XMesaVisual XMesaCreateVisual(XMesaDisplay *display,
     if (!v) {
 	return NULL;
     }
-
-    v->visinfo = (XVisualInfo *)Xmalloc(sizeof(*visinfo));
-    if(!v->visinfo) {
-	Xfree(v);
-	return NULL;
-    }
-    memcpy(v->visinfo, visinfo, sizeof(*visinfo));
 
     v->display = display;
     v->level = level;
@@ -152,7 +145,6 @@ XMesaVisual XMesaCreateVisual(XMesaDisplay *display,
 void XMesaDestroyVisual(XMesaVisual v)
 {
     Xfree(v->gl_visual);
-    Xfree(v->visinfo);
     Xfree(v);
 }
 
@@ -177,8 +169,6 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
     }
 
     c->driContextPriv = driContextPriv;
-    c->xm_visual = v;
-    c->xm_buffer = NULL; /* Set by MakeCurrent */
     c->display = v->display;
 
     cPriv = (gammaContextPrivate *)Xmalloc(sizeof(gammaContextPrivate));
@@ -395,17 +385,31 @@ void XMesaDestroyContext(XMesaContext c)
 {
 }
 
-XMesaBuffer XMesaCreateWindowBuffer(XMesaVisual v, XMesaWindow w,
-					    __DRIdrawablePrivate *driDrawPriv)
+XMesaBuffer XMesaCreateWindowBuffer(XMesaVisual v, GLXDrawable w,
+                                    __DRIdrawablePrivate *driDrawPriv)
 {
-    return (XMesaBuffer)1;
+   XMesaBuffer xmb = Xmalloc(sizeof(struct xmesa_buffer));
+   if (xmb) {
+      xmb->gl_buffer = gl_create_framebuffer(v->gl_visual,
+                                        GL_FALSE,  /* software depth buffer? */
+                                        v->gl_visual->StencilBits > 0,
+                                        v->gl_visual->AccumRedBits > 0,
+                                        v->gl_visual->AlphaBits > 0
+                                        );
+      xmb->driDrawPriv = driDrawPriv;
+
+      if (!xmb->gl_buffer) {
+         XFree(xmb);
+      }
+   }
+   return xmb;
 }
 
-XMesaBuffer XMesaCreatePixmapBuffer(XMesaVisual v, XMesaPixmap p,
-					    XMesaColormap c,
-					    __DRIdrawablePrivate *driDrawPriv)
+XMesaBuffer XMesaCreatePixmapBuffer(XMesaVisual v, GLXDrawable p,
+                                    Colormap c,
+                                    __DRIdrawablePrivate *driDrawPriv)
 {
-    return (XMesaBuffer)1;
+   return NULL; /* not implemented yet */
 }
 
 void XMesaDestroyBuffer(XMesaBuffer b)
