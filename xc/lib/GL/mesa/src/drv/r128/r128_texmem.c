@@ -282,16 +282,16 @@ void r128UploadTexImages( r128ContextPtr rmesa, r128TexObjPtr t )
 
       /* Force loading the new state into the hardware */
       switch ( t->base.bound ) {
-      case 1:
+      case 0:
 	 rmesa->dirty |= R128_UPLOAD_CONTEXT | R128_UPLOAD_TEX0;
 	 break;
 
-      case 2:
+      case 1:
 	 rmesa->dirty |= R128_UPLOAD_CONTEXT | R128_UPLOAD_TEX1;
 	 break;
 
       default:
-	 fprintf(stderr, "squawk!!\n");
+	 fprintf(stderr, "invalid texture unit %d!!\n", t->base.bound);
 	 UNLOCK_HARDWARE( rmesa );
 	 return;
       }

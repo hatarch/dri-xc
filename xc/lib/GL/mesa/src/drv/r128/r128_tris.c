@@ -699,6 +699,7 @@ void r128Fallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 
 void r128InitTriFuncs( GLcontext *ctx )
 {
+   r128ContextPtr rmesa = R128_CONTEXT(ctx);
    TNLcontext *tnl = TNL_CONTEXT(ctx);
    static int firsttime = 1;
 
@@ -713,6 +714,8 @@ void r128InitTriFuncs( GLcontext *ctx )
    tnl->Driver.Render.PrimitiveNotify = r128RenderPrimitive;
    tnl->Driver.Render.ResetLineStipple = _swrast_ResetLineStipple;
    tnl->Driver.Render.BuildVertices = r128BuildVertices;
+   rmesa->NewGLState |= (_R128_NEW_RENDER_STATE|
+			 _R128_NEW_VERTEX_STATE);
 
 /*     r128Fallback( ctx, 0x100000, 1 ); */
 }
