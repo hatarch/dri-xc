@@ -58,7 +58,7 @@ XCOMM	 OBJS = $(DRIOBJS) $(DRMOBJS) $(GAMMAOBJS)
 	 OBJS = $(DRIOBJS) $(DRMOBJS) $(GAMMAOBJS)
 
 #if !GlxBuiltInGamma
-REQUIREDLIBS += -lGL
+REQUIREDLIBS += -L../../../.. -lGL
 #endif
 
 #if !GlxUseBuiltInDRIDriver

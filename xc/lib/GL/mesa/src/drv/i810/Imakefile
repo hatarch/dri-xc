@@ -262,7 +262,7 @@ XCOMM Disabling 3Dnow code for the time being.
 
 REQUIREDLIBS += -lm
 #if !GlxBuiltInI810
-REQUIREDLIBS += -lGL
+REQUIREDLIBS += -L../../../.. -lGL
 #endif
 
 

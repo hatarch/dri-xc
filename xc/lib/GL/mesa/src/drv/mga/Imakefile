@@ -272,7 +272,7 @@ XCOMM Disabling 3Dnow code for the time being.
 
 REQUIREDLIBS += -lm
 #if !GlxBuiltInMga
-REQUIREDLIBS += -lGL
+REQUIREDLIBS += -L../../../.. -lGL
 #endif
 
 
