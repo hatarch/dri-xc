@@ -15,7 +15,7 @@ XCOMM $XFree86: xc/lib/GL/mesa/src/OSmesa/Imakefile,v 1.14 2002/06/06 13:56:15 d
 #include "../tnl/Imakefile.inc"
 #include "../tnl_dd/Imakefile.inc"
 #include "../Imakefile.inc"
-#if defined(i386Architecture) && !SystemV4
+#if defined(i386Architecture) && !SystemV4 && MesaUseX86Asm
 #include "../X86/Imakefile.inc"
 #endif
 #ifdef SparcArchitecture

@@ -49,7 +49,7 @@ XMESA_GLX_OBJS = $(MESAXBUILDDIR)fakeglx.o \
 		$(MESAXBUILDDIR)xm_span.o \
 		$(MESAXBUILDDIR)xm_tri.o
 
-#if DoSharedLib
+#if defined(DoSharedLib) && DoSharedLib
 #ifndef MesaInXServer
 XMESA_GLX_UOBJS = $(MESAXBUILDDIR)unshared/fakeglx.o \
 		  $(MESAXBUILDDIR)unshared/glxapi.o \

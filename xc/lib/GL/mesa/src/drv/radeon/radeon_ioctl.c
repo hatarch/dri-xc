@@ -41,6 +41,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon_tcl.h"
 #include "radeon_sanity.h"
 
+#include "radeon_macros.h"  /* for INREG() */
+
 #include "mem.h"
 #include "macros.h"
 #include "swrast/swrast.h"
@@ -49,7 +51,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define RADEON_TIMEOUT             512
 #define RADEON_IDLE_RETRY           16
 
-#undef usleep
+#include <unistd.h>  /* for usleep() */
 
 static void do_usleep( int nr, const char *caller )
 {
@@ -1058,7 +1060,7 @@ void radeonWaitForVBlank( radeonContextPtr rmesa )
 	return;
 
     if ( getenv("LIBGL_SYNC_REFRESH") ) {
-	/* Wait for until the next vertical blank */
+	/* Wait for at least one vertical blank since the last call */
 	vbl.request.type = DRM_VBLANK_RELATIVE;
 	vbl.request.sequence = 1;
     } else if ( getenv("LIBGL_THROTTLE_REFRESH") ) {

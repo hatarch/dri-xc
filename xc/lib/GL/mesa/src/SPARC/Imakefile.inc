@@ -23,7 +23,7 @@ MESA_SPARC_OBJS = $(MESASPARCBUILDDIR)sparc.o \
 		  $(MESASPARCBUILDDIR)clip.o \
 		  $(MESASPARCBUILDDIR)norm.o
 
-#if DoSharedLib
+#if defined(DoSharedLib) && DoSharedLib
 MESA_SPARC_UOBJS = $(MESASPARCBUILDDIR)unshared/sparc.o \
 		   $(MESASPARCBUILDDIR)xform.o \
 		   $(MESASPARCBUILDDIR)clip.o \

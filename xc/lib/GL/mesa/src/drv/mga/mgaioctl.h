@@ -34,7 +34,6 @@
 #include "mga_xmesa.h"
 
 void mgaSwapBuffers( Display *dpy, void *drawablePrivate );
-void mgaWaitForVBlank( mgaContextPtr mmesa );
 
 GLuint *mgaAllocVertexDwords( mgaContextPtr mmesa, int dwords );
 

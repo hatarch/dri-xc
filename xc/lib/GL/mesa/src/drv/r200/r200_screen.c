@@ -67,8 +67,6 @@ r200CreateScreen( __DRIscreenPrivate *sPriv )
    r200ScreenPtr r200Screen;
    RADEONDRIPtr r200DRIPriv = (RADEONDRIPtr)sPriv->pDevPriv;
 
-   fprintf(stderr, "%s\n", __FUNCTION__);
-
    /* Check the DRI version */
    {
       int major, minor, patch;
@@ -165,7 +163,9 @@ r200CreateScreen( __DRIscreenPrivate *sPriv )
 				    &gp, sizeof(gp));
 	 if (ret) {
 	    FREE( r200Screen );
-	    fprintf(stderr, "drmR200GetParam (RADEON_PARAM_AGP_BUFFER_OFFSET): %d\n", ret);
+	    fprintf(stderr,
+		    "drmR200GetParam (RADEON_PARAM_AGP_BUFFER_OFFSET): %d\n",
+		    ret);
 	    return NULL;
 	 }
       }

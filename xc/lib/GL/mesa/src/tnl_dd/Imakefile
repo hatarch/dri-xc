@@ -52,7 +52,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
          SRCS = $(MESA_TNL_DD_SRCS)
          OBJS = $(MESA_TNL_DD_OBJS)
 
-#ifdef i386Architecture
+#if defined(i386Architecture) && MesaUseX86Asm
      ASM_SRCS =
      ASM_OBJS =
 #if MesaUseMMX

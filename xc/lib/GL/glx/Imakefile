@@ -101,7 +101,7 @@ LinkSourceFile(glapi_sparc.S, $(MESASRCDIR)/src/SPARC)
 
 #if BuildXF86DRI
      DRI_INCS = -I$(GLXLIBSRC)/dri
-#if defined(i386Architecture)
+#if defined(i386Architecture) && MesaUseX86Asm
      ASM_SRCS = glapi_x86.S
      ASM_OBJS = glapi_x86.o
      ASM_DEFS = -DUSE_X86_ASM
@@ -111,10 +111,10 @@ LinkSourceFile(glapi_sparc.S, $(MESASRCDIR)/src/SPARC)
      ASM_OBJS = glapi_sparc.o
      ASM_DEFS = -DUSE_SPARC_ASM
 #endif
-#endif
 
 #if GlxBuiltInXMesa
   XMESA_DEFINES = -DGLX_BUILT_IN_XMESA
+#endif
 #endif
 
          SRCS = $(GLX_SRCS) $(ASM_SRCS)

@@ -20,7 +20,7 @@ LinkSourceFile(ss_vb.c, $(MESASRCDIR)/src/swrast_setup)
 		       $(MESASWRSETUPDIR)ss_triangle.o \
 		       $(MESASWRSETUPDIR)ss_vb.o
 
-#if DoSharedLib
+#if defined(DoSharedLib) && DoSharedLib
 MESA_SWR_SETUP_UOBJS = $(MESASWRSETUPDIR)unshared/ss_context.o \
 		       $(MESASWRSETUPDIR)unshared/ss_triangle.o \
 		       $(MESASWRSETUPDIR)unshared/ss_vb.o

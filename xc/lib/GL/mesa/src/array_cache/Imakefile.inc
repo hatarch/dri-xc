@@ -17,7 +17,7 @@ LinkSourceFile(ac_import.c, $(MESASRCDIR)/src/array_cache)
   MESA_AC_OBJS = $(MESAACBUILDDIR)ac_context.o \
 		 $(MESAACBUILDDIR)ac_import.o
 
-#if DoSharedLib
+#if defined(DoSharedLib) && DoSharedLib
  MESA_AC_UOBJS = $(MESAACBUILDDIR)unshared/ac_context.o \
 		 $(MESAACBUILDDIR)unshared/ac_import.o
 #else

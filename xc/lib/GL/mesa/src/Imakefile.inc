@@ -275,7 +275,7 @@ GLAPINOOPUOBJS = $(MESABUILDDIR)unshared/glapinoop.o
  GLTHREADUOBJS = $(MESABUILDDIR)unshared/glthread.o
 #endif
 
-#if DoSharedLib
+#if defined(DoSharedLib) && DoSharedLib
 COREMESABASEUOBJS = $(MESABUILDDIR)unshared/accum.o \
 		$(MESABUILDDIR)unshared/api_arrayelt.o \
 		$(MESABUILDDIR)unshared/api_eval.o \

@@ -41,7 +41,7 @@ LinkSourceFile(m_xform.c, $(MESASRCDIR)/src/math)
 		   $(MESAMATHBUILDDIR)m_vertices.o \
 		   $(MESAMATHBUILDDIR)m_xform.o
 
-#if DoSharedLib
+#if defined(DoSharedLib) && DoSharedLib
  MESA_MATH_UOBJS = $(MESAMATHBUILDDIR)unshared/m_debug_clip.o \
 		   $(MESAMATHBUILDDIR)unshared/m_debug_norm.o \
 		   $(MESAMATHBUILDDIR)unshared/m_debug_xform.o \

@@ -302,7 +302,7 @@ struct gamma_context {
    	int texAge;
    	int ctxAge;
    	int dirtyAge;
-        int lastStamp;
+   	unsigned int lastStamp;
    
 
     	CARD32 			ClearColor;

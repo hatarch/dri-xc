@@ -20,7 +20,7 @@ LinkSourceFile(t_dd_vb.c, $(MESASRCDIR)/src/tnl_dd)
 		    $(MESATNLDDBUILDDIR)t_dd.o \
 		    $(MESATNLDDBUILDDIR)t_dd_vb.o
 
-#if DoSharedLib
+#if defined(DoSharedLib) && DoSharedLib
 MESA_TNL_DD_UOBJS = $(MESATNLDDBUILDDIR)unshared/t_array_api.o \
 		    $(MESATNLDDBUILDDIR)unshared/t_dd.o \
 		    $(MESATNLDDBUILDDIR)unshared/t_dd_vb.o

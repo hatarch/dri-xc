@@ -37,7 +37,7 @@ MESA_X86_OBJS = $(MESAX86BUILDDIR)common_x86.o \
 		$(MESAX86BUILDDIR)x86_xform3.o \
 		$(MESAX86BUILDDIR)x86_xform4.o
 
-#if DoSharedLib
+#if defined(DoSharedLib) && DoSharedLib
 MESA_X86_UOBJS = $(MESAX86BUILDDIR)unshared/common_x86.o \
 		$(MESAX86BUILDDIR)common_x86_asm.o \
 		$(MESAX86BUILDDIR)unshared/x86.o \
@@ -113,7 +113,7 @@ MESA_3DNOW_OBJS = $(MESAX86BUILDDIR)3dnow.o \
 		$(MESAX86BUILDDIR)3dnow_xform3.o \
 		$(MESAX86BUILDDIR)3dnow_xform4.o
 
-#ifdef DoSharedLib
+#if defined(DoSharedLib) && DoSharedLib
 MESA_3DNOW_UOBJS = $(MESAX86BUILDDIR)unshared/3dnow.o \
 		$(MESAX86BUILDDIR)3dnow_normal.o \
 		$(MESAX86BUILDDIR)3dnow_vertex.o \
@@ -144,7 +144,7 @@ MESA_3DNOW_POBJS = $(MESAX86BUILDDIR)profiled/3dnow.o \
 MESA_3DNOW_DEFS = -DUSE_3DNOW_ASM
 #endif
 
-#if MesaUseKatmai
+#if MesaUseSSE
 MESA_SSE_SRCS = $(MESAX86BUILDDIR)sse.c \
 		$(MESAX86BUILDDIR)sse_normal.S \
 		$(MESAX86BUILDDIR)sse_vertex.S \
@@ -171,7 +171,7 @@ MESA_SSE_OBJS = $(MESAX86BUILDDIR)sse.o \
 		$(MESAX86BUILDDIR)sse_xform3.o \
 		$(MESAX86BUILDDIR)sse_xform4.o
 
-#if DoSharedLib
+#if defined(DoSharedLib) && DoSharedLib
 MESA_SSE_UOBJS = $(MESAX86BUILDDIR)unshared/sse.o \
 		$(MESAX86BUILDDIR)sse_normal.o \
 		$(MESAX86BUILDDIR)sse_vertex.o \
