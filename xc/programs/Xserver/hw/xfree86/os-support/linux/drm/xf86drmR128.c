@@ -77,6 +77,8 @@ extern int xf86RemoveSIGIOHandler(int fd);
 #include "xf86drmR128.h"
 #include "drm.h"
 
+#define R128_RETRY_COUNT	64
+
 
 int drmR128InitCCE( int fd, drmR128Init *info )
 {
@@ -151,10 +153,18 @@ int drmR128StartCCE( int fd )
 
 int drmR128StopCCE( int fd )
 {
-   if ( ioctl( fd, DRM_IOCTL_R128_CCE_STOP, NULL ) ) {
-      return -errno;
-   } else {
-      return 0;
+   int ret, i;
+
+   while ( 1 ) {
+      for ( i = 0 ; i < R128_RETRY_COUNT ; i++ ) {
+	 ret = ioctl( fd, DRM_IOCTL_R128_CCE_STOP, NULL );
+	 if ( ret == 0 ) return 0;
+	 if ( errno != EBUSY ) {
+	    return -errno;
+	 }
+      }
+
+      drmR128EngineReset( fd );
    }
 }
 
