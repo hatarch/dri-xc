@@ -43,7 +43,7 @@
  *		Fixed 32bpp hires 8MB horizontal line glitch at middle right
  */
  
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_driver.c,v 1.181 2000/11/16 19:44:55 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_driver.c,v 1.183 2000/12/02 15:30:43 tsi Exp $ */
 
 /*
  * This is a first cut at a non-accelerated version to work with the
@@ -219,7 +219,8 @@ typedef enum {
     OPTION_DIGITAL,
     OPTION_TV,
     OPTION_TVSTANDARD,
-    OPTION_CABLETYPE
+    OPTION_CABLETYPE,
+    OPTION_USEIRQZERO
 } MGAOpts;
 
 static OptionInfoRec MGAOptions[] = {
@@ -248,6 +249,7 @@ static OptionInfoRec MGAOptions[] = {
     { OPTION_TV,		"TV",		OPTV_BOOLEAN,	{0}, FALSE },
     { OPTION_TVSTANDARD,	"TVStandard",	OPTV_ANYSTR,	{0}, FALSE },
     { OPTION_CABLETYPE,		"CableType",	OPTV_ANYSTR,	{0}, FALSE },
+    { OPTION_USEIRQZERO,	"UseIrqZero",	OPTV_BOOLEAN,	{0}, FALSE },
     { -1,			NULL,		OPTV_NONE,	{0}, FALSE }
 };
 
@@ -539,7 +541,7 @@ static Bool
 MGAProbe(DriverPtr drv, int flags)
 {
     int i;
-    GDevPtr *devSections = NULL;
+    GDevPtr *devSections;
     int *usedChips = NULL;
     int numDevSections;
     int numUsed;
@@ -595,9 +597,7 @@ MGAProbe(DriverPtr drv, int flags)
 			MGAChipsets, MGAPciChipsets, devSections,
 			numDevSections, drv, &usedChips);
     /* Free it since we don't need that list after this */
-    if (devSections)
-	xfree(devSections);
-    devSections = NULL;
+    xfree(devSections);
     if (numUsed <= 0)
 	return FALSE;
 
@@ -673,8 +673,8 @@ MGAProbe(DriverPtr drv, int flags)
 					   pMgaEnt->lastInstance);
 	}
     }
-    if (usedChips)
-	xfree(usedChips);
+
+    xfree(usedChips);
     
     return foundScreen;
 }
@@ -1457,6 +1457,17 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
 	}
         xf86DrvMsg(pScrn->scrnIndex, from, "Using AGP Mode %dx\n",
 		   pMga->agp_mode);
+
+        pMga->ReallyUseIrqZero = 0;
+
+        if (xf86GetOptValBool(MGAOptions, OPTION_USEIRQZERO,
+			      &temp)) {
+	    pMga->ReallyUseIrqZero = 1;
+	    from = X_CONFIG;
+	    xf86DrvMsg(pScrn->scrnIndex, from, "Enabling use of IRQ "
+		       "Zero (Dangerous)\n");
+	}
+
     }
 #endif
 

@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/tdfx/fxddspan.c,v 1.1 2000/09/24 13:51:14 alanh Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/tdfx/fxddspan.c,v 1.5 2000/12/02 20:29:06 alanh Exp $ */
 /*
  * Mesa 3-D graphics library
  * Version:  3.3
@@ -321,14 +321,13 @@ read_R5G6B5_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
             ? (fxMesa->screen_width) : (info.strideInBytes / 2);
         const GLushort *data16 = (const GLushort *) info.lfbPtr
             + (winY - y) * srcStride + (winX + x);
-        const GLuint *data32 = (const GLuint *) data16;
         GLuint i, j;
         GLuint extraPixel = (n & 1);
         n -= extraPixel;
         for (i = j = 0; i < n; i += 2, j++) {
-            GLuint pixel = data32[j];
-            GLuint pixel0 = pixel & 0xffff;
-            GLuint pixel1 = pixel >> 16;
+	    /* use data16[] to keep correct alignment */
+            GLuint pixel0 = data16[i];
+            GLuint pixel1 = data16[i+1];
             rgba[i][RCOMP] = FX_PixelToR(fxMesa, pixel0);
             rgba[i][GCOMP] = FX_PixelToG(fxMesa, pixel0);
             rgba[i][BCOMP] = FX_PixelToB(fxMesa, pixel0);
@@ -1251,7 +1250,7 @@ GetFbParams(fxMesaContext fxMesa,
 {
     FxU32 physicalStrideInBytes, bufferOffset;
     FxU32 strideInBytes = info->strideInBytes;
-    FxU32 lfbPtr = (FxU32) (info->lfbPtr);
+    char *lfbPtr = (char *) (info->lfbPtr);
 
     /*
      * These two come directly from the info structure.
@@ -1278,7 +1277,7 @@ GetFbParams(fxMesaContext fxMesa,
      *             < bufferOffset&(info->strideInBytes-1)
      * the buffer begins in the forbidden zone.  We assert for this.
      */
-    bufferOffset = lfbPtr - (FxU32) backBufferInfo->lfbPtr;
+    bufferOffset = lfbPtr - (char *) backBufferInfo->lfbPtr;
     physicalStrideInBytes
         = (fxMesa->screen_width * elementSize + TILE_WIDTH_IN_BYTES - 1)
         & ~(TILE_WIDTH_IN_BYTES - 1);
@@ -1290,7 +1289,7 @@ GetFbParams(fxMesaContext fxMesa,
      * This is the address of the next physical line.
      */
     ReadParamsp->lfbWrapPtr
-        = (void *) ((FxU32) backBufferInfo->lfbPtr
+        = (void *) ((char *) backBufferInfo->lfbPtr
                     + (bufferOffset & ~(strideInBytes - 1))
                     + (TILE_HEIGHT_IN_LINES) * strideInBytes);
 }

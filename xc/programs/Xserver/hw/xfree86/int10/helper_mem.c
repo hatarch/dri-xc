@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/int10/helper_mem.c,v 1.13 2000/11/21 23:10:38 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/int10/helper_mem.c,v 1.14 2000/12/02 15:31:01 tsi Exp $ */
 /*
  *                   XFree86 int10 module
  *   execute BIOS int 10h calls in x86 real mode environment
@@ -174,14 +174,10 @@ int10_check_bios(int scrnIndex, int codeSeg, unsigned char* vbiosMem)
 	((codeSeg << 4) >= SYS_SIZE))
         return FALSE;
 
-    if ((codeSeg << 4) >= SYS_BIOS)
-	return TRUE;
-
     if (xf86IsPc98())
         return FALSE;
 
-    if ((*vbiosMem != 0x55) || (*(vbiosMem+1) != 0xAA) || !*(vbiosMem+2) ||
-	  (*(vbiosMem+2) > 0x80U))
+    if ((*vbiosMem != 0x55) || (*(vbiosMem+1) != 0xAA) || !*(vbiosMem+2))
 	return FALSE;
 
     size = *(vbiosMem + 2) * 512;

@@ -25,7 +25,7 @@
  * in this Software without prior written authorization from Metro Link.
  * 
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/parser/Video.c,v 1.5 2000/11/28 16:10:40 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/parser/Video.c,v 1.6 2000/11/30 20:45:34 paulo Exp $ */
 
 /* View/edit this file with tab stops set to 4 */
 
@@ -228,10 +228,10 @@ xf86printVideoAdaptorSection (FILE * cf, XF86ConfVideoAdaptorPtr ptr)
 		{
 			fprintf (cf, "\tSubSection \"VideoPort\"\n");
 			if (pptr->vp_identifier)
-				fprintf (cf, "\tIdentifier \"%s\"\n", pptr->vp_identifier);
+				fprintf (cf, "\t\tIdentifier \"%s\"\n", pptr->vp_identifier);
 			for (optr = pptr->vp_option_lst; optr; optr = optr->list.next)
 			{
-				fprintf (cf, "\tOption     \"%s\"", optr->opt_name);
+				fprintf (cf, "\t\tOption     \"%s\"", optr->opt_name);
 				if (optr->opt_val)
 					fprintf (cf, " \"%s\"", optr->opt_val);
 				fprintf (cf, "\n");

@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/lib/Xft/xftfreetype.c,v 1.1 2000/11/29 08:39:22 keithp Exp $
+ * $XFree86: xc/lib/Xft/xftfreetype.c,v 1.3 2000/12/03 19:03:22 keithp Exp $
  *
  * Copyright © 2000 Keith Packard, member of The XFree86 Project, Inc.
  *
@@ -35,6 +35,7 @@ XftFtEncoding	xftFtEncoding[] = {
     { "iso10646-1",	    ft_encoding_unicode, },
     { "iso8859-1",	    ft_encoding_unicode, },
     { "adobe-fontspecific", ft_encoding_symbol,  },
+    { "glyphs-fontspecific",ft_encoding_none,	 },
 };
 
 #define NUM_FT_ENCODINGS    (sizeof xftFtEncoding / sizeof xftFtEncoding[0])
@@ -127,6 +128,11 @@ XftFreeTypeQuery (const char *file, int id, int *count)
 	}
     }
 
+    if (!XftPatternAddString (pat, XFT_ENCODING, 
+			      "glyphs-fontspecific"))
+	goto bail1;
+	
+
     FT_Done_Face (face);
     return pat;
     
@@ -147,7 +153,9 @@ XftFreeTypeOpen (Display *dpy, XftPattern *pattern)
     double	    size;
     int		    rgba;
     int		    spacing;
+    int		    char_width;
     Bool	    antialias;
+    Bool	    encoded;
     char	    *encoding_name;
     FT_Face	    face;
     XftFontStruct   *font;
@@ -192,6 +200,12 @@ XftFreeTypeOpen (Display *dpy, XftPattern *pattern)
 	break;
     default:
 	goto bail0;
+    }
+    
+    if (XftPatternGetInteger (pattern, XFT_CHAR_WIDTH, 
+			      0, &char_width) != XftResultMatch)
+    {
+	char_width = 0;
     }
     
     if (antialias)
@@ -273,18 +287,24 @@ XftFreeTypeOpen (Display *dpy, XftPattern *pattern)
 	    break;
 	}
     
-    for (charmap = 0; charmap < face->num_charmaps; charmap++)
-	if (face->charmaps[charmap]->encoding == encoding)
-	    break;
-    
-    if (charmap == face->num_charmaps)
-	goto bail2;
+    if (encoding == ft_encoding_none)
+	encoded = False;
+    else
+    {
+	encoded = True;
+	for (charmap = 0; charmap < face->num_charmaps; charmap++)
+	    if (face->charmaps[charmap]->encoding == encoding)
+		break;
 
-    error = FT_Set_Charmap(face,
-			   face->charmaps[charmap]);
+	if (charmap == face->num_charmaps)
+	    goto bail2;
 
-    if (error)
-	goto bail2;
+	error = FT_Set_Charmap(face,
+			       face->charmaps[charmap]);
+
+	if (error)
+	    goto bail2;
+    }
     
     height = face->height;
     ascent = face->ascender;
@@ -312,6 +332,11 @@ XftFreeTypeOpen (Display *dpy, XftPattern *pattern)
     font->max_advance_width = face->max_advance_width * font->size / (64 * div);
     
     font->monospace = (face->face_flags & FT_FACE_FLAG_FIXED_WIDTH) != 0;
+    if (char_width)
+    {
+	font->max_advance_width = char_width;
+	font->monospace = True;
+    }
     switch (XftPatternGetInteger (pattern, XFT_SPACING, 0, &spacing)) {
     case XftResultNoMatch:
 	break;
@@ -330,6 +355,7 @@ XftFreeTypeOpen (Display *dpy, XftPattern *pattern)
     font->nrealized = 0;
     font->rgba = rgba;
     font->antialias = antialias;
+    font->encoded = encoded;
     font->face = face;
 
     return font;

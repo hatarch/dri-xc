@@ -18,7 +18,7 @@
 # The majority of entries are just a binding of a model name to a
 # chipset/server and untested.
 #
-# $XFree86: xc/programs/Xserver/hw/xfree86/xf86config/Cards,v 3.73 2000/11/28 20:59:20 dawes Exp $
+# $XFree86: xc/programs/Xserver/hw/xfree86/xf86config/Cards,v 3.74 2000/12/01 23:27:55 paulo Exp $
 
 # VGA
 
@@ -2302,10 +2302,12 @@ NOCLOCKPROBE
 
 NAME SiS 530
 CHIPSET SIS520
+SERVER SVGA
 DRIVER sis
 
 NAME SiS 620
 CHIPSET SIS620
+SERVER SVGA
 DRIVER sis
 
 NAME SiS SG86C201
@@ -2840,7 +2842,7 @@ NAME Silicon Motion Lynx family
 CHIPSET Lynx
 SERVER SVGA
 DRIVER siliconmotion
-NOCLOCPROBE
+NOCLOCKPROBE
 
 # Rendition
 

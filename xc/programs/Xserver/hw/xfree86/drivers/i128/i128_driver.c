@@ -22,7 +22,7 @@
  *
  */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i128/i128_driver.c,v 1.13 2000/11/06 02:56:03 robin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i128/i128_driver.c,v 1.15 2000/12/02 15:30:40 tsi Exp $ */
 
 
 /* All drivers should typically include these */
@@ -385,14 +385,12 @@ I128Probe(DriverPtr drv, int flags)
 
     /* Free it since we don't need that list after this */
     xfree(devSections);
-    devSections = NULL;
 
     if (numUsed <= 0)
 	return FALSE;
 
     if (flags & PROBE_DETECT) {
-	if (usedChips)
-		xfree(usedChips);
+	xfree(usedChips);
 	return FALSE;
     }
 
@@ -422,8 +420,7 @@ I128Probe(DriverPtr drv, int flags)
 	foundScreen = TRUE;
     }
 
-    if (usedChips)
-    	xfree(usedChips);
+    xfree(usedChips);
 
     return foundScreen;
 }
