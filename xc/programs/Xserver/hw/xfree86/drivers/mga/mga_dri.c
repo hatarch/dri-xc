@@ -236,7 +236,12 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
   int prim_size;
   int init_offset;
   int i;
-
+   
+  if((pScrn->bitsPerPixel / 8) != 2) {
+     ErrorF("Direct Rendering only supported in 16 bpp mode\n");
+     return;
+  }
+   
   pDRIInfo = DRICreateInfoRec();
   if (!pDRIInfo) return FALSE;
   pMGA->pDRIInfo = pDRIInfo;
@@ -423,8 +428,10 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
       pMGADRI->chipset = MGA_CARD_TYPE_G400;
       break;
    case PCI_CHIP_MGAG200:
+#if 0
       pMGADRI->chipset = MGA_CARD_TYPE_G200;
       break;
+#endif
    case PCI_CHIP_MGAG200_PCI:
    default:
       ErrorF("Direct rendering not supported on this card/chipset\n");
@@ -607,9 +614,12 @@ Bool
 MGADRIFinishScreenInit(ScreenPtr pScreen)
 {
   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-  drm_mga_sarea_t *sPriv = (drm_mga_sarea_t *)DRIGetSAREAPrivate(pScreen);
+  drm_mga_sarea_t *sPriv;
   MGAPtr pMGA = MGAPTR(pScrn);
 
+  if (!pMGA->pDRIInfo) return FALSE;
+
+  sPriv = (drm_mga_sarea_t *)DRIGetSAREAPrivate(pScreen);
   pMGA->pDRIInfo->driverSwapMethod = DRI_HIDE_X_CONTEXT;
 
   xf86memset( sPriv, 0, sizeof(sPriv) );
