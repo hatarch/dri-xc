@@ -73,6 +73,7 @@ COREMESASRCS =	$(MESABUILDDIR)accum.c \
 		$(MESABUILDDIR)winpos.c \
 		$(MESABUILDDIR)/array_cache/ac_context.c \
 		$(MESABUILDDIR)/array_cache/ac_import.c \
+		$(MESABUILDDIR)/math/m_debug_clip.c \
 		$(MESABUILDDIR)/math/m_debug_norm.c \
 		$(MESABUILDDIR)/math/m_debug_vertex.c \
 		$(MESABUILDDIR)/math/m_debug_xform.c \
@@ -271,6 +272,7 @@ COREMESAOBJS =	$(MESABUILDDIR)accum.o \
 		$(MESABUILDDIR)winpos.o \
 		$(MESABUILDDIR)/array_cache/ac_context.o \
 		$(MESABUILDDIR)/array_cache/ac_import.o \
+		$(MESABUILDDIR)/math/m_debug_clip.o \
 		$(MESABUILDDIR)/math/m_debug_norm.o \
 		$(MESABUILDDIR)/math/m_debug_vertex.o \
 		$(MESABUILDDIR)/math/m_debug_xform.o \
@@ -403,6 +405,7 @@ COREMESAUOBJS =	$(MESABUILDDIR)unshared/accum.o \
 		$(MESABUILDDIR)unshared/winpos.o \
 		$(MESABUILDDIR)/array_cache/unshared/ac_context.o \
 		$(MESABUILDDIR)/array_cache/unshared/ac_import.o \
+		$(MESABUILDDIR)/math/unshared/m_debug_clip.o \
 		$(MESABUILDDIR)/math/unshared/m_debug_norm.o \
 		$(MESABUILDDIR)/math/unshared/m_debug_vertex.o \
 		$(MESABUILDDIR)/math/unshared/m_debug_xform.o \
@@ -535,6 +538,7 @@ COREMESADOBJS =	$(MESABUILDDIR)debugger/accum.o \
 		$(MESABUILDDIR)debugger/winpos.o \
 		$(MESABUILDDIR)/array_cache/debugger/ac_context.o \
 		$(MESABUILDDIR)/array_cache/debugger/ac_import.o \
+		$(MESABUILDDIR)/math/debugger/m_debug_clip.o \
 		$(MESABUILDDIR)/math/debugger/m_debug_norm.o \
 		$(MESABUILDDIR)/math/debugger/m_debug_vertex.o \
 		$(MESABUILDDIR)/math/debugger/m_debug_xform.o \
@@ -667,6 +671,7 @@ COREMESAPOBJS =	$(MESABUILDDIR)profiled/accum.o \
 		$(MESABUILDDIR)profiled/winpos.o \
 		$(MESABUILDDIR)/array_cache/profiled/ac_context.o \
 		$(MESABUILDDIR)/array_cache/profiled/ac_import.o \
+		$(MESABUILDDIR)/math/profiled/m_debug_clip.o \
 		$(MESABUILDDIR)/math/profiled/m_debug_norm.o \
 		$(MESABUILDDIR)/math/profiled/m_debug_vertex.o \
 		$(MESABUILDDIR)/math/profiled/m_debug_xform.o \
