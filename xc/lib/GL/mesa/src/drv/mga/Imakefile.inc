@@ -43,6 +43,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVMGABUILDDIR)mgatex.c \
 		$(MESADRVMGABUILDDIR)mgatexmem.c \
 		$(MESADRVMGABUILDDIR)mga_texstate.c \
+		$(MESADRVMGABUILDDIR)mga_texcombine.c \
 		$(MESADRVMGABUILDDIR)mgatris.c \
 		$(MESADRVMGABUILDDIR)mgavb.c \
 		$(MESADRVMGABUILDDIR)mga_xmesa.c \
@@ -56,6 +57,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVMGABUILDDIR)mgatex.o \
 		$(MESADRVMGABUILDDIR)mgatexmem.o \
 		$(MESADRVMGABUILDDIR)mga_texstate.o \
+		$(MESADRVMGABUILDDIR)mga_texcombine.o \
 		$(MESADRVMGABUILDDIR)mgatris.o \
 		$(MESADRVMGABUILDDIR)mgavb.o \
 		$(MESADRVMGABUILDDIR)mga_xmesa.o
@@ -69,6 +71,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVMGABUILDDIR)unshared/mgatex.o \
 		$(MESADRVMGABUILDDIR)unshared/mgatexmem.o \
 		$(MESADRVMGABUILDDIR)unshared/mga_texstate.o \
+		$(MESADRVMGABUILDDIR)unshared/mga_texcombine.o \
 		$(MESADRVMGABUILDDIR)unshared/mgatris.o \
 		$(MESADRVMGABUILDDIR)unshared/mgavb.o \
 		$(MESADRVMGABUILDDIR)unshared/mga_xmesa.o
@@ -82,6 +85,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVMGABUILDDIR)debugger/mgatex.o \
 		$(MESADRVMGABUILDDIR)debugger/mgatexmem.o \
 		$(MESADRVMGABUILDDIR)debugger/mga_texstate.o \
+		$(MESADRVMGABUILDDIR)debugger/mga_texcombine.o \
 		$(MESADRVMGABUILDDIR)debugger/mgatris.o \
 		$(MESADRVMGABUILDDIR)debugger/mgavb.o \
 		$(MESADRVMGABUILDDIR)debugger/mga_xmesa.o
@@ -95,6 +99,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVMGABUILDDIR)profiled/mgatex.o \
 		$(MESADRVMGABUILDDIR)profiled/mgatexmem.o \
 		$(MESADRVMGABUILDDIR)profiled/mga_texstate.o \
+		$(MESADRVMGABUILDDIR)profiled/mga_texcombine.o \
 		$(MESADRVMGABUILDDIR)profiled/mgatris.o \
 		$(MESADRVMGABUILDDIR)profiled/mgavb.o \
 		$(MESADRVMGABUILDDIR)profiled/mga_xmesa.o
@@ -109,6 +114,7 @@ LinkSourceFile(mgastate.c, $(MESADRVSRCDIR)/mga)
 LinkSourceFile(mgatex.c, $(MESADRVSRCDIR)/mga)
 LinkSourceFile(mgatexmem.c, $(MESADRVSRCDIR)/mga)
 LinkSourceFile(mga_texstate.c, $(MESADRVSRCDIR)/mga)
+LinkSourceFile(mga_texcombine.c, $(MESADRVSRCDIR)/mga)
 LinkSourceFile(mgatris.c, $(MESADRVSRCDIR)/mga)
 LinkSourceFile(mgavb.c, $(MESADRVSRCDIR)/mga)
 LinkSourceFile(mga_xmesa.c, $(MESADRVSRCDIR)/mga)
