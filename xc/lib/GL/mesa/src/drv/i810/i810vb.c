@@ -34,6 +34,9 @@
 #include "swrast_setup/swrast_setup.h"
 #include "tnl/t_context.h"
 
+#include "i810screen.h"
+#include "i810_dri.h"
+
 #include "i810context.h"
 #include "i810vb.h"
 #include "i810ioctl.h"

@@ -205,16 +205,17 @@ static const char *drmSymbols[] = {
    "drmAgpRelease",
    "drmAvailable",
    "drmAuthMagic",
+   "drmCommandNone",
+   "drmCommandRead",
+   "drmCommandWrite",
+   "drmCommandWriteRead",
    "drmCreateContext",
    "drmCtlInstHandler",
    "drmDestroyContext",
    "drmFreeVersion",
    "drmGetInterruptFromBusID",
+   "drmGetLibVersion",
    "drmGetVersion",
-   "drmI810CleanupDma",
-   "drmI810InitDma",
-   "drmI830CleanupDma",
-   "drmI830InitDma",
    NULL
 };
 
@@ -2014,7 +2015,7 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
       pI810->directRenderingEnabled = I810DRIFinishScreenInit(pScreen);
    }
 #ifdef XvMCExtension
-   if (pI810->directRenderingEnabled) {
+   if ((pI810->directRenderingEnabled) && (pI810->numSurfaces)) {
       /* Initialize the hardware motion compensation code */
       I810InitMC(pScreen);
    }

@@ -79,9 +79,10 @@ int RADEON_DEBUG = (0
 
 /* Return the width and height of the current color buffer.
  */
-static void radeonGetBufferSize( GLcontext *ctx,
+static void radeonGetBufferSize( GLframebuffer *buffer,
 				   GLuint *width, GLuint *height )
 {
+   GET_CURRENT_CONTEXT(ctx);
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
    LOCK_HARDWARE( rmesa );
@@ -230,6 +231,7 @@ static const struct gl_pipeline_stage *radeon_pipeline[] = {
 static void radeonInitDriverFuncs( GLcontext *ctx )
 {
     ctx->Driver.GetBufferSize		= radeonGetBufferSize;
+    ctx->Driver.ResizeBuffers           = _swrast_alloc_buffers;
     ctx->Driver.GetString		= radeonGetString;
     ctx->Driver.Finish			= radeonFinish;
     ctx->Driver.Flush			= radeonFlush;
@@ -580,6 +582,7 @@ radeonOpenFullScreen( __DRIcontextPrivate *driContextPriv )
 {
 #if 0
    radeonContextPtr rmesa = (radeonContextPtr)driContextPriv->driverPrivate;
+   drmRadeonFullScreenType fs;
    GLint ret;
 
    /* FIXME: Do we need to check this?
@@ -592,7 +595,9 @@ radeonOpenFullScreen( __DRIcontextPrivate *driContextPriv )
 
    /* Ignore errors.  If this fails, we simply don't do page flipping.
     */
-   ret = drmRadeonFullScreen( rmesa->driFd, GL_TRUE );
+   fs.func = RADEON_INIT_FULLSCREEN;
+   ret = drmCommandWrite( rmesa->driFd, DRM_RADEON_FULL_SCREEN,
+                          &fs, sizeof(drmRadeonFullScreenType) );
 
    UNLOCK_HARDWARE( rmesa );
 
@@ -608,13 +613,16 @@ radeonCloseFullScreen( __DRIcontextPrivate *driContextPriv )
 {
 #if 0
    radeonContextPtr rmesa = (radeonContextPtr)driContextPriv->driverPrivate;
+   drmRadeonFullScreenType fs;
 
    LOCK_HARDWARE( rmesa );
    radeonWaitForIdleLocked( rmesa );
 
    /* Don't care if this fails, we're not page flipping anymore.
     */
-   drmRadeonFullScreen( rmesa->driFd, GL_FALSE );
+   fs.func = RADEON_CLEANUP_FULLSCREEN;
+   drmCommandWrite( rmesa->driFd, DRM_RADEON_FULL_SCREEN,
+                    &fs, sizeof(drmRadeonFullScreenType) );
 
    UNLOCK_HARDWARE( rmesa );
 
