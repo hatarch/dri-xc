@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis310_accel.c,v 1.9 2003/08/07 12:52:23 twini Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis310_accel.c,v 1.12 2003/08/26 16:38:01 twini Exp $ */
 /*
  * 2D Acceleration for SiS 315 and Xabre series
  * (315/550/650/740/M650/651/652/M652/330/660/M660/760/M760)
@@ -24,6 +24,7 @@
  * PERFORMANCE OF THIS SOFTWARE.
  *
  * Based on sis300_accel.c
+ * 2003/08/18: Rewritten for using VRAM command queue (TW)
  *
  * Author:  	Thomas Winischhofer <thomas@winischhofer.net>
  *
@@ -49,28 +50,35 @@
 #define HEADOFFSET 	(pSiS->dhmOffset)
 #endif
 
-#undef TRAP     	/* Use/Don't use Trapezoid Fills 
-			 * DOES NOT WORK. XAA eventually provides illegal 
-			 * trapezoid data (left and right edges cross each 
+#undef TRAP     	/* Use/Don't use Trapezoid Fills
+			 * DOES NOT WORK. XAA sometimes provides illegal
+			 * trapezoid data (left and right edges cross each
 			 * other) which causes drawing errors. Since
 			 * checking the trapezoid for such a case is very
 			 * time-intensive, it is faster to let it be done
 			 * by the generic polygon functions.
+			 * Does not work on XABRE at all, hangs the engine.
+			 * Even with correct trapezoids, this is slower than
+			 * doing it by the CPU.
                          */
 
-#define CTSCE           /* Use/Don't use CPUToScreenColorExpand. Slower than the 
- 			 * CPU sometimes, so we disable this on SiS650/740 where
-			 * we know that we're running on a P4.
+#undef CTSCE          	/* Use/Don't use CPUToScreenColorExpand. Disabled
+			 * because it is slower than doing it by the CPU.
+			 * Indirect mode does not work in VRAM queue mode.
+			 * Does not work on Xabre (even in MMIO mode).
+			 */
+#define CTSCE_DIRECT    /* Use direct method - This works (on both 315 and Xabre at
+			 * least in VRAM queue mode) but we don't use this either,
+			 * because it's slower than doing it by the CPU. (Using it
+			 * would require defining CTSCE)
 			 */
 
-#undef INCL_RENDER	/* Use/Don't use RENDER extension acceleration 
-			 * DOES NOT WORK. The hardware does not support
-			 * ARGB textures, but Alpha Blended BitBlits with
-			 * a static alpha value only. This is completely
-			 * useless as XFree does not provide any environment
-			 * for such a function. The code is kept regardless
-			 * as XFree 5 might support translucent windows where
-			 * this function could make sense.
+#undef STSCE    	/* Use/Don't use ScreenToScreenColorExpand - does not work,
+  			 * see comments below.
+			 */
+
+#undef INCL_RENDER	/* Use/Don't use RENDER extension acceleration
+			 * Should work, but how do I test this?
 			 */
 
 #ifdef INCL_RENDER
@@ -123,7 +131,23 @@ static void SiSSubsequentMonoPatternFillTrap(ScrnInfoPtr pScrn,
                                 int left, int dxL, int dyL, int eL,
 	                        int right, int dxR, int dyR, int eR);
 #endif
+#ifdef STSCE
+static void SiSSetupForScreenToScreenColorExpand(ScrnInfoPtr pScrn,
+                                int fg, int bg,
+                                int rop, unsigned int planemask);
+static void SiSSubsequentScreenToScreenColorExpand(ScrnInfoPtr pScrn,
+                                int x, int y, int w, int h,
+                                int srcx, int srcy, int skipleft);
+#endif
 #ifdef CTSCE
+#ifdef CTSCE_DIRECT
+static void SiSSetupForCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
+                                int fg, int bg, int rop,
+                                unsigned int planemask);
+static void SiSSubsequentCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
+                                int x, int y, int w, int h,
+                                int skipleft);
+#else
 static void SiSSetupForScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
                                 int fg, int bg, int rop,
                                 unsigned int planemask);
@@ -131,6 +155,7 @@ static void SiSSubsequentScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
                                 int x, int y, int w, int h,
                                 int skipleft);
 static void SiSSubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno);
+#endif
 #endif
 #ifdef INCL_RENDER
 #ifdef RENDER
@@ -168,12 +193,14 @@ SiSInitializeAccelerator(ScrnInfoPtr pScrn)
 	SISPtr  pSiS = SISPTR(pScrn);
 
 	pSiS->DoColorExpand = FALSE;
+	pSiS->alphaBlitBusy = FALSE;
+#ifndef SISVRAMQ
 	if(pSiS->ChipFlags & SiSCF_Integrated) {
-        /* CmdQueLen = ((128 * 1024) / 4) - 64; - decreases system latecy dramatically */
 	   CmdQueLen = 0;
         } else {
-	   CmdQueLen = ((128 * 1024) / 4) - 64; 
+	   CmdQueLen = ((128 * 1024) / 4) - 64;
         }
+#endif
 }
 
 Bool
@@ -187,7 +214,11 @@ SiS315AccelInit(ScreenPtr pScreen)
 	int             UsableFbSize;
 	unsigned char   *AvailBufBase;
 	BoxRec          Avail;
+#ifdef CTSCE
+#ifndef CTSCE_DIRECT
 	int             i;
+#endif
+#endif	
 
 	pSiS->AccelInfoPtr = infoPtr = XAACreateInfoRec();
 	if (!infoPtr)
@@ -215,7 +246,10 @@ SiS315AccelInit(ScreenPtr pScreen)
 	infoPtr->SetupForSolidFill = SiSSetupForSolidFill;
 	infoPtr->SubsequentSolidFillRect = SiSSubsequentSolidFillRect;
 #ifdef TRAP
-	infoPtr->SubsequentSolidFillTrap = SiSSubsequentSolidFillTrap;
+	if((pSiS->Chipset != PCI_CHIP_SIS660) &&
+	   (pSiS->Chipset != PCI_CHIP_SIS330)) {
+	   infoPtr->SubsequentSolidFillTrap = SiSSubsequentSolidFillTrap;
+	}
 #endif
 	infoPtr->SolidFillFlags = NO_PLANEMASK;
 
@@ -236,7 +270,10 @@ SiS315AccelInit(ScreenPtr pScreen)
 	infoPtr->SetupForMono8x8PatternFill = SiSSetupForMonoPatternFill;
 	infoPtr->SubsequentMono8x8PatternFillRect = SiSSubsequentMonoPatternFill;
 #ifdef TRAP
-	infoPtr->SubsequentMono8x8PatternFillTrap = SiSSubsequentMonoPatternFillTrap;
+        if((pSiS->Chipset != PCI_CHIP_SIS660) &&
+	   (pSiS->Chipset != PCI_CHIP_SIS330)) {
+	   infoPtr->SubsequentMono8x8PatternFillTrap = SiSSubsequentMonoPatternFillTrap;
+	}
 #endif
 	infoPtr->Mono8x8PatternFillFlags = NO_PLANEMASK |
 					   HARDWARE_PATTERN_SCREEN_ORIGIN |
@@ -244,9 +281,12 @@ SiS315AccelInit(ScreenPtr pScreen)
 					   NO_TRANSPARENCY |
 					   BIT_ORDER_IN_BYTE_MSBFIRST ;
 
-#if 0
+#ifdef STSCE
 	/* Screen To Screen Color Expand */
-	/* TW: The hardware does not support this the way we need it */
+	/* The hardware does not support this the way we need it, because
+	 * the mono-bitmap is not provided with a pitch of (width), but
+	 * with a pitch of scrnOffset (= width * bpp / 8).
+	 */
 	infoPtr->SetupForScreenToScreenColorExpandFill =
 	    			SiSSetupForScreenToScreenColorExpand;
 	infoPtr->SubsequentScreenToScreenColorExpandFill =
@@ -255,20 +295,49 @@ SiS315AccelInit(ScreenPtr pScreen)
 	                                              BIT_ORDER_IN_BYTE_MSBFIRST ;
 #endif
 
-	/* per-scanline color expansion - indirect method */
-	pSiS->ColorExpandBufferNumber = 16;
-	pSiS->ColorExpandBufferCountMask = 0x0F;
-	pSiS->PerColorExpandBufferSize = ((pScrn->virtualX + 31)/32) * 4;
 #ifdef CTSCE
-        /* 650, 740, 660: We don't use this, it's much slower than doing it by the CPU.
-	 * On 650, 740, 660 we know that we are running on a P4; for other chipsets like
-	 * 315, we don't. On 550, this should be faster than the CPU in any case.
-	 * I now disabled this for the Xabre as well; people owning a "high speed 3D" card
-	 * have presumably CPUs fast enough.
+#ifdef CTSCE_DIRECT
+	/* CPU color expansion - direct method
+	 *
+	 * We somewhat fake this function here in the following way:
+	 * XAA copies its mono-bitmap data not into an aperture, but
+	 * into our video RAM buffer. We then do a ScreenToScreen
+	 * color expand.
+	 * Unfortunately, XAA sends the data to the aperture AFTER
+	 * the call to Subsequent(), therefore we do not execute the
+	 * command in Subsequent, but in the following call to Sync().
+	 * (Hence, the SYNC_AFTER_COLOR_EXPAND flag MUST BE SET)
+	 *
+	 * This is slower than doing it by the CPU.
 	 */
+
+	 pSiS->ColorExpandBufferNumber = 48;
+	 pSiS->PerColorExpandBufferSize = ((pScrn->virtualX + 31)/32) * 4;
+	 infoPtr->SetupForCPUToScreenColorExpandFill = SiSSetupForCPUToScreenColorExpandFill;
+	 infoPtr->SubsequentCPUToScreenColorExpandFill = SiSSubsequentCPUToScreenColorExpandFill;
+	 infoPtr->ColorExpandRange = pSiS->ColorExpandBufferNumber * pSiS->PerColorExpandBufferSize;
+	 infoPtr->CPUToScreenColorExpandFillFlags =
+	     NO_PLANEMASK |
+	     CPU_TRANSFER_PAD_DWORD |
+	     SCANLINE_PAD_DWORD |
+	     BIT_ORDER_IN_BYTE_MSBFIRST |
+	     LEFT_EDGE_CLIPPING |
+	     SYNC_AFTER_COLOR_EXPAND;
+#else
+        /* CPU color expansion - per-scanline / indirect method
+	 *
+	 * SLOW! SLOWER! SLOWEST!
+	 *
+	 * Does not work on XABRE, hangs the engine (both VRAM and MMIO).
+	 * Does not work in VRAM queue mode.
+	 */
+#ifndef SISVRAMQ
         if((pSiS->Chipset != PCI_CHIP_SIS650) &&
 	   (pSiS->Chipset != PCI_CHIP_SIS660) &&
 	   (pSiS->Chipset != PCI_CHIP_SIS330)) {
+	   pSiS->ColorExpandBufferNumber = 16;
+	   pSiS->ColorExpandBufferCountMask = 0x0F;
+	   pSiS->PerColorExpandBufferSize = ((pScrn->virtualX + 31)/32) * 4;
 	   infoPtr->NumScanlineColorExpandBuffers = pSiS->ColorExpandBufferNumber;
 	   infoPtr->ScanlineColorExpandBuffers = (unsigned char **)&pSiS->ColorExpandBufferAddr[0];
 	   infoPtr->SetupForScanlineCPUToScreenColorExpandFill = SiSSetupForScanlineCPUToScreenColorExpandFill;
@@ -280,30 +349,40 @@ SiS315AccelInit(ScreenPtr pScreen)
 	     SCANLINE_PAD_DWORD |
 	     BIT_ORDER_IN_BYTE_MSBFIRST |
 	     LEFT_EDGE_CLIPPING;
+	} else {
+#endif
+	   pSiS->ColorExpandBufferNumber = 0;
+	   pSiS->PerColorExpandBufferSize = 0;
+#ifndef SISVRAMQ
 	}
+#endif
+#endif
+#else
+        pSiS->ColorExpandBufferNumber = 0;
+	pSiS->PerColorExpandBufferSize = 0;
 #endif
 
 #ifdef INCL_RENDER
 #ifdef RENDER
-        /* Render - DOES NOT WORK */
+        /* Render (can later also be used for Translucent windows with constant Alpha) */
         if((pScrn->bitsPerPixel == 16) || (pScrn->bitsPerPixel == 32)) {
            infoPtr->SetupForCPUToScreenAlphaTexture = SiSSetupForCPUToScreenAlphaTexture;
 	   infoPtr->SubsequentCPUToScreenAlphaTexture = SiSSubsequentCPUToScreenTexture;
 	   infoPtr->CPUToScreenAlphaTextureFormats = SiSAlphaTextureFormats;
-	   infoPtr->CPUToScreenAlphaTextureFlags = XAA_RENDER_NO_TILE |
-	   					   XAA_RENDER_NO_SRC_ALPHA;
-	   
+	   infoPtr->CPUToScreenAlphaTextureFlags = XAA_RENDER_NO_TILE;
+
            infoPtr->SetupForCPUToScreenTexture = SiSSetupForCPUToScreenTexture;
            infoPtr->SubsequentCPUToScreenTexture = SiSSubsequentCPUToScreenTexture;
            infoPtr->CPUToScreenTextureFormats = SiSTextureFormats;
 	   infoPtr->CPUToScreenTextureFlags = XAA_RENDER_NO_TILE;
+	   xf86DrvMsg(pScrn->scrnIndex, X_INFO, "RENDER acceleration enabled\n");
 	}
 #endif
-#endif	
+#endif
 
 #ifdef SISDUALHEAD
-	if (pSiS->DualHeadMode) {
-		infoPtr->RestoreAccelState = SiSRestoreAccelState;
+	if(pSiS->DualHeadMode) {
+	   infoPtr->RestoreAccelState = SiSRestoreAccelState;
 	}
 #endif
 
@@ -313,7 +392,7 @@ SiS315AccelInit(ScreenPtr pScreen)
 
 	reservedFbSize = (pSiS->ColorExpandBufferNumber
 			   * pSiS->PerColorExpandBufferSize);
-        /* TW: New for MaxXFBmem Option */
+
 	UsableFbSize = topFB - reservedFbSize;
 	/* Layout:
 	 * |--------------++++++++++++++++++++^************==========~~~~~~~~~~~~|
@@ -321,31 +400,39 @@ SiS315AccelInit(ScreenPtr pScreen)
 	 *                                 topFB
 	 */
 	AvailBufBase = pSiS->FbBase + UsableFbSize;
-	for (i = 0; i < pSiS->ColorExpandBufferNumber; i++) {
-		pSiS->ColorExpandBufferAddr[i] = AvailBufBase + 
+#ifdef CTSCE
+	if(pSiS->ColorExpandBufferNumber) {
+#ifdef CTSCE_DIRECT
+	   infoPtr->ColorExpandBase = (unsigned char *)AvailBufBase;
+	   pSiS->ColorExpandBase = UsableFbSize;
+#else
+	   for(i = 0; i < pSiS->ColorExpandBufferNumber; i++) {
+	      pSiS->ColorExpandBufferAddr[i] = AvailBufBase +
 		    i * pSiS->PerColorExpandBufferSize;
-		pSiS->ColorExpandBufferScreenOffset[i] = UsableFbSize +
+	      pSiS->ColorExpandBufferScreenOffset[i] = UsableFbSize +
 		    i * pSiS->PerColorExpandBufferSize;
+	   }
+#endif
 	}
+#endif
 	Avail.x1 = 0;
 	Avail.y1 = 0;
 	Avail.x2 = pScrn->displayWidth;
-	Avail.y2 = UsableFbSize
-	    / (pScrn->displayWidth * pScrn->bitsPerPixel/8) - 1;
-	if (Avail.y2 < 0)
-		Avail.y2 = 32767;
-	if (Avail.y2 < pScrn->currentMode->VDisplay) {
-		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-			"Not enough video RAM for accelerator. At least "
-			"%dKB needed, %dKB available\n",
-			((((pScrn->displayWidth * pScrn->bitsPerPixel/8)   /* TW: +8 for make it sure */
-			     * pScrn->currentMode->VDisplay) + reservedFbSize) / 1024) + 8,
-			pSiS->maxxfbmem/1024);
-		pSiS->NoAccel = TRUE;
-		pSiS->NoXvideo = TRUE;
-		XAADestroyInfoRec(pSiS->AccelInfoPtr);
-		pSiS->AccelInfoPtr = NULL;
-		return FALSE;
+	Avail.y2 = UsableFbSize / (pScrn->displayWidth * pScrn->bitsPerPixel/8) - 1;
+
+	if(Avail.y2 < 0) Avail.y2 = 32767;
+	if(Avail.y2 < pScrn->currentMode->VDisplay) {
+	   xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+		"Not enough video RAM for accelerator. At least "
+		"%dKB needed, %dKB available\n",
+		((((pScrn->displayWidth * pScrn->bitsPerPixel/8)   /* +8 for make it sure */
+		     * pScrn->currentMode->VDisplay) + reservedFbSize) / 1024) + 8,
+		pSiS->maxxfbmem/1024);
+	   pSiS->NoAccel = TRUE;
+	   pSiS->NoXvideo = TRUE;
+	   XAADestroyInfoRec(pSiS->AccelInfoPtr);
+	   pSiS->AccelInfoPtr = NULL;
+	   return FALSE;
 	}
 
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
@@ -364,7 +451,18 @@ SiSSync(ScrnInfoPtr pScrn)
 
 	PDEBUG(ErrorF("SiSSync()\n"));
 
+#ifdef CTSCE
+#ifdef CTSCE_DIRECT
+	if(pSiS->DoColorExpand) {
+	   SiSDoCMD
+	   pSiS->ColorExpandBusy = TRUE;
+	}
+#endif
+#endif
+
 	pSiS->DoColorExpand = FALSE;
+	pSiS->alphaBlitBusy = FALSE;
+
 	SiSIdle
 }
 
@@ -374,8 +472,8 @@ SiSRestoreAccelState(ScrnInfoPtr pScrn)
 {
 	SISPtr pSiS = SISPTR(pScrn);
 
-	/* TW: We don't need to do anything special here */
-	pSiS->DoColorExpand = FALSE;
+	pSiS->ColorExpandBusy = FALSE;
+	pSiS->alphaBlitBusy = FALSE;
 	SiSIdle
 }
 #endif
@@ -430,24 +528,31 @@ static void SiSSetupForScreenToScreenCopy(ScrnInfoPtr pScrn,
 	PDEBUG(ErrorF("Setup ScreenCopy(%d, %d, 0x%x, 0x%x, 0x%x)\n",
 			xdir, ydir, rop, planemask, trans_color));
 
-	/* "AGP base" - color depth depending value (see sis_vga.c) */
+#ifdef SISVRAMQ
+        SiSSetupDSTColorDepth(pSiS->SiS310_AccelDepth);
+	SiSCheckQueue(16 * 2);
+	SiSSetupSRCPitchDSTRect(pSiS->scrnOffset, pSiS->scrnOffset, -1)
+#else
 	SiSSetupDSTColorDepth(pSiS->DstColor);
-	/* SRC pitch */
 	SiSSetupSRCPitch(pSiS->scrnOffset)
-	/* DST pitch and height (-1 for disabling merge-clipping) */
 	SiSSetupDSTRect(pSiS->scrnOffset, -1)
+#endif
+
 	/* Init CommandReg and set ROP */
-	if (trans_color != -1) {
-		SiSSetupROP(0x0A)
-		SiSSetupSRCTrans(trans_color)
-		SiSSetupCMDFlag(TRANSPARENT_BITBLT)
+	if(trans_color != -1) {
+	   SiSSetupROP(0x0A)
+	   SiSSetupSRCTrans(trans_color)
+	   SiSSetupCMDFlag(TRANSPARENT_BITBLT)
 	} else {
-	        SiSSetupROP(sisALUConv[rop])
-		/* Set command - not needed, both 0 */
-		/* SiSSetupCMDFlag(BITBLT | SRCVIDEO) */
+	   SiSSetupROP(sisALUConv[rop])
+	   /* Set command - not needed, both 0 */
+	   /* SiSSetupCMDFlag(BITBLT | SRCVIDEO) */
 	}
-	/* Set some color depth depending value (see sis_vga.c) */
+
+#ifndef SISVRAMQ
+        /* Set some color depth depending value (see sis_vga.c) */
 	SiSSetupCMDFlag(pSiS->SiS310_AccelDepth)
+#endif
 
 	/* The chip is smart enough to know the direction */
 }
@@ -485,25 +590,33 @@ static void SiSSubsequentScreenToScreenCopy(ScrnInfoPtr pScrn,
 	      dst_y -= mymin;
 	   }
 	} else { 
-	   if (src_y >= 2048) {
-		srcbase = pSiS->scrnOffset * src_y;
-		src_y = 0;
+	   if(src_y >= 2048) {
+	      srcbase = pSiS->scrnOffset * src_y;
+	      src_y = 0;
 	   }
-	   if ((dst_y >= pScrn->virtualY) || (dst_y >= 2048)) {
-		dstbase = pSiS->scrnOffset * dst_y;
-		dst_y = 0;
+	   if((dst_y >= pScrn->virtualY) || (dst_y >= 2048)) {
+	      dstbase = pSiS->scrnOffset * dst_y;
+	      dst_y = 0;
 	   }
 	}
 #ifdef SISDUALHEAD
 	srcbase += HEADOFFSET;
 	dstbase += HEADOFFSET;
 #endif
+
+#ifdef SISVRAMQ
+	SiSCheckQueue(16 * 3);
+        SiSSetupSRCDSTBase(srcbase, dstbase)
+	SiSSetupSRCDSTXY(src_x, src_y, dst_x, dst_y)
+	SiSSetRectDoCMD(width,height)
+#else
 	SiSSetupSRCBase(srcbase);
 	SiSSetupDSTBase(dstbase);
 	SiSSetupRect(width, height)
 	SiSSetupSRCXY(src_x, src_y)
 	SiSSetupDSTXY(dst_x, dst_y)
 	SiSDoCMD
+#endif
 }
 
 static void
@@ -520,11 +633,20 @@ SiSSetupForSolidFill(ScrnInfoPtr pScrn, int color,
 	      rop = 5;  /* NOOP */
 	   }
 	}
-	SiSSetupPATFG(color)
+
+#ifdef SISVRAMQ
+	SiSSetupDSTColorDepth(pSiS->SiS310_AccelDepth);
+	SiSCheckQueue(16 * 1);
+	SiSSetupPATFGDSTRect(color, pSiS->scrnOffset, -1)
+	SiSSetupROP(sisPatALUConv[rop])
+	SiSSetupCMDFlag(PATFG)
+#else
+  	SiSSetupPATFG(color)
 	SiSSetupDSTRect(pSiS->scrnOffset, -1)
 	SiSSetupDSTColorDepth(pSiS->DstColor);
 	SiSSetupROP(sisPatALUConv[rop])
 	SiSSetupCMDFlag(PATFG | pSiS->SiS310_AccelDepth)
+#endif
 }
 
 static void
@@ -537,28 +659,38 @@ SiSSubsequentSolidFillRect(ScrnInfoPtr pScrn,
 	PDEBUG(ErrorF("Subsequent SolidFillRect(%d, %d, %d, %d)\n",
 					x, y, w, h));
 	dstbase = 0;
-	if (y >= 2048) {
-		dstbase=pSiS->scrnOffset*y;
-		y = 0;
+	if(y >= 2048) {
+	   dstbase = pSiS->scrnOffset * y;
+	   y = 0;
 	}
 #ifdef SISDUALHEAD
 	dstbase += HEADOFFSET;
 #endif
-	SiSSetupDSTBase(dstbase)
-	SiSSetupDSTXY(x,y)
-	SiSSetupRect(w,h)
+
 	pSiS->CommandReg &= ~(T_XISMAJORL | T_XISMAJORR |
 	                      T_L_X_INC | T_L_Y_INC |
 	                      T_R_X_INC | T_R_Y_INC |
 			      TRAPAZOID_FILL);
-	SiSSetupCMDFlag(BITBLT)
+
+	/* SiSSetupCMDFlag(BITBLT)  - BITBLT = 0 */
+
+#ifdef SISVRAMQ
+	SiSCheckQueue(16 * 2)
+	SiSSetupDSTXYRect(x,y,w,h)
+	SiSSetupDSTBaseDoCMD(dstbase)
+#else
+	SiSSetupDSTBase(dstbase)
+	SiSSetupDSTXY(x,y)
+	SiSSetupRect(w,h)
 	SiSDoCMD
+#endif
 }
 
 /* Trapezoid */
 /* This would work better if XAA would provide us with valid trapezoids.
  * In fact, with small trapezoids the left and the right edge often cross
  * each other which causes drawing errors (filling over whole scanline).
+ * DOES NOT WORK ON XABRE, HANGS THE ENGINE.
  */
 #ifdef TRAP
 static void
@@ -568,19 +700,21 @@ SiSSubsequentSolidFillTrap(ScrnInfoPtr pScrn, int y, int h,
 {
 	SISPtr  pSiS = SISPTR(pScrn);
 	long dstbase;
-#if 0
-	float kL, kR;
-#endif
 
 	dstbase = 0;
-	if (y >= 2048) {
-		dstbase=pSiS->scrnOffset*y;
-		y = 0;
+	if(y >= 2048) {
+	   dstbase = pSiS->scrnOffset * y;
+	   y = 0;
 	}
 #ifdef SISDUALHEAD
 	dstbase += HEADOFFSET;
 #endif
+
+#ifdef SISVRAMQ	/* Not optimized yet */
+	SiSCheckQueue(16 * 10)
+#else
 	SiSSetupDSTBase(dstbase)
+#endif
 
 #if 1
 	SiSSetupPATFG(0xff0000) /* FOR TESTING */
@@ -595,60 +729,41 @@ SiSSubsequentSolidFillTrap(ScrnInfoPtr pScrn, int y, int h,
         xf86DrvMsg(0, X_INFO, "Trap (%d %d %d %d) dxL %d dyL %d eL %d   dxR %d dyR %d eR %d\n",
 		left, right, y, h, dxL, dyL, eL, dxR, dyR, eR);
 
-	/* Unfortunately, we must check if the right and the left edge
-	 * cross each other...  INCOMPLETE (equation wrong)
-	 */
-#if 0
-	if (dxL == 0) kL = 0;
-	else kL = (float)dyL / (float)dxL;
-	if (dxR == 0) kR = 0;
-	else kR = (float)dyR / (float)dxR;
-	xf86DrvMsg(0, X_INFO, "kL %f kR %f!\n", kL, kR);
-	if ( (kR != kL) &&
-	     (!(kR == 0 && kL == 0)) &&
-	     (!(kR <  0 && kL >  0)) ) {
-	   xf86DrvMsg(0, X_INFO, "Inside if (%f - %d)\n", ( kL * ( ( ((float)right - (float)left) / (kL - kR) ) - left) + y), h+y);
-           if ( ( ( kL * ( ( ((float)right - (float)left) / (kL - kR) ) - (float)left) + (float)y) < (h + y) ) ) {
-	     xf86DrvMsg(0, X_INFO, "Cross detected!\n");
-	   }
-	}
-#endif
-
 	/* Determine egde angles */
-	if (dxL < 0) { dxL = -dxL; }
-	else { SiSSetupCMDFlag(T_L_X_INC) }
-	if (dxR < 0) { dxR = -dxR; }
-	else { SiSSetupCMDFlag(T_R_X_INC) }
+	if(dxL < 0) 	{ dxL = -dxL; }
+	else 		{ SiSSetupCMDFlag(T_L_X_INC) }
+	if(dxR < 0) 	{ dxR = -dxR; }
+	else 		{ SiSSetupCMDFlag(T_R_X_INC) }
 
 	/* (Y direction always positive - do this anyway) */
-	if (dyL < 0) { dyL = -dyL; }
-	else { SiSSetupCMDFlag(T_L_Y_INC) }
-	if (dyR < 0) { dyR = -dyR; }
-	else { SiSSetupCMDFlag(T_R_Y_INC) }
+	if(dyL < 0) 	{ dyL = -dyL; }
+	else 		{ SiSSetupCMDFlag(T_L_Y_INC) }
+	if(dyR < 0) 	{ dyR = -dyR; }
+	else 		{ SiSSetupCMDFlag(T_R_Y_INC) }
 
 	/* Determine major axis */
-	if (dxL >= dyL) {      /* X is major axis */
-		SiSSetupCMDFlag(T_XISMAJORL)
-	}
-	if (dxR >= dyR) {      /* X is major axis */
-		SiSSetupCMDFlag(T_XISMAJORR)
-	}
-
-	/* Set up deltas */
-	SiSSetupdL(dxL, dyL)
-	SiSSetupdR(dxR, dyR)
-
-	/* Set up y, h, left, right */
-	SiSSetupYH(y,h)
-	SiSSetupLR(left,right)
-
-	/* Set up initial error term */
-	SiSSetupEL(eL)
-	SiSSetupER(eR)
+	if(dxL >= dyL) {  SiSSetupCMDFlag(T_XISMAJORL) }
+	if(dxR >= dyR) {  SiSSetupCMDFlag(T_XISMAJORR) }
 
 	SiSSetupCMDFlag(TRAPAZOID_FILL);
 
+#ifdef SISVRAMQ
+	SiSSetupYHLR(y, h, left, right)
+	SiSSetupdLdR(dxL, dyL, dxR, dyR)
+	SiSSetupELER(eL, eR)
+	SiSSetupDSTBaseDoCMD(dstbase)
+#else
+	/* Set up deltas */
+	SiSSetupdL(dxL, dyL)
+	SiSSetupdR(dxR, dyR)
+	/* Set up y, h, left, right */
+	SiSSetupYH(y, h)
+	SiSSetupLR(left, right)
+	/* Set up initial error term */
+	SiSSetupEL(eL)
+	SiSSetupER(eR)
 	SiSDoCMD
+#endif
 }
 #endif
 
@@ -660,13 +775,21 @@ SiSSetupForSolidLine(ScrnInfoPtr pScrn, int color, int rop,
 
 	PDEBUG(ErrorF("Setup SolidLine(0x%x, 0x%x, 0x%x)\n",
 					color, rop, planemask));
-
+#ifdef SISVRAMQ
+	SiSSetupDSTColorDepth(pSiS->SiS310_AccelDepth);
+	SiSCheckQueue(16 * 3);
+        SiSSetupLineCountPeriod(1, 1)
+	SiSSetupPATFGDSTRect(color, pSiS->scrnOffset, -1)
+	SiSSetupROP(sisPatALUConv[rop])
+	SiSSetupCMDFlag(PATFG | LINE)
+#else
 	SiSSetupLineCount(1)
 	SiSSetupPATFG(color)
 	SiSSetupDSTRect(pSiS->scrnOffset, -1)
-	SiSSetupDSTColorDepth(pSiS->DstColor);
+	SiSSetupDSTColorDepth(pSiS->DstColor)
 	SiSSetupROP(sisPatALUConv[rop])
 	SiSSetupCMDFlag(PATFG | LINE | pSiS->SiS310_AccelDepth)
+#endif
 }
 
 static void
@@ -682,24 +805,31 @@ SiSSubsequentSolidTwoPointLine(ScrnInfoPtr pScrn,
 	dstbase = 0;
 	miny = (y1 > y2) ? y2 : y1;
 	maxy = (y1 > y2) ? y1 : y2;
-	if (maxy >= 2048) {
-		dstbase = pSiS->scrnOffset*miny;
-		y1 -= miny;
-		y2 -= miny;
+	if(maxy >= 2048) {
+	   dstbase = pSiS->scrnOffset*miny;
+	   y1 -= miny;
+	   y2 -= miny;
 	}
 #ifdef SISDUALHEAD
 	dstbase += HEADOFFSET;
 #endif
-	SiSSetupDSTBase(dstbase)
 
+	if(flags & OMIT_LAST) {
+	   SiSSetupCMDFlag(NO_LAST_PIXEL)
+	} else {
+	   pSiS->CommandReg &= ~(NO_LAST_PIXEL);
+	}
+
+#ifdef SISVRAMQ
+	SiSCheckQueue(16 * 2);
+        SiSSetupX0Y0X1Y1(x1,y1,x2,y2)
+	SiSSetupDSTBaseDoCMD(dstbase)
+#else
+	SiSSetupDSTBase(dstbase)
 	SiSSetupX0Y0(x1,y1)
 	SiSSetupX1Y1(x2,y2)
-	if (flags & OMIT_LAST) {
-		SiSSetupCMDFlag(NO_LAST_PIXEL)
-	} else {
-		pSiS->CommandReg &= ~(NO_LAST_PIXEL);
-	}
 	SiSDoCMD
+#endif
 }
 
 static void
@@ -714,22 +844,32 @@ SiSSubsequentSolidHorzVertLine(ScrnInfoPtr pScrn,
 
 	len--; /* starting point is included! */
 	dstbase = 0;
-	if ((y >= 2048) || ((y + len) >= 2048)) {
-		dstbase = pSiS->scrnOffset * y;
-		y = 0;
+	if((y >= 2048) || ((y + len) >= 2048)) {
+	   dstbase = pSiS->scrnOffset * y;
+	   y = 0;
 	}
 #ifdef SISDUALHEAD
 	dstbase += HEADOFFSET;
 #endif
-	SiSSetupDSTBase(dstbase)
 
-	SiSSetupX0Y0(x,y)
-	if (dir == DEGREES_0) {
-		SiSSetupX1Y1(x + len, y);
+#ifdef SISVRAMQ
+	SiSCheckQueue(16 * 2);
+    	if(dir == DEGREES_0) {
+	   SiSSetupX0Y0X1Y1(x, y, (x + len), y)
 	} else {
-		SiSSetupX1Y1(x, y + len);
+	   SiSSetupX0Y0X1Y1(x, y, x, (y + len))
+	}
+	SiSSetupDSTBaseDoCMD(dstbase)
+#else
+	SiSSetupDSTBase(dstbase)
+	SiSSetupX0Y0(x,y)
+	if(dir == DEGREES_0) {
+	   SiSSetupX1Y1(x + len, y);
+	} else {
+	   SiSSetupX1Y1(x, y + len);
 	}
 	SiSDoCMD
+#endif
 }
 
 static void
@@ -742,21 +882,34 @@ SiSSetupForDashedLine(ScrnInfoPtr pScrn,
 	PDEBUG(ErrorF("Setup DashedLine(0x%x, 0x%x, 0x%x, 0x%x, %d, 0x%x:%x)\n",
 			fg, bg, rop, planemask, length, *(pattern+4), *pattern));
 
+#ifdef SISVRAMQ
+	SiSSetupDSTColorDepth(pSiS->SiS310_AccelDepth);
+	SiSCheckQueue(16 * 3);
+ 	SiSSetupLineCountPeriod(1, length-1)
+	SiSSetupStyle(*pattern,*(pattern+4))
+	SiSSetupPATFGDSTRect(fg, pSiS->scrnOffset, -1)
+#else
 	SiSSetupLineCount(1)
 	SiSSetupDSTRect(pSiS->scrnOffset, -1)
 	SiSSetupDSTColorDepth(pSiS->DstColor);
 	SiSSetupStyleLow(*pattern)
 	SiSSetupStyleHigh(*(pattern+4))
-	SiSSetupStylePeriod(length-1);	
-	SiSSetupROP(sisPatALUConv[rop])
+	SiSSetupStylePeriod(length-1);
 	SiSSetupPATFG(fg)
+#endif
+
+	SiSSetupROP(sisPatALUConv[rop])
+
 	SiSSetupCMDFlag(LINE | LINE_STYLE)
-	if (bg != -1) {
-		SiSSetupPATBG(bg)
+
+	if(bg != -1) {
+	   SiSSetupPATBG(bg)
 	} else {
-		SiSSetupCMDFlag(TRANSPARENT)	
+	   SiSSetupCMDFlag(TRANSPARENT)
 	}
+#ifndef SISVRAMQ
 	SiSSetupCMDFlag(pSiS->SiS310_AccelDepth)
+#endif
 }
 
 static void
@@ -771,26 +924,33 @@ SiSSubsequentDashedTwoPointLine(ScrnInfoPtr pScrn,
 			x1, y1, x2, y2, flags, phase));
 
 	dstbase = 0;
-	miny=(y1 > y2) ? y2 : y1;
-	maxy=(y1 > y2) ? y1 : y2;
-	if (maxy >= 2048) {
-		dstbase = pSiS->scrnOffset * miny;
-		y1 -= miny;
-		y2 -= miny;
+	miny = (y1 > y2) ? y2 : y1;
+	maxy = (y1 > y2) ? y1 : y2;
+	if(maxy >= 2048) {
+	   dstbase = pSiS->scrnOffset * miny;
+	   y1 -= miny;
+	   y2 -= miny;
 	}
 #ifdef SISDUALHEAD
 	dstbase += HEADOFFSET;
 #endif
-	SiSSetupDSTBase(dstbase)
 
+	if(flags & OMIT_LAST) {
+	   SiSSetupCMDFlag(NO_LAST_PIXEL)
+	} else {
+	   pSiS->CommandReg &= ~(NO_LAST_PIXEL);
+	}
+
+#ifdef SISVRAMQ
+	SiSCheckQueue(16 * 2);
+	SiSSetupX0Y0X1Y1(x1,y1,x2,y2)
+	SiSSetupDSTBaseDoCMD(dstbase)
+#else
+	SiSSetupDSTBase(dstbase)
 	SiSSetupX0Y0(x1,y1)
 	SiSSetupX1Y1(x2,y2)
-	if (flags & OMIT_LAST) {
-		SiSSetupCMDFlag(NO_LAST_PIXEL)
-	} else {
-		pSiS->CommandReg &= ~(NO_LAST_PIXEL);
-	}
 	SiSDoCMD
+#endif
 }
 
 static void
@@ -802,12 +962,27 @@ SiSSetupForMonoPatternFill(ScrnInfoPtr pScrn,
 
 	PDEBUG(ErrorF("Setup MonoPatFill(0x%x,0x%x, 0x%x,0x%x, 0x%x, 0x%x)\n",
 					patx, paty, fg, bg, rop, planemask));
+
+#ifdef SISVRAMQ
+	SiSSetupDSTColorDepth(pSiS->SiS310_AccelDepth);
+	SiSCheckQueue(16 * 3);
+	SiSSetupPATFGDSTRect(fg, pSiS->scrnOffset, -1)
+#else
 	SiSSetupDSTRect(pSiS->scrnOffset, -1)
 	SiSSetupDSTColorDepth(pSiS->DstColor);
+#endif
+
 	SiSSetupMONOPAT(patx,paty)
-	SiSSetupPATFG(fg)
+
 	SiSSetupROP(sisPatALUConv[rop])
+
+#ifdef SISVRAMQ
+        SiSSetupCMDFlag(PATMONO)
+#else
+	SiSSetupPATFG(fg)
 	SiSSetupCMDFlag(PATMONO | pSiS->SiS310_AccelDepth)
+#endif
+
 	SiSSetupPATBG(bg)
 }
 
@@ -822,25 +997,36 @@ SiSSubsequentMonoPatternFill(ScrnInfoPtr pScrn,
 	PDEBUG(ErrorF("Subsequent MonoPatFill(0x%x,0x%x, %d,%d, %d,%d)\n",
 							patx, paty, x, y, w, h));
 	dstbase = 0;
-	if (y >= 2048) {
-		dstbase = pSiS->scrnOffset * y;
-		y = 0;
+	if(y >= 2048) {
+	   dstbase = pSiS->scrnOffset * y;
+	   y = 0;
 	}
 #ifdef SISDUALHEAD
 	dstbase += HEADOFFSET;
 #endif
-	SiSSetupDSTBase(dstbase)
-	SiSSetupDSTXY(x,y)
-	SiSSetupRect(w,h)
+
 	/* Clear commandReg because Setup can be used for Rect and Trap */
 	pSiS->CommandReg &= ~(T_XISMAJORL | T_XISMAJORR |
 	                      T_L_X_INC | T_L_Y_INC |
 	                      T_R_X_INC | T_R_Y_INC |
 	                      TRAPAZOID_FILL);
+
+#ifdef SISVRAMQ
+	SiSCheckQueue(16 * 2);
+	SiSSetupDSTXYRect(x,y,w,h)
+	SiSSetupDSTBaseDoCMD(dstbase)
+#else
+	SiSSetupDSTBase(dstbase)
+	SiSSetupDSTXY(x,y)
+	SiSSetupRect(w,h)
 	SiSDoCMD
+#endif
 }
 
-/* Trapezoid */
+/* --- Trapezoid --- */
+
+/* Does not work at all on Xabre */
+
 #ifdef TRAP
 static void
 SiSSubsequentMonoPatternFillTrap(ScrnInfoPtr pScrn,
@@ -856,14 +1042,19 @@ SiSSubsequentMonoPatternFillTrap(ScrnInfoPtr pScrn,
 					y, h, left, right, dxL, dxR, eL, eR));
 
 	dstbase = 0;
-	if (y >= 2048) {
-		dstbase=pSiS->scrnOffset*y;
-		y = 0;
+	if(y >= 2048) {
+	   dstbase=pSiS->scrnOffset*y;
+	   y = 0;
 	}
 #ifdef SISDUALHEAD
 	dstbase += HEADOFFSET;
 #endif
+
+#ifdef SISVRAMQ
+	SiSCheckQueue(16 * 4);
+#else
 	SiSSetupDSTBase(dstbase)
+#endif
 
 	/* Clear CommandReg because SetUp can be used for Rect and Trap */
 	pSiS->CommandReg &= ~(T_XISMAJORL | T_XISMAJORR |
@@ -871,72 +1062,195 @@ SiSSubsequentMonoPatternFillTrap(ScrnInfoPtr pScrn,
 			      T_R_X_INC | T_R_Y_INC |
 			      BITBLT);
 
-	if (dxL < 0) { dxL = -dxL;  }
-	else { SiSSetupCMDFlag(T_L_X_INC) }
-	if (dxR < 0) { dxR = -dxR; }
-	else { SiSSetupCMDFlag(T_R_X_INC) }
+	if(dxL < 0) 	{ dxL = -dxL;  }
+	else 		{ SiSSetupCMDFlag(T_L_X_INC) }
+	if(dxR < 0) 	{ dxR = -dxR; }
+	else 		{ SiSSetupCMDFlag(T_R_X_INC) }
 
-	if (dyL < 0) { dyL = -dyL; }
-	else { SiSSetupCMDFlag(T_L_Y_INC) }
-	if (dyR < 0) { dyR = -dyR; }
-	else { SiSSetupCMDFlag(T_R_Y_INC) }
+	if(dyL < 0) 	{ dyL = -dyL; }
+	else 		{ SiSSetupCMDFlag(T_L_Y_INC) }
+	if(dyR < 0) 	{ dyR = -dyR; }
+	else 		{ SiSSetupCMDFlag(T_R_Y_INC) }
 
 	/* Determine major axis */
-	if (dxL >= dyL) {      /* X is major axis */
-		SiSSetupCMDFlag(T_XISMAJORL)
-	}
-	if (dxR >= dyR) {      /* X is major axis */
-		SiSSetupCMDFlag(T_XISMAJORR)
-	}
-
-	SiSSetupYH(y,h)
-	SiSSetupLR(left,right)
-
-	SiSSetupdL(dxL, dyL)
-	SiSSetupdR(dxR, dyR)
-
-	SiSSetupEL(eL)
-	SiSSetupER(eR)
+	if(dxL >= dyL)  { SiSSetupCMDFlag(T_XISMAJORL) }
+	if(dxR >= dyR)  { SiSSetupCMDFlag(T_XISMAJORR) }
 
 	SiSSetupCMDFlag(TRAPAZOID_FILL);
 
+#ifdef SISVRAMQ
+	SiSSetupYHLR(y, h, left, right)
+	SiSSetupdLdR(dxL, dyL, dxR, dyR)
+	SiSSetupELER(eL, eR)
+	SiSSetupDSTBaseDoCMD(dstbase)
+#else
+	SiSSetupYH(y, h)
+	SiSSetupLR(left, right)
+	SiSSetupdL(dxL, dyL)
+	SiSSetupdR(dxR, dyR)
+	SiSSetupEL(eL)
+	SiSSetupER(eR)
 	SiSDoCMD
+#endif
 }
 #endif
 
-/* ---- CPUToScreen Color Expand */
+/* ---- CPUToScreen Color Expand --- */
 
 #ifdef CTSCE
-/* We use the indirect method */
+
+#ifdef CTSCE_DIRECT
+
+/* Direct method */
+
+/* This is somewhat a fake. We let XAA copy its data not to an
+ * aperture, but to video RAM, and then do a ScreenToScreen
+ * color expansion.
+ * Since the data is sent AFTER the call to Subsequent, we
+ * don't execute the command here, but set a flag and do
+ * that in the (subsequent) call to Sync()
+ */
+
+static void
+SiSSetupForCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
+		int fg, int bg, int rop, unsigned int planemask)
+{
+	SISPtr pSiS=SISPTR(pScrn);
+
+#ifdef SISVRAMQ
+        SiSSetupDSTColorDepth(pSiS->SiS310_AccelDepth);
+	SiSSetupROP(sisALUConv[rop]);
+	SiSSetupSRCFGDSTRect(fg, pSiS->scrnOffset, -1)
+	if(bg == -1) {
+	   SiSSetupCMDFlag(TRANSPARENT | ENCOLOREXP | SRCVIDEO);
+	} else {
+	   SiSSetupSRCBG(bg);
+	   SiSSetupCMDFlag(ENCOLOREXP | SRCVIDEO);
+	}
+#else
+	SiSSetupSRCXY(0,0);
+	SiSSetupROP(sisALUConv[rop]);
+	SiSSetupSRCFG(fg);
+	SiSSetupDSTRect(pSiS->scrnOffset, -1);
+	SiSSetupDSTColorDepth(pSiS->DstColor);
+	if(bg == -1) {
+	   SiSSetupCMDFlag(TRANSPARENT | ENCOLOREXP | SRCVIDEO
+				       | pSiS->SiS310_AccelDepth);
+	} else {
+	   SiSSetupSRCBG(bg);
+	   SiSSetupCMDFlag(ENCOLOREXP | SRCVIDEO | pSiS->SiS310_AccelDepth);
+	}
+#endif
+}
+
+static void
+SiSSubsequentCPUToScreenColorExpandFill(
+                        ScrnInfoPtr pScrn, int x, int y, int w,
+                        int h, int skipleft)
+{
+	SISPtr pSiS = SISPTR(pScrn);
+	int _x0, _y0, _x1, _y1;
+	long srcbase, dstbase;
+
+	srcbase = pSiS->ColorExpandBase;
+
+	dstbase = 0;
+	if(y >= 2048) {
+	   dstbase = pSiS->scrnOffset*y;
+	   y = 0;
+	}
+
+#ifdef SISDUALHEAD
+	srcbase += HEADOFFSET;
+	dstbase += HEADOFFSET;
+#endif
+
+#ifdef SISVRAMQ
+	SiSSetupSRCDSTBase(srcbase,dstbase);
+#else
+	SiSSetupSRCBase(srcbase);
+	SiSSetupDSTBase(dstbase)
+#endif
+
+	if(skipleft > 0) {
+	   _x0 = x + skipleft;
+	   _y0 = y;
+	   _x1 = x + w;
+	   _y1 = y + h;
+#ifdef SISVRAMQ
+           SiSSetupClip(_x0, _y0, _x1, _y1);
+#else
+	   SiSSetupClipLT(_x0, _y0);
+	   SiSSetupClipRB(_x1, _y1);
+#endif
+	   SiSSetupCMDFlag(CLIPENABLE);
+	} else {
+	   pSiS->CommandReg &= (~CLIPENABLE);
+	}
+
+#ifdef SISVRAMQ
+	SiSSetupRectSRCPitch(w, h, ((((w + 7) >> 3) + 3) >> 2) << 2);
+	SiSSetupSRCDSTXY(0, 0, x, y);
+#else
+	SiSSetupRect(w, h);
+	SiSSetupSRCPitch(((((w+7)/8)+3) >> 2) * 4);
+	SiSSetupDSTXY(x, y);
+#endif
+
+	if(pSiS->ColorExpandBusy) {
+	   pSiS->ColorExpandBusy = FALSE;
+	   SiSIdle
+	}
+
+	pSiS->DoColorExpand = TRUE;
+}
+
+#else
+
+/* Indirect method */
+
+/* This is SLOW, slower than the CPU on most chipsets */
+/* Does not work in VRAM queue mode. */
+
 static void
 SiSSetupForScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
 		int fg, int bg, int rop, unsigned int planemask)
 {
 	SISPtr pSiS=SISPTR(pScrn);
 
-	/* FIXME: How do I check the "CPU driven blit stage" on the
-	 * 315 series?
-	 * That's the 300 series method but definitely wrong for
-	 * 315 series (bit 28 is already used for idle!)
-	 */
-	/* while ((MMIO_IN16(pSiS->IOBase, Q_STATUS+2) & 0x1F00) != 0) {} */
+#ifdef SISVRAMQ
+        SiSSetupDSTColorDepth(pSiS->SiS310_AccelDepth);
+#endif
 
-	/* TW: Do Idle instead... */
+	/* !!! DOES NOT WORK IN VRAM QUEUE MODE !!! */
+
+	/* (hence this is not optimized for VRAM mode) */
+
 	SiSIdle
-
 	SiSSetupSRCXY(0,0);
+
 	SiSSetupROP(sisALUConv[rop]);
 	SiSSetupSRCFG(fg);
 	SiSSetupDSTRect(pSiS->scrnOffset, -1);
+#ifndef SISVRAMQ
 	SiSSetupDSTColorDepth(pSiS->DstColor);
-	if (bg == -1) {
-		SiSSetupCMDFlag(TRANSPARENT | ENCOLOREXP | SRCCPUBLITBUF 
-					| pSiS->SiS310_AccelDepth);
+#endif
+	if(bg == -1) {
+#ifdef SISVRAMQ
+	   SiSSetupCMDFlag(TRANSPARENT | ENCOLOREXP | SRCCPUBLITBUF);
+#else
+	   SiSSetupCMDFlag(TRANSPARENT | ENCOLOREXP | SRCCPUBLITBUF
+				       | pSiS->SiS310_AccelDepth);
+#endif
 	} else {
-		SiSSetupSRCBG(bg);
-		SiSSetupCMDFlag(ENCOLOREXP | SRCCPUBLITBUF 
-					| pSiS->SiS310_AccelDepth);
+	   SiSSetupSRCBG(bg);
+#ifdef SISVRAMQ
+	   SiSSetupCMDFlag(ENCOLOREXP | SRCCPUBLITBUF);
+#else
+	   SiSSetupCMDFlag(ENCOLOREXP | SRCCPUBLITBUF | pSiS->SiS310_AccelDepth);
+#endif
 	};
+
 }
 
 static void
@@ -949,35 +1263,40 @@ SiSSubsequentScanlineCPUToScreenColorExpandFill(
 	long dstbase;
 
 	dstbase = 0;
-	if (y >= 2048) {
-		dstbase = pSiS->scrnOffset*y;
-		y = 0;
+	if(y >= 2048) {
+	   dstbase = pSiS->scrnOffset*y;
+	   y = 0;
 	}
 #ifdef SISDUALHEAD
 	dstbase += HEADOFFSET;
 #endif
 
         if((MMIO_IN16(pSiS->IOBase, Q_STATUS+2) & 0x8000) != 0x8000) {
-		SiSIdle;
+	   SiSIdle;
         }
 
 	SiSSetupDSTBase(dstbase)
 
-	if (skipleft > 0) {
-		_x0 = x+skipleft;
-		_y0 = y;
-		_x1 = x+w;
-		_y1 = y+h;
-		SiSSetupClipLT(_x0, _y0);
-		SiSSetupClipRB(_x1, _y1);
-		SiSSetupCMDFlag(CLIPENABLE);
+	if(skipleft > 0) {
+	   _x0 = x+skipleft;
+	   _y0 = y;
+	   _x1 = x+w;
+	   _y1 = y+h;
+#ifdef SISVRAMQ
+           SiSSetupClip(_x0, _y0, _x1, _y1);
+#else
+	   SiSSetupClipLT(_x0, _y0);
+	   SiSSetupClipRB(_x1, _y1);
+#endif
+	   SiSSetupCMDFlag(CLIPENABLE);
 	} else {
-		pSiS->CommandReg &= (~CLIPENABLE);
+	   pSiS->CommandReg &= (~CLIPENABLE);
 	}
 	SiSSetupRect(w, 1);
 	SiSSetupSRCPitch(((((w+7)/8)+3) >> 2) * 4);
 	pSiS->ycurrent = y;
 	pSiS->xcurrent = x;
+
 }
 
 static void
@@ -992,7 +1311,7 @@ SiSSubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno)
 #endif
 
 	if((MMIO_IN16(pSiS->IOBase, Q_STATUS+2) & 0x8000) != 0x8000) {
-		SiSIdle;
+	   SiSIdle;
         }
 
 	SiSSetupSRCBase(cbo);
@@ -1006,10 +1325,188 @@ SiSSubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno)
 	SiSIdle
 }
 #endif
+#endif
+
+/* --- Screen To Screen Color Expand --- */
+
+/* This method blits in a single task; this does not work because
+ * the hardware does not use the source pitch as scanline offset
+ * but to calculate pattern address from source X and Y and to
+ * limit the drawing width (similar to width set by SetupRect).
+ * XAA provides the pattern bitmap with scrnOffset (displayWidth * bpp/8)
+ * offset, but this is not supported by the hardware.
+ * DOES NOT WORK ON XABRE, HANGS ENGINE.
+ */
+
+#ifdef STSCE
+static void
+SiSSetupForScreenToScreenColorExpand(ScrnInfoPtr pScrn,
+                                int fg, int bg,
+                                int rop, unsigned int planemask)
+{
+	SISPtr          pSiS = SISPTR(pScrn);
+
+#ifdef SISVRAMQ
+        SiSSetupDSTColorDepth(pSiS->SiS310_AccelDepth);
+#else
+	SiSSetupDSTColorDepth(pSiS->DstColor)
+#endif
+	SiSSetupDSTRect(pSiS->scrnOffset, -1)
+	SiSSetupROP(sisALUConv[rop])
+	SiSSetupSRCFG(fg)
+	/* SiSSetupSRCXY(0,0) */
+
+	if(bg == -1) {
+	   SiSSetupCMDFlag(TRANSPARENT | ENCOLOREXP | SRCVIDEO);
+	} else {
+	   SiSSetupSRCBG(bg);
+	   SiSSetupCMDFlag(ENCOLOREXP | SRCVIDEO);
+	};
+}
+
+/* For testing, these are the methods: (use only one at a time!) */
+
+#undef npitch 		/* Normal: Use srcx/y as srcx/y, use scrnOffset as source pitch
+			 * Does not work on 315 series, because the hardware does not
+			 * regard the src x and y. Apart from this problem:
+			 * This would work if the hareware used the source pitch for
+			 * incrementing the source address after each scanline - but
+			 * it doesn't do this! The first line of the area is correctly
+			 * color expanded, but since the source pitch is ignored and
+			 * the source address not incremented correctly, the following
+			 * lines are color expanded with any bit pattern that is left
+			 * in the unused space of the source bitmap (which is organized
+			 * with the depth of the screen framebuffer hence with a pitch
+			 * of scrnOffset).
+			 */
+
+#undef pitchdw    	/* Use source pitch "displayWidth / 8" instead
+		   	 * of scrnOffset (=displayWidth * bpp / 8)
+			 * This can't work, because the pitch of the source
+			 * bitmap is scrnoffset!
+		   	 */
+
+#define nopitch   	/* Calculate srcbase with srcx and srcy, set the
+		   	 * pitch to scrnOffset (which IS the correct pitch
+		   	 * for the source bitmap) and set srcx and srcy both
+		   	 * to 0.
+			 * This would work if the hareware used the source pitch for
+			 * incrementing the source address after each scanline - but
+			 * it doesn't do this! Again: The first line of the area is
+			 * correctly color expanded, but since the source pitch is
+			 * ignored for scanline address incremention, the following
+			 * lines are not correctly color expanded.
+			 * This is the only way it works (apart from the problem
+			 * described above). The hardware does not regard the src
+			 * x and y values in any way.
+		   	 */
+
+static void
+SiSSubsequentScreenToScreenColorExpand(ScrnInfoPtr pScrn,
+                                int x, int y, int w, int h,
+                                int srcx, int srcy, int skipleft)
+{
+	SISPtr pSiS = SISPTR(pScrn);
+        long srcbase, dstbase;
+#if 0
+	int _x0, _y0, _x1, _y1;
+#endif
+#ifdef pitchdw
+	int newsrcx, newsrcy;
+
+	/* srcx and srcy are provided based on a scrnOffset pitch ( = displayWidth * bpp / 8 )
+	 * We recalulate srcx and srcy based on pitch = displayWidth / 8
+	 */
+        newsrcy = ((pSiS->scrnOffset * srcy) + (srcx * ((pScrn->bitsPerPixel+7)/8))) /
+					  (pScrn->displayWidth/8);
+        newsrcx = ((pSiS->scrnOffset * srcy) + (srcx * ((pScrn->bitsPerPixel+7)/8))) %
+					  (pScrn->displayWidth/8);
+#endif
+	xf86DrvMsg(0, X_INFO, "Sub ScreenToScreen ColorExp(%d,%d, %d,%d, %d,%d, %d)\n",
+					x, y, w, h, srcx, srcy, skipleft);
+
+	srcbase = dstbase = 0;
+
+#ifdef pitchdw
+	if(newsrcy >= 2048) {
+	   srcbase = (pScrn->displayWidth / 8) * newsrcy;
+	   newsrcy = 0;
+	}
+#endif
+#ifdef nopitch
+	srcbase = (pSiS->scrnOffset * srcy) + (srcx * ((pScrn->bitsPerPixel+7)/8));
+#endif
+#ifdef npitch
+	if(srcy >= 2048) {
+	   srcbase = pSiS->scrnOffset * srcy;
+	   srcy = 0;
+	}
+#endif
+	if(y >= 2048) {
+	   dstbase = pSiS->scrnOffset * y;
+	   y = 0;
+	}
+
+#ifdef SISDUALHEAD
+	srcbase += HEADOFFSET;
+	dstbase += HEADOFFSET;
+#endif
+
+	SiSSetupSRCBase(srcbase)
+	SiSSetupDSTBase(dstbase)
+
+	/* 315 series seem to treat the src pitch as
+	 * a "drawing limit", but still (as 300 series)
+	 * does not use it for incrementing the
+	 * address pointer for the next scanline. ARGH!
+	 */
+
+#ifdef pitchdw
+	SiSSetupSRCPitch(pScrn->displayWidth/8)
+#endif
+#ifdef nopitch
+	SiSSetupSRCPitch(pScrn->displayWidth/8)
+	/* SiSSetupSRCPitch(1024/8) */ /* For test */
+#endif
+#ifdef npitch
+	SiSSetupSRCPitch(pScrn->displayWidth/8)
+	/* SiSSetupSRCPitch(pSiS->scrnOffset) */
+#endif
+
+	SiSSetupRect(w,h)
+
+#if 0   /* How do I implement the offset? Not this way, that's for sure.. */
+	if (skipleft > 0) {
+		_x0 = x+skipleft;
+		_y0 = y;
+		_x1 = x+w;
+		_y1 = y+h;
+		SiSSetupClipLT(_x0, _y0);
+		SiSSetupClipRB(_x1, _y1);
+		SiSSetupCMDFlag(CLIPENABLE);
+	}
+#endif
+#ifdef pitchdw
+	SiSSetupSRCXY(newsrcx, newsrcy)
+#endif
+#ifdef nopitch
+	SiSSetupSRCXY(0,0)
+#endif
+#ifdef npitch
+	SiSSetupSRCXY(srcx, srcy)
+#endif
+
+	SiSSetupDSTXY(x,y)
+
+	SiSDoCMD
+#ifdef SISVRAMQ
+	/* We MUST sync here, there must not be 2 or more color expansion commands in the queue */
+	SiSIdle
+#endif	
+}
+#endif
 
 /* ---- RENDER ---- */
-
-/* DOES NOT WORK. SEE COMMENT ABOVE. */
 
 #ifdef INCL_RENDER
 #ifdef RENDER
@@ -1018,13 +1515,33 @@ SiSRemoveLinear(FBLinearPtr linear)
 {
    	SISPtr pSiS = (SISPtr)(linear->devPrivate.ptr);
 
-   	pSiS->AccelLinearScratch = NULL;  
+   	pSiS->AccelLinearScratch = NULL;
 }
+
+static void
+SiSRenderCallback(ScrnInfoPtr pScrn)
+{
+    	SISPtr pSiS = SISPTR(pScrn);
+
+    	if((currentTime.milliseconds > pSiS->RenderTime) && pSiS->AccelLinearScratch) {
+	   xf86FreeOffscreenLinear(pSiS->AccelLinearScratch);
+	   pSiS->AccelLinearScratch = NULL;
+    	}
+
+    	if(!pSiS->AccelLinearScratch) {
+	   pSiS->RenderCallback = NULL;
+	}
+}
+
+#define RENDER_DELAY 15000
 
 static Bool
 SiSAllocateLinear(ScrnInfoPtr pScrn, int sizeNeeded)
 {
    	SISPtr pSiS = SISPTR(pScrn);
+
+	pSiS->RenderTime = currentTime.milliseconds + RENDER_DELAY;
+        pSiS->RenderCallback = SiSRenderCallback;
 
    	if(pSiS->AccelLinearScratch) {
 	   if(pSiS->AccelLinearScratch->size >= sizeNeeded)
@@ -1056,15 +1573,15 @@ SiSSetupForCPUToScreenAlphaTexture(ScrnInfoPtr pScrn,
    			int height, int	flags)
 {
     	SISPtr pSiS = SISPTR(pScrn);
-    	int pitch, sizeNeeded, offset, i;   
+    	int pitch, sizeNeeded, offset;   
 	
 #ifdef ACCELDEBUG
 	xf86DrvMsg(0, X_INFO, "AT: RGB %x %x %x, w %d h %d A-pitch %d\n",
 		red, green, blue, width, height, alphaPitch);
-	xf86DrvMsg(0, X_INFO, "    %02x %02x %02x %02x %02x %02x %02x %02x\n",
+	/* xf86DrvMsg(0, X_INFO, "    %02x %02x %02x %02x %02x %02x %02x %02x\n",
 		alphaPtr[0],alphaPtr[1],alphaPtr[2],alphaPtr[3],
-		alphaPtr[4],alphaPtr[5],alphaPtr[6],alphaPtr[7]);
-#endif	
+		alphaPtr[4],alphaPtr[5],alphaPtr[6],alphaPtr[7]);  */
+#endif
 
     	if(op != PictOpOver)  
 	   return FALSE;
@@ -1084,31 +1601,33 @@ SiSSetupForCPUToScreenAlphaTexture(ScrnInfoPtr pScrn,
     	if(pScrn->bitsPerPixel == 32)
            offset <<= 1;
 
+#ifdef SISVRAMQ
+        SiSSetupDSTColorDepth(pSiS->SiS310_AccelDepth);
+	SiSSetupSRCPitchDSTRect((pitch << 2), pSiS->scrnOffset, -1);
+	SiSSetupROP(RENDER_OP)
+	SiSSetupCMDFlag(ALPHA_BLEND | SRCVIDEO | A_PERPIXELALPHA)
+#else
+	SiSSetupDSTColorDepth(pSiS->DstColor);
+	SiSSetupSRCPitch((pitch << 2));
+	SiSSetupDSTRect(pSiS->scrnOffset, -1)
+	SiSSetupROP(RENDER_OP)
+	SiSSetupCMDFlag(ALPHA_BLEND | SRCVIDEO | A_PERPIXELALPHA | pSiS->SiS310_AccelDepth)
+#endif
+
+	if(pSiS->alphaBlitBusy) {
+	   pSiS->alphaBlitBusy = FALSE;
+	   SiSIdle
+	}
+
     	XAA_888_plus_PICT_a8_to_8888(
 		(blue >> 8) | (green & 0xff00) | ((red & 0xff00) << 8),
 		alphaPtr, alphaPitch, (CARD32*)(pSiS->FbBase + offset),
         	pitch, width, height);
-	
-    	/* "AGP base" - color depth depending value (see sis_vga.c) */
-	SiSSetupDSTColorDepth(pSiS->DstColor);
-	/* SRC pitch */
-	SiSSetupSRCPitch((pitch << 2));
-	/* DST pitch and height (-1 for disabling merge-clipping) */
-	SiSSetupDSTRect(pSiS->scrnOffset, -1)
-	/* Init CommandReg and set ROP */
-	SiSSetupROP(RENDER_OP)  
-	/* Set command  */
-	SiSSetupCMDFlag(ALPHA_BLEND | SRCVIDEO) 
-	
-	/* Set some color depth depending value (see sis_vga.c) */
-	SiSSetupCMDFlag(pSiS->SiS310_AccelDepth)
-	
-	/* THIS is the problem: The hardware does not 
-	 * support ARGB textures, but a static alpha
-	 * value only. Makes the whole thing pretty
-	 * useless.
-	 */
-	SiSSetupAlpha(0x99)	 
+
+#if 0
+	/* For constant alpha, we need to do this and set A_CONSTANTALPHA instead */
+	SiSSetupAlpha(0x99)
+#endif
 
     	return TRUE;
 }
@@ -1125,7 +1644,7 @@ SiSSetupForCPUToScreenTexture(ScrnInfoPtr pScrn,
 #ifdef ACCELDEBUG
 	xf86DrvMsg(0, X_INFO, "T: type %d op %d w %d h %d T-pitch %d\n",
 		texType, op, width, height, texPitch);
-#endif	
+#endif
 
     	if(op != PictOpOver)  
 	   return FALSE;
@@ -1145,28 +1664,34 @@ SiSSetupForCPUToScreenTexture(ScrnInfoPtr pScrn,
     	if(pScrn->bitsPerPixel == 32)
            offset <<= 1;
 
-    	{
+#ifdef SISVRAMQ
+        SiSSetupDSTColorDepth(pSiS->SiS310_AccelDepth);
+	SiSSetupSRCPitchDSTRect((pitch << 2), pSiS->scrnOffset, -1);
+	SiSSetupROP(RENDER_OP)
+	SiSSetupCMDFlag(ALPHA_BLEND | SRCVIDEO | A_PERPIXELALPHA)
+#else
+	SiSSetupDSTColorDepth(pSiS->DstColor);
+	SiSSetupSRCPitch((pitch << 2));
+	SiSSetupDSTRect(pSiS->scrnOffset, -1)
+	SiSSetupROP(RENDER_OP)
+	SiSSetupCMDFlag(ALPHA_BLEND | SRCVIDEO | A_PERPIXELALPHA | pSiS->SiS310_AccelDepth)
+#endif
+
+	{
 	   CARD8 *dst = (CARD8*)(pSiS->FbBase + offset);
 	   i = height;
+
+	   if(pSiS->alphaBlitBusy) {
+	      pSiS->alphaBlitBusy = FALSE;
+	      SiSIdle
+	   }
+
 	   while(i--) {
              memcpy(dst, texPtr, width << 2);
 	     texPtr += texPitch;
 	     dst += pitch << 2;
 	   }
         }
-    
-        /* "AGP base" - color depth depending value (see sis_vga.c) */
-	SiSSetupDSTColorDepth(pSiS->DstColor);
-	/* SRC pitch */
-	SiSSetupSRCPitch((pitch << 4));
-	/* DST pitch and height (-1 for disabling merge-clipping) */
-	SiSSetupDSTRect(pSiS->scrnOffset, -1)
-	/* Init CommandReg and set ROP */
-	SiSSetupROP(RENDER_OP)  
-	/* Set command  */
-	SiSSetupCMDFlag(ALPHA_BLEND | SRCVIDEO) 
-	/* Set some color depth depending value (see sis_vga.c) */
-	SiSSetupCMDFlag(pSiS->SiS310_AccelDepth)
 
 	return TRUE;
 }
@@ -1185,8 +1710,8 @@ SiSSubsequentCPUToScreenTexture(ScrnInfoPtr pScrn,
 	   srcbase <<= 1;
 	
 #ifdef ACCELDEBUG
-	xf86DrvMsg(0, X_INFO, "!: o %x sx %d sy %d dx %d dy %d w %d h %d\n",
-		srcbase, src_x, src_y, dst_x, dst_y, width, height);
+	xf86DrvMsg(0, X_INFO, "FIRE: dx %d dy %d w %d h %d\n",
+		dst_x, dst_y, width, height);
 #endif
 
 	dstbase = 0;
@@ -1198,12 +1723,21 @@ SiSSubsequentCPUToScreenTexture(ScrnInfoPtr pScrn,
 	srcbase += HEADOFFSET;
 	dstbase += HEADOFFSET;
 #endif
+
+#ifdef SISVRAMQ
+	SiSCheckQueue(16 * 3)
+	SiSSetupSRCDSTBase(srcbase,dstbase);
+	SiSSetupSRCDSTXY(src_x, src_y, dst_x, dst_y)
+	SiSSetRectDoCMD(width,height)
+#else
 	SiSSetupSRCBase(srcbase);
 	SiSSetupDSTBase(dstbase);
 	SiSSetupRect(width, height)
 	SiSSetupSRCXY(src_x, src_y)
 	SiSSetupDSTXY(dst_x, dst_y)
 	SiSDoCMD
+#endif
+	pSiS->alphaBlitBusy = TRUE;
 }
 #endif
 #endif

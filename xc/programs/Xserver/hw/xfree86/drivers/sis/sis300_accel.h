@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis300_accel.h,v 1.12 2003/06/28 14:03:13 twini Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis300_accel.h,v 1.13 2003/08/23 10:25:19 twini Exp $ */
 /*
  * 2D Acceleration for SiS300, SiS540, SiS630, SiS730, SiS530, SiS620
  * Definitions for the SIS engine communication
@@ -103,9 +103,11 @@
 
 */
 
-/* TW: BR(16)+2 = 0x8242 */
+/* BR(16)+2 = 0x8242 */
 
-#define CmdQueLen pSiS->cmdQueueLen
+/* As sis_dri.c relocated the cmd-q len to the sarea, don't use it directly here */
+/* #define CmdQueLen pSiS->cmdQueueLen */
+#define CmdQueLen (*(pSiS->cmdQueueLenPtr))
 
 #define SiSIdle \
   { \
