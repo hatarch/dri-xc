@@ -216,16 +216,16 @@ mach64InitDriver( __DRIscreenPrivate *driScreen )
    }
 
    /* Check that the DDX driver version is compatible */
-   if ( driScreen->ddxMajor != 4 ||
-	driScreen->ddxMinor < 0 ) {
-      __driUtilMessage( "ATI DRI driver expected DDX driver version 4.0.x but got version %d.%d.%d", driScreen->ddxMajor, driScreen->ddxMinor, driScreen->ddxPatch );
+   if ( driScreen->ddxMajor != 6 ||
+	driScreen->ddxMinor < 4 ) {
+      __driUtilMessage( "ATI DRI driver expected DDX driver version 6.4.x but got version %d.%d.%d", driScreen->ddxMajor, driScreen->ddxMinor, driScreen->ddxPatch );
       return GL_FALSE;
    }
 
    /* Check that the DRM driver version is compatible */
-   if ( driScreen->drmMajor != 2 ||
-	driScreen->drmMinor < 2 ) {
-      __driUtilMessage( "ATI DRI driver expected DRM driver version 2.2.x but got version %d.%d.%d", driScreen->drmMajor, driScreen->drmMinor, driScreen->drmPatch );
+   if ( driScreen->drmMajor != 1 ||
+	driScreen->drmMinor < 0 ) {
+      __driUtilMessage( "ATI DRI driver expected DRM driver version 1.0.x but got version %d.%d.%d", driScreen->drmMajor, driScreen->drmMinor, driScreen->drmPatch );
       return GL_FALSE;
    }
 
