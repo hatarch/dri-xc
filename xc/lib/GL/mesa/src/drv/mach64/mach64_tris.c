@@ -122,24 +122,21 @@ static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
 				       mach64VertexPtr v2,
 				       mach64VertexPtr v3 )
 {
-   GLcontext *ctx = mmesa->glCtx;
-   GLint vertsize = mmesa->vertex_size;
-
    GLfloat ooa;
    GLint xx[3], yy[3]; /* 2 fractional bits for hardware */
 
    if ( MACH64_DEBUG & DEBUG_VERBOSE_PRIMS ) {
       fprintf(stderr, "%s:\n", __FUNCTION__);
-      fprintf(stderr,"Vertex 1: x: %.2f, y: %.2f, z: %.2f, w: %.2f, s: %.2f, t: %.2f\n", 
-	      v0->v.x, v0->v.y, v0->v.z, v0->v.w, v0->v.u0, v0->v.v0);
-      fprintf(stderr,"Vertex 2: x: %.2f, y: %.2f, z: %.2f, w: %.2f, s: %.2f, t: %.2f\n", 
-	      v1->v.x, v1->v.y, v1->v.z, v1->v.w, v1->v.u0, v1->v.v0);
-      fprintf(stderr,"Vertex 3: x: %.2f, y: %.2f, z: %.2f, w: %.2f, s: %.2f, t: %.2f\n", 
-	      v2->v.x, v2->v.y, v2->v.z, v2->v.w, v2->v.u0, v2->v.v0);
-      fprintf(stderr,"Vertex 4: x: %.2f, y: %.2f, z: %.2f, w: %.2f, s: %.2f, t: %.2f\n", 
-	      v3->v.x, v3->v.y, v3->v.z, v3->v.w, v3->v.u0, v3->v.v0);
+      fprintf(stderr,"Vertex 1: x: %.2f, y: %.2f, z: %.2f, w: %f\n\ts0: %f, t0: %f\n\ts1: %f, t1: %f\n", 
+	      v0->v.x, v0->v.y, v0->v.z, v0->v.w, v0->v.u0, v0->v.v0, v0->v.u1, v0->v.v1);
+      fprintf(stderr,"Vertex 2: x: %.2f, y: %.2f, z: %.2f, w: %f\n\ts0: %f, t0: %f\n\ts1: %f, t1: %f\n", 
+	      v1->v.x, v1->v.y, v1->v.z, v1->v.w, v1->v.u0, v1->v.v0, v1->v.u1, v1->v.v1);
+      fprintf(stderr,"Vertex 3: x: %.2f, y: %.2f, z: %.2f, w: %f\n\ts0: %f, t0: %f\n\ts1: %f, t1: %f\n", 
+	      v2->v.x, v2->v.y, v2->v.z, v2->v.w, v2->v.u0, v2->v.v0, v2->v.u1, v2->v.v1);
+      fprintf(stderr,"Vertex 4: x: %.2f, y: %.2f, z: %.2f, w: %f\n\ts0: %f, t0: %f\n\ts1: %f, t1: %f\n", 
+	      v3->v.x, v3->v.y, v3->v.z, v3->v.w, v3->v.u0, v3->v.v0, v3->v.u1, v3->v.v1);
    }
-
+   
    xx[0] = (GLint)(v0->v.x * 4);
    yy[0] = (GLint)(v0->v.y * 4);
 
@@ -264,20 +261,17 @@ static __inline void mach64_draw_triangle( mach64ContextPtr mmesa,
 					   mach64VertexPtr v1,
 					   mach64VertexPtr v2 )
 {
-   GLcontext *ctx = mmesa->glCtx;
-   GLint vertsize = mmesa->vertex_size;
-
    GLfloat ooa;
    GLint xx[3], yy[3]; /* 2 fractional bits for hardware */
 
    if ( MACH64_DEBUG & DEBUG_VERBOSE_PRIMS ) {
       fprintf(stderr, "%s:\n", __FUNCTION__);
-      fprintf(stderr,"Vertex 1: x: %.2f, y: %.2f, z: %.2f, w: %.2f, s: %.2f, t: %.2f\n", 
-	      v0->v.x, v0->v.y, v0->v.z, v0->v.w, v0->v.u0, v0->v.v0);
-      fprintf(stderr,"Vertex 2: x: %.2f, y: %.2f, z: %.2f, w: %.2f, s: %.2f, t: %.2f\n", 
-	      v1->v.x, v1->v.y, v1->v.z, v1->v.w, v1->v.u0, v1->v.v0);
-      fprintf(stderr,"Vertex 3: x: %.2f, y: %.2f, z: %.2f, w: %.2f, s: %.2f, t: %.2f\n", 
-	      v2->v.x, v2->v.y, v2->v.z, v2->v.w, v2->v.u0, v2->v.v0);
+      fprintf(stderr,"Vertex 1: x: %.2f, y: %.2f, z: %.2f, w: %f\n\ts0: %f, t0: %f\n\ts1: %f, t1: %f\n", 
+	      v0->v.x, v0->v.y, v0->v.z, v0->v.w, v0->v.u0, v0->v.v0, v0->v.u1, v0->v.v1);
+      fprintf(stderr,"Vertex 2: x: %.2f, y: %.2f, z: %.2f, w: %f\n\ts0: %f, t0: %f\n\ts1: %f, t1: %f\n", 
+	      v1->v.x, v1->v.y, v1->v.z, v1->v.w, v1->v.u0, v1->v.v0, v1->v.u1, v1->v.v1);
+      fprintf(stderr,"Vertex 3: x: %.2f, y: %.2f, z: %.2f, w: %f\n\ts0: %f, t0: %f\n\ts1: %f, t1: %f\n", 
+	      v2->v.x, v2->v.y, v2->v.z, v2->v.w, v2->v.u0, v2->v.v0, v2->v.u1, v2->v.v1);
    }
 
    xx[0] = (GLint)(v0->v.x * 4);
@@ -379,9 +373,6 @@ static __inline void mach64_draw_line( mach64ContextPtr mmesa,
 				     mach64VertexPtr v1 )
 {
    float width = 1.0; /* Only support 1 pix lines now */
-   GLcontext *ctx = mmesa->glCtx;
-   GLint vertsize = mmesa->vertex_size;
-
    GLfloat ooa;
    GLint xx[3], yy[3]; /* 2 fractional bits for hardware */
 
@@ -393,9 +384,9 @@ static __inline void mach64_draw_line( mach64ContextPtr mmesa,
 
    if ( MACH64_DEBUG & DEBUG_VERBOSE_PRIMS ) {
       fprintf(stderr, "%s:\n", __FUNCTION__);
-      fprintf(stderr,"Vertex 1: x: %.2f, y: %.2f, z: %.2f, w: %.2f\n", 
+      fprintf(stderr,"Vertex 1: x: %.2f, y: %.2f, z: %.2f, w: %f\n", 
 	      v0->v.x, v0->v.y, v0->v.z, v0->v.w);
-      fprintf(stderr,"Vertex 2: x: %.2f, y: %.2f, z: %.2f, w: %.2f\n", 
+      fprintf(stderr,"Vertex 2: x: %.2f, y: %.2f, z: %.2f, w: %f\n", 
 	      v1->v.x, v1->v.y, v1->v.z, v1->v.w);
    }
 
@@ -525,15 +516,12 @@ static __inline void mach64_draw_point( mach64ContextPtr mmesa,
 				      mach64VertexPtr v0 )
 {
    float sz = 1.0; /* Only support 1 pix points now */
-   GLcontext *ctx = mmesa->glCtx;
-   GLint vertsize = mmesa->vertex_size;
-
    GLfloat ooa;
    GLint xx[3], yy[3]; /* 2 fractional bits for hardware */
 
    if ( MACH64_DEBUG & DEBUG_VERBOSE_PRIMS ) {
       fprintf(stderr, "%s:\n", __FUNCTION__);
-      fprintf(stderr,"Vertex 1: x: %.2f, y: %.2f, z: %.2f, w: %.2f\n", 
+      fprintf(stderr,"Vertex 1: x: %.2f, y: %.2f, z: %.2f, w: %f\n", 
 	      v0->v.x, v0->v.y, v0->v.z, v0->v.w);
    }
 
@@ -950,6 +938,7 @@ static void mach64RenderClippedLine( GLcontext *ctx, GLuint ii, GLuint jj )
    tnl->Driver.Render.Line( ctx, ii, jj );
 }
 
+#ifdef MACH64_USE_DMA
 static void mach64FastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 					 GLuint n )
 {
@@ -969,6 +958,25 @@ static void mach64FastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
       COPY_DWORDS( j, vb, vertsize, (mach64VertexPtr) VERT(elts[i]) );
    }
 }
+#else
+static void mach64FastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
+					 GLuint n )
+{
+   mach64ContextPtr mmesa = MACH64_CONTEXT( ctx );
+   GLubyte *mach64verts = (GLubyte *)mmesa->verts;
+   const GLuint shift = mmesa->vertex_stride_shift;
+   const GLuint *start = (const GLuint *)VERT(elts[0]);
+   int i;
+
+   for (i = 2 ; i < n ; i++) {
+      mach64_draw_triangle( mmesa, 
+			    (mach64VertexPtr) start, 
+			    VERT(elts[i-1]), 
+			    VERT(elts[i]) 
+			    );
+   }
+}
+#endif /* MACH64_USE_DMA */
 
 /**********************************************************************/
 /*                    Choose render functions                         */
@@ -1028,11 +1036,7 @@ static void mach64ChooseRenderState(GLcontext *ctx)
 	 tnl->Driver.Render.PrimTabVerts = mach64_render_tab_verts;
 	 tnl->Driver.Render.PrimTabElts = mach64_render_tab_elts;
 	 tnl->Driver.Render.ClippedLine = rast_tab[index].line;
-#if defined(MACH64_USE_DMA)
 	 tnl->Driver.Render.ClippedPolygon = mach64FastRenderClippedPoly;
-#else
-	 tnl->Driver.Render.ClippedPolygon = mach64RenderClippedPoly;
-#endif
       } else {
 	 tnl->Driver.Render.PrimTabVerts = _tnl_render_tab_verts;
 	 tnl->Driver.Render.PrimTabElts = _tnl_render_tab_elts;
