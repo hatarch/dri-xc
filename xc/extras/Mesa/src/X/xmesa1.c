@@ -1551,8 +1551,7 @@ XMesaVisual XMesaCreateVisual( XMesaDisplay *display,
       }
    }
 
-   v->gl_visual = _mesa_create_visual( rgb_flag, alpha_flag,
-                                       db_flag, stereo_flag,
+   v->gl_visual = _mesa_create_visual( rgb_flag, db_flag, stereo_flag,
                                        red_bits, green_bits,
                                        blue_bits, alpha_bits,
                                        v->index_bits,

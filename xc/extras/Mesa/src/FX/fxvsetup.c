@@ -351,8 +351,9 @@ void fxDDDoRasterSetup( struct vertex_buffer *VB )
 
    if (VB->Type == VB_CVA_PRECALC) 
       fxDDPartialRasterSetup( VB );
-   else 
+   else if (ctx->Driver.RasterSetup) /* NULL if in feedback/selection mode */
       ctx->Driver.RasterSetup( VB, VB->CopyStart, VB->Count );
+
 }
 
 

@@ -43,9 +43,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "xaa.h"
 #include "xf86Cursor.h"
 
-#undef XF86DRI
-
-
 #ifdef XF86DRI
 #include "xf86drm.h"
 #include "sarea.h"

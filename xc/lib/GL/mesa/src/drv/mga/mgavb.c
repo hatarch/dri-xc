@@ -104,7 +104,7 @@ static void name(struct vertex_buffer *VB, GLuint start, GLuint end)	\
    GLfloat yoffset = mmesa->driDrawable->h - 0.5 + mmesa->drawY;	\
    int i;								\
    (void) xoffset; (void) yoffset;					\
-									\
+   if (0) fprintf(stderr, "V");						\
    gl_import_client_data( VB, VB->ctx->RenderFlags,			\
 			  (VB->ClipOrMask				\
 			   ? VEC_WRITABLE|VEC_GOOD_STRIDE		\

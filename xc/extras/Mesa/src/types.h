@@ -1236,7 +1236,6 @@ struct gl_visual {
    GLboolean RGBAflag;		/* Is frame buffer in RGBA mode, not CI? */
    GLboolean DBflag;		/* Is color buffer double buffered? */
    GLboolean StereoFlag;	/* stereo buffer? */
-   GLboolean SoftwareAlpha;	/* Implement software alpha buffer? */
 
    GLint RedBits;		/* Bits per color component */
    GLint GreenBits;

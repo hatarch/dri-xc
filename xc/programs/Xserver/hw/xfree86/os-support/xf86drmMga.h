@@ -88,11 +88,11 @@
 #define MGA_DMA_FLUSH	      0x200 /* set when someone gets the lock
                                        quiescent */
 
-/* 64 buffers of 16k each, total 1 meg.
+/* 32 buffers of 64k each, total 1 meg.
  */
-#define MGA_DMA_BUF_ORDER     14
+#define MGA_DMA_BUF_ORDER     16
 #define MGA_DMA_BUF_SZ        (1<<MGA_DMA_BUF_ORDER)
-#define MGA_DMA_BUF_NR        63
+#define MGA_DMA_BUF_NR        31
 
 /* Keep these small for testing.
  */
@@ -125,19 +125,19 @@ typedef struct _drmMgaInit {
    int sarea_priv_offset;
    int primary_size;
    int warp_ucode_size;
-   int frontOffset;
-   int backOffset;
-   int depthOffset;
-   int textureOffset;
-   int textureSize;
-   int agpTextureSize;
-   int agpTextureOffset;
-   int cpp;
-   int stride;
+   unsigned int frontOffset;
+   unsigned int backOffset;
+   unsigned int depthOffset;
+   unsigned int textureOffset;
+   unsigned int textureSize;
+   unsigned int agpTextureSize;
+   unsigned int agpTextureOffset;
+   unsigned int cpp;
+   unsigned int stride;
    int sgram;
    int chipset;
    drmMgaWarpIndex WarpIndex[MGA_MAX_WARP_PIPES];
-   int mAccess;
+   unsigned int mAccess;
 } drmMgaInit;
 
 
