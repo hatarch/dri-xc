@@ -177,14 +177,12 @@ GLbitfield mgaClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 		int nr = MIN2(i + MGA_NR_SAREA_CLIPRECTS, mmesa->numClipRects);
 		XF86DRIClipRectRec *box = mmesa->pClipRects;	 
 		xf86drmClipRectRec *b = mmesa->sarea->boxes;
-		drmBufPtr tmp;
 		mmesa->sarea->nbox = nr - i;
 
 
 		/* Bogus getbuffer - fix me.
 		 */
-		tmp = mga_get_buffer_ioctl( mmesa );
-		clear.idx = tmp->idx;
+		clear.idx = -1;
 		clear.age = ++mmesa->sarea->last_enqueue;
 
 		if (!all) {
@@ -261,15 +259,13 @@ void mgaSwapBuffers( mgaContextPtr mmesa )
       {
 	 int nr = MIN2(i + MGA_NR_SAREA_CLIPRECTS, dPriv->numClipRects);
 	 XF86DRIClipRectRec *b = (XF86DRIClipRectRec *)mmesa->sarea->boxes;
-	 drmBufPtr tmp;
 
 	 mmesa->sarea->nbox = nr - i;
 	 
 	 for ( ; i < nr ; i++) 
 	    *b++ = pbox[i];
 	 
-	 tmp = mga_get_buffer_ioctl( mmesa );
-	 swap.idx = tmp->idx;
+	 swap.idx = -1;
 	 swap.age = ++mmesa->sarea->last_enqueue;
       
 	 if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL)
@@ -423,7 +419,8 @@ void mgaFlushVerticesLocked( mgaContextPtr mmesa )
       mmesa->sarea->nbox = nbox;
 
       if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL)
-	 fprintf(stderr, "Firing vertex -- case a nbox %d\n", nbox);
+	 fprintf(stderr, "Firing vertex -- case a nbox %d dirty %x\n", nbox,
+		 mmesa->sarea->dirty);
 
       retcode = ioctl(mmesa->driFd, DRM_IOCTL_MGA_VERTEX, &vertex);
       if (retcode) {
@@ -433,8 +430,8 @@ void mgaFlushVerticesLocked( mgaContextPtr mmesa )
    } else {      
 
       if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL)
-	 fprintf(stderr, "Firing vertex -- case b, nbox %d dirty %d\n",
-		 nbox, !!(mmesa->dirty & MGA_UPLOAD_CLIPRECTS));
+	 fprintf(stderr, "Firing vertex -- case b, nbox %d dirty %x\n",
+		 nbox, mmesa->sarea->dirty);
 
       for (i = 0 ; i < nbox ; )
       {
@@ -480,10 +477,8 @@ void mgaFlushVerticesLocked( mgaContextPtr mmesa )
 	 /* Need a bogus buffer?
 	  */
 	 if (nr < nbox) {	    
-	    drmBufPtr tmp;
 	    if (discard) continue;
-	    tmp = mga_get_buffer_ioctl( mmesa );
-	    vertex.idx = tmp->idx;
+	    vertex.idx = -1;
 	 } else {
 	    vertex.idx = vertex.real_idx;
 	 }
