@@ -2,7 +2,7 @@
  * Set this for each DRI branch.  It will be appended to the XFree86 version
  * information.
  */
-#define XFree86CustomVersion "DRI trunk"
+#define XFree86CustomVersion "DRI geode-0-0-1-branch"
 
 #define DefaultGcc2AxpOpt -O2 -mcpu=ev6
 #define DefaultGcc2PpcOpt -O2 -mcpu=750
@@ -24,8 +24,8 @@
 
 #else
 
-#define XF86CardDrivers tdfx i810 mga ati glint vga
-#define DriDrivers tdfx mga i810 r128 radeon gamma i830 /* sis ffb */
+#define XF86CardDrivers geode
+#define DriDrivers /* tdfx mga i810 r128 radeon gamma i830 sis ffb */
 
 #endif
 
@@ -36,7 +36,7 @@
 
 #define NormalLibGlx NO
 
-#define BuildXF86DRI YES
+#define BuildXF86DRI NO
 
 /* To do profiling of the dynamically loaded 'xyz_dri.so' object, turn
  * this on.
