@@ -93,9 +93,9 @@ typedef struct _DRIScreenPrivRec
     XF86DRIClipRectRec  fullscreen_rect; /* fake rect for fullscreen mode */
     DRIWrappedFuncsRec	wrap;
     DrawablePtr		DRIDrawables[SAREA_MAX_DRAWABLES];
-    DRIContextPrivPtr   dummy_pDRIContextPriv;/* Pointer to dummy ctx   */
-    Bool		needDummyCtx;
-    Bool		dummyCtxNeedsDrvCtx;
+    DRIContextPrivPtr   dummyCtxPriv; /* Pointer to dummy context */
+    Bool		createDummyCtx;
+    Bool		createDummyCtxPriv;
 } DRIScreenPrivRec, *DRIScreenPrivPtr;
 
 #endif /* DRI_STRUCT_H */

@@ -956,8 +956,8 @@ Bool MGADRIScreenInit( ScreenPtr pScreen )
    pDRIInfo->wrap.ValidateTree = NULL;
    pDRIInfo->wrap.PostValidateTree = NULL;
 
-   pDRIInfo->needDummyCtx        = TRUE;
-   pDRIInfo->dummyCtxNeedsDrvCtx = FALSE;
+   pDRIInfo->createDummyCtx = TRUE;
+   pDRIInfo->createDummyCtxPriv = FALSE;
 
    if ( SAREA_MAX_DRAWABLES < MGA_MAX_DRAWABLES ) {
       pDRIInfo->maxDrawableTableEntry = SAREA_MAX_DRAWABLES;

@@ -220,7 +220,10 @@ struct radeon_context {
 
    radeonScreenPtr radeonScreen;	/* Screen private DRI data */
    RADEONSAREAPrivPtr sarea;		/* Private SAREA data */
-   char *private_sarea;
+
+#ifdef PER_CONTEXT_SAREA
+   char *private_sarea;			/* Per-context private SAREA */
+#endif
 
    /* Performance counters
     */

@@ -244,26 +244,27 @@ static Bool RADEONCreateContext(ScreenPtr pScreen, VisualPtr visual,
 				drmContext hwContext, void *pVisualConfigPriv,
 				DRIContextType contextStore)
 {
+#ifdef PER_CONTEXT_SAREA
     ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
     RADEONInfoPtr info = RADEONPTR(pScrn);
     RADEONDRIContextPtr ctx_info;
 
     ctx_info = (RADEONDRIContextPtr)contextStore;
-    if(!ctx_info) return FALSE;
+    if (!ctx_info) return FALSE;
 
-    if(drmAddMap(info->drmFD, 0,
-			info->private_sarea_size,
-			DRM_SHM,
-			DRM_REMOVABLE,
-			&ctx_info->sarea_handle) < 0) {
+    if (drmAddMap(info->drmFD, 0,
+		  info->perctx_sarea_size,
+		  DRM_SHM,
+		  DRM_REMOVABLE,
+		  &ctx_info->sarea_handle) < 0) {
         xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 		   "[DRI] could not create private sarea for ctx id (%d)\n",
 		   (int)hwContext);
         return FALSE;
     }
 
-    if(drmAddContextPrivateMapping(info->drmFD, hwContext,
-				   ctx_info->sarea_handle) < 0) {
+    if (drmAddContextPrivateMapping(info->drmFD, hwContext,
+				    ctx_info->sarea_handle) < 0) {
         xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 		   "[DRI] could not associate private sarea to ctx id (%d)\n",
 		   (int)hwContext);
@@ -272,6 +273,7 @@ static Bool RADEONCreateContext(ScreenPtr pScreen, VisualPtr visual,
     }
 
     ctx_info->ctx_id = hwContext;
+#endif
     return TRUE;
 }
 
@@ -279,18 +281,20 @@ static Bool RADEONCreateContext(ScreenPtr pScreen, VisualPtr visual,
 static void RADEONDestroyContext(ScreenPtr pScreen, drmContext hwContext,
 				 DRIContextType contextStore)
 {
+#ifdef PER_CONTEXT_SAREA
     ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
     RADEONInfoPtr info = RADEONPTR(pScrn);
     RADEONDRIContextPtr ctx_info;
 
     ctx_info = (RADEONDRIContextPtr) contextStore;
-    if(!ctx_info) return;
+    if (!ctx_info) return;
 
-    if(drmRmMap(info->drmFD, ctx_info->sarea_handle) < 0) {
+    if (drmRmMap(info->drmFD, ctx_info->sarea_handle) < 0) {
         xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 		   "[DRI] could not remove private sarea for ctx id (%d)\n",
 		   (int)hwContext);
     }
+#endif
 }
 
 /* Called when the X server is woken up to allow the last client's
@@ -1230,7 +1234,12 @@ Bool RADEONDRIScreenInit(ScreenPtr pScreen)
 					    < RADEON_MAX_DRAWABLES
 					    ? SAREA_MAX_DRAWABLES
 					    : RADEON_MAX_DRAWABLES);
-    info->private_sarea_size = 64 * 1024;
+#ifdef PER_CONTEXT_SAREA
+    /* This is only here for testing per-context SAREAs.  When used, the
+       magic number below would be properly defined in a header file. */
+    info->perctx_sarea_size = 64 * 1024;
+#endif
+
 #ifdef NOT_DONE
     /* FIXME: Need to extend DRI protocol to pass this size back to
      * client for SAREA mapping that includes a device private record
@@ -1265,8 +1274,8 @@ Bool RADEONDRIScreenInit(ScreenPtr pScreen)
     pDRIInfo->MoveBuffers    = RADEONDRIMoveBuffers;
     pDRIInfo->bufferRequests = DRI_ALL_WINDOWS;
 
-    pDRIInfo->needDummyCtx        = TRUE;
-    pDRIInfo->dummyCtxNeedsDrvCtx = FALSE;
+    pDRIInfo->createDummyCtx     = TRUE;
+    pDRIInfo->createDummyCtxPriv = FALSE;
 
     if (!DRIScreenInit(pScreen, pDRIInfo, &info->drmFD)) {
 	xf86DrvMsg(pScreen->myNum, X_ERROR, "DRIScreenInit failed!\n");
@@ -1410,10 +1419,12 @@ Bool RADEONDRIFinishScreenInit(ScreenPtr pScreen)
     pRADEONDRI->log2AGPTexGran = info->log2AGPTexGran;
     pRADEONDRI->agpTexOffset   = info->agpTexStart;
 
-    /* Set Per Context Private Sarea Size */
-    pRADEONDRI->private_sarea_size = info->private_sarea_size;
+    pRADEONDRI->sarea_priv_offset  = sizeof(XF86DRISAREARec);
 
-    pRADEONDRI->sarea_priv_offset          = sizeof(XF86DRISAREARec);
+#ifdef PER_CONTEXT_SAREA
+    /* Set per-context SAREA size */
+    pRADEONDRI->perctx_sarea_size = info->perctx_sarea_size;
+#endif
 
     return TRUE;
 }

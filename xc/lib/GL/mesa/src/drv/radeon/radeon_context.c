@@ -61,6 +61,7 @@ int RADEON_DEBUG = (0
    );
 #endif
 
+#ifdef PER_CONTEXT_SAREA
 char *radeonGetPerContextSAREA(int fd,
 			       drmContext hHWContext,
 			       drmSize size)
@@ -77,6 +78,7 @@ char *radeonGetPerContextSAREA(int fd,
 
    return address;
 }
+#endif
 
 /* Create the device specific context.
  */
@@ -108,6 +110,7 @@ GLboolean radeonCreateContext( Display *dpy, GLvisual *glVisual,
    rmesa->sarea = (RADEONSAREAPrivPtr)((char *)sPriv->pSAREA +
 				       radeonScreen->sarea_priv_offset);
 
+#ifdef PER_CONTEXT_SAREA
    rmesa->private_sarea = radeonGetPerContextSAREA(rmesa->driFd,
 					   rmesa->hHWContext,
 					   radeonScreen->private_sarea_size);
@@ -116,6 +119,7 @@ GLboolean radeonCreateContext( Display *dpy, GLvisual *glVisual,
       FREE( rmesa );
       return GL_FALSE;
    }
+#endif
 
    rmesa->tmp_matrix = (GLfloat *) ALIGN_MALLOC( 16 * sizeof(GLfloat), 16 );
    if ( !rmesa->tmp_matrix ) {
@@ -214,12 +218,15 @@ void radeonDestroyContext( radeonContextPtr rmesa )
       radeonTexObjPtr t, next_t;
       int i;
 
-      if( rmesa->private_sarea ) {
+#ifdef PER_CONTEXT_SAREA
+      if ( rmesa->private_sarea ) {
 	 drmUnmap( (drmAddress)rmesa->private_sarea, 
 		   radeonScreen->private_sarea_size );
 	 rmesa->private_sarea = NULL;
       }
-      for ( i = 0 ; i < rmesa->radeonScreen->numTexHeaps ; i++ ) {
+#endif
+
+      for ( i = 0 ; i < radeonScreen->numTexHeaps ; i++ ) {
 	 foreach_s ( t, next_t, &rmesa->TexObjList[i] ) {
 	    radeonDestroyTexObj( rmesa, t );
 	 }

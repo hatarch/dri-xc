@@ -50,7 +50,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "glint.h"
 #include "glint_dri.h"
 
-
 static char GLINTKernelDriverName[] = "gamma";
 static char GLINTClientDriverName[] = "gamma";
 
@@ -64,54 +63,6 @@ GLINTDRIControlInit(int drmSubFD, int irq)
 
     if ((retcode = drmCtlInstHandler(drmSubFD, irq))) return 1;
     return 0;
-}
-
-Bool
-GLINTDRIKernelInit(ScreenPtr pScreen)
-{
-    ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-    GLINTPtr pGlint = GLINTPTR(pScrn);
-    DRIInfoPtr pDRIInfo = pGlint->pDRIInfo;
-    GLINTDRIPtr pGlintDRI = pDRIInfo->devPrivate;
-    drmGLINTInit init;
-    int ret;
-
-    init.hControlRegs0 = pGlintDRI->hControlRegs0;
-    init.hControlRegs1 = pGlintDRI->hControlRegs1;
-    init.hControlRegs2 = pGlintDRI->hControlRegs2;
-    init.hControlRegs3 = pGlintDRI->hControlRegs3;
-
-    ret = drmGLINTInitDMA( pGlint->drmSubFD, &init );
-    if ( ret < 0 ) {
-        xf86DrvMsg( pScrn->scrnIndex, X_ERROR,
-		   "[drm] Failed to initialize DMA! (%d)\n", ret );
-        return FALSE;
-    }
-
-    /* tell the generic kernel driver how to handle Gamma DMA */
-    if (pGlint->irq <= 0) {
-	pGlint->irq = drmGetInterruptFromBusID(pGlint->drmSubFD,
-					       ((pciConfigPtr)pGlint->PciInfo
-						->thisCard)->busnum,
-					       ((pciConfigPtr)pGlint->PciInfo
-						->thisCard)->devnum,
-					       ((pciConfigPtr)pGlint->PciInfo
-						->thisCard)->funcnum);
-    }
-    
-    if ( (pGlint->irq <= 0) || 
-	 GLINTDRIControlInit(pGlint->drmSubFD, pGlint->irq) ) {
-        xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-	   "[drm] cannot initialize dma with IRQ %d\n",
-	   pGlint->irq);
-	return FALSE;
-    }
-
-    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-	       "[drm] dma control initialized, using IRQ %d\n",
-	       pGlint->irq);
-
-    return TRUE;
 }
 
 static Bool
@@ -474,8 +425,8 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
     pDRIInfo->MoveBuffers    = GLINTDRIMoveBuffers;
     pDRIInfo->bufferRequests = DRI_ALL_WINDOWS;
 
-    pDRIInfo->needDummyCtx        = TRUE;
-    pDRIInfo->dummyCtxNeedsDrvCtx = FALSE;
+    pDRIInfo->createDummyCtx     = TRUE;
+    pDRIInfo->createDummyCtxPriv = FALSE;
 
     if (!DRIScreenInit(pScreen, pDRIInfo, &(pGlint->drmSubFD))) {
 	DRIDestroyInfoRec(pGlint->pDRIInfo);
@@ -637,12 +588,30 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
 	       pGlint->drmBufs->count);
 
     xf86EnableBusMaster(pGlint->PciTag);
-    if(!GLINTDRIKernelInit(pScreen)) {
-        xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-	   "[drm] cannot initialize kernel drm driver\n");
+
+    /* tell the generic kernel driver how to handle Gamma DMA */
+    if (pGlint->irq <= 0) {
+	pGlint->irq = drmGetInterruptFromBusID(pGlint->drmSubFD,
+					       ((pciConfigPtr)pGlint->PciInfo
+						->thisCard)->busnum,
+					       ((pciConfigPtr)pGlint->PciInfo
+						->thisCard)->devnum,
+					       ((pciConfigPtr)pGlint->PciInfo
+						->thisCard)->funcnum);
+    }
+    
+   if ( (pGlint->irq <= 0) || 
+	      GLINTDRIControlInit(pGlint->drmSubFD, pGlint->irq) ) {
+	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+	   "[drm] cannot initialize dma with IRQ %d\n",
+	   pGlint->irq);
 	DRICloseScreen(pScreen);
 	return FALSE;
     }
+
+    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+	       "[drm] dma control initialized, using IRQ %d\n",
+	       pGlint->irq);
 
     /* setup visual configurations */
     if (!(GLINTInitVisualConfigs(pScreen))) {

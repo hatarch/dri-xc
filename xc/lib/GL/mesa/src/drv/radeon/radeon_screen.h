@@ -68,7 +68,9 @@ typedef struct {
    int texSize[RADEON_NR_TEX_HEAPS];
    int logTexGranularity[RADEON_NR_TEX_HEAPS];
 
+#ifdef PER_CONTEXT_SAREA
    drmSize private_sarea_size;
+#endif
 
    radeonRegionRec mmio;
    radeonRegionRec status;
