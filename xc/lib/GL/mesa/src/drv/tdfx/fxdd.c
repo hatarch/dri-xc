@@ -1250,6 +1250,8 @@ fxDDSetNearFar(GLcontext * ctx, GLfloat n, GLfloat f)
 static const GLubyte *
 fxDDGetString(GLcontext * ctx, GLenum name)
 {
+    fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
+   
     switch (name) {
     case GL_RENDERER:
         {
@@ -1379,6 +1381,11 @@ fxDDInitFxMesaContext(fxMesaContext fxMesa)
         fxMesa->verbose = GL_TRUE;
     else
         fxMesa->verbose = GL_FALSE;
+
+#if 0
+    printf("haveTwoTMUs=%d  emulateTwoTMUs=%d\n", 
+           fxMesa->haveTwoTMUs, fxMesa->emulateTwoTMUs);
+#endif
 
     fxMesa->depthClear = FX_grGetInteger(fxMesa, FX_ZDEPTH_MAX);
 
