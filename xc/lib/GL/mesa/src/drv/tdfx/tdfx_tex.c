@@ -202,7 +202,7 @@ fxAllocTexObjData(tdfxContextPtr fxMesa)
     int i;
 
     if (!(ti = CALLOC(sizeof(tdfxTexInfo)))) {
-        gl_problem(NULL, "tdfx driver: out of memory");
+        _mesa_problem(NULL, "tdfx driver: out of memory");
         return NULL;
     }
 
@@ -719,7 +719,7 @@ tdfxTexGetFormat(GLenum intFormatHint, GLboolean allow32bpp,
             *texelSize = 4;
         break;
     default:
-        gl_problem(NULL, "bad texture format in fxTexGetFormat()");
+        _mesa_problem(NULL, "bad texture format in fxTexGetFormat()");
         break;
     }
 }
@@ -737,7 +737,7 @@ static FxBool TexusError = FXFALSE;
 static void
 fxTexusError(const char *string, FxBool fatal)
 {
-    gl_problem(NULL, string);
+    _mesa_problem(NULL, string);
    /*
     * Just propagate the fatal value up.
     */
@@ -1145,7 +1145,7 @@ tdfxDDTexSubImage2D(GLcontext * ctx, GLenum target, GLint level,
                                            format, type, pixels, packing);
         break;
     default:
-        gl_problem(NULL, "tdfx driver: fxTexBuildSubImageMap() bad format");
+        _mesa_problem(NULL, "tdfx driver: fxTexBuildSubImageMap() bad format");
         result = GL_FALSE;
     }
 
@@ -1484,7 +1484,7 @@ tdfxDDGetTexImage(GLcontext * ctx, GLenum target, GLint level,
             */
             uncompressedImage = MALLOC(mml->width * mml->height * 4);
             if (!uncompressedImage) {
-                gl_problem(NULL, "can't get memory in tdfxDDGetTexImage");
+                _mesa_problem(NULL, "can't get memory in tdfxDDGetTexImage");
                 return NULL;
             }
             (*txImgDequantizeFXT1Proc)((FxU32 *)uncompressedImage,
@@ -1493,7 +1493,7 @@ tdfxDDGetTexImage(GLcontext * ctx, GLenum target, GLint level,
                                        mml->height);
             break;
         default:
-            gl_problem(NULL, "Bad glideFormat in tdfxDDGetTexImage");
+            _mesa_problem(NULL, "Bad glideFormat in tdfxDDGetTexImage");
             return NULL;
         }
         _mesa_unconvert_teximage(mesaFormat, mml->width, mml->height,

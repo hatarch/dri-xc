@@ -1,11 +1,6 @@
 #ifndef _XDRI_P_H
 #define _XDRI_P_H
 
-/* Direct rendering includes
- */
-#include "dri_mesaint.h"
-
-
 /*
  * Direct rendering macros:
  */

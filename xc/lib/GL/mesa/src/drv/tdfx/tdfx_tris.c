@@ -356,6 +356,7 @@ static struct {
 #define HAVE_RGBA   1
 #define HAVE_SPEC   0
 #define HAVE_HW_FLATSHADE 0
+#define HAVE_BACK_COLORS  0
 #define VERTEX tdfxVertex
 #define TAB rast_tab
 

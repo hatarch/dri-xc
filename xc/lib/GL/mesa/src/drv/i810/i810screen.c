@@ -50,22 +50,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "i810_dri.h"
 
 
-/* These functions are accessed externally to the driver:
- *
- * XMesaInitDriver
- * XMesaResetDriver
- * XMesaCreateVisual
- * XMesaDestroyVisual
- * XMesaCreateContext 
- * XMesaDestroyContext
- * XMesaCreateWindowBuffer
- * XMesaCreatePixmapBuffer
- * XMesaDestroyBuffer
- * XMesaSwapBuffers
- * XMesaMakeCurrent
- *
- */
-
 
 static int i810_malloc_proxy_buf(drmBufMapPtr buffers)
 {
@@ -98,7 +82,9 @@ static drmBufMapPtr i810_create_empty_buffers(void)
    return retval;
 }
 
-GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
+
+static GLboolean
+i810InitDriver(__DRIscreenPrivate *sPriv)
 {
    i810ScreenPrivate *i810Screen;
    I810DRIPtr         gDRIPriv = (I810DRIPtr)sPriv->pDevPriv;
@@ -139,7 +125,7 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    /* Allocate the private area */
    i810Screen = (i810ScreenPrivate *)Xmalloc(sizeof(i810ScreenPrivate));
    if (!i810Screen) {
-      __driMesaMessage("XMesaInitDriver: alloc i810ScreenPrivate struct failed");
+      __driMesaMessage("i810InitDriver: alloc i810ScreenPrivate struct failed");
       return GL_FALSE;
    }
 
@@ -169,7 +155,7 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
 
    i810Screen->bufs = i810_create_empty_buffers();
    if (i810Screen->bufs == NULL) {
-      __driMesaMessage("XMesaInitDriver: i810_create_empty_buffers() failed");
+      __driMesaMessage("i810InitDriver: i810_create_empty_buffers() failed");
       Xfree(i810Screen);
       return GL_FALSE;
    }
@@ -192,7 +178,7 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
 	      (drmAddress *)&i810Screen->back.map) != 0) {
       Xfree(i810Screen);
       sPriv->private = NULL;
-      __driMesaMessage("XMesaInitDriver: drmMap failed");
+      __driMesaMessage("i810InitDriver: drmMap failed");
       return GL_FALSE;
    }
 
@@ -206,7 +192,7 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
       Xfree(i810Screen);
       drmUnmap(i810Screen->back.map, i810Screen->back.size);
       sPriv->private = NULL;
-      __driMesaMessage("XMesaInitDriver: drmMap (2) failed");
+      __driMesaMessage("i810InitDriver: drmMap (2) failed");
       return GL_FALSE;
    }
 
@@ -221,7 +207,7 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
       drmUnmap(i810Screen->back.map, i810Screen->back.size);
       drmUnmap(i810Screen->depth.map, i810Screen->depth.size);
       sPriv->private = NULL;
-      __driMesaMessage("XMesaInitDriver: drmMap (3) failed");
+      __driMesaMessage("i810InitDriver: drmMap (3) failed");
       return GL_FALSE;
    }
 
@@ -230,7 +216,8 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
 
 /* Accessed by dlsym from dri_mesa_init.c
  */
-void XMesaResetDriver(__DRIscreenPrivate *sPriv)
+static void
+i810DestroyScreen(__DRIscreenPrivate *sPriv)
 {
    i810ScreenPrivate *i810Screen = (i810ScreenPrivate *)sPriv->private;
 
@@ -245,36 +232,11 @@ void XMesaResetDriver(__DRIscreenPrivate *sPriv)
 }
 
 
-GLvisual *XMesaCreateVisual(Display *dpy,
-                            __DRIscreenPrivate *driScrnPriv,
-                            const XVisualInfo *visinfo,
-                            const __GLXvisualConfig *config)
-{
-   /* Drivers may change the args to _mesa_create_visual() in order to
-    * setup special visuals.
-    */
-   return _mesa_create_visual( config->rgba,
-                               config->doubleBuffer,
-                               config->stereo,
-                               _mesa_bitcount(visinfo->red_mask),
-                               _mesa_bitcount(visinfo->green_mask),
-                               _mesa_bitcount(visinfo->blue_mask),
-                               config->alphaSize,
-                               0, /* index bits */
-                               config->depthSize,
-                               config->stencilSize,
-                               config->accumRedSize,
-                               config->accumGreenSize,
-                               config->accumBlueSize,
-                               config->accumAlphaSize,
-                               0 /* num samples */ );
-}
-
-
-GLframebuffer *XMesaCreateWindowBuffer( Display *dpy,
-                                        __DRIscreenPrivate *driScrnPriv,
-                                        __DRIdrawablePrivate *driDrawPriv,
-                                        GLvisual *mesaVis)
+static GLframebuffer *
+i810CreateWindowBuffer( Display *dpy,
+                        __DRIscreenPrivate *driScrnPriv,
+                        __DRIdrawablePrivate *driDrawPriv,
+                        GLvisual *mesaVis)
 {
    return _mesa_create_framebuffer(mesaVis,
 				   GL_FALSE,  /* software depth buffer? */
@@ -284,10 +246,11 @@ GLframebuffer *XMesaCreateWindowBuffer( Display *dpy,
 }
 
 
-GLframebuffer *XMesaCreatePixmapBuffer( Display *dpy,
-                                        __DRIscreenPrivate *driScrnPriv,
-                                        __DRIdrawablePrivate *driDrawPriv,
-                                        GLvisual *mesaVis)
+static GLframebuffer *
+i810CreatePixmapBuffer( Display *dpy,
+                        __DRIscreenPrivate *driScrnPriv,
+                        __DRIdrawablePrivate *driDrawPriv,
+                        GLvisual *mesaVis)
 {
 #if 0
    /* Different drivers may have different combinations of hardware and
@@ -306,17 +269,78 @@ GLframebuffer *XMesaCreatePixmapBuffer( Display *dpy,
 
 
 
+#if 0
+/* Initialize the fullscreen mode.
+ */
 GLboolean
-XMesaOpenFullScreen(__DRIcontextPrivate *driContextPriv)
+XMesaOpenFullScreen( __DRIcontextPrivate *driContextPriv )
+{
+   i810ContextPtr imesa = (i810ContextPtr)driContextPriv->driverPrivate;
+   imesa->doPageFlip = 1;
+   imesa->currentPage = 0;
+   return GL_TRUE;
+}
+
+/* Shut down the fullscreen mode.
+ */
+GLboolean
+XMesaCloseFullScreen( __DRIcontextPrivate *driContextPriv )
+{
+   i810ContextPtr imesa = (i810ContextPtr)driContextPriv->driverPrivate;
+
+   if (imesa->currentPage == 1) {
+      /* Move the frontbuffer image to page zero? */
+/*        i810SwapBuffers( imesa ); */
+      i810PageFlip( imesa );
+      imesa->currentPage = 0;
+   }
+
+   imesa->doPageFlip = GL_FALSE;
+   imesa->Setup[I810_DESTREG_DI0] = imesa->driScreen->front_offset;
+   return GL_TRUE;
+}
+
+#else
+
+static GLboolean
+i810OpenFullScreen(__DRIcontextPrivate *driContextPriv)
 {
     return GL_TRUE;
 }
 
-GLboolean
-XMesaCloseFullScreen(__DRIcontextPrivate *driContextPriv)
+static GLboolean
+i810CloseFullScreen(__DRIcontextPrivate *driContextPriv)
 {
     return GL_TRUE;
 }
 
+#endif
 
 
+static struct __DriverAPIRec i810API = {
+   i810InitDriver,
+   i810DestroyScreen,
+   i810CreateContext,
+   i810DestroyContext,
+   i810CreateWindowBuffer,
+   i810CreatePixmapBuffer,
+   i810SwapBuffers,
+   i810MakeCurrent,
+   i810UnbindContext,
+   i810OpenFullScreen,
+   i810CloseFullScreen
+};
+
+
+/*
+ * This is the bootstrap function for the driver.
+ * The __driCreateScreen name is the symbol that libGL.so fetches.
+ * Return:  pointer to a __DRIscreenPrivate.
+ */
+void *__driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
+                        int numConfigs, __GLXvisualConfig *config)
+{
+   __DRIscreenPrivate *psp;
+   psp = __driMesaCreateScreen(dpy, scrn, psc, numConfigs, config, &i810API);
+   return (void *) psp;
+}

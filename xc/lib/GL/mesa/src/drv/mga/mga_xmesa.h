@@ -39,7 +39,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include <sys/time.h>
 #include "dri_tmm.h"
-#include "dri_mesaint.h"
 #include "dri_mesa.h"
 #include "mtypes.h"
 #include "mgaregs.h"

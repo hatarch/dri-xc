@@ -64,8 +64,8 @@ int TDFX_DEBUG = (0
 #endif
 
 
-GLboolean
-XMesaInitDriver( __DRIscreenPrivate *sPriv )
+static GLboolean
+tdfxInitDriver( __DRIscreenPrivate *sPriv )
 {
    int major, minor, patch;
    char msg[1024];
@@ -121,73 +121,8 @@ XMesaInitDriver( __DRIscreenPrivate *sPriv )
 }
 
 
-void
-XMesaResetDriver( __DRIscreenPrivate *sPriv )
-{
-   if ( TDFX_DEBUG & DEBUG_VERBOSE_DRI ) {
-      fprintf( stderr, "%s( %p )\n", __FUNCTION__, sPriv );
-   }
-
-   tdfxDestroyScreen( sPriv );
-}
-
-
-GLvisual *
-XMesaCreateVisual( Display * dpy,
-		   __DRIscreenPrivate *driScrnPriv,
-	           const XVisualInfo *visinfo,
-	           const __GLXvisualConfig *config )
-{
-   /* Drivers may change the args to _mesa_create_visual() in order to
-    * setup special visuals.
-    */
-   return _mesa_create_visual( config->rgba,
-                               config->doubleBuffer,
-                               config->stereo,
-                               _mesa_bitcount( visinfo->red_mask ),
-                               _mesa_bitcount( visinfo->green_mask ),
-                               _mesa_bitcount( visinfo->blue_mask ),
-                               config->alphaSize,
-                               0, /* index bits */
-                               config->depthSize,
-                               config->stencilSize,
-                               config->accumRedSize,
-                               config->accumGreenSize,
-                               config->accumBlueSize,
-                               config->accumAlphaSize,
-                               0 /* num samples */ );
-}
-
-
-GLboolean
-XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
-		    __DRIcontextPrivate *driContextPriv )
-{
-   if ( TDFX_DEBUG & DEBUG_VERBOSE_DRI ) {
-      fprintf( stderr, "%s( %p )\n", __FUNCTION__, driContextPriv );
-   }
-
-   return tdfxCreateContext( dpy, mesaVis, driContextPriv );
-}
-
-
-void
-XMesaDestroyContext( __DRIcontextPrivate *driContextPriv )
-{
-   tdfxContextPtr fxMesa;
-
-   if ( TDFX_DEBUG & DEBUG_VERBOSE_DRI ) {
-      fprintf( stderr, "%s( %p )\n", __FUNCTION__, driContextPriv );
-   }
-
-   fxMesa = (tdfxContextPtr) driContextPriv->driverPrivate;
-   tdfxDestroyContext( fxMesa );
-   driContextPriv->driverPrivate = NULL;
-}
-
-
-GLframebuffer *
-XMesaCreateWindowBuffer( Display *dpy,
+static GLframebuffer *
+tdfxCreateWindowBuffer( Display *dpy,
 			 __DRIscreenPrivate *driScrnPriv,
 			 __DRIdrawablePrivate *driDrawPriv,
 			 GLvisual *mesaVis )
@@ -200,8 +135,8 @@ XMesaCreateWindowBuffer( Display *dpy,
 }
 
 
-GLframebuffer *
-XMesaCreatePixmapBuffer( Display *dpy,
+static GLframebuffer *
+tdfxCreatePixmapBuffer( Display *dpy,
 			 __DRIscreenPrivate *driScrnPriv,
 			 __DRIdrawablePrivate *driDrawPriv,
 			 GLvisual *mesaVis )
@@ -220,9 +155,10 @@ XMesaCreatePixmapBuffer( Display *dpy,
 #endif
 }
 
-void
-XMesaSwapBuffers( __DRIdrawablePrivate *driDrawPriv )
+static void
+tdfxSwapBuffers(Display *dpy, void *drawablePrivate)
 {
+   __DRIdrawablePrivate *driDrawPriv = (__DRIdrawablePrivate*) drawablePrivate;
    GET_CURRENT_CONTEXT(ctx);
    tdfxContextPtr fxMesa = 0;
 
@@ -317,8 +253,8 @@ XMesaSwapBuffers( __DRIdrawablePrivate *driDrawPriv )
 }
 
 
-GLboolean
-XMesaUnbindContext( __DRIcontextPrivate *driContextPriv )
+static GLboolean
+tdfxUnbindContext( __DRIcontextPrivate *driContextPriv )
 {
    GET_CURRENT_CONTEXT(ctx);
 
@@ -334,10 +270,10 @@ XMesaUnbindContext( __DRIcontextPrivate *driContextPriv )
 }
 
 
-GLboolean
-XMesaMakeCurrent( __DRIcontextPrivate *driContextPriv,
-	          __DRIdrawablePrivate *driDrawPriv,
-	          __DRIdrawablePrivate *driReadPriv )
+static GLboolean
+tdfxMakeCurrent( __DRIcontextPrivate *driContextPriv,
+                 __DRIdrawablePrivate *driDrawPriv,
+                 __DRIdrawablePrivate *driReadPriv )
 {
    if ( TDFX_DEBUG & DEBUG_VERBOSE_DRI ) {
       fprintf( stderr, "%s( %p )\n", __FUNCTION__, driContextPriv );
@@ -392,8 +328,8 @@ XMesaMakeCurrent( __DRIcontextPrivate *driContextPriv,
 }
 
 
-GLboolean
-XMesaOpenFullScreen(__DRIcontextPrivate *driContextPriv)
+static GLboolean
+tdfxOpenFullScreen(__DRIcontextPrivate *driContextPriv)
 {
     fprintf(stderr,"***** XMesaOpenFullScreen *****\n");
 #if 0 /* When new glide3 calls exist */
@@ -404,8 +340,8 @@ XMesaOpenFullScreen(__DRIcontextPrivate *driContextPriv)
 }
 
 
-GLboolean
-XMesaCloseFullScreen(__DRIcontextPrivate *driContextPriv)
+static GLboolean
+tdfxCloseFullScreen(__DRIcontextPrivate *driContextPriv)
 {
     fprintf(stderr,"***** XMesaCloseFullScreen *****\n");
 #if 0 /* When new glide3 calls exist */
@@ -415,10 +351,6 @@ XMesaCloseFullScreen(__DRIcontextPrivate *driContextPriv)
 #endif
 }
 
-
-/* Silence compiler warnings.
- */
-extern void __driRegisterExtensions( void );
 
 /* This function is called by libGL.so as soon as libGL.so is loaded.
  * This is where we'd register new extension functions with the dispatcher.
@@ -435,6 +367,35 @@ void __driRegisterExtensions( void )
       }
    }
 #endif
+}
+
+
+static struct __DriverAPIRec tdfxAPI = {
+   tdfxInitDriver,
+   tdfxDestroyScreen,
+   tdfxCreateContext,
+   tdfxDestroyContext,
+   tdfxCreateWindowBuffer,
+   tdfxCreatePixmapBuffer,
+   tdfxSwapBuffers,
+   tdfxMakeCurrent,
+   tdfxUnbindContext,
+   tdfxOpenFullScreen,
+   tdfxCloseFullScreen
+};
+
+
+/*
+ * This is the bootstrap function for the driver.
+ * The __driCreateScreen name is the symbol that libGL.so fetches.
+ * Return:  pointer to a __DRIscreenPrivate.
+ */
+void *__driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
+                        int numConfigs, __GLXvisualConfig *config)
+{
+   __DRIscreenPrivate *psp;
+   psp = __driMesaCreateScreen(dpy, scrn, psc, numConfigs, config, &tdfxAPI);
+   return (void *) psp;
 }
 
 

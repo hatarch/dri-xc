@@ -63,28 +63,9 @@
 
 static ffbContextPtr ffbCtx = NULL;
 
-/* These functions are accessed by dlsym from dri_mesa_init.c:
- *
- * XMesaInitDriver
- * XMesaResetDriver
- * XMesaCreateVisual
- * XMesaDestroyVisual
- * XMesaCreateContext 
- * XMesaDestroyContext
- * XMesaCreateWindowBuffer
- * XMesaCreatePixmapBuffer
- * XMesaDestroyBuffer
- * XMesaSwapBuffers
- * XMesaMakeCurrent
- *
- * So this is kind of the public interface to the driver.  The driver
- * uses the X11 mesa driver context as a kind of wrapper around its
- * own driver context - but there isn't much justificiation for doing
- * it that way - the DRI might as well use a (void *) to refer to the
- * driver contexts.  Nothing in the X context really gets used.
- */
 
-GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
+static GLboolean
+ffbInitDriver(__DRIscreenPrivate *sPriv)
 {
 	ffbScreenPrivate *ffbScreen;
 	FFBDRIPtr gDRIPriv = (FFBDRIPtr) sPriv->pDevPriv;
@@ -161,8 +142,9 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
 	return GL_TRUE;
 }
 
-/* Accessed by dlsym from dri_mesa_init.c */
-void XMesaResetDriver(__DRIscreenPrivate *sPriv)
+
+static void
+ffbDestroyScreen(__DRIscreenPrivate *sPriv)
 {
 	ffbScreenPrivate *ffbScreen = sPriv->private;
 	FFBDRIPtr gDRIPriv = (FFBDRIPtr) sPriv->pDevPriv;
@@ -176,39 +158,11 @@ void XMesaResetDriver(__DRIscreenPrivate *sPriv)
 	Xfree(ffbScreen);
 }
 
-/* Accessed by dlsym from dri_mesa_init.c */
-GLvisual *XMesaCreateVisual(Display *dpy,
-			    __DRIscreenPrivate *driScrnPriv,
-			    const XVisualInfo *visinfo,
-			    const __GLXvisualConfig *config)
-{
-	/* Only RGB visuals (for now) in this FFB driver. */
-	if (!config->rgba)
-		return NULL;
-
-	/* Drivers may change the args to _mesa_create_visual() in order to
-	 * setup special visuals.
-	 */
-	return _mesa_create_visual(config->rgba,
-				   config->doubleBuffer,
-				   config->stereo,
-				   _mesa_bitcount(visinfo->red_mask),
-				   _mesa_bitcount(visinfo->green_mask),
-				   _mesa_bitcount(visinfo->blue_mask),
-				   config->alphaSize,
-				   0, /* index bits */
-				   config->depthSize,
-				   config->stencilSize,
-				   config->accumRedSize,
-				   config->accumGreenSize,
-				   config->accumBlueSize,
-				   config->accumAlphaSize,
-				   0 /* num samples */);
-}
 
 /* Create and initialize the Mesa and driver specific context data */
-GLboolean XMesaCreateContext(Display *dpy, GLvisual *mesaVis,
-			     __DRIcontextPrivate *driContextPriv)
+static GLboolean
+ffbCreateContext(Display *dpy, GLvisual *mesaVis,
+                 __DRIcontextPrivate *driContextPriv)
 {
 	ffbContextPtr fmesa;
 	GLcontext *glCtx;
@@ -278,7 +232,8 @@ GLboolean XMesaCreateContext(Display *dpy, GLvisual *mesaVis,
 	return GL_TRUE;
 }
 
-void XMesaDestroyContext(__DRIcontextPrivate *driContextPriv)
+static void
+ffbDestroyContext(__DRIcontextPrivate *driContextPriv)
 {
 	ffbContextPtr fmesa = (ffbContextPtr) driContextPriv->driverPrivate;
 
@@ -292,10 +247,11 @@ void XMesaDestroyContext(__DRIcontextPrivate *driContextPriv)
 }
 
 /* Create and initialize the Mesa and driver specific pixmap buffer data */
-GLframebuffer *XMesaCreateWindowBuffer(Display *dpy,
-				       __DRIscreenPrivate *driScrnPriv,
-				       __DRIdrawablePrivate *driDrawPriv,
-				       GLvisual *mesaVis)
+static GLframebuffer *
+ffbCreateWindowBuffer(Display *dpy,
+                      __DRIscreenPrivate *driScrnPriv,
+                      __DRIdrawablePrivate *driDrawPriv,
+                      GLvisual *mesaVis)
 {
 	return _mesa_create_framebuffer(mesaVis,
 					GL_FALSE,  /* software depth buffer? */
@@ -305,17 +261,19 @@ GLframebuffer *XMesaCreateWindowBuffer(Display *dpy,
 }
 
 /* Create and initialize the Mesa and driver specific pixmap buffer data */
-GLframebuffer *XMesaCreatePixmapBuffer( Display *dpy,
-                                        __DRIscreenPrivate *driScrnPriv,
-                                        __DRIdrawablePrivate *driDrawPriv,
-                                        GLvisual *mesaVis)
+static GLframebuffer *
+ffbCreatePixmapBuffer( Display *dpy,
+                       __DRIscreenPrivate *driScrnPriv,
+                       __DRIdrawablePrivate *driDrawPriv,
+                       GLvisual *mesaVis)
 {
 	return NULL;  /* not implemented yet */
 }
 
 #define USE_FAST_SWAP
 
-void XMesaSwapBuffers(__DRIdrawablePrivate *driDrawPriv)
+static void
+ffbSwapBuffers(Display *dpy, void *drawablePrivate)
 {
 	unsigned int fbc, wid, wid_reg_val, dac_db_bit;
 	unsigned int shadow_dac_addr, active_dac_addr;
@@ -441,9 +399,10 @@ static void ffb_init_wid(unsigned int wid)
 
 /* Force the context `c' to be the current context and associate with it
    buffer `b' */
-GLboolean XMesaMakeCurrent(__DRIcontextPrivate *driContextPriv,
-			   __DRIdrawablePrivate *driDrawPriv,
-			   __DRIdrawablePrivate *driReadPriv)
+static GLboolean
+ffbMakeCurrent(__DRIcontextPrivate *driContextPriv,
+               __DRIdrawablePrivate *driDrawPriv,
+               __DRIdrawablePrivate *driReadPriv)
 {
 	if (driContextPriv) {
 		ffbContextPtr fmesa = (ffbContextPtr) driContextPriv->driverPrivate;
@@ -501,19 +460,20 @@ GLboolean XMesaMakeCurrent(__DRIcontextPrivate *driContextPriv,
 }
 
 /* Force the context `c' to be unbound from its buffer */
-GLboolean XMesaUnbindContext(__DRIcontextPrivate *driContextPriv)
+static GLboolean
+ffbUnbindContext(__DRIcontextPrivate *driContextPriv)
 {
 	return GL_TRUE;
 }
 
-GLboolean
-XMesaOpenFullScreen(__DRIcontextPrivate *driContextPriv)
+static GLboolean
+ffbOpenFullScreen(__DRIcontextPrivate *driContextPriv)
 {
     return GL_TRUE;
 }
 
-GLboolean
-XMesaCloseFullScreen(__DRIcontextPrivate *driContextPriv)
+static GLboolean
+ffbCloseFullScreen(__DRIcontextPrivate *driContextPriv)
 {
     return GL_TRUE;
 }
@@ -544,5 +504,36 @@ void ffbXMesaUpdateState(ffbContextPtr fmesa)
 void __driRegisterExtensions(void)
 {
 }
+
+
+static struct __DriverAPIRec ffbAPI = {
+   ffbInitDriver,
+   ffbDestroyScreen,
+   ffbCreateContext,
+   ffbDestroyContext,
+   ffbCreateWindowBuffer,
+   ffbCreatePixmapBuffer,
+   ffbSwapBuffers,
+   ffbMakeCurrent,
+   ffbUnbindContext,
+   ffbOpenFullScreen,
+   ffbCloseFullScreen
+};
+
+
+
+/*
+ * This is the bootstrap function for the driver.
+ * The __driCreateScreen name is the symbol that libGL.so fetches.
+ * Return:  pointer to a __DRIscreenPrivate.
+ */
+void *__driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
+                        int numConfigs, __GLXvisualConfig *config)
+{
+   __DRIscreenPrivate *psp;
+   psp = __driMesaCreateScreen(dpy, scrn, psc, numConfigs, config, &ffbAPI);
+   return (void *) psp;
+}
+
 
 #endif /* GLX_DIRECT_RENDERING */

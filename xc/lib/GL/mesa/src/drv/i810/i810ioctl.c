@@ -142,7 +142,7 @@ static void i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 /*
  * Copy the back buffer to the front buffer. 
  */
-void i810SwapBuffers( i810ContextPtr imesa ) 
+void i810CopyBuffer( i810ContextPtr imesa ) 
 {
    __DRIdrawablePrivate *dPriv = imesa->driDrawable;
    XF86DRIClipRectPtr pbox;

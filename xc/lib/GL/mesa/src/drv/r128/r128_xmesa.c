@@ -53,7 +53,8 @@ static r128ContextPtr r128Ctx = NULL;
 
 /* Initialize the driver specific screen private data.
  */
-GLboolean XMesaInitDriver( __DRIscreenPrivate *sPriv )
+static GLboolean
+r128InitDriver( __DRIscreenPrivate *sPriv )
 {
    sPriv->private = (void *) r128CreateScreen( sPriv );
    if ( !sPriv->private ) {
@@ -64,65 +65,15 @@ GLboolean XMesaInitDriver( __DRIscreenPrivate *sPriv )
    return GL_TRUE;
 }
 
-/* Reset the driver specific screen private data.
- */
-void XMesaResetDriver( __DRIscreenPrivate *sPriv )
-{
-   r128DestroyScreen( sPriv );
-}
-
-/* Create and initialize the Mesa and driver specific visual data.
- */
-GLvisual *XMesaCreateVisual( Display *dpy,
-			     __DRIscreenPrivate *driScrnPriv,
-			     const XVisualInfo *visinfo,
-			     const __GLXvisualConfig *config )
-{
-   /* Drivers may change the args to _mesa_create_visual() in order to
-    * setup special visuals.
-     */
-   return _mesa_create_visual( config->rgba,
-			       config->doubleBuffer,
-			       config->stereo,
-			       _mesa_bitcount( visinfo->red_mask ),
-			       _mesa_bitcount( visinfo->green_mask ),
-			       _mesa_bitcount( visinfo->blue_mask ),
-			       config->alphaSize,
-			       0, /* index bits */
-			       config->depthSize,
-			       config->stencilSize,
-			       config->accumRedSize,
-			       config->accumGreenSize,
-			       config->accumBlueSize,
-			       config->accumAlphaSize,
-			       0 /* num samples */ );
-}
-
-/* Create and initialize the Mesa and driver specific context data.
- */
-GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
-			      __DRIcontextPrivate *driContextPriv )
-{
-   return r128CreateContext( dpy, mesaVis, driContextPriv );
-}
-
-/* Destroy the Mesa and driver specific context data.
- */
-void XMesaDestroyContext(__DRIcontextPrivate *driContextPriv)
-{
-   r128ContextPtr rmesa = (r128ContextPtr)driContextPriv->driverPrivate;
-
-   if ( rmesa == r128Ctx ) r128Ctx = NULL;
-   r128DestroyContext(rmesa);
-}
 
 /* Create and initialize the Mesa and driver specific pixmap buffer
  * data.
  */
-GLframebuffer *XMesaCreateWindowBuffer( Display *dpy,
-					__DRIscreenPrivate *driScrnPriv,
-					__DRIdrawablePrivate *driDrawPriv,
-					GLvisual *mesaVis )
+static GLframebuffer *
+r128CreateWindowBuffer( Display *dpy,
+                        __DRIscreenPrivate *driScrnPriv,
+                        __DRIdrawablePrivate *driDrawPriv,
+                        GLvisual *mesaVis )
 {
    return gl_create_framebuffer( mesaVis,
 				 GL_FALSE,  /* software depth buffer? */
@@ -134,10 +85,11 @@ GLframebuffer *XMesaCreateWindowBuffer( Display *dpy,
 /* Create and initialize the Mesa and driver specific pixmap buffer
  * data.
  */
-GLframebuffer *XMesaCreatePixmapBuffer( Display *dpy,
-                                        __DRIscreenPrivate *driScrnPriv,
-                                        __DRIdrawablePrivate *driDrawPriv,
-                                        GLvisual *mesaVis )
+static GLframebuffer *
+r128CreatePixmapBuffer( Display *dpy,
+                        __DRIscreenPrivate *driScrnPriv,
+                        __DRIdrawablePrivate *driDrawPriv,
+                        GLvisual *mesaVis )
 {
 #if 0
    /* Different drivers may have different combinations of hardware and
@@ -154,7 +106,8 @@ GLframebuffer *XMesaCreatePixmapBuffer( Display *dpy,
 }
 
 /* Copy the back color buffer to the front color buffer */
-void XMesaSwapBuffers( __DRIdrawablePrivate *driDrawPriv )
+static void
+r128SwapBuffers(Display *dpy, void *drawablePrivate)
 {
    /* FIXME: This assumes buffer is currently bound to a context.  This
     * needs to be able to swap buffers when not currently bound.  Also,
@@ -169,7 +122,7 @@ void XMesaSwapBuffers( __DRIdrawablePrivate *driDrawPriv )
    if ( r128Ctx->glCtx->Visual->DBflag ) {
       FLUSH_VB( r128Ctx->glCtx, "swap buffers" );
       if ( !r128Ctx->doPageFlip ) {
-	 r128SwapBuffers( r128Ctx );
+	 r128SwapBuffer( r128Ctx );
       } else {
 	 r128PageFlip( r128Ctx );
       }
@@ -179,9 +132,10 @@ void XMesaSwapBuffers( __DRIdrawablePrivate *driDrawPriv )
 /* Force the context `c' to be the current context and associate with it
  * buffer `b'.
  */
-GLboolean XMesaMakeCurrent( __DRIcontextPrivate *driContextPriv,
-			    __DRIdrawablePrivate *driDrawPriv,
-			    __DRIdrawablePrivate *driReadPriv )
+static GLboolean
+r128MakeCurrent( __DRIcontextPrivate *driContextPriv,
+                 __DRIdrawablePrivate *driDrawPriv,
+                 __DRIdrawablePrivate *driReadPriv )
 {
    if ( driContextPriv ) {
       r128ContextPtr rmesa = (r128ContextPtr)driContextPriv->driverPrivate;
@@ -216,23 +170,17 @@ GLboolean XMesaMakeCurrent( __DRIcontextPrivate *driContextPriv,
 
 /* Force the context `c' to be unbound from its buffer.
  */
-GLboolean XMesaUnbindContext( __DRIcontextPrivate *driContextPriv )
+static GLboolean
+r128UnbindContext( __DRIcontextPrivate *driContextPriv )
 {
    return GL_TRUE;
 }
 
-/* This function is called by libGL.so as soon as libGL.so is loaded.
- * This is where we'd register new extension functions with the
- * dispatcher.
- */
-void __driRegisterExtensions( void )
-{
-}
 
 /* Initialize the fullscreen mode.
  */
-GLboolean
-XMesaOpenFullScreen( __DRIcontextPrivate *driContextPriv )
+static GLboolean
+r128OpenFullScreen( __DRIcontextPrivate *driContextPriv )
 {
    r128ContextPtr rmesa = (r128ContextPtr)driContextPriv->driverPrivate;
    GLint ret;
@@ -258,8 +206,8 @@ XMesaOpenFullScreen( __DRIcontextPrivate *driContextPriv )
 
 /* Shut down the fullscreen mode.
  */
-GLboolean
-XMesaCloseFullScreen( __DRIcontextPrivate *driContextPriv )
+static GLboolean
+r128CloseFullScreen( __DRIcontextPrivate *driContextPriv )
 {
    r128ContextPtr rmesa = (r128ContextPtr)driContextPriv->driverPrivate;
 
@@ -277,5 +225,45 @@ XMesaCloseFullScreen( __DRIcontextPrivate *driContextPriv )
 
    return GL_TRUE;
 }
+
+
+/* This function is called by libGL.so as soon as libGL.so is loaded.
+ * This is where we'd register new extension functions with the
+ * dispatcher.
+ */
+void __driRegisterExtensions( void )
+{
+}
+
+
+
+static struct __DriverAPIRec r128API = {
+   r128InitDriver,
+   r128DestroyScreen,
+   r128CreateContext,
+   r128DestroyContext,
+   r128CreateWindowBuffer,
+   r128CreatePixmapBuffer,
+   r128SwapBuffers,
+   r128MakeCurrent,
+   r128UnbindContext,
+   r128OpenFullScreen,
+   r128CloseFullScreen
+};
+
+
+/*
+ * This is the bootstrap function for the driver.
+ * The __driCreateScreen name is the symbol that libGL.so fetches.
+ * Return:  pointer to a __DRIscreenPrivate.
+ */
+void *__driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
+                        int numConfigs, __GLXvisualConfig *config)
+{
+   __DRIscreenPrivate *psp;
+   psp = __driMesaCreateScreen(dpy, scrn, psc, numConfigs, config, &r128API);
+   return (void *) psp;
+}
+
 
 #endif

@@ -16,7 +16,7 @@ void i810WaitAge( i810ContextPtr imesa, int age );
 void i810DmaFinish( i810ContextPtr imesa );
 void i810RegetLockQuiescent( i810ContextPtr imesa );
 void i810InitIoctlFuncs( GLcontext *ctx );
-void i810SwapBuffers( i810ContextPtr imesa );
+void i810CopyBuffer( i810ContextPtr imesa );
 int i810_check_copy(int fd);
 
 /* Can accomodate several state changes and primitive changes without

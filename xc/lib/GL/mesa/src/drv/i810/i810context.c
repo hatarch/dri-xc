@@ -118,8 +118,9 @@ static const struct gl_pipeline_stage *i810_pipeline[] = {
 };
 
 
-GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
-                              __DRIcontextPrivate *driContextPriv )
+GLboolean
+i810CreateContext( Display *dpy, GLvisual *mesaVis,
+                   __DRIcontextPrivate *driContextPriv )
 {
    GLcontext *ctx = driContextPriv->mesaContext;
    i810ContextPtr imesa;
@@ -226,7 +227,8 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
    return GL_TRUE;
 }
 
-void XMesaDestroyContext(__DRIcontextPrivate *driContextPriv)
+void
+i810DestroyContext(__DRIcontextPrivate *driContextPriv)
 {
    i810ContextPtr imesa = (i810ContextPtr) driContextPriv->driverPrivate;
 
@@ -237,8 +239,6 @@ void XMesaDestroyContext(__DRIcontextPrivate *driContextPriv)
       Xfree(imesa);
    }
 }
-
-
 
 
 void i810XMesaSetFrontClipRects( i810ContextPtr imesa )
@@ -293,7 +293,8 @@ static void i810XMesaWindowMoved( i810ContextPtr imesa )
 }
 
 
-GLboolean XMesaUnbindContext(__DRIcontextPrivate *driContextPriv)
+GLboolean
+i810UnbindContext(__DRIcontextPrivate *driContextPriv)
 {
    i810ContextPtr imesa = (i810ContextPtr) driContextPriv->driverPrivate;
    if (imesa) {
@@ -314,9 +315,10 @@ GLboolean XMesaUnbindContext(__DRIcontextPrivate *driContextPriv)
 }
 
 
-GLboolean XMesaMakeCurrent(__DRIcontextPrivate *driContextPriv,
-			   __DRIdrawablePrivate *driDrawPriv,
-			   __DRIdrawablePrivate *driReadPriv)
+GLboolean
+i810MakeCurrent(__DRIcontextPrivate *driContextPriv,
+                __DRIdrawablePrivate *driDrawPriv,
+                __DRIdrawablePrivate *driReadPriv)
 {
    if (driContextPriv) {
       i810Ctx = (i810ContextPtr) driContextPriv->driverPrivate;
@@ -419,7 +421,9 @@ void i810GetLock( i810ContextPtr imesa, GLuint flags )
    sarea->last_quiescent = -1;	/* just kill it for now */
 }
 
-void XMesaSwapBuffers(__DRIdrawablePrivate *driDrawPriv)
+
+void
+i810SwapBuffers(Display *dpy, void *drawablePrivate)
 {
    /* XXX should do swap according to the buffer, not the context! */
    i810ContextPtr imesa = i810Ctx; 
@@ -430,46 +434,13 @@ void XMesaSwapBuffers(__DRIdrawablePrivate *driDrawPriv)
     */
    if ( imesa->glCtx->Visual.doubleBufferMode ) {
       _mesa_swapbuffers( imesa->glCtx );
-      i810SwapBuffers( imesa );
+      i810CopyBuffer( imesa );
 #if 0
       if ( !imesa->doPageFlip ) {
-	 i810SwapBuffers( imesa );
+	 i810CopyBuffer( imesa );
       } else {
 	 i810PageFlip( imesa );
       }
 #endif
    }
 }
-
-
-#if 0
-/* Initialize the fullscreen mode.
- */
-GLboolean
-XMesaOpenFullScreen( __DRIcontextPrivate *driContextPriv )
-{
-   i810ContextPtr imesa = (i810ContextPtr)driContextPriv->driverPrivate;
-   imesa->doPageFlip = 1;
-   imesa->currentPage = 0;
-   return GL_TRUE;
-}
-
-/* Shut down the fullscreen mode.
- */
-GLboolean
-XMesaCloseFullScreen( __DRIcontextPrivate *driContextPriv )
-{
-   i810ContextPtr imesa = (i810ContextPtr)driContextPriv->driverPrivate;
-
-   if (imesa->currentPage == 1) {
-      /* Move the frontbuffer image to page zero? */
-/*        i810SwapBuffers( imesa ); */
-      i810PageFlip( imesa );
-      imesa->currentPage = 0;
-   }
-
-   imesa->doPageFlip = GL_FALSE;
-   imesa->Setup[I810_DESTREG_DI0] = imesa->driScreen->front_offset;
-   return GL_TRUE;
-}
-#endif

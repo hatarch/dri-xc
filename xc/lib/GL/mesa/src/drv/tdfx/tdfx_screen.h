@@ -39,8 +39,6 @@
 
 #ifdef GLX_DIRECT_RENDERING
 
-#include "dri_mesaint.h"
-
 typedef struct {
    drmHandle handle;
    drmSize size;

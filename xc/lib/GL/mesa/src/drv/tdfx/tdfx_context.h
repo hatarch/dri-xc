@@ -41,9 +41,7 @@
 
 #include <sys/time.h>
 #include "dri_tmm.h"
-#include "dri_mesaint.h"
 #include "dri_mesa.h"
-#include "dri_xmesaapi.h"
 #ifdef XFree86Server
 #include "GL/xf86glx.h"
 #else
@@ -58,7 +56,7 @@
 #include "macros.h"
 #include "matrix.h"
 #include "mem.h"
-#include "texture.h"
+/*#include "texture.h"*/
 #include "mtypes.h"
 
 #include "tdfx_wrapper.h"
@@ -727,7 +725,7 @@ struct tdfx_context {
 
 extern GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
 				    __DRIcontextPrivate *driContextPriv );
-extern void tdfxDestroyContext( tdfxContextPtr fxMesa );
+extern void tdfxDestroyContext( __DRIcontextPrivate *driContextPriv );
 
 extern GLboolean tdfxInitContext( __DRIdrawablePrivate *driDrawPriv,
 				  tdfxContextPtr fxMesa );

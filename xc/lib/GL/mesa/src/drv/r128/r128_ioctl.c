@@ -325,7 +325,7 @@ static int r128WaitForFrameCompletion( r128ContextPtr rmesa )
 
 /* Copy the back color buffer to the front color buffer.
  */
-void r128SwapBuffers( r128ContextPtr rmesa )
+void r128SwapBuffer( r128ContextPtr rmesa )
 {
    GLint nbox = rmesa->numClipRects;
    GLint i;

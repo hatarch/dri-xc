@@ -799,7 +799,7 @@ SetupTexEnvNapalm(GLcontext *ctx, GLboolean useIteratedRGBA,
         break;
 
     default:
-        gl_problem(ctx, "Bad envMode in SetupTexEnvNapalm");
+        _mesa_problem(ctx, "Bad envMode in SetupTexEnvNapalm");
     }
 
     fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_ENV;
@@ -1009,7 +1009,7 @@ SetupSingleTexEnvVoodoo3(GLcontext *ctx, int unit,
       break;
 
    default:
-      gl_problem(NULL, "bad texture env mode in SetupSingleTexEnvVoodoo3");
+      _mesa_problem(NULL, "bad texture env mode in SetupSingleTexEnvVoodoo3");
    }
 
    if (colorComb.Function != fxMesa->ColorCombine.Function ||
@@ -1251,7 +1251,7 @@ SetupDoubleTexEnvVoodoo3(GLcontext *ctx, int tmu0,
       fxMesa->AlphaCombine.Invert = FXFALSE;
    }
    else {
-      /*gl_problem(ctx, "Unexpected dual texture mode encountered\n");*/
+      /*_mesa_problem(ctx, "Unexpected dual texture mode encountered\n");*/
       return GL_FALSE;
    }
 

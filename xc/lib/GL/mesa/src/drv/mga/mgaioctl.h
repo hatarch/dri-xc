@@ -7,7 +7,7 @@
 #include "mga_xmesa.h"
 
 
-void mgaSwapBuffers( mgaContextPtr mmesa ); 
+void mgaSwapBuffers( Display *dpy, void *drawablePrivate );
 
 void mgaGetILoadBufferLocked( mgaContextPtr mmesa );
 drmBufPtr mgaGetBufferLocked( mgaContextPtr mmesa );

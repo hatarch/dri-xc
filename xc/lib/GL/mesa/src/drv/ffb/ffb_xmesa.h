@@ -6,7 +6,6 @@
 #ifdef GLX_DIRECT_RENDERING
 
 #include <sys/time.h>
-#include "dri_mesaint.h"
 #include "dri_mesa.h"
 #include "mtypes.h"
 #include "ffb_drishare.h"

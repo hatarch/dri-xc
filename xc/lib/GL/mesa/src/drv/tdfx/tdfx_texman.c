@@ -498,7 +498,7 @@ FindStartAddr(tdfxContextPtr fxMesa, FxU32 tmu, FxU32 size)
 #if 0
         discardedCount++;
         if (discardedCount > MAX_DISCARDS + 1) {
-            gl_problem(NULL, "tdfx driver: extreme texmem fragmentation");
+            _mesa_problem(NULL, "tdfx driver: extreme texmem fragmentation");
             _glthread_UNLOCK_MUTEX(mesaShared->Mutex);
             return BAD_ADDRESS;
         }
@@ -515,7 +515,7 @@ FindStartAddr(tdfxContextPtr fxMesa, FxU32 tmu, FxU32 size)
                 fxMesa->stats.texSwaps++;
             }
             else {
-                gl_problem(NULL, "tdfx driver: extreme texmem fragmentation");
+                _mesa_problem(NULL, "tdfx driver: extreme texmem fragmentation");
                 _glthread_UNLOCK_MUTEX(mesaShared->Mutex);
                 return BAD_ADDRESS;
             }
@@ -713,7 +713,7 @@ tdfxTMDownloadTexture(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
         }
         break;
     default:
-        gl_problem(NULL, "error in tdfxTMDownloadTexture: bad tmu");
+        _mesa_problem(NULL, "error in tdfxTMDownloadTexture: bad tmu");
         return;
     }
 }
@@ -784,7 +784,7 @@ tdfxTMReloadMipMapLevel(GLcontext *ctx, struct gl_texture_object *tObj,
         break;
 
     default:
-        gl_problem(ctx, "error in tdfxTMReloadMipMapLevel(): wrong tmu");
+        _mesa_problem(ctx, "error in tdfxTMReloadMipMapLevel(): wrong tmu");
         break;
     }
 }
@@ -848,7 +848,7 @@ tdfxTMMoveInTM_NoLock( tdfxContextPtr fxMesa, struct gl_texture_object *tObj,
         ti->tm[TDFX_TMU1] = AllocTexMem(fxMesa, TDFX_TMU1, texmemsize);
         break;
     default:
-        gl_problem(NULL, "error in tdfxTMMoveInTM() -> bad tmu (%d)");
+        _mesa_problem(NULL, "error in tdfxTMMoveInTM() -> bad tmu (%d)");
         return;
     }
 
@@ -894,7 +894,7 @@ tdfxTMMoveOutTM_NoLock( tdfxContextPtr fxMesa, struct gl_texture_object *tObj )
         RemoveRange_NoLock(fxMesa, TDFX_TMU1, ti->tm[TDFX_TMU1]);
         break;
     default:
-        gl_problem(NULL, "tdfx driver: bad tmu in tdfxTMMOveOutTM()");
+        _mesa_problem(NULL, "tdfx driver: bad tmu in tdfxTMMOveOutTM()");
         return;
     }
 

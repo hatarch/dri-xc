@@ -36,7 +36,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include <sys/time.h>
 #include "dri_tmm.h"
-#include "dri_mesaint.h"
 #include "dri_mesa.h"
 
 typedef struct {
@@ -78,5 +77,23 @@ typedef struct {
    int use_copy_buf;
 } i810ScreenPrivate;
      
+
+extern GLboolean
+i810CreateContext( Display *dpy, GLvisual *mesaVis,
+                   __DRIcontextPrivate *driContextPriv );
+
+extern void
+i810DestroyContext(__DRIcontextPrivate *driContextPriv);
+
+extern GLboolean
+i810UnbindContext(__DRIcontextPrivate *driContextPriv);
+
+extern GLboolean
+i810MakeCurrent(__DRIcontextPrivate *driContextPriv,
+                __DRIdrawablePrivate *driDrawPriv,
+                __DRIdrawablePrivate *driReadPriv);
+
+extern void
+i810SwapBuffers(Display *dpy, void *drawablePrivate);
 
 #endif

@@ -69,7 +69,6 @@ extern void *sis_debug_malloc(int x);
 #  include <unistd.h>
 #  include <stdlib.h>
 #  include <string.h>
-#  include "dri_mesaint.h"
 typedef struct _Box
 {
   short x1, y1, x2, y2;

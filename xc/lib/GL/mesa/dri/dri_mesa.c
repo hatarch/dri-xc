@@ -41,36 +41,18 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "glxclient.h"
 #include "xf86dri.h"
 #include "sarea.h"
-#include "dri_mesaint.h"
-#include "dri_xmesaapi.h"
+#include "dri_mesa.h"
 #include "../src/context.h"
-#include "../src/mmath.h"
 
 
-/* Context binding */
-static Bool driMesaBindContext(Display *dpy, int scrn,
-			       GLXDrawable draw, GLXContext gc);
-static Bool driMesaUnbindContext(Display *dpy, int scrn,
-				 GLXDrawable draw, GLXContext gc,
-				 int will_rebind);
-
-/* Drawable methods */
+/* forward declarations */
 static void *driMesaCreateDrawable(Display *dpy, int scrn, GLXDrawable draw,
 				   VisualID vid, __DRIdrawable *pdraw);
-static __DRIdrawable *driMesaGetDrawable(Display *dpy, GLXDrawable draw,
-					 void *private);
-static void driMesaSwapBuffers(Display *dpy, void *private);
-static void driMesaDestroyDrawable(Display *dpy, void *private);
 
-/* Context methods */
-static void *driMesaCreateContext(Display *dpy, XVisualInfo *vis, void *shared,
-				  __DRIcontext *pctx);
-static void driMesaDestroyContext(Display *dpy, int scrn, void *private);
+static void driMesaDestroyDrawable(Display *dpy, void *drawablePrivate);
 
-/* Screen methods */
-static void *driMesaCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
-				 int numConfigs, __GLXvisualConfig *config);
-static void driMesaDestroyScreen(Display *dpy, int scrn, void *private);
+
+
 
 static Bool driFeatureOn(const char *name)
 {
@@ -261,24 +243,6 @@ static void __driMesaGarbageCollectDrawables(void *drawHash)
 
 /*****************************************************************/
 
-static void driMesaInitAPI(__MesaAPI *MesaAPI)
-{
-    MesaAPI->InitDriver = XMesaInitDriver;
-    MesaAPI->ResetDriver = XMesaResetDriver;
-    MesaAPI->CreateVisual = XMesaCreateVisual;
-    MesaAPI->CreateContext = XMesaCreateContext;
-    MesaAPI->DestroyContext = XMesaDestroyContext;
-    MesaAPI->CreateWindowBuffer = XMesaCreateWindowBuffer;
-    MesaAPI->CreatePixmapBuffer = XMesaCreatePixmapBuffer;
-    MesaAPI->SwapBuffers = XMesaSwapBuffers;
-    MesaAPI->MakeCurrent = XMesaMakeCurrent;
-    MesaAPI->UnbindContext = XMesaUnbindContext;
-    MesaAPI->OpenFullScreen = XMesaOpenFullScreen;
-    MesaAPI->CloseFullScreen = XMesaCloseFullScreen;
-}
-
-/*****************************************************************/
-
 static Bool driMesaUnbindContext(Display *dpy, int scrn,
 				 GLXDrawable draw, GLXContext gc,
 				 int will_rebind)
@@ -321,13 +285,13 @@ static Bool driMesaUnbindContext(Display *dpy, int scrn,
                                    step -- this avoids a protocol
                                    request. */
     if (!will_rebind && psp->fullscreen) {
-	psp->MesaAPI.CloseFullScreen(pcp);
+	psp->DriverAPI.CloseFullScreen(pcp);
 	XF86DRICloseFullScreen(dpy, scrn, draw);
 	psp->fullscreen = NULL;
     }
 
     /* Unbind Mesa's drawable from Mesa's context */
-    (*psp->MesaAPI.UnbindContext)(pcp);
+    (*psp->DriverAPI.UnbindContext)(pcp);
 
     if (pdp->refcount == 0) {
 	/* ERROR!!! */
@@ -445,12 +409,12 @@ static Bool driMesaBindContext(Display *dpy, int scrn,
     */
     if (!pdp->pStamp || *pdp->pStamp != pdp->lastStamp) {
 	DRM_SPINLOCK(&psp->pSAREA->drawable_lock, psp->drawLockID);
-	driMesaUpdateDrawableInfo(dpy, scrn, pdp);
+	__driMesaUpdateDrawableInfo(dpy, scrn, pdp);
 	DRM_SPINUNLOCK(&psp->pSAREA->drawable_lock, psp->drawLockID);
     }
 
     /* Call device-specific MakeCurrent */
-    (*psp->MesaAPI.MakeCurrent)(pcp, pdp, pdp);
+    (*psp->DriverAPI.MakeCurrent)(pcp, pdp, pdp);
 
     /* Check for the potential to enter an automatic full-screen mode.
        This may need to be moved up. */
@@ -515,7 +479,7 @@ static Bool driMesaBindContext(Display *dpy, int scrn,
 	    }
 	    if (XF86DRIOpenFullScreen(dpy, scrn, draw)) {
 		psp->fullscreen = pdp;
-		psp->MesaAPI.OpenFullScreen(pcp);
+		psp->DriverAPI.OpenFullScreen(pcp);
 	    }
 	}
     }
@@ -532,8 +496,9 @@ static Bool driMesaBindContext(Display *dpy, int scrn,
  * __DRIdrwablePrivate pStamp and lastStamp values.  If the values
  * are different that means we have to update the clipping info.
  */
-void driMesaUpdateDrawableInfo(Display *dpy, int scrn,
-			       __DRIdrawablePrivate *pdp)
+void
+__driMesaUpdateDrawableInfo(Display *dpy, int scrn,
+                            __DRIdrawablePrivate *pdp)
 {
     __DRIscreenPrivate *psp;
     __DRIcontextPrivate *pcp = pdp->driContextPriv;
@@ -635,11 +600,11 @@ static void *driMesaCreateDrawable(Display *dpy, int scrn, GLXDrawable draw,
     /* NOTE: type alias: __GLcontextModes == GLvisual */
     /* XXX pixmap rendering not implemented yet */
     if (1) {
-        pdp->mesaBuffer = (*psp->MesaAPI.CreateWindowBuffer)(dpy, psp,
+        pdp->mesaBuffer = (*psp->DriverAPI.CreateWindowBuffer)(dpy, psp,
                                                              pdp, &modes);
     }
     else {
-        pdp->mesaBuffer = (*psp->MesaAPI.CreatePixmapBuffer)(dpy, psp, pdp,
+        pdp->mesaBuffer = (*psp->DriverAPI.CreatePixmapBuffer)(dpy, psp, pdp,
                                                              &modes);
     }
 
@@ -650,15 +615,19 @@ static void *driMesaCreateDrawable(Display *dpy, int scrn, GLXDrawable draw,
     }
 
     pdraw->destroyDrawable = driMesaDestroyDrawable;
+#if 0
     pdraw->swapBuffers = driMesaSwapBuffers;
+#else
+    pdraw->swapBuffers = psp->DriverAPI.SwapBuffers;
+#endif
 
     return (void *)pdp;
 }
 
 static __DRIdrawable *driMesaGetDrawable(Display *dpy, GLXDrawable draw,
-					 void *private)
+					 void *screenPrivate)
 {
-    __DRIscreenPrivate *psp = (__DRIscreenPrivate *)private;
+    __DRIscreenPrivate *psp = (__DRIscreenPrivate *) screenPrivate;
 
     /*
     ** Make sure this routine returns NULL if the drawable is not bound
@@ -667,17 +636,9 @@ static __DRIdrawable *driMesaGetDrawable(Display *dpy, GLXDrawable draw,
     return __driMesaFindDrawable(psp->drawHash, draw);
 }
 
-static void driMesaSwapBuffers(Display *dpy, void *private)
+static void driMesaDestroyDrawable(Display *dpy, void *drawablePrivate)
 {
-    __DRIdrawablePrivate *pdp = (__DRIdrawablePrivate *)private;
-    __DRIscreenPrivate *psp = pdp->driScreenPriv;
-
-    (*psp->MesaAPI.SwapBuffers)(pdp);
-}
-
-static void driMesaDestroyDrawable(Display *dpy, void *private)
-{
-    __DRIdrawablePrivate *pdp = (__DRIdrawablePrivate *)private;
+    __DRIdrawablePrivate *pdp = (__DRIdrawablePrivate *) drawablePrivate;
     __DRIscreenPrivate *psp = pdp->driScreenPriv;
     int scrn = psp->myNum;
 
@@ -692,6 +653,29 @@ static void driMesaDestroyDrawable(Display *dpy, void *private)
 }
 
 /*****************************************************************/
+
+static void driMesaDestroyContext(Display *dpy, int scrn, void *contextPrivate)
+{
+    __DRIcontextPrivate  *pcp   = (__DRIcontextPrivate *) contextPrivate;
+    __DRIscreenPrivate   *psp;
+    __DRIdrawablePrivate *pdp;
+
+    if (pcp) {
+  	if ((pdp = pcp->driDrawablePriv)) {
+ 	    /* Shut down fullscreen mode */
+ 	    if ((psp = pdp->driScreenPriv) && psp->fullscreen) {
+ 		psp->DriverAPI.CloseFullScreen(pcp);
+ 		XF86DRICloseFullScreen(dpy, scrn, pdp->draw);
+ 		psp->fullscreen = NULL;
+ 	    }
+	}
+	__driMesaGarbageCollectDrawables(pcp->driScreenPriv->drawHash);
+	(void)XF86DRIDestroyContext(dpy, scrn, pcp->contextID);
+	(*pcp->driScreenPriv->DriverAPI.DestroyContext)(pcp);
+        _mesa_destroy_context(pcp->mesaContext);
+	Xfree(pcp);
+    }
+}
 
 static void *driMesaCreateContext(Display *dpy, XVisualInfo *vis, void *shared,
 				  __DRIcontext *pctx)
@@ -760,7 +744,7 @@ static void *driMesaCreateContext(Display *dpy, XVisualInfo *vis, void *shared,
                                             GL_TRUE);
     if (pcp->mesaContext) {
         /* Driver now creates its private context data */
-        if ((*psp->MesaAPI.CreateContext)(dpy, &modes, pcp)) {
+        if ((*psp->DriverAPI.CreateContext)(dpy, &modes, pcp)) {
             pcp->mesaContext->DriverCtx = pcp->driverPrivate;
         }
         else {
@@ -785,33 +769,51 @@ static void *driMesaCreateContext(Display *dpy, XVisualInfo *vis, void *shared,
     return pcp;
 }
 
-static void driMesaDestroyContext(Display *dpy, int scrn, void *private)
-{
-    __DRIcontextPrivate  *pcp   = (__DRIcontextPrivate *)private;
-    __DRIscreenPrivate   *psp;
-    __DRIdrawablePrivate *pdp;
+/*****************************************************************/
 
-    if (pcp) {
-  	if ((pdp = pcp->driDrawablePriv)) {
- 	    /* Shut down fullscreen mode */
- 	    if ((psp = pdp->driScreenPriv) && psp->fullscreen) {
- 		psp->MesaAPI.CloseFullScreen(pcp);
- 		XF86DRICloseFullScreen(dpy, scrn, pdp->draw);
- 		psp->fullscreen = NULL;
- 	    }
+static void driMesaDestroyScreen(Display *dpy, int scrn, void *screenPrivate)
+{
+    __DRIscreenPrivate *psp = (__DRIscreenPrivate *) screenPrivate;
+
+    if (psp) {
+#if 0
+	/*
+	** NOT_DONE: For the same reason as that listed below, we cannot
+	** call the X server here to destroy the dummy context.
+	*/
+	if (psp->dummyContextPriv.driScreenPriv) {
+	    (void)XF86DRIDestroyContext(dpy, scrn,
+					psp->dummyContextPriv.contextID);
 	}
-	__driMesaGarbageCollectDrawables(pcp->driScreenPriv->drawHash);
-	(void)XF86DRIDestroyContext(dpy, scrn, pcp->contextID);
-	(*pcp->driScreenPriv->MesaAPI.DestroyContext)(pcp);
-        _mesa_destroy_context(pcp->mesaContext);
-	Xfree(pcp);
+#endif
+	if (psp->DriverAPI.DestroyScreen)
+	    (*psp->DriverAPI.DestroyScreen)(psp);
+
+	(void)drmUnmap((drmAddress)psp->pSAREA, SAREA_MAX);
+	(void)drmUnmap((drmAddress)psp->pFB, psp->fbSize);
+	Xfree(psp->pDevPriv);
+	(void)drmClose(psp->fd);
+	Xfree(psp);
+
+#if 0
+	/*
+	** NOT_DONE: Normally, we would call XF86DRICloseConnection()
+	** here, but since this routine is called after the
+	** XCloseDisplay() function has already shut down the connection
+	** to the Display, there is no protocol stream open to the X
+	** server anymore.  Luckily, XF86DRICloseConnection() does not
+	** really do anything (for now).
+	*/
+	(void)XF86DRICloseConnection(dpy, scrn);
+#endif
     }
 }
 
-/*****************************************************************/
 
-static void *driMesaCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
-				 int numConfigs, __GLXvisualConfig *config)
+__DRIscreenPrivate *
+__driMesaCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
+                      int numConfigs, __GLXvisualConfig *config,
+                      const struct __DriverAPIRec *driverAPI)
 {
     int directCapable;
     __DRIscreenPrivate *psp;
@@ -898,7 +900,8 @@ static void *driMesaCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
 	return NULL;
     }
 
-    driMesaInitAPI(&psp->MesaAPI);
+    /* install driver's callback functions */
+    memcpy(&psp->DriverAPI, driverAPI, sizeof(struct __DriverAPIRec));
 
     if (!XF86DRIGetDeviceInfo(dpy, scrn,
 			      &hFB,
@@ -934,8 +937,8 @@ static void *driMesaCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
     }
 
     /* Initialize the screen specific GLX driver */
-    if (psp->MesaAPI.InitDriver) {
-	if (!(*psp->MesaAPI.InitDriver)(psp)) {
+    if (psp->DriverAPI.InitDriver) {
+	if (!(*psp->DriverAPI.InitDriver)(psp)) {
 	    (void)drmUnmap((drmAddress)psp->pSAREA, SAREA_MAX);
 	    (void)drmUnmap((drmAddress)psp->pFB, psp->fbSize);
 	    Xfree(psp->pDevPriv);
@@ -961,58 +964,8 @@ static void *driMesaCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
     psc->createDrawable = driMesaCreateDrawable;
     psc->getDrawable    = driMesaGetDrawable;
 
-    return (void *)psp;
+    return psp;
 }
-
-static void driMesaDestroyScreen(Display *dpy, int scrn, void *private)
-{
-    __DRIscreenPrivate *psp = (__DRIscreenPrivate *)private;
-
-    if (psp) {
-#if 0
-	/*
-	** NOT_DONE: For the same reason as that listed below, we cannot
-	** call the X server here to destroy the dummy context.
-	*/
-	if (psp->dummyContextPriv.driScreenPriv) {
-	    (void)XF86DRIDestroyContext(dpy, scrn,
-					psp->dummyContextPriv.contextID);
-	}
-#endif
-	if (psp->MesaAPI.ResetDriver)
-	    (*psp->MesaAPI.ResetDriver)(psp);
-
-	(void)drmUnmap((drmAddress)psp->pSAREA, SAREA_MAX);
-	(void)drmUnmap((drmAddress)psp->pFB, psp->fbSize);
-	Xfree(psp->pDevPriv);
-	(void)drmClose(psp->fd);
-	Xfree(psp);
-
-#if 0
-	/*
-	** NOT_DONE: Normally, we would call XF86DRICloseConnection()
-	** here, but since this routine is called after the
-	** XCloseDisplay() function has already shut down the connection
-	** to the Display, there is no protocol stream open to the X
-	** server anymore.  Luckily, XF86DRICloseConnection() does not
-	** really do anything (for now).
-	*/
-	(void)XF86DRICloseConnection(dpy, scrn);
-#endif
-    }
-}
-
-
-/*
- * This is the entrypoint into the driver.
- * The driCreateScreen name is the symbol that libGL.so fetches.
- */
-void *__driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
-                        int numConfigs, __GLXvisualConfig *config)
-{
-   return driMesaCreateScreen(dpy, scrn, psc, numConfigs, config);
-}
-
 
 
 #endif

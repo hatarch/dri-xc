@@ -83,32 +83,17 @@ int MGA_DEBUG = (0
 #endif
 
 
-static mgaContextPtr      mgaCtx = 0;
+mgaContextPtr      mgaCtx = 0;
 
 
-/* These functions are accessed externally to the driver:
- *
- * XMesaInitDriver
- * XMesaResetDriver
- * XMesaCreateVisual
- * XMesaDestroyVisual
- * XMesaCreateContext 
- * XMesaDestroyContext
- * XMesaCreateWindowBuffer
- * XMesaCreatePixmapBuffer
- * XMesaDestroyBuffer
- * XMesaSwapBuffers
- * XMesaMakeCurrent
- *
- */
-
-GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
+static GLboolean
+mgaInitDriver(__DRIscreenPrivate *sPriv)
 {
    mgaScreenPrivate *mgaScreen;
    MGADRIPtr         serverInfo = (MGADRIPtr)sPriv->pDevPriv;
 
    if (MGA_DEBUG&DEBUG_VERBOSE_DRI)
-      fprintf(stderr, "XMesaInitDriver\n");
+      fprintf(stderr, "mgaInitDriver\n");
 
    /* Check the DRI version */
    {
@@ -229,46 +214,19 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
 
 /* Accessed by dlsym from dri_mesa_init.c
  */
-void XMesaResetDriver(__DRIscreenPrivate *sPriv)
+static void
+mgaDestroyScreen(__DRIscreenPrivate *sPriv)
 {
    mgaScreenPrivate *mgaScreen = (mgaScreenPrivate *) sPriv->private;
 
    if (MGA_DEBUG&DEBUG_VERBOSE_DRI)
-      fprintf(stderr, "XMesaResetDriver\n");
+      fprintf(stderr, "mgaDestroyScreen\n");
 
    /*drmUnmap(mgaScreen->agp_tex.map, mgaScreen->agp_tex.size);*/
    Xfree(mgaScreen);
    sPriv->private = NULL;
 }
 
-
-GLvisual *XMesaCreateVisual(Display *dpy,
-                            __DRIscreenPrivate *driScrnPriv,
-                            const XVisualInfo *visinfo,
-                            const __GLXvisualConfig *config)
-{
-   if (MGA_DEBUG&DEBUG_VERBOSE_DRI)
-      fprintf(stderr, "XMesaCreateVisual\n");
-
-   /* Drivers may change the args to _mesa_create_visual() in order to
-    * setup special visuals.
-    */
-   return _mesa_create_visual( config->rgba,
-                               config->doubleBuffer,
-                               config->stereo,
-                               _mesa_bitcount(visinfo->red_mask),
-                               _mesa_bitcount(visinfo->green_mask),
-                               _mesa_bitcount(visinfo->blue_mask),
-                               config->alphaSize,
-                               0, /* index bits */
-                               config->depthSize,
-                               config->stencilSize,
-                               config->accumRedSize,
-                               config->accumGreenSize,
-                               config->accumBlueSize,
-                               config->accumAlphaSize,
-                               0 /* num samples */ );
-}
 
 extern const struct gl_pipeline_stage _mga_render_stage;
 
@@ -288,8 +246,9 @@ static const struct gl_pipeline_stage *mga_pipeline[] = {
 };
 
 
-GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
-                              __DRIcontextPrivate *driContextPriv )
+static GLboolean
+mgaCreateContext( Display *dpy, GLvisual *mesaVis,
+                  __DRIcontextPrivate *driContextPriv )
 {
    int i;
    GLcontext *ctx;
@@ -300,7 +259,7 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
 					      sizeof(XF86DRISAREARec));
 
    if (MGA_DEBUG&DEBUG_VERBOSE_DRI)
-      fprintf(stderr, "XMesaCreateContext\n");
+      fprintf(stderr, "mgaCreateContext\n");
 
    mmesa = (mgaContextPtr)CALLOC(sizeof(mgaContext));
    if (!mmesa) {
@@ -429,12 +388,13 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
    return GL_TRUE;
 }
 
-void XMesaDestroyContext(__DRIcontextPrivate *driContextPriv)
+static void
+mgaDestroyContext(__DRIcontextPrivate *driContextPriv)
 {
    mgaContextPtr mmesa = (mgaContextPtr) driContextPriv->driverPrivate;
 
    if (MGA_DEBUG&DEBUG_VERBOSE_DRI)
-      fprintf(stderr, "XMesaDestroyContext\n");
+      fprintf(stderr, "mgaDestroyContext\n");
 
    if (mmesa) {
       Xfree(mmesa);
@@ -443,13 +403,14 @@ void XMesaDestroyContext(__DRIcontextPrivate *driContextPriv)
 }
 
 
-GLframebuffer *XMesaCreateWindowBuffer( Display *dpy,
-                                        __DRIscreenPrivate *driScrnPriv,
-                                        __DRIdrawablePrivate *driDrawPriv,
-                                        GLvisual *mesaVis)
+static GLframebuffer *
+mgaCreateWindowBuffer( Display *dpy,
+                       __DRIscreenPrivate *driScrnPriv,
+                       __DRIdrawablePrivate *driDrawPriv,
+                       GLvisual *mesaVis)
 {
    if (MGA_DEBUG&DEBUG_VERBOSE_DRI)
-      fprintf(stderr, "XMesaCreateWindowBuffer\n");
+      fprintf(stderr, "mgaCreateWindowBuffer\n");
 
    return _mesa_create_framebuffer(mesaVis,
 				   GL_FALSE,  /* software depth buffer? */
@@ -460,10 +421,11 @@ GLframebuffer *XMesaCreateWindowBuffer( Display *dpy,
 }
 
 
-GLframebuffer *XMesaCreatePixmapBuffer( Display *dpy,
-                                        __DRIscreenPrivate *driScrnPriv,
-                                        __DRIdrawablePrivate *driDrawPriv,
-                                        GLvisual *mesaVis)
+static GLframebuffer *
+mgaCreatePixmapBuffer( Display *dpy,
+                       __DRIscreenPrivate *driScrnPriv,
+                       __DRIdrawablePrivate *driDrawPriv,
+                       GLvisual *mesaVis)
 {
 #if 0
    /* Different drivers may have different combinations of hardware and
@@ -480,17 +442,8 @@ GLframebuffer *XMesaCreatePixmapBuffer( Display *dpy,
 #endif
 }
 
-
-void XMesaSwapBuffers(__DRIdrawablePrivate *driDrawPriv)
-{
-   /* XXX should do swap according to the buffer, not the context! */
-   mgaContextPtr mmesa = mgaCtx;    
-   _mesa_swapbuffers( mmesa->glCtx );
-   mgaSwapBuffers(mmesa);
-}
-
-
-GLboolean XMesaUnbindContext(__DRIcontextPrivate *driContextPriv)
+static GLboolean
+mgaUnbindContext(__DRIcontextPrivate *driContextPriv)
 {
    mgaContextPtr mmesa = (mgaContextPtr) driContextPriv->driverPrivate;
    if (mmesa)
@@ -499,14 +452,14 @@ GLboolean XMesaUnbindContext(__DRIcontextPrivate *driContextPriv)
    return GL_TRUE;
 }
 
-GLboolean
-XMesaOpenFullScreen(__DRIcontextPrivate *driContextPriv)
+static GLboolean
+mgaOpenFullScreen(__DRIcontextPrivate *driContextPriv)
 {
     return GL_TRUE;
 }
 
-GLboolean
-XMesaCloseFullScreen(__DRIcontextPrivate *driContextPriv)
+static GLboolean
+mgaCloseFullScreen(__DRIcontextPrivate *driContextPriv)
 {
     return GL_TRUE;
 }
@@ -518,14 +471,16 @@ XMesaCloseFullScreen(__DRIcontextPrivate *driContextPriv)
  *
  * But why are we doing context initialization here???
  */
-GLboolean XMesaMakeCurrent(__DRIcontextPrivate *driContextPriv,
-                           __DRIdrawablePrivate *driDrawPriv,
-                           __DRIdrawablePrivate *driReadPriv)
+static GLboolean
+mgaMakeCurrent(__DRIcontextPrivate *driContextPriv,
+               __DRIdrawablePrivate *driDrawPriv,
+               __DRIdrawablePrivate *driReadPriv)
 {
    if (driContextPriv) {
       mgaCtx = (mgaContextPtr) driContextPriv->driverPrivate;
 
-      _mesa_make_current2(mgaCtx->glCtx, driDrawPriv->mesaBuffer, driReadPriv->mesaBuffer);
+      _mesa_make_current2(mgaCtx->glCtx, driDrawPriv->mesaBuffer,
+                          driReadPriv->mesaBuffer);
 
       if (mgaCtx->driDrawable != driDrawPriv) {
 	 mgaCtx->driDrawable = driDrawPriv;
@@ -580,6 +535,36 @@ void mgaGetLock( mgaContextPtr mmesa, GLuint flags )
    sarea->last_quiescent = -1;	/* just kill it for now */
 }
 
+
+
+static struct __DriverAPIRec mgaAPI = {
+   mgaInitDriver,
+   mgaDestroyScreen,
+   mgaCreateContext,
+   mgaDestroyContext,
+   mgaCreateWindowBuffer,
+   mgaCreatePixmapBuffer,
+   mgaSwapBuffers,
+   mgaMakeCurrent,
+   mgaUnbindContext,
+   mgaOpenFullScreen,
+   mgaCloseFullScreen
+};
+
+
+
+/*
+ * This is the bootstrap function for the driver.
+ * The __driCreateScreen name is the symbol that libGL.so fetches.
+ * Return:  pointer to a __DRIscreenPrivate.
+ */
+void *__driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
+                        int numConfigs, __GLXvisualConfig *config)
+{
+   __DRIscreenPrivate *psp;
+   psp = __driMesaCreateScreen(dpy, scrn, psc, numConfigs, config, &mgaAPI);
+   return (void *) psp;
+}
 
 
 

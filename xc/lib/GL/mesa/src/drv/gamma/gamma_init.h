@@ -38,7 +38,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #ifdef GLX_DIRECT_RENDERING
 
 #include "dri_tmm.h"
-#include "dri_mesaint.h"
 #include "gamma_region.h"
 #include "gamma_regs.h"
 #include "gamma_macros.h"

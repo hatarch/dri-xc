@@ -32,7 +32,6 @@ typedef struct i810_texture_object_t *i810TextureObjectPtr;
 
 #include <X11/Xlibint.h>
 #include "dri_tmm.h"
-#include "dri_mesaint.h"
 #include "dri_mesa.h"
 
 #include "mtypes.h"
@@ -235,5 +234,6 @@ extern void i810XMesaSetFrontClipRects( i810ContextPtr imesa );
 
 #define SUBPIXEL_X -.5
 #define SUBPIXEL_Y -.5
+
 
 #endif

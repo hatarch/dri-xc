@@ -451,8 +451,10 @@ GLboolean tdfxInitContext( __DRIdrawablePrivate *driDrawPriv,
 }
 
 
-void tdfxDestroyContext( tdfxContextPtr fxMesa )
+void tdfxDestroyContext( __DRIcontextPrivate *driContextPriv )
 {
+   tdfxContextPtr fxMesa = (tdfxContextPtr) driContextPriv->driverPrivate;
+
    if ( TDFX_DEBUG & DEBUG_VERBOSE_DRI ) {
       fprintf( stderr, "%s( %p )\n", __FUNCTION__, fxMesa );
    }
@@ -472,5 +474,7 @@ void tdfxDestroyContext( tdfxContextPtr fxMesa )
 
       tdfxTMClose(fxMesa);  /* free texture memory */
       XFree( fxMesa );
+
+      driContextPriv->driverPrivate = NULL;
    }
 }
