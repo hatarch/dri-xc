@@ -152,6 +152,7 @@ static void mach64UpdateAlphaMode( GLcontext *ctx )
 	 break;
       }
 
+      s &= ~MACH64_ALPHA_FOG_EN_FOG; /* Can't fog and blend at the same time */
       s |=  MACH64_ALPHA_FOG_EN_ALPHA;
    } else {
       s &= ~MACH64_ALPHA_FOG_EN_ALPHA;
@@ -295,29 +296,48 @@ static void mach64DDClearDepth( GLcontext *ctx, GLclampd d )
 static void mach64UpdateFogAttrib( GLcontext *ctx )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
-#if 0
-   CARD32 t = mmesa->setup.tex_cntl_c;
+
+   CARD32 s = mmesa->setup.scale_3d_cntl;
    GLubyte c[4];
    CARD32 col;
 
+   /* Can't fog if blending is on */
+   if ( ctx->Color.BlendEnabled )
+      return;
+
    if ( ctx->FogMode == FOG_FRAGMENT ) {
-      t |=  MACH64_FOG_ENABLE;
+      s |= MACH64_ALPHA_FOG_EN_FOG;
+      s &= ~(MACH64_ALPHA_BLEND_SRC_MASK |
+	     MACH64_ALPHA_BLEND_DST_MASK |
+	     MACH64_ALPHA_BLEND_SAT);
+      /* From Utah-glx: "fog color is now dest and fog factor is alpha, so
+       * use GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA"
+       */
+      s |= (MACH64_ALPHA_BLEND_SRC_SRCALPHA | 
+	    MACH64_ALPHA_BLEND_DST_INVSRCALPHA);
+      /* From Utah-glx: "can't use texture alpha when fogging" */
+      s &= ~MACH64_TEX_MAP_AEN;
    } else {
-      t &= ~MACH64_FOG_ENABLE;
+      s &= ~(MACH64_ALPHA_BLEND_SRC_MASK |
+	     MACH64_ALPHA_BLEND_DST_MASK |
+	     MACH64_ALPHA_BLEND_SAT);
+      s |= (MACH64_ALPHA_BLEND_SRC_ONE | 
+	    MACH64_ALPHA_BLEND_DST_ZERO);
+      s &= ~MACH64_ALPHA_FOG_EN_FOG;
    }
 
    FLOAT_RGBA_TO_UBYTE_RGBA( c, ctx->Fog.Color );
    col = mach64PackColor( 4, c[0], c[1], c[2], c[3] );
 
-   if ( mmesa->setup.fog_color_c != col ) {
-      mmesa->setup.fog_color_c = col;
-      mmesa->dirty |= MACH64_UPLOAD_CONTEXT;
+   if ( mmesa->setup.dp_fog_clr != col ) {
+      mmesa->setup.dp_fog_clr = col;
+      mmesa->dirty |= MACH64_UPLOAD_CONTEXT | MACH64_UPLOAD_DP_FOG_CLR;
    }
-   if ( mmesa->setup.tex_cntl_c != t ) {
-      mmesa->setup.tex_cntl_c = t;
-      mmesa->dirty |= MACH64_UPLOAD_CONTEXT;
+   if ( mmesa->setup.scale_3d_cntl != s ) {
+      mmesa->setup.scale_3d_cntl = s;
+      mmesa->dirty |= MACH64_UPLOAD_CONTEXT | MACH64_UPLOAD_SCALE_3D_CNTL;
    }
-#endif
+
 }
 
 static void mach64DDFogfv( GLcontext *ctx, GLenum pname, const GLfloat *param )
@@ -479,18 +499,19 @@ static void mach64UpdateMasks( GLcontext *ctx )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
 
-#if 0
-   GLuint mask = mach64PackColor( mmesa->BufferSize,
+   if ( !ctx->Color.BlendEnabled ) {
+      GLuint mask = mach64PackColor( mmesa->mach64Screen->cpp,
 				  ctx->Color.ColorMask[RCOMP],
 				  ctx->Color.ColorMask[GCOMP],
 				  ctx->Color.ColorMask[BCOMP],
 				  ctx->Color.ColorMask[ACOMP] );
 
-   if ( mmesa->setup.plane_3d_mask_c != mask ) {
-      mmesa->setup.plane_3d_mask_c = mask;
-      mmesa->dirty |= MACH64_UPLOAD_CONTEXT | MACH64_UPLOAD_MASKS;
+      if ( mmesa->setup.dp_write_mask != mask ) {
+	 mmesa->setup.dp_write_mask = mask;
+	 mmesa->dirty |= MACH64_UPLOAD_CONTEXT | MACH64_UPLOAD_DP_WRITE_MASK;
    }
-#endif
+   }
+
 }
 
 static GLboolean mach64DDColorMask( GLcontext *ctx,
@@ -502,7 +523,8 @@ static GLboolean mach64DDColorMask( GLcontext *ctx,
    FLUSH_BATCH( mmesa );
    mmesa->new_state |= MACH64_NEW_MASKS;
 
-   return GL_TRUE;
+   return GL_FALSE; /* This forces the software paths to do colormasking. */
+                    /* This function will return void when we use Mesa 3.5 */
 }
 
 
@@ -733,12 +755,12 @@ static void mach64DDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       FLUSH_BATCH( mmesa );
       mmesa->new_state |= MACH64_NEW_RENDER;
       break;
-
+#endif
    case GL_FOG:
       FLUSH_BATCH( mmesa );
       mmesa->new_state |= MACH64_NEW_FOG;
       break;
-
+#if 0
    case GL_INDEX_LOGIC_OP:
    case GL_COLOR_LOGIC_OP:
       FLUSH_BATCH( mmesa );
@@ -754,14 +776,13 @@ static void mach64DDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       mmesa->scissor = state;
       mmesa->new_state |= MACH64_NEW_CLIP;
       break;
-
+#endif
    case GL_TEXTURE_1D:
    case GL_TEXTURE_2D:
    case GL_TEXTURE_3D:
       FLUSH_BATCH( mmesa );
       mmesa->new_state |= MACH64_NEW_TEXTURE;
       break;
-#endif
 
    default:
       return;
@@ -894,10 +915,10 @@ void mach64DDUpdateHWState( GLcontext *ctx )
 #if 0
       if ( new_state & MACH64_NEW_CULL )
 	 mach64UpdateCull( ctx );
-
+#endif
       if ( new_state & MACH64_NEW_MASKS )
 	 mach64UpdateMasks( ctx );
-
+#if 0
       if ( new_state & MACH64_NEW_RENDER )
 	 mach64UpdateRenderAttrib( ctx );
 #endif
@@ -1091,7 +1112,9 @@ void mach64DDInitState( mach64ContextPtr mmesa )
 			    MACH64_COMP_BLEND_NEAREST |
 			    MACH64_COMP_FILTER_NEAREST |
 			    /* MACH64_TEXTURE_TILING | */
-			    /* MACH64_TEX_ST_DIRECT | */
+#ifdef MACH64_PREMULT_TEXCOORDS
+			    MACH64_TEX_ST_DIRECT | 
+#endif
 			    MACH64_TEX_SRC_LOCAL |
 			    MACH64_TEX_UNCOMPRESSED |
 			    MACH64_TEX_CACHE_FLUSH |

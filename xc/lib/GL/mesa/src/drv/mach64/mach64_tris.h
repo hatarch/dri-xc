@@ -97,6 +97,12 @@ static __inline void mach64_draw_triangle( mach64ContextPtr mmesa,
    MACH64_WRITE( MACH64_VERTEX_1_ARGB, v0->ui[4] );
    MACH64_WRITE( MACH64_VERTEX_1_X_Y, (xx[0] << 16) | (yy[0] & 0xffff) );
 
+   if (mmesa->multitex) {
+      MACH64_WRITE( MACH64_VERTEX_1_SECONDARY_S, v0->ui[8] );
+      MACH64_WRITE( MACH64_VERTEX_1_SECONDARY_T, v0->ui[9] );
+      MACH64_WRITE( MACH64_VERTEX_1_SECONDARY_W, v0->ui[10] );
+   }
+
    MACH64_WRITE( MACH64_VERTEX_2_S, v1->ui[6] );
    MACH64_WRITE( MACH64_VERTEX_2_T, v1->ui[7] );
    MACH64_WRITE( MACH64_VERTEX_2_W, v1->ui[3] );
@@ -105,6 +111,12 @@ static __inline void mach64_draw_triangle( mach64ContextPtr mmesa,
    MACH64_WRITE( MACH64_VERTEX_2_ARGB, v1->ui[4] );
    MACH64_WRITE( MACH64_VERTEX_2_X_Y, (xx[1] << 16) | (yy[1] & 0xffff) );
 
+   if (mmesa->multitex) {
+      MACH64_WRITE( MACH64_VERTEX_2_SECONDARY_S, v1->ui[8] );
+      MACH64_WRITE( MACH64_VERTEX_2_SECONDARY_T, v1->ui[9] );
+      MACH64_WRITE( MACH64_VERTEX_2_SECONDARY_W, v1->ui[10] );
+   }
+
    MACH64_WRITE( MACH64_VERTEX_3_S, v2->ui[6] );
    MACH64_WRITE( MACH64_VERTEX_3_T, v2->ui[7] );
    MACH64_WRITE( MACH64_VERTEX_3_W, v2->ui[3] );
@@ -112,6 +124,12 @@ static __inline void mach64_draw_triangle( mach64ContextPtr mmesa,
    MACH64_WRITE( MACH64_VERTEX_3_Z, ((GLint)(v2->v.z) << 16) );
    MACH64_WRITE( MACH64_VERTEX_3_ARGB, v2->ui[4] );
    MACH64_WRITE( MACH64_VERTEX_3_X_Y, (xx[2] << 16) | (yy[2] & 0xffff) );
+
+   if (mmesa->multitex) {
+      MACH64_WRITE( MACH64_VERTEX_3_SECONDARY_S, v2->ui[8] );
+      MACH64_WRITE( MACH64_VERTEX_3_SECONDARY_T, v2->ui[9] );
+      MACH64_WRITE( MACH64_VERTEX_3_SECONDARY_W, v2->ui[10] );
+   }
 
    MACH64_WRITE( MACH64_ONE_OVER_AREA_UC, *(GLuint *)&ooa );
 
@@ -168,6 +186,12 @@ static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
    MACH64_WRITE( MACH64_VERTEX_1_ARGB, v0->ui[4] );
    MACH64_WRITE( MACH64_VERTEX_1_X_Y, (xx[0] << 16) | (yy[0] & 0xffff) );
 
+   if (mmesa->multitex) {
+      MACH64_WRITE( MACH64_VERTEX_1_SECONDARY_S, v0->ui[8] );
+      MACH64_WRITE( MACH64_VERTEX_1_SECONDARY_T, v0->ui[9] );
+      MACH64_WRITE( MACH64_VERTEX_1_SECONDARY_W, v0->ui[10] );
+   }
+
    MACH64_WRITE( MACH64_VERTEX_2_S, v1->ui[6] );
    MACH64_WRITE( MACH64_VERTEX_2_T, v1->ui[7] );
    MACH64_WRITE( MACH64_VERTEX_2_W, v1->ui[3] );
@@ -176,6 +200,12 @@ static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
    MACH64_WRITE( MACH64_VERTEX_2_ARGB, v1->ui[4] );
    MACH64_WRITE( MACH64_VERTEX_2_X_Y, (xx[1] << 16) | (yy[1] & 0xffff) );
 
+   if (mmesa->multitex) {
+      MACH64_WRITE( MACH64_VERTEX_2_SECONDARY_S, v1->ui[8] );
+      MACH64_WRITE( MACH64_VERTEX_2_SECONDARY_T, v1->ui[9] );
+      MACH64_WRITE( MACH64_VERTEX_2_SECONDARY_W, v1->ui[10] );
+   }
+
    MACH64_WRITE( MACH64_VERTEX_3_S, v3->ui[6] );
    MACH64_WRITE( MACH64_VERTEX_3_T, v3->ui[7] );
    MACH64_WRITE( MACH64_VERTEX_3_W, v3->ui[3] );
@@ -183,6 +213,12 @@ static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
    MACH64_WRITE( MACH64_VERTEX_3_Z, ((GLint)(v3->v.z) << 16) );
    MACH64_WRITE( MACH64_VERTEX_3_ARGB, v3->ui[4] );
    MACH64_WRITE( MACH64_VERTEX_3_X_Y, (xx[2] << 16) | (yy[2] & 0xffff) );
+
+   if (mmesa->multitex) {
+      MACH64_WRITE( MACH64_VERTEX_3_SECONDARY_S, v3->ui[8] );
+      MACH64_WRITE( MACH64_VERTEX_3_SECONDARY_T, v3->ui[9] );
+      MACH64_WRITE( MACH64_VERTEX_3_SECONDARY_W, v3->ui[10] );
+   }
 
    MACH64_WRITE( MACH64_ONE_OVER_AREA_UC, *(GLuint *)&ooa );
 
@@ -201,6 +237,12 @@ static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
    MACH64_WRITE( MACH64_VERTEX_1_ARGB, v2->ui[4] );
    MACH64_WRITE( MACH64_VERTEX_1_X_Y, (xx[0] << 16) | (yy[0] & 0xffff) );
 
+   if (mmesa->multitex) {
+      MACH64_WRITE( MACH64_VERTEX_1_SECONDARY_S, v2->ui[8] );
+      MACH64_WRITE( MACH64_VERTEX_1_SECONDARY_T, v2->ui[9] );
+      MACH64_WRITE( MACH64_VERTEX_1_SECONDARY_W, v2->ui[10] );
+   }
+
    MACH64_WRITE( MACH64_ONE_OVER_AREA_UC, *(GLuint *)&ooa );
 
    UNLOCK_HARDWARE( mmesa );
@@ -211,7 +253,6 @@ static __inline void mach64_draw_line( mach64ContextPtr mmesa,
 				       mach64Vertex *tmp1,
 				       float width )
 {
-#if 1
    GLcontext *ctx = mmesa->glCtx;
    GLint vertsize = mmesa->vertsize;
 #if 0
@@ -329,14 +370,12 @@ static __inline void mach64_draw_line( mach64ContextPtr mmesa,
    MACH64_WRITE( MACH64_ONE_OVER_AREA_UC, *(GLuint *)&ooa );
 
    UNLOCK_HARDWARE( mmesa );
-#endif
 }
 
 static __inline void mach64_draw_point( mach64ContextPtr mmesa,
 					mach64Vertex *tmp,
 					float sz )
 {
-#if 1
    GLcontext *ctx = mmesa->glCtx;
    GLint vertsize = mmesa->vertsize;
 #if 0
@@ -417,7 +456,6 @@ static __inline void mach64_draw_point( mach64ContextPtr mmesa,
    MACH64_WRITE( MACH64_ONE_OVER_AREA_UC, *(GLuint *)&ooa );
 
    UNLOCK_HARDWARE( mmesa );
-#endif
 }
 
 #endif

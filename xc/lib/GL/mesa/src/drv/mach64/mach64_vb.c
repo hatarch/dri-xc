@@ -37,6 +37,7 @@
 #include "mem.h"
 #include "stages.h"
 
+#ifndef MACH64_PREMULT_TEXCOORDS
 #define TEX0								\
 do {									\
    v->v.tu0 = tc0[i][0];						\
@@ -48,6 +49,7 @@ do {									\
    v->v.tu1 = tc1[i][0];						\
    v->v.tv1 = tc1[i][1];						\
 } while (0)
+#endif /* MACH64_PREMULT_TEXCOORDS */
 
 #define SPC								\
 do {									\
@@ -72,6 +74,43 @@ do {									\
    v->v.color.alpha = col[3];						\
 } while (0)
 
+#ifdef MACH64_PREMULT_TEXCOORDS
+#define TEX0								\
+do {									\
+   GLfloat *win = VB->Win.data[i];					\
+   v->v.tu0 = tc0[i][0];						\
+   v->v.tv0 = tc0[i][1];						\
+   v->v.rhw = win[3];		                	      		\
+   v->v.tu0 *= v->v.rhw;                                                \
+   v->v.tv0 *= v->v.rhw;                                                \
+   if ( VB->TexCoordPtr[0]->size == 4 )                                 \
+      v->v.rhw *= tc0[i][3];                                            \
+} while (0)
+
+#define TEX1								\
+do {									\
+   GLfloat *win = VB->Win.data[i];					\
+   v->v.tu1 = tc1[i][0];						\
+   v->v.tv1 = tc1[i][1];						\
+   v->v.rhw2 = win[3];                                                  \
+   v->v.tu1 *= v->v.rhw2;                                               \
+   v->v.tv1 *= v->v.rhw2;                                               \
+   if ( VB->TexCoordPtr[1]->size == 4 )                                 \
+      v->v.rhw2 *= tc1[i][3];                                           \
+} while (0)
+
+#define COORD								\
+do {									\
+   GLfloat *win = VB->Win.data[i];					\
+   v->v.x =   win[0] + xoffset;						\
+   v->v.y = - win[1] + yoffset;						\
+   v->v.z =   win[2];							\
+} while (0)
+
+#define TEX0_4
+
+#else
+
 #define TEX0_4								\
 do {									\
    if (VB->TexCoordPtr[0]->size == 4) {					\
@@ -94,6 +133,8 @@ do {									\
    v->v.z =   win[2];							\
    v->v.rhw = win[3];							\
 } while (0)
+
+#endif /* MACH64_PREMULT_TEXCOORDS */
 
 #define NOP
 

@@ -34,6 +34,9 @@
 
 #ifdef GLX_DIRECT_RENDERING
 
+/* premultiply texture coordinates by homogenous coordinate */
+#define MACH64_PREMULT_TEXCOORDS
+
 /* This is endian-specific.  PPC will need to change this.
  */
 typedef struct {
@@ -58,6 +61,7 @@ typedef struct {
    mach64_color_t specular;	/* Specular color (alpha is fog) */
    GLfloat tu0, tv0;		/* Texture 0 coordinates */
    GLfloat tu1, tv1;		/* Texture 1 coordinates */
+   GLfloat rhw2;		/* Reciprocal homogeneous w2 */
 } mach64_vertex;
 
 /* The fastpath code still expects a 16-float stride vertex.

@@ -861,6 +861,7 @@ static void mach64UpdateTextureStage( GLcontext *ctx, int unit )
    struct gl_texture_object *tObj;
    mach64TextureObjectPtr t;
    GLuint enabled;
+   GLuint s = mmesa->setup.scale_3d_cntl;
 
    if ( MACH64_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s( %p, %d )\n",
@@ -885,6 +886,101 @@ static void mach64UpdateTextureStage( GLcontext *ctx, int unit )
    /* We definately have a valid texture now */
    t = tObj->DriverData;
 
+   if ( unit == 0 ) {
+      s &= ~MACH64_TEX_LIGHT_FCN_MASK;
+
+      /* Set the texture environment state 
+       * Need to verify these are working correctly, but the
+       * texenv Mesa demo seems to work.
+       */
+      switch ( ctx->Texture.Unit[source].EnvMode ) {
+      case GL_REPLACE:
+	 switch ( tObj->Image[0]->Format ) {
+	 case GL_ALPHA:
+	    s |= MACH64_TEX_LIGHT_FCN_MODULATE;
+	    break;
+	 default:
+	    s |= MACH64_TEX_LIGHT_FCN_REPLACE;
+	    break;
+	 }
+	 break;
+      case GL_MODULATE:
+	 s |= MACH64_TEX_LIGHT_FCN_MODULATE;
+	 break;
+      case GL_DECAL:
+	 switch ( tObj->Image[0]->Format ) {
+	 case GL_RGBA: 
+	    s |= MACH64_TEX_LIGHT_FCN_ALPHA_DECAL;
+	    break;
+	 case GL_RGB:
+	    s |= MACH64_TEX_LIGHT_FCN_REPLACE;
+	    break;
+	 default: /* undefined */
+	    s |= MACH64_TEX_LIGHT_FCN_MODULATE;
+	    break;
+	 }
+	 break;
+      case GL_BLEND:
+	 switch ( tObj->Image[0]->Format ) {
+	 case GL_ALPHA:
+	    s |= MACH64_TEX_LIGHT_FCN_MODULATE;
+	    break;
+	 default:
+	    /* Most blending modes not supported by RagePRO, use software */
+	    mmesa->Fallback |= MACH64_FALLBACK_TEXTURE;
+	    mmesa->setup.scale_3d_cntl |= MACH64_TEX_LIGHT_FCN_MODULATE;
+	    break;
+	 }
+      default:
+	 s |= MACH64_TEX_LIGHT_FCN_MODULATE;
+	 break;
+      }
+
+      if ( mmesa->setup.scale_3d_cntl != s ) {
+	 mmesa->setup.scale_3d_cntl = s;
+	 mmesa->dirty |= MACH64_UPLOAD_SCALE_3D_CNTL;
+      }
+
+   } else {
+      /* blend = 0, modulate = 1 - initialize to blend */
+      mmesa->setup.tex_cntl &= ~MACH64_COMP_COMBINE_MODULATE;
+      /* Set the texture composite function for multitexturing*/
+      switch ( ctx->Texture.Unit[source].EnvMode ) {
+      case GL_BLEND:
+	 switch ( tObj->Image[0]->Format ) {
+	 case GL_ALPHA:
+	    mmesa->setup.tex_cntl |= MACH64_COMP_COMBINE_MODULATE;
+	    break;
+	 default:
+	    mmesa->setup.tex_cntl |= MACH64_COMP_COMBINE_BLEND;
+	    break;
+	 }
+	 break;
+      case GL_MODULATE:
+	 mmesa->setup.tex_cntl |= MACH64_COMP_COMBINE_MODULATE;
+	 break;
+      case GL_REPLACE:
+	 switch ( tObj->Image[0]->Format ) {
+	 case GL_ALPHA:
+	    mmesa->setup.tex_cntl |= MACH64_COMP_COMBINE_MODULATE;
+	    break;
+	 default: /* not supported by RagePRO */
+	    mmesa->Fallback |= MACH64_FALLBACK_TEXTURE;
+	    mmesa->setup.tex_cntl |= MACH64_COMP_COMBINE_MODULATE;
+	    break;
+	 }
+	 break;
+      case GL_DECAL:
+      default: /* not supported by RagePRO */
+	 mmesa->Fallback |= MACH64_FALLBACK_TEXTURE;
+	 mmesa->setup.tex_cntl |= MACH64_COMP_COMBINE_MODULATE;
+	 break;
+      }
+   }
+
+   /* This code is from r128, but I'm leaving it here for now as
+    * a reference.
+    */
 #if 0
    if ( unit == 0 ) {
       combine = INPUT_INTERP;
@@ -1189,11 +1285,6 @@ static void mach64UpdateTextureObject( GLcontext *ctx, int unit )
 	 s |= MACH64_TEX_MAP_AEN;
       }
 
-      if ( mmesa->setup.scale_3d_cntl != s ) {
-	 mmesa->setup.scale_3d_cntl = s;
-	 mmesa->dirty |= MACH64_UPLOAD_SCALE_3D_CNTL;
-      }
-
       mmesa->setup.tex_cntl &= ~(MACH64_TEXTURE_CLAMP_S |
 				 MACH64_TEXTURE_CLAMP_T |
 				 MACH64_SECONDARY_STW);
@@ -1209,6 +1300,10 @@ static void mach64UpdateTextureObject( GLcontext *ctx, int unit )
 				      (t->maxLog2    << 4) |
 				      (t->heightLog2 << 8));
    } else {
+      
+      /* Enable texture mapping mode */
+      s &= ~MACH64_TEXTURE_DISABLE;
+
       d &= ~MACH64_COMPOSITE_PIX_WIDTH_MASK;
       d |= (t->textureFormat << 4);
 
@@ -1218,6 +1313,17 @@ static void mach64UpdateTextureObject( GLcontext *ctx, int unit )
       mmesa->setup.tex_cntl |= (MACH64_TEXTURE_COMPOSITE |
 				MACH64_SECONDARY_STW);
 
+      if ( t->BilinearMin ) {
+	 s |= MACH64_COMP_BLEND_BILINEAR;
+      } else {
+	 s &= ~MACH64_COMP_BLEND_BILINEAR;
+      }
+      if ( t->BilinearMag ) {
+	 s |=  MACH64_COMP_FILTER_BILINEAR;
+      } else {
+	 s &= ~MACH64_COMP_FILTER_BILINEAR;
+      }
+      
       if ( t->hasAlpha ) {
 	 mmesa->setup.tex_cntl |= MACH64_COMP_ALPHA;
       }
@@ -1231,6 +1337,11 @@ static void mach64UpdateTextureObject( GLcontext *ctx, int unit )
       mmesa->setup.tex_size_pitch |= ((t->widthLog2  << 16) |
 				      (t->maxLog2    << 20) |
 				      (t->heightLog2 << 24));
+   }
+
+   if ( mmesa->setup.scale_3d_cntl != s ) {
+      mmesa->setup.scale_3d_cntl = s;
+      mmesa->dirty |= MACH64_UPLOAD_SCALE_3D_CNTL;
    }
 
    if ( mmesa->setup.dp_pix_width != d ) {
