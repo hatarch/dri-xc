@@ -102,9 +102,11 @@ GLint __glDrawPixels_size(GLenum format, GLenum type, GLsizei w, GLsizei h)
 	elements = 2;
 	break;
       case GL_RGB:
+      case GL_BGR:
 	elements = 3;
 	break;
       case GL_RGBA:
+      case GL_BGRA:
       case GL_ABGR_EXT:
 	elements = 4;
 	break;
@@ -272,9 +274,11 @@ GLint __glTexImage1D_size(GLenum format, GLenum type, GLsizei w)
 	elements = 2;
 	break;
       case GL_RGB:
+      case GL_BGR:
 	elements = 3;
 	break;
       case GL_RGBA:
+      case GL_BGRA:
       case GL_ABGR_EXT:
 	elements = 4;
 	break;
@@ -350,9 +354,11 @@ GLint __glTexImage2D_size(GLenum format, GLenum type, GLsizei w, GLsizei h)
 	elements = 2;
 	break;
       case GL_RGB:
+      case GL_BGR:
 	elements = 3;
 	break;
       case GL_RGBA:
+      case GL_BGRA:
       case GL_ABGR_EXT:
 	elements = 4;
 	break;
@@ -430,9 +436,11 @@ GLint __glTexImage3D_size(GLenum format, GLenum type, GLsizei w, GLsizei h,
 	elements = 2;
 	break;
       case GL_RGB:
+      case GL_BGR:
 	elements = 3;
 	break;
       case GL_RGBA:
+      case GL_BGRA:
       case GL_ABGR_EXT:
 	elements = 4;
 	break;
