@@ -122,7 +122,8 @@
         4.2.4 Offscreen Optimization
         4.2.5 Window Optimization
         4.2.6 Subdivprims
-        4.2.7 Summary
+        4.2.7 Summary of x11perf Data
+        4.2.8 Profiling with OProfile
 
   5. Current issues
 
@@ -259,7 +260,6 @@
   (which does the high level cursor handling).  While this registration
   is not necessary for correct miPointer operation in the current
   XFree86 code, it is still done mostly for compatibility reasons.
-
 
 
      mmiiRReeggiisstteerrPPooiinntteerrDDeevviiccee(())
@@ -1688,8 +1688,10 @@
   All benchmarks were performed by running Xdmx on a dual processor
   1.4GHz AMD Athlon machine with 1GB of RAM connecting over 100baseT to
   two single-processor 1GHz Pentium III machines with 256MB of RAM and
-  ATI Rage 128 (RF) video cards, running version 4.2.99.1 of XFree86
-  pulled from the XFree86 CVS repository on August 7, 2002.
+  ATI Rage 128 (RF) video cards.  The front end was running Linux
+  2.4.20-pre1-ac1 and the back ends were running Linux 2.4.7-10 and
+  version 4.2.99.1 of XFree86 pulled from the XFree86 CVS repository on
+  August 7, 2002.  All systems were running Red Hat Linux 7.2.
 
 
   44..22..11..  MMoovviinngg ffrroomm XXFFrreeee8866 44..11..9999..11 ttoo 44..22..00..00
@@ -1711,8 +1713,8 @@
 
 
 
-  And the following tests were noted to be more than 10% slower:
 
+  And the following tests were noted to be more than 10% slower:
 
   0.88   Unmap window via parent (25 kids)
   0.75   Circulate Unmapped window (4 kids)
@@ -1780,6 +1782,7 @@
   With this new system, X11 buffers protocol as much as possible during
   a 100mS interval, and many unnecessary XSync() calls are avoided.
 
+
   Out of more than 300 x11perf tests, 8 tests became more than 100 times
   faster, with 68 more than 50X faster, 114 more than 10X faster, and
   181 more than 2X faster.  See table below for summary.
@@ -1835,6 +1838,14 @@
   This optimization improved the following x11perf tests by more than
   10%:
 
+
+
+
+
+
+
+
+
   1.12   Fill 100x100 stippled trapezoid (161x145 stipple)
   1.26   PutImage 10x10 square
   1.83   PutImage 100x100 square
@@ -1846,6 +1857,9 @@
   1.74   Circulate Unmapped window (100 kids)
 
 
+
+
+
   The following test was noted to be more than 10% slower with this
   optimization:
 
@@ -1855,7 +1869,7 @@
 
 
 
-  44..22..77..  SSuummmmaarryy
+  44..22..77..  SSuummmmaarryy ooff xx1111ppeerrff DDaattaa
 
   With all of the optimizations on, 53 x11perf tests are more than 100X
   faster than the unoptimized Phase II deliverable, with 69 more than
@@ -1870,20 +1884,6 @@
   The following table summarizes relative x11perf test changes for all
   optimizations individually and collectively.  Note that some of the
   optimizations have a synergistic effect when used together.
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 
@@ -2251,6 +2251,31 @@
 
 
 
+  44..22..88..  PPrrooffiilliinngg wwiitthh OOPPrrooffiillee
+
+  OProfile (available from http://oprofile.sourceforge.net/) is a
+  system-wide profiler for Linux systems that uses processor-level
+  counters to collect sampling data.  OProfile can provide information
+  that is similar to that provided by gprof, but without the necessity
+  of recompiling the program with special instrumentation (i.e.,
+  OProfile can collect statistical profiling information about optimized
+  programs).  A test harness was developed to collect OProfile data for
+  each x11perf test.  The results were examined by hand and were found
+  to correlate well with gprof data.  However, they failed to reveal any
+  information that was helpful for optimization of Xdmx.
+
+  The OProfile results for x11perf tests showed drawing, text, copying,
+  and image tests to be dominated (> 30%) by calls to Hash(),
+  SecurityLookupIDByClass(), SecurityLookupIDByType(), and
+  StandardReadRequestFromClient().  Some of these tests also spent
+  significant time in WaitForSomething().  In contrast, the window tests
+  spent significant time in SecurityLookupIDByType(), Hash(),
+  StandardReadRequestFromClient(), but also spent significant time in
+  other routines, such as ConfigureWindow().  Some time was spent
+  looking at Hash() and the LookupID functions, but optimizations in
+  these routines do not lead to a dramatic increase in x11perf
+  performance.  Since these routines are in the dix layer and are not
+  specific to DMX, work based on the OProfile results has been deferred.
 
 
   55..  CCuurrrreenntt iissssuueess
@@ -2280,6 +2305,9 @@
   in the front-end server via the GC state.
 
 
+
+
+
   55..33..  DDMMXX eexxtteennssiioonn
 
   The DMX extension will provide DMX-aware X clients with the screen
@@ -2306,8 +2334,6 @@
   rendered OpenGL in the front-end server will not be implemented.
 
 
-
-
   55..55..  OOuuttppuutt ssccaalliinngg
 
   With very large tiled displays, it might be difficult to read the
@@ -2330,32 +2356,6 @@
   to advertise to X client of the DMX server a TrueColor visual while
   using DirectColor visuals on the back-end servers to implement this
   type of color correction.  Other options will be investigated.
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 

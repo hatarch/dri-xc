@@ -1406,9 +1406,11 @@ optimizations.  These optimizations are documented here, with
 <p>All benchmarks were performed by running Xdmx on a dual processor
 1.4GHz AMD Athlon machine with 1GB of RAM connecting over 100baseT to
 two single-processor 1GHz Pentium III machines with 256MB of RAM and ATI
-Rage 128 (RF) video cards, running version 4.2.99.1 of XFree86 pulled
-from the XFree86 CVS repository on August 7, 2002.
-          
+Rage 128 (RF) video cards.  The front end was running Linux
+2.4.20-pre1-ac1 and the back ends were running Linux 2.4.7-10 and
+version 4.2.99.1 of XFree86 pulled from the XFree86 CVS repository on
+August 7, 2002.  All systems were running Red Hat Linux 7.2.
+
 <sect2>Moving from XFree86 4.1.99.1 to 4.2.0.0
 
 <p>For phase II, the working source tree was moved to the branch tagged
@@ -1542,7 +1544,7 @@ optimization:
 0.88   10-pixel fill chord partial circle 
             </verb>
 
-<sect2>Summary
+<sect2>Summary of x11perf Data
 
 <p>With all of the optimizations on, 53 x11perf tests are more than 100X
 faster than the unoptimized Phase II deliverable, with 69 more than 50X
@@ -1894,8 +1896,32 @@ optimizations have a synergistic effect when used together.
   1.01 1.12 0.98 0.91   0.97 Circulate Unmapped window (200 kids) 
             </verb>
 
+<sect2>Profiling with OProfile
 
-            
+<p>OProfile (available from http://oprofile.sourceforge.net/) is a
+system-wide profiler for Linux systems that uses processor-level
+counters to collect sampling data.  OProfile can provide information
+that is similar to that provided by <tt/gprof/, but without the
+necessity of recompiling the program with special instrumentation (i.e.,
+OProfile can collect statistical profiling information about optimized
+programs).  A test harness was developed to collect OProfile data for
+each x11perf test.  The results were examined by hand and were found to
+correlate well with gprof data.  However, they failed to reveal any
+information that was helpful for optimization of Xdmx.
+
+The OProfile results for x11perf tests showed drawing, text, copying,
+and image tests to be dominated (> 30%) by calls to Hash(),
+SecurityLookupIDByClass(), SecurityLookupIDByType(), and
+StandardReadRequestFromClient().  Some of these tests also spent
+significant time in WaitForSomething().  In contrast, the window tests
+spent significant time in SecurityLookupIDByType(), Hash(),
+StandardReadRequestFromClient(), but also spent significant time in
+other routines, such as ConfigureWindow().  Some time was spent looking
+at Hash() and the LookupID functions, but optimizations in these
+routines do not lead to a dramatic increase in <tt/x11perf/ performance.
+Since these routines are in the dix layer and are not specific to DMX,
+work based on the OProfile results has been deferred.
+          
 <!-- ============================================================ -->
 <sect>Current issues
 
