@@ -725,6 +725,17 @@ void radeonPageFlip( const __DRIdrawablePrivate *dPriv )
 
    LOCK_HARDWARE( rmesa );
 
+   /* Need to do this for the perf box placement:
+    */
+   if (rmesa->dri.drawable->numClipRects)
+   {
+      XF86DRIClipRectPtr box = rmesa->dri.drawable->pClipRects;
+      XF86DRIClipRectPtr b = rmesa->sarea->boxes;
+      b[0] = box[0];
+      rmesa->sarea->nbox = 1;
+   }
+
+
    /* Throttle the frame rate -- only allow one pending swap buffers
     * request at a time.
     */
