@@ -70,9 +70,7 @@ GLboolean tdfxInitHW(XMesaContext c)
     fxMesa->haveTwoTMUs=GL_TRUE;
 
   /* !!! We are forcing these !!! */
-  fxMesa->haveDoubleBuffer=GL_TRUE; 
   fxMesa->haveAlphaBuffer=GL_FALSE; 
-  fxMesa->haveZBuffer=GL_TRUE;
   fxMesa->haveGlobalPaletteTexture=GL_FALSE;
 
   fxMesa->glideContext =  FX_grSstWinOpen_NoLock((FxU32)-1, GR_RESOLUTION_NONE,
