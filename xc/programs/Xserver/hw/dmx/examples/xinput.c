@@ -40,7 +40,7 @@
 int main(int argc, char **argv)
 {
     Display              *display = NULL;
-    int                  device   = -100;
+    int                  device   = -1;
     int                  count;
     int                  i, j;
     XDeviceInfo          *devInfo;
@@ -105,32 +105,59 @@ int main(int argc, char **argv)
         printf("\n");
     }
 
-    if (device >= 0) {
-        XDevice *dev;
-
-        dev = XOpenDevice(display, devInfo[device].id);
-        printf("0x%08lx %d %d %d\n",
-               dev->device_id, dev->num_classes,
-               dev->classes->input_class,
-               dev->classes->event_type_base);
-        XChangePointerDevice(display, dev, 0, 1);
-    } else if (device > -100){
+    if (device >=0){
+        int         count = 0;
         XDevice     *dev;
-        XEventClass event_list;
-        int         event_type;
+        XEventClass event_list[100];
+        int         event_type[100];
+        char        *names[100];
 
-        device = -device;
+#define ADD(type)                                         \
+        names[count] = #type;                             \
+        type(dev, event_type[count], event_list[count]);  \
+        if (event_type[count]) ++count
+        
+
         dev = XOpenDevice(display, devInfo[device].id);
-        DeviceMotionNotify(dev, event_type, event_list);
+        ADD(DeviceKeyPress);
+        ADD(DeviceKeyRelease);
+        ADD(DeviceButtonPress);
+        ADD(DeviceButtonRelease);
+        ADD(DeviceMotionNotify);
+        ADD(DeviceFocusIn);
+        ADD(DeviceFocusOut);
+        ADD(ProximityIn);
+        ADD(ProximityOut);
+        ADD(DeviceStateNotify);
+        ADD(DeviceMappingNotify);
+        ADD(ChangeDeviceNotify);
+        
+        for (i = 0; i < count; i++) {
+            printf("Waiting for %s events of type %d (%lu) on 0x%08lx\n",
+                   names[i],
+                   event_type[i], event_list[i], DefaultRootWindow(display));
+        }
         XSelectExtensionEvent(display, DefaultRootWindow(display),
-                              &event_list, 1);
-        printf("Waiting for events of type %d (%lu) on 0x%08lx\n",
-               event_type, event_list,DefaultRootWindow(display));
+                              event_list, count);
+        
         for (;;) {
             XEvent event;
             XNextEvent(display, &event);
-            if (event.type == event_type) printf("Got it\n");
-            else                          printf("type %d\n", event.type);
+            for (i = 0; i < count; i++) {
+                XDeviceMotionEvent *e = (XDeviceMotionEvent *)&event;
+                if (event.type == event_type[i]) {
+                    printf("%s (%d @ %d,%d; state=0x%04x, detail=%d)"
+                           " axes_count=%d %d %d)\n",
+                           names[i],
+                           e->type,
+                           e->x, e->y,
+                           e->state,
+                           e->is_hint,
+                           e->axes_count,
+                           e->axis_data[0],
+                           e->axis_data[1]);
+                }
+            }
         }
     }
 

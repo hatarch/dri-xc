@@ -37,9 +37,10 @@
 
 extern pointer msLinuxCreatePrivate(DeviceIntPtr pMouse);
 extern void    msLinuxDestroyPrivate(pointer priv);
-extern void    msLinuxRead(pointer p,
+extern void    msLinuxRead(DevicePtr pDev,
+                           dmxMotionProcPtr motion,
                            dmxEnqueueProcPtr enqueue,
-                           dmxMotionProcPtr motion);
+                           dmxCheckSpecialProcPtr checkspecial);
 extern void    msLinuxInit(DevicePtr pDev);
 extern void    msLinuxGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info);
 extern int     msLinuxOn(DevicePtr pDev);

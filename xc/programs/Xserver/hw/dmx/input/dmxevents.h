@@ -34,18 +34,11 @@
 
 #ifndef _DMXEVENTS_H_
 #define _DMXEVENTS_H_
-extern void dmxAbsoluteMotion(int x, int y);
-extern void dmxAbsoluteMotionConfined(int x, int y);
-extern void dmxRelativeMotion(int x, int y);
-extern void dmxMotion(DeviceIntPtr pDev, int x, int y, int relative);
-extern void dmxExtMotion(DeviceIntPtr pDev, int x, int y, int relative);
-extern void dmxGetGlobalPosition(int *x, int *y);
-
-extern void dmxEnqueueRawEvent(xEvent *xE);
-extern void dmxEnqueueExtEvent(xEvent *xE);
-extern void dmxEnqueueXEvent(DMXInputInfo *dmxInput, XEvent *X);
-extern int  dmxCheckSpecialKeys(pointer dmxInput,
+extern void dmxMotion(DevicePtr pDev, int x, int y, DMXMotionType type);
+extern void dmxEnqueue(DevicePtr pDev, xEvent *x, XEvent *X);
+extern int  dmxCheckSpecialKeys(DevicePtr pDev,
                                 xEvent *xE,
                                 KeySym keySym,
                                 unsigned short state);
+extern void dmxGetGlobalPosition(int *x, int *y);
 #endif

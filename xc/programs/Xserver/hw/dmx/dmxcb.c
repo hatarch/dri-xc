@@ -89,12 +89,13 @@ void dmxConnectionBlockCallback(void)
     int         offset  = connBlockScreenStart + sizeof(xWindowRoot);
     int         i;
 
+    dmxLog(dmxInfo, "===== Start of Summary =====\n");
     if(!noPanoramiXExtension) {
         if (dmxGlobalWidth && dmxGlobalHeight
             && dmxGlobalWidth != PanoramiXPixWidth
             && dmxGlobalHeight != PanoramiXPixHeight) {
             dmxLog(dmxInfo,
-                   "Changing Xinerama screen dimensions from %d %d to %d %d\n",
+                   "Changing Xinerama dimensions from %d %d to %d %d\n",
                    PanoramiXPixWidth, PanoramiXPixHeight,
                    dmxGlobalWidth, dmxGlobalHeight);
             PanoramiXPixWidth  = root->pixWidth  = dmxGlobalWidth;
@@ -111,14 +112,14 @@ void dmxConnectionBlockCallback(void)
         dmxLog(dmxInfo, "%d screens configured (%d %d)\n",
                screenInfo.numScreens, root->pixWidth, root->pixHeight);
     }
-    
+
     for (i = 0; i < root->nDepths; i++) {
         xDepth      *depth  = (xDepth *)(ConnectionInfo + offset);
         int         voffset = offset + sizeof(xDepth);
         xVisualType *visual = (xVisualType *)(ConnectionInfo + voffset);
         int         j;
         
-        dmxLog(dmxInfo, "%d visuals at depth %d\n",
+        dmxLog(dmxInfo, "%d visuals at depth %d:\n",
                depth->nVisuals, depth->depth);
         for (j = 0; j < depth->nVisuals; j++, visual++) {
             XVisualInfo vi;
@@ -139,4 +140,5 @@ void dmxConnectionBlockCallback(void)
     }
 
     dmxInputLogDevices();
+    dmxLog(dmxInfo, "===== End of Summary =====\n");
 }

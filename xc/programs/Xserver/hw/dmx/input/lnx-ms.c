@@ -85,8 +85,9 @@
 #define FATAL0(f)     dmxLog(dmxFatal,f)
 #define FATAL1(f,a)   dmxLog(dmxFatal,f,a)
 #define FATAL2(f,a,b) dmxLog(dmxFatal,f,a,b)
-#define ENQUEUEPROC   dmxEnqueueProcPtr
 #define MOTIONPROC    dmxMotionProcPtr
+#define ENQUEUEPROC   dmxEnqueueProcPtr
+#define CHECKPROC     dmxCheckSpecialProcPtr
 
 /* End of interface definitions. */
 /*****************************************************************************/
@@ -129,22 +130,23 @@ static int msLinuxReadBytes(int fd, unsigned char *buf, int len, int min)
     return tot;
 }
 
-static void msLinuxButton(myPrivate *priv, ENQUEUEPROC enqueue, xEvent *xE,
+static void msLinuxButton(DevicePtr pDev, ENQUEUEPROC enqueue, xEvent *xE,
                           int buttons)
 {
+    GETPRIV;
 
 #define PRESS(b)                                       \
     do {                                               \
         xE->u.u.type   = ButtonPress;                  \
         xE->u.u.detail = priv->pMouse->button->map[b]; \
-        enqueue(xE);                                   \
+        enqueue(pDev, xE, NULL);                       \
     } while (0)
 
 #define RELEASE(b)                                     \
     do {                                               \
         xE->u.u.type   = ButtonRelease;                \
         xE->u.u.detail = priv->pMouse->button->map[b]; \
-        enqueue(xE);                                   \
+        enqueue(pDev, xE, NULL);                       \
     } while (0)
           
     if ((buttons & button1) && !(priv->buttons & button1)) PRESS(1);
@@ -165,9 +167,12 @@ static void msLinuxButton(myPrivate *priv, ENQUEUEPROC enqueue, xEvent *xE,
     priv->buttons = buttons;
 }
 
-void msLinuxRead(pointer p, ENQUEUEPROC enqueue, MOTIONPROC motion)
+void msLinuxRead(DevicePtr pDev,
+                 MOTIONPROC motion,
+                 ENQUEUEPROC enqueue,
+                 CHECKPROC checkspecial)
 {
-    myPrivate       *priv = p;
+    GETPRIV;
     unsigned char   buf[3 * 200];
     unsigned char   *b;
     int		    n;
@@ -180,8 +185,8 @@ void msLinuxRead(pointer p, ENQUEUEPROC enqueue, MOTIONPROC motion)
 	    dx = (char)(((b[0] & 0x03) << 6) | (b[1] & 0x3f));
 	    dy = (char)(((b[0] & 0x0c) << 4) | (b[2] & 0x3f));
 
-            motion(priv->pMouse, -dx, -dy, 1);
-            msLinuxButton(priv, enqueue, &xE,
+            motion(pDev, -dx, -dy, 1);
+            msLinuxButton(pDev, enqueue, &xE,
                           (((b[0] & 0x10) ? button3 : 0)
                            | ((b[0] & 0x20) ? button1 : 0)));
             n -= 3;

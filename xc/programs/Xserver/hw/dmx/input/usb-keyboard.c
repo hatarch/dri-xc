@@ -93,6 +93,7 @@
 #define FATAL0(f)     dmxLog(dmxFatal,f)
 #define FATAL1(f,a)   dmxLog(dmxFatal,f,a)
 #define FATAL2(f,a,b) dmxLog(dmxFatal,f,a,b)
+#define MOTIONPROC    dmxMotionProcPtr
 #define ENQUEUEPROC   dmxEnqueueProcPtr
 #define CHECKPROC     dmxCheckSpecialProcPtr
 
@@ -346,13 +347,13 @@ void kbdUSBInit(DevicePtr pDev)
                strerror(errno));
 }
 
-static void kbdUSBConvert(myPrivate *priv,
+static void kbdUSBConvert(DevicePtr pDev,
                           unsigned int scanCode,
                           int value,
-                          dmxEnqueueProcPtr enqueue,
-                          dmxCheckSpecialProcPtr checkspecial,
-                          pointer data)
+                          ENQUEUEPROC enqueue,
+                          CHECKPROC checkspecial)
 {
+    GETPRIV;
     KeySymsPtr     pKeySyms = &priv->pKeyboard->key->curKeySyms;
     unsigned short state    = priv->pKeyboard->key->state;
     KeySym         keySym   = NoSymbol;
@@ -397,7 +398,7 @@ static void kbdUSBConvert(myPrivate *priv,
             
             /* Do auto-repeat */
             xE.u.u.type = KeyRelease;
-            enqueue(&xE);
+            enqueue(pDev, &xE, NULL);
             xE.u.u.type = KeyPress;
         }
         
@@ -406,19 +407,19 @@ static void kbdUSBConvert(myPrivate *priv,
     }
 
     switching = 0;
-    if (checkspecial) switching = checkspecial(data, &xE, keySym, state);
+    if (checkspecial) switching = checkspecial(pDev, &xE, keySym, state);
     if (!switching) {
-        if (enqueue)      enqueue(&xE);
+        if (enqueue) enqueue(pDev, &xE, NULL);
         kbdLinuxKeyState(priv, &xE); /* Update our state bitmap */
     }
 }
 
-void kbdUSBRead(pointer p,
+void kbdUSBRead(DevicePtr pDev,
+                MOTIONPROC motion,
                 ENQUEUEPROC enqueue,
-                CHECKPROC checkspecial,
-                pointer data)
+                CHECKPROC checkspecial)
 {
-    myPrivate     *priv = p;
+    GETPRIV;
     struct {
         struct timeval time;
         unsigned short type;
@@ -431,7 +432,7 @@ void kbdUSBRead(pointer p,
         LOG3("KBD: type = %d, code = 0x%02x, value = %d\n",
              raw.type, raw.code, raw.value);
 #endif
-        kbdUSBConvert(priv, raw.code, raw.value, enqueue, checkspecial, data);
+        kbdUSBConvert(pDev, raw.code, raw.value, enqueue, checkspecial);
     }
 }
 

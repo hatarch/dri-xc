@@ -37,8 +37,10 @@
 
 extern pointer ps2LinuxCreatePrivate(DeviceIntPtr pMouse);
 extern void    ps2LinuxDestroyPrivate(pointer priv);
-extern void    ps2LinuxRead(pointer p, dmxEnqueueProcPtr enqueue,
-                            dmxMotionProcPtr motion);
+extern void    ps2LinuxRead(DevicePtr pDev,
+                            dmxMotionProcPtr motion,
+                            dmxEnqueueProcPtr enqueue,
+                            dmxCheckSpecialProcPtr checkspecial);
 extern void    ps2LinuxInit(DevicePtr pDev);
 extern void    ps2LinuxGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info);
 extern int     ps2LinuxOn(DevicePtr pDev);

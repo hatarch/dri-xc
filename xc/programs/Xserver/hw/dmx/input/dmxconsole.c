@@ -82,6 +82,7 @@ typedef struct _myPrivate {
     CloseScreenProcPtr      CloseScreen;
     struct _myPrivate       *next; /* for closing multiple consoles */
     int                     initialized;
+    DevicePtr               mou, kbd;
 } myPrivate;
 
 static int scalex(myPrivate *priv, int x)
@@ -232,9 +233,14 @@ static void dmxConsoleClearCursor(myPrivate *priv, int x, int y)
 static void dmxConsoleUpdateFineCursor(myPrivate *priv)
 {
     int leave = 0;
-    
+
     dmxConsoleClearCursor(priv, priv->globalX, priv->globalY);
-    dmxGetGlobalPosition(&priv->globalX, &priv->globalY);
+    if (priv->dmxLocal->core) {
+        dmxGetGlobalPosition(&priv->globalX, &priv->globalY);
+    } else {
+        priv->globalX = priv->dmxLocal->lastX;
+        priv->globalY = priv->dmxLocal->lastY;
+    }
     
     priv->lastX   = scalex(priv, priv->width / 2);
     priv->lastY   = scaley(priv, priv->height / 2);
@@ -279,7 +285,7 @@ static void dmxConsoleUpdateFineCursor(myPrivate *priv)
     }
 #if DMX_CONSOLE_DEBUG
     dmxLog(dmxDebug,
-           "dmxConsoleUpdateFindCursor: Warp %d %d on %d %d [%d %d]\n",
+           "dmxConsoleUpdateFineCursor: Warp %d %d on %d %d [%d %d]\n",
            priv->lastX, priv->lastY,
            scalex(priv, priv->width),
            scaley(priv, priv->height),
@@ -287,7 +293,8 @@ static void dmxConsoleUpdateFineCursor(myPrivate *priv)
 #endif
 }
 
-static void dmxConsoleMoveAbsolute(myPrivate *priv, int x, int y)
+static void dmxConsoleMoveAbsolute(myPrivate *priv, int x, int y,
+                                   DevicePtr pDev, dmxMotionProcPtr motion)
 {
     int tmpX, tmpY;
 
@@ -298,15 +305,16 @@ static void dmxConsoleMoveAbsolute(myPrivate *priv, int x, int y)
            x, y, tmpX, tmpY, priv->curX, priv->curY);
 #endif
     if (tmpX == priv->curX && tmpY == priv->curY) return;
-    dmxAbsoluteMotionConfined(unscalex(priv, x), unscaley(priv, y));
+    motion(pDev, unscalex(priv, x), unscaley(priv, y), DMX_ABSOLUTE_CONFINED);
     /* dmxConsoleUpdatePosition gets called here by dmxAbsoluteMotion */
 }
 
-static void dmxConsoleMoveRelative(myPrivate *priv, int x, int y)
+static void dmxConsoleMoveRelative(myPrivate *priv, int x, int y,
+                                   DevicePtr pDev, dmxMotionProcPtr motion)
 {
     /* Ignore the event generated from * warping back to middle */
     if (x == priv->lastX && y == priv->lastY) return;
-    dmxRelativeMotion(priv->lastX - x, priv->lastY - y);
+    motion(pDev, priv->lastX - x, priv->lastY - y, DMX_RELATIVE);
     /* dmxConsoleUpdatePosition gets called here by dmxAbsoluteMotion */
 }
 
@@ -335,9 +343,12 @@ void dmxConsoleUpdatePosition(pointer private, int x, int y)
     }
 }
 
-void dmxConsoleCollectEvents(pointer private)
+void dmxConsoleCollectEvents(DevicePtr pDev,
+                             dmxMotionProcPtr motion,
+                             dmxEnqueueProcPtr enqueue,
+                             dmxCheckSpecialProcPtr checkspecial)
 {
-    GETPRIVFROMPRIVATE;
+    GETPRIVFROMPDEV;
     Display              *dsp        = priv->display;
     Window               win         = priv->window;
     int                  width       = priv->width;
@@ -402,12 +413,13 @@ void dmxConsoleCollectEvents(pointer private)
             dmxConsoleEnter(priv);
             if (raising) {
                 raising = 0;
-                dmxConsoleMoveAbsolute(priv, raiseX, raiseY);
+                dmxConsoleMoveAbsolute(priv, raiseX, raiseY,
+                                       priv->mou, motion);
             } else {
                 if (priv->fine) {
                     /* The raise will generate an event near the center,
                      * which is not where the cursor should be.  So we
-                     * save the real position, so the raise, and move
+                     * save the real position, do the raise, and move
                      * the cursor here again after the raise generates
                      * the event. */
                     raising = 1;
@@ -415,7 +427,8 @@ void dmxConsoleCollectEvents(pointer private)
                     raiseY = X.xmotion.y;
                     XRaiseWindow(priv->display, priv->window);
                 }
-                dmxConsoleMoveAbsolute(priv, X.xmotion.x, X.xmotion.y);
+                dmxConsoleMoveAbsolute(priv, X.xmotion.x, X.xmotion.y,
+                                       priv->mou, motion);
             }
             break;
 	case MotionNotify:
@@ -431,16 +444,23 @@ void dmxConsoleCollectEvents(pointer private)
 #endif
             if (raising) {
                 raising = 0;
-                dmxConsoleMoveAbsolute(priv, raiseX, raiseY);
+                dmxConsoleMoveAbsolute(priv, raiseX, raiseY,
+                                       priv->mou, motion);
             } else {
                 if (priv->fine)
-                    dmxConsoleMoveRelative(priv, X.xmotion.x, X.xmotion.y);
+                    dmxConsoleMoveRelative(priv, X.xmotion.x, X.xmotion.y,
+                                           priv->mou, motion);
                 else
-                    dmxConsoleMoveAbsolute(priv, X.xmotion.x, X.xmotion.y);
+                    dmxConsoleMoveAbsolute(priv, X.xmotion.x, X.xmotion.y,
+                                           priv->mou, motion);
             }
 	    break;
-	default:
-            dmxEnqueueXEvent(dmxInput, &X);
+        case KeyPress:
+        case KeyRelease:
+            enqueue(priv->kbd, NULL, &X);
+            break;
+        default:
+            enqueue(priv->mou, NULL, &X);
 	    break;
 	}
     }
@@ -508,6 +528,8 @@ void dmxConsoleInit(DevicePtr pDev)
     XClassHint           class_hints;
     unsigned long        tmp;
 
+    if (dmxLocal->type == DMX_LOCAL_MOUSE)    priv->mou = pDev;
+    if (dmxLocal->type == DMX_LOCAL_KEYBOARD) priv->kbd = pDev;
     if (priv->initialized++) return; /* Only do once for mouse/keyboard pair */
 
     if (!(dsp = priv->display = XOpenDisplay(dmxInput->name)))

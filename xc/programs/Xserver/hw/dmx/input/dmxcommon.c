@@ -43,7 +43,6 @@
 #include "scrnintstr.h"
 
 #include "dmxinputinit.h"
-#include "dmxevents.h"
 #include "dmxcommon.h"
 #include "dmxconsole.h"
 #include "dmxprop.h"
@@ -195,7 +194,7 @@ void dmxCommonKbdBell(DevicePtr pDev, int percent,
     }
 }
 
-pointer dmxCommonKbdGetMap(DevicePtr pDev, KeySymsPtr pKeySyms, CARD8 *pModMap)
+void dmxCommonKbdGetMap(DevicePtr pDev, KeySymsPtr pKeySyms, CARD8 *pModMap)
 {
     GETPRIVFROMPDEV;
     int             min_keycode;
@@ -214,7 +213,7 @@ pointer dmxCommonKbdGetMap(DevicePtr pDev, KeySymsPtr pKeySyms, CARD8 *pModMap)
     pKeySyms->minKeyCode = min_keycode;
     pKeySyms->maxKeyCode = max_keycode;
     pKeySyms->mapWidth   = map_width;
-    pKeySyms->map        = keyboard_mapping;
+    pKeySyms->map        = keyboard_mapping; /* FIXME: memory leak */
 
 
                                 /* Compute pModMap  */
@@ -229,8 +228,6 @@ pointer dmxCommonKbdGetMap(DevicePtr pDev, KeySymsPtr pKeySyms, CARD8 *pModMap)
         }
     }
     XFreeModifiermap(modifier_mapping);
-
-    return keyboard_mapping; /* High-level code frees with XFree */
 }
 
 int dmxCommonKbdOn(DevicePtr pDev)

@@ -40,7 +40,10 @@ extern void    dmxBackendDestroyPrivate(pointer private);
 extern void    dmxBackendInit(DevicePtr pDev);
 extern void    dmxBackendMouGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info);
 extern void    dmxBackendKbdGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info);
-extern void    dmxBackendCollectEvents(pointer private);
+extern void    dmxBackendCollectEvents(DevicePtr pDev,
+                                       dmxMotionProcPtr motion,
+                                       dmxEnqueueProcPtr enqueue,
+                                       dmxCheckSpecialProcPtr checkspecial);
 extern void    dmxBackendProcessInput(pointer private);
 extern int     dmxBackendFunctions(pointer private, DMXFunctionType function);
 extern void    dmxBackendUpdatePosition(pointer private, int x, int y);

@@ -43,6 +43,7 @@
 #include "dmxbackend.h"
 #include "dmxconsole.h"
 #include "dmxcommon.h"
+#include "dmxevents.h"
 #include "config/dmxconfig.h"
 
 #include "lnx-keyboard.h"
@@ -85,11 +86,8 @@ static DMXLocalInputInfoRec DMXBackendMou = {
     dmxBackendInit, dmxBackendMouGetInfo,
     dmxCommonMouOn, dmxCommonMouOff, dmxBackendUpdatePosition,
     NULL, NULL, NULL,
-    NULL, dmxCommonMouCtrl,
-    NULL, NULL, NULL,
-    dmxBackendCollectEvents,
-    dmxBackendProcessInput,
-    dmxBackendFunctions
+    dmxBackendCollectEvents, dmxBackendProcessInput, dmxBackendFunctions,
+    dmxCommonMouCtrl
 };
 
 static DMXLocalInputInfoRec DMXBackendKbd = {
@@ -98,7 +96,7 @@ static DMXLocalInputInfoRec DMXBackendKbd = {
     dmxBackendInit, dmxBackendKbdGetInfo,
     dmxCommonKbdOn, dmxCommonKbdOff, NULL,
     NULL, NULL, NULL,
-    NULL, NULL,
+    NULL, NULL, NULL,
     NULL, dmxCommonKbdCtrl, dmxCommonKbdBell
 };
 
@@ -108,11 +106,8 @@ static DMXLocalInputInfoRec DMXConsoleMou = {
     dmxConsoleInit, dmxConsoleMouGetInfo,
     dmxCommonMouOn, dmxCommonMouOff, dmxConsoleUpdatePosition,
     NULL, NULL, NULL,
-    NULL, dmxCommonMouCtrl,
-    NULL, NULL, NULL,
-    dmxConsoleCollectEvents,
-    NULL,
-    dmxConsoleFunctions
+    dmxConsoleCollectEvents, NULL, dmxConsoleFunctions,
+    dmxCommonMouCtrl
 };
 
 static DMXLocalInputInfoRec DMXConsoleKbd = {
@@ -121,7 +116,7 @@ static DMXLocalInputInfoRec DMXConsoleKbd = {
     dmxConsoleInit, dmxConsoleKbdGetInfo,
     dmxCommonKbdOn, dmxCommonKbdOff, NULL,
     NULL, NULL, NULL,
-    NULL, NULL,
+    NULL, NULL, NULL,
     NULL, dmxCommonKbdCtrl, dmxCommonKbdBell
 };
 
@@ -132,8 +127,8 @@ static DMXLocalInputInfoRec DMXLocalDevices[] = {
         kbdLinuxInit, kbdLinuxGetInfo,
         kbdLinuxOn, kbdLinuxOff, NULL,
         kbdLinuxVTPreSwitch, kbdLinuxVTPostSwitch, kbdLinuxVTSwitch,
-        NULL, NULL,
-        kbdLinuxRead, kbdLinuxCtrl, kbdLinuxBell
+        kbdLinuxRead, NULL, NULL,
+        NULL, kbdLinuxCtrl, kbdLinuxBell
     },
     {
         "ms", DMX_LOCAL_MOUSE, 1,
@@ -157,8 +152,8 @@ static DMXLocalInputInfoRec DMXLocalDevices[] = {
         kbdUSBInit, kbdUSBGetInfo,
         kbdUSBOn, kbdUSBOff, NULL,
         NULL, NULL, NULL,
-        NULL, NULL,
-        kbdUSBRead, kbdUSBCtrl
+        kbdUSBRead, NULL, NULL,
+        NULL, kbdUSBCtrl
     },
     {
         "usb-mou", DMX_LOCAL_MOUSE, 1,
@@ -200,7 +195,7 @@ static void _dmxKeyboardKbdCtrlProc(DMXLocalInputInfoPtr dmxLocal,
 {
     dmxLocal->kctrl = *ctrl;
     if (dmxLocal->kCtrl) dmxLocal->kCtrl(&dmxLocal->pDevice->public, ctrl);
-#if XKB
+#ifdef XKB
     if (!noXkbExtension) {
         XkbEventCauseRec cause;
         XkbSetCauseUnknown(&cause);
@@ -360,7 +355,7 @@ static int dmxDeviceOnOff(DeviceIntPtr pDevice, int what)
 static void dmxProcessInputEvents(DMXInputInfo *dmxInput)
 {
     int i;
-    
+
     mieqProcessInputEvents();
     miPointerUpdate();
     for (i = 0; i < dmxInput->numDevs; i += dmxInput->devs[i]->binding)
@@ -416,7 +411,11 @@ static void dmxWakeupHandler(pointer blockData, int result, pointer pReadMask)
     
     for (i = 0; i < dmxInput->numDevs; i += dmxInput->devs[i]->binding)
         if (dmxInput->devs[i]->collect_events)
-            dmxInput->devs[i]->collect_events(dmxInput->devs[i]->private);
+            dmxInput->devs[i]->collect_events(&dmxInput->devs[i]
+                                              ->pDevice->public,
+                                              dmxMotion,
+                                              dmxEnqueue,
+                                              dmxCheckSpecialKeys);
 }
 
 static char *dmxMakeUniqueDeviceName(DMXLocalInputInfoPtr dmxLocal)
@@ -580,10 +579,18 @@ void dmxInputInit(DMXInputInfo *dmxInput)
                     dmxLog(dmxFatal,
                            "Cannot take input from shared backend (%s)\n",
                            dmxInput->name);
-                dmxInputCopyLocal(dmxInput, &DMXBackendMou);
-                dmxInputCopyLocal(dmxInput, &DMXBackendKbd);
-                dmxLogInput(dmxInput,
-                            "Using backend input from %s\n", dmxInput->name);
+                if (!dmxInput->core) {
+                    dmxLog(dmxWarning,
+                           "Cannot use core devices on a backend (%s)"
+                           " as XInput devices\n",
+                           dmxInput->name);
+                } else {
+                    dmxInputCopyLocal(dmxInput, &DMXBackendMou);
+                    dmxInputCopyLocal(dmxInput, &DMXBackendKbd);
+                    dmxLogInput(dmxInput,
+                                "Using backend input from %s\n",
+                                dmxInput->name);
+                }
                 ++found;
                 break;
             }
@@ -645,9 +652,13 @@ void dmxInputFree(DMXInputInfo *dmxInput)
 void dmxInputLogDevices(void)
 {
     int i, j;
+    int total;
+
+    for (total = 0, j = 0; j < dmxNumInputs; j++)
+        total += dmxInputs[j].numDevs;
     
-    dmxLog(dmxInfo, "Xdmx devices:\n");
-    dmxLog(dmxInfo, "   Id Name                 Classes\n");
+    dmxLog(dmxInfo, "%d devices:\n", total);
+    dmxLog(dmxInfo, "  Id Name                 Classes\n");
     for (j = 0; j < dmxNumInputs; j++) {
         DMXInputInfo *dmxInput = &dmxInputs[j];
         const char   *pt = strchr(dmxInput->name, ',');
@@ -655,7 +666,7 @@ void dmxInputLogDevices(void)
 
         for (i = 0; i < dmxInput->numDevs; i++) {
             if (dmxInput->devs[i]->pDevice) {
-                dmxLog(dmxInfo, "   %2d %-20.20s",
+                dmxLog(dmxInfo, "  %2d %-20.20s",
                        dmxInput->devs[i]->pDevice->id,
                        dmxInput->devs[i]->pDevice->name);
                 if (dmxInput->devs[i]->pDevice->key)

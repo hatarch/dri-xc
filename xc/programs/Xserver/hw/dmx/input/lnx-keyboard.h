@@ -49,10 +49,10 @@ extern int     kbdLinuxVTSwitch(pointer p, int vt,
                                 dmxVTSwitchReturnProcPtr switch_return,
                                 pointer switch_return_data);
 
-extern void    kbdLinuxRead(pointer priv,
+extern void    kbdLinuxRead(DevicePtr pDev,
+                            dmxMotionProcPtr motion,
                             dmxEnqueueProcPtr enqueue,
-                            dmxCheckSpecialProcPtr checkspecial,
-                            pointer data);
+                            dmxCheckSpecialProcPtr checkspecial);
 
 extern void    kbdLinuxCtrl(DevicePtr pDev, KeybdCtrl *ctrl);
 extern void    kbdLinuxBell(DevicePtr pDev, int percent,

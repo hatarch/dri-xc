@@ -32,6 +32,7 @@
  *
  */
 
+#include "inputstr.h"
 #include "dmxinputinit.h"
 #include "dmxsigio.h"
 #include "dmxevents.h"
@@ -51,30 +52,11 @@ static void dmxSigioHandler(int sig)
         if (dmxInput->sigioState == DMX_ACTIVESIGIO) {
             for (j = 0; j < dmxInput->numDevs; j++) {
                 DMXLocalInputInfoPtr dmxLocal = dmxInput->devs[j];
-
-                if (dmxLocal->kRead) {
-                    if (dmxLocal->core) {
-                        dmxLocal->kRead(dmxLocal->private,
-                                        dmxEnqueueRawEvent,
-                                        dmxCheckSpecialKeys,
-                                        dmxInput);
-                    } else {
-                        dmxLocal->kRead(dmxLocal->private,
-                                        dmxEnqueueExtEvent,
-                                        dmxCheckSpecialKeys,
-                                        dmxInput);
-                    }
-                }
-                if (dmxLocal->mRead) {
-                    if (dmxLocal->core) {
-                        dmxLocal->mRead(dmxLocal->private,
-                                         dmxEnqueueRawEvent,
-                                         dmxMotion);
-                    } else {
-                        dmxLocal->mRead(dmxLocal->private,
-                                        dmxEnqueueExtEvent,
-                                        dmxExtMotion);
-                    }
+                if (dmxLocal->collect_events) {
+                    dmxLocal->collect_events(&dmxLocal->pDevice->public,
+                                             dmxMotion,
+                                             dmxEnqueue,
+                                             dmxCheckSpecialKeys);
                 }
             }
         }

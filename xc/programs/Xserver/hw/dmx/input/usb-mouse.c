@@ -57,8 +57,9 @@
 #define FATAL0(f)     dmxLog(dmxFatal,f)
 #define FATAL1(f,a)   dmxLog(dmxFatal,f,a)
 #define FATAL2(f,a,b) dmxLog(dmxFatal,f,a,b)
-#define ENQUEUEPROC   dmxEnqueueProcPtr
 #define MOTIONPROC    dmxMotionProcPtr
+#define ENQUEUEPROC   dmxEnqueueProcPtr
+#define CHECKPROC     dmxCheckSpecialProcPtr
 
 /* End of interface definitions. */
 /*****************************************************************************/
@@ -68,9 +69,12 @@ typedef struct _myPrivate {
     int            fd;
 } myPrivate;
 
-void mouUSBRead(pointer p, ENQUEUEPROC enqueue, MOTIONPROC motion)
+void mouUSBRead(DevicePtr pDev,
+                MOTIONPROC motion,
+                ENQUEUEPROC enqueue,
+                CHECKPROC checkspecial)
 {
-    myPrivate       *priv = p;
+    GETPRIV;
     xEvent          xE;
     struct {
         struct timeval time;
@@ -84,7 +88,7 @@ void mouUSBRead(pointer p, ENQUEUEPROC enqueue, MOTIONPROC motion)
         xE.u.keyButtonPointer.time = GetTimeInMillis(); \
         xE.u.u.type   = ButtonPress;                    \
         xE.u.u.detail = priv->pMouse->button->map[b];   \
-        enqueue(&xE);                                   \
+        enqueue(pDev, &xE, NULL);                       \
     } while (0)
 
 #define RELEASE(b)                                      \
@@ -92,7 +96,7 @@ void mouUSBRead(pointer p, ENQUEUEPROC enqueue, MOTIONPROC motion)
         xE.u.keyButtonPointer.time = GetTimeInMillis(); \
         xE.u.u.type   = ButtonRelease;                  \
         xE.u.u.detail = priv->pMouse->button->map[b];   \
-        enqueue(&xE);                                   \
+        enqueue(pDev, &xE, NULL);                       \
     } while (0)
 
     while (read(priv->fd, &raw, sizeof(raw)) > 0) {
@@ -110,13 +114,13 @@ void mouUSBRead(pointer p, ENQUEUEPROC enqueue, MOTIONPROC motion)
                 xE.u.keyButtonPointer.time = GetTimeInMillis();
                 xE.u.u.type   = raw.value ? KeyPress : KeyRelease;
                 xE.u.u.detail = (raw.code & 0xff) + 8;
-                enqueue(&xE);
+                enqueue(pDev, &xE, NULL);
             }
             break;
         case EV_REL:
             switch (raw.code) {
-            case REL_X:     motion(priv->pMouse, -raw.value, 0, 1); break;
-            case REL_Y:     motion(priv->pMouse, 0, -raw.value, 1); break;
+            case REL_X:     motion(pDev, -raw.value, 0, DMX_RELATIVE); break;
+            case REL_Y:     motion(pDev, 0, -raw.value, DMX_RELATIVE); break;
             case REL_WHEEL:
                 if (raw.value > 0) {
                     PRESS(4);

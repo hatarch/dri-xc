@@ -148,6 +148,7 @@
 #define FATAL0(f)     dmxLog(dmxFatal,f)
 #define FATAL1(f,a)   dmxLog(dmxFatal,f,a)
 #define FATAL2(f,a,b) dmxLog(dmxFatal,f,a,b)
+#define MOTIONPROC    dmxMotionProcPtr
 #define ENQUEUEPROC   dmxEnqueueProcPtr
 #define CHECKPROC     dmxCheckSpecialProcPtr
 #define SWITCHRETPROC dmxVTSwitchReturnProcPtr
@@ -661,12 +662,12 @@ static int kbdLinuxPrefixMapping(myPrivate *priv, unsigned char *scanCode)
     return 0;                                           /* Use old scanCode */
 }
 
-static void kbdLinuxConvert(myPrivate *priv,
+static void kbdLinuxConvert(DevicePtr pDev,
                             unsigned char scanCode,
                             dmxEnqueueProcPtr enqueue,
-                            dmxCheckSpecialProcPtr checkspecial,
-                            pointer data)
+                            dmxCheckSpecialProcPtr checkspecial)
 {
+    GETPRIV;
     KeySymsPtr     pKeySyms = &priv->pKeyboard->key->curKeySyms;
     unsigned short state    = priv->pKeyboard->key->state;
     KeySym         keySym   = NoSymbol;
@@ -714,7 +715,7 @@ static void kbdLinuxConvert(myPrivate *priv,
             
             /* Do auto-repeat */
             xE.u.u.type = KeyRelease;
-            enqueue(&xE);
+            enqueue(pDev, &xE, NULL);
             xE.u.u.type = KeyPress;
         }
         
@@ -723,26 +724,26 @@ static void kbdLinuxConvert(myPrivate *priv,
     }
 
     switching = 0;
-    if (checkspecial) switching = checkspecial(data, &xE, keySym, state);
+    if (checkspecial) switching = checkspecial(pDev, &xE, keySym, state);
     if (!switching) {
-        if (enqueue)      enqueue(&xE);
+        if (enqueue) enqueue(pDev, &xE, NULL);
         kbdLinuxKeyState(priv, &xE); /* Update our state bitmap */
     }
 }
 
-void kbdLinuxRead(pointer p,
+void kbdLinuxRead(DevicePtr pDev,
+                  MOTIONPROC motion,
                   ENQUEUEPROC enqueue,
-                  CHECKPROC checkspecial,
-                  pointer data)
+                  CHECKPROC checkspecial)
 {
-    myPrivate     *priv = p;
+    GETPRIV;
     unsigned char buf[256];
     unsigned char *pt;
     int           n;
 
     while ((n = read(priv->fd, buf, sizeof(buf))) > 0)
         for (pt = buf; n; --n, ++pt)
-            kbdLinuxConvert(priv, *pt, enqueue, checkspecial, data);
+            kbdLinuxConvert(pDev, *pt, enqueue, checkspecial);
 }
 
 int kbdLinuxOn(DevicePtr pDev)

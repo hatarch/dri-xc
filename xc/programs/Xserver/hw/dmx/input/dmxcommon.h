@@ -51,26 +51,26 @@
     int                     mctrlset;     \
     DMXScreenInfo           *backendScreen
 
-#define GETONLYPRIVFROMPRIVATE myPrivate    *priv = private
+#define GETONLYPRIVFROMPRIVATE                                                \
+                        myPrivate            *priv     = private
 
-#define GETPRIVFROMPRIVATE     GETONLYPRIVFROMPRIVATE;                       \
-                               DMXInputInfo *dmxInput = priv->dmxInput
+#define GETPRIVFROMPRIVATE                                                    \
+                        GETONLYPRIVFROMPRIVATE;                               \
+                        DMXInputInfo         *dmxInput = priv->dmxInput
 
-#define GETDMXLOCALFROMPDEVICE \
-                        DevicePtr            pDev      = &pDevice->public; \
+#define GETDMXLOCALFROMPDEVICE                                                \
+                        DevicePtr            pDev      = &pDevice->public;    \
                         DMXLocalInputInfoPtr dmxLocal  = pDev->devicePrivate
 
-#define GETDMXLOCALFROMPDEV \
+#define GETDMXLOCALFROMPDEV                                                   \
                         DMXLocalInputInfoPtr dmxLocal  = pDev->devicePrivate
 
-#define GETDMXINPUTFROMPDEV \
-                        GETDMXLOCALFROMPDEV; \
+#define GETDMXINPUTFROMPDEV                                                   \
+                        GETDMXLOCALFROMPDEV;                                  \
                         DMXInputInfo         *dmxInput = dmxLocal->dmxInput
 
-#define GETPRIVFROMPDEV GETDMXLOCALFROMPDEV; \
+#define GETPRIVFROMPDEV GETDMXLOCALFROMPDEV;                                  \
                         myPrivate            *priv     = dmxLocal->private
-
-#define DMX_MAX_BUTTONS 256
 
 #define DMX_KEYBOARD_EVENT_MASK \
         (KeyPressMask | KeyReleaseMask | KeymapStateMask)
@@ -78,7 +78,7 @@
 #define DMX_POINTER_EVENT_MASK \
         (ButtonPressMask | ButtonReleaseMask | PointerMotionMask)
 
-extern pointer dmxCommonKbdGetMap(DevicePtr pDev,
+extern void    dmxCommonKbdGetMap(DevicePtr pDev,
                                   KeySymsPtr pKeySyms, CARD8 *pModMap);
 extern void    dmxCommonKbdCtrl(DevicePtr pDev, KeybdCtrl *ctrl);
 extern void    dmxCommonKbdBell(DevicePtr pDev, int percent,

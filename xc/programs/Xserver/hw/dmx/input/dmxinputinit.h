@@ -41,6 +41,7 @@
 
 #define DMX_LOCAL_DEFAULT_KEYBOARD "kbd"
 #define DMX_LOCAL_DEFAULT_POINTER  "ps2"
+#define DMX_MAX_BUTTONS            256
 
 typedef enum {
     DMX_FUNCTION_GRAB,
@@ -55,6 +56,12 @@ typedef enum {
     DMX_LOCAL_OTHER
 } DMXLocalInputType;
 
+typedef enum {
+    DMX_RELATIVE,
+    DMX_ABSOLUTE,
+    DMX_ABSOLUTE_CONFINED
+} DMXMotionType;
+
 typedef struct _DMXLocalInitInfo {
     int                  keyboard; /* => keySyms, modMap, kbdFeedbackClass */
     
@@ -67,7 +74,7 @@ typedef struct _DMXLocalInitInfo {
 
     int                  buttonClass;
     int                  numButtons;
-    unsigned char        map[64];
+    unsigned char        map[DMX_MAX_BUTTONS];
 
     int                  valuatorClass;
     int                  numAxes;
@@ -88,14 +95,6 @@ typedef struct _DMXLocalInitInfo {
     KeySym               *symbols;
 } DMXLocalInitInfo, *DMXLocalInitInfoPtr;
 
-
-                                /* Generic -- high-level */
-typedef void    (*dmxCollectEventsProcPtr)(pointer);
-typedef void    (*dmxProcessInputProcPtr)(pointer);
-typedef int     (*dmxFunctionsProcPtr)(pointer, DMXFunctionType);
-typedef void    (*dmxUpdatePositionProcPtr)(pointer, int x, int y);
-                
-                               /*  Low-level */
 typedef pointer (*dmxCreatePrivateProcPtr)(DeviceIntPtr);
 typedef void    (*dmxDestroyPrivateProcPtr)(pointer);
                 
@@ -103,6 +102,7 @@ typedef void    (*dmxInitProcPtr)(DevicePtr);
 typedef void    (*dmxGetInfoProcPtr)(DevicePtr, DMXLocalInitInfoPtr);
 typedef int     (*dmxOnProcPtr)(DevicePtr);
 typedef void    (*dmxOffProcPtr)(DevicePtr);
+typedef void    (*dmxUpdatePositionProcPtr)(pointer, int x, int y);
                 
 typedef void    (*dmxVTPreSwitchProcPtr)(pointer);  /* Turn I/O Off */
 typedef void    (*dmxVTPostSwitchProcPtr)(pointer); /* Turn I/O On */
@@ -110,16 +110,17 @@ typedef void    (*dmxVTSwitchReturnProcPtr)(pointer);
 typedef int     (*dmxVTSwitchProcPtr)(pointer, int vt,
                                       dmxVTSwitchReturnProcPtr, pointer);
                 
-typedef void    (*dmxEnqueueProcPtr)(xEvent *);
-typedef void    (*dmxMotionProcPtr)(DeviceIntPtr, int x, int y, int relative);
-typedef int     (*dmxCheckSpecialProcPtr)(pointer,
+typedef void    (*dmxMotionProcPtr)(DevicePtr, int x, int y,
+                                    DMXMotionType type);
+typedef void    (*dmxEnqueueProcPtr)(DevicePtr, xEvent *, XEvent *);
+typedef int     (*dmxCheckSpecialProcPtr)(DevicePtr,
                                           xEvent *, KeySym, unsigned short);
-typedef void    (*dmxKBReadProcPtr)(pointer,
-                                    dmxEnqueueProcPtr,
-                                    dmxCheckSpecialProcPtr,
-                                    pointer);
-typedef void    (*dmxMReadProcPtr)(pointer, dmxEnqueueProcPtr,
-                                   dmxMotionProcPtr);
+typedef void    (*dmxCollectEventsProcPtr)(DevicePtr,
+                                           dmxMotionProcPtr,
+                                           dmxEnqueueProcPtr,
+                                           dmxCheckSpecialProcPtr);
+typedef void    (*dmxProcessInputProcPtr)(pointer);
+typedef int     (*dmxFunctionsProcPtr)(pointer, DMXFunctionType);
                 
 typedef void    (*dmxKBCtrlProcPtr)(DevicePtr, KeybdCtrl *ctrl);
 typedef void    (*dmxMCtrlProcPtr)(DevicePtr, PtrCtrl *ctrl);
@@ -143,17 +144,13 @@ typedef struct _DMXLocalInputInfo {
     dmxVTPostSwitchProcPtr   vt_post_switch;
     dmxVTSwitchProcPtr       vt_switch;
 
-    dmxMReadProcPtr          mRead;
-    dmxMCtrlProcPtr          mCtrl;
-    
-    dmxKBReadProcPtr         kRead;
-    dmxKBCtrlProcPtr         kCtrl;
-    dmxKBBellProcPtr         kBell;
-    
-                                /* High-level (e.g., X server proxy) */
     dmxCollectEventsProcPtr  collect_events;
     dmxProcessInputProcPtr   process_input;
     dmxFunctionsProcPtr      functions;
+
+    dmxMCtrlProcPtr          mCtrl;
+    dmxKBCtrlProcPtr         kCtrl;
+    dmxKBBellProcPtr         kBell;
 
     pointer                  private;
     int                      core;
@@ -162,6 +159,7 @@ typedef struct _DMXLocalInputInfo {
 
     DeviceIntPtr             pDevice;
     DMXInputInfo             *dmxInput;
+    int                      lastX, lastY; /* for XInput in dmxevents.c */
 } DMXLocalInputInfoRec;
 
 extern void                 dmxLocalInitInput(DMXInputInfo *dmxInput);

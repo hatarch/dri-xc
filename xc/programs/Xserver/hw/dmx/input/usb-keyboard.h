@@ -43,10 +43,10 @@ extern void    kbdUSBGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info);
 extern int     kbdUSBOn(DevicePtr pDev);
 extern void    kbdUSBOff(DevicePtr pDev);
 
-extern void    kbdUSBRead(pointer priv,
+extern void    kbdUSBRead(DevicePtr pDev,
+                          dmxMotionProcPtr motion,
                           dmxEnqueueProcPtr enqueue,
-                          dmxCheckSpecialProcPtr checkspecial,
-                          pointer data);
+                          dmxCheckSpecialProcPtr checkspecial);
 
 extern void    kbdUSBCtrl(DevicePtr pDev, KeybdCtrl *ctrl);
 extern Bool    kbdUSBLegalModifier(unsigned int key, DevicePtr pDev);
