@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bus/Pci.c,v 1.43 2001/01/06 20:19:15 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bus/Pci.c,v 1.45 2001/03/25 05:32:13 tsi Exp $ */
 /*
  * Pci.c - New server PCI access functions
  *
@@ -559,7 +559,7 @@ pciGetBaseSize(PCITAG tag, int index, Bool destructive, Bool *min)
     else
       mask1 = PCIGETIO(mask1);
   else
-    mask1 = PCIGETROM(mask1);
+      mask1 = PCIGETROM(mask1);
   if (mask1 == 0)
     return 0;
   bits = 0;

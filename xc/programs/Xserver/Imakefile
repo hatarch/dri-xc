@@ -2,7 +2,7 @@ XCOMM $Xorg: Imakefile,v 1.3 2000/08/17 19:47:01 cpqbld Exp $
 /*
  * Server Master Makefile
  */
-XCOMM $XFree86: xc/programs/Xserver/Imakefile,v 3.211 2001/02/16 13:24:05 eich Exp $
+XCOMM $XFree86: xc/programs/Xserver/Imakefile,v 3.217 2001/04/05 20:13:42 dawes Exp $
 
 #ifndef InstallXserverSetUID
 #define InstallXserverSetUID NO
@@ -819,6 +819,37 @@ $(TRIDENTOBJS) $(TRIDENTLIBS) $(TRIDENTSYSLIBS):: $(TRIDENTDIRS)
 ServerTarget(Xtrident,$(TRIDENTDIRS),$(TRIDENTOBJS),$(TRIDENTLIBS),$(TRIDENTSYSLIBS))
 #endif /* XTRIDENTServer */
 
+#if Xi810Server
+XCOMM
+XCOMM server with Intel i810 driver
+XCOMM
+
+      FBDEVDIR = $(KDRIVE)/fbdev
+         FBDEV = $(FBDEVDIR)/LibraryTargetName(fbdev)
+       VESADIR = $(KDRIVE)/vesa
+          VESA = $(VESADIR)/LibraryTargetName(vesa)
+     SHADOWDIR = miext/shadow
+       I810DIR = $(KDRIVE)/i810
+          I810 = $(I810DIR)/LibraryTargetName(i810)
+
+        KDDIRS = StdKdDirs
+  
+      I810DIRS = $(STDDIRS) $(KDDIRS) $(SHADOWDIR) $(I810DIR)
+   
+      I810LIBS = PreFbLibs $(I810) KdLibs FbPostFbLibs
+   I810SYSLIBS = StdKdSysLibs
+
+#if HasParallelMake
+MakeMutex($(I810DIRS) $(I810LIBS) $(I810SYSLIBS))
+#endif
+#if ForceServerRemake
+$(I810OBJS) $(I810LIBS) $(I810SYSLIBS):: $(I810DIRS)
+	@if [ -f $@ ]; then touch $@; fi
+#endif
+ServerTarget(Xi810,$(I810DIRS),$(I810OBJS),$(I810LIBS),$(I810SYSLIBS))
+#endif /* Xi810Server */
+
+
 #if XSis530Server
 XCOMM
 XCOMM server with Keith's SiS 530 driver
@@ -951,7 +982,7 @@ $(VESAOBJS) $(XVESA) $(VESALIBS) $(VESASYSLIBS):: $(VESADIRS)
 ServerTarget(Xvesa,$(VESADIRS),$(VESAOBJS),$(VESALIBS),$(VESASYSLIBS))
 #endif /* XvesaServer */
 
-KDRIVEDIRS=$(KDDIRS) $(FBDEVDIR) $(SAVAGEDIR) $(TRIDENTDIR) $(SIS530DIR) \
+KDRIVEDIRS=$(KDDIRS) $(FBDEVDIR) $(SAVAGEDIR) $(TRIDENTDIR) $(I810DIR) $(SIS530DIR) \
 	$(TRIODIR) $(TS300DIR) $(ITSYDIR) $(IGSDIR) $(VESADIR)
 #endif	/* KDriveXServer */
 
@@ -1080,38 +1111,45 @@ ServerTarget(Xvfb,$(XVFBDIRS),$(XVFBOBJS), \
 XCOMM
 XCOMM server with DirectX framebuffer for Windows
 XCOMM
-MFBDIR   = mfb
-CFB8DIR  = cfb
-CFB16DIR = cfb16
-CFB24DIR = cfb24
-CFB32DIR = cfb32
 XWINDDXDIR = hw/xwin
-DDXDIR2 = $(XWINDDXDIR)
-XWINDIRS = $(STDDIRS) $(MFBDIR) $(CFB8DIR) $(CFB16DIR) $(CFB24DIR) $(CFB32DIR) $(XWINDDXDIR) $(DEPDIRS)
+XWIN = $(XWINDDXDIR)/LibraryTargetName(XWin)
+XWINGDI32 = /lib/libgdi32.a
+XWINDDRAW = /lib/libddraw.a
+/* XWINOLE32 = /lib/libole32.a */
+DDXDIR1 = $(XWINDDXDIR)
+XWINDIRS = $(STDDIRS) $(FB) $(SHADOW) $(XWINDDXDIR) $(DEPDIRS)
+
+XWINOBJSA = $(XWINDDXDIR)/stubs.o dix/main.o
+
 #if BuildDPMS
-XWINOBJS = hw/xwin/InitInput.o hw/xwin/InitOutput.o hw/xwin/stubs.o hw/xwin/directx.o hw/xwin/dpmsstubs.o dix/main.o
-#else
-XWINOBJS = hw/xwin/InitInput.o hw/xwin/InitOutput.o hw/xwin/stubs.o hw/xwin/directx.o dix/main.o
+XWINOBJSB = $(XWINDDXDIR)/dpmsstubs.o
 #endif
-XWIN = hw/xwin/LibraryTargetName(XWin)
-XWINLIBS = PreFbLibs $(XWIN) $(CFB) PostFbLibs $(MI) $(SURFLIB) 
-XWINSYSLIBS = $(FONTLIBS) $(LDPRELIBS) $(XLIB) $(SYSLIBS)
+
+XWINOBJS = $(XWINOBJSA) $(XWINOBJSB)
+
+XWINLIBS = PreFbLibs $(XWIN) FbPostFbLibs $(SHADOW)
+
+XWINSYSLIBS = $(FONTLIBS) $(LDPRELIBS) $(XLIB) $(SYSLIBS) \
+	$(XWINGDI32) $(XWINDDRAW)
+
 #if HasParallelMake
 MakeMutex($(XWINDIRS) $(XWINOBJS) $(XWIN) $(XWINLIBS) $(XWINSYSLIBS))
 #endif
+
 #if ForceServerRemake
 $(XWINOBJS) $(XWIN) $(XWINLIBS) $(XWINSYSLIBS):: $(XWINDIRS)
 	@if [ -f $@ ]; then touch $@; fi
 #endif
+
 ServerTarget(XWin,$(XWINDIRS),$(XWINOBJS), \
-	$(XWINLIBS) $(LOADABLEEXTS) $(LIBCWRAPPER),$(XWINSYSLIBS)) 
+	     $(XWINLIBS) $(LOADABLEEXTS) $(LIBCWRAPPER),$(XWINSYSLIBS)) 
 
 #ifndef ServerToInstall
 #define ServerToInstall XWin
 #endif
 #endif /* XWinServer */
 
-#if XDarwinServer 
+#if XDarwinServer
 XCOMM
 XCOMM X Darwin server for Mac OS X / Darwin
 XCOMM
@@ -1120,22 +1158,46 @@ CFB8DIR = cfb
 CFB16DIR = cfb16
 CFB32DIR = cfb32
 DDXDIR1 = hw/darwin
+DDXDIR2 = hw/darwin/bundle
 DARWINDIRS = $(STDDIRS) $(MFBDIR) $(CFB8DIR) $(CFB16DIR) $(CFB32DIR) $(DDXDIR1) $(DEPDIRS)
-DARWINOBJS = 
-DARWINLIBS = PreFbLibs hw/darwin/libdarwin.a $(CFB16) $(CFB32) $(CFB8) PostFbLibs ../../lib/font/libXfont.a ../../lib/font/stubs/libfntstubs.a
+DARWINOBJS = $(DDXDIR1)/xfIOKitStartup.o
+DARWINLIBS = PreFbLibs $(DDXDIR1)/LibraryTargetName(darwin) $(CFB16) $(CFB32) $(CFB8) PostFbLibs
+DARWINSYSLIBS = $(FONTLIBS) $(SYSLIBS) -framework IOKit
 
-XCOMM We need extra link flags for IOKit. For Quartz support, we also need
-XCOMM CoreGraphics in ApplicationServices and HIToolbox in Carbon.
+/*
+ * IOKit X server
+ */
+SetUIDServerTarget(XDarwin,$(DARWINDIRS),$(DARWINOBJS), \
+	$(DARWINLIBS),$(DARWINSYSLIBS))
+
 #if DarwinQuartzSupport
-EXTRA_LOAD_FLAGS = -framework IOKit -framework ApplicationServices \
-                   -framework Carbon
-#else
-EXTRA_LOAD_FLAGS = -framework IOKit
-#endif	/* DarwinQuartzSupport */
 
-SetUIDServerTarget(Xdarwin,$(DARWINDIRS),$(DARWINOBJS),$(DARWINLIBS),$(SYSLIBS))
+/*
+ * We need the IOKit framework. For Quartz support, we also need
+ * CoreGraphics in ApplicationServices, HIToolbox in Carbon, CoreAudio
+ * and Cocoa.
+ */
+QUARTZSYSLIBS = -framework ApplicationServices -framework Cocoa \
+                -framework CoreAudio -framework Carbon -ObjC
+QUARTZOBJS = $(DDXDIR2)/quartzStartup.o
+XDARWINAPPDIR = $(DESTDIR)$(BINDIR)/XDarwin.app/Contents/MacOS
 
-#define ServerToInstall Xdarwin
+/*
+ * Quartz X server (installed in its application bundle)
+ */
+SetUIDServerTarget(XDarwinApp,$(DARWINDIRS),$(QUARTZOBJS), \
+	$(DARWINLIBS) $(DDXDIR2)/LibraryTargetName(XQuartz), \
+	$(DARWINSYSLIBS) $(QUARTZSYSLIBS))
+
+install::
+	mkdir -p $(XDARWINAPPDIR)
+	mv $(DESTDIR)$(BINDIR)/XDarwinApp $(XDARWINAPPDIR)/XDarwin
+
+#else /* !DarwinQuartzSupport */
+
+#define ServerToInstall XDarwin
+
+#endif /* DarwinQuartzSupport */
 
 #endif /* XDarwinServer */
 

@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/lib/Xft/XftFreetype.h,v 1.12 2001/01/02 02:46:50 keithp Exp $
+ * $XFree86: xc/lib/Xft/XftFreetype.h,v 1.15 2001/03/31 23:07:29 keithp Exp $
  *
  * Copyright © 2000 Keith Packard, member of The XFree86 Project, Inc.
  *
@@ -50,6 +50,8 @@ struct _XftFontStruct {
     XRenderPictFormat	*format;
     XGlyphInfo		**realized;
     int			nrealized;
+    Bool		transform;
+    FT_Matrix		matrix;
 };
 
 _XFUNCPROTOBEGIN
@@ -66,7 +68,7 @@ XftPattern *
 XftFreeTypeQuery (const char *file, int id, int *count);
 
 Bool
-XftFreeTypeSetFace (FT_Face face, FT_F26Dot6 size, int charmap);
+XftFreeTypeSetFace (FT_Face face, FT_F26Dot6 size, int charmap, FT_Matrix *matrix);
 
 XftFontStruct *
 XftFreeTypeOpen (Display *dpy, XftPattern *pattern);
@@ -156,9 +158,6 @@ XftRenderExtentsUtf8 (Display	    *dpy,
 		      XftChar8	    *string, 
 		      int	    len,
 		      XGlyphInfo    *extents);
-
-XftFontStruct *
-XftFreeTypeGet (XftFont *font);
 
 _XFUNCPROTOEND
 

@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/lib/Xft/xftgram.y,v 1.3 2001/01/02 02:46:51 keithp Exp $
+ * $XFree86: xc/lib/Xft/xftgram.y,v 1.4 2001/03/31 01:57:20 keithp Exp $
  *
  * Copyright © 2000 Keith Packard, member of The XFree86 Project, Inc.
  *
@@ -28,6 +28,8 @@
 #include <stdio.h>
 #include "xftint.h"
 
+static XftMatrix   matrix;
+    
 %}
 
 %union {
@@ -49,7 +51,7 @@
 %token <ival>	ANY ALL
 %token <ival>	DIR CACHE INCLUDE INCLUDEIF MATCH EDIT
 %token <ival>	TOK_TRUE TOK_FALSE TOK_NIL
-%token <ival>	EQUAL SEMI
+%token <ival>	EQUAL SEMI OS CS
 
 %type  <eval>	expr
 %type  <vval>	value
@@ -60,6 +62,7 @@
 %type  <qval>	qual
 %type  <oval>	compare
 %type  <tval>	tests test
+%type  <dval>	number
 
 %right <ival>	QUEST COLON
 %left <ival>	OROR
@@ -149,6 +152,22 @@ value	:   INTEGER
 		{
 		    $$.type = XftTypeVoid;
 		}
+	|   matrix
+		{
+		    $$.type = XftTypeMatrix;
+		    $$.u.m = &matrix;
+		}
+	;
+matrix	:   OS number number number number CS
+		{
+		    matrix.xx = $2;
+		    matrix.xy = $3;
+		    matrix.yx = $4;
+		    matrix.__REALLY_YY__ = $5;
+		}
+number	:   INTEGER
+		{ $$ = (double) $1; }
+	|   DOUBLE
 	;
 edits	:   edit edits
 	    { $1->next = $2; $$ = $1; }
@@ -177,6 +196,8 @@ expr	:   INTEGER
 	    { $$ = XftExprCreateBool (False); }
 	|   TOK_NIL
 	    { $$ = XftExprCreateNil (); }
+	|   matrix
+	    { $$ = XftExprCreateMatrix (&matrix); }
 	|   NAME
 	    { $$ = XftExprCreateField ($1); }
 	|   expr OROR expr
@@ -241,6 +262,8 @@ XftTestCreate (XftQual qual, const char *field, XftOp compare, XftValue value)
 	test->op = compare;
 	if (value.type == XftTypeString)
 	    value.u.s = _XftSaveString (value.u.s);
+	else if (value.type == XftTypeMatrix)
+	    value.u.m = _XftSaveMatrix (value.u.m);
 	test->value = value;
     }
     return test;
@@ -281,6 +304,19 @@ XftExprCreateString (const char *s)
     {
 	e->op = XftOpString;
 	e->u.sval = _XftSaveString (s);
+    }
+    return e;
+}
+
+XftExpr *
+XftExprCreateMatrix (const XftMatrix *m)
+{
+    XftExpr *e = (XftExpr *) malloc (sizeof (XftExpr));
+
+    if (e)
+    {
+	e->op = XftOpMatrix;
+	e->u.mval = _XftSaveMatrix (m);
     }
     return e;
 }
@@ -347,6 +383,9 @@ XftExprDestroy (XftExpr *e)
 	break;
     case XftOpString:
 	free (e->u.sval);
+	break;
+    case XftOpMatrix:
+	free (e->u.mval);
 	break;
     case XftOpBool:
 	break;

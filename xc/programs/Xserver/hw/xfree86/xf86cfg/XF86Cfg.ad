@@ -26,7 +26,7 @@
 !!
 !! Author: Paulo César Pereira de Andrade <pcpa@conectiva.com.br>
 !!
-!! $XFree86: xc/programs/Xserver/hw/xfree86/xf86cfg/XF86Cfg.ad,v 1.7 2000/12/27 23:37:36 paulo Exp $
+!! $XFree86: xc/programs/Xserver/hw/xfree86/xf86cfg/XF86Cfg.ad,v 1.12 2001/03/29 16:54:30 paulo Exp $
 !!
 
 *Form.background:			gray85
@@ -187,10 +187,23 @@ lines		-1,0,0,0,0,-1
 *card.fromHoriz:		keyboard
 *monitor.fromHoriz:		card
 
-*commands.mouse.tip:		Add mouse
-*commands.keyboard.tip:		Add keyboard
-*commands.card.tip:		Add video card
-*commands.monitor.tip:		Add monitor
+*commands.mouse*new.label:	Add new mouse
+*commands.keyboard*new.label:	Add new keyboard
+*commands.card*new.label:	Add new video card
+*commands.monitor*new.label:	Add new monitor
+*commands.mouse*configure.label:	Configure mouse(s)
+*commands.keyboard*configure.label:	Configure keyboard(s)
+*commands.card*configure.label:		Configure video card(s)
+*commands.monitor*configure.label:	Configure monitor(s)
+*commands.mouse*SimpleMenu*newMouse.label:	New mouse
+*commands.keyboard*SimpleMenu*newKeyboard.label:New keyboard
+*commands.card*SimpleMenu*newcard.label:	New card
+*commands.monitor*SimpleMenu*newMonitor.label:	New monitor
+
+*commands.MenuButton.translations: \
+<Enter>:	highlight()\n\
+<Leave>:	reset()\n\
+Any<BtnDown>:	highlight() set() PopupMenu()
 
 *hpane.showGrip:		False
 *hpane.expert.label:		Expert Mode
@@ -324,28 +337,40 @@ lines		-1,0,0,0,0,-1
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 !! keyboardML widget
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-*keyboardML.labelL.vertDistance:	16
-*keyboardML.layout.vertDistance:	16
-*keyboardML.keyboard.vertDistance:	16
+*keyboardML.Label.vertDistance:		8
+*keyboardML.MenuButton.vertDistance:	8
+*keyboardML.keyboard.vertDistance:	10
 *keyboardML.Label.borderWidth:		0
 *keyboardML.Label.width:		115
+*keyboardML.MenuButton.width:		185
+*keyboardML.MenuButton.justify:		left
 *keyboardML.Label.internalWidth:	0
 *keyboardML.Label.justify:		right
-*keyboardML.model.width:		185
+*keyboardML.labelR.label:		Xkb rules:
+*keyboardML.rules.left:			chainRight
+*keyboardML.rules.right:		chainRight
+*keyboardML.rules.fromHoriz:		labelR
+*keyboardML.model.fromVert:		rules
+*keyboardML.labelM.fromVert:		rules
 *keyboardML.model.left:			chainRight
 *keyboardML.model.right:		chainRight
-*keyboardML.model.justify:		left
 *keyboardML.model.fromHoriz:		labelM
 *keyboardML.labelM.label:		Keyboard model:
-*keyboardML.layout.width:		185
 *keyboardML.layout.left:		chainRight
 *keyboardML.layout.right:		chainRight
-*keyboardML.layout.justify:		left
 *keyboardML.layout.fromVert:		model
 *keyboardML.labelL.fromVert:		model
 *keyboardML.layout.fromHoriz:		labelL
 *keyboardML.labelL.label:		Keyboard layout:
-*keyboardML.keyboard.fromVert:		labelL
+*keyboardML.variant.fromVert:		labelL
+*keyboardML.variant.fromHoriz:		labelV
+*keyboardML.labelV.fromVert:		labelL
+*keyboardML.labelV.label:		Xkb variant:
+*keyboardML.options.fromVert:		labelV
+*keyboardML.options.fromHoriz:		labelO
+*keyboardML.labelO.fromVert:		labelV
+*keyboardML.labelO.label:		Xkb options:
+*keyboardML.keyboard.fromVert:		labelO
 *keyboardML.keyboard.borderWidth:	0
 *keyboardML.keyboard.width:		305
 *keyboardML.keyboard.height:		121
@@ -1386,6 +1411,8 @@ lines		-1,0,0,0,0,-1
 *expert*tree*Text.width:			160
 
 *expert*tree*fontpath.Text.width:		228
+*expert*tree*fontpath.up.fromHoriz:		remove
+*expert*tree*fontpath.down.fromHoriz:		up
 *expert*tree*fontpath.value.fromVert:		remove
 *expert*tree*fontpath.valueNew.fromVert:	new
 

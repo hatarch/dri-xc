@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/darwin/darwin.h,v 1.3 2001/01/23 21:14:26 herrb Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/darwin/darwin.h,v 1.5 2001/04/02 05:39:36 torrey Exp $ */
 
 #ifndef _DARWIN_H
 #define _DARWIN_H
@@ -44,5 +44,6 @@ extern Bool                 quartz;
 extern UInt32               darwinDesiredWidth, darwinDesiredHeight;
 extern IOIndex              darwinDesiredDepth;
 extern SInt32               darwinDesiredRefresh;
+extern UInt32               darwinScreenNumber;
 
 #endif	/* _DARWIN_H */

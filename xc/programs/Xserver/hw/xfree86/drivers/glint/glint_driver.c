@@ -28,7 +28,7 @@
  * this work is sponsored by S.u.S.E. GmbH, Fuerth, Elsa GmbH, Aachen, 
  * Siemens Nixdorf Informationssysteme and Appian Graphics.
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_driver.c,v 1.117 2001/02/15 11:03:56 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_driver.c,v 1.120 2001/03/19 22:50:28 alanh Exp $ */
 
 #include "fb.h"
 #include "cfb8_32.h"
@@ -67,6 +67,7 @@
 #include "extensions/dpms.h"
 
 #define DEBUG 0
+#define PM3Video 1
 
 #if DEBUG
 # define TRACE_ENTER(str)       ErrorF("glint: " str " %d\n",pScrn->scrnIndex)
@@ -188,7 +189,8 @@ typedef enum {
     OPTION_FIREGL3000,
     OPTION_OVERLAY,
     OPTION_SHADOW_FB,
-    OPTION_FBDEV
+    OPTION_FBDEV,
+    OPTION_FLATPANEL
 } GLINTOpts;
 
 static OptionInfoRec GLINTOptions[] = {
@@ -200,6 +202,7 @@ static OptionInfoRec GLINTOptions[] = {
     { OPTION_OVERLAY,		"Overlay",	OPTV_ANYSTR,	{0}, FALSE },
     { OPTION_SHADOW_FB,		"ShadowFB",	OPTV_BOOLEAN,	{0}, FALSE },
     { OPTION_FBDEV,		"UseFBDev",	OPTV_BOOLEAN,	{0}, FALSE },
+    { OPTION_FLATPANEL,		"UseFlatPanel",	OPTV_BOOLEAN,	{0}, FALSE },
     { -1,			NULL,		OPTV_NONE,	{0}, FALSE }
 };
 
@@ -1145,6 +1148,10 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
     }
     xf86DrvMsg(pScrn->scrnIndex, from, "Using %s cursor\n",
 		pGlint->HWCursor ? "HW" : "SW");
+    if (xf86ReturnOptValBool(GLINTOptions, OPTION_FLATPANEL, FALSE)) {
+	pGlint->UseFlatPanel = TRUE;
+        xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Using Flat Panel Interface\n");
+    }
     if (xf86ReturnOptValBool(GLINTOptions, OPTION_NOACCEL, FALSE)) {
 	pGlint->NoAccel = TRUE;
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Acceleration disabled\n");
@@ -2490,6 +2497,10 @@ GLINTRestore(ScrnInfoPtr pScrn)
 	Permedia2VRestore(pScrn, glintReg);
 	break;
     case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3:
+#ifdef PM3Video
+	TRACE("PM3Video : VideoLeaveVT");
+	Permedia3VideoLeaveVT(pScrn);
+#endif
 	Permedia3Restore(pScrn, glintReg);
 	break;
     case PCI_VENDOR_TI_CHIP_PERMEDIA:
@@ -2518,6 +2529,10 @@ GLINTRestore(ScrnInfoPtr pScrn)
 	    (*pGlint->RamDac->Restore)(pScrn, pGlint->RamDacRec, RAMDACreg);
 	    break;
 	case PCI_CHIP_PERMEDIA3:
+#ifdef PM3Video
+	    TRACE("PM3Video : VideoLeaveVT");
+	    Permedia3VideoLeaveVT(pScrn);
+#endif
 	    if (pGlint->numMultiDevices == 2) {
 		ACCESSCHIP2();
 	    	Permedia3Restore(pScrn, glintReg2);
@@ -2887,6 +2902,19 @@ GLINTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
         case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2:
         case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V:
 	    Permedia2VideoInit(pScreen);
+	    break;
+#ifdef PM3Video
+        case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3:
+	    TRACE("PM3Video : VideoInit");
+	    Permedia3VideoInit(pScreen);
+	    break;
+	case PCI_VENDOR_3DLABS_CHIP_GAMMA:
+	    switch (pGlint->MultiChip) {
+		case PCI_CHIP_PERMEDIA3:
+		    TRACE("PM3Video : VideoInit");
+		    Permedia3VideoInit(pScreen);
+	    }
+#endif
     }
 
 #if 0
@@ -3033,6 +3061,19 @@ GLINTEnterVT(int scrnIndex, int flags)
     case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2:
     case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V:
 	Permedia2VideoEnterVT(pScrn);
+	break;
+#ifdef PM3Video
+    case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3:
+	TRACE("PM3Video : VideoEnterVT");
+	Permedia3VideoEnterVT(pScrn);
+	break;
+    case PCI_VENDOR_3DLABS_CHIP_GAMMA:
+	switch (pGlint->MultiChip) {
+	    case PCI_CHIP_PERMEDIA3:
+		TRACE("PM3Video : VideoEnterVT");
+		Permedia3VideoEnterVT(pScrn);
+	}
+#endif
     }
 
     if (!pGlint->NoAccel) {
@@ -3125,6 +3166,18 @@ GLINTCloseScreen(int scrnIndex, ScreenPtr pScreen)
         case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2:
         case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V:
 	    Permedia2VideoUninit(pScrn);
+	    break;
+#ifdef PM3Video
+        case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3:
+	    TRACE("PM3Video : VideoUninit");
+	    Permedia3VideoUninit(pScrn);
+	case PCI_VENDOR_3DLABS_CHIP_GAMMA:
+	    switch (pGlint->MultiChip) {
+		case PCI_CHIP_PERMEDIA3:
+		    TRACE("PM3Video : VideoUninit");
+		    Permedia3VideoUninit(pScrn);
+	}
+#endif
     }
 
     if (pScrn->vtSema) {
@@ -3170,6 +3223,7 @@ GLINTCloseScreen(int scrnIndex, ScreenPtr pScreen)
 static void
 GLINTFreeScreen(int scrnIndex, int flags)
 {
+    ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
     TRACE_ENTER("GLINTFreeScreen");
     if (xf86LoaderCheckSymbol("fbdevHWFreeRec"))
 	fbdevHWFreeRec(xf86Screens[scrnIndex]);

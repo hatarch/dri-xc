@@ -20,7 +20,7 @@
  * IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
  * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/suncg14/cg14.h,v 1.1 2000/06/30 17:15:14 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/suncg14/cg14.h,v 1.2 2001/03/03 22:41:33 tsi Exp $ */
 
 #ifndef CG14_H
 #define CG14_H
@@ -64,8 +64,10 @@ typedef struct {
 
 #define GET_CG14_FROM_SCRN(p)    ((Cg14Ptr)((p)->driverPrivate))
 
-#ifdef linux
+/*
+ * This should match corresponding definition in Solaris's
+ * '/usr/include/sys/cg14io.h'.
+ */
 #define CG14_SET_PIXELMODE	(('M' << 8) | 3)
-#endif
 
 #endif /* CG14_H */

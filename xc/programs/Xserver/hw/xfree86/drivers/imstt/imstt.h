@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/imstt/imstt.h,v 1.3 2000/08/02 23:50:49 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/imstt/imstt.h,v 1.4 2001/04/05 21:29:14 dawes Exp $ */
 
 #ifndef _IMSTT_H
 #define _IMSTT_H
@@ -34,6 +34,7 @@ typedef struct _IMSTTRec {
 	Bool			FBDev;
 	int			Chipset, ChipRev;
 	int			ydir;
+	int			color;
 	unsigned long		pitch;
 	unsigned long		ll;
 	unsigned long		screen_width;

@@ -24,7 +24,7 @@
 /* Hacked together from mga driver and 3.3.4 NVIDIA driver by Jarno Paananen
    <jpaana@s2.org> */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/nv/nv_driver.c,v 1.59 2001/02/18 23:47:29 mvojkovi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/nv/nv_driver.c,v 1.63 2001/03/28 01:17:43 mvojkovi Exp $ */
 
 #include "nv_include.h"
 
@@ -107,10 +107,10 @@ static SymTabRec NVChipsets[] = {
     { NV_CHIP_GEFORCE2MXDDR, "GeForce2 MX DDR"},
     { NV_CHIP_QUADRO2MXR,   "Quadro 2 MXR"},
     { NV_CHIP_GEFORCE2GO,   "GeForce 2 Go"},
-    { NV_CHIP_0200,       "NV Chip 0x0200"},
-    { NV_CHIP_0201,       "NV Chip 0x0201"},
-    { NV_CHIP_0202,       "NV Chip 0x0202"},
-    { NV_CHIP_0203,       "NV Chip 0x0203"},
+    { NV_CHIP_GEFORCE3,     "GeForce3"},
+    { NV_CHIP_GEFORCE3_1,   "GeForce3 (rev 1)"},
+    { NV_CHIP_GEFORCE3_2,   "GeForce3 (rev 2)"},
+    { NV_CHIP_GEFORCE3_3,   "GeForce3 (rev 3)"},
     {-1,                        NULL }
 };
 
@@ -135,10 +135,10 @@ static PciChipsets NVPciChipsets[] = {
     { NV_CHIP_GEFORCE2MXDDR,    NV_CHIP_GEFORCE2MXDDR,  RES_SHARED_VGA },
     { NV_CHIP_QUADRO2MXR,       NV_CHIP_QUADRO2MXR,     RES_SHARED_VGA },
     { NV_CHIP_GEFORCE2GO,       NV_CHIP_GEFORCE2GO,     RES_SHARED_VGA },
-    { NV_CHIP_0200,             NV_CHIP_0200,           RES_SHARED_VGA },
-    { NV_CHIP_0201,             NV_CHIP_0201,           RES_SHARED_VGA },
-    { NV_CHIP_0202,             NV_CHIP_0202,           RES_SHARED_VGA },
-    { NV_CHIP_0203,             NV_CHIP_0203,           RES_SHARED_VGA },
+    { NV_CHIP_GEFORCE3,         NV_CHIP_GEFORCE3,       RES_SHARED_VGA },
+    { NV_CHIP_GEFORCE3_1,       NV_CHIP_GEFORCE3_1,     RES_SHARED_VGA },
+    { NV_CHIP_GEFORCE3_2,       NV_CHIP_GEFORCE3_2,     RES_SHARED_VGA },
+    { NV_CHIP_GEFORCE3_3,       NV_CHIP_GEFORCE3_3,     RES_SHARED_VGA },
     { -1,                       -1,                     RES_UNDEFINED  }
 };
 
@@ -293,7 +293,8 @@ typedef enum {
     OPTION_SHOWCACHE,
     OPTION_SHADOW_FB,
     OPTION_FBDEV,
-    OPTION_ROTATE
+    OPTION_ROTATE,
+    OPTION_VIDEO_KEY
 } NVOpts;
 
 
@@ -305,6 +306,7 @@ static OptionInfoRec NVOptions[] = {
     { OPTION_SHADOW_FB,         "ShadowFB",     OPTV_BOOLEAN,   {0}, FALSE },
     { OPTION_FBDEV,             "UseFBDev",     OPTV_BOOLEAN,   {0}, FALSE },
     { OPTION_ROTATE,		"Rotate",	OPTV_ANYSTR,	{0}, FALSE },
+    { OPTION_VIDEO_KEY,		"VideoKey",	OPTV_INTEGER,	{0}, FALSE },
     { -1,                       NULL,           OPTV_NONE,      {0}, FALSE }
 };
 
@@ -601,6 +603,30 @@ NVLeaveVT(int scrnIndex, int flags)
     vgaHWLock(hwp);
 }
 
+
+
+static void 
+NVBlockHandler (
+    int i, 
+    pointer blockData, 
+    pointer pTimeout,
+    pointer pReadmask
+)
+{
+    ScreenPtr     pScreen = screenInfo.screens[i];
+    ScrnInfoPtr   pScrnInfo = xf86Screens[i];
+    NVPtr         pNv = NVPTR(pScrnInfo);
+    
+    pScreen->BlockHandler = pNv->BlockHandler;
+    (*pScreen->BlockHandler) (i, blockData, pTimeout, pReadmask);
+    pScreen->BlockHandler = NVBlockHandler;
+
+    if (pNv->VideoTimerCallback) 
+        (*pNv->VideoTimerCallback)(pScrnInfo, currentTime.milliseconds);
+
+}
+
+
 /*
  * This is called at the end of each server generation.  It restores the
  * original (text) mode.  It should also unmap the video memory, and free
@@ -636,9 +662,12 @@ NVCloseScreen(int scrnIndex, ScreenPtr pScreen)
         xfree(pNv->DGAModes);
     if ( pNv->expandBuffer )
         xfree(pNv->expandBuffer);
+    if (pNv->overlayAdaptor)
+	xfree(pNv->overlayAdaptor);
 
     pScrn->vtSema = FALSE;
     pScreen->CloseScreen = pNv->CloseScreen;
+    pScreen->BlockHandler = pNv->BlockHandler;
     return (*pScreen->CloseScreen)(scrnIndex, pScreen);
 }
 
@@ -1085,6 +1114,15 @@ NVPreInit(ScrnInfoPtr pScrn, int flags)
 		"Valid options are \"CW\" or \"CCW\"\n");
       }
     }
+    if(xf86GetOptValInteger(NVOptions, OPTION_VIDEO_KEY, &(pNv->videoKey))) {
+        xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "video key set to 0x%x\n",
+                                pNv->videoKey);
+    } else {
+        pNv->videoKey =  (1 << pScrn->offset.red) | 
+                          (1 << pScrn->offset.green) |
+        (((pScrn->mask.blue >> pScrn->offset.blue) - 1) << pScrn->offset.blue); 
+    }
+
     
     if (pNv->pEnt->device->MemBase != 0) {
 	/* Require that the config file value matches one of the PCI values. */
@@ -1153,6 +1191,8 @@ NVPreInit(ScrnInfoPtr pScrn, int flags)
             
         case NV_CHIP_TNT:
         case NV_CHIP_TNT2:
+        case NV_CHIP_TNT2_A:
+        case NV_CHIP_TNT2_B:
         case NV_CHIP_UTNT2:
         case NV_CHIP_VTNT2:
         case NV_CHIP_UVTNT2:
@@ -1172,6 +1212,12 @@ NVPreInit(ScrnInfoPtr pScrn, int flags)
         case NV_CHIP_QUADRO2MXR:
 	case NV_CHIP_GEFORCE2GO:
             NV10Setup(pScrn);
+	    break;
+	case NV_CHIP_GEFORCE3:
+	case NV_CHIP_GEFORCE3_1:
+	case NV_CHIP_GEFORCE3_2:
+	case NV_CHIP_GEFORCE3_3:
+            NV20Setup(pScrn);
             break;
     }
 
@@ -1256,6 +1302,7 @@ NVPreInit(ScrnInfoPtr pScrn, int flags)
             break;
         case NV_ARCH_04:
         case NV_ARCH_10:
+        case NV_ARCH_20:
             pNv->FbUsableSize -= 128 * 1024;
             break;
     }
@@ -1520,6 +1567,8 @@ NVModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 
     if ( pNv->Restore )
         (*pNv->Restore)(pScrn, vgaReg, nvReg, FALSE);
+
+    NVResetGraphics(pScrn);
 
     vgaHWProtect(pScrn, FALSE);
 
@@ -1802,24 +1851,16 @@ NVScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     pScrn->memPhysBase = pNv->FbAddress;
     pScrn->fbOffset = 0;
 
-#ifdef XvExtension
-    {
-	XF86VideoAdaptorPtr *ptr;
-	int n;
-	
-	n = xf86XVListGenericAdaptors(pScrn,&ptr);
-	if (n) { 
-	    xf86XVScreenInit(pScreen, ptr, n);
-	}
-    }
-    DEBUG(xf86DrvMsg(pScrn->scrnIndex, X_INFO, "- Xv set up\n"));
-#endif
+    NVInitVideo(pScreen);
 
     pScreen->SaveScreen = NVSaveScreen;
 
     /* Wrap the current CloseScreen function */
     pNv->CloseScreen = pScreen->CloseScreen;
     pScreen->CloseScreen = NVCloseScreen;
+
+    pNv->BlockHandler = pScreen->BlockHandler;
+    pScreen->BlockHandler = NVBlockHandler;
 
     /* Report any unused options (only for the first generation) */
     if (serverGeneration == 1) {
