@@ -39,6 +39,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon_state.h"
 #include "radeon_ioctl.h"
 #include "radeon_tcl.h"
+#include "radeon_sanity.h"
 
 #include "mem.h"
 #include "macros.h"
@@ -69,14 +70,6 @@ static void radeon_emit_state_list( radeonContextPtr rmesa,
 {
    struct radeon_state_atom *state, *tmp;
    char *dest;
-
-   if (rmesa->TclFallback & RADEON_TCL_FALLBACK_TCL_DISABLE) 
-      foreach_s( state, tmp, list ) 
-	 if (state->is_tcl) {
-	    remove_from_list( state );
-	    make_empty_list( state );
-	 }
-
 
    foreach_s( state, tmp, list ) {
       if (state->check( rmesa->glCtx )) {
@@ -316,9 +309,6 @@ void radeonEmitAOS( radeonContextPtr rmesa,
    rmesa->ioctl.vertex_size = component[0]->aos_size;
    rmesa->ioctl.vertex_offset = 
       (component[0]->aos_start + offset * component[0]->aos_stride * 4);
-
-/*     fprintf(stderr, "%s: size %d start %x\n",  */
-/*  	   __FUNCTION__, rmesa->ioctl.vertex_size, rmesa->ioctl.vertex_offset); */
 #else
    drmRadeonCmdHeader *cmd;
    int sz = 3 + (nr/2 * 3) + (nr & 1) * 2;
@@ -379,9 +369,21 @@ static int radeonFlushCmdBufLocked( radeonContextPtr rmesa,
    }
 
    if (RADEON_DEBUG & DEBUG_DMA)
-      fprintf(stderr, "Flushing %d buffers\n", 
+      fprintf(stderr, "%s: Releasing %d buffers\n", __FUNCTION__,
 	      rmesa->dma.nr_released_bufs);
-		   
+
+
+   if (RADEON_DEBUG & DEBUG_SANITY) {
+      if (rmesa->state.scissor.enabled) 
+	 ret = radeonSanityCmdBuffer( rmesa, 
+				      rmesa->state.scissor.numClipRects,
+				      (drmClipRectPtr)
+				      rmesa->state.scissor.pClipRects);
+      else
+	 ret = radeonSanityCmdBuffer( rmesa, 
+				      rmesa->numClipRects,
+				      (drmClipRectPtr) rmesa->pClipRects);
+   }
 
    if (rmesa->state.scissor.enabled) 
       ret = drmRadeonCmdBuffer( rmesa->dri.fd, 
@@ -472,6 +474,8 @@ void radeonRefillCurrentDmaRegion( radeonContextPtr rmesa )
    ret = drmDMA( fd, &dma );
       
    if (ret != 0) {
+      /* Free some up this way?
+       */
       if (rmesa->dma.nr_released_bufs) {
 	 radeonFlushCmdBufLocked( rmesa, __FUNCTION__ );
       }

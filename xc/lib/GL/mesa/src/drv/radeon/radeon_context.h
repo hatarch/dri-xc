@@ -63,6 +63,7 @@ typedef struct radeon_context *radeonContextPtr;
 #define RADEON_FALLBACK_RENDER_MODE	0x0008
 #define RADEON_FALLBACK_BLEND_EQ	0x0010
 #define RADEON_FALLBACK_BLEND_FUNC	0x0020
+#define RADEON_FALLBACK_DISABLE 	0x0040
 
 /* Use the templated vertex format:
  */
@@ -494,7 +495,7 @@ struct radeon_dri_mirror {
 };
 
 
-#define RADEON_CMD_BUF_SZ  (32*1024) /* 2k wasted emitting full state every time */
+#define RADEON_CMD_BUF_SZ  (8*1024) 
 
 struct radeon_store {
    GLuint statenr;
@@ -805,6 +806,7 @@ extern int RADEON_DEBUG;
 #define DEBUG_VERBOSE	0x100
 #define DEBUG_DRI       0x200
 #define DEBUG_DMA       0x400
+#define DEBUG_SANITY    0x800
 
 #endif
 #endif /* __RADEON_CONTEXT_H__ */

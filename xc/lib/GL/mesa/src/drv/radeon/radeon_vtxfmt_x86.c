@@ -319,32 +319,30 @@ struct dynfn *radeon_makeX86Vertex3fv( GLcontext *ctx, int key )
    return dfn;
 }
 
+extern const char *_x86_3fv_3f;
+extern const char *_x86_3fv_3f_end;
+
 
 struct dynfn *radeon_makeX86Normal3fv( GLcontext *ctx, int key )
 {
-   static  char temp[] = {
-      0x8b, 0x44, 0x24, 0x04,          	/* mov    0x4(%esp,1),%eax */
-      0xba, 0, 0, 0, 0,         	/* mov    $DEST,%edx */
-      0x8b, 0x08,                	/* mov    (%eax),%ecx */
-      0x89, 0x0a,                	/* mov    %ecx,(%edx) */
-      0x8b, 0x48, 0x04,             	/* mov    0x4(%eax),%ecx */
-      0x89, 0x4a, 0x04,             	/* mov    %ecx,0x4(%edx) */
-      0x8b, 0x48, 0x08,             	/* mov    0x8(%eax),%ecx */
-      0x89, 0x4a, 0x08,             	/* mov    %ecx,0x8(%edx) */
-      0xc3,                     	/* ret    */
-   };
-
    struct dynfn *dfn = MALLOC_STRUCT( dynfn );
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   char *start = (char *)&_x86_3fv_3f;
+   char *end = (char *)&_x86_3fv_3f_end;
+   int i = 0;
 
    if (RADEON_DEBUG & DEBUG_CODEGEN)
       fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key );
 
    insert_at_head( &rmesa->vb.dfn_cache.Normal3fv, dfn );
    dfn->key = key;
-   dfn->code = ALIGN_MALLOC( sizeof(temp), 16 );
-   memcpy (dfn->code, temp, sizeof(temp));
-   FIXUP(dfn->code, 5, 0x0, (int)vb.normalptr); 
+   dfn->code = ALIGN_MALLOC( end - start, 16 );
+
+   memcpy (dfn->code, start, end - start);
+   FIXUP2(dfn->code, i, 0x0, (int)vb.normalptr); 
+   FIXUP2(dfn->code, i, 0x4, 4+(int)vb.normalptr); 
+   FIXUP2(dfn->code, i, 0x8, 8+(int)vb.normalptr); 
+   fprintf(stderr, "%s done\n", __FUNCTION__);
    return dfn;
 }
 

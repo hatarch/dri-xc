@@ -1050,6 +1050,7 @@ static char *fallbackStrings[] = {
    "glRenderMode(selection or feedback)",
    "glBlendEquation",
    "glBlendFunc(mode != ADD)"
+   "RADEON_NO_RAST"
 };
 
 

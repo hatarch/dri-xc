@@ -430,6 +430,9 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    if (getenv("RADEON_DEBUG_DMA"))
       RADEON_DEBUG |= DEBUG_DMA;
 
+   if (getenv("RADEON_DEBUG_SANITY"))
+      RADEON_DEBUG |= DEBUG_SANITY;
+
    if (getenv("RADEON_DEBUG"))
    {
       const char *debug = getenv("RADEON_DEBUG");
@@ -465,12 +468,19 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
 
       if (strstr(debug, "dma")) 
          RADEON_DEBUG |= DEBUG_DMA;
+
+      if (strstr(debug, "san")) 
+         RADEON_DEBUG |= DEBUG_SANITY;
    }
 
 
 #endif
 
-   if (getenv("RADEON_NO_TCL") || 
+   if (getenv("RADEON_NO_RAST")) {
+      fprintf(stderr, "disabling 3D acceleration\n");
+      FALLBACK(rmesa, RADEON_FALLBACK_DISABLE, 1); 
+   }
+   else if (getenv("RADEON_NO_TCL") || 
        rmesa->radeonScreen->chipset == RADEON_CHIPSET_MOBILITY ||
        rmesa->dri.drmMinor < RADEON_DRM_CURRENT) {
       fprintf(stderr, "disabling TCL support\n");
@@ -482,7 +492,6 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
 
       _tnl_need_dlist_norm_lengths( ctx, GL_FALSE );
    }
-
    return GL_TRUE;
 }
 
