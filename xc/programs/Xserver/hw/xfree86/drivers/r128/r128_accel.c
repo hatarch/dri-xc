@@ -246,6 +246,7 @@ void R128WaitForIdle(ScrnInfoPtr pScrn)
     }
 }
 
+#ifdef XF86DRI
 /* Wait until the CCE is completely idle: the FIFO has drained and the
  * CCE is idle.
  */
@@ -255,6 +256,7 @@ static void R128CCEWaitForIdle(ScrnInfoPtr pScrn)
 
     drmR128WaitForIdleCCE(info->drmFD);
 }
+#endif
 
 /* Setup for XAA SolidFill. */
 static void R128SetupForSolidFill(ScrnInfoPtr pScrn,
