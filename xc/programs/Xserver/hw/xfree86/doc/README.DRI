@@ -47,7 +47,30 @@ can be found at http://dri.sourceforge.net/DRIcompile.html
 Edits, corrections and updates to this document may be mailed to brianp@val-
 inux.com.
 
-3.  Supported Hardware
+3.  Supported Architectures & Hardware
+
+3.1   Architectures
+
+The Architectures currently supported by the DRI have grown from the initial
+Intel i386 based machines to now include, the Alpha Processor and the Sun
+SPARC machines.
+
+The build environment for both of these new architectures have a pre-build
+environment that will correctly build the DRI drivers and Mesa meaning no
+extra configuration is necessary to build the DRI for these architectures.
+
+On newer Alpha processors, it should be noted that a sigificant performance
+increase can be seen with the addition of the -mcpu= command that should be
+passed to GCC upon compilation. Dependent of the architecture of the 
+processor, for example -mcpu=ev6 will build specifically for the EV6 based
+AXP's, giving both byte and word alignment access to the DRI/Mesa drivers.
+
+Use this as an example of compiling with this extra speed. In your host.def
+file that should reside in the xc/config directory, add the line.
+
+#define DefaultCCOptions -ansi GccWarningOptions -pipe -mcpu=ev6
+
+3.2    Graphics Hardware
 
 3D acceleration is currently only available for systems with Intel-compatible
 CPUs.  Support for Alpha, and perhaps other CPUs, should be available in the
