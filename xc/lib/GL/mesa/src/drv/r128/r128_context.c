@@ -77,8 +77,6 @@ r128ContextPtr r128CreateContext(GLvisual *glVisual,
     r128ctx->display       = c->display;
     r128ctx->driContext    = c->driContextPriv;
     r128ctx->driDrawable   = NULL; /* Set by XMesaMakeCurrent */
-    r128ctx->dirty         = R128_ALL_DIRTY;
-    r128ctx->dirty_context = R128_CTX_ALL_DIRTY;
 
     if (getenv("LIBGL_SOFTWARE_RENDERING"))
 	r128ctx->SWonly    = GL_TRUE;
@@ -94,7 +92,7 @@ r128ContextPtr r128CreateContext(GLvisual *glVisual,
     r128ctx->CurrentTexObj[0] = NULL;
     r128ctx->CurrentTexObj[1] = NULL;
     make_empty_list(&r128ctx->SwappedOut);
-    for (i = 0; i < R128_NR_TEX_HEAPS; i++) {
+    for (i = 0; i < r128scrn->NRTexHeaps; i++) {
 	make_empty_list(&r128ctx->TexObjList[i]);
 	r128ctx->texHeap[i] = mmInit(0, r128scrn->texSize[i]);
 	r128ctx->lastTexAge[i] = -1;
@@ -111,7 +109,7 @@ r128ContextPtr r128CreateContext(GLvisual *glVisual,
     r128ctx->vb.buf           = NULL;
     r128ctx->vb.done          = GL_TRUE;
 
-    if (getenv("LIBGL_DISABLE_VERTEX_BUFFERS"))
+    if (r128scrn->IsPCI || getenv("LIBGL_DISABLE_VERTEX_BUFFERS"))
 	r128ctx->disableVB    = GL_TRUE;
     else
 	r128ctx->disableVB    = GL_FALSE;
@@ -174,7 +172,7 @@ void r128DestroyContext(r128ContextPtr r128ctx)
 
 	free(r128ctx->CCEbuf);
 
-	for (i = 0; i < R128_NR_TEX_HEAPS; i++) {
+	for (i = 0; i < r128ctx->r128Screen->NRTexHeaps; i++) {
 	    foreach_s (t, next_t, &r128ctx->TexObjList[i])
 		r128DestroyTexObj(r128ctx, t);
 	}
@@ -194,16 +192,17 @@ r128ContextPtr r128MakeCurrent(r128ContextPtr oldCtx,
 			       __DRIdrawablePrivate *dPriv)
 {
     if (oldCtx) {
-	newCtx->dirty = R128_REQUIRE_QUIESCENCE;
+	if (!R128CCE_USE_RING_BUFFER(newCtx->r128Screen->CCEMode))
+	    newCtx->dirty         |= R128_REQUIRE_QUIESCENCE;
 	if (oldCtx != newCtx) {
 	    newCtx->dirty         |= R128_UPDATE_CONTEXT;
-	    newCtx->dirty_context  = R128_CTX_ALL_DIRTY;
+	    newCtx->dirty_context |= R128_CTX_ALL_DIRTY;
 	}
 	if (oldCtx->driDrawable != dPriv)
-	    newCtx->dirty |= R128_UPDATE_WINPOS;
+	    newCtx->dirty         |= R128_UPDATE_WINPOS;
     } else {
-	newCtx->dirty         = R128_ALL_DIRTY;
-	newCtx->dirty_context = R128_CTX_ALL_DIRTY;
+	newCtx->dirty             |= R128_UPDATE_CONTEXT;
+	newCtx->dirty_context     |= R128_CTX_ALL_DIRTY;
     }
 
     newCtx->driDrawable = dPriv;

@@ -78,6 +78,8 @@ typedef struct {
     int                 fbStride;
     int                 fbSize;
 
+    int                 IsPCI;		/* Current card is a PCI card */
+
     int                 CCEMode;	/* CCE mode that server/clients use */
     int                 CCEFifoSize;	/* Size of the CCE command FIFO */
 
@@ -104,6 +106,7 @@ typedef struct {
     int                 depthY;
 
     /* Shared texture data */
+    int                 NRTexHeaps;
     int                 texOffset[R128_NR_TEX_HEAPS];
     int                 texSize[R128_NR_TEX_HEAPS];
     int                 log2TexGran[R128_NR_TEX_HEAPS];

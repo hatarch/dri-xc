@@ -402,6 +402,7 @@ static inline unsigned short regr16(volatile unsigned long base_addr, unsigned l
 #       define R128_DST_Y_DIR_TOP_TO_BOTTOM (1 << 15)
 #       define R128_DST_X_DIR_LEFT_TO_RIGHT (1 << 31)
 #define R128_DP_DATATYPE                  0x16c4
+#       define R128_HOST_BIG_ENDIAN_EN    (1 << 29)
 #define R128_DP_GUI_MASTER_CNTL           0x146c
 #       define R128_GMC_SRC_PITCH_OFFSET_CNTL (1    <<  0)
 #       define R128_GMC_DST_PITCH_OFFSET_CNTL (1    <<  1)

@@ -11,6 +11,9 @@
 #define XVirtualFramebufferServer NO
 #define XprtServer NO
 
+/* Only needed until we change linux.cf to recognize more recent kernels */
+#define BuildXF86DRM YES
+
 /* #define BuildXF86DRI YES */
 /* #define DefaultCCOptions -Wall */
 /* #define DefaultGcc2i386Opt -O2 */

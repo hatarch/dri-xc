@@ -82,13 +82,22 @@ int drmR128InitCCE(int fd, drmR128Init *info)
    
     memset(&init, 0, sizeof(drm_r128_init_t));
 
-    init.func               = R128_INIT_CCE;
-    init.sarea_priv_offset  = info->sarea_priv_offset;
-    init.cce_mode           = info->cce_mode;
-    init.cce_fifo_size      = info->cce_fifo_size;
-    init.cce_secure         = info->cce_secure;
-    init.ring_size          = info->ring_size;
-    init.usec_timeout       = info->usec_timeout;
+    init.func                = R128_INIT_CCE;
+    init.sarea_priv_offset   = info->sarea_priv_offset;
+    init.is_pci              = info->is_pci;
+    init.cce_mode            = info->cce_mode;
+    init.cce_fifo_size       = info->cce_fifo_size;
+    init.cce_secure          = info->cce_secure;
+    init.ring_size           = info->ring_size;
+    init.usec_timeout        = info->usec_timeout;
+
+    init.fb_offset           = info->fb_offset;
+    init.agp_ring_offset     = info->agp_ring_offset;
+    init.agp_read_ptr_offset = info->agp_read_ptr_offset;
+    init.agp_vertbufs_offset = info->agp_vertbufs_offset;
+    init.agp_indbufs_offset  = info->agp_indbufs_offset;
+    init.agp_textures_offset = info->agp_textures_offset;
+    init.mmio_offset         = info->mmio_offset;
 
     if (ioctl(fd, DRM_IOCTL_R128_INIT, &init)) return -errno;
 
@@ -111,6 +120,13 @@ int drmR128CleanupCCE(int fd)
 int drmR128EngineReset(int fd)
 {
     if (ioctl(fd, DRM_IOCTL_R128_RESET, NULL)) return -errno;
+
+    return 0;
+}
+
+int drmR128EngineFlush(int fd)
+{
+    if (ioctl(fd, DRM_IOCTL_R128_FLUSH, NULL)) return -errno;
 
     return 0;
 }

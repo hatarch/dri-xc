@@ -107,6 +107,8 @@ typedef struct {
     int           textureSize;
     int           log2TexGran;
 
+    int           IsPCI;	/* Current card is a PCI card */
+
     int           CCEMode;	/* CCE mode that server/clients use */
     int           CCEFifoSize;	/* Size of the CCE command FIFO */
 } R128DRIRec, *R128DRIPtr;

@@ -623,10 +623,10 @@ static void r128DDFogfv(GLcontext *ctx, GLenum pname, const GLfloat *param)
     case GL_FOG_MODE:
 	mode = (GLenum)(GLint)*param;
 	if (r128ctx->FogMode != mode) {
+	    R128CCE_FLUSH_VB_LOCK(r128ctx);
 	    r128ctx->FogMode = mode;
 
 	    /* FIXME: Load into hardware now??? */
-	    R128CCE_FLUSH_VB_LOCK(r128ctx);
 	    r128ctx->dirty         |= R128_UPDATE_CONTEXT;
 	    r128ctx->dirty_context |= R128_CTX_FOGTABLE;
 	}
@@ -635,10 +635,10 @@ static void r128DDFogfv(GLcontext *ctx, GLenum pname, const GLfloat *param)
     case GL_FOG_DENSITY:
 	fog.f = *param;
 	if (r128ctx->regs.fog_3d_table_density != fog.i) {
+	    R128CCE_FLUSH_VB_LOCK(r128ctx);
 	    r128ctx->regs.fog_3d_table_density = fog.i;
 
 	    /* FIXME: Load into hardware now??? */
-	    R128CCE_FLUSH_VB_LOCK(r128ctx);
 	    r128ctx->dirty         |= R128_UPDATE_CONTEXT;
 	    r128ctx->dirty_context |= R128_CTX_FOGSTATE;
 	}
@@ -647,10 +647,10 @@ static void r128DDFogfv(GLcontext *ctx, GLenum pname, const GLfloat *param)
     case GL_FOG_START:
 	fog.f = *param;
 	if (r128ctx->regs.fog_3d_table_start != fog.i) {
+	    R128CCE_FLUSH_VB_LOCK(r128ctx);
 	    r128ctx->regs.fog_3d_table_start = fog.i;
 
 	    /* FIXME: Load into hardware now??? */
-	    R128CCE_FLUSH_VB_LOCK(r128ctx);
 	    r128ctx->dirty         |= R128_UPDATE_CONTEXT;
 	    r128ctx->dirty_context |= R128_CTX_FOGSTATE;
 	}
@@ -659,10 +659,10 @@ static void r128DDFogfv(GLcontext *ctx, GLenum pname, const GLfloat *param)
     case GL_FOG_END:
 	fog.f = *param;
 	if (r128ctx->regs.fog_3d_table_end != fog.i) {
+	    R128CCE_FLUSH_VB_LOCK(r128ctx);
 	    r128ctx->regs.fog_3d_table_end = fog.i;
 
 	    /* FIXME: Load into hardware now??? */
-	    R128CCE_FLUSH_VB_LOCK(r128ctx);
 	    r128ctx->dirty         |= R128_UPDATE_CONTEXT;
 	    r128ctx->dirty_context |= R128_CTX_FOGSTATE;
 	}
@@ -672,10 +672,10 @@ static void r128DDFogfv(GLcontext *ctx, GLenum pname, const GLfloat *param)
 	FLOAT_RGBA_TO_UBYTE_RGBA(c, ctx->Fog.Color);
 	col = r128PackColor(32, c[0], c[1], c[2], c[3]);
 	if (r128ctx->regs.fog_color_c != col) {
+	    R128CCE_FLUSH_VB_LOCK(r128ctx);
 	    r128ctx->regs.fog_color_c = col;
 
 	    /* FIXME: Load into hardware now??? */
-	    R128CCE_FLUSH_VB_LOCK(r128ctx);
 	    r128ctx->dirty         |= R128_UPDATE_CONTEXT;
 	    r128ctx->dirty_context |= R128_CTX_FOGSTATE;
 	}
@@ -790,7 +790,8 @@ void r128DDInitState(r128ContextPtr r128ctx)
 	break;
     }
 
-    r128ctx->dirty             = R128_CLEAN;
+    r128ctx->dirty             = R128_ALL_DIRTY;
+    r128ctx->dirty_context     = R128_CTX_ALL_DIRTY;
 
     r128ctx->RenderIndex       = R128_FALLBACK_BIT;
     r128ctx->PointsFunc        = NULL;
@@ -1039,12 +1040,12 @@ static void r128LoadContext(r128ContextPtr r128ctx)
     }
 
 #if 0
-    r128ctx->dirty_context = R128_ALL_DIRTY;
+    r128ctx->dirty_context = R128_CTX_ALL_DIRTY;
 #endif
 
 #if 1
     /* FIXME: Why do these need to be updated even when they don't change? */
-    r128ctx->dirty_context |= (R128_CTX_MISC |
+    r128ctx->dirty_context |= (R128_CTX_MISC        |
 			       R128_CTX_ENGINESTATE |
 			       R128_CTX_ALPHASTATE);
 #endif
@@ -1161,10 +1162,12 @@ static void r128LoadContext(r128ContextPtr r128ctx)
 	R128CCE(r128ctx->regs.z_pitch_c);
     }
 
+#if 0
     if (r128ctx->dirty_context & R128_CTX_FLUSH_PIX_CACHE) {
 	R128CCE0(R128_CCE_PACKET0, R128_PC_GUI_CTLSTAT, 0);
 	R128CCE(r128ctx->regs.pc_gui_ctlstat);
     }
+#endif
 
     R128CCE_SUBMIT_PACKETS();
 
@@ -1233,8 +1236,8 @@ static void r128UpdateWindowPosition(r128ContextPtr r128ctx)
     int x = r128ctx->driDrawable->x + r128ctx->drawX;
     int y = r128ctx->driDrawable->y + r128ctx->drawY;
 
-#if 1
-    /* FIXME: This happens during a lock, but is it _really_ needed? */
+#if 0
+    /* FIXME: Is this _really_ needed? */
     R128CCE_FLUSH_VB(r128ctx);
 #endif
     r128ctx->regs.window_xy_offset = ((y << R128_WINDOW_Y_SHIFT) |
@@ -1301,14 +1304,12 @@ void r128UpdateState(r128ContextPtr r128ctx, int winMoved)
 
     if (sarea->ctxOwner != r128ctx->driContext->hHWContext) {
 	sarea->ctxOwner = r128ctx->driContext->hHWContext;
-	r128ctx->dirty |= R128_ALL_DIRTY;
+	r128ctx->dirty_context = R128_CTX_ALL_DIRTY;
+	r128LoadContext(r128ctx);
     }
 
-    for (i = 0; i < R128_NR_TEX_HEAPS; i++) r128AgeTextures(r128ctx, i);
+    for (i = 0; i < r128ctx->r128Screen->NRTexHeaps; i++)
+	r128AgeTextures(r128ctx, i);
 
-    if (winMoved) { /* FIXME??: handle window moves */
-	r128ctx->dirty |= R128_UPDATE_WINPOS;
-    }
-
-    if (r128ctx->dirty) r128UpdateHWStateLocked(r128ctx);
+    if (winMoved) r128ctx->dirty |= R128_UPDATE_WINPOS;
 }

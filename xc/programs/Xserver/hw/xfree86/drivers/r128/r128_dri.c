@@ -113,12 +113,13 @@ static void R128CCEWaitForFifoFunction(ScrnInfoPtr pScrn, int entries)
 	    if (CCEFifoSlots >= entries) return;
 	}
 	R128EngineReset(pScrn);
+	if (info->CCE2D) R128CCEStart(pScrn);
     }
 }
 
 /* Wait until the CCE is completely idle: the FIFO has drained and the
    CCE is idle. */
-static void R128CCEWaitForIdle(ScrnInfoPtr pScrn)
+void R128CCEWaitForIdle(ScrnInfoPtr pScrn)
 {
     R128InfoPtr    info     = R128PTR(pScrn);
     unsigned char *R128MMIO = info->MMIO;
@@ -146,6 +147,7 @@ static void R128CCEWaitForIdle(ScrnInfoPtr pScrn)
 		}
 	    }
 	    R128EngineReset(pScrn);
+	    if (info->CCE2D) R128CCEStart(pScrn);
 	}
     } else {
 	R128CCEWaitForFifoFunction(pScrn, info->CCEFifoSize);
@@ -159,6 +161,7 @@ static void R128CCEWaitForIdle(ScrnInfoPtr pScrn)
 		}
 	    }
 	    R128EngineReset(pScrn);
+	    if (info->CCE2D) R128CCEStart(pScrn);
 	}
     }
 }
@@ -180,6 +183,9 @@ void R128CCEResetRing(ScrnInfoPtr pScrn)
     OUTREG(R128_PM4_BUFFER_DL_RPTR, 0);
     pSAREAPriv->ringWrite = 0;
     *r128RingReadPtr = 0;
+
+    /* Resetting the ring turns off the CCE */
+    info->CCEInUse = FALSE;
 }
 
 /* Start the CCE, but only if it is not already in use and the requested
@@ -342,14 +348,15 @@ static void R128DestroyContext(ScreenPtr pScreen, drmContext hwContext,
 static void R128EnterServer(ScreenPtr pScreen)
 {
     ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+    R128InfoPtr pR128 = R128PTR(pScrn);
+
+    if (pR128->accel) pR128->accel->NeedToSync = TRUE;
 
 #if 1
-    /* FIXME: When the CCE is used for 2D drawing in the X server, we
-       will not need to stop/start the CCE when entering/leaving the X
-       server. */
-    R128CCEStop(pScrn);
+    if (!pR128->CCE2D) R128CCEStop(pScrn);
 #else
-    R128CCEWaitForIdle(pScrn);
+    if (pR128->CCE2D) R128CCEWaitForIdle(pScrn);
+    else              R128CCEStop(pScrn);
 #endif
 }
 
@@ -361,13 +368,14 @@ static void R128EnterServer(ScreenPtr pScreen)
    can start/stop the engine. */
 static void R128LeaveServer(ScreenPtr pScreen)
 {
-#if 1
     ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+    R128InfoPtr pR128 = R128PTR(pScrn);
 
-    /* FIXME: When the CCE is used for 2D drawing in the X server, we
-       will not need to stop/start the CCE when entering/leaving the X
-       server. */
-    R128CCEStart(pScrn);
+#if 1
+    if (!pR128->CCE2D) R128CCEStart(pScrn);
+#else
+    if (pR128->CCE2D) R128CCEWaitForIdle(pScrn);
+    else              R128CCEStart(pScrn);
 #endif
 }
 
@@ -392,7 +400,6 @@ static void R128DRISwapContext(ScreenPtr pScreen, DRISyncType syncType,
 /* Initialize the state of the back and depth buffers. */
 static void R128DRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index)
 {
-#if 1
     /* FIXME: This routine needs to have acceleration turned on */
     ScreenPtr   pScreen = pWin->drawable.pScreen;
     ScrnInfoPtr pScrn   = xf86Screens[pScreen->myNum];
@@ -401,6 +408,10 @@ static void R128DRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index)
     int         nbox;
     int         depth;
 
+    /* FIXME: Use accel when CCE 2D code is written */
+    if (pR128->CCE2D) return;
+
+    /* FIXME: This should be based on the __GLXvisualConfig info */
     switch (pScrn->bitsPerPixel) {
     case  8: depth = 0x000000ff; break;
     case 16: depth = 0x0000ffff; break;
@@ -439,17 +450,23 @@ static void R128DRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index)
 						 pbox->y2 - pbox->y1);
 
     pR128->accel->NeedToSync = TRUE;
-#endif
 }
 
 /* Copy the back and depth buffers when the X server moves a window. */
 static void R128DRIMoveBuffers(WindowPtr pWin, DDXPointRec ptOldOrg, 
 			       RegionPtr prgnSrc, CARD32 index)
 {
+    ScreenPtr   pScreen = pWin->drawable.pScreen;
+    ScrnInfoPtr pScrn   = xf86Screens[pScreen->myNum];
+    R128InfoPtr pR128   = R128PTR(pScrn);
+
     /* FIXME: This routine needs to have acceleration turned on */
     /* FIXME: Copy XAACopyWindow() and use REGION_TRANSLATE() */
     /* FIXME: Only initialize the back and depth buffers for contexts
        that request them */
+
+    /* FIXME: Use accel when CCE 2D code is written */
+    if (pR128->CCE2D) return;
 }
 
 /* Initialize the AGP state.  Request memory for use in AGP space, and
@@ -682,6 +699,75 @@ static Bool R128DRIMapInit(R128InfoPtr pR128, ScreenPtr pScreen)
     return TRUE;
 }
 
+/* Initialize the ring buffer state for use in the X server and any
+   DRI-based clients. */
+static void R128DRICCEInitRingBuffer(ScrnInfoPtr pScrn)
+{
+    R128InfoPtr    info     = R128PTR(pScrn);
+    unsigned char *R128MMIO = info->MMIO;
+    unsigned long  addr;
+
+    /* FIXME: When we use the CCE for the X server, we should move this
+       function (and the support functions above) to r128_accel.c */
+
+				/* The manual (p. 2) says this address is
+                                   in "VM space".  This means it's an
+                                   offset from the start of AGP space. */
+    OUTREG(R128_PM4_BUFFER_OFFSET, info->ringStart | 0x02000000);
+
+    OUTREG(R128_PM4_BUFFER_DL_WPTR, 0);
+    OUTREG(R128_PM4_BUFFER_DL_RPTR, 0);
+
+				/* DL_RPTR_ADDR is a physical address.
+                                   This should be in the SAREA. */
+    *(volatile long unsigned *)(info->ringReadPtr) = 0;
+    OUTREG(R128_PM4_BUFFER_DL_RPTR_ADDR, (info->ringReadPtrHandle));
+
+				/* Set watermark control */
+    OUTREG(R128_PM4_BUFFER_WM_CNTL,
+	   ((R128_WATERMARK_L/4) << R128_WMA_SHIFT)
+	   | ((R128_WATERMARK_M/4) << R128_WMB_SHIFT)
+	   | ((R128_WATERMARK_N/4) << R128_WMC_SHIFT)
+	   | ((R128_WATERMARK_K/64) << R128_WB_WM_SHIFT));
+
+    addr = INREG(R128_PM4_BUFFER_ADDR);	/* Force read.  Why?  Because it's
+                                           in the examples... */
+    
+#if 0
+    R128CCEWaitForIdle(pScrn);
+#endif
+
+				/* Turn on bus mastering */
+    info->BusCntl &= ~R128_BUS_MASTER_DIS;
+    OUTREGP(R128_BUS_CNTL, 0, ~R128_BUS_MASTER_DIS);
+}
+
+/* Initialize the kernel data structures. */
+static int R128DRIKernelInit(R128InfoPtr pR128, ScreenPtr pScreen)
+{
+    drmR128Init      drmInfo;
+
+    drmInfo.sarea_priv_offset   = sizeof(XF86DRISAREARec);
+    drmInfo.is_pci              = pR128->IsPCI;
+    drmInfo.cce_mode            = pR128->CCEMode;
+    drmInfo.cce_fifo_size       = pR128->CCEFifoSize;
+    drmInfo.cce_secure          = pR128->CCESecure;
+    drmInfo.ring_size           = pR128->ringSize*1024*1024;
+    drmInfo.usec_timeout        = pR128->CCEusecTimeout;
+
+    drmInfo.fb_offset           = pR128->LinearAddr;
+    drmInfo.agp_ring_offset     = pR128->ringHandle;
+    drmInfo.agp_read_ptr_offset = pR128->ringReadPtrHandle;
+    drmInfo.agp_vertbufs_offset = pR128->vbHandle;
+    drmInfo.agp_indbufs_offset  = pR128->indHandle;
+    drmInfo.agp_textures_offset = pR128->agpTexHandle;
+    drmInfo.mmio_offset         = pR128->registerHandle;
+
+    if (drmR128InitCCE(pR128->drmFD, &drmInfo) < 0) return FALSE;
+
+    return TRUE;
+}
+
 /* Add a map for the vertex buffers that will be accessed by any
    DRI-based clients. */
 static Bool R128DRIBufInit(R128InfoPtr pR128, ScreenPtr pScreen)
@@ -771,12 +857,11 @@ static void R128DRILoadMicrocode(ScrnInfoPtr pScrn)
     }
 }
 
-/* Initialize the CCE state, and reserve space in AGP memory for the
-   ring, vertex, indirect buffers (if used by the current CCEMode.
-   Allow the rest of AGP memory to be used for textures. */
+/* Initialize the CCE state, and start the CCE (if used by the X server) */
 static void R128DRICCEInit(ScrnInfoPtr pScrn)
 {
-    R128InfoPtr info = R128PTR(pScrn);
+    R128InfoPtr    info     = R128PTR(pScrn);
+    unsigned char *R128MMIO = info->MMIO;
 
 				/* CCEMode is initialized in r128_driver.c */
     switch (info->CCEMode) {
@@ -791,58 +876,15 @@ static void R128DRICCEInit(ScrnInfoPtr pScrn)
     case R128_PM4_64BM_64VCBM_64INDBM:    info->CCEFifoSize = 64;  break;
     case R128_PM4_64PIO_64VCPIO_64INDPIO: info->CCEFifoSize = 64;  break;
     }
-}
 
-/* Initialize the ring buffer state for use in the X server and any
-   DRI-based clients. */
-void R128DRICCEInitRingBuffer(ScrnInfoPtr pScrn)
-{
-    R128InfoPtr    info     = R128PTR(pScrn);
-    unsigned char *R128MMIO = info->MMIO;
-    unsigned long  addr;
-
-    /* FIXME: When we use the CCE for the X server, we should move this
-       function (and the support functions above) to r128_accel.c */
-
-				/* Initialize CCE data */
-    R128DRICCEInit(pScrn);
-    
-				/* The manual (p. 2) says this address is
-                                   in "VM space".  This means it's an
-                                   offset from the start of AGP space. */
-    OUTREG(R128_PM4_BUFFER_OFFSET, info->ringStart | 0x02000000);
-
-    OUTREG(R128_PM4_BUFFER_DL_WPTR, 0);
-    OUTREG(R128_PM4_BUFFER_DL_RPTR, 0);
-
-				/* DL_RPTR_ADDR is a physical address.
-                                   This should be in the SAREA. */
-    *(volatile long unsigned *)(info->ringReadPtr) = 0;
-    OUTREG(R128_PM4_BUFFER_DL_RPTR_ADDR, (info->ringReadPtrHandle));
-
-				/* Set watermark control */
-    OUTREG(R128_PM4_BUFFER_WM_CNTL,
-	   ((R128_WATERMARK_L/4) << R128_WMA_SHIFT)
-	   | ((R128_WATERMARK_M/4) << R128_WMB_SHIFT)
-	   | ((R128_WATERMARK_N/4) << R128_WMC_SHIFT)
-	   | ((R128_WATERMARK_K/64) << R128_WB_WM_SHIFT));
-
-    addr = INREG(R128_PM4_BUFFER_ADDR);	/* Force read.  Why?  Because it's
-                                           in the examples... */
-    
-    R128CCEWaitForIdle(pScrn);
-
-				/* Turn on bus mastering */
-    OUTREGP(R128_BUS_CNTL, 0, ~R128_BUS_MASTER_DIS);
-
-#if 0
-    /* FIXME: If we use the CCE ring buffer for the X server, we need to
-       start the engine here for the X server. */
-#else
+    if (info->CCE2D) {
+				/* Make sure the CCE is on for the X server */
+	R128CCEStart(pScrn);
+    } else {
 				/* Make sure the CCE is off for the X server */
-    OUTREG(R128_PM4_MICRO_CNTL, 0);
-    OUTREG(R128_PM4_BUFFER_CNTL, R128_PM4_NONPM4);
-#endif
+	OUTREG(R128_PM4_MICRO_CNTL, 0);
+	OUTREG(R128_PM4_BUFFER_CNTL, R128_PM4_NONPM4);
+    }
 }
 
 /* Initialize the screen-specific data structures for the DRI and the
@@ -896,8 +938,8 @@ Bool R128DRIScreenInit(ScreenPtr pScreen)
 					    : R128_MAX_DRAWABLES);
     
 #ifdef NOT_DONE
-    /* FIXME need to extend DRI protocol to pass this size back to client 
-     * for SAREA mapping that includes a device private record
+    /* FIXME: Need to extend DRI protocol to pass this size back to
+     * client for SAREA mapping that includes a device private record
      */
     pDRIInfo->SAREASize = 
 	((sizeof(XF86DRISAREARec) + 0xfff) & 0x1000); /* round to page */
@@ -938,7 +980,7 @@ Bool R128DRIScreenInit(ScreenPtr pScreen)
     }
 
 				/* Initialize AGP */
-    if (!R128DRIAgpInit(pR128, pScreen)) {
+    if (!pR128->IsPCI && !R128DRIAgpInit(pR128, pScreen)) {
 	R128DRICloseScreen(pScreen);
 	return FALSE;
     }
@@ -951,19 +993,28 @@ Bool R128DRIScreenInit(ScreenPtr pScreen)
 	return FALSE;
     }
 
-				/* Initialize vertex buffers list */
-    if (!R128DRIBufInit(pR128, pScreen)) {
+				/* Initialize the ring buffer */
+    if (!pR128->IsPCI) R128DRICCEInitRingBuffer(pScrn);
+
+				/* Initialize the kernel data structures */
+    if (!R128DRIKernelInit(pR128, pScreen)) {
 	R128DRICloseScreen(pScreen);
 	return FALSE;
     }
 
-				/* FIXME! When are these mappings unmapped? */
+				/* Initialize vertex buffers list */
+    if (!pR128->IsPCI && !R128DRIBufInit(pR128, pScreen)) {
+	R128DRICloseScreen(pScreen);
+	return FALSE;
+    }
+
+				/* FIXME: When are these mappings unmapped? */
 
     if (!R128InitVisualConfigs(pScreen)) {
 	R128DRICloseScreen(pScreen);
 	return FALSE;
     }
-    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Visual configs initialized\n" );
+    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Visual configs initialized\n");
 
 				/* Load the CCE Microcode */
     R128DRILoadMicrocode(pScrn);
@@ -983,24 +1034,12 @@ Bool R128DRIFinishScreenInit(ScreenPtr pScreen)
     R128InfoPtr      pR128      = R128PTR(pScrn);
     R128SAREAPrivPtr pSAREAPriv;
     R128DRIPtr       pR128DRI;
-    drmR128Init      drmInfo;
     
+    /* Init and start the CCE */
+    R128DRICCEInit(pScrn);
+
     pSAREAPriv = (R128SAREAPrivPtr)DRIGetSAREAPrivate(pScreen);
     memset(pSAREAPriv, 0, sizeof(*pSAREAPriv));
-
-    R128DRICCEInitRingBuffer(pScrn);
-    /* FIXME: R128CCEStart(pScrn); */
-
-    drmInfo.sarea_priv_offset = sizeof(XF86DRISAREARec);
-    drmInfo.cce_mode          = pR128->CCEMode;
-    drmInfo.cce_fifo_size     = pR128->CCEFifoSize;
-    drmInfo.cce_secure        = pR128->CCESecure;
-    drmInfo.ring_size         = pR128->ringSize*1024*1024;
-    drmInfo.usec_timeout      = pR128->CCEusecTimeout;
-    if (drmR128InitCCE(pR128->drmFD, &drmInfo) < 0) {
-	R128DRICloseScreen(pScreen);
-	return FALSE;
-    }
 
     pR128->pDRIInfo->driverSwapMethod = DRI_HIDE_X_CONTEXT;
     /* pR128->pDRIInfo->driverSwapMethod = DRI_SERVER_SWAP; */
@@ -1046,6 +1085,8 @@ Bool R128DRIFinishScreenInit(ScreenPtr pScreen)
     pR128DRI->textureSize    = pR128->textureSize;
     pR128DRI->log2TexGran    = pR128->log2TexGran;
 
+    pR128DRI->IsPCI          = pR128->IsPCI;
+
     pR128DRI->CCEMode        = pR128->CCEMode;
     pR128DRI->CCEFifoSize    = pR128->CCEFifoSize;
 
@@ -1060,6 +1101,9 @@ void R128DRICloseScreen(ScreenPtr pScreen)
 {
     ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
     R128InfoPtr pR128 = R128PTR(pScrn);
+
+				/* Stop the CCE if it is still in use */
+    if (pR128->CCE2D) R128CCEStop(pScrn);
 
 				/* De-allocate vertex buffers */
     if (pR128->vbBufs) {

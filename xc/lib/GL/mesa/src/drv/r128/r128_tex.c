@@ -799,7 +799,8 @@ int r128UploadTexImages(r128ContextPtr r128ctx, r128TexObjPtr t)
 
     /* Choose the heap appropriately */
     heap = t->heap = R128_LOCAL_TEX_HEAP;
-    if (t->totalSize > r128ctx->r128Screen->texSize[heap])
+    if (!r128ctx->r128Screen->IsPCI &&
+	t->totalSize > r128ctx->r128Screen->texSize[heap])
 	heap = t->heap = R128_AGP_TEX_HEAP;
 
     /* Do we need to eject LRU texture objects? */
@@ -817,7 +818,12 @@ int r128UploadTexImages(r128ContextPtr r128ctx, r128TexObjPtr t)
 	    }
 	    if (r128ctx->TexObjList[heap].prev ==
 		&(r128ctx->TexObjList[heap])) {
-		if (heap == R128_LOCAL_TEX_HEAP) {
+		if (r128ctx->r128Screen->IsPCI) {
+		    fprintf(stderr, "r128UploadTexImages: upload texture "
+			    "failure on local texture heaps, sz=%d\n",
+			    t->totalSize);
+		    return -1;
+		} else if (heap == R128_LOCAL_TEX_HEAP) {
 		    heap = t->heap = R128_AGP_TEX_HEAP;
 		    continue;
 		} else {
@@ -1659,6 +1665,8 @@ static void r128DDTexEnv(GLcontext *ctx, GLenum target, GLenum pname,
 	if (r128ctx->regs.constant_color_c != col) {
 	    R128CCE_FLUSH_VB_LOCK(r128ctx);
 	    r128ctx->regs.constant_color_c = col;
+
+	    /* FIXME: Load into hardware now??? */
 	    r128ctx->dirty         |= R128_UPDATE_CONTEXT;
 	    r128ctx->dirty_context |= R128_CTX_TEXENVSTATE;
 	}

@@ -38,11 +38,20 @@
 
 typedef struct _drmR128Init {
     int sarea_priv_offset;
+    int is_pci;
     int cce_mode;
     int cce_fifo_size;
     int cce_secure;
     int ring_size;
     int usec_timeout;
+
+    int fb_offset;
+    int agp_ring_offset;
+    int agp_read_ptr_offset;
+    int agp_vertbufs_offset;
+    int agp_indbufs_offset;
+    int agp_textures_offset;
+    int mmio_offset;
 } drmR128Init;
 
 typedef enum {
@@ -60,6 +69,7 @@ typedef enum {
 extern int drmR128InitCCE(int fd, drmR128Init *info);
 extern int drmR128CleanupCCE(int fd);
 extern int drmR128EngineReset(int fd);
+extern int drmR128EngineFlush(int fd);
 extern int drmR128CCEWaitForIdle(int fd);
 extern int drmR128SubmitPackets(int fd, CARD32 *buffer, int *count, int flags);
 extern int drmR128GetVertexBuffers(int fd, int count, int *indices,

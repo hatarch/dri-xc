@@ -179,40 +179,24 @@ typedef struct {
 	r128ctx->vb.done = GL_TRUE;                                          \
     } while (0)
 
-/* Flush the vertex buffer */
-#define R128CCE_FLUSH_VB_LOCK(r128ctx)                                       \
-    do {                                                                     \
-	if (r128ctx->vb.count && !r128ctx->vb.done) {                        \
-	    /* FIXME: The textures used in this VB must not be changed       \
-	       until after this buffer has been processed.  ATI suggests     \
-	       loading new textures via HOSTDATA command packets to          \
-	       solve this problem. */                                        \
-                                                                             \
-	    /* FIXME: Is this _really_ needed? */                            \
-	    if (!R128CCE_USE_RING_BUFFER(r128ctx->r128Screen->CCEMode))      \
-		R128CCE_WAIT_FOR_IDLE_LOCK(r128ctx);                         \
-                                                                             \
-	    LOCK_HARDWARE(r128ctx);                                          \
-	    R128CCE_SUBMIT_VB(r128ctx);                                      \
-	    UNLOCK_HARDWARE(r128ctx);                                        \
-	}                                                                    \
-    } while (0)
-
 /* Flush the vertex buffer (assuming we already hold the lock) */
 #define R128CCE_FLUSH_VB(r128ctx)                                            \
     do {                                                                     \
 	if (r128ctx->vb.count && !r128ctx->vb.done) {                        \
-	    /* FIXME: The textures used in this VB must not be changed       \
-	       until after this buffer has been processed.  ATI suggests     \
-	       loading new textures via HOSTDATA command packets to          \
-	       solve this problem. */                                        \
-                                                                             \
 	    /* FIXME: Is this _really_ needed? */                            \
 	    if (!R128CCE_USE_RING_BUFFER(r128ctx->r128Screen->CCEMode))      \
 		R128CCE_WAIT_FOR_IDLE(r128ctx);                              \
                                                                              \
 	    R128CCE_SUBMIT_VB(r128ctx);                                      \
 	}                                                                    \
+    } while (0)
+
+/* Flush the vertex buffer */
+#define R128CCE_FLUSH_VB_LOCK(r128ctx)                                       \
+    do {                                                                     \
+	LOCK_HARDWARE(r128ctx);                                              \
+	R128CCE_FLUSH_VB(r128ctx);                                           \
+	UNLOCK_HARDWARE(r128ctx);                                            \
     } while (0)
 
 /* Reserve space in a VB to store `n' vertices, and set the pointer `p'

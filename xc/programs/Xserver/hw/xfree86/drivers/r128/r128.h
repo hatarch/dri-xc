@@ -171,6 +171,8 @@ typedef struct {
     R128SaveRec       ModeReg;	  /* Current mode                            */
     Bool              (*CloseScreen)(int, ScreenPtr);
 
+    Bool              PaletteSavedOnVT; /* Palette saved on last VT switch   */
+
     I2CBusPtr         i2c;
     XAAInfoRecPtr     accel;
     xf86CursorInfoPtr cursor;
@@ -216,6 +218,8 @@ typedef struct {
     drmSize           registerSize;
     drmHandle         registerHandle;
     
+    Bool              IsPCI;		/* Current card is a PCI card */
+
     drmSize           agpSize;
     drmHandle         agpMemHandle;     /* Handle from drmAgpAlloc */
     unsigned long     agpOffset;
@@ -227,6 +231,7 @@ typedef struct {
     int               CCEFifoSize;	/* Size of the CCE command FIFO */
     Bool              CCESecure;	/* CCE security enabled */
     int               CCEusecTimeout;	/* CCE timeout in usecs */
+    Bool              CCE2D;            /* CCE is used for X server 2D prims */
 
 				/* CCE ring buffer data */
     unsigned long     ringStart;	/* Offset into AGP space */
@@ -304,10 +309,10 @@ extern int         R128MinBits(int val);
 extern Bool        R128DRIScreenInit(ScreenPtr pScreen);
 extern void        R128DRICloseScreen(ScreenPtr pScreen);
 extern Bool        R128DRIFinishScreenInit(ScreenPtr pScreen);
-extern void        R128DRICCEInitRingBuffer(ScrnInfoPtr pScrn);
 extern void        R128CCEStart(ScrnInfoPtr pScrn);
 extern void        R128CCEStop(ScrnInfoPtr pScrn);
 extern void        R128CCEResetRing(ScrnInfoPtr pScrn);
+extern void        R128CCEWaitForIdle(ScrnInfoPtr pScrn);
 #endif
 
 #endif

@@ -141,7 +141,8 @@ void r128ClearDepthBuffer(r128ContextPtr r128ctx, GLboolean all,
        registers that change (above) */
     /* NOTE: The restore of TEX_CNTL_C and R128_DP_WRITE_MASK is handled by
     vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv             */
-    r128ctx->dirty = R128_UPDATE_CONTEXT;
+    r128ctx->dirty         |= R128_UPDATE_CONTEXT;
+    r128ctx->dirty_context |= R128_CTX_ALL_DIRTY;
 #endif
 
     R128CCE_SUBMIT_PACKETS();

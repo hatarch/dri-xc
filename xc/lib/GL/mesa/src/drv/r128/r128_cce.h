@@ -104,6 +104,7 @@ typedef union {
 	int    _to  = 0;                                                     \
 	int    _ret;                                                         \
                                                                              \
+	(void)drmR128EngineFlush(_fd);                                       \
 	do {                                                                 \
 	    _ret = drmR128CCEWaitForIdle(_fd);                               \
 	} while (_ret < 0 && _ret == -EBUSY && _to++ < r128ctx->CCEtimeout); \

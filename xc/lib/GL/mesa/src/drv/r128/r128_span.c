@@ -94,20 +94,19 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #define HW_LOCK()                                                             \
     r128ContextPtr r128ctx = R128_CONTEXT(ctx);                               \
-    LOCK_HARDWARE(r128ctx);
+    LOCK_HARDWARE(r128ctx);                                                   \
+    R128CCE_WAIT_FOR_IDLE(r128ctx);
 
 #define HW_CLIPLOOP()                                                         \
     do {                                                                      \
 	__DRIdrawablePrivate *dPriv = r128ctx->driDrawable;                   \
 	int _nc = dPriv->numClipRects;                                        \
                                                                               \
-	R128CCE_WAIT_FOR_IDLE(r128ctx);                                       \
 	while (_nc--) {                                                       \
 	    int minx = dPriv->pClipRects[_nc].x1 - dPriv->x;                  \
 	    int miny = dPriv->pClipRects[_nc].y1 - dPriv->y;                  \
 	    int maxx = dPriv->pClipRects[_nc].x2 - dPriv->x;                  \
-	    int maxy = dPriv->pClipRects[_nc].y2 - dPriv->y;                  \
-
+	    int maxy = dPriv->pClipRects[_nc].y2 - dPriv->y;
 
 #define HW_ENDCLIPLOOP()                                                      \
 	}                                                                     \

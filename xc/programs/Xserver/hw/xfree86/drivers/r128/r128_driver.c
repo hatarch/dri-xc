@@ -190,6 +190,7 @@ typedef enum {
   OPTION_DAC_6BIT,
   OPTION_DAC_8BIT,
 #ifdef XF86DRI
+  OPTION_IS_PCI,
   OPTION_CCE_PIO,
   OPTION_NO_SECURITY,
   OPTION_USEC_TIMEOUT,
@@ -198,6 +199,7 @@ typedef enum {
   OPTION_RING_SIZE,
   OPTION_VERT_SIZE,
   OPTION_VBUF_SIZE,
+  OPTION_USE_CCE_2D,
 #endif
   OPTION_FBDEV
 } R128Opts;
@@ -209,6 +211,7 @@ static OptionInfoRec R128Options[] = {
   { OPTION_DAC_6BIT,     "Dac6Bit",          OPTV_BOOLEAN, {0}, FALSE },
   { OPTION_DAC_8BIT,     "Dac8Bit",          OPTV_BOOLEAN, {0}, TRUE  },
 #ifdef XF86DRI
+  { OPTION_IS_PCI,       "ForcePCIMode",     OPTV_BOOLEAN, {0}, FALSE },
   { OPTION_CCE_PIO,      "CCEPIOMode",       OPTV_BOOLEAN, {0}, FALSE },
   { OPTION_NO_SECURITY,  "CCENoSecurity",    OPTV_BOOLEAN, {0}, FALSE },
   { OPTION_USEC_TIMEOUT, "CCEusecTimeout",   OPTV_INTEGER, {0}, FALSE },
@@ -217,6 +220,7 @@ static OptionInfoRec R128Options[] = {
   { OPTION_RING_SIZE,    "RingSize",         OPTV_INTEGER, {0}, FALSE },
   { OPTION_VERT_SIZE,    "VBListSize",       OPTV_INTEGER, {0}, FALSE },
   { OPTION_VBUF_SIZE,    "VBSize",           OPTV_INTEGER, {0}, FALSE },
+  { OPTION_USE_CCE_2D,   "UseCCEfor2D",      OPTV_BOOLEAN, {0}, FALSE },
 #endif
   { OPTION_FBDEV,        "UseFBDev",         OPTV_BOOLEAN, {0}, FALSE },
   { -1,                  NULL,               OPTV_NONE,    {0}, FALSE }
@@ -946,7 +950,7 @@ static Bool R128PreInitConfig(ScrnInfoPtr pScrn)
     switch (info->MemCntl & 0x3) {
     case 0:			/* SDR SGRAM 1:1 */
 	switch (info->Chipset) {
-	case PCI_CHIP_RAGE128RE: 
+	case PCI_CHIP_RAGE128RE:
 	case PCI_CHIP_RAGE128RF: offset = 0; break; /* 128-bit SDR SGRAM 1:1 */
 	case PCI_CHIP_RAGE128RK:
 	case PCI_CHIP_RAGE128RL:
@@ -971,6 +975,22 @@ static Bool R128PreInitConfig(ScrnInfoPtr pScrn)
     xf86DrvMsg(pScrn->scrnIndex, from,
 	       "VideoRAM: %d kByte (%s)\n", pScrn->videoRam, info->ram->name);
 
+#ifdef XF86DRI
+				/* AGP/PCI */
+    if (xf86ReturnOptValBool(R128Options, OPTION_IS_PCI, FALSE)) {
+	info->IsPCI = TRUE;
+	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Forced into PCI-only mode\n");
+    } else {
+	switch (info->Chipset) {
+	case PCI_CHIP_RAGE128RE:
+	case PCI_CHIP_RAGE128RK: info->IsPCI = TRUE;  break;
+	case PCI_CHIP_RAGE128RF:
+	case PCI_CHIP_RAGE128RL:
+	case PCI_CHIP_RAGE128PF:
+	default:                 info->IsPCI = FALSE; break;
+	}
+    }
+#endif
     return TRUE;
 }
 
@@ -1128,7 +1148,10 @@ static Bool R128PreInitDRI(ScrnInfoPtr pScrn)
 {
     R128InfoPtr   info = R128PTR(pScrn);    
 
-    if (xf86ReturnOptValBool(R128Options, OPTION_CCE_PIO, FALSE)) {
+    if (info->IsPCI) {
+	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "CCE in PIO mode\n");
+	info->CCEMode = R128_DEFAULT_CCE_PIO_MODE;
+    } else if (xf86ReturnOptValBool(R128Options, OPTION_CCE_PIO, FALSE)) {
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "CCE in PIO mode\n");
 	info->CCEMode = R128_DEFAULT_CCE_PIO_MODE;
     } else {
@@ -1136,7 +1159,13 @@ static Bool R128PreInitDRI(ScrnInfoPtr pScrn)
 	info->CCEMode = R128_DEFAULT_CCE_BM_MODE;
     }
 
-    
+    if (xf86ReturnOptValBool(R128Options, OPTION_USE_CCE_2D, FALSE)) {
+	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Using CCE for 2D\n");
+	info->CCE2D = TRUE;
+    } else {
+	info->CCE2D = FALSE;
+    }
+
     if (xf86ReturnOptValBool(R128Options, OPTION_NO_SECURITY, FALSE)) {
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
 		   "WARNING!!!  CCE Security checks disabled!!! **********\n");
@@ -1156,93 +1185,96 @@ static Bool R128PreInitDRI(ScrnInfoPtr pScrn)
 
     info->CCEusecTimeout = R128_DEFAULT_CCE_TIMEOUT;
 
-    if (xf86GetOptValInteger(R128Options,
-			     OPTION_AGP_MODE, &(info->agpMode))) {
-	if (info->agpMode < 1 || info->agpMode > R128_AGP_MAX_MODE) {
+    if (!info->IsPCI) {
+	if (xf86GetOptValInteger(R128Options,
+				 OPTION_AGP_MODE, &(info->agpMode))) {
+	    if (info->agpMode < 1 || info->agpMode > R128_AGP_MAX_MODE) {
+		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+			   "Illegal AGP Mode: %d\n", info->agpMode);
+		return FALSE;
+	    }
+	    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+		       "Using AGP %dx mode\n", info->agpMode);
+	}
+
+	if (xf86GetOptValInteger(R128Options,
+				 OPTION_AGP_SIZE, (int *)&(info->agpSize))) {
+	    switch (info->agpSize) {
+	    case 4:
+	    case 8:
+	    case 16:
+	    case 32:
+	    case 64:
+	    case 128:
+	    case 256:
+		break;
+	    default:
+		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+			   "Illegal AGP size: %d MB\n", info->agpSize);
+		return FALSE;
+	    }
+	}
+
+	if (xf86GetOptValInteger(R128Options,
+				 OPTION_RING_SIZE, &(info->ringSize))) {
+	    if (info->ringSize < 1 || info->ringSize >= info->agpSize) {
+		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+			   "Illegal ring buffer size: %d MB\n",
+			   info->ringSize);
+		return FALSE;
+	    }
+	}
+
+	if (xf86GetOptValInteger(R128Options,
+				 OPTION_VERT_SIZE, &(info->vbSize))) {
+	    if (info->vbSize < 1 || info->vbSize >= info->agpSize) {
+		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+			   "Illegal vertex buffers list size: %d MB\n",
+			   info->vbSize);
+		return FALSE;
+	    }
+	}
+
+	if (xf86GetOptValInteger(R128Options,
+				 OPTION_VBUF_SIZE, &(info->vbBufSize))) {
+	    int numBufs = info->vbSize*1024*1024/info->vbBufSize;
+	    if (numBufs < 2 || numBufs > 512) { /* FIXME: 512 is arbitrary */
+		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+			   "Illegal individual vertex buffer size: %d bytes\n",
+			   info->vbBufSize);
+		return FALSE;
+	    }
+	}
+
+	if (info->ringSize + info->vbSize + info->indSize + info->agpTexSize >
+	    info->agpSize) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		       "Illegal AGP Mode: %d\n", info->agpMode);
+		       "Buffers are too big for requested AGP space\n");
 	    return FALSE;
 	}
+
+	info->agpTexSize = info->agpSize - (info->ringSize +
+					    info->vbSize +
+					    info->indSize);
+
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
-		   "Using AGP %dx mode\n", info->agpMode);
+		   "Using %d MB AGP aperture\n", info->agpSize);
+	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+		   "Using %d MB for the ring buffer\n", info->ringSize);
+	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+		   "Using %d MB for vertex buffers\n", info->vbSize);
+	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+		   "Using %d MB for indirect buffers\n", info->indSize);
+	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+		   "Using %d MB for AGP textures\n", info->agpTexSize);
+	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+		   "Using %d byte vertex buffers\n", info->vbBufSize);
     }
 
-    if (xf86GetOptValInteger(R128Options,
-			     OPTION_AGP_SIZE, (int *)&(info->agpSize))) {
-	switch (info->agpSize) {
-	case 4:
-	case 8:
-	case 16:
-	case 32:
-	case 64:
-	case 128:
-	case 256:
-	    break;
-	default:
-	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		       "Illegal AGP size: %d MB\n", info->agpSize);
-	    return FALSE;
-	}
-    }
-
-    if (xf86GetOptValInteger(R128Options,
-			     OPTION_RING_SIZE, &(info->ringSize))) {
-	if (info->ringSize < 1 || info->ringSize >= info->agpSize) {
-	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		       "Illegal ring buffer size: %d MB\n", info->ringSize);
-	    return FALSE;
-	}
-    }
-
-    if (xf86GetOptValInteger(R128Options,
-			     OPTION_VERT_SIZE, &(info->vbSize))) {
-	if (info->vbSize < 1 || info->vbSize >= info->agpSize) {
-	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		       "Illegal vertex buffers list size: %d MB\n",
-		       info->vbSize);
-	    return FALSE;
-	}
-    }
-
-    if (xf86GetOptValInteger(R128Options,
-			     OPTION_VBUF_SIZE, &(info->vbBufSize))) {
-	int numBufs = info->vbSize*1024*1024/info->vbBufSize;
-	if (numBufs < 2 || numBufs > 512) { /* FIXME: 512 is arbitrary */
-	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		       "Illegal individual vertex buffer size: %d bytes\n",
-		       info->vbBufSize);
-	    return FALSE;
-	}
-    }
-
-    if (info->ringSize + info->vbSize + info->indSize + info->agpTexSize >
-	info->agpSize) {
-	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		   "Buffers are too big for requested AGP space\n");
-	return FALSE;
-    }
-
-    if (xf86GetOptValInteger(R128Options,
-			     OPTION_USEC_TIMEOUT, &(info->CCEusecTimeout))) {
+    if (xf86GetOptValInteger(R128Options, OPTION_USEC_TIMEOUT,
+			     &(info->CCEusecTimeout))) {
 	/* This option checked by the R128 DRM kernel module */
     }
-
-    info->agpTexSize = info->agpSize - (info->ringSize +
-					info->vbSize +
-					info->indSize);
-
-    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
-	       "Using %d MB AGP aperture\n", info->agpSize);
-    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
-	       "Using %d MB for the ring buffer\n", info->ringSize);
-    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
-	       "Using %d MB for vertex buffers\n", info->vbSize);
-    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
-	       "Using %d MB for indirect buffers\n", info->indSize);
-    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
-	       "Using %d MB for AGP textures\n", info->agpTexSize);
-    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
-	       "Using %d byte vertex buffers\n", info->vbBufSize);
 
     return TRUE;
 }
@@ -1442,6 +1474,8 @@ static Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen,
     info->fbY          = 0;
 #endif
 
+    info->PaletteSavedOnVT = FALSE;
+
     R128Save(pScrn);
     if (info->FBDev) {
 	if (!fbdevHWModeInit(pScrn, pScrn->currentMode)) return FALSE;
@@ -1465,7 +1499,10 @@ static Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen,
                                    called.  cfbScreenInit will eventually
                                    call the driver's InitGLXVisuals call
                                    back. */
-    info->directRenderingEnabled = R128DRIScreenInit(pScreen);
+    if (!xf86ReturnOptValBool(R128Options, OPTION_NOACCEL, FALSE))
+	info->directRenderingEnabled = R128DRIScreenInit(pScreen);
+    else
+	info->directRenderingEnabled = FALSE;
 #endif
 
 #ifdef USE_FB
@@ -1800,7 +1837,7 @@ static void R128RestoreCommonRegisters(ScrnInfoPtr pScrn, R128SavePtr restore)
     OUTREG(R128_GEN_INT_CNTL,         restore->gen_int_cntl);
     OUTREG(R128_CAP0_TRIG_CNTL,       restore->cap0_trig_cntl);
     OUTREG(R128_CAP1_TRIG_CNTL,       restore->cap1_trig_cntl);
-    OUTREG(R128_BUS_CNTL,	      restore->bus_cntl);
+    OUTREG(R128_BUS_CNTL,             restore->bus_cntl);
 }
 
 /* Write CRTC registers. */
@@ -1930,7 +1967,7 @@ static void R128SaveCommonRegisters(ScrnInfoPtr pScrn, R128SavePtr save)
     save->gen_int_cntl       = INREG(R128_GEN_INT_CNTL);
     save->cap0_trig_cntl     = INREG(R128_CAP0_TRIG_CNTL);
     save->cap1_trig_cntl     = INREG(R128_CAP1_TRIG_CNTL);
-    save->bus_cntl	     = INREG(R128_BUS_CNTL);
+    save->bus_cntl           = INREG(R128_BUS_CNTL);
 }
 
 /* Read CRTC registers. */
@@ -2352,7 +2389,7 @@ static Bool R128Init(ScrnInfoPtr pScrn, DisplayModePtr mode, R128SavePtr save)
     R128InitPLLRegisters(pScrn, save, mode, &info->pll, dot_clock);
     if (!R128InitDDARegisters(pScrn, save, mode, &info->pll, info))
 	return FALSE;
-    R128InitPalette(save, info);
+    if (!info->PaletteSavedOnVT) R128InitPalette(save, info);
     
     R128TRACE(("R128Init returns %p\n", save));
     return TRUE;
@@ -2424,14 +2461,20 @@ static void R128AdjustFrame(int scrnIndex, int x, int y, int flags)
    mode. */
 static Bool R128EnterVT(int scrnIndex, int flags)
 {
-    ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
+    ScrnInfoPtr pScrn   = xf86Screens[scrnIndex];
+    R128InfoPtr info  = R128PTR(pScrn);
 
     R128TRACE(("R128EnterVT\n"));
 #ifdef XF86DRI
-    if (R128PTR(pScrn)->directRenderingEnabled) DRIUnlock(pScrn->pScreen);
+    if (R128PTR(pScrn)->directRenderingEnabled) {
+	R128CCEStart(pScrn);
+	DRIUnlock(pScrn->pScreen);
+    }
 #endif
     if (!R128ModeInit(pScrn, pScrn->currentMode)) return FALSE;
+    info->PaletteSavedOnVT = FALSE;
     R128AdjustFrame(scrnIndex, pScrn->frameX0, pScrn->frameY0, 0);
+
     return TRUE;
 }
 
@@ -2440,11 +2483,18 @@ static Bool R128EnterVT(int scrnIndex, int flags)
 static void R128LeaveVT(int scrnIndex, int flags)
 {
     ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
+    R128InfoPtr info  = R128PTR(pScrn);
+    R128SavePtr save  = &info->ModeReg;
 
     R128TRACE(("R128LeaveVT\n"));
 #ifdef XF86DRI
-    if (R128PTR(pScrn)->directRenderingEnabled) DRILock(pScrn->pScreen, 0);
+    if (R128PTR(pScrn)->directRenderingEnabled) {
+	DRILock(pScrn->pScreen, 0);
+	R128CCEStop(pScrn);
+    }
 #endif
+    R128SavePalette(pScrn, save);
+    info->PaletteSavedOnVT = TRUE;
     R128Restore(pScrn);
 }
 
