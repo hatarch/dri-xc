@@ -53,10 +53,10 @@ struct radeon_tex_obj {
    struct gl_texture_object *tObj;	/* Mesa texture object */
 
    PMemBlock memBlock;			/* Memory block containing texture */
-   CARD32 bufAddr;			/* Offset to start of locally
+   GLuint bufAddr;			/* Offset to start of locally
 					   shared texture block */
 
-   CARD32 dirty_images;			/* Flags for whether or not
+   GLuint dirty_images;			/* Flags for whether or not
 					   images need to be uploaded to
 					   local or AGP texture space */
 
