@@ -1,59 +1,17 @@
-/* $XFree86: xc/lib/GL/dri/dri_util.c,v 1.6 2003/02/15 22:12:29 dawes Exp $ */ /* -*- mode: c; c-basic-offset: 4 -*- */
-/**************************************************************************
-
-Copyright 1998-1999 Precision Insight, Inc., Cedar Park, Texas.
-All Rights Reserved.
-
-Permission is hereby granted, free of charge, to any person obtaining a
-copy of this software and associated documentation files (the
-"Software"), to deal in the Software without restriction, including
-without limitation the rights to use, copy, modify, merge, publish,
-distribute, sub license, and/or sell copies of the Software, and to
-permit persons to whom the Software is furnished to do so, subject to
-the following conditions:
-
-The above copyright notice and this permission notice (including the
-next paragraph) shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
-OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT.
-IN NO EVENT SHALL PRECISION INSIGHT AND/OR ITS SUPPLIERS BE LIABLE FOR
-ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
-TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
-SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-**************************************************************************/
-
-/*
- * Authors:
- *   Kevin E. Martin <kevin@precisioninsight.com>
- *   Brian E. Paul <brian@precisioninsight.com>
- */
-
-/*
- * This file gets compiled into each of the DRI 3D drivers.  This is
- * basically just a collection of utility functions that are useful
- * for most drivers.  A DRI driver doesn't have to use any of this,
- * but it's useful boilerplate.
+/**
+ * \file dri_util.c
+ * DRI utility functions.
  *
+ * This module acts as glue between GLX and the actual hardware driver.  A DRI
+ * driver doesn't really \e have to use any of this - it's optional.  But, some
+ * useful stuff is done here that otherwise would have to be duplicated in most
+ * drivers.
+ * 
+ * Basically, these utility functions take care of some of the dirty details of
+ * screen initialization, context creation, context binding, DRM setup, etc.
  *
- * Many of the functions defined here are called from the GL library
- * via function pointers in the __DRIdisplayRec, __DRIscreenRec,
- * __DRIcontextRec, __DRIdrawableRec structures defined in glxclient.h
- *
- * Those function pointers are initialized by code in this file.
- * The process starts when libGL calls the __driCreateScreen() function
- * at the end of this file.
- *
- * The above-mentioned DRI structures have no dependencies on Mesa.
- * Each structure instead has a generic (void *) private pointer that
- * points to a private structure.  For the current drivers, these private
- * structures are the __DRIdrawablePrivateRec, __DRIcontextPrivateRec,
- * __DRIscreenPrivateRec, and __DRIvisualPrivateRec structures defined
- * in dri_util.h.  We allocate and attach those structs here in
- * this file.
+ * These functions are compiled into each DRI driver so libGL.so knows nothing
+ * about them.
  */
 
 
@@ -104,9 +62,14 @@ static Bool driFeatureOn(const char *name)
 }
 
 
-/*
-** Print message to stderr if LIBGL_DEBUG env var is set.
-*/
+/**
+ * Print message to \c stderr if the \c LIBGL_DEBUG environment variable
+ * is set. 
+ * 
+ * Is called from the drivers.
+ * 
+ * \param f printf() like format string.
+ */
 void
 __driUtilMessage(const char *f, ...)
 {
@@ -123,9 +86,12 @@ __driUtilMessage(const char *f, ...)
 
 
 /*****************************************************************/
+/** \name Visual utility functions                               */
+/*****************************************************************/
+/*@{*/
 
 
-/*
+/**
  * Initialize a __GLcontextModes structure with the GLX parameters
  * specified by the given visual ID.  Too bad that the __GLXvisualConfig
  * and __GLcontextModes structures are so similar, but separate.
@@ -193,10 +159,13 @@ findConfigMode(Display *dpy, int scrn, VisualID vid, __GLcontextModes *modes)
     return GL_TRUE;
 }
 
+/*@}*/
+
 
 /*****************************************************************/
-
-/* Maintain a list of drawables */
+/** \name Drawable list management */
+/*****************************************************************/
+/*@{*/
 
 static Bool __driAddDrawable(void *drawHash, __DRIdrawable *pdraw)
 {
@@ -276,8 +245,34 @@ static void __driGarbageCollectDrawables(void *drawHash)
     }
 }
 
-/*****************************************************************/
+/*@}*/
 
+
+/*****************************************************************/
+/** \name Context (un)binding functions                          */
+/*****************************************************************/
+/*@{*/
+
+
+/**
+ * Unbind context.
+ * 
+ * \param dpy the display handle.
+ * \param scrn the screen number.
+ * \param draw drawable.
+ * \param gc context.
+ * \param will_rebind not used.
+ *
+ * \return GL_TRUE on success, or GL_FALSE on failure.
+ * 
+ * \internal
+ * This function calls __DriverAPIRec::UnbindContext, and then decrements
+ * __DRIdrawablePrivateRec::refcount which must be non-zero for a successful
+ * return.
+ * 
+ * While casting the opaque private pointers associated with the parameters into their
+ * respective real types it also assures they are not null. 
+ */
 static Bool driUnbindContext(Display *dpy, int scrn,
                              GLXDrawable draw, GLXContext gc,
                              int will_rebind)
@@ -373,7 +368,7 @@ static Bool driUnbindContext(Display *dpy, int scrn,
 }
 
 
-/*
+/**
  * This function takes both a read buffer and a draw buffer.
  * This is needed for glXMakeCurrentReadSGI() or GLX 1.3's
  * glxMakeContextCurrent() function.
@@ -576,10 +571,20 @@ static Bool driBindContext(Display *dpy, int scrn,
     return driBindContext2(dpy, scrn, draw, draw, gc);
 }
 
+/*@}*/
+
 
 /*****************************************************************/
+/** \name Drawable handling functions                            */
+/*****************************************************************/
+/*@{*/
 
-/*
+
+/**
+ * Update private drawable information.
+ *
+ * \param pdp pointer to the private drawable information to update.
+ * 
  * This function basically updates the __DRIdrawablePrivate struct's
  * cliprect information by calling XF86DRIGetDrawableInfo().  This is
  * usually called by the DRI_VALIDATE_DRAWABLE_INFO macro which
@@ -640,10 +645,23 @@ __driUtilUpdateDrawableInfo(__DRIdrawablePrivate *pdp)
 
 }
 
-/*****************************************************************/
+/*@}*/
 
-/*
- * Called directly from glXSwapBuffers().
+/*****************************************************************/
+/** \name GLX callbacks                                          */
+/*****************************************************************/
+/*@{*/
+
+/**
+ * Swap buffers.
+ *
+ * \param dpy the display handle.
+ * \param drawablePrivate opaque pointer to the per-drawable private info.
+ * 
+ * \internal
+ * This function calls __DRIdrawablePrivate::swapBuffers.
+ * 
+ * Is called directly from glXSwapBuffers().
  */
 static void driSwapBuffers( Display *dpy, void *drawablePrivate )
 {
@@ -652,7 +670,7 @@ static void driSwapBuffers( Display *dpy, void *drawablePrivate )
     (void) dpy;
 }
 
-/*
+/**
  * Called directly from a number of higher-level GLX functions.
  */
 static int driGetMSC( void *screenPrivate, int64_t *msc )
@@ -662,7 +680,7 @@ static int driGetMSC( void *screenPrivate, int64_t *msc )
     return sPriv->DriverAPI.GetMSC( sPriv, msc );
 }
 
-/*
+/**
  * Called directly from a number of higher-level GLX functions.
  */
 static int driGetSBC( Display *dpy, void *drawablePrivate, int64_t *sbc )
@@ -726,7 +744,7 @@ static int64_t driSwapBuffersMSC( Display * dpy, void *drawablePriv,
                                                            remainder );
 }
 
-/*
+/**
  * This is called via __DRIscreenRec's createDrawable pointer.
  * libGL doesn't use it at this time.  See comments in glxclient.h.
  */
@@ -850,8 +868,26 @@ static void driDestroyDrawable(Display *dpy, void *drawablePrivate)
     }
 }
 
-/*****************************************************************/
+/*@}*/
 
+
+/*****************************************************************/
+/** \name Context handling functions                             */
+/*****************************************************************/
+/*@{*/
+
+
+/**
+ * Destroy the per-context private information.
+ * 
+ * \param dpy the display handle.
+ * \param scrn the screen number.
+ * \param contextPrivate opaque pointer to the per-drawable private info.
+ *
+ * \internal
+ * This function calls __DriverAPIRec::DestroyContext on \p contextPrivate, calls
+ * drmDestroyContext(), and finally frees \p contextPrivate.
+ */
 static void driDestroyContext(Display *dpy, int scrn, void *contextPrivate)
 {
     __DRIcontextPrivate  *pcp   = (__DRIcontextPrivate *) contextPrivate;
@@ -874,6 +910,22 @@ static void driDestroyContext(Display *dpy, int scrn, void *contextPrivate)
     }
 }
 
+/**
+ * Create the per-drawable private driver information.
+ * 
+ * \param dpy the display handle.
+ * \param vis the visual information.
+ * \param sharedPrivate the shared context dependent methods or NULL if non-existent.
+ * \param pctx will receive the context dependent methods.
+ *
+ * \returns a opaque pointer to the per-context private information on success, or NULL
+ * on failure.
+ * 
+ * \internal
+ * This function allocates and fills a __DRIcontextPrivateRec structure.  It
+ * gets the visual, converts it into a __GLcontextModesRec and passes it
+ * to __DriverAPIRec::CreateContext to create the context.
+ */
 static void *driCreateContext(Display *dpy, XVisualInfo *vis,
                               void *sharedPrivate, __DRIcontext *pctx,
 			       __GLXFBConfig * fbconfig)
@@ -967,8 +1019,26 @@ static void *driCreateContext(Display *dpy, XVisualInfo *vis,
     return pcp;
 }
 
-/*****************************************************************/
+/*@}*/
 
+
+/*****************************************************************/
+/** \name Screen handling functions                              */
+/*****************************************************************/
+/*@{*/
+
+
+/**
+ * Destroy the per-screen private information.
+ * 
+ * \param dpy the display handle.
+ * \param scrn the screen number.
+ * \param screenPrivate opaque pointer to the per-screen private information.
+ *
+ * \internal
+ * This function calls __DriverAPIRec::DestroyScreen on \p screenPrivate, calls
+ * drmClose(), and finally frees \p screenPrivate.
+ */
 static void driDestroyScreen(Display *dpy, int scrn, void *screenPrivate)
 {
     __DRIscreenPrivate *psp = (__DRIscreenPrivate *) screenPrivate;
@@ -1222,7 +1292,7 @@ __driUtilCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
  *          internal GLX API version is less than, equal to, or greater
  *          than \c required_version.
  *
- * \sa __glXGetInternalVersion, strcmp
+ * \sa __glXGetInternalVersion().
  */
 int driCompareGLXAPIVersion( GLuint required_version )
 {
@@ -1301,7 +1371,7 @@ driQueryFrameTracking( Display * dpy, void * priv,
  *          required, 1.0 is returned, and if more than one is required then
  *          a number greater than 1.0 will be returned.
  *
- * \sa glXSwapIntervalSGI, glXGetMscRateOML
+ * \sa glXSwapIntervalSGI(), glXGetMscRateOML().
  */
 float
 driCalculateSwapUsage( __DRIdrawablePrivate *dPriv, int64_t last_swap_ust,
@@ -1348,4 +1418,7 @@ driCalculateSwapUsage( __DRIdrawablePrivate *dPriv, int64_t last_swap_ust,
    
    return usage;
 }
+
+/*@}*/
+
 #endif
