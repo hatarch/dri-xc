@@ -370,6 +370,55 @@ ATIPrintNoiseIfRequested
     ATIPrintRegisters(pATI);
 }
 
+#ifdef XF86DRI
+
+static const char *drmSymbols[] = {
+    "drmAddBufs",
+    "drmAddMap",
+    "drmAgpAcquire",
+    "drmAgpAlloc",
+    "drmAgpBind",
+    "drmAgpDeviceId",
+    "drmAgpEnable",
+    "drmAgpFree",
+    "drmAgpGetMode",
+    "drmAgpRelease",
+    "drmAgpUnbind",
+    "drmAgpVendorId",
+    "drmAvailable",
+    "drmFreeVersion",
+    "drmGetVersion",
+    "drmMap",
+    "drmMapBufs",
+    "drmDMA",
+    "drmMach64CleanupDMA",
+    "drmMach64InitDMA",
+    "drmMach64EngineReset",
+    "drmMach64FlushDMA",
+    "drmMach64WaitForIdle",
+    "drmScatterGatherAlloc",
+    "drmScatterGatherFree",
+    "drmUnmap",
+    "drmUnmapBufs",
+    NULL
+};
+
+static const char *driSymbols[] = {
+    "DRICloseScreen",
+    "DRICreateInfoRec",
+    "DRIDestroyInfoRec",
+    "DRIFinishScreenInit",
+    "DRIGetSAREAPrivate",
+    "DRILock",
+    "DRIQueryVersion",
+    "DRIScreenInit",
+    "DRIUnlock",
+    "GlxSetVisualConfigs",
+    NULL
+};
+
+#endif
+
 /*
  * ATIPreInit --
  *
@@ -425,6 +474,12 @@ ATIPreInit
     resRange         Resources[2] = {{0, 0, 0}, _END};
 
 #endif /* AVOID_CPIO */
+
+#ifdef XF86DRI
+    xf86LoaderRefSymLists(drmSymbols,
+			  driSymbols,
+			  NULL );
+#endif
 
     if (pScreenInfo->numEntities != 1)
     {
