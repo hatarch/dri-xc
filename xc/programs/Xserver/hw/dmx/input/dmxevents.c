@@ -197,7 +197,7 @@ static void _dmxAbsoluteMotion(int x, int y, int delta)
     
 #if DMX_EVENTS_DEBUG
             dmxLog(dmxDebug,
-                   "dmxAbsoluteMotion(%d,%d,%d) %d %d\n",
+                   "dmxAbsoluteMotion(%d,%d,%d) dmxGlobalX=%d dmxGlobalY=%d\n",
                    x, y, delta, dmxGlobalX, dmxGlobalY);
 #endif
 
@@ -219,7 +219,7 @@ static void _dmxAbsoluteMotion(int x, int y, int delta)
         } else {
                                 /* Screen is new */
 #if DMX_EVENTS_DEBUG
-            dmxLog(dmxDebug, "dmxAbsoluteMotion: %d %d %d\n",
+            dmxLog(dmxDebug, "   New screen: index=%d localX=%d localY=%d\n",
                    dmxScreen->index, localX, localY);
 #endif
             miPointerSetNewScreen(dmxScreen->index, localX, localY);
@@ -232,7 +232,8 @@ static void _dmxAbsoluteMotion(int x, int y, int delta)
             dmxGlobalY = localY + dmxScreens[pScreen->myNum].originY;
 #if DMX_EVENTS_DEBUG
             dmxLog(dmxDebug,
-                   "dmxAbsoluteMotion: moved to %d %d on screen %d (%d %d)\n",
+                   "   Moved to dmxGlobalX=%d dmxGlobalY=%d"
+                   " on screen inded=%d localX=%d localY=%d\n",
                    dmxGlobalX, dmxGlobalY,
                    dmxScreen ? dmxScreen->index : -1,
                    localX, localY);
@@ -260,7 +261,8 @@ void dmxAbsoluteMotionConfined(int x, int y)
 void dmxRelativeMotion(int x, int y)
 {
 #if DMX_EVENTS_DEBUG
-    dmxLog(dmxDebug, "dmxRelativeMotion: %d %d\n", x, y);
+    dmxLog(dmxDebug, "dmxRelativeMotion: %d,%d (absolut=%d,%d)\n",
+           x, y, dmxGlobalX - x, dmxGlobalY - y);
 #endif
     dmxAbsoluteMotion(dmxGlobalX - x, dmxGlobalY - y);
 }

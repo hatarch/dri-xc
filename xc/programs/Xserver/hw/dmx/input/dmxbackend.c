@@ -63,6 +63,7 @@ typedef struct _myPrivate {
     int                     lastX;
     int                     lastY;
     int                     screen;
+    int                     warping;
 } myPrivate;
 
 pointer dmxBackendCreatePrivate(DMXInputInfo *dmxInput)
@@ -169,7 +170,7 @@ void dmxBackendUpdatePosition(pointer private, int x, int y)
     if (priv->screen != (screen = miPointerCurrentScreen()->myNum)) {
 #if DMX_BACKEND_DEBUG
         dmxLog(dmxDebug,
-               "dmxBackendUpdatePostion: Moved from screen %d to %d\n",
+               "   Moved from screen %d to %d\n",
                priv->screen, screen);
 #endif
         priv->screen = screen;
@@ -178,8 +179,14 @@ void dmxBackendUpdatePosition(pointer private, int x, int y)
         if (dmxBackendSameDisplay(priv)) {
             priv->myScreen = priv->screen;
         } else {
-            priv->lastX = priv->width / 2;
-            priv->lastY = priv->height / 2;
+#if DMX_BACKEND_DEBUG
+            dmxLog(dmxDebug,
+                   "   Warping pointer from %d,%d to %d,%d\n",
+                   priv->lastX, priv->lastY, priv->width/2, priv->height/2);
+#endif
+            priv->lastX   = priv->width / 2;
+            priv->lastY   = priv->height / 2;
+            priv->warping = 1;
             XWarpPointer(priv->display, None, priv->window,
                          0, 0, 0, 0, priv->lastX, priv->lastY);
             dmxSync(dmxScreen, True);
@@ -224,6 +231,17 @@ void dmxBackendCollectEvents(pointer private)
                    dmxScreen->index, X.xmotion.x, X.xmotion.y,
                    X.xmotion.window, dmxScreen->window);
 #endif
+            if (priv->warping) {
+                if (X.xmotion.x == priv->lastX && X.xmotion.y == priv->lastY)
+                    priv->warping = 0;
+#if DMX_BACKEND_DEBUG
+                dmxLog(dmxDebug,
+                       "   Waiting for warp-generated event to %d %d"
+                       " (ignoring move to %d %d)\n",
+                       priv->lastX, priv->lastY, X.xmotion.x, X.xmotion.y);
+#endif
+                continue;
+            }
 
             if (dmxBackendPendingMotionEvent(priv)) continue;
             if (!(dmxScreen = dmxBackendFindWindow(priv, X.xmotion.window)))
@@ -240,12 +258,17 @@ void dmxBackendCollectEvents(pointer private)
                 dmxAbsoluteMotion(dmxScreen->originX + newX,
                                   dmxScreen->originY + newY);
             } else {
-                dmxRelativeMotion(dmxScreen->originX
-                                  + priv->lastX - X.xmotion.x,
-                                  dmxScreen->originY
-                                  + priv->lastY - X.xmotion.y);
+                int newX = dmxScreen->originX + priv->lastX - X.xmotion.x;
+                int newY = dmxScreen->originY + priv->lastY - X.xmotion.y;
+#if DMX_BACKEND_DEBUG
+                dmxLog(dmxDebug,
+                       "   Relative move: %d+%d-%d=%d; %d+%d-%d=%d\n",
+                       dmxScreen->originX, priv->lastX, X.xmotion.x, newX,
+                       dmxScreen->originY, priv->lastY, X.xmotion.y, newY);
+#endif
                 priv->lastX = X.xmotion.x;
                 priv->lastY = X.xmotion.y;
+                dmxRelativeMotion(newX, newY);
             }
 	    break;
 
@@ -263,8 +286,14 @@ void dmxBackendProcessInput(pointer private)
     if (!dmxBackendSameDisplay(priv)
         && (priv->lastX != priv->width / 2
             || priv->lastY != priv->height / 2)) {
-	priv->lastX = priv->width / 2;
-	priv->lastY = priv->height / 2;
+#if DMX_BACKEND_DEBUG
+        dmxLog(dmxDebug,
+               "dmxBackendProcessInput: warping pointer from %d,%d to %d,%d\n",
+               priv->lastX, priv->lastY, priv->width/2, priv->height/2);
+#endif
+	priv->lastX   = priv->width / 2;
+	priv->lastY   = priv->height / 2;
+        priv->warping = 1;
         XWarpPointer(priv->display, None, priv->window,
                      0, 0, 0, 0, priv->lastX, priv->lastY);
         dmxSync(&dmxScreens[priv->screen], True);
