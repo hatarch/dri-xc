@@ -161,17 +161,6 @@ static void r128DDFinish( GLcontext *ctx )
    r128WaitForIdle( rmesa );
 }
 
-/* Return various parameters requested by Mesa (this is deprecated).
- */
-static GLint r128DDGetParameteri( const GLcontext *ctx, GLint param )
-{
-   switch ( param ) {
-   case DD_HAVE_HARDWARE_FOG:
-      return 1;
-   default:
-      return 0;
-   }
-}
 
 /* Initialize the extensions supported by this driver.
  */
@@ -179,7 +168,6 @@ void r128DDInitExtensions( GLcontext *ctx )
 {
    _mesa_enable_extension(ctx, "GL_ARB_multitexture");
    _mesa_enable_extension(ctx, "GL_ARB_texture_env_add");
-   _mesa_enable_extension(ctx, "GL_EXT_point_parameters");
    _mesa_enable_extension(ctx, "GL_EXT_texture_env_add");
 }
 

@@ -44,6 +44,14 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_vb.h"
 #include "r128_pipeline.h"
 
+
+#include "swrast/swrast.h"
+#include "swrast_setup/swrast_setup.h"
+#include "array_cache/acache.h"
+
+#include "tnl/tnl.h"
+#include "tnl/t_pipeline.h"
+
 #include "context.h"
 #include "simple_list.h"
 #include "mem.h"
@@ -75,12 +83,12 @@ GLboolean r128CreateContext( Display *dpy, GLvisual *glVisual,
    if ( !rmesa ) return GL_FALSE;
 
    rmesa->glCtx = ctx;
-   rmesa->display = dpy;
+   ctx->DriverCtx = (void *)rmesa;
 
+   rmesa->display = dpy;
    rmesa->driContext = driContextPriv;
    rmesa->driScreen = sPriv;
    rmesa->driDrawable = NULL; /* Set by XMesaMakeCurrent */
-
    rmesa->hHWContext = driContextPriv->hHWContext;
    rmesa->driHwLock = &sPriv->pSAREA->lock;
    rmesa->driFd = sPriv->fd;
@@ -144,35 +152,30 @@ GLboolean r128CreateContext( Display *dpy, GLvisual *glVisual,
    }
 #endif
 
-   ctx->DriverCtx = (void *)rmesa;
+   /* Initialize the software rasterizer and helper modules.
+    */
+   _swrast_CreateContext( ctx );
+   _ac_CreateContext( ctx );
+   _tnl_CreateContext( ctx );
+   _swsetup_CreateContext( ctx );
 
+   /* Install the customized pipeline:
+    */
+/*     _tnl_destroy_pipeline( ctx ); */
+/*     _tnl_install_pipeline( ctx, r128_pipeline ); */
+
+   /* Configure swrast to match hardware characteristics:
+    */
+   _swrast_allow_pixel_fog( ctx, GL_FALSE );
+   _swrast_allow_vertex_fog( ctx, GL_TRUE );
+
+   r128InitVB( ctx );
    r128DDInitExtensions( ctx );
-
    r128DDInitDriverFuncs( ctx );
    r128DDInitIoctlFuncs( ctx );
    r128DDInitStateFuncs( ctx );
    r128DDInitSpanFuncs( ctx );
    r128DDInitTextureFuncs( ctx );
-
-   ctx->Driver.TriangleCaps = (DD_TRI_CULL |
-			       DD_TRI_LIGHT_TWOSIDE |
-			       DD_TRI_STIPPLE |
-			       DD_TRI_OFFSET);
-
-   /* Ask Mesa to clip fog coordinates for us.
-    */
-   ctx->TriangleCaps |= DD_CLIP_FOG_COORD;
-
-   if ( ctx->VB )
-      r128DDRegisterVB( ctx->VB );
-
-   if ( ctx->NrPipelineStages ) {
-      ctx->NrPipelineStages =
-	 r128DDRegisterPipelineStages( ctx->PipelineStage,
-				       ctx->PipelineStage,
-				       ctx->NrPipelineStages );
-   }
-
    r128DDInitState( rmesa );
 
    driContextPriv->driverPrivate = (void *)rmesa;
@@ -199,6 +202,7 @@ void r128DestroyContext( r128ContextPtr rmesa )
 	 r128DestroyTexObj( rmesa, t );
       }
 
+      r128FreeVB( rmesa );
       ALIGN_FREE( rmesa->tmp_matrix );
       FREE( rmesa );
    }

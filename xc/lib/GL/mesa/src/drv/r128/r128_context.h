@@ -45,7 +45,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "xf86drm.h"
 #include "xf86drmR128.h"
 
-#include "types.h"
+#include "mtypes.h"
 
 #include "r128_sarea.h"
 #include "r128_reg.h"
@@ -82,6 +82,13 @@ typedef struct r128_context *r128ContextPtr;
 #define R128_FALLBACK_MULTIDRAW		0x0020
 #define R128_FALLBACK_LOGICOP		0x0040
 
+
+/* Use the templated vertex format:
+ */
+#define TAG(x) r128##x
+#include "tnl_dd/t_dd_vertex.h"
+#undef TAG
+
 /* Reasons why the GL_BLEND fallback mightn't work:
  */
 #define R128_BLEND_ENV_COLOR	0x1
@@ -92,26 +99,19 @@ typedef struct r128_context *r128ContextPtr;
 #define SUBPIXEL_X		(-0.125F)
 #define SUBPIXEL_Y		( 0.375F)
 
-typedef void (*r128_interp_func)( GLfloat t,
-				  GLfloat *result,
-				  const GLfloat *in,
-				  const GLfloat *out );
 
-struct r128_elt_tab {
-   void (*emit_unclipped_verts)( struct vertex_buffer *VB );
+typedef void (*radeon_tri_func)( radeonContextPtr, 
+				 radeonVertex *,
+				 radeonVertex *,
+				 radeonVertex * );
 
-   void (*build_tri_verts)( r128ContextPtr rmesa,
-			    struct vertex_buffer *VB,
-			    GLfloat *O, GLuint *elt );
+typedef void (*radeon_line_func)( radeonContextPtr, 
+				  radeonVertex *,
+				  radeonVertex * );
 
-   void (*interp)( GLfloat t, GLfloat *O,
-		   const GLfloat *I, const GLfloat *J );
+typedef void (*radeon_point_func)( radeonContextPtr,
+				   radeonVertex * );
 
-   void (*project_and_emit_verts)( r128ContextPtr rmesa,
-				   const GLfloat *verts,
-				   GLuint *elts,
-				   GLuint nr );
-};
 
 struct r128_context {
    GLcontext *glCtx;			/* Mesa context */
@@ -122,11 +122,12 @@ struct r128_context {
    GLuint dirty;			/* Hardware state to be updated */
    r128_context_regs_t setup;
 
-   GLuint vertsize;
-   GLuint vc_format;
-   GLfloat depth_scale;
+   GLuint vertex_size;
+   GLuint vertex_stride_shift;
+   GLuint vertex_format;
+   GLuint num_verts;
+   char *verts;		
 
-   CARD32 Color;			/* Current draw color */
    CARD32 ClearColor;			/* Color used to clear color buffer */
    CARD32 ClearDepth;			/* Value used to clear depth buffer */
    CARD32 ClearStencil;			/* Value used to clear stencil */
@@ -135,7 +136,6 @@ struct r128_context {
     */
    GLint multitex;
    GLint tmu_source[2];
-   GLint tex_dest[2];
    GLuint tex_combine[2];
    GLuint blend_flags;
    GLuint env_color;
@@ -148,41 +148,19 @@ struct r128_context {
    memHeap_t *texHeap[R128_NR_TEX_HEAPS];
    GLint lastTexAge[R128_NR_TEX_HEAPS];
    GLint lastTexHeap;
-
-   /* Current rendering state, fallbacks
+ 
+   /* Fallback rasterization functions 
     */
-   points_func   PointsFunc;
-   line_func     LineFunc;
-   triangle_func TriangleFunc;
-   quad_func     QuadFunc;
-
-   GLuint IndirectTriangles;
-   GLuint Fallback;
-
-   /* Fast path
-    */
-   GLuint SetupIndex;
-   GLuint SetupDone;
-   GLuint RenderIndex;
-   GLuint OnFastPath;
-   r128_interp_func interp;
-   GLfloat *tmp_matrix;
+   radeon_point_func draw_point;
+   radeon_line_func draw_line;
+   radeon_tri_func draw_tri;
 
    /* Vertex buffers
     */
    drmBufPtr vert_buf;
-   GLuint num_verts;
 
-   /* Elt path
-    */
-   drmBufPtr elt_buf, retained_buf;
-   GLushort *first_elt, *next_elt;
-   GLfloat *next_vert, *vert_heap;
-   GLushort next_vert_index;
-   GLushort first_vert_index;
-   GLuint elt_vertsize;
-   struct r128_elt_tab *elt_tab;
-   GLfloat device_matrix[16];
+   GLuint hw_primitive;
+   GLenum render_primitive;
 
    /* Page flipping
     */

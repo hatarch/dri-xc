@@ -1168,7 +1168,7 @@ static void r128UpdateTextureEnv( GLcontext *ctx, int unit )
        * to software rendering.
        */
       if ( rmesa->blend_flags ) {
-	 rmesa->Fallback |= R128_FALLBACK_TEXTURE;
+	 FALLBACK( rmesa, R128_FALLBACK_TEXTURE, GL_TRUE );
       }
       switch ( tObj->Image[0]->Format ) {
       case GL_RGBA:
@@ -1393,7 +1393,8 @@ void r128UpdateTextureState( GLcontext *ctx )
    }
 
    /* Clear any texturing fallbacks */
-   rmesa->Fallback &= ~R128_FALLBACK_TEXTURE;
+   FALLBACK( rmesa, R128_FALLBACK_TEXTURE,
+	     (ctx->Enabled & (TEXTURE0_3D|TEXTURE1_3D)) );
 
    /* Unbind any currently bound textures */
    if ( rmesa->CurrentTexObj[0] ) rmesa->CurrentTexObj[0]->bound = 0;
@@ -1401,20 +1402,36 @@ void r128UpdateTextureState( GLcontext *ctx )
    rmesa->CurrentTexObj[0] = NULL;
    rmesa->CurrentTexObj[1] = NULL;
 
-   if ( ctx->Enabled & (TEXTURE0_3D|TEXTURE1_3D) )
-      rmesa->Fallback |= R128_FALLBACK_TEXTURE;
-
    /* Disable all texturing until it is known to be good */
    rmesa->setup.tex_cntl_c &= ~(R128_TEXMAP_ENABLE |
 				R128_SEC_TEXMAP_ENABLE);
    rmesa->setup.tex_size_pitch_c = 0x00000000;
 
-   r128UpdateTextureObject( ctx, 0 );
-   r128UpdateTextureEnv( ctx, 0 );
 
-   if ( rmesa->multitex ) {
-      r128UpdateTextureObject( ctx, 1 );
-      r128UpdateTextureEnv( ctx, 1 );
+   rmesa->tmu_source[0] = 0;
+   rmesa->tmu_source[1] = 1;
+   rmesa->blend_flags &= ~R128_BLEND_MULTITEX;
+
+   if (ctx->Texture._ReallyEnabled & 0xf0) {
+      if (ctx->Texture._ReallyEnabled & 0xf) {
+	 if ( R128_IS_PLAIN( rmesa ) )
+	    rmesa->blend_flags |= R128_BLEND_MULTITEX;
+	 r128UpdateTextureObject( ctx, 0 );
+	 r128UpdateTextureEnv( ctx, 0 );
+	 r128UpdateTextureObject( ctx, 1 );
+	 r128UpdateTextureEnv( ctx, 1 );
+
+      }
+      else {
+	 rmesa->tmu_source[0] = 1;
+	 rmesa->tmu_source[1] = 0;
+	 r128UpdateTextureObject( ctx, 0 );
+	 r128UpdateTextureEnv( ctx, 0 );
+      }
+   }
+   else if (ctx->Texture._ReallyEnabled & 0xf) {
+      r128UpdateTextureObject( ctx, 0 );
+      r128UpdateTextureEnv( ctx, 0 );
    }
 
    rmesa->dirty |= R128_UPLOAD_CONTEXT;

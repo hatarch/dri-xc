@@ -61,7 +61,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 			     rmesa->readOffset +			\
 			     (dPriv->x * r128scrn->cpp) +		\
 			     (dPriv->y * pitch));			\
-   GLushort p;								\
+   GLuint p;								\
    (void) read_buf; (void) buf; (void) p
 
 #define LOCAL_DEPTH_VARS						\
@@ -74,7 +74,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #define LOCAL_STENCIL_VARS	LOCAL_DEPTH_VARS
 
-#define INIT_MONO_PIXEL( p )	p = rmesa->Color
 
 #define CLIPPIXEL( _x, _y )						\
    ((_x >= minx) && (_x < maxx) && (_y >= miny) && (_y < maxy))
@@ -125,6 +124,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /* 16 bit, RGB565 color spanline and pixel functions
  */
+#define INIT_MONO_PIXEL(p, color) \
+  p = R128PACKCOLOR565( color[0], color[1], color[2] )
+
 #define WRITE_RGBA( _x, _y, r, g, b, a )				\
    *(GLushort *)(buf + _x*2 + _y*pitch) = ((((int)r & 0xf8) << 8) |	\
 					   (((int)g & 0xfc) << 3) |	\
@@ -153,6 +155,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /* 32 bit, ARGB8888 color spanline and pixel functions
  */
+#define INIT_MONO_PIXEL(p, color) \
+  p = R128PACKCOLOR8888( color[0], color[1], color[2], color[3] )
+
 #define WRITE_RGBA( _x, _y, r, g, b, a )				\
    *(GLuint *)(buf + _x*4 + _y*pitch) = ((b <<  0) |			\
 					 (g <<  8) |			\
@@ -176,6 +181,9 @@ do {									\
 
 
 /* 24 bit, RGB888 color spanline and pixel functions */
+#define INIT_MONO_PIXEL(p, color) \
+  p = R128PACKCOLOR888( color[0], color[1], color[2] )
+
 #define WRITE_RGBA(_x, _y, r, g, b, a)                                        \
     *(GLuint *)(buf + _x*3 + _y*pitch) = ((r << 16) |                         \
 					  (g << 8)  |                         \

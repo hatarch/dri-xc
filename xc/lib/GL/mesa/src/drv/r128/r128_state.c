@@ -182,6 +182,14 @@ static void r128DDBlendEquation( GLcontext *ctx, GLenum mode )
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
 
    FLUSH_BATCH( rmesa );
+
+   /* BlendEquation sets ColorLogicOpEnabled in an unexpected 
+    * manner.  
+    */
+   FALLBACK( I810_CONTEXT(ctx), I810_FALLBACK_LOGICOP,
+	     (ctx->Color.ColorLogicOpEnabled && 
+	      ctx->Color.LogicOp != GL_COPY));
+
    rmesa->new_state |= R128_NEW_ALPHA;
 }
 
@@ -558,6 +566,40 @@ void r128UpdateWindow( GLcontext *ctx )
    rmesa->dirty |= R128_UPLOAD_CONTEXT | R128_UPLOAD_WINDOW;
 }
 
+/* =============================================================
+ * Viewport
+ */
+
+
+static void r128CalcViewport( GLcontext *ctx )
+{
+   r128ContextPtr rmesa = R128_CONTEXT(ctx);
+   const GLfloat *v = ctx->Viewport._WindowMap.m;
+   GLfloat *m = rmesa->ViewportMatrix.m;
+
+   /* See also r128_translate_vertex.  
+    */
+   m[MAT_SX] =   v[MAT_SX];
+   m[MAT_TX] =   v[MAT_TX] + SUBPIXEL_X;
+   m[MAT_SY] = - v[MAT_SY];
+   m[MAT_TY] = - v[MAT_TY] + rmesa->driDrawable->h + SUBPIXEL_Y;
+   m[MAT_SZ] =   v[MAT_SZ] * rmesa->depth_scale;
+   m[MAT_TZ] =   v[MAT_TZ] * rmesa->depth_scale;
+}
+
+static void r128Viewport( GLcontext *ctx, 
+			  GLint x, GLint y, 
+			  GLsizei width, GLsizei height )
+{
+   r128CalcViewport( ctx );
+}
+
+static void r128DepthRange( GLcontext *ctx, 
+			    GLclampd nearval, GLclampd farval )
+{
+   r128CalcViewport( ctx );
+}
+
 
 /* =============================================================
  * Miscellaneous
@@ -588,11 +630,7 @@ static void r128DDLogicOpCode( GLcontext *ctx, GLenum opcode )
 
       FLUSH_BATCH( rmesa );
 
-      if ( opcode == GL_COPY ) {
-         rmesa->Fallback &= ~R128_FALLBACK_LOGICOP;
-      } else {
-         rmesa->Fallback |= R128_FALLBACK_LOGICOP;
-      }
+      FALLBACK( rmesa, R128_FALLBACK_LOGICOP, opcode != GL_COPY )l
    }
 }
 
@@ -605,19 +643,20 @@ static GLboolean r128DDSetDrawBuffer( GLcontext *ctx, GLenum mode )
 
    if ( rmesa->DrawBuffer != mode ) {
       rmesa->DrawBuffer = mode;
-      rmesa->Fallback &= ~R128_FALLBACK_DRAW_BUFFER;
 
       switch ( mode ) {
       case GL_FRONT_LEFT:
 	 rmesa->drawOffset = rmesa->r128Screen->frontOffset;
 	 rmesa->drawPitch  = rmesa->r128Screen->frontPitch;
+	 FALLBACK( rmesa, R128_FALLBACK_DRAW_BUFFER, GL_FALSE );
 	 break;
       case GL_BACK_LEFT:
 	 rmesa->drawOffset = rmesa->r128Screen->backOffset;
 	 rmesa->drawPitch  = rmesa->r128Screen->backPitch;
+	 FALLBACK( rmesa, R128_FALLBACK_DRAW_BUFFER, GL_FALSE );
 	 break;
       default:
-	 rmesa->Fallback |= R128_FALLBACK_DRAW_BUFFER;
+	 FALLBACK( rmesa, R128_FALLBACK_DRAW_BUFFER, GL_TRUE );
 	 found = GL_FALSE;
 	 break;
       }
@@ -636,19 +675,19 @@ static void r128DDSetReadBuffer( GLcontext *ctx,
 {
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
 
-   rmesa->Fallback &= ~R128_FALLBACK_READ_BUFFER;
-
    switch ( mode ) {
    case GL_FRONT_LEFT:
       rmesa->readOffset = rmesa->r128Screen->frontOffset;
       rmesa->readPitch  = rmesa->r128Screen->frontPitch;
+      FALLBACK( rmesa, R128_FALLBACK_READ_BUFFER, GL_FALSE );
       break;
    case GL_BACK_LEFT:
       rmesa->readOffset = rmesa->r128Screen->backOffset;
       rmesa->readPitch  = rmesa->r128Screen->backPitch;
+      FALLBACK( rmesa, R128_FALLBACK_READ_BUFFER, GL_FALSE );
       break;
    default:
-      rmesa->Fallback |= R128_FALLBACK_READ_BUFFER;
+      FALLBACK( rmesa, R128_FALLBACK_READ_BUFFER, GL_TRUE );
       break;
    }
 }
@@ -738,14 +777,10 @@ static void r128DDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       rmesa->new_state |= R128_NEW_FOG;
       break;
 
-   case GL_INDEX_LOGIC_OP:
    case GL_COLOR_LOGIC_OP:
       FLUSH_BATCH( rmesa );
-      if ( state && ctx->Color.LogicOp != GL_COPY ) {
-         rmesa->Fallback |= R128_FALLBACK_LOGICOP;
-      } else {
-         rmesa->Fallback &= ~R128_FALLBACK_LOGICOP;
-      }
+      FALLBACK( rmesa, R128_FALLBACK_LOGICOP,
+		state && ctx->Color.LogicOp != GL_COPY );
       break;
 
    case GL_SCISSOR_TEST:
@@ -871,7 +906,7 @@ void r128EmitHwStateLocked( r128ContextPtr rmesa )
    }
 
    sarea->vertsize = rmesa->vertsize;
-   sarea->vc_format = rmesa->vc_format;
+   sarea->vertex_format = rmesa->vertex_format;
 
    /* Turn off the texture cache flushing */
    rmesa->setup.tex_cntl_c &= ~R128_TEX_CACHE_FLUSH;
@@ -939,80 +974,16 @@ void r128DDUpdateHWState( GLcontext *ctx )
    }
 }
 
-/* This is called when Mesa switches between rendering triangle
- * primitives (such as GL_POLYGON, GL_QUADS, GL_TRIANGLE_STRIP, etc),
- * and lines, points and bitmaps.
- *
- * As the r128 uses triangles to render lines and points, it is
- * necessary to turn off hardware culling when rendering these
- * primitives.
- */
-static void r128DDReducedPrimitiveChange( GLcontext *ctx, GLenum prim )
+
+static void r128InvalidateState( GLcontext *ctx, GLuint new_state )
 {
-   r128ContextPtr rmesa = R128_CONTEXT(ctx);
-   CARD32 f = rmesa->setup.pm4_vc_fpu_setup;
-
-   f |= R128_BACKFACE_SOLID | R128_FRONTFACE_SOLID;
-
-   if ( ctx->Polygon.CullFlag && ctx->PB->primitive == GL_POLYGON ) {
-      switch ( ctx->Polygon.CullFaceMode ) {
-      case GL_FRONT:
-	 f &= ~R128_FRONTFACE_SOLID;
-	 break;
-      case GL_BACK:
-	 f &= ~R128_BACKFACE_SOLID;
-	 break;
-      case GL_FRONT_AND_BACK:
-	 f &= ~(R128_BACKFACE_SOLID |
-		R128_FRONTFACE_SOLID);
-	 break;
-      }
-   }
-
-   if ( rmesa->setup.pm4_vc_fpu_setup != f ) {
-      FLUSH_BATCH( rmesa );
-      rmesa->setup.pm4_vc_fpu_setup = f;
-
-      /* NOTE: Only upload the setup state, everything else has been
-       * uploaded by the usual means already.
-       */
-      rmesa->dirty |= R128_UPLOAD_SETUP;
-   }
+   _swrast_InvalidateState( ctx, new_state );
+   _swsetup_InvalidateState( ctx, new_state );
+   _ac_InvalidateState( ctx, new_state );
+   _tnl_InvalidateState( ctx, new_state );
+   R128_CONTEXT(ctx)->NewGLState |= new_state;
 }
 
-
-#define INTERESTED (~(NEW_MODELVIEW |		\
-		      NEW_PROJECTION |		\
-		      NEW_TEXTURE_MATRIX |	\
-		      NEW_USER_CLIP |		\
-		      NEW_CLIENT_STATE))
-
-void r128DDUpdateState( GLcontext *ctx )
-{
-   r128ContextPtr rmesa = R128_CONTEXT(ctx);
-
-   if ( ctx->NewState & INTERESTED ) {
-      r128DDChooseRenderState( ctx );
-      r128DDChooseRasterSetupFunc( ctx );
-   }
-
-   /* Need to do this here to detect texture fallbacks before
-    * setting triangle functions.
-    */
-   if ( rmesa->new_state & R128_NEW_TEXTURE ) {
-      r128DDUpdateHWState( ctx );
-   }
-
-   if ( !rmesa->Fallback ) {
-      ctx->IndirectTriangles &= ~DD_SW_RASTERIZE;
-      ctx->IndirectTriangles |= rmesa->IndirectTriangles;
-
-      ctx->Driver.PointsFunc	= rmesa->PointsFunc;
-      ctx->Driver.LineFunc	= rmesa->LineFunc;
-      ctx->Driver.TriangleFunc	= rmesa->TriangleFunc;
-      ctx->Driver.QuadFunc	= rmesa->QuadFunc;
-   }
-}
 
 
 /* Initialize the context's hardware state.
@@ -1053,12 +1024,6 @@ void r128DDInitState( r128ContextPtr rmesa )
    }
 
    rmesa->RenderIndex	= R128_FALLBACK_BIT;
-   rmesa->PointsFunc	= NULL;
-   rmesa->LineFunc	= NULL;
-   rmesa->TriangleFunc	= NULL;
-   rmesa->QuadFunc	= NULL;
-
-   rmesa->IndirectTriangles = 0;
    rmesa->Fallback = 0;
 
    if ( rmesa->glCtx->Visual->DBflag ) {
@@ -1177,12 +1142,10 @@ void r128DDInitState( r128ContextPtr rmesa )
  */
 void r128DDInitStateFuncs( GLcontext *ctx )
 {
-   ctx->Driver.UpdateState		= r128DDUpdateState;
+   ctx->Driver.UpdateState		= r128DDInvalidateState;
 
    ctx->Driver.ClearIndex		= NULL;
    ctx->Driver.ClearColor		= r128DDClearColor;
-   ctx->Driver.Index			= NULL;
-   ctx->Driver.Color			= r128DDColor;
    ctx->Driver.SetDrawBuffer		= r128DDSetDrawBuffer;
    ctx->Driver.SetReadBuffer		= r128DDSetReadBuffer;
 
@@ -1193,16 +1156,6 @@ void r128DDInitStateFuncs( GLcontext *ctx )
 
    ctx->Driver.NearFar			= NULL;
 
-   ctx->Driver.RenderStart		= r128DDUpdateHWState;
-   ctx->Driver.RenderFinish		= NULL;
-   ctx->Driver.RasterSetup		= NULL;
-
-   ctx->Driver.RenderVBClippedTab	= NULL;
-   ctx->Driver.RenderVBCulledTab	= NULL;
-   ctx->Driver.RenderVBRawTab		= NULL;
-
-   ctx->Driver.ReducedPrimitiveChange	= r128DDReducedPrimitiveChange;
-   ctx->Driver.MultipassFunc		= NULL;
 
    ctx->Driver.AlphaFunc		= r128DDAlphaFunc;
    ctx->Driver.BlendEquation		= r128DDBlendEquation;
@@ -1213,7 +1166,6 @@ void r128DDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.FrontFace		= r128DDFrontFace;
    ctx->Driver.DepthFunc		= r128DDDepthFunc;
    ctx->Driver.DepthMask		= r128DDDepthMask;
-   ctx->Driver.DepthRange		= NULL;
    ctx->Driver.Enable			= r128DDEnable;
    ctx->Driver.Fogfv			= r128DDFogfv;
    ctx->Driver.Hint			= NULL;
@@ -1228,5 +1180,7 @@ void r128DDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.StencilFunc		= NULL;
    ctx->Driver.StencilMask		= NULL;
    ctx->Driver.StencilOp		= NULL;
-   ctx->Driver.Viewport			= NULL;
+
+   ctx->Driver.DepthRange               = r128DepthRange;
+   ctx->Driver.Viewport                 = r128Viewport;
 }
