@@ -513,26 +513,58 @@ static void r128DDColorMask( GLcontext *ctx,
  * sense to break them out of the core texture state update routines.
  */
 
+static void updateSpecularLighting( GLcontext *ctx )
+{
+   r128ContextPtr rmesa = R128_CONTEXT(ctx);
+   GLuint t = rmesa->setup.tex_cntl_c;
+
+   if ( ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR &&
+        ctx->Light.Enabled) {
+      /* XXX separate specular color just doesn't seem to work as it should.
+       * For now, we fall back to s/w rendering whenever separate specular
+       * is enabled.
+       */
+#if 0
+      if (ctx->Light.ShadeModel == GL_FLAT) {
+         /* R128 can't do flat-shaded separate specular */
+         t &= ~R128_SPEC_LIGHT_ENABLE;
+         FALLBACK( rmesa, R128_FALLBACK_SEP_SPECULAR, GL_TRUE );
+         /*printf("%s fallback  sep spec\n", __FUNCTION__);*/
+      }
+      else {
+         t |= R128_SPEC_LIGHT_ENABLE;
+         FALLBACK( rmesa, R128_FALLBACK_SEP_SPECULAR, GL_FALSE );
+         /*printf("%s enable sep spec\n", __FUNCTION__);*/
+      }
+#else
+      t &= ~R128_SPEC_LIGHT_ENABLE;
+      FALLBACK( rmesa, R128_FALLBACK_SEP_SPECULAR, GL_TRUE );
+      /*printf("%s fallback  sep spec\n", __FUNCTION__);*/
+#endif
+   }
+   else {
+      t &= ~R128_SPEC_LIGHT_ENABLE;
+      FALLBACK( rmesa, R128_FALLBACK_SEP_SPECULAR, GL_FALSE );
+      /*printf("%s disable sep spec\n", __FUNCTION__);*/
+   }
+
+   if ( rmesa->setup.tex_cntl_c != t ) {
+      rmesa->setup.tex_cntl_c = t;
+      rmesa->dirty |= R128_UPLOAD_CONTEXT;
+      rmesa->dirty |= R128_UPLOAD_SETUP;
+      rmesa->new_state |= R128_NEW_CONTEXT;
+   }
+}
+
+
 static void r128DDLightModelfv( GLcontext *ctx, GLenum pname,
 				const GLfloat *param )
 {
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
 
    if ( pname == GL_LIGHT_MODEL_COLOR_CONTROL ) {
-      GLuint t = rmesa->setup.tex_cntl_c;
-
       FLUSH_BATCH( rmesa );
-
-      if ( ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR ) {
-	 t |=  R128_SPEC_LIGHT_ENABLE;
-      } else {
-	 t &= ~R128_SPEC_LIGHT_ENABLE;
-      }
-
-      if ( rmesa->setup.tex_cntl_c != t ) {
-	 rmesa->setup.tex_cntl_c = t;
-	 rmesa->dirty |= R128_UPLOAD_CONTEXT;
-      }
+      updateSpecularLighting(ctx);
    }
 }
 
@@ -553,6 +585,8 @@ static void r128DDShadeModel( GLcontext *ctx, GLenum mode )
    default:
       return;
    }
+
+   updateSpecularLighting(ctx);
 
    if ( rmesa->setup.pm4_vc_fpu_setup != s ) {
       FLUSH_BATCH( rmesa );
@@ -782,6 +816,10 @@ static void r128DDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       FLUSH_BATCH( rmesa );
       FALLBACK( rmesa, R128_FALLBACK_LOGICOP,
 		state && ctx->Color.LogicOp != GL_COPY );
+      break;
+
+   case GL_LIGHTING:
+      updateSpecularLighting(ctx);
       break;
 
    case GL_SCISSOR_TEST:
