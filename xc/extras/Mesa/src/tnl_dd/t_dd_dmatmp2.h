@@ -112,9 +112,11 @@ static void TAG(render_points_verts)( GLcontext *ctx,
 				      GLuint count,
 				      GLuint flags )
 {
-   LOCAL_VARS;
-   if (0) fprintf(stderr, "%s\n", __FUNCTION__);
-   EMIT_PRIM( ctx, GL_POINTS, HW_POINTS, start, count );
+   if (start < count) {
+      LOCAL_VARS;
+      if (0) fprintf(stderr, "%s\n", __FUNCTION__);
+      EMIT_PRIM( ctx, GL_POINTS, HW_POINTS, start, count );
+   }
 }
 
 static void TAG(render_lines_verts)( GLcontext *ctx,
