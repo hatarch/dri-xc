@@ -1,5 +1,5 @@
 XCOMM $TOG: svr4.cf /main/17 1997/06/08 20:08:31 kaleb $
-XCOMM $XFree86: xc/config/cf/svr4.cf,v 3.38 1999/12/08 21:36:55 robin Exp $
+XCOMM $XFree86: xc/config/cf/svr4.cf,v 3.40 2000/06/17 01:40:39 dawes Exp $
 /*
  * A default OS name
  */
@@ -133,6 +133,9 @@ XCOMM $XFree86: xc/config/cf/svr4.cf,v 3.38 1999/12/08 21:36:55 robin Exp $
 #ifndef XawI18nDefines
 #define XawI18nDefines		-DUSE_XWCHAR_STRING
 #endif
+#ifndef UseSmartScheduler
+#define UseSmartScheduler	NO
+#endif
 #endif
 #ifdef i386Architecture
 #ifndef HasPosixRegex
@@ -222,6 +225,10 @@ XCOMM $XFree86: xc/config/cf/svr4.cf,v 3.38 1999/12/08 21:36:55 robin Exp $
 #if !HasGcc
 #define StaticLibrary(libpath,libname) -B static Concat(-L,libpath) Concat(-l,libname) -B dynamic
 #endif
+#endif
+
+#ifndef SharedLibXdmGreet
+#define SharedLibXdmGreet	YES
 #endif
 
 #if defined(i386Architecture) || defined(PpcArchitecture)

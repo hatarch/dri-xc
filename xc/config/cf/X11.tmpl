@@ -5,7 +5,7 @@ XCOMM
 XCOMM
 XCOMM
 XCOMM
-XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.62 2000/03/02 17:52:50 dawes Exp $
+XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.71 2000/06/25 20:17:28 dawes Exp $
 
 /***************************************************************************
  *                                                                         *
@@ -774,6 +774,13 @@ FCHOWN_DEFINES = -DHAS_FCHOWN
 #ifndef ServerOSDefines
 #define ServerOSDefines /**/
 #endif
+#if HasKrbIV
+#ifndef KrbIVDefines
+#define KrbIVDefines -DKERBEROS
+#endif
+#else
+#define KrbIVDefines /**/
+#endif
 #if HasKrb5
 #ifndef Krb5Defines
 #define Krb5Defines -DK5AUTH
@@ -1068,6 +1075,10 @@ FCHOWN_DEFINES = -DHAS_FCHOWN
 #define XkbComp xkbcomp
 #endif
 
+#ifndef PsWrap
+#define PsWrap $(PSWRAPSRC)/pswrap
+#endif
+
 #ifndef ResourceConfigurationManagement 
 #define ResourceConfigurationManagement YES
 #endif
@@ -1141,11 +1152,15 @@ XCOMM X Window System make variables; these need to be coordinated with rules
               RGB = $(BINDIR)/rgb
             FONTC = $(BINDIR)/bdftopcf
         MKFONTDIR = $(BINDIR)/mkfontdir
+      MKHTMLINDEX = $(BINDIR)/mkhtmlindex
 #else
               RGB = $(CLIENTENVSETUP) $(XBUILDBINDIR)/rgb
             FONTC = $(CLIENTENVSETUP) $(XBUILDBINDIR)/bdftopcf
         MKFONTDIR = $(CLIENTENVSETUP) $(XBUILDBINDIR)/mkfontdir
+      MKHTMLINDEX = $(SHELL) $(CONFIGSRC)/util/mkhtmlindex.sh
 #endif
+
+     HTMLINDEXCMD = HtmlIndexCmd
 
        DOCUTILSRC = $(XTOP)/doc/util
         CLIENTSRC = $(TOP)/clients
@@ -1170,6 +1185,7 @@ XCOMM X Window System make variables; these need to be coordinated with rules
         EXTINCSRC = $(XTOP)/include/extensions
       FTSOURCEDIR = FreeTypeSrcDir
      XTTSOURCEDIR = XTrueTypeSrcDir
+        PSWRAPSRC = $(XTOP)/config/pswrap
      TRANSCOMMSRC = $(LIBSRC)/xtrans
    TRANS_INCLUDES = -I$(TRANSCOMMSRC)
  CONNECTION_FLAGS = ConnectionFlags ExtraConnectionDefs
@@ -1422,13 +1438,27 @@ ProjectUnsharedLibReferences(XTHRSTUB,XThrStub,$(XTHRSTUBSRC),XBuildLibDir)
 #define SharedLibGlx		HasSharedLibraries
 #endif
 #ifndef NormalLibGlx
-#define NormalLibGlx		YES
+#define NormalLibGlx		(!SharedLibX11 | ForceNormalLib)
 #endif
 #ifndef DebugLibGlx
 #define DebugLibGlx		NO
 #endif
 #ifndef ProfileLibGlx
 #define ProfileLibGlx		NO
+#endif
+#ifndef LinkGLToUsrLib
+#define LinkGLToUsrLib		NO
+#endif
+#if NothingOutsideProjectRoot
+#undef LinkGLToUsrLib
+#define LinkGLToUsrLib		NO
+#endif
+#ifndef LinkGLToUsrInclude
+#define LinkGLToUsrInclude	NO
+#endif
+#if NothingOutsideProjectRoot
+#undef LinkGLToUsrInclude
+#define LinkGLToUsrInclude	NO
 #endif
 #endif
 
@@ -1529,6 +1559,18 @@ ProjectUnsharedLibReferences(XXF86RUSH,Xxf86rush,$(XXF86RUSHLIBSRC),XBuildLibDir
 SharedLibReferences(XV,Xv,$(XVLIBSRC),SOXVREV,SharedXvRev)
 #else
 ProjectUnsharedLibReferences(XV,Xv,$(XVLIBSRC),XBuildLibDir)
+#endif
+#endif
+
+#if BuildXineramaLibrary
+    XINERAMALIBSRC = $(LIBSRC)/Xinerama
+#if SharedLibXinerama
+#ifndef SharedXineramaRev
+#define SharedXineramaRev 1.0
+#endif
+SharedLibReferences(XINERAMA,Xinerama,$(XINERAMALIBSRC),SOXINERAMAREV,SharedXineramaRev)
+#else
+ProjectUnsharedLibReferences(XINERAMA,Xinerama,$(XINERAMALIBSRC),XBuildLibDir)
 #endif
 #endif
 
@@ -2504,6 +2546,6 @@ install:: deps								@@\
 #endif
 
 #ifndef InstallRoffDoc
-
 #define InstallRoffDoc(name) InstallDoc(name,name.PS name.txt)
 #endif
+

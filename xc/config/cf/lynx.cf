@@ -1,4 +1,4 @@
-XCOMM platform:  $XFree86: xc/config/cf/lynx.cf,v 3.33 2000/02/14 19:20:18 dawes Exp $
+XCOMM platform:  $XFree86: xc/config/cf/lynx.cf,v 3.37 2000/06/20 20:07:56 dawes Exp $
 
 
 #ifndef OSName
@@ -50,10 +50,15 @@ XCOMM operating system:  OSName (OSMajorVersion./**/OSMinorVersion./**/OSTeenyVe
 #ifndef HasPosixRegex
 #define HasPosixRegex		NO
 #endif
+#if OSMajorVersion == 3 && OSMinorVersion == 1
+# ifndef UseSmartScheduler
+#  define UseSmartScheduler	NO
+# endif
+#endif
 
 #define HasPosixThreads		YES
 #define ThreadedX		YES
-#define HasThreadSafeAPI	YES	/* only 2.[345].0 ?? */
+#define HasThreadSafeAPI	YES
 #if HasGcc2
 # if OSMajorVersion == 2 && OSMinorVersion == 3
 #  define ThreadsCompileFlags	-mposix -mthreads
@@ -69,7 +74,7 @@ XCOMM operating system:  OSName (OSMajorVersion./**/OSMinorVersion./**/OSTeenyVe
 #if OSMajorVersion == 2 && OSMinorVersion < 3
 # define ThreadsLibraries /lib/thread/libc.a /lib/thread/libc_p.a
 #endif
-#if OSMajorVersion == 3 || (OSMajorVersion == 2 && OSMinorVersion <= 5)
+#if (OSMajorVersion == 3 && OSMinorVersion == 0) || (OSMajorVersion == 2 && OSMinorVersion <= 5)
 # define ThreadPreStdAPIDefines	-DXPRE_STANDARD_API
 #endif
 #define AvoidNullMakeCommand	YES
@@ -206,13 +211,21 @@ XCOMM operating system:  OSName (OSMajorVersion./**/OSMinorVersion./**/OSTeenyVe
 /* 3.0 ships with a useable Tcl/Tk for XF86Setup */
 #if OSMajorVersion == 3
 # ifndef TkLibName
-#  define TkLibName             tk4.2
+#  if OSMinorVersion == 0
+#   define TkLibName		tk4.2
+#  else
+#   define TkLibName		tk8.0
+#  endif
 # endif
 # ifndef TkLibDir
 #  define TkLibDir              /usr/lib
 # endif
 # ifndef TclLibName
-#  define TclLibName            tcl7.6
+#  if OSMinorVersion == 0
+#   define TclLibName		tcl7.6
+#  else
+#   define TclLibName		tcl8.0
+#  endif
 # endif
 # ifndef TclLibDir
 #  define TclLibDir             /usr/lib
@@ -267,6 +280,8 @@ XCOMM operating system:  OSName (OSMajorVersion./**/OSMinorVersion./**/OSTeenyVe
  */
 #ifndef InstallManPageLong
 #define InstallManPageLong(file,destdir,dest)                           @@\
+BuildInstallHtmlManPage(file,dest,$(MANSUFFIX))				@@\
+									@@\
 install.man:: file.man                                                  @@\
 	MakeDir($(DESTDIR)destdir)					@@\
 	$(RM) $(DESTDIR)destdir/dest.$(MANSUFFIX)*			@@\
@@ -282,6 +297,8 @@ install.man:: file.man                                                  @@\
 
 #ifndef InstallManPageAliases
 #define InstallManPageAliases(file,destdir,aliases)                     @@\
+InstallHtmlManPageAliases(file,aliases,$(MANSUFFIX))			@@\
+									@@\
 install.man::                                                           @@\
 	@(SUFFIX=`echo $(DESTDIR)destdir/file.* | cut -f2,3 -d.`; \	@@\
 	for i in aliases; do (set -x; \ 				@@\
@@ -294,6 +311,8 @@ install.man::                                                           @@\
 
 #ifndef InstallGenManPageLong
 #define InstallGenManPageLong(file,destdir,dest,suffix)                 @@\
+BuildInstallHtmlManPage(file,dest,suffix)				@@\
+									@@\
 install.man:: file.man                                                  @@\
 	MakeDir($(DESTDIR)destdir)					@@\
 	$(RM) $(DESTDIR)destdir/dest.suffix*				@@\
