@@ -200,11 +200,19 @@ DRIInfoPtr DRICreateInfoRec(void);
 void DRIDestroyInfoRec(DRIInfoPtr DRIInfo);
 Bool DRIFinishScreenInit(ScreenPtr pScreen);
 void DRIWakeupHandler(
+    pointer wakeupData,
+    int result,
+    pointer pReadmask);
+void DRIBlockHandler(
+    pointer blockData,
+    OSTimePtr pTimeout,
+    pointer pReadmask);
+void DRIDoWakeupHandler(
     int screenNum,
     pointer wakeupData,
     unsigned long result,
     pointer pReadmask);
-void DRIBlockHandler(
+void DRIDoBlockHandler(
     int screenNum,
     pointer blockData,
     pointer pTimeout,
