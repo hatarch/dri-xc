@@ -817,9 +817,7 @@ static Bool RADEONDRIAgpInit(RADEONInfoPtr info, ScreenPtr pScreen)
 
 				/* Enable bus mastering in PCI config
 				   space */
-    info->pciCommand = pciReadLong(info->PciTag, PCI_CMD_STAT_REG);
-    pciWriteLong(info->PciTag, PCI_CMD_STAT_REG,
-		 info->pciCommand | PCI_CMD_MASTER_ENABLE);
+    xf86EnableBusMaster(info->PciTag);
 
     return TRUE;
 }
@@ -1418,9 +1416,6 @@ void RADEONDRICloseScreen(ScreenPtr pScreen)
 	info->agpMemHandle = 0;
 	drmAgpRelease(info->drmFD);
     }
-
-				/* Restore PCI command register */
-    pciWriteLong(info->PciTag, PCI_CMD_STAT_REG, info->pciCommand);
 
 				/* De-allocate all DRI resources */
     DRICloseScreen(pScreen);

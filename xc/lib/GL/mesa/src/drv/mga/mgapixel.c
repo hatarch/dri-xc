@@ -215,6 +215,14 @@ mgaDDReadPixels( GLcontext *ctx,
    GLint pitch = pack->RowLength ? pack->RowLength : width;
    GLboolean ok;
 
+   GLuint planemask;
+   GLuint source, dest;
+   GLint source_pitch, dest_pitch;
+   GLint delta_sx, delta_sy;
+   GLint delta_dx, delta_dy;
+   GLint blit_height, ydir;
+
+
    if (!clip_pixelrect(ctx, ctx->ReadBuffer,
 		       &x, &y, &width, &height,
 		       &skipPixels, &skipRows, &size)) {
@@ -231,8 +239,8 @@ mgaDDReadPixels( GLcontext *ctx,
 #if defined(MESA_packed_depth_stencil)
    case GL_DEPTH_STENCIL_MESA:
       ok = check_depth_stencil_24_8(ctx, type, pack, pixels, size, pitch);
-      blit.planemask = ~0;
-      blit.source = mmesa->mgaScreen->depthOffset;
+      planemask = ~0;
+      source = mmesa->mgaScreen->depthOffset;
       break;
 #endif
 
@@ -249,17 +257,17 @@ mgaDDReadPixels( GLcontext *ctx,
       if (ctx->Visual->DepthBits == 24)
 	 return GL_FALSE;
 
-      blit.planemask = ~0;
-      blit.source = mmesa->mgaScreen->depthOffset;
+      planemask = ~0;
+      source = mmesa->mgaScreen->depthOffset;
       break;
 
    case GL_RGB:
    case GL_BGRA:
       ok = check_color(ctx, type, format, pack, pixels, size, pitch);
-      blit.planemask = ~0;
-      blit.source = (mmesa->draw_buffer == MGA_FRONT ?
-		     mmesa->mgaScreen->frontOffset :
-		     mmesa->mgaScreen->backOffset);
+      planemask = ~0;
+      source = (mmesa->draw_buffer == MGA_FRONT ?
+		mmesa->mgaScreen->frontOffset :
+		mmesa->mgaScreen->backOffset);
       break;
 
    default:
@@ -288,19 +296,19 @@ mgaDDReadPixels( GLcontext *ctx,
       x += mmesa->drawX;
       y += mmesa->drawY;
 
-      blit.dest = ((mmesa->mgaScreen->agp.handle + AGP_OFFSET(mmesa, pixels)) |
-		   DO_dstmap_sys | DO_dstacc_agp);
-      blit.source_pitch = mmesa->mgaScreen->frontPitch / mmesa->mgaScreen->cpp;
-      blit.dest_pitch = pitch;
-      blit.delta_sx = 0;
-      blit.delta_sy = 0;
-      blit.delta_dx = -x;
-      blit.delta_dy = -y;
-      blit.height = 2*y + height;
-      blit.ydir = -1;
+      dest = ((mmesa->mgaScreen->agp.handle + AGP_OFFSET(mmesa, pixels)) |
+	      DO_dstmap_sys | DO_dstacc_agp);
+      source_pitch = mmesa->mgaScreen->frontPitch / mmesa->mgaScreen->cpp;
+      dest_pitch = pitch;
+      delta_sx = 0;
+      delta_sy = 0;
+      delta_dx = -x;
+      delta_dy = -y;
+      blit_height = 2*y + height;
+      ydir = -1;
 
       if (0) fprintf(stderr, "XX doing readpixel blit src_pitch %d dst_pitch %d\n",
-		     blit.source_pitch, blit.dest_pitch);
+		     source_pitch, dest_pitch);
 
 
 

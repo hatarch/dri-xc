@@ -1,9 +1,9 @@
 
 /*
  * Mesa 3-D graphics library
- * Version:  3.1
+ * Version:  3.4.1
  * 
- * Copyright (C) 1999  Brian Paul   All Rights Reserved.
+ * Copyright (C) 1999-2001  Brian Paul   All Rights Reserved.
  * 
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
@@ -43,11 +43,10 @@ static void TAG(build_m3)(GLfloat      f[][3],
 			  const GLuint       flags[],
 			  const GLubyte      cullmask[] )
 {
-   GLuint stride = coord_vec->stride;
-   GLfloat *coord = (GLfloat *)coord_vec->start;
-   GLuint count = coord_vec->count;
-
-   GLfloat *normal = FIRST_NORMAL;
+   const GLuint stride = coord_vec->stride;
+   const GLfloat *coord = (const GLfloat *) coord_vec->start;
+   const GLuint count = coord_vec->count;
+   const GLfloat *normal = FIRST_NORMAL;
    GLuint i;
 
    LOCAL_VARS;
@@ -82,11 +81,10 @@ static void TAG(build_m2)(GLfloat f[][3],
 			  const GLuint       flags[],
 			  const GLubyte      cullmask[] )
 {
-   GLuint stride = coord_vec->stride;
-   GLfloat *coord = coord_vec->start;
-   GLuint count = coord_vec->count;
-
-   GLfloat *normal = FIRST_NORMAL;
+   const GLuint stride = coord_vec->stride;
+   const GLfloat *coord = coord_vec->start;
+   const GLuint count = coord_vec->count;
+   const GLfloat *normal = FIRST_NORMAL;
    GLuint i;
 
    LOCAL_VARS;
@@ -134,11 +132,10 @@ static void TAG(build_f3)( GLfloat *f,
 			   const GLuint       flags[],
 			   const GLubyte cullmask[] )
 {
-   GLuint stride = coord_vec->stride;
-   GLfloat *coord = coord_vec->start;
-   GLuint count = coord_vec->count;
-
-   GLfloat *normal = FIRST_NORMAL;
+   const GLuint stride = coord_vec->stride;
+   const GLfloat *coord = coord_vec->start;
+   const GLuint count = coord_vec->count;
+   const GLfloat *normal = FIRST_NORMAL;
    GLuint i;
 
    LOCAL_VARS;
@@ -168,11 +165,10 @@ static void TAG(build_f2)( GLfloat *f,
 			   const GLuint      flags[],
 			   const GLubyte     cullmask[] )
 {
-   GLuint stride = coord_vec->stride;
-   GLfloat *coord = coord_vec->start;
-   GLuint count = coord_vec->count;
-
-   GLfloat *normal = FIRST_NORMAL;
+   const GLuint stride = coord_vec->stride;
+   const GLfloat *coord = coord_vec->start;
+   const GLuint count = coord_vec->count;
+   const GLfloat *normal = FIRST_NORMAL;
    GLuint i;
 
    LOCAL_VARS;

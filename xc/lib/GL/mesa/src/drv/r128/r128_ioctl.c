@@ -216,7 +216,7 @@ void r128FireEltsLocked( r128ContextPtr rmesa,
 	 }
 
 	 rmesa->sarea->dirty |= R128_UPLOAD_CLIPRECTS;
-	 drmR128FlushIndices( fd, prim, buffer->idx, start, end, discard );
+	 drmR128FlushIndices( fd, prim, buffer->idx, start, end, d );
       }
    }
 

@@ -1,9 +1,9 @@
 
 /*
  * Mesa 3-D graphics library
- * Version:  3.4
+ * Version:  3.4.1
  *
- * Copyright (C) 1999-2000  Brian Paul   All Rights Reserved.
+ * Copyright (C) 1999-2001  Brian Paul   All Rights Reserved.
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
@@ -95,7 +95,7 @@ typedef void (*build_f_func)( GLfloat *f,
 #define CUR_NORMAL       ((flags[i]&VERT_NORM) ? normal=normal_ptr : normal)
 #define NEXT_NORMAL      STRIDE_F(normal_ptr, normals->stride)
 #define CHECK            
-#define LOCAL_VARS       GLfloat *normal_ptr = FIRST_NORMAL;
+#define LOCAL_VARS       const GLfloat *normal_ptr = FIRST_NORMAL;
 #include "texgen_tmp.h"
 
 
@@ -114,7 +114,7 @@ typedef void (*build_f_func)( GLfloat *f,
 #define CUR_NORMAL       ((flags[i]&VERT_NORM) ? normal=normal_ptr : normal)
 #define NEXT_NORMAL      STRIDE_F(normal_ptr, normals->stride)
 #define CHECK            if (cullmask[i])
-#define LOCAL_VARS       GLfloat *normal_ptr = FIRST_NORMAL;
+#define LOCAL_VARS       const GLfloat *normal_ptr = FIRST_NORMAL;
 #include "texgen_tmp.h"
 
 
@@ -2229,15 +2229,15 @@ _mesa_texture_combine(const GLcontext *ctx,
 	     */
             RGBshift = 6;
             for (i = 0; i < n; i++) {
-               GLuint dot = (PROD(arg0[i][RCOMP] - 128,
-				  arg1[i][RCOMP] - 128) +
-			     PROD(arg0[i][GCOMP] - 128,
-				  arg1[i][GCOMP] - 128) +
-			     PROD(arg0[i][BCOMP] - 128,
-				  arg1[i][BCOMP] - 128)) >> RGBshift;
-               rgba[i][RCOMP] = (GLubyte) MIN2(dot, 255);
-               rgba[i][GCOMP] = (GLubyte) MIN2(dot, 255);
-               rgba[i][BCOMP] = (GLubyte) MIN2(dot, 255);
+               GLint dot = (S_PROD((GLint) arg0[i][RCOMP] - 128,
+                                   (GLint) arg1[i][RCOMP] - 128) +
+                            S_PROD((GLint) arg0[i][GCOMP] - 128,
+                                   (GLint) arg1[i][GCOMP] - 128) +
+                            S_PROD((GLint) arg0[i][BCOMP] - 128,
+                                   (GLint) arg1[i][BCOMP] - 128)) >> RGBshift;
+               rgba[i][RCOMP] = (GLubyte) CLAMP(dot, 0, 255);
+               rgba[i][GCOMP] = (GLubyte) CLAMP(dot, 0, 255);
+               rgba[i][BCOMP] = (GLubyte) CLAMP(dot, 0, 255);
             }
          }
          break;

@@ -45,7 +45,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "X86/common_x86_asm.h"
 #endif
 
-#define R128_DATE	"20010125"
+#define R128_DATE	"20010130"
 
 
 /* Return the width and height of the current color buffer.
@@ -70,10 +70,10 @@ static const GLubyte *r128DDGetString( GLcontext *ctx, GLenum name )
 
    switch ( name ) {
    case GL_VENDOR:
-      return "VA Linux Systems, Inc.";
+      return (const GLubyte *)"VA Linux Systems, Inc.";
 
    case GL_RENDERER:
-      sprintf((void *)buffer, "Mesa DRI Rage128 " R128_DATE );
+      sprintf( (void *)buffer, "Mesa DRI Rage128 " R128_DATE );
 
       /* Append any chipset-specific information.
        */

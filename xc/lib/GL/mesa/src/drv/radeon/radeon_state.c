@@ -511,7 +511,8 @@ static void radeonDDLightModelfv( GLcontext *ctx, GLenum pname,
 
       FLUSH_BATCH( rmesa );
 
-      if ( ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR ) {
+      if ( ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR &&
+           ctx->Light.Enabled && ctx->Texture.ReallyEnabled) {
 	 p |=  RADEON_SPECULAR_ENABLE;
       } else {
 	 p &= ~RADEON_SPECULAR_ENABLE;
@@ -804,6 +805,22 @@ static void radeonDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 	 rmesa->Fallback &= ~RADEON_FALLBACK_LOGICOP;
       }
       break;
+
+   case GL_LIGHTING:
+      {
+         GLuint p = rmesa->setup.pp_cntl;
+         if ( ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR &&
+              ctx->Light.Enabled && ctx->Texture.ReallyEnabled) {
+            p |=  RADEON_SPECULAR_ENABLE;
+         } else {
+            p &= ~RADEON_SPECULAR_ENABLE;
+         }
+         if ( rmesa->setup.pp_cntl != p ) {
+            rmesa->setup.pp_cntl = p;
+            rmesa->dirty |= RADEON_UPLOAD_CONTEXT;
+         }
+         break;
+      }
 
    case GL_SCISSOR_TEST:
       FLUSH_BATCH( rmesa );

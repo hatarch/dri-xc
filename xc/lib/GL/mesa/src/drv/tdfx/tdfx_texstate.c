@@ -1516,6 +1516,12 @@ static void setupTextureSingleTMU(GLcontext * ctx, GLuint unit)
    GLenum envMode, baseFormat;
 
    tObj = ctx->Texture.Unit[unit].CurrentD[2];
+
+   if (!tObj->Image[tObj->BaseLevel]) {
+      fprintf(stderr, "tObj->Image[BaseLevel] is nil, how did this happen?!?\n");
+      return;
+   }
+
    if (tObj->Image[tObj->BaseLevel]->Border > 0) {
       fxMesa->Fallback |= TDFX_FALLBACK_TEXTURE_BORDER;
       return;
