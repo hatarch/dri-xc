@@ -64,6 +64,7 @@ r128ScreenPtr r128CreateScreen(__DRIscreenPrivate *sPriv)
 {
     r128ScreenPtr    r128Screen;
     R128DRIPtr       r128DRIPriv = (R128DRIPtr)sPriv->pDevPriv;
+    int cpp;
 
     /* Allocate the private area */
     r128Screen = (r128ScreenPtr)Xmalloc(sizeof(*r128Screen));
@@ -183,6 +184,8 @@ r128ScreenPtr r128CreateScreen(__DRIscreenPrivate *sPriv)
 				    r128Screen->bpp :
 				    r128Screen->depth);
 
+    cpp                          = r128Screen->bpp / 8;
+
     r128Screen->fb               = sPriv->pFB;
     r128Screen->fbOffset         = sPriv->fbOrigin;
     r128Screen->fbStride         = sPriv->fbStride;
@@ -192,25 +195,22 @@ r128ScreenPtr r128CreateScreen(__DRIscreenPrivate *sPriv)
     r128Screen->frontY           = r128DRIPriv->fbY;
     r128Screen->frontOffset      = (r128DRIPriv->fbY *
 				    r128Screen->fbStride +
-				    r128DRIPriv->fbX *
-				    (r128Screen->bpp / 8));
-    r128Screen->frontPitch       = r128DRIPriv->width;
+				    r128DRIPriv->fbX * cpp);
+    r128Screen->frontPitch       = r128Screen->fbStride / cpp;
 
     r128Screen->backX            = r128DRIPriv->backX;
     r128Screen->backY            = r128DRIPriv->backY;
     r128Screen->backOffset       = (r128DRIPriv->backY *
 				    r128Screen->fbStride +
-				    r128Screen->backX *
-				    (r128Screen->bpp / 8));
-    r128Screen->backPitch        = r128DRIPriv->width;
+				    r128Screen->backX * cpp);
+    r128Screen->backPitch        = r128Screen->fbStride / cpp;
 
     r128Screen->depthX           = r128DRIPriv->depthX;
     r128Screen->depthY           = r128DRIPriv->depthY;
     r128Screen->depthOffset      = (r128DRIPriv->depthY *
 				    r128Screen->fbStride +
-				    r128Screen->depthX *
-				    (r128Screen->bpp / 8));
-    r128Screen->depthPitch       = r128DRIPriv->width;
+				    r128Screen->depthX * cpp);
+    r128Screen->depthPitch       = r128Screen->fbStride / cpp;
 
     r128Screen->texOffset[R128_LOCAL_TEX_HEAP]     = (r128DRIPriv->textureY *
 						      r128Screen->fbStride +
@@ -232,16 +232,6 @@ r128ScreenPtr r128CreateScreen(__DRIscreenPrivate *sPriv)
 	    r128DRIPriv->log2AGPTexGran;
 	r128Screen->NRTexHeaps                     = R128_NR_TEX_HEAPS;
     }
-
-#if 1
-    /* FIXME: For testing only */
-    if (getenv("LIBGL_SHOW_BUFFERS")) {
-	r128Screen->backX        = 0;
-	r128Screen->backY        = r128DRIPriv->height/2;
-	r128Screen->depthX       = r128DRIPriv->width/2;
-	r128Screen->depthY       = r128DRIPriv->height/2;
-    }
-#endif
 
     r128Screen->CCEMode          = r128DRIPriv->CCEMode;
     r128Screen->CCEFifoSize      = r128DRIPriv->CCEFifoSize;

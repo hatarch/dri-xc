@@ -46,37 +46,37 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #define TEX0								\
 do {									\
-   v->vert1.tu0 = tc0[i][0];						\
-   v->vert1.tv0 = tc0[i][1];						\
+   v->v.tu0 = tc0[i][0];						\
+   v->v.tv0 = tc0[i][1];						\
 } while (0)
 
 #define TEX1								\
 do {									\
-   v->vert2.tu1 = tc1[i][0];						\
-   v->vert2.tv1 = tc1[i][1];						\
+   v->v.tu1 = tc1[i][0];						\
+   v->v.tv1 = tc1[i][1];						\
 } while (0)
 
 #define SPC								\
 do {									\
    GLubyte *spec = &(VB->Spec[0][i][0]);				\
-   v->vert1.specular.blue  = spec[2];					\
-   v->vert1.specular.green = spec[1];					\
-   v->vert1.specular.red   = spec[0];					\
+   v->v.specular.blue  = spec[2];					\
+   v->v.specular.green = spec[1];					\
+   v->v.specular.red   = spec[0];					\
 } while (0)
 
 #define FOG								\
 do {									\
    GLubyte *spec = &(VB->Spec[0][i][0]);				\
-   v->vert1.specular.alpha = spec[3];					\
+   v->v.specular.alpha = spec[3];					\
 } while (0)
 
 #define COL								\
 do {									\
    GLubyte *col = &(VB->Color[0]->data[i][0]);				\
-   v->vert1.color.blue  = col[2];					\
-   v->vert1.color.green = col[1];					\
-   v->vert1.color.red   = col[0];					\
-   v->vert1.color.alpha = col[3];					\
+   v->v.color.blue  = col[2];						\
+   v->v.color.green = col[1];						\
+   v->v.color.red   = col[0];						\
+   v->v.color.alpha = col[3];						\
 } while (0)
 
 #define TEX0_4								\
@@ -86,9 +86,9 @@ do {									\
       v = &(R128_DRIVER_DATA(VB)->verts[start]);			\
       for (i = start; i < end; i++, v++)   {				\
 	 float oow = 1.0 / tc[i][3];					\
-	 v->vert1.rhw *= tc[i][3];					\
-	 v->vert1.tu0 *= oow;						\
-	 v->vert1.tv0 *= oow;						\
+	 v->v.rhw *= tc[i][3];						\
+	 v->v.tu0 *= oow;						\
+	 v->v.tv0 *= oow;						\
       }									\
    }									\
 } while (0)
@@ -102,9 +102,9 @@ do {									\
       v = &(R128_DRIVER_DATA(VB)->verts[start]);			\
       for (i = start; i < end; i++, v++)   {				\
 	 float oow = 1.0 / tc[i][3];					\
-	 v->vert3.rhw2 *= tc[i][3];					\
-	 v->vert3.tu1 *= oow;						\
-	 v->vert3.tv1 *= oow;						\
+	 v->v.rhw2 *= tc[i][3];						\
+	 v->v.tu1 *= oow;						\
+	 v->v.tv1 *= oow;						\
       }									\
    }									\
 } while (0)
@@ -112,10 +112,10 @@ do {									\
 #define COORD								\
 do {									\
    GLfloat *win = VB->Win.data[i];					\
-   v->vert3.x =                   win[0];				\
-   v->vert3.y =      r128height - win[1];				\
-   v->vert3.z =           scale * win[2];				\
-   v->vert3.rhw = v->vert3.rhw2 = win[3];				\
+   v->v.x =               win[0];					\
+   v->v.y =  r128height - win[1];					\
+   v->v.z =       scale * win[2];					\
+   v->v.rhw = v->v.rhw2 = win[3];					\
 } while (0)
 
 #else /* USE_RHW2 */
@@ -125,10 +125,10 @@ do {									\
 #define COORD								\
 do {									\
     GLfloat *win = VB->Win.data[i];					\
-    v->vert1.x =                win[0];					\
-    v->vert1.y =   r128height - win[1];					\
-    v->vert1.z =        scale * win[2];					\
-    v->vert1.rhw =              win[3];					\
+    v->v.x =                win[0];					\
+    v->v.y =   r128height - win[1];					\
+    v->v.z =        scale * win[2];					\
+    v->v.rhw =              win[3];					\
 } while (0)								\
 
 #endif /* USE_RHW2 */

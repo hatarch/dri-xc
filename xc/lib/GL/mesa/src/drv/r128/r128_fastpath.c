@@ -56,9 +56,9 @@ struct r128_fast_tab {
    void (*interp)( GLfloat t, GLfloat *O, const GLfloat *I, const GLfloat *J );
 };
 
-#define POINT(x)   r128DrawPointVB(r128ctx, &vert[x], psize)
-#define LINE(x,y)  r128DrawLineVB(r128ctx, &vert[x], &vert[y], lwidth)
-#define TRI(x,y,z) r128DrawTriangleVB(r128ctx, &vert[x], &vert[y], &vert[z])
+#define POINT(x)   r128_draw_point( r128ctx, &vert[x], psize )
+#define LINE(x,y)  r128_draw_line( r128ctx, &vert[x], &vert[y], lwidth )
+#define TRI(x,y,z) r128_draw_triangle( r128ctx, &vert[x], &vert[y], &vert[z] )
 
 /* Direct, and no clipping required.  The clip funcs have not been
   written yet, so this is only useful for the fast path. */

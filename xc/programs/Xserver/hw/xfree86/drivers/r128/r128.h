@@ -226,13 +226,6 @@ typedef struct {
     int               datatype;
     CARD32            dp_gui_master_cntl;
 
-				/* Saved scissor values */
-    CARD32            sc_left;
-    CARD32            sc_right;
-    CARD32            sc_top;
-    CARD32            sc_bottom;
-    CARD32            aux_sc_cntl;
-
 				/* Saved values for ScreenToScreenCopy */
     int               xdir;
     int               ydir;
@@ -331,6 +324,14 @@ typedef struct {
     int               textureY;
     int               textureSize;
     int               log2TexGran;
+
+				/* Saved scissor values */
+    CARD32            sc_left;
+    CARD32            sc_right;
+    CARD32            sc_top;
+    CARD32            sc_bottom;
+    CARD32            aux_sc_cntl;
+
 #endif
 } R128InfoRec, *R128InfoPtr;
 

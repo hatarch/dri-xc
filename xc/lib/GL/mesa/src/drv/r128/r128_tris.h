@@ -50,7 +50,7 @@ extern void r128DDTriangleFuncsInit(void);
 #define R128_FALLBACK_BIT	0x10
 
 /* Draw a triangle from the vertices in the vertex buffer */
-static __inline void r128DrawTriangleVB( r128ContextPtr r128ctx,
+static __inline void r128_draw_triangle( r128ContextPtr r128ctx,
 					 r128Vertex *v0,
 					 r128Vertex *v1,
 					 r128Vertex *v2 )
@@ -92,7 +92,7 @@ static __inline void r128DrawTriangleVB( r128ContextPtr r128ctx,
 }
 
 /* Draw a line from the vertices in the vertex buffer */
-static __inline void r128DrawLineVB( r128ContextPtr r128ctx,
+static __inline void r128_draw_line( r128ContextPtr r128ctx,
 				     r128Vertex *tmp0,
 				     r128Vertex *tmp1,
 				     float width )
@@ -102,8 +102,8 @@ static __inline void r128DrawLineVB( r128ContextPtr r128ctx,
     float dx, dy, ix, iy;
     int j;
 
-    dx = tmp0->vert1.x - tmp1->vert1.x;
-    dy = tmp0->vert1.y - tmp1->vert1.y;
+    dx = tmp0->v.x - tmp1->v.x;
+    dy = tmp0->v.y - tmp1->v.y;
 
     ix = width * .5; iy = 0;
 
@@ -114,82 +114,82 @@ static __inline void r128DrawLineVB( r128ContextPtr r128ctx,
         iy = ix; ix = 0;
     }
 
-    *(float *)&vb[0] = tmp0->vert1.x - ix;
-    *(float *)&vb[1] = tmp0->vert1.y - iy;
+    *(float *)&vb[0] = tmp0->v.x - ix;
+    *(float *)&vb[1] = tmp0->v.y - iy;
     for (j = 2 ; j < vertsize ; j++)
         vb[j] = tmp0->ui[j];
     vb += vertsize;
 
-    *(float *)&vb[0] = tmp1->vert1.x + ix;
-    *(float *)&vb[1] = tmp1->vert1.y + iy;
+    *(float *)&vb[0] = tmp1->v.x + ix;
+    *(float *)&vb[1] = tmp1->v.y + iy;
     for (j = 2 ; j < vertsize ; j++)
         vb[j] = tmp1->ui[j];
     vb += vertsize;
 
-    *(float *)&vb[0] = tmp0->vert1.x + ix;
-    *(float *)&vb[1] = tmp0->vert1.y + iy;
+    *(float *)&vb[0] = tmp0->v.x + ix;
+    *(float *)&vb[1] = tmp0->v.y + iy;
     for (j = 2 ; j < vertsize ; j++)
         vb[j] = tmp0->ui[j];
     vb += vertsize;
 
-    *(float *)&vb[0] = tmp0->vert1.x - ix;
-    *(float *)&vb[1] = tmp0->vert1.y - iy;
+    *(float *)&vb[0] = tmp0->v.x - ix;
+    *(float *)&vb[1] = tmp0->v.y - iy;
     for (j = 2 ; j < vertsize ; j++)
         vb[j] = tmp0->ui[j];
     vb += vertsize;
 
-    *(float *)&vb[0] = tmp1->vert1.x - ix;
-    *(float *)&vb[1] = tmp1->vert1.y - iy;
+    *(float *)&vb[0] = tmp1->v.x - ix;
+    *(float *)&vb[1] = tmp1->v.y - iy;
     for (j = 2 ; j < vertsize ; j++)
         vb[j] = tmp1->ui[j];
     vb += vertsize;
 
-    *(float *)&vb[0] = tmp1->vert1.x + ix;
-    *(float *)&vb[1] = tmp1->vert1.y + iy;
+    *(float *)&vb[0] = tmp1->v.x + ix;
+    *(float *)&vb[1] = tmp1->v.y + iy;
     for (j = 2 ; j < vertsize ; j++)
         vb[j] = tmp1->ui[j];
 }
 
 /* Draw a point from the vertices in the vertex buffer */
-static __inline void r128DrawPointVB( r128ContextPtr r128ctx,
+static __inline void r128_draw_point( r128ContextPtr r128ctx,
 				      r128Vertex *tmp, float sz )
 {
     int vertsize = r128ctx->vertsize;
     CARD32 *vb = r128AllocVertexDwordsInline( r128ctx, 6 * vertsize );
     int j;
 
-    *(float *)&vb[0] = tmp->vert1.x - sz;
-    *(float *)&vb[1] = tmp->vert1.y - sz;
+    *(float *)&vb[0] = tmp->v.x - sz;
+    *(float *)&vb[1] = tmp->v.y - sz;
     for (j = 2 ; j < vertsize ; j++)
 	vb[j] = tmp->ui[j];
     vb += vertsize;
 
-    *(float *)&vb[0] = tmp->vert1.x + sz;
-    *(float *)&vb[1] = tmp->vert1.y - sz;
+    *(float *)&vb[0] = tmp->v.x + sz;
+    *(float *)&vb[1] = tmp->v.y - sz;
     for (j = 2 ; j < vertsize ; j++)
 	vb[j] = tmp->ui[j];
     vb += vertsize;
 
-    *(float *)&vb[0] = tmp->vert1.x + sz;
-    *(float *)&vb[1] = tmp->vert1.y + sz;
+    *(float *)&vb[0] = tmp->v.x + sz;
+    *(float *)&vb[1] = tmp->v.y + sz;
     for (j = 2 ; j < vertsize ; j++)
 	vb[j] = tmp->ui[j];
     vb += vertsize;
 
-    *(float *)&vb[0] = tmp->vert1.x + sz;
-    *(float *)&vb[1] = tmp->vert1.y + sz;
+    *(float *)&vb[0] = tmp->v.x + sz;
+    *(float *)&vb[1] = tmp->v.y + sz;
     for (j = 2 ; j < vertsize ; j++)
 	vb[j] = tmp->ui[j];
     vb += vertsize;
 
-    *(float *)&vb[0] = tmp->vert1.x - sz;
-    *(float *)&vb[1] = tmp->vert1.y + sz;
+    *(float *)&vb[0] = tmp->v.x - sz;
+    *(float *)&vb[1] = tmp->v.y + sz;
     for (j = 2 ; j < vertsize ; j++)
 	vb[j] = tmp->ui[j];
     vb += vertsize;
 
-    *(float *)&vb[0] = tmp->vert1.x - sz;
-    *(float *)&vb[1] = tmp->vert1.y - sz;
+    *(float *)&vb[0] = tmp->v.x - sz;
+    *(float *)&vb[1] = tmp->v.y - sz;
     for (j = 2 ; j < vertsize ; j++)
 	vb[j] = tmp->ui[j];
 }
