@@ -1,0 +1,477 @@
+#include "enums.h"
+#include "types.h"
+#include "mgadd.h"
+#include "mgacontext.h"
+#include "mgaioctl.h"
+#include "mgapixel.h"
+#include "mgabuffers.h"
+
+#include "drm.h"
+#include <sys/ioctl.h>
+
+#define IS_AGP_MEM(mmesa, p) 			\
+   (mmesa->mgaScreen->agp.map <= ((char *)p) &&	\
+    mmesa->mgaScreen->agp.map +			\
+    mmesa->mgaScreen->agp.size > ((char *)p))
+#define AGP_OFFSET(mmesa, p)						\
+     (((char *)p) - mmesa->mgaScreen->agp.map )
+
+
+static GLboolean 
+check_depth_stencil_24_8( const GLcontext *ctx, GLenum type,
+			  const struct gl_pixelstore_attrib *packing,
+			  const void *pixels, GLint sz,
+			  GLint pitch )
+{
+   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
+
+   return (type == GL_UNSIGNED_INT_24_8_MESA &&
+	   ctx->Visual->DepthBits == 24 &&
+	   ctx->Visual->StencilBits == 8 &&
+	   mmesa->mgaScreen->cpp == 4 &&
+	   mmesa->hw_stencil &&
+	   !ctx->Pixel.IndexShift && 
+	   !ctx->Pixel.IndexOffset &&
+	   !ctx->Pixel.MapStencilFlag &&
+	   ctx->Pixel.DepthBias == 0.0 && 
+	   ctx->Pixel.DepthScale == 1.0 &&
+	   !packing->SwapBytes &&
+	   pitch % 32 == 0 &&
+	   pitch < 4096 &&
+	   IS_AGP_MEM(mmesa, (char *)pixels) &&
+	   IS_AGP_MEM(mmesa, (char *)pixels + sz));
+
+}
+
+static GLboolean 
+check_depth_32( const GLcontext *ctx, GLenum type,
+		const struct gl_pixelstore_attrib *packing,
+		const void *pixels, GLint sz, GLint pitch )
+{
+   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
+
+   return (type == GL_UNSIGNED_INT &&
+	   ( ctx->Visual->DepthBits == 32 || ctx->Visual->DepthBits == 24) &&
+	   mmesa->mgaScreen->cpp == 4 &&
+	   ctx->Pixel.DepthBias == 0.0 && 
+	   ctx->Pixel.DepthScale == 1.0 &&
+	   !packing->SwapBytes &&
+	   pitch % 32 == 0 &&
+	   pitch < 4096 &&
+	   IS_AGP_MEM(mmesa, (char *)pixels) &&
+	   IS_AGP_MEM(mmesa, (char *)pixels + sz));
+
+}
+
+
+static GLboolean
+check_color_32( const GLcontext *ctx, GLenum type,
+		const struct gl_pixelstore_attrib *packing,
+		const void *pixels, GLint sz, GLint pitch )
+{
+   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
+
+   return (type == GL_UNSIGNED_BYTE && 
+	   mmesa->mgaScreen->cpp == 4 && 
+	   ctx->ColorMatrix.type == MATRIX_IDENTITY && 
+	   !ctx->Pixel.ScaleOrBiasRGBA && 
+	   !ctx->Pixel.ScaleOrBiasRGBApcm && 
+	   !ctx->Pixel.MapColorFlag && 
+	   !ctx->Pixel.ColorTableEnabled && 
+	   !ctx->Pixel.PostColorMatrixColorTableEnabled && 
+	   !ctx->Pixel.MinMaxEnabled && 
+	   !ctx->Pixel.HistogramEnabled && 
+	   !packing->SwapBytes &&   
+	   !packing->LsbFirst && 
+	   pitch % 32 == 0 &&
+	   pitch < 4096 &&
+	   IS_AGP_MEM(mmesa, (char *)pixels) && 
+	   IS_AGP_MEM(mmesa, (char *)pixels + sz));
+}
+
+static GLboolean
+check_color_per_fragment_ops( const GLcontext *ctx )
+{
+   return (!(ctx->RasterMask & ~(SCISSOR_BIT|WINCLIP_BIT|MULTI_DRAW_BIT)) && 
+	   ctx->Current.RasterPosValid &&
+	   ctx->Pixel.ZoomX == 1.0F && 
+	   (ctx->Pixel.ZoomY == 1.0F || ctx->Pixel.ZoomY == -1.0F));
+}
+
+static GLboolean
+check_depth_per_fragment_ops( const GLcontext *ctx )
+{
+   return (!(ctx->RasterMask & ~(SCISSOR_BIT|WINCLIP_BIT|MULTI_DRAW_BIT)) && 
+	   ctx->Current.RasterPosValid &&
+	   ctx->Color.ColorMask[RCOMP] == 0 &&
+	   ctx->Color.ColorMask[BCOMP] == 0 &&
+	   ctx->Color.ColorMask[GCOMP] == 0 &&
+	   ctx->Color.ColorMask[ACOMP] == 0 &&
+	   ctx->Pixel.ZoomX == 1.0F && 
+	   (ctx->Pixel.ZoomY == 1.0F || ctx->Pixel.ZoomY == -1.0F));
+}
+
+static GLboolean
+check_stencil_per_fragment_ops( const GLcontext *ctx )
+{
+   return (!ctx->Pixel.IndexShift && 
+	   !ctx->Pixel.IndexOffset);
+}
+
+
+
+static GLboolean
+clip_pixelrect( const GLcontext *ctx,
+		const GLframebuffer *buffer,
+		GLint *x, GLint *y,
+		GLsizei *width, GLsizei *height,
+		GLint *skipPixels, GLint *skipRows,
+		GLint *size )
+{
+   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
+
+   *width = MIN2(*width, MAX_WIDTH); /* redundant? */
+
+   /* left clipping */
+   if (*x < buffer->Xmin) {
+      *skipPixels += (buffer->Xmin - *x);
+      *width -= (buffer->Xmin - *x);
+      *x = buffer->Xmin;
+   }
+
+   /* right clipping */
+   if (*x + *width > buffer->Xmax)
+      *width -= (*x + *width - buffer->Xmax - 1);
+
+   if (*width <= 0)
+      return GL_FALSE;
+
+   /* bottom clipping */
+   if (*y < buffer->Ymin) {
+      *skipRows += (buffer->Ymin - *y);
+      *height -= (buffer->Ymin - *y);
+      *y = buffer->Ymin;
+   }
+
+   /* top clipping */
+   if (*y + *height > buffer->Ymax)
+      *height -= (*y + *height - buffer->Ymax - 1);
+
+   if (*height <= 0)
+      return GL_FALSE;
+
+   *size = ((*y + *height - 1) * mmesa->mgaScreen->frontPitch +
+	    (*x + *width - 1) * mmesa->mgaScreen->cpp);
+   
+   return GL_TRUE;
+}
+
+
+static GLboolean
+mgaDDDrawPixels( GLcontext *ctx, 
+		 GLint x, GLint y, GLsizei width, GLsizei height,
+		 GLenum format, GLenum type,
+		 const struct gl_pixelstore_attrib *unpack,
+		 const GLvoid *pixels )
+{
+   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
+   drm_mga_blit_t blit;
+   GLint size, skipPixels, skipRows;
+   GLint pitch = unpack->RowLength ? unpack->RowLength : width;
+
+   if (!clip_pixelrect(ctx, ctx->DrawBuffer, 
+		       &x, &y, &width, &height,
+		       &skipPixels, &skipRows, &size)) {
+      return GL_TRUE;
+   }
+
+   
+   switch (format) {
+   case GL_DEPTH_STENCIL_MESA:
+      blit.dest = mmesa->mgaScreen->depthOffset;
+      blit.planemask = ~0;
+      if (!check_depth_stencil_24_8(ctx, type, unpack, pixels, size, pitch) ||
+	  !check_depth_per_fragment_ops(ctx) ||
+	  !check_stencil_per_fragment_ops(ctx))
+	 return GL_FALSE;
+      break;
+
+   case GL_DEPTH_COMPONENT:
+      blit.dest = mmesa->mgaScreen->depthOffset;
+
+      if (ctx->Visual->DepthBits == 24)
+	 blit.planemask = ~0xff;
+      else
+	 blit.planemask = ~0;
+
+      if (!check_depth_32(ctx, type, unpack, pixels, size, pitch) ||
+	  !check_depth_per_fragment_ops(ctx))
+	 return GL_FALSE;
+      break;
+
+   case GL_BGRA:
+      blit.dest = (mmesa->draw_buffer == MGA_FRONT ?
+		   mmesa->mgaScreen->frontOffset :
+		   mmesa->mgaScreen->backOffset);
+
+      blit.planemask = mgaPackColor(mmesa->mgaScreen->cpp,
+				    ctx->Color.ColorMask[RCOMP],
+				    ctx->Color.ColorMask[GCOMP],
+				    ctx->Color.ColorMask[BCOMP],
+				    ctx->Color.ColorMask[ACOMP]);
+
+      if (!check_color_32(ctx, type, unpack, pixels, size, pitch)) {
+	 return GL_FALSE;
+      }
+      if (!check_color_per_fragment_ops(ctx)) {
+	 fprintf(stderr, "fail perfragment ops\n");
+	 return GL_FALSE;
+      }
+      break;
+
+   default:
+      return GL_FALSE;
+   }
+
+   LOCK_HARDWARE( mmesa );
+
+   {
+      __DRIdrawablePrivate *dPriv = mmesa->driDrawable;
+      XF86DRIClipRectPtr pbox;
+      int nbox, retcode, i;
+
+      if (mmesa->dirty_cliprects & MGA_FRONT) 
+	 mgaUpdateRects( mmesa, MGA_FRONT );
+   
+      pbox = dPriv->pClipRects;
+      nbox = dPriv->numClipRects;
+
+
+      y = dPriv->h - y - height;
+
+      x += mmesa->drawX;
+      y += mmesa->drawY;
+      
+      blit.source = ((mmesa->mgaScreen->agp.handle + AGP_OFFSET(mmesa, pixels))
+		     | SO_srcmap_sys | SO_srcacc_agp);
+      blit.dest_pitch = mmesa->mgaScreen->frontPitch / mmesa->mgaScreen->cpp;
+      blit.source_pitch = pitch;
+      blit.delta_sx = -x;
+      blit.delta_sy = -y;
+      blit.delta_dx = 0;
+      blit.delta_dy = 0;
+      blit.height = height;
+      blit.ydir = -1;
+
+      if (0) fprintf(stderr, "XX doing drawpixel blit src_pitch %d dst_pitch %d\n", 
+		     blit.source_pitch, blit.dest_pitch);
+
+      for (i = 0 ; i < nbox ; )
+      {
+	 int nr = MIN2(i + MGA_NR_SAREA_CLIPRECTS, dPriv->numClipRects);
+	 XF86DRIClipRectRec *box = mmesa->pClipRects;	 
+	 drm_clip_rect_t *b = mmesa->sarea->boxes;
+	 int n = 0;
+
+	 for ( ; i < nr ; i++) {
+	    GLint bx = box[i].x1;
+	    GLint by = box[i].y1;
+	    GLint bw = box[i].x2 - bx;
+	    GLint bh = box[i].y2 - by;
+
+	    if (bx < x) bw -= x - bx, bx = x; 
+	    if (by < y) bh -= y - by, by = y;
+	    if (bx + bw > x + width) bw = x + width - bx;
+	    if (by + bh > y + height) bh = y + height - by;
+	    if (bw <= 0) continue;
+	    if (bh <= 0) continue;
+
+	    b->x1 = bx;
+	    b->y1 = by;
+	    b->x2 = bx + bw;
+	    b->y2 = by + bh;
+	    b++;
+	    n++;
+	 }
+
+	 mmesa->sarea->nbox = n;
+	 
+	 if (n && (retcode = ioctl(mmesa->driFd, DRM_IOCTL_MGA_BLIT, &blit))) {
+	    fprintf(stderr, "blit ioctl failed, retcode = %d\n", retcode);
+	    UNLOCK_HARDWARE( mmesa );
+	    exit(1);
+	 }
+      }
+
+        mgaUpdateLock( mmesa, DRM_LOCK_FLUSH | DRM_LOCK_QUIESCENT ); 
+   }
+
+   UNLOCK_HARDWARE( mmesa );
+   mmesa->dirty |= MGA_UPLOAD_CLIPRECTS;
+   return GL_TRUE;
+}
+
+static GLboolean 
+mgaDDReadPixels( GLcontext *ctx,  
+		 GLint x, GLint y, GLsizei width, GLsizei height,
+		 GLenum format, GLenum type, 
+		 const struct gl_pixelstore_attrib *pack,
+		 GLvoid *pixels )
+{
+   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
+   drm_mga_blit_t blit;
+   GLint size, skipPixels, skipRows;
+   GLint pitch = pack->RowLength ? pack->RowLength : width;
+   GLboolean ok;
+
+   if (!clip_pixelrect(ctx, ctx->ReadBuffer, 
+		       &x, &y, &width, &height,
+		       &skipPixels, &skipRows, &size)) {
+      return GL_TRUE;
+   }
+
+   switch (format) {
+   case GL_DEPTH_STENCIL_MESA:
+      ok = check_depth_stencil_24_8(ctx, type, pack, pixels, size, pitch);
+      blit.source = mmesa->mgaScreen->depthOffset;
+      break;
+
+   case GL_DEPTH_COMPONENT:
+      ok = check_depth_32(ctx, type, pack, pixels, size, pitch);
+      blit.source = mmesa->mgaScreen->depthOffset;
+      break;
+
+   case GL_BGRA:
+      ok = check_color_32(ctx, type, pack, pixels, size, pitch);
+      blit.source = (mmesa->draw_buffer == MGA_FRONT ?
+		     mmesa->mgaScreen->frontOffset :
+		     mmesa->mgaScreen->backOffset);
+      break;
+
+   default:
+      return GL_FALSE;
+   }
+
+   if (!ok) {
+      return GL_FALSE;
+   }
+
+
+   LOCK_HARDWARE( mmesa );
+
+   {
+      __DRIdrawablePrivate *dPriv = mmesa->driDrawable;
+      int nbox, retcode, i;
+
+      mgaUpdateLock( mmesa, DRM_LOCK_FLUSH | DRM_LOCK_QUIESCENT );  
+
+      if (mmesa->dirty_cliprects & MGA_FRONT) 
+	 mgaUpdateRects( mmesa, MGA_FRONT );
+   
+      nbox = dPriv->numClipRects;
+
+      y = dPriv->h - y - height;
+      x += mmesa->drawX;
+      y += mmesa->drawY;
+
+      blit.dest = ((mmesa->mgaScreen->agp.handle + AGP_OFFSET(mmesa, pixels)) |
+		   DO_dstmap_sys | DO_dstacc_agp);
+      blit.source_pitch = mmesa->mgaScreen->frontPitch / mmesa->mgaScreen->cpp;
+      blit.dest_pitch = pitch;
+      blit.planemask = ~0;
+      blit.delta_sx = 0;
+      blit.delta_sy = 0;
+      blit.delta_dx = -x;
+      blit.delta_dy = -y;
+      blit.height = 2*y + height;
+      blit.ydir = -1;
+      
+      if (0) fprintf(stderr, "XX doing readpixel blit src_pitch %d dst_pitch %d\n", 
+		     blit.source_pitch, blit.dest_pitch);
+
+
+
+      for (i = 0 ; i < nbox ; )
+      {
+	 int nr = MIN2(i + MGA_NR_SAREA_CLIPRECTS, dPriv->numClipRects);
+	 XF86DRIClipRectRec *box = dPriv->pClipRects;	 
+	 drm_clip_rect_t *b = mmesa->sarea->boxes;
+	 int n = 0;
+
+	 for ( ; i < nr ; i++) {
+	    GLint bx = box[i].x1;
+	    GLint by = box[i].y1;
+	    GLint bw = box[i].x2 - bx;
+	    GLint bh = box[i].y2 - by;
+
+	    if (bx < x) bw -= x - bx, bx = x; 
+	    if (by < y) bh -= y - by, by = y;
+	    if (bx + bw > x + width) bw = x + width - bx;
+	    if (by + bh > y + height) bh = y + height - by;
+	    if (bw <= 0) continue;
+	    if (bh <= 0) continue;
+
+	    b->x1 = bx;
+	    b->y1 = by;
+	    b->x2 = bx + bw;
+	    b->y2 = by + bh;
+	    b++;
+	    n++;
+	 }
+
+	 mmesa->sarea->nbox = n;
+	 
+	 if (n && (retcode = ioctl(mmesa->driFd, DRM_IOCTL_MGA_BLIT, &blit))) {
+	    fprintf(stderr, "blit ioctl failed, retcode = %d\n", retcode);
+	    UNLOCK_HARDWARE( mmesa );
+	    exit(1);
+	 }
+      }
+
+      mgaUpdateLock( mmesa, DRM_LOCK_FLUSH | DRM_LOCK_QUIESCENT );  
+   }
+
+   UNLOCK_HARDWARE( mmesa );
+
+   return GL_TRUE;
+}
+
+
+/* Stub functions - not a real allocator, always returns pointer to
+ * the same block of agp space which isn't used for anything else at
+ * present. 
+ */
+static void mgaDDFreeAgpMemory( GLcontext *ctx, void *ptr )
+{
+   (void) ptr;
+}
+
+static void *mgaDDAllocateAgpMemory( GLcontext *ctx, GLsizei size )
+{
+   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
+
+   if (size < mmesa->mgaScreen->textureSize[MGA_AGP_HEAP])
+      return mmesa->mgaScreen->texVirtual[MGA_AGP_HEAP];
+   else
+      return 0;
+}
+
+static GLint mgaDDGetAgpOffset( GLcontext *ctx, const void *ptr )
+{
+   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
+
+   if (!IS_AGP_MEM(mmesa, ptr)) 
+      return -1;
+
+   return AGP_OFFSET(mmesa, ptr);
+}
+
+
+void mgaDDInitPixelFuncs( GLcontext *ctx )
+{
+   ctx->Driver.ReadPixels = mgaDDReadPixels;
+   ctx->Driver.DrawPixels = mgaDDDrawPixels; 
+   ctx->Driver.AllocateAgpMemory = mgaDDAllocateAgpMemory;
+   ctx->Driver.GetAgpOffset = mgaDDGetAgpOffset;
+   ctx->Driver.FreeAgpMemory = mgaDDFreeAgpMemory;
+}
