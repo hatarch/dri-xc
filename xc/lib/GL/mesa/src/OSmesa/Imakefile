@@ -224,8 +224,9 @@ XCOMM Disabling 3Dnow code for the time being.
 	UOBJS = $(MESAOBJS) $(ASMOBJS)
         DONES = DONE
 
+#if !GlxUseBuiltInDRIDriver
  REQUIREDLIBS += -L../../.. -lGL
-
+#endif
 
 #include <Library.tmpl>
 
