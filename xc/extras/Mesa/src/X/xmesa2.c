@@ -4291,7 +4291,7 @@ static void read_color_span( const GLcontext *ctx,
       XMesaImage *span = NULL;
       int error;
 #ifdef XFree86Server
-      span = XMesaCreateImage(GET_VISUAL_DEPTH(xmesa->xm_visual), n, 1, NULL);
+      span = XMesaCreateImage(xmesa->xm_visual->BitsPerPixel, n, 1, NULL);
       span->data = (char *)MALLOC(span->height * span->bytes_per_line);
       error = (!span->data);
       (*xmesa->display->GetImage)(source->buffer,

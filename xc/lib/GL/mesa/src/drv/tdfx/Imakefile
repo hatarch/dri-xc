@@ -79,7 +79,8 @@ LinkSourceFile(fxvs_tmp.h, ../../../../../../extras/Mesa/src/FX)
 		fxglidew.o fxpipeline.o fxrender.o fxsanity.o fxsetup.o \
 		fxtexman.o fxtrifuncs.o fxvsetup.o
 
-     MESASRCS = ../../accum.c \
+     MESASRCS = ../../aatriangle.c \
+		../../accum.c \
 		../../alpha.c \
 		../../alphabuf.c \
 		../../attrib.c \
@@ -136,6 +137,7 @@ LinkSourceFile(fxvs_tmp.h, ../../../../../../extras/Mesa/src/FX)
 		../../texobj.c \
 		../../texstate.c \
 		../../texture.c \
+		../../texutil.c \
 		../../translate.c \
 		../../triangle.c \
 		../../varray.c \
@@ -152,7 +154,8 @@ LinkSourceFile(fxvs_tmp.h, ../../../../../../extras/Mesa/src/FX)
 		../../zoom.c \
 		../../X86/common_x86.c
 
-     MESAOBJS = ../../accum.o \
+     MESAOBJS = ../../aatriangle.o \
+		../../accum.o \
 		../../alpha.o \
 		../../alphabuf.o \
 		../../attrib.o \
@@ -207,6 +210,7 @@ LinkSourceFile(fxvs_tmp.h, ../../../../../../extras/Mesa/src/FX)
 		../../texobj.o \
 		../../texstate.o \
 		../../texture.o \
+		../../texutil.o \
 		../../translate.o \
 		../../triangle.o \
 		../../varray.o \
@@ -274,7 +278,7 @@ XCOMM Disabling 3Dnow code for the time being.
 	 SRCS = $(DRISRCS) $(DRMSRCS) $(TDFXSRCS) $(MESASRCS) $(ASMSRCS)
 	 OBJS = $(DRIOBJS) $(DRMOBJS) $(TDFXOBJS) $(MESAOBJS) $(ASMOBJS)
 
-REQUIREDLIBS += -lglide3x
+REQUIREDLIBS += -lglide3x -lm
 
 #if !GlxUseBuiltInDRIDriver
 #undef DoNormalLib NormalLibGlx

@@ -68,6 +68,9 @@ _mesa_LogicOp( GLenum opcode )
          gl_error( ctx, GL_INVALID_ENUM, "glLogicOp" );
 	 return;
    }
+   
+   if (ctx->Driver.LogicOpcode)
+      ctx->Driver.LogicOpcode( ctx, opcode );
 }
 
 

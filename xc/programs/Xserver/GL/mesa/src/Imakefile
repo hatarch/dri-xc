@@ -7,6 +7,9 @@ XCOMM $XFree86: xc/programs/Xserver/GL/mesa/src/Imakefile,v 1.13 2000/03/02 16:0
 
       SUBDIRS = X
 
+LinkSourceFile(aatriangle.c,../../../../../extras/Mesa/src)
+LinkSourceFile(aatriangle.h,../../../../../extras/Mesa/src)
+LinkSourceFile(aatritemp.h,../../../../../extras/Mesa/src)
 LinkSourceFile(accum.c,../../../../../extras/Mesa/src)
 LinkSourceFile(accum.h,../../../../../extras/Mesa/src)
 LinkSourceFile(all.h,../../../../../extras/Mesa/src)
@@ -184,7 +187,8 @@ LinkSourceFile(xform_tmp.h,../../../../../extras/Mesa/src)
 LinkSourceFile(zoom.c,../../../../../extras/Mesa/src)
 LinkSourceFile(zoom.h,../../../../../extras/Mesa/src)
 
-    CORE_SRCS = accum.c \
+    CORE_SRCS = aatriangle.c \
+		accum.c \
 		alpha.c \
 		alphabuf.c \
                 attrib.c \
@@ -257,7 +261,8 @@ LinkSourceFile(zoom.h,../../../../../extras/Mesa/src)
 		xform.c \
 		zoom.c
 
-    CORE_OBJS = accum.o \
+    CORE_OBJS = aatriangle.o \
+		accum.o \
 		alpha.o \
 		alphabuf.o \
                 attrib.o \

@@ -227,6 +227,9 @@ void gl_write_index_span( GLcontext *ctx,
       if (_mesa_depth_test_span( ctx, n, x, y, z, mask )==0)  return;
    }
 
+   /* if we get here, something passed the depth test */
+   ctx->OcclusionResult = GL_TRUE;
+
    if (ctx->RasterMask & MULTI_DRAW_BIT) {
       /* draw to zero or two or more buffers */
       multi_write_index_span( ctx, n, x, y, index, mask );
@@ -286,6 +289,9 @@ void gl_write_monoindex_span( GLcontext *ctx,
       /* regular depth testing */
       if (_mesa_depth_test_span( ctx, n, x, y, z, mask )==0)  return;
    }
+
+   /* if we get here, something passed the depth test */
+   ctx->OcclusionResult = GL_TRUE;
 
    if (ctx->Color.DrawBuffer == GL_NONE) {
       /* write no pixels */
@@ -486,6 +492,9 @@ void gl_write_rgba_span( GLcontext *ctx,
       }
    }
 
+   /* if we get here, something passed the depth test */
+   ctx->OcclusionResult = GL_TRUE;
+
    if (ctx->RasterMask & MULTI_DRAW_BIT) {
       multi_write_rgba_span( ctx, n, x, y,
 			     (const GLubyte (*)[4]) rgba, 
@@ -595,6 +604,9 @@ void gl_write_monocolor_span( GLcontext *ctx,
          write_all = GL_FALSE;
       }
    }
+
+   /* if we get here, something passed the depth test */
+   ctx->OcclusionResult = GL_TRUE;
 
    if (ctx->Color.DrawBuffer == GL_NONE) {
       /* write no pixels */
@@ -724,7 +736,7 @@ void gl_write_texture_span( GLcontext *ctx,
 
    if (primitive==GL_BITMAP || (ctx->RasterMask & MULTI_DRAW_BIT)) {
       /* must make a copy of the colors since they may be modified */
-      MEMCPY(rgbaBackup, rgbaIn, 4 * sizeof(GLubyte));
+      MEMCPY(rgbaBackup, rgbaIn, 4 * n * sizeof(GLubyte));
       rgba = rgbaBackup;
    }
    else {
@@ -784,6 +796,9 @@ void gl_write_texture_span( GLcontext *ctx,
          write_all = GL_FALSE;
       }
    }
+
+   /* if we get here, something passed the depth test */
+   ctx->OcclusionResult = GL_TRUE;
 
    if (ctx->RasterMask & MULTI_DRAW_BIT) {
       multi_write_rgba_span( ctx, n, x, y, (const GLubyte (*)[4])rgba, 
@@ -848,7 +863,7 @@ gl_write_multitexture_span( GLcontext *ctx, GLuint texUnits,
 
    if (primitive==GL_BITMAP || (ctx->RasterMask & MULTI_DRAW_BIT)) {
       /* must make a copy of the colors since they may be modified */
-      MEMCPY(rgbaBackup, rgbaIn, 4 * sizeof(GLubyte));
+      MEMCPY(rgbaBackup, rgbaIn, 4 * n * sizeof(GLubyte));
       rgba = rgbaBackup;
    }
    else {
@@ -912,8 +927,12 @@ gl_write_multitexture_span( GLcontext *ctx, GLuint texUnits,
       }
    }
 
+   /* if we get here, something passed the depth test */
+   ctx->OcclusionResult = GL_TRUE;
+
    if (ctx->RasterMask & MULTI_DRAW_BIT) {
-      multi_write_rgba_span( ctx, n, x, y, (const GLubyte (*)[4]) rgba, write_all ? Null : mask );
+      multi_write_rgba_span( ctx, n, x, y, (const GLubyte (*)[4]) rgba,
+                             write_all ? Null : mask );
    }
    else {
       /* normal: write to exactly one buffer */

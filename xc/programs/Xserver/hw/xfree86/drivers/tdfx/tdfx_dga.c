@@ -76,7 +76,7 @@ SECOND_PASS:
     currentMode->xViewportStep = (3 - pTDFX->cpp);
     currentMode->yViewportStep = 1;
     currentMode->viewportFlags = DGA_FLIP_RETRACE;
-    currentMode->offset = 0;
+    currentMode->offset = pTDFX->fbOffset;
     currentMode->address = pTDFX->FbBase;
 
     if (oneMore) { /* first one is narrow width */
