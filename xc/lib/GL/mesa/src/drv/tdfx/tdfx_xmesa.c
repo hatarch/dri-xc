@@ -76,8 +76,8 @@ tdfxInitDriver( __DRIscreenPrivate *sPriv )
 
    /* Check the DRI version */
    if ( XF86DRIQueryVersion( sPriv->display, &major, &minor, &patch ) ) {
-      if ( major != 3 ||
-	   minor != 0 ||
+      if ( major != 4 ||
+	   minor < 0 ||
 	   patch < 0 ) {
 	 sprintf( msg,
 		  "3dfx DRI driver expected DRI version 3.0.x "
@@ -90,7 +90,7 @@ tdfxInitDriver( __DRIscreenPrivate *sPriv )
 
    /* Check that the DDX driver version is compatible */
    if ( sPriv->ddxMajor != 1 ||
-	sPriv->ddxMinor != 0 ||
+	sPriv->ddxMinor < 0 ||
 	sPriv->ddxPatch < 0 ) {
       sprintf( msg,
 	       "3dfx DRI driver expected DDX driver version 1.0.x "
@@ -102,7 +102,7 @@ tdfxInitDriver( __DRIscreenPrivate *sPriv )
 
    /* Check that the DRM driver version is compatible */
    if ( sPriv->drmMajor != 1 ||
-	sPriv->drmMinor != 0 ||
+	sPriv->drmMinor < 0 ||
 	sPriv->drmPatch < 0 ) {
       sprintf( msg,
 	       "3dfx DRI driver expected DRM driver version 1.0.x "
@@ -308,8 +308,6 @@ tdfxMakeCurrent( __DRIcontextPrivate *driContextPriv,
 
 	 UNLOCK_HARDWARE( fxMesa );
       }
-
-      assert( ctx == ((tdfxContextPtr) driContextPriv)->glCtx );
 
       _mesa_make_current2( ctx,
                            (GLframebuffer *) driDrawPriv->driverPrivate,
