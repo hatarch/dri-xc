@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/dri/dri_util.c,v 1.1 2002/02/22 21:32:52 dawes Exp $ */
+/* $XFree86$ */
 /**************************************************************************
 
 Copyright 1998-1999 Precision Insight, Inc., Cedar Park, Texas.
@@ -60,6 +60,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #ifdef GLX_DIRECT_RENDERING
 
 #include <assert.h>
+#include <stdarg.h>
 #include <unistd.h>
 #include <X11/Xlibint.h>
 #include <Xext.h>
@@ -118,42 +119,37 @@ __driUtilMessage(const char *f, ...)
 
 /*****************************************************************/
 
+
 /*
- * Return pointer to the __GLXvisualConfig specified by dpy, scrn and vid.
- * Return NULL if not found.
+ * Initialize a __GLcontextModes structure with the GLX parameters
+ * specified by the given visual ID.  Too bad that the __GLXvisualConfig
+ * and __GLcontextModes structures are so similar, but separate.
  */
-static __GLXvisualConfig *
-__driFindGlxConfig(Display *dpy, int scrn, VisualID vid)
+static GLboolean
+findConfigMode(Display *dpy, int scrn, VisualID vid, __GLcontextModes *modes)
 {
-    __GLXdisplayPrivate *priv;
-    __GLXscreenConfigs *glxScrnConfigs;
-    __GLXvisualConfig *glxConfigs;
-    int numConfigs, i;
+    const __GLXvisualConfig *config;
+    const __DRIscreen *pDRIScreen;
+    const __DRIscreenPrivate *screenPriv;
+    int i;
 
-    priv = __glXInitialize(dpy);
-    assert(priv);
+    pDRIScreen = __glXFindDRIScreen(dpy, scrn);
+    if (!pDRIScreen)
+        return GL_FALSE;
+    screenPriv = (const __DRIscreenPrivate *) pDRIScreen->private;
 
-    glxScrnConfigs = priv->screenConfigs;
-    assert(glxScrnConfigs);
-
-    numConfigs = glxScrnConfigs[scrn].numConfigs;
-    glxConfigs = glxScrnConfigs[scrn].configs;
-
-    for (i = 0; i < numConfigs; i++) {
-        if (glxConfigs[i].vid == vid) {
-            return glxConfigs +i;
+    /* Search list of configs for matching vid */
+    config = NULL;
+    for (i = 0; i < screenPriv->numConfigs; i++) {
+        if (screenPriv->configs[i].vid == vid) {
+            config = screenPriv->configs + i;
+            break;
         }
     }
-    return NULL;
-}
+    if (!config)
+        return GL_FALSE;
 
-
-/* This function comes from programs/Xserver/GL/glx/glxcmds.c
- */
-static void
-__glXFormatGLModes(__GLcontextModes *modes, const __GLXvisualConfig *config)
-{
-    /*__glXMemset(modes, 0, sizeof(__GLcontextModes));*/
+    /* return mode parameters */
     memset(modes, 0, sizeof(__GLcontextModes));
 
     modes->rgbMode = (config->rgba != 0);
@@ -187,8 +183,9 @@ __glXFormatGLModes(__GLcontextModes *modes, const __GLXvisualConfig *config)
     modes->stencilBits = config->stencilSize;
 
     modes->numAuxBuffers = 0;	/* XXX: should be picked up from the visual */
-
     modes->level = config->level;
+
+    return GL_TRUE;
 }
 
 
@@ -244,6 +241,7 @@ static Bool __driWindowExists(Display *dpy, GLXDrawable draw)
     XWindowAttributes xwa;
     int (*oldXErrorHandler)(Display *, XErrorEvent *);
 
+    XSync(dpy, GL_FALSE);
     __driWindowExistsFlag = GL_TRUE;
     oldXErrorHandler = XSetErrorHandler(__driWindowExistsErrorHandler);
     XGetWindowAttributes(dpy, draw, &xwa); /* dummy request */
@@ -261,7 +259,7 @@ static void __driGarbageCollectDrawables(void *drawHash)
 	do {
 	    __DRIdrawablePrivate *pdp = (__DRIdrawablePrivate *)pdraw->private;
 	    dpy = pdp->driScreenPriv->display;
-	    XSync(dpy, GL_FALSE);
+            /* XXX someday, use libGL's __glXWindowExists() function */
 	    if (!__driWindowExists(dpy, draw)) {
 		/* Destroy the local drawable data in the hash table, if the
 		   drawable no longer exists in the Xserver */
@@ -485,7 +483,7 @@ static Bool driBindContext2(Display *dpy, int scrn,
     */
     if (!pdp->pStamp || *pdp->pStamp != pdp->lastStamp) {
 	DRM_SPINLOCK(&psp->pSAREA->drawable_lock, psp->drawLockID);
-	__driUtilUpdateDrawableInfo(dpy, scrn, pdp);
+	__driUtilUpdateDrawableInfo(pdp);
 	DRM_SPINUNLOCK(&psp->pSAREA->drawable_lock, psp->drawLockID);
     }
 
@@ -585,8 +583,7 @@ static Bool driBindContext(Display *dpy, int scrn,
  * info.
  */
 void
-__driUtilUpdateDrawableInfo(Display *dpy, int scrn,
-                            __DRIdrawablePrivate *pdp)
+__driUtilUpdateDrawableInfo(__DRIdrawablePrivate *pdp)
 {
     __DRIscreenPrivate *psp;
     __DRIcontextPrivate *pcp = pdp->driContextPriv;
@@ -612,7 +609,7 @@ __driUtilUpdateDrawableInfo(Display *dpy, int scrn,
 
     DRM_SPINUNLOCK(&psp->pSAREA->drawable_lock, psp->drawLockID);
 
-    if (!XF86DRIGetDrawableInfo(dpy, scrn, pdp->draw,
+    if (!XF86DRIGetDrawableInfo(pdp->display, pdp->screen, pdp->draw,
 				&pdp->index, &pdp->lastStamp,
 				&pdp->x, &pdp->y, &pdp->w, &pdp->h,
 				&pdp->numClipRects, &pdp->pClipRects,
@@ -621,19 +618,34 @@ __driUtilUpdateDrawableInfo(Display *dpy, int scrn,
 				&pdp->numBackClipRects,
 				&pdp->pBackClipRects
                                 )) {
+	/* Error -- eg the window may have been destroyed.  Keep going
+	 * with no cliprects.
+	 */
+        pdp->pStamp = &pdp->lastStamp; /* prevent endless loop */
 	pdp->numClipRects = 0;
 	pdp->pClipRects = NULL;
 	pdp->numBackClipRects = 0;
 	pdp->pBackClipRects = 0;
-	/* ERROR!!! */
     }
+    else
+       pdp->pStamp = &(psp->pSAREA->drawableTable[pdp->index].stamp);
 
     DRM_SPINLOCK(&psp->pSAREA->drawable_lock, psp->drawLockID);
 
-    pdp->pStamp = &(psp->pSAREA->drawableTable[pdp->index].stamp);
 }
 
 /*****************************************************************/
+
+/*
+ * Called directly from glXSwapBuffers().
+ */
+static void driSwapBuffers( Display *dpy, void *drawablePrivate )
+{
+   __DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePrivate;
+   dPriv->swapBuffers(dPriv);
+   (void) dpy;
+}
+
 
 /*
  * This is called via __DRIscreenRec's createDrawable pointer.
@@ -655,7 +667,6 @@ static void *driCreateDrawable(Display *dpy, int scrn, GLXDrawable draw,
     __DRIscreen *pDRIScreen;
     __DRIscreenPrivate *psp;
     __DRIdrawablePrivate *pdp;
-    __GLXvisualConfig *config;
     __GLcontextModes modes;
 
     pdp = (__DRIdrawablePrivate *)Xmalloc(sizeof(__DRIdrawablePrivate));
@@ -681,6 +692,8 @@ static void *driCreateDrawable(Display *dpy, int scrn, GLXDrawable draw,
     pdp->numBackClipRects = 0;
     pdp->pClipRects = NULL;
     pdp->pBackClipRects = NULL;
+    pdp->display = dpy;
+    pdp->screen = scrn;
 
     if (!(pDRIScreen = __glXFindDRIScreen(dpy, scrn))) {
 	(void)XF86DRIDestroyDrawable(dpy, scrn, pdp->draw);
@@ -694,21 +707,18 @@ static void *driCreateDrawable(Display *dpy, int scrn, GLXDrawable draw,
     pdp->driScreenPriv = psp;
     pdp->driContextPriv = &psp->dummyContextPriv;
 
-    config = __driFindGlxConfig(dpy, scrn, vid);
-    if (!config)
+    if (!findConfigMode(dpy, scrn, vid, &modes))
         return NULL;
 
-    /* convert GLXvisualConfig struct to GLcontextModes struct */
-    __glXFormatGLModes(&modes, config);
-
-    if (!(*psp->DriverAPI.CreateBuffer)(dpy, psp, pdp, &modes, isPixmap)) {
+    if (!(*psp->DriverAPI.CreateBuffer)(psp, pdp, &modes, isPixmap)) {
        (void)XF86DRIDestroyDrawable(dpy, scrn, pdp->draw);
        Xfree(pdp);
        return NULL;
     }
 
     pdraw->destroyDrawable = driDestroyDrawable;
-    pdraw->swapBuffers = psp->DriverAPI.SwapBuffers;
+    pdraw->swapBuffers = driSwapBuffers;  /* called by glXSwapBuffers() */
+    pdp->swapBuffers = psp->DriverAPI.SwapBuffers;
 
     return (void *) pdp;
 }
@@ -758,8 +768,8 @@ static void driDestroyContext(Display *dpy, int scrn, void *contextPrivate)
  		psp->fullscreen = NULL;
  	    }
 	}
-	__driGarbageCollectDrawables(pcp->driScreenPriv->drawHash);
 	(*pcp->driScreenPriv->DriverAPI.DestroyContext)(pcp);
+	__driGarbageCollectDrawables(pcp->driScreenPriv->drawHash);
 	(void)XF86DRIDestroyContext(dpy, scrn, pcp->contextID);
 	Xfree(pcp);
     }
@@ -773,7 +783,6 @@ static void *driCreateContext(Display *dpy, XVisualInfo *vis,
     __DRIcontextPrivate *pcp;
     __DRIcontextPrivate *pshare = (__DRIcontextPrivate *) sharedPrivate;
     __DRIscreenPrivate *psp;
-    __GLXvisualConfig *config;
     __GLcontextModes modes;
     void *shareCtx;
 
@@ -840,13 +849,11 @@ static void *driCreateContext(Display *dpy, XVisualInfo *vis,
     /* Setup a __GLcontextModes struct corresponding to vis->visualid
      * and create the rendering context.
      */
-    config = __driFindGlxConfig(dpy, vis->screen, vis->visualid);
-    if (!config)
+    if (!findConfigMode(dpy, vis->screen, vis->visualid, &modes))
         return NULL;
 
-    __glXFormatGLModes(&modes, config);
     shareCtx = pshare ? pshare->driverPrivate : NULL;
-    if (!(*psp->DriverAPI.CreateContext)(dpy, &modes, pcp, shareCtx)) {
+    if (!(*psp->DriverAPI.CreateContext)(&modes, pcp, shareCtx)) {
         (void)XF86DRIDestroyContext(dpy, vis->screen, pcp->contextID);
         Xfree(pcp);
         return NULL;
@@ -904,7 +911,7 @@ static void driDestroyScreen(Display *dpy, int scrn, void *screenPrivate)
 
 __DRIscreenPrivate *
 __driUtilCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
-                      int numConfigs, __GLXvisualConfig *config,
+                      int numConfigs, __GLXvisualConfig *configs,
                       const struct __DriverAPIRec *driverAPI)
 {
     int directCapable;
@@ -928,6 +935,9 @@ __driUtilCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
 
     psp->display = dpy;
     psp->myNum = scrn;
+
+    psp->numConfigs = numConfigs;
+    psp->configs = configs;
 
     if (!XF86DRIOpenConnection(dpy, scrn, &hSAREA, &BusID)) {
 	Xfree(psp);
@@ -953,6 +963,7 @@ __driUtilCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
     Xfree(BusID); /* No longer needed */
 
     if (drmGetMagic(psp->fd, &magic)) {
+        fprintf(stderr, "libGL error: drmGetMagic failed\n");
 	(void)drmClose(psp->fd);
 	Xfree(psp);
 	(void)XF86DRICloseConnection(dpy, scrn);
@@ -975,6 +986,7 @@ __driUtilCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
     }
 
     if (!XF86DRIAuthConnection(dpy, scrn, magic)) {
+        fprintf(stderr, "libGL error: XF86DRIAuthConnection failed\n");
 	(void)drmClose(psp->fd);
 	Xfree(psp);
 	(void)XF86DRICloseConnection(dpy, scrn);
@@ -991,6 +1003,21 @@ __driUtilCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
 				    &psp->ddxMinor,
 				    &psp->ddxPatch,
 				    &driverName)) {
+        fprintf(stderr, "libGL error: XF86DRIGetClientDriverName failed\n");
+	(void)drmClose(psp->fd);
+	Xfree(psp);
+	(void)XF86DRICloseConnection(dpy, scrn);
+	return NULL;
+    }
+
+    /*
+     * Get the DRI X extension version.
+     */
+    if (!XF86DRIQueryVersion(dpy,
+			     &psp->driMajor,
+			     &psp->driMinor,
+			     &psp->driPatch)) {
+        fprintf(stderr, "libGL error: XF86DRIQueryVersion failed\n");
 	(void)drmClose(psp->fd);
 	Xfree(psp);
 	(void)XF86DRICloseConnection(dpy, scrn);
@@ -1013,6 +1040,7 @@ __driUtilCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
 			      &psp->fbStride,
 			      &psp->devPrivSize,
 			      &psp->pDevPriv)) {
+        fprintf(stderr, "libGL error: XF86DRIGetDeviceInfo failed\n");
 	(void)drmClose(psp->fd);
 	Xfree(psp);
 	(void)XF86DRICloseConnection(dpy, scrn);
@@ -1026,6 +1054,7 @@ __driUtilCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
      * Map the framebuffer region.
      */
     if (drmMap(psp->fd, hFB, psp->fbSize, (drmAddressPtr)&psp->pFB)) {
+        fprintf(stderr, "libGL error: drmMap of framebuffer failed\n");
 	Xfree(psp->pDevPriv);
 	(void)drmClose(psp->fd);
 	Xfree(psp);
@@ -1038,6 +1067,7 @@ __driUtilCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
      * each DRI driver's "createScreen" function.
      */
     if (drmMap(psp->fd, hSAREA, SAREA_MAX, (drmAddressPtr)&psp->pSAREA)) {
+        fprintf(stderr, "libGL error: drmMap of sarea failed\n");
 	(void)drmUnmap((drmAddress)psp->pFB, psp->fbSize);
 	Xfree(psp->pDevPriv);
 	(void)drmClose(psp->fd);
@@ -1049,6 +1079,7 @@ __driUtilCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
     /* Initialize the screen specific GLX driver */
     if (psp->DriverAPI.InitDriver) {
 	if (!(*psp->DriverAPI.InitDriver)(psp)) {
+	    fprintf(stderr, "libGL error: InitDriver failed\n");
 	    (void)drmUnmap((drmAddress)psp->pSAREA, SAREA_MAX);
 	    (void)drmUnmap((drmAddress)psp->pFB, psp->fbSize);
 	    Xfree(psp->pDevPriv);

@@ -31,7 +31,6 @@ COREMESABASESRCS = \
 		$(MESABUILDDIR)buffers.c \
 		$(MESABUILDDIR)clip.c \
 		$(MESABUILDDIR)colortab.c \
-		$(MESABUILDDIR)config.c \
 		$(MESABUILDDIR)context.c \
 		$(MESABUILDDIR)convolve.c \
 		$(MESABUILDDIR)debug.c \
@@ -56,7 +55,6 @@ COREMESABASESRCS = \
 		$(MESABUILDDIR)light.c \
 		$(MESABUILDDIR)lines.c \
 		$(MESABUILDDIR)matrix.c \
-		$(MESABUILDDIR)mem.c \
 		$(MESABUILDDIR)mmath.c \
 		$(MESABUILDDIR)pixel.c \
 		$(MESABUILDDIR)points.c \
@@ -64,6 +62,7 @@ COREMESABASESRCS = \
 		$(MESABUILDDIR)rastpos.c \
 		$(MESABUILDDIR)state.c \
 		$(MESABUILDDIR)stencil.c \
+		$(MESABUILDDIR)texcompress.c \
 		$(MESABUILDDIR)texformat.c \
 		$(MESABUILDDIR)teximage.c \
 		$(MESABUILDDIR)texobj.c \
@@ -105,11 +104,9 @@ COREMESASRCS = $(COREMESABASESRCS) \
 		$(MESABUILDDIR)swrast/s_lines.c \
 		$(MESABUILDDIR)swrast/s_logic.c \
 		$(MESABUILDDIR)swrast/s_masking.c \
-		$(MESABUILDDIR)swrast/s_pb.c \
 		$(MESABUILDDIR)swrast/s_pixeltex.c \
 		$(MESABUILDDIR)swrast/s_points.c \
 		$(MESABUILDDIR)swrast/s_readpix.c \
-		$(MESABUILDDIR)swrast/s_scissor.c \
 		$(MESABUILDDIR)swrast/s_span.c \
 		$(MESABUILDDIR)swrast/s_stencil.c \
 		$(MESABUILDDIR)swrast/s_texture.c \
@@ -153,7 +150,6 @@ LinkSourceFile(blend.c, $(MESASRCDIR)/src)
 LinkSourceFile(buffers.c, $(MESASRCDIR)/src)
 LinkSourceFile(clip.c, $(MESASRCDIR)/src)
 LinkSourceFile(colortab.c, $(MESASRCDIR)/src)
-LinkSourceFile(config.c, $(MESASRCDIR)/src)
 LinkSourceFile(context.c, $(MESASRCDIR)/src)
 LinkSourceFile(convolve.c, $(MESASRCDIR)/src)
 LinkSourceFile(debug.c, $(MESASRCDIR)/src)
@@ -182,7 +178,6 @@ LinkSourceFile(imports.c, $(MESASRCDIR)/src)
 LinkSourceFile(light.c, $(MESASRCDIR)/src)
 LinkSourceFile(lines.c, $(MESASRCDIR)/src)
 LinkSourceFile(matrix.c, $(MESASRCDIR)/src)
-LinkSourceFile(mem.c, $(MESASRCDIR)/src)
 LinkSourceFile(mmath.c, $(MESASRCDIR)/src)
 LinkSourceFile(pixel.c, $(MESASRCDIR)/src)
 LinkSourceFile(points.c, $(MESASRCDIR)/src)
@@ -190,6 +185,7 @@ LinkSourceFile(polygon.c, $(MESASRCDIR)/src)
 LinkSourceFile(rastpos.c, $(MESASRCDIR)/src)
 LinkSourceFile(state.c, $(MESASRCDIR)/src)
 LinkSourceFile(stencil.c, $(MESASRCDIR)/src)
+LinkSourceFile(texcompress.c, $(MESASRCDIR)/src)
 LinkSourceFile(texformat.c, $(MESASRCDIR)/src)
 LinkSourceFile(teximage.c, $(MESASRCDIR)/src)
 LinkSourceFile(texobj.c, $(MESASRCDIR)/src)
@@ -219,7 +215,6 @@ COREMESABASEOBJS = \
 		$(MESABUILDDIR)buffers.o \
 		$(MESABUILDDIR)clip.o \
 		$(MESABUILDDIR)colortab.o \
-		$(MESABUILDDIR)config.o \
 		$(MESABUILDDIR)context.o \
 		$(MESABUILDDIR)convolve.o \
 		$(MESABUILDDIR)debug.o \
@@ -244,7 +239,6 @@ COREMESABASEOBJS = \
 		$(MESABUILDDIR)light.o \
 		$(MESABUILDDIR)lines.o \
 		$(MESABUILDDIR)matrix.o \
-		$(MESABUILDDIR)mem.o \
 		$(MESABUILDDIR)mmath.o \
 		$(MESABUILDDIR)pixel.o \
 		$(MESABUILDDIR)points.o \
@@ -252,6 +246,7 @@ COREMESABASEOBJS = \
 		$(MESABUILDDIR)rastpos.o \
 		$(MESABUILDDIR)state.o \
 		$(MESABUILDDIR)stencil.o \
+		$(MESABUILDDIR)texcompress.o \
 		$(MESABUILDDIR)texformat.o \
 		$(MESABUILDDIR)teximage.o \
 		$(MESABUILDDIR)texobj.o \
@@ -287,7 +282,6 @@ COREMESABASEUOBJS = $(MESABUILDDIR)unshared/accum.o \
 		$(MESABUILDDIR)unshared/buffers.o \
 		$(MESABUILDDIR)unshared/clip.o \
 		$(MESABUILDDIR)unshared/colortab.o \
-		$(MESABUILDDIR)unshared/config.o \
 		$(MESABUILDDIR)unshared/context.o \
 		$(MESABUILDDIR)unshared/convolve.o \
 		$(MESABUILDDIR)unshared/debug.o \
@@ -312,7 +306,6 @@ COREMESABASEUOBJS = $(MESABUILDDIR)unshared/accum.o \
 		$(MESABUILDDIR)unshared/light.o \
 		$(MESABUILDDIR)unshared/lines.o \
 		$(MESABUILDDIR)unshared/matrix.o \
-		$(MESABUILDDIR)unshared/mem.o \
 		$(MESABUILDDIR)unshared/mmath.o \
 		$(MESABUILDDIR)unshared/pixel.o \
 		$(MESABUILDDIR)unshared/points.o \
@@ -320,6 +313,7 @@ COREMESABASEUOBJS = $(MESABUILDDIR)unshared/accum.o \
 		$(MESABUILDDIR)unshared/rastpos.o \
 		$(MESABUILDDIR)unshared/state.o \
 		$(MESABUILDDIR)unshared/stencil.o \
+		$(MESABUILDDIR)unshared/texcompress.o \
 		$(MESABUILDDIR)unshared/texformat.o \
 		$(MESABUILDDIR)unshared/teximage.o \
 		$(MESABUILDDIR)unshared/texobj.o \
@@ -357,7 +351,6 @@ COREMESABASEDOBJS = $(MESABUILDDIR)debugger/accum.o \
 		$(MESABUILDDIR)debugger/buffers.o \
 		$(MESABUILDDIR)debugger/clip.o \
 		$(MESABUILDDIR)debugger/colortab.o \
-		$(MESABUILDDIR)debugger/config.o \
 		$(MESABUILDDIR)debugger/context.o \
 		$(MESABUILDDIR)debugger/convolve.o \
 		$(MESABUILDDIR)debugger/debug.o \
@@ -382,7 +375,6 @@ COREMESABASEDOBJS = $(MESABUILDDIR)debugger/accum.o \
 		$(MESABUILDDIR)debugger/light.o \
 		$(MESABUILDDIR)debugger/lines.o \
 		$(MESABUILDDIR)debugger/matrix.o \
-		$(MESABUILDDIR)debugger/mem.o \
 		$(MESABUILDDIR)debugger/mmath.o \
 		$(MESABUILDDIR)debugger/pixel.o \
 		$(MESABUILDDIR)debugger/points.o \
@@ -390,6 +382,7 @@ COREMESABASEDOBJS = $(MESABUILDDIR)debugger/accum.o \
 		$(MESABUILDDIR)debugger/rastpos.o \
 		$(MESABUILDDIR)debugger/state.o \
 		$(MESABUILDDIR)debugger/stencil.o \
+		$(MESABUILDDIR)debugger/texcompress.o \
 		$(MESABUILDDIR)debugger/texformat.o \
 		$(MESABUILDDIR)debugger/teximage.o \
 		$(MESABUILDDIR)debugger/texobj.o \
@@ -424,7 +417,6 @@ COREMESABASEPOBJS = $(MESABUILDDIR)profiled/accum.o \
 		$(MESABUILDDIR)profiled/buffers.o \
 		$(MESABUILDDIR)profiled/clip.o \
 		$(MESABUILDDIR)profiled/colortab.o \
-		$(MESABUILDDIR)profiled/config.o \
 		$(MESABUILDDIR)profiled/context.o \
 		$(MESABUILDDIR)profiled/convolve.o \
 		$(MESABUILDDIR)profiled/debug.o \
@@ -449,7 +441,6 @@ COREMESABASEPOBJS = $(MESABUILDDIR)profiled/accum.o \
 		$(MESABUILDDIR)profiled/light.o \
 		$(MESABUILDDIR)profiled/lines.o \
 		$(MESABUILDDIR)profiled/matrix.o \
-		$(MESABUILDDIR)profiled/mem.o \
 		$(MESABUILDDIR)profiled/mmath.o \
 		$(MESABUILDDIR)profiled/pixel.o \
 		$(MESABUILDDIR)profiled/points.o \
@@ -457,6 +448,7 @@ COREMESABASEPOBJS = $(MESABUILDDIR)profiled/accum.o \
 		$(MESABUILDDIR)profiled/rastpos.o \
 		$(MESABUILDDIR)profiled/state.o \
 		$(MESABUILDDIR)profiled/stencil.o \
+		$(MESABUILDDIR)profiled/texcompress.o \
 		$(MESABUILDDIR)profiled/texformat.o \
 		$(MESABUILDDIR)profiled/teximage.o \
 		$(MESABUILDDIR)profiled/texobj.o \

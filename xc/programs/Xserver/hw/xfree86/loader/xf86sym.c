@@ -830,6 +830,7 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86strlen)
    SYMFUNC(xf86strncmp)
    SYMFUNC(xf86strncasecmp)
+   SYMFUNC(xf86strncat)
    SYMFUNC(xf86strncpy)
    SYMFUNC(xf86strpbrk)
    SYMFUNC(xf86strchr)

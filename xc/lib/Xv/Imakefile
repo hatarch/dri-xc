@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/Xv/Imakefile,v 1.5 1999/05/23 08:23:10 dawes Exp $
+XCOMM $XFree86: xc/lib/Xv/Imakefile,v 1.7 2002/10/16 00:37:33 dawes Exp $
 
 #define DoNormalLib NormalLibXv
 #define DoSharedLib SharedLibXv
@@ -19,10 +19,11 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 #endif
 
       DEFINES = $(ALLOC_DEFINES)
-     INCLUDES = -I$(XLIBSRC) -I$(EXTINCSRC)
          SRCS = Xv.c
          OBJS = Xv.o
      LINTLIBS = $(LINTXLIB)
+
+#define IncludeNormalLibInSharedObject
 
 #include <Library.tmpl>
 
