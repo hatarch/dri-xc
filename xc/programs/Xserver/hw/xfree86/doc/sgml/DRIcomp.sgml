@@ -168,7 +168,7 @@
           source tree, they're instead put into a parallel <em>build</em> tree.
           The build tree is made with the <tt>lndir</tt> command:
           <verb>
-            cd ~/DRI-CVS/xc
+            cd ~/DRI-CVS
             ln -s xc XFree40
             mkdir build
             cd build
