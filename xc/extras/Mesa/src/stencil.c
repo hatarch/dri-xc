@@ -1043,12 +1043,9 @@ _mesa_stencil_and_ztest_pixels( GLcontext *ctx,
       ASSERT(ctx->Driver.ReadStencilPixels);
       (*ctx->Driver.ReadStencilPixels)(ctx, n, x, y, stencil);
 
-      if (do_stencil_test( ctx, n, stencil, mask ) == GL_FALSE) {
-         /* all fragments failed the stencil test, we're done. */
-         return GL_FALSE;
-      }
-
       MEMCPY(origMask, mask, n * sizeof(GLubyte));
+
+      (void) do_stencil_test( ctx, n, stencil, mask );
 
       if (ctx->Depth.Test == GL_FALSE) {
          apply_stencil_op( ctx, ctx->Stencil.ZPassFunc, n, stencil, mask );
