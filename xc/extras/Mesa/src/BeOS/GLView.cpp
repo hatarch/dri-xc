@@ -1,4 +1,3 @@
-/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
@@ -27,6 +26,9 @@
 
 /*
  * $Log$
+ * Revision 1.1.2.2  2000/12/01 16:23:57  alanh
+ * apply some fixups after the merge
+ *
  * Revision 1.1  2000/11/30 17:31:36  dawes
  * Initial revision
  *

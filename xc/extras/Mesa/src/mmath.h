@@ -158,7 +158,7 @@ static __inline__ int FloatToInt(float f)
    __asm__ ("fistpl %0" : "=m" (r) : "t" (f) : "st");
    return r;
 }
-#elif  defined(__MSC__) && defined(__WIN32__)
+#elif  defined(__MSC__) && defined(__WIN32__) && !defined(__CYGWIN__)
 static __inline int FloatToInt(float f)
 {
    int r;
