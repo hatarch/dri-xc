@@ -62,7 +62,7 @@ typedef struct mach64_context *mach64ContextPtr;
 #define MACH64_NEW_CLIP			0x0008
 #define MACH64_NEW_CULL			0x0010
 #define MACH64_NEW_MASKS		0x0020
-#define MACH64_NEW_RENDER		0x0040
+#define MACH64_NEW_RENDER_UNUSED	0x0040
 #define MACH64_NEW_WINDOW		0x0080
 #define MACH64_NEW_TEXTURE		0x0100
 #define MACH64_NEW_CONTEXT		0x0200

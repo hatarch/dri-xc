@@ -555,33 +555,27 @@ static void mach64DDColorMask( GLcontext *ctx,
  * sense to break them out of the core texture state update routines.
  */
 
-static void mach64UpdateRenderAttrib( GLcontext *ctx )
+static void mach64UpdateSpecularLighting( GLcontext *ctx )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
-#if 0
-   CARD32 t = mmesa->setup.tex_cntl_c;
-   CARD32 bias = mmesa->lod_bias & 0xff;;
+   GLuint a = mmesa->setup.alpha_tst_cntl;
 
-   t &= ~MACH64_LOD_BIAS_MASK;
-   t |= (bias << MACH64_LOD_BIAS_SHIFT);
+   if ( MACH64_DEBUG & DEBUG_VERBOSE_MSG ) {
+      fprintf( stderr, "%s:\n", __FUNCTION__ );
+   }
 
-   if ( ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR ) {
-      t |=  MACH64_SPEC_LIGHT_ENABLE;
+   if ( ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR  &&
+        ctx->Light.Enabled ) {
+      a |=  MACH64_SPECULAR_LIGHT_EN;
    } else {
-      t &= ~MACH64_SPEC_LIGHT_ENABLE;
+      a &= ~MACH64_SPECULAR_LIGHT_EN;
    }
 
-   if ( ctx->Color.DitherFlag ) {
-      t |=  MACH64_DITHER_ENABLE;
-   } else {
-      t &= ~MACH64_DITHER_ENABLE;
+   if ( mmesa->setup.alpha_tst_cntl != a ) {
+      mmesa->setup.alpha_tst_cntl = a;
+      mmesa->dirty |= MACH64_UPLOAD_Z_ALPHA_CNTL;
+      mmesa->new_state |= MACH64_NEW_CONTEXT;
    }
-
-   if ( mmesa->setup.tex_cntl_c != t ) {
-      mmesa->setup.tex_cntl_c = t;
-      mmesa->dirty |= MACH64_UPLOAD_CONTEXT;
-   }
-#endif
 }
 
 static void mach64DDLightModelfv( GLcontext *ctx, GLenum pname,
@@ -590,20 +584,8 @@ static void mach64DDLightModelfv( GLcontext *ctx, GLenum pname,
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
 
    if ( pname == GL_LIGHT_MODEL_COLOR_CONTROL ) {
-      GLuint a = mmesa->setup.alpha_tst_cntl;
-
       FLUSH_BATCH( mmesa );
-
-      if ( ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR ) {
-	 a |=  MACH64_SPECULAR_LIGHT_EN;
-      } else {
-	 a &= ~MACH64_SPECULAR_LIGHT_EN;
-      }
-
-      if ( mmesa->setup.alpha_tst_cntl != a ) {
-	 mmesa->setup.alpha_tst_cntl = a;
-	 mmesa->dirty |= MACH64_UPLOAD_Z_ALPHA_CNTL;
-      }
+      mach64UpdateSpecularLighting(ctx);
    }
 }
 
@@ -821,12 +803,24 @@ static void mach64DDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       mmesa->new_state |= MACH64_NEW_DEPTH;
       break;
 
-#if 0
    case GL_DITHER:
-      FLUSH_BATCH( mmesa );
-      mmesa->new_state |= MACH64_NEW_RENDER;
+      do {
+	 GLuint s = mmesa->setup.scale_3d_cntl;
+	 FLUSH_BATCH( mmesa );
+
+	 if ( ctx->Color.DitherFlag ) {
+	    s |=  MACH64_DITHER_EN;
+	 } else {
+	    s &= ~MACH64_DITHER_EN;
+	 }
+
+	 if ( mmesa->setup.scale_3d_cntl != s ) {
+	    mmesa->setup.scale_3d_cntl = s;
+	    mmesa->dirty |= ( MACH64_UPLOAD_SCALE_3D_CNTL | MACH64_UPLOAD_CONTEXT );
+	 }
+      } while (0);
       break;
-#endif
+
    case GL_FOG:
       FLUSH_BATCH( mmesa );
       mmesa->new_state |= MACH64_NEW_FOG;
@@ -837,6 +831,10 @@ static void mach64DDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       FLUSH_BATCH( mmesa );
       FALLBACK( mmesa, MACH64_FALLBACK_LOGICOP,
 		state && ctx->Color.LogicOp != GL_COPY );
+      break;
+
+   case GL_LIGHTING:
+      mach64UpdateSpecularLighting(ctx);
       break;
 
    case GL_SCISSOR_TEST:
@@ -862,6 +860,15 @@ static void mach64DDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
    }
 }
 
+/* =============================================================
+ * Render mode
+ */
+
+static void mach64DDRenderMode( GLcontext *ctx, GLenum mode )
+{
+   mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
+   FALLBACK( mmesa, MACH64_FALLBACK_RENDER_MODE, (mode != GL_RENDER) );
+}
 
 /* =============================================================
  * State initialization, management
@@ -996,10 +1003,6 @@ void mach64DDUpdateHWState( GLcontext *ctx )
 
       if ( new_state & MACH64_NEW_MASKS )
 	 mach64UpdateMasks( ctx );
-#if 0
-      if ( new_state & MACH64_NEW_RENDER )
-	 mach64UpdateRenderAttrib( ctx );
-#endif
 
       if ( new_state & MACH64_NEW_TEXTURE )
 	 mach64UpdateTextureState( ctx );
@@ -1071,7 +1074,16 @@ void mach64DDInitState( mach64ContextPtr mmesa )
 				  (0 << MACH64_REF_ALPHA_SHIFT));
 
    mmesa->setup.scale_3d_cntl = (MACH64_SCALE_PIX_EXPAND_DYNAMIC_RANGE |
-				 MACH64_ROUND_EN |
+				 /*MACH64_SCALE_DITHER_ERROR_DIFFUSE |*/
+				 MACH64_SCALE_DITHER_2D_TABLE |
+				 /*MACH64_DITHER_INIT_CURRENT |*/
+				 MACH64_DITHER_INIT_RESET |
+				 /* GL spec says dithering initially enabled */
+				 MACH64_DITHER_EN |
+				 /* GL spec says rgba mode should truncate
+				  * only color index mode uses rounding 
+				  */
+				 /*MACH64_ROUND_EN |*/
 				 MACH64_SCALE_3D_FCN_SHADE |
 				 MACH64_ALPHA_FOG_DIS |
 				 MACH64_ALPHA_BLEND_SRC_ONE |
@@ -1160,7 +1172,7 @@ void mach64DDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.LogicOpcode		= mach64DDLogicOpCode;
    ctx->Driver.PolygonMode		= NULL;
    ctx->Driver.PolygonStipple		= NULL;
-   ctx->Driver.RenderMode		= NULL;
+   ctx->Driver.RenderMode		= mach64DDRenderMode;
    ctx->Driver.Scissor			= mach64DDScissor;
    ctx->Driver.ShadeModel		= mach64DDShadeModel;
    ctx->Driver.ClearStencil		= NULL;
