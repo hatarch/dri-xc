@@ -263,7 +263,15 @@ int drmRadeonClear( int fd, unsigned int flags,
       depth_boxes[i].f[CLEAR_Y1] = (float)boxes[i].y1;
       depth_boxes[i].f[CLEAR_X2] = (float)boxes[i].x2;
       depth_boxes[i].f[CLEAR_Y2] = (float)boxes[i].y2;
-      depth_boxes[i].f[CLEAR_DEPTH] = (float)clear_depth;
+      depth_boxes[i].f[CLEAR_DEPTH] = (float)clear_depth; 
+
+/*        fprintf(stderr, "box %d:  %f,%f %f,%f depth: %f\n", */
+/*  	      i, */
+/*  	      depth_boxes[i].f[CLEAR_X1], */
+/*  	      depth_boxes[i].f[CLEAR_Y1], */
+/*  	      depth_boxes[i].f[CLEAR_X2], */
+/*  	      depth_boxes[i].f[CLEAR_Y2], */
+/*  	      depth_boxes[i].f[CLEAR_DEPTH]); */
    }
 
    if ( ioctl( fd, DRM_IOCTL_RADEON_CLEAR, &clear ) < 0 ) {
@@ -347,6 +355,8 @@ int drmRadeonCmdBuffer( int fd,
    v.nbox = nbox;
    v.boxes = (drm_clip_rect_t *)boxes;
 
+/*     fprintf(stderr, "%s nbox: %d\n", __FUNCTION__, nbox); */
+
    if ( ioctl( fd, DRM_IOCTL_RADEON_CMDBUF, &v ) < 0 ) {
       return -errno;
    } else {
@@ -414,3 +424,20 @@ int drmRadeonFlushIndirectBuffer( int fd, int index,
       return 0;
    }
 }
+
+
+
+int drmRadeonGetParam( int fd, int param, int *val )
+{
+   drm_radeon_getparam_t p;
+   
+   p.param = param;
+   p.value = val;
+
+   if ( ioctl( fd, DRM_IOCTL_RADEON_GETPARAM, &p ) < 0 ) {
+      return -errno;
+   } else {
+      return 0;
+   }
+}
+

@@ -158,14 +158,6 @@ typedef struct {
         unsigned int vc_format;
 } drmRadeonPrim;
 
-typedef struct {
-	unsigned int start;
-	unsigned int finish;
-	unsigned int prim;
-	unsigned int numverts; /* overloaded as offset/64 for elt prims */
-        unsigned int vc_format;
-} drmRadeonTclPrim;
-
 
 /* New style per-packet identifiers for use in cmd_buffer ioctl with
  * the RADEON_EMIT_PACKET command.  Comments relate new packets to old
@@ -195,11 +187,12 @@ typedef struct {
 #define RADEON_MAX_STATE_PACKETS                    21
 
 
-#define RADEON_CMD_PACKET    1
-#define RADEON_CMD_SCALARS   2
-#define RADEON_CMD_VECTORS   3
-#define RADEON_CMD_PRIMITIVE 4
-#define RADEON_CMD_DMA_DISCARD 5 /* discard current dma buf */
+#define RADEON_CMD_PACKET       1
+#define RADEON_CMD_SCALARS      2
+#define RADEON_CMD_VECTORS      3
+#define RADEON_CMD_DMA_DISCARD  4 /* discard current dma buf */
+#define RADEON_CMD_PACKET3      5 /* emit hw packet */
+#define RADEON_CMD_PACKET3_CLIP 6 /* emit hw packet wrapped in cliprects */
 
 typedef union {
         int i;
@@ -215,9 +208,6 @@ typedef union {
 	struct { 
 		char cmd_type, offset, stride, count; 
 	} vectors;
-	struct { 
-		char cmd_type, buf_idx, pad0, pad1; 
-	} primitive;
 	struct { 
 		char cmd_type, buf_idx, pad0, pad1; 
 	} dma;
@@ -277,5 +267,11 @@ extern int drmRadeonPolygonStipple( int fd, unsigned int *mask );
 
 extern int drmRadeonFlushIndirectBuffer( int fd, int indx,
 					 int start, int end, int discard );
+
+/* Find out some magic constants
+ */
+#define RADEON_PARAM_AGP_BUFFER_OFFSET 0x1
+
+extern int drmRadeonGetParam( int fd, int param, int *val );
 
 #endif
