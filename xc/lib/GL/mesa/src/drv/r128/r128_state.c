@@ -162,11 +162,15 @@ static GLboolean r128DDSetDrawBuffer(GLcontext *ctx, GLenum mode)
     case GL_FRONT_LEFT:
 	r128ctx->drawX = r128ctx->r128Screen->fbX;
 	r128ctx->drawY = r128ctx->r128Screen->fbY;
+	r128ctx->readX = r128ctx->r128Screen->fbX;
+	r128ctx->readY = r128ctx->r128Screen->fbY;
 	found = GL_TRUE;
 	break;
     case GL_BACK_LEFT:
 	r128ctx->drawX = r128ctx->r128Screen->backX;
 	r128ctx->drawY = r128ctx->r128Screen->backY;
+	r128ctx->readX = r128ctx->r128Screen->fbX;
+	r128ctx->readY = r128ctx->r128Screen->fbY;
 	found = GL_TRUE;
 	break;
     default:
@@ -508,6 +512,21 @@ static void r128DDLightModelfv(GLcontext *ctx, GLenum pname,
    }
 }
 
+static void r128DDLogicOpCode( GLcontext *ctx, GLenum opcode )
+{
+   if (ctx->Color.ColorLogicOpEnabled) 
+   {
+      r128ContextPtr r128ctx = R128_CONTEXT(ctx);
+
+      FLUSH_BATCH( r128ctx );
+   
+      if (opcode == GL_COPY)
+	 r128ctx->Fallback &= ~R128_FALLBACK_LOGICOP;
+      else
+	 r128ctx->Fallback |= R128_FALLBACK_LOGICOP;
+   }
+}
+
 
 static void r128DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 {
@@ -572,6 +591,15 @@ static void r128DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 	else       t &= ~R128_FOG_ENABLE;
 	break;
 
+    case GL_INDEX_LOGIC_OP:
+    case GL_COLOR_LOGIC_OP:
+      FLUSH_BATCH( r128ctx );
+      if (state && ctx->Color.LogicOp != GL_COPY)
+	 r128ctx->Fallback |= R128_FALLBACK_LOGICOP;
+      else
+	 r128ctx->Fallback &= ~R128_FALLBACK_LOGICOP;
+      break;
+
     case GL_LIGHT0:
     case GL_LIGHT1:
     case GL_LIGHT2:
@@ -583,8 +611,6 @@ static void r128DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
     case GL_LIGHTING:
     case GL_LINE_SMOOTH:
     case GL_LINE_STIPPLE:
-    case GL_INDEX_LOGIC_OP:
-    case GL_COLOR_LOGIC_OP:
     case GL_MAP1_COLOR_4:
     case GL_MAP1_INDEX:
     case GL_MAP1_NORMAL:
@@ -778,6 +804,7 @@ void r128DDInitStateFuncs(GLcontext *ctx)
     ctx->Driver.Fogfv                  = r128DDFogfv;
     ctx->Driver.Hint                   = NULL;
     ctx->Driver.Lightfv                = NULL;
+    ctx->Driver.LogicOpcode            = r128DDLogicOpCode;
     ctx->Driver.LightModelfv           = r128DDLightModelfv;
     ctx->Driver.PolygonMode            = NULL;
     ctx->Driver.Scissor                = r128DDScissor;
@@ -1026,6 +1053,61 @@ void r128DDInitState(r128ContextPtr r128ctx)
     r128ctx->dirty         |= R128_UPDATE_CONTEXT;
     r128ctx->dirty_context |= R128_CTX_ALL_DIRTY;
 }
+
+#if 0
+/* Upload the fog table for the current fog mode 
+ * 
+ * KW: I beleive that this can be made to work for all fog modes,
+ * given some constraints on the projection matrix.  Please leave
+ * this code here for now...
+ */
+static void r128UploadFogTable(r128ContextPtr r128ctx)
+{
+    int i;
+
+    R128CCE0(R128_CCE_PACKET0, R128_FOG_TABLE_INDEX, 0);
+    R128CCE(0x00000000);
+
+    R128CCE0(R128_CCE_PACKET0_ONE_REG_WR, R128_FOG_TABLE_DATA, 255);
+
+
+    if (0)
+       fprintf(stderr, "uploading fog table for %s\n",
+	       gl_lookup_enum_by_nr(r128ctx->FogMode));
+
+
+    /* KW: I'm not sure we're doing enough here - shouldn't density
+     *  play a role in calculating the exp and exp2 tables -- is the
+     *  card really doing exponent calculations of its own?  Need to
+     *  see the spec...
+     */
+    switch (r128ctx->FogMode) {
+    case GL_LINEAR:
+	for (i = 0; i < 256; i++) {
+	    R128CCE(255 - i);
+	}
+	break;
+    case GL_EXP:
+	for (i = 0; i < 256; i++) {
+	   float arg = (255 - i)/255.0;
+	   float exparg = exp(arg); 
+	   int result;
+	   FLOAT_COLOR_TO_UBYTE_COLOR(result, exparg);
+	   R128CCE(result);
+	}
+	break;
+    case GL_EXP2:
+	for (i = 0; i < 256; i++) {
+	   float arg = (255 - i)/255.0;
+	   float exparg = (exp(arg*arg) - 1) / (M_E - 1); /* range [0,1] */
+	   int result;
+	   FLOAT_COLOR_TO_UBYTE_COLOR(result, exparg);
+	   R128CCE(result);
+	}
+	break;
+    }
+}
+#endif
 
 /* Load the current context's state into the hardware */
 /* NOTE: This function is only called while holding the hardware lock */

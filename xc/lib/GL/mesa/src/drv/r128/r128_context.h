@@ -78,6 +78,7 @@ typedef struct r128_context *r128ContextPtr;
 #define R128_FALLBACK_SWONLY        0x0020
 #define R128_FALLBACK_RENDER_MODE   0x0040
 #define R128_FALLBACK_MULTIDRAW     0x0080
+#define R128_FALLBACK_LOGICOP       0x0100
 
 typedef void (*r128InterpFunc)( GLfloat t,
 				GLfloat *result,

@@ -170,6 +170,13 @@ void r128DDInitExtensions(GLcontext *ctx)
 
     if (getenv("LIBGL_NO_MULTITEXTURE"))
 	gl_extensions_disable(ctx, "GL_ARB_multitexture");
+
+   gl_extensions_disable( ctx, "GL_SGI_color_matrix" );   
+   gl_extensions_disable( ctx, "GL_SGI_color_table" );   
+   gl_extensions_disable( ctx, "GL_SGIX_pixel_texture" );   
+   gl_extensions_disable( ctx, "GL_ARB_texture_cube_map" );   
+   gl_extensions_disable( ctx, "GL_ARB_texture_compression" );   
+   gl_extensions_disable( ctx, "GL_EXT_convolution" );   
 }
 
 /* Initialize the driver's misc functions */
