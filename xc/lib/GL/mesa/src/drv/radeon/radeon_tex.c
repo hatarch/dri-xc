@@ -26,6 +26,7 @@
  *
  * Authors:
  *    Gareth Hughes <gareth@valinux.com>
+ *    Brian Paul <brianp@valinux.com>
  */
 
 #include "radeon_context.h"
@@ -157,11 +158,14 @@ static void radeonSetTexBorderColor( radeonTexObjPtr t, GLubyte c[4] )
    t->pp_border_color = radeonPackColor( 4, c[0], c[1], c[2], c[3] );
 }
 
+
 static radeonTexObjPtr radeonAllocTexObj( struct gl_texture_object *texObj )
 {
    radeonTexObjPtr t;
 
    t = CALLOC_STRUCT( radeon_tex_obj );
+   if (!t)
+      return NULL;
 
    if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, __FUNCTION__"( %p, %p )\n", texObj, t );
@@ -283,10 +287,6 @@ radeonChooseTextureFormat( GLcontext *ctx, GLint internalFormat,
 }
 
 
-/* =============================================================
- * Texture image callbacks:
- */
-
 static void radeonTexImage1D( GLcontext *ctx, GLenum target, GLint level,
                               GLint internalFormat,
                               GLint width, GLint border,
@@ -297,65 +297,25 @@ static void radeonTexImage1D( GLcontext *ctx, GLenum target, GLint level,
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    radeonTexObjPtr t = (radeonTexObjPtr) texObj->DriverData;
-   GLint txformat = 0;
-
-   if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, __FUNCTION__"( %p, %d )\n", texObj, level );
-   }
 
    if ( t ) {
       radeonSwapOutTexObj( rmesa, t );
-   } else {
-      /* FIXME: Is this really necessary? */
+   }
+   else {
       t = radeonAllocTexObj( texObj );
+      if (!t) {
+         _mesa_error(ctx, GL_OUT_OF_MEMORY, "glTexImage1D");
+         return;
+      }
       texObj->DriverData = t;
    }
 
-   /* Note, this will call r128ChooseTextureFormat */
+   /* Note, this will call radeonChooseTextureFormat */
    _mesa_store_teximage1d(ctx, target, level, internalFormat,
                           width, border, format, type, pixels,
                           &ctx->Unpack, texObj, texImage);
 
-   switch (texImage->TexFormat->MesaFormat) {
-   case MESA_FORMAT_I8:
-      txformat = RADEON_TXFORMAT_I8;
-      break;
-   case MESA_FORMAT_AL88:
-      txformat = RADEON_TXFORMAT_AI88;
-      break;
-   case MESA_FORMAT_RGBA8888:
-      txformat = RADEON_TXFORMAT_RGBA8888;
-      break;
-   case MESA_FORMAT_ARGB8888:
-      txformat = RADEON_TXFORMAT_ARGB8888;
-      break;
-   case MESA_FORMAT_RGB565:
-      txformat = RADEON_TXFORMAT_RGB565;
-      break;
-   case MESA_FORMAT_ARGB1555:
-      txformat = RADEON_TXFORMAT_ARGB1555;
-      break;
-   case MESA_FORMAT_ARGB4444:
-      txformat = RADEON_TXFORMAT_ARGB4444;
-      break;
-   default:
-      _mesa_problem(ctx, "unexpected texture format in radeonTexImage2D");
-   }
-
    t->dirty_images |= (1 << level);
-
-   /* Format-specific hardware state:
-    */
-   t->pp_txformat &= ~(RADEON_TXFORMAT_FORMAT_MASK |
-		       RADEON_TXFORMAT_ALPHA_IN_MAP);
-   t->pp_txformat |= txformat;
-
-   if ( txformat == RADEON_TXFORMAT_RGBA8888 ||
-	txformat == RADEON_TXFORMAT_ARGB4444 ||
-	txformat == RADEON_TXFORMAT_ARGB1555 ||
-	txformat == RADEON_TXFORMAT_AI88 ) {
-      t->pp_txformat |= RADEON_TXFORMAT_ALPHA_IN_MAP;
-   }
 
    if ( t == rmesa->state.texture.unit[0].texobj ) {
       RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_TEX0 );
@@ -365,158 +325,6 @@ static void radeonTexImage1D( GLcontext *ctx, GLenum target, GLint level,
    }
 }
 
-static void radeonTexImage2D( GLcontext *ctx, GLenum target, GLint level,
-                              GLint internalFormat,
-                              GLint width, GLint height, GLint border,
-                              GLenum format, GLenum type, const GLvoid *pixels,
-                              const struct gl_pixelstore_attrib *packing,
-                              struct gl_texture_object *texObj,
-                              struct gl_texture_image *texImage )
-{
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   radeonTexObjPtr t = (radeonTexObjPtr)texObj->DriverData;
-   GLint txformat = 0;
-
-   if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, __FUNCTION__"( %p, %d )\n", texObj, level );
-   }
-
-   if ( t ) {
-      radeonSwapOutTexObj( rmesa, t );
-   } else {
-      t = radeonAllocTexObj( texObj );	/* FIXME: Is this needed? */
-      texObj->DriverData = t;
-   }
-
-   /* Note, this will call r128ChooseTextureFormat */
-   _mesa_store_teximage2d(ctx, target, level, internalFormat,
-                          width, height, border, format, type, pixels,
-                          &ctx->Unpack, texObj, texImage);
-
-   switch (texImage->TexFormat->MesaFormat) {
-   case MESA_FORMAT_I8:
-      txformat = RADEON_TXFORMAT_I8;
-      break;
-   case MESA_FORMAT_AL88:
-      txformat = RADEON_TXFORMAT_AI88;
-      break;
-   case MESA_FORMAT_RGBA8888:
-      txformat = RADEON_TXFORMAT_RGBA8888;
-      break;
-   case MESA_FORMAT_ARGB8888:
-      txformat = RADEON_TXFORMAT_ARGB8888;
-      break;
-   case MESA_FORMAT_RGB565:
-      txformat = RADEON_TXFORMAT_RGB565;
-      break;
-   case MESA_FORMAT_ARGB1555:
-      txformat = RADEON_TXFORMAT_ARGB1555;
-      break;
-   case MESA_FORMAT_ARGB4444:
-      txformat = RADEON_TXFORMAT_ARGB4444;
-      break;
-   default:
-      _mesa_problem(ctx, "unexpected texture format in radeonTexImage2D");
-   }
-
-   t->dirty_images |= (1 << level);
-
-   /* Format-specific hardware state:
-    */
-   t->pp_txformat &= ~(RADEON_TXFORMAT_FORMAT_MASK |
-		       RADEON_TXFORMAT_ALPHA_IN_MAP);
-   t->pp_txformat |= txformat;
-
-   if ( txformat == RADEON_TXFORMAT_RGBA8888 ||
-	txformat == RADEON_TXFORMAT_ARGB4444 ||
-	txformat == RADEON_TXFORMAT_ARGB1555 ||
-	txformat == RADEON_TXFORMAT_AI88 ) {
-      t->pp_txformat |= RADEON_TXFORMAT_ALPHA_IN_MAP;
-   }
-
-   if ( t == rmesa->state.texture.unit[0].texobj ) {
-      RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_TEX0 );
-   }
-   if ( t == rmesa->state.texture.unit[1].texobj ) {
-      RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_TEX1 );
-   }
-}
-
-#if 0
-/* GH: This is undoubtedly broken...
- */
-static void radeonTexImage3D( GLcontext *ctx, GLenum target, GLint level,
-			      GLint internalFormat,
-			      GLint width, GLint height, GLint depth,
-			      GLint border, GLenum format, GLenum type,
-			      const GLvoid *pixels,
-			      const struct gl_pixelstore_attrib *packing,
-			      struct gl_texture_object *texObj,
-			      struct gl_texture_image *texImage )
-{
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   radeonTexObjPtr t = (radeonTexObjPtr)texObj->DriverData;
-   const struct gl_texture_format *texFormat;
-   GLuint texSize;
-   GLint txformat;
-   GLubyte *data;
-
-   if ( t ) {
-      if ( t->bound ) FLUSH_BATCH( rmesa );
-      radeonSwapOutTexObj( rmesa, t );
-   } else {
-      t = radeonAllocTexObj( texObj );
-      texObj->DriverData = t;
-   }
-
-   txformat = radeonChooseTexFormat( rmesa, texImage, format, type );
-   if ( txformat < 0 )
-      return GL_FALSE;
-
-   texImage->FetchTexel = texImage->TexFormat->FetchTexel3D;
-
-   texFormat = texImage->TexFormat;
-   texSize = (texImage->Width * texImage->Height *
-	      texImage->Depth * texFormat->TexelBytes);
-
-   /* We really shouldn't have to keep the texture image, it should be
-    * hung from the main texImage structure.
-    */
-   if ( t->image[level].data ) {
-      FREE( t->image[level].data );
-      t->image[level].data = NULL;
-   }
-
-   data = (GLubyte *) MALLOC( texSize );
-   if ( !data )
-      return GL_FALSE;
-
-   if ( !_mesa_convert_texsubimage3d( texFormat->MesaFormat,
-				      0, 0, 0, texImage->Width,
-				      texImage->Height, texImage->Depth,
-				      texImage->Width, texImage->Height,
-				      format, type, packing,
-				      pixels, data ) ) {
-      FREE( data );
-      return GL_FALSE;
-   }
-
-   t->image[level].data = data;
-   t->dirty_images |= (1 << level);
-
-   ASSERT( t->image[level].data );
-
-   rmesa->new_state |= RADEON_NEW_TEXTURE;
-
-   *retainInternalCopy = GL_FALSE;
-   return GL_TRUE;
-}
-#endif
-
-
-/* =============================================================
- * Texture subimage callbacks:
- */
 
 static void radeonTexSubImage1D( GLcontext *ctx, GLenum target, GLint level,
                                  GLint xoffset,
@@ -529,25 +337,24 @@ static void radeonTexSubImage1D( GLcontext *ctx, GLenum target, GLint level,
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    radeonTexObjPtr t = (radeonTexObjPtr)texObj->DriverData;
-   const struct gl_texture_format *texFormat;
 
-   if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, __FUNCTION__"( %p, %d )\n", texObj, level );
+   assert( t ); /* this _should_ be true */
+   if ( t ) {
+      radeonSwapOutTexObj( rmesa, t );
+      t->dirty_images |= (1 << level);
+   }
+   else {
+      t = radeonAllocTexObj(texObj);
+      if (!t) {
+         _mesa_error(ctx, GL_OUT_OF_MEMORY, "glTexSubImage1D");
+         return;
+      }
+      texObj->DriverData = t;
    }
 
-#if 0
-   if ( t->bound )
-      FLUSH_BATCH( rmesa );
-#endif
-
-   texFormat = texImage->TexFormat;
-
-   if ( !_mesa_convert_texsubimage1d( texFormat->MesaFormat,
-				      xoffset, width, format, type, packing,
-				      pixels, texImage->Data ) ) {
-      /* FIXME: ... */
-      return;
-   }
+   _mesa_store_texsubimage1d(ctx, target, level, xoffset, width,
+			     format, type, pixels, packing, texObj,
+			     texImage);
 
    t->dirty_images |= (1 << level);
 
@@ -558,6 +365,46 @@ static void radeonTexSubImage1D( GLcontext *ctx, GLenum target, GLint level,
       RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_TEX1 );
    }
 }
+
+
+static void radeonTexImage2D( GLcontext *ctx, GLenum target, GLint level,
+                              GLint internalFormat,
+                              GLint width, GLint height, GLint border,
+                              GLenum format, GLenum type, const GLvoid *pixels,
+                              const struct gl_pixelstore_attrib *packing,
+                              struct gl_texture_object *texObj,
+                              struct gl_texture_image *texImage )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   radeonTexObjPtr t = (radeonTexObjPtr)texObj->DriverData;
+
+   if ( t ) {
+      radeonSwapOutTexObj( rmesa, t );
+   }
+   else {
+      t = radeonAllocTexObj( texObj );
+      if (!t) {
+         _mesa_error(ctx, GL_OUT_OF_MEMORY, "glTexImage2D");
+         return;
+      }
+      texObj->DriverData = t;
+   }
+
+   /* Note, this will call radeonChooseTextureFormat */
+   _mesa_store_teximage2d(ctx, target, level, internalFormat,
+                          width, height, border, format, type, pixels,
+                          &ctx->Unpack, texObj, texImage);
+
+   t->dirty_images |= (1 << level);
+
+   if ( t == rmesa->state.texture.unit[0].texobj ) {
+      RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_TEX0 );
+   }
+   if ( t == rmesa->state.texture.unit[1].texobj ) {
+      RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_TEX1 );
+   }
+}
+
 
 static void radeonTexSubImage2D( GLcontext *ctx, GLenum target, GLint level,
                                  GLint xoffset, GLint yoffset,
@@ -570,26 +417,24 @@ static void radeonTexSubImage2D( GLcontext *ctx, GLenum target, GLint level,
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    radeonTexObjPtr t = (radeonTexObjPtr) texObj->DriverData;
-   const struct gl_texture_format *texFormat;
 
-   if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, __FUNCTION__"( %p, %d )\n", texObj, level );
+   assert( t ); /* this _should_ be true */
+   if ( t ) {
+      radeonSwapOutTexObj( rmesa, t );
+      t->dirty_images |= (1 << level);
+   }
+   else {
+      t = radeonAllocTexObj(texObj);
+      if (!t) {
+         _mesa_error(ctx, GL_OUT_OF_MEMORY, "glTexSubImage2D");
+         return;
+      }
+      texObj->DriverData = t;
    }
 
-#if 0
-   if ( t->bound )
-      FLUSH_BATCH( rmesa );
-#endif
-
-   texFormat = texImage->TexFormat;
-
-   if ( !_mesa_convert_texsubimage2d( texFormat->MesaFormat,
-				      xoffset, yoffset, width, height,
-				      texImage->Width, format, type, packing,
-				      pixels, texImage->Data ) ) {
-      /* FIXME: ... */
-      return;
-   }
+   _mesa_store_texsubimage2d(ctx, target, level, xoffset, yoffset, width,
+			     height, format, type, pixels, packing, texObj,
+			     texImage);
 
    t->dirty_images |= (1 << level);
 
@@ -601,103 +446,75 @@ static void radeonTexSubImage2D( GLcontext *ctx, GLenum target, GLint level,
    }
 }
 
-#if 0
-/* GH: This is undoubtedly broken...
- */
-static void radeonTexSubImage3D( GLcontext *ctx, GLenum target, GLint level,
-				 GLint xoffset, GLint yoffset, GLint zoffset,
-				 GLsizei width, GLsizei height, GLint depth,
-				 GLenum format, GLenum type,
-				 const GLvoid *pixels,
-				 const struct gl_pixelstore_attrib *packing,
-				 struct gl_texture_object *texObj,
-				 struct gl_texture_image *texImage )
+
+static void radeonTexImage3D( GLcontext *ctx, GLenum target, GLint level,
+                              GLint internalFormat,
+                              GLint width, GLint height, GLint depth,
+                              GLint border,
+                              GLenum format, GLenum type, const GLvoid *pixels,
+                              const struct gl_pixelstore_attrib *packing,
+                              struct gl_texture_object *texObj,
+                              struct gl_texture_image *texImage )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    radeonTexObjPtr t = (radeonTexObjPtr)texObj->DriverData;
-   const struct gl_texture_format *texFormat;
 
-   /* FIXME: Can this ever be NULL???
-    */
-   ASSERT( t );
-   ASSERT( t->image[level].data );
-
-   if ( t->bound )
-      FLUSH_BATCH( rmesa );
-
-   texFormat = texImage->TexFormat;
-
-   if ( !_mesa_convert_texsubimage3d( texFormat->MesaFormat,
-				      xoffset, yoffset, zoffset,
-				      width, height, depth,
-				      texImage->Width, texImage->Height,
-				      format, type, packing,
-				      pixels, t->image[level].data ) ) {
-      /*fprintf( stderr, "   *** convert failed!\n" );*/
-      return GL_FALSE;
+   if ( t ) {
+      radeonSwapOutTexObj( rmesa, t );
    }
+   else {
+      t = radeonAllocTexObj( texObj );
+      if (!t) {
+         _mesa_error(ctx, GL_OUT_OF_MEMORY, "glTexImage3D");
+         return;
+      }
+      texObj->DriverData = t;
+   }
+
+   /* Note, this will call radeonChooseTextureFormat */
+   _mesa_store_teximage3d(ctx, target, level, internalFormat,
+                          width, height, depth, border, format, type, pixels,
+                          &ctx->Unpack, texObj, texImage);
 
    t->dirty_images |= (1 << level);
-   rmesa->new_state |= RADEON_NEW_TEXTURE;
 
-   return GL_TRUE;
-}
-#endif
-
-
-/* =============================================================
- * Texture objects callbacks:
- */
-
-static void radeonBindTexture( GLcontext *ctx, GLenum target,
-			       struct gl_texture_object *texObj )
-{
-   radeonTexObjPtr t = (radeonTexObjPtr) texObj->DriverData;
-   GLuint unit = ctx->Texture.CurrentUnit;
-
-   if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, __FUNCTION__"( %p ) unit=%d\n", texObj, unit );
+   if ( t == rmesa->state.texture.unit[0].texobj ) {
+      RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_TEX0 );
    }
-
-   if ( target == GL_TEXTURE_2D || target == GL_TEXTURE_1D ) {
-      if ( !t ) {
-	 t = radeonAllocTexObj( texObj );
-	 texObj->DriverData = t;
-      }
+   if ( t == rmesa->state.texture.unit[1].texobj ) {
+      RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_TEX1 );
    }
 }
 
-static void radeonDeleteTexture( GLcontext *ctx,
-				 struct gl_texture_object *texObj )
+
+static void radeonTexSubImage3D( GLcontext *ctx, GLenum target, GLint level,
+                                 GLint xoffset, GLint yoffset, GLint zoffset,
+                                 GLsizei width, GLsizei height, GLint depth,
+                                 GLenum format, GLenum type,
+                                 const GLvoid *pixels,
+                                 const struct gl_pixelstore_attrib *packing,
+                                 struct gl_texture_object *texObj,
+                                 struct gl_texture_image *texImage )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    radeonTexObjPtr t = (radeonTexObjPtr) texObj->DriverData;
 
-   if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, __FUNCTION__"( %p )\n", texObj );
-   }
+   assert( t ); /* this _should_ be true */
 
-   if ( t ) {
-      if ( rmesa ) {
-         RADEON_FIREVERTICES( rmesa );
-      }
-      radeonDestroyTexObj( rmesa, t );
-      texObj->DriverData = NULL;
+   _mesa_store_texsubimage3d(ctx, target, level, xoffset, yoffset, zoffset,
+                             width, height, depth, format, type, pixels,
+                             packing, texObj, texImage);
+
+   t->dirty_images |= (1 << level);
+
+   if ( t == rmesa->state.texture.unit[0].texobj ) {
+      RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_TEX0 );
+   }
+   if ( t == rmesa->state.texture.unit[1].texobj ) {
+      RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_TEX1 );
    }
 }
 
-static GLboolean radeonIsTextureResident( GLcontext *ctx,
-					  struct gl_texture_object *texObj )
-{
-   radeonTexObjPtr t = (radeonTexObjPtr) texObj->DriverData;
-
-   return ( t && t->memBlock );
-}
-
-
-/* =============================================================
- * Texture state callbacks:
- */
 
 #define SCALED_FLOAT_TO_BYTE( x, scale ) \
 		((((GLint)((256.0F / scale) * (x))) - 1) / 2)
@@ -817,6 +634,52 @@ static void radeonTexParameter( GLcontext *ctx, GLenum target,
    }
 }
 
+
+
+static void radeonBindTexture( GLcontext *ctx, GLenum target,
+			       struct gl_texture_object *texObj )
+{
+   radeonTexObjPtr t = (radeonTexObjPtr) texObj->DriverData;
+   GLuint unit = ctx->Texture.CurrentUnit;
+
+   if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
+      fprintf( stderr, __FUNCTION__"( %p ) unit=%d\n", texObj, unit );
+   }
+
+   if ( target == GL_TEXTURE_2D || target == GL_TEXTURE_1D ) {
+      if ( !t ) {
+	 t = radeonAllocTexObj( texObj );
+	 texObj->DriverData = t;
+      }
+   }
+}
+
+static void radeonDeleteTexture( GLcontext *ctx,
+				 struct gl_texture_object *texObj )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   radeonTexObjPtr t = (radeonTexObjPtr) texObj->DriverData;
+
+   if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
+      fprintf( stderr, __FUNCTION__"( %p )\n", texObj );
+   }
+
+   if ( t ) {
+      if ( rmesa ) {
+         RADEON_FIREVERTICES( rmesa );
+      }
+      radeonDestroyTexObj( rmesa, t );
+      texObj->DriverData = NULL;
+   }
+}
+
+static GLboolean radeonIsTextureResident( GLcontext *ctx,
+					  struct gl_texture_object *texObj )
+{
+   radeonTexObjPtr t = (radeonTexObjPtr) texObj->DriverData;
+
+   return ( t && t->memBlock );
+}
 
 
 static void radeonInitTextureObjects( GLcontext *ctx )

@@ -41,13 +41,13 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon_tex.h"
 
 #include "colormac.h"
-#include "mmath.h"
-#include "macros.h"
-#include "simple_list.h"
+#include "context.h"
 #include "enums.h"
+#include "macros.h"
 #include "mem.h"
-
-
+#include "mmath.h"
+#include "simple_list.h"
+#include "texformat.h"
 
 
 static void radeonSetTexImages( radeonContextPtr rmesa,
@@ -62,6 +62,47 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
    GLint i;
    GLint firstLevel, lastLevel, numLevels;
    GLint log2Width, log2Height;
+   GLuint txformat = 0;
+
+   /* Set the hardware texture format
+    */
+   switch (baseImage->TexFormat->MesaFormat) {
+   case MESA_FORMAT_I8:
+      txformat = RADEON_TXFORMAT_I8;
+      break;
+   case MESA_FORMAT_AL88:
+      txformat = RADEON_TXFORMAT_AI88;
+      break;
+   case MESA_FORMAT_RGBA8888:
+      txformat = RADEON_TXFORMAT_RGBA8888;
+      break;
+   case MESA_FORMAT_ARGB8888:
+      txformat = RADEON_TXFORMAT_ARGB8888;
+      break;
+   case MESA_FORMAT_RGB565:
+      txformat = RADEON_TXFORMAT_RGB565;
+      break;
+   case MESA_FORMAT_ARGB1555:
+      txformat = RADEON_TXFORMAT_ARGB1555;
+      break;
+   case MESA_FORMAT_ARGB4444:
+      txformat = RADEON_TXFORMAT_ARGB4444;
+      break;
+   default:
+      _mesa_problem(NULL, "unexpected texture format in radeonTexImage2D");
+      return;
+   }
+
+   t->pp_txformat &= ~(RADEON_TXFORMAT_FORMAT_MASK |
+		       RADEON_TXFORMAT_ALPHA_IN_MAP);
+   t->pp_txformat |= txformat;
+
+   if ( txformat == RADEON_TXFORMAT_RGBA8888 ||
+	txformat == RADEON_TXFORMAT_ARGB4444 ||
+	txformat == RADEON_TXFORMAT_ARGB1555 ||
+	txformat == RADEON_TXFORMAT_AI88 ) {
+      t->pp_txformat |= RADEON_TXFORMAT_ALPHA_IN_MAP;
+   }
 
    /* The Radeon has a 64-byte minimum pitch for all blits.  We
     * calculate the equivalent number of texels to simplify the
