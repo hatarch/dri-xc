@@ -568,9 +568,10 @@ extern int radeon_cp_flip( struct inode *inode, struct file *filp,
 #define R200_RE_SCISSOR_TL_1              0x1ce0
 #define R200_RE_SCISSOR_TL_2              0x1ce8
 #define R200_RB3D_DEPTHXY_OFFSET          0x1d60 
-#define R200_RE_AUX_SCISSOR_CNTL                   0x26f0
-#define R200_SE_VTX_STATE_CNTL                     0x2180
-#define R200_RE_POINTSIZE                          0x2648
+#define R200_RE_AUX_SCISSOR_CNTL          0x26f0
+#define R200_SE_VTX_STATE_CNTL            0x2180
+#define R200_RE_POINTSIZE                 0x2648
+#define R200_SE_TCL_INPUT_VTX_VECTOR_ADDR_0 0x2554
 
 
 #define SE_VAP_CNTL__TCL_ENA_MASK                          0x00000001
