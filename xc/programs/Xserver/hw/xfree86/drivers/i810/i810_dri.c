@@ -224,9 +224,9 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
    {
       int major, minor, patch;
       DRIQueryVersion(&major, &minor, &patch);
-      if (major != 2 || minor != 0 || patch < 0) {
+      if (major != 3 || minor != 0 || patch < 0) {
          xf86DrvMsg(pScreen->myNum, X_ERROR,
-                    "I810DRIScreenInit failed (DRI version = %d.%d.%d, expected 2.0.x).  Disabling DRI.\n",
+                    "I810DRIScreenInit failed (DRI version = %d.%d.%d, expected 3.0.x).  Disabling DRI.\n",
                     major, minor, patch);
          return FALSE;
       }
@@ -315,7 +315,7 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
              version->version_patchlevel < 0) {
             /* incompatible drm version */
             xf86DrvMsg(pScreen->myNum, X_ERROR,
-                       "I810DRIScreenInit failed (DRM version = %d.%d.%d, expected 0.0.x).  Disabling DRI.\n",
+                       "I810DRIScreenInit failed (DRM version = %d.%d.%d, expected 1.0.x).  Disabling DRI.\n",
                        version->version_major,
                        version->version_minor,
                        version->version_patchlevel);
