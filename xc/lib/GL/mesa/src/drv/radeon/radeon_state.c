@@ -91,7 +91,7 @@ static void radeonUpdateAlphaMode( GLcontext *ctx )
 	 break;
       }
 
-      a |= ref;
+      a |= (ref & RADEON_REF_ALPHA_MASK);
       p |= RADEON_ALPHA_TEST_ENABLE;
    } else {
       p &= ~RADEON_ALPHA_TEST_ENABLE;
@@ -164,19 +164,19 @@ static void radeonUpdateAlphaMode( GLcontext *ctx )
 
    if ( rmesa->setup.pp_misc != a ) {
       rmesa->setup.pp_misc = a;
-      rmesa->dirty |= RADEON_UPLOAD_CONTEXT;
+      rmesa->dirty |= RADEON_UPLOAD_CONTEXT | RADEON_UPLOAD_MASKS;
    }
    if ( rmesa->setup.pp_cntl != p ) {
       rmesa->setup.pp_cntl = p;
-      rmesa->dirty |= RADEON_UPLOAD_CONTEXT;
+      rmesa->dirty |= RADEON_UPLOAD_CONTEXT | RADEON_UPLOAD_MASKS;
    }
    if ( rmesa->setup.rb3d_blendcntl != b ) {
       rmesa->setup.rb3d_blendcntl = b;
-      rmesa->dirty |= RADEON_UPLOAD_CONTEXT;
+      rmesa->dirty |= RADEON_UPLOAD_CONTEXT | RADEON_UPLOAD_MASKS;
    }
    if ( rmesa->setup.rb3d_cntl != c ) {
       rmesa->setup.rb3d_cntl = c;
-      rmesa->dirty |= RADEON_UPLOAD_CONTEXT;
+      rmesa->dirty |= RADEON_UPLOAD_CONTEXT | RADEON_UPLOAD_MASKS;
    }
 }
 
@@ -433,7 +433,7 @@ static void radeonUpdateCull( GLcontext *ctx )
 
    if ( rmesa->setup.se_cntl != s ) {
       rmesa->setup.se_cntl = s;
-      rmesa->dirty |= RADEON_UPLOAD_SETUP;
+      rmesa->dirty |= RADEON_UPLOAD_CONTEXT | RADEON_UPLOAD_SETUP;
    }
 }
 
@@ -470,7 +470,7 @@ static void radeonUpdateMasks( GLcontext *ctx )
 
    if ( rmesa->setup.rb3d_planemask != mask ) {
       rmesa->setup.rb3d_planemask = mask;
-      rmesa->dirty |= RADEON_UPLOAD_MASKS;
+      rmesa->dirty |=  RADEON_UPLOAD_CONTEXT | RADEON_UPLOAD_MASKS;
    }
 }
 

@@ -564,8 +564,10 @@ static GLbitfield radeonDDClear( GLcontext *ctx, GLbitfield mask,
       mask &= ~DD_BACK_LEFT_BIT;
    }
 
-   if ( ( mask & DD_DEPTH_BIT ) && ctx->Depth.Mask ) {
-      flags |= DRM_RADEON_DEPTH;
+   if ( mask & DD_DEPTH_BIT ) {
+      if ( ctx->Depth.Mask ) {
+	 flags |= DRM_RADEON_DEPTH;
+      }
       mask &= ~DD_DEPTH_BIT;
    }
 #if 0
