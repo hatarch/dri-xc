@@ -34,6 +34,7 @@ typedef struct {
 
    unsigned int fb_offset;
    unsigned int mmio_offset;
+   unsigned int status_offset;
    unsigned int warp_offset;
    unsigned int primary_offset;
    unsigned int buffers_offset;
@@ -58,6 +59,6 @@ extern int drmMGAFlushIndices( int fd, int index,
 			       int start, int end, int discard );
 
 extern int drmMGATextureLoad( int fd, int index,
-			      unsigned int dstorg, int length );
+			      unsigned int dstorg, unsigned int length );
 
 #endif

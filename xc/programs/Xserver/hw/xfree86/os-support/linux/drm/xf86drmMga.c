@@ -111,6 +111,7 @@ int drmMGAInitDMA( int fd, drmMGAInit *info )
 
    init.fb_offset		= info->fb_offset;
    init.mmio_offset		= info->mmio_offset;
+   init.status_offset		= info->status_offset;
    init.warp_offset		= info->warp_offset;
    init.primary_offset		= info->primary_offset;
    init.buffers_offset		= info->buffers_offset;
@@ -235,7 +236,17 @@ int drmMGAFlushIndices( int fd, int index, int start, int end, int discard )
 }
 
 int drmMGATextureLoad( int fd, int index,
-		       unsigned int dstorg, int length )
+		       unsigned int dstorg, unsigned int length )
 {
-   return -EINVAL;
+   drm_mga_iload_t iload;
+
+   iload.idx = index;
+   iload.dstorg = dstorg;
+   iload.length = length;
+
+   if ( ioctl( fd, DRM_IOCTL_MGA_ILOAD, &iload ) ) {
+      return -errno;
+   } else {
+      return 0;
+   }
 }

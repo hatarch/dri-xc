@@ -177,6 +177,7 @@ typedef struct _drmDMAReq {
 
 typedef struct _drmRegion {
     drmHandle     handle;
+    unsigned int  offset;
     drmSize       size;
     drmAddress    map;
 } drmRegion, *drmRegionPtr;
