@@ -330,13 +330,13 @@ static int r200WaitForFrameCompletion( r200ContextPtr rmesa )
 
       /* IRQ's broken on freebsd: disable.
        */
-      if (0 && rmesa->do_irqs) {
+      if (rmesa->do_irqs) {
 	 drmRadeonIrqEmit ie;
 	 drmRadeonIrqWait iw;
 
 	 ie.irq_seq = &iw.irq_seq;
 
-	 ret = drmCommandRead( fd, DRM_RADEON_IRQ_EMIT, &ie, sizeof(ie) );
+	 ret = drmCommandWriteRead( fd, DRM_RADEON_IRQ_EMIT, &ie, sizeof(ie) );
 	 if ( ret ) {
 	    fprintf( stderr, "%s: drmRadeonIrqEmit: %d\n", __FUNCTION__, ret );
 	    exit(1);
@@ -349,7 +349,6 @@ static int r200WaitForFrameCompletion( r200ContextPtr rmesa )
 	    exit(1);
 	 }
 	 LOCK_HARDWARE( rmesa ); 
-	 
       } else if (rmesa->do_usleeps) {
 	 UNLOCK_HARDWARE( rmesa ); 
 	 do_usleep(1, __FUNCTION__); 

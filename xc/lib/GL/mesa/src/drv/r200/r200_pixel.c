@@ -55,33 +55,28 @@ check_color( const GLcontext *ctx, GLenum type, GLenum format,
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    GLuint cpp = rmesa->r200Screen->cpp;
 
-   /* Can't do conversions on agp reads/draws.  The HOSTDATA_BLT
-    * operation does some automatic conversions, but it appears that
-    * would be a double blit to make work.
+   /* Can't do conversions on agp reads/draws. 
     */
-   if ( r200IsAgpMemory( rmesa, pixels, sz ) &&
-	!( (pitch & 63) == 0 &&
-	   ( ( type == GL_UNSIGNED_INT_8_8_8_8_REV &&
-	       cpp == 4 && format == GL_BGRA ) ||
-	     ( 0 ) ) ) ) {
-      fprintf(stderr, "pitch 0x%x type %s cpp %d format %s\n",
-	      pitch, 
-	      _mesa_lookup_enum_by_nr( type ),
-	      cpp,
-	      _mesa_lookup_enum_by_nr( format ));
+   if ( !r200IsAgpMemory( rmesa, pixels, sz ) ||
+	(pitch & 63) ||
+	ctx->_ImageTransferState ||
+	packing->SwapBytes ||
+	packing->LsbFirst)
       return GL_FALSE;
-   }
 
-   return (!ctx->_ImageTransferState &&
-	   !packing->SwapBytes &&
-	   !packing->LsbFirst);
+   if ( type == GL_UNSIGNED_INT_8_8_8_8_REV && 
+	cpp == 4 && 
+	format == GL_BGRA ) 
+      return GL_TRUE;
+
+   return GL_FALSE;
 }
 
 static GLboolean
 check_color_per_fragment_ops( const GLcontext *ctx )
 {
    int result;
-   result = (!(       ctx->Color.AlphaEnabled || 
+   result = (!(     ctx->Color.AlphaEnabled || 
 		    ctx->Depth.Test ||
 		    ctx->Fog.Enabled ||
 		    ctx->Scissor.Enabled ||
@@ -98,7 +93,6 @@ check_color_per_fragment_ops( const GLcontext *ctx )
 	   ctx->Pixel.ZoomX == 1.0F &&
 	   (ctx->Pixel.ZoomY == 1.0F || ctx->Pixel.ZoomY == -1.0F));
    
-   fprintf(stderr, "%s: %d\n", __FUNCTION__, result);
    return result;
 }
 
@@ -157,14 +151,18 @@ r200TryReadPixels( GLcontext *ctx,
    GLint pitch = pack->RowLength ? pack->RowLength : width;
    GLint blit_format;
 
-   fprintf(stderr, "%s: AA\n", __FUNCTION__);
-
    /* Only accelerate reading to agp buffers.
     */
    if ( !r200IsAgpMemory(rmesa, pixels, 
 			 pitch * height * rmesa->r200Screen->cpp ) )
       return GL_FALSE;
 
+
+   /* Need GL_PACK_INVERT_MESA to cope with upsidedown results from
+    * blitter:
+    */
+   if (!pack->Invert)
+      return GL_FALSE;
 
    switch ( rmesa->r200Screen->cpp ) {
    case 2:
@@ -187,8 +185,6 @@ r200TryReadPixels( GLcontext *ctx,
    default:
       return GL_FALSE;
    }
-
-   fprintf(stderr, "%s: BB\n", __FUNCTION__);
 
    /* Although the blits go on the command buffer, need to do this and
     * fire with lock held to guarentee cliprects and drawOffset are
@@ -213,16 +209,16 @@ r200TryReadPixels( GLcontext *ctx,
       XF86DRIClipRectRec *box = dPriv->pClipRects;
       int i;
 
-/*       r200EmitWait3dIdle( rmesa ); */
+      r200EmitWait( rmesa, RADEON_WAIT_3D ); 
 
       y = dPriv->h - y - height;
       x += dPriv->x;
       y += dPriv->y;
 
 
-
-      fprintf(stderr, "XX doing readpixel blit src_pitch %d dst_pitch %d\n",
-	      src_pitch, dst_pitch);
+      if (R200_DEBUG & DEBUG_IOCTL)
+	 fprintf(stderr, "XX doing readpixel blit src_pitch %d dst_pitch %d\n",
+		 src_pitch, dst_pitch);
 
       for (i = 0 ; i < nbox ; i++)
       {
@@ -245,12 +241,6 @@ r200TryReadPixels( GLcontext *ctx,
 		       bx, by,
 		       bx - x, by - y,
 		       bw, bh );
-
-	 /*
-	   for inverting y direction:
-	   blit_height = 2*y + height;
-	   ydir = -1;
-	 */
       }
 
       r200FlushCmdBufLocked( rmesa, __FUNCTION__ );
@@ -268,8 +258,8 @@ r200ReadPixels( GLcontext *ctx,
 		 const struct gl_pixelstore_attrib *pack,
 		 GLvoid *pixels )
 {
-   fprintf(stderr, "%s\n", __FUNCTION__);
-   if (!r200TryReadPixels( ctx, x, y, width, height, format, type, pack, pixels))
+   if (!r200TryReadPixels( ctx, x, y, width, height, format, type, pack, 
+			   pixels))
       _swrast_ReadPixels( ctx, x, y, width, height, format, type, pack, pixels);
 }
 
@@ -304,9 +294,9 @@ static void do_draw_pix( GLcontext *ctx,
    }
 
 #if 0
-   /* Is there any way to flip blits around on the radeon.  I'm
-    * curious as to how the hostdata blit works, as it seems to avoid
-    * the inversion problem.
+   /* Is there any way to flip blits around on the radeon?
+    *   -- Emit blit per scanline in reverse order
+    *   -- Use the NPOT texture engine...
     */ 
    if (ctx->Pixel.ZoomY == -1) {
       ydir = 1;
@@ -328,6 +318,7 @@ static void do_draw_pix( GLcontext *ctx,
    x += dPriv->x;
    y += dPriv->y;
 
+   r200EmitWait( rmesa, RADEON_WAIT_3D );
 
    for (i = 0 ; i < nbox ; i++ )
    {
@@ -374,8 +365,6 @@ r200TryDrawPixels( GLcontext *ctx,
    GLuint cpp = rmesa->r200Screen->cpp;
    GLint size = width * pitch * cpp;
 
-/*    fprintf(stderr, "%s: AA\n", __FUNCTION__); */
-
    switch (format) {
    case GL_RGB:
    case GL_RGBA:
@@ -405,9 +394,6 @@ r200TryDrawPixels( GLcontext *ctx,
    default:
       return GL_FALSE;
    }
-
-
-/*    fprintf(stderr, "%s: BB\n", __FUNCTION__); */
 
    if ( r200IsAgpMemory(rmesa, pixels, size) )
    {

@@ -364,22 +364,20 @@ r200ValidateClientStorage( GLcontext *ctx, GLenum target,
    }
 
    {      
-      GLint dstRowStride = texImage->Width * texelBytes;
       GLint srcRowStride = _mesa_image_row_stride(packing, srcWidth,
 						  format, type);
 
-      if (target == GL_TEXTURE_RECTANGLE_NV) 
-	 dstRowStride = (dstRowStride + 63) & ~63;
-
-      if (dstRowStride < 64) 
-	 dstRowStride = 64;
+      
+      if (0)
+	 fprintf(stderr, "%s: srcRowStride %d/%x\n", 
+		 __FUNCTION__, srcRowStride, srcRowStride);
 
       /* Could check this later in upload, pitch restrictions could be
        * relaxed, but would need to store the image pitch somewhere,
        * as packing details might change before image is uploaded:
        */
       if (!r200IsAgpMemory( rmesa, pixels, srcHeight * srcRowStride ) ||
-	  srcRowStride != dstRowStride)
+	  (srcRowStride & 63))
 	 return 0;
 
 
@@ -390,6 +388,7 @@ r200ValidateClientStorage( GLcontext *ctx, GLenum target,
        */
       texImage->Data = (void *)pixels;
       texImage->IsClientData = GL_TRUE;
+      texImage->RowStride = srcRowStride / texelBytes;
       return 1;
    }
 }
@@ -558,6 +557,10 @@ static void r200TexEnv( GLcontext *ctx, GLenum target,
 	       __FUNCTION__, _mesa_lookup_enum_by_nr( pname ) );
    }
 
+   /* This is incorrect: Need to maintain this data for each of
+    * GL_TEXTURE_{123}D, GL_TEXTURE_RECTANGLE_NV, etc, and switch
+    * between them according to _ReallyEnabled.
+    */
    switch ( pname ) {
    case GL_TEXTURE_ENV_COLOR: {
       GLubyte c[4];
@@ -610,8 +613,7 @@ static void r200TexParameter( GLcontext *ctx, GLenum target,
 	       _mesa_lookup_enum_by_nr( pname ) );
    }
 
-   if ( ( target != GL_TEXTURE_2D ) &&
-	( target != GL_TEXTURE_1D ) )
+   if (!t)
       return;
 
    switch ( pname ) {

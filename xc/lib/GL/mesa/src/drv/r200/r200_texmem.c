@@ -401,13 +401,14 @@ static void r200UploadRectSubImage( r200ContextPtr rmesa,
        * currently disabled, but has been tested & works.
        */
       t->pp_txoffset = r200AgpOffsetFromVirtual( rmesa, texImage->Data );
+      t->pp_txpitch = texImage->RowStride * texFormat->TexelBytes - 32;
    }
    else if (texImage->IsClientData) {
       /* Data already in agp memory, with usable pitch.
        */
       r200EmitBlit( rmesa, 
 		    blit_format, 
-		    blit_pitch, 
+		    texImage->RowStride * texFormat->TexelBytes, 
 		    r200AgpOffsetFromVirtual( rmesa, texImage->Data ),   
 		    blit_pitch, t->bufAddr,
 		    0, 0, 
@@ -420,13 +421,18 @@ static void r200UploadRectSubImage( r200ContextPtr rmesa,
       for (done = 0; done < height ; ) {
 	 struct r200_dma_region region;
 	 int lines = MIN2( height - done, RADEON_BUFFER_SIZE / blit_pitch );
-	 int src_pitch = texImage->Width * texFormat->TexelBytes;
+	 int src_pitch = texImage->RowStride * texFormat->TexelBytes;
 	 char *tex = (char *)texImage->Data + done * src_pitch;
 
+	 memset(&region, 0, sizeof(region));
 	 r200AllocDmaRegion( rmesa, &region, lines * blit_pitch, 64 );
 
 	 /* Copy texdata to dma:
 	  */
+	 if (0)
+	    fprintf(stderr, "%s: src_pitch %d blit_pitch %d\n",
+		    __FUNCTION__, src_pitch, blit_pitch);
+
 	 if (src_pitch == blit_pitch) {
 	    memcpy( region.address, tex, lines * src_pitch );
 	 } 
