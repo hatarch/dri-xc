@@ -241,3 +241,13 @@ void dmxBackendInitialize(pointer private)
         XFreeDeviceList(devices);
     }
 }
+
+int dmxBackendFunctions(pointer private, DMXFunctionType function)
+{
+    switch (function) {
+    case DMX_FUNCTION_TERMINATE:
+        return 1;
+    default:
+        return 0;
+    }
+}

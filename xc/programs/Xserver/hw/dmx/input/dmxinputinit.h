@@ -42,6 +42,11 @@
 #define DMX_LOCAL_DEFAULT_KEYBOARD "kbd"
 #define DMX_LOCAL_DEFAULT_POINTER  "ps2"
 
+typedef enum {
+    DMX_FUNCTION_GRAB,
+    DMX_FUNCTION_TERMINATE
+} DMXFunctionType;
+
                                 /* Generic -- high-level */
 typedef pointer (*dmxCreateGenPrivateProcPtr)(DMXInputInfo *);
 typedef void    (*dmxDestroyGenPrivateProcPtr)(pointer);
@@ -49,6 +54,7 @@ typedef void    (*dmxInitializeProcPtr)(pointer);
 typedef int     (*dmxEnabledDeviceProcPtr)(pointer);
 typedef void    (*dmxCollectEventsProcPtr)(pointer);
 typedef void    (*dmxProcessInputProcPtr)(pointer);
+typedef int     (*dmxFunctionsProcPtr)(pointer, DMXFunctionType);
 
                                 /*  Low-level */
 typedef pointer (*dmxCreatePrivateProcPtr)(DeviceIntPtr);
@@ -115,6 +121,7 @@ typedef struct _DMXLocalInputInfo {
     dmxEnabledDeviceProcPtr  enabled_device;
     dmxCollectEventsProcPtr  collect_events;
     dmxProcessInputProcPtr   process_input;
+    dmxFunctionsProcPtr      functions;
 
     pointer                  private;
     int                      ledState;

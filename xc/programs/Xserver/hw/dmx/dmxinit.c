@@ -474,7 +474,11 @@ void ddxUseMsg(void)
     ErrorF("    -inputfrom local specifies the use of a raw keyboard and\n"
            "    mouse:\n"
            "        -inputfrom local,kbd,ps2 will use a ps2 mouse\n"
-           "        -inputfrom local,kbd,ms  will use a serial mouse\n");
+           "        -inputfrom local,kbd,ms  will use a serial mouse\n\n");
+    ErrorF("    Special Keys:\n");
+    ErrorF("        Ctrl-Alt-g    Server grab/ungrab (console only)\n");
+    ErrorF("        Ctrl-Alt-q    Quit\n");
+    ErrorF("        Ctrl-Alt-F*   Switch to VC (local only)\n");
 }
 
 CARD32 GetTimeInMillis(void)

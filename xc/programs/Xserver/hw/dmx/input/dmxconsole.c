@@ -37,6 +37,7 @@
 #define DMX_CONSOLE_DEBUG 0
 
 #include "X.h"
+#include "X11/cursorfont.h"
 
 #include "inputstr.h"
 #include "input.h"
@@ -64,6 +65,9 @@ typedef struct _myPrivate {
     double                  xScale;
     double                  yScale;
     XlibGC                  gc;
+    int                     grabbed;
+    Cursor                  cursor;
+    Cursor                  cursorGrabbed;
     
     CloseScreenProcPtr      CloseScreen;
 } myPrivate;
@@ -259,13 +263,18 @@ void dmxConsoleInitialize(pointer private)
     consWidth  = priv->xScale * priv->width;
     consHeight = priv->yScale * priv->height;
 
-    mask = CWBackPixel | CWEventMask | CWColormap | CWOverrideRedirect;
+    priv->cursor        = XCreateFontCursor(priv->display, XC_circle);
+    priv->cursorGrabbed = XCreateFontCursor(priv->display, XC_spider);
+    
+    mask = (CWBackPixel | CWEventMask | CWColormap | CWOverrideRedirect
+            | CWCursor);
     attribs.colormap = DefaultColormap(dsp, screen);
     if (XParseColor(dsp, attribs.colormap, CONSOLE_BG_COLOR, &color)
         && XAllocColor(dsp, attribs.colormap, &color)) {
 	attribs.background_pixel = color.pixel;
     } else 
         attribs.background_pixel = WhitePixel(dsp, screen);
+
     attribs.event_mask = (ButtonPressMask
                           | ButtonReleaseMask
                           | PointerMotionMask
@@ -277,6 +286,7 @@ void dmxConsoleInitialize(pointer private)
                           | ExposureMask
                           | ResizeRedirectMask);
     attribs.override_redirect = FALSE;
+    attribs.cursor            = priv->cursor;
     
     win = priv->window = XCreateWindow(dsp,
                                        DefaultRootWindow(dsp),
@@ -288,9 +298,7 @@ void dmxConsoleInitialize(pointer private)
                                        mask, &attribs);
     
     XStoreName(dsp, win, DMX_CONSOLE_NAME);
-    
-    /* FIXME Set a cursor for the window. */
-    
+
                                 /* Map the window. */
     XMapWindow(dsp, win);
     
@@ -322,4 +330,36 @@ void dmxConsoleInitialize(pointer private)
 
     DMX_WRAP(CloseScreen, dmxCloseConsoleScreen, priv, screenInfo.screens[0]);
     screenInfo.screens[0]->devPrivates[dmxScreenPrivateIndex].ptr = priv;
+}
+
+int dmxConsoleFunctions(pointer private, DMXFunctionType function)
+{
+    GETONLYPRIVFROMPRIVATE;
+
+    switch (function) {
+    case DMX_FUNCTION_GRAB:
+        if (priv->grabbed) {
+            XUngrabKeyboard(priv->display, CurrentTime);
+            XUngrabPointer(priv->display, CurrentTime);
+        } else {
+            if (XGrabPointer(priv->display, priv->window, True,
+                             0, GrabModeAsync, GrabModeAsync,
+                             priv->window, priv->cursorGrabbed, CurrentTime)) {
+                dmxLog(dmxError, "XGrabPointer failed\n");
+                return 0;
+            }
+            if (XGrabKeyboard(priv->display, priv->window, True,
+                              GrabModeAsync, GrabModeAsync, CurrentTime)) {
+                dmxLog(dmxError, "XGrabKeyboard failed\n");
+                XUngrabPointer(priv->display, CurrentTime);
+                return 0;
+            }
+        }
+        priv->grabbed = !priv->grabbed;
+        return 1;
+    case DMX_FUNCTION_TERMINATE:
+        return 1;
+    default:
+        return 0;
+    }
 }

@@ -110,7 +110,8 @@ static DMXLocalInputInfoRec DMXBackendGen = {
     dmxBackendInitialize,
     dmxCommonEnabledDevice,
     dmxBackendCollectEvents,
-    dmxBackendProcessInput
+    dmxBackendProcessInput,
+    dmxBackendFunctions
 };
 
 static DMXLocalInputInfoRec DMXConsoleGen = {
@@ -125,7 +126,9 @@ static DMXLocalInputInfoRec DMXConsoleGen = {
     dmxConsoleDestroyPrivate,
     dmxConsoleInitialize,
     dmxCommonEnabledDevice,
-    dmxConsoleCollectEvents
+    dmxConsoleCollectEvents,
+    NULL,
+    dmxConsoleFunctions
 };
 
 static DMXLocalInputInfoRec DMXLocalDevices[] = {
@@ -471,6 +474,8 @@ void dmxInitInput(DMXInputInfo *dmxInput)
     mieqInit(&pKeyboard->public, &pPointer->public);
 
     dmxInput->processInputEvents    = dmxProcessInputEvents;
+    dmxInput->pKeyboard             = pKeyboard;
+    dmxInput->pPointer              = pPointer;
     
     RegisterBlockAndWakeupHandlers(dmxBlockHandler,
                                    dmxWakeupHandler,

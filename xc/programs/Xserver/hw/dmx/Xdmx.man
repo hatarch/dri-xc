@@ -16,8 +16,9 @@ back-end X servers.  All of the visible rendering is passed to the
 back-end X servers.  Clients connect to the
 .I Xdmx
 front-end, and everything appears as it would in a regular multi-head
-configuration.  If Xinerama is enabled (e.g., with +xinerama on the
-command line), the clients see a single large screen.
+configuration.  If Xinerama is enabled (e.g., with
+.B +xinerama
+on the command line), the clients see a single large screen.
 .PP
 .I Xdmx
 communicates to the back-end X servers using the standard X11 protocol,
@@ -49,7 +50,7 @@ input events.
 The raw keyboard and pointer from the local computer are used.  A
 comma-separated list of driver names can be appended.  For example, to
 select the example Linux keyboard and PS/2 mouse driver use:
-.BR -inputfrom local,kbd,ps2 .
+.BR "-inputfrom local,kbd,ps2" .
 The following drivers have been implemented for Linux: kbd, ms (a
 two-button Microsoft mouse driver), and ps2 (a PS/2 mouse driver).
 Additional drivers may be implemented in the future.  Appropriate
@@ -64,7 +65,23 @@ If this option isn't specified, the default input source is the first
 back-end server (the one used for screen 0).  The console window shows
 the layout of the back-end display(s) and pointer movements and key
 presses within the console window will be used as core input devices.
+.PP
+Several special function keys are active, depending on the input
+source.
+.B Ctrl-Alt-q
+will terminate the
+.I Xdmx
+server in all modes.
+.B Ctrl-Alt-g
+will toggle a
+server grab in console mode (a special cursor, currently a spider, is
+used to indicate an active server grab).
+.BR Ctrl-Alt-F1 through Ctrl-Alt-F12
+will switch to another VC in local (raw) mode.
 .RE
+.TP 8
+.BI "-noshadowfb"
+This option turns off (legacy) support for the shadow frame buffer.
 .SH EXAMPLES
 The backend machines are d0 and d1, core input is from the pointer and
 keyboard attached to d0, clients will refer to :1 when opening windows:
@@ -94,6 +111,11 @@ local machine and the Ctrl-Alt-F* sequence will be available to change
 to another VC (possibly back to another X session running on the local
 machine).  Using Ctrl-Alt-Backspace on the blank VC will terminate the
 Xdmx session and return to the original VC.
+.PP
+In all cases, include
+.B -noshadowfb
+to use the new output system that does not make use of the shadow
+buffer.
 .ig
 .SH ENVIRONMENT
 ..

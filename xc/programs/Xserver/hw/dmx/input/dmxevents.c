@@ -32,10 +32,8 @@
  *
  */
 
-#include "dmx.h"
-#include "dmxlog.h"
+#include "dmxinputinit.h"
 #include "dmxevents.h"
-#include "dmxinput.h"
 #include "keysym.h"
 #include "opaque.h"
 #include "inputstr.h"
@@ -47,6 +45,37 @@
 extern char dispatchException;
 
 #define DMX_EVENTS_DEBUG 0
+
+static int dmxCheckFunctionKeys(DMXInputInfo *dmxInput, XEvent *X)
+{
+    unsigned int state  = X->xkey.state;
+    KeySym       keySym = XLookupKeysym(&X->xkey, 0);
+    
+    if ((state & (ControlMask|Mod1Mask)) != (ControlMask|Mod1Mask)) return 0;
+
+    switch (keySym) {
+    case XK_g:
+        if (X->xkey.type == KeyPress) {
+            if (dmxInput->gen && dmxInput->gen->functions)
+                dmxInput->gen->functions(dmxInput->gen->private,
+                                         DMX_FUNCTION_GRAB);
+        }
+        return 1;
+    case XK_q:
+        if (X->xkey.type == KeyPress) {
+            if (dmxInput->gen && dmxInput->gen->functions) {
+                if (dmxInput->gen->functions(dmxInput->gen->private,
+                                             DMX_FUNCTION_TERMINATE)) {
+                    dmxLog(dmxInfo, "User request for termination\n");
+                    dispatchException |= DE_TERMINATE;
+                }
+            }
+        }
+        return 1;
+    }
+    
+    return 0;
+}
 
 int dmxCheckSpecialKeys(pointer p,
                         xEvent *xE,
@@ -83,11 +112,12 @@ int dmxCheckSpecialKeys(pointer p,
     case XK_F12:
         vt = keySym - XK_F11 + 11;
         break;
-        
+
+    case XK_q:                  /* To avoid confusion  */
     case XK_BackSpace:
     case XK_Delete:
     case XK_KP_Delete:
-        dmxLog(dmxInfo, "Set dispatch exception flag\n");
+        dmxLog(dmxInfo, "User request for termination\n");
         dispatchException |= DE_TERMINATE;
         return -1;              /* Terminate */
         break;
@@ -131,7 +161,7 @@ void dmxEnqueueRawEvent(xEvent *xE)
 
 static int dmxGetButtonMapping(DMXInputInfo *dmxInput, int button)
 {
-#if 1
+#if 0
     return button;
 #else
     ButtonClassPtr b = dmxInput->pPointer->button;
@@ -151,12 +181,14 @@ void dmxEnqueueXEvent(DMXInputInfo *dmxInput, XEvent *X)
 
     switch (X->type) {
     case KeyPress:
+        if (dmxCheckFunctionKeys(dmxInput, X)) return;
         x.u.u.type                = KeyPress;
         x.u.u.detail              = X->xkey.keycode;
         x.u.keyButtonPointer.time = GetTimeInMillis();
         mieqEnqueue(&x);
         break;
     case KeyRelease:
+        if (dmxCheckFunctionKeys(dmxInput, X)) return;
         x.u.u.type                = KeyRelease;
         x.u.u.detail              = X->xkey.keycode;
         x.u.keyButtonPointer.time = GetTimeInMillis();

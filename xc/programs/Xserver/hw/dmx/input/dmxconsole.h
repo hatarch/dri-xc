@@ -39,5 +39,6 @@ extern pointer dmxConsoleCreatePrivate(DMXInputInfo *dmxInput);
 extern void    dmxConsoleDestroyPrivate(pointer private);
 extern void    dmxConsoleInitialize(pointer private);
 extern void    dmxConsoleCollectEvents(pointer private);
+extern int     dmxConsoleFunctions(pointer private, DMXFunctionType function);
 
 #endif
