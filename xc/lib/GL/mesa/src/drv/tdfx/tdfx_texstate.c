@@ -1797,6 +1797,25 @@ tdfxUpdateTextureState( GLcontext *ctx )
    if (fxMesa->haveTwoTMUs)
       tex2Denabled |= (ctx->Texture.ReallyEnabled & TEXTURE1_2D);
 
+   /*
+    * Check if texture has border, if so use software fallback.
+    */
+   fxMesa->Fallback &= ~TDFX_FALLBACK_TEXTURE_ENV;
+   if (ctx->Texture.ReallyEnabled & TEXTURE0_2D) {
+      const struct gl_texture_object *tObj = ctx->Texture.Unit[0].CurrentD[2];
+      if (tObj->Image[tObj->BaseLevel]->Border > 0) {
+         fxMesa->Fallback |= TDFX_FALLBACK_TEXTURE_ENV;
+         return;
+      }
+   }
+   if (ctx->Texture.ReallyEnabled & TEXTURE1_2D) {
+      const struct gl_texture_object *tObj = ctx->Texture.Unit[1].CurrentD[2];
+      if (tObj->Image[tObj->BaseLevel]->Border > 0) {
+         fxMesa->Fallback |= TDFX_FALLBACK_TEXTURE_ENV;
+         return;
+      }
+   }
+
    switch (tex2Denabled) {
    case TEXTURE0_2D:
       LOCK_HARDWARE( fxMesa );  /* XXX remove locking eventually */
