@@ -951,9 +951,8 @@ read_R8G8B8A8_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
             for (i = 0; i < n; i++) {
                 const GLuint p = *color;
                 *color++ = ((p & 0x00ff0000) >> 16) |
-                           ((p & 0x0000ff00) >>  0) |
-                           ((p & 0x000000ff) << 16) |
-                           ((p & 0xff000000) >>  0);
+                            (p & 0xff00ff00)        |
+                           ((p & 0x000000ff) << 16);
             }
         }
         else {
@@ -967,9 +966,8 @@ read_R8G8B8A8_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
             for (i = 0; i < n; i++) {
                 const GLuint p = *color;
                 *color++ = ((p & 0x00ff0000) >> 16) |
-                           ((p & 0x0000ff00) >>  0) |
-                           ((p & 0x000000ff) << 16) |
-                           ((p & 0xff000000) >>  0);
+                            (p & 0xff00ff00)        |
+                           ((p & 0x000000ff) << 16);
             }
         }
         grLfbUnlock(GR_LFB_READ_ONLY, fxMesa->currentFB);
