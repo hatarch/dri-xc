@@ -515,6 +515,14 @@ Requests for DRI Specific Commands
 	    4		CARD32 		isFullScreen
 	    20				unused
 
+    Note: Just like every other piece of protocol defined in this file,
+          the XF86DRIOpenFullScreen and XF86DRICloseFullScreen calls are
+          for internal use only!  Some time in the future, there will be
+          a (proposed) standard GLX extension that performs expanded
+          functionality, that is designed for used by application-level
+          programs, and that should be portable across multiple GLX
+          implementations.
+
 
 13. Close Full Screen
 

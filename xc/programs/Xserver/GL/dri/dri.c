@@ -1773,6 +1773,15 @@ DRIAdjustFrame(int scrnIndex, int x, int y, int flags)
 	      pDRIPriv->pSAREA->frame.height);
 }
 
+/* WARNING WARNING WARNING: Just like every other function call in this
+   file, the DRIOpenFullScreen and DRICloseFullScreen calls are for
+   internal use only!  They should be used only by GLX internals and
+   should NEVER be called from a GL application.
+
+   Some time in the future, there will be a (proposed) standard GLX
+   extension that performs expanded functionality, that is designed for
+   used by application-level programs, and that should be portable
+   across multiple GLX implementations. */
 Bool
 DRIOpenFullScreen(ScreenPtr pScreen, DrawablePtr pDrawable)
 {
