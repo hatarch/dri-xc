@@ -1,7 +1,8 @@
+/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
- * Version:  3.3
+ * Version:  3.5
  * 
  * Copyright (C) 1999-2000  Brian Paul   All Rights Reserved.
  * 
@@ -48,6 +49,7 @@
 #include "all.h"
 #else
 #include "glheader.h"
+#include "colormac.h"
 #include "context.h"
 #include "feedback.h"
 #include "mmath.h"
@@ -66,7 +68,8 @@ void
 _mesa_WindowPos4fMESA( GLfloat x, GLfloat y, GLfloat z, GLfloat w )
 {
    GET_CURRENT_CONTEXT(ctx);
-   ASSERT_OUTSIDE_BEGIN_END_AND_FLUSH( ctx, "glWindowPosMESA" );
+   ASSERT_OUTSIDE_BEGIN_END_AND_FLUSH(ctx);
+   FLUSH_CURRENT(ctx, 0);
 
    /* set raster position */
    ctx->Current.RasterPos[0] = x;
@@ -78,9 +81,11 @@ _mesa_WindowPos4fMESA( GLfloat x, GLfloat y, GLfloat z, GLfloat w )
    ctx->Current.RasterDistance = 0.0F;
 
    /* raster color = current color or index */
-   if (ctx->Visual->RGBAflag) {
-      UBYTE_RGBA_TO_FLOAT_RGBA(ctx->Current.RasterColor, 
-                               ctx->Current.ByteColor);
+   if (ctx->Visual.RGBAflag) {
+      ctx->Current.RasterColor[0] = CHAN_TO_FLOAT(ctx->Current.Color[0]);
+      ctx->Current.RasterColor[1] = CHAN_TO_FLOAT(ctx->Current.Color[1]);
+      ctx->Current.RasterColor[2] = CHAN_TO_FLOAT(ctx->Current.Color[2]);
+      ctx->Current.RasterColor[3] = CHAN_TO_FLOAT(ctx->Current.Color[3]);
    }
    else {
       ctx->Current.RasterIndex = ctx->Current.Index;
@@ -89,7 +94,7 @@ _mesa_WindowPos4fMESA( GLfloat x, GLfloat y, GLfloat z, GLfloat w )
    /* raster texcoord = current texcoord */
    {
       GLuint texSet;
-      for (texSet=0; texSet<MAX_TEXTURE_UNITS; texSet++) {
+      for (texSet = 0; texSet < ctx->Const.MaxTextureUnits; texSet++) {
          COPY_4FV( ctx->Current.RasterMultiTexCoord[texSet],
                   ctx->Current.Texcoord[texSet] );
       }
