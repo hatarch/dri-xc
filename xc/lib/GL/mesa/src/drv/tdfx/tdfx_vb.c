@@ -116,7 +116,7 @@ static void interp_extras( GLcontext *ctx,
 {
    struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
 
-   fprintf(stderr, "%s\n", __FUNCTION__);
+   /*fprintf(stderr, "%s\n", __FUNCTION__);*/
 
    if (VB->ColorPtr[1]) {
       INTERP_4F( t,
