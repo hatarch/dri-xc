@@ -97,17 +97,17 @@ void mach64FlushVerticesLocked( mach64ContextPtr mmesa )
 {
    XF86DRIClipRectPtr pbox = mmesa->pClipRects;
    int nbox = mmesa->numClipRects;
-   drmBufPtr buffer = mmesa->vert_buf;
-   int count;
+   void *buffer = mmesa->vert_buf;
+   int count = mmesa->vert_used;
    int prim = mmesa->hw_primitive;
    int fd = mmesa->driScreen->fd;
    drmMach64Vertex vertex;
    int i, ret;
 
    mmesa->num_verts = 0;
-   mmesa->vert_buf = NULL;
+   mmesa->vert_used = 0;
 
-   if ( !buffer )
+   if ( !count )
       return;
 
    if ( mmesa->dirty & ~MACH64_UPLOAD_CLIPRECTS )
@@ -115,20 +115,19 @@ void mach64FlushVerticesLocked( mach64ContextPtr mmesa )
 
    if ( !nbox )
       count = 0;
-   else
-      count = buffer->used;
 
    if ( nbox >= MACH64_NR_SAREA_CLIPRECTS )
       mmesa->dirty |= MACH64_UPLOAD_CLIPRECTS;
 
    if ( !count || !(mmesa->dirty & MACH64_UPLOAD_CLIPRECTS) ) {
+      /* FIXME: Is this really necessary */
       if ( nbox == 1 )
 	 mmesa->sarea->nbox = 0;
       else
 	 mmesa->sarea->nbox = nbox;
 
       vertex.prim = prim;
-      vertex.idx = buffer->idx;
+      vertex.idx = buffer;
       vertex.count = count;
       vertex.discard = 1;
       ret = drmCommandWrite( fd, DRM_MACH64_VERTEX, &vertex, sizeof(drmMach64Vertex) );
@@ -159,7 +158,7 @@ void mach64FlushVerticesLocked( mach64ContextPtr mmesa )
 	 mmesa->sarea->dirty |= MACH64_UPLOAD_CLIPRECTS;
 	 
 	 vertex.prim = prim;
-	 vertex.idx = buffer->idx;
+	 vertex.idx = buffer;
 	 vertex.count = count;
 	 vertex.discard = discard;
 	 ret = drmCommandWrite( fd, DRM_MACH64_VERTEX, &vertex, sizeof(drmMach64Vertex) );

@@ -194,6 +194,12 @@ GLboolean mach64CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    }
 #endif
 
+   /* Allocate the vertex buffer
+    */
+   mmesa->vert_buf = ALIGN_MALLOC(MACH64_BUFFER_SIZE, 32);
+   mmesa->vert_used = 0;
+   mmesa->vert_total = MACH64_BUFFER_SIZE;
+   
    /* Initialize the software rasterizer and helper modules.
     */
    _swrast_CreateContext( ctx );
@@ -260,6 +266,9 @@ void mach64DestroyContext( __DRIcontextPrivate *driContextPriv  )
 
       mach64FreeVB( mmesa->glCtx );
 
+      /* Free the vertex buffer */
+      ALIGN_FREE( mmesa->vert_buf );
+      
       /* free the Mesa context */
       mmesa->glCtx->DriverCtx = NULL;
       _mesa_destroy_context(mmesa->glCtx);

@@ -53,19 +53,14 @@ static __inline void *mach64AllocDmaLow( mach64ContextPtr mmesa, int bytes )
 {
    CARD32 *head;
 
-   if ( !mmesa->vert_buf ) {
-      LOCK_HARDWARE( mmesa );
-      mmesa->vert_buf = mach64GetBufferLocked( mmesa );
-      UNLOCK_HARDWARE( mmesa );
-   } else if ( mmesa->vert_buf->used + bytes > mmesa->vert_buf->total ) {
+   if ( mmesa->vert_used + bytes > mmesa->vert_total ) {
       LOCK_HARDWARE( mmesa );
       mach64FlushVerticesLocked( mmesa );
-      mmesa->vert_buf = mach64GetBufferLocked( mmesa );
       UNLOCK_HARDWARE( mmesa );
    }
 
-   head = (CARD32 *)((char *)mmesa->vert_buf->address + mmesa->vert_buf->used);
-   mmesa->vert_buf->used += bytes;
+   head = (CARD32 *)((char *)mmesa->vert_buf + mmesa->vert_used);
+   mmesa->vert_used += bytes;
 
    return head;
 }
@@ -74,15 +69,12 @@ static __inline void *mach64AllocDmaLocked( mach64ContextPtr mmesa, int bytes )
 {
    CARD32 *head;
 
-   if ( !mmesa->vert_buf ) {
-      mmesa->vert_buf = mach64GetBufferLocked( mmesa );
-   } else if ( mmesa->vert_buf->used + bytes > mmesa->vert_buf->total ) {
+   if ( mmesa->vert_used + bytes > mmesa->vert_total ) {
       mach64FlushVerticesLocked( mmesa );
-      mmesa->vert_buf = mach64GetBufferLocked( mmesa );
    }
 
-   head = (CARD32 *)((char *)mmesa->vert_buf->address + mmesa->vert_buf->used);
-   mmesa->vert_buf->used += bytes;
+   head = (CARD32 *)((char *)mmesa->vert_buf + mmesa->vert_used);
+   mmesa->vert_used += bytes;
 
    return head;
 }
@@ -110,7 +102,7 @@ extern void mach64DDInitIoctlFuncs( GLcontext *ctx );
 do {									\
    if ( MACH64_DEBUG & DEBUG_VERBOSE_IOCTL )				\
       fprintf( stderr, "FLUSH_BATCH in %s\n", __FUNCTION__ );		\
-   if ( mmesa->vert_buf ) {						\
+   if ( mmesa->vert_used ) {						\
       mach64FlushVertices( mmesa );					\
    }									\
 } while (0)
@@ -127,7 +119,7 @@ do {									\
    CARD32 _tmp;								\
    if ( MACH64_DEBUG & DEBUG_VERBOSE_IOCTL )				\
       fprintf( stderr, "FINISH_DMA_LOCKED in %s\n", __FUNCTION__ );	\
-   if ( mmesa->vert_buf ) {						\
+   if ( mmesa->vert_used ) {						\
       mach64FlushVerticesLocked( mmesa );				\
    }									\
    mach64WaitForIdleLocked( mmesa );					\
@@ -139,7 +131,7 @@ do {									\
 do {									\
    if ( MACH64_DEBUG & DEBUG_VERBOSE_IOCTL )				\
       fprintf( stderr, "FLUSH_DMA_LOCKED in %s\n", __FUNCTION__ );	\
-   if ( mmesa->vert_buf ) {						\
+   if ( mmesa->vert_used ) {						\
       mach64FlushVerticesLocked( mmesa );				\
    }									\
    mach64FlushDMALocked( mmesa );					\

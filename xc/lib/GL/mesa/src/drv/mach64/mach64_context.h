@@ -251,7 +251,9 @@ struct mach64_context {
 
    /* DMA buffers
     */
-   drmBufPtr vert_buf;
+   void *vert_buf;
+   size_t vert_total;
+   unsigned vert_used;
 
    GLuint hw_primitive;
    GLenum render_primitive;
@@ -369,7 +371,7 @@ do {							\
 #define DMAADVANCE()						\
 do {								\
    if (outcount < requested) {					\
-      mmesa->vert_buf->used -= (requested - outcount) * 4;	\
+      mmesa->vert_used -= (requested - outcount) * 4;	\
    }								\
 } while(0)
 
