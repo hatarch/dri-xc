@@ -1,13 +1,8 @@
-Fri May 17 13:59:47 2002
+Sat May 18 07:36:49 2002
 
 1) xset should work as expected -- only some functions currently work.
 
-2) Allow multiple -inputfrom command line options to work as expected.
-   Currently, only one kind of each input is allowed, and multiple kinds
-   of input can "fight" each other.
-
-   This now works for 1 instance of each type of input.  Must still
-   allow multiple instances of the same type.
+2) Allow multiple -inputfrom command line options to work as expected.  Done.
 
 3) When screens overlap, only one cursor is displayed for the overlapped
    region.  This can't be fixed when the screens are on the same backend

@@ -78,6 +78,7 @@ typedef struct _myPrivate {
     Cursor                  cursorNormal, cursorGrabbed, cursorEmpty;
     
     CloseScreenProcPtr      CloseScreen;
+    struct _myPrivate       *next; /* for closing multiple consoles */
 } myPrivate;
 
 static int scalex(myPrivate *priv, int x)
@@ -408,12 +409,13 @@ static void dmxCloseConsole(myPrivate *priv)
 
 static Bool dmxCloseConsoleScreen(int index, ScreenPtr pScreen)
 {
-    myPrivate *priv = pScreen->devPrivates[dmxScreenPrivateIndex].ptr;
+    myPrivate *priv, *last;
 
-    if (priv) dmxCloseConsole(priv);
-    else      dmxLog(dmxFatal, "Cannot close screen %d\n", index);
+    for (last = priv = pScreen->devPrivates[dmxScreenPrivateIndex].ptr;
+         priv;
+         priv = priv->next) dmxCloseConsole(last = priv);
     
-    DMX_UNWRAP(CloseScreen, priv, pScreen);
+    DMX_UNWRAP(CloseScreen, last, pScreen);
     return pScreen->CloseScreen(index, pScreen);
 }
 
@@ -570,7 +572,12 @@ void dmxConsoleInitialize(pointer private)
 
     dmxConsoleDraw(priv, 1);
 
-    DMX_WRAP(CloseScreen, dmxCloseConsoleScreen, priv, screenInfo.screens[0]);
+    if (screenInfo.screens[0]->devPrivates[dmxScreenPrivateIndex].ptr)
+        priv->next = (screenInfo.screens[0]
+                      ->devPrivates[dmxScreenPrivateIndex].ptr);
+    else 
+        DMX_WRAP(CloseScreen, dmxCloseConsoleScreen,
+                 priv, screenInfo.screens[0]);
     screenInfo.screens[0]->devPrivates[dmxScreenPrivateIndex].ptr = priv;
 }
 

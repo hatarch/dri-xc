@@ -431,6 +431,12 @@ static void dmxPopulateLocal(DMXInputInfo *dmxInput, dmxArg a)
                 dmxInput->kbd->name, dmxInput->mou->name);
 }
 
+static DMXLocalInputInfoPtr dmxInputCopyLocal(DMXLocalInputInfoPtr s)
+{
+    DMXLocalInputInfoPtr d = xalloc(sizeof(*d));
+    memcpy(d, s, sizeof(*d));
+    return d;
+}
 
 void dmxInputInit(DMXInputInfo *dmxInput)
 {
@@ -445,8 +451,8 @@ void dmxInputInit(DMXInputInfo *dmxInput)
 
     if (!strcmp(name, "local")) dmxPopulateLocal(dmxInput, a);
     else if (!strcmp(name, "dummy")) {
-        dmxInput->mou = &DMXDummyMou;
-        dmxInput->kbd = &DMXDummyKbd;
+        dmxInput->mou = dmxInputCopyLocal(&DMXDummyMou);
+        dmxInput->kbd = dmxInputCopyLocal(&DMXDummyKbd);
         dmxInput->gen = NULL;
         dmxLogInput(dmxInput, "Using dummy input\n");
     } else {
@@ -458,9 +464,9 @@ void dmxInputInit(DMXInputInfo *dmxInput)
                     dmxLog(dmxFatal,
                            "Cannot take input from shared backend (%s)\n",
                            dmxInput->name);
-                dmxInput->mou = &DMXCommonMou;
-                dmxInput->kbd = &DMXCommonKbd;
-                dmxInput->gen = &DMXBackendGen;
+                dmxInput->mou = dmxInputCopyLocal(&DMXCommonMou);
+                dmxInput->kbd = dmxInputCopyLocal(&DMXCommonKbd);
+                dmxInput->gen = dmxInputCopyLocal(&DMXBackendGen);
                 dmxLogInput(dmxInput,
                             "Using backend input from %s\n", dmxInput->name);
                 ++found;
@@ -468,9 +474,9 @@ void dmxInputInit(DMXInputInfo *dmxInput)
             }
         }
         if (!found) {
-            dmxInput->mou = &DMXCommonMou;
-            dmxInput->kbd = &DMXCommonKbd;
-            dmxInput->gen = &DMXConsoleGen;
+            dmxInput->mou = dmxInputCopyLocal(&DMXCommonMou);
+            dmxInput->kbd = dmxInputCopyLocal(&DMXCommonKbd);
+            dmxInput->gen = dmxInputCopyLocal(&DMXConsoleGen);
             dmxLogInput(dmxInput,
                         "Using console input from %s\n", dmxInput->name);
         }
@@ -509,6 +515,7 @@ static void dmxInputFreeLocal(DMXLocalInputInfoRec *local)
     if (!local) return;
     if (local->destroy_private) local->destroy_private(local->private);
     local->private   = NULL;
+    xfree(local);
 }
 
 void dmxInputFree(DMXInputInfo *dmxInput)
