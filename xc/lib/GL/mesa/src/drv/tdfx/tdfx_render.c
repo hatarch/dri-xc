@@ -716,7 +716,7 @@ void tdfxEmitHwStateLocked( tdfxContextPtr fxMesa )
    }
 
    if ( fxMesa->dirty & TDFX_UPLOAD_VERTEX_LAYOUT ) {
-      grGlideSetVertexLayout( fxMesa->layout[fxMesa->multitex] );
+      grGlideSetVertexLayout( fxMesa->layout[fxMesa->vertexFormat] );
       fxMesa->dirty &= ~TDFX_UPLOAD_VERTEX_LAYOUT;
    }
 

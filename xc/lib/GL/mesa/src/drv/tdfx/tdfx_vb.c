@@ -60,12 +60,11 @@ do {									\
    if ( VB->TexCoordPtr[0]->size == 4 ) {				\
       GLfloat (*tc)[4] = VB->TexCoordPtr[0]->data;			\
       v = &(TDFX_DRIVER_DATA(VB)->verts[start]);			\
-     printf("tex0_4\n");\
       for ( i = start ; i < end ; i++, v++ )   {			\
 	 float oow = 1.0 / tc[i][3];					\
 	 v->v.rhw *= tc[i][3];						\
-	 v->v.tu0 *= oow;						\
-	 v->v.tv0 *= oow;						\
+	 /*v->v.tu0 *= oow*/;						\
+	 /*v->v.tv0 *= oow*/;						\
 	 v->v.tq0 = oow;						\
       }									\
    }									\
@@ -233,14 +232,14 @@ void tdfxDDChooseRasterSetupFunc( GLcontext *ctx )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
    int index = TDFX_WIN_BIT | TDFX_RGBA_BIT;
-   int multitex = fxMesa->multitex;
+   int vertexFormat = fxMesa->vertexFormat;
 
    fxMesa->vertsize = 8;
    fxMesa->tmu_source[0] = 0;
    fxMesa->tmu_source[1] = 1;
    fxMesa->tex_dest[0] = TDFX_TEX0_BIT;
    fxMesa->tex_dest[1] = TDFX_TEX1_BIT;
-   fxMesa->multitex = 0;
+   fxMesa->vertexFormat = 0;
 
    if ( ctx->Texture.ReallyEnabled & ENABLE_TEX0 ) {
       index |= TDFX_TEX0_BIT;
@@ -248,7 +247,7 @@ void tdfxDDChooseRasterSetupFunc( GLcontext *ctx )
 
    if ( ctx->Texture.ReallyEnabled & ENABLE_TEX1 ) {
       if ( ctx->Texture.ReallyEnabled & ENABLE_TEX0 ) {
-	 fxMesa->multitex = 1;
+	 fxMesa->vertexFormat = 1;
 	 fxMesa->vertsize = 10;
 	 index |= TDFX_TEX1_BIT;
       } else {
@@ -260,7 +259,7 @@ void tdfxDDChooseRasterSetupFunc( GLcontext *ctx )
       }
    }
 
-   if ( fxMesa->multitex != multitex ) {
+   if ( fxMesa->vertexFormat != vertexFormat ) {
       fxMesa->dirty |= TDFX_UPLOAD_VERTEX_LAYOUT;
    }
 

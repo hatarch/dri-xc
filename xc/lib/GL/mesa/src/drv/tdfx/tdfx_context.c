@@ -115,12 +115,10 @@ GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
    fxMesa->new_state = ~0;
    fxMesa->dirty = ~0;
 
-   fxMesa->multitex = 0;
+   fxMesa->vertexFormat = 0;
 
    fxMesa->glCtx = driContextPriv->mesaContext;
    fxMesa->glVis = mesaVis;
-
-
 
    grDRIOpen( sPriv->pFB, fxScreen->regs.map, fxScreen->deviceID,
 	      fxScreen->width, fxScreen->height, fxScreen->mem, fxScreen->cpp,
@@ -129,15 +127,8 @@ GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
 	      fxScreen->textureOffset, fxScreen->textureSize, &saPriv->fifoPtr,
 	      &saPriv->fifoRead );
 
-
-
-
-
    if (getenv("FX_EMULATE_SINGLE_TMU"))
       fxMesa->haveTwoTMUs = GL_FALSE;
-
-
-
 
    if ( getenv( "FX_GLIDE_SWAPINTERVAL" ) ) {
       fxMesa->Glide.SwapInterval = atoi( getenv( "FX_GLIDE_SWAPINTERVAL" ) );
@@ -159,8 +150,6 @@ GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
    } else {
       fxMesa->haveTwoTMUs = GL_TRUE;
    }
-
-
 
    switch ( mesaVis->DepthBits ) {
    case 16:

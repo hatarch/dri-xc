@@ -577,10 +577,10 @@ struct tdfx_context {
 
    /* Variable-size Glide vertex formats
     */
-   GLuint vertsize;
+   GLuint vertsize;                /* bytes per vertex */
+   GLuint vertexFormat;            /* the current format */
    void *layout[TDFX_NUM_LAYOUTS];
 
-   GLuint multitex;
    GLuint tmu_source[TDFX_NUM_TMU];
    GLuint tex_dest[MAX_TEXTURE_UNITS];
 
