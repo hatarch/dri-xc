@@ -331,7 +331,7 @@ void dmxEnqueueXEvent(DMXInputInfo *dmxInput, XEvent *X)
         break;
 
     default:
-#if 1 || DMX_EVENTS_DEBUG       /* FIXME: remove 1 || */
+#if DMX_EVENTS_DEBUG       /* FIXME: remove 1 || */
         if (X->type == Expose) {
             dmxLogInput(dmxInput,
                         "Unhandled event (%d) on window %lu:"
