@@ -11,6 +11,7 @@ LinkSourceFile(xmesa1.c, ../../../../../extras/Mesa/src/X)
 LinkSourceFile(xmesa2.c, ../../../../../extras/Mesa/src/X)
 LinkSourceFile(xmesa3.c, ../../../../../extras/Mesa/src/X)
 LinkSourceFile(xmesa4.c, ../../../../../extras/Mesa/src/X)
+LinkSourceFile(glxheader.h,../../../../../../extras/Mesa/src/X)
 
 
 #if Malloc0ReturnsNull
