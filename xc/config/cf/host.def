@@ -8,13 +8,13 @@
 
 #define DefaultGcc2AxpOpt -O2 -mcpu=ev6
 #define DefaultGcc2PpcOpt -O2 -mcpu=750
-#define DefaultGcc2i386Opt -O2
+#define DefaultGcc2i386Opt 
 #if defined(AlphaArchitecture)
 #  define LibraryCDebugFlags -O2 -mcpu=ev6
 #elif defined(PpcArchitecture)
 #  define LibraryCDebugFlags -O2 -mcpu=750
 #else
-#  define LibraryCDebugFlags -O2
+#  define LibraryCDebugFlags -g
 #endif
 
 #define BuildXFree86ConfigTools YES
@@ -83,3 +83,4 @@
 #define XprtServer NO
 #define SharedLibFont NO
 
+#define MesaSrcDir /home/sourceforge/Mesa-4.1/Mesa
