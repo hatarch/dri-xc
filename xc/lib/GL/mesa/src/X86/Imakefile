@@ -13,7 +13,7 @@ LinkSourceFile(common_x86_asm.h, $(MESASRCDIR)/src/X86)
 LinkSourceFile(common_x86_features.h, $(MESASRCDIR)/src/X86)
 LinkSourceFile(common_x86_macros.h, $(MESASRCDIR)/src/X86)
 LinkSourceFile(glapi_x86.S, $(MESASRCDIR)/src/X86)
-LinkSourceFile(matypes.h, $(MESASRCDIR)/src/X86)
+LinkSourceFile(gen_matypes.c, $(MESASRCDIR)/src/X86)
 
 LinkSourceFile(clip_args.h, $(MESASRCDIR)/src/X86)
 LinkSourceFile(norm_args.h, $(MESASRCDIR)/src/X86)
@@ -56,6 +56,18 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 
 #ifdef i386Architecture
 XCOMM Determine at runtime whether 3DNow!, SSE, MMX, etc are really present.
+
+GEN_MATYPES = ./gen_matypes
+
+matypes.h : gen_matypes.c
+	RemoveFiles($@ ProgramTargetName(gen_matypes))
+	-HostLinkRule(ProgramTargetName(gen_matypes), $(CFLAGS), gen_matypes.c,$(LDLIBS))
+	RunProgram(GEN_MATYPES, > matypes_h)
+	$(MV) matypes_h $@
+	RemoveFiles(ProgramTargetName(gen_matypes) matypes_h)
+
+includes:: matypes.h
+
      X86_SRCS = common_x86.c \
 		common_x86_asm.S \
 		glapi_x86.S \
