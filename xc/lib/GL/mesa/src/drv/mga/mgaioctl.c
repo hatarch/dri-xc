@@ -50,37 +50,6 @@ static void mga_iload_dma_ioctl(mgaContextPtr mmesa,
 }
 
 
-static void mga_vertex_dma_ioctl(mgaContextPtr mmesa)
-{
-   int i;
-   int retcode;
-   drmDMAReq dma;
-   drmBufPtr buf = mmesa->dma_buffer;
-
-   dma.context = mmesa->hHWContext;
-   dma.send_count = 1;
-   dma.send_list = &(buf->idx);
-   dma.send_sizes = &(buf->used);
-   dma.flags = 0;
-   dma.request_count = 0;
-   dma.request_size = 0;
-   dma.request_list = 0;
-   dma.request_sizes = 0;
-   
-   fprintf(stderr, "drmDMA (send) ctx %d count %d size[0] 0x%x idx[0] %d\n",
-	   dma.context, dma.send_count, dma.send_sizes[0], dma.send_list[0]);
-
-
-   for (i = 0 ; i < MGA_CTX_SETUP_SIZE ; i++) 
-	   fprintf(stderr, "state %d: %x/%x\n", i, mmesa->Setup[i],
-		   mmesa->sarea->ContextState[i]);
-
-   if ((retcode = drmDMA(mmesa->driFd, &dma))) {
-      printf("send iload retcode = %d\n", retcode);
-      exit(1);
-   }
-   fprintf(stderr, "finished vertex dma put\n");
-}
 
 
 static void mga_get_buffer_ioctl( mgaContextPtr mmesa )
@@ -333,13 +302,25 @@ void mgaFlushVerticesLocked( mgaContextPtr mmesa )
 {
    XF86DRIClipRectPtr pbox = mmesa->pClipRects;
    int nbox = mmesa->numClipRects;
+   drmBufPtr real_buffer = mmesa->dma_buffer;
+   drm_mga_vertex_t vertex;
+   static int nrvertex;
+   int retcode;
    int i;
 
-   if (!mmesa->dma_buffer)
+   if (!real_buffer)
       return;
 
    if (mmesa->dirty)
       mgaEmitHwStateLocked( mmesa );
+
+
+   fprintf(stderr, "mgaFlushVerticesLocked, used %d\n",
+	   mmesa->dma_buffer->used);
+
+   vertex.real_idx = real_buffer->idx;
+   vertex.real_used = real_buffer->used;
+   mmesa->dma_buffer = 0;
 
    for (i = 0 ; i < nbox ; )
    {
@@ -347,15 +328,36 @@ void mgaFlushVerticesLocked( mgaContextPtr mmesa )
       XF86DRIClipRectRec *b = (XF86DRIClipRectRec *)mmesa->sarea->boxes;
       mmesa->sarea->nbox = nr - i;
 
-      for ( ; i < nr ; i++) 
+      for ( ; i < nr ; i++) {
+	 fprintf(stderr, "box %d: %d,%d-%d,%d\n",
+		 i, pbox[i].x1, pbox[i].y1, pbox[i].x2, pbox[i].y2);
 	 *b++ = pbox[i];
-	 
-      mga_vertex_dma_ioctl( mmesa );
+      }
 
-      break;			/* fix dma multiple dispatch */
+      /* Do we need a bogus buffer?
+       */
+      if (nr < nbox) {
+	 mga_get_buffer_ioctl( mmesa );
+	 vertex.idx = mmesa->dma_buffer->idx;
+	 mmesa->dma_buffer->used = 1;
+	 mmesa->dma_buffer = 0;
+      }	else
+	 vertex.idx = vertex.real_idx;
+	 
+      fprintf(stderr, 
+	      "DRM_IOCTL_MGA_VERTEX idx %d real_idx %d nbox %d\n",
+	      vertex.idx, vertex.real_idx,
+	      mmesa->sarea->nbox);
+      
+      retcode = ioctl(mmesa->driFd, DRM_IOCTL_MGA_VERTEX, &vertex);
+      if (retcode) {
+	 printf("send vertex retcode = %d\n", retcode);
+	 exit(1);
+      }
+
+      fprintf(stderr, "finished vertex %d\n", ++nrvertex);
    }
 
-   mmesa->dma_buffer = 0;
    fprintf(stderr, "finished mgaFlushVerticesLocked\n");
 }
 
