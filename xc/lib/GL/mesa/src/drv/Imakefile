@@ -58,7 +58,6 @@ SUBDIRS += gamma
 SUBDIRS += mga
 SUBDIRS += r128
 SUBDIRS += radeon
-SUBDIRS += tdfx
 
 #elif defined(SparcArchitecture)
 
@@ -68,6 +67,7 @@ SUBDIRS += gamma
 SUBDIRS += mga
 SUBDIRS += r128
 SUBDIRS += radeon
+SUBDIRS += tdfx
 
 #else
 
