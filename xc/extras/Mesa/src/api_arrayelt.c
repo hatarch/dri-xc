@@ -282,7 +282,7 @@ static void _ae_update_state( GLcontext *ctx )
 	 ta->array = &ctx->Array.TexCoord[i];
 	 ta->func = multitexfuncs[ta->array->Size-1][TYPE_IDX(ta->array->Type)];
 	 ta++;
-      }
+      } 
 
    ta->func = 0;
 
@@ -346,7 +346,7 @@ void _ae_loopback_array_elt( GLint elt )
       _ae_update_state( ctx );
 
    for (ta = actx->texarrays ; ta->func ; ta++) {
-      ta->func( ta->unit, (char *)ta->array->Ptr + elt * ta->array->StrideB );
+      ta->func( ta->unit + GL_TEXTURE0_ARB, (char *)ta->array->Ptr + elt * ta->array->StrideB );
    }
 
    /* Must be last

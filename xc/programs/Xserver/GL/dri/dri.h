@@ -121,6 +121,9 @@ typedef struct {
 			       CARD32 indx);
     void        (*TransitionTo3d)(ScreenPtr pScreen);
     void        (*TransitionTo2d)(ScreenPtr pScreen);
+    void        (*TransitionSingleToMulti3D)(ScreenPtr pScreen);
+    void        (*TransitionMultiToSingle3D)(ScreenPtr pScreen);
+
     void	(*SetDrawableIndex)(WindowPtr pWin, CARD32 indx);
     Bool        (*OpenFullScreen)(ScreenPtr pScreen);
     Bool        (*CloseFullScreen)(ScreenPtr pScreen);
