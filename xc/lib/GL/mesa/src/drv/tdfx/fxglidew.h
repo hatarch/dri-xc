@@ -213,26 +213,39 @@ typedef FxU32 GrSTWHint_t;
 */
 typedef struct
 {
-    float sow;                  /* s texture ordinate (s over w) */
-    float tow;                  /* t texture ordinate (t over w) */
-    float oow;                  /* 1/w (used mipmapping - really 0xfff/w) */
+    GLfloat sow;                  /* s texture ordinate (s over w) */
+    GLfloat tow;                  /* t texture ordinate (t over w) */
+    GLfloat oow;                  /* 1/w (used mipmapping - really 0xfff/w) */
 }
 GrTmuVertex;
 
 
 #if FX_USE_PARGB
 
+/* standard vertex, packed argb, double texture, 12 dwords */
 typedef struct
 {
-    float x, y;                 /* X and Y in screen space */
-    float ooz;                  /* 65535/Z (used for Z-buffering) */
-    float oow;                  /* 1/W (used for W-buffering, texturing) */
-    FxU32 argb;                 /* R, G, B, A [0..255.0] */
+    GLfloat x, y;                 /* X and Y in screen space */
+    GLfloat ooz;                  /* 65535/Z (used for Z-buffering) */
+    GLfloat oow;                  /* 1/W (used for W-buffering, texturing) */
+    FxU32 argb;                   /* R, G, B, A [0..255.0] */
     GrTmuVertex tmuvtx[GLIDE_NUM_TMU];
-    float z;                    /* Z is ignored */
+    GLfloat z;                    /* Z is ignored */
 }
 GrVertex;
 
+/* optimised vertex, packed argb, single texture, 8 dwords = 1 cacheline */
+typedef struct
+{
+    GLfloat x, y;                 /* X and Y in screen space */
+    GLfloat ooz;                  /* 65535/Z (used for Z-buffering) */
+    GLfloat oow;                  /* 1/W (used for W-buffering, texturing) */
+    FxU32 argb;                   /* R, G, B, A [0..255.0] */
+    GrTmuVertex tmuvtx;           /* only 1 TMU used to keep vertex size down */
+}
+GrVertex_Fast;
+
+/* following offsets work for both vertex layouts */
 #define GR_VERTEX_X_OFFSET              0
 #define GR_VERTEX_Y_OFFSET              1
 #define GR_VERTEX_OOZ_OFFSET            2
@@ -257,6 +270,7 @@ GrVertex;
 #define GET_PG(v)		((FxU8*)(v))[GR_VERTEX_PARGB_OFFSET*4+2]
 #define GET_PB(v)		((FxU8*)(v))[GR_VERTEX_PARGB_OFFSET*4+3]
 #endif
+
 #define GET_PARGB(v)	        ((FxU32*)(v))[GR_VERTEX_PARGB_OFFSET]
 #define PACK_4F_ARGB(dest, a, r, g, b) { 					\
     			        const GLuint cr = (int)r;		        \
