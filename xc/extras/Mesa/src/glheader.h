@@ -1,3 +1,4 @@
+/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
@@ -59,8 +60,8 @@
 #include "conf.h"
 #endif
 
-#include <GL/gl.h>
-#include <GL/glext.h>
+#include "GL/gl.h"
+#include "GL/glext.h"
 
 
 /*
