@@ -1682,19 +1682,20 @@ static void allocateMemory(ScrnInfoPtr pScrn) {
   /* it to be on a page boundary too, just  */
   /* for giggles.                           */
   pTDFX->fbOffset
-      = (pTDFX->backOffset - (pScrn->virtualY+128)*pTDFX->stride) &~ 0xFFF;
+      = (pTDFX->backOffset - (pScrn->virtualY+PIXMAP_CACHE_LINES)*pTDFX->stride) &~ 0xFFF;
   /* Give the cmd fifo at least             */
   /* CMDFIFO_PAGES pages, but no more than  */
   /* 255.                                   */
   fifoSize = ((255 <= CMDFIFO_PAGES) ? 255 : CMDFIFO_PAGES) << 12;
   /* We give 4096 bytes to the cursor, fifoSize to the */
   /* FIFO, and everything to textures.                 */
-  texSize = (pTDFX->fbOffset - fifoSize - 4096 - 16*1024);
-  pTDFX->texOffset = pTDFX->fbOffset - texSize + 16*1024;
+  /* Bump everything by 64k to move it past VGA memory */
+  texSize = (pTDFX->fbOffset - fifoSize - 4096 - 64*1024);
+  pTDFX->texOffset = pTDFX->fbOffset - texSize + 64*1024;
   pTDFX->texSize = texSize;
-  pTDFX->fifoOffset = 4096+16*1024;
+  pTDFX->fifoOffset = 4096+64*1024;
   pTDFX->fifoSize = fifoSize;
-  pTDFX->cursorOffset = 0+16*1024;
+  pTDFX->cursorOffset = 0+64*1024;
 #if	0
   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
              "Cursor Offset: [0x%08X,0x%08X)\n",
@@ -1711,7 +1712,7 @@ static void allocateMemory(ScrnInfoPtr pScrn) {
   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
              "Front Buffer Offset: [0x%08X, 0x%08X)\n",
              pTDFX->fbOffset,
-             pTDFX->fbOffset + (pScrn->virtualY+128)*pTDFX->stride);
+             pTDFX->fbOffset + (pScrn->virtualY+PIXMAP_CHACHE_LINES)*pTDFX->stride);
   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
              "BackOffset: [0x%08X, 0x%08X)\n",
              pTDFX->backOffset,
@@ -1905,19 +1906,10 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
   }
 #endif
 
-#if 0
-    /* Disable for now, not up with latest XFree release */
+
 #ifdef XvExtension
-  {
-    XF86VideoAdaptorPtr *ptr;
-    int n;
-    
-    n = xf86XVListGenericAdaptors(pScrn,&ptr);
-    if (n) {
-      xf86XVScreenInit(pScreen, ptr, n);
-    }
-  }
-#endif
+  /* Initialize Xv support */
+  TDFXInitVideo (pScreen);
 #endif
 
   pScreen->SaveScreen = TDFXSaveScreen;
@@ -1992,9 +1984,10 @@ TDFXLeaveVT(int scrnIndex, int flags) {
   TDFXRestore(pScrn);
   vgaHWLock(hwp);
   pScreen = screenInfo.screens[scrnIndex];
+  pTDFX = TDFXPTR(pScrn);
+  pTDFX->sync(pScrn);
   TDFXShutdownFifo(pScreen);
 #ifdef XF86DRI
-  pTDFX = TDFXPTR(pScrn);
   if (pTDFX->directRenderingEnabled) {
     DRILock(pScreen, 0);
     TDFXSwapContextFifo(pScreen);

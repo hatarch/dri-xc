@@ -35,11 +35,7 @@
 struct _TDFXRec;
 typedef struct _TDFXRec *TDFXPtr;
 
-#ifdef XF86DRI
-#define PIXMAP_CACHE_LINES 128
-#else
-#define PIXMAP_CACHE_LINES 512
-#endif
+#define PIXMAP_CACHE_LINES 750
 
 #include "tdfx_priv.h"
 
