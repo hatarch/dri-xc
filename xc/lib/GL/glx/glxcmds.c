@@ -1795,7 +1795,7 @@ void GLX_PREFIX(glXSelectEvent)(Display *dpy, GLXDrawable drawable, unsigned lon
 */
 
 GLX_ALIAS(GLXDrawable, glXGetCurrentReadDrawableSGI, (void), (),
-	  glXGetContextReadDrawable);
+	  glXGetCurrentReadDrawable);
 
 
 /*
