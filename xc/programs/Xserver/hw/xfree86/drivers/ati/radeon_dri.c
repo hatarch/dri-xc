@@ -871,11 +871,11 @@ static Bool RADEONDRIAgpInit(RADEONInfoPtr info, ScreenPtr pScreen)
     return TRUE;
 }
 
+#if 0
 /* Initialize the PCIGART state.  Request memory for use in PCI space,
    and initialize the Radeon registers to point to that memory. */
 static Bool RADEONDRIPciInit(RADEONInfoPtr info, ScreenPtr pScreen)
 {
-    unsigned char *RADEONMMIO = info->MMIO;
     int ret;
     int flags;
 
@@ -974,6 +974,7 @@ static Bool RADEONDRIPciInit(RADEONInfoPtr info, ScreenPtr pScreen)
 
     return TRUE;
 }
+#endif
 
 /* Add a map for the MMIO registers that will be accessed by any
    DRI-based clients. */

@@ -316,6 +316,11 @@ static int r128WaitForFrameCompletion( r128ContextPtr rmesa )
 #else
       frame = INREG( R128_LAST_FRAME_REG );
 #endif
+
+      if ( 0 )
+	 fprintf( stderr, " last=0x%08x frame=0x%08x\n",
+		  rmesa->sarea->last_frame, frame );
+
       if ( rmesa->sarea->last_frame - frame <= R128_MAX_OUTSTANDING ) {
 	 break;
       }

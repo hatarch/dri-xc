@@ -1,10 +1,15 @@
 
 #define DefaultGcc2AxpOpt -O2 -mcpu=ev6
+#define DefaultGcc2AxpOpt -O2 -mcpu=750
 #define DefaultGcc2i386Opt -O2
 #ifdef AlphaArchitecture
 #define LibraryCDebugFlags -O2 -mcpu=ev6
 #else
+#ifdef PpcArchitecture
+#define LibraryCDebugFlags -O2 -mcpu=750
+#else
 #define LibraryCDebugFlags -O2
+#endif
 #endif
 #define BuildServersOnly YES
 #define BuildXFree86ConfigTools NO
