@@ -63,6 +63,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		mgafastpath.c \
 		mgaioctl.c \
 		mgapipeline.c \
+		mgapixel.c \
 		mgaspan.c \
 		mgastate.c \
 		mgatex.c \
@@ -78,6 +79,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		mgafastpath.o \
 		mgaioctl.o \
 		mgapipeline.o \
+		mgapixel.o \
 		mgaspan.o \
 		mgastate.o \
 		mgatex.o \
