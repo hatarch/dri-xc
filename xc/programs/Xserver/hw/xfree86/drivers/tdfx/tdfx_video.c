@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_video.c,v 1.5 2000/12/08 21:53:37 mvojkovi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_video.c,v 1.2 2000/12/02 15:30:57 tsi Exp $ */
 
 /* Adapted from ../mga/mga_video.c */
 
@@ -126,14 +126,14 @@ void TDFXCloseVideo (ScreenPtr pScreen)
 }
 
 /* client libraries expect an encoding */
-static XF86VideoEncodingRec DummyEncoding[1] =
+static XF86VideoEncodingRec DummyEncoding[2] =
 {
   {   /* blit limit */
    0,
    "XV_IMAGE",
-   1024, 0,   /* Height is a limitation of pixmap space, and filled in later. */
+   1024, PIXMAP_CACHE_LINES,   /* Height is a limitation of pixmap space. */
    {1, 1}
- }
+ },
 };
 
 #define NUM_FORMATS_OVERLAY 3
@@ -195,9 +195,6 @@ TDFXSetupImageVideo(ScreenPtr pScreen)
 {
     ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
     XF86VideoAdaptorPtr adapt;
-    TDFXPtr pTDFX = TDFXPTR(pScrn);
-
-    DummyEncoding[0].height = pTDFX->pixmapCacheLines;
 
     adapt = TDFXAllocAdaptor(pScrn);
 
@@ -212,7 +209,7 @@ TDFXSetupImageVideo(ScreenPtr pScreen)
     adapt->nPorts = TDFX_MAX_PORTS;
     adapt->nAttributes = 0;
     adapt->pAttributes = NULL;
-    adapt->nImages = NUM_IMAGES;
+    adapt->nImages = 3;
     adapt->pImages = Images;
 
     /* XXX For now all I'm implementing is PutImage so that programs like OMS
@@ -736,12 +733,11 @@ TDFXQueryImageAttributes(
 
     /* The Maximum size for 3dfx YUV planar space 
      * but our temporary buffer has to fit in the pixmap region which
-     * is the same width as the desktop and pTDFX->pixmapCacheLines 
-     * pixels high.
+     * is the same width as the desktop and PIXMAP_CACHE_LINES pixels high.
      */
     if(*w > 1024) *w = 1024;
     if (*w > pTDFX->stride) *w = pTDFX->stride;
-    if(*h > pTDFX->pixmapCacheLines) *h = pTDFX->pixmapCacheLines;
+    if(*h > PIXMAP_CACHE_LINES) *h = PIXMAP_CACHE_LINES;
 
 
 
