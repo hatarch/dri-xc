@@ -367,9 +367,10 @@ static const char *drmSymbols[] = {
    "drmGetVersion",
    "drmMapBufs",
    "drmUnmapBufs",
-   "drmS3VCleanupDma",
-   "drmS3VInitDma",
-   "drmS3VTest", /* FIXME */
+   "drmCommandNone",
+   "drmCommandRead",
+   "drmCommandWrite",
+   "drmCommandWriteRead",
    NULL
 };
 

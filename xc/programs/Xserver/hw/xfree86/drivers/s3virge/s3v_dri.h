@@ -5,7 +5,7 @@
 #ifndef _S3V_DRI
 #define _S3V_DRI
 
-#include "xf86drmS3V.h"
+#include "s3v_common.h"
 
 #define S3V_MAX_DRAWABLES (S3V_DMA_BUF_NR/2) /* 32 */ /* 256 */ /* FIXME */
 
