@@ -682,4 +682,6 @@ extern char *__glXstrdup(const char *str);
 
 extern int __glXGetInternalVersion(void);
 
+extern Bool __glXWindowExists(Display *dpy, GLXDrawable draw);
+
 #endif /* !__GLX_client_h__ */
