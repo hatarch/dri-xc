@@ -166,53 +166,76 @@ static __inline void r128_draw_line( r128ContextPtr rmesa,
 #if 1
    int vertsize = rmesa->vertsize;
    CARD32 *vb = r128AllocVerticesInline( rmesa, 6 );
-   float dx, dy, ix, iy;
-   int j;
+   GLfloat hw, dx, dy, ix, iy;
+   GLuint j;
+   GLfloat x0 = tmp0->v.x;
+   GLfloat y0 = tmp0->v.y;
+   GLfloat x1 = tmp1->v.x;
+   GLfloat y1 = tmp1->v.y;
 
-   dx = tmp0->v.x - tmp1->v.x;
-   dy = tmp0->v.y - tmp1->v.y;
-
-   ix = width * .5; iy = 0;
-
-   if ((ix<.5) && (ix>0.1)) ix = .5; /* I want to see lines with width
-					0.5 also */
-
-   if (dx * dx > dy * dy) {
-      iy = ix; ix = 0;
+   hw = 0.5F * width;
+   if (hw > 0.1F && hw < 0.5F) {
+      hw = 0.5F;
    }
 
-   *(float *)&vb[0] = tmp0->v.x - ix;
-   *(float *)&vb[1] = tmp0->v.y - iy;
+   /* adjust vertices depending on line direction */
+   dx = tmp0->v.x - tmp1->v.x;
+   dy = tmp0->v.y - tmp1->v.y;
+   if (dx * dx > dy * dy) {
+      /* X-major line */
+      ix = 0.0F;
+      iy = hw;
+      if (x1 < x0) {
+         x0 += 0.5F;
+         x1 += 0.5F;
+      }
+      y0 -= 0.5F;
+      y1 -= 0.5F;
+   }
+   else {
+      /* Y-major line */
+      ix = hw;
+      iy = 0.0F;
+      if (y1 > y0) {
+         y0 -= 0.5F;
+         y1 -= 0.5F;
+      }
+      x0 += 0.5F;
+      x1 += 0.5F;
+   }
+
+   *(float *)&vb[0] = x0 - ix;
+   *(float *)&vb[1] = y0 - iy;
    for (j = 2 ; j < vertsize ; j++)
       vb[j] = tmp0->ui[j];
    vb += vertsize;
 
-   *(float *)&vb[0] = tmp1->v.x + ix;
-   *(float *)&vb[1] = tmp1->v.y + iy;
+   *(float *)&vb[0] = x1 + ix;
+   *(float *)&vb[1] = y1 + iy;
    for (j = 2 ; j < vertsize ; j++)
       vb[j] = tmp1->ui[j];
    vb += vertsize;
 
-   *(float *)&vb[0] = tmp0->v.x + ix;
-   *(float *)&vb[1] = tmp0->v.y + iy;
+   *(float *)&vb[0] = x0 + ix;
+   *(float *)&vb[1] = y0 + iy;
    for (j = 2 ; j < vertsize ; j++)
       vb[j] = tmp0->ui[j];
    vb += vertsize;
 
-   *(float *)&vb[0] = tmp0->v.x - ix;
-   *(float *)&vb[1] = tmp0->v.y - iy;
+   *(float *)&vb[0] = x0 - ix;
+   *(float *)&vb[1] = y0 - iy;
    for (j = 2 ; j < vertsize ; j++)
       vb[j] = tmp0->ui[j];
    vb += vertsize;
 
-   *(float *)&vb[0] = tmp1->v.x - ix;
-   *(float *)&vb[1] = tmp1->v.y - iy;
+   *(float *)&vb[0] = x1 - ix;
+   *(float *)&vb[1] = y1 - iy;
    for (j = 2 ; j < vertsize ; j++)
       vb[j] = tmp1->ui[j];
    vb += vertsize;
 
-   *(float *)&vb[0] = tmp1->v.x + ix;
-   *(float *)&vb[1] = tmp1->v.y + iy;
+   *(float *)&vb[0] = x1 + ix;
+   *(float *)&vb[1] = y1 + iy;
    for (j = 2 ; j < vertsize ; j++)
       vb[j] = tmp1->ui[j];
 
