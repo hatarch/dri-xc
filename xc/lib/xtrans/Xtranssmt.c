@@ -33,57 +33,27 @@
 
 #include <X11/Xpoll.h>
 
-#ifdef TRANS_CLIENT
-static int
-TRANS(SmtWritev) (XtransConnInfo ciptr, struct iovec *buf, int size)
+int
+TRANS(SmtClient)(XtransConnInfo ciptr)
 {
-    int  i;
-    int  total = 0;
-    int  len;
-    int  count;
-    char *base;
-    
-    PRMSG (2, "SmtWritev(%d,%x,%d) *************************************\n",
-	   ciptr->fd, buf, size);
-
-    for (i = 0; i < size; i++) {
-	for (len = buf[i].iov_len, base = buf[i].iov_base; len > 0;) {
-	    count = ciptr->transptr->Write(ciptr, base, len);
-	    if (count < 0 && !total) {
-		int errno_save = errno;
-		PRMSG (2,"returning -1, errno = %d\n", errno_save, 0, 0);
-		errno = errno_save;
-		return -1;
-	    }
-	    if (count <= 0) {
-		PRMSG (2,"returning %d\n", total, 0, 0);
-		return total;
-	    }
-	    len   -= count;
-	    total += count;
-	    base  += count;
-	}
-    }
-    PRMSG (2,"  wrote %d **************************************************\n",
-	   total, 0, 0);
-    return total;
+    PRMSG (2,"SmtClient(%d)\n", ciptr->fd, 0, 0);
+    return ciptr->smt_size > 0;
 }
 
+#ifdef TRANS_CLIENT
 static int
-TRANS(SmtWrite) (XtransConnInfo ciptr, char *buf, int size)
+TRANS(SmtWriteInt) (XtransConnInfo ciptr, char *buf, int size)
 {
     int rp    = ciptr->smt_buf->rp;
     int wp    = ciptr->smt_buf->wp;
-    int orig  = wp;
     int avail = (rp + ciptr->smt_last - wp) % ciptr->smt_size;
     int total;
     int pend;
     int count;
-    int ret;
 
     pend = total = (size > avail) ? avail : size;
 
-    PRMSG (2,"SmtWrite(%d,%d) %d \n", ciptr->fd, size, total);
+    PRMSG (2,"SmtWriteInt(%d,%d) %d \n", ciptr->fd, size, total);
     PRMSG (2, "   rp = %d, wp = %d, avail = %d\n", rp, wp, avail);
 
     if (!avail) {
@@ -118,18 +88,86 @@ TRANS(SmtWrite) (XtransConnInfo ciptr, char *buf, int size)
 	PRMSG (2, "   rp=%d, wp=%d, last=%d *******************************\n",
 	       ciptr->smt_buf->rp, ciptr->smt_buf->wp, ciptr->smt_last);
 
+    return total;
+}
+
+static int
+TRANS(SmtWriteTotal) (XtransConnInfo ciptr, int orig, int total)
+{
+    int ret;
+    
+    if (total <= 0) return total;
+	
+#if 1
     ret = ciptr->smt_orig->Write(ciptr, (char *)&total, sizeof(total));
+#else
+    {
+	struct {
+	    int  total;
+	    int  x[127];
+	} d;
+	d.total = total;
+	ret = ciptr->smt_orig->Write(ciptr, (char *)&d, sizeof(d));
+    }
+#endif
     if (ret < 0) {
 				/* Back out write */
 	ciptr->smt_buf->wp = orig;
 	return ret;
     }
-    if (ret != sizeof(total)) {
+    if (ret != 4) {
 	PRMSG (1, "SmtWrite failed, ret = %d! *****************************\n",
 	       ret, 0, 0);
     }
     
     return total;
+}
+
+static int
+TRANS(SmtWritev) (XtransConnInfo ciptr, struct iovec *buf, int size)
+{
+    int  orig  = ciptr->smt_buf->wp;
+    int  i;
+    int  total = 0;
+    int  len;
+    int  count;
+    char *base;
+    
+    PRMSG (2, "SmtWritev(%d,%x,%d) *************************************\n",
+	   ciptr->fd, buf, size);
+
+    for (i = 0; i < size; i++) {
+	for (len = buf[i].iov_len, base = buf[i].iov_base; len > 0;) {
+	    count = TRANS(SmtWriteInt) (ciptr, base, len);
+	    if (count < 0 && !total) {
+		int errno_save = errno;
+		PRMSG (2,"returning -1, errno = %d\n", errno_save, 0, 0);
+		errno = errno_save;
+		return -1;
+	    }
+	    if (count <= 0) {
+		PRMSG (2,"returning %d\n", total, 0, 0);
+		return TRANS(SmtWriteTotal)(ciptr, orig, total);
+	    }
+	    len   -= count;
+	    total += count;
+	    base  += count;
+	}
+    }
+    PRMSG (2,"returning %d\n", total, 0, 0);
+    return TRANS(SmtWriteTotal) (ciptr, orig, total);
+}
+
+static int
+TRANS(SmtWrite) (XtransConnInfo ciptr, char *buf, int size)
+{
+    int orig  = ciptr->smt_buf->wp;
+    int total;
+
+    PRMSG (2,"SmtWrite(%d,%d)\n", ciptr->fd, size, 0);
+
+    total = TRANS(SmtWriteInt) (ciptr, buf, size);
+    return TRANS(SmtWriteTotal) (ciptr, orig, total);
 }
 
 static int
@@ -173,7 +211,18 @@ TRANS(SmtRequestEvent)(XtransConnInfo ciptr)
     
     PRMSG (2,"SmtRequestEvent(%d)\n", ciptr->fd, 0, 0);
     if (!ciptr->smt_orig->Write) return -1;
+#if 1
     ret = ciptr->smt_orig->Write (ciptr, (char *)&zero, sizeof(zero));
+#else
+    {
+	struct {
+	    int  total;
+	    int  x[127];
+	} d;
+	d.total = 0;
+	ret = ciptr->smt_orig->Write(ciptr, (char *)&d, sizeof(d));
+    }
+#endif
     if (ret >= 0 && ret != sizeof(zero)) {
 	PRMSG (1,"SmtRequestEvent(%d) returns %d **************************\n",
 	       ciptr->fd, ret, 0);
@@ -196,13 +245,6 @@ TRANS(SmtCheckEvent)(XtransConnInfo ciptr, int eventType)
 	   eventType,
 	   ciptr->smt_eventBase + XF86SmtBufferEmptyEvent);
     return eventType == ciptr->smt_eventBase + XF86SmtBufferEmptyEvent;
-}
-
-int
-TRANS(SmtUsing)(XtransConnInfo ciptr)
-{
-    PRMSG (2,"SmtUsing(%d)\n", ciptr->fd, 0, 0);
-    return ciptr->smt_size > 0;
 }
 
 int
@@ -281,16 +323,145 @@ TRANS(SmtSelect) (int n, fd_set *read_fds, fd_set *write_fds,
 static void
 TRANS(SmtSendBufferEmptyEvent) (XtransConnInfo ciptr)
 {
-    PRMSG (2, "SmtSendBufferEmptyEvent(%d) %d\n",
-	   ciptr->fd, ciptr->smt_counter, 0);
+    PRMSG (1, "SmtSendBufferEmptyEvent wp=%d rp=%d smt_rp=%d\n",
+	   ciptr->smt_buf->wp, ciptr->smt_buf->rp, ciptr->smt_rp);
     XFree86SMTWriteBufferEmptyEvent(ciptr->smt_client, ciptr->smt_counter++);
     ciptr->smt_sendEvent = 0;
+}
+
+#if 0
+int
+TRANS(SmtSetPointers) (XtransConnInfo ciptr,
+		       char **buffer, char *bufptr, int *size)
+{
+    int rp;
+
+    if (bufptr < &ciptr->smt_buf->data[0]
+	|| bufptr > &ciptr->smt_buf->data[ciptr->smt_last]) {
+	PRMSG (1, "SmtSetPointers(%d) called with bad bufptr = %p\n",
+	       ciptr->fd, bufptr);
+	return;
+    }
+    
+    rp = bufptr - &ciptr->smt_buf->data[0];
+    ciptr->smt_buf->rp = rp;
+    if (ciptr->smt_sendEvent) TRANS(SmtSendBufferEmptyEvent)(ciptr);
+}
+#endif
+
+int
+TRANS(SmtReadPointers) (XtransConnInfo ciptr, int gotnow,
+			char **buffer, char **bufptr, int *bufcnt, int *size)
+{
+    int rp    = ciptr->smt_rp;
+    int wp    = ciptr->smt_buf->wp;
+    int total;
+    int retval;
+    int errno_save;
+    int count;
+    
+    PRMSG (2, "SmtReadPointers wp=%d rp=%d smt_rp=%d\n",
+	   ciptr->smt_buf->wp,
+	   ciptr->smt_buf->rp,
+	   ciptr->smt_rp);
+
+				/* New data? */
+#if 1
+    retval     = ciptr->smt_orig->Read(ciptr, (char *)&total, sizeof(total));
+#else
+    {
+	struct {
+	    int  total;
+	    int  x[127];
+	} d;
+	retval     = ciptr->smt_orig->Read(ciptr, (char *)&d, sizeof(d));
+	total = d.total;
+    }
+#endif
+    errno_save = errno;
+    if (retval <= 0) total = 0;
+    else if (!total) {
+	++ciptr->smt_sendEvent;
+	PRMSG(2, "  smt_sendEvent = %d\n", ciptr->smt_sendEvent, 0, 0);
+    }
+    
+				/* Old data? */
+    total += ciptr->smt_pending;
+
+    if (!*buffer || !gotnow) {
+	int flag = (ciptr->smt_buf->rp == rp);
+	ciptr->smt_buf->rp = rp; /* Previous data no longer needed */
+	if (flag && ciptr->smt_sendEvent)
+	    TRANS(SmtSendBufferEmptyEvent)(ciptr);
+	*buffer = *bufptr = (char *)&ciptr->smt_buf->data[rp];
+	*bufcnt = 0;
+	*size   = ciptr->smt_last - rp + 1;
+    } else {
+	int free = *bufptr - *buffer;
+	if (free < 0 || free > ciptr->smt_last) {
+	    PRMSG (2, "SmtReadPointers(%d) buffer = %p, bufptr = %p\n",
+		   ciptr->fd, buffer, bufptr);
+	    free = 0;
+	}
+	*buffer = *bufptr;
+	*bufcnt = gotnow;
+	*size  -= free;
+	ciptr->smt_buf->rp += free;
+	if (ciptr->smt_buf->rp == ciptr->smt_size) ciptr->smt_buf->rp = 0;
+	if (ciptr->smt_buf->rp < 0 || ciptr->smt_buf->rp > rp) {
+	    PRMSG (2, "SmtReadPointers(%d) rp = %d, smt_rp = %d\n",
+		   ciptr->fd, rp, ciptr->smt_rp);
+	}
+	if (free && ciptr->smt_sendEvent)
+	    TRANS(SmtSendBufferEmptyEvent)(ciptr);
+    }
+
+    if (!total) {
+	if (retval > 0) {	/* Pipe is ok, but we have no bytes */
+	    errno = EAGAIN;
+	    return -1;
+	} else {
+	    PRMSG (2, "   returning %d with errno = %d\n",
+		   retval, errno_save, 0);
+	    errno = errno_save;
+	    return retval;		/* Probably EAGAIN */
+	}
+    }
+    
+		         		/* Space until end */
+    count = (wp > rp) ? wp - rp : ciptr->smt_size - rp;
+
+    if (total > count) {
+	ciptr->smt_pending = total - count;
+	total              = count;
+    } else {
+	ciptr->smt_pending = 0;
+    }
+    
+    if (ciptr->smt_pending) {
+	if (!FD_ISSET(ciptr->fd, &SmtClientsPending)) {
+	    FD_SET(ciptr->fd, &SmtClientsPending);
+	    ++SmtClientsPendingCount;
+	}
+    } else if (FD_ISSET(ciptr->fd, &SmtClientsPending)) {
+	FD_CLR(ciptr->fd, &SmtClientsPending);
+	--SmtClientsPendingCount;
+    }
+
+    rp += total;	/* Can't read past end of buffer */
+    if (rp == ciptr->smt_size) rp = 0;
+    ciptr->smt_rp = rp;
+    if (&ciptr->smt_buf->data[rp] - *bufptr != gotnow + total) {
+	PRMSG(2, "  gotnow + total = %d not %d (rp = %d)\n",
+	      gotnow + total, (char *)&ciptr->smt_buf->data[rp] - *bufptr, rp);
+    }
+    return total;
 }
 
 static int
 TRANS(SmtRead) (XtransConnInfo ciptr, char *buf, int size)
 {
-    int rp    = ciptr->smt_buf->rp;
+    int rp    = ciptr->smt_rp;
     int wp    = ciptr->smt_buf->wp;
     int total;
     int retval;
@@ -301,7 +472,18 @@ TRANS(SmtRead) (XtransConnInfo ciptr, char *buf, int size)
     PRMSG (2,"SmtRead(%d,%d)\n", ciptr->fd, size, 0);
 
 				/* New data? */
+#if 1
     retval     = ciptr->smt_orig->Read(ciptr, (char *)&total, sizeof(total));
+#else
+    {
+	struct {
+	    int  total;
+	    int  x[127];
+	} d;
+	retval     = ciptr->smt_orig->Read(ciptr, (char *)&d, sizeof(d));
+	total = d.total;
+    }
+#endif
     errno_save = errno;
     if (retval <= 0) total = 0;
     else if (!total) ++ciptr->smt_sendEvent;
@@ -314,6 +496,7 @@ TRANS(SmtRead) (XtransConnInfo ciptr, char *buf, int size)
     if (!total) {
 	PRMSG (2, "   total = %d, retval = %d, errno = %d\n",
 	       total, retval, errno);
+	ciptr->smt_rp = ciptr->smt_buf->rp = rp; /* Update read pointer */
 	if (ciptr->smt_sendEvent) TRANS(SmtSendBufferEmptyEvent)(ciptr);
 	if (retval > 0) {	/* Pipe is ok, but we have no bytes */
 	    errno = EAGAIN;
@@ -331,6 +514,15 @@ TRANS(SmtRead) (XtransConnInfo ciptr, char *buf, int size)
 	ciptr->smt_pending = 0;
     }
 
+    if (ciptr->smt_pending) {
+	if (!FD_ISSET(ciptr->fd, &SmtClientsPending)) {
+	    FD_SET(ciptr->fd, &SmtClientsPending);
+	    ++SmtClientsPendingCount;
+	}
+    } else if (FD_ISSET(ciptr->fd, &SmtClientsPending)) {
+	FD_CLR(ciptr->fd, &SmtClientsPending);
+	--SmtClientsPendingCount;
+    }
 
     for (pend = total; pend;) {
 				/* How much can be read before wrap? */
@@ -346,7 +538,7 @@ TRANS(SmtRead) (XtransConnInfo ciptr, char *buf, int size)
 	buf  += count;
 	if (rp == ciptr->smt_size) rp = 0;
     }
-    ciptr->smt_buf->rp = rp;	/* Update read pointer */
+    ciptr->smt_rp = ciptr->smt_buf->rp = rp;	/* Update read pointer */
     
     PRMSG (2, "   rp = %d, wp = %d, total = %d\n",
 	   ciptr->smt_buf->rp, ciptr->smt_buf->wp, total);
@@ -358,15 +550,6 @@ TRANS(SmtRead) (XtransConnInfo ciptr, char *buf, int size)
 	PRMSG (2, "   rp=%d, wp=%d, last=%d *******************************\n",
 	       ciptr->smt_buf->rp, ciptr->smt_buf->wp, ciptr->smt_last);
 
-    if (ciptr->smt_pending) {
-	if (!FD_ISSET(ciptr->fd, &SmtClientsPending)) {
-	    FD_SET(ciptr->fd, &SmtClientsPending);
-	    ++SmtClientsPendingCount;
-	}
-    } else if (FD_ISSET(ciptr->fd, &SmtClientsPending)) {
-	FD_CLR(ciptr->fd, &SmtClientsPending);
-	--SmtClientsPendingCount;
-    }
     if (ciptr->smt_sendEvent) TRANS(SmtSendBufferEmptyEvent)(ciptr);
     return total;
 }
@@ -387,7 +570,7 @@ TRANS(SmtClose) (XtransConnInfo ciptr)
 int
 TRANS(SmtStart) (XtransConnInfo ciptr, char *buf, int size, void *client)
 {
-    PRMSG (1,"SmtStart(%d,%p,%d,...\n", ciptr->fd, buf, size);
+    PRMSG (1,"SmtStart(%d,%p,%d)\n", ciptr->fd, buf, size);
     if (!TRANS(IsLocal)) return -1;
     ciptr->smt_buf         = (struct _XtransSmtBuf *)buf;
     ciptr->smt_buf->rp     = 0;

@@ -224,7 +224,8 @@ struct _XtransConnInfo {
     void                 *smt_client;
     int                  smt_pending;
     int                  smt_sendEvent;
-    int                  smt_counter;
+    int                  smt_counter; /* FIXME: just for debugging */
+    int                  smt_rp; /* server-side notion of read pointer */
 #endif    
 #endif
 };
