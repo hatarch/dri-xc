@@ -448,8 +448,9 @@ void
 MGAStormSync(ScrnInfoPtr pScrn) 
 {
     MGAPtr pMga = MGAPTR(pScrn);
-    
+   
     while(MGAISBUSY());
+   
     /* flush cache before a read (mga-1064g 5.1.6) */
     OUTREG8(MGAREG_CRTC_INDEX, 0); 
     if(pMga->AccelFlags & CLIPPER_ON) {
@@ -1989,6 +1990,7 @@ void
 MGANAME(DRIMoveBuffers)(WindowPtr pParent, DDXPointRec ptOldOrg, 
 		   RegionPtr prgnSrc, CARD32 index)
 {
+#if 0
   ScreenPtr pScreen = pParent->drawable.pScreen;
   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
   MGAPtr pMGA = MGAPTR(pScrn);
@@ -2108,6 +2110,7 @@ MGANAME(DRIMoveBuffers)(WindowPtr pParent, DDXPointRec ptOldOrg,
   }
 
   pMGA->AccelInfoRec->NeedToSync = TRUE;
+#endif
 }
 	   
 #endif /* XF86DRI */

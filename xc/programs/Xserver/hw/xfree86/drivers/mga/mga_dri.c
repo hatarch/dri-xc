@@ -407,6 +407,24 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
     return FALSE;
   }
    ErrorF("drmAgpEnabled succeeded\n");
+     if((bufs = drmAddBufs(pMGA->drmSubFD,
+			/*63*/ 15,
+			/* 65536 */ 524288,
+			DRM_AGP_BUFFER,
+			init_offset)) <= 0) {
+    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+	       "[drm] failure adding %d %d byte DMA buffers\n",
+	       /* 63 */ 15,
+	       /* 65536 */ 524288);
+    DRICloseScreen(pScreen);
+    return FALSE;
+  }
+   
+  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+	     "[drm] added %d %d byte DMA buffers\n",
+	     bufs, /* 65536 */ 524288);
+
+
   if((mgadrmInitDma(pScrn, prim_size)) != TRUE) {
     ErrorF("Failed to initialize dma engine\n");
     DRICloseScreen(pScreen);
@@ -416,21 +434,6 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
   ErrorF("Initialized Dma Engine\n");
 
    
-  if((bufs = drmAddBufs(pMGA->drmSubFD,
-			/*63*/ 15,
-			/* 65536 */ 524288,
-			DRM_AGP_BUFFER,
-			init_offset)) <= 0) {
-    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-	       "[drm] failure adding %d %d byte DMA buffers\n",
-	       /* 63 */ 3,
-	       /* 65536 */ 524288);
-    DRICloseScreen(pScreen);
-    return FALSE;
-  }
-  xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-	     "[drm] added %d %d byte DMA buffers\n",
-	     bufs, /* 65536 */ 524288);
   if(drmMarkBufs(pMGA->drmSubFD, 0.133333, 0.266666) != 0) {
      xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 		"[drm] failure marking DMA buffers\n");
@@ -562,13 +565,51 @@ MGADRIFinishScreenInit(ScreenPtr pScreen)
   return DRIFinishScreenInit(pScreen);
 }
 
-/* These need to be written */
 void MGASwapContext(ScreenPtr pScreen)
 {
+#if 0
+  ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+  MGAPtr pMga = MGAPTR(pScrn);
+  MGAFBLayout *pLayout = &pMga->CurrentLayout;
+
+  usleep(500);
+  ErrorF("Syncing : swap\n");
+  MGABUSYWAIT();
+  ErrorF("Sync : swap 1\n");
+  MGAStormSync(pScrn);
+  ErrorF("Syncing done\n");
+  pMga->AccelInfoRec->NeedToSync = TRUE;
+   
+  WAITFIFO(12);
+  OUTREG(MGAREG_MACCESS, pMga->MAccess);
+  OUTREG(MGAREG_PITCH, pLayout->displayWidth);
+  OUTREG(MGAREG_YDSTORG, pMga->YDstOrg);
+  OUTREG(MGAREG_PLNWT, pMga->PlaneMask);
+  OUTREG(MGAREG_BCOL, pMga->BgColor);
+  OUTREG(MGAREG_FCOL, pMga->FgColor);
+  OUTREG(MGAREG_SRCORG, pMga->SrcOrg);
+  OUTREG(MGAREG_DSTORG, pMga->DstOrg);
+  OUTREG(MGAREG_OPMODE, MGAOPM_DMA_BLIT);
+  OUTREG(MGAREG_CXBNDRY, 0xFFFF0000); /* (maxX << 16) | minX */
+  OUTREG(MGAREG_YTOP, 0x00000000);    /* minPixelPointer */
+  OUTREG(MGAREG_YBOT, 0x007FFFFF);    /* maxPixelPointer */ 
+  pMga->AccelFlags &= ~CLIPPER_ON;
+#endif
 }
 
 void MGALostContext(ScreenPtr pScreen)
 {
+#if 0
+  ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+  MGAPtr pMga = MGAPTR(pScrn);
+  MGAFBLayout *pLayout = &pMga->CurrentLayout;
+
+  ErrorF("Syncing : lost\n");
+  MGAStormSync(pScrn);
+  ErrorF("Sync : lost 1\n");
+  MGABUSYWAIT();
+  ErrorF("Syncing done\n");
+#endif
 }
 
 static void
