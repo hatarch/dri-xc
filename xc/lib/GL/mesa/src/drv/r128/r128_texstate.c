@@ -467,9 +467,10 @@ static void r128UpdateTextureUnit( GLcontext *ctx, int unit )
    r128TexObjPtr t = tObj->DriverData;
 
    assert(unit == 0 || unit == 1);  /* only two tex units */
-   assert(t);  /* should have driver tex data by now */
 
    if (texUnit->_ReallyEnabled & (TEXTURE0_1D | TEXTURE0_2D)) {
+
+      assert(t);  /* should have driver tex data by now */
 
       /* Fallback if there's a texture border */
       if ( tObj->Image[tObj->BaseLevel]->Border > 0 ) {
