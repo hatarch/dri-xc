@@ -268,6 +268,9 @@ static void add_debug_flags( const char *debug )
 
    if (strstr(debug, "san")) 
       R200_DEBUG |= DEBUG_SANITY;
+
+   if (strstr(debug, "sync")) 
+      R200_DEBUG |= DEBUG_SYNC;
 }
 
 /* Create the device specific context.
@@ -624,6 +627,9 @@ r200MakeCurrent( __DRIcontextPrivate *driContextPriv,
 
       if (newR200Ctx->vb.enabled)
 	 r200VtxfmtMakeCurrent( newR200Ctx->glCtx );
+
+      _mesa_update_state( newR200Ctx->glCtx );
+      r200ValidateState( newR200Ctx->glCtx );
 
    } else {
       if (R200_DEBUG & DEBUG_DRI)

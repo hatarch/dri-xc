@@ -1212,6 +1212,7 @@ int r200SanityCmdBuffer( r200ContextPtr rmesa,
       inited = 1;
    }
 
+
    cmdbuf.buf = rmesa->store.cmd_buf;
    cmdbuf.bufsz = rmesa->store.cmd_used;
    cmdbuf.boxes = (drmClipRect *)boxes;
@@ -1298,6 +1299,8 @@ int r200SanityCmdBuffer( r200ContextPtr rmesa,
 	 bufs = n = total = total_changed = 0;
       }
    }
+
+   fprintf(stderr, "leaving %s\n\n\n", __FUNCTION__);
 
    return 0;
 }

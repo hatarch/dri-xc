@@ -95,7 +95,6 @@ static void r200_emit_state_list( r200ContextPtr rmesa,
 
 void r200EmitState( r200ContextPtr rmesa )
 {
-   static int ss = 0;
    struct r200_state_atom *state, *tmp;
 
    if (R200_DEBUG & (DEBUG_STATE|DEBUG_PRIMS))
@@ -152,6 +151,12 @@ extern void r200EmitVbufPrim( r200ContextPtr rmesa,
       fprintf(stderr, "%s: header 0x%x vfmt 0x%x vfcntl %x \n",
 	      __FUNCTION__,
 	      cmd[1].i, cmd[2].i, cmd[3].i);
+
+   if (R200_DEBUG & DEBUG_SYNC) {
+      fprintf(stderr, "\nSyncing\n\n");
+      R200_FIREVERTICES( rmesa );
+      r200Finish( rmesa->glCtx );
+   }
 }
 
 
@@ -174,6 +179,12 @@ void r200FlushElts( r200ContextPtr rmesa )
 
    cmd[1] |= (dwords - 3) << 16;
    cmd[2] |= nr << R200_VF_VERTEX_NUMBER_SHIFT;
+
+   if (R200_DEBUG & DEBUG_SYNC) {
+      fprintf(stderr, "\nSyncing\n\n");
+      R200_FIREVERTICES( rmesa );
+      r200Finish( rmesa->glCtx );
+   }
 }
 
 
@@ -339,6 +350,12 @@ static int r200FlushCmdBufLocked( r200ContextPtr rmesa,
 
    if (ret)
       fprintf(stderr, "drmCommandWrite: %d\n", ret);
+
+   if (R200_DEBUG & DEBUG_SYNC) {
+      fprintf(stderr, "\nSyncing in %s\n\n", __FUNCTION__);
+      r200WaitForIdleLocked( rmesa );
+   }
+
 
  out:
    rmesa->store.primnr = 0;
@@ -691,6 +708,13 @@ static void r200Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	       __FUNCTION__, all, cx, cy, cw, ch );
    }
 
+   {
+      LOCK_HARDWARE( rmesa );
+      UNLOCK_HARDWARE( rmesa );
+      if ( dPriv->numClipRects == 0 ) 
+	 return;
+   }
+
    r200EmitState( rmesa );
 
    /* Need to cope with lostcontext here as kernel relies on
@@ -758,6 +782,7 @@ static void r200Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
       LOCK_HARDWARE( rmesa );
    }
 
+
    for ( i = 0 ; i < dPriv->numClipRects ; ) {
       GLint nr = MIN2( i + RADEON_NR_SAREA_CLIPRECTS, dPriv->numClipRects );
       XF86DRIClipRectPtr box = dPriv->pClipRects;
@@ -803,19 +828,20 @@ static void r200Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
       clear.depth_mask  = rmesa->state.stencil.clear;
       clear.depth_boxes = depth_boxes;
 
-      nr = rmesa->sarea->nbox;
+      n--;
       b = rmesa->sarea->boxes;
-      for ( i = 0 ; i < nr ; i++ ) {
-	 depth_boxes[i].f[RADEON_CLEAR_X1] = (float)b[i].x1;
-	 depth_boxes[i].f[RADEON_CLEAR_Y1] = (float)b[i].y1;
-	 depth_boxes[i].f[RADEON_CLEAR_X2] = (float)b[i].x2;
-	 depth_boxes[i].f[RADEON_CLEAR_Y2] = (float)b[i].y2;
-	 depth_boxes[i].f[RADEON_CLEAR_DEPTH] = 
+      for ( ; n >= 0 ; n-- ) {
+	 depth_boxes[n].f[RADEON_CLEAR_X1] = (float)b[n].x1;
+	 depth_boxes[n].f[RADEON_CLEAR_Y1] = (float)b[n].y1;
+	 depth_boxes[n].f[RADEON_CLEAR_X2] = (float)b[n].x2;
+	 depth_boxes[n].f[RADEON_CLEAR_Y2] = (float)b[n].y2;
+	 depth_boxes[n].f[RADEON_CLEAR_DEPTH] = 
 	    (float)rmesa->state.depth.clear;
       }
 
       ret = drmCommandWrite( rmesa->dri.fd, DRM_RADEON_CLEAR,
 			     &clear, sizeof(drmRadeonClearType));
+
 
       if ( ret ) {
 	 UNLOCK_HARDWARE( rmesa );

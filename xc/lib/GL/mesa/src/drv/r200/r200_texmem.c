@@ -452,9 +452,11 @@ int r200UploadTexImages( r200ContextPtr rmesa, r200TexObjPtr t )
    if ( !t || t->totalSize == 0 )
       return 0;
 
-/*    R200_FIREVERTICES( rmesa ); */
-/*    r200Finish( rmesa->glCtx ); */
-/*    fprintf(stderr, "Starting\n"); */
+   if (R200_DEBUG & DEBUG_SYNC) {
+      fprintf(stderr, "\nSyncing\n\n");
+      R200_FIREVERTICES( rmesa );
+      r200Finish( rmesa->glCtx );
+   }
 
    LOCK_HARDWARE( rmesa );
 
@@ -556,8 +558,10 @@ int r200UploadTexImages( r200ContextPtr rmesa, r200TexObjPtr t )
 
    UNLOCK_HARDWARE( rmesa );
 
-/*    r200Finish( rmesa->glCtx ); */
-/*    fprintf(stderr, "Finished\n"); */
+   if (R200_DEBUG & DEBUG_SYNC) {
+      fprintf(stderr, "\nSyncing\n\n");
+      r200Finish( rmesa->glCtx );
+   }
 
    return 0;
 }
