@@ -116,7 +116,6 @@ DRIScreenInit(ScreenPtr pScreen, DRIInfoPtr pDRIInfo, int *pDRMFD)
     int                 reserved_count;
     int                 i, fd, drmWasAvailable;
     Bool                xineramaInCore = FALSE;
-    char *              busidArg = NULL;
     int                 err = 0;
 
     if (DRIGeneration != serverGeneration) {
@@ -150,7 +149,7 @@ DRIScreenInit(ScreenPtr pScreen, DRIInfoPtr pDRIInfo, int *pDRMFD)
 
 tryagain:
     /* Note that drmOpen will try to load the kernel module, if needed. */
-    fd = drmOpen(pDRIInfo->drmDriverName, busidArg );
+    fd = drmOpen(pDRIInfo->drmDriverName, NULL );
     if (fd < 0) {
         /* failed to open DRM */
         pScreen->devPrivates[DRIScreenPrivIndex].ptr = NULL;
@@ -189,17 +188,6 @@ tryagain:
         DRIDrvMsg(pScreen->myNum, X_INFO,
                   "[drm] drmSetBusid failed (%d, %s), %s\n",
                   pDRIPriv->drmFD, pDRIPriv->pDriverInfo->busIdString, strerror(-err));
-#if 1
-	/*
-	 * If drmSetBusid() fails with EBUSY, then the device is already
-	 * allocated.  Tell drmOpen() to try the next one.
-	 */
-	if (-err == EBUSY) {
-		/* This is an abuse of the busid parameter, but ... */
-		busidArg++;
-		goto tryagain;
-	}
-#endif
 	return FALSE;
     }
 
