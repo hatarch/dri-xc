@@ -298,7 +298,7 @@ static GLuint fxGetTexSetConfiguration(GLcontext *ctx,
      fxPrintUnitsMode("unitsmode", unitsmode);
 
 
-  printf("fxGetTexSetConfiguration return: %x\n", unitsmode);
+  /*printf("fxGetTexSetConfiguration return: %x\n", unitsmode);*/
   return unitsmode;
 }
 
