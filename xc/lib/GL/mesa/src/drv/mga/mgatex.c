@@ -86,10 +86,10 @@ static void mgaSwapOutTexObj(mgaContextPtr mmesa, mgaTextureObjectPtr t)
 }
 
 
-void mgaResetGlobalLRU( mgaContextPtr mmesa )
+static void mgaResetGlobalLRU( mgaContextPtr mmesa, GLuint heap )
 {
-   mgaTexRegion *list = mmesa->sarea->texList;
-   int sz = 1 << mmesa->mgaScreen->logTextureGranularity;
+   mgaTexRegion *list = mmesa->sarea->texList[heap];
+   int sz = 1 << mmesa->mgaScreen->logTextureGranularity[heap];
    int i;
 
    /* (Re)initialize the global circular LRU list.  The last element
@@ -98,7 +98,7 @@ void mgaResetGlobalLRU( mgaContextPtr mmesa )
     * when looking up objects at a particular location in texture
     * memory.  
     */
-   for (i = 0 ; (i+1) * sz < mmesa->mgaScreen->textureSize ; i++) {
+   for (i = 0 ; (i+1) * sz < mmesa->mgaScreen->textureSize[heap] ; i++) {
       list[i].prev = i-1;
       list[i].next = i+1;
       list[i].age = 0;
@@ -110,30 +110,31 @@ void mgaResetGlobalLRU( mgaContextPtr mmesa )
    list[i].next = MGA_NR_TEX_REGIONS;
    list[MGA_NR_TEX_REGIONS].prev = i;
    list[MGA_NR_TEX_REGIONS].next = 0;
-   mmesa->sarea->texAge = 0;
+   mmesa->sarea->texAge[heap] = 0;
 }
 
 
 static void mgaUpdateTexLRU( mgaContextPtr mmesa, mgaTextureObjectPtr t ) 
 {
    int i;
-   int logsz = mmesa->mgaScreen->logTextureGranularity;
+   int heap = t->heap;
+   int logsz = mmesa->mgaScreen->logTextureGranularity[heap];
    int start = t->MemBlock->ofs >> logsz;
    int end = (t->MemBlock->ofs + t->MemBlock->size - 1) >> logsz;
-   mgaTexRegion *list = mmesa->sarea->texList;
+   mgaTexRegion *list = mmesa->sarea->texList[heap];
    
-   mmesa->texAge = ++mmesa->sarea->texAge;
+   mmesa->texAge[heap] = ++mmesa->sarea->texAge[heap];
 
    /* Update our local LRU
     */
-   move_to_head( &(mmesa->TexObjList), t );
+   move_to_head( &(mmesa->TexObjList[heap]), t );
 
    /* Update the global LRU
     */
    for (i = start ; i <= end ; i++) {
 
       list[i].in_use = 1;
-      list[i].age = mmesa->texAge;
+      list[i].age = mmesa->texAge[heap];
 
       /* remove_from_list(i)
        */
@@ -157,14 +158,15 @@ static void mgaUpdateTexLRU( mgaContextPtr mmesa, mgaTextureObjectPtr t )
  * and pushes a placeholder texture onto the LRU list to represent 
  * the other client's textures.  
  */
-void mgaTexturesGone( mgaContextPtr mmesa,
-		       GLuint offset, 
-		       GLuint size,
-		       GLuint in_use ) 
+static void mgaTexturesGone( mgaContextPtr mmesa,
+			     GLuint heap,
+			     GLuint offset, 
+			     GLuint size,
+			     GLuint in_use ) 
 {
    mgaTextureObjectPtr t, tmp;
    
-   foreach_s ( t, tmp, &mmesa->TexObjList ) {
+   foreach_s ( t, tmp, &(mmesa->TexObjList[heap]) ) {
 
       if (t->MemBlock->ofs >= offset + size ||
 	  t->MemBlock->ofs + t->MemBlock->size <= offset)
@@ -184,9 +186,37 @@ void mgaTexturesGone( mgaContextPtr mmesa,
       t = (mgaTextureObjectPtr) calloc(1,sizeof(*t));
       if (!t) return;
 
-      t->MemBlock = mmAllocMem( mmesa->texHeap, size, 0, offset);      
-      insert_at_head( &mmesa->TexObjList, t );
+      t->MemBlock = mmAllocMem( mmesa->texHeap[heap], size, 0, offset);      
+      insert_at_head( &(mmesa->TexObjList[heap]), t );
    }
+}
+
+
+void mgaAgeTextures( mgaContextPtr mmesa, int heap )
+{
+	drm_mga_sarea_t *sarea = mmesa->sarea;
+	int sz = 1 << (mmesa->mgaScreen->logTextureGranularity[heap]);
+	int idx, nr = 0;
+
+	/* Have to go right round from the back to ensure stuff ends up
+	 * LRU in our local list...  Fix with a cursor pointer.
+	 */
+	for (idx = sarea->texList[heap][MGA_NR_TEX_REGIONS].prev ; 
+	     idx != MGA_NR_TEX_REGIONS && nr < MGA_NR_TEX_REGIONS ; 
+	     idx = sarea->texList[heap][idx].prev, nr++)
+	{
+		if (sarea->texList[heap][idx].age > mmesa->texAge[heap])
+			mgaTexturesGone(mmesa, heap, idx * sz, sz, 1);
+	}
+
+	if (nr == MGA_NR_TEX_REGIONS) {
+		mgaTexturesGone(mmesa, heap, 0,
+				mmesa->mgaScreen->textureSize[heap], 0);
+		mgaResetGlobalLRU( mmesa, heap );
+	}
+
+	mmesa->texAge[heap] = sarea->texAge[heap];
+	mmesa->dirty |= MGA_UPLOAD_TEX0IMAGE | MGA_UPLOAD_TEX1IMAGE;
 }
 
 
@@ -300,7 +330,7 @@ static void mgaUploadSubImageLocked( mgaContextPtr mmesa,
 				     int x, int y, int width, int height ) {
 	int		x2;
 	int		dwords;
-        int		dstorg;
+        int		offset;
 	struct gl_texture_image *image;
 	int		texelBytes, texelsPerDword, texelMaccess;
 
@@ -316,23 +346,8 @@ static void mgaUploadSubImageLocked( mgaContextPtr mmesa,
 	}
 	
 	/* find the proper destination offset for this level */
-   	dstorg = (mmesa->mgaScreen->textureOffset + 
-		  t->MemBlock->ofs + 
+   	offset = (t->MemBlock->ofs + 
 		  t->offsets[level]);
-
-
-
-	if (MGA_DEBUG&DEBUG_VERBOSE_LRU)
-		fprintf(stderr, "UPLOAD t %p level %d ofs %x + %x + %x\n",
-			t, level, t->MemBlock->ofs, t->offsets[level], 
-			mmesa->mgaScreen->textureOffset);
-		
-
-    	/* turn on PCI/AGP if needed 
-    	if ( textureHeapPhysical ) {
-    		dstorg |= 1 | mgaglx.use_agp;
-    	}
-	*/
 
 	texelBytes = t->texelBytes;	
 	switch( texelBytes ) {
@@ -405,18 +420,19 @@ static void mgaUploadSubImageLocked( mgaContextPtr mmesa,
 
 #if 0
 	/* Fill in the secondary buffer with properly converted texels
-	 * from the mesa buffer.
+	 * from the mesa buffer.  Iload seems broken with IRQ dma.
 	 */
 	mgaGetILoadBuffer( mmesa );
 	mgaConvertTexture( (mgaUI32 *)mmesa->iload_buffer->address, 
 			   texelBytes, image, x, y, width, height ); 
 	mgaFireILoadLocked( mmesa, x, y, width, height, dstorg, texelMaccess );
 #else
- 	/* This works, but needs some additional synchronization with
-	 * the dma stream.
+ 	/* This works, is slower for uploads to card space and needs
+	 * additional synchronization with the dma stream.
 	 */
-	mgaConvertTexture( (mgaUI32 *)(mmesa->mgaScreen->sPriv->pFB + 
-				       dstorg + y * width * 4/texelsPerDword), 
+	mgaConvertTexture( (mgaUI32 *)(mmesa->mgaScreen->texVirtual[t->heap] + 
+				       offset + 
+				       y * width * 4/texelsPerDword), 
 			   texelBytes, image, x, y, width, height ); 
 #endif
 }
@@ -621,40 +637,60 @@ static void mgaCreateTexObj(mgaContextPtr mmesa, struct gl_texture_object *tObj)
   	tObj->DriverData = t;
 }
 
+static void mgaMigrateTexture( mgaContextPtr mmesa, mgaTextureObjectPtr t )
+{
+	/* NOT DONE */
+}
+
+
+static int mgaChooseTexHeap( mgaContextPtr mmesa, mgaTextureObjectPtr t )
+{
+	return 0;
+}
 
 
 int mgaUploadTexImages( mgaContextPtr mmesa, mgaTextureObjectPtr t )
 {
-
+	int heap;
 	int i;
 	int ofs;
 	mgaglx.c_textureSwaps++;
+
+	heap = t->heap = mgaChooseTexHeap( mmesa, t );
 
 	/* Do we need to eject LRU texture objects?
 	 */
 	if (!t->MemBlock) {
 		while (1)
 		{
-			mgaTextureObjectPtr tmp = mmesa->TexObjList.prev;
+			mgaTextureObjectPtr tmp = mmesa->TexObjList[heap].prev;
 
-			t->MemBlock = mmAllocMem( mmesa->texHeap, t->totalSize,
-						  12, 0 ); 
+			t->MemBlock = mmAllocMem( mmesa->texHeap[heap], 
+						  t->totalSize,
+						  6, 0 ); 
 			if (t->MemBlock)
 				break;
 
-			if (tmp == &(mmesa->TexObjList) || tmp->bound) {
-				fprintf(stderr,
-					"Failed to upload texture, "
-					"sz %d\n", t->totalSize);
-				mmDumpMemInfo( mmesa->texHeap );
+			if (mmesa->TexObjList[heap].prev->bound) {
+				fprintf(stderr, 
+					"Hit bound texture in upload\n"); 
 				return -1;
 			}
 
+			if (mmesa->TexObjList[heap].prev == 
+			    &(mmesa->TexObjList[heap])) 
+			{
+				fprintf(stderr, "Failed to upload texture, "
+					"sz %d\n", t->totalSize);
+				mmDumpMemInfo( mmesa->texHeap[heap] );
+				return -1;
+			}
+	 
 			mgaDestroyTexObj( mmesa, tmp );
 		}
  
 		ofs = t->MemBlock->ofs 
-			+ mmesa->mgaScreen->textureOffset
+			+ mmesa->mgaScreen->textureOffset[heap]
 			;
 
 		t->Setup[MGA_TEXREG_ORG]  = ofs;
@@ -737,7 +773,7 @@ static void mgaUpdateTextureEnvG200( GLcontext *ctx )
 static void mgaUpdateTextureStage( GLcontext *ctx, int unit )
 {
 	mgaContextPtr mmesa = MGA_CONTEXT( ctx );
-	mgaUI32 *reg = &mmesa->Setup[MGA_CTXREG_TDUAL0 + unit];
+	GLuint *reg = &mmesa->Setup[MGA_CTXREG_TDUAL0 + unit];
 	GLuint source = mmesa->tmu_source[unit];
 	struct gl_texture_object *tObj = ctx->Texture.Unit[source].Current;
 

@@ -99,13 +99,18 @@ struct mga_context_t {
 
    GLcontext *glCtx;
 
-   /* Hardware state - moved from mgabuf.h
-    */
-   mgaUI32 Setup[MGA_CTX_SETUP_SIZE];
 
-   /* Variable sized vertices
+   /* Bookkeeping for texturing 
     */
-   mgaUI32 vertsize;
+   int lastTexHeap;
+   struct mga_texture_object_s TexObjList[MGA_NR_TEX_HEAPS];
+   struct mga_texture_object_s SwappedOut;
+   struct mga_texture_object_s *CurrentTexObj[2];
+   memHeap_t *texHeap[MGA_NR_TEX_HEAPS];
+   int c_texupload;
+   int c_texusage;
+   int tex_thrash;
+
 
    /* Map GL texture units onto hardware.
     */
@@ -113,74 +118,75 @@ struct mga_context_t {
    mgaUI32 tmu_source[2];
    mgaUI32 tex_dest[2];
 
-   /* bookkeeping for textureing */
-   struct mga_texture_object_s TexObjList;
-   struct mga_texture_object_s SwappedOut;
-   struct mga_texture_object_s *CurrentTexObj[2];
 
-
-   /* shared texture palette */
-   mgaUI16	GlobalPalette[256];
-
+   /* Manage fallbacks 
+    */
    mgaUI32 IndirectTriangles;
-   int Fallback;  /* or'ed values of FALLBACK_* */
+   int Fallback;  
 
-   /* Support for CVA and the fast paths */
+
+   /* Support for CVA and the fastpath 
+    */
    unsigned int setupdone;
    unsigned int setupindex;
    unsigned int renderindex;
    unsigned int using_fast_path;
-   unsigned int using_immediate_fast_path;
    mga_interp_func interp;
 
-   /* Shortcircuit some state changes */
+
+   /* Shortcircuit some state changes 
+    */
    points_func   PointsFunc;
    line_func     LineFunc;
    triangle_func TriangleFunc;
    quad_func     QuadFunc;
 
-   /* Manage our own state */
+
+   /* Manage driver and hardware state 
+    */
    GLuint        new_state; 
    GLuint        dirty;
-
-   GLubyte       clearcolor[4];
-   GLushort MonoColor;
-   GLushort ClearColor;
-
-
-   int scissor;
-   XF86DRIClipRectRec draw_rect;
-   XF86DRIClipRectRec scissor_rect;
+   GLuint        Setup[MGA_CTX_SETUP_SIZE];
+   GLuint        warp_pipe;
+   GLuint        vertsize;
+   GLushort      MonoColor;
+   GLushort      ClearColor;
 
    
-   /* DRI stuff
+   /* Dma buffers
     */
    drmBufPtr  vertex_dma_buffer;
    drmBufPtr  iload_buffer;
 
-   GLframebuffer *glBuffer;
-   memHeap_t *texHeap;
-
-   GLuint warp_pipe;
-
-   /* These refer to the current draw (front vs. back) buffer:
+   
+   /* Drawable, cliprect and scissor information
     */
-   int drawOffset;		/* draw buffer address in agp space */
-   int drawX;			/* origin of drawable in draw buffer */
-   int drawY;
-   GLuint numClipRects;		/* cliprects for that buffer */
+   int dirty_cliprects;		/* which sets of cliprects are uptodate? */
+   int draw_buffer;		/* which buffer are we rendering to */
+   int drawOffset;		/* draw buffer address in  space */
+   int drawX, drawY;		/* origin of drawable in draw buffer */
+   int lastX, lastY;		/* detect DSTORG bug */
+   GLuint numClipRects;		/* cliprects for the draw buffer */
    XF86DRIClipRectPtr pClipRects;
+   XF86DRIClipRectRec draw_rect;
+   XF86DRIClipRectRec scissor_rect;
+   int scissor;
 
-   int texAge;			/* texture LRU age  */
+
+   /* Texture aging and DMA based aging.
+    */
+   int texAge[MGA_NR_TEX_HEAPS];/* texture LRU age  */
    int dirtyAge;		/* buffer age for synchronization */
    int lastSwap;		/* throttling runaway apps */
 
 
+   /* Mirrors of some DRI state.
+    */
+   GLframebuffer *glBuffer;
    drmContext hHWContext;
    drmLock *driHwLock;
    int driFd;
    Display *display;
-
    __DRIdrawablePrivate *driDrawable;
    __DRIscreenPrivate *driScreen;
    mgaScreenPrivate *mgaScreen; 
@@ -194,16 +200,12 @@ typedef struct {
 
 	/* dma stuff */
         mgaUI32         systemTexture;
-        mgaUI32         noSetupDma;
 
         mgaUI32         default32BitTextures;
-        mgaUI32         swapBuffersCount;
         
 	/* options */
 	mgaUI32		nullprims;  /* skip all primitive generation */
-	mgaUI32		noFallback; /* don't fall back to software, do
-                                       best-effort rendering */
- 	mgaUI32		skipDma;    /* don't send anything to the hardware */
+        mgaUI32         noFallback;
  	
 	/* performance counters */	
 	mgaUI32		c_textureUtilization;

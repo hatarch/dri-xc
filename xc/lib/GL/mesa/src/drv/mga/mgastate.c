@@ -16,6 +16,7 @@
 #include "mgavb.h"
 #include "mgatris.h"
 #include "mgaregs.h"
+#include "mgabuffers.h"
 #include "mga_drm_public.h"
 
 static void mgaUpdateZMode(const GLcontext *ctx)
@@ -329,37 +330,6 @@ static void mgaDDDither(GLcontext *ctx, GLboolean enable)
 {
 }
 
-
-static GLboolean mgaDDSetBuffer(GLcontext *ctx, GLenum mode )
-{
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
-
-   FLUSH_BATCH( MGA_CONTEXT(ctx) );
-
-   mmesa->Fallback &= ~MGA_FALLBACK_BUFFER;
-
-   if (mode == GL_FRONT_LEFT) 
-   {
-      mmesa->drawOffset = mmesa->mgaScreen->frontOffset;
-      mmesa->Setup[MGA_CTXREG_DSTORG] = mmesa->mgaScreen->frontOffset;
-      mmesa->dirty |= MGA_UPLOAD_CTX;
-      mgaXMesaSetFrontClipRects( mmesa );
-      return GL_TRUE;
-   } 
-   else if (mode == GL_BACK_LEFT) 
-   {
-      mmesa->drawOffset = mmesa->mgaScreen->backOffset;
-      mmesa->Setup[MGA_CTXREG_DSTORG] = mmesa->mgaScreen->backOffset;
-      mmesa->dirty |= MGA_UPLOAD_CTX;
-      mgaXMesaSetBackClipRects( mmesa );
-      return GL_TRUE;
-   }
-   else 
-   {
-      mmesa->Fallback |= MGA_FALLBACK_BUFFER;
-      return GL_FALSE;
-   }
-}
 
 
 
@@ -698,13 +668,19 @@ void mgaInitState( mgaContextPtr mmesa )
    mgaScreenPrivate *mgaScreen = mmesa->mgaScreen;
    GLcontext *ctx = mmesa->glCtx;
 
-   if (ctx->Color.DriverDrawBuffer == GL_BACK_LEFT)
-	   mmesa->Setup[MGA_CTXREG_DSTORG] = mgaScreen->frontOffset;
-   else
-	   mmesa->Setup[MGA_CTXREG_DSTORG] = mgaScreen->backOffset;
+   if (ctx->Color.DriverDrawBuffer == GL_BACK_LEFT) {
+      mmesa->draw_buffer = MGA_BACK;
+      mmesa->Setup[MGA_CTXREG_DSTORG] = mgaScreen->backOffset;
+   } else {
+      mmesa->draw_buffer = MGA_FRONT;
+      mmesa->Setup[MGA_CTXREG_DSTORG] = mgaScreen->frontOffset;
+   }
+
+/*     mmesa->draw_buffer = MGA_FRONT; */
+/*     mmesa->Setup[MGA_CTXREG_DSTORG] = mgaScreen->frontOffset; */
 
    fprintf(stderr, "set DSTORG %x in mgaInitState\n", 
-	   mmesa->Setup[MGA_CTXREG_DSTORG]);
+	   (int)mmesa->Setup[MGA_CTXREG_DSTORG]);
 
 /*     mmesa->Setup[MGA_CTXREG_MACCESS] = mgaScreen->mAccess; */
 /*     mmesa->Setup[MGA_CTXREG_DWGCTL] = ( DC_clipdis_disable |  */

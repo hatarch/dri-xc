@@ -31,13 +31,13 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		mgafastpath.c					\
 		mgapipeline.c	\
 		mgaspan.c mgastate.c mgatex.c		\
-		mgatris.c mgavb.c mgaioctl.c mga_xmesa.c
+		mgatris.c mgavb.c mgaioctl.c mga_xmesa.c mgabuffers.c
 
       DRIOBJS = mgaclear.o mgacnvtex.o mgadd.o mgadepth.o	\
 		mgafastpath.o					\
 		mgapipeline.o	\
 		mgaspan.o mgastate.o mgatex.o		\
-		mgatris.o mgavb.o mgaioctl.o mga_xmesa.o
+		mgatris.o mgavb.o mgaioctl.o mga_xmesa.o mgabuffers.o
 
 
 	 SRCS = $(DRISRCS) 

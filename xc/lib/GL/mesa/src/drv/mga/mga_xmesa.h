@@ -28,7 +28,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 /*
  * Authors:
  *   Keith Whitwell <keithw@precisioninsight.com>
- *   Daryll Strauss <daryll@precisioninsight.com> (Origninal tdfx driver).
  *
  * $PI: $
  */
@@ -44,6 +43,14 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "dri_mesa.h"
 #include "types.h"
 #include "xmesaP.h"
+#include "mga_drm_public.h"
+#include "mgaregs.h"
+
+typedef struct {
+   drmHandle handle;
+   drmSize size;
+   char *map;
+} mgaRegion, *mgaRegionPtr;
 
 typedef struct {
 
@@ -66,12 +73,16 @@ typedef struct {
    int depthPitch;
    int depthCpp;
 
-   int textureOffset;
-   int textureSize;
-   int logTextureGranularity;
+   int textureOffset[MGA_NR_TEX_HEAPS];
+   int textureSize[MGA_NR_TEX_HEAPS];
+   int logTextureGranularity[MGA_NR_TEX_HEAPS];
+   char *texVirtual[MGA_NR_TEX_HEAPS];
+
 
    __DRIscreenPrivate *sPriv;
    drmBufMapPtr  bufs;
+
+   mgaRegion agp_tex;
 
 } mgaScreenPrivate;
 
@@ -81,8 +92,6 @@ typedef struct {
 extern void mgaGetLock( mgaContextPtr mmesa, GLuint flags );
 extern void mgaEmitHwStateLocked( mgaContextPtr mmesa );
 extern void mgaEmitScissorValues( mgaContextPtr mmesa, int box_nr, int emit );
-extern void mgaXMesaSetBackClipRects( mgaContextPtr mmesa );
-extern void mgaXMesaSetFrontClipRects( mgaContextPtr mmesa );
 
 #define GET_DISPATCH_AGE( mmesa ) mmesa->sarea->last_dispatch
 #define GET_ENQUEUE_AGE( mmesa ) mmesa->sarea->last_enqueue
@@ -102,7 +111,7 @@ extern void mgaXMesaSetFrontClipRects( mgaContextPtr mmesa );
   } while (0)
 
 
-/* Fix me
+/* 
  */
 #define LOCK_HARDWARE_QUIESCENT( mmesa ) do {	\
 	LOCK_HARDWARE( mmesa );			\
@@ -123,6 +132,8 @@ extern void mgaXMesaSetFrontClipRects( mgaContextPtr mmesa );
 #define REFRESH_DRAWABLE_INFO( mmesa )		\
 do {						\
    LOCK_HARDWARE( mmesa );			\
+   mmesa->lastX = mmesa->drawX; 		\
+   mmesa->lastY = mmesa->drawY; 		\
    UNLOCK_HARDWARE( mmesa );			\
 } while (0)
 

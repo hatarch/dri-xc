@@ -27,7 +27,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * Authors:
- *   Daryll Strauss <daryll@precisioninsight.com>
+ *   Keith Whitwell <keithw@precisioninsight.com>
  *
  * $PI: $
  */
@@ -50,6 +50,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "mgadepth.h"
 #include "mgatris.h"
 #include "mgapipeline.h"
+#include "mgabuffers.h"
 
 #include "xf86dri.h"
 #include "mga_drm_public.h"
@@ -141,9 +142,38 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    mgaScreen->backPitch  =  serverInfo->backPitch;
    mgaScreen->depthOffset = serverInfo->depthOffset;
    mgaScreen->depthPitch  =  serverInfo->depthPitch;
-   mgaScreen->textureOffset = serverInfo->textureOffset;
-   mgaScreen->textureSize = serverInfo->textureSize;
-   mgaScreen->logTextureGranularity = serverInfo->logTextureGranularity;
+
+
+   mgaScreen->agp_tex.handle = serverInfo->agp;
+   mgaScreen->agp_tex.size = serverInfo->agpSize;
+
+   if (drmMap(sPriv->fd, 
+	      mgaScreen->agp_tex.handle, 
+	      mgaScreen->agp_tex.size, 
+	      (drmAddress *)&mgaScreen->agp_tex.map) != 0) 
+   {
+      Xfree(mgaScreen);
+      return GL_FALSE;
+   }
+
+
+
+   mgaScreen->textureOffset[MGA_CARD_HEAP] = serverInfo->textureOffset;
+   mgaScreen->textureOffset[MGA_AGP_HEAP] = (mgaScreen->agp_tex.handle |
+					     PDEA_pagpxfer_enable | 1);
+
+   mgaScreen->textureSize[MGA_CARD_HEAP] = serverInfo->textureSize;
+   mgaScreen->textureSize[MGA_AGP_HEAP] = serverInfo->agpTextureSize;
+
+   mgaScreen->logTextureGranularity[MGA_CARD_HEAP] = 
+      serverInfo->logTextureGranularity;
+   mgaScreen->logTextureGranularity[MGA_AGP_HEAP] = 
+      serverInfo->logAgpTextureGranularity;
+
+   mgaScreen->texVirtual[MGA_CARD_HEAP] = (mgaScreen->sPriv->pFB + 
+					   mgaScreen->textureOffset[0]);
+   mgaScreen->texVirtual[MGA_AGP_HEAP] = mgaScreen->agp_tex.map;
+
    mgaScreen->mAccess = serverInfo->mAccess;
 
 
@@ -243,6 +273,7 @@ void XMesaDestroyVisual(XMesaVisual v)
 XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
 				__DRIcontextPrivate *driContextPriv)
 {
+   int i;
    GLcontext *ctx;
    XMesaContext c;
    mgaContextPtr mmesa;
@@ -278,8 +309,6 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
    ctx = mmesa->glCtx = gl_create_context(v->gl_visual, shareCtx, 
 					  (void*)mmesa, GL_TRUE);
 
-   /* Dri stuff
-    */
    mmesa->display = v->display;
    mmesa->hHWContext = driContextPriv->hHWContext;
    mmesa->driFd = sPriv->fd;
@@ -291,19 +320,20 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
 
    mmesa->glBuffer=gl_create_framebuffer(v->gl_visual);
 
-   mmesa->texHeap = mmInit( 0, mgaScreen->textureSize );
+   make_empty_list(&mmesa->SwappedOut);
 
-   /* Utah stuff
-    */
+   mmesa->lastTexHeap = mgaScreen->texVirtual[MGA_AGP_HEAP] ? 2 : 1;
+
+   for (i = 0 ; i < mmesa->lastTexHeap ; i++) {
+      mmesa->texHeap[i] = mmInit( 0, mgaScreen->textureSize[i]);
+      make_empty_list(&mmesa->TexObjList[i]);
+   }
+
    mmesa->renderindex = -1;		/* impossible value */
    mmesa->new_state = ~0;
    mmesa->dirty = ~0;
-
    mmesa->warp_pipe = 0;
 
-
-   make_empty_list(&mmesa->SwappedOut);
-   make_empty_list(&mmesa->TexObjList);
    
    mmesa->CurrentTexObj[0] = 0;
    mmesa->CurrentTexObj[1] = 0;
@@ -393,71 +423,6 @@ void XMesaSwapBuffers(XMesaBuffer bogus_value_do_not_use)
 
 
 
-void mgaXMesaSetFrontClipRects( mgaContextPtr mmesa )
-{
-   __DRIdrawablePrivate *dPriv = mmesa->driDrawable;
-
-   mmesa->numClipRects = dPriv->numClipRects;
-   mmesa->pClipRects = dPriv->pClipRects;
-   mmesa->drawX = dPriv->x;
-   mmesa->drawY = dPriv->y;
-
-   mmesa->drawOffset = mmesa->mgaScreen->frontOffset;
-   mmesa->Setup[MGA_CTXREG_DSTORG] = mmesa->drawOffset;
-   mmesa->dirty |= MGA_UPLOAD_CTX;
-   mmesa->dirty |= MGA_UPLOAD_CLIPRECTS;
-   fprintf(stderr, "set DSTORG %x in mgaXMesaSetFrontClipRects\n", 
-	   mmesa->Setup[MGA_CTXREG_DSTORG]);
-}
-
-
-void mgaXMesaSetBackClipRects( mgaContextPtr mmesa )
-{
-   __DRIdrawablePrivate *dPriv = mmesa->driDrawable;
-
-   if (dPriv->numAuxClipRects == 0) 
-   {
-      mmesa->numClipRects = dPriv->numClipRects;
-      mmesa->pClipRects = dPriv->pClipRects;
-      mmesa->drawX = dPriv->x;
-      mmesa->drawY = dPriv->y;
-   } else {
-      mmesa->numClipRects = dPriv->numAuxClipRects;
-      mmesa->pClipRects = dPriv->pAuxClipRects;
-      mmesa->drawX = dPriv->auxX;
-      mmesa->drawY = dPriv->auxY;
-   }
-
-   mmesa->drawOffset = mmesa->mgaScreen->backOffset;
-   mmesa->Setup[MGA_CTXREG_DSTORG] = mmesa->drawOffset;
-   mmesa->dirty |= MGA_UPLOAD_CTX;
-   mmesa->dirty |= MGA_UPLOAD_CLIPRECTS;
-   fprintf(stderr, "set DSTORG %x in mgaXMesaSetBackClipRects\n", 
-	   mmesa->Setup[MGA_CTXREG_DSTORG]);
-}
-
-
-static void mgaXMesaWindowMoved( mgaContextPtr mmesa ) 
-{
-   /* Clear any contaminated CVA data.
-    */
-   mmesa->setupdone = 0;
-
-   switch (mmesa->glCtx->Color.DriverDrawBuffer) {
-   case GL_FRONT_LEFT:
-      mgaXMesaSetFrontClipRects( mmesa );
-      break;
-   case GL_BACK_LEFT:
-      mgaXMesaSetBackClipRects( mmesa );
-      break;
-   default:
-      fprintf(stderr, "fallback buffer\n");
-      break;
-   }
-
-}
-
-
 /* This looks buggy to me - the 'b' variable isn't used anywhere...
  * Hmm - It seems that the drawable is already hooked in to
  * driDrawablePriv.  
@@ -479,8 +444,7 @@ GLboolean XMesaMakeCurrent(XMesaContext c, XMesaBuffer b)
 
       mgaCtx->driDrawable = dPriv;
       mgaCtx->dirty = ~0;
-
-      mgaXMesaWindowMoved( mgaCtx );
+      mgaCtx->dirty_cliprects = (MGA_FRONT|MGA_BACK);
 
       if (!mgaCtx->glCtx->Viewport.Width)
 	 gl_Viewport(mgaCtx->glCtx, 0, 0, dPriv->w, dPriv->h);
@@ -497,64 +461,33 @@ GLboolean XMesaMakeCurrent(XMesaContext c, XMesaBuffer b)
 void mgaGetLock( mgaContextPtr mmesa, GLuint flags ) 
 {
    __DRIdrawablePrivate *dPriv = mmesa->driDrawable;
-   __DRIscreenPrivate *sPriv = mmesa->driScreen;
    drm_mga_sarea_t *sarea = mmesa->sarea;
-
    int me = mmesa->hHWContext;
-   int stamp = dPriv->lastStamp; 
+   int i;
 
    drmGetLock(mmesa->driFd, mmesa->hHWContext, flags);	
 
-
-   /* If the window moved, may need to set a new cliprect now.
-    *
-    * NOTE: This releases and regains the hw lock, so all state
-    * checking must be done *after* this call:
-    */
-   XMESA_VALIDATE_DRAWABLE_INFO(mmesa->display, sPriv, dPriv);		
-
-   if (0)
-   fprintf(stderr, "mgaGetLock, last enque: %d last dispatch: %d\n",
-	   sarea->last_enqueue, 
-	   sarea->last_dispatch);
+   if (*(dPriv->pStamp) != dPriv->lastStamp) { 
+      mmesa->setupdone = 0;
+      mmesa->dirty_cliprects = (MGA_FRONT|MGA_BACK);
+      mgaUpdateRects( mmesa, (MGA_FRONT|MGA_BACK) );
+   }
 
    mmesa->dirty |= MGA_UPLOAD_CTX;
 
+   if (sarea->ctxOwner != me) {
+      sarea->ctxOwner=me;
       mmesa->dirty |= (MGA_UPLOAD_CTX | MGA_UPLOAD_TEX0 | 
 		       MGA_UPLOAD_TEX1 | MGA_UPLOAD_PIPE | 
 		       MGA_UPLOAD_CLIPRECTS);
-   if (sarea->ctxOwner != me) {
    }
 
-   if (sarea->texAge != mmesa->texAge) {
-      int sz = 1 << (mmesa->mgaScreen->logTextureGranularity);
-      int idx, nr = 0;
+   for (i = 0 ; i < mmesa->lastTexHeap ; i++)
+      if (sarea->texAge[i] != mmesa->texAge[i])
+	 mgaAgeTextures( mmesa, i );
 
-      /* Have to go right round from the back to ensure stuff ends up
-       * LRU in our local list...  Fix with a cursor pointer.
-       */
-      for (idx = sarea->texList[MGA_NR_TEX_REGIONS].prev ; 
-	   idx != MGA_NR_TEX_REGIONS && nr < MGA_NR_TEX_REGIONS ; 
-	   idx = sarea->texList[idx].prev, nr++)
-      {
-	 if (sarea->texList[idx].age > mmesa->texAge)
-	    mgaTexturesGone(mmesa, idx * sz, sz, 1);
-      }
-
-      if (nr == MGA_NR_TEX_REGIONS) {
-	 mgaTexturesGone(mmesa, 0, mmesa->mgaScreen->textureSize, 0);
-	 mgaResetGlobalLRU( mmesa );
-      }
-
-      mmesa->texAge = sarea->texAge;
-      mmesa->dirty |= MGA_UPLOAD_TEX0IMAGE | MGA_UPLOAD_TEX1IMAGE;
-   }
-
-   if (dPriv->lastStamp != stamp) 
-      mgaXMesaWindowMoved( mmesa );
-
+   sarea->exported_drawable = 0;
    sarea->last_quiescent = -1;	/* just kill it for now */
-   sarea->ctxOwner=me;
 }
 
 
