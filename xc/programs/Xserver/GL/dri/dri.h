@@ -252,7 +252,7 @@ CARD32 DRIGetDrawableIndex(
     WindowPtr pWin);
 void DRILock(ScreenPtr pScreen);
 void DRIUnlock(ScreenPtr pScreen);
-void DRIUnlockLockQueiscent(ScreenPtr pScreen);
+void DRIUnlockLockQuiescent(ScreenPtr pScreen);
 
 DRIWrappedFuncsRec *DRIGetWrappedFuncs( ScreenPtr pScreen );
 
