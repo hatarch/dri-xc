@@ -398,7 +398,7 @@ radeonCreateContext( const __GLcontextModes *glVisual,
 
    rmesa->do_usleeps = !getenv("RADEON_NO_USLEEPS");
 
-   rmesa->vblank_flags = (rmesa->do_irqs)
+   rmesa->vblank_flags = (rmesa->radeonScreen->irq != 0)
        ? driGetDefaultVBlankFlags() : VBLANK_FLAG_NO_IRQ;
 
    rmesa->get_ust = (PFNGLXGETUSTPROC) glXGetProcAddress( "__glXGetUST" );

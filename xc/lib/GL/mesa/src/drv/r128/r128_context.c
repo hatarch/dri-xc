@@ -226,7 +226,7 @@ GLboolean r128CreateContext( const __GLcontextModes *glVisual,
 
    rmesa->do_irqs = (rmesa->r128Screen->irq && !getenv("R128_NO_IRQS"));
 
-   rmesa->vblank_flags = (rmesa->do_irqs)
+   rmesa->vblank_flags = (rmesa->r128Screen->irq != 0)
        ? driGetDefaultVBlankFlags() : VBLANK_FLAG_NO_IRQ;
 
    driContextPriv->driverPrivate = (void *)rmesa;

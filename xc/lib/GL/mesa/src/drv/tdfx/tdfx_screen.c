@@ -290,12 +290,6 @@ tdfxSwapBuffers( __DRIdrawablePrivate *driDrawPriv )
 }
 
 
-
-void __driRegisterExtensions( void )
-{
-   /* See r200 driver for info */
-}
-
 static GLboolean
 tdfxOpenCloseFullScreen(__DRIcontextPrivate *driContextPriv)
 {

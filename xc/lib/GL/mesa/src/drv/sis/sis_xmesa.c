@@ -162,25 +162,6 @@ XMesaResetDriver (__DRIscreenPrivate * driScrnPriv)
   IsDriverInit = GL_FALSE;
 }
 
-/* from tdfx */
-extern void __driRegisterExtensions(void); /* silence compiler warning */
-
-/* This function is called by libGL.so as soon as libGL.so is loaded.
- * This is where we'd register new extension functions with the dispatcher.
- */
-void __driRegisterExtensions(void)
-{
-#if 0
-   /* Example.  Also look in fxdd.c for more details. */
-   {
-      const int _gloffset_FooBarEXT = 555;  /* just an example number! */
-      if (_glapi_add_entrypoint("glFooBarEXT", _gloffset_FooBarEXT)) {
-         void *f = glXGetProcAddressARB("glFooBarEXT");
-         assert(f);
-      }
-   }
-#endif
-}
 
 GLvisual *XMesaCreateVisual(Display *dpy,
                             __DRIscreenPrivate *driScrnPriv,

@@ -256,8 +256,9 @@ r200CreateScreen( __DRIscreenPrivate *sPriv )
 	    (*glx_enable_extension)( psc, "GLX_SGI_swap_control" );
 	    (*glx_enable_extension)( psc, "GLX_SGI_video_sync" );
 	    (*glx_enable_extension)( psc, "GLX_MESA_swap_control" );
-	    (*glx_enable_extension)( psc, "GLX_MESA_swap_frame_usage" );
 	 }
+
+	 (*glx_enable_extension)( psc, "GLX_MESA_swap_frame_usage" );
 
 	 if ( driCompareGLXAPIVersion( 20030818 ) >= 0 ) {
 	    sPriv->psc->allocateMemory = r200AllocateMemoryMESA;
@@ -400,7 +401,7 @@ void *__driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
  * extend libGL.  We can add new GLX functions and/or new GL functions.
  * Note that _mesa_create_context() will probably add most of the newer
  * OpenGL extension functions into the dispatcher.
- * 
+ *
  * \todo This interface has been deprecated, so we should probably remove
  *       this function before the next XFree86 release.
  */

@@ -284,10 +284,3 @@ void *__driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
    psp = __driUtilCreateScreen(dpy, scrn, psc, numConfigs, config, &gammaAPI);
    return (void *) psp;
 }
-
-void __driRegisterExtensions(void)
-{
-   /* No extensions */
-}
-
-
