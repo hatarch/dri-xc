@@ -53,10 +53,18 @@
 #include "dmxprint.h"
 #include "dmxlog.h"
 
+#define DMX_INFO "xdmxconfig v0.9\nCopyright 2002 Red Hat Inc.\n$Id$"
+
+#define DMX_MAIN_WIDTH    800
+#define DMX_MAIN_HEIGHT   600
+#define DMX_DATA_WIDTH    200
+#define DMX_DATA_HEIGHT   200
+#define DMX_CANVAS_WIDTH  400
+#define DMX_CANVAS_HEIGHT 500
 
 DMXConfigEntryPtr          dmxConfigEntry;
-static DMXConfigVirtualPtr dmxConfigCurrent;
-static DMXConfigDisplayPtr dmxConfigCurrentDisplay;
+static DMXConfigVirtualPtr dmxConfigCurrent, dmxConfigNewVirtual;
+static DMXConfigDisplayPtr dmxConfigCurrentDisplay, dmxConfigNewDisplay;
 static int                 dmxConfigGrabbed, dmxConfigGrabbedFine;
 static int                 dmxConfigGrabbedX, dmxConfigGrabbedY;
 static char                *dmxConfigFilename;
@@ -65,6 +73,7 @@ static int                 dmxConfigGCInit = 0;
 static Dimension           dmxConfigWidgetWidth, dmxConfigWidgetHeight;
 static Dimension           dmxConfigWallWidth, dmxConfigWallHeight;
 static double              dmxConfigScaleX, dmxConfigScaleY;
+static int                 dmxConfigNotSaved;
 static enum {
     dmxConfigStateOpen,
     dmxConfigStateSave
@@ -75,8 +84,11 @@ static Widget              canvas;
 static Widget              cnamebox, cdimbox;
 static Widget              openpopup, opendialog;
 static Widget              namebox, dimbox, origbox, okbutton, buttonpopup;
+static Widget              ecbutton, dcbutton;
+static Widget              ndbutton0, ndbutton1, edbutton, ddbutton;
 static Widget              ecpopup, ecdialog0, ecdialog1;
 static Widget              edpopup, eddialog0, eddialog1, eddialog2;
+static Widget              aboutpopup, quitpopup;
 
 static void dmxConfigCanvasGCs(void)
 {
@@ -170,21 +182,31 @@ static void dmxConfigDataUpdate(void)
     const char *name;
 
     if (!dmxConfigCurrent) {
-        XtVaSetValues(cnamebox,   XtNlabel, "", NULL);
-        XtVaSetValues(cdimbox,    XtNlabel, "", NULL);
+        XtVaSetValues(cnamebox,   XtNlabel, "", XtNsensitive, False, NULL);
+        XtVaSetValues(cdimbox,    XtNlabel, "", XtNsensitive, False, NULL);
+        XtVaSetValues(ecbutton,                 XtNsensitive, False, NULL);
+        XtVaSetValues(dcbutton,                 XtNsensitive, False, NULL);
+        XtVaSetValues(ndbutton0,                XtNsensitive, False, NULL);
+        XtVaSetValues(ndbutton1,                XtNsensitive, False, NULL);
     } else {
         name = dmxConfigCurrent->name;
         XmuSnprintf(cnambuf, sizeof(cnambuf), "%s", name ? name : "");
 	XmuSnprintf(cdimbuf, sizeof(cdimbuf), "%dx%d",
                     dmxConfigWallWidth, dmxConfigWallHeight);
-        XtVaSetValues(cnamebox,   XtNlabel, cnambuf, NULL);
-        XtVaSetValues(cdimbox,    XtNlabel, cdimbuf, NULL);
+        XtVaSetValues(cnamebox,   XtNlabel, cnambuf, XtNsensitive, True, NULL);
+        XtVaSetValues(cdimbox,    XtNlabel, cdimbuf, XtNsensitive, True, NULL);
+        XtVaSetValues(ecbutton,                      XtNsensitive, True, NULL);
+        XtVaSetValues(dcbutton,                      XtNsensitive, True, NULL);
+        XtVaSetValues(ndbutton0,                     XtNsensitive, True, NULL);
+        XtVaSetValues(ndbutton1,                     XtNsensitive, True, NULL);
     }
     
     if (!dmxConfigCurrentDisplay) {
-        XtVaSetValues(namebox, XtNlabel, "", NULL);
-        XtVaSetValues(dimbox,  XtNlabel, "", NULL);
-        XtVaSetValues(origbox, XtNlabel, "", NULL);
+        XtVaSetValues(namebox, XtNlabel, "", XtNsensitive, False, NULL);
+        XtVaSetValues(dimbox,  XtNlabel, "", XtNsensitive, False, NULL);
+        XtVaSetValues(origbox, XtNlabel, "", XtNsensitive, False, NULL);
+        XtVaSetValues(edbutton,              XtNsensitive, False, NULL);
+        XtVaSetValues(ddbutton,              XtNsensitive, False, NULL);
     } else {
         name = dmxConfigCurrentDisplay->name;
         XmuSnprintf(nambuf, sizeof(nambuf), "%s", name ? name : "");
@@ -198,9 +220,11 @@ static void dmxConfigDataUpdate(void)
         XmuSnprintf(offbuf, sizeof(offbuf), "@%dx%d",
                     dmxConfigCurrentDisplay->xorig,
                     dmxConfigCurrentDisplay->yorig);
-        XtVaSetValues(namebox, XtNlabel, nambuf, NULL);
-        XtVaSetValues(dimbox,  XtNlabel, dimbuf, NULL);
-        XtVaSetValues(origbox, XtNlabel, offbuf, NULL);
+        XtVaSetValues(namebox, XtNlabel, nambuf, XtNsensitive, True, NULL);
+        XtVaSetValues(dimbox,  XtNlabel, dimbuf, XtNsensitive, True, NULL);
+        XtVaSetValues(origbox, XtNlabel, offbuf, XtNsensitive, True, NULL);
+        XtVaSetValues(edbutton,                  XtNsensitive, True, NULL);
+        XtVaSetValues(ddbutton,                  XtNsensitive, True, NULL);
     }
 }
 
@@ -368,6 +392,8 @@ static void dmxConfigReadFile(void)
             break;
         }
     }
+
+    
     
     if (XtIsRealized(canvas)) {
         dmxConfigCopystrings();
@@ -444,6 +470,7 @@ static void dmxConfigMove(int deltaX, int deltaY)
             dmxConfigCurrentDisplay->yorig = dmxConfigWallHeight - 1;
     }
     dmxConfigCanvasUpdate();
+    dmxConfigNotSaved = 1;
 }
 
 static void dmxConfigCanvasInput(Widget w, XtPointer closure,
@@ -537,6 +564,7 @@ static void dmxConfigOkCallback(Widget w, XtPointer closure,
     XtPopdown(openpopup);
     if (dmxConfigState == dmxConfigStateOpen) dmxConfigReadFile();
     else                                      dmxConfigWriteFile();
+    dmxConfigNotSaved = 0;
 }
 
 static void dmxConfigCanCallback(Widget w, XtPointer closure,
@@ -570,36 +598,15 @@ static void dmxConfigNCCallback(Widget w, XtPointer closure,
         width  = dmxConfigCurrent->width;
         height = dmxConfigCurrent->height;
     }
-    
-    dmxConfigCurrent = dmxConfigCreateVirtual(NULL, NULL, NULL,
-                                              NULL, NULL, NULL);
+
+    dmxConfigCurrent         = dmxConfigCreateVirtual(NULL, NULL, NULL,
+                                                      NULL, NULL, NULL);
+    dmxConfigNewVirtual      = dmxConfigCurrent;
     dmxConfigCurrent->width  = width;
     dmxConfigCurrent->height = height;
     dmxConfigEntry = dmxConfigAddEntry(dmxConfigEntry, dmxConfigVirtual, NULL,
                                        dmxConfigCurrent);
     dmxConfigECCallback(w, closure, callData);
-}
-
-static void dmxConfigECOkCallback(Widget w, XtPointer closure,
-                                  XtPointer callData)
-{
-    const char *value;
-    char       *endpt;
-    
-    dmxConfigGetValueString((char **)&dmxConfigCurrent->name, ecdialog0);
-    value                    = XawDialogGetValueString(ecdialog1);
-    dmxConfigCurrent->width  = strtol(value, &endpt, 10);
-    dmxConfigCurrent->height = strtol(endpt+1, NULL, 10);
-    XtPopdown(ecpopup);
-    dmxConfigCurrentDisplay = NULL;
-    dmxConfigSetupCnamemenu();
-    dmxConfigCanvasDraw(NULL);
-}
-
-static void dmxConfigECCanCallback(Widget w, XtPointer closure,
-                                   XtPointer callData)
-{
-    XtPopdown(ecpopup);
 }
 
 static void dmxConfigDCCallback(Widget w, XtPointer closure,
@@ -634,6 +641,32 @@ static void dmxConfigDCCallback(Widget w, XtPointer closure,
 
     dmxConfigSetupCnamemenu();
     dmxConfigCanvasDraw(NULL);
+}
+
+static void dmxConfigECOkCallback(Widget w, XtPointer closure,
+                                  XtPointer callData)
+{
+    const char *value;
+    char       *endpt;
+
+    dmxConfigGetValueString((char **)&dmxConfigCurrent->name, ecdialog0);
+    value                    = XawDialogGetValueString(ecdialog1);
+    dmxConfigCurrent->width  = strtol(value, &endpt, 10);
+    dmxConfigCurrent->height = strtol(endpt+1, NULL, 10);
+    XtPopdown(ecpopup);
+    dmxConfigCurrentDisplay = NULL;
+    dmxConfigNewVirtual     = NULL;
+    dmxConfigSetupCnamemenu();
+    dmxConfigCanvasDraw(NULL);
+    dmxConfigNotSaved = 1;
+}
+
+static void dmxConfigECCanCallback(Widget w, XtPointer closure,
+                                   XtPointer callData)
+{
+    if (dmxConfigNewVirtual) dmxConfigDCCallback(w, closure, callData);
+    dmxConfigNewVirtual     = NULL;
+    XtPopdown(ecpopup);
 }
 
 static void dmxConfigEDCallback(Widget w, XtPointer closure,
@@ -675,6 +708,7 @@ static void dmxConfigNDCallback(Widget w, XtPointer closure,
     }
     dmxConfigCurrentDisplay = dmxConfigCreateDisplay(NULL, NULL, NULL,
                                                      NULL, NULL, NULL);
+    dmxConfigNewDisplay     = dmxConfigCurrentDisplay;
     dmxConfigCurrentDisplay->width  = width;
     dmxConfigCurrentDisplay->height = height;
     
@@ -709,10 +743,41 @@ static void dmxConfigDDCallback(Widget w, XtPointer closure,
     dmxConfigCanvasDraw(NULL);
 }
 
+static void dmxConfigAboutCallback(Widget w, XtPointer closure,
+                                   XtPointer callData)
+{
+    dmxConfigSetPopupPosition(aboutpopup);
+    XtPopup(aboutpopup, XtGrabExclusive);
+}
+
+static void dmxConfigAboutOkCallback(Widget w, XtPointer closure,
+                                     XtPointer CallData)
+{
+    XtPopdown(aboutpopup);
+}
+
 static void dmxConfigQuitCallback(Widget w, XtPointer closure,
                                   XtPointer callData)
 {
+    if (dmxConfigNotSaved) {
+        dmxConfigSetPopupPosition(quitpopup);
+        XtPopup(quitpopup, XtGrabExclusive);
+        return;
+    }
     exit(0);
+}
+
+static void dmxConfigQuitOkCallback(Widget w, XtPointer closure,
+                                    XtPointer callData)
+{
+    XtPopdown(quitpopup);
+    exit(0);
+}
+
+static void dmxConfigQuitCanCallback(Widget w, XtPointer closure,
+                                     XtPointer callData)
+{
+    XtPopdown(quitpopup);
 }
 
 static void dmxConfigEDOkCallback(Widget w, XtPointer closure,
@@ -721,6 +786,7 @@ static void dmxConfigEDOkCallback(Widget w, XtPointer closure,
     char *value;
     char *endpt;
     
+    dmxConfigNewDisplay = NULL;
     dmxConfigGetValueString((char **)&dmxConfigCurrentDisplay->name,
                             eddialog0);
     value                           = XawDialogGetValueString(eddialog1);
@@ -748,11 +814,14 @@ static void dmxConfigEDOkCallback(Widget w, XtPointer closure,
     XtPopdown(edpopup);
     dmxConfigSetupCnamemenu();
     dmxConfigCanvasDraw(NULL);
+    dmxConfigNotSaved = 1;
 }
 
 static void dmxConfigEDCanCallback(Widget w, XtPointer closure,
                                    XtPointer callData)
 {
+    if (dmxConfigNewDisplay) dmxConfigDDCallback(w, closure, callData);
+    dmxConfigNewDisplay = NULL;
     XtPopdown(edpopup);
 }
 
@@ -788,11 +857,11 @@ int main(int argc, char **argv)
     Widget         parent, menubox, bottombox, databox, canvasbox;
     Widget         filebutton, helpbutton;
     Widget         filemenu, openbutton, savebutton, quitbutton;
-    Widget         ecbutton, ncbutton, ndbutton0;
-    Widget         ndbutton1, edbutton, ddbutton;
+    Widget         helpmenu, aboutbutton, aboutbox, abouttext, aboutok;
+    Widget         quitbox, quittext, quitok, quitcan;
+    Widget         ncbutton;
     Widget         canbutton;
     Widget         ecbox, ecokbutton, eccanbutton;
-    Widget         dcbutton;
     Widget         edbox, edokbutton;
     Widget         edcanbutton;
                                 /* FIXME: add meta-i, ctrl,meta-z,v? */
@@ -822,8 +891,8 @@ int main(int argc, char **argv)
                                 /* Main boxes */
     parent      = XtVaCreateManagedWidget("parent", formWidgetClass, toplevel,
                                           XtNorientation, XtorientVertical,
-                                          XtNwidth, 800,
-                                          XtNheight, 600,
+                                          XtNwidth, DMX_MAIN_WIDTH,
+                                          XtNheight, DMX_MAIN_HEIGHT,
                                           NULL);
     menubox     = XtVaCreateManagedWidget("menubox", boxWidgetClass, parent,
                                           XtNborderWidth, 0,
@@ -839,8 +908,8 @@ int main(int argc, char **argv)
                                           bottombox,
                                           XtNborderWidth, 0,
                                           XtNhorizDistance, 0,
-                                          XtNwidth, 200,
-                                          XtNheight, 200,
+                                          XtNwidth, DMX_DATA_WIDTH,
+                                          XtNheight, DMX_DATA_HEIGHT,
                                           XtNleft, XtChainLeft,
                                           XtNorientation, XtorientVertical,
                                           NULL);
@@ -850,7 +919,7 @@ int main(int argc, char **argv)
                                           databox,
                                           XtNtop, XtChainTop,
                                           XtNjustify, XtJustifyLeft,
-                                          XtNwidth, 200,
+                                          XtNwidth, DMX_DATA_WIDTH,
                                           XtNlabel, "",
                                           XtNmenuName, "cnamemenu",
                                           NULL);
@@ -858,27 +927,27 @@ int main(int argc, char **argv)
                                           databox,
                                           XtNfromVert, cnamebox,
                                           XtNjustify, XtJustifyLeft,
-                                          XtNwidth, 200,
+                                          XtNwidth, DMX_DATA_WIDTH,
                                           XtNlabel, "",
                                           NULL);
     namebox     = XtVaCreateManagedWidget("namebox", labelWidgetClass, databox,
                                           XtNfromVert, cdimbox,
                                           XtNjustify, XtJustifyLeft,
-                                          XtNwidth, 200,
+                                          XtNwidth, DMX_DATA_WIDTH,
                                           XtNlabel, "",
                                           NULL);
     dimbox      = XtVaCreateManagedWidget("dimbox", labelWidgetClass,
                                           databox,
                                           XtNfromVert, namebox,
                                           XtNjustify, XtJustifyLeft,
-                                          XtNwidth, 200,
+                                          XtNwidth, DMX_DATA_WIDTH,
                                           XtNlabel, "",
                                           NULL);
     origbox     = XtVaCreateManagedWidget("origbox", labelWidgetClass,
                                           databox,
                                           XtNfromVert, dimbox,
                                           XtNjustify, XtJustifyLeft,
-                                          XtNwidth, 200,
+                                          XtNwidth, DMX_DATA_WIDTH,
                                           XtNlabel, "",
                                           NULL);
 
@@ -886,15 +955,15 @@ int main(int argc, char **argv)
     canvasbox   = XtVaCreateManagedWidget("canvasbox", boxWidgetClass,
                                           bottombox,
                                           XtNborderWidth, 0,
-                                          XtNwidth, 400,
-                                          XtNheight, 400,
+                                          XtNwidth, DMX_CANVAS_WIDTH,
+                                          XtNheight, DMX_CANVAS_HEIGHT,
                                           XtNfromHoriz, databox,
                                           NULL);
 
     canvas      = XtVaCreateManagedWidget("canvas", canvasWidgetClass,
                                           canvasbox,
-                                          XtNwidth, 400,
-                                          XtNheight, 400,
+                                          XtNwidth, DMX_CANVAS_WIDTH,
+                                          XtNheight, DMX_CANVAS_HEIGHT,
                                           NULL);
 
     
@@ -905,6 +974,7 @@ int main(int argc, char **argv)
                                           NULL);
     helpbutton  = XtVaCreateManagedWidget("Help", menuButtonWidgetClass,
                                           menubox,
+                                          XtNmenuName, "helpmenu",
                                           NULL);
 
     
@@ -914,18 +984,27 @@ int main(int argc, char **argv)
     openbutton   = XtVaCreateManagedWidget("Open File", smeBSBObjectClass,
                                            filemenu, NULL);
     savebutton   = XtVaCreateManagedWidget("Save File", smeBSBObjectClass,
-                                           filemenu, NULL);
+                                           filemenu,
+                                           NULL);
     ncbutton     = XtVaCreateManagedWidget("New Global", smeBSBObjectClass,
                                            filemenu, NULL);
     ecbutton     = XtVaCreateManagedWidget("Edit Global", smeBSBObjectClass,
-                                           filemenu, NULL);
+                                           filemenu,
+                                           NULL);
     dcbutton     = XtVaCreateManagedWidget("Delete Global", smeBSBObjectClass,
-                                           filemenu, NULL);
+                                           filemenu,
+                                           NULL);
     ndbutton0    = XtVaCreateManagedWidget("New Display", smeBSBObjectClass,
-                                           filemenu, NULL);
+                                           filemenu,
+                                           NULL);
     quitbutton   = XtVaCreateManagedWidget("Quit", smeBSBObjectClass,
                                            filemenu, NULL);
 
+                                /* Help submenu button */
+    helpmenu     = XtVaCreatePopupShell("helpmenu", simpleMenuWidgetClass,
+                                        helpbutton, NULL);
+    aboutbutton  = XtVaCreateManagedWidget("About", smeBSBObjectClass,
+                                           helpmenu, NULL);
     
                                 /* Open popup */
     openpopup    = XtVaCreatePopupShell("openpopup", transientShellWidgetClass,
@@ -947,12 +1026,12 @@ int main(int argc, char **argv)
                                            ecpopup, NULL);
     ecdialog0    = XtVaCreateManagedWidget("ecdialog0", dialogWidgetClass,
                                            ecbox,
-                                           XtNlabel, "Name: ",
+                                           XtNlabel, "Name:              ",
                                            XtNvalue, "",
                                            NULL);
     ecdialog1    = XtVaCreateManagedWidget("ecdialog1", dialogWidgetClass,
                                            ecbox,
-                                           XtNlabel, "Dimension: ",
+                                           XtNlabel, "Dimension:         ",
                                            XtNvalue, "",
                                            NULL);
     ecokbutton   = XtVaCreateManagedWidget("OK", commandWidgetClass,
@@ -972,12 +1051,12 @@ int main(int argc, char **argv)
                                            NULL);
     eddialog1    = XtVaCreateManagedWidget("eddialog1", dialogWidgetClass,
                                            edbox,
-                                           XtNlabel, "Geometry: ",
+                                           XtNlabel, "Geometry:          ",
                                            XtNvalue, "",
                                            NULL);
     eddialog2    = XtVaCreateManagedWidget("eddialog2", dialogWidgetClass,
                                            edbox,
-                                           XtNlabel, "Offset:    ",
+                                           XtNlabel, "Offset:            ",
                                            XtNvalue, "",
                                            NULL);
     edokbutton   = XtVaCreateManagedWidget("OK", commandWidgetClass,
@@ -985,21 +1064,56 @@ int main(int argc, char **argv)
     edcanbutton  = XtVaCreateManagedWidget("Cancel", commandWidgetClass,
                                            edbox, NULL);
 
+                                /* About popup */
+    aboutpopup   = XtVaCreatePopupShell("aboutpopup",transientShellWidgetClass,
+                                        toplevel, NULL);
+    aboutbox     = XtVaCreateManagedWidget("aboutbox", boxWidgetClass,
+                                           aboutpopup, NULL);
+    abouttext    = XtVaCreateManagedWidget("abouttext", labelWidgetClass,
+                                           aboutbox,
+                                           XtNlabel, DMX_INFO,
+                                           NULL);
+    aboutok      = XtVaCreateManagedWidget("OK", commandWidgetClass,
+                                           aboutbox, NULL);
+
+                                /* Quit popup */
+    quitpopup    = XtVaCreatePopupShell("quitpopup",transientShellWidgetClass,
+                                        toplevel, NULL);
+    quitbox      = XtVaCreateManagedWidget("quitbox", boxWidgetClass,
+                                           quitpopup, NULL);
+    quittext     = XtVaCreateManagedWidget("quittext", labelWidgetClass,
+                                           quitbox,
+                                           XtNlabel,
+                                           "Changes to the configuration\n"
+                                           "been made that have not yet\n"
+                                           "been saved.  Do you want to\n"
+                                           "quit without saving?",
+                                           NULL);
+    quitok       = XtVaCreateManagedWidget("Quit WITHOUT Saving",
+                                           commandWidgetClass,
+                                           quitbox, NULL);
+    quitcan      = XtVaCreateManagedWidget("Continue Editing",
+                                           commandWidgetClass,
+                                           quitbox, NULL);
+
                                 /* Button popup */
     buttonpopup  = XtVaCreatePopupShell("buttonpopup", simpleMenuWidgetClass,
                                         toplevel, NULL);
     ndbutton1    = XtVaCreateManagedWidget("New Display", smeBSBObjectClass,
-                                           buttonpopup, NULL);
+                                           buttonpopup,
+                                           NULL);
     edbutton     = XtVaCreateManagedWidget("Edit Display", smeBSBObjectClass,
-                                           buttonpopup, NULL);
+                                           buttonpopup,
+                                           NULL);
     ddbutton     = XtVaCreateManagedWidget("Delete Display", smeBSBObjectClass,
-                                           buttonpopup, NULL);
+                                           buttonpopup,
+                                           NULL);
 
                                 /* Callbacks */
-    XtAddCallback(openbutton,  XtNcallback, dmxConfigOpenCallback, NULL);
-    XtAddCallback(savebutton,  XtNcallback, dmxConfigSaveCallback, NULL);
-    XtAddCallback(okbutton,    XtNcallback, dmxConfigOkCallback,   NULL);
-    XtAddCallback(canbutton,   XtNcallback, dmxConfigCanCallback,  NULL);
+    XtAddCallback(openbutton,  XtNcallback, dmxConfigOpenCallback,       NULL);
+    XtAddCallback(savebutton,  XtNcallback, dmxConfigSaveCallback,       NULL);
+    XtAddCallback(okbutton,    XtNcallback, dmxConfigOkCallback,         NULL);
+    XtAddCallback(canbutton,   XtNcallback, dmxConfigCanCallback,        NULL);
     
     XtAppAddActions(appContext, actiontable, XtNumber(actiontable));
     XtOverrideTranslations(canvas, XtParseTranslationTable(canvastrans));
@@ -1016,20 +1130,25 @@ int main(int argc, char **argv)
     XtOverrideTranslations(XtNameToWidget(eddialog2, "value"),
                                           XtParseTranslationTable(opentrans));
     
-    XtAddCallback(ncbutton,    XtNcallback, dmxConfigNCCallback,    NULL);
-    XtAddCallback(ecbutton,    XtNcallback, dmxConfigECCallback,    NULL);
-    XtAddCallback(ecokbutton,  XtNcallback, dmxConfigECOkCallback,  NULL);
-    XtAddCallback(eccanbutton, XtNcallback, dmxConfigECCanCallback, NULL);
-    XtAddCallback(dcbutton,    XtNcallback, dmxConfigDCCallback,    NULL);
+    XtAddCallback(ncbutton,    XtNcallback, dmxConfigNCCallback,         NULL);
+    XtAddCallback(ecbutton,    XtNcallback, dmxConfigECCallback,         NULL);
+    XtAddCallback(ecokbutton,  XtNcallback, dmxConfigECOkCallback,       NULL);
+    XtAddCallback(eccanbutton, XtNcallback, dmxConfigECCanCallback,      NULL);
+    XtAddCallback(dcbutton,    XtNcallback, dmxConfigDCCallback,         NULL);
 
-    XtAddCallback(ndbutton0,   XtNcallback, dmxConfigNDCallback,    NULL);
-    XtAddCallback(ndbutton1,   XtNcallback, dmxConfigNDCallback,    NULL);
-    XtAddCallback(edbutton,    XtNcallback, dmxConfigEDCallback,    NULL);
-    XtAddCallback(ddbutton,    XtNcallback, dmxConfigDDCallback,    NULL);
-    XtAddCallback(edokbutton,  XtNcallback, dmxConfigEDOkCallback,  NULL);
-    XtAddCallback(edcanbutton, XtNcallback, dmxConfigEDCanCallback, NULL);
+    XtAddCallback(ndbutton0,   XtNcallback, dmxConfigNDCallback,         NULL);
+    XtAddCallback(ndbutton1,   XtNcallback, dmxConfigNDCallback,         NULL);
+    XtAddCallback(edbutton,    XtNcallback, dmxConfigEDCallback,         NULL);
+    XtAddCallback(ddbutton,    XtNcallback, dmxConfigDDCallback,         NULL);
+    XtAddCallback(edokbutton,  XtNcallback, dmxConfigEDOkCallback,       NULL);
+    XtAddCallback(edcanbutton, XtNcallback, dmxConfigEDCanCallback,      NULL);
+
+    XtAddCallback(aboutbutton, XtNcallback, dmxConfigAboutCallback,      NULL);
+    XtAddCallback(aboutok,     XtNcallback, dmxConfigAboutOkCallback,    NULL);
+    XtAddCallback(quitok,      XtNcallback, dmxConfigQuitOkCallback,     NULL);
+    XtAddCallback(quitcan,     XtNcallback, dmxConfigQuitCanCallback,    NULL);
     
-    XtAddCallback(quitbutton,  XtNcallback, dmxConfigQuitCallback,  NULL);
+    XtAddCallback(quitbutton,  XtNcallback, dmxConfigQuitCallback,       NULL);
     
     XtAddCallback(canvas, XtNcallback,             dmxConfigCanvasInput, NULL);
     XtAddCallback(canvas, XtNcanvasExposeCallback, dmxConfigCanvasExpose,NULL);

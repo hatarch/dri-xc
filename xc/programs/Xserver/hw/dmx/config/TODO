@@ -1,4 +1,4 @@
-Thu Apr 18 23:10:56 2002
+Fri May 24 00:22:07 2002
 
 1) Sanitize values from input boxes.
 
@@ -6,6 +6,8 @@ Thu Apr 18 23:10:56 2002
 
 3) Add canvas colors to cavas widget resources or to command-line options.
 
-4) Make non-active menu entries grey.
+4) Make non-active menu entries grey. Done.
 
-5) Add menu under Help button.
+5) Add menu under Help button. Done.
+
+6) Add ability to edit option line(s).
