@@ -40,7 +40,7 @@ static void TAG(WriteRGBASpan)( const GLcontext *ctx,
 
 	       if (mask)
 	       {
-		  for (;i<n1;i++,x1++)
+		  for (;n1>0;i++,x1++,n1--)
 		     if (mask[i])
 			WRITE_RGBA( x1, y,
 				    rgba[i][0], rgba[i][1],
@@ -48,7 +48,7 @@ static void TAG(WriteRGBASpan)( const GLcontext *ctx,
 	       }
 	       else
 	       {
-		  for (;i<n1;i++,x1++)
+		  for (;n1>0;i++,x1++,n1--)
 		     WRITE_RGBA( x1, y,
 				 rgba[i][0], rgba[i][1],
 				 rgba[i][2], rgba[i][3] );
@@ -82,13 +82,13 @@ static void TAG(WriteRGBSpan)( const GLcontext *ctx,
 
 	       if (mask)
 	       {
-		  for (;i<n1;i++,x1++)
+		  for (;n1>0;i++,x1++,n1--)
 		     if (mask[i])
 			WRITE_RGBA( x1, y, rgb[i][0], rgb[i][1], rgb[i][2], 255 );
 	       }
 	       else
 	       {
-		  for (;i<n1;i++,x1++)
+		  for (;n1>0;i++,x1++,n1--)
 		     WRITE_RGBA( x1, y, rgb[i][0], rgb[i][1], rgb[i][2], 255 );
 	       }
 	    }
@@ -149,7 +149,7 @@ static void TAG(WriteMonoRGBASpan)( const GLcontext *ctx,
 	    {
 	       GLint i = 0;
 	       CLIPSPAN(x,y,n,x1,n1,i);
-	       for (;i<n1;i++,x1++)
+	       for (;n1>0;i++,x1++,n1--)
 		  if (mask[i])
 		     WRITE_PIXEL( x1, y, p );
 	    }
@@ -205,7 +205,7 @@ static void TAG(ReadRGBASpan)( const GLcontext *ctx,
 	    {
 	       GLint i = 0;
 	       CLIPSPAN(x,y,n,x1,n1,i);
-	       for (;i<n1;i++)
+	       for (;n1>0;i++,n1--)
 		  READ_RGBA( rgba[i], (x1+i), y );
 	    }
 	 HW_ENDCLIPLOOP();
