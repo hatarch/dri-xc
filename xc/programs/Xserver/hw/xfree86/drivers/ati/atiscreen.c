@@ -169,26 +169,27 @@ ATIScreenInit
     {
 	/* FIXME: When we move to dynamic allocation of back and depth
 	 * buffers, we will want to revisit the following check for 3
-	 * times the virtual size of the screen below.
+	 * times the virtual size (or 2.5 times for 24-bit depth) of the screen below.
 	 */
 	int cpp = pATI->bitsPerPixel >> 3;
 	int maxY = pScreenInfo->videoRam * 1024 / (pATI->displayWidth * cpp);
+	int requiredY;
+
+	requiredY = pScreenInfo->virtualY * 2    /* front, back buffers */
+	    + (pScreenInfo->virtualY * 2 / cpp)  /* depth buffer (always 16-bit) */
+	    + ATI_DRI_XAA_LINES;                 /* XAA cache */
 
 	if (!pATI->OptionAccel) {
 	    xf86DrvMsg(iScreen, X_WARNING,
 		       "Acceleration disabled, not initializing the DRI\n");
 	    pATI->directRenderingEnabled = FALSE;
-	} else if ( maxY > pScreenInfo->virtualY * 2     /* front, back buffers */
-	     + (pScreenInfo->virtualY * cpp / 2)  /* depth buffer (always 16-bit) */
-	     + ATI_DRI_XAA_LINES ) {              /* pixmap cache */
+	} else if ( maxY > requiredY ) {
 	    pATI->directRenderingEnabled = ATIDRIScreenInit(pScreen);
 	} else {
 	    xf86DrvMsg(iScreen, X_WARNING,
 		       "DRI static buffer allocation failed -- "
 		       "need at least %d kB video memory\n",
-		       (pScreenInfo->displayWidth *
-			pScreenInfo->virtualY * (cpp * 2 + 2) 
-			+ ATI_DRI_XAA_LINES * pScreenInfo->displayWidth * cpp ) / 1024);
+		       (pScreenInfo->displayWidth * requiredY * cpp ) / 1024);
 	    pATI->directRenderingEnabled = FALSE;
 	}
     }
@@ -335,9 +336,6 @@ ATIScreenInit
 	pATIDRIServer->textureSize =
 	    (pATIDRIServer->textureSize >> l) << l;
 
-	/* FIXME: Need to account for the 16-bit depth buffer with 24-bit color depth
-	 * in these calculations
-	 */
 	total = fbSize - pATIDRIServer->textureSize;
 	scanlines = total / widthBytes;
 	if (scanlines > ATIMach64MaxY) scanlines = ATIMach64MaxY;
@@ -438,10 +436,12 @@ ATIScreenInit
 	    pATIDRIServer->depthPitch = -1;
 	}
 
-	xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
-		   "Reserved %d kb for textures at offset 0x%x\n",
-		   pATIDRIServer->textureSize/1024,
-			   pATIDRIServer->textureOffset);
+	if (pATIDRIServer->textureSize > 0) {
+	    xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+		       "Reserved %d kb for local textures at offset 0x%x\n",
+		       pATIDRIServer->textureSize/1024,
+		       pATIDRIServer->textureOffset);
+	}
     }
 #endif
 
