@@ -558,9 +558,7 @@ __GLXdisplayPrivate *__glXInitialize(Display* dpy)
     XAddToExtensionList(privList, private);
 
     if (dpyPriv->majorVersion == 1 && dpyPriv->minorVersion >= 1) {
-#if 0
         __glXClientInfo(dpy, dpyPriv->majorOpcode);
-#endif
     }
     __glXUnlock();
 
