@@ -321,9 +321,6 @@ int drmRadeonFlushPrims( int fd, int index,
 {
    drm_radeon_vertex2_t v;
 
-/*     assert(sizeof(drm_radeon_context_regs_t) == sizeof(drmRadeonState)); */
-/*     assert(sizeof(drm_radeon_prim_t) == sizeof(drmRadeonPrim)); */
-
    v.idx = index;
    v.discard = discard;
    v.nr_states = nr_states;
@@ -332,6 +329,25 @@ int drmRadeonFlushPrims( int fd, int index,
    v.prim = (drm_radeon_prim_t *)prim;
 
    if ( ioctl( fd, DRM_IOCTL_RADEON_VERTEX2, &v ) < 0 ) {
+      return -errno;
+   } else {
+      return 0;
+   }
+}
+
+
+int drmRadeonCmdBuffer( int fd, 
+			int bufsz, char *buf,
+			int nbox, drmClipRectPtr boxes )
+{
+   drm_radeon_cmd_buffer_t v;
+
+   v.bufsz = bufsz;
+   v.buf = buf;
+   v.nbox = nbox;
+   v.boxes = (drm_clip_rect_t *)boxes;
+
+   if ( ioctl( fd, DRM_IOCTL_RADEON_CMDBUF, &v ) < 0 ) {
       return -errno;
    } else {
       return 0;
