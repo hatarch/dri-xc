@@ -1039,7 +1039,7 @@ void radeonWaitForVBlank( radeonContextPtr rmesa )
 	return;
 
     if ( getenv("LIBGL_SYNC_REFRESH") ) {
-	/* Wait for at least one vertical blank since the last call */
+	/* Wait for until the next vertical blank */
 	vbl.type = DRM_VBLANK_RELATIVE;
 	vbl.sequence = 1;
     } else if ( getenv("LIBGL_THROTTLE_REFRESH") ) {
@@ -1063,37 +1063,6 @@ void radeonWaitForVBlank( radeonContextPtr rmesa )
     rmesa->vbl_seq = vbl.sequence;
 
     LOCK_HARDWARE( rmesa );
-}
-
-
-void radeonGetAllParams( radeonContextPtr rmesa )
-{
-   int ret;
-   drmRadeonGetParam gp;
-
-   gp.param = RADEON_PARAM_AGP_BUFFER_OFFSET;
-   gp.value = &rmesa->dri.agp_buffer_offset;
-
-   ret = drmCommandWriteRead( rmesa->dri.fd,
-			      DRM_RADEON_GETPARAM,
-			      &gp, sizeof(gp));
-   if (ret) {
-      fprintf(stderr, "drmRadeonGetParam (RADEON_PARAM_AGP_BUFFER_OFFSET): %d\n", ret);
-      exit(1);
-   }
-
-   if ( rmesa->dri.drmMinor >= 6 ) {
-      gp.param = RADEON_PARAM_IRQ_NR;
-      gp.value = &rmesa->radeonScreen->irq;
-
-         ret = drmCommandWriteRead( rmesa->dri.fd,
-				    DRM_RADEON_GETPARAM,
-				    &gp, sizeof(gp));
-	 if (ret) {
-	    fprintf(stderr, "drmRadeonGetParam (RADEON_PARAM_IRQ): %d\n", ret);
-	    exit(1);
-	 }
-   }
 }
 
 void radeonFlush( GLcontext *ctx )
@@ -1139,9 +1108,5 @@ void radeonInitIoctlFuncs( GLcontext *ctx )
     ctx->Driver.Clear = radeonClear;
     ctx->Driver.Finish = radeonFinish;
     ctx->Driver.Flush = radeonFlush;
-    
-    if (RADEON_CONTEXT(ctx)->dri.drmMinor >= 3) {
-       radeonGetAllParams( RADEON_CONTEXT( ctx ) );
-    }
 }
 

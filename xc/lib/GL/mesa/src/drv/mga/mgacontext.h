@@ -202,6 +202,9 @@ struct mga_context_t {
    drmBufPtr  vertex_dma_buffer;
    drmBufPtr  iload_buffer;
 
+   /* VBI
+    */
+   GLuint vbl_seq;
 
    /* Drawable, cliprect and scissor information
     */

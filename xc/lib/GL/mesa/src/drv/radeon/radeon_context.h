@@ -452,7 +452,7 @@ struct radeon_dma_buffer {
    drmBufPtr buf;
 };
 
-#define GET_START(rvb) (rmesa->dri.agp_buffer_offset +			\
+#define GET_START(rvb) (rmesa->radeonScreen->agp_buffer_offset +			\
 			(rvb)->address - rmesa->dma.buf0_address +	\
 			(rvb)->start)
 
@@ -492,7 +492,6 @@ struct radeon_dri_mirror {
    drmLock *hwLock;
    int fd;
    int drmMinor;
-   int agp_buffer_offset;
 };
 
 

@@ -834,7 +834,6 @@ struct r200_context {
    /* VBI
     */
    GLuint vbl_seq;
-   GLboolean vblwait;
 
    /* r200_tcl.c
     */

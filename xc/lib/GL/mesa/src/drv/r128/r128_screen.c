@@ -154,6 +154,21 @@ r128CreateScreen( __DRIscreenPrivate *sPriv )
 	 r128DRIPriv->log2AGPTexGran;
    }
 
+   if (sPriv->drmMinor >= 3) {
+      drmR128GetParam gp;
+      int ret;
+
+      gp.param = R128_PARAM_IRQ_NR;
+      gp.value = &r128Screen->irq;
+
+      ret = drmCommandWriteRead( sPriv->fd, DRM_R128_GETPARAM,
+				    &gp, sizeof(gp));
+      if (ret) {
+         fprintf(stderr, "drmR128GetParam (R128_PARAM_IRQ_NR): %d\n", ret);
+         return NULL;
+      }
+   }
+
    r128Screen->driScreen = sPriv;
 
    return r128Screen;
@@ -283,6 +298,7 @@ r128SwapBuffers(Display *dpy, void *drawablePrivate)
       ctx = rmesa->glCtx;
       if (ctx->Visual.doubleBufferMode) {
          _mesa_swapbuffers( ctx );  /* flush pending rendering comands */
+
          if ( rmesa->doPageFlip ) {
             r128PageFlip( dPriv );
          }
