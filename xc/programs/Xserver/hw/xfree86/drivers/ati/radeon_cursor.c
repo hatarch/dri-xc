@@ -46,6 +46,7 @@
 
 				/* Driver data structures */
 #include "radeon.h"
+#include "radeon_macros.h"
 #include "radeon_reg.h"
 
 				/* X and server generic header files */
