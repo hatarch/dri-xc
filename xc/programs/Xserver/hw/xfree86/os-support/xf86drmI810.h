@@ -16,9 +16,9 @@
 
 #define I810_NR_SAREA_CLIPRECTS 8
 
-/* Each region is a minimum of 64k, and there are at most 64 of them.
+/* Each region is a minimum of 64k, and there are at most 32 of them.
  */
-#define I810_NR_TEX_REGIONS 64
+#define I810_NR_TEX_REGIONS 32
 #define I810_LOG_MIN_TEX_REGION_SIZE 16
 #endif
 

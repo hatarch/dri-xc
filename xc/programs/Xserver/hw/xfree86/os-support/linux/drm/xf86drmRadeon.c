@@ -237,6 +237,7 @@ int drmRadeonSwapBuffers( int fd )
 int drmRadeonClear( int fd, unsigned int flags,
 		    int x, int y, int w, int h,
 		    unsigned int clear_color,
+		    unsigned int clear_colormask,
 		    unsigned int clear_depth )
 {
    drm_radeon_clear_t clear;
@@ -247,6 +248,7 @@ int drmRadeonClear( int fd, unsigned int flags,
    clear.w = w;
    clear.h = h;
    clear.clear_color = clear_color;
+   clear.clear_colormask = clear_colormask;
    clear.clear_depth = clear_depth;
 
    /* We can remove this when we do real depth clears, instead of
@@ -266,14 +268,11 @@ int drmRadeonClear( int fd, unsigned int flags,
    }
 }
 
-int drmRadeonFlushVertexBuffer( int fd, int prim, int index,
-				int count, int discard )
+int drmRadeonFlushPrims( int fd, int index, int discard )
 {
    drm_radeon_vertex_t v;
 
-   v.prim = prim;
    v.idx = index;
-   v.count = count;
    v.discard = discard;
 
    if ( ioctl( fd, DRM_IOCTL_RADEON_VERTEX, &v ) < 0 ) {
@@ -283,23 +282,6 @@ int drmRadeonFlushVertexBuffer( int fd, int prim, int index,
    }
 }
 
-int drmRadeonFlushIndices( int fd, int prim, int index,
-			   int start, int end, int discard )
-{
-   drm_radeon_indices_t elts;
-
-   elts.prim = prim;
-   elts.idx = index;
-   elts.start = start;
-   elts.end = end;
-   elts.discard = discard;
-
-   if ( ioctl( fd, DRM_IOCTL_RADEON_INDICES, &elts ) < 0 ) {
-      return -errno;
-   } else {
-      return 0;
-   }
-}
 
 int drmRadeonTextureBlit( int fd, int index,
 			  int offset, int pitch, int format,

@@ -80,12 +80,10 @@ extern int drmRadeonSwapBuffers( int fd );
 extern int drmRadeonClear( int fd, unsigned int flags,
 			   int x, int y, int w, int h,
 			   unsigned int clear_color,
+			   unsigned int clear_colormask,
 			   unsigned int clear_depth );
 
-extern int drmRadeonFlushVertexBuffer( int fd, int prim, int index,
-				       int count, int discard );
-extern int drmRadeonFlushIndices( int fd, int prim, int index,
-				  int start, int end, int discard );
+extern int drmRadeonFlushPrims( int fd, int index, int discard );
 
 extern int drmRadeonTextureBlit( int fd, int index,
 				 int offset, int pitch, int format,
