@@ -44,6 +44,10 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define RADEON_DEBUG    0	/* Turn off debugging output                */
 #define RADEON_TIMEOUT  2000000	/* Fall out of wait loops after this count */
 #define RADEON_MMIOSIZE 0x80000
+/* Atomic updates of PLL clock don't seem to always work and stick, thus
+ * the bit never resets. Here - we use our own check by reading back the
+ * register we've just wrote to make sure it's got the Right! value */
+#define RADEON_ATOMIC_UPDATE 0  /* Use PLL Atomic updates (seems broken) */
 
 #define RADEON_VBIOS_SIZE 0x00010000
 

@@ -73,12 +73,24 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #define INPLL(pScrn, addr) RADEONINPLL(pScrn, addr)
 
+#if !RADEON_ATOMIC_UPDATE
+#define OUTPLL(addr, val)                                                 \
+    do {                                                                  \
+	while ( (INREG(RADEON_CLOCK_CNTL_INDEX) & 0x9f) !=                \
+					(addr | RADEON_PLL_WR_EN)) {      \
+            OUTREG8(RADEON_CLOCK_CNTL_INDEX, (((addr) & 0x1f) |           \
+	 					RADEON_PLL_WR_EN));       \
+	}								  \
+        OUTREG(RADEON_CLOCK_CNTL_DATA, val);                              \
+    } while (0)
+#else
 #define OUTPLL(addr, val)                                                 \
     do {                                                                  \
         OUTREG8(RADEON_CLOCK_CNTL_INDEX, (((addr) & 0x1f) |               \
-					  RADEON_PLL_WR_EN));             \
+	 					RADEON_PLL_WR_EN));       \
         OUTREG(RADEON_CLOCK_CNTL_DATA, val);                              \
     } while (0)
+#endif
 
 #define OUTPLLP(pScrn, addr, val, mask)                                   \
     do {                                                                  \
@@ -710,6 +722,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #       define RADEON_PPLL_SLEEP                (1 <<  1)
 #       define RADEON_PPLL_ATOMIC_UPDATE_EN     (1 << 16)
 #       define RADEON_PPLL_VGA_ATOMIC_UPDATE_EN (1 << 17)
+#       define RADEON_PPLL_ATOMIC_UPDATE_VSYNC  (1 << 18)
 #define RADEON_PPLL_DIV_0                   0x0004 /* PLL */
 #define RADEON_PPLL_DIV_1                   0x0005 /* PLL */
 #define RADEON_PPLL_DIV_2                   0x0006 /* PLL */

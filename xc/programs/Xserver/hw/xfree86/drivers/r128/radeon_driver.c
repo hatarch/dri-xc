@@ -352,7 +352,13 @@ int RADEONINPLL(ScrnInfoPtr pScrn, int addr)
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
 
-    OUTREG8(RADEON_CLOCK_CNTL_INDEX, addr & 0x1f);
+#if !RADEON_ATOMIC_UPDATE
+    while ( (INREG8(RADEON_CLOCK_CNTL_INDEX) & 0x9f) != addr) {
+#endif
+    	OUTREG8(RADEON_CLOCK_CNTL_INDEX, addr & 0x1f);
+#if !RADEON_ATOMIC_UPDATE
+    }
+#endif
     return INREG(RADEON_CLOCK_CNTL_DATA);
 }
 
@@ -552,7 +558,7 @@ static Bool RADEONGetPLLParameters(ScrnInfoPtr pScrn)
 	pll->reference_freq = 2950;
 	pll->reference_div  = 65;
 	pll->min_pll_freq   = 12500;
-	pll->max_pll_freq   = 25000;
+	pll->max_pll_freq   = 35000;
 	pll->xclk           = 10300;
     } else {
 	bios_header    = RADEON_BIOS16(0x48);
@@ -1940,6 +1946,7 @@ static void RADEONRestoreFPRegisters(ScrnInfoPtr pScrn, RADEONSavePtr restore)
 }
 #endif
 
+#if RADEON_ATOMIC_UPDATE
 static void RADEONPLLWaitForReadUpdateComplete(ScrnInfoPtr pScrn)
 {
     while (INPLL(pScrn, RADEON_PPLL_REF_DIV) & RADEON_PPLL_ATOMIC_UPDATE_R);
@@ -1952,6 +1959,7 @@ static void RADEONPLLWriteUpdate(ScrnInfoPtr pScrn)
 
     OUTPLLP(pScrn, RADEON_PPLL_REF_DIV, RADEON_PPLL_ATOMIC_UPDATE_W, 0xffff);
 }
+#endif
 
 /* Write PLL registers. */
 static void RADEONRestorePLLRegisters(ScrnInfoPtr pScrn, RADEONSavePtr restore)
@@ -1959,32 +1967,72 @@ static void RADEONRestorePLLRegisters(ScrnInfoPtr pScrn, RADEONSavePtr restore)
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
 
-    OUTREGP(RADEON_CLOCK_CNTL_INDEX, RADEON_PLL_DIV_SEL, 0xffff);
+#if !RADEON_ATOMIC_UPDATE
+    while ( (INREG(RADEON_CLOCK_CNTL_INDEX) & RADEON_PLL_DIV_SEL) !=
+						RADEON_PLL_DIV_SEL) {
+#endif
+    	OUTREGP(RADEON_CLOCK_CNTL_INDEX, RADEON_PLL_DIV_SEL, 0xffff);
+#if !RADEON_ATOMIC_UPDATE
+    }
+#endif
 
+#if RADEON_ATOMIC_UPDATE
     OUTPLLP(pScrn,
 	    RADEON_PPLL_CNTL,
 	    RADEON_PPLL_RESET
 	    | RADEON_PPLL_ATOMIC_UPDATE_EN
 	    | RADEON_PPLL_VGA_ATOMIC_UPDATE_EN,
 	    0xffff);
+#else
+    OUTPLLP(pScrn,
+	    RADEON_PPLL_CNTL,
+	    RADEON_PPLL_RESET,
+	    0xffff);
+#endif
 
+#if RADEON_ATOMIC_UPDATE
     RADEONPLLWaitForReadUpdateComplete(pScrn);
-    OUTPLLP(pScrn, RADEON_PPLL_REF_DIV,
-	    restore->ppll_ref_div, ~RADEON_PPLL_REF_DIV_MASK);
+#endif
+    while ( (INPLL(pScrn, RADEON_PPLL_REF_DIV) & RADEON_PPLL_REF_DIV_MASK) !=
+			(restore->ppll_ref_div & RADEON_PPLL_REF_DIV_MASK)) {
+    	OUTPLLP(pScrn, RADEON_PPLL_REF_DIV,
+	    		restore->ppll_ref_div, ~RADEON_PPLL_REF_DIV_MASK);
+    }
+#if RADEON_ATOMIC_UPDATE
     RADEONPLLWriteUpdate(pScrn);
+#endif
 
+#if RADEON_ATOMIC_UPDATE
     RADEONPLLWaitForReadUpdateComplete(pScrn);
-    OUTPLLP(pScrn, RADEON_PPLL_DIV_3,
-	    restore->ppll_div_3, ~RADEON_PPLL_FB3_DIV_MASK);
+#endif
+    while ( (INPLL(pScrn, RADEON_PPLL_DIV_3) & RADEON_PPLL_FB3_DIV_MASK) !=
+			(restore->ppll_div_3 & RADEON_PPLL_FB3_DIV_MASK)) {
+    	OUTPLLP(pScrn, RADEON_PPLL_DIV_3,
+			restore->ppll_div_3, ~RADEON_PPLL_FB3_DIV_MASK);
+    }
+#if RADEON_ATOMIC_UPDATE
     RADEONPLLWriteUpdate(pScrn);
-    RADEONPLLWaitForReadUpdateComplete(pScrn);
-    OUTPLLP(pScrn, RADEON_PPLL_DIV_3,
-	    restore->ppll_div_3, ~RADEON_PPLL_POST3_DIV_MASK);
-    RADEONPLLWriteUpdate(pScrn);
+#endif
 
+#if RADEON_ATOMIC_UPDATE
     RADEONPLLWaitForReadUpdateComplete(pScrn);
+#endif
+    while ( (INPLL(pScrn, RADEON_PPLL_DIV_3) & RADEON_PPLL_POST3_DIV_MASK) !=
+			(restore->ppll_div_3 & RADEON_PPLL_POST3_DIV_MASK)) {
+    	OUTPLLP(pScrn, RADEON_PPLL_DIV_3,
+			restore->ppll_div_3, ~RADEON_PPLL_POST3_DIV_MASK);
+    }
+#if RADEON_ATOMIC_UPDATE
+    RADEONPLLWriteUpdate(pScrn);
+#endif
+
+#if RADEON_ATOMIC_UPDATE
+    RADEONPLLWaitForReadUpdateComplete(pScrn);
+#endif
     OUTPLL(RADEON_HTOTAL_CNTL, restore->htotal_cntl);
+#if RADEON_ATOMIC_UPDATE
     RADEONPLLWriteUpdate(pScrn);
+#endif
 
     OUTPLLP(pScrn, RADEON_PPLL_CNTL, 0, ~RADEON_PPLL_RESET);
 
@@ -2220,6 +2268,7 @@ static void RADEONRestore(ScrnInfoPtr pScrn)
     }
 
     RADEONBlank(pScrn);
+
     OUTREG(RADEON_AMCGPIO_MASK,     restore->amcgpio_mask);
     OUTREG(RADEON_AMCGPIO_EN_REG,   restore->amcgpio_en_reg);
     OUTREG(RADEON_CLOCK_CNTL_INDEX, restore->clock_cntl_index);
@@ -2231,7 +2280,9 @@ static void RADEONRestore(ScrnInfoPtr pScrn)
     vgaHWRestore(pScrn, &hwp->SavedReg, VGA_SR_MODE | VGA_SR_FONTS );
     vgaHWLock(hwp);
 
+#if 0
     RADEONWaitForVerticalSync(pScrn);
+#endif
     RADEONUnblank(pScrn);
 }
 
@@ -2476,7 +2527,6 @@ static void RADEONInitPLLRegisters(ScrnInfoPtr pScrn, RADEONSavePtr save,
 	int bitvalue;
     } *post_div,
       post_divs[]   = {
-				/* !!!! FIXME !!!! */
 				/* From RAGE 128 VR/RAGE 128 GL Register
 				   Reference Manual (Technical Reference
 				   Manual P/N RRG-G04100-C Rev. 0.04), page
@@ -2485,9 +2535,8 @@ static void RADEONInitPLLRegisters(ScrnInfoPtr pScrn, RADEONSavePtr save,
 	{  2, 1 },		/* VCLK_SRC/2               */
 	{  4, 2 },		/* VCLK_SRC/4               */
 	{  8, 3 },		/* VCLK_SRC/8               */
-
 	{  3, 4 },		/* VCLK_SRC/3               */
-				/* bitvalue = 5 is reserved */
+        { 16, 5 },              /* VCLK_SRC/16              */
 	{  6, 6 },		/* VCLK_SRC/6               */
 	{ 12, 7 },		/* VCLK_SRC/12              */
 	{  0, 0 }

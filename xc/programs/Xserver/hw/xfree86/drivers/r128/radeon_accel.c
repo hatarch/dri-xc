@@ -160,9 +160,9 @@ void RADEONEngineReset(ScrnInfoPtr pScrn)
     clock_cntl_index = INREG(RADEON_CLOCK_CNTL_INDEX);
     mclk_cntl        = INPLL(pScrn, RADEON_MCLK_CNTL);
 
-    OUTPLL(RADEON_MCLK_CNTL, (mclk_cntl | 0x000f0000));
+    OUTPLL(RADEON_MCLK_CNTL, (mclk_cntl | 0x003f0000));
 
-    gen_reset_cntl   = INREG(RADEON_RBBM_SOFT_RESET);
+    gen_reset_cntl   = INREG(RADEON_DISP_MISC_CNTL);
 
     OUTREG(RADEON_DISP_MISC_CNTL, gen_reset_cntl | RADEON_SOFT_RESET_GRPH_PP);
     INREG(RADEON_DISP_MISC_CNTL);
@@ -327,10 +327,11 @@ static void RADEONSubsequentSolidTwoPointLine(ScrnInfoPtr pScrn,
     if (x1 < x2) direction |= RADEON_DST_X_DIR_LEFT_TO_RIGHT;
     if (y1 < y2) direction |= RADEON_DST_Y_DIR_TOP_TO_BOTTOM;
 			      
-    RADEONWaitForFifo(pScrn, 3);
+    RADEONWaitForFifo(pScrn, 4);
+    OUTREG(RADEON_DST_Y_X,                  (y1 << 16) | x1);
     OUTREG(RADEON_DP_CNTL_XDIR_YDIR_YMAJOR, direction);
-    OUTREG(RADEON_DST_LINE_START, (y1<<16) | x1);
-    OUTREG(RADEON_DST_LINE_END,   (y2<<16) | x2);
+    OUTREG(RADEON_DST_LINE_START,           (y1 << 16) | x1);
+    OUTREG(RADEON_DST_LINE_END,             (y2 << 16) | x2);
 }
 
 /* Subsequent XAA solid horizontal and vertical lines */
@@ -889,8 +890,7 @@ void RADEONEngineInit(ScrnInfoPtr pScrn)
     RADEONEngineReset(pScrn);
   
     RADEONWaitForFifo(pScrn, 1);
-
-    /* turn off all caching - we'll do it all */
+    /* turn of all automatic flushing - we'll do it all */
     OUTREG(RADEON_RB2D_DSTCACHE_MODE, 0);
 
     switch (info->CurrentLayout.pixel_code) {
@@ -1006,9 +1006,13 @@ static void RADEONMMIOAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
 				/* Indirect CPU-To-Screen Color Expand */
 #if X_BYTE_ORDER == X_LITTLE_ENDIAN
     a->ScanlineCPUToScreenColorExpandFillFlags = LEFT_EDGE_CLIPPING
+	/* Transparency seems broken FIXME! */ | NO_TRANSPARENCY
+					       | SYNC_AFTER_COLOR_EXPAND
 					       | LEFT_EDGE_CLIPPING_NEGATIVE_X;
 #else
     a->ScanlineCPUToScreenColorExpandFillFlags = BIT_ORDER_IN_BYTE_MSBFIRST
+	/* Transparency seems broken FIXME! */ | NO_TRANSPARENCY
+					       | SYNC_AFTER_COLOR_EXPAND
 					       | LEFT_EDGE_CLIPPING
 					       | LEFT_EDGE_CLIPPING_NEGATIVE_X;
 #endif
@@ -1026,7 +1030,9 @@ static void RADEONMMIOAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
 
 				/* Bresenham Solid Lines */
     a->SetupForSolidLine               = RADEONSetupForSolidLine;
+#if 0
     a->SubsequentSolidTwoPointLine     = RADEONSubsequentSolidTwoPointLine;
+#endif
     a->SubsequentSolidBresenhamLine    = RADEONSubsequentSolidBresenhamLine;
     a->SubsequentSolidHorVertLine      = RADEONSubsequentSolidHorVertLine;
 
@@ -1048,7 +1054,6 @@ static void RADEONMMIOAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
 	a->ClippingFlags
 	    = (HARDWARE_CLIP_SCREEN_TO_SCREEN_COPY
 	       | HARDWARE_CLIP_MONO_8x8_FILL
-	       | HARDWARE_CLIP_COLOR_8x8_FILL
 	       | HARDWARE_CLIP_SOLID_FILL);
     }
 #endif
@@ -1061,11 +1066,11 @@ static void RADEONMMIOAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
     a->SubsequentScanlineImageWriteRect
 	= RADEONSubsequentScanlineImageWriteRect;
     a->SubsequentImageWriteScanline    = RADEONSubsequentImageWriteScanline;
-    a->ImageWriteFlags                 = (CPU_TRANSFER_PAD_DWORD
-					  | SCANLINE_PAD_DWORD
-					  | LEFT_EDGE_CLIPPING
-					  | LEFT_EDGE_CLIPPING_NEGATIVE_X
-					  | SYNC_AFTER_IMAGE_WRITE);
+    a->ImageWriteFlags                 = CPU_TRANSFER_PAD_DWORD
+					 | SCANLINE_PAD_DWORD
+					 | SYNC_AFTER_IMAGE_WRITE
+					 | LEFT_EDGE_CLIPPING
+					 | LEFT_EDGE_CLIPPING_NEGATIVE_X;
 }
 
 /* Initialize XAA for supported acceleration and also initialize the
