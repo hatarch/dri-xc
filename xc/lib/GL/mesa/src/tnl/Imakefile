@@ -13,6 +13,7 @@ LinkSourceFile(t_array_api.h, $(MESASRCDIR)/src/tnl)
 LinkSourceFile(t_array_import.c, $(MESASRCDIR)/src/tnl)
 LinkSourceFile(t_array_import.h, $(MESASRCDIR)/src/tnl)
 LinkSourceFile(t_context.c, $(MESASRCDIR)/src/tnl)
+LinkSourceFile(t_context.h, $(MESASRCDIR)/src/tnl)
 LinkSourceFile(t_eval_api.c, $(MESASRCDIR)/src/tnl)
 LinkSourceFile(t_eval_api.h, $(MESASRCDIR)/src/tnl)
 LinkSourceFile(t_imm_alloc.c, $(MESASRCDIR)/src/tnl)
@@ -81,7 +82,7 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		t_vb_render.c \
 		t_vb_texgen.c \
 		t_vb_texmat.c \
-		t_vb_vertex.c 
+		t_vb_vertex.c
 
 	 OBJS = t_array_api.o \
 		t_array_import.o \
@@ -103,11 +104,11 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		t_vb_render.o \
 		t_vb_texgen.o \
 		t_vb_texmat.o \
-		t_vb_vertex.o 
+		t_vb_vertex.o
 
 #ifdef i386Architecture
-     ASM_SRCS = 
-     ASM_OBJS = 
+     ASM_SRCS =
+     ASM_OBJS =
 #if MesaUseMMX
      MMX_DEFS = -DUSE_MMX_ASM
 #endif
