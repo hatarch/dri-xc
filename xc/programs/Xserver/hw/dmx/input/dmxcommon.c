@@ -86,10 +86,11 @@ static void dmxCommonKbdSetAR(Display *display,
 static void dmxCommonKbdSetLeds(Display *display,
                                 unsigned long old, unsigned long new)
 {
-    unsigned long    change = old ^ new;
     int              i;
     XKeyboardControl kc;
     unsigned long    mask = KBLed | KBLedMode;
+#if 0
+    unsigned long    change = old ^ new;
 
     if (!change) return;
     for (i = 0; i < 5; i++) {
@@ -99,6 +100,13 @@ static void dmxCommonKbdSetLeds(Display *display,
             XChangeKeyboardControl(display, mask, &kc);
         }
     }
+#else
+    for (i = 0; i < 5; i++) {
+        kc.led      = i + 1;
+        kc.led_mode = (new & (1 << i)) ? LedModeOn : LedModeOff;
+        XChangeKeyboardControl(display, mask, &kc);
+    }
+#endif
 }
 
 static void dmxCommonKbdSetCtrl(Display *display,
