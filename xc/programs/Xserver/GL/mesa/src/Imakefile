@@ -355,6 +355,7 @@ LinkSourceFile(zoom.h,$(MESASRCDIR)/src)
 
      INCLUDES = -I. -I../include -I$(SERVERSRC)/include -I$(XINCLUDESRC) \
                 -I../../include -I../../glx
+
       DEFINES = $(GLX_DEFINES) /*-DUSE_X86_ASM */
 
 #if DoLoadableServer

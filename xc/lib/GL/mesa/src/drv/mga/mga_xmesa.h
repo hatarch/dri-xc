@@ -49,7 +49,7 @@ typedef struct {
    char *map;
 } mgaRegion, *mgaRegionPtr;
 
-typedef struct {
+typedef struct mga_screen_private_s {
 
    int chipset;
    int width;
@@ -58,7 +58,6 @@ typedef struct {
 
    int cpp;			/* for front and back buffers */
 
-   int Attrib;
    unsigned int mAccess;
 
    unsigned int frontOffset;
@@ -88,7 +87,7 @@ typedef struct {
 } mgaScreenPrivate;
 
 
-#include "mgalib.h"
+#include "mgacontext.h"
 
 extern void mgaGetLock( mgaContextPtr mmesa, GLuint flags );
 extern void mgaEmitHwStateLocked( mgaContextPtr mmesa );

@@ -9,7 +9,7 @@
 # include "xf86fbman.h"
 #else
 # include "drm.h"
-# include "sis_drm_public.h"
+# include "sis_drm.h"
 # include <sys/ioctl.h>
 #endif
 

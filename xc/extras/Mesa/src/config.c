@@ -447,8 +447,10 @@ void gl_read_config_file( GLcontext *ctx )
 	 
 
    if (!run_init( ctx, default_config, list )) {
-      fprintf(stderr, "No default configuration '%s' in init file\n", 
-	      default_config);
+      if (getenv("MESA_DEBUG")) {
+         fprintf(stderr, "No default configuration '%s' in init file\n", 
+                 default_config);
+      }
    }
 
    free_list( list );
