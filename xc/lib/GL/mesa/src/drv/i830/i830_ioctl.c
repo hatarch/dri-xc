@@ -1021,7 +1021,10 @@ void i830FreeMemoryNV(GLvoid *pointer)
       fprintf(stderr, "%s: DRM_I830_FREE ret %d\n", __FUNCTION__, ret);
 }
 
-/* Called via glXGetAGPOffsetMESA() */
+/* Called via glXGetAGPOffsetMESA() 
+ *
+ * Returns offset of pointer from the start of agp aperture.
+ */
 GLuint i830GetAGPOffset(const GLvoid *pointer)
 {
    GET_CURRENT_CONTEXT(ctx);
@@ -1039,9 +1042,7 @@ GLuint i830GetAGPOffset(const GLvoid *pointer)
    if (imesa->i830Screen->drmMinor < 4)
       return ~0;
 
-   card_offset = i830AgpOffsetFromVirtual( imesa, pointer );
-
-   return card_offset /* - imesa->i830Screen->agp_base */;
+   return i830AgpOffsetFromVirtual( imesa, pointer );
 }
 
 
