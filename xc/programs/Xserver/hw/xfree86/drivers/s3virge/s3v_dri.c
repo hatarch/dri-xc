@@ -79,7 +79,7 @@ int S3VInitDma(ScrnInfoPtr pScrn)
 
    info.sarea_offset = sizeof(XF86DRISAREARec);
 
-   init.func = S3V_INIT_DMA;
+   info.func = S3V_INIT_DMA;
    info.front_offset = 0;
    info.back_offset = ps3v->backOffset;
    info.depth_offset = ps3v->depthOffset;
