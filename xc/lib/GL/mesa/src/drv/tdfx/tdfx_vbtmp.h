@@ -1,5 +1,5 @@
 
-#if (IND & (TDFX_TEX0_BIT|TDFX_TEX1_BIT))
+#if (IND & (TDFX_W_BIT|TDFX_TEX0_BIT|TDFX_TEX1_BIT))
 
 static void TAG(emit)( GLcontext *ctx,
 		       GLuint start, GLuint end,
@@ -19,6 +19,9 @@ static void TAG(emit)( GLcontext *ctx,
    const GLubyte *mask = VB->ClipMask;
    const GLfloat *s = fxMesa->hw_viewport;
    int i;
+
+/*     fprintf(stderr, "%s\n", __FUNCTION__); */
+   ASSERT(stride > 16);
 
 
    if (IND & TDFX_TEX0_BIT) {
@@ -60,7 +63,7 @@ static void TAG(emit)( GLcontext *ctx,
       }
 
       for (i=start; i < end; i++, v = (tdfxVertex *)((GLubyte *)v + stride)) {
-	 if (IND & TDFX_XYZW_BIT) {
+	 if (IND & TDFX_XYZ_BIT) {
 	    if (mask[i] == 0) {
                /* unclipped */
 	       v->v.x   = s[0]  * proj[0][0] + s[12];	
@@ -120,7 +123,7 @@ static void TAG(emit)( GLcontext *ctx,
    }
    else {
       for (i=start; i < end; i++, v = (tdfxVertex *)((GLubyte *)v + stride)) {
-	 if (IND & TDFX_XYZW_BIT) {
+	 if (IND & TDFX_XYZ_BIT) {
 	    if (mask[i] == 0) {
 	       v->v.x   = s[0]  * proj[i][0] + s[12];	
 	       v->v.y   = s[5]  * proj[i][1] + s[13];	
@@ -174,6 +177,7 @@ static void TAG(emit)( GLcontext *ctx,
    }
 }
 #else 
+#if (IND & TDFX_XYZ_BIT)
 static void TAG(emit)( GLcontext *ctx, GLuint start, GLuint end,
 		       void *dest, GLuint stride )
 {
@@ -188,13 +192,11 @@ static void TAG(emit)( GLcontext *ctx, GLuint start, GLuint end,
    const GLfloat *s = fxMesa->hw_viewport;
    int i;
 
-   /*
-     fprintf(stderr, "%s %d..%d dest %p stride %d\n", __FUNCTION__, 
-  	   start, end, dest, stride); 
-   */
+/*       fprintf(stderr, "%s %d..%d dest %p stride %d\n", __FUNCTION__,  */
+/*    	   start, end, dest, stride);  */
 
-   ASSERT(fxMesa->SetupIndex == (TDFX_XYZW_BIT|TDFX_RGBA_BIT));
-   ASSERT(stride == 4);
+   ASSERT(fxMesa->SetupIndex == (TDFX_XYZ_BIT|TDFX_RGBA_BIT));
+   ASSERT(stride == 16);
 
    if (VB->ColorPtr[0]->Type != GL_UNSIGNED_BYTE)
       import_float_colors( ctx );
@@ -246,9 +248,46 @@ static void TAG(emit)( GLcontext *ctx, GLuint start, GLuint end,
       }
    }
 }
+#else
+static void TAG(emit)( GLcontext *ctx, GLuint start, GLuint end,
+		       void *dest, GLuint stride )
+{
+   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
+   GLubyte (*col)[4];
+   GLuint col_stride;
+   GLfloat *v = (GLfloat *)dest;
+   int i;
+
+   if (VB->ColorPtr[0]->Type != GL_UNSIGNED_BYTE)
+      import_float_colors( ctx );
+
+   col = VB->ColorPtr[0]->Ptr;
+   col_stride = VB->ColorPtr[0]->StrideB;
+
+   if (start)
+      STRIDE_4UB(col, col_stride * start);
+
+   /* Need to figure out where color is:
+    */
+   if (fxMesa->SetupIndex & TDFX_W_BIT )
+      v += 4;
+   else
+      v += 3;
+
+   for (i=start; i < end; i++, STRIDE_F(v, stride)) {
+      GLubyte *b = (GLubyte *)v;
+      b[0] = col[0][2];
+      b[1] = col[0][1];
+      b[2] = col[0][0];
+      b[3] = col[0][3];
+      STRIDE_4UB( col, col_stride );
+   }
+}
+#endif
 #endif
 
-#if (IND & TDFX_XYZW_BIT) && (IND & TDFX_RGBA_BIT)
+#if (IND & TDFX_XYZ_BIT) && (IND & TDFX_RGBA_BIT)
 
 static GLboolean TAG(check_tex_sizes)( GLcontext *ctx )
 {
@@ -297,7 +336,7 @@ static void TAG(interp)( GLcontext *ctx,
    dst->v.y   = s[5]  * dstclip[1] * oow + s[13];	
    dst->v.z   = s[10] * dstclip[2] * oow + s[14];	
 
-   if (IND & (TDFX_TEX1_BIT|TDFX_TEX0_BIT)) {
+   if (IND & (TDFX_W_BIT|TDFX_TEX0_BIT|TDFX_TEX1_BIT)) {
       dst->v.rhw = oow;	
    
       INTERP_UB( t, dst->ub4[4][0], out->ub4[4][0], in->ub4[4][0] );
@@ -353,11 +392,11 @@ static void TAG(init)( void )
 
    setup_tab[IND].emit = TAG(emit);
    
-#if ((IND & TDFX_XYZW_BIT) && (IND & TDFX_RGBA_BIT))
+#if ((IND & TDFX_XYZ_BIT) && (IND & TDFX_RGBA_BIT))
    setup_tab[IND].check_tex_sizes = TAG(check_tex_sizes);
    setup_tab[IND].interp = TAG(interp);
    
-   if (IND & (TDFX_TEX1_BIT|TDFX_TEX0_BIT))
+   if (IND & (TDFX_W_BIT|TDFX_TEX0_BIT|TDFX_TEX1_BIT))
       setup_tab[IND].copy_pv = copy_pv_rgba4;
    else
       setup_tab[IND].copy_pv = copy_pv_rgba3;
@@ -386,7 +425,11 @@ static void TAG(init)( void )
 	 setup_tab[IND].vertex_stride_shift = 5; 
       }
    }
-   else {
+   else if (IND & TDFX_W_BIT) {
+      setup_tab[IND].vertex_format = TDFX_LAYOUT_NOTEX;
+      setup_tab[IND].vertex_size = 6;
+      setup_tab[IND].vertex_stride_shift = 5; 
+   } else {
       setup_tab[IND].vertex_format = TDFX_LAYOUT_TINY;
       setup_tab[IND].vertex_size = 4;
       setup_tab[IND].vertex_stride_shift = 4; 

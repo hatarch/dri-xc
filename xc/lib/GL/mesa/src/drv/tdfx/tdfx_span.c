@@ -1396,9 +1396,6 @@ void tdfxDDInitSpanFuncs( GLcontext *ctx )
    swdd->ReadCI32Span		= NULL;
    swdd->ReadCI32Pixels		= NULL;
 
-   /* Needed?
-    */
    swdd->SpanRenderStart          = tdfxSpanRenderStart;
    swdd->SpanRenderFinish         = tdfxSpanRenderFinish; 
-
 }

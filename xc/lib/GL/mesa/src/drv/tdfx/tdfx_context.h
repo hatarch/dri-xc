@@ -142,10 +142,11 @@
 /* Different Glide vertex layouts
  */
 #define TDFX_LAYOUT_TINY	0
-#define TDFX_LAYOUT_SINGLE	1
-#define TDFX_LAYOUT_MULTI	2
-#define TDFX_LAYOUT_PROJECT	3
-#define TDFX_NUM_LAYOUTS	4
+#define TDFX_LAYOUT_NOTEX	1
+#define TDFX_LAYOUT_SINGLE	2
+#define TDFX_LAYOUT_MULTI	3
+#define TDFX_LAYOUT_PROJECT	4
+#define TDFX_NUM_LAYOUTS	5
 
 #define TDFX_XY_OFFSET		0
 #define TDFX_Z_OFFSET		8

@@ -156,7 +156,7 @@ tdfx_translate_vertex( GLcontext *ctx, const tdfxVertex *src, SWvertex *dst)
 	    dst->texcoord[1][1] = fxMesa->tScale1 * w * src->pv.tv1;
 	    dst->texcoord[1][3] = w * src->pv.tq1;
 	 }
-      } else {
+      } else if (fxMesa->SetupIndex & TDFX_TEX0_BIT) {
 	 dst->texcoord[0][0] = fxMesa->sScale0 * w * src->v.tu0;
 	 dst->texcoord[0][1] = fxMesa->tScale0 * w * src->v.tv0;
 	 dst->texcoord[0][3] = 1.0;
@@ -264,6 +264,10 @@ static void tdfx_draw_triangle( tdfxContextPtr fxMesa,
 				tdfxVertexPtr v1,
 				tdfxVertexPtr v2 )
 {
+/*     fprintf(stderr, "%s\n", __FUNCTION__); */
+/*     tdfx_print_vertex( fxMesa->glCtx, v0 ); */
+/*     tdfx_print_vertex( fxMesa->glCtx, v1 ); */
+/*     tdfx_print_vertex( fxMesa->glCtx, v2 ); */
    BEGIN_CLIP_LOOP_LOCKED(fxMesa) {
       TRI( v0, v1, v2 );
    } END_CLIP_LOOP_LOCKED(fxMesa);
@@ -325,9 +329,6 @@ static struct {
 #define VERTEX tdfxVertex
 #define TAB rast_tab
 
-/* Only used to pull back colors into vertices (ie, we know color is
- * floating point).
- */
 #define TDFX_COLOR( dst, src )			\
 do {						\
    dst[0] = src[2];				\
@@ -335,7 +336,6 @@ do {						\
    dst[2] = src[0];				\
    dst[3] = src[3];				\
 } while (0)
-
 
 #define DEPTH_SCALE 1.0
 #define UNFILLED_TRI unfilled_tri
@@ -708,7 +708,7 @@ static void tdfx_render_vb_tri_strip( GLcontext *ctx,
    int mode;
    (void) flags;
 
-/*     fprintf(stderr, "%s\n", __FUNCTION__); */
+/*     fprintf(stderr, "%s/%d\n", __FUNCTION__, 1<<shift); */
 /*     if(!prevLockLine) abort(); */
 
    if (flags & PRIM_PARITY) 
@@ -936,8 +936,6 @@ static void tdfxChooseRenderState(GLcontext *ctx)
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint flags = ctx->_TriangleCaps;
    GLuint index = 0;
-
-/*     fprintf(stderr, "%s\n", __FUNCTION__); */
 
    if (flags & (ANY_FALLBACK_FLAGS|ANY_RASTER_FLAGS)) {
       if (flags & ANY_RASTER_FLAGS) {

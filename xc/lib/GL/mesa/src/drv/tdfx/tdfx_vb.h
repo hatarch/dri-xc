@@ -33,12 +33,13 @@
 #include "tnl/t_context.h"
 #include "math/m_xform.h"
 
-#define TDFX_XYZW_BIT       0x1
-#define TDFX_RGBA_BIT       0x2
-#define TDFX_TEX1_BIT       0x4
-#define TDFX_TEX0_BIT       0x8	
-#define TDFX_PTEX_BIT       0x10
-#define TDFX_MAX_SETUP      0x20
+#define TDFX_XYZ_BIT        0x1
+#define TDFX_W_BIT          0x2
+#define TDFX_RGBA_BIT       0x4
+#define TDFX_TEX1_BIT       0x8
+#define TDFX_TEX0_BIT       0x10	
+#define TDFX_PTEX_BIT       0x20
+#define TDFX_MAX_SETUP      0x40
 
 #define _TDFX_NEW_RASTERSETUP (_NEW_TEXTURE |			\
 			       _DD_NEW_SEPARATE_SPECULAR |	\

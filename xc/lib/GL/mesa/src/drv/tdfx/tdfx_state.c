@@ -334,9 +334,9 @@ static void tdfxUpdateZMode( GLcontext *ctx )
    FxI32 bias;
    FxBool mask;
 
-   if ( TDFX_DEBUG & DEBUG_VERBOSE_API ) {
+   if ( TDFX_DEBUG & DEBUG_VERBOSE_API ) 
       fprintf( stderr, "%s()\n", __FUNCTION__ );
-   }
+
 
    bias = (FxI32) (ctx->Polygon.OffsetUnits * TDFX_DEPTH_BIAS_SCALE);
 

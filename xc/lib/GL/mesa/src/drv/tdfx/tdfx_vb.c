@@ -159,23 +159,29 @@ static void copy_pv_extras( GLcontext *ctx, GLuint dst, GLuint src )
 
 
 
-#define IND (TDFX_XYZW_BIT|TDFX_RGBA_BIT)
+#define IND (TDFX_XYZ_BIT|TDFX_RGBA_BIT)
 #define TAG(x) x##_wg
 #include "tdfx_vbtmp.h"
 
-#define IND (TDFX_XYZW_BIT|TDFX_RGBA_BIT|TDFX_TEX0_BIT)
+/* Special for tdfx: fog requires w
+ */
+#define IND (TDFX_XYZ_BIT|TDFX_RGBA_BIT|TDFX_W_BIT)
+#define TAG(x) x##_wg_fog
+#include "tdfx_vbtmp.h"
+
+#define IND (TDFX_XYZ_BIT|TDFX_RGBA_BIT|TDFX_W_BIT|TDFX_TEX0_BIT)
 #define TAG(x) x##_wgt0
 #include "tdfx_vbtmp.h"
 
-#define IND (TDFX_XYZW_BIT|TDFX_RGBA_BIT|TDFX_TEX0_BIT|TDFX_TEX1_BIT)
+#define IND (TDFX_XYZ_BIT|TDFX_RGBA_BIT|TDFX_W_BIT|TDFX_TEX0_BIT|TDFX_TEX1_BIT)
 #define TAG(x) x##_wgt0t1
 #include "tdfx_vbtmp.h"
 
-#define IND (TDFX_XYZW_BIT|TDFX_RGBA_BIT|TDFX_TEX0_BIT|TDFX_PTEX_BIT)
+#define IND (TDFX_XYZ_BIT|TDFX_RGBA_BIT|TDFX_W_BIT|TDFX_TEX0_BIT|TDFX_PTEX_BIT)
 #define TAG(x) x##_wgpt0
 #include "tdfx_vbtmp.h"
 
-#define IND (TDFX_XYZW_BIT|TDFX_RGBA_BIT|TDFX_TEX0_BIT|TDFX_TEX1_BIT|\
+#define IND (TDFX_XYZ_BIT|TDFX_RGBA_BIT|TDFX_W_BIT|TDFX_TEX0_BIT|TDFX_TEX1_BIT|\
              TDFX_PTEX_BIT)
 #define TAG(x) x##_wgpt0t1
 #include "tdfx_vbtmp.h"
@@ -205,6 +211,7 @@ static void copy_pv_extras( GLcontext *ctx, GLuint dst, GLuint src )
 static void init_setup_tab( void )
 {
    init_wg();
+   init_wg_fog();
    init_wgt0();
    init_wgt0t1();
    init_wgpt0();
@@ -220,10 +227,11 @@ static void init_setup_tab( void )
 
 void tdfxPrintSetupFlags(char *msg, GLuint flags )
 {
-   fprintf(stderr, "%s(%x): %s%s%s%s\n",
+   fprintf(stderr, "%s(%x): %s%s%s%s%s\n",
 	   msg,
 	   (int)flags,
-	   (flags & TDFX_XYZW_BIT)     ? " xyzw," : "", 
+	   (flags & TDFX_XYZ_BIT)     ? " xyz," : "", 
+	   (flags & TDFX_W_BIT)     ? " w," : "", 
 	   (flags & TDFX_RGBA_BIT)     ? " rgba," : "",
 	   (flags & TDFX_TEX0_BIT)     ? " tex-0," : "",
 	   (flags & TDFX_TEX1_BIT)     ? " tex-1," : "");
@@ -305,12 +313,14 @@ void tdfxChooseVertexState( GLcontext *ctx )
 {
    TNLcontext *tnl = TNL_CONTEXT(ctx);
    tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
-   GLuint ind = TDFX_XYZW_BIT|TDFX_RGBA_BIT;
+   GLuint ind = TDFX_XYZ_BIT|TDFX_RGBA_BIT;
 
    if (ctx->Texture._ReallyEnabled & 0xf0) 
-      ind |= TDFX_TEX1_BIT|TDFX_TEX0_BIT;
+      ind |= TDFX_W_BIT|TDFX_TEX1_BIT|TDFX_TEX0_BIT;
    else if (ctx->Texture._ReallyEnabled & 0xf) 
-      ind |= TDFX_TEX0_BIT;
+      ind |= TDFX_W_BIT|TDFX_TEX0_BIT;
+   else if (ctx->Fog.Enabled)
+      ind |= TDFX_W_BIT;
    
    fxMesa->SetupIndex = ind;
 
@@ -343,10 +353,10 @@ void tdfxInitVB( GLcontext *ctx )
    }
 
    fxMesa->verts = (char *)ALIGN_MALLOC(size * sizeof(tdfxVertex), 32);
-   fxMesa->vertexFormat = setup_tab[TDFX_XYZW_BIT|TDFX_RGBA_BIT].vertex_format;
-   fxMesa->vertex_stride_shift = setup_tab[(TDFX_XYZW_BIT|
+   fxMesa->vertexFormat = setup_tab[TDFX_XYZ_BIT|TDFX_RGBA_BIT].vertex_format;
+   fxMesa->vertex_stride_shift = setup_tab[(TDFX_XYZ_BIT|
 					    TDFX_RGBA_BIT)].vertex_stride_shift;
-   fxMesa->SetupIndex = TDFX_XYZW_BIT|TDFX_RGBA_BIT;
+   fxMesa->SetupIndex = TDFX_XYZ_BIT|TDFX_RGBA_BIT;
 }
 
 
