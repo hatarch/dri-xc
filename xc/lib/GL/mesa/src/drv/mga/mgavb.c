@@ -24,13 +24,13 @@
  *    Wittawat Yamwong <Wittawat.Yamwong@stud.uni-hannover.de>
  */
  
+#include <stdio.h>
+#include <stdlib.h>
 #include "mgalib.h"
 #include "mgavb.h"
 #include "mgalog.h"
 #include "stages.h"
-
-#include <stdio.h>
-#include <stdlib.h>
+#include "mem.h"
 
 #define TEX0 {					\
   v->warp2.tu0 = tc0[i][0];			\
@@ -440,8 +440,8 @@ void mgaDDResizeVB( struct vertex_buffer *VB, GLuint size )
    if (!mvb->clipped_elements.start) 
       FatalError("mga-glx: out of memory !\n");
 
-   free( VB->ClipMask );
-   VB->ClipMask = (GLubyte *)malloc(sizeof(GLubyte) * mvb->size);
+   ALIGN_FREE( VB->ClipMask );
+   VB->ClipMask = (GLubyte *) ALIGN_MALLOC(sizeof(GLubyte) * mvb->size, 4);
    if (!VB->ClipMask) 
       FatalError("mga-glx: out of memory !\n");
 
@@ -477,8 +477,8 @@ void mgaDDRegisterVB( struct vertex_buffer *VB )
    if (!mvb->clipped_elements.start) 
       FatalError("mga-glx: out of memory !\n");
 
-   free( VB->ClipMask );
-   VB->ClipMask = (GLubyte *)malloc(sizeof(GLubyte) * mvb->size);
+   ALIGN_FREE( VB->ClipMask );
+   VB->ClipMask = (GLubyte *) ALIGN_MALLOC(sizeof(GLubyte) * mvb->size, 4);
    if (!VB->ClipMask) 
       FatalError("mga-glx: out of memory !\n");
 
