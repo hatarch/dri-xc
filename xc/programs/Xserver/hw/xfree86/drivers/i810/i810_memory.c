@@ -41,8 +41,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "xf86Priv.h"
 #include "xf86_OSlib.h"
 
-/*  #include "xf86_ansic.h" */
-
 #include "i810.h"
 #include "i810_reg.h"
 
@@ -141,7 +139,9 @@ int I810AllocateGARTMemory( ScrnInfoPtr pScrn )
 
    tom = pI810->SysMem.End;
 
-   memset (&pI810->DcacheMem, 0, sizeof(I810MemRange));
+   pI810->DcacheMem.Start = 0;
+   pI810->DcacheMem.End = 0;
+   pI810->DcacheMem.Size = 0;
    pI810->CursorPhysical = 0;
 
    /* Dcache - half the speed of normal ram, so not really useful for

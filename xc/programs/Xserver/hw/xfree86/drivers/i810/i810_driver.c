@@ -1751,7 +1751,7 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 
 
 
-   memset( &(pI810->LpRing), 0, sizeof( I810RingBuffer ) );
+   xf86memset( &(pI810->LpRing), 0, sizeof( I810RingBuffer ) );
 
    if (!xf86ReturnOptValBool(I810Options, OPTION_NOACCEL, FALSE)) {     
       if (

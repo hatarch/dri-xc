@@ -345,7 +345,7 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
 
    tom = pI810->SysMem.End;
 
-   memset (&pI810->DcacheMem, 0, sizeof(I810MemRange));
+   xf86memset (&pI810->DcacheMem, 0, sizeof(I810MemRange));
    pI810->CursorPhysical = 0;
 
    /* Dcache - half the speed of normal ram, but has use as a Z buffer
@@ -491,80 +491,58 @@ I810DestroyContext(ScreenPtr pScreen, drmContext hwContext,
   ctx=(I810DRIContextPtr)contextStore;
 }
 
+static unsigned int mylog2(unsigned int n)
+{
+   unsigned int log2 = 0;
+   while (n>1) n >>= 1, log2++;
+   return log2;
+}
+
 Bool
 I810DRIFinishScreenInit(ScreenPtr pScreen)
 {
-  ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-  I810Ptr pI810 = I810PTR(pScrn);
-  I810DRIPtr pI810DRI;
-  I810SAREAPriv *sPriv = (I810SAREAPriv*)DRIGetSAREAPrivate(pScreen);
-  int i, j, sz;
+   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+   I810Ptr pI810 = I810PTR(pScrn);
+   I810DRIPtr pI810DRI = (I810DRIPtr) pI810->pDRIInfo->devPrivate;
+   I810SAREAPriv *sPriv = (I810SAREAPriv *)DRIGetSAREAPrivate(pScreen);
+   int i;
 
-  pI810->pDRIInfo->driverSwapMethod = DRI_HIDE_X_CONTEXT;
-  /* pI810->pDRIInfo->driverSwapMethod = DRI_SERVER_SWAP; */
+   pI810->pDRIInfo->driverSwapMethod = DRI_HIDE_X_CONTEXT;
 
-  pI810DRI=(I810DRIPtr)pI810->pDRIInfo->devPrivate;
-  pI810DRI->deviceID=pI810->PciInfo->chipType;
-  pI810DRI->width=pScrn->virtualX;
-  pI810DRI->height=pScrn->virtualY;
-  pI810DRI->mem=pScrn->videoRam*1024;
-  pI810DRI->cpp=pI810->cpp;
-
-  pI810DRI->fbOffset=pI810->FrontBuffer.Start;
-  pI810DRI->fbStride=pI810->auxPitch;
-
-  pI810DRI->bitsPerPixel = pScrn->bitsPerPixel;
-
-  pI810DRI->textureOffset=pI810->TexMem.Start;
-  pI810DRI->textureSize=pI810->TexMem.Size;
-
-  pI810DRI->backOffset=pI810->BackBuffer.Start;
-  pI810DRI->depthOffset=pI810->DepthBuffer.Start;
-
-  pI810DRI->ringOffset=pI810->LpRing.mem.Start;
-  pI810DRI->ringSize=pI810->LpRing.mem.Size;
-
-  pI810DRI->auxPitch = pI810->auxPitch;
-  pI810DRI->auxPitchBits = pI810->auxPitchBits;
-
-  for (i = 18 /* I810_LOG_MIN_TEX_REGION_SIZE */ ; 
-       (1<<i) * I810_NR_TEX_REGIONS < pI810DRI->textureSize ; 
-       i++)
-     ;
-
-  pI810DRI->logTextureGranularity = i;
-
-  memset( sPriv, 0, sizeof(sPriv) );
-  sz = 1 << pI810DRI->logTextureGranularity;
-
-  /* Initialize the global circular LRU list.  The last element in the
-   * array (I810_NR_TEX_REGIONS) is the sentinal.  Keeping it out of
-   * the array allows it to be addressed rationally when looking up
-   * objects at a particular location in texture memory.
-   */
-  for (i = 0 ; (i+1) * sz < pI810DRI->textureSize ; i++) {
-     sPriv->texList[i].prev = i-1;
-     sPriv->texList[i].next = i+1;
-  }
-
-  pI810DRI->textureSize = sz * i; /* truncate */
-  i--;
-  sPriv->texList[0].prev = I810_NR_TEX_REGIONS;
-  sPriv->texList[i].prev = i-1;
-  sPriv->texList[i].next = I810_NR_TEX_REGIONS;
-  sPriv->texList[I810_NR_TEX_REGIONS].prev = i;
-  sPriv->texList[I810_NR_TEX_REGIONS].next = 0;
-  sPriv->texAge = 1;
-
-  for (i = 0, j = I810_NR_TEX_REGIONS ; i < I810_NR_TEX_REGIONS ; i++) {
-     fprintf(stderr, "list[%d] next %d prev %d\n",
-	     j, sPriv->texList[j].next, sPriv->texList[j].prev);
-     j = sPriv->texList[j].next;
-     if (j == I810_NR_TEX_REGIONS) break;
-  }
+   pI810DRI->deviceID=pI810->PciInfo->chipType;
+   pI810DRI->width=pScrn->virtualX;
+   pI810DRI->height=pScrn->virtualY;
+   pI810DRI->mem=pScrn->videoRam*1024;
+   pI810DRI->cpp=pI810->cpp;
+   pI810DRI->fbOffset=pI810->FrontBuffer.Start;
+   pI810DRI->fbStride=pI810->auxPitch;
+   pI810DRI->bitsPerPixel = pScrn->bitsPerPixel;
+   pI810DRI->textureOffset=pI810->TexMem.Start;
+   pI810DRI->textureSize=pI810->TexMem.Size;
+   pI810DRI->backOffset=pI810->BackBuffer.Start;
+   pI810DRI->depthOffset=pI810->DepthBuffer.Start;
+   pI810DRI->ringOffset=pI810->LpRing.mem.Start;
+   pI810DRI->ringSize=pI810->LpRing.mem.Size;
+   pI810DRI->auxPitch = pI810->auxPitch;
+   pI810DRI->auxPitchBits = pI810->auxPitchBits;
 
 
-  return DRIFinishScreenInit(pScreen);
+#define I810_LOG_MIN_TEX_REGION_SIZE 18
+
+   i = mylog2(pI810DRI->textureSize / I810_NR_TEX_REGIONS);
+
+   if (i < I810_LOG_MIN_TEX_REGION_SIZE)
+      i = I810_LOG_MIN_TEX_REGION_SIZE;
+
+   pI810DRI->logTextureGranularity = i;
+   pI810DRI->textureSize = (pI810DRI->textureSize >> i) << i; /* truncate */
+
+   ErrorF( "texture granularity: 0x%x size: 0x%x\n", 
+	   (1<<i), pI810DRI->textureSize );
+
+   xf86memset( sPriv, 0, sizeof(sPriv) );
+
+   return DRIFinishScreenInit(pScreen);
 }
 
 
@@ -590,16 +568,14 @@ I810DRISwapContext(ScreenPtr pScreen, DRISyncType syncType,
    }
    else if (syncType == DRI_2D_SYNC && 
 	    oldContextType == DRI_NO_CONTEXT &&
-	    newContextType==DRI_2D_CONTEXT) 
+	    newContextType == DRI_2D_CONTEXT) 
    { 
       pI810->LockHeld = 0;
       if (I810_DEBUG & DEBUG_VERBOSE_DRI)
 	 ErrorF("I810DRISwapContext (out)\n");
    }
-   else {
-      if (I810_DEBUG & DEBUG_VERBOSE_DRI)
-	 ErrorF("I810DRISwapContext (other)\n");
-   }
+   else if (I810_DEBUG & DEBUG_VERBOSE_DRI)
+      ErrorF("I810DRISwapContext (other)\n");
 }
 
 static void

@@ -239,11 +239,15 @@ I810WaitLpRing( ScrnInfoPtr pScrn, int n, int timeout_millis )
    I810Ptr pI810 = I810PTR(pScrn);
    I810RingBuffer *ring = &(pI810->LpRing);
    int iters = 0;
-   int startTime = 0;
-   int curTime = 0;
+   int start = 0;
+   int now = 0;
+   int last_head = 0;
    
+   /* If your system hasn't moved the head pointer in 2 seconds, I'm going to
+    * call it crashed.
+    */
    if (timeout_millis == 0)
-      timeout_millis = 3000;
+      timeout_millis = 2000;
 
    if (I810_DEBUG & DEBUG_VERBOSE_ACCEL)
       ErrorF( "I810WaitLpRing %d\n", n);
@@ -259,10 +263,11 @@ I810WaitLpRing( ScrnInfoPtr pScrn, int n, int timeout_millis )
 	 ring->space += ring->mem.Size;
       
       iters++;
-      curTime = GetTimeInMillis();
-      if ( startTime == 0 || curTime < startTime /*wrap case*/) {
-	 startTime = curTime;
-      } else if ( curTime - startTime > timeout_millis ) { 
+      now = GetTimeInMillis();
+      if ( start == 0 || now < start || ring->head != last_head) {
+	 start = now;
+	 last_head = ring->head;
+      } else if ( now - start > timeout_millis ) { 
 	 I810PrintErrorState( pScrn ); 
 	 ErrorF( "space: %d wanted %d\n", ring->space, n );
 	 FatalError("lockup\n"); 
@@ -615,4 +620,31 @@ I810RefreshRing(ScrnInfoPtr pScrn)
       pI810->LpRing.space += pI810->LpRing.mem.Size;
 
    pI810->AccelInfoRec->NeedToSync = TRUE;
+}
+
+
+
+void 
+I810EmitInvarientState(ScrnInfoPtr pScrn)
+{
+   I810Ptr pI810 = I810PTR(pScrn);
+   BEGIN_LP_RING( 8 );
+
+   OUT_RING( INST_PARSER_CLIENT | INST_OP_FLUSH );
+   OUT_RING( GFX_CMD_CONTEXT_SEL | CS_UPDATE_USE | CS_USE_CTX0 );
+   OUT_RING( INST_PARSER_CLIENT | INST_OP_FLUSH );
+   OUT_RING( 0 );
+
+
+   OUT_RING( GFX_OP_COLOR_CHROMA_KEY );
+   OUT_RING( CC1_UPDATE_KILL_WRITE | 
+	     CC1_DISABLE_KILL_WRITE | 
+	     CC1_UPDATE_COLOR_IDX |
+	     CC1_UPDATE_CHROMA_LOW |
+	     CC1_UPDATE_CHROMA_HI |
+             0);
+   OUT_RING( 0 );
+   OUT_RING( 0 );
+
+   ADVANCE_LP_RING();      
 }
