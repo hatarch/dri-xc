@@ -57,7 +57,7 @@ Resize(__GLdrawableBuffer *buf,
        GLint x, GLint y, GLuint width, GLuint height,
        __GLdrawablePrivate *glPriv, GLuint bufferMask)
 {
-    __GLXdrawablePrivate *glxPriv = (__GLXdrawablePrivate *) glPriv->wsPriv;
+    __GLXdrawablePrivate *glxPriv = (__GLXdrawablePrivate *) glPriv->other;
     GLuint newSize;
     void *ubase;
     GLint pixelWidth;

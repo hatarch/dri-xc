@@ -169,7 +169,7 @@ void
 __glXGetDrawableSize(__GLdrawablePrivate *glPriv,
 		     GLint *x, GLint *y, GLuint *width, GLuint *height)
 {
-    __GLXdrawablePrivate *glxPriv = (__GLXdrawablePrivate *)glPriv->wsPriv;
+    __GLXdrawablePrivate *glxPriv = (__GLXdrawablePrivate *)glPriv->other;
 
     if (glxPriv) {
 	*x = glxPriv->xorigin;
@@ -254,8 +254,6 @@ LockDP(__GLdrawablePrivate *glPriv, __GLcontext *gc)
 
     /* some pending state.  Deal with it */
     if (glxc->pendingState & __GLX_PENDING_RESIZE) {
-	__GLXdrawablePrivate *glxPriv = glxc->glxPriv;
-
 	glxc->pendingState &= ~__GLX_PENDING_RESIZE;
 
 	(*glci->exports.notifyResize)(gc);
@@ -345,8 +343,7 @@ __glXCreateDrawablePrivate(DrawablePtr pDraw, XID drawId,
     glPriv->unlockDP = UnlockDP;
     glPriv->getDrawableSize = __glXGetDrawableSize;
     glPriv->resize = __glXResizeDrawable;
-    glPriv->wsPriv = glxPriv;
-    glPriv->other = NULL;
+    glPriv->other = glxPriv;
 
     /* allocate a one-rect ownership region */
     glPriv->ownershipRegion.rects = 

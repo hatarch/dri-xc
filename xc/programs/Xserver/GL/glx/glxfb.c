@@ -152,7 +152,7 @@ void
 __glXInitFB(__GLdrawableBuffer *buf, __GLdrawablePrivate *glPriv, GLint bits)
 {
     __GLFBbufferInfo *bufferInfo;
-    __GLXdrawablePrivate *glxPriv = (__GLXdrawablePrivate *) glPriv->wsPriv;
+    __GLXdrawablePrivate *glxPriv = (__GLXdrawablePrivate *) glPriv->other;
     GCPtr pGC;
 
     buf->depth = bits;

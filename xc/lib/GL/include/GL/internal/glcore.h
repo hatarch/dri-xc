@@ -316,7 +316,6 @@ struct __GLdrawablePrivateRec {
     void (*unlockDP)(__GLdrawablePrivate *glPriv);
 
     /* exported */
-    void *wsPriv;	/* pointer to the window system DrawablePrivate */
     void *private;
     void (*freePrivate)(__GLdrawablePrivate *);
 
