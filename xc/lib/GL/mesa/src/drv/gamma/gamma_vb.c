@@ -175,7 +175,7 @@ void gammaCheckTexSizes( GLcontext *ctx )
       gmesa->SetupNewInputs = ~0;
       gmesa->SetupIndex |= GAMMA_PTEX_BIT;
 
-      if (!gmesa->Fallback && 
+      if (/*!gmesa->Fallback && */
 	  !(ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED))) {
 	 tnl->Driver.RenderInterp = setup_tab[gmesa->SetupIndex].interp;
 	 tnl->Driver.RenderCopyPV = setup_tab[gmesa->SetupIndex].copy_pv;

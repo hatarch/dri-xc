@@ -63,7 +63,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		gamma_inithw.c \
 		gamma_state.c \
 		gamma_span.c \
-		/*gamma_render.c*/ \
+		gamma_render.c \
 		gamma_tris.c \
 		gamma_vb.c \
 		gamma_dd.c \
@@ -78,7 +78,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		gamma_inithw.o \
 		gamma_state.o \
 		gamma_span.o \
-		/*gamma_render.o*/ \
+		gamma_render.o \
 		gamma_tris.o \
 		gamma_vb.o \
 		gamma_dd.o \

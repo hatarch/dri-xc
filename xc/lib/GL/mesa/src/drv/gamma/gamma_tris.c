@@ -36,8 +36,10 @@
 #include "mtypes.h"
 #include "macros.h"
 
+
 #include "swrast/swrast.h"
 #include "swrast_setup/swrast_setup.h"
+#include "tnl/tnl.h"
 #include "tnl/t_context.h"
 #include "tnl/t_pipeline.h"
 
@@ -362,6 +364,40 @@ static void init_render_tab( void )
    init_twoside_offset_unfilled();
 }
 
+
+/**********************************************************************/
+/*               Render unclipped begin/end objects                   */
+/**********************************************************************/
+
+#define VERT(x) (gammaVertex *)(gammaverts + (x << shift))
+#define RENDER_POINTS( start, count )		\
+   for ( ; start < count ; start++)		\
+      gmesa->draw_point( gmesa, VERT(start) )
+#define RENDER_LINE( v0, v1 ) \
+   gmesa->draw_line( gmesa, VERT(v0), VERT(v1) )
+#define RENDER_TRI( v0, v1, v2 )  \
+   gmesa->draw_tri( gmesa, VERT(v0), VERT(v1), VERT(v2) )
+#define RENDER_QUAD( v0, v1, v2, v3 ) \
+   gmesa->draw_quad( gmesa, VERT(v0), VERT(v1), VERT(v2), VERT(v3) )
+#define INIT(x) do {					\
+   if (0) fprintf(stderr, "%s\n", __FUNCTION__);	\
+   gammaRenderPrimitive( ctx, x );			\
+} while (0)
+#undef LOCAL_VARS
+#define LOCAL_VARS						\
+   gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);		\
+   const GLuint shift = gmesa->vertex_stride_shift;		\
+   const char *gammaverts = (char *)gmesa->verts;		\
+   const GLboolean stipple = ctx->Line.StippleFlag;		\
+   (void) stipple;
+#define RESET_STIPPLE	/* if ( stipple ) gammaResetLineStipple( ctx ); */
+#define RESET_OCCLUSION
+#define PRESERVE_VB_DEFS
+#define ELT(x) (x)
+#define TAG(x) gamma_##x##_verts
+#include "tnl/t_vb_rendertmp.h"
+
+
 /**********************************************************************/
 /*                   Render clipped primitives                        */
 /**********************************************************************/
@@ -434,11 +470,9 @@ static void gammaChooseRenderState(GLcontext *ctx)
       tnl->Driver.TriangleFunc = rast_tab[index].triangle;
       tnl->Driver.QuadFunc = rast_tab[index].quad;
          
-#if 0
       if (gmesa->RenderIndex == 0)
          tnl->Driver.RenderTabVerts = gamma_render_tab_verts;
       else
-#endif
          tnl->Driver.RenderTabVerts = _tnl_render_tab_verts;
       tnl->Driver.RenderTabElts = _tnl_render_tab_elts;
       tnl->Driver.RenderClippedLine = gammaRenderClippedLine;
