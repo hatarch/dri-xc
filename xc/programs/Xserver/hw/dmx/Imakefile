@@ -3,7 +3,7 @@ XCOMM $XFree86$
 #include <Server.tmpl>
 
 #define IHaveSubdirs
-SUBDIRS= input config doc
+SUBDIRS= input config doc examples
 
 SRCS =	dmxinit.c \
 	dmxscrinit.c \

@@ -3,14 +3,6 @@ XCOMM $XFree86$
 #include <Server.tmpl>
 #include <lnxdoc.rules>
 
-INCLUDES  = -I$(EXTINCSRC)
-CLIENTLIB = ../../../../../lib/dmx/libdmx.a
-
 all::
 
-NormalProgramTarget(xdmx,xdmx.o $(CLIENTLIB),
-	 	    NullParameter,$(XLIB),NullParameter)
-AllTarget(ProgramTargetName(xdmx))
-
 LinuxDocTarget(dmx)
-

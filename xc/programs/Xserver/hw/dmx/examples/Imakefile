@@ -1,0 +1,14 @@
+XCOMM $XFree86$
+
+#include <Server.tmpl>
+
+SRCS = xdmx.c dmx.c
+OBJS = xdmx.o dmx.o
+INCLUDES  = -I$(EXTINCSRC)
+
+all:: $(OBJS)
+
+LinkSourceFile(dmx.c,$(LIBSRC)/dmx)
+NormalProgramTarget(xdmx,xdmx.o dmx.o,NullParameter,$(XLIB),NullParameter)
+AllTarget(ProgramTargetName(xdmx))
+
