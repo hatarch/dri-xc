@@ -96,7 +96,7 @@ typedef struct {
     drmSize       agpTexMapSize;
     int           log2AGPTexGran;
     int           agpTexOffset;
-    unsigned int  sarea_priv_ofs;
+    unsigned int  sarea_priv_offset;
 } R128DRIRec, *R128DRIPtr;
 
 #endif

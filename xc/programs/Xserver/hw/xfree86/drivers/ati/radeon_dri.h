@@ -97,7 +97,7 @@ typedef struct {
     int           log2AGPTexGran;
     int           agpTexOffset;
     drmSize	  private_sarea_size;
-    unsigned int  sarea_priv_ofs;
+    unsigned int  sarea_priv_offset;
 } RADEONDRIRec, *RADEONDRIPtr;
 
 #endif

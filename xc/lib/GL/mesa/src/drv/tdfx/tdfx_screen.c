@@ -77,7 +77,7 @@ GLboolean tdfxCreateScreen( __DRIscreenPrivate *sPriv )
    fxScreen->depthOffset	= fxDRIPriv->depthOffset;
    fxScreen->textureOffset	= fxDRIPriv->textureOffset;
    fxScreen->textureSize	= fxDRIPriv->textureSize;
-   fxScreen->sarea_priv_ofs	= fxDRIPriv->sarea_priv_ofs;
+   fxScreen->sarea_priv_offset	= fxDRIPriv->sarea_priv_offset;
 
    if ( drmMap( sPriv->fd, fxScreen->regs.handle,
 		fxScreen->regs.size, &fxScreen->regs.map ) ) {

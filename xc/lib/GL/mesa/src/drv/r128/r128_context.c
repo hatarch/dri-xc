@@ -88,7 +88,7 @@ GLboolean r128CreateContext( Display *dpy, GLvisual *glVisual,
    r128scrn = rmesa->r128Screen = (r128ScreenPtr)(sPriv->private);
 
    rmesa->sarea = (R128SAREAPrivPtr)((char *)sPriv->pSAREA +
-				     r128scrn->sarea_priv_ofs);
+				     r128scrn->sarea_priv_offset);
 
    rmesa->tmp_matrix = (GLfloat *) ALIGN_MALLOC( 16 * sizeof(GLfloat), 16 );
    if ( !rmesa->tmp_matrix ) {

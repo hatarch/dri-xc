@@ -236,7 +236,7 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
       __driMesaMessage("Couldn't map dma buffers");
       return GL_FALSE;
    }
-   mgaScreen->sarea_priv_ofs = serverInfo->sarea_priv_ofs;
+   mgaScreen->sarea_priv_offset = serverInfo->sarea_priv_offset;
 
    mgaDDFastPathInit();
    mgaDDEltPathInit();
@@ -300,7 +300,7 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
    __DRIscreenPrivate *sPriv = driContextPriv->driScreenPriv;
    mgaScreenPrivate *mgaScreen = (mgaScreenPrivate *)sPriv->private;
    MGASAREAPrivPtr saPriv = (MGASAREAPrivPtr)(((char*)sPriv->pSAREA)+
-					      mgaScreen->sarea_priv_ofs);
+					      mgaScreen->sarea_priv_offset);
 
    if (MGA_DEBUG&DEBUG_VERBOSE_DRI)
       fprintf(stderr, "XMesaCreateContext\n");

@@ -736,7 +736,7 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
    
    pI810DRI->auxPitch = pI810->auxPitch;
    pI810DRI->auxPitchBits = pI810->auxPitchBits;
-   pI810DRI->sarea_priv_ofs = sizeof(XF86DRISAREARec);
+   pI810DRI->sarea_priv_offset = sizeof(XF86DRISAREARec);
 
    if (!(I810InitVisualConfigs(pScreen))) {
       xf86DrvMsg(pScreen->myNum, X_ERROR, "I810InitVisualConfigs failed\n");

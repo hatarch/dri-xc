@@ -50,7 +50,7 @@ typedef struct {
 
    drmBufMapPtr drmBufs;
    int irq;
-   unsigned int sarea_priv_ofs;
+   unsigned int sarea_priv_offset;
 
 } I810DRIRec, *I810DRIPtr;
 

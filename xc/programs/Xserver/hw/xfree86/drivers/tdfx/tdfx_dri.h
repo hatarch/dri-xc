@@ -22,7 +22,7 @@ typedef struct {
   int depthOffset;
   int textureOffset;
   int textureSize;
-  unsigned int sarea_priv_ofs;
+  unsigned int sarea_priv_offset;
 } TDFXDRIRec, *TDFXDRIPtr;
 
 #endif

@@ -79,7 +79,7 @@ typedef struct {
    __volatile__ CARD32 *scratch;
 
    __DRIscreenPrivate *driScreen;
-   unsigned int sarea_priv_ofs;
+   unsigned int sarea_priv_offset;
 } radeonScreenRec, *radeonScreenPtr;
 
 extern radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv );
