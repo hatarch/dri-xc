@@ -909,7 +909,7 @@ static void TAG(render_quads_elts)( GLcontext *ctx,
        */
       dmasz = dmasz/6*4;
 
-      for (j = start; j + 3 < count; j += nr - 2 ) {
+      for (j = start; j + 3 < count; j += nr ) {
 	 nr = MIN2( dmasz, count - j );
 
 	 {
