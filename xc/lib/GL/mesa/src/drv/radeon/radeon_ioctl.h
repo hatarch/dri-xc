@@ -65,7 +65,17 @@ extern void radeonEmitAOS( radeonContextPtr rmesa,
 			   GLuint n,
 			   GLuint offset );
 
+extern void radeonEmitBlit( radeonContextPtr rmesa,
+			    GLuint color_fmt,
+			    GLuint src_pitch,
+			    GLuint src_offset,
+			    GLuint dst_pitch,
+			    GLuint dst_offset,
+			    GLint srcx, GLint srcy,
+			    GLint dstx, GLint dsty,
+			    GLuint w, GLuint h );
 
+extern void radeonEmitWait( radeonContextPtr rmesa, GLuint flags );
 
 extern void radeonFlushCmdBuf( radeonContextPtr rmesa, const char * );
 extern void radeonRefillCurrentDmaRegion( radeonContextPtr rmesa );

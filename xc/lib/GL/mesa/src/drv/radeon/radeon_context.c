@@ -147,6 +147,7 @@ static const char * const card_extensions[] =
     NULL
 };
 
+extern const struct gl_pipeline_stage _radeon_texrect_stage;
 extern const struct gl_pipeline_stage _radeon_render_stage;
 extern const struct gl_pipeline_stage _radeon_tcl_stage;
 
@@ -165,18 +166,10 @@ static const struct gl_pipeline_stage *radeon_pipeline[] = {
    &_tnl_texgen_stage,
    &_tnl_texture_transform_stage,
 
-   /* Try again to go to tcl? 
-    *     - no good for asymmetric-twoside (do with multipass)
-    *     - no good for asymmetric-unfilled (do with multipass)
-    *     - good for material
-    *     - good for texgen
-    *     - need to manipulate a bit of state
-    *
-    * - worth it/not worth it?
+   /* Scale texture rectangle to 0..1.
     */
-			
-   /* Else do them here.
-    */
+   &_radeon_texrect_stage,
+
    &_radeon_render_stage,
    &_tnl_render_stage,		/* FALLBACK:  */
    0,
@@ -317,7 +310,7 @@ radeonCreateContext( const __GLcontextModes *glVisual,
 				 11, /* max 2D texture size is 2048x2048 */
 				 0,  /* 3D textures unsupported. */
 				 0,  /* cube textures unsupported. */
-				 0,  /* texture rectangles unsupported. */
+				 11, /* max rect texture size is 2048x2048. */
 				 12,
 				 GL_FALSE );
 
@@ -387,6 +380,8 @@ radeonCreateContext( const __GLcontextModes *glVisual,
    _math_matrix_set_identity( &rmesa->tmpmat );
 
    driInitExtensions( ctx, card_extensions, GL_TRUE );
+   if( rmesa->dri.drmMinor >= 9 || getenv( "RADEON_RECTANGLE_FORCE_ENABLE")) /* FIXME! a.s. */
+      _mesa_enable_extension( ctx, "GL_NV_texture_rectangle");
    radeonInitDriverFuncs( ctx );
    radeonInitIoctlFuncs( ctx );
    radeonInitStateFuncs( ctx );

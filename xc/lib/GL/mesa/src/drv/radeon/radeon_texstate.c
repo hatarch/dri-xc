@@ -147,6 +147,11 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
       log2Height = tObj->Image[firstLevel]->HeightLog2;
       log2Depth = 0;
       break;
+   case GL_TEXTURE_RECTANGLE_NV:
+      firstLevel = lastLevel = 0;
+      log2Width = log2Height = 1; /* ? */
+      log2Depth = 0;
+      break;
    default:
       return;
    }
@@ -176,6 +181,10 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
       /* find image size in bytes */
       if (texImage->IsCompressed) {
          size = texImage->CompressedSize;
+      }
+      else if (tObj->Target == GL_TEXTURE_RECTANGLE_NV) {
+      	 size = ((texImage->Width * texImage->TexFormat->TexelBytes + 63)
+      	         & ~63) * texImage->Height;
       }
       else {
          int w = texImage->Width * texImage->TexFormat->TexelBytes;
@@ -814,6 +823,7 @@ static GLboolean radeonUpdateTextureEnv( GLcontext *ctx, int unit )
 	    break;
 	 case GL_LUMINANCE:
 	 case GL_RGB:
+	 case GL_YCBCR_MESA:
 	    color_combine = radeon_color_combine[unit][RADEON_REPLACE];
 	    alpha_combine = radeon_alpha_combine[unit][RADEON_DISABLE];
 	    break;
@@ -837,6 +847,7 @@ static GLboolean radeonUpdateTextureEnv( GLcontext *ctx, int unit )
 	    break;
 	 case GL_RGB:
 	 case GL_LUMINANCE:
+	 case GL_YCBCR_MESA:
 	    color_combine = radeon_color_combine[unit][RADEON_MODULATE];
 	    alpha_combine = radeon_alpha_combine[unit][RADEON_DISABLE];
 	    break;
@@ -850,6 +861,7 @@ static GLboolean radeonUpdateTextureEnv( GLcontext *ctx, int unit )
 	 switch ( format ) {
 	 case GL_RGBA:
 	 case GL_RGB:
+	 case GL_YCBCR_MESA:
 	    color_combine = radeon_color_combine[unit][RADEON_DECAL];
 	    alpha_combine = radeon_alpha_combine[unit][RADEON_DISABLE];
 	    break;
@@ -872,6 +884,7 @@ static GLboolean radeonUpdateTextureEnv( GLcontext *ctx, int unit )
 	 case GL_RGB:
 	 case GL_LUMINANCE:
 	 case GL_LUMINANCE_ALPHA:
+	 case GL_YCBCR_MESA:
 	    color_combine = radeon_color_combine[unit][RADEON_BLEND];
 	    alpha_combine = radeon_alpha_combine[unit][RADEON_MODULATE];
 	    break;
@@ -895,6 +908,7 @@ static GLboolean radeonUpdateTextureEnv( GLcontext *ctx, int unit )
 	 case GL_RGB:
 	 case GL_LUMINANCE:
 	 case GL_LUMINANCE_ALPHA:
+	 case GL_YCBCR_MESA:
 	    color_combine = radeon_color_combine[unit][RADEON_ADD];
 	    alpha_combine = radeon_alpha_combine[unit][RADEON_MODULATE];
 	    break;
@@ -1262,9 +1276,16 @@ static void import_tex_obj_state( radeonContextPtr rmesa,
    cmd[TEX_PP_TXFORMAT] |= texobj->pp_txformat & TEXOBJ_TXFORMAT_MASK;
    cmd[TEX_PP_TXOFFSET] = texobj->pp_txoffset;
    cmd[TEX_PP_BORDER_COLOR] = texobj->pp_border_color;
-   texobj->dirty_state &= ~(1<<unit);
-
    RADEON_DB_STATECHANGE( rmesa, &rmesa->hw.tex[unit] );
+
+   if (texobj->base.tObj->Target == GL_TEXTURE_RECTANGLE_NV) {
+      GLuint *txr_cmd = RADEON_DB_STATE( txr[unit] );
+      txr_cmd[TXR_PP_TEX_SIZE] = texobj->pp_txsize; /* NPOT only! */
+      txr_cmd[TXR_PP_TEX_PITCH] = texobj->pp_txpitch; /* NPOT only! */
+      RADEON_DB_STATECHANGE( rmesa, &rmesa->hw.txr[unit] );
+   }
+
+   texobj->dirty_state &= ~(1<<unit);
 }
 
 
@@ -1461,6 +1482,33 @@ static GLboolean enable_tex_2d( GLcontext *ctx, int unit )
    return GL_TRUE;
 }
 
+static GLboolean enable_tex_rect( GLcontext *ctx, int unit )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
+   struct gl_texture_object *tObj = texUnit->_Current;
+   radeonTexObjPtr t = (radeonTexObjPtr) tObj->DriverData;
+
+   if (!(t->pp_txformat & RADEON_TXFORMAT_NON_POWER2)) {
+      t->pp_txformat |= RADEON_TXFORMAT_NON_POWER2;
+      t->base.dirty_images[0] = ~0;
+   }
+
+   ASSERT(tObj->Target == GL_TEXTURE_RECTANGLE_NV);
+
+   if ( t->base.dirty_images[0] ) {
+      RADEON_FIREVERTICES( rmesa );
+      radeonSetTexImages( rmesa, tObj );
+      radeonUploadTexImages( rmesa, (radeonTexObjPtr) tObj->DriverData, 0 );
+      if ( !t->base.memBlock /* && !rmesa->prefer_agp_client_texturing  FIXME */ ) {
+	 fprintf(stderr, "%s: upload failed\n", __FUNCTION__);
+	 return GL_FALSE;
+      }
+   }
+
+   return GL_TRUE;
+}
+
 
 static GLboolean update_tex_common( GLcontext *ctx, int unit )
 {
@@ -1471,8 +1519,10 @@ static GLboolean update_tex_common( GLcontext *ctx, int unit )
    GLenum format;
 
    /* Fallback if there's a texture border */
-   if ( tObj->Image[tObj->BaseLevel]->Border > 0 )
-       return GL_FALSE;
+   if ( tObj->Image[tObj->BaseLevel]->Border > 0 ) {
+      fprintf(stderr, "%s: border\n", __FUNCTION__);
+      return GL_FALSE;
+   }
 
    /* Update state if this is a different texture object to last
     * time.
@@ -1542,7 +1592,15 @@ static GLboolean radeonUpdateTextureUnit( GLcontext *ctx, int unit )
 {
    struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
 
-   if ( texUnit->_ReallyEnabled & (TEXTURE_1D_BIT | TEXTURE_2D_BIT) ) {
+   TCL_FALLBACK( ctx, RADEON_TCL_FALLBACK_TEXRECT_0 << unit, 0 );
+
+   if ( texUnit->_ReallyEnabled & (TEXTURE_RECT_BIT) ) {
+      TCL_FALLBACK( ctx, RADEON_TCL_FALLBACK_TEXRECT_0 << unit, 1 );
+
+      return (enable_tex_rect( ctx, unit ) &&
+	      update_tex_common( ctx, unit ));
+   }
+   else if ( texUnit->_ReallyEnabled & (TEXTURE_1D_BIT | TEXTURE_2D_BIT) ) {
       return (enable_tex_2d( ctx, unit ) &&
 	      update_tex_common( ctx, unit ));
    }
