@@ -530,9 +530,9 @@ static void i830FastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
       fprintf(stderr, "\n%s\n", __FUNCTION__);
 
    for (i = 2 ; i < n ; i++) {
-      COPY_DWORDS( j, vb, vertsize, start );
       COPY_DWORDS( j, vb, vertsize, V(elts[i-1]) );
       COPY_DWORDS( j, vb, vertsize, V(elts[i]) );
+      COPY_DWORDS( j, vb, vertsize, start );
    }
 }
 
