@@ -261,10 +261,10 @@ extern r128ContextPtr r128MakeCurrent( r128ContextPtr oldCtx,
 /* ================================================================
  * Debugging:
  */
-#define DEBUG			0
+#define DO_DEBUG		0
 #define ENABLE_PERF_BOXES	0
 
-#if DEBUG
+#if DO_DEBUG
 extern int R128_DEBUG;
 #else
 #define R128_DEBUG		0

@@ -134,27 +134,27 @@ static __inline void r128_draw_quad( r128ContextPtr rmesa,
 			 : "memory" );
 #else
    for ( j = 0 ; j < vertsize ; j++ )
-      vb[j] = v0->ui[j];
+      vb[j] = R128_LE32( v0->ui[j] );
 
    vb += vertsize;
    for ( j = 0 ; j < vertsize ; j++ )
-      vb[j] = v1->ui[j];
+      vb[j] = R128_LE32( v1->ui[j] );
 
    vb += vertsize;
    for ( j = 0 ; j < vertsize ; j++ )
-      vb[j] = v3->ui[j];
+      vb[j] = R128_LE32( v3->ui[j] );
 
    vb += vertsize;
    for ( j = 0 ; j < vertsize ; j++ )
-      vb[j] = v1->ui[j];
+      vb[j] = R128_LE32( v1->ui[j] );
 
    vb += vertsize;
    for ( j = 0 ; j < vertsize ; j++ )
-      vb[j] = v2->ui[j];
+      vb[j] = R128_LE32( v2->ui[j] );
 
    vb += vertsize;
    for ( j = 0 ; j < vertsize ; j++ )
-      vb[j] = v3->ui[j];
+      vb[j] = R128_LE32( v3->ui[j] );
 #endif
 }
 
@@ -163,7 +163,6 @@ static __inline void r128_draw_line( r128ContextPtr rmesa,
 				     r128VertexPtr tmp1,
 				     float width )
 {
-#if 1
    int vertsize = rmesa->vertsize;
    CARD32 *vb = r128AllocVerticesInline( rmesa, 6 );
    float dx, dy, ix, iy;
@@ -181,135 +180,83 @@ static __inline void r128_draw_line( r128ContextPtr rmesa,
       iy = ix; ix = 0;
    }
 
-   *(float *)&vb[0] = tmp0->v.x - ix;
-   *(float *)&vb[1] = tmp0->v.y - iy;
+   *(float *)&vb[0] = R128_LE32( tmp0->v.x - ix );
+   *(float *)&vb[1] = R128_LE32( tmp0->v.y - iy );
    for (j = 2 ; j < vertsize ; j++)
-      vb[j] = tmp0->ui[j];
+      vb[j] = R128_LE32( tmp0->ui[j] );
    vb += vertsize;
 
-   *(float *)&vb[0] = tmp1->v.x + ix;
-   *(float *)&vb[1] = tmp1->v.y + iy;
+   *(float *)&vb[0] = R128_LE32( tmp1->v.x + ix );
+   *(float *)&vb[1] = R128_LE32( tmp1->v.y + iy );
    for (j = 2 ; j < vertsize ; j++)
-      vb[j] = tmp1->ui[j];
+      vb[j] = R128_LE32( tmp1->ui[j] );
    vb += vertsize;
 
-   *(float *)&vb[0] = tmp0->v.x + ix;
-   *(float *)&vb[1] = tmp0->v.y + iy;
+   *(float *)&vb[0] = R128_LE32( tmp0->v.x + ix );
+   *(float *)&vb[1] = R128_LE32( tmp0->v.y + iy );
    for (j = 2 ; j < vertsize ; j++)
-      vb[j] = tmp0->ui[j];
+      vb[j] = R128_LE32( tmp0->ui[j] );
    vb += vertsize;
 
-   *(float *)&vb[0] = tmp0->v.x - ix;
-   *(float *)&vb[1] = tmp0->v.y - iy;
+   *(float *)&vb[0] = R128_LE32( tmp0->v.x - ix );
+   *(float *)&vb[1] = R128_LE32( tmp0->v.y - iy );
    for (j = 2 ; j < vertsize ; j++)
-      vb[j] = tmp0->ui[j];
+      vb[j] = R128_LE32( tmp0->ui[j] );
    vb += vertsize;
 
-   *(float *)&vb[0] = tmp1->v.x - ix;
-   *(float *)&vb[1] = tmp1->v.y - iy;
+   *(float *)&vb[0] = R128_LE32( tmp1->v.x - ix );
+   *(float *)&vb[1] = R128_LE32( tmp1->v.y - iy );
    for (j = 2 ; j < vertsize ; j++)
-      vb[j] = tmp1->ui[j];
+      vb[j] = R128_LE32( tmp1->ui[j] );
    vb += vertsize;
 
-   *(float *)&vb[0] = tmp1->v.x + ix;
-   *(float *)&vb[1] = tmp1->v.y + iy;
+   *(float *)&vb[0] = R128_LE32( tmp1->v.x + ix );
+   *(float *)&vb[1] = R128_LE32( tmp1->v.y + iy );
    for (j = 2 ; j < vertsize ; j++)
-      vb[j] = tmp1->ui[j];
-
-#else
-
-   int vertsize = rmesa->vertsize;
-   CARD32 *vb = r128AllocVerticesInline( rmesa, 2 );
-   int j;
-
-#if defined (USE_X86_ASM)
-   /* GH: We can safely assume the vertex stride is some number of
-    * dwords, and thus a "rep movsd" is okay.  The vb pointer is
-    * automagically updated with this instruction, so we don't have
-    * to manually take care of incrementing it.
-    */
-   __asm__ __volatile__( "rep ; movsl"
-			 : "=%c" (j)
-			 : "0" (vertsize), "D" ((long)vb), "S" ((long)tmp0)
-			 : "memory" );
-   __asm__ __volatile__( "rep ; movsl"
-			 : "=%c" (j)
-			 : "0" (vertsize), "S" ((long)tmp1)
-			 : "memory" );
-#else
-   for ( j = 0 ; j < vertsize ; j++ )
-      vb[j] = tmp0->ui[j];
-
-   vb += vertsize;
-   for ( j = 0 ; j < vertsize ; j++ )
-      vb[j] = tmp1->ui[j];
-#endif
-#endif
+      vb[j] = R128_LE32( tmp1->ui[j] );
 }
 
 static __inline void r128_draw_point( r128ContextPtr rmesa,
 				      r128VertexPtr tmp, float sz )
 {
-#if 1
    int vertsize = rmesa->vertsize;
    CARD32 *vb = r128AllocVerticesInline( rmesa, 6 );
    int j;
 
-   *(float *)&vb[0] = tmp->v.x - sz;
-   *(float *)&vb[1] = tmp->v.y - sz;
+   *(float *)&vb[0] = R128_LE32( tmp->v.x - sz );
+   *(float *)&vb[1] = R128_LE32( tmp->v.y - sz );
    for (j = 2 ; j < vertsize ; j++)
-      vb[j] = tmp->ui[j];
+      vb[j] = R128_LE32( tmp->ui[j] );
    vb += vertsize;
 
-   *(float *)&vb[0] = tmp->v.x + sz;
-   *(float *)&vb[1] = tmp->v.y - sz;
+   *(float *)&vb[0] = R128_LE32( tmp->v.x + sz );
+   *(float *)&vb[1] = R128_LE32( tmp->v.y - sz );
    for (j = 2 ; j < vertsize ; j++)
-      vb[j] = tmp->ui[j];
+      vb[j] = R128_LE32( tmp->ui[j] );
    vb += vertsize;
 
-   *(float *)&vb[0] = tmp->v.x + sz;
-   *(float *)&vb[1] = tmp->v.y + sz;
+   *(float *)&vb[0] = R128_LE32( tmp->v.x + sz );
+   *(float *)&vb[1] = R128_LE32( tmp->v.y + sz );
    for (j = 2 ; j < vertsize ; j++)
-      vb[j] = tmp->ui[j];
+      vb[j] = R128_LE32( tmp->ui[j] );
    vb += vertsize;
 
-   *(float *)&vb[0] = tmp->v.x + sz;
-   *(float *)&vb[1] = tmp->v.y + sz;
+   *(float *)&vb[0] = R128_LE32( tmp->v.x + sz );
+   *(float *)&vb[1] = R128_LE32( tmp->v.y + sz );
    for (j = 2 ; j < vertsize ; j++)
-      vb[j] = tmp->ui[j];
+      vb[j] = R128_LE32( tmp->ui[j] );
    vb += vertsize;
 
-   *(float *)&vb[0] = tmp->v.x - sz;
-   *(float *)&vb[1] = tmp->v.y + sz;
+   *(float *)&vb[0] = R128_LE32( tmp->v.x - sz );
+   *(float *)&vb[1] = R128_LE32( tmp->v.y + sz );
    for (j = 2 ; j < vertsize ; j++)
-      vb[j] = tmp->ui[j];
+      vb[j] = R128_LE32( tmp->ui[j] );
    vb += vertsize;
 
-   *(float *)&vb[0] = tmp->v.x - sz;
-   *(float *)&vb[1] = tmp->v.y - sz;
+   *(float *)&vb[0] = R128_LE32( tmp->v.x - sz );
+   *(float *)&vb[1] =R128_LE32(  tmp->v.y - sz );
    for (j = 2 ; j < vertsize ; j++)
-      vb[j] = tmp->ui[j];
-#else
-
-   int vertsize = rmesa->vertsize;
-   CARD32 *vb = r128AllocVerticesInline( rmesa, 1 );
-   int j;
-
-#if defined (USE_X86_ASM)
-   /* GH: We can safely assume the vertex stride is some number of
-    * dwords, and thus a "rep movsd" is okay.  The vb pointer is
-    * automagically updated with this instruction, so we don't have
-    * to manually take care of incrementing it.
-    */
-   __asm__ __volatile__( "rep ; movsl"
-			 : "=%c" (j)
-			 : "0" (vertsize), "D" ((long)vb), "S" ((long)tmp)
-			 : "memory" );
-#else
-   for ( j = 0 ; j < vertsize ; j++ )
-      vb[j] = tmp->ui[j];
-#endif
-#endif
+      vb[j] = R128_LE32( tmp->ui[j] );
 }
 
 #endif

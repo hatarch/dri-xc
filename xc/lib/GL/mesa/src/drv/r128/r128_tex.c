@@ -873,6 +873,7 @@ static void r128UploadSubImage( r128ContextPtr rmesa,
 /* NOTE: This function is only called while holding the hardware lock */
 int r128UploadTexImages( r128ContextPtr rmesa, r128TexObjPtr t )
 {
+   r128ScreenPtr r128Screen = rmesa->r128Screen;
    int i;
    int minLevel;
    int maxLevel;
@@ -887,8 +888,7 @@ int r128UploadTexImages( r128ContextPtr rmesa, r128TexObjPtr t )
 
    /* Choose the heap appropriately */
    heap = t->heap = R128_CARD_HEAP;
-   if ( !rmesa->r128Screen->IsPCI &&
-	t->totalSize > rmesa->r128Screen->texSize[heap] ) {
+   if ( t->totalSize > r128Screen->texSize[heap] && !r128Screen->IsPCI ) {
       heap = t->heap = R128_AGP_HEAP;
    }
 
@@ -898,7 +898,7 @@ int r128UploadTexImages( r128ContextPtr rmesa, r128TexObjPtr t )
       t->memBlock = mmAllocMem( rmesa->texHeap[heap], t->totalSize, 12, 0 );
 
       /* Try AGP before kicking anything out of local mem */
-      if ( !t->memBlock && heap == R128_CARD_HEAP ) {
+      if ( !t->memBlock && heap == R128_CARD_HEAP && !r128Screen->IsPCI ) {
 	 t->memBlock = mmAllocMem( rmesa->texHeap[R128_AGP_HEAP],
 				   t->totalSize, 12, 0 );
 
@@ -914,7 +914,7 @@ int r128UploadTexImages( r128ContextPtr rmesa, r128TexObjPtr t )
 	    return -1;
 	 }
 	 if ( rmesa->TexObjList[heap].prev == &rmesa->TexObjList[heap] ) {
-	    if ( rmesa->r128Screen->IsPCI ) {
+	    if ( r128Screen->IsPCI ) {
 	       fprintf( stderr, "r128UploadTexImages: upload texture "
 			"failure on local texture heaps, sz=%d\n",
 			t->totalSize );
@@ -938,7 +938,7 @@ int r128UploadTexImages( r128ContextPtr rmesa, r128TexObjPtr t )
       }
 
       /* Set the base offset of the texture image */
-      t->bufAddr = rmesa->r128Screen->texOffset[heap] + t->memBlock->ofs;
+      t->bufAddr = r128Screen->texOffset[heap] + t->memBlock->ofs;
 
       maxLevel = ((t->setup.tex_size_pitch & R128_TEX_SIZE_MASK) >>
 		  R128_TEX_SIZE_SHIFT);
