@@ -589,7 +589,7 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
     xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[drm] %d DMA buffers mapped\n",
 	       pGlint->drmBufs->count);
 
-    xf86EnableBusMaster(pGlint->PciTag);
+    xf86EnablePciBusMaster(pGlint->PciInfo, TRUE);
 
     /* tell the generic kernel driver how to handle Gamma DMA */
     if (pGlint->irq <= 0) {

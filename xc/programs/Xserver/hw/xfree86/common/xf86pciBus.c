@@ -2985,12 +2985,19 @@ pciConvertRange2Host(int entityIndex, resRange *pRange)
     pciTagConvertRange2Host(tag, pRange);
 }
 
-void 
-xf86EnableBusMaster(PCITAG pcitag)
+void
+xf86EnablePciBusMaster(pciVideoPtr pPci, Bool enable)
 {
-       CARD32 temp;
-   
-       temp = pciReadLong(pcitag, PCI_CMD_STAT_REG);
-       pciWriteLong(pcitag, PCI_CMD_STAT_REG,
-		                     temp | PCI_CMD_MASTER_ENABLE);
-}  
+    CARD32 temp;
+    PCITAG tag;
+
+    if (!pPci) return;
+
+    tag = pciTag(pPci->bus, pPci->device, pPci->func);
+    temp = pciReadLong(pcitag, PCI_CMD_STAT_REG);
+    if (enable)
+	pciWriteLong(pcitag, PCI_CMD_STAT_REG, temp | PCI_CMD_MASTER_ENABLE);
+    else
+	pciWriteLong(pcitag, PCI_CMD_STAT_REG, temp & ~PCI_CMD_MASTER_ENABLE);
+}
+

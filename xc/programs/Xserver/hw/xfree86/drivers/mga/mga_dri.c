@@ -750,7 +750,7 @@ static Bool MGADRIAgpInit(ScreenPtr pScreen)
 	       "[drm] Added %d %d byte DMA buffers\n",
 	       count, MGA_BUFFER_SIZE );
 
-   xf86EnableBusMaster( pMga->PciTag );
+   xf86EnablePciBusMaster( pMga->PciInfo, TRUE );
 
    return TRUE;
 }
