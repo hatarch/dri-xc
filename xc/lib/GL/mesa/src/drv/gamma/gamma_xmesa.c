@@ -117,6 +117,8 @@ gammaSwapBuffers(Display *dpy, void *drawablePrivate)
     ctx = gmesa->glCtx;
     driScrnPriv = gmesa->driScreen;
 
+    _mesa_notifySwapBuffers(ctx);
+
     VALIDATE_DRAWABLE_INFO(gmesa);
 
     /* Flush any partially filled buffers */

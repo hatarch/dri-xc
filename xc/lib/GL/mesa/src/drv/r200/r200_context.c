@@ -540,7 +540,7 @@ r200SwapBuffers(Display *dpy, void *drawablePrivate)
       rmesa = (r200ContextPtr) dPriv->driContextPriv->driverPrivate;
       ctx = rmesa->glCtx;
       if (ctx->Visual.doubleBufferMode) {
-         _mesa_swapbuffers( ctx );  /* flush pending rendering comands */
+         _mesa_notifySwapBuffers( ctx );  /* flush pending rendering comands */
 
 	 if ( rmesa->vblwait ) {
 	    r200WaitForVBlank( rmesa );

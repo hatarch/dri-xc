@@ -221,7 +221,7 @@ tdfxSwapBuffers(Display *dpy, void *drawablePrivate)
 
       if ( curDrawPriv == driDrawPriv ) {
 	 /* swapping window bound to current context, flush first */
-	 _mesa_swapbuffers( ctx );
+	 _mesa_notifySwapBuffers( ctx );
 	 LOCK_HARDWARE( fxMesa );
       }
       else {

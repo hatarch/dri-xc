@@ -360,7 +360,7 @@ ffbSwapBuffers(Display *dpy, void *drawablePrivate)
 		return;
 
 	/* Flush pending rendering commands */
-	_mesa_swapbuffers(fmesa->glCtx);
+	_mesa_notifySwapBuffers(fmesa->glCtx);
 
 	ffb = fmesa->regs;
 	dac = fmesa->ffbScreen->dac;
