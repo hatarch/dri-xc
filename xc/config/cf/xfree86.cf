@@ -66,6 +66,15 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 #define GlideDriver /**/
 #endif
 
+/* Use the binary-only library from Matrox? */
+#ifndef UseMatroxHal 
+#define UseMatroxHal NO
+#endif
+
+#ifndef BuildMatroxHal
+#define BuildMatroxHal NO
+#endif
+
 /*
  * For Intel platforms, the default is to build all modules which
  * are supported on this platform.
@@ -602,10 +611,15 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #    define GlxCoreLibDefines /**/
 #  endif
 
-#  if defined(SparcArchitecture) 
+#  if defined(SparcArchitecture)
 #    define GlxArchDefines -D__GLX_ALIGN64
 #  else
-#    define GlxArchDefines /**/
+#    if defined(AlphaArchitecture)
+/* On the Alpha we need to ensure floating point accuracy for 3D */
+#      define GlxArchDefines -mieee
+#    else
+#      define GlxArchDefines /**/
+#    endif
 #  endif
 
 #  ifndef GlxExtraDefines
