@@ -1371,32 +1371,17 @@ static void
 TDFXLoadPalette16(ScrnInfoPtr pScrn, int numColors, int *indices, LOCO *colors,
 		  short visualClass) {
   TDFXPtr pTDFX;
-  vgaHWPtr hwp;
-  int i, j, index, max;
-  unsigned char r, g, b, tmpr, tmpg, tmpb;
+  int i, index, v;
 
   TDFXTRACE("TDFXLoadPalette16 start\n");
   pTDFX = TDFXPTR(pScrn);
-  hwp = VGAHWPTR(pScrn);
   for (i=0; i<numColors; i++) {
     index=indices[i];
-    r=colors[index/2].red;
-    g=colors[index].green;
-    b=colors[index/2].blue;
-    if (index<255) max=indices[i+1]<<2;
-    else max=256;
-    for (j=index<<2; j<max; j++) {
-      do {
-	hwp->writeDacWriteAddr(hwp, j);
-	hwp->writeDacData(hwp, r);
-	hwp->writeDacData(hwp, g);
-	hwp->writeDacData(hwp, b);
-	hwp->writeDacReadAddr(hwp, j);
-	tmpr=hwp->readDacData(hwp);
-	tmpg=hwp->readDacData(hwp);
-	tmpb=hwp->readDacData(hwp);
-      } while (tmpr!=r || tmpg!=g || tmpb!=b);
-    }
+    v=(colors[index/2].red<<16)|(colors[index].green<<8)|colors[index/2].blue;
+    pTDFX->writeLong(pTDFX, DACADDR, index);
+    do {
+      pTDFX->writeLong(pTDFX, DACDATA, v);
+    } while (pTDFX->readLong(pTDFX, DACDATA)!=v);
   }
 }
 
@@ -1404,28 +1389,17 @@ static void
 TDFXLoadPalette24(ScrnInfoPtr pScrn, int numColors, int *indices, LOCO *colors,
 		  short visualClass) {
   TDFXPtr pTDFX;
-  vgaHWPtr hwp;
-  int i, index;
-  unsigned char r, g, b, tmpr, tmpg, tmpb;
+  int i, index, v;
 
   TDFXTRACE("TDFXLoadPalette24 start\n");
   pTDFX = TDFXPTR(pScrn);
-  hwp = VGAHWPTR(pScrn);
   for (i=0; i<numColors; i++) {
     index=indices[i];
-    r=colors[index].red;
-    b=colors[index].blue;
-    g=colors[index].green;
+    v=(colors[index].red<<16)|(colors[index].green<<8)|colors[index].blue;
+    pTDFX->writeLong(pTDFX, DACADDR, index);
     do {
-      hwp->writeDacWriteAddr(hwp, index);
-      hwp->writeDacData(hwp, r);
-      hwp->writeDacData(hwp, g);
-      hwp->writeDacData(hwp, b);
-      hwp->writeDacReadAddr(hwp, index);
-      tmpr=hwp->readDacData(hwp);
-      tmpg=hwp->readDacData(hwp);
-      tmpb=hwp->readDacData(hwp);
-    } while (tmpr!=r || tmpg!=g || tmpb!=b);
+      pTDFX->writeLong(pTDFX, DACDATA, v);
+    } while (pTDFX->readLong(pTDFX, DACDATA)!=v);
   }
 }
 
