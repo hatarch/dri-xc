@@ -326,11 +326,7 @@ void R128LoaderRefSymLists(void)
      * refer to.
      */
     xf86LoaderRefSymLists(vgahwSymbols,
-#ifdef USE_FB
 		      fbSymbols,
-#else
-		      cfbSymbols,
-#endif
 		      xaaSymbols,
 		      ramdacSymbols,
 #ifdef XF86DRI
