@@ -633,7 +633,7 @@ static Bool ATIDRIBufferInit( ScreenPtr pScreen )
 					      MACH64_BUFFER_COUNT,
 					      MACH64_BUFFER_SIZE,
 					      0,
-					      pATIDRIServer->bufferStart );
+					      0 );
    } else {
       pATIDRIServer->numBuffers = drmAddBufs( pATI->drmFD,
 					      MACH64_BUFFER_COUNT,
