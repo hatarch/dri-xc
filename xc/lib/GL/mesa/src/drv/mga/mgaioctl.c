@@ -286,12 +286,12 @@ void mgaWaitForVBlank( mgaContextPtr mmesa )
 
     if ( getenv("LIBGL_SYNC_REFRESH") ) {
 	/* Wait for until the next vertical blank */
-	vbl.type = DRM_VBLANK_RELATIVE;
-	vbl.sequence = 1;
+	vbl.request.type = DRM_VBLANK_RELATIVE;
+	vbl.request.sequence = 1;
     } else if ( getenv("LIBGL_THROTTLE_REFRESH") ) {
 	/* Wait for at least one vertical blank since the last call */
-	vbl.type = DRM_VBLANK_ABSOLUTE;
-	vbl.sequence = mmesa->vbl_seq + 1;
+	vbl.request.type = DRM_VBLANK_ABSOLUTE;
+	vbl.request.sequence = mmesa->vbl_seq + 1;
     } else {
 	return;
     }
@@ -303,7 +303,7 @@ void mgaWaitForVBlank( mgaContextPtr mmesa )
 	exit(1);
     }
 
-    mmesa->vbl_seq = vbl.sequence;
+    mmesa->vbl_seq = vbl.reply.sequence;
 }
 
 
