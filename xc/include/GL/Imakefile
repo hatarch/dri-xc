@@ -5,7 +5,7 @@ LinkSourceFile(glext.h, ../../extras/Mesa/include/GL)
 LinkSourceFile(osmesa.h, ../../extras/Mesa/include/GL)
 
 GLXHEADERS = gl.h glext.h glu.h glx.h glxint.h glxmd.h glxproto.h \
-	     glxtokens.h osmesa.h
+	     glxtokens.h osmesa.h glxext.h
 
 HEADERS = $(GLXHEADERS)
 
