@@ -743,6 +743,7 @@ setupSingleTMU(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
          fxMesa->TexEnv[u].magFilt = ti->magFilt;
          fxMesa->TexEnv[u].mmMode = ti->mmMode;
          fxMesa->TexEnv[u].LODblend = ti->LODblend;
+         fxMesa->TexEnv[u].LodBias = ctx->Texture.Unit[u].LodBias;
       }
       fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_PARAMS;
 
@@ -786,13 +787,15 @@ setupSingleTMU(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
           fxMesa->TexEnv[tmu].minFilt != ti->minFilt ||
           fxMesa->TexEnv[tmu].magFilt != ti->magFilt ||
           fxMesa->TexEnv[tmu].mmMode != ti->mmMode ||
-          fxMesa->TexEnv[tmu].LODblend != FXFALSE) {
+          fxMesa->TexEnv[tmu].LODblend != FXFALSE ||
+          fxMesa->TexEnv[tmu].LodBias != ctx->Texture.Unit[tmu].LodBias) {
          fxMesa->TexEnv[tmu].sClamp = ti->sClamp;
          fxMesa->TexEnv[tmu].tClamp = ti->tClamp;
          fxMesa->TexEnv[tmu].minFilt = ti->minFilt;
          fxMesa->TexEnv[tmu].magFilt = ti->magFilt;
          fxMesa->TexEnv[tmu].mmMode = ti->mmMode;
          fxMesa->TexEnv[tmu].LODblend = FXFALSE;
+         fxMesa->TexEnv[tmu].LodBias = ctx->Texture.Unit[tmu].LodBias;
          fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_PARAMS;
       }
 
@@ -1085,6 +1088,7 @@ setupDoubleTMU(tdfxContextPtr fxMesa,
     fxMesa->TexEnv[tmu0].magFilt = ti0->magFilt;
     fxMesa->TexEnv[tmu0].mmMode = ti0->mmMode;
     fxMesa->TexEnv[tmu0].LODblend = FXFALSE;
+    fxMesa->TexEnv[tmu0].LodBias = ctx->Texture.Unit[tmu0].LodBias;
     fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_PARAMS;
 
     if (shared->umaTexMemory) {
@@ -1105,6 +1109,7 @@ setupDoubleTMU(tdfxContextPtr fxMesa,
     fxMesa->TexEnv[tmu1].magFilt = ti1->magFilt;
     fxMesa->TexEnv[tmu1].mmMode = ti1->mmMode;
     fxMesa->TexEnv[tmu1].LODblend = FXFALSE;
+    fxMesa->TexEnv[tmu1].LodBias = ctx->Texture.Unit[tmu1].LodBias;
     fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_PARAMS;
 
     fxMesa->sScale0 = ti0->sScale;
