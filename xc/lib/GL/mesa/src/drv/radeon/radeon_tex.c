@@ -347,6 +347,13 @@ radeonChooseTextureFormat( GLcontext *ctx, GLint internalFormat,
    case GL_COMPRESSED_INTENSITY:
       return &_mesa_texformat_i8;
 
+   case GL_YCBCR_MESA:
+      if (type == GL_UNSIGNED_SHORT_8_8_APPLE ||
+          type == GL_UNSIGNED_BYTE)
+         return &_mesa_texformat_ycbcr;
+      else
+         return &_mesa_texformat_ycbcr_rev;
+
    default:
       _mesa_problem(ctx, "unexpected texture format in %s", __FUNCTION__);
       return NULL;
