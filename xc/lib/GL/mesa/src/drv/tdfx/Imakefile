@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/mesa/src/drv/tdfx/Imakefile,v 1.12 2000/08/25 13:42:32 dawes Exp $
+XCOMM $XFree86: xc/lib/GL/mesa/src/drv/tdfx/Imakefile,v 1.10 2000/08/04 03:51:44 tsi Exp $
 
 #include <Threads.tmpl>
 
@@ -13,17 +13,17 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 #endif
 
 #if BuildXF86DRI
-  DRI_DEFINES = GlxDefines -DFX_GLIDE3 -DDRIVERTS
+XCOMM DRI_DEFINES = GlxDefines -DFX_GLIDE3 -DFX_USE_PARGB
+ DRI_DEFINES = GlxDefines -DFX_GLIDE3
  DRI_INCLUDES = -I../../../../dri -I../../../../glx \
 		-I../../../dri \
 		-I$(TOP)/include -I$(TOP)/include/GL \
 		-I$(XF86OSSRC) -I$(SERVERSRC)/GL/dri \
 		-I$(XF86DRIVERSRC)/tdfx \
-		-I../../../include -I../.. -I../../X
+		-I../../../include -I../.. -I../../X -I../common
 #endif
 
-MESA_INCLUDES = -I. -I.. -I../../include \
-		-I../../../../dri/drm
+MESA_INCLUDES = -I. -I.. -I../../include
 
       DEFINES = $(ALLOC_DEFINES) $(DRI_DEFINES)
      INCLUDES = -I$(XLIBSRC) -I$(EXTINCSRC) $(MESA_INCLUDES) $(DRI_INCLUDES) \
@@ -53,15 +53,25 @@ MESA_INCLUDES = -I. -I.. -I../../include \
        LOOBJS =
 #endif
 
-     TDFXSRCS = tdfx_xmesa.c tdfx_init.c tdfx_inithw.c \
-		fxclip.c fxcva.c fxdd.c fxddspan.c fxddtex.c fxfastpath.c \
-		fxglidew.c fxpipeline.c fxrender.c fxsanity.c fxsetup.c \
-		fxtexman.c fxtrifuncs.c fxvsetup.c
+#     TDFXSRCS = tdfx_xmesa.c tdfx_init.c tdfx_inithw.c \
+#		fxclip.c fxcva.c fxdd.c fxddspan.c fxddtex.c fxfastpath.c \
+#		fxglidew.c fxpipeline.c fxrender.c fxsanity.c fxsetup.c \
+#		fxtexman.c fxtrifuncs.c fxvsetup.c
 
-     TDFXOBJS = tdfx_xmesa.o tdfx_init.o tdfx_inithw.o \
-		fxclip.o fxcva.o fxdd.o fxddspan.o fxddtex.o fxfastpath.o \
-		fxglidew.o fxpipeline.o fxrender.o fxsanity.o fxsetup.o \
-		fxtexman.o fxtrifuncs.o fxvsetup.o
+#     TDFXOBJS = tdfx_xmesa.o tdfx_init.o tdfx_inithw.o \
+#		fxclip.o fxcva.o fxdd.o fxddspan.o fxddtex.o fxfastpath.o \
+#		fxglidew.o fxpipeline.o fxrender.o fxsanity.o fxsetup.o \
+#		fxtexman.o fxtrifuncs.o fxvsetup.o
+
+     TDFXSRCS = tdfx_xmesa.c tdfx_context.c tdfx_screen.c tdfx_lock.c \
+		tdfx_wrapper.c tdfx_dd.c tdfx_state.c tdfx_span.c \
+		tdfx_vb.c tdfx_tris.c tdfx_render.c \
+		tdfx_pipeline.c tdfx_fastpath.c tdfx_g3ext.c
+
+     TDFXOBJS = tdfx_xmesa.o tdfx_context.o tdfx_screen.o tdfx_lock.o \
+		tdfx_wrapper.o tdfx_dd.o tdfx_state.o tdfx_span.o \
+		tdfx_vb.o tdfx_tris.o tdfx_render.o \
+		tdfx_pipeline.o tdfx_fastpath.o tdfx_g3ext.o
 
      MESASRCS = ../../aatriangle.c \
 		../../accum.c \
@@ -288,7 +298,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
          SRCS = $(LOSRCS) $(DRISRCS) $(DRMSRCS) $(TDFXSRCS) $(MESASRCS) $(ASMSRCS) $(HISRCS)
          OBJS = $(LOOBJS) $(DRIOBJS) $(DRMOBJS) $(TDFXOBJS) $(MESAOBJS) $(ASMOBJS) $(HIOBJS)
 
-REQUIREDLIBS = -lglide3x -lm
+REQUIREDLIBS = -lglide3x MathLibrary
 #if !GlxBuiltInTdfx
 REQUIREDLIBS += -L../../../.. -lGL
 #endif

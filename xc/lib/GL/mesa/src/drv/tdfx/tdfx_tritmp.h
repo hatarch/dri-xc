@@ -1,0 +1,313 @@
+
+static __inline void TAG(triangle)( GLcontext *ctx,
+				    GLuint e0, GLuint e1, GLuint e2,
+				    GLuint pv )
+{
+   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   struct vertex_buffer *VB = ctx->VB;
+   tdfxVertexPtr fxverts = TDFX_DRIVER_DATA(VB)->verts;
+   tdfxVertex *v[3];
+
+#if (IND & TDFX_OFFSET_BIT)
+   GLfloat offset;
+   GLfloat z[3];
+#endif
+
+#if (IND & (TDFX_TWOSIDE_BIT | TDFX_FLAT_BIT))
+   GLuint c[3];
+#endif
+
+   v[0] = &fxverts[e0];
+   v[1] = &fxverts[e1];
+   v[2] = &fxverts[e2];
+
+#if (IND & (TDFX_TWOSIDE_BIT | TDFX_FLAT_BIT))
+   c[0] = v[0]->ui[4];
+   c[1] = v[1]->ui[4];
+   c[2] = v[2]->ui[4];
+#endif
+
+
+#if (IND & (TDFX_TWOSIDE_BIT | TDFX_OFFSET_BIT))
+   {
+      GLfloat ex = v[0]->v.x - v[2]->v.x;
+      GLfloat ey = v[0]->v.y - v[2]->v.y;
+      GLfloat fx = v[1]->v.x - v[2]->v.x;
+      GLfloat fy = v[1]->v.y - v[2]->v.y;
+      GLfloat cc = ex*fy - ey*fx;
+
+#if (IND & TDFX_TWOSIDE_BIT)
+      {
+	 GLuint facing = ( cc > 0.0 ) ^ ctx->Polygon.FrontBit;
+	 GLubyte (*vbcolor)[4] = VB->Color[facing]->data;
+	 if (IND & TDFX_FLAT_BIT) {
+	    TDFX_COLOR( (char *)&v[0]->ui[4], vbcolor[pv] );
+	    v[2]->ui[4] = v[1]->ui[4] = v[0]->ui[4];
+	 } else {
+	    TDFX_COLOR( (char *)&v[0]->ui[4], vbcolor[e0] );
+	    TDFX_COLOR( (char *)&v[1]->ui[4], vbcolor[e1] );
+	    TDFX_COLOR( (char *)&v[2]->ui[4], vbcolor[e2] );
+	 }
+      }
+#endif
+
+#if (IND & TDFX_OFFSET_BIT)
+      {
+	 offset = ctx->Polygon.OffsetUnits;
+	 z[0] = v[0]->v.z;
+	 z[1] = v[1]->v.z;
+	 z[2] = v[2]->v.z;
+	 if (cc * cc > 1e-16) {
+	    GLfloat ez	= z[0] - z[2];
+	    GLfloat fz	= z[1] - z[2];
+	    GLfloat a	= ey*fz - ez*fy;
+	    GLfloat b	= ez*fx - ex*fz;
+	    GLfloat ic	= 1.0 / cc;
+	    GLfloat ac	= a * ic;
+	    GLfloat bc	= b * ic;
+	    if ( ac < 0.0f ) ac = -ac;
+	    if ( bc < 0.0f ) bc = -bc;
+	    offset += MAX2( ac, bc ) * ctx->Polygon.OffsetFactor;
+
+	 }
+	 v[0]->v.z += offset;
+	 v[1]->v.z += offset;
+	 v[2]->v.z += offset;
+      }
+#endif
+   }
+#elif (IND & TDFX_FLAT_BIT)
+   {
+      GLuint color = fxverts[pv].ui[4];
+      v[0]->ui[4] = color;
+      v[1]->ui[4] = color;
+      v[2]->ui[4] = color;
+   }
+#endif
+
+   tdfx_draw_triangle( fxMesa, v[0], v[1], v[2] );
+
+#if (IND & TDFX_OFFSET_BIT)
+   v[0]->v.z = z[0];
+   v[1]->v.z = z[1];
+   v[2]->v.z = z[2];
+#endif
+
+#if (IND & (TDFX_FLAT_BIT | TDFX_TWOSIDE_BIT))
+   v[0]->ui[4] = c[0];
+   v[1]->ui[4] = c[1];
+   v[2]->ui[4] = c[2];
+#endif
+
+}
+
+
+static void TAG(quad)( GLcontext *ctx, GLuint e0,
+		       GLuint e1, GLuint e2, GLuint e3,
+		       GLuint pv )
+{
+#if 0
+   TAG(triangle)( ctx, e0, e1, e3, pv );
+   TAG(triangle)( ctx, e1, e2, e3, pv );
+#else
+   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   struct vertex_buffer *VB = ctx->VB;
+   tdfxVertexPtr fxverts = TDFX_DRIVER_DATA(VB)->verts;
+   tdfxVertex *v[4];
+
+#if (IND & TDFX_OFFSET_BIT)
+   GLfloat offset;
+   GLfloat z[4];
+#endif
+
+#if (IND & (TDFX_TWOSIDE_BIT | TDFX_FLAT_BIT))
+   GLuint c[4];
+#endif
+
+   v[0] = &fxverts[e0];
+   v[1] = &fxverts[e1];
+   v[2] = &fxverts[e2];
+   v[3] = &fxverts[e3];
+
+#if (IND & (TDFX_TWOSIDE_BIT | TDFX_FLAT_BIT))
+   c[0] = v[0]->ui[4];
+   c[1] = v[1]->ui[4];
+   c[2] = v[2]->ui[4];
+   c[3] = v[3]->ui[4];
+#endif
+
+
+#if (IND & (TDFX_TWOSIDE_BIT | TDFX_OFFSET_BIT))
+   {
+      GLfloat ex = v[0]->v.x - v[2]->v.x;
+      GLfloat ey = v[0]->v.y - v[2]->v.y;
+      GLfloat fx = v[1]->v.x - v[2]->v.x;
+      GLfloat fy = v[1]->v.y - v[2]->v.y;
+      GLfloat cc = ex*fy - ey*fx;
+
+#if (IND & TDFX_TWOSIDE_BIT)
+      {
+	 GLuint facing = ( cc > 0.0 ) ^ ctx->Polygon.FrontBit;
+	 GLubyte (*vbcolor)[4] = VB->Color[facing]->data;
+	 if (IND & TDFX_FLAT_BIT) {
+	    TDFX_COLOR( (char *)&v[0]->ui[4], vbcolor[pv] );
+	    v[3]->ui[4] = v[2]->ui[4] = v[1]->ui[4] = v[0]->ui[4];
+	 } else {
+	    TDFX_COLOR( (char *)&v[0]->ui[4], vbcolor[e0] );
+	    TDFX_COLOR( (char *)&v[1]->ui[4], vbcolor[e1] );
+	    TDFX_COLOR( (char *)&v[2]->ui[4], vbcolor[e2] );
+	 }
+      }
+#endif
+
+#if (IND & TDFX_OFFSET_BIT)
+      {
+	 offset = ctx->Polygon.OffsetUnits;
+	 z[0] = v[0]->v.z;
+	 z[1] = v[1]->v.z;
+	 z[2] = v[2]->v.z;
+	 z[3] = v[3]->v.z;
+	 if (cc * cc > 1e-16) {
+	    GLfloat ez	= z[0] - z[2];
+	    GLfloat fz	= z[1] - z[2];
+	    GLfloat a	= ey*fz - ez*fy;
+	    GLfloat b	= ez*fx - ex*fz;
+	    GLfloat ic	= 1.0 / cc;
+	    GLfloat ac	= a * ic;
+	    GLfloat bc	= b * ic;
+	    if ( ac < 0.0f ) ac = -ac;
+	    if ( bc < 0.0f ) bc = -bc;
+	    offset += MAX2( ac, bc ) * ctx->Polygon.OffsetFactor;
+
+	 }
+	 v[0]->v.z += offset;
+	 v[1]->v.z += offset;
+	 v[2]->v.z += offset;
+	 v[3]->v.z += offset;
+      }
+#endif
+   }
+#elif (IND & TDFX_FLAT_BIT)
+   {
+      GLuint color = fxverts[pv].ui[4];
+      v[0]->ui[4] = color;
+      v[1]->ui[4] = color;
+      v[2]->ui[4] = color;
+      v[3]->ui[4] = color;
+   }
+#endif
+
+   LOCK_HARDWARE( fxMesa );
+   grDrawVertexArray( GR_TRIANGLE_FAN, 4, v );
+   UNLOCK_HARDWARE( fxMesa );
+
+#if (IND & TDFX_OFFSET_BIT)
+   v[0]->v.z = z[0];
+   v[1]->v.z = z[1];
+   v[2]->v.z = z[2];
+   v[3]->v.z = z[3];
+#endif
+
+#if (IND & (TDFX_FLAT_BIT | TDFX_TWOSIDE_BIT))
+   v[0]->ui[4] = c[0];
+   v[1]->ui[4] = c[1];
+   v[2]->ui[4] = c[2];
+   v[3]->ui[4] = c[3];
+#endif
+#endif
+}
+
+
+static void TAG(line)( GLcontext *ctx, GLuint v0, GLuint v1, GLuint pv )
+{
+   tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
+   tdfxVertexPtr fxVB = TDFX_DRIVER_DATA(ctx->VB)->verts;
+   float width = ctx->Line.Width;
+   GLfloat z0, z1;
+   GLuint c0, c1;
+   tdfxVertex *vert0 = &fxVB[v0];
+   tdfxVertex *vert1 = &fxVB[v1];
+
+   if ( IND & TDFX_TWOSIDE_BIT ) {
+      GLubyte (*vbcolor)[4] = ctx->VB->ColorPtr->data;
+
+      if ( IND & TDFX_FLAT_BIT ) {
+	 TDFX_COLOR( (char *)&vert0->v.color,vbcolor[pv] );
+	 *(int *)&vert1->v.color = *(int *)&vert0->v.color;
+      } else {
+	 TDFX_COLOR( (char *)&vert0->v.color,vbcolor[v0] );
+	 TDFX_COLOR( (char *)&vert1->v.color,vbcolor[v1] );
+      }
+   } else if ( IND & TDFX_FLAT_BIT ) {
+      c0 = *(GLuint *) &(vert0->v.color);
+      c1 = *(GLuint *) &(vert1->v.color);
+      *(int *)&vert0->v.color =
+	 *(int *)&vert1->v.color = *(int *)&fxVB[pv].v.color;
+   }
+
+   if ( IND & TDFX_OFFSET_BIT ) {
+      GLfloat offset = ctx->LineZoffset;
+      z0 = vert0->v.z;
+      z1 = vert1->v.z;
+      vert0->v.z += offset;
+      vert1->v.z += offset;
+   }
+
+   tdfx_draw_line( fxMesa, &fxVB[v0], &fxVB[v1], width );
+
+   if ( IND & TDFX_OFFSET_BIT ) {
+      vert0->v.z = z0;
+      vert1->v.z = z1;
+   }
+
+   if ( (IND & TDFX_FLAT_BIT) && !(IND & TDFX_TWOSIDE_BIT) ) {
+      *(GLuint *) &(vert0->v.color) = c0;
+      *(GLuint *) &(vert1->v.color) = c1;
+   }
+}
+
+
+static void TAG(points)( GLcontext *ctx, GLuint first, GLuint last )
+{
+   tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
+   struct vertex_buffer *VB = ctx->VB;
+   tdfxVertexPtr fxVB = TDFX_DRIVER_DATA(VB)->verts;
+   GLfloat sz = ctx->Point.Size * .5;
+   int i;
+
+   for ( i = first ; i <= last ; i++ ) {
+      if ( VB->ClipMask[i] == 0 ) {
+	 if ( IND & (TDFX_TWOSIDE_BIT|TDFX_OFFSET_BIT) ) {
+	    tdfxVertex tmp0 = fxVB[i];
+
+	    if ( IND & TDFX_TWOSIDE_BIT ) {
+	       GLubyte (*vbcolor)[4] = VB->ColorPtr->data;
+	       TDFX_COLOR( (char *)&tmp0.v.color, vbcolor[i] );
+	    }
+	    if ( IND & TDFX_OFFSET_BIT ) {
+	       GLfloat offset = ctx->PointZoffset;
+	       tmp0.v.z += offset;
+	    }
+
+	    tdfx_draw_point( fxMesa, &tmp0, sz );
+	 } else {
+	    tdfx_draw_point( fxMesa, &fxVB[i], sz );
+	 }
+      }
+   }
+}
+
+
+
+
+static void TAG(init)( void )
+{
+   rast_tab[IND].triangle	= TAG(triangle);
+   rast_tab[IND].quad		= TAG(quad);
+   rast_tab[IND].line		= TAG(line);
+   rast_tab[IND].points		= TAG(points);
+}
+
+
+#undef IND
+#undef TAG
