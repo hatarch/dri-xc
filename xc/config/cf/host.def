@@ -1,8 +1,8 @@
-
+#define ProjectRoot /usr/XF86-glxmisc
 #define DefaultGcc2i386Opt -O2
 #define LibraryCDebugFlags -O2
 #define BuildServersOnly YES
-#define XF86CardDrivers vga tdfx i810 mga 
+#define XF86CardDrivers vga tdfx i810 mga glint r128
 #define LinuxDistribution LinuxRedHat
 #define GccWarningOptions -Wall -Wpointer-arith -Wstrict-prototypes \
                           -Wmissing-prototypes -Wmissing-declarations \
