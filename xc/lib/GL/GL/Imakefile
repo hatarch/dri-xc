@@ -218,7 +218,7 @@ XCOMM No built-in drivers. This is the usual case.
  * for no built-in drivers.
  */
 
-REQUIREDLIBS = $(BASEREQUIREDLIBS) $(OTHERREQUIREDLIBS)
+REQUIREDLIBS = $(BASEREQUIREDLIBS) $(OTHERREQUIREDLIBS) -lXxf86vm
 
         OBJS = $(GLXOBJS) $(DRIOBJS) $(DRVOBJS) 
 #if HasSharedLibraries && !SharedLibGlxWithoutPIC

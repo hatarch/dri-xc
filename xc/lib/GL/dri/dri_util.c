@@ -59,7 +59,9 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
+#include <stdint.h>
 #include <assert.h>
+#include <stdarg.h>
 #include <unistd.h>
 #include <X11/Xlibint.h>
 #include <Xext.h>
@@ -118,42 +120,37 @@ __driUtilMessage(const char *f, ...)
 
 /*****************************************************************/
 
+
 /*
- * Return pointer to the __GLXvisualConfig specified by dpy, scrn and vid.
- * Return NULL if not found.
+ * Initialize a __GLcontextModes structure with the GLX parameters
+ * specified by the given visual ID.  Too bad that the __GLXvisualConfig
+ * and __GLcontextModes structures are so similar, but separate.
  */
-static __GLXvisualConfig *
-__driFindGlxConfig(Display *dpy, int scrn, VisualID vid)
+static GLboolean
+findConfigMode(Display *dpy, int scrn, VisualID vid, __GLcontextModes *modes)
 {
-    __GLXdisplayPrivate *priv;
-    __GLXscreenConfigs *glxScrnConfigs;
-    __GLXvisualConfig *glxConfigs;
-    int numConfigs, i;
+    const __GLXvisualConfig *config;
+    const __DRIscreen *pDRIScreen;
+    const __DRIscreenPrivate *screenPriv;
+    int i;
 
-    priv = __glXInitialize(dpy);
-    assert(priv);
+    pDRIScreen = __glXFindDRIScreen(dpy, scrn);
+    if (!pDRIScreen)
+        return GL_FALSE;
+    screenPriv = (const __DRIscreenPrivate *) pDRIScreen->private;
 
-    glxScrnConfigs = priv->screenConfigs;
-    assert(glxScrnConfigs);
-
-    numConfigs = glxScrnConfigs[scrn].numConfigs;
-    glxConfigs = glxScrnConfigs[scrn].configs;
-
-    for (i = 0; i < numConfigs; i++) {
-        if (glxConfigs[i].vid == vid) {
-            return glxConfigs +i;
+    /* Search list of configs for matching vid */
+    config = NULL;
+    for (i = 0; i < screenPriv->numConfigs; i++) {
+        if (screenPriv->configs[i].vid == vid) {
+            config = screenPriv->configs + i;
+            break;
         }
     }
-    return NULL;
-}
+    if (!config)
+        return GL_FALSE;
 
-
-/* This function comes from programs/Xserver/GL/glx/glxcmds.c
- */
-static void
-__glXFormatGLModes(__GLcontextModes *modes, const __GLXvisualConfig *config)
-{
-    /*__glXMemset(modes, 0, sizeof(__GLcontextModes));*/
+    /* return mode parameters */
     memset(modes, 0, sizeof(__GLcontextModes));
 
     modes->rgbMode = (config->rgba != 0);
@@ -187,8 +184,9 @@ __glXFormatGLModes(__GLcontextModes *modes, const __GLXvisualConfig *config)
     modes->stencilBits = config->stencilSize;
 
     modes->numAuxBuffers = 0;	/* XXX: should be picked up from the visual */
-
     modes->level = config->level;
+
+    return GL_TRUE;
 }
 
 
@@ -244,6 +242,7 @@ static Bool __driWindowExists(Display *dpy, GLXDrawable draw)
     XWindowAttributes xwa;
     int (*oldXErrorHandler)(Display *, XErrorEvent *);
 
+    XSync(dpy, GL_FALSE);
     __driWindowExistsFlag = GL_TRUE;
     oldXErrorHandler = XSetErrorHandler(__driWindowExistsErrorHandler);
     XGetWindowAttributes(dpy, draw, &xwa); /* dummy request */
@@ -261,7 +260,7 @@ static void __driGarbageCollectDrawables(void *drawHash)
 	do {
 	    __DRIdrawablePrivate *pdp = (__DRIdrawablePrivate *)pdraw->private;
 	    dpy = pdp->driScreenPriv->display;
-	    XSync(dpy, GL_FALSE);
+            /* XXX someday, use libGL's __glXWindowExists() function */
 	    if (!__driWindowExists(dpy, draw)) {
 		/* Destroy the local drawable data in the hash table, if the
 		   drawable no longer exists in the Xserver */
@@ -485,7 +484,7 @@ static Bool driBindContext2(Display *dpy, int scrn,
     */
     if (!pdp->pStamp || *pdp->pStamp != pdp->lastStamp) {
 	DRM_SPINLOCK(&psp->pSAREA->drawable_lock, psp->drawLockID);
-	__driUtilUpdateDrawableInfo(dpy, scrn, pdp);
+	__driUtilUpdateDrawableInfo(pdp);
 	DRM_SPINUNLOCK(&psp->pSAREA->drawable_lock, psp->drawLockID);
     }
 
@@ -585,8 +584,7 @@ static Bool driBindContext(Display *dpy, int scrn,
  * info.
  */
 void
-__driUtilUpdateDrawableInfo(Display *dpy, int scrn,
-                            __DRIdrawablePrivate *pdp)
+__driUtilUpdateDrawableInfo(__DRIdrawablePrivate *pdp)
 {
     __DRIscreenPrivate *psp;
     __DRIcontextPrivate *pcp = pdp->driContextPriv;
@@ -613,7 +611,7 @@ __driUtilUpdateDrawableInfo(Display *dpy, int scrn,
     DRM_SPINUNLOCK(&psp->pSAREA->drawable_lock, psp->drawLockID);
 
     if (!__driFindDrawable(psp->drawHash, pdp->draw) ||
-	!XF86DRIGetDrawableInfo(dpy, scrn, pdp->draw,
+	!XF86DRIGetDrawableInfo(pdp->display, pdp->screen, pdp->draw,
 				&pdp->index, &pdp->lastStamp,
 				&pdp->x, &pdp->y, &pdp->w, &pdp->h,
 				&pdp->numClipRects, &pdp->pClipRects,
@@ -625,7 +623,7 @@ __driUtilUpdateDrawableInfo(Display *dpy, int scrn,
 	/* Error -- eg the window may have been destroyed.  Keep going
 	 * with no cliprects.
 	 */
-	pdp->pStamp = &pdp->lastStamp; /* prevent endless loop */
+        pdp->pStamp = &pdp->lastStamp; /* prevent endless loop */
 	pdp->numClipRects = 0;
 	pdp->pClipRects = NULL;
 	pdp->numBackClipRects = 0;
@@ -639,6 +637,75 @@ __driUtilUpdateDrawableInfo(Display *dpy, int scrn,
 }
 
 /*****************************************************************/
+
+/*
+ * Called directly from glXSwapBuffers().
+ */
+static void driSwapBuffers( Display *dpy, void *drawablePrivate )
+{
+   __DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePrivate;
+   dPriv->swapBuffers(dPriv);
+   (void) dpy;
+}
+
+
+/*
+ * Called directly from a number of higher-level GLX functions.
+ */
+static int driGetSBC( Display *dpy, void *drawablePrivate, int64_t *sbc )
+{
+   __DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePrivate;
+   __DRIswapInfo  sInfo;
+   int  status;
+
+
+   status = dPriv->driScreenPriv->DriverAPI.GetSwapInfo( dPriv, & sInfo );
+   *sbc = sInfo.swap_count;
+
+   return status;
+}
+
+static int driWaitForSBC( Display * dpy, void *drawablePriv,
+			  int64_t target_sbc,
+			  int64_t * msc, int64_t * sbc )
+{
+   __DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePriv;
+
+   return dPriv->driScreenPriv->DriverAPI.WaitForSBC( dPriv, target_sbc,
+						      msc, sbc );
+}
+
+static int driWaitForMSC( Display * dpy, void *drawablePriv,
+			  int64_t target_msc,
+			  int64_t divisor, int64_t remainder,
+			  int64_t * msc, int64_t * sbc )
+{
+   __DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePriv;
+   __DRIswapInfo  sInfo;
+   int  status;
+
+
+   status = dPriv->driScreenPriv->DriverAPI.WaitForMSC( dPriv, target_msc,
+							divisor, remainder,
+							msc );
+   if ( status == 0 ) {
+      status = dPriv->driScreenPriv->DriverAPI.GetSwapInfo( dPriv, & sInfo );
+      *sbc = sInfo.swap_count;
+   }
+
+   return status;
+}
+
+static int64_t driSwapBuffersMSC( Display * dpy, void *drawablePriv,
+				  int64_t target_msc,
+				  int64_t divisor, int64_t remainder )
+{
+   __DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePriv;
+
+   return dPriv->driScreenPriv->DriverAPI.SwapBuffersMSC( dPriv, target_msc,
+							  divisor, 
+							  remainder );
+}
 
 /*
  * This is called via __DRIscreenRec's createDrawable pointer.
@@ -660,7 +727,6 @@ static void *driCreateDrawable(Display *dpy, int scrn, GLXDrawable draw,
     __DRIscreen *pDRIScreen;
     __DRIscreenPrivate *psp;
     __DRIdrawablePrivate *pdp;
-    __GLXvisualConfig *config;
     __GLcontextModes modes;
 
     pdp = (__DRIdrawablePrivate *)Xmalloc(sizeof(__DRIdrawablePrivate));
@@ -686,6 +752,8 @@ static void *driCreateDrawable(Display *dpy, int scrn, GLXDrawable draw,
     pdp->numBackClipRects = 0;
     pdp->pClipRects = NULL;
     pdp->pBackClipRects = NULL;
+    pdp->display = dpy;
+    pdp->screen = scrn;
 
     if (!(pDRIScreen = __glXFindDRIScreen(dpy, scrn))) {
 	(void)XF86DRIDestroyDrawable(dpy, scrn, pdp->draw);
@@ -699,21 +767,22 @@ static void *driCreateDrawable(Display *dpy, int scrn, GLXDrawable draw,
     pdp->driScreenPriv = psp;
     pdp->driContextPriv = &psp->dummyContextPriv;
 
-    config = __driFindGlxConfig(dpy, scrn, vid);
-    if (!config)
+    if (!findConfigMode(dpy, scrn, vid, &modes))
         return NULL;
 
-    /* convert GLXvisualConfig struct to GLcontextModes struct */
-    __glXFormatGLModes(&modes, config);
-
-    if (!(*psp->DriverAPI.CreateBuffer)(dpy, psp, pdp, &modes, isPixmap)) {
+    if (!(*psp->DriverAPI.CreateBuffer)(psp, pdp, &modes, isPixmap)) {
        (void)XF86DRIDestroyDrawable(dpy, scrn, pdp->draw);
        Xfree(pdp);
        return NULL;
     }
 
     pdraw->destroyDrawable = driDestroyDrawable;
-    pdraw->swapBuffers = psp->DriverAPI.SwapBuffers;
+    pdraw->swapBuffers = driSwapBuffers;  /* called by glXSwapBuffers() */
+    pdraw->getSBC = driGetSBC;
+    pdraw->waitForSBC = driWaitForSBC;
+    pdraw->waitForMSC = driWaitForMSC;
+    pdraw->swapBuffersMSC = driSwapBuffersMSC;
+    pdp->swapBuffers = psp->DriverAPI.SwapBuffers;
 
     return (void *) pdp;
 }
@@ -784,7 +853,6 @@ static void *driCreateContext(Display *dpy, XVisualInfo *vis,
     __DRIcontextPrivate *pcp;
     __DRIcontextPrivate *pshare = (__DRIcontextPrivate *) sharedPrivate;
     __DRIscreenPrivate *psp;
-    __GLXvisualConfig *config;
     __GLcontextModes modes;
     void *shareCtx;
 
@@ -851,13 +919,11 @@ static void *driCreateContext(Display *dpy, XVisualInfo *vis,
     /* Setup a __GLcontextModes struct corresponding to vis->visualid
      * and create the rendering context.
      */
-    config = __driFindGlxConfig(dpy, vis->screen, vis->visualid);
-    if (!config)
+    if (!findConfigMode(dpy, vis->screen, vis->visualid, &modes))
         return NULL;
 
-    __glXFormatGLModes(&modes, config);
     shareCtx = pshare ? pshare->driverPrivate : NULL;
-    if (!(*psp->DriverAPI.CreateContext)(dpy, &modes, pcp, shareCtx)) {
+    if (!(*psp->DriverAPI.CreateContext)(&modes, pcp, shareCtx)) {
         (void)XF86DRIDestroyContext(dpy, vis->screen, pcp->contextID);
         Xfree(pcp);
         return NULL;
@@ -915,7 +981,7 @@ static void driDestroyScreen(Display *dpy, int scrn, void *screenPrivate)
 
 __DRIscreenPrivate *
 __driUtilCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
-                      int numConfigs, __GLXvisualConfig *config,
+                      int numConfigs, __GLXvisualConfig *configs,
                       const struct __DriverAPIRec *driverAPI)
 {
     int directCapable;
@@ -939,6 +1005,9 @@ __driUtilCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
     psp->fullscreen = NULL;
     psp->display = dpy;
     psp->myNum = scrn;
+
+    psp->numConfigs = numConfigs;
+    psp->configs = configs;
 
     if (!XF86DRIOpenConnection(dpy, scrn, &hSAREA, &BusID)) {
 	Xfree(psp);
@@ -1005,6 +1074,20 @@ __driUtilCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
 				    &psp->ddxPatch,
 				    &driverName)) {
         fprintf(stderr, "libGL error: XF86DRIGetClientDriverName failed\n");
+	(void)drmClose(psp->fd);
+	Xfree(psp);
+	(void)XF86DRICloseConnection(dpy, scrn);
+	return NULL;
+    }
+
+    /*
+     * Get the DRI X extension version.
+     */
+    if (!XF86DRIQueryVersion(dpy,
+			     &psp->driMajor,
+			     &psp->driMinor,
+			     &psp->driPatch)) {
+        fprintf(stderr, "libGL error: XF86DRIQueryVersion failed\n");
 	(void)drmClose(psp->fd);
 	Xfree(psp);
 	(void)XF86DRICloseConnection(dpy, scrn);
@@ -1096,4 +1179,111 @@ __driUtilCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
 }
 
 
+/**
+ * Compare the current GLX API version with a driver supplied required version.
+ * 
+ * The minimum required version is compared with the API version exported by
+ * the \c __glXGetInternalVersion function (in libGL.so).
+ * 
+ * \param   required_version Minimum required internal GLX API version.
+ * \return  A tri-value return, as from strcmp is returned.  A value less
+ *          than, equal to, or greater than zero will be returned if the
+ *          internal GLX API version is less than, equal to, or greater
+ *          than \c required_version.
+ *
+ * \sa __glXGetInternalVersion, strcmp
+ */
+int driCompareGLXAPIVersion( GLuint required_version )
+{
+   static GLuint  api_ver = 0;
+
+
+   if ( api_ver == 0 ) {
+      PFNGLXGETINTERNALVERSIONPROC get_ver;
+
+      get_ver = (PFNGLXGETINTERNALVERSIONPROC)
+	  glXGetProcAddress( "__glXGetInternalVersion" );
+      api_ver = ( get_ver != NULL ) ? get_ver() : 1;
+   }
+
+
+   if ( api_ver > required_version ) {
+      return 1;
+   }
+   else if ( api_ver == required_version ) {
+      return 0;
+   }
+
+   return -1;
+}
+
+/**
+ * Calculate amount of swap interval used between GLX buffer swaps.
+ * 
+ * The usage value, on the range [0,max], is the fraction of total swap
+ * interval time used between GLX buffer swaps is calculated.
+ *
+ *            \f$p = t_d / (i * t_r)\f$
+ * 
+ * Where \f$t_d\$f is the time since the last GLX buffer swap, \f$i\f$ is the
+ * swap interval (as set by \c glXSwapIntervalSGI), and \f$t_r\f$ time
+ * required for a single vertical refresh period (as returned by \c
+ * glXGetMscRateOML).
+ * 
+ * See the documentation for the GLX_MESA_swap_frame_usage extension for more
+ * details.
+ *
+ * \param   dPriv  Pointer to the private drawable structure.
+ * \return  If less than a single swap interval time period was required
+ *          between GLX buffer swaps, a number greater than 0 and less than
+ *          1.0 is returned.  If exactly one swap interval time period is
+ *          required, 1.0 is returned, and if more than one is required then
+ *          a number greater than 1.0 will be returned.
+ *
+ * \sa glXSwapIntervalSGI, glXGetMscRateOML
+ */
+float
+driCalculateSwapUsage( __DRIdrawablePrivate *dPriv, int64_t last_swap_ust,
+		       int64_t current_ust )
+{
+   static PFNGLXGETMSCRATEOMLPROC get_msc_rate = NULL;
+   __GLXcontext *gc = __glXGetCurrentContext();
+   int32_t   n;
+   int32_t   d;
+   int       interval;
+   float     usage = 1.0;
+
+   
+   /* FIXME: Instead of caching the function, would it be possible to
+    * FIXME: cache the sync rate?
+    */
+   if ( get_msc_rate == NULL ) {
+      get_msc_rate = (PFNGLXGETMSCRATEOMLPROC)
+	  glXGetProcAddress( "glXGetMscRateOML" );
+   }
+   
+   if ( (get_msc_rate != NULL)
+	&& get_msc_rate( dPriv->display, dPriv->draw, &n, &d ) ) {
+      interval = (gc->driContext.swap_interval != 0)
+	  ? gc->driContext.swap_interval : 1;
+
+
+      /* We want to calculate
+       * (current_UST - last_swap_UST) / (interval * ms_per_refresh).  We get
+       * current_UST by calling __glXGetUST.  last_swap_UST is stored in
+       * dPriv->swap_ust.  interval has already been calculated.
+       *
+       * The only tricky part is ms_per_refresh.  ms_per_refresh is
+       * 1000 / MSC_rate.  We know the MSC_rate is n / d.  We can flip it
+       * around and say ms_per_refresh = 1000 * d / n.  Since this goes in
+       * the denominator of the final calculation, we calculate
+       * (interval * 1000 * d) and move n into the numerator.
+       */
+
+      usage = (current_ust - last_swap_ust) * n;
+      usage /= (1000 * interval * d);
+   }
+   
+   return usage;
+}
 #endif

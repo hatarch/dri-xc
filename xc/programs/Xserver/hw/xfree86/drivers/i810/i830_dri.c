@@ -324,11 +324,11 @@ I830InitVisualConfigs(ScreenPtr pScreen)
 	       pConfigs[i].redSize = 8;
 	       pConfigs[i].greenSize = 8;
 	       pConfigs[i].blueSize = 8;
-	       pConfigs[i].alphaSize = 0;
+	       pConfigs[i].alphaSize = 8;
 	       pConfigs[i].redMask = 0x00FF0000;
 	       pConfigs[i].greenMask = 0x0000FF00;
 	       pConfigs[i].blueMask = 0x000000FF;
-	       pConfigs[i].alphaMask = 0x00000000;;
+	       pConfigs[i].alphaMask = 0xFF000000;;
 	       if (accum) {
 		  pConfigs[i].accumRedSize = 16;
 		  pConfigs[i].accumGreenSize = 16;
@@ -346,7 +346,7 @@ I830InitVisualConfigs(ScreenPtr pScreen)
 		  pConfigs[i].doubleBuffer = FALSE;
 	       }
 	       pConfigs[i].stereo = FALSE;
-	       pConfigs[i].bufferSize = 24;
+	       pConfigs[i].bufferSize = 32;
 	       if (depth) {
 		  pConfigs[i].depthSize = 24;
 		  pConfigs[i].stencilSize = 8;
@@ -757,8 +757,14 @@ I830DRICloseScreen(ScreenPtr pScreen)
 {
    ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
    I830Ptr pI830 = I830PTR(pScrn);
+   I830DRIPtr pI830DRI = (I830DRIPtr) pI830->pDRIInfo->devPrivate;
 
    DPRINTF(PFX, "I830DRICloseScreen\n");
+
+   if (pI830DRI->irq) {
+       drmCtlUninstHandler(pI830->drmSubFD);
+       pI830DRI->irq = 0;
+   }
 
    I830CleanupDma(pScrn);
 

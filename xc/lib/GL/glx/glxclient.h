@@ -87,6 +87,7 @@ typedef struct __DRIdisplayRec  __DRIdisplay;
 typedef struct __DRIscreenRec   __DRIscreen;
 typedef struct __DRIcontextRec  __DRIcontext;
 typedef struct __DRIdrawableRec __DRIdrawable;
+typedef struct __DRIdriverRec   __DRIdriver;
 
 extern __DRIscreen *__glXFindDRIScreen(Display *dpy, int scrn);
 
@@ -114,6 +115,14 @@ struct __DRIdisplayRec {
     ** dereferenced in libGL.
     */
     void *private;
+
+    /*
+    ** Get the number of vertical refreshes since some point in time before
+    ** this function was first called (i.e., system start up).
+    ** 
+    ** Added with internal API version "20030317".
+    */
+    int (*getMSC)( void *priv, int64_t *msc );
 };
 
 /*
@@ -131,7 +140,7 @@ struct __DRIscreenRec {
     ** context dependent methods.
     */
     void *(*createContext)(Display *dpy, XVisualInfo *vis, void *sharedPrivate,
-			   __DRIcontext *pctx);
+			   __DRIcontext *pctx, __GLXFBConfig * fbconfig);
 
     /*
     ** Method to create the private DRI drawable data and initialize the
@@ -158,6 +167,14 @@ struct __DRIscreenRec {
     ** dereferenced in libGL.
     */
     void *private;
+
+    /*
+    ** Get the number of vertical refreshes since some point in time before
+    ** this function was first called (i.e., system start up).
+    ** 
+    ** Added with internal API version "20030317".
+    */
+    int (*getMSC)( void *priv, int64_t *msc );
 };
 
 /*
@@ -190,6 +207,14 @@ struct __DRIcontextRec {
     ** screen used to create this context.  Never dereferenced in libGL.
     */
     void *private;
+
+    /*
+    ** Used by drivers that implement the GLX_SGI_swap_control or
+    ** GLX_MESA_swap_control extension.
+    ** 
+    ** Added with internal API version "20030317".
+    */
+    unsigned swap_interval;
 };
 
 /*
@@ -214,6 +239,78 @@ struct __DRIdrawableRec {
     ** screen used to create this drawable.  Never dereferenced in libGL.
     */
     void *private;
+
+    /*
+    ** Get the number of completed swap buffers for this drawable.
+    ** 
+    ** Added with internal API version "20030317".
+    */
+    int (*getSBC)(Display *dpy, void *drawablePrivate, int64_t *sbc );
+
+    /*
+    ** Wait for the SBC to be greater than or equal target_sbc.
+    */
+    int (*waitForSBC)( Display * dpy, void *drawablePriv,
+		       int64_t target_sbc,
+		       int64_t * msc, int64_t * sbc );
+
+    /*
+    ** Wait for the MSC to equal target_msc, or, if that has already passed,
+    ** the next time (MSC % divisor) is equal to remainder.  If divisor is
+    ** zero, the function will return as soon as MSC is greater than or equal
+    ** to target_msc.
+    ** 
+    ** Added with internal API version "20030317".
+    */
+    int (*waitForMSC)( Display * dpy, void *drawablePriv,
+		       int64_t target_msc, int64_t divisor, int64_t remainder,
+		       int64_t * msc, int64_t * sbc );
+
+    /*
+    ** Like swapBuffers, but does NOT have an implicit glFlush.  Once
+    ** rendering is complete, waits until MSC is equal to target_msc, or
+    ** if that has already passed, waits until (MSC % divisor) is equal
+    ** to remainder.  If divisor is zero, the swap will happen as soon as
+    ** MSC is greater than or equal to target_msc.
+    ** 
+    ** Added with internal API version "20030317".
+    */
+    int64_t (*swapBuffersMSC)(Display *dpy, void *drawablePrivate,
+			      int64_t target_msc,
+			      int64_t divisor, int64_t remainder);
+
+    /*
+    ** Enable or disable frame usage tracking.
+    ** 
+    ** Added with internal API version "20030317".
+    */
+    int (*frameTracking)(Display *dpy, void *drawablePrivate, Bool enable);
+
+    /*
+    ** Retrieve frame usage information.
+    ** 
+    ** Added with internal API version "20030317".
+    */
+    int (*queryFrameTracking)(Display *dpy, void *drawablePrivate,
+			      int64_t * sbc, int64_t * missedFrames,
+			      float * lastMissedUsage, float * usage );
+};
+
+
+typedef void *(*CreateScreenFunc)(Display *dpy, int scrn, __DRIscreen *psc,
+                                  int numConfigs, __GLXvisualConfig *config);
+
+typedef void *(*RegisterExtensionsFunc)(void);
+
+/*
+** We keep a linked list of these structures, one per DRI device driver.
+*/
+struct __DRIdriverRec {
+   const char *name;
+   void *handle;
+   CreateScreenFunc createScreenFunc;
+   RegisterExtensionsFunc registerExtensionsFunc;
+   struct __DRIdriverRec *next;
 };
 
 /*
@@ -221,6 +318,8 @@ struct __DRIdrawableRec {
 ** dependent methods.
 */
 extern void *driCreateDisplay(Display *dpy, __DRIdisplay *pdisp);
+
+extern  __DRIdriver *driGetDriver(Display *dpy, int scrNum);
 
 extern void DRI_glXUseXFont( Font font, int first, int count, int listbase );
 
@@ -436,6 +535,11 @@ struct __GLXcontextRec {
     */
     __DRIcontext driContext;
 #endif
+    
+    /*
+    ** Added with internal API version "20030317".
+    */
+    GLXFBConfigID  fbconfigID;
 };
 
 #define __glXSetError(gc,code) \
@@ -478,8 +582,11 @@ extern void __glFreeAttributeState(__GLXcontext *);
 ** a pointer to the config data for that screen (if the screen supports GL).
 */
 typedef struct __GLXscreenConfigsRec {
-    __GLXvisualConfig *configs;
+    __GLXFBConfig *configs;
     int numConfigs;
+    __GLXvisualConfig * old_configs;
+    int numOldConfigs;
+
     const char *serverGLXexts;
     char *effectiveGLXexts;
 
@@ -550,7 +657,8 @@ extern void __glXRegisterExtensions(void);
 /* Functions for extending the GLX API: */
 extern void *__glXRegisterGLXFunction(const char *funcName, void *funcAddr);
 extern void __glXRegisterGLXExtensionString(const char *extName);
-
+typedef void * (* PFNGLXREGISTERGLXFUNCTIONPROC) ( const char * funcName,
+						   void * funcAdd );
 
 /************************************************************************/
 
@@ -634,48 +742,6 @@ extern void __glXInitVertexArrayState(__GLXcontext*);
 */
 extern void __glXClientInfo (  Display *dpy, int opcode );
 
-/*
-** Size routines.  These determine how much data needs to be transfered
-** based on the clients arguments.  If an enumerant or other value
-** is illegal these procedures return 0.
-*/
-extern GLint __glCallLists_size(GLint, GLenum);
-extern GLint __glColorTableParameterfv_size(GLenum);
-extern GLint __glColorTableParameteriv_size(GLenum);
-extern GLint __glConvolutionParameterfv_size(GLenum);
-extern GLint __glConvolutionParameteriv_size(GLenum);
-extern GLint __glDrawPixels_size(GLenum, GLenum, GLint, GLint);
-extern GLint __glReadPixels_size(GLenum, GLenum, GLint, GLint);
-extern GLint __glLightModelfv_size(GLenum);
-extern GLint __glLightModeliv_size(GLenum);
-extern GLint __glLightfv_size(GLenum);
-extern GLint __glLightiv_size(GLenum);
-extern GLint __glMaterialfv_size(GLenum);
-extern GLint __glMaterialiv_size(GLenum);
-extern GLint __glFogfv_size(GLenum);
-extern GLint __glFogiv_size(GLenum);
-extern GLint __glTexImage1D_size(GLenum, GLenum, GLint);
-extern GLint __glTexImage2D_size(GLenum, GLenum, GLint, GLint);
-extern GLint __glTexImage3D_size(GLenum, GLenum, GLint, GLint, GLint);
-extern GLint __glTexEnvfv_size(GLenum);
-extern GLint __glTexEnviv_size(GLenum);
-extern GLint __glTexGenfv_size(GLenum);
-extern GLint __glTexGendv_size(GLenum);
-extern GLint __glTexGeniv_size(GLenum);
-extern GLint __glTexParameterfv_size(GLenum);
-extern GLint __glTexParameteriv_size(GLenum);
-extern GLint __glGetMaterialfv_size(GLenum);
-extern GLint __glGetMaterialiv_size(GLenum);
-extern GLint __glGetLightfv_size(GLenum);
-extern GLint __glGetLightiv_size(GLenum);
-extern GLint __glGetTexParameterfv_size(GLenum);
-extern GLint __glGetTexParameteriv_size(GLenum);
-extern GLint __glGetTexEnvfv_size(GLenum);
-extern GLint __glGetTexEnviv_size(GLenum);
-extern GLint __glGetTexGenfv_size(GLenum);
-extern GLint __glGetTexGendv_size(GLenum);
-extern GLint __glGetTexGeniv_size(GLenum);
-
 /************************************************************************/
 
 /*
@@ -700,6 +766,27 @@ extern void _XSend(Display*, const void*, long);
 #endif
 
 
+extern void __glXInitializeVisualConfigFromTags( __GLXFBConfig *config,
+    int count, const INT32 *bp, Bool tagged_only, Bool two_part_tags );
+
+extern char *__glXInternalQueryServerString( Display *dpy, int opcode,
+    int screen, int name );
+
 extern char *__glXstrdup(const char *str);
+
+
+extern const char __glXGLClientExtensions[];
+extern char *__glXCombineExtensionStrings( const char *cext_string,
+    const char *sext_string );
+
+/* Determine the internal API version */
+typedef int (* PFNGLXGETINTERNALVERSIONPROC) ( void );
+extern int __glXGetInternalVersion(void);
+
+extern Bool __glXWindowExists(Display *dpy, GLXDrawable draw);
+
+/* Get the unadjusted system time */
+typedef int (* PFNGLXGETUSTPROC) ( int64_t * ust );
+extern int __glXGetUST( int64_t * ust );
 
 #endif /* !__GLX_client_h__ */
