@@ -518,7 +518,6 @@ typedef struct {
     int               perctx_sarea_size;
 #endif
 #endif
-    CARD32            gen_int_cntl;
 
 				/* XVideo */
     XF86VideoAdaptorPtr adaptor;
