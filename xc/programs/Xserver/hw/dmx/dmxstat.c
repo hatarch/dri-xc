@@ -84,7 +84,7 @@ void dmxStatActivate(const char *interval, const char *displays)
     dmxStatDisplays = (displays ? atoi(displays) : 0);
 
     if (dmxStatInterval < 1000) dmxStatInterval = 1000;
-    if (dmxStatDisplays < 0) dmxStatDisplays = 0;
+    if (dmxStatDisplays < 0)    dmxStatDisplays = 0;
 }
 
 DMXStatInfo *dmxStatAlloc(void)

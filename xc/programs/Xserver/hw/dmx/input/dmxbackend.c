@@ -104,18 +104,19 @@ static int dmxBackendSameDisplay(myPrivate *priv)
 
 static void *dmxBackendTestEvents(DMXScreenInfo *dmxScreen, void *closure)
 {
-    if (XPending(dmxScreen->display)) return dmxScreen;
+    XEvent *X = (XEvent *)closure;
+    
+    if (XCheckMaskEvent(dmxScreen->display, ~ExposureMask, X))
+        return dmxScreen;
     return NULL;
 }
 
 static void *dmxBackendTestMotionEvent(DMXScreenInfo *dmxScreen, void *closure)
 {
-    XEvent N;
-    
-    if (XPending(dmxScreen->display)) {
-        XPeekEvent(dmxScreen->display, &N);
-        if (N.type == MotionNotify) return dmxScreen;
-    }
+    XEvent *X = (XEvent *)closure;
+
+    if (XCheckTypedEvent(dmxScreen->display, MotionNotify, X))
+        return dmxScreen;
     return NULL;
 }
 
@@ -124,20 +125,20 @@ static DMXScreenInfo *dmxBackendGetEvent(myPrivate *priv, XEvent *X)
     DMXScreenInfo *dmxScreen;
 
     if ((dmxScreen = dmxPropertyIterate(priv->backendScreen,
-                                        dmxBackendTestEvents, NULL))) {
-        XNextEvent(dmxScreen->display, X);
+                                        dmxBackendTestEvents, X)))
         return dmxScreen;
-    }
     return NULL;
 }
 
 static DMXScreenInfo *dmxBackendPendingMotionEvent(myPrivate *priv)
 {
     DMXScreenInfo *dmxScreen;
+    XEvent        N;
 
     if ((dmxScreen = dmxPropertyIterate(priv->backendScreen,
-                                        dmxBackendTestMotionEvent, NULL))) {
-            return dmxScreen;
+                                        dmxBackendTestMotionEvent, &N))) {
+        XPutBackEvent(dmxScreen->display, &N);
+        return dmxScreen;
     }
     return NULL;
 }
