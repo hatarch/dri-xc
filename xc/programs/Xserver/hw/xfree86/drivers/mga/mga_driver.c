@@ -149,7 +149,6 @@ static void	MGARestore(ScrnInfoPtr pScrn);
 static Bool	MGAModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode);
 
 
-
 /* 
  * This contains the functions needed by the server after loading the
  * driver module.  It must be supplied, and gets added the driver list by
@@ -1063,8 +1062,6 @@ VgaIOEnable(void *arg)
 }
 #endif /* DISABLE_VGA_IO */
 
-extern xf86MonPtr ConfiguredMonitor;
-
 void
 MGAProbeDDC(ScrnInfoPtr pScrn, int index)
 {
@@ -1260,6 +1257,7 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
     /* Set the bits per RGB for 8bpp mode */
     if (pScrn->depth == 8) 
 	pScrn->rgbBits = 8;
+
 
     /*
      * Set the Chipset and ChipRev, allowing config file entries to

@@ -49,7 +49,6 @@
 
 #include "mga_bios.h"
 #include "mga_reg.h"
-#include "mga_macros.h"
 #include "mga.h"
 
 #include "xf86DDC.h"
@@ -745,8 +744,6 @@ MGA3026Restore(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, MGARegPtr mgaReg,
 	int i;
 	MGAPtr pMga = MGAPTR(pScrn);
 
-	CHECK_DMA_QUIESCENT( pMga, pScrn );
-
 	/*
 	 * Code is needed to get things back to bank zero.
 	 */
@@ -824,8 +821,6 @@ MGA3026Save(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, MGARegPtr mgaReg,
 	int i;
 	MGAPtr pMga = MGAPTR(pScrn);
 	
-	CHECK_DMA_QUIESCENT( pMga, pScrn );
-
 	/* Allocate the DacRegs space if not done already */
 	if (mgaReg->DacRegs == NULL) {
 		mgaReg->DacRegs = xnfcalloc(DACREGSIZE, 1);
