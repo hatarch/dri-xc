@@ -27,6 +27,14 @@ DependSubdirs($(SUBDIRS))
      LIBNAME = GL
      SOREV   = $(SOGLREV)
 
+#if 0
+        LOWSRC = lowpc.c
+	LOWOBJ = lowpc.o
+
+	HISRC = highpc.c
+	HIOBJ = highpc.o
+#endif
+
      GLXOBJS = glx/?*.o
     GLXUOBJS = glx/unshared/?*.o
     GLXDOBJS = glx/debugger/?*.o
@@ -98,6 +106,87 @@ DRIMESADONES = mesa/dri/DONE
     DRVDONES = $(TDFXDONES) $(MESADONES) $(DRIMESADONES) $(DRMDONES)
 
  REQUIREDLIBS += -lglide3x
+
+#elif GlxBuiltInI810
+
+     DRMOBJS = dri/drm/?*.o
+    DRMUOBJS = dri/drm/unshared/?*.o
+    DRMDOBJS = dri/drm/debugger/?*.o
+    DRMPOBJS = dri/drm/profiled/?*.o
+    DRMDONES = dri/drm/DONE
+
+    I810OBJS = mesa/src/drv/i810/?*.o
+   I810UOBJS = mesa/src/drv/i810/unshared/?*.o
+   I810DOBJS = mesa/src/drv/i810/debugger/?*.o
+   I810POBJS = mesa/src/drv/i810/profiled/?*.o
+   I810DONES = mesa/src/drv/i810/DONE
+
+    COMMONOBJS = mesa/src/drv/common/?*.o
+   COMMONUOBJS = mesa/src/drv/common/unshared/?*.o
+   COMMONDOBJS = mesa/src/drv/common/debugger/?*.o
+   COMMONPOBJS = mesa/src/drv/common/profiled/?*.o
+   COMMONDONES = mesa/src/drv/common/DONE
+
+    MESAOBJS = mesa/src/?*.o mesa/src/X86/?*.o
+   MESAUOBJS = mesa/src/unshared/?*.o mesa/src/X86/unshared/?*.o
+   MESADOBJS = mesa/src/debugger/?*.o mesa/src/X86/debugger/?*.o
+   MESAPOBJS = mesa/src/profiled/?*.o mesa/src/X86/profiled/?*.o
+   MESADONES = mesa/src/DONE mesa/src/X86/DONE
+
+ DRIMESAOBJS = mesa/dri/?*.o
+DRIMESAUOBJS = mesa/dri/unshared/?*.o
+DRIMESADOBJS = mesa/dri/debugger/?*.o
+DRIMESAPOBJS = mesa/dri/profiled/?*.o
+DRIMESADONES = mesa/dri/DONE
+
+     DRVOBJS = $(I810OBJS) $(COMMONOBJS) $(MESAOBJS) $(DRIMESAOBJS) $(DRMOBJS)
+    DRVUOBJS = $(I810UOBJS) $(COMMONUOBJS) $(MESAUOBJS) $(DRIMESAUOBJS) $(DRMUOBJS)
+    DRVDOBJS = $(I810DOBJS) $(COMMONDOBJS) $(MESADOBJS) $(DRIMESADOBJS) $(DRMDOBJS)
+    DRVPOBJS = $(I810POBJS) $(COMMONPOBJS) $(MESAPOBJS) $(DRIMESAPOBJS) $(DRMPOBJS)
+    DRVDONES = $(I810DONES) $(COMMONDONES) $(MESADONES) $(DRIMESADONES) $(DRMDONES)
+
+
+
+
+#elif GlxBuiltInMga
+
+     DRMOBJS = dri/drm/?*.o
+    DRMUOBJS = dri/drm/unshared/?*.o
+    DRMDOBJS = dri/drm/debugger/?*.o
+    DRMPOBJS = dri/drm/profiled/?*.o
+    DRMDONES = dri/drm/DONE
+
+    MGAOBJS = mesa/src/drv/mga/?*.o
+   MGAUOBJS = mesa/src/drv/mga/unshared/?*.o
+   MGADOBJS = mesa/src/drv/mga/debugger/?*.o
+   MGAPOBJS = mesa/src/drv/mga/profiled/?*.o
+   MGADONES = mesa/src/drv/mga/DONE
+
+    COMMONOBJS = mesa/src/drv/common/?*.o
+   COMMONUOBJS = mesa/src/drv/common/unshared/?*.o
+   COMMONDOBJS = mesa/src/drv/common/debugger/?*.o
+   COMMONPOBJS = mesa/src/drv/common/profiled/?*.o
+   COMMONDONES = mesa/src/drv/common/DONE
+
+    MESAOBJS = mesa/src/?*.o mesa/src/X86/?*.o
+   MESAUOBJS = mesa/src/unshared/?*.o mesa/src/X86/unshared/?*.o
+   MESADOBJS = mesa/src/debugger/?*.o mesa/src/X86/debugger/?*.o
+   MESAPOBJS = mesa/src/profiled/?*.o mesa/src/X86/profiled/?*.o
+   MESADONES = mesa/src/DONE mesa/src/X86/DONE
+
+ DRIMESAOBJS = mesa/dri/?*.o
+DRIMESAUOBJS = mesa/dri/unshared/?*.o
+DRIMESADOBJS = mesa/dri/debugger/?*.o
+DRIMESAPOBJS = mesa/dri/profiled/?*.o
+DRIMESADONES = mesa/dri/DONE
+
+     DRVOBJS = $(MGAOBJS) $(COMMONOBJS) $(MESAOBJS) $(DRIMESAOBJS) $(DRMOBJS)
+    DRVUOBJS = $(MGAUOBJS) $(COMMONUOBJS) $(MESAUOBJS) $(DRIMESAUOBJS) $(DRMUOBJS)
+    DRVDOBJS = $(MGADOBJS) $(COMMONDOBJS) $(MESADOBJS) $(DRIMESADOBJS) $(DRMDOBJS)
+    DRVPOBJS = $(MGAPOBJS) $(COMMONPOBJS) $(MESAPOBJS) $(DRIMESAPOBJS) $(DRMPOBJS)
+    DRVDONES = $(MGADONES) $(COMMONDONES) $(MESADONES) $(DRIMESADONES) $(DRMDONES)
+
+
 #elif GlxBuiltInMesa
 #ifndef GlxDriverUsesMesa
      DRVOBJS = mesa/src/?*.o mesa/src/X/?*.o
@@ -113,16 +202,25 @@ DRIMESADONES = mesa/dri/DONE
 #ifdef OS2Architecture
         OBJS = $(LIBNAME).a
 #else
-       OBJS = $(GLXOBJS)  $(DRIOBJS)   $(DRVOBJS)
+       OBJS = $(LOWOBJ) $(GLXOBJS) $(DRIOBJS) $(DRVOBJS) $(HIOBJ)
 #endif
 #if HasSharedLibraries
+#if 1
        UOBJS = $(GLXUOBJS) $(DRIUOBJS) $(DRVUOBJS)
+#else
+       UOBJS = $(OBJS)
+#endif
 #else
        UOBJS = $(OBJS)
 #endif
        DOBJS = $(GLXDOBJS) $(DRIDOBJS) $(DRVDOBJS)
        POBJS = $(GLXPOBJS) $(DRIPOBJS) $(DRVPOBJS)
        DONES = $(GLXDONES) $(DRIDONES) $(DRVDONES)
+
+#if 0
+SubdirLibraryRule(highpc.o lowpc.o)
+NormalLintTarget(highpc.c lowpc.c)
+#endif
 
 #if LocalThreads
   THREADOBJS = $(THREADS_LIBS)

@@ -37,15 +37,19 @@ typedef struct i810_context_t *i810ContextPtr;
 
 #include "types.h"
 #include "i810_init.h"
-#include "i810_sarea.h"
+#include "drm.h"
 
 #include "i810tex.h"
 #include "i810vb.h"
 
 
 
-#define I810_FALLBACK_TEXTURE   0x1
-#define I810_FALLBACK_BUFFER    0x2
+#define I810_FALLBACK_TEXTURE        0x1
+#define I810_FALLBACK_DRAW_BUFFER    0x2
+#define I810_FALLBACK_READ_BUFFER    0x4
+#define I810_FALLBACK_COLORMASK      0x8  
+#define I810_FALLBACK_STIPPLE        0x10  
+#define I810_FALLBACK_SPECULAR       0x20 
 
 
 
@@ -56,7 +60,7 @@ typedef struct i810_context_t *i810ContextPtr;
 /* for i810ctx.dirty - manage driver->hw state changes, including
  * lost contexts.
  */
-#define I810_REQUIRE_QUIESCENT 0x1
+#define I810_WAIT_AGE          0x1
 #define I810_UPLOAD_TEX0IMAGE  0x2
 #define I810_UPLOAD_TEX1IMAGE  0x4
 #define I810_UPLOAD_CTX        0x8
@@ -125,24 +129,45 @@ struct i810_context_t {
 
    /* DRI stuff
     */
+   drmBufPtr  dma_buffer;
+   drmBufPtr  vertex_dma_buffer;
+
    GLframebuffer *glBuffer;
    
+   /* Two flags to keep track of fallbacks.
+    */
+   GLuint IndirectTriangles;
    GLuint Fallback;
+
+
    GLuint needClip;
 
    /* These refer to the current draw (front vs. back) buffer:
     */
-   int drawOffset;		/* draw buffer address in agp space */
+   char *drawMap;		/* draw buffer address in virtual mem */
+   char *readMap;	
    int drawX;			/* origin of drawable in draw buffer */
    int drawY;
    GLuint numClipRects;		/* cliprects for that buffer */
    XF86DRIClipRectPtr pClipRects;
 
-
    int lastSwap;
+   int secondLastSwap;
    int texAge;
+   int ctxAge;
+   int dirtyAge;
+   int any_contend;		/* throttle me harder */
 
-   XF86DRIClipRectRec draw_rect;
+   int scissor;
+
+   int lines_are_tris;		/* not used */
+   int horiz_line_stipple;
+   int vert_line_stipple;
+
+   int poly_stipple;
+
+   drm_clip_rect_t draw_rect;
+   drm_clip_rect_t scissor_rect;
 
    drmContext hHWContext;
    drmLock *driHwLock;
@@ -152,7 +177,7 @@ struct i810_context_t {
    __DRIdrawablePrivate *driDrawable;
    __DRIscreenPrivate *driScreen;
    i810ScreenPrivate *i810Screen; 
-   I810SAREAPriv *sarea;
+   drm_i810_sarea_t *sarea;
 };
 
 
@@ -161,7 +186,7 @@ struct i810_context_t {
  */
 #define I810_DEBUG 0   
 #ifndef I810_DEBUG
-/*  #warning "Debugging enabled - expect reduced performance" */
+#warning "Debugging enabled - expect reduced performance"
 extern int I810_DEBUG;
 #endif
 
@@ -176,6 +201,7 @@ extern int I810_DEBUG;
 #define DEBUG_VALIDATE_RING  0x800
 #define DEBUG_VERBOSE_LRU    0x1000
 #define DEBUG_VERBOSE_DRI    0x2000
+#define DEBUG_VERBOSE_IOCTL  0x4000
 
 
 

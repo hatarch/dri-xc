@@ -142,6 +142,7 @@ typedef struct _TDFXRec {
   Bool NoAccel;
   DGAModePtr DGAModes;
   Bool DGAactive;
+  Bool initDone;
   int DGAViewportStatus;
   int cursorOffset;
   int fbOffset;
@@ -187,6 +188,10 @@ typedef struct {
 #define TDFX_DEPTH 2
 
 #define TDFX2XCUTOFF 135000
+
+#ifndef PCI_CHIP_VOODOOEXP
+#define PCI_CHIP_VOODOOEXP 9
+#endif
 
 extern Bool TDFXAccelInit(ScreenPtr pScreen);
 extern Bool TDFXCursorInit(ScreenPtr pScreen);

@@ -47,16 +47,21 @@ struct __XMESAapiRec {
     GLboolean    (*InitDriver)(__DRIscreenPrivate *driScrnPriv);
     void         (*ResetDriver)(__DRIscreenPrivate *driScrnPriv);
     XMesaVisual  (*CreateVisual)(XMesaDisplay *display,
-				 XMesaVisualInfo visinfo,
-				 GLboolean rgb_flag,
-				 GLboolean alpha_flag,
-				 GLboolean db_flag,
-				 GLboolean stereo_flag,
-				 GLboolean ximage_flag,
-				 GLint depth_size,
-				 GLint stencil_size,
-				 GLint accum_size,
-				 GLint level);
+                                 XMesaVisualInfo visinfo,
+                                 GLboolean rgb_flag,
+                                 GLboolean alpha_flag,
+                                 GLboolean db_flag,
+                                 GLboolean stereo_flag,
+                                 GLboolean ximage_flag,
+                                 GLint depth_size,
+                                 GLint stencil_size,
+                                 GLint accum_red_size,
+                                 GLint accum_green_size,
+                                 GLint accum_blue_size,
+                                 GLint accum_alpha_size,
+                                 GLint num_samples,
+                                 GLint level,
+                                 GLint visualCaveat );
     void         (*DestroyVisual)(XMesaVisual v);
     XMesaContext (*CreateContext)(XMesaVisual v, XMesaContext share_list,
 				  __DRIcontextPrivate *driContextPriv);

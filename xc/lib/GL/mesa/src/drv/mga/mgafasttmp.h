@@ -87,6 +87,8 @@ static void TAG(mga_setup_full)( struct vertex_buffer *VB, GLuint do_cliptest )
 	    STRIDE_F(tex0_data, tex0_stride);
 	 }
 	 if (TYPE & MGA_TEX1_BIT) {
+	    /* Hits a second cache line.
+	     */
 	    f[CLIP_S1] = tex1_data[0];
 	    f[CLIP_T1] = tex1_data[1];
 	    STRIDE_F(tex1_data, tex1_stride);

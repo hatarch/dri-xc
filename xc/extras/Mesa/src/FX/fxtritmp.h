@@ -66,7 +66,9 @@ static void TAG(fx_tri)(GLcontext *ctx, GLuint e1, GLuint e2, GLuint e3, GLuint 
 	 GLuint facing = (c<0.0) ^ ctx->Polygon.FrontBit;
 	 GLubyte (*color)[4] = VB->Color[facing]->data;
 	 if (IND & FX_FLAT) {
-	    FX_VB_COLOR(fxMesa, color[pv]);
+	    GOURAUD2(v1,color[pv]); 
+	    GOURAUD2(v2,color[pv]); 
+	    GOURAUD2(v3,color[pv]); 
 	 } else {
 	    GOURAUD2(v1,color[e1]); 
 	    GOURAUD2(v2,color[e2]); 
@@ -103,7 +105,9 @@ static void TAG(fx_tri)(GLcontext *ctx, GLuint e1, GLuint e2, GLuint e3, GLuint 
    }
    else if (IND & FX_FLAT) {
       GLubyte (*color)[4] = VB->Color[0]->data;
-      FX_VB_COLOR(fxMesa, color[pv]);
+      GOURAUD2(v1,color[pv]); 
+      GOURAUD2(v2,color[pv]); 
+      GOURAUD2(v3,color[pv]); 
    }
 
    if (IND & FX_FRONT_BACK) {
@@ -168,7 +172,10 @@ static void TAG(fx_quad)(GLcontext *ctx, GLuint e1, GLuint e2, GLuint e3,
 	 GLuint facing = (c<0.0) ^ ctx->Polygon.FrontBit;
 	 GLubyte (*color)[4] = VB->Color[facing]->data;
 	 if (IND & FX_FLAT) {
-	    FX_VB_COLOR(fxMesa, color[pv]);
+	    GOURAUD2(v1,color[pv]); 
+	    GOURAUD2(v2,color[pv]); 
+	    GOURAUD2(v3,color[pv]); 
+	    GOURAUD2(v4,color[pv]); 
 	 } else {
 	    GOURAUD2(v1,color[e1]); 
 	    GOURAUD2(v2,color[e2]); 
@@ -206,7 +213,10 @@ static void TAG(fx_quad)(GLcontext *ctx, GLuint e1, GLuint e2, GLuint e3,
    }
    else if (IND & FX_FLAT) {
       GLubyte (*color)[4] = VB->Color[0]->data;
-      FX_VB_COLOR(fxMesa, color[pv]);
+      GOURAUD2(v1,color[pv]); 
+      GOURAUD2(v2,color[pv]); 
+      GOURAUD2(v3,color[pv]); 
+      GOURAUD2(v4,color[pv]); 
    }
 
    if (IND & FX_FRONT_BACK) {
@@ -291,7 +301,7 @@ static void TAG(fx_line)(GLcontext *ctx, GLuint e1, GLuint e2, GLuint pv)
    fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
    struct vertex_buffer *VB=ctx->VB;
    fxVertex *gWin = FX_DRIVER_DATA(VB)->verts;
-   GLubyte (* const color)[4] = VB->Color[0]->data;
+   GLubyte (* const color)[4] = VB->ColorPtr->data;
    GrVertex *v1 = (GrVertex *)gWin[e1].f; 
    GrVertex *v2 = (GrVertex *)gWin[e2].f;
    GLfloat w = ctx->Line.Width*.5;
