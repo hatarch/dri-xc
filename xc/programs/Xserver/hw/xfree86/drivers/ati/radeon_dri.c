@@ -1129,7 +1129,7 @@ static void RADEONDRIIrqInit(RADEONInfoPtr info, ScreenPtr pScreen)
 	    ((pciConfigPtr)info->PciInfo->thisCard)->devnum,
 	    ((pciConfigPtr)info->PciInfo->thisCard)->funcnum);
 
-	if ((drmCtlInstHandler(info->drmFD, info->irq)) != 0) {
+	if (drmCtlInstHandler(info->drmFD, info->irq) != 0) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 		       "[drm] failure adding irq handler, "
 		       "there is a device already using that irq\n"
