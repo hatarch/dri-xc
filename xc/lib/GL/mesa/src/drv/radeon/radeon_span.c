@@ -260,6 +260,7 @@ do {									\
  * Stencil buffer
  */
 
+#if 0
 /* 24 bit depth, 8 bit stencil depthbuffer functions
  */
 #define WRITE_STENCIL( _x, _y, d )					\
@@ -281,7 +282,7 @@ do {									\
 
 #define TAG(x) radeon##x##_24_8
 #include "stenciltmp.h"
-
+#endif
 
 
 void radeonDDInitSpanFuncs( GLcontext *ctx )

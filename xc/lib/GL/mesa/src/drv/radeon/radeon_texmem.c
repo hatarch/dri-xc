@@ -323,12 +323,7 @@ static void radeonUploadSubImage( radeonContextPtr rmesa,
    GLint texelsPerDword = 0;
    GLint imageX, imageY, imageWidth, imageHeight;
    GLint blitX, blitY, blitWidth, blitHeight;
-   GLint imageRows, blitRows;
-   GLint remaining;
-   GLint format, dwords;
-   CARD32 pitch, offset;
-   drmBufPtr buffer;
-   CARD32 *dst;
+   GLuint format, pitch, offset;
    GLint ret;
 
    if ( RADEON_DEBUG & DEBUG_VERBOSE_TEXTURE ) {
