@@ -298,6 +298,7 @@ extern int I830_DEBUG;
 #define DEBUG_SANITY    0x200
 #define DEBUG_SYNC      0x400
 #define DEBUG_SLEEP     0x800
+#define DEBUG_PIXEL     0x1000
 
 
 #define PCI_CHIP_845_G			0x2562

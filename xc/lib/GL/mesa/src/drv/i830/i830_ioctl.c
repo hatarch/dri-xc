@@ -980,7 +980,7 @@ GLuint i830AgpOffsetFromVirtual( i830ContextPtr imesa, const GLvoid *pointer )
    if (offset < 0 || offset > imesa->i830Screen->tex.size)
       return ~0;
    else
-      return /* imesa->i830Screen->agp_texture_offset + */ offset;
+      return imesa->i830Screen->textureOffset + offset;
 }
 
 

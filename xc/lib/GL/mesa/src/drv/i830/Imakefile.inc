@@ -36,6 +36,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src -I$(MESADRVSRCDIR)/common \
      I830SRCS = $(MESADRVI830BUILDDIR)i830_context.c \
 		$(MESADRVI830BUILDDIR)i830_debug.c \
 		$(MESADRVI830BUILDDIR)i830_ioctl.c \
+		$(MESADRVI830BUILDDIR)i830_pixel.c \
 		$(MESADRVI830BUILDDIR)i830_render.c \
 		$(MESADRVI830BUILDDIR)i830_screen.c \
 		$(MESADRVI830BUILDDIR)i830_span.c \
@@ -49,6 +50,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src -I$(MESADRVSRCDIR)/common \
      I830OBJS = $(MESADRVI830BUILDDIR)i830_context.o \
 		$(MESADRVI830BUILDDIR)i830_debug.o \
 		$(MESADRVI830BUILDDIR)i830_ioctl.o \
+		$(MESADRVI830BUILDDIR)i830_pixel.o \
 		$(MESADRVI830BUILDDIR)i830_render.o \
 		$(MESADRVI830BUILDDIR)i830_screen.o \
 		$(MESADRVI830BUILDDIR)i830_span.o \
@@ -62,6 +64,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src -I$(MESADRVSRCDIR)/common \
     I830UOBJS = $(MESADRVI830BUILDDIR)unshared/i830_context.o \
 		$(MESADRVI830BUILDDIR)unshared/i830_debug.o \
 		$(MESADRVI830BUILDDIR)unshared/i830_ioctl.o \
+		$(MESADRVI830BUILDDIR)unshared/i830_pixel.o \
 		$(MESADRVI830BUILDDIR)unshared/i830_render.o \
 		$(MESADRVI830BUILDDIR)unshared/i830_screen.o \
 		$(MESADRVI830BUILDDIR)unshared/i830_span.o \
@@ -75,6 +78,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src -I$(MESADRVSRCDIR)/common \
     I830DOBJS = $(MESADRVI830BUILDDIR)debugger/i830_context.o \
 		$(MESADRVI830BUILDDIR)debugger/i830_debug.o \
 		$(MESADRVI830BUILDDIR)debugger/i830_ioctl.o \
+		$(MESADRVI830BUILDDIR)debugger/i830_pixel.o \
 		$(MESADRVI830BUILDDIR)debugger/i830_render.o \
 		$(MESADRVI830BUILDDIR)debugger/i830_screen.o \
 		$(MESADRVI830BUILDDIR)debugger/i830_span.o \
@@ -88,6 +92,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src -I$(MESADRVSRCDIR)/common \
     I830POBJS = $(MESADRVI830BUILDDIR)profiled/i830_context.o \
 		$(MESADRVI830BUILDDIR)profiled/i830_debug.o \
 		$(MESADRVI830BUILDDIR)profiled/i830_ioctl.o \
+		$(MESADRVI830BUILDDIR)profiled/i830_pixel.o \
 		$(MESADRVI830BUILDDIR)profiled/i830_render.o \
 		$(MESADRVI830BUILDDIR)profiled/i830_screen.o \
 		$(MESADRVI830BUILDDIR)profiled/i830_span.o \
@@ -102,6 +107,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src -I$(MESADRVSRCDIR)/common \
 LinkSourceFile(i830_context.c, $(MESADRVSRCDIR)/i830)
 LinkSourceFile(i830_debug.c, $(MESADRVSRCDIR)/i830)
 LinkSourceFile(i830_ioctl.c, $(MESADRVSRCDIR)/i830)
+LinkSourceFile(i830_pixel.c, $(MESADRVSRCDIR)/i830)
 LinkSourceFile(i830_render.c, $(MESADRVSRCDIR)/i830)
 LinkSourceFile(i830_screen.c, $(MESADRVSRCDIR)/i830)
 LinkSourceFile(i830_span.c, $(MESADRVSRCDIR)/i830)

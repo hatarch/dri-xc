@@ -158,6 +158,7 @@ static const char * const card_extensions[] =
    "GL_EXT_texture_lod_bias",
    "GL_IBM_texture_mirrored_repeat",
    "GL_INGR_blend_func_separate",
+   "GL_MESA_pack_invert",
    "GL_MESA_ycbcr_texture",
    "GL_NV_texture_rectangle",
    "GL_SGIS_generate_mipmap",
@@ -199,6 +200,7 @@ static const struct dri_debug_control debug_control[] =
     { "san",   DEBUG_SANITY },
     { "sync",  DEBUG_SYNC },
     { "sleep", DEBUG_SLEEP },
+    { "pix",   DEBUG_PIXEL },
     { NULL,    0 }
 };
 
@@ -361,6 +363,7 @@ GLboolean i830CreateContext( const __GLcontextModes *mesaVis,
    i830DDInitIoctlFuncs( ctx );
    i830InitVB (ctx);
    i830DDInitState (ctx);
+   i830InitPixelFuncs( ctx );
 
 #if DO_DEBUG
    I830_DEBUG  = driParseDebugString( getenv( "I830_DEBUG" ),
