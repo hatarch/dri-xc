@@ -79,9 +79,10 @@ int RADEON_DEBUG = (0
 
 /* Return the width and height of the current color buffer.
  */
-static void radeonGetBufferSize( GLcontext *ctx,
+static void radeonGetBufferSize( GLframebuffer *buffer,
 				   GLuint *width, GLuint *height )
 {
+   GET_CURRENT_CONTEXT(ctx);
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
    LOCK_HARDWARE( rmesa );
@@ -230,6 +231,7 @@ static const struct gl_pipeline_stage *radeon_pipeline[] = {
 static void radeonInitDriverFuncs( GLcontext *ctx )
 {
     ctx->Driver.GetBufferSize		= radeonGetBufferSize;
+    ctx->Driver.ResizeBuffers           = _swrast_alloc_buffers;
     ctx->Driver.GetString		= radeonGetString;
     ctx->Driver.Finish			= radeonFinish;
     ctx->Driver.Flush			= radeonFlush;

@@ -114,8 +114,9 @@ static const GLubyte *mgaDDGetString( GLcontext *ctx, GLenum name )
 
 
 
-static void mgaBufferSize(GLcontext *ctx, GLuint *width, GLuint *height)
+static void mgaBufferSize(GLframebuffer *buffer, GLuint *width, GLuint *height)
 {
+   GET_CURRENT_CONTEXT(ctx);
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
 
    /* Need to lock to make sure the driDrawable is uptodate.  This
@@ -163,5 +164,6 @@ void mgaDDExtensionsInit( GLcontext *ctx )
 void mgaDDInitDriverFuncs( GLcontext *ctx )
 {
    ctx->Driver.GetBufferSize = mgaBufferSize;
+   ctx->Driver.ResizeBuffers = _swrast_alloc_buffers;
    ctx->Driver.GetString = mgaDDGetString;
 }

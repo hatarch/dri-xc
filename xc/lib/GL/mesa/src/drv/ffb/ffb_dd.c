@@ -78,8 +78,9 @@ static const GLubyte *ffbDDGetString(GLcontext *ctx, GLenum name)
 }
 
 
-static void ffbBufferSize(GLcontext *ctx, GLuint *width, GLuint *height)
+static void ffbBufferSize(GLframebuffer *buffer, GLuint *width, GLuint *height)
 {
+	GET_CURRENT_CONTEXT(ctx);
 	ffbContextPtr fmesa = FFB_CONTEXT(ctx);
 
 	LOCK_HARDWARE(fmesa);
