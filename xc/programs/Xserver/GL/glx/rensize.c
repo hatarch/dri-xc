@@ -279,15 +279,27 @@ static int ImageSize( GLenum format, GLenum type, GLsizei w, GLsizei h,
 	switch(type) {
 	  case GL_UNSIGNED_BYTE:
 	  case GL_BYTE:
+          case GL_UNSIGNED_BYTE_3_3_2: /* 1.2 */
+          case GL_UNSIGNED_BYTE_2_3_3_REV:
 	    bytesPerElement = 1;
 	    break;
 	  case GL_UNSIGNED_SHORT:
 	  case GL_SHORT:
+          case GL_UNSIGNED_SHORT_5_6_5: /* 1.2 */
+          case GL_UNSIGNED_SHORT_5_6_5_REV:
+          case GL_UNSIGNED_SHORT_4_4_4_4:
+          case GL_UNSIGNED_SHORT_4_4_4_4_REV:
+          case GL_UNSIGNED_SHORT_5_5_5_1:
+          case GL_UNSIGNED_SHORT_1_5_5_5_REV:
 	    bytesPerElement = 2;
 	    break;
 	  case GL_INT:
 	  case GL_UNSIGNED_INT:
 	  case GL_FLOAT:
+          case GL_UNSIGNED_INT_8_8_8_8: /* 1.2 */
+          case GL_UNSIGNED_INT_8_8_8_8_REV:
+          case GL_UNSIGNED_INT_10_10_10_2:
+          case GL_UNSIGNED_INT_2_10_10_10_REV:
 	    bytesPerElement = 4;
 	    break;
 	  default:
@@ -310,10 +322,12 @@ static int ImageSize( GLenum format, GLenum type, GLsizei w, GLsizei h,
 	    elementsPerGroup = 2;
 	    break;
 	  case GL_RGB:
+          case GL_BGR: /* 1.2 */
 	    elementsPerGroup = 3;
 	    break;
 	  case GL_RGBA:
 	  case GL_ABGR_EXT:
+          case GL_BGRA: /* 1.2 */
 	    elementsPerGroup = 4;
 	    break;
 	  default:
