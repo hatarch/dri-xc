@@ -1986,6 +1986,8 @@ void radeonUpdateTextureState( GLcontext *ctx )
       radeonUpdateTextureObject( ctx, 1 );
       radeonUpdateTextureEnv( ctx, 1 );
    }
+
+   rmesa->dirty |= RADEON_UPLOAD_CONTEXT;
 }
 
 
