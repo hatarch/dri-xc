@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/mesa/src/drv/tdfx/Imakefile,v 1.12 2000/08/25 13:42:32 dawes Exp $
+XCOMM $XFree86: xc/lib/GL/mesa/src/drv/tdfx/Imakefile,v 1.15 2000/10/28 01:05:22 dawes Exp $
 
 #include <Threads.tmpl>
 
@@ -338,7 +338,7 @@ MESA_INCLUDES = -I. -I.. -I../../include
          OBJS = $(LOOBJS) $(DRIOBJS) $(DRMOBJS) $(MESAOBJS) \
 		$(ASMOBJS) $(TDFXOBJS) $(HIOBJS)
 
-REQUIREDLIBS = -lglide3 MathLibrary
+REQUIREDLIBS = -l$(GLIDE3LIBNAME) MathLibrary
 #if !GlxBuiltInTdfx
 REQUIREDLIBS += -L../../../.. -lGL
 #endif

@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/mesa/src/drv/r128/Imakefile,v 1.5 2000/08/24 22:20:07 tsi Exp $
+XCOMM $XFree86: xc/lib/GL/mesa/src/drv/r128/Imakefile,v 1.8 2000/11/02 21:31:03 tsi Exp $
 
 #include <Threads.tmpl>
 
@@ -32,7 +32,7 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 		-I$(TOP)/include/GL \
 		-I$(XF86COMSRC) \
 		-I$(SERVERSRC)/GL/dri \
-		-I$(XF86DRIVERSRC)/r128 \
+		-I$(XF86DRIVERSRC)/ati \
 		-I../../../include \
 		-I../.. \
 		-I../../X \
@@ -344,10 +344,11 @@ MESA_INCLUDES = -I. -I.. -I../../include \
          OBJS = $(LOOBJS) $(DRIOBJS) $(DRMOBJS) $(MESAOBJS) \
 		$(ASMOBJS) $(COMMONOBJS) $(R128OBJS) $(HIOBJS)
 
-REQUIREDLIBS += -lm
+REQUIREDLIBS += MathLibrary
 #if !GlxBuiltInR128
 REQUIREDLIBS += -L../../../.. -lGL
 #endif
+
 
 #if !GlxUseBuiltInDRIDriver
 #undef DoNormalLib NormalLibGlx

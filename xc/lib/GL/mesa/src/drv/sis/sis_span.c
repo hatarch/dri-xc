@@ -24,6 +24,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
+/* $XFree86: xc/lib/GL/mesa/src/drv/sis/sis_span.c,v 1.4 2000/09/26 15:56:49 tsi Exp $ */
 
 /*
  * Authors:
@@ -45,7 +46,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
    XMesaContext xmesa = (XMesaContext) ctx->DriverCtx;  \
    __GLSiScontext *hwcx = (__GLSiScontext *) xmesa->private; \
    GLuint pitch = hwcx->swRenderPitch;			\
-   char *buf = hwcx->swRenderBase			
+   char *buf = (char *)hwcx->swRenderBase			
 
 #define CLIPPIXEL(_x,_y) (_x >= minx && _x < maxx && \
 			  _y >= miny && _y < maxy)
