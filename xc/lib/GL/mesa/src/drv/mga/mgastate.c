@@ -507,7 +507,7 @@ void mgaEmitHwStateLocked( mgaContextPtr mmesa )
       mmesa->sarea->WarpPipe = mmesa->setupindex & MGA_WARP_T2GZSAF;
       
    mmesa->sarea->dirty |= mmesa->dirty;
-   mmesa->dirty = 0;
+   mmesa->dirty &= MGA_UPLOAD_CLIPRECTS;
 }
 
 

@@ -403,6 +403,7 @@ void mgaXMesaSetFrontClipRects( mgaContextPtr mmesa )
    mmesa->drawOffset = mmesa->mgaScreen->frontOffset;
    mmesa->Setup[MGA_CTXREG_DSTORG] = mmesa->drawOffset;
    mmesa->dirty |= MGA_UPLOAD_CTX;
+   mmesa->dirty |= MGA_UPLOAD_CLIPRECTS;
    fprintf(stderr, "set DSTORG %x in mgaXMesaSetFrontClipRects\n", 
 	   mmesa->Setup[MGA_CTXREG_DSTORG]);
 }
@@ -428,6 +429,7 @@ void mgaXMesaSetBackClipRects( mgaContextPtr mmesa )
    mmesa->drawOffset = mmesa->mgaScreen->backOffset;
    mmesa->Setup[MGA_CTXREG_DSTORG] = mmesa->drawOffset;
    mmesa->dirty |= MGA_UPLOAD_CTX;
+   mmesa->dirty |= MGA_UPLOAD_CLIPRECTS;
    fprintf(stderr, "set DSTORG %x in mgaXMesaSetBackClipRects\n", 
 	   mmesa->Setup[MGA_CTXREG_DSTORG]);
 }
@@ -517,7 +519,8 @@ void mgaGetLock( mgaContextPtr mmesa, GLuint flags )
 
    if (sarea->ctxOwner != me) {
       mmesa->dirty |= (MGA_UPLOAD_CTX | MGA_UPLOAD_TEX0 | 
-		       MGA_UPLOAD_TEX1 | MGA_UPLOAD_PIPE);
+		       MGA_UPLOAD_TEX1 | MGA_UPLOAD_PIPE | 
+		       MGA_UPLOAD_CLIPRECTS);
    }
 
    if (sarea->texAge != mmesa->texAge) {

@@ -425,7 +425,7 @@ void mgaFlushVerticesLocked( mgaContextPtr mmesa )
    if (!real_buffer)
       return;
 
-   if (mmesa->dirty)
+   if (mmesa->dirty & ~MGA_UPLOAD_CLIPRECTS)
       mgaEmitHwStateLocked( mmesa );
 
 
@@ -436,6 +436,9 @@ void mgaFlushVerticesLocked( mgaContextPtr mmesa )
    vertex.real_idx = real_buffer->idx;
    vertex.real_used = real_buffer->used;
    mmesa->dma_buffer = 0;
+
+   if (nbox >= MGA_NR_SAREA_CLIPRECTS)
+      mmesa->dirty |= MGA_UPLOAD_CLIPRECTS;
 
    if (!nbox || !(mmesa->dirty & MGA_UPLOAD_CLIPRECTS)) {
       vertex.idx = vertex.real_idx;
@@ -591,11 +594,15 @@ void mgaGetVertexDmaBuffer( mgaContextPtr mmesa )
       fprintf(stderr, "finished mgaGetVertexDmaBuffer\n");
 }
 
+static void mgaDDFlush( GLcontext *ctx )
+{
+	mgaFlushVertices( MGA_CONTEXT( ctx ) );
+}
 
 
 void mgaDDInitIoctlFuncs( GLcontext *ctx )
 {
    ctx->Driver.Clear = mgaClear;
-   ctx->Driver.Flush = 0;
+   ctx->Driver.Flush = mgaDDFlush;
    ctx->Driver.Finish = mgaDDFinish;
 }
