@@ -65,6 +65,16 @@
 #define MACH64_BASE(reg)	((CARD32)(mmesa->mach64Screen->mmio.map))
 #define MACH64_ADDR(reg)	(MACH64_BASE(reg) + reg)
 
+#if 1
+#define MACH64_READ(reg)
+#define MACH64_WRITE(reg,val)						\
+do {									\
+   if ( MACH64_DEBUG & DEBUG_VERBOSE_IOCTL ) {				\
+      fprintf( stderr, "MACH64_WRITE( 0x%03x, 0x%08x )\n",		\
+	       ADRINDEX(reg), val );					\
+   }									\
+} while (0)
+#else
 #define MACH64_DEREF(reg)	*(__volatile__ CARD32 *)MACH64_ADDR(reg)
 #define MACH64_READ(reg)	MACH64_DEREF(reg)
 #define MACH64_WRITE(reg,val)						\
@@ -75,6 +85,7 @@ do {									\
    }									\
    MACH64_DEREF(reg) = val;						\
 } while (0)
+#endif
 
 
 /* ================================================================
@@ -405,4 +416,4 @@ do {									\
 #define MACH64_DATATYPE_ARGB4444			15
 
 #endif
-#endif /* __MACH64_LOCK_H__ */
+#endif /* __MACH64_REG_H__ */
