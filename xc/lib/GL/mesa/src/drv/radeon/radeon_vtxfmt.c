@@ -358,7 +358,7 @@ static void VFMT_FALLBACK( const char *caller )
    GLcontext *ctx = vb.context;
    radeonContextPtr rmesa = vb.rmesa;
    GLfloat tmp[3][15];
-   GLuint i;
+   GLuint i, prim;
    GLuint ind = rmesa->vertex_format;
    GLuint nrverts;
    GLfloat alpha = 1.0;
@@ -381,11 +381,12 @@ static void VFMT_FALLBACK( const char *caller )
 
    /* Update ctx->Driver.CurrentExecPrimitive and swap in swtnl. 
     */
+   prim = vb.prim[0];
    ctx->Driver.CurrentExecPrimitive = GL_POLYGON+1;
    _tnl_wakeup_exec( ctx );
    vb.fell_back = GL_TRUE;
    vb.installed = GL_FALSE;
-   glBegin( vb.prim[0] );
+   glBegin( prim );
    
    if (vb.installed_color_3f_sz == 4)
       alpha = ctx->Current.Color[3];
@@ -752,7 +753,7 @@ static void radeon_Begin( GLenum mode )
       return;
    }
    
-   if (mode == GL_QUADS || mode == GL_LINE_LOOP ||
+   if (mode == GL_QUADS || mode == GL_LINE_LOOP || mode == GL_POLYGON || 
        (mode == GL_QUAD_STRIP && ctx->Light.ShadeModel == GL_FLAT)) {
       VFMT_FALLBACK_OUTSIDE_BEGIN_END( __FUNCTION__ );
       glBegin( mode );
@@ -827,7 +828,7 @@ static GLboolean radeonNotifyBegin( GLcontext *ctx, GLenum p )
 
    /* Not yet handled:
     */
-   if (p == GL_QUADS || p == GL_LINE_LOOP)
+   if (p == GL_QUADS || p == GL_LINE_LOOP || p == GL_POLYGON)
       return GL_FALSE;
 
    if (ctx->NewState) 
