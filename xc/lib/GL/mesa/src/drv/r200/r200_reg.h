@@ -886,7 +886,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define     R200_TEXCOORD_1D_PROJ                     (5  << 16)
 #define     R200_TEXCOORD_1D                          (6  << 16)
 #define     R200_TEXCOORD_ZERO                        (7  << 16)
-#define     R200_LOD_BIAS_MASK                        (0xfffe0000)
+#define     R200_LOD_BIAS_MASK                        (0xfff80000)
 #define     R200_LOD_BIAS_SHIFT                       19
 #define R200_PP_TXSIZE_0                  0x2c0c /* NPOT only */
 #define R200_PP_TXPITCH_0                 0x2c10 /* NPOT only */
