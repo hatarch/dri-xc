@@ -317,9 +317,9 @@ void radeonChooseVertexState( GLcontext *ctx )
    if (ctx->Fog.Enabled || (ctx->_TriangleCaps & DD_SEPARATE_SPECULAR))
       ind |= RADEON_SPEC_BIT;
 
-   if (ctx->Texture._ReallyEnabled & 0x0f0)
+   if (ctx->Texture._ReallyEnabled & TEXTURE1_ANY)
       ind |= RADEON_TEX0_BIT|RADEON_TEX1_BIT;
-   else if (ctx->Texture._ReallyEnabled & 0x00f)
+   else if (ctx->Texture._ReallyEnabled & TEXTURE0_ANY)
       ind |= RADEON_TEX0_BIT;
 
    rmesa->swtcl.SetupIndex = ind;
