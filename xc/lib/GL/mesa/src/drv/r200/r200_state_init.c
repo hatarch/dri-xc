@@ -423,7 +423,7 @@ void r200InitState( r200ContextPtr rmesa )
       (R200_TXFORMAT_ST_ROUTE_STQ0 |
        (2 << R200_TXFORMAT_WIDTH_SHIFT) |
        (2 << R200_TXFORMAT_HEIGHT_SHIFT));
-   rmesa->hw.tex[0].cmd[TEX_PP_TXFORMAT_X] = R200_TEXCOORD_PROJ;
+/*    rmesa->hw.tex[0].cmd[TEX_PP_TXFORMAT_X] = R200_TEXCOORD_PROJ; */
    rmesa->hw.tex[0].cmd[TEX_PP_TXOFFSET] = 0;
    rmesa->hw.tex[0].cmd[TEX_PP_BORDER_COLOR] = 0;
 
@@ -458,7 +458,7 @@ void r200InitState( r200ContextPtr rmesa )
        (2 << R200_TXFORMAT_WIDTH_SHIFT) |
        (2 << R200_TXFORMAT_HEIGHT_SHIFT));
 
-   rmesa->hw.tex[1].cmd[TEX_PP_TXFORMAT_X] = R200_TEXCOORD_PROJ;
+/*    rmesa->hw.tex[1].cmd[TEX_PP_TXFORMAT_X] = R200_TEXCOORD_PROJ; */
    rmesa->hw.tex[1].cmd[TEX_PP_TXOFFSET] = 0;
 
    rmesa->hw.tex[1].cmd[TEX_PP_BORDER_COLOR] = 0;
@@ -497,6 +497,7 @@ void r200InitState( r200ContextPtr rmesa )
    rmesa->hw.vap.cmd[VAP_SE_VAP_CNTL] = 
       (R200_VAP_TCL_ENABLE | 
        R200_VAP_DX_CLIP_SPACE_DEF |
+       R200_VAP_D3D_TEX_DEFAULT |
        0x9 << R200_VAP_VF_MAX_VTX_NUM__SHIFT);
 
    rmesa->hw.vte.cmd[VTE_SE_VTE_CNTL] = 
