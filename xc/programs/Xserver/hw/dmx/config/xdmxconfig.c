@@ -712,7 +712,7 @@ static void dmxConfigEDOkCallback(Widget w, XtPointer closure,
     dmxConfigCurrentDisplay->height = strtol(endpt+1, NULL, 10);
     value                           = XawDialogGetValueString(eddialog2);
     dmxConfigCurrentDisplay->xoff   = strtol(value+1, &endpt, 10);
-    dmxConfigCurrentDisplay->xoff   = strtol(endpt+1, NULL, 10);
+    dmxConfigCurrentDisplay->yoff   = strtol(endpt+1, NULL, 10);
     XtPopdown(edpopup);
     dmxConfigSetupCnamemenu();
     dmxConfigCanvasDraw(NULL);
