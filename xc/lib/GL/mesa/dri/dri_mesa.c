@@ -572,7 +572,7 @@ static void *driMesaCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
     psp->drawLockID = 1;
 
     psp->fd = drmOpen(NULL,BusID);
-    if (!psp->fd) {
+    if (psp->fd < 0) {
 	Xfree(BusID);
 	Xfree(psp);
 	(void)XF86DRICloseConnection(dpy, scrn);
