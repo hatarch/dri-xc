@@ -674,12 +674,6 @@ static Bool AllocAndFetchScreenConfigs(Display *dpy, __GLXdisplayPrivate *priv)
 	    fb_req->reqType = priv->majorOpcode;
 	    fb_req->glxCode = X_GLXGetFBConfigs;
 	    fb_req->screen = i;
-	    if (_XReply(dpy, (xReply*) &reply, 0, False)) {
-		/* Something is busted. Punt. */
-		UnlockDisplay(dpy);
-	        FreeScreenConfigs(priv);
-		return GL_FALSE;
-	    }
 	    break;
 	    
 	    case 2:
@@ -690,12 +684,6 @@ static Bool AllocAndFetchScreenConfigs(Display *dpy, __GLXdisplayPrivate *priv)
 	    sgi_req->glxCode = X_GLXVendorPrivateWithReply;
 	    sgi_req->vendorCode = X_GLXvop_GetFBConfigsSGIX;
 	    sgi_req->screen = i;
-	    if (_XReply(dpy, (xReply*) &reply, 0, False)) {
-		/* Something is busted. Punt. */
-		UnlockDisplay(dpy);
-		FreeScreenConfigs(priv);
-		return GL_FALSE;
-	    }
 	    break;
 
 	    case 3:
@@ -703,14 +691,15 @@ static Bool AllocAndFetchScreenConfigs(Display *dpy, __GLXdisplayPrivate *priv)
 	    req->reqType = priv->majorOpcode;
 	    req->glxCode = X_GLXGetVisualConfigs;
 	    req->screen = i;
-	    if (!_XReply(dpy, (xReply*) &reply, 0, False)) {
-		/* Something is busted. Punt. */
-		UnlockDisplay(dpy);
-		FreeScreenConfigs(priv);
-		return GL_FALSE;
-	    }
 	    break;
  	}
+
+	if (!_XReply(dpy, (xReply*) &reply, 0, False)) {
+	    /* Something is busted. Punt. */
+	    UnlockDisplay(dpy);
+	    FreeScreenConfigs(priv);
+	    return GL_FALSE;
+	}
 
 	UnlockDisplay(dpy);
 	if (!reply.numVisuals) {
@@ -745,9 +734,11 @@ static Bool AllocAndFetchScreenConfigs(Display *dpy, __GLXdisplayPrivate *priv)
 	}
 
 	/* Allocate memory for the properties, if needed */
-	prop_size = (supported_request == 3)
-	    ? nprops * __GLX_SIZE_INT32
-	    : nprops * __GLX_SIZE_INT32 * 2;
+	if ( supported_request != 3 ) {
+	    nprops *= 2;
+	}
+
+	prop_size = nprops * __GLX_SIZE_INT32;
 
 	if (prop_size <= sizeof(buf)) {
  	    props = buf;

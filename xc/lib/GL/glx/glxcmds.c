@@ -105,16 +105,17 @@ static const char __glXGLXClientVersion[] = "1.2";
 
 /****************************************************************************/
 /**
- * Get the write __DRIdrawable bound to the specificed GLXContext
+ * Get the __DRIdrawable for the drawable associated with a GLXContext
  * 
- * \param gc  The context whose write drawable is to be retrieved.
+ * \param gc        The context associated with \c drawable.
+ * \param drawable  GLXDrawable whose __DRIdrawable part is to be retrieved.
  * \returns  A pointer to the context's __DRIdrawable on success, or NULL if
  *           the context is not a direct-rendering context or has no drawable
  *           bound.
  */
 
 static __DRIdrawable *
-GetDRIDrawable( GLXContext gc )
+GetDRIDrawable( GLXContext gc, GLXDrawable drawable )
 {
 #ifdef GLX_DIRECT_RENDERING
     __DRIdrawable *pdraw = NULL;
@@ -130,7 +131,7 @@ GetDRIDrawable( GLXContext gc )
 		** not bound to a direct rendering context.
 		*/
 		pdraw = (*psc->driScreen.getDrawable)(gc->currentDpy,
-						      gc->currentDrawable,
+						      drawable,
 						      psc->driScreen.private);
 	    }
 	}
@@ -138,6 +139,7 @@ GetDRIDrawable( GLXContext gc )
 
     return pdraw;
 #else
+    (void) gc;
     return NULL;
 #endif
 }
@@ -647,24 +649,11 @@ void GLX_PREFIX(glXSwapBuffers)(Display *dpy, GLXDrawable drawable)
     GLXContextTag tag;
     CARD8 opcode;
 #ifdef GLX_DIRECT_RENDERING
-    __GLXdisplayPrivate *priv;
-    __DRIdrawable *pdraw;
+    __DRIdrawable *pdraw = GetDRIDrawable( gc, drawable );
 
-    priv = __glXInitialize(dpy);
-    if (priv->driDisplay.private) {
-	__GLXscreenConfigs *psc = &priv->screenConfigs[gc->screen];
-	if (psc && psc->driScreen.private) {
-	    /*
-	    ** getDrawable returning NULL implies that the drawable is
-	    ** not bound to a direct rendering context.
-	    */
-	    pdraw = (*psc->driScreen.getDrawable)(dpy, drawable,
-						  psc->driScreen.private);
-	    if (pdraw) {
-		(*pdraw->swapBuffers)(dpy, pdraw->private);
-		return;
-	    }
-	}
+    if ( pdraw != NULL ) {
+	(*pdraw->swapBuffers)(dpy, pdraw->private);
+	return;
     }
 #endif
 
@@ -772,17 +761,19 @@ static int GetConfigData(const __GLXFBConfig *pConfig, int attribute,
       case GLX_X_VISUAL_TYPE_EXT:
 	switch(pConfig->class) {
 	  case TrueColor:
-	    *value_return = GLX_TRUE_COLOR_EXT;   break;
+	    *value_return = GLX_TRUE_COLOR;   break;
 	  case DirectColor:
-	    *value_return = GLX_DIRECT_COLOR_EXT; break;
+	    *value_return = GLX_DIRECT_COLOR; break;
 	  case PseudoColor:
-	    *value_return = GLX_PSEUDO_COLOR_EXT; break;
+	    *value_return = GLX_PSEUDO_COLOR; break;
 	  case StaticColor:
-	    *value_return = GLX_STATIC_COLOR_EXT; break;
+	    *value_return = GLX_STATIC_COLOR; break;
 	  case GrayScale:
-	    *value_return = GLX_GRAY_SCALE_EXT;   break;
+	    *value_return = GLX_GRAY_SCALE;   break;
 	  case StaticGray:
-	    *value_return = GLX_STATIC_GRAY_EXT;  break;
+	    *value_return = GLX_STATIC_GRAY;  break;
+	  default:
+	    *value_return = GLX_NONE;         break;
 	}
 	return Success;
       case GLX_VISUAL_CAVEAT_EXT:
@@ -1330,7 +1321,15 @@ const char *GLX_PREFIX(glXQueryExtensionsString)( Display *dpy, int screen )
 					  	   screen, GLX_EXTENSIONS);
 	}
 
-	psc->effectiveGLXexts = (char *) __glXGetUsableExtensions(psc->serverGLXexts);
+#ifdef GLX_DIRECT_RENDERING
+	psc->effectiveGLXexts = (char *) __glXGetUsableExtensions(psc->serverGLXexts,
+								  (priv->driDisplay.private != NULL),
+								  priv->minorVersion);
+#else
+	psc->effectiveGLXexts = (char *) __glXGetUsableExtensions(psc->serverGLXexts,
+								  GL_FALSE,
+								  priv->minorVersion);
+#endif
     }
 
     return psc->effectiveGLXexts;
@@ -1873,7 +1872,7 @@ int GLX_PREFIX(glXSwapIntervalSGI)(int interval)
 
 #ifdef GLX_DIRECT_RENDERING
    if ( gc->isDirect && __glXExtensionBitIsEnabled( SGI_swap_control_bit ) ) {
-      __DRIdrawable *pdraw = GetDRIDrawable( gc );
+      __DRIdrawable *pdraw = GetDRIDrawable( gc, gc->currentDrawable );
 
       if ( pdraw != NULL ) {
 	 pdraw->swap_interval = interval;
@@ -1913,7 +1912,7 @@ GLint GLX_PREFIX(glXSwapIntervalMESA)(unsigned interval)
 {
 #ifdef GLX_DIRECT_RENDERING
    GLXContext gc = __glXGetCurrentContext();
-   __DRIdrawable *pdraw = GetDRIDrawable( gc );
+   __DRIdrawable *pdraw = GetDRIDrawable( gc, gc->currentDrawable );
 
    if ( pdraw == NULL ) {
       return GLX_BAD_CONTEXT;
@@ -1938,7 +1937,7 @@ GLint GLX_PREFIX(glXGetSwapIntervalMESA)( void )
 {
 #ifdef GLX_DIRECT_RENDERING
    GLXContext gc = __glXGetCurrentContext();
-   __DRIdrawable *pdraw = GetDRIDrawable( gc );
+   __DRIdrawable *pdraw = GetDRIDrawable( gc, gc->currentDrawable );
 
 
    if ( pdraw && __glXExtensionBitIsEnabled( MESA_swap_control_bit ) ) {
@@ -2026,7 +2025,7 @@ GLint GLX_PREFIX(glXGetFrameUsageMESA)(Display *dpy, GLXDrawable drawable,
    int   status = GLX_BAD_CONTEXT;
 #ifdef GLX_DIRECT_RENDERING
     GLXContext gc = __glXGetCurrentContext();
-   __DRIdrawable *pdraw = GetDRIDrawable( gc );
+   __DRIdrawable *pdraw = GetDRIDrawable( gc, gc->currentDrawable );
 
    if ( (pdraw != NULL ) && (pdraw->queryFrameTracking != NULL)
 	&& __glXExtensionBitIsEnabled( MESA_swap_frame_usage_bit ) ) {
@@ -2053,7 +2052,7 @@ GLint GLX_PREFIX(glXQueryFrameTrackingMESA)(Display *dpy, GLXDrawable drawable,
    int   status = GLX_BAD_CONTEXT;
 #ifdef GLX_DIRECT_RENDERING
     GLXContext gc = __glXGetCurrentContext();
-   __DRIdrawable *pdraw = GetDRIDrawable( gc );
+   __DRIdrawable *pdraw = GetDRIDrawable( gc, gc->currentDrawable );
 
    if ( (pdraw != NULL ) && (pdraw->queryFrameTracking != NULL)
 	&& __glXExtensionBitIsEnabled( MESA_swap_frame_usage_bit ) ) {
@@ -2112,7 +2111,7 @@ int GLX_PREFIX(glXWaitVideoSyncSGI)(int divisor, int remainder, unsigned int *co
 {
 #ifdef GLX_DIRECT_RENDERING
    GLXContext gc = __glXGetCurrentContext();
-   __DRIdrawable *pdraw = GetDRIDrawable( gc );
+   __DRIdrawable *pdraw = GetDRIDrawable( gc, gc->currentDrawable );
 
    if ( divisor <= 0 || remainder < 0 )
      return GLX_BAD_VALUE;
@@ -2598,7 +2597,7 @@ int64_t GLX_PREFIX(glXSwapBuffersMscOML)(Display *dpy, GLXDrawable drawable,
 {
 #ifdef GLX_DIRECT_RENDERING
    GLXContext gc = __glXGetCurrentContext();
-   __DRIdrawable *pdraw = GetDRIDrawable( gc );
+   __DRIdrawable *pdraw = GetDRIDrawable( gc, gc->currentDrawable );
 
    /* The OML_sync_control spec says these should "generate a GLX_BAD_VALUE
     * error", but it also says "It [glXSwapBuffersMscOML] will return a value
@@ -2632,7 +2631,7 @@ Bool GLX_PREFIX(glXWaitForMscOML)(Display * dpy, GLXDrawable drawable,
 {
 #ifdef GLX_DIRECT_RENDERING
    GLXContext gc = __glXGetCurrentContext();
-   __DRIdrawable *pdraw = GetDRIDrawable( gc );
+   __DRIdrawable *pdraw = GetDRIDrawable( gc, gc->currentDrawable );
    int  ret;
 
    /* The OML_sync_control spec says these should "generate a GLX_BAD_VALUE
@@ -2673,7 +2672,7 @@ Bool GLX_PREFIX(glXWaitForSbcOML)(Display * dpy, GLXDrawable drawable,
 {
 #ifdef GLX_DIRECT_RENDERING
    GLXContext gc = __glXGetCurrentContext();
-   __DRIdrawable *pdraw = GetDRIDrawable( gc );
+   __DRIdrawable *pdraw = GetDRIDrawable( gc, gc->currentDrawable );
    int  ret;
 
    /* The OML_sync_control spec says this should "generate a GLX_BAD_VALUE

@@ -448,10 +448,17 @@ __glXGetClientExtensions( void )
 /**
  * Get the list of application usable extensions.
  * 
+ * \param server_string              GLX extension string supplied by 
+ *                                   the X-server
+ * \param display_is_direct_capable  True if the display is capable of
+ *                                   direct rendering.
+ * \param minor_version              GLX minor version from the server.
  * \returns A pointer to the string.
  */
 char *
-__glXGetUsableExtensions( const char * server_string )
+__glXGetUsableExtensions( const char * server_string,
+			  GLboolean display_is_direct_capable,
+			  int minor_version )
 {
    unsigned char server_support[8];
    unsigned char usable[8];
@@ -464,11 +471,24 @@ __glXGetUsableExtensions( const char * server_string )
     * it and the "server" supports it.  In this case that means that either
     * the true server supports it or it is only for direct-rendering and
     * the direct rendering driver supports it.
+    * 
+    * If the display is not capable of direct rendering, then the extension
+    * is enabled if and only if the client-side library and the server
+    * support it.
     */
-   for ( i = 0 ; i < 8 ; i++ ) {
-      usable[i] = (client_support[i] & client_only[i])
-	  | (client_support[i] & (direct_support[i] & server_support[i]))
-	  | (client_support[i] & (direct_support[i] & direct_only[i]));
+
+   if ( display_is_direct_capable ) {
+      for ( i = 0 ; i < 8 ; i++ ) {
+	 usable[i] = (client_support[i] & client_only[i])
+	     | (client_support[i] & (direct_support[i] & server_support[i]))
+	     | (client_support[i] & (direct_support[i] & direct_only[i]));
+      }
+   }
+   else {
+      for ( i = 0 ; i < 8 ; i++ ) {
+	 usable[i] = (client_support[i] & client_only[i])
+	     | (client_support[i] & server_support[i]);
+      }
    }
 
    return __glXGetStringFromTable( usable );
