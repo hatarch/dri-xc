@@ -47,7 +47,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
      INCLUDES = $(MESA_INCLUDES) $(DRI_INCLUDES)
          SRCS =
 
-	 OBJS =
+         OBJS =
 
 #ifdef i386Architecture
      ASM_SRCS =

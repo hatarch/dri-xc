@@ -88,7 +88,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		t_vb_texmat.c \
 		t_vb_vertex.c
 
-	 OBJS = t_array_api.o \
+         OBJS = t_array_api.o \
 		t_array_import.o \
 		t_context.o \
 		t_eval_api.o \

@@ -96,7 +96,7 @@ LinkSourceFile(swrast.h, $(MESASRCDIR)/src/swrast)
 		s_triangle.c \
 		s_zoom.c 
 
-	 OBJS = s_aaline.o \
+         OBJS = s_aaline.o \
 		s_aatriangle.o \
 		s_accum.o \
 		s_alpha.o \

@@ -63,7 +63,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		m_vertices.c \
 		m_xform.c
 
-	 OBJS = m_debug_clip.o \
+         OBJS = m_debug_clip.o \
 		m_debug_norm.o \
 		m_debug_xform.o \
 		m_debug_vertex.o \
