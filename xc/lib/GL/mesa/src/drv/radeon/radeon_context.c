@@ -313,17 +313,12 @@ GLboolean radeonCreateContext( Display *dpy, GLvisual *glVisual,
       rmesa->boxes = 0;
 #endif
 
-
    /* Initialize the software rasterizer and helper modules.
     */
    _swrast_CreateContext( ctx );
    _ac_CreateContext( ctx );
    _tnl_CreateContext( ctx );
    _swsetup_CreateContext( ctx );
-
-
-   _math_matrix_ctr( &rmesa->ViewportMatrix );
-
 
    radeonInitVB( ctx );
    radeonInitExtensions( ctx );

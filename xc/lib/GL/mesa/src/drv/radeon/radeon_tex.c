@@ -1535,7 +1535,7 @@ do {									\
 static void radeonUpdateTextureEnv( GLcontext *ctx, int unit )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   int source = rmesa->tmu_source[unit];
+   int source = unit; 
    struct gl_texture_object *tObj;
    struct gl_texture_unit *texUnit;
    GLuint enabled;
@@ -1890,7 +1890,7 @@ static void radeonUpdateTextureEnv( GLcontext *ctx, int unit )
 static void radeonUpdateTextureObject( GLcontext *ctx, int unit )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   int source = rmesa->tmu_source[unit];
+   int source = unit;
    struct gl_texture_object *tObj;
    radeonTexObjPtr t;
    GLuint enabled;
@@ -1902,8 +1902,9 @@ static void radeonUpdateTextureObject( GLcontext *ctx, int unit )
 
    enabled = (ctx->Texture._ReallyEnabled >> (source * 4)) & TEXTURE0_ANY;
    if ( enabled != TEXTURE0_2D && enabled != TEXTURE0_1D ) {
-      if ( enabled )
-	 rmesa->Fallback |= RADEON_FALLBACK_TEXTURE;
+      if (enabled)
+	 FALLBACK( rmesa, RADEON_FALLBACK_TEXTURE, GL_TRUE );
+      fprintf(stderr, "bad enabled\n");
       return;
    }
 
@@ -1911,12 +1912,10 @@ static void radeonUpdateTextureObject( GLcontext *ctx, int unit )
     * complete and enabled.
     */
    tObj = ctx->Texture.Unit[source]._Current;
-   if ( !tObj || !tObj->Complete )
+   if ( !tObj || !tObj->Complete ) {
+      fprintf(stderr, "bad complete tObj %x\n", tObj);
       return;
-
-   if ( ( tObj != ctx->Texture.Unit[source].Current2D ) &&
-	( tObj != ctx->Texture.Unit[source].Current1D ) )
-      return;
+   }
 
    if ( !tObj->DriverData ) {
       /* If this is the first time the texture has been used, then create
@@ -1928,7 +1927,7 @@ static void radeonUpdateTextureObject( GLcontext *ctx, int unit )
 	 /* Can't create a texture object... */
 	 fprintf( stderr, "%s: texture object creation failed!\n",
 		  __FUNCTION__ );
-	 rmesa->Fallback |= RADEON_FALLBACK_TEXTURE;
+	 FALLBACK( rmesa, RADEON_FALLBACK_TEXTURE, GL_TRUE );
 	 return;
       }
    }
@@ -1972,7 +1971,7 @@ void radeonUpdateTextureState( GLcontext *ctx )
    }
 
    /* Clear any texturing fallbacks */
-   rmesa->Fallback &= ~RADEON_FALLBACK_TEXTURE;
+   FALLBACK( rmesa, RADEON_FALLBACK_TEXTURE, GL_FALSE );
 
    /* Unbind any currently bound textures */
    if ( rmesa->CurrentTexObj[0] ) rmesa->CurrentTexObj[0]->bound = 0;
@@ -1981,16 +1980,18 @@ void radeonUpdateTextureState( GLcontext *ctx )
    rmesa->CurrentTexObj[1] = NULL;
 
    if ( ctx->Texture._ReallyEnabled & (TEXTURE0_3D|TEXTURE1_3D) )
-      rmesa->Fallback |= RADEON_FALLBACK_TEXTURE;
+      FALLBACK( rmesa, RADEON_FALLBACK_TEXTURE, GL_TRUE );
 
    /* Disable all texturing until it is known to be good */
    rmesa->setup.pp_cntl &= ~(RADEON_TEX_ENABLE_MASK |
 			     RADEON_TEX_BLEND_ENABLE_MASK);
 
-   radeonUpdateTextureObject( ctx, 0 );
-   radeonUpdateTextureEnv( ctx, 0 );
+   if ( ctx->Texture._ReallyEnabled & 0x0f ) {
+      radeonUpdateTextureObject( ctx, 0 );
+      radeonUpdateTextureEnv( ctx, 0 );
+   }
 
-   if ( rmesa->multitex ) {
+   if ( ctx->Texture._ReallyEnabled & 0xf0 ) {
       radeonUpdateTextureObject( ctx, 1 );
       radeonUpdateTextureEnv( ctx, 1 );
    }
@@ -2027,18 +2028,17 @@ static void radeonTexEnv( GLcontext *ctx, GLenum target,
    switch ( pname ) {
    case GL_TEXTURE_ENV_MODE:
       FLUSH_BATCH( rmesa );
-      rmesa->new_state |= RADEON_NEW_TEXTURE | RADEON_NEW_ALPHA;
+      rmesa->new_state |= RADEON_NEW_TEXTURE;
       break;
 
    case GL_TEXTURE_ENV_COLOR:
-      source = rmesa->tmu_source[ctx->Texture.CurrentUnit];
+      source = ctx->Texture.CurrentUnit;
       texUnit = &ctx->Texture.Unit[ctx->Texture.CurrentUnit];
       UNCLAMPED_FLOAT_TO_RGB_CHAN( c, texUnit->EnvColor );
       col = radeonPackColor( 4, c[0], c[1], c[2], c[3] );
       if ( rmesa->env_color[source] != col ) {
 	 FLUSH_BATCH( rmesa );
 	 rmesa->env_color[source] = col;
-
 	 rmesa->new_state |= RADEON_NEW_TEXTURE;
       }
       break;
@@ -2049,7 +2049,7 @@ static void radeonTexEnv( GLcontext *ctx, GLenum target,
        * functions, one mapping [-1.0,0.0] to [-128,0] and one mapping
        * [0.0,4.0] to [0,127].
        */
-      source = rmesa->tmu_source[ctx->Texture.CurrentUnit];
+      source = ctx->Texture.CurrentUnit;
       bias = CLAMP( *param, -1.0, 4.0 );
       if ( bias == 0 ) {
 	 b = 0;
@@ -2061,7 +2061,6 @@ static void radeonTexEnv( GLcontext *ctx, GLenum target,
       if ( rmesa->lod_bias[source] != (GLuint)b ) {
 	 FLUSH_BATCH( rmesa );
 	 rmesa->lod_bias[source] = (GLuint)b;
-
 	 rmesa->new_state |= RADEON_NEW_TEXTURE;
       }
       break;

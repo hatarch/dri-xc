@@ -71,7 +71,7 @@ typedef struct radeon_context *radeonContextPtr;
 #define RADEON_NEW_TEXTURE		0x0080
 #define RADEON_NEW_LINE 		0x0100
 #define RADEON_NEW_CONTEXT		0x0200
-#define RADEON_NEW_ALL			~0
+#define RADEON_NEW_ALL			0xffff
 
 /* Flags for software fallback cases */
 #define RADEON_FALLBACK_TEXTURE		0x0001
@@ -81,12 +81,6 @@ typedef struct radeon_context *radeonContextPtr;
 #define RADEON_FALLBACK_RENDER_MODE	0x0010
 #define RADEON_FALLBACK_MULTIDRAW	0x0020
 #define RADEON_FALLBACK_LOGICOP		0x0040
-
-#define _RADEON_NEW_FALLBACK (_NEW_TEXTURE |	\
-			      _NEW_BUFFERS |	\
-			      _NEW_STENCIL | 	\
-			      _NEW_RENDERMODE |	\
-			      _NEW_COLOR) 
 
 
 /* FIXME: This is endian-specific */
@@ -157,9 +151,6 @@ struct radeon_context {
 
    /* Map GL texture units onto hardware
     */
-   GLint multitex;
-   GLint tmu_source[RADEON_MAX_TEXTURE_UNITS];
-   GLint tex_dest[RADEON_MAX_TEXTURE_UNITS];
    GLuint color_combine[RADEON_MAX_TEXTURE_UNITS];
    GLuint alpha_combine[RADEON_MAX_TEXTURE_UNITS];
    GLuint env_color[RADEON_MAX_TEXTURE_UNITS];
@@ -182,6 +173,7 @@ struct radeon_context {
 
    /* Rasterization and vertex state:
     */ 
+   GLuint NewGLState;
    GLuint Fallback;
    GLuint SetupIndex;
    GLuint SetupDone;
@@ -196,9 +188,7 @@ struct radeon_context {
    drmBufPtr vert_buf;
    GLuint vert_prim;
    GLuint num_verts;
-   GLmatrix ViewportMatrix;
-   GLenum reduced_primitive;
-
+   GLenum render_primitive;
 
    /* Page flipping
     */

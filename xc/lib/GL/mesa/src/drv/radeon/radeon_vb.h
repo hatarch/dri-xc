@@ -88,8 +88,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define RADEON_TEX1_BIT		0x20
 #define RADEON_MAX_SETUP	0x40
 
-#define _RADEON_NEW_VERTEX_STATE (_RADEON_NEW_FALLBACK |	\
-			          _DD_NEW_SEPERATE_SPECULAR |	\
+#define _RADEON_NEW_VERTEX_STATE (_DD_NEW_SEPERATE_SPECULAR |	\
+                                  _DD_NEW_TRI_LIGHT_TWOSIDE |	\
+                                  _DD_NEW_TRI_UNFILLED |	\
 			          _NEW_TEXTURE |		\
 			          _NEW_FOG)
 

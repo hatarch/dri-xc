@@ -16,6 +16,11 @@ static void TAG(pv)( GLcontext *ctx,
    radeonVertex *v = (radeonVertex *)dest;
    int i;
 
+   if (IND & RADEON_TEX1_BIT) {
+      if (VB->TexCoordPtr[0] == 0)
+	 VB->TexCoordPtr[0] = VB->TexCoordPtr[1];
+   }
+
    if (IND & RADEON_TEX0_BIT) {
       tc0_stride = VB->TexCoordPtr[0]->stride;
       tc0 = VB->TexCoordPtr[0]->data;

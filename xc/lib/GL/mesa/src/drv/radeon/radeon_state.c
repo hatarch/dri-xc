@@ -49,6 +49,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "swrast/swrast.h"
 #include "array_cache/acache.h"
 #include "tnl/tnl.h"
+#include "tnl/t_pipeline.h"
 #include "swrast_setup/swrast_setup.h"
 
 /* =============================================================
@@ -198,6 +199,14 @@ static void radeonBlendEquation( GLcontext *ctx, GLenum mode )
 
    FLUSH_BATCH( rmesa );
    rmesa->new_state |= RADEON_NEW_ALPHA;
+   
+   /* BlendEquation sets ColorLogicOpEnabled in an unexpected 
+    * manner.  
+    */
+   FALLBACK( rmesa, RADEON_FALLBACK_LOGICOP,
+	     (ctx->Color.ColorLogicOpEnabled && 
+	      ctx->Color.LogicOp != GL_COPY));
+
 }
 
 static void radeonBlendFunc( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
@@ -421,7 +430,7 @@ static void radeonUpdateCull( GLcontext *ctx )
 
    s |= RADEON_FFACE_SOLID | RADEON_BFACE_SOLID;
 
-   if ( ctx->Polygon.CullFlag && rmesa->reduced_primitive == GL_TRIANGLES ) {
+   if ( ctx->Polygon.CullFlag ) {
       switch ( ctx->Polygon.CullFaceMode ) {
       case GL_FRONT:
 	 s &= ~RADEON_FFACE_SOLID;
@@ -665,30 +674,28 @@ static void radeonClearColor( GLcontext *ctx,
 static void radeonRenderMode( GLcontext *ctx, GLenum mode )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-
    FLUSH_BATCH( rmesa );
-   if (mode == GL_RENDER)
-      rmesa->Fallback &= ~RADEON_FALLBACK_RENDER_MODE;
-   else
-      rmesa->Fallback |= RADEON_FALLBACK_RENDER_MODE;
+   FALLBACK( rmesa, RADEON_FALLBACK_RENDER_MODE, (mode != GL_RENDER) );
 }
 
 
 static void radeonLogicOpCode( GLcontext *ctx, GLenum opcode )
 {
-   if ( ctx->Color.ColorLogicOpEnabled ) {
-      radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
+   fprintf(stderr, "%s opcode %s enabled %d\n",
+	   __FUNCTION__, gl_lookup_enum_by_nr( opcode ), 
+	   ctx->Color.ColorLogicOpEnabled );
+
+   if ( ctx->Color.ColorLogicOpEnabled ) {
       FLUSH_BATCH( rmesa );
 
       /* FIXME: We can do color logic ops.
        */
-      if ( opcode == GL_COPY ) {
-	 rmesa->Fallback &= ~RADEON_FALLBACK_LOGICOP;
-      } else {
-	 rmesa->Fallback |= RADEON_FALLBACK_LOGICOP;
-      }
+      FALLBACK( rmesa, RADEON_FALLBACK_LOGICOP, (opcode != GL_COPY) );
    }
+   else
+      FALLBACK( rmesa, RADEON_FALLBACK_LOGICOP, GL_FALSE );
 }
 
 static GLboolean radeonSetDrawBuffer( GLcontext *ctx, GLenum mode )
@@ -700,7 +707,6 @@ static GLboolean radeonSetDrawBuffer( GLcontext *ctx, GLenum mode )
 
    if ( rmesa->DrawBuffer != mode ) {
       rmesa->DrawBuffer = mode;
-      rmesa->Fallback &= ~RADEON_FALLBACK_DRAW_BUFFER;
 
       switch ( mode ) {
       case GL_FRONT_LEFT:
@@ -712,10 +718,11 @@ static GLboolean radeonSetDrawBuffer( GLcontext *ctx, GLenum mode )
 	 rmesa->drawPitch  = rmesa->radeonScreen->backPitch;
 	 break;
       default:
-	 rmesa->Fallback |= RADEON_FALLBACK_DRAW_BUFFER;
 	 found = GL_FALSE;
 	 break;
       }
+
+      FALLBACK( rmesa, RADEON_FALLBACK_DRAW_BUFFER, !found );
 
       rmesa->setup.rb3d_coloroffset =
 	 (rmesa->drawOffset & RADEON_COLOROFFSET_MASK);
@@ -732,8 +739,7 @@ static void radeonSetReadBuffer( GLcontext *ctx,
 				   GLenum mode )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-
-   rmesa->Fallback &= ~RADEON_FALLBACK_READ_BUFFER;
+   GLboolean found = GL_TRUE;
 
    switch ( mode ) {
    case GL_FRONT_LEFT:
@@ -745,9 +751,11 @@ static void radeonSetReadBuffer( GLcontext *ctx,
       rmesa->readPitch  = rmesa->radeonScreen->backPitch;
       break;
    default:
-      rmesa->Fallback |= RADEON_FALLBACK_READ_BUFFER;
+      found = GL_FALSE;
       break;
    }
+
+   FALLBACK( rmesa, RADEON_FALLBACK_READ_BUFFER, !found );
 }
 
 
@@ -762,7 +770,7 @@ static void radeonPolygonStipple( GLcontext *ctx, const GLubyte *mask )
 
    FLUSH_BATCH( rmesa );
 
-   if ( ctx->Polygon.StippleFlag && rmesa->reduced_primitive == GL_TRIANGLES ) {
+   if ( ctx->Polygon.StippleFlag ) {
       rmesa->setup.pp_cntl |=  RADEON_STIPPLE_ENABLE;
    } else {
       rmesa->setup.pp_cntl &= ~RADEON_STIPPLE_ENABLE;
@@ -795,18 +803,24 @@ static void radeonEnable( GLcontext *ctx, GLenum cap, GLboolean state )
        */
    case GL_STENCIL_TEST:
       FLUSH_BATCH( rmesa );
-      if ( state ) {
-	 rmesa->Fallback |= RADEON_FALLBACK_STENCIL;
-      } else {
-	 rmesa->Fallback &= ~RADEON_FALLBACK_STENCIL;
-      }
+      FALLBACK( rmesa, RADEON_FALLBACK_STENCIL, state );
       break;
       
 
    case GL_ALPHA_TEST:
+      FLUSH_BATCH( rmesa );
+      rmesa->new_state |= RADEON_NEW_ALPHA;
+      break;
+
    case GL_BLEND:
       FLUSH_BATCH( rmesa );
       rmesa->new_state |= RADEON_NEW_ALPHA;
+
+      /* For some reason enable(GL_BLEND) affects ColorLogicOpEnabled.
+       */
+      FALLBACK( rmesa, RADEON_FALLBACK_LOGICOP,
+		(ctx->Color.ColorLogicOpEnabled && 
+		 ctx->Color.LogicOp != GL_COPY));
       break;
 
    case GL_CULL_FACE:
@@ -847,15 +861,15 @@ static void radeonEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       rmesa->new_state |= RADEON_NEW_LINE;
       break;
 
-
    case GL_INDEX_LOGIC_OP:
+      /* Need another bit if this is a fallback as well.
+       */
+      break;
+
    case GL_COLOR_LOGIC_OP:
       FLUSH_BATCH( rmesa );
-      if ( state && ctx->Color.LogicOp != GL_COPY ) {
-	 rmesa->Fallback |= RADEON_FALLBACK_LOGICOP;
-      } else {
-	 rmesa->Fallback &= ~RADEON_FALLBACK_LOGICOP;
-      }
+      FALLBACK( rmesa, RADEON_FALLBACK_LOGICOP,
+		(state && ctx->Color.LogicOp != GL_COPY));
       break;
 
    case GL_SCISSOR_TEST:
@@ -872,16 +886,14 @@ static void radeonEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       break;
 
    case GL_POLYGON_STIPPLE:
-      if ( rmesa->reduced_primitive == GL_TRIANGLES ) {
-	 FLUSH_BATCH( rmesa );
-	 if ( state ) {
-	    rmesa->setup.pp_cntl |=  RADEON_STIPPLE_ENABLE;
-	 } else {
-	    rmesa->setup.pp_cntl &= ~RADEON_STIPPLE_ENABLE;
-	 }
-	 rmesa->new_state |= RADEON_NEW_CONTEXT;
-	 rmesa->dirty |= RADEON_UPLOAD_CONTEXT;
+      FLUSH_BATCH( rmesa );
+      if ( state ) {
+	 rmesa->setup.pp_cntl |=  RADEON_STIPPLE_ENABLE;
+      } else {
+	 rmesa->setup.pp_cntl &= ~RADEON_STIPPLE_ENABLE;
       }
+      rmesa->new_state |= RADEON_NEW_CONTEXT;
+      rmesa->dirty |= RADEON_UPLOAD_CONTEXT;
       break;
 
    default:
@@ -1009,6 +1021,7 @@ void radeonEmitHwStateLocked( radeonContextPtr rmesa )
    rmesa->dirty &= RADEON_UPLOAD_CLIPRECTS;
 }
 
+
 static void radeonPrintState( const char *msg, GLuint flags )
 {
    fprintf( stderr,
@@ -1031,13 +1044,13 @@ void radeonUpdateHWState( GLcontext *ctx )
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    int new_state = rmesa->new_state;
 
+   if ( RADEON_DEBUG & DEBUG_VERBOSE_MSG )
+      radeonPrintState( "radeonUpdateHwState", new_state );
+
    if ( new_state ) {
       FLUSH_BATCH( rmesa );
 
       rmesa->new_state = 0;
-
-      if ( RADEON_DEBUG & DEBUG_VERBOSE_MSG )
-	 radeonPrintState( "radeonUpdateHwState", new_state );
 
       /* Update the various parts of the context's state.
        */
@@ -1069,97 +1082,118 @@ void radeonUpdateHWState( GLcontext *ctx )
 
 
 
-static GLenum reduced_prim[GL_POLYGON+1] = {
-   GL_POINTS,
-   GL_LINES,
-   GL_LINES,
-   GL_LINES,
-   GL_TRIANGLES,
-   GL_TRIANGLES,
-   GL_TRIANGLES,
-   GL_TRIANGLES,
-   GL_TRIANGLES,
-   GL_TRIANGLES
+static GLuint hw_prim[GL_POLYGON+1] = {
+   RADEON_POINTS,
+   RADEON_LINES,
+   RADEON_LINES,
+   RADEON_LINES,
+   RADEON_TRIANGLES,
+   RADEON_TRIANGLES,
+   RADEON_TRIANGLES,
+   RADEON_TRIANGLES,
+   RADEON_TRIANGLES,
+   RADEON_TRIANGLES
 };
 
-
-/* This is called when the driver switches between rendering triangle
- * primitives (such as GL_POLYGON, GL_QUADS, GL_TRIANGLE_STRIP, etc),
- * and lines, points and bitmaps.
- *
- * As the radeon uses triangles to render lines and points, it is
- * necessary to turn off hardware culling when rendering these
- * primitives.
- */
-void radeonRasterPrimitiveChange( GLcontext *ctx, GLenum prim )
+void radeonRasterPrimitive( GLcontext *ctx, GLuint hwprim )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   GLenum rprim = reduced_prim[prim];
-   CARD32 s = rmesa->setup.se_cntl;
+   FLUSH_BATCH( rmesa );
+   rmesa->vert_prim = hwprim;
+}
 
-   if (rmesa->reduced_primitive == rprim) 
-      return;
-
-   rmesa->reduced_primitive = rprim;
-   s |= RADEON_FFACE_SOLID | RADEON_BFACE_SOLID;
-
-   if ( ctx->Polygon.CullFlag && rmesa->reduced_primitive == GL_TRIANGLES ) {
-      switch ( ctx->Polygon.CullFaceMode ) {
-      case GL_FRONT:
-	 s &= ~RADEON_FFACE_SOLID;
-	 break;
-      case GL_BACK:
-	 s &= ~RADEON_BFACE_SOLID;
-	 break;
-      case GL_FRONT_AND_BACK:
-	 s &= ~(RADEON_FFACE_SOLID | RADEON_BFACE_SOLID);
-	 break;
-      }
-   }
-
-   if ( rmesa->setup.se_cntl != s ) {
-      FLUSH_BATCH( rmesa );
-      rmesa->setup.se_cntl = s;
-
-      /* NOTE: Only upload the setup state, everything else has been
-       * uploaded by the usual means already.  Also, note that this is
-       * an optimization (see comment in the kernel's radeon_state.c),
-       * which will not be necessary when/if we use the Radeon's
-       * native point/line support.
-       */
-      rmesa->dirty |= RADEON_UPLOAD_SETUP;
-   }
+void radeonRenderPrimitive( GLcontext *ctx, GLenum prim )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   rmesa->render_primitive = prim;
+   if (prim >= GL_TRIANGLES && (ctx->_TriangleCaps & DD_TRI_UNFILLED))
+      return;   
+   if (rmesa->vert_prim != hw_prim[prim]) 
+      radeonRasterPrimitive( ctx, hw_prim[prim] );
 }
 
 
-
-void radeonUpdateState( GLcontext *ctx, GLuint new_state )
+static void radeonInvalidateState( GLcontext *ctx, GLuint new_state )
 {
    _swrast_InvalidateState( ctx, new_state );
    _swsetup_InvalidateState( ctx, new_state );
    _ac_InvalidateState( ctx, new_state );
    _tnl_InvalidateState( ctx, new_state );
+   RADEON_CONTEXT(ctx)->NewGLState |= new_state;
+}
 
-   if (new_state & (_RADEON_NEW_RENDER_STATE |
-		    _RADEON_NEW_VERTEX_STATE |
-		    _NEW_TEXTURE))
-   {
-      /* Need to do this here to detect texture fallbacks before
-       * setting triangle functions.
-       * GH: Do we need this anymore?  The Radeon doesn't really have
-       * texturing fallbacks like the r128...
-       * KW: Well there are FALLBACK flags in radeon_tex.c...  
-       */
-      if (new_state & _NEW_TEXTURE)
-	 radeonUpdateHWState( ctx );
+static void radeonRenderStart( GLcontext *ctx )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   GLuint new_gl_state = rmesa->NewGLState;
+   
+   if (rmesa->new_state) {
+      radeonUpdateHWState( ctx );
+      if (rmesa->Fallback) {
+	 _swsetup_RenderStart( ctx );
+	 return;
+      }
+   }
 
-      if (new_state & _RADEON_NEW_VERTEX_STATE)
+   if (new_gl_state) {
+      if (new_gl_state & _RADEON_NEW_VERTEX_STATE)
 	 ctx->Driver.BuildProjectedVertices = radeonValidateBuildProjVerts;
       
-      if (new_state & _RADEON_NEW_RENDER_STATE)
+      if (new_gl_state & _RADEON_NEW_RENDER_STATE)
 	 radeonChooseRenderState( ctx );
+
+      rmesa->NewGLState = 0;
    }
 }
+
+static void radeonRenderFinish( GLcontext *ctx )
+{
+   _swrast_flush( ctx );
+}
+
+/* Perform actions on transition to/from rasterization fallback modes.
+ */
+void radeonFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   GLuint oldfallback = rmesa->Fallback;
+
+   fprintf(stderr, "radeonFallback %x %s oldmask %x\n",
+	   bit, mode ? "on" : "off", oldfallback);
+
+   if (mode) {
+      rmesa->Fallback |= bit;
+      if (oldfallback == 0) {
+	 ctx->Driver.PointsFunc = _swsetup_Points;
+	 ctx->Driver.LineFunc = _swsetup_Line;
+	 ctx->Driver.TriangleFunc = _swsetup_Triangle;
+	 ctx->Driver.QuadFunc = _swsetup_Quad;
+	 ctx->Driver.RenderTabVerts = _tnl_render_tab_verts;
+	 ctx->Driver.RenderTabElts = _tnl_render_tab_elts;
+	 ctx->Driver.BuildProjectedVertices = _swsetup_BuildProjectedVertices;
+	 ctx->Driver.RenderStart = _swsetup_RenderStart;
+	 ctx->Driver.RenderFinish = _swsetup_RenderFinish;
+	 ctx->Driver.RenderPrimitive = _swsetup_RenderPrimitive;
+	 _tnl_need_projected_coords( ctx, GL_TRUE );
+	 rmesa->RenderIndex = RADEON_FALLBACK_BIT;
+      }
+   }
+   else {
+      rmesa->Fallback &= ~bit;
+      if (oldfallback == bit) {
+	 ctx->Driver.RenderStart = radeonRenderStart;
+	 ctx->Driver.RenderPrimitive = radeonRenderPrimitive;
+	 ctx->Driver.RenderFinish = radeonRenderFinish;
+	 ctx->Driver.BuildProjectedVertices = radeonValidateBuildProjVerts; 
+	 radeonChooseRenderState( ctx );
+#if 0
+	 _tnl_need_projected_coords( ctx, GL_FALSE );
+#endif
+      }
+   }
+}
+
+
 
 
 /* Initialize the context's hardware state.
@@ -1199,8 +1233,10 @@ void radeonInitState( radeonContextPtr rmesa )
       exit( -1 );
    }
 
-   rmesa->RenderIndex	= RADEON_FALLBACK_BIT;
+   rmesa->RenderIndex = 0;
    rmesa->Fallback = 0;
+   rmesa->render_primitive = GL_TRIANGLES;
+   rmesa->vert_prim = RADEON_TRIANGLES;
 
    if ( rmesa->glCtx->Visual.DBflag ) {
       rmesa->DrawBuffer = GL_BACK_LEFT;
@@ -1275,9 +1311,14 @@ void radeonInitState( radeonContextPtr rmesa )
 			   RADEON_ROUND_MODE_TRUNC |
 			   RADEON_ROUND_PREC_8TH_PIX);
 
-   rmesa->setup.se_coord_fmt = (RADEON_VTX_XY_PRE_MULT_1_OVER_W0 |
-				RADEON_VTX_Z_PRE_MULT_1_OVER_W0 |
-				RADEON_TEX1_W_ROUTING_USE_Q1);
+   rmesa->setup.se_coord_fmt = (
+#if 1
+      RADEON_VTX_XY_PRE_MULT_1_OVER_W0 |
+      RADEON_VTX_Z_PRE_MULT_1_OVER_W0 |
+#else
+      RADEON_VTX_W0_IS_NOT_1_OVER_W0 |
+#endif
+      RADEON_TEX1_W_ROUTING_USE_Q1);
 
    rmesa->setup.re_line_pattern = ((0x0000 & RADEON_LINE_PATTERN_MASK) |
 				   (0 << RADEON_LINE_REPEAT_COUNT_SHIFT) |
@@ -1287,7 +1328,7 @@ void radeonInitState( radeonContextPtr rmesa )
    rmesa->setup.re_line_state = ((0 << RADEON_LINE_CURRENT_PTR_SHIFT) |
 				 (0 << RADEON_LINE_CURRENT_COUNT_SHIFT));
 
-   rmesa->setup.se_line_width = 0x0000000;
+   rmesa->setup.se_line_width = 0x1;
 
    rmesa->setup.pp_lum_matrix = 0x00000000;
 
@@ -1364,7 +1405,7 @@ void radeonInitState( radeonContextPtr rmesa )
  */
 void radeonInitStateFuncs( GLcontext *ctx )
 {
-   ctx->Driver.UpdateState		= radeonUpdateState;
+   ctx->Driver.UpdateState		= radeonInvalidateState;
 
    ctx->Driver.ClearIndex		= NULL;
    ctx->Driver.ClearColor		= radeonClearColor;
@@ -1374,9 +1415,9 @@ void radeonInitStateFuncs( GLcontext *ctx )
    ctx->Driver.IndexMask		= NULL;
    ctx->Driver.ColorMask		= radeonColorMask;
 
-   ctx->Driver.RenderStart		= radeonUpdateHWState;
-   ctx->Driver.RenderPrimitive	        = radeonRasterPrimitiveChange;
-   ctx->Driver.RenderFinish		= _swrast_flush;
+   ctx->Driver.RenderStart		= radeonRenderStart;
+   ctx->Driver.RenderPrimitive	        = radeonRenderPrimitive;
+   ctx->Driver.RenderFinish		= radeonRenderFinish;
    ctx->Driver.BuildProjectedVertices	= radeonValidateBuildProjVerts;
    ctx->Driver.MultipassFunc		= NULL;
 

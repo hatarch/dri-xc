@@ -51,10 +51,12 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /* Used in radeontritmp.h
  */
-#define RADEON_COLOR( to, from )		\
-do {						\
-   *(GLuint *)(to) = *(GLuint *)(from);		\
+
+#define RADEON_COLOR( to, from )			\
+do {							\
+   *(GLuint *)(&to->v.color) = *(GLuint *)(from);	\
 } while (0)
+
 
 #define RADEON_SPEC(to, from) {			\
    GLubyte *tmp = (GLubyte *)&(to->v.specular);	\
@@ -63,7 +65,113 @@ do {						\
    tmp[2] = from[2];				\
 }
 
+#define RADEON_COPY_COLOR( to, from )		\
+do {						\
+   *(GLuint *)&(to) = *(GLuint *)&(from);	\
+} while (0)
 
+
+static void 
+radeon_print_vertex( GLcontext *ctx, const radeonVertex *v )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
+
+   if (rmesa->vertsize == 4) {
+      fprintf(stderr, "x %f y %f z %f\n", v->v.x, v->v.y, v->v.z);
+      fprintf(stderr, "r %d g %d b %d a %d\n", 
+	      v->tv.color.red,
+	      v->tv.color.green,
+	      v->tv.color.blue,
+	      v->tv.color.alpha);
+   } 
+   else {
+      fprintf(stderr, "x %f y %f z %f oow %f\n", 
+	      v->v.x, v->v.y, v->v.z, v->v.rhw);
+      fprintf(stderr, "r %d g %d b %d a %d\n", 
+	      v->v.color.red,
+	      v->v.color.green,
+	      v->v.color.blue,
+	      v->v.color.alpha);
+   }
+   
+   fprintf(stderr, "\n");
+}
+
+#if defined (USE_X86_ASM)
+#define EMIT_VERT( j, vb, vertsize, v )		\
+   __asm__ __volatile__( "rep ; movsl"		\
+			 : "=%c" (j), "=D" (vb)	\
+			 : "0" (vertsize), 	\
+			   "D" ((long)vb), 	\
+			   "S" ((long)v)	\
+			 : "esi" )
+#else
+#define EMIT_VERT( j, vb, vertsize, v )		\
+do {						\
+   for ( j = 0 ; j < vertsize ; j++ )		\
+      vb[j] = v->ui[j];				\
+   vb += vertsize;				\
+} while (0)
+#endif
+
+static __inline void radeon_draw_quad( radeonContextPtr rmesa,
+				       radeonVertexPtr v0,
+				       radeonVertexPtr v1,
+				       radeonVertexPtr v2,
+				       radeonVertexPtr v3 )
+{
+   GLuint vertsize = rmesa->vertsize;
+   CARD32 *vb = radeonAllocVerticesInline( rmesa, 6 );
+   GLuint j;
+
+   EMIT_VERT( j, vb, vertsize, v0 );
+   EMIT_VERT( j, vb, vertsize, v1 );
+   EMIT_VERT( j, vb, vertsize, v3 );
+   EMIT_VERT( j, vb, vertsize, v1 );
+   EMIT_VERT( j, vb, vertsize, v2 );
+   EMIT_VERT( j, vb, vertsize, v3 );
+}
+
+
+static __inline void radeon_draw_triangle( radeonContextPtr rmesa,
+					   radeonVertexPtr v0,
+					   radeonVertexPtr v1,
+					   radeonVertexPtr v2 )
+{
+   GLuint vertsize = rmesa->vertsize;
+   CARD32 *vb = radeonAllocVerticesInline( rmesa, 3 );
+   GLuint j;
+
+/*     radeon_print_vertex( rmesa->glCtx, v0 ); */
+/*     radeon_print_vertex( rmesa->glCtx, v1 ); */
+/*     radeon_print_vertex( rmesa->glCtx, v2 ); */
+
+   EMIT_VERT( j, vb, vertsize, v0 );
+   EMIT_VERT( j, vb, vertsize, v1 );
+   EMIT_VERT( j, vb, vertsize, v2 );
+}
+
+static __inline void radeon_draw_line( radeonContextPtr rmesa,
+				       radeonVertexPtr v0,
+				       radeonVertexPtr v1 )
+{
+   GLuint vertsize = rmesa->vertsize;
+   CARD32 *vb = radeonAllocVerticesInline( rmesa, 2 );
+   GLuint j;
+
+   EMIT_VERT( j, vb, vertsize, v0 );
+   EMIT_VERT( j, vb, vertsize, v1 );
+}
+
+static __inline void radeon_draw_point( radeonContextPtr rmesa,
+					radeonVertexPtr v0 )
+{
+   int vertsize = rmesa->vertsize;
+   CARD32 *vb = radeonAllocVerticesInline( rmesa, 1 );
+   int j;
+
+   EMIT_VERT( j, vb, vertsize, v0 );
+}
 
 static struct {
    points_func	        points;
@@ -71,6 +179,133 @@ static struct {
    triangle_func	triangle;
    quad_func		quad;
 } rast_tab[RADEON_MAX_TRIFUNC];
+
+
+static void radeon_unfilled_tri( GLcontext *ctx, 
+			       GLenum mode,
+			       GLuint e0, GLuint e1, GLuint e2 )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
+   GLubyte *ef = VB->EdgeFlag;
+   GLubyte *radeonverts = (GLubyte *)rmesa->verts;
+   GLuint shift = rmesa->vertex_stride_shift;
+   radeonVertex *v0 = (radeonVertex *)(radeonverts + (e0 << shift));
+   radeonVertex *v1 = (radeonVertex *)(radeonverts + (e1 << shift));
+   radeonVertex *v2 = (radeonVertex *)(radeonverts + (e2 << shift));
+   GLuint c[2];
+   GLuint s[2];
+
+/*     fprintf(stderr, "%s %s %d %d %d (vertsize %d)\n", __FUNCTION__,  */
+/*  	   gl_lookup_enum_by_nr(mode), e0, e1, e2, rmesa->vertsize); */
+
+   if (ctx->_TriangleCaps & DD_FLATSHADE) {
+      RADEON_COPY_COLOR(c[0], v0->v.color);
+      RADEON_COPY_COLOR(c[1], v1->v.color);
+      RADEON_COPY_COLOR(s[0], v0->v.specular);
+      RADEON_COPY_COLOR(s[1], v1->v.specular);
+
+      RADEON_COPY_COLOR(v0->v.color, v2->v.color);
+      RADEON_COPY_COLOR(v1->v.color, v2->v.color);
+      RADEON_COPY_COLOR(v0->v.specular, v2->v.specular);
+      RADEON_COPY_COLOR(v1->v.specular, v2->v.specular);
+   }
+
+   if (mode == GL_POINT) {
+
+      if (rmesa->vert_prim != RADEON_POINTS)
+	 radeonRasterPrimitive( ctx, RADEON_POINTS );
+
+      if (ef[e0]) rmesa->draw_point( rmesa, v0 ); 
+      if (ef[e1]) rmesa->draw_point( rmesa, v1 ); 
+      if (ef[e2]) rmesa->draw_point( rmesa, v2 ); 
+   }
+   else {
+      if (rmesa->vert_prim != RADEON_LINES)
+	 radeonRasterPrimitive( ctx, RADEON_LINES );
+
+      if (rmesa->render_primitive == GL_POLYGON) {
+	 if (ef[e2]) rmesa->draw_line( rmesa, v2, v0 ); 
+	 if (ef[e0]) rmesa->draw_line( rmesa, v0, v1 ); 
+	 if (ef[e1]) rmesa->draw_line( rmesa, v1, v2 ); 
+      } 
+      else {
+	 if (ef[e0]) rmesa->draw_line( rmesa, v0, v1 ); 
+	 if (ef[e1]) rmesa->draw_line( rmesa, v1, v2 ); 
+	 if (ef[e2]) rmesa->draw_line( rmesa, v2, v0 ); 
+      }
+   }
+
+   if (ctx->_TriangleCaps & DD_FLATSHADE) {
+      RADEON_COPY_COLOR(v0->v.color, c[0]);
+      RADEON_COPY_COLOR(v1->v.color, c[1]);
+      RADEON_COPY_COLOR(v0->v.specular, s[0]);
+      RADEON_COPY_COLOR(v1->v.specular, s[1]);
+   }
+}
+
+
+static void radeon_unfilled_quad( GLcontext *ctx, 
+				    GLenum mode,
+				    GLuint e0, GLuint e1, 
+				    GLuint e2, GLuint e3 )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
+   GLubyte *ef = VB->EdgeFlag;
+   GLubyte *radeonverts = (GLubyte *)rmesa->verts;
+   GLuint shift = rmesa->vertex_stride_shift;
+   radeonVertex *v0 = (radeonVertex *)(radeonverts + (e0 << shift));
+   radeonVertex *v1 = (radeonVertex *)(radeonverts + (e1 << shift));
+   radeonVertex *v2 = (radeonVertex *)(radeonverts + (e2 << shift));
+   radeonVertex *v3 = (radeonVertex *)(radeonverts + (e3 << shift));
+   GLuint c[3];
+   GLuint s[3];
+
+   if (ctx->_TriangleCaps & DD_FLATSHADE) {
+      RADEON_COPY_COLOR(c[0], v0->v.color);
+      RADEON_COPY_COLOR(c[1], v1->v.color);
+      RADEON_COPY_COLOR(c[2], v2->v.color);
+      RADEON_COPY_COLOR(s[0], v0->v.specular);
+      RADEON_COPY_COLOR(s[1], v1->v.specular);
+      RADEON_COPY_COLOR(s[2], v2->v.specular);
+
+      RADEON_COPY_COLOR(v0->v.color, v3->v.color);
+      RADEON_COPY_COLOR(v1->v.color, v3->v.color);
+      RADEON_COPY_COLOR(v2->v.color, v3->v.color);
+      RADEON_COPY_COLOR(v0->v.specular, v3->v.specular);
+      RADEON_COPY_COLOR(v1->v.specular, v3->v.specular);
+      RADEON_COPY_COLOR(v2->v.specular, v3->v.specular);
+   }
+
+   if (mode == GL_POINT) {
+      if (rmesa->vert_prim != RADEON_POINTS)
+	 radeonRasterPrimitive( ctx, RADEON_POINTS );
+
+      if (ef[e0]) rmesa->draw_point( rmesa, v0 ); 
+      if (ef[e1]) rmesa->draw_point( rmesa, v1 ); 
+      if (ef[e2]) rmesa->draw_point( rmesa, v2 ); 
+      if (ef[e3]) rmesa->draw_point( rmesa, v3 ); 
+   }
+   else {
+      if (rmesa->vert_prim != RADEON_LINES)
+	 radeonRasterPrimitive( ctx, RADEON_LINES );
+
+      if (ef[e0]) rmesa->draw_line( rmesa, v0, v1 ); 
+      if (ef[e1]) rmesa->draw_line( rmesa, v1, v2 ); 
+      if (ef[e2]) rmesa->draw_line( rmesa, v2, v3 ); 
+      if (ef[e3]) rmesa->draw_line( rmesa, v3, v0 ); 
+   }
+
+   if (ctx->_TriangleCaps & DD_FLATSHADE) {
+      RADEON_COPY_COLOR(v0->v.color, c[0]);
+      RADEON_COPY_COLOR(v1->v.color, c[1]);
+      RADEON_COPY_COLOR(v2->v.color, c[2]);
+      RADEON_COPY_COLOR(v0->v.specular, s[0]);
+      RADEON_COPY_COLOR(v1->v.specular, s[1]);
+      RADEON_COPY_COLOR(v2->v.specular, s[2]);
+   }
+}
 
 
 #define IND (0)
@@ -285,7 +520,7 @@ radeon_fallback_point( radeonContextPtr rmesa,
    radeon_draw_triangle( rmesa, VERT(v0), VERT(v1), VERT(v3) );	\
    radeon_draw_triangle( rmesa, VERT(v1), VERT(v2), VERT(v3) )
 
-#define INIT(x) radeonRasterPrimitiveChange( ctx, x )
+#define INIT(x) radeonRenderPrimitive( ctx, x )
 
 #define LOCAL_VARS						\
     radeonContextPtr rmesa = RADEON_CONTEXT(ctx);			\
@@ -331,21 +566,6 @@ void radeonChooseRenderState(GLcontext *ctx)
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    GLuint flags = ctx->_TriangleCaps;
    GLuint index = 0;
-
-   if (rmesa->Fallback) {
-      /* Build software vertices directly.  No acceleration is
-       * possible. 
-       */
-      ctx->Driver.PointsFunc = _swsetup_Points;
-      ctx->Driver.LineFunc = _swsetup_Line;
-      ctx->Driver.TriangleFunc = _swsetup_Triangle;
-      ctx->Driver.QuadFunc = _swsetup_Quad;
-      ctx->Driver.RenderTabVerts = _tnl_render_tab_verts;
-      ctx->Driver.RenderTabElts = _tnl_render_tab_elts;
-      
-      rmesa->RenderIndex = RADEON_FALLBACK_BIT;
-      return;
-   }
     
    if (flags & ANY_RASTER_FLAGS) {
       if (flags & DD_TRI_LIGHT_TWOSIDE)       index |= RADEON_TWOSIDE_BIT;
@@ -353,16 +573,16 @@ void radeonChooseRenderState(GLcontext *ctx)
       if (flags & DD_TRI_UNFILLED)	      index |= RADEON_UNFILLED_BIT;
    }
 
+   rmesa->draw_point = radeon_draw_point;
+   rmesa->draw_line = radeon_draw_line;
+   rmesa->draw_tri = radeon_draw_triangle;
+
    /* Hook in fallbacks for specific primitives.
     */
    if (flags & (POINT_FALLBACK|
 		LINE_FALLBACK|
 		TRI_FALLBACK))
    {
-      rmesa->draw_point = radeon_draw_point;
-      rmesa->draw_line = radeon_draw_line;
-      rmesa->draw_tri = radeon_draw_triangle;
-
       if (flags & POINT_FALLBACK) 
 	 rmesa->draw_point = radeon_fallback_point;
 	    

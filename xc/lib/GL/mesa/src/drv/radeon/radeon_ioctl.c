@@ -116,7 +116,7 @@ void radeonFlushVerticesLocked( radeonContextPtr rmesa )
    int nbox = rmesa->numClipRects;
    drmBufPtr buffer = rmesa->vert_buf;
    int count = rmesa->num_verts;
-   int prim = RADEON_TRIANGLES;
+   int prim = rmesa->vert_prim;
    int fd = rmesa->driScreen->fd;
    int i;
 
@@ -143,6 +143,9 @@ void radeonFlushVerticesLocked( radeonContextPtr rmesa )
 	 rmesa->sarea->nbox = nbox;
       }
 
+      if (0)
+	 fprintf(stderr, "radeonFlushVerticesLocked prim %x idx %d count %d\n",
+		 prim, buffer->idx, count);
       drmRadeonFlushVertexBuffer( fd, prim, buffer->idx, count, 1 );
    }
    else
@@ -182,6 +185,8 @@ void radeonFlushVerticesLocked( radeonContextPtr rmesa )
 	    discard = 1;
 	 }
 
+	 if (0)fprintf(stderr, "radeonFlushVerticesLocked prim %x idx %d count %d\n",
+		 prim, buffer->idx, count);
 	 rmesa->sarea->dirty |= RADEON_UPLOAD_CLIPRECTS;
 	 drmRadeonFlushVertexBuffer( fd, prim, buffer->idx, count, discard );
       }

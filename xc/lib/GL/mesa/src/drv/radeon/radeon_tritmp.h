@@ -21,7 +21,6 @@ static void TAG(triangle)( GLcontext *ctx, GLuint e0, GLuint e1, GLuint e2 )
    GLfloat z[3];
    GLenum mode = GL_FILL;
    GLuint facing;
-   const GLubyte *ef = VB->EdgeFlag;
 
 /*     fprintf(stderr, "%s %d %d %d\n", __FUNCTION__, e0, e1, e2 ); */
 
@@ -39,9 +38,7 @@ static void TAG(triangle)( GLcontext *ctx, GLuint e0, GLuint e1, GLuint e2 )
 
       if (IND & (RADEON_TWOSIDE_BIT | RADEON_UNFILLED_BIT))
       {
-	 /* Use opposite sign to software rasterizer as y is flipped:
-	  */
-	 facing = ( cc > 0.0 ) ^ ctx->Polygon._FrontBit;
+	 facing = ( cc < 0.0 ) ^ ctx->Polygon._FrontBit;
 
 	 if (IND & RADEON_UNFILLED_BIT) {
 	    if (facing) {
@@ -107,22 +104,14 @@ static void TAG(triangle)( GLcontext *ctx, GLuint e0, GLuint e1, GLuint e2 )
 	 v[1]->v.z += offset;
 	 v[2]->v.z += offset;
       }
-      if (rmesa->reduced_primitive != GL_POINTS)
-	 radeonRasterPrimitiveChange( ctx, GL_POINTS );
-      if (ef[e0]) POINT( (v[0]) );
-      if (ef[e1]) POINT( (v[1]) );
-      if (ef[e2]) POINT( (v[2]) );
+      radeon_unfilled_tri( ctx, GL_POINT, e0, e1, e2 );
    } else if (mode == GL_LINE) {
       if ((IND & RADEON_OFFSET_BIT) && ctx->Polygon.OffsetLine) {
 	 v[0]->v.z += offset;
 	 v[1]->v.z += offset;
 	 v[2]->v.z += offset;
       }
-      if (rmesa->reduced_primitive != GL_LINES)
-	 radeonRasterPrimitiveChange( ctx, GL_LINES );
-      if (ef[e0]) LINE( (v[0]), (v[1]) ); 
-      if (ef[e1]) LINE( (v[1]), (v[2]) ); 
-      if (ef[e2]) LINE( (v[2]), (v[0]) ); 
+      radeon_unfilled_tri( ctx, GL_LINE, e0, e1, e2 );
    } else {
       if ((IND & RADEON_OFFSET_BIT) && ctx->Polygon.OffsetFill) {
 	 v[0]->v.z += offset;
@@ -130,8 +119,8 @@ static void TAG(triangle)( GLcontext *ctx, GLuint e0, GLuint e1, GLuint e2 )
 	 v[2]->v.z += offset;
       }
       if (IND & RADEON_UNFILLED_BIT)
-	 if (rmesa->reduced_primitive != GL_TRIANGLES)
-	    radeonRasterPrimitiveChange( ctx, GL_TRIANGLES );
+	 if (rmesa->vert_prim != RADEON_TRIANGLES)
+	    radeonRasterPrimitive( ctx, RADEON_TRIANGLES );
       TRI( (v[0]), (v[1]), (v[2]) ); 
    }
 
@@ -173,7 +162,6 @@ static void TAG(quad)( GLcontext *ctx,
    GLfloat z[4];
    GLenum mode = GL_FILL;
    GLuint facing;
-   const GLubyte *ef = VB->EdgeFlag;
 
    v[0] = (radeonVertex *)(radeonverts + (e0 << rmesa->vertex_stride_shift));
    v[1] = (radeonVertex *)(radeonverts + (e1 << rmesa->vertex_stride_shift));
@@ -190,7 +178,7 @@ static void TAG(quad)( GLcontext *ctx,
 
       if (IND & (RADEON_TWOSIDE_BIT | RADEON_UNFILLED_BIT))
       {
-	 facing = ( cc > 0.0 ) ^ ctx->Polygon._FrontBit;
+	 facing = ( cc < 0.0 ) ^ ctx->Polygon._FrontBit;
 
 	 if (IND & RADEON_UNFILLED_BIT) {
 	    if (facing) {
@@ -253,21 +241,13 @@ static void TAG(quad)( GLcontext *ctx,
    }
 
    if (mode == GL_POINT) {
-      GLuint *tmp = VB->Elts;
-      VB->Elts = 0;
       if ((IND & RADEON_OFFSET_BIT) && ctx->Polygon.OffsetPoint) {
 	 v[0]->v.z += offset;
 	 v[1]->v.z += offset;
 	 v[2]->v.z += offset;
 	 v[3]->v.z += offset;
       }
-      if (rmesa->reduced_primitive != GL_POINTS)
-	 radeonRasterPrimitiveChange( ctx, GL_POINTS );
-      if (ef[e0]) POINT( (v[0]) );
-      if (ef[e1]) POINT( (v[1]) );
-      if (ef[e2]) POINT( (v[2]) );
-      if (ef[e3]) POINT( (v[3]) );
-      VB->Elts = tmp;
+      radeon_unfilled_quad( ctx, GL_POINT, e0, e1, e2, e3 );
    } else if (mode == GL_LINE) {
       if ((IND & RADEON_OFFSET_BIT) && ctx->Polygon.OffsetLine) {
 	 v[0]->v.z += offset;
@@ -275,12 +255,7 @@ static void TAG(quad)( GLcontext *ctx,
 	 v[2]->v.z += offset;
 	 v[3]->v.z += offset;
       }
-      if (rmesa->reduced_primitive != GL_LINES)
-	 radeonRasterPrimitiveChange( ctx, GL_LINES );
-      if (ef[e0]) LINE( (v[0]), (v[1]) ); 
-      if (ef[e1]) LINE( (v[1]), (v[2]) ); 
-      if (ef[e2]) LINE( (v[2]), (v[3]) ); 
-      if (ef[e3]) LINE( (v[3]), (v[0]) ); 
+      radeon_unfilled_quad( ctx, GL_LINE, e0, e1, e2, e3 );
    } else {
       if ((IND & RADEON_OFFSET_BIT) && ctx->Polygon.OffsetFill) {
 	 v[0]->v.z += offset;
@@ -289,8 +264,8 @@ static void TAG(quad)( GLcontext *ctx,
 	 v[3]->v.z += offset;
       }
       if (IND & RADEON_UNFILLED_BIT)
-	 if (rmesa->reduced_primitive != GL_TRIANGLES)
-	    radeonRasterPrimitiveChange( ctx, GL_TRIANGLES );
+	 if (rmesa->vert_prim != RADEON_TRIANGLES)
+	    radeonRasterPrimitive( ctx, RADEON_TRIANGLES );
       QUAD( (v[0]), (v[1]), (v[2]), (v[3]) ); 
    }
 
@@ -347,14 +322,14 @@ static void TAG(points)( GLcontext *ctx, GLuint first, GLuint last )
    int i;
 
    if (VB->Elts == 0) {
-      for ( i = first ; i <= last ; i++ ) {
+      for ( i = first ; i < last ; i++ ) {
 	 if ( VB->ClipMask[i] == 0 ) {
 	    radeonVertex *v = (radeonVertex *)(radeonverts + (i << shift));
 	    POINT( v );
 	 }
       }
    } else {
-      for ( i = first ; i <= last ; i++ ) {
+      for ( i = first ; i < last ; i++ ) {
 	 GLuint e = VB->Elts[i];
 	 if ( VB->ClipMask[e] == 0 ) {
 	    radeonVertex *v = (radeonVertex *)(radeonverts + (e << shift));

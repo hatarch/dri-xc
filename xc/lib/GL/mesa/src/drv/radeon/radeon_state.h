@@ -44,13 +44,18 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 extern void radeonInitState( radeonContextPtr rmesa );
 extern void radeonInitStateFuncs( GLcontext *ctx );
 
-extern void radeonUpdateState( GLcontext *ctx, GLuint new_state );
 extern void radeonUpdateHWState( GLcontext *ctx );
 
 extern void radeonUpdateWindow( GLcontext *ctx );
-extern void radeonRasterPrimitiveChange( GLcontext *ctx, GLenum prim );
+
+extern void radeonRasterPrimitive( GLcontext *ctx, GLuint hw_prim );
+extern void radeonRenderPrimitive( GLcontext *ctx, GLenum prim );
 
 extern void radeonEmitHwStateLocked( radeonContextPtr rmesa );
+
+
+extern void radeonFallback( GLcontext *ctx, GLuint bit, GLboolean mode );
+#define FALLBACK( rmesa, bit, mode ) radeonFallback( rmesa->glCtx, bit, mode )
 
 #endif
 #endif

@@ -202,7 +202,7 @@ GLboolean XMesaMakeCurrent( __DRIcontextPrivate *driContextPriv,
       /* GH: We need this to correctly calculate the window offset
        * and aux scissor rects.
        */
-      radeonCtx->new_state = RADEON_NEW_WINDOW | RADEON_NEW_CLIP;
+      radeonCtx->new_state |= RADEON_NEW_WINDOW | RADEON_NEW_CLIP;
 
       if ( !radeonCtx->glCtx->Viewport.Width ) {
 	 gl_Viewport( radeonCtx->glCtx, 0, 0, driDrawPriv->w, driDrawPriv->h );

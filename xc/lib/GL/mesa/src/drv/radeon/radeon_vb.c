@@ -345,71 +345,84 @@ static void build_tiny_pverts( GLcontext *ctx, GLuint start, GLuint end,
 static void radeonBuildTinyProjVerts(GLcontext *ctx, GLuint start, GLuint count,
 				     GLuint newinputs )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   GLubyte *dest = ((GLubyte *)rmesa->verts + (start<<4));
-   build_tiny_pverts( ctx, start, count, dest );
-   (void) newinputs;
+   if (newinputs) {
+      radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+      GLubyte *dest = ((GLubyte *)rmesa->verts + (start<<4));
+      build_tiny_pverts( ctx, start, count, dest );
+   }
 }
 
 
 void radeonValidateBuildProjVerts(GLcontext *ctx, GLuint start, GLuint count,
 				GLuint newinputs )
 {
-  radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
-  
-  if (rmesa->Fallback) 
-     ctx->Driver.BuildProjectedVertices = _swsetup_BuildProjectedVertices;
-  else {
-     GLuint ind = (RADEON_XYZW_BIT | RADEON_RGBA_BIT);
-     rmesa->vc_format = RADEON_TINY_VERTEX_FORMAT;
-     rmesa->vertsize = 4;
-     rmesa->vertex_stride_shift = 4; /* 1<<4==16 bytes/4dwords */
+   radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
+   GLuint ind = (RADEON_XYZW_BIT | RADEON_RGBA_BIT);
+
+   GLuint vc_format = RADEON_TINY_VERTEX_FORMAT;
+   GLuint vertsize = 4;
+   GLuint vertex_stride_shift = 4; /* 1<<4==16 bytes/4dwords */
      
-     /* The twoside triangle funcs only work with fullsized vertices: 
-      */
-     if (ctx->_TriangleCaps & DD_TRI_LIGHT_TWOSIDE) {
-	rmesa->vc_format = RADEON_NOTEX_VERTEX_FORMAT;
-	rmesa->vertsize = 6;
-	rmesa->vertex_stride_shift = 5; /* 1<<5==32 bytes/8dwords */
-     }
+   /* The twoside triangle funcs only work with fullsized vertices.
+    * Using unprojected vertices requires the w coord.
+    */
+   if (ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED)) {
+      vc_format = RADEON_NOTEX_VERTEX_FORMAT;
+      vertsize = 6;
+      vertex_stride_shift = 5; /* 1<<5==32 bytes/8dwords */
+   }
 
-     if (ctx->_TriangleCaps & DD_SEPERATE_SPECULAR) {
-	ind |= RADEON_SPEC_BIT;
-	rmesa->vc_format = RADEON_NOTEX_VERTEX_FORMAT;
-	rmesa->vertsize = 6;
-	rmesa->vertex_stride_shift = 5; /* 1<<5==32 bytes/8dwords */
-     }
+   if (ctx->_TriangleCaps & DD_SEPERATE_SPECULAR) {
+      ind |= RADEON_SPEC_BIT;
+      vc_format = RADEON_NOTEX_VERTEX_FORMAT;
+      vertsize = 6;
+      vertex_stride_shift = 5; /* 1<<5==32 bytes/8dwords */
+   }
 
-     if (ctx->Fog.Enabled) {
-	ind |= RADEON_FOG_BIT;
-	rmesa->vc_format = RADEON_NOTEX_VERTEX_FORMAT;
-	rmesa->vertsize = 6;
-	rmesa->vertex_stride_shift = 5; /* 1<<5==32 bytes/8dwords */
-     }
+   if (ctx->Fog.Enabled) {
+      ind |= RADEON_FOG_BIT;
+      vc_format = RADEON_NOTEX_VERTEX_FORMAT;
+      vertsize = 6;
+      vertex_stride_shift = 5; /* 1<<5==32 bytes/8dwords */
+   }
 
-     if (ctx->Texture._ReallyEnabled & 0xf) {
-	ind |= RADEON_TEX0_BIT;
-	rmesa->vc_format = RADEON_TEX0_VERTEX_FORMAT;
-	rmesa->vertsize = 8;
-	rmesa->vertex_stride_shift = 5; /* 1<<5==32 bytes/8dwords */
-     }
-  
-     if (ctx->Texture._ReallyEnabled & 0xf0) {
-	ind |= RADEON_TEX1_BIT;
-	rmesa->vc_format = RADEON_TEX1_VERTEX_FORMAT;
-	rmesa->vertsize = 10;
-	rmesa->vertex_stride_shift = 6; /* 1<<6==64 bytes/16dwords */
-     }
+#if 0
+   if (ctx->Texture._ReallyEnabled & 0xf00) {
+      ind |= RADEON_TEX0_BIT|RADEON_TEX1_BIT|RADEON_TEX2_BIT;
+      vc_format = RADEON_TEX2_VERTEX_FORMAT;
+      vertsize = 12;
+      vertex_stride_shift = 6; /* 1<<6==64 bytes/16dwords */
+   } 
+#endif
+   if (ctx->Texture._ReallyEnabled & 0x0f0) {
+      ind |= RADEON_TEX0_BIT|RADEON_TEX1_BIT;
+      vc_format = RADEON_TEX1_VERTEX_FORMAT;
+      vertsize = 10;
+      vertex_stride_shift = 6; /* 1<<6==64 bytes/16dwords */
+   } 
+   else if (ctx->Texture._ReallyEnabled & 0x00f) {
+      ind |= RADEON_TEX0_BIT;
+      vc_format = RADEON_TEX0_VERTEX_FORMAT;
+      vertsize = 8;
+      vertex_stride_shift = 5; /* 1<<5==32 bytes/8dwords */
+   }
 
-     rmesa->SetupIndex = ind;
-     if (rmesa->vertsize == 4)
-	ctx->Driver.BuildProjectedVertices = radeonBuildTinyProjVerts;
-     else
-	ctx->Driver.BuildProjectedVertices = radeonBuildProjVerts;
-  }
+   if (vc_format != rmesa->vc_format) {
+      FLUSH_BATCH(rmesa);
+      rmesa->dirty |= RADEON_UPLOAD_VERTFMT;
+      rmesa->vc_format = vc_format;
+      rmesa->vertsize = vertsize;
+      rmesa->vertex_stride_shift = vertex_stride_shift;
+   }
 
-  if (count)
-     ctx->Driver.BuildProjectedVertices( ctx, start, count, newinputs );
+   rmesa->SetupIndex = ind;
+   if (rmesa->vertsize == 4)
+      ctx->Driver.BuildProjectedVertices = radeonBuildTinyProjVerts;
+   else
+      ctx->Driver.BuildProjectedVertices = radeonBuildProjVerts;
+
+   if (count)
+      ctx->Driver.BuildProjectedVertices( ctx, start, count, newinputs );
 }
 
 
