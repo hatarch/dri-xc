@@ -37,10 +37,38 @@
 
 _XFUNCPROTOBEGIN
 
+typedef struct {
+    char         *displayName;
+    unsigned int width;
+    unsigned int height;
+    int          xoffset;
+    int          yoffset;
+    int          logicalScreen;
+    int          xorigin;
+    int          yorigin;
+} DMXScreenInformation;
+
+typedef struct {
+    int          screen;
+    Window       window;
+    XRectangle   rectangle;
+} DMXWindowInformation;
+
 extern Bool DMXQueryExtension(Display *dpy,
                               int *event_basep, int *error_basep);
-extern Bool DMXQueryVersion(Display *dpy, int *majorVersion,
-                            int *minorVersion, int *patchVersion);
+extern Bool DMXQueryVersion(Display *dpy, int *major_version,
+                            int *minor_version, int *patch_version);
+extern Bool DMXGetScreenCount(Display *dpy, int *screen_count);
+extern Bool DMXGetScreenInformation(Display *dpy, int physical_screen,
+                                    DMXScreenInformation *inf);
+
+/* Call DMXGetScreenCount and allocate info to that size.  Pass the size
+ * in available_count.  This call can generate a large amount of wire
+ * traffic and should not be used called with available_count=0 just to
+ * determine the screen_count value -- use DMXGetScreenCount instead. */
+extern Bool DMXGetWindowInformation(Display *dpy, Window window,
+                                    int *screen_count, int available_count,
+                                    DMXWindowInformation *inf);
 
 _XFUNCPROTOEND
 #endif
