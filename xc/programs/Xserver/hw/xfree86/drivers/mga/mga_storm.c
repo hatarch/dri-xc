@@ -813,13 +813,13 @@ MGANAME(AccelInit)(ScreenPtr pScreen)
        MGADRIServerPrivatePtr pMGADRIServer = pMga->DRIServerInfo;
        BoxRec MemBox;
        int cpp = pScrn->bitsPerPixel / 8;
-       int width_bytes = pScrn->displayWidth * cpp;
-       int bufferSize = ((pScrn->virtualY * width_bytes + MGA_BUFFER_ALIGN)
+       int widthBytes = pScrn->displayWidth * cpp;
+       int bufferSize = ((pScrn->virtualY * widthBytes + MGA_BUFFER_ALIGN)
 			 & ~MGA_BUFFER_ALIGN);
        int scanlines;
 
        pMGADRIServer->frontOffset = 0;
-       pMGADRIServer->frontPitch = width_bytes;
+       pMGADRIServer->frontPitch = widthBytes;
 
        /* Try for front, back, depth, and two framebuffers worth of
 	* pixmap cache.  Should be enough for a fullscreen background
@@ -839,10 +839,10 @@ MGANAME(AccelInit)(ScreenPtr pScreen)
        /* Check to see if there is more room available after the maximum
 	* scanline for textures.
 	*/
-       if ( (int)pMga->FbMapSize - maxlines * width_bytes - bufferSize * 2
+       if ( (int)pMga->FbMapSize - maxlines * widthBytes - bufferSize * 2
 	    > pMGADRIServer->textureSize ) {
 	  pMGADRIServer->textureSize = (pMga->FbMapSize -
-					maxlines * width_bytes -
+					maxlines * widthBytes -
 					bufferSize * 2);
        }
 
@@ -863,14 +863,14 @@ MGANAME(AccelInit)(ScreenPtr pScreen)
        pMGADRIServer->depthOffset = (pMGADRIServer->textureOffset -
 				     bufferSize +
 				     MGA_BUFFER_ALIGN) & ~MGA_BUFFER_ALIGN;
-       pMGADRIServer->depthPitch = width_bytes;
+       pMGADRIServer->depthPitch = widthBytes;
 
        /* Reserve space for the shared back buffer */
        pMGADRIServer->backOffset = (pMGADRIServer->depthOffset - bufferSize +
 				    MGA_BUFFER_ALIGN) & ~MGA_BUFFER_ALIGN;
-       pMGADRIServer->backPitch = width_bytes;
+       pMGADRIServer->backPitch = widthBytes;
 
-       scanlines = pMGADRIServer->backOffset / width_bytes - 1;
+       scanlines = pMGADRIServer->backOffset / widthBytes - 1;
        if ( scanlines > maxlines ) scanlines = maxlines;
 
        MemBox.x1 = 0;
@@ -1126,7 +1126,7 @@ MGAStormEngineInit(ScrnInfoPtr pScrn)
     pMga->PlaneMask = ~0;
     /* looks like this doesn't apply to mga g100 pci */
 
-    if ((pMga->Chipset != PCI_CHIP_MGAG100) 
+    if ((pMga->Chipset != PCI_CHIP_MGAG100)
 	&& (pMga->Chipset != PCI_CHIP_MGAG100_PCI))
         OUTREG(MGAREG_PLNWT, pMga->PlaneMask);
 
