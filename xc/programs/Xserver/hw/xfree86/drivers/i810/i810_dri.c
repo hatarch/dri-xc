@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810_dri.c,v 1.29 2002/10/08 22:14:08 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810_dri.c,v 1.33 2002/12/10 01:27:04 dawes Exp $ */
 /*
  * Reformatted with GNU indent (2.2.8), using the following options:
  *
@@ -375,7 +375,6 @@ I810DRIScreenInit(ScreenPtr pScreen)
    {
       drmVersionPtr version;
 
-#if defined(XFree86LOADER)
       /* Check the DRM lib version.
        * drmGetLibVersion was not supported in version 1.0, so check for
        * symbol first to avoid possible crash or hang.
@@ -383,7 +382,6 @@ I810DRIScreenInit(ScreenPtr pScreen)
       if (xf86LoaderCheckSymbol("drmGetLibVersion")) {
 	 version = drmGetLibVersion(pI810->drmSubFD);
       } else
-#endif
       {
 	 /* drmlib version 1.0.0 didn't have the drmGetLibVersion
 	  * entry point.  Fake it by allocating a version record
@@ -395,16 +393,19 @@ I810DRIScreenInit(ScreenPtr pScreen)
 	 version->version_patchlevel = 0;
       }
 
+#define REQ_MAJ 1
+#define REQ_MIN 1
       if (version) {
-	 if (version->version_major != 1 ||
-	     version->version_minor < 1) {
+	 if (version->version_major != REQ_MAJ ||
+	     version->version_minor < REQ_MIN) {
 	    /* incompatible drm library version */
 	    xf86DrvMsg(pScreen->myNum, X_ERROR,
 		       "[dri] I810DRIScreenInit failed because of a version mismatch.\n"
-		       "[dri] libdrm.a module version is %d.%d.%d but version 1.1.x is needed.\n"
+		       "[dri] libdrm.a module version is %d.%d.%d but version %d.%d.x is needed.\n"
 		       "[dri] Disabling DRI.\n",
 		       version->version_major,
-		       version->version_minor, version->version_patchlevel);
+		       version->version_minor, version->version_patchlevel,
+		       REQ_MAJ, REQ_MIN);
 	    drmFreeVersion(version);
 	    I810DRICloseScreen(pScreen);
 	    return FALSE;
@@ -1016,6 +1017,8 @@ I810DRISwapContext(ScreenPtr pScreen, DRISyncType syncType,
       if (I810_DEBUG & DEBUG_VERBOSE_DRI)
 	 ErrorF("I810DRISwapContext (in)\n");
 
+      if (!pScrn->vtSema)
+	  return;
       pI810->LockHeld = 1;
       I810RefreshRing(pScrn);
    } else if (syncType == DRI_2D_SYNC &&

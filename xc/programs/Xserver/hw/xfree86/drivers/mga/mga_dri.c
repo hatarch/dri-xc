@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_dri.c,v 1.24 2002/10/08 22:14:08 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_dri.c,v 1.28 2003/02/08 21:26:58 dawes Exp $ */
 
 /*
  * Copyright 2000 VA Linux Systems Inc., Fremont, California.
@@ -891,7 +891,7 @@ static Bool MGADRIKernelInit( ScreenPtr pScreen )
    init.texture_offset[0] = pMGADRIServer->textureOffset;
    init.texture_size[0] = pMGADRIServer->textureSize;
 
-   init.fb_offset = pMga->FbAddress;
+   init.fb_offset = pMGADRIServer->fb.handle;
    init.mmio_offset = pMGADRIServer->registers.handle;
    init.status_offset = pMGADRIServer->status.handle;
 
@@ -1232,6 +1232,15 @@ Bool MGADRIScreenInit( ScreenPtr pScreen )
    if ( !MGADRIMapInit( pScreen ) ) {
       DRICloseScreen( pScreen );
       return FALSE;
+   }
+   {
+       void *scratch_ptr;
+       int scratch_int;
+
+       DRIGetDeviceInfo(pScreen, &pMGADRIServer->fb.handle,
+			&scratch_int, &scratch_int, 
+			&scratch_int, &scratch_int,
+			&scratch_ptr);
    }
 
    if ( !MGAInitVisualConfigs( pScreen ) ) {
