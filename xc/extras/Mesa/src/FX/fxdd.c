@@ -1108,7 +1108,7 @@ int fxDDInitFxMesaContext( fxMesaContext fxMesa )
    fxMesa->glCtx->Const.MaxTextureUnits=fxMesa->emulateTwoTMUs ? 2 : 1;
    fxMesa->glCtx->NewState|=NEW_DRVSTATE1;
    fxMesa->new_state = NEW_ALL;
-  
+
    fxDDSetupInit();
    fxDDCvaInit();
    fxDDClipInit();
@@ -1137,6 +1137,10 @@ int fxDDInitFxMesaContext( fxMesaContext fxMesa )
 	 fxMesa->glCtx->PipelineStage,
 	 fxMesa->glCtx->PipelineStage,
 	 fxMesa->glCtx->NrPipelineStages);
+
+   /* this little bit ensures that all Glide state gets initialized */
+   fxMesa->new_state = NEW_ALL;
+   fxMesa->glCtx->Driver.RenderStart = fxSetupFXUnits;
 
    /* Run the config file */
    gl_context_initialize( fxMesa->glCtx );
