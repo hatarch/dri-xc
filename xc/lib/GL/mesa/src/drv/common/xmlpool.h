@@ -1,3 +1,14 @@
+/* -*- mode:C; coding: mult-utf-8-unix -*-
+ *
+ * !!! Important: This file is encoded in UTF-8 !!!
+ *
+ * Note (Emacs): You need Mule. In Debian the package is called
+ * mule-ucs.
+ *
+ * Note (Emacs): You may have to enable multibyte characters in the
+ * Mule customization group or by setting
+ * default-enable-multibyte-characters to t in your .emacs:
+ */
 /*
  * XML DRI client-side driver configuration
  * Copyright (C) 2003 Felix Kuehling
@@ -70,8 +81,7 @@
 "<description lang=\""#lang"\" text=\""text"\"/>\n"
 
 /*
- * predefined option sections with multi-lingual descriptions
- * only an example for now
+ * predefined option sections and options with multi-lingual descriptions
  */
 
 /** \brief Debugging options */
@@ -80,29 +90,82 @@ DRI_CONF_SECTION_BEGIN \
 	DRI_CONF_DESC(en,"Debugging") \
 	DRI_CONF_DESC(de,"Fehlersuche")
 
-/** \brief Texture-related options */
-#define DRI_CONF_SECTION_TEXTURE \
-DRI_CONF_SECTION_BEGIN \
-	DRI_CONF_DESC(en,"Texture") \
-	DRI_CONF_DESC(de,"Textur")
+#define DRI_CONF_NO_RAST(def) \
+DRI_CONF_OPT_BEGIN(no_rast,bool,def) \
+        DRI_CONF_DESC(en,"Disable 3D acceleration") \
+        DRI_CONF_DESC(de,"3D-Beschleunigung abschalten") \
+DRI_CONF_OPT_END
 
-/*
- * predefined options with multi-lingual descriptions
- * only an example for now
- */
+#define DRI_CONF_PERFORMANCE_BOXES(def) \
+DRI_CONF_OPT_BEGIN(performance_boxes,bool,def) \
+        DRI_CONF_DESC(en,"Show performance boxes") \
+        DRI_CONF_DESC(de,"Zeige Performanceboxen") \
+DRI_CONF_OPT_END
 
-/** \brief Debug DMA buffers */
 #define DRI_CONF_DEBUG_DMA(def) \
 DRI_CONF_OPT_BEGIN(debug_dma,bool,def) \
 	DRI_CONF_DESC(en,"Debug DMA buffers") \
 	DRI_CONF_DESC(de,"DMA Puffer debuggen") \
 DRI_CONF_OPT_END
 
-/** \brief Preferred texture color depth */
+
+/** \brief Texture-related options */
+#define DRI_CONF_SECTION_TEXTURE \
+DRI_CONF_SECTION_BEGIN \
+	DRI_CONF_DESC(en,"Texture") \
+	DRI_CONF_DESC(de,"Textur")
+
 #define DRI_CONF_PREFERRED_BPT(def,valid) \
 DRI_CONF_OPT_BEGIN_V(preferred_bpt,int,def,valid) \
 	DRI_CONF_DESC(en,"Preferred texture color depth, 0 means 'same as frame buffer'") \
 	DRI_CONF_DESC(de,"Bevorzugte Textur Farbtiefe, 0 bedeutet 'so wie Framebuffer'") \
+DRI_CONF_OPT_END
+
+/** \brief Performance-related options */
+#define DRI_CONF_SECTION_PERFORMANCE \
+DRI_CONF_SECTION_BEGIN \
+        DRI_CONF_DESC(en,"Performance") \
+        DRI_CONF_DESC(de,"Leistung")
+
+#define DRI_CONF_USE_TCL(def) \
+DRI_CONF_OPT_BEGIN(use_tcl,bool,def) \
+        DRI_CONF_DESC(en,"Use hardware T&amp;L if available") \
+        DRI_CONF_DESC(de,"Benutze Hardware T&amp;L falls verfügbar") \
+DRI_CONF_OPT_END
+#define DRI_CONF_FORCE_TCL(def) \
+DRI_CONF_OPT_BEGIN(force_tcl,bool,def) \
+        DRI_CONF_DESC(en,"Force hardware T&amp;L (dangerous!)") \
+        DRI_CONF_DESC(de,"Erzwinge Hardware T&amp;L (gefährlich!)") \
+DRI_CONF_OPT_END
+#define DRI_CONF_USE_VTXFMT(def) \
+DRI_CONF_OPT_BEGIN(use_vtxfmt,bool,def) \
+        DRI_CONF_DESC(en,"Use the vtxfmt code path (requires T&amp;L)") \
+        DRI_CONF_DESC(de,"Benutze den vtxfmt Codepfad (benötigt T&amp;L)") \
+DRI_CONF_OPT_END
+#define DRI_CONF_USE_CODEGEN(def) \
+DRI_CONF_OPT_BEGIN(use_codegen,bool,def) \
+        DRI_CONF_DESC(en,"Use dynamic code generation (requires vtxfmt)") \
+        DRI_CONF_DESC(de,"Benutze dynamische Codegenerierung (benötigt vtxfmt)") \
+DRI_CONF_OPT_END
+#define DRI_CONF_USE_IRQS(def) \
+DRI_CONF_OPT_BEGIN(use_irqs,bool,def) \
+        DRI_CONF_DESC(en,"Use IRQs for clear and frame-throttling (reduces CPU usage)") \
+        DRI_CONF_DESC(de,"Benutze IRQs für Clear- und Framethrottling (reduziert die Prozessorlast)") \
+DRI_CONF_OPT_END
+#define DRI_CONF_USE_USLEEPS(def) \
+DRI_CONF_OPT_BEGIN(use_usleeps,bool,def) \
+        DRI_CONF_DESC(en,"Use usleeps for clear and frame-throttling (reduces CPU usage but limits the frame rate)") \
+        DRI_CONF_DESC(de,"Benutze usleeps für Clear- und Framethrottling (reduziert die Prozessorlast aber begrenzt die Framerate)") \
+DRI_CONF_OPT_END
+#define DRI_CONF_SYNC_REFRESH(def) \
+DRI_CONF_OPT_BEGIN(sync_refresh,bool,def) \
+        DRI_CONF_DESC(en,"Synchronize to CRT refresh") \
+        DRI_CONF_DESC(de,"Synchronisation mit Kathodenstrahlrücklauf") \
+DRI_CONF_OPT_END
+#define DRI_CONF_THROTTLE_REFRESH(def) \
+DRI_CONF_OPT_BEGIN(throttle_refresh,bool,def) \
+        DRI_CONF_DESC(en,"Throttle frame rate to CRT refresh rate") \
+        DRI_CONF_DESC(de,"Begrenze Framerate auf Bildwiederholfrequenz") \
 DRI_CONF_OPT_END
 
 #endif
