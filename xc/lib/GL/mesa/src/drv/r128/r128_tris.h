@@ -56,9 +56,9 @@ static __inline void r128_draw_triangle( r128ContextPtr rmesa,
 					 r128VertexPtr v1,
 					 r128VertexPtr v2 )
 {
-   int vertsize = rmesa->vertsize;
+   GLuint vertsize = rmesa->vertsize;
    CARD32 *vb = r128AllocVerticesInline( rmesa, 3 );
-   int j;
+   GLint j;
 
 #if defined (USE_X86_ASM)
    /* GH: We can safely assume the vertex stride is some number of
@@ -80,15 +80,15 @@ static __inline void r128_draw_triangle( r128ContextPtr rmesa,
 			 : "memory" );
 #else
    for ( j = 0 ; j < vertsize ; j++ )
-      vb[j] = R128_LE32( v0->ui[j] );
+      LE32_OUT( vb[j], v0->ui[j] );
 
    vb += vertsize;
    for ( j = 0 ; j < vertsize ; j++ )
-      vb[j] = R128_LE32( v1->ui[j] );
+      LE32_OUT( vb[j], v1->ui[j] );
 
    vb += vertsize;
    for ( j = 0 ; j < vertsize ; j++ )
-      vb[j] = R128_LE32( v2->ui[j] );
+      LE32_OUT( vb[j], v2->ui[j] );
 #endif
 }
 
@@ -98,9 +98,9 @@ static __inline void r128_draw_quad( r128ContextPtr rmesa,
 				     r128VertexPtr v2,
 				     r128VertexPtr v3 )
 {
-   int vertsize = rmesa->vertsize;
+   GLuint vertsize = rmesa->vertsize;
    CARD32 *vb = r128AllocVerticesInline( rmesa, 6 );
-   int j;
+   GLint j;
 
 #if defined (USE_X86_ASM)
    /* GH: We can safely assume the vertex stride is some number of
@@ -134,39 +134,39 @@ static __inline void r128_draw_quad( r128ContextPtr rmesa,
 			 : "memory" );
 #else
    for ( j = 0 ; j < vertsize ; j++ )
-      vb[j] = R128_LE32( v0->ui[j] );
+      LE32_OUT( vb[j], v0->ui[j] );
 
    vb += vertsize;
    for ( j = 0 ; j < vertsize ; j++ )
-      vb[j] = R128_LE32( v1->ui[j] );
+      LE32_OUT( vb[j], v1->ui[j] );
 
    vb += vertsize;
    for ( j = 0 ; j < vertsize ; j++ )
-      vb[j] = R128_LE32( v3->ui[j] );
+      LE32_OUT( vb[j], v3->ui[j] );
 
    vb += vertsize;
    for ( j = 0 ; j < vertsize ; j++ )
-      vb[j] = R128_LE32( v1->ui[j] );
+      LE32_OUT( vb[j], v1->ui[j] );
 
    vb += vertsize;
    for ( j = 0 ; j < vertsize ; j++ )
-      vb[j] = R128_LE32( v2->ui[j] );
+      LE32_OUT( vb[j], v2->ui[j] );
 
    vb += vertsize;
    for ( j = 0 ; j < vertsize ; j++ )
-      vb[j] = R128_LE32( v3->ui[j] );
+      LE32_OUT( vb[j], v3->ui[j] );
 #endif
 }
 
 static __inline void r128_draw_line( r128ContextPtr rmesa,
 				     r128VertexPtr tmp0,
 				     r128VertexPtr tmp1,
-				     float width )
+				     GLfloat width )
 {
-   int vertsize = rmesa->vertsize;
+   GLuint vertsize = rmesa->vertsize;
    CARD32 *vb = r128AllocVerticesInline( rmesa, 6 );
-   float dx, dy, ix, iy;
-   int j;
+   GLfloat dx, dy, ix, iy;
+   GLint j;
 
    dx = tmp0->v.x - tmp1->v.x;
    dy = tmp0->v.y - tmp1->v.y;
@@ -180,83 +180,83 @@ static __inline void r128_draw_line( r128ContextPtr rmesa,
       iy = ix; ix = 0;
    }
 
-   *(float *)&vb[0] = R128_LE32( tmp0->v.x - ix );
-   *(float *)&vb[1] = R128_LE32( tmp0->v.y - iy );
+   LE32_OUT_FLOAT( vb[0], tmp0->v.x - ix );
+   LE32_OUT_FLOAT( vb[1], tmp0->v.y - iy );
    for (j = 2 ; j < vertsize ; j++)
-      vb[j] = R128_LE32( tmp0->ui[j] );
+      LE32_OUT( vb[j], tmp0->ui[j] );
    vb += vertsize;
 
-   *(float *)&vb[0] = R128_LE32( tmp1->v.x + ix );
-   *(float *)&vb[1] = R128_LE32( tmp1->v.y + iy );
+   LE32_OUT_FLOAT( vb[0], tmp1->v.x + ix );
+   LE32_OUT_FLOAT( vb[1], tmp1->v.y + iy );
    for (j = 2 ; j < vertsize ; j++)
-      vb[j] = R128_LE32( tmp1->ui[j] );
+      LE32_OUT( vb[j], tmp1->ui[j] );
    vb += vertsize;
 
-   *(float *)&vb[0] = R128_LE32( tmp0->v.x + ix );
-   *(float *)&vb[1] = R128_LE32( tmp0->v.y + iy );
+   LE32_OUT_FLOAT( vb[0], tmp0->v.x + ix );
+   LE32_OUT_FLOAT( vb[1], tmp0->v.y + iy );
    for (j = 2 ; j < vertsize ; j++)
-      vb[j] = R128_LE32( tmp0->ui[j] );
+      LE32_OUT( vb[j], tmp0->ui[j] );
    vb += vertsize;
 
-   *(float *)&vb[0] = R128_LE32( tmp0->v.x - ix );
-   *(float *)&vb[1] = R128_LE32( tmp0->v.y - iy );
+   LE32_OUT_FLOAT( vb[0], tmp0->v.x - ix );
+   LE32_OUT_FLOAT( vb[1], tmp0->v.y - iy );
    for (j = 2 ; j < vertsize ; j++)
-      vb[j] = R128_LE32( tmp0->ui[j] );
+      LE32_OUT( vb[j], tmp0->ui[j] );
    vb += vertsize;
 
-   *(float *)&vb[0] = R128_LE32( tmp1->v.x - ix );
-   *(float *)&vb[1] = R128_LE32( tmp1->v.y - iy );
+   LE32_OUT_FLOAT( vb[0], tmp1->v.x - ix );
+   LE32_OUT_FLOAT( vb[1], tmp1->v.y - iy );
    for (j = 2 ; j < vertsize ; j++)
-      vb[j] = R128_LE32( tmp1->ui[j] );
+      LE32_OUT( vb[j], tmp1->ui[j] );
    vb += vertsize;
 
-   *(float *)&vb[0] = R128_LE32( tmp1->v.x + ix );
-   *(float *)&vb[1] = R128_LE32( tmp1->v.y + iy );
+   LE32_OUT_FLOAT( vb[0], tmp1->v.x + ix );
+   LE32_OUT_FLOAT( vb[1], tmp1->v.y + iy );
    for (j = 2 ; j < vertsize ; j++)
-      vb[j] = R128_LE32( tmp1->ui[j] );
+      LE32_OUT( vb[j], tmp1->ui[j] );
 }
 
 static __inline void r128_draw_point( r128ContextPtr rmesa,
-				      r128VertexPtr tmp, float sz )
+				      r128VertexPtr tmp, GLfloat sz )
 {
-   int vertsize = rmesa->vertsize;
+   GLuint vertsize = rmesa->vertsize;
    CARD32 *vb = r128AllocVerticesInline( rmesa, 6 );
-   int j;
+   GLint j;
 
-   *(float *)&vb[0] = R128_LE32( tmp->v.x - sz );
-   *(float *)&vb[1] = R128_LE32( tmp->v.y - sz );
+   LE32_OUT_FLOAT( vb[0], tmp->v.x - sz );
+   LE32_OUT_FLOAT( vb[1], tmp->v.y - sz );
    for (j = 2 ; j < vertsize ; j++)
-      vb[j] = R128_LE32( tmp->ui[j] );
+      LE32_OUT( vb[j], tmp->ui[j] );
    vb += vertsize;
 
-   *(float *)&vb[0] = R128_LE32( tmp->v.x + sz );
-   *(float *)&vb[1] = R128_LE32( tmp->v.y - sz );
+   LE32_OUT_FLOAT( vb[0], tmp->v.x + sz );
+   LE32_OUT_FLOAT( vb[1], tmp->v.y - sz );
    for (j = 2 ; j < vertsize ; j++)
-      vb[j] = R128_LE32( tmp->ui[j] );
+      LE32_OUT( vb[j], tmp->ui[j] );
    vb += vertsize;
 
-   *(float *)&vb[0] = R128_LE32( tmp->v.x + sz );
-   *(float *)&vb[1] = R128_LE32( tmp->v.y + sz );
+   LE32_OUT_FLOAT( vb[0], tmp->v.x + sz );
+   LE32_OUT_FLOAT( vb[1], tmp->v.y + sz );
    for (j = 2 ; j < vertsize ; j++)
-      vb[j] = R128_LE32( tmp->ui[j] );
+      LE32_OUT( vb[j], tmp->ui[j] );
    vb += vertsize;
 
-   *(float *)&vb[0] = R128_LE32( tmp->v.x + sz );
-   *(float *)&vb[1] = R128_LE32( tmp->v.y + sz );
+   LE32_OUT_FLOAT( vb[0], tmp->v.x + sz );
+   LE32_OUT_FLOAT( vb[1], tmp->v.y + sz );
    for (j = 2 ; j < vertsize ; j++)
-      vb[j] = R128_LE32( tmp->ui[j] );
+      LE32_OUT( vb[j], tmp->ui[j] );
    vb += vertsize;
 
-   *(float *)&vb[0] = R128_LE32( tmp->v.x - sz );
-   *(float *)&vb[1] = R128_LE32( tmp->v.y + sz );
+   LE32_OUT_FLOAT( vb[0], tmp->v.x - sz );
+   LE32_OUT_FLOAT( vb[1], tmp->v.y + sz );
    for (j = 2 ; j < vertsize ; j++)
-      vb[j] = R128_LE32( tmp->ui[j] );
+      LE32_OUT( vb[j], tmp->ui[j] );
    vb += vertsize;
 
-   *(float *)&vb[0] = R128_LE32( tmp->v.x - sz );
-   *(float *)&vb[1] =R128_LE32(  tmp->v.y - sz );
+   LE32_OUT_FLOAT( vb[0], tmp->v.x - sz );
+   LE32_OUT_FLOAT( vb[1], tmp->v.y - sz );
    for (j = 2 ; j < vertsize ; j++)
-      vb[j] = R128_LE32( tmp->ui[j] );
+      LE32_OUT( vb[j], tmp->ui[j] );
 }
 
 #endif
