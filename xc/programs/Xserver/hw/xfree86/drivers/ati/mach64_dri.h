@@ -40,7 +40,7 @@ typedef struct {
    drmHandle regsHandle;
    drmSize regsSize;
 
-   int IsPCI;	/* FIXME: Should this be Bool and/or this structure on other place? */
+   int IsPCI;
 
    drmHandle agpHandle;            /* Handle from drmAgpAlloc */
    unsigned long agpOffset;
