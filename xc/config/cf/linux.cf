@@ -180,6 +180,8 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 #    endif
 #  elif defined(SparcArchitecture)
 #    define BuildXF86DRI              YES
+#  elif defined(AlphaArchitecture)
+#    define BuildXF86DRI              YES
 #  else
 #    define BuildXF86DRI              NO
 #  endif
