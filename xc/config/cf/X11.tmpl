@@ -79,6 +79,12 @@ VENDORMANVERSION = XVendorManVersionString
 #ifndef BuildServersOnly
 #define BuildServersOnly	NO
 #endif
+#ifndef BuildClients
+#define BuildClients		!BuildServersOnly
+#endif
+#ifndef BuildDocs
+#define BuildDocs		!BuildServersOnly
+#endif
 #ifndef BuildFontServer
 #define BuildFontServer		YES
 #endif

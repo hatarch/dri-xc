@@ -901,7 +901,7 @@ MISCOBJS = os2Stubs.o
 
 OBJS = $(OBJS1) $(OBJS2) $(OBJS3)
 
-#if !BuildServersOnly || XnestServer || BuildGLXLibrary
+#if !BuildServersOnly || XnestServer || BuildGLXLibrary || BuildClients
 #include <Library.tmpl>
 
 SpecialCLibObjectRule(ErrDes,$(ICONFIGFILES),$(EDB_DEFINES))
