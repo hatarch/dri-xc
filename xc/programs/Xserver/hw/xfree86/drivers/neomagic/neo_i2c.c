@@ -22,7 +22,7 @@ RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF
 CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
 CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 **********************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/neomagic/neo_i2c.c,v 1.2 1999/06/27 14:08:10 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/neomagic/neo_i2c.c,v 1.3 2000/11/03 18:46:11 eich Exp $ */
 
 /*
  * The original Precision Insight driver for
@@ -89,6 +89,9 @@ neo_I2CInit(ScrnInfoPtr pScrn)
     I2CPtr->scrnIndex  = pScrn->scrnIndex;
     I2CPtr->I2CPutBits = neo_I2CPutBits;
     I2CPtr->I2CGetBits = neo_I2CGetBits;
+    /* increase these as the defaults are too low */
+    I2CPtr->RiseFallTime = 2;
+    I2CPtr->HoldTime = 40;
 
     if (!xf86I2CBusInit(I2CPtr))
       return FALSE;

@@ -23,7 +23,7 @@
  * 
  * Trident 3DImage' accelerated options.
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/image_accel.c,v 1.15 2000/10/11 15:42:05 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/image_accel.c,v 1.16 2000/11/03 18:46:13 eich Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -143,6 +143,7 @@ ImageAccelInit(ScreenPtr pScreen)
     pTrident->AccelInfoRec = infoPtr = XAACreateInfoRec();
     if (!infoPtr) return FALSE;
 
+    pTrident->InitializeAccelerator = ImageInitializeAccelerator;
     ImageInitializeAccelerator(pScrn);
 
     infoPtr->Flags = PIXMAP_CACHE |

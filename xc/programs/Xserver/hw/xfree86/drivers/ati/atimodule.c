@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atimodule.c,v 1.9 2000/10/13 13:27:00 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atimodule.c,v 1.11 2000/11/02 16:55:28 tsi Exp $ */
 /*
  * Copyright 1997 through 2000 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
  *
@@ -24,10 +24,51 @@
 #ifdef XFree86LOADER
 
 #include "ati.h"
-#include "atistruct.h"
+#include "atimodule.h"
 #include "ativersion.h"
 
 /* Module loader interface */
+
+const char *ATISymbols[] =
+{
+    "ATIPreInit",
+    "ATIScreenInit",
+    "ATISwitchMode",
+    "ATIAdjustFrame",
+    "ATIEnterVT",
+    "ATILeaveVT",
+    "ATIFreeScreen",
+    "ATIValidMode",
+    NULL
+};
+
+const char *R128Symbols[] =
+{
+    "R128PreInit",
+    "R128ScreenInit",
+    "R128SwitchMode",
+    "R128AdjustFrame",
+    "R128EnterVT",
+    "R128LeaveVT",
+    "R128FreeScreen",
+    "R128ValidMode",
+    "R128Options",
+    NULL
+};
+
+const char *RADEONSymbols[] =
+{
+    "RADEONPreInit",
+    "RADEONScreenInit",
+    "RADEONSwitchMode",
+    "RADEONAdjustFrame",
+    "RADEONEnterVT",
+    "RADEONLeaveVT",
+    "RADEONFreeScreen",
+    "RADEONValidMode",
+    "RADEONOptions",
+    NULL
+};
 
 static XF86ModuleVersionInfo ATIVersionRec =
 {
@@ -64,12 +105,14 @@ ATISetup
         Inited = TRUE;
         xf86AddDriver(&ATI, Module, 0);
 
-        return (pointer)TRUE;
+        LoaderRefSymLists(
+            ATISymbols,
+            R128Symbols,
+            RADEONSymbols,
+            NULL);
     }
 
-    if (ErrorMajor)
-        *ErrorMajor = LDR_ONCEONLY;
-    return NULL;
+    return (pointer)1;
 }
 
 /* The following record must be called atiModuleData */

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/neomagic/neo_shadow.c,v 1.1 2000/02/08 13:13:18 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/neomagic/neo_shadow.c,v 1.2 2000/11/03 18:46:11 eich Exp $ */
 
 /*
    Copyright (c) 1999, 2000 The XFree86 Project Inc. 
@@ -15,6 +15,15 @@
 #include "servermd.h"
 #include "neo.h"
 
+void
+neoShadowUpdate (ScreenPtr pScreen, PixmapPtr pShadow, RegionPtr damage)
+{
+    ScrnInfoPtr pScrn;
+    pScrn = xf86Screens[pScreen->myNum];
+    
+    (NEOPTR(pScrn))->refreshArea (pScrn, REGION_NUM_RECTS(damage), 
+				      REGION_RECTS(damage));
+}
 
 void
 neoRefreshArea(ScrnInfoPtr pScrn, int num, BoxPtr pbox)
