@@ -39,8 +39,8 @@ extern void mach64UpdateTextureState( GLcontext *ctx );
 extern void mach64SwapOutTexObj( mach64ContextPtr mach64ctx,
 				 mach64TexObjPtr t );
 
-extern int mach64UploadTexImages( mach64ContextPtr mach64ctx,
-				  mach64TexObjPtr t );
+extern void mach64UploadTexImages( mach64ContextPtr mach64ctx,
+				   mach64TexObjPtr t );
 
 extern void mach64AgeTextures( mach64ContextPtr mach64ctx, int heap );
 extern void mach64DestroyTexObj( mach64ContextPtr mach64ctx,
