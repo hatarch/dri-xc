@@ -721,8 +721,9 @@ GLboolean __MESA_resizeBuffers(__GLdrawableBuffer *buffer,
     __MESA_buffer buf = (__MESA_buffer)glPriv->private;
 
     if (buf->xm_buf && buf->xm_buf->xm_context) {
+	GLcontext *ctx = buf->xm_buf->xm_context->gl_ctx;
 	XMesaForceCurrent(buf->xm_buf->xm_context);
-	(*buf->xm_buf->xm_context->gl_ctx->API.ResizeBuffersMESA)(buf->xm_buf->xm_context->gl_ctx);
+	(*ctx->CurrentDispatch->ResizeBuffersMESA)();
 	XMesaForceCurrent(MESA_CC->xm_ctx);
     }
 
