@@ -28,12 +28,9 @@
    i810ScreenPrivate *i810Screen = imesa->i810Screen;	\
    GLuint pitch = i810Screen->backPitch;		\
    GLuint height = dPriv->h;				\
-   GLfloat scale = 1.0/DEPTH_SCALE;			\
-   GLfloat iscale = DEPTH_SCALE;			\
    char *buf = (char *)(i810Screen->depth.map +	\
 			dPriv->x * 2 +			\
-			dPriv->y * pitch);              \
-   (void) iscale ; (void) scale
+			dPriv->y * pitch)
 
 #define INIT_MONO_PIXEL(p) 
 
@@ -129,11 +126,11 @@ do {								\
 
 /* 16 bit depthbuffer functions.
  */
-#define WRITE_DEPTH( _x, _y, d )  \
-   *(GLdepth *)(buf + _x*2 + _y*pitch)  = d * scale;
+#define WRITE_DEPTH( _x, _y, d ) \
+   *(GLdepth *)(buf + _x*2 + _y*pitch)  = d;
 
-#define READ_DEPTH( d, _x, _y )			\
-   d = *(GLdepth *)(buf + _x*2 + _y*pitch) * iscale;	 
+#define READ_DEPTH( d, _x, _y )	\
+   d = *(GLdepth *)(buf + _x*2 + _y*pitch);	 
 
 /*     d = 0xffff; */
 

@@ -141,10 +141,11 @@ void i810GetGeneralDmaBufferLocked( i810ContextPtr imesa )
  */
 void i810DmaFinish( i810ContextPtr imesa  ) 
 {
+   FLUSH_BATCH( imesa );
 
    if (imesa->sarea->last_quiescent != imesa->sarea->last_enqueue) {
-      
-/*        if (I810_DEBUG&DEBUG_VERBOSE_IOCTL) */
+     
+      if (I810_DEBUG&DEBUG_VERBOSE_IOCTL) 
 	 fprintf(stderr, "i810DmaFinish\n");
 
       LOCK_HARDWARE( imesa );
@@ -158,7 +159,7 @@ void i810DmaFinish( i810ContextPtr imesa  )
 void i810RegetLockQuiescent( i810ContextPtr imesa  ) 
 {
    if (imesa->sarea->last_quiescent != imesa->sarea->last_enqueue) {
-/*        if (I810_DEBUG&DEBUG_VERBOSE_IOCTL) */
+      if (I810_DEBUG&DEBUG_VERBOSE_IOCTL)
 	 fprintf(stderr, "i810RegetLockQuiescent\n");
 
       drmUnlock(imesa->driFd, imesa->hHWContext);
@@ -444,15 +445,17 @@ GLuint *i810AllocDwords( i810ContextPtr imesa, int dwords )
 
 static void i810DDFlush( GLcontext *ctx )
 {
+   i810ContextPtr imesa = I810_CONTEXT( ctx );
    fprintf(stderr, "glflush\n");
-   FLUSH_BATCH( I810_CONTEXT( ctx ) );
+   FLUSH_BATCH( imesa );
 }
 
 
 static void i810DDFinish( GLcontext *ctx  ) 
 {
-   fprintf(stderr, "glfinish\n");
-   i810DmaFinish( I810_CONTEXT( ctx ) );
+   i810ContextPtr imesa = I810_CONTEXT( ctx );
+/*     fprintf(stderr, "glfinish\n"); */
+   i810DmaFinish( imesa );
 }
 
 

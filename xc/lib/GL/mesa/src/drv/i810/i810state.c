@@ -28,7 +28,6 @@ static void i810DDAlphaFunc(GLcontext *ctx, GLenum func, GLclampf ref)
 
    FLUSH_BATCH(imesa);
 
-
    switch (ctx->Color.AlphaFunc) {
    case GL_NEVER:    a |= ZA_ALPHA_NEVER;    break;
    case GL_LESS:     a |= ZA_ALPHA_LESS;     break;
@@ -139,9 +138,10 @@ static void i810DDDepthFunc(GLcontext *ctx, GLenum func)
    case GL_NOTEQUAL: zmode = LCS_Z_NOTEQUAL; break;
    default: return;
    }
-
+   
    imesa->Setup[I810_CTXREG_LCS] &= ~LCS_Z_MASK;
    imesa->Setup[I810_CTXREG_LCS] |= LCS_UPDATE_ZMODE | zmode;
+   
    imesa->dirty |= I810_UPLOAD_CTX;
 }
 
@@ -480,8 +480,8 @@ static void i810DDReducedPrimitiveChange( GLcontext *ctx, GLenum prim )
       break;
    default:
       imesa->Setup[I810_CTXREG_LCS] |= LCS_CULL_DISABLE;
+      break;
    }
-   
 }
 
 
@@ -591,7 +591,6 @@ static void i810DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
       break;
    case GL_SCISSOR_TEST:
       FLUSH_BATCH(imesa);
-      fprintf(stderr, "enable scissor %d\n", state);
       imesa->scissor = state;
       imesa->dirty |= I810_EMIT_CLIPRECT;
       break;
