@@ -292,6 +292,27 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
       return FALSE;
    }
    
+   /* Check the i810 DRM version */
+   {
+      drmVersionPtr version = drmGetVersion(pI810->drmSubFD);
+      if (version) {
+         if (version->version_major != 1 ||
+             version->version_minor != 0 ||
+             version->version_patchlevel < 0) {
+            /* incompatible drm version */
+            xf86DrvMsg(pScreen->myNum, X_ERROR,
+                       "I810DRIScreenInit failed (DRM version = %d.%d.%d, expected 0.0.x).  Disabling DRI.\n",
+                       version->version_major,
+                       version->version_minor,
+                       version->version_patchlevel);
+            I810DRICloseScreen(pScreen);
+            drmFreeVersion(version);
+            return FALSE;
+         }
+         drmFreeVersion(version);
+      }
+   }
+
    pI810DRI->regsSize=I810_REG_SIZE;
    if (drmAddMap(pI810->drmSubFD, (drmHandle)pI810->MMIOAddr, 
 		 pI810DRI->regsSize, DRM_REGISTERS, 0, &pI810DRI->regs)<0) {

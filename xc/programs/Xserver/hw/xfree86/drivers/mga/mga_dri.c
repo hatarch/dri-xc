@@ -360,9 +360,9 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
   {
      drmVersionPtr version = drmGetVersion(pMGA->drmSubFD);
      if (version) {
-        if (version->version_major != 0 ||
+        if (version->version_major != 1 ||
             version->version_minor != 0 ||
-            version->version_patchlevel < 1) {
+            version->version_patchlevel < 0) {
            /* incompatible drm version */
            xf86DrvMsg(pScreen->myNum, X_ERROR,
                       "MGADRIScreenInit failed (DRM version = %d.%d.%d, expected 0.0.x).  Disabling DRI.\n",

@@ -230,6 +230,27 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
     return FALSE;
   }
 
+  /* Check the TDFX DRM version */
+  {
+     drmVersionPtr version = drmGetVersion(pTDFX->drmSubFD);
+     if (version) {
+        if (version->version_major != 1 ||
+            version->version_minor != 0 ||
+            version->version_patchlevel < 0) {
+           /* incompatible drm version */
+           xf86DrvMsg(pScreen->myNum, X_ERROR,
+                      "TDFXDRIScreenInit failed (DRM version = %d.%d.%d, expected 0.0.x).  Disabling DRI.\n",
+                      version->version_major,
+                      version->version_minor,
+                      version->version_patchlevel);
+           TDFXDRICloseScreen(pScreen);
+           drmFreeVersion(version);
+           return FALSE;
+        }
+        drmFreeVersion(version);
+     }
+  }
+
   pTDFXDRI->regsSize=TDFXIOMAPSIZE;
   if (drmAddMap(pTDFX->drmSubFD, (drmHandle)pTDFX->MMIOAddr, 
 		pTDFXDRI->regsSize, DRM_REGISTERS, 0, &pTDFXDRI->regs)<0) {
