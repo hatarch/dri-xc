@@ -135,7 +135,8 @@ typedef enum {
 #endif
     OPTION_CRT_SCREEN,
     OPTION_PANEL_SIZE,
-    OPTION_FBDEV
+    OPTION_FBDEV,
+    OPTION_VIDEO_KEY
 } RADEONOpts;
 
 const OptionInfoRec RADEONOptions[] = {
@@ -158,6 +159,7 @@ const OptionInfoRec RADEONOptions[] = {
     { OPTION_CRT_SCREEN,   "CrtScreen",        OPTV_BOOLEAN, {0}, FALSE},
     { OPTION_PANEL_SIZE,   "PanelSize",        OPTV_ANYSTR,  {0}, FALSE },
     { OPTION_FBDEV,        "UseFBDev",         OPTV_BOOLEAN, {0}, FALSE },
+    { OPTION_VIDEO_KEY,	   "VideoKey",	       OPTV_INTEGER, {0}, FALSE },
     { -1,                  NULL,               OPTV_NONE,    {0}, FALSE }
 };
 
@@ -2277,6 +2279,13 @@ Bool RADEONPreInit(ScrnInfoPtr pScrn, int flags)
     xf86ProcessOptions(pScrn->scrnIndex, pScrn->options, info->Options);
 
     if (!RADEONPreInitWeight(pScrn))    goto fail;
+
+    if(xf86GetOptValInteger(info->Options, OPTION_VIDEO_KEY, &(info->videoKey))) {
+        xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "video key set to 0x%x\n",
+                                info->videoKey);
+    } else {
+        info->videoKey = 0x1E;
+    }
 
     if (xf86ReturnOptValBool(info->Options, OPTION_FBDEV, FALSE)) {
 	info->FBDev = TRUE;
