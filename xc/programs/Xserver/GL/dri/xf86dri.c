@@ -161,6 +161,9 @@ ProcXF86DRIQueryDirectRenderingCapable(
     }
     rep.isCapable = isCapable;
 
+    if (!LocalClient(client))
+	rep.isCapable = 0;
+
     WriteToClient(client, 
 	sizeof(xXF86DRIQueryDirectRenderingCapableReply), (char *)&rep);
     return (client->noClientException);
@@ -516,15 +519,19 @@ ProcXF86DRIDispatch (
 {
     REQUEST(xReq);
 
-    if (!LocalClient(client))
-	return DRIErrorBase + XF86DRIClientNotLocal;
-
     switch (stuff->data)
     {
     case X_XF86DRIQueryVersion:
 	return ProcXF86DRIQueryVersion(client);
     case X_XF86DRIQueryDirectRenderingCapable:
 	return ProcXF86DRIQueryDirectRenderingCapable(client);
+    }
+
+    if (!LocalClient(client))
+	return DRIErrorBase + XF86DRIClientNotLocal;
+
+    switch (stuff->data)
+    {
     case X_XF86DRIOpenConnection:
 	return ProcXF86DRIOpenConnection(client);
     case X_XF86DRICloseConnection:
