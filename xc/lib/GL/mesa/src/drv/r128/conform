@@ -1,5 +1,5 @@
 Mesa 3.5 / Rage128 Conformance results
-Date: 11 April 2001
+Date: 13 April 2001
 Tester:  Brian Paul
 
 
@@ -10,14 +10,19 @@ conform -d 38 -v 2 -direct
 -p 0
 
     Triangle Stipple test (Test number #40) failed.
+	- need to adjust stipple offset depending on window position
     Polygon Stipple test (Test number #45) failed.
 	- need to adjust stipple offset depending on window position
     Texture Border test (Test number #69) failed.
 	- 1x1 texture sampling is incorrect for GL_LINEAR_MIPMAP_NEAREST
     Mipmaps Selection test (Test number #70) failed.
+	- probably a hardware limitation
     Mipmaps Interpolation test (Test number #71) failed.
+	- probably a hardware limitation
 
 -p 1
+
+    all tests pass
 
 -p 2
 
@@ -42,3 +47,50 @@ conform -d 38 -v 2 -direct
     Texture Border test (Test number #69) failed.
     Mipmaps Selection test (Test number #70) failed.
     Mipmaps Interpolation test (Test number #71) failed.
+
+
+
+32bpp/depth24
+
+conform -d 38 -v 2 -direct
+
+-p 0
+
+    Buffer Color test (Test number #11) failed. **
+    Mask test (Test number #13) failed. **
+    Accumulation Buffer test (Test number #15) failed. **
+    Blend test (Test number #26) failed.**
+    Triangle Stipple test (Test number #40) failed.
+    Polygon Stipple test (Test number #45) failed.
+    Texture Border test (Test number #69) failed.
+    Mipmaps Selection test (Test number #70) failed.
+    Mipmaps Interpolation test (Test number #71) failed.
+
+	** = test passes if alpha channel is disabled
+
+-p 1
+
+    Mask test (Test number #13) failed. **
+    Accumulation Buffer test (Test number #15) failed. **
+	** = test passes if alpha channel is disabled
+
+-p 2
+
+    Buffer Color test (Test number #11) failed. **
+    Mask test (Test number #13) failed. **
+    Accumulation Buffer test (Test number #15) failed. **
+    Blend test (Test number #26) failed. **
+    Triangle Stipple test (Test number #40) failed.
+    Polygon Stipple test (Test number #45) failed.
+    Texture Border test (Test number #69) failed.
+    Mipmaps Selection test (Test number #70) failed.
+    Mipmaps Interpolation test (Test number #71) failed.
+	** = test passes if alpha channel is disabled
+
+-p 3
+
+	todo
+
+-p 4
+
+	todo
