@@ -21,7 +21,8 @@ SRCS = $(RAWSRCS) $(DRVSRCS) $(DMXSRCS) $(LIBSRCS)
 OBJS = $(RAWOBJS) $(DRVOBJS) $(DMXOBJS) $(LIBOBJS)
 
 INCLUDES = -I. -I.. -I$(XBUILDINCDIR) -I$(FONTINCSRC) -I../../../mi \
-	-I../../../include -I$(EXTINCSRC) -I$(SERVERSRC)/Xext -I$(SERVERSRC)/Xi
+	-I../../../include -I../../../render -I$(EXTINCSRC) \
+	-I$(SERVERSRC)/Xext -I$(SERVERSRC)/Xi
 
 DEFINES = $(OS_DEFINES) $(EXT_DEFINES)
 

@@ -39,11 +39,18 @@
 
 #include "scrnintstr.h"
 
+#ifdef RENDER
+#include "picturestr.h"
+#endif
+
 #define GC XlibGC
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 #ifdef SHAPE
 #include <X11/extensions/shape.h>
+#endif
+#ifdef RENDER
+#include <X11/extensions/Xrender.h>
 #endif
 #undef GC
 
@@ -171,6 +178,24 @@ typedef struct _DMXScreenInfo {
 
 #ifdef SHAPE
     SetShapeProcPtr                SetShape;
+#endif
+
+#ifdef RENDER
+    CreatePictureProcPtr           CreatePicture;
+    DestroyPictureProcPtr          DestroyPicture;
+    ChangePictureClipProcPtr       ChangePictureClip;
+    DestroyPictureClipProcPtr      DestroyPictureClip;
+    
+    ChangePictureProcPtr           ChangePicture;
+    ValidatePictureProcPtr         ValidatePicture;
+
+    CompositeProcPtr               Composite;
+    GlyphsProcPtr                  Glyphs;
+    CompositeRectsProcPtr          CompositeRects;
+
+    InitIndexedProcPtr             InitIndexed;
+    CloseIndexedProcPtr            CloseIndexed;
+    UpdateIndexedProcPtr           UpdateIndexed;
 #endif
 } DMXScreenInfo;
 

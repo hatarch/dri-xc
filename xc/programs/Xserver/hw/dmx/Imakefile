@@ -5,6 +5,11 @@ XCOMM $XFree86$
 #define IHaveSubdirs
 SUBDIRS= input config doc examples
 
+#if BuildRender
+RENDER_SRCS = dmxpict.c
+RENDER_OBJS = dmxpict.o
+#endif
+
 SRCS =	dmxinit.c \
 	dmxscrinit.c \
 	dmxshadow.c \
@@ -23,7 +28,8 @@ SRCS =	dmxinit.c \
 	dmxprop.c \
 	dmxstat.c \
 	dmxsync.c \
-	miinitext.c
+	miinitext.c \
+	$(RENDER_SRCS)
 
 OBJS =	dmxinit.o \
 	dmxscrinit.o \
@@ -43,7 +49,8 @@ OBJS =	dmxinit.o \
 	dmxprop.o \
 	dmxstat.o \
 	dmxsync.o \
-	miinitext.o
+	miinitext.o \
+	$(RENDER_OBJS)
 
 
 INCLUDES = -I. -I$(XBUILDINCDIR) -I$(FONTINCSRC) \
@@ -75,8 +82,7 @@ EXTENSIONS_NOT_SUPPORTED = \
 	-UXF86DRI \
 	-UTOGCUP \
 	-UDPSEXT \
-	-URANDR \
-	-URENDER
+	-URANDR
 
 EXT_DEFINES = $(EXTENSIONS_NOT_SUPPORTED) -UXFree86LOADER
 

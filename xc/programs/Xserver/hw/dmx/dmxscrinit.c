@@ -46,6 +46,10 @@
 #include "dmxcmap.h"
 #include "dmxprop.h"
 
+#ifdef RENDER
+#include "dmxpict.h"
+#endif
+
 #include "fb.h"
 #include "mipointer.h"
 #include "micmap.h"
@@ -58,10 +62,15 @@ static int dmxCursorGeneration[MAXSCREENS];
 
 int dmxGCPrivateIndex;
 int dmxWinPrivateIndex;
+#ifdef PIXPRIV
 int dmxPixPrivateIndex;
+#endif
 int dmxFontPrivateIndex;
 int dmxScreenPrivateIndex;
 int dmxColormapPrivateIndex;
+#ifdef RENDER
+int dmxPictPrivateIndex;
+#endif
 
 Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
 {
@@ -73,6 +82,13 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
     int			  interval, preferBlanking, allowExposures;
 
     if (dmxGeneration != serverGeneration) {
+#ifdef RENDER
+	/* Allocate picture private index */
+	dmxPictPrivateIndex = AllocatePicturePrivateIndex();
+	if (dmxPictPrivateIndex == -1)
+	    return FALSE;
+#endif
+
 	/* Allocate GC private index */
 	dmxGCPrivateIndex = AllocateGCPrivateIndex();
 	if (dmxGCPrivateIndex == -1)
@@ -100,7 +116,7 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
         /* Allocate screen private index */
         dmxScreenPrivateIndex = AllocateScreenPrivateIndex();
         if (dmxScreenPrivateIndex == -1)
-            return False;
+            return FALSE;
 
 	dmxGeneration = serverGeneration;
     }
@@ -159,7 +175,9 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
 		 75, 75,
 		 dmxScreen->width,
 		 dmxScreen->bpp);
-    fbPictureInit(pScreen, 0, 0);
+#ifdef RENDER
+    (void)dmxPictureInit(pScreen, 0, 0);
+#endif
 
     if (dmxShadowFB && !shadowInit(pScreen, dmxShadowUpdateProc, NULL))
 	return FALSE;
