@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/glx/glxcmds.c,v 1.19 2003/01/20 21:37:18 tsi Exp $ */
+/* $XFree86: xc/lib/GL/glx/glxcmds.c,v 1.19 2003/01/20 21:37:18 tsi Exp $ */ /* -*- mode: c; c-basic-offset: 4 -*- */
 /*
 ** License Applicability. Except to the extent portions of this file are
 ** made subject to an alternative license as permitted in the SGI Free
@@ -871,7 +871,8 @@ int GLX_PREFIX(glXGetConfig)(Display *dpy, XVisualInfo *vis, int attribute,
 
 #define MATCH_MINIMUM( param ) \
 	do { \
-	    if ( a-> param > b-> param) { \
+	    if ( (a-> param != GLX_DONT_CARE) \
+		 && (a-> param > b-> param) ) { \
 		return False; \
 	    } \
 	} while ( 0 )
@@ -918,7 +919,7 @@ fbconfigs_compatible( const __GLXFBConfig * const a,
     MATCH_MINIMUM( maxPbufferPixels );
     MATCH_MINIMUM( samples );
 
-    MATCH_EXACT( stereo );
+    MATCH_DONT_CARE( stereo );
     MATCH_EXACT( level );
 
     if ( ((a->drawableType & b->drawableType) == 0)
@@ -927,17 +928,24 @@ fbconfigs_compatible( const __GLXFBConfig * const a,
     }
 
 
-    /* We match against 0 because of a bug in a few of the XFree86 DDX
-     * drivers.  They contain visuals with a "transparent type" of 0 when
-     * they really mean GLX_NONE.  Technically speaking, it is a bug in the
-     * DDX driver, but there is enough of an installed base to work around
-     * the problem here.  In any case, 0 is not a valid value of the
-     * transparent type.
+    /* There is a bug in a few of the XFree86 DDX drivers.  They contain
+     * visuals with a "transparent type" of 0 when they really mean GLX_NONE.
+     * Technically speaking, it is a bug in the DDX driver, but there is
+     * enough of an installed base to work around the problem here.  In any
+     * case, 0 is not a valid value of the transparent type, so we'll treat 0 
+     * from the app as GLX_DONT_CARE. We'll consider GLX_NONE from the app and
+     * 0 from the server to be a match to maintain backward compatibility with
+     * the (broken) drivers.
      */
 
-    if ( (a->transparentPixel != GLX_DONT_CARE) 
-	 && (a->transparentPixel != 0) ) {
-	MATCH_EXACT( transparentPixel );
+    if ( a->transparentPixel != GLX_DONT_CARE
+         && a->transparentPixel != 0 ) {
+        if ( a->transparentPixel == GLX_NONE ) {
+            if ( b->transparentPixel != GLX_NONE && b->transparentPixel != 0 )
+                return False;
+        } else {
+            MATCH_EXACT( transparentPixel );
+        }
 
 	switch ( a->transparentPixel ) {
 	  case GLX_TRANSPARENT_RGB:
@@ -950,9 +958,8 @@ fbconfigs_compatible( const __GLXFBConfig * const a,
 	  case GLX_TRANSPARENT_INDEX:
 	    MATCH_DONT_CARE( transparentIndex );
 	    break;
-	    
-	  case GLX_NONE:
-	  case GL_FALSE:
+
+	  default:
 	    break;
 	}
     }
@@ -1605,7 +1612,7 @@ GLXContext GLX_PREFIX(glXCreateNewContext)(Display *dpy, GLXFBConfig config, int
 		gc->screen = fbconfig->screen;
 		gc->vid = fbconfig->vid;
 		gc->fbconfigID = fbconfig->fbconfigID;
-		if ( getenv("LIBGL_NO_VSYNC") != NULL ) {
+		if ( getenv("LIBGL_THROTTLE_REFRESH") == NULL ) {
 		    gc->driContext.swap_interval = 0;
 		}
 		else {
@@ -2262,7 +2269,7 @@ GLXContext GLX_PREFIX(glXCreateContextWithConfigSGIX)(Display *dpy, GLXFBConfigS
 		    gc->isDirect = GL_TRUE;
 		    gc->screen = fbconfig->screen;
 		    gc->vid = fbconfig->vid;
-		    if ( getenv("LIBGL_NO_VSYNC") != NULL ) {
+		    if ( getenv("LIBGL_THROTTLE_REFRESH") == NULL ) {
 			gc->driContext.swap_interval = 0;
 		    }
 		    else {
