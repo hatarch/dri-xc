@@ -1,0 +1,60 @@
+REMOVE THIS FILE BEFORE MERGING WITH TRUNK
+------------------------------------------
+
+frontbuffer span functions are broken
+
+3dfx/demos/fire - wierd rendering error for particles
+
+demos/pointblast - floor not visible
+		 - visible but unstable when partially clipped by eg, an xterm
+
+parsec - segfault inside glide
+
+q3 - still some texture errors on fastpath
+
+book/cube -- nothing renders 
+
+
+--------------------------------------
+
+- After control-c exit from samples/star, window image remained
+onscreen, and X server rendering is corrupted generally.  
+
+  X server had message: 
+	Resetting FIFO
+
+--------------------------------------
+
+- Running two copies of, eg, gears, overlapping.
+	- occasional breakthrough of underneath version.  Worse when moving 
+	the mouse pointer.
+	- sometimes underneath version doesn't get rendered.
+
+
+--------------------------------------
+
+- In a broad sense, cliprects are rooted.  Running even a single gears
+  partially under an xterm, the client clearly gets the cliprects
+  wrong...
+
+--------------------------------------
+
+Fallbacks for 1D and 3D texturing not working (but I'm working on it now).
+
+samples/prim - OpenGL bitmap not responding to colormask (3-key)
+
+book/fog - not fogging
+
+demos/lodbias - not working
+
+demos/spectex - OpenGL 1.2 separate specular mode not working
+
+[I had more but Netscape crashed while writing them down. ugh!]
+
+
+
+
+
+
+				 
+
