@@ -1262,8 +1262,9 @@ do {						\
 #define MACH64_OFFSET_BIT	0x01
 #define MACH64_TWOSIDE_BIT	0x02
 #define MACH64_UNFILLED_BIT	0x04
-#define MACH64_FALLBACK_BIT	0x08
-#define MACH64_MAX_TRIFUNC	0x10
+#define MACH64_FLAT_BIT		0x08 /* see comment in render functions */
+#define MACH64_FALLBACK_BIT	0x10
+#define MACH64_MAX_TRIFUNC	0x20
 
 
 static struct {
@@ -1278,7 +1279,7 @@ static struct {
 #define DO_OFFSET   (IND & MACH64_OFFSET_BIT)
 #define DO_UNFILLED (IND & MACH64_UNFILLED_BIT)
 #define DO_TWOSIDE  (IND & MACH64_TWOSIDE_BIT)
-#define DO_FLAT      0
+#define DO_FLAT     (IND & MACH64_FLAT_BIT)  /* see comment in render functions */
 #define DO_TRI       1
 #define DO_QUAD      1
 #define DO_LINE      1
@@ -1288,7 +1289,7 @@ static struct {
 #define HAVE_RGBA   1
 #define HAVE_SPEC   1
 #define HAVE_BACK_COLORS  0
-#define HAVE_HW_FLATSHADE 1
+#define HAVE_HW_FLATSHADE 0  /* see comment in render functions */
 #define VERTEX mach64Vertex
 #define TAB rast_tab
 
@@ -1472,6 +1473,75 @@ do {						\
 #define TAG(x) x##_twoside_offset_unfilled_fallback
 #include "tnl_dd/t_dd_tritmp.h"
 
+/* mach64 hardware flat-shading uses a fixed vertex number.  Since we break down
+ * all primitives into triangles to send to the hardware, provoking-vertex
+ * flat-shading must be done in the template instead
+ */
+
+#define IND (MACH64_FLAT_BIT)
+#define TAG(x) x##_flat
+#include "tnl_dd/t_dd_tritmp.h"
+
+#define IND (MACH64_OFFSET_BIT|MACH64_FLAT_BIT)
+#define TAG(x) x##_offset_flat
+#include "tnl_dd/t_dd_tritmp.h"
+
+#define IND (MACH64_TWOSIDE_BIT|MACH64_FLAT_BIT)
+#define TAG(x) x##_twoside_flat
+#include "tnl_dd/t_dd_tritmp.h"
+
+#define IND (MACH64_TWOSIDE_BIT|MACH64_OFFSET_BIT|MACH64_FLAT_BIT)
+#define TAG(x) x##_twoside_offset_flat
+#include "tnl_dd/t_dd_tritmp.h"
+
+#define IND (MACH64_UNFILLED_BIT|MACH64_FLAT_BIT)
+#define TAG(x) x##_unfilled_flat
+#include "tnl_dd/t_dd_tritmp.h"
+
+#define IND (MACH64_OFFSET_BIT|MACH64_UNFILLED_BIT|MACH64_FLAT_BIT)
+#define TAG(x) x##_offset_unfilled_flat
+#include "tnl_dd/t_dd_tritmp.h"
+
+#define IND (MACH64_TWOSIDE_BIT|MACH64_UNFILLED_BIT|MACH64_FLAT_BIT)
+#define TAG(x) x##_twoside_unfilled_flat
+#include "tnl_dd/t_dd_tritmp.h"
+
+#define IND (MACH64_TWOSIDE_BIT|MACH64_OFFSET_BIT|MACH64_UNFILLED_BIT|MACH64_FLAT_BIT)
+#define TAG(x) x##_twoside_offset_unfilled_flat
+#include "tnl_dd/t_dd_tritmp.h"
+
+#define IND (MACH64_FALLBACK_BIT|MACH64_FLAT_BIT)
+#define TAG(x) x##_fallback_flat
+#include "tnl_dd/t_dd_tritmp.h"
+
+#define IND (MACH64_OFFSET_BIT|MACH64_FALLBACK_BIT|MACH64_FLAT_BIT)
+#define TAG(x) x##_offset_fallback_flat
+#include "tnl_dd/t_dd_tritmp.h"
+
+#define IND (MACH64_TWOSIDE_BIT|MACH64_FALLBACK_BIT|MACH64_FLAT_BIT)
+#define TAG(x) x##_twoside_fallback_flat
+#include "tnl_dd/t_dd_tritmp.h"
+
+#define IND (MACH64_TWOSIDE_BIT|MACH64_OFFSET_BIT|MACH64_FALLBACK_BIT|MACH64_FLAT_BIT)
+#define TAG(x) x##_twoside_offset_fallback_flat
+#include "tnl_dd/t_dd_tritmp.h"
+
+#define IND (MACH64_UNFILLED_BIT|MACH64_FALLBACK_BIT|MACH64_FLAT_BIT)
+#define TAG(x) x##_unfilled_fallback_flat
+#include "tnl_dd/t_dd_tritmp.h"
+
+#define IND (MACH64_OFFSET_BIT|MACH64_UNFILLED_BIT|MACH64_FALLBACK_BIT|MACH64_FLAT_BIT)
+#define TAG(x) x##_offset_unfilled_fallback_flat
+#include "tnl_dd/t_dd_tritmp.h"
+
+#define IND (MACH64_TWOSIDE_BIT|MACH64_UNFILLED_BIT|MACH64_FALLBACK_BIT|MACH64_FLAT_BIT)
+#define TAG(x) x##_twoside_unfilled_fallback_flat
+#include "tnl_dd/t_dd_tritmp.h"
+
+#define IND (MACH64_TWOSIDE_BIT|MACH64_OFFSET_BIT|MACH64_UNFILLED_BIT| \
+	     MACH64_FALLBACK_BIT|MACH64_FLAT_BIT)
+#define TAG(x) x##_twoside_offset_unfilled_fallback_flat
+#include "tnl_dd/t_dd_tritmp.h"
 
 static void init_rast_tab( void )
 {
@@ -1491,6 +1561,23 @@ static void init_rast_tab( void )
    init_offset_unfilled_fallback();
    init_twoside_unfilled_fallback();
    init_twoside_offset_unfilled_fallback();
+
+   init_flat();
+   init_offset_flat();
+   init_twoside_flat();
+   init_twoside_offset_flat();
+   init_unfilled_flat();
+   init_offset_unfilled_flat();
+   init_twoside_unfilled_flat();
+   init_twoside_offset_unfilled_flat();
+   init_fallback_flat();
+   init_offset_fallback_flat();
+   init_twoside_fallback_flat();
+   init_twoside_offset_fallback_flat();
+   init_unfilled_fallback_flat();
+   init_offset_unfilled_fallback_flat();
+   init_twoside_unfilled_fallback_flat();
+   init_twoside_offset_unfilled_fallback_flat();
 }
 
 
@@ -1659,22 +1746,23 @@ static void mach64FastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 /*                    Choose render functions                         */
 /**********************************************************************/
 
-#define _MACH64_NEW_RENDER_STATE (_DD_NEW_LINE_STIPPLE |	\
+#define _MACH64_NEW_RENDER_STATE (_DD_NEW_POINT_SMOOTH |	\
 			          _DD_NEW_LINE_SMOOTH |		\
-			          _DD_NEW_POINT_SMOOTH |	\
+			          _DD_NEW_LINE_STIPPLE |	\
 			          _DD_NEW_TRI_SMOOTH |		\
 			          _DD_NEW_TRI_STIPPLE |		\
 			          _NEW_POLYGONSTIPPLE |		\
+			          _DD_NEW_FLATSHADE |		\
 			          _DD_NEW_TRI_UNFILLED |	\
 			          _DD_NEW_TRI_LIGHT_TWOSIDE |	\
 			          _DD_NEW_TRI_OFFSET)		\
 
 
 #define POINT_FALLBACK (DD_POINT_SMOOTH)
-#define LINE_FALLBACK (DD_LINE_STIPPLE|DD_LINE_SMOOTH)
+#define LINE_FALLBACK (DD_LINE_SMOOTH|DD_LINE_STIPPLE)
 #define TRI_FALLBACK (DD_TRI_SMOOTH|DD_TRI_STIPPLE)
 #define ANY_FALLBACK_FLAGS (POINT_FALLBACK|LINE_FALLBACK|TRI_FALLBACK)
-#define ANY_RASTER_FLAGS (DD_TRI_LIGHT_TWOSIDE|DD_TRI_OFFSET|DD_TRI_UNFILLED)
+#define ANY_RASTER_FLAGS (DD_FLATSHADE|DD_TRI_LIGHT_TWOSIDE|DD_TRI_OFFSET|DD_TRI_UNFILLED)
 
 
 static void mach64ChooseRenderState(GLcontext *ctx)
@@ -1692,6 +1780,7 @@ static void mach64ChooseRenderState(GLcontext *ctx)
 	 if (flags & DD_TRI_LIGHT_TWOSIDE) index |= MACH64_TWOSIDE_BIT;
 	 if (flags & DD_TRI_OFFSET)        index |= MACH64_OFFSET_BIT;
 	 if (flags & DD_TRI_UNFILLED)      index |= MACH64_UNFILLED_BIT;
+	 if (flags & DD_FLATSHADE)         index |= MACH64_FLAT_BIT;
       }
 
       /* Hook in fallbacks for specific primitives.
