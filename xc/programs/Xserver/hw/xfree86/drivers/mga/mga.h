@@ -401,7 +401,7 @@ typedef struct {
     void		(*GetQuiescence)(ScrnInfoPtr pScrn);
 
     int 		agpMode;
-    int		agpSize;
+    int                 agpSize;
 
 #endif
     XF86VideoAdaptorPtr adaptor;
