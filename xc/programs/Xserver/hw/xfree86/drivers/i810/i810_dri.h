@@ -4,16 +4,7 @@
 #define _I810_DRI_
 
 #include "xf86drm.h"
-#ifdef HAVE_DRM_COMMAND
 #include "i810_common.h"
-#else
-#include "xf86drmI810.h"
-#ifndef I810_CTX_SETUP_SIZE
-#define I810_CTX_SETUP_SIZE	20
-#define I810_DEST_SETUP_SIZE	10
-#define I810_TEX_SETUP_SIZE	8
-#endif
-#endif
 
 #define I810_MAX_DRAWABLES 256
 

@@ -28,7 +28,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * Authors:
- *   Jens Owen <jens@precisioninsight.com>
+ *   Jens Owen <jens@tungstengraphics.com>
  *
  */
 
@@ -97,7 +97,8 @@ typedef struct _DRIScreenPrivRec
     Bool		createDummyCtx;
     Bool		createDummyCtxPriv;
     Bool		grabbedDRILock;
-    Bool                drmSIGIOHandlerInstalled;
+    Bool		drmSIGIOHandlerInstalled;
+    Bool		wrapped;
 } DRIScreenPrivRec, *DRIScreenPrivPtr;
 
 #endif /* DRI_STRUCT_H */
