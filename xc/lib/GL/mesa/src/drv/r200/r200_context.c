@@ -168,6 +168,7 @@ static void r200InitExtensions( GLcontext *ctx )
    _mesa_enable_extension( ctx, "GL_ARB_texture_env_dot3" );
 
    _mesa_enable_extension( ctx, "GL_EXT_blend_logic_op" );
+   /*_mesa_enable_extension( ctx, "GL_EXT_fog_coord" );*/
    _mesa_enable_extension( ctx, "GL_EXT_stencil_wrap" );
    _mesa_enable_extension( ctx, "GL_EXT_texture_env_add" );
    _mesa_enable_extension( ctx, "GL_EXT_texture_env_combine" );
