@@ -3,7 +3,7 @@
 #ifndef _TDFX_DRIPRIV_H_
 #define _TDFX_DRIPRIV_H_
 
-#define TDFX_MAX_DRAWABLES 5
+#define TDFX_MAX_DRAWABLES 256
 
 extern void GlxSetVisualConfigs(
     int nconfigs,

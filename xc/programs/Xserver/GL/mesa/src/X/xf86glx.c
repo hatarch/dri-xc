@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/GL/mesa/src/X/xf86glx.c,v 1.4 1999/06/14 07:31:43 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/GL/mesa/src/X/xf86glx.c,v 1.5 1999/09/25 14:36:42 dawes Exp $ */
 /**************************************************************************
 
 Copyright 1998-1999 Precision Insight, Inc., Cedar Park, Texas.
@@ -30,7 +30,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  * Authors:
  *   Kevin E. Martin <kevin@precisioninsight.com>
  *
- * $PI: xc/programs/Xserver/GL/mesa/src/X/xf86glx.c,v 1.13 1999/06/10 00:54:25 martin Exp $
+ * $PI: xc/programs/Xserver/GL/mesa/src/X/xf86glx.c,v 1.15 1999/08/04 18:14:14 faith Exp $
  */
 
 #include <miscstruct.h>
@@ -517,7 +517,8 @@ static Bool init_visuals(int *nvisualp, VisualPtr *visualp,
     __glXFree(pMergedVisualConfigs);
 
     /* Free the private list created by DDX HW driver */
-    xfree(visualPrivates);
+    if (visualPrivates) xfree(visualPrivates);
+    visualPrivates = NULL;
 
     return TRUE;
 }

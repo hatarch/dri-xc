@@ -25,7 +25,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_driver.c,v 1.1 1999/08/29 12:21:03 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_driver.c,v 1.6 1999/12/03 19:17:36 eich Exp $ */
 
 /*
  * Authors:
@@ -35,11 +35,10 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
 /*
- * This server does not support these XFree86 4.0 features yet
+ * This server does not support these XFree 4.0 features yet
  * DDC1 & DDC2 (requires I2C)
  * shadowFb (if requested or acceleration is off)
  * Overlay planes
- * DGA
  */
 
 /*
@@ -72,6 +71,9 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "micmap.h"
 
+/* Required for line biases */
+#include "miline.h"
+
 /* Drivers using cfb need: */
 
 #define PSZ 8
@@ -83,13 +85,9 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "cfb16.h"
 #include "cfb24.h"
 #include "cfb32.h"
-
-/* !!! These need to be checked !!! */
 #if 0
-#ifdef XFreeXDGA
-#define _XF86DGA_SERVER_
-#include "extensions/xf86dgastr.h"
-#endif
+#include "cfb24_32.h"
+#include "cfb8_32.h"
 #endif
 
 /* The driver's own header file: */
@@ -100,6 +98,10 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "xf86xv.h"
 #include "Xv.h"
+
+#ifdef XF86DRI
+#include "dri.h"
+#endif
 
 /* Required Functions: */
 
@@ -152,7 +154,10 @@ static void TDFXDisplayPowerManagementSet(ScrnInfoPtr pScrn,
 
 DriverRec TDFX = {
   VERSION,
+  TDFX_DRIVER_NAME,
+#if 0
   "Accelerated driver for 3dfx Voodoo Banshee and Voodoo3 cards",
+#endif
   TDFXIdentify,
   TDFXProbe,
   NULL,
@@ -200,7 +205,7 @@ static const char *vgahwSymbols[] = {
     "vgaHWLock",
     "vgaHWUnlock",
     "vgaHWFreeHWRec",
-    "vgaHWSaveScreen",
+    "vgaHWSeqReset",
     "vgaHWHandleColormaps",
     0
 };
@@ -242,6 +247,7 @@ static const char *ramdacSymbols[] = {
 static const char *drmSymbols[] = {
     "drmAddBufs",
     "drmAddMap",
+    "drmAvailable",
     "drmCtlAddCommand",
     "drmCtlInstHandler",
     "drmGetInterruptFromBusID",
@@ -260,6 +266,10 @@ static const char *driSymbols[] = {
     "DRIScreenInit",
     "DRIDestroyInfoRec",
     "DRICreateInfoRec",
+    "DRILock",
+    "DRIUnlock",
+    "DRIGetSAREAPrivate",
+    "DRIGetContext",
     "GlxSetVisualConfigs",
     NULL
 };
@@ -370,7 +380,7 @@ TDFXIdentify(int flags) {
 static Bool
 TDFXProbe(DriverPtr drv, int flags) {
   int i, numUsed, numDevSections, *usedChips;
-  GDevPtr *devSections;
+  GDevPtr *devSections = NULL;
   Bool foundScreen = FALSE;
 
   TDFXTRACE("TDFXProbe start\n");
@@ -392,8 +402,9 @@ TDFXProbe(DriverPtr drv, int flags) {
 				  TDFXChipsets, TDFXPciChipsets,
 				  devSections, numDevSections,
 				  drv, &usedChips);
-  xfree(devSections);
-  devSections=0;
+  if (devSections)
+    xfree(devSections);
+  devSections=NULL;
   if (numUsed<=0) return FALSE;
 
   for (i=0; i<numUsed; i++) {
@@ -543,9 +554,9 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags) {
   if (xf86RegisterResources(pTDFX->pEnt->index, 0, ResNone))
       return FALSE;
   if (pTDFX->usePIO)
-    pScrn->racIoFlags = RAC_FB | RAC_COLORMAP;
+    pScrn->racIoFlags = RAC_FB | RAC_COLORMAP | RAC_CURSOR | RAC_VIEWPORT;
   else
-    pScrn->racMemFlags = RAC_FB | RAC_COLORMAP;
+    pScrn->racMemFlags = RAC_FB | RAC_COLORMAP | RAC_CURSOR | RAC_VIEWPORT;
 
   /* Set pScrn->monitor */
   pScrn->monitor = pScrn->confScreen->monitor;
@@ -556,6 +567,7 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags) {
   } else {
     switch (pScrn->depth) {
     case 8:
+    case 15:
     case 16:
     case 24:
       break;
@@ -569,9 +581,12 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags) {
   xf86PrintDepthBpp(pScrn);
 
   pScrn->rgbBits=8;
-  if (!xf86SetWeight(pScrn, defaultWeight, defaultWeight))
-    return FALSE;
+  if (pScrn->depth>8) {
+    if (!xf86SetWeight(pScrn, defaultWeight, defaultWeight))
+      return FALSE;
+  }
 
+  pScrn->rgbBits=8;
   if (!xf86SetDefaultVisual(pScrn, -1)) {
     return FALSE;
   } else {
@@ -673,9 +688,12 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags) {
     from = X_CONFIG;
   }
 
-  xf86DrvMsg(pScrn->scrnIndex, from, "VideoRAM: %d kByte\n",
+  xf86DrvMsg(pScrn->scrnIndex, from, "VideoRAM: %d kByte Mapping %d kByte\n",
 	     pScrn->videoRam);
-  pTDFX->FbMapSize = pScrn->videoRam*1024;
+  /* Multiple by two because tiled access requires more address space */
+  pTDFX->FbMapSize = pScrn->videoRam*1024*2;
+  xf86DrvMsg(pScrn->scrnIndex, from, "VideoRAM: %d kByte Mapping %d kByte\n",
+	     pScrn->videoRam, pTDFX->FbMapSize/1024);
 
   /*
    * If the driver can do gamma correction, it should call xf86SetGamma()
@@ -823,11 +841,7 @@ TDFXMapMem(ScrnInfoPtr pScrn)
   TDFXTRACE("TDFXMapMem start\n");
   pTDFX = TDFXPTR(pScrn);
 
-#if !defined(__alpha__)
   mmioFlags = VIDMEM_MMIO | VIDMEM_READSIDEEFFECT;
-#else
-  mmioFlags = VIDMEM_MMIO | VIDMEM_READSIDEEFFECT | VIDMEM_SPARSE;
-#endif
 
   pTDFX->MMIOBase = xf86MapPciMem(pScrn->scrnIndex, mmioFlags, 
 				      pTDFX->PciTag, 
@@ -902,7 +916,6 @@ PrintRegisters(ScrnInfoPtr pScrn, TDFXRegPtr regs)
   ErrorF("VidCfg = %x versus %x\n",  pTDFX->readLong(pTDFX, VIDPROCCFG), regs->vidcfg);
   ErrorF("DACmode = %x versus %x\n", pTDFX->readLong(pTDFX, DACMODE), regs->dacmode);
   ErrorF("Vgainit0 = %x versus %x\n", pTDFX->readLong(pTDFX, VGAINIT0), regs->vgainit0);
-  ErrorF("Vgainit1 = %x versus %x\n", pTDFX->readLong(pTDFX, VGAINIT1), regs->vgainit1);
   ErrorF("DramInit0 = %x\n", pTDFX->readLong(pTDFX, DRAMINIT0));
   ErrorF("DramInit1 = %x\n", pTDFX->readLong(pTDFX, DRAMINIT1));
   ErrorF("VidPLL = %x versus %x\n", pTDFX->readLong(pTDFX, PLLCTRL0), regs->vidpll);
@@ -957,6 +970,8 @@ DoSave(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, TDFXRegPtr tdfxReg, Bool saveFonts)
   tdfxReg->clip0max=TDFXReadLongMMIO(pTDFX, SST_2D_CLIP0MAX);
   tdfxReg->clip1min=TDFXReadLongMMIO(pTDFX, SST_2D_CLIP1MIN);
   tdfxReg->clip1max=TDFXReadLongMMIO(pTDFX, SST_2D_CLIP1MAX);
+  tdfxReg->srcbaseaddr=TDFXReadLongMMIO(pTDFX, SST_2D_SRCBASEADDR);
+  tdfxReg->dstbaseaddr=TDFXReadLongMMIO(pTDFX, SST_2D_DSTBASEADDR);
 }
 
 static void
@@ -1004,6 +1019,8 @@ DoRestore(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, TDFXRegPtr tdfxReg,
   TDFXWriteLongMMIO(pTDFX, SST_2D_CLIP1MAX, tdfxReg->clip1max);
   pTDFX->writeLong(pTDFX, VGAINIT0, tdfxReg->vgainit0);
   pTDFX->writeLong(pTDFX, VIDPROCCFG, tdfxReg->vidcfg);
+  TDFXWriteLongMMIO(pTDFX, SST_2D_SRCBASEADDR, tdfxReg->srcbaseaddr);
+  TDFXWriteLongMMIO(pTDFX, SST_2D_DSTBASEADDR, tdfxReg->dstbaseaddr);
 
   vgaHWProtect(pScrn, FALSE);
 
@@ -1141,6 +1158,8 @@ TDFXInitVGA(ScrnInfoPtr pScrn)
     tdfxReg->vgainit0 |= SST_VGA0_ENABLE_DECODE << SST_VGA0_LEGACY_DECODE_SHIFT;
   }
   tdfxReg->vgainit0 |= SST_ENABLE_ALT_READBACK << SST_VGA0_CONFIG_READBACK_SHIFT;
+  tdfxReg->vgainit0 |= SST_CLUT_SELECT_8BIT << SST_VGA0_CLUT_SELECT_SHIFT;
+
   tdfxReg->vgainit0 |= BIT(12);
 
   tdfxReg->vidcfg = SST_VIDEO_PROCESSOR_EN | SST_CURSOR_X11 | SST_DESKTOP_EN |
@@ -1274,7 +1293,17 @@ TDFXModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
     mode->CrtcHSkew=hskew;
   }    
 
+#ifdef XF86DRI
+  if (pTDFX->directRenderingEnabled) {
+    DRILock(screenInfo.screens[pScrn->scrnIndex]);
+    TDFXSwapContextPrivate(screenInfo.screens[pScrn->scrnIndex]);
+  }
+#endif
   DoRestore(pScrn, &hwp->ModeReg, &pTDFX->ModeReg, FALSE);
+#ifdef XF86DRI
+  if (pTDFX->directRenderingEnabled)
+    DRIUnlock(screenInfo.screens[pScrn->scrnIndex]);
+#endif
 
   return TRUE;
 }
@@ -1340,6 +1369,7 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
   vgaHWPtr hwp;
   TDFXPtr pTDFX;
   VisualPtr visual;
+  int maxy;
   BoxRec MemBox;
   RegionRec MemRegion;
 
@@ -1375,12 +1405,14 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 
   pTDFX->lowMemLoc=((pTDFX->lowMemLoc+pTDFX->stride-1)/pTDFX->stride)*pTDFX->stride; 
   pTDFX->fbOffset=pTDFX->lowMemLoc;
+  maxy=pScrn->virtualY+128;
   MemBox.y1 = pScrn->virtualY;
   MemBox.x1 = 0;
   MemBox.x2 = pScrn->displayWidth;
-  MemBox.y2 = MemBox.y1+128;
-  pTDFX->lowMemLoc += MemBox.y2*pTDFX->stride;
-  pTDFX->maxClip=(MemBox.x2&0xFFF)|((MemBox.y2&0xFFF)<<16);
+  MemBox.y2 = maxy;
+
+  pTDFX->lowMemLoc += maxy*pTDFX->stride;
+  pTDFX->maxClip=((pScrn->virtualX+1)&0xFFF) | (((maxy+1)&0xFFF)<<16);
 
   TDFXSave(pScrn);
   if (!TDFXModeInit(pScrn, pScrn->currentMode)) return FALSE;
@@ -1398,6 +1430,8 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
    * InitGLXVisuals call back.
    */
   pTDFX->directRenderingEnabled = TDFXDRIScreenInit(pScreen);
+  /* Force the initialization of the context */
+  TDFXLostContext(pScreen);
 #endif
 
   switch (pScrn->bitsPerPixel) {
@@ -1436,8 +1470,6 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
     return FALSE;
   }
 
-  xf86SetBlackWhitePixels(pScreen);
-
   if (pScrn->bitsPerPixel>8) {
     visual = pScreen->visuals + pScreen->numVisuals;
     while (--visual >= pScreen->visuals) {
@@ -1452,10 +1484,37 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
     }
   }
 
+  xf86SetBlackWhitePixels(pScreen);
+
+  TDFXDGAInit(pScreen);
+
+  REGION_INIT(pScreen, &MemRegion, &MemBox, 1);
+  if (!xf86InitFBManagerRegion(pScreen, &MemRegion)) {
+    xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "Failed to init memory manager\n");
+    REGION_UNINIT(pScreen, &MemRegion);
+    return FALSE;
+  }
+  REGION_UNINIT(pScreen, &MemRegion);
+
+  pTDFX->NoAccel=xf86ReturnOptValBool(TDFXOptions, OPTION_NOACCEL, FALSE);
+  if (!pTDFX->NoAccel) {
+    if (!TDFXAccelInit(pScreen)) {
+      xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+		 "Hardware acceleration initialization failed\n");
+    }
+  }
+
   miInitializeBackingStore(pScreen);
   xf86SetBackingStore(pScreen);
 
   miDCInitialize(pScreen, xf86GetPointerScreenFuncs());
+
+  if (!xf86ReturnOptValBool(TDFXOptions, OPTION_SW_CURSOR, FALSE)) {
+    if (!TDFXCursorInit(pScreen)) {
+      xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+		 "Hardware cursor initialization failed\n");
+    }
+  }
 
   if (!miCreateDefColormap(pScreen)) return FALSE;
 
@@ -1471,14 +1530,6 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 
   TDFXAdjustFrame(scrnIndex, 0, 0, 0);
 
-  REGION_INIT(pScreen, &MemRegion, &MemBox, 1);
-  if (!xf86InitFBManagerRegion(pScreen, &MemRegion)) {
-    xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "Failed to init memory manager\n");
-    REGION_UNINIT(pScreen, &MemRegion);
-    return FALSE;
-  }
-  REGION_UNINIT(pScreen, &MemRegion);
-
 #ifdef DPMSExtension
   xf86DPMSInit(pScreen, TDFXDisplayPowerManagementSet, 0);
 #endif
@@ -1492,6 +1543,7 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
     }
     if (pTDFX->directRenderingEnabled) {
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO, "direct rendering enabled\n");
+	TDFXSetLFBConfig(pTDFX);
     } else {
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO, "direct rendering disabled\n");
     }
@@ -1508,23 +1560,6 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
     }
   }
 #endif
-
-  TDFXDGAInit(pScreen);
-
-  pTDFX->NoAccel=xf86ReturnOptValBool(TDFXOptions, OPTION_NOACCEL, FALSE);
-  if (!pTDFX->NoAccel) {
-    if (!TDFXAccelInit(pScreen)) {
-      xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		 "Hardware acceleration initialization failed\n");
-    }
-  }
-
-  if (!xf86ReturnOptValBool(TDFXOptions, OPTION_SW_CURSOR, FALSE)) {
-    if (!TDFXCursorInit(pScreen)) {
-      xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		 "Hardware cursor initialization failed\n");
-    }
-  }
 
   pScreen->SaveScreen = TDFXSaveScreen;
   pTDFX->CloseScreen = pScreen->CloseScreen;
@@ -1563,9 +1598,23 @@ TDFXAdjustFrame(int scrnIndex, int x, int y, int flags) {
 static Bool
 TDFXEnterVT(int scrnIndex, int flags) {
   ScrnInfoPtr pScrn;
+#ifdef XF86DRI
+  ScreenPtr pScreen;
+  TDFXPtr pTDFX;
+#endif
 
   TDFXTRACE("TDFXEnterVT start\n");
   pScrn = xf86Screens[scrnIndex];
+  pTDFX = TDFXPTR(pScrn);
+#ifdef PROP_3DFX
+  InstallFifo(pTDFX);
+#endif
+#ifdef XF86DRI
+  if (pTDFX->directRenderingEnabled) {
+    pScreen = screenInfo.screens[scrnIndex];
+    DRIUnlock(pScreen);
+  }
+#endif
   if (!TDFXModeInit(pScrn, pScrn->currentMode)) return FALSE;
   TDFXAdjustFrame(scrnIndex, pScrn->frameX0, pScrn->frameY0, 0);
   return TRUE;
@@ -1575,12 +1624,26 @@ static void
 TDFXLeaveVT(int scrnIndex, int flags) {
   ScrnInfoPtr pScrn;
   vgaHWPtr hwp;
+#ifdef XF86DRI
+  ScreenPtr pScreen;
+  TDFXPtr pTDFX;
+#endif
 
   TDFXTRACE("TDFXLeaveVT start\n");
   pScrn = xf86Screens[scrnIndex];
+  pTDFX = TDFXPTR(pScrn);
   hwp=VGAHWPTR(pScrn);
   TDFXRestore(pScrn);
   vgaHWLock(hwp);
+#ifdef XF86DRI
+  if (pTDFX->directRenderingEnabled) {
+    pScreen = screenInfo.screens[scrnIndex];
+    DRILock(pScreen);
+  }
+#endif
+#ifdef PROP_3DFX
+  TDFXShutdownPrivate(pScreen);
+#endif
 }
 
 static Bool
@@ -1598,6 +1661,7 @@ TDFXCloseScreen(int scrnIndex, ScreenPtr pScreen)
 #ifdef XF86DRI
     if (pTDFX->directRenderingEnabled) {
 	TDFXDRICloseScreen(pScreen);
+	pTDFX->directRenderingEnabled=FALSE;
     }
 #endif
 
@@ -1612,6 +1676,14 @@ TDFXCloseScreen(int scrnIndex, ScreenPtr pScreen)
   if (pTDFX->AccelInfoRec) XAADestroyInfoRec(pTDFX->AccelInfoRec);
   pTDFX->AccelInfoRec=0;
   if (pTDFX->DGAModes) xfree(pTDFX->DGAModes);
+  pTDFX->DGAModes=0;
+  if (pTDFX->scanlineColorExpandBuffers[0])
+    xfree(pTDFX->scanlineColorExpandBuffers[0]);
+  pTDFX->scanlineColorExpandBuffers[0]=0;
+  if (pTDFX->scanlineColorExpandBuffers[1])
+    xfree(pTDFX->scanlineColorExpandBuffers[1]);
+  pTDFX->scanlineColorExpandBuffers[1]=0;
+  
   pScrn->vtSema=FALSE;
 
   pScreen->CloseScreen = pTDFX->CloseScreen;
@@ -1639,12 +1711,45 @@ TDFXValidMode(int scrnIndex, DisplayModePtr mode, Bool verbose, int flags) {
   return MODE_OK;
 }
 
-static Bool
-TDFXSaveScreen(ScreenPtr pScreen, Bool unblack)
+/* replacement of vgaHWBlankScreen(pScrn, unblank) which doesn't unblank
+ * the screen if it is already unblanked. */
+static void
+TDFXBlankScreen(ScrnInfoPtr pScrn, Bool unblank)
 {
-  TDFXTRACE("TDFXSaveScreen start\n");
-  return vgaHWSaveScreen(pScreen, unblack);
+  vgaHWPtr hwp = VGAHWPTR(pScrn);
+  unsigned char scrn;
+
+  TDFXTRACE("TDFXBlankScreen start\n");
+
+  scrn = hwp->readSeq(hwp, 0x01);
+
+  if (unblank) {
+    if((scrn & 0x20) == 0) return;
+    scrn &= ~0x20;                    /* enable screen */
+  } else {
+    scrn |= 0x20;                     /* blank screen */
+  }
+
+  vgaHWSeqReset(hwp, TRUE);
+  hwp->writeSeq(hwp, 0x01, scrn);     /* change mode */
+  vgaHWSeqReset(hwp, FALSE);
 }
+
+static Bool
+TDFXSaveScreen(ScreenPtr pScreen, Bool unblank)
+{
+  ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+
+  TDFXTRACE("TDFXSaveScreen start\n");
+
+  if (unblank)
+    SetTimeSinceLastInputEvent();
+
+  if (pScrn->vtSema) {
+    TDFXBlankScreen(pScrn, unblank);
+  }
+  return TRUE;
+}                                                                             
 
 #ifdef DPMSExtension
 static void
@@ -1663,11 +1768,11 @@ TDFXDisplayPowerManagementSet(ScrnInfoPtr pScrn, int PowerManagementMode,
     break;
   case DPMSModeStandby:
     /* Screen: Off; HSync: Off, VSync: On */
-    state=BIT(1);
+    state=BIT(3);
     break;
   case DPMSModeSuspend:
     /* Screen: Off; HSync: On, VSync: Off */
-    state=BIT(3);
+    state=BIT(1);
     break;
   case DPMSModeOff:
     /* Screen: Off; HSync: Off, VSync: Off */

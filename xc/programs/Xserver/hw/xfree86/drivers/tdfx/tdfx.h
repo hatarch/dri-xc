@@ -5,7 +5,7 @@
 
    Copyright: 1998,1999
 */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx.h,v 1.3 1999/08/30 01:25:04 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx.h,v 1.5 1999/09/27 14:33:44 dawes Exp $ */
 
 #ifndef _TDFX_H_
 #define _TDFX_H_
@@ -30,9 +30,13 @@ typedef struct _TDFXRec *TDFXPtr;
 
 #ifdef PROP_3DFX
 #include "tdfx_priv.h"
+#else
+#define PROPDATA
+#define PROPSAREADATA
 #endif
 extern Bool TDFXInitPrivate(ScreenPtr pScreen);
 extern void TDFXShutdownPrivate(ScreenPtr pScreen);
+extern void TDFXSwapContextPrivate(ScreenPtr pScreen);
 
 #ifdef XF86DRI
 extern void FillPrivateDRI(TDFXPtr pTDFX, TDFXDRIPtr pTDFXDRI);
@@ -40,8 +44,9 @@ extern void FillPrivateDRI(TDFXPtr pTDFX, TDFXDRIPtr pTDFXDRI);
 
 #if 0
 /* These are not normally turned on. They are only included for debugging. */
-#define TRACEACCEL 1
 #define TRACE 1
+#define TRACEACCEL 1
+#define TDFX_DEBUG_CMDS
 #define TRACECURS 1
 #define REGDEBUG 1
 #endif
@@ -49,25 +54,25 @@ extern void FillPrivateDRI(TDFXPtr pTDFX, TDFXDRIPtr pTDFXDRI);
 #ifdef TRACE
 #define TDFXTRACE ErrorF
 #else
-#define TDFXTRACE 0 && (unsigned long)
+#define TDFXTRACE if(0) ErrorF
 #endif
 
 #ifdef TRACEACCEL
 #define TDFXTRACEACCEL ErrorF
 #else
-#define TDFXTRACEACCEL 0 && (unsigned long)
+#define TDFXTRACEACCEL if(0) ErrorF
 #endif
 
 #ifdef TRACECURS
 #define TDFXTRACECURS ErrorF
 #else
-#define TDFXTRACECURS 0 && (unsigned long)
+#define TDFXTRACECURS if(0) (unsigned long)
 #endif
 
 #ifdef TRACEREG
 #define TDFXTRACEREG ErrorF
 #else
-#define TDFXTRACEREG 0 && (unsigned long)
+#define TDFXTRACEREG if(0) ErrorF
 #endif
 
 #include <xaa.h>
@@ -80,13 +85,13 @@ typedef char (*TDFXReadIndexedByteFunc)(TDFXPtr pTDFX, int addr,
 typedef void (*TDFXWriteWordFunc)(TDFXPtr pTDFX, int addr, int value);
 typedef int (*TDFXReadWordFunc)(TDFXPtr pTDFX, int addr);
 typedef void (*TDFXSyncFunc)(ScrnInfoPtr pScrn);
+typedef void (*TDFXBufferFunc)(TDFXPtr pTDFX, int which);
 
 typedef struct {
   unsigned int vidcfg;
   unsigned int vidpll;
   unsigned int dacmode;
   unsigned int vgainit0;
-  unsigned int vgainit1;
   unsigned int screensize;
   unsigned int stride;
   unsigned int cursloc;
@@ -95,8 +100,16 @@ typedef struct {
   unsigned int clip0max;
   unsigned int clip1min;
   unsigned int clip1max;
+  unsigned int srcbaseaddr;
+  unsigned int dstbaseaddr;
   unsigned char ExtVga[2];
 } TDFXRegRec, *TDFXRegPtr;
+
+typedef struct TextureData_t {
+  int contextid;
+  void *data;
+  struct TextureData_t *next;
+} TextureData;
 
 typedef struct _TDFXRec {
   unsigned char *MMIOBase;
@@ -115,8 +128,10 @@ typedef struct _TDFXRec {
   PCITAG PciTag;
   int HasSGRAM;
   int PciCnt;
+  int PrevDrawState;
   int DrawState;
   int Cmd;
+  int DashedLineSize;
   BoxRec prevBlitDest;
   TDFXRegRec SavedReg;
   TDFXRegRec ModeReg;
@@ -125,22 +140,26 @@ typedef struct _TDFXRec {
   CloseScreenProcPtr CloseScreen;
   Bool usePIO;
   Bool NoAccel;
+  int numDGAModes;
   DGAModePtr DGAModes;
   Bool DGAactive;
   int DGAViewportStatus;
   int lowMemLoc;
   int cursorOffset;
   int fbOffset;
+  int backOffset;
+  int depthOffset;
   int texOffset;
+  int texSize;
   TDFXWriteIndexedByteFunc writeControl;
   TDFXReadIndexedByteFunc readControl;
   TDFXWriteWordFunc writeLong;
   TDFXReadWordFunc readLong;
   TDFXSyncFunc sync;
   int syncDone;
-#ifdef PROPDATA
+  int scanlineWidth;
+  int *scanlineColorExpandBuffers[2];
   PROPDATA;
-#endif
 #ifdef XF86DRI
   Bool directRenderingEnabled;
   DRIInfoPtr pDRIInfo;
@@ -152,10 +171,22 @@ typedef struct _TDFXRec {
 #endif
 } TDFXRec;
 
+typedef struct {
+  PROPSAREADATA;
+  int fifoOwner;
+  int CtxOwner;
+  int TexOwner;
+} TDFXSAREAPriv;
+
 #define TDFXPTR(p) ((TDFXPtr)((p)->driverPrivate))
 
 #define DRAW_STATE_CLIPPING 0x1
 #define DRAW_STATE_TRANSPARENT 0x2
+#define DRAW_STATE_CLIP1CHANGED 0x4
+
+#define TDFX_FRONT 0
+#define TDFX_BACK 1
+#define TDFX_DEPTH 2
 
 #define TDFX2XCUTOFF 135000
 
@@ -166,6 +197,8 @@ extern Bool TDFXDRIScreenInit(ScreenPtr pScreen);
 extern void TDFXDRICloseScreen(ScreenPtr pScreen);
 extern Bool TDFXDRIFinishScreenInit(ScreenPtr pScreen);
 extern Bool TDFXDGAInit(ScreenPtr pScreen);
+extern void TDFXCursorGrabMemory(ScreenPtr pScreen);
+extern void TDFXSetLFBConfig(TDFXPtr pTDFX);
 
 extern Bool TDFXSwitchMode(int scrnIndex, DisplayModePtr mode, int flags);
 extern void TDFXAdjustFrame(int scrnIndex, int x, int y, int flags);
@@ -177,6 +210,46 @@ extern int TDFXReadLongMMIO(TDFXPtr pTDFX, int addr);
 
 extern void TDFXNeedSync(ScrnInfoPtr pScrn);
 extern void TDFXCheckSync(ScrnInfoPtr pScrn);
+
+extern void TDFXSetupForScreenToScreenCopy(ScrnInfoPtr pScrn, int xdir, 
+					   int ydir, int rop,
+					   unsigned int planemask, 
+					   int trans_color);
+extern void TDFXSubsequentScreenToScreenCopy(ScrnInfoPtr pScrn, int srcX, 
+					     int srcY, int dstX, int dstY, 
+					     int w, int h);
+extern void TDFXSetupForSolidFill(ScrnInfoPtr pScrn, int color, int rop, 
+				  unsigned int planemask);
+extern void TDFXSubsequentSolidFillRect(ScrnInfoPtr pScrn, int x, int y, 
+					int w, int h);
+extern void TDFXLostContext(ScreenPtr pScreen);
+
+#ifndef PROP_3DFX
+#define DECLARE(a)
+#define DECLARE_LAUNCH(size, x)
+#ifdef TDFX_DEBUG_CMDS
+#define TDFXMakeRoom(p, n) \
+  do { \
+    if (cmdCnt) \
+      ErrorF("Previous TDFXMakeRoom passed incorrect size\n"); \
+    cmdCnt=n; \
+    lastAddr=0;
+    TDFXMakeRoomNoProp(p, n); \
+  } while(0)
+#define TDFXWriteLong(p, a, v) \
+  do { \
+    if (lastAddr && a<lastAddr) \
+      ErrorF("TDFXWriteLong not ordered\n"); \
+    lastAddr=a; \
+    cmdCnt--; \
+    TDFXWriteLongMMIO(p, a, v); \
+  while (0)
+#else
+#define TDFXMakeRoom(p, n) TDFXMakeRoomNoProp(p, n)
+#define TDFXWriteLong(p, a, v) TDFXWriteLongMMIO(p, a, v)
+#endif
+#define TDFXSendNOP TDFXSendNOPNoProp
+#endif
 
 #endif
 
