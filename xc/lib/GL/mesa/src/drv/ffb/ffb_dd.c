@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/ffb/ffb_dd.c,v 1.1 2000/06/20 05:08:38 dawes Exp $
+/* $XFree86: xc/lib/GL/mesa/src/drv/ffb/ffb_dd.c,v 1.2 2001/04/10 16:07:50 dawes Exp $
  *
  * GLX Hardware Device Driver for Sun Creator/Creator3D
  * Copyright (C) 2000, 2001 David S. Miller
@@ -41,7 +41,7 @@
 #include "ffb_lock.h"
 #include "extensions.h"
 
-#define FFB_DATE	"20010523"
+#define FFB_DATE	"20010624"
 
 /* Mesa's Driver Functions */
 

@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/lib/Xft/xftdir.c,v 1.2 2001/01/02 02:46:51 keithp Exp $
+ * $XFree86: xc/lib/Xft/xftdir.c,v 1.3 2001/05/16 10:32:54 keithp Exp $
  *
  * Copyright © 2000 Keith Packard, member of The XFree86 Project, Inc.
  *
@@ -99,7 +99,11 @@ XftDirScan (XftFontSet *set, const char *dir, Bool force)
 		if (font)
 		{
 		    if (!XftFontSetAdd (set, font))
+		    {
+			XftPatternDestroy (font);
+			font = 0;
 			ret = False;
+		    }
 		}
 		id++;
 	    } while (font && ret && id < count);

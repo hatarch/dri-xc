@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_regs.h,v 1.24 2001/01/31 16:14:57 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_regs.h,v 1.26.2.1 2001/05/24 20:12:47 alanh Exp $ */
 
 /*
  * glint register file 
@@ -1202,7 +1202,16 @@
 
 #define GLINT_WAIT(n)						\
 do{								\
-	while(GLINT_READ_REG(InFIFOSpace)<(n));			\
+	if (pGlint->InFifoSpace>=(n))				\
+	    pGlint->InFifoSpace -= (n);				\
+	else {							\
+	    int tmp;						\
+	    while((tmp=GLINT_READ_REG(InFIFOSpace))<(n));	\
+	    /* Clamp value due to bugs in PM3 */		\
+	    if (tmp > pGlint->FIFOSize)				\
+		tmp = pGlint->FIFOSize;				\
+	    pGlint->InFifoSpace = tmp - (n);			\
+	}							\
 }while(0)
 
 #define GLINTDACDelay(x) do {                                   \
@@ -1217,7 +1226,7 @@ do{								\
 #define GLINT_SLOW_WRITE_REG(v,r)				\
 do{								\
 	mem_barrier();						\
-	GLINT_WAIT(1);			     			\
+	GLINT_WAIT(pGlint->FIFOSize);	     			\
 	mem_barrier();						\
         GLINT_WRITE_REG(v,r);					\
 }while(0)

@@ -26,7 +26,7 @@
  *
  * Author: Paulo César Pereira de Andrade <pcpa@conectiva.com.br>
  *
- * $XFree86: xc/programs/Xserver/hw/xfree86/xf86cfg/text-mode.c,v 1.8 2001/02/15 17:28:35 paulo Exp $
+ * $XFree86: xc/programs/Xserver/hw/xfree86/xf86cfg/text-mode.c,v 1.10.2.1 2001/05/21 22:24:02 paulo Exp $
  */
 
 #include <stdio.h>
@@ -338,6 +338,9 @@ static char *protocols[] = {
     "MouseSystems",
     "SysMouse",
     "ThinkingMouse",
+#ifdef WSCONS_SUPPORT
+    "wsmouse",
+#endif
 };
 
 static int
@@ -496,7 +499,11 @@ MouseConfig(void)
     if (option)
 	str = option->opt_val;
     if (str == NULL)
+#ifdef WSCONS_SUPPORT
+	str = "/dev/wsmouse";
+#else
 	str = "/dev/mouse";
+#endif
 
     ClearScreen();
     refresh();
@@ -798,6 +805,7 @@ MonitorConfig(void)
     int nlist, def;
     char hsync_str[256], vrefresh_str[256];
 
+    hsync_str[0] = vrefresh_str[0] = '\0';
     nlist = 0;
     while (monitor) {
 	list = (char**)XtRealloc((XtPointer)list, (nlist + 1) * sizeof(char*));
@@ -929,7 +937,7 @@ MonitorConfig(void)
 	    }
 	}
     }
-    else
+    if (hsync_str[0] == '\0')
 	strcpy(hsync_str, "31.5");
 
     ClearScreen();
@@ -987,7 +995,7 @@ MonitorConfig(void)
 	    }
 	}
     }
-    else
+    if (vrefresh_str[0] == '\0')
 	strcpy(vrefresh_str, "50 - 70");
     ClearScreen();
     refresh();
@@ -1047,31 +1055,16 @@ CardConfig(void)
     char **list = NULL, *identifier = NULL, *driver, *busid, *tmp;
     int nlist, def;
     CardsEntry *entry = NULL;
-#ifdef USE_MODULES
     static char **drivers;
     static int ndrivers;
+#ifdef USE_MODULES
     static char *path = NULL, *modules = "lib/modules";
     const char *subdirs[] = {
 	"drivers",
 	NULL
     };
-
-    if (XF86Module_path == NULL) {
-	XF86Module_path = XtMalloc(strlen(XFree86Dir) + strlen(modules) + 2);
-	sprintf(XF86Module_path, "%s/%s", XFree86Dir, modules);
-    }
-
-    if (drivers == NULL) {
-	xf86Verbose = 0;
-	LoaderInit();
-	path = XtNewString(XF86Module_path);
-	LoaderSetPath(path);
-	drivers = LoaderListDirs((char**)subdirs, NULL);
-	for (; drivers[ndrivers]; ndrivers++)
-	    ;
-    }
-#else
-    static char *drivers[] = {
+#endif
+    static char *xdrivers[] = {
 	"apm",
 	"ark",
 	"ati",
@@ -1099,8 +1092,30 @@ CardConfig(void)
 	"vga",
 	"vesa",
     };
-    static int ndrivers = sizeof(drivers) / sizeof(drivers[0]);
+
+#ifdef USE_MODULES
+    if (!nomodules) {
+	if (XF86Module_path == NULL) {
+	    XF86Module_path = XtMalloc(strlen(XFree86Dir) + strlen(modules) + 2);
+	    sprintf(XF86Module_path, "%s/%s", XFree86Dir, modules);
+	}
+
+	if (drivers == NULL) {
+	    xf86Verbose = 0;
+	    LoaderInit();
+	    path = XtNewString(XF86Module_path);
+	    LoaderSetPath(path);
+	    drivers = LoaderListDirs((char**)subdirs, NULL);
+	    for (; drivers[ndrivers]; ndrivers++)
+		;
+	}
+    }
+    else
 #endif
+    {
+	ndrivers = sizeof(xdrivers) / sizeof(xdrivers[0]);
+	drivers = xdrivers;
+    }
 
     nlist = 0;
     while (device) {
@@ -1678,7 +1693,7 @@ CopyAdjacency(XF86ConfAdjacencyPtr ptr)
 
     adj->adj_scrnum = ptr->adj_scrnum;
     adj->adj_screen = ptr->adj_screen;
-    adj->adj_screen_str = XtNewString(adj->adj_screen_str);
+    adj->adj_screen_str = XtNewString(ptr->adj_screen_str);
     adj->adj_top = ptr->adj_top;
     if (ptr->adj_top_str)
 	adj->adj_top_str = XtNewString(ptr->adj_top_str);
@@ -2152,7 +2167,7 @@ LayoutConfig(void)
 	ClearScreen();
 	refresh();
 	Dialog("Layout configuration",
-	       (nmouses > 1 && nkeyboards > 1) ?
+	       (nmouses > 1 || nkeyboards > 1) ?
 	       "As you have only one screen configured, I can now finish "
 	       "creating this Layout configuration."
 		:
@@ -3308,7 +3323,7 @@ DialogInput(char *title, char *prompt, int height, int width, char *init,
 	    case '\r':
 	    case '\n':
 		delwin(dialog);
-		return (button == -1 ? XtNewString(instr) : NULL);
+		return (button != 1 ? XtNewString(instr) : NULL);
 	}
     }
 }

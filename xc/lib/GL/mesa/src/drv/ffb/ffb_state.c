@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/ffb/ffb_state.c,v 1.1 2000/06/20 05:08:39 dawes Exp $
+/* $XFree86: xc/lib/GL/mesa/src/drv/ffb/ffb_state.c,v 1.1.4.1 2001/05/24 16:35:38 dawes Exp $
  *
  * GLX Hardware Device Driver for Sun Creator/Creator3D
  * Copyright (C) 2000, 2001 David S. Miller
@@ -567,7 +567,6 @@ static void ffbDDClearStencil(GLcontext *ctx, GLint stencil)
 
 	fmesa->clear_stencil = stencil & 0xf;
 }
-
 
 /* XXX Actually, should I be using FBC controls for this? -DaveM */
 static void ffbDDColorMask(GLcontext *ctx,

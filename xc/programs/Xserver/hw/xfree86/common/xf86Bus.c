@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Bus.c,v 1.60 2001/02/15 20:31:44 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Bus.c,v 1.61.2.2 2001/06/02 15:27:54 dawes Exp $ */
 /*
  * Copyright (c) 1997-1999 by The XFree86 Project, Inc.
  */
@@ -53,16 +53,16 @@ resPtr osRes = NULL;
 resPtr ResRange = NULL;
 
 /* predefined special resources */
-resRange resVgaExclusive[] = {_VGA_EXCLUSIVE, _END};
-resRange resVgaShared[] = {_VGA_SHARED, _END};
-resRange resVgaMemShared[] = {_VGA_SHARED_MEM,_END};
-resRange resVgaIoShared[] = {_VGA_SHARED_IO,_END};
-resRange resVgaUnusedExclusive[] = {_VGA_EXCLUSIVE_UNUSED, _END};
-resRange resVgaUnusedShared[] = {_VGA_SHARED_UNUSED, _END};
-resRange resVgaSparseExclusive[] = {_VGA_EXCLUSIVE_SPARSE, _END};
-resRange resVgaSparseShared[] = {_VGA_SHARED_SPARSE, _END};
-resRange res8514Exclusive[] = {_8514_EXCLUSIVE, _END};
-resRange res8514Shared[] = {_8514_SHARED, _END};
+const resRange resVgaExclusive[] = {_VGA_EXCLUSIVE, _END};
+const resRange resVgaShared[] = {_VGA_SHARED, _END};
+const resRange resVgaMemShared[] = {_VGA_SHARED_MEM,_END};
+const resRange resVgaIoShared[] = {_VGA_SHARED_IO,_END};
+const resRange resVgaUnusedExclusive[] = {_VGA_EXCLUSIVE_UNUSED, _END};
+const resRange resVgaUnusedShared[] = {_VGA_SHARED_UNUSED, _END};
+const resRange resVgaSparseExclusive[] = {_VGA_EXCLUSIVE_SPARSE, _END};
+const resRange resVgaSparseShared[] = {_VGA_SHARED_SPARSE, _END};
+const resRange res8514Exclusive[] = {_8514_EXCLUSIVE, _END};
+const resRange res8514Shared[] = {_8514_SHARED, _END};
 
 /* Flag: do we need RAC ? */
 static Bool needRAC = FALSE;
@@ -1413,23 +1413,21 @@ RemoveOverlaps(resPtr target, resPtr list, Bool pow2Alignment, Bool useEstimated
 	    /* Possibly ignore estimated resources */
 	    if (!useEstimated && (pRes->res_type & ResEstimated)) continue;
 	    /*
-	     * target should be a larger region than pRes.  If pRes fully
+	     * Target should be a larger region than pRes.  If pRes fully
 	     * contains target, don't do anything.
 	     */
 	    if (pRes->block_begin <= target->block_begin &&
 		pRes->block_end >= target->block_end)
 		continue;
 	    /*
-	     * cases where the target and pRes have the same starting address
-	     * cannot be resolved, so skip them (with a warning).
+	     * In cases where the target and pRes have the same starting
+	     * address, reduce the size of the target (given it's an estimate).
 	     */
 	    if (pRes->block_begin == target->block_begin) {
-		xf86MsgVerb(X_WARNING, 3, "Unresolvable overlap at 0x%08x\n",
-			    pRes->block_begin);
-		continue;
+		target->block_end = pRes->block_end;
 	    }
 	    /* Otherwise, trim target to remove the overlap */
-	    if (pRes->block_begin <= target->block_end) {
+	    else if (pRes->block_begin <= target->block_end) {
 		target->block_end = pRes->block_begin - 1;
 	    } else if (!pow2Alignment &&
 		       pRes->block_end >= target->block_begin) {
@@ -1733,9 +1731,13 @@ xf86RegisterResources(int entityIndex, resList list, int access)
 	    range.type = (range.type & ~ResAccMask) | (access & ResAccMask);
 	}
  	range.type &= ~ResEstimated;	/* Not allowed for drivers */
+#if !(defined(__alpha__) && defined(linux))
+	/* On Alpha Linux, do not check for conflicts, trust the kernel. */
 	if (checkConflict(&range, Acc, entityIndex, SETUP,TRUE)) 
 	    res = xf86AddResToList(res,&range,entityIndex);
-	else {
+	else
+#endif
+	{
 	    Acc = xf86AddResToList(Acc,&range,entityIndex);
 	}
 	list++;
@@ -2483,7 +2485,10 @@ xf86PostProbe(void)
     }
     xf86FreeResList(acc);
 
+#if !(defined(__alpha__) && defined(linux))
+    /* No need to validate on Alpha Linux, trust the kernel. */
     ValidatePci();
+#endif
     
     xf86MsgVerb(X_INFO, 3, "resource ranges after probing:\n");
     xf86PrintResList(3, Acc);

@@ -44,7 +44,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "X86/common_x86_asm.h"
 #endif
 
-#define R128_DATE	"20010321"
+#define R128_DATE	"20010624"
 
 
 /* Return the width and height of the current color buffer.

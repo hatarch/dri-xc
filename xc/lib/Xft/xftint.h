@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/lib/Xft/xftint.h,v 1.21 2001/01/26 20:51:16 keithp Exp $
+ * $XFree86: xc/lib/Xft/xftint.h,v 1.25 2001/05/18 16:03:06 tsi Exp $
  *
  * Copyright © 2000 Keith Packard, member of The XFree86 Project, Inc.
  *
@@ -42,6 +42,11 @@ typedef struct _XftSymbolic {
     int		value;
 } XftSymbolic;
 
+#define XFT_DRAW_N_SRC	    2
+
+#define XFT_DRAW_SRC_TEXT   0
+#define XFT_DRAW_SRC_RECT   1
+
 struct _XftDraw {
     Display	    *dpy;
     Drawable	    drawable;
@@ -53,9 +58,10 @@ struct _XftDraw {
     Bool	    render_able;
     struct {
 	Picture		pict;
-	Pixmap		fg_pix;
-	Picture		fg_pict;
-	XRenderColor	fg_color;
+	struct {
+	    Picture	    pict;
+	    XRenderColor    color;
+	} src[XFT_DRAW_N_SRC];
     } render;
     struct {
 	GC		draw_gc;
@@ -97,7 +103,7 @@ extern XftFontSet	*_XftFontSet;
 #define XFT_DBG_MATCHV	1024
 
 typedef enum _XftOp {
-    XftOpInteger, XftOpDouble, XftOpString, XftOpBool, XftOpNil,
+    XftOpInteger, XftOpDouble, XftOpString, XftOpMatrix, XftOpBool, XftOpNil,
     XftOpField,
     XftOpAssign, XftOpPrepend, XftOpAppend,
     XftOpQuest,
@@ -110,11 +116,12 @@ typedef enum _XftOp {
 typedef struct _XftExpr {
     XftOp   op;
     union {
-	int	ival;
-	double	dval;
-	char	*sval;
-	Bool	bval;
-	char	*field;
+	int	    ival;
+	double	    dval;
+	char	    *sval;
+	XftMatrix   *mval;
+	Bool	    bval;
+	char	    *field;
 	struct {
 	    struct _XftExpr *left, *right;
 	} tree;
@@ -128,7 +135,7 @@ typedef enum _XftQual {
 typedef struct _XftTest {
     struct _XftTest	*next;
     XftQual		qual;
-    char		*field;
+    const char		*field;
     XftOp		op;
     XftValue		value;
 } XftTest;
@@ -184,6 +191,9 @@ typedef struct _XftSubst {
 	    break;						    \
 	case XftTypeBool:					    \
 	    __v__.u.b = va_arg (va, Bool);			    \
+	    break;						    \
+	case XftTypeMatrix:					    \
+	    __v__.u.m = va_arg (va, XftMatrix *);		    \
 	    break;						    \
 	}							    \
 	if (!XftPatternAdd (__p__, __o__, __v__, True))		    \
@@ -333,7 +343,8 @@ XftDisplayGetFontSet (Display *dpy);
 Bool
 XftDrawRenderPrepare (XftDraw	*draw,
 		      XftColor	*color,
-		      XftFont	*font);
+		      XftFont	*font,
+		      int	src);
 
 Bool
 XftDrawCorePrepare (XftDraw	*draw,
@@ -372,6 +383,9 @@ XftExpr *
 XftExprCreateString (const char *s);
 
 XftExpr *
+XftExprCreateMatrix (const XftMatrix *m);
+
+XftExpr *
 XftExprCreateBool (Bool b);
 
 XftExpr *
@@ -393,8 +407,6 @@ void
 XftEditDestroy (XftEdit *e);
 
 /* xftinit.c */
-Bool
-XftInit (char *config);
 
 /* xftlex.l */
 extern int	XftConfigLineno;
@@ -439,6 +451,10 @@ XftNameConstant (char *string, int *result);
 /* xftpat.c */
 
 /* xftrender.c */
+
+/* xftmatrix.c */
+XftMatrix *
+_XftSaveMatrix (const XftMatrix *mat);
 
 /* xftstr.c */
 char *

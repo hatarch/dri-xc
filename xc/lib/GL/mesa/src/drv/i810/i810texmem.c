@@ -347,8 +347,6 @@ void i810TexturesGone( i810ContextPtr imesa,
    if (imesa->vertex_buffer) {
       int i, j;
 
-      fprintf(stderr, "\n\nreload tex\n");
-
       for (i = 0 ; i < imesa->statenr ; i++) {
 	 for (j = 0 ; j < 2 ; j++) {
 	    i810TextureObjectPtr t = imesa->state_tex[j][i];

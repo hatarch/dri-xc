@@ -33,7 +33,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
 #include "sis_ctx.h"
-#include "sis_mesa.h"
+/*#include "sis_mesa.h"*/
 
 static void
 sis_set_texture_env0 (GLcontext * ctx, GLtextureObject * object, int unit);

@@ -8,7 +8,7 @@
  * Significantly rewritten for XFree86 4.0.1 by Torrey Lyons
  *
  **************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/darwin/xfIOKit.c,v 1.2 2001/01/23 21:14:26 herrb Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/darwin/xfIOKit.c,v 1.8 2001/04/30 16:26:01 torrey Exp $ */
 
 #define NDEBUG 1
 
@@ -87,12 +87,24 @@ static void XFIOKitStoreColors(
 }
 
 /*
+ * XFIOKitBell
+ * FIXME
+ */
+void XFIOKitBell(
+    int             loud,
+    DeviceIntPtr    pDevice,
+    pointer         ctrl,
+    int             fbclass)
+{
+}
+
+/*
  * XFIOKitGiveUp
  * FIXME: Crashes kernel if used
  */
 void XFIOKitGiveUp( void )
 {
-#if 0
+#if 1
     // we must close the HID System first
     // because it is a client of the framebuffer
     NXCloseEventStatus( dfb.hidParam );
@@ -200,12 +212,24 @@ static void SetupFBandHID(void)
                         &iter );
     kern_assert( kr );
 
+    // find the requested screen
     assert(service = IOIteratorNext(iter));
+    for (i = 0; i < darwinScreenNumber; i++) {
+        IOObjectRelease( service );
+        service = IOIteratorNext(iter);
+        if (service == 0)
+            FatalError("Could not find the requested screen number %i.\n",
+                       darwinScreenNumber);
+    }
 
     kr = IOServiceOpen( service, mach_task_self(),
                         kIOFBServerConnectType, &dfb.fbService );
     if (kr != KERN_SUCCESS)
-        FatalError("failed to connect as window server!\nMake sure you have quit the Mac OS X window server.\n");
+#ifdef DARWIN_WITH_QUARTZ
+        FatalError("Failed to connect as window server!\nQuit the Mac OS X window server or use the -quartz option.\n");
+#else
+        FatalError("Failed to connect as window server!\nMake sure you have quit the Mac OS X window server.\n");
+#endif
 
     IOObjectRelease( service );
     IOObjectRelease( iter );
@@ -302,6 +326,13 @@ static void SetupFBandHID(void)
     kr = IOFBGetPixelInformation( dfb.fbService, displayMode, displayDepth,
                                   kIOFBSystemAperture, &dfb.pixelInfo );
     kern_assert( kr );
+
+#ifdef __i386__
+    /* x86 in 8bit mode currently needs fixed color map... */
+    if( dfb.pixelInfo.bitsPerComponent == 8 ) {
+        dfb.pixelInfo.pixelType = kIOFixedCLUTPixels;
+    }
+#endif
 
 #ifdef OLD_POWERBOOK_G3
     if (dfb.pixelInfo.pixelType == kIOCLUTPixels)
@@ -414,6 +445,8 @@ void XFIOKitOsVendorInit(void)
 {
     kern_return_t           kr;
     int                     fd[2];
+
+    ErrorF("Display mode: IOKit\n");
 
     kr = IOMasterPort(bootstrap_port, &masterPort);
     kern_assert( kr );

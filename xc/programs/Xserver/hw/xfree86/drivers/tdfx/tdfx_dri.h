@@ -1,9 +1,9 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_dri.h,v 1.3 2000/02/15 07:13:43 martin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_dri.h,v 1.4 2001/03/03 22:41:34 tsi Exp $ */
 
 #ifndef _TDFX_DRI_
 #define _TDFX_DRI_
 
-#include <xf86drm.h>
+#include "xf86drm.h"
 
 typedef struct {
   drmHandle regs;

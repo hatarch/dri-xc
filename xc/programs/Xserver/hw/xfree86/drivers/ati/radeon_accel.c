@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon_accel.c,v 1.9 2001/01/21 21:19:20 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon_accel.c,v 1.14 2001/05/02 15:06:08 dawes Exp $ */
 /*
  * Copyright 2000 ATI Technologies Inc., Markham, Ontario, and
  *                VA Linux Systems Inc., Fremont, California.
@@ -238,8 +238,13 @@ void RADEONEngineReset(ScrnInfoPtr pScrn)
     clock_cntl_index = INREG(RADEON_CLOCK_CNTL_INDEX);
     mclk_cntl        = INPLL(pScrn, RADEON_MCLK_CNTL);
 
-    /* FIXME: Remove magic numbers! */
-    OUTPLL(RADEON_MCLK_CNTL, (mclk_cntl | 0x003f0000));
+    OUTPLL(RADEON_MCLK_CNTL, (mclk_cntl |
+			      RADEON_FORCEON_MCLKA |
+			      RADEON_FORCEON_MCLKB |
+			      RADEON_FORCEON_YCLKA |
+			      RADEON_FORCEON_YCLKB |
+			      RADEON_FORCEON_MC |
+			      RADEON_FORCEON_AIC));
 
     rbbm_soft_reset   = INREG(RADEON_RBBM_SOFT_RESET);
 
@@ -476,7 +481,7 @@ static void RADEONSetupForDashedLine(ScrnInfoPtr pScrn,
 {
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
-    CARD32        pat         = *(CARD32 *)pattern;
+    CARD32        pat         = *(CARD32 *)(pointer)pattern;
 
     switch (length) {
     case  2: pat |= pat <<  2;  /* fall through */
@@ -723,7 +728,13 @@ static void RADEONSubsequentScanlineCPUToScreenColorExpandFill(ScrnInfoPtr
     info->scanline_h      = h;
     info->scanline_words  = (w + 31) >> 5;
 
-    if ((info->scanline_words * h) <= 9) {
+#ifdef __alpha__
+    /* always use indirect for Alpha */
+    if (0)
+#else
+    if ((info->scanline_words * h) <= 9)
+#endif
+    {
 	/* Turn on direct for less than 9 dword colour expansion */
 	info->scratch_buffer[0]
 	    = (unsigned char *)(ADDRREG(RADEON_HOST_DATA_LAST)
@@ -745,13 +756,13 @@ static void RADEONSubsequentScanlineCPUToScreenColorExpandFill(ScrnInfoPtr
     OUTREG(RADEON_DST_HEIGHT_WIDTH, (h << 16)       | ((w + 31) & ~31));
 }
 
-/* Subsequent XAA indirect CPU-to-screen color expandion.  This is called
+/* Subsequent XAA indirect CPU-to-screen color expansion.  This is called
    once for each scanline. */
 static void RADEONSubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno)
 {
     RADEONInfoPtr   info        = RADEONPTR(pScrn);
     unsigned char   *RADEONMMIO = info->MMIO;
-    CARD32          *p          = (CARD32 *)info->scratch_buffer[bufno];
+    CARD32          *p          = (pointer)info->scratch_buffer[bufno];
     int             i;
     int             left        = info->scanline_words;
     volatile CARD32 *d;
@@ -759,6 +770,7 @@ static void RADEONSubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno)
     if (info->scanline_direct) return;
     --info->scanline_h;
     while (left) {
+	write_mem_barrier();
 	if (left <= 8) {
 	  /* Last scanline - finish write to DATA_LAST */
 	  if (info->scanline_h == 0) {
@@ -836,7 +848,13 @@ static void RADEONSubsequentScanlineImageWriteRect(ScrnInfoPtr pScrn,
     info->scanline_h      = h;
     info->scanline_words  = (w * info->scanline_bpp + 31) >> 5;
 
-    if ((info->scanline_words * h) <= 9) {
+#ifdef __alpha__
+    /* always use indirect for Alpha */
+    if (0)
+#else
+    if ((info->scanline_words * h) <= 9)
+#endif
+    {
 	/* Turn on direct for less than 9 dword colour expansion */
 	info->scratch_buffer[0]
 	    = (unsigned char *)(ADDRREG(RADEON_HOST_DATA_LAST)
@@ -864,7 +882,7 @@ static void RADEONSubsequentImageWriteScanline(ScrnInfoPtr pScrn, int bufno)
 {
     RADEONInfoPtr   info        = RADEONPTR(pScrn);
     unsigned char   *RADEONMMIO = info->MMIO;
-    CARD32          *p          = (CARD32 *)info->scratch_buffer[bufno];
+    CARD32          *p          = (pointer)info->scratch_buffer[bufno];
     int             i;
     int             left        = info->scanline_words;
     volatile CARD32 *d;
@@ -872,6 +890,7 @@ static void RADEONSubsequentImageWriteScanline(ScrnInfoPtr pScrn, int bufno)
     if (info->scanline_direct) return;
     --info->scanline_h;
     while (left) {
+	write_mem_barrier();
 	if (left <= 8) {
 	  /* Last scanline - finish write to DATA_LAST */
 	  if (info->scanline_h == 0) {
@@ -997,8 +1016,8 @@ static void RADEONCPSetupForScreenToScreenCopy(ScrnInfoPtr pScrn,
 
 /* Subsequent XAA screen-to-screen copy. */
 static void RADEONCPSubsequentScreenToScreenCopy(ScrnInfoPtr pScrn,
-						 int x1, int y1,
-						 int x2, int y2,
+						 int xa, int ya,
+						 int xb, int yb,
 						 int w, int h)
 {
     RADEONInfoPtr info = RADEONPTR(pScrn);
@@ -1006,13 +1025,13 @@ static void RADEONCPSubsequentScreenToScreenCopy(ScrnInfoPtr pScrn,
 
     RADEONCP_REFRESH( pScrn, info );
 
-    if (info->xdir < 0) x1 += w - 1, x2 += w - 1;
-    if (info->ydir < 0) y1 += h - 1, y2 += h - 1;
+    if (info->xdir < 0) xa += w - 1, xb += w - 1;
+    if (info->ydir < 0) ya += h - 1, yb += h - 1;
 
     BEGIN_RING( 6 );
 
-    OUT_RING_REG( RADEON_SRC_Y_X,          (y1 << 16) | x1 );
-    OUT_RING_REG( RADEON_DST_Y_X,          (y2 << 16) | x2 );
+    OUT_RING_REG( RADEON_SRC_Y_X,          (ya << 16) | xa );
+    OUT_RING_REG( RADEON_DST_Y_X,          (yb << 16) | xb );
     OUT_RING_REG( RADEON_DST_HEIGHT_WIDTH, (h << 16) | w );
 
     ADVANCE_RING();
@@ -1054,7 +1073,7 @@ drmBufPtr RADEONCPGetBuffer( ScrnInfoPtr pScrn )
     RADEONInfoPtr info = RADEONPTR(pScrn);
     drmDMAReq dma;
     drmBufPtr buf = NULL;
-    int index = 0;
+    int indx = 0;
     int size = 0;
     int ret, i = 0;
 
@@ -1073,7 +1092,7 @@ drmBufPtr RADEONCPGetBuffer( ScrnInfoPtr pScrn )
     dma.flags = 0;
     dma.request_count = 1;
     dma.request_size = RADEON_BUFFER_SIZE;
-    dma.request_list = &index;
+    dma.request_list = &indx;
     dma.request_sizes = &size;
     dma.granted_count = 0;
 
@@ -1087,7 +1106,7 @@ drmBufPtr RADEONCPGetBuffer( ScrnInfoPtr pScrn )
 	} while ( ( ret == -EBUSY ) && ( i++ < RADEON_TIMEOUT ) );
 
 	if ( ret == 0 ) {
-	    buf = &info->buffers->list[index];
+	    buf = &info->buffers->list[indx];
 	    buf->used = 0;
 	    if ( RADEON_VERBOSE ) {
 		xf86DrvMsg( pScrn->scrnIndex, X_INFO,

@@ -33,22 +33,22 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  * $PI: xc/programs/Xserver/GL/mesa/src/X/xf86glx.c,v 1.15 1999/08/04 18:14:14 faith Exp $
  */
 
-#include <miscstruct.h>
-#include <resource.h>
+/*#include <miscstruct.h>*/
+/*#include <resource.h>*/
 #include <GL/gl.h>
 #include <GL/glxint.h>
 #include <GL/glxtokens.h>
-#include <scrnintstr.h>
+/*#include <scrnintstr.h>*/
 #include <config.h>
-#include <glxserver.h>
-#include <glxscreens.h>
-#include <glxdrawable.h>
-#include <glxcontext.h>
+/*#include <glxserver.h>*/
+/*#include <glxscreens.h>*/
+/*#include <glxdrawable.h>*/
+/*#include <glxcontext.h>*/
 #include <glxext.h>
-#include <glxutil.h>
-#include "xf86glxint.h"
-#include "xmesaP.h"
-#include <GL/xf86glx.h>
+/*#include <glxutil.h>*/
+/*#include "xf86glxint.h"*/
+/*#include "xmesaP.h"*/
+/*#include <GL/xf86glx.h>*/
 
 /*
  * This define is for the glcore.h header file.

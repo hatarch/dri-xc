@@ -2,13 +2,13 @@
 
           VA Linux Systems, Inc. Professional Services - Graphics.
 
-                               5 January 2001
+                                21 April 2001
 
 1.  Preamble
 
 1.1  Copyright
 
-Copyright 2000 by VA Linux Systems, Inc.  All Rights Reserved.
+Copyright © 2000-2001 by VA Linux Systems, Inc.  All Rights Reserved.
 
 Permission is granted to make and distribute verbatim copies of this document
 provided the copyright notice and this permission notice are preserved on all
@@ -55,7 +55,7 @@ You'll need the following:
    o FreeBSD support is not currently being maintained and may not work.
 
 The DRI 3D drivers generally work on systems with Intel or AMD CPUs.  How-
-ever, there is limited support for Alpha and Sparc.
+ever, there is limited support for Alpha and PowerPC support is underway.
 
 For 3dfx Voodoo3 hardware, you'll also need:
 
@@ -80,8 +80,9 @@ For ATI Rage 128 and Radeon hardware, you'll also need:
 
 The DRI project closely tracks Linux kernel development.  Since the internal
 Linux data structures might change in the 2.4 Linux kernel, it's important to
-have use the most recent Linux kernel.  As of this writing (Jan 2001), 2.4.0
-is the most recent version of Linux which the DRI is synchronized to.
+use the most recent Linux kernel and not an old, intermediate development
+release.  As of this writing (Jan 2001), 2.4.0 is the most recent version of
+Linux which the DRI is synchronized to.
 
 Most of the DRI drivers require AGP support and using Intel Pentium III SSE
 optimizations also requires an up-to-date Linux kernel.  Configuring your
@@ -113,7 +114,7 @@ Here are the basic steps for kernel setup.
 
    o Read /usr/src/linux/Documentation/Changes.  This file lists the minimum
      requirements for all software packages required to build the kernel.
-     You must upgrage at least gcc, make, binutils and modutils to at least
+     You must upgrade at least gcc, make, binutils and modutils to at least
      the versions specified in this file.  The other packages may not be
      needed.  If you are upgrading from Linux 2.2.x you must upgrade your
      modutils package for Linux 2.4.x.
@@ -136,7 +137,8 @@ Here are the basic steps for kernel setup.
         o Go to Character devices
 
         o Disable Direct Rendering Manager (XFree86 DRI support) since we'll
-          use the DRI module from the XFree86/DRI tree.
+          use the DRI code from the XFree86/DRI tree and will compile it
+          there.
 
         o Go to /dev/agpgart (AGP Support) (EXPERIMENTAL) (NEW)
 
@@ -186,8 +188,6 @@ should be used and enable them where appropriate.
 
 5.1  Intel Pentium III Features
 
-        "
-
 The Pentium III SSE (Katmai) instructions are used in optimized vertex trans-
 formation functions in the Mesa-based DRI drivers.  On Linux, SSE requires a
 recent kernel (such as 2.4.0-test11 or later) both at compile time and run-
@@ -195,15 +195,11 @@ time.
 
 5.2  AMD 3DNow! Features
 
-        "
-
 AMD's 3DNow! instructions are used in optimized vertex transformation func-
 tions in the Mesa-based DRI drivers.  3DNow! is supported in most versions of
 Linux.
 
 5.3  Alpha Features
-
-     "
 
 On newer Alpha processors a significant performance increase can be seen with
 the addition of the -mcpu= option to GCC.  This option is dependent on the
@@ -214,7 +210,7 @@ the DRI/Mesa drivers.
 To enable this optimization edit your xc/config/host.def file and add the
 line:
 
-#define DefaultCCOptions -ansi GccWarningOptions -pipe -mcpu=ev6
+#define DefaultGcc2AxpOpt -O2 -mcpu=ev6
 
 Additional speed improvements to 3D rendering can be achieved by installing
 Compaq's Math Libraries (CPML) which can be obtained from http://www.sup-
@@ -429,7 +425,7 @@ headers. This can be fixed by explicitly setting the value of TREE.  If the
 path to your kernel source is /usr/src/linux-2.4.x,
 
                cd ~/DRI-CVS/build/xc/programs/Xserver/hw/xfree86/os-support/linux/drm/kernel
-               make TREE=/usr/src/linux-2.4
+               make TREE=/usr/src/linux-2.4.x/include
 
 or alternatively, edit Makefile to include this change.
 
@@ -442,12 +438,15 @@ first.
 The DRI kernel modules are in ~/DRI-CVS/build/xc/pro-
 grams/Xserver/hw/xfree86/os-support/linux/drm/kernel/.
 
-To load the appropriate DRI module in your running kernel you can either use
+To load the appropriate DRM module in your running kernel you can either use
 ismod and restart your X server or copy the kernel module to /lib/mod-
-ules/2.4.x/kernel/driver/char/drm/ then run depmod and restart your X server.
+ules/2.4.x/kernel/drivers/char/drm/ then run depmod and restart your X
+server.
 
 Make sure you first unload any older DRI kernel modules that might be already
 loaded.
+
+Note that some DRM modules require that the agpgart module be loaded first.
 
 9.  Normal Installation and Configuration
 
@@ -599,7 +598,7 @@ At this point your X server should be up and running with hardware-acceler-
 ated direct rendering.  Please read the DRI User Guide for information about
 trouble shooting and how to use the DRI-enabled X server for 3D applications.
 
-     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/DRIcomp.sgml,v 1.10 2001/01/08 01:07:34 martin Exp $
+     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/DRIcomp.sgml,v 1.14 2001/05/02 15:06:08 dawes Exp $
 
 
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/README.DRIcomp,v 3.7 2001/01/21 21:19:14 tsi Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/README.DRIcomp,v 3.10.2.1 2001/06/01 18:26:43 dawes Exp $

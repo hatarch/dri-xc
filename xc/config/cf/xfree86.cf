@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/config/cf/xfree86.cf,v 3.346 2001/02/11 21:39:36 herrb Exp $
+XCOMM $XFree86: xc/config/cf/xfree86.cf,v 3.360.2.1 2001/05/22 21:25:40 dawes Exp $
 /*
  * This configuration file contains all of the configuration
  * information for the XFree86 based X Servers.
@@ -102,6 +102,30 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 #endif
 #ifndef XLogFile
 #define XLogFile		XFree86
+#endif
+
+/*
+ * BuildXFree86ConfigTools:
+ *
+ * Turning this on allows the XFree86 config tools to build when
+ * BuildServersOnly is YES.  This requires more than the servonly CVS
+ * module.  This cannot be used to disable building the config tools with
+ * a full build.
+ */
+#ifndef BuildXFree86ConfigTools
+#ifdef BuildServersOnly
+#define BuildXFree86ConfigTools		!BuildServersOnly
+#else
+#define BuildXFree86ConfigTools		YES
+#endif
+#endif
+
+#if BuildXFree86ConfigTools
+#define BuildLibraries		YES
+#define BuildXF86MiscLibrary	YES
+#define BuildXF86VidModeLibrary	YES
+#define BuildXKBlib		YES
+#define BuildXKBuilib		YES
 #endif
 
 /*
@@ -280,17 +304,24 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 # ifndef XF86CardDrivers
 #  define XF86CardDrivers	mga glint nv tga s3virge sis rendition \
 				neomagic i740 tdfx savage \
-				cirrus tseng trident chips apm \
+				cirrus vmware tseng trident chips apm \
 				GlideDriver fbdev i128 \
 				ati AgpGartDrivers DevelDrivers ark cyrix \
 				siliconmotion \
 				vesa vga XF86OSCardDrivers XF86ExtraCardDrivers
 # endif
+# ifndef DriDrivers
+#  define DriDrivers		gamma tdfx mga i810 r128 radeon sis
+# endif
 #endif
 
 /* Sparc drivers */
 
-#if defined(SparcArchitecture) && !defined(LynxOSArchitecture) && !defined(NetBSDArchitecture) && !defined(OpenBSDArchitecture) && !defined(SunArchitecture)
+#if  defined(SparcArchitecture) && \
+    !defined(LynxOSArchitecture) && \
+    !defined(NetBSDArchitecture) && \
+    !defined(OpenBSDArchitecture) && \
+    !defined(SunArchitecture)
 # ifndef XF86Server
 #  define XF86Server            YES
 # endif
@@ -356,6 +387,9 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 #  define XF86CardDrivers	sunffb sunleo suncg6 suncg3 suncg14 suntcx \
 				sunbw2 ati glint fbdev \
 				XF86OSCardDrivers XF86ExtraCardDrivers
+# endif
+# ifndef DriDrivers
+#  define DriDrivers		ffb
 # endif
 
 #endif
@@ -424,8 +458,19 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 #  define XF86Int10		YES
 # endif
 
+# ifndef DevelDrivers
+#  if XFree86Devel
+#   define DevelDrivers		/* */
+#  else
+#   define DevelDrivers		/* */
+#  endif
+# endif
+
 # ifndef XF86CardDrivers
-#  define XF86CardDrivers      	newport XF86OSCardDrivers XF86ExtraCardDrivers
+#  define XF86CardDrivers	mga glint nv s3virge sis savage \
+				trident chips tdfx fbdev ati \
+				DevelDrivers newport \
+				XF86OSCardDrivers XF86ExtraCardDrivers
 # endif
 #endif
 
@@ -509,6 +554,9 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 				savage nv DevelDrivers siliconmotion vga \
 				XF86OSCardDrivers XF86ExtraCardDrivers
 # endif
+# ifndef DriDrivers
+#  define DriDrivers		gamma tdfx mga r128 radeon sis
+# endif
 #endif
 
 /*
@@ -582,7 +630,7 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 
 # ifndef DevelDrivers
 #  if XFree86Devel
-#   define DevelDrivers		ati
+#   define DevelDrivers		ati imstt
 #  else
 #   define DevelDrivers		/* */
 #  endif
@@ -591,9 +639,12 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 /* Pure PCI drivers should go first */
 # ifndef XF86CardDrivers
 #  define XF86CardDrivers	mga glint s3virge sis savage\
-				trident chips fbdev \
+				trident chips tdfx fbdev \
 				DevelDrivers vga \
 				XF86OSCardDrivers XF86ExtraCardDrivers
+# endif
+# ifndef DriDrivers
+#  define DriDrivers		gamma tdfx mga r128 radeon
 # endif
 #endif
 
@@ -689,17 +740,9 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 
 #if BuildXF86DRI
 
-#  ifndef BuildGLXLibrary
-#  define BuildGLXLibrary	YES
-#  endif
-
-/*
- * This controls whether XMesa (Xlib protocol Mesa) is built into libGL.
- * This allows libGL to render to displays that lack the GLX extension.
- */
-#  ifndef GlxBuiltInXMesa
-#    define GlxBuiltInXMesa         YES
-#  endif
+#ifndef BuildGLXLibrary
+#define BuildGLXLibrary	YES
+#endif
 
 /*
  * One and ONLY one of the GlxBuiltIn* drivers can be defined to be YES.
@@ -708,6 +751,9 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
  */
 #  ifndef GlxBuiltInGamma
 #    define GlxBuiltInGamma        NO
+#  endif
+#  ifndef GlxBuiltInMesa
+#    define GlxBuiltInMesa         NO
 #  endif
 #  ifndef GlxBuiltInTdfx
 #    define GlxBuiltInTdfx         NO
@@ -731,16 +777,58 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #    define GlxBuiltInSIS          NO
 #  endif
 
-#  if GlxBuiltInTdfx || GlxBuiltInMga || GlxBuiltInI810 || GlxBuiltInR128 || GlxBuiltInRadeon || GlxBuildInFfb || GlxBuiltInSIS
+#  if GlxBuiltInTdfx || \
+      GlxBuiltInMga || \
+      GlxBuiltInI810 || \
+      GlxBuiltInR128 || \
+      GlxBuiltInRadeon || \
+      GlxBuildInFfb || \
+      GlxBuiltInSIS
 #    define GlxDriverUsesMesa      YES
 #  endif
 
-#  if GlxBuiltInGamma || GlxBuiltInTdfx || GlxBuiltInMga || GlxBuiltInI810 || GlxBuiltInR128 || GlxBuiltInRadeon || GlxBuiltInFfb || GlxBuiltInSIS
+#  if GlxBuiltInGamma || \
+      GlxBuiltInTdfx || \
+      GlxBuiltInMga || \
+      GlxBuiltInI810 || \
+      GlxBuiltInR128 || \
+      GlxBuiltInRadeon || \
+      GlxBuiltInFfb || \
+      GlxBuiltInSIS || \
+      GlxBuiltInMesa
 #    define GlxUseBuiltInDRIDriver YES
 #    define DRIDynLoadDefines /**/
 #  else
 #    define GlxUseBuiltInDRIDriver NO
 #    define DRIDynLoadDefines -DGLX_USE_DLOPEN
+#  endif
+
+#  if GlxUseBuiltInDRIDriver
+#    undef DriDrivers
+#    if GlxBuiltInGamma
+#      define DriDrivers gamma
+#    endif
+#    if GlxBuiltInTdfx
+#      define DriDrivers tdfx
+#    endif
+#    if GlxBuiltInMga
+#      define DriDrivers mga
+#    endif
+#    if GlxBuiltInI810
+#      define DriDrivers i810
+#    endif
+#    if GlxBuiltInR128
+#      define DriDrivers r128
+#    endif
+#    if GlxBuiltInRadeon
+#      define DriDrivers radeon
+#    endif
+#    if GlxBuiltInSIS
+#      define DriDrivers sis
+#    endif
+#    if GlxBuiltInFfb
+#      define DriDrivers ffb
+#    endif
 #  endif
 
 #endif
@@ -926,6 +1014,13 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #endif
 
 /*
+ * Build SuperProbe
+ */
+#ifndef BuildSuperProbe
+# define BuildSuperProbe 		NO
+#endif
+
+/*
  * Build XF86Setup -- needs Tk and Tcl
  */
 /* There are problems building XF86Setup, so turn it off for now */
@@ -934,7 +1029,8 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #endif
 
 #ifndef BuildXF86Setup
-# if HasTk && HasTcl && BuildXF86VidModeLibrary && BuildXF86MiscLibrary && BuildXKBlib
+# if HasTk && HasTcl && \
+     BuildXF86VidModeLibrary && BuildXF86MiscLibrary && BuildXKBlib
 #  define BuildXF86Setup		YES
 # else
 #  define BuildXF86Setup		NO
@@ -1072,7 +1168,7 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
     (defined(LinuxArchitecture) && !defined(Mc68020Architecture) && \
      !defined(PpcArchitecture)) || \
     defined(i386BsdArchitecture) || defined(LynxOSArchitecture) || \
-    defined(OS2Architecture)
+    defined(OS2Architecture) || defined(GNUMachArchitecture)
 #   define BuildScanpci		YES
 # else
 #   define BuildScanpci		NO
@@ -1307,6 +1403,12 @@ XFREE86JAPANESEDOCDIR = $(DOCDIR)/Japanese
 # endif
 #endif
 
+#if HasGcc2 && defined(PpcArchitecture)
+# ifndef DefaultGcc2PpcOpt
+#  define DefaultGcc2PpcOpt -O2
+# endif
+#endif
+
 #ifndef DefaultGcc2DebugOpt
 # define DefaultGcc2DebugOpt -g
 #endif
@@ -1332,8 +1434,8 @@ XFREE86JAPANESEDOCDIR = $(DOCDIR)/Japanese
 # ifndef HasMMXSupport
 #  define HasMMXSupport YES
 # endif
-# ifndef HasSSESupport
-#  define HasSSESupport NO
+# ifndef HasKatmaiSupport
+#  define HasKatmaiSupport NO
 # endif
 # ifndef Has3DNowSupport
 #  define Has3DNowSupport NO
@@ -1342,16 +1444,12 @@ XFREE86JAPANESEDOCDIR = $(DOCDIR)/Japanese
 # ifndef HasMMXSupport
 #  define HasMMXSupport NO
 # endif
-# ifndef HasSSESupport
-#  define HasSSESupport NO
+# ifndef HasKatmaiSupport
+#  define HasKatmaiSupport NO
 # endif
 # ifndef Has3DNowSupport
 #  define Has3DNowSupport NO
 # endif
-#endif
-
-#ifndef HasMktemp
-#define HasMktemp	YES
 #endif
 
 #include <xf86.rules>

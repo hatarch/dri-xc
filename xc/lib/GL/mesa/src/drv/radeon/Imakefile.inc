@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/mesa/src/drv/radeon/Imakefile.inc,v 1.1 2001/03/23 19:18:42 dawes Exp $
+XCOMM $XFree86: xc/lib/GL/mesa/src/drv/radeon/Imakefile.inc,v 1.2 2001/05/02 15:06:04 dawes Exp $
 
 #ifndef MesaDrvSrcDir
 #define MesaDrvSrcDir $(GLXLIBSRC)/mesa/src/drv
@@ -16,7 +16,7 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 #endif
 
 #if BuildXF86DRI
-  DRI_DEFINES = GlxDefines
+  DRI_DEFINES = GlxDefines -DX_BYTE_ORDER=ByteOrder
  DRI_INCLUDES = -I$(GLXLIBSRC)/dri \
 		-I$(GLXLIBSRC)/glx \
 		-I$(INCLUDESRC) \
@@ -39,7 +39,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVRADEONBUILDDIR)radeon_ioctl.c \
 		$(MESADRVRADEONBUILDDIR)radeon_lock.c \
 		$(MESADRVRADEONBUILDDIR)radeon_render.c \
-                $(MESADRVRADEONBUILDDIR)radeon_screen.c \
+	        $(MESADRVRADEONBUILDDIR)radeon_screen.c \
 		$(MESADRVRADEONBUILDDIR)radeon_span.c \
 		$(MESADRVRADEONBUILDDIR)radeon_state.c \
 		$(MESADRVRADEONBUILDDIR)radeon_tex.c \
@@ -53,7 +53,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVRADEONBUILDDIR)radeon_ioctl.o \
 		$(MESADRVRADEONBUILDDIR)radeon_lock.o \
 		$(MESADRVRADEONBUILDDIR)radeon_render.o \
-                $(MESADRVRADEONBUILDDIR)radeon_screen.o \
+	        $(MESADRVRADEONBUILDDIR)radeon_screen.o \
 		$(MESADRVRADEONBUILDDIR)radeon_span.o \
 		$(MESADRVRADEONBUILDDIR)radeon_state.o \
 		$(MESADRVRADEONBUILDDIR)radeon_tex.o \
@@ -67,7 +67,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVRADEONBUILDDIR)unshared/radeon_ioctl.o \
 		$(MESADRVRADEONBUILDDIR)unshared/radeon_lock.o \
 		$(MESADRVRADEONBUILDDIR)unshared/radeon_render.o \
-                $(MESADRVRADEONBUILDDIR)unshared/radeon_screen.o \
+	        $(MESADRVRADEONBUILDDIR)unshared/radeon_screen.o \
 		$(MESADRVRADEONBUILDDIR)unshared/radeon_span.o \
 		$(MESADRVRADEONBUILDDIR)unshared/radeon_state.o \
 		$(MESADRVRADEONBUILDDIR)unshared/radeon_tex.o \
@@ -81,7 +81,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVRADEONBUILDDIR)debugger/radeon_ioctl.o \
 		$(MESADRVRADEONBUILDDIR)debugger/radeon_lock.o \
 		$(MESADRVRADEONBUILDDIR)debugger/radeon_render.o \
-                $(MESADRVRADEONBUILDDIR)debugger/radeon_screen.o \
+	        $(MESADRVRADEONBUILDDIR)debugger/radeon_screen.o \
 		$(MESADRVRADEONBUILDDIR)debugger/radeon_span.o \
 		$(MESADRVRADEONBUILDDIR)debugger/radeon_state.o \
 		$(MESADRVRADEONBUILDDIR)debugger/radeon_tex.o \
@@ -95,7 +95,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVRADEONBUILDDIR)profiled/radeon_ioctl.o \
 		$(MESADRVRADEONBUILDDIR)profiled/radeon_lock.o \
 		$(MESADRVRADEONBUILDDIR)profiled/radeon_render.o \
-                $(MESADRVRADEONBUILDDIR)profiled/radeon_screen.o \
+	        $(MESADRVRADEONBUILDDIR)profiled/radeon_screen.o \
 		$(MESADRVRADEONBUILDDIR)profiled/radeon_span.o \
 		$(MESADRVRADEONBUILDDIR)profiled/radeon_state.o \
 		$(MESADRVRADEONBUILDDIR)profiled/radeon_tex.o \

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/int10/helper_mem.c,v 1.17 2001/02/15 19:37:26 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/int10/helper_mem.c,v 1.20.2.1 2001/05/22 16:26:46 tsi Exp $ */
 /*
  *                   XFree86 int10 module
  *   execute BIOS int 10h calls in x86 real mode environment
@@ -17,16 +17,16 @@
 
 typedef enum {
     OPT_NOINT10,
-    OPT_INIT_PRIMARY
+    OPT_INIT_PRIMARY,
+    OPT_BIOS_LOCATION
 } INT10Opts;
 
-static OptionInfoRec INT10Options[] = {
+static const OptionInfoRec INT10Options[] = {
     {OPT_NOINT10,       "NoINT10",      OPTV_BOOLEAN,   {0},    FALSE },
     {OPT_INIT_PRIMARY,  "InitPrimary",  OPTV_BOOLEAN,   {0},    FALSE },   
+    {OPT_BIOS_LOCATION, "BiosLocation",	OPTV_STRING,	{0},	FALSE },
     { -1,		NULL,		OPTV_NONE,	{0},	FALSE },
 };
-
-#define nINT10Options (sizeof(INT10Options) / sizeof(INT10Options[0]))
 
 #ifdef DEBUG
 void
@@ -101,7 +101,7 @@ setup_int_vect(xf86Int10InfoPtr pInt)
 #endif
 
 int
-setup_system_bios(memType base_addr)
+setup_system_bios(void *base_addr)
 {
     char *base = (char *) base_addr;
 
@@ -186,12 +186,12 @@ set_return_trap(xf86Int10InfoPtr pInt)
     xf86Int10AllocPages(pInt, 1, &pInt->stackseg);
 }
 
-Bool
-int10skip(ScrnInfoPtr pScrn, int entityIndex)
+void *
+xf86HandleInt10Options(ScrnInfoPtr pScrn, int entityIndex)
 {
-    Bool noint10 = FALSE;
     EntityInfoPtr pEnt = xf86GetEntityInfo(entityIndex);
-
+    OptionInfoPtr options = NULL;
+    
     if (pEnt->device) {
 	pointer configOptions = NULL;
 
@@ -203,18 +203,28 @@ int10skip(ScrnInfoPtr pScrn, int entityIndex)
 	    configOptions = pEnt->device->options;
 
 	if (configOptions) {
-	    OptionInfoRec options[nINT10Options];
-
+	    if (!(options = (OptionInfoPtr) xalloc(sizeof(INT10Options))))
+		return NULL;
+	     
 	    (void)memcpy(options, INT10Options, sizeof(INT10Options));
 	    xf86ProcessOptions(pScrn->scrnIndex, configOptions, options);
-	    xf86GetOptValBool(options, OPT_NOINT10, &noint10);
 	}
     }
     xfree(pEnt);
 
-    return noint10;
+    return options;
 }
 
+Bool
+int10skip(void* options)
+{
+    Bool noint10 = FALSE;
+
+    if (!options) return FALSE;
+    
+    xf86GetOptValBool(options, OPT_NOINT10, &noint10);
+    return noint10;
+}
 
 Bool
 int10_check_bios(int scrnIndex, int codeSeg, unsigned char* vbiosMem)
@@ -244,19 +254,70 @@ int10_check_bios(int scrnIndex, int codeSeg, unsigned char* vbiosMem)
 }
 
 Bool
-initPrimary(ScrnInfoPtr pScrn, int entityIndex)
+initPrimary(void* options)
 {
     Bool initPrimary = FALSE;
-    EntityInfoPtr pEnt = xf86GetEntityInfo(entityIndex);
+
+    if (!options) return FALSE;
     
-    if (pEnt->device && pEnt->device->options) {
-	OptionInfoRec options[nINT10Options];
-
-	(void)memcpy(options, INT10Options, sizeof(INT10Options));
-	xf86ProcessOptions(pScrn->scrnIndex, pEnt->device->options, options);
-	xf86GetOptValBool(options, OPT_INIT_PRIMARY, &initPrimary);
-    }
-    xfree(pEnt);
-
+    xf86GetOptValBool(options, OPT_INIT_PRIMARY, &initPrimary);
     return initPrimary;
 }
+
+void
+xf86int10ParseBiosLocation(void* options, 
+			   xf86int10BiosLocationPtr bios)
+{
+    char *s;
+    char *p;
+    char *str = NULL;
+
+    if (options)
+	str = xf86GetOptValString(options,OPT_BIOS_LOCATION);
+
+    bios->bus = BUS_NONE;
+    if (!str)
+	return;
+    
+    s = xstrdup(str);
+    p = strtok(s,":");
+    if (xf86NameCmp(p,"pci")) bios->bus = BUS_PCI;
+    else
+	if (xf86NameCmp(p,"primary")) bios->bus = BUS_ISA;
+
+    xfree(s);
+    
+    if (bios->bus == BUS_NONE) return;
+    
+    s = xstrdup(str);
+    p = strchr(s, ':');
+		     
+    switch (bios->bus) {
+    case BUS_ISA:
+	if (p)
+	    bios->location.legacy = atoi(++p);
+	else
+	    bios->location.legacy = 0;
+	break;
+    case BUS_PCI:
+	if (p) {
+	    bios->location.pci.bus = atoi(++p);
+	    if ((p = strchr(p, ':'))) {
+		bios->location.pci.dev = atoi(++p);
+		if ((p = strchr(p, ':'))) {
+		    bios->location.pci.func = atoi(++p);
+		    break;
+		}
+	    }
+	}
+	/* fall through */
+	bios->bus = BUS_NONE;
+	break;
+    default:
+	break;
+    }
+    xfree(s);
+}
+
+
+

@@ -23,7 +23,7 @@
  * OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
-/* $XFree86$ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/tdfx/tdfx_screen.h,v 1.1 2001/03/21 16:14:28 dawes Exp $ */
 
 /*
  * Original rewrite:
@@ -65,6 +65,7 @@ typedef struct {
    int textureSize;
 
    __DRIscreenPrivate *driScrnPriv;
+   unsigned int sarea_priv_offset;
 } tdfxScreenPrivate;
 
 

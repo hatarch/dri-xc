@@ -932,7 +932,6 @@ mgaDDDeleteTexture( GLcontext *ctx, struct gl_texture_object *tObj )
       }
 
       mgaDestroyTexObj( mmesa, t );
-      mmesa->new_state |= MGA_NEW_TEXTURE;
    }
 }
 

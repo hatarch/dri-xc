@@ -12,7 +12,9 @@ LinkSourceFile(acache.h, $(MESASRCDIR)/src/array_cache)
          SRCS = ac_context.c ac_import.c
          OBJS = ac_context.o ac_import.o
 
-     INCLUDES = -I. -I.. -I../../include \
+     INCLUDES = -I$(MESASRCDIR)/src \
+		-I$(MESASRCDIR)/src/math \
+		-I$(MESASRCDIR)/include \
                 -I$(SERVERSRC)/include -I$(XINCLUDESRC) \
                 -I../../../include -I../../../glx \
                 -I$(LIBSRC)/GL/include \

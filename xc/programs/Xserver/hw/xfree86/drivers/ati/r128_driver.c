@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/r128_driver.c,v 1.22 2001/02/15 11:03:56 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/r128_driver.c,v 1.29.2.1 2001/05/24 19:43:39 dawes Exp $ */
 /*
  * Copyright 1999, 2000 ATI Technologies Inc., Markham, Ontario,
  *                      Precision Insight, Inc., Cedar Park, Texas, and
@@ -140,7 +140,7 @@ typedef enum {
   /* FIXME: Disable CRTOnly until it is tested */
   OPTION_CRT,
 #endif
-  OPTION_BIOS_DISPLAY,
+  OPTION_DISPLAY,
   OPTION_PANEL_WIDTH,
   OPTION_PANEL_HEIGHT,
   OPTION_PROG_FP_REGS,
@@ -149,7 +149,7 @@ typedef enum {
   OPTION_SHOW_CACHE
 } R128Opts;
 
-OptionInfoRec R128Options[] = {
+const OptionInfoRec R128Options[] = {
   { OPTION_NOACCEL,      "NoAccel",          OPTV_BOOLEAN, {0}, FALSE },
   { OPTION_SW_CURSOR,    "SWcursor",         OPTV_BOOLEAN, {0}, FALSE },
   { OPTION_DAC_6BIT,     "Dac6Bit",          OPTV_BOOLEAN, {0}, FALSE },
@@ -165,7 +165,7 @@ OptionInfoRec R128Options[] = {
   { OPTION_BUFFER_SIZE,  "BufferSize",       OPTV_INTEGER, {0}, FALSE },
   { OPTION_USE_CCE_2D,   "UseCCEfor2D",      OPTV_BOOLEAN, {0}, FALSE },
 #endif
-  { OPTION_BIOS_DISPLAY, "UseBIOSDisplay",   OPTV_BOOLEAN, {0}, FALSE },
+  { OPTION_DISPLAY,      "Display",          OPTV_STRING,  {0}, FALSE },
   { OPTION_PANEL_WIDTH,  "PanelWidth",       OPTV_INTEGER, {0}, FALSE },
   { OPTION_PANEL_HEIGHT, "PanelHeight",      OPTV_INTEGER, {0}, FALSE },
   { OPTION_PROG_FP_REGS, "ProgramFPRegs",    OPTV_BOOLEAN, {0}, FALSE },
@@ -626,7 +626,7 @@ static Bool R128GetPLLParameters(ScrnInfoPtr pScrn)
     R128InfoPtr   info = R128PTR(pScrn);
     R128PLLPtr    pll  = &info->pll;
 
-#if defined(__powerpc__)
+#if defined(__powerpc__) || defined(__alpha__)
     /* there is no bios under Linux PowerPC but Open Firmware
        does set up the PLL registers properly and we can use
        those to calculate xclk and find the reference divider */
@@ -768,7 +768,7 @@ static Bool R128PreInitWeight(ScrnInfoPtr pScrn)
 	if (!xf86SetWeight(pScrn, defaultWeight, defaultWeight)) return FALSE;
     } else {
 	pScrn->rgbBits = 8;
-	if (xf86ReturnOptValBool(R128Options, OPTION_DAC_6BIT, FALSE)) {
+	if (xf86ReturnOptValBool(info->Options, OPTION_DAC_6BIT, FALSE)) {
 	    pScrn->rgbBits = 6;
 	    info->dac6bits = TRUE;
 	}
@@ -876,7 +876,7 @@ static Bool R128PreInitConfig(ScrnInfoPtr pScrn)
     }
 
 				/* Flat panel (part 1) */
-    if (xf86GetOptValBool(R128Options, OPTION_PROG_FP_REGS,
+    if (xf86GetOptValBool(info->Options, OPTION_PROG_FP_REGS,
 			  &info->HasPanelRegs)) {
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
 		   "Turned flat panel register programming %s\n",
@@ -915,15 +915,31 @@ static Bool R128PreInitConfig(ScrnInfoPtr pScrn)
 
     /* On non-flat panel systems, the default is to display to the CRT,
        and on flat panel systems, the default is to display to the flat
-       panel unless the user explicity enables displaying to the device
-       initialized in the BIOS via the "UseBIOSDisplay" config file
-       setting.  BIOS_5_SCRATCH holds the display device on flat panel
-       systems only. */
+       panel unless the user explicity chooses otherwise using the "Display"
+       config file setting.  BIOS_5_SCRATCH holds the display device on flat
+       panel systems only. */
     if (info->HasPanelRegs) {
-	if (xf86ReturnOptValBool(R128Options, OPTION_BIOS_DISPLAY, FALSE))
-	    info->BIOSDisplay = INREG8(R128_BIOS_5_SCRATCH);
-	else
+        char *display = xf86GetOptValString(info->Options, OPTION_DISPLAY);
+
+	if (info->FBDev)
+	    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+		     "Option \"Display\" ignored "
+		     "(framebuffer device determines display type)\n");
+	else if (!display || !xf86NameCmp(display, "FP"))
 	    info->BIOSDisplay = R128_BIOS_DISPLAY_FP;
+	else if (!xf86NameCmp(display, "BIOS"))
+	    info->BIOSDisplay = INREG8(R128_BIOS_5_SCRATCH);
+	else if (!xf86NameCmp(display, "Mirror"))
+	    info->BIOSDisplay = R128_BIOS_DISPLAY_FP_CRT;
+	else if (!xf86NameCmp(display, "CRT"))
+	    info->BIOSDisplay = R128_BIOS_DISPLAY_CRT;
+	else {
+	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+		"Unsupported type \"%s\" specified for Option \"Display\".\n"
+		"\tSupported types are: "
+		"\"BIOS\", \"Mirror\", \"CRT\" and \"FP\"\n", display);
+	    return FALSE;
+	}
     } else {
 	info->BIOSDisplay     = R128_BIOS_DISPLAY_CRT;
     }
@@ -987,12 +1003,12 @@ static Bool R128PreInitConfig(ScrnInfoPtr pScrn)
 				/* Panel width/height overrides */
 	info->PanelXRes = 0;
 	info->PanelYRes = 0;
-	if (xf86GetOptValInteger(R128Options,
+	if (xf86GetOptValInteger(info->Options,
 				 OPTION_PANEL_WIDTH, &(info->PanelXRes))) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
 		       "Flat panel width: %d\n", info->PanelXRes);
 	}
-	if (xf86GetOptValInteger(R128Options,
+	if (xf86GetOptValInteger(info->Options,
 				 OPTION_PANEL_HEIGHT, &(info->PanelYRes))) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
 		       "Flat panel height: %d\n", info->PanelYRes);
@@ -1001,7 +1017,7 @@ static Bool R128PreInitConfig(ScrnInfoPtr pScrn)
 
 #ifdef XF86DRI
 				/* AGP/PCI */
-    if (xf86ReturnOptValBool(R128Options, OPTION_IS_PCI, FALSE)) {
+    if (xf86ReturnOptValBool(info->Options, OPTION_IS_PCI, FALSE)) {
 	info->IsPCI = TRUE;
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Forced into PCI-only mode\n");
     } else {
@@ -1096,8 +1112,8 @@ static Bool R128PreInitModes(ScrnInfoPtr pScrn)
 				   64 * pScrn->bitsPerPixel, /* pitchInc */
 				   128,         /* minHeight */
 				   2048,        /* maxHeight */
-				   pScrn->virtualX,
-				   pScrn->virtualY,
+				   pScrn->display->virtualX,
+				   pScrn->display->virtualY,
 				   info->FbMapSize,
 				   LOOKUP_BEST_REFRESH);
 
@@ -1153,7 +1169,9 @@ static Bool R128PreInitModes(ScrnInfoPtr pScrn)
 /* This is called by R128PreInit to initialize the hardware cursor. */
 static Bool R128PreInitCursor(ScrnInfoPtr pScrn)
 {
-    if (!xf86ReturnOptValBool(R128Options, OPTION_SW_CURSOR, FALSE)) {
+    R128InfoPtr   info = R128PTR(pScrn);
+
+    if (!xf86ReturnOptValBool(info->Options, OPTION_SW_CURSOR, FALSE)) {
 	if (!xf86LoadSubModule(pScrn, "ramdac")) return FALSE;
     }
     return TRUE;
@@ -1162,7 +1180,9 @@ static Bool R128PreInitCursor(ScrnInfoPtr pScrn)
 /* This is called by R128PreInit to initialize hardware acceleration. */
 static Bool R128PreInitAccel(ScrnInfoPtr pScrn)
 {
-    if (!xf86ReturnOptValBool(R128Options, OPTION_NOACCEL, FALSE)) {
+    R128InfoPtr   info = R128PTR(pScrn);
+
+    if (!xf86ReturnOptValBool(info->Options, OPTION_NOACCEL, FALSE)) {
 	if (!xf86LoadSubModule(pScrn, "xaa")) return FALSE;
     }
     return TRUE;
@@ -1186,23 +1206,21 @@ static Bool R128PreInitDRI(ScrnInfoPtr pScrn)
 {
     R128InfoPtr   info = R128PTR(pScrn);
 
-    if (info->IsPCI) {
-	info->CCEMode = R128_DEFAULT_CCE_PIO_MODE;
-    } else if (xf86ReturnOptValBool(R128Options, OPTION_CCE_PIO, FALSE)) {
+    if (xf86ReturnOptValBool(info->Options, OPTION_CCE_PIO, FALSE)) {
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Forcing CCE into PIO mode\n");
 	info->CCEMode = R128_DEFAULT_CCE_PIO_MODE;
     } else {
 	info->CCEMode = R128_DEFAULT_CCE_BM_MODE;
     }
 
-    if (xf86ReturnOptValBool(R128Options, OPTION_USE_CCE_2D, FALSE)) {
+    if (xf86ReturnOptValBool(info->Options, OPTION_USE_CCE_2D, FALSE)) {
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Using CCE for 2D\n");
 	info->CCE2D = TRUE;
     } else {
 	info->CCE2D = FALSE;
     }
 
-    if (xf86ReturnOptValBool(R128Options, OPTION_NO_SECURITY, FALSE)) {
+    if (xf86ReturnOptValBool(info->Options, OPTION_NO_SECURITY, FALSE)) {
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
 		   "WARNING!!!  CCE Security checks disabled!!! **********\n");
 	info->CCESecure = FALSE;
@@ -1219,7 +1237,7 @@ static Bool R128PreInitDRI(ScrnInfoPtr pScrn)
     info->CCEusecTimeout = R128_DEFAULT_CCE_TIMEOUT;
 
     if (!info->IsPCI) {
-	if (xf86GetOptValInteger(R128Options,
+	if (xf86GetOptValInteger(info->Options,
 				 OPTION_AGP_MODE, &(info->agpMode))) {
 	    if (info->agpMode < 1 || info->agpMode > R128_AGP_MAX_MODE) {
 		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
@@ -1230,7 +1248,7 @@ static Bool R128PreInitDRI(ScrnInfoPtr pScrn)
 		       "Using AGP %dx mode\n", info->agpMode);
 	}
 
-	if (xf86GetOptValInteger(R128Options,
+	if (xf86GetOptValInteger(info->Options,
 				 OPTION_AGP_SIZE, (int *)&(info->agpSize))) {
 	    switch (info->agpSize) {
 	    case 4:
@@ -1248,7 +1266,7 @@ static Bool R128PreInitDRI(ScrnInfoPtr pScrn)
 	    }
 	}
 
-	if (xf86GetOptValInteger(R128Options,
+	if (xf86GetOptValInteger(info->Options,
 				 OPTION_RING_SIZE, &(info->ringSize))) {
 	    if (info->ringSize < 1 || info->ringSize >= (int)info->agpSize) {
 		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
@@ -1258,7 +1276,7 @@ static Bool R128PreInitDRI(ScrnInfoPtr pScrn)
 	    }
 	}
 
-	if (xf86GetOptValInteger(R128Options,
+	if (xf86GetOptValInteger(info->Options,
 				 OPTION_BUFFER_SIZE, &(info->bufSize))) {
 	    if (info->bufSize < 1 || info->bufSize >= (int)info->agpSize) {
 		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
@@ -1286,7 +1304,7 @@ static Bool R128PreInitDRI(ScrnInfoPtr pScrn)
 	info->agpTexSize = info->agpSize - (info->ringSize + info->bufSize);
     }
 
-    if (xf86GetOptValInteger(R128Options, OPTION_USEC_TIMEOUT,
+    if (xf86GetOptValInteger(info->Options, OPTION_USEC_TIMEOUT,
 			     &(info->CCEusecTimeout))) {
 	/* This option checked by the R128 DRM kernel module */
     }
@@ -1381,23 +1399,25 @@ Bool R128PreInit(ScrnInfoPtr pScrn, int flags)
 				/* We can't do this until we have a
 				   pScrn->display. */
     xf86CollectOptions(pScrn, NULL);
-    xf86ProcessOptions(pScrn->scrnIndex, pScrn->options, R128Options);
+    if (!(info->Options = xalloc(sizeof(R128Options))))    goto fail;
+    memcpy(info->Options, R128Options, sizeof(R128Options));
+    xf86ProcessOptions(pScrn->scrnIndex, pScrn->options, info->Options);
 
     if (!R128PreInitWeight(pScrn))    goto fail;
 
-    if(xf86GetOptValInteger(R128Options, OPTION_VIDEO_KEY, &(info->videoKey))) {
+    if(xf86GetOptValInteger(info->Options, OPTION_VIDEO_KEY, &(info->videoKey))) {
         xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "video key set to 0x%x\n",
                                 info->videoKey);
     } else {
         info->videoKey = 0x1E;
     }
 
-    if (xf86ReturnOptValBool(R128Options, OPTION_SHOW_CACHE, FALSE)) {
+    if (xf86ReturnOptValBool(info->Options, OPTION_SHOW_CACHE, FALSE)) {
         info->showCache = TRUE;
         xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "ShowCache enabled\n");
     }
 
-    if (xf86ReturnOptValBool(R128Options, OPTION_FBDEV, FALSE)) {
+    if (xf86ReturnOptValBool(info->Options, OPTION_FBDEV, FALSE)) {
 	info->FBDev = TRUE;
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
 		   "Using framebuffer device\n");
@@ -1424,7 +1444,8 @@ Bool R128PreInit(ScrnInfoPtr pScrn, int flags)
 
     if (!R128GetPLLParameters(pScrn))          goto fail;
 
-    if (!R128PreInitDDC(pScrn, pInt10))        goto fail;
+    /* Don't fail on this one */
+    R128PreInitDDC(pScrn, pInt10);
 
     if (!R128PreInitGamma(pScrn))              goto fail;
 
@@ -1540,6 +1561,7 @@ Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     ScrnInfoPtr pScrn  = xf86Screens[pScreen->myNum];
     R128InfoPtr info   = R128PTR(pScrn);
     BoxRec      MemBox;
+    int		y2;
 
     R128TRACE(("R128ScreenInit %x %d\n", pScrn->memPhysBase, pScrn->fbOffset));
 
@@ -1591,7 +1613,7 @@ Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 			   info->CurrentLayout.pixel_bytes);
 	int maxy        = info->FbMapSize / width_bytes;
 
-	if (xf86ReturnOptValBool(R128Options, OPTION_NOACCEL, FALSE)) {
+	if (xf86ReturnOptValBool(info->Options, OPTION_NOACCEL, FALSE)) {
 	    xf86DrvMsg(scrnIndex, X_WARNING,
 		       "Acceleration disabled, not initializing the DRI\n");
 	    info->directRenderingEnabled = FALSE;
@@ -1850,13 +1872,14 @@ Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	MemBox.x1 = 0;
 	MemBox.y1 = 0;
 	MemBox.x2 = pScrn->displayWidth;
-	MemBox.y2 = (info->FbMapSize
+	y2        = (info->FbMapSize
 		     / (pScrn->displayWidth *
 			info->CurrentLayout.pixel_bytes));
 				/* The acceleration engine uses 14 bit
 				   signed coordinates, so we can't have any
 				   drawable caches beyond this region. */
-	if (MemBox.y2 > 8191) MemBox.y2 = 8191;
+	if (y2 > 8191) y2 = 8191;
+	MemBox.y2 = y2;
 
 	if (!xf86InitFBManager(pScreen, &MemBox)) {
 	    xf86DrvMsg(scrnIndex, X_ERROR,
@@ -1895,7 +1918,7 @@ Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     xf86SetSilkenMouse(pScreen);
 
 				/* Acceleration setup */
-    if (!xf86ReturnOptValBool(R128Options, OPTION_NOACCEL, FALSE)) {
+    if (!xf86ReturnOptValBool(info->Options, OPTION_NOACCEL, FALSE)) {
 	if (R128AccelInit(pScreen)) {
 	    xf86DrvMsg(scrnIndex, X_INFO, "Acceleration enabled\n");
 	    info->accelOn = TRUE;
@@ -1914,7 +1937,7 @@ Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     miDCInitialize(pScreen, xf86GetPointerScreenFuncs());
 
 				/* Hardware cursor setup */
-    if (!xf86ReturnOptValBool(R128Options, OPTION_SW_CURSOR, FALSE)) {
+    if (!xf86ReturnOptValBool(info->Options, OPTION_SW_CURSOR, FALSE)) {
 	if (R128CursorInit(pScreen)) {
 	    int width, height;
 
@@ -1948,7 +1971,7 @@ Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 #endif
 			     )) return FALSE;
 
-				/* DPMS setup */
+				/* DPMS setup - FIXME: also for mirror mode? - Michel */
     if (!info->HasPanelRegs || info->BIOSDisplay == R128_BIOS_DISPLAY_CRT)
 	xf86DPMSInit(pScreen, R128DisplayPowerManagementSet, 0);
 
@@ -2413,6 +2436,9 @@ static Bool R128InitCrtcRegisters(ScrnInfoPtr pScrn, R128SavePtr save,
 			     : 0)
 			  | ((mode->Flags & V_INTERLACE)
 			     ? R128_CRTC_INTERLACE_EN
+			     : 0)
+			  | ((mode->Flags & V_CSYNC)
+			     ? R128_CRTC_CSYNC_EN
 			     : 0));
 
     save->crtc_ext_cntl = R128_VGA_ATI_LINEAR | R128_XCRT_CNT_EN;
@@ -2575,8 +2601,8 @@ static void R128InitFPRegisters(R128SavePtr orig, R128SavePtr save,
 }
 
 /* Define PLL registers for requested video mode. */
-static void R128InitPLLRegisters(R128SavePtr save, R128PLLPtr pll,
-				 double dot_clock)
+static void R128InitPLLRegisters(ScrnInfoPtr pScrn, R128SavePtr save,
+				R128PLLPtr pll, double dot_clock)
 {
     unsigned long freq = dot_clock * 100;
     struct {
@@ -2755,7 +2781,7 @@ static Bool R128Init(ScrnInfoPtr pScrn, DisplayModePtr mode, R128SavePtr save)
     if (!R128InitCrtcRegisters(pScrn, save, mode, info)) return FALSE;
     if (info->HasPanelRegs)
 	R128InitFPRegisters(&info->SavedReg, save, mode, info);
-    R128InitPLLRegisters(save, &info->pll, dot_clock);
+    R128InitPLLRegisters(pScrn, save, &info->pll, dot_clock);
     if (!R128InitDDARegisters(pScrn, save, &info->pll, info))
 	return FALSE;
     if (!info->PaletteSavedOnVT) R128InitPalette(save);

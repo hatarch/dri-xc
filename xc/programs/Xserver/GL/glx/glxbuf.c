@@ -1,3 +1,4 @@
+/* $XFree86: xc/programs/Xserver/GL/glx/glxbuf.c,v 1.6 2001/03/25 05:32:01 tsi Exp $ */
 /*
 ** License Applicability. Except to the extent portions of this file are
 ** made subject to an alternative license as permitted in the SGI Free
@@ -31,8 +32,6 @@
 ** published by SGI, but has not been independently verified as being
 ** compliant with the OpenGL(R) version 1.2.1 Specification.
 **
-** $Date$ $Revision$
-** $Header$
 */
 
 #include "glxserver.h"
@@ -80,7 +79,7 @@ __glXFBInitDrawable(__GLXdrawablePrivate *glxPriv, __GLcontextModes *modes)
 	}
     }
 
-#if __GL_MAX_AUXBUFFERS > 0
+#if defined(__GL_MAX_AUXBUFFERS) && (__GL_MAX_AUXBUFFERS > 0)
     if (modes->maxAuxBuffers > 0) {
 	GLint i;
 
@@ -149,7 +148,7 @@ __glXPixInitDrawable(__GLXdrawablePrivate *glxPriv, __GLcontextModes *modes)
 	}
     }
 
-#if __GL_MAX_AUXBUFFERS > 0
+#if defined(__GL_MAX_AUXBUFFERS) && (__GL_MAX_AUXBUFFERS > 0)
     if (modes->maxAuxBuffers > 0) {
 	GLint i;
 
@@ -204,7 +203,7 @@ __glXResizeBuffers(__GLdrawablePrivate *glPriv,
 	__GLX_SET_ACCEL_BUFFER_MASK(__GL_BACK_BUFFER_MASK);
     }
 
-#if __GL_MAX_AUXBUFFERS > 0
+#if defined(__GL_MAX_AUXBUFFERS) && (__GL_MAX_AUXBUFFERS > 0)
     if (modes->maxAuxBuffers > 0) {
 	GLint i;
 
@@ -265,7 +264,7 @@ __glXFreeBuffers(__GLXdrawablePrivate *glxPriv)
 	(*glPriv->backBuffer.free)(&glPriv->backBuffer, glPriv);
     }
 
-#if __GL_MAX_AUXBUFFERS > 0
+#if defined(__GL_MAX_AUXBUFFERS) && (__GL_MAX_AUXBUFFERS > 0)
     if (modes->maxAuxBuffers > 0) {
 	GLint i;
 

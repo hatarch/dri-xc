@@ -257,7 +257,6 @@ static Bool init_visuals(int *nvisualp, VisualPtr *visualp,
         }
     }
 
-
     /* Count the number of RGB and CI visual configs */
     numRGBconfigs = 0;
     numCIconfigs = 0;

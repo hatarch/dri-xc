@@ -31,7 +31,7 @@
  * Modifier:  Takanori Tateno   FUJITSU LIMITED
  *
  */
-/* $XFree86: xc/lib/X11/omGeneric.c,v 3.18 2001/01/17 19:41:56 dawes Exp $ */
+/* $XFree86: xc/lib/X11/omGeneric.c,v 3.20 2001/04/05 17:42:26 dawes Exp $ */
 
 /*
  * Fixed the algorithms in parse_fontname() and parse_fontdata()
@@ -940,6 +940,8 @@ parse_fontdata(oc, font_set, font_data, font_data_count, name_list, name_list_co
 	return False;
     }
 
+    font_data_return->xlfd_name = NULL;
+
     /* Loop through each FontSet defined in the "font_data" CharSet. */
     for ( ; font_data_count-- > 0; font_data++) {
 	is_found = False;
@@ -1161,7 +1163,7 @@ parse_vw(oc, font_set, name_list, count)
 		}
 		vrotate_num = font_set->vrotate_num = sub_num;
 	    } else {
-		font_set->vrotate = (VRotate)NULL;
+		vrotate = font_set->vrotate = (VRotate)NULL;
 	    }
 
 	    ret = parse_fontdata(oc, font_set, (FontData) vrotate, vrotate_num,

@@ -35,7 +35,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include <assert.h>
 
 #include "sis_ctx.h"
-#include "sis_mesa.h"
+/*#include "sis_mesa.h"*/
 
 #if defined(XFree86Server) && !defined(XF86DRI)
 # include "xf86fbman.h"

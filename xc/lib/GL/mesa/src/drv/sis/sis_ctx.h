@@ -64,7 +64,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
 #include "mtypes.h"
-#include "sis_xmesaP.h"
+/*#include "sis_xmesaP.h"*/
 
 #if 0
 #define free(x)

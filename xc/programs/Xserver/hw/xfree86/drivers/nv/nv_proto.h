@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/nv/nv_proto.h,v 1.3 1999/11/12 02:12:40 mvojkovi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/nv/nv_proto.h,v 1.6 2001/03/28 01:17:43 mvojkovi Exp $ */
 
 #ifndef __NV_PROTO_H__
 #define __NV_PROTO_H__
@@ -17,12 +17,16 @@ void    NVDACRestore(ScrnInfoPtr pScrn, vgaRegPtr vgaReg,
 void    NVDACLoadPalette(ScrnInfoPtr pScrn, int numColors, int *indices,
                          LOCO *colors, VisualPtr pVisual );
 
+/* in nv_video.c */
+void NVInitVideo(ScreenPtr);
+
 /* in nv_setup.c */
 void    RivaEnterLeave(ScrnInfoPtr pScrn, Bool enter);
 void    NV1Setup(ScrnInfoPtr pScrn);
 void    NV3Setup(ScrnInfoPtr pScrn);
 void    NV4Setup(ScrnInfoPtr pScrn);
 void    NV10Setup(ScrnInfoPtr pScrn);
+void    NV20Setup(ScrnInfoPtr pScrn);
 
 /* in nv_cursor.c */
 Bool    NVCursorInit(ScreenPtr pScreen);
@@ -30,6 +34,7 @@ Bool    NVCursorInit(ScreenPtr pScreen);
 /* in nv_xaa.c */
 Bool    NVAccelInit(ScreenPtr pScreen);
 void    NVSync(ScrnInfoPtr pScrn);
+void    NVResetGraphics(ScrnInfoPtr pScrn);
 
 /* in nv_dga.c */
 Bool    NVDGAInit(ScreenPtr pScreen);

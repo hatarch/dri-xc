@@ -1205,8 +1205,7 @@
           The following OpenGL features are implemented in software and
           will be slow:
           <itemize>
-            <item>accumulation buffer operations
-            <item>stencil, when using a 16bpp screen
+            <item>Stencil buffer and accumulation buffer operations
             <item>Blend subtract, min/max and logic op blend modes
             <item>GL_SEPARATE_SPECULAR_COLOR lighting mode
             <item>glDrawBuffer(GL_FRONT_AND_BACK)

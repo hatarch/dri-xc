@@ -34,7 +34,13 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 		-I$(XF86OSSRC) -I$(SERVERSRC)/GL/dri
 #endif
 
-MESA_INCLUDES = -I. -I.. -I../../include -I../tnl
+MESA_INCLUDES = -I$(MESASRCDIR)/src \
+		-I$(MESASRCDIR)/src/X86 \
+		-I$(MESASRCDIR)/src/math \
+		-I$(MESASRCDIR)/src/swrast_setup \
+		-I$(MESASRCDIR)/src/tnl \
+		-I$(MESASRCDIR)/include \
+		-I../../../include
 
      INCLUDES = $(MESA_INCLUDES) $(DRI_INCLUDES)
          SRCS = ss_context.c ss_triangle.c ss_vb.c ss_interp.c

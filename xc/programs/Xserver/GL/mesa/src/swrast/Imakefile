@@ -127,7 +127,10 @@ LinkSourceFile(swrast.h, $(MESASRCDIR)/src/swrast)
 		s_triangle.o \
 		s_zoom.o 
 
-     INCLUDES = -I. -I.. -I../../include \
+     INCLUDES = -I$(MESASRCDIR)/src \
+		-I$(MESASRCDIR)/src/swrast \
+		-I$(MESASRCDIR)/src/swrast_setup \
+		-I$(MESASRCDIR)/include \
                 -I$(SERVERSRC)/include -I$(XINCLUDESRC) \
                 -I../../../include -I../../../glx \
                 -I$(LIBSRC)/GL/include \

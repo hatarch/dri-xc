@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/i810/i810state.c,v 1.5 2000/08/25 13:42:21 dawes Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/i810/i810state.c,v 1.6 2001/03/21 16:14:21 dawes Exp $ */
 
 #include <stdio.h>
 
@@ -388,7 +388,6 @@ static void i810ColorMask(GLcontext *ctx,
    i810ContextPtr imesa = I810_CONTEXT( ctx );
    GLuint tmp = 0;
 
-
    if (r && g && b) {
       tmp = imesa->Setup[I810_CTXREG_B2] | B2_FB_WRITE_ENABLE;
       FALLBACK( imesa, I810_FALLBACK_COLORMASK, GL_FALSE );
@@ -403,6 +402,7 @@ static void i810ColorMask(GLcontext *ctx,
    if (tmp != imesa->Setup[I810_CTXREG_B2]) {
       I810_STATECHANGE(imesa, I810_UPLOAD_CTX);
       imesa->Setup[I810_CTXREG_B2] = tmp;
+      imesa->dirty |= I810_UPLOAD_CTX;
    }
 }
 
@@ -928,8 +928,6 @@ void i810InitState( GLcontext *ctx )
    imesa->BufferSetup[I810_DESTREG_DR0] = GFX_OP_DRAWRECT_INFO;
    imesa->BufferSetup[I810_DESTREG_DR1] = DR1_RECT_CLIP_ENABLE;
 }
-
-
 
 
 static void i810InvalidateState( GLcontext *ctx, GLuint new_state )

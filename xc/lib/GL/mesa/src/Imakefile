@@ -1,285 +1,56 @@
-XCOMM $XFree86: xc/lib/GL/mesa/src/Imakefile,v 1.21 2000/12/12 23:24:27 dawes Exp $
+XCOMM $XFree86: xc/lib/GL/mesa/src/Imakefile,v 1.26 2001/05/02 15:06:02 dawes Exp $
 
 #include <Threads.tmpl>
 
-#define DoNormalLib NormalLibGlx
-#define DoSharedLib SharedLibGlx
+/*
+ * Only need SharedLib build unless OSMesa lib is built, or driver is built
+ * in to libGL
+ */
+#if BuildXF86DRI && !GlxUseSGISI && \
+        (GlxUseBuiltInDRIDriver || \
+	 !GlxBuiltInMesa || !defined(GlxDriverUsesMesa))
+#define DoNormalLib (NormalLibGlx || SharedLibGlxWithoutPIC)
+#define DoSharedLib (SharedLibGlx && !SharedLibGlxWithoutPIC)
 #define DoExtraLib SharedLibGlx
 #define DoDebugLib DebugLibGlx
 #define DoProfileLib ProfileLibGlx
+#else
+#define DoNormalLib SharedLibGlxWithoutPIC
+#define DoSharedLib !SharedLibGlxWithoutPIC
+#define DoExtraLib NO
+#define DoDebugLib NO
+#define DoProfileLib NO
+#endif
 
 #if Malloc0ReturnsNull
 ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 #endif
 
-LinkSourceFile(accum.c, $(MESASRCDIR)/src)
-LinkSourceFile(accum.h, $(MESASRCDIR)/src)
-LinkSourceFile(all.h, $(MESASRCDIR)/src)
-LinkSourceFile(api_arrayelt.c, $(MESASRCDIR)/src)
-LinkSourceFile(api_arrayelt.h, $(MESASRCDIR)/src)
-LinkSourceFile(api_eval.c, $(MESASRCDIR)/src)
-LinkSourceFile(api_eval.h, $(MESASRCDIR)/src)
-LinkSourceFile(api_loopback.c, $(MESASRCDIR)/src)
-LinkSourceFile(api_loopback.h, $(MESASRCDIR)/src)
-LinkSourceFile(api_noop.c, $(MESASRCDIR)/src)
-LinkSourceFile(api_noop.h, $(MESASRCDIR)/src)
-LinkSourceFile(api_validate.c, $(MESASRCDIR)/src)
-LinkSourceFile(api_validate.h, $(MESASRCDIR)/src)
-LinkSourceFile(attrib.c, $(MESASRCDIR)/src)
-LinkSourceFile(attrib.h, $(MESASRCDIR)/src)
-LinkSourceFile(blend.c, $(MESASRCDIR)/src)
-LinkSourceFile(blend.h, $(MESASRCDIR)/src)
-LinkSourceFile(buffers.c, $(MESASRCDIR)/src)
-LinkSourceFile(buffers.h, $(MESASRCDIR)/src)
-LinkSourceFile(clip.c, $(MESASRCDIR)/src)
-LinkSourceFile(clip.h, $(MESASRCDIR)/src)
-LinkSourceFile(colormac.h, $(MESASRCDIR)/src)
-LinkSourceFile(colortab.c, $(MESASRCDIR)/src)
-LinkSourceFile(colortab.h, $(MESASRCDIR)/src)
-LinkSourceFile(config.c, $(MESASRCDIR)/src)
-LinkSourceFile(config.h, $(MESASRCDIR)/src)
-LinkSourceFile(context.c, $(MESASRCDIR)/src)
-LinkSourceFile(context.h, $(MESASRCDIR)/src)
-LinkSourceFile(convolve.c, $(MESASRCDIR)/src)
-LinkSourceFile(convolve.h, $(MESASRCDIR)/src)
-LinkSourceFile(dd.h, $(MESASRCDIR)/src)
-LinkSourceFile(debug.c, $(MESASRCDIR)/src)
-LinkSourceFile(debug.h, $(MESASRCDIR)/src)
-LinkSourceFile(depth.c, $(MESASRCDIR)/src)
-LinkSourceFile(depth.h, $(MESASRCDIR)/src)
-LinkSourceFile(dispatch.c, $(MESASRCDIR)/src)
-LinkSourceFile(dlist.c, $(MESASRCDIR)/src)
-LinkSourceFile(dlist.h, $(MESASRCDIR)/src)
-LinkSourceFile(drawpix.c, $(MESASRCDIR)/src)
-LinkSourceFile(drawpix.h, $(MESASRCDIR)/src)
-LinkSourceFile(enable.c, $(MESASRCDIR)/src)
-LinkSourceFile(enable.h, $(MESASRCDIR)/src)
-LinkSourceFile(enums.c, $(MESASRCDIR)/src)
-LinkSourceFile(enums.h, $(MESASRCDIR)/src)
-LinkSourceFile(eval.c, $(MESASRCDIR)/src)
-LinkSourceFile(eval.h, $(MESASRCDIR)/src)
-LinkSourceFile(extensions.c, $(MESASRCDIR)/src)
-LinkSourceFile(extensions.h, $(MESASRCDIR)/src)
-LinkSourceFile(feedback.c, $(MESASRCDIR)/src)
-LinkSourceFile(feedback.h, $(MESASRCDIR)/src)
-LinkSourceFile(fog.c, $(MESASRCDIR)/src)
-LinkSourceFile(fog.h, $(MESASRCDIR)/src)
-LinkSourceFile(get.c, $(MESASRCDIR)/src)
-LinkSourceFile(get.h, $(MESASRCDIR)/src)
-LinkSourceFile(glapi.c, $(MESASRCDIR)/src)
-LinkSourceFile(glapi.h, $(MESASRCDIR)/src)
-LinkSourceFile(glapioffsets.h, $(MESASRCDIR)/src)
-LinkSourceFile(glapitable.h, $(MESASRCDIR)/src)
-LinkSourceFile(glapitemp.h, $(MESASRCDIR)/src)
-LinkSourceFile(glheader.h, $(MESASRCDIR)/src)
-LinkSourceFile(glthread.c, $(MESASRCDIR)/src)
-LinkSourceFile(glthread.h, $(MESASRCDIR)/src)
-LinkSourceFile(hash.c, $(MESASRCDIR)/src)
-LinkSourceFile(hash.h, $(MESASRCDIR)/src)
-LinkSourceFile(highpc.c, $(MESASRCDIR)/src)
-LinkSourceFile(hint.c, $(MESASRCDIR)/src)
-LinkSourceFile(hint.h, $(MESASRCDIR)/src)
-LinkSourceFile(histogram.c, $(MESASRCDIR)/src)
-LinkSourceFile(histogram.h, $(MESASRCDIR)/src)
-LinkSourceFile(image.c, $(MESASRCDIR)/src)
-LinkSourceFile(image.h, $(MESASRCDIR)/src)
-LinkSourceFile(imports.c, $(MESASRCDIR)/src)
-LinkSourceFile(imports.h, $(MESASRCDIR)/src)
-LinkSourceFile(light.c, $(MESASRCDIR)/src)
-LinkSourceFile(light.h, $(MESASRCDIR)/src)
-LinkSourceFile(lines.c, $(MESASRCDIR)/src)
-LinkSourceFile(lines.h, $(MESASRCDIR)/src)
-LinkSourceFile(lowpc.c, $(MESASRCDIR)/src)
-LinkSourceFile(macros.h, $(MESASRCDIR)/src)
-LinkSourceFile(matrix.c, $(MESASRCDIR)/src)
-LinkSourceFile(matrix.h, $(MESASRCDIR)/src)
-LinkSourceFile(mem.c, $(MESASRCDIR)/src)
-LinkSourceFile(mem.h, $(MESASRCDIR)/src)
-LinkSourceFile(mmath.c, $(MESASRCDIR)/src)
-LinkSourceFile(mmath.h, $(MESASRCDIR)/src)
-LinkSourceFile(mtypes.h, $(MESASRCDIR)/src)
-LinkSourceFile(pixel.c, $(MESASRCDIR)/src)
-LinkSourceFile(pixel.h, $(MESASRCDIR)/src)
-LinkSourceFile(points.c, $(MESASRCDIR)/src)
-LinkSourceFile(points.h, $(MESASRCDIR)/src)
-LinkSourceFile(polygon.c, $(MESASRCDIR)/src)
-LinkSourceFile(polygon.h, $(MESASRCDIR)/src)
-LinkSourceFile(rastpos.c, $(MESASRCDIR)/src)
-LinkSourceFile(rastpos.h, $(MESASRCDIR)/src)
-LinkSourceFile(simple_list.h, $(MESASRCDIR)/src)
-LinkSourceFile(state.c, $(MESASRCDIR)/src)
-LinkSourceFile(state.h, $(MESASRCDIR)/src)
-LinkSourceFile(stencil.c, $(MESASRCDIR)/src)
-LinkSourceFile(stencil.h, $(MESASRCDIR)/src)
-LinkSourceFile(texformat.c, $(MESASRCDIR)/src)
-LinkSourceFile(texformat.h, $(MESASRCDIR)/src)
-LinkSourceFile(texformat_tmp.h, $(MESASRCDIR)/src)
-LinkSourceFile(teximage.c, $(MESASRCDIR)/src)
-LinkSourceFile(teximage.h, $(MESASRCDIR)/src)
-LinkSourceFile(texobj.c, $(MESASRCDIR)/src)
-LinkSourceFile(texobj.h, $(MESASRCDIR)/src)
-LinkSourceFile(texstate.c, $(MESASRCDIR)/src)
-LinkSourceFile(texstate.h, $(MESASRCDIR)/src)
-LinkSourceFile(texstore.c, $(MESASRCDIR)/src)
-LinkSourceFile(texstore.h, $(MESASRCDIR)/src)
-LinkSourceFile(texutil.c, $(MESASRCDIR)/src)
-LinkSourceFile(texutil.h, $(MESASRCDIR)/src)
-LinkSourceFile(texutil_tmp.h, $(MESASRCDIR)/src)
-LinkSourceFile(varray.c, $(MESASRCDIR)/src)
-LinkSourceFile(varray.h, $(MESASRCDIR)/src)
-LinkSourceFile(vtxfmt.c, $(MESASRCDIR)/src)
-LinkSourceFile(vtxfmt.h, $(MESASRCDIR)/src)
-LinkSourceFile(vtxfmt_tmp.h, $(MESASRCDIR)/src)
-
-
-    CORE_SRCS = accum.c \
-		api_arrayelt.c \
-		api_eval.c \
-		api_loopback.c \
-		api_noop.c \
-		api_validate.c \
-		attrib.c \
-		blend.c \
-		buffers.c \
-		clip.c \
-		colortab.c \
-		config.c \
-		context.c \
-		convolve.c \
-		debug.c \
-		depth.c \
-		dispatch.c \
-		dlist.c \
-		drawpix.c \
-		enable.c \
-		enums.c \
-		eval.c \
-		extensions.c \
-		feedback.c \
-		fog.c \
-		get.c \
-		glapi.c \
-		glthread.c \
-		hash.c \
-		highpc.c \
-		hint.c \
-		histogram.c \
-		image.c \
-		imports.c \
-		light.c \
-		lines.c \
-		lowpc.c \
-		matrix.c \
-		mem.c \
-		mmath.c \
-		pixel.c \
-		points.c \
-		polygon.c \
-		rastpos.c \
-		state.c \
-		stencil.c \
-		texformat.c \
-		teximage.c \
-		texobj.c \
-		texstate.c \
-		texstore.c \
-		texutil.c \
-		varray.c \
-		vtxfmt.c
-
-    CORE_OBJS = accum.o \
-		api_arrayelt.o \
-		api_eval.o \
-		api_loopback.o \
-		api_noop.o \
-		api_validate.o \
-		attrib.o \
-		blend.o \
-		buffers.o \
-		clip.o \
-		colortab.o \
-		config.o \
-		context.o \
-		convolve.o \
-		debug.o \
-		depth.o \
-		dispatch.o \
-		dlist.o \
-		drawpix.o \
-		enable.o \
-		enums.o \
-		eval.o \
-		extensions.o \
-		feedback.o \
-		fog.o \
-		get.o \
-		glapi.o \
-		glthread.o \
-		hash.o \
-		highpc.o \
-		hint.o \
-		histogram.o \
-		image.o \
-		imports.o \
-		light.o \
-		lines.o \
-		lowpc.o \
-		matrix.o \
-		mem.o \
-		mmath.o \
-		pixel.o \
-		points.o \
-		polygon.o \
-		rastpos.o \
-		state.o \
-		stencil.o \
-		texformat.o \
-		teximage.o \
-		texobj.o \
-		texstate.o \
-		texstore.o \
-		texutil.o \
-		varray.o \
-		vtxfmt.o
-
 #ifdef i386Architecture
-  ASM_SUBDIRS = X86
-     ASM_SRCS =
-     ASM_OBJS =
-#if MesaUseMMX
-     MMX_DEFS = -DUSE_MMX_ASM
+#define MesaX86BuildDir /**/
+#include "X86/Imakefile.inc"
+ASM_SUBDIRS = X86
 #endif
-#if MesaUse3DNow
-   3DNOW_DEFS = -DUSE_3DNOW_ASM
+#ifdef Sparcrchitecture
+#define MesaSparcBuildDir /**/
+#include "SPARC/Imakefile.inc"
+ASM_SUBDIRS = SPARC
 #endif
-#if MesaUseSSE
-     SSE_DEFS = -DUSE_SSE_ASM
-#endif
-     ASM_DEFS = -DUSE_X86_ASM $(MMX_DEFS) $(3DNOW_DEFS) $(SSE_DEFS)
-#endif
-
-#ifdef SparcArchitecture
-  ASM_SUBDIRS = SPARC
-     ASM_SRCS =
-     ASM_OBJS =
-     ASM_DEFS = -DUSE_SPARC_ASM
-#endif
+#define MesaBuildDir /**/
+#define NeedToLinkMesaSrc
+#include "Imakefile.inc"
 
 #ifdef UseCompaqMathLibrary
-      MATHDEF = -DCCPML
+ MATH_DEFINES = -DCCPML
 #endif
 
-      DEFINES = $(ALLOC_DEFINES) GlxDefines $(ASM_DEFS) $(MATHDEF)
-     INCLUDES = -I$(XLIBSRC) -I$(EXTINCSRC) -I../include -I../../include -I../../dri -I. -I../../../../include
-         SRCS = $(CORE_SRCS) $(ASM_SRCS)
-         OBJS = $(CORE_OBJS) $(ASM_OBJS)
-
-#if !GlxUseBuiltInDRIDriver
-#undef DoNormalLib NormalLibGlx
-#undef DoExtraLib SharedLibGlx
-#undef DoDebugLib DebugLibGlx
-#undef DoProfileLib ProfileLibGlx
-#endif
+      DEFINES = $(ALLOC_DEFINES) GlxDefines \
+		$(MESA_ASM_DEFINES) $(MATH_DEFINES)
+     INCLUDES = -I$(INCLUDESRC) -I$(XINCLUDESRC) -I$(EXTINCSRC) \
+		-I$(MESASRCDIR)/src -I$(GLXLIBSRC)/dri \
+		-I$(MESASRCDIR)/include
+         SRCS = $(COREMESASRCS)
+         OBJS = $(COREMESAOBJS)
 
 #include <Library.tmpl>
 
@@ -296,5 +67,6 @@ SUBDIRS = $(ASM_SUBDIRS) math array_cache swrast swrast_setup tnl tnl_dd X
 
 MakeSubdirs($(SUBDIRS))
 DependSubdirs($(SUBDIRS))
+
 
 DependTarget()

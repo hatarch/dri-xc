@@ -45,7 +45,7 @@
 #include "swrast/swrast.h"
 
 
-#define TDFX_DATE	"20010104"
+#define TDFX_DATE	"20010624"
 
 
 /* These are used in calls to FX_grColorMaskv() */

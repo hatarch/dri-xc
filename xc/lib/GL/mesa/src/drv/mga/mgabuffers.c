@@ -220,7 +220,8 @@ void mgaUpdateRects( mgaContextPtr mmesa, GLuint buffers )
    else
       mgaXMesaSetBackClipRects( mmesa );
 
-   printMmesaRects(mmesa); 
+   if (0)
+      printMmesaRects(mmesa); 
 
    sarea->req_drawable = driDrawable->draw;
    sarea->req_draw_buffer = mmesa->draw_buffer;

@@ -20,6 +20,7 @@ used in advertising or otherwise to promote the sale, use or other dealings
 in this Software without prior written authorization from The Open Group .
 
 */
+/* $XFree86: xc/config/imake/ccimake.c,v 1.2 2001/04/01 13:59:56 tsi Exp $ */
 
 /* 
  * Warning:  This file must be kept as simple as posible so that it can 
@@ -34,9 +35,10 @@ in this Software without prior written authorization from The Open Group .
 #define imake_ccflags "-O"
 #endif
 
+int
 main()
 {
 	write(1, imake_ccflags, sizeof(imake_ccflags) - 1);
-	exit(0);
+	return 0;
 }
 

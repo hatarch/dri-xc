@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/mi/miinitext.c,v 3.54 2001/01/17 22:37:06 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/mi/miinitext.c,v 3.57 2001/05/10 10:17:39 alanh Exp $ */
 /***********************************************************
 
 Copyright 1987, 1998  The Open Group
@@ -24,13 +24,13 @@ Copyright 1987 by Digital Equipment Corporation, Maynard, Massachusetts.
 
                         All Rights Reserved
 
-Permission to use, copy, modify, and distribute this software and its
-documentation for any purpose and without fee is hereby granted,
+Permission to use, copy, modify, and distribute this software and its 
+documentation for any purpose and without fee is hereby granted, 
 provided that the above copyright notice appear in all copies and that
-both that copyright notice and this permission notice appear in
+both that copyright notice and this permission notice appear in 
 supporting documentation, and that the name of Digital not be
 used in advertising or publicity pertaining to distribution of the
-software without specific, written prior permission.
+software without specific, written prior permission.  
 
 DIGITAL DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE, INCLUDING
 ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS, IN NO EVENT SHALL
@@ -153,6 +153,7 @@ extern void ScreenSaverExtensionInit (INITARGS);
 #endif
 #ifdef XV
 extern void XvExtensionInit(INITARGS);
+extern void XvMCExtensionInit(INITARGS);
 #endif
 #ifdef XIE
 extern void XieInit(INITARGS);
@@ -276,6 +277,7 @@ InitExtensions(argc, argv)
 #endif
 #ifdef XV
     XvExtensionInit();
+    XvMCExtensionInit();
 #endif
 #ifdef XIE
     XieInit();
@@ -290,7 +292,7 @@ InitExtensions(argc, argv)
     XCMiscExtensionInit();
 #endif
 #ifdef XRECORD
-    if (!noTestExtensions) RecordExtensionInit();
+    if (!noTestExtensions) RecordExtensionInit(); 
 #endif
 #ifdef LBX
     LbxExtensionInit();
@@ -363,7 +365,7 @@ InitVisualWrap()
 
 #else /* XFree86LOADER */
 #if 0
-/* FIXME:The names here must come from the headers. those with ?? are
+/* FIXME:The names here must come from the headers. those with ?? are 
    not included in X11R6.3 sample implementation, so there's a problem... */
 /* XXX use the correct #ifdefs for symbols not present when an extension
    is disabled */
@@ -439,7 +441,7 @@ static ExtensionModule staticExtensions[] = {
     { XIdleExtensionInit, "XIDLE", NULL, NULL, NULL },
 #endif
 #ifdef XTRAP
-    { DEC_XTRAPIbit, "XTRAP", &noTestExtensions, NULL, NULL },
+    { DEC_XTRAPInit, "XTRAP", &noTestExtensions, NULL, NULL },
 #endif
 #ifdef XKB
     { XkbExtensionInit, XkbName, &noXkbExtension, NULL, NULL },
@@ -467,15 +469,15 @@ static ExtensionModule staticExtensions[] = {
 #endif
     { NULL, NULL, NULL, NULL, NULL }
 };
-
+    
 /*ARGSUSED*/
 void
 InitExtensions(argc, argv)
     int		argc;
     char	*argv[];
 {
-    int i, j, k, numExts, ii;
-    ExtensionModule *ext, *newList;
+    int i;
+    ExtensionModule *ext;
     static Bool listInitialised = FALSE;
 
     if (!listInitialised) {
@@ -490,8 +492,8 @@ InitExtensions(argc, argv)
 
     for (i = 0; ExtensionModuleList[i].name != NULL; i++) {
 	ext = &ExtensionModuleList[i];
-	if (ext->initFunc != NULL &&
-	    (ext->disablePtr == NULL ||
+	if (ext->initFunc != NULL && 
+	    (ext->disablePtr == NULL || 
 	     (ext->disablePtr != NULL && !*ext->disablePtr))) {
 	    (ext->initFunc)();
 	}

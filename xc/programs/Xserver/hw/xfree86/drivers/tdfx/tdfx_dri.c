@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_dri.c,v 1.17 2000/12/21 12:22:57 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_dri.c,v 1.22.2.1 2001/05/22 21:25:45 dawes Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -50,16 +50,16 @@ TDFXInitVisualConfigs(ScreenPtr pScreen)
   case 16:
     numConfigs = 16;
 
-    if (!(pConfigs = (__GLXvisualConfig*)xnfcalloc(sizeof(__GLXvisualConfig),
+    if (!(pConfigs = (__GLXvisualConfig*)xcalloc(sizeof(__GLXvisualConfig),
 						   numConfigs))) {
       return FALSE;
     }
-    if (!(pTDFXConfigs = (TDFXConfigPrivPtr)xnfcalloc(sizeof(TDFXConfigPrivRec),
+    if (!(pTDFXConfigs = (TDFXConfigPrivPtr)xcalloc(sizeof(TDFXConfigPrivRec),
 						     numConfigs))) {
       xfree(pConfigs);
       return FALSE;
     }
-    if (!(pTDFXConfigPtrs = (TDFXConfigPrivPtr*)xnfcalloc(sizeof(TDFXConfigPrivPtr),
+    if (!(pTDFXConfigPtrs = (TDFXConfigPrivPtr*)xcalloc(sizeof(TDFXConfigPrivPtr),
 							 numConfigs))) {
       xfree(pConfigs);
       xfree(pTDFXConfigs);
@@ -132,7 +132,7 @@ TDFXInitVisualConfigs(ScreenPtr pScreen)
     }
     if (i!=numConfigs) {
       xf86DrvMsg(pScreen->myNum, X_ERROR,
-                 "Incorrect initialization of visuals\n");
+                 "[dri] TDFXInitVisualConfigs: wrong number of visuals\n");
       return FALSE;
     }
     break; /* 16bpp */
@@ -141,17 +141,17 @@ TDFXInitVisualConfigs(ScreenPtr pScreen)
   case 32:
     numConfigs = 8;
 
-    pConfigs = (__GLXvisualConfig*) xnfcalloc(sizeof(__GLXvisualConfig), numConfigs);
+    pConfigs = (__GLXvisualConfig*) xcalloc(sizeof(__GLXvisualConfig), numConfigs);
     if (!pConfigs)
       return FALSE;
 
-    pTDFXConfigs = (TDFXConfigPrivPtr) xnfcalloc(sizeof(TDFXConfigPrivRec), numConfigs);
+    pTDFXConfigs = (TDFXConfigPrivPtr) xcalloc(sizeof(TDFXConfigPrivRec), numConfigs);
     if (!pTDFXConfigs) {
       xfree(pConfigs);
       return FALSE;
     }
 
-    pTDFXConfigPtrs = (TDFXConfigPrivPtr *) xnfcalloc(sizeof(TDFXConfigPrivPtr), numConfigs);
+    pTDFXConfigPtrs = (TDFXConfigPrivPtr *) xcalloc(sizeof(TDFXConfigPrivPtr), numConfigs);
     if (!pTDFXConfigPtrs) {
       xfree(pConfigs);
       xfree(pTDFXConfigs);
@@ -227,7 +227,7 @@ TDFXInitVisualConfigs(ScreenPtr pScreen)
     }
     if (i!=numConfigs) {
       xf86DrvMsg(pScreen->myNum, X_ERROR,
-                 "Incorrect initialization of visuals\n");
+                 "[dri] TDFXInitVisualConfigs: wrong number of visuals\n");
       return FALSE;
     }
     break;
@@ -265,24 +265,32 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
   TDFXPtr pTDFX = TDFXPTR(pScrn);
   DRIInfoPtr pDRIInfo;
   TDFXDRIPtr pTDFXDRI;
+  Bool bppOk = FALSE;
 
   switch (pScrn->bitsPerPixel) {
-  case 8:
-    xf86DrvMsg(pScreen->myNum, X_ERROR,
-                 "DRI not supported in 8 bpp mode, disabling DRI.\n");
-    return FALSE;
   case 16:
+    bppOk = TRUE;
     break;
-  case 24:
-    xf86DrvMsg(pScreen->myNum, X_ERROR,
-                 "DRI not supported in 24 bpp mode, disabling DRI.\n");
-    return FALSE;
   case 32:
-     if (pTDFX->ChipType<=PCI_CHIP_VOODOO3) {
-       xf86DrvMsg(pScreen->myNum, X_ERROR,
-                  "DRI requires Voodoo3 or later, disabling DRI.\n");
-       return FALSE;
-     }
+    if (pTDFX->ChipType > PCI_CHIP_VOODOO3) {
+      bppOk = TRUE;
+    }
+    break;
+  }
+  if (!bppOk) {
+    xf86DrvMsg(pScreen->myNum, X_ERROR,
+            "[dri] tdfx DRI not supported in %d bpp mode, disabling DRI.\n",
+            (pScrn->bitsPerPixel));
+    if (pTDFX->ChipType <= PCI_CHIP_VOODOO3) {
+      xf86DrvMsg(pScreen->myNum, X_INFO,
+              "[dri] To use DRI, invoke the server using 16 bpp\n"
+	      "\t(-depth 15 or -depth 16).\n");
+    } else {
+      xf86DrvMsg(pScreen->myNum, X_INFO,
+              "[dri] To use DRI, invoke the server using 16 bpp\n"
+	      "\t(-depth 15 or -depth 16) or 32 bpp (-depth 24 -fbbpp 32).\n");
+    }
+    return FALSE;
   }
 
     /* Check that the GLX, DRI, and DRM modules have been loaded by testing
@@ -302,7 +310,9 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
     DRIQueryVersion(&major, &minor, &patch);
     if (major != 4 || minor < 0) {
       xf86DrvMsg(pScreen->myNum, X_ERROR,
-                 "TDFXDRIScreenInit failed (DRI version = %d.%d.%d, expected 4.0.x).  Disabling DRI.\n",
+                 "[dri] TDFXDRIScreenInit failed because of a version mismatch.\n"
+                 "[dri] libDRI version is %d.%d.%d but version 4.0.x is needed.\n"
+                 "[dri] Disabling the DRI.\n",
                  major, minor, patch);
       return FALSE;
     }
@@ -311,7 +321,7 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
   pDRIInfo = DRICreateInfoRec();
   if (!pDRIInfo) {
     xf86DrvMsg(pScreen->myNum, X_ERROR,
-               "DRICreateInfoRect() failed, disabling DRI.\n");
+               "[dri] DRICreateInfoRect() failed, disabling DRI.\n");
     return FALSE;
   }
 
@@ -360,8 +370,9 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
   pDRIInfo->SAREASize = SAREA_MAX;
 #endif
 
-  if (!(pTDFXDRI = (TDFXDRIPtr)xnfcalloc(sizeof(TDFXDRIRec),1))) {
-    xf86DrvMsg(pScreen->myNum, X_ERROR, "DRI memory allocation failed, disabling DRI.\n");
+  if (!(pTDFXDRI = (TDFXDRIPtr)xcalloc(sizeof(TDFXDRIRec),1))) {
+    xf86DrvMsg(pScreen->myNum, X_ERROR,
+               "[dri] DRI memory allocation failed, disabling DRI.\n");
     DRIDestroyInfoRec(pTDFX->pDRIInfo);
     pTDFX->pDRIInfo=0;
     return FALSE;
@@ -389,7 +400,8 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
     pDRIInfo->devPrivate=0;
     DRIDestroyInfoRec(pTDFX->pDRIInfo);
     pTDFX->pDRIInfo=0;
-    xf86DrvMsg(pScreen->myNum, X_ERROR, "DRIScreenInit failed, disabling DRI.\n");
+    xf86DrvMsg(pScreen->myNum, X_ERROR,
+               "[dri] DRIScreenInit failed, disabling DRI.\n");
 
     return FALSE;
   }
@@ -402,7 +414,9 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
             version->version_minor < 0) {
            /* incompatible drm version */
            xf86DrvMsg(pScreen->myNum, X_ERROR,
-                      "TDFXDRIScreenInit failed (DRM version = %d.%d.%d, expected 1.0.x).  Disabling DRI.\n",
+                      "[dri] TDFXDRIScreenInit failed because of a version mismatch.\n"
+                      "[dri] tdfx.o kernel module version is %d.%d.%d but version 1.0.x is needed.\n"
+                      "[dri] Disabling the DRI.\n",
                       version->version_major,
                       version->version_minor,
                       version->version_patchlevel);
@@ -610,7 +624,6 @@ TDFXDRITransitionTo2d(ScreenPtr pScreen)
   xf86FreeOffscreenArea(pTDFX->reservedArea); 
 }
 
-
 static void
 TDFXDRITransitionTo3d(ScreenPtr pScreen)
 {
@@ -618,8 +631,15 @@ TDFXDRITransitionTo3d(ScreenPtr pScreen)
   TDFXPtr pTDFX = TDFXPTR(pScrn);
   FBAreaPtr pArea;
 
-  if(pTDFX->videoScratch) 
-	xf86FreeOffscreenLinear(pTDFX->videoScratch);
+  if(pTDFX->overlayBuffer) {
+	xf86FreeOffscreenLinear(pTDFX->overlayBuffer);
+	pTDFX->overlayBuffer = NULL;
+  }
+
+  if(pTDFX->textureBuffer) {
+	xf86FreeOffscreenArea(pTDFX->textureBuffer);
+	pTDFX->textureBuffer = NULL;
+  }
 
   xf86PurgeUnlockedOffscreenAreas(pScreen);
   

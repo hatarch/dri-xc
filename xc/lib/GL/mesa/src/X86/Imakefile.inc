@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/mesa/src/X86/Imakefile.inc,v 1.1 2001/03/23 19:18:37 dawes Exp $
+XCOMM $XFree86: xc/lib/GL/mesa/src/X86/Imakefile.inc,v 1.2 2001/05/02 15:06:03 dawes Exp $
 
 #ifndef MesaX86BuildDir
 #define MesaX86BuildDir $(GLXLIBSRC)/mesa/src/X86/
@@ -166,7 +166,7 @@ MESA_KATMAI_SRCS = $(MESAX86BUILDDIR)sse.c \
 		$(MESAX86BUILDDIR)sse_xform4.S
 
 #ifdef NeedToLinkMesaSrc
-LinkSourceFile(katmai.c, $(MESASRCDIR)/src/X86)
+LinkSourceFile(sse.c, $(MESASRCDIR)/src/X86)
 LinkSourceFile(sse_normal.S, $(MESASRCDIR)/src/X86)
 LinkSourceFile(sse_vertex.S, $(MESASRCDIR)/src/X86)
 LinkSourceFile(sse_xform1.S, $(MESASRCDIR)/src/X86)

@@ -1,3 +1,4 @@
+/* $XFree86: xc/lib/GL/glx/packsingle.h,v 1.5 2001/03/21 16:04:39 dawes Exp $ */
 #ifndef __GLX_packsingle_h__
 #define __GLX_packsingle_h__
 
@@ -34,8 +35,6 @@
 ** published by SGI, but has not been independently verified as being
 ** compliant with the OpenGL(R) version 1.2.1 Specification.
 **
-** $Date$ $Revision$
-** $Header$
 */
 
 #include "packrender.h"

@@ -1,3 +1,4 @@
+/* $XFree86: xc/programs/Xserver/GL/glx/singlesize.h,v 1.3 2001/03/21 16:29:37 dawes Exp $ */
 #ifndef _singlesize_h_
 #define _singlesize_h_
 
@@ -34,8 +35,6 @@
 ** published by SGI, but has not been independently verified as being
 ** compliant with the OpenGL(R) version 1.2.1 Specification.
 **
-** $Date$ $Revision$
-** $Header$
 */
 
 extern GLint __glReadPixels_size(GLenum format, GLenum type,

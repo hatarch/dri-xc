@@ -1,16 +1,21 @@
 
-#define BuildXF86DRM NO
-
-
 #define DefaultGcc2AxpOpt -O2 -mcpu=ev6
+#define DefaultGcc2PpcOpt -O2 -mcpu=750
 #define DefaultGcc2i386Opt -O2
-#ifdef AlphaArchitecture
-#define LibraryCDebugFlags -O2 -mcpu=ev6
+#if defined(AlphaArchitecture)
+#  define LibraryCDebugFlags -O2 -mcpu=ev6
+#elif defined(PpcArchitecture)
+#  define LibraryCDebugFlags -O2 -mcpu=750
 #else
-#define LibraryCDebugFlags -O2
+#  define LibraryCDebugFlags -O2
 #endif
+
 #define BuildServersOnly YES
-#define BuildXFree86ConfigTools YES
+/*
+ * Turn this on to build xf86cfg and xf86config.  It has the side-effect of
+ * building lots of libraries in xc/lib.
+ */
+#define BuildXFree86ConfigTools NO
 #define XF86CardDrivers vga tdfx i810 mga ati glint
 #define LinuxDistribution LinuxRedHat
 #define GccWarningOptions -Wall -Wpointer-arith -Wstrict-prototypes \
@@ -20,12 +25,11 @@
 #define NormalLibGlx NO
 
 #define BuildXF86DRI YES
-#define HasGlide3 YES
 
 #ifdef i386Architecture
 #define MesaUse3DNow YES
-#if HasSSESupport
-#  define MesaUseSSE YES
+#if HasKatmaiSupport
+#  define MesaUseKatmai YES
 #endif
 #endif
 
@@ -49,12 +53,15 @@
 /* #define DoLoadableServer NO */
 
 /* Optionally turn this on to change the place where you install the build */
-/* #define ProjectRoot /usr/X11R6-DRI */
+#define ProjectRoot /usr/X11R6-DRI
 
 /* Optionally turn this on to force the kernel modules to build */
-/* #define BuildXF86DRM YES */
+#define BuildXF86DRM YES
 
 #define XnestServer NO
 #define XVirtualFramebufferServer NO
 #define XprtServer NO
 
+/* No need to build these extensions */
+#define BuildXIE NO
+#define BuildPexExt NO

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atiscreen.c,v 1.18 2001/02/15 18:04:55 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atiscreen.c,v 1.21 2001/05/09 03:12:03 tsi Exp $ */
 /*
  * Copyright 1999 through 2001 by Marc Aurele La France (TSI @ UQV), tsi@xfree86.org
  *
@@ -22,12 +22,14 @@
  */
 
 #include "ati.h"
+#include "atiaccel.h"
 #include "aticonsole.h"
+#include "aticursor.h"
 #include "atidac.h"
 #include "atidga.h"
-#include "atimode.h"
 #include "atiscreen.h"
 #include "atistruct.h"
+#include "atixv.h"
 
 #include "shadowfb.h"
 #include "xf86cmap.h"
@@ -227,15 +229,16 @@ ATIScreenInit
     (void)ATIDGAInit(pScreenInfo, pScreen, pATI);
 
     /* Setup acceleration */
-    if (!ATIModeAccelInit(pScreenInfo, pScreen, pATI))
+    if (!ATIInitializeAcceleration(pScreen, pScreenInfo, pATI))
         return FALSE;
 
     /* Initialise backing store */
     miInitializeBackingStore(pScreen);
     xf86SetBackingStore(pScreen);
 
-    /* Initialise software cursor */
-    miDCInitialize(pScreen, xf86GetPointerScreenFuncs());
+    /* Initialise cursor */
+    if (!ATIInitializeCursor(pScreen, pATI))
+        return FALSE;
 
     /* Create default colourmap */
     if (!miCreateDefColormap(pScreen))
@@ -267,6 +270,9 @@ ATIScreenInit
 
     /* Initialise DPMS support */
     (void)xf86DPMSInit(pScreen, ATISetDPMSMode, 0);
+
+    /* Initialise XVideo support */
+    (void)ATIInitializeXVideo(pScreen, pScreenInfo, pATI);
 
     /* Set pScreen->SaveScreen and wrap CloseScreen vector */
     pScreen->SaveScreen = ATISaveScreen;
@@ -308,6 +314,12 @@ ATICloseScreen
     }
 
     pATI->Closeable = FALSE;
+
+    if (pATI->pCursorInfo)
+    {
+        xf86DestroyCursorInfoRec(pATI->pCursorInfo);
+        pATI->pCursorInfo = NULL;
+    }
 
     ATILeaveGraphics(pScreenInfo, pATI);
 

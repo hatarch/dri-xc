@@ -554,7 +554,7 @@ void mgaUpdateClipping(const GLcontext *ctx)
       mmesa->scissor_rect.x2 = x2;
       mmesa->scissor_rect.y2 = y2;
 
-/*        if (MGA_DEBUG&DEBUG_VERBOSE_2D) */
+      if (MGA_DEBUG&DEBUG_VERBOSE_2D)
 	 fprintf(stderr, "SET SCISSOR %d,%d-%d,%d\n",
 		 mmesa->scissor_rect.x1,
 		 mmesa->scissor_rect.y1,

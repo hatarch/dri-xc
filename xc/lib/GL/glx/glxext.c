@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/glx/glxext.c,v 1.10 2001/01/16 05:10:55 martin Exp $ */
+/* $XFree86: xc/lib/GL/glx/glxext.c,v 1.13 2001/04/10 16:07:49 dawes Exp $ */
 
 /*
 ** License Applicability. Except to the extent portions of this file are
@@ -33,8 +33,6 @@
 ** published by SGI, but has not been independently verified as being
 ** compliant with the OpenGL(R) version 1.2.1 Specification.
 **
-** $Date$ $Revision$
-** $Header$
 */
 
 /*                                                            <
@@ -227,7 +225,7 @@ static void FreeScreenConfigs(__GLXdisplayPrivate *priv)
 	    psc->configs = 0;	/* NOTE: just for paranoia */
 	}
 
-#if GLX_DIRECT_RENDERING
+#ifdef GLX_DIRECT_RENDERING
 	/* Free the direct rendering per screen data */
 	if (psc->driScreen.private)
 	    (*psc->driScreen.destroyScreen)(priv->dpy, i,
@@ -449,11 +447,14 @@ static Bool AllocAndFetchScreenConfigs(Display *dpy, __GLXdisplayPrivate *priv)
 
 #ifdef GLX_DIRECT_RENDERING
 	/* Initialize the direct rendering per screen data and functions */
-	if (priv->driDisplay.private)
+	if (priv->driDisplay.private &&
+		priv->driDisplay.createScreen &&
+		priv->driDisplay.createScreen[i]) {
 	    psc->driScreen.private =
-		(*priv->driDisplay.createScreen)(dpy, i, &psc->driScreen,
+		(*(priv->driDisplay.createScreen[i]))(dpy, i, &psc->driScreen,
 						 psc->numConfigs,
 						 psc->configs);
+	}
 #endif
     }
     SyncHandle();

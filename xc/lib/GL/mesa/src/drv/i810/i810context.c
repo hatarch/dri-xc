@@ -67,7 +67,7 @@ static const GLubyte *i810GetString( GLcontext *ctx, GLenum name )
    case GL_VENDOR:
       return (GLubyte *)"Keith Whitwell, VA Linux Systems, Inc.";
    case GL_RENDERER:
-      return (GLubyte *)"Mesa DRI I810 20010316";
+      return (GLubyte *)"Mesa DRI I810 20010624";
    default:
       return 0;
    }

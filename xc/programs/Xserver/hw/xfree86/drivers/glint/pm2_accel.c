@@ -30,7 +30,7 @@
  * 
  * Permedia 2 accelerated options.
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/pm2_accel.c,v 1.27 2001/02/07 13:26:19 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/pm2_accel.c,v 1.29.2.1 2001/05/30 11:42:22 alanh Exp $ */
 
 #include "Xarch.h"
 #include "xf86.h"
@@ -336,12 +336,14 @@ Permedia2AccelInit(ScreenPtr pScreen)
 
     infoPtr->WriteBitmap = Permedia2WriteBitmap;
 
-    if (pScrn->bitsPerPixel == 8)
+    if (pScrn->bitsPerPixel == 8) {
   	infoPtr->WritePixmap = Permedia2WritePixmap8bpp;
-    else
-    if (pScrn->bitsPerPixel == 16)
+	infoPtr->WritePixmapFlags = NO_GXCOPY;
+    } else
+    if (pScrn->bitsPerPixel == 16) {
   	infoPtr->WritePixmap = Permedia2WritePixmap16bpp;
-    else
+	infoPtr->WritePixmapFlags = NO_GXCOPY;
+    } else
     if (pScrn->bitsPerPixel == 32)
   	infoPtr->WritePixmap = Permedia2WritePixmap32bpp;
 
@@ -1004,7 +1006,7 @@ SECOND_PASS:
     height = h;
     srcpntr = src;
     while(height--) {
-    	GLINT_WAIT(dwords);
+    	GLINT_WAIT(dwords + 1);
     	/* 0x0D is the TAG value for BitMaskPattern */
     	GLINT_WRITE_REG(((dwords - 1) << 16) | 0x0D, OutputFIFO);
    	GLINT_MoveDWORDS((CARD32*)((char*)pGlint->IOBase + OutputFIFO + 4),

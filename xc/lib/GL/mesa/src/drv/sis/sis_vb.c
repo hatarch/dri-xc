@@ -41,10 +41,10 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "swrast_setup/swrast_setup.h"
 #include "tnl/t_context.h"
 
-#include "siscontext.h"
-#include "sisvb.h"
+/*#include "siscontext.h"*/
+#include "sis_vb.h"
 #include "sis_tris.h"
-#include "sisstate.h"
+#include "sis_state.h"
 
 
 #define SIS_TEX1_BIT       0x1

@@ -32,7 +32,7 @@
 
 #include "swrast/swrast.h"
 
-#define GAMMA_DATE	"20010207"
+#define GAMMA_DATE	"20010624"
 
 
 /* Return the width and height of the current color buffer.

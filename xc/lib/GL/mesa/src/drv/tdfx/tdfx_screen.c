@@ -23,7 +23,7 @@
  * OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
-/* $XFree86$ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/tdfx/tdfx_screen.c,v 1.1 2001/03/21 16:14:28 dawes Exp $ */
 
 /*
  * Original rewrite:
@@ -91,7 +91,7 @@ tdfxCreateScreen( __DRIscreenPrivate *sPriv )
    fxScreen->depthOffset	= fxDRIPriv->depthOffset;
    fxScreen->textureOffset	= fxDRIPriv->textureOffset;
    fxScreen->textureSize	= fxDRIPriv->textureSize;
-
+   fxScreen->sarea_priv_offset	= fxDRIPriv->sarea_priv_offset;
 
    if ( drmMap( sPriv->fd, fxScreen->regs.handle,
 		fxScreen->regs.size, &fxScreen->regs.map ) ) {

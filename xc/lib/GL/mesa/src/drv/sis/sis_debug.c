@@ -41,7 +41,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include <assert.h>
 
 #include "sis_ctx.h"
-#include "sis_mesa.h"
+/*#include "sis_mesa.h"*/
 
 /* for SiS 300/630/540 */
 #define MMIOLength (0x8FFF-0x8800+1)

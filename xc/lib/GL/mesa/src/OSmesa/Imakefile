@@ -59,7 +59,7 @@ SubdirLibraryRule($(OBJS))
 NormalLintTarget($(SRCS))
 
 LIBNAME = OSMesa
-SOREV = 3.3
+SOREV = 3.5
 
 
 #if DoNormalLib

@@ -33,8 +33,8 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
 #include "sis_ctx.h"
-#include "sis_mesa.h"
-#include "sis_lock.h"
+/*#include "sis_mesa.h"*/
+/*#include "sis_lock.h"*/
 
 #include "state.h"
 

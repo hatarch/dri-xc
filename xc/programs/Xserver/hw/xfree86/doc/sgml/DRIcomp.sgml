@@ -10,10 +10,10 @@
     <author>
         <htmlurl url="http://www.valinux.com/"
           name="VA Linux Systems, Inc."> Professional Services - Graphics.
-    <date>15 March 2001
+    <date>21 April 2001
 
     <ident>
-    $XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/DRIcomp.sgml,v 1.10 2001/01/08 01:07:34 martin Exp $
+    $XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/DRIcomp.sgml,v 1.14 2001/05/02 15:06:08 dawes Exp $
     </ident>
 
     <toc>
@@ -156,7 +156,7 @@
           compilation problems.
 	<item>Read /usr/src/linux/Documentation/Changes.
 	  This file lists the minimum requirements for all software
-	  packages required to build the kernel.  You must upgrage at
+	  packages required to build the kernel.  You must upgrade at
 	  least gcc, make, binutils and modutils to at least the
 	  versions specified in this file.  The other packages may not
 	  be needed.  If you are upgrading from Linux 2.2.x you must
@@ -175,7 +175,8 @@
 	  <item>hit ESC to return to the top-level menu
           <item>Go to <em>Character devices</em>
           <item>Disable <em>Direct Rendering Manager (XFree86 DRI support)</em>
-            since we'll use the DRI module from the XFree86/DRI tree.
+            since we'll use the DRI code from the XFree86/DRI tree and will
+            compile it there.
           <item>Go to <em>/dev/agpgart (AGP Support) (EXPERIMENTAL) (NEW)</em>
 	  <item>Hit SPACE twice to build AGP support into the kernel
           <item>Enable all chipsets' support for AGP
@@ -219,22 +220,22 @@
         runtime which CPU-dependent optimizations should be used and
 	enable them where appropriate.
 
-        <sect1>Intel Pentium III Features
-        <p>
+        <sect1>Intel Pentium III Features <p>
+
             The Pentium III SSE (Katmai) instructions are used in
             optimized vertex transformation functions in the Mesa-based
             DRI drivers.
             On Linux, SSE requires a recent kernel (such as 2.4.0-test11
             or later) both at compile time and runtime.
 
-        <sect1>AMD 3DNow! Features
-        <p>
+        <sect1>AMD 3DNow! Features <p>
+
             AMD's 3DNow! instructions are used in optimized vertex
             transformation functions in the Mesa-based DRI drivers.
             3DNow! is supported in most versions of Linux.
 
-        <sect1>Alpha Features
-	<p>
+        <sect1>Alpha Features <p>
+
             On newer Alpha processors a significant performance increase
             can be seen with the addition of the -mcpu= option to GCC.
             This option is dependent on the architecture of the processor.
@@ -503,7 +504,7 @@
           <tt>/usr/src/linux-2.4.x</tt>,
           <verb>
           cd ~/DRI-CVS/build/xc/programs/Xserver/hw/xfree86/os-support/linux/drm/kernel
-          make TREE=/usr/src/linux-2.4
+          make TREE=/usr/src/linux-2.4.x/include
           </verb>
           or alternatively, edit Makefile to include this change.
         <p>
@@ -516,13 +517,16 @@
         The DRI kernel modules are in
         <tt>~/DRI-CVS/build/xc/programs/Xserver/hw/xfree86/os-support/linux/drm/kernel/</tt>.
         <p>
-        To load the appropriate DRI module in your running kernel you can
+        To load the appropriate DRM module in your running kernel you can
         either use ismod and restart your X server or copy the kernel module
         to <tt>/lib/modules/2.4.x/kernel/drivers/char/drm/</tt> then run
         depmod and restart your X server.
         <p>
         Make sure you first unload any older DRI kernel modules that might
         be already loaded.
+        <p>
+        Note that some DRM modules require that the <tt>agpgart</tt> module
+        be loaded first.
         <p>
 
     <sect>Normal Installation and Configuration <p>

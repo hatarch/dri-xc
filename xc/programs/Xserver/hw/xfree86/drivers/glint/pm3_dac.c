@@ -26,7 +26,7 @@
  * this work is sponsored by Appian Graphics.
  * 
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/pm3_dac.c,v 1.21 2001/03/20 15:49:36 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/pm3_dac.c,v 1.24 2001/05/16 07:56:07 alanh Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -165,12 +165,7 @@ Permedia3PreInit(ScrnInfoPtr pScrn)
     GLINTPtr pGlint = GLINTPTR(pScrn);
 
     TRACE_ENTER("Permedia3PreInit");
-
-#if 0
     if (IS_J2000) {
-#else
-	{
-#endif
     	unsigned char m,n,p;
     	unsigned long clockused;
 
@@ -287,7 +282,7 @@ Permedia3Init(ScrnInfoPtr pScrn, DisplayModePtr mode, GLINTRegPtr pReg)
 	    STOREREG(PM3ByAperture2Mode, PM3ByApertureMode_PIXELSIZE_32BIT |
 					 PM3ByApertureMode_BYTESWAP_DCBA);
 #endif
-	    STOREREG(PMVideoControl, 	 1 | (1 << 3) | (1 << 5) | (2 << 19));
+	    STOREREG(PMVideoControl,	 1 | (1 << 3) | (1 << 5) | (2 << 19));
 	    break;
     }
 
@@ -336,6 +331,7 @@ Permedia3Init(ScrnInfoPtr pScrn, DisplayModePtr mode, GLINTRegPtr pReg)
 	STOREDAC(PM2VDACRDColorFormat, 0x2E);
     	break;
     case 16:
+    	temp3 |= PM3RD_MiscControl_DIRECTCOLOR_ENABLE;
 	STOREDAC(PM2VDACRDPixelSize, 0x01);
 	if (pScrn->depth == 15) {
 	    STOREDAC(PM2VDACRDColorFormat, 0x61);
@@ -344,10 +340,12 @@ Permedia3Init(ScrnInfoPtr pScrn, DisplayModePtr mode, GLINTRegPtr pReg)
 	}
     	break;
     case 24:
+    	temp3 |= PM3RD_MiscControl_DIRECTCOLOR_ENABLE;
 	STOREDAC(PM2VDACRDPixelSize, 0x04);
 	STOREDAC(PM2VDACRDColorFormat, 0x60);
     	break;
     case 32:
+    	temp3 |= PM3RD_MiscControl_DIRECTCOLOR_ENABLE;
 	if (pScrn->overlayFlags & OVERLAY_8_32_PLANAR) {
 	    temp3 |= 0x18;
 	    STOREDAC(PM2VDACRDOverlayKey, pScrn->colorKey);
@@ -371,8 +369,8 @@ Permedia3Save(ScrnInfoPtr pScrn, GLINTRegPtr pReg)
 
     /* We can't rely on the vgahw layer copying the font information
      * back properly, due to problems with MMIO access to VGA space
-     * so we memcpy the information */
-    memcpy((CARD8*)pGlint->VGAdata,(CARD8*)pGlint->FbBase, 65536); 
+     * so we memcpy the information using the slow routines */
+    xf86SlowBcopy((CARD8*)pGlint->FbBase, (CARD8*)pGlint->VGAdata, 65536);
 
     if ((pGlint->numMultiDevices == 2) || (IS_J2000)) {
 	SAVEREG(GCSRAperture);
@@ -440,9 +438,9 @@ Permedia3Restore(ScrnInfoPtr pScrn, GLINTRegPtr pReg)
 
     /* We can't rely on the vgahw layer copying the font information
      * back properly, due to problems with MMIO access to VGA space
-     * so we memcpy the information */
+     * so we memcpy the information using the slow routines */
     if (pGlint->STATE)
-    	memcpy((CARD8*)pGlint->FbBase,(CARD8*)pGlint->VGAdata, 65536); 
+	xf86SlowBcopy((CARD8*)pGlint->VGAdata, (CARD8*)pGlint->FbBase, 65536);
 
     if ((pGlint->numMultiDevices == 2) || (IS_J2000)) {
 	RESTOREREG(GCSRAperture);

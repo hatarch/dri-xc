@@ -1,3 +1,4 @@
+/* $XFree86: xc/lib/GL/glx/vertarr.c,v 1.4 2001/03/25 05:32:00 tsi Exp $ */
 /*
 ** License Applicability. Except to the extent portions of this file are
 ** made subject to an alternative license as permitted in the SGI Free
@@ -31,8 +32,6 @@
 ** published by SGI, but has not been independently verified as being
 ** compliant with the OpenGL(R) version 1.2.1 Specification.
 **
-** $Date$ $Revision$
-** $Header$
 */
 
 #define NEED_GL_FUNCS_WRAPPED
@@ -570,8 +569,8 @@ void glDrawArrays(GLenum mode, GLint first, GLsizei count)
 {
     __GLXcontext *gc = __glXGetCurrentContext();
     __GLXvertArrayState *va = &gc->state.vertArray;
-    const char *vaPtr = NULL, *naPtr = NULL, *caPtr = NULL, 
-               *iaPtr = NULL, *tcaPtr[__GLX_MAX_TEXTURE_UNITS];
+    const GLubyte *vaPtr = NULL, *naPtr = NULL, *caPtr = NULL, 
+                  *iaPtr = NULL, *tcaPtr[__GLX_MAX_TEXTURE_UNITS];
     const GLboolean *efaPtr = NULL;
     GLint i, j;
 

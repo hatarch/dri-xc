@@ -4,7 +4,7 @@
  * running with Quartz or the IOKit
  *
  **************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/darwin/darwin.c,v 1.8 2001/02/08 23:36:23 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/darwin/darwin.c,v 1.23.2.2 2001/06/01 06:36:12 torrey Exp $ */
 
 #include "X.h"
 #include "Xproto.h"
@@ -12,15 +12,19 @@
 #include "servermd.h"
 #include "inputstr.h"
 #include "scrnintstr.h"
-#include "mi.h"
-#include "mibstore.h"
-#include "mipointer.h"
-#include "micmap.h"
+#include "mibstore.h"		// mi backing store implementation
+#include "mipointer.h"		// mi software cursor
+#include "micmap.h"		// mi colormap code
+#include "fb.h"			// fb framebuffer code
 #include "site.h"
+#include "globals.h"
 #include "xf86Version.h"
 
 #include <sys/types.h>
 #include <sys/time.h>
+#include <sys/syslimits.h>
+#include <stdio.h>
+#include <fcntl.h>
 
 #define NO_CFPLUGIN
 #include <IOKit/IOKitLib.h>
@@ -28,20 +32,27 @@
 #include <IOKit/hidsystem/ev_keymap.h>
 
 #include "darwin.h"
-#include "quartz.h"
+#include "darwinClut8.h"
+#include "bundle/quartz.h"
 #include "xfIOKit.h"
 
-// Shared global variables
+// X server shared global variables
 DarwinFramebufferRec    dfb;
-int                     darwinEventFD;
+int                     darwinEventFD = -1;
 Bool                    quartz = FALSE;
+int                     quartzEventWriteFD = -1;
+int                     quartzStartClients = 1;
+int                     quartzUseSysBeep = 0;
+int                     darwinFakeButtons = 0;
 UInt32                  darwinDesiredWidth = 0, darwinDesiredHeight = 0;
 IOIndex                 darwinDesiredDepth = -1;
 SInt32                  darwinDesiredRefresh = -1;
+UInt32                  darwinScreenNumber = 0;
+char                    *darwinKeymapFile = NULL;
 
 // Quit after this many seconds if no quartz event poster is found.
 // Leave undefined for no safety quit.
-#define QUARTZ_SAFETY_DELAY 10
+#undef QUARTZ_SAFETY_DELAY
 
 /* Fake button press/release for scroll wheel move. */
 #define	SCROLLWHEELUPFAKE	4
@@ -49,7 +60,6 @@ SInt32                  darwinDesiredRefresh = -1;
 
 static DeviceIntPtr     darwinPointer;
 static DeviceIntPtr     darwinKeyboard;
-static Bool             fake3Buttons = FALSE;
 static unsigned char    darwinKeyCommandL = 0, darwinKeyOptionL = 0;
 
 // Common pixmap formats
@@ -59,7 +69,8 @@ static PixmapFormatRec formats[] = {
         { 8,    8,      BITMAP_SCANLINE_PAD },
         { 15,   16,     BITMAP_SCANLINE_PAD },
         { 16,   16,     BITMAP_SCANLINE_PAD },
-        { 24,   32,     BITMAP_SCANLINE_PAD }
+        { 24,   32,     BITMAP_SCANLINE_PAD },
+        { 32,   32,     BITMAP_SCANLINE_PAD }
 };
 const int NUMFORMATS = sizeof(formats)/sizeof(formats[0]);
 
@@ -103,10 +114,8 @@ DarwinPrintBanner()
 #if defined(BUILDERSTRING)
   ErrorF("%s \n",BUILDERSTRING);
 #endif
-#if defined(DARWIN_WITH_QUARTZ)
-  ErrorF("Mac OS X Quartz support available.\n");
-#endif
 }
+
 
 /*
  * DarwinSaveScreen
@@ -132,8 +141,9 @@ static Bool DarwinAddScreen(
     int         argc,
     char        **argv )
 {
-    int         bitsPerRGB, i;
+    int         bitsPerRGB, i, dpi;
     VisualPtr   visual;
+    ColormapPtr pmap;
 
     /* Communicate the information about our initialized screen back to X. */
     bitsPerRGB = dfb.pixelInfo.bitsPerComponent;
@@ -162,38 +172,27 @@ static Bool DarwinAddScreen(
         return FALSE;
     }
 
+    miSetPixmapDepths();
+
     // machine independent screen init
     // setup _Screen structure in pScreen
-    if ( dfb.bitsPerPixel == 32 ) {
-        if (!cfb32ScreenInit(pScreen,
-                dfb.framebuffer,
-                dfb.width, dfb.height,
-                    75, 75,		/* screen size in dpi, which we have no accurate knowledge of */
-                dfb.pitch / (dfb.bitsPerPixel/8))) {
-            return FALSE;
-        }
-    } else if ( dfb.bitsPerPixel == 16 ) {
-        if (!cfb16ScreenInit(pScreen,
-                dfb.framebuffer,
-                dfb.width, dfb.height,
-                    75, 75,		/* screen size in dpi, which we have no accurate knowledge of */
-                dfb.pitch / (dfb.bitsPerPixel/8))) {
-            return FALSE;
-        }
-    } else if ( dfb.bitsPerPixel == 8 ) {
-        if (!cfbScreenInit(pScreen,
-                dfb.framebuffer,
-                dfb.width, dfb.height,
-                    75, 75,		/* screen size in dpi, which we have no accurate knowledge of */
-                dfb.pitch / (dfb.bitsPerPixel/8))) {
-            return FALSE;
-        }
-    } else {
+    if (monitorResolution)
+        dpi = monitorResolution;
+    else
+        dpi = 75;
+
+    // initialize fb
+    if (! fbScreenInit(pScreen,
+                dfb.framebuffer,                // pointer to screen bitmap
+                dfb.width, dfb.height,          // screen size in pixels
+                dpi, dpi,                       // dots per inch
+                dfb.pitch/(dfb.bitsPerPixel/8), // pixel width of framebuffer
+                dfb.bitsPerPixel))              // bits per pixel for screen
+    {
         return FALSE;
     }
 
-    // set the RGB order correctly for TrueColor, it is byte swapped by X
-    // FIXME: make work on x86 darwin if it ever gets buildable
+    // set the RGB order correctly for TrueColor
     if (dfb.bitsPerPixel > 8) {
         for (i = 0, visual = pScreen->visuals;  // someday we may have more than 1
             i < pScreen->numVisuals; i++, visual++) {
@@ -213,6 +212,10 @@ static Bool DarwinAddScreen(
             }
         }
     }
+
+#ifdef RENDER
+    fbPictureInit(pScreen, 0, 0);
+#endif
 
 #ifdef MITSHM
     ShmRegisterFbFuncs(pScreen);
@@ -238,13 +241,28 @@ static Bool DarwinAddScreen(
         return FALSE;
     }
 
+    /* Set the colormap to the statically defined one if we're in 8 bit
+     * mode and we're using a fixed color map.  Essentially this translates
+     * to Darwin/x86 in 8-bit mode.
+     */
+    if( (dfb.colorBitsPerPixel == 8) && 
+                (dfb.pixelInfo.pixelType == kIOFixedCLUTPixels) ) {
+        pmap = miInstalledMaps[pScreen->myNum];
+        visual = pmap->pVisual;
+        for( i = 0; i < visual->ColormapEntries; i++ ) {
+            pmap->red[i].co.local.red   = darwinClut8[i].red;
+            pmap->red[i].co.local.green = darwinClut8[i].green;
+            pmap->red[i].co.local.blue  = darwinClut8[i].blue;
+        }
+    }
+
     return TRUE;
 }
 
 /*
  =============================================================================
 
- mouse callbacks
+ mouse and keyboard callbacks
  
  =============================================================================
 */
@@ -278,12 +296,13 @@ static int DarwinMouseProc(
     int             what )
 {
     char map[6];
-    
+
     switch (what) {
-    
+
         case DEVICE_INIT:
             pPointer->public.on = FALSE;
 
+            // Set button map.
             map[1] = 1;
             map[2] = 2;
             map[3] = 3;
@@ -340,6 +359,69 @@ static int DarwinKeybdProc( DeviceIntPtr pDev, int onoff )
 }
 
 /*
+===========================================================================
+
+ Utility routines
+
+===========================================================================
+*/
+
+/*
+ * DarwinFindLibraryFile
+ *  Search for a file in the standard Library paths, which are (in order):
+ *
+ *      ~/Library/              user specific
+ *      /Library/               host specific
+ *      /Network/Library/       LAN specific
+ *      /System/Library/        OS specific
+ *
+ *  A sub-path can be specified to search in below the various Library
+ *  directories. Returns a new character string (owned by the caller)
+ *  containing the full path to the first file found.
+ */
+static char * DarwinFindLibraryFile(
+    const char *file,
+    const char *pathext )
+{
+    // Library search paths
+    char *pathList[] = {
+        "",
+        "/Network",
+        "/System",
+        NULL
+    };
+    char *home;
+    char *fullPath;
+    int i = 0;
+
+    // Return the file name as is if it is already a fully qualified path.
+    if (!access(file, F_OK)) {
+        fullPath = xalloc(strlen(file)+1);
+        strcpy(fullPath, file);
+        return fullPath;
+    }
+
+    fullPath = xalloc(PATH_MAX);
+
+    home = getenv("HOME");
+    if (home) {
+        snprintf(fullPath, PATH_MAX, "%s/Library/%s/%s", home, pathext, file);
+        if (!access(fullPath, F_OK))
+            return fullPath;
+    }
+
+    while (pathList[i]) {
+        snprintf(fullPath, PATH_MAX, "%s/Library/%s/%s", pathList[i++],
+                 pathext, file);
+        if (!access(fullPath, F_OK))
+            return fullPath;
+    }
+
+    xfree(fullPath);
+    return NULL;
+}
+
+/*
  * DarwinSimulateMouseClick
  *  Send a mouse click to X when multiple mouse buttons are simulated
  *  with modifier-clicks, such as command-click for button 2. The dix
@@ -349,7 +431,7 @@ static int DarwinKeybdProc( DeviceIntPtr pDev, int onoff )
  *  closest to what the user wants. Ie. the user typically wants to
  *  simulate a button 2 press instead of Command-button 2.
  */
-void DarwinSimulateMouseClick(
+static void DarwinSimulateMouseClick(
     xEvent xe,          // event template with time and
                         // mouse position filled in
     int whichButton,    // mouse button to be pressed
@@ -362,24 +444,24 @@ void DarwinSimulateMouseClick(
 
     // first fool X into forgetting about the keys
     for (i = 0; i < numKeycodes; i++) {
-    xe.u.u.type = KeyRelease;
-    xe.u.u.detail = keycodesUsed[i];
-    (darwinKeyboard->public.processInputProc)
-        ( &xe, darwinKeyboard, 1 );
+        xe.u.u.type = KeyRelease;
+        xe.u.u.detail = keycodesUsed[i];
+        (darwinKeyboard->public.processInputProc)
+            ( &xe, darwinKeyboard, 1 );
     }
 
     // push the mouse button
     xe.u.u.type = whichEvent;
     xe.u.u.detail = whichButton;
     (darwinPointer->public.processInputProc)
-	( &xe, darwinPointer, 1 );
+        ( &xe, darwinPointer, 1 );
 
     // reset the keys
     for (i = 0; i < numKeycodes; i++) {
-    xe.u.u.type = KeyPress;
-    xe.u.u.detail = keycodesUsed[i];
-    (darwinKeyboard->public.processInputProc)
-        ( &xe, darwinKeyboard, 1 );
+        xe.u.u.type = KeyPress;
+        xe.u.u.detail = keycodesUsed[i];
+        (darwinKeyboard->public.processInputProc)
+            ( &xe, darwinKeyboard, 1 );
     }
 }
 
@@ -387,7 +469,7 @@ void DarwinSimulateMouseClick(
  * DarwinUpdateModifiers
  *  Send events to update the modifier state.
  */
-void DarwinUpdateModifiers(
+static void DarwinUpdateModifiers(
     xEvent xe,          // event template with time, mouse position,
                         // and KeyPress or KeyRelease filled in
     int flags )			// modifier flags that have changed
@@ -429,7 +511,7 @@ void DarwinUpdateModifiers(
 
 /*
  * ProcessInputEvents
- *  Read events from the event queue
+ *  Read and process events from the event pipe until it is empty.
  */
 void ProcessInputEvents(void)
 {
@@ -438,11 +520,12 @@ void ProcessInputEvents(void)
     int	r;
     struct timeval tv;
     struct timezone tz;
-    static int startsec = 0;
-    static Bool gotread = false;
     static int old_state = 0;
 
-#if defined(DARWIN_WITH_QUARTZ)  && defined(QUARTZ_SAFETY_DELAY)
+#if defined(DARWIN_WITH_QUARTZ) && defined(QUARTZ_SAFETY_DELAY)
+    static Bool gotread = false;
+    static int startsec = 0;
+
     // Quartz safety quit. Bail if we don't get any events from the event pipe.
     // If the event writer fails to find us, we will have captured the screen 
     // but not be seeing any events and be unkillable from the console.
@@ -456,241 +539,296 @@ void ProcessInputEvents(void)
     }
 #endif
 
-    // try to read from our pipe
-    // FIXME: safely handle SIGPIPE in quartz mode
-    r = read( darwinEventFD, &ev, sizeof(ev));
-    if ((r == -1) && (errno != EAGAIN)) {
-        ErrorF("read(darwinEventFD) failed, errno=%d: %s\n", errno, strerror(errno));
-        return;
-    } else if ((r == -1) && (errno == EAGAIN)) {
-        return;
-    } else if ( r != sizeof( ev ) ) {
-        ErrorF( "Only read %i bytes from darwinPipe!\n", r );
-        return;
-    }
+    while (TRUE) {
 
-    gotread = true;
-    gettimeofday(&tv, &tz);
-
-    // translate it to an X event and post it
-    memset(&xe, 0, sizeof(xe));
-
-    xe.u.keyButtonPointer.rootX = ev.location.x;
-    xe.u.keyButtonPointer.rootY = ev.location.y;
-    //xe.u.keyButtonPointer.time = ev.time;
-    xe.u.keyButtonPointer.time = tv.tv_sec * 1000 + tv.tv_usec / 1000;
-
-    /* A newer kernel generates multi-button events by NX_SYSDEFINED.
-       See iokit/Families/IOHIDSystem/IOHIDSystem.cpp version 1.1.1.7,
-       2000/08/10 00:23:37 or later. */
-
-    switch( ev.type ) {
-        case NX_MOUSEMOVED:
-            xe.u.u.type = MotionNotify;
-            (darwinPointer->public.processInputProc)( &xe, darwinPointer, 1 );
+        // try to read from our pipe
+        r = read( darwinEventFD, &ev, sizeof(ev));
+    
+        if ((r == -1) && (errno == EAGAIN)) {
+            // no event available
             break;
- 
-        case NX_LMOUSEDOWN:
-            // Mimic multi-button mouse with Command and Option
-            if (fake3Buttons && ev.flags & (NX_COMMANDMASK | NX_ALTERNATEMASK)) {
-                int button;
-                int keycode;
-                if (ev.flags & NX_COMMANDMASK) {
-                    button = 2;
-                    keycode = darwinKeyCommandL;
-                } else {
-                    button = 3;
-                    keycode = darwinKeyOptionL;
-                }
-                DarwinSimulateMouseClick(xe, button, ButtonPress, &keycode, 1);
-            } else {
-                xe.u.u.detail = 1;			//de.key = button 1;
-                xe.u.u.type = ButtonPress;
-                (darwinPointer->public.processInputProc)
-                        ( &xe, darwinPointer, 1 );
-            }
+        } else if (r == -1) {
+            // FIXME: FatalError here? Reading may be permanently broken.
+            ErrorF( "Event pipe read failed, errno=%d: %s\n",
+                    errno, strerror(errno) );
             break;
-
-        case NX_LMOUSEUP:
-            // Mimic multi-button mouse with Command and Option
-            if (fake3Buttons && ev.flags & (NX_COMMANDMASK | NX_ALTERNATEMASK)) {
-                int button;
-                int keycode;
-                if (ev.flags & NX_COMMANDMASK) {
-                    button = 2;
-                    keycode = darwinKeyCommandL;
-                } else {
-                    button = 3;
-                    keycode = darwinKeyOptionL;
-                }
-                DarwinSimulateMouseClick(xe, button, ButtonRelease, &keycode, 1);
-            } else {
-                xe.u.u.detail = 1;			//de.key = button 1;
-                xe.u.u.type = ButtonRelease;
-                (darwinPointer->public.processInputProc)
-                        ( &xe, darwinPointer, 1 );
-            }
-            break;
-
-// Button 2 isn't handled correctly by older kernels anyway. Just let
-// NX_SYSDEFINED events handle these.
-        case NX_RMOUSEDOWN:
-#if 0
-            xe.u.u.detail = 2; //de.key;
-            xe.u.u.type = ButtonPress;
-            (darwinPointer->public.processInputProc)( &xe, darwinPointer, 1 );
-#endif
-            break;
-
-        case NX_RMOUSEUP:
-#if 0
-            xe.u.u.detail = 2; //de.key;
-            xe.u.u.type = ButtonRelease;
-            (darwinPointer->public.processInputProc)( &xe, darwinPointer, 1 );
-#endif
-            break;
-
-        case NX_KEYDOWN:
-            xe.u.u.type = KeyPress;
-            xe.u.u.detail = ev.data.key.keyCode + MIN_KEYCODE;
-            (darwinKeyboard->public.processInputProc)( &xe, darwinKeyboard, 1 );
-            break;
-
-        case NX_KEYUP:
-            xe.u.u.type = KeyRelease;
-            xe.u.u.detail = ev.data.key.keyCode + MIN_KEYCODE;
-            (darwinKeyboard->public.processInputProc)(&xe, darwinKeyboard, 1);
-            break;
-
-        case NX_FLAGSCHANGED:
-        {
-	    // Assumes only one flag has changed. In quartz mode, 
-	    // this restriction must be enforced by the quartz event feeder.
-            int new_on_flags = ~old_state & ev.flags;
-            int new_off_flags = old_state & ~ev.flags;
-            old_state = ev.flags;
-            xe.u.u.detail = ev.data.key.keyCode + MIN_KEYCODE;
-
-            // alphalock is toggled rather than held on,
-            // so we have to handle it differently
-            if (new_on_flags & NX_ALPHASHIFTMASK ||
-                new_off_flags & NX_ALPHASHIFTMASK) {
-                xe.u.u.type = KeyPress;
-                (darwinKeyboard->public.processInputProc)
-                        (&xe, darwinKeyboard, 1);
-                xe.u.u.type = KeyRelease;
-                (darwinKeyboard->public.processInputProc)
-                        (&xe, darwinKeyboard, 1);
-                break;
-            }
-
-            if (new_on_flags) {
-                xe.u.u.type = KeyPress;
-            } else if (new_off_flags) {
-                xe.u.u.type = KeyRelease;
-            } else {
-                break;
-            }
-            (darwinKeyboard->public.processInputProc)(&xe, darwinKeyboard, 1);
+        } else if ( r == 0 ) {
+            FatalError("Darwin ProcessInputEvents: EOF on event pipe!\n");
+        } else if ( r != sizeof( ev ) ) {
+            ErrorF( "Only read %i bytes from event pipe!\n", r );
             break;
         }
 
-        case NX_SYSDEFINED:
-            if (ev.data.compound.subType == 7) {
-                long hwDelta = ev.data.compound.misc.L[0];
-                long hwButtons = ev.data.compound.misc.L[1];
-                int i;
+#if defined(DARWIN_WITH_QUARTZ) && defined(QUARTZ_SAFETY_DELAY)
+        gotread = true;
+#endif
+        gettimeofday(&tv, &tz);
+    
+        // translate it to an X event and post it
+        memset(&xe, 0, sizeof(xe));
+    
+        xe.u.keyButtonPointer.rootX = ev.location.x;
+        xe.u.keyButtonPointer.rootY = ev.location.y;
+        //xe.u.keyButtonPointer.time = ev.time;
+        xe.u.keyButtonPointer.time = tv.tv_sec * 1000 + tv.tv_usec / 1000;
+    
+        /* A newer kernel generates multi-button events by NX_SYSDEFINED.
+        See iokit/Families/IOHIDSystem/IOHIDSystem.cpp version 1.1.1.7,
+        2000/08/10 00:23:37 or later. */
+    
+        switch( ev.type ) {
+            case NX_MOUSEMOVED:
+                xe.u.u.type = MotionNotify;
+                (darwinPointer->public.processInputProc)
+                    ( &xe, darwinPointer, 1 );
+                break;
 
-                for (i = 1; i < 4; i++) {
-                    if (hwDelta & (1 << i)) {
-                        xe.u.u.detail = i + 1;
-                        if (hwButtons & (1 << i)) {
-                            xe.u.u.type = ButtonPress;
-                        } else {
-                            xe.u.u.type = ButtonRelease;
-                        }
-                        (darwinPointer->public.processInputProc)
+#ifdef __i386__
+            // x86 drivers currently reverse mouse up and down
+            case NX_LMOUSEUP:
+#else
+            case NX_LMOUSEDOWN:
+#endif
+                // Mimic multi-button mouse with Command and Option
+                if (darwinFakeButtons && 
+                    ev.flags & (NX_COMMANDMASK | NX_ALTERNATEMASK)) {
+                    int button;
+                    int keycode;
+                    if (ev.flags & NX_COMMANDMASK) {
+                        button = 2;
+                        keycode = darwinKeyCommandL;
+                    } else {
+                        button = 3;
+                        keycode = darwinKeyOptionL;
+                    }
+                    DarwinSimulateMouseClick(xe, button, ButtonPress,
+                                             &keycode, 1);
+                } else {
+                    xe.u.u.detail = 1;
+                    xe.u.u.type = ButtonPress;
+                    (darwinPointer->public.processInputProc)
                             ( &xe, darwinPointer, 1 );
+                }
+                break;
+    
+#ifdef __i386__
+            case NX_LMOUSEDOWN:
+#else
+            case NX_LMOUSEUP:
+#endif
+                // Mimic multi-button mouse with Command and Option
+                if (darwinFakeButtons &&
+                    ev.flags & (NX_COMMANDMASK | NX_ALTERNATEMASK)) {
+                    int button;
+                    int keycode;
+                    if (ev.flags & NX_COMMANDMASK) {
+                        button = 2;
+                        keycode = darwinKeyCommandL;
+                    } else {
+                        button = 3;
+                        keycode = darwinKeyOptionL;
+                    }
+                    DarwinSimulateMouseClick(xe, button, ButtonRelease,
+                                             &keycode, 1);
+                } else {
+                    xe.u.u.detail = 1;
+                    xe.u.u.type = ButtonRelease;
+                    (darwinPointer->public.processInputProc)
+                            ( &xe, darwinPointer, 1 );
+                }
+                break;
+    
+            // Button 2 isn't handled correctly by older kernels anyway.
+            // Just let NX_SYSDEFINED events handle these.
+            case NX_RMOUSEDOWN:
+#if 0
+                xe.u.u.detail = 2;
+                xe.u.u.type = ButtonPress;
+                (darwinPointer->public.processInputProc)
+                        ( &xe, darwinPointer, 1 );
+#endif
+                break;
+    
+            case NX_RMOUSEUP:
+#if 0
+                xe.u.u.detail = 2;
+                xe.u.u.type = ButtonRelease;
+                (darwinPointer->public.processInputProc)
+                        ( &xe, darwinPointer, 1 );
+#endif
+                break;
+    
+            case NX_KEYDOWN:
+                xe.u.u.type = KeyPress;
+                xe.u.u.detail = ev.data.key.keyCode + MIN_KEYCODE;
+                (darwinKeyboard->public.processInputProc)
+                        ( &xe, darwinKeyboard, 1 );
+                break;
+    
+            case NX_KEYUP:
+                xe.u.u.type = KeyRelease;
+                xe.u.u.detail = ev.data.key.keyCode + MIN_KEYCODE;
+                (darwinKeyboard->public.processInputProc)
+                        (&xe, darwinKeyboard, 1);
+                break;
+    
+            case NX_FLAGSCHANGED:
+            {
+                // Assumes only one flag has changed. In Quartz mode, this
+                // restriction must be enforced by the Quartz event feeder.
+                int new_on_flags = ~old_state & ev.flags;
+                int new_off_flags = old_state & ~ev.flags;
+                old_state = ev.flags;
+                xe.u.u.detail = ev.data.key.keyCode + MIN_KEYCODE;
+    
+                // Alphalock is toggled rather than held on,
+                // so we have to handle it differently.
+                if (new_on_flags & NX_ALPHASHIFTMASK ||
+                    new_off_flags & NX_ALPHASHIFTMASK) {
+                    xe.u.u.type = KeyPress;
+                    (darwinKeyboard->public.processInputProc)
+                            (&xe, darwinKeyboard, 1);
+                    xe.u.u.type = KeyRelease;
+                    (darwinKeyboard->public.processInputProc)
+                            (&xe, darwinKeyboard, 1);
+                    break;
+                }
+    
+                if (new_on_flags) {
+                    xe.u.u.type = KeyPress;
+                } else if (new_off_flags) {
+                    xe.u.u.type = KeyRelease;
+                } else {
+                    break;
+                }
+                (darwinKeyboard->public.processInputProc)
+                        (&xe, darwinKeyboard, 1);
+                break;
+            }
+    
+            case NX_SYSDEFINED:
+                if (ev.data.compound.subType == 7) {
+                    long hwDelta = ev.data.compound.misc.L[0];
+                    long hwButtons = ev.data.compound.misc.L[1];
+                    int i;
+    
+                    for (i = 1; i < 5; i++) {
+                        if (hwDelta & (1 << i)) {
+                            // IOKit and X have different numbering for the
+                            // middle and right mouse buttons.
+                            if (i == 1) {
+                                xe.u.u.detail = 3;
+                            } else if (i == 2) {
+                                xe.u.u.detail = 2;
+                            } else {
+                                xe.u.u.detail = i + 1;
+                            }
+                            if (hwButtons & (1 << i)) {
+#ifdef __i386__
+                                xe.u.u.type = ButtonRelease;
+                            } else {
+                                xe.u.u.type = ButtonPress;
+#else
+                                xe.u.u.type = ButtonPress;
+                            } else {
+                                xe.u.u.type = ButtonRelease;
+#endif
+                            }
+                            (darwinPointer->public.processInputProc)
+                                    ( &xe, darwinPointer, 1 );
+                        }
                     }
                 }
+                break;
+    
+            case NX_SCROLLWHEELMOVED:
+            {
+                short count = ev.data.scrollWheel.deltaAxis1;
+    
+                if (count > 0) {
+                    xe.u.u.detail = SCROLLWHEELUPFAKE;
+                } else {
+                    xe.u.u.detail = SCROLLWHEELDOWNFAKE;
+                    count = -count;
+                }
+    
+                for (; count; --count) {
+                    xe.u.u.type = ButtonPress;
+                    (darwinPointer->public.processInputProc)
+                            ( &xe, darwinPointer, 1 );
+                    xe.u.u.type = ButtonRelease;
+                    (darwinPointer->public.processInputProc)
+                            ( &xe, darwinPointer, 1 );
+                }
+                break;
             }
+
+            // Special events for Quartz support
+            case NX_APPDEFINED:
+            if (quartz) {
+                switch (ev.data.compound.subType) {
+
+                // Update modifier state. As opposed to NX_FLAGSCHANGED,
+                // in this case any amount of modifiers may have changed.
+                case kXDarwinUpdateModifiers:
+                    xe.u.u.type = KeyRelease;
+                    DarwinUpdateModifiers(xe, old_state & ~ev.flags);
+                    xe.u.u.type = KeyPress;
+                    DarwinUpdateModifiers(xe, ~old_state & ev.flags);
+                    old_state = ev.flags;
+                    break;
+
+                case kXDarwinShow:
+                    QuartzShow(ev.location.x, ev.location.y);
+                    // The mouse location will have moved; track it.
+                    xe.u.u.type = MotionNotify;
+                    (darwinPointer->public.processInputProc)
+                        ( &xe, darwinPointer, 1 );
+                    break;
+
+                case kXDarwinHide:
+                    QuartzHide();
+                    break;
+
+                case kXDarwinQuit:
+                    GiveUp(0);
+                    break;
+
+                case kXDarwinReadPasteboard:
+                    QuartzReadPasteboard();
+                    break;
+
+                case kXDarwinWritePasteboard:
+                    QuartzWritePasteboard();
+                    break;
+
+                default:
+                    ErrorF("Unknown application defined event.\n");
+                } // switch (ev.data.compound.subType)
+            } // if (quartz)
             break;
 
-        case NX_SCROLLWHEELMOVED:
-        {
-            short count = ev.data.scrollWheel.deltaAxis1;
-
-            if (count > 0) {
-                xe.u.u.detail = SCROLLWHEELUPFAKE;
-            } else {
-                xe.u.u.detail = SCROLLWHEELDOWNFAKE;
-                count = -count;
-            }
-
-            for (; count; --count) {
-                xe.u.u.type = ButtonPress;
-                (darwinPointer->public.processInputProc)
-                    ( &xe, darwinPointer, 1 );
-                xe.u.u.type = ButtonRelease;
-                (darwinPointer->public.processInputProc)
-                    ( &xe, darwinPointer, 1 );
-            }
-            break;
+            default:
+                ErrorF("Unknown event caught: %d\n", ev.type);
+                ErrorF("\tev.type = %d\n", ev.type);
+                ErrorF("\tev.location.x,y = %d,%d\n", ev.location.x, ev.location.y);
+                ErrorF("\tev.time = %ld\n", ev.time);
+                ErrorF("\tev.flags = 0x%x\n", ev.flags);
+                ErrorF("\tev.window = %d\n", ev.window);
+                ErrorF("\tev.data.key.origCharSet = %d\n", ev.data.key.origCharSet);
+                ErrorF("\tev.data.key.charSet = %d\n", ev.data.key.charSet);
+                ErrorF("\tev.data.key.charCode = %d\n", ev.data.key.charCode);
+                ErrorF("\tev.data.key.keyCode = %d\n", ev.data.key.keyCode);
+                ErrorF("\tev.data.key.origCharCode = %d\n", ev.data.key.origCharCode);
+                break;
         }
-
-	// Special events for Quartz support
-        case NX_APPDEFINED:
-          if (quartz) {
-            switch (ev.data.compound.subType) {
-
-              // Update modifier state. As opposed to NX_FLAGSCHANGED,
-              // in this case any amount of modifiers may have changed.
-              case kXServerUpdateModifiers:
-                xe.u.u.type = KeyRelease;
-                DarwinUpdateModifiers(xe, old_state & ~ev.flags);
-                xe.u.u.type = KeyPress;
-                DarwinUpdateModifiers(xe, ~old_state & ev.flags);
-                old_state = ev.flags;
-	            break;
-
-              case kXServerShow:
-                QuartzShow();
-                break;
-	      
-              case kXServerHide:
-                QuartzHide();
-                break;
-	      
-              case kXServerQuit:
-                // FIXME: is there a better way to quit?
-                FatalError("Terminated by Xmaster.\n");
-                break;
-
-              default:
-                ErrorF("Unknown event from Xmaster.\n");
-            } // switch (ev.data.compound.subType)
-          } // if (quartz)
-          break;
-
-        default:
-            ErrorF("Unknown event caught: %d\n", ev.type);
-            ErrorF("\tev.type = %d\n", ev.type);
-            ErrorF("\tev.location.x,y = %d,%d\n", ev.location.x, ev.location.y);
-            ErrorF("\tev.time = %ld\n", ev.time);
-            ErrorF("\tev.flags = 0x%x\n", ev.flags);
-            ErrorF("\tev.window = %d\n", ev.window);
-            ErrorF("\tev.data.key.origCharSet = %d\n", ev.data.key.origCharSet);
-            ErrorF("\tev.data.key.charSet = %d\n", ev.data.key.charSet);
-            ErrorF("\tev.data.key.charCode = %d\n", ev.data.key.charCode);
-            ErrorF("\tev.data.key.keyCode = %d\n", ev.data.key.keyCode);
-            ErrorF("\tev.data.key.origCharCode = %d\n", ev.data.key.origCharCode);
-            break;
+    
+        // why isn't this handled automatically by X???
+        //miPointerAbsoluteCursor( ev.location.x, ev.location.y, ev.time );
+        miPointerAbsoluteCursor( ev.location.x, ev.location.y,
+                                tv.tv_sec * 1000 + tv.tv_usec / 1000 );
     }
 
-    // why isn't this handled automatically by X???
-    //miPointerAbsoluteCursor( ev.location.x, ev.location.y, ev.time );
-    miPointerAbsoluteCursor( ev.location.x, ev.location.y,
-                             tv.tv_sec * 1000 + tv.tv_usec / 1000 );
     miPointerUpdate();
 
 }
@@ -741,7 +879,7 @@ void OsVendorFatalError( void )
 
 /*
  * OsVendorInit
- *  One-time initialization of Darwin support.
+ *  Initialization of Darwin support.
  *  Initialize display and event handling.
  */
 void OsVendorInit(void)
@@ -763,7 +901,6 @@ void OsVendorInit(void)
  */
 int ddxProcessArgument( int argc, char *argv[], int i )
 {
-#if 0
     if ( !strcmp( argv[i], "-screen" ) ) {
     	if ( i == argc-1 ) {
             FatalError( "-screen must be followed by a number\n" );
@@ -772,18 +909,28 @@ int ddxProcessArgument( int argc, char *argv[], int i )
         ErrorF( "Attempting to use screen number %i\n", darwinScreenNumber );
         return 2;
     }
-#endif
 
     if ( !strcmp( argv[i], "-fakebuttons" ) ) {
-    	fake3Buttons = TRUE;
+        darwinFakeButtons = TRUE;
         ErrorF( "Faking a three button mouse\n" );
         return 1;
     }
 
     if ( !strcmp( argv[i], "-nofakebuttons" ) ) {
-    	fake3Buttons = FALSE;
+        darwinFakeButtons = FALSE;
         ErrorF( "Not faking a three button mouse\n" );
         return 1;
+    }
+
+    if ( !strcmp( argv[i], "-keymap" ) ) {
+    	if ( i == argc-1 ) {
+            FatalError( "-keymap must be followed by a filename\n" );
+        }
+    	darwinKeymapFile = DarwinFindLibraryFile(argv[i+1], "Keyboards");
+        if ( !darwinKeymapFile )
+            FatalError( "Could not find keymapping file %s.\n", argv[i+1] );
+        ErrorF( "Using keymapping provided in %s.\n", darwinKeymapFile );
+        return 2;
     }
 
 #ifdef DARWIN_WITH_QUARTZ
@@ -791,9 +938,19 @@ int ddxProcessArgument( int argc, char *argv[], int i )
         quartz = TRUE;
         ErrorF( "Running in parallel with Mac OS X Quartz window server.\n" );
 #ifdef QUARTZ_SAFETY_DELAY
-        ErrorF( "Quitting in %d seconds if no controller application is found.\n",
+        ErrorF( "Quitting in %d seconds if no controller is found.\n",
                 QUARTZ_SAFETY_DELAY );
 #endif
+        return 1;
+    }
+
+    // The Mac OS X front end uses this argument, which we just ignore here.
+    if ( !strcmp( argv[i], "-nostartx" ) ) {
+        return 1;
+    }
+
+    // This command line arg is passed when launched from the Aqua GUI.
+    if ( !strncmp( argv[i], "-psn_", 5 ) ) {
         return 1;
     }
 #endif
@@ -867,17 +1024,16 @@ void ddxUseMsg( void )
     ErrorF("\n");
     ErrorF("Device Dependent Usage:\n");
     ErrorF("\n");
-#if 0
-    ErrorF("-screen <0,1,...> : use this mac screen num.\n" );
-#endif
     ErrorF("-fakebuttons : fake a three button mouse with Command and Option keys.\n");
     ErrorF("-nofakebuttons : don't fake a three button mouse.\n");
-    ErrorF("-version : show the server version\n");
+    ErrorF("-keymap <file> : read the keymapping from a file instead of the kernel.\n");
+    ErrorF("-version : show the server version.\n");
 #ifdef DARWIN_WITH_QUARTZ
     ErrorF("-quartz : run in parallel with Mac OS X Quartz window server.\n");
     ErrorF("\n");
     ErrorF("IOKit specific options (ignored with -quartz):\n");
 #endif
+    ErrorF("-screen <0,1,...> : use this screen number.\n");
     ErrorF("-size <height> <width> : use a screen resolution of <height> x <width>.\n");
     ErrorF("-depth <8,15,24> : use this bit depth.\n");
     ErrorF("-refresh <rate> : use a monitor refresh rate of <rate> Hz.\n");
@@ -890,7 +1046,7 @@ void ddxUseMsg( void )
  */
 void ddxGiveUp( void )
 {
-    ErrorF( "   ddxGiveUp\n" ); 
+    ErrorF( "Quitting XDarwin...\n" ); 
 
     if (quartz) {
         QuartzGiveUp();
@@ -946,8 +1102,8 @@ xf86SetRootClip (ScreenPtr pScreen, BOOL enable)
     WindowPtr	pWin = WindowTable[pScreen->myNum];
     WindowPtr	pChild;
     Bool	WasViewable = (Bool)(pWin->viewable);
-    Bool	anyMarked;
-    RegionPtr	pOldClip, bsExposed;
+    Bool	anyMarked = TRUE;
+    RegionPtr	pOldClip = NULL, bsExposed;
 #ifdef DO_SAVE_UNDERS
     Bool	dosave = FALSE;
 #endif

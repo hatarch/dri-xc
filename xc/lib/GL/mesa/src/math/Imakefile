@@ -46,7 +46,11 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 		-I$(XF86OSSRC) -I$(SERVERSRC)/GL/dri
 #endif
 
-MESA_INCLUDES = -I. -I.. -I../../include -I../../../include
+MESA_INCLUDES = -I$(MESASRCDIR)/src \
+		-I$(MESASRCDIR)/src/math \
+		-I$(MESASRCDIR)/src/X86 \
+		-I$(MESASRCDIR)/include \
+		-I../../../include
 
      INCLUDES = $(MESA_INCLUDES) $(DRI_INCLUDES)
          SRCS = m_debug_clip.c \
