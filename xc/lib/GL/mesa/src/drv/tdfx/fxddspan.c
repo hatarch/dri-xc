@@ -121,10 +121,10 @@ write_R5G6B5_rgba_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
     fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
     GrLfbInfo_t info;
 
-    BEGIN_BOARD_LOCK(fxMesa);
     if (MESA_VERBOSE & VERBOSE_DRIVER) {
-        fprintf(stderr, "fxmesa: fxDDWriteRGBASpan(...)\n");
+        fprintf(stderr, "fxmesa: write_R5G6B5_rgba_span\n");
     }
+    BEGIN_BOARD_LOCK(fxMesa);
     info.size = sizeof(info);
     if (grLfbLock(GR_LFB_WRITE_ONLY,
                   fxMesa->currentFB,
@@ -178,6 +178,7 @@ write_R5G6B5_rgba_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
     END_BOARD_LOCK(fxMesa);
 }
 
+
 static void
 write_R5G6B5_rgb_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
                       const GLubyte rgb[][3], const GLubyte mask[])
@@ -185,10 +186,10 @@ write_R5G6B5_rgb_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
     fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
     GrLfbInfo_t info;
 
-    BEGIN_BOARD_LOCK(fxMesa);
     if (MESA_VERBOSE & VERBOSE_DRIVER) {
-        fprintf(stderr, "fxmesa: fxDDWriteRGBSpan(...)\n");
+        fprintf(stderr, "fxmesa: write_R5G6B5_rgb_span\n");
     }
+    BEGIN_BOARD_LOCK(fxMesa);
     info.size = sizeof(info);
     if (grLfbLock(GR_LFB_WRITE_ONLY,
                   fxMesa->currentFB,
@@ -260,10 +261,10 @@ write_R5G6B5_mono_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
                            constantColor[2]);
     }
 
-    BEGIN_BOARD_LOCK(fxMesa);
     if (MESA_VERBOSE & VERBOSE_DRIVER) {
-        fprintf(stderr, "fxmesa: fxDDWriteRGBSpan(...)\n");
+        fprintf(stderr, "fxmesa: write_r5g6b5_mono_span\n");
     }
+    BEGIN_BOARD_LOCK(fxMesa);
     info.size = sizeof(info);
     if (grLfbLock(GR_LFB_WRITE_ONLY,
                   fxMesa->currentFB,
@@ -292,7 +293,7 @@ write_R5G6B5_mono_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
                 }
             }
         }
-        grLfbUnlock(GR_LFB_READ_ONLY, fxMesa->currentFB);
+        grLfbUnlock(GR_LFB_WRITE_ONLY, fxMesa->currentFB);
     }
     END_BOARD_LOCK(fxMesa);
 }
@@ -357,10 +358,10 @@ write_R5G6B5_pixels(const GLcontext * ctx,
     fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
     GrLfbInfo_t info;
 
-    BEGIN_BOARD_LOCK(fxMesa);
     if (MESA_VERBOSE & VERBOSE_DRIVER) {
-        fprintf(stderr, "fxmesa: fxDDWriteRGBASpan(...)\n");
+        fprintf(stderr, "fxmesa: write_R5G6B5_pixels\n");
     }
+    BEGIN_BOARD_LOCK(fxMesa);
     info.size = sizeof(info);
     if (grLfbLock(GR_LFB_WRITE_ONLY,
                   fxMesa->currentFB,
@@ -415,10 +416,12 @@ write_R5G6B5_mono_pixels(const GLcontext * ctx,
                            constantColor[1],
                            constantColor[2]);
     }
-    BEGIN_BOARD_LOCK(fxMesa);
+
     if (MESA_VERBOSE & VERBOSE_DRIVER) {
-        fprintf(stderr, "fxmesa: fxDDWriteRGBASpan(...)\n");
+        fprintf(stderr, "fxmesa: write_R5G6B5_mono_pixels\n");
     }
+
+    BEGIN_BOARD_LOCK(fxMesa);
     info.size = sizeof(info);
     if (grLfbLock(GR_LFB_WRITE_ONLY,
                   fxMesa->currentFB,
@@ -1337,6 +1340,7 @@ fxDDWriteDepthSpan(GLcontext * ctx,
     GLuint stencil_size = fxMesa->glVis->StencilBits;
     GrLfbInfo_t info;
     GLubyte visMask[MAX_WIDTH];
+
     if (MESA_VERBOSE & VERBOSE_DRIVER) {
         fprintf(stderr, "fxmesa: fxDDWriteDepthSpan(...)\n");
     }
