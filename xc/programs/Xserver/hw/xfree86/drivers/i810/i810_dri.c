@@ -56,12 +56,18 @@ static int i810_pitch_flags[] = {
 Bool I810CleanupDma(ScrnInfoPtr pScrn)
 {
    I810Ptr pI810 = I810PTR(pScrn);
-   Bool ret_val;
+   drmI810Init info;
 
-   ret_val = drmI810CleanupDma(pI810->drmSubFD);
-   if (ret_val == FALSE)
+   memset(&info, 0, sizeof(drmI810Init));
+   info.func = I810_CLEANUP_DMA;
+
+   if (drmCommandWrite(pI810->drmSubFD, DRM_I810_INIT, 
+                       &info, sizeof(drmI810Init))) {
       xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "[dri] I810 Dma Cleanup Failed\n");
-   return ret_val;
+      return FALSE;
+   }
+
+   return TRUE;
 }
 
 Bool I810InitDma(ScrnInfoPtr pScrn)
@@ -70,14 +76,17 @@ Bool I810InitDma(ScrnInfoPtr pScrn)
    I810RingBuffer *ring = &(pI810->LpRing);
    I810DRIPtr pI810DRI = (I810DRIPtr) pI810->pDRIInfo->devPrivate;
    drmI810Init info;
-   Bool ret_val;
 
-   info.start = ring->mem.Start;
-   info.end = ring->mem.End;
-   info.size = ring->mem.Size;
+   memset(&info, 0, sizeof(drmI810Init));
+
+   info.func = I810_INIT_DMA;
+
+   info.ring_start = ring->mem.Start;
+   info.ring_end = ring->mem.End;
+   info.ring_size = ring->mem.Size;
    info.mmio_offset = (unsigned int)pI810DRI->regs;
    info.buffers_offset = (unsigned int)pI810->buffer_map;
-   info.sarea_off = sizeof(XF86DRISAREARec);
+   info.sarea_priv_offset = sizeof(XF86DRISAREARec);
 
    info.front_offset = 0;
    info.back_offset = pI810->BackBuffer.Start;
@@ -89,12 +98,14 @@ Bool I810InitDma(ScrnInfoPtr pScrn)
    info.pitch = pI810->auxPitch;
    info.pitch_bits = pI810->auxPitchBits;
 
-   ret_val = drmI810InitDma(pI810->drmSubFD, &info);
-   if(ret_val == FALSE) {
+   if (drmCommandWrite(pI810->drmSubFD, DRM_I810_INIT, 
+                       &info, sizeof(drmI810Init))) {
       xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
                  "[drm] I810 Dma Initialization failed.\n");
+      return FALSE;
    }
-   return ret_val;
+
+   return TRUE;
 }
 
 static Bool
@@ -334,16 +345,55 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
       return FALSE;
    }
 
-   /* Check the i810 DRM version */
+   /* Check the DRM versioning */
    {
-      drmVersionPtr version = drmGetVersion(pI810->drmSubFD);
+      drmVersionPtr version;
+
+      /* Check the DRM lib version.
+	 drmGetLibVersion was not supported in version 1.0, so check for
+	 symbol first to avoid possible crash or hang.
+       */
+      if (xf86LoaderCheckSymbol("drmGetLibVersion")) {
+         version = drmGetLibVersion(pI810->drmSubFD);
+      }
+      else {
+	 /* drmlib version 1.0.0 didn't have the drmGetLibVersion
+	    entry point.  Fake it by allocating a version record
+	    via drmGetVersion and changing it to version 1.0.0
+	  */
+	 version = drmGetVersion(pI810->drmSubFD);
+	 version->version_major      = 1;
+	 version->version_minor      = 0;
+	 version->version_patchlevel = 0;
+      }
+
+      if (version) {
+	 if (version->version_major != 1 ||
+	     version->version_minor < 1) {
+	    /* incompatible drm library version */
+	    xf86DrvMsg(pScreen->myNum, X_ERROR,
+		       "[dri] I810DRIScreenInit failed because of a version mismatch.\n"
+		       "[dri] libdrm.a module version is %d.%d.%d but version 1.1.x is needed.\n"
+		       "[dri] Disabling DRI.\n",
+		       version->version_major,
+		       version->version_minor,
+		       version->version_patchlevel);
+	    drmFreeVersion(version);
+	    I810DRICloseScreen(pScreen);
+	    return FALSE;
+	 }
+	 drmFreeVersion(version);
+      }
+
+      /* Check the i810 DRM version */
+      version = drmGetVersion(pI810->drmSubFD);
       if (version) {
          if (version->version_major != 1 ||
              version->version_minor < 2) {
             /* incompatible drm version */
             xf86DrvMsg(pScreen->myNum, X_ERROR,
                        "[dri] I810DRIScreenInit failed because of a version mismatch.\n"
-                       "[dri] i810.o kernel module version is %d.%d.%d but version 1.2 or greater is needed.\n"
+                       "[dri] i810.o kernel module version is %d.%d.%d but version 1.2.0 or greater is needed.\n"
                        "[dri] Disabling DRI.\n",
                        version->version_major,
                        version->version_minor,
