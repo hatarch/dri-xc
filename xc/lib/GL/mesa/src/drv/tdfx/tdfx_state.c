@@ -23,7 +23,7 @@
  * OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
-/* $XFree86: xc/lib/GL/mesa/src/drv/tdfx/tdfx_state.c,v 1.6 2002/09/11 19:49:08 tsi Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/tdfx/tdfx_state.c,v 1.7 2002/10/30 12:52:00 alanh Exp $ */
 
 /*
  * Original rewrite:
@@ -453,7 +453,7 @@ static GrStencil_t convertGLStencilOp( GLenum op )
    case GL_DECR_WRAP_EXT:
       return GR_STENCILOP_DECR_WRAP;
    default:
-      _mesa_problem( NULL, "bad stencil op in %s", __FUNCTION__ );
+      _mesa_problem( NULL, "bad stencil op in convertGLStencilOp" );
    }
    return GR_STENCILOP_KEEP;   /* never get, silence compiler warning */
 }

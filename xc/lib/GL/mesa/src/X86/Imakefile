@@ -69,7 +69,7 @@ ObjectFromAsmSource(3dnow_xform3, NullParameter)
 ObjectFromAsmSource(3dnow_xform4, NullParameter)
 #endif
 
-#if MesaUseKatmai
+#if MesaUseSSE
 ObjectFromAsmSource(sse_normal, NullParameter)
 ObjectFromAsmSource(sse_xform1, NullParameter)
 ObjectFromAsmSource(sse_xform2, NullParameter)

@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/glx/Imakefile,v 1.16 2002/02/27 21:09:32 tsi Exp $
+XCOMM $XFree86: xc/lib/GL/glx/Imakefile,v 1.18 2002/11/25 14:04:49 eich Exp $
 XCOMM The contents of this file are subject to the GLX Public License Version 1.0
 XCOMM (the "License"). You may not use this file except in compliance with the
 XCOMM License. You may obtain a copy of the License at Silicon Graphics, Inc.,
@@ -103,7 +103,7 @@ LinkSourceFile(glapi_sparc.S, $(MESASRCDIR)/src/SPARC)
 
 #if BuildXF86DRI
      DRI_INCS = -I$(GLXLIBSRC)/dri
-#if defined(i386Architecture)
+#if defined(i386Architecture) && MesaUseX86Asm
      ASM_SRCS = glapi_x86.S
      ASM_OBJS = glapi_x86.o
      ASM_DEFS = -DUSE_X86_ASM
@@ -113,10 +113,10 @@ LinkSourceFile(glapi_sparc.S, $(MESASRCDIR)/src/SPARC)
      ASM_OBJS = glapi_sparc.o
      ASM_DEFS = -DUSE_SPARC_ASM
 #endif
-#endif
 
 #if GlxBuiltInXMesa
   XMESA_DEFINES = -DGLX_BUILT_IN_XMESA
+#endif
 #endif
 
          SRCS = $(GLX_SRCS) $(ASM_SRCS)

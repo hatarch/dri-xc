@@ -25,7 +25,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i740/i740_driver.c,v 1.38 2002/10/21 13:32:58 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i740/i740_driver.c,v 1.41 2003/02/17 16:59:02 dawes Exp $ */
 
 /*
  * Authors:
@@ -129,10 +129,6 @@ static Bool I740CloseScreen(int scrnIndex, ScreenPtr pScreen);
 /* Change screensaver state */
 static Bool I740SaveScreen(ScreenPtr pScreen, int mode);
 
-/* Allow mode switching */
-Bool I740SwitchMode(int scrnIndex, DisplayModePtr mode, int flags);
-/* Allow moving the viewport */
-
 /* Cleanup server private data */
 static void I740FreeScreen(int scrnIndex, int flags);
 
@@ -188,7 +184,7 @@ typedef enum {
   OPTION_SLOW_RAM,
   OPTION_DAC_6BIT,
   OPTION_USE_PIO,
-  OPTION_VGACOMPAT,
+  OPTION_VGACOMPAT
 } I740Opts;
 
 static const OptionInfoRec I740Options[] = {
@@ -647,7 +643,7 @@ I740PreInit(ScrnInfoPtr pScrn, int flags) {
     }
   }
   xf86DrvMsg(pScrn->scrnIndex, from, "Linear framebuffer at 0x%lX\n",
-	     (unsigned long)pI740->LinearAddr);
+	     pI740->LinearAddr);
 
   if (pI740->pEnt->device->IOBase != 0) {
     pI740->MMIOAddr = pI740->pEnt->device->IOBase;
@@ -664,7 +660,7 @@ I740PreInit(ScrnInfoPtr pScrn, int flags) {
     }
   }
   xf86DrvMsg(pScrn->scrnIndex, from, "IO registers at addr 0x%lX\n",
-	     (unsigned long)pI740->MMIOAddr);
+	     pI740->MMIOAddr);
 
   /* Calculate memory */
   if (pI740->pEnt->device->videoRam) {
@@ -1582,7 +1578,7 @@ I740ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
   hwp = VGAHWPTR(pScrn);
 
   if (!I740MapMem(pScrn)) return FALSE;
-  pScrn->memPhysBase = (unsigned long)pI740->LinearAddr;
+  pScrn->memPhysBase = pI740->LinearAddr;
   pScrn->fbOffset = 0;
 
   if (!pI740->usePIO)

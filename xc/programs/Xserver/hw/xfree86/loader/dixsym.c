@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/dixsym.c,v 1.52 2002/10/11 01:40:33 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/dixsym.c,v 1.53 2003/01/26 16:40:42 eich Exp $ */
 
 
 /*
@@ -355,6 +355,8 @@ LOOKUP dixLookupTab[] = {
   SYMFUNC(PictureTransformPoint)
   SYMFUNC(PictureAddFilter)
   SYMFUNC(PictureSetFilterAlias)
+  SYMFUNC(PictureGetSubpixelOrder)
+  SYMFUNC(PictureSetSubpixelOrder)
 #endif
 
   /* os/utils.c */

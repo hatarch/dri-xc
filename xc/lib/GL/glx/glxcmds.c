@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/glx/glxcmds.c,v 1.17 2002/02/27 21:09:32 tsi Exp $ */
+/* $XFree86: xc/lib/GL/glx/glxcmds.c,v 1.19 2003/01/20 21:37:18 tsi Exp $ */
 /*
 ** License Applicability. Except to the extent portions of this file are
 ** made subject to an alternative license as permitted in the SGI Free
@@ -34,6 +34,7 @@
 **
 */
 
+#include <stdint.h>
 #include "packsingle.h"
 #include "glxclient.h"
 #include <extutil.h>
@@ -47,7 +48,6 @@
 #endif
 #include "glxextensions.h"
 #include <sys/time.h>
-#include <stdio.h>
 
 static const char __glXGLClientExtensions[] = 
 			"GL_ARB_depth_texture "
@@ -1140,8 +1140,6 @@ XVisualInfo *GLX_PREFIX(glXChooseVisual)(Display *dpy, int screen, int *attribLi
     */
     visualList = NULL;
     if (best_config != NULL) {
-	fprintf( stderr, "%s:%d: vid = 0x%02x\n", __FILE__, __LINE__,
-		 best_config->vid );
 	visualTemplate.screen = screen;
 	visualTemplate.visualid = best_config->vid;
 	visualList = XGetVisualInfo( dpy, VisualScreenMask|VisualIDMask,
@@ -1345,6 +1343,7 @@ static int __glXQueryContextInfo(Display *dpy, GLXContext ctx)
     xGLXQueryContextInfoEXTReply reply;
     CARD8 opcode;
     GLuint numValues;
+    int retval;
 
     if (ctx == NULL) {
 	return GLX_BAD_CONTEXT;
@@ -1364,12 +1363,13 @@ static int __glXQueryContextInfo(Display *dpy, GLXContext ctx)
     req->vendorCode = X_GLXvop_QueryContextInfoEXT;
     req->context = (unsigned int)(ctx->xid);
     _XReply(dpy, (xReply*) &reply, 0, False);
-    UnlockDisplay(dpy);
 
     numValues = reply.n;
-    if (numValues == 0) return Success;
-    if (numValues > __GLX_MAX_CONTEXT_PROPS) return 0;
-
+    if (numValues == 0)
+	retval = Success;
+    else if (numValues > __GLX_MAX_CONTEXT_PROPS)
+	retval = 0;
+    else
     {
 	int *propList, *pProp;
 	int nPropListBytes;
@@ -1378,33 +1378,36 @@ static int __glXQueryContextInfo(Display *dpy, GLXContext ctx)
 	nPropListBytes = numValues << 3;
 	propList = (int *) Xmalloc(nPropListBytes);
 	if (NULL == propList) {
-	    return 0;
-	}
-	_XRead(dpy, (char *)propList, nPropListBytes);
-	pProp = propList;
-	for (i=0; i < numValues; i++) {
-	    switch (*pProp++) {
-	    case GLX_SHARE_CONTEXT_EXT:
-		ctx->share_xid = *pProp++;
-		break;
-	    case GLX_VISUAL_ID_EXT:
-		ctx->vid = *pProp++;
-		break;
-	    case GLX_SCREEN_EXT:
-		ctx->screen = *pProp++;
-		break;
-	    case GLX_FBCONFIG_ID_SGIX:
-		ctx->fbconfigID = *pProp++;
-		break;
-	    default:
-		pProp++;
-		continue;
+	    retval = 0;
+	} else {
+	    _XRead(dpy, (char *)propList, nPropListBytes);
+	    pProp = propList;
+	    for (i=0; i < numValues; i++) {
+		switch (*pProp++) {
+		case GLX_SHARE_CONTEXT_EXT:
+		    ctx->share_xid = *pProp++;
+		    break;
+		case GLX_VISUAL_ID_EXT:
+		    ctx->vid = *pProp++;
+		    break;
+		case GLX_SCREEN_EXT:
+		    ctx->screen = *pProp++;
+		    break;
+		case GLX_FBCONFIG_ID_SGIX:
+		    ctx->fbconfigID = *pProp++;
+		    break;
+		default:
+		    pProp++;
+		    continue;
+		}
 	    }
+	    Xfree((char *)propList);
+	    retval = Success;
 	}
-	Xfree((char *)propList);
     }
+    UnlockDisplay(dpy);
     SyncHandle();
-    return Success;
+    return retval;
 }
 
 int GLX_PREFIX(glXQueryContextInfoEXT)(Display *dpy, GLXContext ctx, 
@@ -1801,7 +1804,7 @@ int GLX_PREFIX(glXSwapIntervalSGI)(int interval)
 /*
 ** GLX_MESA_swap_control
 */
-int GLX_PREFIX(glXSwapIntervalMESA)(unsigned interval)
+GLint GLX_PREFIX(glXSwapIntervalMESA)(unsigned interval)
 {
     GLXContext gc = __glXGetCurrentContext();
 
@@ -1822,7 +1825,7 @@ int GLX_PREFIX(glXSwapIntervalMESA)(unsigned interval)
    return 0;
 }
  
-int GLX_PREFIX(glXGetSwapIntervalMESA)( void )
+GLint GLX_PREFIX(glXGetSwapIntervalMESA)( void )
 {
     GLXContext gc = __glXGetCurrentContext();
 
@@ -1848,7 +1851,7 @@ int GLX_PREFIX(glXGetSwapIntervalMESA)( void )
 ** GLX_MESA_swap_frame_usage
 */
 
-int GLX_PREFIX(glXBeginFrameTrackingMESA)(Display *dpy, GLXDrawable drawable)
+GLint GLX_PREFIX(glXBeginFrameTrackingMESA)(Display *dpy, GLXDrawable drawable)
 {
    int   status = GLX_BAD_CONTEXT;
 #ifdef GLX_DIRECT_RENDERING
@@ -1881,7 +1884,7 @@ int GLX_PREFIX(glXBeginFrameTrackingMESA)(Display *dpy, GLXDrawable drawable)
 }
 
     
-int GLX_PREFIX(glXEndFrameTrackingMESA)(Display *dpy, GLXDrawable drawable)
+GLint GLX_PREFIX(glXEndFrameTrackingMESA)(Display *dpy, GLXDrawable drawable)
 {
    int   status = GLX_BAD_CONTEXT;
 #ifdef GLX_DIRECT_RENDERING
@@ -1914,8 +1917,8 @@ int GLX_PREFIX(glXEndFrameTrackingMESA)(Display *dpy, GLXDrawable drawable)
 }
 
 
-int GLX_PREFIX(glXGetFrameUsageMESA)(Display *dpy, GLXDrawable drawable,
-				     float *usage)
+GLint GLX_PREFIX(glXGetFrameUsageMESA)(Display *dpy, GLXDrawable drawable,
+				       GLfloat *usage)
 {
    int   status = GLX_BAD_CONTEXT;
 #ifdef GLX_DIRECT_RENDERING
@@ -1954,9 +1957,9 @@ int GLX_PREFIX(glXGetFrameUsageMESA)(Display *dpy, GLXDrawable drawable,
 }
 
 
-int GLX_PREFIX(glXQueryFrameTrackingMESA)(Display *dpy, GLXDrawable drawable,
-					  int64_t *sbc, int64_t *missedFrames,
-					  float *lastMissedUsage)
+GLint GLX_PREFIX(glXQueryFrameTrackingMESA)(Display *dpy, GLXDrawable drawable,
+					    int64_t *sbc, int64_t *missedFrames,
+					    GLfloat *lastMissedUsage)
 {
    int   status = GLX_BAD_CONTEXT;
 #ifdef GLX_DIRECT_RENDERING

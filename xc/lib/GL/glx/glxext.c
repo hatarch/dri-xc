@@ -709,6 +709,7 @@ static Bool AllocAndFetchScreenConfigs(Display *dpy, __GLXdisplayPrivate *priv)
 	UnlockDisplay(dpy);
 	if (!reply.numVisuals) {
 	    /* This screen does not support GL rendering */
+	    UnlockDisplay(dpy);
 	    continue;
 	}
 
@@ -720,6 +721,8 @@ static Bool AllocAndFetchScreenConfigs(Display *dpy, __GLXdisplayPrivate *priv)
 	if ((nprops < __GLX_MIN_CONFIG_PROPS) ||
 	    (nprops > __GLX_MAX_CONFIG_PROPS)) {
 	    /* Huh?  Not in protocol defined limits.  Punt */
+	    UnlockDisplay(dpy);
+	    SyncHandle();
 	    FreeScreenConfigs(priv);
 	    return GL_FALSE;
 	}
@@ -729,6 +732,8 @@ static Bool AllocAndFetchScreenConfigs(Display *dpy, __GLXdisplayPrivate *priv)
 	    Xmalloc(reply.numVisuals * sizeof(__GLXFBConfig));
 	psc->numConfigs = reply.numVisuals;
 	if (!psc->configs) {
+	    UnlockDisplay(dpy);
+	    SyncHandle();
 	    FreeScreenConfigs(priv);
 	    return GL_FALSE;
 	}
@@ -757,6 +762,7 @@ static Bool AllocAndFetchScreenConfigs(Display *dpy, __GLXdisplayPrivate *priv)
 	if (props != buf) {
 	    Xfree((char *)props);
 	}
+	UnlockDisplay(dpy);
 
 #ifdef GLX_DIRECT_RENDERING
 	/* Initialize the direct rendering per screen data and functions */

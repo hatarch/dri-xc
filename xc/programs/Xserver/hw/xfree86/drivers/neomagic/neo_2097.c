@@ -22,7 +22,7 @@ RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF
 CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
 CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 **********************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/neomagic/neo_2097.c,v 1.10 2002/10/08 22:14:09 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/neomagic/neo_2097.c,v 1.12 2002/12/10 17:36:29 dawes Exp $ */
 
 /*
  * The original Precision Insight driver for
@@ -192,7 +192,7 @@ Neo2097AccelInit(ScreenPtr pScreen)
 	Neo2097SubsequentMono8x8PatternFill;
 #endif
 
-    if (nPtr->strangeLockups) {
+    if (!nPtr->strangeLockups) {
 	/* image writes */
 	infoPtr->ScanlineImageWriteFlags =  ( CPU_TRANSFER_PAD_DWORD |
 					      SCANLINE_PAD_DWORD |

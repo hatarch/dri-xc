@@ -34,7 +34,7 @@
  *
  *
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3/s3_driver.c,v 1.9 2002/09/16 18:05:58 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3/s3_driver.c,v 1.12 2003/02/14 18:06:58 dawes Exp $ */
 
 
 #include "xf86.h"
@@ -164,7 +164,7 @@ static OptionInfoRec S3Options[] = {
 	{ -1, NULL, OPTV_NONE, {0}, FALSE }
 };
 
-RamDacSupportedInfoRec IBMRamdacs[] = {
+RamDacSupportedInfoRec S3IBMRamdacs[] = {
 	{ IBM524_RAMDAC },
 	{ IBM524A_RAMDAC },
 	{ -1 }
@@ -700,7 +700,7 @@ static Bool S3PreInit(ScrnInfoPtr pScrn, int flags)
         i = xf86ValidateModes(pScrn, pScrn->monitor->Modes,
                               pScrn->display->modes, clockRanges,
                               NULL, 256, 2048, pScrn->bitsPerPixel,
-                              128, 2048, pScrn->virtualX,
+                              128, 2048, pScrn->display->virtualX,
                               pScrn->display->virtualY, pScrn->videoRam * 1024,
                               LOOKUP_BEST_REFRESH);
 
@@ -1605,10 +1605,9 @@ static Bool S3ModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	else
 		new->cr58 = 0x17;
 
-	if (pS3->Chipset == PCI_CHIP_968)
-		new->cr58 = 0x52;
-	else if ((pS3->Chipset == PCI_CHIP_964_0) ||
-		 (pS3->Chipset == PCI_CHIP_964_1))
+	if ((pS3->Chipset == PCI_CHIP_968) ||
+	    (pS3->Chipset == PCI_CHIP_964_0) ||
+	    (pS3->Chipset == PCI_CHIP_964_1))
 		new->cr58 |= 0x40;
 
 	outb(vgaCRIndex, 0x59);

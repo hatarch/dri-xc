@@ -5,7 +5,7 @@
  * independent parts of the Darwin X server.
  */
 /*
- * Copyright (c) 2001 Greg Parker and Torrey T. Lyons.
+ * Copyright (c) 2001-2002 Greg Parker and Torrey T. Lyons.
  *                 All Rights Reserved.
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
@@ -30,7 +30,7 @@
  * holders shall not be used in advertising or otherwise to promote the sale,
  * use or other dealings in this Software without prior written authorization.
  */
-/* $XFree86: xc/programs/Xserver/hw/darwin/quartz/quartz.h,v 1.2 2002/10/12 00:32:45 torrey Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/darwin/quartz/quartz.h,v 1.4 2002/11/20 23:51:58 torrey Exp $ */
 
 #ifndef _QUARTZ_H
 #define _QUARTZ_H
@@ -41,11 +41,10 @@
 
 int QuartzProcessArgument(int argc, char *argv[], int i);
 void QuartzInitOutput(int argc, char **argv);
+void QuartzInitInput(int argc, char **argv);
 Bool QuartzAddScreen(int index, ScreenPtr pScreen);
 Bool QuartzSetupScreen(int index, ScreenPtr pScreen);
 void QuartzGiveUp(void);
-void QuartzHide(void);
-void QuartzShow(int x, int y);
 void QuartzProcessEvent(xEvent *xe);
 
 #endif

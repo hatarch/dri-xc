@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon_dri.c,v 1.19 2002/10/12 01:38:07 martin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon_dri.c,v 1.32 2003/02/19 09:17:30 alanh Exp $ */
 /*
  * Copyright 2000 ATI Technologies Inc., Markham, Ontario,
  *                VA Linux Systems Inc., Fremont, California.
@@ -38,8 +38,8 @@
 
 				/* Driver data structures */
 #include "radeon.h"
-#include "radeon_dri.h"
 #include "radeon_macros.h"
+#include "radeon_dri.h"
 #include "radeon_reg.h"
 #include "radeon_version.h"
 
@@ -55,12 +55,6 @@
 #include "GL/glxtokens.h"
 #include "sarea.h"
 #include "radeon_sarea.h"
-
-#if defined(__alpha__) || defined(__powerpc__)
-# define PCIGART_ENABLED
-#else
-# undef PCIGART_ENABLED
-#endif
 
 /* HACK - for now, put this here... */
 /* Alpha - this may need to be a variable to handle UP1x00 vs TITAN */
@@ -166,9 +160,9 @@ static Bool RADEONInitVisualConfigs(ScreenPtr pScreen)
 		    pConfigs[i].accumAlphaSize = 0;
 		}
 		if (db)
-		    pConfigs[i].doubleBuffer       = TRUE;
+		    pConfigs[i].doubleBuffer   = TRUE;
 		else
-		    pConfigs[i].doubleBuffer       = FALSE;
+		    pConfigs[i].doubleBuffer   = FALSE;
 		pConfigs[i].stereo             = FALSE;
 		pConfigs[i].bufferSize         = 16;
 		pConfigs[i].depthSize          = 16;
@@ -249,9 +243,9 @@ static Bool RADEONInitVisualConfigs(ScreenPtr pScreen)
 		    pConfigs[i].accumAlphaSize = 0;
 		}
 		if (db)
-		    pConfigs[i].doubleBuffer       = TRUE;
+		    pConfigs[i].doubleBuffer   = TRUE;
 		else
-		    pConfigs[i].doubleBuffer       = FALSE;
+		    pConfigs[i].doubleBuffer   = FALSE;
 		pConfigs[i].stereo             = FALSE;
 		pConfigs[i].bufferSize         = 32;
 		if (stencil) {
@@ -698,6 +692,7 @@ static Bool RADEONDRIAgpInit(RADEONInfoPtr info, ScreenPtr pScreen)
     unsigned char *RADEONMMIO = info->MMIO;
     unsigned long  mode;
     unsigned int   vendor, device;
+    unsigned long agpBase;
     int            ret;
     int            s, l;
 
@@ -736,8 +731,7 @@ static Bool RADEONDRIAgpInit(RADEONInfoPtr info, ScreenPtr pScreen)
 	 * market, so this is not yet a problem.
 	 */
 	if ((info->ChipFamily == CHIP_FAMILY_M6) ||
-	    (info->ChipFamily == CHIP_FAMILY_M7) || 
-	    (info->ChipFamily == CHIP_FAMILY_M9))
+	    (info->ChipFamily == CHIP_FAMILY_M7))
 	    return FALSE;
 
 	/* Disable fast write for AMD 761 chipset, since they cause
@@ -877,13 +871,13 @@ static Bool RADEONDRIAgpInit(RADEONInfoPtr info, ScreenPtr pScreen)
 	       (unsigned long)info->agpTex);
 
 				/* Initialize Radeon's AGP registers */
-    /* Ring buffer is at AGP offset 0 */
-    OUTREG(RADEON_AGP_BASE, info->ringHandle);
+
+    agpBase = drmAgpBase(info->drmFD);
+    OUTREG(RADEON_AGP_BASE, agpBase);
 
     return TRUE;
 }
 
-#if defined(PCIGART_ENABLED)
 /* Initialize the PCIGART state.  Request memory for use in PCI space,
  * and initialize the Radeon registers to point to that memory.
  */
@@ -937,7 +931,7 @@ static Bool RADEONDRIPciInit(RADEONInfoPtr info, ScreenPtr pScreen)
 	       (unsigned long)info->ring);
     xf86DrvMsg(pScreen->myNum, X_INFO,
 	       "[pci] Ring contents 0x%08lx\n",
-	       *(unsigned long *)info->ring);
+	       *(unsigned long *)(pointer)info->ring);
 
     if (drmAddMap(info->drmFD, info->ringReadOffset, info->ringReadMapSize,
 		  DRM_SCATTER_GATHER, flags, &info->ringReadPtrHandle) < 0) {
@@ -960,7 +954,7 @@ static Bool RADEONDRIPciInit(RADEONInfoPtr info, ScreenPtr pScreen)
 	       (unsigned long)info->ringReadPtr);
     xf86DrvMsg(pScreen->myNum, X_INFO,
 	       "[pci] Ring read ptr contents 0x%08lx\n",
-	       *(unsigned long *)info->ringReadPtr);
+	       *(unsigned long *)(pointer)info->ringReadPtr);
 
     if (drmAddMap(info->drmFD, info->bufStart, info->bufMapSize,
 		  DRM_SCATTER_GATHER, 0, &info->bufHandle) < 0) {
@@ -983,11 +977,10 @@ static Bool RADEONDRIPciInit(RADEONInfoPtr info, ScreenPtr pScreen)
 	       (unsigned long)info->buf);
     xf86DrvMsg(pScreen->myNum, X_INFO,
 	       "[pci] Vertex/indirect buffers contents 0x%08lx\n",
-	       *(unsigned long *)info->buf);
+	       *(unsigned long *)(pointer)info->buf);
 
     return TRUE;
 }
-#endif
 
 /* Add a map for the MMIO registers that will be accessed by any
  * DRI-based clients.
@@ -1039,7 +1032,7 @@ static int RADEONDRIKernelInit(RADEONInfoPtr info, ScreenPtr pScreen)
     drmInfo.depth_offset        = info->depthOffset;
     drmInfo.depth_pitch         = info->depthPitch * cpp;
 
-    drmInfo.fb_offset           = info->LinearAddr;
+    drmInfo.fb_offset           = info->fbHandle;
     drmInfo.mmio_offset         = info->registerHandle;
     drmInfo.ring_offset         = info->ringHandle;
     drmInfo.ring_rptr_offset    = info->ringReadPtrHandle;
@@ -1092,15 +1085,11 @@ static Bool RADEONDRIBufInit(RADEONInfoPtr info, ScreenPtr pScreen)
 {
 				/* Initialize vertex buffers */
     if (info->IsPCI) {
-#if !defined(PCIGART_ENABLED)
-	return TRUE;
-#else
 	info->bufNumBufs = drmAddBufs(info->drmFD,
 				      info->bufMapSize / RADEON_BUFFER_SIZE,
 				      RADEON_BUFFER_SIZE,
 				      DRM_SG_BUFFER,
 				      info->bufStart);
-#endif
     } else {
 	info->bufNumBufs = drmAddBufs(info->drmFD,
 				      info->bufMapSize / RADEON_BUFFER_SIZE,
@@ -1415,30 +1404,21 @@ Bool RADEONDRIScreenInit(ScreenPtr pScreen)
 	drmFreeVersion(version);
     }
 
-#if !defined(PCIGART_ENABLED)
 				/* Initialize AGP */
     if (!info->IsPCI && !RADEONDRIAgpInit(info, pScreen)) {
-	RADEONDRICloseScreen(pScreen);
-	return FALSE;
-    }
-
-				/* Initialize PCI */
-    if (info->IsPCI) {
-	xf86DrvMsg(pScreen->myNum, X_ERROR, "[dri] PCI cards not yet "
-		   "supported.  Disabling DRI.\n");
-	RADEONDRICloseScreen(pScreen);
-	return FALSE;
-    }
-#else
-				/* Initialize AGP */
-    if (!info->IsPCI && !RADEONDRIAgpInit(info, pScreen)) {
+#if defined(__alpha__) || defined(__powerpc__)
 	info->IsPCI = TRUE;
 	xf86DrvMsg(pScreen->myNum, X_WARNING,
 		   "[agp] AGP failed to initialize "
 		   "-- falling back to PCI mode.\n");
 	xf86DrvMsg(pScreen->myNum, X_WARNING,
-		   "[agp] Make sure you have the agpgart kernel module "
-		   "loaded.\n");
+		   "[agp] If this is an AGP card, you may want to make sure "
+		   "the agpgart\nkernel module is loaded before the radeon "
+		   "kernel module.\n");
+#else
+	RADEONDRICloseScreen(pScreen);
+	return FALSE;
+#endif
     }
 
 				/* Initialize PCI */
@@ -1446,7 +1426,6 @@ Bool RADEONDRIScreenInit(ScreenPtr pScreen)
 	RADEONDRICloseScreen(pScreen);
 	return FALSE;
     }
-#endif
 
 				/* DRIScreenInit doesn't add all the
 				 * common mappings.  Add additional
@@ -1455,6 +1434,18 @@ Bool RADEONDRIScreenInit(ScreenPtr pScreen)
     if (!RADEONDRIMapInit(info, pScreen)) {
 	RADEONDRICloseScreen(pScreen);
 	return FALSE;
+    }
+
+				/* DRIScreenInit adds the frame buffer
+				   map, but we need it as well */
+    {
+	void *scratch_ptr;
+        int scratch_int;
+	
+	DRIGetDeviceInfo(pScreen, &info->fbHandle,
+                         &scratch_int, &scratch_int, 
+                         &scratch_int, &scratch_int,
+                         &scratch_ptr);
     }
 
 				/* FIXME: When are these mappings unmapped? */
@@ -1557,8 +1548,8 @@ Bool RADEONDRIFinishScreenInit(ScreenPtr pScreen)
 #endif
 
     /* Have shadowfb run only while there is 3d active. */
-    if (info->allowPageFlip /*  && info->drmMinor >= 3 */) {
-	ShadowFBInit2( pScreen, NULL, RADEONDRIRefreshArea, FALSE );
+    if (info->allowPageFlip /* && info->drmMinor >= 3 */) {
+	ShadowFBInit( pScreen, RADEONDRIRefreshArea );
     } else {
        info->allowPageFlip = 0;
     }
@@ -1594,6 +1585,7 @@ void RADEONDRICloseScreen(ScreenPtr pScreen)
     if (info->irq) {
 	drmCtlUninstHandler(info->drmFD);
 	info->irq = 0;
+	info->ModeReg.gen_int_cntl = 0;
     }
 
 				/* De-allocate vertex buffers */
@@ -1713,15 +1705,15 @@ static void RADEONDRIRefreshArea(ScrnInfoPtr pScrn, int num, BoxPtr pbox)
 					       (CARD32)(-1), -1);
 
     for (i = 0 ; i < num ; i++, pbox++) {
-	int x1 = max(pbox->x1, 0), x2 = min(pbox->x2, pScrn->virtualX-1);
-	int y1 = max(pbox->y1, 0), y2 = min(pbox->y2, pScrn->virtualY-1);
+	int xa = max(pbox->x1, 0), xb = min(pbox->x2, pScrn->virtualX-1);
+	int ya = max(pbox->y1, 0), yb = min(pbox->y2, pScrn->virtualY-1);
 
-	if (x1 <= x2 && y1 <= y2) {
-	    (*info->accel->SubsequentScreenToScreenCopy)(pScrn, x1, y1,
-							 x1 + info->backX,
-							 y1 + info->backY,
-							 x2 - x1 + 1,
-							 y2 - y1 + 1);
+	if (xa <= xb && ya <= yb) {
+	    (*info->accel->SubsequentScreenToScreenCopy)(pScrn, xa, ya,
+							 xa + info->backX,
+							 ya + info->backY,
+							 xb - xa + 1,
+							 yb - ya + 1);
 	}
     }
 }
@@ -1838,6 +1830,9 @@ static void RADEONDRITransitionTo3d(ScreenPtr pScreen)
     RADEONEnablePageFlip(pScreen);
 
     info->have3DWindows = 1;
+
+    if (info->cursor_start)
+	xf86ForceHWCursor (pScreen, TRUE);
 }
 
 static void RADEONDRITransitionTo2d(ScreenPtr pScreen)
@@ -1860,4 +1855,7 @@ static void RADEONDRITransitionTo2d(ScreenPtr pScreen)
     xf86FreeOffscreenArea(info->depthTexArea); 
 
     info->have3DWindows = 0;
+
+    if (info->cursor_start)
+	    xf86ForceHWCursor (pScreen, FALSE);
 }

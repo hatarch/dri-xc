@@ -27,7 +27,7 @@
 #include "mtypes.h"
 #include "simple_list.h"
 #include "enums.h"
-
+#include "colormac.h"
 #include "mm.h"
 
 #include "i810screen.h"

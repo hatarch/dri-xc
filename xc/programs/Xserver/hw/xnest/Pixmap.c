@@ -12,7 +12,7 @@ the suitability of this software for any purpose.  It is provided "as
 is" without express or implied warranty.
 
 */
-/* $XFree86: xc/programs/Xserver/hw/xnest/Pixmap.c,v 3.4 2002/05/14 21:59:38 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xnest/Pixmap.c,v 3.6 2003/01/10 13:29:40 eich Exp $ */
 
 #include "X.h"
 #include "Xproto.h"
@@ -28,7 +28,11 @@ is" without express or implied warranty.
 
 #include "Display.h"
 #include "Screen.h"
-#include "Pixmap.h"
+#include "XNPixmap.h"
+
+#ifdef PIXPRIV
+int xnestPixmapPrivateIndex;	    
+#endif
 
 PixmapPtr xnestCreatePixmap(pScreen, width, height, depth)
     ScreenPtr   pScreen;
@@ -55,8 +59,8 @@ PixmapPtr xnestCreatePixmap(pScreen, width, height, depth)
   pPixmap->refcnt = 1;
   pPixmap->devKind = PixmapBytePad(width, depth);
 #ifdef PIXPRIV
-  pPixmap->devPrivate.ptr = (pointer)((char *)pPixmap +
-				      pScreen->totalPixmapSize);
+  pPixmap->devPrivates[xnestPixmapPrivateIndex].ptr =
+      (pointer)((char *)pPixmap + pScreen->totalPixmapSize);
 #else
   pPixmap->devPrivate.ptr = (pointer)(pPixmap + 1);
 #endif

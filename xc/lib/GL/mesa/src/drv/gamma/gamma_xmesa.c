@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/gamma/gamma_xmesa.c,v 1.13 2002/02/22 21:33:02 dawes Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/gamma/gamma_xmesa.c,v 1.14 2002/10/30 12:51:30 alanh Exp $ */
 /*
  * Copyright 2001 by Alan Hourihane.
  *
@@ -28,7 +28,6 @@
 #include "gamma_context.h"
 #include "gamma_vb.h"
 #include "context.h"
-#include "mmath.h"
 #include "matrix.h"
 #include "glint_dri.h"
 
@@ -190,7 +189,7 @@ gammaSwapBuffers( __DRIdrawablePrivate *dPriv )
     if (gmesa->EnabledFlags & GAMMA_BACK_BUFFER)
         PROCESS_DMA_BUFFER_BOTTOM_HALF(gmesa);
   } else {
-    _mesa_problem(NULL, "%s: drawable has no context!", __FUNCTION__);
+    _mesa_problem(NULL, "gammaSwapBuffers: drawable has no context!\n");
   }
 }
 

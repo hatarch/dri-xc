@@ -24,16 +24,15 @@
 /* Rewritten with reference from mga driver and 3.3.4 NVIDIA driver by
    Jarno Paananen <jpaana@s2.org> */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/nv/nv_cursor.c,v 1.9 2002/10/14 18:22:45 mvojkovi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/nv/nv_cursor.c,v 1.11 2002/11/26 23:41:58 mvojkovi Exp $ */
 
 #include "nv_include.h"
 
-#include "nvreg.h"
-#include "nvvga.h"
+#include "cursorstr.h"
 
 /****************************************************************************\
 *                                                                            *
-*                        XAA HW Cursor Entrypoints                           *
+*                          HW Cursor Entrypoints                             *
 *                                                                            *
 \****************************************************************************/
 
@@ -44,16 +43,22 @@
 
 #define ConvertToRGB888(c) (c | 0xff000000)
 
+#define BYTE_SWAP_32(c)  ((c & 0xff000000) >> 24) |  \
+                         ((c & 0xff0000) >> 8) |     \
+                         ((c & 0xff00) << 8) |       \
+                         ((c & 0xff) << 24)
+
+
 static void 
 ConvertCursor1555(NVPtr pNv, CARD32 *src, CARD16 *dst)
 {
     CARD32 b, m;
     int i, j;
     
-    for ( i = 0; i < MAX_CURS; i++ ) {
+    for ( i = 0; i < 32; i++ ) {
         b = *src++;
         m = *src++;
-        for ( j = 0; j < MAX_CURS; j++ ) {
+        for ( j = 0; j < 32; j++ ) {
 #if X_BYTE_ORDER == X_BIG_ENDIAN
             if ( m & 0x80000000)
                 *dst = ( b & 0x80000000) ? pNv->curFg : pNv->curBg;
@@ -81,10 +86,10 @@ ConvertCursor8888(NVPtr pNv, CARD32 *src, CARD32 *dst)
     CARD32 b, m;
     int i, j;
    
-    for ( i = 0; i < MAX_CURS; i++ ) {
+    for ( i = 0; i < 128; i++ ) {
         b = *src++;
         m = *src++;
-        for ( j = 0; j < MAX_CURS; j++ ) {
+        for ( j = 0; j < 32; j++ ) {
 #if X_BYTE_ORDER == X_BIG_ENDIAN
             if ( m & 0x80000000)
                 *dst = ( b & 0x80000000) ? pNv->curFg : pNv->curBg;
@@ -114,11 +119,11 @@ TransformCursor (NVPtr pNv)
 
     /* convert to color cursor */
     if(pNv->alphaCursor) {
-       dwords = MAX_CURS * MAX_CURS;
+       dwords = 64 * 64;
        if(!(tmp = ALLOCATE_LOCAL(dwords * 4))) return;
        ConvertCursor8888(pNv, pNv->curImage, tmp);
     } else {
-       dwords = (MAX_CURS * MAX_CURS) >> 1;
+       dwords = (32 * 32) >> 1;
        if(!(tmp = ALLOCATE_LOCAL(dwords * 4))) return;
        ConvertCursor1555(pNv, pNv->curImage, (CARD16*)tmp);
     }
@@ -135,7 +140,7 @@ NVLoadCursorImage( ScrnInfoPtr pScrn, unsigned char *src )
     NVPtr pNv = NVPTR(pScrn);
 
     /* save copy of image for color changes */
-    memcpy(pNv->curImage, src, MAX_CURS*2*4);
+    memcpy(pNv->curImage, src, (pNv->alphaCursor) ? 1024 : 256);
 
     TransformCursor(pNv);
 }
@@ -159,14 +164,8 @@ NVSetCursorColors(ScrnInfoPtr pScrn, int bg, int fg)
         back = ConvertToRGB888(bg);
 #if X_BYTE_ORDER == X_BIG_ENDIAN
         if((pNv->Chipset & 0x0ff0) == 0x0110) {
-           fore = ((fore & 0xff000000) >> 24) | 
-                  ((fore & 0xff0000) >> 8) |
-                  ((fore & 0xff00) << 8) |
-                  ((fore & 0xff) << 24);
-           back = ((back & 0xff000000) >> 24) | 
-                  ((back & 0xff0000) >> 8) |
-                  ((back & 0xff00) << 8) |
-                  ((back & 0xff) << 24);
+           fore = BYTE_SWAP_32(fore);
+           back = BYTE_SWAP_32(back);
         }
 #endif
     } else {
@@ -211,18 +210,54 @@ NVUseHWCursor(ScreenPtr pScreen, CursorPtr pCurs)
     return TRUE;
 }
 
+#ifdef ARGB_CURSOR
+static Bool 
+NVUseHWCursorARGB(ScreenPtr pScreen, CursorPtr pCurs)
+{
+    if((pCurs->bits->width <= 64) && (pCurs->bits->height <= 64))
+        return TRUE;
 
-/* A 32x32 8:8:8:8 ARGB cursor is available in the following conditions:
+    return FALSE;
+}
 
-    if(pNv->alphaCursor && 
-       (((pNv->Chipset & 0x0ff0) != 0x0110) ||
-        !(pNv->riva.flatPanel & FP_DITHER)))
+static void
+NVLoadCursorARGB(ScrnInfoPtr pScrn, CursorPtr pCurs)
+{
+    NVPtr pNv = NVPTR(pScrn);
+    CARD32 *image = pCurs->bits->argb;
+    CARD32 *dst = (CARD32*)pNv->riva.CURSOR;
+    int x, y, w, h;
+
+    w = pCurs->bits->width;
+    h = pCurs->bits->height;
+
+#if X_BYTE_ORDER == X_BIG_ENDIAN
+    if((pNv->Chipset & 0x0ff0) == 0x0110) {
+       CARD32 tmp;
+
+       for(y = 0; y < h; y++) {
+          for(x = 0; x < w; x++) {
+              tmp = *image++;
+              *dst++ = BYTE_SWAP_32(tmp);
+          }
+          for(; x < 64; x++)
+              *dst++ = 0;
+       }
+    } else 
+#endif
     {
-        ARGB cursor is available.  Just dump the data to: 
-           pNv->riva.CURSOR[32*32]
+       for(y = 0; y < h; y++) {
+          for(x = 0; x < w; x++) 
+              *dst++ = *image++;
+          for(; x < 64; x++)
+              *dst++ = 0;
+       }
     }
 
-*/
+    if(y < 64)
+      memset(dst, 0, 64 * (64 - y) * 4);
+}
+#endif
 
 Bool 
 NVCursorInit(ScreenPtr pScreen)
@@ -238,8 +273,11 @@ NVCursorInit(ScreenPtr pScreen)
     
     pNv->CursorInfoRec = infoPtr;
 
-    infoPtr->MaxWidth = MAX_CURS;
-    infoPtr->MaxHeight = MAX_CURS;
+    if(pNv->alphaCursor)
+       infoPtr->MaxWidth = infoPtr->MaxHeight = 64;
+    else
+       infoPtr->MaxWidth = infoPtr->MaxHeight = 32;
+
     infoPtr->Flags = HARDWARE_CURSOR_TRUECOLOR_AT_8BPP |
                      HARDWARE_CURSOR_SOURCE_MASK_INTERLEAVE_32; 
     infoPtr->SetCursorColors = NVSetCursorColors;
@@ -248,6 +286,16 @@ NVCursorInit(ScreenPtr pScreen)
     infoPtr->HideCursor = NVHideCursor;
     infoPtr->ShowCursor = NVShowCursor;
     infoPtr->UseHWCursor = NVUseHWCursor;
+
+#ifdef ARGB_CURSOR
+    if(pNv->alphaCursor &&
+       (((pNv->Chipset & 0x0ff0) != 0x0110) ||
+        !(pNv->riva.flatPanel & FP_DITHER)))
+    {
+       infoPtr->UseHWCursorARGB = NVUseHWCursorARGB;
+       infoPtr->LoadCursorARGB = NVLoadCursorARGB;
+    }
+#endif
 
     return(xf86InitCursor(pScreen, infoPtr));
 }

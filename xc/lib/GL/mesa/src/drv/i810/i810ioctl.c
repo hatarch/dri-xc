@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/i810/i810ioctl.c,v 1.6 2002/02/22 21:33:03 dawes Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/i810/i810ioctl.c,v 1.7 2002/10/30 12:51:33 alanh Exp $ */
 
 #include <unistd.h> /* for usleep() */
 
@@ -192,7 +192,7 @@ void i810CopyBuffer( const __DRIdrawablePrivate *dPriv )
 void i810PageFlip( const __DRIdrawablePrivate *dPriv ) 
 {
    (void) dPriv;
-/*     _mesa_problem(NULL, "%s should not be called!", __FUNCTION__); */
+/*     _mesa_problem(NULL, "i810PageFlip should not be called!\n"); */
    return;
 }
 

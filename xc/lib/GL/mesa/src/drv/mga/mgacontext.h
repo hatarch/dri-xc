@@ -165,7 +165,7 @@ struct mga_context_t {
    GLcontext *glCtx;
    unsigned int lastStamp;		/* fullscreen breaks dpriv->laststamp,
 					 * need to shadow it here. */
-   
+
    /* Hardware state management
     */
    struct mga_hw_state hw;

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_dri.c,v 1.29 2002/10/08 22:14:07 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_dri.c,v 1.32 2003/02/10 13:20:10 alanh Exp $ */
 /**************************************************************************
 
 Copyright 1998-1999 Precision Insight, Inc., Cedar Park, Texas.
@@ -126,11 +126,11 @@ GLINTInitVisualConfigs(ScreenPtr pScreen)
                pConfigs[i].redSize		= 5;
                pConfigs[i].greenSize		= 5;
                pConfigs[i].blueSize		= 5;
-               pConfigs[i].alphaSize		= 5;
+               pConfigs[i].alphaSize		= 1;
                pConfigs[i].redMask		= 0x00007C00;
                pConfigs[i].greenMask		= 0x000003E0;
                pConfigs[i].blueMask		= 0x0000001F;
-               pConfigs[i].alphaMask		= 0x000F1000;
+               pConfigs[i].alphaMask		= 0x00008000;
                if ( accum ) {
                   pConfigs[i].accumRedSize	= 16;
                   pConfigs[i].accumGreenSize	= 16;
@@ -221,11 +221,11 @@ GLINTInitVisualConfigs(ScreenPtr pScreen)
                pConfigs[i].redSize		= 8;
                pConfigs[i].greenSize		= 8;
                pConfigs[i].blueSize		= 8;
-               pConfigs[i].alphaSize		= 0;
+               pConfigs[i].alphaSize		= 8;
                pConfigs[i].redMask		= 0x00FF0000;
                pConfigs[i].greenMask		= 0x0000FF00;
                pConfigs[i].blueMask		= 0x000000FF;
-               pConfigs[i].alphaMask		= 0;
+               pConfigs[i].alphaMask		= 0xFF000000;
                if ( accum ) {
                   pConfigs[i].accumRedSize	= 16;
                   pConfigs[i].accumGreenSize	= 16;

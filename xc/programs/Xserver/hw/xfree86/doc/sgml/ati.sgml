@@ -15,7 +15,7 @@
 
 
 <ident>
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/ati.sgml,v 3.40 2002/02/14 22:08:00 tsi Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/ati.sgml,v 3.43 2003/02/25 19:31:02 dawes Exp $
 </ident>
 
 <abstract>
@@ -53,7 +53,7 @@ disable itself to allow other drivers to examine the system.<p>
 Note that I am currently considering removing the driver's support for generic
 VGA.
 If you have any concerns about this, please contact me at
-<it>tsi@xfree86.org</it>.
+<email>tsi@xfree86.org</email>.
 <sect>A note on acceleration<p>
 The meaning of ``acceleration'', as used in this document, needs to be
 clarified.
@@ -534,7 +534,8 @@ mode.
 In the first case, the workaround is to use some other means of restoring the
 text font.
 On Linux, this can be accomplished with the kbd or svgalib packages.
-In the second case, xrefresh(1) will usually clean up the image.
+In the second case, <htmlurl name="xrefresh(1)" url="xrefresh.1.html">
+will usually clean up the image.
 No complete solution to this problem is currently known.
 It appears this corruption occurs due to either video memory bandwidth or
 RAMDAC limitations, and so the driver will limit mode clocks to 40MHz.
@@ -558,7 +559,7 @@ of the panel's native resolution.
 This is quite evident when the panel has ``odd-ball'' dimensions, such as
 1400x1050, a resolution not commonly possible on CRTs or projection
 equipment.<p>
-Also, the display of independant images on the panel and CRT is not currently
+Also, the display of independent images on the panel and CRT is not currently
 implemented, and might never be, pending resolution of the previous item.<p>
 </itemize>
 Support for the following will be added in a future release:
@@ -585,7 +586,7 @@ name="ftp://ftp.xfree86.org/pub/XFree86"
 url="ftp://ftp.xfree86.org/pub/XFree86"> if you are uncertain.<p>
 Secondly, please check XFree86's doc directory for additional information.<p>
 Thirdly, a scan through the comp.windows.x.i386unix and comp.os.linux.x
-newsgroups and the newbie or xpert mailing lists using your favourite archiving
+newsgroups and the xfree86 mailing list using your favourite archiving
 service can also prove useful in resolving problems.<p>
 If you are still experiencing problems, you can send me <it>non-HTMLised</it>
 e-mail at <email>tsi@xfree86.org</email>.

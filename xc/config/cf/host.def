@@ -4,6 +4,11 @@
  */
 #define XFree86CustomVersion "DRI texmem-0-0-1"
 
+
+/* Don't use any special flags by default, but leave this here commented out
+ * so people see how to if they want
+ */
+/*
 #define DefaultGcc2AxpOpt -O2 -mcpu=ev6
 #define DefaultGcc2PpcOpt -O2 -mcpu=750
 #define DefaultGcc2i386Opt -O2
@@ -14,6 +19,8 @@
 #else
 #  define LibraryCDebugFlags -O2
 #endif
+*/
+
 
 #define BuildXFree86ConfigTools YES
 
@@ -62,6 +69,8 @@
  */
 /* #define ProjectRoot /usr/X11R6-DRI */
 
+/* #define UsrLibDir /usr/X11R6/lib */
+
 /* Optionally turn this on to force the kernel modules to build */
 /* #define BuildXF86DRM YES */
 
@@ -78,6 +87,7 @@
 #define BuildXvMCLibrary YES
 #define BuildLibrariesForXServers NO
 #define BuildLibrariesForConfigTools NO
+#define BuildGLXLibrary YES
 #define BuildXIE NO
 #define BuildPexExt NO
 #define XprtServer NO

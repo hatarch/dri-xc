@@ -44,7 +44,7 @@
 #include "X86/common_x86_asm.h"
 #endif
 
-#define DRIVER_DATE	"20021125"
+#define DRIVER_DATE	"20030328"
 
 
 /***************************************

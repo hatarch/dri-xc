@@ -22,7 +22,7 @@
  *
  */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i128/i128_driver.c,v 1.27 2002/06/07 20:45:39 robin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i128/i128_driver.c,v 1.29 2003/02/17 16:08:28 dawes Exp $ */
 
 
 /* All drivers should typically include these */
@@ -217,6 +217,7 @@ static const char *i2cSymbols[] = {
     NULL
 };
 
+#ifdef XFree86LOADER
 /* XXX The vbe module isn't currently loaded. */
 static const char *vbeSymbols[] = {
     "VBEInit",
@@ -230,6 +231,7 @@ static const char *int10Symbols[] = {
     "xf86FreeInt10",
     NULL
 };
+#endif
 
 
 #ifdef XFree86LOADER
@@ -1076,7 +1078,7 @@ I128PreInit(ScrnInfoPtr pScrn, int flags)
      * Setup the ClockRanges, which describe what clock ranges are available,
      * and what sort of modes they can be used for.
      */
-    clockRanges = xnfalloc(sizeof(ClockRange));
+    clockRanges = xnfcalloc(sizeof(ClockRange),1);
     clockRanges->next = NULL;
     clockRanges->minClock = pI128->minClock;
     clockRanges->maxClock = pI128->maxClock;

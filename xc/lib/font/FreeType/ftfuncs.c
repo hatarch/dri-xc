@@ -21,7 +21,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 */
 
-/* $XFree86: xc/lib/font/FreeType/ftfuncs.c,v 1.25 2002/10/02 15:06:12 tsi Exp $ */
+/* $XFree86: xc/lib/font/FreeType/ftfuncs.c,v 1.27 2003/02/13 03:01:45 dawes Exp $ */
 
 #include "fontmisc.h"
 
@@ -595,7 +595,12 @@ FreeTypeRasteriseGlyph(CharInfoPtr tgp, FTInstancePtr instance,
         if(wd <= 0) wd = 1;
         if(ht <= 0) ht = 1;
     }
-    /* Note that wd >= bitmap->width and ht >= bitmap->rows */
+
+    /* Make sure rounding doesn't cause a crash in memcpy below */
+    if(wd < bitmap->width)
+        wd = bitmap->width;
+    if(ht < bitmap->rows)
+        ht = bitmap->rows;
 
     bpr = (((wd + (instance->bmfmt.glyph<<3) - 1) >> 3) & 
            -instance->bmfmt.glyph);

@@ -1,3 +1,5 @@
+/* $Id$ */
+
 /*
  * Mesa 3-D graphics library
  * Version:  5.1
@@ -376,13 +378,13 @@ _mesa_atoi(const char *s)
 }
 
 
-float
-_mesa_strtof( const char *s, char **end )
+double
+_mesa_strtod( const char *s, char **end )
 {
 #if defined(XFree86LOADER) && defined(IN_MODULE)
-   return xf86strtof(s, end);
+   return xf86strtod(s, end);
 #else
-   return (float) strtod(s, end);
+   return strtod(s, end);
 #endif
 }
 

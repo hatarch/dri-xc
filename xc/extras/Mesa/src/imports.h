@@ -1,8 +1,10 @@
+/* $Id$ */
+
 /*
  * Mesa 3-D graphics library
- * Version:  5.1
+ * Version:  5.0.1
  *
- * Copyright (C) 1999-2002  Brian Paul   All Rights Reserved.
+ * Copyright (C) 1999-2003  Brian Paul   All Rights Reserved.
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
@@ -33,6 +35,11 @@
 #define IMPORTS_H
 
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+
 #define MALLOC(BYTES)      _mesa_malloc(BYTES)
 #define CALLOC(BYTES)      _mesa_calloc(BYTES)
 #define MALLOC_STRUCT(T)   (struct T *) _mesa_malloc(sizeof(struct T))
@@ -47,10 +54,8 @@
 
 #define MEMCPY( DST, SRC, BYTES)   _mesa_memcpy(DST, SRC, BYTES)
 #define MEMSET( DST, VAL, N )      _mesa_memset(DST, VAL, N)
-extern void _mesa_memset16( GLushort *dst, GLushort val, size_t n );
 
-#define MEMSET16( DST, VAL, N ) \
-        _mesa_memset16( (GLushort *) (DST), (GLushort) (VAL), (size_t) (N) )
+#define MEMSET16( DST, VAL, N )   _mesa_memset16( (DST), (VAL), (size_t) (N) )
 
 
 /* MACs and BeOS don't support static larger than 32kb, so... */
@@ -171,8 +176,8 @@ _mesa_strdup( const char *s );
 extern int
 _mesa_atoi( const char *s );
 
-extern float
-_mesa_strtof( const char *s, char **end );
+extern double
+_mesa_strtod( const char *s, char **end );
 
 extern int
 _mesa_sprintf( char *str, const char *fmt, ... );
@@ -198,5 +203,9 @@ extern void
 _mesa_init_default_imports( __GLimports *imports, void *driverCtx );
 
 
-#endif /* IMPORTS_H */
+#ifdef __cplusplus
+}
+#endif
 
+
+#endif /* IMPORTS_H */

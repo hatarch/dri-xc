@@ -34,7 +34,7 @@
  * with <TAB> characters expanded at 8-column intervals.
  */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i830_dga.c,v 1.1 2002/09/11 00:29:32 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i830_dga.c,v 1.3 2003/02/26 04:11:23 dawes Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -108,7 +108,7 @@ I830DGAInit(ScreenPtr pScreen)
 
       currentMode->mode = pMode;
       currentMode->flags = DGA_CONCURRENT_ACCESS | DGA_PIXMAP_AVAILABLE;
-      if (pI830->AccelInfoRec)
+      if (!pI830->noAccel)
 	 currentMode->flags |= DGA_FILL_RECT | DGA_BLIT_RECT;
       if (pMode->Flags & V_DBLSCAN)
 	 currentMode->flags |= DGA_DOUBLESCAN;
@@ -280,9 +280,9 @@ I830_OpenFramebuffer(ScrnInfoPtr pScrn,
    MARKER();
 
    *name = NULL;			/* no special device */
-   *mem = (unsigned char *)pI830->LinearAddr;
-   *size = pI830->FbMapSize;
-   *offset = pScrn->fbOffset;
+   *mem = (unsigned char *)(pI830->LinearAddr + pScrn->fbOffset);
+   *size = pI830->FrontBuffer.Size;
+   *offset = 0;
    *flags = DGA_NEED_ROOT;
 
    DPRINTF(PFX,

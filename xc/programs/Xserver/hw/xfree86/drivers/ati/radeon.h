@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon.h,v 1.29 2002/10/12 01:38:07 martin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon.h,v 1.37 2003/02/23 23:28:48 dawes Exp $ */
 /*
  * Copyright 2000 ATI Technologies Inc., Markham, Ontario, and
  *                VA Linux Systems Inc., Fremont, California.
@@ -194,10 +194,6 @@ typedef struct {
     CARD32            p2pll_div_0;
     CARD32            htotal_cntl2;
 
-				/* DDA register */
-    CARD32            dda_config;
-    CARD32            dda_on_off;
-
 				/* Pallet */
     Bool              palette_valid;
     CARD32            palette[256];
@@ -306,6 +302,7 @@ typedef struct {
     Bool              ddc_mode;         /* Validate mode by matching exactly  
 					 * the modes supported in DDC data
 					 */
+    Bool              R300CGWorkaround;
 
 				/* EDID or BIOS values for FPs */
     int               PanelXRes;
@@ -342,6 +339,11 @@ typedef struct {
     xf86CursorInfoPtr cursor;
     unsigned long     cursor_start;
     unsigned long     cursor_end;
+#ifdef ARGB_CURSOR
+    Bool	      cursor_argb;
+#endif
+    int               cursor_fg;
+    int               cursor_bg;
 
     /*
      * XAAForceTransBlit is used to change the behavior of the XAA
@@ -427,6 +429,7 @@ typedef struct {
 
     CARD32            pciCommand;
 
+    Bool              CPRuns;           /* CP is running */
     Bool              CPInUse;          /* CP has been used by X server */
     Bool              CPStarted;        /* CP has started */
     int               CPMode;           /* CP mode that server/clients use */
@@ -551,6 +554,7 @@ extern void        RADEONEngineRestore(ScrnInfoPtr pScrn);
 
 extern unsigned    RADEONINPLL(ScrnInfoPtr pScrn, int addr);
 extern void        RADEONWaitForVerticalSync(ScrnInfoPtr pScrn);
+extern void        RADEONWaitForVerticalSync2(ScrnInfoPtr pScrn);
 
 extern void        RADEONSelectBuffer(ScrnInfoPtr pScrn, int buffer);
 
@@ -588,13 +592,17 @@ do {									\
 
 #define RADEONCP_STOP(pScrn, info)					\
 do {									\
-    int _ret = RADEONCPStop(pScrn, info);				\
-    if (_ret) {								\
-	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,				\
+    int _ret;								\
+     if (info->CPStarted) {						\
+        _ret = RADEONCPStop(pScrn, info);				\
+        if (_ret) {							\
+	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,			\
 		   "%s: CP stop %d\n", __FUNCTION__, _ret);		\
-    }									\
-    info->CPStarted = FALSE;                                            \
+        }								\
+        info->CPStarted = FALSE;                                        \
+   }									\
     RADEONEngineRestore(pScrn);						\
+    info->CPRuns = FALSE;						\
 } while (0)
 
 #define RADEONCP_RESET(pScrn, info)					\

@@ -42,7 +42,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "context.h"
 #include "macros.h"
-#include "mmath.h"
 #include "simple_list.h"
 #include "texformat.h"
 #include "imports.h"

@@ -43,12 +43,12 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "context.h"
 #include "macros.h"
-#include "mmath.h"
 #include "simple_list.h"
 #include "enums.h"
 #include "texstore.h"
 #include "texformat.h"
 #include "imports.h"
+#include "colormac.h"
 
 #define TEX_0	1
 #define TEX_1	2

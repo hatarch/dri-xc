@@ -26,7 +26,7 @@
  *
  * Author: Paulo César Pereira de Andrade <pcpa@conectiva.com.br>
  *
- * $XFree86: xc/programs/Xserver/hw/xfree86/xf86cfg/cards.c,v 1.14 2002/09/12 15:19:07 tsi Exp $
+ * $XFree86: xc/programs/Xserver/hw/xfree86/xf86cfg/cards.c,v 1.15 2003/02/15 05:37:58 paulo Exp $
  */
 
 #define CARDS_PRIVATE
@@ -171,8 +171,8 @@ CheckChipsets(xf86cfgModuleOptions *opts, int *err)
 	    }
 	    else
 		check[ichk].chipsets[j] = 1;
-	    ++chips;
 	}
+	++chips;
     }
 
     for (i = 0; i < num_check; i++) {

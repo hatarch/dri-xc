@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/mesa/src/Imakefile.inc,v 1.7 2002/02/23 00:45:46 dawes Exp $
+XCOMM $XFree86: xc/lib/GL/mesa/src/Imakefile.inc,v 1.8 2002/11/14 21:01:16 tsi Exp $
 
 #ifndef MesaBuildDir
 #define MesaBuildDir $(GLXLIBSRC)/mesa/src/
@@ -70,7 +70,14 @@ COREMESABASESRCS = \
 		$(MESABUILDDIR)texstore.c \
 		$(MESABUILDDIR)texutil.c \
 		$(MESABUILDDIR)varray.c \
-		$(MESABUILDDIR)vtxfmt.c
+		$(MESABUILDDIR)vtxfmt.c \
+		$(MESABUILDDIR)vpexec.c  \
+		$(MESABUILDDIR)vpexec.h  \
+		$(MESABUILDDIR)vpparse.c  \
+		$(MESABUILDDIR)vpparse.h  \
+		$(MESABUILDDIR)vpstate.c  \
+		$(MESABUILDDIR)vpstate.h  
+
 
 COREMESASRCS = $(COREMESABASESRCS) \
 		$(MESABUILDDIR)array_cache/ac_context.c \
@@ -133,6 +140,7 @@ COREMESASRCS = $(COREMESABASESRCS) \
 		$(MESABUILDDIR)tnl/t_vb_light.c \
 		$(MESABUILDDIR)tnl/t_vb_normals.c \
 		$(MESABUILDDIR)tnl/t_vb_points.c \
+		$(MESABUILDDIR)tnl/t_vb_program.c \
 		$(MESABUILDDIR)tnl/t_vb_render.c \
 		$(MESABUILDDIR)tnl/t_vb_texgen.c \
 		$(MESABUILDDIR)tnl/t_vb_texmat.c \
@@ -194,6 +202,13 @@ LinkSourceFile(texstore.c, $(MESASRCDIR)/src)
 LinkSourceFile(texutil.c, $(MESASRCDIR)/src)
 LinkSourceFile(varray.c, $(MESASRCDIR)/src)
 LinkSourceFile(vtxfmt.c, $(MESASRCDIR)/src)
+LinkSourceFile(vpexec.c, $(MESASRCDIR)/src)
+LinkSourceFile(vpexec.h, $(MESASRCDIR)/src)
+LinkSourceFile(vpparse.c, $(MESASRCDIR)/src)
+LinkSourceFile(vpparse.h, $(MESASRCDIR)/src)
+LinkSourceFile(vpstate.c, $(MESASRCDIR)/src)
+LinkSourceFile(vpstate.h, $(MESASRCDIR)/src)
+
 #endif
 
 #ifdef NeedAllMesaSrc
@@ -254,7 +269,11 @@ COREMESABASEOBJS = \
 		$(MESABUILDDIR)texstore.o \
 		$(MESABUILDDIR)texutil.o \
 		$(MESABUILDDIR)varray.o \
-		$(MESABUILDDIR)vtxfmt.o
+		$(MESABUILDDIR)vtxfmt.o \
+		$(MESABUILDDIR)vpexec.o  \
+		$(MESABUILDDIR)vpparse.o  \
+		$(MESABUILDDIR)vpstate.o  
+
 
 COREMESAOBJS = $(COREMESABASEOBJS) \
 		$(MESA_AC_OBJS) \
@@ -270,7 +289,7 @@ GLAPINOOPUOBJS = $(MESABUILDDIR)unshared/glapinoop.o
  GLTHREADUOBJS = $(MESABUILDDIR)unshared/glthread.o
 #endif
 
-#if DoSharedLib
+#if defined(DoSharedLib) && DoSharedLib
 COREMESABASEUOBJS = $(MESABUILDDIR)unshared/accum.o \
 		$(MESABUILDDIR)unshared/api_arrayelt.o \
 		$(MESABUILDDIR)unshared/api_eval.o \
@@ -322,6 +341,9 @@ COREMESABASEUOBJS = $(MESABUILDDIR)unshared/accum.o \
 		$(MESABUILDDIR)unshared/texutil.o \
 		$(MESABUILDDIR)unshared/varray.o \
 		$(MESABUILDDIR)unshared/vtxfmt.o \
+		$(MESABUILDDIR)unshared/vpexec.o  \
+		$(MESABUILDDIR)unshared/vpparse.o  \
+		$(MESABUILDDIR)unshared/vpstate.o  
 #else
 COREMESABASEUOBJS = $(COREMESABASEOBJS)
 #endif
@@ -391,6 +413,9 @@ COREMESABASEDOBJS = $(MESABUILDDIR)debugger/accum.o \
 		$(MESABUILDDIR)debugger/texutil.o \
 		$(MESABUILDDIR)debugger/varray.o \
 		$(MESABUILDDIR)debugger/vtxfmt.o \
+		$(MESABUILDDIR)debugger/vpexec.o  \
+		$(MESABUILDDIR)debugger/vpparse.o  \
+		$(MESABUILDDIR)debugger/vpstate.o  
 
 COREMESADOBJS = $(COREMESABASEDOBJS) \
 		$(MESA_AC_DOBJS) \
@@ -457,6 +482,9 @@ COREMESABASEPOBJS = $(MESABUILDDIR)profiled/accum.o \
 		$(MESABUILDDIR)profiled/texutil.o \
 		$(MESABUILDDIR)profiled/varray.o \
 		$(MESABUILDDIR)profiled/vtxfmt.o \
+		$(MESABUILDDIR)profiled/vpexec.o  \
+		$(MESABUILDDIR)profiled/vpparse.o  \
+		$(MESABUILDDIR)profiled/vpstate.o  
 
 COREMESAPOBJS = $(COREMESABASEPOBJS) \
 		$(MESA_AC_POBJS) \

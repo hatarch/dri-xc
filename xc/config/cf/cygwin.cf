@@ -1,19 +1,19 @@
-XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.46 2002/10/17 08:18:16 alanh Exp $
+XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.49 2002/12/31 19:48:42 alanh Exp $
 
 #ifndef OSName
-#define OSName                  Cygwin
+# define OSName                 Cygwin
 #endif
 #ifndef OSVendor
-#define OSVendor                Red Hat Inc.
+# define OSVendor               Red Hat Inc.
 #endif
 #ifndef OSMajorVersion
-#define OSMajorVersion          1
+# define OSMajorVersion		DefaultOSMajorVersion
 #endif
 #ifndef OSMinorVersion
-#define OSMinorVersion          3
+# define OSMinorVersion		DefaultOSMinorVersion
 #endif
 #ifndef OSTeenyVersion
-#define OSTeenyVersion		12
+# define OSTeenyVersion		DefaultOSTeenyVersion
 #endif
 
 #define ProjectRoot 		/usr/X11R6
@@ -38,6 +38,9 @@ XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.46 2002/10/17 08:18:16 ala
 #define HasLibCrypt             YES
 #define HasPutenv               YES
 #define HasPoll			NO
+#ifndef UseCygIPC
+#define UseCygIPC		NO
+#endif
 #if UseCygIPC
 # define HasShm			YES
 # define ServerExtraSysLibs	-lcygipc
@@ -81,7 +84,7 @@ XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.46 2002/10/17 08:18:16 ala
 #define NeedVarargsPrototypes   YES
 #define NeedWidePrototypes      NO
 #define SetTtyGroup             YES
-#define ExpandManNames          NO
+#define ExpandManNames          YES
 #define HasDlopen	        NO
 #define HasGnuMake		YES
 #define UseGccMakeDepend	NO
