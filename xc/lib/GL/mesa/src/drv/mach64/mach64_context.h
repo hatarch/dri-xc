@@ -279,7 +279,7 @@ struct mach64_context {
    __DRIscreenPrivate	*driScreen;	/* DRI screen */
    __DRIdrawablePrivate	*driDrawable;	/* DRI drawable bound to this ctx */
 
-   int lastStamp;		        /* mirror driDrawable->lastStamp */
+   unsigned int lastStamp;		/* mirror driDrawable->lastStamp */
 
    drmContext hHWContext;
    drmLock *driHwLock;

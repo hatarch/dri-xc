@@ -254,6 +254,7 @@ void mach64DestroyContext( __DRIcontextPrivate *driContextPriv  )
                mach64DestroyTexObj( mmesa, t );
             }
             mmDestroy( mmesa->texHeap[i] );
+            mmesa->texHeap[i] = NULL;
          }
 
          foreach_s ( t, next_t, &mmesa->SwappedOut ) {
