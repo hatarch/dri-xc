@@ -39,10 +39,10 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include <GL/gl.h>
 #include <GL/xmesa.h>
 
-struct __GLcontextRec {
-    __GLinterface iface;
-    XMesaContext xm_ctx;
-};
+/*  struct __GLcontextRec { */
+/*      __GLinterface iface; */
+/*      XMesaContext xm_ctx; */
+/*  }; */
 
 typedef struct __MESA_screenRec __MESA_screen;
 struct __MESA_screenRec {
@@ -85,8 +85,7 @@ extern __GLinterface *__MESA_createContext(__GLimports *imports,
 					   __GLinterface *shareGC);
 extern GLboolean __MESA_destroyContext(__GLcontext *gc);
 extern GLboolean __MESA_loseCurrent(__GLcontext *gc);
-extern GLboolean __MESA_makeCurrent(__GLcontext *gc,
-				    __GLdrawablePrivate *glPriv);
+extern GLboolean __MESA_makeCurrent(__GLcontext *gc, __GLdrawablePrivate *oldglPriv);
 extern GLboolean __MESA_shareContext(__GLcontext *gc, __GLcontext *gcShare);
 extern GLboolean __MESA_copyContext(__GLcontext *dst, const __GLcontext *src,
 				GLuint mask);
