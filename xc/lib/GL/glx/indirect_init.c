@@ -41,12 +41,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 void glInitIndirectAPI(__GLapi *glAPI)
 {
-    static initialized = 0;
-
-    if (initialized)
-	return;
-    initialized = 1;
-
     glAPI->Accum = __indirect_glAccum;
     glAPI->AlphaFunc = __indirect_glAlphaFunc;
     glAPI->AreTexturesResident = __indirect_glAreTexturesResident;
