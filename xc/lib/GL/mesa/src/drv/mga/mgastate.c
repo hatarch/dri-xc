@@ -733,10 +733,13 @@ void mgaEmitHwStateLocked( mgaContextPtr mmesa )
       mmesa->dirty |= MGA_UPLOAD_TEX1|MGA_UPLOAD_TEX0;
    }
 
-   mmesa->sarea->WarpPipe = mmesa->vertex_format;
-   mmesa->sarea->vertexsize = mmesa->vertex_size;
-   mmesa->sarea->dirty |= mmesa->dirty;
+   if (mmesa->dirty & MGA_UPLOAD_PIPE) {
+      mmesa->sarea->wacceptseq = mmesa->hw_primitive;
+      mmesa->sarea->WarpPipe = mmesa->vertex_format;
+      mmesa->sarea->vertexsize = mmesa->vertex_size;
+   }
 
+   mmesa->sarea->dirty |= mmesa->dirty;
    mmesa->dirty &= (MGA_UPLOAD_CLIPRECTS|MGA_WAIT_AGE);
 }
 

@@ -43,7 +43,6 @@
 #include "mgastate.h"
 
 
-static void mgaRasterPrimitive( GLcontext *ctx, GLenum prim );
 static void mgaRenderPrimitive( GLcontext *ctx, GLenum prim );
 
 /***********************************************************************
@@ -405,7 +404,7 @@ static struct {
  ***********************************************************************/
 
 #define RASTERIZE(x) if (mmesa->raster_primitive != x) \
-                        mgaRasterPrimitive( ctx, x )
+                        mgaRasterPrimitive( ctx, x, MGA_WA_TRIANGLES )
 #define RENDER_PRIMITIVE mmesa->render_primitive
 #define IND MGA_FALLBACK_BIT
 #define TAG(x) x
@@ -592,35 +591,17 @@ static void init_rast_tab( void )
 /**********************************************************************/
 
 
-/* Accelerate vertex buffer rendering when renderindex == 0 and
- * there is no clipping.
- *
- * Could take this a *lot* further by emiting strips directly as
- * strips, doing rastersetup directly into dma buffers, etc.  See
- * mgarender.c for an implementation.
- */
-
-
-/* Vertices, no clipping.
- */
 #define VERT(x) (mgaVertex *)(vertptr + ((x)<<vertshift))
-
 #define RENDER_POINTS( start, count )		\
    for ( ; start < count ; start++)		\
       mga_draw_point( mmesa, VERT(ELT(start)) );
-
 #define RENDER_LINE( v0, v1 ) \
    mga_draw_line( mmesa, VERT(v0), VERT(v1) )
-
 #define RENDER_TRI( v0, v1, v2 )  \
    mga_draw_triangle( mmesa, VERT(v0), VERT(v1), VERT(v2) )
-
 #define RENDER_QUAD( v0, v1, v2, v3 ) \
    mga_draw_quad( mmesa, VERT(v0), VERT(v1), VERT(v2), VERT(v3) )
-
-
 #define INIT(x) mgaRenderPrimitive( ctx, x )
-
 #undef LOCAL_VARS
 #define LOCAL_VARS						\
     mgaContextPtr mmesa = MGA_CONTEXT(ctx);			\
@@ -628,26 +609,17 @@ static void init_rast_tab( void )
     const GLuint vertshift = mmesa->vertex_stride_shift;       	\
     const GLuint * const elt = TNL_CONTEXT(ctx)->vb.Elts;	\
     (void) elt;
-
 #define RESET_STIPPLE 
 #define RESET_OCCLUSION 
 #define PRESERVE_VB_DEFS
-
-/* Verts, no clipping.
- */
 #define ELT(x) x
 #define TAG(x) mga_##x##_verts
 #include "tnl/t_vb_rendertmp.h"
-
-
-/* Elts, no clipping.
- */
 #undef ELT
 #undef TAG
 #define TAG(x) mga_##x##_elts
 #define ELT(x) elt[x]
 #include "tnl/t_vb_rendertmp.h"
-
 
 
 /**********************************************************************/
@@ -844,7 +816,7 @@ static GLenum reduced_prim[GL_POLYGON+1] = {
 /* Always called between RenderStart and RenderFinish --> We already
  * hold the lock.
  */
-static void mgaRasterPrimitive( GLcontext *ctx, GLenum prim )
+void mgaRasterPrimitive( GLcontext *ctx, GLenum prim, GLuint hwprim )
 {
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
 
@@ -853,6 +825,7 @@ static void mgaRasterPrimitive( GLcontext *ctx, GLenum prim )
 
    FLUSH_BATCH( mmesa );
    mmesa->raster_primitive = prim;
+   mmesa->hw_primitive = hwprim;
    mgaUpdateCull(ctx);   
 
    if (ctx->Polygon.StippleFlag && mmesa->haveHwStipple)
@@ -887,7 +860,7 @@ static void mgaRenderPrimitive( GLcontext *ctx, GLenum prim )
       return;
        
    if (mmesa->raster_primitive != rprim) {
-      mgaRasterPrimitive( ctx, rprim );
+      mgaRasterPrimitive( ctx, rprim, MGA_WA_TRIANGLES );
    }
 }
 

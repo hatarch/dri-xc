@@ -62,6 +62,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		mgadd.c \
 		mgaioctl.c \
 		mgapixel.c \
+		mgarender.c \
 		mgaspan.c \
 		mgastate.c \
 		mgatex.c \
@@ -76,6 +77,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		mgadd.o \
 		mgaioctl.o \
 		mgapixel.o \
+		mgarender.o \
 		mgaspan.o \
 		mgastate.o \
 		mgatex.o \

@@ -87,12 +87,11 @@ static struct {
 
 			       
 #define VERTEX mgaVertex
-#define GET_VIEWPORT_MAT() 0
+#define GET_VIEWPORT_MAT() MGA_CONTEXT(ctx)->hw_viewport
 #define GET_TEXSOURCE(n)  n
 #define GET_VERTEX_FORMAT() MGA_CONTEXT(ctx)->vertex_format
 #define GET_VERTEX_STORE() MGA_CONTEXT(ctx)->verts
 #define GET_VERTEX_STRIDE_SHIFT() MGA_CONTEXT(ctx)->vertex_stride_shift
-#define INVALIDATE_STORED_VERTICES() 
 
 #define HAVE_HW_VIEWPORT    0
 #define HAVE_HW_DIVIDE      0

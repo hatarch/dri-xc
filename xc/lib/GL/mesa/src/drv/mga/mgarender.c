@@ -51,27 +51,49 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "mgacontext.h"
 #include "mgatris.h"
 #include "mgastate.h"
+#include "mgaioctl.h"
 #include "mgavb.h"
 
 #define HAVE_POINTS      0
 #define HAVE_LINES       0
 #define HAVE_LINE_STRIPS 0
 #define HAVE_TRIANGLES   1
-#define HAVE_TRI_STRIPS  0	/* mga can, but requires kernel changes. */
-#define HAVE_TRI_FANS    0	/* mga can, ditto (postpone for trunk merge). */
+#define HAVE_TRI_STRIPS  1
+#define HAVE_TRI_STRIP_1 0
+#define HAVE_TRI_FANS    1
 #define HAVE_POLYGONS    0
 #define HAVE_QUADS       0
 #define HAVE_QUAD_STRIPS 0
 
 #define HAVE_ELTS        0	/* for now */
 
-#define EMIT_VERTS( ctx, j, nr ) mga_emit_contiguous_verts(ctx, j, (j)+(nr))
+static void mgaDmaPrimitive( GLcontext *ctx, GLenum prim )
+{
+   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
+   GLuint hwprim;
 
-#define LOCAL_VARS mgaContextPtr mmesa = MGA_CONTEXT(ctx) 
-#define GET_CURRENT_VB_MAX_VERTS() 0 /* fix me */
-#define GET_SUBSEQUENT_VB_MAX_VERTS() MGA_BUFFER_SIZE / (mmesa->vertex_size * 4);
+   switch (prim) {
+   case GL_TRIANGLES:
+      hwprim = MGA_WA_TRIANGLES;
+      break;
+   case GL_TRIANGLE_STRIP:
+      if (mmesa->vertex_size == 8)
+	 hwprim = MGA_WA_TRISTRIP_T0;
+      else
+	 hwprim = MGA_WA_TRISTRIP_T0T1;
+      break;
+   case GL_TRIANGLE_FAN:
+      if (mmesa->vertex_size == 8)
+	 hwprim = MGA_WA_TRIFAN_T0;
+      else
+	 hwprim = MGA_WA_TRIFAN_T0T1;
+      break;
+   default:
+      return;
+   }
 
-#define INIT( prim ) mgaRenderRasterPrimitive( ctx, prim )
+   mgaRasterPrimitive( ctx, GL_TRIANGLES, hwprim );
+}
 
 static void VERT_FALLBACK( GLcontext *ctx, GLuint start, GLuint count, 
 			   GLuint flags )
@@ -81,6 +103,22 @@ static void VERT_FALLBACK( GLcontext *ctx, GLuint start, GLuint count,
    ctx->Driver.RenderTabVerts[flags&PRIM_MODE_MASK]( ctx, start, count, flags );
    MGA_CONTEXT(ctx)->setupnewinputs |= VERT_CLIP;
 }
+
+#define LOCAL_VARS mgaContextPtr mmesa = MGA_CONTEXT(ctx) 
+#define INIT( prim ) do {			\
+   if (0) fprintf(stderr, "%s\n", __FUNCTION__);	\
+   FLUSH_BATCH(mmesa);				\
+   mgaDmaPrimitive( ctx, prim );		\
+} while (0)
+#define NEW_PRIMITIVE()  FLUSH_BATCH( mmesa )
+#define FIRE_VERTICES()  FLUSH_BATCH( mmesa )
+#define GET_CURRENT_VB_MAX_VERTS() \
+   0 /* fix me */
+#define GET_SUBSEQUENT_VB_MAX_VERTS() \
+   MGA_DMA_BUF_SZ / (mmesa->vertex_size * 4)
+#define EMIT_VERTS( ctx, j, nr ) \
+   mga_emit_contiguous_verts(ctx, j, (j)+(nr))
+
  
 #define TAG(x) mga_##x
 #include "tnl_dd/t_dd_dmatmp.h"
@@ -112,14 +150,15 @@ static GLboolean mga_run_render( GLcontext *ctx,
    if (ctx->Driver.BuildProjectedVertices == mgaValidateBuildProjVerts) 
       mgaValidateBuildProjVerts( ctx, 0, 0, 0 );
 
-   mmesa->SetupNewInputs = VERT_CLIP;      
+   mmesa->setupnewinputs = VERT_CLIP;      
 
    for (i = 0 ; !(flags & PRIM_LAST) ; i += length)
    {
       flags = VB->Primitive[i];
       length= VB->PrimitiveLength[i];	
       if (length)
-	 mga_render_tab[flags & PRIM_MODE_MASK]( ctx, i, i + length, flags );
+	 mga_render_tab_verts[flags & PRIM_MODE_MASK]( ctx, i, i + length,
+						       flags );
    } 
 
    ctx->Driver.RenderFinish( ctx );

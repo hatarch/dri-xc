@@ -155,8 +155,10 @@ struct mga_context_t {
    unsigned int setupnewinputs;
    unsigned int setupindex;
    unsigned int renderindex;
-   GLenum render_primitive;
+   
+   GLuint hw_primitive;
    GLenum raster_primitive;
+   GLenum render_primitive;
 
    char *verts;
    GLint vertex_stride_shift;
@@ -285,5 +287,12 @@ static __inline__ GLuint mgaPackColor(GLuint cpp,
  */
 #define SUBPIXEL_X (-0.5F)
 #define SUBPIXEL_Y (-0.5F + 0.125)
+
+
+#define MGA_WA_TRIANGLES     0x18000000
+#define MGA_WA_TRISTRIP_T0   0x02010200
+#define MGA_WA_TRIFAN_T0     0x01000408
+#define MGA_WA_TRISTRIP_T0T1 0x02010400
+#define MGA_WA_TRIFAN_T0T1   0x01000810
 
 #endif
