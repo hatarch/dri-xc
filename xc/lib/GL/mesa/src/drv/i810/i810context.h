@@ -52,7 +52,8 @@ typedef struct i810_texture_object_t *i810TextureObjectPtr;
 #define I810_FALLBACK_LOGICOP        0x40
 #define I810_FALLBACK_RENDERMODE     0x80
 #define I810_FALLBACK_STENCIL        0x100
-#define I810_FALLBACK_BLEND          0x200
+#define I810_FALLBACK_BLEND_EQ       0x200
+#define I810_FALLBACK_BLEND_FUNC     0x400
 
 
 #ifndef PCI_CHIP_I810				 
@@ -173,7 +174,7 @@ struct i810_context_t {
    int ctxAge;
    int dirtyAge;
 
-   int scissor;
+   GLboolean scissor;
    drm_clip_rect_t draw_rect;
    drm_clip_rect_t scissor_rect;
 

@@ -66,7 +66,7 @@ static void i810AlphaFunc(GLcontext *ctx, GLenum func, GLchan ref)
 static void i810BlendEquation(GLcontext *ctx, GLenum mode) 
 {
    /* Can only do GL_ADD equation in hardware */
-   FALLBACK( I810_CONTEXT(ctx), I810_FALLBACK_BLEND, mode != GL_FUNC_ADD_EXT);
+   FALLBACK( I810_CONTEXT(ctx), I810_FALLBACK_BLEND_EQ, mode != GL_FUNC_ADD_EXT);
 
    /* BlendEquation sets ColorLogicOpEnabled in an unexpected 
     * manner.  
@@ -91,7 +91,7 @@ static void i810BlendFunc(GLcontext *ctx, GLenum sfactor, GLenum dfactor)
    case GL_ONE_MINUS_SRC_ALPHA: a |= SDM_SRC_INV_SRC_ALPHA; break;
    case GL_DST_ALPHA:           a |= SDM_SRC_ONE; break;
    case GL_ONE_MINUS_DST_ALPHA: a |= SDM_SRC_ZERO; break;
-   case GL_SRC_ALPHA_SATURATE:  a |= SDM_SRC_SRC_ALPHA; break;
+   case GL_SRC_ALPHA_SATURATE:  /*a |= SDM_SRC_SRC_ALPHA; break;*/
    case GL_CONSTANT_COLOR:
    case GL_ONE_MINUS_CONSTANT_COLOR:
    case GL_CONSTANT_ALPHA:
@@ -121,7 +121,7 @@ static void i810BlendFunc(GLcontext *ctx, GLenum sfactor, GLenum dfactor)
       return;      
    }
 
-   FALLBACK( imesa, I810_FALLBACK_BLEND, fallback);
+   FALLBACK( imesa, I810_FALLBACK_BLEND_FUNC, fallback);
    if (!fallback) {
       I810_STATECHANGE(imesa, I810_UPLOAD_CTX);
       imesa->Setup[I810_CTXREG_SDM] &= ~(SDM_SRC_MASK|SDM_DST_MASK);
@@ -248,13 +248,13 @@ static void i810Scissor( GLcontext *ctx, GLint x, GLint y,
 
    if (ctx->Scissor.Enabled) {
       I810_FIREVERTICES(imesa);	/* don't pipeline cliprect changes */
-      imesa->upload_cliprects = 1;
+      imesa->upload_cliprects = GL_TRUE;
    }
 
    imesa->scissor_rect.x1 = x;
-   imesa->scissor_rect.y1 = imesa->driDrawable->h - (y+h);
-   imesa->scissor_rect.x2 = x + w - 1;
-   imesa->scissor_rect.y2 = imesa->driDrawable->h - y - 1;
+   imesa->scissor_rect.y1 = imesa->driDrawable->h - (y + h);
+   imesa->scissor_rect.x2 = x + w;
+   imesa->scissor_rect.y2 = imesa->driDrawable->h - y;
 }
 
 
@@ -284,7 +284,6 @@ static GLboolean i810SetDrawBuffer(GLcontext *ctx, GLenum mode )
       I810_STATECHANGE(imesa, I810_UPLOAD_BUFFERS);
       imesa->BufferSetup[I810_DESTREG_DI1] = (imesa->i810Screen->fbOffset | 
 					      imesa->i810Screen->backPitchBits);
-
       imesa->drawMap = (char *)imesa->driScreen->pFB;
       imesa->readMap = (char *)imesa->driScreen->pFB;
       i810XMesaSetFrontClipRects( imesa );
@@ -505,8 +504,11 @@ static void i810Enable(GLcontext *ctx, GLenum cap, GLboolean state)
 	 imesa->Setup[I810_CTXREG_B1] |= B1_Z_TEST_ENABLE;
       break;
    case GL_SCISSOR_TEST:
+      /* XXX without these next two lines, conform's scissor test fails */
+      I810_STATECHANGE(imesa, I810_UPLOAD_CTX);
+      I810_STATECHANGE(imesa, I810_UPLOAD_BUFFERS);
       I810_FIREVERTICES(imesa);	/* don't pipeline cliprect changes */
-      imesa->upload_cliprects = 1;
+      imesa->upload_cliprects = GL_TRUE;
       imesa->scissor = state;
       break;
    case GL_POLYGON_STIPPLE:      

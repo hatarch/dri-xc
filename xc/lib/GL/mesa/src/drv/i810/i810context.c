@@ -215,7 +215,7 @@ i810CreateContext( Display *dpy, GLvisual *mesaVis,
    imesa->stipple_in_hw = 1;
    imesa->renderindex = ~0;	
    imesa->dirty = I810_UPLOAD_CTX|I810_UPLOAD_BUFFERS;
-   imesa->upload_cliprects = 1;
+   imesa->upload_cliprects = GL_TRUE;
 
    make_empty_list(&imesa->TexObjList);
    make_empty_list(&imesa->SwappedOut);
@@ -271,7 +271,7 @@ void i810XMesaSetFrontClipRects( i810ContextPtr imesa )
    imesa->drawY = dPriv->y;
 
    i810EmitDrawingRectangle( imesa );
-   imesa->upload_cliprects = 1;
+   imesa->upload_cliprects = GL_TRUE;
 }
 
 
@@ -293,7 +293,7 @@ void i810XMesaSetBackClipRects( i810ContextPtr imesa )
    }
 
    i810EmitDrawingRectangle( imesa );
-   imesa->upload_cliprects = 1;
+   imesa->upload_cliprects = GL_TRUE;
 }
 
 
@@ -390,7 +390,7 @@ void i810GetLock( i810ContextPtr imesa, GLuint flags )
     * KW: now emit full state at start of each buffer anyway
     */
    if (sarea->ctxOwner != me) {
-      imesa->upload_cliprects = 1;
+      imesa->upload_cliprects = GL_TRUE;
       if (imesa->primnr) {
 	 imesa->prim[0].dirty = I810_UPLOAD_CTX|I810_UPLOAD_BUFFERS;
 	 if (imesa->state_tex[0][0]) imesa->prim[0].dirty |= I810_UPLOAD_TEX0;

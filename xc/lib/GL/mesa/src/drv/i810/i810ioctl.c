@@ -129,7 +129,7 @@ static void i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
       }
 
       UNLOCK_HARDWARE( imesa );
-      imesa->upload_cliprects = 1;
+      imesa->upload_cliprects = GL_TRUE;
    }
 
    if (mask) 
@@ -179,7 +179,7 @@ void i810CopyBuffer( i810ContextPtr imesa )
    }
 
    imesa->lastSwap = tmp;
-   imesa->upload_cliprects = 1;
+   imesa->upload_cliprects = GL_TRUE;
 }
 
 
@@ -439,7 +439,7 @@ void i810FlushPrimsLocked( i810ContextPtr imesa )
       vertex.copy_size = 0;
    }
    else if (nbox > I810_NR_SAREA_CLIPRECTS) {      
-      imesa->upload_cliprects = 1;
+      imesa->upload_cliprects = GL_TRUE;
 
       /* Have already ensured that sarea->state[0] is a full mirror of
        * the initial state...  This is also needed for recovery from
@@ -520,7 +520,7 @@ void i810FlushPrimsLocked( i810ContextPtr imesa )
    imesa->vertex_last_prim = 0;
    imesa->primnr = 0;
    imesa->statenr = 0;
-   imesa->upload_cliprects = 0;
+   imesa->upload_cliprects = GL_FALSE;
 }
 
 void i810FlushPrimsGetBuffer( i810ContextPtr imesa )
