@@ -340,6 +340,12 @@ struct __DRIscreenPrivateRec {
     /* If we're in full screen mode (via DRIOpenFullScreen), this points
        to the drawable that was bound.  Otherwise, this is NULL. */
     __DRIdrawablePrivate *fullscreen;
+
+    /*
+    ** Number of visuals (configs) for this screen, and a pointer to them.
+    */
+    int numConfigs;
+    __GLXvisualConfig *configs;
 };
 
 
