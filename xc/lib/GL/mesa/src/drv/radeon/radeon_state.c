@@ -413,7 +413,6 @@ static void radeonLineStipple( GLcontext *ctx, GLint factor, GLushort pattern )
 
    rmesa->state.line.re_line_pattern = ((((GLuint)factor & 0xff) << 16) |
 					((GLuint)pattern));
-   rmesa->state.line.re_line_state = 0;
 }
 
 
@@ -992,16 +991,12 @@ static void radeonEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       break;
 
    case GL_LINE_STIPPLE:
-#if 0
-      /* FIXME: This is non-conformant at the moment...
-       */
       RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
       if ( state ) {
 	 rmesa->state.context.pp_cntl |=  RADEON_PATTERN_ENABLE;
       } else {
 	 rmesa->state.context.pp_cntl &= ~RADEON_PATTERN_ENABLE;
       }
-#endif
       break;
 
    case GL_COLOR_LOGIC_OP:
@@ -1259,16 +1254,15 @@ void radeonInitState( radeonContextPtr rmesa )
    rmesa->state.setup.se_cntl_status = (RADEON_VC_NO_SWAP |
 					RADEON_TCL_BYPASS);
 
+   rmesa->state.line.re_line_pattern = ((0x0000 & RADEON_PATTERN_MASK) |
+					(0 << RADEON_REPEAT_COUNT_SHIFT) |
+					(0 << RADEON_PATTERN_START_SHIFT) |
+					RADEON_PATTERN_LITTLE_BIT_ORDER);
 
-   rmesa->state.line.re_line_pattern = ((0x0000 & RADEON_LINE_PATTERN_MASK) |
-					(0 << RADEON_LINE_REPEAT_COUNT_SHIFT) |
-					(0 << RADEON_LINE_PATTERN_START_SHIFT) |
-					RADEON_LINE_PATTERN_LITTLE_BIT_ORDER);
+   rmesa->state.line.re_line_state = ((0 << RADEON_CURRENT_PTR_SHIFT) |
+				      (1 << RADEON_CURRENT_COUNT_SHIFT));
 
-   rmesa->state.line.re_line_state = ((0 << RADEON_LINE_CURRENT_PTR_SHIFT) |
-				      (0 << RADEON_LINE_CURRENT_COUNT_SHIFT));
-
-   rmesa->state.line.se_line_width = 0x1;
+   rmesa->state.line.se_line_width = (1 << 4);
 
    rmesa->state.bumpmap.pp_lum_matrix = 0x00000000;
    rmesa->state.bumpmap.pp_rot_matrix_0 = 0x00000000;

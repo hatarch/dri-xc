@@ -181,8 +181,9 @@ static GLboolean radeon_run_render( GLcontext *ctx,
    if (rmesa->dma.retained && (!VB->Elts || stage->changed_inputs))
       radeonReleaseRetainedBuffer( rmesa );
 
-   if (VB->ClipOrMask || rmesa->RenderIndex != 0)
-      return GL_TRUE;		/* don't handle clipping here */
+				/* GH: THIS IS A HACK!!! */
+   if (VB->ClipOrMask || rmesa->RenderIndex != 0 || ctx->Line.StippleFlag)
+      return GL_TRUE;		/* don't handle clipping or stipple here */
 
    if (VB->Elts) {
       tab = TAG(render_tab_elts);

@@ -67,6 +67,7 @@ static const GLuint hw_prim[GL_POLYGON+1] = {
 
 static void radeonRasterPrimitive( GLcontext *ctx, GLuint hwprim );
 static void radeonRenderPrimitive( GLcontext *ctx, GLenum prim );
+static void radeonResetLineStipple( GLcontext *ctx );
 
 
 /***********************************************************************
@@ -400,12 +401,13 @@ radeon_fallback_point( radeonContextPtr rmesa,
 } while (0)
 #undef LOCAL_VARS
 #define LOCAL_VARS						\
-    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);		\
-    const GLuint shift = rmesa->vertex_stride_shift;		\
-    const char *radeonverts = (char *)rmesa->verts;		\
-    const GLuint * const elt = TNL_CONTEXT(ctx)->vb.Elts;	\
-    (void) elt;
-#define RESET_STIPPLE
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);		\
+   const GLuint shift = rmesa->vertex_stride_shift;		\
+   const char *radeonverts = (char *)rmesa->verts;		\
+   const GLuint * const elt = TNL_CONTEXT(ctx)->vb.Elts;	\
+   const GLboolean stipple = ctx->Line.StippleFlag;		\
+   (void) elt; (void) stipple;
+#define RESET_STIPPLE	if ( stipple ) radeonResetLineStipple( ctx );
 #define RESET_OCCLUSION
 #define PRESERVE_VB_DEFS
 #define ELT(x) (x)
@@ -476,13 +478,11 @@ static void radeonFastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 /*                    Choose render functions                         */
 /**********************************************************************/
 
-#define _RADEON_NEW_RENDER_STATE (_DD_NEW_LINE_STIPPLE |	\
-			          _DD_NEW_TRI_UNFILLED |	\
-			          _DD_NEW_TRI_LIGHT_TWOSIDE)	\
-
+#define _RADEON_NEW_RENDER_STATE (_DD_NEW_TRI_LIGHT_TWOSIDE |		\
+			          _DD_NEW_TRI_UNFILLED)
 
 #define POINT_FALLBACK (0)
-#define LINE_FALLBACK (DD_LINE_STIPPLE)
+#define LINE_FALLBACK (0)
 #define TRI_FALLBACK (0)
 #define ANY_FALLBACK_FLAGS (POINT_FALLBACK|LINE_FALLBACK|TRI_FALLBACK)
 #define ANY_RASTER_FLAGS (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED)
@@ -608,7 +608,10 @@ static void radeonRenderFinish( GLcontext *ctx )
 
 static void radeonResetLineStipple( GLcontext *ctx )
 {
-   _swrast_ResetLineStipple( ctx );
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_LINE );
+   /* FIXME: Do we still need to call the swrast function?
+    */
 }
 
 

@@ -1045,16 +1045,15 @@ static void RADEONDRISAREAInit(ScreenPtr pScreen,
    state->setup.se_cntl_status = (RADEON_VC_NO_SWAP |
 				  RADEON_TCL_BYPASS);
 
+   state->line.re_line_pattern = ((0x0000 & RADEON_PATTERN_MASK) |
+				  (0 << RADEON_REPEAT_COUNT_SHIFT) |
+				  (0 << RADEON_PATTERN_START_SHIFT) |
+				  RADEON_PATTERN_LITTLE_BIT_ORDER);
 
-   state->line.re_line_pattern = ((0x0000 & RADEON_LINE_PATTERN_MASK) |
-				  (0 << RADEON_LINE_REPEAT_COUNT_SHIFT) |
-				  (0 << RADEON_LINE_PATTERN_START_SHIFT) |
-				  RADEON_LINE_PATTERN_LITTLE_BIT_ORDER);
+   state->line.re_line_state = ((0 << RADEON_CURRENT_PTR_SHIFT) |
+				(1 << RADEON_CURRENT_COUNT_SHIFT));
 
-   state->line.re_line_state = ((0 << RADEON_LINE_CURRENT_PTR_SHIFT) |
-				(0 << RADEON_LINE_CURRENT_COUNT_SHIFT));
-
-   state->line.se_line_width = 0x1;
+   state->line.se_line_width = (1 << 4);
 
    state->bumpmap.pp_lum_matrix = 0x00000000;
    state->bumpmap.pp_rot_matrix_0 = 0x00000000;

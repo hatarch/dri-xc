@@ -1395,15 +1395,15 @@
 #       define RADEON_Z_WRITE_ENABLE             (1  << 30)
 #       define RADEON_Z_DECOMPRESSION_ENABLE     (1  << 31)
 #define RADEON_RE_LINE_PATTERN              0x1cd0
-#       define RADEON_LINE_PATTERN_MASK             0x0000ffff
-#       define RADEON_LINE_REPEAT_COUNT_SHIFT       16
-#       define RADEON_LINE_PATTERN_START_SHIFT      24
-#       define RADEON_LINE_PATTERN_LITTLE_BIT_ORDER (0 << 28)
-#       define RADEON_LINE_PATTERN_BIG_BIT_ORDER    (1 << 28)
-#       define RADEON_LINE_PATTERN_AUTO_RESET       (1 << 29)
+#       define RADEON_PATTERN_MASK		0x0000ffff
+#       define RADEON_REPEAT_COUNT_SHIFT	16
+#       define RADEON_PATTERN_START_SHIFT	24
+#       define RADEON_PATTERN_LITTLE_BIT_ORDER	(0 << 28)
+#       define RADEON_PATTERN_BIG_BIT_ORDER	(1 << 28)
+#       define RADEON_PATTERN_AUTO_RESET	(1 << 29)
 #define RADEON_RE_LINE_STATE                0x1cd4
-#       define RADEON_LINE_CURRENT_PTR_SHIFT   0
-#       define RADEON_LINE_CURRENT_COUNT_SHIFT 8
+#       define RADEON_CURRENT_PTR_SHIFT		0
+#       define RADEON_CURRENT_COUNT_SHIFT	8
 #define RADEON_RE_MISC                      0x26c4
 #       define RADEON_STIPPLE_COORD_MASK       0x1f
 #       define RADEON_STIPPLE_X_OFFSET_SHIFT   0
