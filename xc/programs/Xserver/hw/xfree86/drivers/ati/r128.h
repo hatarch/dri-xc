@@ -501,7 +501,7 @@ do {									\
       xf86DrvMsg( pScrn->scrnIndex, X_INFO,				\
 		  "   OUT_RING( 0x%08x )\n", (unsigned int)(x) );	\
    }									\
-   __head[__count++] = (x);						\
+   MMIO_OUT32(&__head[__count++], 0, (x));				\
 } while (0)
 
 #define OUT_RING_REG( reg, val )					\
