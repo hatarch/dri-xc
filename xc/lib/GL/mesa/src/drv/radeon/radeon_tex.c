@@ -43,6 +43,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "colormac.h"
 #include "mmath.h"
 #include "macros.h"
+#include "texstore.h"
 #include "simple_list.h"
 #include "enums.h"
 #include "mem.h"
@@ -113,82 +114,79 @@ static void radeonTexEnv( GLcontext *ctx, GLenum target,
    }
 }
 
-
-static GLboolean radeonTexImage1D( GLcontext *ctx, GLenum target, GLint level,
-				     GLenum format, GLenum type, 
-				     const GLvoid *pixels,
-				     const struct gl_pixelstore_attrib *pack,
-				     struct gl_texture_object *texObj,
-				     struct gl_texture_image *texImage,
-				     GLboolean *retainInternalCopy )
+static void radeonTexImage1D( GLcontext *ctx, GLenum target, GLint level,
+			    GLint internalFormat,
+			    GLint width, GLint border,
+			    GLenum format, GLenum type, const GLvoid *pixels,
+			    const struct gl_pixelstore_attrib *packing,
+			    struct gl_texture_object *texObj,
+			    struct gl_texture_image *texImage )
 {
    radeonTexObjPtr t = (radeonTexObjPtr) texObj->DriverData;
    if (t) {
       radeonSwapOutTexObj( RADEON_CONTEXT(ctx), t );
    }
-
-   *retainInternalCopy = GL_TRUE;
-   return GL_TRUE;
+   _mesa_store_teximage1d( ctx, target, level, internalFormat,
+			   width, border, format, type,
+			   pixels, packing, texObj, texImage );
 }
 
-static GLboolean radeonTexSubImage1D( GLcontext *ctx, 
-					GLenum target,
-					GLint level,	
-					GLint xoffset,
-					GLsizei width,
-					GLenum format, GLenum type,
-					const GLvoid *pixels,
-					const struct gl_pixelstore_attrib *pack,
-					struct gl_texture_object *texObj,
-					struct gl_texture_image *texImage )
-{
-   /* Mesa semantics for this call don't seem usable.  What the driver
-    * needs is for mesa to update the local copy of the teximage and
-    * recall this function.  Instead it updates the local copy and
-    * calls radeonTexImage(), so we can never download partial
-    * textures.
-    *
-    * Need an internal call to do the partial update?  
-    */
-   return GL_FALSE;
-}
-
-static GLboolean radeonTexImage2D( GLcontext *ctx, GLenum target, GLint level,
-				     GLenum format, GLenum type, 
-				     const GLvoid *pixels,
-				     const struct gl_pixelstore_attrib *pack,
-				     struct gl_texture_object *texObj,
-				     struct gl_texture_image *texImage,
-				     GLboolean *retainInternalCopy )
+static void radeonTexSubImage1D( GLcontext *ctx, 
+			       GLenum target,
+			       GLint level,	
+			       GLint xoffset,
+			       GLsizei width,
+			       GLenum format, GLenum type,
+			       const GLvoid *pixels,
+			       const struct gl_pixelstore_attrib *packing,
+			       struct gl_texture_object *texObj,
+			       struct gl_texture_image *texImage )
 {
    radeonTexObjPtr t = (radeonTexObjPtr) texObj->DriverData;
    if (t) {
       radeonSwapOutTexObj( RADEON_CONTEXT(ctx), t );
    }
+   _mesa_store_texsubimage1d(ctx, target, level, xoffset, width, 
+			     format, type, pixels, packing, texObj, texImage);
 
-   *retainInternalCopy = GL_TRUE;
-   return GL_TRUE;
 }
 
-static GLboolean radeonTexSubImage2D( GLcontext *ctx, 
-					GLenum target,
-					GLint level,	
-					GLint xoffset, GLint yoffset,
-					GLsizei width, GLsizei height,
-					GLenum format, GLenum type,
-					const GLvoid *pixels,
-					const struct gl_pixelstore_attrib *pack,
-					struct gl_texture_object *texObj,
-					struct gl_texture_image *texImage )
+static void radeonTexImage2D( GLcontext *ctx, GLenum target, GLint level,
+			    GLint internalFormat,
+			    GLint width, GLint height, GLint border,
+			    GLenum format, GLenum type, const GLvoid *pixels,
+			    const struct gl_pixelstore_attrib *packing,
+			    struct gl_texture_object *texObj,
+			    struct gl_texture_image *texImage )
 {
-   /* Mesa semantics for this call are broken.  What the driver needs
-    * is for mesa to update the local copy of the teximage and recall
-    * this function.  Instead it updates the local copy and calls
-    * radeonTexImage(), so we can never download partial textures.  
-    *
-    * Need an internal call to do the partial update?
-    */
-   return GL_FALSE;
+   radeonTexObjPtr t = (radeonTexObjPtr) texObj->DriverData;
+   if (t) {
+      radeonSwapOutTexObj( RADEON_CONTEXT(ctx), t );
+   }
+   _mesa_store_teximage2d( ctx, target, level, internalFormat,
+			   width, height, border, format, type,
+			   pixels, packing, texObj, texImage );
+}
+
+static void radeonTexSubImage2D( GLcontext *ctx, 
+			       GLenum target,
+			       GLint level,	
+			       GLint xoffset, GLint yoffset,
+			       GLsizei width, GLsizei height,
+			       GLenum format, GLenum type,
+			       const GLvoid *pixels,
+			       const struct gl_pixelstore_attrib *packing,
+			       struct gl_texture_object *texObj,
+			       struct gl_texture_image *texImage )
+{
+   radeonTexObjPtr t = (radeonTexObjPtr) texObj->DriverData;
+   if (t) {
+      radeonSwapOutTexObj( RADEON_CONTEXT(ctx), t );
+   }
+   _mesa_store_texsubimage2d(ctx, target, level, xoffset, yoffset, width, 
+			     height, format, type, pixels, packing, texObj,
+			     texImage);
+
 }
 
 

@@ -30,6 +30,7 @@
 #include "mem.h"
 #include "simple_list.h"
 #include "enums.h"
+#include "texstore.h"
 
 #include "mm.h"
 #include "i810context.h"
@@ -196,75 +197,72 @@ static void i810TexEnv( GLcontext *ctx, GLenum target,
 } 
 
 #if 0
-static GLboolean i810TexImage1D( GLcontext *ctx, GLenum target, GLint level,
-				     GLenum format, GLenum type, 
-				     const GLvoid *pixels,
-				     const struct gl_pixelstore_attrib *pack,
-				     struct gl_texture_object *texObj,
-				     struct gl_texture_image *texImage,
-				     GLboolean *retainInternalCopy )
+static void i810TexImage1D( GLcontext *ctx, GLenum target, GLint level,
+			    GLint internalFormat,
+			    GLint width, GLint border,
+			    GLenum format, GLenum type, 
+			    const GLvoid *pixels,
+			    const struct gl_pixelstore_attrib *pack,
+			    struct gl_texture_object *texObj,
+			    struct gl_texture_image *texImage )
 {
    i810TextureObjectPtr t = (i810TextureObjectPtr) texObj->DriverData;
    if (t) {
       i810SwapOutTexObj( imesa, t );
    }
-
-   *retainInternalCopy = GL_TRUE;
-   return GL_TRUE;
 }
 
-static GLboolean i810TexSubImage1D( GLcontext *ctx, 
-					GLenum target,
-					GLint level,	
-					GLint xoffset,
-					GLsizei width,
-					GLenum format, GLenum type,
-					const GLvoid *pixels,
-					const struct gl_pixelstore_attrib *pack,
-					struct gl_texture_object *texObj,
-					struct gl_texture_image *texImage )
+static void i810TexSubImage1D( GLcontext *ctx, 
+			       GLenum target,
+			       GLint level,	
+			       GLint xoffset,
+			       GLsizei width,
+			       GLenum format, GLenum type,
+			       const GLvoid *pixels,
+			       const struct gl_pixelstore_attrib *pack,
+			       struct gl_texture_object *texObj,
+			       struct gl_texture_image *texImage )
 {
-   return GL_FALSE;
 }
 #endif
 
 
-static GLboolean i810TexImage2D( GLcontext *ctx, GLenum target, GLint level,
-				 GLenum format, GLenum type, 
-				 const GLvoid *pixels,
-				 const struct gl_pixelstore_attrib *packing,
-				 struct gl_texture_object *texObj,
-				 struct gl_texture_image *texImage,
-				 GLboolean *retainInternalCopy )
+static void i810TexImage2D( GLcontext *ctx, GLenum target, GLint level,
+			    GLint internalFormat,
+			    GLint width, GLint height, GLint border,
+			    GLenum format, GLenum type, const GLvoid *pixels,
+			    const struct gl_pixelstore_attrib *packing,
+			    struct gl_texture_object *texObj,
+			    struct gl_texture_image *texImage )
 {
    i810TextureObjectPtr t = (i810TextureObjectPtr) texObj->DriverData;
    if (t) {
       i810SwapOutTexObj( I810_CONTEXT(ctx), t );
    }
-
-   *retainInternalCopy = GL_TRUE;
-   return GL_TRUE;
+   _mesa_store_teximage2d( ctx, target, level, internalFormat,
+			   width, height, border, format, type,
+			   pixels, packing, texObj, texImage );
 }
 
-static GLboolean i810TexSubImage2D( GLcontext *ctx, 
-				    GLenum target,
-				    GLint level,	
-				    GLint xoffset, GLint yoffset,
-				    GLsizei width, GLsizei height,
-				    GLenum format, GLenum type,
-				    const GLvoid *pixels,
-				    const struct gl_pixelstore_attrib *packing,
-				    struct gl_texture_object *texObj,
-				    struct gl_texture_image *texImage )
+static void i810TexSubImage2D( GLcontext *ctx, 
+			       GLenum target,
+			       GLint level,	
+			       GLint xoffset, GLint yoffset,
+			       GLsizei width, GLsizei height,
+			       GLenum format, GLenum type,
+			       const GLvoid *pixels,
+			       const struct gl_pixelstore_attrib *packing,
+			       struct gl_texture_object *texObj,
+			       struct gl_texture_image *texImage )
 {
-   /* Mesa semantics for this call are broken.  What the driver needs
-    * is for mesa to update the local copy of the teximage and recall
-    * this function.  Instead it updates the local copy and calls
-    * i810TexImage(), so we can never download partial textures.  
-    *
-    * Need an internal call to do the partial update?
-    */
-   return GL_FALSE;
+   i810TextureObjectPtr t = (i810TextureObjectPtr) texObj->DriverData;
+   if (t) {
+      i810SwapOutTexObj( I810_CONTEXT(ctx), t );
+   }
+   _mesa_store_texsubimage2d(ctx, target, level, xoffset, yoffset, width, 
+			     height, format, type, pixels, packing, texObj,
+			     texImage);
+
 }
 
 
