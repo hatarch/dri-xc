@@ -353,7 +353,9 @@ void r200ChooseVertexState( GLcontext *ctx )
    }
 
    {
-      GLuint se_coord_fmt, needproj;
+      GLuint vte = rmesa->hw.vte.cmd[VTE_SE_VTE_CNTL];
+      GLuint vap = rmesa->hw.vap.cmd[VAP_SE_VAP_CNTL];
+      GLuint needproj;
 
       /* HW perspective divide is a win, but tiny vertex formats are a
        * bigger one.
@@ -361,12 +363,26 @@ void r200ChooseVertexState( GLcontext *ctx )
       if (setup_tab[ind].vertex_format == TINY_VERTEX_FORMAT ||
 	  (ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED))) {
 	 needproj = GL_TRUE;
+	 vte |= R200_VTX_XY_FMT | R200_VTX_Z_FMT;
+	 vte &= ~R200_VTX_W0_FMT;
+	 vap |= R200_VAP_FORCE_W_TO_ONE;
       }
       else {
 	 needproj = GL_FALSE;
+	 vte &= ~(R200_VTX_XY_FMT | R200_VTX_Z_FMT);
+	 vte |= R200_VTX_W0_FMT;
+	 vap &= ~R200_VAP_FORCE_W_TO_ONE;
       }
 
       _tnl_need_projected_coords( ctx, needproj );
+      if (vte != rmesa->hw.vte.cmd[VTE_SE_VTE_CNTL]) {
+	 R200_STATECHANGE( rmesa, vte );
+	 rmesa->hw.vte.cmd[VTE_SE_VTE_CNTL] = vte;
+      }
+      if (vap != rmesa->hw.vap.cmd[VAP_SE_VAP_CNTL]) {
+	 R200_STATECHANGE( rmesa, vap );
+	 rmesa->hw.vap.cmd[VAP_SE_VAP_CNTL] = vap;
+      }
    }
 }
 

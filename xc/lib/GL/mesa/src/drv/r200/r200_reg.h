@@ -169,7 +169,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define     R200_TEX_3_ENABLE                         0x00000080
 #define     R200_TEX_4_ENABLE                         0x00000100
 #define     R200_TEX_5_ENABLE                         0x00000200
-#define     R200_FILTER_ROUND_MODE_MASK                    0x00000400
+#define     R200_FILTER_ROUND_MODE_MASK               0x00000400
 #define     R200_TEX_BLEND_7_ENABLE                   0x00000800
 #define     R200_TEX_BLEND_0_ENABLE                   0x00001000
 #define     R200_TEX_BLEND_1_ENABLE                   0x00002000
@@ -275,14 +275,6 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define     R200_VTX_STQ4_ROUTE__SHIFT                     0x00000018
 #define     R200_VTX_STQ5_ROUTE__SHIFT                     0x0000001a
 /* gap */
-#define R200_RE_MISC                      0x1cc4 
-#define     R200_STIPPLE_COORD_MASK           0x1f
-#define     R200_STIPPLE_X_OFFSET_SHIFT       0
-#define     R200_STIPPLE_X_OFFSET_MASK        (0x1f << 0)
-#define     R200_STIPPLE_Y_OFFSET_SHIFT       8
-#define     R200_STIPPLE_Y_OFFSET_MASK        (0x1f << 8)
-#define     R200_STIPPLE_LITTLE_BIT_ORDER     (0 << 16)
-#define     R200_STIPPLE_BIG_BIT_ORDER        (1 << 16)
 #define R200_RE_STIPPLE_ADDR              0x1cc8
 #define R200_RE_STIPPLE_DATA              0x1cca
 #define R200_RE_LINE_PATTERN              0x1cd0 
@@ -496,7 +488,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define     R200_TEXMAT_1_SHIFT    8
 #define     R200_TEXMAT_2_SHIFT    16
 #define     R200_TEXMAT_3_SHIFT    24
-#define R200_SE_TCL_MATRIX_SEL_4                   0x2340
+#define R200_SE_TCL_MATRIX_SEL_4                   0x2240
 #define     R200_TEXMAT_4_SHIFT    0
 #define     R200_TEXMAT_5_SHIFT    8
 /* gap */
@@ -749,6 +741,14 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R200_RE_TOP_LEFT                  0x26c0 
 #define     R200_RE_LEFT_SHIFT         0
 #define     R200_RE_TOP_SHIFT          16
+#define R200_RE_MISC                      0x26c4 
+#define     R200_STIPPLE_COORD_MASK           0x1f
+#define     R200_STIPPLE_X_OFFSET_SHIFT       0
+#define     R200_STIPPLE_X_OFFSET_MASK        (0x1f << 0)
+#define     R200_STIPPLE_Y_OFFSET_SHIFT       8
+#define     R200_STIPPLE_Y_OFFSET_MASK        (0x1f << 8)
+#define     R200_STIPPLE_LITTLE_BIT_ORDER     (0 << 16)
+#define     R200_STIPPLE_BIG_BIT_ORDER        (1 << 16)
 /* gap */
 #define R200_RE_AUX_SCISSOR_CNTL                   0x26f0
 #define     R200_EXCLUSIVE_SCISSOR_0      0x01000000
@@ -948,7 +948,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R200_PP_TFACTOR_0                 0x2ee0
 #define R200_PP_TFACTOR_1                 0x2ee4
 #define R200_PP_TFACTOR_2                 0x2ee8
-#define R200_PP_TFACTOR_3                 0x2eea
+#define R200_PP_TFACTOR_3                 0x2eec
 #define R200_PP_TFACTOR_4                 0x2ef0
 #define R200_PP_TFACTOR_5                 0x2ef4
 /* gap */

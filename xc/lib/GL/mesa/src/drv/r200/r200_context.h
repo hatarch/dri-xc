@@ -219,6 +219,10 @@ struct r200_state_atom {
 #define SET_RE_CNTL             2 /* replace se_coord_fmt */
 #define SET_STATE_SIZE          3
 
+#define VTE_CMD_0               0
+#define VTE_SE_VTE_CNTL         1
+#define VTE_STATE_SIZE          2
+
 #define LIN_CMD_0               0
 #define LIN_RE_LINE_PATTERN     1
 #define LIN_RE_LINE_STATE       2
@@ -440,6 +444,7 @@ struct r200_hw_state {
     */
    struct r200_state_atom ctx;
    struct r200_state_atom set;
+   struct r200_state_atom vte;
    struct r200_state_atom lin;
    struct r200_state_atom msk;
    struct r200_state_atom vpt;

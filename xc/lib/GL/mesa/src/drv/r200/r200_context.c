@@ -231,7 +231,44 @@ static void r200InitDriverFuncs( GLcontext *ctx )
     ctx->Driver.Bitmap			= NULL;
 }
 
+static void add_debug_flags( const char *debug )
+{
+   if (strstr(debug, "fall")) 
+      R200_DEBUG |= DEBUG_FALLBACKS;
 
+   if (strstr(debug, "tex")) 
+      R200_DEBUG |= DEBUG_TEXTURE;
+
+   if (strstr(debug, "ioctl")) 
+      R200_DEBUG |= DEBUG_IOCTL;
+
+   if (strstr(debug, "prim")) 
+      R200_DEBUG |= DEBUG_PRIMS;
+
+   if (strstr(debug, "vert")) 
+      R200_DEBUG |= DEBUG_VERTS;
+
+   if (strstr(debug, "state")) 
+      R200_DEBUG |= DEBUG_STATE;
+
+   if (strstr(debug, "code")) 
+      R200_DEBUG |= DEBUG_CODEGEN;
+
+   if (strstr(debug, "vfmt") || strstr(debug, "vtxf")) 
+      R200_DEBUG |= DEBUG_VFMT;
+
+   if (strstr(debug, "verb")) 
+      R200_DEBUG |= DEBUG_VERBOSE;
+
+   if (strstr(debug, "dri")) 
+      R200_DEBUG |= DEBUG_DRI;
+
+   if (strstr(debug, "dma")) 
+      R200_DEBUG |= DEBUG_DMA;
+
+   if (strstr(debug, "san")) 
+      R200_DEBUG |= DEBUG_SANITY;
+}
 
 /* Create the device specific context.
  */
@@ -395,44 +432,8 @@ r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
   
 #if DO_DEBUG
    if (getenv("R200_DEBUG"))
-   {
-      const char *debug = getenv("R200_DEBUG");
-      if (strstr(debug, "fall")) 
-         R200_DEBUG |= DEBUG_FALLBACKS;
-
-      if (strstr(debug, "tex")) 
-         R200_DEBUG |= DEBUG_TEXTURE;
-
-      if (strstr(debug, "ioctl")) 
-         R200_DEBUG |= DEBUG_IOCTL;
-
-      if (strstr(debug, "prim")) 
-         R200_DEBUG |= DEBUG_PRIMS;
-
-      if (strstr(debug, "vert")) 
-         R200_DEBUG |= DEBUG_VERTS;
-
-      if (strstr(debug, "state")) 
-         R200_DEBUG |= DEBUG_STATE;
-
-      if (strstr(debug, "code")) 
-         R200_DEBUG |= DEBUG_CODEGEN;
-
-      if (strstr(debug, "vfmt") || strstr(debug, "vtxf")) 
-         R200_DEBUG |= DEBUG_VFMT;
-
-      if (strstr(debug, "verb")) 
-         R200_DEBUG |= DEBUG_VERBOSE;
-
-      if (strstr(debug, "dri")) 
-         R200_DEBUG |= DEBUG_DRI;
-
-      if (strstr(debug, "dma")) 
-         R200_DEBUG |= DEBUG_DMA;
-
-      if (strstr(debug, "san")) 
-         R200_DEBUG |= DEBUG_SANITY;
-   }
+      add_debug_flags( getenv("R200_DEBUG") );
+   add_debug_flags("ioctl,state,sanity,verbose");
 #endif
 
    if (getenv("R200_NO_RAST")) {
@@ -444,7 +445,7 @@ r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
       TCL_FALLBACK(rmesa->glCtx, R200_TCL_FALLBACK_TCL_DISABLE, 1); 
    }
    else {
-      if (!getenv("R200_NO_VTXFMT"))
+      if (1 || !getenv("R200_NO_VTXFMT"))
 	 r200VtxfmtInit( ctx );
 
       _tnl_need_dlist_norm_lengths( ctx, GL_FALSE );

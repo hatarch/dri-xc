@@ -63,12 +63,5 @@ extern void r200Fallback( GLcontext *ctx, GLuint bit, GLboolean mode );
 } while (0)
 
 
-#define MODEL_PROJ 0
-#define MODEL      1
-#define MODEL_IT   2
-#define TEXMAT_0   3
-#define TEXMAT_1   4
-#define TEXMAT_2   5
-
 #endif
 #endif

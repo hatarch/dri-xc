@@ -239,14 +239,15 @@ void r200InitState( r200ContextPtr rmesa )
    ALLOC_STATE( vpt, always, VPT_STATE_SIZE, "VPT/viewport", 0 );
    ALLOC_STATE( vtx, always, VTX_STATE_SIZE, "VTX/vertex", 0 );
    ALLOC_STATE( vap, always, VAP_STATE_SIZE, "VAP/vap", 0 );
+   ALLOC_STATE( vte, always, VTE_STATE_SIZE, "VTE/vte", 0 );
    ALLOC_STATE( msc, always, MSC_STATE_SIZE, "MSC/misc", 0 );
    ALLOC_STATE( zbs, always, ZBS_STATE_SIZE, "ZBS/zbias", 0 );
    ALLOC_STATE( tf, tex_any, TF_STATE_SIZE, "TF/tfactor", 0 );
-   ALLOC_STATE( tex[0], tex0, TEX_STATE_SIZE, "TEX/tex-0", 0 );
+   ALLOC_STATE( tex[0], always, TEX_STATE_SIZE, "TEX/tex-0", 0 );
    ALLOC_STATE( tex[1], tex1, TEX_STATE_SIZE, "TEX/tex-1", 0 );
 
-   ALLOC_STATE( tcl, always, TCL_STATE_SIZE, "TCL/tcl", 1 );
-   ALLOC_STATE( msl, always, MSL_STATE_SIZE, "MSL/matrix-select", 1 );
+   ALLOC_STATE( tcl, tcl, TCL_STATE_SIZE, "TCL/tcl", 1 );
+   ALLOC_STATE( msl, tcl, MSL_STATE_SIZE, "MSL/matrix-select", 1 );
    ALLOC_STATE( tcg, tcl_tex_any, TCG_STATE_SIZE, "TCG/texcoordgen", 1 );
    ALLOC_STATE( mtl[0], tcl_lighting, MTL_STATE_SIZE, "MTL0/material0", 1 );
    ALLOC_STATE( grd, always, GRD_STATE_SIZE, "GRD/guard-band", 1 );
@@ -286,11 +287,11 @@ void r200InitState( r200ContextPtr rmesa )
    rmesa->hw.set.cmd[SET_CMD_0] = cmdpkt(RADEON_EMIT_SE_CNTL);
    rmesa->hw.msc.cmd[MSC_CMD_0] = cmdpkt(RADEON_EMIT_RE_MISC);
    rmesa->hw.tf.cmd[TF_CMD_0]   = cmdpkt(R200_EMIT_TFACTOR_0);
-   rmesa->hw.tex[0].cmd[TEX_CMD_0] = cmdpkt(RADEON_EMIT_PP_TXFILTER_0);
-   rmesa->hw.tex[0].cmd[TEX_CMD_1] = cmdpkt(RADEON_EMIT_PP_BORDER_COLOR_0);
+   rmesa->hw.tex[0].cmd[TEX_CMD_0] = cmdpkt(R200_EMIT_PP_TXFILTER_0);
+   rmesa->hw.tex[0].cmd[TEX_CMD_1] = cmdpkt(R200_EMIT_PP_TXOFFSET_0);
    rmesa->hw.tex[0].cmd[TEX_CMD_2] = cmdpkt(R200_EMIT_PP_TXCBLEND_0);
-   rmesa->hw.tex[1].cmd[TEX_CMD_0] = cmdpkt(RADEON_EMIT_PP_TXFILTER_1);
-   rmesa->hw.tex[1].cmd[TEX_CMD_1] = cmdpkt(RADEON_EMIT_PP_BORDER_COLOR_1);
+   rmesa->hw.tex[1].cmd[TEX_CMD_0] = cmdpkt(R200_EMIT_PP_TXFILTER_1);
+   rmesa->hw.tex[1].cmd[TEX_CMD_1] = cmdpkt(R200_EMIT_PP_TXOFFSET_1);
    rmesa->hw.tex[1].cmd[TEX_CMD_2] = cmdpkt(R200_EMIT_PP_TXCBLEND_1);
    rmesa->hw.zbs.cmd[ZBS_CMD_0] = cmdpkt(RADEON_EMIT_SE_ZBIAS_FACTOR);
    rmesa->hw.tcl.cmd[TCL_CMD_0] = cmdpkt(R200_EMIT_TCL_LIGHT_MODEL_CTL_0);
@@ -299,6 +300,7 @@ void r200InitState( r200ContextPtr rmesa )
    rmesa->hw.msl.cmd[MSL_CMD_0] = cmdpkt(R200_EMIT_MATRIX_SELECT_0);
    rmesa->hw.vap.cmd[VAP_CMD_0] = cmdpkt(R200_EMIT_VAP_CTL);
    rmesa->hw.vtx.cmd[VTX_CMD_0] = cmdpkt(R200_EMIT_VTX_FMT_0);
+   rmesa->hw.vte.cmd[VTE_CMD_0] = cmdpkt(R200_EMIT_VTE_CNTL);
    rmesa->hw.mtl[0].cmd[MTL_CMD_0] = 
       cmdvec( R200_VS_MAT_0_EMISS, 1, 16 );
    rmesa->hw.mtl[0].cmd[MTL_CMD_1] = 
@@ -334,8 +336,6 @@ void r200InitState( r200ContextPtr rmesa )
    /* Initial Harware state:
     */
    rmesa->hw.ctx.cmd[CTX_PP_MISC] = (R200_ALPHA_TEST_PASS |
-				     R200_CHROMA_FUNC_FAIL |
-				     R200_CHROMA_KEY_NEAREST |
 				     R200_RIGHT_HAND_CUBE_OGL);
 
    rmesa->hw.ctx.cmd[CTX_PP_FOG_COLOR] = (R200_FOG_VERTEX |
@@ -356,19 +356,20 @@ void r200InitState( r200ContextPtr rmesa )
        R200_DEPTH_ENDIAN_NO_SWAP);
 
    rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] = (depth_fmt |
-					       R200_Z_TEST_LESS |
+/* 					       R200_Z_TEST_LESS | */
+					       R200_Z_TEST_ALWAYS |
 					       R200_STENCIL_TEST_ALWAYS |
 					       R200_STENCIL_FAIL_KEEP |
 					       R200_STENCIL_ZPASS_KEEP |
 					       R200_STENCIL_ZFAIL_KEEP |
 					       R200_Z_WRITE_ENABLE);
 
-   rmesa->hw.ctx.cmd[CTX_PP_CNTL] = (R200_SCISSOR_ENABLE |
-				     R200_ANTI_ALIAS_NONE);
+   rmesa->hw.ctx.cmd[CTX_PP_CNTL] = (R200_ANTI_ALIAS_NONE 
+ 				     | R200_TEX_BLEND_0_ENABLE 
+      );
 
    rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] = (R200_PLANE_MASK_ENABLE |
-				       color_fmt |
-				       (1<<15));
+				       color_fmt);
 
    rmesa->hw.ctx.cmd[CTX_RB3D_COLOROFFSET] = (rmesa->state.color.drawOffset &
 					      R200_COLOROFFSET_MASK);
@@ -389,6 +390,8 @@ void r200InitState( r200ContextPtr rmesa )
 				     R200_ROUND_MODE_TRUNC |
 				     R200_ROUND_PREC_8TH_PIX);
 
+   rmesa->hw.set.cmd[SET_RE_CNTL] = (/* R200_SCISSOR_ENABLE | */
+				     R200_PERSPECTIVE_ENABLE);
    rmesa->hw.set.cmd[SET_RE_CNTL] = 0;
 
    rmesa->hw.lin.cmd[LIN_RE_LINE_PATTERN] =
@@ -501,36 +504,51 @@ void r200InitState( r200ContextPtr rmesa )
 
    rmesa->hw.vap.cmd[VAP_SE_VAP_CNTL] = 
       (R200_VAP_TCL_ENABLE | 
-       0x9 << R200_VF_VERTEX_NUMBER_SHIFT);
+       R200_VAP_DX_CLIP_SPACE_DEF |
+       0x9 << R200_VAP_VF_MAX_VTX_NUM__SHIFT);
+
+   rmesa->hw.vte.cmd[VTE_SE_VTE_CNTL] = 
+      (R200_VPORT_X_SCALE_ENA |
+       R200_VPORT_Y_SCALE_ENA |
+       R200_VPORT_Z_SCALE_ENA |
+       R200_VPORT_X_OFFSET_ENA |
+       R200_VPORT_Y_OFFSET_ENA |
+       R200_VPORT_Z_OFFSET_ENA); 
+
 
    rmesa->hw.vtx.cmd[VTX_VTXFMT_0] = 
       (R200_VTX_Z0 |
        R200_VTX_W0 |
        (R200_VTX_PK_RGBA << R200_VTX_COLOR_0_SHIFT));	
    rmesa->hw.vtx.cmd[VTX_VTXFMT_1] = 0;
-   rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_0] = 
+   rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_0] =
       (R200_VTX_Z0 |
        R200_VTX_W0 |
        (R200_VTX_PK_RGBA << R200_VTX_COLOR_0_SHIFT));	
    rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_1] = 0;
+
 						   
 
 
    /* Matrix selection */
    rmesa->hw.msl.cmd[MSL_MATRIX_SELECT_0] = 
-      (MODEL << R200_MODELVIEW_0_SHIFT);
+      (R200_MV_MTX_INDX << R200_MODELVIEW_0_SHIFT);
    
    rmesa->hw.msl.cmd[MSL_MATRIX_SELECT_1] = 
-       (MODEL_IT << R200_IT_MODELVIEW_0_SHIFT);
+       (R200_INV_MTX_INDX << R200_IT_MODELVIEW_0_SHIFT);
 
    rmesa->hw.msl.cmd[MSL_MATRIX_SELECT_2] = 
-      (MODEL_PROJ << R200_MODELPROJECT_0_SHIFT);
+      (R200_MVP_MTX_INDX << R200_MODELPROJECT_0_SHIFT);
 
    rmesa->hw.msl.cmd[MSL_MATRIX_SELECT_3] = 
-      ((TEXMAT_0 << R200_TEXMAT_0_SHIFT) |
-       (TEXMAT_1 << R200_TEXMAT_1_SHIFT));
+      ((R200_TEX0_MTX_INDX << R200_TEXMAT_0_SHIFT) |
+       (R200_TEX1_MTX_INDX << R200_TEXMAT_1_SHIFT) |
+       (R200_TEX2_MTX_INDX << R200_TEXMAT_2_SHIFT) |
+       (R200_TEX3_MTX_INDX << R200_TEXMAT_3_SHIFT));
 
-   rmesa->hw.msl.cmd[MSL_MATRIX_SELECT_4] = 0;
+   rmesa->hw.msl.cmd[MSL_MATRIX_SELECT_4] = 
+      ((R200_TEX4_MTX_INDX << R200_TEXMAT_4_SHIFT) |
+       (R200_TEX5_MTX_INDX << R200_TEXMAT_5_SHIFT));
 
 
    /* General TCL state */

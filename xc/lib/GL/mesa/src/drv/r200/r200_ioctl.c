@@ -136,11 +136,11 @@ extern void r200EmitVbufPrim( r200ContextPtr rmesa,
 						  __FUNCTION__ );
    cmd[0].i = 0;
    cmd[0].header.cmd_type = RADEON_CMD_PACKET3_CLIP;
-   cmd[1].i = R200_CP_CMD_3D_DRAW_VBUF_2 | (0 << 16);
+   cmd[1].i = R200_CP_CMD_3D_DRAW_VBUF_2;
    cmd[2].i = (primitive | 
 	       R200_VF_PRIM_WALK_LIST |
 	       R200_VF_COLOR_ORDER_RGBA |
-	       R200_VF_TCL_OUTPUT_VTX_ENABLE |
+/* 	       R200_VF_TCL_OUTPUT_VTX_ENABLE | */
 	       (vertex_nr << R200_VF_VERTEX_NUMBER_SHIFT));
 
    if (R200_DEBUG & DEBUG_PRIMS)
@@ -195,8 +195,8 @@ GLushort *r200AllocEltsOpenEnded( r200ContextPtr rmesa,
    cmd[1].i = R200_CP_CMD_3D_DRAW_INDX_2;
    cmd[2].i = (primitive | 
 	       R200_VF_PRIM_WALK_IND |
-	       R200_VF_COLOR_ORDER_RGBA |
-	       R200_VF_TCL_OUTPUT_VTX_ENABLE);
+/* 	       R200_VF_TCL_OUTPUT_VTX_ENABLE | */
+	       R200_VF_COLOR_ORDER_RGBA);
 
    retval = (GLushort *)(cmd+2);
 
