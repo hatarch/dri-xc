@@ -839,12 +839,13 @@ void radeonDDInitTextureFuncs( GLcontext *ctx )
    ctx->Driver.TexSubImage1D		= radeonDDTexSubImage1D;
    ctx->Driver.TexSubImage2D		= radeonDDTexSubImage2D;
    ctx->Driver.TexSubImage3D		= NULL /*radeonDDTexSubImage3D*/;
+   ctx->Driver.GetTexImage		= NULL /*radeonDDGetTexImage*/;
    ctx->Driver.TexEnv			= radeonDDTexEnv;
    ctx->Driver.TexParameter		= radeonDDTexParameter;
    ctx->Driver.BindTexture		= radeonDDBindTexture;
    ctx->Driver.DeleteTexture		= radeonDDDeleteTexture;
-   ctx->Driver.UpdateTexturePalette	= NULL;
-   ctx->Driver.ActiveTexture		= NULL;
    ctx->Driver.IsTextureResident	= radeonDDIsTextureResident;
    ctx->Driver.PrioritizeTexture	= NULL;
+   ctx->Driver.ActiveTexture		= NULL;
+   ctx->Driver.UpdateTexturePalette	= NULL;
 }

@@ -45,7 +45,6 @@
 #include "tdfx_vb.h"
 #include "tdfx_tex.h"
 #include "tdfx_texman.h"
-#include "tdfx_texstate.h"
 #include "tdfx_tris.h"
 #include "tdfx_render.h"
 

@@ -280,9 +280,7 @@ typedef struct {
    volatile int fifoOwner;
    volatile int ctxOwner;
    volatile int texOwner;
-}
-TDFXSAREAPriv;
-
+} TDFXSAREAPriv;
 
 typedef struct {
    GLuint swapBuffer;
@@ -291,8 +289,6 @@ typedef struct {
    GLuint memTexUpload;
    GLuint texSwaps;
 } tdfxStats;
-
-
 
 /*
  *  Memory range from startAddr to endAddr-1
@@ -303,17 +299,17 @@ typedef struct mem_range {
 } tdfxMemRange;
 
 typedef struct {
-   GLsizei width, height;
    GLvoid *data;
+   GLsizei width, height;
+   FxU32 size;
 } tdfxTexRawData;
 
 typedef struct {
    tdfxTexRawData original;		/* Mesa-formatted texture image */
    tdfxTexRawData rescaled;		/* Only needed if aspect ratio > 8:1 */
-   tdfxTexRawData compressed;		/* Compressed version if required */
 
    GLvoid *data;			/* Final version of texture image */
-   FxU32 dataSize;			/* image size in bytes */
+   FxU32 size;				/* image size in bytes */
 
    GrTextureFormat_t glideFormat;	/* Glide image format */
    GLint wScale, hScale;		/* Broken hardware... */
@@ -330,19 +326,19 @@ typedef struct {
    FxU32 whichTMU;
 
    GrTexInfo info;
-   GrAspectRatio_t aspectRatio;
    tdfxTexImage image[MAX_TEXTURE_LEVELS];
-   tdfxMemRange *tm[TDFX_NUM_TMU];
+   tdfxMemRange *range[TDFX_NUM_TMU];
 
    GLint minLevel, maxLevel;
+   GrMipMapMode_t mmMode;
+   GrAspectRatio_t aspectRatio;
+   FxBool LODblend;
    GrTextureFilterMode_t minFilt;
    GrTextureFilterMode_t magFilt;
    GrTextureClampMode_t sClamp;
    GrTextureClampMode_t tClamp;
-   FxBool LODblend;
-   GrMipMapMode_t mmMode;
 
-   GLfloat sScale, tScale;  /* texcoord scale factor */
+   GLfloat sScale, tScale;		/* texcoord scale factor */
 
    GuTexPalette palette;
 } tdfxTexObj, *tdfxTexObjPtr;
@@ -350,18 +346,16 @@ typedef struct {
 #define TDFX_TEXTURE_DATA(tObj)		((tdfxTexObjPtr)((tObj)->DriverData))
 
 
-
-/*
- * This is state which may be shared by several tdfx contexts.
+/* This is state which may be shared by several tdfx contexts.
  * It hangs off of Mesa's gl_shared_state object (ctx->Shared->DriverData).
  */
-struct tdfxSharedState {
+typedef struct tdfx_shared_state {
    GLboolean umaTexMemory;
-   GLuint totalTexMem[TDFX_NUM_TMU]; /* constant */
-   GLuint freeTexMem[TDFX_NUM_TMU]; /* changes as we go */
-   tdfxMemRange *tmPool;
-   tdfxMemRange *tmFree[TDFX_NUM_TMU];
-};
+   GLuint totalTexMem[TDFX_NUM_TMU];	/* constant */
+   GLuint freeTexMem[TDFX_NUM_TMU];	/* changes as we go */
+   tdfxMemRange *rangePool;
+   tdfxMemRange *freeRanges[TDFX_NUM_TMU];
+} tdfxSharedState, *tdfxSharedStatePtr;
 
 
 
@@ -633,6 +627,7 @@ struct tdfx_context {
 
    GLuint tmu_source[TDFX_NUM_TMU];
    GLuint tex_dest[MAX_TEXTURE_UNITS];
+   GLuint numTMUs;
 
    GLuint SetupIndex;
    GLuint SetupDone;
@@ -644,10 +639,6 @@ struct tdfx_context {
    GLfloat sScale0, tScale0;
    GLfloat sScale1, tScale1;
 
-#if 0
-   GLuint last_tri_caps;
-   GLuint stw_hint_state;      /* for grHints */
-#endif
    GLuint using_fast_path, passes, multipass;
    GLuint texBindNumber;
    GLint tmuSrc;
@@ -655,13 +646,6 @@ struct tdfx_context {
    int screen_width;
    int screen_height;
 
-#if 0
-   void *state;                 /* Glide state buffer */
-
-   GLint textureAlign;
-   GLboolean verbose;
-#endif
-   GLboolean haveTwoTMUs;      /* True if we have 2 tmu's  */
    GLboolean haveHwStencil;
 
    GLint maxPendingSwapBuffers;
@@ -771,6 +755,7 @@ extern int TDFX_DEBUG;
 #define DEBUG_VERBOSE_DRI	0x10
 #define DEBUG_VERBOSE_IOCTL	0x20
 #define DEBUG_VERBOSE_2D	0x40
+#define DEBUG_VERBOSE_TEXTURE	0x80
 
 #endif /* GLX_DIRECT_RENDERING */
 

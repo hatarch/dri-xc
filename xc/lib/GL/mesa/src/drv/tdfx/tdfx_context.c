@@ -47,6 +47,18 @@
 #include "tdfx_texman.h"
 #include "extensions.h"
 
+#ifndef TDFX_DEBUG
+int TDFX_DEBUG = (0
+/*  		  | DEBUG_ALWAYS_SYNC */
+/*		  | DEBUG_VERBOSE_API */
+/*		  | DEBUG_VERBOSE_MSG */
+/*		  | DEBUG_VERBOSE_LRU */
+/*  		  | DEBUG_VERBOSE_DRI */
+/*  		  | DEBUG_VERBOSE_IOCTL */
+/*   		  | DEBUG_VERBOSE_2D */
+/*   		  | DEBUG_VERBOSE_TEXTURE */
+   );
+#endif
 
 
 #if 0
@@ -76,17 +88,13 @@ static void tdfxDDInitExtensions( GLcontext *ctx )
    gl_extensions_disable( ctx, "GL_INGR_blend_func_separate" );
    gl_extensions_enable( ctx, "GL_HP_occlusion_test" );
 
-   if ( !fxMesa->haveTwoTMUs ) {
+   if ( fxMesa->numTMUs == 1 ) {
       gl_extensions_disable( ctx, "GL_EXT_texture_env_add" );
       gl_extensions_disable( ctx, "GL_ARB_multitexture" );
    }
 
    if ( TDFX_IS_NAPALM( fxMesa ) ) {
       gl_extensions_enable( ctx, "GL_EXT_texture_env_combine" );
-#if 0
-      gl_extensions_enable( ctx, "GL_ARB_texture_compression" );
-      gl_extensions_enable( ctx, "GL_3DFX_texture_compression_FXT1" );
-#endif
    }
 
    if (fxMesa->haveHwStencil) {
@@ -181,16 +189,10 @@ GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
    fxMesa->Glide.Initialized = GL_FALSE;
    fxMesa->Glide.Board = 0;
 
-
-   if (getenv("FX_EMULATE_SINGLE_TMU")) {
-      fxMesa->haveTwoTMUs = GL_FALSE;
-   }
-   else {
-      if ( TDFX_IS_BANSHEE( fxMesa ) ) {
-         fxMesa->haveTwoTMUs = GL_FALSE;
-      } else {
-         fxMesa->haveTwoTMUs = GL_TRUE;
-      }
+   if ( getenv( "FX_EMULATE_SINGLE_TMU" ) || TDFX_IS_BANSHEE( fxMesa ) ) {
+      fxMesa->numTMUs = 1;
+   } else {
+      fxMesa->numTMUs = 2;
    }
 
    fxMesa->stats.swapBuffer = 0;
@@ -452,19 +454,21 @@ void tdfxDestroyContext( tdfxContextPtr fxMesa )
    }
 
    if ( fxMesa ) {
-      if (fxMesa->glCtx->Shared->RefCount == 1) {
+      GLcontext *ctx = fxMesa->glCtx;
+      struct gl_texture_object *tObj;
+
+      if ( ctx->Shared->RefCount == 1 ) {
          /* This share group is about to go away, free our private
           * texture object data.
           */
-         struct gl_texture_object *tObj;
-         tObj = fxMesa->glCtx->Shared->TexObjectList;
-         while (tObj) {
-            tdfxTMFreeTexture(fxMesa, tObj);
-            tObj = tObj->Next;
+	 LOCK_HARDWARE( fxMesa );
+         for ( tObj = ctx->Shared->TexObjectList ; tObj ; tObj = tObj->Next ) {
+            tdfxTMFreeTextureLocked( fxMesa, tObj );
          }
+	 UNLOCK_HARDWARE( fxMesa );
       }
 
-      tdfxTMClose(fxMesa);  /* free texture memory */
+      tdfxTMClose( fxMesa );  /* free texture memory */
       XFree( fxMesa );
    }
 

@@ -35,8 +35,11 @@
  *
  */
 
-#ifndef _TDFX_TEX_H_
-#define _TDFX_TEX_H_
+#ifndef __TDFX_TEX_H__
+#define __TDFX_TEX_H__
+
+extern void tdfxUpdateTextureState( GLcontext *ctx );
+extern void tdfxUpdateTextureBinding( GLcontext *ctx );
 
 extern void tdfxDDInitTextureFuncs( GLcontext *ctx );
 

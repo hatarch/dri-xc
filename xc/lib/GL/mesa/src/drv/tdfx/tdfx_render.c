@@ -599,7 +599,7 @@ static void uploadTextureImages( tdfxContextPtr fxMesa )
          struct gl_texture_object *tObj = ctx->Texture.Unit[unit].CurrentD[2];
          tdfxTexObjPtr t = TDFX_TEXTURE_DATA(tObj);
          if ( t && t->reloadImages ) {
-            tdfxTMDownloadTexture( fxMesa, tObj );
+            tdfxTMDownloadTextureLocked( fxMesa, tObj );
             t->reloadImages = GL_FALSE;
          }
       }
