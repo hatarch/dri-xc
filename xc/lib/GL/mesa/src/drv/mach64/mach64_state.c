@@ -890,8 +890,8 @@ void mach64EmitHwStateLocked( mach64ContextPtr mmesa )
    mach64TexObjPtr t0 = mmesa->CurrentTexObj[0];
    mach64TexObjPtr t1 = mmesa->CurrentTexObj[1];
 
-   if ( MACH64_DEBUG & DEBUG_VERBOSE_MSG & 0) {
-      mach64DDPrintDirty( "mach64EmitHwStateLocked", mmesa->dirty );
+   if ( MACH64_DEBUG & DEBUG_VERBOSE_MSG ) {
+      mach64DDPrintDirty( __FUNCTION__, mmesa->dirty );
    }
 
    if ( mmesa->dirty & MACH64_UPLOAD_TEX0IMAGE ) {
@@ -957,7 +957,7 @@ void mach64DDUpdateHWState( GLcontext *ctx )
       mmesa->new_state = 0;
 
       if ( MACH64_DEBUG & DEBUG_VERBOSE_MSG )
-	 mach64DDPrintState( "mach64UpdateHwState", new_state );
+	 mach64DDPrintState( __FUNCTION__, new_state );
 
       /* Update the various parts of the context's state.
        */

@@ -55,14 +55,14 @@
 
 #ifndef MACH64_DEBUG
 int MACH64_DEBUG = (0
-		    | DEBUG_ALWAYS_SYNC 
-		    | DEBUG_VERBOSE_API
-		    | DEBUG_VERBOSE_MSG
-		    | DEBUG_VERBOSE_LRU
-		    | DEBUG_VERBOSE_DRI
+/*		    | DEBUG_ALWAYS_SYNC */
+/*        	    | DEBUG_VERBOSE_API */
+/*  		    | DEBUG_VERBOSE_MSG */
+/*  		    | DEBUG_VERBOSE_LRU */
+/*  		    | DEBUG_VERBOSE_DRI */
 /*		    | DEBUG_VERBOSE_IOCTL */
-		    | DEBUG_VERBOSE_2D 
-		    | DEBUG_VERBOSE_PRIMS
+/*  		    | DEBUG_VERBOSE_2D  */
+/*  		    | DEBUG_VERBOSE_PRIMS */
    );
 #endif
 
@@ -126,7 +126,7 @@ GLboolean mach64CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    mmesa->new_state = MACH64_NEW_ALL;
    mmesa->dirty = MACH64_UPLOAD_ALL;
 
-   ctx->Const.MaxTextureLevels = 1;
+   ctx->Const.MaxTextureLevels = 9;
    ctx->Const.MaxTextureUnits = 2;
 
    /* No wide points.

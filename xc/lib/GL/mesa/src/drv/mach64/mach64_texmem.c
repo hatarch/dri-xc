@@ -323,10 +323,11 @@ static void mach64UploadSubImage( mach64ContextPtr mmesa,
    mach64ScreenRec *mach64Screen = mmesa->mach64Screen;
    __DRIscreenPrivate *driScreen = mmesa->driScreen;
    struct gl_texture_image *image;
-   int dwordShift = 0;
+   int texelsPerDword = 0;
+   int imageWidth, imageHeight;
+   int remaining, rows;
    int format, dwords;
    CARD32 pitch, offset;
-   drmBufPtr buffer;
    CARD32 *dst;
    int i;
 
@@ -339,9 +340,9 @@ static void mach64UploadSubImage( mach64ContextPtr mmesa,
       return;
 
    switch ( image->TexFormat->TexelBytes ) {
-   case 1: dwordShift = 2; break;
-   case 2: dwordShift = 1; break;
-   case 4: dwordShift = 0; break;
+   case 1: texelsPerDword = 4; break;
+   case 2: texelsPerDword = 2; break;
+   case 4: texelsPerDword = 1; break;
    }
 
 #if 1
@@ -352,7 +353,72 @@ static void mach64UploadSubImage( mach64ContextPtr mmesa,
    height = image->Height;
 #endif
 
-   dwords = width * height >> dwordShift;
+   imageWidth  = image->Width;
+   imageHeight = image->Height;
+
+   format = t->textureFormat >> 16;
+
+   /* The texel upload routines have a minimum width, so force the size
+    * if needed.
+    */
+   if ( imageWidth < texelsPerDword ) {
+      int factor;
+
+      factor = texelsPerDword / imageWidth;
+      imageWidth = texelsPerDword;
+      imageHeight /= factor;
+      if ( imageHeight == 0 ) {
+	 /* In this case, the texel converter will actually walk a
+	  * texel or two off the end of the image, but normal malloc
+	  * alignment should prevent it from ever causing a fault.
+	  */
+	 imageHeight = 1;
+      }
+   }
+
+   /* We can't upload to a pitch less than 8 texels so we will need to
+    * linearly upload all modified rows for textures smaller than this.
+    * This makes the x/y/width/height different for the blitter and the
+    * texture walker.
+    */
+   if ( imageWidth >= 8 ) {
+      /* The texture walker and the blitter look identical */
+      pitch = imageWidth >> 3;
+   } else {
+      int factor;
+      int y2;
+      int start, end;
+
+      start = (y * imageWidth) & ~7;
+      end = (y + height) * imageWidth;
+
+      if ( end - start < 8 ) {
+	 /* Handle the case where the total number of texels
+	  * uploaded is < 8.
+	  */
+	 x = 0;
+	 y = start / 8;
+	 width = end - start;
+	 height = 1;
+      } else {
+	 /* Upload some number of full 8 texel blit rows */
+	 factor = 8 / imageWidth;
+
+	 y2 = y + height - 1;
+	 y /= factor;
+	 y2 /= factor;
+
+	 x = 0;
+	 width = 8;
+	 height = y2 - y + 1;
+      }
+
+      /* Fixed pitch of 8 */
+      pitch = 1;
+   }
+
+   dwords = width * height / texelsPerDword;
+   /*offset = t->bufAddr + t->image[level - t->firstLevel].offset;*/
    offset = t->offset;
 
    if ( MACH64_DEBUG & DEBUG_VERBOSE_API ) {
@@ -363,16 +429,48 @@ static void mach64UploadSubImage( mach64ContextPtr mmesa,
       mmDumpMemInfo( mmesa->texHeap[0] );
    }
 
+   /* Copy entire texture in one go for now, since we're not using a buffer */
+#if 0
+   if ( dwords <= MACH64_BUFFER_MAX_DWORDS / 2 ) {
+#endif
+      rows = height;
+#if 0
+   } else {
+      rows = (MACH64_BUFFER_MAX_DWORDS * texelsPerDword) / (2 * width);
+   }
+#endif
+
    dst = (CARD32 *)((char *)driScreen->pFB + t->offset);
 
-   assert(image->Data);
-
-   /* Copy the next chunck of the texture image into the blit buffer */
+   for ( i = 0, remaining = height ;
+	 remaining > 0 ;
+	 remaining -= rows, y += rows, i++ )
    {
-      const GLubyte *src = (const GLubyte *) image->Data +
+#if 0
+     CARD32 *dst;
+     drmBufPtr buffer;
+
+     height = MIN2(remaining, rows);
+
+     /* Grab the indirect buffer for the texture blit */
+     buffer = r128GetBufferLocked( rmesa );
+
+     dst = (CARD32 *)((char *)buffer->address + R128_HOSTDATA_BLIT_OFFSET);
+#endif
+     assert(image->Data);
+
+     /* Copy the next chunck of the texture image into the blit buffer */
+     {
+       const GLubyte *src = (const GLubyte *) image->Data +
          (y * image->Width + x) * image->TexFormat->TexelBytes;
-      const GLuint bytes = width * height * image->TexFormat->TexelBytes;
-      memcpy(dst, src, bytes);
+       const GLuint bytes = width * height * image->TexFormat->TexelBytes;
+       memcpy(dst, src, bytes);
+     }
+#if 0
+     mach64FireBlitLocked( rmesa, buffer,
+			  offset, pitch, format,
+			  x, y, width, height );
+#endif
    }
 
 #if 0

@@ -402,6 +402,7 @@ void mach64ChooseVertexState( GLcontext *ctx )
    TNLcontext *tnl = TNL_CONTEXT(ctx);
    mach64ContextPtr mmesa = MACH64_CONTEXT( ctx );
    GLuint ind = MACH64_XYZW_BIT|MACH64_RGBA_BIT;
+   mmesa->multitex = 0;
 
    if (ctx->_TriangleCaps & DD_SEPARATE_SPECULAR)
       ind |= MACH64_SPEC_BIT;
@@ -412,8 +413,10 @@ void mach64ChooseVertexState( GLcontext *ctx )
    if (ctx->Texture._ReallyEnabled) {
       ind |= MACH64_TEX0_BIT;
       if (ctx->Texture.Unit[0]._ReallyEnabled &&
-	  ctx->Texture.Unit[1]._ReallyEnabled)
+	  ctx->Texture.Unit[1]._ReallyEnabled) {
 	 ind |= MACH64_TEX1_BIT;
+	 mmesa->multitex = 1;
+      }
    }
 
    mmesa->SetupIndex = ind;

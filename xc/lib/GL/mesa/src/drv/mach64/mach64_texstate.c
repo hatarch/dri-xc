@@ -151,9 +151,6 @@ static void mach64SetTexImages( mach64ContextPtr mmesa,
    else
       t->setup.tex_cntl &= ~R128_MIP_MAP_DISABLE;
 
-   /* XXX this is done in r128EmitHwStateLocked():
-   r128UploadTexImages( rmesa, t );
-   */
 #else
    if ( ( baseImage->Format == GL_RGBA ) ||
 	( baseImage->Format == GL_ALPHA ) ||
@@ -225,15 +222,39 @@ static void mach64UpdateTextureEnv( GLcontext *ctx, int unit )
       case GL_REPLACE:
 	 switch ( tObj->Image[0]->Format ) {
 	 case GL_ALPHA:
+	 case GL_LUMINANCE_ALPHA:
+	 case GL_INTENSITY:
+	    /* Not compliant - can't get At */
+	    FALLBACK( mmesa, MACH64_FALLBACK_TEXTURE, GL_TRUE );
 	    s |= MACH64_TEX_LIGHT_FCN_MODULATE;
 	    break;
 	 default:
 	    s |= MACH64_TEX_LIGHT_FCN_REPLACE;
-	    break;
 	 }
 	 break;
       case GL_MODULATE:
-	 s |= MACH64_TEX_LIGHT_FCN_MODULATE;
+	 switch ( tObj->Image[0]->Format ) {
+	 case GL_ALPHA:
+	    FALLBACK( mmesa, MACH64_FALLBACK_TEXTURE, GL_TRUE );
+	    s |= MACH64_TEX_LIGHT_FCN_MODULATE;
+	    break;
+	 case GL_RGB:
+	 case GL_LUMINANCE:
+	    /* These should be compliant */
+	    s |= MACH64_TEX_LIGHT_FCN_MODULATE;
+	    break;
+	 case GL_LUMINANCE_ALPHA:
+	 case GL_INTENSITY:
+	    FALLBACK( mmesa, MACH64_FALLBACK_TEXTURE, GL_TRUE );
+	    s |= MACH64_TEX_LIGHT_FCN_MODULATE;
+	    break;
+	 case GL_RGBA:
+	    /* Should fallback for complete compliance */
+	    s |= MACH64_TEX_LIGHT_FCN_MODULATE;
+	    break;
+	 default:
+	    s |= MACH64_TEX_LIGHT_FCN_MODULATE;
+	 }
 	 break;
       case GL_DECAL:
 	 switch ( tObj->Image[0]->Format ) {
@@ -259,27 +280,19 @@ static void mach64UpdateTextureEnv( GLcontext *ctx, int unit )
 	    break;
 	 default:
 	    s |= MACH64_TEX_LIGHT_FCN_MODULATE;
-	    break;
 	 }
 	 break;
       case GL_BLEND:
-	 switch ( tObj->Image[0]->Format ) {
-	 case GL_ALPHA:
-	    s |= MACH64_TEX_LIGHT_FCN_MODULATE;
-	    break;
-	 default:
-	    /* Most blending modes not supported by RagePRO, use software */
-	    FALLBACK( mmesa, MACH64_FALLBACK_TEXTURE, GL_TRUE );
-	    s |= MACH64_TEX_LIGHT_FCN_MODULATE;
-	    break;
-	 }
-      case GL_ADD:
-	    FALLBACK( mmesa, MACH64_FALLBACK_TEXTURE, GL_TRUE );
-	    s |= MACH64_TEX_LIGHT_FCN_MODULATE;
-	    break;
-      default:
+	 /* GL_BLEND not supported by RagePRO, use software */
+	 FALLBACK( mmesa, MACH64_FALLBACK_TEXTURE, GL_TRUE );
 	 s |= MACH64_TEX_LIGHT_FCN_MODULATE;
 	 break;
+      case GL_ADD:
+	 FALLBACK( mmesa, MACH64_FALLBACK_TEXTURE, GL_TRUE );
+	 s |= MACH64_TEX_LIGHT_FCN_MODULATE;
+	 break;
+      default:
+	 s |= MACH64_TEX_LIGHT_FCN_MODULATE;
       }
 
       if ( mmesa->setup.scale_3d_cntl != s ) {
@@ -313,7 +326,6 @@ static void mach64UpdateTextureEnv( GLcontext *ctx, int unit )
 	 default: /* not supported by RagePRO */
 	    FALLBACK( mmesa, MACH64_FALLBACK_TEXTURE, GL_TRUE );
 	    mmesa->setup.tex_cntl |= MACH64_COMP_COMBINE_MODULATE;
-	    break;
 	 }
 	 break;
       case GL_DECAL:
@@ -331,12 +343,11 @@ static void mach64UpdateTextureEnv( GLcontext *ctx, int unit )
 	 }
 	 break;
       case GL_ADD:
-	    FALLBACK( mmesa, MACH64_FALLBACK_TEXTURE, GL_TRUE );
-	    mmesa->setup.tex_cntl |= MACH64_COMP_COMBINE_MODULATE;
-	    break;
+	 FALLBACK( mmesa, MACH64_FALLBACK_TEXTURE, GL_TRUE );
+	 mmesa->setup.tex_cntl |= MACH64_COMP_COMBINE_MODULATE;
+	 break;
       default:
 	 mmesa->setup.tex_cntl |= MACH64_COMP_COMBINE_MODULATE;
-       	 break;
       }
    }
 }
@@ -373,13 +384,11 @@ static void mach64UpdateTextureUnit( GLcontext *ctx, int unit )
          return;
       }
 
-#if 1 
-      /* FIXME: Check what should be done here */
       /* Upload teximages */
       if (t->dirty) {
          mach64SetTexImages( mmesa, tObj );
+	 mmesa->dirty |= (MACH64_UPLOAD_TEX0IMAGE << unit);
       }
-#endif
 
       /* Bind to the given texture unit */
       mmesa->CurrentTexObj[unit] = t;
@@ -394,41 +403,41 @@ static void mach64UpdateTextureUnit( GLcontext *ctx, int unit )
          d |= (t->textureFormat << 28);
    
          s &= ~(MACH64_TEXTURE_DISABLE |
-   	     MACH64_TEX_CACHE_SPLIT |
-   	     MACH64_TEX_BLEND_FCN_MASK |
-   	     MACH64_TEX_MAP_AEN);
+		MACH64_TEX_CACHE_SPLIT |
+		MACH64_TEX_BLEND_FCN_MASK |
+		MACH64_TEX_MAP_AEN);
    
          if ( mmesa->multitex ) {
-   	 s |= MACH64_TEX_BLEND_FCN_TRILINEAR | MACH64_TEX_CACHE_SPLIT;
+	    s |= MACH64_TEX_BLEND_FCN_TRILINEAR | MACH64_TEX_CACHE_SPLIT;
          } else if ( t->BilinearMin ) {
-   	 s |= MACH64_TEX_BLEND_FCN_LINEAR;
+	    s |= MACH64_TEX_BLEND_FCN_LINEAR;
          } else {
-   	 s |= MACH64_TEX_BLEND_FCN_NEAREST;
+	    s |= MACH64_TEX_BLEND_FCN_NEAREST;
          }
          if ( t->BilinearMag ) {
-   	 s |=  MACH64_BILINEAR_TEX_EN;
+	    s |=  MACH64_BILINEAR_TEX_EN;
          } else {
-   	 s &= ~MACH64_BILINEAR_TEX_EN;
+	    s &= ~MACH64_BILINEAR_TEX_EN;
          }
    
          if ( t->hasAlpha ) {
-   	 s |= MACH64_TEX_MAP_AEN;
+	    s |= MACH64_TEX_MAP_AEN;
          }
    
          mmesa->setup.tex_cntl &= ~(MACH64_TEXTURE_CLAMP_S |
-   				 MACH64_TEXTURE_CLAMP_T |
-   				 MACH64_SECONDARY_STW);
+				    MACH64_TEXTURE_CLAMP_T |
+				    MACH64_SECONDARY_STW);
    
          if ( t->ClampS ) {
-   	 mmesa->setup.tex_cntl |= MACH64_TEXTURE_CLAMP_S;
+	    mmesa->setup.tex_cntl |= MACH64_TEXTURE_CLAMP_S;
          }
          if ( t->ClampT ) {
-   	 mmesa->setup.tex_cntl |= MACH64_TEXTURE_CLAMP_T;
+	    mmesa->setup.tex_cntl |= MACH64_TEXTURE_CLAMP_T;
          }
    
          mmesa->setup.tex_size_pitch |= ((t->widthLog2  << 0) |
-   				      (t->maxLog2    << 4) |
-   				      (t->heightLog2 << 8));
+					 (t->maxLog2    << 4) |
+					 (t->heightLog2 << 8));
       } else {
          
          /* Enable texture mapping mode */
@@ -444,24 +453,24 @@ static void mach64UpdateTextureUnit( GLcontext *ctx, int unit )
    				MACH64_SECONDARY_STW);
    
          if ( t->BilinearMin ) {
-   	 s |= MACH64_COMP_BLEND_BILINEAR;
+	    s |= MACH64_COMP_BLEND_BILINEAR;
          } else {
-   	 s &= ~MACH64_COMP_BLEND_BILINEAR;
+	    s &= ~MACH64_COMP_BLEND_BILINEAR;
          }
          if ( t->BilinearMag ) {
-   	 s |=  MACH64_COMP_FILTER_BILINEAR;
+	    s |=  MACH64_COMP_FILTER_BILINEAR;
          } else {
-   	 s &= ~MACH64_COMP_FILTER_BILINEAR;
+	    s &= ~MACH64_COMP_FILTER_BILINEAR;
          }
          
          if ( t->hasAlpha ) {
-   	 mmesa->setup.tex_cntl |= MACH64_COMP_ALPHA;
+	    mmesa->setup.tex_cntl |= MACH64_COMP_ALPHA;
          }
          if ( t->ClampS ) {
-   	 mmesa->setup.tex_cntl |= MACH64_SEC_TEX_CLAMP_S;
+	    mmesa->setup.tex_cntl |= MACH64_SEC_TEX_CLAMP_S;
          }
          if ( t->ClampT ) {
-   	 mmesa->setup.tex_cntl |= MACH64_SEC_TEX_CLAMP_T;
+	    mmesa->setup.tex_cntl |= MACH64_SEC_TEX_CLAMP_T;
          }
    
          mmesa->setup.tex_size_pitch |= ((t->widthLog2  << 16) |

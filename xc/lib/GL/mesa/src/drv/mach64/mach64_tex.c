@@ -196,7 +196,7 @@ mach64ChooseTextureFormat( GLcontext *ctx, GLint internalFormat,
       if (mmesa->mach64Screen->cpp == 4)
          return &_mesa_texformat_argb8888; /* inefficient but accurate */
       else
-         return &_mesa_texformat_rgb565;
+         return &_mesa_texformat_argb1555;
 
    case GL_INTENSITY4:
       return &_mesa_texformat_argb4444;
