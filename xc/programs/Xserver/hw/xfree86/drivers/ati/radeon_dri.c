@@ -806,6 +806,12 @@ static Bool RADEONDRIAgpInit(RADEONInfoPtr info, ScreenPtr pScreen)
     /* Ring buffer is at AGP offset 0 */
     OUTREG(RADEON_AGP_BASE, info->ringHandle);
 
+				/* Enable bus mastering in PCI config
+				   space */
+    info->pciCommand = pciReadLong(info->PciTag, PCI_CMD_STAT_REG);
+    pciWriteLong(info->PciTag, PCI_CMD_STAT_REG,
+		 info->pciCommand | PCI_CMD_MASTER_ENABLE);
+
     return TRUE;
 }
 
@@ -1403,6 +1409,9 @@ void RADEONDRICloseScreen(ScreenPtr pScreen)
 	info->agpMemHandle = 0;
 	drmAgpRelease(info->drmFD);
     }
+
+				/* Restore PCI command register */
+    pciWriteLong(info->PciTag, PCI_CMD_STAT_REG, info->pciCommand);
 
 				/* De-allocate all DRI resources */
     DRICloseScreen(pScreen);

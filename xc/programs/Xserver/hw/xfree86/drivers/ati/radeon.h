@@ -293,6 +293,8 @@ typedef struct {
     unsigned char     *AGP;             /* Map */
     int               agpMode;
 
+    CARD32            pciCommand;
+
     Bool              CPInUse;          /* CP has been used by X server */
     int               CPMode;           /* CP mode that server/clients use */
     int               CPFifoSize;       /* Size of the CP command FIFO */
