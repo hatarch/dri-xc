@@ -376,18 +376,12 @@ static void radeonUpdateClipping( GLcontext *ctx )
 	 }
       }
 
-      x += rmesa->driDrawable->x;
-      y += rmesa->driDrawable->y;
-      w += rmesa->driDrawable->x;
-      h += rmesa->driDrawable->y;
+      rmesa->scissor_rect.x1 = x + rmesa->driDrawable->x;
+      rmesa->scissor_rect.y1 = y + rmesa->driDrawable->y;
+      rmesa->scissor_rect.x2 = w + rmesa->driDrawable->x;
+      rmesa->scissor_rect.y2 = h + rmesa->driDrawable->y;
 
-      /* GH: These registers seem to be named very strangely...
-       * RE_WIDTH_HEIGHT looks more like RE_BOTTOM_RIGHT to me.
-       */
-      rmesa->setup.re_top_left     = ((y << 16) | x);
-      rmesa->setup.re_width_height = ((h << 16) | w);
-
-      rmesa->dirty |= RADEON_UPLOAD_CONTEXT | RADEON_UPLOAD_MISC;
+      rmesa->dirty |= RADEON_UPLOAD_CLIPRECTS;
    }
 }
 

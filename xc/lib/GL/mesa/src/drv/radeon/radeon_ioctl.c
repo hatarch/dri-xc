@@ -94,6 +94,20 @@ drmBufPtr radeonGetBufferLocked( radeonContextPtr rmesa )
    return buf;
 }
 
+static GLboolean intersect_rect( XF86DRIClipRectPtr out,
+				 XF86DRIClipRectPtr a,
+				 XF86DRIClipRectPtr b )
+{
+   *out = *a;
+   if ( b->x1 > out->x1 ) out->x1 = b->x1;
+   if ( b->y1 > out->y1 ) out->y1 = b->y1;
+   if ( b->x2 < out->x2 ) out->x2 = b->x2;
+   if ( b->y2 < out->y2 ) out->y2 = b->y2;
+   if ( out->x1 >= out->x2 ) return GL_FALSE;
+   if ( out->y1 >= out->y2 ) return GL_FALSE;
+   return GL_TRUE;
+}
+
 void radeonFlushVerticesLocked( radeonContextPtr rmesa )
 {
    XF86DRIClipRectPtr pbox = rmesa->pClipRects;
@@ -121,7 +135,7 @@ void radeonFlushVerticesLocked( radeonContextPtr rmesa )
 
    if ( !count || !(rmesa->dirty & RADEON_UPLOAD_CLIPRECTS) )
    {
-      if ( nbox < 3 ) {
+      if ( nbox == 1 ) {
 	 rmesa->sarea->nbox = 0;
       } else {
 	 rmesa->sarea->nbox = nbox;
@@ -131,14 +145,33 @@ void radeonFlushVerticesLocked( radeonContextPtr rmesa )
    }
    else
    {
-      for (i = 0 ; i < nbox ; ) {
+      for ( i = 0 ; i < nbox ; ) {
 	 int nr = MIN2( i + RADEON_NR_SAREA_CLIPRECTS, nbox );
 	 XF86DRIClipRectPtr b = rmesa->sarea->boxes;
 	 int discard = 0;
 
-	 rmesa->sarea->nbox = nr - i;
-	 for ( ; i < nr ; i++ ) {
-	    *b++ = pbox[i];
+	 if ( rmesa->scissor ) {
+	    rmesa->sarea->nbox = 0;
+
+	    for ( ; i < nr ; i++ ) {
+	       *b = pbox[i];
+	       if ( intersect_rect( b, b, &rmesa->scissor_rect ) ) {
+		  rmesa->sarea->nbox++;
+		  b++;
+	       }
+	    }
+
+	    /* Culled?
+	     */
+	    if ( !rmesa->sarea->nbox ) {
+	       if ( nr < nbox ) continue;
+	       count = 0;
+	    }
+	 } else {
+	    rmesa->sarea->nbox = nr - i;
+	    for ( ; i < nr ; i++) {
+	       *b++ = pbox[i];
+	    }
 	 }
 
 	 /* Finished with the buffer?
@@ -191,7 +224,7 @@ void radeonFireEltsLocked( radeonContextPtr rmesa,
 
    if ( start == end || !(rmesa->dirty & RADEON_UPLOAD_CLIPRECTS) )
    {
-      if ( nbox < 3 ) {
+      if ( nbox == 1 ) {
 	 rmesa->sarea->nbox = 0;
       } else {
 	 rmesa->sarea->nbox = nbox;
@@ -206,9 +239,28 @@ void radeonFireEltsLocked( radeonContextPtr rmesa,
 	 XF86DRIClipRectPtr b = rmesa->sarea->boxes;
 	 int d = 0;
 
-	 rmesa->sarea->nbox = nr - i;
-	 for ( ; i < nr ; i++) {
-	    *b++ = pbox[i];
+	 if ( rmesa->scissor ) {
+	    rmesa->sarea->nbox = 0;
+
+	    for ( ; i < nr ; i++ ) {
+	       *b = pbox[i];
+	       if ( intersect_rect( b, b, &rmesa->scissor_rect ) ) {
+		  rmesa->sarea->nbox++;
+		  b++;
+	       }
+	    }
+
+	    /* Culled?
+	     */
+	    if ( !rmesa->sarea->nbox ) {
+	       if ( nr < nbox ) continue;
+	       end = start;
+	    }
+	 } else {
+	    rmesa->sarea->nbox = nr - i;
+	    for ( ; i < nr ; i++) {
+	       *b++ = pbox[i];
+	    }
 	 }
 
 	 /* Finished with the buffer?

@@ -199,7 +199,7 @@ struct radeon_context {
    XF86DRIClipRectPtr pClipRects;
 
    GLuint scissor;
-   XF86DRIClipRectRec ScissorRect;	/* Current software scissor */
+   XF86DRIClipRectRec scissor_rect;	/* Current software scissor */
 
    /* Mirrors of some DRI state
     */
