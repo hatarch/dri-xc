@@ -28,7 +28,7 @@
 
 #define BuildXF86DRI YES
 
-#define HasGlide3 YES
+#define HasGlide3 NO
 
 /* To do profiling of the dynamically loaded 'xyz_dri.so' object, turn
  * this on.
@@ -59,6 +59,7 @@
 
 #define XnestServer NO
 #define XVirtualFramebufferServer NO
+#define XdmxServer YES
 
 /*
  * Don't change anything below or the build will fail.
@@ -70,4 +71,3 @@
 #define BuildPexExt NO
 #define XprtServer NO
 #define SharedLibFont NO
-#define XdmxServer YES

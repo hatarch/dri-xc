@@ -1,8 +1,42 @@
 /* $XFree86$ */
+/*
+ * Copyright 2001 Red Hat Inc., Durham, North Carolina.
+ *
+ * All Rights Reserved.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining
+ * a copy of this software and associated documentation files (the
+ * "Software"), to deal in the Software without restriction, including
+ * without limitation on the rights to use, copy, modify, merge,
+ * publish, distribute, sublicense, and/or sell copies of the Software,
+ * and to permit persons to whom the Software is furnished to do so,
+ * subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice (including the
+ * next paragraph) shall be included in all copies or substantial
+ * portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+ * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+ * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NON-INFRINGEMENT.  IN NO EVENT SHALL RED HAT AND/OR THEIR SUPPLIERS
+ * BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+ * ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+ * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+/*
+ * Authors:
+ *   Kevin E. Martin <kem@redhat.com>
+ *   David H. Dawes <dawes@xfree86.org>
+ *
+ */
 
 #include "dmx.h"
 #include "dmxshadow.h"
 #include "dmxscrinit.h"
+#include "dmxcursor.h"
 
 #include "fb.h"
 #include "mipointer.h"
@@ -11,21 +45,6 @@
 extern Bool dmxCloseScreen(int index, ScreenPtr pScreen);
 static Bool dmxSaveScreen(ScreenPtr pScreen, int what);
 
-static Bool dmxCursorOffScreen(ScreenPtr *ppScreen, int *x, int *y)
-{
-    return FALSE;
-}
-
-static void dmxCrossScreen(ScreenPtr pScreen, Bool entering)
-{
-}
-
-static miPointerScreenFuncRec dmxPointerCursorFuncs =
-{
-    dmxCursorOffScreen,
-    dmxCrossScreen,
-    miPointerWarpCursor
-};
 
 Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
 {
@@ -34,6 +53,7 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
     unsigned long mask;
     int i, j;
     DMXScreenInfo *dmxScreen = &dmxScreens[index];
+    int interval, preferBlanking, allowExposures; 
 
     dmxScreen->shadow = shadowAlloc(dmxScreen->width,
 				    dmxScreen->height,
@@ -102,6 +122,14 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
 
     pScreen->SaveScreen = dmxSaveScreen;
 
+    /* Disable the back end screen saver, and force a screen saver reset. */
+    XGetScreenSaver(dmxScreen->display, &dmxScreen->savedTimeout, &interval,
+		    &preferBlanking, &allowExposures);
+    XSetScreenSaver(dmxScreen->display, 0, interval,
+		    preferBlanking, allowExposures);
+    XResetScreenSaver(dmxScreen->display);
+    XSync(dmxScreen->display, False);
+
     /* FIXME */
     mask = CWBackPixel | CWEventMask | CWColormap | CWOverrideRedirect;
     attribs.background_pixel = dmxScreen->whitePixel;
@@ -130,6 +158,26 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
 		      dmxScreen->visuals[dmxScreen->defVisualIndex].visual,
 		      mask,
 		      &attribs);
+
+    /*
+     * This turns off the cursor by defining a cursor with no visible
+     * components.
+     */
+    {
+	char noCursorData[] = {0, 0, 0, 0,
+			       0, 0, 0, 0};
+	Cursor noCursor;
+	Pixmap pixmap;
+	XColor color, tmp;
+
+	pixmap = XCreateBitmapFromData(dmxScreen->display, dmxScreen->window,
+				       noCursorData, 8, 8);
+	XAllocNamedColor(dmxScreen->display, dmxScreen->defColormaps[0],
+			 "black", &color, &tmp);
+	noCursor = XCreatePixmapCursor(dmxScreen->display, pixmap, pixmap,
+					&color, &color, 0, 0);
+	XDefineCursor(dmxScreen->display, dmxScreen->window, noCursor);
+    }
 
     XMapWindow(dmxScreen->display, dmxScreen->window);
 
@@ -163,18 +211,37 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
 
 Bool dmxCloseScreen(int index, ScreenPtr pScreen)
 {
-    /*
-      If xnestDoFullGeneration all x resources will be destroyed upon closing
-      the display connection.  There is no need to generate extra protocol.
-    */
+    DMXScreenInfo *dmxScreen = &dmxScreens[index];
+    int timeout, interval, preferBlanking, allowExposures;
 
-    return TRUE;
+    /* Restore the back end screen saver state. */
+    XGetScreenSaver(dmxScreen->display, &timeout, &interval,
+		    &preferBlanking, &allowExposures);
+    XSetScreenSaver(dmxScreen->display, dmxScreen->savedTimeout, interval,
+		    preferBlanking, allowExposures);
+    XSync(dmxScreen->display, False);
+
+    pScreen->CloseScreen = dmxScreen->CloseScreen;
+    return pScreen->CloseScreen(index, pScreen);
 }
 
 static Bool
 dmxSaveScreen(ScreenPtr pScreen, int what)
 {
-    /* Returning FALSE results in a higher level fallback being used. */
-    return FALSE;
+    DMXScreenInfo *dmxScreen = &dmxScreens[pScreen->myNum];
+
+    switch (what) {
+    case SCREEN_SAVER_OFF:
+    case SCREEN_SAVER_FORCER:
+	XResetScreenSaver(dmxScreen->display);
+	XSync(dmxScreen->display, False);
+	break;
+    case SCREEN_SAVER_ON:
+    case SCREEN_SAVER_CYCLE:
+	XActivateScreenSaver(dmxScreen->display);
+	XSync(dmxScreen->display, False);
+	break;
+    }
+    return TRUE;
 }
 

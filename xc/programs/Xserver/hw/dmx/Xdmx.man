@@ -1,0 +1,85 @@
+.\" $XFree86$ 
+.TH Xdmx 1 __vendorversion__
+.SH NAME
+Xdmx - Distributed Multi-head X server
+.SH SYNOPSIS
+.B Xdmx
+[:display] [option ...]
+.SH DESCRIPTION
+.I Xdmx
+is an X server that uses one or more other X servers as it's display
+devices.  It provides multi-head X functionality for displays that maybe
+located on different machines.
+.I Xdmx
+functions as a front-end X server that acts as a proxy to a set of
+back-end X servers.  All of the visible rendering is passed to the
+back-end X servers.  Clients connect to the
+.I Xdmx
+front-end, and everything appears as it would in a regular multi-head
+configuration.  If Xinerama is enabled, the clients see a single large
+screen.
+.PP
+.I Xdmx
+communicates to the back-end X servers using the standard X11 protocol,
+and standard and/or commonly available X server extensions.
+.SH OPTIONS
+In addition to the normal X server options described in the
+.I Xserver(1)
+manual page,
+.I Xdmx
+accepts the following command line switches:
+.TP 8
+.BI "\-display " display-name
+This specifies the name(s) of the back-end X server display(s) to connect
+to.  This option may be specified multiple times to connect to more than
+one back-end display.  The first is used as screen 0, the second as screen 1,
+etc.  If this option is omitted, the
+.B $DISPLAY
+environment variable is used as the single back-end X server display.
+.TP 8
+.BI "\-console " display-name
+This requests that a console window be created on the X server display
+specified.  By default no console window is created.  The console window
+shows the layout of the back-end display(s).  It's also possible
+for the input events to be taken from the console window (see below).
+.TP 8
+.BI "\-inputfrom " input-source
+This specifies the source to use for the core input devices.  The choices are:
+.RS 8
+.TP 4
+.B console
+Core input events are taken from the console window.  The pointer movement
+on the back-end screens tracks it's movement over the console window.
+Button and key press/release events are also passed through.
+.TP 4
+.B dummy
+A set of dummy core input drivers are used.  These never generate any
+input events.
+.TP 4
+.I display-name
+Core input events are taken from the back-end server specified.
+.PP
+If this option isn't specified, the default input source is the first
+back-end server (the one used for screen 0).  If the
+console window has been enabled, then it is the default input source.
+.RE
+.SH ENVIRONMENT
+.TP 8
+.B DISPLAY
+This is used as the single back-end display name when no displays have been
+specified on the command line.
+.ig
+.SH FILES
+..
+.SH "SEE ALSO"
+X(__miscmansuffix__), Xserver(1)
+.SH AUTHORS
+Kevin E. Martin
+.I <martin@valinux.com>
+and David H. Dawes
+.I <dawes@valinux.com>
+for Lawrence Livermore National Labs.
+.PP
+Portions of
+.I Xdmx
+are based on code from The XFree86 Project and X.Org.
