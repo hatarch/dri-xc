@@ -1,46 +1,18 @@
 REMOVE THIS FILE BEFORE MERGING WITH TRUNK
 ------------------------------------------
 
-demos/pointblast - floor not visible
-		 - visible but unstable when partially clipped by eg, an xterm
-		 (OK on Voodoo5, but broken on Voodoo3. -BP)
+OUTSTANDING BUGS
 
-demos/reflect - reading back Z on Voodoo3 also broken (offset to right)
-
-
-demos/reflect - reflection/stencil seems to work but displaying the
-	depth buffer or stencil buffer is broken on Voodoo5
-
-
-NOTE: Depth buffer read/write is broken for Voodoo3, need an updated
-      Glide3 from October 30th.
-
-parsec - segfault inside glide
-	Works OK for me as of Oct 24.
-
-Q3 - still some texture errors on fastpath
-	Looks OK now with my latest texture fixes.
+demos/reflect - reading back Z on Voodoo3, image offset to right
+	Fixed in latest Glide.
 
 Q3 - some polygons drawn as vertical strips, similar to bug that was
 	seen in demos/fire.  Voodoo3 only.  May be related to glDepthMask
 	or glColorMask.
 
-
---------------------------------------
-
-- After control-c exit from samples/star, window image remained
-onscreen, and X server rendering is corrupted generally.  
-
-  X server had message: 
-	Resetting FIFO
-
-	KW: This seems to happen when locking bugs are present.  If
-	nobody sees this again, we may be able to assume that the cause has
-	been removed.
-
---------------------------------------
-
 book/fog - not fogging
+	Fog in orthograph mode still not implemented.  Checking with
+	3dfx engineers for ideas.
 
 Q3 demo crashes after changing display settings
 	but the full Q3 game version seems OK.
@@ -48,7 +20,7 @@ Q3 demo crashes after changing display settings
 
 
 
-PERFORMANCE COMPARISON  (Brian)
+PERFORMANCE COMPARISON  (Brian / Alan)
 
   V3/16  is Voodoo3 in 16bpp on a P3/500
   V5/16  is Voodoo5 in 16bpp on a P3/600
