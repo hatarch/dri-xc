@@ -256,6 +256,62 @@ GetDRIDrawable( Display *dpy, GLXDrawable drawable, int * const scrn_num )
 }
 
 
+/**
+ * Get the GLX per-screen data structure associated with a GLX context.
+ * 
+ * \param dpy   Display for which the GLX per-screen information is to be
+ *              retrieved.
+ * \param scrn  Screen on \c dpy for which the GLX per-screen information is
+ *              to be retrieved.
+ * \returns A pointer to the GLX per-screen data if \c dpy and \c scrn
+ *          specify a valid GLX screen, or NULL otherwise.
+ * 
+ * \todo Should this function validate that \c scrn is within the screen
+ *       number range for \c dpy?
+ */
+
+static __GLXscreenConfigs *
+GetGLXScreenConfigs(Display *dpy, int scrn)
+{
+    __GLXdisplayPrivate * const priv = __glXInitialize(dpy);
+
+    return (priv->screenConfigs != NULL) ? &priv->screenConfigs[scrn] : NULL;
+}
+
+
+static int
+GetGLXPrivScreenConfig( Display *dpy, int scrn, __GLXdisplayPrivate ** ppriv,
+			__GLXscreenConfigs ** ppsc )
+{
+    /* Initialize the extension, if needed .  This has the added value
+     * of initializing/allocating the display private 
+     */
+    
+    if ( dpy == NULL ) {
+	return GLX_NO_EXTENSION;
+    }
+
+    *ppriv = __glXInitialize(dpy);
+    if ( *ppriv == NULL ) {
+	return GLX_NO_EXTENSION;
+    }
+
+    /* Check screen number to see if its valid */
+    if ((scrn < 0) || (scrn >= ScreenCount(dpy))) {
+	return GLX_BAD_SCREEN;
+    }
+
+    /* Check to see if the GL is supported on this screen */
+    *ppsc = &((*ppriv)->screenConfigs[scrn]);
+    if ( ((*ppsc)->configs == NULL) || ((*ppsc)->numConfigs <= 0) ) {
+	/* No support for GL on this screen regardless of visual */
+	return GLX_BAD_VISUAL;
+    }
+
+    return Success;
+}
+
+			
 static
 GLXContext AllocateGLXContext( Display *dpy )
 {
@@ -341,18 +397,25 @@ GLXContext AllocateGLXContext( Display *dpy )
     return gc;
 }
 
-/*
-** Create a new context.
-*/
+
+/**
+ * Create a new context.  Exactly one of \c vis and \c fbconfig should be
+ * non-NULL.
+ * 
+ * \param use_glx_1_3  For FBConfigs, should GLX 1.3 protocol or
+ *                     SGIX_fbconfig protocol be used?
+ * \param renderType   For FBConfigs, what is the rendering type?
+ */
+
 static
 GLXContext CreateContext(Display *dpy, XVisualInfo *vis,
-				GLXContext shareList, 
-				Bool allowDirect, GLXContextID contextID)
+			 __GLXFBConfig * fbconfig, GLXContext shareList,
+			 Bool allowDirect, GLXContextID contextID,
+			 Bool use_glx_1_3, int renderType)
 {
-    xGLXCreateContextReq *req;
     GLXContext gc;
 
-    if (!dpy)
+    if ( dpy == NULL )
        return NULL;
 
     gc = AllocateGLXContext(dpy);
@@ -360,46 +423,82 @@ GLXContext CreateContext(Display *dpy, XVisualInfo *vis,
 	return NULL;
 
     if (None == contextID) {
-#ifdef GLX_DIRECT_RENDERING
-	/*
-	** Create the direct rendering context, if requested and
-	** available.
-	*/
-	__GLXdisplayPrivate *priv = __glXInitialize(dpy);
-#endif
-
-       if (!vis)
-          return NULL;
+	if ( (vis == NULL) && (fbconfig == NULL) )
+	    return NULL;
 
 #ifdef GLX_DIRECT_RENDERING
-	if (allowDirect && priv->driDisplay.private) {
-	    __GLXscreenConfigs *psc = &priv->screenConfigs[vis->screen];
+	if (allowDirect) {
+	    int screen = (fbconfig == NULL) ? vis->screen : fbconfig->screen;
+	    __GLXscreenConfigs * const psc = GetGLXScreenConfigs(dpy, screen);
+
 	    if (psc && psc->driScreen.private) {
-		void *shared = (shareList ?
-				shareList->driContext.private : NULL);
+		void * const shared = (shareList != NULL)
+		    ? shareList->driContext.private : NULL;
 		gc->driContext.private =
 		    DriverCreateContextWrapper( psc, dpy, vis, shared,
-						&gc->driContext, NULL );
+						&gc->driContext, fbconfig );
 		if (gc->driContext.private) {
 		    gc->isDirect = GL_TRUE;
-		    gc->screen = vis->screen;
-		    gc->vid = vis->visualid;
-		    gc->fbconfigID = None;
+		    gc->screen = screen;
+		    if ( fbconfig == NULL ) {
+			gc->vid = vis->visualid;
+			gc->fbconfigID = None;
+		    }
+		    else {
+			gc->vid = fbconfig->vid;
+			gc->fbconfigID = fbconfig->fbconfigID;
+		    }
 		}
 	    }
 	}
 #endif
 
-	/* Send the glXCreateContext request */
 	LockDisplay(dpy);
-	GetReq(GLXCreateContext,req);
-	req->reqType = gc->majorOpcode;
-	req->glxCode = X_GLXCreateContext;
-	req->context = gc->xid = XAllocID(dpy);
-	req->visual = vis->visualid;
-	req->screen = vis->screen;
-	req->shareList = shareList ? shareList->xid : None;
-	req->isDirect = gc->isDirect;
+	if ( fbconfig == NULL ) {
+	    xGLXCreateContextReq *req;
+
+	    /* Send the glXCreateContext request */
+	    GetReq(GLXCreateContext,req);
+	    req->reqType = gc->majorOpcode;
+	    req->glxCode = X_GLXCreateContext;
+	    req->context = gc->xid = XAllocID(dpy);
+	    req->visual = vis->visualid;
+	    req->screen = vis->screen;
+	    req->shareList = shareList ? shareList->xid : None;
+	    req->isDirect = gc->isDirect;
+	}
+	else if ( use_glx_1_3 ) {
+	    xGLXCreateNewContextReq *req;
+
+	    /* Send the glXCreateNewContext request */
+	    GetReq(GLXCreateNewContext,req);
+	    req->reqType = gc->majorOpcode;
+	    req->glxCode = X_GLXCreateNewContext;
+	    req->context = gc->xid = XAllocID(dpy);
+	    req->fbconfig = fbconfig->fbconfigID;
+	    req->screen = fbconfig->screen;
+	    req->renderType = renderType;
+	    req->shareList = shareList ? shareList->xid : None;
+	    req->isDirect = gc->isDirect;
+	}
+	else {
+	    xGLXVendorPrivateReq *vpreq;
+	    xGLXCreateContextWithConfigSGIXReq *req;
+
+	    /* Send the glXCreateNewContext request */
+	    GetReqExtra(GLXVendorPrivate,
+			sz_xGLXCreateContextWithConfigSGIXReq-sz_xGLXVendorPrivateReq,vpreq);
+	    req = (xGLXCreateContextWithConfigSGIXReq *)vpreq;
+	    req->reqType = gc->majorOpcode;
+	    req->vendorCode = X_GLXvop_CreateContextWithConfigSGIX;
+	    req->context = gc->xid = XAllocID(dpy);
+	    req->fbconfig = fbconfig->fbconfigID;
+	    req->screen = fbconfig->screen;
+	    req->renderType = renderType;
+	    req->shareList = shareList ? shareList->xid : None;
+	    req->isDirect = gc->isDirect;
+	}
+
 	UnlockDisplay(dpy);
 	SyncHandle();
 	gc->imported = GL_FALSE;
@@ -415,7 +514,8 @@ GLXContext CreateContext(Display *dpy, XVisualInfo *vis,
 GLXContext GLX_PREFIX(glXCreateContext)(Display *dpy, XVisualInfo *vis,
 			    GLXContext shareList, Bool allowDirect)
 {
-   return CreateContext(dpy, vis, shareList, allowDirect, None);
+   return CreateContext(dpy, vis, NULL, shareList, allowDirect, None,
+			False, 0);
 }
 
 void __glXFreeContext(__GLXcontext *gc)
@@ -957,51 +1057,35 @@ static int GetConfigData(const __GLXFBConfig *pConfig, int attribute,
 int GLX_PREFIX(glXGetConfig)(Display *dpy, XVisualInfo *vis, int attribute,
 		 int *value_return)
 {
-    __GLXFBConfig *pConfig;
-    __GLXscreenConfigs *psc;
     __GLXdisplayPrivate *priv;
-    GLint i;
+    __GLXscreenConfigs *psc;
+    int   status;
 
-    /* Initialize the extension, if needed */
-    priv = __glXInitialize(dpy);
-    if (!priv) {
-	/* No extension */
-	return GLX_NO_EXTENSION;
-    }
+    status = GetGLXPrivScreenConfig( dpy, vis->screen, & priv, & psc );
+    if ( status == Success ) {
+	unsigned  i;
 
-    /* Check screen number to see if its valid */
-    if ((vis->screen < 0) || (vis->screen >= ScreenCount(dpy))) {
-	return GLX_BAD_SCREEN;
-    }
-
-    /* Check to see if the GL is supported on this screen */
-    psc = &priv->screenConfigs[vis->screen];
-    pConfig = psc->configs;
-    if (!pConfig) {
-	/* No support for GL on this screen regardless of visual */
-	if (attribute == GLX_USE_GL) {
-	    *value_return = GL_FALSE;
-	    return Success;
+	/* Lookup attribute after first finding a match on the visual */
+	for ( i = 0 ; i < psc->numConfigs ; i++ ) {
+	    if (psc->configs[i].vid == vis->visualid) {
+		return GetConfigData( & psc->configs[i], attribute,
+				      value_return );
+	    }
 	}
-	return GLX_BAD_VISUAL;
-    }
-
-    /* Lookup attribute after first finding a match on the visual */
-    for (i = psc->numConfigs; --i >= 0; pConfig++) {
-	if (pConfig->vid == vis->visualid) {
-	    return GetConfigData( pConfig, attribute, value_return );
-	}
+	
+	status = GLX_BAD_VISUAL;
     }
 
     /*
     ** If we can't find the config for this visual, this visual is not
     ** supported by the OpenGL implementation on the server.
     */
-    if (attribute == GLX_USE_GL) {
+    if ( (status == GLX_BAD_VISUAL) && (attribute == GLX_USE_GL) ) {
 	*value_return = GL_FALSE;
-	return Success;
+	status = Success;
     }
-    return GLX_BAD_VISUAL;
+
+    return status;
 }
 
 /************************************************************************/
@@ -1258,24 +1342,19 @@ XVisualInfo *GLX_PREFIX(glXChooseVisual)(Display *dpy, int screen, int *attribLi
 {
     XVisualInfo visualTemplate;
     XVisualInfo *visualList;
-    __GLXdisplayPrivate *priv = __glXInitialize(dpy);
-    __GLXFBConfig *config_list;
+    __GLXdisplayPrivate *priv;
+    __GLXscreenConfigs *psc;
     __GLXFBConfig  test_config;
     const __GLXFBConfig *best_config = NULL;
-    int count, i;
+    int i;
 
     /*
     ** Get a list of all visuals, return if list is empty
     */
-    if ( (priv->screenConfigs != NULL)
-	 && (screen >= 0) && (screen <= ScreenCount(dpy))
-	 && (priv->screenConfigs[screen].numConfigs > 0) ) {
-	config_list = priv->screenConfigs[screen].configs;
-	count = priv->screenConfigs[screen].numConfigs;
-    }
-    else {
+    if ( GetGLXPrivScreenConfig( dpy, screen, & priv, & psc ) != Success ) {
 	return None;
     }
+   
 
     /*
     ** Build a template from the defaults and the attribute list
@@ -1290,13 +1369,13 @@ XVisualInfo *GLX_PREFIX(glXChooseVisual)(Display *dpy, int screen, int *attribLi
     ** Compute a score for those that do
     ** Remember which visual, if any, got the highest score
     */
-    for (i = 0; i < count; i++) {
-	if ( fbconfigs_compatible( & test_config, &config_list[i] ) ) {
-	    const __GLXFBConfig * const temp = &config_list[i];
+    for (i = 0; i < psc->numConfigs; i++) {
+	if ( fbconfigs_compatible( & test_config, &psc->configs[i] ) ) {
+	    const __GLXFBConfig * const temp = &psc->configs[i];
 
 	    if ( (best_config == None)
 		 || (fbconfig_compare( &temp, &best_config ) > 0) ) {
-		best_config = &config_list[i];
+		best_config = &psc->configs[i];
 	    }
 	}
     }
@@ -1311,7 +1390,7 @@ XVisualInfo *GLX_PREFIX(glXChooseVisual)(Display *dpy, int screen, int *attribLi
 	visualTemplate.screen = screen;
 	visualTemplate.visualid = best_config->vid;
 	visualList = XGetVisualInfo( dpy, VisualScreenMask|VisualIDMask,
-				     &visualTemplate, &count );
+				     &visualTemplate, &i );
     }
 
     return visualList;
@@ -1411,45 +1490,26 @@ char *__glXCombineExtensionStrings( const char *cext_string, const char *sext_st
 
 const char *GLX_PREFIX(glXQueryExtensionsString)( Display *dpy, int screen )
 {
-    __GLXFBConfig *pConfig;
     __GLXscreenConfigs *psc;
     __GLXdisplayPrivate *priv;
 
-    /* Initialize the extension, if needed .  This has the added value
-       of initializing/allocating the display private */
-    priv = __glXInitialize(dpy);
-    if (!priv) {
+    if ( GetGLXPrivScreenConfig( dpy, screen, & priv, & psc ) != Success ) {
 	return NULL;
     }
 
-    /* Check screen number to see if its valid */
-    if ((screen < 0) || (screen >= ScreenCount(dpy))) {
-	return NULL;
-    }
-
-    /* Check to see if the GL is supported on this screen */
-    psc = &priv->screenConfigs[screen];
-    pConfig = psc->configs;
-    if (!pConfig) {
-	/* No support for GL on this screen regardless of visual */
-	return NULL;
-    }
-   
     if (!psc->effectiveGLXexts) {
         if (!psc->serverGLXexts) {
 	    psc->serverGLXexts = __glXInternalQueryServerString(dpy, priv->majorOpcode,
 					  	   screen, GLX_EXTENSIONS);
 	}
 
+	psc->effectiveGLXexts = (char *) __glXGetUsableExtensions(psc->serverGLXexts,
 #ifdef GLX_DIRECT_RENDERING
-	psc->effectiveGLXexts = (char *) __glXGetUsableExtensions(psc->serverGLXexts,
 								  (priv->driDisplay.private != NULL),
-								  priv->minorVersion);
 #else
-	psc->effectiveGLXexts = (char *) __glXGetUsableExtensions(psc->serverGLXexts,
 								  GL_FALSE,
-								  priv->minorVersion);
 #endif
+								  priv->minorVersion);
     }
 
     return psc->effectiveGLXexts;
@@ -1471,28 +1531,11 @@ const char *GLX_PREFIX(glXGetClientString)( Display *dpy, int name )
 
 const char *GLX_PREFIX(glXQueryServerString)( Display *dpy, int screen, int name )
 {
-    __GLXFBConfig *pConfig;
     __GLXscreenConfigs *psc;
     __GLXdisplayPrivate *priv;
 
-    /* Initialize the extension, if needed .  This has the added value
-       of initializing/allocating the display private */
-    priv = __glXInitialize(dpy);
-    if (!priv) {
-	/* No extension */
-	return NULL;
-    }
 
-    /* Check screen number to see if its valid */
-    if ((screen < 0) || (screen >= ScreenCount(dpy))) {
-	return NULL;
-    }
-
-    /* Check to see if the GL is supported on this screen */
-    psc = &priv->screenConfigs[screen];
-    pConfig = psc->configs;
-    if (!pConfig) {
-	/* No support for GL on this screen regardless of visual */
+    if ( GetGLXPrivScreenConfig( dpy, screen, & priv, & psc ) != Success ) {
 	return NULL;
     }
  
@@ -1686,7 +1729,7 @@ GLXContext GLX_PREFIX(glXImportContextEXT)(Display *dpy, GLXContextID contextID)
 	return NULL;
     }
 
-    ctx = CreateContext(dpy, NULL, NULL, GL_FALSE, contextID);
+    ctx = CreateContext(dpy, NULL, NULL, NULL, False, contextID, False, 0);
     if (NULL != ctx) {
 	if (Success != __glXQueryContextInfo(dpy, ctx)) {
 	   return NULL;
@@ -1731,60 +1774,8 @@ GLXFBConfig *GLX_PREFIX(glXChooseFBConfig)(Display *dpy, int screen, const int *
 
 GLXContext GLX_PREFIX(glXCreateNewContext)(Display *dpy, GLXFBConfig config, int renderType, GLXContext shareList, Bool allowDirect)
 {
-    xGLXCreateNewContextReq *req;
-    GLXContext gc;
-#ifdef GLX_DIRECT_RENDERING
-    __GLXdisplayPrivate *priv;
-#endif
-    __GLXFBConfig * fbconfig = (__GLXFBConfig *) config;
-
-    if (!dpy || !fbconfig)
-       return NULL;
-
-    gc = AllocateGLXContext(dpy);
-    if (!gc)
-	return NULL;
-
-#ifdef GLX_DIRECT_RENDERING
-    /*
-     ** Create the direct rendering context, if requested and
-     ** available.
-     */
-    priv = __glXInitialize(dpy);
-    if (allowDirect && priv->driDisplay.private) {
-	__GLXscreenConfigs *psc = &priv->screenConfigs[fbconfig->screen];
-	if (psc && psc->driScreen.private) {
-	    void *shared = (shareList ?
-			    shareList->driContext.private : NULL);
-	    gc->driContext.private =
-		DriverCreateContextWrapper( psc, dpy, NULL, shared,
-					    &gc->driContext, fbconfig );
-	    if (gc->driContext.private) {
-		gc->isDirect = GL_TRUE;
-		gc->screen = fbconfig->screen;
-		gc->vid = fbconfig->vid;
-		gc->fbconfigID = fbconfig->fbconfigID;
-	    }
-	}
-    }
-#endif
-
-    /* Send the glXCreateNewContext request */
-    LockDisplay(dpy);
-    GetReq(GLXCreateNewContext,req);
-    req->reqType = gc->majorOpcode;
-    req->glxCode = X_GLXCreateNewContext;
-    req->context = gc->xid = XAllocID(dpy);
-    req->fbconfig = fbconfig->fbconfigID;
-    req->screen = fbconfig->screen;
-    req->renderType = renderType;
-    req->shareList = shareList ? shareList->xid : None;
-    req->isDirect = gc->isDirect;
-    UnlockDisplay(dpy);
-    SyncHandle();
-    gc->imported = GL_FALSE;
-
-    return gc;
+    return CreateContext( dpy, NULL, (__GLXFBConfig *) config, shareList,
+			  allowDirect, None, True, renderType );
 }
 
 
@@ -2159,17 +2150,15 @@ int GLX_PREFIX(glXGetVideoSyncSGI)(unsigned int *count)
 
    if ( (gc != NULL) && gc->isDirect
 	&& __glXExtensionBitIsEnabled( SGI_video_sync_bit ) ) {
-      __GLXdisplayPrivate *priv = __glXInitialize(gc->currentDpy);
-      if (priv->driDisplay.private) {
-	 __GLXscreenConfigs *psc = &priv->screenConfigs[gc->screen];
-	 int       ret;
-	 int64_t   temp;
+      __GLXscreenConfigs * const psc = GetGLXScreenConfigs( gc->currentDpy,
+							    gc->screen );
+      int       ret;
+      int64_t   temp;
 
-	 if (psc && psc->driScreen.private && psc->driScreen.getMSC) {
-	    ret = psc->driScreen.getMSC( psc->driScreen.private, & temp );
-	    *count = (unsigned) temp;
-	    return (ret == 0) ? 0 : GLX_BAD_CONTEXT;
-	 }
+      if (psc && psc->driScreen.private && psc->driScreen.getMSC) {
+	 ret = psc->driScreen.getMSC( psc->driScreen.private, & temp );
+	 *count = (unsigned) temp;
+	 return (ret == 0) ? 0 : GLX_BAD_CONTEXT;
       }
    }
 #else
@@ -2188,7 +2177,7 @@ int GLX_PREFIX(glXWaitVideoSyncSGI)(int divisor, int remainder, unsigned int *co
    if ( divisor <= 0 || remainder < 0 )
      return GLX_BAD_VALUE;
 
-   if (pdraw && pdraw->waitForMSC 
+   if (pdraw && pdraw->waitForMSC
        && __glXExtensionBitIsEnabled( SGI_video_sync_bit )) {
       int       ret;
       int64_t   msc;
@@ -2234,16 +2223,9 @@ void GLX_PREFIX(glXDestroyGLXVideoSourceSGIX)(Display *dpy, GLXVideoSourceSGIX s
 
 /*
 ** GLX_SGIX_fbconfig
+** Many of these functions are aliased to GLX 1.3 entry points in the 
+** GLX_functions table.
 */
-int GLX_PREFIX(glXGetFBConfigAttribSGIX)(Display *dpy, GLXFBConfigSGIX config, int attribute, int *value)
-{
-   return GLX_PREFIX(glXGetFBConfigAttrib)( dpy, config, attribute, value );
-}
-
-GLXFBConfigSGIX * GLX_PREFIX(glXChooseFBConfigSGIX)(Display *dpy, int screen, int *attrib_list, int *nelements)
-{
-   return GLX_PREFIX(glXChooseFBConfig)( dpy, screen, attrib_list, nelements );
-}
 
 GLXPixmap GLX_PREFIX(glXCreateGLXPixmapWithConfigSGIX)(Display *dpy, GLXFBConfigSGIX config, Pixmap pixmap)
 {
@@ -2280,70 +2262,16 @@ GLXPixmap GLX_PREFIX(glXCreateGLXPixmapWithConfigSGIX)(Display *dpy, GLXFBConfig
 
 GLXContext GLX_PREFIX(glXCreateContextWithConfigSGIX)(Display *dpy, GLXFBConfigSGIX config, int renderType, GLXContext shareList, Bool allowDirect)
 {
-    xGLXVendorPrivateReq *vpreq;
-    xGLXCreateContextWithConfigSGIXReq *req;
     GLXContext gc = NULL;
-#ifdef GLX_DIRECT_RENDERING
-    __GLXdisplayPrivate *priv;
-#endif
-    __GLXFBConfig * fbconfig = (__GLXFBConfig *) config;
 
     if ( __glXExtensionBitIsEnabled( SGIX_fbconfig_bit ) ) {
-	if (!dpy || !fbconfig)
-	    return NULL;
-
-	gc = AllocateGLXContext(dpy);
-	if (!gc)
-	    return NULL;
-
-#ifdef GLX_DIRECT_RENDERING
-	/*
-	** Create the direct rendering context, if requested and
-	** available.
-	*/
-	priv = __glXInitialize(dpy);
-	if (allowDirect && priv->driDisplay.private) {
-	    __GLXscreenConfigs *psc = &priv->screenConfigs[fbconfig->screen];
-	    if (psc && psc->driScreen.private) {
-		void *shared = (shareList ?
-				shareList->driContext.private : NULL);
-		gc->driContext.private =
-		    DriverCreateContextWrapper( psc, dpy, NULL, shared,
-						&gc->driContext, fbconfig );
-		if (gc->driContext.private) {
-		    gc->isDirect = GL_TRUE;
-		    gc->screen = fbconfig->screen;
-		    gc->vid = fbconfig->vid;
-		}
-	    }
-	}
-#endif
-
-	/* Send the glXCreateNewContext request */
-	LockDisplay(dpy);
-	GetReqExtra(GLXVendorPrivate,
-		    sz_xGLXCreateContextWithConfigSGIXReq-sz_xGLXVendorPrivateReq,vpreq);
-	req = (xGLXCreateContextWithConfigSGIXReq *)vpreq;
-	req->reqType = gc->majorOpcode;
-	req->vendorCode = X_GLXvop_CreateContextWithConfigSGIX;
-	req->context = gc->xid = XAllocID(dpy);
-	req->fbconfig = fbconfig->fbconfigID;
-	req->screen = fbconfig->screen;
-	req->renderType = renderType;
-	req->shareList = shareList ? shareList->xid : None;
-	req->isDirect = gc->isDirect;
-	UnlockDisplay(dpy);
-	SyncHandle();
-	gc->imported = GL_FALSE;
+	gc = CreateContext( dpy, NULL, (__GLXFBConfig *) config, shareList,
+			    allowDirect, None, False, renderType );
     }
 
     return gc;
 }
 
-XVisualInfo * GLX_PREFIX(glXGetVisualFromFBConfigSGIX)(Display *dpy, GLXFBConfigSGIX config)
-{
-    return GLX_PREFIX(glXGetVisualFromFBConfig)(dpy, config);
-}
 
 GLXFBConfigSGIX GLX_PREFIX(glXGetFBConfigFromVisualSGIX)(Display *dpy, XVisualInfo *vis)
 {
@@ -2832,170 +2760,172 @@ __glXstrdup(const char *str)
 struct name_address_pair {
    const char *Name;
    GLvoid *Address;
-   struct name_address_pair *Next;
 };
 
-static struct name_address_pair GLX_functions[] = {
+#define GLX_FUNCTION(f) { # f, (GLvoid *) f }
+#define GLX_FUNCTION2(n,f) { # n, (GLvoid *) f }
+
+static const struct name_address_pair GLX_functions[] = {
    /*** GLX_VERSION_1_0 ***/
-   { "glXChooseVisual", (GLvoid *) glXChooseVisual, NULL },
-   { "glXCopyContext", (GLvoid *) glXCopyContext, NULL },
-   { "glXCreateContext", (GLvoid *) glXCreateContext, NULL },
-   { "glXCreateGLXPixmap", (GLvoid *) glXCreateGLXPixmap, NULL },
-   { "glXDestroyContext", (GLvoid *) glXDestroyContext, NULL },
-   { "glXDestroyGLXPixmap", (GLvoid *) glXDestroyGLXPixmap, NULL },
-   { "glXGetConfig", (GLvoid *) glXGetConfig, NULL },
-   { "glXGetCurrentContext", (GLvoid *) glXGetCurrentContext, NULL },
-   { "glXGetCurrentDrawable", (GLvoid *) glXGetCurrentDrawable, NULL },
-   { "glXIsDirect", (GLvoid *) glXIsDirect, NULL },
-   { "glXMakeCurrent", (GLvoid *) glXMakeCurrent, NULL },
-   { "glXQueryExtension", (GLvoid *) glXQueryExtension, NULL },
-   { "glXQueryVersion", (GLvoid *) glXQueryVersion, NULL },
-   { "glXSwapBuffers", (GLvoid *) glXSwapBuffers, NULL },
-   { "glXUseXFont", (GLvoid *) glXUseXFont, NULL },
-   { "glXWaitGL", (GLvoid *) glXWaitGL, NULL },
-   { "glXWaitX", (GLvoid *) glXWaitX, NULL },
+   GLX_FUNCTION( glXChooseVisual ),
+   GLX_FUNCTION( glXCopyContext ),
+   GLX_FUNCTION( glXCreateContext ),
+   GLX_FUNCTION( glXCreateGLXPixmap ),
+   GLX_FUNCTION( glXDestroyContext ),
+   GLX_FUNCTION( glXDestroyGLXPixmap ),
+   GLX_FUNCTION( glXGetConfig ),
+   GLX_FUNCTION( glXGetCurrentContext ),
+   GLX_FUNCTION( glXGetCurrentDrawable ),
+   GLX_FUNCTION( glXIsDirect ),
+   GLX_FUNCTION( glXMakeCurrent ),
+   GLX_FUNCTION( glXQueryExtension ),
+   GLX_FUNCTION( glXQueryVersion ),
+   GLX_FUNCTION( glXSwapBuffers ),
+   GLX_FUNCTION( glXUseXFont ),
+   GLX_FUNCTION( glXWaitGL ),
+   GLX_FUNCTION( glXWaitX ),
 
    /*** GLX_VERSION_1_1 ***/
-   { "glXGetClientString", (GLvoid *) glXGetClientString, NULL },
-   { "glXQueryExtensionsString", (GLvoid *) glXQueryExtensionsString, NULL },
-   { "glXQueryServerString", (GLvoid *) glXQueryServerString, NULL },
+   GLX_FUNCTION( glXGetClientString ),
+   GLX_FUNCTION( glXQueryExtensionsString ),
+   GLX_FUNCTION( glXQueryServerString ),
 
    /*** GLX_VERSION_1_2 ***/
-   { "glXGetCurrentDisplay", (GLvoid *) glXGetCurrentDisplay, NULL },
+   GLX_FUNCTION( glXGetCurrentDisplay ),
 
    /*** GLX_VERSION_1_3 ***/
-   { "glXChooseFBConfig", (GLvoid *) glXChooseFBConfig, NULL },
-   { "glXCreateNewContext", (GLvoid *) glXCreateNewContext, NULL },
-   { "glXCreatePbuffer", (GLvoid *) glXCreatePbuffer, NULL },
-   { "glXCreatePixmap", (GLvoid *) glXCreatePixmap, NULL },
-   { "glXCreateWindow", (GLvoid *) glXCreateWindow, NULL },
-   { "glXDestroyPbuffer", (GLvoid *) glXDestroyPbuffer, NULL },
-   { "glXDestroyPixmap", (GLvoid *) glXDestroyPixmap, NULL },
-   { "glXDestroyWindow", (GLvoid *) glXDestroyWindow, NULL },
-   { "glXGetCurrentReadDrawable", (GLvoid *) glXGetCurrentReadDrawable, NULL },
-   { "glXGetFBConfigAttrib", (GLvoid *) glXGetFBConfigAttrib, NULL },
-   { "glXGetFBConfigs", (GLvoid *) glXGetFBConfigs, NULL },
-   { "glXGetSelectedEvent", (GLvoid *) glXGetSelectedEvent, NULL },
-   { "glXGetVisualFromFBConfig", (GLvoid *) glXGetVisualFromFBConfig, NULL },
-   { "glXMakeContextCurrent", (GLvoid *) glXMakeContextCurrent, NULL },
-   { "glXQueryContext", (GLvoid *) glXQueryContext, NULL },
-   { "glXQueryDrawable", (GLvoid *) glXQueryDrawable, NULL },
-   { "glXSelectEvent", (GLvoid *) glXSelectEvent, NULL },
+   GLX_FUNCTION( glXChooseFBConfig ),
+   GLX_FUNCTION( glXCreateNewContext ),
+   GLX_FUNCTION( glXCreatePbuffer ),
+   GLX_FUNCTION( glXCreatePixmap ),
+   GLX_FUNCTION( glXCreateWindow ),
+   GLX_FUNCTION( glXDestroyPbuffer ),
+   GLX_FUNCTION( glXDestroyPixmap ),
+   GLX_FUNCTION( glXDestroyWindow ),
+   GLX_FUNCTION( glXGetCurrentReadDrawable ),
+   GLX_FUNCTION( glXGetFBConfigAttrib ),
+   GLX_FUNCTION( glXGetFBConfigs ),
+   GLX_FUNCTION( glXGetSelectedEvent ),
+   GLX_FUNCTION( glXGetVisualFromFBConfig ),
+   GLX_FUNCTION( glXMakeContextCurrent ),
+   GLX_FUNCTION( glXQueryContext ),
+   GLX_FUNCTION( glXQueryDrawable ),
+   GLX_FUNCTION( glXSelectEvent ),
 
    /*** GLX_SGI_swap_control ***/
-   { "glXSwapIntervalSGI", (GLvoid *) glXSwapIntervalSGI, NULL },
+   GLX_FUNCTION( glXSwapIntervalSGI ),
 
    /*** GLX_SGI_video_sync ***/
-   { "glXGetVideoSyncSGI", (GLvoid *) glXGetVideoSyncSGI, NULL },
-   { "glXWaitVideoSyncSGI", (GLvoid *) glXWaitVideoSyncSGI, NULL },
+   GLX_FUNCTION( glXGetVideoSyncSGI ),
+   GLX_FUNCTION( glXWaitVideoSyncSGI ),
 
    /*** GLX_SGI_make_current_read ***/
-   { "glXMakeCurrentReadSGI", (GLvoid *) glXMakeCurrentReadSGI, NULL },
-   { "glXGetCurrentReadDrawableSGI", (GLvoid *) glXGetCurrentReadDrawableSGI, NULL },
+   GLX_FUNCTION( glXMakeCurrentReadSGI ),
+   GLX_FUNCTION2( glXGetCurrentReadDrawableSGI, glXGetCurrentReadDrawable ),
 
    /*** GLX_SGIX_video_source ***/
 #if defined(_VL_H)
-   { "glXCreateGLXVideoSourceSGIX", (GLvoid *) glXCreateGLXVideoSourceSGIX, NULL },
-   { "glXDestroyGLXVideoSourceSGIX", (GLvoid *) glXDestroyGLXVideoSourceSGIX, NULL },
+   GLX_FUNCTION( glXCreateGLXVideoSourceSGIX ),
+   GLX_FUNCTION( glXDestroyGLXVideoSourceSGIX ),
 #endif
 
    /*** GLX_EXT_import_context ***/
-   { "glXFreeContextEXT", (GLvoid *) glXFreeContextEXT, NULL },
-   { "glXGetContextIDEXT", (GLvoid *) glXGetContextIDEXT, NULL },
-   { "glXGetCurrentDisplayEXT", (GLvoid *) glXGetCurrentDisplayEXT, NULL },
-   { "glXImportContextEXT", (GLvoid *) glXImportContextEXT, NULL },
-   { "glXQueryContextInfoEXT", (GLvoid *) glXQueryContextInfoEXT, NULL },
+   GLX_FUNCTION( glXFreeContextEXT ),
+   GLX_FUNCTION( glXGetContextIDEXT ),
+   GLX_FUNCTION( glXGetCurrentDisplayEXT ),
+   GLX_FUNCTION( glXImportContextEXT ),
+   GLX_FUNCTION( glXQueryContextInfoEXT ),
 
    /*** GLX_SGIX_fbconfig ***/
-   { "glXGetFBConfigAttribSGIX", (GLvoid *) glXGetFBConfigAttribSGIX, NULL },
-   { "glXChooseFBConfigSGIX", (GLvoid *) glXChooseFBConfigSGIX, NULL },
-   { "glXCreateGLXPixmapWithConfigSGIX", (GLvoid *) glXCreateGLXPixmapWithConfigSGIX, NULL },
-   { "glXCreateContextWithConfigSGIX", (GLvoid *) glXCreateContextWithConfigSGIX, NULL },
-   { "glXGetVisualFromFBConfigSGIX", (GLvoid *) glXGetVisualFromFBConfigSGIX, NULL },
-   { "glXGetFBConfigFromVisualSGIX", (GLvoid *) glXGetFBConfigFromVisualSGIX, NULL },
+   GLX_FUNCTION2( glXGetFBConfigAttribSGIX, glXGetFBConfigAttrib ),
+   GLX_FUNCTION2( glXChooseFBConfigSGIX, glXChooseFBConfig ),
+   GLX_FUNCTION( glXCreateGLXPixmapWithConfigSGIX ),
+   GLX_FUNCTION( glXCreateContextWithConfigSGIX ),
+   GLX_FUNCTION2( glXGetVisualFromFBConfigSGIX, glXGetVisualFromFBConfig ),
+   GLX_FUNCTION( glXGetFBConfigFromVisualSGIX ),
 
    /*** GLX_SGIX_pbuffer ***/
-   { "glXCreateGLXPbufferSGIX", (GLvoid *) glXCreateGLXPbufferSGIX, NULL },
-   { "glXDestroyGLXPbufferSGIX", (GLvoid *) glXDestroyGLXPbufferSGIX, NULL },
-   { "glXQueryGLXPbufferSGIX", (GLvoid *) glXQueryGLXPbufferSGIX, NULL },
-   { "glXSelectEventSGIX", (GLvoid *) glXSelectEventSGIX, NULL },
-   { "glXGetSelectedEventSGIX", (GLvoid *) glXGetSelectedEventSGIX, NULL },
+   GLX_FUNCTION( glXCreateGLXPbufferSGIX ),
+   GLX_FUNCTION( glXDestroyGLXPbufferSGIX ),
+   GLX_FUNCTION( glXQueryGLXPbufferSGIX ),
+   GLX_FUNCTION( glXSelectEventSGIX ),
+   GLX_FUNCTION( glXGetSelectedEventSGIX ),
 
    /*** GLX_SGI_cushion ***/
-   { "glXCushionSGI", (GLvoid *) glXCushionSGI, NULL },
+   GLX_FUNCTION( glXCushionSGI ),
 
    /*** GLX_SGIX_video_resize ***/
-   { "glXBindChannelToWindowSGIX", (GLvoid *) glXBindChannelToWindowSGIX, NULL },
-   { "glXChannelRectSGIX", (GLvoid *) glXChannelRectSGIX, NULL },
-   { "glXQueryChannelRectSGIX", (GLvoid *) glXQueryChannelRectSGIX, NULL },
-   { "glXQueryChannelDeltasSGIX", (GLvoid *) glXQueryChannelDeltasSGIX, NULL },
-   { "glXChannelRectSyncSGIX", (GLvoid *) glXChannelRectSyncSGIX, NULL },
+   GLX_FUNCTION( glXBindChannelToWindowSGIX ),
+   GLX_FUNCTION( glXChannelRectSGIX ),
+   GLX_FUNCTION( glXQueryChannelRectSGIX ),
+   GLX_FUNCTION( glXQueryChannelDeltasSGIX ),
+   GLX_FUNCTION( glXChannelRectSyncSGIX ),
 
    /*** GLX_SGIX_dmbuffer **/
 #if defined(_DM_BUFFER_H_)
-   { "glXAssociateDMPbufferSGIX", (GLvoid *) glXAssociateDMPbufferSGIX, NULL },
+   GLX_FUNCTION( glXAssociateDMPbufferSGIX ),
 #endif
 
    /*** GLX_SGIX_swap_group ***/
-   { "glXJoinSwapGroupSGIX", (GLvoid *) glXJoinSwapGroupSGIX, NULL },
+   GLX_FUNCTION( glXJoinSwapGroupSGIX ),
 
    /*** GLX_SGIX_swap_barrier ***/
-   { "glXBindSwapBarrierSGIX", (GLvoid *) glXBindSwapBarrierSGIX, NULL },
-   { "glXQueryMaxSwapBarriersSGIX", (GLvoid *) glXQueryMaxSwapBarriersSGIX, NULL },
+   GLX_FUNCTION( glXBindSwapBarrierSGIX ),
+   GLX_FUNCTION( glXQueryMaxSwapBarriersSGIX ),
 
    /*** GLX_SUN_get_transparent_index ***/
-   { "glXGetTransparentIndexSUN", (GLvoid *) glXGetTransparentIndexSUN, NULL },
+   GLX_FUNCTION( glXGetTransparentIndexSUN ),
 
    /*** GLX_MESA_copy_sub_buffer ***/
-   { "glXCopySubBufferMESA", (GLvoid *) glXCopySubBufferMESA, NULL },
+   GLX_FUNCTION( glXCopySubBufferMESA ),
 
    /*** GLX_MESA_pixmap_colormap ***/
-   { "glXCreateGLXPixmapMESA", (GLvoid *) glXCreateGLXPixmapMESA, NULL },
+   GLX_FUNCTION( glXCreateGLXPixmapMESA ),
 
    /*** GLX_MESA_release_buffers ***/
-   { "glXReleaseBuffersMESA", (GLvoid *) glXReleaseBuffersMESA, NULL },
+   GLX_FUNCTION( glXReleaseBuffersMESA ),
 
    /*** GLX_MESA_set_3dfx_mode ***/
-   { "glXSet3DfxModeMESA", (GLvoid *) glXSet3DfxModeMESA, NULL },
+   GLX_FUNCTION( glXSet3DfxModeMESA ),
 
    /*** GLX_MESA_swap_control ***/
-   { "glXSwapIntervalMESA", (GLvoid *) glXSwapIntervalMESA, NULL },
-   { "glXGetSwapIntervalMESA", (GLvoid *) glXGetSwapIntervalMESA, NULL },
+   GLX_FUNCTION( glXSwapIntervalMESA ),
+   GLX_FUNCTION( glXGetSwapIntervalMESA ),
 
    /*** GLX_MESA_swap_frame_usage ***/
-   { "glXBeginFrameTrackingMESA", (GLvoid *) glXBeginFrameTrackingMESA, NULL },
-   { "glXEndFrameTrackingMESA", (GLvoid *) glXEndFrameTrackingMESA, NULL },
-   { "glXGetFrameUsageMESA", (GLvoid *) glXGetFrameUsageMESA, NULL },
-   { "glXQueryFrameTrackingMESA", (GLvoid *) glXQueryFrameTrackingMESA, NULL },
+   GLX_FUNCTION( glXBeginFrameTrackingMESA ),
+   GLX_FUNCTION( glXEndFrameTrackingMESA ),
+   GLX_FUNCTION( glXGetFrameUsageMESA ),
+   GLX_FUNCTION( glXQueryFrameTrackingMESA ),
 
    /*** GLX_ARB_get_proc_address ***/
-   { "glXGetProcAddressARB", (GLvoid *) glXGetProcAddressARB, NULL },
+   GLX_FUNCTION( glXGetProcAddressARB ),
 
    /*** GLX 1.4 ***/
-   { "glXGetProcAddress", (GLvoid *) glXGetProcAddress, NULL },
+   GLX_FUNCTION( glXGetProcAddress ),
 
    /*** GLX_OML_sync_control ***/
-   { "glXWaitForSbcOML", (GLvoid *) glXWaitForSbcOML, NULL },
-   { "glXWaitForMscOML", (GLvoid *) glXWaitForMscOML, NULL },
-   { "glXSwapBuffersMscOML", (GLvoid *) glXSwapBuffersMscOML, NULL },
-   { "glXGetMscRateOML", (GLvoid *) glXGetMscRateOML, NULL },
-   { "glXGetSyncValuesOML", (GLvoid *) glXGetSyncValuesOML, NULL },
+   GLX_FUNCTION( glXWaitForSbcOML ),
+   GLX_FUNCTION( glXWaitForMscOML ),
+   GLX_FUNCTION( glXSwapBuffersMscOML ),
+   GLX_FUNCTION( glXGetMscRateOML ),
+   GLX_FUNCTION( glXGetSyncValuesOML ),
 
    /***
     *** Internal functions useful to DRI drivers
     *** With this, the DRI drivers shouldn't need dlopen()/dlsym() to
     *** access internal libGL functions which may or may not exist.
     ***/
-   { "__glXInitialize", (GLvoid *) __glXInitialize, NULL },
-   { "__glXFindDRIScreen", (GLvoid *) __glXFindDRIScreen, NULL },
-   { "__glXGetInternalVersion", (GLvoid *) __glXGetInternalVersion, NULL },
-   { "__glXWindowExists", (GLvoid *) __glXWindowExists, NULL },
+   GLX_FUNCTION( __glXInitialize ),
+   GLX_FUNCTION( __glXFindDRIScreen ),
+   GLX_FUNCTION( __glXGetInternalVersion ),
+   GLX_FUNCTION( __glXWindowExists ),
 
-   { "__glXEnableExtension", (GLvoid *) __glXEnableExtension, NULL },
+   GLX_FUNCTION( __glXEnableExtension ),
 
-   { "__glXGetUST", (GLvoid *) __glXGetUST, NULL },
+   GLX_FUNCTION( __glXGetUST ),
 
-   { NULL, NULL, NULL }   /* end of list */
+   { NULL, NULL }   /* end of list */
 };
 
 
