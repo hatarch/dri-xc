@@ -291,32 +291,6 @@ static void gammaUploadTexLevel( gammaContextPtr gmesa, gammaTextureObjectPtr t,
    WRITE(gmesa->buf, WaitForCompletion, 0);
    FLUSH_DMA_BUFFER(gmesa);
 
-#if 0 /* This is the texture download code we SHOULD be using */
-      /* In the routines below, but this causes an DMA overrun - WHY ? */
-      while (offset < words) {
-         int count = gmesa->bufSize;
-	 int i;
-	 count -= 3;
-         if (count > words-offset) count = words-offset;
-
-	 gmesa->buf++->i = GlintTextureDownloadOffsetTag;
-	 gmesa->buf++->i = offset;
-         gmesa->buf++->i = GlintTextureDataTag | ((count-1) << 16);
-
-	 for (i = 0; i < count; i++) {
-		gmesa->buf++->i = (CARD32)((src[0] << 0) |
-				  	   (src[1] << 8) |
-				  	   (src[2] << 16));
-		src += 3;
-	 }
-
-	 gmesa->bufCount = count+3; /* texture data + 3 values */
-	 offset += count;
-
-         FLUSH_DMA_BUFFER(gmesa);
-      }   
-#endif
-
    switch (t->image[level].internalFormat) {
    case GL_RGB:
    case 3:
@@ -326,6 +300,33 @@ static void gammaUploadTexLevel( gammaContextPtr gmesa, gammaTextureObjectPtr t,
       if (level == 0)
          t->TextureFormat |= TF_Compnents_3;
       
+#if 0 /* This is the texture download code we SHOULD be using */
+      /* In the routines below, but this causes an DMA overrun - WHY ? */
+      while (offset < words) {
+         int count = gmesa->bufSize;
+	 int i;
+	 count -= 3;
+         if (count > words-offset) count = words-offset;
+
+	 gmesa->buf->i = GlintTextureDownloadOffsetTag;
+	 gmesa->buf++;
+	 gmesa->buf->i = offset;
+	 gmesa->buf++;
+         gmesa->buf->i = (GlintTextureDataTag | ((count-1) << 16));
+	 gmesa->buf++;
+
+	 for (i = 0; i < count; i++) {
+		gmesa->buf->i = GAMMAPACKCOLOR565(src[0],src[1],src[2]);
+	 	gmesa->buf++;
+		src += 3;
+	 }
+
+	 gmesa->bufCount = count+3; /* texture data + 3 values */
+	 offset += count;
+
+         FLUSH_DMA_BUFFER(gmesa);
+      }   
+#else
 	/* The UGLY way, and SLOW !, but the above sometimes causes
 	 * a DMA overrun error ??? FIXME ! */
 
@@ -339,6 +340,7 @@ static void gammaUploadTexLevel( gammaContextPtr gmesa, gammaTextureObjectPtr t,
  	src += 3;
       }
       FLUSH_DMA_BUFFER(gmesa);
+#endif
 
    }
    break;

@@ -42,7 +42,7 @@ do {									\
 
 #define NOP
 
-#define SETUPFUNC(name,win,col,tex0,tex0_4)				\
+#define SETUPFUNC(name,win,col,tex0,tex0_4)			\
 static void name(struct vertex_buffer *VB, GLuint start, GLuint end)	\
 {									\
 	gammaContextPtr gmesa = GAMMA_CONTEXT(VB->ctx);			\
@@ -164,10 +164,6 @@ void gammaDDPartialRasterSetup(struct vertex_buffer *VB)
 	GLuint available = VB->pipeline->outputs;
 	GLuint ind = 0;
 
-#if 0
-	ind = GAMMA_VB_WIN_BIT | GAMMA_VB_RGBA_BIT;
-
-#else
 	if (new & VERT_WIN) {
 		new = available;
 		ind |= GAMMA_VB_WIN_BIT;
@@ -182,7 +178,6 @@ void gammaDDPartialRasterSetup(struct vertex_buffer *VB)
 	gmesa->SetupDone &= ~ind;
 	ind &= gmesa->SetupIndex;
 	gmesa->SetupDone |= ind;
-#endif
 
 	if (MESA_VERBOSE)
 		gammaPrintSetupFlags("gamma: partial setup function", ind);

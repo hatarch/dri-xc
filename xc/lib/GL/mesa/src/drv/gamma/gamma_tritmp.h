@@ -106,10 +106,15 @@ static void TAG(gamma_triangle)(GLcontext *ctx, GLuint e0, GLuint e1, GLuint e2,
     WRITEF(gmesa->buf, Ts2, v0->ts0);
 #endif
 
+#if 1
     CHECK_DMA_BUFFER(gmesa, 3);
     WRITEF(gmesa->buf, Vz, v0->z);
     WRITEF(gmesa->buf, Vy, v0->y);
     WRITEF(gmesa->buf, Vx3, v0->x);
+#else
+    CHECK_DMA_BUFFER(gmesa, 2);
+    WRITEV(gmesa->buf, v0->z, v0->y, v0->x);
+#endif
 
 #if (IND & GAMMA_TRI_ALPHA_BIT)
     vColor = (v1->color[0].alpha << 24) |
@@ -132,10 +137,15 @@ static void TAG(gamma_triangle)(GLcontext *ctx, GLuint e0, GLuint e1, GLuint e2,
     WRITEF(gmesa->buf, Ts2, v1->ts0);
 #endif
 
+#if 1
     CHECK_DMA_BUFFER(gmesa, 3);
     WRITEF(gmesa->buf, Vz, v1->z);
     WRITEF(gmesa->buf, Vy, v1->y);
     WRITEF(gmesa->buf, Vx3, v1->x);
+#else
+    CHECK_DMA_BUFFER(gmesa, 2);
+    WRITEV(gmesa->buf, v1->z, v1->y, v1->x);
+#endif
 
 #if (IND & GAMMA_TRI_ALPHA_BIT)
     vColor = (v2->color[0].alpha << 24) |
@@ -158,10 +168,15 @@ static void TAG(gamma_triangle)(GLcontext *ctx, GLuint e0, GLuint e1, GLuint e2,
     WRITEF(gmesa->buf, Ts2, v2->ts0);
 #endif
 
+#if 1
     CHECK_DMA_BUFFER(gmesa, 3);
     WRITEF(gmesa->buf, Vz, v2->z);
     WRITEF(gmesa->buf, Vy, v2->y);
     WRITEF(gmesa->buf, Vx3, v2->x);
+#else
+    CHECK_DMA_BUFFER(gmesa, 2);
+    WRITEV(gmesa->buf, v2->z, v2->y, v2->x);
+#endif
 
     CHECK_DMA_BUFFER(gmesa, 1);
     WRITE(gmesa->buf, End, 0);

@@ -126,7 +126,7 @@ static GLint gammaDDGetParameteri( const GLcontext *ctx, GLint param )
 {
    switch ( param ) {
    case DD_HAVE_HARDWARE_FOG:
-      return 0;
+      return 1;
    default:
       return 0;
    }

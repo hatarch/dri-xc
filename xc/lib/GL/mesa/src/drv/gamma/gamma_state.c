@@ -313,11 +313,23 @@ static GLbitfield gammaDDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 #endif
 
 	    if (h) {
+#if 1
 		CHECK_DMA_BUFFER(gmesa, 2);
 		WRITE(gmesa->buf, Rectangle2DMode, ((h & 0xfff)<<12) |
 						   (gmesa->w & 0xfff) );
 		WRITE(gmesa->buf, DrawRectangle2D, ((y & 0xffff)<<16) |
 						   (gmesa->x & 0xffff) );
+#else
+		CHECK_DMA_BUFFER(gmesa, 8);
+		WRITE(gmesa->buf, StartXDom,   gmesa->x<<16);
+		WRITE(gmesa->buf, StartY,      y<<16);
+		WRITE(gmesa->buf, StartXSub,  (gmesa->x+gmesa->w)<<16);
+		WRITE(gmesa->buf, GLINTCount,  h);
+		WRITE(gmesa->buf, dY,          1<<16);
+		WRITE(gmesa->buf, dXDom,       0<<16);
+		WRITE(gmesa->buf, dXSub,       0<<16);
+		WRITE(gmesa->buf, Render,      0x00000040); /* NOT_DONE */
+#endif
 	    }
 	}
 
@@ -355,6 +367,7 @@ static GLbitfield gammaDDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	WRITE(gmesa->buf, DepthMode, 0);
 	WRITE(gmesa->buf, DeltaMode, 0);
 	WRITE(gmesa->buf, AlphaBlendMode, 0);
+#if 1
 	WRITE(gmesa->buf, dY,          1<<16);
 	WRITE(gmesa->buf, dXDom,       0<<16);
 	WRITE(gmesa->buf, dXSub,       0<<16);
@@ -363,6 +376,12 @@ static GLbitfield gammaDDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	WRITE(gmesa->buf, StartXDom,   gmesa->x<<16);
 	WRITE(gmesa->buf, StartY,      gmesa->y<<16);
 	WRITE(gmesa->buf, Render,      0x00000048); /* NOT_DONE */
+#else
+	WRITE(gmesa->buf, Rectangle2DMode, (((gmesa->h & 0xfff)<<12) |
+					      (gmesa->w & 0xfff)));
+	WRITE(gmesa->buf, DrawRectangle2D, (((gmesa->y & 0xffff)<<16) |
+					      (gmesa->x & 0xffff)));
+#endif
 	WRITE(gmesa->buf, DepthMode, gmesa->DepthMode);
 	WRITE(gmesa->buf, DeltaMode, gmesa->DeltaMode);
 	WRITE(gmesa->buf, AlphaBlendMode, gmesa->AlphaBlendMode);
@@ -650,10 +669,11 @@ static void gammaUpdateStipple( GLcontext *ctx )
 
    FLUSH_BATCH( gmesa );
 
-   if (ctx->Polygon.StippleFlag)
-      gmesa->AreaStippleMode |= AreaStippleModeEnable | ASM_X32 | ASM_Y32;
-   else
+   if (ctx->Polygon.StippleFlag) {
+      gmesa->AreaStippleMode |= AreaStippleModeEnable/* | ASM_X32 | ASM_Y32*/;
+   } else {
       gmesa->AreaStippleMode &= ~AreaStippleModeEnable;
+   }
 
    gmesa->dirty = GAMMA_UPLOAD_STIPPLE;
 }
@@ -727,7 +747,7 @@ static void gammaUpdateCull( GLcontext *ctx )
       g |= GM_FrontFaceCW;
    }
 
-   if ( ctx->Polygon.CullFlag/* && 
+   if ( ctx->Polygon.CullFlag /*&& 
 	ctx->PB->primitive == GL_POLYGON*/ ) {
       switch ( ctx->Polygon.CullFaceMode ) {
       case GL_FRONT:
@@ -1093,7 +1113,6 @@ static void gammaLoadHWMatrix(GLcontext *ctx)
 
     gmesa->TransformMode &= ~XM_XformTexture;
 
-#if 0
     switch (ctx->Transform.MatrixMode) {
     case GL_MODELVIEW:
 	gmesa->TransformMode |= XM_UseModelViewMatrix;
@@ -1151,7 +1170,6 @@ static void gammaLoadHWMatrix(GLcontext *ctx)
 						ctx->ProjectionMatrix.m[15]);
 	break;
     case GL_TEXTURE:
-#endif
 	CHECK_DMA_BUFFER(gmesa, 16);
 	gmesa->TransformMode |= XM_XformTexture;
 	WRITEF(gmesa->buf, TextureMatrix0,  ctx->TextureMatrix[0].m[0]);
@@ -1170,14 +1188,12 @@ static void gammaLoadHWMatrix(GLcontext *ctx)
 	WRITEF(gmesa->buf, TextureMatrix13,  ctx->TextureMatrix[0].m[13]);
 	WRITEF(gmesa->buf, TextureMatrix14,  ctx->TextureMatrix[0].m[14]);
 	WRITEF(gmesa->buf, TextureMatrix15,  ctx->TextureMatrix[0].m[15]);
-#if 0
 	break;
 
     default:
 	/* ERROR!!! -- how did this happen? */
 	break;
     }
-#endif
 
     gmesa->dirty |= GAMMA_UPLOAD_TRANSFORM;
 }
@@ -1333,6 +1349,15 @@ void gammaEmitHwState( gammaContextPtr gmesa )
 
     if (!gmesa->dirty) return;
 
+#ifdef DO_VALIDATE
+    /* Flush any partially filled buffers */
+    FLUSH_DMA_BUFFER(gmesa);
+
+    DRM_SPINLOCK(&gmesa->driScreen->pSAREA->drawable_lock,
+		 gmesa->driScreen->drawLockID);
+    VALIDATE_DRAWABLE_INFO_NO_LOCK(gmesa);
+#endif
+
     if (gmesa->dirty & GAMMA_UPLOAD_VIEWPORT) {
 	gmesa->dirty &= ~GAMMA_UPLOAD_VIEWPORT;
 	CHECK_DMA_BUFFER(gmesa, 3);
@@ -1342,7 +1367,7 @@ void gammaEmitHwState( gammaContextPtr gmesa )
 	WRITEF(gmesa->buf, ViewPortOffsetZ, (gmesa->zFar+gmesa->zNear)/65536.0);
 #endif
     }
-#if 0
+#if 1
     if (gmesa->dirty & GAMMA_UPLOAD_FOG) {
 	GLuint c[4], col;
    	FLOAT_RGBA_TO_UBYTE_RGBA( c, gmesa->glCtx->Fog.Color );
@@ -1355,7 +1380,7 @@ void gammaEmitHwState( gammaContextPtr gmesa )
 	WRITEF(gmesa->buf, FogEnd, gmesa->glCtx->Fog.End);
 	WRITEF(gmesa->buf, FogDensity, gmesa->glCtx->Fog.Density);
 	WRITEF(gmesa->buf, FogScale, 
-			(gmesa->glCtx->Fog.End - gmesa->glCtx->Fog.Start));
+		1.0f/	(gmesa->glCtx->Fog.End - gmesa->glCtx->Fog.Start));
     }
 #endif
     if (gmesa->dirty & GAMMA_UPLOAD_DITHER) {
@@ -1477,6 +1502,15 @@ void gammaEmitHwState( gammaContextPtr gmesa )
 	CHECK_DMA_BUFFER(gmesa, 1);
 	WRITE(gmesa->buf, TransformMode, gmesa->TransformMode);
     }
+#ifdef DO_VALIDATE
+    PROCESS_DMA_BUFFER_TOP_HALF(gmesa);
+
+    DRM_SPINUNLOCK(&gmesa->driScreen->pSAREA->drawable_lock,
+		   gmesa->driScreen->drawLockID);
+    VALIDATE_DRAWABLE_INFO_NO_LOCK_POST(gmesa);
+
+    PROCESS_DMA_BUFFER_BOTTOM_HALF(gmesa);
+#endif
     if (gmesa->dirty & GAMMA_UPLOAD_TEX0IMAGE) {
 	gmesa->dirty &= ~GAMMA_UPLOAD_TEX0IMAGE;
         if (gmesa->CurrentTexObj[0]) {
@@ -1487,9 +1521,6 @@ void gammaEmitHwState( gammaContextPtr gmesa )
 	gammaTextureObjectPtr curTex = gmesa->CurrentTexObj[0];
 	gmesa->dirty &= ~GAMMA_UPLOAD_TEX0;
 	if (gmesa->CurrentTexObj[0]) {
-#if 0
-gammaLoadHWMatrix(gmesa->glCtx);
-#endif
 	CHECK_DMA_BUFFER(gmesa, 20);
 	WRITE(gmesa->buf, GeometryMode, gmesa->GeometryMode | GM_TextureEnable);
 	WRITE(gmesa->buf, DeltaMode, gmesa->DeltaMode | DM_TextureEnable);
