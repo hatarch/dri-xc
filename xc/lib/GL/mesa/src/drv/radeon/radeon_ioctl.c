@@ -482,11 +482,16 @@ static int radeonWaitForFrameCompletion( radeonContextPtr rmesa )
 
 /* Copy the back color buffer to the front color buffer.
  */
-void radeonSwapBuffer( radeonContextPtr rmesa, __DRIdrawablePrivate *drawable )
+void radeonCopyBuffer( const __DRIdrawablePrivate *dPriv )
 {
-   GLint nbox;
-   GLint i;
-   GLint ret;
+   radeonContextPtr rmesa;
+   GLint nbox, i, ret;
+
+   assert(dPriv);
+   assert(dPriv->driContextPriv);
+   assert(dPriv->driContextPriv->driverPrivate);
+
+   rmesa = (radeonContextPtr) dPriv->driContextPriv->driverPrivate;
 
    if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "\n%s( %p )\n\n", __FUNCTION__, rmesa->glCtx );
@@ -506,6 +511,8 @@ void radeonSwapBuffer( radeonContextPtr rmesa, __DRIdrawablePrivate *drawable )
    } else {
       rmesa->hardwareWentIdle = 0;
    }
+
+   nbox = dPriv->numClipRects;
 
    for ( i = 0 ; i < nbox ; ) {
       GLint nr = MIN2( i + RADEON_NR_SAREA_CLIPRECTS , nbox );
@@ -537,9 +544,16 @@ void radeonSwapBuffer( radeonContextPtr rmesa, __DRIdrawablePrivate *drawable )
    radeonPerformanceCounters( rmesa );
 }
 
-void radeonPageFlip( radeonContextPtr rmesa )
+void radeonPageFlip( const __DRIdrawablePrivate *dPriv )
 {
+   radeonContextPtr rmesa;
    GLint ret;
+
+   assert(dPriv);
+   assert(dPriv->driContextPriv);
+   assert(dPriv->driContextPriv->driverPrivate);
+
+   rmesa = (radeonContextPtr) dPriv->driContextPriv->driverPrivate;
 
    if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "\n%s( %p ): page=%d\n\n",

@@ -445,24 +445,26 @@ void i810GetLock( i810ContextPtr imesa, GLuint flags )
 void
 i810SwapBuffers(Display *dpy, void *drawablePrivate)
 {
-   /* XXX should swap according to the drawable, not the context */
-   GET_CURRENT_CONTEXT(ctx);
-   i810ContextPtr imesa = I810_CONTEXT(ctx);
+   __DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePrivate;
+   (void) dpy;
 
-   if ( imesa == NULL )
-      return;
-
-   /* Only swap buffers when a back buffer exists.
-    */
-   if ( imesa->glCtx->Visual.doubleBufferMode ) {
-      _mesa_swapbuffers( imesa->glCtx );
-      i810CopyBuffer( imesa );
-#if 0
-      if ( !imesa->doPageFlip ) {
-	 i810CopyBuffer( imesa );
-      } else {
-	 i810PageFlip( imesa );
+   if (dPriv->driContextPriv && dPriv->driContextPriv->driverPrivate) {
+      i810ContextPtr imesa;
+      GLcontext *ctx;
+      imesa = (i810ContextPtr) dPriv->driContextPriv->driverPrivate;
+      ctx = imesa->glCtx;
+      if (ctx->Visual.doubleBufferMode) {
+         _mesa_swapbuffers( ctx );  /* flush pending rendering comands */
+         if ( imesa->doPageFlip ) {
+            i810PageFlip( dPriv );
+         }
+         else {
+            i810CopyBuffer( dPriv );
+         }
       }
-#endif
+   }
+   else {
+      /* XXX this shouldn't be an error but we can't handle it for now */
+      _mesa_problem(NULL, "i810SwapBuffers: drawable has no context!\n");
    }
 }

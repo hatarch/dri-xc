@@ -142,13 +142,17 @@ static void i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 /*
  * Copy the back buffer to the front buffer. 
  */
-void i810CopyBuffer( i810ContextPtr imesa ) 
+void i810CopyBuffer( const __DRIdrawablePrivate *dPriv ) 
 {
-   __DRIdrawablePrivate *dPriv = imesa->driDrawable;
+   i810ContextPtr imesa;
    XF86DRIClipRectPtr pbox;
-   int nbox;
-   int i;
-   int tmp;
+   int nbox, i, tmp;
+
+   assert(dPriv);
+   assert(dPriv->driContextPriv);
+   assert(dPriv->driContextPriv->driverPrivate);
+
+   imesa = (i810ContextPtr) dPriv->driContextPriv->driverPrivate;
 
    I810_FIREVERTICES( imesa );
    LOCK_HARDWARE( imesa );
@@ -180,6 +184,17 @@ void i810CopyBuffer( i810ContextPtr imesa )
 
    imesa->lastSwap = tmp;
    imesa->upload_cliprects = GL_TRUE;
+}
+
+
+/*
+ * XXX implement when full-screen extension is done.
+ */
+void i810PageFlip( const __DRIdrawablePrivate *dPriv ) 
+{
+   (void) dPriv;
+   _mesa_problem(NULL, "i810PageFlip should not be called!\n");
+   return;
 }
 
 

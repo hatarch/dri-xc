@@ -410,7 +410,7 @@ radeonDestroyContext( __DRIcontextPrivate *driContextPriv )
 {
    GET_CURRENT_CONTEXT(ctx);
    radeonContextPtr rmesa = (radeonContextPtr) driContextPriv->driverPrivate;
-   radeonContextPtr current = RADEON_CONTEXT(ctx);
+   radeonContextPtr current = ctx ? RADEON_CONTEXT(ctx) : NULL;
 
    /* check if we're deleting the currently bound context */
    if (rmesa == current) {
@@ -518,32 +518,28 @@ radeonDestroyBuffer(__DRIdrawablePrivate *driDrawPriv)
 static void
 radeonSwapBuffers(Display *dpy, void *drawablePrivate)
 {
-   /*__DRIdrawablePrivate *pdp = (__DRIdrawablePrivate *) drawablePrivate;*/
-   /*__DRIscreenPrivate *psp = pdp->driScreenPriv;*/
+   __DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePrivate;
+   (void) dpy;
 
-   /* FIXME: This assumes buffer is currently bound to a context.  This
-    * needs to be able to swap buffers when not currently bound.  Also,
-    * this needs to swap according to buffer, and NOT according to
-    * context!
-    */
-   GET_CURRENT_CONTEXT(ctx);
-   radeonContextPtr radeonCtx = RADEON_CONTEXT(ctx);
-   if ( !radeonCtx )
-      return;
-
-   /*printf("Begin %s\n", __FUNCTION__);*/
-
-   /* Only swap buffers when a back buffer exists.
-     */
-   if ( radeonCtx->glCtx->Visual.doubleBufferMode ) {
-      _mesa_swapbuffers( radeonCtx->glCtx );
-      if ( !radeonCtx->doPageFlip ) {
-	 radeonSwapBuffer(radeonCtx, (__DRIdrawablePrivate *) drawablePrivate);
-      } else {
-	 radeonPageFlip( radeonCtx );
+   if (dPriv->driContextPriv && dPriv->driContextPriv->driverPrivate) {
+      radeonContextPtr rmesa;
+      GLcontext *ctx;
+      rmesa = (radeonContextPtr) dPriv->driContextPriv->driverPrivate;
+      ctx = rmesa->glCtx;
+      if (ctx->Visual.doubleBufferMode) {
+         _mesa_swapbuffers( ctx );  /* flush pending rendering comands */
+         if ( rmesa->doPageFlip ) {
+            radeonPageFlip( dPriv );
+         }
+         else {
+            radeonCopyBuffer( dPriv );
+         }
       }
    }
-   /*printf("End %s\n", __FUNCTION__);*/
+   else {
+      /* XXX this shouldn't be an error but we can't handle it for now */
+      _mesa_problem(NULL, "radeonSwapBuffers: drawable has no context!\n");
+   }
 }
 
 

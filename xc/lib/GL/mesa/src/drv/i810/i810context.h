@@ -158,7 +158,7 @@ struct i810_context_t {
     */
    GLuint needClip;
    GLframebuffer *glBuffer;
-   
+   GLboolean doPageFlip;
 
    /* These refer to the current draw (front vs. back) buffer:
     */
