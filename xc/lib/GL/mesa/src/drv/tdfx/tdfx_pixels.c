@@ -404,7 +404,6 @@ tdfx_bitmap_R8G8B8A8(GLcontext * ctx, GLint px, GLint py,
 }
 #endif
 
-#if 0
 GLboolean
 tdfx_readpixels_R5G6B5(GLcontext * ctx, GLint x, GLint y,
 		       GLsizei width, GLsizei height,
@@ -412,14 +411,8 @@ tdfx_readpixels_R5G6B5(GLcontext * ctx, GLint x, GLint y,
 		       const struct gl_pixelstore_attrib *packing,
 		       GLvoid * dstImage)
 {
-   if (!(format == GL_RGB && type == GL_UNSIGNED_BYTE) &&
-       !(format == GL_RGBA && type == GL_UNSIGNED_BYTE) &&
-       !(format == GL_RGB && type == GL_UNSIGNED_SHORT_5_6_5)) {
+   if (!(format == GL_RGB && type == GL_UNSIGNED_SHORT_5_6_5)) {
       return GL_FALSE;        /* format/type not recognised */
-   }
-
-   if (ctx->Pixel.ScaleOrBiasRGBA || ctx->Pixel.MapColorFlag) {
-      return GL_FALSE;        /* can't do this */
    }
 
    if (ctx->Pixel.ScaleOrBiasRGBA || ctx->Pixel.MapColorFlag) {
@@ -431,89 +424,27 @@ tdfx_readpixels_R5G6B5(GLcontext * ctx, GLint x, GLint y,
       GrLfbInfo_t info;
       GLboolean result = GL_FALSE;
 
+      const GLint winX = fxMesa->x_offset;
+      const GLint winY = fxMesa->y_offset + fxMesa->height - 1;
+      const GLint scrX = winX + x;
+      const GLint scrY = winY - y;
+
       LOCK_HARDWARE( fxMesa );
       info.size = sizeof(info);
       if (grLfbLock(GR_LFB_READ_ONLY,
 		    fxMesa->ReadBuffer,
 		    GR_LFBWRITEMODE_ANY,
 		    GR_ORIGIN_UPPER_LEFT, FXFALSE, &info)) {
-	 const GLint winX = fxMesa->x_offset;
-	 const GLint winY = fxMesa->y_offset + fxMesa->height - 1;
 	 const GLint srcStride = (fxMesa->glCtx->Color.DrawBuffer ==
 	     GL_FRONT) ? (fxMesa->screen_width) : (info.strideInBytes / 2);
 	 const GLushort *src = (const GLushort *) info.lfbPtr
-	    + (winY - y) * srcStride + (winX + x);
+	    + scrY * srcStride + scrX;
 	 const GLubyte *dst = (GLubyte *) _mesa_image_address(packing,
             dstImage, width, height, format, type, 0, 0, 0);
 	 const GLint dstStride = _mesa_image_row_stride(packing,
             width, format, type);
 
-	 if (format == GL_RGB && type == GL_UNSIGNED_BYTE) {
-	    /* convert 5R6G5B into 8R8G8B */
-	    GLint row, col;
-	    const GLint halfWidth = width >> 1;
-	    const GLint extraPixel = (width & 1);
-	    for (row = 0; row < height; row++) {
-	       GLubyte *d = (GLubyte *)dst;
-	       for (col = 0; col < halfWidth; col++) {
-		  const GLuint pixel = ((const GLuint *) src)[col];
-		  const GLint pixel0 = pixel & 0xffff;
-		  const GLint pixel1 = pixel >> 16;
-		  *d++ = TDFX_PixelToR(fxMesa, pixel0);
-		  *d++ = TDFX_PixelToG(fxMesa, pixel0);
-		  *d++ = TDFX_PixelToB(fxMesa, pixel0);
-		  *d++ = TDFX_PixelToR(fxMesa, pixel1);
-		  *d++ = TDFX_PixelToG(fxMesa, pixel1);
-		  *d++ = TDFX_PixelToB(fxMesa, pixel1);
-	       }
-	       if (extraPixel) {
-		  GLushort pixel = src[width - 1];
-		  *d++ = TDFX_PixelToR(fxMesa, pixel);
-		  *d++ = TDFX_PixelToG(fxMesa, pixel);
-		  *d++ = TDFX_PixelToB(fxMesa, pixel);
-	       }
-	       dst += dstStride;
-	       src -= srcStride;
-	    }
-	    result = GL_TRUE;
-	 }
-	 else if (format == GL_RGBA && type == GL_UNSIGNED_BYTE) {
-	    /* convert 5R6G5B into 8R8G8B8A */
-	    GLint row, col;
-	    const GLint halfWidth = width >> 1;
-	    const GLint extraPixel = (width & 1);
-	    for (row = 0; row < height; row++) {
-	       GLubyte *d = (GLubyte *)dst;
-	       for (col = 0; col < halfWidth; col++) {
-		  const GLuint pixel = ((const GLuint *) src)[col];
-		  const GLint pixel0 = pixel & 0xffff;
-		  const GLint pixel1 = pixel >> 16;
-                  /*
-		  *d++ = TDFX_PixelToR(fxMesa, pixel0);
-		  *d++ = TDFX_PixelToG(fxMesa, pixel0);
-		  *d++ = TDFX_PixelToB(fxMesa, pixel0);
-		  *d++ = 255;
-		  *d++ = TDFX_PixelToR(fxMesa, pixel1);
-		  *d++ = TDFX_PixelToG(fxMesa, pixel1);
-		  *d++ = TDFX_PixelToB(fxMesa, pixel1);
-		  *d++ = 255;
-                  */
-	       }
-               /*
-	       if (extraPixel) {
-		  const GLushort pixel = src[width - 1];
-		  *d++ = TDFX_PixelToR(fxMesa, pixel);
-		  *d++ = TDFX_PixelToG(fxMesa, pixel);
-		  *d++ = TDFX_PixelToB(fxMesa, pixel);
-		  *d++ = 255;
-	       }
-               */
-	       dst += dstStride;
-	       src -= srcStride;
-	    }
-	    result = GL_TRUE;
-	 }
-	 else if (format == GL_RGB && type == GL_UNSIGNED_SHORT_5_6_5) {
+         if (format == GL_RGB && type == GL_UNSIGNED_SHORT_5_6_5) {
 	    /* directly memcpy 5R6G5B pixels into client's buffer */
 	    const GLint widthInBytes = width * 2;
 	    GLint row;
@@ -531,7 +462,6 @@ tdfx_readpixels_R5G6B5(GLcontext * ctx, GLint x, GLint y,
       return result;
    }
 }
-#endif
 
 GLboolean
 tdfx_readpixels_R8G8B8A8(GLcontext * ctx, GLint x, GLint y,

@@ -266,7 +266,7 @@ void tdfxDDInitDriverFuncs( GLcontext *ctx )
    else if ( VISUAL_EQUALS_RGBA(ctx->Visual, 5, 6, 5, 0) )
    {
       ctx->Driver.DrawPixels		= NULL;
-      ctx->Driver.ReadPixels		= NULL;
+      ctx->Driver.ReadPixels		= tdfx_readpixels_R5G6B5;
       ctx->Driver.CopyPixels		= NULL;
       ctx->Driver.Bitmap		= NULL;
    }
