@@ -231,7 +231,7 @@ GLNAME( _mesa_test_os_sse_exception_support ):
 	 */
 	LDMXCSR	( REGOFF( -4, EBP ) )
 
-	ADD_L	( CONST( 32 ), ESP )
+	ADD_L	( CONST( 16 ), ESP )
 
 	LEAVE
 	RET
