@@ -27,10 +27,6 @@ void TDFXSendNOPPrivate3D(ScrnInfoPtr pScrn)
 {
   TDFXPtr pTDFX;
 
-  if (!pTDFX->syncDone) {
-    TDFXFirstSync(pScrn);
-    return;
-  }
   pTDFX=TDFXPTR(pScrn);
   TDFXAllocateSlots(pTDFX, 2);
   SET_3DPK4_HEADER(1, 0x48<<3);
@@ -42,6 +38,10 @@ void TDFXSendNOPPrivate2D(ScrnInfoPtr pScrn)
   TDFXPtr pTDFX;
 
   pTDFX=TDFXPTR(pScrn);
+  if (!pTDFX->syncDone) {
+    TDFXFirstSync(pScrn);
+    return;
+  }
   TDFXAllocateSlots(pTDFX, 2);
   SET_PKT2_HEADER(SSTCP_COMMAND);
   WRITE_FIFO(pTDFX, SST_2D_COMMAND, SST_2D_NOP|SST_2D_GO);
@@ -332,6 +332,9 @@ TDFXAllocateSlots(TDFXPtr pTDFX, int slots)
 #ifdef TDFX_DEBUG_FIFO
   if (pTDFX->fifoEnd-pTDFX->fifoPtr<pTDFX->fifoSlots)
     ErrorF("FIFO overrun\n");
+  if (!pTDFX->syncDone) {
+    ErrorF("Writing to FIFO without sync\n");
+  }
 #endif
   pTDFX->fifoSlots-=slots;
   if (pTDFX->fifoSlots<0) TDFXMakeSpace(pTDFX, slots);

@@ -782,7 +782,7 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags)
     }
   }
   xf86DrvMsg(pScrn->scrnIndex, from, "Linear framebuffer at 0x%lX\n",
-	     (unsigned long)pTDFX->LinearAddr);
+	     (unsigned long)pTDFX->LinearAddr[0]);
 
   if (pTDFX->pEnt->device->IOBase != 0) {
     pTDFX->MMIOAddr[0] = pTDFX->pEnt->device->IOBase;
@@ -1689,7 +1689,7 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
   hwp = VGAHWPTR(pScrn);
 
   if (!TDFXMapMem(pScrn)) return FALSE;
-  pScrn->memPhysBase = (int)pTDFX->LinearAddr;
+  pScrn->memPhysBase = (int)pTDFX->LinearAddr[0];
 
   if (!pTDFX->usePIO) TDFXSetMMIOAccess(pTDFX);
   vgaHWGetIOBase(hwp);
@@ -1707,6 +1707,8 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 
   TDFXSetLFBConfig(pTDFX);
 
+  /* We initialize in the state that our FIFO is up to date */
+  pTDFX->syncDone=TRUE;
 #ifdef PROP_3DFX
   if (!TDFXInitPrivate(pScreen)) {
     xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "Failed to initialize private\n");

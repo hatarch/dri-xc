@@ -77,6 +77,7 @@ void
 TDFXNeedSync(ScrnInfoPtr pScrn) {
   TDFXPtr pTDFX = TDFXPTR(pScrn);
   pTDFX->syncDone=FALSE;
+  pTDFX->AccelInfoRec->NeedToSync = TRUE;
 }
 
 void
@@ -349,10 +350,15 @@ TDFXMatchState(TDFXPtr pTDFX)
 }
 
 static void
-TDFXClearState(TDFXPtr pTDFX)
+TDFXClearState(ScrnInfoPtr pScrn)
 {
+  TDFXPtr pTDFX;
+
+  pTDFX=TDFXPTR(pScrn);
   pTDFX->Cmd=0;
   pTDFX->DrawState&=~DRAW_STATE_TRANSPARENT;
+  /* Make sure we've done a sync */
+  TDFXFirstSync(pScrn);
 }
 
 static void
@@ -393,8 +399,7 @@ TDFXSetupForScreenToScreenCopy(ScrnInfoPtr pScrn, int xdir, int ydir, int rop,
 		 "rop=%d planemask=%d trans_color=%d\n", 
 		 xdir, ydir, rop, planemask, trans_color);
   pTDFX=TDFXPTR(pScrn);
-  TDFXFirstSync(pScrn);
-  TDFXClearState(pTDFX);
+  TDFXClearState(pScrn);
 
   if (trans_color!=-1) {
     TDFXMakeRoom(pTDFX, 3);
@@ -461,8 +466,7 @@ TDFXSetupForSolidFill(ScrnInfoPtr pScrn, int color, int rop,
   TDFXTRACEACCEL("TDFXSetupForSolidFill color=%d rop=%d planemask=%d\n",
                  color, rop, planemask);
   pTDFX=TDFXPTR(pScrn);
-  TDFXClearState(pTDFX);
-  TDFXFirstSync(pScrn);
+  TDFXClearState(pScrn);
 
   pTDFX->Cmd=TDFXROPCvt[rop]<<24;
   if (pTDFX->cpp==1) fmt=(1<<16)|pTDFX->stride; 
@@ -506,8 +510,7 @@ TDFXSetupForMono8x8PatternFill(ScrnInfoPtr pScrn, int patx, int paty,
                  " bg=%d rop=%d planemask=%d\n", patx, paty, fg, bg, rop,
 		 planemask);
   pTDFX=TDFXPTR(pScrn);
-  TDFXClearState(pTDFX);
-  TDFXFirstSync(pScrn);
+  TDFXClearState(pScrn);
 
   pTDFX->Cmd = (TDFXROPCvt[rop+ROP_PATTERN_OFFSET]<<24) |
     SST_2D_MONOCHROME_PATTERN;
@@ -552,8 +555,7 @@ TDFXSetupForSolidLine(ScrnInfoPtr pScrn, int color, int rop,
 
   TDFXTRACEACCEL("TDFXSetupForSolidLine\n");
   pTDFX=TDFXPTR(pScrn);
-  TDFXClearState(pTDFX);
-  TDFXFirstSync(pScrn);
+  TDFXClearState(pScrn);
 
   pTDFX->Cmd = (TDFXROPCvt[rop]<<24);
 
@@ -618,8 +620,7 @@ TDFXNonTEGlyphRenderer(ScrnInfoPtr pScrn, int x, int y, int n,
 
   TDFXTRACEACCEL("TDFXNonTEGlyphRenderer\n");
   pTDFX=TDFXPTR(pScrn);
-  TDFXFirstSync(pScrn);
-  TDFXClearState(pTDFX);
+  TDFXClearState(pScrn);
   /* Don't bother fixing clip1, we're going to change it anyway */
   pTDFX->DrawState&=~DRAW_STATE_CLIP1CHANGED;
   TDFXMatchState(pTDFX);
@@ -684,8 +685,7 @@ TDFXSetupForDashedLine(ScrnInfoPtr pScrn, int fg, int bg, int rop,
 
   TDFXTRACEACCEL("TDFXSetupForDashedLine\n");
   pTDFX=TDFXPTR(pScrn);
-  TDFXClearState(pTDFX);
-  TDFXFirstSync(pScrn);
+  TDFXClearState(pScrn);
 
   pTDFX->Cmd = (TDFXROPCvt[rop]<<24) | SST_2D_STIPPLE_LINE;
   if(bg == -1) {
@@ -728,8 +728,7 @@ TDFXSetupForScreenToScreenColorExpandFill(ScrnInfoPtr pScrn, int fg, int bg,
 
   TDFXTRACEACCEL("TDFXSetupForScreenToScreenColorExpandFill\n");
   pTDFX=TDFXPTR(pScrn);
-  TDFXClearState(pTDFX);
-  TDFXFirstSync(pScrn);
+  TDFXClearState(pScrn);
   
   TDFXMatchState(pTDFX);
   pTDFX->Cmd|=SST_2D_SCRNTOSCRNBLIT|(TDFXROPCvt[rop]<<24);
@@ -794,8 +793,7 @@ TDFXSetupForCPUToScreenColorExpandFill(ScrnInfoPtr pScrn, int fg, int bg,
   TDFXTRACEACCEL("SetupForCPUToScreenColorExpandFill bg=%x fg=%x rop=%d\n",
                  bg, fg, rop);
   pTDFX=TDFXPTR(pScrn);
-  TDFXClearState(pTDFX);
-  TDFXFirstSync(pScrn);
+  TDFXClearState(pScrn);
 
   pTDFX->Cmd|=SST_2D_HOSTTOSCRNBLIT|(TDFXROPCvt[rop]<<24);
   

@@ -13,6 +13,9 @@
 #define BuildXF86DRI YES
 #define HasGlide3 YES
 
+/* To do profiling turn on this plus one of the builtin drivers*/
+/* #define ProfileLibGlx YES */
+
 /* Optionally turn these on for debugging */
 /* #define GlxBuiltInTdfx YES */
 /* #define GlxBuiltInI810 YES */
