@@ -67,8 +67,6 @@ radeonDestroyTexObj( radeonContextPtr rmesa, radeonTexObjPtr t )
 	    rmesa->state.texture.unit[i].texobj = NULL;
 	    remove_from_list( &rmesa->hw.tex[i] );
 	    make_empty_list( &rmesa->hw.tex[i] );
-	    remove_from_list( &rmesa->hw.cube[i] );
-	    make_empty_list( &rmesa->hw.cube[i] );
 	 }
       }
    }
