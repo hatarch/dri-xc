@@ -104,7 +104,7 @@ static void r200SetTexImages( r200ContextPtr rmesa,
       t->pp_txfilter |= R200_YUV_TO_RGB;
       break;
    default:
-      _mesa_problem(NULL, "unexpected texture format in %s" __FUNCTION__);
+      _mesa_problem(NULL, "unexpected texture format in %s", __FUNCTION__);
       return;
    }
 
