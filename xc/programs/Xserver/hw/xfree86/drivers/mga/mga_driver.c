@@ -626,6 +626,8 @@ ErrorF("Handling #%d\n", i);
 	/*
 	 * For cards that can do dual head per entity, mark the entity
 	 * as shared.
+	 * Note: This is suboptimal, we should only set shared if the
+	 * config file has a second screen defined.
 	 */
 	pEnt = xf86GetEntityInfo(usedChips[i]);
 	if (pEnt->chipset == PCI_CHIP_MGAG400)

@@ -133,6 +133,7 @@ extern void MGAFillCacheBltRects(ScrnInfoPtr, int, unsigned int, int, BoxPtr,
 extern void MGATEGlyphRenderer(ScrnInfoPtr, int, int, int, int, int, int, 
 				unsigned int **glyphs, int, int, int, int, 
 				unsigned planemask);
+extern void MGARestoreAccelState(ScrnInfoPtr pScrn);
 
 Bool
 MGANAME(AccelInit)(ScreenPtr pScreen) 
@@ -398,8 +399,18 @@ MGANAME(AccelInit)(ScreenPtr pScreen)
     xf86InitFBManagerRegion(pScreen, &MemRegion);
     REGION_UNINIT(pScreen, &MemRegion);
 #endif
-   
 
+    {
+       Bool shared_accel = FALSE;
+       int i;
+       
+       for(i = 0; i < pScrn->numEntities; i++) {
+	  if(xf86IsEntityShared(pScrn->entityList[i])) shared_accel = TRUE;
+       }
+       if(shared_accel == TRUE)
+	  infoPtr->RestoreAccelState = MGARestoreAccelState;
+    }
+   
     return(XAAInit(pScreen, infoPtr));
 }
 
@@ -466,7 +477,8 @@ MGAStormSync(ScrnInfoPtr pScrn)
     }
 }
 
-void MGAStormEngineInit(ScrnInfoPtr pScrn)
+void 
+MGAStormEngineInit(ScrnInfoPtr pScrn)
 {
     long maccess = 0;
     MGAPtr pMga = MGAPTR(pScrn);
@@ -564,6 +576,28 @@ void MGADisableClipping(ScrnInfoPtr pScrn)
     pMga->AccelFlags &= ~CLIPPER_ON;
 }
 
+/* Support for multiscreen */
+void 
+MGARestoreAccelState(ScrnInfoPtr pScrn)
+{
+   MGAPtr pMga = MGAPTR(pScrn);
+   MGAFBLayout *pLayout = &pMga->CurrentLayout;
+
+   WAITFIFO(12);
+   OUTREG(MGAREG_MACCESS, pMga->MAccess);
+   OUTREG(MGAREG_PITCH, pLayout->displayWidth);
+   OUTREG(MGAREG_YDSTORG, pMga->YDstOrg);
+   OUTREG(MGAREG_PLNWT, pMga->PlaneMask);
+   OUTREG(MGAREG_BCOL, pMga->BgColor);
+   OUTREG(MGAREG_FCOL, pMga->FgColor);
+   OUTREG(MGAREG_SRCORG, pMga->SrcOrg);
+   OUTREG(MGAREG_DSTORG, pMga->DstOrg);
+   OUTREG(MGAREG_OPMODE, MGAOPM_DMA_BLIT);
+   OUTREG(MGAREG_CXBNDRY, 0xFFFF0000); /* (maxX << 16) | minX */
+   OUTREG(MGAREG_YTOP, 0x00000000);    /* minPixelPointer */
+   OUTREG(MGAREG_YBOT, 0x007FFFFF);    /* maxPixelPointer */   
+   pMga->AccelFlags &= ~CLIPPER_ON;
+}
 
 #endif
 
@@ -2226,3 +2260,4 @@ MGANAME(DRIMoveBuffers)(WindowPtr pParent, DDXPointRec ptOldOrg,
 }
 	   
 #endif /* XF86DRI */
+
