@@ -1,3 +1,5 @@
+/* $XFree86$ */
+
 #include "gamma_context.h"
 #include "gamma_lock.h"
 
