@@ -297,7 +297,11 @@ static void R128EnterServer(ScreenPtr pScreen)
     if (info->accel) info->accel->NeedToSync = TRUE;
 
     if (!info->CCE2D) {
-	drmR128StopCCE(info->drmFD);
+	int ret = drmR128StopCCE(info->drmFD);
+	if (ret) {
+	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+		       "%s: CCE stop %d\n", __FUNCTION__, ret);
+	}
 
 	/* Restore all hardware scissors */
 
@@ -327,7 +331,11 @@ static void R128LeaveServer(ScreenPtr pScreen)
     R128MMIO_VARS();
 
     if (!info->CCE2D) {
-	drmR128StartCCE(info->drmFD);
+	int ret = drmR128StartCCE(info->drmFD);
+	if (ret) {
+	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+		       "%s: CCE start %d\n", __FUNCTION__, ret);
+	}
 
 	/* Save all hardware scissors */
 	info->sc_left     = INREG(R128_SC_LEFT);
@@ -766,10 +774,18 @@ static void R128DRICCEInit(ScrnInfoPtr pScrn)
 
     if (info->CCE2D) {
 	/* Make sure the CCE is on for the X server */
-	drmR128StartCCE(info->drmFD);
+	int ret = drmR128StartCCE(info->drmFD);
+	if (ret) {
+	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+		       "%s: CCE start %d\n", __FUNCTION__, ret);
+	}
     } else {
 	/* Make sure the CCE is off for the X server */
-	drmR128StopCCE(info->drmFD);
+	int ret = drmR128StopCCE(info->drmFD);
+	if (ret) {
+	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+		       "%s: CCE stop %d\n", __FUNCTION__, ret);
+	}
     }
 }
 
@@ -1040,7 +1056,11 @@ void R128DRICloseScreen(ScreenPtr pScreen)
 
 				/* Stop the CCE if it is still in use */
     if (pR128->CCE2D) {
-	drmR128StopCCE(pR128->drmFD);
+	int ret = drmR128StopCCE(pR128->drmFD);
+	if (ret) {
+	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+		       "%s: CCE stop %d\n", __FUNCTION__, ret);
+	}
     }
 
 				/* De-allocate vertex/indirect buffers */

@@ -177,7 +177,11 @@ void R128EngineReset(ScrnInfoPtr pScrn)
 
 #ifdef XF86DRI
     if (R128CCE_USE_RING_BUFFER(info->CCEMode)) {
-	drmR128ResetCCE(info->drmFD);
+	int ret = drmR128ResetCCE(info->drmFD);
+	if (ret) {
+	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+		       "%s: CCE reset %d\n", __FUNCTION__, ret);
+	}
     }
 #endif
 }
@@ -206,7 +210,11 @@ void R128WaitForFifoFunction(ScrnInfoPtr pScrn, int entries)
 	R128EngineReset(pScrn);
 #ifdef XF86DRI
 	if (info->CCE2D) {
-	    drmR128StartCCE(info->drmFD);
+	    int ret = drmR128StartCCE(info->drmFD);
+	    if (ret) {
+		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+			   "%s: CCE start %d\n", __FUNCTION__, ret);
+	    }
 	}
 #endif
     }
@@ -240,7 +248,11 @@ void R128WaitForIdle(ScrnInfoPtr pScrn)
 	R128EngineReset(pScrn);
 #ifdef XF86DRI
 	if (info->CCE2D) {
-	    drmR128StartCCE(info->drmFD);
+	    int ret = drmR128StartCCE(info->drmFD);
+	    if (ret) {
+		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+			   "%s: CCE start %d\n", __FUNCTION__, ret);
+	    }
 	}
 #endif
     }
@@ -259,6 +271,10 @@ static void R128CCEWaitForIdle(ScrnInfoPtr pScrn)
     for (;;) {
 	do {
 	    ret = drmR128WaitForIdleCCE(info->drmFD);
+	    if (ret && ret != -EBUSY) {
+		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+			   "%s: CCE idle %d\n", __FUNCTION__, ret);
+	    }
 	} while ((ret == -EBUSY) && (i++ < R128_TIMEOUT));
 
 	if (ret == 0) return;
@@ -269,7 +285,13 @@ static void R128CCEWaitForIdle(ScrnInfoPtr pScrn)
 
 	/* Always restart the engine when doing CCE 2D acceleration.
 	 */
-	drmR128StartCCE(info->drmFD);
+	{
+	    int ret = drmR128StartCCE(info->drmFD);
+	    if (ret) {
+		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+			   "%s: CCE start %d\n", __FUNCTION__, ret);
+	    }
+	}
     }
 }
 #endif
