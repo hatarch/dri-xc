@@ -387,7 +387,7 @@ static void radeonChooseRenderState(GLcontext *ctx)
    if (index != rmesa->RenderIndex) {
       tnl->Driver.PointsFunc = rast_tab[index].points;
       tnl->Driver.LineFunc = rast_tab[index].line;
-      tnl->Driver.RenderClippedLine = tnl->Driver.LineFunc;
+      tnl->Driver.RenderClippedLine = rast_tab[index].line;
       tnl->Driver.TriangleFunc = rast_tab[index].triangle;
       tnl->Driver.QuadFunc = rast_tab[index].quad;
 

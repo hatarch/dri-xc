@@ -145,6 +145,10 @@ static struct {
 #define HAVE_TEX3_VERTICES  0
 #define HAVE_PTEX_VERTICES  1
 
+#define CHECK_HW_DIVIDE    (!(ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE| \
+                                                    DD_TRI_UNFILLED)))
+
+
 #define IMPORT_FLOAT_COLORS radeon_import_float_colors
 #define IMPORT_FLOAT_SPEC_COLORS radeon_import_float_spec_colors
 
@@ -388,7 +392,8 @@ void radeonChooseVertexState( GLcontext *ctx )
       /* HW perspective divide is a win, but tiny vertex formats are a
        * bigger one.
        */
-      if (setup_tab[ind].vertex_format == TINY_VERTEX_FORMAT) {
+      if (setup_tab[ind].vertex_format == TINY_VERTEX_FORMAT ||
+	  (ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED))) {
 	 _tnl_need_projected_coords( ctx, GL_TRUE );
 	 se_coord_fmt = (RADEON_VTX_XY_PRE_MULT_1_OVER_W0 |
 			 RADEON_VTX_Z_PRE_MULT_1_OVER_W0 |
