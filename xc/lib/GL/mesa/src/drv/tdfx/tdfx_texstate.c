@@ -1518,7 +1518,7 @@ static void setupTextureSingleTMU(GLcontext * ctx, GLuint unit)
 
    tObj = ctx->Texture.Unit[unit].Current2D;
    if (tObj->Image[tObj->BaseLevel]->Border > 0) {
-      fxMesa->Fallback |= TDFX_FALLBACK_TEXTURE_BORDER;
+      FALLBACK(fxMesa, TDFX_FALLBACK_TEXTURE_BORDER, GL_TRUE);
       return;
    }
 
@@ -1538,7 +1538,7 @@ static void setupTextureSingleTMU(GLcontext * ctx, GLuint unit)
       fxMesa->dirty |= TDFX_UPLOAD_TEXTURE_IMAGES;
 
    /* Some texture environments not supported */
-   fxMesa->Fallback &= ~TDFX_FALLBACK_TEXTURE_ENV;
+   FALLBACK(fxMesa, TDFX_FALLBACK_TEXTURE_ENV, GL_FALSE);
 
    /* Check if we really need to update the texenv state */
    envMode = ctx->Texture.Unit[unit].EnvMode;
@@ -1555,7 +1555,7 @@ static void setupTextureSingleTMU(GLcontext * ctx, GLuint unit)
                                 &ctx->Texture.Unit[unit], baseFormat,
                                 &fxMesa->TexCombineExt[0])) {
             /* software fallback */
-            fxMesa->Fallback |= TDFX_FALLBACK_TEXTURE_ENV;
+            FALLBACK(fxMesa, TDFX_FALLBACK_TEXTURE_ENV, GL_TRUE);
          }
          /* disable other unit */
          otherEnv = &fxMesa->TexCombineExt[1];
@@ -1597,7 +1597,7 @@ static void setupTextureSingleTMU(GLcontext * ctx, GLuint unit)
           baseFormat != fxMesa->TexState.TexFormat[0]) {
          if (!SetupSingleTexEnvVoodoo3(ctx, tmu, envMode, baseFormat)) {
             /* software fallback */
-            fxMesa->Fallback |= TDFX_FALLBACK_TEXTURE_ENV;
+            FALLBACK(fxMesa, TDFX_FALLBACK_TEXTURE_ENV, GL_TRUE);
          }
          fxMesa->TexState.Enabled = ctx->Texture._ReallyEnabled;
          fxMesa->TexState.EnvMode[0] = envMode;
@@ -1835,7 +1835,7 @@ static void setupTextureDoubleTMU(GLcontext * ctx)
    const GLenum envMode1 = ctx->Texture.Unit[1].EnvMode;
 
    if (baseImage0->Border > 0 || baseImage1->Border >0) {
-      fxMesa->Fallback |= TDFX_FALLBACK_TEXTURE_BORDER;
+      FALLBACK(fxMesa, TDFX_FALLBACK_TEXTURE_BORDER, GL_TRUE);
       return;
    }
 
@@ -1847,7 +1847,7 @@ static void setupTextureDoubleTMU(GLcontext * ctx)
    fxMesa->tmuSrc = TDFX_TMU_BOTH;
 
    /* Some texture environments not supported */
-   fxMesa->Fallback &= ~TDFX_FALLBACK_TEXTURE_ENV;
+   FALLBACK(fxMesa, TDFX_FALLBACK_TEXTURE_ENV, GL_FALSE);
 
    if (TDFX_IS_NAPALM(fxMesa)) {
       /* Remember, Glide has its texture units numbered in backward
@@ -1882,7 +1882,7 @@ static void setupTextureDoubleTMU(GLcontext * ctx)
       fxMesa->TexState.Enabled = ctx->Texture._ReallyEnabled;
 
       if (!hw1 || !hw2) {
-         fxMesa->Fallback |= TDFX_FALLBACK_TEXTURE_ENV;
+         FALLBACK(fxMesa, TDFX_FALLBACK_TEXTURE_ENV, GL_TRUE);
       }
    }
    else {
@@ -1905,7 +1905,7 @@ static void setupTextureDoubleTMU(GLcontext * ctx)
          if (!SetupDoubleTexEnvVoodoo3(ctx, unit0,
                          ctx->Texture.Unit[0].EnvMode, baseImage0->Format,
                          ctx->Texture.Unit[1].EnvMode, baseImage1->Format)) {
-            fxMesa->Fallback |= TDFX_FALLBACK_TEXTURE_ENV;
+            FALLBACK(fxMesa, TDFX_FALLBACK_TEXTURE_ENV, GL_TRUE);
          }
 
          fxMesa->TexState.EnvMode[unit0] = envMode0;
