@@ -1717,7 +1717,8 @@ fxIsInHardware(GLcontext * ctx)
               return GL_FALSE;
            }
 #endif
-            if (ctx->Texture.Unit[0].EnvMode == GL_BLEND &&
+            if (!fxMesa->isNapalm &&
+                ctx->Texture.Unit[0].EnvMode == GL_BLEND &&
                 (ctx->Texture.ReallyEnabled & TEXTURE1_2D ||
                  ctx->Texture.Unit[0].EnvColor[0] != 0 ||
                  ctx->Texture.Unit[0].EnvColor[1] != 0 ||
@@ -1730,7 +1731,7 @@ fxIsInHardware(GLcontext * ctx)
         }
 
         if (ctx->Texture.ReallyEnabled & TEXTURE1_2D) {
-            if (ctx->Texture.Unit[1].EnvMode == GL_BLEND)
+            if (!fxMesa->isNapalm && ctx->Texture.Unit[1].EnvMode == GL_BLEND)
                 return GL_FALSE;
             if (ctx->Texture.Unit[1].Current->Image[0]->Border > 0)
                 return GL_FALSE;
@@ -1772,7 +1773,7 @@ fxIsInHardware(GLcontext * ctx)
         }
 
 
-        if ((ctx->Texture.ReallyEnabled & TEXTURE0_2D) &&
+        if (!fxMesa->isNapalm && (ctx->Texture.ReallyEnabled & TEXTURE0_2D) &&
             (ctx->Texture.Unit[0].EnvMode == GL_BLEND)) {
             return GL_FALSE;
         }
