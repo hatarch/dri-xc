@@ -36,7 +36,7 @@
 #include "array_cache/acache.h"
 #include "tnl/t_pipeline.h"
 
-GLboolean gammaCreateContext( Display *dpy, GLvisual *glVisual,
+GLboolean gammaCreateContext( Display *dpy, const __GLcontextModes *glVisual,
 			     __DRIcontextPrivate *driContextPriv )
 {
    GLcontext *ctx = driContextPriv->mesaContext;

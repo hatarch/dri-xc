@@ -121,39 +121,34 @@ tdfxInitDriver( __DRIscreenPrivate *sPriv )
 }
 
 
-static GLframebuffer *
-tdfxCreateWindowBuffer( Display *dpy,
-			 __DRIscreenPrivate *driScrnPriv,
-			 __DRIdrawablePrivate *driDrawPriv,
-			 GLvisual *mesaVis )
+static GLboolean
+tdfxCreateBuffer( Display *dpy,
+                  __DRIscreenPrivate *driScrnPriv,
+                  __DRIdrawablePrivate *driDrawPriv,
+                  const __GLcontextModes *mesaVis,
+                  GLboolean isPixmap )
 {
-   return _mesa_create_framebuffer( mesaVis,
-				 GL_FALSE, /* software depth buffer? */
-				 mesaVis->stencilBits > 0,
-				 mesaVis->accumRedBits > 0,
-				 GL_FALSE /* software alpha channel? */ );
+   if (isPixmap) {
+      return GL_FALSE; /* not implemented */
+   }
+   else {
+      driDrawPriv->driverPrivate = (void *) 
+         _mesa_create_framebuffer( mesaVis,
+                                   GL_FALSE, /* software depth buffer? */
+                                   mesaVis->stencilBits > 0,
+                                   mesaVis->accumRedBits > 0,
+                                   GL_FALSE /* software alpha channel? */ );
+      return (driDrawPriv->driverPrivate != NULL);
+   }
 }
 
 
-static GLframebuffer *
-tdfxCreatePixmapBuffer( Display *dpy,
-			 __DRIscreenPrivate *driScrnPriv,
-			 __DRIdrawablePrivate *driDrawPriv,
-			 GLvisual *mesaVis )
+static void
+tdfxDestroyBuffer(__DRIdrawablePrivate *driDrawPriv)
 {
-#if 0
-   /* Different drivers may have different combinations of hardware and
-    * software ancillary buffers.
-    */
-   return gl_create_framebuffer( mesaVis,
-				 GL_FALSE, /* software depth buffer? */
-				 mesaVis->StencilBits > 0,
-				 mesaVis->AccumRedBits > 0,
-				 mesaVis->AlphaBits > 0 );
-#else
-   return NULL;                /* not implemented yet */
-#endif
+   _mesa_destroy_framebuffer((GLframebuffer *) (driDrawPriv->driverPrivate));
 }
+
 
 static void
 tdfxSwapBuffers(Display *dpy, void *drawablePrivate)
@@ -161,12 +156,14 @@ tdfxSwapBuffers(Display *dpy, void *drawablePrivate)
    __DRIdrawablePrivate *driDrawPriv = (__DRIdrawablePrivate*) drawablePrivate;
    GET_CURRENT_CONTEXT(ctx);
    tdfxContextPtr fxMesa = 0;
+   GLframebuffer *mesaBuffer;
 
    if ( TDFX_DEBUG & DEBUG_VERBOSE_DRI ) {
       fprintf( stderr, "%s( %p )\n", __FUNCTION__, driDrawPriv );
    }
 
-   if ( !driDrawPriv->mesaBuffer->Visual.doubleBufferMode )
+   mesaBuffer = (GLframeBuffer *) driDrawPriv->driverPrivate;
+   if ( !mesaBuffer->Visual.doubleBufferMode )
       return; /* can't swap a single-buffered window */
 
    /* If the current context's drawable matches the given drawable
@@ -314,8 +311,9 @@ tdfxMakeCurrent( __DRIcontextPrivate *driContextPriv,
 
       assert( ctx == ((tdfxContextPtr) driContextPriv)->glCtx );
 
-      _mesa_make_current2( ctx, driDrawPriv->mesaBuffer,
-			driReadPriv->mesaBuffer );
+      _mesa_make_current2( ctx,
+                           (GLframebuffer *) driDrawPriv->driverPrivate,
+                           (GLframebuffer *) driReadPriv->driverPrivate );
 
       if ( !ctx->Viewport.Width ) {
 	 _mesa_set_viewport( ctx, 0, 0, driDrawPriv->w, driDrawPriv->h );
@@ -375,8 +373,8 @@ static struct __DriverAPIRec tdfxAPI = {
    tdfxDestroyScreen,
    tdfxCreateContext,
    tdfxDestroyContext,
-   tdfxCreateWindowBuffer,
-   tdfxCreatePixmapBuffer,
+   tdfxCreateBuffer,
+   tdfxDestroyBuffer,
    tdfxSwapBuffers,
    tdfxMakeCurrent,
    tdfxUnbindContext,

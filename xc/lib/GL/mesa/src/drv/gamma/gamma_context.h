@@ -55,8 +55,9 @@ typedef union {
 extern void	  gammaDDUpdateHWState(GLcontext *ctx);
 extern gammaScreenPtr	  gammaCreateScreen(__DRIscreenPrivate *sPriv);
 extern void	  gammaDestroyScreen(__DRIscreenPrivate *sPriv);
-extern GLboolean gammaCreateContext( Display *dpy, GLvisual *glVisual,
-			     __DRIcontextPrivate *driContextPriv );
+extern GLboolean gammaCreateContext( Display *dpy,
+                                     const __GLcontextModes *glVisual,
+                                     __DRIcontextPrivate *driContextPriv );
 
 #define GAMMA_UPLOAD_ALL	0xffffffff
 #define GAMMA_UPLOAD_CLIPRECTS	0x00000002

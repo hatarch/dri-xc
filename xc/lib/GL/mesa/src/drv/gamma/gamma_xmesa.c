@@ -74,40 +74,33 @@ gammaDestroyContext(__DRIcontextPrivate *driContextPriv)
 }
 
 
-static GLframebuffer *
-gammaCreateWindowBuffer( Display *dpy,
-			 __DRIscreenPrivate *driScrnPriv,
-			 __DRIdrawablePrivate *driDrawPriv,
-			 GLvisual *mesaVis)
+static GLboolean
+gammaCreateBuffer( Display *dpy,
+                   __DRIscreenPrivate *driScrnPriv,
+                   __DRIdrawablePrivate *driDrawPriv,
+                   const __GLcontextModes *mesaVis,
+                   GLboolean isPixmap )
 {
-   return gl_create_framebuffer(mesaVis,
-                                GL_FALSE,  /* software depth buffer? */
-                                mesaVis->stencilBits > 0,
-                                mesaVis->accumRedBits > 0,
-                                mesaVis->alphaBits > 0
-                                );
+   if (isPixmap) {
+      return GL_FALSE; /* not implemented */
+   }
+   else {
+      driDrawPriv->driverPrivate = (void *) 
+         _mesa_create_framebuffer(mesaVis,
+                                  GL_FALSE,  /* software depth buffer? */
+                                  mesaVis->stencilBits > 0,
+                                  mesaVis->accumRedBits > 0,
+                                  mesaVis->alphaBits > 0
+                                  );
+      return (driDrawPriv->driverPrivate != NULL);
+   }
 }
 
 
-static GLframebuffer *
-gammaCreatePixmapBuffer( Display *dpy,
-			 __DRIscreenPrivate *driScrnPriv,
-			 __DRIdrawablePrivate *driDrawPriv,
-			 GLvisual *mesaVis)
+static void
+gammaDestroyBuffer(__DRIdrawablePrivate *driDrawPriv)
 {
-#if 0
-   /* Different drivers may have different combinations of hardware and
-    * software ancillary buffers.
-    */
-   return gl_create_framebuffer(mesaVis,
-                                GL_FALSE,  /* software depth buffer? */
-                                mesaVis->stencilBits > 0,
-                                mesaVis->accumRedBits > 0,
-                                mesaVis->alphaBits > 0
-                                );
-#else
-   return NULL;  /* not implemented yet */
-#endif
+   _mesa_destroy_framebuffer((GLframebuffer *) (driDrawPriv->driverPrivate));
 }
 
 
@@ -203,8 +196,8 @@ gammaMakeCurrent(__DRIcontextPrivate *driContextPriv,
 	gammaCtx = (gammaContextPtr)driContextPriv->driverPrivate;
 
 	gl_make_current2( gammaCtx->glCtx, 
-			  driDrawPriv->mesaBuffer,
-			  driReadPriv->mesaBuffer );
+			  (GLframebuffer *) driDrawPriv->driverPrivate,
+			  (GLframebuffer *) driReadPriv->driverPrivate );
 
 	if (gammaCtx->driDrawable != driDrawPriv) {
 	    gammaCtx->driDrawable = driDrawPriv;
@@ -256,8 +249,8 @@ static struct __DriverAPIRec gammaAPI = {
    gammaDestroyScreen,
    gammaCreateContext,
    gammaDestroyContext,
-   gammaCreateWindowBuffer,
-   gammaCreatePixmapBuffer,
+   gammaCreateBuffer,
+   gammaDestroyBuffer,
    gammaSwapBuffers,
    gammaMakeCurrent,
    gammaUnbindContext,

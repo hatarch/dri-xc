@@ -244,7 +244,7 @@ static const struct gl_pipeline_stage *mga_pipeline[] = {
 
 
 static GLboolean
-mgaCreateContext( Display *dpy, GLvisual *mesaVis,
+mgaCreateContext( Display *dpy, const __GLcontextModes *mesaVis,
                   __DRIcontextPrivate *driContextPriv,
                   void *sharedContextPrivate )
 {
@@ -424,44 +424,34 @@ mgaDestroyContext(__DRIcontextPrivate *driContextPriv)
 }
 
 
-static GLframebuffer *
-mgaCreateWindowBuffer( Display *dpy,
-                       __DRIscreenPrivate *driScrnPriv,
-                       __DRIdrawablePrivate *driDrawPriv,
-                       GLvisual *mesaVis)
+static GLboolean
+mgaCreateBuffer( Display *dpy,
+                 __DRIscreenPrivate *driScrnPriv,
+                 __DRIdrawablePrivate *driDrawPriv,
+                 const __GLcontextModes *mesaVis,
+                 GLboolean isPixmap )
 {
-   if (MGA_DEBUG&DEBUG_VERBOSE_DRI)
-      fprintf(stderr, "mgaCreateWindowBuffer\n");
-
-   return _mesa_create_framebuffer(mesaVis,
-				   GL_FALSE,  /* software depth buffer? */
-				   mesaVis->stencilBits > 0,
-				   mesaVis->accumRedBits > 0,
-				   mesaVis->alphaBits > 0
-                                );
+   if (isPixmap) {
+      return GL_FALSE; /* not implemented */
+   }
+   else {
+      driDrawPriv->driverPrivate = (void *) 
+         _mesa_create_framebuffer(mesaVis,
+                                  GL_FALSE,  /* software depth buffer? */
+                                  mesaVis->stencilBits > 0,
+                                  mesaVis->accumRedBits > 0,
+                                  mesaVis->alphaBits > 0 );
+      return (driDrawPriv->driverPrivate != NULL);
+   }
 }
 
 
-static GLframebuffer *
-mgaCreatePixmapBuffer( Display *dpy,
-                       __DRIscreenPrivate *driScrnPriv,
-                       __DRIdrawablePrivate *driDrawPriv,
-                       GLvisual *mesaVis)
+static void
+mgaDestroyBuffer(__DRIdrawablePrivate *driDrawPriv)
 {
-#if 0
-   /* Different drivers may have different combinations of hardware and
-    * software ancillary buffers.
-    */
-   return gl_create_framebuffer(mesaVis,
-                                GL_FALSE,  /* software depth buffer? */
-                                mesaVis->StencilBits > 0,
-                                mesaVis->AccumRedBits > 0,
-                                mesaVis->AlphaBits > 0
-                                );
-#else
-   return NULL;  /* not implemented yet */
-#endif
+   _mesa_destroy_framebuffer((GLframebuffer *) (driDrawPriv->driverPrivate));
 }
+
 
 static GLboolean
 mgaUnbindContext(__DRIcontextPrivate *driContextPriv)
@@ -500,8 +490,9 @@ mgaMakeCurrent(__DRIcontextPrivate *driContextPriv,
    if (driContextPriv) {
       mgaContextPtr mmesa = (mgaContextPtr) driContextPriv->driverPrivate;
 
-      _mesa_make_current2(mmesa->glCtx, driDrawPriv->mesaBuffer,
-                          driReadPriv->mesaBuffer);
+      _mesa_make_current2(mmesa->glCtx,
+                          (GLframebuffer *) driDrawPriv->driverPrivate,
+                          (GLframebuffer *) driReadPriv->driverPrivate);
 
       if (mmesa->driDrawable != driDrawPriv) {
 	 mmesa->driDrawable = driDrawPriv;
@@ -562,8 +553,8 @@ static struct __DriverAPIRec mgaAPI = {
    mgaDestroyScreen,
    mgaCreateContext,
    mgaDestroyContext,
-   mgaCreateWindowBuffer,
-   mgaCreatePixmapBuffer,
+   mgaCreateBuffer,
+   mgaDestroyBuffer,
    mgaSwapBuffers,
    mgaMakeCurrent,
    mgaUnbindContext,

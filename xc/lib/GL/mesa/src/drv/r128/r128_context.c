@@ -70,7 +70,7 @@ int R128_DEBUG = (0
 
 /* Create the device specific context.
  */
-GLboolean r128CreateContext( Display *dpy, GLvisual *glVisual,
+GLboolean r128CreateContext( Display *dpy, const __GLcontextModes *glVisual,
 			     __DRIcontextPrivate *driContextPriv,
                              void *sharedContextPrivate )
 {

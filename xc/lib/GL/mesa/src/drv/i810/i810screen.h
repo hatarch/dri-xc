@@ -79,7 +79,7 @@ typedef struct {
      
 
 extern GLboolean
-i810CreateContext( Display *dpy, GLvisual *mesaVis,
+i810CreateContext( Display *dpy, const __GLcontextModes *mesaVis,
                    __DRIcontextPrivate *driContextPriv,
                    void *sharedContextPrivate );
 

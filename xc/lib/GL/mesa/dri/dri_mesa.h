@@ -74,27 +74,26 @@ do {                                                                    \
 
 
 struct __DriverAPIRec {
-    GLboolean    (*InitDriver)(__DRIscreenPrivate *driScrnPriv);
-    void         (*DestroyScreen)(__DRIscreenPrivate *driScrnPriv);
-    GLboolean    (*CreateContext)(Display *dpy, GLvisual *mesaVis,
-                                  __DRIcontextPrivate *driContextPriv,
-                                  void *sharedContextPrivate);
-    void         (*DestroyContext)(__DRIcontextPrivate *driContextPriv);
-    GLframebuffer * (*CreateWindowBuffer)(Display *dpy,
-                                          __DRIscreenPrivate *driScrnPriv,
-                                          __DRIdrawablePrivate *driDrawPriv,
-                                          GLvisual *mesaVis);
-    GLframebuffer * (*CreatePixmapBuffer)(Display *dpy,
-                                          __DRIscreenPrivate *driScrnPriv,
-                                          __DRIdrawablePrivate *driDrawPriv,
-                                          GLvisual *mesaVis);
-    void         (*SwapBuffers)(Display *dpy, void *drawablePrivate);
-    GLboolean    (*MakeCurrent)(__DRIcontextPrivate *driContextPriv,
-                                __DRIdrawablePrivate *driDrawPriv,
-                                __DRIdrawablePrivate *driReadPriv);
-    GLboolean    (*UnbindContext)(__DRIcontextPrivate *driContextPriv);
-    GLboolean    (*OpenFullScreen)(__DRIcontextPrivate *driContextPriv);
-    GLboolean    (*CloseFullScreen)(__DRIcontextPrivate *driContextPriv);
+    GLboolean (*InitDriver)(__DRIscreenPrivate *driScrnPriv);
+    void (*DestroyScreen)(__DRIscreenPrivate *driScrnPriv);
+    GLboolean (*CreateContext)(Display *dpy,
+                               const __GLcontextModes *glVis,
+                               __DRIcontextPrivate *driContextPriv,
+                               void *sharedContextPrivate);
+    void (*DestroyContext)(__DRIcontextPrivate *driContextPriv);
+    GLboolean (*CreateBuffer)(Display *dpy,
+                              __DRIscreenPrivate *driScrnPriv,
+                              __DRIdrawablePrivate *driDrawPriv,
+                              const __GLcontextModes *glVis,
+                              GLboolean pixmapBuffer);
+    void (*DestroyBuffer)(__DRIdrawablePrivate *driDrawPriv);
+    void (*SwapBuffers)(Display *dpy, void *drawablePrivate);
+    GLboolean (*MakeCurrent)(__DRIcontextPrivate *driContextPriv,
+                             __DRIdrawablePrivate *driDrawPriv,
+                             __DRIdrawablePrivate *driReadPriv);
+    GLboolean (*UnbindContext)(__DRIcontextPrivate *driContextPriv);
+    GLboolean (*OpenFullScreen)(__DRIcontextPrivate *driContextPriv);
+    GLboolean (*CloseFullScreen)(__DRIcontextPrivate *driContextPriv);
 };
 
 
@@ -105,9 +104,9 @@ struct __DRIdrawablePrivateRec {
     drmDrawable hHWDrawable;
 
     /*
-    ** Mesa's private frame buffer information.  This structure is opaque.
+    ** Driver's private drawable information.  This structure is opaque.
     */
-    GLframebuffer *mesaBuffer;
+    void *driverPrivate;
 
     /*
     ** X's drawable ID associated with this private drawable.

@@ -321,7 +321,7 @@ void mgaCheckTexSizes( GLcontext *ctx )
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
    TNLcontext *tnl = TNL_CONTEXT(ctx);
 
-   fprintf(stderr, "%s\n", __FUNCTION__);
+   /*fprintf(stderr, "%s\n", __FUNCTION__);*/
 
    if (!setup_tab[mmesa->setupindex].check_tex_sizes(ctx)) {
       mmesa->setupindex |= MGA_PTEX_BIT;

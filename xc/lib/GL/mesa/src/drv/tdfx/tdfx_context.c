@@ -123,7 +123,7 @@ static const struct gl_pipeline_stage *tdfx_pipeline[] = {
 };
 
 
-GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
+GLboolean tdfxCreateContext( Display *dpy, const __GLcontextModes *mesaVis,
 			     __DRIcontextPrivate *driContextPriv,
                              void *sharedContextPrivate )
 {

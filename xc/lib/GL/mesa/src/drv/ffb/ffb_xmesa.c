@@ -162,7 +162,7 @@ ffbDestroyScreen(__DRIscreenPrivate *sPriv)
 
 /* Create and initialize the Mesa and driver specific context data */
 static GLboolean
-ffbCreateContext(Display *dpy, GLvisual *mesaVis,
+ffbCreateContext(Display *dpy, const __GLcontextModes *mesaVis,
                  __DRIcontextPrivate *driContextPriv,
                  void *sharedContextPrivate)
 {
@@ -269,28 +269,34 @@ ffbDestroyContext(__DRIcontextPrivate *driContextPriv)
 }
 
 /* Create and initialize the Mesa and driver specific pixmap buffer data */
-static GLframebuffer *
-ffbCreateWindowBuffer(Display *dpy,
-                      __DRIscreenPrivate *driScrnPriv,
-                      __DRIdrawablePrivate *driDrawPriv,
-                      GLvisual *mesaVis)
+static GLboolean
+ffbCreateBuffer(Display *dpy,
+                __DRIscreenPrivate *driScrnPriv,
+                __DRIdrawablePrivate *driDrawPriv,
+                const __GLcontextModes *mesaVis,
+                GLboolean isPixmap )
 {
-	return _mesa_create_framebuffer(mesaVis,
-					GL_FALSE,  /* software depth buffer? */
-					mesaVis->stencilBits > 0,
-					mesaVis->accumRedBits > 0,
-					mesaVis->alphaBits > 0);
+   if (isPixmap) {
+      return GL_FALSE; /* not implemented */
+   }
+   else {
+      driDrawPriv->driverPrivate = (void *) 
+         _mesa_create_framebuffer(mesaVis,
+                                  GL_FALSE,  /* software depth buffer? */
+                                  mesaVis->stencilBits > 0,
+                                  mesaVis->accumRedBits > 0,
+                                  mesaVis->alphaBits > 0);
+      return (driDrawPriv->driverPrivate != NULL);
+   }
 }
 
-/* Create and initialize the Mesa and driver specific pixmap buffer data */
-static GLframebuffer *
-ffbCreatePixmapBuffer( Display *dpy,
-                       __DRIscreenPrivate *driScrnPriv,
-                       __DRIdrawablePrivate *driDrawPriv,
-                       GLvisual *mesaVis)
+
+static void
+ffbDestroyBuffer(__DRIdrawablePrivate *driDrawPriv)
 {
-	return NULL;  /* not implemented yet */
+   _mesa_destroy_framebuffer((GLframebuffer *) (driDrawPriv->driverPrivate));
 }
+
 
 #define USE_FAST_SWAP
 
@@ -439,8 +445,8 @@ ffbMakeCurrent(__DRIcontextPrivate *driContextPriv,
 		fmesa->driDrawable = driDrawPriv;
 
 		_mesa_make_current2(ffbCtx->glCtx, 
-				    driDrawPriv->mesaBuffer, 
-				    driReadPriv->mesaBuffer);
+			    (GLframebuffer *) driDrawPriv->driverPrivate, 
+			    (GLframebuffer *) driReadPriv->driverPrivate);
 
 		if (!ffbCtx->glCtx->Viewport.Width)
 			_mesa_set_viewport(ffbCtx->glCtx,
@@ -533,8 +539,8 @@ static struct __DriverAPIRec ffbAPI = {
    ffbDestroyScreen,
    ffbCreateContext,
    ffbDestroyContext,
-   ffbCreateWindowBuffer,
-   ffbCreatePixmapBuffer,
+   ffbCreateBuffer,
+   ffbDestroyBuffer,
    ffbSwapBuffers,
    ffbMakeCurrent,
    ffbUnbindContext,

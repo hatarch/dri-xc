@@ -722,7 +722,8 @@ struct tdfx_context {
 #define TDFX_CONTEXT(ctx)	((tdfxContextPtr)((ctx)->DriverCtx))
 
 
-extern GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
+extern GLboolean tdfxCreateContext( Display *dpy,
+                                    const __GLcontextModes *mesaVis,
 				    __DRIcontextPrivate *driContextPriv,
                                     void *sharedContextPrivate );
 

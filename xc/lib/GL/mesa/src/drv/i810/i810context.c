@@ -115,7 +115,7 @@ static const struct gl_pipeline_stage *i810_pipeline[] = {
 
 
 GLboolean
-i810CreateContext( Display *dpy, GLvisual *mesaVis,
+i810CreateContext( Display *dpy, const __GLcontextModes *mesaVis,
                    __DRIcontextPrivate *driContextPriv,
                    void *sharedContextPrivate )
 {
@@ -343,8 +343,9 @@ i810MakeCurrent(__DRIcontextPrivate *driContextPriv,
    if (driContextPriv) {
       i810ContextPtr imesa = (i810ContextPtr) driContextPriv->driverPrivate;
       
-      _mesa_make_current2(imesa->glCtx, driDrawPriv->mesaBuffer, 
-			  driReadPriv->mesaBuffer);
+      _mesa_make_current2(imesa->glCtx,
+                          (GLframebuffer *) driDrawPriv->driverPrivate,
+                          (GLframebuffer *) driReadPriv->driverPrivate);
       
       /* Shouldn't the readbuffer be stored also?
        */

@@ -666,21 +666,13 @@ static void *driMesaCreateDrawable(Display *dpy, int scrn, GLXDrawable draw,
     if (!config)
         return NULL;
 
+    /* convert GLXvisualConfig struct to GLcontextModes struct */
     __glXFormatGLModes(&modes, config);
-    /* NOTE: type alias: __GLcontextModes == GLvisual */
-    if (isPixmap) {
-        pdp->mesaBuffer = (*psp->DriverAPI.CreatePixmapBuffer)(dpy, psp, pdp,
-                                                               &modes);
-    }
-    else {
-        pdp->mesaBuffer = (*psp->DriverAPI.CreateWindowBuffer)(dpy, psp, pdp,
-                                                               &modes);
-    }
 
-    if (!pdp->mesaBuffer) {
-	(void)XF86DRIDestroyDrawable(dpy, scrn, pdp->draw);
-	Xfree(pdp);
-	return NULL;
+    if (!(*psp->DriverAPI.CreateBuffer)(dpy, psp, pdp, &modes, isPixmap)) {
+       (void)XF86DRIDestroyDrawable(dpy, scrn, pdp->draw);
+       Xfree(pdp);
+       return NULL;
     }
 
     pdraw->destroyDrawable = driMesaDestroyDrawable;
@@ -708,7 +700,7 @@ static void driMesaDestroyDrawable(Display *dpy, void *drawablePrivate)
     int scrn = psp->myNum;
 
     if (pdp) {
-        _mesa_destroy_framebuffer(pdp->mesaBuffer);
+        (*psp->DriverAPI.DestroyBuffer)(pdp);
 	if (__driMesaWindowExists(dpy, pdp->draw))
 	    (void)XF86DRIDestroyDrawable(dpy, scrn, pdp->draw);
 	if (pdp->pClipRects)
@@ -749,7 +741,6 @@ static void *driMesaCreateContext(Display *dpy, XVisualInfo *vis,
     __DRIcontextPrivate *pcp;
     __DRIcontextPrivate *pshare = (__DRIcontextPrivate *) sharedPrivate;
     __DRIscreenPrivate *psp;
-    /* NOTE: type alias: __GLcontextModes == GLvisual */
     __GLXvisualConfig *config;
     __GLcontextModes modes;
     void *shareCtx;

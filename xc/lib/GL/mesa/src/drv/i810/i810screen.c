@@ -232,41 +232,33 @@ i810DestroyScreen(__DRIscreenPrivate *sPriv)
 }
 
 
-static GLframebuffer *
-i810CreateWindowBuffer( Display *dpy,
-                        __DRIscreenPrivate *driScrnPriv,
-                        __DRIdrawablePrivate *driDrawPriv,
-                        GLvisual *mesaVis)
+static GLboolean
+i810CreateBuffer( Display *dpy,
+                  __DRIscreenPrivate *driScrnPriv,
+                  __DRIdrawablePrivate *driDrawPriv,
+                  const __GLcontextModes *mesaVis,
+                  GLboolean isPixmap )
 {
-   return _mesa_create_framebuffer(mesaVis,
-				   GL_FALSE,  /* software depth buffer? */
-				   mesaVis->stencilBits > 0,
-				   mesaVis->accumRedBits > 0,
-				   GL_FALSE /* s/w alpha planes */);
+   if (isPixmap) {
+      return GL_FALSE; /* not implemented */
+   }
+   else {
+      driDrawPriv->driverPrivate = (void *) 
+         _mesa_create_framebuffer(mesaVis,
+                                  GL_FALSE,  /* software depth buffer? */
+                                  mesaVis->stencilBits > 0,
+                                  mesaVis->accumRedBits > 0,
+                                  GL_FALSE /* s/w alpha planes */);
+      return (driDrawPriv->driverPrivate != NULL);
+   }
 }
 
 
-static GLframebuffer *
-i810CreatePixmapBuffer( Display *dpy,
-                        __DRIscreenPrivate *driScrnPriv,
-                        __DRIdrawablePrivate *driDrawPriv,
-                        GLvisual *mesaVis)
+static void
+i810DestroyBuffer(__DRIdrawablePrivate *driDrawPriv)
 {
-#if 0
-   /* Different drivers may have different combinations of hardware and
-    * software ancillary buffers.
-    */
-   return gl_create_framebuffer(mesaVis,
-                                GL_FALSE,  /* software depth buffer? */
-                                mesaVis->StencilBits > 0,
-                                mesaVis->AccumRedBits > 0,
-                                mesaVis->AlphaBits > 0
-                                );
-#else
-   return NULL;  /* not implemented yet */
-#endif
+   _mesa_destroy_framebuffer((GLframebuffer *) (driDrawPriv->driverPrivate));
 }
-
 
 
 #if 0
@@ -322,8 +314,8 @@ static struct __DriverAPIRec i810API = {
    i810DestroyScreen,
    i810CreateContext,
    i810DestroyContext,
-   i810CreateWindowBuffer,
-   i810CreatePixmapBuffer,
+   i810CreateBuffer,
+   i810DestroyBuffer,
    i810SwapBuffers,
    i810MakeCurrent,
    i810UnbindContext,

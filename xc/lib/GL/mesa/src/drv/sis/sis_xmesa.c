@@ -178,7 +178,7 @@ GLvisual *XMesaCreateVisual(Display *dpy,
                                0 /* num samples */ );
 }
 
-GLboolean XMesaCreateContext(Display *dpy, GLvisual *mesaVis,
+GLboolean XMesaCreateContext(Display *dpy, const __GLcontextModes *mesaVis,
                              __DRIcontextPrivate *driContextPriv)
 {
   XMesaContext c;
@@ -246,7 +246,7 @@ void XMesaDestroyContext(__DRIcontextPrivate *driContextPriv)
 GLframebuffer *XMesaCreateWindowBuffer( Display *dpy,
                                         __DRIscreenPrivate *driScrnPriv,
                                         __DRIdrawablePrivate *driDrawPriv,
-                                        GLvisual *mesaVis)
+                                        const __GLcontextModes *mesaVis)
 {
   if (mesaVis->RGBAflag){
     return gl_create_framebuffer (mesaVis, GL_FALSE, GL_FALSE,
@@ -265,7 +265,7 @@ GLframebuffer *XMesaCreateWindowBuffer( Display *dpy,
 static XMesaBuffer SISCreateWindowBuffer ( Display *dpy,
                                            __DRIscreenPrivate *driScrnPriv,
                                            __DRIdrawablePrivate *driDrawPriv,
-                                           GLvisual *mesaVis,
+                                           const __GLcontextModes *mesaVis,
                                            XMesaContext xmesa)
 {
   XMesaBuffer b = (XMesaBuffer) calloc (1, sizeof (struct xmesa_buffer));
@@ -283,7 +283,7 @@ static XMesaBuffer SISCreateWindowBuffer ( Display *dpy,
   b->display = dpy;
   b->pixmap_flag = GL_FALSE;
   b->db_state = mesaVis->DBflag;
-  b->gl_buffer = driDrawPriv->mesaBuffer;
+  b->gl_buffer = (GLframebuffer *) driDrawPriv->driverPrivate;
   b->frontbuffer = driDrawPriv->draw;
 
   /* set 0 for buffer update */
@@ -327,7 +327,7 @@ static XMesaBuffer SISCreateWindowBuffer ( Display *dpy,
 GLframebuffer *XMesaCreatePixmapBuffer( Display *dpy,
                                         __DRIscreenPrivate *driScrnPriv,
                                         __DRIdrawablePrivate *driDrawPriv,
-                                        GLvisual *mesaVis)
+                                        const __GLcontextModes *mesaVis)
 {
   /* not implement yet */
   return NULL;

@@ -238,7 +238,7 @@ static void radeonInitDriverFuncs( GLcontext *ctx )
 /* Create the device specific context.
  */
 static GLboolean
-radeonCreateContext( Display *dpy, GLvisual *glVisual,
+radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
                      __DRIcontextPrivate *driContextPriv,
                      void *sharedContextPrivate)
 {
@@ -442,31 +442,34 @@ radeonInitDriver( __DRIscreenPrivate *sPriv )
 /* Create and initialize the Mesa and driver specific pixmap buffer
  * data.
  */
-static GLframebuffer *
-radeonCreateWindowBuffer( Display *dpy,
-                          __DRIscreenPrivate *driScrnPriv,
-                          __DRIdrawablePrivate *driDrawPriv,
-                          GLvisual *mesaVis )
+static GLboolean
+radeonCreateBuffer( Display *dpy,
+                    __DRIscreenPrivate *driScrnPriv,
+                    __DRIdrawablePrivate *driDrawPriv,
+                    const __GLcontextModes *mesaVis,
+                    GLboolean isPixmap )
 {
-   return _mesa_create_framebuffer( mesaVis,
-				    GL_FALSE, /* software depth buffer? */
-				    mesaVis->stencilBits > 0,
-				    mesaVis->accumRedBits > 0,
-				    GL_FALSE  /* software alpha buffer? */ );
+   if (isPixmap) {
+      return GL_FALSE; /* not implemented */
+   }
+   else {
+      driDrawPriv->driverPrivate = (void *) 
+         _mesa_create_framebuffer( mesaVis,
+                                   GL_FALSE, /* software depth buffer? */
+                                   mesaVis->stencilBits > 0,
+                                   mesaVis->accumRedBits > 0,
+                                   GL_FALSE  /* software alpha buffer? */ );
+      return (driDrawPriv->driverPrivate != NULL);
+   }
 }
 
 
-/* Create and initialize the Mesa and driver specific pixmap buffer
- * data.
- */
-static GLframebuffer *
-radeonCreatePixmapBuffer( Display *dpy,
-                          __DRIscreenPrivate *driScrnPriv,
-                          __DRIdrawablePrivate *driDrawPriv,
-                          GLvisual *mesaVis )
+static void
+radeonDestroyBuffer(__DRIdrawablePrivate *driDrawPriv)
 {
-   return NULL;  /* not implemented yet */
+   _mesa_destroy_framebuffer((GLframebuffer *) (driDrawPriv->driverPrivate));
 }
+
 
 
 static void
@@ -531,8 +534,8 @@ radeonMakeCurrent( __DRIcontextPrivate *driContextPriv,
       }
 
       _mesa_make_current2( newRadeonCtx->glCtx,
-			   driDrawPriv->mesaBuffer,
-			   driReadPriv->mesaBuffer );
+			   (GLframebuffer *) driDrawPriv->driverPrivate,
+			   (GLframebuffer *) driReadPriv->driverPrivate );
 
       if ( !newRadeonCtx->glCtx->Viewport.Width ) {
 	 _mesa_set_viewport( newRadeonCtx->glCtx, 0, 0,
@@ -621,8 +624,8 @@ static struct __DriverAPIRec radeonAPI = {
    radeonDestroyScreen,
    radeonCreateContext,
    radeonDestroyContext,
-   radeonCreateWindowBuffer,
-   radeonCreatePixmapBuffer,
+   radeonCreateBuffer,
+   radeonDestroyBuffer,
    radeonSwapBuffers,
    radeonMakeCurrent,
    radeonUnbindContext,

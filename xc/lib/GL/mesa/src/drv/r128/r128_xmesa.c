@@ -70,40 +70,32 @@ r128InitDriver( __DRIscreenPrivate *sPriv )
 /* Create and initialize the Mesa and driver specific pixmap buffer
  * data.
  */
-static GLframebuffer *
-r128CreateWindowBuffer( Display *dpy,
-                        __DRIscreenPrivate *driScrnPriv,
-                        __DRIdrawablePrivate *driDrawPriv,
-                        GLvisual *mesaVis )
+static GLboolean
+r128CreateBuffer( Display *dpy,
+                  __DRIscreenPrivate *driScrnPriv,
+                  __DRIdrawablePrivate *driDrawPriv,
+                  const __GLcontextModes *mesaVis,
+                  GLboolean isPixmap )
 {
-   return _mesa_create_framebuffer( mesaVis,
-				    GL_FALSE,  /* software depth buffer? */
-				    mesaVis->stencilBits > 0,
-				    mesaVis->accumRedBits > 0,
-				    mesaVis->alphaBits > 0 );
+   if (isPixmap) {
+      return GL_FALSE; /* not implemented */
+   }
+   else {
+      driDrawPriv->driverPrivate = (void *) 
+         _mesa_create_framebuffer( mesaVis,
+                                   GL_FALSE,  /* software depth buffer? */
+                                   mesaVis->stencilBits > 0,
+                                   mesaVis->accumRedBits > 0,
+                                   mesaVis->alphaBits > 0 );
+      return (driDrawPriv->driverPrivate != NULL);
+   }
 }
 
-/* Create and initialize the Mesa and driver specific pixmap buffer
- * data.
- */
-static GLframebuffer *
-r128CreatePixmapBuffer( Display *dpy,
-                        __DRIscreenPrivate *driScrnPriv,
-                        __DRIdrawablePrivate *driDrawPriv,
-                        GLvisual *mesaVis )
+
+static void
+r128DestroyBuffer(__DRIdrawablePrivate *driDrawPriv)
 {
-#if 0
-   /* Different drivers may have different combinations of hardware and
-    * software ancillary buffers.
-    */
-   return gl_create_framebuffer( mesaVis,
-				 GL_FALSE,  /* software depth buffer? */
-				 mesaVis->StencilBits > 0,
-				 mesaVis->AccumRedBits > 0,
-				 mesaVis->AlphaBits > 0 );
-#else
-   return NULL;  /* not implemented yet */
-#endif
+   _mesa_destroy_framebuffer((GLframebuffer *) (driDrawPriv->driverPrivate));
 }
 
 /* Copy the back color buffer to the front color buffer */
@@ -150,8 +142,8 @@ r128MakeCurrent( __DRIcontextPrivate *driContextPriv,
       r128Ctx = rmesa;
 
       _mesa_make_current2( r128Ctx->glCtx,
-			driDrawPriv->mesaBuffer,
-			driReadPriv->mesaBuffer );
+                           (GLframebuffer *) driDrawPriv->driverPrivate,
+                           (GLframebuffer *) driReadPriv->driverPrivate );
 
 
       r128Ctx->new_state |= R128_NEW_WINDOW | R128_NEW_CLIP;
@@ -242,8 +234,8 @@ static struct __DriverAPIRec r128API = {
    r128DestroyScreen,
    r128CreateContext,
    r128DestroyContext,
-   r128CreateWindowBuffer,
-   r128CreatePixmapBuffer,
+   r128CreateBuffer,
+   r128DestroyBuffer,
    r128SwapBuffers,
    r128MakeCurrent,
    r128UnbindContext,

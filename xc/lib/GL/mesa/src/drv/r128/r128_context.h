@@ -224,7 +224,8 @@ struct r128_context {
 		(rmesa->r128Screen->chipset == R128_CARD_TYPE_R128_MOBILITY)
 
 
-extern GLboolean r128CreateContext( Display *dpy, GLvisual *glVisual,
+extern GLboolean r128CreateContext( Display *dpy,
+                                    const __GLcontextModes *glVisual,
 				    __DRIcontextPrivate *driContextPriv,
                                     void *sharedContextPrivate );
 extern void r128DestroyContext( __DRIcontextPrivate * );
