@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/loader.h,v 1.23 2000/11/13 23:09:56 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/loader.h,v 1.24 2001/02/16 01:36:07 dawes Exp $ */
 
 /*
  *
@@ -215,7 +215,9 @@ extern unsigned long LoaderOptions;
 void LoaderAddSymbols(int, int, LOOKUP *);
 void LoaderDefaultFunc(void);
 void LoaderDuplicateSymbol(const char *, const int);
+#if 0
 void LoaderFixups(void);
+#endif
 void LoaderResolve(void);
 int LoaderResolveSymbols(void);
 int _LoaderHandleUnresolved(char *, char *);

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86PciInfo.h,v 1.83 2000/12/07 21:34:20 mvojkovi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86PciInfo.h,v 1.88 2001/02/17 23:19:51 mvojkovi Exp $ */
 /*
  * PCI Probe
  *
@@ -231,6 +231,7 @@
 #define PCI_CHIP_MACH64LS	0x4C53
 #define PCI_CHIP_RAGE128MF	0x4D46
 #define PCI_CHIP_RAGE128ML	0x4D4C
+#define PCI_CHIP_RAGE128PD	0x5044
 #define PCI_CHIP_RAGE128PF	0x5046
 #define PCI_CHIP_RAGE128PR	0x5052
 #define PCI_CHIP_RADEON_QD	0x5144
@@ -258,6 +259,7 @@
 /* Avance Logic */
 #define PCI_CHIP_ALG2064	0x2064
 #define PCI_CHIP_ALG2301	0x2301
+#define PCI_CHIP_ALG2501	0x2501
 
 /* NS */
 #define PCI_CHIP_87415		0x0002
@@ -473,6 +475,8 @@
 #define PCI_CHIP_UTNT2		0x0029
 #define PCI_CHIP_VTNT2		0x002C
 #define PCI_CHIP_UVTNT2		0x002D
+#define PCI_CHIP_TNT2_A		0x002E
+#define PCI_CHIP_TNT2_B		0x002F
 #define PCI_CHIP_ITNT2		0x00A0
 #define PCI_CHIP_GEFORCE256     0x0100
 #define PCI_CHIP_GEFORCEDDR     0x0101
@@ -485,6 +489,10 @@
 #define PCI_CHIP_GEFORCE2GTS_1  0x0151
 #define PCI_CHIP_GEFORCE2ULTRA  0x0152
 #define PCI_CHIP_QUADRO2PRO     0x0153
+#define PCI_CHIP_0200		0x0200
+#define PCI_CHIP_0201		0x0201
+#define PCI_CHIP_0202		0x0202
+#define PCI_CHIP_0203		0x0203
 
 /* NVIDIA & SGS */
 #define PCI_CHIP_RIVA128	0x0018
@@ -796,6 +804,7 @@ static pciVendorDeviceInfo xf86PCIVendorInfoData[] = {
 				{PCI_CHIP_MACH64LS,	"Mach64 LS",0},
 				{PCI_CHIP_RAGE128MF,	"Rage 128 Mobility MF",0},
 				{PCI_CHIP_RAGE128ML,	"Rage 128 Mobility ML",0},
+				{PCI_CHIP_RAGE128PD,	"Rage 128 Pro PD",0},
 				{PCI_CHIP_RAGE128PF,	"Rage 128 Pro PF",0},
 				{PCI_CHIP_RAGE128PR,	"Rage 128 Pro PR",0},
 				{PCI_CHIP_RADEON_QD,	"Radeon QD",0},
@@ -1206,6 +1215,8 @@ static pciVendorDeviceInfo xf86PCIVendorInfoData[] = {
 				{PCI_CHIP_UTNT2,	"Riva Ultra TNT2",0},
 				{PCI_CHIP_VTNT2,	"Riva Vanta",0},
 				{PCI_CHIP_UVTNT2,	"Riva Ultra 64",0},
+				{PCI_CHIP_TNT2_A,	"Riva TNT2 (A)",0},
+				{PCI_CHIP_TNT2_B,	"Riva TNT2 (B)",0},
 				{PCI_CHIP_ITNT2,	"Riva Integrated",0},
 				{PCI_CHIP_GEFORCE256,	"GeForce 256",0},
 				{PCI_CHIP_GEFORCEDDR,	"GeForce DDR",0},
@@ -1380,6 +1391,7 @@ static pciVendorDeviceInfo xf86PCIVendorInfoData[] = {
 				{0x0000,		NULL,0}}},
     {PCI_VENDOR_AVANCE_2, {
 				{PCI_CHIP_ALG2064,	"ALG2064",0},
+				{PCI_CHIP_ALG2501,	"ALG2501",0},
 				{0x0000,		NULL,0}}},
     {PCI_VENDOR_S3,	{
 				{PCI_CHIP_PLATO,	"PLATO/PX",0},
@@ -1591,6 +1603,14 @@ static pciVendorCardInfo xf86PCICardInfoData[] = {
                         { 0x8000, "C&T 69000",0, NF },
 			{ 0x8760, "Fireport 40 Dual",0, NF },
                         { 0x8a10, "Stealth 3D 4000",0, NF },
+                        { 0x0000, (char *)NULL,0, NF } } },
+	{ PCI_VENDOR_APPIAN, {
+                        { 0x3d32, "Jeronimo 2000",0, NF },
+                        { 0x3db3, "Jeronimo Pro",0, NF },
+                        { 0x0000, (char *)NULL,0, NF } } },
+	{ PCI_VENDOR_3DLABS, {
+                        { 0x0106, "GMX2000",0, NF },
+                        { 0x0116, "GVX1",0, NF },
                         { 0x0000, (char *)NULL,0, NF } } },
 	{ PCI_VENDOR_ELSA, {
                         { 0x0914, "Winner 1000",0, NF },

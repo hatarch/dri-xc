@@ -25,7 +25,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
-/* $XFree86: xc/lib/GL/mesa/src/drv/tdfx/tdfx_xmesa.c,v 1.10 2000/12/08 19:36:24 alanh Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/tdfx/tdfx_xmesa.c,v 1.11 2000/12/21 13:58:56 alanh Exp $ */
 
 /*
  * Authors:
@@ -60,10 +60,10 @@ XMesaInitDriver(__DRIscreenPrivate * sPriv)
     {
         int major, minor, patch;
         if (XF86DRIQueryVersion(sPriv->display, &major, &minor, &patch)) {
-            if (major != 3 || minor != 0 || patch < 0) {
+            if (major != 3 || minor != 1 || patch < 0) {
                 char msg[1000];
                 sprintf(msg,
-                        "3dfx DRI driver expected DRI version 3.0.x but got version %d.%d.%d",
+                        "3dfx DRI driver expected DRI version 3.1.x but got version %d.%d.%d",
                         major, minor, patch);
                 __driMesaMessage(msg);
                 return GL_FALSE;

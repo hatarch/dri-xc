@@ -1,5 +1,5 @@
-.\" $XFree86: xc/programs/Xserver/hw/xfree86/XFree86.man,v 3.45 2000/02/10 18:57:25 dawes Exp $ 
-.TH XFree86 1 "Version 4.0"  "XFree86"
+.\" $XFree86: xc/programs/Xserver/hw/xfree86/XFree86.man,v 3.48 2001/01/27 18:20:44 dawes Exp $ 
+.TH XFree86 1 __vendorversion__
 .SH NAME
 XFree86 - X11R6 X server
 .SH SYNOPSIS
@@ -304,8 +304,8 @@ Initial access control list for display \fIn\fP
 .LP
 Note: <XRoot> refers to the root of the X11 install tree.
 .SH "SEE ALSO"
-X(1), Xserver(1), xdm(1), xinit(1), XF86Config(4/5), xf86config(1),
-XF86_SVGA(1), XF86_VGA16(1), XF86_Mono(1), XF86_Accel(1), xvidtune(1)
+X(__miscmansuffix__), Xserver(1), xdm(1), xinit(1),
+XF86Config(__filemansuffix__), xf86config(1), xf86cfg(1), xvidtune(1)
 .SH AUTHORS
 .PP
 For X11R5, \fIXF86 1.2\fP was provided by:
@@ -484,7 +484,7 @@ WD 90C24A support.
 Alan Hourihane,    \fIalanh@fairlite.demon.co.uk\fP
 Trident SVGA driver, SiS SVGA driver and DEC 21030 server.
 .TP 8
-Marc Aurele La France, \fItsi@ualberta.ca\fP
+Marc Aurele La France, \fItsi@xfree86.org\fP
 ATI SVGA driver
 .TP 8
 Steve Goldman,     \fIsgoldman@encore.com\fP
@@ -559,13 +559,13 @@ Linux/m68k Frame Buffer Device driver
 Guenther Kelleter, \fIguenther@Pool.Informatik.RWTH-Aachen.de\fP
 Linux/m68k Frame Buffer Device driver
 .TP 8
-Frederic Lepied,   \fLepied@XFree86.Org\fP
+Frederic Lepied,   \fILepied@XFree86.Org\fP
 XInput extension integration. Wacom, joystick and extended mouse drivers.
 .TP 8
-Patrick Lecoanet,   \flecoanet@cena.dgac.fr\fP
+Patrick Lecoanet,   \fIlecoanet@cena.dgac.fr\fP
 Elographics touchscreen driver.
 .TP 8
-Steven Lang,        \ftiger@tyger.org\fP
+Steven Lang,        \fItiger@tyger.org\fP
 SummaSketch tablet driver.
 .PP
  ... and many more people out there on the net who helped with beta-testing

@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/config/cf/cygwin.rules,v 3.2 2000/08/23 21:06:18 dawes Exp $
+XCOMM $XFree86: xc/config/cf/cygwin.rules,v 3.3 2001/02/13 19:19:11 dawes Exp $
 
 #define CPPOnlyAsm(basename,options) RemoveFile(basename.i)		@@\
 	$(CPP) AsmDefines $(DEFINES) $(INCLUDES) options  basename.S | grep -v '^\#' > basename.i
@@ -120,8 +120,8 @@ CppFileTarget(libname.def,libname-def.cpp,-DLIBRARY_VERSION=rev,$(ICONFIGFILES))
                                                                         @@\
 junk.c:                                                                                 @@\
 	echo "#include <cygwin/cygwin_dll.h>"		>junk.c		@@\
-	echo "/*DECLARE_CYGWIN_DLL(dll_main);*/"		>>junk.c	@@\
-	echo "int WINAPI dll_main(HANDLE a, DWORD reason, void *q)" >>junk.c  @@\
+	echo "DECLARE_CYGWIN_DLL(dll_main);"		>>junk.c	@@\
+	echo "int WINAPI dll_main(HINSTANCE a, DWORD reason, void *q)" >>junk.c  @@\
 	echo "{ return 1; }"				>>junk.c	@@\
 Concat3(lib,libname,.dll): solist junk.o libname.def			@@\
 	RemoveFile(LibraryTargetName(libname))				@@\

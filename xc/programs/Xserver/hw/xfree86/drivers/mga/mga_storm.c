@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_storm.c,v 1.81 2000/12/14 16:33:09 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_storm.c,v 1.84 2001/02/16 15:39:35 alanh Exp $ */
 
 
 /* All drivers should typically include these */
@@ -36,6 +36,12 @@
 #ifdef XF86DRI
 #include "mga_dri.h"
 #endif
+
+#define MGAMoveDWORDS(d,s,c) \
+do { \
+  write_mem_barrier(); \
+  XAAMoveDWORDS((d),(s),(c)); \
+} while (0)
 
 static void MGANAME(SubsequentScreenToScreenCopy)(ScrnInfoPtr pScrn,
 				int srcX, int srcY, int dstX, int dstY,
@@ -1026,8 +1032,11 @@ MGAStormEngineInit(ScrnInfoPtr pScrn)
     pMga->MAccess = maccess;
     pMga->PlaneMask = ~0;
     /* looks like this doesn't apply to mga g100 pci */
-    if (pMga->Chipset != PCI_CHIP_MGAG100) 
-	OUTREG(MGAREG_PLNWT, pMga->PlaneMask);
+
+    if ((pMga->Chipset != PCI_CHIP_MGAG100) 
+	&& (pMga->Chipset != PCI_CHIP_MGAG100_PCI))
+        OUTREG(MGAREG_PLNWT, pMga->PlaneMask);
+
     pMga->FgColor = 0;
     OUTREG(MGAREG_FCOL, pMga->FgColor);
     pMga->BgColor = 0;
@@ -1596,7 +1605,12 @@ MGANAME(SubsequentScanlineCPUToScreenColorExpandFill)(
     OUTREG(MGAREG_FXBNDRY, ((x + w - 1) << 16) | (x & 0xFFFF));
     OUTREG(MGAREG_YDSTLEN + MGAREG_EXEC, (y << 16) | h);
 
-    if(pMga->expandDWORDs > pMga->FifoSize) {
+#ifdef __alpha__
+    if(1)
+#else
+    if(pMga->expandDWORDs > pMga->FifoSize)
+#endif
+    {
         pMga->AccelInfoRec->SubsequentColorExpandScanline =
                 MGANAME(SubsequentColorExpandScanlineIndirect);
         pMga->AccelInfoRec->ScanlineColorExpandBuffers =
@@ -1621,13 +1635,13 @@ MGANAME(SubsequentColorExpandScanlineIndirect)(
    
     while(dwords > pMga->FifoSize) {
 	WAITFIFO(pMga->FifoSize);
-	XAAMoveDWORDS((CARD32*)(pMga->ColorExpandBase), src, pMga->FifoSize);
+	MGAMoveDWORDS((CARD32*)(pMga->ColorExpandBase), src, pMga->FifoSize);
 	src += pMga->FifoSize;
 	dwords -= pMga->FifoSize;
     }
     
     WAITFIFO(dwords);
-    XAAMoveDWORDS((CARD32*)(pMga->ColorExpandBase), src, dwords);
+    MGAMoveDWORDS((CARD32*)(pMga->ColorExpandBase), src, dwords);
 
     if(!(--pMga->expandRows)) {
 	if(pMga->expandRemaining) {
@@ -1723,13 +1737,13 @@ static void MGANAME(SubsequentImageWriteScanline)(
 
     while(dwords > pMga->FifoSize) {
 	WAITFIFO(pMga->FifoSize);
-        XAAMoveDWORDS((CARD32*)(pMga->ColorExpandBase), src, pMga->FifoSize);
+        MGAMoveDWORDS((CARD32*)(pMga->ColorExpandBase), src, pMga->FifoSize);
         src += pMga->FifoSize;
         dwords -= pMga->FifoSize;
     }
 
     WAITFIFO(dwords);
-    XAAMoveDWORDS((CARD32*)(pMga->ColorExpandBase), src, dwords);
+    MGAMoveDWORDS((CARD32*)(pMga->ColorExpandBase), src, dwords);
 
     if(!(--pMga->expandRows)) {
 	DISABLE_CLIP();

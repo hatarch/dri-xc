@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfxdefs.h,v 1.9 2000/12/15 15:19:35 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfxdefs.h,v 1.10 2000/12/20 01:30:47 mvojkovi Exp $ */
 /*
    Voodoo Banshee driver version 1.0.1
 
@@ -199,6 +199,8 @@
 #define SST_3D_SLICTRL 			SST_3D_OFFSET+0x20C
 #define SST_3D_AACTRL			SST_3D_OFFSET+0x210
 #define SST_3D_CHIPMASK			SST_3D_OFFSET+0x214
+#define SST_3D_LEFTOVERLAYBUF		SST_3D_OFFSET+0x250
+#define SST_3D_RIGHTOVERLAYBUF		SST_3D_OFFSET+0x254
 
 /* NAPALM REGISTERS */
 #define CFG_MEM0BASE			16

@@ -1,4 +1,4 @@
-/* $TOG: miwideline.h /main/12 1998/02/09 14:49:26 kaleb $ */
+/* $Xorg: miwideline.h,v 1.3 2000/08/17 19:53:39 cpqbld Exp $ */
 /*
 
 Copyright 1988, 1998  The Open Group
@@ -22,7 +22,7 @@ other dealings in this Software without prior written authorization
 from The Open Group.
 
 */
-/* $XFree86: xc/programs/Xserver/mi/miwideline.h,v 1.7 1998/10/04 09:39:35 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/mi/miwideline.h,v 1.8 2001/01/17 22:37:07 dawes Exp $ */
 
 /* Author:  Keith Packard, MIT X Consortium */
 

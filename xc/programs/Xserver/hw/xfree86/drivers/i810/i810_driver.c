@@ -25,7 +25,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810_driver.c,v 1.39 2000/12/02 15:30:42 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810_driver.c,v 1.43 2001/01/21 21:19:27 tsi Exp $ */
 
 /*
  * Authors:
@@ -84,15 +84,13 @@ static void I810FreeScreen(int scrnIndex, int flags);
 static int I810ValidMode(int scrnIndex, DisplayModePtr mode, Bool
 			 verbose, int flags);
 
-#ifdef DPMSExtension
 static void I810DisplayPowerManagementSet(ScrnInfoPtr pScrn, 
 					  int PowerManagermentMode, 
 					  int flags);
-#endif
 
 DriverRec I810 = {
    I810_VERSION,
-   "Accelerated driver for Intel i810 cards",
+   I810_DRIVER_NAME,
    I810Identify,
    I810Probe,
    I810AvailableOptions,
@@ -158,12 +156,16 @@ static const char *fbSymbols[] = {
    NULL
 };
 
-
 static const char *miscSymbols[] = {
    "GetTimeInMillis",
    NULL
 };
 
+static const char *vbeSymbols[] = {
+   "VBEInit",
+   "vbeDoEDID",
+   NULL
+};
 
 static const char *xaaSymbols[] = {
    "XAADestroyInfoRec",
@@ -290,6 +292,7 @@ i810Setup(pointer module, pointer opts, int *errmaj, int *errmin)
 			drmSymbols, 
 			driSymbols,
 #endif
+			vbeSymbols,
 			NULL /* ddcsymbols */, 
 			NULL /* i2csymbols */, 
 			NULL /* shadowSymbols */,
@@ -1644,6 +1647,9 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
            return FALSE;
    }
    
+   if (!miSetPixmapDepths ())
+       return FALSE;
+
    {
       I810RegPtr i810Reg = &pI810->ModeReg;
       int i;
@@ -1717,6 +1723,8 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
         }
    }
 
+   fbPictureInit (pScreen, 0, 0);
+
    xf86SetBlackWhitePixels(pScreen);
 
 #ifdef XF86DRI
@@ -1785,9 +1793,7 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 	return FALSE;
 #endif
 
-#ifdef DPMSExtension
    xf86DPMSInit(pScreen, I810DisplayPowerManagementSet, 0);
-#endif
 
    I810InitVideo(pScreen);
 
@@ -2012,7 +2018,6 @@ I810SaveScreen(ScreenPtr pScreen, Bool unblack)
    return vgaHWSaveScreen(pScreen, unblack);
 }
 
-#ifdef DPMSExtension
 static void
 I810DisplayPowerManagementSet(ScrnInfoPtr pScrn, int PowerManagementMode, 
 			      int flags) {
@@ -2051,10 +2056,3 @@ I810DisplayPowerManagementSet(ScrnInfoPtr pScrn, int PowerManagementMode,
    /* Set the DPMS mode */
    OUTREG8(DPMS_SYNC_SELECT, DPMSSyncSelect);
 }
-#endif
-
-
-
-
-
-

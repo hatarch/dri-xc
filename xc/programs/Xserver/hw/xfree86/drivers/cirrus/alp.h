@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/cirrus/alp.h,v 1.4 2000/12/06 15:35:15 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/cirrus/alp.h,v 1.6 2001/02/15 17:39:28 eich Exp $ */
 
 /* (c) Itai Nahshon */
 
@@ -35,6 +35,8 @@ enum {
 	CIR_NSAVED
 };
 
+typedef enum {LCD_NONE, LCD_DUAL_MONO, LCD_UNKNOWN, LCD_DSTN, LCD_TFT} LCDType;
+
 typedef struct {
 	unsigned char	ExtVga[CIR_NSAVED];
 } AlpRegRec, *AlpRegPtr;
@@ -54,6 +56,8 @@ typedef struct alpRec {
 
 	AlpRegRec		SavedReg;
 	AlpRegRec		ModeReg;
+        LCDType                 lcdType;
+        int                     lcdWidth, lcdHeight;
         int                 CursorWidth;
         int                 CursorHeight;
         int                 waitMsk;
@@ -69,6 +73,10 @@ typedef struct alpRec {
         CARD32 monoPattern8x8;
 
         Bool                autoStart;
+
+	/* MMIO Base for BitBLT operation. This is
+	   IOBase for 5446 and 7548, IOBase+0x100 for 5480 */
+	unsigned char *	    BLTBase;
 /* XXX For XF86Config based mem configuration */
 	CARD32			sr0f, sr17;
 } AlpRec, *AlpPtr;

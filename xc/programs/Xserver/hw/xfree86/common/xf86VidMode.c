@@ -1,7 +1,7 @@
 /*
  * Copyright (c) 1999 by The XFree86 Project, Inc.
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86VidMode.c,v 1.9 2000/12/06 22:00:46 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86VidMode.c,v 1.10 2001/02/15 20:31:52 eich Exp $ */
 
 /*
  * This file contains the VidMode functions required by the extension.
@@ -91,8 +91,12 @@ VidModeClose(int i, ScreenPtr pScreen)
 
     pScreen->CloseScreen = pVidMode->CloseScreen;
 
-    if (--VidModeCount == 0)
+    if (--VidModeCount == 0) {
+	if (pScreen->devPrivates[VidModeIndex].ptr)
+	  xfree(pScreen->devPrivates[VidModeIndex].ptr);
+	pScreen->devPrivates[VidModeIndex].ptr = NULL;
 	VidModeIndex = -1;
+    }
     return pScreen->CloseScreen(i, pScreen);
 }
 

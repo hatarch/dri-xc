@@ -1,4 +1,4 @@
-/* $TOG: fserve.c /main/52 1998/05/01 16:42:36 kaleb $ */
+/* $Xorg: fserve.c,v 1.3 2000/08/17 19:46:36 cpqbld Exp $ */
 /*
 
 Copyright 1990, 1998  The Open Group
@@ -20,7 +20,7 @@ used in advertising or otherwise to promote the sale, use or other dealings
 in this Software without prior written authorization from The Open Group.
 
 */
-/* $XFree86: xc/lib/font/fc/fserve.c,v 3.17 2000/01/21 01:11:52 dawes Exp $ */
+/* $XFree86: xc/lib/font/fc/fserve.c,v 3.18 2001/01/17 19:43:28 dawes Exp $ */
 
 /*
  * Copyright 1990 Network Computing Devices

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/r128_dri.h,v 1.4 2000/12/04 19:21:52 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/r128_dri.h,v 1.5 2001/01/08 01:07:34 martin Exp $ */
 /*
  * Copyright 1999, 2000 ATI Technologies Inc., Markham, Ontario,
  *                      Precision Insight, Inc., Cedar Park, Texas, and
@@ -66,36 +66,15 @@
  ((m) == R128_PM4_64BM_64VCBM_64INDBM))
 
 typedef struct {
-    /* MMIO register data */
-    drmHandle     registerHandle;
-    drmSize       registerSize;
-
-    /* CCE ring buffer data */
-    drmHandle     ringHandle;
-    drmSize       ringMapSize;
-    int           ringSize;
-
-    /* CCE ring read pointer data */
-    drmHandle     ringReadPtrHandle;
-    drmSize       ringReadMapSize;
-
-    /* CCE vertex/indirect buffer data */
-    drmHandle     bufHandle;
-    drmSize       bufMapSize;
-    int           bufOffset;
-
-    /* CCE AGP Texture data */
-    drmHandle     agpTexHandle;
-    drmSize       agpTexMapSize;
-    int           log2AGPTexGran;
-    int           agpTexOffset;
-
     /* DRI screen private data */
     int           deviceID;     /* PCI device ID */
     int           width;        /* Width in pixels of display */
     int           height;       /* Height in scanlines of display */
     int           depth;        /* Depth of display (8, 15, 16, 24) */
     int           bpp;          /* Bit depth of display (8, 16, 24, 32) */
+
+    int           IsPCI;        /* Current card is a PCI card */
+    int           AGPMode;
 
     int           frontOffset;  /* Start of front buffer */
     int           frontPitch;
@@ -108,11 +87,15 @@ typedef struct {
     int           textureSize;
     int           log2TexGran;
 
-    int           IsPCI;        /* Current card is a PCI card */
-    int           AGPMode;
+    /* MMIO register data */
+    drmHandle     registerHandle;
+    drmSize       registerSize;
 
-    int           CCEMode;      /* CCE mode that server/clients use */
-    int           CCEFifoSize;  /* Size of the CCE command FIFO */
+    /* CCE AGP Texture data */
+    drmHandle     agpTexHandle;
+    drmSize       agpTexMapSize;
+    int           log2AGPTexGran;
+    int           agpTexOffset;
 } R128DRIRec, *R128DRIPtr;
 
 #endif

@@ -3,7 +3,7 @@
  *
  */
 
-/* $TOG: mipointrst.h /main/10 1998/02/09 14:47:42 kaleb $ */
+/* $Xorg: mipointrst.h,v 1.3 2000/08/17 19:53:38 cpqbld Exp $ */
 
 /*
 

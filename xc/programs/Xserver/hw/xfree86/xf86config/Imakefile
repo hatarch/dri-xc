@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/xf86config/Imakefile,v 3.9 2000/12/11 20:49:01 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/xf86config/Imakefile,v 3.10 2001/01/24 00:06:40 dawes Exp $
 
 
 
@@ -28,5 +28,4 @@ DependTarget()
 
 InstallNonExecFile(Cards,$(LIBDIR))
 
-CppManTarget(xf86config,)
 InstallManPage(xf86config,$(MANDIR))

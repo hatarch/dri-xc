@@ -1,4 +1,4 @@
-.\" $TOG: Xserver.man /main/68 1998/02/09 14:12:35 kaleb $
+.\" $Xorg: Xserver.man,v 1.3 2000/08/17 19:47:01 cpqbld Exp $
 .\" Copyright 1984 - 1991, 1993, 1994, 1998  The Open Group
 .\" 
 .\" All Rights Reserved.
@@ -18,8 +18,8 @@
 .\" not be used in advertising or otherwise to promote the sale, use or
 .\" other dealings in this Software without prior written authorization
 .\" from The Open Group.
-.\" $XFree86: xc/programs/Xserver/Xserver.man,v 3.12 1999/03/14 03:21:21 dawes Exp $
-.TH XSERVER 1 "Release 6.4"  "X Version 11"
+.\" $XFree86: xc/programs/Xserver/Xserver.man,v 3.15 2001/01/27 18:20:39 dawes Exp $
+.TH XSERVER 1 __xorgversion__
 .SH NAME
 Xserver \- X Window System display server
 .SH SYNOPSIS
@@ -58,7 +58,7 @@ All of the X servers accept the following command line options:
 the X server runs as the given \fIdisplaynumber\fP, which by default is 0.
 If multiple X servers are to run simultaneously on a host, each must have
 a unique display number.  See the DISPLAY
-NAMES section of the \fIX(1)\fP manual page to learn how to specify
+NAMES section of the \fIX(__miscmansuffix__)\fP manual page to learn how to specify
 which display number clients should try to use.
 .TP 8
 .B \-a \fInumber\fP
@@ -463,12 +463,12 @@ Here is an example security policy file.
 .nf
 version-1 
 
-# Allow reading of application resources, but not writing.
+XCOMM Allow reading of application resources, but not writing.
 property RESOURCE_MANAGER	root	ar iw
 property SCREEN_RESOURCES	root	ar iw
 
-# Ignore attempts to use cut buffers.  Giving errors causes apps to crash,
-# and allowing access may give away too much information.
+XCOMM Ignore attempts to use cut buffers.  Giving errors causes apps to crash,
+XCOMM and allowing access may give away too much information.
 property CUT_BUFFER0	root	irw
 property CUT_BUFFER1	root	irw
 property CUT_BUFFER2	root	irw
@@ -478,31 +478,31 @@ property CUT_BUFFER5	root	irw
 property CUT_BUFFER6	root	irw
 property CUT_BUFFER7	root	irw
 
-# If you are using Motif, you probably want these.
+XCOMM If you are using Motif, you probably want these.
 property _MOTIF_DEFAULT_BINDINGS	root	ar iw
 property _MOTIF_DRAG_WINDOW	root	ar iw
 property _MOTIF_DRAG_TARGETS	any 	ar iw
 property _MOTIF_DRAG_ATOMS	any 	ar iw
 property _MOTIF_DRAG_ATOM_PAIRS	any 	ar iw
 
-# The next two rules let xwininfo -tree work when untrusted.
+XCOMM The next two rules let xwininfo -tree work when untrusted.
 property WM_NAME	any	ar
 
-# Allow read of WM_CLASS, but only for windows with WM_NAME.
-# This might be more restrictive than necessary, but demonstrates
-# the <required property> facility, and is also an attempt to
-# say "top level windows only."
+XCOMM Allow read of WM_CLASS, but only for windows with WM_NAME.
+XCOMM This might be more restrictive than necessary, but demonstrates
+XCOMM the <required property> facility, and is also an attempt to
+XCOMM say "top level windows only."
 property WM_CLASS	WM_NAME	ar
 
-# These next three let xlsclients work untrusted.  Think carefully
-# before including these; giving away the client machine name and command
-# may be exposing too much.
+XCOMM These next three let xlsclients work untrusted.  Think carefully
+XCOMM before including these; giving away the client machine name and command
+XCOMM may be exposing too much.
 property WM_STATE	WM_NAME	ar
 property WM_CLIENT_MACHINE	WM_NAME	ar
 property WM_COMMAND	WM_NAME	ar
 
-# To let untrusted clients use the standard colormaps created by
-# xstdcmap, include these lines.
+XCOMM To let untrusted clients use the standard colormaps created by
+XCOMM xstdcmap, include these lines.
 property RGB_DEFAULT_MAP	root	ar
 property RGB_BEST_MAP	root	ar
 property RGB_RED_MAP	root	ar
@@ -510,24 +510,24 @@ property RGB_GREEN_MAP	root	ar
 property RGB_BLUE_MAP	root	ar
 property RGB_GRAY_MAP	root	ar
 
-# To let untrusted clients use the color management database created
-# by xcmsdb, include these lines.
+XCOMM To let untrusted clients use the color management database created
+XCOMM by xcmsdb, include these lines.
 property XDCCC_LINEAR_RGB_CORRECTION	root	ar
 property XDCCC_LINEAR_RGB_MATRICES	root	ar
 property XDCCC_GRAY_SCREENWHITEPOINT	root	ar
 property XDCCC_GRAY_CORRECTION	root	ar
 
-# To let untrusted clients use the overlay visuals that many vendors
-# support, include this line.
+XCOMM To let untrusted clients use the overlay visuals that many vendors
+XCOMM support, include this line.
 property SERVER_OVERLAY_VISUALS	root	ar
 
-# Dumb examples to show other capabilities.
+XCOMM Dumb examples to show other capabilities.
 
-# oddball property names and explicit specification of error conditions
+XCOMM oddball property names and explicit specification of error conditions
 property "property with spaces"	'property with "'	aw er ed
 
-# Allow deletion of Woo-Hoo if window also has property OhBoy with value
-# ending in "son".  Reads and writes will cause an error.
+XCOMM Allow deletion of Woo-Hoo if window also has property OhBoy with value
+XCOMM ending in "son".  Reads and writes will cause an error.
 property Woo-Hoo	OhBoy = "*son"	ad
 
 .fi
@@ -535,7 +535,7 @@ property Woo-Hoo	OhBoy = "*son"	ad
 The X server supports client connections via a platform-dependent subset of
 the following transport types: TCP\/IP, Unix Domain sockets, DECnet,
 and several varieties of SVR4 local connections.  See the DISPLAY
-NAMES section of the \fIX(1)\fP manual page to learn how to specify
+NAMES section of the \fIX(__miscmansuffix__)\fP manual page to learn how to specify
 which transport type clients should try to use.
 .SH GRANTING ACCESS
 The X server implements a platform-dependent subset of the following
@@ -667,7 +667,7 @@ Default error log file if the server is run from \fIxdm(1)\fP
 .LP
 Note: <XRoot> refers to the root of the X11 install tree.
 .SH "SEE ALSO"
-General information: X(1)
+General information: X(__miscmansuffix__)
 .PP
 Protocols:
 .I "X Window System Protocol,"
@@ -677,7 +677,7 @@ Protocols:
 Fonts: bdftopcf(1), mkfontdir(1), xfs(1), xlsfonts(1), xfontsel(1), xfd(1),
 .I "X Logical Font Description Conventions"
 .PP
-Security: Xsecurity(1), xauth(1), Xau(1), xdm(1), xhost(1), xfwp(1)
+Security: Xsecurity(__miscmansuffix__), xauth(1), Xau(1), xdm(1), xhost(1), xfwp(1)
 .I "Security Extension Specification"
 .PP
 Starting the server: xdm(1), xinit(1)
@@ -686,7 +686,7 @@ Controlling the server once started: xset(1), xsetroot(1), xhost(1)
 .PP
 Server-specific man pages: 
 Xdec(1), XmacII(1), Xsun(1), Xnest(1), Xvfb(1),
-XF86_Accel(1), XF86_SVGA(1), XFree86(1)
+XFree86(1), Xdarwin(1).
 .PP
 Server internal documentation:
 .I "Definition of the Porting Layer for the X v11 Sample Server"

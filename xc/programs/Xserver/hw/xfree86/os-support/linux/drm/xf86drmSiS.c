@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/linux/drm/xf86drmSiS.c,v 1.3 2000/10/10 19:35:30 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/linux/drm/xf86drmSiS.c,v 1.4 2001/01/08 01:07:37 martin Exp $ */
 
 #ifdef XFree86Server
 # include "xf86.h"
@@ -46,7 +46,9 @@ extern int xf86RemoveSIGIOHandler(int fd);
 #include <sys/sysmacros.h>	/* for makedev() */
 #endif
 #include "xf86drm.h"
+#define CONFIG_DRM_SIS
 #include "drm.h"
+#undef CONFIG_DRM_SIS
 
 Bool drmSiSAgpInit(int driSubFD, int offset, int size)
 {

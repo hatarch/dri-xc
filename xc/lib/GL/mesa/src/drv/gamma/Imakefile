@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/mesa/src/drv/gamma/Imakefile,v 1.16 2000/12/12 23:24:27 dawes Exp $
+XCOMM $XFree86: xc/lib/GL/mesa/src/drv/gamma/Imakefile,v 1.18 2001/02/16 01:26:10 dawes Exp $
 
 #include <Threads.tmpl>
 
@@ -64,7 +64,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		gamma_matrix.c \
 		gamma_inithw.c \
 		gamma_texture.c \
-		/* gamma_dlist.c */
+		gamma_dlist.c
 
     GAMMAOBJS = gamma_gl.o \
 		gamma_xmesa.o \
@@ -72,7 +72,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		gamma_matrix.o \
 		gamma_inithw.o \
 		gamma_texture.o \
-		/* gamma_dlist.o */
+		gamma_dlist.o
 
      MESASRCS = ../../aatriangle.c \
 		../../accum.c \
@@ -346,7 +346,7 @@ NormalLintTarget($(SRCS))
 LIBNAME = gamma_dri.so
 ALL_OBJS = $(OBJS)
 ALL_DEPS = DONE
-SharedDepModuleTarget($(LIBNAME),$(ALL_DEPS),$(ALL_OBJS))
+SharedDriModuleTarget($(LIBNAME),$(ALL_DEPS),$(ALL_OBJS))
 InstallDynamicModule($(LIBNAME),$(MODULEDIR),dri)
 
 #ifdef GlxSoProf

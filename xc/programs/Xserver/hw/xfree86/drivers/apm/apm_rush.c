@@ -1,8 +1,9 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/apm/apm_rush.c,v 1.8 2000/02/29 17:32:54 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/apm/apm_rush.c,v 1.9 2001/01/06 21:29:13 tsi Exp $ */
 /*
  * Copyright Loïc Grenié 1999
  */
 
+#define COMPILER_H_EXTRAS
 #include "apm.h"
 #include "xaalocal.h"
 

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/rendition/vmodes.c,v 1.8 2000/03/31 20:13:27 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/rendition/vmodes.c,v 1.9 2001/02/15 17:50:34 eich Exp $ */
 /*
  * file vmodes.c
  *
@@ -387,12 +387,13 @@ verite_setframebase(ScrnInfoPtr pScreenInfo, vu32 framebase)
     renditionPtr pRendition = RENDITIONPTR(pScreenInfo);
 
     vu32 offset;
-
+    
     int iob=pRendition->board.io_base;
     int swidth=pRendition->board.mode.screenwidth;
     int vwidth=pRendition->board.mode.virtualwidth;
     int bytespp=pRendition->board.mode.bitsperpixel>>3;
     int fifo_size=pRendition->board.mode.fifosize;
+    return;
 
 #ifdef DEBUG
     ErrorF( "Rendition: Debug verite_setframebase w=%d v=%d b=%d f=%d\n", 

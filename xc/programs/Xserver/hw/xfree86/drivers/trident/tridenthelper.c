@@ -21,7 +21,7 @@
  *
  * Author:  Alan Hourihane, alanh@fairlite.demon.co.uk
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/tridenthelper.c,v 1.15 2000/12/14 19:29:45 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/tridenthelper.c,v 1.17 2001/02/15 17:59:07 eich Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -46,8 +46,7 @@ TGUISetClock(ScrnInfoPtr pScrn, int clock, CARD8 *a, CARD8 *b)
 	int freq, ffreq;
 	int m, n, k;
 	int p, q, r, s; 
-	int startn, endn;
-	int endm, endk;
+	int endn, endm, endk, startk;
 
 	p = q = r = s = 0;
 
@@ -55,23 +54,25 @@ TGUISetClock(ScrnInfoPtr pScrn, int clock, CARD8 *a, CARD8 *b)
 
 	if (pTrident->NewClockCode)
 	{
-		startn = 64;
 		endn = 255;
 		endm = 63;
-		endk = 3;
+		endk = 2;
+		if (clock >= 100000) startk = 0;
+		if (clock < 100000) startk = 1;
+		if (clock < 50000) startk = 2;
 	}
 	else
 	{
-		startn = 0;
 		endn = 121;
 		endm = 31;
 		endk = 1;
+		startk = 0;
 	}
 
  	freq = clock;
 
-	for (k=endk;k>=0;k--)
-	  for (n=startn;n<=endn;n++)
+	for (k=startk;k<=endk;k++)
+	  for (n=0;n<=endn;n++)
 	    for (m=1;m<=endm;m++)
 	    {
 		ffreq = ( ( ((n + 8) * pTrident->frequency) / ((m + 2) * powerup[k]) ) * 1000);
@@ -115,6 +116,8 @@ TGUISetClock(ScrnInfoPtr pScrn, int clock, CARD8 *a, CARD8 *b)
 		/* first 4bits are rest of M, 1bit for K value */
 		*b = (((q & 0xFE) >> 1) | (r << 4));
 	}
+	xf86DrvMsgVerb(pScrn->scrnIndex,X_INFO,3,"Found Clock %6.2f n=%i m=%i"
+		       " k=%i\n",clock/1000.,p,q,r);
 }
 
 static void

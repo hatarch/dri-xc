@@ -1,3 +1,4 @@
+#define DEBUG
 /*
  * Copyright (c) 2000 by Conectiva S.A. (http://www.conectiva.com)
  *
@@ -24,9 +25,9 @@
  * dealings in this Software without prior written authorization from
  * Conectiva Linux.
  *
- * Authors: Paulo CÈsar Pereira de Andrade <pcpa@conectiva.com.br>
+ * Authors: Paulo CÅÈsar Pereira de Andrade <pcpa@conectiva.com.br>
  *
- * $XFree86: xc/programs/Xserver/hw/xfree86/drivers/vesa/vesa.c,v 1.8 2000/12/02 15:31:00 tsi Exp $
+ * $XFree86: xc/programs/Xserver/hw/xfree86/drivers/vesa/vesa.c,v 1.12 2001/02/16 01:45:45 dawes Exp $
  */
 
 #include "vesa.h"
@@ -68,6 +69,8 @@ static void VESALoadPalette(ScrnInfoPtr pScrn, int numColors, int *indices,
 			    LOCO *colors, VisualPtr pVisual);
 static void SaveFonts(ScrnInfoPtr pScrn);
 static void RestoreFonts(ScrnInfoPtr pScrn);
+static Bool 
+VESASaveRestore(ScrnInfoPtr pScrn, vbeSaveRestoreFunction function);
 
 static void *VESAWindowPlanar(ScreenPtr pScrn, CARD32 row, CARD32 offset,
 			      int mode, CARD32 *size);
@@ -139,18 +142,32 @@ static const char *fbSymbols[] = {
     "xf4bppScreenInit",
     "afbScreenInit",
     "fbScreenInit",
-#ifdef RENDER
     "fbPictureInit",
-#endif
     "cfbScreenInit",
     "mfbScreenInit",
+    "cfb24_32ScreenInit",
     NULL
 };
 
 static const char *shadowSymbols[] = {
-    "ShadowInit",
+    "shadowAlloc",
+    "shadowInit",
+    "shadowUpdatePacked",
+    "shadowUpdatePlanar4",
+    "shadowUpdatePlanar4x8",
     NULL
 };
+
+static const char *vbeSymbols[] = {
+    "VBEInit",
+    "vbeDoEDID",
+    NULL
+};
+
+static const char *ddcSymbols[] = {
+    "xf86PrintEDID",
+    "xf86SetDDCproperties",
+    NULL};
 
 #ifdef XFree86LOADER
 
@@ -173,7 +190,7 @@ static XF86ModuleVersionInfo vesaVersionRec =
 
 /*
  * This data is accessed by the loader.  The name must be the module name
- * followed by "ModuleInit".
+ * followed by "ModuleData".
  */
 XF86ModuleData vesaModuleData = { &vesaVersionRec, vesaSetup, NULL };
 
@@ -186,7 +203,11 @@ vesaSetup(pointer Module, pointer Options, int *ErrorMajor, int *ErrorMinor)
     {
 	Initialised = TRUE;
 	xf86AddDriver(&VESA, Module, 0);
-	LoaderRefSymLists(fbSymbols, shadowSymbols, NULL);
+	LoaderRefSymLists(fbSymbols,
+			  shadowSymbols,
+			  vbeSymbols,
+			  ddcSymbols,
+			  NULL);
 	return (pointer)TRUE;
     }
 
@@ -378,29 +399,30 @@ static Bool
 VESAPreInit(ScrnInfoPtr pScrn, int flags)
 {
     VESAPtr pVesa;
-    VBEInfoBlock *vbe;
+    VbeInfoBlock *vbe;
     DisplayModePtr pMode, tmp;
-    ModeInfoBlock *mode;
+    VbeModeInfoBlock *mode;
     ModeInfoData *data = NULL;
     char *mod = NULL;
     const char *reqSym = NULL;
     Gamma gzeros = {0.0, 0.0, 0.0};
     rgb rzeros = {0, 0, 0};
-    vbeInfoPtr pVbe;
     pointer pVbeModule, pDDCModule;
     int i;
 
     if (flags & PROBE_DETECT)
 	return (FALSE);
 
-    /* Load int10 module */
-    if (!xf86LoadSubModule(pScrn, "int10"))
-	return (FALSE);
-
     pVesa = VESAGetRec(pScrn);
     pVesa->pEnt = xf86GetEntityInfo(pScrn->entityList[0]);
     pVesa->device = xf86GetDevFromEntity(pScrn->entityList[0],
 					 pScrn->entityInstanceList[0]);
+    /* Load vbe module */
+    if ((pVbeModule = xf86LoadSubModule(pScrn, "vbe")) == NULL)
+        return (FALSE);
+    if ((pVesa->pVbe = VBEInit(NULL, pVesa->pEnt->index)) == NULL)
+        return (FALSE);
+
     if (pVesa->pEnt->location.type == BUS_PCI) {
 	pVesa->pciInfo = xf86GetPciInfoForEntity(pVesa->pEnt->index);
 	pVesa->pciTag = pciTag(pVesa->pciInfo->bus, pVesa->pciInfo->device,
@@ -433,174 +455,23 @@ VESAPreInit(ScrnInfoPtr pScrn, int flags)
 
     xf86SetGamma(pScrn, gzeros);
 
-    if ((pVesa->pInt = xf86InitInt10(pVesa->pEnt->index)) == NULL) {
-	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		   "Int10 initialization failed.\n");
-	return (FALSE);
-    }
-
-    if ((pVesa->block = xf86Int10AllocPages(pVesa->pInt, 1, &pVesa->page)) == NULL) {
-	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		   "Cannot allocate one scratch page in real mode memory.\n");
-	return (FALSE);
-    }
-
-    vbe = VESAGetVBEInfo(pScrn);
+    vbe = VBEGetVBEInfo(pVesa->pVbe);
     pVesa->major = (unsigned)(vbe->VESAVersion >> 8);
     pVesa->minor = vbe->VESAVersion & 0xff;
     pVesa->vbeInfo = vbe;
     pScrn->videoRam = vbe->TotalMemory * 64 * 1024;
 
     if (pVesa->major >= 2) {
-	/* Load vbe module */
-	if ((pVbeModule = xf86LoadSubModule(pScrn, "vbe")) == NULL)
-	    return (FALSE);
-	if ((pVbe = VBEInit(pVesa->pInt, pVesa->pEnt->index)) == NULL)
-	    return (FALSE);
-
 	/* Load ddc module */
 	if ((pDDCModule = xf86LoadSubModule(pScrn, "ddc")) == NULL)
 	    return (FALSE);
 
-	if ((pVesa->monitor = vbeDoEDID(pVbe, pDDCModule)) != NULL) {
+	if ((pVesa->monitor = vbeDoEDID(pVesa->pVbe, pDDCModule)) != NULL) {
 	    xf86PrintEDID(pVesa->monitor);
-#ifdef DEBUG
-	    ErrorF("Monitor data blocks:\n");
-	    ErrorF("VENDOR: name %s  -	id %d  -  serial %d  -	week %d  -  year %d\n",
-		   pVesa->monitor->vendor.name, pVesa->monitor->vendor.prod_id,
-		   pVesa->monitor->vendor.serial, pVesa->monitor->vendor.week,
-		   pVesa->monitor->vendor.year);
-	    ErrorF("EDID:  Version %d  -  Revision %d\n",
-		   pVesa->monitor->ver.version,
-		   pVesa->monitor->ver.revision);
-	    ErrorF("FEATURES:\n input: type %d	-  voltage %d  -  setup %d  -  sync %d\n"
-		   " size: %d x %d\n gamma: %f\n dpms: %d\n type: %d\n"
-		   " misc: %d\n redx %d  -  redy %d\n greenx %d  -  greeny %d\n"
-		   " bluex: %d	-  bluey %d\n whitex %d  -  whitey\n"
-		   "ESTABLISHED TIMES: %d %d %d\n"
-		   "STD TIMINGS:\n",
-		   pVesa->monitor->features.input_type,
-		   pVesa->monitor->features.input_voltage,
-		   pVesa->monitor->features.input_setup,
-		   pVesa->monitor->features.input_sync,
-		   pVesa->monitor->features.hsize, pVesa->monitor->features.vsize,
-		   pVesa->monitor->features.gamma,
-		   pVesa->monitor->features.dpms,
-		   pVesa->monitor->features.display_type,
-		   pVesa->monitor->features.msc, pVesa->monitor->features.redx,
-		   pVesa->monitor->features.redy,
-		   pVesa->monitor->features.greenx, pVesa->monitor->features.greeny,
-		   pVesa->monitor->features.bluex, pVesa->monitor->features.bluey,
-		   pVesa->monitor->features.whitex, pVesa->monitor->features.whitey,
-		   pVesa->monitor->timings1.t1,
-		   pVesa->monitor->timings1.t2,
-		   pVesa->monitor->timings1.t_manu);
-	    for (i = 0; i < 8; i++) {
-		ErrorF(" %d %d	%d  %d\n",
-		       pVesa->monitor->timings2[i].hsize,
-		       pVesa->monitor->timings2[i].vsize,
-		       pVesa->monitor->timings2[i].refresh,
-		       pVesa->monitor->timings2[i].id);
-	    }
-	    ErrorF("DETAILED MONITOR SECTION:\n");
-	    for (i = 0; i < 4; i++) {
-		int j;
-
-		ErrorF(" type ");
-		switch (pVesa->monitor->det_mon[i].type) {
-		    case DT:
-			ErrorF("DT\n");
-			ErrorF("  clock: %d\n"
-			       "  hactive: %d\n  hblanking: %d\n"
-			       "  vactive: %d\n  vblanking: %d\n"
-			       "  hsyncoff: %d\n  hsyncwidth: %d\n"
-			       "  vsyncoff: %d\n  vsyncwidth: %d\n"
-			       "  hsize: %d\n  vsize: %d\n"
-			       "  hborder: %d\n  vborder: %d\n"
-			       "  interlaced: %d\n  stereo: %d\n"
-			       "  sync: %d\n  misc: %d\n",
-			   pVesa->monitor->det_mon[i].section.d_timings.clock,
-			   pVesa->monitor->det_mon[i].section.d_timings.h_active,
-			   pVesa->monitor->det_mon[i].section.d_timings.h_blanking,
-			   pVesa->monitor->det_mon[i].section.d_timings.v_active,
-			   pVesa->monitor->det_mon[i].section.d_timings.v_blanking,
-			   pVesa->monitor->det_mon[i].section.d_timings.h_sync_off,
-			   pVesa->monitor->det_mon[i].section.d_timings.h_sync_width,
-			   pVesa->monitor->det_mon[i].section.d_timings.v_sync_off,
-			   pVesa->monitor->det_mon[i].section.d_timings.v_sync_width,
-			   pVesa->monitor->det_mon[i].section.d_timings.h_size,
-			   pVesa->monitor->det_mon[i].section.d_timings.v_size,
-			   pVesa->monitor->det_mon[i].section.d_timings.h_border,
-			   pVesa->monitor->det_mon[i].section.d_timings.v_border,
-			   pVesa->monitor->det_mon[i].section.d_timings.interlaced,
-			   pVesa->monitor->det_mon[i].section.d_timings.stereo,
-			   pVesa->monitor->det_mon[i].section.d_timings.sync,
-			   pVesa->monitor->det_mon[i].section.d_timings.misc);
-			break;
-		    case DS_SERIAL:
-			ErrorF("SERIAL\n");
-			ErrorF("  serial: %s\n", pVesa->monitor->det_mon[i].section.serial);
-			break;
-		    case DS_ASCII_STR:
-			ErrorF("ASCII_STR\n");
-			ErrorF("  ascii_str: %s\n", pVesa->monitor->det_mon[i].section.ascii_data);
-			break;
-		    case DS_NAME:
-			ErrorF("NAME\n");
-			ErrorF("  name: %s\n", pVesa->monitor->det_mon[i].section.name);
-			break;
-		    case DS_RANGES:
-			ErrorF("RANGES\n");
-			ErrorF("  ranges: minv %d  -  maxv %d  -  minh %d  -  maxh %d  -  maxclock %d\n",
-			       pVesa->monitor->det_mon[i].section.ranges.min_v,
-			       pVesa->monitor->det_mon[i].section.ranges.max_v,
-			       pVesa->monitor->det_mon[i].section.ranges.min_h,
-			       pVesa->monitor->det_mon[i].section.ranges.min_h,
-			       pVesa->monitor->det_mon[i].section.ranges.max_clock);
-			break;
-		    case DS_WHITE_P:
-			ErrorF("WHITE_P\n");
-			for (j = 0; j < 2; j++)
-			    ErrorF("  index %d	-  whitex %d  -  whitey %d  -  whitegamma %d\n",
-				   pVesa->monitor->det_mon[i].section.wp[j].index,
-				   pVesa->monitor->det_mon[i].section.wp[j].white_x,
-				   pVesa->monitor->det_mon[i].section.wp[j].white_y,
-				   pVesa->monitor->det_mon[i].section.wp[j].white_gamma);
-			break;
-		    case DS_STD_TIMINGS:
-			ErrorF("STD_TIMINGS\n");
-			for (j = 0; j < 5; j++)
-			    ErrorF("  %d %d  %d  %d\n",
-				   pVesa->monitor->det_mon[i].section.std_t[j].hsize,
-				   pVesa->monitor->det_mon[i].section.std_t[j].vsize,
-				   pVesa->monitor->det_mon[i].section.std_t[j].refresh,
-				   pVesa->monitor->det_mon[i].section.std_t[j].id);
-			break;
-		    default:
-			ErrorF(" UNKNOWN\n");
-			break;
-		}
-	    }
-#endif
 	}
 
-	/* unload modules */
-	xf86UnloadSubModule(pVbeModule);
 	xf86UnloadSubModule(pDDCModule);
     }
-
-#ifdef DEBUG
-    ErrorF("%c%c%c%c %d.%d - %s\n",
-	   vbe->VESASignature[0], vbe->VESASignature[1],
-	   vbe->VESASignature[2], vbe->VESASignature[3],
-	   pVesa->major, pVesa->minor, vbe->OEMStringPtr);
-
-    if (pVesa->major >= 2)
-	ErrorF("Vendor: %s\nProduct: %s\nProductRev: %s\nSoftware Rev: %d.%d\n",
-	       vbe->OemVendorNamePtr, vbe->OemProductNamePtr,
-	       vbe->OemProductRevPtr, (unsigned)vbe->OemSoftwareRev >> 8,
-	       vbe->OemSoftwareRev & 0xff);
-#endif
 
     /* Set display resolution */
     xf86SetDpi(pScrn, 0, 0);
@@ -616,56 +487,8 @@ VESAPreInit(ScrnInfoPtr pScrn, int flags)
     while (vbe->VideoModePtr[i] != 0xffff) {
 	int id = vbe->VideoModePtr[i++];
 
-	if ((mode = VESAGetModeInfo(pScrn, id)) == NULL)
+	if ((mode = VBEGetModeInfo(pVesa->pVbe, id)) == NULL)
 	    continue;
-
-	if (!(mode->ModeAttributes & (1 << 0)) ||	/* supported in the configured hardware */
-	    !(mode->ModeAttributes & (1 << 4)) ||	/* text mode */
-	    (pScrn->bitsPerPixel != 1 && !(mode->ModeAttributes & (1 << 3))) || /* monochrome */
-	    (mode->BitsPerPixel > 8 &&
-		(mode->RedMaskSize + mode->GreenMaskSize +
-		 mode->BlueMaskSize != pScrn->depth)) ||
-	    /* only linear mode, but no PhysBasePtr */
-	    ((mode->ModeAttributes & (1 << 6)) &&
-	     (mode->ModeAttributes & (1 << 7)) && !mode->PhysBasePtr) ||
-	    ((mode->ModeAttributes & (1 << 6)) &&
-	     !(mode->ModeAttributes & (1 << 7))) ||
-	    mode->BitsPerPixel != pScrn->bitsPerPixel) {
-	    VESAFreeModeInfo(mode);
-	    continue;
-	}
-
-	pMode = xcalloc(sizeof(DisplayModeRec), 1);
-	pMode->prev = pMode->next = NULL;
-
-	pMode->status = MODE_OK;
-	pMode->type = M_T_DEFAULT;/*M_T_BUILTIN;*/
-
-	/* for adjust frame */
-	pMode->HDisplay = mode->XResolution;
-	pMode->VDisplay = mode->YResolution;
-
-	data = xcalloc(sizeof(ModeInfoData), 1);
-	data->mode = id;
-	data->data = mode;
-	pMode->PrivSize = sizeof(ModeInfoData);
-	pMode->Private = (INT32*)data;
-
-	if (pScrn->modePool == NULL) {
-	    pScrn->modePool = pMode;
-	    pMode->next = pMode->prev = pMode;
-	}
-	else {
-	    tmp = pScrn->modePool;
-
-	    tmp->prev = pMode;
-	    while (tmp->next != pScrn->modePool)
-		tmp = tmp->next;
-	    tmp->next = pMode;
-	    pMode->prev = tmp;
-	    pMode->next = pScrn->modePool;
-	}
-
 #ifdef DEBUG
 	ErrorF("Mode: %x (%dx%d)\n", id, mode->XResolution, mode->YResolution);
 	ErrorF("	ModeAttributes: 0x%x\n", mode->ModeAttributes);
@@ -714,6 +537,54 @@ VESAPreInit(ScrnInfoPtr pScrn, int flags)
 	    }
 	}
 #endif
+
+	if (!(mode->ModeAttributes & (1 << 0)) ||	/* supported in the configured hardware */
+	    !(mode->ModeAttributes & (1 << 4)) ||	/* text mode */
+	    (pScrn->bitsPerPixel != 1 && !(mode->ModeAttributes & (1 << 3))) || /* monochrome */
+	    (mode->BitsPerPixel > 8 &&
+		(mode->RedMaskSize + mode->GreenMaskSize +
+		 mode->BlueMaskSize != pScrn->depth)) ||
+	    /* only linear mode, but no PhysBasePtr */
+	    ((mode->ModeAttributes & (1 << 6)) &&
+	     (mode->ModeAttributes & (1 << 7)) && !mode->PhysBasePtr) ||
+	    ((mode->ModeAttributes & (1 << 6)) &&
+	     !(mode->ModeAttributes & (1 << 7))) ||
+	    mode->BitsPerPixel != pScrn->bitsPerPixel) {
+	    VBEFreeModeInfo(mode);
+	    continue;
+	}
+
+	pMode = xcalloc(sizeof(DisplayModeRec), 1);
+	pMode->prev = pMode->next = NULL;
+
+	pMode->status = MODE_OK;
+	pMode->type = M_T_DEFAULT;/*M_T_BUILTIN;*/
+
+	/* for adjust frame */
+	pMode->HDisplay = mode->XResolution;
+	pMode->VDisplay = mode->YResolution;
+
+	data = xcalloc(sizeof(ModeInfoData), 1);
+	data->mode = id;
+	data->data = mode;
+	pMode->PrivSize = sizeof(ModeInfoData);
+	pMode->Private = (INT32*)data;
+
+	if (pScrn->modePool == NULL) {
+	    pScrn->modePool = pMode;
+	    pMode->next = pMode->prev = pMode;
+	}
+	else {
+	    tmp = pScrn->modePool;
+
+	    tmp->prev = pMode;
+	    while (tmp->next != pScrn->modePool)
+		tmp = tmp->next;
+	    tmp->next = pMode;
+	    pMode->prev = tmp;
+	    pMode->next = pScrn->modePool;
+	}
+
     }
 
 #ifdef DEBUG
@@ -813,7 +684,7 @@ VESAPreInit(ScrnInfoPtr pScrn, int flags)
 		/* copy the "interesting" information */
 		memcpy((char*)pMode + from, (char*)tmp + from, to - from);
 		data = (ModeInfoData*)pMode->Private;
-		data->block = xcalloc(sizeof(CRTCInfoBlock), 1);
+		data->block = xcalloc(sizeof(VbeCRTCInfoBlock), 1);
 		data->block->HorizontalTotal = pMode->HTotal;
 		data->block->HorizontalSyncStart = pMode->HSyncStart;
 		data->block->HorizontalSyncEnd = pMode->HSyncEnd;
@@ -858,6 +729,9 @@ VESAPreInit(ScrnInfoPtr pScrn, int flags)
 	    if (pVesa->shadowFB) {
 		mod = "fb";
 		reqSym = "fbScreenInit";
+		pScrn->bitmapBitOrder = BITMAP_BIT_ORDER; 
+
+		xf86LoaderReqSymbols("fbPictureInit", NULL);
 	    }
 	    else {
 		switch (pScrn->bitsPerPixel) {
@@ -877,29 +751,11 @@ VESAPreInit(ScrnInfoPtr pScrn, int flags)
 	    }
 	    break;
 	case 0x4:	/* Packed pixel */
-	    mod = "fb";
-	    reqSym = "fbScreenInit";
-
-	    switch (pScrn->bitsPerPixel) {
-		case 8:
-		case 16:
-		case 32:
-		    break;
-		case 24:
-		    if (pVesa->pix24bpp == 32) {
-			mod = "xf24_32bpp";
-			reqSym = "cfb24_32ScreenInit";
-		    }
-		    break;
-		default:
-		    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-			       "Unsupported bpp: %d", pScrn->bitsPerPixel);
-		    return FALSE;
-	    }
-	    break;
 	case 0x6:	/*  Direct Color */
 	    mod = "fb";
 	    reqSym = "fbScreenInit";
+	    pScrn->bitmapBitOrder = BITMAP_BIT_ORDER; 
+	    xf86LoaderReqSymbols("fbPictureInit", NULL);
 
 	    switch (pScrn->bitsPerPixel) {
 		case 8:
@@ -907,7 +763,7 @@ VESAPreInit(ScrnInfoPtr pScrn, int flags)
 		case 32:
 		    break;
 		case 24:
-		    if (pVesa->pix24bpp == 32) {
+		  if (pVesa->pix24bpp == 32) {
 			mod = "xf24_32bpp";
 			reqSym = "cfb24_32ScreenInit";
 		    }
@@ -936,9 +792,6 @@ VESAPreInit(ScrnInfoPtr pScrn, int flags)
 	return (FALSE);
     }
     xf86LoaderReqSymbols(reqSym, NULL);
-#ifdef RENDER
-    xf86LoaderReqSymbols("fbPictureInit", NULL);
-#endif
 
     return (TRUE);
 }
@@ -949,7 +802,7 @@ VESAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
     VESAPtr pVesa = VESAGetRec(pScrn);
     VisualPtr visual;
-    ModeInfoBlock *mode;
+    VbeModeInfoBlock *mode;
     int flags;
 
     if (pVesa->mapPhys == 0) {
@@ -982,7 +835,7 @@ VESAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 
     /* save current video state */
     VESASaveRestore(pScrn, MODE_SAVE);
-    pVesa->savedPal = VESASetGetPaletteData(pScrn, FALSE, 0, 256,
+    pVesa->savedPal = VBESetGetPaletteData(pVesa->pVbe, FALSE, 0, 256,
 					    NULL, FALSE, FALSE);
 
     /* set first video mode */
@@ -1019,14 +872,23 @@ VESAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	    return (FALSE);
 	case 0x3:	/* Planar */
 	    if (pVesa->shadowFB) {
-		if (!fbScreenInit(pScreen,
-			          pVesa->shadowPtr,
-				  pScrn->virtualX, pScrn->virtualY,
-				  pScrn->xDpi, pScrn->yDpi,
-				  pScrn->displayWidth, pScrn->bitsPerPixel))
+	        if (pScrn->depth == 1) {
+		    if (!mfbScreenInit(pScreen,
+				      pVesa->shadowPtr,
+				      pScrn->virtualX, pScrn->virtualY,
+				      pScrn->xDpi, pScrn->yDpi,
+				      pScrn->displayWidth))
+		        return FALSE;
+		} else {
+		    if (!fbScreenInit(pScreen,
+				      pVesa->shadowPtr,
+				      pScrn->virtualX, pScrn->virtualY,
+				      pScrn->xDpi, pScrn->yDpi,
+				      pScrn->displayWidth, pScrn->bitsPerPixel))
 		    return (FALSE);
-	    }
-	    else {
+		    fbPictureInit(pScreen, 0, 0);
+		}
+	    } else {
 		switch (pScrn->bitsPerPixel) {
 		    case 1:
 			if (!xf1bppScreenInit(pScreen, pVesa->base,
@@ -1052,38 +914,11 @@ VESAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	    }
 	    break;
 	case 0x4:	/* Packed pixel */
-	    switch (pScrn->bitsPerPixel) {
-		case 24:
-		    if (pVesa->pix24bpp == 32) {
-			if (!cfb24_32ScreenInit(pScreen,
-			    pVesa->shadowFB ? pVesa->shadowPtr : pVesa->base,
-						pScrn->virtualX, pScrn->virtualY,
-					 	pScrn->xDpi, pScrn->yDpi,
-						pScrn->displayWidth))
-			    return (FALSE);
-			break;
-		    }
-		case 8:
-		case 16:
-		case 32:
-		    if (!fbScreenInit(pScreen,
-			    pVesa->shadowFB ? pVesa->shadowPtr : pVesa->base,
-				       pScrn->virtualX, pScrn->virtualY,
-				       pScrn->xDpi, pScrn->yDpi,
-				       pScrn->displayWidth, pScrn->bitsPerPixel))
-			return (FALSE);
-		    break;
-		default:
-		    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-			       "Unsupported bpp: %d", pScrn->bitsPerPixel);
-		    return FALSE;
-	    }
-	    break;
 	case 0x6:	/*  Direct Color */
 	    switch (pScrn->bitsPerPixel) {
 		case 24:
 		    if (pVesa->pix24bpp == 32) {
-			if (!cfb24_32ScreenInit(pScreen,
+		        if (!cfb24_32ScreenInit(pScreen,
 			    pVesa->shadowFB ? pVesa->shadowPtr : pVesa->base,
 						pScrn->virtualX, pScrn->virtualY,
 					 	pScrn->xDpi, pScrn->yDpi,
@@ -1100,6 +935,7 @@ VESAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 				       pScrn->xDpi, pScrn->yDpi,
 				       pScrn->displayWidth, pScrn->bitsPerPixel))
 			return (FALSE);
+		    fbPictureInit(pScreen, 0, 0);
 		    break;
 		default:
 		    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
@@ -1109,9 +945,6 @@ VESAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	    break;
     }
 
-#ifdef RENDER
-    fbPictureInit(pScreen, 0, 0);
-#endif
 
     if (pScrn->bitsPerPixel > 8) {
 	/* Fixup RGB ordering */
@@ -1133,7 +966,7 @@ VESAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	ShadowWindowProc window;
 
 	if (mode->MemoryModel == 3) {	/* Planar */
-	    if (pScrn->bitsPerPixel == 8)
+	  if (pScrn->bitsPerPixel == 8)
 		update = shadowUpdatePlanar4x8;
 	    else
 		update = shadowUpdatePlanar4;
@@ -1216,7 +1049,7 @@ VESACloseScreen(int scrnIndex, ScreenPtr pScreen)
     VESAPtr pVesa = VESAGetRec(pScrn);
 
     VESASaveRestore(xf86Screens[scrnIndex], MODE_RESTORE);
-    VESASetGetPaletteData(pScrn, TRUE, 0, 256,
+    VBESetGetPaletteData(pVesa->pVbe, TRUE, 0, 256,
 			  pVesa->savedPal, FALSE, TRUE);
 
     VESAUnmapVidMem(pScrn);
@@ -1255,9 +1088,9 @@ VESASetMode(ScrnInfoPtr pScrn, DisplayModePtr pMode)
     if (pVesa->mapPhys != 0xa0000)
 	mode |= 1 << 14;
 
-    if (VESASetVBEMode(pScrn, mode, data->block) == FALSE) {
+    if (VBESetVBEMode(pVesa->pVbe, mode, data->block) == FALSE) {
 	if ((data->block || (data->mode & (1 << 11))) &&
-	    VESASetVBEMode(pScrn, (mode & ~(1 << 11)), NULL) == TRUE) {
+	    VBESetVBEMode(pVesa->pVbe, (mode & ~(1 << 11)), NULL) == TRUE) {
 	    /* Some cards do not like setting the clock.
 	     * Free it as it will not be any longer useful
 	     */
@@ -1275,10 +1108,10 @@ VESASetMode(ScrnInfoPtr pScrn, DisplayModePtr pMode)
 	!((data->data->WinBSegment == 0) && (data->data->WinBAttributes == 0));
 
     if (data->data->XResolution != pScrn->virtualX)
-	VESASetLogicalScanline(pScrn, pScrn->virtualX);
+	VBESetLogicalScanline(pVesa->pVbe, pScrn->virtualX);
 
     if (pScrn->bitsPerPixel >= 8 && pVesa->vbeInfo->Capabilities[0] & 0x01)
-	VESASetGetDACPaletteFormat(pScrn, 8);
+	VBESetGetDACPaletteFormat(pVesa->pVbe, 8);
 
     pScrn->vtSema = TRUE;
 
@@ -1288,10 +1121,9 @@ VESASetMode(ScrnInfoPtr pScrn, DisplayModePtr pMode)
 static void
 VESAAdjustFrame(int scrnIndex, int x, int y, int flags)
 {
-    ScrnInfoPtr pScrn;
+    VESAPtr pVesa = VESAGetRec(xf86Screens[scrnIndex]);
 
-    pScrn = xf86Screens[scrnIndex];
-    VESASetDisplayStart(pScrn, x, y, TRUE);
+    VBESetDisplayStart(pVesa->pVbe, x, y, TRUE);
 }
 
 static void
@@ -1348,13 +1180,12 @@ VESAWindowPlanar(ScreenPtr pScreen, CARD32 row, CARD32 offset, int mode,
 {
     ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
     VESAPtr pVesa = VESAGetRec(pScrn);
-    ModeInfoBlock *data = ((ModeInfoData*)(pScrn->currentMode->Private))->data;
+    VbeModeInfoBlock *data = ((ModeInfoData*)(pScrn->currentMode->Private))->data;
     int window;
     int mask = 1 << (offset & 3);
 
     outb(0x3c4, 2);
     outb(0x3c5, mask);
-
     offset = (offset >> 2) + pVesa->maxBytesPerScanline * row;
     window = offset / (data->WinGranularity * 1024);
     pVesa->windowAoffset = window * data->WinGranularity * 1024;
@@ -1382,7 +1213,7 @@ VESAWindowWindowed(ScreenPtr pScreen, CARD32 row, CARD32 offset, int mode,
 {
     ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
     VESAPtr pVesa = VESAGetRec(pScrn);
-    ModeInfoBlock *data = ((ModeInfoData*)(pScrn->currentMode->Private))->data;
+    VbeModeInfoBlock *data = ((ModeInfoData*)(pScrn->currentMode->Private))->data;
     int window;
 
     offset += pVesa->maxBytesPerScanline * row;
@@ -1416,14 +1247,14 @@ VESALoadPalette(ScrnInfoPtr pScrn, int numColors, int *indices,
 			(colors[j].green << 8) |
 			(colors[j].red << 16);
 	if (j != idx) {
-	    VESASetGetPaletteData(pScrn, TRUE, base, idx - base,
+	    VBESetGetPaletteData(pVesa->pVbe, TRUE, base, idx - base,
 				  pVesa->pal + base, FALSE, TRUE);
 	    idx = base = j;
 	}
     }
 
     if (idx - 1 == indices[i - 1])
-	VESASetGetPaletteData(pScrn, TRUE, base, idx - base,
+	VBESetGetPaletteData(pVesa->pVbe, TRUE, base, idx - base,
 			      pVesa->pal + base, FALSE, TRUE);
 #else
 #define WriteDacWriteAddr(value)	outb(VGA_DAC_WRITE_ADDR, value)
@@ -1668,399 +1499,7 @@ VESASaveScreen(ScreenPtr pScreen, int mode)
     return (TRUE);
 }
 
-VBEInfoBlock *
-VESAGetVBEInfo(ScrnInfoPtr pScrn)
-{
-    VESAPtr pVesa;
-    VBEInfoBlock *block = NULL;
-    int i, pStr, pModes;
-    char *str;
-    CARD16 major, minor, *modes;
-
-    pVesa = VESAGetRec(pScrn);
-    bzero(pVesa->block, sizeof(VBEInfoBlock));
-
-    /*
-    Input:
-	AH    := 4Fh	Super VGA support
-	AL    := 00h	Return Super VGA information
-	ES:DI := Pointer to buffer
-
-    Output:
-	AX    := status
-	(All other registers are preserved)
-     */
-
-    pVesa->block[0] = 'V';
-    pVesa->block[1] = 'B';
-    pVesa->block[2] = 'E';
-    pVesa->block[3] = '2';
-
-    pVesa->pInt->num = 0x10;
-    pVesa->pInt->ax = 0x4f00;
-    pVesa->pInt->es = SEG_ADDR(pVesa->page);
-    pVesa->pInt->di = SEG_OFF(pVesa->page);
-    xf86ExecX86int10(pVesa->pInt);
-
-    if (pVesa->pInt->ax != 0x4f)
-	return (NULL);
-
-    block = xcalloc(sizeof(VBEInfoBlock), 1);
-    block->VESASignature[0] = pVesa->block[0];
-    block->VESASignature[1] = pVesa->block[1];
-    block->VESASignature[2] = pVesa->block[2];
-    block->VESASignature[3] = pVesa->block[3];
-
-    block->VESAVersion = *(CARD16*)(pVesa->block + 4);
-    major = (unsigned)block->VESAVersion >> 8;
-    minor = block->VESAVersion & 0xff;
-
-    pStr = *(CARD32*)(pVesa->block + 6);
-    str = xf86int10Addr(pVesa->pInt, FARP(pStr));
-    block->OEMStringPtr = strdup(str);
-
-    block->Capabilities[0] = pVesa->block[10];
-    block->Capabilities[1] = pVesa->block[11];
-    block->Capabilities[2] = pVesa->block[12];
-    block->Capabilities[3] = pVesa->block[13];
-
-    pModes = *(CARD32*)(pVesa->block + 14);
-    modes = xf86int10Addr(pVesa->pInt, FARP(pModes));
-    i = 0;
-    while (modes[i] != 0xffff)
-	i++;
-    block->VideoModePtr = xalloc(sizeof(CARD16) * i + 1);
-    memcpy(block->VideoModePtr, modes, sizeof(CARD16) * i);
-    block->VideoModePtr[i] = 0xffff;
-
-    block->TotalMemory = *(CARD16*)(pVesa->block + 18);
-
-    if (major < 2)
-	memcpy(&block->OemSoftwareRev, pVesa->block + 20, 236);
-    else {
-	block->OemSoftwareRev = *(CARD16*)(pVesa->block + 20);
-	pStr = *(CARD32*)(pVesa->block + 22);
-	str = xf86int10Addr(pVesa->pInt, FARP(pStr));
-	block->OemVendorNamePtr = strdup(str);
-	pStr = *(CARD32*)(pVesa->block + 26);
-	str = xf86int10Addr(pVesa->pInt, FARP(pStr));
-	block->OemProductNamePtr = strdup(str);
-	pStr = *(CARD32*)(pVesa->block + 30);
-	str = xf86int10Addr(pVesa->pInt, FARP(pStr));
-	block->OemProductRevPtr = strdup(str);
-	memcpy(&block->Reserved, pVesa->block + 34, 222);
-	memcpy(&block->OemData, pVesa->block + 256, 256);
-    }
-
-    return (block);
-}
-
-void
-VESAFreeVBEInfo(VBEInfoBlock *block)
-{
-    xfree(block->OEMStringPtr);
-    xfree(block->VideoModePtr);
-    if (((unsigned)block->VESAVersion >> 8) >= 2) {
-	xfree(block->OemVendorNamePtr);
-	xfree(block->OemProductNamePtr);
-	xfree(block->OemProductRevPtr);
-    }
-    xfree(block);
-}
-
-Bool
-VESASetVBEMode(ScrnInfoPtr pScrn, int mode, CRTCInfoBlock *block)
-{
-    VESAPtr pVesa;
-
-    pVesa = VESAGetRec(pScrn);
-    /*
-    Input:
-	AH    := 4Fh	Super VGA support
-	AL    := 02h	Set Super VGA video mode
-	BX    := Video mode
-	    D0-D8  := Mode number
-	    D9-D10 := Reserved (must be 0)
-	    D11    := 0 Use current default refresh rate
-		   := 1 Use user specified CRTC values for refresh rate
-	    D12-13	Reserved for VBE/AF (must be 0)
-	    D14    := 0 Use windowed frame buffer model
-		   := 1 Use linear/flat frame buffer model
-	    D15    := 0 Clear video memory
-		   := 1 Don't clear video memory
-	ES:DI := Pointer to CRTCInfoBlock structure
-
-    Output: AX = Status
-	(All other registers are preserved)
-    */
-    pVesa->pInt->num = 0x10;
-    pVesa->pInt->ax = 0x4f02;
-    pVesa->pInt->bx = mode;
-    if (block) {
-	pVesa->pInt->bx |= 1 << 11;
-	memcpy(pVesa->block, block, sizeof(CRTCInfoBlock));
-	pVesa->pInt->es = SEG_ADDR(pVesa->page);
-	pVesa->pInt->di = SEG_OFF(pVesa->page);
-    }
-
-    xf86ExecX86int10(pVesa->pInt);
-
-    return (pVesa->pInt->ax == 0x4f);
-}
-
-Bool
-VESAGetVBEMode(ScrnInfoPtr pScrn, int *mode)
-{
-    VESAPtr pVesa;
-
-    pVesa = VESAGetRec(pScrn);
-    /*
-    Input:
-	AH := 4Fh	Super VGA support
-	AL := 03h	Return current video mode
-
-    Output:
-	AX := Status
-	BX := Current video mode
-	(All other registers are preserved)
-    */
-    pVesa->pInt->num = 0x10;
-    pVesa->pInt->ax = 0x4f03;
-
-    xf86ExecX86int10(pVesa->pInt);
-
-    if (pVesa->pInt->ax == 0x4f) {
-	*mode = pVesa->pInt->bx;
-
-	return (TRUE);
-    }
-
-    return (FALSE);
-}
-
-ModeInfoBlock *
-VESAGetModeInfo(ScrnInfoPtr pScrn, int mode)
-{
-    VESAPtr pVesa;
-    ModeInfoBlock *block = NULL;
-
-    pVesa = VESAGetRec(pScrn);
-    bzero(pVesa->block, sizeof(ModeInfoBlock));
-
-    /*
-    Input:
-	AH    := 4Fh	Super VGA support
-	AL    := 01h	Return Super VGA mode information
-	CX    := 	Super VGA video mode
-			(mode number must be one of those returned by Function 0)
-	ES:DI := Pointer to buffer
-
-    Output:
-	AX    := status
-	(All other registers are preserved)
-     */
-    pVesa->pInt->num = 0x10;
-    pVesa->pInt->ax = 0x4f01;
-    pVesa->pInt->cx = mode;
-    pVesa->pInt->es = SEG_ADDR(pVesa->page);
-    pVesa->pInt->di = SEG_OFF(pVesa->page);
-    xf86ExecX86int10(pVesa->pInt);
-    if (pVesa->pInt->ax != 0x4f)
-	return (NULL);
-
-    block = xcalloc(sizeof(ModeInfoBlock), 1);
-
-    block->ModeAttributes = *(CARD16*)pVesa->block;
-    block->WinAAttributes = pVesa->block[2];
-    block->WinBAttributes = pVesa->block[3];
-    block->WinGranularity = *(CARD16*)(pVesa->block + 4);
-    block->WinSize = *(CARD16*)(pVesa->block + 6);
-    block->WinASegment = *(CARD16*)(pVesa->block + 8);
-    block->WinBSegment = *(CARD16*)(pVesa->block + 10);
-    block->WinFuncPtr = *(CARD32*)(pVesa->block + 12);
-    block->BytesPerScanline = *(CARD16*)(pVesa->block + 16);
-
-    /* mandatory information for VBE 1.2 and above */
-    block->XResolution = *(CARD16*)(pVesa->block + 18);
-    block->YResolution = *(CARD16*)(pVesa->block + 20);
-    block->XCharSize = pVesa->block[22];
-    block->YCharSize = pVesa->block[23];
-    block->NumberOfPlanes = pVesa->block[24];
-    block->BitsPerPixel = pVesa->block[25];
-    block->NumberOfBanks = pVesa->block[26];
-    block->MemoryModel = pVesa->block[27];
-    block->BankSize = pVesa->block[28];
-    block->NumberOfImages = pVesa->block[29];
-    block->Reserved = pVesa->block[30];
-
-    /* Direct color fields (required for direct/6 and YUV/7 memory models) */
-    block->RedMaskSize = pVesa->block[31];
-    block->RedFieldPosition = pVesa->block[32];
-    block->GreenMaskSize = pVesa->block[33];
-    block->GreenFieldPosition = pVesa->block[34];
-    block->BlueMaskSize = pVesa->block[35];
-    block->BlueFieldPosition = pVesa->block[36];
-    block->RsvdMaskSize = pVesa->block[37];
-    block->RsvdFieldPosition = pVesa->block[38];
-    block->DirectColorModeInfo = pVesa->block[39];
-
-    /* Mandatory information for VBE 2.0 and above */
-    if (pVesa->major >= 2) {
-	block->PhysBasePtr = *(CARD32*)(pVesa->block + 40);
-	block->Reserved32 = *(CARD32*)(pVesa->block + 44);
-	block->Reserved16 = *(CARD16*)(pVesa->block + 48);
-
-	/* Mandatory information for VBE 3.0 and above */
-	if (pVesa->major >= 3) {
-	    block->LinBytesPerScanLine = *(CARD16*)(pVesa->block + 50);
-	    block->BnkNumberOfImagePages = pVesa->block[52];
-	    block->LinNumberOfImagePages = pVesa->block[53];
-	    block->LinRedMaskSize = pVesa->block[54];
-	    block->LinRedFieldPosition = pVesa->block[55];
-	    block->LinGreenMaskSize = pVesa->block[56];
-	    block->LinGreenFieldPosition = pVesa->block[57];
-	    block->LinBlueMaskSize = pVesa->block[58];
-	    block->LinBlueFieldPosition = pVesa->block[59];
-	    block->LinRsvdMaskSize = pVesa->block[60];
-	    block->LinRsvdFieldPosition = pVesa->block[61];
-	    block->MaxPixelClock = *(CARD32*)(pVesa->block + 62);
-	    memcpy(&block->Reserved2, pVesa->block + 66, 188);
-	}
-	else
-	    memcpy(&block->LinBytesPerScanLine, pVesa->block + 50, 206);
-    }
-    else
-	memcpy(&block->PhysBasePtr, pVesa->block + 40, 216);
-
-    return (block);
-}
-
-void
-VESAFreeModeInfo(ModeInfoBlock *block)
-{
-    xfree(block);
-}
-
-Bool
-VESASaveRestore(ScrnInfoPtr pScrn, int function)
-{
-    VESAPtr pVesa;
-
-    if (MODE_QUERY < 0 || function > MODE_RESTORE)
-	return (FALSE);
-
-    pVesa = VESAGetRec(pScrn);
-
-    /*
-    Input:
-	AH    := 4Fh	Super VGA support
-	AL    := 04h	Save/restore Super VGA video state
-	DL    := 00h	Return save/restore state buffer size
-	CX    := Requested states
-		D0 = Save/restore video hardware state
-		D1 = Save/restore video BIOS data state
-		D2 = Save/restore video DAC state
-		D3 = Save/restore Super VGA state
-
-    Output:
-	AX = Status
-	BX = Number of 64-byte blocks to hold the state buffer
-	(All other registers are preserved)
-
-
-    Input:
-	AH    := 4Fh	Super VGA support
-	AL    := 04h	Save/restore Super VGA video state
-	DL    := 01h	Save Super VGA video state
-	CX    := Requested states (see above)
-	ES:BX := Pointer to buffer
-
-    Output:
-	AX    := Status
-	(All other registers are preserved)
-
-
-    Input:
-	AH    := 4Fh	Super VGA support
-	AL    := 04h	Save/restore Super VGA video state
-	DL    := 02h	Restore Super VGA video state
-	CX    := Requested states (see above)
-	ES:BX := Pointer to buffer
-
-    Output:
-	AX     := Status
-	(All other registers are preserved)
-     */
-
-    /* Query amount of memory to save state */
-    if (function == MODE_QUERY ||
-	(function == MODE_SAVE && pVesa->state == NULL)) {
-	int npages;
-
-	/* Make sure we save at least this information in case of failure */
-	(void)VESAGetVBEMode(pScrn, &pVesa->stateMode);
-	SaveFonts(pScrn);
-
-	if (pVesa->major > 1) {
-	    pVesa->pInt->num = 0x10;
-	    pVesa->pInt->ax = 0x4f04;
-	    pVesa->pInt->dx = 0;
-	    pVesa->pInt->cx = 0x000f;
-	    xf86ExecX86int10(pVesa->pInt);
-	    if (pVesa->pInt->ax != 0x4f)
-		return (FALSE);
-
-	    npages = (pVesa->pInt->bx * 64) / 4096 + 1;
-	    if ((pVesa->state = xf86Int10AllocPages(pVesa->pInt, npages,
-						    &pVesa->statePage)) == NULL) {
-		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-			   "Cannot allocate memory to save SVGA state.\n");
-		return (FALSE);
-	    }
-	}
-    }
-
-    /* Save/Restore Super VGA state */
-    if (function != MODE_QUERY) {
-	int ax_reg = 0;
-
-	if (pVesa->major > 1) {
-	    pVesa->pInt->num = 0x10;
-	    pVesa->pInt->ax = 0x4f04;
-	    pVesa->pInt->dx = function;
-	    pVesa->pInt->cx = 0x000f;
-
-	    if (function == MODE_RESTORE)
-		memcpy(pVesa->state, pVesa->pstate, pVesa->stateSize);
-
-	    pVesa->pInt->es = SEG_ADDR(pVesa->statePage);
-	    pVesa->pInt->bx = SEG_OFF(pVesa->statePage);
-	    xf86ExecX86int10(pVesa->pInt);
-	    ax_reg = pVesa->pInt->ax;
-	}
-
-	if (function == MODE_RESTORE) {
-	    VESASetVBEMode(pScrn, pVesa->stateMode, NULL);
-	    RestoreFonts(pScrn);
-	}
-
-	if (pVesa->major > 1) {
-	    if (ax_reg != 0x4f)
-		return (FALSE);
-
-	    if (function == MODE_SAVE && pVesa->pstate == NULL) {
-		/* don't rely on the memory not being touched */
-		pVesa->stateSize = pVesa->pInt->bx * 64;
-		pVesa->pstate = xalloc(pVesa->stateSize);
-		memcpy(pVesa->pstate, pVesa->state, pVesa->stateSize);
-	    }
-	}
-    }
-
-    return (TRUE);
-}
-
-int
+static int 
 VESABankSwitch(ScreenPtr pScreen, unsigned int iBank)
 {
     VESAPtr pVesa;
@@ -2069,258 +1508,76 @@ VESABankSwitch(ScreenPtr pScreen, unsigned int iBank)
     pVesa = VESAGetRec(pScrn);
     if (pVesa->curBank == iBank)
 	return (0);
-    pVesa->curBank = iBank;
-
-    /*
-    Input:
-	AH    := 4Fh	Super VGA support
-	AL    := 05h
-
-    Output:
-     */
-    pVesa->pInt->num = 0x10;
-    pVesa->pInt->ax = 0x4f05;
-    pVesa->pInt->bx = 0;
-    pVesa->pInt->dx = iBank;
-    xf86ExecX86int10(pVesa->pInt);
-
-    if (pVesa->pInt->ax != 0x4f)
-	return (1);
-
+    if (!VBEBankSwitch(pVesa->pVbe, iBank, 0))
+        return (1);
     if (pVesa->bankSwitchWindowB) {
-	pVesa->pInt->num = 0x10;
-	pVesa->pInt->ax = 0x4f05;
-	pVesa->pInt->bx = 1;
-	pVesa->pInt->dx = iBank;
-	xf86ExecX86int10(pVesa->pInt);
-
-	if (pVesa->pInt->ax != 0x4f)
-	    return (1);
+        if (!VBEBankSwitch(pVesa->pVbe, iBank, 1))
+	   return (1);
     }
+    pVesa->curBank = iBank;
 
     return (0);
 }
 
 Bool
-VESASetGetLogicalScanlineLength(ScrnInfoPtr pScrn, int command, int width,
-				int *pixels, int *bytes, int *max)
+VESASaveRestore(ScrnInfoPtr pScrn, vbeSaveRestoreFunction function)
 {
     VESAPtr pVesa;
 
-    if (command < SCANWID_SET || command > SCANWID_GET_MAX)
+    if (MODE_QUERY < 0 || function > MODE_RESTORE)
 	return (FALSE);
 
     pVesa = VESAGetRec(pScrn);
-    /*
-    Input:
-	AX := 4F06h VBE Set/Get Logical Scan Line Length
-	BL := 00h Set Scan Line Length in Pixels
-	   := 01h Get Scan Line Length
-	   := 02h Set Scan Line Length in Bytes
-	   := 03h Get Maximum Scan Line Length
-	CX := If BL=00h Desired Width in Pixels
-	      If BL=02h Desired Width in Bytes
-	      (Ignored for Get Functions)
 
-    Output:
-	AX := VBE Return Status
-	BX := Bytes Per Scan Line
-	CX := Actual Pixels Per Scan Line
-	      (truncated to nearest complete pixel)
-	DX := Maximum Number of Scan Lines
-     */
 
-    pVesa->pInt->num = 0x10;
-    pVesa->pInt->ax = 0x4f06;
-    pVesa->pInt->bx = command;
-    if (command == SCANWID_SET || command == SCANWID_SET_BYTES)
-	pVesa->pInt->cx = width;
-    xf86ExecX86int10(pVesa->pInt);
+    /* Query amount of memory to save state */
+    if (function == MODE_QUERY ||
+	(function == MODE_SAVE && pVesa->state == NULL)) {
 
-    if (pVesa->pInt->ax != 0x4f)
-	return (FALSE);
+	/* Make sure we save at least this information in case of failure */
+	(void)VBEGetVBEMode(pVesa->pVbe, &pVesa->stateMode);
+	SaveFonts(pScrn);
 
-    if (command == SCANWID_GET || command == SCANWID_GET_MAX) {
-	if (pixels)
-	    *pixels = pVesa->pInt->cx;
-	if (bytes)
-	    *bytes = pVesa->pInt->bx;
-	if (max)
-	    *max = pVesa->pInt->dx;
+	if (pVesa->major > 1) {
+	    if (!VBESaveRestore(pVesa->pVbe,function,(pointer)&pVesa->state,
+				&pVesa->stateSize,&pVesa->statePage))
+	        return FALSE;
+
+	}
+    }
+
+    /* Save/Restore Super VGA state */
+    if (function != MODE_QUERY) {
+        Bool retval = TRUE;
+
+	if (pVesa->major > 1) {
+	    if (function == MODE_RESTORE)
+		memcpy(pVesa->state, pVesa->pstate, pVesa->stateSize);
+
+	    if ((retval = VBESaveRestore(pVesa->pVbe,function,
+					 (pointer)&pVesa->state,
+					 &pVesa->stateSize,&pVesa->statePage))
+		&& function == MODE_SAVE) {
+	        /* don't rely on the memory not being touched */
+	        if (pVesa->pstate == NULL)
+		    pVesa->pstate = xalloc(pVesa->stateSize);
+		memcpy(pVesa->pstate, pVesa->state, pVesa->stateSize);
+	    }
+	}
+
+	if (function == MODE_RESTORE) {
+	    VBESetVBEMode(pVesa->pVbe, pVesa->stateMode, NULL);
+	    RestoreFonts(pScrn);
+	}
+
+	if (!retval)
+	    return (FALSE);
+
     }
 
     return (TRUE);
 }
 
-Bool
-VESASetDisplayStart(ScrnInfoPtr pScrn, int x, int y, Bool wait_retrace)
-{
-    VESAPtr pVesa;
-
-    pVesa = VESAGetRec(pScrn);
-
-    pVesa->pInt->num = 0x10;
-    pVesa->pInt->ax = 0x4f07;
-    pVesa->pInt->bx = wait_retrace ? 0x80 : 0x00;
-    pVesa->pInt->cx = x;
-    pVesa->pInt->dx = y;
-    xf86ExecX86int10(pVesa->pInt);
-
-    if (pVesa->pInt->ax != 0x4f)
-	return (FALSE);
-
-    return (TRUE);
-}
-
-Bool
-VESAGetDisplayStart(ScrnInfoPtr pScrn, int *x, int *y)
-{
-    VESAPtr pVesa;
-
-    pVesa = VESAGetRec(pScrn);
-
-    pVesa->pInt->num = 0x10;
-    pVesa->pInt->ax = 0x4f07;
-    pVesa->pInt->bx = 0x01;
-    xf86ExecX86int10(pVesa->pInt);
-
-    if (pVesa->pInt->ax != 0x4f)
-	return (FALSE);
-
-    *x = pVesa->pInt->cx;
-    *y = pVesa->pInt->dx;
-
-    return (TRUE);
-}
-
-int
-VESASetGetDACPaletteFormat(ScrnInfoPtr pScrn, int bits)
-{
-    VESAPtr pVesa = VESAGetRec(pScrn);
-
-    /*
-    Input:
-	AX := 4F08h VBE Set/Get Palette Format
-	BL := 00h Set DAC Palette Format
-	   := 01h Get DAC Palette Format
-	BH := Desired bits of color per primary
-	      (Set DAC Palette Format only)
-
-    Output:
-	AX := VBE Return Status
-	BH := Current number of bits of color per primary
-     */
-
-    pVesa->pInt->num = 0x10;
-    pVesa->pInt->ax = 0x4f08;
-    if (!bits)
-	pVesa->pInt->bx = 0x01;
-    else 
-	pVesa->pInt->bx = (bits & 0x00ff) << 8;
-    xf86ExecX86int10(pVesa->pInt);
-
-    if (pVesa->pInt->ax != 0x4f)
-	return (0);
-
-    return (bits != 0 ? bits : (pVesa->pInt->bx >> 8) & 0x00ff);
-}
-
-CARD32 *
-VESASetGetPaletteData(ScrnInfoPtr pScrn, Bool set, int first, int num,
-		      CARD32 *data, Bool secondary, Bool wait_retrace)
-{
-    VESAPtr pVesa = VESAGetRec(pScrn);
-
-    /*
-    Input:
-    (16-bit)
-	AX    := 4F09h VBE Load/Unload Palette Data
-	BL    := 00h Set Palette Data
-	      := 01h Get Palette Data
-	      := 02h Set Secondary Palette Data
-	      := 03h Get Secondary Palette Data
-	      := 80h Set Palette Data during Vertical Retrace
-	CX    := Number of palette registers to update (to a maximum of 256)
-	DX    := First of the palette registers to update (start)
-	ES:DI := Table of palette values (see below for format)
-
-    Output:
-	AX    := VBE Return Status
-
-
-    Input:
-    (32-bit)
-	BL     := 00h Set Palette Data
-	       := 80h Set Palette Data during Vertical Retrace
-	CX     := Number of palette registers to update (to a maximum of 256)
-	DX     := First of the palette registers to update (start)
-	ES:EDI := Table of palette values (see below for format)
-	DS     := Selector for memory mapped registers
-     */
-
-    pVesa->pInt->num = 0x10;
-    pVesa->pInt->ax = 0x4f09;
-    if (!secondary)
-	pVesa->pInt->bx = set && wait_retrace ? 0x80 : set ? 0 : 1;
-    else
-	pVesa->pInt->bx = set ? 2 : 3;
-    pVesa->pInt->cx = num;
-    pVesa->pInt->dx = first;
-    pVesa->pInt->es = SEG_ADDR(pVesa->page);
-    pVesa->pInt->di = SEG_OFF(pVesa->page);
-    if (set)
-	memcpy(pVesa->block, data, num * sizeof(CARD32));
-    xf86ExecX86int10(pVesa->pInt);
-
-    if (pVesa->pInt->ax != 0x4f)
-	return (NULL);
-
-    if (set)
-	return (data);
-
-    data = xalloc(num * sizeof(CARD32));
-    memcpy(data, pVesa->block, num * sizeof(CARD32));
-
-    return (data);
-}
-
-VESApmi *
-VESAGetVBEpmi(ScrnInfoPtr pScrn)
-{
-    VESAPtr pVesa;
-    VESApmi *pmi;
-
-    pVesa = VESAGetRec(pScrn);
-    /*
-    Input:
-	AH    := 4Fh	Super VGA support
-	AL    := 0Ah	Protected Mode Interface
-	BL    := 00h	Return Protected Mode Table
-
-    Output:
-	AX    := Status
-	ES    := Real Mode Segment of Table
-	DI    := Offset of Table
-	CX    := Lenght of Table including protected mode code in bytes (for copying purposes)
-	(All other registers are preserved)
-     */
-
-    pVesa->pInt->num = 0x10;
-    pVesa->pInt->ax = 0x4f0a;
-    pVesa->pInt->bx = 0;
-    pVesa->pInt->di = 0;
-    xf86ExecX86int10(pVesa->pInt);
-
-    if (pVesa->pInt->ax != 0x4f)
-	return (NULL);
-
-    pmi = xalloc(sizeof(VESApmi));
-    pmi->seg_tbl = pVesa->pInt->es;
-    pmi->tbl_off = pVesa->pInt->di;
-    pmi->tbl_len = pVesa->pInt->cx;
-
-    return (pmi);
-}
 
 /***********************************************************************
  * DGA stuff

@@ -3,7 +3,7 @@ XCOMM $XConsortium: Imakefile /main/12 1996/12/16 12:31:46 rws $
 
 
 
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/Imakefile,v 3.70 2000/10/22 01:51:36 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/Imakefile,v 3.71 2001/01/24 00:06:13 dawes Exp $
 
 #include <Server.tmpl>
 #define IHaveSubdirs
@@ -197,8 +197,6 @@ InstallDriverSDKNonExecFile($(XF98CONFIG),$(DRIVERSDKDIR))
 #endif
 
 EXTRAMANCPPDEFS=-D__logdir__=$(LOGDIRECTORY)
-CppManTarget(XFree86,$(EXTRAMANCPPDEFS))
-CppManTarget(XF86Config,$(EXTRAMANCPPDEFS))
 InstallManPage(XFree86,$(MANDIR))
 InstallGenManPage(XF86Config,$(FILEMANDIR),$(FILEMANSUFFIX))
 

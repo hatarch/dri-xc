@@ -1,8 +1,8 @@
-XCOMM $TOG: os2.cf /main/2 1997/08/05 08:51:25 kaleb $
+XCOMM $Xorg: os2.cf,v 1.3 2000/08/17 19:41:48 cpqbld Exp $
 
 
 
-XCOMM platform:  $XFree86: xc/config/cf/os2.cf,v 3.31 2000/11/30 23:29:57 dawes Exp $
+XCOMM platform:  $XFree86: xc/config/cf/os2.cf,v 3.33 2001/01/17 16:22:32 dawes Exp $
 
 #define OSName           OS/2
 #define OSVendor	 IBM
@@ -234,11 +234,6 @@ _NULLCMD_ = @ rem
 
 #ifndef ExtraFilesToClean
 # define ExtraFilesToClean 	*.~* *.exe *.dll *.obj *.lib *.map
-#endif
-
-#if CompressManPages
-#define CompressManCmd	gzip -n
-   COMPRESSMANCMD = CompressManCmd
 #endif
 
 #define ProgramTargetName(target)target.exe

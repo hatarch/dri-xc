@@ -1,4 +1,4 @@
-XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.2 2000/11/30 23:29:55 dawes Exp $
+XCOMM platform:  $XFree86: xc/config/cf/cygwin.cf,v 3.3 2001/01/12 19:28:24 dawes Exp $
 XCOMM
 XCOMM - changes since B20 Cygwin32 release
 XCOMM	- avoided tons of "not in XXX directory" messages;
@@ -75,7 +75,9 @@ XCOMM #define OSDefines	             -DSYSV -DSYSV386
 #define HasDlopen	        NO
 #define HasGnuMake		YES
 XCOMM #define ExtraLoaderDefines      DlopenHack
+#ifndef DefaultCCOptions
 #define DefaultCCOptions        -Wall
+#endif
 #define DefaultGcc2i386Opt      -O2 
 #define LibraryCDebugFlags      -O2
 #define UseGccMakeDepend	YES

@@ -1,4 +1,4 @@
-XCOMM platform:  $TOG: osf1.cf /main/74 1997/05/27 15:51:24 kaleb $
+XCOMM platform:  $Xorg: osf1.cf,v 1.3 2000/08/17 19:41:48 cpqbld Exp $
 /* only tested with Digital OSF/1 */
 
 #ifndef OSName
@@ -35,6 +35,9 @@ XCOMM operating system: OSName (OSMajorVersion.OSMinorVersion)
 #define ShLibDir		/usr/shlib
 #define SharedLibPex		NO  /* losing, no shared -lm */
 #endif
+
+#define InstallXloadSetGID	NO
+
 #define ThreadedX		ModernOSF1
 
 #if ThreadedX
