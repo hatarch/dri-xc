@@ -142,6 +142,7 @@ static void r200SetTexImages( r200ContextPtr rmesa,
       lastLevel = MAX2(firstLevel, lastLevel); /* need at least one level */
       log2Width = tObj->Image[firstLevel]->WidthLog2;
       log2Height = tObj->Image[firstLevel]->HeightLog2;
+      log2Depth = 0;
       break;
    case GL_TEXTURE_3D:
       firstLevel = tObj->BaseLevel;
@@ -153,6 +154,7 @@ static void r200SetTexImages( r200ContextPtr rmesa,
    case GL_TEXTURE_RECTANGLE_NV:
       firstLevel = lastLevel = 0;
       log2Width = log2Height = 1; /* ? */
+      log2Depth = 0;
       break;
    default:
       return;

@@ -25,9 +25,6 @@
  * 3DLabs Gamma driver.
  */
 
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "gamma_context.h"
 #include "gamma_vb.h"
 #include "gamma_tris.h"

@@ -69,7 +69,7 @@ int R128_DEBUG = (0
 
 /* Create the device specific context.
  */
-GLboolean r128CreateContext( Display *dpy, const __GLcontextModes *glVisual,
+GLboolean r128CreateContext( const __GLcontextModes *glVisual,
 			     __DRIcontextPrivate *driContextPriv,
                              void *sharedContextPrivate )
 {
@@ -97,7 +97,6 @@ GLboolean r128CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    driContextPriv->driverPrivate = rmesa;
    ctx = rmesa->glCtx;
 
-   rmesa->display = dpy;
    rmesa->driContext = driContextPriv;
    rmesa->driScreen = sPriv;
    rmesa->driDrawable = NULL;

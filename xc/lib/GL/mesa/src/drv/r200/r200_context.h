@@ -37,9 +37,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
-#include <X11/Xlibint.h>
 #include "dri_util.h"
-#include "xf86drm.h"
 #include "radeon_common.h"
 
 #include "macros.h"
@@ -586,8 +584,6 @@ struct r200_dma {
 };
 
 struct r200_dri_mirror {
-   Display *display;			/* X server display */
-
    __DRIcontextPrivate	*context;	/* DRI context */
    __DRIscreenPrivate	*screen;	/* DRI screen */
    __DRIdrawablePrivate	*drawable;	/* DRI drawable bound to this ctx */
@@ -896,11 +892,10 @@ static __inline GLuint r200PackColor( GLuint cpp,
 
 
 extern void r200DestroyContext( __DRIcontextPrivate *driContextPriv );
-extern GLboolean r200CreateContext( Display *dpy, 
-				    const __GLcontextModes *glVisual,
+extern GLboolean r200CreateContext( const __GLcontextModes *glVisual,
 				    __DRIcontextPrivate *driContextPriv,
 				    void *sharedContextPrivate);
-extern void r200SwapBuffers(Display *dpy, void *drawablePrivate);
+extern void r200SwapBuffers( __DRIdrawablePrivate *dPriv );
 extern GLboolean r200MakeCurrent( __DRIcontextPrivate *driContextPriv,
 				  __DRIdrawablePrivate *driDrawPriv,
 				  __DRIdrawablePrivate *driReadPriv );

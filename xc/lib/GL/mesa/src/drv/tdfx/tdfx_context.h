@@ -947,8 +947,7 @@ struct tdfx_context {
 
 
 extern GLboolean
-tdfxCreateContext( Display *dpy,
-                   const __GLcontextModes *mesaVis,
+tdfxCreateContext( const __GLcontextModes *mesaVis,
                    __DRIcontextPrivate *driContextPriv,
                    void *sharedContextPrivate );
 

@@ -26,7 +26,6 @@
  */
 /* $XFree86: xc/lib/GL/mesa/src/drv/mga/mgabuffers.c,v 1.11 2002/09/11 19:49:07 tsi Exp $ */
 
-#include <stdio.h>
 #include "mgacontext.h"
 #include "mgabuffers.h"
 #include "mgastate.h"
@@ -214,7 +213,7 @@ void mgaUpdateRects( mgaContextPtr mmesa, GLuint buffers )
 
 /*     fprintf(stderr, "%s\n", __FUNCTION__); */
 
-   DRI_VALIDATE_DRAWABLE_INFO(mmesa->display, mmesa->driScreen, driDrawable); 
+   DRI_VALIDATE_DRAWABLE_INFO(mmesa->driScreen, driDrawable); 
    mmesa->dirty_cliprects = 0;	
 
    if (mmesa->draw_buffer == MGA_FRONT)

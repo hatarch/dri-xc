@@ -34,7 +34,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  * Heavily based on the I810 driver, which was written by:
  *   Keith Whitwell <keith@tungstengraphics.com>
  */
-#include <stdio.h>
 
 #include "glheader.h"
 #include "context.h"

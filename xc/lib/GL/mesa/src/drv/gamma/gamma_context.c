@@ -65,7 +65,7 @@ static const struct gl_pipeline_stage *gamma_pipeline[] = {
    0,
 };
 
-GLboolean gammaCreateContext( Display *dpy, const __GLcontextModes *glVisual,
+GLboolean gammaCreateContext( const __GLcontextModes *glVisual,
 			     __DRIcontextPrivate *driContextPriv,
                      	     void *sharedContextPrivate)
 {
@@ -90,8 +90,6 @@ GLboolean gammaCreateContext( Display *dpy, const __GLcontextModes *glVisual,
       FREE(gmesa);
       return GL_FALSE;
    }
-
-   gmesa->display = dpy;
 
    gmesa->driContext = driContextPriv;
    gmesa->driScreen = sPriv;

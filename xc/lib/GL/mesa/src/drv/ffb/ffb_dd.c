@@ -26,10 +26,6 @@
  */
 
 #include "mtypes.h"
-
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "mm.h"
 #include "ffb_dd.h"
 #include "ffb_span.h"

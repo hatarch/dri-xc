@@ -255,7 +255,7 @@ static void radeonInitDriverFuncs( GLcontext *ctx )
 /* Create the device specific context.
  */
 static GLboolean
-radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
+radeonCreateContext( const __GLcontextModes *glVisual,
                      __DRIcontextPrivate *driContextPriv,
                      void *sharedContextPrivate)
 {
@@ -265,7 +265,6 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    GLcontext *ctx, *shareCtx;
    int i;
 
-   assert(dpy);
    assert(glVisual);
    assert(driContextPriv);
    assert(radeonScreen);
@@ -288,7 +287,6 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    driContextPriv->driverPrivate = rmesa;
 
    /* Init radeon context data */
-   rmesa->dri.display = dpy;
    rmesa->dri.context = driContextPriv;
    rmesa->dri.screen = sPriv;
    rmesa->dri.drawable = NULL; /* Set by XMesaMakeCurrent */
@@ -618,8 +616,7 @@ radeonInitDriver( __DRIscreenPrivate *sPriv )
  * data.
  */
 static GLboolean
-radeonCreateBuffer( Display *dpy,
-                    __DRIscreenPrivate *driScrnPriv,
+radeonCreateBuffer( __DRIscreenPrivate *driScrnPriv,
                     __DRIdrawablePrivate *driDrawPriv,
                     const __GLcontextModes *mesaVis,
                     GLboolean isPixmap )
@@ -653,10 +650,8 @@ radeonDestroyBuffer(__DRIdrawablePrivate *driDrawPriv)
 
 
 static void
-radeonSwapBuffers(Display *dpy, void *drawablePrivate)
+radeonSwapBuffers( __DRIdrawablePrivate *dPriv )
 {
-   __DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePrivate;
-   (void) dpy;
 
    if (dPriv->driContextPriv && dPriv->driContextPriv->driverPrivate) {
       radeonContextPtr rmesa;

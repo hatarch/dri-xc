@@ -35,6 +35,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "glheader.h"
 #include "imports.h"
+#include "light.h"
 #include "mmath.h"
 #include "mtypes.h"
 #include "enums.h"

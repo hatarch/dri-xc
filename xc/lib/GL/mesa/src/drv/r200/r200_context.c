@@ -290,7 +290,7 @@ static void add_debug_flags( const char *debug )
 
 /* Create the device specific context.
  */
-GLboolean r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
+GLboolean r200CreateContext( const __GLcontextModes *glVisual,
 			     __DRIcontextPrivate *driContextPriv,
 			     void *sharedContextPrivate)
 {
@@ -300,7 +300,6 @@ GLboolean r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    GLcontext *ctx, *shareCtx;
    int i, memPerUnit;
 
-   assert(dpy);
    assert(glVisual);
    assert(driContextPriv);
    assert(r200Screen);
@@ -323,7 +322,6 @@ GLboolean r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    driContextPriv->driverPrivate = rmesa;
 
    /* Init r200 context data */
-   rmesa->dri.display = dpy;
    rmesa->dri.context = driContextPriv;
    rmesa->dri.screen = sPriv;
    rmesa->dri.drawable = NULL; /* Set by XMesaMakeCurrent */
@@ -576,11 +574,8 @@ void r200DestroyContext( __DRIcontextPrivate *driContextPriv )
 
 
 void
-r200SwapBuffers(Display *dpy, void *drawablePrivate)
+r200SwapBuffers( __DRIdrawablePrivate *dPriv )
 {
-   __DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePrivate;
-   (void) dpy;
-
    if (dPriv->driContextPriv && dPriv->driContextPriv->driverPrivate) {
       r200ContextPtr rmesa;
       GLcontext *ctx;

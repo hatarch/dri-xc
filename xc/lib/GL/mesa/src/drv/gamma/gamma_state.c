@@ -24,7 +24,6 @@
  * 3DLabs Gamma driver
  */
 
-#include <X11/Xlibint.h>
 #include "gamma_context.h"
 #include "gamma_macros.h"
 #include "macros.h"

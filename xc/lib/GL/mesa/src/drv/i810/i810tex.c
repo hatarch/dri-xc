@@ -23,9 +23,6 @@
  */
 /* $XFree86: xc/lib/GL/mesa/src/drv/i810/i810tex.c,v 1.8 2002/02/22 21:33:04 dawes Exp $ */
 
-#include <stdlib.h>
-#include <stdio.h>
-
 #include "glheader.h"
 #include "mtypes.h"
 #include "imports.h"

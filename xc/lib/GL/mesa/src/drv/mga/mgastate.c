@@ -26,7 +26,6 @@
  */
 /* $XFree86: xc/lib/GL/mesa/src/drv/mga/mgastate.c,v 1.12 2002/02/22 21:44:55 dawes Exp $ */
 
-#include <stdio.h>
 
 #include "mtypes.h"
 #include "colormac.h"

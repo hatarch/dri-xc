@@ -38,8 +38,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *   Keith Whitwell <keith@tungstengraphics.com>
  */
 
-#include <stdio.h>
-#include <unistd.h>
+#include <unistd.h>  /* for usleep() */
 
 #include "glheader.h"
 #include "mtypes.h"

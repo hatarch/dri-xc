@@ -25,9 +25,6 @@
  *    David S. Miller <davem@redhat.com>
  */
 
-#include <stdio.h>
-#include <stdlib.h>
-
 #include "glheader.h"
 #include "mtypes.h"
 #include "macros.h"

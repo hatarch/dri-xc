@@ -60,6 +60,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #ifdef GLX_DIRECT_RENDERING
 
 #include <assert.h>
+#include <stdarg.h>
 #include <unistd.h>
 #include <X11/Xlibint.h>
 #include <Xext.h>
@@ -485,7 +486,7 @@ static Bool driBindContext2(Display *dpy, int scrn,
     */
     if (!pdp->pStamp || *pdp->pStamp != pdp->lastStamp) {
 	DRM_SPINLOCK(&psp->pSAREA->drawable_lock, psp->drawLockID);
-	__driUtilUpdateDrawableInfo(dpy, scrn, pdp);
+	__driUtilUpdateDrawableInfo(pdp);
 	DRM_SPINUNLOCK(&psp->pSAREA->drawable_lock, psp->drawLockID);
     }
 
@@ -585,8 +586,7 @@ static Bool driBindContext(Display *dpy, int scrn,
  * info.
  */
 void
-__driUtilUpdateDrawableInfo(Display *dpy, int scrn,
-                            __DRIdrawablePrivate *pdp)
+__driUtilUpdateDrawableInfo(__DRIdrawablePrivate *pdp)
 {
     __DRIscreenPrivate *psp;
     __DRIcontextPrivate *pcp = pdp->driContextPriv;
@@ -612,7 +612,7 @@ __driUtilUpdateDrawableInfo(Display *dpy, int scrn,
 
     DRM_SPINUNLOCK(&psp->pSAREA->drawable_lock, psp->drawLockID);
 
-    if (!XF86DRIGetDrawableInfo(dpy, scrn, pdp->draw,
+    if (!XF86DRIGetDrawableInfo(pdp->display, pdp->screen, pdp->draw,
 				&pdp->index, &pdp->lastStamp,
 				&pdp->x, &pdp->y, &pdp->w, &pdp->h,
 				&pdp->numClipRects, &pdp->pClipRects,
@@ -634,6 +634,17 @@ __driUtilUpdateDrawableInfo(Display *dpy, int scrn,
 }
 
 /*****************************************************************/
+
+/*
+ * Called directly from glXSwapBuffers().
+ */
+static void driSwapBuffers( Display *dpy, void *drawablePrivate )
+{
+   __DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePrivate;
+   dPriv->swapBuffers(dPriv);
+   (void) dpy;
+}
+
 
 /*
  * This is called via __DRIscreenRec's createDrawable pointer.
@@ -681,6 +692,8 @@ static void *driCreateDrawable(Display *dpy, int scrn, GLXDrawable draw,
     pdp->numBackClipRects = 0;
     pdp->pClipRects = NULL;
     pdp->pBackClipRects = NULL;
+    pdp->display = dpy;
+    pdp->screen = scrn;
 
     if (!(pDRIScreen = __glXFindDRIScreen(dpy, scrn))) {
 	(void)XF86DRIDestroyDrawable(dpy, scrn, pdp->draw);
@@ -701,14 +714,15 @@ static void *driCreateDrawable(Display *dpy, int scrn, GLXDrawable draw,
     /* convert GLXvisualConfig struct to GLcontextModes struct */
     __glXFormatGLModes(&modes, config);
 
-    if (!(*psp->DriverAPI.CreateBuffer)(dpy, psp, pdp, &modes, isPixmap)) {
+    if (!(*psp->DriverAPI.CreateBuffer)(psp, pdp, &modes, isPixmap)) {
        (void)XF86DRIDestroyDrawable(dpy, scrn, pdp->draw);
        Xfree(pdp);
        return NULL;
     }
 
     pdraw->destroyDrawable = driDestroyDrawable;
-    pdraw->swapBuffers = psp->DriverAPI.SwapBuffers;
+    pdraw->swapBuffers = driSwapBuffers;  /* called by glXSwapBuffers() */
+    pdp->swapBuffers = psp->DriverAPI.SwapBuffers;
 
     return (void *) pdp;
 }
@@ -846,7 +860,7 @@ static void *driCreateContext(Display *dpy, XVisualInfo *vis,
 
     __glXFormatGLModes(&modes, config);
     shareCtx = pshare ? pshare->driverPrivate : NULL;
-    if (!(*psp->DriverAPI.CreateContext)(dpy, &modes, pcp, shareCtx)) {
+    if (!(*psp->DriverAPI.CreateContext)(&modes, pcp, shareCtx)) {
         (void)XF86DRIDestroyContext(dpy, vis->screen, pcp->contextID);
         Xfree(pcp);
         return NULL;
@@ -994,6 +1008,20 @@ __driUtilCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
 				    &psp->ddxPatch,
 				    &driverName)) {
         fprintf(stderr, "libGL error: XF86DRIGetClientDriverName failed\n");
+	(void)drmClose(psp->fd);
+	Xfree(psp);
+	(void)XF86DRICloseConnection(dpy, scrn);
+	return NULL;
+    }
+
+    /*
+     * Get the DRI X extension version.
+     */
+    if (!XF86DRIQueryVersion(dpy,
+			     &psp->driMajor,
+			     &psp->driMinor,
+			     &psp->driPatch)) {
+        fprintf(stderr, "libGL error: XF86DRIQueryVersion failed\n");
 	(void)drmClose(psp->fd);
 	Xfree(psp);
 	(void)XF86DRICloseConnection(dpy, scrn);
