@@ -861,6 +861,7 @@ static void tdfxDDSetReadBuffer( GLcontext *ctx,
 /* This routine is used in managing the lock state, and therefore can't lock */
 void tdfxEmitScissorLocked( tdfxContextPtr fxMesa )
 {
+#if 0
    GLcontext *ctx = fxMesa->glCtx;
    int xmin, xmax, ymin, ymax;
 
@@ -911,6 +912,7 @@ void tdfxEmitScissorLocked( tdfxContextPtr fxMesa )
       ymax = ymin;
 
    FX_grClipWindow_NoLock( xmin, ymin, xmax, ymax );
+#endif
 }
 
 
@@ -1052,6 +1054,7 @@ void tdfxUpdateWindowLocked( tdfxContextPtr fxMesa )
 	 fxMesa->screen_height - fxMesa->y_offset - fxMesa->height;
    }
 
+#if 0
    switch ( dPriv->numClipRects ) {
    case 0:
       fxMesa->Scissor.minX = dPriv->x;
@@ -1072,6 +1075,7 @@ void tdfxUpdateWindowLocked( tdfxContextPtr fxMesa )
    default:
       fxMesa->needClip = 1;
    }
+#endif
 }
 
 

@@ -33,9 +33,9 @@ static __inline void tdfx_draw_triangle( tdfxContextPtr fxMesa,
 					 tdfxVertex *v2 )
 {
 #if 1
-   LOCK_HARDWARE( fxMesa );
+   BEGIN_CLIP_LOOP( fxMesa );
    grDrawTriangle( v0, v1, v2 );
-   UNLOCK_HARDWARE( fxMesa );
+   END_CLIP_LOOP( fxMesa );
 #else
    int vertsize = fxMesa->vertsize;
    CARD32 *vb = tdfxAllocVertexDwords( fxMesa, 3 * vertsize, GR_TRIANGLES );

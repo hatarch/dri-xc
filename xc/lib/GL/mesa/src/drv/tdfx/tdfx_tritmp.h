@@ -198,9 +198,9 @@ static void TAG(quad)( GLcontext *ctx, GLuint e0,
    }
 #endif
 
-   LOCK_HARDWARE( fxMesa );
+   BEGIN_CLIP_LOOP( fxMesa );
    grDrawVertexArray( GR_TRIANGLE_FAN, 4, v );
-   UNLOCK_HARDWARE( fxMesa );
+   END_CLIP_LOOP( fxMesa );
 
 #if (IND & TDFX_OFFSET_BIT)
    v[0]->v.z = z[0];

@@ -93,7 +93,7 @@ extern void tdfxGetLock( tdfxContextPtr fxMesa );
   so it is not self contained and doesn't have the nice single
   statement semantics of most macros
 */
-#if 0
+
 #define BEGIN_CLIP_LOOP(fxMesa)					\
   do {								\
     __DRIdrawablePrivate *dPriv = fxMesa->driDrawable;		\
@@ -101,29 +101,15 @@ extern void tdfxGetLock( tdfxContextPtr fxMesa );
     LOCK_HARDWARE( fxMesa );					\
     _nc = dPriv->numClipRects;					\
     while ( _nc-- ) {						\
-      if ( fxMesa->needClip ) {					\
-        fxMesa->clipMinX = dPriv->pClipRects[_nc].x1;		\
-        fxMesa->clipMaxX = dPriv->pClipRects[_nc].x2;		\
-        fxMesa->clipMinY = dPriv->pClipRects[_nc].y1;		\
-        fxMesa->clipMaxY = dPriv->pClipRects[_nc].y2;		\
-        tdfxEmitScissorLocked( fxMesa );			\
-      }
+      grClipWindow(dPriv->pClipRects[_nc].x1,			\
+          fxMesa->screen_height - dPriv->pClipRects[_nc].y2,	\
+          dPriv->pClipRects[_nc].x2,				\
+          fxMesa->screen_height - dPriv->pClipRects[_nc].y1);
 
 #define END_CLIP_LOOP( fxMesa )					\
     }								\
     UNLOCK_HARDWARE( fxMesa );					\
   } while (0)
-
-#else
-
-#define BEGIN_CLIP_LOOP(fxMesa)					\
-  do {								\
-    LOCK_HARDWARE( fxMesa );					\
-
-#define END_CLIP_LOOP( fxMesa )					\
-    UNLOCK_HARDWARE( fxMesa );					\
-  } while (0)
-#endif
 
 #endif /* GLX_DIRECT_RENDERING */
 

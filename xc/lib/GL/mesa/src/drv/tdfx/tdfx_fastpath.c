@@ -32,8 +32,13 @@ struct tdfx_fast_tab {
 #define POINT(x)   tdfx_draw_point( fxMesa, &vert[x], psize )
 #define LINE(x,y)  tdfx_draw_line( fxMesa, &vert[x], &vert[y], lwidth )
 
-#define TRI(x,y,z) \
-   grDrawTriangle( &vert[x], &vert[y], &vert[z] )
+#define TRI(x,y,z)							\
+do {									\
+   BEGIN_CLIP_LOOP(fxMesa);						\
+   grDrawTriangle( &vert[x], &vert[y], &vert[z] );			\
+   END_CLIP_LOOP(fxMesa);						\
+} while (0)
+
 
 #define INDIRECT_TRI(x,y,z)						\
 do {									\
