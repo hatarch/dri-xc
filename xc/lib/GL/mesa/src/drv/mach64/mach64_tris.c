@@ -46,8 +46,6 @@
 #include "mach64_vb.h"
 #include "mach64_ioctl.h"
 
-/*#define MACH64_USE_DMA*/
-
 static const GLuint hw_prim[GL_POLYGON+1] = {
    MACH64_PRIM_POINTS,
    MACH64_PRIM_LINES,
@@ -73,31 +71,7 @@ static void mach64RenderPrimitive( GLcontext *ctx, GLenum prim );
  ***********************************************************************/
 
 #if defined(USE_X86_ASM)
-#define COPY_DWORDS( j, vb, vertsize, v )				\
-do {									\
-	int __tmp;							\
-	__asm__ __volatile__( "rep ; movsl"				\
-			      : "=%c" (j), "=D" (vb), "=S" (__tmp)	\
-			      : "0" (vertsize),				\
-			        "D" ((long)vb),				\
-			        "S" ((long)v) );			\
-} while (0)
-#else
-#define COPY_DWORDS( j, vb, vertsize, v )				\
-do {									\
-   Gluint coloroffset = (vertsize > 4) ? 4: 3;				\
-   for ( j = 0 ; j < vertsize ; j++ ) {					\
-       if (j!=coloroffset)						\
-          LE32_OUT( &vb[j], ((GLuint *)v)[j] );				\
-       else								\
-          vb[j] = ((GLuint *)v)[j];					\
-   }									\
-   vb += vertsize;							\
-} while (0)
-#endif
-
-#if defined(USE_X86_ASM)
-#define COPY_VERTEX( vb, vertsize, v, n )				\
+#define DO_COPY_VERTEX( vb, vertsize, v, n, m )				\
 do {									\
    register const CARD32 *__p __asm__( "esi" ) = (CARD32 *)v;		\
    register int __s __asm__( "ecx" ) = vertsize;			\
@@ -108,14 +82,14 @@ do {									\
 			    : "0" (vb), "1" (__p) );			\
       __s -= 3;								\
    }									\
-   *vb++ = ((__s - 1) << 16) |						\
-   	   (ADRINDEX( MACH64_VERTEX_##n##_X_Y ) - (__s - 1) );		\
+   *vb++ = ((__s - 1 + m) << 16) |					\
+   	   (ADRINDEX( MACH64_VERTEX_##n##_X_Y ) - (__s - 1) );	\
    __asm__ __volatile__( "rep ; movsl"					\
 			 : "=%c" (__s), "=D" (vb), "=S" (__p)		\
 			 : "0" (__s), "1" (vb), "2" (__p) );		\
 } while (0)
 #else
-#define COPY_VERTEX( vb, vertsize, v, n )				\
+#define DO_COPY_VERTEX( vb, vertsize, v, n, m )				\
 do {									\
    CARD32 *__p = (CARD32 *)v;						\
    int __s = vertsize;							\
@@ -127,13 +101,17 @@ do {									\
       *vb++ = *__p++;							\
       __s -= 3;								\
    }									\
-   LE32_OUT( vb++, ((__s - 1) << 16) |					\
+   LE32_OUT( vb++, ((__s - 1 + m) << 16) |				\
 	           (ADRINDEX( MACH64_VERTEX_##n##_X_Y ) - (__s - 1)) );	\
    while ( __s-- ) {							\
       *vb++ = *__p++;							\
    }									\
 } while (0)
 #endif
+
+#define COPY_VERTEX( vb, vertsize, v, n )	DO_COPY_VERTEX( vb, vertsize, v, n, 0 )
+#define COPY_VERTEX_OOA( vb, vertsize, v, n )	DO_COPY_VERTEX( vb, vertsize, v, n, 1 )
+
 
 static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
 				       mach64VertexPtr v0,
@@ -149,7 +127,7 @@ static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
    GLuint xy;
    const GLuint xyoffset = vertsize - 1;
    GLint xx[3], yy[3]; /* 2 fractional bits for hardware */
-   unsigned vbsiz = (vertsize + (vertsize > 7 ? 2 : 1)) * 4 + 4;
+   unsigned vbsiz = (vertsize + (vertsize > 7 ? 2 : 1)) * 4 + 2;
    CARD32 *vb, *vbchk;
 
    if ( MACH64_DEBUG & DEBUG_VERBOSE_PRIMS ) {
@@ -195,9 +173,7 @@ static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
 
    COPY_VERTEX( vb, vertsize, v0, 1 );
    COPY_VERTEX( vb, vertsize, v1, 2 );
-   COPY_VERTEX( vb, vertsize, v3, 3 );
-
-   LE32_OUT( vb++, ADRINDEX( MACH64_ONE_OVER_AREA_UC ) );
+   COPY_VERTEX_OOA( vb, vertsize, v3, 3 );
    LE32_OUT( vb++, *(CARD32 *)&ooa );
 
    xy = LE32_IN( &v2->ui[xyoffset] );
@@ -209,9 +185,7 @@ static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
    
    ooa = 16.0 / a;
    
-   COPY_VERTEX( vb, vertsize, v2, 1 );
-   
-   LE32_OUT( vb++, ADRINDEX( MACH64_ONE_OVER_AREA_UC ) );
+   COPY_VERTEX_OOA( vb, vertsize, v2, 1 );
    LE32_OUT( vb++, *(CARD32 *)&ooa );
 
    assert( vb == vbchk );
@@ -461,7 +435,7 @@ static __inline void mach64_draw_triangle( mach64ContextPtr mmesa,
    GLuint xy;
    const GLuint xyoffset = vertsize - 1;
    GLint xx[3], yy[3]; /* 2 fractional bits for hardware */
-   unsigned vbsiz = (vertsize + (vertsize > 7 ? 2 : 1)) * 3 + 2;
+   unsigned vbsiz = (vertsize + (vertsize > 7 ? 2 : 1)) * 3 + 1;
    CARD32 *vb, *vbchk;
 
    if ( MACH64_DEBUG & DEBUG_VERBOSE_PRIMS ) {
@@ -505,9 +479,7 @@ static __inline void mach64_draw_triangle( mach64ContextPtr mmesa,
 
    COPY_VERTEX( vb, vertsize, v0, 1 );
    COPY_VERTEX( vb, vertsize, v1, 2 );
-   COPY_VERTEX( vb, vertsize, v2, 3 );
-
-   LE32_OUT( vb++, ADRINDEX( MACH64_ONE_OVER_AREA_UC ) );
+   COPY_VERTEX_OOA( vb, vertsize, v2, 3 );
    LE32_OUT( vb++, *(CARD32 *)&ooa );
 
    assert( vb == vbchk );
@@ -711,7 +683,7 @@ static __inline void mach64_draw_line( mach64ContextPtr mmesa,
    const GLuint xyoffset = vertsize - 1;
    GLint x0, y0, x1, y1;
    GLint dx, dy, ix, iy;
-   unsigned vbsiz = (vertsize + (vertsize > 7 ? 2 : 1)) * 4 + 4;
+   unsigned vbsiz = (vertsize + (vertsize > 7 ? 2 : 1)) * 4 + 2;
    CARD32 *vb, *vbchk;
 
    if ( MACH64_DEBUG & DEBUG_VERBOSE_PRIMS ) {
@@ -763,17 +735,13 @@ static __inline void mach64_draw_line( mach64ContextPtr mmesa,
    LE32_OUT( pxy1, (( x1 - ix ) << 16) | (( y1 - iy ) & 0xffff) );
    COPY_VERTEX( vb, vertsize, v1, 2 );
    LE32_OUT( pxy0, (( x0 + ix ) << 16) | (( y0 + iy ) & 0xffff) );
-   COPY_VERTEX( vb, vertsize, v0, 3 );
-
-   LE32_OUT( vb++, ADRINDEX( MACH64_ONE_OVER_AREA_UC ) );
+   COPY_VERTEX_OOA( vb, vertsize, v0, 3 );
    LE32_OUT( vb++, *(CARD32 *)&ooa );
-
-   LE32_OUT( pxy1, (( x1 + ix ) << 16) | (( y1 + iy ) & 0xffff) );
-   COPY_VERTEX( vb, vertsize, v1, 1 );
 
    ooa = -ooa;
    
-   LE32_OUT( vb++, ADRINDEX( MACH64_ONE_OVER_AREA_UC ) );
+   LE32_OUT( pxy1, (( x1 + ix ) << 16) | (( y1 + iy ) & 0xffff) );
+   COPY_VERTEX_OOA( vb, vertsize, v1, 1 );
    LE32_OUT( vb++, *(CARD32 *)&ooa );
 
    *pxy0 = xy0old;
@@ -1002,7 +970,7 @@ static __inline void mach64_draw_point( mach64ContextPtr mmesa,
    GLuint xyold, xy;
    const GLuint xyoffset = vertsize - 1;
    GLint x, y;
-   unsigned vbsiz = (vertsize + (vertsize > 7 ? 2 : 1)) * 4 + 4;
+   unsigned vbsiz = (vertsize + (vertsize > 7 ? 2 : 1)) * 4 + 2;
    CARD32 *vb, *vbchk;
 
    if ( MACH64_DEBUG & DEBUG_VERBOSE_PRIMS ) {
@@ -1030,17 +998,13 @@ static __inline void mach64_draw_point( mach64ContextPtr mmesa,
    LE32_OUT( pxy, (( x + sz ) << 16) | (( y - sz ) & 0xffff) );
    COPY_VERTEX( vb, vertsize, v0, 2 );
    LE32_OUT( pxy, (( x - sz ) << 16) | (( y + sz ) & 0xffff) );
-   COPY_VERTEX( vb, vertsize, v0, 3 );
-
-   LE32_OUT( vb++, ADRINDEX( MACH64_ONE_OVER_AREA_UC ) );
+   COPY_VERTEX_OOA( vb, vertsize, v0, 3 );
    LE32_OUT( vb++, *(CARD32 *)&ooa );
 
-   LE32_OUT( pxy, (( x + sz ) << 16) | (( y + sz ) & 0xffff) );
-   COPY_VERTEX( vb, vertsize, v0, 1 );
-   
    ooa = -ooa;
    
-   LE32_OUT( vb++, ADRINDEX( MACH64_ONE_OVER_AREA_UC ) );
+   LE32_OUT( pxy, (( x + sz ) << 16) | (( y + sz ) & 0xffff) );
+   COPY_VERTEX_OOA( vb, vertsize, v0, 1 );
    LE32_OUT( vb++, *(CARD32 *)&ooa );
 
    *pxy = xyold;
@@ -1614,25 +1578,98 @@ static void mach64RenderClippedLine( GLcontext *ctx, GLuint ii, GLuint jj )
    tnl->Driver.Render.Line( ctx, ii, jj );
 }
 
-#ifdef MACH64_USE_DMA
+#if MACH64_NATIVE_VTXFMT
 static void mach64FastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 					 GLuint n )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT( ctx );
-   GLuint vertsize = mmesa->vertex_size;
-   GLuint *vb = mach64AllocDmaLow( mmesa, (n-2) * 3 * 4 * vertsize );
+   const GLuint vertsize = mmesa->vertex_size;
+   GLint a;
+   GLfloat ooa;
+   GLuint xy;
+   const GLuint xyoffset = vertsize - 1;
+   GLint xx[3], yy[3]; /* 2 fractional bits for hardware */
+   unsigned vbsiz = (vertsize + (vertsize > 7 ? 2 : 1)) * n + (n-2);
+   CARD32 *vb, *vbchk;
    GLubyte *mach64verts = (GLubyte *)mmesa->verts;
    const GLuint shift = mmesa->vertex_stride_shift;
-   const GLuint *start = (const GLuint *)VERT(elts[0]);
-   int i,j;
+   mach64VertexPtr v0, v1, v2;
+   int i;
+   
+   v0 = (mach64VertexPtr)VERT(elts[1]);
+   v1 = (mach64VertexPtr)VERT(elts[2]);
+   v2 = (mach64VertexPtr)VERT(elts[0]);
+      
+   xy = LE32_IN( &v0->ui[xyoffset] );
+   xx[0] = (GLshort)( xy >> 16 );
+   yy[0] = (GLshort)( xy & 0xffff );
+   
+   xy = LE32_IN( &v1->ui[xyoffset] );
+   xx[1] = (GLshort)( xy >> 16 );
+   yy[1] = (GLshort)( xy & 0xffff );
+   
+   xy = LE32_IN( &v2->ui[xyoffset] );
+   xx[2] = (GLshort)( xy >> 16 );
+   yy[2] = (GLshort)( xy & 0xffff );
+	   
+   a = (xx[0] - xx[2]) * (yy[1] - yy[2]) -
+       (yy[0] - yy[2]) * (xx[1] - xx[2]);
 
-   mmesa->num_verts += (n-2) * 3;
-
-   for (i = 2 ; i < n ; i++) {
-      COPY_DWORDS( j, vb, vertsize, (mach64VertexPtr) VERT(elts[i-1]) );
-      COPY_DWORDS( j, vb, vertsize, (mach64VertexPtr) VERT(elts[i]) );
-      COPY_DWORDS( j, vb, vertsize, (mach64VertexPtr) start );
+   if ( (mmesa->backface_sign &&
+	((a < 0 && !signbit( mmesa->backface_sign )) || 
+	(a > 0 && signbit( mmesa->backface_sign )))) ) {
+      /* cull polygon */
+      if ( MACH64_DEBUG & DEBUG_VERBOSE_PRIMS )
+	 fprintf(stderr,"Polygon culled\n");
+      return;
    }
+   
+   ooa = 16.0 / a;
+   
+   vb = (CARD32 *)mach64AllocDmaLow( mmesa, vbsiz * sizeof(CARD32) );
+   vbchk = vb + vbsiz;
+
+   COPY_VERTEX( vb, vertsize, v0, 1 );
+   COPY_VERTEX( vb, vertsize, v1, 2 );
+   COPY_VERTEX_OOA( vb, vertsize, v2, 3 );
+   LE32_OUT( vb++, *(CARD32 *)&ooa );
+
+   i = 3;
+   while (1) {
+      if (i >= n)
+	 break;
+      v0 = (mach64VertexPtr)VERT(elts[i]);
+      i++;
+
+      xy = LE32_IN( &v0->ui[xyoffset] );
+      xx[0] = (GLshort)( xy >> 16 );
+      yy[0] = (GLshort)( xy & 0xffff );
+	      
+      a = (xx[0] - xx[2]) * (yy[1] - yy[2]) -
+	  (yy[0] - yy[2]) * (xx[1] - xx[2]);
+      ooa = 16.0 / a;
+   
+      COPY_VERTEX_OOA( vb, vertsize, v0, 1 );
+      LE32_OUT( vb++, *(CARD32 *)&ooa );
+      
+      if (i >= n)
+	 break;
+      v1 = (mach64VertexPtr)VERT(elts[i]);
+      i++;
+
+      xy = LE32_IN( &v1->ui[xyoffset] );
+      xx[1] = (GLshort)( xy >> 16 );
+      yy[1] = (GLshort)( xy & 0xffff );
+	      
+      a = (xx[0] - xx[2]) * (yy[1] - yy[2]) -
+	  (yy[0] - yy[2]) * (xx[1] - xx[2]);
+      ooa = 16.0 / a;
+   
+      COPY_VERTEX_OOA( vb, vertsize, v1, 2 );
+      LE32_OUT( vb++, *(CARD32 *)&ooa );
+   }
+
+   assert( vb == vbchk );
 }
 #else
 static void mach64FastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
@@ -1652,7 +1689,7 @@ static void mach64FastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 			    );
    }
 }
-#endif /* MACH64_USE_DMA */
+#endif /* MACH64_NATIVE_VTXFMT */
 
 /**********************************************************************/
 /*                    Choose render functions                         */

@@ -1135,8 +1135,7 @@ void mach64DDInitState( mach64ContextPtr mmesa )
    mmesa->setup.gui_traj_cntl = (MACH64_DST_X_LEFT_TO_RIGHT |
 				 MACH64_DST_Y_TOP_TO_BOTTOM);
 
-   mmesa->setup.setup_cntl = (MACH64_DONT_START_ANY |
-			      MACH64_FLAT_SHADE_OFF |
+   mmesa->setup.setup_cntl = (MACH64_FLAT_SHADE_OFF |
 			      MACH64_SOLID_MODE_OFF |
 			      MACH64_LOG_MAX_INC_ADJ);
    mmesa->setup.setup_cntl = 0;
