@@ -1036,33 +1036,35 @@ ATIMach64Sync
 )
 {
     ATIPtr pATI = ATIPTR(pScreenInfo);
+
 #ifdef XF86DRI
-    ATIHWPtr pATIHW = &pATI->NewHW;
+    if (pATI->directRenderingEnabled) {
+	ATIHWPtr pATIHW = &pATI->NewHW;
 
-    ATIDRIWaitForIdle(pATI);
+	ATIDRIWaitForIdle(pATI);
 
-    outr( BUS_CNTL, pATIHW->bus_cntl );
-    outr( SRC_CNTL, pATIHW->src_cntl );
+	outr( BUS_CNTL, pATIHW->bus_cntl );
 
-    outf( DST_OFF_PITCH, pATIHW->dst_off_pitch );
-    outf( SRC_OFF_PITCH, pATIHW->src_off_pitch );
-    outf( DP_SRC, pATIHW->dp_src );
-    outf( DP_MIX, pATIHW->dp_mix );
-    outf( DP_FRGD_CLR,  pATIHW->dp_frgd_clr );
-    outf( DP_WRITE_MASK, pATIHW->dp_write_mask );
-    outf( DP_PIX_WIDTH, pATIHW->dp_pix_width );
-    outf( CLR_CMP_CNTL, pATIHW->clr_cmp_cntl );
-    outf( ALPHA_TST_CNTL, 0 );
-    outf( Z_CNTL, 0 );
-    outf( SCALE_3D_CNTL, 0 );
-    outf( SC_LEFT_RIGHT,
-	  SetWord(pATIHW->sc_right, 1) | SetWord(pATIHW->sc_left, 0) );
-    outf( SC_TOP_BOTTOM,
-	  SetWord(pATIHW->sc_bottom, 1) | SetWord(pATIHW->sc_top, 0) );
-    ATIMach64WaitForIdle(pATI);
-#else
-    ATIMach64WaitForIdle(pATI);
+	outf( SRC_CNTL, pATIHW->src_cntl );
+	outf( DST_OFF_PITCH, pATIHW->dst_off_pitch );
+	outf( SRC_OFF_PITCH, pATIHW->src_off_pitch );
+	outf( DP_SRC, pATIHW->dp_src );
+	outf( DP_MIX, pATIHW->dp_mix );
+	outf( DP_FRGD_CLR,  pATIHW->dp_frgd_clr );
+	outf( DP_WRITE_MASK, pATIHW->dp_write_mask );
+	outf( DP_PIX_WIDTH, pATIHW->dp_pix_width );
+	outf( CLR_CMP_CNTL, pATIHW->clr_cmp_cntl );
+	outf( ALPHA_TST_CNTL, 0 );
+	outf( Z_CNTL, 0 );
+	outf( SCALE_3D_CNTL, 0 );
+	outf( SC_LEFT_RIGHT,
+	      SetWord(pATIHW->sc_right, 1) | SetWord(pATIHW->sc_left, 0) );
+	outf( SC_TOP_BOTTOM,
+	      SetWord(pATIHW->sc_bottom, 1) | SetWord(pATIHW->sc_top, 0) );
+    }
 #endif
+
+    ATIMach64WaitForIdle(pATI);
 
     if (pATI->OptionMMIOCache)
     {
