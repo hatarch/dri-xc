@@ -359,7 +359,10 @@ static void mgaUpdateTextureEnvG400( GLcontext *ctx, int unit )
 		  TD0_alpha_sel_mul);
       break;
    case GL_DECAL:
-      if (unit == 0) 
+      if (tObj->Image[0]->Format == GL_RGB) 
+	 *reg = (TD0_color_sel_arg1 |
+		 TD0_alpha_sel_arg1 );
+      else if (unit == 0) 
 	 *reg = (TD0_color_arg2_diffuse | 
 		 TD0_color_alpha_currtex |
 		 TD0_color_alpha2inv_enable |
