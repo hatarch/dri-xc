@@ -460,11 +460,6 @@ static void r200TexEnv( GLcontext *ctx, GLenum target,
       bias = CLAMP( bias, -16.0, 16.0 );
       b = (int)(bias * fixed_one) & R200_LOD_BIAS_MASK;
       
-	 fprintf(stderr, "%s: Bias: %f b: 0x%x was 0x%x\n",
-		 __FUNCTION__,
-		 bias, b,
-		 rmesa->hw.tex[unit].cmd[TEX_PP_TXFORMAT_X] );
-
       if ( (rmesa->hw.tex[unit].cmd[TEX_PP_TXFORMAT_X] & R200_LOD_BIAS_MASK) != b ) {
 	 R200_STATECHANGE( rmesa, tex[unit] );
 	 rmesa->hw.tex[unit].cmd[TEX_PP_TXFORMAT_X] &= ~R200_LOD_BIAS_MASK;
