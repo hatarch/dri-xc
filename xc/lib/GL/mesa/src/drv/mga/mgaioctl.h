@@ -16,9 +16,9 @@ mgaUI32 *mgaAllocVertexDwords( mgaContextPtr mmesa, int dwords );
 
 void mgaGetILoadBufferLocked( mgaContextPtr mmesa );
 
+
 void mgaFireILoadLocked( mgaContextPtr mmesa, 
-			 GLuint x, GLuint y, GLuint width, GLuint height, 
-			 GLuint offset, GLuint maccess );
+			 GLuint offset, GLuint length );
 
 void mgaWaitAgeLocked( mgaContextPtr mmesa, int age );
 void mgaWaitAge( mgaContextPtr mmesa, int age );

@@ -419,7 +419,7 @@ static void mgaUploadSubImageLocked( mgaContextPtr mmesa,
 	int		dwords;
         int		offset;
 	struct gl_texture_image *image;
-	int		texelBytes, texelsPerDword, texelMaccess;
+	int		texelBytes, texelsPerDword, texelMaccess, length;
 
 	if ( level < 0 || level >= MGA_TEX_MAXLEVELS ) {
 		mgaMsg( 1, "mgaUploadSubImage: bad level: %i\n", level );
@@ -459,6 +459,7 @@ static void mgaUploadSubImageLocked( mgaContextPtr mmesa,
 	 * to hardware XY addressing limits, so we will need to
 	 * linearly upload all modified rows.
 	 */
+#if 0
 	if ( image->Width < 32 ) {
 		x = 0;
 		width = image->Width * height;
@@ -472,6 +473,7 @@ static void mgaUploadSubImageLocked( mgaContextPtr mmesa,
 			width = texelsPerDword;
 		}
 	} else {
+#endif
 		/* pad the size out to dwords.  The image is a pointer
 		   to the entire image, so we can safely reference
 		   outside the x,y,width,height bounds if we need to */
@@ -479,8 +481,9 @@ static void mgaUploadSubImageLocked( mgaContextPtr mmesa,
 		x2 = (x2 + (texelsPerDword-1)) & ~(texelsPerDword-1);	
 		x = (x + (texelsPerDword-1)) & ~(texelsPerDword-1);
 		width = x2 - x;
+#if 0
 	}
-    
+#endif
 	/* we may not be able to upload the entire texture in one
 	   batch due to register limits or dma buffer limits.
 	   Recursively split it up. */
@@ -503,27 +506,39 @@ static void mgaUploadSubImageLocked( mgaContextPtr mmesa,
 	/* bump the performance counter */
 	mgaglx.c_textureSwaps += ( dwords << 2 );
 	
-	
+   	length = dwords * 4;
 
-#if 0
 	/* Fill in the secondary buffer with properly converted texels
 	 * from the mesa buffer.  Iload seems broken with IRQ dma.
 	 */
-	mgaGetILoadBuffer( mmesa );
-	mgaConvertTexture( (mgaUI32 *)mmesa->iload_buffer->address, 
-			   texelBytes, image, x, y, width, height ); 
-	mgaFireILoadLocked( mmesa, x, y, width, height, dstorg, texelMaccess );
-#else
+   	if(t->heap == MGA_CARD_HEAP/* && length > 256   && 0 */ ) {
+	   mgaGetILoadBufferLocked( mmesa );
+	   mgaConvertTexture( (mgaUI32 *)mmesa->iload_buffer->address, 
+			     texelBytes, image, x, y, width, height ); 
+	   if(length < 64) length = 64;
+	   fprintf(stderr, "TexelBytes : %d, offset: %d, length : %d\n",
+		   texelBytes,
+		   mmesa->mgaScreen->textureOffset[t->heap] +
+		   offset + 
+		   y * width * 4/texelsPerDword,
+		   length);
+	   
+	   mgaFireILoadLocked( mmesa, 
+			      mmesa->mgaScreen->textureOffset[t->heap] +
+			      offset + 
+			      y * width * 4/texelsPerDword,
+			      length);
+	} else {
  	/* This works, is slower for uploads to card space and needs
 	 * additional synchronization with the dma stream.
 	 */
-	mgaConvertTexture( (mgaUI32 *)(mmesa->mgaScreen->texVirtual[t->heap] + 
-				       offset + 
-				       y * width * 4/texelsPerDword), 
-			   texelBytes, image, x, y, width, height ); 
-#endif
+	   mgaConvertTexture( (mgaUI32 *)
+			      (mmesa->mgaScreen->texVirtual[t->heap] + 
+					  offset + 
+					  y * width * 4/texelsPerDword), 
+			     texelBytes, image, x, y, width, height ); 
+	}
 }
-
 
 
 static void mgaUploadTexLevel( mgaContextPtr mmesa, 
