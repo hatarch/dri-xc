@@ -65,8 +65,8 @@ typedef struct {
    unsigned int pitch_bits;
 } drmCompatI810Init;
 
-Bool drmI810CleanupDma(int driSubFD);
-Bool drmI810InitDma(int driSubFD, drmCompatI810Init *info );
+extern Bool drmI810CleanupDma(int driSubFD);
+extern Bool drmI810InitDma(int driSubFD, drmCompatI810Init *info );
 
 /* Mga */
 
@@ -225,6 +225,27 @@ extern int drmRadeonFlushIndirectBuffer( int fd, int indx,
 
 /* SiS */
 extern Bool drmSiSAgpInit(int driSubFD, int offset, int size);
+
+/* I830 */
+typedef struct {
+   unsigned int start;
+   unsigned int end;
+   unsigned int size;
+   unsigned int mmio_offset;
+   unsigned int buffers_offset;
+   int sarea_off;
+   unsigned int front_offset;
+   unsigned int back_offset;
+   unsigned int depth_offset;
+   unsigned int w;
+   unsigned int h;
+   unsigned int pitch;
+   unsigned int pitch_bits;
+   unsigned int cpp;
+} drmCompatI830Init;
+
+extern Bool drmI830CleanupDma(int driSubFD);
+extern Bool drmI830InitDma(int driSubFD, drmCompatI830Init *info );
 
 #endif
 
