@@ -626,7 +626,7 @@ InstallNamedTargetNoClobber(install,file.ad,$(INSTAPPFLAGS),$(XAPPLOADDIR),class
 
 #ifdef PpcArchitecture
 # define DefaultCCOptions	-fsigned-char
-# define OptimizedCDebugFlags	-O2
+# define OptimizedCDebugFlags	DefaultGcc2PpcOpt
 # define LinuxMachineDefines	-D__powerpc__
 # define ServerOSDefines	XFree86ServerOSDefines -DDDXTIME -DPART_NET
 # define ServerExtraDefines	-DGCCUSESGAS XFree86ServerDefines
