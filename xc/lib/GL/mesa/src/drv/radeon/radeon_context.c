@@ -333,14 +333,20 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    /* KW: Set the maximum texture size small enough that we can
     * guarentee that both texture units can bind a maximal texture
     * and have them both in on-card memory at once.
+    * Test for 2 textures * 4 bytes/texel * size * size.
     */
    ctx = rmesa->glCtx;
-   if ( radeonScreen->texSize[0] < 2*1024*1024 ) {
-      ctx->Const.MaxTextureLevels = 9;
-   } else if ( radeonScreen->texSize[0] < 8*1024*1024 ) {
-      ctx->Const.MaxTextureLevels = 10;
-   } else {
-      ctx->Const.MaxTextureLevels = 11;
+   if (radeonScreen->texSize[RADEON_CARD_HEAP] >= 2 * 4 * 2048 * 2048) {
+      ctx->Const.MaxTextureLevels = 12; /* 2048x2048 */
+   }
+   else if (radeonScreen->texSize[RADEON_CARD_HEAP] >= 2 * 4 * 1024 * 1024) {
+      ctx->Const.MaxTextureLevels = 11; /* 1024x1024 */
+   }
+   else if (radeonScreen->texSize[RADEON_CARD_HEAP] >= 2 * 4 * 512 * 512) {
+      ctx->Const.MaxTextureLevels = 10; /* 512x512 */
+   }
+   else {
+      ctx->Const.MaxTextureLevels = 9; /* 256x256 */
    }
 
    ctx->Const.MaxTextureUnits = 2;

@@ -335,8 +335,10 @@ static void radeonUploadSubImage( radeonContextPtr rmesa,
    }
 
    /* Ensure we have a valid texture to upload */
-   if ( ( level < 0 ) || ( level >= RADEON_MAX_TEXTURE_LEVELS ) )
+   if ( ( level < 0 ) || ( level >= RADEON_MAX_TEXTURE_LEVELS ) ) {
+      _mesa_problem(NULL, "bad texture level in radeonUploadSubimage");
       return;
+   }
 
    texImage = t->tObj->Image[level + t->firstLevel];
    if ( !texImage ) {

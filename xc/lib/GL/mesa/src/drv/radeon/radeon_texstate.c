@@ -186,6 +186,7 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
 	 height /= 2;
       }
 
+      assert(i < RADEON_MAX_TEXTURE_LEVELS);
       t->image[i].x = x;
       t->image[i].y = y;
 
