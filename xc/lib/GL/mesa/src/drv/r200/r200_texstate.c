@@ -1224,7 +1224,7 @@ static GLboolean r200UpdateTextureUnit( GLcontext *ctx, int unit )
 					    R200_TEX_BLEND_0_ENABLE) << unit;
 
 	 R200_STATECHANGE( rmesa, vtx );
-	 rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_1] |= 2 << (unit * 3);
+	 rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_1] |= 4 << (unit * 3);
 
 	 rmesa->recheck_texgen[unit] = GL_TRUE;
       }
