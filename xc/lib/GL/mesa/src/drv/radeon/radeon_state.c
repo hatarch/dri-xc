@@ -492,31 +492,8 @@ void radeonUpdateWindow( GLcontext *ctx )
    rmesa->s_viewport.se_vport_yoffset = *(GLuint *)&ty;
    rmesa->s_viewport.se_vport_zscale  = *(GLuint *)&sz;
    rmesa->s_viewport.se_vport_zoffset = *(GLuint *)&tz;
-
-#if 0
-   {
-      /* FIXME: This appears to be broken...
-       */
-      CARD32 m = rmesa->s_re_misc;
-      CARD32 sx, sy;
-
-      m &= ~(RADEON_STIPPLE_X_OFFSET_MASK |
-	     RADEON_STIPPLE_Y_OFFSET_MASK);
-      
-      sx = rmesa->driDrawable->x & RADEON_STIPPLE_COORD_MASK;
-      sy = rmesa->driDrawable->y & RADEON_STIPPLE_COORD_MASK;
-      
-      m |= ((sx << RADEON_STIPPLE_X_OFFSET_SHIFT) |
-	    (sy << RADEON_STIPPLE_Y_OFFSET_SHIFT));
-
-      if ( rmesa->s_misc.re_misc != m ) {
-	 RADEON_STATECHANGE(rmesa, RADEON_UPLOAD_MISC);
-	 rmesa->s_misc.re_misc = m;
-      }
-   }
-#endif
-
 }
+
 
 
 static void radeonViewport( GLcontext *ctx, GLint x, GLint y, 
@@ -564,6 +541,28 @@ void radeonUpdateViewportOffset( GLcontext *ctx )
 	 }
       } else {
 	 rmesa->dirty |= RADEON_UPLOAD_VIEWPORT;
+      }
+
+      /* update polygon stipple x/y screen offset */
+      {
+         GLuint stx, sty;
+         GLuint m = rmesa->s_misc.re_misc;
+
+         m &= ~(RADEON_STIPPLE_X_OFFSET_MASK |
+                RADEON_STIPPLE_Y_OFFSET_MASK);
+
+         /* add magic offsets, then invert */
+         stx = 31 - ((rmesa->driDrawable->x - 1) & RADEON_STIPPLE_COORD_MASK);
+         sty = 31 - ((rmesa->driDrawable->y + rmesa->driDrawable->h - 1)
+                     & RADEON_STIPPLE_COORD_MASK);
+
+         m |= ((stx << RADEON_STIPPLE_X_OFFSET_SHIFT) |
+               (sty << RADEON_STIPPLE_Y_OFFSET_SHIFT));
+
+         if ( rmesa->s_misc.re_misc != m ) {
+            rmesa->s_misc.re_misc = m;
+            RADEON_STATECHANGE(rmesa, RADEON_UPLOAD_MISC);
+         }
       }
    }
 
@@ -703,13 +702,19 @@ static void radeonSetReadBuffer( GLcontext *ctx,
 static void radeonPolygonStipple( GLcontext *ctx, const GLubyte *mask )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   GLuint i, stipple[32];
+
+   /* must flip pattern upside down */
+   for (i = 0; i < 32; i++) {
+      stipple[31 - i] = ((GLuint *) mask)[i];
+   }
 
    RADEON_FIREVERTICES( rmesa ); 
    LOCK_HARDWARE( rmesa );
 
    /* FIXME: Use window x,y offsets into stipple RAM.
     */
-   drmRadeonPolygonStipple( rmesa->driFd, (GLuint *)mask );
+   drmRadeonPolygonStipple( rmesa->driFd, stipple );
    UNLOCK_HARDWARE( rmesa );
 }
 
@@ -1169,7 +1174,7 @@ void radeonInitState( radeonContextPtr rmesa )
 
    rmesa->s_misc.re_misc = ((0 << RADEON_STIPPLE_X_OFFSET_SHIFT) |
 			    (0 << RADEON_STIPPLE_Y_OFFSET_SHIFT) |
-			    RADEON_STIPPLE_LITTLE_BIT_ORDER);
+			    RADEON_STIPPLE_BIG_BIT_ORDER);
 
    rmesa->dirty = RADEON_UPLOAD_CONTEXT_ALL;
 }
