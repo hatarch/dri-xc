@@ -1,9 +1,6 @@
 REMOVE THIS FILE BEFORE MERGING WITH TRUNK
 ------------------------------------------
 
-3dfx/demos/fire - wierd rendering error for particles
-		 (OK on Voodoo5, but broken on Voodoo3. -BP)
-
 demos/pointblast - floor not visible
 		 - visible but unstable when partially clipped by eg, an xterm
 		 (OK on Voodoo5, but broken on Voodoo3. -BP)
