@@ -403,6 +403,7 @@ static GLuint r200_alpha_combine[][R200_MAX_COMBFUNC] =
        R200_TXA_ARG_C_DIFFUSE_ALPHA |
        R200_TXA_OP_MADD),
 
+
       /* GL_REPLACE = 0x00800500
        */
       (R200_TXA_ARG_A_ZERO |
@@ -645,15 +646,10 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    const struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
-   const struct gl_texture_object *tObj = texUnit->_Current;
-   const GLenum format = tObj->Image[tObj->BaseLevel]->Format;
    GLuint color_combine, alpha_combine;
-   GLuint color_arg[3], alpha_arg[3];
-   GLuint i, numColorArgs = 0, numAlphaArgs = 0;
 
    if ( R200_DEBUG & DEBUG_TEXTURE ) {
-      fprintf( stderr, __FUNCTION__"( %p, %d ) format=%s\n",
-	       ctx, unit, _mesa_lookup_enum_by_nr( format ) );
+      fprintf( stderr, __FUNCTION__"( %p, %d )\n", ctx, unit );
    }
 
    /* Set the texture environment state.  Isn't this nice and clean?
@@ -670,346 +666,353 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
       color_combine = r200_color_combine[unit][R200_DISABLE];
       alpha_combine = r200_alpha_combine[unit][R200_DISABLE];
    }
-   else switch ( texUnit->EnvMode ) {
-   case GL_REPLACE:
-      switch ( format ) {
-      case GL_RGBA:
-      case GL_LUMINANCE_ALPHA:
-      case GL_INTENSITY:
-	 color_combine = r200_color_combine[unit][R200_REPLACE];
-	 alpha_combine = r200_alpha_combine[unit][R200_REPLACE];
-	 break;
-      case GL_ALPHA:
-	 color_combine = r200_color_combine[unit][R200_DISABLE];
-	 alpha_combine = r200_alpha_combine[unit][R200_REPLACE];
-	 break;
-      case GL_LUMINANCE:
-      case GL_RGB:
-	 color_combine = r200_color_combine[unit][R200_REPLACE];
-	 alpha_combine = r200_alpha_combine[unit][R200_DISABLE];
-         break;
-      case GL_COLOR_INDEX:
-      default:
-	 return;
-      }
-      break;
+   else {
+      const struct gl_texture_object *tObj = texUnit->_Current;
+      const GLenum format = tObj->Image[tObj->BaseLevel]->Format;
+      GLuint color_arg[3], alpha_arg[3];
+      GLuint i, numColorArgs = 0, numAlphaArgs = 0;
 
-   case GL_MODULATE:
-      switch ( format ) {
-      case GL_RGBA:
-      case GL_LUMINANCE_ALPHA:
-      case GL_INTENSITY:
-	 color_combine = r200_color_combine[unit][R200_MODULATE];
-	 alpha_combine = r200_alpha_combine[unit][R200_MODULATE];
-	 break;
-      case GL_ALPHA:
-	 color_combine = r200_color_combine[unit][R200_DISABLE];
-	 alpha_combine = r200_alpha_combine[unit][R200_MODULATE];
-	 break;
-      case GL_RGB:
-      case GL_LUMINANCE:
-	 color_combine = r200_color_combine[unit][R200_MODULATE];
-	 alpha_combine = r200_alpha_combine[unit][R200_DISABLE];
-	 break;
-      case GL_COLOR_INDEX:
-      default:
-	 return;
-      }
-      break;
-
-   case GL_DECAL:
-      switch ( format ) {
-      case GL_RGBA:
-      case GL_RGB:
-	 color_combine = r200_color_combine[unit][R200_DECAL];
-	 alpha_combine = r200_alpha_combine[unit][R200_DISABLE];
-	 break;
-      case GL_ALPHA:
-      case GL_LUMINANCE:
-      case GL_LUMINANCE_ALPHA:
-      case GL_INTENSITY:
-	 color_combine = r200_color_combine[unit][R200_DISABLE];
-	 alpha_combine = r200_alpha_combine[unit][R200_DISABLE];
-	 break;
-      case GL_COLOR_INDEX:
-      default:
-	 return;
-      }
-      break;
-
-   case GL_BLEND:
-      switch ( format ) {
-      case GL_RGBA:
-      case GL_RGB:
-      case GL_LUMINANCE:
-      case GL_LUMINANCE_ALPHA:
-	 color_combine = r200_color_combine[unit][R200_BLEND];
-	 alpha_combine = r200_alpha_combine[unit][R200_MODULATE];
-	 break;
-      case GL_ALPHA:
-	 color_combine = r200_color_combine[unit][R200_DISABLE];
-	 alpha_combine = r200_alpha_combine[unit][R200_MODULATE];
-	 break;
-      case GL_INTENSITY:
-	 color_combine = r200_color_combine[unit][R200_BLEND];
-	 alpha_combine = r200_alpha_combine[unit][R200_BLEND];
-	 break;
-      case GL_COLOR_INDEX:
-      default:
-	 return;
-      }
-      break;
-
-   case GL_ADD:
-      switch ( format ) {
-      case GL_RGBA:
-      case GL_RGB:
-      case GL_LUMINANCE:
-      case GL_LUMINANCE_ALPHA:
-	 color_combine = r200_color_combine[unit][R200_ADD];
-	 alpha_combine = r200_alpha_combine[unit][R200_MODULATE];
-	 break;
-      case GL_ALPHA:
-	 color_combine = r200_color_combine[unit][R200_DISABLE];
-	 alpha_combine = r200_alpha_combine[unit][R200_MODULATE];
-	 break;
-      case GL_INTENSITY:
-	 color_combine = r200_color_combine[unit][R200_ADD];
-	 alpha_combine = r200_alpha_combine[unit][R200_ADD];
-	 break;
-      case GL_COLOR_INDEX:
-      default:
-	 return;
-      }
-      break;
-
-   case GL_COMBINE:
-      /* Don't cache these results.
-       */
-      rmesa->state.texture.unit[unit].format = 0;
-      rmesa->state.texture.unit[unit].envMode = 0;
-
-      /* Step 0:
-       * Calculate how many arguments we need to process.
-       */
-      switch ( texUnit->CombineModeRGB ) {
+      switch ( texUnit->EnvMode ) {
       case GL_REPLACE:
-	 numColorArgs = 1;
+	 switch ( format ) {
+	 case GL_RGBA:
+	 case GL_LUMINANCE_ALPHA:
+	 case GL_INTENSITY:
+	    color_combine = r200_color_combine[unit][R200_REPLACE];
+	    alpha_combine = r200_alpha_combine[unit][R200_REPLACE];
+	    break;
+	 case GL_ALPHA:
+	    color_combine = r200_color_combine[unit][R200_DISABLE];
+	    alpha_combine = r200_alpha_combine[unit][R200_REPLACE];
+	    break;
+	 case GL_LUMINANCE:
+	 case GL_RGB:
+	    color_combine = r200_color_combine[unit][R200_REPLACE];
+	    alpha_combine = r200_alpha_combine[unit][R200_DISABLE];
+	    break;
+	 case GL_COLOR_INDEX:
+	 default:
+	    return;
+	 }
 	 break;
-      case GL_MODULATE:
-      case GL_ADD:
-      case GL_ADD_SIGNED:
-      case GL_SUBTRACT:
-      case GL_DOT3_RGB:
-      case GL_DOT3_RGBA:
-	 numColorArgs = 2;
-	 break;
-      case GL_INTERPOLATE:
-	 numColorArgs = 3;
-	 break;
-      default:
-	 return;
-      }
 
-      switch ( texUnit->CombineModeA ) {
-      case GL_REPLACE:
-	 numAlphaArgs = 1;
-	 break;
-      case GL_SUBTRACT:
       case GL_MODULATE:
-      case GL_ADD:
-      case GL_ADD_SIGNED:
-	 numAlphaArgs = 2;
+	 switch ( format ) {
+	 case GL_RGBA:
+	 case GL_LUMINANCE_ALPHA:
+	 case GL_INTENSITY:
+	    color_combine = r200_color_combine[unit][R200_MODULATE];
+	    alpha_combine = r200_alpha_combine[unit][R200_MODULATE];
+	    break;
+	 case GL_ALPHA:
+	    color_combine = r200_color_combine[unit][R200_DISABLE];
+	    alpha_combine = r200_alpha_combine[unit][R200_MODULATE];
+	    break;
+	 case GL_RGB:
+	 case GL_LUMINANCE:
+	    color_combine = r200_color_combine[unit][R200_MODULATE];
+	    alpha_combine = r200_alpha_combine[unit][R200_DISABLE];
+	    break;
+	 case GL_COLOR_INDEX:
+	 default:
+	    return;
+	 }
 	 break;
-      case GL_INTERPOLATE:
-	 numAlphaArgs = 3;
-	 break;
-      default:
-	 return;
-      }
 
-      /* Step 1:
-       * Extract the color and alpha combine function arguments.
-       */
-      for ( i = 0 ; i < numColorArgs ; i++ ) {
-	 const GLuint op = texUnit->CombineOperandRGB[i] - GL_SRC_COLOR;
-         assert(op >= 0);
-         assert(op <= 3);
-	 switch ( texUnit->CombineSourceRGB[i] ) {
-	 case GL_TEXTURE:
-	    color_arg[i] = r200_register_color[op][unit];
+      case GL_DECAL:
+	 switch ( format ) {
+	 case GL_RGBA:
+	 case GL_RGB:
+	    color_combine = r200_color_combine[unit][R200_DECAL];
+	    alpha_combine = r200_alpha_combine[unit][R200_DISABLE];
 	    break;
-	 case GL_CONSTANT:
-	    color_arg[i] = r200_tfactor_color[op];
+	 case GL_ALPHA:
+	 case GL_LUMINANCE:
+	 case GL_LUMINANCE_ALPHA:
+	 case GL_INTENSITY:
+	    color_combine = r200_color_combine[unit][R200_DISABLE];
+	    alpha_combine = r200_alpha_combine[unit][R200_DISABLE];
 	    break;
-	 case GL_PRIMARY_COLOR:
-	    color_arg[i] = r200_primary_color[op];
+	 case GL_COLOR_INDEX:
+	 default:
+	    return;
+	 }
+	 break;
+
+      case GL_BLEND:
+	 switch ( format ) {
+	 case GL_RGBA:
+	 case GL_RGB:
+	 case GL_LUMINANCE:
+	 case GL_LUMINANCE_ALPHA:
+	    color_combine = r200_color_combine[unit][R200_BLEND];
+	    alpha_combine = r200_alpha_combine[unit][R200_MODULATE];
 	    break;
-	 case GL_PREVIOUS:
-	    if (unit == 0)
+	 case GL_ALPHA:
+	    color_combine = r200_color_combine[unit][R200_DISABLE];
+	    alpha_combine = r200_alpha_combine[unit][R200_MODULATE];
+	    break;
+	 case GL_INTENSITY:
+	    color_combine = r200_color_combine[unit][R200_BLEND];
+	    alpha_combine = r200_alpha_combine[unit][R200_BLEND];
+	    break;
+	 case GL_COLOR_INDEX:
+	 default:
+	    return;
+	 }
+	 break;
+
+      case GL_ADD:
+	 switch ( format ) {
+	 case GL_RGBA:
+	 case GL_RGB:
+	 case GL_LUMINANCE:
+	 case GL_LUMINANCE_ALPHA:
+	    color_combine = r200_color_combine[unit][R200_ADD];
+	    alpha_combine = r200_alpha_combine[unit][R200_MODULATE];
+	    break;
+	 case GL_ALPHA:
+	    color_combine = r200_color_combine[unit][R200_DISABLE];
+	    alpha_combine = r200_alpha_combine[unit][R200_MODULATE];
+	    break;
+	 case GL_INTENSITY:
+	    color_combine = r200_color_combine[unit][R200_ADD];
+	    alpha_combine = r200_alpha_combine[unit][R200_ADD];
+	    break;
+	 case GL_COLOR_INDEX:
+	 default:
+	    return;
+	 }
+	 break;
+
+      case GL_COMBINE:
+	 /* Don't cache these results.
+	  */
+	 rmesa->state.texture.unit[unit].format = 0;
+	 rmesa->state.texture.unit[unit].envMode = 0;
+
+	 /* Step 0:
+	  * Calculate how many arguments we need to process.
+	  */
+	 switch ( texUnit->CombineModeRGB ) {
+	 case GL_REPLACE:
+	    numColorArgs = 1;
+	    break;
+	 case GL_MODULATE:
+	 case GL_ADD:
+	 case GL_ADD_SIGNED:
+	 case GL_SUBTRACT:
+	 case GL_DOT3_RGB:
+	 case GL_DOT3_RGBA:
+	    numColorArgs = 2;
+	    break;
+	 case GL_INTERPOLATE:
+	    numColorArgs = 3;
+	    break;
+	 default:
+	    return;
+	 }
+
+	 switch ( texUnit->CombineModeA ) {
+	 case GL_REPLACE:
+	    numAlphaArgs = 1;
+	    break;
+	 case GL_SUBTRACT:
+	 case GL_MODULATE:
+	 case GL_ADD:
+	 case GL_ADD_SIGNED:
+	    numAlphaArgs = 2;
+	    break;
+	 case GL_INTERPOLATE:
+	    numAlphaArgs = 3;
+	    break;
+	 default:
+	    return;
+	 }
+
+	 /* Step 1:
+	  * Extract the color and alpha combine function arguments.
+	  */
+	 for ( i = 0 ; i < numColorArgs ; i++ ) {
+	    const GLuint op = texUnit->CombineOperandRGB[i] - GL_SRC_COLOR;
+	    assert(op >= 0);
+	    assert(op <= 3);
+	    switch ( texUnit->CombineSourceRGB[i] ) {
+	    case GL_TEXTURE:
+	       color_arg[i] = r200_register_color[op][unit];
+	       break;
+	    case GL_CONSTANT:
+	       color_arg[i] = r200_tfactor_color[op];
+	       break;
+	    case GL_PRIMARY_COLOR:
 	       color_arg[i] = r200_primary_color[op];
-	    else
-	       color_arg[i] = r200_register_color[op][0];
-	    break;
-	 default:
-	    return;
+	       break;
+	    case GL_PREVIOUS:
+	       if (unit == 0)
+		  color_arg[i] = r200_primary_color[op];
+	       else
+		  color_arg[i] = r200_register_color[op][0];
+	       break;
+	    default:
+	       return;
+	    }
 	 }
-      }
 
-      for ( i = 0 ; i < numAlphaArgs ; i++ ) {
-	 const GLuint op = texUnit->CombineOperandA[i] - GL_SRC_ALPHA;
-         assert(op >= 0);
-         assert(op <= 1);
-	 switch ( texUnit->CombineSourceA[i] ) {
-	 case GL_TEXTURE:
-	    alpha_arg[i] = r200_register_alpha[op][unit];
-	    break;
-	 case GL_CONSTANT:
-	    alpha_arg[i] = r200_tfactor_alpha[op];
-	    break;
-	 case GL_PRIMARY_COLOR:
-	    alpha_arg[i] = r200_primary_alpha[op];
-	    break;
-	 case GL_PREVIOUS:
-	    if (unit == 0)
+	 for ( i = 0 ; i < numAlphaArgs ; i++ ) {
+	    const GLuint op = texUnit->CombineOperandA[i] - GL_SRC_ALPHA;
+	    assert(op >= 0);
+	    assert(op <= 1);
+	    switch ( texUnit->CombineSourceA[i] ) {
+	    case GL_TEXTURE:
+	       alpha_arg[i] = r200_register_alpha[op][unit];
+	       break;
+	    case GL_CONSTANT:
+	       alpha_arg[i] = r200_tfactor_alpha[op];
+	       break;
+	    case GL_PRIMARY_COLOR:
 	       alpha_arg[i] = r200_primary_alpha[op];
-	    else
-	       alpha_arg[i] = r200_register_alpha[op][0];
+	       break;
+	    case GL_PREVIOUS:
+	       if (unit == 0)
+		  alpha_arg[i] = r200_primary_alpha[op];
+	       else
+		  alpha_arg[i] = r200_register_alpha[op][0];
+	       break;
+	    default:
+	       return;
+	    }
+	 }
+
+	 /* Step 2:
+	  * Build up the color and alpha combine functions.
+	  */
+	 switch ( texUnit->CombineModeRGB ) {
+	 case GL_REPLACE:
+	    color_combine = (R200_TXC_ARG_A_ZERO |
+			     R200_TXC_ARG_B_ZERO |
+			     R200_TXC_OP_MADD);
+	    R200_COLOR_ARG( 0, C );
+	    break;
+	 case GL_MODULATE:
+	    color_combine = (R200_TXC_ARG_C_ZERO |
+			     R200_TXC_OP_MADD);
+	    R200_COLOR_ARG( 0, A );
+	    R200_COLOR_ARG( 1, B );
+	    break;
+	 case GL_ADD:
+	    color_combine = (R200_TXC_ARG_B_ZERO |
+			     R200_TXC_COMP_ARG_B | 
+			     R200_TXC_OP_MADD);
+	    R200_COLOR_ARG( 0, A );
+	    R200_COLOR_ARG( 1, C );
+	    break;
+	 case GL_SUBTRACT:
+	    color_combine = (R200_TXC_ARG_B_ZERO |
+			     R200_TXC_COMP_ARG_B | 
+			     R200_TXC_NEG_ARG_C |
+			     R200_TXC_OP_MADD);
+	    R200_COLOR_ARG( 0, A );
+	    R200_COLOR_ARG( 1, C );
+	    break;
+	 case GL_ADD_SIGNED:
+	    color_combine = (R200_TXC_ARG_B_ZERO |
+			     R200_TXC_COMP_ARG_B |
+			     R200_TXC_BIAS_ARG_C |	/* new */
+			     R200_TXC_OP_MADD); /* was ADDSIGNED */
+	    R200_COLOR_ARG( 0, A );
+	    R200_COLOR_ARG( 1, C );
+	    break;
+	 case GL_INTERPOLATE:
+	    color_combine = (R200_TXC_OP_LERP);
+	    R200_COLOR_ARG( 0, B );
+	    R200_COLOR_ARG( 1, A );
+	    R200_COLOR_ARG( 2, C );
+	    break;
+	 case GL_DOT3_RGB:
+	 case GL_DOT3_RGBA:
+	    color_combine = (R200_TXC_ARG_C_ZERO |
+			     R200_TXC_OP_DOT3);
+	    R200_COLOR_ARG( 0, A );
+	    R200_COLOR_ARG( 1, B );
 	    break;
 	 default:
 	    return;
 	 }
-      }
 
-      /* Step 2:
-       * Build up the color and alpha combine functions.
-       */
-      switch ( texUnit->CombineModeRGB ) {
-      case GL_REPLACE:
-	 color_combine = (R200_TXC_ARG_A_ZERO |
-			  R200_TXC_ARG_B_ZERO |
-			  R200_TXC_OP_MADD);
-	 R200_COLOR_ARG( 0, C );
+	 switch ( texUnit->CombineModeA ) {
+	 case GL_REPLACE:
+	    alpha_combine = (R200_TXA_ARG_A_ZERO |
+			     R200_TXA_ARG_B_ZERO |
+			     R200_TXA_OP_MADD);
+	    R200_ALPHA_ARG( 0, C );
+	    break;
+	 case GL_MODULATE:
+	    alpha_combine = (R200_TXA_ARG_C_ZERO |
+			     R200_TXA_OP_MADD);
+	    R200_ALPHA_ARG( 0, A );
+	    R200_ALPHA_ARG( 1, B );
+	    break;
+	 case GL_ADD:
+	    alpha_combine = (R200_TXA_ARG_B_ZERO |
+			     R200_TXC_COMP_ARG_B |
+			     R200_TXA_OP_MADD);
+	    R200_ALPHA_ARG( 0, A );
+	    R200_ALPHA_ARG( 1, C );
+	    break;
+	 case GL_SUBTRACT:
+	    alpha_combine = (R200_TXA_ARG_B_ZERO |
+			     R200_TXC_COMP_ARG_B |
+			     R200_TXC_NEG_ARG_C |
+			     R200_TXA_OP_MADD);
+	    R200_ALPHA_ARG( 0, A );
+	    R200_ALPHA_ARG( 1, C );
+	    break;
+	 case GL_ADD_SIGNED:
+	    alpha_combine = (R200_TXA_ARG_B_ZERO |
+			     R200_TXC_COMP_ARG_B |
+			     R200_TXC_BIAS_ARG_C |	/* new */
+			     R200_TXA_OP_MADD); /* was ADDSIGNED */
+	    R200_ALPHA_ARG( 0, A );
+	    R200_ALPHA_ARG( 1, C );
+	    break;
+	 case GL_INTERPOLATE:
+	    alpha_combine = (R200_TXA_OP_LERP);
+	    R200_ALPHA_ARG( 0, B );
+	    R200_ALPHA_ARG( 1, A );
+	    R200_ALPHA_ARG( 2, C );
+	    break;
+	 default:
+	    return;
+	 }
+
+	 if ( texUnit->CombineModeRGB == GL_DOT3_RGB ) {
+	    alpha_combine |= R200_TXA_DOT_ALPHA;
+	 }
+
+	 /* Step 3:
+	  * Apply the scale factor.  The EXT extension has a somewhat
+	  * unnecessary restriction that the scale must be 4x.  The ARB
+	  * extension will likely drop this and we can just apply the
+	  * scale factors regardless.
+	  */
+	 if ( texUnit->CombineModeRGB != GL_DOT3_RGB &&
+	      texUnit->CombineModeRGB != GL_DOT3_RGBA ) {
+	    color_combine |= (texUnit->CombineScaleShiftRGB << 21);
+	    alpha_combine |= (texUnit->CombineScaleShiftA << 21);
+	 }
+	 else
+	 {
+	    color_combine |= R200_TXC_SCALE_4X;
+	    alpha_combine |= R200_TXA_SCALE_4X;
+	 }
+
+	 /* All done!
+	  */
 	 break;
-      case GL_MODULATE:
-	 color_combine = (R200_TXC_ARG_C_ZERO |
-			  R200_TXC_OP_MADD);
-	 R200_COLOR_ARG( 0, A );
-	 R200_COLOR_ARG( 1, B );
-	 break;
-      case GL_ADD:
-	 color_combine = (R200_TXC_ARG_B_ZERO |
-			  R200_TXC_COMP_ARG_B | 
-			  R200_TXC_OP_MADD);
-	 R200_COLOR_ARG( 0, A );
-	 R200_COLOR_ARG( 1, C );
-	 break;
-      case GL_SUBTRACT:
-	 color_combine = (R200_TXC_ARG_B_ZERO |
-			  R200_TXC_COMP_ARG_B | 
-			  R200_TXC_NEG_ARG_C |
-			  R200_TXC_OP_MADD);
-	 R200_COLOR_ARG( 0, A );
-	 R200_COLOR_ARG( 1, C );
-	 break;
-      case GL_ADD_SIGNED:
-	 color_combine = (R200_TXC_ARG_B_ZERO |
-			  R200_TXC_COMP_ARG_B |
-			  R200_TXC_BIAS_ARG_C |	/* new */
-			  R200_TXC_OP_MADD); /* was ADDSIGNED */
-	 R200_COLOR_ARG( 0, A );
-	 R200_COLOR_ARG( 1, C );
-	 break;
-      case GL_INTERPOLATE:
-	 color_combine = (R200_TXC_OP_LERP);
-	 R200_COLOR_ARG( 0, B );
-	 R200_COLOR_ARG( 1, A );
-	 R200_COLOR_ARG( 2, C );
-	 break;
-      case GL_DOT3_RGB:
-      case GL_DOT3_RGBA:
-	 color_combine = (R200_TXC_ARG_C_ZERO |
-			  R200_TXC_OP_DOT3);
-	 R200_COLOR_ARG( 0, A );
-	 R200_COLOR_ARG( 1, B );
-	 break;
+
       default:
 	 return;
       }
-
-      switch ( texUnit->CombineModeA ) {
-      case GL_REPLACE:
-	 alpha_combine = (R200_TXA_ARG_A_ZERO |
-			  R200_TXA_ARG_B_ZERO |
-			  R200_TXA_OP_MADD);
-	 R200_ALPHA_ARG( 0, C );
-	 break;
-      case GL_MODULATE:
-	 alpha_combine = (R200_TXA_ARG_C_ZERO |
-			  R200_TXA_OP_MADD);
-	 R200_ALPHA_ARG( 0, A );
-	 R200_ALPHA_ARG( 1, B );
-	 break;
-      case GL_ADD:
-	 alpha_combine = (R200_TXA_ARG_B_ZERO |
-			  R200_TXC_COMP_ARG_B |
-			  R200_TXA_OP_MADD);
-	 R200_ALPHA_ARG( 0, A );
-	 R200_ALPHA_ARG( 1, C );
-	 break;
-      case GL_SUBTRACT:
-	 alpha_combine = (R200_TXA_ARG_B_ZERO |
-			  R200_TXC_COMP_ARG_B |
-			  R200_TXC_NEG_ARG_C |
-			  R200_TXA_OP_MADD);
-	 R200_ALPHA_ARG( 0, A );
-	 R200_ALPHA_ARG( 1, C );
-	 break;
-      case GL_ADD_SIGNED:
-	 alpha_combine = (R200_TXA_ARG_B_ZERO |
-			  R200_TXC_COMP_ARG_B |
-			  R200_TXC_BIAS_ARG_C |	/* new */
-			  R200_TXA_OP_MADD); /* was ADDSIGNED */
-	 R200_ALPHA_ARG( 0, A );
-	 R200_ALPHA_ARG( 1, C );
-	 break;
-      case GL_INTERPOLATE:
-	 alpha_combine = (R200_TXA_OP_LERP);
-	 R200_ALPHA_ARG( 0, B );
-	 R200_ALPHA_ARG( 1, A );
-	 R200_ALPHA_ARG( 2, C );
-	 break;
-      default:
-	 return;
-      }
-
-      if ( texUnit->CombineModeRGB == GL_DOT3_RGB ) {
-	 alpha_combine |= R200_TXA_DOT_ALPHA;
-      }
-
-      /* Step 3:
-       * Apply the scale factor.  The EXT extension has a somewhat
-       * unnecessary restriction that the scale must be 4x.  The ARB
-       * extension will likely drop this and we can just apply the
-       * scale factors regardless.
-       */
-      if ( texUnit->CombineModeRGB != GL_DOT3_RGB &&
-	   texUnit->CombineModeRGB != GL_DOT3_RGBA ) {
-	 color_combine |= (texUnit->CombineScaleShiftRGB << 21);
-	 alpha_combine |= (texUnit->CombineScaleShiftA << 21);
-      }
-      else
-      {
-	 color_combine |= R200_TXC_SCALE_4X;
-	 alpha_combine |= R200_TXA_SCALE_4X;
-      }
-
-      /* All done!
-       */
-      break;
-
-   default:
-      return;
    }
 
    if ( rmesa->hw.pix[unit].cmd[PIX_PP_TXCBLEND] != color_combine ||
