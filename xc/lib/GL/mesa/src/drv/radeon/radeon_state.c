@@ -92,17 +92,17 @@ static void radeonAlphaFunc( GLcontext *ctx, GLenum func, GLchan ref )
 static void radeonBlendEquation( GLcontext *ctx, GLenum mode )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   GLuint b = rmesa->state.context.rb3d_blendcntl & ~RADEON_COMB_FCN_MASK;
    GLboolean fallback = GL_FALSE;
 
    switch ( mode ) {
    case GL_FUNC_ADD_EXT:
    case GL_LOGIC_OP:
-      RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
-      if ( ctx->Color.ColorLogicOpEnabled ) {
-	 rmesa->state.context.rb3d_cntl |=  RADEON_ROP_ENABLE;
-      } else {
-	 rmesa->state.context.rb3d_cntl &= ~RADEON_ROP_ENABLE;
-      }
+      b |= RADEON_COMB_FCN_ADD_CLAMP;
+      break;
+
+   case GL_FUNC_SUBTRACT_EXT:
+      b |= RADEON_COMB_FCN_SUB_CLAMP;
       break;
 
    default:
@@ -111,42 +111,51 @@ static void radeonBlendEquation( GLcontext *ctx, GLenum mode )
    }
 
    FALLBACK( rmesa, RADEON_FALLBACK_BLEND_EQ, fallback );
+   if ( !fallback ) {
+      RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
+      rmesa->state.context.rb3d_blendcntl = b;
+      if ( ctx->Color.ColorLogicOpEnabled ) {
+	 rmesa->state.context.rb3d_cntl |=  RADEON_ROP_ENABLE;
+      } else {
+	 rmesa->state.context.rb3d_cntl &= ~RADEON_ROP_ENABLE;
+      }
+   }
 }
 
 static void radeonBlendFunc( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   GLuint s = rmesa->state.context.rb3d_blendcntl & ~(RADEON_SRC_BLEND_MASK |
+   GLuint b = rmesa->state.context.rb3d_blendcntl & ~(RADEON_SRC_BLEND_MASK |
 						      RADEON_DST_BLEND_MASK);
    GLboolean fallback = GL_FALSE;
 
    switch ( ctx->Color.BlendSrcRGB ) {
    case GL_ZERO:
-      s |= RADEON_SRC_BLEND_GL_ZERO;
+      b |= RADEON_SRC_BLEND_GL_ZERO;
       break;
    case GL_ONE:
-      s |= RADEON_SRC_BLEND_GL_ONE;
+      b |= RADEON_SRC_BLEND_GL_ONE;
       break;
    case GL_DST_COLOR:
-      s |= RADEON_SRC_BLEND_GL_DST_COLOR;
+      b |= RADEON_SRC_BLEND_GL_DST_COLOR;
       break;
    case GL_ONE_MINUS_DST_COLOR:
-      s |= RADEON_SRC_BLEND_GL_ONE_MINUS_DST_COLOR;
+      b |= RADEON_SRC_BLEND_GL_ONE_MINUS_DST_COLOR;
       break;
    case GL_SRC_ALPHA:
-      s |= RADEON_SRC_BLEND_GL_SRC_ALPHA;
+      b |= RADEON_SRC_BLEND_GL_SRC_ALPHA;
       break;
    case GL_ONE_MINUS_SRC_ALPHA:
-      s |= RADEON_SRC_BLEND_GL_ONE_MINUS_SRC_ALPHA;
+      b |= RADEON_SRC_BLEND_GL_ONE_MINUS_SRC_ALPHA;
       break;
    case GL_DST_ALPHA:
-      s |= RADEON_SRC_BLEND_GL_DST_ALPHA;
+      b |= RADEON_SRC_BLEND_GL_DST_ALPHA;
       break;
    case GL_ONE_MINUS_DST_ALPHA:
-      s |= RADEON_SRC_BLEND_GL_ONE_MINUS_DST_ALPHA;
+      b |= RADEON_SRC_BLEND_GL_ONE_MINUS_DST_ALPHA;
       break;
    case GL_SRC_ALPHA_SATURATE:
-      s |= RADEON_SRC_BLEND_GL_SRC_ALPHA_SATURATE;
+      b |= RADEON_SRC_BLEND_GL_SRC_ALPHA_SATURATE;
       break;
    case GL_CONSTANT_COLOR:
    case GL_ONE_MINUS_CONSTANT_COLOR:
@@ -158,28 +167,28 @@ static void radeonBlendFunc( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
 
    switch ( ctx->Color.BlendDstRGB ) {
    case GL_ZERO:
-      s |= RADEON_DST_BLEND_GL_ZERO;
+      b |= RADEON_DST_BLEND_GL_ZERO;
       break;
    case GL_ONE:
-      s |= RADEON_DST_BLEND_GL_ONE;
+      b |= RADEON_DST_BLEND_GL_ONE;
       break;
    case GL_SRC_COLOR:
-      s |= RADEON_DST_BLEND_GL_SRC_COLOR;
+      b |= RADEON_DST_BLEND_GL_SRC_COLOR;
       break;
    case GL_ONE_MINUS_SRC_COLOR:
-      s |= RADEON_DST_BLEND_GL_ONE_MINUS_SRC_COLOR;
+      b |= RADEON_DST_BLEND_GL_ONE_MINUS_SRC_COLOR;
       break;
    case GL_SRC_ALPHA:
-      s |= RADEON_DST_BLEND_GL_SRC_ALPHA;
+      b |= RADEON_DST_BLEND_GL_SRC_ALPHA;
       break;
    case GL_ONE_MINUS_SRC_ALPHA:
-      s |= RADEON_DST_BLEND_GL_ONE_MINUS_SRC_ALPHA;
+      b |= RADEON_DST_BLEND_GL_ONE_MINUS_SRC_ALPHA;
       break;
    case GL_DST_ALPHA:
-      s |= RADEON_DST_BLEND_GL_DST_ALPHA;
+      b |= RADEON_DST_BLEND_GL_DST_ALPHA;
       break;
    case GL_ONE_MINUS_DST_ALPHA:
-      s |= RADEON_DST_BLEND_GL_ONE_MINUS_DST_ALPHA;
+      b |= RADEON_DST_BLEND_GL_ONE_MINUS_DST_ALPHA;
       break;
    case GL_CONSTANT_COLOR:
    case GL_ONE_MINUS_CONSTANT_COLOR:
@@ -192,7 +201,7 @@ static void radeonBlendFunc( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
    FALLBACK( rmesa, RADEON_FALLBACK_BLEND_FUNC, fallback );
    if ( !fallback ) {
       RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
-      rmesa->state.context.rb3d_blendcntl = s;
+      rmesa->state.context.rb3d_blendcntl = b;
    }
 }
 
@@ -949,7 +958,8 @@ void radeonInitState( radeonContextPtr rmesa )
 
    rmesa->state.context.re_solid_color = 0x00000000;
 
-   rmesa->state.context.rb3d_blendcntl = (RADEON_SRC_BLEND_GL_ONE |
+   rmesa->state.context.rb3d_blendcntl = (RADEON_COMB_FCN_ADD_CLAMP |
+					  RADEON_SRC_BLEND_GL_ONE |
 					  RADEON_DST_BLEND_GL_ZERO );
 
    rmesa->state.context.rb3d_depthoffset = rmesa->radeonScreen->depthOffset;
