@@ -71,19 +71,14 @@ typedef struct {
    unsigned int y;
    unsigned int width;
    unsigned int height;
-} drmRadeonTexImage;
-
-typedef struct {
-   unsigned int x;
-   unsigned int y;
-   unsigned int width;
-   unsigned int height;
    void *data;
-} drmRadeonTexImage2;
+} drmRadeonTexImage;
 
 
 #define RADEON_MAX_TEXTURE_UNITS 3
 
+/* Layout matches drm_radeon_state_t in linux drm_radeon.h.  
+ */
 typedef struct {
 	struct {
 		unsigned int pp_misc;				/* 0x1c14 */
@@ -125,8 +120,6 @@ typedef struct {
 		unsigned int se_vport_yoffset;
 		unsigned int se_vport_zscale;
 		unsigned int se_vport_zoffset;
-		unsigned int se_zbias_factor;   /* NOTE: not in sarea state */
-		unsigned int se_zbias_constant; /* NOTE: not in sarea state */
 	} viewport;
 	struct {
 		unsigned int se_cntl_status;			/* 0x2140 */
@@ -144,6 +137,10 @@ typedef struct {
 		unsigned int pp_tfactor;
 		unsigned int pp_border_color;
 	} texture[RADEON_MAX_TEXTURE_UNITS];
+	struct {
+		unsigned int se_zbias_factor; 
+		unsigned int se_zbias_constant;
+	} zbias;
 	unsigned int dirty;
 } drmRadeonState;
 
@@ -175,14 +172,7 @@ extern int drmRadeonFullScreen( int fd, int enable );
 extern int drmRadeonSwapBuffers( int fd );
 extern int drmRadeonClear( int fd, unsigned int flags,
 			   unsigned int clear_color, unsigned int clear_depth,
-			   unsigned int color_mask, unsigned int depth_mask,
-			   void *boxes, int nbox );
-
-extern int drmRadeonClear2( int fd, unsigned int flags,
-			   unsigned int clear_color,
-			   unsigned int clear_colormask,
-			   unsigned int clear_depth,
-			   unsigned int clear_stencil,
+			   unsigned int color_mask, unsigned int stencil,
 			   void *boxes, int nbox );
 
 /* Obsolete
