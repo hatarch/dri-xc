@@ -37,6 +37,7 @@
 #include "mgatex.h"
 #include "mgalog.h"
 #include "mgaregs.h"
+#include "mgaioctl.h"
 
 #include "simple_list.h"
 

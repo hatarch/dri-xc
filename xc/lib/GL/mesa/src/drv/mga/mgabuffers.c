@@ -37,6 +37,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "mgalib.h"
 #include "mgabuffers.h"
 #include "mgastate.h"
+#include "mgaioctl.h"
 
 static void mgaXMesaSetFrontClipRects( mgaContextPtr mmesa )
 {

@@ -3,6 +3,7 @@
 #include "mgalib.h"
 #include "mgalog.h"
 #include "mgaspan.h"
+#include "mgaioctl.h"
 
 #define DBG 0
 

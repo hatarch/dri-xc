@@ -80,7 +80,7 @@ int mgaUpdateLock( mgaContextPtr mmesa, drmLockFlags flags )
    return 0;
 }
 
-static drmBufPtr mga_get_buffer_ioctl( mgaContextPtr mmesa )
+drmBufPtr mga_get_buffer_ioctl( mgaContextPtr mmesa )
 {
    int idx = 0;
    int size = 0;

@@ -108,6 +108,7 @@ static void mgaPrintRenderState( const char *msg, GLuint state )
 #define TAG(x) x##_twoside_offset_flat
 #include "mgatritmp.h"
 
+
 void mgaDDTrifuncInit()
 {
    int i;

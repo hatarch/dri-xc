@@ -39,7 +39,6 @@
 #include "mgacommon.h"
 #include "mm.h"
 #include "mgalog.h"
-#include "mgaioctl.h"
 #include "mgatex.h"
 #include "mgavb.h"
 
