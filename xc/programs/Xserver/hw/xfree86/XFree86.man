@@ -1,4 +1,4 @@
-.\" $XFree86: xc/programs/Xserver/hw/xfree86/XFree86.man,v 3.53 2001/08/06 18:31:01 dawes Exp $ 
+.\" $XFree86: xc/programs/Xserver/hw/xfree86/XFree86.man,v 3.54 2002/01/17 17:10:37 dawes Exp $ 
 .TH XFree86 1 __vendorversion__
 .SH NAME
 XFree86 - X11R6 X server
@@ -335,7 +335,7 @@ value isn't supplied, each occurrance of this option increments the
 verbosity level.  When the
 .I n
 value is supplied, the verbosity level is set to that value.  The default
-verbosity level is 1.
+verbosity level is 0.
 .TP 8
 .B \-version
 Print out the server version, patchlevel, release date, the operating

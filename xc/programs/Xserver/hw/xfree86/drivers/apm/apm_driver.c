@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/apm/apm_driver.c,v 1.53 2001/08/07 07:04:42 keithp Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/apm/apm_driver.c,v 1.56 2002/01/04 21:22:25 tsi Exp $ */
 
 #define COMPILER_H_EXTRAS
 #include "apm.h"
@@ -169,6 +169,7 @@ static const char *ramdacSymbols[] = {
 static const char *vbeSymbols[] = {
     "VBEInit",
     "vbeDoEDID",
+    "vbeFree",
     NULL
 };
 
@@ -490,6 +491,7 @@ ApmProbeDDC(ScrnInfoPtr pScrn, int index)
     if (xf86LoadSubModule(pScrn, "vbe")) {
         pVbe = VBEInit(NULL, index);
         ConfiguredMonitor = vbeDoEDID(pVbe, NULL);
+	vbeFree(pVbe);
     }
 }
 
@@ -612,7 +614,7 @@ ApmPreInit(ScrnInfoPtr pScrn, int flags)
 	}
     }
 
-    /* We use a programamble clock */
+    /* We use a programmable clock */
     pScrn->progClock = TRUE;
 
     /* Collect all of the relevant option flags (fill in pScrn->options) */
@@ -1423,10 +1425,7 @@ comp_lmn(ApmPtr pApm, long clock)
           f = (int)(k * fvco/1000.0 + c + 0.5);
           if (f > 7) f = 7;
           if (f < 0) f = 0;
-        }
-
-        if (pApm->Chipset < AT24) /* i.e AP6422 */
-        {
+        } else { /* i.e AP6422 */
           c = (211.0*6.0-169.0*4.5)/(211.0-169.0);
           k = (4.5-c)/211.0;
           f = (int)(k * fvco/1000.0 + c + 0.5);

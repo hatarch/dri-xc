@@ -21,7 +21,7 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
-/* $XFree86: xc/programs/Xserver/fb/fbbits.h,v 1.11 2001/05/29 04:54:08 keithp Exp $ */
+/* $XFree86: xc/programs/Xserver/fb/fbbits.h,v 1.13 2001/11/18 05:00:25 torrey Exp $ */
 
 /*
  * This file defines functions for drawing some primitives using
@@ -283,14 +283,11 @@ DOTS (FbBits	    *dst,
     BITS	band = (BITS) and;
     FbStride	bitsStride = dstStride * (sizeof (FbBits) / sizeof (UNIT));
     INT32    	ul, lr;
-    INT32    	off;
     INT32    	pt;
 
-    off = coordToInt(xoff,yoff);
-    off -= (off & 0x8000) << 1;
-    ul = *((int *) &pBox->x1) - off;
-    lr = *((int *) &pBox->x2) - off - 0x00010001;
-    
+    ul = coordToInt(pBox->x1 - xoff,     pBox->y1 - yoff);
+    lr = coordToInt(pBox->x2 - xoff - 1, pBox->y2 - yoff - 1);
+
     bits += bitsStride * yoff + xoff * MUL;
     
     if (and == 0)
@@ -680,7 +677,6 @@ POLYLINE (DrawablePtr	pDrawable,
     int		    dashoffset = 0;
     
     INT32	    ul, lr;
-    INT32	    off;
     INT32	    pt1, pt2;
 
     int		    e, e1, e3, len;
@@ -693,11 +689,9 @@ POLYLINE (DrawablePtr	pDrawable,
     fbGetDrawable (pDrawable, dst, dstStride, dstBpp, dstXoff, dstYoff);
     bitsStride = dstStride * (sizeof (FbBits) / sizeof (UNIT));
     bitsBase = ((UNIT *) dst) + (yoff + dstYoff) * bitsStride + (xoff + dstXoff) * MUL;
-    off = coordToInt(xoff,yoff);
-    off -= (off & 0x8000) << 1;
-    ul = *((int *) &pBox->x1) - off;
-    lr = *((int *) &pBox->x2) - off - 0x00010001;
-    
+    ul = coordToInt(pBox->x1 - xoff,     pBox->y1 - yoff);
+    lr = coordToInt(pBox->x2 - xoff - 1, pBox->y2 - yoff - 1);
+
     pt1 = *pts++;
     npt--;
     pt2 = *pts++;
@@ -817,7 +811,6 @@ POLYSEGMENT (DrawablePtr    pDrawable,
     int		    dashoffset = 0;
     
     INT32	    ul, lr;
-    INT32	    off;
     INT32	    pt1, pt2;
 
     int		    e, e1, e3, len;
@@ -828,11 +821,9 @@ POLYSEGMENT (DrawablePtr    pDrawable,
     fbGetDrawable (pDrawable, dst, dstStride, dstBpp, dstXoff, dstYoff);
     bitsStride = dstStride * (sizeof (FbBits) / sizeof (UNIT));
     bitsBase = ((UNIT *) dst) + (yoff + dstYoff) * bitsStride + (xoff + dstXoff) * MUL;
-    off = coordToInt(xoff,yoff);
-    off -= (off & 0x8000) << 1;
-    ul = *((int *) &pBox->x1) - off;
-    lr = *((int *) &pBox->x2) - off - 0x00010001;
-    
+    ul = coordToInt(pBox->x1 - xoff,     pBox->y1 - yoff);
+    lr = coordToInt(pBox->x2 - xoff - 1, pBox->y2 - yoff - 1);
+
     bits += bitsStride * yoff + xoff * MUL;
     
     capNotLast = pGC->capStyle == CapNotLast;

@@ -28,7 +28,7 @@
  * this work is sponsored by S.u.S.E. GmbH, Fuerth, Elsa GmbH, Aachen, 
  * Siemens Nixdorf Informationssysteme and Appian Graphics.
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_driver.c,v 1.135 2001/08/18 11:37:30 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_driver.c,v 1.144 2002/01/04 21:22:30 tsi Exp $ */
 
 #include "fb.h"
 #include "cfb8_32.h"
@@ -131,6 +131,7 @@ static SymTabRec GLINTVGAChipsets[] = {
     { PCI_VENDOR_TI_CHIP_PERMEDIA2,		"ti_pm2" },
     { PCI_VENDOR_TI_CHIP_PERMEDIA,		"ti_pm" },
     { PCI_VENDOR_3DLABS_CHIP_PERMEDIA4,		"pm4" },
+    { PCI_VENDOR_3DLABS_CHIP_R4,		"r4" },
     { PCI_VENDOR_3DLABS_CHIP_PERMEDIA3,		"pm3" },
     { PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V,	"pm2v" },
     { PCI_VENDOR_3DLABS_CHIP_PERMEDIA2,		"pm2" },
@@ -142,6 +143,7 @@ static PciChipsets GLINTVGAPciChipsets[] = {
     { PCI_VENDOR_TI_CHIP_PERMEDIA2,	 PCI_VENDOR_TI_CHIP_PERMEDIA2,	    RES_SHARED_VGA },
     { PCI_VENDOR_TI_CHIP_PERMEDIA,	 PCI_VENDOR_TI_CHIP_PERMEDIA,	    NULL },
     { PCI_VENDOR_3DLABS_CHIP_PERMEDIA4, PCI_VENDOR_3DLABS_CHIP_PERMEDIA4, RES_SHARED_VGA },
+    { PCI_VENDOR_3DLABS_CHIP_R4, PCI_VENDOR_3DLABS_CHIP_R4, RES_SHARED_VGA },
     { PCI_VENDOR_3DLABS_CHIP_PERMEDIA3, PCI_VENDOR_3DLABS_CHIP_PERMEDIA3, RES_SHARED_VGA },
     { PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V, PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V, RES_SHARED_VGA },
     { PCI_VENDOR_3DLABS_CHIP_PERMEDIA2,	 PCI_VENDOR_3DLABS_CHIP_PERMEDIA2,  RES_SHARED_VGA },
@@ -151,8 +153,10 @@ static PciChipsets GLINTVGAPciChipsets[] = {
 
 static SymTabRec GLINTChipsets[] = {
     { PCI_VENDOR_3DLABS_CHIP_GAMMA,		"gamma" },
+    { PCI_VENDOR_3DLABS_CHIP_GAMMA2,		"gamma2" },
     { PCI_VENDOR_TI_CHIP_PERMEDIA2,		"ti_pm2" },
     { PCI_VENDOR_TI_CHIP_PERMEDIA,		"ti_pm" },
+    { PCI_VENDOR_3DLABS_CHIP_R4,		"r4" },
     { PCI_VENDOR_3DLABS_CHIP_PERMEDIA4,		"pm4" },
     { PCI_VENDOR_3DLABS_CHIP_PERMEDIA3,		"pm3" },
     { PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V,	"pm2v" },
@@ -167,8 +171,10 @@ static SymTabRec GLINTChipsets[] = {
 
 static PciChipsets GLINTPciChipsets[] = {
     { PCI_VENDOR_3DLABS_CHIP_GAMMA,	 PCI_VENDOR_3DLABS_CHIP_GAMMA,	    NULL },
+    { PCI_VENDOR_3DLABS_CHIP_GAMMA2,	 PCI_VENDOR_3DLABS_CHIP_GAMMA2,	    NULL },
     { PCI_VENDOR_TI_CHIP_PERMEDIA2,	 PCI_VENDOR_TI_CHIP_PERMEDIA2,	    RES_SHARED_VGA },
     { PCI_VENDOR_TI_CHIP_PERMEDIA,	 PCI_VENDOR_TI_CHIP_PERMEDIA,	    NULL },
+    { PCI_VENDOR_3DLABS_CHIP_R4, PCI_VENDOR_3DLABS_CHIP_R4, RES_SHARED_VGA },
     { PCI_VENDOR_3DLABS_CHIP_PERMEDIA4, PCI_VENDOR_3DLABS_CHIP_PERMEDIA4, RES_SHARED_VGA },
     { PCI_VENDOR_3DLABS_CHIP_PERMEDIA3, PCI_VENDOR_3DLABS_CHIP_PERMEDIA3, RES_SHARED_VGA },
     { PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V, PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V, RES_SHARED_VGA },
@@ -325,7 +331,7 @@ static const char *fbdevHWSymbols[] = {
 	NULL
 };
 
-static const char *int10Symbols[] = {
+const char *GLINTint10Symbols[] = {
     "xf86FreeInt10",
     "xf86InitInt10",
     NULL
@@ -337,6 +343,7 @@ static const char *drmSymbols[] = {
     "drmAddMap",
     "drmCtlInstHandler",
     "drmFreeVersion",
+    "drmGetInterruptFromBusID",
     "drmGetVersion",
     "drmMapBufs",
     "drmUnmapBufs",
@@ -386,7 +393,7 @@ glintSetup(pointer module, pointer opts, int *errmaj, int *errmin)
 	xf86AddDriver(&GLINT, module, 0);
 	LoaderRefSymLists(fbSymbols, ddcSymbols, i2cSymbols,
 			  xaaSymbols, xf8_32bppSymbols,
-			  shadowSymbols, fbdevHWSymbols, int10Symbols,
+			  shadowSymbols, fbdevHWSymbols, GLINTint10Symbols,
 			  vbeSymbols, ramdacSymbols,
 #ifdef XF86DRI
 			  drmSymbols, driSymbols,
@@ -753,6 +760,7 @@ GLINTProbe(DriverPtr drv, int flags)
 		} else
     		/* Only claim other chips when GAMMA is used */	
     		if ((pPci->chipType == PCI_CHIP_GAMMA) ||
+		    (pPci->chipType == PCI_CHIP_GAMMA2) ||
 		    (pPci->chipType == PCI_CHIP_DELTA)) {
 		    while (*checkusedPci != NULL) {
 	    	    	int eIndex;
@@ -861,6 +869,7 @@ GetAccelPitchValues(ScrnInfoPtr pScrn)
 	linep = &partprod500TX[0];
 	break;
     case PCI_VENDOR_3DLABS_CHIP_GAMMA:
+    case PCI_VENDOR_3DLABS_CHIP_GAMMA2:
     case PCI_VENDOR_3DLABS_CHIP_DELTA:
 	/* When GAMMA/DELTA in use, we always have MultiChip defined, even if
 	 * only one chip is connected to GAMMA/DELTA as the entities > 1
@@ -1023,6 +1032,7 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 		 (pPci->chipType == PCI_CHIP_TI_PERMEDIA) ||
 		 (pPci->chipType == PCI_CHIP_500TX) ||
 		 (pPci->chipType == PCI_CHIP_300SX) ||
+		 (pPci->chipType == PCI_CHIP_R4) ||
 		 (pPci->chipType == PCI_CHIP_PERMEDIA3) ) {
 		pGlint->MultiChip = pPci->chipType;
 		if (pGlint->numMultiDevices >= GLINT_MAX_MULTI_DEVICES) {
@@ -1043,6 +1053,7 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 	pciVideoPtr pPci = xf86GetPciInfoForEntity(pEnt->index);
 
         if ( ((pPci->chipType == PCI_CHIP_GAMMA) ||
+	      (pPci->chipType == PCI_CHIP_GAMMA2) ||
 	      (pPci->chipType == PCI_CHIP_DELTA)) && 
              (pGlint->numMultiDevices == 0) ) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
@@ -1056,6 +1067,7 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 	pciVideoPtr pPci = xf86GetPciInfoForEntity(pEnt->index);
 
         if ((pPci->chipType != PCI_CHIP_GAMMA) &&
+	    (pPci->chipType != PCI_CHIP_GAMMA2) &&
 	    (pPci->chipType != PCI_CHIP_DELTA)) {
 	    GLINTProbeDDC(pScrn, pGlint->pEnt->index);
 	    return TRUE;
@@ -1078,15 +1090,14 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
      * We support both 24bpp and 32bpp layouts, so indicate that.
      */
     if (FBDevProbed) {
-	int default_depth;
+	int default_depth, fbbpp;
 	
 	if (!fbdevHWInit(pScrn,NULL,xf86FindOptionValue(pGlint->pEnt->device->options,"fbdev"))) {
 		xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "fbdevHWInit failed!\n");	
 		return FALSE;
 	}
-	default_depth = fbdevHWGetDepth(pScrn);
-	if (!xf86SetDepthBpp(pScrn, default_depth, default_depth, default_depth,
-			     Support24bppFb | Support32bppFb))
+	default_depth = fbdevHWGetDepth(pScrn,&fbbpp);
+	if (!xf86SetDepthBpp(pScrn, default_depth, default_depth, fbbpp,0))
 		return FALSE;
     } else {
 	if (!xf86SetDepthBpp(pScrn, 8, 0, 0, Support24bppFb | Support32bppFb 
@@ -1152,7 +1163,7 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 	}
     }
 
-    /* We use a programamble clock */
+    /* We use a programmable clock */
     pScrn->progClock = TRUE;
 
     /* Collect all of the relevant option flags (fill in pScrn->options) */
@@ -1415,11 +1426,16 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 	/* We have to boot some multiple head type boards here */
         GLINTMapMem(pScrn);
 	switch (pGlint->Chipset) {
+            case PCI_VENDOR_3DLABS_CHIP_PERMEDIA4:
             case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3:
 		Permedia3PreInit(pScrn);
 		break;
             case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V:
 		Permedia2VPreInit(pScrn);
+		break;
+	    case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2:
+	    case PCI_VENDOR_TI_CHIP_PERMEDIA2:
+		Permedia2PreInit(pScrn);
 		break;
 	    case PCI_VENDOR_3DLABS_CHIP_GAMMA:
 		switch (pGlint->MultiChip) {
@@ -1520,12 +1536,14 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 	    	    pScrn->videoRam = (((GLINT_READ_REG(PMMemConfig) >> 29) &
 							0x03) + 1) * 2048;
 		    break;
+		case PCI_VENDOR_3DLABS_CHIP_R4:
 		case PCI_VENDOR_3DLABS_CHIP_PERMEDIA4:
 		case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3:
 		    pScrn->videoRam = Permedia3MemorySizeDetect(pScrn);
 		    break;
 		case PCI_VENDOR_3DLABS_CHIP_DELTA:
 		case PCI_VENDOR_3DLABS_CHIP_GAMMA:
+		case PCI_VENDOR_3DLABS_CHIP_GAMMA2:
 		    switch (pGlint->MultiChip) {
 		    case PCI_CHIP_PERMEDIA:
 		    case PCI_CHIP_TI_PERMEDIA:
@@ -1558,6 +1576,11 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 					"Attached Rasterizer is Permedia3\n");
 		        pScrn->videoRam = Permedia3MemorySizeDetect(pScrn);
 			break;
+		    case PCI_CHIP_R4:
+	    	        xf86DrvMsg(pScrn->scrnIndex, X_PROBED, 
+					"Attached Rasterizer is R4\n");
+		        pScrn->videoRam = Permedia3MemorySizeDetect(pScrn);
+			break;
 		    }
 	    	    xf86DrvMsg(pScrn->scrnIndex, X_PROBED, 
 				"Number of Rasterizers attached is %d\n",
@@ -1574,8 +1597,9 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 
     /* OVERRIDE videoRam/FbMapSize, for Multiply connected chips to GAMMA */
     pGlint->MultiAperture = FALSE;
-    if ( (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_GAMMA) &&
-        (pGlint->numMultiDevices == 2) ) {
+    if ( ((pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_GAMMA) ||
+          (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_GAMMA2)) &&
+         (pGlint->numMultiDevices == 2) ) {
 	CARD32 chipconfig;
 	CARD32 size = 0;
 	CARD32 temp;
@@ -1661,8 +1685,14 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 		return FALSE;
 	    }
 	    break;
+	case PCI_VENDOR_3DLABS_CHIP_R4:
 	case PCI_VENDOR_3DLABS_CHIP_PERMEDIA4:
 	case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3:
+	    if (pScrn->bitsPerPixel == 24) {
+		xf86DrvMsg(pScrn->scrnIndex, from, 
+			"-depth 24 -pixmap24 not supported by this chip.\n");
+		return FALSE;
+	    }
 	    pGlint->FIFOSize = 120;
 	    maxheight = 4096;
 	    maxwidth = 4096;
@@ -1771,6 +1801,7 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 	    }
 	    break;
 	case PCI_VENDOR_3DLABS_CHIP_GAMMA:
+	case PCI_VENDOR_3DLABS_CHIP_GAMMA2:
 	    pGlint->FIFOSize = 32;
 	    if (pScrn->bitsPerPixel == 24) {
 		xf86DrvMsg(pScrn->scrnIndex, from, 
@@ -1840,7 +1871,8 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 		}
 	    }
  	    if (!pGlint->RamDac) {
-		if (pGlint->MultiChip == PCI_CHIP_PERMEDIA3) {
+		if ((pGlint->MultiChip == PCI_CHIP_PERMEDIA3) ||
+		    (pGlint->MultiChip == PCI_CHIP_R4)) {
 	    	    pGlint->RefClock = 14318;
 	    	    pGlint->RamDacRec = RamDacCreateInfoRec();
 	    	    pGlint->RamDacRec->ReadDAC = Permedia2vInIndReg;
@@ -1866,12 +1898,13 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 
     /* Initialize the card through int10 interface if needed */
     if (pGlint->Chipset != PCI_VENDOR_3DLABS_CHIP_GAMMA && 
+	pGlint->Chipset != PCI_VENDOR_3DLABS_CHIP_GAMMA2 &&
 	pGlint->Chipset != PCI_VENDOR_3DLABS_CHIP_DELTA &&
-	!xf86IsPrimaryPci(pGlint->PciInfo)) {
+	!xf86IsPrimaryPci(pGlint->PciInfo) && !pGlint->FBDev) {
     	if ( xf86LoadSubModule(pScrn, "int10")){
 	    xf86Int10InfoPtr pInt;
 
-	    xf86LoaderReqSymLists(int10Symbols, NULL);
+	    xf86LoaderReqSymLists(GLINTint10Symbols, NULL);
 	    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Initializing int10\n");
 	    pInt = xf86InitInt10(pGlint->pEnt->index);
 	    xf86FreeInt10(pInt);
@@ -1962,6 +1995,9 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 	}
 	if ((pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_PERMEDIA3) ||
 	    (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_PERMEDIA4) ||
+	    (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_R4) ||
+	    ((pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_GAMMA2) &&
+	     (pGlint->MultiChip == PCI_CHIP_R4)) ||
 	    ((pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_GAMMA) &&
 	     (pGlint->MultiChip == PCI_CHIP_PERMEDIA3)) )
 	    pGlint->MaxClock = 300000;
@@ -1992,6 +2028,9 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
     if ((pGlint->NoAccel) ||
 	(pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_PERMEDIA3) ||
 	(pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_PERMEDIA4) ||
+	(pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_R4) ||
+	((pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_GAMMA2) && 
+	 (pGlint->MultiChip == PCI_CHIP_R4)) ||
 	((pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_GAMMA) && 
 	 (pGlint->MultiChip == PCI_CHIP_PERMEDIA3)) ) {
 	/*
@@ -2133,6 +2172,7 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 	pGlint->bppalign = 0;
 	break;
     case PCI_VENDOR_3DLABS_CHIP_GAMMA:
+    case PCI_VENDOR_3DLABS_CHIP_GAMMA2:
     case PCI_VENDOR_3DLABS_CHIP_DELTA:
 	switch (pGlint->MultiChip) {
 	case PCI_CHIP_MX:
@@ -2150,7 +2190,8 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 	break;
     }
 
-    if ( (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_GAMMA) &&
+    if ( ((pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_GAMMA) ||
+          (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_GAMMA2)) &&
          (pGlint->numMultiDevices == 2) ) {
 	int bytesPerPixel, realWidthBytes, inputXSpanBytes;
 	CARD32 postMultiply, productEnable, use16xProduct, inputXSpan;
@@ -2301,6 +2342,7 @@ GLINTPreInit(ScrnInfoPtr pScrn, int flags)
 	(pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V) ||
 	(pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_PERMEDIA3) ||
 	(pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_PERMEDIA4) ||
+	(pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_R4) ||
 	(pGlint->Chipset == PCI_VENDOR_TI_CHIP_PERMEDIA2)) {
 	if (xf86LoadSubModule(pScrn, "i2c")) {
 	    I2CBusPtr pBus;
@@ -2454,6 +2496,7 @@ GLINTSave(ScrnInfoPtr pScrn)
 	break;
     case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3:
     case PCI_VENDOR_3DLABS_CHIP_PERMEDIA4:
+    case PCI_VENDOR_3DLABS_CHIP_R4:
 	Permedia3Save(pScrn, glintReg);
 	break;
     case PCI_VENDOR_TI_CHIP_PERMEDIA:
@@ -2468,6 +2511,7 @@ GLINTSave(ScrnInfoPtr pScrn)
 	(*pGlint->RamDac->Save)(pScrn, pGlint->RamDacRec, RAMDACreg);
 	break;
     case PCI_VENDOR_3DLABS_CHIP_GAMMA:
+    case PCI_VENDOR_3DLABS_CHIP_GAMMA2:
     case PCI_VENDOR_3DLABS_CHIP_DELTA:
 	switch (pGlint->MultiChip) {
 	case PCI_CHIP_500TX:
@@ -2489,6 +2533,7 @@ GLINTSave(ScrnInfoPtr pScrn)
 	    PermediaSave(pScrn, glintReg);
 	    (*pGlint->RamDac->Save)(pScrn, pGlint->RamDacRec, RAMDACreg);
 	    break;
+	case PCI_CHIP_R4:
 	case PCI_CHIP_PERMEDIA3:
 	    if (pGlint->numMultiDevices == 2) {
 		ACCESSCHIP2();
@@ -2532,6 +2577,7 @@ GLINTModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	break;
     case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3:
     case PCI_VENDOR_3DLABS_CHIP_PERMEDIA4:
+    case PCI_VENDOR_3DLABS_CHIP_R4:
 	ret = Permedia3Init(pScrn, mode, glintReg);
 	break;
     case PCI_VENDOR_TI_CHIP_PERMEDIA:
@@ -2544,6 +2590,7 @@ GLINTModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	ret = TXInit(pScrn, mode, glintReg);
 	break;
     case PCI_VENDOR_3DLABS_CHIP_GAMMA:
+    case PCI_VENDOR_3DLABS_CHIP_GAMMA2:
     case PCI_VENDOR_3DLABS_CHIP_DELTA:
 	switch (pGlint->MultiChip) {
 	case PCI_CHIP_MX:
@@ -2560,6 +2607,7 @@ GLINTModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	case PCI_CHIP_TI_PERMEDIA:
 	    ret = PermediaInit(pScrn, mode);
 	    break;
+	case PCI_CHIP_R4:
 	case PCI_CHIP_PERMEDIA3:
 	    if (pGlint->numMultiDevices == 2) {
 		ACCESSCHIP2();
@@ -2591,6 +2639,7 @@ GLINTModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	break;
     case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3:
     case PCI_VENDOR_3DLABS_CHIP_PERMEDIA4:
+    case PCI_VENDOR_3DLABS_CHIP_R4:
 	Permedia3Restore(pScrn, glintReg);
 	break;
     case PCI_VENDOR_TI_CHIP_PERMEDIA:
@@ -2605,6 +2654,7 @@ GLINTModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	(*pGlint->RamDac->Restore)(pScrn, pGlint->RamDacRec, RAMDACreg);
 	break;
     case PCI_VENDOR_3DLABS_CHIP_GAMMA:
+    case PCI_VENDOR_3DLABS_CHIP_GAMMA2:
     case PCI_VENDOR_3DLABS_CHIP_DELTA:
 	switch (pGlint->MultiChip) {
 	case PCI_CHIP_500TX:
@@ -2626,6 +2676,7 @@ GLINTModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	    PermediaRestore(pScrn, glintReg);
 	    (*pGlint->RamDac->Restore)(pScrn, pGlint->RamDacRec, RAMDACreg);
 	    break;
+	case PCI_CHIP_R4:
 	case PCI_CHIP_PERMEDIA3:
 	    if (pGlint->numMultiDevices == 2) {
 		ACCESSCHIP2();
@@ -2676,6 +2727,7 @@ GLINTRestore(ScrnInfoPtr pScrn)
 	break;
     case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3:
     case PCI_VENDOR_3DLABS_CHIP_PERMEDIA4:
+    case PCI_VENDOR_3DLABS_CHIP_R4:
 	Permedia3Restore(pScrn, glintReg);
 	break;
     case PCI_VENDOR_TI_CHIP_PERMEDIA:
@@ -2690,6 +2742,7 @@ GLINTRestore(ScrnInfoPtr pScrn)
 	(*pGlint->RamDac->Restore)(pScrn, pGlint->RamDacRec, RAMDACreg);
 	break;
     case PCI_VENDOR_3DLABS_CHIP_GAMMA:
+    case PCI_VENDOR_3DLABS_CHIP_GAMMA2:
     case PCI_VENDOR_3DLABS_CHIP_DELTA:
 	switch (pGlint->MultiChip) {
 	case PCI_CHIP_MX:
@@ -2711,6 +2764,7 @@ GLINTRestore(ScrnInfoPtr pScrn)
 	    PermediaRestore(pScrn, glintReg);
 	    (*pGlint->RamDac->Restore)(pScrn, pGlint->RamDacRec, RAMDACreg);
 	    break;
+	case PCI_CHIP_R4:
 	case PCI_CHIP_PERMEDIA3:
 	    if (pGlint->numMultiDevices == 2) {
 		ACCESSCHIP2();
@@ -2923,6 +2977,7 @@ GLINTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	    break;
 	case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3:
 	case PCI_VENDOR_3DLABS_CHIP_PERMEDIA4:
+	case PCI_VENDOR_3DLABS_CHIP_R4:
 	    Permedia3AccelInit(pScreen);
 	    break;
 	case PCI_VENDOR_TI_CHIP_PERMEDIA:
@@ -2934,6 +2989,7 @@ GLINTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	    TXAccelInit(pScreen);
 	    break;
 	case PCI_VENDOR_3DLABS_CHIP_GAMMA:
+	case PCI_VENDOR_3DLABS_CHIP_GAMMA2:
 	case PCI_VENDOR_3DLABS_CHIP_DELTA:
 	    switch (pGlint->MultiChip) {
 	    case PCI_CHIP_500TX:
@@ -2947,6 +3003,7 @@ GLINTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	    case PCI_CHIP_TI_PERMEDIA:
 	        PermediaAccelInit(pScreen);
 	        break;
+	    case PCI_CHIP_R4:
 	    case PCI_CHIP_PERMEDIA3:
 		Permedia3AccelInit(pScreen);
 		break;
@@ -2974,6 +3031,9 @@ GLINTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	if ((pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V) ||
 	    (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_PERMEDIA3) || 
 	    (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_PERMEDIA4) || 
+	    (pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_R4) || 
+	    ((pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_GAMMA2) && 
+	     (pGlint->MultiChip == PCI_CHIP_R4)) ||
 	    ((pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_GAMMA) && 
 	     (pGlint->MultiChip == PCI_CHIP_PERMEDIA3)) )
 	    Permedia2vHWCursorInit(pScreen);
@@ -2995,6 +3055,9 @@ GLINTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 
     if ((pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_PERMEDIA3) || 
 	(pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_PERMEDIA4) || 
+	(pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_R4) || 
+	((pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_GAMMA2) &&
+	 (pGlint->MultiChip == PCI_CHIP_R4)) ||
 	((pGlint->Chipset == PCI_VENDOR_3DLABS_CHIP_GAMMA) &&
 	 (pGlint->MultiChip == PCI_CHIP_PERMEDIA3)) ) {
     	if (!xf86HandleColormaps(pScreen, 256, pScrn->rgbBits,
@@ -3058,6 +3121,7 @@ GLINTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     }
 #endif
 
+    pScrn->memPhysBase = pGlint->FbAddress;
     pScrn->fbOffset = 0;
 
     pGlint->CloseScreen = pScreen->CloseScreen;
@@ -3077,10 +3141,13 @@ GLINTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	    break;
         case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3:
         case PCI_VENDOR_3DLABS_CHIP_PERMEDIA4:
+	case PCI_VENDOR_3DLABS_CHIP_R4:
 	    Permedia3InitVideo(pScreen);
 	    break;
 	case PCI_VENDOR_3DLABS_CHIP_GAMMA:
+	case PCI_VENDOR_3DLABS_CHIP_GAMMA2:
 	    switch (pGlint->MultiChip) {
+		case PCI_CHIP_R4:
 		case PCI_CHIP_PERMEDIA3:
 		    Permedia3InitVideo(pScreen);
 	    }
@@ -3119,6 +3186,7 @@ GLINTSwitchMode(int scrnIndex, DisplayModePtr mode, int flags)
 			break;
     		case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3:
     		case PCI_VENDOR_3DLABS_CHIP_PERMEDIA4:
+		case PCI_VENDOR_3DLABS_CHIP_R4:
 			Permedia3InitializeEngine(pScrn);
 			break;
     		case PCI_VENDOR_TI_CHIP_PERMEDIA:
@@ -3133,6 +3201,7 @@ GLINTSwitchMode(int scrnIndex, DisplayModePtr mode, int flags)
 	    		SXInitializeEngine(pScrn);
 			break;
     		case PCI_VENDOR_3DLABS_CHIP_GAMMA:
+    		case PCI_VENDOR_3DLABS_CHIP_GAMMA2:
     		case PCI_VENDOR_3DLABS_CHIP_DELTA:
 			switch (pGlint->MultiChip) {
 			case PCI_CHIP_500TX:
@@ -3146,6 +3215,7 @@ GLINTSwitchMode(int scrnIndex, DisplayModePtr mode, int flags)
 			case PCI_CHIP_TI_PERMEDIA:
 	    		    PermediaInitializeEngine(pScrn);
 			    break;
+			case PCI_CHIP_R4:
 			case PCI_CHIP_PERMEDIA3:
 	    		    Permedia3InitializeEngine(pScrn);
 			    break;
@@ -3199,12 +3269,15 @@ GLINTAdjustFrame(int scrnIndex, int x, int y, int flags)
 	break;
     case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3:
     case PCI_VENDOR_3DLABS_CHIP_PERMEDIA4:
+    case PCI_VENDOR_3DLABS_CHIP_R4:
     	base = (y * pScrn->displayWidth + x) >> pGlint->BppShift;
 	GLINT_SLOW_WRITE_REG(base, PMScreenBase);
 	break;
     case PCI_VENDOR_3DLABS_CHIP_GAMMA:
+    case PCI_VENDOR_3DLABS_CHIP_GAMMA2:
     case PCI_VENDOR_3DLABS_CHIP_DELTA:
 	switch (pGlint->MultiChip) {
+	case PCI_CHIP_R4:
 	case PCI_CHIP_PERMEDIA3:
     	    base = (y * pScrn->displayWidth + x)  >> pGlint->BppShift;
 	    GLINT_SLOW_WRITE_REG(base, PMScreenBase);
@@ -3260,6 +3333,7 @@ GLINTEnterVT(int scrnIndex, int flags)
 		break;
     	case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3:
     	case PCI_VENDOR_3DLABS_CHIP_PERMEDIA4:
+	case PCI_VENDOR_3DLABS_CHIP_R4:
 		Permedia3InitializeEngine(pScrn);
 		break;
     	case PCI_VENDOR_TI_CHIP_PERMEDIA:
@@ -3274,6 +3348,7 @@ GLINTEnterVT(int scrnIndex, int flags)
 	   	SXInitializeEngine(pScrn);
 		break;
     	case PCI_VENDOR_3DLABS_CHIP_GAMMA:
+    	case PCI_VENDOR_3DLABS_CHIP_GAMMA2:
     	case PCI_VENDOR_3DLABS_CHIP_DELTA:
 		switch (pGlint->MultiChip) {
 		case PCI_CHIP_500TX:
@@ -3287,6 +3362,7 @@ GLINTEnterVT(int scrnIndex, int flags)
 		case PCI_CHIP_TI_PERMEDIA:
 	    	    PermediaInitializeEngine(pScrn);
 		    break;
+		case PCI_CHIP_R4:
 		case PCI_CHIP_PERMEDIA3:
 	    	    Permedia3InitializeEngine(pScrn);
 		    break;
@@ -3424,6 +3500,7 @@ GLINTValidMode(int scrnIndex, DisplayModePtr mode, Bool verbose, int flags)
         switch (pGlint->Chipset) {
         case PCI_VENDOR_TI_CHIP_PERMEDIA2:
         case PCI_VENDOR_3DLABS_CHIP_PERMEDIA4:
+	case PCI_VENDOR_3DLABS_CHIP_R4:
         case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3:
         case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V:
         case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2:
@@ -3484,6 +3561,7 @@ GLINTSaveScreen(ScreenPtr pScreen, int mode)
 	case PCI_VENDOR_TI_CHIP_PERMEDIA2:
 	case PCI_VENDOR_TI_CHIP_PERMEDIA:
 	case PCI_VENDOR_3DLABS_CHIP_PERMEDIA4:
+	case PCI_VENDOR_3DLABS_CHIP_R4:
 	case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3:
 	case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2V:
 	case PCI_VENDOR_3DLABS_CHIP_PERMEDIA2:
@@ -3498,8 +3576,10 @@ GLINTSaveScreen(ScreenPtr pScreen, int mode)
 	case PCI_VENDOR_3DLABS_CHIP_MX:
 	    break;
 	case PCI_VENDOR_3DLABS_CHIP_GAMMA:
+	case PCI_VENDOR_3DLABS_CHIP_GAMMA2:
 	case PCI_VENDOR_3DLABS_CHIP_DELTA:
 	    switch (pGlint->MultiChip) {
+		case PCI_CHIP_R4:
 	    	case PCI_CHIP_PERMEDIA3:
 	    	case PCI_CHIP_PERMEDIA:
 	    	case PCI_CHIP_TI_PERMEDIA:
@@ -3694,6 +3774,7 @@ Shiftbpp(ScrnInfoPtr pScrn, int value)
 	    break;
 	case PCI_VENDOR_3DLABS_CHIP_PERMEDIA3:
 	case PCI_VENDOR_3DLABS_CHIP_PERMEDIA4:
+	case PCI_VENDOR_3DLABS_CHIP_R4:
 	    logbytesperaccess = 4;
 	    break;
 	case PCI_VENDOR_3DLABS_CHIP_300SX:
@@ -3706,6 +3787,7 @@ Shiftbpp(ScrnInfoPtr pScrn, int value)
     	 	logbytesperaccess = 3;
 	    break;
 	case PCI_VENDOR_3DLABS_CHIP_GAMMA:
+	case PCI_VENDOR_3DLABS_CHIP_GAMMA2:
 	case PCI_VENDOR_3DLABS_CHIP_DELTA:
 	    switch (pGlint->MultiChip) {
 		case PCI_CHIP_500TX:
@@ -3721,6 +3803,7 @@ Shiftbpp(ScrnInfoPtr pScrn, int value)
 		case PCI_CHIP_TI_PERMEDIA:
 	    	    logbytesperaccess = 2;
 	            break;
+		case PCI_CHIP_R4:
 		case PCI_CHIP_PERMEDIA3:
 	    	    logbytesperaccess = 4;
 	            break;

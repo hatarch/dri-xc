@@ -1,4 +1,4 @@
-
+/* $XFree86: xc/extras/Mesa/src/xform_tmp.h,v 1.9 2001/10/28 03:32:07 tsi Exp $ */
 /*
  * Mesa 3-D graphics library
  * Version:  3.1

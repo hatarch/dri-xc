@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Globals.c,v 1.34 2001/08/13 17:46:04 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Globals.c,v 1.36 2001/11/30 12:11:55 eich Exp $ */
 
 /*
  * Copyright (c) 1997 by The XFree86 Project, Inc.
@@ -92,6 +92,9 @@ xf86InfoRec xf86Info = {
 #if defined(SVR4) && defined(i386)
 	FALSE,		/* panix106 */
 #endif
+#if defined(__OpenBSD__) || defined(__NetBSD__)
+	0,		/* wskbdType */
+#endif
 	NULL,		/* pMouse */
 #ifdef XINPUT
 	NULL,		/* mouseLocal */
@@ -135,6 +138,7 @@ xf86InfoRec xf86Info = {
 	FALSE,		/* pc98 */
 #endif
 	TRUE,		/* pmFlag */
+	FALSE,          /* syncLog */
 	0,		/* estimateSizesAggressively */
 	FALSE           /* kbdCustomKeycodes */
 };

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/xaa/xaaCpyPlane.c,v 1.12 2001/06/20 23:28:31 mvojkovi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/xaa/xaaCpyPlane.c,v 1.13 2001/10/01 13:44:15 eich Exp $ */
 
 /*
    A CopyPlane function that handles bitmap->screen copies and
@@ -133,8 +133,9 @@ XAACopyPlaneNtoNColorExpand(
         bzero(data, height * pitch);
 
 	dataPtr = data;
-	srcPtr = ((pptSrc->y + pSrc->y) * srcwidth) + src + 
-			((pptSrc->x + pSrc->x) * Bpp) + offset;
+        srcPtr = ((pptSrc->y) * srcwidth) + src + 
+                        ((pptSrc->x) * Bpp) + offset;
+
 	while(h--) {
 	    for(i = index = 0; i < width; i++, index += Bpp) {
 	       if(mask & srcPtr[index])

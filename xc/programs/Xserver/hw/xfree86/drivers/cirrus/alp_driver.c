@@ -11,7 +11,7 @@
  *    Guy DESBIEF
  */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/cirrus/alp_driver.c,v 1.24 2001/08/17 13:27:55 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/cirrus/alp_driver.c,v 1.26 2002/01/04 21:22:29 tsi Exp $ */
 
 /* All drivers should typically include these */
 #include "xf86.h"
@@ -754,7 +754,7 @@ AlpPreInit(ScrnInfoPtr pScrn, int flags)
       * XXX Check if this is correct
       */
      if (!pCir->UseMMIO) {
-         pScrn->racIoFlags =   RAC_COLORMAP | RAC_CURSOR | RAC_VIEWPORT;
+         pScrn->racIoFlags = RAC_COLORMAP | RAC_CURSOR | RAC_VIEWPORT | RAC_FB;
  	xf86SetOperatingState(resVgaMemShared, pCir->pEnt->index,ResUnusedOpr);
      } else {
          xf86SetOperatingState(RES_SHARED_VGA, pCir->pEnt->index, ResUnusedOpr);
@@ -892,7 +892,7 @@ AlpPreInit(ScrnInfoPtr pScrn, int flags)
 	  break;
 	}
 
-     /* We use a programamble clock */
+     /* We use a programmable clock */
      pScrn->progClock = TRUE;
  
 	/* XXX Set HW cursor use */
