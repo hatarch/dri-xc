@@ -104,7 +104,9 @@ static drmBufMapPtr i810_create_empty_buffers(void)
       return NULL;
    }
    memset(retval->list, 0, sizeof(drmBuf) * I810_DMA_BUF_NR);
+   /*
    fprintf(stderr, "retval : %p, retval->list : %p\n", retval, retval->list);
+   */
    return retval;
 }
 
