@@ -51,7 +51,8 @@
  *
  * This server does not yet support these XFree86 4.0 features:
  * !!!! FIXME !!!!
- *   shadowfb
+ *   DDC1 & DDC2
+ *   shadowfb (Note: dri uses shadow for another purpose in radeon_dri.c)
  *   overlay planes
  *
  * Modified by Marc Aurele La France (tsi@xfree86.org) for ATI driver merge.
@@ -122,13 +123,14 @@ typedef enum {
 #ifdef XF86DRI
     OPTION_IS_PCI,
     OPTION_CP_PIO,
-    OPTION_NO_SECURITY,
     OPTION_USEC_TIMEOUT,
     OPTION_AGP_MODE,
+    OPTION_AGP_FW,
     OPTION_AGP_SIZE,
     OPTION_RING_SIZE,
     OPTION_BUFFER_SIZE,
-    OPTION_DEPTH_MOVE,
+    OPTION_PAGE_FLIP,
+    OPTION_NO_BACKBUFFER,
 #endif
     OPTION_PANEL_OFF,
     OPTION_DDC_MODE,
@@ -146,14 +148,16 @@ const OptionInfoRec RADEONOptions[] = {
     { OPTION_DAC_6BIT,       "Dac6Bit",          OPTV_BOOLEAN, {0}, FALSE },
     { OPTION_DAC_8BIT,       "Dac8Bit",          OPTV_BOOLEAN, {0}, TRUE  },
 #ifdef XF86DRI
-    { OPTION_IS_PCI,         "ForcePCIMode",     OPTV_BOOLEAN, {0}, FALSE },
-    { OPTION_CP_PIO,         "CPPIOMode",        OPTV_BOOLEAN, {0}, FALSE },
-    { OPTION_USEC_TIMEOUT,   "CPusecTimeout",    OPTV_INTEGER, {0}, FALSE },
-    { OPTION_AGP_MODE,       "AGPMode",          OPTV_INTEGER, {0}, FALSE },
-    { OPTION_AGP_SIZE,       "AGPSize",          OPTV_INTEGER, {0}, FALSE },
-    { OPTION_RING_SIZE,      "RingSize",         OPTV_INTEGER, {0}, FALSE },
-    { OPTION_BUFFER_SIZE,    "BufferSize",       OPTV_INTEGER, {0}, FALSE },
-    { OPTION_DEPTH_MOVE,     "EnableDepthMoves", OPTV_BOOLEAN, {0}, FALSE },
+    { OPTION_IS_PCI,       "ForcePCIMode",     OPTV_BOOLEAN, {0}, FALSE },
+    { OPTION_CP_PIO,       "CPPIOMode",        OPTV_BOOLEAN, {0}, FALSE },
+    { OPTION_USEC_TIMEOUT, "CPusecTimeout",    OPTV_INTEGER, {0}, FALSE },
+    { OPTION_AGP_MODE,     "AGPMode",          OPTV_INTEGER, {0}, FALSE },
+    { OPTION_AGP_FW,       "AGPFastWrite",     OPTV_BOOLEAN, {0}, FALSE },
+    { OPTION_AGP_SIZE,     "AGPSize",          OPTV_INTEGER, {0}, FALSE },
+    { OPTION_RING_SIZE,    "RingSize",         OPTV_INTEGER, {0}, FALSE },
+    { OPTION_BUFFER_SIZE,  "BufferSize",       OPTV_INTEGER, {0}, FALSE },
+    { OPTION_PAGE_FLIP,    "EnablePageFlip",   OPTV_BOOLEAN, {0}, FALSE },
+    { OPTION_NO_BACKBUFFER, "NoBackBuffer",    OPTV_BOOLEAN, {0}, FALSE },
 #endif
     { OPTION_PANEL_OFF,      "PanelOff",         OPTV_BOOLEAN, {0}, FALSE },
     { OPTION_DDC_MODE,       "DDCMode",          OPTV_BOOLEAN, {0}, FALSE },
@@ -270,8 +274,13 @@ static const char *drmSymbols[] = {
     "drmAgpRelease",
     "drmAgpUnbind",
     "drmAgpVendorId",
+    "drmCommandNone",
+    "drmCommandRead",
+    "drmCommandWrite",
+    "drmCommandWriteRead",
     "drmDMA",
     "drmFreeVersion",
+    "drmGetLibVersion",
     "drmGetVersion",
     "drmMap",
     "drmMapBufs",
@@ -301,6 +310,11 @@ static const char *driSymbols[] = {
     "DRIScreenInit",
     "DRIUnlock",
     "GlxSetVisualConfigs",
+    NULL
+};
+
+static const char *driShadowSymbols[] = {
+    "shadowInit",
     NULL
 };
 #endif
@@ -2801,9 +2815,26 @@ static Bool RADEONPreInitAccel(ScrnInfoPtr pScrn)
     RADEONInfoPtr  info = RADEONPTR(pScrn);
 
     if (!xf86ReturnOptValBool(info->Options, OPTION_NOACCEL, FALSE)) {
-	if (!xf86LoadSubModule(pScrn, "xaa")) return FALSE;
+	int errmaj = 0, errmin = 0;
+
+	info->xaaReq.majorversion = 1;
+	info->xaaReq.minorversion = 1;
+
+	if (!LoadSubModule(pScrn->module, "xaa", NULL, NULL, NULL,
+			   &info->xaaReq, &errmaj, &errmin))
+	{
+	    info->xaaReq.minorversion = 0;
+
+	    if (!LoadSubModule(pScrn->module, "xaa", NULL, NULL, NULL,
+			       &info->xaaReq, &errmaj, &errmin))
+	    {
+		LoaderErrorMsg(NULL, "xaa", errmaj, errmin);
+		return FALSE;
+	    }
+	}
 	xf86LoaderReqSymLists(xaaSymbols, NULL);
     }
+
     return TRUE;
 }
 
@@ -2838,6 +2869,7 @@ static Bool RADEONPreInitDRI(ScrnInfoPtr pScrn)
     info->ringSize      = RADEON_DEFAULT_RING_SIZE;
     info->bufSize       = RADEON_DEFAULT_BUFFER_SIZE;
     info->agpTexSize    = RADEON_DEFAULT_AGP_TEX_SIZE;
+    info->agpFastWrite  = RADEON_DEFAULT_AGP_FAST_WRITE;
 
     info->CPusecTimeout = RADEON_DEFAULT_CP_TIMEOUT;
 
@@ -2852,6 +2884,14 @@ static Bool RADEONPreInitDRI(ScrnInfoPtr pScrn)
 	    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
 		       "Using AGP %dx mode\n", info->agpMode);
 	}
+
+    	if ((info->agpFastWrite = xf86ReturnOptValBool(info->Options,
+						 OPTION_AGP_FW, FALSE))) {
+    	    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Enabling AGP Fast Write\n");
+    	} else {
+	    xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
+		"AGP Fast Write disabled by default\n");
+        }
 
 	if (xf86GetOptValInteger(info->Options,
 				 OPTION_AGP_SIZE, (int *)&(info->agpSize))) {
@@ -2915,14 +2955,33 @@ static Bool RADEONPreInitDRI(ScrnInfoPtr pScrn)
 	/* This option checked by the RADEON DRM kernel module */
     }
 
-    /* Depth moves are disabled by default since they are extremely slow */
-    if ((info->depthMoves = xf86ReturnOptValBool(info->Options,
-						 OPTION_DEPTH_MOVE, FALSE))) {
-	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Enabling depth moves\n");
-    } else {
-	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		   "Depth moves disabled by default\n");
+    /* Two options to try and squeeze as much texture memory as
+     * possible for dedicated 3d rendering boxes:
+     */
+    info->noBackBuffer = xf86ReturnOptValBool(info->Options,
+					      OPTION_NO_BACKBUFFER, 
+					      FALSE);
+
+    if (!xf86LoadSubModule(pScrn, "shadow")) {
+       info->allowPageFlip = 0;
+       xf86DrvMsg(pScrn->scrnIndex, X_ERROR, 
+		  "Couldn't load shadowfb module: disabling page flipping\n");
     }
+    else if (info->noBackBuffer) {
+       info->allowPageFlip = 0;
+    }
+    else {
+       xf86LoaderReqSymLists(driShadowSymbols, NULL);
+
+       if ((info->allowPageFlip = xf86ReturnOptValBool(info->Options,
+						       OPTION_PAGE_FLIP, 
+						       FALSE))) {
+	  xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Page flipping enabled\n");
+       } else {
+	  xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Disabling page flipping\n");
+       }
+    }
+
 
     return TRUE;
 }
@@ -3057,6 +3116,13 @@ Bool RADEONPreInit(ScrnInfoPtr pScrn, int flags)
 	info->videoKey = 0x1E;
     }
 
+    if(xf86GetOptValInteger(info->Options, OPTION_VIDEO_KEY, &(info->videoKey))) {
+        xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "video key set to 0x%x\n",
+                                info->videoKey);
+    } else {
+        info->videoKey = 0x1E;
+    }
+
     if (xf86ReturnOptValBool(info->Options, OPTION_FBDEV, FALSE)) {
 	info->FBDev = TRUE;
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Using framebuffer device\n");
@@ -3151,104 +3217,75 @@ static void RADEONLoadPalette(ScrnInfoPtr pScrn, int numColors,
     int            idx, j;
     unsigned char  r, g, b;
 
-    /* If the second monitor is connected, we also need to deal with the
-     * secondary palette
-     */
-    if (info->IsSecondary) j = 1;
-    else j = 0;
+#ifdef XF86DRI
+    if (info->CPStarted) DRILock(pScrn->pScreen, 0);
+#endif
 
-    PAL_SELECT(j);
+    if (info->accelOn) info->accel->Sync(pScrn);
 
-    if (info->CurrentLayout.depth == 15) {
-	/* 15bpp mode.  This sends 32 values. */
-	for (i = 0; i < numColors; i++) {
-	    idx = indices[i];
-	    r   = colors[idx].red;
-	    g   = colors[idx].green;
-	    b   = colors[idx].blue;
-	    OUTPAL(idx * 8, r, g, b);
-	}
-    } else if (info->CurrentLayout.depth == 16) {
-	/* 16bpp mode.  This sends 64 values.
-	 *
-	 * There are twice as many green values as there are values for
-	 * red and blue.  So, we take each red and blue pair, and
-	 * combine it with each of the two green values.
-	 */
-	for (i = 0; i < numColors; i++) {
-	    idx = indices[i];
-	    r   = colors[idx / 2].red;
-	    g   = colors[idx].green;
-	    b   = colors[idx / 2].blue;
-	    OUTPAL(idx * 4, r, g, b);
-
-	    /* AH - Added to write extra green data - How come this isn't
-	     * needed on R128 ? We didn't load the extra green data in the
-	     * other routine */
-	    if (idx <= 31) {
-		r   = colors[idx].red;
-		g   = colors[(idx * 2) + 1].green;
-		b   = colors[idx].blue;
-		OUTPAL(idx * 8, r, g, b);
-	    }
-	}
+    if (info->FBDev) {
+	fbdevHWLoadPalette(pScrn, numColors, indices, colors, pVisual);
     } else {
-	/* 8bpp mode.  This sends 256 values. */
-	for (i = 0; i < numColors; i++) {
-	    idx = indices[i];
-	    r   = colors[idx].red;
-	    b   = colors[idx].blue;
-	    g   = colors[idx].green;
-	    OUTPAL(idx, r, g, b);
-	}
-    }
+	/* If the second monitor is connected, we also 
+	   need to deal with the secondary palette*/
+	if (info->IsSecondary) j = 1;
+	else j = 0;
 
-    if (info->Clone) {
-	PAL_SELECT(1);
+	PAL_SELECT(j);
+
 	if (info->CurrentLayout.depth == 15) {
 	    /* 15bpp mode.  This sends 32 values. */
 	    for (i = 0; i < numColors; i++) {
 		idx = indices[i];
-		r = colors[idx].red;
-		g = colors[idx].green;
-		b = colors[idx].blue;
+		r   = colors[idx].red;
+		g   = colors[idx].green;
+		b   = colors[idx].blue;
 		OUTPAL(idx * 8, r, g, b);
 	    }
-	} else if (info->CurrentLayout.depth == 16) {
-	    /* 16bpp mode.  This sends 64 values.
-	     *
-	     * There are twice as many green values as there are values
-	     * for red and blue.  So, we take each red and blue pair,
-	     * and combine it with each of the two green values.
-	     */
+	}
+	else if (info->CurrentLayout.depth == 16) {
+	    /* 16bpp mode.  This sends 64 values. */
+	    /* There are twice as many green values as
+	       there are values for red and blue.  So,
+	       we take each red and blue pair, and
+	       combine it with each of the two green
+	       values. */
 	    for (i = 0; i < numColors; i++) {
 		idx = indices[i];
-		r = colors[idx / 2].red;
-		g = colors[idx].green;
-		b = colors[idx / 2].blue;
+		r   = colors[idx / 2].red;
+		g   = colors[idx].green;
+		b   = colors[idx / 2].blue;
+		RADEONWaitForFifo(pScrn, 32); /* delay */
 		OUTPAL(idx * 4, r, g, b);
 
 		/* AH - Added to write extra green data - How come this isn't
 		 * needed on R128 ? We didn't load the extra green data in the
 		 * other routine */
 		if (idx <= 31) {
-		    r = colors[idx].red;
-		    g = colors[(idx * 2) + 1].green;
-		    b = colors[idx].blue;
+		    r   = colors[idx].red;
+		    g   = colors[(idx * 2) + 1].green;
+		    b   = colors[idx].blue;
+		    RADEONWaitForFifo(pScrn, 32); /* delay */
 		    OUTPAL(idx * 8, r, g, b);
 		}
 	    }
-	} else {
+	}
+	else {
 	    /* 8bpp mode.  This sends 256 values. */
 	    for (i = 0; i < numColors; i++) {
 		idx = indices[i];
-		r = colors[idx].red;
-		b = colors[idx].blue;
-		g = colors[idx].green;
+		r   = colors[idx].red;
+		b   = colors[idx].blue;
+		g   = colors[idx].green;
+		RADEONWaitForFifo(pScrn, 32); /* delay */
 		OUTPAL(idx, r, g, b);
 	    }
 	}
     }
+
+#ifdef XF86DRI
+    if (info->CPStarted) DRIUnlock(pScrn->pScreen);
+#endif
 }
 
 static void RADEONBlockHandler(int i, pointer blockData,
@@ -3284,12 +3321,13 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 
 #ifdef XF86DRI
 				/* Turn off the CP for now. */
-    info->CPInUse = FALSE;
-    info->indirectBuffer = NULL;
+    info->CPInUse      = FALSE;
+    info->CPStarted    = FALSE;
+    info->directRenderingEnabled = FALSE;
 #endif
-
-    pScrn->fbOffset = 0;
-    if (info->IsSecondary) pScrn->fbOffset = pScrn->videoRam * 1024;
+    info->accelOn      = FALSE;
+    pScrn->fbOffset    = 0;
+    if(info->IsSecondary) pScrn->fbOffset = pScrn->videoRam * 1024;
     if (!RADEONMapMem(pScrn)) return FALSE;
 
 #ifdef XF86DRI
@@ -3356,11 +3394,6 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 		       (pScrn->displayWidth * pScrn->virtualY *
 			info->CurrentLayout.pixel_bytes * 3 + 1023) / 1024);
 	    info->directRenderingEnabled = FALSE;
-	} else if (info->ChipFamily >= CHIP_FAMILY_R200) {
-	    info->directRenderingEnabled = FALSE;
-	    xf86DrvMsg(scrnIndex, X_WARNING,
-		       "Direct rendering not yet supported on "
-		       "Radeon 8500 and newer cards\n");
 	} else {
 	    if (info->IsSecondary)
 		info->directRenderingEnabled = FALSE;
@@ -3501,7 +3534,11 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	    info->textureSize = info->FbMapSize - 5 * bufferSize;
 	}
 	if (info->textureSize < (int)info->FbMapSize / 2) {
-	    info->textureSize = info->FbMapSize - 4 * bufferSize;
+ 	    info->textureSize = info->FbMapSize - 4 * bufferSize;
+	}
+	/* If there's still no space for textures, try without pixmap cache */
+	if (info->textureSize < 0) {
+	    info->textureSize = info->FbMapSize - 3 * bufferSize - 64/4*64;
 	}
 
 	/* Check to see if there is more room available after the 8192nd
@@ -3510,6 +3547,12 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	    > info->textureSize) {
 	    info->textureSize =
 		info->FbMapSize - 8192*width_bytes - bufferSize*2;
+	}
+
+	/* If backbuffer is disabled, don't allocate memory for it:
+	 */
+	if (info->noBackBuffer) {
+	   info->textureSize += bufferSize;
 	}
 
 	if (info->textureSize > 0) {
@@ -3548,12 +3591,21 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	info->depthPitch = pScrn->displayWidth;
 
 				/* Reserve space for the shared back buffer */
-	info->backOffset = ((info->depthOffset - bufferSize +
-			     RADEON_BUFFER_ALIGN) &
-			    ~(CARD32)RADEON_BUFFER_ALIGN);
-	info->backPitch = pScrn->displayWidth;
+	if (info->noBackBuffer) {
+	   info->backOffset = info->depthOffset;
+	   info->backPitch = pScrn->displayWidth;
+	}
+	else {
+	   info->backOffset = (info->depthOffset - bufferSize +
+			       RADEON_BUFFER_ALIGN) &
+	                      ~(CARD32)RADEON_BUFFER_ALIGN;
+	   info->backPitch = pScrn->displayWidth;
+	}
 
-	scanlines = info->backOffset / width_bytes - 1;
+	info->backY = info->backOffset / width_bytes;
+	info->backX = (info->backOffset - (info->backY * width_bytes)) / cpp;
+
+	scanlines = info->FbMapSize / width_bytes;
 	if (scanlines > 8191) scanlines = 8191;
 
 	MemBox.x1 = 0;
@@ -3589,17 +3641,29 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 		xf86DrvMsg(scrnIndex, X_INFO,
 			   "Largest offscreen area available: %d x %d\n",
 			   width, height);
+
+		/* lines in offscreen area needed for depth buffer and textures */
+		info->depthTexLines = scanlines
+				    - info->depthOffset / width_bytes;
+		info->backLines	    = scanlines
+				    - info->backOffset / width_bytes
+				    - info->depthTexLines;
+		info->backArea	    = NULL;
+	    } else {
+		xf86DrvMsg(scrnIndex, X_ERROR, "Unable to determine largest "
+					       "offscreen area available\n");
+		return FALSE;
 	    }
 	}
 
 	xf86DrvMsg(scrnIndex, X_INFO,
-		   "Reserved back buffer at offset 0x%x\n",
+		   "Will use back buffer at offset 0x%x\n",
 		   info->backOffset);
 	xf86DrvMsg(scrnIndex, X_INFO,
-		   "Reserved depth buffer at offset 0x%x\n",
+		   "Will use depth buffer at offset 0x%x\n",
 		   info->depthOffset);
 	xf86DrvMsg(scrnIndex, X_INFO,
-		   "Reserved %d kb for textures at offset 0x%x\n",
+		   "Will use %d kb for textures at offset 0x%x\n",
 		   info->textureSize/1024, info->textureOffset);
 
 	info->frontPitchOffset = (((info->frontPitch * cpp / 64) << 22) |
@@ -3672,6 +3736,9 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	if (RADEONAccelInit(pScreen)) {
 	    xf86DrvMsg(scrnIndex, X_INFO, "Acceleration enabled\n");
 	    info->accelOn = TRUE;
+
+	    /* This is needed by the DRI and the XAA code for shared entities */
+	    pScrn->pScreen = pScreen;
 	} else {
 	    xf86DrvMsg(scrnIndex, X_ERROR,
 		       "Acceleration initialization failed\n");
@@ -3696,7 +3763,8 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 
 	    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 		       "Using hardware cursor (scanline %d)\n",
-		       info->cursor_start / pScrn->displayWidth);
+		       info->cursor_start / pScrn->displayWidth
+		       / info->CurrentLayout.pixel_bytes);
 	    if (xf86QueryLargestOffscreenArea(pScreen, &width, &height,
 					      0, 0, 0)) {
 		xf86DrvMsg(scrnIndex, X_INFO,
@@ -3715,8 +3783,7 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 				/* Colormap setup */
     if (!miCreateDefColormap(pScreen)) return FALSE;
     if (!xf86HandleColormaps(pScreen, 256, info->dac6bits ? 6 : 8,
-			     (info->FBDev ? fbdevHWLoadPalette :
-			     RADEONLoadPalette), NULL,
+			     RADEONLoadPalette, NULL,
 			     CMAP_PALETTED_TRUECOLOR
 #if 0 /* This option messes up text mode! (eich@suse.de) */
 			     | CMAP_LOAD_EVEN_IF_OFFSCREEN
@@ -5156,7 +5223,6 @@ static Bool RADEONModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
     RADEONInfoPtr  info = RADEONPTR(pScrn);
 
     if (!RADEONInit(pScrn, mode, &info->ModeReg)) return FALSE;
-				/* FIXME?  DRILock/DRIUnlock here? */
 
     pScrn->vtSema = TRUE;
     RADEONBlank(pScrn);
@@ -5184,9 +5250,17 @@ static Bool RADEONSaveScreen(ScreenPtr pScreen, int mode)
 
 Bool RADEONSwitchMode(int scrnIndex, DisplayModePtr mode, int flags)
 {
-    ScrnInfoPtr    pScrn = xf86Screens[scrnIndex];
-    RADEONInfoPtr  info  = RADEONPTR(pScrn);
-    Bool           ret   = FALSE;
+    ScrnInfoPtr   pScrn       = xf86Screens[scrnIndex];
+    RADEONInfoPtr info        = RADEONPTR(pScrn);
+    Bool ret;
+#ifdef XF86DRI
+    Bool CPStarted = info->CPStarted;
+
+    if (CPStarted) {
+	DRILock(pScrn->pScreen, 0);
+	RADEONCP_STOP(pScrn, info);
+    }
+#endif
 
     info->IsSwitching = TRUE;
     if (info->Clone && info->CloneModes) {
@@ -5249,6 +5323,18 @@ Bool RADEONSwitchMode(int scrnIndex, DisplayModePtr mode, int flags)
 			   info->CloneFrameX0, info->CloneFrameY0, 1);
     }
 
+    if (info->accelOn) {
+	info->accel->Sync(pScrn);
+	RADEONEngineRestore(pScrn);
+    }
+
+#ifdef XF86DRI
+    if (CPStarted) {
+	RADEONCP_START(pScrn, info);
+	DRIUnlock(pScrn->pScreen);
+    }
+#endif
+
     info->IsSwitching = FALSE;
     return ret;
 }
@@ -5269,10 +5355,16 @@ int RADEONValidMode(int scrnIndex, DisplayModePtr mode,
  */
 void RADEONAdjustFrame(int scrnIndex, int x, int y, int flags)
 {
-    ScrnInfoPtr    pScrn      = xf86Screens[scrnIndex];
-    RADEONInfoPtr  info       = RADEONPTR(pScrn);
+    ScrnInfoPtr   pScrn       = xf86Screens[scrnIndex];
+    RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
     int            Base;
+
+#ifdef XF86DRI
+    if (info->CPStarted) DRILock(pScrn->pScreen, 0);
+#endif
+
+    if (info->accelOn) info->accel->Sync(pScrn);
 
     Base = y * info->CurrentLayout.displayWidth + x;
 
@@ -5296,6 +5388,10 @@ void RADEONAdjustFrame(int scrnIndex, int x, int y, int flags)
 	    OUTREG(RADEON_CRTC_OFFSET, Base);
 	}
     }
+
+#ifdef XF86DRI
+    if (info->CPStarted) DRIUnlock(pScrn->pScreen);
+#endif
 }
 
 /* Called when VT switching back to the X server.  Reinitialize the
@@ -5352,6 +5448,14 @@ void RADEONLeaveVT(int scrnIndex, int flags)
     }
 #endif
 
+#if X_BYTE_ORDER == X_BIG_ENDIAN
+    {
+	unsigned char *RADEONMMIO = info->MMIO;
+	RADEONWaitForFifo(pScrn, 1);
+	OUTREG(RADEON_RBBM_GUICNTL, RADEON_HOST_DATA_SWAP_NONE);
+    }
+#endif
+
     if (info->FBDev) {
 	RADEONSavePalette(pScrn, save);
 	info->PaletteSavedOnVT = TRUE;
@@ -5379,7 +5483,13 @@ static Bool RADEONCloseScreen(int scrnIndex, ScreenPtr pScreen)
     }
 #endif
 
-    if (pScrn->vtSema) {
+    if (pScrn->vtSema) 
+    {	
+#if X_BYTE_ORDER == X_BIG_ENDIAN
+	unsigned char *RADEONMMIO = info->MMIO;
+	RADEONWaitForFifo(pScrn, 1);
+	OUTREG(RADEON_RBBM_GUICNTL, RADEON_HOST_DATA_SWAP_NONE);
+#endif
 	RADEONRestore(pScrn);
 	RADEONUnmapMem(pScrn);
     }

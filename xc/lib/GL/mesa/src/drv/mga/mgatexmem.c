@@ -39,8 +39,6 @@
 #include "mem.h"
 #include "simple_list.h"
 
-#include "xf86drmMga.h"
-
 static void
 mgaSwapOutTexObj(mgaContextPtr mmesa, mgaTextureObjectPtr t)
 {

@@ -5,6 +5,11 @@ XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/os-support/vbe/Imakefile,v 1.11 2
  * This directory should probably be moved up one level -- to xfree86/vbe.
  */
 
+
+/*
+ * This directory should probably be moved up one level -- to xfree86/vbe.
+ */
+
 #define IHaveModules
 #include <Server.tmpl>
 
@@ -20,6 +25,8 @@ INCLUDES = -I. -I$(XF86COMSRC) -I$(SERVERSRC)/mi \
            -I$(SERVERSRC)/include -I$(XINCLUDESRC) \
 	   -I$(XF86SRC)/int10 -I$(XF86SRC)/ddc \
 	   -I$(XF86SRC)/i2c
+
+DEFINES = 
 
 ModuleObjectRule()
 

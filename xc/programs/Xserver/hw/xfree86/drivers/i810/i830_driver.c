@@ -215,6 +215,90 @@ static Bool I830VESASetVBEMode(ScrnInfoPtr pScrn, int mode,
 
 static Bool OffsetFrame = FALSE;
 
+/*
+ * Defining XF_42_COMPAT allows the driver module to work with XFree86 4.2.0.
+ * Currently the only thing this matters for is the vbe module's functionality.
+ * This stuff can go away when this compatibility is no longer an issue.
+ * Currently it only makes sense to define XF_42_COMPAT when building
+ * modules.
+ */
+#if defined(XF_42_COMPAT) && defined(XFree86LOADER)
+#define VBEFindSupportedDepths _VBEFindSupportedDepths
+#define VBEGetModePool _VBEGetModePool
+#define VBESetModeNames _VBESetModeNames
+#define VBESetModeParameters _VBESetModeParameters
+#define VBEValidateModes _VBEValidateModes
+#define VBEPrintModes _VBEPrintModes
+
+#include "i830_vbe.h"
+
+static FindSupportedDepthProc  _VBEFindSupportedDepths = NULL;
+static GetModePoolProc _VBEGetModePool = NULL;
+static SetModeNamesProc _VBESetModeNames = NULL;
+static SetModeParametersProc _VBESetModeParameters = NULL;
+static ValidateModesProc _VBEValidateModes = NULL;
+static PrintModesProc _VBEPrintModes = NULL;
+
+#ifndef MODULE_VERSION_NUMERIC
+#define MODULE_VERSION_NUMERIC(maj, min, patch) \
+	((((maj) & 0xFF) << 24) | (((min) & 0xFF) << 16) | (patch & 0xFFFF))
+#endif
+
+static void
+vbeSetup(pointer module)
+{
+   CARD32 version = 0;
+   CARD32 (*VersionFunc)(pointer);
+
+   /*
+    * Find the vbe module version.  Although this value isn't currently
+    * used, it might be useful if a symbol check isn't sufficient to
+    * determine if the vbe module has the required functionality.
+    * Note: xf86GetModuleVersion() was added after XFree86 4.2.0, hence
+    * the need to check if it exists.
+    */
+   VersionFunc = (CARD32 (*)(pointer))LoaderSymbol("xf86GetModuleVersion");
+   if (VersionFunc)
+      version = VersionFunc(module);
+   if (version == 0) {
+      /* Default to 1.0.0 */
+      version = MODULE_VERSION_NUMERIC(1, 0, 0);
+   }
+   /*
+    * If the vbe module has a symbol "VBEGetModePool", then it should be
+    * OK for us to use.
+    */
+   if (xf86LoaderCheckSymbol("VBEGetModePool")) {
+      ErrorF("Using mode functions from the vbe module\n");
+      _VBEFindSupportedDepths =
+		(FindSupportedDepthProc)LoaderSymbol("VBEFindSupportedDepths");
+      _VBEGetModePool =
+		(GetModePoolProc)LoaderSymbol("VBEGetModePool");
+      _VBESetModeNames =
+		(SetModeNamesProc)LoaderSymbol("VBESetModeNames");
+      _VBESetModeParameters =
+		(SetModeParametersProc)LoaderSymbol("VBESetModeParameters");
+      _VBEValidateModes =
+		(ValidateModesProc)LoaderSymbol("VBEValidateModes");
+      _VBEPrintModes =
+		(PrintModesProc)LoaderSymbol("VBEPrintModes");
+   } else {
+      ErrorF("Using local copy of functions for vbe mode handling\n");
+      _VBEFindSupportedDepths = I830_VBEFindSupportedDepths;
+      _VBEGetModePool = I830_VBEGetModePool;
+      _VBESetModeNames = I830_VBESetModeNames;
+      _VBESetModeParameters = I830_VBESetModeParameters;
+      _VBEValidateModes = I830_VBEValidateModes;
+      _VBEPrintModes = I830_VBEPrintModes;
+   }
+}
+#else
+static void
+vbeSetup(pointer module)
+{
+   return;
+}
+#endif
 
 
 #ifdef I830DEBUG
@@ -750,6 +834,7 @@ I830BIOSPreInit(ScrnInfoPtr pScrn, int flags)
       return FALSE;
    xf86LoaderReqSymLists(I810vgahwSymbols, NULL);
 
+   vbeSetup(pVBEModule);
 
    /* Allocate a vgaHWRec */
    if (!vgaHWGetHWRec(pScrn))
@@ -2383,7 +2468,7 @@ I830BIOSAdjustFrame(int scrnIndex, int x, int y, int flags)
    I830Ptr pI830;
    vbeInfoPtr pVbe;
    static int xoffset = 0, yoffset = 0;
-   static unsigned long adjustGeneration = 0;
+   static int adjustGeneration = -1;
 
    pScrn = xf86Screens[scrnIndex];
    pI830 = I830PTR(pScrn);
@@ -2451,7 +2536,7 @@ I830BIOSEnterVT(int scrnIndex, int flags)
 {
    ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
    I830Ptr pI830 = I830PTR(pScrn);
-   static unsigned long SaveGeneration = 0;
+   static int SaveGeneration = -1;
 
    DPRINTF(PFX, "Enter VT\n");
 

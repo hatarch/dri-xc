@@ -156,7 +156,8 @@
 
 /* Array copy macros */
 #define __GLX_MEM_COPY(dest,src,bytes) \
-    memcpy(dest, src, bytes)
+    if (src && dest) \
+    	memcpy(dest, src, bytes)
 
 /* Single item copy macros */
 #define __GLX_PUT_CHAR(offset,a) \
