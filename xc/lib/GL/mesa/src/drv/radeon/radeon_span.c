@@ -41,6 +41,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon_span.h"
 #include "radeon_tex.h"
 
+#include "swrast/swrast.h"
+
 #define DBG 0
 
 #define LOCAL_VARS							\
