@@ -30,6 +30,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  * Authors:
  *   Rickard E. Faith <faith@precisioninsight.com>
  *   Kevin E. Martin <kevin@precisioninsight.com>
+ *   Alan Hourihane <ahourihane@valinux.com>
  *
  * Credits:
  *
@@ -48,6 +49,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  * Notes on unimplemented XAA optimizations:
  *
+ *   SetClipping:   The Rage128 doesn't support the full 16bit registers needed
+ *                  for XAA clip rect support.
  *   SolidFillTrap: This will probably work if we can compute the correct
  *                  Bresenham error values.
  *   TwoPointLine:  The Rage 128 supports Bresenham lines instead.
@@ -61,16 +64,17 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *                  direct/indirect method.  If we had more data registers,
  *                  then we could do better.  If XAA supported a trigger write
  *                  address, the code would be simpler.
+ * (Alan Hourihane) Update. We now use purely indirect and clip the full
+ *                  rectangle. Seems as the direct method has some problems
+ *                  with this, although this indirect method is much faster
+ *                  than the old method of setting up the engine per scaneline.
+ *                  This code was the basis of the Radeon work we did.
  *   Color8x8PatternFill: Apparently, an 8x8 color brush cannot take an 8x8
  *                  pattern from frame buffer memory.
- *   ImageWrites:   The direct method isn't supported because XAA does not
- *                  support a final trigger register write.  The indirect
- *                  method slows down common operations.  Perhaps additional
- *                  XAA flags to use this only for some operations would help.
+ *   ImageWrites:   See CPUToScreenColorExpandFill.
  *
  */
 
-#define R128_IMAGEWRITE 0	/* Indirect image write is slow        */
 #define R128_TRAPEZOIDS 0	/* Trapezoids don't work               */
 
 				/* X and server generic header files */
@@ -679,7 +683,8 @@ static void R128SetupForScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
 
     R128WaitForFifo(pScrn, 4);
     OUTREG(R128_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
-				     | R128_GMC_BRUSH_1X8_COLOR
+    				     | R128_GMC_DST_CLIPPING
+				     | R128_GMC_BRUSH_NONE
 				     | (bg == -1
 					? R128_GMC_SRC_DATATYPE_MONO_FG_LA
 					: R128_GMC_SRC_DATATYPE_MONO_FG_BG)
@@ -701,26 +706,34 @@ static void R128SubsequentScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
     R128InfoPtr   info      = R128PTR(pScrn);
     unsigned char *R128MMIO = info->MMIO;
 
-    info->scanline_y      = y;
-    info->scanline_x      = x;
     info->scanline_h      = h;
-    info->scanline_h_w    = (1 << 16) | w;
-    info->scanline_words  = (w + 31) / 32;
-    info->scanline_direct = 0;
+    info->scanline_words  = (w + 31) >> 5;
 
-    if (info->scanline_words <= 9 && info->scanline_h > 1) {
-				/* Turn on direct for next set of scan lines */
+#if 0
+    /* Seems as though the Rage128's doesn't like blitting directly
+     * as we must be overwriting something too quickly, therefore we
+     * render to the buffer first and then blit */
+    if ((info->scanline_words * h) <= 9) {
+    	/* Turn on direct for less than 9 dword colour expansion */
 	info->scratch_buffer[0]
 	    = (unsigned char *)(ADDRREG(R128_HOST_DATA_LAST)
 				- (info->scanline_words - 1));
-	info->scanline_direct = 1;
-
-				/* Make engine ready for next line */
-	R128WaitForFifo(pScrn, 2);
-	OUTREG(R128_DST_Y_X,            ((info->scanline_y++ << 16)
-					 | info->scanline_x));
-	OUTREG(R128_DST_HEIGHT_WIDTH,   info->scanline_h_w);
+    	info->scanline_direct = 1;
+    } else
+#endif
+    {
+    	/* Use indirect for anything else */
+    	info->scratch_buffer[0]            = info->scratch_save;
+    	info->scanline_direct = 0;
     }
+
+    R128WaitForFifo(pScrn, 4 + (info->scanline_direct ?
+					(info->scanline_words * h) : 0) );
+    OUTREG(R128_SC_TOP_LEFT,      (y << 16)       | ((x+skipleft) & 0xffff));
+    OUTREG(R128_SC_BOTTOM_RIGHT,  ((y+h-1) << 16)   | ((x+w-1) & 0xffff));
+    OUTREG(R128_DST_Y_X,          (y << 16)       | (x & 0xffff));
+    /* Have to pad the width here and use clipping engine */
+    OUTREG(R128_DST_HEIGHT_WIDTH, (h << 16)       | ((w + 31) & ~31));
 }
 
 /* Subsequent XAA indirect CPU-to-screen color expandion.  This is called
@@ -729,34 +742,28 @@ static void R128SubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno)
 {
     R128InfoPtr     info      = R128PTR(pScrn);
     unsigned char   *R128MMIO = info->MMIO;
-    CARD32          *p        = (CARD32 *)info->scratch_buffer[bufno];
+    CARD32          *p          = (CARD32 *)info->scratch_buffer[bufno];
     int             i;
-    int             left      = info->scanline_words;
+    int             left        = info->scanline_words;
     volatile CARD32 *d;
-
-    --info->scanline_h;
-    if (info->scanline_direct) {
-	if (info->scanline_h <= 1) {
-				/* Turn off direct for last scan line */
-	    info->scratch_buffer[0] = info->scratch_save;
-	    info->scanline_direct   = 0;
-	    return;
-	}
-    }
     
-    R128WaitForFifo(pScrn, 2);
-    OUTREG(R128_DST_Y_X,            ((info->scanline_y++ << 16)
-                                     | info->scanline_x));
-    OUTREG(R128_DST_HEIGHT_WIDTH,   info->scanline_h_w);
-
     if (info->scanline_direct) return;
-    
+    --info->scanline_h;
     while (left) {
-	if (left <= 9) {
+	if (left <= 8) {
+	  /* Last scanline - finish write to DATA_LAST */
+	  if (info->scanline_h == 0) {
 	    R128WaitForFifo(pScrn, left);
 				/* Unrolling doesn't improve performance */
 	    for (d = ADDRREG(R128_HOST_DATA_LAST) - (left - 1); left; --left)
 		*d++ = *p++;
+	    return;
+	  } else {
+	    R128WaitForFifo(pScrn, left);
+				/* Unrolling doesn't improve performance */
+	    for (d = ADDRREG(R128_HOST_DATA7) - (left - 1); left; --left)
+		*d++ = *p++;
+	  }
 	} else {
 	    R128WaitForFifo(pScrn, 8);
 				/* Unrolling doesn't improve performance */
@@ -767,7 +774,6 @@ static void R128SubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno)
     }
 }
 
-#if R128_IMAGEWRITE
 /* Setup for XAA indirect image write.
 
 
@@ -791,7 +797,8 @@ static void R128SetupForScanlineImageWrite(ScrnInfoPtr pScrn,
 
     R128WaitForFifo(pScrn, 2);
     OUTREG(R128_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
-				     | R128_GMC_BRUSH_SOLID_COLOR
+    				     | R128_GMC_DST_CLIPPING
+				     | R128_GMC_BRUSH_1X8_COLOR
 				     | R128_GMC_SRC_DATATYPE_COLOR
 				     | R128_ROP[rop].rop
 				     | R128_GMC_BYTE_LSB_TO_MSB
@@ -818,26 +825,38 @@ static void R128SubsequentScanlineImageWriteRect(ScrnInfoPtr pScrn,
     R128InfoPtr   info      = R128PTR(pScrn);
     unsigned char *R128MMIO = info->MMIO;
 
-    info->scanline_y      = y;
-    info->scanline_x      = x;
-    info->scanline_h      = h;
-    info->scanline_h_w    = (1 << 16) | w;
-    info->scanline_words  = (w * info->scanline_bpp + 31) / 32;
-    info->scanline_direct = 0;
+    int shift = 0; /* 32bpp */
 
-    if (info->scanline_words <= 9 && info->scanline_h > 1) {
-				/* Turn on direct for next set of scan lines */
+    if (pScrn->bitsPerPixel == 8) shift = 3;
+    else if (pScrn->bitsPerPixel == 16) shift = 1;
+
+    info->scanline_h      = h;
+    info->scanline_words  = (w * info->scanline_bpp + 31) >> 5;
+
+#if 0
+    /* Seeing as the CPUToScreen doesn't like this, I've done this
+     * here too, as it uses pretty much the same path. */
+    if ((info->scanline_words * h) <= 9) {
+    	/* Turn on direct for less than 9 dword colour expansion */
 	info->scratch_buffer[0]
 	    = (unsigned char *)(ADDRREG(R128_HOST_DATA_LAST)
 				- (info->scanline_words - 1));
-	info->scanline_direct = 1;
-
-				/* Make engine ready for next line */
-	R128WaitForFifo(pScrn, 2);
-	OUTREG(R128_DST_Y_X,            ((info->scanline_y++ << 16)
-					 | info->scanline_x));
-	OUTREG(R128_DST_HEIGHT_WIDTH,   info->scanline_h_w);
+    	info->scanline_direct = 1;
+    } else
+#endif
+    {
+    	/* Use indirect for anything else */
+    	info->scratch_buffer[0]            = info->scratch_save;
+    	info->scanline_direct = 0;
     }
+   
+    R128WaitForFifo(pScrn, 4 + (info->scanline_direct ?
+					(info->scanline_words * h) : 0) );
+    OUTREG(R128_SC_TOP_LEFT,      (y << 16)       | ((x+skipleft) & 0xffff));
+    OUTREG(R128_SC_BOTTOM_RIGHT,  ((y+h-1) << 16)   | ((x+w-1) & 0xffff));
+    OUTREG(R128_DST_Y_X,          (y << 16)       | (x & 0xffff));
+    /* Have to pad the width here and use clipping engine */
+    OUTREG(R128_DST_HEIGHT_WIDTH, (h << 16)       | ((w + shift) & ~shift));
 }
 
 /* Subsequent XAA indirect iamge write.  This is called once for each
@@ -846,34 +865,28 @@ static void R128SubsequentImageWriteScanline(ScrnInfoPtr pScrn, int bufno)
 {
     R128InfoPtr     info      = R128PTR(pScrn);
     unsigned char   *R128MMIO = info->MMIO;
-    CARD32          *p        = (CARD32 *)info->scratch_buffer[bufno];
+    CARD32          *p          = (CARD32 *)info->scratch_buffer[bufno];
     int             i;
-    int             left      = info->scanline_words;
+    int             left        = info->scanline_words;
     volatile CARD32 *d;
 
-    --info->scanline_h;
-    if (info->scanline_direct) {
-	if (info->scanline_h <= 1) {
-				/* Turn off direct for last scan line */
-	    info->scratch_buffer[0] = info->scratch_save;
-	    info->scanline_direct   = 0;
-	    return;
-	}
-    }
-    
-    R128WaitForFifo(pScrn, 2);
-    OUTREG(R128_DST_Y_X,            ((info->scanline_y++ << 16)
-                                     | info->scanline_x));
-    OUTREG(R128_DST_HEIGHT_WIDTH,   info->scanline_h_w);
-
     if (info->scanline_direct) return;
-    
+    --info->scanline_h;
     while (left) {
-	if (left <= 9) {
+	if (left <= 8) {
+	  /* Last scanline - finish write to DATA_LAST */
+	  if (info->scanline_h == 0) {
 	    R128WaitForFifo(pScrn, left);
 				/* Unrolling doesn't improve performance */
 	    for (d = ADDRREG(R128_HOST_DATA_LAST) - (left - 1); left; --left)
 		*d++ = *p++;
+	    return;
+	  } else {
+	    R128WaitForFifo(pScrn, left);
+				/* Unrolling doesn't improve performance */
+	    for (d = ADDRREG(R128_HOST_DATA7) - (left - 1); left; --left)
+		*d++ = *p++;
+	  }
 	} else {
 	    R128WaitForFifo(pScrn, 8);
 				/* Unrolling doesn't improve performance */
@@ -883,7 +896,6 @@ static void R128SubsequentImageWriteScanline(ScrnInfoPtr pScrn, int bufno)
 	}
     }
 }
-#endif
 
 /* Initialize the acceleration hardware. */
 void R128EngineInit(ScrnInfoPtr pScrn)
@@ -1004,19 +1016,18 @@ static void R128MMIOAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
 
 				/* Indirect CPU-To-Screen Color Expand */
 #if X_BYTE_ORDER == X_LITTLE_ENDIAN
-    a->ScanlineCPUToScreenColorExpandFillFlags = 0;
+    a->ScanlineCPUToScreenColorExpandFillFlags =  LEFT_EDGE_CLIPPING 
+					       | LEFT_EDGE_CLIPPING_NEGATIVE_X;
 #else
-    a->ScanlineCPUToScreenColorExpandFillFlags = BIT_ORDER_IN_BYTE_MSBFIRST;
+    a->ScanlineCPUToScreenColorExpandFillFlags = BIT_ORDER_IN_BYTE_MSBFIRST
+					       | LEFT_EDGE_CLIPPING
+					       | LEFT_EDGE_CLIPPING_NEGATIVE_X;
 #endif
     a->NumScanlineColorExpandBuffers   = 1;
     a->ScanlineColorExpandBuffers      = info->scratch_buffer;
-#if R128_IMAGEWRITE
     info->scratch_save                 = xalloc(((pScrn->virtualX+31)/32*4)
-						+ (pScrn->virtualX
-						   * info->pixel_bytes));
-#else
-    info->scratch_save                 = xalloc(((pScrn->virtualX+31)/32*4));
-#endif
+					    + (pScrn->virtualX
+					    * info->CurrentLayout.pixel_bytes));
     info->scratch_buffer[0]            = info->scratch_save;
     a->SetupForScanlineCPUToScreenColorExpandFill
 	= R128SetupForScanlineCPUToScreenColorExpandFill;
@@ -1036,7 +1047,6 @@ static void R128MMIOAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
     a->DashedLineFlags                 = (LINE_PATTERN_LSBFIRST_LSBJUSTIFIED
 					  | LINE_PATTERN_POWER_OF_2_ONLY);
 
-#if R128_IMAGEWRITE
 				/* ImageWrite */
     a->NumScanlineImageWriteBuffers    = 1;
     a->ScanlineImageWriteBuffers       = info->scratch_buffer;
@@ -1044,10 +1054,10 @@ static void R128MMIOAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
     a->SetupForScanlineImageWrite      = R128SetupForScanlineImageWrite;
     a->SubsequentScanlineImageWriteRect= R128SubsequentScanlineImageWriteRect;
     a->SubsequentImageWriteScanline    = R128SubsequentImageWriteScanline;
-    a->ScanlineImageWriteFlags           = (CPU_TRANSFER_PAD_DWORD
-					  | SCANLINE_PAD_DWORD
-					  | SYNC_AFTER_IMAGE_WRITE);
-#endif
+    a->ScanlineImageWriteFlags           = CPU_TRANSFER_PAD_DWORD
+					  | LEFT_EDGE_CLIPPING
+					  | LEFT_EDGE_CLIPPING_NEGATIVE_X
+					  | SCANLINE_PAD_DWORD;
 }
 
 /* Initialize XAA for supported acceleration and also initialize the

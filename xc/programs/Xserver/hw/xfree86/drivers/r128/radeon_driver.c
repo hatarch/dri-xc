@@ -392,7 +392,12 @@ static void RADEONBlank(ScrnInfoPtr pScrn)
     unsigned char *RADEONMMIO = info->MMIO;
 
     OUTREGP(RADEON_CRTC_EXT_CNTL,
-	    RADEON_CRTC_DISPLAY_DIS, ~RADEON_CRTC_DISPLAY_DIS);
+	    RADEON_CRTC_DISPLAY_DIS |
+	    RADEON_CRTC_VSYNC_DIS |
+	    RADEON_CRTC_HSYNC_DIS, 
+	  ~(RADEON_CRTC_DISPLAY_DIS |
+	    RADEON_CRTC_VSYNC_DIS |
+	    RADEON_CRTC_HSYNC_DIS));
 }
 
 /* Unblank screen. */
@@ -401,7 +406,10 @@ static void RADEONUnblank(ScrnInfoPtr pScrn)
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
 
-    OUTREGP(RADEON_CRTC_EXT_CNTL, 0, ~RADEON_CRTC_DISPLAY_DIS);
+    OUTREGP(RADEON_CRTC_EXT_CNTL, 0, 
+	  ~(RADEON_CRTC_DISPLAY_DIS |
+	    RADEON_CRTC_VSYNC_DIS |
+	    RADEON_CRTC_HSYNC_DIS));
 }
 
 /* Compute log base 2 of val. */

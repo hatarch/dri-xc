@@ -613,8 +613,9 @@ static void RADEONSubsequentScanlineCPUToScreenColorExpandFill(ScrnInfoPtr
    
     RADEONWaitForFifo(pScrn, 4 + (info->scanline_direct ?
 					(info->scanline_words * h) : 0) );
-    OUTREG(RADEON_SC_TOP_LEFT,      (y << 16)       | ((x+skipleft) & 0x1fff));
-    OUTREG(RADEON_SC_BOTTOM_RIGHT,  ((y+h) << 16)   | (x+w));
+    OUTREG(RADEON_SC_TOP_LEFT,      (y << 16)       | ((x+skipleft) & 0xffff));
+    /* MMmm, we don't need the -1 on both y+h or x+w, why ? */
+    OUTREG(RADEON_SC_BOTTOM_RIGHT,  ((y+h) << 16)   | ((x+w) & 0xffff));
     OUTREG(RADEON_DST_Y_X,          (y << 16)       | (x & 0xffff));
     /* Have to pad the width here and use clipping engine */
     OUTREG(RADEON_DST_HEIGHT_WIDTH, (h << 16)       | ((w + 31) & ~31));
@@ -722,8 +723,9 @@ static void RADEONSubsequentScanlineImageWriteRect(ScrnInfoPtr pScrn,
    
     RADEONWaitForFifo(pScrn, 4 + (info->scanline_direct ?
 					(info->scanline_words * h) : 0) );
-    OUTREG(RADEON_SC_TOP_LEFT,      (y << 16)       | ((x+skipleft) & 0x1fff));
-    OUTREG(RADEON_SC_BOTTOM_RIGHT,  ((y+h) << 16)   | (x+w));
+    OUTREG(RADEON_SC_TOP_LEFT,      (y << 16)       | ((x+skipleft) & 0xffff));
+    /* MMmm, we don't need the -1 on both y+h or x+w, why ? */
+    OUTREG(RADEON_SC_BOTTOM_RIGHT,  ((y+h) << 16)   | ((x+w) & 0xffff));
     OUTREG(RADEON_DST_Y_X,          (y << 16)       | (x & 0xffff));
     /* Have to pad the width here and use clipping engine */
     OUTREG(RADEON_DST_HEIGHT_WIDTH, (h << 16)       | ((w + shift) & ~shift));
@@ -943,7 +945,9 @@ static void RADEONMMIOAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
     a->ScanlineImageWriteFlags           = CPU_TRANSFER_PAD_DWORD
 		/* RADEON gets upset, when using HOST provided data
 		 * without a source rop. To show run 'xtest's ptimg */
+#if 0
 					 | ROP_NEEDS_SOURCE
+#endif
 					 | SCANLINE_PAD_DWORD
 					 | LEFT_EDGE_CLIPPING
 					 | LEFT_EDGE_CLIPPING_NEGATIVE_X;

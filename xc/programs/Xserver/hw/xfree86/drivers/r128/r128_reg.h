@@ -270,6 +270,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R128_CLR_CMP_CLR_DST              0x15c8
 #define R128_CLR_CMP_CLR_SRC              0x15c4
 #define R128_CLR_CMP_CNTL                 0x15c0
+#       define R128_SRC_CMP_EQ_COLOR      (4 <<  0)
 #       define R128_SRC_CMP_NEQ_COLOR     (5 <<  0)
 #       define R128_CLR_CMP_SRC_SOURCE    (1 << 24)
 #define R128_CLR_CMP_MASK                 0x15cc
