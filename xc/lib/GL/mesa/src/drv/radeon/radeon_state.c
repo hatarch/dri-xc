@@ -1161,6 +1161,12 @@ void radeonInitState( radeonContextPtr rmesa )
 	       ctx->Visual.depthBits );
       exit( -1 );
    }
+#if 0
+   rmesa->state.stencil.hwBuffer = ( ctx->Visual.stencilBits &&
+				     ctx->Visual.depthBits == 24 );
+#else
+   rmesa->state.stencil.hwBuffer = GL_FALSE;
+#endif
 
    rmesa->RenderIndex = ~0;
    rmesa->Fallback = 0;

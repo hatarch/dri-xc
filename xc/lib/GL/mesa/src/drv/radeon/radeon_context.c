@@ -284,13 +284,6 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    rmesa->sarea = (RADEONSAREAPrivPtr)((char *)sPriv->pSAREA +
 				       sizeof(XF86DRISAREARec));
 
-#if 0
-   rmesa->state.stencil.hwBuffer = ( glVisual->stencilBits &&
-				     glVisual->depthBits == 24 );
-#else
-   rmesa->state.stencil.hwBuffer = GL_FALSE;
-#endif
-
    make_empty_list( &rmesa->texture.swapped );
 
    for ( i = 0 ; i < radeonScreen->numTexHeaps ; i++ ) {
