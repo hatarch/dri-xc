@@ -51,6 +51,11 @@ typedef struct {
    int textureSize;
    int logTextureGranularity;
 
+   /* Allow calculation of setup dma addresses.
+    */
+   int agpBufferOffset;
+
+   int agpTextureOffset;
    int agpTextureSize;
    int logAgpTextureGranularity;
 
