@@ -282,7 +282,9 @@ static void ATIEnterServer( ScreenPtr pScreen )
 #endif
 
    /* FIXME: What else is required? ... */
-   if ( pATI->pXAAInfo ) pATI->pXAAInfo->NeedToSync = TRUE;
+   if ( pATI->directRenderingEnabled && pATI->pXAAInfo ) { 
+      pATI->pXAAInfo->NeedToSync = TRUE;
+   }
 
    /* FIXME: Only sync and save/restore registers when 
     * absolutely necessary since this is happening for every mouse move!
@@ -378,6 +380,12 @@ static void ATIDRIInitBuffers( WindowPtr pWin, RegionPtr prgn, CARD32 indx )
 
    depth = 0x0000ffff;
 
+   if (!pXAAInfo)
+      return;
+
+   if (!pXAAInfo->SetupForSolidFill)
+      return;
+   
    /* FIXME: Only initialize the back and depth buffers for contexts
       that request them */
 
@@ -452,6 +460,12 @@ static void ATIDRIMoveBuffers( WindowPtr pWin, DDXPointRec ptOldOrg,
 
     int           dx       = pWin->drawable.x - ptOldOrg.x;
     int           dy       = pWin->drawable.y - ptOldOrg.y;
+
+   if (!pXAAInfo)
+      return;
+
+   if (!pXAAInfo->SetupForScreenToScreenCopy)
+      return;
 
     /* FIXME: Only move the back and depth buffers for contexts
      * that request them.
@@ -1047,6 +1061,8 @@ Bool ATIDRIScreenInit( ScreenPtr pScreen )
       return FALSE;
    }
 
+   pATI->pDRIServerInfo = pATIDRIServer;
+
    pDRIInfo->devPrivate		= pATIDRI;
    pDRIInfo->devPrivateSize	= sizeof(ATIDRIRec);
    pDRIInfo->contextSize	= sizeof(ATIDRIContextRec);
@@ -1057,6 +1073,9 @@ Bool ATIDRIScreenInit( ScreenPtr pScreen )
    pDRIInfo->InitBuffers	= ATIDRIInitBuffers;
    pDRIInfo->MoveBuffers	= ATIDRIMoveBuffers;
    pDRIInfo->bufferRequests	= DRI_ALL_WINDOWS;
+
+   pDRIInfo->createDummyCtx     = TRUE;
+   pDRIInfo->createDummyCtxPriv = FALSE;
 
    if ( !DRIScreenInit( pScreen, pDRIInfo, &pATI->drmFD ) ) {
       xfree( pATIDRIServer );
@@ -1069,15 +1088,14 @@ Bool ATIDRIScreenInit( ScreenPtr pScreen )
 		  "[dri] DRIScreenInit Failed\n" );
       return FALSE;
    }
-
+   
    /* Check the DRM lib version.
       drmGetLibVersion was not supported in version 1.0, so check for
       symbol first to avoid possible crash or hang.
    */
    if (xf86LoaderCheckSymbol("drmGetLibVersion")) {
       version = drmGetLibVersion(pATI->drmFD);
-   }
-   else {
+   } else {
       /* drmlib version 1.0.0 didn't have the drmGetLibVersion
 	 entry point.  Fake it by allocating a version record
 	 via drmGetVersion and changing it to version 1.0.0
@@ -1125,8 +1143,6 @@ Bool ATIDRIScreenInit( ScreenPtr pScreen )
       }
       drmFreeVersion( version );
    }
-
-   pATI->pDRIServerInfo = pATIDRIServer;
 
    pATIDRIServer->IsPCI = (pATI->BusType == ATI_BUS_PCI || pATI->OptionIsPCI) ? TRUE : FALSE;
 
@@ -1224,9 +1240,6 @@ Bool ATIDRIFinishScreenInit( ScreenPtr pScreen )
 
    pATI->pDRIInfo->driverSwapMethod = DRI_HIDE_X_CONTEXT;
 
-   pATIDRI = (ATIDRIPtr)pATI->pDRIInfo->devPrivate;
-   pATIDRIServer = pATI->pDRIServerInfo;
-
    /* NOTE: DRIFinishScreenInit must be called before *DRIKernelInit
     * because *DRIKernelInit requires that the hardware lock is held by
     * the X server, and the first time the hardware lock is grabbed is
@@ -1250,8 +1263,6 @@ Bool ATIDRIFinishScreenInit( ScreenPtr pScreen )
       return FALSE;
    }
 
-   pATIDRIServer->restorePatRegs = 0;
-
    if ( !ATIDRIMapBuffers( pScreen ) ) {
       ATIDRICloseScreen( pScreen );
       return FALSE;
@@ -1266,7 +1277,7 @@ Bool ATIDRIFinishScreenInit( ScreenPtr pScreen )
 		    ((pciConfigPtr)pATI->PCIInfo->thisCard)->busnum,
 		    ((pciConfigPtr)pATI->PCIInfo->thisCard)->devnum,
 		    ((pciConfigPtr)pATI->PCIInfo->thisCard)->funcnum);
-	 DRICloseScreen(pScreen);
+	 ATIDRICloseScreen(pScreen);
 	 return FALSE;
       }
       ret = drmCtlInstHandler(pATI->drmFD, pATI->irq);
@@ -1274,7 +1285,7 @@ Bool ATIDRIFinishScreenInit( ScreenPtr pScreen )
 	 xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
 		    "[drm] cannot initialize dma with IRQ %d\n",
 		    pATI->irq);
-	 DRICloseScreen(pScreen);
+	 ATIDRICloseScreen(pScreen);
 	 return FALSE;
       }
 
@@ -1289,6 +1300,8 @@ Bool ATIDRIFinishScreenInit( ScreenPtr pScreen )
 
    pATIDRI = (ATIDRIPtr)pATI->pDRIInfo->devPrivate;
    pATIDRIServer = pATI->pDRIServerInfo;
+
+   pATIDRIServer->restorePatRegs = 0;
 
    pATIDRI->width = pScreenInfo->virtualX;
    pATIDRI->height = pScreenInfo->virtualY;
