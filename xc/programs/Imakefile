@@ -6,12 +6,6 @@ XCOMM $XFree86: xc/programs/Imakefile,v 3.26 2000/02/13 03:26:04 dawes Exp $
 #define IHaveSubdirs
 #define PassCDebugFlags CDEBUGFLAGS="$(CDEBUGFLAGS)"
 
-all::
-	(cd ../exports/lib; \
-	for i in libICE libSM libXIE libXaw libXi libXmu libXpm libXt; do \
-		for j in /usr/X11R6/lib/$$i.*; do ln -sf $$j .; done \
-	done)
-
 #if BuildServer
        RGBSRCDIR = rgb
         XSSRCDIR = Xserver
@@ -69,7 +63,7 @@ XFINDPROXYSRCDIR = xfindproxy
    XPMCLIENTDIRS = cxpm sxpm
 
 #if BuildServersOnly
-SUBDIRS = $(XSSRCDIR) x11perf
+SUBDIRS = $(XSSRCDIR)
 #else
 SUBDIRS = \
 	appres bdftopcf bitmap \
