@@ -40,13 +40,13 @@
 
 #define NEED_REPLIES
 #define NEED_EVENTS
-#include <GL/glx.h>
-#include "glxint.h"
-#include "glxproto.h"
 #include <X11/Xproto.h>
 #include <X11/Xlibint.h>
+#include <GL/glx.h>
 #include <string.h>
 #include <stdlib.h>
+#include "glxint.h"
+#include "glxproto.h"
 #include "glapitable.h"
 #ifdef NEED_GL_FUNCS_WRAPPED
 #include "indirect.h"
