@@ -205,6 +205,7 @@ Bool XF86DRIAuthConnection(dpy, screen, magic)
 {
     XExtDisplayInfo *info = find_display (dpy);
     xXF86DRIAuthConnectionReq *req;
+    xXF86DRIAuthConnectionReply rep;
 
     XF86DRICheckExtension (dpy, info, False);
 
@@ -214,6 +215,12 @@ Bool XF86DRIAuthConnection(dpy, screen, magic)
     req->driReqType = X_XF86DRIAuthConnection;
     req->screen = screen;
     req->magic = magic;
+    rep.authenticated = 0;
+    if (!_XReply(dpy, (xReply *)&rep, 0, xFalse) || !rep.authenticated) {
+	UnlockDisplay(dpy);
+	SyncHandle();
+	return False;
+    }
     UnlockDisplay(dpy);
     SyncHandle();
     return True;
