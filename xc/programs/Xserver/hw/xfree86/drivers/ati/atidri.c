@@ -763,11 +763,20 @@ static Bool ATIDRIBufferInit( ScreenPtr pScreen )
    ATIPtr pATI = ATIPTR(pScreenInfo);
    ATIDRIServerInfoPtr pATIDRIServer = pATI->pDRIServerInfo;
 
-   pATIDRIServer->numBuffers = drmAddBufs( pATI->drmFD,
-					   MACH64_BUFFER_COUNT,
-					   MACH64_BUFFER_SIZE,
-					   DRM_AGP_BUFFER,
-					   0 );
+   /* Initialize vertex buffers */
+   if ( pATIDRIServer->IsPCI ) {
+      pATIDRIServer->numBuffers = drmAddBufs( pATI->drmFD,
+					      MACH64_BUFFER_COUNT,
+					      MACH64_BUFFER_SIZE,
+					      DRM_SG_BUFFER,
+					      0 );
+   } else {
+      pATIDRIServer->numBuffers = drmAddBufs( pATI->drmFD,
+					      MACH64_BUFFER_COUNT,
+					      MACH64_BUFFER_SIZE,
+					      DRM_AGP_BUFFER,
+					      0 );
+   }
     if ( pATIDRIServer->numBuffers <= 0 ) {
 	xf86DrvMsg( pScreen->myNum, X_ERROR,
 		    "[drm] Could not create DMA buffers list\n" );
@@ -957,17 +966,17 @@ Bool ATIDRIScreenInit( ScreenPtr pScreen )
 
    pATI->pDRIServerInfo = pATIDRIServer;
 
+   pATIDRIServer->IsPCI = pATI->BusType == ATI_BUS_PCI ? TRUE : FALSE;
+
    /* Initialize AGP */
-   if ( pATI->BusType == ATI_BUS_AGP && !ATIDRIAgpInit( pScreen ) ) {
+   if ( !pATIDRIServer->IsPCI && !ATIDRIAgpInit( pScreen ) ) {
+      pATIDRIServer->IsPCI = TRUE;
       xf86DrvMsg( pScreen->myNum, X_WARNING, "[agp] AGP failed to initialize -- falling back to PCI mode.\n" );
       xf86DrvMsg( pScreen->myNum, X_WARNING, "[agp] Make sure you have the agpgart kernel module loaded.\n" );
-      /* FIXME: remove this when we have IsPCI var */
-      ATIDRICloseScreen( pScreen );
-      return FALSE;
    }
 
    /* Initialize PCIGART */
-   if ( pATI->BusType == ATI_BUS_PCI && !ATIDRIPciInit( pScreen ) ) {
+   if ( pATIDRIServer->IsPCI && !ATIDRIPciInit( pScreen ) ) {
       ATIDRICloseScreen( pScreen );
       return FALSE;
    }

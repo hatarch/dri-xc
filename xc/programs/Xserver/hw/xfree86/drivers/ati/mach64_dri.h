@@ -35,13 +35,12 @@
 #include "xf86drmMach64.h"
 
 typedef struct {
-   int IsPCI;
-
    drmHandle fbHandle;
 
    drmHandle regsHandle;
    drmSize regsSize;
 
+   Bool IsPCI;
    drmHandle pciHandle;
    drmSize pciSize;
    int pciMode;
