@@ -1,7 +1,6 @@
-
 /*
  * Mesa 3-D graphics library
- * Version:  5.0.1
+ * Version:  5.0.2
  *
  * Copyright (C) 1999-2003  Brian Paul   All Rights Reserved.
  *
@@ -550,6 +549,7 @@ void _mesa_GetVertexAttribdvNV(GLuint index, GLenum pname, GLdouble *params)
          params[0] = ctx->Array.VertexAttrib[index].Type;
          break;
       case GL_CURRENT_ATTRIB_NV:
+         FLUSH_CURRENT(ctx, 0);
          COPY_4V(params, ctx->Current.Attrib[index]);
          break;
       default:
@@ -584,6 +584,7 @@ void _mesa_GetVertexAttribfvNV(GLuint index, GLenum pname, GLfloat *params)
          params[0] = (GLfloat) ctx->Array.VertexAttrib[index].Type;
          break;
       case GL_CURRENT_ATTRIB_NV:
+         FLUSH_CURRENT(ctx, 0);
          COPY_4V(params, ctx->Current.Attrib[index]);
          break;
       default:
@@ -618,6 +619,7 @@ void _mesa_GetVertexAttribivNV(GLuint index, GLenum pname, GLint *params)
          params[0] = ctx->Array.VertexAttrib[index].Type;
          break;
       case GL_CURRENT_ATTRIB_NV:
+         FLUSH_CURRENT(ctx, 0);
          COPY_4V_CAST(params, ctx->Current.Attrib[index], GLint);
          break;
       default:
