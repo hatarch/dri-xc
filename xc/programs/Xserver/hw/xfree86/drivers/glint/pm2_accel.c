@@ -1138,7 +1138,7 @@ Permedia2WriteBitmap(ScrnInfoPtr pScrn,
     }
 
     if(bg == -1) {
-	/* >>>>> set fg <<<<<<<< */
+	/* === set fg === */
 	REPLICATE(fg);
     if ((pScrn->bitsPerPixel != 24) && (rop == GXcopy)) {
 	    GLINT_WRITE_REG(fg, FBBlockColor);
@@ -1146,8 +1146,8 @@ Permedia2WriteBitmap(ScrnInfoPtr pScrn,
 	    GLINT_WRITE_REG(fg, ConstantColor);
 	}
     } else if(rop == GXcopy) {
-	/* >>>>> set bg <<<<<<< */
- 	/* >>>>> draw rect (x,y,w,h) */
+	/* === set bg === */
+ 	/* === draw rect (x,y,w,h) === */
 	REPLICATE(bg);
     if ((pScrn->bitsPerPixel != 24) && (rop == GXcopy)) {
 	    GLINT_WRITE_REG(bg, FBBlockColor);
@@ -1155,7 +1155,7 @@ Permedia2WriteBitmap(ScrnInfoPtr pScrn,
 	    GLINT_WRITE_REG(bg, ConstantColor);
 	}
 	GLINT_WRITE_REG(PrimitiveRectangle | XPositive | YPositive |mode,Render);
-	/* >>>>>> set fg <<<<<< */
+	/* === set fg === */
 	REPLICATE(fg);
     if ((pScrn->bitsPerPixel != 24) && (rop == GXcopy)) {
 	    GLINT_WRITE_REG(fg, FBBlockColor);
@@ -1164,7 +1164,7 @@ Permedia2WriteBitmap(ScrnInfoPtr pScrn,
 	}
     } else {
 	SecondPass = TRUE;
-	/* >>>>> set fg <<<<<<< */
+	/* === set fg === */
 	REPLICATE(fg);
     if ((pScrn->bitsPerPixel != 24) && (rop == GXcopy)) {
 	    GLINT_WRITE_REG(fg, FBBlockColor);
@@ -1173,8 +1173,8 @@ Permedia2WriteBitmap(ScrnInfoPtr pScrn,
 	}
     }
 
-   /* >>>>>>>>> initiate transfer (x,y,w,h).  Skipleft pixels on the
-	left edge will be clipped <<<<<< */
+   /* === initiate transfer (x,y,w,h).  Skipleft pixels on the
+	left edge will be clipped === */
 
 SECOND_PASS:
     GLINT_WRITE_REG(PrimitiveRectangle | XPositive | YPositive | mode | SyncOnBitMask, Render);
@@ -1192,7 +1192,7 @@ SECOND_PASS:
 
     if(SecondPass) {
 	SecondPass = FALSE;
-	/* >>>>>> invert bitmask and set bg <<<<<<<< */
+	/* === invert bitmask and set bg === */
 	REPLICATE(bg);
 	GLINT_WAIT(3);
     if ((pScrn->bitsPerPixel != 24) && (rop == GXcopy)) {
