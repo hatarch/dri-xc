@@ -115,14 +115,6 @@ struct __DRIdisplayRec {
     ** dereferenced in libGL.
     */
     void *private;
-
-    /*
-    ** Get the number of vertical refreshes since some point in time before
-    ** this function was first called (i.e., system start up).
-    ** 
-    ** Added with internal API version "20030317".
-    */
-    int (*getMSC)( void *priv, int64_t *msc );
 };
 
 /*
@@ -174,7 +166,7 @@ struct __DRIscreenRec {
     ** 
     ** Added with internal API version "20030317".
     */
-    int (*getMSC)( void *priv, int64_t *msc );
+    int (*getMSC)( void *screenPrivate, int64_t *msc );
 };
 
 /*
