@@ -549,4 +549,4 @@ site for the binary distribution.
      $XConsortium: SCO.sgml /main/11 1996/10/23 11:45:55 kaleb $
 
 
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/README.SCO,v 3.29 1999/04/15 03:34:55 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/README.SCO,v 3.30 2000/02/21 22:44:29 dawes Exp $

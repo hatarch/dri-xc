@@ -13,7 +13,7 @@
  * This header file draws much from the file cir_blitLG.h in version 3.3.3
  * of XFree86.
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/cirrus/lg_xaa.h,v 1.2 1999/12/26 18:24:21 robin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/cirrus/lg_xaa.h,v 1.3 2000/02/08 13:13:15 eich Exp $ */
 
 /* This header file defines the necessary structures, contstants, and
    variables for using the bitBLT engine on a Laguna family graphics
@@ -68,8 +68,7 @@ enum {						/* OR these together to form a bitBLT mode */
 	MONOPAT			= 0x0004,	/* Pattern is mono data (color expansion) */
 	SRAM2PAT2SCR	= 0x1108,	/* SRAM2 is pattern source */
 
-	PATeqSRC		= 0x0800,	/* The Pattern and Source operands are the
-								   same */
+  PATeqSRC   = 0x0800,      /* The Pattern and Source operands are the same */
 								/* Advice from Corey:  don't ever try to use
 								   this option!  8)  There's a documented bug
 								   with it on the '62, and, well, I have
@@ -90,120 +89,91 @@ enum {						/* Select transparency compare */
 	TRANSNONE		= 0x0000
 };
 
+#define LgREADY() ((memrb(STATUS) & 0x07) == 0x00)
 
-#define LgREADY() \
-	((*(volatile CARD8 *)(pLg->CirRec.IOBase + STATUS) & 0x07) == 0x00)
-
-#define LgSETROP(rop) \
-	*(CARD16 *)(pLg->CirRec.IOBase + DRAWDEF) = (rop);
+#define LgSETROP(rop)  memww(DRAWDEF,rop);
 
 #define LgSETTRANSPARENCY(trans) \
-	*(CARD16 *)(pLg->CirRec.IOBase + DRAWDEF) = \
-	(trans) | (*(volatile CARD16 *)(pLg->CirRec.IOBase + DRAWDEF) & 0x00FF);
+  memww(DRAWDEF,(trans) | (memrw(DRAWDEF) & 0x00FF));
 
-#define LgSETMODE(mode) \
-	*(CARD16 *)(pLg->CirRec.IOBase + BLTDEF) = (mode);
+#define LgSETMODE(mode)  memww(BLTDEF,mode);
 
-#define LgSETDSTXY(X, Y) \
-	*(CARD32 *)(pLg->CirRec.IOBase + OP0_opRDRAM) = (((Y) << 16) | (X));
+#define LgSETDSTXY(X, Y)  memwl(OP0_opRDRAM, (((Y) << 16) | (X)));
 
-#define LgSETSRCXY(X, Y) \
-	*(CARD32 *)(pLg->CirRec.IOBase + OP1_opRDRAM) = (((Y) << 16) | (X));
+#define LgSETSRCXY(X, Y)  memwl(OP1_opRDRAM, (((Y) << 16) | (X)));
 
-#define LgSETPATXY(X, Y) \
-	*(CARD32 *)(pLg->CirRec.IOBase + OP2_opRDRAM) = (((Y) << 16) | (X));
+#define LgSETPATXY(X, Y)  memwl(OP2_opRDRAM, (((Y) << 16) | (X)));
 
 #define LgSETTRANSMASK(X, Y) LgSETPATXY(X, Y)
 
-#define LgSETSRAMDST(offset) \
-	*(CARD16 *)(pLg->CirRec.IOBase + OP0_opSRAM) = (offset);
+#define LgSETSRAMDST(offset)  memww(OP0_opSRAM, offset);
 
-#define LgSETSRAM1OFFSET(offset) \
-	*(CARD16 *)(pLg->CirRec.IOBase + OP2_opSRAM) = (offset);
+/* was this a bug? it read OP2_opSRAM */
+#define LgSETSRAM1OFFSET(offset)  memww(OP1_opSRAM, offset);
 
-#define LgSETSRAM2OFFSET(offset) \
-	*(CARD16 *)(pLg->CirRec.IOBase + OP2_opSRAM) = (offset);
+#define LgSETSRAM2OFFSET(offset)  memww(OP2_opSRAM, offset);
 
-#define LgSETMSRAM1OFFSET(offset) \
-	*(CARD16 *)(pLg->CirRec.IOBase + OP1_opMSRAM) = (offset);
+#define LgSETMSRAM1OFFSET(offset) memww(OP1_opMSRAM, offset);
 
-#define LgSETMSRAM2OFFSET(offset) \
-	*(CARD16 *)(pLg->CirRec.IOBase + OP2_opMSRAM) = (offset);
+#define LgSETMSRAM2OFFSET(offset) memww(OP2_opMSRAM, offset);
 
-#define LgSETMDSTXY(X, Y) \
-	*(CARD32 *)(pLg->CirRec.IOBase + OP0_opMRDRAM) = (((Y) << 16) | (X));
+#define LgSETMDSTXY(X, Y)  memwl(OP0_opMRDRAM, (((Y) << 16) | (X)));
 
-#define LgSETMSRCXY(X, Y) \
-	*(CARD32 *)(pLg->CirRec.IOBase + OP1_opMRDRAM) = (((Y) << 16) | (X));
+#define LgSETMSRCXY(X, Y)  memwl(OP1_opMRDRAM, (((Y) << 16) | (X)));
 
-#define LgSETMPATXY(X, Y) \
-	*(CARD32 *)(pLg->CirRec.IOBase + OP2_opMRDRAM) = (((Y) << 16) | (X));
+#define LgSETMPATXY(X, Y)  memwl(OP2_opMRDRAM, (((Y) << 16) | (X)));
 
 #define LgSETMTRANSMASK(X, Y) LgSETMPATXY(X, Y)
 
-#define LgSETPHASE0(phase) \
-	*(CARD32 *)(pLg->CirRec.IOBase + OP0_opRDRAM) = (phase);
+#define LgSETPHASE0(phase)  memwl( OP0_opRDRAM, phase);
 
-#define LgSETPHASE1(phase) \
-	*(CARD32 *)(pLg->CirRec.IOBase + OP1_opRDRAM) = (phase);
+#define LgSETPHASE1(phase)  memwl(OP1_opRDRAM, phase);
 
-#define LgSETPHASE2(phase) \
-	*(CARD32 *)(pLg->CirRec.IOBase + OP2_opRDRAM) = (phase);
+#define LgSETPHASE2(phase)  memwl( OP2_opRDRAM, phase);
 
-#define LgSETMPHASE0(phase) \
-	*(CARD32 *)(pLg->CirRec.IOBase + OP0_opMRDRAM) = (phase);
+#define LgSETMPHASE0(phase)  memwl(OP0_opMRDRAM, phase);
 
-#define LgSETMPHASE1(phase) \
-	*(CARD32 *)(pLg->CirRec.IOBase + OP1_opMRDRAM) = (phase);
+#define LgSETMPHASE1(phase)  memwl(OP1_opMRDRAM, phase);
 
 #define LgSETEXTENTS(width, height)  \
-	*(CARD32 *)(pLg->CirRec.IOBase + BLTEXT_EX) = (((height) << 16)|(width));
+           memwl(BLTEXT_EX, (((height) << 16)|(width)));
 
 #if 0
 #define LgSETMEXTENTS(width, height)  \
-	*(CARD32 *)(pLg->CirRec.IOBase + MBLTEXT_EX) = (((height) << 16)|(width));
+  memwl(MBLTEXT_EX, (((height) << 16)|(width)));
 #else
 /* For monochrome (byte) blits, we need to set how many QWORDs of data
    encompass the X extent.  Write this piece of data into MONOQW. */
 #define LgSETMEXTENTS(width, height)  \
 	{ \
-		*(CARD16 *)(pLg->CirRec.IOBase + MONOQW) = ((width + 7) >> 3);  \
-		*(CARD32 *)(pLg->CirRec.IOBase + MBLTEXT_EX) = \
-			(((height) << 16)|(width));  \
+    memww(MONOQW, ((width + 7) >> 3));  \
+    memwl(MBLTEXT_EX, (((height) << 16)|(width)));  \
 	}
 
 #define LgSETMEXTENTSNOMONOQW(width, height)  \
-	*(CARD32 *)(pLg->CirRec.IOBase + MBLTEXT_EX) = (((height) << 16)|(width));
+  memwl(MBLTEXT_EX, (((height) << 16)|(width)));
 
 /*
-	*(CARD16 *)(pLg->CirRec.IOBase + MBLTEXT_EX) = height;
-	*(CARD16 *)(pLg->CirRec.IOBase + MBLTEXT_EX + 2) = width;
+    memww(MBLTEXT_EX, height);
+    memww(MBLTEXT_EX + 2, width);
  */
 #endif
 
-#define LgHOSTDATAWRITE(data)  \
-	*(CARD32 *)(pLg->CirRec.IOBase + HOSTDATA) = (data);
+#define LgHOSTDATAWRITE(data)  memwl(HOSTDATA, data);
 
-#define LgHOSTDATAREAD()  \
-	(*(CARD32 *)(pLg->CirRec.IOBase + HOSTDATA))
+#define LgHOSTDATAREAD()   (memrl(HOSTDATA))
 
-#define LgSETBACKGROUND(color) \
-	*(CARD32 *)(pLg->CirRec.IOBase + OP_opBGCOLOR) = (color);
+#define LgSETBACKGROUND(color)  memwl(OP_opBGCOLOR, color);
 
-#define LgSETFOREGROUND(color) \
-	*(CARD32 *)(pLg->CirRec.IOBase + OP_opFGCOLOR) = (color);
+#define LgSETFOREGROUND(color)   memwl(OP_opFGCOLOR, color);
 
-#define LgSETPATOFF(xoff, yoff) \
-	*(CARD16 *)(pLg->CirRec.IOBase + PATOFF) = (((yoff) << 8) | (xoff));
+#define LgSETPATOFF(xoff, yoff)  memww(PATOFF, (((yoff) << 8) | (xoff)));
 
-#define LgSETSWIZZLE() \
-	*(CARD16 *)(pLg->CirRec.IOBase + bltCONTROL) |= 0x0400;
+#define LgSETSWIZZLE() memww(bltCONTROL, memrw(bltCONTROL | 0x0400));
 
-#define LgCLEARSWIZZLE() \
-	*(CARD16 *)(pLg->CirRec.IOBase + bltCONTROL) &= ~0x0400;
+#define LgCLEARSWIZZLE() memww(bltCONTROL, memrw(bltCONTROL & ~0x0400));
 
-#define LgSETBITMASK(m) \
-	*(unsigned int *)(pLg->CirRec.IOBase + BITMASK) = m;
+#define LgSETBITMASK(m) memwl(BITMASK, m);
 
 
 

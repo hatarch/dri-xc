@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/vbe/vbe.h,v 1.2 1999/12/06 03:57:06 robin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/vbe/vbe.h,v 1.3 2000/02/08 13:13:32 eich Exp $ */
 
 #ifndef _VBE_H
 #define _VBE_H
@@ -16,7 +16,6 @@ ddc_lvl;
 
 typedef struct {
     xf86Int10InfoPtr pInt10;
-    int scrnIndex;
     int version;
     pointer memory;
     int real_mode_base;

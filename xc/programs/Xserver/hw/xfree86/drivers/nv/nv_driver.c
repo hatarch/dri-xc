@@ -24,7 +24,7 @@
 /* Hacked together from mga driver and 3.3.4 NVIDIA driver by Jarno Paananen
    <jpaana@s2.org> */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/nv/nv_driver.c,v 1.25 1999/12/13 23:42:57 robin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/nv/nv_driver.c,v 1.34 2000/02/21 19:23:06 dawes Exp $ */
 
 #include "nv_include.h"
 
@@ -39,6 +39,7 @@
  * Forward definitions for the functions that make up the driver.
  */
 /* Mandatory functions */
+static OptionInfoPtr NVAvailableOptions(int chipid, int busid);
 static void    NVIdentify(int flags);
 static Bool    NVProbe(DriverPtr drv, int flags);
 static Bool    NVPreInit(ScrnInfoPtr pScrn, int flags);
@@ -48,7 +49,7 @@ static Bool    NVEnterVT(int scrnIndex, int flags);
 static Bool    NVEnterVTFBDev(int scrnIndex, int flags);
 static void    NVLeaveVT(int scrnIndex, int flags);
 static Bool    NVCloseScreen(int scrnIndex, ScreenPtr pScreen);
-static Bool    NVSaveScreen(ScreenPtr pScreen, Bool unblank);
+static Bool    NVSaveScreen(ScreenPtr pScreen, int mode);
 
 /* Optional functions */
 static void    NVFreeScreen(int scrnIndex, int flags);
@@ -81,6 +82,7 @@ DriverRec NV = {
 #endif
         NVIdentify,
         NVProbe,
+	NVAvailableOptions,
         NULL,
         0
 };
@@ -165,6 +167,23 @@ static const char *ramdacSymbols[] = {
     NULL
 };
 
+#define NVuseI2C 1
+
+static const char *ddcSymbols[] = {
+    "xf86PrintEDID",
+    "xf86DoEDID_DDC1",
+#if NVuseI2C
+    "xf86DoEDID_DDC2",
+#endif
+    NULL
+};
+
+static const char *i2cSymbols[] = {
+    "xf86CreateI2CBusRec",
+    "xf86I2CBusInit",
+    NULL
+};
+
 static const char *shadowSymbols[] = {
     "ShadowFBInit",
     NULL
@@ -195,6 +214,12 @@ static const char *fbdevHWSymbols[] = {
     "fbdevHWMapMMIO",
     "fbdevHWMapVidmem",
 
+    NULL
+};
+
+static const char *int10Symbols[] = {
+    "xf86InitInt10",
+    "xf86FreeInt10",
     NULL
 };
 
@@ -314,7 +339,8 @@ nvSetup(pointer module, pointer opts, int *errmaj, int *errmin)
          */
         LoaderRefSymLists(vgahwSymbols, cfbSymbols, xaaSymbols,
                           ramdacSymbols, shadowSymbols,
-                          fbdevHWSymbols, NULL);
+                          i2cSymbols, ddcSymbols,
+                          fbdevHWSymbols, int10Symbols, NULL);
 
         /*
          * The return value must be non-NULL on success even though there
@@ -330,7 +356,12 @@ nvSetup(pointer module, pointer opts, int *errmaj, int *errmin)
 
 #endif /* XFree86LOADER */
 
-
+static
+OptionInfoPtr
+NVAvailableOptions(int chipid, int busid)
+{
+    return NVOptions;
+}
 
 /* Mandatory */
 static void
@@ -362,6 +393,9 @@ NVProbe(DriverPtr drv, int flags)
      * the required ScrnInfoRec initialisations.  Don't allocate any new
      * data structures.
      */
+
+    if (flags & PROBE_DETECTISA) return FALSE;
+    if (flags & PROBE_DETECTFBDEV) return FALSE;
 
     /*
      * Check if there has been a chipset override in the config file.
@@ -410,7 +444,7 @@ NVProbe(DriverPtr drv, int flags)
     if (numUsed <= 0)
         return FALSE;
 
-    if (flags & PROBE_DETECT)
+    if (flags & PROBE_DETECTPCI)
 	return TRUE;
 
     for (i = 0; i < numUsed; i++) {
@@ -571,7 +605,8 @@ NVFreeScreen(int scrnIndex, int flags)
      * This only gets called when a screen is being deleted.  It does not
      * get called routinely at the end of a server generation.
      */
-    vgaHWFreeHWRec(xf86Screens[scrnIndex]);
+    if (xf86LoaderCheckSymbol("vgaHWFreeHWRec"))
+	vgaHWFreeHWRec(xf86Screens[scrnIndex]);
     NVFreeRec(xf86Screens[scrnIndex]);
 }
 
@@ -585,6 +620,69 @@ NVValidMode(int scrnIndex, DisplayModePtr mode, Bool verbose, int flags)
     DEBUG(xf86DrvMsg(scrnIndex, X_INFO, "NVValidMode\n"));
     /* HACK HACK HACK */
     return (MODE_OK);
+}
+
+/* Internally used */
+static xf86MonPtr
+NVdoDDC(ScrnInfoPtr pScrn)
+{
+    vgaHWPtr hwp;
+    NVPtr pNv;
+    NVRamdacPtr NVdac;
+    xf86MonPtr MonInfo = NULL;
+
+    hwp = VGAHWPTR(pScrn);
+    pNv = NVPTR(pScrn);
+    NVdac = &pNv->Dac;
+
+    if (!pNv->Primary) {
+        /* XXX Need to write an NV mode ddc1SetSpeed */
+        if (pNv->DDC1SetSpeed == vgaHWddc1SetSpeed) {
+            pNv->DDC1SetSpeed = NULL;
+            xf86DrvMsgVerb(pScrn->scrnIndex, X_INFO, 2,
+                           "DDC1 disabled - chip not in VGA mode\n");
+        }
+    }
+
+    /* Save the current state */
+    NVSave(pScrn);
+
+    /* Enable access to extended registers */
+    RivaEnterLeave(pScrn, TRUE);
+
+    /* It is now safe to talk to the card */
+#if NVuseI2C
+    /* Initialize I2C bus - used by DDC if available */
+    if (pNv->i2cInit) {
+        pNv->i2cInit(pScrn);
+        ErrorF("I2C initialized on %p\n",pNv->I2C);
+    }
+    /* Read and output monitor info using DDC2 over I2C bus */
+    if (pNv->I2C) {
+        MonInfo = xf86DoEDID_DDC2(pScrn->scrnIndex,pNv->I2C);
+        xf86DrvMsg(pScrn->scrnIndex, X_INFO, "I2C Monitor info: %p\n", MonInfo);
+
+        xf86PrintEDID(MonInfo);
+        xf86DrvMsg(pScrn->scrnIndex, X_INFO, "end of I2C Monitor info\n\n");
+    }
+    if (!MonInfo)
+#endif /* NVuseI2C */
+        /* Read and output monitor info using DDC1 */
+        if (pNv->ddc1Read && pNv->DDC1SetSpeed) {
+            MonInfo = xf86DoEDID_DDC1(pScrn->scrnIndex, pNv->DDC1SetSpeed,
+                                      pNv->ddc1Read );
+            xf86DrvMsg(pScrn->scrnIndex, X_INFO, "DDC Monitor info: %p\n",
+                       MonInfo);
+            xf86PrintEDID( MonInfo );
+            xf86DrvMsg(pScrn->scrnIndex, X_INFO, "end of DDC Monitor info\n\n");
+        }
+
+    /* Restore previous state */
+    NVRestore(pScrn);
+
+    xf86SetDDCproperties(pScrn, MonInfo);
+
+    return MonInfo;
 }
 
 /* Mandatory */
@@ -645,6 +743,8 @@ NVPreInit(ScrnInfoPtr pScrn, int flags)
     if ( xf86LoadSubModule(pScrn, "int10")){
         xf86Int10InfoPtr pInt;
 
+	xf86LoaderReqSymLists(int10Symbols, NULL);
+
         xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Initializing int10\n");
         pInt = xf86InitInt10(pNv->pEnt->index);
         xf86FreeInt10(pInt);
@@ -658,18 +758,19 @@ NVPreInit(ScrnInfoPtr pScrn, int flags)
     pNv->Primary = xf86IsPrimaryPci(pNv->PciInfo);
 
     {
+        resRange vgaio[] =      { {ResShrIoBlock,0x3B0,0x3BB},
+                                  {ResShrIoBlock,0x3C0,0x3DF},
+                                  _END };
  	resRange vga1mem[] =	{ {ResShrMemBlock,0xA0000,0xAFFFF},
  				  {ResShrMemBlock,0xB8000,0xBFFFF},
  				  _END };
  	resRange vga2mem[] =	{ {ResShrMemBlock,0xB0000,0xB7FFF},
  				  _END };
+        xf86SetOperatingState(vgaio, pNv->pEnt->index, ResUnusedOpr);
  	xf86SetOperatingState(vga1mem, pNv->pEnt->index, ResDisableOpr);
  	xf86SetOperatingState(vga2mem, pNv->pEnt->index, ResDisableOpr);
     }
 
-    pScrn->racMemFlags = RAC_COLORMAP | RAC_CURSOR | RAC_VIEWPORT;
-    pScrn->racIoFlags  = RAC_COLORMAP | RAC_CURSOR | RAC_VIEWPORT;
-  
     /* Set pScrn->monitor */
     pScrn->monitor = pScrn->confScreen->monitor;
 
@@ -728,24 +829,24 @@ NVPreInit(ScrnInfoPtr pScrn, int flags)
     } else {
 	/* Check that the returned depth is one we support */
 	switch (pScrn->depth) {
-	case 8:
-	case 15:
-	case 24:
-	    /* OK */
-	    break;
-	case 16:
-	    if(pNv->Chipset == NV_CHIP_RIVA128) {
-		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-			"The Riva 128 chipset does not support depth 16.  "
+            case 8:
+            case 15:
+            case 24:
+                /* OK */
+                break;
+            case 16:
+                if(pNv->Chipset == NV_CHIP_RIVA128) {
+                    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+                        "The Riva 128 chipset does not support depth 16.  "
 			"Using depth 15 instead\n");
-		pScrn->depth = 15;
-	    }
-	    break;
-	default:
-	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		       "Given depth (%d) is not supported by this driver\n",
-		       pScrn->depth);
-	    return FALSE;
+                    pScrn->depth = 15;
+                }
+                break;
+            default:
+                xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+                    "Given depth (%d) is not supported by this driver\n",
+                    pScrn->depth);
+                return FALSE;
 	}
     }
     xf86PrintDepthBpp(pScrn);
@@ -973,6 +1074,36 @@ NVPreInit(ScrnInfoPtr pScrn, int flags)
 	
     pNv->FbMapSize = pScrn->videoRam * 1024;
 
+    /* Load DDC if we have the code to use it */
+    /* This gives us DDC1 */
+    if (pNv->ddc1Read || pNv->i2cInit) {
+        if (xf86LoadSubModule(pScrn, "ddc")) {
+            xf86LoaderReqSymLists(ddcSymbols, NULL);
+        } else {
+            /* ddc module not found, we can do without it */
+            pNv->ddc1Read = NULL;
+
+            /* Without DDC, we have no use for the I2C bus */
+            pNv->i2cInit = NULL;
+        }
+    }
+#if NVuseI2C
+    /* - DDC can use I2C bus */
+    /* Load I2C if we have the code to use it */
+    if (pNv->i2cInit) {
+        if ( xf86LoadSubModule(pScrn, "i2c") ) {
+            xf86LoaderReqSymLists(i2cSymbols,NULL);
+        } else {
+            /* i2c module not found, we can do without it */
+            pNv->i2cInit = NULL;
+            pNv->I2C = NULL;
+        }
+    }
+#endif /* NVuseI2C */
+
+    /* Read and print the Monitor DDC info */
+    pScrn->monitor->DDC = NVdoDDC(pScrn);
+
     /*
      * If the driver can do gamma correction, it should call xf86SetGamma()
      * here.
@@ -990,13 +1121,13 @@ NVPreInit(ScrnInfoPtr pScrn, int flags)
 
     /* Remove reserved memory from end of buffer */
     switch( pNv->riva.Architecture ) {
-    case 0x03:
-      pNv->FbUsableSize -= 32 * 1024;
-      break;
-    case 0x04:
-    case 0x10:
-      pNv->FbUsableSize -= 128 * 1024;
-      break;
+        case NV_ARCH_03:
+            pNv->FbUsableSize -= 32 * 1024;
+            break;
+        case NV_ARCH_04:
+        case NV_ARCH_10:
+            pNv->FbUsableSize -= 128 * 1024;
+            break;
     }
 
 
@@ -1022,16 +1153,14 @@ NVPreInit(ScrnInfoPtr pScrn, int flags)
      * pScrn->maxVValue are set.  Since our NVValidMode() already takes
      * care of this, we don't worry about setting them here.
      */
-    {        
-	i = xf86ValidateModes(pScrn, pScrn->monitor->Modes,
-			      pScrn->display->modes, clockRanges,
-			      NULL, 256, 2048,
-			      32 * pScrn->bitsPerPixel, 128, 2048,
-			      pScrn->display->virtualX,
-			      pScrn->display->virtualY,
-			      pNv->FbUsableSize,
-			      LOOKUP_BEST_REFRESH);
-    }
+    i = xf86ValidateModes(pScrn, pScrn->monitor->Modes,
+                          pScrn->display->modes, clockRanges,
+                          NULL, 256, 2048,
+                          32 * pScrn->bitsPerPixel, 128, 2048,
+                          pScrn->display->virtualX,
+                          pScrn->display->virtualY,
+                          pNv->FbUsableSize,
+                          LOOKUP_BEST_REFRESH);
 
     if (i < 1 && pNv->FBDev) {
 	fbdevHWUseBuildinMode(pScrn);
@@ -1079,20 +1208,20 @@ NVPreInit(ScrnInfoPtr pScrn, int flags)
     
     /* Load bpp-specific modules */
     switch (pScrn->bitsPerPixel) {
-    case 8:
-	mod = "cfb";
-	reqSym = "cfbScreenInit";
-	break;
-    case 16:
-	mod = "cfb16";
-	reqSym = "cfb16ScreenInit";
-	break;
-    case 32:
-        mod = "cfb32";
-        reqSym = "cfb32ScreenInit";
-	break;
-    default:
-	return FALSE;
+        case 8:
+            mod = "cfb";
+            reqSym = "cfbScreenInit";
+            break;
+        case 16:
+            mod = "cfb16";
+            reqSym = "cfb16ScreenInit";
+            break;
+        case 32:
+            mod = "cfb32";
+            reqSym = "cfb32ScreenInit";
+            break;
+        default:
+            return FALSE;
     }
     if (mod && xf86LoadSubModule(pScrn, mod) == NULL) {
 	NVFreeRec(pScrn);
@@ -1157,7 +1286,7 @@ NVMapMem(ScrnInfoPtr pScrn)
      */ 
     pNv->IOBase = xf86MapPciMem(pScrn->scrnIndex,
                                 VIDMEM_MMIO | VIDMEM_READSIDEEFFECT,
-                                pNv->PciTag, pNv->IOAddress, 0x4000);
+                                pNv->PciTag, pNv->IOAddress, 0x1000000);
     if (pNv->IOBase == NULL)
 	return FALSE;
 
@@ -1208,7 +1337,7 @@ NVUnmapMem(ScrnInfoPtr pScrn)
     /*
      * Unmap IO registers to virtual address space
      */ 
-    xf86UnMapVidMem(pScrn->scrnIndex, (pointer)pNv->IOBase, 0x4000);
+    xf86UnMapVidMem(pScrn->scrnIndex, (pointer)pNv->IOBase, 0x1000000);
     pNv->IOBase = NULL;
 
     xf86UnMapVidMem(pScrn->scrnIndex, (pointer)pNv->FbBase, pNv->FbMapSize);
@@ -1342,7 +1471,7 @@ NVScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     DEBUG(xf86DrvMsg(pScrn->scrnIndex, X_INFO, "- State saved\n"));
 
     /* Darken the screen for aesthetic reasons and set the viewport */
-    NVSaveScreen(pScreen, FALSE);
+    NVSaveScreen(pScreen, SCREEN_SAVER_ON);
     pScrn->AdjustFrame(scrnIndex, pScrn->frameX0, pScrn->frameY0, 0);
 
     DEBUG(xf86DrvMsg(pScrn->scrnIndex, X_INFO, "- Blanked\n"));
@@ -1394,7 +1523,6 @@ NVScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	width = pScrn->virtualY;
     }
 
-
     if(pNv->ShadowFB) {
  	pNv->ShadowPitch = BitmapBytePad(pScrn->bitsPerPixel * width);
         pNv->ShadowPtr = xalloc(pNv->ShadowPitch * height);
@@ -1406,34 +1534,27 @@ NVScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     }
 
     switch (pScrn->bitsPerPixel) {
-    case 8:
-	ret = cfbScreenInit(pScreen, FBStart,
-			width, height,
-			pScrn->xDpi, pScrn->yDpi,
-			displayWidth);
-	break;
-    case 16:
-	ret = cfb16ScreenInit(pScreen, FBStart,
-			width, height,
-			pScrn->xDpi, pScrn->yDpi,
-			displayWidth);
-	break;
-    case 32:
-	ret = cfb32ScreenInit(pScreen, FBStart,
-			width, height,
-			pScrn->xDpi, pScrn->yDpi,
-			displayWidth);
-	break;
-    default:
-	xf86DrvMsg(scrnIndex, X_ERROR,
-		   "Internal error: invalid bpp (%d) in NVScreenInit\n",
-		   pScrn->bitsPerPixel);
-	ret = FALSE;
-	break;
+        case 8:
+            ret = cfbScreenInit(pScreen, FBStart, width, height,
+                                pScrn->xDpi, pScrn->yDpi, displayWidth);
+            break;
+        case 16:
+            ret = cfb16ScreenInit(pScreen, FBStart, width, height,
+                                  pScrn->xDpi, pScrn->yDpi, displayWidth);
+            break;
+        case 32:
+            ret = cfb32ScreenInit(pScreen, FBStart, width, height,
+                                  pScrn->xDpi, pScrn->yDpi, displayWidth);
+            break;
+        default:
+            xf86DrvMsg(scrnIndex, X_ERROR,
+                       "Internal error: invalid bpp (%d) in NVScreenInit\n",
+                       pScrn->bitsPerPixel);
+            ret = FALSE;
+            break;
     }
     if (!ret)
 	return FALSE;
-
 
     DEBUG(xf86DrvMsg(pScrn->scrnIndex, X_INFO, "- cfb set up\n"));
 
@@ -1506,10 +1627,10 @@ NVScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	   pScrn->PointerMoved = NVPointerMoved;
 
 	   switch(pScrn->bitsPerPixel) {
-	   case 8:	refreshArea = NVRefreshArea8;	break;
-	   case 16:	refreshArea = NVRefreshArea16;	break;
-	   case 24:	refreshArea = NVRefreshArea24;	break;
-	   case 32:	refreshArea = NVRefreshArea32;	break;
+               case 8:	refreshArea = NVRefreshArea8;	break;
+               case 16:	refreshArea = NVRefreshArea16;	break;
+               case 24:	refreshArea = NVRefreshArea24;	break;
+               case 32:	refreshArea = NVRefreshArea32;	break;
 	   }
 	}
 
@@ -1563,9 +1684,9 @@ NVScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 
 /* Mandatory */
 static Bool
-NVSaveScreen(ScreenPtr pScreen, Bool unblank)
+NVSaveScreen(ScreenPtr pScreen, int mode)
 {
-    return vgaHWSaveScreen(pScreen, unblank);
+    return vgaHWSaveScreen(pScreen, mode);
 }
 
 static void

@@ -4,7 +4,7 @@
  *
  *    Kerning support extension.
  *
- *  Copyright 1996-1998 by
+ *  Copyright 1996-1999 by
  *  David Turner, Robert Wilhelm, and Werner Lemberg.
  *
  *  This file is part of the FreeType project, and may only be used
@@ -46,7 +46,7 @@
  *
  *  Output :  error code
  *
- *  Notes  :  - Assumes that the stream is already 'used'
+ *  Notes  :  - Assumes that the stream is already `used'
  *
  *            - the file cursor must be set by the caller
  *
@@ -72,7 +72,7 @@
     kern0->entrySelector = GET_UShort();
     kern0->rangeShift    = GET_UShort();
 
-    /* we only set kern0->nPairs when the subtable has been loaded */
+    /* we only set kern0->nPairs if the subtable has been loaded */
 
     FORGET_Frame();
 
@@ -119,11 +119,11 @@
  *  Input  :  kern2   pointer to the kerning subtable
  *            length  subtable length.  This is required as
  *                    the subheader doesn't give any indication
- *                    of the size of the 'array' table.
+ *                    of the size of the `array' table.
  *
  *  Output :  error code
  *
- *  Notes  :  - Assumes that the stream is already 'used'
+ *  Notes  :  - Assumes that the stream is already `used'
  *
  *            - the file cursor must be set by the caller
  *
@@ -259,18 +259,18 @@
  *
  *  Function    :  Kerning_Create
  *
- *  Description :  Creates the kerning directory when a face is
+ *  Description :  Creates the kerning directory if a face is
  *                 loaded.  The tables however are loaded on
  *                 demand to save space.
  *
- *  Input  :  face    pointeur to the parent face object
- *            kern    pointeur to the extension's kerning field
+ *  Input  :  face    pointer to the parent face object
+ *            kern    pointer to the extension's kerning field
  *
  *  Output :  error code
  *
  *  Notes  :  as in all constructors, the memory allocated isn't
  *            released in case of failure.  Rather, the task is left
- *            to the destructor (which is called when an error
+ *            to the destructor (which is called if an error
  *            occurs during the loading of a face).
  *
  ******************************************************************/
@@ -451,6 +451,7 @@
  *
  ******************************************************************/
 
+  EXPORT_FUNC
   TT_Error  TT_Get_Kerning_Directory( TT_Face      face,
                                       TT_Kerning*  directory )
   {
@@ -486,6 +487,7 @@
  *
  ******************************************************************/
 
+  EXPORT_FUNC
   TT_Error  TT_Load_Kerning_Table( TT_Face    face,
                                    TT_UShort  kern_index )
   {
@@ -505,8 +507,11 @@
     if ( error )
       return error;
 
+    if ( kern->nTables == 0 )
+      return TT_Err_Table_Missing;
+
     if ( kern_index >= kern->nTables )
-      return TT_Err_Bad_Argument;
+      return TT_Err_Invalid_Argument;
 
     sub = kern->tables + kern_index;
 
@@ -536,6 +541,7 @@
   }
 
 
+  EXPORT_FUNC
   TT_Error  TT_Init_Kerning_Extension( TT_Engine  engine )
   {
     PEngine_Instance  _engine = HANDLE_Engine( engine );

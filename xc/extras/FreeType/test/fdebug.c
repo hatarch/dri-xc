@@ -2,198 +2,280 @@
 {*                                                                          *}
 {*  The FreeType project - a Free and Portable Quality TrueType Renderer.   *}
 {*                                                                          *}
-{*  Copyright 1996-1998 by                                                  *}
+{*  Copyright 1996-1999 by                                                  *}
 {*  D. Turner, R.Wilhelm, and W. Lemberg                                    *}
 {*                                                                          *}
 {*  fdebug : A very simple TrueType bytecode debugger.                      *}
 {*                                                                          *}
-{*  NOTE : You must compile the interpreter with the DEBUG macro            *}
-{*         defined in order to link this program !!                         *}
+{*  NOTE : You must compile the interpreter with the DEBUG_INTERPRETER      *}
+{*         macro defined in order to link this program!                     *}
 {*                                                                          *}
 {****************************************************************************/
 
-#ifdef HAVE_CONIO_H
-#include <conio.h>
-#endif
-
-#ifdef ARM
-#include "std.h"
-#include "graflink.h"
-#endif
-
-#include "freetype.h"
-#include "tttypes.h"
-#include "tterror.h"
-
+#include <math.h>    /* libc ANSI */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <math.h>    /* libc ANSI */
+
+#include "freetype.h"
+#include "tttypes.h"
+#include "ttdebug.h"
+#include "ttobjs.h"
 
 
-#ifdef ARM
-#include "armsup.c" /* pull in our routines */
+#ifdef UNIX
+#ifndef HAVE_POSIX_TERMIOS
+#include <sys/ioctl.h>
+#include <termio.h>
+#else
+#ifndef HAVE_TCGETATTR
+#define HAVE_TCGETATTR
+#endif /* HAVE_TCGETATTR */
+#ifndef HAVE_TCSETATTR
+#define HAVE_TCSETATTR
+#endif /* HAVE_TCSETATTR */
+#include <termios.h>
+#endif /* HAVE_POSIX_TERMIOS */
 #endif
 
-#define  Pi          3.1415926535
+  /* MAGIC: This variable is only defined in ttinterp.c if the      */
+  /*         macro DEBUG_INTERPRETER is set.  It specifies the code */
+  /*         range to debug.  By default, it is TT_CodeRange_Glyph. */
+  /*                                                                */
+  extern
+  int  debug_coderange;
 
-#define  MAXPTSIZE   500           /* dtp */
-#define  Center_X   (Bit.width/2)  /* dtp */
-#define  Center_Y   (Bit.rows/2)   /* dtp */
 
-#define  Profile_Buff_Size  64000      /* Size of the render pool   */
-                                       /* Minimum is around 4 Kb    */
-                                       /* experiment to see how its */
-                                       /* size impacts on raster    */
-
-                                       /* performance..             */
 #define  Font_Buff_Size  256000        /* this buffer holds all     */
                                        /* font specific data.       */
-
-#define  Border 10
 
   TT_Engine    engine;
   TT_Face      face;
   TT_Instance  instance;
   TT_Glyph     glyph;
+  TT_Error     error;
 
   TT_Face_Properties  properties;
 
-  int   num_glyphs;
-  int   num_pts;
-  int   num_ctr;
+  int    num_glyphs;
+  int    ptsize;
 
-  int   glyfArray;
-
-  PShort  epts_ctr;
-
-  /* DTP important font metrics */
-  Long   cur_LeftSB,
-         cur_Ascent,
-         cur_Descent,
-         cur_AdvanceWidth;
-
-  Int    ptsize;
-
-  float  ymin,
-         ymax,
-         xmax,
-         xmin,
-         xsize;    /* DTP testing precision */
-
-  float  resR;
-
-  Int           Rotation;
   Int           Fail;
   Int           Num;
+  int           mode = 2;
   unsigned char autorun;
 
-  char          GrayLines[1024];
-  int           gray_render;
+/*********************************************************************
+ *
+ * Usage : print usage message
+ *
+ *********************************************************************/
 
-
-  Bool  LoadTrueTypeChar( Int idx )
+  static
+  void Usage( const char* execname )
   {
-    Short       numP, numC;
-
-    Int i;
-
-    /* Reset_Context( instance->exec );  */
-
-    if ( TT_Load_Glyph( instance, glyph, idx, TTLOAD_DEFAULT ) )
-      return FAILURE;
-
-
-    return SUCCESS;
+    TT_Message( "fdebug: a simple TrueType bytecode debugger - part of the FreeType project\n" );
+    TT_Message( "--------------------------------------------------------------------------\n\n");
+    TT_Message( "Usage: %s glyphnum ppem fontname[.ttf]\n", execname );
+    TT_Message( "    or %s --cvt ppem fontname[.ttf]\n", execname );
+    TT_Message( "    or %s --font fontname[.ttf]\n\n", execname );
+    exit( EXIT_FAILURE );
   }
 
+
+/*********************************************************************
+ *
+ * Init_Keyboard : set the input file descriptor to char-by-char
+ *                 mode on Unix..
+ *
+ *********************************************************************/
+
+#ifdef UNIX
+
+ struct termios  old_termio;
+ 
+ static
+ void Init_Keyboard( void )
+ {
+   struct termios  termio;
+
+
+#ifndef HAVE_TCGETATTR
+   ioctl( 0, TCGETS, &old_termio ); 
+#else
+   tcgetattr( 0, &old_termio );
+#endif
+
+   termio = old_termio;
+   
+   termio.c_lflag &= ~(ICANON+ECHO+ECHOE+ECHOK+ECHONL+ECHOKE);
+
+#ifndef HAVE_TCSETATTR
+   ioctl( 0, TCSETS, &termio );
+#else
+   tcsetattr( 0, TCSANOW, &termio );
+#endif
+ }
+
+ static
+ void Reset_Keyboard( voi )
+ {
+#ifndef HAVE_TCSETATTR
+   ioctl( 0, TCSETS, &old_termio );
+#else
+   tcsetattr( 0, TCSANOW, &old_termio );
+#endif
+
+ }
+
+#else
+
+ static
+ void Init_Keyboard( void )
+ {
+ }
+
+ static
+ void Reset_Keyboard( voi )
+ {
+ }
+
+#endif
+
+  static
+  void  Print_Banner( void )
+  {
+    TT_Message( "fdebug    - a simple TrueType bytecode debugger for FreeType\n" );
+    TT_Message( "------------------------------------------------------------\n" );
+    TT_Message( "type '?' for help - copyright 1996-1999 the FreeType Project\n\n" );
+  }
+
+
+  static
+  void  Error( const char* message,
+               const char* filename )
+  {
+    static char tempstr[256];
+
+    sprintf( tempstr, "ERROR (%s): %s\n", filename, message );
+    TT_Message( tempstr );
+
+    sprintf( tempstr, "  code = 0x%04lx\n", error );
+    TT_Message( tempstr );
+
+    Reset_Keyboard();
+    exit( EXIT_FAILURE );
+  }
+
+
+  static
+  void  Init_Face( const char*  filename )
+  {
+    error = TT_Init_FreeType(&engine);
+    if (error) Error( "could not initialise FreeType", filename );
+
+    /* open face object */
+    error = TT_Open_Face( engine, filename, &face );
+    if (error) Error( "could not find or open file", filename );
+
+    /* get properties */
+    TT_Get_Face_Properties( face, &properties );
+    num_glyphs = properties.num_Glyphs;
+
+    /* create instance */
+    error = TT_New_Instance( face, &instance );
+    if (error) Error( "could not create instance", filename );
+
+    error = TT_New_Glyph( face, &glyph );
+    if (error) Error( "could not create glyph container", filename );
+
+    TT_Set_Instance_Resolutions( instance, 96, 96 );
+
+    error = TT_Set_Instance_CharSize( instance, ptsize << 6 );
+    if (error) Error( "could not set text size", filename );
+  }
 
 
   int  main( int  argc, char**  argv )
   {
+    int     i;
+    char    filename[128+4];
+    char*   execname;
 
-   int     i;
-   char    filename[128+4];
-   char*   execname;
-
-   TT_Init_FreeType(&engine);
-
-    num_pts = 0;
-    num_ctr = 0;
 
     execname = argv[0];
+    if ( argc < 2 )
+      Usage( execname );
 
-    if ( argc != 4 )
+    if ( strcmp( argv[1], "--font" ) == 0 )
     {
-      Message( "Test: simple TrueType interpreter tester - part of the FreeType project\n" );
-      Message( "-----------------------------------------------------------------------\n\n");
-      Message( "Usage: %s glyphnum ppem fontname[.ttf]\n\n", execname );
-      exit( EXIT_FAILURE );
+      debug_coderange = TT_CodeRange_Font;
+      mode = 0;
+      argc--;
+      argv++;
+    }
+    else if ( strcmp( argv[1], "--cvt" ) == 0 )
+    {
+      debug_coderange = TT_CodeRange_Cvt;
+      argv++;
+      argc--;
+      mode = 1;
+    }
+    else if ( sscanf( argv[1], "%d", &Num ) == 1 )
+    {
+      mode = 2;
+      argv++;
+      argc--;
+    }
+    else
+      Usage( execname );
+
+    /* read the point size for cvt and glyph modes */
+    if (mode > 0)
+    {
+      if ( sscanf( argv[1], "%d", &ptsize ) != 1 )
+        Usage( execname );
+      argc--;
+      argv++;
     }
 
-    if ( sscanf( argv[1], "%d", &Num ) == EOF )
-      Num = 0;
+    if ( argc != 2 )
+      Usage(execname);
 
-    if ( sscanf( argv[2], "%d", &ptsize ) == EOF )
-      ptsize = 64;
-
-    i = strlen( argv[3] );
-    while ( i > 0 && argv[3][i] != '\\' )
+    i = strlen( argv[1] );
+    while ( i > 0 && argv[1][i] != '\\' )
     {
-      if ( argv[3][i] == '.' )
+      if ( argv[1][i] == '.' )
         i = 0;
       i--;
     }
 
     filename[128] = 0;
 
-    strncpy( filename, argv[3], 128 );
+    strncpy( filename, argv[1], 128 );
     if ( i >= 0 )
       strncpy( filename + strlen(filename), ".ttf", 4 );
 
-    if ( TT_Open_Face( engine, filename , &face) )
+    Init_Keyboard();
+
+    if (mode == 2)
     {
-      Message( "Error, could not find/open %s\n\n", filename );
-      exit( EXIT_FAILURE );
+      Init_Face( filename );
+      Print_Banner();
+
+      error = TT_Load_Glyph( instance, glyph, Num, TTLOAD_DEFAULT );
+      if (error) Error( "Error during bytecode execution", filename );
+    }
+    else
+    {
+      Print_Banner();
+      Init_Face( filename );
     }
 
-    TT_Get_Face_Properties( face, &properties );
+    TT_Done_FreeType(engine);
 
-/*
-    FOut = fopen( "h:\\work\\freetype\\p2.txt", "wt" );
-
-    fprintf( FOut, "Original CVT\n" );
-    Dump_CVT( resident->cvt, resident->cvtSize );
-*/
-    num_glyphs = properties.num_Glyphs;
-
-    if ( TT_New_Instance( face, &instance ) )
-    {
-      Message( "ERROR: Could not open instance from %s\n", filename );
-      exit( EXIT_FAILURE );
-    }
-
-    if ( TT_New_Glyph( face, &glyph ) )
-      Panic( "ERROR: could not create glyph container\n" );
-
-    TT_Set_Instance_Resolutions( instance, 96, 96 );
-
-    if ( TT_Set_Instance_CharSize( instance, ptsize*64 ) )
-      Panic( "ERROR: could not reset execution context\n" );
-/*
-    fprintf( FOut, "Scaled CVT\n" );
-    Dump_CVT( instance->cvt, instance->cvtSize );
-*/
-    LoadTrueTypeChar(Num);
-
-/*
-    fprintf( FOut, "Hinted CVT\n" );
-    Dump_CVT( instance->cvt, instance->cvtSize );
-
-    fclose( FOut );
-*/
-    TT_Close_Face(face);
-
+    Reset_Keyboard();
+    
     exit( EXIT_SUCCESS );      /* for safety reasons */
 
     return 0;       /* never reached */

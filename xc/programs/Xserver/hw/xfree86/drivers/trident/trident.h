@@ -21,7 +21,7 @@
  *
  * Authors:  Alan Hourihane, <alanh@fairlite.demon.co.uk>
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/trident.h,v 1.19 1999/11/16 03:28:00 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/trident.h,v 1.20 2000/02/06 20:04:46 alanh Exp $ */
 
 #ifndef _TRIDENT_H_
 #define _TRIDENT_H_
@@ -186,6 +186,7 @@ typedef enum {
     CYBER9397DVD,
     CYBER9520,
     CYBER9525DVD,
+    CYBER9540,
     IMAGE975,
     IMAGE985,
     BLADE3D,

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/dix/dixfonts.c,v 3.20 1999/11/19 13:53:37 hohndel Exp $ */
+/* $XFree86: xc/programs/Xserver/dix/dixfonts.c,v 3.22 2000/02/08 17:18:54 dawes Exp $ */
 /************************************************************************
 Copyright 1987 by Digital Equipment Corporation, Maynard, Massachusetts.
 
@@ -505,6 +505,9 @@ CloseFont(value, fid)
 	    defaultFont = NULL;
 #ifdef LBX
 	LbxFreeFontTag(pfont);
+#endif
+#ifdef XF86BIGFONT
+	XF86BigfontFreeFontShm(pfont);
 #endif
 	fpe = pfont->fpe;
 	(*fpe_functions[fpe->type].close_font) (fpe, pfont);
@@ -1426,7 +1429,7 @@ bail:
     if (c->err != Success) err = c->err;
     if (err != Success && c->client != serverClient) {
 #ifdef PANORAMIX
-        if (noPanoramiXExtension)
+        if (noPanoramiXExtension || !c->pGC->pScreen->myNum)
 #endif
 	    SendErrorToClient(c->client, c->reqType, 0, 0, err);
     }

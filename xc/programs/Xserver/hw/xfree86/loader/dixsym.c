@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/dixsym.c,v 1.27 1999/12/29 14:47:06 robin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/dixsym.c,v 1.29 2000/02/02 21:24:22 alanh Exp $ */
 
 
 /*
@@ -131,6 +131,7 @@ LOOKUP dixLookupTab[] = {
   /* extension.c */
   SYMFUNC(AddExtension)
   SYMFUNC(AddExtensionAlias)
+  SYMFUNC(CheckExtension)
   SYMFUNC(DeclareExtensionSecurity)
   SYMFUNC(MinorOpcodeOfRequest)
   SYMFUNC(StandardMinorOpcode)
@@ -281,6 +282,8 @@ LOOKUP dixLookupTab[] = {
   SYMFUNC(AdjustWaitForDelay)
   SYMVAR(noTestExtensions)
 
+  /* devices.c */
+  SYMFUNC(InitPointerDeviceStruct)
 #ifdef XINPUT
   /* Xi */
   /* exevents.c */

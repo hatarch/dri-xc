@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/fbdev/fbdev.c,v 1.11 1999/10/13 16:49:22 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/fbdev/fbdev.c,v 1.16 2000/02/15 18:01:06 dawes Exp $ */
 
 /* all driver need this */
 #include "xf86.h"
@@ -47,13 +47,14 @@
 /* -------------------------------------------------------------------- */
 /* prototypes                                                           */
 
+static OptionInfoPtr FBDevAvailableOptions(int chipid, int busid);
 static void	FBDevIdentify(int flags);
 static Bool	FBDevProbe(DriverPtr drv, int flags);
 static Bool	FBDevPreInit(ScrnInfoPtr pScrn, int flags);
 static Bool	FBDevScreenInit(int Index, ScreenPtr pScreen, int argc,
 				char **argv);
 static Bool	FBDevCloseScreen(int scrnIndex, ScreenPtr pScreen);
-static Bool	FBDevSaveScreen(ScreenPtr pScreen, Bool unblank);
+static Bool	FBDevSaveScreen(ScreenPtr pScreen, int mode);
 
 /* -------------------------------------------------------------------- */
 
@@ -71,6 +72,7 @@ DriverRec FBDEV = {
 #endif
 	FBDevIdentify,
 	FBDevProbe,
+	FBDevAvailableOptions,
 	NULL,
 	0
 };
@@ -221,6 +223,12 @@ FBDevFreeRec(ScrnInfoPtr pScrn)
 
 /* -------------------------------------------------------------------- */
 
+static OptionInfoPtr
+FBDevAvailableOptions(int chipid, int busid)
+{
+	return FBDevOptions;
+}
+
 static void
 FBDevIdentify(int flags)
 {
@@ -241,7 +249,9 @@ FBDevProbe(DriverPtr drv, int flags)
 	TRACE("probe start");
 
 	/* For now, just bail out for PROBE_DETECT. */
-	if (flags & PROBE_DETECT)
+	if ((flags & PROBE_DETECTISA) ||
+	    (flags & PROBE_DETECTFBDEV) ||
+	    (flags & PROBE_DETECTPCI))
 		return FALSE;
 
 	pScrn0 = xf86AllocateScreen(drv, 0);
@@ -500,16 +510,19 @@ FBDevRefreshArea(ScrnInfoPtr pScrn, int num, BoxPtr pbox)
 }
 
 static Bool
-FBDevSaveScreen(ScreenPtr pScreen, Bool unblank)
+FBDevSaveScreen(ScreenPtr pScreen, int mode)
 {
 	ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
 	FBDevPtr fPtr = FBDEVPTR(pScrn);
 	BoxRec box;
+	Bool unblank;
 
 	TRACE_ENTER("FBDevSaveScreen");
 	if (!(fPtr->shadowFB))
 		/* Not implemented yet - alloc huge memory block and copy ? */
 		return TRUE;
+
+	unblank = xf86IsUnblank(mode);
 
 	if (unblank) {
 		box.x1 = 0;

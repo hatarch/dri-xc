@@ -19,9 +19,9 @@
  *
  ******************************************************************/
 
-#include "gdriver.h"
-#include "gmain.h"
-#include "gevents.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 #define INCL_DOS
 #define INCL_WIN
@@ -29,9 +29,11 @@
 #define INCL_SUB
 
 #include <os2.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
+
+#include "gdriver.h"
+#include "gevents.h"
+#include "gmain.h"
+
 
 #define VIO_WIDTH   640u /* these can be changed but VIO_WIDTH should remain */
 #define VIO_HEIGHT  360u /* for now a multiple of 32 to avoid padding issues */

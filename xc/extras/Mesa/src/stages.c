@@ -1,8 +1,7 @@
-/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
- * Version:  3.1
+ * Version:  3.3
  *
  * Copyright (C) 1999  Brian Paul   All Rights Reserved.
  *
@@ -25,14 +24,10 @@
  */
 
 
-#ifdef HAVE_CONFIG_H
-#include "conf.h"
-#endif
-#ifndef XFree86Server
-#include <stdio.h>
-#else 
-#include "GL/xf86glx.h"
-#endif
+#ifdef PC_HEADER
+#include "all.h"
+#else
+#include "glheader.h"
 #include "bbox.h"
 #include "clip.h"
 #include "context.h"
@@ -43,13 +38,14 @@
 #include "pipeline.h"
 #include "shade.h"
 #include "stages.h"
-#include "types.h"
 #include "translate.h"
+#include "types.h"
 #include "vbcull.h"
 #include "vbindirect.h"
 #include "vbrender.h"
 #include "vbxform.h"
 #include "xform.h"
+#endif
 
 
 static GLmatrix gl_identity_mat;
@@ -515,7 +511,7 @@ static void check_fog( GLcontext *ctx, struct gl_pipeline_stage *d )
 {
    d->type = 0;
 
-   if (ctx->FogMode==FOG_VERTEX)
+   if (ctx->Fog.Enabled && ctx->FogMode==FOG_VERTEX)
    {
       GLuint flags;
 
@@ -747,7 +743,7 @@ CONST struct gl_pipeline_stage gl_default_pipeline[] = {
      0, 0,
      DYN_STATE,
      check_fog,
-     gl_fog_vertices },
+     _mesa_fog_vertices },
 
    { "texture gen/transform 0",
      PIPE_OP_TEX0,

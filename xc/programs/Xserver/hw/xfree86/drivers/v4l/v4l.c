@@ -2,7 +2,7 @@
  *  video4linux Xv Driver 
  *  based on Michael Schimek's permedia 2 driver.
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/v4l/v4l.c,v 1.11 1999/12/11 20:01:40 mvojkovi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/v4l/v4l.c,v 1.15 2000/01/30 01:15:57 alanh Exp $ */
 
 #include "videodev.h"
 #include "xf86.h"
@@ -29,12 +29,14 @@ typedef unsigned long ulong;
 
 static void     V4LIdentify(int flags);
 static Bool     V4LProbe(DriverPtr drv, int flags);
+static OptionInfoPtr V4LAvailableOptions(int chipid, int busid);
 
 DriverRec V4L = {
         40000,
         "Xv driver for video4linux",
         V4LIdentify, /* Identify*/
         V4LProbe, /* Probe */
+	V4LAvailableOptions,
         NULL,
         0
 };    
@@ -449,6 +451,12 @@ V4lQueryBestSize(ScrnInfoPtr pScrn, Bool motion,
 			 pPPriv->cenc,drw_w,drw_h,*p_w,*p_h));
 }
 
+static
+OptionInfoPtr
+V4LAvailableOptions(int chipid, int busid)
+{
+    return NULL;
+}
 
 static void
 V4LIdentify(int flags)
@@ -547,6 +555,9 @@ V4LProbe(DriverPtr drv, int flags)
     XF86VideoEncodingPtr enc;
     char dev[16];
     int  fd,i,nenc;
+
+    if (flags & PROBE_DETECT)
+	return FALSE;
 
     DEBUG(xf86Msg(X_INFO, "v4l: init start\n"));
 

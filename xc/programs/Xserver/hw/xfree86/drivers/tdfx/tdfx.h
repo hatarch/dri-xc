@@ -5,7 +5,7 @@
 
    Copyright: 1998,1999
 */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx.h,v 1.7 1999/12/27 01:33:58 robin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx.h,v 1.9 2000/02/18 12:20:02 tsi Exp $ */
 
 #ifndef _TDFX_H_
 #define _TDFX_H_
@@ -143,7 +143,6 @@ typedef struct _TDFXRec {
   DGAModePtr DGAModes;
   Bool DGAactive;
   int DGAViewportStatus;
-  int lowMemLoc;
   int cursorOffset;
   int fbOffset;
   int backOffset;
@@ -157,7 +156,7 @@ typedef struct _TDFXRec {
   TDFXSyncFunc sync;
   int syncDone;
   int scanlineWidth;
-  int *scanlineColorExpandBuffers[2];
+  unsigned char *scanlineColorExpandBuffers[2];
   PROPDATA
 #ifdef XF86DRI
   Bool directRenderingEnabled;

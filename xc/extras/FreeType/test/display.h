@@ -2,7 +2,7 @@
 /*                                                                          */
 /*  The FreeType project -- a free and portable quality TrueType renderer.  */
 /*                                                                          */
-/*  Copyright 1996-1998 by                                                  */
+/*  Copyright 1996-1999 by                                                  */
 /*  D. Turner, R.Wilhelm, and W. Lemberg                                    */
 /*                                                                          */
 /*  display.h: Display component interface used by test programs            */
@@ -19,6 +19,8 @@
 
 #ifndef DISPLAY_H
 #define DISPLAY_H
+
+#include "freetype.h" /* TT_Raster_Map */
 
   /* The target bitmap or pixmap -- covering the full display window/screen */
   extern  TT_Raster_Map  Bit;

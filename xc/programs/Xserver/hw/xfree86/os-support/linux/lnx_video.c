@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/linux/lnx_video.c,v 3.26 1999/12/03 19:17:43 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/linux/lnx_video.c,v 3.31 2000/02/17 13:45:50 dawes Exp $ */
 /*
  * Copyright 1992 by Orest Zborowski <obz@Kodak.com>
  * Copyright 1993 by David Wexelblat <dwex@goblin.org>
@@ -33,8 +33,7 @@
 #include "xf86Priv.h"
 #include "xf86_OSlib.h"
 #include "xf86OSpriv.h"
-
-#include "compiler.h"
+#include "lnx.h"
 
 #ifdef HAS_MTRR_SUPPORT
 #include <asm/mtrr.h>
@@ -48,27 +47,29 @@ static Bool ExtendedEnabled = FALSE;
 
 #ifdef __alpha__
 
-/*
- * The Jensen lacks dense memory, thus we have to address the bus via
- * the sparse addressing scheme.
- *
- * Martin Ostermann (ost@comnets.rwth-aachen.de) - Apr.-Sep. 1996
- */
+# ifdef LIBC_IS_FIXED
+extern void sethae(unsigned long hae);
+# else
+#  include <unistd.h>
+#  define sethae(x) syscall(301,x);
+# endif
 
-#ifdef TEST_JENSEN_CODE /* define to test the Sparse addressing on a non-Jensen */
-#define SPARSE (5)
-#define isJensen (1)
-#else
-#define isJensen (!_bus_base())
-#define SPARSE (7)
-#endif
+/* define to test the Sparse addressing on a non-Jensen */
+# ifdef TEST_JENSEN_CODE 
+#  define isJensen (1)
+# else
+#  define isJensen (!_bus_base())
+# endif
 
-#define BUS_BASE (isJensen ? _bus_base_sparse() : _bus_base())
-#define JENSEN_SHIFT(x) (isJensen ? ((long)x<<SPARSE) : (long)x)
-#else /* ! __alpha__ */
-#define BUS_BASE 0
-#define JENSEN_SHIFT(x) (x)
-#endif /* ! __alpha__ */
+# define needSparse (_bus_base_sparse() != 0)
+
+# define BUS_BASE _bus_base()
+
+#else 
+
+#define BUS_BASE (0)
+
+#endif /*  __alpha__ */
 
 /***************************************************************************/
 /* Video Memory Mapping section                                            */
@@ -76,9 +77,13 @@ static Bool ExtendedEnabled = FALSE;
 
 static pointer mapVidMem(int, unsigned long, unsigned long);
 static void unmapVidMem(int, pointer, unsigned long);
-#ifdef __alpha__
+#if defined (__alpha__) 
 static pointer mapVidMemSparse(int, unsigned long, unsigned long);
 static void unmapVidMemSparse(int, pointer, unsigned long);
+# if defined(JENSEN_SUPPORT)
+static pointer mapVidMemJensen(int, unsigned long, unsigned long);
+static void unmapVidMemJensen(int, pointer, unsigned long);
+# endif
 #endif
 
 #ifdef HAS_MTRR_SUPPORT
@@ -280,17 +285,36 @@ undoWC(int screenNum, pointer regioninfo)
 
 #endif /* HAS_MTRR_SUPPORT */
 
-
 void
 xf86OSInitVidMem(VidMemInfoPtr pVidMem)
 {
 	pVidMem->linearSupported = TRUE;
+#ifdef __alpha__
+	if (isJensen) {
+# ifndef JENSEN_SUPPORT
+	  FatalError("Jensen is not supported any more\n"
+		     "If you are interesetd in fixing Jensen support\n"
+		     "please contact xfree86@xfree86.org\n");
+# else
+	  xf86Msg(X_INFO,"Machine type is Jensen\n");
+	  pVidMem->mapMem = mapVidMemJensen;
+	  pVidMem->unmapMem = unmapVidMemJensen;
+# endif /* JENSEN_SUPPORT */
+	} else if (needSparse) {
+	  xf86Msg(X_INFO,"Machine needs sparse mapping\n");
+	  pVidMem->mapMem = mapVidMemSparse;
+	  pVidMem->unmapMem = unmapVidMemSparse;
+	} else {
+	  xf86Msg(X_INFO,"Machine type has 8/16 bit access\n");
+	  pVidMem->mapMem = mapVidMem;
+	  pVidMem->unmapMem = unmapVidMem;
+	}	
+#else
 	pVidMem->mapMem = mapVidMem;
 	pVidMem->unmapMem = unmapVidMem;
-#ifdef __alpha__
-	pVidMem->mapMemSparse = mapVidMemSparse;
-	pVidMem->unmapMemSparse = unmapVidMemSparse;
-#endif
+#endif /* __alpha__ */
+
+
 #ifdef HAS_MTRR_SUPPORT
 	pVidMem->setWC = setWC;
 	pVidMem->undoWC = undoWC;
@@ -298,38 +322,37 @@ xf86OSInitVidMem(VidMemInfoPtr pVidMem)
 	pVidMem->initialised = TRUE;
 }
 
+
 static pointer
 mapVidMem(int ScreenNum, unsigned long Base, unsigned long Size)
 {
-	pointer base;
-      	int fd;
+  pointer base;
+  int fd;
 
-	if ((fd = open("/dev/mem", O_RDWR)) < 0)
-	{
-		FatalError("xf86MapVidMem: failed to open /dev/mem (%s)\n",
-			   strerror(errno));
-	}
-	/* This requires linux-0.99.pl10 or above */
-	base = mmap((caddr_t)0, JENSEN_SHIFT(Size),
-		     PROT_READ|PROT_WRITE,
-		     MAP_SHARED, fd,
-		     (off_t)(JENSEN_SHIFT((off_t)Base) + BUS_BASE));
-	close(fd);
-	if (base == MAP_FAILED)
-	{
-		FatalError("xf86MapVidMem: Could not mmap framebuffer"
-			   " (0x%08x,0x%x) (%s)\n", Base, Size,
-			   strerror(errno));
-	}
-
-	return base;
+  if ((fd = open("/dev/mem", O_RDWR)) < 0) {
+      FatalError("xf86MapVidMem: failed to open /dev/mem (%s)\n",
+		 strerror(errno));
+    }
+    /* This requires linux-0.99.pl10 or above */
+    base = mmap((caddr_t)0, Size,
+		PROT_READ|PROT_WRITE,
+		MAP_SHARED, fd,
+		(off_t)(off_t)Base + BUS_BASE);
+    close(fd);
+    if (base == MAP_FAILED) {
+      FatalError("xf86MapVidMem: Could not mmap framebuffer"
+		 " (0x%08x,0x%x) (%s)\n", Base, Size,
+		 strerror(errno));
+    }
+    return base;
 }
 
 static void
 unmapVidMem(int ScreenNum, pointer Base, unsigned long Size)
 {
-	munmap((caddr_t)JENSEN_SHIFT(Base), JENSEN_SHIFT(Size));
+    munmap((caddr_t)Base, Size);
 }
+
 
 /***************************************************************************/
 /* I/O Permissions section                                                 */
@@ -427,196 +450,423 @@ xf86EnableInterrupts()
 #endif
 #if !defined(__mc68000__) && !defined(__powerpc__) && !defined(__sparc__)
 	if (!ExtendedEnabled)
+
 		iopl(0);
 #endif
 	return;
 }
 
-#if defined(__alpha__)
+#if defined (__alpha__)
 
-static int xf86SparseShift = 5; /* default to all but JENSEN */
+#define vuip    volatile unsigned int *
+
+static unsigned long msb_set = 0;
+static pointer lnxSBase = 0;
+static pointer lnxBase = 0;
+
+extern int readDense8(pointer Base, register unsigned long Offset);
+extern int readDense16(pointer Base, register unsigned long Offset);
+extern int readDense32(pointer Base, register unsigned long Offset);
+extern void
+writeDenseNB8(int Value, pointer Base, register unsigned long Offset);
+extern void
+writeDenseNB16(int Value, pointer Base, register unsigned long Offset);
+extern void
+writeDenseNB32(int Value, pointer Base, register unsigned long Offset);
+extern void
+writeDense8(int Value, pointer Base, register unsigned long Offset);
+extern void
+writeDense16(int Value, pointer Base, register unsigned long Offset);
+extern void
+writeDense32(int Value, pointer Base, register unsigned long Offset);
+
+static int readSparse8(pointer Base, register unsigned long Offset);
+static int readSparse16(pointer Base, register unsigned long Offset);
+static int readSparse32(pointer Base, register unsigned long Offset);
+static void
+writeSparseNB8(int Value, pointer Base, register unsigned long Offset);
+static void
+writeSparseNB16(int Value, pointer Base, register unsigned long Offset);
+static void
+writeSparseNB32(int Value, pointer Base, register unsigned long Offset);
+static void
+writeSparse8(int Value, pointer Base, register unsigned long Offset);
+static void
+writeSparse16(int Value, pointer Base, register unsigned long Offset);
+static void
+writeSparse32(int Value, pointer Base, register unsigned long Offset);
 
 static pointer
 mapVidMemSparse(int ScreenNum, unsigned long Base, unsigned long Size)
 {
-	pointer base;
-      	int fd;
+    int fd;
+    static Bool was_here = FALSE;
 
-	if (!_bus_base()) xf86SparseShift = 7; /* Uh, oh, JENSEN... */
-	if (!_bus_base_sparse()) xf86SparseShift = 0; /* no sparse  */
+    if (!was_here) {
+      was_here = TRUE;
+
+      xf86WriteMmio8 = writeSparse8;
+      xf86WriteMmio16 = writeSparse16;
+      xf86WriteMmio32 = writeSparse32;
+      xf86WriteMmioNB8 = writeSparseNB8;
+      xf86WriteMmioNB16 = writeSparseNB16;
+      xf86WriteMmioNB32 = writeSparseNB32;
+      xf86ReadMmio8 = readSparse8;
+      xf86ReadMmio16 = readSparse16;
+      xf86ReadMmio32 = readSparse32;
 	
-	Size <<= xf86SparseShift;
-	Base = Base << xf86SparseShift;
-
-	if ((fd = open("/dev/mem", O_RDWR)) < 0)
-	{
-		FatalError("xf86MapVidMem: failed to open /dev/mem (%s)\n",
-			   strerror(errno));
-	}
-	/* This requirers linux-0.99.pl10 or above */
-	base = mmap((caddr_t)0, Size,
+      if ((fd = open("/dev/mem", O_RDWR)) < 0) {
+	FatalError("xf86MapVidMem: failed to open /dev/mem (%s)\n",
+		   strerror(errno));
+      }
+      /* This requirers linux-0.99.pl10 or above */
+      lnxBase = mmap((caddr_t)0, 0x100000000,
 		     PROT_READ | PROT_WRITE,
 		     MAP_SHARED, fd,
-		     (off_t)Base + _bus_base_sparse());
-	close(fd);
-	if (base == MAP_FAILED)
-	{
-		FatalError("xf86MapVidMem: Could not mmap framebuffer (%s)\n",
-			   strerror(errno));
-	}
-	return base;
+		     (off_t) _bus_base());
+      lnxSBase = mmap((caddr_t)0, 0x100000000,
+		      PROT_READ | PROT_WRITE,
+		      MAP_SHARED, fd,
+		      (off_t) _bus_base_sparse());
+      
+      close(fd);
+      
+      if (lnxSBase == MAP_FAILED || lnxBase == MAP_FAILED)	{
+	FatalError("xf86MapVidMem: Could not mmap framebuffer (%s)\n",
+		   strerror(errno));
+      }
+    }
+    return (pointer)((unsigned long)lnxBase + Base);
 }
 
 static void
 unmapVidMemSparse(int ScreenNum, pointer Base, unsigned long Size)
 {
-	Size <<= xf86SparseShift;
-
-	munmap((caddr_t)Base, Size);
 }
 
-#define vuip    volatile unsigned int *
-
-extern void sethae(unsigned long hae);
-
-int
-xf86ReadSparse8(pointer Base, unsigned long Offset)
+static int
+readSparse8(pointer Base, register unsigned long Offset)
 {
-    unsigned long result, shift;
-    unsigned long msb = 0;
+    register unsigned long result, shift;
+    register unsigned long msb;
 
-    shift = (Offset & 0x3) * 8;
-    if (xf86SparseShift != 7) { /* if not JENSEN, we may need HAE */
+    Offset += (unsigned long)Base - (unsigned long)lnxBase;
+    shift = (Offset & 0x3) << 3;
+      if (Offset >= (1UL << 24)) {
         msb = Offset & 0xf8000000UL;
-        if (msb) {
-	    Offset -= msb;
-	    sethae(msb);
-        }
-    }
+        Offset -= msb;
+	if (msb_set != msb) {
+	sethae(msb);
+	msb_set = msb;
+	}
+      }
 
-    result = *(vuip) ((unsigned long)Base + (Offset << xf86SparseShift));
-    if (msb)
-      sethae(0);
+    result = *(vuip) ((unsigned long)lnxSBase + (Offset << 5));
     result >>= shift;
     return 0xffUL & result;
 }
 
-int
-xf86ReadSparse16(pointer Base, unsigned long Offset)
+static int
+readSparse16(pointer Base, register unsigned long Offset)
 {
-    unsigned long result, shift;
-    unsigned long msb = 0;
+    register unsigned long result, shift;
+    register unsigned long msb;
 
-    shift = (Offset & 0x2) * 8;
-    if (xf86SparseShift != 7) { /* if not JENSEN, we may need HAE */
+    Offset += (unsigned long)Base - (unsigned long)lnxBase;
+    shift = (Offset & 0x2) << 3;
+    if (Offset >= (1UL << 24)) {
         msb = Offset & 0xf8000000UL;
-        if (msb) {
-	    Offset -= msb;
-	    sethae(msb);
-        }
+        Offset -= msb;
+      if (msb_set != msb) {
+	sethae(msb);
+	msb_set = msb;
+      }
     }
-
-    result = *(vuip)((unsigned long)Base+(Offset<<xf86SparseShift)+(1<<(xf86SparseShift-2)));
-    if (msb)
-      sethae(0);
+    result = *(vuip)((unsigned long)lnxSBase+(Offset<<5)+(1<<(5-2)));
     result >>= shift;
     return 0xffffUL & result;
 }
 
-int
-xf86ReadSparse32(pointer Base, unsigned long Offset)
+static int
+readSparse32(pointer Base, register unsigned long Offset)
 {
-    unsigned long result;
-    unsigned long msb = 0;
+    return *(vuip)((unsigned long)Base+(Offset));
+}
 
-    if (xf86SparseShift != 7) { /* if not JENSEN, we may need HAE */
-        msb = Offset & 0xf8000000UL;
-        if (msb) {
-	    Offset -= msb;
-	    sethae(msb);
-        }
+static void
+writeSparse8(int Value, pointer Base, register unsigned long Offset)
+{
+    register unsigned long msb;
+    register unsigned int b = Value & 0xffU;
+
+    Offset += (unsigned long)Base - (unsigned long)lnxBase;
+    if (Offset >= (1UL << 24)) {
+      msb = Offset & 0xf8000000;
+      Offset -= msb;
+      if (msb_set != msb) {
+	sethae(msb);
+	msb_set = msb;
+      }
     }
+    *(vuip) ((unsigned long)lnxSBase + (Offset << 5)) = b * 0x01010101;
+    mem_barrier();
+}
 
-    result = *(vuip)((unsigned long)Base+(Offset<<xf86SparseShift)+(3<<(xf86SparseShift-2)));
-    if (msb)
-      sethae(0);
+static void
+writeSparse16(int Value, pointer Base, register unsigned long Offset)
+{
+    register unsigned long msb;
+    register unsigned int w = Value & 0xffffU;
+
+    Offset += (unsigned long)Base - (unsigned long)lnxBase;
+    if (Offset >= (1UL << 24)) {
+      msb = Offset & 0xf8000000;
+      Offset -= msb;
+      if (msb_set != msb) {
+	sethae(msb);
+	msb_set = msb;
+      }
+    }
+    *(vuip)((unsigned long)lnxSBase+(Offset<<5)+(1<<(5-2))) =
+      w * 0x00010001;
+    mem_barrier();
+
+}
+
+static void
+writeSparse32(int Value, pointer Base, register unsigned long Offset)
+{
+    *(vuip)((unsigned long)Base + (Offset)) = Value;
+    mem_barrier();
+    return;
+}
+
+static void
+writeSparseNB8(int Value, pointer Base, register unsigned long Offset)
+{
+    register unsigned long msb;
+    register unsigned int b = Value & 0xffU;
+
+    Offset += (unsigned long)Base - (unsigned long)lnxBase;
+    if (Offset >= (1UL << 24)) {
+      msb = Offset & 0xf8000000;
+      Offset -= msb;
+      if (msb_set != msb) {
+	sethae(msb);
+	msb_set = msb;
+      }
+    }
+    *(vuip) ((unsigned long)lnxSBase + (Offset << 5)) = b * 0x01010101;
+}
+
+static void
+writeSparseNB16(int Value, pointer Base, register unsigned long Offset)
+{
+    register unsigned long msb;
+    register unsigned int w = Value & 0xffffU;
+
+    Offset += (unsigned long)Base - (unsigned long)lnxBase;
+    if (Offset >= (1UL << 24)) {
+      msb = Offset & 0xf8000000;
+      Offset -= msb;
+      if (msb_set != msb) {
+	sethae(msb);
+	msb_set = msb;
+      }
+    }
+    *(vuip)((unsigned long)lnxSBase+(Offset<<5)+(1<<(5-2))) =
+      w * 0x00010001;
+}
+
+static void
+writeSparseNB32(int Value, pointer Base, register unsigned long Offset)
+{
+    *(vuip)((unsigned long)Base + (Offset)) = Value;
+    return;
+}
+
+void (*xf86WriteMmio8)(int Value, pointer Base, unsigned long Offset) 
+     = writeDense8;
+void (*xf86WriteMmio16)(int Value, pointer Base, unsigned long Offset)
+     = writeDense16;
+void (*xf86WriteMmio32)(int Value, pointer Base, unsigned long Offset)
+     = writeDense32;
+void (*xf86WriteMmioNB8)(int Value, pointer Base, unsigned long Offset) 
+     = writeDenseNB8;
+void (*xf86WriteMmioNB16)(int Value, pointer Base, unsigned long Offset)
+     = writeDenseNB16;
+void (*xf86WriteMmioNB32)(int Value, pointer Base, unsigned long Offset)
+     = writeDenseNB32;
+int  (*xf86ReadMmio8)(pointer Base, unsigned long Offset) 
+     = readDense8;
+int  (*xf86ReadMmio16)(pointer Base, unsigned long Offset)
+     = readDense16;
+int  (*xf86ReadMmio32)(pointer Base, unsigned long Offset)
+     = readDense32;
+
+#ifdef JENSEN_SUPPORT
+
+static int
+readSparseJensen8(pointer Base, register unsigned long Offset);
+static int
+readSparseJensen16(pointer Base, register unsigned long Offset);
+static int
+readSparseJensen32(pointer Base, register unsigned long Offset);
+static void
+writeSparseJensen8(int Value, pointer Base, register unsigned long Offset);
+static void
+writeSparseJensen16(int Value, pointer Base, register unsigned long Offset);
+static void
+writeSparseJensen32(int Value, pointer Base, register unsigned long Offset);
+static void
+writeSparseJensenNB8(int Value, pointer Base, register unsigned long Offset);
+static void
+writeSparseJensenNB16(int Value, pointer Base, register unsigned long Offset);
+static void
+writeSparseJensenNB32(int Value, pointer Base, register unsigned long Offset);
+
+/*
+ * The Jensen lacks dense memory, thus we have to address the bus via
+ * the sparse addressing scheme.
+ *
+ * Martin Ostermann (ost@comnets.rwth-aachen.de) - Apr.-Sep. 1996
+ */
+
+#ifdef TEST_JENSEN_CODE 
+#define SPARSE (5)
+#else
+#define SPARSE (7)
+#endif
+
+#define JENSEN_SHIFT(x) ((long)x<<SPARSE)
+
+static pointer
+mapVidMemJensen(int ScreenNum, unsigned long Base, unsigned long Size)
+{
+  pointer base;
+  int fd;
+
+  xf86WriteMmio8 = writeSparseJensen8;
+  xf86WriteMmio16 = writeSparseJensen16;
+  xf86WriteMmio32 = writeSparseJensen32;
+  xf86WriteMmioNB8 = writeSparseJensenNB8;
+  xf86WriteMmioNB16 = writeSparseJensenNB16;
+  xf86WriteMmioNB32 = writeSparseJensenNB32;
+  xf86ReadMmio8 = readSparseJensen8;
+  xf86ReadMmio16 = readSparseJensen16;
+  xf86ReadMmio32 = readSparseJensen32;
+
+  if ((fd = open("/dev/mem", O_RDWR)) < 0) {
+    FatalError("xf86MapVidMem: failed to open /dev/mem (%s)\n",
+	       strerror(errno));
+  }
+  /* This requires linux-0.99.pl10 or above */
+  base = mmap((caddr_t)0, JENSEN_SHIFT(Size),
+	      PROT_READ|PROT_WRITE,
+	      MAP_SHARED, fd,
+	      (off_t)(JENSEN_SHIFT((off_t)Base) + _bus_base_sparse()));
+  close(fd);
+  if (base == MAP_FAILED) {
+    FatalError("xf86MapVidMem: Could not mmap framebuffer"
+	       " (0x%08x,0x%x) (%s)\n", Base, Size,
+	       strerror(errno));
+  }
+  return base;
+}
+
+static void
+unmapVidMemJensen(int ScreenNum, pointer Base, unsigned long Size)
+{
+  munmap((caddr_t)Base, JENSEN_SHIFT(Size));
+}
+
+static int
+readSparseJensen8(pointer Base, register unsigned long Offset)
+{
+    register unsigned long result, shift;
+
+    shift = (Offset & 0x3) << 3;
+
+    result = *(vuip) ((unsigned long)Base + (Offset << SPARSE));
+
+    result >>= shift;
+    return 0xffUL & result;
+}
+
+static int
+readSparseJensen16(pointer Base, register unsigned long Offset)
+{
+    register unsigned long result, shift;
+
+    shift = (Offset & 0x2) << 3;
+
+    result = *(vuip)((unsigned long)Base+(Offset<<SPARSE)+(1<<(SPARSE-2)));
+
+    result >>= shift;
+    return 0xffffUL & result;
+}
+
+static int
+readSparseJensen32(pointer Base, register unsigned long Offset)
+{
+    register unsigned long result;
+
+    result = *(vuip)((unsigned long)Base+(Offset<<SPARSE)+(3<<(SPARSE-2)));
+
     return result;
 }
 
-void
-xf86WriteSparse8(int Value, pointer Base, unsigned long Offset)
+static void
+writeSparseJensen8(int Value, pointer Base, register unsigned long Offset)
 {
-    unsigned long msb = 0;
-    unsigned int b = Value & 0xffU;
+    register unsigned int b = Value & 0xffU;
 
-    if (xf86SparseShift != 7) { /* not JENSEN */
-        msb = Offset & 0xf8000000;
-        if (msb) {
-	    Offset -= msb;
-	    sethae(msb);
-        }
-    }
+    *(vuip) ((unsigned long)Base + (Offset << SPARSE)) = b * 0x01010101;
 
-    *(vuip) ((unsigned long)Base + (Offset << xf86SparseShift)) = b * 0x01010101;
-    if (msb)
-      sethae(0);
-
-#if defined(__alpha__)
-    /* CAUTION: if you make changes inside this block you need to */
-    /* make them to the other two identical blocks in this file   */
     mem_barrier();
-#endif
-
 }
 
-void
-xf86WriteSparse16(int Value, pointer Base, unsigned long Offset)
+static void
+writeSparseJensen16(int Value, pointer Base, register unsigned long Offset)
 {
-    unsigned long msb = 0;
-    unsigned int w = Value & 0xffffU;
+    register unsigned int w = Value & 0xffffU;
 
-    if (xf86SparseShift != 7) { /* not JENSEN */
-        msb = Offset & 0xf8000000;
-        if (msb) {
-	    Offset -= msb;
-	    sethae(msb);
-        }
-    }
-
-    *(vuip)((unsigned long)Base+(Offset<<xf86SparseShift)+(1<<(xf86SparseShift-2))) =
+    *(vuip)((unsigned long)Base+(Offset<<SPARSE)+(1<<(SPARSE-2))) =
       w * 0x00010001;
-    if (msb)
-      sethae(0);
 
-#if defined(__alpha__)
-    /* CAUTION: if you make changes inside this block you need to */
-    /* make them to the other two identical blocks in this file   */
     mem_barrier();
-#endif
-
 }
 
-void
-xf86WriteSparse32(int Value, pointer Base, unsigned long Offset)
+static void
+writeSparseJensen32(int Value, pointer Base, register unsigned long Offset)
 {
-    unsigned long msb = 0;
+    *(vuip)((unsigned long)Base+(Offset<<SPARSE)+(3<<(SPARSE-2))) = Value;
 
-    if (xf86SparseShift != 7) { /* not JENSEN */
-        msb = Offset & 0xf8000000;
-        if (msb) {
-	    Offset -= msb;
-	    sethae(msb);
-        }
-    }
-    
-    *(vuip)((unsigned long)Base+(Offset<<xf86SparseShift)+(3<<(xf86SparseShift-2))) = Value;
-    if (msb)
-      sethae(0);
-
-#if defined(__alpha__)
-    /* CAUTION: if you make changes inside this block you need to */
-    /* make them to the other two identical blocks in this file   */
     mem_barrier();
-#endif
 }
+
+static void
+writeSparseJensenNB8(int Value, pointer Base, register unsigned long Offset)
+{
+    register unsigned int b = Value & 0xffU;
+
+    *(vuip) ((unsigned long)Base + (Offset << SPARSE)) = b * 0x01010101;
+}
+
+static void
+writeSparseJensenNB16(int Value, pointer Base, register unsigned long Offset)
+{
+    register unsigned int w = Value & 0xffffU;
+
+    *(vuip)((unsigned long)Base+(Offset<<SPARSE)+(1<<(SPARSE-2))) =
+      w * 0x00010001;
+}
+
+static void
+writeSparseJensenNB32(int Value, pointer Base, register unsigned long Offset)
+{
+    *(vuip)((unsigned long)Base+(Offset<<SPARSE)+(3<<(SPARSE-2))) = Value;
+}
+#endif /* JENSEN_SUPPORT */
+
 #endif /* __alpha__ */

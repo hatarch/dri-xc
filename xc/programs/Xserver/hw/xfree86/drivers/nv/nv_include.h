@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/nv/nv_include.h,v 1.4 1999/10/31 23:54:39 mvojkovi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/nv/nv_include.h,v 1.6 2000/02/08 17:19:10 dawes Exp $ */
 
 #ifndef __NV_INCLUDE_H__
 #define __NV_INCLUDE_H__
@@ -48,9 +48,11 @@
 #include "vgaHW.h"
 
 #include "xf86Cursor.h"
+#include "xf86DDC.h"
 
 #include "region.h"
 
+#include "nv_local.h"
 #include "nv_const.h"
 #include "nv_type.h"
 #include "nv_proto.h"

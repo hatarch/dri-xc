@@ -2,7 +2,7 @@
 /*                                                                          */
 /*  The FreeType project -- a free and portable quality TrueType renderer.  */
 /*                                                                          */
-/*  Copyright 1996-1998 by                                                  */
+/*  Copyright 1996-1999 by                                                  */
 /*  D. Turner, R.Wilhelm, and W. Lemberg                                    */
 /*                                                                          */
 /*  ftstrpnm: convert text to image (in PGM or PBM format)                  */
@@ -14,13 +14,12 @@
 
 #define PROGNAME "ftstrpnm"
 
-#include "freetype.h"
-
-#include "common.h"   /* for ft_getopt() */
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include "common.h"   /* for ft_getopt() */
+#include "freetype.h"
 
 #define TT_VALID( handle )  ( ( handle ).z != NULL )
 
@@ -278,7 +277,7 @@
     (void) (
       ( error = TT_New_Instance( face, &instance ) ) ||
       ( error = TT_Set_Instance_Resolutions( instance, dpi, dpi ) ) ||
-      ( error = TT_Set_Instance_CharSize( instance, ptsize*64 ) )
+      ( error = TT_Set_Instance_PointSize( instance, ptsize ) )
     );
 
     if ( error )
@@ -354,7 +353,7 @@
                              TT_Glyph_Metrics*  gmetrics )
   {
     if ( !smooth )
-      TT_Get_Glyph_Bitmap( glyph, &bit, x_off * 64, y_off * 64);
+      TT_Get_Glyph_Bitmap( glyph, &bit, x_off * 64L, y_off * 64L);
     else
     {
       TT_F26Dot6  xmin, ymin, xmax, ymax;

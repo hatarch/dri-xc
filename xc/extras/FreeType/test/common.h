@@ -1,3 +1,21 @@
+/****************************************************************************/
+/*                                                                          */
+/*  The FreeType project -- a free and portable quality TrueType renderer.  */
+/*                                                                          */
+/*  Copyright 1996-1999 by                                                  */
+/*  D. Turner, R.Wilhelm, and W. Lemberg                                    */
+/*                                                                          */
+/*  common.h: Various utility functions.                                    */
+/*                                                                          */
+/****************************************************************************/
+
+#ifndef COMMON_H
+#define COMMON_H
+
+#include <stdio.h>
+
+#include "freetype.h" /* TT_Raster_Map */
+
 /*
  *  This is a cheap replacement for getopt() because that routine is not
  *  available on some platforms and behaves differently on other platforms.
@@ -6,11 +24,6 @@
  *  mleisher@crl.nmsu.edu (Mark Leisher)
  *  10 October 1997
  */
-
-#ifndef COMMON_H
-#define COMMON_H
-
-/* Note that by default, both functions are implemented in common.c */
 
 #ifdef __cplusplus
   extern "C" {
@@ -35,10 +48,26 @@
 #endif
   );
 
+
   /* print a message and exit */
-  extern  void  Panic  (
+  extern void  Panic(
 #ifdef __STDC__
     const char*  fmt, ...
+#endif
+  );
+
+
+  extern void  Show_Single_Glyph(
+#ifdef __STDC__
+    const TT_Raster_Map*  map
+#endif
+  );
+
+
+  extern void  separator_line(
+#ifdef __STDC__
+    FILE*      out,
+    const int  length
 #endif
   );
 

@@ -2,7 +2,7 @@
 /*                                                                          */
 /*  The FreeType project -- a free and portable quality TrueType renderer.  */
 /*                                                                          */
-/*  Copyright 1996-1998 by                                                  */
+/*  Copyright 1996-1999 by                                                  */
 /*  D. Turner, R.Wilhelm, and W. Lemberg                                    */
 /*                                                                          */
 /*  display.c: Display component used by all test programs.                 */
@@ -15,11 +15,12 @@
 /*                                                                          */
 /****************************************************************************/
 
-#include "freetype.h"
-#include "gmain.h"
-#include "display.h"
 #include <stdlib.h>  /* malloc() and free() */
 #include <string.h>  /* memset()            */
+
+#include "display.h"
+#include "freetype.h"
+#include "gmain.h"
 
   /* The target bitmap or pixmap -- covering the full display window/screen */
   TT_Raster_Map  Bit;
@@ -151,7 +152,7 @@
     Small_Bit.width = x_ppem + 32;
     Small_Bit.cols  = ( Small_Bit.width+3 ) & -4;  /* pad to 32-bits */
     Small_Bit.flow  = TT_Flow_Up;
-    Small_Bit.size  = Small_Bit.rows * Small_Bit.cols;
+    Small_Bit.size  = (long)Small_Bit.rows * Small_Bit.cols;
 
     Small_Bit.bitmap = malloc( (int)Small_Bit.size );
     if ( Small_Bit.bitmap )
@@ -292,6 +293,7 @@
       return TT_Err_Ok;
     }
   }
+
 
 
 /* End */

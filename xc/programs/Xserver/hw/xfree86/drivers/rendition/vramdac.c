@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/rendition/vramdac.c,v 1.7 1999/12/30 03:38:35 robin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/rendition/vramdac.c,v 1.8 2000/01/18 16:35:53 tsi Exp $ */
 /*
  * includes
  */
@@ -358,7 +358,7 @@ void v_loadcursor(ScrnInfoPtr pScreenInfo, vu8 size, vu8 *cursorimage)
 			  (c&1)?(*(src-2)):(*(src+2)));
 
     }
-#if DEBUG
+#ifdef DEBUG
     /* Following line added for the byte-swap fix */
     v_out8(pRendition->board.io_base + MEMENDIAN, memend);
 #endif

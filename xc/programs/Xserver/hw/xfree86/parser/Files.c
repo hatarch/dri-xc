@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/parser/Files.c,v 1.6 1999/05/30 14:04:23 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/parser/Files.c,v 1.7 2000/01/26 02:00:51 alanh Exp $ */
 /* 
  * 
  * Copyright (c) 1997  Metro Link Incorporated
@@ -38,6 +38,7 @@ extern LexRec val;
 
 static xf86ConfigSymTabRec FilesTab[] =
 {
+	{COMMENT, "###"},
 	{ENDSECTION, "endsection"},
 	{FONTPATH, "fontpath"},
 	{RGBPATH, "rgbpath"},
@@ -71,6 +72,11 @@ parseFilesSection (void)
 	{
 		switch (token)
 		{
+		case COMMENT:
+			if (xf86GetToken (NULL) != STRING)
+				Error (QUOTE_MSG, "###");
+			ptr->file_comment = val.str;
+			break;
 		case FONTPATH:
 			if (xf86GetToken (NULL) != STRING)
 				Error (QUOTE_MSG, "FontPath");
@@ -162,6 +168,8 @@ printFileSection (FILE * cf, XF86ConfFilesPtr ptr)
 	if (ptr == NULL)
 		return;
 
+	if (ptr->file_comment)
+		fprintf (cf, "\t###          \"%s\"\n", ptr->file_comment);
 	if (ptr->file_logfile)
 		fprintf (cf, "\tLogFile      \"%s\"\n", ptr->file_logfile);
 	if (ptr->file_rgbpath)

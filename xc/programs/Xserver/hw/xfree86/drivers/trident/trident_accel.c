@@ -23,7 +23,7 @@
  * 
  * Trident accelerated options.
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/trident_accel.c,v 1.9 1999/10/13 20:02:30 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/trident_accel.c,v 1.10 2000/01/27 01:13:23 alanh Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -180,6 +180,7 @@ TridentAccelInit(ScreenPtr pScreen)
 				TridentSubsequentMono8x8PatternFillRect;
     infoPtr->MonoPatternPitch = 64;
 
+#if 0 /* Not convinced this works 100% yet */
     infoPtr->Color8x8PatternFillFlags = NO_PLANEMASK | 
 					HARDWARE_PATTERN_SCREEN_ORIGIN | 
 					BIT_ORDER_IN_BYTE_MSBFIRST;
@@ -190,6 +191,7 @@ TridentAccelInit(ScreenPtr pScreen)
 				TridentSetupForColor8x8PatternFill;
     infoPtr->SubsequentColor8x8PatternFillRect = 
 				TridentSubsequentColor8x8PatternFillRect;
+#endif
 
     infoPtr->ScanlineCPUToScreenColorExpandFillFlags = NO_PLANEMASK |
 					BIT_ORDER_IN_BYTE_MSBFIRST;

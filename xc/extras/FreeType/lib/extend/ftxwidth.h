@@ -1,10 +1,10 @@
 /*******************************************************************
  *
- *  ftxwidth.h                                                  1.0
+ *  ftxwidth.h
  *
- *    Glyph Widths (and Heights) fast retrieval extension
+ *    Glyph Widths (and Heights) fast retrieval extension.
  *
- *  Copyright 1996-1998 by
+ *  Copyright 1996-1999 by
  *  David Turner, Robert Wilhelm, and Werner Lemberg.
  *
  *  This file is part of the FreeType project, and may only be used
@@ -14,10 +14,10 @@
  *  understand and accept it fully.
  *
  *
- *  This extension is used to parse the "glyf" table of a TrueType
- *  file in order to extract the bbox of a given range of glyphs.
+ *  This extension is used to parse the `glyf' table of a TrueType
+ *  file in order to extract the bounding box of a given range of glyphs.
  *
- *  The bbox is then used to build font unit widths and height
+ *  The bounding box is then used to build font unit widths and heights
  *  that are returned in two parallel arrays.
  *
  *  This extension is needed by the FreeType/2 OS/2 Font Driver.
@@ -37,7 +37,7 @@ extern "C" {
   /*                                                                */
   /*  Function:  TT_Get_Face_Widths                                 */
   /*                                                                */
-  /*  Description: Returns the widths and/or heights or a given     */
+  /*  Description: Returns the widths and/or heights of a given     */
   /*               range of glyphs for a face.                      */
   /*                                                                */
   /*  Input:                                                        */

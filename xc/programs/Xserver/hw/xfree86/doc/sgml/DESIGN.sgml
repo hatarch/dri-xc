@@ -27,7 +27,7 @@
 
 <title>XFree86 X server ``New Design'' (DRAFT)
 <author>The XFree86 Project, Inc
-<date>Last modified 25 November 1999
+<date>Last modified 15 February 2000
 
 
 
@@ -36,7 +36,7 @@
 
 
 <ident>
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/DESIGN.sgml,v 1.18 1999/12/17 03:02:26 mvojkovi Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/DESIGN.sgml,v 1.23 2000/02/15 18:00:57 dawes Exp $
 </ident>
 
 
@@ -2739,12 +2739,13 @@ All modules must NOT include any system include files, or the following:
  <quote>
     &s.code;"xf86Priv.h"&nl;
     "xf86Privstr.h"&nl;
-    "xf86_libc.h"&nl;
     "xf86_OSlib.h"&nl;
     "Xos.h"&e.code;
  </quote>
 
-or any other include files with ``priv'' in their name.
+In addition, "xf86_libc.h" must not be included explicitly.  It is
+included implicitly by "xf86_ansic.h".
+
 
 <sect>Offscreen Memory Manager
 <p>
@@ -3848,7 +3849,7 @@ typedef struct {
 	  are planes in the &s.code;image&e.code; format.  The driver
 	  should specify the pitch (in bytes) of each scanline in the
 	  particular plane as well as the offset to that plane (in bytes)
-	  from the begining of the image.
+	  from the beginning of the image.
 	
     </quote>
 
@@ -5613,6 +5614,24 @@ typedef struct {
     </quote>
   </quote>
 
+<sect1>Other helper functions
+<p>
+  <quote><p>
+    &s.code;Bool xf86IsUnblank(int mode)&e.code;
+    <quote><p>
+      Returns &s.code;FALSE&e.code; when the screen saver mode specified
+      by &s.code;mode&e.code; requires the screen be unblanked,
+      and &s.code;TRUE&e.code; otherwise.  The screen saver modes that
+      require blanking are &s.code;SCREEN_SAVER_ON&e.code; and
+      &s.code;SCREEN_SAVER_CYCLE&e.code;, and the screen saver modes that
+      require unblanking are &s.code;SCREEN_SAVER_OFF&e.code; and
+      &s.code;SCREEN_SAVER_FORCER&e.code;.  Drivers may call this helper
+      from their &s.code;SaveScreen()&e.code; function to interpret the
+      screen saver modes.
+
+    </quote>
+  </quote>
+
 <sect>The vgahw module
 <p>
 
@@ -5948,11 +5967,13 @@ programming the standard VGA registers, and for handling VGA colourmaps.
 
     </quote>
 
-    &s.code;Bool vgaHWSaveScreen(ScreenPtr pScreen, Bool on)&e.code;
+    &s.code;Bool vgaHWSaveScreen(ScreenPtr pScreen, int mode)&e.code;
     <quote><p>
       This function blanks and unblanks the screen.  It is blanked when
-      &s.code;on&e.code; is &s.code;FALSE&e.code;, and unblanked when
-      &s.code;on&e.code; is &s.code;TRUE&e.code;.
+      &s.code;mode&e.code; is &s.code;SCREEN_SAVER_ON&e.code; or
+      &s.code;SCREEN_SAVER_CYCLE&e.code;, and unblanked when
+      &s.code;mode&e.code; is &s.code;SCREEN_SAVER_OFF&e.code; or
+      &s.code;SCREEN_SAVER_FORCER&e.code;.
 
     </quote>
 
@@ -6272,6 +6293,7 @@ DriverRec ZZZ = {
     "unaccelerated driver for ZZZ Zzzzzy cards",
     ZZZIdentify,
     ZZZProbe,
+    ZZZAvailableOptions,
     NULL,
     0
 };
@@ -6596,6 +6618,14 @@ ZZZProbe(DriverPtr drv, int flags)
     xfree(devSections);
     return foundScreen;
     </code>
+
+<sect2>AvailableOptions
+<p>
+
+    Define the &s.code;AvailableOptions()&e.code; function. The purpose
+    of this is to return the available driver options back to the
+    -configure option, so that an XF86Config file can be built and the
+    user can see which options are available for them to use.
 
 <sect2>PreInit
 <p>
@@ -7235,9 +7265,9 @@ This function is mandatory.
 
     <code>
 static Bool
-ZZZSaveScreen(ScreenPtr pScreen, Bool unblank)
+ZZZSaveScreen(ScreenPtr pScreen, int mode)
 {
-    return vgaHWSaveScreen(pScreen, unblank);
+    return vgaHWSaveScreen(pScreen, mode);
 }
     </code>
 

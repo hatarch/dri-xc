@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/vga/generic.c,v 1.32 1999/11/18 16:52:17 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/vga/generic.c,v 1.39 2000/02/21 19:23:13 dawes Exp $ */
 /*
  * Copyright (C) 1998 The XFree86 Project, Inc.  All Rights Reserved.
  *
@@ -74,6 +74,7 @@
 
 
 /* Forward definitions */
+static OptionInfoPtr	  GenericAvailableOptions(int chipid, int busid);
 static void       GenericIdentify(int);
 static Bool       GenericProbe(DriverPtr, int);
 static Bool       GenericPreInit(ScrnInfoPtr, int);
@@ -97,6 +98,7 @@ DriverRec VGA =
 #endif
     GenericIdentify,
     GenericProbe,
+    GenericAvailableOptions,
     NULL,
     0
 };
@@ -214,6 +216,12 @@ GenericIdentify(int flags)
         GenericChipsets);
 }
 
+static
+OptionInfoPtr
+GenericAvailableOptions(int chipid, int busid)
+{
+    return GenericOptions;
+}
 
 /*
  * This function is called once, at the start of the first server generation to
@@ -224,11 +232,13 @@ static Bool
 GenericProbe(DriverPtr drv, int flags)
 {
     Bool foundScreen = FALSE;
+    pciVideoPtr pPci;
     int numDevSections, numUsed;
     GDevPtr *devSections = NULL;
     int *usedChips;
     int i;
 
+    if (flags & PROBE_DETECTFBDEV) return FALSE;
     /*
      * Find the config file Device sections that match this
      * driver, and return if there are none.
@@ -244,9 +254,15 @@ GenericProbe(DriverPtr drv, int flags)
 					GenericChipsets, GenericPCIchipsets, 
 					devSections,numDevSections,
 					drv, &usedChips);
-	if (numUsed > 0){
-	    if (flags & PROBE_DETECT)
-		return TRUE;
+  	if (numUsed<=0) return FALSE;
+
+  	if (flags & PROBE_DETECTPCI)
+    	    return TRUE;
+
+	if (flags & PROBE_DETECTISA)
+	    goto detectisa;
+
+	if (numUsed > 0) {
 	    for (i = 0; i < numUsed; i++) {
 		/* Allocate a ScrnInfoRec  */
 		ScrnInfoPtr pScrn = xf86AllocateScreen(drv,0);
@@ -268,13 +284,14 @@ GenericProbe(DriverPtr drv, int flags)
 	    }
 	}
     }
+detectisa:
     /* Isa Bus */
     numUsed = xf86MatchIsaInstances(VGA_NAME,GenericChipsets,
 				     GenericISAchipsets,drv,
 				     VGAFindIsaDevice,devSections,
 				     numDevSections,&usedChips);
-    if(numUsed >= 0)
-	if (flags & PROBE_DETECT)
+    if(numUsed > 0) {
+	if (flags & PROBE_DETECTISA)
 	    return TRUE;
 	for (i = 0; i < numUsed; i++) {
 	    ScrnInfoPtr pScrn = xf86AllocateScreen(drv,0);
@@ -295,6 +312,7 @@ GenericProbe(DriverPtr drv, int flags)
 	    xf86ConfigActiveIsaEntity(pScrn,usedChips[i],GenericISAchipsets,
 				      NULL,NULL,NULL,NULL,NULL);
 	}
+    }
     if (devSections)
 	xfree(devSections);
     return foundScreen;
@@ -376,7 +394,8 @@ GenericGetRec(ScrnInfoPtr pScreenInfo)
 static void
 GenericFreeRec(ScrnInfoPtr pScreenInfo)
 {
-    vgaHWFreeHWRec(pScreenInfo);
+    if (xf86LoaderCheckSymbol("vgaHWFreeHWRec"))
+	vgaHWFreeHWRec(pScreenInfo);
     xfree(pScreenInfo->driverPrivate);
     pScreenInfo->driverPrivate = NULL;
 }
@@ -390,9 +409,9 @@ GenericProtect(ScrnInfoPtr pScreenInfo, Bool On)
 
 
 static Bool
-GenericSaveScreen(ScreenPtr pScreen, Bool Unblank)
+GenericSaveScreen(ScreenPtr pScreen, int mode)
 {
-    return vgaHWSaveScreen(pScreen, Unblank);
+    return vgaHWSaveScreen(pScreen, mode);
 }
 
 static void
@@ -763,7 +782,7 @@ GenericEnterGraphics(ScreenPtr pScreen, ScrnInfoPtr pScreenInfo)
 
     /* Possibly blank the screen */
     if (pScreen)
-        GenericSaveScreen(pScreen, FALSE);
+        GenericSaveScreen(pScreen, SCREEN_SAVER_ON);
 
     (*pScreenInfo->AdjustFrame)(pScreenInfo->scrnIndex,
         pScreenInfo->frameX0, pScreenInfo->frameY0, 0);

@@ -2,7 +2,7 @@
 /*                                                                          */
 /*  The FreeType project -- a free and portable quality TrueType renderer.  */
 /*                                                                          */
-/*  Copyright 1996-1998 by                                                  */
+/*  Copyright 1996-1999 by                                                  */
 /*  D. Turner, R.Wilhelm, and W. Lemberg                                    */
 /*                                                                          */
 /*  ftlint: a simple TrueType instruction tester.                           */
@@ -12,11 +12,11 @@
 /*                                                                          */
 /****************************************************************************/
 
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "common.h"
 #include "freetype.h"
 
 /*
@@ -45,9 +45,11 @@
 
   /* We ignore error message strings with this function */
 
-  static char*  TT_ErrToString18( TT_Error  error )
+  static char*
+  TT_ErrToString18( TT_Error  error )
   {
     static char  temp[32];
+
 
     sprintf( temp, "0x%04lx", error );
     return temp;
@@ -76,25 +78,32 @@
   int  Num;
 
 
-  static TT_Error  LoadTrueTypeChar( int  idx )
+  static TT_Error
+  LoadTrueTypeChar( int  idx )
   {
     return TT_Load_Glyph( instance, glyph, idx, TTLOAD_DEFAULT );
   }
 
 
-  static void  Usage( char*  name )
+  static void
+  Usage( char*  name )
   {
-    printf( gettext( "ftlint: simple TrueType instruction tester -- part of the FreeType project\n" ) );
-    printf(          "--------------------------------------------------------------------------\n" );
-    printf(          "\n" );
-    printf( gettext( "Usage: %s ppem fontname[.ttf|.ttc] [fontname2..]\n" ), name );
-    printf(          "\n" );
+    char*  gt;
+
+
+    gt = gettext( "ftlint: Simple TrueType instruction tester -- part of the FreeType project" );
+    fprintf( stderr, "%s\n", gt );
+    separator_line( stderr, strlen( gt ) );
+
+    fprintf( stderr, gettext(
+             "Usage: %s ppem fontname[.ttf|.ttc] [fontname2..]\n\n" ), name );
 
     exit( EXIT_FAILURE );
   }
 
 
-  int  main( int  argc, char**  argv )
+  int
+  main( int  argc, char**  argv )
   {
     int           i, file_index;
     unsigned int  id;
@@ -122,9 +131,8 @@
     if ( (error = TT_Init_FreeType( &engine )) )
     {
       fprintf( stderr,
-               gettext( "Error while initializing engine: %s\n" ),
-               TT_ErrToString18( error ) );
-      exit( EXIT_FAILURE );
+               gettext( "Error while initializing engine.\n" ) );
+      goto Failure;
     }
 
     /* Now check all files */
@@ -172,15 +180,17 @@
         else
           i--;
 
-      printf( "%s: ", fname );
+      fprintf( stderr, "%s: ", fname );
 
+      if ( error == TT_Err_Could_Not_Open_File )
+      {
+        fprintf( stderr, gettext( "Could not find or open %s.\n" ),
+                 filename );
+        goto Fail_Face;
+      }
       if ( error )
       {
-        printf( "ERROR\n  ");
-        printf( gettext( "Could not find or open file.\n" ) );
-        printf( "  ");
-        printf( gettext( "FreeType error message: %s\n" ),
-                 TT_ErrToString18( error ) );
+        fprintf( stderr, gettext( "Error while opening %s.\n" ), filename );
         goto Fail_Face;
       }
 
@@ -193,11 +203,8 @@
       error = TT_New_Glyph( face, &glyph );
       if ( error )
       {
-        printf( "ERROR\n  ");
-        printf( gettext( "Could not create glyph container.\n" ) );
-        printf( "  ");
-        printf( gettext( "FreeType error message: %s\n" ),
-                 TT_ErrToString18( error ) );
+        fprintf( stderr,
+                 gettext( "Could not create glyph container.\n" ) );
         goto Fail_Glyph;
       }
 
@@ -205,11 +212,7 @@
       error = TT_New_Instance( face, &instance );
       if ( error )
       {
-        printf( "ERROR\n  ");
-        printf( gettext( "Could not create instance.\n" ) );
-        printf( "  ");
-        printf( gettext( "FreeType error message: %s\n" ),
-                 TT_ErrToString18( error ) );
+        fprintf( stderr, gettext( "Could not create instance.\n" ) );
         goto Fail_Instance;
       }
 
@@ -219,11 +222,9 @@
                                           ptsize*3/4 );
       if ( error )
       {
-        printf( "ERROR\n  ");
-        printf( gettext( "Could not set point size to %d.\n" ), ptsize );
-        printf( "  ");
-        printf( gettext( "FreeType error message: %s\n" ),
-                 TT_ErrToString18( error ) );
+        fprintf( stderr,
+                 gettext( "Could not set point size to %d.\n" ),
+                 ptsize );
         goto Fail_Set;
       }
 
@@ -235,8 +236,8 @@
         {
           if ( Fail < 10 )
           {
-            printf( !Fail ? "ERROR\n  " : "  " );
-            printf( gettext( "glyph %4u: %s\n" ),
+            fprintf( stderr, !Fail ? gettext( "Error with\n  " ) : "  " );
+            fprintf( stderr, gettext( "glyph %4u: %s\n" ),
                      id, TT_ErrToString18( error ) );
           }
           Fail++;
@@ -244,15 +245,18 @@
       }
 
       if ( Fail == 0 )
-        printf( "OK.\n" );
+        fprintf( stderr, "OK.\n" );
       else
       {
-        printf( "  " );
+        fprintf( stderr, "  " );
         if ( Fail == 1 )
-          printf( gettext( "1 fail.\n" ) );
+          fprintf( stderr, gettext( "1 fail.\n" ) );
         else
-          printf( gettext( "%d fails.\n" ), Fail );
+          fprintf( stderr, gettext( "%d fails.\n" ), Fail );
       }
+
+      /* hush complaints at the end of the loop */
+      error = 0;
 
     Fail_Set:
       TT_Done_Instance( instance );
@@ -262,11 +266,28 @@
       TT_Close_Face( face );
     Fail_Face:
       ;
+
+
+      if ( error )
+      { 
+        fprintf( stderr, "  " );
+        fprintf( stderr, gettext( "FreeType error message: %s\n" ),
+                 TT_ErrToString18( error ) );
+      }
     }
 
     TT_Done_FreeType( engine );
 
     exit( EXIT_SUCCESS );      /* for safety reasons */
+
+    return 0;       /* never reached */
+
+  Failure:
+    fprintf( stderr, "  " );
+    fprintf( stderr, gettext( "FreeType error message: %s\n" ),
+             TT_ErrToString18( error ) );
+
+    exit( EXIT_FAILURE );
 
     return 0;       /* never reached */
   }

@@ -3,7 +3,7 @@
  *
  *   This file is part of the ttf2pk package.
  *
- *   Copyright 1997-1998 by
+ *   Copyright 1997-1999 by
  *     Frederic Loyer <loyer@ensta.fr>
  *     Werner Lemberg <wl@gnu.org>
  */
@@ -286,6 +286,10 @@ writevpl(Font *fnt, char makevpl, Boolean forceoctal)
     t = ((long)n) << 24;
     sc = 16;
     pos = 18;
+
+    voutln(
+      "(COMMENT The following `HEADER' lines are equivalent to the string)");
+    voutln2("(COMMENT   \"%s\")", header);
 
     while (n > 0)
     {

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Init.c,v 3.142 1999/11/19 13:54:21 hohndel Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Init.c,v 3.152 2000/02/21 19:22:52 dawes Exp $ */
 
 /*
  * Copyright 1991-1999 by The XFree86 Project, Inc.
@@ -30,7 +30,6 @@ extern int atoi();
 #ifdef XFree86LOADER
 #include "loaderProcs.h"
 #endif
-
 #ifdef XFreeXDGA
 #include "dgaproc.h"
 #endif
@@ -42,7 +41,6 @@ extern int atoi();
 #include "xf86_OSlib.h"
 #include "xf86Version.h"
 #include "mipointer.h"
-
 #ifdef XINPUT
 #include "XI.h"
 #include "XIproto.h"
@@ -74,6 +72,8 @@ static char *expKey = NULL;
 extern void os2ServerVideoAccess();
 #endif
 
+void (*xf86OSPMClose)(void) = NULL;
+
 #ifdef XFree86LOADER
 static char *baseModules[] = {
 	"bitmap",
@@ -104,9 +104,6 @@ InputDriverRec xf86KEYBOARD = {
 	NULL,
 	0
 };
-#undef MOUSE
-extern InputDriverRec MOUSE;
-
 
 static Bool
 xf86CreateRootWindow(WindowPtr pWin)
@@ -206,7 +203,7 @@ InitOutput(ScreenInfo *pScreenInfo, int argc, char **argv)
   Pix24Flags		 screenpix24, pix24;
   MessageType		 pix24From = X_DEFAULT;
   Bool			 pix24Fail = FALSE;
-
+  
 #ifdef __EMX__
   os2ServerVideoAccess();  /* See if we have access to the screen before doing anything */
 #endif
@@ -247,7 +244,7 @@ InitOutput(ScreenInfo *pScreenInfo, int argc, char **argv)
     }
 
     /* Read and parse the config file */
-    if (!xf86DoProbe) {
+    if (!xf86DoProbe && !xf86DoConfigure) {
       if (!xf86HandleConfigFile()) {
 	xf86Msg(X_ERROR, "Error from xf86HandleConfigFile()\n");
 	return;
@@ -280,7 +277,8 @@ InitOutput(ScreenInfo *pScreenInfo, int argc, char **argv)
     }
 
     xf86OpenConsole();
-
+    xf86OSPMClose = xf86OSPMOpen();
+    
     /* Run an external VT Init program if specified in the config file */
     xf86RunVtInit();
 
@@ -342,6 +340,9 @@ InitOutput(ScreenInfo *pScreenInfo, int argc, char **argv)
     if (xf86DoProbe)
 	DoProbe();
 
+    if (xf86DoConfigure)
+	DoConfigure();
+
     /* Initialise the resource broker */
     xf86ResourceBrokerInit();
 
@@ -356,7 +357,6 @@ InitOutput(ScreenInfo *pScreenInfo, int argc, char **argv)
 
     /* Setup the builtin input drivers */
     xf86AddInputDriver(&xf86KEYBOARD, NULL, 0);
-    xf86AddInputDriver(&MOUSE, NULL, 0);
     /* Load all input driver modules specified in the config file. */
     if ((modulelist = xf86InputDriverlistFromConfig()))
       xf86LoadModules(modulelist, NULL);
@@ -508,7 +508,7 @@ InitOutput(ScreenInfo *pScreenInfo, int argc, char **argv)
      * Call the driver's PreInit()'s to complete initialisation for the first
      * generation.
      */
-
+    
     for (i = 0; i < xf86NumScreens; i++) {
 	xf86EnableAccess(xf86Screens[i]);
 	if (xf86Screens[i]->PreInit &&
@@ -716,6 +716,8 @@ InitOutput(ScreenInfo *pScreenInfo, int argc, char **argv)
      * serverGeneration != 1; some OSs have to do things here, too.
      */
     xf86OpenConsole();
+    xf86OSPMClose = xf86OSPMOpen();
+    
     /* Make sure full I/O access is enabled */
     xf86EnableIO();
   }
@@ -764,12 +766,14 @@ InitOutput(ScreenInfo *pScreenInfo, int argc, char **argv)
     
   if (serverGeneration != 1) {
     xf86Resetting = TRUE;
-#ifdef HAS_USL_VTS
     /* All screens are in the same state, so just check the first */
     if (!xf86Screens[0]->vtSema) {
+#ifdef HAS_USL_VTS
       ioctl(xf86Info.consoleFd, VT_RELDISP, VT_ACKACQ);
-    } 
 #endif
+      xf86AccessEnter();
+      xf86EnterServerState(SETUP);
+    } 
   }
 #ifdef SCO
   else {
@@ -1018,7 +1022,9 @@ ddxGiveUp()
 #endif
 
     xf86CloseConsole();
-
+    if (xf86OSPMClose)
+	xf86OSPMClose();
+    
     xf86CloseLog();
 
     /* If an unexpected signal was caught, dump a core for debugging */
@@ -1092,7 +1098,10 @@ OsVendorFatalError()
  *	Process device-dependent command line args. Returns 0 if argument is
  *      not device dependent, otherwise Count of number of elements of argv
  *      that are part of a device dependent commandline option.
+ *
  */
+
+
 
 /* ARGSUSED */
 int
@@ -1149,10 +1158,10 @@ ddxProcessArgument(int argc, char **argv, int i)
     if (!argv[i + 1])
       return 0;
     if (getuid() != 0 && !xf86PathIsSafe(argv[i + 1])) {
-      ErrorF("\nInvalid argument for -xf86config\n"
+      FatalError("\nInvalid argument for -xf86config\n"
 	  "\tFor non-root users, the file specified with -xf86config must be\n"
-	  "\ta relative path and must not contain any \"..\" elements.\n\n");
-      return 0;
+	  "\ta relative path and must not contain any \"..\" elements.\n"
+	  "\tUsing default XF86Config search path.\n\n");
     }
     xf86ConfigFile = argv[i + 1];
     return 2;
@@ -1420,6 +1429,11 @@ ddxProcessArgument(int argc, char **argv, int i)
 #endif
     return 1;
   }
+  if (!strcmp(argv[i], "-configure"))
+  {
+    xf86DoConfigure = TRUE;
+    return 1;
+  }
   /* OS-specific processing */
   return xf86ProcessArgument(argc, argv, i);
 }
@@ -1445,7 +1459,8 @@ ddxUseMsg()
   }
   else
   {
-    ErrorF("-xf86config file       specify a configuration file (must be relative)\n");
+    ErrorF("-xf86config file       specify a configuration file, relative to the\n");
+    ErrorF("                       XF86Config search path, only root can use absolute\n");
   }
   ErrorF("-probeonly             probe for devices, then exit\n");
   ErrorF("-verbose [n]           verbose startup messages\n");
@@ -1561,8 +1576,12 @@ xf86LoadModules(char **list, pointer *optlist)
 
     for (i = 0; list[i] != NULL; i++) {
 
+#ifndef NORMALISE_MODULE_NAME
+	name = xstrdup(list[i]);
+#else
 	/* Normalise the module name */
 	name = xf86NormalizeName(list[i]);
+#endif
 
 	/* Skip empty names */
 	if (name == NULL || *name == '\0')
@@ -1582,6 +1601,40 @@ xf86LoadModules(char **list, pointer *optlist)
     }
     return TRUE;
 }
+
+/*
+ * xf86LoadModules iterates over a list that is being passed in.
+ */             
+pointer
+xf86LoadOneModule(char *name, pointer opt)
+{
+    int errmaj, errmin;
+    char *Name;
+    pointer mod;
+    
+    if (!name)
+	return NULL;
+    
+#ifndef NORMALISE_MODULE_NAME
+    Name = xstrdup(name);
+#else
+    /* Normalise the module name */
+    Name = xf86NormalizeName(name);
+#endif
+
+    /* Skip empty names */
+    if (Name == NULL || *Name == '\0')
+	return NULL;
+
+    if (!(mod = LoadModule(Name, NULL, NULL, NULL, opt, NULL, &errmaj, &errmin))){
+	LoaderErrorMsg(NULL, Name, errmaj, errmin);
+	xfree(Name);
+	return FALSE;
+    }
+    xfree(Name);
+    return mod;
+}
+
 #endif
 
 /* Pixmap format stuff */

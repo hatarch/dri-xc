@@ -4,6 +4,6 @@
 SRCS = KSCJOHABtoUCS2.c main.c
 OBJS = KSCJOHABtoUCS2.o main.o
 
-#include <xttmod.rules>
+#include <xttMod.tmpl>
 
 /* end of file */

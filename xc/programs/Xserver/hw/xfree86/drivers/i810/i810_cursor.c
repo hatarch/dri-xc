@@ -25,7 +25,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810_cursor.c,v 1.2 1999/09/27 06:29:51 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810_cursor.c,v 1.1 2000/02/11 17:25:51 dawes Exp $ */
 
 /*
  * Authors:
@@ -48,6 +48,8 @@ static void I810ShowCursor(ScrnInfoPtr pScrn);
 static void I810HideCursor(ScrnInfoPtr pScrn);
 static void I810SetCursorColors(ScrnInfoPtr pScrn, int bg, int fb);
 static Bool I810UseHWCursor(ScreenPtr pScrn, CursorPtr pCurs);
+
+
 
 Bool
 I810CursorInit(ScreenPtr pScreen)
@@ -77,10 +79,9 @@ I810CursorInit(ScreenPtr pScreen)
   infoPtr->ShowCursor = I810ShowCursor;
   infoPtr->UseHWCursor = I810UseHWCursor;
 
-  if (!I810AllocAligned( pScreen, &(pI810->Cursor), 1024, 4096 ) )
+  if (!pI810->CursorPhysical)
      return FALSE;
 
-  pI810->CursorPhysical = I810LocalToPhysical( pScrn, pI810->Cursor.Start );
   return xf86InitCursor(pScreen, infoPtr);
 }
 
@@ -99,9 +100,9 @@ I810UseHWCursor(ScreenPtr pScreen, CursorPtr pCurs) {
 static void
 I810LoadCursorImage(ScrnInfoPtr pScrn, unsigned char *src) {
   I810Ptr pI810 = I810PTR(pScrn);
-  CARD8 *pcurs = (CARD8 *)(pI810->FbBase + pI810->Cursor.Start);
+  CARD8 *pcurs = (CARD8 *)(pI810->FbBase + pI810->CursorStart);
   int x, y;
-
+  
   for (y = 0; y < 64; y++) {
     for (x = 0; x < 64 / 4; x++) {
       *pcurs++ = *src++;
@@ -115,7 +116,7 @@ I810SetCursorPosition(ScrnInfoPtr pScrn, int x, int y) {
   int flag;
 
   if (I810_DEBUG & DEBUG_VERBOSE_CURSOR)
-     fprintf(stderr, "I810SetCursorPosition %d %d\n", x, y);
+     ErrorF( "I810SetCursorPosition %d %d\n", x, y);
 
   x += pI810->CursorOffset;
 

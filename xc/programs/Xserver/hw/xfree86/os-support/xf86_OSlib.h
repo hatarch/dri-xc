@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/xf86_OSlib.h,v 3.70 1999/12/27 00:39:46 robin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/xf86_OSlib.h,v 3.71 2000/02/08 13:13:27 eich Exp $ */
 /*
  * Copyright 1990, 1991 by Thomas Roell, Dinkelscherben, Germany
  * Copyright 1992 by David Dawes <dawes@XFree86.org>
@@ -70,7 +70,7 @@
 
 /*
  * This is private, and should not be included by any drivers.  Drivers
- * may include xf86_OSprocs.h to get prototypes for public interfaces.
+ * may include xf86_OSproc.h to get prototypes for public interfaces.
  */
 
 #ifndef _XF86_OSLIB_H

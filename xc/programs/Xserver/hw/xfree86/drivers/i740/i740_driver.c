@@ -25,7 +25,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i740/i740_driver.c,v 1.5 1999/12/03 19:17:34 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i740/i740_driver.c,v 1.11 2000/02/21 19:23:02 dawes Exp $ */
 
 /*
  * Authors:
@@ -94,6 +94,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "Xv.h"
 
 /* Required Functions: */
+static OptionInfoPtr I740AvailableOptions(int chipid, int busid);
 
 /* Print a driver identifying message. */
 static void I740Identify(int flags);
@@ -117,7 +118,7 @@ static void I740LeaveVT(int scrnIndex, int flags);
 static Bool I740CloseScreen(int scrnIndex, ScreenPtr pScreen);
 
 /* Change screensaver state */
-static Bool I740SaveScreen(ScreenPtr pScreen, Bool unblank);
+static Bool I740SaveScreen(ScreenPtr pScreen, int mode);
 
 /* Allow mode switching */
 static Bool I740SwitchMode(int scrnIndex, DisplayModePtr mode, int flags);
@@ -152,6 +153,7 @@ DriverRec I740 = {
 #endif
   I740Identify,
   I740Probe,
+  I740AvailableOptions,
   NULL,
   0
 };
@@ -321,6 +323,13 @@ I740FreeRec(ScrnInfoPtr pScrn) {
   pScrn->driverPrivate=0;
 }
 
+static
+OptionInfoPtr
+I740AvailableOptions(int chipid, int busid) 
+{
+    return I740Options;
+}
+
 /*
  * I740Identify --
  *
@@ -346,6 +355,9 @@ I740Probe(DriverPtr drv, int flags) {
   GDevPtr *devSections = NULL;
   Bool foundScreen = FALSE;
   EntityInfoPtr pEnt;
+
+  if (flags & PROBE_DETECTISA) return FALSE;
+  if (flags & PROBE_DETECTFBDEV) return FALSE;
     
   /*
    Find the config file Device sections that match this
@@ -367,7 +379,7 @@ I740Probe(DriverPtr drv, int flags) {
 				  devSections, numDevSections,
 				  drv, &usedChips);
 
-  if (numUsed > 0 && (flags & PROBE_DETECT))
+  if (numUsed > 0 && (flags & PROBE_DETECTPCI))
     return TRUE;
 
   for (i=0; i<numUsed; i++) {
@@ -405,7 +417,7 @@ I740Probe(DriverPtr drv, int flags) {
 				  devSections, numDevSections,
 				  drv, &usedChips);
 
-  if (numUsed > 0 && (flags & PROBE_DETECT))
+  if (numUsed > 0 && (flags & PROBE_DETECTPCI))
     return TRUE;
 
   for (i=0; i<numUsed; i++) {
@@ -1441,7 +1453,7 @@ I740ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
   I740Save(pScrn);
   if (!I740ModeInit(pScrn, pScrn->currentMode)) return FALSE;
 
-  I740SaveScreen(pScreen, FALSE);
+  I740SaveScreen(pScreen, SCREEN_SAVER_ON);
   I740AdjustFrame(scrnIndex, pScrn->frameX0, pScrn->frameY0, 0);
 
   miClearVisualTypes();
@@ -1666,7 +1678,8 @@ I740CloseScreen(int scrnIndex, ScreenPtr pScreen)
 static void
 I740FreeScreen(int scrnIndex, int flags) {
   I740FreeRec(xf86Screens[scrnIndex]);
-  vgaHWFreeHWRec(xf86Screens[scrnIndex]);
+  if (xf86LoaderCheckSymbol("vgaHWFreeHWRec"))
+    vgaHWFreeHWRec(xf86Screens[scrnIndex]);
 }
 
 static int
@@ -1683,11 +1696,14 @@ I740ValidMode(int scrnIndex, DisplayModePtr mode, Bool verbose, int flags) {
 }
 
 static Bool
-I740SaveScreen(ScreenPtr pScreen, Bool unblack)
+I740SaveScreen(ScreenPtr pScreen, int mode)
 {
-  /* if (unblack) outw(SRX, 0x0300);
-     else outw(SRX, 0x0100); */
-  return vgaHWSaveScreen(pScreen, unblack);
+#if 0
+  Bool unblack = xf86IsUnblank(mode);
+  if (unblack) outw(SRX, 0x0300);
+  else outw(SRX, 0x0100);
+#endif
+  return vgaHWSaveScreen(pScreen, mode);
 }
 
 #ifdef DPMSExtension

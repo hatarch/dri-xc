@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_shadow.c,v 1.2 1999/08/22 05:57:35 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_shadow.c,v 1.3 2000/02/08 13:13:18 eich Exp $ */
 
 /*
    Copyright (c) 1999,  The XFree86 Project Inc. 
@@ -54,11 +54,11 @@ MGAPointerMoved(int index, int x, int y)
     int newX, newY;
 
     if(pMga->Rotate == 1) {
-	newX = pScrn->currentMode->HDisplay - y - 1;
+	newX = pScrn->pScreen->height - y - 1;
 	newY = x;
     } else {
 	newX = y;
-	newY = pScrn->currentMode->VDisplay - x - 1;
+	newY = pScrn->pScreen->width - x - 1;
     }
 
     (*pMga->PointerMoved)(index, newX, newY);

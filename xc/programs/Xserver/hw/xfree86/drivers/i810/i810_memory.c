@@ -44,73 +44,164 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "i810.h"
 #include "i810_reg.h"
 
-#include <agpgart.h>
+#include <linux/agpgart.h>
+
+int I810AllocLow( I810MemRange *result, I810MemRange *pool, int size )
+{
+   if (size > pool->Size) return 0;
+
+   pool->Size -= size;
+   result->Size = size;
+   result->Start = pool->Start;
+   result->End = pool->Start += size;
+   return 1;
+}
+
+
+int I810AllocHigh( I810MemRange *result, I810MemRange *pool, int size )
+{
+   if (size > pool->Size) return 0;
+
+   pool->Size -= size;
+   result->Size = size;
+   result->End = pool->End;
+   result->Start = pool->End -= size;
+   return 1;
+}
 
 
 #define XCONFIG_PROBED "()"
 #define NAME "i810"
 
+extern int xf86open(const char *path, int flags, ...);
+extern int xf86close(int fd );
+extern int xf86ioctl(int fd, unsigned long request, pointer argp);
+extern int xf86errno;
+
 
 int I810AllocateGARTMemory( ScrnInfoPtr pScrn ) 
 {
-   struct stat sb;
-   struct gart_info gartinf;
-   int size = 4 * 1024 * 1024;
-   int i, pages = size / 4096; 
+   struct _agp_info agpinf;
+   struct _agp_bind bind;
+   struct _agp_allocate alloc;
+   int pages = pScrn->videoRam / 4; 
    I810Ptr pI810 = I810PTR(pScrn);
+   long tom = 0;
 
-   if (stat("/dev/agpgart", &sb) != 0) {
-      ErrorF("%s %s: Stat failed on /dev/agpgart: %s\n", 
-	     XCONFIG_PROBED, NAME, 
-	     sys_errlist[errno]);
-      return FALSE;
-   }
-
-   pI810->gartfd = open("/dev/agpgart", O_RDWR);
+   pI810->gartfd = xf86open("/dev/agpgart", O_RDWR, 0);
 
    if (pI810->gartfd == -1) {	
-      ErrorF("%s %s: unable to open /dev/agpgart: %s\n", 
-	     XCONFIG_PROBED, NAME, 
-	     sys_errlist[errno]);
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO, "unable to open /dev/agpgart\n");
       return FALSE;
    }
 
-   if (ioctl(pI810->gartfd, GARTIOCINFO, &gartinf) != 0) {
-      ErrorF("%s %s: error doing ioctl(GARTIOCINFO): %s\n", 
-	     XCONFIG_PROBED, NAME, 
-	     sys_errlist[errno]);
+   if (xf86ioctl(pI810->gartfd, AGPIOC_ACQUIRE, 0) != 0) {
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO, "AGPIOC_ACQUIRE failed\n"); 
       return FALSE;
    }
 
-   /* Dcache - half the speed of normal ram, so not really useful for
-    * a 2d server.  Don't bother reporting its presence.  
-    */
-   if (gartinf.num_dcache_slots) {
-      pI810->DcacheMem.Start = gartinf.num_of_slots * 4096;
-      pI810->DcacheMem.Size = gartinf.num_dcache_slots * 4096;
-      pI810->DcacheMem.End = pI810->DcacheMem.Start + pI810->DcacheMem.Size;
+   if (xf86ioctl(pI810->gartfd, AGPIOC_INFO, &agpinf) != 0) {
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
+		 "error doing xf86ioctl(AGPIOC_INFO)\n");
+      return FALSE;
    }
+
+
    
 
    /* Treat the gart like video memory - we assume we own all that is
     * there, so ignore EBUSY errors.  Don't try to remove it on
-    * failure, either.
+    * failure, either, as other X server may be using it.
     */
-   for (i = 0; i < pages; i++) 
-      if (ioctl(pI810->gartfd, GARTIOCINSERT, &i) != 0) {
-	 if (errno != EBUSY) 
-	 {	
-	    perror("gart insert");
-	    ErrorF("%s %s: GART: allocation of %d pages failed at page %d\n", 
-		   XCONFIG_PROBED, NAME, pages, i);
-	    return FALSE;
-	 }	
-      } 
+   alloc.pg_count = pages;
+   alloc.type = 0;
+
+   if (xf86ioctl(pI810->gartfd, AGPIOC_ALLOCATE, &alloc) != 0) {
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
+		 "AGPGART: allocation of %d pages failed\n", pages);
+      return FALSE;
+   }	
+
+   bind.pg_start = 0;
+   bind.key = alloc.key;
+
+   if (xf86ioctl(pI810->gartfd, AGPIOC_BIND, &bind) != 0) {
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
+		 "GART: allocation of %d pages failed\n", pages);
+      return FALSE;
+   }	
+
 
    pI810->SysMem.Start = 0;
    pI810->SysMem.Size = pages * 4096;
    pI810->SysMem.End = pages * 4096;
-   pScrn->videoRam = pages * 4;
+   pI810->SavedSysMem = pI810->SysMem;
+
+   tom = pI810->SysMem.End;
+
+   pI810->DcacheMem.Start = 0;
+   pI810->DcacheMem.End = 0;
+   pI810->DcacheMem.Size = 0;
+   pI810->CursorPhysical = 0;
+
+   /* Dcache - half the speed of normal ram, so not really useful for
+    * a 2d server.  Don't bother reporting its presence.  This is
+    * mapped in addition to the requested amount of system ram.
+    */
+   alloc.pg_count = 1024;
+   alloc.type = 1;
+
+   /* Keep it 512K aligned for the sake of tiled regions.
+    */
+   tom += 0x7ffff;
+   tom &= ~0x7ffff;
+
+   if (xf86ioctl(pI810->gartfd, AGPIOC_ALLOCATE, &alloc) == 0) {
+      bind.pg_start = tom / 4096;
+      bind.key = alloc.key;
+
+      if (xf86ioctl(pI810->gartfd, AGPIOC_BIND, &bind) != 0) {
+	 xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
+		    "GART: allocation of %d DCACHE pages failed\n", 
+		    alloc.pg_count);
+      }	else {
+	 pI810->DcacheMem.Start = tom;
+	 pI810->DcacheMem.Size = 1024 * 4096;
+	 pI810->DcacheMem.End = pI810->DcacheMem.Start + pI810->DcacheMem.Size;
+	 tom = pI810->DcacheMem.End;
+      }
+   }
+
+
+   /* Mouse cursor -- The i810 (crazy) needs a physical address in
+    * system memory from which to upload the cursor.  We get this from 
+    * the agpgart module using a special memory type.
+    */
+   alloc.pg_count = 1;
+   alloc.type = 2;
+
+
+   if (xf86ioctl(pI810->gartfd, AGPIOC_ALLOCATE, &alloc) != 0) {
+	 xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
+		    "GART: No physical memory available for mouse\n", 
+		    alloc.pg_count);
+   } else {
+      bind.pg_start = tom / 4096;
+      bind.key = alloc.key;
+
+      if (xf86ioctl(pI810->gartfd, AGPIOC_BIND, &bind) != 0) {
+	 xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
+		    "GART: allocation of %d physical pages failed\n", 
+		    alloc.pg_count);
+      }	else {
+	 pI810->CursorPhysical = alloc.physical;
+	 pI810->CursorStart = tom;
+	 
+	 tom += 4096;
+      }
+   }
+
+
 
    return TRUE;
 }
@@ -122,75 +213,78 @@ void I810FreeGARTMemory( ScrnInfoPtr pScrn )
    I810Ptr pI810 = I810PTR(pScrn);
 
    if (pI810->gartfd != -1) {
-      close( pI810->gartfd );
+      xf86close( pI810->gartfd );
       pI810->gartfd = -1;
    }
 }
 
 
 
-unsigned long I810LocalToPhysical( ScrnInfoPtr pScrn, unsigned long local )
+/* Tiled memory is good... really, really good...
+ *
+ * Need to make it less likely that we miss out on this - probably
+ * need to move the frontbuffer away from the 'guarenteed' alignment
+ * of the first memory segment, or perhaps allocate a discontigous
+ * framebuffer to get more alignment 'sweet spots'.  
+ */
+void I810SetTiledMemory(ScrnInfoPtr pScrn, 
+			int nr, 
+			unsigned start,
+			unsigned pitch,
+			unsigned size)
 {
    I810Ptr pI810 = I810PTR(pScrn);
-   struct gart_pge_info gart_pg_inf;
+   CARD32 val;
 
-   gart_pg_inf.index = (local + 4095) / 4096;
-
-   if (ioctl(pI810->gartfd, GARTIOCPGINFO, &gart_pg_inf) != 0) {
-      ErrorF("%s %s: error doing ioctl(GARTIOCINFO, %x): %s\n", 
-	     XCONFIG_PROBED, NAME, gart_pg_inf.index,
-	     sys_errlist[errno]);
-      return 0;
+   if (nr > 7) {
+      ErrorF("I810SetTiledMemory - fence %d out of range\n", nr);
+      return;
    }
 
-   fprintf(stderr, "local: 0x%lx physical 0x%lx\n", local, 
-	   gart_pg_inf.physical + (local & 4095));
+   if (start & ~FENCE_START_MASK) {
+      ErrorF("I810SetTiledMemory %d: start (%x) is not 512k aligned\n", 
+	     nr, start);
+      return;
+   }
 
-   return gart_pg_inf.physical + (local & 4095);
+   if (start % size) {
+      ErrorF("I810SetTiledMemory %d: start (%x) is not size (%x) aligned\n",
+	     nr, start, size);
+      return;
+   }
+
+   if (pitch & 127) {
+      ErrorF("I810SetTiledMemory %d: pitch (%x) not a multiple of 128 bytes\n",
+	     nr, pitch);
+      return;
+   }
+
+   val = (start | FENCE_X_MAJOR | FENCE_VALID);
+   
+   switch (size) {
+   case (512*1024): val |= FENCE_SIZE_512K; break;
+   case (1024*1024): val |= FENCE_SIZE_1M; break;
+   case (2*1024*1024): val |= FENCE_SIZE_2M; break;
+   case (4*1024*1024): val |= FENCE_SIZE_4M; break;
+   case (8*1024*1024): val |= FENCE_SIZE_8M; break;
+   case (16*1024*1024): val |= FENCE_SIZE_16M; break;
+   case (32*1024*1024): val |= FENCE_SIZE_32M; break;
+   default:
+      ErrorF("I810SetTiledMemory %d: illegal size (%x)\n");
+      return;
+   }
+
+   switch (pitch/128) {
+   case 1: val |= FENCE_PITCH_1; break;
+   case 2: val |= FENCE_PITCH_2; break;
+   case 4: val |= FENCE_PITCH_4; break;
+   case 8: val |= FENCE_PITCH_8; break;
+   case 16: val |= FENCE_PITCH_16; break;
+   case 32: val |= FENCE_PITCH_32; break;
+   default:
+      ErrorF("I810SetTiledMemory %d: illegal size (%x)\n");
+      return;
+   }
+
+   OUTREG( FENCE+nr*4, val );   
 }
-
-/* Tortured process to get aligned, contiguous memory ranges out of
- * XF4.0's allocrator.
- */
-int I810AllocAligned( ScreenPtr pScreen, I810MemRange *mem,
-		      int size, int alignment )
-{
-  ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-  I810Ptr pI810 = I810PTR(pScrn);
-  int width = pScrn->displayWidth * pI810->cpp;
-  int alloc_sz = size + alignment;
-  unsigned int raw;
-
-  if (alloc_sz < width)
-     mem->Fbarea = xf86AllocateOffscreenArea(pScreen, 
-					     alloc_sz, 
-					     1,
-					     0,0,0,0);
-  else
-     mem->Fbarea = xf86AllocateOffscreenArea(pScreen, 
-					     pScrn->displayWidth,
-					     alloc_sz/width+1,
-					     0,0,0,0);
-  if (mem->Fbarea == NULL)
-     return 0;
-
-  raw = mem->Start = ((mem->Fbarea->box.x1 + 
-		 pScrn->displayWidth * mem->Fbarea->box.y1) * 
-		pI810->cpp);
-  mem->Start = (mem->Start + (alignment-1)) & ~(alignment-1);
-  mem->Size = size;
-  mem->End = mem->Start + size;
-
-  
-  fprintf(stderr, "alloc aligned( 0x%x 0x%x ) --> 0x%lx (raw 0x%x)\n",
-	  size, alignment, mem->Start, raw );
-
-  return mem->Start;
-}
-
-
-
-
-
-
-

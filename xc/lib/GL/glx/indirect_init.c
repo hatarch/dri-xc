@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/glx/indirect_init.c,v 1.1 1999/06/14 07:23:37 dawes Exp $ */
+/* $XFree86: xc/lib/GL/glx/indirect_init.c,v 1.4 2000/02/15 19:19:19 dawes Exp $ */
 /**************************************************************************
 
 Copyright 1998-1999 Precision Insight, Inc., Cedar Park, Texas.
@@ -29,24 +29,40 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 /*
  * Authors:
  *   Kevin E. Martin <kevin@precisioninsight.com>
- *
- * $PI: xc/lib/GL/glx/indirect_init.c,v 1.2 1999/04/05 05:24:32 martin Exp $
+ *   Brian Paul <brian@precisioninsight.com>
  */
-
-#ifdef GLX_DIRECT_RENDERING
 
 #include "indirect_init.h"
 #include "indirect.h"
-#include "dri_glapi.h"
+#include "glapi.h"
 
-void glInitIndirectAPI(__GLapi *glAPI)
+
+/*
+** No-op function
+*/
+static int NoOp(void)
 {
-    static initialized = 0;
+    return 0;
+}
 
-    if (initialized)
-	return;
-    initialized = 1;
 
+__GLapi *__glXNewIndirectAPI(void)
+{
+    __GLapi *glAPI;
+    const GLuint entries = _glapi_get_dispatch_table_size();
+
+    glAPI = (__GLapi *) Xmalloc(entries * sizeof(void *));
+
+    /* first, set all entries to point to no-op functions */
+    {
+       int i;
+       void **dispatch = (void **) glAPI;
+       for (i = 0; i < entries; i++) {
+          dispatch[i] = (void *) NoOp;
+       }
+    }
+
+    /* now, initialize the entries we understand */
     glAPI->Accum = __indirect_glAccum;
     glAPI->AlphaFunc = __indirect_glAlphaFunc;
     glAPI->AreTexturesResident = __indirect_glAreTexturesResident;
@@ -383,6 +399,6 @@ void glInitIndirectAPI(__GLapi *glAPI)
     glAPI->Vertex4sv = __indirect_glVertex4sv;
     glAPI->VertexPointer = __indirect_glVertexPointer;
     glAPI->Viewport = __indirect_glViewport;
-}
 
-#endif
+    return glAPI;
+}

@@ -19,10 +19,21 @@ INCDIRS = -I$(LIBDIR) -I$(LIBDIR)/$(ARCH) -I. -I$(LIBDIR)/extend
 CFLAGS = -ansi -Wall -g -noixemul $(INCDIRS)
 # CFLAGS = -Wall -noixemul -O2 -Ilib $(INCDIRS)
 
-SRC = ftlint.c fttimer.c ftview.c ftzoom.c ftdump.c ftstring.c \
-      common.c
+SRC = arabic.c \
+      common.c \
+      ftdump.c \
+      fterror.c \
+      ftlint.c \
+      ftmetric.c \
+      ftsbit.c \
+      ftstring.c \
+      ftstrpnm.c \
+      ftstrtto.c \
+      fttimer.c \
+      ftview.c \
+      ftzoom.c
 
-GSRC = gmain.c display.c $(ARCH)/gw_amiga.c
+GSRC = gmain.c display.c blitter.c $(ARCH)/gw_amiga.c
 GOBJ = $(GSRC:.c=.o)
 
 
@@ -33,7 +44,17 @@ GOBJ = $(GSRC:.c=.o)
 	$(CC) $(CFLAGS) -o $@ @^
 
 
-EXEFILES = ftzoom ftlint ftview fttimer ftdump ftstring
+EXEFILES = ftdump \
+           fterror \
+           ftlint \
+           ftmetric \
+           ftsbit \
+           ftstring \
+           ftstrpnm \
+           ftstrtto \
+           fttimer \
+           ftview \
+           ftzoom
 
 .PHONY: all debug freetype freetype_debug \
         clean distclean do_clean depend
@@ -55,6 +76,10 @@ ftlint: ftlint.o common.o $(LIBDIR)/libttf.a
 ftdump: ftdump.o common.o $(LIBDIR)/libttf.a
 ftstring: $(GOBJ) ftstring.o common.o $(LIBDIR)/libttf.a
 fttimer: $(GOBJ) fttimer.o common.o $(LIBDIR)/libttf.a
+ftsbit: ftsbit.o common.o $(LIBDIR)/libttf.a
+ftstrpnm: ftstrpnm.o common.o $(LIBDIR)/libttf.a
+ftmetric: ftmetric.o common.o $(LIBDIR)/libttf.a
+ftstrtto: $(GOBJ) ftstrtto.o common.o arabic.o $(LIBDIR)/libttf.a
 
 
 clean: do_clean

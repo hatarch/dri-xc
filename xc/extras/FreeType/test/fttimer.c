@@ -2,7 +2,7 @@
 /*                                                                          */
 /*  The FreeType project - a Free and Portable Quality TrueType Renderer.   */
 /*                                                                          */
-/*  Copyright 1996-1998 by                                                  */
+/*  Copyright 1996-1999 by                                                  */
 /*  D. Turner, R.Wilhelm, and W. Lemberg                                    */
 /*                                                                          */
 /*  fttimer: A simple performance benchmark.  Now with graylevel rendering  */
@@ -23,12 +23,12 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "freetype.h"
 #include "common.h"  /* for Panic() */
+#include "freetype.h"
 
-#include "gmain.h"
 #include "gdriver.h"
 #include "gevents.h"
+#include "gmain.h"
 
 #ifndef __USE_MISC
 #define __USE_MISC   /* MkLinux needs this to get a definition of
@@ -83,7 +83,7 @@
   short  gray_render; /* smooth fonts with gray levels  */
 
 
-  static void Clear_Buffer();
+  static void Clear_Buffer( void );
 
 
 /*******************************************************************/
@@ -417,7 +417,7 @@
 
       t = Get_Time() - t;
       if ( t < 0 )
-        t += 100 * 60 * 60;
+        t += 100L * 60 * 60;
 
       printf( " = %f s\n", (double)t / 1000 );
       t0 += t;

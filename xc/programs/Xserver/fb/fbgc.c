@@ -21,7 +21,7 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
-/* $XFree86: xc/programs/Xserver/fb/fbgc.c,v 1.2 1999/12/30 02:33:58 robin Exp $ */
+/* $XFree86: xc/programs/Xserver/fb/fbgc.c,v 1.5 2000/02/14 19:20:28 dawes Exp $ */
 
 #include "fb.h"
 
@@ -43,12 +43,12 @@ const GCOps	fbGCOps = {
     fbCopyPlane,
     fbPolyPoint,
     fbPolyLine,
-    miPolySegment,
-    miPolyRectangle,
+    fbPolySegment,
+    fbPolyRectangle,
     fbPolyArc,
     miFillPolygon,
     fbPolyFillRect,
-    miPolyFillArc,
+    fbPolyFillArc,
     miPolyText8,
     miPolyText16,
     miImageText8,
@@ -64,8 +64,6 @@ const GCOps	fbGCOps = {
 Bool
 fbCreateGC(GCPtr pGC)
 {
-    FbGCPrivPtr	pPriv;
-
     pGC->clientClip = NULL;
     pGC->clientClipType = CT_NONE;
 
@@ -112,6 +110,77 @@ fbPadPixmap (PixmapPtr pPixmap)
     }
 }
 
+/*
+ * Verify that 'bits' repeats every 'len' bits
+ */
+static Bool
+fbBitsRepeat (FbBits bits, int len, int width)
+{
+    FbBits  mask = FbBitsMask(0, len);
+    FbBits  orig = bits & mask;
+    int	    i;
+    
+    if (width > FB_UNIT)
+	width = FB_UNIT;
+    for (i = 0; i < width / len; i++)
+    {
+	if ((bits & mask) != orig)
+	    return FALSE;
+	bits = FbScrLeft(bits,len);
+    }
+    return TRUE;
+}
+
+/*
+ * Check whether an entire bitmap line is a repetition of
+ * the first 'len' bits
+ */
+static Bool
+fbLineRepeat (FbBits *bits, int len, int width)
+{
+    FbBits  first = bits[0];
+    
+    if (!fbBitsRepeat (first, len, width))
+	return FALSE;
+    width = (width + FB_UNIT-1) >> FB_SHIFT;
+    bits++;
+    while (--width)
+	if (*bits != first)
+	    return FALSE;
+    return TRUE;
+}
+
+/*
+ * The even stipple code wants the first FB_UNIT/bpp bits on
+ * each scanline to represent the entire stipple
+ */
+static Bool
+fbCanEvenStipple (PixmapPtr pStipple, int bpp)
+{
+    int	    len = FB_UNIT / bpp;
+    FbBits  *bits;
+    int	    stride;
+    int	    stip_bpp;
+    int	    h;
+
+    /* can't even stipple 24bpp drawables */
+    if ((bpp & (bpp-1)) != 0)
+	return FALSE;
+    /* make sure the stipple width is a multiple of the even stipple width */
+    if (pStipple->drawable.width % len != 0)
+	return FALSE;
+    fbGetDrawable (&pStipple->drawable, bits, stride, stip_bpp);
+    h = pStipple->drawable.height;
+    /* check to see that the stipple repeats horizontally */
+    while (h--)
+    {
+	if (!fbLineRepeat (bits, len, pStipple->drawable.width))
+	    return FALSE;
+	bits += stride;
+    }
+    return TRUE;
+}
+
 void
 fbValidateGC(GCPtr pGC, unsigned long changes, DrawablePtr pDrawable)
 {
@@ -145,16 +214,22 @@ fbValidateGC(GCPtr pGC, unsigned long changes, DrawablePtr pDrawable)
     if (changes & GCStipple)
     {
 	if (pGC->stipple &&
-	    FbEvenStip (pGC->stipple->drawable.width,
-			pDrawable->bitsPerPixel))
-	    fbPadPixmap (pGC->stipple);
+	    (FbEvenStip (pGC->stipple->drawable.width,
+			 pDrawable->bitsPerPixel) ||
+	     fbCanEvenStipple (pGC->stipple, pDrawable->bitsPerPixel)))
+	{
+	    pPriv->evenStipple = TRUE;
+	    if (pGC->stipple->drawable.width * pDrawable->bitsPerPixel < FB_UNIT)
+		fbPadPixmap (pGC->stipple);
+	}
+	else
+	    pPriv->evenStipple = FALSE;
     }
     /*
      * Recompute reduced rop values
      */
     if (changes & (GCForeground|GCBackground|GCPlaneMask|GCFunction))
     {
-	int	n;
 	int	s;
 	FbBits	depthMask;
 	

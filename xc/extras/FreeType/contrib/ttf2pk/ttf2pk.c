@@ -3,7 +3,7 @@
  *
  *   This file is part of the ttf2pk package.
  *
- *   Copyright 1997-1998 by
+ *   Copyright 1997-1999 by
  *     Frederic Loyer <loyer@ensta.fr>
  *     Werner Lemberg <wl@gnu.org>
  */
@@ -27,7 +27,7 @@
 #include "subfont.h"
 
 
-char ident[] = "ttf2pk version 1.2";
+char ident[] = "ttf2pk version 1.3";
 char progname[] = "ttf2pk";             /* for error/warning messages */
 
 
@@ -75,7 +75,7 @@ usage(void)
 
 
 #define VERSION "\
-Copyright (C) 1997-1998 Frederic Loyer and Werner Lemberg.\n\
+Copyright (C) 1997-1999 Frederic Loyer and Werner Lemberg.\n\
 There is NO warranty.  You may redistribute this software\n\
 under the terms of the GNU General Public License\n\
 and the gsftopk copyright.\n\
@@ -424,6 +424,30 @@ main(int argc, char** argv)
         boops(oldconfigline, p - configline,
               "No `PS' parameter allowed for subfonts.");
     }
+    else if (!strncmp(p, "Rotate", 6))
+    {
+      p = strip_equal(configline, oldconfigline, p + 6);
+      if (p[1] == 'N' || p[1] == 'n' ||
+          p[0] == 'Y' || p[1] == 'y' ||
+          p[0] == '1')
+        font.rotate = True;
+      else if (p[1] == 'F' || p[1] == 'f' ||
+               p[0] == 'N' || p[1] == 'n' ||
+               p[0] == '0')
+        font.rotate = False;
+      else
+        boops(oldconfigline, p - configline, "Bad `Rotate' parameter.");
+
+      if (!have_sfd)
+        boops(oldconfigline, p - configline,
+              "No `Rotate' parameter allowed for non-subfonts.");
+    }
+    else if (!strncmp(p, "Y-Offset", 8))
+    {
+      p = strip_equal(configline, oldconfigline, p + 8);
+      if (sscanf(p, "%f", &(font.y_offset)) == 0)
+        boops(oldconfigline, p - configline, "Bad `Y-Offset' parameter.");
+    }
     else if (!strncmp(p, "Replacement", 11))
     {
       p = strip_equal(configline, oldconfigline, p + 11);
@@ -457,7 +481,7 @@ main(int argc, char** argv)
       sl->next = font.replacements;
       font.replacements = sl;
 
-      p--;                      /* to make the next while look work */
+      p--;                      /* to make the next while loop work */
     }
 
     while (*p && !isspace(*p))
@@ -547,7 +571,8 @@ main(int argc, char** argv)
         fflush(stdout);
       }
 
-      if (TTFprocess(code, &bitmap, &w, &h, &hoff, &voff, hinting, quiet))
+      if (TTFprocess(&font, code,
+                     &bitmap, &w, &h, &hoff, &voff, hinting, quiet))
         PKputglyph(i,
                    -hoff, -voff, w - hoff, h - voff,
                    w, h, bitmap);

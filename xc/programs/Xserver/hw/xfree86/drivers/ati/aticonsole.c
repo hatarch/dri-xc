@@ -1,6 +1,6 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/aticonsole.c,v 1.5 1999/09/27 06:29:40 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/aticonsole.c,v 1.10 2000/02/18 12:19:19 tsi Exp $ */
 /*
- * Copyright 1997 through 1999 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
+ * Copyright 1997 through 2000 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
  *
  * Permission to use, copy, modify, distribute, and sell this software and its
  * documentation for any purpose is hereby granted without fee, provided that
@@ -21,6 +21,7 @@
  * PERFORMANCE OF THIS SOFTWARE.
  */
 
+#include "atiadapter.h"
 #include "aticonsole.h"
 #include "aticrtc.h"
 #include "atilock.h"
@@ -33,20 +34,19 @@
 /*
  * ATISaveScreen --
  *
- * DIX calls this function to blank (On == FALSE) or unblank (On == TRUE) the
- * screen.
+ * This function is a screen saver hook for DIX.
  */
 Bool
 ATISaveScreen
 (
     ScreenPtr pScreen,
-    int       On
+    int       Mode
 )
 {
     ScrnInfoPtr pScreenInfo;
     ATIPtr      pATI;
 
-    if (On)
+    if ((Mode != SCREEN_SAVER_ON) && (Mode != SCREEN_SAVER_CYCLE))
         SetTimeSinceLastInputEvent();
 
     if (!pScreen)
@@ -60,11 +60,11 @@ ATISaveScreen
     switch (pATI->NewHW.crtc)
     {
         case ATI_CRTC_VGA:
-            ATIVGASaveScreen(pATI, On);
+            ATIVGASaveScreen(pATI, Mode);
             break;
 
         case ATI_CRTC_MACH64:
-            ATIMach64SaveScreen(pATI, On);
+            ATIMach64SaveScreen(pATI, Mode);
             break;
 
         default:
@@ -96,21 +96,21 @@ ATIEnterGraphics
 
     /* Calculate hardware data */
     if (pScreen &&
-        !ATICRTCCalculate(pScreenInfo, pATI, &pATI->NewHW,
-                          pScreenInfo->currentMode))
+        !ATIAdapterCalculate(pScreenInfo, pATI, &pATI->NewHW,
+            pScreenInfo->currentMode))
         return FALSE;
 
     pScreenInfo->vtSema = TRUE;
 
     /* Save current state */
-    ATICRTCSave(pScreenInfo, pATI, &pATI->OldHW);
+    ATIAdapterSave(pScreenInfo, pATI, &pATI->OldHW);
 
     /* Set graphics state */
-    ATICRTCSet(pScreenInfo, pATI, &pATI->NewHW);
+    ATIAdapterSet(pScreenInfo, pATI, &pATI->NewHW);
 
     /* Possibly blank the screen */
     if (pScreen)
-       (void)ATISaveScreen(pScreen, FALSE);
+       (void)ATISaveScreen(pScreen, SCREEN_SAVER_ON);
 
     /* Position the screen */
     (*pScreenInfo->AdjustFrame)(pScreenInfo->scrnIndex,
@@ -137,10 +137,10 @@ ATILeaveGraphics
     {
         /* If not exiting, save graphics video state */
         if (!xf86ServerIsExiting())
-            ATICRTCSave(pScreenInfo, pATI, &pATI->NewHW);
+            ATIAdapterSave(pScreenInfo, pATI, &pATI->NewHW);
 
         /* Restore mode in effect on server entry */
-        ATICRTCSet(pScreenInfo, pATI, &pATI->OldHW);
+        ATIAdapterSet(pScreenInfo, pATI, &pATI->OldHW);
 
         pScreenInfo->vtSema = FALSE;
     }
@@ -171,12 +171,12 @@ ATISwitchMode
     ATIPtr      pATI        = ATIPTR(pScreenInfo);
 
     /* Calculate new hardware data */
-    if (!ATICRTCCalculate(pScreenInfo, pATI, &pATI->NewHW, pMode))
+    if (!ATIAdapterCalculate(pScreenInfo, pATI, &pATI->NewHW, pMode))
         return FALSE;
 
     /* Set new hardware state */
     if (pScreenInfo->vtSema)
-        ATICRTCSet(pScreenInfo, pATI, &pATI->NewHW);
+        ATIAdapterSet(pScreenInfo, pATI, &pATI->NewHW);
 
     SetTimeSinceLastInputEvent();
 
@@ -198,17 +198,37 @@ ATIEnterVT
     ScrnInfoPtr pScreenInfo = xf86Screens[iScreen];
     ScreenPtr   pScreen     = pScreenInfo->pScreen;
     ATIPtr      pATI        = ATIPTR(pScreenInfo);
+    PixmapPtr   pScreenPixmap;
+    DevUnion    PixmapPrivate;
+    Bool        Entered;
 
     if (!ATIEnterGraphics(NULL, pScreenInfo, pATI))
         return FALSE;
+
+    /* The rest of this isn't needed for shadowfb */
+    if (pATI->OptionShadowFB)
+        return TRUE;
 
     /* If used, modify banking interface */
     if (!miModifyBanking(pScreen, &pATI->BankInfo))
         return FALSE;
 
+    pScreenPixmap = (*pScreen->GetScreenPixmap)(pScreen);
+    PixmapPrivate = pScreenPixmap->devPrivate;
+    if (!PixmapPrivate.ptr)
+        pScreenPixmap->devPrivate = pScreenInfo->pixmapPrivate;
+
     /* Tell framebuffer about remapped aperture */
-    return (*pScreen->ModifyPixmapHeader)(pScreenInfo->ppix,
+    Entered = (*pScreen->ModifyPixmapHeader)(pScreenPixmap,
         -1, -1, -1, -1, -1, pATI->pMemory);
+
+    if (!PixmapPrivate.ptr)
+    {
+        pScreenInfo->pixmapPrivate = pScreenPixmap->devPrivate;
+        pScreenPixmap->devPrivate.ptr = NULL;
+    }
+
+    return Entered;
 }
 
 /*

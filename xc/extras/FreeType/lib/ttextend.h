@@ -4,7 +4,7 @@
  *
  *    Extensions Interface.
  *
- *  Copyright 1996-1998 by
+ *  Copyright 1996-1999 by
  *  David Turner, Robert Wilhelm, and Werner Lemberg.
  *
  *  This file is part of the FreeType project, and may only be used
@@ -98,7 +98,7 @@
   /*                                                                   */
   /*  o TT_Register_Extension (previously called Extension_Register)   */
   /*        which is to be called by each extension on within          */
-  /*        it TT_Init_XXXX_Extension initialiser.                     */
+  /*        it TT_Init_XXXX_Extension initializer.                     */
   /*                                                                   */
   /*  o File and frame access functions. Fortunately, these already    */
   /*    have their names prefixed by "TT_", so no change was needed    */
@@ -121,7 +121,7 @@
   /*                                                                   */
 
   /* Register a new extension.  Called by extension */
-  /* service initialisers.                          */
+  /* service initializers.                          */
   EXPORT_DEF
   TT_Error  TT_Register_Extension( PEngine_Instance  engine,
                                    Long              id,

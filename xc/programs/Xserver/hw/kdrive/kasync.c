@@ -21,6 +21,7 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
+/* $XFree86: xc/programs/Xserver/hw/kdrive/kasync.c,v 1.3 2000/01/21 18:41:49 dawes Exp $ */
 
 #include "kdrive.h"
 
@@ -87,25 +88,16 @@ KdCheckPolylines (DrawablePtr pDrawable, GCPtr pGC,
 {
 
     if (pGC->lineWidth == 0)
-    {
 	KdCheckSync (pDrawable->pScreen);
-	fbZeroLine (pDrawable, pGC, mode, npt, ppt);
-    }
-    else
-    {
-	if (pGC->lineStyle != LineSolid)
-	    miWideDash (pDrawable, pGC, mode, npt, ppt);
-	else
-	    miWideLine (pDrawable, pGC, mode, npt, ppt);
-    }
+    fbPolyLine (pDrawable, pGC, mode, npt, ppt);
 }
 
-#if 0
 void
 KdCheckPolySegment (DrawablePtr pDrawable, GCPtr pGC, 
 		    int nsegInit, xSegment *pSegInit)
 {
-    KdCheckSync(pDrawable->pScreen);
+    if (pGC->lineWidth == 0)
+	KdCheckSync(pDrawable->pScreen);
     fbPolySegment (pDrawable, pGC, nsegInit, pSegInit);
 }
 
@@ -113,10 +105,10 @@ void
 KdCheckPolyRectangle (DrawablePtr pDrawable, GCPtr pGC, 
 		      int nrects, xRectangle *prect)
 {
-    KdCheckSync(pDrawable->pScreen);
+    if (pGC->lineWidth == 0)
+	KdCheckSync(pDrawable->pScreen);
     fbPolyRectangle (pDrawable, pGC, nrects, prect);
 }
-#endif
 
 void
 KdCheckPolyArc (DrawablePtr pDrawable, GCPtr pGC, 

@@ -36,10 +36,14 @@ PORT = $(TTFILE) $(TTMEMORY) $(TTMUTEX)
 PORT_OBJS = $(TTFILE_OBJ) $(TTMEMORY_OBJ) $(TTMUTEX_OBJ)
 
 SRC_X = extend\ftxgasp.c extend\ftxkern.c  extend\ftxpost.c &
-        extend\ftxcmap.c extend\ftxwidth.c
+        extend\ftxcmap.c extend\ftxwidth.c extend\ftxsbit.c &
+        extend\ftxgsub.c extend\ftxgpos.c  extend\ftxopen.c &
+        extend\ftxgdef.c
 
-OBJS_X = extend\ftxgasp.obj extend\ftxkern.obj extend\ftxpost.obj &
-         extend\ftxcmap.obj extend\ftxwidth.obj
+OBJS_X = extend\ftxgasp.obj extend\ftxkern.obj  extend\ftxpost.obj &
+         extend\ftxcmap.obj extend\ftxwidth.obj extend\ftxsbit.obj &
+         extend\ftxgsub.obj extend\ftxgpos.obj  extend\ftxopen.obj &
+         extend\ftxgdef.obj
 
 SRC_M = ttapi.c     ttcache.c   ttcalc.c   ttcmap.c  &
         ttgload.c   ttinterp.c  ttload.c   ttobjs.c  &

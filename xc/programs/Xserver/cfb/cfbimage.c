@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/cfb/cfbimage.c,v 1.7 1999/08/21 13:48:15 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/cfb/cfbimage.c,v 1.10 2000/02/12 03:39:26 dawes Exp $ */
 /***********************************************************
 
 Copyright 1987, 1998  The Open Group
@@ -88,9 +88,9 @@ cfbPutImage(pDraw, pGC, depth, x, y, w, h, leftPad, format, pImage)
     }
     else
     {
-	unsigned long	oldFg, oldBg;
+	CfbBits	oldFg, oldBg;
 	XID		gcv[3];
-	unsigned long	oldPlanemask;
+	CfbBits	oldPlanemask;
 	unsigned long	i;
 	long		bytesPer;
 
@@ -148,6 +148,12 @@ cfbGetImage(pDrawable, sx, sy, w, h, format, planeMask, pdstLine)
 	return;
     }
     pScreen = pDrawable->pScreen;
+    /*
+     * XFree86 DDX empties the root borderClip when the VT is
+     * switched away; this checks for that case
+     */
+    if (!cfbDrawableEnabled (pDrawable))
+	return;
     if (format == ZPixmap)
     {
 	pPixmap = GetScratchPixmapHeader(pScreen, w, h, 
@@ -171,6 +177,9 @@ cfbGetImage(pDrawable, sx, sy, w, h, format, planeMask, pdstLine)
     }
     else
     {
+
+#if IMAGE_BYTE_ORDER == LSBFirst
+
 	pPixmap = GetScratchPixmapHeader(pScreen, w, h,  /*depth*/ 1,
 			/*bpp*/ 1, BitmapBytePad(w), (pointer)pdstLine);
 	if (!pPixmap)
@@ -187,5 +196,8 @@ cfbGetImage(pDrawable, sx, sy, w, h, format, planeMask, pdstLine)
 		    &ptSrc, planeMask);
         REGION_UNINIT(pScreen, &rgnDst);
 	FreeScratchPixmapHeader(pPixmap);
+#else
+	miGetImage (pDrawable, sx, sy, w, h, format, planeMask, pdstLine);
+#endif
     }
 }

@@ -37,9 +37,9 @@ GPM_DEF = $(ARCH)/gpm_os2.def
 DISPLAY = display.c
 
 SRC = ftlint.c fttimer.c ftview.c ftzoom.c ftdump.c ftstring.c ftstrpnm.c \
-      common.c
+      ftsbit.c common.c blitter.c ftmetric.c ftstrtto.c arabic.c
 
-GSRC = gmain.c display.c
+GSRC = gmain.c display.c blitter.c
 GFSSRC = $(GSRC) $(GFSDRIVER)
 GPMSRC = $(GSRC) $(GPMDRIVER)
 
@@ -62,7 +62,10 @@ EXEFILES = ftview.exe ftviewfs.exe \
            ftdump.exe \
            ftstring.exe ftstrfs.exe \
            ftzoom.exe ftzoomfs.exe \
-           ftstrpnm.exe
+           ftstrpnm.exe \
+           ftsbit.exe \
+           ftmetric.exe \
+           ftstrtto.exe ftstrtfs.exe
 
 .PHONY: all debug freetype freetype_debug \
         clean distclean do_clean do_distclean depend
@@ -98,6 +101,11 @@ ftstrfs.exe: $(GFSOBJ) ftstring.o common.o $(LIBDIR)/libttf.a
 ftstrpnm.exe: ftstrpnm.o common.o $(LIBDIR)/libttf.a
 fttimer.exe: $(GPMOBJ) fttimer.o common.o $(LIBDIR)/libttf.a $(GPM_DEF)
 fttimefs.exe: $(GFSOBJ) fttimer.o common.o $(LIBDIR)/libttf.a
+ftsbit.exe: ftsbit.o common.o $(LIBDIR)/libttf.a
+ftmetric.exe: ftmetric.o common.o $(LIBDIR)/libttf.a
+ftstrtto.exe: $(GPMOBJ) ftstrtto.o common.o arabic.o \
+              $(LIBDIR)/libttf.a $(GPM_DEF)
+ftstrtfs.exe: $(GFSOBJ) ftstrtto.o common.o arabic.o $(LIBDIR)/libttf.a
 
 
 clean: do_clean

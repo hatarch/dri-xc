@@ -166,7 +166,7 @@ setlocal
   endiff
 
   :: after running mfjob we scan the mfjob input file for fonts which can
-  :: be handled by ps2pk, ttf2pk or hbf2gf.
+  :: be handled by ps2pk, ttf2pk, or hbf2gf.
   set lnnr=0
   set totlines=%@lines[%basename.mfj]
 

@@ -3,7 +3,7 @@
  *
  *   This file is part of the ttf2pk package.
  *
- *   Copyright 1997-1998 by
+ *   Copyright 1997-1999 by
  *     Loyer Frederic <loyer@ensta.fr>
  *     Werner Lemberg <wl@gnu.org>
  */
@@ -23,13 +23,25 @@
 #include "ttf2tfm.h"
 
 #include "extend/ftxpost.h"
+#include "extend/ftxopen.h"
 
 
 #define Macintosh_platform 1
 #define Macintosh_encoding 0
+
 #define Microsoft_platform 3
 #define Microsoft_Symbol_encoding 0
 #define Microsoft_Unicode_encoding 1
+
+#define SCRIPT_kana MAKE_TT_TAG('k', 'a', 'n', 'a')
+#define SCRIPT_hani MAKE_TT_TAG('h', 'a', 'n', 'i')
+#define SCRIPT_hang MAKE_TT_TAG('h', 'a', 'n', 'g')
+
+#define LANGUAGE_JAN MAKE_TT_TAG('J', 'A', 'N', ' ')
+#define LANGUAGE_CHN MAKE_TT_TAG('C', 'H', 'N', ' ')
+#define LANGUAGE_KOR MAKE_TT_TAG('K', 'O', 'R', ' ')
+
+#define FEATURE_vert MAKE_TT_TAG('v', 'e', 'r', 't')
 
 
 TT_Engine   engine;
@@ -38,10 +50,9 @@ TT_Instance instance;
 TT_Glyph    glyph;
 TT_CharMap  char_map;
 
-TT_Outline          outline;
-TT_Glyph_Metrics    metrics;
-TT_Face_Properties  properties;
-TT_BBox             bbox;
+TT_Outline         outline;
+TT_Face_Properties properties;
+TT_BBox            bbox;
 
 TT_Post post;
 
@@ -52,11 +63,19 @@ int dpi;
 int ptsize;
 
 int x_offset, y_offset;
-int upem, ppem;
+int ppem;
 
-TT_Matrix matrix;
-int       apply_matrix;
+TT_Big_Glyph_Metrics metrics;
 
+TT_Matrix matrix1, matrix2;
+
+TTO_GSUBHeader  gsub_;
+TTO_GSUBHeader  *gsub;
+
+TT_UShort in_string[2];
+TTO_GSUB_String in, out;
+
+Boolean has_gsub;
 
 
 static void  
@@ -79,7 +98,6 @@ SetRasterArea(int quiet)
 #if 0
   x_offset = y_offset = 0;
 #endif
-
 
   if (!quiet)
     printf("  bbox = (%d, %d) <->  (%d, %d)\n",
@@ -108,23 +126,6 @@ SetRasterArea(int quiet)
     free(Bit2p);
   Bit2p = mymalloc(Bit.size + Bit.cols);
   Bit2.bitmap = Bit2p;
-}
-
-
-static void
-SetMatrix(Font *fnt)
-{
-  TT_Error error;
-
-
-  error = TT_Set_Instance_Transform_Flags(instance, 1, 0);
-
-  matrix.xx = (TT_Fixed)(floor(fnt->efactor * 1024) * (1<<16)/1024);
-  matrix.xy = (TT_Fixed)(floor(fnt->slant * 1024) * (1<<16)/1024);
-  matrix.yx = (TT_Fixed)0;
-  matrix.yy = (TT_Fixed)(1<<16);
-
-  apply_matrix = 1;
 }
 
 
@@ -185,17 +186,23 @@ TTFopen(char *filename, Font *fnt, int new_dpi, int new_ptsize, Boolean quiet)
   unsigned short cmap_enc;
   TT_Error error;
 
+  TT_UShort script_index, language_index, feature_index;
+  TT_UShort req_feature_index = 0xFFFF;
+
 
   dpi = new_dpi;
   ptsize = new_ptsize;
 
-  error = TT_Init_FreeType(&engine);
-  if (error)
+  if ((error = TT_Init_FreeType(&engine)))
     oops("Cannot initialize FreeType engine (error code = 0x%x).", error);
 
   if (fnt->PSnames)
     if ((error = TT_Init_Post_Extension(engine)))
       oops("Cannot initialize PS name support (error code = 0x%x).", error);
+
+  if (fnt->rotate)
+    if ((error = TT_Init_GSUB_Extension(engine)))
+      oops("Cannot initialize GSUB support (error code = 0x%x).", error);
 
   /*
    *   Load face.
@@ -217,7 +224,7 @@ TTFopen(char *filename, Font *fnt, int new_dpi, int new_ptsize, Boolean quiet)
 
   if (fnt->fontindex != 0)
   {
-    if(properties.num_Faces == 1)
+    if (properties.num_Faces == 1)
       warning("This isn't a TrueType collection.\n"
               "Parameter `Fontindex' is ignored.");
     else
@@ -234,52 +241,61 @@ TTFopen(char *filename, Font *fnt, int new_dpi, int new_ptsize, Boolean quiet)
    *   Create instance.
    */
   
-  error = TT_New_Instance(face, &instance);
-  if (error)
+  if ((error = TT_New_Instance(face, &instance)))
     oops("Cannot create instance for `%s' (error code = 0x%x).",
          filename, error);
 
-  error = TT_Set_Instance_Resolutions(instance, dpi, dpi);
-  if (error)
+  if ((error = TT_Set_Instance_Resolutions(instance, dpi, dpi)))
     oops("Cannot set device resolutions (error code = 0x%x).");
 
-  error = TT_Set_Instance_CharSize(instance, ptsize * 64);
-  if (error)
-    oops("Cannot reset instance (error code = 0x%x).", error);
+  if ((error = TT_Set_Instance_CharSize(instance, ptsize * 64)))
+    oops("Cannot set character size (error code = 0x%x).", error);
 
-  upem = properties.header->Units_Per_EM;
   ppem = (dpi * ptsize + 36) / 72;
 
   if (!quiet)
     printf("dpi = %d, ptsize = %d, ppem = %d\n\n", dpi, ptsize, ppem);
 
+  matrix1.xx = (TT_Fixed)(floor(fnt->efactor * 1024) * (1<<16)/1024);
+  matrix1.xy = (TT_Fixed)(floor(fnt->slant * 1024) * (1<<16)/1024);
+  matrix1.yx = (TT_Fixed)0;
+  matrix1.yy = (TT_Fixed)(1<<16);
+
+  if (fnt->rotate)
+  {
+    matrix2.xx = 0;
+    matrix2.yx = 1L << 16;
+    matrix2.xy = -matrix2.yx;
+    matrix2.yy = matrix2.xx;
+  }
+
+  if ((error = TT_Set_Instance_Transform_Flags(
+                 instance,
+                 fnt->rotate ? 1 : 0,
+                 fnt->efactor != 1.0 ? 1 : 0)))
+    oops("Cannot set transform flags (error code = 0x%x).", error);
+
   /*
    *   Create glyph container.
    */
 
-  error = TT_New_Glyph(face, &glyph);
-  if (error)
+  if ((error = TT_New_Glyph(face, &glyph)))
     oops("Cannot create glyph container (error code = 0x%x).");
-
-  SetMatrix(fnt);
 
   if (fnt->PSnames != Only)
   {
     num_cmap = properties.num_CharMaps;
     for (i = 0; i < num_cmap; i++)
     {
-      error = TT_Get_CharMap_ID(face, i, &cmap_plat, &cmap_enc);
-      if (error)
+      if ((error = TT_Get_CharMap_ID(face, i, &cmap_plat, &cmap_enc)))
         oops("Cannot query cmap (error code = 0x%x).", error);
-
       if (cmap_plat == fnt->pid && cmap_enc == fnt->eid)
         break;
     }
     if (i == num_cmap)
       oops("Invalid platform and/or encoding ID.");
   
-    error = TT_Get_CharMap(face, i, &char_map);
-    if (error)
+    if ((error = TT_Get_CharMap(face, i, &char_map)))
       oops("Cannot load cmap (error code = 0x%x).", error);
   }
 
@@ -297,36 +313,181 @@ TTFopen(char *filename, Font *fnt, int new_dpi, int new_ptsize, Boolean quiet)
   else
     set_encoding_scheme(encFontSpecific, fnt);
 
+  if (fnt->rotate)
+  {
+    gsub = &gsub_;
+
+    error = TT_Load_GSUB_Table(face, gsub, NULL);
+    if (!error)
+      has_gsub = True;
+    else if (error != TT_Err_Table_Missing)
+      warning("Cannot load GSUB table (error code = 0x%x).", error);
+    else
+      warning("No GSUB data available "
+              "for vertical glyph presentation forms.");
+
+    /* we check for the `vert' feature in Chinese, Japanese, and Korean */
+
+    error = TT_GSUB_Select_Script(gsub,
+                                  SCRIPT_kana,
+                                  &script_index);
+    if (error)
+      goto check_hani;
+    error = TT_GSUB_Select_Feature(gsub,
+                                   FEATURE_vert,
+                                   script_index,
+                                   0xFFFF,
+                                   &feature_index);
+    if (error)
+    {
+      error = TT_GSUB_Select_Language(gsub,
+                                      LANGUAGE_JAN,
+                                      script_index,
+                                      &language_index,
+                                      &req_feature_index);
+      if (error)
+        goto check_hani;
+      error = TT_GSUB_Select_Feature(gsub,
+                                     FEATURE_vert,
+                                     script_index,
+                                     language_index,
+                                     &feature_index);
+      if (error)
+        goto check_hani;
+      else
+        goto Done;
+    }
+    else
+      goto Done;
+
+  check_hani:
+    error = TT_GSUB_Select_Script(gsub,
+                                  SCRIPT_hani,
+                                  &script_index);
+    if (error)
+      goto check_hang;
+    error = TT_GSUB_Select_Feature(gsub,
+                                   FEATURE_vert,
+                                   script_index,
+                                   0xFFFF,
+                                   &feature_index);
+    if (error)
+    {
+      error = TT_GSUB_Select_Language(gsub,
+                                      LANGUAGE_CHN,
+                                      script_index,
+                                      &language_index,
+                                      &req_feature_index);
+      if (error)
+        goto check_hang;
+      error = TT_GSUB_Select_Feature(gsub,
+                                     FEATURE_vert,
+                                     script_index,
+                                     language_index,
+                                     &feature_index);
+      if (error)
+        goto check_hang;
+      else
+        goto Done;
+    }
+    else
+      goto Done;
+
+  check_hang:
+    error = TT_GSUB_Select_Script(gsub,
+                                  SCRIPT_hang,
+                                  &script_index);
+    if (error)
+      goto Done;
+    error = TT_GSUB_Select_Feature(gsub,
+                                   FEATURE_vert,
+                                   script_index,
+                                   0xFFFF,
+                                   &feature_index);
+    if (error)
+    {
+      error = TT_GSUB_Select_Language(gsub,
+                                      LANGUAGE_KOR,
+                                      script_index,
+                                      &language_index,
+                                      &req_feature_index);
+      if (error)
+        goto Done;
+      error = TT_GSUB_Select_Feature(gsub,
+                                     FEATURE_vert,
+                                     script_index,
+                                     language_index,
+                                     &feature_index);
+    }
+
+  Done:
+    if (error)
+    {
+      warning("There is no data for vertical typesetting in GSUB table.");
+      has_gsub = False;
+    }
+
+    if (req_feature_index != 0xFFFF)
+      TT_GSUB_Add_Feature(gsub, req_feature_index, ALL_GLYPHS);
+    TT_GSUB_Add_Feature(gsub, feature_index, ALL_GLYPHS);
+
+    in.length = 1;
+    in.pos = 0;
+    in.string = in_string;
+    in.properties = NULL;
+
+    out.pos = 0;
+    out.allocated = 0;
+    out.string = NULL;
+    out.properties = NULL;
+  }
 }
 
 
 static TT_Error
-LoadTrueTypeChar(int idx,
+LoadTrueTypeChar(Font *fnt,
+                 int idx,
                  Boolean hint,
                  Boolean quiet)
 {
   TT_Error error;
   int flags;
 
-  
+
   flags = TTLOAD_SCALE_GLYPH;
   if (hint)
     flags |= TTLOAD_HINT_GLYPH;
-  
+
   error = TT_Load_Glyph(instance, glyph, idx, flags);
-  if (!error && apply_matrix)
+  if (!error)
+    error = TT_Get_Glyph_Big_Metrics(glyph, &metrics);
+  if (!error)
+    error = TT_Get_Glyph_Outline(glyph, &outline);
+  if (!error)
   {
-    TT_Get_Glyph_Outline(glyph, &outline);
-    TT_Transform_Outline(&outline, &matrix);
-    TT_Get_Outline_BBox(&outline, &bbox);
-    SetRasterArea(quiet);
+    if (fnt->efactor != 1.0 || fnt->slant != 0.0 )
+      TT_Transform_Outline(&outline, &matrix1);
+    if (fnt->rotate)
+      TT_Transform_Outline(&outline, &matrix2);
   }
+  if (!error)
+    error = TT_Get_Outline_BBox(&outline, &bbox); /* we need the non-
+                                                     grid-fitted bbox */
+  if (fnt->rotate)
+    TT_Translate_Outline(&outline,
+                         metrics.vertBearingY - bbox.xMin,
+                         -fnt->y_offset * ppem * 64);
+  if (!error)
+    error = TT_Get_Outline_BBox(&outline, &bbox);
+  if (!error)
+    SetRasterArea(quiet);
   return error;
 }
 
 
 Boolean
-TTFprocess(long Code,
+TTFprocess(Font *fnt,
+           long Code,
            byte **bitmap,
            int *width, int *height,
            int *hoff, int *voff,
@@ -343,8 +504,21 @@ TTFprocess(long Code,
   if (Code >= 0x10000)
     Num = Code & 0xFFFF;
   else
+  {
     Num = TT_Char_Index(char_map, Code);
-  if ((error = LoadTrueTypeChar(Num, hinting, quiet)) == TT_Err_Ok)
+    if (has_gsub)
+    {
+      in_string[0] = Num;
+      error = TT_GSUB_Apply_String(gsub, &in, &out);
+      if (error && error != TTO_Err_Not_Covered)
+        warning("Cannot get the vertical glyph form for glyph index %d.",
+                Num);
+      else
+        Num = out.string[0];
+    }
+  }
+
+  if ((error = LoadTrueTypeChar(fnt, Num, hinting, quiet)) == TT_Err_Ok)
   {
     memset(Bit.bitmap, 0, Bit.size);
     TT_Get_Glyph_Bitmap(glyph, &Bit, x_offset * 64, y_offset * 64);

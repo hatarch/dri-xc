@@ -1,11 +1,11 @@
 /****************************************************************************/
 /*                                                                          */
 /*  Erwin Dieterich,  15. 10. 1997                                          */
-/*                  - 06. 07. 1998                                          */
+/*                  - 15. 08. 1999                                          */
 /*                                                                          */
 /*  TT_ErrToString: translate error codes to character strings              */
 /*                                                                          */
-/*  This extension provides internationalised error strings from the        */
+/*  This extension provides internationalized error strings from the        */
 /*  various error messages. It uses the "gettext" package where available   */
 /*  or returns english/american message strings if not.                     */
 /*                                                                          */
@@ -19,13 +19,14 @@
 #ifndef FTXERR18_H
 #define FTXERR18_H
 
+#include "freetype.h"
+
 #ifdef __cplusplus
   extern "C" {
 #endif
 
-#include "freetype.h"
-
-TT_String*  TT_ErrToString18( TT_Error  i );
+  EXPORT_DEF
+  TT_String*  TT_ErrToString18( TT_Error  i );
 
 #ifdef __cplusplus
   }

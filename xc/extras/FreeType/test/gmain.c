@@ -7,7 +7,7 @@
  *  system-specific drivers, like 'gfs_os.c', which interface is
  *  described in the file 'gdriver.h'.
  *
- *  Copyright 1996-1998 by
+ *  Copyright 1996-1999 by
  *  David Turner, Robert Wilhelm, and Werner Lemberg.
  *
  *  This file is part of the FreeType project, and may only be used
@@ -18,8 +18,8 @@
  *
  ******************************************************************/
 
-#include "gmain.h"
 #include "gdriver.h"
+#include "gmain.h"
 
 #ifndef FAILURE
 #define FAILURE 0
@@ -463,6 +463,13 @@
     Goto_XY( x, y );
     Print_Str( string );
   }
+
+
+
+
+
+
+
 
 
 /* End */

@@ -4,7 +4,7 @@
  *
  *    Gasp table support API extension
  *
- *  Copyright 1996-1998 by
+ *  Copyright 1996-1999 by
  *  David Turner, Robert Wilhelm, and Werner Lemberg.
  *
  *  This file is part of the FreeType project, and may only be used
@@ -37,6 +37,7 @@ extern "C" {
   /* Note that this function will return TT_Err_Table_Missing if      */
   /* the font file doesn't contain any gasp table.                    */
 
+  EXPORT_DEF
   TT_Error  TT_Get_Face_Gasp_Flags( TT_Face    face,
                                     TT_UShort  point_size,
                                     TT_Bool*   grid_fit,

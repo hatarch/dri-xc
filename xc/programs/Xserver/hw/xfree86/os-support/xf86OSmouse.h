@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/xf86OSmouse.h,v 1.6 1999/06/05 15:55:31 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/xf86OSmouse.h,v 1.8 2000/02/10 22:33:43 dawes Exp $ */
 
 /*
  * Copyright (c) 1997-1999 by The XFree86 Project, Inc.
@@ -88,7 +88,7 @@ extern OSMouseInfoPtr xf86OSMouseInit(int flags);
  */
 
 typedef void (*PostMseEventProc)(InputInfoPtr pInfo, int buttons,
-			      int dx, int dy, int dz);
+			      int dx, int dy, int dz, int dw);
 typedef void (*MouseCommonOptProc)(InputInfoPtr pInfo);
 
 typedef struct _MouseDevRec {
@@ -116,6 +116,9 @@ typedef struct _MouseDevRec {
     Bool		chordMiddle;
     Bool		clearDTR;
     Bool		clearRTS;
+    Bool                flipXY;
+    int                 invX;
+    int                 invY;
     int			mouseFlags;	/* Flags to Clear after opening
 					 * mouse dev */
     int			truebuttons;	/* Arg to maintain before
@@ -123,6 +126,8 @@ typedef struct _MouseDevRec {
     int			resolution;
     int			negativeZ;
     int			positiveZ;
+    int			negativeW;
+    int			positiveW;
     pointer		buffer;		/* usually an XISBuffer* */
     int			protoBufTail;
     unsigned char	protoBuf[8];

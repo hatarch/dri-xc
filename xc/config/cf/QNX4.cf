@@ -1,6 +1,5 @@
-XCOMM platform:  $XFree86: xc/config/cf/QNX4.cf,v 1.1 1999/12/27 00:45:43 robin Exp $
+XCOMM platform:  $XFree86: xc/config/cf/QNX4.cf,v 1.2 2000/01/21 02:29:34 dawes Exp $
 
-#define NewInput		NO
 #define StripInstalledPrograms	NO
 #define BuildServer 		YES
 #define DoLoadableServer	NO     /* sorry, are u listenning QSSL? */

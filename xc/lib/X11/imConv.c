@@ -31,7 +31,7 @@ THE USE OR PERFORMANCE OF THIS SOFTWARE.
                                 fujiwara@a80.tech.yk.fujitsu.co.jp
 
 ******************************************************************/
-/* $XFree86: xc/lib/X11/imConv.c,v 1.18 1999/12/27 02:27:33 robin Exp $ */
+/* $XFree86: xc/lib/X11/imConv.c,v 1.22 2000/02/18 12:18:51 tsi Exp $ */
 
 #define NEED_EVENTS
 #include <stdio.h>
@@ -54,8 +54,14 @@ THE USE OR PERFORMANCE OF THIS SOFTWARE.
 #define	XLOOKUPSTRING XLookupString
 #endif
 
+#ifdef __STDC__
+#define Const const
+#else
+#define Const /**/
+#endif
+
 /* bit (1<<i) means character is in codeset i */
-unsigned int _Xlatin1[128] = {
+unsigned int Const _Xlatin1[128] = {
 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 
 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 
@@ -75,7 +81,7 @@ unsigned int _Xlatin1[128] = {
 };
 
 /* bit (1<<i) means character is in codeset i */
-unsigned int _Xlatin2[128] = {
+unsigned int Const _Xlatin2[128] = {
 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 
 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
@@ -95,7 +101,7 @@ unsigned int _Xlatin2[128] = {
 };
 
 /* maps Cyrillic keysyms to 8859-5 */
-unsigned char _Xcyrillic[] = {
+unsigned char Const _Xcyrillic[] = {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, /* 0x80 - */
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, /* 0x90 - */
@@ -115,7 +121,7 @@ unsigned char _Xcyrillic[] = {
 };
 
 /* maps Cyrillic keysyms to KOI8-R */
-unsigned char _Xkoi8_r[] =
+unsigned char Const _Xkoi8_r[] =
    {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -134,7 +140,7 @@ unsigned char _Xkoi8_r[] =
     0xf8, 0xf9, 0xfa, 0xfb, 0xfc, 0xfd, 0xfe, 0xff};
 
 /* maps Cyrillic keysyms to KOI8-U */
-unsigned char _Xkoi8_u[] =
+unsigned char Const _Xkoi8_u[] =
    {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -152,10 +158,10 @@ unsigned char _Xkoi8_u[] =
     0xf0, 0xf1, 0xf2, 0xf3, 0xf4, 0xf5, 0xf6, 0xf7, /* 15 */
     0xf8, 0xf9, 0xfa, 0xfb, 0xfc, 0xfd, 0xfe, 0xff};
 
-unsigned short _Xkoi8_size = sizeof _Xkoi8_r;
+unsigned short Const _Xkoi8_size = sizeof _Xkoi8_r;
 
 /* maps Greek keysyms to 8859-7 */
-unsigned char _Xgreek[] = {
+unsigned char Const _Xgreek[] = {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, /* 0x80 - */
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, /* 0x90 - */
@@ -175,7 +181,7 @@ unsigned char _Xgreek[] = {
 };
 
 
-static unsigned short keysym_to_unicode_1a1_1ff[] = {
+static unsigned short Const keysym_to_unicode_1a1_1ff[] = {
             0x0104, 0x02d8, 0x0141, 0x0000, 0x013d, 0x015a, 0x0000, /* 0x01a0-0x01a7 */
     0x0000, 0x0160, 0x015e, 0x0164, 0x0179, 0x0000, 0x017d, 0x017b, /* 0x01a8-0x01af */
     0x0000, 0x0105, 0x02db, 0x0142, 0x0000, 0x013e, 0x015b, 0x02c7, /* 0x01b0-0x01b7 */
@@ -190,7 +196,7 @@ static unsigned short keysym_to_unicode_1a1_1ff[] = {
     0x0159, 0x016f, 0x0000, 0x0000, 0x0000, 0x0000, 0x0163, 0x02d9  /* 0x01f8-0x01ff */
 };
 
-static unsigned short keysym_to_unicode_2a1_2fe[] = {
+static unsigned short Const keysym_to_unicode_2a1_2fe[] = {
             0x0126, 0x0000, 0x0000, 0x0000, 0x0000, 0x0124, 0x0000, /* 0x02a0-0x02a7 */
     0x0000, 0x0130, 0x0000, 0x011e, 0x0134, 0x0000, 0x0000, 0x0000, /* 0x02a8-0x02af */
     0x0000, 0x0127, 0x0000, 0x0000, 0x0000, 0x0000, 0x0125, 0x0000, /* 0x02b0-0x02b7 */
@@ -205,7 +211,7 @@ static unsigned short keysym_to_unicode_2a1_2fe[] = {
     0x011d, 0x0000, 0x0000, 0x0000, 0x0000, 0x016c, 0x015d          /* 0x02f8-0x02ff */
 };
 
-static unsigned short keysym_to_unicode_3a2_3fe[] = {
+static unsigned short Const keysym_to_unicode_3a2_3fe[] = {
                     0x0138, 0x0156, 0x0000, 0x0128, 0x013b, 0x0000, /* 0x03a0-0x03a7 */
     0x0000, 0x0000, 0x0112, 0x0122, 0x0166, 0x0000, 0x0000, 0x0000, /* 0x03a8-0x03af */
     0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x013c, 0x0000, /* 0x03b0-0x03b7 */
@@ -220,7 +226,7 @@ static unsigned short keysym_to_unicode_3a2_3fe[] = {
     0x0000, 0x0173, 0x0000, 0x0000, 0x0000, 0x0169, 0x016b          /* 0x03f8-0x03ff */
 };
 
-static unsigned short keysym_to_unicode_4a1_4df[] = {
+static unsigned short Const keysym_to_unicode_4a1_4df[] = {
             0x3002, 0x3008, 0x3009, 0x3001, 0x30fb, 0x30f2, 0x30a1, /* 0x04a0-0x04a7 */
     0x30a3, 0x03a5, 0x30a7, 0x30a9, 0x30e3, 0x30e5, 0x30e7, 0x30c3, /* 0x04a8-0x04af */
     0x30fc, 0x03a2, 0x30a4, 0x30a6, 0x30a8, 0x30aa, 0x30ab, 0x30ad, /* 0x04b0-0x04b7 */
@@ -231,7 +237,7 @@ static unsigned short keysym_to_unicode_4a1_4df[] = {
     0x30ea, 0x30eb, 0x30ec, 0x30ed, 0x30ef, 0x30f3, 0x309b, 0x309c  /* 0x04d8-0x04df */
 };
 
-static unsigned short keysym_to_unicode_5ac_5f2[] = {
+static unsigned short Const keysym_to_unicode_5ac_5f2[] = {
                                     0x060c, 0x0000, 0x0000, 0x0000, /* 0x05ac-0x05af */
     0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, /* 0x05b0-0x05b7 */
     0x0000, 0x0000, 0x0000, 0x061b, 0x0000, 0x0000, 0x0000, 0x061f, /* 0x05b8-0x05bf */
@@ -244,7 +250,7 @@ static unsigned short keysym_to_unicode_5ac_5f2[] = {
     0x0650, 0x0651, 0x0652                                          /* 0x05f0-0x05f7 */
 };
 
-static unsigned short keysym_to_unicode_6a1_6ff[] = {
+static unsigned short Const keysym_to_unicode_6a1_6ff[] = {
             0x0452, 0x0453, 0x0451, 0x0454, 0x0455, 0x0456, 0x0457, /* 0x06a0-0x06a7 */
     0x0458, 0x0459, 0x045a, 0x045b, 0x045c, 0x0000, 0x045e, 0x045f, /* 0x06a8-0x06af */
     0x2116, 0x0402, 0x0403, 0x0401, 0x0404, 0x0405, 0x0406, 0x0407, /* 0x06b0-0x06b7 */
@@ -259,7 +265,7 @@ static unsigned short keysym_to_unicode_6a1_6ff[] = {
     0x042c, 0x042d, 0x0417, 0x0428, 0x042d, 0x0429, 0x0427, 0x042a  /* 0x06f8-0x06ff */
 };
 
-static unsigned short keysym_to_unicode_7a1_7f9[] = {
+static unsigned short Const keysym_to_unicode_7a1_7f9[] = {
             0x0386, 0x0388, 0x0389, 0x038a, 0x03aa, 0x0000, 0x038c, /* 0x07a0-0x07a7 */
     0x038e, 0x03ab, 0x0000, 0x038f, 0x0000, 0x0000, 0x0385, 0x2015, /* 0x07a8-0x07af */
     0x0000, 0x03ac, 0x03ad, 0x03ae, 0x03af, 0x03ca, 0x0390, 0x03cc, /* 0x07b0-0x07b7 */
@@ -274,7 +280,7 @@ static unsigned short keysym_to_unicode_7a1_7f9[] = {
     0x03c8, 0x03c9                                                  /* 0x07f8-0x07ff */
 };
 
-static unsigned short keysym_to_unicode_8a4_8fe[] = {
+static unsigned short Const keysym_to_unicode_8a4_8fe[] = {
                                     0x2320, 0x2321, 0x0000, 0x231c, /* 0x08a0-0x08a7 */
     0x231d, 0x231e, 0x231f, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, /* 0x08a8-0x08af */
     0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, /* 0x08b0-0x08b7 */
@@ -289,7 +295,7 @@ static unsigned short keysym_to_unicode_8a4_8fe[] = {
     0x0000, 0x0000, 0x0000, 0x2190, 0x2191, 0x2192, 0x2193          /* 0x08f8-0x08ff */
 };
 
-static unsigned short keysym_to_unicode_9df_9f8[] = {
+static unsigned short Const keysym_to_unicode_9df_9f8[] = {
                                                             0x2422, /* 0x09d8-0x09df */
     0x2666, 0x25a6, 0x2409, 0x240c, 0x240d, 0x240a, 0x0000, 0x0000, /* 0x09e0-0x09e7 */
     0x240a, 0x240b, 0x2518, 0x2510, 0x250c, 0x2514, 0x253c, 0x2500, /* 0x09e8-0x09ef */
@@ -297,7 +303,7 @@ static unsigned short keysym_to_unicode_9df_9f8[] = {
     0x2502                                                          /* 0x09f8-0x09ff */
 };
 
-static unsigned short keysym_to_unicode_aa1_afe[] = {
+static unsigned short Const keysym_to_unicode_aa1_afe[] = {
             0x2003, 0x2002, 0x2004, 0x2005, 0x2007, 0x2008, 0x2009, /* 0x0aa0-0x0aa7 */
     0x200a, 0x2014, 0x2013, 0x0000, 0x0000, 0x0000, 0x2026, 0x2025, /* 0x0aa8-0x0aaf */
     0x2153, 0x2154, 0x2155, 0x2156, 0x2157, 0x2158, 0x2159, 0x215a, /* 0x0ab0-0x0ab7 */
@@ -314,7 +320,7 @@ static unsigned short keysym_to_unicode_aa1_afe[] = {
 
 /* none of the APL keysyms match the Unicode characters */
 
-static unsigned short keysym_to_unicode_cdf_cfa[] = {
+static unsigned short Const keysym_to_unicode_cdf_cfa[] = {
                                                             0x2017, /* 0x0cd8-0x0cdf */
     0x05d0, 0x05d1, 0x05d2, 0x05d3, 0x05d4, 0x05d5, 0x05d6, 0x05d7, /* 0x0ce0-0x0ce7 */
     0x05d8, 0x05d9, 0x05da, 0x05db, 0x05dc, 0x05dd, 0x05de, 0x05df, /* 0x0ce8-0x0cef */
@@ -322,7 +328,7 @@ static unsigned short keysym_to_unicode_cdf_cfa[] = {
     0x05e8, 0x05e9, 0x05ea                                          /* 0x0cf8-0x0cff */
 };
 
-static unsigned short keysym_to_unicode_da1_df9[] = {
+static unsigned short Const keysym_to_unicode_da1_df9[] = {
             0x0e01, 0x0e02, 0x0e03, 0x0e04, 0x0e05, 0x0e06, 0x0e07, /* 0x0da0-0x0da7 */
     0x0e08, 0x0e09, 0x0e0a, 0x0e0b, 0x0e0c, 0x0e0d, 0x0e0e, 0x0e0f, /* 0x0da8-0x0daf */
     0x0e10, 0x0e11, 0x0e12, 0x0e13, 0x0e14, 0x0e15, 0x0e16, 0x0e17, /* 0x0db0-0x0db7 */
@@ -337,7 +343,7 @@ static unsigned short keysym_to_unicode_da1_df9[] = {
     0x0e58, 0x0e59                                                  /* 0x0df8-0x0dff */
 };
 
-static unsigned short keysym_to_unicode_ea0_eff[] = {
+static unsigned short Const keysym_to_unicode_ea0_eff[] = {
     0x0000, 0x1101, 0x1101, 0x11aa, 0x1102, 0x11ac, 0x11ad, 0x1103, /* 0x0ea0-0x0ea7 */
     0x1104, 0x1105, 0x11b0, 0x11b1, 0x11b2, 0x11b3, 0x11b4, 0x11b5, /* 0x0ea8-0x0eaf */
     0x11b6, 0x1106, 0x1107, 0x1108, 0x11b9, 0x1109, 0x110a, 0x110b, /* 0x0eb0-0x0eb7 */
@@ -352,11 +358,11 @@ static unsigned short keysym_to_unicode_ea0_eff[] = {
     0x11eb, 0x0000, 0x11f9, 0x0000, 0x0000, 0x0000, 0x0000, 0x20a9, /* 0x0ef8-0x0eff */
 };
 
-static unsigned short keysym_to_unicode_13bc_13be[] = {
+static unsigned short Const keysym_to_unicode_13bc_13be[] = {
                                     0x0152, 0x0153, 0x0178          /* 0x13b8-0x13bf */
 };
 
-static unsigned short keysym_to_unicode_20a0_20ac[] = {
+static unsigned short Const keysym_to_unicode_20a0_20ac[] = {
     0x20a0, 0x20a1, 0x20a2, 0x20a3, 0x20a4, 0x20a5, 0x20a6, 0x20a7, /* 0x20a0-0x20a7 */
     0x20a8, 0x20a9, 0x20aa, 0x20ab, 0x20ac                          /* 0x20a8-0x20af */
 };
@@ -451,7 +457,7 @@ static struct CodesetRec CodesetTable[] = {
     {sLatin7,	"ISO8859-13",	"\033-?"},/* Baltic Rim */
     {sLatin8	"ISO8859-14",	"\033-?"},/* Celtic */
 #endif
-    {sUTF8,	"utf8",		"\033%B"},
+    {sUTF8,	"UTF-8",	"\033%G"},
     /* Non-standard */
     {sKoi8_r,	"KOI8-R", "\033%/1\200\210koi8-r\002"},
     {sKoi8_u,	"KOI8-U", "\033%/1\200\211koi8-u\002"},
@@ -469,151 +475,66 @@ static struct CodesetRec CodesetTable[] = {
 
 #define NUM_CODESETS sizeof CodesetTable / sizeof CodesetTable[0]
 
+/*
+ * Given the encoding name of a locale, returns the corresponding codeset
+ * in two formats:
+ *   - If cset_set is not NULL, *cset_ret is set to the corresponding
+ *     struct CodesetRec *.
+ *   - A pointer to the corresponding constant locale_code is returned.
+ * If the encoding name is not known, ISO-8859-1 is used as a fallback;
+ * thus the returned pointers are never NULL.
+ */
+unsigned long Const *
+#if NeedFunctionPrototypes
+_XimGetLocaleCode (
+    _Xconst char*	encoding_name,
+    XPointer*		cset_ret)
+#else
+_XimGetLocaleCode (name, cset_ret)
+    _Xconst char*	encoding_name;
+    XPointer*		cset_ret;
+#endif
+{
+    int i;
+    struct CodesetRec* cset = &CodesetTable[0]; /* ISO8859-1 */
+  
+    if (encoding_name) {
+        for (i = 0; i < NUM_CODESETS; i++) {
+            if (strcmp (encoding_name, CodesetTable[i].locale_name) == 0) {
+                cset = &CodesetTable[i];
+                break;
+            }
+        }
+    }
+  
+    if (cset_ret)
+        *cset_ret = (XPointer) cset;
+    return &(cset->locale_code);
+}
+
 #ifndef XK_emdash
 #define XK_emdash 0xaa9
 #endif
 
-
-/* ================================================================ */
 /*
-File:	ConvertUTF.C
-Author: Mark E. Davis
-Copyright (C) 1994 Taligent, Inc. All rights reserved.
-
-This code is copyrighted. Under the copyright laws, this code may not
-be copied, in whole or part, without prior written consent of Taligent. 
-
-Taligent grants the right to use or reprint this code as long as this
-ENTIRE copyright notice is reproduced in the code or reproduction.
-The code is provided AS-IS, AND TALIGENT DISCLAIMS ALL WARRANTIES,
-EITHER EXPRESS OR IMPLIED, INCLUDING, BUT NOT LIMITED TO IMPLIED
-WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE.  IN
-NO EVENT WILL TALIGENT BE LIABLE FOR ANY DAMAGES WHATSOEVER (INCLUDING,
-WITHOUT LIMITATION, DAMAGES FOR LOSS OF BUSINESS PROFITS, BUSINESS
-INTERRUPTION, LOSS OF BUSINESS INFORMATION, OR OTHER PECUNIARY
-LOSS) ARISING OUT OF THE USE OR INABILITY TO USE THIS CODE, EVEN
-IF TALIGENT HAS BEEN ADVISED OF THE POSSIBILITY OF SUCH DAMAGES.
-BECAUSE SOME STATES DO NOT ALLOW THE EXCLUSION OR LIMITATION OF
-LIABILITY FOR CONSEQUENTIAL OR INCIDENTAL DAMAGES, THE ABOVE
-LIMITATION MAY NOT APPLY TO YOU.
-
-RESTRICTED RIGHTS LEGEND: Use, duplication, or disclosure by the
-government is subject to restrictions as set forth in subparagraph
-(c)(l)(ii) of the Rights in Technical Data and Computer Software
-clause at DFARS 252.227-7013 and FAR 52.227-19.
-
-This code may be protected by one or more U.S. and International
-Patents.
-
-TRADEMARKS: Taligent and the Taligent Design Mark are registered
-trademarks of Taligent, Inc.
-*/
-/* ================================================================ */
-
-#define kReplacementCharacter	0x0000FFFDUL
-#define kMaximumUCS2		0x0000FFFFUL
-#define kMaximumUCS4		0x7FFFFFFFUL
-
-typedef enum {
-	ok, 				/* conversion successful */
-	sourceExhausted,	/* partial character in source, but hit end */
-	targetExhausted		/* insuff. room in target for conversion */
-} ConversionResult;
-
-#define halfShift		10
-#define halfBase		0x0010000UL
-#define halfMask		0x3FFUL
-#define kSurrogateHighStart	0xD800UL
-#define kSurrogateHighEnd	0xDBFFUL
-#define kSurrogateLowStart	0xDC00UL
-#define kSurrogateLowEnd	0xDFFFUL
-
-typedef unsigned int UCS4; /* wchar_t, but on AIX, SunOS wchar_t is 16 bits */
-typedef unsigned char UTF8;
-
-#if 0
-static UCS4 offsetsFromUTF8[6] = {
-	0x00000000UL, 0x00003080UL, 0x000E2080UL,
- 	0x03C82080UL, 0xFA082080UL, 0x82082080UL
-};
-
-static char bytesFromUTF8[256] = {
-	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-	1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
-	2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2, 3,3,3,3,3,3,3,3,4,4,4,4,5,5,5,5
-};
-#endif
-
-static UTF8 firstByteMark[7] = {
-	0x00, 0x00, 0xC0, 0xE0, 0xF0, 0xF8, 0xFC
-};
-
-static ConversionResult	ConvertUCS4toUTF8 (
-	UCS4** sourceStart, UCS4* sourceEnd, 
-	UTF8** targetStart, UTF8* targetEnd)
-{
-	ConversionResult result = ok;
-	register UCS4* source = *sourceStart;
-	register UTF8* target = *targetStart;
-	while (source < sourceEnd) {
-		register UCS4 ch;
-		register unsigned short bytesToWrite = 0;
-		register const UCS4 byteMask = 0xBF;
-		register const UCS4 byteMark = 0x80; 
-		ch = *source++;
-		if (ch >= kSurrogateHighStart && ch <= kSurrogateHighEnd
-				&& source < sourceEnd) {
-			register UCS4 ch2 = *source;
-			if (ch2 >= kSurrogateLowStart && ch2 <= kSurrogateLowEnd) {
-				ch = ((ch - kSurrogateHighStart) << halfShift)
-					+ (ch2 - kSurrogateLowStart) + halfBase;
-				++source;
-			};
-		};
-		if (ch < 0x80) {		bytesToWrite = 1;
-		} else if (ch < 0x800) {	bytesToWrite = 2;
-		} else if (ch < 0x10000) {	bytesToWrite = 3;
-		} else if (ch < 0x200000) {	bytesToWrite = 4;
-		} else if (ch < 0x4000000) {	bytesToWrite = 5;
-		} else if (ch <= kMaximumUCS4){	bytesToWrite = 6;
-		} else {			bytesToWrite = 2;
-						ch = kReplacementCharacter;
-		}; /* I wish there were a smart way to avoid this conditional */
-		
-		target += bytesToWrite;
-		if (target > targetEnd) {
-			target -= bytesToWrite; result = targetExhausted; break;
-		};
-		switch (bytesToWrite) {	/* note: code falls through cases! */
-		case 6:	*--target = (ch | byteMark) & byteMask; ch >>= 6;
-		case 5:	*--target = (ch | byteMark) & byteMask; ch >>= 6;
-		case 4:	*--target = (ch | byteMark) & byteMask; ch >>= 6;
-		case 3:	*--target = (ch | byteMark) & byteMask; ch >>= 6;
-		case 2:	*--target = (ch | byteMark) & byteMask; ch >>= 6;
-		case 1:	*--target =  ch | firstByteMark[bytesToWrite];
-		};
-		target += bytesToWrite;
-	};
-	*sourceStart = source;
-	*targetStart = target;
-	return result;
-}
-
+ * Returns the locale dependent representation of a keysym.
+ * The locale's encoding is passed in form of its locale_code.
+ * The resulting multi-byte sequence is placed starting at buf (a buffer
+ * with nbytes bytes, nbytes should be >= 8) and is NUL terminated.
+ * Returns the length of the resulting multi-byte sequence, excluding the
+ * terminating NUL byte. Return 0 if the keysym is not representable in the
+ * locale,
+ */
 /*ARGSUSED*/
 int 
 #if NeedFunctionPrototypes
-_XGetCharCode (
-     unsigned long locale_code,
-     KeySym 		keysym,
-     unsigned char*	buf,
-     int 		nbytes)
+_XimGetCharCode (
+    unsigned long locale_code,
+    KeySym 		keysym,
+    unsigned char*	buf,
+    int 		nbytes)
 #else
-_XGetCharCode (locale_code, keysym, buf, nbytes)
+_XimGetCharCode (locale_code, keysym, buf, nbytes)
     unsigned long locale_code;
     KeySym keysym;
     unsigned char *buf;
@@ -623,18 +544,53 @@ _XGetCharCode (locale_code, keysym, buf, nbytes)
     unsigned long kset;
     int	count,isLatin1;
 
+    if ( keysym == NoSymbol )
+	return 0;
+
     if (locale_code == sUTF8) {
-	unsigned int ucs4[2];
-	unsigned int* ucs4vec[1];
-	unsigned char* utf8vec[1];
-
-	ucs4[0] = keysym_to_ucs4 (keysym);
-	ucs4[1] = 0;
-	ucs4vec[0] = ucs4;
-	utf8vec[0] = buf;
-
-	(void) ConvertUCS4toUTF8 (ucs4vec, &ucs4[1], utf8vec, &buf[nbytes]);
-	return (strlen ((char*) buf));
+        unsigned int ucs4 = keysym_to_ucs4 (keysym);
+        int count;
+        if (ucs4 < 0x80)
+            count = 1;
+        else if (ucs4 < 0x800)
+            count = 2;
+        else if (ucs4 < 0x10000)
+            count = 3;
+        else if (ucs4 < 0x200000)
+            count = 4;
+        else if (ucs4 < 0x4000000)
+            count = 5;
+        else if (ucs4 <= 0x7fffffff)
+            count = 6;
+        else {
+            fprintf(stderr, "bug in keysym_to_ucs4: 0x%04x\n", ucs4);
+            return 0;
+        }
+        if (nbytes <= count) {
+            fprintf(stderr, "_XimGetCharCode buffer too small\n");
+            return 0;
+        }
+        switch (count) { /* note: code falls through cases! */
+            case 6:
+                buf[5] = 0x80 | (ucs4 & 0x3f);
+                ucs4 = ucs4 >> 6; ucs4 |= 0x4000000;
+            case 5:
+                buf[4] = 0x80 | (ucs4 & 0x3f);
+                ucs4 = ucs4 >> 6; ucs4 |= 0x200000;
+            case 4:
+                buf[3] = 0x80 | (ucs4 & 0x3f);
+                ucs4 = ucs4 >> 6; ucs4 |= 0x10000;
+            case 3:
+                buf[2] = 0x80 | (ucs4 & 0x3f);
+                ucs4 = ucs4 >> 6; ucs4 |= 0x800;
+            case 2:
+                buf[1] = 0x80 | (ucs4 & 0x3f);
+                ucs4 = ucs4 >> 6; ucs4 |= 0xc0;
+            case 1:
+                buf[0] = ucs4;
+        }
+	buf[count]= '\0';
+        return count;
     }
 
     kset = locale_code&0xffffff;
@@ -642,9 +598,7 @@ _XGetCharCode (locale_code, keysym, buf, nbytes)
     isLatin1 = ((keysym&0xffffff00)==0);
     count = 0;
 
-    if ( keysym == NoSymbol )
-	return 0;
-    else if ((keysym >> 8) == kset) {
+    if ((keysym >> 8) == kset) {
 	count = 1;
 	switch (kset) {
 	case sKana:
@@ -821,34 +775,28 @@ _XimLookupMBText(ic, event, buffer, nbytes, keysym, status)
     int count, local_count;
     KeySym symbol;
     struct CodesetRec *cset;
-    int i;
     Status	dummy;
     Xim	im = (Xim)ic->core.im;
     XLCd lcd = im->core.lcd;
     unsigned char local_buf[BUF_SIZE];
     unsigned char look[BUF_SIZE];
 
-
     /* force a latin-1 lookup for compatibility */
     count = XLOOKUPSTRING(event, (char *)buffer, nbytes, &symbol, status);
     if (keysym != NULL) *keysym = symbol;
     if ((nbytes == 0) || (symbol == NoSymbol)) return count;
 
-    for (cset = NULL, i = 0; i < NUM_CODESETS; i++) {
-	if (strcmp (XLC_PUBLIC(lcd,encoding_name), CodesetTable[i].locale_name) == 0) {
-	    cset = &CodesetTable[i];
-	    break;
-	}
-    }
+    _XimGetLocaleCode(XLC_PUBLIC(lcd,encoding_name), (XPointer *) &cset);
+    
     if ((count == 0 && cset != NULL) || 
 	(count == 1 && (symbol > 0x7f && symbol < 0xff00) && 
-	 cset != NULL && cset->locale_code != 0)) {
-	if ((count = _XGetCharCode(cset->locale_code, symbol,
-				   look, sizeof look))) {
+	 cset->locale_code != 0)) {
+	if ((count = _XimGetCharCode(cset->locale_code, symbol,
+                                     look, sizeof look))) {
 	    strcpy((char*) local_buf, cset->escape_seq);
 	    local_count = strlen(cset->escape_seq);
-	    local_buf[local_count] = look[0];
-	    local_count++;
+	    strncpy((char *)(&local_buf[local_count]), (char *)look, count);
+	    local_count += local_count;
 	    local_buf[local_count] = '\0';
 	    if ((count = im->methods->ctstombs(ic->core.im,
 				(char*) local_buf, local_count,
@@ -885,7 +833,6 @@ _XimLookupWCText(ic, event, buffer, nbytes, keysym, status)
     int count, local_count;
     KeySym symbol;
     struct CodesetRec *cset;
-    int i;
     Status	dummy;
     Xim	im = (Xim)ic->core.im;
     XLCd lcd = im->core.lcd;
@@ -897,21 +844,17 @@ _XimLookupWCText(ic, event, buffer, nbytes, keysym, status)
     if (keysym != NULL) *keysym = symbol;
     if ((nbytes == 0) || (symbol == NoSymbol)) return count;
 
-    for (cset = NULL, i = 0; i < NUM_CODESETS; i++) {
-	if (strcmp (XLC_PUBLIC(lcd,encoding_name), CodesetTable[i].locale_name) == 0) {
-	    cset = &CodesetTable[i];
-	    break;
-	}
-    }
+    _XimGetLocaleCode(XLC_PUBLIC(lcd,encoding_name), (XPointer *) &cset);
+    
     if ((count == 0 && cset != NULL) ||
-	(count == 1 && (symbol > 0x7f && symbol < 0xff00) && 
-	 cset != NULL && cset->locale_code != 0)) {
-	if ((count = _XGetCharCode(cset->locale_code, symbol,
-				   look, sizeof look))) {
+	(count == 1 && (symbol > 0x7f && symbol < 0xff00) &&
+	 cset->locale_code != 0)) {
+	if ((count = _XimGetCharCode(cset->locale_code, symbol,
+                                     look, sizeof look))) {
 	    strcpy((char*) local_buf, cset->escape_seq);
 	    local_count = strlen(cset->escape_seq);
-	    local_buf[local_count] = look[0];
-	    local_count++;
+	    strncpy((char *)(&local_buf[local_count]), (char *)look, count);
+	    local_count += count;
 	    local_buf[local_count] = '\0';
 	    if ((count = im->methods->ctstowcs(ic->core.im,
 				(char*) local_buf, local_count,

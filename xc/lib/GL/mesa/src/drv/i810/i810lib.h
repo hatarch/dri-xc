@@ -23,38 +23,38 @@
  *
  */
 
-/* $Id$ */
-
 #ifndef I810LIB_INC
 #define I810LIB_INC
 
 #include <stdio.h>
 
-#include "i810common.h"
-#include "i810buf.h"
 #include "i810context.h"
 #include "mm.h"
 #include "i810log.h"
-#include "i810dma.h"
 
-#ifndef MESA31
-#error "The I810 driver now requires Mesa 3.1 or higher"
-#endif
 
-extern struct i810_dest_buffer *i810DB;
-extern i810ContextPtr i810Ctx;
-extern int i810In3DContext;
+struct i810_mem_range {
+   unsigned long Start;
+   unsigned long End;
+   unsigned long Size;
+};
+
+struct i810_batch_buffer;
+
+struct i810_ring_buffer {
+   int tail_mask;
+   struct i810_mem_range mem;
+   char *virtual_start;
+   int head;
+   int tail;
+   int space;
+   int synced;
+};
 
 typedef struct {
    /* logging stuff */
    GLuint logLevel;
    FILE *logFile;
-
-   /* dma stuff */
-   GLuint dmaDriver;	
-   GLuint dmaSize;
-   GLuint dmaAdr;
-   GLuint cmdSize;
 
    /* bookkeeping for texture swaps */
    GLuint dma_buffer_age;
@@ -73,37 +73,28 @@ typedef struct {
    GLuint c_lines;
    GLuint c_drawWaits;
    GLuint c_textureSwaps;
-   GLuint c_signals;
    GLuint c_dmaFlush;
    GLuint c_overflows;
+
+   GLuint c_ringlost;
+   GLuint c_texlost;
+   GLuint c_ctxlost;
 	
    GLuint hardwareWentIdle;	/* cleared each swapbuffers, set if a
 				   waitfordmacompletion ever exited
 				   without having to wait */
 
-   /* Primitive managment (like warpSerie) */
-   GLuint prim_start;
-   GLuint prim_dwords;
+   unsigned char *texVirtual;
 
-   /* card == dcache
-    * sysmem == normal gart memory
-    */
-   memHeap_t *cardHeap;
-   memHeap_t *sysmemHeap;
-   unsigned char *sysmemVirtual;
-
-   i810BatchBuffer	*dma_buffer;
+   
+   struct i810_batch_buffer *dma_buffer;
+   struct i810_ring_buffer LpRing;
+   unsigned char *MMIOBase;
 
 } i810Glx_t;
 
 extern i810Glx_t	i810glx;
 
-int	i810_usec( void );
-void i810LibInit();
-void i810SoftReset();
-
-int i810MakeCurrent(i810ContextPtr ctx, struct i810_dest_buffer *buf);
-void i810LoadTexturePalette(unsigned short *pal, int start, int len);
 
 #define I810PACKCOLOR1555(r,g,b,a) \
   ((((r) & 0xf8) << 7) | (((g) & 0xf8) << 2) | (((b) & 0xf8) >> 3) | \
@@ -118,15 +109,17 @@ void i810LoadTexturePalette(unsigned short *pal, int start, int len);
 
 #include "i810_3d_reg.h"
 
-static __inline__ GLuint i810PackColor(GLubyte r, GLubyte g, 
+static __inline__ GLuint i810PackColor(GLuint format, 
+				       GLubyte r, GLubyte g, 
 				       GLubyte b, GLubyte a)
 {
-  switch (i810DB->Format) {
+  switch (format) {
   case DV_PF_555:
     return I810PACKCOLOR1555(r,g,b,a);
   case DV_PF_565:
     return I810PACKCOLOR565(r,g,b);
   default:
+     fprintf(stderr, "unknown format %d\n", (int)format);
     return 0;
   }
 }

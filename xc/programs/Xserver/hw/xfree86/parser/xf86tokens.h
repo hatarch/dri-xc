@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/parser/xf86tokens.h,v 1.13 1999/12/13 23:52:58 robin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/parser/xf86tokens.h,v 1.14 2000/01/26 02:00:52 alanh Exp $ */
 /* 
  * 
  * Copyright (c) 1997  Metro Link Incorporated
@@ -58,6 +58,7 @@ typedef enum {
     DASH,
     COMMA,
     OPTION,
+    COMMENT,
 
     /* Frequency units */
     HRZ,

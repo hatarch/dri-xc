@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/parser/xf86Optrec.h,v 1.6 1999/06/05 15:55:32 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/parser/xf86Optrec.h,v 1.7 2000/01/26 02:00:51 alanh Exp $ */
 /* 
  * 
  * Copyright (c) 1997  Metro Link Incorporated
@@ -53,6 +53,7 @@ typedef struct
 	char *opt_name;
 	char *opt_val;
 	int opt_used;
+	char *opt_comment;
 }
 XF86OptionRec, *XF86OptionPtr;
 

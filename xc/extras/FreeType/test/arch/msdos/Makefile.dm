@@ -32,10 +32,21 @@ CFLAGS = -Wall -ansi -O2 -g $(INCDIRS)
 # full-screen MSDOS driver
 GDRIVER = $(ARCH)/gfs_dos.c
 
-SRC = ftlint.c fttimer.c ftview.c ftzoom.c ftdump.c ftstring.c \
-      common.c
+SRC = arabic.c \
+      common.c \
+      ftdump.c \
+      fterror.c \
+      ftlint.c \
+      ftmetric.c \
+      ftsbit.c \
+      ftstring.c \
+      ftstrpnm.c \
+      ftstrtto.c \
+      fttimer.c \
+      ftview.c \
+      ftzoom.c
 
-GSRC = gmain.c display.c $(GDRIVER)
+GSRC = gmain.c display.c blitter.c $(GDRIVER)
 GOBJ = $(GSRC:.c=.o)
 
 
@@ -46,8 +57,17 @@ GOBJ = $(GSRC:.c=.o)
 	$(CC) $(CFLAGS) -o $@ @$(mktmp $(&:t"\n")\n)
 
 
-EXEFILES = ftview.exe ftlint.exe fttimer.exe ftdump.exe \
-           ftstring.exe ftzoom.exe
+EXEFILES = ftdump.exe \
+           fterror.exe \
+           ftlint.exe \
+           ftmetric.exe \
+           ftsbit.exe \
+           ftstring.exe \
+           ftstrpnm.exe \
+           ftstrtto.exe \
+           fttimer.exe \
+           ftview.exe \
+           ftzoom.exe
 
 .PHONY: all debug freetype freetype_debug \
         clean distclean do_clean do_distclean depend
@@ -77,6 +97,10 @@ ftlint.exe: ftlint.o common.o $(LIBDIR)/libttf.a
 ftdump.exe: ftdump.o common.o $(LIBDIR)/libttf.a
 ftstring.exe: $(GOBJ) ftstring.o common.o $(LIBDIR)/libttf.a
 fttimer.exe: $(GOBJ) fttimer.o common.o $(LIBDIR)/libttf.a
+ftstrpnm.exe: ftstrpnm.o common.o $(LIBDIR)/libttf.a
+ftsbit.exe: ftsbit.o common.o $(LIBDIR)/libttf.a
+ftmetric.exe: ftmetric.o common.o $(LIBDIR)/libttf.a
+ftstrtto.exe: $(GOBJ) ftstrtto.o common.o arabic.o $(LIBDIR)/libttf.a
 
 
 clean: do_clean
@@ -103,7 +127,7 @@ do_distclean:
 do_clean:
 -[
 	del *.o
-	del arch\msdos\gfs_dos.o
+	del $(ARCH)\gfs_dos.o
 ]
 
 #depend: $(SRC) $(GSRC)

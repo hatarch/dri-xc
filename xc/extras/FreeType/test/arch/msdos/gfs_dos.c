@@ -5,7 +5,7 @@
  *  This is the driver for fullscreen Dos display, used by the
  *  graphics utility of the FreeType test suite.
  *
- *  Copyright 1996-1998 by
+ *  Copyright 1996-1999 by
  *  David Turner, Robert Wilhelm, and Werner Lemberg.
  *
  *  This file is part of the FreeType project, and may only be used
@@ -16,13 +16,17 @@
  *
  ******************************************************************/
 
-#include "gdriver.h"
-#include "gmain.h"
-#include "gevents.h"
-
 #include <stdio.h>
 #include <stdlib.h>
+#if defined( __STDC__ ) || defined( __TURBOC__ )
+#include <string.h>
+#else
 #include <memory.h>
+#endif
+
+#include "gdriver.h"
+#include "gevents.h"
+#include "gmain.h"
 
 
 /* The following #ifdef are used to define the following macros :          */
@@ -51,22 +55,65 @@
 #ifdef __DJGPP__
 
 #define DJGPP2
+#undef __STRICT_ANSI__
 #include <bios.h>
 #include <conio.h>
 #include <sys/movedata.h>
-#define int86   _int86
+#define int86( a, b, c )  int86( a, b, c )
 #define reg_ax  regs.x.ax
 
 #endif
 
-/* ---- Borland C 3.1 dos support ---------------------------------------- */
+/* ---- Microsoft C compilers support ------------------------------------ */
 
-#ifdef __BORLANDC__
+#if defined( M_I86 ) || defined( _M_I86 )
 
-#include <dos.h>                     /* Includes the declaration of int86  */
+#include <dos.h>
+#include <conio.h>
 
 #define reg_ax  regs.x.ax
 
+#ifdef _M_I86  /* a recent compiler, which do not pollute name spaces */
+#define getch()           _getch()
+#define REGS              _REGS
+#define int86( a, b, c )  _int86( a, b, c )
+#endif
+
+#ifndef MK_FP
+#ifdef _MK_FP
+#define MK_FP( seg, ofs )  _MK_FP( seg, ofs )
+#else
+#ifndef _M_I86  /* old versions */
+#define __far  _far
+#endif
+#define MK_FP( seg, offset )  (void __far *)( ((unsigned long)seg << 16) + \
+                                            (unsigned long)(unsigned)offset )
+#endif /* _MK_FP */
+#endif /* MK_FP */
+
+#endif /* Microsoft compilers */
+
+/* ---- Borland C compiler support --------------------------------------- */
+
+#ifdef __TURBOC__
+#ifdef __STDC__
+#error "MK_FP is incompatible with ANSI mode. Use the `-A-' switch."
+#endif
+
+#include <dos.h>                     /* Includes the declaration of int86  */
+#include <conio.h>                   /* for getch                          */
+
+#define reg_ax  regs.x.ax
+#define int86( a, b, c )  int86( a, b, c )
+
+#endif
+
+/* ---- Phar Lap 286|DOS extender support -------------------------------- */
+
+#ifdef DOSX286
+/* The symbol DOSX286 must be specified on the command line. */
+
+#include <phapi.h>
 #endif
 
 /* ---- EMX/Dos compiler support ----------------------------------------- */
@@ -99,7 +146,7 @@
 
 
 #if !defined( reg_ax ) || !defined( int86 )
-#error Your compiler is not (yet) supported.  Check the source file!
+#error "Your compiler is not (yet) supported.  Check the source file!"
 #endif
 
 
@@ -180,12 +227,22 @@
       return 0;                 /* failure */
     }
 
-#ifdef __EMX__
+#if defined( __EMX__ )
     Vio = _memaccess( 0xA0000, 0xAFFFF, 1 );
 #elif defined( DJGPP1 ) || defined( DJGPP2 )
     Vio = (char *)0xA0000;
 #elif defined( __WATCOMC__ ) && defined( __386__ )
     Vio = (char *)0xA0000;
+#elif defined( DOSX286 )
+    {
+      unsigned short  sel;
+
+
+      if ( DosMapRealSeg( 0xA000, (long)vio_ScanLineWidth*vio_Height, &sel ) )
+        return 0;                 /* failure */
+
+      Vio = (char*)MK_FP( sel, 0 );
+    }
 #else
     Vio = (char*)MK_FP( 0xA000, 0 );
 #endif
@@ -203,6 +260,15 @@
 
     reg_ax = 0x3;
     int86( 0x10, &regs, &regs );
+
+#ifdef DOSX286
+
+#ifndef FP_SEG
+#define FP_SEG(fp)  (*((unsigned __far *)&(fp) + 1))
+#endif
+
+    DosFreeSeg( FP_SEG( Vio ) );
+#endif
 
     return 1;                   /* success */
   }

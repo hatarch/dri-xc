@@ -4,7 +4,7 @@
  *
  *    TrueType Open common table support.
  *
- *  Copyright 1996-1998 by
+ *  Copyright 1996-1999 by
  *  David Turner, Robert Wilhelm, and Werner Lemberg.
  *
  *  This file is part of the FreeType project, and may only be used
@@ -53,11 +53,14 @@
 
     ls->FeatureIndex = NULL;
 
-    if ( ALLOC_ARRAY( ls->FeatureIndex, count, TT_UShort ) )
+    if ( ALLOC_ARRAY( ls->FeatureIndex, count, UShort ) )
       return error;
 
     if ( ACCESS_Frame( count * 2L ) )
+    {
+      FREE( ls->FeatureIndex );
       return error;
+    }
 
     fi = ls->FeatureIndex;
 
@@ -72,12 +75,11 @@
 
   static void  Free_LangSys( TTO_LangSys*  ls )
   {
-    if ( ls->FeatureIndex )
-      FREE( ls->FeatureIndex );
+    FREE( ls->FeatureIndex );
   }
 
 
-  /* Script */  
+  /* Script */
 
   static TT_Error  Load_Script( TTO_Script*  s,
                                 PFace        input )
@@ -119,23 +121,32 @@
     }
 
     if ( ACCESS_Frame( 2L ) )
-      return error;
+      goto Fail2;
 
     count = s->LangSysCount = GET_UShort();
+
+    /* safety check; otherwise the official handling of TrueType Open
+       fonts won't work */
+
+    if ( s->LangSysCount == 0 && s->DefaultLangSys.FeatureCount == 0 )
+    {
+      error = TTO_Err_Invalid_SubTable;
+      goto Fail2;
+    }
 
     FORGET_Frame();
 
     s->LangSysRecord = NULL;
 
     if ( ALLOC_ARRAY( s->LangSysRecord, count, TTO_LangSysRecord ) )
-      return error;
+      goto Fail2;
 
     lsr = s->LangSysRecord;
 
     for ( n = 0; n < count; n++ )
     {
       if ( ACCESS_Frame( 6L ) )
-        return error;
+        goto Fail1;
 
       lsr[n].LangSysTag = GET_ULong();
       new_offset = GET_UShort() + base_offset;
@@ -145,17 +156,29 @@
       cur_offset = FILE_Pos();
       if ( FILE_Seek( new_offset ) ||
            ( error = Load_LangSys( &lsr[n].LangSys, input ) ) != TT_Err_Ok )
-        return error;
+        goto Fail1;
       (void)FILE_Seek( cur_offset );
     }
 
     return TT_Err_Ok;
+
+  Fail1:
+    for ( n = 0; n < count; n++ )
+      Free_LangSys( &lsr[n].LangSys );
+
+    FREE( s->LangSysRecord );
+
+  Fail2:
+    Free_LangSys( &s->DefaultLangSys );
+    return error;
   }
 
 
   static void  Free_Script( TTO_Script*  s )
   {
-    UShort  n, count;
+    UShort              n, count;
+
+    TTO_LangSysRecord*  lsr;
 
 
     Free_LangSys( &s->DefaultLangSys );
@@ -163,11 +186,12 @@
     if ( s->LangSysRecord )
     {
       count = s->LangSysCount;
+      lsr   = s->LangSysRecord;
 
       for ( n = 0; n < count; n++ )
-        Free_LangSys( &s->LangSysRecord[n].LangSys );
+        Free_LangSys( &lsr[n].LangSys );
 
-      FREE( s->LangSysRecord );
+      FREE( lsr );
     }
   }
 
@@ -185,17 +209,9 @@
     TTO_ScriptRecord*  sr;
 
 
+    base_offset = FILE_Pos();
+
     if ( ACCESS_Frame( 2L ) )
-      return error;
-
-    /* get real offset */
-    
-    base_offset = FILE_Pos() + GET_UShort() - 6L;
-
-    FORGET_Frame();
-
-    if ( FILE_Seek ( base_offset ) ||
-         ACCESS_Frame( 2L ) )
       return error;
 
     count = sl->ScriptCount = GET_UShort();
@@ -212,7 +228,7 @@
     for ( n = 0; n < count; n++ )
     {
       if ( ACCESS_Frame( 6L ) )
-        return error;
+        goto Fail;
 
       sr[n].ScriptTag = GET_ULong();
       new_offset = GET_UShort() + base_offset;
@@ -222,27 +238,37 @@
       cur_offset = FILE_Pos();
       if ( FILE_Seek( new_offset ) ||
            ( error = Load_Script( &sr[n].Script, input ) ) != TT_Err_Ok )
-        return error;
+        goto Fail;
       (void)FILE_Seek( cur_offset );
     }
 
     return TT_Err_Ok;
+
+  Fail:
+    for ( n = 0; n < count; n++ )
+      Free_Script( &sr[n].Script );
+
+    FREE( sl->ScriptRecord );
+    return error;
   }
 
 
   void  Free_ScriptList( TTO_ScriptList*  sl )
   {
-    UShort  n, count;
+    UShort             n, count;
+
+    TTO_ScriptRecord*  sr;
 
 
     if ( sl->ScriptRecord )
     {
       count = sl->ScriptCount;
+      sr    = sl->ScriptRecord;
 
       for ( n = 0; n < count; n++ )
-        Free_Script( &sl->ScriptRecord[n].Script );
+        Free_Script( &sr[n].Script );
 
-      FREE( sl->ScriptRecord );
+      FREE( sr );
     }
   }
 
@@ -275,13 +301,16 @@
 
     f->LookupListIndex = NULL;
 
-    if ( ALLOC_ARRAY( f->LookupListIndex, count, TT_UShort ) )
+    if ( ALLOC_ARRAY( f->LookupListIndex, count, UShort ) )
       return error;
 
     lli = f->LookupListIndex;
 
     if ( ACCESS_Frame( count * 2L ) )
+    {
+      FREE( f->LookupListIndex );
       return error;
+    }
 
     for ( n = 0; n < count; n++ )
       lli[n] = GET_UShort();
@@ -294,8 +323,7 @@
 
   static void  Free_Feature( TTO_Feature*  f )
   {
-    if ( f->LookupListIndex )
-      FREE( f->LookupListIndex );
+    FREE( f->LookupListIndex );
   }
 
 
@@ -312,17 +340,9 @@
     TTO_FeatureRecord*  fr;
 
 
+    base_offset = FILE_Pos();
+
     if ( ACCESS_Frame( 2L ) )
-      return error;
-
-    /* get real offset */
-
-    base_offset = FILE_Pos() + GET_UShort() - 8L;
-
-    FORGET_Frame();
-
-    if ( FILE_Seek( base_offset ) ||
-         ACCESS_Frame( 2L ) )
       return error;
 
     count = fl->FeatureCount = GET_UShort();
@@ -339,7 +359,7 @@
     for ( n = 0; n < count; n++ )
     {
       if ( ACCESS_Frame( 6L ) )
-        return error;
+        goto Fail;
 
       fr[n].FeatureTag = GET_ULong();
       new_offset = GET_UShort() + base_offset;
@@ -349,27 +369,37 @@
       cur_offset = FILE_Pos();
       if ( FILE_Seek( new_offset ) ||
            ( error = Load_Feature( &fr[n].Feature, input ) ) != TT_Err_Ok )
-        return error;
+        goto Fail;
       (void)FILE_Seek( cur_offset );
     }
 
     return TT_Err_Ok;
+
+  Fail:
+    for ( n = 0; n < count; n++ )
+      Free_Feature( &fr[n].Feature );
+
+    FREE( fl->FeatureRecord );
+    return error;
   }
 
 
   void  Free_FeatureList( TTO_FeatureList*  fl )
   {
-    UShort  n, count;
+    UShort              n, count;
+
+    TTO_FeatureRecord*  fr;
 
 
     if ( fl->FeatureRecord )
     {
       count = fl->FeatureCount;
+      fr    = fl->FeatureRecord;
 
       for ( n = 0; n < count; n++ )
-        Free_Feature( &fl->FeatureRecord[n].Feature );
+        Free_Feature( &fr[n].Feature );
 
-      FREE( fl->FeatureRecord );
+      FREE( fr );
     }
   }
 
@@ -380,7 +410,7 @@
    ********************************/
 
   /* the subroutines of the following two functions are defined in
-     ftxgsub.c and ftxgpos.c                                       */
+     ftxgsub.c and ftxgpos.c respectively                          */
 
 
   /* SubTable */
@@ -393,23 +423,59 @@
     if ( table_type == GSUB )
       switch ( lookup_type )
       {
-      case LOOKUP_SINGLE:
-        return Load_LookupSingle( &st->st.gsub.single, input );
-      case LOOKUP_MULTIPLE:
-        return Load_LookupMultiple( &st->st.gsub.multiple, input );
-      case LOOKUP_ALTERNATE:
-        return Load_LookupAlternate( &st->st.gsub.alternate, input );
-      case LOOKUP_LIGATURE:
-        return Load_LookupLigature( &st->st.gsub.ligature, input );
-      case LOOKUP_CONTEXT:
-        return Load_LookupContext( &st->st.gsub.context, input );
+      case GSUB_LOOKUP_SINGLE:
+        return Load_SingleSubst( &st->st.gsub.single, input );
+
+      case GSUB_LOOKUP_MULTIPLE:
+        return Load_MultipleSubst( &st->st.gsub.multiple, input );
+
+      case GSUB_LOOKUP_ALTERNATE:
+        return Load_AlternateSubst( &st->st.gsub.alternate, input );
+
+      case GSUB_LOOKUP_LIGATURE:
+        return Load_LigatureSubst( &st->st.gsub.ligature, input );
+
+      case GSUB_LOOKUP_CONTEXT:
+        return Load_ContextSubst( &st->st.gsub.context, input );
+
+      case GSUB_LOOKUP_CHAIN:
+        return Load_ChainContextSubst( &st->st.gsub.chain, input );
+
       default:
         return TTO_Err_Invalid_GSUB_SubTable_Format;
       }
     else
-      ;                                 /* not implemented yet */
+      switch ( lookup_type )
+      {
+        case GPOS_LOOKUP_SINGLE:
+          return Load_SinglePos( &st->st.gpos.single, input );
 
-    return TT_Err_Ok;
+        case GPOS_LOOKUP_PAIR:
+          return Load_PairPos( &st->st.gpos.pair, input );
+
+        case GPOS_LOOKUP_CURSIVE:
+          return Load_CursivePos( &st->st.gpos.cursive, input );
+
+        case GPOS_LOOKUP_MARKBASE:
+          return Load_MarkBasePos( &st->st.gpos.markbase, input );
+
+        case GPOS_LOOKUP_MARKLIG:
+          return Load_MarkLigPos( &st->st.gpos.marklig, input );
+
+        case GPOS_LOOKUP_MARKMARK:
+          return Load_MarkMarkPos( &st->st.gpos.markmark, input );
+
+        case GPOS_LOOKUP_CONTEXT:
+          return Load_ContextPos( &st->st.gpos.context, input );
+
+        case GPOS_LOOKUP_CHAIN:
+          return Load_ChainContextPos ( &st->st.gpos.chain, input );
+
+        default:
+          return TTO_Err_Invalid_GPOS_SubTable_Format;
+      }
+
+    return TT_Err_Ok;           /* never reached */
   }
 
 
@@ -420,26 +486,65 @@
     if ( table_type == GSUB )
       switch ( lookup_type )
       {
-      case LOOKUP_SINGLE:
-        Free_LookupSingle( &st->st.gsub.single );
+      case GSUB_LOOKUP_SINGLE:
+        Free_SingleSubst( &st->st.gsub.single );
         break;
-      case LOOKUP_MULTIPLE:
-        Free_LookupMultiple( &st->st.gsub.multiple );
+
+      case GSUB_LOOKUP_MULTIPLE:
+        Free_MultipleSubst( &st->st.gsub.multiple );
         break;
-      case LOOKUP_ALTERNATE:
-        Free_LookupAlternate( &st->st.gsub.alternate );
+
+      case GSUB_LOOKUP_ALTERNATE:
+        Free_AlternateSubst( &st->st.gsub.alternate );
         break;
-      case LOOKUP_LIGATURE:
-        Free_LookupLigature( &st->st.gsub.ligature );
+
+      case GSUB_LOOKUP_LIGATURE:
+        Free_LigatureSubst( &st->st.gsub.ligature );
         break;
-      case LOOKUP_CONTEXT:
-        Free_LookupContext( &st->st.gsub.context );
+
+      case GSUB_LOOKUP_CONTEXT:
+        Free_ContextSubst( &st->st.gsub.context );
         break;
-      default:
+
+      case GSUB_LOOKUP_CHAIN:
+        Free_ChainContextSubst( &st->st.gsub.chain );
         break;
       }
     else
-      ;                                 /* not implemented yet */
+      switch ( lookup_type )
+      {
+      case GPOS_LOOKUP_SINGLE:
+        Free_SinglePos( &st->st.gpos.single );
+        break;
+
+      case GPOS_LOOKUP_PAIR:
+        Free_PairPos( &st->st.gpos.pair );
+        break;
+
+      case GPOS_LOOKUP_CURSIVE:
+        Free_CursivePos( &st->st.gpos.cursive );
+        break;
+
+      case GPOS_LOOKUP_MARKBASE:
+        Free_MarkBasePos( &st->st.gpos.markbase );
+        break;
+
+      case GPOS_LOOKUP_MARKLIG:
+        Free_MarkLigPos( &st->st.gpos.marklig );
+        break;
+
+      case GPOS_LOOKUP_MARKMARK:
+        Free_MarkMarkPos( &st->st.gpos.markmark );
+        break;
+
+      case GPOS_LOOKUP_CONTEXT:
+        Free_ContextPos( &st->st.gpos.context );
+        break;
+
+      case GPOS_LOOKUP_CHAIN:
+        Free_ChainContextPos ( &st->st.gpos.chain );
+        break;
+      }
   }
 
 
@@ -478,7 +583,7 @@
     for ( n = 0; n < count; n++ )
     {
       if ( ACCESS_Frame( 2L ) )
-        return error;
+        goto Fail;
 
       new_offset = GET_UShort() + base_offset;
 
@@ -488,28 +593,38 @@
       if ( FILE_Seek( new_offset ) ||
            ( error = Load_SubTable( &st[n], input,
                                     type, l->LookupType ) ) != TT_Err_Ok )
-        return error;
+        goto Fail;
       (void)FILE_Seek( cur_offset );
     }
 
     return TT_Err_Ok;
+
+  Fail:
+    for ( n = 0; n < count; n++ )
+      Free_SubTable( &st[n], type, l->LookupType );
+
+    FREE( l->SubTable );
+    return error;
   }
 
 
   static void  Free_Lookup( TTO_Lookup*   l,
                             TTO_Type      type )
   {
-    UShort  n, count;
+    UShort         n, count;
+
+    TTO_SubTable*  st;
 
 
     if ( l->SubTable )
     {
       count = l->SubTableCount;
+      st    = l->SubTable;
 
       for ( n = 0; n < count; n++ )
-        Free_SubTable( &l->SubTable[n], type, l->LookupType );
+        Free_SubTable( &st[n], type, l->LookupType );
 
-      FREE( l->SubTable );
+      FREE( st );
     }
   }
 
@@ -528,17 +643,9 @@
     TTO_Lookup*  l;
 
 
+    base_offset = FILE_Pos();
+
     if ( ACCESS_Frame( 2L ) )
-      return error;
-
-    /* get real offset */
-
-    base_offset = FILE_Pos() + GET_UShort() - 10L;
-
-    FORGET_Frame();
-
-    if ( FILE_Seek( base_offset ) ||
-         ACCESS_Frame( 2L ) )
       return error;
 
     count = ll->LookupCount = GET_UShort();
@@ -549,13 +656,15 @@
 
     if ( ALLOC_ARRAY( ll->Lookup, count, TTO_Lookup ) )
       return error;
+    if ( ALLOC_ARRAY( ll->Properties, count, UShort ) )
+      goto Fail2;
 
     l = ll->Lookup;
 
     for ( n = 0; n < count; n++ )
     {
       if ( ACCESS_Frame( 2L ) )
-        return error;
+        goto Fail1;
 
       new_offset = GET_UShort() + base_offset;
 
@@ -564,28 +673,43 @@
       cur_offset = FILE_Pos();
       if ( FILE_Seek( new_offset ) ||
            ( error = Load_Lookup( &l[n], input, type ) ) != TT_Err_Ok )
-        return error;
+        goto Fail1;
       (void)FILE_Seek( cur_offset );
     }
 
     return TT_Err_Ok;
+
+  Fail1:
+    FREE( ll->Properties );
+
+    for ( n = 0; n < count; n++ )
+      Free_Lookup( &l[n], type );
+
+  Fail2:
+    FREE( ll->Lookup );
+    return error;
   }
 
 
   void  Free_LookupList( TTO_LookupList*  ll,
                          TTO_Type         type )
   {
-    UShort  n, count;
+    UShort       n, count;
 
+    TTO_Lookup*  l;
+
+
+    FREE( ll->Properties );
 
     if ( ll->Lookup )
     {
       count = ll->LookupCount;
+      l     = ll->Lookup;
 
       for ( n = 0; n < count; n++ )
-        Free_Lookup( &ll->Lookup[n], type );
+        Free_Lookup( &l[n], type );
 
-      FREE( ll->Lookup );
+      FREE( l );
     }
   }
 
@@ -617,13 +741,16 @@
 
     cf1->GlyphArray = NULL;
 
-    if ( ALLOC_ARRAY( cf1->GlyphArray, count, TT_UShort ) )
+    if ( ALLOC_ARRAY( cf1->GlyphArray, count, UShort ) )
       return error;
 
     ga = cf1->GlyphArray;
 
     if ( ACCESS_Frame( count * 2L ) )
+    {
+      FREE( cf1->GlyphArray );
       return error;
+    }
 
     for ( n = 0; n < count; n++ )
       ga[n] = GET_UShort();
@@ -636,8 +763,7 @@
 
   static void  Free_Coverage1( TTO_CoverageFormat1*  cf1 )
   {
-    if ( cf1->GlyphArray )
-      FREE( cf1->GlyphArray );
+    FREE( cf1->GlyphArray );
   }
 
 
@@ -668,7 +794,7 @@
     rr = cf2->RangeRecord;
 
     if ( ACCESS_Frame( count * 6L ) )
-      return error;
+      goto Fail;
 
     for ( n = 0; n < count; n++ )
     {
@@ -676,23 +802,29 @@
       rr[n].End                = GET_UShort();
       rr[n].StartCoverageIndex = GET_UShort();
 
-      /* sanity check; we are working with 16bit integers */
+      /* sanity check; we are limited to 16bit integers */
       if ( rr[n].Start > rr[n].End ||
-           ( rr[n].End - rr[n].Start + rr[n].StartCoverageIndex ) <
-             rr[n].StartCoverageIndex )
-        return TTO_Err_Invalid_SubTable;
+           ( rr[n].End - rr[n].Start + (long)rr[n].StartCoverageIndex ) >=
+             0x10000L )
+      {
+        error = TTO_Err_Invalid_SubTable;
+        goto Fail;
+      }
     }
 
     FORGET_Frame();
 
     return TT_Err_Ok;
+
+  Fail:
+    FREE( cf2->RangeRecord );
+    return error;
   }
 
 
   static void  Free_Coverage2( TTO_CoverageFormat2*  cf2 )
   {
-    if ( cf2->RangeRecord )
-      FREE( cf2->RangeRecord );
+    FREE( cf2->RangeRecord );
   }
 
 
@@ -713,8 +845,10 @@
     {
     case 1:
       return Load_Coverage1( &c->cf.cf1, input );
+
     case 2:
       return Load_Coverage2( &c->cf.cf2, input );
+
     default:
       return TTO_Err_Invalid_SubTable_Format;
     }
@@ -730,10 +864,9 @@
     case 1:
       Free_Coverage1( &c->cf.cf1 );
       break;
+
     case 2:
       Free_Coverage2( &c->cf.cf2 );
-      break;
-    default:
       break;
     }
   }
@@ -841,8 +974,10 @@
     {
     case 1:
       return Coverage_Index1( &c->cf.cf1, glyphID, index );
+
     case 2:
       return Coverage_Index2( &c->cf.cf2, glyphID, index );
+
     default:
       return TTO_Err_Invalid_SubTable_Format;
     }
@@ -859,13 +994,21 @@
 
   /* ClassDefFormat1 */
 
-  static TT_Error  Load_ClassDef1 ( TTO_ClassDefFormat1*  cdf1,
-                                    PFace                 input )
+  static TT_Error  Load_ClassDef1( TTO_ClassDefinition*  cd,
+                                   UShort                limit,
+                                   PFace                 input )
   {
     DEFINE_LOAD_LOCALS( input->stream );
 
-    UShort  n, count;
+    UShort                n, count;
 
+    UShort*               cva;
+    Bool*                 d;
+
+    TTO_ClassDefFormat1*  cdf1;
+
+
+    cdf1 = &cd->cd.cd1;
 
     if ( ACCESS_Frame( 4L ) )
       return error;
@@ -875,45 +1018,67 @@
 
     FORGET_Frame();
 
-    /* sanity check; we are working with 16bit integers */
+    /* sanity check; we are limited to 16bit integers */
 
-    if ( cdf1->StartGlyph + count < cdf1->StartGlyph )
+    if ( cdf1->StartGlyph + (long)count >= 0x10000L )
       return TTO_Err_Invalid_SubTable;
 
     cdf1->ClassValueArray = NULL;
 
-    if ( ALLOC_ARRAY( cdf1->ClassValueArray, count, TT_UShort ) )
+    if ( ALLOC_ARRAY( cdf1->ClassValueArray, count, UShort ) )
       return error;
+
+    d   = cd->Defined;
+    cva = cdf1->ClassValueArray;
 
     if ( ACCESS_Frame( count * 2L ) )
-      return error;
+      goto Fail;
 
     for ( n = 0; n < count; n++ )
-      cdf1->ClassValueArray[n] = GET_UShort();
+    {
+      cva[n] = GET_UShort();
+      if ( cva[n] >= limit )
+      {
+        error = TTO_Err_Invalid_SubTable;
+        goto Fail;
+      }
+      d[cva[n]] = TRUE;
+    }
 
     FORGET_Frame();
 
     return TT_Err_Ok;
+
+  Fail:
+    FREE( cva );
+
+    return error;
   }
 
 
   static void  Free_ClassDef1( TTO_ClassDefFormat1*  cdf1 )
   {
-    if ( cdf1->ClassValueArray )
-      FREE( cdf1->ClassValueArray );
+    FREE( cdf1->ClassValueArray );
   }
 
 
   /* ClassDefFormat2 */
 
-  static TT_Error  Load_ClassDef2 ( TTO_ClassDefFormat2*  cdf2,
+  static TT_Error  Load_ClassDef2 ( TTO_ClassDefinition*  cd,
+                                    UShort                limit,
                                     PFace                 input )
   {
     DEFINE_LOAD_LOCALS( input->stream );
 
     UShort                 n, count;
-    TTO_ClassRangeRecord*  crr;
 
+    TTO_ClassRangeRecord*  crr;
+    Bool*                  d;
+
+    TTO_ClassDefFormat2*   cdf2;
+
+
+    cdf2 = &cd->cd.cd2;
 
     if ( ACCESS_Frame( 2L ) )
       return error;
@@ -927,10 +1092,11 @@
     if ( ALLOC_ARRAY( cdf2->ClassRangeRecord, count, TTO_ClassRangeRecord ) )
       return error;
 
+    d   = cd->Defined;
     crr = cdf2->ClassRangeRecord;
 
     if ( ACCESS_Frame( count * 6L ) )
-      return error;
+      goto Fail;
 
     for ( n = 0; n < count; n++ )
     {
@@ -939,33 +1105,47 @@
       crr[n].Class = GET_UShort();
 
       /* sanity check */
-      if ( crr[n].Start > crr[n].End )
-        return TTO_Err_Invalid_SubTable;
+
+      if ( crr[n].Start > crr[n].End ||
+           crr[n].Class >= limit )
+      {
+        error = TTO_Err_Invalid_SubTable;
+        goto Fail;
+      }
+      d[crr[n].Class] = TRUE;
     }
 
     FORGET_Frame();
 
     return TT_Err_Ok;
+
+  Fail:
+    FREE( crr );
+
+    return error;
   }
 
 
   static void  Free_ClassDef2( TTO_ClassDefFormat2*  cdf2 )
   {
-    if ( cdf2->ClassRangeRecord )
-      FREE( cdf2->ClassRangeRecord );
+    FREE( cdf2->ClassRangeRecord );
   }
 
 
   /* ClassDefinition */
 
   TT_Error  Load_ClassDefinition( TTO_ClassDefinition*  cd,
+                                  UShort                limit,
                                   PFace                 input )
   {
     DEFINE_LOAD_LOCALS( input->stream );
 
 
-    if ( ACCESS_Frame( 2L ) )
+    if ( ALLOC_ARRAY( cd->Defined, limit, Bool ) )
       return error;
+
+    if ( ACCESS_Frame( 2L ) )
+      goto Fail;
 
     cd->ClassFormat = GET_UShort();
 
@@ -974,50 +1154,84 @@
     switch ( cd->ClassFormat )
     {
     case 1:
-      return Load_ClassDef1( &cd->cd.cd1, input );
+      error = Load_ClassDef1( cd, limit, input );
+      break;
+
     case 2:
-      return Load_ClassDef2( &cd->cd.cd2, input );
+      error = Load_ClassDef2( cd, limit, input );
+      break;
+
     default:
-      return TTO_Err_Invalid_SubTable_Format;
+      error = TTO_Err_Invalid_SubTable_Format;
+      break;
     }
 
-    return TT_Err_Ok;               /* never reached */
+    if ( error )
+      goto Fail;
+
+    cd->loaded = TRUE;
+
+    return TT_Err_Ok;
+
+  Fail:
+    FREE( cd->Defined );
+    return error;
   }
 
 
   void  Free_ClassDefinition( TTO_ClassDefinition*  cd )
   {
+    if ( !cd->loaded )
+      return;
+
+    FREE( cd->Defined );
+
     switch ( cd->ClassFormat )
     {
     case 1:
       Free_ClassDef1( &cd->cd.cd1 );
       break;
+
     case 2:
       Free_ClassDef2( &cd->cd.cd2 );
-      break;
-    default:
       break;
     }
   }
 
 
-  static UShort  Get_Class1( TTO_ClassDefFormat1*  cdf1,
-                             UShort                glyphID )
+  static TT_Error  Get_Class1( TTO_ClassDefFormat1*  cdf1,
+                               UShort                glyphID,
+                               UShort*               class,
+                               UShort*               index )
   {
     UShort*  cva = cdf1->ClassValueArray;
 
 
+    *index = 0;
+
     if ( glyphID >= cdf1->StartGlyph &&
          glyphID <= cdf1->StartGlyph + cdf1->GlyphCount )
-      return cva[glyphID - cdf1->StartGlyph];
-
-    return 0;
+    {
+      *class = cva[glyphID - cdf1->StartGlyph];
+      return TT_Err_Ok;
+    }
+    else
+    {
+      *class = 0;
+      return TTO_Err_Not_Covered;
+    }
   }
 
 
-  static UShort  Get_Class2( TTO_ClassDefFormat2*  cdf2,
-                             UShort                glyphID )
+  /* we need the index value of the last searched class range record
+     in case of failure for constructed GDEF tables                  */
+
+  static TT_Error  Get_Class2( TTO_ClassDefFormat2*  cdf2,
+                               UShort                glyphID,
+                               UShort*               class,
+                               UShort*               index )
   {
+    TT_Error               error = TT_Err_Ok;
     UShort                 min, max, new_min, new_max, middle;
 
     TTO_ClassRangeRecord*  crr = cdf2->ClassRangeRecord;
@@ -1039,39 +1253,186 @@
       middle = max - ( ( max - min ) >> 1 );
 
       if ( glyphID >= crr[middle].Start && glyphID <= crr[middle].End )
-        return crr[middle].Class;
+      {
+        *class = crr[middle].Class;
+        error  = TT_Err_Ok;
+        break;
+      }
       else if ( glyphID < crr[middle].Start )
       {
         if ( middle == min )
+        {
+          *class = 0;
+          error  = TTO_Err_Not_Covered;
           break;
+        }
         new_max = middle - 1;
       }
       else
       {
         if ( middle == max )
+        {
+          *class = 0;
+          error  = TTO_Err_Not_Covered;
           break;
+        }
         new_min = middle + 1;
       }
     } while ( min < max );
 
-    return 0;
+    if ( index )
+      *index = middle;
+
+    return error;
   }
 
 
-  UShort  Get_Class( TTO_ClassDefinition*  cd,
-                     UShort                glyphID )
+  TT_Error  Get_Class( TTO_ClassDefinition*  cd,
+                       UShort                glyphID,
+                       UShort*               class,
+                       UShort*               index )
   {
     switch ( cd->ClassFormat )
     {
     case 1:
-      return Get_Class1( &cd->cd.cd1, glyphID );
+      return Get_Class1( &cd->cd.cd1, glyphID, class, index );
+
     case 2:
-      return Get_Class2( &cd->cd.cd2, glyphID );
+      return Get_Class2( &cd->cd.cd2, glyphID, class, index );
+
     default:
-      break;
+      return TTO_Err_Invalid_SubTable_Format;
     }
 
-    return 0;
+    return TT_Err_Ok;               /* never reached */
+  }
+
+
+
+  /***************************
+   * Device related functions
+   ***************************/
+
+
+  TT_Error  Load_Device( TTO_Device*  d,
+                         PFace        input )
+  {
+    DEFINE_LOAD_LOCALS( input->stream );
+
+    UShort   n, count;
+
+    UShort*  dv;
+
+
+    if ( ACCESS_Frame( 6L ) )
+      return error;
+
+    d->StartSize   = GET_UShort();
+    d->EndSize     = GET_UShort();
+    d->DeltaFormat = GET_UShort();
+
+    FORGET_Frame();
+
+    if ( d->StartSize > d->EndSize ||
+         d->DeltaFormat == 0 || d->DeltaFormat > 3 )
+      return TTO_Err_Invalid_SubTable;
+
+    d->DeltaValue = NULL;
+
+    count = ( ( d->EndSize - d->StartSize + 1 ) >>
+                ( 4 - d->DeltaFormat ) ) + 1;
+
+    if ( ALLOC_ARRAY( d->DeltaValue, count, UShort ) )
+      return error;
+
+    if ( ACCESS_Frame( count * 2L ) )
+    {
+      FREE( d->DeltaValue );
+      return error;
+    }
+
+    dv = d->DeltaValue;
+
+    for ( n = 0; n < count; n++ )
+      dv[n] = GET_UShort();
+
+    FORGET_Frame();
+
+    return TT_Err_Ok;
+  }
+
+
+  void  Free_Device( TTO_Device*  d )
+  {
+    FREE( d->DeltaValue );
+  }
+
+
+  /* Since we have the delta values stored in compressed form, we must
+     uncompress it now.  To simplify the interface, the function always
+     returns a meaningful value in `value'; the error is just for
+     information.
+                                 |
+     format = 1: 0011223344556677|8899101112131415|...
+                                 |
+                      byte 1           byte 2
+
+       00: (byte >> 14) & mask
+       11: (byte >> 12) & mask
+       ...
+
+       mask = 0x0003
+                                 |
+     format = 2: 0000111122223333|4444555566667777|...
+                                 |
+                      byte 1           byte 2
+
+       0000: (byte >> 12) & mask
+       1111: (byte >>  8) & mask
+       ...
+
+       mask = 0x000F
+                                 |
+     format = 3: 0000000011111111|2222222233333333|...
+                                 |
+                      byte 1           byte 2
+
+       00000000: (byte >> 8) & mask
+       11111111: (byte >> 0) & mask
+       ....
+
+       mask = 0x00FF                                    */
+
+  TT_Error  Get_Device( TTO_Device*  d,
+                        UShort       size,
+                        Short*       value )
+  {
+    UShort  byte, bits, mask, f, s;
+
+
+    f = d->DeltaFormat;
+
+    if ( size >= d->StartSize && size <= d->EndSize )
+    {
+      s    = size - d->StartSize;
+      byte = d->DeltaValue[s >> ( 4 - f )];
+      bits = byte >> ( 16 - ( s % ( 1 << ( 4 - f ) ) + 1 ) * ( 1 << f ) );
+      mask = 0xFFFF >> ( 16 - ( 1 << f ) );
+
+      *value = (Short)( bits & mask );
+
+      /* conversion to a signed value */
+
+      if ( *value >= ( ( mask + 1 ) >> 1 ) )
+        *value -= mask + 1;
+
+      return TT_Err_Ok;
+    }
+    else
+    {
+      *value = 0;
+      return TTO_Err_Not_Covered;
+    }
   }
 
 

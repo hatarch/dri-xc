@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/xf86OSpriv.h,v 1.3 1999/04/25 15:39:35 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/xf86OSpriv.h,v 1.4 2000/02/15 02:00:14 eich Exp $ */
 
 #ifndef _XF86OSPRIV_H
 #define _XF86OSPRIV_H
@@ -15,8 +15,6 @@ typedef struct {
 	Bool			initialised;
 	MapMemProcPtr		mapMem;
 	UnmapMemProcPtr		unmapMem;
-	MapMemProcPtr		mapMemSparse;
-	UnmapMemProcPtr		unmapMemSparse;
 	ProtectMemProcPtr	protectMem;
 	SetWCProcPtr		setWC;
 	UndoWCProcPtr		undoWC;

@@ -3,7 +3,7 @@
  *
  *   This file is part of the ttf2pk package.
  *
- *   Copyright 1997-1998 by
+ *   Copyright 1997-1999 by
  *     Frederic Loyer <loyer@ensta.fr>
  *     Werner Lemberg <wl@gnu.org>
  */
@@ -303,6 +303,7 @@ init_font_structure(Font *fnt)
   fnt->sfdname = NULL;
 
   fnt->sawligkern = False;
+  fnt->subfont_ligs = False;
 
   fnt->charlist = NULL;
 
@@ -321,16 +322,20 @@ init_font_structure(Font *fnt)
   fnt->xheight = 400;
   fnt->fontspace = 0;
 
+  fnt->y_offset = 0.25;
+
   fnt->efactor = 1.0;
   fnt->slant = 0;
   fnt->capheight = 0.8;
   fnt->PSnames = No;
+  fnt->rotate = No;
 
   fnt->efactorparam = NULL;
   fnt->slantparam = NULL;
   fnt->fontindexparam = NULL;
   fnt->pidparam = NULL;
   fnt->eidparam = NULL;
+  fnt->y_offsetparam = NULL;
 
   for (i = 0; i < 256; i++)
   {

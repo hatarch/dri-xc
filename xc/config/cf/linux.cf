@@ -1,5 +1,5 @@
 XCOMM platform:  $TOG: linux.cf /main/47 1998/04/17 11:32:51 mgreess
-XCOMM platform:  $XFree86: xc/config/cf/linux.cf,v 3.108 1999/12/03 19:17:17 eich Exp $
+XCOMM platform:  $XFree86: xc/config/cf/linux.cf,v 3.115 2000/02/21 18:05:31 dawes Exp $
 
 #ifndef LinuxElfDefault
 #define LinuxElfDefault		YES
@@ -98,6 +98,12 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 #define LinuxLocaleDefines	-DX_LOCALE
 #endif
 
+#if LinuxDistribution == LinuxDebian
+#define LinuxAdditionalIncludes	-I/usr/src/linux/include
+#else
+#define LinuxAdditionalIncludes	/**/
+#endif
+
 #ifndef LinuxGnuSourceDefines
 #ifdef UseInstalled
 #define LinuxGnuSourceDefines	/**/
@@ -110,7 +116,8 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 #define LinuxSourceDefines	-D_POSIX_C_SOURCE=199309L \
 				-D_POSIX_SOURCE -D_XOPEN_SOURCE \
 				-D_BSD_SOURCE -D_SVID_SOURCE \
-				LinuxGnuSourceDefines LinuxLocaleDefines
+				LinuxAdditionalIncludes LinuxGnuSourceDefines \
+				LinuxLocaleDefines
 #define XawI18nDefines		-DHAS_WCHAR_H -DHAS_WCTYPE_H -DNO_WIDEC_H
 #define HasPosixThreads		YES
 #define ThreadedX		YES
@@ -120,7 +127,10 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 #ifndef HasLibCrypt
 #define HasLibCrypt		YES
 #endif
-#define HasPoll			YES
+/* netscape wraps select but not poll as of communicator 4.72 */
+#ifndef HasPoll
+#define HasPoll			NO
+#endif
 #else
 #define LinuxSourceDefines	-D_POSIX_SOURCE -D_POSIX_C_SOURCE=2 \
 				-D_BSD_SOURCE -D_SVID_SOURCE \
@@ -146,11 +156,12 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 #endif
 #endif
 
-#define XF86INT10	        YES
-#ifdef i386Architecture
-#define XF86INT10_BUILD X86VM
-#elif defined(X86EMU_LIBPATH)
-# define XF86INT10_BUILD X86EMU_OS
+#ifndef XF86INT10_BUILD
+# ifdef i386Architecture
+#  define XF86INT10_BUILD X86VM
+# elif defined(X86EMU_LIBPATH)
+#  define XF86INT10_BUILD X86EMU_GENERIC
+# endif
 #endif
 
 /* The DRM module requires kernel services that appeared in late 2.1.x
@@ -369,6 +380,13 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 #define HasWChar32		YES
 #define StandardCppOptions	-traditional
 #define StandardCppDefines	StandardDefines
+
+#define HasVarRun		YES
+#define VarDbDirectory		/var/state
+
+#ifndef HasAgpGart
+#define HasAgpGart		NO
+#endif
 
 #ifndef XF86ExtraCardDrivers
 #define XF86ExtraCardDrivers	v4l

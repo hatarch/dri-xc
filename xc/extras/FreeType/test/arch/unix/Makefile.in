@@ -34,21 +34,26 @@ FT_CFLAGS = $(INCDIRS) $(CFLAGS) $(CPPFLAGS) -DX11 -DLOCALEDIR='"@LOCALEDIR@"'
 
 FT_LIBS = @X_LIBS@ @X_PRE_LIBS@ @X_EXTRA_LIBS@ @LIBS@
 
-SRC = $(srcdir)/common.c           \
+SRC = $(srcdir)/arabic.c           \
+      $(srcdir)/common.c           \
       $(srcdir)/ftdump.c           \
       $(srcdir)/fterror.c          \
       $(srcdir)/ftlint.c           \
+      $(srcdir)/ftmetric.c         \
+      $(srcdir)/ftsbit.c           \
       $(srcdir)/ftstring.c         \
       $(srcdir)/ftstrpnm.c         \
       $(srcdir)/fttimer.c          \
       $(srcdir)/ftview.c           \
       $(srcdir)/ftzoom.c           \
+      $(srcdir)/ftstrtto.c         \
       $(srcdir)/gmain.c            \
       $(srcdir)/$(ARCH)/gwin_x11.c
 
-DISPOBJS = common.o gmain.o display.o gwin_x11.o
+DISPOBJS = common.o gmain.o display.o gwin_x11.o blitter.o
 
-PROGRAMS = ftview fttimer ftlint ftdump ftzoom ftstring ftstrpnm fterror
+PROGRAMS = ftview fttimer ftlint ftdump ftzoom ftsbit \
+           ftstring ftstrpnm fterror ftmetric ftstrtto
 
 # set this variable to nil if you don't need to use Electric-Fence
 EFENCE =
@@ -74,37 +79,50 @@ gwin_x11.o: $(srcdir)/$(ARCH)/gwin_x11.c
 	$(CC) -c $(FT_CFLAGS) $(srcdir)/$(ARCH)/gwin_x11.c
 
 ftzoom: ftzoom.o $(DISPOBJS) $(LIBTTF)
-	$(PROCESS) -o ftzoom ftzoom.o $(DISPOBJS)   \
-		   $(EFENCE) $(LIBTTF) $(FT_LIBS) -lX11
+	$(PROCESS) -o ftzoom ftzoom.o $(DISPOBJS) \
+          $(EFENCE) $(LIBTTF) $(FT_LIBS) -lX11
 
 fttimer: fttimer.o $(DISPOBJS) $(LIBTTF)
 	$(PROCESS) -o fttimer fttimer.o $(DISPOBJS) \
-        $(EFENCE) $(LIBTTF) $(FT_LIBS) -lX11
+          $(EFENCE) $(LIBTTF) $(FT_LIBS) -lX11
 
 ftview: ftview.o $(DISPOBJS) $(LIBTTF)
 	$(PROCESS) -o ftview ftview.o $(DISPOBJS) \
-        $(EFENCE) $(LIBTTF) $(FT_LIBS) -lX11
+          $(EFENCE) $(LIBTTF) $(FT_LIBS) -lX11
 
 ftlint: ftlint.o common.o $(LIBTTF)
 	$(PROCESS) -o ftlint ftlint.o common.o \
-	$(EFENCE) $(LIBTTF) $(FT_LIBS)
+          $(EFENCE) $(LIBTTF) $(FT_LIBS)
 
 ftdump: ftdump.o common.o $(LIBTTF)
 	$(PROCESS) -o ftdump ftdump.o common.o \
-        $(EFENCE) $(LIBTTF) $(FT_LIBS)
+          $(EFENCE) $(LIBTTF) $(FT_LIBS)
+
+ftmetric: ftmetric.o common.o $(LIBTTF)
+	$(PROCESS) -o ftmetric ftmetric.o common.o \
+          $(EFENCE) $(LIBTTF) $(FT_LIBS)
+
+ftsbit: ftsbit.o common.o $(LIBTTF)
+	$(PROCESS) -o ftsbit ftsbit.o common.o \
+          $(EFENCE) $(LIBTTF)
 
 ftstring: ftstring.o $(DISPOBJS) $(LIBTTF)
 	$(PROCESS) -o ftstring ftstring.o $(DISPOBJS) \
-        $(EFENCE) $(LIBTTF) $(FT_LIBS) -lX11
+          $(EFENCE) $(LIBTTF) $(FT_LIBS) -lX11
 
 # ftstrpnm does not need any extra libraries
 ftstrpnm: ftstrpnm.o common.o $(LIBTTF)
 	$(PROCESS) -o ftstrpnm ftstrpnm.o common.o \
-        $(EFENCE) $(LIBTTF)
+          $(EFENCE) $(LIBTTF)
 
 fterror: fterror.o common.o $(LIBTTF)
 	$(PROCESS) -o fterror fterror.o common.o \
-        $(EFENCE) $(LIBTTF) $(FT_LIBS)
+          $(EFENCE) $(LIBTTF) $(FT_LIBS)
+
+ftstrtto: ftstrtto.o $(DISPOBJS) arabic.o $(LIBTTF)
+	$(PROCESS) -o ftstrtto ftstrtto.o $(DISPOBJS) arabic.o \
+          $(EFENCE) $(LIBTTF) $(FT_LIBS) -lX11
+
 
 install: $(PROGRAMS)
 	$(MKINSTALLDIRS) $(bindir)

@@ -4,7 +4,7 @@
  *
  *  The FreeType glyph rasterizer.
  *
- *  Copyright 1996-1998 by
+ *  Copyright 1996-1999 by
  *  David Turner, Robert Wilhelm, and Werner Lemberg
  *
  *  This file is part of the FreeType project, and may only be used
@@ -89,6 +89,7 @@ extern "C" {
 #endif
 
 
+  struct  TRaster_Instance_;
   typedef struct TRaster_Instance_  TRaster_Instance;
 
   /* Render one glyph in the target bitmap, using drop-out control */

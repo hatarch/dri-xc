@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/extsym.c,v 1.1 1999/12/28 15:16:42 robin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/extsym.c,v 1.3 2000/01/06 20:10:04 mvojkovi Exp $ */
 
 /*
  *
@@ -36,11 +36,11 @@ extern int BadShmSegCode;
 extern RESTYPE ShmSegType, ShmPixType;
 
 #ifdef PANORAMIX
-extern PanoramiXWindow *PanoramiXWinRoot;
 extern Bool noPanoramiXExtension;
 extern int PanoramiXNumScreens;
-extern PanoramiXPmap *PanoramiXPmapRoot;
 extern PanoramiXData *panoramiXdataPtr;
+extern unsigned long XRT_WINDOW;
+extern unsigned long XRT_PIXMAP;
 #endif
 
 LOOKUP extLookupTab[] = {
@@ -50,11 +50,11 @@ LOOKUP extLookupTab[] = {
  SYMVAR(ShmSegType)
 
 #ifdef PANORAMIX
- SYMVAR(PanoramiXWinRoot)
  SYMVAR(noPanoramiXExtension)
  SYMVAR(PanoramiXNumScreens)
- SYMVAR(PanoramiXPmapRoot)
  SYMVAR(panoramiXdataPtr)
+ SYMVAR(XRT_WINDOW)
+ SYMVAR(XRT_PIXMAP)
 #endif
 
  { 0, 0 },

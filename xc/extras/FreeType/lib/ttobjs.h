@@ -4,7 +4,7 @@
  *
  *    Objects definition unit.
  *
- *  Copyright 1996-1998 by
+ *  Copyright 1996-1999 by
  *  David Turner, Robert Wilhelm, and Werner Lemberg.
  *
  *  This file is part of the FreeType project, and may only be used
@@ -234,7 +234,7 @@
   struct  TCodeRange_
   {
     PByte  Base;
-    Long   Size;
+    ULong  Size;
   };
 
   typedef struct TCodeRange_  TCodeRange;
@@ -255,10 +255,10 @@
 
   struct  TDefRecord_
   {
-    Int   Range;      /* in which code range is it located ? */
-    Long  Start;      /* where does it start ?               */
-    Byte  Opc;        /* function #, or instruction code     */
-    Bool  Active;     /* is it active ?                      */
+    Int    Range;     /* in which code range is it located ? */
+    ULong  Start;     /* where does it start ?               */
+    Int    Opc;       /* function #, or instruction code     */
+    Bool   Active;    /* is it active ?                      */
   };
 
   typedef struct TDefRecord_  TDefRecord;
@@ -269,10 +269,10 @@
 
   struct  TCallRecord_
   {
-    Int   Caller_Range;
-    Long  Caller_IP;
-    Long  Cur_Count;
-    Long  Cur_Restart;
+    Int    Caller_Range;
+    ULong  Caller_IP;
+    Long   Cur_Count;
+    ULong  Cur_Restart;
   };
 
   typedef struct TCallRecord_  TCallRecord;
@@ -358,12 +358,6 @@
     Bool         preserve_pps; /* preserve phantom points? */
 
     Long         file_offset;
-
-#if 0
-    TT_BBox      bbox;
-    Int          leftBearing;     /* in FUnits */
-    Int          advanceWidth;    /* in FUnits */
-#endif
 
     TT_Big_Glyph_Metrics  metrics;
 
@@ -536,10 +530,14 @@
     PCMapTable  cMaps;
 
     /* The glyph locations table */
-    UShort    numLocations;
+    ULong     numLocations;         /* UShort is not enough */
+#ifndef TT_HUGE_PTR
     PStorage  glyphLocations;
+#else
+    Storage TT_HUGE_PTR * glyphLocations;
+#endif
 
-    /* NOTE : Tjhe "hmtx" is now part of the horizontal header */
+    /* NOTE : The "hmtx" is now part of the horizontal header */
 
     /* the font program, if any */
     ULong   fontPgmSize;
@@ -598,11 +596,16 @@
 
     TIns_Metrics     metrics;
 
-    ULong            numFDefs;  /* number of function definitions */
+    UShort           numFDefs;  /* number of function definitions */
+    UShort           maxFDefs;
     PDefArray        FDefs;     /* table of FDefs entries         */
 
-    ULong            numIDefs;  /* number of instruction definitions */
+    UShort           numIDefs;  /* number of instruction definitions */
+    UShort           maxIDefs;
     PDefArray        IDefs;     /* table of IDefs entries            */
+
+    Int              maxFunc;   /* maximum function definition id    */
+    Int              maxIns;    /* maximum instruction definition id */
 
     TCodeRangeTable  codeRangeTable;
 
@@ -651,8 +654,8 @@
     ULong           stackSize;  /* size of exec. stack */
     PStorage        stack;      /* current exec. stack */
 
-    Long            args,
-                    new_top;    /* new top after exec.    */
+    Long            args;
+    ULong           new_top;    /* new top after exec.    */
 
     TGlyph_Zone     zp0,            /* zone records */
                     zp1,
@@ -666,25 +669,30 @@
 
     Int             curRange;  /* current code range number   */
     PByte           code;      /* current code range          */
-    Long            IP;        /* current instruction pointer */
-    Long            codeSize;  /* size of current range       */
+    ULong           IP;        /* current instruction pointer */
+    ULong           codeSize;  /* size of current range       */
 
     Byte            opcode;    /* current opcode              */
     Int             length;    /* length of current opcode    */
 
     Bool            step_ins;  /* true if the interpreter must */
-                                /* increment IP after ins. exec */
+                               /* increment IP after ins. exec */
     ULong           cvtSize;
     PLong           cvt;
 
     ULong           glyphSize; /* glyph instructions buffer size */
     PByte           glyphIns;  /* glyph instructions buffer */
 
-    ULong           numFDefs;  /* number of function defs */
-    PDefRecord      FDefs;     /* table of FDefs entries  */
+    UShort          numFDefs;  /* number of function defs         */
+    UShort          maxFDefs;  /* maximum number of function defs */
+    PDefRecord      FDefs;     /* table of FDefs entries          */
 
-    ULong           numIDefs;  /* number of instruction defs */
-    PDefRecord      IDefs;     /* table of IDefs entries     */
+    UShort          numIDefs;  /* number of instruction defs         */
+    UShort          maxIDefs;  /* maximum number of instruction defs */
+    PDefRecord      IDefs;     /* table of IDefs entries             */
+
+    Int             maxFunc;
+    Int             maxIns;
 
     Int             callTop,    /* top of call stack during execution */
                     callSize;   /* size of call stack */
@@ -720,6 +728,9 @@
                                    /* the prep program               */
     Bool            is_composite;  /* ture if the glyph is composite */
 
+    Bool            pedantic_hinting;  /* if true, read and write array   */
+                                       /* bounds faults halt the hinting  */
+
     /* latest interpreter additions */
 
     Long               F_dot_P;    /* dot product of freedom and projection */
@@ -738,6 +749,7 @@
 
     ULong              loadSize;
     PSubglyph_Stack    loadStack;      /* loading subglyph stack */
+
   };
 
 
@@ -779,7 +791,7 @@
   LOCAL_DEF
   TT_Error  Goto_CodeRange( PExecution_Context  exec,
                             Int                 range,
-                            Long                IP );
+                            ULong               IP );
 
 #if 0
   /* Return a pointer to a given coderange record. */
@@ -794,7 +806,7 @@
   TT_Error  Set_CodeRange( PExecution_Context  exec,
                            Int                 range,
                            void*               base,
-                           Long                length );
+                           ULong               length );
 
   /* Clear a given coderange */
   LOCAL_DEF

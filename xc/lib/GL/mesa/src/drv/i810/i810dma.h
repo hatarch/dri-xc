@@ -24,19 +24,14 @@
 #ifndef I810DMA_H
 #define I810DMA_H
 
-#include "i810common.h"
 #include "i810lib.h"
-#include "i810.h"
 #include "mm.h"
-
-/* the main initialization of the entire i810 hardware driver */
-GLboolean i810InitGLX( void );
 
 /* a flush command will guarantee that all data added to the dma buffer
 is on its way to the card, and will eventually complete with no more
 intervention.
 */
-void i810DmaFlush(void);
+void i810DmaFlush( i810ContextPtr imesa );
 
 /* the overflow function is called when a block can't be allocated
 in the current dma buffer.  It flushes the current buffer and
@@ -47,17 +42,19 @@ void i810DmaOverflow(int newDwords);
 been consumed by the card.  Note that there may still be a couple primitives
 that have not yet been executed out of the internal FIFO, so this does not
 guarantee that the drawing engine is idle. */
-void i810DmaFinish( void );
-
-/* a i810WaitDrawingEngine command will guarantee that the framebuffer
-is safe to read or write for software rendering */
-int i810WaitDrawingEngine( void );
-
-
+void i810DmaFinish( i810ContextPtr imesa );
 
 
 
 typedef struct {
+   unsigned long Start;
+   unsigned long End;
+   unsigned long Size;
+} I810MemRange;
+
+
+
+typedef struct i810_batch_buffer {
    I810MemRange mem;
    char *virtual_start;
    int head;
@@ -68,16 +65,16 @@ typedef struct {
 
 
 
-#define I810_USE_BATCH 1
+#define I810_USE_BATCH 0
 #if I810_USE_BATCH
 
-#define BEGIN_BATCH(n)							\
+#define BEGIN_BATCH( imesa, n )						\
    unsigned int outbatch;						\
    volatile char *virt;							\
    if (I810_DEBUG & DEBUG_VERBOSE_RING)					\
       fprintf(stderr,							\
       "BEGIN_BATCH(%d) in %s\n"						\
-      "(spc left %d/%d, head %x vstart %x start %x)\n",			\
+      "(spc left %d/%ld, head %x vstart %p start %lx)\n",		\
       n, __FUNCTION__, i810glx.dma_buffer->space,			\
       i810glx.dma_buffer->mem.Size - i810glx.dma_buffer->head,		\
       i810glx.dma_buffer->head,						\
@@ -92,7 +89,7 @@ typedef struct {
 #define OUT_BATCH(val) {					\
    *(volatile unsigned int *)(virt + outbatch) = val;		\
    if (I810_DEBUG & DEBUG_VERBOSE_RING)				\
-      fprintf(stderr, "OUT_BATCH %x: %x\n", outbatch/4, val);	\
+      fprintf(stderr, "OUT_BATCH %x: %x\n", (int)(outbatch/4), (int)(val));	\
    outbatch += 4;						\
 }
    
@@ -110,29 +107,80 @@ typedef struct {
 
 #else
 
-/* Need some work to be able to do primitives this way.
+
+/* As an alternate path to dma, we can export the registers (and hence
+ * ringbuffer) to the client.  For security we should alloc these
+ * things in agp memory which isn't exported to the client.  But then
+ * again, the client could blit over such things if it wanted to hang
+ * the system.
+ *
+ * Malicious clients aren't really delt with by the DRI.
  */
-#define BEGIN_BATCH(n) BEGIN_LP_RING(n)
+
+
+extern void _I810RefreshLpRing( i810ContextPtr imesa, int update );
+extern int _I810WaitLpRing( i810ContextPtr imesa, int n, int timeout_usec );
+extern int _I810Sync( i810ContextPtr imesa );
+
+
+#define OUT_RING(n) {					\
+   if (I810_DEBUG & DEBUG_VERBOSE_RING)			\
+      fprintf(stderr, "OUT_RING %x: %x\n", outring, (int)(n));	\
+   if (!(I810_DEBUG & DEBUG_NO_OUTRING)) {		\
+      *(volatile unsigned int *)(virt + outring) = n;	\
+      outring += 4;					\
+      outring &= ringmask;				\
+   }							\
+}
+
+#define ADVANCE_LP_RING() {			\
+    i810glx.LpRing.tail = outring;		\
+    OUTREG(LP_RING + RING_TAIL, outring);	\
+}
+
+#define BEGIN_LP_RING(imesa, n)						\
+   unsigned int outring, ringmask;					\
+   volatile char *virt;							\
+   if ((I810_DEBUG&DEBUG_ALWAYS_SYNC) && n>2) _I810Sync( imesa );	\
+   if (i810glx.LpRing.space < n*4) _I810WaitLpRing( imesa, n*4, 0);	\
+   i810glx.LpRing.space -= n*4;						\
+   if (I810_DEBUG & DEBUG_VERBOSE_RING) 				\
+      fprintf(stderr, "BEGIN_LP_RING %d in %s\n", n, __FUNCTION__);	\
+   if (I810_DEBUG & DEBUG_VALIDATE_RING) { 				\
+      CARD32 tail = INREG(LP_RING+RING_TAIL);				\
+      if (tail != i810glx.LpRing.tail) {				\
+	 fprintf(stderr, "tail %x pI810->LpRing.tail %x\n",		\
+		    (int) tail, (int) i810glx.LpRing.tail);				\
+         exit(1);							\
+      }									\
+   }									\
+   i810glx.LpRing.synced = 0;						\
+   outring = i810glx.LpRing.tail;					\
+   ringmask = i810glx.LpRing.tail_mask;					\
+   virt = i810glx.LpRing.virtual_start;			
+
+
+#define EXTRAAA \
+
+#define INREG(addr)         *(volatile CARD32 *)(i810glx.MMIOBase + (addr))
+#define INREG16(addr)       *(volatile CARD16 *)(i810glx.MMIOBase + (addr))
+#define INREG8(addr)        *(volatile CARD8  *)(i810glx.MMIOBase + (addr))
+
+#define OUTREG(addr, val) do {					\
+   if (I810_DEBUG&DEBUG_VERBOSE_OUTREG)				\
+      fprintf(stderr, "OUTREG(%x, %x)\n", addr, val);		\
+   if (!(I810_DEBUG&DEBUG_NO_OUTREG))				\
+      *(volatile CARD32 *)(i810glx.MMIOBase + (addr)) = (val);	\
+} while (0)
+
+
+#define BEGIN_BATCH(imesa, n) BEGIN_LP_RING(imesa, n)
 #define ADVANCE_BATCH() ADVANCE_LP_RING()
 #define OUT_BATCH(val) OUT_RING(val)
-#define FINISH_PRIM() OUTREG(I810LpRing.base_reg + RING_TAIL, I810LpRing.tail)
+#define FINISH_PRIM() OUTREG(LP_RING + RING_TAIL, i810glx.LpRing.tail)
 
 #endif
 
-
-/* These are only required by i810direct.c:
- */
-extern GLuint i810ActiveDmaBuffer;
-extern void (*i810DoDmaFlush)( int );
-extern i810BatchBuffer *dmaBuffers[2];
-
-extern int i810WaitForDmaCompletion( void );
-extern void i810DmaResetBuffer( void );
-
-extern void i810DmaExecute( GLuint *code, int dwords );
-
-extern void I810Sync( void ) ;
-extern void I810WaitLpRing( int n );
 
 
 #endif

@@ -83,21 +83,6 @@ static unsigned int i810PatternRop[16] = {
     0xFF  /* GXset        */
 };
 
-static void I810SetupForSolidFill(ScrnInfoPtr pScrn, int color, int rop,
-				      unsigned int planemask);
-static void I810SubsequentSolidFillRect(ScrnInfoPtr pScrn, int x, int y, 
-					 int w, int h);
-
-static void I810SetupForScreenToScreenCopy(ScrnInfoPtr pScrn, 
-					   int xdir, int ydir, int rop,
-					   unsigned int planemask, 
-					   int transparency_color);
-
-static void I810SubsequentScreenToScreenCopy(ScrnInfoPtr pScrn, 
-					     int x1, int y1, 
-					     int x2, int y2, 
-					     int w, int h);
-
 static void I810SetupForMono8x8PatternFill(ScrnInfoPtr pScrn, 
 					   int pattx, int patty,
 					   int fg, int bg, int rop,
@@ -120,6 +105,7 @@ static void I810SubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno);
 
 
 
+
 /* The following function sets up the supported acceleration. Call it
  * from the FbInit() function in the SVGA driver, or before ScreenInit
  * in a monolithic server.
@@ -133,7 +119,7 @@ I810AccelInit( ScreenPtr pScreen )
    I810MemRange scratch;	/* push into pI810 */
 
    if (I810_DEBUG & DEBUG_VERBOSE_ACCEL)
-      fprintf(stderr, "I810AccelInit\n");
+      ErrorF( "I810AccelInit\n");
 
    if (pScrn->depth == 32)  
       return FALSE;
@@ -141,6 +127,7 @@ I810AccelInit( ScreenPtr pScreen )
    pI810->AccelInfoRec = infoPtr = XAACreateInfoRec();
    if (!infoPtr) return FALSE;
 
+   pI810->bufferOffset = 0;
    infoPtr->Flags = LINEAR_FRAMEBUFFER;
 		    
    /* In 24bpp mode, XAA seems to want to manage offscreen pixmaps as
@@ -192,9 +179,10 @@ I810AccelInit( ScreenPtr pScreen )
     */
 
    /* Scanline color expansion - Use the same scheme as the 3.3 driver.  
+    *
     */
-   if ( I810AllocAligned( pScreen, &scratch, 64*1024, 8 ) || 
-	I810AllocAligned( pScreen, &scratch, 16*1024, 8 ) )
+   if ( I810AllocLow( &scratch, &(pI810->SysMem), 64*1024 ) || 
+	I810AllocLow( &scratch, &(pI810->SysMem), 16*1024 ) )
    {
       int i;
       int width = ((pScrn->displayWidth + 31) & ~31) / 8; 
@@ -239,50 +227,49 @@ I810AccelInit( ScreenPtr pScreen )
     */
 
 
+   I810SelectBuffer(pScrn, I810_FRONT);
+
    return XAAInit(pScreen, infoPtr);
 }
 
-static int
-I810USec( void ) 
-{
-   struct timeval tv;
-   struct timezone tz;	
-   gettimeofday( &tv, &tz );
-   return (tv.tv_sec & 2047) * 1000000 + tv.tv_usec;
-}
 
 int
-I810WaitLpRing( ScrnInfoPtr pScrn, int n, int timeout_usec )
+I810WaitLpRing( ScrnInfoPtr pScrn, int n, int timeout_millis )
 {
    I810Ptr pI810 = I810PTR(pScrn);
    I810RingBuffer *ring = &(pI810->LpRing);
    int iters = 0;
-   int startTime = 0;
-   int curTime = 0;
+   int start = 0;
+   int now = 0;
+   int last_head = 0;
    
-   if (timeout_usec == 0)
-      timeout_usec = 3000000;
+   /* If your system hasn't moved the head pointer in 2 seconds, I'm going to
+    * call it crashed.
+    */
+   if (timeout_millis == 0)
+      timeout_millis = 2000;
 
    if (I810_DEBUG & DEBUG_VERBOSE_ACCEL)
-      fprintf(stderr, "I810WaitLpRing %d\n", n);
+      ErrorF( "I810WaitLpRing %d\n", n);
 
    while (ring->space < n) 
    {
       int i;
 
-      ring->head = INREG(ring->base_reg + RING_HEAD) & HEAD_ADDR;
+      ring->head = INREG(LP_RING + RING_HEAD) & HEAD_ADDR;
       ring->space = ring->head - (ring->tail+8);
 
       if (ring->space < 0) 
 	 ring->space += ring->mem.Size;
       
       iters++;
-      curTime = I810USec();
-      if ( startTime == 0 || curTime < startTime /*wrap case*/) {
-	 startTime = curTime;
-      } else if ( curTime - startTime > timeout_usec ) { 
+      now = GetTimeInMillis();
+      if ( start == 0 || now < start || ring->head != last_head) {
+	 start = now;
+	 last_head = ring->head;
+      } else if ( now - start > timeout_millis ) { 
 	 I810PrintErrorState( pScrn ); 
-	 fprintf(stderr, "space: %d wanted %d\n", ring->space, n );
+	 ErrorF( "space: %d wanted %d\n", ring->space, n );
 	 FatalError("lockup\n"); 
       }
 
@@ -299,8 +286,17 @@ I810Sync( ScrnInfoPtr pScrn )
    I810Ptr pI810 = I810PTR(pScrn);
 
    if (I810_DEBUG & (DEBUG_VERBOSE_ACCEL|DEBUG_VERBOSE_SYNC))
-      fprintf(stderr, "I810Sync\n");
+      ErrorF( "I810Sync\n");
    
+#ifdef XF86DRI
+   /* VT switching tries to do this.  
+    */
+   if (!pI810->LockHeld) {
+      ErrorF( "I810Sync called with lock not held\n" );
+      return;
+   }
+#endif
+
    /* Send a flush instruction and then wait till the ring is empty.
     * This is stronger than waiting for the blitter to finish as it also
     * flushes the internal graphics caches.
@@ -319,14 +315,14 @@ I810Sync( ScrnInfoPtr pScrn )
 }
 
 
-static void 
+void 
 I810SetupForSolidFill(ScrnInfoPtr pScrn, int color, int rop,
 		      unsigned int planemask)
 {
    I810Ptr pI810 = I810PTR(pScrn);
 
    if (I810_DEBUG & DEBUG_VERBOSE_ACCEL)
-      fprintf(stderr, "I810SetupForFillRectSolid color: %x rop: %x mask: %x\n", 
+      ErrorF( "I810SetupForFillRectSolid color: %x rop: %x mask: %x\n", 
 	      color, rop, planemask);
 
    /* Color blit, p166 */
@@ -337,13 +333,13 @@ I810SetupForSolidFill(ScrnInfoPtr pScrn, int color, int rop,
 }
 
 
-static void 
+void 
 I810SubsequentSolidFillRect(ScrnInfoPtr pScrn, int x, int y, int w, int h)
 {
    I810Ptr pI810 = I810PTR(pScrn);
 
    if (I810_DEBUG & DEBUG_VERBOSE_ACCEL)
-      fprintf(stderr, "I810SubsequentFillRectSolid %d,%d %dx%d\n",
+      ErrorF( "I810SubsequentFillRectSolid %d,%d %dx%d\n",
 	      x,y,w,h);
 
    {   
@@ -352,7 +348,8 @@ I810SubsequentSolidFillRect(ScrnInfoPtr pScrn, int x, int y, int w, int h)
       OUT_RING( BR00_BITBLT_CLIENT | BR00_OP_COLOR_BLT | 0x3 );
       OUT_RING( pI810->BR[13] );
       OUT_RING( (h << 16) | (w * pI810->cpp));
-      OUT_RING( (y * pScrn->displayWidth + x) * pI810->cpp);
+      OUT_RING( pI810->bufferOffset + 
+		(y * pScrn->displayWidth + x) * pI810->cpp);
 
       OUT_RING( pI810->BR[16]);
       OUT_RING( 0 );		/* pad to quadword */
@@ -361,14 +358,14 @@ I810SubsequentSolidFillRect(ScrnInfoPtr pScrn, int x, int y, int w, int h)
    }
 }
 
-static void
+void
 I810SetupForScreenToScreenCopy(ScrnInfoPtr pScrn, int xdir, int ydir, int rop,
 			       unsigned int planemask, int transparency_color)
 {
    I810Ptr pI810 = I810PTR(pScrn);
 
    if (I810_DEBUG & DEBUG_VERBOSE_ACCEL)
-      fprintf(stderr, "I810SetupForScreenToScreenCopy %d %d %x %x %d\n",
+      ErrorF( "I810SetupForScreenToScreenCopy %d %d %x %x %d\n",
 	      xdir, ydir, rop, planemask, transparency_color);
 
    pI810->BR[13] = (pScrn->displayWidth * pI810->cpp);
@@ -383,7 +380,7 @@ I810SetupForScreenToScreenCopy(ScrnInfoPtr pScrn, int xdir, int ydir, int rop,
    pI810->BR[18] = 0;
 }
 
-static void
+void
 I810SubsequentScreenToScreenCopy(ScrnInfoPtr pScrn, int x1, int y1, 
 				 int x2, int y2, int w, int h) 
 {
@@ -391,7 +388,7 @@ I810SubsequentScreenToScreenCopy(ScrnInfoPtr pScrn, int x1, int y1,
    int src, dst;
 
    if (I810_DEBUG & DEBUG_VERBOSE_ACCEL)
-      fprintf(stderr, "I810SubsequentScreenToScreenCopy %d,%d - %d,%d %dx%d\n",
+      ErrorF( "I810SubsequentScreenToScreenCopy %d,%d - %d,%d %dx%d\n",
 	      x1,y1,x2,y2,w,h);
 
    if (pI810->BR[13] & BR13_PITCH_SIGN_BIT) {
@@ -418,10 +415,10 @@ I810SubsequentScreenToScreenCopy(ScrnInfoPtr pScrn, int x1, int y1,
       OUT_RING( pI810->BR[13] );
 
       OUT_RING( (h << 16) | (w * pI810->cpp));
-      OUT_RING( dst );
+      OUT_RING( pI810->bufferOffset + dst );
 
       OUT_RING( pI810->BR[13] & 0xFFFF );
-      OUT_RING( src );
+      OUT_RING( pI810->bufferOffset + src );
       ADVANCE_LP_RING();
    }
 }
@@ -434,7 +431,7 @@ I810SetupForMono8x8PatternFill( ScrnInfoPtr pScrn, int pattx, int patty,
   I810Ptr pI810 = I810PTR(pScrn);
 
    if (I810_DEBUG & DEBUG_VERBOSE_ACCEL)
-      fprintf(stderr, "I810SetupFor8x8PatternColorExpand\n");
+      ErrorF( "I810SetupFor8x8PatternColorExpand\n");
 
     /* FULL_MONO_PAT_BLT, p176 */
     pI810->BR[0] = (BR00_BITBLT_CLIENT | BR00_OP_MONO_PAT_BLT | 0x9 );
@@ -450,10 +447,10 @@ I810SubsequentMono8x8PatternFillRect(ScrnInfoPtr pScrn, int pattx, int patty,
 				     int x, int y, int w, int h) 
 {
    I810Ptr pI810 = I810PTR(pScrn);
-   int addr = (y * pScrn->displayWidth + x) * pI810->cpp;
+   int addr = pI810->bufferOffset + (y * pScrn->displayWidth + x) * pI810->cpp;
 
    if (I810_DEBUG & DEBUG_VERBOSE_ACCEL)
-      fprintf(stderr, "I810Subsequent8x8PatternColorExpand\n");
+      ErrorF( "I810Subsequent8x8PatternColorExpand\n");
 
    {
       BEGIN_LP_RING( 12 );
@@ -486,7 +483,7 @@ I810GetNextScanlineColorExpandBuffer( ScrnInfoPtr pScrn )
       pI810->ScanlineColorExpandBuffers[pI810->nextColorExpandBuf];
 
    if (I810_DEBUG & DEBUG_VERBOSE_ACCEL)
-      fprintf(stderr, "using color expand buffer %d\n",
+      ErrorF( "using color expand buffer %d\n",
 	      pI810->nextColorExpandBuf);
 
    pI810->nextColorExpandBuf++;
@@ -500,15 +497,9 @@ I810SetupForScanlineCPUToScreenColorExpandFill( ScrnInfoPtr pScrn,
    I810Ptr pI810 = I810PTR(pScrn);
 
    if (I810_DEBUG & DEBUG_VERBOSE_ACCEL)
-      fprintf(stderr, 
+      ErrorF( 
 	      "I810SetupForScanlineScreenToScreenColorExpand %d %d %x %x\n",
 	      fg,bg,rop,planemask);
-
-   /* MONO_SRC_COPY_BLT, p172 */
-
-   pI810->BR[0] = ( BR00_BITBLT_CLIENT | 
-		    BR00_OP_MONO_SRC_COPY_BLT |
-		    0x6 );
 
    pI810->BR[13] = (pScrn->displayWidth * pI810->cpp);
    pI810->BR[13] |= i810Rop[rop] << 16;
@@ -532,12 +523,13 @@ I810SubsequentScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
    I810Ptr pI810 = I810PTR(pScrn);
 
    if (I810_DEBUG & DEBUG_VERBOSE_ACCEL)
-      fprintf(stderr, 
+      ErrorF( 
 	      "I810SubsequentScanlineCPUToScreenColorExpandFill "
 	      "%d,%d %dx%x %d\n", 
 	      x,y,w,h,skipleft);
 
-   pI810->BR[9] = (y * pScrn->displayWidth + x) * pI810->cpp;
+   pI810->BR[9] = (pI810->bufferOffset + 
+		   (y * pScrn->displayWidth + x) * pI810->cpp);
    pI810->BR[14] = ( (1 << 16) | (w * pI810->cpp));
    pI810->BR[11] = ((w+31)/32)-1; 
 }
@@ -552,14 +544,17 @@ I810SubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno)
 		    pI810->FbBase);
 
    if (I810_DEBUG & DEBUG_VERBOSE_ACCEL)
-      fprintf(stderr, "I810SubsequentColorExpandScanline %d (addr %x)\n",
+      ErrorF( "I810SubsequentColorExpandScanline %d (addr %x)\n",
 	      bufno,
 	      pI810->BR[12]);
    
 
    {
       BEGIN_LP_RING( 8 );
-      OUT_RING( pI810->BR[0] );
+      OUT_RING( BR00_BITBLT_CLIENT | 
+		BR00_OP_MONO_SRC_COPY_BLT |
+		0x6 );
+
       OUT_RING( pI810->BR[13]);
       OUT_RING( pI810->BR[14] );
       OUT_RING( pI810->BR[9] );
@@ -576,3 +571,80 @@ I810SubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno)
    I810GetNextScanlineColorExpandBuffer( pScrn );
 }
 
+
+void 
+I810EmitFlush( ScrnInfoPtr pScrn )
+{
+   I810Ptr pI810 = I810PTR(pScrn);
+   
+   BEGIN_LP_RING(2);
+   OUT_RING( INST_PARSER_CLIENT | INST_OP_FLUSH );
+   OUT_RING( 0 );
+   ADVANCE_LP_RING();
+}
+
+
+void 
+I810SelectBuffer(ScrnInfoPtr pScrn, int buffer)
+{
+   I810Ptr pI810 = I810PTR(pScrn);
+
+   switch (buffer) {
+   case I810_BACK:
+      pI810->bufferOffset = pI810->BackBuffer.Start;
+      break;
+   case I810_DEPTH:
+      pI810->bufferOffset = pI810->DepthBuffer.Start;
+      break;
+   default:
+   case I810_FRONT:
+      pI810->bufferOffset = pI810->FrontBuffer.Start;
+      break;
+   }
+
+   if (I810_DEBUG&DEBUG_VERBOSE_ACCEL)
+      ErrorF("I810SelectBuffer %d --> offset %x\n", 
+	     buffer, pI810->bufferOffset);
+}
+
+
+void 
+I810RefreshRing(ScrnInfoPtr pScrn)
+{
+   I810Ptr pI810 = I810PTR(pScrn);
+      
+   pI810->LpRing.head = INREG(LP_RING + RING_HEAD) & HEAD_ADDR;
+   pI810->LpRing.tail = INREG(LP_RING + RING_TAIL);
+   pI810->LpRing.space = pI810->LpRing.head - (pI810->LpRing.tail+8);
+   if (pI810->LpRing.space < 0) 
+      pI810->LpRing.space += pI810->LpRing.mem.Size;
+
+   pI810->AccelInfoRec->NeedToSync = TRUE;
+}
+
+
+
+void 
+I810EmitInvarientState(ScrnInfoPtr pScrn)
+{
+   I810Ptr pI810 = I810PTR(pScrn);
+   BEGIN_LP_RING( 8 );
+
+   OUT_RING( INST_PARSER_CLIENT | INST_OP_FLUSH );
+   OUT_RING( GFX_CMD_CONTEXT_SEL | CS_UPDATE_USE | CS_USE_CTX0 );
+   OUT_RING( INST_PARSER_CLIENT | INST_OP_FLUSH );
+   OUT_RING( 0 );
+
+
+   OUT_RING( GFX_OP_COLOR_CHROMA_KEY );
+   OUT_RING( CC1_UPDATE_KILL_WRITE | 
+	     CC1_DISABLE_KILL_WRITE | 
+	     CC1_UPDATE_COLOR_IDX |
+	     CC1_UPDATE_CHROMA_LOW |
+	     CC1_UPDATE_CHROMA_HI |
+             0);
+   OUT_RING( 0 );
+   OUT_RING( 0 );
+
+   ADVANCE_LP_RING();      
+}

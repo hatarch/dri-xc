@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/vgahw/vgaHW.h,v 1.21 1999/12/03 19:17:48 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/vgahw/vgaHW.h,v 1.23 2000/02/15 18:01:21 dawes Exp $ */
 
 
 /*
@@ -194,7 +194,7 @@ typedef struct _vgaHWRec {
 void vgaHWSetStdFuncs(vgaHWPtr hwp);
 void vgaHWSetMmioFuncs(vgaHWPtr hwp, CARD8 *base, int offset);
 void vgaHWProtect(ScrnInfoPtr pScrn, Bool on);
-Bool vgaHWSaveScreen(ScreenPtr pScreen, Bool on);
+Bool vgaHWSaveScreen(ScreenPtr pScreen, int mode);
 void vgaHWBlankScreen(ScrnInfoPtr pScrn, Bool on);
 void vgaHWSeqReset(vgaHWPtr hwp, Bool start);
 void vgaHWRestoreFonts(ScrnInfoPtr scrninfp, vgaRegPtr restore);
@@ -219,6 +219,5 @@ void vgaHWUnlock(vgaHWPtr hwp);
 void vgaHWDPMSSet(ScrnInfoPtr pScrn, int PowerManagementMode, int flags);
 Bool vgaHWHandleColormaps(ScreenPtr pScreen);
 void vgaHWddc1SetSpeed(ScrnInfoPtr pScrn, xf86ddcSpeed speed);
-    
-#endif /* _VGAHW_H */
 
+#endif /* _VGAHW_H */

@@ -4,7 +4,7 @@
  *
  *    Debugging and Logging component (specification)
  *
- *  Copyright 1996-1998 by
+ *  Copyright 1996-1999 by
  *  David Turner, Robert Wilhelm, and Werner Lemberg.
  *
  *  This file is part of the FreeType project, and may only be used
@@ -15,23 +15,25 @@
  *
  *
  *  This component contains various macros and functions used to
- *  ease the debugging of the FreeType engine. Their main purpose
- *  is in assertion checking, tracing and error detection.
+ *  ease the debugging of the FreeType engine. Its main purpose
+ *  is in assertion checking, tracing, and error detection.
  *
- *  There are now three debugging modes :
+ *  There are now three debugging modes:
  *
- *  - trace mode :
+ *  - trace mode:
  *
- *       error and trace messages are sent to the log file
- *       (which can be the standard error output)
+ *       Error and trace messages are sent to the log file
+ *       (which can be the standard error output).  Define
+ *       DEBUG_LEVEL_TRACE to enable this mode.
  *
- *  - error mode :
+ *  - error mode:
  *
- *       only error messages are generated.
+ *       Only error messages are generated.  Define
+ *       DEBUG_LEVEL_ERROR to enable this mode.
  *
- *  - release mode :
+ *  - release mode:
  *
- *       no error message is sent nor generated. The code is
+ *       Error messages are neither sent nor generated. The code is
  *       free from any debugging parts.
  *
  ******************************************************************/
@@ -40,13 +42,15 @@
 #define TTDEBUG_H
 
 #include "ttconfig.h"
+#include "tttypes.h"
 
 
 #ifdef __cplusplus
   extern "C" {
 #endif
 
-#ifdef DEBUG_LEVEL_TRACE
+
+#if defined( DEBUG_LEVEL_TRACE )
 
   typedef enum Trace_Component_
   {
@@ -65,60 +69,85 @@
     trace_objs,
     trace_raster,
 
+    trace_bitmap,
     trace_max
 
   } Trace_Component;
 
-  extern Byte  tt_trace_levels[trace_max];
 
-  /* XXXX IMPORTANT XXXX :                                      */
+  /* Here we define an array to hold the trace levels per component. */
+  /* Since it is globally defined, all array members are set to 0.   */
+  /* You should set the values in this array either in your program  */
+  /* or with your debugger.                                          */
+  /*                                                                 */
+  /* Currently, up to eight levels (PTRACE0-PTRACE7, see below) are  */
+  /* used in some parts of the engine.                               */
+  /*                                                                 */
+  /* For example, to have all tracing messages in the raster         */
+  /* component, say                                                  */
+  /*                                                                 */
+  /*   #define DEBUG_LEVEL_TRACE                                     */
+  /*   #include "ttdebug.h"                                          */
+  /*                                                                 */
+  /*   ...                                                           */
+  /*   set_tt_trace_levels( trace_raster, 7 )                        */
+  /*                                                                 */
+  /* in your code before initializing the FreeType engine.           */
+  /*                                                                 */
+  /* Maybe it is better to define DEBUG_LEVEL_TRACE in ttconfig.h... */
+
+  extern char  tt_trace_levels[trace_max];
+
+  /* IMPORTANT:                                                 */
   /*                                                            */
   /*  Each component must define the macro TT_COMPONENT         */
   /*  to a valid Trace_Component value before using any         */
-  /*  TRACE macro.                                              */
+  /*  PTRACEx macro.                                            */
   /*                                                            */
 
 #define  PTRACE( level, varformat )  \
          if ( tt_trace_levels[TT_COMPONENT] >= level ) TT_Message##varformat
 
-#elif defined(DEBUG_LEVEL_ERROR)
+#elif defined( DEBUG_LEVEL_ERROR )
+
+#define  PTRACE( level, varformat )  /* nothing */
 
 #else  /* RELEASE MODE */
 
-#define TT_Assert( condition, action )  /* nothing !! */
+#define TT_Assert( condition, action )  /* nothing */
 
-#define PTRACE( level, varformat )  /* nothing */
-#define PERROR( varformat )  /* nothing */
-#define PANIC( varformat )  /* nothing */
+#define PTRACE( level, varformat )      /* nothing */
+#define PERROR( varformat )             /* nothing */
+#define PANIC( varformat )              /* nothing */
 
 #endif
 
 
-
-
 /************************************************************************/
 /*                                                                      */
-/*  Define macros and fuctions that are common the the debug and trace  */
+/*  Define macros and fuctions that are common to the debug and trace   */
 /*  modes.                                                              */
 /*                                                                      */
-/*  You need vprintf to be able to compile ttdebug.c                    */
-/*                                                                      */
 
-#if defined(DEBUG_LEVEL_TRACE) || defined(DEBUG_LEVEL_ERROR)
-
-#include <stdio.h>
+#if defined( DEBUG_LEVEL_TRACE ) || defined( DEBUG_LEVEL_ERROR )
 
 
 #define TT_Assert( condition, action )  if ( !(condition) ) ( action )
 
-  extern  void  TT_Message( const String*  fmt, ... );
-  extern  void  TT_Panic  ( const String*  fmt, ... );
+  void  TT_Message( const String*  fmt, ... );
+  void  TT_Panic  ( const String*  fmt, ... );
   /* print a message and exit */
 
-  extern  const String*  Cur_U_Line( void*  exec );
+  const String*  Cur_U_Line( void*  exec );
 
-#define  PERROR( varformat )   TT_Message##varformat
-#define  PANIC( varformat )    TT_Panic##varformat
+#define PERROR( varformat )  TT_Message##varformat
+#define PANIC( varformat )   TT_Panic##varformat
+
+#endif
+
+#if defined( DEBUG_LEVEL_TRACE )
+
+  void  set_tt_trace_levels( int  index, char  value );
 
 #endif
 

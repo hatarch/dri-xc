@@ -1,10 +1,10 @@
 /*******************************************************************
  *
- *  ttinterp.c                                              3.0
+ *  ttinterp.c                                              3.1
  *
  *  TrueType bytecode intepreter.
  *
- *  Copyright 1996-1998 by
+ *  Copyright 1996-1999 by
  *  David Turner, Robert Wilhelm, and Werner Lemberg
  *
  *  This file is part of the FreeType project, and may only be used
@@ -14,23 +14,18 @@
  *  understand and accept it fully.
  *
  *
- *  Changes between 3.0 and 2.3:
+ *  Changes between 3.1 and 3.0:
  *
- *  - Introduced the *big* switch statement to improve performance
- *    and code size, depending highly on the compiler you're using
+ *  - A more relaxed version of the interpreter.  It is now able to
+ *    ignore errors like out-of-bound array access and writes in order
+ *    to silently support broken glyphs (even if the results are not
+ *    always pretty).
  *
- *  - added an opcode counter in RunIns to detect infinite loop
- *    the function will return TT_Err_Execution_Too_Long
+ *    Note that one can use the flag TTLOAD_PEDANTIC to force
+ *    TrueType-compliant interpretation.
  *
- *  - some bug fixes and new obscure "features"
- *
- *
- *  Changes between 2.3 and 2.2:
- *
- *  - added support for rotation, stretching, instruction control
- *
- *  - added support for non-square pixels.  However, this doesn't
- *    work perfectly yet...
+ *  - A big #if used to completely disable the interpreter, which
+ *    is due to the Apple patents issues which emerged recently.
  *
  ******************************************************************/
 
@@ -41,12 +36,31 @@
 #include "ttmemory.h"
 #include "ttinterp.h"
 
+
+#ifdef TT_CONFIG_OPTION_NO_INTERPRETER
+
+  LOCAL_FUNC
+  TT_Error  RunIns( PExecution_Context  exc )
+  {
+    /* do nothing - always successful */
+    (void)exc;
+    return TT_Err_Ok;
+  }
+
+#else
+
+
 #ifdef DEBUG_INTERPRETER
 #include <memory.h>
 #include "ttdebug.h"
 
-#ifdef HAVE_CONIO_H
+/* Define the `getch()' function.  On Unix systems, it is an alias  */
+/* for `getchar()', and the debugger front end must ensure that the */
+/* `stdin' file descriptor is not in line-by-line input mode.       */
+#ifdef OS2
 #include <conio.h>
+#else
+#define getch  getchar
 #endif
 
 #endif /* DEBUG_INTEPRETER */
@@ -121,7 +135,7 @@
 
 
 
-#ifndef TT_STATIC_INTERPRETER      /* indirect implementation */
+#ifndef TT_CONFIG_OPTION_STATIC_INTERPRETER      /* indirect implementation */
 
 #define CUR (*exc)                 /* see ttobjs.h */
 
@@ -135,10 +149,10 @@
   /* the static 'cur', which makes the code bigger (due to all the  */
   /* four bytes addresses).                                         */
 
-#endif
+#endif  /* !TT_CONFIG_OPTION_STATIC_INTERPRETER */
 
 
-#define INS_ARG         EXEC_OPS PStorage args  /* see ttexec.h */
+#define INS_ARG         EXEC_OPS PStorage args  /* see ttobjs.h */
 
 #define SKIP_Code()     SkipCode( EXEC_ARG )
 
@@ -612,7 +626,7 @@
   }
 
 
-  static void  Move_CVT( EXEC_OPS  ULong  index, TT_F26Dot6  value )
+  static void  Move_CVT( EXEC_OPS ULong  index, TT_F26Dot6  value )
   {
     CUR.cvt[index] += value;
   }
@@ -746,7 +760,7 @@
 
     /* NOTE: Because the last instruction of a program may be a CALL */
     /*       which will return to the first byte *after* the code    */
-    /*       range, we test for AIP <= Size, instead of AIP < Size.  */
+    /*       range, we test for aIP <= Size, instead of aIP < Size.  */
 
     if ( aIP > WITH->Size )
     {
@@ -768,11 +782,11 @@
  *  Function    :  Direct_Move
  *
  *  Description :  Moves a point by a given distance along the
- *                 freedom vector.
+ *                 freedom vector.  The point will be touched.
  *
- *  Input  : Vx, Vy      point coordinates to move
- *           touch       touch flag to modify
- *           distance
+ *  Input  : point       index of point to move
+ *           distance    distance to apply
+ *           zone        affected glyph zone
  *
  *  Output :  None
  *
@@ -1218,7 +1232,7 @@
  *  Description :  Sets Super Round parameters.
  *
  *  Input  :  GridPeriod   Grid period
- *            OpCode       SROUND opcode
+ *            selector     SROUND opcode
  *
  *  Output :  None.
  *
@@ -1227,7 +1241,7 @@
   static void  SetSuperRound( EXEC_OPS TT_F26Dot6  GridPeriod,
                                        Long        selector )
   {
-    switch ( selector & 0xC0 )
+    switch ( (Int)(selector & 0xC0) )
     {
       case 0:
         CUR.period = GridPeriod / 2;
@@ -1248,7 +1262,7 @@
         break;
     }
 
-    switch ( selector & 0x30 )
+    switch ( (Int)(selector & 0x30) )
     {
     case 0:
       CUR.phase = 0;
@@ -1270,7 +1284,7 @@
     if ( (selector & 0x0F) == 0 )
       CUR.threshold = CUR.period - 1;
     else
-      CUR.threshold = ( (Int)(selector & 0x0F) - 4L ) * CUR.period / 8;
+      CUR.threshold = ( (Int)(selector & 0x0F) - 4 ) * CUR.period / 8;
 
     CUR.period    /= 256;
     CUR.phase     /= 256;
@@ -1282,12 +1296,12 @@
  *
  *  Function    :  Project
  *
- *  Description :  Computes the projection of (Vx,Vy) along the
- *                 current projection vector.
+ *  Description :  Computes the projection of vector given by (v2-v1)
+ *                 along the current projection vector.
  *
- *  Input  :  Vx, Vy    input vector
+ *  Input  :  v1, v2    input vector
  *
- *  Output :  Returns distance in F26dot6.
+ *  Output :  Returns distance in F26dot6 format.
  *
  *****************************************************************/
 
@@ -1310,12 +1324,12 @@
  *
  *  Function    :  Dual_Project
  *
- *  Description :  Computes the projection of (Vx,Vy) along the
- *                 current dual vector.
+ *  Description :  Computes the projection of the vector given by
+ *                 (v2-v1) along the current dual vector.
  *
- *  Input  :  Vx, Vy    input vector
+ *  Input  :  v1, v2    input vector
  *
- *  Output :  Returns distance in F26dot6.
+ *  Output :  Returns distance in F26dot6 format.
  *
  *****************************************************************/
 
@@ -1338,12 +1352,12 @@
  *
  *  Function    :  Free_Project
  *
- *  Description :  Computes the projection of (Vx,Vy) along the
- *                 current freedom vector.
+ *  Description :  Computes the projection of the vector given by
+ *                 (v2-v1) along the current freedom vector.
  *
- *  Input  :  Vx, Vy    input vector
+ *  Input  :  v1, v2    input vector
  *
- *  Output :  Returns distance in F26dot6.
+ *  Output :  Returns distance in F26dot6 format.
  *
  *****************************************************************/
 
@@ -1486,7 +1500,7 @@
  *  Description :  Norms a vector
  *
  *  Input  :  Vx, Vy    input vector
- *            R         unit vector
+ *            R         normed unit vector
  *
  *  Output :  Returns FAILURE if a vector parameter is zero.
  *
@@ -1584,7 +1598,11 @@
   }
 
 
-
+/****************************************************************
+ *
+ *  Opcodes
+ *
+ ****************************************************************/
 
 
   static Bool  Ins_SxVTL( EXEC_OPS  UShort          aIdx1,
@@ -1600,7 +1618,8 @@
     if ( BOUNDS( aIdx1, CUR.zp2.n_points ) ||
          BOUNDS( aIdx2, CUR.zp1.n_points ) )
     {
-      CUR.error = TT_Err_Invalid_Reference;
+      if ( CUR.pedantic_hinting )
+        CUR.error = TT_Err_Invalid_Reference;
       return FAILURE;
     }
 
@@ -1682,8 +1701,8 @@
 
 
 #define DO_SPVTL                                     \
-    if ( INS_SxVTL( args[1],                         \
-                    args[0],                         \
+    if ( INS_SxVTL( (UShort)args[1],                 \
+                    (UShort)args[0],                 \
                     CUR.opcode,                      \
                     &CUR.GS.projVector) == SUCCESS ) \
     {                                                \
@@ -1691,9 +1710,10 @@
       COMPUTE_Funcs();                               \
     }
 
+
 #define DO_SFVTL                                     \
-    if ( INS_SxVTL( (Int)(args[1]),                  \
-                    (Int)(args[0]),                  \
+    if ( INS_SxVTL( (UShort)args[1],                 \
+                    (UShort)args[0],                 \
                     CUR.opcode,                      \
                     &CUR.GS.freeVector) == SUCCESS ) \
       COMPUTE_Funcs();
@@ -1751,15 +1771,15 @@
 
 
 #define DO_SRP0  \
-    CUR.GS.rp0 = (UShort)(args[0]);
+    CUR.GS.rp0 = (UShort)args[0];
 
 
 #define DO_SRP1  \
-    CUR.GS.rp1 = (UShort)(args[0]);
+    CUR.GS.rp1 = (UShort)args[0];
 
 
 #define DO_SRP2  \
-    CUR.GS.rp2 = (UShort)(args[0]);
+    CUR.GS.rp2 = (UShort)args[0];
 
 
 #define DO_RTHG                                           \
@@ -1812,7 +1832,7 @@
 
 
 #define DO_SMD  \
-    CUR.GS.minimum_distance = args[0];
+    CUR.GS.minimum_distance = (TT_F26Dot6)args[0];
 
 
 #define DO_SCVTCI  \
@@ -1872,7 +1892,6 @@
   {                    \
     Long  L;           \
                        \
-                       \
     L       = args[0]; \
     args[0] = args[1]; \
     args[1] = L;       \
@@ -1897,24 +1916,24 @@
   }
 
 
-#define DO_JROT                      \
-    if ( args[1] != 0 )              \
-    {                                \
-      CUR.IP      += (Int)(args[0]); \
-      CUR.step_ins = FALSE;          \
+#define DO_JROT               \
+    if ( args[1] != 0 )       \
+    {                         \
+      CUR.IP      += args[0]; \
+      CUR.step_ins = FALSE;   \
     }
 
 
-#define DO_JMPR                    \
-    CUR.IP      += (Int)(args[0]); \
+#define DO_JMPR             \
+    CUR.IP      += args[0]; \
     CUR.step_ins = FALSE;
 
 
-#define DO_JROF                      \
-    if ( args[1] == 0 )              \
-    {                                \
-      CUR.IP      += (Int)(args[0]); \
-      CUR.step_ins = FALSE;          \
+#define DO_JROF               \
+    if ( args[1] == 0 )       \
+    {                         \
+      CUR.IP      += args[0]; \
+      CUR.step_ins = FALSE;   \
     }
 
 
@@ -1997,46 +2016,84 @@
     args[0] = (args[0] + 63) & (-64);
 
 
-/* Utility macro for DO_{RS,WS} and DO_{RCVT,WCVTP,WCVTF} */
+#define DO_RS                                                   \
+   {                                                            \
+     ULong  I = (ULong)args[0];                                 \
+     if ( BOUNDS( I, CUR.storeSize ) )                          \
+     {                                                          \
+       if ( CUR.pedantic_hinting )                              \
+       {                                                        \
+         ARRAY_BOUND_ERROR;                                     \
+       }                                                        \
+       else                                                     \
+         args[0] = 0;                                           \
+     }                                                          \
+     else                                                       \
+       args[0] = CUR.storage[I];                                \
+   }
 
-#define CHECKED_INDEX( arg, lim ) \
-    ULong  I = (ULong) arg;       \
-    CHECK_BOUNDS( I, lim )
 
+#define DO_WS  \
+   {                                                            \
+     ULong  I = (ULong)args[0];                                 \
+     if ( BOUNDS( I, CUR.storeSize ) )                          \
+     {                                                          \
+       if ( CUR.pedantic_hinting )                              \
+       {                                                        \
+         ARRAY_BOUND_ERROR;                                     \
+       }                                                        \
+     }                                                          \
+     else                                                       \
+       CUR.storage[I] = args[1];                                \
+   }
 
-#define DO_RS                                  \
-    {                                          \
-      CHECKED_INDEX( args[0], CUR.storeSize ); \
-      args[0] = CUR.storage[I];                \
-    }
-
-
-#define DO_WS                                  \
-    {                                          \
-      CHECKED_INDEX( args[0], CUR.storeSize ); \
-      CUR.storage[I] = args[1];                \
-    }
 
 
 #define DO_RCVT                              \
-    {                                        \
-      CHECKED_INDEX( args[0], CUR.cvtSize ); \
-      args[0] = CUR_Func_read_cvt( I );      \
-    }
+   {                                                            \
+     ULong  I = (ULong)args[0];                                 \
+     if ( BOUNDS( I, CUR.cvtSize ) )                            \
+     {                                                          \
+       if ( CUR.pedantic_hinting )                              \
+       {                                                        \
+         ARRAY_BOUND_ERROR;                                     \
+       }                                                        \
+       else                                                     \
+         args[0] = 0;                                           \
+     }                                                          \
+     else                                                       \
+       args[0] = CUR_Func_read_cvt(I);                          \
+   }
 
 
 #define DO_WCVTP                             \
-    {                                        \
-      CHECKED_INDEX( args[0], CUR.cvtSize ); \
-      CUR_Func_write_cvt( I, args[1] );      \
-    }
+   {                                                            \
+     ULong  I = (ULong)args[0];                                 \
+     if ( BOUNDS( I, CUR.cvtSize ) )                            \
+     {                                                          \
+       if ( CUR.pedantic_hinting )                              \
+       {                                                        \
+         ARRAY_BOUND_ERROR;                                     \
+       }                                                        \
+     }                                                          \
+     else                                                       \
+       CUR_Func_write_cvt( I, args[1] );                        \
+   }
 
 
-#define DO_WCVTF                                          \
-    {                                                     \
-      CHECKED_INDEX( args[0], CUR.cvtSize );              \
-      CUR.cvt[I] = FUnits_To_Pixels( EXEC_ARGS args[1] ); \
-    }
+#define DO_WCVTF                                                   \
+   {                                                               \
+     ULong  I = (ULong)args[0];                                    \
+     if ( BOUNDS( I, CUR.cvtSize ) )                               \
+     {                                                             \
+       if ( CUR.pedantic_hinting )                                 \
+       {                                                           \
+         ARRAY_BOUND_ERROR;                                        \
+       }                                                           \
+     }                                                             \
+     else                                                          \
+       CUR.cvt[I] = FUnits_To_Pixels( EXEC_ARGS (Short)args[1] );  \
+   }
 
 
 #define DO_DEBUG  \
@@ -2053,6 +2110,7 @@
                           args[0],                                        \
                           CUR.metrics.compensations[CUR.opcode - 0x6C] );
 
+
 #define DO_MAX               \
     if ( args[1] > args[0] ) \
       args[0] = args[1];
@@ -2065,9 +2123,9 @@
 
 #ifndef TT_CONFIG_OPTION_INTERPRETER_SWITCH
 
-#undef CHECK_BOUNDS
-#define CHECK_BOUNDS( val, limit )           \
-     if ( BOUNDS( val, limit ) )             \
+
+#undef  ARRAY_BOUND_ERROR
+#define ARRAY_BOUND_ERROR                    \
      {                                       \
        CUR.error = TT_Err_Invalid_Reference; \
        return;                               \
@@ -3030,6 +3088,38 @@
 /*                                                              */
 /****************************************************************/
 
+  static PDefRecord  Locate_FDef( EXEC_OPS Int n, Bool new_def )
+  {
+    PDefRecord  def;
+    UShort      hash;
+    UShort      cnt;
+
+    /* The function table is interpreted as a simple hash table     */
+    /* with indexes computed modulo maxFDefs and the linear search  */
+    /* of free cells in the case of a collision.                    */
+    /* Except for some old Apple fonts, all functions in a TrueType */
+    /* font fit into 0..maxFDefs - 1 range and the lookup is        */
+    /* reduced to a single step.                                    */
+
+    /* Minor optimization. */
+    if ( !new_def && ( n < 0 || n > CUR.maxFunc ) )
+      return NULL;
+
+    for ( cnt = 0; cnt < CUR.maxFDefs; ++cnt )
+    {
+      hash = ( (UShort)n + cnt ) % CUR.maxFDefs;
+      def  = &CUR.FDefs[ hash ];
+      if ( !def->Active )
+        return new_def ? def : NULL;
+      if ( def->Opc == n )
+        return def;
+    }
+
+    /* The table is full and the entry has not been found. */
+    return NULL;
+  }
+
+
 /*******************************************/
 /* FDEF[]    : Function DEFinition         */
 /* CodeRange : $2C                         */
@@ -3037,27 +3127,51 @@
 
   static void  Ins_FDEF( INS_ARG )
   {
-    ULong       n;
-    PDefRecord  pRec;
+    Int         n;
+    PDefRecord  def;
 
 
-    n = args[0];
-
-    if ( BOUNDS( n, CUR.numFDefs ) )
+    /* check that there is enough room */
+    if ( CUR.numFDefs >= CUR.maxFDefs )
     {
-      CUR.error = TT_Err_Invalid_Reference;
+      /* We could introduce a new error message, but we're too close */
+      /* from the release to change all the 'po' files again..       */
+      CUR.error = TT_Err_Too_Many_Ins;
       return;
     }
 
-    pRec = &CUR.FDefs[n];
+    n = (Int)args[0];
+    if ( n < 0 || (ULong)n != args[0] )
+    {
+      /* Gotcha. Function index is uint32 according to the specs */
+      /* but TDefRecord.Opc is defined as Int. We cannot store   */
+      /* the definition of this function.                        */
+      CUR.error = TT_Err_Bad_Argument;
+      return;
+    }
 
-    pRec->Range  = CUR.curRange;
-    pRec->Opc    = (Byte)n;
-    pRec->Start  = CUR.IP + 1;
-    pRec->Active = TRUE;
+    def = Locate_FDef( EXEC_ARGS n, TRUE );
+    if ( !def )
+    {
+      /* Oh, oh. Something is wrong. Locate_FDef should never fail here. */
+      CUR.error = TT_Err_Too_Many_Ins;
+      return;
+    }
 
-  /* Now skip the whole function definition. */
-  /* We don't allow nested IDEFS & FDEFs.    */
+    /* Some font programs are broken enough to redefine functions! */
+    if ( !def->Active )
+      CUR.numFDefs++;
+
+    def->Range  = CUR.curRange;
+    def->Opc    = n;
+    def->Start  = CUR.IP + 1;
+    def->Active = TRUE;
+
+    if ( n > CUR.maxFunc )
+      CUR.maxFunc = n;
+
+    /* Now skip the whole function definition. */
+    /* We don't allow nested IDEFS & FDEFs.    */
 
     while ( SKIP_Code() == SUCCESS )
     {
@@ -3067,7 +3181,6 @@
       case 0x2c:    /* FDEF */
         CUR.error = TT_Err_Nested_DEFS;
         return;
-
       case 0x2d:   /* ENDF */
         return;
       }
@@ -3126,35 +3239,37 @@
 
   static void  Ins_CALL( INS_ARG )
   {
-    ULong        F;
+    Int          n;
+    PDefRecord   def;
     PCallRecord  pCrec;
 
 
-    F = (ULong) args[0];
-
-    if ( BOUNDS( F, CUR.numFDefs ) || !CUR.FDefs[F].Active )
+    n = (Int)args[0];
+    def = Locate_FDef( EXEC_ARGS n, FALSE );
+    if ( !def )
     {
       CUR.error = TT_Err_Invalid_Reference;
       return;
     }
 
+    /* check call stack */
     if ( CUR.callTop >= CUR.callSize )
     {
       CUR.error = TT_Err_Stack_Overflow;
       return;
     }
 
-    pCrec = &CUR.callStack[CUR.callTop];
+    pCrec = CUR.callStack + CUR.callTop;
 
     pCrec->Caller_Range = CUR.curRange;
     pCrec->Caller_IP    = CUR.IP + 1;
     pCrec->Cur_Count    = 1;
-    pCrec->Cur_Restart  = CUR.FDefs[F].Start;
+    pCrec->Cur_Restart  = def->Start;
 
     CUR.callTop++;
 
-    INS_Goto_CodeRange( CUR.FDefs[F].Range,
-                        CUR.FDefs[F].Start );
+    INS_Goto_CodeRange( def->Range,
+                        def->Start );
 
     CUR.step_ins = FALSE;
   }
@@ -3167,13 +3282,15 @@
 
   static void  Ins_LOOPCALL( INS_ARG )
   {
-    ULong        F;
+    Int          n;
+    Long         count;
+    PDefRecord   def;
     PCallRecord  pTCR;
 
 
-    F = (ULong) args[1];
-
-    if ( BOUNDS( F, CUR.numFDefs ) || !CUR.FDefs[F].Active )
+    n = (Int)args[1];
+    def = Locate_FDef( EXEC_ARGS n, FALSE );
+    if ( !def )
     {
       CUR.error = TT_Err_Invalid_Reference;
       return;
@@ -3185,22 +3302,23 @@
       return;
     }
 
-    if ( args[0] > 0 )
-    {
-      pTCR = &CUR.callStack[CUR.callTop];
+    count = (Long)args[0];
+    if ( count <= 0 )
+      return;
 
-      pTCR->Caller_Range = CUR.curRange;
-      pTCR->Caller_IP    = CUR.IP + 1;
-      pTCR->Cur_Count    = (Int)(args[0]);
-      pTCR->Cur_Restart  = CUR.FDefs[F].Start;
+    pTCR = &CUR.callStack[CUR.callTop];
 
-      CUR.callTop++;
+    pTCR->Caller_Range = CUR.curRange;
+    pTCR->Caller_IP    = CUR.IP + 1;
+    pTCR->Cur_Count    = count;
+    pTCR->Cur_Restart  = def->Start;
 
-      INS_Goto_CodeRange( CUR.FDefs[F].Range,
-                          CUR.FDefs[F].Start );
+    CUR.callTop++;
 
-      CUR.step_ins = FALSE;
-    }
+    INS_Goto_CodeRange( def->Range,
+                        def->Start );
+
+    CUR.step_ins = FALSE;
   }
 
 
@@ -3211,46 +3329,56 @@
 
   static void Ins_IDEF( INS_ARG )
   {
-    UShort      A;
-    PDefRecord  pTDR;
+    Byte        opcode;
+    PDefRecord  def;
+    PDefRecord  limit;
 
 
-    A = 0;
+    opcode = (Byte)args[0];
 
-    while ( A < CUR.numIDefs )
+    /* First of all, look for the same instruction in our table */
+    def   = CUR.IDefs;
+    limit = def + CUR.numIDefs;
+    for ( ; def < limit; def++ )
+      if ( def->Opc == opcode )
+        break;
+    
+    if ( def == limit )
     {
-      pTDR = &CUR.IDefs[A];
-
-      if ( pTDR->Active == 0 )
+      /* check that there is enough room for a new instruction */
+      if ( CUR.numIDefs >= CUR.maxIDefs )
       {
-        pTDR->Opc    = (Byte)(args[0]);
-        pTDR->Start  = CUR.IP + 1;
-        pTDR->Range  = CUR.curRange;
-        pTDR->Active = TRUE;
-
-        A = CUR.numIDefs;
-
-        /* Now skip the whole function definition */
-        /* We don't allow nested IDEFs & FDEFs.   */
-
-        while ( SKIP_Code() == SUCCESS )
-        {
-          switch ( CUR.opcode )
-          {
-          case 0x89:   /* IDEF */
-          case 0x2c:   /* FDEF */
-            CUR.error = TT_Err_Nested_DEFS;
-            return;
-          case 0x2d:   /* ENDF */
-            return;
-          }
-        }
+        /* XXX Bad error code. See FDEF[]. */
+        CUR.error = TT_Err_Too_Many_Ins;
+        return;
       }
-      else
-        A++;
+      CUR.numIDefs++;
+    }
+
+    def->Opc    = opcode;
+    def->Start  = CUR.IP + 1;
+    def->Range  = CUR.curRange;
+    def->Active = TRUE;
+
+    if ( opcode > CUR.maxIns )
+      CUR.maxIns = opcode;
+
+    /* Now skip the whole function definition */
+    /* We don't allow nested IDEFs & FDEFs.   */
+
+    while ( SKIP_Code() == SUCCESS )
+    {
+      switch ( CUR.opcode )
+      {
+      case 0x89:   /* IDEF */
+      case 0x2c:   /* FDEF */
+        CUR.error = TT_Err_Nested_DEFS;
+        return;
+      case 0x2d:   /* ENDF */
+        return;
+      }
     }
   }
-
 
 
 /****************************************************************/
@@ -3268,10 +3396,10 @@
 
   static void  Ins_NPUSHB( INS_ARG )
   {
-    Int  L, K;
+    UShort  L, K;
 
 
-    L = (Int)CUR.code[CUR.IP + 1];
+    L = (UShort)CUR.code[CUR.IP + 1];
 
     if ( BOUNDS( L, CUR.stackSize + 1 - CUR.top ) )
     {
@@ -3293,10 +3421,10 @@
 
   static void  Ins_NPUSHW( INS_ARG )
   {
-    Int  L, K;
+    UShort  L, K;
 
 
-    L = (Int)CUR.code[CUR.IP + 1];
+    L = (UShort)CUR.code[CUR.IP + 1];
 
     if ( BOUNDS( L, CUR.stackSize + 1 - CUR.top ) )
     {
@@ -3321,10 +3449,10 @@
 
   static void  Ins_PUSHB( INS_ARG )
   {
-    Int  L, K;
+    UShort  L, K;
 
 
-    L = ((Int)CUR.opcode - 0xB0 + 1);
+    L = (UShort)CUR.opcode - 0xB0 + 1;
 
     if ( BOUNDS( L, CUR.stackSize + 1 - CUR.top ) )
     {
@@ -3344,10 +3472,10 @@
 
   static void  Ins_PUSHW( INS_ARG )
   {
-    Int  L, K;
+    UShort  L, K;
 
 
-    L = CUR.opcode - 0xB8 + 1;
+    L = (UShort)CUR.opcode - 0xB8 + 1;
 
     if ( BOUNDS( L, CUR.stackSize + 1 - CUR.top ) )
     {
@@ -3387,18 +3515,25 @@
     TT_F26Dot6  R;
 
 
-    L = (ULong) args[0];
+    L = (ULong)args[0];
 
     if ( BOUNDS( L, CUR.zp2.n_points ) )
     {
-      CUR.error = TT_Err_Invalid_Reference;
-      return;
+      if ( CUR.pedantic_hinting )
+      {
+        CUR.error = TT_Err_Invalid_Reference;
+        return;
+      }
+      else
+        R = 0;
     }
-
-    if ( CUR.opcode & 1 )
-      R = CUR_Func_dualproj( CUR.zp2.org + L, NULL_Vector );
     else
-      R = CUR_Func_project( CUR.zp2.cur + L, NULL_Vector );
+    {
+      if ( CUR.opcode & 1 )
+        R = CUR_Func_dualproj( CUR.zp2.org + L, NULL_Vector );
+      else
+        R = CUR_Func_project( CUR.zp2.cur + L, NULL_Vector );
+    }
 
     args[0] = R;
   }
@@ -3416,19 +3551,20 @@
 
   static void  Ins_SCFS( INS_ARG )
   {
-    Long   K;
-    ULong  L;
+    Long    K;
+    UShort  L;
 
 
-    L = (ULong) args[0];
+    L = (UShort)args[0];
 
     if ( BOUNDS( L, CUR.zp2.n_points ) )
     {
-      CUR.error = TT_Err_Invalid_Reference;
+      if ( CUR.pedantic_hinting )
+        CUR.error = TT_Err_Invalid_Reference;
       return;
     }
 
-    K = CUR_Func_project( CUR.zp2.cur+L, NULL_Vector );
+    K = CUR_Func_project( CUR.zp2.cur + L, NULL_Vector );
 
     CUR_Func_move( &CUR.zp2, L, args[1] - K );
 
@@ -3456,24 +3592,31 @@
 
   static void  Ins_MD( INS_ARG )
   {
-    ULong      K, L;
-    TT_F26Dot6 D;
+    UShort      K, L;
+    TT_F26Dot6  D;
 
 
-    K = (ULong) args[1];
-    L = (ULong) args[0];
+    K = (UShort)args[1];
+    L = (UShort)args[0];
 
     if( BOUNDS( L, CUR.zp0.n_points ) ||
         BOUNDS( K, CUR.zp1.n_points ) )
     {
-      CUR.error = TT_Err_Invalid_Reference;
-      return;
+      if ( CUR.pedantic_hinting )
+      {
+        CUR.error = TT_Err_Invalid_Reference;
+        return;
+      }
+      else
+        D = 0;
     }
-
-    if ( CUR.opcode & 1 )
-      D = CUR_Func_project( CUR.zp0.cur + L, CUR.zp1.cur + K );
     else
-      D = CUR_Func_dualproj( CUR.zp0.org + L, CUR.zp1.org + K );
+    {
+      if ( CUR.opcode & 1 )
+        D = CUR_Func_project( CUR.zp0.cur + L, CUR.zp1.cur + K );
+      else
+        D = CUR_Func_dualproj( CUR.zp0.org + L, CUR.zp1.org + K );
+    }
 
     args[0] = D;
   }
@@ -3486,17 +3629,18 @@
 
   static void  Ins_SDPVTL( INS_ARG )
   {
-    Long   A, B, C;
-    ULong  p1, p2;   /* was Int in pas type ERROR */
+    Long    A, B, C;
+    UShort  p1, p2;   /* was Int in pas type ERROR */
 
 
-    p1 = (ULong) args[1];
-    p2 = (ULong) args[0];
+    p1 = (UShort)args[1];
+    p2 = (UShort)args[0];
 
     if ( BOUNDS( p2, CUR.zp1.n_points ) ||
          BOUNDS( p1, CUR.zp2.n_points ) )
     {
-      CUR.error = TT_Err_Invalid_Reference;
+      if ( CUR.pedantic_hinting )
+        CUR.error = TT_Err_Invalid_Reference;
       return;
     }
 
@@ -3547,7 +3691,7 @@
 
   static void  Ins_SZP0( INS_ARG )
   {
-    switch ( args[0] )
+    switch ( (Int)args[0] )
     {
     case 0:
       CUR.zp0 = CUR.twilight;
@@ -3558,11 +3702,12 @@
       break;
 
     default:
-      CUR.error = TT_Err_Invalid_Reference;
+      if ( CUR.pedantic_hinting )
+        CUR.error = TT_Err_Invalid_Reference;
       return;
     }
 
-    CUR.GS.gep0 = (UShort)(args[0]);
+    CUR.GS.gep0 = (UShort)args[0];
   }
 
 
@@ -3573,7 +3718,7 @@
 
   static void  Ins_SZP1( INS_ARG )
   {
-    switch ( args[0] )
+    switch ( (Int)args[0] )
     {
     case 0:
       CUR.zp1 = CUR.twilight;
@@ -3584,11 +3729,12 @@
       break;
 
     default:
-      CUR.error = TT_Err_Invalid_Reference;
+      if ( CUR.pedantic_hinting )
+        CUR.error = TT_Err_Invalid_Reference;
       return;
     }
 
-    CUR.GS.gep1 = (UShort)(args[0]);
+    CUR.GS.gep1 = (UShort)args[0];
   }
 
 
@@ -3599,7 +3745,7 @@
 
   static void  Ins_SZP2( INS_ARG )
   {
-    switch ( args[0] )
+    switch ( (Int)args[0] )
     {
     case 0:
       CUR.zp2 = CUR.twilight;
@@ -3610,11 +3756,12 @@
       break;
 
     default:
-      CUR.error = TT_Err_Invalid_Reference;
+      if ( CUR.pedantic_hinting )
+        CUR.error = TT_Err_Invalid_Reference;
       return;
     }
 
-    CUR.GS.gep2 = (UShort)(args[0]);
+    CUR.GS.gep2 = (UShort)args[0];
   }
 
 
@@ -3625,7 +3772,7 @@
 
   static void  Ins_SZPS( INS_ARG )
   {
-    switch ( args[0] )
+    switch ( (Int)args[0] )
     {
     case 0:
       CUR.zp0 = CUR.twilight;
@@ -3636,16 +3783,17 @@
       break;
 
     default:
-      CUR.error = TT_Err_Invalid_Reference;
+      if ( CUR.pedantic_hinting )
+        CUR.error = TT_Err_Invalid_Reference;
       return;
     }
 
     CUR.zp1 = CUR.zp0;
     CUR.zp2 = CUR.zp0;
 
-    CUR.GS.gep0 = (UShort)(args[0]);
-    CUR.GS.gep1 = (UShort)(args[0]);
-    CUR.GS.gep2 = (UShort)(args[0]);
+    CUR.GS.gep0 = (UShort)args[0];
+    CUR.GS.gep1 = (UShort)args[0];
+    CUR.GS.gep2 = (UShort)args[0];
   }
 
 
@@ -3664,15 +3812,16 @@
 
     if ( K < 1 || K > 2 )
     {
-      CUR.error = TT_Err_Invalid_Reference;
+      if ( CUR.pedantic_hinting )
+        CUR.error = TT_Err_Invalid_Reference;
       return;
     }
 
-    if( L != 0 )
+    if ( L != 0 )
         L = K;
 
-    CUR.GS.instruct_control = (Byte)
-      ( CUR.GS.instruct_control & ~(Byte)K ) | (Byte) L;
+    CUR.GS.instruct_control = 
+      (Byte)( CUR.GS.instruct_control & ~(Byte)K ) | (Byte)L;
   }
 
 
@@ -3775,11 +3924,14 @@
 
       if ( BOUNDS( point, CUR.pts.n_points ) )
       {
-        CUR.error = TT_Err_Invalid_Reference;
-        return;
+        if ( CUR.pedantic_hinting )
+        {
+          CUR.error = TT_Err_Invalid_Reference;
+          return;
+        }
       }
-
-      CUR.pts.touch[point] ^= TT_Flag_On_Curve;
+      else
+        CUR.pts.touch[point] ^= TT_Flag_On_Curve;
 
       CUR.GS.loop--;
     }
@@ -3793,19 +3945,21 @@
 /* FLIPRGON[]: FLIP RanGe ON                  */
 /* CodeRange : $81                            */
 /* Stack     : uint32 uint32 -->              */
+/*             (but UShorts are sufficient)   */
 
   static void  Ins_FLIPRGON( INS_ARG )
   {
-    ULong  I, K, L;
+    UShort  I, K, L;
 
 
-    K = (ULong) args[1];
-    L = (ULong) args[0];
+    K = (UShort)args[1];
+    L = (UShort)args[0];
 
     if ( BOUNDS( K, CUR.pts.n_points ) ||
          BOUNDS( L, CUR.pts.n_points ) )
     {
-      CUR.error = TT_Err_Invalid_Reference;
+      if ( CUR.pedantic_hinting )
+        CUR.error = TT_Err_Invalid_Reference;
       return;
     }
 
@@ -3818,19 +3972,21 @@
 /* FLIPRGOFF : FLIP RanGe OFF                 */
 /* CodeRange : $82                            */
 /* Stack     : uint32 uint32 -->              */
+/*             (but UShorts are sufficient)   */
 
   static void  Ins_FLIPRGOFF( INS_ARG )
   {
-    ULong  I, K, L;
+    UShort  I, K, L;
 
 
-    K = (ULong) args[1];
-    L = (ULong) args[0];
+    K = (UShort)args[1];
+    L = (UShort)args[0];
 
     if ( BOUNDS( K, CUR.pts.n_points ) ||
          BOUNDS( L, CUR.pts.n_points ) )
     {
-      CUR.error = TT_Err_Invalid_Reference;
+      if ( CUR.pedantic_hinting )
+        CUR.error = TT_Err_Invalid_Reference;
       return;
     }
 
@@ -3863,7 +4019,8 @@
 
     if ( BOUNDS( p, zp.n_points ) )
     {
-      CUR.error = TT_Err_Invalid_Displacement;
+      if ( CUR.pedantic_hinting )
+        CUR.error = TT_Err_Invalid_Displacement;
       return FAILURE;
     }
 
@@ -3932,12 +4089,15 @@
 
       if ( BOUNDS( point, CUR.zp2.n_points ) )
       {
-        CUR.error = TT_Err_Invalid_Reference;
-        return;
+        if ( CUR.pedantic_hinting )
+        {
+          CUR.error = TT_Err_Invalid_Reference;
+          return;
+        }
       }
-
-      /* UNDOCUMENTED! SHP touches the points */
-      MOVE_Zp2_Point( point, dx, dy, TRUE );
+      else
+        /* UNDOCUMENTED! SHP touches the points */
+        MOVE_Zp2_Point( point, dx, dy, TRUE );
 
       CUR.GS.loop--;
     }
@@ -3959,15 +4119,16 @@
     TT_F26Dot6  dx,
                 dy;
 
-    ULong       contour, i;
-    UShort      first_point, last_point;
+    Short       contour;
+    UShort      first_point, last_point, i;
 
 
-    contour = args[0];
+    contour = (UShort)args[0];
 
     if ( BOUNDS( contour, CUR.pts.n_contours ) )
     {
-      CUR.error = TT_Err_Invalid_Reference;
+      if ( CUR.pedantic_hinting )
+        CUR.error = TT_Err_Invalid_Reference;
       return;
     }
 
@@ -4012,13 +4173,13 @@
     TT_F26Dot6  dx,
                 dy;
 
-    UShort  last_point;
-    Long    i;
+    UShort  last_point, i;
 
 
     if ( BOUNDS( args[0], 2 ) )
     {
-      CUR.error = TT_Err_Invalid_Reference;
+      if ( CUR.pedantic_hinting )
+        CUR.error = TT_Err_Invalid_Reference;
       return;
     }
 
@@ -4071,11 +4232,14 @@
 
       if ( BOUNDS( point, CUR.zp2.n_points ) )
       {
-        CUR.error = TT_Err_Invalid_Reference;
-        return;
+        if ( CUR.pedantic_hinting )
+        {
+          CUR.error = TT_Err_Invalid_Reference;
+          return;
+        }
       }
-
-      MOVE_Zp2_Point( point, dx, dy, TRUE );
+      else
+        MOVE_Zp2_Point( point, dx, dy, TRUE );
 
       CUR.GS.loop--;
     }
@@ -4101,7 +4265,8 @@
     if ( BOUNDS( point,      CUR.zp1.n_points ) ||
          BOUNDS( CUR.GS.rp0, CUR.zp0.n_points ) )
     {
-      CUR.error = TT_Err_Invalid_Reference;
+      if ( CUR.pedantic_hinting )
+        CUR.error = TT_Err_Invalid_Reference;
       return;
     }
 
@@ -4141,7 +4306,8 @@
 
     if ( BOUNDS( point, CUR.zp0.n_points ) )
     {
-      CUR.error = TT_Err_Invalid_Reference;
+      if ( CUR.pedantic_hinting )
+        CUR.error = TT_Err_Invalid_Reference;
       return;
     }
 
@@ -4182,7 +4348,8 @@
     if ( BOUNDS( point,    CUR.zp0.n_points ) ||
          BOUNDS( cvtEntry, CUR.cvtSize )      )
     {
-      CUR.error = TT_Err_Invalid_Reference;
+      if ( CUR.pedantic_hinting )
+        CUR.error = TT_Err_Invalid_Reference;
       return;
     }
 
@@ -4223,7 +4390,7 @@
 
     if ( (CUR.opcode & 1) != 0 )   /* rounding and control cutin flag */
     {
-      if ( ABS(distance - org_dist) > CUR.GS.control_value_cutin )
+      if ( ABS( distance - org_dist ) > CUR.GS.control_value_cutin )
         distance = org_dist;
 
       distance = CUR_Func_round( distance, CUR.metrics.compensations[0] );
@@ -4252,7 +4419,8 @@
     if ( BOUNDS( point,      CUR.zp1.n_points ) ||
          BOUNDS( CUR.GS.rp0, CUR.zp0.n_points ) )
     {
-      CUR.error = TT_Err_Invalid_Reference;
+      if ( CUR.pedantic_hinting )
+        CUR.error = TT_Err_Invalid_Reference;
       return;
     }
 
@@ -4338,7 +4506,8 @@
          BOUNDS( cvtEntry,   CUR.cvtSize + 1 )  ||
          BOUNDS( CUR.GS.rp0, CUR.zp0.n_points ) )
     {
-      CUR.error = TT_Err_Invalid_Reference;
+      if ( CUR.pedantic_hinting )
+        CUR.error = TT_Err_Invalid_Reference;
       return;
     }
 
@@ -4443,14 +4612,15 @@
 
   static void  Ins_ALIGNRP( INS_ARG )
   {
-    ULong       point;
+    UShort      point;
     TT_F26Dot6  distance;
 
 
     if ( CUR.top < CUR.GS.loop ||
          BOUNDS( CUR.GS.rp0, CUR.zp0.n_points ) )
     {
-      CUR.error = TT_Err_Invalid_Reference;
+      if ( CUR.pedantic_hinting )
+        CUR.error = TT_Err_Invalid_Reference;
       return;
     }
 
@@ -4458,18 +4628,24 @@
     {
       CUR.args--;
 
-      point = (ULong)CUR.stack[CUR.args];
+      point = (UShort)CUR.stack[CUR.args];
 
       if ( BOUNDS( point, CUR.zp1.n_points ) )
       {
-        CUR.error = TT_Err_Invalid_Reference;
-        return;
+        if ( CUR.pedantic_hinting )
+        {
+          CUR.error = TT_Err_Invalid_Reference;
+          return;
+        }
+      }
+      else
+      {
+        distance = CUR_Func_project( CUR.zp1.cur + point,
+                                     CUR.zp0.cur + CUR.GS.rp0 );
+
+        CUR_Func_move( &CUR.zp1, point, -distance );
       }
 
-      distance = CUR_Func_project( CUR.zp1.cur + point,
-                                   CUR.zp0.cur + CUR.GS.rp0 );
-
-      CUR_Func_move( &CUR.zp1, point, -distance );
       CUR.GS.loop--;
     }
 
@@ -4485,9 +4661,9 @@
 
   static void  Ins_ISECT( INS_ARG )
   {
-    ULong  point,
-           a0, a1,
-           b0, b1;
+    UShort  point,
+            a0, a1,
+            b0, b1;
 
     TT_F26Dot6  discriminant;
 
@@ -4500,12 +4676,12 @@
     TT_Vector   R;
 
 
-    point = (ULong) args[0];
+    point = (UShort)args[0];
 
-    a0 = (ULong) args[1];
-    a1 = (ULong) args[2];
-    b0 = (ULong) args[3];
-    b1 = (ULong) args[4];
+    a0 = (UShort)args[1];
+    a1 = (UShort)args[2];
+    b0 = (UShort)args[3];
+    b1 = (UShort)args[4];
 
     if ( BOUNDS( b0, CUR.zp0.n_points ) ||
          BOUNDS( b1, CUR.zp0.n_points ) ||
@@ -4513,7 +4689,8 @@
          BOUNDS( a1, CUR.zp1.n_points ) ||
          BOUNDS( point, CUR.zp2.n_points ) )
     {
-      CUR.error = TT_Err_Invalid_Reference;
+      if ( CUR.pedantic_hinting )
+        CUR.error = TT_Err_Invalid_Reference;
       return;
     }
 
@@ -4564,17 +4741,18 @@
 
   static void  Ins_ALIGNPTS( INS_ARG )
   {
-    ULong       p1, p2;
+    UShort      p1, p2;
     TT_F26Dot6  distance;
 
 
-    p1 = (ULong)args[0];
-    p2 = (ULong)args[1];
+    p1 = (UShort)args[0];
+    p2 = (UShort)args[1];
 
     if ( BOUNDS( args[0], CUR.zp1.n_points ) ||
          BOUNDS( args[1], CUR.zp0.n_points ) )
     {
-      CUR.error = TT_Err_Invalid_Reference;
+      if ( CUR.pedantic_hinting )
+        CUR.error = TT_Err_Invalid_Reference;
       return;
     }
 
@@ -4632,32 +4810,37 @@
       point = (UShort)CUR.stack[CUR.args];
       if ( BOUNDS( point, CUR.zp2.n_points ) )
       {
-        CUR.error = TT_Err_Invalid_Reference;
-        return;
+        if ( CUR.pedantic_hinting )
+        {
+          CUR.error = TT_Err_Invalid_Reference;
+          return;
+        }
       }
-
-      org_x = CUR_Func_dualproj( CUR.zp2.org + point, NULL_Vector );
-      cur_x = CUR_Func_project ( CUR.zp2.cur + point, NULL_Vector );
-
-      if ( ( org_a <= org_b && org_x <= org_a ) ||
-           ( org_a >  org_b && org_x >= org_a ) )
-
-        distance = ( cur_a - org_a ) + ( org_x - cur_x );
-
-      else if ( ( org_a <= org_b  &&  org_x >= org_b ) ||
-                ( org_a >  org_b  &&  org_x <  org_b ) )
-
-        distance = ( cur_b - org_b ) + ( org_x - cur_x );
-
       else
-         /* note: it seems that rounding this value isn't a good */
-         /*       idea (cf. width of capital 'S' in Times)       */
+      {
+        org_x = CUR_Func_dualproj( CUR.zp2.org + point, NULL_Vector );
+        cur_x = CUR_Func_project ( CUR.zp2.cur + point, NULL_Vector );
 
-         distance = TT_MulDiv( cur_b - cur_a,
-                               org_x - org_a,
-                               org_b - org_a ) + ( cur_a - cur_x );
+        if ( ( org_a <= org_b && org_x <= org_a ) ||
+             ( org_a >  org_b && org_x >= org_a ) )
 
-      CUR_Func_move( &CUR.zp2, point, distance );
+          distance = ( cur_a - org_a ) + ( org_x - cur_x );
+
+        else if ( ( org_a <= org_b  &&  org_x >= org_b ) ||
+                  ( org_a >  org_b  &&  org_x <  org_b ) )
+
+          distance = ( cur_b - org_b ) + ( org_x - cur_x );
+
+        else
+           /* note: it seems that rounding this value isn't a good */
+           /*       idea (cf. width of capital 'S' in Times)       */
+
+           distance = TT_MulDiv( cur_b - cur_a,
+                                 org_x - org_a,
+                                 org_b - org_a ) + ( cur_a - cur_x );
+
+        CUR_Func_move( &CUR.zp2, point, distance );
+      }
 
       CUR.GS.loop--;
     }
@@ -4674,15 +4857,16 @@
 
   static void  Ins_UTP( INS_ARG )
   {
-    ULong  point;
-    Byte   mask;
+    UShort  point;
+    Byte    mask;
 
 
-    point = (ULong) args[0];
+    point = (UShort)args[0];
 
     if ( BOUNDS( point, CUR.zp0.n_points ) )
     {
-      CUR.error = TT_Err_Invalid_Reference;
+      if ( CUR.pedantic_hinting )
+        CUR.error = TT_Err_Invalid_Reference;
       return;
     }
 
@@ -4706,9 +4890,9 @@
   };
 
 
-  static void  Shift( UShort  p1,
-                      UShort  p2,
-                      UShort  p,
+  static void  Shift( UShort               p1,
+                      UShort               p2,
+                      UShort               p,
                       struct LOC_Ins_IUP*  LINK )
   {
     UShort      i;
@@ -4725,8 +4909,10 @@
   }
 
 
-  static void  Interp( UShort  p1, UShort  p2,
-                       UShort  ref1, UShort  ref2,
+  static void  Interp( UShort               p1,
+                       UShort               p2,
+                       UShort               ref1,
+                       UShort               ref2,
                        struct LOC_Ins_IUP*  LINK )
   {
     UShort      i;
@@ -4819,7 +5005,7 @@
     UShort  cur_touched;   /* current touched point in contour */
 
     UShort  point;         /* current point   */
-    UShort  contour;       /* current contour */
+    Short   contour;       /* current contour */
 
 
     if ( CUR.opcode & 1 )
@@ -4870,7 +5056,7 @@
         }
 
         if ( cur_touched == first_touched )
-          Shift( (Int)first_point, (Int)end_point, (Int)cur_touched, &V );
+          Shift( first_point, end_point, cur_touched, &V );
         else
         {
           Interp( cur_touched + 1,
@@ -4899,12 +5085,14 @@
 
   static void  Ins_DELTAP( INS_ARG )
   {
-    UShort  k, nump;
-    ULong   A, C;
+    ULong   nump, k;
+    UShort  A;
+    ULong   C;
     Long    B;
 
 
-    nump = (UShort)args[0];
+    nump = (ULong)args[0];      /* some points theoretically may occur more
+                                   than once, thus UShort isn't enough */
 
     for ( k = 1; k <= nump; k++ )
     {
@@ -4916,7 +5104,7 @@
 
       CUR.args -= 2;
 
-      A = (ULong) CUR.stack[CUR.args + 1];
+      A = (UShort)CUR.stack[CUR.args + 1];
       B = CUR.stack[CUR.args];
 
       /* XXX : because some popular fonts contain some invalid DeltaP */
@@ -4945,16 +5133,19 @@
 
         C += CUR.GS.delta_base;
 
-        if ( CURRENT_Ppem() == C )
+        if ( CURRENT_Ppem() == (Long)C )
         {
-          B = (B & 0xF) - 8;
+          B = ((ULong)B & 0xF) - 8;
           if ( B >= 0 )
             B++;
-          B = B * 64 / (1L << CUR.GS.delta_shift);
+          B = B * 64L / (1L << CUR.GS.delta_shift);
 
-          CUR_Func_move( &CUR.zp0, A, (Int)B );
+          CUR_Func_move( &CUR.zp0, A, B );
         }
       }
+      else
+        if ( CUR.pedantic_hinting )
+          CUR.error = TT_Err_Invalid_Reference;
     }
 
     CUR.new_top = CUR.args;
@@ -4968,12 +5159,12 @@
 
   static void  Ins_DELTAC( INS_ARG )
   {
-    UShort  nump, k;
-    ULong   A, C;
-    Long    B;
+    ULong  nump, k;
+    ULong  A, C;
+    Long   B;
 
 
-    nump = (UShort)args[0];
+    nump = (ULong)args[0];
 
     for ( k = 1; k <= nump; k++ )
     {
@@ -4985,41 +5176,46 @@
 
       CUR.args -= 2;
 
-      A = (ULong) CUR.stack[CUR.args + 1];
+      A = (ULong)CUR.stack[CUR.args + 1];
       B = CUR.stack[CUR.args];
 
       if ( BOUNDS( A, CUR.cvtSize ) )
       {
-        CUR.error = TT_Err_Invalid_Reference;
-        return;
+        if ( CUR.pedantic_hinting )
+        {
+          CUR.error = TT_Err_Invalid_Reference;
+          return;
+        }
       }
-
-      C = ((ULong)B & 0xF0) >> 4;
-
-      switch ( CUR.opcode )
+      else
       {
-      case 0x73:
-        break;
+        C = ((ULong)B & 0xF0) >> 4;
 
-      case 0x74:
-        C += 16;
-        break;
+        switch ( CUR.opcode )
+        {
+        case 0x73:
+          break;
 
-      case 0x75:
-        C += 32;
-        break;
-      }
+        case 0x74:
+          C += 16;
+          break;
 
-      C += CUR.GS.delta_base;
+        case 0x75:
+          C += 32;
+          break;
+        }
 
-      if ( CURRENT_Ppem() == C )
-      {
-        B = (B & 0xF) - 8;
-        if ( B >= 0 )
-          B++;
-        B = B * 64 / (1L << CUR.GS.delta_shift);
+        C += CUR.GS.delta_base;
 
-        CUR_Func_move_cvt( A, B );
+        if ( CURRENT_Ppem() == (Long)C )
+        {
+          B = ((ULong)B & 0xF) - 8;
+          if ( B >= 0 )
+            B++;
+          B = B * 64L / (1L << CUR.GS.delta_shift);
+
+          CUR_Func_move_cvt( A, B );
+        }
       }
     }
 
@@ -5069,6 +5265,43 @@
 
   static void  Ins_UNKNOWN( INS_ARG )
   {
+    /* look up the current instruction in our table */
+    PDefRecord  def, limit;
+    
+    def   = CUR.IDefs;
+    limit = def + CUR.numIDefs;
+    for ( ; def < limit; def++ )
+    {
+      if ( def->Opc == CUR.opcode && def->Active )
+      {
+        PCallRecord  pCrec;
+
+        /* implement instruction as a function call */
+
+        /* check call stack */
+        if ( CUR.callTop >= CUR.callSize )
+        {
+          CUR.error = TT_Err_Stack_Overflow;
+          return;
+        }
+
+        pCrec = CUR.callStack + CUR.callTop;
+    
+        pCrec->Caller_Range = CUR.curRange;
+        pCrec->Caller_IP    = CUR.IP + 1;
+        pCrec->Cur_Count    = 1;
+        pCrec->Cur_Restart  = def->Start;
+    
+        CUR.callTop++;
+    
+        INS_Goto_CodeRange( def->Range,
+                            def->Start );
+    
+        CUR.step_ins = FALSE;
+        return;
+      }
+    }
+
     CUR.error = TT_Err_Invalid_Opcode;
   }
 
@@ -5385,7 +5618,7 @@
 /*                                                              */
 /****************************************************************/
 
-  LOCAL_DEF
+  LOCAL_FUNC
 #ifndef DEBUG_INTERPRETER
   TT_Error  RunIns( PExecution_Context  exc )
 #else
@@ -5397,6 +5630,10 @@
     PCallRecord  WITH1;
 
     Long         ins_counter = 0;  /* executed instructions counter */
+
+#ifdef TT_CONFIG_OPTION_STATIC_INTERPRETER
+    cur = *exc;
+#endif
 
     /* set CVT functions */
     CUR.metrics.ratio = 0;
@@ -5456,13 +5693,14 @@
 
 #ifdef TT_CONFIG_OPTION_INTERPRETER_SWITCH
       {
-        PStorage        args   = CUR.stack + CUR.args;
-        Byte            opcode = CUR.opcode;
+        PStorage  args   = CUR.stack + CUR.args;
+        Byte      opcode = CUR.opcode;
 
-#undef   CHECK_BOUNDS
-#define  CHECK_BOUNDS( a, b )   if ( BOUNDS( a, b ) ) goto Set_Invalid_Ref;
 
-        switch (opcode)
+#undef   ARRAY_BOUND_ERROR
+#define  ARRAY_BOUND_ERROR   goto Set_Invalid_Ref
+
+        switch ( opcode )
         {
         case 0x00:  /* SVTCA y  */
         case 0x01:  /* SVTCA x  */
@@ -5471,25 +5709,25 @@
         case 0x04:  /* SFvTCA y */
         case 0x05:  /* SFvTCA x */
           {
-            Short A, B;
+            Short AA, BB;
 
 
-            A = (Short)(opcode & 1) << 14;
-            B = A ^ (Short)0x4000;
+            AA = (Short)(opcode & 1) << 14;
+            BB = AA ^ (Short)0x4000;
 
             if ( opcode < 4 )
             {
-              CUR.GS.projVector.x = A;
-              CUR.GS.projVector.y = B;
+              CUR.GS.projVector.x = AA;
+              CUR.GS.projVector.y = BB;
 
-              CUR.GS.dualVector.x = A;
-              CUR.GS.dualVector.y = B;
+              CUR.GS.dualVector.x = AA;
+              CUR.GS.dualVector.y = BB;
             }
 
             if ( (opcode & 2) == 0 )
             {
-              CUR.GS.freeVector.x = A;
-              CUR.GS.freeVector.y = B;
+              CUR.GS.freeVector.x = AA;
+              CUR.GS.freeVector.y = BB;
             }
 
             COMPUTE_Funcs();
@@ -5513,7 +5751,6 @@
         case 0x0B:  /* SFvFS */
           DO_SFVFS
           break;
-
 
         case 0x0C:  /* GPV */
           DO_GPV
@@ -5716,7 +5953,7 @@
           break;
 
     Set_Invalid_Ref:
-            CUR.error = TT_Err_Invalid_Reference;
+          CUR.error = TT_Err_Invalid_Reference;
           break;
 
         case 0x43:  /* RS */
@@ -6004,7 +6241,7 @@
 #endif
       if ( CUR.error != TT_Err_Ok )
       {
-        switch ( CUR.error )
+        switch ( (Int)(CUR.error) )
         {
         case TT_Err_Invalid_Opcode: /* looking for redefined instructions */
           A = 0;
@@ -6059,8 +6296,10 @@
       /* increment instruction counter and check if we didn't   */
       /* run this program for too long ?? (e.g. infinite loops) */
       if ( ++ins_counter > MAX_RUNNABLE_OPCODES )
-        return TT_Err_Execution_Too_Long;
-
+      {
+        CUR.error = TT_Err_Execution_Too_Long;
+        goto LErrorLabel_;
+      }
 
   LSuiteLabel_:
 
@@ -6077,25 +6316,38 @@
     } while ( !CUR.instruction_trap );
 
   LNo_Error_:
-
-    return TT_Err_Ok;
+    CUR.error = TT_Err_Ok;
 
   LErrorLabel_:
-
+  
+#ifdef TT_CONFIG_OPTION_STATIC_INTERPRETER
+    *exc = cur;
+#endif
+    
     return CUR.error;
+    
+  
   }
 
 
 #ifdef DEBUG_INTERPRETER
 
-  LOCAL_DEF
+  /* This function must be declared by the debugger front end */
+  /* in order to specify which code range to debug.           */
+
+  int  debug_coderange = TT_CodeRange_Glyph;
+
+
+  LOCAL_FUNC
   TT_Error  RunIns( PExecution_Context  exc )
   {
     Int    A, diff;
     ULong  next_IP;
-    Char   ch, *temp;
+    Char   ch, oldch;
+    char   *temp;
+    int    key;
 
-    TT_Error  error;
+    TT_Error  error = 0;
 
     TGlyph_Zone  save;
     TGlyph_Zone  pts;
@@ -6121,39 +6373,9 @@
       "super 45"
     };
 
-
-#if 0
-    if ( !Goto_CodeRange( exc, TT_CodeRange_Glyph, 0 ) )
-      return FAILURE;
-
-    exc->pts = ((PInstance)exc->owner)->pts;
-    exc->numContours = ((PInstance)exc)->numContours;
-
-    exc->zp0 = exc->pts;
-    exc->zp1 = exc->pts;
-    exc->zp2 = exc->pts;
-
-    exc->GS  = exc->default_GS;
-
-    exc->GS.gep0 = 1;
-    exc->GS.gep1 = 1;
-    exc->GS.gep2 = 1;
-
-    exc->GS.projVector.x = 0x4000;
-    exc->GS.projVector.y = 0x0000;
-    exc->GS.freeVector.x = 0x4000;
-    exc->GS.freeVector.y = 0x0000;
-    exc->GS.dualVector.x = 0x4000;
-    exc->GS.dualVector.y = 0x0000;
-
-    exc->GS.round_state = 1;
-
-    exc->top = 0;
-    /* Some glyphs leave something on the stack! */
-    /* We must empty it.                         */
-#endif
-
-    if ( exc->curRange != TT_CodeRange_Glyph )
+    /* Check that we're running the code range that is effectively */
+    /* asked by the debugger front end.                            */
+    if ( exc->curRange != debug_coderange )
       return RunIns2( exc );
 
     pts = exc->pts;
@@ -6161,53 +6383,91 @@
     save.n_points   = pts.n_points;
     save.n_contours = pts.n_contours;
 
-    save.org   = (PCoordinates)malloc( 2 * sizeof( TT_F26Dot6 ) *
-                                       save.n_points );
-    save.cur   = (PCoordinates)malloc( 2 * sizeof( TT_F26Dot6 ) *
-                                       save.n_points );
-    save.touch = (PByte)malloc( save.n_points );
+    MEM_Alloc( save.org, sizeof ( TT_Vector ) * save.n_points );
+    MEM_Alloc( save.cur, sizeof ( TT_Vector ) * save.n_points );
+    MEM_Alloc( save.touch, sizeof ( Byte ) * save.n_points );
 
     exc->instruction_trap = 1;
 
+    oldch = '\0';
+
     do
     {
-      if ( CUR.IP < CUR.codeSize )
+      if ( exc->IP < exc->codeSize )
       {
+#ifdef TT_CONFIG_OPTION_STATIC_INTERPRETER
+        cur = *exc;
+#endif
         CALC_Length();
 
-        CUR.args = CUR.top - (Pop_Push_Count[CUR.opcode] >> 4);
+        exc->args = exc->top - (Pop_Push_Count[exc->opcode] >> 4);
 
         /* `args' is the top of the stack once arguments have been popped. */
         /* One can also interpret it as the index of the last argument.    */
 
-        /* First print the current stack */
+        /* Print the current line.  We use a 80-columns console with the   */
+        /* following formatting:                                           */
+        /*                                                                 */
+        /* [loc]:[addr] [opcode]  [disassemby]          [a][b]|[c][d]      */
+        /*                                                                 */
 
-        A = CUR.args - 4;
-
-        if ( A < 0 )
-          A = 0;
-
-        while ( A < CUR.top )
         {
-          PTRACE0(( "%04lx ", CUR.stack[A] ));
-          A++;
-          if ( A == CUR.args )
-            PTRACE0(( "* " ));
+          char      temp[80];
+          int       n, col, pop;
+          int       args = CUR.args;
+
+
+          sprintf( temp, "%78c\n", ' ' );
+
+          /* first letter of location */
+          switch ( CUR.curRange )
+          {
+          case TT_CodeRange_Glyph:
+            temp[0] = 'g';
+            break;
+          case TT_CodeRange_Cvt:
+            temp[0] = 'c';
+            break;
+          default:
+            temp[0] = 'f';
+          }
+
+          /* current IP */
+          sprintf( temp+1, "%04lx: %02x  %-36.36s",
+                   CUR.IP,
+                   CUR.opcode,
+                   Cur_U_Line(&CUR) );
+
+          strncpy( temp+46, " (", 2 );
+
+          args = CUR.top - 1;
+          pop  = Pop_Push_Count[CUR.opcode] >> 4;
+          col  = 48;
+          for ( n = 6; n > 0; n-- )
+          {
+            if ( pop == 0 )
+              temp[col-1] = (temp[col-1] == '(' ? ' ' : ')' );
+
+            if ( args < CUR.top && args >= 0 )
+              sprintf( temp+col, "%04lx", CUR.stack[args] );
+            else
+              sprintf( temp+col, "    " );
+
+            temp[col+4] = ' ';
+            col += 5;
+            pop--;
+            args--;
+          }
+          temp[78] = '\n';
+          temp[79] = '\0';
+          PTRACE0(( temp ));
         }
-        PTRACE0(( "\n" ));
-
-        /* Now print the current line */
-
-#if 1
-        PTRACE0(( "%s\n", (String*)Cur_U_Line( &CUR ) ));
-#endif
 
         /* First, check for empty stack and overflow */
-
         if ( CUR.args < 0 )
         {
-          PTRACE0(( "ERROR : Too Few Arguments\n" ));
-          CUR.error = TT_Err_Too_Few_Arguments;
+          PTRACE0(( "ERROR : Too few arguments\n" ));
+          exc->error = TT_Err_Too_Few_Arguments;
           goto LErrorLabel_;
         }
 
@@ -6219,109 +6479,114 @@
         if ( CUR.new_top > CUR.stackSize )
         {
           PTRACE0(( "ERROR : Stack overflow\n" ));
-          CUR.error = TT_Err_Stack_Overflow;
+          exc->error = TT_Err_Stack_Overflow;
           goto LErrorLabel_;
         }
       }
       else
         PTRACE0(( "End of program reached.\n" ));
 
+      key = 0;
       do
       {
-#ifdef OS2
+       /* read keyboard */
+
         ch = getch();
-        if ( ch > ' ' )
-          PTRACE0(( "%c\n", ch ));
-#else
-        ch = getchar();
-#endif
+
         switch ( ch )
         {
-        case '\n':
-          ch = '\0';
-          break;
-
+        /* Help - show keybindings */
         case '?':
-          PTRACE0(( "Help\n\n" ));
+          PTRACE0(( "FDebug Help\n\n" ));
           PTRACE0(( "?   Show this page\n" ));
           PTRACE0(( "q   Quit debugger\n" ));
-          PTRACE0(( "n   Next instruction\n" ));
+          PTRACE0(( "n   Skip to next instruction\n" ));
           PTRACE0(( "s   Step into\n" ));
           PTRACE0(( "v   Show vector info\n" ));
+          PTRACE0(( "g   Show graphics state\n" ));
           PTRACE0(( "p   Show points zone\n\n" ));
-          ch = '\0';
           break;
 
+        /* Show vectors */
         case 'v':
-          PTRACE0(( "freedom    (%04hx,%04hx)\n",
-                       exc->GS.freeVector.x,
-                       exc->GS.freeVector.y ));
-          PTRACE0(( "projection (%04hx,%04hx)\n",
-                       exc->GS.projVector.x,
-                       exc->GS.projVector.y ));
-          PTRACE0(( "dual       (%04hx,%04hx)\n\n",
-                       exc->GS.dualVector.x,
-                       exc->GS.dualVector.y ));
-          ch = '\0';
+          PTRACE0(( "freedom    (%04hx,%04hx)\n", exc->GS.freeVector.x,
+                                                  exc->GS.freeVector.y ));
+          PTRACE0(( "projection (%04hx,%04hx)\n", exc->GS.projVector.x,
+                                                  exc->GS.projVector.y ));
+          PTRACE0(( "dual       (%04hx,%04hx)\n\n", exc->GS.dualVector.x,
+                                                    exc->GS.dualVector.y ));
           break;
 
+        /* Show graphics state */
         case 'g':
           PTRACE0(( "rounding   %s\n", round_str[exc->GS.round_state] ));
           PTRACE0(( "min dist   %04lx\n", exc->GS.minimum_distance ));
           PTRACE0(( "cvt_cutin  %04lx\n", exc->GS.control_value_cutin ));
-          ch = '\0';
           break;
 
+        /* Show points table */
         case 'p':
           for ( A = 0; A < exc->pts.n_points; A++ )
           {
             PTRACE0(( "%02hx  ", A ));
-
-            PTRACE0(( "%08lx,%08lx - ",
-                         pts.org[A].x,
-                         pts.org[A].y ));
-
-            PTRACE0(( "%08lx,%08lx\n",
-                         pts.cur[A].x,
-                         pts.cur[A].y ));
+            PTRACE0(( "%08lx,%08lx - ", pts.org[A].x, pts.org[A].y ));
+            PTRACE0(( "%08lx,%08lx\n",  pts.cur[A].x, pts.cur[A].y ));
           }
           PTRACE0(( "\n" ));
-          ch = '\0';
           break;
-        }
-      } while ( ch == '\0' );
 
-      MEM_Copy( save.org,   pts.org, 2 * pts.n_points *
-                                     sizeof ( TT_F26Dot6 ) );
-      MEM_Copy( save.cur,   pts.cur, 2 * pts.n_points *
-                                     sizeof ( TT_F26Dot6 ) );
+        default:
+          key = 1;
+        }
+      } while ( !key );
+
+      MEM_Copy( save.org,   pts.org, pts.n_points * sizeof ( TT_Vector ) );
+      MEM_Copy( save.cur,   pts.cur, pts.n_points * sizeof ( TT_Vector ) );
       MEM_Copy( save.touch, pts.touch, pts.n_points );
+
+      /* a return indicate the last command */
+      if (ch == '\r')
+        ch = oldch;
 
       switch ( ch )
       {
+      /* Quit debugger */
       case 'q':
         goto LErrorLabel_;
 
-      case 's':
-        if ( CUR.IP < CUR.codeSize )
-          if ( ( error = RunIns2( exc ) ) )
-            goto LErrorLabel_;
-        break;
-
+      /* Step over */
       case 'n':
-        if ( CUR.IP < CUR.codeSize )
+        if ( exc->IP < exc->codeSize )
         {
+          /* `step over' is equivalent to `step into' except if  */
+          /* the current opcode is a CALL or LOOPCALL            */
+          if ( CUR.opcode != 0x2a && CUR.opcode != 0x2b )
+            goto Step_into;
+
+          /* otherwise, loop execution until we reach the next opcode */
           next_IP = CUR.IP + CUR.length;
-          while ( CUR.IP != next_IP )
+          while ( exc->IP != next_IP )
           {
             if ( ( error = RunIns2( exc ) ) )
               goto LErrorLabel_;
           }
         }
+        oldch = ch;
+        break;
+
+      /* Step into */
+      case 's':
+        if ( exc->IP < exc->codeSize )
+
+      Step_into:
+          if ( ( error = RunIns2( exc ) ) )
+            goto LErrorLabel_;
+        oldch = ch;
         break;
 
       default:
         PTRACE0(( "unknown command. Press ? for help\n" ));
+        oldch = '\0';
       }
 
       for ( A = 0; A < pts.n_points; A++ )
@@ -6378,12 +6643,12 @@
 
   LErrorLabel_:
 
-    /* Load_Instance_Context(aIns); */
-
     return error;
   }
 
 #endif /* DEBUG_INTERPRETER */
 
+
+#endif /* TT_CONFIG_OPTION_NO_INTERPRETER */
 
 /* END */

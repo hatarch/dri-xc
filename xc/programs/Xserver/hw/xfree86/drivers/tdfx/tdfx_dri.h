@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_dri.h,v 1.2 1999/12/14 01:33:49 robin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_dri.h,v 1.3 2000/02/15 07:13:43 martin Exp $ */
 
 #ifndef _TDFX_DRI_
 #define _TDFX_DRI_
@@ -15,8 +15,8 @@ typedef struct {
   int mem;
   int cpp;
   int stride;
-  int priv1;
-  int priv2;
+  int fifoOffset;
+  int fifoSize;
   int fbOffset;
   int backOffset;
   int depthOffset;

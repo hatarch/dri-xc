@@ -3,7 +3,7 @@ XCOMM platform:  $TOG: usl.cf /main/50 1997/04/17 14:11:39 barstow $
 
 
 
-XCOMM platform:  $XFree86: xc/config/cf/usl.cf,v 3.17 1999/12/08 21:36:56 robin Exp $
+XCOMM platform:  $XFree86: xc/config/cf/usl.cf,v 3.19 2000/02/15 16:55:09 dawes Exp $
 
 #ifndef OSName
 # define OSName		DefaultOSName
@@ -43,7 +43,7 @@ XCOMM operating system: OSName (OSMajorVersion./**/OSMinorVersion./**/OSTeenyVer
 #else
 #define XawI18nDefines		-DHAS_WCHAR_H -DHAS_ISW_FUNCS
 #endif
-#if OSTeenyVersion > 1
+#if OSMajorVersion > 1 || OSTeenyVersion > 1
 # define ExtraLibraries		-lsocket -lnsl -lgen -lw
 # define ThreadedX		YES
 # define HasThreadSafeAPI	NO
@@ -62,6 +62,12 @@ XCOMM operating system: OSName (OSMajorVersion./**/OSMinorVersion./**/OSTeenyVer
 #endif
 
 #define GencatFlags		-m
+
+#define HasStrcasecmp		NO
+#ifndef HasSnprintf
+#define HasSnprintf		YES
+#endif
+
 
 #include <svr4.cf>
 
@@ -86,11 +92,6 @@ XCOMM operating system: OSName (OSMajorVersion./**/OSMinorVersion./**/OSTeenyVer
 #define DtSearchDefines		-DI18N_MSG DtSvcDefines
 #define DtWidgetDefines		DtSearchDefines
 #define DtPrintDefines		DtSearchDefines
-
-#define HasStrcasecmp		NO
-#ifndef HasSnprintf
-#define HasSnprintf		YES
-#endif
 
 /* For DtHelp's TIFF processing routines. */
 #define LSBBitOrder		YES

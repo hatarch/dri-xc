@@ -6,7 +6,7 @@
  *  file 'gmain.c'.  It relies on system dependent driver files,
  *  like 'gfs_os.c', whose interface is described in 'gdriver.h'.
  *
- *  Copyright 1996-1998 by
+ *  Copyright 1996-1999 by
  *  David Turner, Robert Wilhelm, and Werner Lemberg.
  *
  *  This file is part of the FreeType project, and may only be used
@@ -57,7 +57,6 @@ extern "C" {
 
   extern int  gwindow_width;
   extern int  gwindow_height;
-
 
   void  Print_Str( char*  string );
   void  Print_XY ( int  x, int  y, char*  string );

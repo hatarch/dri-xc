@@ -4,7 +4,7 @@
  *
  *    Objects manager.
  *
- *  Copyright 1996-1998 by
+ *  Copyright 1996-1999 by
  *  David Turner, Robert Wilhelm, and Werner Lemberg.
  *
  *  This file is part of the FreeType project, and may only be used
@@ -143,22 +143,22 @@
  *
  *****************************************************************/
 
- static
- TT_Error  New_Glyph_Zone( PGlyph_Zone  pts,
-                           UShort       maxPoints,
-                           UShort       maxContours )
- {
-   TT_Error  error;
+  static
+  TT_Error  New_Glyph_Zone( PGlyph_Zone  pts,
+                            UShort       maxPoints,
+                            UShort       maxContours )
+  {
+    TT_Error  error;
 
 
-   if ( ALLOC( pts->org, maxPoints * 2 * sizeof ( TT_F26Dot6 ) ) ||
-        ALLOC( pts->cur, maxPoints * 2 * sizeof ( TT_F26Dot6 ) ) ||
-        ALLOC( pts->touch, maxPoints * sizeof ( Byte )         ) ||
-        ALLOC( pts->contours, maxContours * sizeof ( Short ) ) )
-     return error;
+    if ( ALLOC( pts->org, maxPoints * 2 * sizeof ( TT_F26Dot6 ) ) ||
+         ALLOC( pts->cur, maxPoints * 2 * sizeof ( TT_F26Dot6 ) ) ||
+         ALLOC( pts->touch, maxPoints * sizeof ( Byte )         ) ||
+         ALLOC( pts->contours, maxContours * sizeof ( Short ) ) )
+      return error;
 
-   return TT_Err_Ok;
- }
+    return TT_Err_Ok;
+  }
 
 
 /*******************************************************************
@@ -173,16 +173,16 @@
  *
  *****************************************************************/
 
- static
- TT_Error  Done_Glyph_Zone( PGlyph_Zone  pts )
- {
-   FREE( pts->contours );
-   FREE( pts->touch );
-   FREE( pts->cur );
-   FREE( pts->org );
+  static
+  TT_Error  Done_Glyph_Zone( PGlyph_Zone  pts )
+  {
+    FREE( pts->contours );
+    FREE( pts->touch );
+    FREE( pts->cur );
+    FREE( pts->org );
 
-   return TT_Err_Ok;
- }
+    return TT_Err_Ok;
+  }
 
 
 
@@ -209,7 +209,7 @@
   LOCAL_FUNC
   TT_Error  Goto_CodeRange( PExecution_Context  exec,
                             Int                 range,
-                            Long                IP )
+                            ULong               IP )
   {
     PCodeRange  cr;
 
@@ -276,7 +276,7 @@
  *  Input  :  exec    target execution context
  *            range   code range index
  *            base    new code base
- *            length  sange size in bytes
+ *            length  range size in bytes
  *
  *  Output :  SUCCESS on success.  FAILURE on error.
  *
@@ -286,7 +286,7 @@
   TT_Error  Set_CodeRange( PExecution_Context  exec,
                            Int                 range,
                            void*               base,
-                           Long                length )
+                           ULong               length )
   {
     if ( range < 1 || range > 3 )
       return TT_Err_Bad_Argument;
@@ -339,41 +339,41 @@
  *
  *****************************************************************/
 
- LOCAL_FUNC
- TT_Error  Context_Destroy( void*  _context )
- {
-   PExecution_Context  exec = (PExecution_Context)_context;
+  LOCAL_FUNC
+  TT_Error  Context_Destroy( void*  _context )
+  {
+    PExecution_Context  exec = (PExecution_Context)_context;
 
-   if ( !exec )
-     return TT_Err_Ok;
+    if ( !exec )
+      return TT_Err_Ok;
 
-   /* free composite load stack */
-   FREE( exec->loadStack );
-   exec->loadSize = 0;
+    /* free composite load stack */
+    FREE( exec->loadStack );
+    exec->loadSize = 0;
 
-   /* points zone */
-   Done_Glyph_Zone( &exec->pts );
-   exec->maxPoints   = 0;
-   exec->maxContours = 0;
+    /* points zone */
+    Done_Glyph_Zone( &exec->pts );
+    exec->maxPoints   = 0;
+    exec->maxContours = 0;
 
-   /* free stack */
-   FREE( exec->stack );
-   exec->stackSize = 0;
+    /* free stack */
+    FREE( exec->stack );
+    exec->stackSize = 0;
 
-   /* free call stack */
-   FREE( exec->callStack );
-   exec->callSize = 0;
-   exec->callTop  = 0;
+    /* free call stack */
+    FREE( exec->callStack );
+    exec->callSize = 0;
+    exec->callTop  = 0;
 
-   /* free glyph code range */
-   FREE( exec->glyphIns );
-   exec->glyphSize = 0;
+    /* free glyph code range */
+    FREE( exec->glyphIns );
+    exec->glyphSize = 0;
 
-   exec->instance = NULL;
-   exec->face     = NULL;
+    exec->instance = NULL;
+    exec->face     = NULL;
 
-   return TT_Err_Ok;
- }
+    return TT_Err_Ok;
+  }
 
 
 /*******************************************************************
@@ -382,44 +382,44 @@
  *
  *****************************************************************/
 
- LOCAL_FUNC
- TT_Error  Context_Create( void*  _context, void*  _face )
- {
-   PExecution_Context  exec = (PExecution_Context)_context;
+  LOCAL_FUNC
+  TT_Error  Context_Create( void*  _context, void*  _face )
+  {
+    PExecution_Context  exec = (PExecution_Context)_context;
 
-   PFace        face = (PFace)_face;
-   TT_Error     error;
+    PFace        face = (PFace)_face;
+    TT_Error     error;
 
 
-   /* XXX : We don't reserve arrays anymore, this is done automatically */
-   /*       during a "Context_Load"..                                   */
+    /* XXX : We don't reserve arrays anymore, this is done automatically */
+    /*       during a "Context_Load"..                                   */
 
-   exec->callSize  = 32;
-   if ( ALLOC_ARRAY( exec->callStack, exec->callSize, TCallRecord ) )
-     goto Fail_Memory;
+    exec->callSize  = 32;
+    if ( ALLOC_ARRAY( exec->callStack, exec->callSize, TCallRecord ) )
+      goto Fail_Memory;
 
-   /* all values in the context are set to 0 already, but this is */
-   /* here as a remainder                                         */
-   exec->maxPoints   = 0;
-   exec->maxContours = 0;
+    /* all values in the context are set to 0 already, but this is */
+    /* here as a remainder                                         */
+    exec->maxPoints   = 0;
+    exec->maxContours = 0;
 
-   exec->stackSize = 0;
-   exec->loadSize  = 0;
-   exec->glyphSize = 0;
+    exec->stackSize = 0;
+    exec->loadSize  = 0;
+    exec->glyphSize = 0;
 
-   exec->stack     = NULL;
-   exec->loadStack = NULL;
-   exec->glyphIns  = NULL;
+    exec->stack     = NULL;
+    exec->loadStack = NULL;
+    exec->glyphIns  = NULL;
 
-   exec->face     = face;
-   exec->instance = NULL;
+    exec->face     = face;
+    exec->instance = NULL;
 
-   return TT_Err_Ok;
+    return TT_Err_Ok;
 
   Fail_Memory:
     Context_Destroy( exec );
     return error;
- }
+  }
 
 
 /*******************************************************************
@@ -442,23 +442,23 @@
 /*                                                              */
 /*         new_max     new capacity (size) of the buffer        */
 
- static
- TT_Error  Update_Max( ULong*  size,
-                       Long    multiplier,
-                       void**  buff,
-                       Long    new_max )
- {
-   TT_Error  error;
+  static
+  TT_Error  Update_Max( ULong*  size,
+                        ULong   multiplier,
+                        void**  buff,
+                        ULong   new_max )
+  {
+    TT_Error  error;
 
-   if ( *size < new_max )
-   {
-     FREE( *buff );
-     if ( ALLOC( *buff, new_max * multiplier ) )
-       return error;
-     *size = new_max;
-   }
-   return TT_Err_Ok;
- }
+    if ( *size < new_max )
+    {
+      FREE( *buff );
+      if ( ALLOC( *buff, new_max * multiplier ) )
+        return error;
+      *size = new_max;
+    }
+    return TT_Err_Ok;
+  }
 
 
 /****************************************************************/
@@ -478,107 +478,112 @@
 /*         newContours new capacity in contours                 */
 /*                                                              */
 
- static
- TT_Error  Update_Zone( PGlyph_Zone  zone,
-                        UShort*      maxPoints,
-                        UShort*      maxContours,
-                        UShort       newPoints,
-                        UShort       newContours )
- {
-   if ( *maxPoints < newPoints || *maxContours < newContours )
-   {
-     TT_Error  error;
+  static
+  TT_Error  Update_Zone( PGlyph_Zone  zone,
+                         UShort*      maxPoints,
+                         UShort*      maxContours,
+                         UShort       newPoints,
+                         UShort       newContours )
+  {
+    if ( *maxPoints < newPoints || *maxContours < newContours )
+    {
+      TT_Error  error;
 
 
-     Done_Glyph_Zone( zone );
+      Done_Glyph_Zone( zone );
 
-     error = New_Glyph_Zone( zone, newPoints, newContours );
-     if ( error )
-       return error;
+      error = New_Glyph_Zone( zone, newPoints, newContours );
+      if ( error )
+        return error;
 
-     *maxPoints   = newPoints;
-     *maxContours = newContours;
-   }
-   return TT_Err_Ok;
- }
+      *maxPoints   = newPoints;
+      *maxContours = newContours;
+    }
+    return TT_Err_Ok;
+  }
 
 
- LOCAL_FUNC
- TT_Error Context_Load( PExecution_Context  exec,
-                        PFace               face,
-                        PInstance           ins )
- {
-   Int           i;
-   TMaxProfile*  maxp;
-   TT_Error      error;
+  LOCAL_FUNC
+  TT_Error Context_Load( PExecution_Context  exec,
+                         PFace               face,
+                         PInstance           ins )
+  {
+    Int           i;
+    TMaxProfile*  maxp;
+    TT_Error      error;
 
-   exec->face     = face;
-   maxp           = &face->maxProfile;
+    exec->face     = face;
+    maxp           = &face->maxProfile;
 
-   exec->instance = ins;
+    exec->instance = ins;
 
-   if ( ins )
-   {
-     exec->numFDefs = ins->numFDefs;
-     exec->numIDefs = ins->numIDefs;
-     exec->FDefs    = ins->FDefs;
-     exec->IDefs    = ins->IDefs;
-     exec->metrics  = ins->metrics;
+    if ( ins )
+    {
+      exec->numFDefs = ins->numFDefs;
+      exec->numIDefs = ins->numIDefs;
+      exec->maxFDefs = ins->maxFDefs;
+      exec->maxIDefs = ins->maxIDefs;
+      exec->FDefs    = ins->FDefs;
+      exec->IDefs    = ins->IDefs;
+      exec->metrics  = ins->metrics;
 
-     for ( i = 0; i < MAX_CODE_RANGES; i++ )
-       exec->codeRangeTable[i] = ins->codeRangeTable[i];
+      exec->maxFunc  = ins->maxFunc;
+      exec->maxIns   = ins->maxIns;
 
-     /* set graphics state */
-     exec->GS = ins->GS;
+      for ( i = 0; i < MAX_CODE_RANGES; i++ )
+        exec->codeRangeTable[i] = ins->codeRangeTable[i];
 
-     exec->cvtSize = ins->cvtSize;
-     exec->cvt     = ins->cvt;
+      /* set graphics state */
+      exec->GS = ins->GS;
 
-     exec->storeSize = ins->storeSize;
-     exec->storage   = ins->storage;
+      exec->cvtSize = ins->cvtSize;
+      exec->cvt     = ins->cvt;
 
-     exec->twilight  = ins->twilight;
-   }
+      exec->storeSize = ins->storeSize;
+      exec->storage   = ins->storage;
 
-   error = Update_Max( &exec->loadSize,
-                       sizeof ( TSubglyph_Record ),
-                       (void**)&exec->loadStack,
-                       face->maxComponents + 1 );
-   if ( error )
-     return error;
+      exec->twilight  = ins->twilight;
+    }
 
-   error = Update_Max( &exec->stackSize,
-                       sizeof ( TT_F26Dot6 ),
-                       (void**)&exec->stack,
-                       maxp->maxStackElements + 32 );
-   /* XXX : We reserve a little more elements on the stack to deal safely */
-   /*       with broken fonts like arialbs, courbs, timesbs...            */
-   if ( error )
-     return error;
+    error = Update_Max( &exec->loadSize,
+                        sizeof ( TSubglyph_Record ),
+                        (void**)&exec->loadStack,
+                        face->maxComponents + 1 );
+    if ( error )
+      return error;
 
-   error = Update_Max( &exec->glyphSize,
-                       sizeof ( Byte ),
-                       (void**)&exec->glyphIns,
-                       maxp->maxSizeOfInstructions );
-   if ( error )
-     return error;
+    error = Update_Max( &exec->stackSize,
+                        sizeof ( TT_F26Dot6 ),
+                        (void**)&exec->stack,
+                        maxp->maxStackElements + 32 );
+    /* XXX : We reserve a little more elements on the stack to deal safely */
+    /*       with broken fonts like arialbs, courbs, timesbs...            */
+    if ( error )
+      return error;
 
-   error = Update_Zone( &exec->pts,
-                        &exec->maxPoints,
-                        &exec->maxContours,
-                        exec->face->maxPoints + 2,
-                        exec->face->maxContours );
-   /* XXX : We reserve two positions for the phantom points! */
-   if ( error )
-     return error;
+    error = Update_Max( &exec->glyphSize,
+                        sizeof ( Byte ),
+                        (void**)&exec->glyphIns,
+                        maxp->maxSizeOfInstructions );
+    if ( error )
+      return error;
 
-   exec->pts.n_points   = 0;
-   exec->pts.n_contours = 0;
+    error = Update_Zone( &exec->pts,
+                         &exec->maxPoints,
+                         &exec->maxContours,
+                         exec->face->maxPoints + 2,
+                         exec->face->maxContours );
+    /* XXX : We reserve two positions for the phantom points! */
+    if ( error )
+      return error;
 
-   exec->instruction_trap = FALSE;
+    exec->pts.n_points   = 0;
+    exec->pts.n_contours = 0;
 
-   return TT_Err_Ok;
- }
+    exec->instruction_trap = FALSE;
+
+    return TT_Err_Ok;
+  }
 
 
 /*******************************************************************
@@ -587,21 +592,25 @@
  *
  *****************************************************************/
 
- LOCAL_FUNC
- TT_Error  Context_Save( PExecution_Context  exec,
-                         PInstance           ins )
- {
-   Int  i;
+  LOCAL_FUNC
+  TT_Error  Context_Save( PExecution_Context  exec,
+                          PInstance           ins )
+  {
+    Int  i;
 
+    /* XXXX : Will probably disappear soon with all the coderange */
+    /*        management, which is now rather obsolete.           */
 
-   /* XXXX : Will probably disappear soon with all the coderange */
-   /*        management, which is now rather obsolete.           */
+    ins->numFDefs = exec->numFDefs;
+    ins->numIDefs = exec->numIDefs;
+    ins->maxFunc  = exec->maxFunc;
+    ins->maxIns   = exec->maxIns;
 
-   for ( i = 0; i < MAX_CODE_RANGES; i++ )
-     ins->codeRangeTable[i] = exec->codeRangeTable[i];
+    for ( i = 0; i < MAX_CODE_RANGES; i++ )
+      ins->codeRangeTable[i] = exec->codeRangeTable[i];
 
-   return TT_Err_Ok;
- }
+    return TT_Err_Ok;
+  }
 
 
 /*******************************************************************
@@ -610,43 +619,44 @@
  *
  *****************************************************************/
 
- LOCAL_FUNC
- TT_Error  Context_Run( PExecution_Context  exec,
-                        Bool                debug )
- {
-   TT_Error  error;
+  LOCAL_FUNC
+  TT_Error  Context_Run( PExecution_Context  exec,
+                         Bool                debug )
+  {
+    TT_Error  error;
 
 
-   if ( (error = Goto_CodeRange( exec, TT_CodeRange_Glyph, 0 )) != TT_Err_Ok )
-     return error;
+    if ( (error = Goto_CodeRange( exec,
+                                  TT_CodeRange_Glyph, 0 )) != TT_Err_Ok )
+      return error;
 
-   exec->zp0 = exec->pts;
-   exec->zp1 = exec->pts;
-   exec->zp2 = exec->pts;
+    exec->zp0 = exec->pts;
+    exec->zp1 = exec->pts;
+    exec->zp2 = exec->pts;
 
-   exec->GS.gep0 = 1;
-   exec->GS.gep1 = 1;
-   exec->GS.gep2 = 1;
+    exec->GS.gep0 = 1;
+    exec->GS.gep1 = 1;
+    exec->GS.gep2 = 1;
 
-   exec->GS.projVector.x = 0x4000;
-   exec->GS.projVector.y = 0x0000;
+    exec->GS.projVector.x = 0x4000;
+    exec->GS.projVector.y = 0x0000;
 
-   exec->GS.freeVector = exec->GS.projVector;
-   exec->GS.dualVector = exec->GS.projVector;
+    exec->GS.freeVector = exec->GS.projVector;
+    exec->GS.dualVector = exec->GS.projVector;
 
-   exec->GS.round_state = 1;
-   exec->GS.loop        = 1;
+    exec->GS.round_state = 1;
+    exec->GS.loop        = 1;
 
-   /* some glyphs leave something on the stack. so we clean it */
-   /* before a new execution.                                  */
-   exec->top     = 0;
-   exec->callTop = 0;
+    /* some glyphs leave something on the stack. so we clean it */
+    /* before a new execution.                                  */
+    exec->top     = 0;
+    exec->callTop = 0;
 
-   if ( !debug )
-     return RunIns( exec );
-   else
-     return TT_Err_Ok;
- }
+    if ( !debug )
+      return RunIns( exec );
+    else
+      return TT_Err_Ok;
+  }
 
 
   LOCAL_FUNC
@@ -712,6 +722,10 @@
     FREE( ins->IDefs );
     ins->numFDefs = 0;
     ins->numIDefs = 0;
+    ins->maxFDefs = 0;
+    ins->maxIDefs = 0;
+    ins->maxFunc  = -1;
+    ins->maxIns   = -1;
 
     ins->owner = NULL;
     ins->valid = FALSE;
@@ -750,8 +764,8 @@
     ins->owner = face;
     ins->valid = FALSE;
 
-    ins->numFDefs  = maxp->maxFunctionDefs;
-    ins->numIDefs  = maxp->maxInstructionDefs;
+    ins->maxFDefs  = maxp->maxFunctionDefs;
+    ins->maxIDefs  = maxp->maxInstructionDefs;
     ins->cvtSize   = face->cvtSize;
     ins->storeSize = maxp->maxStorage;
 
@@ -777,8 +791,8 @@
     }
 
     /* allocate function defs, instruction defs, cvt and storage area */
-    if ( ALLOC_ARRAY( ins->FDefs,   ins->numFDefs,  TDefRecord )  ||
-         ALLOC_ARRAY( ins->IDefs,   ins->numIDefs,  TDefRecord )  ||
+    if ( ALLOC_ARRAY( ins->FDefs,   ins->maxFDefs,  TDefRecord )  ||
+         ALLOC_ARRAY( ins->IDefs,   ins->maxIDefs,  TDefRecord )  ||
          ALLOC_ARRAY( ins->cvt,     ins->cvtSize,   Long       )  ||
          ALLOC_ARRAY( ins->storage, ins->storeSize, Long       )  )
       goto Fail_Memory;
@@ -832,6 +846,11 @@
 
     ins->GS = Default_GraphicsState;
 
+    ins->numFDefs = 0;
+    ins->numIDefs = 0;
+    ins->maxFunc  = -1;
+    ins->maxIns   = -1;
+
     Context_Load( exec, face, ins );
 
     exec->callTop   = 0;
@@ -856,7 +875,7 @@
       metrics->ppem      = 0;
       metrics->scale1    = 0;
       metrics->scale2    = 1;
-      metrics->ratio     = 1 << 16;
+      metrics->ratio     = 1L << 16;
     }
 
     exec->instruction_trap = FALSE;
@@ -919,7 +938,7 @@
     PExecution_Context  exec;
 
     TT_Error  error;
-    Long      i;
+    ULong     i;
     UShort    j;
     PFace     face;
 
@@ -942,7 +961,7 @@
       ins->metrics.scale1  = ins->metrics.x_scale1;
       ins->metrics.scale2  = ins->metrics.x_scale2;
       ins->metrics.ppem    = ins->metrics.x_ppem;
-      ins->metrics.x_ratio = 1 << 16;
+      ins->metrics.x_ratio = 1L << 16;
       ins->metrics.y_ratio = TT_MulDiv( ins->metrics.y_ppem,
                                         0x10000,
                                         ins->metrics.x_ppem );
@@ -955,7 +974,7 @@
       ins->metrics.x_ratio = TT_MulDiv( ins->metrics.x_ppem,
                                         0x10000,
                                         ins->metrics.y_ppem );
-      ins->metrics.y_ratio = 1 << 16;
+      ins->metrics.y_ratio = 1L << 16;
     }
 
     /* Scale the cvt values to the new ppem.          */
@@ -1308,11 +1327,11 @@
  *
  ******************************************************************/
 
- LOCAL_FUNC
- TT_Pos  Scale_X( PIns_Metrics  metrics, TT_Pos  x )
- {
-   return TT_MulDiv( x, metrics->x_scale1, metrics->x_scale2 );
- }
+  LOCAL_FUNC
+  TT_Pos  Scale_X( PIns_Metrics  metrics, TT_Pos  x )
+  {
+    return TT_MulDiv( x, metrics->x_scale1, metrics->x_scale2 );
+  }
 
 
 /*******************************************************************
@@ -1329,11 +1348,11 @@
  *
  ******************************************************************/
 
- LOCAL_FUNC
- TT_Pos  Scale_Y( PIns_Metrics  metrics, TT_Pos  y )
- {
-   return TT_MulDiv( y, metrics->y_scale1, metrics->y_scale2 );
- }
+  LOCAL_FUNC
+  TT_Pos  Scale_Y( PIns_Metrics  metrics, TT_Pos  y )
+  {
+    return TT_MulDiv( y, metrics->y_scale1, metrics->y_scale2 );
+  }
 
 
 /*******************************************************************
@@ -1351,48 +1370,53 @@
  ******************************************************************/
 
   static
-  const TCache_Class   objs_face_class =
-        {
-          sizeof ( TFace ),
-          -1,
-          Face_Create,
-          Face_Destroy,
-          NULL,
-          NULL
-        };
+  const TCache_Class  objs_face_class =
+  {
+    sizeof ( TFace ),
+    -1,
+    Face_Create,
+    Face_Destroy,
+    NULL,
+    NULL
+  };
 
   static
   const TCache_Class  objs_instance_class =
-        {
-          sizeof ( TInstance ),
-          -1,
-          Instance_Create,
-          Instance_Destroy,
-          NULL,
-          NULL
-        };
+  {
+    sizeof ( TInstance ),
+    -1,
+    Instance_Create,
+    Instance_Destroy,
+    NULL,
+    NULL
+  };
+
+  /* Note that we use a cache size of 1 for the execution context.  */
+  /* This is to avoid re-creating a new context each time we        */
+  /* change one instance's attribute (resolution and/or char sizes) */
+  /* or when we load a glyph.                                       */
 
   static
   const TCache_Class  objs_exec_class =
-        {
-          sizeof ( TExecution_Context ),
-          1,
-          Context_Create,
-          Context_Destroy,
-          NULL,
-          NULL
-        };
+  {
+    sizeof ( TExecution_Context ),
+    1,
+    Context_Create,
+    Context_Destroy,
+    NULL,
+    NULL
+  };
 
   static
   const TCache_Class  objs_glyph_class =
-        {
-          sizeof ( TGlyph ),
-          -1,
-          Glyph_Create,
-          Glyph_Destroy,
-          NULL,
-          NULL
-        };
+  {
+    sizeof ( TGlyph ),
+    -1,
+    Glyph_Create,
+    Glyph_Destroy,
+    NULL,
+    NULL
+  };
 
 
   LOCAL_FUNC

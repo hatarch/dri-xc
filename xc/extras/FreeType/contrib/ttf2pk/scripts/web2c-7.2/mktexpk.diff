@@ -52,7 +52,7 @@
 -psline=`egrep "$pattern" $PSMAPFILE`
 +if test -z "$cmd"; then
 +  : ${PSMAPFILE=`kpsewhich psfonts.map`}
-+  pattern="^r?$NAME"'(0|8r)?([ 	]|$)' 
++  pattern="^$NAME"'([ 	]|$)' 
 +  psline=`egrep "$pattern" $PSMAPFILE`
 +fi
 +

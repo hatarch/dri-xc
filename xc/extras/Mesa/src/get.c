@@ -1,10 +1,9 @@
-/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
- * Version:  3.1
+ * Version:  3.3
  * 
- * Copyright (C) 1999  Brian Paul   All Rights Reserved.
+ * Copyright (C) 1999-2000  Brian Paul   All Rights Reserved.
  * 
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
@@ -25,24 +24,17 @@
  */
 
 
-/* $XFree86: xc/extras/Mesa/src/get.c,v 1.1 1999/12/14 01:31:34 robin Exp $ */
-
 #ifdef PC_HEADER
 #include "all.h"
 #else
-#ifndef XFree86Server
-#include <assert.h>
-#include <stdio.h>
-#include <string.h>
-#else
-#include "GL/xf86glx.h"
-#endif
+#include "glheader.h"
 #include "context.h"
 #include "enable.h"
 #include "enums.h"
 #include "extensions.h"
 #include "get.h"
 #include "macros.h"
+#include "matrix.h"
 #include "mmath.h"
 #include "types.h"
 #include "vb.h"
@@ -66,8 +58,10 @@
 
 
 
-void gl_GetBooleanv( GLcontext *ctx, GLenum pname, GLboolean *params )
+void
+_mesa_GetBooleanv( GLenum pname, GLboolean *params )
 {
+   GET_CURRENT_CONTEXT(ctx);
    GLuint i;
    GLuint texUnit = ctx->Texture.CurrentUnit;
    GLuint texTransformUnit = ctx->Texture.CurrentTransformUnit;
@@ -116,7 +110,7 @@ void gl_GetBooleanv( GLcontext *ctx, GLenum pname, GLboolean *params )
          *params = ctx->Eval.AutoNormal;
          break;
       case GL_AUX_BUFFERS:
-         *params = (NUM_AUX_BUFFERS) ? GL_TRUE : GL_FALSE;
+         *params = (ctx->Const.NumAuxBuffers) ? GL_TRUE : GL_FALSE;
          break;
       case GL_BLEND:
          *params = ctx->Color.BlendEnabled;
@@ -280,7 +274,6 @@ void gl_GetBooleanv( GLcontext *ctx, GLenum pname, GLboolean *params )
 	 *params = ctx->Current.EdgeFlag;
 	 break;
       case GL_FEEDBACK_BUFFER_SIZE:
-         /* TODO: is this right?  Or, return number of entries in buffer? */
          *params = INT_TO_BOOL(ctx->Feedback.BufferSize);
          break;
       case GL_FEEDBACK_BUFFER_TYPE:
@@ -390,11 +383,15 @@ void gl_GetBooleanv( GLcontext *ctx, GLenum pname, GLboolean *params )
 	 *params = FLOAT_TO_BOOL(ctx->Line.Width);
 	 break;
       case GL_LINE_WIDTH_GRANULARITY:
-	 *params = FLOAT_TO_BOOL(LINE_WIDTH_GRANULARITY);
+	 *params = FLOAT_TO_BOOL(ctx->Const.LineWidthGranularity);
 	 break;
       case GL_LINE_WIDTH_RANGE:
-	 params[0] = FLOAT_TO_BOOL(MIN_LINE_WIDTH);
-	 params[1] = FLOAT_TO_BOOL(MAX_LINE_WIDTH);
+	 params[0] = FLOAT_TO_BOOL(ctx->Const.MinLineWidthAA);
+	 params[1] = FLOAT_TO_BOOL(ctx->Const.MaxLineWidthAA);
+         break;
+      case GL_ALIASED_LINE_WIDTH_RANGE:
+	 params[0] = FLOAT_TO_BOOL(ctx->Const.MinLineWidth);
+	 params[1] = FLOAT_TO_BOOL(ctx->Const.MaxLineWidth);
 	 break;
       case GL_LIST_BASE:
 	 *params = INT_TO_BOOL(ctx->List.ListBase);
@@ -617,11 +614,15 @@ void gl_GetBooleanv( GLcontext *ctx, GLenum pname, GLboolean *params )
 	 *params = FLOAT_TO_BOOL(ctx->Point.Size );
 	 break;
       case GL_POINT_SIZE_GRANULARITY:
-	 *params = FLOAT_TO_BOOL(POINT_SIZE_GRANULARITY );
+	 *params = FLOAT_TO_BOOL(ctx->Const.PointSizeGranularity );
 	 break;
       case GL_POINT_SIZE_RANGE:
-	 params[0] = FLOAT_TO_BOOL(MIN_POINT_SIZE );
-	 params[1] = FLOAT_TO_BOOL(MAX_POINT_SIZE );
+	 params[0] = FLOAT_TO_BOOL(ctx->Const.MinPointSizeAA);
+	 params[1] = FLOAT_TO_BOOL(ctx->Const.MaxPointSizeAA);
+         break;
+      case GL_ALIASED_POINT_SIZE_RANGE:
+	 params[0] = FLOAT_TO_BOOL(ctx->Const.MinPointSize);
+	 params[1] = FLOAT_TO_BOOL(ctx->Const.MaxPointSize);
 	 break;
       case GL_POINT_SMOOTH:
 	 *params = ctx->Point.SmoothFlag;
@@ -647,11 +648,9 @@ void gl_GetBooleanv( GLcontext *ctx, GLenum pname, GLboolean *params )
 	 params[0] = ENUM_TO_BOOL(ctx->Polygon.FrontMode);
 	 params[1] = ENUM_TO_BOOL(ctx->Polygon.BackMode);
 	 break;
-#ifdef GL_EXT_polygon_offset
-      case GL_POLYGON_OFFSET_BIAS_EXT:
+      case GL_POLYGON_OFFSET_BIAS_EXT:  /* GL_EXT_polygon_offset */
          *params = FLOAT_TO_BOOL( ctx->Polygon.OffsetUnits );
          break;
-#endif
       case GL_POLYGON_OFFSET_FACTOR:
          *params = FLOAT_TO_BOOL( ctx->Polygon.OffsetFactor );
          break;
@@ -745,16 +744,16 @@ void gl_GetBooleanv( GLcontext *ctx, GLenum pname, GLboolean *params )
 	 *params = ctx->Visual->StereoFlag;
 	 break;
       case GL_SUBPIXEL_BITS:
-	 *params = INT_TO_BOOL(0);  /* TODO */
+	 *params = INT_TO_BOOL(ctx->Const.SubPixelBits);
 	 break;
       case GL_TEXTURE_1D:
-         *params = gl_IsEnabled( ctx, GL_TEXTURE_1D );
+         *params = _mesa_IsEnabled(GL_TEXTURE_1D );
 	 break;
       case GL_TEXTURE_2D:
-         *params = gl_IsEnabled( ctx, GL_TEXTURE_2D );
+         *params = _mesa_IsEnabled(GL_TEXTURE_2D );
 	 break;
       case GL_TEXTURE_3D:
-         *params = gl_IsEnabled( ctx, GL_TEXTURE_3D );
+         *params = _mesa_IsEnabled(GL_TEXTURE_3D );
 	 break;
       case GL_TEXTURE_BINDING_1D:
          *params = INT_TO_BOOL(textureUnit->CurrentD[1]->Name);
@@ -919,7 +918,6 @@ void gl_GetBooleanv( GLcontext *ctx, GLenum pname, GLboolean *params )
          *params = INT_TO_BOOL(GL_TEXTURE0_ARB + ctx->Array.ActiveTexture);
          break;
 
-
       /* GL_PGI_misc_hints */
       case GL_STRICT_DEPTHFUNC_HINT_PGI:
 	 *params = ENUM_TO_BOOL(GL_NICEST);
@@ -969,6 +967,50 @@ void gl_GetBooleanv( GLcontext *ctx, GLenum pname, GLboolean *params )
       case GL_NATIVE_GRAPHICS_HANDLE_PGI:
 	 *params = 0;
 	 break;
+
+      /* GL_EXT_compiled_vertex_array */
+      case GL_ARRAY_ELEMENT_LOCK_FIRST_EXT:
+	 *params = ctx->Array.LockFirst ? GL_TRUE : GL_FALSE;
+	 break;
+      case GL_ARRAY_ELEMENT_LOCK_COUNT_EXT:
+	 *params = ctx->Array.LockCount ? GL_TRUE : GL_FALSE;
+	 break;
+
+      /* GL_ARB_transpose_matrix */
+      case GL_TRANSPOSE_COLOR_MATRIX_ARB:
+         /* don't have a color matrix */
+         break;
+      case GL_TRANSPOSE_MODELVIEW_MATRIX_ARB:
+         {
+            GLfloat tm[16];
+            GLuint i;
+            gl_matrix_transposef(tm, ctx->ModelView.m);
+            for (i=0;i<16;i++) {
+               params[i] = FLOAT_TO_BOOL(tm[i]);
+            }
+         }
+         break;
+      case GL_TRANSPOSE_PROJECTION_MATRIX_ARB:
+         {
+            GLfloat tm[16];
+            GLuint i;
+            gl_matrix_transposef(tm, ctx->ProjectionMatrix.m);
+            for (i=0;i<16;i++) {
+               params[i] = FLOAT_TO_BOOL(tm[i]);
+            }
+         }
+         break;
+      case GL_TRANSPOSE_TEXTURE_MATRIX_ARB:
+         {
+            GLfloat tm[16];
+            GLuint i;
+            gl_matrix_transposef(tm, ctx->TextureMatrix[texTransformUnit].m);
+            for (i=0;i<16;i++) {
+               params[i] = FLOAT_TO_BOOL(tm[i]);
+            }
+         }
+         break;
+
       default:
 	 printf("invalid enum: %x\n", pname);
          gl_error( ctx, GL_INVALID_ENUM, "glGetBooleanv" );
@@ -978,8 +1020,10 @@ void gl_GetBooleanv( GLcontext *ctx, GLenum pname, GLboolean *params )
 
 
 
-void gl_GetDoublev( GLcontext *ctx, GLenum pname, GLdouble *params )
+void
+_mesa_GetDoublev( GLenum pname, GLdouble *params )
 {
+   GET_CURRENT_CONTEXT(ctx);
    GLuint i;
    GLuint texUnit = ctx->Texture.CurrentUnit;
    GLuint texTransformUnit = ctx->Texture.CurrentTransformUnit;
@@ -1028,7 +1072,7 @@ void gl_GetDoublev( GLcontext *ctx, GLenum pname, GLdouble *params )
          *params = (GLdouble) ctx->Eval.AutoNormal;
          break;
       case GL_AUX_BUFFERS:
-         *params = (GLdouble) NUM_AUX_BUFFERS;
+         *params = (GLdouble) ctx->Const.NumAuxBuffers;
          break;
       case GL_BLEND:
          *params = (GLdouble) ctx->Color.BlendEnabled;
@@ -1192,7 +1236,6 @@ void gl_GetDoublev( GLcontext *ctx, GLenum pname, GLdouble *params )
 	 *params = (GLdouble) ctx->Current.EdgeFlag;
 	 break;
       case GL_FEEDBACK_BUFFER_SIZE:
-         /* TODO: is this right?  Or, return number of entries in buffer? */
          *params = (GLdouble) ctx->Feedback.BufferSize;
          break;
       case GL_FEEDBACK_BUFFER_TYPE:
@@ -1302,11 +1345,15 @@ void gl_GetDoublev( GLcontext *ctx, GLenum pname, GLdouble *params )
 	 *params = (GLdouble) ctx->Line.Width;
 	 break;
       case GL_LINE_WIDTH_GRANULARITY:
-	 *params = (GLdouble) LINE_WIDTH_GRANULARITY;
+	 *params = (GLdouble) ctx->Const.LineWidthGranularity;
 	 break;
       case GL_LINE_WIDTH_RANGE:
-	 params[0] = (GLdouble) MIN_LINE_WIDTH;
-	 params[1] = (GLdouble) MAX_LINE_WIDTH;
+	 params[0] = (GLdouble) ctx->Const.MinLineWidthAA;
+	 params[1] = (GLdouble) ctx->Const.MaxLineWidthAA;
+	 break;
+      case GL_ALIASED_LINE_WIDTH_RANGE:
+	 params[0] = (GLdouble) ctx->Const.MinLineWidth;
+	 params[1] = (GLdouble) ctx->Const.MaxLineWidth;
 	 break;
       case GL_LIST_BASE:
 	 *params = (GLdouble) ctx->List.ListBase;
@@ -1529,11 +1576,15 @@ void gl_GetDoublev( GLcontext *ctx, GLenum pname, GLdouble *params )
          *params = (GLdouble) ctx->Point.Size;
          break;
       case GL_POINT_SIZE_GRANULARITY:
-	 *params = (GLdouble) POINT_SIZE_GRANULARITY;
+	 *params = (GLdouble) ctx->Const.PointSizeGranularity;
 	 break;
       case GL_POINT_SIZE_RANGE:
-	 params[0] = (GLdouble) MIN_POINT_SIZE;
-	 params[1] = (GLdouble) MAX_POINT_SIZE;
+	 params[0] = (GLdouble) ctx->Const.MinPointSizeAA;
+	 params[1] = (GLdouble) ctx->Const.MaxPointSizeAA;
+	 break;
+      case GL_ALIASED_POINT_SIZE_RANGE:
+	 params[0] = (GLdouble) ctx->Const.MinPointSize;
+	 params[1] = (GLdouble) ctx->Const.MaxPointSize;
 	 break;
       case GL_POINT_SMOOTH:
 	 *params = (GLdouble) ctx->Point.SmoothFlag;
@@ -1559,11 +1610,9 @@ void gl_GetDoublev( GLcontext *ctx, GLenum pname, GLdouble *params )
 	 params[0] = ENUM_TO_DOUBLE(ctx->Polygon.FrontMode);
 	 params[1] = ENUM_TO_DOUBLE(ctx->Polygon.BackMode);
 	 break;
-#ifdef GL_EXT_polygon_offset
-      case GL_POLYGON_OFFSET_BIAS_EXT:
+      case GL_POLYGON_OFFSET_BIAS_EXT:  /* GL_EXT_polygon_offset */
          *params = (GLdouble) ctx->Polygon.OffsetUnits;
          break;
-#endif
       case GL_POLYGON_OFFSET_FACTOR:
          *params = (GLdouble) ctx->Polygon.OffsetFactor;
          break;
@@ -1657,16 +1706,16 @@ void gl_GetDoublev( GLcontext *ctx, GLenum pname, GLdouble *params )
 	 *params = (GLdouble) ctx->Visual->StereoFlag;
 	 break;
       case GL_SUBPIXEL_BITS:
-	 *params = 0.0;   /* TODO */
+	 *params = (GLdouble) ctx->Const.SubPixelBits;
 	 break;
       case GL_TEXTURE_1D:
-         *params = gl_IsEnabled(ctx, GL_TEXTURE_1D) ? 1.0 : 0.0;
+         *params = _mesa_IsEnabled(GL_TEXTURE_1D) ? 1.0 : 0.0;
 	 break;
       case GL_TEXTURE_2D:
-         *params = gl_IsEnabled(ctx, GL_TEXTURE_2D) ? 1.0 : 0.0;
+         *params = _mesa_IsEnabled(GL_TEXTURE_2D) ? 1.0 : 0.0;
 	 break;
       case GL_TEXTURE_3D:
-         *params = gl_IsEnabled(ctx, GL_TEXTURE_3D) ? 1.0 : 0.0;
+         *params = _mesa_IsEnabled(GL_TEXTURE_3D) ? 1.0 : 0.0;
 	 break;
       case GL_TEXTURE_BINDING_1D:
          *params = (GLdouble) textureUnit->CurrentD[1]->Name;
@@ -1882,7 +1931,48 @@ void gl_GetDoublev( GLcontext *ctx, GLenum pname, GLdouble *params )
 	 *params = 0;
 	 break;
 
+      /* GL_EXT_compiled_vertex_array */
+      case GL_ARRAY_ELEMENT_LOCK_FIRST_EXT:
+	 *params = (GLdouble) ctx->Array.LockFirst;
+	 break;
+      case GL_ARRAY_ELEMENT_LOCK_COUNT_EXT:
+	 *params = (GLdouble) ctx->Array.LockCount;
+	 break;
 
+      /* GL_ARB_transpose_matrix */
+      case GL_TRANSPOSE_COLOR_MATRIX_ARB:
+         /* don't have a color matrix */
+         break;
+      case GL_TRANSPOSE_MODELVIEW_MATRIX_ARB:
+         {
+            GLfloat tm[16];
+            GLuint i;
+            gl_matrix_transposef(tm, ctx->ModelView.m);
+            for (i=0;i<16;i++) {
+               params[i] = (GLdouble) tm[i];
+            }
+         }
+         break;
+      case GL_TRANSPOSE_PROJECTION_MATRIX_ARB:
+         {
+            GLfloat tm[16];
+            GLuint i;
+            gl_matrix_transposef(tm, ctx->ProjectionMatrix.m);
+            for (i=0;i<16;i++) {
+               params[i] = (GLdouble) tm[i];
+            }
+         }
+         break;
+      case GL_TRANSPOSE_TEXTURE_MATRIX_ARB:
+         {
+            GLfloat tm[16];
+            GLuint i;
+            gl_matrix_transposef(tm, ctx->TextureMatrix[texTransformUnit].m);
+            for (i=0;i<16;i++) {
+               params[i] = (GLdouble) tm[i];
+            }
+         }
+         break;
 
       default:
 	 printf("invalid enum: %x\n", pname);
@@ -1893,8 +1983,10 @@ void gl_GetDoublev( GLcontext *ctx, GLenum pname, GLdouble *params )
 
 
 
-void gl_GetFloatv( GLcontext *ctx, GLenum pname, GLfloat *params )
+void
+_mesa_GetFloatv( GLenum pname, GLfloat *params )
 {
+   GET_CURRENT_CONTEXT(ctx);
    GLuint i;
    GLuint texUnit = ctx->Texture.CurrentUnit;
    GLuint texTransformUnit = ctx->Texture.CurrentTransformUnit;
@@ -1943,7 +2035,7 @@ void gl_GetFloatv( GLcontext *ctx, GLenum pname, GLfloat *params )
          *params = (GLfloat) ctx->Eval.AutoNormal;
          break;
       case GL_AUX_BUFFERS:
-         *params = (GLfloat) NUM_AUX_BUFFERS;
+         *params = (GLfloat) ctx->Const.NumAuxBuffers;
          break;
       case GL_BLEND:
          *params = (GLfloat) ctx->Color.BlendEnabled;
@@ -2104,7 +2196,6 @@ void gl_GetFloatv( GLcontext *ctx, GLenum pname, GLfloat *params )
 	 *params = (GLfloat) ctx->Current.EdgeFlag;
 	 break;
       case GL_FEEDBACK_BUFFER_SIZE:
-         /* TODO: is this right?  Or, return number of entries in buffer? */
          *params = (GLfloat) ctx->Feedback.BufferSize;
          break;
       case GL_FEEDBACK_BUFFER_TYPE:
@@ -2214,11 +2305,15 @@ void gl_GetFloatv( GLcontext *ctx, GLenum pname, GLfloat *params )
 	 *params = (GLfloat) ctx->Line.Width;
 	 break;
       case GL_LINE_WIDTH_GRANULARITY:
-	 *params = (GLfloat) LINE_WIDTH_GRANULARITY;
+	 *params = (GLfloat) ctx->Const.LineWidthGranularity;
 	 break;
       case GL_LINE_WIDTH_RANGE:
-	 params[0] = (GLfloat) MIN_LINE_WIDTH;
-	 params[1] = (GLfloat) MAX_LINE_WIDTH;
+	 params[0] = (GLfloat) ctx->Const.MinLineWidthAA;
+	 params[1] = (GLfloat) ctx->Const.MaxLineWidthAA;
+	 break;
+      case GL_ALIASED_LINE_WIDTH_RANGE:
+	 params[0] = (GLfloat) ctx->Const.MinLineWidth;
+	 params[1] = (GLfloat) ctx->Const.MaxLineWidth;
 	 break;
       case GL_LIST_BASE:
 	 *params = (GLfloat) ctx->List.ListBase;
@@ -2441,11 +2536,15 @@ void gl_GetFloatv( GLcontext *ctx, GLenum pname, GLfloat *params )
          *params = (GLfloat) ctx->Point.Size;
          break;
       case GL_POINT_SIZE_GRANULARITY:
-	 *params = (GLfloat) POINT_SIZE_GRANULARITY;
+	 *params = (GLfloat) ctx->Const.PointSizeGranularity;
 	 break;
       case GL_POINT_SIZE_RANGE:
-	 params[0] = (GLfloat) MIN_POINT_SIZE;
-	 params[1] = (GLfloat) MAX_POINT_SIZE;
+	 params[0] = (GLfloat) ctx->Const.MinPointSizeAA;
+	 params[1] = (GLfloat) ctx->Const.MaxPointSizeAA;
+	 break;
+      case GL_ALIASED_POINT_SIZE_RANGE:
+	 params[0] = (GLfloat) ctx->Const.MinPointSize;
+	 params[1] = (GLfloat) ctx->Const.MaxPointSize;
 	 break;
       case GL_POINT_SMOOTH:
 	 *params = (GLfloat) ctx->Point.SmoothFlag;
@@ -2569,16 +2668,16 @@ void gl_GetFloatv( GLcontext *ctx, GLenum pname, GLfloat *params )
 	 *params = (GLfloat) ctx->Visual->StereoFlag;
 	 break;
       case GL_SUBPIXEL_BITS:
-	 *params = 0.0F;  /* TODO */
+	 *params = (GLfloat) ctx->Const.SubPixelBits;
 	 break;
       case GL_TEXTURE_1D:
-         *params = gl_IsEnabled(ctx, GL_TEXTURE_1D) ? 1.0 : 0.0;
+         *params = _mesa_IsEnabled(GL_TEXTURE_1D) ? 1.0 : 0.0;
 	 break;
       case GL_TEXTURE_2D:
-         *params = gl_IsEnabled(ctx, GL_TEXTURE_2D) ? 1.0 : 0.0;
+         *params = _mesa_IsEnabled(GL_TEXTURE_2D) ? 1.0 : 0.0;
 	 break;
       case GL_TEXTURE_3D:
-         *params = gl_IsEnabled(ctx, GL_TEXTURE_3D) ? 1.0 : 0.0;
+         *params = _mesa_IsEnabled(GL_TEXTURE_3D) ? 1.0 : 0.0;
 	 break;
       case GL_TEXTURE_BINDING_1D:
          *params = (GLfloat) textureUnit->CurrentD[1]->Name;
@@ -2793,6 +2892,28 @@ void gl_GetFloatv( GLcontext *ctx, GLenum pname, GLfloat *params )
 	 *params = 0;
 	 break;
 
+      /* GL_EXT_compiled_vertex_array */
+      case GL_ARRAY_ELEMENT_LOCK_FIRST_EXT:
+	 *params = (GLfloat) ctx->Array.LockFirst;
+	 break;
+      case GL_ARRAY_ELEMENT_LOCK_COUNT_EXT:
+	 *params = (GLfloat) ctx->Array.LockCount;
+	 break;
+
+      /* GL_ARB_transpose_matrix */
+      case GL_TRANSPOSE_COLOR_MATRIX_ARB:
+         /* don't have a color matrix */
+         break;
+      case GL_TRANSPOSE_MODELVIEW_MATRIX_ARB:
+         gl_matrix_transposef(params, ctx->ModelView.m);
+         break;
+      case GL_TRANSPOSE_PROJECTION_MATRIX_ARB:
+         gl_matrix_transposef(params, ctx->ProjectionMatrix.m);
+         break;
+      case GL_TRANSPOSE_TEXTURE_MATRIX_ARB:
+         gl_matrix_transposef(params, ctx->TextureMatrix[texTransformUnit].m);
+         break;
+
       default:
 	 printf("invalid enum: %x\n", pname);
          gl_error( ctx, GL_INVALID_ENUM, "glGetFloatv" );
@@ -2802,8 +2923,10 @@ void gl_GetFloatv( GLcontext *ctx, GLenum pname, GLfloat *params )
 
 
 
-void gl_GetIntegerv( GLcontext *ctx, GLenum pname, GLint *params )
+void
+_mesa_GetIntegerv( GLenum pname, GLint *params )
 {
+   GET_CURRENT_CONTEXT(ctx);
    GLuint i;
    GLuint texUnit = ctx->Texture.CurrentUnit;
    GLuint texTransformUnit = ctx->Texture.CurrentTransformUnit;
@@ -2852,7 +2975,7 @@ void gl_GetIntegerv( GLcontext *ctx, GLenum pname, GLint *params )
          *params = (GLint) ctx->Eval.AutoNormal;
          break;
       case GL_AUX_BUFFERS:
-         *params = (GLint) NUM_AUX_BUFFERS;
+         *params = (GLint) ctx->Const.NumAuxBuffers;
          break;
       case GL_BLEND:
          *params = (GLint) ctx->Color.BlendEnabled;
@@ -3017,7 +3140,6 @@ void gl_GetIntegerv( GLcontext *ctx, GLenum pname, GLint *params )
 	 *params = (GLint) ctx->Current.EdgeFlag;
 	 break;
       case GL_FEEDBACK_BUFFER_SIZE:
-         /* TODO: is this right?  Or, return number of entries in buffer? */
          *params = ctx->Feedback.BufferSize;
          break;
       case GL_FEEDBACK_BUFFER_TYPE:
@@ -3127,11 +3249,15 @@ void gl_GetIntegerv( GLcontext *ctx, GLenum pname, GLint *params )
 	 *params = (GLint) ctx->Line.Width;
 	 break;
       case GL_LINE_WIDTH_GRANULARITY:
-	 *params = (GLint) LINE_WIDTH_GRANULARITY;
+	 *params = (GLint) ctx->Const.LineWidthGranularity;
 	 break;
       case GL_LINE_WIDTH_RANGE:
-	 params[0] = (GLint) MIN_LINE_WIDTH;
-	 params[1] = (GLint) MAX_LINE_WIDTH;
+	 params[0] = (GLint) ctx->Const.MinLineWidthAA;
+	 params[1] = (GLint) ctx->Const.MaxLineWidthAA;
+	 break;
+      case GL_ALIASED_LINE_WIDTH_RANGE:
+	 params[0] = (GLint) ctx->Const.MinLineWidth;
+	 params[1] = (GLint) ctx->Const.MaxLineWidth;
 	 break;
       case GL_LIST_BASE:
 	 *params = (GLint) ctx->List.ListBase;
@@ -3354,11 +3480,15 @@ void gl_GetIntegerv( GLcontext *ctx, GLenum pname, GLint *params )
          *params = (GLint) ctx->Point.Size;
          break;
       case GL_POINT_SIZE_GRANULARITY:
-	 *params = (GLint) POINT_SIZE_GRANULARITY;
+	 *params = (GLint) ctx->Const.PointSizeGranularity;
 	 break;
       case GL_POINT_SIZE_RANGE:
-	 params[0] = (GLint) MIN_POINT_SIZE;
-	 params[1] = (GLint) MAX_POINT_SIZE;
+	 params[0] = (GLint) ctx->Const.MinPointSizeAA;
+	 params[1] = (GLint) ctx->Const.MaxPointSizeAA;
+	 break;
+      case GL_ALIASED_POINT_SIZE_RANGE:
+	 params[0] = (GLint) ctx->Const.MinPointSize;
+	 params[1] = (GLint) ctx->Const.MaxPointSize;
 	 break;
       case GL_POINT_SMOOTH:
 	 *params = (GLint) ctx->Point.SmoothFlag;
@@ -3384,11 +3514,9 @@ void gl_GetIntegerv( GLcontext *ctx, GLenum pname, GLint *params )
 	 params[0] = (GLint) ctx->Polygon.FrontMode;
 	 params[1] = (GLint) ctx->Polygon.BackMode;
 	 break;
-#ifdef GL_EXT_polygon_offset
-      case GL_POLYGON_OFFSET_BIAS_EXT:
+      case GL_POLYGON_OFFSET_BIAS_EXT: /* GL_EXT_polygon_offset */
          *params = (GLint) ctx->Polygon.OffsetUnits;
          break;
-#endif
       case GL_POLYGON_OFFSET_FACTOR:
          *params = (GLint) ctx->Polygon.OffsetFactor;
          break;
@@ -3482,16 +3610,16 @@ void gl_GetIntegerv( GLcontext *ctx, GLenum pname, GLint *params )
 	 *params = (GLint) ctx->Visual->StereoFlag;
 	 break;
       case GL_SUBPIXEL_BITS:
-	 *params = 0;  /* TODO */
+	 *params = ctx->Const.SubPixelBits;
 	 break;
       case GL_TEXTURE_1D:
-         *params = gl_IsEnabled(ctx, GL_TEXTURE_1D) ? 1 : 0;
+         *params = _mesa_IsEnabled(GL_TEXTURE_1D) ? 1 : 0;
 	 break;
       case GL_TEXTURE_2D:
-         *params = gl_IsEnabled(ctx, GL_TEXTURE_2D) ? 1 : 0;
+         *params = _mesa_IsEnabled(GL_TEXTURE_2D) ? 1 : 0;
 	 break;
       case GL_TEXTURE_3D:
-         *params = gl_IsEnabled(ctx, GL_TEXTURE_3D) ? 1 : 0;
+         *params = _mesa_IsEnabled(GL_TEXTURE_3D) ? 1 : 0;
 	 break;
       case GL_TEXTURE_BINDING_1D:
          *params = textureUnit->CurrentD[1]->Name;
@@ -3656,7 +3784,6 @@ void gl_GetIntegerv( GLcontext *ctx, GLenum pname, GLint *params )
          *params = GL_TEXTURE0_ARB + ctx->Array.ActiveTexture;
          break;
 
-
       /* GL_PGI_misc_hints */
       case GL_STRICT_DEPTHFUNC_HINT_PGI:
 	 *params = (GL_NICEST);
@@ -3707,16 +3834,49 @@ void gl_GetIntegerv( GLcontext *ctx, GLenum pname, GLint *params )
 	 *params = 0;
 	 break;
 
-      /* GL_EXT_compiled_vertex_array
-       */
-      case GL_ARRAY_ELEMENT_LOCK_FIRST_SGI:
+      /* GL_EXT_compiled_vertex_array */
+      case GL_ARRAY_ELEMENT_LOCK_FIRST_EXT:
 	 *params = ctx->Array.LockFirst;
 	 break;
-
-      case GL_ARRAY_ELEMENT_LOCK_COUNT_SGI:
+      case GL_ARRAY_ELEMENT_LOCK_COUNT_EXT:
 	 *params = ctx->Array.LockCount;
 	 break;
 	 
+      /* GL_ARB_transpose_matrix */
+      case GL_TRANSPOSE_COLOR_MATRIX_ARB:
+         /* don't have a color matrix */
+         break;
+      case GL_TRANSPOSE_MODELVIEW_MATRIX_ARB:
+         {
+            GLfloat tm[16];
+            GLuint i;
+            gl_matrix_transposef(tm, ctx->ModelView.m);
+            for (i=0;i<16;i++) {
+               params[i] = (GLint) tm[i];
+            }
+         }
+         break;
+      case GL_TRANSPOSE_PROJECTION_MATRIX_ARB:
+         {
+            GLfloat tm[16];
+            GLuint i;
+            gl_matrix_transposef(tm, ctx->ProjectionMatrix.m);
+            for (i=0;i<16;i++) {
+               params[i] = (GLint) tm[i];
+            }
+         }
+         break;
+      case GL_TRANSPOSE_TEXTURE_MATRIX_ARB:
+         {
+            GLfloat tm[16];
+            GLuint i;
+            gl_matrix_transposef(tm, ctx->TextureMatrix[texTransformUnit].m);
+            for (i=0;i<16;i++) {
+               params[i] = (GLint) tm[i];
+            }
+         }
+         break;
+
       default:
 	 printf("invalid enum: %x\n", pname);
          gl_error( ctx, GL_INVALID_ENUM, "glGetIntegerv" );
@@ -3725,8 +3885,10 @@ void gl_GetIntegerv( GLcontext *ctx, GLenum pname, GLint *params )
 
 
 
-void gl_GetPointerv( GLcontext *ctx, GLenum pname, GLvoid **params )
+void
+_mesa_GetPointerv( GLenum pname, GLvoid **params )
 {
+   GET_CURRENT_CONTEXT(ctx);
    GLuint texUnit = ctx->Texture.CurrentUnit;
    /*GLuint texTransformUnit = ctx->Texture.CurrentTransformUnit;*/
 
@@ -3766,11 +3928,13 @@ void gl_GetPointerv( GLcontext *ctx, GLenum pname, GLvoid **params )
 
 
 
-const GLubyte *gl_GetString( GLcontext *ctx, GLenum name )
+const GLubyte *
+_mesa_GetString( GLenum name )
 {
+   GET_CURRENT_CONTEXT(ctx);
    static char result[1000];
    static char *vendor = "Brian Paul";
-   static char *version = "1.2 Mesa 3.1 beta";
+   static char *version = "1.2 Mesa 3.3 beta";
 
    ASSERT_OUTSIDE_BEGIN_END_AND_FLUSH_WITH_RETVAL(ctx, "glGetString", 0);
 
@@ -3811,3 +3975,24 @@ const GLubyte *gl_GetString( GLcontext *ctx, GLenum name )
          return NULL;
    }
 }
+
+
+/*
+ * Execute a glGetError command
+ */
+GLenum
+_mesa_GetError( void )
+{
+   GET_CURRENT_CONTEXT(ctx);
+
+   GLenum e = ctx->ErrorValue;
+
+   ASSERT_OUTSIDE_BEGIN_END_WITH_RETVAL( ctx, "glGetError", (GLenum) 0);
+
+   if (MESA_VERBOSE & VERBOSE_API)
+      fprintf(stderr, "glGetError <-- %s\n", gl_lookup_enum_by_nr(e));
+
+   ctx->ErrorValue = (GLenum) GL_NO_ERROR;
+   return e;
+}
+

@@ -1,6 +1,6 @@
 .\" man page for ttf2pk
 .
-.TH TTF2PK 1 25-Jul-1998 "FreeType version 1.2"
+.TH TTF2PK 1 15-Aug-1999 "FreeType version 1.3"
 .SH NAME
 ttf2pk \- convert a TrueType font into TeX's PK format
 .SH SYNOPSIS
@@ -101,7 +101,7 @@ Use only `\c
 as the extension instead of `\c
 .C \&. \c
 .RI < \%resolution >\c
-.C pk '
+.C pk '.
 .TP
 .B -t
 Test for the existence of
@@ -197,13 +197,18 @@ entries:
 -N	PS=Only
 .br
 -R	Replacement
+.br
+-x	Rotate=Yes
+.br
+-y	Y-Offset
 .PP
 Single replacement glyph names given to
 .B ttf2tfm
-with 
-.BI -r \ \%old-glyphname\ \%new-glyphname 
-are directly specified with
-.IR \%old-glyphname = \%new-glyphname .
+with `\c
+.BI -r \ old-glyphname\ new-glyphname\c
+\&'
+are directly specified with `\c
+.IR old-glyphname = new-glyphname '.
 They will be ignored if in subfont mode or if no encoding file is given.
 .PP
 One additional parameter in
@@ -213,7 +218,7 @@ is unique to
 `Hinting', which can take the values `On' or `Off'.
 Some fonts (e.g.\ the CJK part of
 .C \%cyberbit.ttf )
-are incorrectly rendered if hinting is activated.
+are rendered incorrectly if hinting is activated.
 Default is `On' (you can also use `Yes', `No', `1', and `0').
 .PP
 For a description of subfonts (i.e., entries of the form `\c
@@ -280,5 +285,5 @@ library.
 Werner LEMBERG
 .C <wl@gnu.org>
 .br
-Frederic LOYER
+Fr\('ed\('eric LOYER
 .C <loyer@ensta.fr>

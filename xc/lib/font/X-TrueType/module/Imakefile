@@ -1,5 +1,5 @@
 XCOMM X-TrueType Server - TrueType rasterizer for X
-XCOMM $XFree86: xc/lib/font/X-TrueType/module/Imakefile,v 1.5 1999/08/14 10:49:19 dawes Exp $
+XCOMM $XFree86: xc/lib/font/X-TrueType/module/Imakefile,v 1.6 2000/02/13 06:50:35 dawes Exp $
 
 #define IHaveModules
 #include <Server.tmpl>
@@ -11,7 +11,7 @@ FONTMODULEDEF = -DFONTMODULE
 #endif
 */
 
-INCLUDES = -I.. -I$(FONTINCSRC) -I../../include \
+INCLUDES = -I.. -I$(FONTINCSRC) -I../../include -I../../fontcache \
            -I$(TOP)/include -I$(SERVERSRC)/include \
            -I$(FTSOURCEDIR)/lib -I$(FTSOURCEDIR)/lib/extend \
            -I$(FTSOURCEDIR)/lib/arch/unix -I$(FONTLIBSRC)/FreeType

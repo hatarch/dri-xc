@@ -25,12 +25,12 @@
    OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
    SUCH DAMAGE.
 
-   Major Release ID: X-TrueType Server Version 1.2 [Aoi MATSUBARA Release 2]
+   Major Release ID: X-TrueType Server Version 1.3 [Aoi MATSUBARA Release 3]
 
 Notice===
 
    This table data derived from Unicode, Inc.
-   (ftp://ftp.unicode.org/Public/MAPPING/EASTASIA/GB/GB2312.TXT)
+   (ftp://ftp.unicode.org/Public/MAPPINGS/EASTASIA/GB/GB2312.TXT)
  */
 
 #include "xttversion.h"

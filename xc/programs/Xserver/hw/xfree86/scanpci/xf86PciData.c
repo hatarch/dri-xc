@@ -1,13 +1,15 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/scanpci/xf86PciData.c,v 1.2 1999/02/15 18:47:35 hohndel Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/scanpci/xf86PciData.c,v 1.4 2000/02/21 18:05:49 dawes Exp $ */
 /*
  * the PCI data structures
  *
  * this module only includes the data that is relevant for video boards
  * the non-video data is included in the scanpci module
  *
- * Copyright 1995-1999 by The XFree86 Project, Inc.
+ * Copyright 1995-2000 by The XFree86 Project, Inc.
  *
  */
+
+/* XXX This is including a lot of stuff that modules should not include! */
 
 #include <ctype.h>
 #include <stdlib.h>
@@ -22,6 +24,7 @@
 #define INIT_PCI_VENDOR_INFO		TRUE
 #define INIT_PCI_VENDOR_NAME_INFO	TRUE
 #include "xf86PciInfo.h"
+#include "xf86PciData.h"
 
 #ifdef XFree86LOADER
 
@@ -43,4 +46,14 @@ static XF86ModuleVersionInfo pciDataVersRec = {
 XF86ModuleData pcidataModuleData = { &pciDataVersRec, NULL, NULL };
 
 #endif /* XFree86LOADER */
+
+void
+xf86SetupPciData(SymTabPtr *NameInfo,
+		 pciVendorDeviceInfo **DeviceInfo,
+		 pciVendorCardInfo **CardInfo)
+{
+    *CardInfo = xf86PCICardInfoData;
+    *DeviceInfo = xf86PCIVendorInfoData;
+    *NameInfo = xf86PCIVendorNameInfoData;
+}
 

@@ -1,10 +1,9 @@
-/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
- * Version:  3.1
+ * Version:  3.3
  * 
- * Copyright (C) 1999  Brian Paul   All Rights Reserved.
+ * Copyright (C) 1999-2000  Brian Paul   All Rights Reserved.
  * 
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
@@ -25,9 +24,6 @@
  */
 
 
-
-
-
 #ifndef ALPHA_H
 #define ALPHA_H
 
@@ -35,11 +31,13 @@
 #include "types.h"
 
 
-extern GLint gl_alpha_test( const GLcontext *ctx, GLuint n,
-                            CONST GLubyte rgba[][4], GLubyte mask[] );
+extern GLint
+_mesa_alpha_test( const GLcontext *ctx, GLuint n,
+                  CONST GLubyte rgba[][4], GLubyte mask[] );
 
 
-extern void gl_AlphaFunc( GLcontext *ctx, GLenum func, GLclampf ref );
+extern void
+_mesa_AlphaFunc( GLenum func, GLclampf ref );
 
 
 #endif

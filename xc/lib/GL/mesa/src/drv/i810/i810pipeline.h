@@ -7,4 +7,8 @@ extern GLuint i810DDRegisterPipelineStages( struct gl_pipeline_stage *out,
 
 extern GLboolean i810DDBuildPrecalcPipeline( GLcontext *ctx ); 
 
+extern void i810DDFastPath( struct vertex_buffer *VB );
+extern void i810DDFastPathInit( void );
+
+
 #endif

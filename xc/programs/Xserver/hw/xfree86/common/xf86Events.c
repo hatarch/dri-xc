@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Events.c,v 3.83 1999/12/27 00:39:42 robin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Events.c,v 3.92 2000/02/13 03:36:03 dawes Exp $ */
 /*
  * Copyright 1990,91 by Thomas Roell, Dinkelscherben, Germany.
  *
@@ -122,6 +122,7 @@ extern fd_set EnabledDevices;
 #if defined(XQUEUE)
 extern void xf86XqueRequest(void);
 #endif
+extern void (*xf86OSPMClose)(void);
 
 static void xf86VTSwitch(void);
 
@@ -429,8 +430,18 @@ xf86PostKbdEvent(unsigned key)
       /*
        * Ignore virtual shifts (E0 2A, E0 AA, E0 36, E0 B6)
        */
+    case 0x2A:
+    case 0x36:
+	return;
     default:
-      return;                                  /* skip illegal */
+      xf86MsgVerb(X_INFO, 2, "Unreported Prefix0 scancode: 0x%02x\n",
+		  scanCode);
+      /*
+       * "Internet" keyboards are generating lots of new codes.  Let them
+       * pass.  There is little consistency between them, so don't bother
+       * with symbolic names at this level.
+       */
+      scanCode += 0x78;
     }
   }
   
@@ -955,14 +966,31 @@ xf86Wakeup(pointer blockData, int err, pointer pReadmask)
     }
 #else   /* __EMX__ and __QNX__ */
 
+    InputInfoPtr pInfo;
+
     (xf86Info.kbdEvents)();  /* Under OS/2 and QNX, always call */
-    (xf86Info.mouseDev->mseEvents)(xf86Info.mouseDev);
+
+    pInfo = xf86InputDevs;
+    while (pInfo) {
+		if (pInfo->read_input && pInfo->fd >= 0) {
+		    int sigstate = xf86BlockSIGIO();
+		    
+		    pInfo->read_input(pInfo);
+		    xf86UnblockSIGIO(sigstate);		    
+		    /*
+		     * Must break here because more than one device may share
+		     * the same file descriptor.
+		     */
+		    break;
+		}
+		pInfo = pInfo->next;
+    }
 
 #endif  /* __EMX__ and __QNX__ */
 
-    {
-	IHPtr ih;
-
+    if (err >= 0) { /* we don't want the handlers called if select() */
+	IHPtr ih;   /* returned with an error condition, do we?      */
+	
 	for (ih = InputHandlers; ih; ih = ih->next) {
 	    if (ih->enabled && ih->fd >= 0 && ih->ihproc &&
 		(FD_ISSET(ih->fd, ((fd_set *)pReadmask)) != 0)) {
@@ -970,7 +998,7 @@ xf86Wakeup(pointer blockData, int err, pointer pReadmask)
 	    }
 	}
     }
-	    
+    
     if (xf86VTSwitchPending()) xf86VTSwitch();
 
     if (xf86Info.inputPending) ProcessInputEvents();
@@ -1027,6 +1055,9 @@ xf86SigHandler(int signo)
 {
   signal(signo,SIG_IGN);
   xf86Info.caughtSignal = TRUE;
+#ifdef XF86BIGFONT
+  XF86BigfontCleanup();
+#endif
 #if defined(DEBUG) && defined(XFree86LOADER)
   if (signo == SIGSEGV)
       LoaderDumpSymbols();
@@ -1066,8 +1097,8 @@ xf86VTSwitch()
 #endif
     for (i = 0; i < xf86NumScreens; i++) {
       if (!(dispatchException & DE_TERMINATE))
-	if (xf86Screens[i]->SaveRestoreImage)
-	  xf86Screens[i]->SaveRestoreImage(i, SaveImage);
+	if (xf86Screens[i]->EnableDisableFBAccess)
+	  (*xf86Screens[i]->EnableDisableFBAccess) (i, FALSE);
     }
     xf86EnterServerState(SETUP);
     for (i = 0; i < xf86NumScreens; i++) {
@@ -1083,8 +1114,8 @@ xf86VTSwitch()
 #endif /* !__EMX__ */
     for (ih = InputHandlers; ih; ih = ih->next)
       xf86DisableInputHandler(ih);
-    xf86AccessLeaveState(); /* We need this here, otherwise */
-    xf86AccessLeave();      /* console won't be restored    */
+    xf86AccessLeave();      /* We need this here, otherwise */
+    xf86AccessLeaveState(); /* console won't be restored    */
 
     if (!xf86VTSwitchAway()) {
       /*
@@ -1103,8 +1134,8 @@ xf86VTSwitch()
       xf86EnterServerState(OPERATING);
       if (!(dispatchException & DE_TERMINATE)) {
 	for (i = 0; i < xf86NumScreens; i++) {
-	  if (xf86Screens[i]->SaveRestoreImage)
-	    xf86Screens[i]->SaveRestoreImage(i, RestoreImage);
+	  if (xf86Screens[i]->EnableDisableFBAccess)
+	    (*xf86Screens[i]->EnableDisableFBAccess) (i, TRUE);
 	}
       }
       SaveScreens(SCREEN_SAVER_FORCER, ScreenSaverReset);
@@ -1121,6 +1152,9 @@ xf86VTSwitch()
       xf86EnableInputHandler(ih);
 
     } else {
+	if (xf86OSPMClose)
+	    xf86OSPMClose();
+    
 	for (i = 0; i < xf86NumScreens; i++) {
  	    /*
  	     * zero all access functions to
@@ -1137,7 +1171,8 @@ xf86VTSwitch()
     ErrorF("xf86VTSwitch: Entering\n");
 #endif
     if (!xf86VTSwitchTo()) return;
-      
+    xf86OSPMClose = xf86OSPMOpen();
+
     xf86EnableIO();
     xf86AccessEnter();
     xf86EnterServerState(SETUP);
@@ -1148,8 +1183,8 @@ xf86VTSwitch()
     }
     xf86EnterServerState(OPERATING);
     for (i = 0; i < xf86NumScreens; i++) {
-      if (xf86Screens[i]->SaveRestoreImage)
-	xf86Screens[i]->SaveRestoreImage(i, RestoreImage);
+      if (xf86Screens[i]->EnableDisableFBAccess)
+	(*xf86Screens[i]->EnableDisableFBAccess)(i, TRUE);
     }
 
     /* Turn screen saver off when switching back */
@@ -1196,15 +1231,18 @@ xf86AddInputHandler(int fd, InputHandlerProc proc, pointer data)
     return ih;
 }
 
-void
+int
 xf86RemoveInputHandler(pointer handler)
 {
     IHPtr ih, p;
-
+    int fd;
+    
     if (!handler)
-	return;
+	return -1;
 
     ih = handler;
+    fd = ih->fd;
+    
     if (ih->fd >= 0)
 	RemoveEnabledDevice(ih->fd);
 
@@ -1218,6 +1256,7 @@ xf86RemoveInputHandler(pointer handler)
 	    p->next = ih->next;
     }
     xfree(ih);
+    return fd;
 }
 
 void
@@ -1267,8 +1306,6 @@ XTestJumpPointer(int jx, int jy, int dev_type)
 {
   miPointerAbsoluteCursor(jx, jy, GetTimeInMillis() );
 }
-
-
 
 void
 XTestGenerateEvent(int dev_type, int keycode, int keystate, int mousex,

@@ -2,9 +2,9 @@
 
 /*
  * Mesa 3-D graphics library
- * Version:  3.1
+ * Version:  3.3
  *
- * Copyright (C) 1999  Brian Paul   All Rights Reserved.
+ * Copyright (C) 1999-2000  Brian Paul   All Rights Reserved.
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
@@ -124,13 +124,8 @@ static tfxTexInfo *fxAllocTexObjData(fxMesaContext fxMesa)
   ti->sClamp=GR_TEXTURECLAMP_WRAP;
   ti->tClamp=GR_TEXTURECLAMP_WRAP;
 
-  if(fxMesa->haveTwoTMUs) {
-    ti->mmMode=GR_MIPMAP_NEAREST;
-    ti->LODblend=FXTRUE;
-  } else {
-    ti->mmMode=GR_MIPMAP_NEAREST_DITHER;
-    ti->LODblend=FXFALSE;
-  }
+  ti->mmMode=GR_MIPMAP_NEAREST;
+  ti->LODblend=FXFALSE;
 
   for(i=0;i<MAX_TEXTURE_LEVELS;i++) {
     ti->mipmapLevel[i].used=GL_FALSE;
@@ -347,14 +342,14 @@ void fxDDTexPalette(GLcontext *ctx, struct gl_texture_object *tObj)
 	fprintf(stderr,"fxmesa: fxDDTexPalette(%d,%x)\n",tObj->Name,(GLuint)tObj->DriverData);
      }
 
-    if(tObj->PaletteFormat!=GL_RGBA) {
+    if(tObj->Palette.Format!=GL_RGBA) {
 #ifndef FX_SILENT
       fprintf(stderr,"fx Driver: unsupported palette format in texpalette()\n");
 #endif
       return;
     }
 
-    if(tObj->PaletteSize>256) {
+    if(tObj->Palette.Size>256) {
 #ifndef FX_SILENT
       fprintf(stderr,"fx Driver: unsupported palette size in texpalette()\n");
 #endif
@@ -366,11 +361,11 @@ void fxDDTexPalette(GLcontext *ctx, struct gl_texture_object *tObj)
   
     ti=fxTMGetTexInfo(tObj);
 
-    for(i=0;i<tObj->PaletteSize;i++) {
-      r=tObj->Palette[i*4];
-      g=tObj->Palette[i*4+1];
-      b=tObj->Palette[i*4+2];
-      a=tObj->Palette[i*4+3];
+    for(i=0;i<tObj->Palette.Size;i++) {
+      r=tObj->Palette.Table[i*4];
+      g=tObj->Palette.Table[i*4+1];
+      b=tObj->Palette.Table[i*4+2];
+      a=tObj->Palette.Table[i*4+3];
       ti->palette.data[i]=(a<<24)|(r<<16)|(g<<8)|b;
     }
 
@@ -379,25 +374,25 @@ void fxDDTexPalette(GLcontext *ctx, struct gl_texture_object *tObj)
      if (MESA_VERBOSE&VERBOSE_DRIVER) {
 	fprintf(stderr,"fxmesa: fxDDTexPalette(global)\n");
      }
-    if(ctx->Texture.PaletteFormat!=GL_RGBA) {
+    if(ctx->Texture.Palette.Format!=GL_RGBA) {
 #ifndef FX_SILENT
       fprintf(stderr,"fx Driver: unsupported palette format in texpalette()\n");
 #endif
       return;
     }
 
-    if(ctx->Texture.PaletteSize>256) {
+    if(ctx->Texture.Palette.Size>256) {
 #ifndef FX_SILENT
       fprintf(stderr,"fx Driver: unsupported palette size in texpalette()\n");
 #endif
       return;
     }
 
-    for(i=0;i<ctx->Texture.PaletteSize;i++) {
-      r=ctx->Texture.Palette[i*4];
-      g=ctx->Texture.Palette[i*4+1];
-      b=ctx->Texture.Palette[i*4+2];
-      a=ctx->Texture.Palette[i*4+3];
+    for(i=0;i<ctx->Texture.Palette.Size;i++) {
+      r=ctx->Texture.Palette.Table[i*4];
+      g=ctx->Texture.Palette.Table[i*4+1];
+      b=ctx->Texture.Palette.Table[i*4+2];
+      a=ctx->Texture.Palette.Table[i*4+3];
       fxMesa->glbPalette.data[i]=(a<<24)|(r<<16)|(g<<8)|b;
     }
 
@@ -664,6 +659,10 @@ int fxTexGetInfo(int w, int h, GrLOD_t *lodlevel, GrAspectRatio_t *ar,
   return 1;
 }
 
+/*
+ * Given an OpenGL internal texture format, return the corresponding
+ * Glide internal texture format and base texture format.
+ */
 void fxTexGetFormat(GLenum glformat, GrTextureFormat_t *tfmt, GLint *ifmt)
 {
   switch(glformat) {
@@ -729,7 +728,6 @@ void fxTexGetFormat(GLenum glformat, GrTextureFormat_t *tfmt, GLint *ifmt)
   case GL_RGBA:
   case GL_RGBA2:
   case GL_RGBA4:
-  case GL_RGB5_A1:
   case GL_RGBA8:
   case GL_RGB10_A2:
   case GL_RGBA12:
@@ -739,6 +737,12 @@ void fxTexGetFormat(GLenum glformat, GrTextureFormat_t *tfmt, GLint *ifmt)
     if(ifmt)
       (*ifmt)=GL_RGBA;
     break;
+  case GL_RGB5_A1:
+     if(tfmt)
+       (*tfmt)=GR_TEXFMT_ARGB_1555;
+     if(ifmt)
+       (*ifmt)=GL_RGBA;
+     break;
   case GL_COLOR_INDEX:
   case GL_COLOR_INDEX1_EXT:
   case GL_COLOR_INDEX2_EXT:
@@ -966,7 +970,7 @@ static void fxTexBuildImageMap(const struct gl_texture_image *image,
     if(wscale==hscale==1) {
       int i=0;
       int lenght=h*w;
-      unsigned short r,g,b;
+      unsigned int r,g,b;
 
       while(i++<lenght) {
         r=*data++;
@@ -978,7 +982,7 @@ static void fxTexBuildImageMap(const struct gl_texture_image *image,
           ((0xf8 & b) >> 3); 
       }
     } else {
-      unsigned short r,g,b;
+      unsigned int r,g,b;
 
       for(y=0;y<h;y++)
         for(x=0;x<w;x++) {
@@ -997,7 +1001,6 @@ static void fxTexBuildImageMap(const struct gl_texture_image *image,
   case GL_RGBA:
   case GL_RGBA2:
   case GL_RGBA4:
-  case GL_RGB5_A1:
   case GL_RGBA8:
   case GL_RGB10_A2:
   case GL_RGBA12:
@@ -1016,7 +1019,7 @@ static void fxTexBuildImageMap(const struct gl_texture_image *image,
     if(wscale==hscale==1) {
       int i=0;
       int lenght=h*w;
-      unsigned short r,g,b,a;
+      unsigned int r,g,b,a;
 
       while(i++<lenght) {
         r=*data++;
@@ -1030,7 +1033,7 @@ static void fxTexBuildImageMap(const struct gl_texture_image *image,
           ((0xf0 & b) >> 4);
       }
     } else {
-      unsigned short r,g,b,a;
+      unsigned int r,g,b,a;
 
       for(y=0;y<h;y++)
         for(x=0;x<w;x++) {
@@ -1044,6 +1047,51 @@ static void fxTexBuildImageMap(const struct gl_texture_image *image,
             ((0xf0 & r) << 4)      |
             (0xf0 & g)             |
             ((0xf0 & b) >> 4);
+        }
+    }
+    break;
+  case GL_RGB5_A1:
+    (*istranslate)=GL_TRUE;
+
+    if(!(*dest)) {
+      if(!((*dest)=src=(unsigned short *)malloc(sizeof(unsigned short)*w*h))) {
+        fprintf(stderr,"fx Driver: out of memory !\n");
+        fxCloseHardware();
+        exit(-1);
+      }
+    } else
+      src=(*dest);
+
+    if(wscale==hscale==1) {
+      int i=0;
+      int lenght=h*w;
+      unsigned  r,g,b,a;
+
+      while(i++<lenght) {
+        r=*data++;
+        g=*data++;
+        b=*data++;
+        a=*data++;
+        *src++=((0x80 & a) << 8) |
+          ((0xf8 & r) << 7)      |
+          ((0xf8 & g) << 2)      |
+          ((0xf8 & b) >> 3);
+      }
+    } else {
+      unsigned r,g,b,a;
+
+      for(y=0;y<h;y++)
+        for(x=0;x<w;x++) {
+          idx=(x/wscale+(y/hscale)*(w/wscale))*4;
+          r=data[idx];
+          g=data[idx+1];
+          b=data[idx+2];
+          a=data[idx+3];
+
+          src[x+y*w]=((0x80 & a) << 8) |
+          ((0xf8 & r) << 7)      |
+          ((0xf8 & g) << 2)      |
+          ((0xf8 & b) >> 3);
         }
     }
     break;
@@ -1236,7 +1284,6 @@ static void fxTexBuildSubImageMap(const struct gl_texture_image *image,
   case GL_RGBA:
   case GL_RGBA2:
   case GL_RGBA4:
-  case GL_RGB5_A1:
   case GL_RGBA8:
   case GL_RGB10_A2:
   case GL_RGBA12:
@@ -1269,6 +1316,36 @@ static void fxTexBuildSubImageMap(const struct gl_texture_image *image,
       }
     }
     break;
+  case GL_RGB5_A1:
+    {
+      int x,y;
+      unsigned char *src;
+      unsigned short *dst,r,g,b,a;
+      int simgw,dimgw;
+
+      src=(unsigned char *)(image->Data+(yoffset*image->Width+xoffset)*4);
+      dst=destimg+(yoffset*image->Width+xoffset);
+    
+      simgw=(image->Width-width)*4;
+      dimgw=image->Width-width;
+      for(y=0;y<height;y++) {
+        for(x=0;x<width;x++) {
+          r=*src++;
+          g=*src++;
+          b=*src++;
+          a=*src++;
+          *dst++=
+          ((0x80 & a) << 8) |
+          ((0xf8 & r) << 7)      |
+          ((0xf8 & g) << 2)      |
+          ((0xf8 & b) >> 3);
+        }
+
+        src += simgw;
+        dst += dimgw;
+      }
+    }
+    break; 
   default:
     fprintf(stderr,"fx Driver: wrong internalFormat in fxTexBuildSubImageMap()\n");
     fxCloseHardware();

@@ -5,7 +5,7 @@
  *  This is the driver for fullscreen OS/2 display, used by the
  *  graphics utility of the FreeType test suite.
  *
- *  Copyright 1996-1998 by
+ *  Copyright 1996-1999 by
  *  David Turner, Robert Wilhelm, and Werner Lemberg.
  *
  *  This file is part of the FreeType project, and may only be used
@@ -16,9 +16,9 @@
  *
  ******************************************************************/
 
-#include "gdriver.h"
-#include "gmain.h"
-#include "gevents.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 #define INCL_SUB
 #include <os2.h>
@@ -32,9 +32,10 @@
   extern _read_kbd();    /* to avoid an ANSI warning during compilation */
 #endif
 
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
+#include "gdriver.h"
+#include "gevents.h"
+#include "gmain.h"
+
 
   typedef struct  _Translator
   {

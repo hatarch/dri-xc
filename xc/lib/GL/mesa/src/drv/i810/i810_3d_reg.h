@@ -75,7 +75,8 @@
  *     4: DR4_*
  */
 #define GFX_OP_DRAWRECT_INFO   ((0x3<<29)|(0x1d<<24)|(0x80<<16)|(0x3))
-#define DR1_RECT_CLIP_ENABLE   (0x1<<31)
+#define DR1_RECT_CLIP_ENABLE   (0x0<<31)
+#define DR1_RECT_CLIP_DISABLE  (0x1<<31)
 #define DR1_X_DITHER_BIAS_MASK (0x3<<26)
 #define DR1_X_DITHER_BIAS_SHIFT      26
 #define DR1_Y_DITHER_BIAS_MASK (0x3<<24)
@@ -238,18 +239,6 @@
 #define SDM_DST_BOTH_SRC_ALPHA     (0xc<<0)
 #define SDM_DST_BOTH_INV_SRC_ALPHA (0xd<<0)
 
-/* GFXRENDERSTATE_COLOR_CHROMA_KEY, p135
- */
-#define GFX_OP_COLOR_CHROMA_KEY  ((0x3<<29)|(0x1d<<24)|(0x2<<16)|0x1)
-#define CC1_UPDATE_CC_TEST_ENABLE  (1<<28)
-#define CC1_CC_TEST_ENABLE         (1<<27)
-#define CC1_UPDATE_CI_VALUE        (1<<26)
-#define CC1_UPDATE_CK_LOW_VALUE    (1<<25)
-#define CC1_UPDATE_CK_HI_VALUE     (1<<24)
-#define CC1_CK_LOW_VALUE_MASK      ((1<<24)-1)
-#define CC2_CI_VALUE_MASK          (0xff<<24)
-#define CC2_CI_VALUE_SHIFT         24
-#define CC2_CK_HIGH_VALUE_MASK     ((1<<24)-1)
 
 /* GFXRENDERSTATE_COLOR_FACTOR, p134
  *
@@ -628,13 +617,43 @@ typedef struct {
 #define DV_PF_565           (0x2<<8)
 
 
+
+
+#define GFX_OP_ANTIALIAS         ((0x3<<29)|(0x6<<24))
+#define AA_UPDATE_EDGEFLAG       (1<<13)
+#define AA_ENABLE_EDGEFLAG       (1<<12)
+#define AA_UPDATE_POLYWIDTH      (1<<11)
+#define AA_POLYWIDTH_05          (1<<9)
+#define AA_POLYWIDTH_10          (2<<9)
+#define AA_POLYWIDTH_20          (3<<9)
+#define AA_POLYWIDTH_40          (4<<9)
+#define AA_UPDATE_LINEWIDTH      (1<<8)
+#define AA_LINEWIDTH_05          (1<<6)
+#define AA_LINEWIDTH_10          (2<<6)
+#define AA_LINEWIDTH_20          (3<<6)
+#define AA_LINEWIDTH_40          (4<<6)
+#define AA_UPDATE_BB_EXPANSION   (1<<5)
+#define AA_BB_EXPANSION_SHIFT    2
+#define AA_UPDATE_AA_ENABLE      (1<<1)
+#define AA_ENABLE                (1<<0)
+
+#define GFX_OP_STIPPLE           ((0x3<<29)|(0x1d<<24)|(0x83<<16))
+#define ST1_ENABLE               (1<<16)
+#define ST1_MASK                 (0xffff)
+
+
 /* Indices into buf.Setup where various bits of state are mirrored per
  * context and per buffer.  These can be fired at the card as a unit,
  * or in a piecewise fashion as required.
  */
 
-/* Destbuffer state (includes zbuffer).  Drawrect is the only thing
- * that needs to be restored for 2d???
+/* Destbuffer state 
+ *    - backbuffer linear offset and pitch -- invarient in the current dri
+ *    - zbuffer linear offset and pitch -- also invarient
+ *    - drawing origin in back and depth buffers.
+ *
+ * Keep the depth/back buffer state here to acommodate private buffers
+ * in the future.
  */
 #define I810_DESTREG_DI0  0	/* CMD_OP_DESTBUFFER_INFO (2 dwords) */
 #define I810_DESTREG_DI1  1
@@ -667,14 +686,24 @@ typedef struct {
 #define I810_CTXREG_B1    12	/* GFX_OP_BOOL_1 */
 #define I810_CTXREG_B2    13	/* GFX_OP_BOOL_2 */
 #define I810_CTXREG_LCS   14	/* GFX_OP_LINEWIDTH_CULL_SHADE_MODE */
-#define I810_CTXREG_SCI0  15 	/* GFX_OP_SCISSOR_INFO (3 dwords) */
-#define I810_CTXREG_SCI1  16	
-#define I810_CTXREG_SCI2  17	
-#define I810_CTXREG_SC    18	/* GFX_OP_SCISSOR */
-#define I810_CTXREG_PV    19	/* GFX_OP_PV_RULE -- Invarient! */
-#define I810_CTXREG_ZA    20	/* GFX_OP_ZBIAS_ALPHAFUNC */
+#define I810_CTXREG_PV    15	/* GFX_OP_PV_RULE -- Invarient! */
+#define I810_CTXREG_ZA    16	/* GFX_OP_ZBIAS_ALPHAFUNC */
+#define I810_CTXREG_ST0   17    /* GFX_OP_STIPPLE */
+#define I810_CTXREG_ST1   18
+#define I810_CTXREG_AA    19	/* GFX_OP_ANTIALIAS */
+#define I810_CTX_SETUP_SIZE (20) /* pad to qword */
 
-#define I810_CTX_SETUP_SIZE (21+1) /* pad to qword */
+
+/* Cliprect state - keep seperate from context as it is used for
+ *                  drawing triangles to the shared backbuffer, and
+ *                  changes more frequently than the 'normal' context.
+ */
+#define I810_CLIPREG_SCI0  0 	/* GFX_OP_SCISSOR_INFO (3 dwords) */
+#define I810_CLIPREG_SCI1  1	
+#define I810_CLIPREG_SCI2  2	
+#define I810_CLIPREG_SC    3	/* GFX_OP_SCISSOR */
+
+#define I810_CLIP_SETUP_SIZE 4
 
 /* Texture state (per tex_buffer)
  */

@@ -21,12 +21,39 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
-/* $XFree86: xc/programs/Xserver/fb/fbbits.h,v 1.2 1999/12/30 02:33:58 robin Exp $ */
+/* $XFree86: xc/programs/Xserver/fb/fbbits.h,v 1.6 2000/02/14 19:20:27 dawes Exp $ */
 
 /*
  * This file defines functions for drawing some primitives using
  * underlying datatypes instead of masks
  */
+
+#define isClipped(c,ul,lr)  ((((c) - (ul)) | ((lr) - (c))) & 0x80008000)
+
+#ifdef BITSMUL
+#define MUL BITSMUL
+#else
+#define MUL 1
+#endif
+
+#ifdef BITSSTORE
+#define STORE(b,x)  BITSSTORE(b,x)
+#else
+#define STORE(b,x)  (*(b) = (x))
+#endif
+
+#ifdef BITSRROP
+#define RROP(b,a,x)	BITSRROP(b,a,x)
+#else
+#define RROP(b,a,x)	(*(b) = FbDoRRop (*(b), (a), (x)))
+#endif
+
+#ifdef BITSUNIT
+#define UNIT BITSUNIT
+#define USE_SOLID
+#else
+#define UNIT BITS
+#endif
 
 /*
  * Define the following before including this file:
@@ -38,6 +65,7 @@
  *  BITS	type of underlying unit
  */
 
+#ifdef BRESSOLID
 void
 BRESSOLID (DrawablePtr	pDrawable,
 	   GCPtr	pGC,
@@ -56,29 +84,29 @@ BRESSOLID (DrawablePtr	pDrawable,
     FbStride	dstStride;
     int		dstBpp;
     FbGCPrivPtr	pPriv = fbGetGCPrivate (pGC);
-    BITS	*bits;
+    UNIT	*bits;
     FbStride	bitsStride;
     FbStride	majorStep, minorStep;
     BITS	xor = (BITS) pPriv->xor;
     
     fbGetDrawable (pDrawable, dst, dstStride, dstBpp);
-    bits = ((BITS *) (dst + (y1 * dstStride))) + x1;
-    bitsStride = dstStride * (sizeof (FbBits) / sizeof (BITS));
+    bits = ((UNIT *) (dst + (y1 * dstStride))) + x1 * MUL;
+    bitsStride = dstStride * (sizeof (FbBits) / sizeof (UNIT));
     if (signdy < 0)
 	bitsStride = -bitsStride;
     if (axis == X_AXIS)
     {
-	majorStep = signdx;
+	majorStep = signdx * MUL;
 	minorStep = bitsStride;
     }
     else
     {
 	majorStep = bitsStride;
-	minorStep = signdx;
+	minorStep = signdx * MUL;
     }
     while (len--)
     {
-	*bits = xor;
+	STORE(bits,xor);
 	bits += majorStep;
 	e += e1;
 	if (e >= 0)
@@ -88,7 +116,9 @@ BRESSOLID (DrawablePtr	pDrawable,
 	}
     }
 }
+#endif
 
+#ifdef BRESDASH
 void
 BRESDASH (DrawablePtr	pDrawable,
 	  GCPtr		pGC,
@@ -107,7 +137,7 @@ BRESDASH (DrawablePtr	pDrawable,
     FbStride	dstStride;
     int		dstBpp;
     FbGCPrivPtr	pPriv = fbGetGCPrivate (pGC);
-    BITS	*bits;
+    UNIT	*bits;
     FbStride	bitsStride;
     FbStride	majorStep, minorStep;
     BITS	xor = (BITS) pPriv->xor;
@@ -131,26 +161,26 @@ BRESDASH (DrawablePtr	pDrawable,
 	even = !even;
     }
     dashlen = *dash - dashOffset;
-    bits = ((BITS *) (dst + (y1 * dstStride))) + x1;
-    bitsStride = dstStride * (sizeof (FbBits) / sizeof (BITS));
+    bits = ((UNIT *) (dst + (y1 * dstStride))) + x1 * MUL;
+    bitsStride = dstStride * (sizeof (FbBits) / sizeof (UNIT));
     if (signdy < 0)
 	bitsStride = -bitsStride;
     if (axis == X_AXIS)
     {
-	majorStep = signdx;
+	majorStep = signdx * MUL;
 	minorStep = bitsStride;
     }
     else
     {
 	majorStep = bitsStride;
-	minorStep = signdx;
+	minorStep = signdx * MUL;
     }
     while (len--)
     {
 	if (even)
-	    *bits = xor;
+	    STORE(bits,xor);
 	else if (doOdd)
-	    *bits = bgxor;
+	    STORE(bits,bgxor);
 	bits += majorStep;
 	e += e1;
 	if (e >= 0)
@@ -167,36 +197,53 @@ BRESDASH (DrawablePtr	pDrawable,
 	}
     }
 }
+#endif
 
+#ifdef DOTS
 void
 DOTS (FbBits	    *dst,
       FbStride	    dstStride,
       int	    dstBpp,
       BoxPtr	    pBox,
-      xPoint	    *pts,
+      xPoint	    *ptsOrig,
       int	    npt,
+      int	    xoff,
+      int	    yoff,
       FbBits	    and,
       FbBits	    xor)
 {
-    BITS	*bits = (BITS *) dst;
+    INT32    	*pts = (INT32 *) ptsOrig;
+    UNIT	*bits = (UNIT *) dst;
+    UNIT	*point;
     BITS	fg = (BITS) xor;
-    FbStride	bitsStride = dstStride * (sizeof (FbBits) / sizeof (BITS));
-    int		x1, y1, x2, y2;
-    int		x, y;
+    FbStride	bitsStride = dstStride * (sizeof (FbBits) / sizeof (UNIT));
+    INT32    	ul, lr;
+    INT32    	off;
+    INT32    	pt;
 
-    x1 = pBox->x1;
-    y1 = pBox->y1;
-    x2 = pBox->x2;
-    y2 = pBox->y2;
+    off = coordToInt(xoff,yoff);
+    off -= (off & 0x8000) << 1;
+    ul = *((int *) &pBox->x1) - off;
+    lr = *((int *) &pBox->x2) - off - 0x00010001;
+    
+    bits += bitsStride * yoff + xoff * MUL;
+    
     while (npt--)
     {
-	x = pts->x;
-	y = pts->y;
-	pts++;
-	if (x1 <= x && x < x2 && y1 <= y && y < y2)
-	    *(bits + y * bitsStride + x) = fg;
+	pt = *pts++;
+	if (!isClipped(pt,ul,lr))
+	{
+	    point = bits + intToY(pt) * bitsStride + intToX(pt) * MUL;
+	    STORE(point,fg);
+	}
     }
 }
+#endif
+
+#ifdef ARC
+
+#define ARCCOPY(d)  STORE(d,xorBits)
+#define ARCRROP(d)  RROP(d,andBits,xorBits)
 
 void
 ARC (FbBits	*dst,
@@ -208,40 +255,37 @@ ARC (FbBits	*dst,
      FbBits	and,
      FbBits	xor)
 {
-    BITS	    *bits;
+    UNIT	    *bits;
     FbStride	    bitsStride;
     miZeroArcRec    info;
     Bool	    do360;
     int		    x;
-    BITS	    *addrp;
-    BITS	    *yorgp, *yorgop;
+    UNIT	    *yorgp, *yorgop;
     BITS	    andBits, xorBits;
     int		    yoffset, dyoffset;
     int		    y, a, b, d, mask;
     int		    k1, k3, dx, dy;
-
-    bits = (BITS *) dst;
-    bitsStride = dstStride * (sizeof (FbBits) / sizeof (BITS));
+    
+    bits = (UNIT *) dst;
+    bitsStride = dstStride * (sizeof (FbBits) / sizeof (UNIT));
     andBits = (BITS) and;
     xorBits = (BITS) xor;
     do360 = miZeroArcSetup(arc, &info, TRUE);
     yorgp = bits + ((info.yorg + drawY) * bitsStride);
     yorgop = bits + ((info.yorgo + drawY) * bitsStride);
-    info.xorg += drawX;
-    info.xorgo += drawX;
+    info.xorg = (info.xorg + drawX) * MUL;
+    info.xorgo = (info.xorgo + drawX) * MUL;
     MIARCSETUP();
     yoffset = y ? bitsStride : 0;
     dyoffset = 0;
     mask = info.initialMask;
     
-#define COPY(d) *(d) = xorBits;
-#define RROP(d)	*(d) = FbDoRRop (*(d), andBits, xorBits)
     if (!(arc->width & 1))
     {
 	if (mask & 2)
-	    RROP(yorgp + info.xorgo);
+	    ARCRROP(yorgp + info.xorgo);
 	if (mask & 8)
-	    RROP(yorgop + info.xorgo);
+	    ARCRROP(yorgop + info.xorgo);
     }
     if (!info.end.x || !info.end.y)
     {
@@ -251,43 +295,43 @@ ARC (FbBits	*dst,
     if (do360 && (arc->width == arc->height) && !(arc->width & 1))
     {
 	int xoffset = bitsStride;
-	BITS *yorghb = yorgp + (info.h * bitsStride) + info.xorg;
-	BITS *yorgohb = yorghb - info.h;
+	UNIT *yorghb = yorgp + (info.h * bitsStride) + info.xorg;
+	UNIT *yorgohb = yorghb - info.h * MUL;
 
 	yorgp += info.xorg;
 	yorgop += info.xorg;
-	yorghb += info.h;
+	yorghb += info.h * MUL;
 	while (1)
 	{
 	    if (andBits == 0)
 	    {
-		COPY(yorgp + yoffset + x);
-		COPY(yorgp + yoffset - x);
-		COPY(yorgop - yoffset - x);
-		COPY(yorgop - yoffset + x);
+		ARCCOPY(yorgp + yoffset + x * MUL);
+		ARCCOPY(yorgp + yoffset - x * MUL);
+		ARCCOPY(yorgop - yoffset - x * MUL);
+		ARCCOPY(yorgop - yoffset + x * MUL);
 	    }
 	    else
 	    {
-		RROP(yorgp + yoffset + x);
-		RROP(yorgp + yoffset - x);
-		RROP(yorgop - yoffset - x);
-		RROP(yorgop - yoffset + x);
+		ARCRROP(yorgp + yoffset + x * MUL);
+		ARCRROP(yorgp + yoffset - x * MUL);
+		ARCRROP(yorgop - yoffset - x * MUL);
+		ARCRROP(yorgop - yoffset + x * MUL);
 	    }
 	    if (a < 0)
 		break;
 	    if (andBits == 0)
 	    {
-		COPY(yorghb - xoffset - y);
-		COPY(yorgohb - xoffset + y);
-		COPY(yorgohb + xoffset + y);
-		COPY(yorghb + xoffset - y);
+		ARCCOPY(yorghb - xoffset - y * MUL);
+		ARCCOPY(yorgohb - xoffset + y * MUL);
+		ARCCOPY(yorgohb + xoffset + y * MUL);
+		ARCCOPY(yorghb + xoffset - y * MUL);
 	    }
 	    else
 	    {
-		RROP(yorghb - xoffset - y);
-		RROP(yorgohb - xoffset + y);
-		RROP(yorgohb + xoffset + y);
-		RROP(yorghb + xoffset - y);
+		ARCRROP(yorghb - xoffset - y * MUL);
+		ARCRROP(yorgohb - xoffset + y * MUL);
+		ARCRROP(yorgohb + xoffset + y * MUL);
+		ARCRROP(yorghb + xoffset - y * MUL);
 	    }
 	    xoffset += bitsStride;
 	    MIARCCIRCLESTEP(yoffset += bitsStride;);
@@ -304,17 +348,17 @@ ARC (FbBits	*dst,
 	    MIARCOCTANTSHIFT(dyoffset = bitsStride;);
 	    if (andBits == 0)
 	    {
-		COPY(yorgp + yoffset + info.xorg + x);
-		COPY(yorgp + yoffset + info.xorgo - x);
-		COPY(yorgop - yoffset + info.xorgo - x);
-		COPY(yorgop - yoffset + info.xorg + x);
+		ARCCOPY(yorgp + yoffset + info.xorg + x * MUL);
+		ARCCOPY(yorgp + yoffset + info.xorgo - x * MUL);
+		ARCCOPY(yorgop - yoffset + info.xorgo - x * MUL);
+		ARCCOPY(yorgop - yoffset + info.xorg + x * MUL);
 	    }
 	    else
 	    {
-		RROP(yorgp + yoffset + info.xorg + x);
-		RROP(yorgp + yoffset + info.xorgo - x);
-		RROP(yorgop - yoffset + info.xorgo - x);
-		RROP(yorgop - yoffset + info.xorg + x);
+		ARCRROP(yorgp + yoffset + info.xorg + x * MUL);
+		ARCRROP(yorgp + yoffset + info.xorgo - x * MUL);
+		ARCRROP(yorgop - yoffset + info.xorgo - x * MUL);
+		ARCRROP(yorgop - yoffset + info.xorg + x * MUL);
 	    }
 	    MIARCSTEP(yoffset += dyoffset;, yoffset += bitsStride;);
 	}
@@ -332,24 +376,24 @@ ARC (FbBits	*dst,
 	    if (andBits == 0)
 	    {
 		if (mask & 1)
-		    COPY(yorgp + yoffset + info.xorg + x);
+		    ARCCOPY(yorgp + yoffset + info.xorg + x * MUL);
 		if (mask & 2)
-		    COPY(yorgp + yoffset + info.xorgo - x);
+		    ARCCOPY(yorgp + yoffset + info.xorgo - x * MUL);
 		if (mask & 4)
-		    COPY(yorgop - yoffset + info.xorgo - x);
+		    ARCCOPY(yorgop - yoffset + info.xorgo - x * MUL);
 		if (mask & 8)
-		    COPY(yorgop - yoffset + info.xorg + x);
+		    ARCCOPY(yorgop - yoffset + info.xorg + x * MUL);
 	    }
 	    else
 	    {
 		if (mask & 1)
-		    RROP(yorgp + yoffset + info.xorg + x);
+		    ARCRROP(yorgp + yoffset + info.xorg + x * MUL);
 		if (mask & 2)
-		    RROP(yorgp + yoffset + info.xorgo - x);
+		    ARCRROP(yorgp + yoffset + info.xorgo - x * MUL);
 		if (mask & 4)
-		    RROP(yorgop - yoffset + info.xorgo - x);
+		    ARCRROP(yorgop - yoffset + info.xorgo - x * MUL);
 		if (mask & 8)
-		    RROP(yorgop - yoffset + info.xorg + x);
+		    ARCRROP(yorgop - yoffset + info.xorg + x * MUL);
 	    }
 	    if ((x == info.end.x) || (y == info.end.y))
 	    {
@@ -362,18 +406,22 @@ ARC (FbBits	*dst,
     if ((x == info.start.x) || (y == info.start.y))
 	mask = info.start.mask;
     if (mask & 1)
-	RROP(yorgp + yoffset + info.xorg + x);
+	ARCRROP(yorgp + yoffset + info.xorg + x * MUL);
     if (mask & 4)
-	RROP(yorgop - yoffset + info.xorgo - x);
+	ARCRROP(yorgop - yoffset + info.xorgo - x * MUL);
     if (arc->height & 1)
     {
 	if (mask & 2)
-	    RROP(yorgp + yoffset + info.xorgo - x);
+	    ARCRROP(yorgp + yoffset + info.xorgo - x * MUL);
 	if (mask & 8)
-	    RROP(yorgop - yoffset + info.xorg + x);
+	    ARCRROP(yorgop - yoffset + info.xorg + x * MUL);
     }
 }
+#undef ARCCOPY
+#undef ARCRROP
+#endif
 
+#ifdef GLYPH
 #if BITMAP_BIT_ORDER == LSBFirst
 # define WRITE_ADDR1(n)	    (n)
 # define WRITE_ADDR2(n)	    (n)
@@ -384,28 +432,28 @@ ARC (FbBits	*dst,
 # define WRITE_ADDR4(n)	    ((n))
 #endif
 
-#define WRITE1(d,n,fg)	    d[WRITE_ADDR1(n)] = (BITS) fg
+#define WRITE1(d,n,fg)	    ((d)[WRITE_ADDR1(n)] = (BITS) (fg))
 
 #ifdef BITS2
-# define WRITE2(d,n,fg)	    *((BITS2 *) &(d[WRITE_ADDR2(n)])) = (BITS2) fg
+# define WRITE2(d,n,fg)	    (*((BITS2 *) &((d)[WRITE_ADDR2(n)])) = (BITS2) (fg))
 #else
-# define WRITE2(d,n,fg)	    WRITE1(d,n+1,WRITE1(d,n,fg))
+# define WRITE2(d,n,fg)	    WRITE1(d,(n)+1,WRITE1(d,n,fg))
 #endif
 
 #ifdef BITS4
-# define WRITE4(d,n,fg)	    *((BITS4 *) &(d[WRITE_ADDR4(n)])) = (BITS4) fg
+# define WRITE4(d,n,fg)	    (*((BITS4 *) &((d)[WRITE_ADDR4(n)])) = (BITS4) (fg))
 #else
-# define WRITE4(d,n,fg)	    WRITE2(d,n+2,WRITE2(d,n,fg))
+# define WRITE4(d,n,fg)	    WRITE2(d,(n)+2,WRITE2(d,n,fg))
 #endif
 
 void
 GLYPH (FbBits	*dstBits,
-       FbStride	dstStride,
-       int	dstBpp,
-       FbStip	*stipple,
-       FbBits	fg,
-       int	x,
-       int	height)
+   FbStride	dstStride,
+   int	dstBpp,
+   FbStip	*stipple,
+   FbBits	fg,
+   int	x,
+   int	height)
 {
     int	    lshift;
     FbStip  bits;
@@ -490,7 +538,320 @@ GLYPH (FbBits	*dstBits,
 	dstLine += dstStride;
     }
 }
-
+#undef WRITE_ADDR1
+#undef WRITE_ADDR2
+#undef WRITE_ADDR4
 #undef WRITE1
 #undef WRITE2
 #undef WRITE4
+
+#endif
+
+#ifdef POLYLINE
+void
+POLYLINE (DrawablePtr	pDrawable,
+	  GCPtr		pGC,
+	  int		mode,
+	  int		npt,
+	  DDXPointPtr	ptsOrig)
+{
+    INT32	    *pts = (INT32 *) ptsOrig;
+    int		    xoff = pDrawable->x;
+    int		    yoff = pDrawable->y;
+    unsigned int    bias = miGetZeroLineBias(pDrawable->pScreen);
+    BoxPtr	    pBox = REGION_EXTENTS (pDrawable->pScreen, fbGetCompositeClip (pGC));
+    
+    FbBits	    *dst;
+    int		    dstStride;
+    int		    dstBpp;
+    
+    UNIT	    *bits, *bitsBase;
+    FbStride	    bitsStride;
+    BITS	    xor = fbGetGCPrivate(pGC)->xor;
+    BITS	    and = fbGetGCPrivate(pGC)->and;
+    int		    dashoffset = 0;
+    
+    INT32	    ul, lr;
+    INT32	    off;
+    INT32	    pt1, pt2;
+
+    int		    e, e1, e3, len;
+    int		    stepmajor, stepminor;
+    int		    octant;
+
+    if (mode == CoordModePrevious)
+	fbFixCoordModePrevious (npt, ptsOrig);
+    
+    fbGetDrawable (pDrawable, dst, dstStride, dstBpp);
+    bitsStride = dstStride * (sizeof (FbBits) / sizeof (UNIT));
+    bitsBase = ((UNIT *) dst) + yoff * bitsStride + xoff * MUL;
+    off = coordToInt(xoff,yoff);
+    off -= (off & 0x8000) << 1;
+    ul = *((int *) &pBox->x1) - off;
+    lr = *((int *) &pBox->x2) - off - 0x00010001;
+    
+    pt1 = *pts++;
+    npt--;
+    pt2 = *pts++;
+    npt--;
+    for (;;)
+    {
+	if (isClipped (pt1, ul, lr) | isClipped (pt2, ul, lr))
+	{
+	    fbSegment (pDrawable, pGC, 
+		       intToX(pt1) + xoff, intToY(pt1) + yoff,
+		       intToX(pt2) + xoff, intToY(pt2) + yoff,
+		       npt == 0 && pGC->capStyle != CapNotLast,
+		       &dashoffset);
+	    if (!npt)
+		return;
+	    pt1 = pt2;
+	    pt2 = *pts++;
+	    npt--;
+	}
+	else
+	{
+	    bits = bitsBase + intToY(pt1) * bitsStride + intToX(pt1) * MUL;
+	    for (;;)
+	    {
+		CalcLineDeltas (intToX(pt1), intToY(pt1),
+				intToX(pt2), intToY(pt2),
+				len, e1, stepmajor, stepminor, 1, bitsStride,
+				octant);
+		stepmajor *= MUL;
+		if (len < e1)
+		{
+		    e3 = len;
+		    len = e1;
+		    e1 = e3;
+
+		    e3 = stepminor;
+		    stepminor = stepmajor;
+		    stepmajor = e3;
+		    SetYMajorOctant(octant);
+		}
+		e = -len;
+		e1 <<= 1;
+		e3 = e << 1;
+		FIXUP_ERROR (e, octant, bias);
+		if (and == 0)
+		{
+		    while (len--)
+		    {
+			STORE(bits,xor);
+			bits += stepmajor;
+			e += e1;
+			if (e >= 0)
+			{
+			    bits += stepminor;
+			    e += e3;
+			}
+		    }
+		}
+		else
+		{
+		    while (len--)
+		    {
+			RROP(bits,and,xor);
+			bits += stepmajor;
+			e += e1;
+			if (e >= 0)
+			{
+			    bits += stepminor;
+			    e += e3;
+			}
+		    }
+		}
+		if (!npt)
+		{
+		    if (pGC->capStyle != CapNotLast && 
+			pt2 != *((INT32 *) ptsOrig))
+			*bits = FbDoRRop (*bits, and, xor);
+		    return;
+		}
+		pt1 = pt2;
+		pt2 = *pts++;
+		--npt;
+		if (isClipped (pt2, ul, lr))
+		    break;
+    	    }
+	}
+    }
+}
+#endif
+
+#ifdef POLYSEGMENT
+void
+POLYSEGMENT (DrawablePtr    pDrawable,
+	     GCPtr	    pGC,
+	     int	    nseg,
+	     xSegment	    *pseg)
+{
+    INT32	    *pts = (INT32 *) pseg;
+    int		    xoff = pDrawable->x;
+    int		    yoff = pDrawable->y;
+    unsigned int    bias = miGetZeroLineBias(pDrawable->pScreen);
+    BoxPtr	    pBox = REGION_EXTENTS (pDrawable->pScreen, fbGetCompositeClip (pGC));
+    
+    FbBits	    *dst;
+    int		    dstStride;
+    int		    dstBpp;
+    
+    UNIT	    *bits, *bitsBase;
+    FbStride	    bitsStride;
+    FbBits	    xorBits = fbGetGCPrivate(pGC)->xor;
+    FbBits	    andBits = fbGetGCPrivate(pGC)->and;
+    BITS	    xor = xorBits;
+    BITS	    and = andBits;
+    int		    dashoffset = 0;
+    
+    INT32	    ul, lr;
+    INT32	    off;
+    INT32	    pt1, pt2;
+
+    int		    e, e1, e3, len;
+    int		    stepmajor, stepminor;
+    int		    octant;
+    Bool	    capNotLast;
+
+    fbGetDrawable (pDrawable, dst, dstStride, dstBpp);
+    bitsStride = dstStride * (sizeof (FbBits) / sizeof (UNIT));
+    bitsBase = ((UNIT *) dst) + yoff * bitsStride + xoff * MUL;
+    off = coordToInt(xoff,yoff);
+    off -= (off & 0x8000) << 1;
+    ul = *((int *) &pBox->x1) - off;
+    lr = *((int *) &pBox->x2) - off - 0x00010001;
+    
+    bits += bitsStride * yoff + xoff * MUL;
+    
+    capNotLast = pGC->capStyle == CapNotLast;
+    
+    while (nseg--)
+    {
+	pt1 = *pts++;
+	pt2 = *pts++;
+	if (isClipped (pt1, ul, lr) | isClipped (pt2, ul, lr))
+	{
+	    fbSegment (pDrawable, pGC, 
+		       intToX(pt1) + xoff, intToY(pt1) + yoff,
+		       intToX(pt2) + xoff, intToY(pt2) + yoff,
+		       !capNotLast, &dashoffset);
+	}
+	else
+	{
+	    CalcLineDeltas (intToX(pt1), intToY(pt1),
+			    intToX(pt2), intToY(pt2),
+			    len, e1, stepmajor, stepminor, 1, bitsStride,
+			    octant);
+	    if (e1 == 0 && len > 3
+#if MUL != 1
+		&& FbCheck24Pix(and) && FbCheck24Pix(xor)
+#endif
+		)
+	    {
+		int	x1, x2;
+		FbBits	*dstLine;
+		int	dstX, width;
+		FbBits	startmask, endmask;
+		int	nmiddle;
+		
+		if (stepmajor < 0)
+		{
+		    x1 = intToX(pt2);
+		    x2 = intToX(pt1) + 1;
+		    if (capNotLast)
+			x1++;
+		}
+		else
+		{
+		    x1 = intToX(pt1);
+		    x2 = intToX(pt2);
+		    if (!capNotLast)
+			x2++;
+		}
+		dstX = (x1 + xoff) * (sizeof (UNIT) * 8 * MUL);
+		width = (x2 - x1) * (sizeof (UNIT) * 8 * MUL);
+		
+		dstLine = dst + (intToY(pt1) + yoff) * dstStride;
+		dstLine += dstX >> FB_SHIFT;
+		dstX &= FB_MASK;
+		FbMaskBits (dstX, width, startmask, nmiddle, endmask);
+		if (startmask)
+		{
+		    *dstLine = FbDoMaskRRop (*dstLine, andBits, xorBits, startmask);
+		    dstLine++;
+		}
+		if (!andBits)
+		    while (nmiddle--)
+			*dstLine++ = xorBits;
+		else
+		    while (nmiddle--)
+		    {
+			*dstLine = FbDoRRop (*dstLine, andBits, xorBits);
+			dstLine++;
+		    }
+		if (endmask)
+		    *dstLine = FbDoMaskRRop (*dstLine, andBits, xorBits, endmask);
+	    }
+	    else
+	    {
+		stepmajor *= MUL;
+		bits = bitsBase + intToY(pt1) * bitsStride + intToX(pt1) * MUL;
+		if (len < e1)
+		{
+		    e3 = len;
+		    len = e1;
+		    e1 = e3;
+    
+		    e3 = stepminor;
+		    stepminor = stepmajor;
+		    stepmajor = e3;
+		    SetYMajorOctant(octant);
+		}
+		e = -len;
+		e1 <<= 1;
+		e3 = e << 1;
+		FIXUP_ERROR (e, octant, bias);
+		if (!capNotLast)
+		    len++;
+		if (and == 0)
+		{
+		    while (len--)
+		    {
+			STORE(bits,xor);
+			bits += stepmajor;
+			e += e1;
+			if (e >= 0)
+			{
+			    bits += stepminor;
+			    e += e3;
+			}
+		    }
+		}
+		else
+		{
+		    while (len--)
+		    {
+			RROP(bits,and,xor);
+			bits += stepmajor;
+			e += e1;
+			if (e >= 0)
+			{
+			    bits += stepminor;
+			    e += e3;
+			}
+		    }
+		}
+	    }
+	}
+    }
+}
+#endif
+
+#undef MUL
+#undef STORE
+#undef RROP
+#undef UNIT
+#undef USE_SOLID
+
+#undef isClipped

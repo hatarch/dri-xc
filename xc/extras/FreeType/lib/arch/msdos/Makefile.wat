@@ -28,8 +28,12 @@ CCFLAGS = /otexanl+ /s /w4 /zq /d3 -I$(ARCH) -I. -Iextend
 
 # FIXME: should use something like OBJ = $(SRC:.c=.obj)
 
-SRC_X = ftxgasp.c ftxkern.c ftxpost.c ftxcmap.c ftxwidth.c
-OBJS_X = ftxgasp.obj ftxkern.obj ftxpost.obj ftxcmap.obj ftxwidth.obj
+SRC_X = ftxgasp.c ftxkern.c ftxpost.c &
+        ftxcmap.c ftxwidth.c ftxsbit.c ftxerr18.c &
+        ftxgsub.c ftxgpos.c ftxopen.c ftxgdef.c
+OBJS_X = ftxgasp.obj ftxkern.obj ftxpost.obj &
+         ftxcmap.obj ftxwidth.obj ftxsbit.obj ftxerr18.obj &
+         ftxgsub.obj ftxgpos.obj ftxopen.obj ftxgdef.obj
 
 SRC_M = ttapi.c ttcache.c ttcalc.c ttcmap.c ttdebug.c &
         ttfile.c ttgload.c ttinterp.c &

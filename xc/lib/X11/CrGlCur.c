@@ -20,6 +20,7 @@ used in advertising or otherwise to promote the sale, use or other dealings
 in this Software without prior written authorization from The Open Group.
 
 */
+/* $XFree86: xc/lib/X11/CrGlCur.c,v 1.2 2000/01/29 18:58:09 dawes Exp $ */
 
 #include "Xlibint.h"
 
@@ -29,7 +30,7 @@ Cursor XCreateGlyphCursor(dpy, source_font, mask_font,
      register Display *dpy;
      Font source_font, mask_font;
      unsigned int source_char, mask_char;
-     XColor *foreground, *background;
+     XColor _Xconst *foreground, *background;
 
 {       
     Cursor cid;

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/shared/vidmem.c,v 1.7 1999/12/03 19:17:45 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/shared/vidmem.c,v 1.10 2000/02/15 02:00:15 eich Exp $ */
 /*
  * Copyright 1993-1999 by The XFree86 Project, Inc
  *
@@ -25,8 +25,8 @@
  */
 
 typedef struct {
-	unsigned long	physBase;
-	unsigned long	size;
+	unsigned long 	physBase;
+	unsigned long 	size;
 	pointer		virtBase;
 	pointer 	mtrrInfo;
 	int		flags;
@@ -149,18 +149,7 @@ xf86MapVidMem(int ScreenNum, int Flags, unsigned long Base, unsigned long Size)
 	if (!vidMemInfo.initialised || !vidMemInfo.mapMem)
 		return NULL;
 
-	/*
-	 * non-32bit vidmem is always assumed to be SPARSE.
-	 * It doesn't affect systems where we don't have to
-	 * map sparsely.
-	 */
-	if ((Flags & VIDMEM_MMIO) && !(Flags & VIDMEM_MMIO_32BIT))
-	    Flags |= VIDMEM_SPARSE;
-
-	if ((Flags & VIDMEM_SPARSE) && vidMemInfo.mapMemSparse)
-		vbase = vidMemInfo.mapMemSparse(ScreenNum, Base, Size);
-	else
-		vbase = vidMemInfo.mapMem(ScreenNum, Base, Size);
+	vbase = vidMemInfo.mapMem(ScreenNum, Base, Size);
 
 	if (!vbase || vbase == (pointer)-1)
 		return NULL;
@@ -214,10 +203,7 @@ xf86UnMapVidMem(int ScreenNum, pointer Base, unsigned long Size)
 	if (vp->mtrrEnabled && vidMemInfo.undoWC && mp)
 		vidMemInfo.undoWC(ScreenNum, mp->mtrrInfo);
 
-	if ((mp->flags & VIDMEM_SPARSE) && vidMemInfo.unmapMemSparse)
-		vidMemInfo.unmapMemSparse(ScreenNum, Base, Size);
-	else
-		vidMemInfo.unmapMem(ScreenNum, Base, Size);
+	vidMemInfo.unmapMem(ScreenNum, Base, Size);
 	removeMapping(vp, mp);
 }
 

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfxdefs.h,v 1.3 1999/12/14 01:33:50 robin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfxdefs.h,v 1.5 2000/02/15 07:13:44 martin Exp $ */
 /*
    Voodoo Banshee driver version 1.0.1
 
@@ -139,6 +139,7 @@
 #define SST_2D_PIXFMT_1BPP		(0<<SST_2D_SRC_FORMAT_SHIFT)
 #define SST_2D_SRC_COLORKEY_EX		BIT(0)
 #define SST_2D_GO			BIT(8)
+#define SST_2D_USECLIP1			BIT(23)
 
 /* 2D Registers */
 #define SST_2D_OFFSET           0x100000

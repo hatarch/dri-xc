@@ -4,7 +4,7 @@
  *
  *    Extensions Interface
  *
- *  Copyright 1996-1998 by
+ *  Copyright 1996-1999 by
  *  David Turner, Robert Wilhelm, and Werner Lemberg.
  *
  *  This file is part of the FreeType project, and may only be used
@@ -28,8 +28,6 @@
 #undef  TT_COMPONENT
 #define TT_COMPONENT      trace_extend
 
-
-#define TT_MAX_EXTENSIONS  8
 
   struct TExtension_Registry_
   {
@@ -73,8 +71,9 @@
   }
 
 
-  /* Register a new extension - XXX : This function is now exported! */
+  /* Register a new extension */
 
+  EXPORT_FUNC
   TT_Error  TT_Register_Extension( PEngine_Instance  engine,
                                    Long              id,
                                    Long              size,
@@ -112,6 +111,7 @@
 
   /* Query an extension block by extension_ID */
 
+  EXPORT_FUNC
   TT_Error  TT_Extension_Get( PFace   face,
                               Long    extension_id,
                               void**  extension_block )
@@ -165,6 +165,10 @@
         clazz->destroy( (void*)ext, face );
     }
 
+    /* destroy the face's extension block too */
+    FREE( face->extension );
+    face->n_extensions = 0;
+
     return TT_Err_Ok;
   }
 
@@ -197,7 +201,6 @@
       if ( error )
         goto Fail;
     }
-
     return TT_Err_Ok;
 
   Fail:

@@ -1,7 +1,6 @@
 #ifndef _GLX_client_h_
 #define _GLX_client_h_
 
-/* $XFree86: xc/lib/GL/glx/glxclient.h,v 1.2 1999/06/14 07:23:36 dawes Exp $ */
 /*
 ** The contents of this file are subject to the GLX Public License Version 1.0
 ** (the "License"). You may not use this file except in compliance with the
@@ -20,7 +19,6 @@
 ** Those portions of the Subject Software created by Silicon Graphics, Inc.
 ** are Copyright (c) 1991-9 Silicon Graphics, Inc. All Rights Reserved.
 **
-** $SGI$
 */
 
 /*
@@ -29,21 +27,23 @@
  * Authors:
  *   Kevin E. Martin <kevin@precisioninsight.com>
  *
- * $PI: xc/lib/GL/glx/glxclient.h,v 1.7 1999/04/05 05:24:32 martin Exp $
  */
 
 #define NEED_REPLIES
 #define NEED_EVENTS
+#include <string.h>
+#include <stdlib.h>
+#include <X11/Xproto.h>
+#include <X11/Xlibint.h>
+#include <GL/gl.h>
 #include <GL/glx.h>
 #include "glxint.h"
 #include "glxproto.h"
-#include <X11/Xproto.h>
-#include <X11/Xlibint.h>
-#include <string.h>
-#include <stdlib.h>
-#ifdef GLX_DIRECT_RENDERING
-#include "dri_glapi.h"
+#include "glapitable.h"
+#ifdef NEED_GL_FUNCS_WRAPPED
+#include "indirect.h"
 #endif
+
 
 #define GLX_MAJOR_VERSION	1	/* current version numbers */
 #define GLX_MINOR_VERSION	2
@@ -52,18 +52,11 @@
 
 typedef struct __GLXcontextRec __GLXcontext;
 typedef struct __GLXdisplayPrivateRec __GLXdisplayPrivate;
+typedef struct _glapi_table __GLapi;
 
 /************************************************************************/
 
 #ifdef GLX_DIRECT_RENDERING
-
-/*
-** Since glxclient.h is included by all source files that call or define
-** OpenGL functions, it is possible to wrap all of these functions by
-** including indirect.h here.  Note: To turn on wrapping, you must
-** #define NEED_WRAP_GL_FUNCS in the appropriate source files.
-*/
-#include "indirect.h"
 
 /*
 ** The following structures define the interface between the GLX client
@@ -87,10 +80,11 @@ struct __DRIdisplayRec {
     void (*destroyDisplay)(Display *dpy, void *private);
 
     /*
-    ** Method to create the private DRI screen data and initialize the
+    ** Methods to create the private DRI screen data and initialize the
     ** screen dependent methods.
+    ** This is an array [indexed by screen number] of function pointers.
     */
-    void *(*createScreen)(Display *dpy, int scrn, __DRIscreen *psc,
+    void *(**createScreen)(Display *dpy, int scrn, __DRIscreen *psc,
 			  int numConfigs, __GLXvisualConfig *config);
 
     /*
@@ -199,6 +193,8 @@ struct __DRIdrawableRec {
 ** dependent methods.
 */
 extern void *driCreateDisplay(Display *dpy, __DRIdisplay *pdisp);
+
+extern void DRI_glXUseXFont( Font font, int first, int count, int listbase );
 
 #endif
 
@@ -429,12 +425,6 @@ struct __GLXcontextRec {
 
 #ifdef GLX_DIRECT_RENDERING
     /*
-    ** API function pointers for this context.  The function pointers
-    ** can be changed by the DRI library.
-    */
-    __GLapi glAPI;
-
-    /*
     ** Per context direct rendering interface functions and data.
     */
     __DRIcontext driContext;
@@ -552,9 +542,15 @@ extern __GLXdisplayPrivate *__glXInitialize(Display*);
 extern int __glXDebug;
 
 /* This is per-thread storage in an MT environment */
+#if defined(GLX_DIRECT_RENDERING) && defined(XTHREADS)
+extern __GLXcontext *__glXGetCurrentContext(void);
+extern void __glXSetCurrentContext(__GLXcontext *c);
+#else
 extern __GLXcontext *__glXcurrentContext;
 #define __glXGetCurrentContext()	__glXcurrentContext
 #define __glXSetCurrentContext(gc)	__glXcurrentContext = gc
+#endif
+
 
 /*
 ** Global lock for all threads in this address space using the GLX

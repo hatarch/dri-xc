@@ -7,8 +7,10 @@ This directory contains ttf2tfm and ttf2pk, two utilities based on
 
 Compile the FreeType library first! It is recommended to use the kpathsea
 library if you want to use the programs with web2c resp. teTeX. Source files
-for emTeX-like search routines are included. Nevertheless, as a last resort,
-you can compile both programs without a search library too.
+for emTeX-like search routines are included; similarly, support for MiKTeX
+file searching routines is available if `MIKTEX' is defined during
+compilation. Nevertheless, as a last resort, you can compile both programs
+without a search library too.
 
 The kpathsea library is *not* part of the ttf2pk package (see notes below).
 
@@ -16,8 +18,13 @@ The kpathsea library is *not* part of the ttf2pk package (see notes below).
 
 Under UNIX-like systems say
 
-    ./configure --with-kpathsea-dir=<kpathsea base directory>
+    ./configure --prefix=/usr/local/TeX --with-kpathsea-dir=<DIR>
     make
+    make install
+
+for a normal compilation and installation. Replace `/usr/local/TeX' with a
+path to your TeX distribution.
+
 
 [Note 1:
   Try to find `libkpathsea.*' on your system. Use the directory above this
@@ -81,6 +88,9 @@ Use Makefile.dm for emx + dmake and say
     dmake -r -f Makefile.dm
 
 [Note: It should work with djgpp too, but I haven't tested this.]
+
+
+ttf2pk and ttf2tfm are already part of MiKTeX.
 
 
 

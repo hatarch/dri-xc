@@ -4,7 +4,7 @@
  *
  *    Memory management component (body).
  *
- *  Copyright 1996-1998 by
+ *  Copyright 1996-1999 by
  *  David Turner, Robert Wilhelm, and Werner Lemberg.
  *
  *  This file is part of the FreeType project, and may only be used
@@ -64,7 +64,7 @@
 #endif /* DEBUG_MEMORY */
 
 
-#ifndef TT_CONFIG_REENTRANT
+#ifndef TT_CONFIG_OPTION_THREAD_SAFE
   Long  TTMemory_Allocated;
   Long  TTMemory_MaxAllocated;
 #endif
@@ -88,7 +88,7 @@
  ******************************************************************/
 
   EXPORT_FUNC
-  TT_Error  TT_Alloc( Long  Size, void**  P )
+  TT_Error  TT_Alloc( ULong  Size, void**  P )
   {
 #ifdef DEBUG_MEMORY
     Int  i;
@@ -98,13 +98,15 @@
     if ( !P )
       return TT_Err_Invalid_Argument;
 
+    if ( Size > (size_t)-1 )
+      return TT_Err_Out_Of_Memory;
     if ( Size > 0 )
     {
       *P = (void*)malloc( Size );
       if ( !*P )
         return TT_Err_Out_Of_Memory;
 
-#ifndef TT_CONFIG_REENTRANT
+#ifndef TT_CONFIG_OPTION_THREAD_SAFE
       TTMemory_Allocated    += Size;
       TTMemory_MaxAllocated += Size;
 #endif
@@ -146,7 +148,7 @@
  *  Description :  Reallocates memory from the heap buffer.
  *
  *  Input  :  Size      new size of the memory to be allocated;
- *                      if zero or negative, TT_Free() will be called
+ *                      if zero, TT_Free() will be called
  *            P         pointer to a buffer pointer; if *P == NULL,
  *                      TT_Alloc() will be called
  *
@@ -162,7 +164,7 @@
  ******************************************************************/
 
   EXPORT_FUNC
-  TT_Error  TT_Realloc( Long  Size, void**  P )
+  TT_Error  TT_Realloc( ULong  Size, void**  P )
   {
     void*  Q;
 
@@ -177,8 +179,14 @@
     if ( !*P )
       return TT_Alloc( Size, P );
 
-    if ( Size <= 0 )
+    if ( Size == 0 )
       return TT_Free( P );
+
+    if ( Size > (size_t)-1 )
+    {
+      TT_Free( *P );
+      return TT_Err_Out_Of_Memory;
+    }
 
     Q = (void*)realloc( *P, Size );
     if ( !Q )
@@ -199,7 +207,7 @@
       fail_realloc++;
     else
     {
-#ifndef TT_CONFIG_REENTRANT
+#ifndef TT_CONFIG_OPTION_THREAD_SAFE
       TTMemory_Allocated += Size - pointers[i].size;
       if ( Size > pointers[i].size )
         TTMemory_MaxAllocated += Size - pointers[i].size;
@@ -256,7 +264,7 @@
       fail_free++;
     else
     {
-#ifndef TT_CONFIG_REENTRANT
+#ifndef TT_CONFIG_OPTION_THREAD_SAFE
       TTMemory_Allocated -= pointers[i].size;
 #endif
 
@@ -306,7 +314,7 @@
 #endif
 
 
-#ifndef TT_CONFIG_REENTRANT
+#ifndef TT_CONFIG_OPTION_THREAD_SAFE
     TTMemory_Allocated    = 0;
     TTMemory_MaxAllocated = 0;
 #endif

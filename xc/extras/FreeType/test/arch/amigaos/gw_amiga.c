@@ -1,11 +1,11 @@
 /*******************************************************************
  *
- *  gw_amiga.c  graphics utility Intuition Amiga driver.       1.0
+ *  gw_amiga.c  graphics utility Intuition Amiga driver.
  *
  *  This is the driver for windowed display under Amiga WorkBench,
  *  used by the graphics utility of the FreeType test suite.
  *
- *  Copyright 1996-1998 by
+ *  Copyright 1996-1999 by
  *  David Turner, Robert Wilhelm, and Werner Lemberg.
  *
  *  This file is part of the FreeType project, and may only be used
@@ -25,8 +25,8 @@
  
 /* standard includes */
 
-#include <stdlib.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 /* AmigaOS includes */
 
@@ -53,8 +53,8 @@
 /* FreeType includes */
 
 #include "gdriver.h"
-#include "gmain.h"
 #include "gevents.h"
+#include "gmain.h"
 
 
 /* some screen definitions */
@@ -129,39 +129,42 @@
   static ULONG vio_allocsize;
 
   static struct NewMenu ftNewMenu[] = {
-   {NM_TITLE,	(STRPTR)"File", NULL, 0, NULL, NULL},
-   {NM_ITEM,	(STRPTR)"Next", (STRPTR)"n", 0, 0L, (APTR)'n'},
-   {NM_ITEM, 	(STRPTR)"Previous",(STRPTR)"p", 0, 0L, (APTR)'p'},
-   {NM_ITEM, 	(STRPTR)NM_BARLABEL, NULL, 0, 0L, NULL},
-   {NM_ITEM, 	(STRPTR)"Quit", (STRPTR)"q", 0, 0L, (APTR)'q'},
-   {NM_TITLE,	(STRPTR)"Scale", NULL, 0, NULL, NULL},
-   {NM_ITEM,	(STRPTR)"Up", NULL, 0, NULL, NULL},
-   {NM_SUB, 	(STRPTR)"Fine", (STRPTR)"u", 0, 0L, (APTR)'u'},
-   {NM_SUB, 	(STRPTR)"Fast", (STRPTR)"+", 0, 0L, (APTR)'+'},
-   {NM_ITEM,	(STRPTR)"Down", NULL, 0, NULL, NULL},
-   {NM_SUB, 	(STRPTR)"Fine", (STRPTR)"j", 0, 0L, (APTR)'j'},
-   {NM_SUB, 	(STRPTR)"Fast", (STRPTR)"-", 0, 0L, (APTR)'-'},
-   {NM_ITEM, 	(STRPTR)"Toggle Hinting", (STRPTR)"h", 0, 0L, (APTR)'h'},
-   {NM_TITLE, 	(STRPTR)"Glyph", NULL, 0, NULL, NULL},
-   {NM_ITEM, 	(STRPTR)"Next", NULL, 0, NULL, NULL},
-   {NM_SUB, 	(STRPTR)"1", 	(STRPTR)"l", 0, 0L, (APTR)'l'},
-   {NM_SUB, 	(STRPTR)"10", 	(STRPTR)"o", 0, 0L, (APTR)'o'},
-   {NM_SUB, 	(STRPTR)"100", 	(STRPTR)"0", 0, 0L, (APTR)'0'},
-   {NM_SUB, 	(STRPTR)"1000", (STRPTR)")", 0, 0L, (APTR)')'},
-   {NM_SUB, 	(STRPTR)"10000",(STRPTR)"}", 0, 0L, (APTR)'}'},
-   {NM_ITEM, 	(STRPTR)"Previous", NULL, 0, NULL, NULL},
-   {NM_SUB, 	(STRPTR)"1", 	(STRPTR)"k", 0, 0L, (APTR)'k'},
-   {NM_SUB, 	(STRPTR)"10", 	(STRPTR)"i", 0, 0L, (APTR)'i'},
-   {NM_SUB, 	(STRPTR)"100", 	(STRPTR)"9", 0, 0L, (APTR)'9'},
-   {NM_SUB, 	(STRPTR)"1000",	(STRPTR)"(", 0, 0L, (APTR)'('},
-   {NM_SUB, 	(STRPTR)"10000",(STRPTR)"{", 0, 0L, (APTR)'{'},
-   {NM_TITLE, 	(STRPTR)"Rotate", NULL, 0, NULL, NULL},
-   {NM_ITEM, 	(STRPTR)"Clockwise", NULL, 0, NULL, NULL},
-   {NM_SUB, 	(STRPTR)"Fine", (STRPTR)"c", 0, 0L, (APTR)'c'},
-   {NM_SUB, 	(STRPTR)"Fast", (STRPTR)"b", 0, 0L, (APTR)'b'},
-   {NM_ITEM, 	(STRPTR)"Counter-clockwise", NULL, 0, NULL, NULL},
-   {NM_SUB, 	(STRPTR)"Fine", (STRPTR)"x", 0, 0L, (APTR)'x'},
-   {NM_SUB, 	(STRPTR)"Fast", (STRPTR)"v", 0, 0L, (APTR)'v'},
+   {NM_TITLE,   (STRPTR)"File", NULL, 0, NULL, NULL},
+   {NM_ITEM,    (STRPTR)"Next", (STRPTR)"n", 0, 0L, (APTR)'n'},
+   {NM_ITEM,    (STRPTR)"Previous",(STRPTR)"p", 0, 0L, (APTR)'p'},
+   {NM_ITEM,    (STRPTR)NM_BARLABEL, NULL, 0, 0L, NULL},
+   {NM_ITEM,    (STRPTR)"Quit", (STRPTR)"q", 0, 0L, (APTR)'q'},
+   {NM_TITLE,   (STRPTR)"Options", NULL, 0, NULL, NULL},
+   {NM_ITEM,    (STRPTR)"Scale Up", NULL, 0, NULL, NULL},
+   {NM_SUB,     (STRPTR)"Fine", (STRPTR)"u", 0, 0L, (APTR)'u'},
+   {NM_SUB,     (STRPTR)"Fast", (STRPTR)"+", 0, 0L, (APTR)'+'},
+   {NM_ITEM,    (STRPTR)"Scale Down", NULL, 0, NULL, NULL},
+   {NM_SUB,     (STRPTR)"Fine", (STRPTR)"j", 0, 0L, (APTR)'j'},
+   {NM_SUB,     (STRPTR)"Fast", (STRPTR)"-", 0, 0L, (APTR)'-'},
+   {NM_ITEM,    (STRPTR)"Toggle Hinting", (STRPTR)"h", 0, 0L, (APTR)'h'},
+   {NM_ITEM,    (STRPTR)"Toggle Kerning", (STRPTR)"K", 0, 0L, (APTR)'K'},
+   {NM_ITEM,    (STRPTR)"Toggle sbit", (STRPTR)"B", 0, 0L, (APTR)'B'},
+   {NM_ITEM,    (STRPTR)"Toggle GSUB", (STRPTR)"G", 0, 0L, (APTR)'G'},
+   {NM_TITLE,   (STRPTR)"Glyph", NULL, 0, NULL, NULL},
+   {NM_ITEM,    (STRPTR)"Next", NULL, 0, NULL, NULL},
+   {NM_SUB,     (STRPTR)"1",    (STRPTR)"l", 0, 0L, (APTR)'l'},
+   {NM_SUB,     (STRPTR)"10",   (STRPTR)"o", 0, 0L, (APTR)'o'},
+   {NM_SUB,     (STRPTR)"100",  (STRPTR)"0", 0, 0L, (APTR)'0'},
+   {NM_SUB,     (STRPTR)"1000", (STRPTR)")", 0, 0L, (APTR)')'},
+   {NM_SUB,     (STRPTR)"10000",(STRPTR)"}", 0, 0L, (APTR)'}'},
+   {NM_ITEM,    (STRPTR)"Previous", NULL, 0, NULL, NULL},
+   {NM_SUB,     (STRPTR)"1",    (STRPTR)"k", 0, 0L, (APTR)'k'},
+   {NM_SUB,     (STRPTR)"10",   (STRPTR)"i", 0, 0L, (APTR)'i'},
+   {NM_SUB,     (STRPTR)"100",  (STRPTR)"9", 0, 0L, (APTR)'9'},
+   {NM_SUB,     (STRPTR)"1000", (STRPTR)"(", 0, 0L, (APTR)'('},
+   {NM_SUB,     (STRPTR)"10000",(STRPTR)"{", 0, 0L, (APTR)'{'},
+   {NM_TITLE,   (STRPTR)"Rotate", NULL, 0, NULL, NULL},
+   {NM_ITEM,    (STRPTR)"Clockwise", NULL, 0, NULL, NULL},
+   {NM_SUB,     (STRPTR)"Fine", (STRPTR)"c", 0, 0L, (APTR)'c'},
+   {NM_SUB,     (STRPTR)"Fast", (STRPTR)"b", 0, 0L, (APTR)'b'},
+   {NM_ITEM,    (STRPTR)"Counter-clockwise", NULL, 0, NULL, NULL},
+   {NM_SUB,     (STRPTR)"Fine", (STRPTR)"x", 0, 0L, (APTR)'x'},
+   {NM_SUB,     (STRPTR)"Fast", (STRPTR)"v", 0, 0L, (APTR)'v'},
    {NM_END, NULL, NULL, 0, 0L, NULL} };
 
 
@@ -191,7 +194,7 @@
       CloseWindow( ftw );
 
     if ( VisualInfo )
-	FreeVisualInfo( VisualInfo );
+    FreeVisualInfo( VisualInfo );
 
     if ( GfxBase )
       CloseLibrary( GfxBase );
@@ -303,9 +306,9 @@
             WA_DragBar,       TRUE,
             WA_SmartRefresh,  TRUE,
             WA_Gadgets,       NULL,
-	    WA_Flags,         WFLG_DEPTHGADGET | WFLG_SMART_REFRESH,
+        WA_Flags,         WFLG_DEPTHGADGET | WFLG_SMART_REFRESH,
             WA_Title,         (UBYTE*)"FreeType Project",
-	    WA_NewLookMenus,  TRUE,
+        WA_NewLookMenus,  TRUE,
             WA_PubScreen,     fts,
             TAG_DONE );
 
@@ -347,7 +350,7 @@
     struct IntuiMessage*  msg;
     ULONG                 class;
     USHORT                code;
-    int	rc;
+    int rc;
     struct MenuItem *n;
 
 
@@ -363,9 +366,9 @@
       switch( class )
       {
       case IDCMP_REFRESHWINDOW:
-	GT_BeginRefresh( ftw );
-	GT_EndRefresh( ftw, TRUE );
-	break;
+    GT_BeginRefresh( ftw );
+    GT_EndRefresh( ftw, TRUE );
+    break;
 
       case IDCMP_CLOSEWINDOW:
         return (char)27;
@@ -375,12 +378,12 @@
 
       case IDCMP_MENUPICK:
         while( code != MENUNULL )
-	{
-	  n = ItemAddress( ftmenus, code );
-	  rc = (int)GTMENUITEM_USERDATA( n );
-	  code = n->NextSelect;
-	} /* despite loop, we only do one */
-	return (char)rc;
+    {
+      n = ItemAddress( ftmenus, code );
+      rc = (int)GTMENUITEM_USERDATA( n );
+      code = n->NextSelect;
+    } /* despite loop, we only do one */
+    return (char)rc;
       }
     }
 

@@ -21,7 +21,7 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
-/* $XFree86: xc/programs/Xserver/fb/fbscreen.c,v 1.3 1999/12/30 02:33:59 robin Exp $ */
+/* $XFree86: xc/programs/Xserver/fb/fbscreen.c,v 1.7 2000/02/14 19:20:30 dawes Exp $ */
 
 #include "fb.h"
 
@@ -59,6 +59,12 @@ fbQueryBestSize (int class,
     unsigned short  w;
     
     switch (class) {
+    case CursorShape:
+	if (*width > pScreen->width)
+	    *width = pScreen->width;
+	if (*height > pScreen->height)
+	    *height = pScreen->height;
+	break;
     case TileShape:
     case StippleShape:
 	w = *width;
@@ -81,8 +87,6 @@ fbSetupScreen(ScreenPtr	pScreen,
 	      int	width,		/* pixel width of frame buffer */
 	      int	bpp)		/* bits per pixel for screen */
 {
-    int	i;
-
     if (!fbAllocatePrivates(pScreen, (int *) 0))
 	return FALSE;
     pScreen->defColormap = FakeClientID(0);
@@ -136,7 +140,6 @@ fbFinishScreenInit(ScreenPtr	pScreen,
 		   int		width,
 		   int		bpp)
 {
-    int	i, j;
     VisualPtr	visuals;
     DepthPtr	depths;
     int		nvisuals;
@@ -196,7 +199,6 @@ fbScreenInit(ScreenPtr	pScreen,
     if (!fbFinishScreenInit(pScreen, pbits, xsize, ysize, dpix, dpiy, 
 			    width, bpp))
 	return FALSE;
-    fbInitializeBackingStore (pScreen);
     return TRUE;
 }
 

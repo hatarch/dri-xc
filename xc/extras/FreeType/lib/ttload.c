@@ -1,10 +1,11 @@
+
 /*******************************************************************
  *
  *  ttload.c                                                    1.0
  *
  *    TrueType Tables Loader.
  *
- *  Copyright 1996-1998 by
+ *  Copyright 1996-1999 by
  *  David Turner, Robert Wilhelm, and Werner Lemberg.
  *
  *  This file is part of the FreeType project, and may only be used
@@ -173,14 +174,14 @@
         return error;
 
       /* Now skip to the beginning of the file */
-      if ( FILE_Seek( 0 ) )
+      if ( FILE_Seek( 0L ) )
         return error;
     }
     else
     {
       /* The file is a collection. Check the font index */
       if ( faceIndex >= face->ttcHeader.DirCount )
-        return TT_Err_Bad_Argument;
+        return TT_Err_Invalid_Argument;
 
       /* select a TrueType font in the ttc file   */
       if ( FILE_Seek( face->ttcHeader.TableDirectory[faceIndex] ) )
@@ -204,7 +205,9 @@
 
     /* Check that we have a 'sfnt' format there */
 
-    if ( tableDir.version != 0x00010000 )
+    if ( tableDir.version != 0x00010000  &&      /* MS fonts */
+         tableDir.version != 0x74727565  &&      /* Mac fonts */
+         tableDir.version != 0x00000000  )       /* some Korean fonts */
     {
       PERROR(( "!! invalid file format" ));
       return TT_Err_Invalid_File_Format;
@@ -319,6 +322,16 @@
                                maxProfile->maxContours );
     face->maxComponents = maxProfile->maxComponentElements +
                           maxProfile->maxComponentDepth;
+
+    /* XXX: Some fonts have maxComponents set to 0; we will */
+    /*      then use 16 of them by default.                 */
+    if ( face->maxComponents == 0 )
+      face->maxComponents = 16;
+     
+    /* We also increase maxPoints and maxContours in order to support */
+    /* some broken fonts.                                             */
+    face->maxPoints   += 8;
+    face->maxContours += 4;
 
     PTRACE2(( "GASP loaded.\n" ));
     return TT_Err_Ok;
@@ -543,7 +556,10 @@
     if ( num_shorts < 0 )            /* sanity check */
     {
       PERROR(( "!! more metrics than glyphs!\n" ));
-      return TT_Err_Invalid_Horiz_Metrics;
+      if ( vertical )
+        return TT_Err_Invalid_Vert_Metrics;
+      else
+        return TT_Err_Invalid_Horiz_Metrics;
     }
 
     if ( ALLOC_ARRAY( *longs,  num_longs,  TLongMetrics  ) ||
@@ -721,7 +737,7 @@
     {
       face->numLocations = face->dirTables[n].Length >> 2;
 
-      PTRACE2(( "(32 bits offsets): %12d ",
+      PTRACE2(( "(32 bit offsets): %12lu ",
                    face->numLocations ));
 
       if ( ALLOC_ARRAY( face->glyphLocations,
@@ -743,7 +759,7 @@
     {
       face->numLocations = face->dirTables[n].Length >> 1;
 
-      PTRACE2(( "(16 bits offsets): %12d ",
+      PTRACE2(( "(16 bit offsets): %12lu ",
                    face->numLocations ));
 
       if ( ALLOC_ARRAY( face->glyphLocations,
@@ -894,7 +910,7 @@
       }
     }
 
-#ifdef DEBUG
+#ifdef DEBUG_LEVEL_TRACE
 
     for ( i = 0; i < names->numNameRecords; i++ )
     {
@@ -924,7 +940,7 @@
       PTRACE2(( "\n" ));
     }
 
-#endif
+#endif /* DEBUG_LEVEL_TRACE */
 
     PTRACE2(( "loaded\n" ));
     return TT_Err_Ok;
@@ -1213,10 +1229,15 @@
 
     PTRACE2(( "OS/2 Table " ));
 
+    /* We now support old Mac fonts where the OS/2 table doesn't  */
+    /* exist.  Simply put, we set the `version' field to 0xFFFF   */
+    /* and test this value each time we need to access the table. */
     if ( ( i = TT_LookUp_Table( face, TTAG_OS2 ) ) < 0 )
     {
       PTRACE2(( "is missing\n!" ));
-      return TT_Err_OS2_Table_Missing;
+      face->os2.version = 0xFFFF;
+      error = TT_Err_Ok;
+      return TT_Err_Ok;
     }
 
     if ( FILE_Seek( face->dirTables[i].Offset ) ||
@@ -1469,8 +1490,8 @@
  *
  *  Function    :  Load_TrueType_Any
  *
- *  Description :  Loads any font table in clinet memory. Used by
- *                 the TT_Get_Font_Data API
+ *  Description :  Loads any font table into client memory. Used by
+ *                 the TT_Get_Font_Data() API function.
  *
  *  Input  :  face     face object to look for
  *

@@ -31,8 +31,10 @@ TTMUTEX = ./ttmutex.c
 
 PORT = $(TTFILE) $(TTMEMORY) $(TTMUTEX)
 
-SRC_X = extend/ftxgasp.c extend/ftxkern.c extend/ftxpost.c \
-        extend/ftxcmap.c extend/ftxwidth.c
+SRC_X = extend/ftxgasp.c extend/ftxkern.c  extend/ftxpost.c \
+        extend/ftxcmap.c extend/ftxwidth.c extend/ftxsbit.c \
+        extend/ftxgsub.c extend/ftxgpos.c  extend/ftxopen.c \
+        extend/ftxgdef.c
 OBJS_X = $(SRC_X:.c=.o)
 
 SRC_M = ttapi.c     ttcache.c   ttcalc.c   ttcmap.c  ttdebug.c \

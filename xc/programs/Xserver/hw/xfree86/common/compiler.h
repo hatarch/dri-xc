@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/compiler.h,v 3.47 1999/12/27 00:39:41 robin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/compiler.h,v 3.55 2000/02/21 18:05:44 dawes Exp $ */
 /*
  * Copyright 1990,91 by Thomas Roell, Dinkelscherben, Germany.
  *
@@ -135,7 +135,9 @@ extern int testinx(unsigned short, unsigned char);
 
 #ifdef __GNUC__
 
-#if defined(linux) && defined(__alpha__)
+#if (defined(linux) || defined(__FreeBSD__)) && defined(__alpha__)
+
+#ifdef linux
 /* for Linux on Alpha, we use the LIBC _inx/_outx routines */
 /* note that the appropriate setup via "ioperm" needs to be done */
 /*  *before* any inx/outx is done. */
@@ -182,6 +184,22 @@ inl(unsigned short port)
   return _inl(port);
 }
 
+#endif /* linux */
+
+#if defined(__FreeBSD__) && !defined(DO_PROTOTYPES)
+
+/* for FreeBSD on Alpha, we use the libio inx/outx routines */
+/* note that the appropriate setup via "ioperm" needs to be done */
+/*  *before* any inx/outx is done. */
+
+extern void outb(unsigned int port, unsigned char val);
+extern void outw(unsigned int port, unsigned short val);
+extern void outl(unsigned int port, unsigned int val);
+extern unsigned char inb(unsigned int port);
+extern unsigned short inw(unsigned int port);
+extern unsigned int inl(unsigned int port);
+
+#endif /* __FreeBSD__ && !DO_PROTOTYPES */
 
 /*
  * inline functions to do unaligned accesses
@@ -554,7 +572,7 @@ outw(unsigned short port, unsigned short value)
 		"sthbrx %0,%1,%2\n\t"
 		"eieio"
                   : 
-		  : "r" (value), "r" (ioBase), "r" (port) 
+		  : "r" (value), "b" (ioBase), "r" (port) 
 		  : "memory"
         );
 }
@@ -566,7 +584,7 @@ outl(unsigned short port, unsigned int value)
 		"stwbrx %0,%1,%2\n\t"
 		"eieio"
                   : 
-		  : "r" (value), "r" (ioBase), "r" (port) 
+		  : "r" (value), "b" (ioBase), "r" (port) 
 		  : "memory"
         );
 }
@@ -589,7 +607,7 @@ inw(unsigned short port)
         __asm__ ("lhbrx %0,%1,%2\n\t"
         	 "eieio"
                   : "=r" (val) 
-                  : "r" (ioBase), "r" (port)
+                  : "b" (ioBase), "r" (port)
         );
 	return(val);
 }
@@ -602,7 +620,7 @@ inl(unsigned short port)
         __asm__ ("lwbrx %0,%1,%2\n\t"
         	 "eieio"
                   : "=r" (val) 
-                  : "r" (ioBase), "r" (port)
+                  : "b" (ioBase), "r" (port)
         );
 	return(val);
 }
@@ -1124,6 +1142,19 @@ extern void outl(unsigned int a, unsigned char l);
 # endif
 # ifndef PC98
 #  ifndef SCO325
+#   if defined(USL)
+#    if defined(IN_MODULE)
+#     /* avoid including <sys/types.h> for <sys/inline.h> on UnixWare */
+#     define ushort unsigned short
+#     define ushort_t unsigned short
+#     define ulong unsigned long
+#     define ulong_t unsigned long
+#     define uint_t unsigned int
+#     define uchar_t unsigned char
+#    else
+#     include <sys/types.h>
+#    endif /* IN_MODULE */
+#   endif /* USL */
 #   include <sys/inline.h>
 #  else
 #   include "scoasm.h"
@@ -1430,8 +1461,11 @@ extern void outl(unsigned port, unsigned val);
 #define ldq_u(p)        (*((unsigned long  *)(p)))
 #define ldl_u(p)        (*((unsigned int   *)(p)))
 #define ldw_u(p)        (*((unsigned short *)(p)))
+#undef stq_u
 #define stq_u(v,p)      ((unsigned long  *)(p)) = (v)
+#undef stl_u
 #define stl_u(v,p)      ((unsigned int   *)(p)) = (v)
+#undef stw_u
 #define stw_u(v,p)      ((unsigned short *)(p)) = (v)
 #define mem_barrier()   /* NOP */
 #define write_mem_barrier()   /* NOP */
@@ -1563,12 +1597,36 @@ testinx(unsigned short port, unsigned char ind)
 
 /* Some macros to hide the system dependencies for MMIO accesses */
 #ifdef __alpha__
-#define MMIO_IN8(base, offset) xf86ReadSparse8(base, offset)
-#define MMIO_IN16(base, offset) xf86ReadSparse16(base, offset)
-#define MMIO_IN32(base, offset) xf86ReadSparse32(base, offset)
-#define MMIO_OUT8(base, offset, val) xf86WriteSparse8(val, base, offset)
-#define MMIO_OUT16(base, offset, val) xf86WriteSparse16(val, base, offset)
-#define MMIO_OUT32(base, offset, val) xf86WriteSparse32(val, base, offset)
+extern void (*xf86WriteMmio8)(int Value, void *Base, unsigned long Offset);
+extern void (*xf86WriteMmio16)(int Value, void *Base, unsigned long Offset);
+extern void (*xf86WriteMmio32)(int Value, void *Base, unsigned long Offset);
+extern void (*xf86WriteMmioNB8)(int Value, void *Base, unsigned long Offset);
+extern void (*xf86WriteMmioNB16)(int Value, void *Base, unsigned long Offset);
+extern void (*xf86WriteMmioNB32)(int Value, void *Base, unsigned long Offset);
+extern int  (*xf86ReadMmio8)(void *Base, unsigned long Offset);
+extern int  (*xf86ReadMmio16)(void *Base, unsigned long Offset);
+extern int  (*xf86ReadMmio32)(void *Base, unsigned long Offset);
+
+#define MMIO_IN8(base, offset) (*xf86ReadMmio8)(base, offset)
+#define MMIO_IN16(base, offset) (*xf86ReadMmio16)(base, offset)
+# if defined (JENSEN_SUPPORT)
+#define MMIO_IN32(base, offset) (*xf86ReadMmio32)(base, offset)
+#define MMIO_OUT32(base, offset, val) (*xf86WriteMmio32)(val, base, offset)
+#define MMIO_ONB32(base, offset, val) (*xf86WriteMmioNB32)(val, base, offset)
+# else
+#define MMIO_IN32(base, offset) \
+                   *(volatile CARD32 *)(((CARD8*)(base)) + (offset))
+#define MMIO_OUT32(base, offset, val) do { \
+                   *(volatile CARD32 *)(((CARD8*)(base)) + (offset)) = (val);\
+                   write_mem_barrier();\
+                  } while (0)
+#define MMIO_ONB32(base, offset, val) \
+                   *(volatile CARD32 *)(((CARD8*)(base)) + (offset)) = (val)
+# endif
+#define MMIO_OUT8(base, offset, val) (*xf86WriteMmio8)(val, base, offset)
+#define MMIO_OUT16(base, offset, val) (*xf86WriteMmio16)(val, base, offset)
+#define MMIO_ONB8(base, offset, val) (*xf86WriteMmioNB8)(val, base, offset)
+#define MMIO_ONB16(base, offset, val) (*xf86WriteMmioNB16)(val, base, offset)
 #else /* !__alpha__ */
 #define MMIO_IN8(base, offset) *(volatile CARD8 *)(((CARD8*)(base)) + (offset))
 #define MMIO_IN16(base, offset) *(volatile CARD16 *)(((CARD8*)(base)) + (offset))
@@ -1576,6 +1634,9 @@ testinx(unsigned short port, unsigned char ind)
 #define MMIO_OUT8(base, offset, val) *(volatile CARD8 *)(((CARD8*)(base)) + (offset)) = (val)
 #define MMIO_OUT16(base, offset, val) *(volatile CARD16 *)(((CARD8*)(base)) + (offset)) = (val)
 #define MMIO_OUT32(base, offset, val) *(volatile CARD32 *)(((CARD8*)(base)) + (offset)) = (val)
+#define MMIO_ONB8(base, offset, val) MMIO_OUT8(base, offset, val) 
+#define MMIO_ONB16(base, offset, val) MMIO_OUT16(base, offset, val) 
+#define MMIO_ONB32(base, offset, val) MMIO_OUT32(base, offset, val) 
 #endif /* __alpha__ */
 
 /*

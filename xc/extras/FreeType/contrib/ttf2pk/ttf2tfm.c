@@ -3,7 +3,7 @@
  *
  *   This file is part of the ttf2pk package.
  *
- *   Copyright 1997-1998 by
+ *   Copyright 1997-1999 by
  *     Frederic Loyer <loyer@ensta.fr>
  *     Werner Lemberg <wl@gnu.org>.
  */
@@ -38,7 +38,7 @@
 #include "subfont.h"
 
 
-char ident[] = "ttf2tfm version 1.2";
+char ident[] = "ttf2tfm version 1.3";
 char progname[] = "ttf2tfm";            /* for error/warning messages */
 
 /* command line options */
@@ -82,6 +82,7 @@ handlereencoding(Font *fnt)
     {
       p = fnt->inencoding->vec[i];
       if (p && *p)
+      {
         if ((ti = findadobe(p, fnt->charlist)))
         {
           if (ti->incode >= 0)
@@ -103,6 +104,7 @@ handlereencoding(Font *fnt)
           warning("Cannot find character `%s'\n"
                   "         specified in input encoding.", p);
         }
+      }
     }
     fnt->codingscheme = fnt->inencoding->name;
   }
@@ -230,7 +232,7 @@ end:
 
 
 #define VERSION "\
-Copyright (C) 1997-1998 Frederic Loyer and Werner Lemberg.\n\
+Copyright (C) 1997-1999 Frederic Loyer and Werner Lemberg.\n\
 There is NO warranty.  You may redistribute this software\n\
 under the terms of the GNU General Public License\n\
 and the Dvips copyright.\n\
@@ -262,6 +264,7 @@ version(void)
 -e REAL             widen (extend) characters by a factor of REAL [1.0]\n\
 -E INT              select INT as the TTF encoding ID [1]\n\
 -f INT              select INT as the font index in a TTC [0]\n\
+-l                  create 1st/2nd byte ligatures in subfonts\n\
 -n                  use PS names of TrueType font\n\
 -N                  use only PS names and no cmap\n\
 -O                  use octal for all character codes in the vpl file\n\
@@ -276,6 +279,8 @@ version(void)
 -u                  output only characters from encodings, nothing extra\n\
 -v FILE[.vpl]       make a VPL file for conversion to VF\n\
 -V SCFILE[.vpl]     like -v, but synthesize smallcaps as lowercase\n\
+-x                  rotate subfont glyphs by 90 degrees\n\
+-y REAL             move rotated glyphs down by a factor of REAL [0.25]\n\
 --help              print this message and exit\n\
 --version           print version number and exit\n\
 "
@@ -299,8 +304,8 @@ handle_options(int argc, char *argv[], Font *fnt)
   char *temp;
   char c;
   char *vpl_name = NULL;
-  int have_capheight = 0;
-  int have_sfd = 0;
+  Boolean have_capheight = 0;
+  Boolean have_sfd = 0;
   int sfd_begin, postfix_begin;
   int base_name;
   stringlist* sl;
@@ -400,7 +405,7 @@ handle_options(int argc, char *argv[], Font *fnt)
     case 'c':
       if (argc <= 3)
         oops("Missing parameter for -c option.");
-      have_capheight = 1;
+      have_capheight = True;
       if (sscanf(argv[3], "%f", &(fnt->capheight)) == 0)
         fnt->capheight = 0;
       break;
@@ -460,6 +465,14 @@ handle_options(int argc, char *argv[], Font *fnt)
       fnt->replacementname = newstring(argv[3]);
       break;
 
+    case 'y':
+      if (argc <= 3)
+        oops("Missing parameter for -y option.");
+      if (sscanf(argv[3], "%f", &(fnt->y_offset)) == 0)
+        oops("Invalid y-offset.");
+      fnt->y_offsetparam = argv[3];
+      break;
+
     case 'O':
       forceoctal = True;
       arginc = 1;
@@ -482,6 +495,16 @@ handle_options(int argc, char *argv[], Font *fnt)
 
     case 'q':
       quiet = True;
+      arginc = 1;
+      break;
+
+    case 'l':
+      fnt->subfont_ligs = True;
+      arginc = 1;
+      break;
+
+    case 'x':
+      fnt->rotate = True;
       arginc = 1;
       break;
 
@@ -629,6 +652,8 @@ handle_options(int argc, char *argv[], Font *fnt)
       fnt->inencname = NULL;
       fnt->outencname = NULL;
     }
+    if (fnt->y_offsetparam && !fnt->rotate)
+      warning("Ignoring `-y' switch for non-rotated subfonts.");
     if (fnt->PSnames)
     {
       warning("Ignoring `-n' or '-N' switch for subfonts.");
@@ -645,6 +670,21 @@ handle_options(int argc, char *argv[], Font *fnt)
     if (vpl_name)
       if ((fnt->vplout = fopen(vpl_name, "wt")) == NULL)
         oops("Cannot open vpl output file.");
+  
+    if (fnt->subfont_ligs)
+    {
+      warning("Ignoring `-l' switch for non-subfont.");
+      fnt->subfont_ligs = False;
+    }
+
+    if (fnt->rotate)
+    {
+      warning("Ignoring `-x' switch for non-subfont.");
+      fnt->rotate = False;
+    }
+
+    if (fnt->y_offsetparam)
+      warning("Ignoring `-y' switch for non-subfont.");
   }
 
   if (fnt->PSnames == Only)
@@ -672,7 +712,8 @@ consttfonts(Font *fnt)
 {
   if (!quiet)
     printf("\n");
-  printf("%s", fnt->outname);
+  if (fnt->outname)
+    printf("%s", fnt->outname);
   if (fnt->sfdname)
     printf("@%s@", fnt->sfdname);
   if (fnt->outname_postfix)
@@ -686,7 +727,8 @@ consttfonts(Font *fnt)
       fnt->fontindexparam ||
       fnt->replacements ||
       fnt->replacementname ||
-      fnt->PSnames)
+      fnt->PSnames ||
+      fnt->rotate || fnt->y_offsetparam)
   {
     if (fnt->slantparam)
       printf(" Slant=%s", fnt->slantparam);
@@ -702,6 +744,10 @@ consttfonts(Font *fnt)
       printf(" Fontindex=%s", fnt->fontindexparam);
     if (fnt->PSnames)
       printf(" PS=%s", fnt->PSnames == Yes ? "Yes" : "Only");
+    if (fnt->rotate)
+      printf(" Rotate=Yes");
+    if (fnt->y_offsetparam)
+      printf(" Y-Offset=%s", fnt->y_offsetparam);
     if (fnt->replacementname && fnt->inencoding)
       printf(" Replacement=%s", fnt->replacementname);
     if (fnt->replacements && fnt->inencoding)
@@ -794,7 +840,7 @@ main(int argc, char *argv[])
       else
         font.fontspace = transform(500, 0, font.efactor, font.slant);
 
-      if (buildtfm(&font, True))
+      if (buildtfm(&font))
         writetfm(&font);
     }
 
@@ -816,7 +862,7 @@ main(int argc, char *argv[])
 
     handlereencoding(&font);
 
-    buildtfm(&font, False);
+    buildtfm(&font);
     writetfm(&font);
   }
 

@@ -21,4 +21,5 @@
 #include "ttextend.c"
 #endif
 
-/* end of freetype.c */
+
+/* END */

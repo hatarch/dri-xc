@@ -25,7 +25,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810.h,v 1.1 1999/08/29 12:20:58 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810.h,v 1.2 2000/02/14 06:27:22 martin Exp $ */
 
 /*
  * Authors:
@@ -37,13 +37,28 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #ifndef _I810_H_
 #define _I810_H_
 
+/* Temporarily turn off building in DRI support */
+#undef XF86DRI
+
+
 #include "xf86PciInfo.h"
 #include "xf86Pci.h"
-
 #include "i810_reg.h"
-
 #include "xaa.h"
 #include "xf86Cursor.h"
+
+
+
+#ifdef XF86DRI
+#include "xf86drm.h"
+#include "sarea.h"
+#define _XF86DRI_SERVER_
+#include "xf86dri.h"
+#include "dri.h"
+#include "GL/glxint.h"
+#include "i810_dri.h"
+#endif
+
 
 /* Globals */
 
@@ -55,17 +70,29 @@ typedef char (*I810ReadIndexedByteFunc)(I810Ptr pI810, int addr, char index);
 typedef void (*I810WriteByteFunc)(I810Ptr pI810, int addr, char value);
 typedef char (*I810ReadByteFunc)(I810Ptr pI810, int addr);
 
+
+#ifdef XF86DRI
+extern void FillPrivateDRI(I810Ptr pI810, I810DRIPtr pI810DRI);
+#endif
+
+
+extern void I810SetTiledMemory(ScrnInfoPtr pScrn, 
+			       int nr, 
+			       unsigned start,
+			       unsigned pitch,
+			       unsigned size);
+
+
 /* Linear region allocated in framebuffer.
  */
 typedef struct {
-   FBAreaPtr Fbarea; 
+/*     FBAreaPtr Fbarea;  */
    unsigned long Start;
    unsigned long End;
    unsigned long Size;
 } I810MemRange;
 
 typedef struct {
-   int base_reg;
    int tail_mask;
    I810MemRange mem;
    char *virtual_start;
@@ -117,9 +144,19 @@ typedef struct _I810Rec {
    int cpp;
    int MaxClock;
 
-   I810MemRange Cursor;
-   int CursorPhysical;
+   unsigned int bufferOffset;	/* for I810SelectBuffer */
+
+   I810MemRange FrontBuffer;
+   I810MemRange BackBuffer;   
+   I810MemRange DepthBuffer;
+   I810MemRange TexMem;
+
+   int auxPitch;
+   int auxPitchBits;
+
    int CursorOffset;
+   int CursorPhysical;
+   int CursorStart;
 
    int Chipset;
    int LinearAddr;
@@ -137,6 +174,9 @@ typedef struct _I810Rec {
    I810MemRange DcacheMem;
    I810MemRange SysMem;
 
+   I810MemRange SavedDcacheMem;
+   I810MemRange SavedSysMem;
+
    unsigned char **ScanlineColorExpandBuffers;
    int NumScanlineColorExpandBuffers;
    int nextColorExpandBuf;
@@ -145,14 +185,43 @@ typedef struct _I810Rec {
    I810RegRec ModeReg;
    XAAInfoRecPtr AccelInfoRec;
    xf86CursorInfoPtr CursorInfoRec;
-   FBAreaPtr CursorData;
    CloseScreenProcPtr CloseScreen;
 
    I810WriteIndexedByteFunc writeControl;
    I810ReadIndexedByteFunc readControl;
    I810WriteByteFunc writeStandard;
    I810ReadByteFunc readStandard;
+
+   Bool directRenderingEnabled;	/* false if XF86DRI not defined. */
+
+#ifdef XF86DRI
+   int LockHeld;
+   DRIInfoPtr pDRIInfo;
+   int drmSubFD;
+   int numVisualConfigs;
+   __GLXvisualConfig* pVisualConfigs;
+   I810ConfigPrivPtr pVisualConfigsPriv;
+#endif
+
+
 } I810Rec;
+
+#define I810PTR(p) ((I810Ptr)((p)->driverPrivate))
+
+#define DRAW_STATE_CLIPPING 0x1
+#define DRAW_STATE_TRANSPARENT 0x2
+#define DRAW_STATE_CLIP1CHANGED 0x4
+
+#define I810_FRONT 0
+#define I810_BACK 1
+#define I810_DEPTH 2
+
+#define I8102XCUTOFF 135000
+
+
+extern Bool I810DRIScreenInit(ScreenPtr pScreen);
+extern void I810DRICloseScreen(ScreenPtr pScreen);
+extern Bool I810DRIFinishScreenInit(ScreenPtr pScreen);
 
 #define I810PTR(p) ((I810Ptr)((p)->driverPrivate))
 #define I810REGPTR(p) (&(I810PTR(p)->ModeReg))
@@ -163,24 +232,46 @@ extern void I810SetPIOAccess(I810Ptr pI810);
 extern void I810SetMMIOAccess(I810Ptr pI810);
 extern unsigned int I810CalcWatermark( ScrnInfoPtr pScrn, double freq, 
 				       Bool dcache );
-extern int I810AllocateGARTMemory( ScrnInfoPtr pScrn );
-extern void I810FreeGARTMemory( ScrnInfoPtr pScrn );
 extern void I810PrintErrorState( ScrnInfoPtr pScrn  );
-extern int I810WaitLpRing( ScrnInfoPtr pScrn, int n, int timeout_usec );
+extern int I810WaitLpRing( ScrnInfoPtr pScrn, int n, int timeout_millis );
 extern void I810Sync( ScrnInfoPtr pScrn );
 extern unsigned long I810LocalToPhysical( ScrnInfoPtr pScrn, 
 					  unsigned long local );
-extern int I810AllocAligned(ScreenPtr pScreen, I810MemRange *mem,
-			    int size, int alignment );
+extern int I810AllocLow( I810MemRange *result, I810MemRange *pool, int size );
+extern int I810AllocHigh( I810MemRange *result, I810MemRange *pool, int size );
 
 extern void I810SetCursorPosition(ScrnInfoPtr pScrn, int x, int y);
+
+extern int I810AllocateGARTMemory( ScrnInfoPtr pScrn );
+extern void I810FreeGARTMemory( ScrnInfoPtr pScrn );
+
+
+
+extern void I810SetupForScreenToScreenCopy(ScrnInfoPtr pScrn, int xdir, 
+					   int ydir, int rop,
+					   unsigned int planemask, 
+					   int trans_color);
+extern void I810SubsequentScreenToScreenCopy(ScrnInfoPtr pScrn, int srcX, 
+					     int srcY, int dstX, int dstY, 
+					     int w, int h);
+extern void I810SetupForSolidFill(ScrnInfoPtr pScrn, int color, int rop, 
+				  unsigned int planemask);
+extern void I810SubsequentSolidFillRect(ScrnInfoPtr pScrn, int x, int y, 
+					int w, int h);
+
+extern void I810SelectBuffer(ScrnInfoPtr pScrn, int buffer);
+
+extern void I810RefreshRing(ScrnInfoPtr pScrn);
+extern void I810EmitFlush(ScrnInfoPtr pScrn);
+extern void I810EmitInvarientState(ScrnInfoPtr pScrn);
+
 
 #define minb(p) *(volatile CARD8 *)(pI810->MMIOBase + (p))
 #define moutb(p,v) *(volatile CARD8 *)(pI810->MMIOBase + (p)) = (v)
 
 #define OUT_RING(n) {					\
    if (I810_DEBUG & DEBUG_VERBOSE_RING)			\
-      fprintf(stderr, "OUT_RING %x: %x\n", outring, n);	\
+      ErrorF( "OUT_RING %x: %x\n", outring, n);	\
    *(volatile unsigned int *)(virt + outring) = n;	\
    outring += 4;					\
    outring &= ringmask;					\
@@ -188,7 +279,7 @@ extern void I810SetCursorPosition(ScrnInfoPtr pScrn, int x, int y);
 
 #define ADVANCE_LP_RING() {					\
     pI810->LpRing.tail = outring;					\
-    OUTREG(pI810->LpRing.base_reg + RING_TAIL, outring);	\
+    OUTREG(LP_RING + RING_TAIL, outring);	\
 }
 
 #define BEGIN_LP_RING(n)						\
@@ -197,10 +288,15 @@ extern void I810SetCursorPosition(ScrnInfoPtr pScrn, int x, int y);
    if (n>2 && (I810_DEBUG&DEBUG_ALWAYS_SYNC)) I810Sync( pScrn );	\
    if (pI810->LpRing.space < n*4) I810WaitLpRing( pScrn, n*4, 0);	\
    pI810->LpRing.space -= n*4;						\
-   if (I810_DEBUG & DEBUG_VERBOSE_RING)					\
-      fprintf(stderr, "BEGIN_LP_RING %d\n",  n);			\
+   if (I810_DEBUG & DEBUG_VERBOSE_RING) {				\
+      CARD32 tail = INREG(LP_RING+RING_TAIL);				\
+      ErrorF( "BEGIN_LP_RING %d in %s\n", n, __FUNCTION__);		\
+      if (tail != pI810->LpRing.tail) 					\
+	 FatalError("tail %x pI810->LpRing.tail %x\n", 			\
+		    tail, pI810->LpRing.tail);				\
+   }									\
    outring = pI810->LpRing.tail;					\
-   ringmask = pI810->LpRing.tail_mask;				\
+   ringmask = pI810->LpRing.tail_mask;					\
    virt = pI810->LpRing.virtual_start;			
 
 /* Memory mapped register access macros */
@@ -211,25 +307,25 @@ extern void I810SetCursorPosition(ScrnInfoPtr pScrn, int x, int y);
 #define OUTREG8(addr, val) do {				\
    *(volatile CARD8 *)(pI810->MMIOBase  + (addr)) = (val);	\
    if (I810_DEBUG&DEBUG_VERBOSE_OUTREG)			\
-     fprintf(stderr, "OUTREG8(%x, %x)\n", addr, val);	\
+     ErrorF( "OUTREG8(%x, %x)\n", addr, val);	\
 } while (0)
 
 #define OUTREG16(addr, val) do {			\
    *(volatile CARD16 *)(pI810->MMIOBase + (addr)) = (val);	\
    if (I810_DEBUG&DEBUG_VERBOSE_OUTREG)			\
-     fprintf(stderr, "OUTREG16(%x, %x)\n", addr, val);	\
+     ErrorF( "OUTREG16(%x, %x)\n", addr, val);	\
 } while (0)
 
 #define OUTREG(addr, val) do {				\
    *(volatile CARD32 *)(pI810->MMIOBase + (addr)) = (val);	\
    if (I810_DEBUG&DEBUG_VERBOSE_OUTREG)			\
-     fprintf(stderr, "OUTREG(%x, %x)\n", addr, val);	\
+     ErrorF( "OUTREG(%x, %x)\n", addr, val);	\
 } while (0)
 
 /* To remove all debugging, make sure I810_DEBUG is defined as a
  * preprocessor symbol, and equal to zero.  
  */
-#define I810_DEBUG 0
+/*  #define I810_DEBUG 0 */
 #ifndef I810_DEBUG
 #warning "Debugging enabled - expect reduced performance"
 extern int I810_DEBUG;
@@ -243,6 +339,12 @@ extern int I810_DEBUG;
 #define DEBUG_VERBOSE_MEMORY 0x20
 #define DEBUG_VERBOSE_CURSOR 0x40
 #define DEBUG_ALWAYS_SYNC    0x80
+#define DEBUG_VERBOSE_DRI    0x100
+
+
+/* Size of the mmio region.
+ */
+#define I810_REG_SIZE 0x80000
 
 #endif
   

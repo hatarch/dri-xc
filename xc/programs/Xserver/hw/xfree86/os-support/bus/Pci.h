@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bus/Pci.h,v 1.7 1999/12/03 19:17:39 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bus/Pci.h,v 1.9 2000/02/12 20:45:42 dawes Exp $ */
 /*
  * Copyright 1998 by Concurrent Computer Corporation
  *
@@ -146,8 +146,11 @@
 # endif
 #elif defined(__sparc__) && defined(linux)
 # define ARCH_PCI_INIT sparcPciInit
-#elif defined(__alpha__)
+#elif defined(__alpha__) && defined(linux)
 # define ARCH_PCI_INIT axpPciInit
+# define INCLUDE_XF86_MAP_PCI_MEM
+#elif defined(__alpha__) && defined(__FreeBSD__)
+# define ARCH_PCI_INIT freebsdPciInit
 # define INCLUDE_XF86_MAP_PCI_MEM
 #else
 # define ARCH_PCI_INIT ix86PciInit
@@ -163,8 +166,8 @@ typedef struct pci_bus_funcs {
 	CARD32  (*pciReadLong)(PCITAG, int);
 	void    (*pciWriteLong)(PCITAG, int, CARD32);
         void    (*pciSetBitsLong)(PCITAG, int, CARD32, CARD32);
-	ADDRESS (*pciAddrHostToBus)(PCITAG, ADDRESS);
-	ADDRESS (*pciAddrBusToHost)(PCITAG, ADDRESS);
+	ADDRESS (*pciAddrHostToBus)(PCITAG, PciAddrType, ADDRESS);
+	ADDRESS (*pciAddrBusToHost)(PCITAG, PciAddrType, ADDRESS);
 } pciBusFuncs_t;
 
 /*
@@ -200,7 +203,7 @@ CARD32        pciReadLongNULL(PCITAG tag, int offset);
 void          pciWriteLongNULL(PCITAG tag, int offset, CARD32 val);
 void          pciSetBitsLongNULL(PCITAG tag, int offset, CARD32 mask,
 				 CARD32 val);
-ADDRESS       pciAddrNOOP(PCITAG tag, ADDRESS);
+ADDRESS       pciAddrNOOP(PCITAG tag, PciAddrType type, ADDRESS);
 
 extern PCITAG (*pciFindFirstFP)(void);
 extern PCITAG (*pciFindNextFP)(void);

@@ -4,7 +4,7 @@
  *
  *    TrueType Open support.
  *
- *  Copyright 1996-1998 by
+ *  Copyright 1996-1999 by
  *  David Turner, Robert Wilhelm, and Werner Lemberg.
  *
  *  This file is part of the FreeType project, and may only be used
@@ -28,10 +28,12 @@
 extern "C" {
 #endif
 
-#define TTO_Err_Invalid_SubTable_Format  0x1000
-#define TTO_Err_Invalid_SubTable         0x1001
-#define TTO_Err_Not_Covered              0x1002
-#define TTO_Err_Done                     0x1003
+#define TTO_MAX_NESTING_LEVEL  100
+
+#define TTO_Err_Invalid_SubTable_Format   0x1000
+#define TTO_Err_Invalid_SubTable          0x1001
+#define TTO_Err_Not_Covered               0x1002
+#define TTO_Err_Too_Many_Nested_Contexts  0x1003
 
 
   /* Script list related structures */
@@ -132,21 +134,29 @@ extern "C" {
   typedef struct TTO_Lookup_  TTO_Lookup;
 
 
+  /* The `Properties' field is not defined in the TTO specification but
+     is needed for processing lookups.  If properties[n] is > 0, the
+     function TT_GSUB_Apply() will process Lookup[n] for glyphs which
+     have the specific bit not set in the `properties' field of the 
+     input string object.                                               */
+
   struct  TTO_LookupList_
   {
     TT_UShort    LookupCount;           /* number of Lookups       */
     TTO_Lookup*  Lookup;                /* array of Lookup records */
+    TT_UShort*   Properties;            /* array of flags          */
   };
 
   typedef struct TTO_LookupList_  TTO_LookupList;
 
 
-/* possible LookupFlag bits */
+/* Possible LookupFlag bit masks.  `IGNORE_SPECIAL_MARKS' comes from the
+   OpenType 1.2 specification.                                           */
 
-#define RIGHT_TO_LEFT       0x0001
-#define IGNORE_BASE_GLYPHS  0x0002
-#define IGNORE_LIGATURES    0x0004
-#define IGNORE_MARKS        0x0008
+#define IGNORE_BASE_GLYPHS    0x0002
+#define IGNORE_LIGATURES      0x0004
+#define IGNORE_MARKS          0x0008
+#define IGNORE_SPECIAL_MARKS  0xFF00
 
 
   struct  TTO_CoverageFormat1_
@@ -224,9 +234,19 @@ extern "C" {
   typedef struct TTO_ClassDefFormat2_  TTO_ClassDefFormat2;
 
 
+  /* The `Defined' field is not defined in the TTO specification but
+     apparently needed for processing fonts like trado.ttf: This font
+     refers to a class which contains not a single element.  We map such
+     classes to class 0.                                                 */
+
   struct  TTO_ClassDefinition_
   {
-    TT_UShort  ClassFormat;             /* 1 or 2 */
+    TT_Bool    loaded;
+
+    TT_Bool*   Defined;                 /* array of Booleans.
+                                           If Defined[n] is FALSE,
+                                           class n contains no glyphs. */
+    TT_UShort  ClassFormat;             /* 1 or 2                      */
 
     union
     {
@@ -250,8 +270,10 @@ extern "C" {
   typedef struct TTO_Device_  TTO_Device;
 
 
+#include "ftxgdef.h"
 #include "ftxgsub.h"
 #include "ftxgpos.h"
+
 
   struct  TTO_SubTable_
   {

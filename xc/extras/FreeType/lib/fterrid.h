@@ -4,7 +4,7 @@
  *
  *    TrueType Error ID definitions
  *
- *  Copyright 1996-1998 by
+ *  Copyright 1996-1999 by
  *  David Turner, Robert Wilhelm, and Werner Lemberg.
  *
  *  This file is part of the FreeType project, and may only be used
@@ -70,6 +70,7 @@
 #define TT_Err_Hmtx_Table_Missing       0x086
 #define TT_Err_OS2_Table_Missing        0x087
 #define TT_Err_Post_Table_Missing       0x088
+#define TT_Err_Glyf_Table_Missing       0x089
 
 
   /* -------- Memory component error codes ---- */

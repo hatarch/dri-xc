@@ -21,7 +21,7 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
-/* $XFree86: xc/programs/Xserver/fb/fbblt.c,v 1.1 1999/11/19 13:53:41 hohndel Exp $ */
+/* $XFree86: xc/programs/Xserver/fb/fbblt.c,v 1.5 2000/02/14 19:20:27 dawes Exp $ */
 
 #include "fb.h"
 
@@ -62,6 +62,7 @@ fbBlt (FbBits   *srcLine,
     FbBits  bits, bits1;
     int	    n, nmiddle;
     Bool    destInvarient;
+    int	    startbyte, endbyte;
     FbDeclareMergeRop ();
 
 #ifdef FB_24BIT
@@ -81,7 +82,8 @@ fbBlt (FbBits   *srcLine,
 	srcStride = -srcStride;
 	dstStride = -dstStride;
     }
-    FbMaskBits(dstX, width, startmask, nmiddle, endmask);
+    FbMaskBitsBytes (dstX, width, destInvarient, startmask, startbyte,
+		     nmiddle, endmask, endbyte);
     if (reverse)
     {
 	srcLine += ((srcX + width - 1) >> FB_SHIFT) + 1;
@@ -110,7 +112,7 @@ fbBlt (FbBits   *srcLine,
 		{
 		    bits = *--src;
 		    --dst;
-		    *dst = FbDoMaskMergeRop (bits, *dst, endmask);
+		    FbDoRightMaskByteMergeRop(dst, bits, endbyte, endmask);
 		}
 		n = nmiddle;
 		if (destInvarient)
@@ -131,7 +133,7 @@ fbBlt (FbBits   *srcLine,
 		{
 		    bits = *--src;
 		    --dst;
-		    *dst = FbDoMaskMergeRop(bits, *dst, startmask);
+		    FbDoLeftMaskByteMergeRop(dst, bits, startbyte, startmask);
 		}
 	    }
 	    else
@@ -139,7 +141,7 @@ fbBlt (FbBits   *srcLine,
 		if (startmask)
 		{
 		    bits = *src++;
-		    *dst = FbDoMaskMergeRop (bits, *dst, startmask);
+		    FbDoLeftMaskByteMergeRop(dst, bits, startbyte, startmask);
 		    dst++;
 		}
 		n = nmiddle;
@@ -183,7 +185,7 @@ fbBlt (FbBits   *srcLine,
 		if (endmask)
 		{
 		    bits = *src;
-		    *dst = FbDoMaskMergeRop(bits, *dst, endmask);
+		    FbDoRightMaskByteMergeRop(dst, bits, endbyte, endmask);
 		}
 	    }
 	}
@@ -221,7 +223,7 @@ fbBlt (FbBits   *srcLine,
 			bits |= FbScrLeft(bits1, leftShift);
 		    }
 		    --dst;
-		    *dst = FbDoMaskMergeRop (bits, *dst, endmask);
+		    FbDoRightMaskByteMergeRop(dst, bits, endbyte, endmask);
 		}
 		n = nmiddle;
 		if (destInvarient)
@@ -255,7 +257,7 @@ fbBlt (FbBits   *srcLine,
 			bits |= FbScrLeft(bits1, leftShift);
 		    }
 		    --dst;
-		    *dst = FbDoMaskMergeRop (bits, *dst, startmask);
+		    FbDoLeftMaskByteMergeRop (dst, bits, startbyte, startmask);
 		}
 	    }
 	    else
@@ -267,7 +269,7 @@ fbBlt (FbBits   *srcLine,
 		    bits = FbScrLeft(bits1, leftShift); 
 		    bits1 = *src++;
 		    bits |= FbScrRight(bits1, rightShift);
-		    *dst = FbDoMaskMergeRop (bits, *dst, startmask);
+		    FbDoLeftMaskByteMergeRop (dst, bits, startbyte, startmask);
 		    dst++;
 		}
 		n = nmiddle;
@@ -301,12 +303,14 @@ fbBlt (FbBits   *srcLine,
 			bits1 = *src;
 			bits |= FbScrRight(bits1, rightShift);
 		    }
-		    *dst = FbDoMaskMergeRop (bits, *dst, endmask);
+		    FbDoRightMaskByteMergeRop (dst, bits, endbyte, endmask);
 		}
 	    }
 	}
     }
 }
+
+#ifdef FB_24BIT
 
 #if 0
 #include <stdio.h>
@@ -322,7 +326,7 @@ getPixel (char *src, int x)
 }
 #endif
 
-void
+static void
 fbBlt24Line (FbBits	    *src,
 	     int	    srcX,
 
@@ -554,6 +558,7 @@ fbBlt24 (FbBits	    *srcLine,
     fprintf (stderr, "\n");
 #endif
 }
+#endif /* FB_24BIT */
 
 #if FB_SHIFT == FB_STIP_SHIFT + 1
 
@@ -734,6 +739,7 @@ fbBltOdd (FbBits    *srcLine,
     }
 }
 
+#ifdef FB_24BIT
 void
 fbBltOdd24 (FbBits	*srcLine,
 	    FbStride	srcStrideEven,
@@ -778,6 +784,7 @@ fbBltOdd24 (FbBits	*srcLine,
     fprintf (stderr, "\n");
 #endif
 }
+#endif
 
 #endif
 
@@ -866,6 +873,7 @@ fbBltStip (FbStip   *src,
 		     &dstStrideEven, &dstStrideOdd,
 		     &dstXEven, &dstXOdd);
 		     
+#ifdef FB_24BIT
 	if (bpp == 24 && !FbCheck24Pix (pm))
 	{
 	    fbBltOdd24  (s, srcStrideEven, srcStrideOdd,
@@ -877,6 +885,7 @@ fbBltStip (FbStip   *src,
 			 width, height, alu, pm);
 	}
 	else
+#endif
 	{
 	    fbBltOdd (s, srcStrideEven, srcStrideOdd,
 		      srcXEven, srcXOdd,

@@ -1,4 +1,3 @@
-/* $Id$ */
 /*
  * GLX Hardware Device Driver for Intel i810
  * Copyright (C) 1999 Keith Whitwell
@@ -35,7 +34,6 @@
 #include "i810tris.h"
 #include "i810vb.h"
 #include "i810log.h"
-#include "xsmesaP.h"
 
 
 static void i810_null_quad( GLcontext *ctx, GLuint v0,
@@ -74,7 +72,7 @@ static points_func   points_tab[0x20];
 void i810PrintRenderState( const char *msg, GLuint state )
 {
    fprintf(stderr, "%s: (%x) %s%s%s%s%s%s\n",
-	   msg, state,
+	   msg, (int) state,
 	   (state & I810_FLAT_BIT)       ? "flat, "       : "",
 	   (state & I810_OFFSET_BIT)     ? "offset, "     : "",
 	   (state & I810_TWOSIDE_BIT)    ? "twoside, "    : "",
@@ -163,7 +161,7 @@ void i810DDTrifuncInit()
  */
 #if I810_USE_BATCH
 
-GLuint *i810AllocPrimitiveVerts( int dwords ) 
+GLuint *i810AllocPrimitiveVerts( i810ContextPtr imesa, int dwords ) 
 {
    GLuint orig_dwords = dwords;
 
@@ -197,7 +195,10 @@ GLuint *i810AllocPrimitiveVerts( int dwords )
 }
 
 #else
-GLuint *i810AllocPrimitiveVerts( int dwords ) 
+
+/* Hardware lock is held.
+ */
+GLuint *i810AllocPrimitiveVerts( i810ContextPtr imesa, int dwords ) 
 {
    GLuint orig_dwords = dwords;
    
@@ -206,7 +207,7 @@ GLuint *i810AllocPrimitiveVerts( int dwords )
 
    while (1)
    {
-      BEGIN_LP_RING( dwords );
+      BEGIN_LP_RING( imesa, dwords );
 
       if (outring + dwords * 4 != ((outring + dwords * 4) & ringmask)) 
       {
@@ -214,29 +215,42 @@ GLuint *i810AllocPrimitiveVerts( int dwords )
 
 	 if (I810_DEBUG & DEBUG_VERBOSE_RING)
 	    fprintf(stderr, "\n\nwrap case in i810AllocPrimitiveVerts\n\n");
-
+	 
 	 for (i = 0 ; i < dwords ; i++)
 	    OUT_RING( 0 );
 	 ADVANCE_LP_RING();
       }
       else 
       {
-	 I810LpRing.tail = outring + dwords * 4;
-
+	 i810glx.LpRing.tail = outring + dwords * 4;
+	 
 	 if ((orig_dwords & 1) == 0)
 	    OUT_RING(0);
-
+	 
 	 OUT_RING( GFX_OP_PRIMITIVE | PR_TRIANGLES | (orig_dwords-1) );
 	 return (GLuint *)(virt + outring);
       }
    }
 }
+
+#if 0
+void i810FinishPrim( void )
+{
+   char *virt = i810glx.LpRing.virtual_start;
+
+   for (i = i810glx.LpRing.head ; i != i810glx.LpRing.tail ; i += 4) 
+      fprintf(stderr, "prim %x (%f)", *(virt + i), *(float *)(virt + i));
+
+   OUTREG(LP_RING + RING_TAIL, i810glx.LpRing.tail);
+}
+#endif 
 #endif
 
 
 
 void i810DDChooseRenderState( GLcontext *ctx )
 {
+   i810ContextPtr imesa = I810_CONTEXT( ctx );
    GLuint flags = ctx->TriangleCaps;
 
    ctx->IndirectTriangles &= ~DD_SW_RASTERIZE;
@@ -244,7 +258,7 @@ void i810DDChooseRenderState( GLcontext *ctx )
    if (flags) {
       GLuint ind = 0;
       GLuint shared = 0;
-      GLuint setup = i810Ctx->setupindex;
+      GLuint setup = imesa->setupindex;
       GLuint fallback = I810_FALLBACK_BIT; 
 
       if (i810glx.noFallback) fallback = 0; 
@@ -258,8 +272,8 @@ void i810DDChooseRenderState( GLcontext *ctx )
       if (flags & DD_POINT_SMOOTH)                 ind |= I810_ANTIALIAS_BIT;
       if (flags & DD_POINT_ATTEN)                  ind |= fallback;
 
-      i810Ctx->renderindex = ind;
-      i810Ctx->PointsFunc = points_tab[ind]; 
+      imesa->renderindex = ind;
+      imesa->PointsFunc = points_tab[ind]; 
       if (ind & I810_FALLBACK_BIT)  
 	 ctx->IndirectTriangles |= DD_POINT_SW_RASTERIZE;
 
@@ -267,8 +281,8 @@ void i810DDChooseRenderState( GLcontext *ctx )
       if (flags & DD_LINE_SMOOTH)                   ind |= I810_ANTIALIAS_BIT;
       if (flags & DD_LINE_STIPPLE)                  ind |= fallback;
 
-      i810Ctx->renderindex |= ind;
-      i810Ctx->LineFunc = line_tab[ind];
+      imesa->renderindex |= ind;
+      imesa->LineFunc = line_tab[ind];
       if (ind & I810_FALLBACK_BIT) 
 	 ctx->IndirectTriangles |= DD_LINE_SW_RASTERIZE;
 
@@ -278,24 +292,24 @@ void i810DDChooseRenderState( GLcontext *ctx )
       if (flags & DD_TRI_LIGHT_TWOSIDE)             ind |= I810_TWOSIDE_BIT;
       if (flags & (DD_TRI_UNFILLED|DD_TRI_STIPPLE)) ind |= fallback;	
 
-      i810Ctx->renderindex |= ind;
-      i810Ctx->TriangleFunc = tri_tab[ind];
-      i810Ctx->QuadFunc = quad_tab[ind];
+      imesa->renderindex |= ind;
+      imesa->TriangleFunc = tri_tab[ind];
+      imesa->QuadFunc = quad_tab[ind];
       if (ind & I810_FALLBACK_BIT)
 	 ctx->IndirectTriangles |= (DD_TRI_SW_RASTERIZE|DD_QUAD_SW_RASTERIZE);
    } 
-   else if (i810Ctx->renderindex)
+   else if (imesa->renderindex)
    {
-      i810Ctx->renderindex  = 0;
-      i810Ctx->PointsFunc   = points_tab[0]; 
-      i810Ctx->LineFunc     = line_tab[0];
-      i810Ctx->TriangleFunc = tri_tab[0];
-      i810Ctx->QuadFunc     = quad_tab[0];
+      imesa->renderindex  = 0;
+      imesa->PointsFunc   = points_tab[0]; 
+      imesa->LineFunc     = line_tab[0];
+      imesa->TriangleFunc = tri_tab[0];
+      imesa->QuadFunc     = quad_tab[0];
    }
 
-   if (MESA_VERBOSE&VERBOSE_DRIVER) {
+   if (I810_DEBUG&DEBUG_VERBOSE_API) {
       gl_print_tri_caps("tricaps", ctx->TriangleCaps);
-      i810PrintRenderState("i810: Render state", i810Ctx->renderindex);
+      i810PrintRenderState("i810: Render state", imesa->renderindex);
    }
 }
 

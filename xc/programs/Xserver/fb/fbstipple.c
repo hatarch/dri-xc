@@ -21,9 +21,61 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  */
-/* $XFree86: xc/programs/Xserver/fb/fbstipple.c,v 1.1 1999/11/19 13:53:46 hohndel Exp $ */
+/* $XFree86: xc/programs/Xserver/fb/fbstipple.c,v 1.5 2000/02/14 19:20:31 dawes Exp $ */
 
 #include "fb.h"
+
+#ifndef FBNOPIXADDR
+/*
+ * This is a slight abuse of the preprocessor to generate repetitive
+ * code, the idea is to generate code for each case of a copy-mode
+ * transparent stipple
+ */
+#define LaneCases1(c,a)	    case c: while (n--) { FbLaneCase(c,a); a++; } break;
+#define LaneCases2(c,a)	    LaneCases1(c,a) LaneCases1(c+1,a)
+#define LaneCases4(c,a)	    LaneCases2(c,a) LaneCases2(c+2,a)
+#define LaneCases8(c,a)	    LaneCases4(c,a) LaneCases4(c+4,a)
+#define LaneCases16(c,a)    LaneCases8(c,a) LaneCases8(c+8,a)
+#define LaneCases32(c,a)    LaneCases16(c,a) LaneCases16(c+16,a)
+#define LaneCases64(c,a)    LaneCases32(c,a) LaneCases32(c+32,a)
+#define LaneCases128(c,a)   LaneCases64(c,a) LaneCases64(c+64,a)
+#define LaneCases256(c,a)   LaneCases128(c,a) LaneCases128(c+128,a)
+    
+#if FB_SHIFT == 6
+#define LaneCases(a)	    LaneCases256(0,a)
+#endif
+    
+#if FB_SHIFT == 5
+#define LaneCases(a)	    LaneCases16(0,a)
+#endif
+							   
+/*
+ * Repeat a transparent stipple across a scanline n times
+ */
+
+void
+fbTransparentSpan (FbBits   *dst,
+		   FbBits   stip,
+		   FbBits   fgxor,
+		   int	    n)
+{
+    FbStip  s;
+
+    s  = ((FbStip) (stip      ) & 0x01);
+    s |= ((FbStip) (stip >>  8) & 0x02);
+    s |= ((FbStip) (stip >> 16) & 0x04);
+    s |= ((FbStip) (stip >> 24) & 0x08);
+#if FB_SHIFT > 5
+    s |= ((FbStip) (stip >> 32) & 0x10);
+    s |= ((FbStip) (stip >> 40) & 0x20);
+    s |= ((FbStip) (stip >> 48) & 0x40);
+    s |= ((FbStip) (stip >> 56) & 0x80);
+#endif
+    switch (s) {
+	LaneCases(dst);
+    }
+}
+#endif
 
 void
 fbEvenStipple (FbBits	*dst,
@@ -35,6 +87,7 @@ fbEvenStipple (FbBits	*dst,
 	       int	height,
 
 	       FbStip	*stip,
+	       FbStride	stipStride,
 	       int	stipHeight,
 
 	       FbBits	fgand,
@@ -52,6 +105,16 @@ fbEvenStipple (FbBits	*dst,
     int		rot, stipX, stipY;
     int		pixelsPerDst;
     const FbBits    *fbBits;
+    Bool	transparent;
+    int		startbyte, endbyte;
+    
+    /*
+     * Check for a transparent stipple (stencil)
+     */
+    transparent = FALSE;
+    if (dstBpp >= 8 &&
+	fgand == 0 && bgand == FB_ALLONES && bgxor == 0)
+	transparent = TRUE;
     
     pixelsPerDst = FB_UNIT / dstBpp;
     /*
@@ -59,7 +122,9 @@ fbEvenStipple (FbBits	*dst,
      */
     dst += dstX >> FB_SHIFT;
     dstX &= FB_MASK;
-    FbMaskBits(dstX, width, startmask, nmiddle, endmask);
+    FbMaskBitsBytes (dstX, width, fgand == 0 && bgand == 0,
+		     startmask, startbyte, nmiddle, endmask, endbyte);
+		     
     if (startmask)
 	dstStride--;
     dstStride -= nmiddle;
@@ -68,9 +133,9 @@ fbEvenStipple (FbBits	*dst,
     /*
      * Compute stip start scanline and rotation parameters
      */
-    stipEnd = stip + 2 * stipHeight;
+    stipEnd = stip + stipStride * stipHeight;
     modulus (- yRot, stipHeight, stipY);
-    s = stip + 2 * stipY;
+    s = stip + stipStride * stipY;
     modulus (- xRot, FB_UNIT, stipX);
     rot = stipX;
     
@@ -87,7 +152,7 @@ fbEvenStipple (FbBits	*dst,
 	 * Extract stipple bits for this scanline;
 	 */
 	bits = *s;
-	s += 2;
+	s += stipStride;
 	if (s == stipEnd)
 	    s = stip;
 #if FB_UNIT > 32
@@ -100,29 +165,48 @@ fbEvenStipple (FbBits	*dst,
 	 * Rotate into position and compute reduced rop values
 	 */
 	mask = FbRotLeft(mask, rot);
-	and = fgand & mask | bgand & ~mask;
-	xor = fgxor & mask | bgxor & ~mask;
+	and = (fgand & mask) | (bgand & ~mask);
+	xor = (fgxor & mask) | (bgxor & ~mask);
 	
-	/*
-	 * Fill scanline
-	 */
-	if (startmask)
+#ifndef FBNOPIXADDR
+	if (transparent)
 	{
-	    *dst = FbDoMaskRRop(*dst, and, xor, startmask);
-	    dst++;
-	}
-	n = nmiddle;
-	if (!and)
-	    while (n--)
-		*dst++ = xor;
-	else
-	    while (n--)
+	    if (startmask)
 	    {
-		*dst = FbDoRRop (*dst, and, xor);
+		fbTransparentSpan(dst, mask&startmask, fgxor, 1);
 		dst++;
 	    }
-	if (endmask)
-	    *dst = FbDoMaskRRop (*dst, and, xor, endmask);
+	    fbTransparentSpan (dst, mask, fgxor, nmiddle);
+	    dst += nmiddle;
+	    if (endmask)
+		fbTransparentSpan(dst, mask&endmask, fgxor, 1);
+	}
+	else
+#endif
+	{
+	    /*
+	     * Fill scanline
+	     */
+	    if (startmask)
+	    {
+		FbDoLeftMaskByteRRop (dst, startbyte, startmask, and, xor);
+		dst++;
+	    }
+	    n = nmiddle;
+	    if (!and)
+		while (n--)
+		    *dst++ = xor;
+	    else
+	    {
+		while (n--)
+		{
+		    *dst = FbDoRRop (*dst, and, xor);
+		    dst++;
+		}
+	    }
+	    if (endmask)
+		FbDoRightMaskByteRRop(dst, endbyte, endmask, and, xor);
+	}
 	dst += dstStride;
     }
 }
@@ -205,6 +289,7 @@ fbStipple (FbBits	*dst,
 	   FbStride	stipStride,
 	   int		stipWidth,
 	   int		stipHeight,
+	   Bool		even,
 
 	   FbBits	fgand,
 	   FbBits	fgxor,
@@ -214,9 +299,9 @@ fbStipple (FbBits	*dst,
 	   int		xRot,
 	   int		yRot)
 {
-    if (FbEvenStip (stipWidth, dstBpp))
+    if (even)
 	fbEvenStipple (dst, dstStride, dstX, dstBpp, width, height,
-		       stip, stipHeight,
+		       stip, stipStride, stipHeight,
 		       fgand, fgxor, bgand, bgxor, xRot, yRot);
     else
 	fbOddStipple (dst, dstStride, dstX, dstBpp, width, height,

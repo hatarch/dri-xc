@@ -26,7 +26,7 @@
    OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
    SUCH DAMAGE.
 
-   Major Release ID: X-TrueType Server Version 1.2 [Aoi MATSUBARA Release 2]
+   Major Release ID: X-TrueType Server Version 1.3 [Aoi MATSUBARA Release 3]
 
 Notice===
 
@@ -60,8 +60,7 @@ typedef enum
 {
     CP437,
     CP850,
-    CP1252,
- /* CP1256 moved to ARABIC directory */
+    CP1252
 } CharSetMagic;
 
 static CharSetRelation const charSetRelations[] = {
@@ -69,6 +68,7 @@ static CharSetRelation const charSetRelations[] = {
     { "ibm",       NULL,        "cp850",  CP850,  { 0x00, 0xff, 0, 0, 0x20 } },
     { "microsoft", NULL,       "cp1252", CP1252,  { 0x00, 0xff, 0, 0, 0x20 } },
     { "ansi",      NULL,            "0", CP1252,  { 0x00, 0xff, 0, 0, 0x20 } },
+    { "microsoft", NULL,       "win3.1", CP1252,  { 0x00, 0xff, 0, 0, 0x20 } },
     { "microsoft", NULL, "fontspecific", CP1252,  { 0x00, 0xff, 0, 0, 0x20 } },
     { "misc",      NULL, "fontspecific", CP1252,  { 0x00, 0xff, 0, 0, 0x20 } },
     { NULL, NULL, NULL, 0, { 0, 0, 0, 0, 0 } }

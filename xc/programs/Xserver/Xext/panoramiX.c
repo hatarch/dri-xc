@@ -19,7 +19,7 @@
 *   or  in  FAR 52.227-19, as applicable.                       *
 *                                                               *
 *****************************************************************/
-/* $XFree86: xc/programs/Xserver/Xext/panoramiX.c,v 3.12 1999/09/25 14:36:43 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/Xext/panoramiX.c,v 3.15 2000/01/22 01:59:03 mvojkovi Exp $ */
 
 #define NEED_REPLIES
 #include <stdio.h>
@@ -36,15 +36,12 @@
 #include "window.h"
 #include "windowstr.h"
 #include "pixmapstr.h"
-#if 0
-#include <sys/workstation.h>
-#include <X11/Xserver/ws.h> 
-#endif
 #include "panoramiX.h"
 #include "panoramiXproto.h"
 #include "panoramiXsrv.h"
 #include "globals.h"
 #include "servermd.h"
+#include "resource.h"
 
 static unsigned char PanoramiXReqCode = 0;
 /*
@@ -56,20 +53,9 @@ int 		PanoramiXPixHeight = 0;
 int 		PanoramiXNumScreens = 0;
 
 PanoramiXData 	*panoramiXdataPtr = NULL;
-PanoramiXWindow *PanoramiXWinRoot = NULL;
-PanoramiXGC 	*PanoramiXGCRoot = NULL;
-PanoramiXCmap 	*PanoramiXCmapRoot = NULL;
-PanoramiXPmap 	*PanoramiXPmapRoot = NULL;
 
-/*
- * Free list flags added as pre-test before running through list to free ids
- */
-Bool PanoramiXWinRootFreeable = FALSE;
-Bool PanoramiXGCRootFreeable = FALSE;
-Bool PanoramiXCmapRootFreeable = FALSE;
-Bool PanoramiXPmapRootFreeable = FALSE;
 
-RegionRec   	PanoramiXScreenRegion[MAXSCREENS];
+RegionRec   	PanoramiXScreenRegion;
 
 int		PanoramiXNumDepths;
 DepthPtr	PanoramiXDepths;
@@ -77,6 +63,12 @@ int		PanoramiXNumVisuals;
 VisualPtr	PanoramiXVisuals;
 /* We support at most 256 visuals */
 XID		PanoramiXVisualTable[256][MAXSCREENS];
+
+unsigned long XRC_DRAWABLE;
+unsigned long XRT_WINDOW;
+unsigned long XRT_PIXMAP;
+unsigned long XRT_GC;
+unsigned long XRT_COLORMAP;
 
 
 int (* SavedProcVector[256]) ();
@@ -95,11 +87,6 @@ static void PanoramiXResetProc(ExtensionEntry*);
  */
 
 extern int SProcPanoramiXDispatch();
-extern WindowPtr *WindowTable;
-#if 0
-extern ScreenArgsRec screenArgs[MAXSCREENS];
-#endif
-extern int defaultBackingStore;
 extern char *ConnectionInfo;
 extern int connBlockScreenStart;
 extern int (* ProcVector[256]) ();
@@ -115,11 +102,10 @@ int PanoramiXChangeSaveSet(), 	PanoramiXReparentWindow();
 int PanoramiXMapWindow(), 	PanoramiXMapSubwindows();
 int PanoramiXUnmapWindow(), 	PanoramiXUnmapSubwindows();
 int PanoramiXConfigureWindow(), PanoramiXCirculateWindow();
-int PanoramiXGetGeometry(), 	PanoramiXChangeProperty();
-int PanoramiXDeleteProperty(), 	PanoramiXSendEvent();
+int PanoramiXGetGeometry();	
 int PanoramiXCreatePixmap(), 	PanoramiXFreePixmap();
 int PanoramiXCreateGC(), 	PanoramiXChangeGC();
-int PanoramiXCopyGC();
+int PanoramiXCopyGC(),		PanoramiXCopyColormapAndFree();
 int PanoramiXSetDashes(), 	PanoramiXSetClipRectangles();
 int PanoramiXFreeGC(), 		PanoramiXClearToBackground();
 int PanoramiXCopyArea(),	PanoramiXCopyPlane();
@@ -133,8 +119,9 @@ int PanoramiXImageText8(),	PanoramiXImageText16();
 int PanoramiXCreateColormap(),	PanoramiXFreeColormap();
 int PanoramiXInstallColormap(),	PanoramiXUninstallColormap();
 int PanoramiXAllocColor(),	PanoramiXAllocNamedColor();
-int PanoramiXAllocColorCells();
+int PanoramiXAllocColorCells(),	PanoramiXStoreNamedColor();
 int PanoramiXFreeColors(), 	PanoramiXStoreColors();
+int PanoramiXAllocColorPlanes();
 
 static int PanoramiXGCIndex = -1;
 static int PanoramiXScreenIndex = -1;
@@ -185,6 +172,7 @@ XineramaCloseScreen (int i, ScreenPtr pScreen)
     pScreen->CreateGC = pScreenPriv->CreateGC;
 
     REGION_UNINIT(pScreen, &XineramaScreenRegions[pScreen->myNum]);
+    REGION_UNINIT(pScreen, &PanoramiXScreenRegion);
 
     xfree ((pointer) pScreenPriv);
 
@@ -312,6 +300,7 @@ XineramaCopyGC (
     (*pGCDst->funcs->CopyGC) (pGCSrc, mask, pGCDst);
     Xinerama_GC_FUNC_EPILOGUE (pGCDst);
 }
+
 static void
 XineramaChangeClip (
     GCPtr   pGC,
@@ -342,6 +331,81 @@ XineramaDestroyClip(GCPtr pGC)
 
 
 
+static int
+XineramaDeleteResource(pointer data, XID id)
+{
+    xfree(data);
+    return 1;
+}
+
+
+static Bool 
+XineramaFindIDOnAnyScreen(pointer resource, XID id, pointer privdata)
+{
+    PanoramiXRes *res = (PanoramiXRes*)resource;
+    int j;
+
+    FOR_NSCREENS(j) 
+	if(res->info[j].id == *((XID*)privdata)) return TRUE;
+    
+    return FALSE;
+}
+
+PanoramiXRes *
+PanoramiXFindIDOnAnyScreen(RESTYPE type, XID id)
+{
+    return LookupClientResourceComplex(clients[CLIENT_ID(id)], type,
+		XineramaFindIDOnAnyScreen, &id);
+}
+
+typedef struct {
+   int screen;
+   int id;
+} PanoramiXSearchData; 
+
+
+static Bool 
+XineramaFindIDByScrnum(pointer resource, XID id, pointer privdata)
+{
+    PanoramiXRes *res = (PanoramiXRes*)resource;
+    PanoramiXSearchData *data = (PanoramiXSearchData*)privdata;
+    
+    return (res->info[data->screen].id == data->id);
+}
+
+PanoramiXRes *
+PanoramiXFindIDByScrnum(RESTYPE type, XID id, int screen)
+{
+    PanoramiXSearchData data;
+
+    if(!screen) 
+	return LookupIDByType(id, type);
+
+    data.screen = screen;
+    data.id = id;
+
+    return LookupClientResourceComplex(clients[CLIENT_ID(id)], type,
+		XineramaFindIDByScrnum, &data);
+}
+
+WindowPtr
+PanoramiXChangeWindow(int ScrnNum, WindowPtr pWin)
+{
+    int num = pWin->drawable.pScreen->myNum;
+
+    if(num != ScrnNum) {
+	PanoramiXRes	*win;
+
+	win = PanoramiXFindIDByScrnum(XRT_WINDOW, pWin->drawable.id, num);
+
+        if (win) 
+           pWin = (WindowPtr) LookupIDByType(win->info[ScrnNum].id, RT_WINDOW);
+    }
+  
+    return pWin;
+}
+
+
 /*
  *	PanoramiXExtensionInit():
  *		Called from InitExtensions in main().  
@@ -356,6 +420,7 @@ void PanoramiXExtensionInit(int argc, char *argv[])
     ExtensionEntry 	*extEntry, *AddExtension();
     ScreenPtr		pScreen;
     PanoramiXScreenPtr	pScreenPriv;
+    int			w, h;
     
     if (noPanoramiXExtension) 
 	return;
@@ -383,17 +448,12 @@ void PanoramiXExtensionInit(int argc, char *argv[])
 	 *	run in non-PanoramiXeen mode.
 	 */
 
-	panoramiXdataPtr = (PanoramiXData *) Xcalloc(PanoramiXNumScreens * sizeof(PanoramiXData));
-	PanoramiXWinRoot = (PanoramiXWindow *) Xcalloc(sizeof(PanoramiXWindow));
-	PanoramiXGCRoot  =  (PanoramiXGC *) Xcalloc(sizeof(PanoramiXGC));
-	PanoramiXCmapRoot = (PanoramiXCmap *) Xcalloc(sizeof(PanoramiXCmap));
-	PanoramiXPmapRoot = (PanoramiXPmap *) Xcalloc(sizeof(PanoramiXPmap));
-	BREAK_IF(!(panoramiXdataPtr && PanoramiXWinRoot && PanoramiXGCRoot &&
-		   PanoramiXCmapRoot && PanoramiXPmapRoot));
+	panoramiXdataPtr = (PanoramiXData *) 
+		xcalloc(PanoramiXNumScreens, sizeof(PanoramiXData));
 
+        BREAK_IF(!panoramiXdataPtr);
 	BREAK_IF((PanoramiXGCIndex = AllocateGCPrivateIndex()) < 0);
 	BREAK_IF((PanoramiXScreenIndex = AllocateScreenPrivateIndex()) < 0);
-
 	
 	for (i = 0; i < PanoramiXNumScreens; i++) {
 	   pScreen = screenInfo.screens[i];
@@ -418,6 +478,14 @@ void PanoramiXExtensionInit(int argc, char *argv[])
 	   pScreen->CloseScreen = XineramaCloseScreen;
 	}
 
+	XRC_DRAWABLE = CreateNewResourceClass();
+	XRT_WINDOW = CreateNewResourceType(XineramaDeleteResource) | 
+						XRC_DRAWABLE;
+	XRT_PIXMAP = CreateNewResourceType(XineramaDeleteResource) | 
+						XRC_DRAWABLE;
+	XRT_GC = CreateNewResourceType(XineramaDeleteResource);
+	XRT_COLORMAP = CreateNewResourceType(XineramaDeleteResource);
+
 	panoramiXGeneration = serverGeneration;
 	success = TRUE;
     }
@@ -427,7 +495,9 @@ void PanoramiXExtensionInit(int argc, char *argv[])
 	ErrorF("%s Extension failed to initialize\n", PANORAMIX_PROTOCOL_NAME);
 	return;
     }
-       
+  
+
+    REGION_INIT(pScreen, &PanoramiXScreenRegion, NullBox, 1);
     for (i = 0; i < PanoramiXNumScreens; i++) {
 	BoxRec TheBox;
 
@@ -442,6 +512,22 @@ void PanoramiXExtensionInit(int argc, char *argv[])
 	TheBox.y2 = TheBox.y1 + panoramiXdataPtr[i].height;
 
 	REGION_INIT(pScreen, &XineramaScreenRegions[i], &TheBox, 1);
+	REGION_UNION(pScreen, &PanoramiXScreenRegion, &PanoramiXScreenRegion,
+						&XineramaScreenRegions[i]);
+    }
+    
+
+    PanoramiXPixWidth = panoramiXdataPtr[0].x + panoramiXdataPtr[0].width;	
+    PanoramiXPixHeight = panoramiXdataPtr[0].y + panoramiXdataPtr[0].height;
+
+    for (i = 1; i < PanoramiXNumScreens; i++) {
+	w = panoramiXdataPtr[i].x + panoramiXdataPtr[i].width;
+	h = panoramiXdataPtr[i].y + panoramiXdataPtr[i].height;
+
+	if(PanoramiXPixWidth < w) 
+	    PanoramiXPixWidth = w;	
+	if(PanoramiXPixHeight < h) 
+	    PanoramiXPixHeight = h;	
     }
 
     /*
@@ -464,9 +550,6 @@ void PanoramiXExtensionInit(int argc, char *argv[])
     ProcVector[X_ConfigureWindow] = PanoramiXConfigureWindow;
     ProcVector[X_CirculateWindow] = PanoramiXCirculateWindow;
     ProcVector[X_GetGeometry] = PanoramiXGetGeometry;
-    ProcVector[X_ChangeProperty] = PanoramiXChangeProperty;
-    ProcVector[X_DeleteProperty] = PanoramiXDeleteProperty;
-    ProcVector[X_SendEvent] = PanoramiXSendEvent;
     ProcVector[X_CreatePixmap] = PanoramiXCreatePixmap;
     ProcVector[X_FreePixmap] = PanoramiXFreePixmap;
     ProcVector[X_CreateGC] = PanoramiXCreateGC;
@@ -494,13 +577,16 @@ void PanoramiXExtensionInit(int argc, char *argv[])
     ProcVector[X_ImageText16] = PanoramiXImageText16;
     ProcVector[X_CreateColormap] = PanoramiXCreateColormap;
     ProcVector[X_FreeColormap] = PanoramiXFreeColormap;
+    ProcVector[X_CopyColormapAndFree] = PanoramiXCopyColormapAndFree;
     ProcVector[X_InstallColormap] = PanoramiXInstallColormap;
     ProcVector[X_UninstallColormap] = PanoramiXUninstallColormap;
     ProcVector[X_AllocColor] = PanoramiXAllocColor;
     ProcVector[X_AllocNamedColor] = PanoramiXAllocNamedColor;
     ProcVector[X_AllocColorCells] = PanoramiXAllocColorCells;
+    ProcVector[X_AllocColorPlanes] = PanoramiXAllocColorPlanes;    
     ProcVector[X_FreeColors] = PanoramiXFreeColors;
     ProcVector[X_StoreColors] = PanoramiXStoreColors;    
+    ProcVector[X_StoreNamedColor] = PanoramiXStoreNamedColor;    
 
     return;
 }
@@ -606,22 +692,8 @@ Bool PanoramiXCreateConnectionBlock(void)
     old_width = root->pixWidth;
     old_height = root->pixHeight;
 
-
-    root->pixWidth = panoramiXdataPtr[0].x + panoramiXdataPtr[0].width;	
-    root->pixHeight = panoramiXdataPtr[0].y + panoramiXdataPtr[0].height;
-
-    for (i = 1; i < PanoramiXNumScreens; i++) {
-	PanoramiXPixWidth = panoramiXdataPtr[i].x + panoramiXdataPtr[i].width;
-	PanoramiXPixHeight = panoramiXdataPtr[i].y + panoramiXdataPtr[i].height;
-
-	if(PanoramiXPixWidth > root->pixWidth) 
-	    root->pixWidth = PanoramiXPixWidth;	
-	if(PanoramiXPixHeight > root->pixHeight) 
-	    root->pixHeight = PanoramiXPixHeight;	
-    }
-
-    PanoramiXPixWidth = root->pixWidth;
-    PanoramiXPixHeight = root->pixHeight;
+    root->pixWidth = PanoramiXPixWidth;
+    root->pixHeight = PanoramiXPixHeight;
     width_mult = root->pixWidth / old_width;
     height_mult = root->pixHeight / old_height;
     root->mmWidth *= width_mult;
@@ -629,50 +701,13 @@ Bool PanoramiXCreateConnectionBlock(void)
     return TRUE;
 }
 
-extern 
-Bool PanoramiXCreateScreenRegion(WindowPtr pWin)
-{
-   ScreenPtr   pScreen;
-   BoxRec      box;
-   int         i;
-   Bool	       ret = FALSE;
-   
-   pScreen = pWin->drawable.pScreen;
-   for (i = 0; i < PanoramiXNumScreens; i++) {
-        box.x1 = 0 - panoramiXdataPtr[i].x;
-        box.x2 = box.x1 + PanoramiXPixWidth;
-        box.y1 = 0 - panoramiXdataPtr[i].y;
-        box.y2 = box.y1 + PanoramiXPixHeight;
-        REGION_INIT(pScreen, &PanoramiXScreenRegion[i], &box, 1);
-        ret = REGION_NOTEMPTY(pScreen, &PanoramiXScreenRegion[i]);
-        if (!ret) break;
-   }
-   return ret;
-}
-
-extern
-void PanoramiXDestroyScreenRegion(WindowPtr pWin)
-{
-   ScreenPtr   pScreen;
-   int         i;
-
-   pScreen = pWin->drawable.pScreen;
-   for (i = 0; i < PanoramiXNumScreens; i++) 
-        REGION_DESTROY(pScreen, &PanoramiXScreenRegion[i]);
-}
-
-/* 
- *  Assign the Root window and colormap ID's in the PanoramiXScreen Root
- *  linked lists. Note: WindowTable gets setup in dix_main by 
- *  InitRootWindow, and GlobalScrInfo is screenInfo which gets setup
- *  by InitOutput.
- */
 extern
 void PanoramiXConsolidate(void)
 {
     int 	i, j, k, l;
     VisualPtr   pVisual, pVisual2;
     ScreenPtr   pScreen, pScreen2;
+    PanoramiXRes *root, *defmap;
 
     /* initialize the visual table */
     for (i = 0; i < 256; i++) {
@@ -766,10 +801,19 @@ void PanoramiXConsolidate(void)
 	}
     } 
 
+
+    root = (PanoramiXRes *) xalloc(sizeof(PanoramiXRes));
+    root->type = XRT_WINDOW;
+    defmap = (PanoramiXRes *) xalloc(sizeof(PanoramiXRes));
+    defmap->type = XRT_COLORMAP;
+
     for (i =  0; i < PanoramiXNumScreens; i++) {
-	PanoramiXWinRoot->info[i].id = WindowTable[i]->drawable.id;
-	PanoramiXCmapRoot->info[i].id = (screenInfo.screens[i])->defColormap;
+	root->info[i].id = WindowTable[i]->drawable.id;
+	defmap->info[i].id = (screenInfo.screens[i])->defColormap;
     }
+
+    AddResource(root->info[0].id, XRT_WINDOW, root);
+    AddResource(defmap->info[0].id, XRT_COLORMAP, defmap);
 }
 
 
@@ -781,30 +825,12 @@ void PanoramiXConsolidate(void)
 static void PanoramiXResetProc(ExtensionEntry* extEntry)
 {
     int		i;
-    PanoramiXList *pPanoramiXList;
-    PanoramiXList *tempList;
 
-    for (pPanoramiXList = PanoramiXPmapRoot; pPanoramiXList; pPanoramiXList = tempList){
-	tempList = pPanoramiXList->next;
-	Xfree(pPanoramiXList);
-    }
-    for (pPanoramiXList = PanoramiXCmapRoot; pPanoramiXList; pPanoramiXList = tempList){
-	tempList = pPanoramiXList->next;
-	Xfree(pPanoramiXList);
-    }
-    for (pPanoramiXList = PanoramiXGCRoot; pPanoramiXList; pPanoramiXList = tempList) {
-	tempList = pPanoramiXList->next;
-	Xfree(pPanoramiXList);
-    }
-    for (pPanoramiXList = PanoramiXWinRoot; pPanoramiXList; pPanoramiXList = tempList) {
-	tempList = pPanoramiXList->next;
-	Xfree(pPanoramiXList);
-    }
     screenInfo.numScreens = PanoramiXNumScreens;
     for (i = 256; i--; )
 	ProcVector[i] = SavedProcVector[i];
-    Xfree(panoramiXdataPtr);
-    
+
+    Xfree(panoramiXdataPtr);    
 }
 
 
@@ -909,14 +935,7 @@ ProcPanoramiXGetScreenSize(ClientPtr client)
 }
 
 
-void PrintList(PanoramiXList *head)
-{
-    int i = 0;
 
-    for (; head; i++, head = head->next)
-	fprintf(stderr, "%2d  next = 0x%010lx,   id[0] = 0x%08x,   id[1] = 0x%08x\n",
-	    i, head->next, head->info[0].id, head->info[1].id);
-}
 static int
 ProcPanoramiXDispatch (ClientPtr client)
 {   REQUEST(xReq);
