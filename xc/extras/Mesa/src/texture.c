@@ -2691,7 +2691,7 @@ void gl_texture_pixels( GLcontext *ctx, GLuint texUnit, GLuint n,
          }
 
          /* fetch texture images from device driver, if needed */
-         {
+         if (ctx->Driver.GetTexImage) {
             static const GLenum targets[] = {
                GL_TEXTURE_1D,
                GL_TEXTURE_2D,
