@@ -63,7 +63,7 @@ void dmxConfigStoreDisplay(const char *display)
     if (!dmxConfigCmd.displays) dmxConfigCmd.displays = entry;
     else {
         DMXConfigList *pt;
-        for (pt = dmxConfigCmd.displays; pt->next; pt++);
+        for (pt = dmxConfigCmd.displays; pt->next; pt = pt->next);
         if (!pt)
             dmxLog(dmxFatal, "dmxConfigStoreDisplay: end of list non-NULL\n");
         pt->next = entry;
@@ -78,7 +78,7 @@ void dmxConfigStoreInput(const char *input)
     if (!dmxConfigCmd.inputs) dmxConfigCmd.inputs = entry;
     else {
         DMXConfigList *pt;
-        for (pt = dmxConfigCmd.inputs; pt->next; pt++);
+        for (pt = dmxConfigCmd.inputs; pt->next; pt = pt->next);
         if (!pt)
             dmxLog(dmxFatal, "dmxConfigStoreInput: end of list non-NULL\n");
         pt->next = entry;
