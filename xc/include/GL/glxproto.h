@@ -36,7 +36,7 @@
 ** compliant with the OpenGL(R) version 1.2.1 Specification.
 */
 
-#include "glxmd.h"
+#include "GL/glxmd.h"
 
 /*****************************************************************************/
 

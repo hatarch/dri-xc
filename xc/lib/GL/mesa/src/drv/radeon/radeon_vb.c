@@ -88,7 +88,7 @@ do {									\
    }									\
 } while (0)
 
-#if USE_RHW2
+#ifdef USE_RHW2
 
 #define TEX1_4								\
 do {									\
