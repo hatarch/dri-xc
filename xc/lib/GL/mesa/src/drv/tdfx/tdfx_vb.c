@@ -11,7 +11,6 @@
 #include "tdfx_context.h"
 #include "tdfx_vb.h"
 
-#include "stages.h"
 #include "mem.h"
 
 
@@ -112,11 +111,6 @@ static void name( struct vertex_buffer *VB, GLuint start, GLuint end )	\
    (void) sScale1; (void) tScale1;					\
 									\
    if (0) fprintf(stderr, "%s\n", __FUNCTION__);			\
-									\
-   gl_import_client_data( VB, VB->ctx->RenderFlags,			\
-			  (VB->ClipOrMask				\
-			   ? VEC_WRITABLE | VEC_GOOD_STRIDE		\
-			   : VEC_GOOD_STRIDE) );			\
 									\
    tc0 = VB->TexCoordPtr[fxMesa->tmu_source[0]]->data;			\
    tc1 = VB->TexCoordPtr[fxMesa->tmu_source[1]]->data;			\

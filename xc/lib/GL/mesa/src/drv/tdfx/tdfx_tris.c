@@ -13,6 +13,7 @@
 
 #include "pipeline.h"
 #include "vbindirect.h"
+#include "stages.h"
 
 static struct {
    points_func		points;
@@ -231,14 +232,28 @@ do {								\
 static void tdfxDDRenderEltsRaw( struct vertex_buffer *VB ) 
 {
    GLcontext *ctx = VB->ctx;
+   tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
    struct vertex_buffer *OldVB = ctx->VB;
    GLenum prim = ctx->CVA.elt_mode;
    GLuint nr = VB->EltPtr->count;
    render_func func = tdfx_render_tab_elts[prim];
+   GLuint p = 0;
+
+   gl_import_client_data( VB, ctx->RenderFlags,
+			  (VB->ClipOrMask 
+			   ? VEC_WRITABLE|VEC_GOOD_STRIDE
+			   : VEC_GOOD_STRIDE));
 
    ctx->VB = VB;
    ctx->Driver.RenderStart( ctx );
-   func( VB, 0, nr, 0 );
+
+   BEGIN_CLIP_LOOP_LOCKED( fxMesa );
+   do {
+      func( VB, 0, nr, 0 );
+   } while ( ctx->Driver.MultipassFunc &&
+	     ctx->Driver.MultipassFunc( VB, ++p ) );
+   END_CLIP_LOOP_LOCKED( fxMesa );
+
    ctx->Driver.RenderFinish( ctx );
    ctx->VB = OldVB;
 }
