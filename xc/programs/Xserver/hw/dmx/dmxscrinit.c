@@ -1,6 +1,6 @@
 /* $XFree86$ */
 /*
- * Copyright 2001 Red Hat Inc., Durham, North Carolina.
+ * Copyright 2001,2002 Red Hat Inc., Durham, North Carolina.
  *
  * All Rights Reserved.
  *
@@ -37,6 +37,8 @@
 #include "dmxshadow.h"
 #include "dmxscrinit.h"
 #include "dmxcursor.h"
+#include "dmxgc.h"
+#include "dmxwindow.h"
 
 #include "fb.h"
 #include "mipointer.h"
@@ -45,6 +47,10 @@
 extern Bool dmxCloseScreen(int index, ScreenPtr pScreen);
 static Bool dmxSaveScreen(ScreenPtr pScreen, int what);
 
+static int dmxGeneration;
+
+int dmxGCPrivateIndex;
+int dmxWinPrivateIndex;
 
 Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
 {
@@ -55,9 +61,32 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
     DMXScreenInfo *dmxScreen = &dmxScreens[index];
     int interval, preferBlanking, allowExposures; 
 
-    dmxScreen->shadow = shadowAlloc(dmxScreen->width,
-				    dmxScreen->height,
-				    dmxScreen->bpp);
+    if (dmxGeneration != serverGeneration) {
+	/* Allocate GC private index */
+	dmxGCPrivateIndex = AllocateGCPrivateIndex();
+	if (dmxGCPrivateIndex == -1)
+	    return FALSE;
+
+	/* Allocate window private index */
+	dmxWinPrivateIndex = AllocateWindowPrivateIndex();
+	if (dmxWinPrivateIndex == -1)
+	    return FALSE;
+
+	dmxGeneration = serverGeneration;
+    }
+
+    if (dmxShadowFB) {
+	dmxScreen->shadow = shadowAlloc(dmxScreen->width,
+					dmxScreen->height,
+					dmxScreen->bpp);
+    } else {
+	/* KEM: This is temporary for debugging only */
+	dmxScreen->shadow = shadowAlloc(dmxScreen->width,
+					dmxScreen->height,
+					dmxScreen->bpp);
+	if (!dmxInitGC(pScreen)) return FALSE;
+	if (!dmxInitWindow(pScreen)) return FALSE;
+    }
 
     /*
      * Initalise the visual types.  miSetVisualTypesAndMasks() requires
@@ -94,7 +123,11 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
     }
 
     fbScreenInit(pScreen,
+#if 1
 		 dmxScreen->shadow,
+#else
+		 dmxShadowFB ? dmxScreen->shadow : NULL,
+#endif
 		 dmxScreen->width,
 		 dmxScreen->height,
 		 75, 75,
@@ -102,7 +135,7 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
 		 dmxScreen->bpp);
     fbPictureInit(pScreen, 0, 0);
 
-    if (!shadowInit(pScreen, dmxShadowUpdateProc, NULL))
+    if (dmxShadowFB && !shadowInit(pScreen, dmxShadowUpdateProc, NULL))
 	return FALSE;
 
     miInitializeBackingStore(pScreen);
@@ -117,10 +150,8 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
     pScreen->whitePixel = dmxScreen->whitePixel;
     pScreen->blackPixel = dmxScreen->blackPixel;
 
-    dmxScreen->CloseScreen = pScreen->CloseScreen;
-    pScreen->CloseScreen = dmxCloseScreen;
-
-    pScreen->SaveScreen = dmxSaveScreen;
+    DMX_WRAP(CloseScreen, dmxCloseScreen, dmxScreen, pScreen);
+    DMX_WRAP(SaveScreen, dmxSaveScreen, dmxScreen, pScreen);
 
     /* Disable the back end screen saver, and force a screen saver reset. */
     XGetScreenSaver(dmxScreen->display, &dmxScreen->savedTimeout, &interval,
@@ -132,7 +163,7 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
 
     /* FIXME */
     mask = CWBackPixel | CWEventMask | CWColormap | CWOverrideRedirect;
-    attribs.background_pixel = dmxScreen->whitePixel;
+    attribs.background_pixel = dmxScreen->blackPixel;
     attribs.event_mask = (ButtonPressMask |
 			  ButtonReleaseMask |
 			  PointerMotionMask |
@@ -163,7 +194,7 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
      * This turns off the cursor by defining a cursor with no visible
      * components.
      */
-    {
+    /* if (dmxShadowFB) */ {
 	char noCursorData[] = {0, 0, 0, 0,
 			       0, 0, 0, 0};
 	Cursor noCursor;
@@ -192,16 +223,39 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
 			      dmxScreen->window,
 			      mask, &gcvals);
 
-    dmxScreen->image =
-	XCreateImage(dmxScreen->display,
-		     dmxScreen->visuals[dmxScreen->defVisualIndex].visual,
-		     dmxScreen->depth,
-		     ZPixmap,
-		     0,
-		     (char *)dmxScreen->shadow,
-		     dmxScreen->width, dmxScreen->height,
-		     dmxScreen->bpp,
-		     PixmapBytePad(dmxScreen->width, dmxScreen->bpp));
+    if (dmxShadowFB) {
+	dmxScreen->image =
+	    XCreateImage(dmxScreen->display,
+			 dmxScreen->visuals[dmxScreen->defVisualIndex].visual,
+			 dmxScreen->depth,
+			 ZPixmap,
+			 0,
+			 (char *)dmxScreen->shadow,
+			 dmxScreen->width, dmxScreen->height,
+			 dmxScreen->bpp,
+			 PixmapBytePad(dmxScreen->width, dmxScreen->bpp));
+    } else {
+	/* Wrap GC functions */
+	DMX_WRAP(CreateGC, dmxCreateGC, dmxScreen, pScreen);
+
+	/* Wrap Window functions */
+	DMX_WRAP(CreateWindow, dmxCreateWindow, dmxScreen, pScreen);
+	DMX_WRAP(DestroyWindow, dmxDestroyWindow, dmxScreen, pScreen);
+	DMX_WRAP(PositionWindow, dmxPositionWindow, dmxScreen, pScreen);
+	DMX_WRAP(ChangeWindowAttributes, dmxChangeWindowAttributes, dmxScreen,
+		 pScreen);
+	DMX_WRAP(RealizeWindow, dmxRealizeWindow, dmxScreen, pScreen);
+	DMX_WRAP(UnrealizeWindow, dmxUnrealizeWindow, dmxScreen, pScreen);
+	DMX_WRAP(RestackWindow, dmxRestackWindow, dmxScreen, pScreen);
+	DMX_WRAP(WindowExposures, dmxWindowExposures, dmxScreen, pScreen);
+	DMX_WRAP(PaintWindowBackground, dmxPaintWindowBackground, dmxScreen,
+		 pScreen);
+	DMX_WRAP(PaintWindowBorder, dmxPaintWindowBorder, dmxScreen, pScreen);
+	DMX_WRAP(CopyWindow, dmxCopyWindow, dmxScreen, pScreen);
+
+	DMX_WRAP(ResizeWindow, dmxResizeWindow, dmxScreen, pScreen);
+	DMX_WRAP(ReparentWindow, dmxReparentWindow, dmxScreen, pScreen);
+    }
 
     if (!fbCreateDefColormap(pScreen))
 	return FALSE;
@@ -221,7 +275,29 @@ Bool dmxCloseScreen(int index, ScreenPtr pScreen)
 		    preferBlanking, allowExposures);
     XSync(dmxScreen->display, False);
 
-    pScreen->CloseScreen = dmxScreen->CloseScreen;
+    if (!dmxShadowFB) {
+	/* Unwrap the pScreen functions */
+	DMX_UNWRAP(CreateGC, dmxScreen, pScreen);
+
+	DMX_UNWRAP(CreateWindow, dmxScreen, pScreen);
+	DMX_UNWRAP(DestroyWindow, dmxScreen, pScreen);
+	DMX_UNWRAP(PositionWindow, dmxScreen, pScreen);
+	DMX_UNWRAP(ChangeWindowAttributes, dmxScreen, pScreen);
+	DMX_UNWRAP(RealizeWindow, dmxScreen, pScreen);
+	DMX_UNWRAP(UnrealizeWindow, dmxScreen, pScreen);
+	DMX_UNWRAP(RestackWindow, dmxScreen, pScreen);
+	DMX_UNWRAP(WindowExposures, dmxScreen, pScreen);
+	DMX_UNWRAP(PaintWindowBackground, dmxScreen, pScreen);
+	DMX_UNWRAP(PaintWindowBorder, dmxScreen, pScreen);
+	DMX_UNWRAP(CopyWindow, dmxScreen, pScreen);
+
+	DMX_UNWRAP(ResizeWindow, dmxScreen, pScreen);
+	DMX_UNWRAP(ReparentWindow, dmxScreen, pScreen);
+    }
+
+    DMX_UNWRAP(SaveScreen, dmxScreen, pScreen);
+
+    DMX_UNWRAP(CloseScreen, dmxScreen, pScreen);
     return pScreen->CloseScreen(index, pScreen);
 }
 

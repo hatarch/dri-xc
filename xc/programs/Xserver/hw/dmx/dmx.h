@@ -1,6 +1,6 @@
 /* $XFree86$ */
 /*
- * Copyright 2001 Red Hat Inc., Durham, North Carolina.
+ * Copyright 2001,2002 Red Hat Inc., Durham, North Carolina.
  *
  * All Rights Reserved.
  *
@@ -51,64 +51,84 @@ typedef enum {
 } PositionType;
 
 typedef struct _DMXScreenInfo {
-    const char *name;           /* Name from command line or config file */
-    int        index;           /* Index into dmxScreens global          */
+    const char   *name;           /* Name from command line or config file */
+    int           index;          /* Index into dmxScreens global          */
     
-    Display    *display;
+    Display      *display;
 
-    Window   window;
-    int      width;
-    int      height;
-    int      depth;
-    int      bpp;
+    Window        window;
+    int           width;
+    int           height;
+    int           depth;
+    int           bpp;
 
-    void    *shadow;
+    void         *shadow;
 
-    XlibGC   gc;
-    XImage  *image;
+    XlibGC        gc;
+    XImage       *image;
 
-    int      numDepths;
-    int     *depths;
+    int           numDepths;
+    int          *depths;
 
-    int      numPixmapFormats;
+    int           numPixmapFormats;
     XPixmapFormatValues *pixmapFormats;
 
-    int      numVisuals;
-    XVisualInfo *visuals;
-    int      defVisualIndex;
+    int           numVisuals;
+    XVisualInfo  *visuals;
+    int           defVisualIndex;
 
-    int      numDefColormaps;
-    Colormap *defColormaps;
+    int           numDefColormaps;
+    Colormap     *defColormaps;
 
-    Pixel    blackPixel;
-    Pixel    whitePixel;
+    Pixel         blackPixel;
+    Pixel         whitePixel;
 
     /* relative layout information */
-    PositionType where;
-    int      whereX;
-    int      whereY;
-    int      whereRefScreen;
+    PositionType  where;
+    int           whereX;
+    int           whereY;
+    int           whereRefScreen;
 
     /* Original screen saver timeout */
-    int      savedTimeout;
+    int           savedTimeout;
 
-    CloseScreenProcPtr CloseScreen;
+    CloseScreenProcPtr             CloseScreen;
+    SaveScreenProcPtr              SaveScreen;
+
+    CreateGCProcPtr                CreateGC;
+
+    CreateWindowProcPtr            CreateWindow;
+    DestroyWindowProcPtr           DestroyWindow;
+    PositionWindowProcPtr          PositionWindow;
+    ChangeWindowAttributesProcPtr  ChangeWindowAttributes;
+    RealizeWindowProcPtr           RealizeWindow;
+    UnrealizeWindowProcPtr         UnrealizeWindow;
+    PostValidateTreeProcPtr        PostValidateTree;
+    WindowExposuresProcPtr         WindowExposures;
+    PaintWindowBackgroundProcPtr   PaintWindowBackground;
+    PaintWindowBorderProcPtr       PaintWindowBorder;
+    CopyWindowProcPtr              CopyWindow;
+
+    ResizeWindowProcPtr            ResizeWindow;
+    ReparentWindowProcPtr          ReparentWindow;
+
+    RestackWindowProcPtr           RestackWindow;
 } DMXScreenInfo;
 
 typedef struct _DMXConsoleInfo {
     const char *name;           /* Name from command line or config file */
-    int        index;           /* Index into dmxScreens global          */
+    int         index;          /* Index into dmxScreens global          */
 
     Display    *display;
-    Window     window;
-    XlibGC     gc;
-    long       eventMask;
+    Window      window;
+    XlibGC      gc;
+    long        eventMask;
 
-    int        width;
-    int        height;
-    double     xScale;
-    double     yScale;
-    int        lastScreen;
+    int         width;
+    int         height;
+    double      xScale;
+    double      yScale;
+    int         lastScreen;
     
     CloseScreenProcPtr CloseScreen;
 } DMXConsoleInfo;
@@ -117,28 +137,40 @@ struct _DMXInputInfo;
 typedef void (*ProcessInputEventsProc)(struct _DMXInputInfo *);
 
 typedef struct _DMXInputInfo {
-    const char             *name; /* Name from command line or config file */
-    int                    index; /* Index into dmxScreens global          */
+    const char             *name;  /* Name from command line or config file */
+    int                     index; /* Index into dmxScreens global          */
 
     Display                *display;
-    Window                 window;
-    int                    width;
-    int                    height;
+    Window                  window;
+    int                     width;
+    int                     height;
     long                   *pEventMask;
-    long                   eventMask;
-    ProcessInputEventsProc processInputEvents;
+    long                    eventMask;
+    ProcessInputEventsProc  processInputEvents;
     DMXScreenInfo          *dmxScreen;
     DMXConsoleInfo         *dmxConsole;
-    int                    initPointerX;
-    int                    initPointerY;
-    int                    lastX;
-    int                    lastY;
+    int                     initPointerX;
+    int                     initPointerY;
+    int                     lastX;
+    int                     lastY;
 } DMXInputInfo;
 
 /* Global variables available to all Xserver/hw/dmx routines. */
-extern int             dmxNumScreens;
+extern int              dmxNumScreens;
 extern DMXScreenInfo   *dmxScreens;
-extern int             dmxNumInputs;
+extern int              dmxNumInputs;
 extern DMXInputInfo    *dmxInputs;
-extern int             dmxNumConsoles;
+extern int              dmxNumConsoles;
 extern DMXConsoleInfo  *dmxConsoles;
+extern int              dmxShadowFB;
+
+#define DMX_WRAP(_entry, _newfunc, _saved, _actual)			\
+do {									\
+    (_saved)->_entry  = (_actual)->_entry;				\
+    (_actual)->_entry = (_newfunc);					\
+} while (0)
+
+#define DMX_UNWRAP(_entry, _saved, _actual)				\
+do {									\
+    (_actual)->_entry = (_saved)->_entry;				\
+} while (0)

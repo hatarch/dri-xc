@@ -1,6 +1,6 @@
 /* $XFree86$ */
 /*
- * Copyright 2001 Red Hat Inc., Durham, North Carolina.
+ * Copyright 2001,2002 Red Hat Inc., Durham, North Carolina.
  *
  * All Rights Reserved.
  *
@@ -51,17 +51,19 @@
 
 /* Global variables available to all Xserver/hw/dmx routines. */
 int             dmxNumScreens;
-DMXScreenInfo   *dmxScreens;
+DMXScreenInfo  *dmxScreens;
 
 int             dmxNumInputs;
-DMXInputInfo    *dmxInputs;
+DMXInputInfo   *dmxInputs;
 
 int             dmxNumConsoles;
-DMXConsoleInfo  *dmxConsoles;
+DMXConsoleInfo *dmxConsoles;
+
+int             dmxShadowFB = TRUE;
 
 /* Access to the X server's connection block -- used to determine which
  * visuals Xinerama ultimately decided to export. */
-extern char     *ConnectionInfo;
+extern char    *ConnectionInfo;
 extern int      connBlockScreenStart;
 
 /* dmxAddInputName adds a display name to the dmxScreens
@@ -455,6 +457,10 @@ void InitOutput(ScreenInfo *pScreenInfo, int argc, char *argv[])
         if (dmxNumScreens) dmxAddInputName(dmxScreens[0].name);
         else               dmxAddInputName("dummy");
     }
+
+    dmxLog(dmxInfo, "Shadow framebuffer support %s\n",
+	   dmxShadowFB ? "enabled" : "disabled");
+
 }
 
 void AbortDDX(void)
@@ -512,6 +518,9 @@ int ddxProcessArgument(int argc, char *argv[], int i)
     } else if (!strcmp(argv[i], "-console")) {
 	if (++i < argc) dmxAddConsoleName(argv[i]);
         return 2;
+    } else if (!strcmp(argv[i], "-noshadowfb")) {
+	dmxShadowFB = FALSE;
+	return 1;
     }
     return 0;
 }
@@ -522,6 +531,7 @@ void ddxUseMsg(void)
     ErrorF("-display string      specify the back end display(s)\n");
     ErrorF("-console string      specify the console display\n");
     ErrorF("-inputfrom string    specify input source\n");
+    ErrorF("-noshadowfb          Disable shadow frame buffer\n");
     ErrorF("\n");
 }
 

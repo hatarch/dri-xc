@@ -13,6 +13,9 @@ SRCS =	dmxinit.c \
 	dmxconsole.c \
 	$(INPUTSRCS) \
 	dmxdpms.c \
+	dmxgc.c \
+	dmxgcops.c \
+	dmxwindow.c \
 	dmxlog.c \
 	dmxpriv.c \
 	stubs.c \
@@ -25,6 +28,9 @@ OBJS =	dmxinit.o \
 	dmxconsole.o \
 	$(INPUTOBJS) \
 	dmxdpms.o \
+	dmxgc.o \
+	dmxgcops.o \
+	dmxwindow.o \
 	dmxlog.o \
 	dmxpriv.o \
 	stubs.o \

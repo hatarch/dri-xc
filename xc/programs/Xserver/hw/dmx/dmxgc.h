@@ -1,0 +1,78 @@
+/* $XFree86$ */
+/*
+ * Copyright 2001,2002 Red Hat Inc., Durham, North Carolina.
+ *
+ * All Rights Reserved.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining
+ * a copy of this software and associated documentation files (the
+ * "Software"), to deal in the Software without restriction, including
+ * without limitation on the rights to use, copy, modify, merge,
+ * publish, distribute, sublicense, and/or sell copies of the Software,
+ * and to permit persons to whom the Software is furnished to do so,
+ * subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice (including the
+ * next paragraph) shall be included in all copies or substantial
+ * portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+ * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+ * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NON-INFRINGEMENT.  IN NO EVENT SHALL RED HAT AND/OR THEIR SUPPLIERS
+ * BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+ * ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+ * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+/*
+ * Authors:
+ *   Kevin E. Martin <kem@redhat.com>
+ *
+ */
+
+#include "gcstruct.h"
+
+typedef struct _dmxGCPriv {
+    GCOps   *ops;
+    GCFuncs *funcs;
+    XlibGC   gc;
+} dmxGCPrivRec, *dmxGCPrivPtr;
+
+
+Bool dmxInitGC(ScreenPtr pScreen);
+
+Bool dmxCreateGC(GCPtr pGC);
+void dmxValidateGC(GCPtr pGC, unsigned long changes, DrawablePtr pDrawable);
+void dmxChangeGC(GCPtr pGC, unsigned long mask);
+void dmxCopyGC(GCPtr pGCSrc, unsigned long changes, GCPtr pGCDst);
+void dmxDestroyGC(GCPtr pGC);
+void dmxChangeClip(GCPtr pGC, int type, pointer pvalue, int nrects);
+void dmxDestroyClip(GCPtr pGC);
+void dmxCopyClip(GCPtr pGCDst, GCPtr pGCSrc);
+
+
+extern int dmxGCPrivateIndex;
+
+
+#define DMX_GC_OP_PROLOGUE()
+#define DMX_GC_OP_EPILOGUE()
+
+#define DMX_GC_FUNC_PROLOGUE(_pGC)					\
+do {									\
+    dmxGCPrivPtr pGCPriv =						\
+	(dmxGCPrivPtr)(_pGC)->devPrivates[dmxGCPrivateIndex].ptr;	\
+    DMX_UNWRAP(funcs, pGCPriv, (_pGC));					\
+    if (pGCPriv->ops)							\
+	DMX_UNWRAP(ops, pGCPriv, (_pGC));				\
+} while (0)
+
+#define DMX_GC_FUNC_EPILOGUE(_pGC)					\
+do {									\
+    dmxGCPrivPtr pGCPriv =						\
+	(dmxGCPrivPtr)(_pGC)->devPrivates[dmxGCPrivateIndex].ptr;	\
+    DMX_WRAP(funcs, &dmxGCFuncs, pGCPriv, (_pGC));			\
+    if (pGCPriv->ops)							\
+	DMX_WRAP(ops, &dmxGCOps, pGCPriv, (_pGC));			\
+} while (0)
