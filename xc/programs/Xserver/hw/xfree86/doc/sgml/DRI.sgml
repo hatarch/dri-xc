@@ -1304,8 +1304,12 @@
 <p>
         <sect2>Known Problems
 <p>
-          None.
-
+          Certain (early?) revisions of the AMD Irongate chipset have
+          AGPGART problems which effect Radeon, and other graphics cards.
+          The card may work unreliably, or not work at all.  If the DRM
+          kernel module is not loaded, the 2D Xserver may work.  There's
+          hope that this can be fixed in the future.
+<p>
 
       <sect1>3DLabs Oxygen GMX 2000
 <p>
