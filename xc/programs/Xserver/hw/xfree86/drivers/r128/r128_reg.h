@@ -1275,8 +1275,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 				/* Constants */
 #define R128_AGP_TEX_OFFSET               0x02000000
 
-#define R128_VB_AGE_REG                   R128_GUI_SCRATCH_REG0
-#define R128_SWAP_AGE_REG                 R128_GUI_SCRATCH_REG1
+#define R128_LAST_FRAME_REG		R128_GUI_SCRATCH_REG0
 
 				/* CCE packet types */
 #define R128_CCE_PACKET0                         0x00000000

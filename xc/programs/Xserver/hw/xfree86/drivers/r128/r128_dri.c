@@ -1065,7 +1065,9 @@ void R128DRICloseScreen(ScreenPtr pScreen)
     R128InfoPtr pR128 = R128PTR(pScrn);
 
 				/* Stop the CCE if it is still in use */
-    if (pR128->CCE2D) drmR128StopCCE(pR128->drmFD);
+    if (pR128->CCE2D) {
+	drmR128StopCCE(pR128->drmFD);
+    }
 
 				/* De-allocate vertex buffers */
     if (pR128->vbBufs) {

@@ -1026,7 +1026,6 @@ static void R128CCEAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
 
 				/* Sync */
     a->Sync                             = R128CCEWaitForIdle;
-
 }
 #endif
 
@@ -1143,7 +1142,8 @@ Bool R128AccelInit(ScreenPtr pScreen)
 #ifdef XF86DRI
     /* FIXME: When direct rendering is enabled, we should use the CCE to
        draw 2D commands */
-    if (info->CCE2D) R128CCEAccelInit(pScrn, a);
+    if (info->CCE2D)
+	R128CCEAccelInit(pScrn, a);
     else
 #endif
 	R128MMIOAccelInit(pScrn, a);

@@ -137,8 +137,15 @@ typedef struct {
    unsigned int		vertsize;
    unsigned int		vc_format;
 
+   /* The current cliprects, or a subset thereof.
+    */
    XF86DRIClipRectRec	boxes[R128_NR_SAREA_CLIPRECTS];
    unsigned int		nbox;
+
+   /* Counters for throttling of rendering clients.
+    */
+   unsigned int		last_frame;
+   unsigned int		last_dispatch;
 
    /* Maintain an LRU of contiguous regions of texture space.  If you
     * think you own a region of texture memory, and it has an age
