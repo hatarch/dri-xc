@@ -63,7 +63,7 @@
 /* #define ProjectRoot /usr/X11R6-DRI */
 
 /* Optionally turn this on to force the kernel modules to build */
-/* #define BuildXF86DRM YES */
+#define BuildXF86DRM YES
 
 #define XF86AFB NO
 
