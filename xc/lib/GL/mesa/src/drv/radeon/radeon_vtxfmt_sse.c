@@ -116,16 +116,16 @@ static struct dynfn * radeon_makeSSENormal3fv( GLcontext *ctx, int key )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
-   return radeon_makeSSEAttribute3fv( & rmesa->vb.dfn_cache.Normal3fv,
-				    key, __FUNCTION__, vb.normalptr );
+   return radeon_makeSSEAttribute3fv( & rmesa->vb.dfn_cache.Normal3fv, key,
+				      __FUNCTION__, rmesa->vb.normalptr );
 }
 
 static struct dynfn *radeon_makeSSENormal3f( GLcontext *ctx, int key )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
-   return radeon_makeSSEAttribute3f( & rmesa->vb.dfn_cache.Normal3f,
-				   key, __FUNCTION__, vb.normalptr );
+   return radeon_makeSSEAttribute3f( & rmesa->vb.dfn_cache.Normal3f, key,
+				     __FUNCTION__, rmesa->vb.normalptr );
 }
 
 static struct dynfn *radeon_makeSSEColor3fv( GLcontext *ctx, int key )
@@ -136,8 +136,8 @@ static struct dynfn *radeon_makeSSEColor3fv( GLcontext *ctx, int key )
    {
       radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
-      return radeon_makeSSEAttribute3fv( & rmesa->vb.dfn_cache.Color3fv,
-				       key, __FUNCTION__, vb.floatcolorptr );
+      return radeon_makeSSEAttribute3fv( & rmesa->vb.dfn_cache.Color3fv, key,
+					 __FUNCTION__, rmesa->vb.floatcolorptr );
    }
 }
 
@@ -149,8 +149,8 @@ static struct dynfn *radeon_makeSSEColor3f( GLcontext *ctx, int key )
    {
       radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
-      return radeon_makeSSEAttribute3f( & rmesa->vb.dfn_cache.Color3f,
-				       key, __FUNCTION__, vb.floatcolorptr );
+      return radeon_makeSSEAttribute3f( & rmesa->vb.dfn_cache.Color3f, key,
+					__FUNCTION__, rmesa->vb.floatcolorptr );
    }
 }
 
@@ -158,16 +158,16 @@ static struct dynfn *radeon_makeSSETexCoord2fv( GLcontext *ctx, int key )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
-   return radeon_makeSSEAttribute2fv( & rmesa->vb.dfn_cache.TexCoord2fv,
-				      key, __FUNCTION__, vb.texcoordptr[0] );
+   return radeon_makeSSEAttribute2fv( & rmesa->vb.dfn_cache.TexCoord2fv, key,
+				       __FUNCTION__, rmesa->vb.texcoordptr[0] );
 }
 
 static struct dynfn *radeon_makeSSETexCoord2f( GLcontext *ctx, int key )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
-   return radeon_makeSSEAttribute2f( & rmesa->vb.dfn_cache.TexCoord2f,
-				     key, __FUNCTION__, vb.texcoordptr[0] );
+   return radeon_makeSSEAttribute2f( & rmesa->vb.dfn_cache.TexCoord2f, key,
+				     __FUNCTION__, rmesa->vb.texcoordptr[0] );
 }
 
 static struct dynfn *radeon_makeSSEMultiTexCoord2fv( GLcontext *ctx, int key )
@@ -181,10 +181,10 @@ static struct dynfn *radeon_makeSSEMultiTexCoord2fv( GLcontext *ctx, int key )
    if ((key & (RADEON_CP_VC_FRMT_ST0|RADEON_CP_VC_FRMT_ST1)) ==
       (RADEON_CP_VC_FRMT_ST0|RADEON_CP_VC_FRMT_ST1)) {
       DFN ( _sse_MultiTexCoord2fv, rmesa->vb.dfn_cache.MultiTexCoord2fvARB );
-      FIXUP(dfn->code, 18, 0xdeadbeef, (int)vb.texcoordptr[0]);	
+      FIXUP(dfn->code, 18, 0xdeadbeef, (int)rmesa->vb.texcoordptr[0]);	
    } else {
       DFN ( _sse_MultiTexCoord2fv_2, rmesa->vb.dfn_cache.MultiTexCoord2fvARB );
-      FIXUP(dfn->code, 14, 0x0, (int)vb.texcoordptr);
+      FIXUP(dfn->code, 14, 0x0, (int)rmesa->vb.texcoordptr);
    }
    return dfn;
 }
@@ -200,10 +200,10 @@ static struct dynfn *radeon_makeSSEMultiTexCoord2f( GLcontext *ctx, int key )
    if ((key & (RADEON_CP_VC_FRMT_ST0|RADEON_CP_VC_FRMT_ST1)) ==
       (RADEON_CP_VC_FRMT_ST0|RADEON_CP_VC_FRMT_ST1)) {
       DFN ( _sse_MultiTexCoord2f, rmesa->vb.dfn_cache.MultiTexCoord2fARB );
-      FIXUP(dfn->code, 16, 0xdeadbeef, (int)vb.texcoordptr[0]);	
+      FIXUP(dfn->code, 16, 0xdeadbeef, (int)rmesa->vb.texcoordptr[0]);	
    } else {
       DFN ( _sse_MultiTexCoord2f_2, rmesa->vb.dfn_cache.MultiTexCoord2fARB );
-      FIXUP(dfn->code, 15, 0x0, (int)vb.texcoordptr);
+      FIXUP(dfn->code, 15, 0x0, (int)rmesa->vb.texcoordptr);
    }
    return dfn;
 }

@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/radeon/radeon_context.c,v 1.4 2002/09/10 00:39:39 dawes Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/radeon/radeon_context.c,v 1.7 2003/02/08 21:26:45 dawes Exp $ */
 /**************************************************************************
 
 Copyright 2000, 2001 ATI Technologies Inc., Ontario, Canada, and
@@ -343,8 +343,8 @@ radeonCreateContext( const __GLcontextModes *glVisual,
     * etc.
     */
    ctx->Const.MaxArrayLockSize = 
-       MIN2( ctx->Const.MaxArrayLockSize,
-	     RADEON_BUFFER_SIZE / RADEON_MAX_TCL_VERTSIZE );
+      MIN2( ctx->Const.MaxArrayLockSize, 
+ 	    RADEON_BUFFER_SIZE / RADEON_MAX_TCL_VERTSIZE ); 
 
    rmesa->boxes = (getenv("LIBGL_PERFORMANCE_BOXES") != NULL);
 
@@ -470,7 +470,6 @@ void radeonDestroyContext( __DRIcontextPrivate *driContextPriv )
 
       radeonDestroySwtcl( rmesa->glCtx );
       radeonReleaseArrays( rmesa->glCtx, ~0 );
-
       if (rmesa->dma.current.buf) {
 	 radeonReleaseDmaRegion( rmesa, &rmesa->dma.current, __FUNCTION__ );
 	 radeonFlushCmdBuf( rmesa, __FUNCTION__ );
@@ -591,6 +590,5 @@ radeonUnbindContext( __DRIcontextPrivate *driContextPriv )
    if (RADEON_DEBUG & DEBUG_DRI)
       fprintf(stderr, "%s ctx %p\n", __FUNCTION__, rmesa->glCtx);
 
-   radeonVtxfmtUnbindContext( rmesa->glCtx );
    return GL_TRUE;
 }

@@ -117,16 +117,16 @@ static struct dynfn *r200_makeSSENormal3fv( GLcontext *ctx, const int *key )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
-   return r200_makeSSEAttribute3fv( & rmesa->vb.dfn_cache.Normal3fv,
-				    key, __FUNCTION__, vb.normalptr );
+   return r200_makeSSEAttribute3fv( & rmesa->vb.dfn_cache.Normal3fv, key,
+				    __FUNCTION__, rmesa->vb.normalptr );
 }
 
 static struct dynfn *r200_makeSSENormal3f( GLcontext *ctx, const int * key )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
-   return r200_makeSSEAttribute3f( & rmesa->vb.dfn_cache.Normal3f,
-				   key, __FUNCTION__, vb.normalptr );
+   return r200_makeSSEAttribute3f( & rmesa->vb.dfn_cache.Normal3f, key,
+				   __FUNCTION__, rmesa->vb.normalptr );
 }
 
 static struct dynfn *r200_makeSSEColor3fv( GLcontext *ctx, const int * key )
@@ -137,8 +137,8 @@ static struct dynfn *r200_makeSSEColor3fv( GLcontext *ctx, const int * key )
    {
       r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
-      return r200_makeSSEAttribute3fv( & rmesa->vb.dfn_cache.Color3fv,
-				       key, __FUNCTION__, vb.floatcolorptr );
+      return r200_makeSSEAttribute3fv( & rmesa->vb.dfn_cache.Color3fv, key,
+				       __FUNCTION__, rmesa->vb.floatcolorptr );
    }
 }
 
@@ -150,8 +150,8 @@ static struct dynfn *r200_makeSSEColor3f( GLcontext *ctx, const int * key )
    {
       r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
-      return r200_makeSSEAttribute3f( & rmesa->vb.dfn_cache.Color3f,
-				       key, __FUNCTION__, vb.floatcolorptr );
+      return r200_makeSSEAttribute3f( & rmesa->vb.dfn_cache.Color3f, key,
+				      __FUNCTION__, rmesa->vb.floatcolorptr );
    }
 }
 
@@ -159,16 +159,16 @@ static struct dynfn *r200_makeSSETexCoord2fv( GLcontext *ctx, const int * key )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
-   return r200_makeSSEAttribute2fv( & rmesa->vb.dfn_cache.TexCoord2fv,
-				      key, __FUNCTION__, vb.texcoordptr[0] );
+   return r200_makeSSEAttribute2fv( & rmesa->vb.dfn_cache.TexCoord2fv, key,
+				    __FUNCTION__, rmesa->vb.texcoordptr[0] );
 }
 
 static struct dynfn *r200_makeSSETexCoord2f( GLcontext *ctx, const int * key )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
-   return r200_makeSSEAttribute2f( & rmesa->vb.dfn_cache.TexCoord2f,
-				     key, __FUNCTION__, vb.texcoordptr[0] );
+   return r200_makeSSEAttribute2f( & rmesa->vb.dfn_cache.TexCoord2f, key,
+				   __FUNCTION__, rmesa->vb.texcoordptr[0] );
 }
 
 static struct dynfn *r200_makeSSEMultiTexCoord2fv( GLcontext *ctx, const int * key )
@@ -179,12 +179,12 @@ static struct dynfn *r200_makeSSEMultiTexCoord2fv( GLcontext *ctx, const int * k
    if (R200_DEBUG & DEBUG_CODEGEN)
       fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key[0] );
 
-   if (vb.texcoordptr[1] == vb.texcoordptr[0]+4) {
+   if (rmesa->vb.texcoordptr[1] == rmesa->vb.texcoordptr[0]+4) {
       DFN ( _sse_MultiTexCoord2fv, rmesa->vb.dfn_cache.MultiTexCoord2fvARB );
-      FIXUP(dfn->code, 18, 0xdeadbeef, (int)vb.texcoordptr[0]);	
+      FIXUP(dfn->code, 18, 0xdeadbeef, (int)rmesa->vb.texcoordptr[0]);	
    } else {
       DFN ( _sse_MultiTexCoord2fv_2, rmesa->vb.dfn_cache.MultiTexCoord2fvARB );
-      FIXUP(dfn->code, 14, 0x0, (int)vb.texcoordptr);
+      FIXUP(dfn->code, 14, 0x0, (int)rmesa->vb.texcoordptr);
    }
    return dfn;
 }
@@ -197,12 +197,12 @@ static struct dynfn *r200_makeSSEMultiTexCoord2f( GLcontext *ctx, const int * ke
    if (R200_DEBUG & DEBUG_CODEGEN)
       fprintf(stderr, "%s 0x%08x\n", __FUNCTION__, key[0] );
 
-   if (vb.texcoordptr[1] == vb.texcoordptr[0]+4) {
+   if (rmesa->vb.texcoordptr[1] == rmesa->vb.texcoordptr[0]+4) {
       DFN ( _sse_MultiTexCoord2f, rmesa->vb.dfn_cache.MultiTexCoord2fARB );
-      FIXUP(dfn->code, 16, 0xdeadbeef, (int)vb.texcoordptr[0]);	
+      FIXUP(dfn->code, 16, 0xdeadbeef, (int)rmesa->vb.texcoordptr[0]);	
    } else {
       DFN ( _sse_MultiTexCoord2f_2, rmesa->vb.dfn_cache.MultiTexCoord2fARB );
-      FIXUP(dfn->code, 15, 0x0, (int)vb.texcoordptr);
+      FIXUP(dfn->code, 15, 0x0, (int)rmesa->vb.texcoordptr);
    }
    return dfn;
 }

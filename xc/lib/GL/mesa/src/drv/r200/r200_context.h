@@ -46,6 +46,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "macros.h"
 #include "mtypes.h"
+#include "colormac.h"
 #include "r200_reg.h"
 
 #define ENABLE_HW_3D_TEXTURE 0  /* XXX this is temporary! */
@@ -682,8 +683,6 @@ struct dfn_lists {
    struct dynfn MultiTexCoord1fvARB;
 };
 
-struct _vb;
-
 struct dfn_generators {
    struct dynfn *(*Vertex2f)( GLcontext *, const int * );
    struct dynfn *(*Vertex2fv)( GLcontext *, const int * );
@@ -714,9 +713,14 @@ struct dfn_generators {
 };
 
 
-struct r200_vb {
-   /* Keep these first: referenced from codegen templates:
-    */
+
+struct r200_prim {
+   GLuint start;
+   GLuint end;
+   GLuint prim;
+};
+
+struct r200_vbinfo {
    GLint counter, initial_counter;
    GLint *dmaptr;
    void (*notify)( void );
@@ -741,23 +745,13 @@ struct r200_vb {
    r200_color_t *specptr;
    GLfloat *texcoordptr[2];
 
-   GLcontext *context;		/* current context : Single thread only! */
-};
 
-struct r200_prim {
-   GLuint start;
-   GLuint end;
-   GLuint prim;
-};
-
-struct r200_vbinfo {
    GLenum *prim;		/* &ctx->Driver.CurrentExecPrimitive */
    GLuint primflags;
    GLboolean enabled;		/* *_NO_VTXFMT / *_NO_TCL env vars */
    GLboolean installed;
    GLboolean fell_back;
    GLboolean recheck;
-   GLint initial_counter;
    GLint nrverts;
    GLuint vtxfmt_0, vtxfmt_1;
 
