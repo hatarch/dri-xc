@@ -1,7 +1,7 @@
 #ifndef __GLX_glxint_h__
 #define __GLX_glxint_h__
 
-/* $XFree86: xc/include/GL/glxint.h,v 1.4 2001/08/01 00:44:34 tsi Exp $ */
+/* $XFree86: xc/include/GL/glxint.h,v 1.3 2000/11/18 19:37:04 tsi Exp $ */
 /*
 ** The contents of this file are subject to the GLX Public License Version 1.0
 ** (the "License"). You may not use this file except in compliance with the
@@ -27,6 +27,7 @@
 #include <X11/Xdefs.h>
 
 typedef struct __GLXvisualConfigRec __GLXvisualConfig;
+typedef struct __GLXFBConfigRec __GLXFBConfig;
 
 struct __GLXvisualConfigRec {
     VisualID vid;
@@ -42,12 +43,65 @@ struct __GLXvisualConfigRec {
     int stencilSize;
     int auxBuffers;
     int level;
-    /* Start of Extended Visual Properties */
-    int visualRating;		/* visual_rating extension */
-    int transparentPixel;	/* visual_info extension */
+
+    /* EXT_visual_rating / GLX 1.2 */
+    int visualRating;
+
+    /* EXT_visual_info / GLX 1.2 */
+    int transparentPixel;
 				/*    colors are floats scaled to ints */
     int transparentRed, transparentGreen, transparentBlue, transparentAlpha;
     int transparentIndex;
+};
+
+struct __GLXFBConfigRec {
+    VisualID vid;
+    int class;
+    Bool rgba;
+    int redSize, greenSize, blueSize, alphaSize;
+    unsigned long redMask, greenMask, blueMask, alphaMask;
+    int accumRedSize, accumGreenSize, accumBlueSize, accumAlphaSize;
+    Bool doubleBuffer;
+    Bool stereo;
+    int bufferSize;
+    int depthSize;
+    int stencilSize;
+    int auxBuffers;
+    int level;
+
+    /* EXT_visual_rating / GLX 1.2 */
+    int visualRating;
+
+    /* EXT_visual_info / GLX 1.2 */
+    int transparentPixel;
+				/*    colors are floats scaled to ints */
+    int transparentRed, transparentGreen, transparentBlue, transparentAlpha;
+    int transparentIndex;
+
+    /* ARB_multisample / SGIS_multisample */
+    int sampleBuffers;
+    int samples;
+
+    /* SGIX_fbconfig / GLX 1.3 */
+    int drawableType;
+    int renderType;
+    Bool xRenderable;
+    XID fbconfigID;
+
+    /* SGIX_pbuffer / GLX 1.3 */
+    int maxPbufferWidth;
+    int maxPbufferHeight;
+    int maxPbufferPixels;
+    int optimalPbufferWidth;   /* Only for SGIX_pbuffer. */
+    int optimalPbufferHeight;  /* Only for SGIX_pbuffer. */
+
+    /* SGIX_visual_select_group */
+    int visualSelectGroup;
+
+    /* OML_swap_method */
+    int swapMethod;
+
+    int screen;
 };
 
 #define __GLX_MIN_CONFIG_PROPS	18

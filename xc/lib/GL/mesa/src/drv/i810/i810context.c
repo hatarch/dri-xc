@@ -38,7 +38,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "matrix.h"
 #include "simple_list.h"
 #include "extensions.h"
-#include "mem.h"
+#include "imports.h"
 
 #include "swrast/swrast.h"
 #include "swrast_setup/swrast_setup.h"
@@ -57,9 +57,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "i810vb.h"
 #include "i810ioctl.h"
 
-#include <X11/Xlibint.h>
-#include <stdio.h>
-
+#include "utils.h"
 
 static const GLubyte *i810GetString( GLcontext *ctx, GLenum name )
 {
@@ -67,7 +65,7 @@ static const GLubyte *i810GetString( GLcontext *ctx, GLenum name )
    case GL_VENDOR:
       return (GLubyte *)"Keith Whitwell";
    case GL_RENDERER:
-      return (GLubyte *)"Mesa DRI I810 20020221";
+      return (GLubyte *)"Mesa DRI I810 20021125";
    default:
       return 0;
    }
@@ -88,15 +86,23 @@ static void i810BufferSize(GLframebuffer *buffer, GLuint *width, GLuint *height)
    UNLOCK_HARDWARE(imesa);
 }
 
-static void i810InitExtensions( GLcontext *ctx )
+/* Extension strings exported by the i810 driver.
+ */
+static const char * const card_extensions[] =
 {
-   _mesa_enable_imaging_extensions( ctx);
-   _mesa_enable_extension( ctx, "GL_ARB_multitexture" );
-   _mesa_enable_extension( ctx, "GL_ARB_texture_env_add" );
-   _mesa_enable_extension( ctx, "GL_EXT_texture_env_add" );
-   _mesa_enable_extension( ctx, "GL_EXT_stencil_wrap" );
-   _mesa_enable_extension( ctx, "GL_EXT_texture_lod_bias" );
-}
+   "GL_ARB_multitexture",
+   "GL_ARB_texture_env_add",
+   "GL_ARB_texture_mirrored_repeat",
+   "GL_EXT_stencil_wrap",
+   "GL_EXT_texture_edge_clamp",
+   "GL_EXT_texture_env_add",
+   "GL_EXT_texture_lod_bias",
+   "GL_IBM_texture_mirrored_repeat",
+   "GL_MESA_ycbcr_texture",
+   "GL_SGIS_generate_mipmap",
+   "GL_SGIS_texture_edge_clamp",
+   NULL
+};
 
 extern const struct gl_pipeline_stage _i810_render_stage;
 
@@ -117,7 +123,7 @@ static const struct gl_pipeline_stage *i810_pipeline[] = {
 
 
 GLboolean
-i810CreateContext( Display *dpy, const __GLcontextModes *mesaVis,
+i810CreateContext( const __GLcontextModes *mesaVis,
                    __DRIcontextPrivate *driContextPriv,
                    void *sharedContextPrivate )
 {
@@ -139,7 +145,7 @@ i810CreateContext( Display *dpy, const __GLcontextModes *mesaVis,
       shareCtx = ((i810ContextPtr) sharedContextPrivate)->glCtx;
    else
       shareCtx = NULL;
-   imesa->glCtx = _mesa_create_context(mesaVis, shareCtx, imesa, GL_TRUE);
+   imesa->glCtx = _mesa_create_context(mesaVis, shareCtx, (void*) imesa, GL_TRUE);
    if (!imesa->glCtx) {
       FREE(imesa);
       return GL_FALSE;
@@ -201,7 +207,6 @@ i810CreateContext( Display *dpy, const __GLcontextModes *mesaVis,
 
    /* Dri stuff
     */
-   imesa->display = dpy;
    imesa->hHWContext = driContextPriv->hHWContext;
    imesa->driFd = sPriv->fd;
    imesa->driHwLock = &sPriv->pSAREA->lock;
@@ -225,7 +230,7 @@ i810CreateContext( Display *dpy, const __GLcontextModes *mesaVis,
 
    _math_matrix_ctr( &imesa->ViewportMatrix );
 
-   i810InitExtensions( ctx );
+   driInitExtensions( ctx, card_extensions, GL_TRUE );
    i810InitStateFuncs( ctx );
    i810InitTextureFuncs( ctx );
    i810InitTriFuncs( ctx );
@@ -279,7 +284,7 @@ void i810XMesaSetBackClipRects( i810ContextPtr imesa )
 {
    __DRIdrawablePrivate *dPriv = imesa->driDrawable;
 
-   if (dPriv->numBackClipRects == 0)
+   if (imesa->sarea->pf_enabled == 0 && dPriv->numBackClipRects == 0)
    {
       imesa->numClipRects = dPriv->numClipRects;
       imesa->pClipRects = dPriv->pClipRects;
@@ -299,16 +304,18 @@ void i810XMesaSetBackClipRects( i810ContextPtr imesa )
 
 static void i810XMesaWindowMoved( i810ContextPtr imesa )
 {
-   switch (imesa->glCtx->Color.DriverDrawBuffer) {
-   case GL_BACK_LEFT:
+   switch (imesa->glCtx->Color._DrawDestMask) {
+   case FRONT_LEFT_BIT:
+      i810XMesaSetFrontClipRects( imesa );
+      break;
+   case BACK_LEFT_BIT:
       i810XMesaSetBackClipRects( imesa );
       break;
    case GL_FRONT_LEFT:
    default:
+      /* glDrawBuffer(GL_NONE or GL_FRONT_AND_BACK): software fallback */
       i810XMesaSetFrontClipRects( imesa );
-      break;
    }
-
 }
 
 
@@ -356,6 +363,38 @@ i810MakeCurrent(__DRIcontextPrivate *driContextPriv,
    return GL_TRUE;
 }
 
+static void
+i810UpdatePageFlipping( i810ContextPtr imesa )
+{
+   GLcontext *ctx = imesa->glCtx;
+   int front = 0;
+
+   switch (ctx->Color._DrawDestMask) {
+   case FRONT_LEFT_BIT:
+      front = 1;
+      break;
+   case BACK_LEFT_BIT:
+      front = 0;
+      break;
+   default:
+      return;
+   }
+
+   if ( imesa->sarea->pf_current_page == 1 ) 
+     front ^= 1;
+   
+   if (front) {
+      imesa->BufferSetup[I810_DESTREG_DI1] = imesa->i810Screen->fbOffset | imesa->i810Screen->backPitchBits;
+      imesa->drawMap = (char *)imesa->driScreen->pFB;
+      imesa->readMap = (char *)imesa->driScreen->pFB;
+   } else {
+      imesa->BufferSetup[I810_DESTREG_DI1] = imesa->i810Screen->backOffset | imesa->i810Screen->backPitchBits;
+      imesa->drawMap = imesa->i810Screen->back.map;
+      imesa->readMap = imesa->i810Screen->back.map;
+   }
+
+   imesa->dirty |= I810_UPLOAD_BUFFERS;
+}
 
 void i810GetLock( i810ContextPtr imesa, GLuint flags )
 {
@@ -371,7 +410,7 @@ void i810GetLock( i810ContextPtr imesa, GLuint flags )
     * NOTE: This releases and regains the hw lock, so all state
     * checking must be done *after* this call:
     */
-   DRI_VALIDATE_DRAWABLE_INFO(imesa->display, sPriv, dPriv);
+   DRI_VALIDATE_DRAWABLE_INFO(sPriv, dPriv);
 
 
    /* If we lost context, need to dump all registers to hardware.
@@ -415,6 +454,7 @@ void i810GetLock( i810ContextPtr imesa, GLuint flags )
    }
 
    if (imesa->lastStamp != dPriv->lastStamp) {
+      i810UpdatePageFlipping( imesa );
       i810XMesaWindowMoved( imesa );
       imesa->lastStamp = dPriv->lastStamp;
    }
@@ -422,22 +462,18 @@ void i810GetLock( i810ContextPtr imesa, GLuint flags )
 
 
 void
-i810SwapBuffers(Display *dpy, void *drawablePrivate)
+i810SwapBuffers( __DRIdrawablePrivate *dPriv )
 {
-   __DRIdrawablePrivate *dPriv = (__DRIdrawablePrivate *) drawablePrivate;
-   (void) dpy;
-
    if (dPriv->driContextPriv && dPriv->driContextPriv->driverPrivate) {
       i810ContextPtr imesa;
       GLcontext *ctx;
       imesa = (i810ContextPtr) dPriv->driContextPriv->driverPrivate;
       ctx = imesa->glCtx;
       if (ctx->Visual.doubleBufferMode) {
-         _mesa_swapbuffers( ctx );  /* flush pending rendering comands */
-         if ( imesa->doPageFlip ) {
+         _mesa_notifySwapBuffers( ctx );  /* flush pending rendering comands */
+         if ( imesa->sarea->pf_active ) {
             i810PageFlip( dPriv );
-         }
-         else {
+         } else {
             i810CopyBuffer( dPriv );
          }
       }
@@ -447,3 +483,4 @@ i810SwapBuffers(Display *dpy, void *drawablePrivate)
       _mesa_problem(NULL, "i810SwapBuffers: drawable has no context!\n");
    }
 }
+

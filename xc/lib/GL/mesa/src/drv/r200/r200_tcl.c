@@ -1,5 +1,6 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/r200/r200_tcl.c,v 1.2 2002/12/16 16:18:55 dawes Exp $ */
-/*
+/* $XFree86$ */
+/**************************************************************************
+
 Copyright (C) The Weather Channel, Inc.  2002.  All Rights Reserved.
 
 The Weather Channel (TM) funded Tungsten Graphics to develop the
@@ -25,22 +26,16 @@ IN NO EVENT SHALL THE COPYRIGHT OWNER(S) AND/OR ITS SUPPLIERS BE
 LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-*/
+
+**************************************************************************/
 
 /*
  * Authors:
  *   Keith Whitwell <keith@tungstengraphics.com>
  */
 
-#include "r200_context.h"
-#include "r200_state.h"
-#include "r200_ioctl.h"
-#include "r200_tex.h"
-#include "r200_tcl.h"
-#include "r200_swtcl.h"
-#include "r200_maos.h"
-
-#include "mmath.h"
+#include "glheader.h"
+#include "imports.h"
 #include "mtypes.h"
 #include "enums.h"
 #include "colormac.h"
@@ -49,6 +44,14 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "array_cache/acache.h"
 #include "tnl/tnl.h"
 #include "tnl/t_pipeline.h"
+
+#include "r200_context.h"
+#include "r200_state.h"
+#include "r200_ioctl.h"
+#include "r200_tex.h"
+#include "r200_tcl.h"
+#include "r200_swtcl.h"
+#include "r200_maos.h"
 
 
 
@@ -292,7 +295,7 @@ static GLboolean r200_run_tcl_render( GLcontext *ctx,
    if (VB->Count == 0)
       return GL_FALSE;
 
-   r200ReleaseArrays( ctx, stage->changed_inputs );
+   r200ReleaseArrays( ctx, ~0 /* stage->changed_inputs */ );
    r200EmitArrays( ctx, stage->inputs );
 
    rmesa->tcl.Elts = VB->Elts;
@@ -326,55 +329,48 @@ static void r200_check_tcl_render( GLcontext *ctx,
 				     struct gl_pipeline_stage *stage )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
-   GLuint inputs = VERT_OBJ;
+   GLuint inputs = VERT_BIT_POS;
 
    /* Validate state:
     */
    if (rmesa->NewGLState)
       r200ValidateState( ctx );
 
-   if (0)
-      fprintf(stderr, "%s: RE %d TGE %d NN %d\n",
-	   __FUNCTION__,
-	   ctx->Texture.Unit[0]._ReallyEnabled,
-	   ctx->Texture.Unit[0].TexGenEnabled,
-	   rmesa->TexGenNeedNormals[0]);
-
    if (ctx->RenderMode == GL_RENDER) {
       /* Make all this event-driven:
        */
       if (ctx->Light.Enabled) {
-	 inputs |= VERT_NORM;
+	 inputs |= VERT_BIT_NORMAL;
 
-	 if (ctx->Light.ColorMaterialEnabled) {
-	    inputs |= VERT_RGBA;
+	 if (1 || ctx->Light.ColorMaterialEnabled) {
+	    inputs |= VERT_BIT_COLOR0;
 	 }
       }
       else {
-	 inputs |= VERT_RGBA;
+	 inputs |= VERT_BIT_COLOR0;
 	 
 	 if (ctx->_TriangleCaps & DD_SEPARATE_SPECULAR) {
-	    inputs |= VERT_SPEC_RGB;
+	    inputs |= VERT_BIT_COLOR1;
 	 }
       }
 
       if (ctx->Texture.Unit[0]._ReallyEnabled) {
 	 if (ctx->Texture.Unit[0].TexGenEnabled) {
 	    if (rmesa->TexGenNeedNormals[0]) {
-	       inputs |= VERT_NORM;
+	       inputs |= VERT_BIT_NORMAL;
 	    }
 	 } else {
-	    inputs |= VERT_TEX(0);
+	    inputs |= VERT_BIT_TEX0;
 	 }
       }
 
       if (ctx->Texture.Unit[1]._ReallyEnabled) {
 	 if (ctx->Texture.Unit[1].TexGenEnabled) {
 	    if (rmesa->TexGenNeedNormals[1]) {
-	       inputs |= VERT_NORM;
+	       inputs |= VERT_BIT_NORMAL;
 	    }
 	 } else {
-	    inputs |= VERT_TEX(1);
+	    inputs |= VERT_BIT_TEX1;
 	 }
       }
 

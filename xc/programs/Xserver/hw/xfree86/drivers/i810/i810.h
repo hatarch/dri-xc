@@ -70,7 +70,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define I810_MINOR_VERSION 3
 #define I810_PATCHLEVEL 0
 
-
 /* HWMC Surfaces */
 #define I810_MAX_SURFACES 7
 #define I810_MAX_SUBPICTURES 2
@@ -221,6 +220,7 @@ typedef struct _I810Rec {
    I810WriteByteFunc writeStandard;
    I810ReadByteFunc readStandard;
 
+   Bool directRenderingDisabled;        /* DRI disabled in PreInit */
    Bool directRenderingEnabled;		/* false if XF86DRI not defined. */
 
 #ifdef XF86DRI
@@ -252,6 +252,9 @@ typedef struct _I810Rec {
 
    Bool showCache;
    Bool noAccel;
+   Bool allowPageFlip;
+   Bool have3DWindows;
+   int  drmMinor;
 } I810Rec;
 
 #define I810PTR(p) ((I810Ptr)((p)->driverPrivate))
