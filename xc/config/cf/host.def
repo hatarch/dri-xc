@@ -15,6 +15,9 @@
 
 #ifdef i386Architecture
 #define MesaUse3DNow
+#if HasKatmaiSupport
+#   define MesaUseKatmai
+#endif
 #endif
 
 /* To do profiling turn on this plus one of the builtin drivers*/

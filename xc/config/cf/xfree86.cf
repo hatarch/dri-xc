@@ -817,6 +817,10 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 # define HasMTRRSupport		NO
 #endif
 
+#ifndef HasKatmaiSupport
+# define HasKatmaiSupport	NO
+#endif
+
 /*
  * The expiry date for beta versions
  *
