@@ -569,7 +569,6 @@ fxDDGetDoublev(GLcontext *ctx, GLenum pname, GLdouble *result)
 }
 
 
-#ifdef XF86DRI
 /* test if window coord (px,py) is visible */
 static GLboolean
 inClipRects(fxMesaContext fxMesa, int px, int py)
@@ -583,7 +582,6 @@ inClipRects(fxMesaContext fxMesa, int px, int py)
     }
     return GL_FALSE;
 }
-#endif
 
 
 
@@ -681,12 +679,6 @@ bitmap_R5G6B5(GLcontext * ctx, GLint px, GLint py,
         return GL_TRUE;
     }
 
-#ifdef XF86DRI
-#define INSIDE(c, x, y) inClipRects((c), (x), (y))
-#else
-#define INSIDE(c, x, y) (1)
-#endif
-
     {
         const GLint winX = fxMesa->x_offset;
         const GLint winY = fxMesa->y_offset + fxMesa->height - 1;
@@ -694,12 +686,8 @@ bitmap_R5G6B5(GLcontext * ctx, GLint px, GLint py,
          * to the front or back buffer.  This compile-time test seems to do
          * the job for now.
          */
-#ifdef XF86DRI
         const GLint dstStride = (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT)
             ? (fxMesa->screen_width) : (info.strideInBytes / 2);
-#else
-        const GLint dstStride = info.strideInBytes / 2; /* stride in GLushorts */
-#endif
         GLint row;
         /* compute dest address of bottom-left pixel in bitmap */
         GLushort *dst = (GLushort *) info.lfbPtr
@@ -717,7 +705,7 @@ bitmap_R5G6B5(GLcontext * ctx, GLint px, GLint py,
                 GLint col;
                 for (col = 0; col < width; col++) {
                     if (*src & mask) {
-                        if (INSIDE(fxMesa, winX + px + col, winY - py - row))
+                        if (inClipRects(fxMesa, winX + px + col, winY - py - row))
                             dst[col] = color;
                     }
                     if (mask == 128U) {
@@ -737,7 +725,7 @@ bitmap_R5G6B5(GLcontext * ctx, GLint px, GLint py,
                 GLint col;
                 for (col = 0; col < width; col++) {
                     if (*src & mask) {
-                        if (INSIDE(fxMesa, winX + px + col, winY - py - row))
+                        if (inClipRects(fxMesa, winX + px + col, winY - py - row))
                             dst[col] = color;
                     }
                     if (mask == 1U) {
@@ -754,8 +742,6 @@ bitmap_R5G6B5(GLcontext * ctx, GLint px, GLint py,
             dst -= dstStride;
         }
     }
-
-#undef INSIDE
 
     FX_grLfbUnlock(fxMesa, GR_LFB_WRITE_ONLY, fxMesa->currentFB);
     return GL_TRUE;
@@ -844,12 +830,6 @@ bitmap_R8G8B8A8(GLcontext * ctx, GLint px, GLint py,
         return GL_TRUE;
     }
 
-#ifdef XF86DRI
-#define INSIDE(c, x, y) inClipRects((c), (x), (y))
-#else
-#define INSIDE(c, x, y) (1)
-#endif
-
     {
         const GLint winX = fxMesa->x_offset;
         const GLint winY = fxMesa->y_offset + fxMesa->height - 1;
@@ -883,7 +863,7 @@ bitmap_R8G8B8A8(GLcontext * ctx, GLint px, GLint py,
                 GLint col;
                 for (col = 0; col < width; col++) {
                     if (*src & mask) {
-                        if (INSIDE(fxMesa, winX + px + col, winY - py - row))
+                        if (inClipRects(fxMesa, winX + px + col, winY - py - row))
                             dst[col] = color;
                     }
                     if (mask == 128U) {
@@ -903,7 +883,7 @@ bitmap_R8G8B8A8(GLcontext * ctx, GLint px, GLint py,
                 GLint col;
                 for (col = 0; col < width; col++) {
                     if (*src & mask) {
-                        if (INSIDE(fxMesa, winX + px + col, winY - py - row))
+                        if (inClipRects(fxMesa, winX + px + col, winY - py - row))
                             dst[col] = color;
                     }
                     if (mask == 1U) {
@@ -920,8 +900,6 @@ bitmap_R8G8B8A8(GLcontext * ctx, GLint px, GLint py,
             dst -= dstStride;
         }
     }
-
-#undef INSIDE
 
     FX_grLfbUnlock(fxMesa, GR_LFB_WRITE_ONLY, fxMesa->currentFB);
     return GL_TRUE;
@@ -951,14 +929,10 @@ readpixels_R5G6B5(GLcontext * ctx, GLint x, GLint y,
                       GR_ORIGIN_UPPER_LEFT, FXFALSE, &info)) {
             const GLint winX = fxMesa->x_offset;
             const GLint winY = fxMesa->y_offset + fxMesa->height - 1;
-#ifdef XF86DRI
             const GLint srcStride =
                 (fxMesa->glCtx->Color.DrawBuffer ==
                  GL_FRONT) ? (fxMesa->screen_width) : (info.strideInBytes /
                                                        2);
-#else
-            const GLint srcStride = info.strideInBytes / 2; /* stride in GLushorts */
-#endif
             const GLushort *src = (const GLushort *) info.lfbPtr
                 + (winY - y) * srcStride + (winX + x);
             GLubyte *dst = (GLubyte *) _mesa_image_address(packing, dstImage,
@@ -1086,12 +1060,8 @@ readpixels_R8G8B8A8(GLcontext * ctx, GLint x, GLint y,
                       fxMesa->currentFB,
                       GR_LFBWRITEMODE_ANY,
                       GR_ORIGIN_UPPER_LEFT, FXFALSE, &info)) {
-#ifdef XF86DRI
             const GLint srcStride = (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT)
                 ? (fxMesa->screen_width) : (info.strideInBytes / 4);
-#else
-            const GLint srcStride = info.strideInBytes / 4; /* stride in GLuints */
-#endif
             const GLuint *src = (const GLuint *) info.lfbPtr
                 + scrY * srcStride + scrX;
             const GLint dstStride =
@@ -1194,12 +1164,8 @@ drawpixels_R8G8B8A8(GLcontext * ctx, GLint x, GLint y,
         if (grLfbLock(GR_LFB_WRITE_ONLY,
                       fxMesa->currentFB,
                       GR_LFBWRITEMODE_8888, GR_ORIGIN_UPPER_LEFT, FXFALSE, &info)) {
-#ifdef XF86DRI
             const GLint dstStride = (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT)
                 ? (fxMesa->screen_width * 4) : (info.strideInBytes);
-#else
-            const GLint dstStride = info.strideInBytes;
-#endif
             const GLubyte *dst = (const GLubyte *) info.lfbPtr
                 + scrY * dstStride + scrX * 4;
             const GLint srcStride =
@@ -1280,12 +1246,8 @@ drawpixels_R8G8B8A8_v2(GLcontext * ctx, GLint x, GLint y,
         if (grLfbLock(GR_LFB_WRITE_ONLY,
                       fxMesa->currentFB,
                       GR_LFBWRITEMODE_8888, GR_ORIGIN_UPPER_LEFT, FXTRUE, &info)) {
-#ifdef XF86DRI
             const GLint dstStride = (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT)
                 ? (fxMesa->screen_width * 4) : (info.strideInBytes);
-#else
-            const GLint dstStride = info.strideInBytes;
-#endif
             const GLubyte *dst = (const GLubyte *) info.lfbPtr
                 + scrY * dstStride + scrX * 4;
             const GLint srcStride =
