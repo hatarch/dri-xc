@@ -1,3 +1,5 @@
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_priv.c,v 1.2 1999/12/16 02:26:29 robin Exp $ */
+
 
 #include <sys/time.h>
 #include "xf86.h"
@@ -140,7 +142,7 @@ Bool TDFXInitPrivate(ScreenPtr pScreen)
   pTDFX->fifoOffset = (pTDFX->lowMemLoc+4095)&~0xFFF;
   pTDFX->lowMemLoc = pTDFX->fifoOffset+CMDFIFO_PAGES*4096;
   pTDFX->texOffset = pTDFX->lowMemLoc;
-  pTDFX->texSize = 4*1024*1024;
+  pTDFX->texSize = 8*1024*1024;
   pTDFX->lowMemLoc += pTDFX->texSize;
   /* Find the location of the box given to us and round up to page boundary */
   pTDFX->fifoSize = CMDFIFO_PAGES*4096;

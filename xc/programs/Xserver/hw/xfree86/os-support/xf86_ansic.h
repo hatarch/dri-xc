@@ -22,7 +22,7 @@
  *
  */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/xf86_ansic.h,v 3.29 1999/07/18 08:14:34 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/xf86_ansic.h,v 3.32 1999/12/27 01:33:59 robin Exp $ */
 
 #ifndef _XF86_ANSIC_H
 #define _XF86_ANSIC_H
@@ -248,6 +248,8 @@ extern int xf86GetErrno(void);
 extern double xf86HUGE_VAL;
 
 extern double xf86hypot(double,double);
+extern void xf86qsort(void *, xf86size_t, xf86size_t,
+		      int (*)(const void *, const void *));
 
 /* non-ANSI C functions */
 extern XF86DIR* xf86opendir(const char*);
@@ -265,6 +267,7 @@ extern int xf86chmod(const char *, xf86mode_t);
 extern int xf86chown(const char *, xf86uid_t, xf86gid_t);
 extern xf86uid_t xf86geteuid(void);
 extern int xf86mknod(const char *, xf86mode_t, xf86dev_t);
+extern int xf86mkdir(const char *, xf86mode_t);
 unsigned int xf86sleep(unsigned int seconds);
 int xf86getpagesize(void);
 
@@ -284,8 +287,9 @@ int xf86getpagesize(void);
 
 extern void xf86usleep(unsigned long);
 #ifndef DONT_DEFINE_WRAPPERS
+#undef getpagesize
+#define getpagesize()		xf86getpagesize()
 #undef usleep
 #define usleep(ul)		xf86usleep(ul)
 #endif
-
 #endif /* _XF86_ANSIC_H */

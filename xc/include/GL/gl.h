@@ -5,7 +5,7 @@
 extern "C" {
 #endif
 
-/* $XFree86: xc/include/GL/gl.h,v 1.2 1999/06/14 07:23:27 dawes Exp $ */
+/* $XFree86: xc/include/GL/gl.h,v 1.3 1999/12/14 01:32:21 robin Exp $ */
 /*
 ** The contents of this file are subject to the GLX Public License Version 1.0
 ** (the "License"). You may not use this file except in compliance with the
@@ -1522,6 +1522,25 @@ typedef void GLvoid;
 /* For compatibility with OpenGL v1.0 */
 #define GL_LOGIC_OP GL_INDEX_LOGIC_OP
 #define GL_TEXTURE_COMPONENTS GL_TEXTURE_INTERNAL_FORMAT
+
+	/* GL_EXT_paletted_texture */
+#define	GL_TABLE_TOO_LARGE_EXT			0x8031
+#define	GL_COLOR_TABLE_FORMAT_EXT		0x80D8
+#define	GL_COLOR_TABLE_WIDTH_EXT		0x80D9
+#define	GL_COLOR_TABLE_RED_SIZE_EXT		0x80DA
+#define	GL_COLOR_TABLE_GREEN_SIZE_EXT		0x80DB
+#define	GL_COLOR_TABLE_BLUE_SIZE_EXT		0x80DC
+#define	GL_COLOR_TABLE_ALPHA_SIZE_EXT	 	0x80DD
+#define	GL_COLOR_TABLE_LUMINANCE_SIZE_EXT	0x80DE
+#define	GL_COLOR_TABLE_INTENSITY_SIZE_EXT	0x80DF
+#define	GL_TEXTURE_INDEX_SIZE_EXT		0x80ED
+#define	GL_COLOR_INDEX1_EXT			0x80E2
+#define	GL_COLOR_INDEX2_EXT			0x80E3
+#define	GL_COLOR_INDEX4_EXT			0x80E4
+#define	GL_COLOR_INDEX8_EXT			0x80E5
+#define	GL_COLOR_INDEX12_EXT			0x80E6
+#define	GL_COLOR_INDEX16_EXT			0x80E7
+
 
 /*************************************************************/
 

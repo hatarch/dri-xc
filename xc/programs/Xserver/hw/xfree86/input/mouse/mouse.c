@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/input/mouse/mouse.c,v 1.17 1999/08/01 07:57:32 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/input/mouse/mouse.c,v 1.22 1999/12/13 23:38:13 robin Exp $ */
 /*
  *
  * Copyright 1990,91 by Thomas Roell, Dinkelscherben, Germany.
@@ -42,10 +42,6 @@
 
 #include "compiler.h"
 
-#ifndef NEW_INPUT
-#define NEW_INPUT
-#endif
-
 #include "xf86.h"
 
 #ifdef XINPUT
@@ -72,7 +68,7 @@ static void MouseUnInit(InputDriverPtr drv, InputInfoPtr pInfo, int flags);
 #endif
 
 static int MouseProc(DeviceIntPtr device, int what);
-static void MouseReadInput(InputInfoPtr pInfo);
+static void MouseNoSigioReadInput(InputInfoPtr pInfo);
 static Bool MouseConvert(LocalDevicePtr local, int first, int num, int v0,
 		 	     int v1, int v2, int v3, int v4, int v5, int *x,
 		 	     int *y);
@@ -80,6 +76,7 @@ static Bool MouseConvert(LocalDevicePtr local, int first, int num, int v0,
 static void MouseCtrl(DeviceIntPtr device, PtrCtrl *ctrl);
 static void MousePostEvent(InputInfoPtr pInfo, int buttons,
 			   int dx, int dy, int dz);
+static void MouseReadInput(InputInfoPtr pInfo);
 /* XXX This is temporary. */
 const char * xf86ProtocolIDToName(ProtocolID id);
 
@@ -721,14 +718,14 @@ SetupMouse(InputInfoPtr pInfo)
 	pInfo->options = options;
 
         /* Select report rate/frequency. */
-	if      (pMse->sampleRate <=   0)  c = 'O';
-	else if (pMse->sampleRate <=  15)  c = 'J';
-	else if (pMse->sampleRate <=  27)  c = 'K';
-	else if (pMse->sampleRate <=  42)  c = 'L';
-	else if (pMse->sampleRate <=  60)  c = 'R';
-	else if (pMse->sampleRate <=  85)  c = 'M';
-	else if (pMse->sampleRate <= 125)  c = 'Q';
-	else                               c = 'N';
+	if      (pMse->sampleRate <=   0)  c = 'O';  /* 100 */
+	else if (pMse->sampleRate <=  15)  c = 'J';  /*  10 */
+	else if (pMse->sampleRate <=  27)  c = 'K';  /*  20 */
+	else if (pMse->sampleRate <=  42)  c = 'L';  /*  35 */
+	else if (pMse->sampleRate <=  60)  c = 'R';  /*  50 */
+	else if (pMse->sampleRate <=  85)  c = 'M';  /*  67 */
+	else if (pMse->sampleRate <= 125)  c = 'Q';  /* 100 */
+	else                               c = 'N';  /* 150 */
 	xf86WriteSerial(pInfo->fd, &c, 1);
 	break;
 
@@ -906,7 +903,9 @@ SetupMouse(InputInfoPtr pInfo)
  		    c2[1] = 200;
  		else if (pMse->sampleRate >= 100)
  		    c2[1] = 100;
- 		else if (pMse->sampleRate >= 60)
+  		else if (pMse->sampleRate >= 80)
+ 		    c2[1] = 80;
+		else if (pMse->sampleRate >= 60)
  		    c2[1] = 60;
  		else if (pMse->sampleRate >= 40)
  		    c2[1] = 40;
@@ -1423,7 +1422,7 @@ MouseProc(DeviceIntPtr device, int what)
 		    xf86FlushInput(pInfo->fd);
 		    if (pMse->protocolID == PROT_PS2)
 			xf86WriteSerial(pInfo->fd, "\364", 1);
-		    AddEnabledDevice(pInfo->fd);
+		    xf86AddEnabledDevice(pInfo);
 		}
 	    }
 	}
@@ -1435,7 +1434,7 @@ MouseProc(DeviceIntPtr device, int what)
     case DEVICE_OFF:
     case DEVICE_CLOSE:
 	if (pInfo->fd != -1) {
-	    RemoveEnabledDevice(pInfo->fd);
+	    xf86RemoveEnabledDevice(pInfo);
 	    if (pMse->buffer) {
 		XisbFree(pMse->buffer);
 		pMse->buffer = NULL;
@@ -1476,11 +1475,14 @@ buttonTimer(OsTimerPtr timer, CARD32 now, pointer arg)
 {
     InputInfoPtr pInfo;
     MouseDevPtr pMse;
+    int	sigstate;
 
     pInfo = arg;
     pMse = pInfo->private;
 
+    sigstate = xf86BlockSIGIO ();
     pMse->PostEvent(pInfo, pMse->truebuttons, 0, 0, 0);
+    xf86UnblockSIGIO (sigstate);
     return 0;
 }
 

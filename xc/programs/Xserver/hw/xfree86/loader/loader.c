@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/loader.c,v 1.37 1999/07/06 11:38:47 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/loader.c,v 1.38 1999/12/28 13:47:43 robin Exp $ */
 
 /*
  *
@@ -52,6 +52,7 @@ extern LOOKUP miLookupTab[];
 extern LOOKUP xfree86LookupTab[];
 extern LOOKUP dixLookupTab[];
 extern LOOKUP fontLookupTab[];
+extern LOOKUP extLookupTab[];
 
 /*
 #define DEBUG
@@ -220,6 +221,7 @@ LoaderInit(void)
     LoaderAddSymbols(-1, -1, xfree86LookupTab ) ;
     LoaderAddSymbols(-1, -1, dixLookupTab ) ;
     LoaderAddSymbols(-1, -1, fontLookupTab ) ;
+    LoaderAddSymbols(-1, -1, extLookupTab );
 #ifdef __sparc__
 #ifdef linux
     if (sparcUseHWMulDiv())

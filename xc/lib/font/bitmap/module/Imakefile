@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/font/bitmap/module/Imakefile,v 1.4 1999/08/14 10:49:21 dawes Exp $
+XCOMM $XFree86: xc/lib/font/bitmap/module/Imakefile,v 1.5 1999/12/03 19:17:18 eich Exp $
 
 #define IHaveModules
 #include <Server.tmpl>
@@ -6,7 +6,7 @@ XCOMM $XFree86: xc/lib/font/bitmap/module/Imakefile,v 1.4 1999/08/14 10:49:21 da
         INCLUDES = -I$(FONTINCSRC) -I../../include -I$(SERVERSRC)/include \
 		   -I$(XTOP)/include -I../
          HEADERS = 
-         DEFINES = -DFONTMODULE
+         DEFINES = -DFONTMODULE -DBDFFORMAT -DSNFFORMAT -DPCFFORMAT
 
 #ifdef FontFormatDefines
      FORMAT_DEFS = FontFormatDefines

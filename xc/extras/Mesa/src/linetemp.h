@@ -97,12 +97,12 @@
    GLfixed db = IntToFixed(VB->ColorPtr->data[vert1][2]) - b0;
 #endif
 #if INTERP_SPEC
-   GLfixed sr0 = IntToFixed(VB->Specular[vert0][0]);
-   GLfixed dsr = IntToFixed(VB->Specular[vert1][0]) - sr0;
-   GLfixed sg0 = IntToFixed(VB->Specular[vert0][1]);
-   GLfixed dsg = IntToFixed(VB->Specular[vert1][1]) - sg0;
-   GLfixed sb0 = IntToFixed(VB->Specular[vert0][2]);
-   GLfixed dsb = IntToFixed(VB->Specular[vert1][2]) - sb0;
+   GLfixed sr0 = VB->Specular ? IntToFixed(VB->Specular[vert0][0]) : 0;
+   GLfixed dsr = VB->Specular ? IntToFixed(VB->Specular[vert1][0]) - sr0 : 0;
+   GLfixed sg0 = VB->Specular ? IntToFixed(VB->Specular[vert0][1]) : 0;
+   GLfixed dsg = VB->Specular ? IntToFixed(VB->Specular[vert1][1]) - sg0 : 0;
+   GLfixed sb0 = VB->Specular ? IntToFixed(VB->Specular[vert0][2]) : 0;
+   GLfixed dsb = VB->Specular ? IntToFixed(VB->Specular[vert1][2]) - sb0 : 0;
 #endif
 #if INTERP_ALPHA
    GLfixed a0 = IntToFixed(VB->ColorPtr->data[vert0][3]);

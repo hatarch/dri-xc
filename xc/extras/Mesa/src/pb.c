@@ -38,7 +38,7 @@
  * maximize the number of pixels processed inside loops and to minimize
  * the number of function calls.
  */
-/* $XFree86: xc/lib/GL/mesa/src/pb.c,v 1.3 1999/04/04 00:20:28 dawes Exp $ */
+/* $XFree86: xc/extras/Mesa/src/pb.c,v 1.1 1999/12/14 01:31:42 robin Exp $ */
 
 
 #ifdef PC_HEADER
@@ -285,8 +285,7 @@ void gl_flush_pb( GLcontext *ctx )
          }
 
 	 if (ctx->Fog.Enabled
-             && (ctx->Hint.Fog==GL_NICEST || PB->primitive==GL_BITMAP
-                 || ctx->Texture.ReallyEnabled)) {
+             && (ctx->FogMode == FOG_FRAGMENT || PB->primitive==GL_BITMAP)) {
 	    gl_fog_rgba_pixels( ctx, PB->count, PB->z, PB->rgba );
 	 }
 
@@ -420,7 +419,7 @@ void gl_flush_pb( GLcontext *ctx )
       if (ctx->MutablePixels || !PB->mono) {
 
 	 if (ctx->Fog.Enabled
-             && (ctx->Hint.Fog==GL_NICEST || PB->primitive==GL_BITMAP)) {
+             && (ctx->FogMode==FOG_FRAGMENT || PB->primitive==GL_BITMAP)) {
 	    gl_fog_ci_pixels( ctx, PB->count, PB->z, PB->i );
 	 }
 

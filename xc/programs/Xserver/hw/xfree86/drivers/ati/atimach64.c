@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atimach64.c,v 1.5 1999/08/01 07:57:21 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atimach64.c,v 1.9 1999/11/02 16:16:37 tsi Exp $ */
 /*
  * Copyright 1997 through 1999 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
  *
@@ -64,7 +64,8 @@ ATIMach64PreInit
         /* SetBits(0, MEM_VGA_RPS0) | */
         SetBits(pATIHW->nPlane, MEM_VGA_RPS1);
 
-    pATIHW->dac_cntl = inl(pATI->CPIO_DAC_CNTL);
+    pATIHW->dac_cntl = inl(pATI->CPIO_DAC_CNTL) &
+        ~(DAC1_CLK_SEL | DAC_PALETTE_ACCESS_CNTL);
     if ((pScreenInfo->depth > 8) || (pScreenInfo->rgbBits == 8))
         pATIHW->dac_cntl |= DAC_8BIT_EN;
     else
@@ -76,7 +77,8 @@ ATIMach64PreInit
     else
         pATIHW->config_cntl &= ~CFG_MEM_VGA_AP_EN;
     if (pATI->LinearBase &&
-        (pATI->BusType != ATI_BUS_PCI) && (pATI->BusType != ATI_BUS_AGP))
+        ((pATI->Chip < ATI_CHIP_264CT) ||
+         ((pATI->BusType != ATI_BUS_PCI) && (pATI->BusType != ATI_BUS_AGP))))
     {
         /* Replace linear aperture size and address */
         pATIHW->config_cntl &= ~(CFG_MEM_AP_LOC | CFG_MEM_AP_SIZE);
@@ -158,10 +160,12 @@ ATIMach64Calculate
             pMode->CrtcHSyncEnd =
                 pMode->CrtcHSyncStart + MaxBits(CRTC_H_SYNC_WID);
         else if (pMode->CrtcHSyncStart == pMode->CrtcHSyncEnd)
+        {
             if (pMode->CrtcHDisplay < pMode->CrtcHSyncStart)
                 pMode->CrtcHSyncStart--;
             else if (pMode->CrtcHSyncEnd < pMode->CrtcHTotal)
                 pMode->CrtcHSyncEnd++;
+        }
     }
 
     /*
@@ -172,22 +176,14 @@ ATIMach64Calculate
     pMode->CrtcVSyncEnd = pMode->VSyncEnd;
     pMode->CrtcVTotal = pMode->VTotal;
 
-    if ((pMode->Flags & V_DBLSCAN) && (pATI->Chip >= ATI_CHIP_264CT))
+    if ((pATI->Chip >= ATI_CHIP_264CT) &&
+        ((pMode->Flags & V_DBLSCAN) || (pMode->VScan > 1)))
     {
         pMode->CrtcVDisplay <<= 1;
         pMode->CrtcVSyncStart <<= 1;
         pMode->CrtcVSyncEnd <<= 1;
         pMode->CrtcVTotal <<= 1;
     }
-    pMode->CrtcVDisplay--;
-    pMode->CrtcVSyncStart--;
-    pMode->CrtcVSyncEnd--;
-    pMode->CrtcVTotal--;
-    /* Make sure sync pulse is not too wide */
-    if ((pMode->CrtcVSyncEnd - pMode->CrtcVSyncStart) >
-         (int)MaxBits(CRTC_V_SYNC_WID))
-        pMode->CrtcVSyncEnd = pMode->CrtcVSyncStart + MaxBits(CRTC_V_SYNC_WID);
-    pMode->CrtcVAdjusted = TRUE;                /* Redundant */
 
     /*
      * Might as well default to the same as VGA with respect to sync
@@ -198,7 +194,7 @@ ATIMach64Calculate
     {
         pMode->Flags &= ~(V_PHSYNC | V_NHSYNC | V_PVSYNC | V_NVSYNC);
 
-        if (pATI->LCDPanelID >= 0)
+        if (!pATI->OptionCRT && (pATI->LCDPanelID >= 0))
             VDisplay = pATI->LCDVertical;
         else
             VDisplay = pMode->CrtcVDisplay;
@@ -212,6 +208,16 @@ ATIMach64Calculate
         else
             pMode->Flags |= V_PHSYNC | V_PVSYNC;
     }
+
+    pMode->CrtcVDisplay--;
+    pMode->CrtcVSyncStart--;
+    pMode->CrtcVSyncEnd--;
+    pMode->CrtcVTotal--;
+    /* Make sure sync pulse is not too wide */
+    if ((pMode->CrtcVSyncEnd - pMode->CrtcVSyncStart) >
+         (int)MaxBits(CRTC_V_SYNC_WID))
+        pMode->CrtcVSyncEnd = pMode->CrtcVSyncStart + MaxBits(CRTC_V_SYNC_WID);
+    pMode->CrtcVAdjusted = TRUE;                /* Redundant */
 
     /* Build register contents */
     pATIHW->crtc_h_total_disp =
@@ -277,7 +283,7 @@ ATIMach64Calculate
         default:
             break;
     }
-    if (pMode->Flags & V_DBLSCAN)
+    if ((pMode->Flags & V_DBLSCAN) || (pMode->VScan > 1))
         pATIHW->crtc_gen_cntl |= CRTC_DBL_SCAN_EN;
     if (pMode->Flags & V_INTERLACE)
         pATIHW->crtc_gen_cntl |= CRTC_INTERLACE_EN;

@@ -69,7 +69,7 @@ in this Software without prior written authorization from The Open Group.
 **    *********************************************************
 ** 
 ********************************************************************/
-/* $XFree86: xc/programs/Xserver/Xprint/ps/PsText.c,v 1.4 1998/10/04 09:37:29 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/Xprint/ps/PsText.c,v 1.8 1999/12/30 13:09:37 robin Exp $ */
 
 #include "Ps.h"
 #include "gcstruct.h"
@@ -92,7 +92,7 @@ PsPolyText8(
     DisplayListPtr  disp;
     GCPtr           gc;
 
-    if ((gc = PsCreateAndCopyGC(pDrawable, pGC)) == NULL) return;
+    if ((gc = PsCreateAndCopyGC(pDrawable, pGC)) == NULL) return x;
 
     disp = PsGetFreeDisplayBlock(priv);
 
@@ -146,7 +146,7 @@ PsPolyText16(
     DisplayListPtr  disp;
     GCPtr           gc;
 
-    if ((gc = PsCreateAndCopyGC(pDrawable, pGC)) == NULL) return;
+    if ((gc = PsCreateAndCopyGC(pDrawable, pGC)) == NULL) return x;
 
     disp = PsGetFreeDisplayBlock(priv);
 

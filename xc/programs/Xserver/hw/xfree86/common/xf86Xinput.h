@@ -22,7 +22,7 @@
  *
  */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Xinput.h,v 3.27 1999/06/13 05:18:48 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Xinput.h,v 3.31 1999/12/27 00:39:43 robin Exp $ */
 
 #ifndef _xf86Xinput_h
 #define _xf86Xinput_h
@@ -34,8 +34,8 @@
 #include "Xproto.h"
 #include "inputstr.h"
 #ifdef XINPUT
-#include "XI.h"
-#include "XIproto.h"
+#include "extensions/XI.h"
+#include "extensions/XIproto.h"
 #include "XIstubs.h"
 #endif
 
@@ -60,10 +60,6 @@
 
 #define XI_PRIVATE(dev) \
 	(((LocalDevicePtr)((dev)->public.devicePrivate))->private)
-
-#ifndef NEW_INPUT
-#define MOUSE_DEV(dev) (MouseDevPtr) XI_PRIVATE(dev)
-#endif
 
 #ifdef DBG
 #undef DBG
@@ -181,6 +177,8 @@ void xf86InitValuatorAxisStruct(DeviceIntPtr dev, int axnum, int minval,
 				int maxval, int resolution, int min_res,
 				int max_res);
 void xf86InitValuatorDefaults(DeviceIntPtr dev, int axnum);
+void xf86AddEnabledDevice(InputInfoPtr pInfo);
+void xf86RemoveEnabledDevice(InputInfoPtr pInfo);
 
 /* xf86Helper.c */
 void xf86AddInputDriver(InputDriverPtr driver, pointer module, int flags);

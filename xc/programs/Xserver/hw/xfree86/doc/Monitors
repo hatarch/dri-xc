@@ -1324,7 +1324,7 @@ Section "Monitor"
     VertRefresh 50-130
 EndSection
 
-#From: andrew.van.der.stock@member.sage-au.org.au (Andrew van der Stock)
+#From: ajv@greebo.net (Andrew van der Stock)
 #Date: 21 May 1997, 22:00:00 AEST
 
 Section "Monitor"
@@ -1382,5 +1382,5 @@ Section "Monitor"
 EndSection
 
 
-# $XFree86: xc/programs/Xserver/hw/xfree86/doc/Monitors,v 3.17 1997/07/31 10:30:12 hohndel Exp $
+# $XFree86: xc/programs/Xserver/hw/xfree86/doc/Monitors,v 3.18 1999/11/19 13:54:25 hohndel Exp $
 # $XConsortium: Monitors /main/13 1996/10/25 14:11:55 kaleb $

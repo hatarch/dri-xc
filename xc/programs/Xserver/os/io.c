@@ -48,7 +48,7 @@ SOFTWARE.
  *   InsertFakeRequest, ResetCurrentRequest
  *
  *****************************************************************/
-/* $XFree86: xc/programs/Xserver/os/io.c,v 3.20 1998/10/04 09:39:43 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/os/io.c,v 3.21 1999/11/19 13:55:10 hohndel Exp $ */
 
 #ifdef WIN32
 #include <X11/Xwinsock.h>
@@ -464,14 +464,29 @@ ReadRequestFromClient(client)
 	    )
 	    FD_SET(fd, &ClientsWithInput);
 	else
-	    YieldControlNoInput();
+	{
+#ifdef SMART_SCHEDULE
+	    if (!SmartScheduleDisable)
+		FD_CLR(fd, &ClientsWithInput);
+	    else
+#endif
+		YieldControlNoInput();
+	}
     }
     else
     {
 	if (!gotnow)
 	    AvailableInput = oc;
-	YieldControlNoInput();
+#ifdef SMART_SCHEDULE
+	if (!SmartScheduleDisable)
+	    FD_CLR(fd, &ClientsWithInput);
+	else
+#endif
+	    YieldControlNoInput();
     }
+#ifdef SMART_SCHEDULE
+    if (SmartScheduleDisable)
+#endif
     if (++timesThisConnection >= MAX_TIMES_PER)
 	YieldControl();
 #ifdef BIGREQS

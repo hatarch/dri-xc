@@ -28,8 +28,8 @@
 #ifndef STAGES_H
 #define STAGES_H
 
-extern const GLuint gl_default_nr_stages;
-extern const struct gl_pipeline_stage gl_default_pipeline[];
+extern CONST GLuint gl_default_nr_stages;
+extern CONST struct gl_pipeline_stage gl_default_pipeline[];
 
 extern void gl_init_vbxform( void );
 

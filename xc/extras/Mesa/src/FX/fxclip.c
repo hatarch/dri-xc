@@ -1,3 +1,47 @@
+/* -*- mode: C; tab-width:8; c-basic-offset:2 -*- */
+
+/*
+ * Mesa 3-D graphics library
+ * Version:  3.1
+ *
+ * Copyright (C) 1999  Brian Paul   All Rights Reserved.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a
+ * copy of this software and associated documentation files (the "Software"),
+ * to deal in the Software without restriction, including without limitation
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense,
+ * and/or sell copies of the Software, and to permit persons to whom the
+ * Software is furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included
+ * in all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+ * OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
+ * BRIAN PAUL BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN
+ * AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+ * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ *
+ *
+ * Original Mesa / 3Dfx device driver (C) 1999 David Bucciarelli, by the
+ * terms stated above.
+ *
+ * Thank you for your contribution, David!
+ *
+ * Please make note of the above copyright/license statement.  If you
+ * contributed code or bug fixes to this code under the previous (GNU
+ * Library) license and object to the new license, your code will be
+ * removed at your request.  Please see the Mesa docs/COPYRIGHT file
+ * for more information.
+ *
+ * Additional Mesa/3Dfx driver developers:
+ *   Daryll Strauss <daryll@precisioninsight.com>
+ *   Keith Whitwell <keith@precisioninsight.com>
+ *
+ * See fxapi.h for more revision/author details.
+ */
+
 
 #ifdef HAVE_CONFIG_H
 #include "conf.h"
@@ -346,6 +390,26 @@ static GLuint fx_clip_line( GLcontext *ctx,
 }
 #else
 
+#if defined(DRIVERTS)
+
+#define VARS_XYZW				\
+  GLfloat vsx = mat[MAT_SX];			\
+  GLfloat vsy = mat[MAT_SY];			\
+  GLfloat vsz = mat[MAT_SZ];			\
+  GLfloat vtx = mat[MAT_TX]+fxMesa->x_offset;	\
+  GLfloat vty = mat[MAT_TY]+fxMesa->y_delta;	\
+  GLfloat vtz = mat[MAT_TZ];
+
+#define DO_SETUP_XYZW				\
+{						\
+  GLfloat oow = 1.0 / data[3];			\
+  v->x   = data[0]*oow*vsx + vtx;		\
+  v->y   = data[1]*oow*vsy + vty;		\
+  v->ooz = data[2]*oow*vsz + vtz;		\
+  v->oow = oow;					\
+}
+
+#else
 #define VARS_XYZW 				\
   GLfloat vsx = mat[MAT_SX];			\
   GLfloat vsy = mat[MAT_SY];			\
@@ -366,6 +430,7 @@ static GLuint fx_clip_line( GLcontext *ctx,
   v->y -= snapper;				\
 }
 
+#endif
 #endif
 
 #define COPY_XYZW_STRIDE				\
@@ -394,8 +459,8 @@ static GLuint fx_clip_line( GLcontext *ctx,
 
 #define VARS_TMU0							\
   struct gl_texture_unit *t0 = &ctx->Texture.Unit[tmu0_source];		\
-  GLfloat sScale0 = ((tfxTexInfo *) (t0->Current->DriverData))->sScale;	\
-  GLfloat tScale0 = ((tfxTexInfo *) (t0->Current->DriverData))->tScale;	\
+  GLfloat sScale0 = fxTMGetTexInfo(t0->Current)->sScale;	\
+  GLfloat tScale0 = fxTMGetTexInfo(t0->Current)->tScale;	\
 
 
 #define COPY_TMU0_STRIDE(offset)					\
@@ -409,8 +474,8 @@ static GLuint fx_clip_line( GLcontext *ctx,
 
 #define VARS_TMU1							\
   struct gl_texture_unit *t1 = &ctx->Texture.Unit[tmu1_source];		\
-  GLfloat sScale1 = ((tfxTexInfo *) (t1->Current->DriverData))->sScale;	\
-  GLfloat tScale1 = ((tfxTexInfo *) (t1->Current->DriverData))->tScale;
+  GLfloat sScale1 = fxTMGetTexInfo(t1->Current)->sScale;	\
+  GLfloat tScale1 = fxTMGetTexInfo(t1->Current)->tScale;
 
 #define COPY_TMU1_STRIDE(offset)					\
   { GLfloat *tc1 = VEC_ELT(tc1_vec, GLfloat, e);	\

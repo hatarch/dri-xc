@@ -24,7 +24,7 @@
  * DEC TGA accelerated options.
  */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tga/tga_accel32.c,v 1.3 1999/07/10 12:17:35 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tga/tga_accel32.c,v 1.4 1999/11/19 13:54:51 hohndel Exp $ */
 
 #define PSZ 8
 #include "cfb.h"
@@ -161,11 +161,13 @@ fb_offset(ScrnInfoPtr pScrn, int x, int y)
 void
 TGASync(ScrnInfoPtr pScrn)
 {
-#if 0
-	mb();
-	while (TGA_READ_REG(TGA_CMD_STAT_REG) & 0x01);
-#endif
-	return;
+    TGAPtr pTga = NULL;
+    
+    pTga = TGAPTR(pScrn);
+
+    while (TGA_READ_REG(TGA_CMD_STAT_REG) & 0x01);
+
+    return;
 }
 
 /*

@@ -37,6 +37,7 @@
 #endif
 #include "context.h"
 #include "enums.h"
+#include "extensions.h"
 #include "macros.h"
 #include "matrix.h"
 #include "texobj.h"
@@ -93,9 +94,8 @@ void gl_TexEnvfv( GLcontext *ctx,
 	 case GL_BLEND:
 	 case GL_DECAL:
 	 case GL_REPLACE:
-	    /* A small optimization for drivers */ 
 	    if (texUnit->EnvMode == mode)
-               return;
+               return;  /* no change */
 
 	    if (MESA_VERBOSE & (VERBOSE_STATE|VERBOSE_TEXTURE))
 	       fprintf(stderr, "glTexEnv: old mode %s, new mode %s\n",

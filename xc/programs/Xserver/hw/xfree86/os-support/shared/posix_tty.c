@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/shared/posix_tty.c,v 3.22 1999/08/14 10:50:06 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/shared/posix_tty.c,v 3.24 1999/11/19 13:55:02 hohndel Exp $ */
 /*
  * Copyright 1993-1999 by The XFree86 Project, Inc.
  *
@@ -61,140 +61,6 @@
 #include "xf86_OSlib.h"
 
 #define SYSCALL(call) while(((call) == -1) && (errno == EINTR))
-
-#ifndef NEW_INPUT
-static Bool not_a_tty = FALSE;
-
-void
-xf86SetMouseSpeed(MouseDevPtr mouse, int old, int new, unsigned int cflag)
-{
-	struct termios tty;
-	char *c;
-
-	if (not_a_tty)
-		return;
-
-	if (tcgetattr(mouse->mseFd, &tty) < 0)
-	{
-		not_a_tty = TRUE;
-		xf86Msg(X_WARNING,
-			"%s unable to get status of mouse fd (%s)\n",
-			mouse->mseDevice, strerror(errno));
-		return;
-	}
-
-	/* this will query the initial baudrate only once */
-	if (mouse->oldBaudRate < 0) { 
-	   switch (cfgetispeed(&tty)) 
-	      {
-	      case B9600: 
-		 mouse->oldBaudRate = 9600;
-		 break;
-	      case B4800: 
-		 mouse->oldBaudRate = 4800;
-		 break;
-	      case B2400: 
-		 mouse->oldBaudRate = 2400;
-		 break;
-	      case B1200: 
-	      default:
-		 mouse->oldBaudRate = 1200;
-		 break;
-	      }
-	}
-
-	tty.c_iflag = IGNBRK | IGNPAR;
-	tty.c_oflag = 0;
-	tty.c_lflag = 0;
-	tty.c_cflag = (tcflag_t)cflag;
-	tty.c_cc[VTIME] = 0;
-	tty.c_cc[VMIN] = 1;
-
-	switch (old)
-	{
-	case 9600:
-		cfsetispeed(&tty, B9600);
-		cfsetospeed(&tty, B9600);
-		break;
-	case 4800:
-		cfsetispeed(&tty, B4800);
-		cfsetospeed(&tty, B4800);
-		break;
-	case 2400:
-		cfsetispeed(&tty, B2400);
-		cfsetospeed(&tty, B2400);
-		break;
-	case 1200:
-	default:
-		cfsetispeed(&tty, B1200);
-		cfsetospeed(&tty, B1200);
-	}
-
-	if (tcsetattr(mouse->mseFd, TCSADRAIN, &tty) < 0)
-	{
-	    if (xf86Info.allowMouseOpenFail) {
-		xf86Msg(X_WARNING,
-		    "Unable to set status of mouse fd (%s) - Continuing...\n",
-		    strerror(errno));
-		return;
-	    }
-	    xf86FatalError("Unable to set status of mouse fd (%s)\n",
-			   strerror(errno));
-	}
-
-	switch (new)
-	{
-	case 9600:
-		c = "*q";
-		cfsetispeed(&tty, B9600);
-		cfsetospeed(&tty, B9600);
-		break;
-	case 4800:
-		c = "*p";
-		cfsetispeed(&tty, B4800);
-		cfsetospeed(&tty, B4800);
-		break;
-	case 2400:
-		c = "*o";
-		cfsetispeed(&tty, B2400);
-		cfsetospeed(&tty, B2400);
-		break;
-	case 1200:
-	default:
-		c = "*n";
-		cfsetispeed(&tty, B1200);
-		cfsetospeed(&tty, B1200);
-	}
-
-	if (mouse->mseType == PROT_LOGIMAN || mouse->mseType == PROT_LOGI)
-	{
-	    if (write(mouse->mseFd, c, 2) != 2)
-	    {
-		if (xf86Info.allowMouseOpenFail) {
-		    xf86Msg(X_WARNING,
-			"Unable to write to mouse fd (%s) - Continuing...\n",
-			strerror(errno));
-		    return;
-		}
-		xf86FatalError("Unable to write to mouse fd (%s)\n",
-			       strerror(errno));
-	    }
-	}
-	usleep(100000);
-
-	if (tcsetattr(mouse->mseFd, TCSADRAIN, &tty) < 0)
-	{
-	    if (xf86AllowMouseOpenFail) {
-		xf86Msg(X_WARNING,
-		    "Unable to set status of mouse fd (%s) - Continuing...\n",
-		    strerror(errno));
-		return;
-	    }
-	    xf86FatalError("Unable to set status of mouse fd (%s)\n",
-			       strerror(errno));
-	}
-}
-#endif
 
 static int 
 GetBaud (int baudrate)
@@ -449,9 +315,17 @@ xf86SetSerial (int fd, pointer options)
 	if ((s = xf86SetStrOption (options, "FlowControl", NULL)))
 	{
 		xf86MarkOptionUsedByName (options, "FlowControl");
-		if (xf86NameCmp (s, "Xon") == 0)
+		if (xf86NameCmp (s, "Xoff") == 0)
 		{
-			t.c_iflag |= IXON | IXOFF;
+			t.c_iflag |= IXOFF;
+		}
+		else if (xf86NameCmp (s, "Xon") == 0)
+		{
+			t.c_iflag |= IXON;
+		}
+		else if (xf86NameCmp (s, "XonXoff") == 0)
+		{
+			t.c_iflag |= IXON|IXOFF;
 		}
 		else if (xf86NameCmp (s, "None") == 0)
 		{

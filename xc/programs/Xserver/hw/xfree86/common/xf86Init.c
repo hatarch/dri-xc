@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Init.c,v 3.134 1999/08/28 09:00:52 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Init.c,v 3.142 1999/11/19 13:54:21 hohndel Exp $ */
 
 /*
  * Copyright 1991-1999 by The XFree86 Project, Inc.
@@ -18,8 +18,10 @@ extern int atoi();
 #include "X.h"
 #include "Xmd.h"
 #include "Xproto.h"
+#include "Xatom.h"
 #include "input.h"
 #include "servermd.h"
+#include "windowstr.h"
 #include "scrnintstr.h"
 #include "site.h"
 
@@ -93,7 +95,6 @@ static PixmapFormatRec formats[MAXFORMATS] = {
 static int numFormats = 6;
 static Bool formatsDone = FALSE;
 
-#ifdef NEW_INPUT
 InputDriverRec xf86KEYBOARD = {
 	1,
 	"keyboard",
@@ -105,7 +106,85 @@ InputDriverRec xf86KEYBOARD = {
 };
 #undef MOUSE
 extern InputDriverRec MOUSE;
-#endif
+
+
+static Bool
+xf86CreateRootWindow(WindowPtr pWin)
+{
+  int ret = TRUE;
+  int err = Success;
+  ScreenPtr pScreen = pWin->drawable.pScreen;
+  PropertyPtr pRegProp, pOldRegProp;
+  CreateWindowProcPtr CreateWindow =
+    (CreateWindowProcPtr)(pScreen->devPrivates[xf86CreateRootWindowIndex].ptr);
+
+ErrorF("xf86CreateRootWindow(%p)\n", pWin);
+
+  if ( pScreen->CreateWindow != xf86CreateRootWindow ) {
+    /* Can't find hook we are hung on */
+	xf86DrvMsg(pScreen->myNum, X_WARNING /* X_ERROR */,
+		  "xf86CreateRootWindow %p called when not in pScreen->CreateWindow %p n",
+		   xf86CreateRootWindow, pScreen->CreateWindow );
+  }
+
+  /* Unhook this function ... */
+  pScreen->CreateWindow = CreateWindow;
+  pScreen->devPrivates[xf86CreateRootWindowIndex].ptr = NULL;
+
+  /* ... and call the previous CreateWindow fuction, if any */
+  if (NULL!=pScreen->CreateWindow) {
+    ret = (*pScreen->CreateWindow)(pWin);
+  }
+
+  /* Now do our stuff */
+
+  if (xf86RegisteredPropertiesTable != NULL) {
+    if (pWin->parent == NULL && xf86RegisteredPropertiesTable != NULL) {
+      for (pRegProp = xf86RegisteredPropertiesTable[pScreen->myNum];
+	   pRegProp != NULL && err==Success;
+	   pRegProp = pRegProp->next )
+	{
+	  Atom oldNameAtom = pRegProp->propertyName;
+	  char *nameString;
+	  /* propertyName was created before the screen existed,
+	   * so the atom does not belong to any screen;
+	   * we need to create a new atom with the same name.
+	   */
+	  nameString = NameForAtom(oldNameAtom);
+	  pRegProp->propertyName = MakeAtom(nameString, strlen(nameString), TRUE);
+	  err = ChangeWindowProperty(pWin,
+				     pRegProp->propertyName, pRegProp->type,
+				     pRegProp->format, PropModeReplace,
+				     pRegProp->size, pRegProp->data,
+				     FALSE
+				     );
+	}
+      
+      /* Look at err */
+      ret &= (err==Success);
+      
+      /* free memory */
+      pOldRegProp = xf86RegisteredPropertiesTable[pScreen->myNum];
+      while (pOldRegProp!=NULL) { 
+	xfree(pOldRegProp->data);
+	pOldRegProp->data = NULL;
+	
+	pRegProp = pOldRegProp->next;
+	xfree(pOldRegProp);
+	pOldRegProp = pRegProp;
+      }  
+      xf86RegisteredPropertiesTable[pScreen->myNum] = NULL;
+    } else {
+      ErrorF("xf86CreateRootWindow unexpectedly called with non-root window %p (parent %p)\n",
+	     pWin, pWin->parent);
+      ret = FALSE;
+    }
+  }
+
+  ErrorF("xf86CreateRootWindow() returns %d\n", ret);
+  return (ret);
+}
+
 
 /*
  * InitOutput --
@@ -137,7 +216,9 @@ InitOutput(ScreenInfo *pScreenInfo, int argc, char **argv)
   /* Do this early? */
   if (generation != serverGeneration) {
       xf86ScreenIndex = AllocateScreenPrivateIndex();
+      xf86CreateRootWindowIndex = AllocateScreenPrivateIndex();
       xf86PixmapIndex = AllocatePixmapPrivateIndex();
+      xf86RegisteredPropertiesTable=NULL;
       generation = serverGeneration;
   }
 
@@ -166,9 +247,11 @@ InitOutput(ScreenInfo *pScreenInfo, int argc, char **argv)
     }
 
     /* Read and parse the config file */
-    if (!xf86HandleConfigFile()) {
-      xf86Msg(X_ERROR, "Error from xf86HandleConfigFile()\n");
-      return;
+    if (!xf86DoProbe) {
+      if (!xf86HandleConfigFile()) {
+	xf86Msg(X_ERROR, "Error from xf86HandleConfigFile()\n");
+	return;
+      }
     }
 
     /*
@@ -256,6 +339,9 @@ InitOutput(ScreenInfo *pScreenInfo, int argc, char **argv)
     /* Do a general bus probe.  This will be a PCI probe for x86 platforms */
     xf86BusProbe();
 
+    if (xf86DoProbe)
+	DoProbe();
+
     /* Initialise the resource broker */
     xf86ResourceBrokerInit();
 
@@ -268,11 +354,9 @@ InitOutput(ScreenInfo *pScreenInfo, int argc, char **argv)
     if ((modulelist = xf86DriverlistFromConfig()))
       xf86LoadModules(modulelist, NULL);
 
-#ifdef NEW_INPUT
     /* Setup the builtin input drivers */
     xf86AddInputDriver(&xf86KEYBOARD, NULL, 0);
     xf86AddInputDriver(&MOUSE, NULL, 0);
-#endif
     /* Load all input driver modules specified in the config file. */
     if ((modulelist = xf86InputDriverlistFromConfig()))
       xf86LoadModules(modulelist, NULL);
@@ -328,7 +412,7 @@ InitOutput(ScreenInfo *pScreenInfo, int argc, char **argv)
 
     for (i = 0; i < xf86NumDrivers; i++) {
       if (xf86DriverList[i]->Probe != NULL)
-	xf86DriverList[i]->Probe(xf86DriverList[i], 0);
+	xf86DriverList[i]->Probe(xf86DriverList[i], PROBE_DEFAULT);
       else {
         xf86MsgVerb(X_WARNING, 0,
 		"Driver `%s' has no Probe function (ignoring)\n",
@@ -421,15 +505,9 @@ InitOutput(ScreenInfo *pScreenInfo, int argc, char **argv)
     }
 
     /*
-     * Prune the set of monitor modes for each monitor that is referenced
-     * by a screen section.
-     *
-     * XXX Probably best to do this here than elsewhere?
+     * Call the driver's PreInit()'s to complete initialisation for the first
+     * generation.
      */
-
-    for (i = 0; i < xf86NumScreens; i++) {
-	xf86PruneMonitorModes(xf86Screens[i]->confScreen->monitor);
-    }
 
     for (i = 0; i < xf86NumScreens; i++) {
 	xf86EnableAccess(xf86Screens[i]);
@@ -686,7 +764,6 @@ InitOutput(ScreenInfo *pScreenInfo, int argc, char **argv)
     
   if (serverGeneration != 1) {
     xf86Resetting = TRUE;
-    xf86Exiting = FALSE;
 #ifdef HAS_USL_VTS
     /* All screens are in the same state, so just check the first */
     if (!xf86Screens[0]->vtSema) {
@@ -727,6 +804,15 @@ InitOutput(ScreenInfo *pScreenInfo, int argc, char **argv)
 	FatalError("AddScreen/ScreenInit failed for driver %d\n", i);
       }
 
+      ErrorF("InitOutput - xf86Screens[%d]->pScreen = %p\n",
+	     i, xf86Screens[i]->pScreen );
+      ErrorF("xf86Screens[%d]->pScreen->CreateWindow = %p\n",
+	     i, xf86Screens[i]->pScreen->CreateWindow );
+
+      screenInfo.screens[scr_index]->devPrivates[xf86CreateRootWindowIndex].ptr
+	= (void*)(xf86Screens[i]->pScreen->CreateWindow);
+      xf86Screens[i]->pScreen->CreateWindow = xf86CreateRootWindow;
+
 #ifdef NOT_USED
       /*
        * Here we have to let the driver getting access of the VT. Note that
@@ -738,16 +824,14 @@ InitOutput(ScreenInfo *pScreenInfo, int argc, char **argv)
   }
   xf86PostScreenInit();
 
+  xf86InitOrigins();
+
   xf86Resetting = FALSE;
   xf86Initialising = FALSE;
 
 #ifndef AMOEBA
-#ifdef NEW_INPUT
   RegisterBlockAndWakeupHandlers((BlockHandlerProcPtr)NoopDDA, xf86Wakeup,
 				 NULL);
-#else
-  RegisterBlockAndWakeupHandlers(xf86Block, xf86Wakeup, NULL);
-#endif
 #endif
 }
 
@@ -852,7 +936,6 @@ InitInput(argc, argv)
 		}
 	    }
 	}
-#ifdef NEW_INPUT
 	if (!corePointer) {
 	    xf86Msg(X_WARNING, "No core pointer registered\n");
 	    /* XXX register a dummy core pointer */
@@ -863,50 +946,27 @@ InitInput(argc, argv)
 	    /* XXX register a dummy core keyboard */
 	}
 #endif
-#endif
     }
 
-#ifdef NEW_INPUT
     /* Initialise all input devices. */
     pInfo = xf86InputDevs;
     while (pInfo) {
 	xf86ActivateDevice(pInfo);
 	pInfo = pInfo->next;
     }
-#endif
 
-    xf86Info.pKeyboard = AddInputDevice(xf86Info.kbdProc, TRUE); 
-#ifndef NEW_INPUT
-    xf86Info.pMouse =  AddInputDevice(xf86Info.mouseDev->mseProc, TRUE);
-#else
+    if (coreKeyboard) {
+      xf86Info.pKeyboard = coreKeyboard->dev;
+    }
+    else {
+      xf86Info.pKeyboard = AddInputDevice(xf86Info.kbdProc, TRUE);
+    }
     if (corePointer)
 	xf86Info.pMouse = corePointer->dev;
-#endif
     RegisterKeyboardDevice(xf86Info.pKeyboard); 
-#ifndef NEW_INPUT
-    RegisterPointerDevice(xf86Info.pMouse); 
-#endif
-
-#ifndef NEW_INPUT
-#ifdef XINPUT
-  (xf86Info.pMouse)->public.devicePrivate = xf86Info.mouseLocal;
-  ((LocalDevicePtr) xf86Info.mouseLocal)->dev = xf86Info.pMouse;
-#else
-  (xf86Info.pMouse)->public.devicePrivate = (pointer) xf86Info.mouseDev;
-#endif
-#endif
-  
-#ifndef NEW_INPUT
-#ifdef XINPUT
-  InitExtInput();
-#endif
-#endif
 
   miRegisterPointerDevice(screenInfo.screens[0], xf86Info.pMouse);
 #ifdef XINPUT
-#ifndef NEW_INPUT
-  xf86XinputFinalizeInit(xf86Info.pMouse);
-#endif
   xf86eqInit ((DevicePtr)xf86Info.pKeyboard, (DevicePtr)xf86Info.pMouse);
 #else
   mieqInit (xf86Info.pKeyboard, xf86Info.pMouse);
@@ -980,20 +1040,9 @@ AbortDDX()
 {
   int i;
 
-#if 0
-  if (xf86Exiting)
-    return;
-#endif
-
-  xf86Exiting = TRUE;
-
   /*
    * try to deinitialize all input devices
    */
-#ifndef NEW_INPUT
-  if (xf86Info.pMouse)
-    (xf86Info.mouseDev->mseProc)(xf86Info.pMouse, DEVICE_CLOSE);
-#endif
   if (xf86Info.pKeyboard)
     (xf86Info.kbdProc)(xf86Info.pKeyboard, DEVICE_CLOSE);
 
@@ -1354,9 +1403,22 @@ ddxProcessArgument(int argc, char **argv, int i)
     xf86KeyboardName = argv[i];
     return 2;
   }
+  if (!strcmp(argv[i], "-nosilk"))
+  {
+    xf86silkenMouseDisableFlag = TRUE;
+    return 1;
+  }
   if (!strcmp(argv[i], "-scanpci"))
   {
     DoScanPci(argc, argv, i);
+  }
+  if (!strcmp(argv[i], "-probe"))
+  {
+    xf86DoProbe = TRUE;
+#if 0
+    DoProbe(argc, argv, i);
+#endif
+    return 1;
   }
   /* OS-specific processing */
   return xf86ProcessArgument(argc, argv, i);

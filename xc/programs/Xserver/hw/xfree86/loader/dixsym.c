@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/dixsym.c,v 1.23 1999/05/09 12:31:10 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/dixsym.c,v 1.27 1999/12/29 14:47:06 robin Exp $ */
 
 
 /*
@@ -110,6 +110,7 @@ LOOKUP dixLookupTab[] = {
   SYMFUNC(LookupDrawable)
   SYMFUNC(LookupWindow)
   SYMFUNC(NoopDDA)
+  SYMFUNC(QueueWorkProc)
   SYMFUNC(RegisterBlockAndWakeupHandlers)
   SYMFUNC(RemoveBlockAndWakeupHandlers)
   SYMFUNC(SecurityLookupDrawable)
@@ -124,6 +125,9 @@ LOOKUP dixLookupTab[] = {
   SYMVAR(DeviceEventCallback)
   SYMVAR(EventCallback)
   SYMVAR(inputInfo)
+  SYMVAR(SetCriticalEvent)
+  /* property.c */
+  SYMFUNC(ChangeWindowProperty)
   /* extension.c */
   SYMFUNC(AddExtension)
   SYMFUNC(AddExtensionAlias)

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/xf86sym.c,v 1.108 1999/08/22 05:57:38 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/xf86sym.c,v 1.120 1999/12/28 13:47:44 robin Exp $ */
 
 /*
  *
@@ -40,9 +40,7 @@
 #ifdef XINPUT
 #include "xf86Xinput.h"
 #endif
-#ifdef NEW_INPUT
 #include "xf86OSmouse.h"
-#endif
 #include "xf86xv.h"
 #include "xf86cmap.h"
 #include "xf86fbman.h"
@@ -79,9 +77,6 @@ extern void _outl(int val, unsigned short port);
 extern unsigned int _inb(unsigned short port);
 extern unsigned int _inw(unsigned short port);
 extern unsigned int _inl(unsigned short port);
-
-extern void xf86WriteSparse16(int, pointer, unsigned long);
-   
 extern void* __divl(long, long);
 extern void* __reml(long, long);
 extern void* __divlu(long, long);
@@ -194,6 +189,7 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86DisableInterrupts)
    SYMFUNC(xf86EnableInterrupts)
    SYMFUNC(xf86LinearVidMem)
+   SYMFUNC(xf86CheckMTRR)
    SYMFUNC(xf86MapVidMem)
    SYMFUNC(xf86UnMapVidMem)
    SYMFUNC(xf86MapReadSideEffects)
@@ -219,9 +215,7 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86GetSerialModemState)
    SYMFUNC(xf86SerialModemSetBits)
    SYMFUNC(xf86SerialModemClearBits)
-#ifdef NEW_INPUT
    SYMFUNC(xf86OSMouseInit)
-#endif
 
 #ifdef XINPUT
 /* XISB routines  (Merged from Metrolink tree) */
@@ -244,6 +238,7 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86ComparePciBusString)
    SYMFUNC(xf86ParseIsaBusString)
    SYMFUNC(xf86EnableAccess)
+   SYMFUNC(xf86SetCurrentAccess)
    SYMFUNC(xf86IsPrimaryPci)
    SYMFUNC(xf86IsPrimaryIsa)
    SYMFUNC(xf86CheckPciGAType)
@@ -266,10 +261,11 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86GetSparse)
    SYMFUNC(xf86ReallocatePciResources)
    SYMFUNC(xf86ChkConflict)
+   SYMFUNC(xf86IsPciDevPresent)
+   SYMFUNC(xf86FindScreenForEntity)
 	   
    /* xf86Cursor.c  XXX not all of these should be exported */
    SYMFUNC(xf86LockZoom)
-   SYMFUNC(xf86SetScreenLayout)
    SYMFUNC(xf86SetViewport)
    SYMFUNC(xf86ZoomLocked)
    SYMFUNC(xf86ZoomViewport)
@@ -307,6 +303,8 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86RemoveInputHandler)
    SYMFUNC(xf86DisableInputHandler)
    SYMFUNC(xf86EnableInputHandler)
+   SYMFUNC(xf86AddEnabledDevice)
+   SYMFUNC(xf86RemoveEnabledDevice)
 
    /* xf86Helper.c */
    SYMFUNC(xf86AddDriver)
@@ -366,6 +364,7 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86Break2)
    SYMFUNC(xf86Break3)
    SYMFUNC(xf86SetBackingStore)
+   SYMFUNC(xf86SetSilkenMouse)
    SYMFUNC(xf86NewSerialNumber)
    SYMFUNC(xf86FindXvOptions)
    SYMFUNC(xf86GetOS)
@@ -374,6 +373,7 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86ConfigPciEntityInactive)
    SYMFUNC(xf86ConfigIsaEntityInactive)
    SYMFUNC(xf86IsScreenPrimary)
+   SYMFUNC(xf86RegisterRootWindowProperty)
 
    /* xf86Init.c */
    SYMFUNC(xf86GetPixFormat)
@@ -389,7 +389,6 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86ValidateModes)
    SYMFUNC(xf86DeleteMode)
    SYMFUNC(xf86PruneDriverModes)
-   SYMFUNC(xf86PruneMonitorModes)
    SYMFUNC(xf86SetCrtcForModes)
    SYMFUNC(xf86PrintModes)
    SYMFUNC(xf86ShowClockRanges)
@@ -432,12 +431,15 @@ LOOKUP xfree86LookupTab[] = {
 
    /* xf86fbman.c */
    SYMFUNC(xf86InitFBManager)
+   SYMFUNC(xf86InitFBManagerRegion)
    SYMFUNC(xf86RegisterFreeBoxCallback)
    SYMFUNC(xf86FreeOffscreenArea)
    SYMFUNC(xf86AllocateOffscreenArea)
    SYMFUNC(xf86AllocateLinearOffscreenArea)
    SYMFUNC(xf86ResizeOffscreenArea)
    SYMFUNC(xf86FBManagerRunning)
+   SYMFUNC(xf86QueryLargestOffscreenArea)
+   SYMFUNC(xf86PurgeUnlockedOffscreenAreas)
 
    /* xf86cmap.c */
    SYMFUNC(xf86HandleColormaps)
@@ -460,7 +462,6 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(VidModeSwitchMode)
    SYMFUNC(VidModeLockZoom)
    SYMFUNC(VidModeGetMonitor)
-   SYMFUNC(VidModeCheckModeClock)
    SYMFUNC(VidModeGetNumOfClocks)
    SYMFUNC(VidModeGetClocks)
    SYMFUNC(VidModeCheckModeForMonitor)
@@ -637,7 +638,9 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86fwrite)
    SYMFUNC(xf86getc)
    SYMFUNC(xf86getenv)
+   SYMFUNC(xf86getpagesize)
    SYMFUNC(xf86hypot)
+   SYMFUNC(xf86qsort)
    SYMFUNC(xf86ioctl)
    SYMFUNC(xf86isalnum)
    SYMFUNC(xf86isalpha)
@@ -744,6 +747,7 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86chmod)
    SYMFUNC(xf86chown)
    SYMFUNC(xf86sleep)
+   SYMFUNC(xf86mkdir)
 #ifdef XF86DRI
 				/* These may have more general uses, but
                                    for now, they are only used by the DRI.
@@ -849,6 +853,10 @@ LOOKUP xfree86LookupTab[] = {
    SYMVAR(xf86PixmapIndex)
    SYMVAR(xf86Screens)
    SYMVAR(byte_reversed)
+   /* debugging variables */
+   SYMVAR(xf86DummyVar1)
+   SYMVAR(xf86DummyVar2)
+   SYMVAR(xf86DummyVar3)
 
    /* variables for PCI devices and cards from xf86Bus.c */
    SYMVAR(xf86PCICardInfo)
@@ -858,6 +866,8 @@ LOOKUP xfree86LookupTab[] = {
    /* predefined resource lists from xf86Bus.h */
    SYMVAR(resVgaExclusive)
    SYMVAR(resVgaShared)
+   SYMVAR(resVgaMemShared)
+   SYMVAR(resVgaIoShared)
    SYMVAR(resVgaUnusedExclusive)
    SYMVAR(resVgaUnusedShared)
    SYMVAR(resVgaSparseExclusive)
@@ -873,6 +883,9 @@ LOOKUP xfree86LookupTab[] = {
    /* Globals from xf86Globals.c and xf86Priv.h */
    SYMVAR(xf86ConfigDRI)
 
+   /* Pci.c */
+   SYMVAR(pciNumBuses)
+ 
   { 0, 0 },
 
 };

@@ -2,7 +2,7 @@
  *  video4linux Xv Driver 
  *  based on Michael Schimek's permedia 2 driver.
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/v4l/v4l.c,v 1.8 1999/06/06 14:06:07 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/v4l/v4l.c,v 1.11 1999/12/11 20:01:40 mvojkovi Exp $ */
 
 #include "videodev.h"
 #include "xf86.h"
@@ -154,6 +154,15 @@ static void V4lQueryBestSize(ScrnInfoPtr pScrn, Bool motion,
 
 static int V4lOpenDevice(PortPrivPtr pPPriv, ScrnInfoPtr pScrn)
 {
+
+#if 0
+    /* I don't know if this is needed or not. Alan Cox says no. EE */
+    if (!xf86NoSharedMem(pScrn->scrnIndex)) {
+	xf86Msg(X_ERROR,"Screen %i cannot grant access to fb\n",
+		pScrn->scrnIndex);
+	return 1;
+    }
+#endif
     pPPriv->useCount++;
     DEBUG(xf86DrvMsgVerb(pScrn->scrnIndex, X_INFO, 2,
 			"Xv/open: refcount=%d\n",pPPriv->useCount));
@@ -249,7 +258,8 @@ V4lPutVideo(ScrnInfoPtr pScrn,
     /* Open a file handle to the device */
 
     if (!pPPriv->VideoOn) {
-	V4lOpenDevice(pPPriv, pScrn);
+	if (V4lOpenDevice(pPPriv, pScrn))
+	    return BadAccess;
 	pPPriv->VideoOn = 1;
     }
 
@@ -324,7 +334,8 @@ V4lSetPortAttribute(ScrnInfoPtr pScrn,
     DEBUG(xf86DrvMsgVerb(pScrn->scrnIndex, X_INFO, 2, "Xv/SPA %d, %d\n",
 	attribute, value));
 
-    V4lOpenDevice(pPPriv, pScrn);
+    if (V4lOpenDevice(pPPriv, pScrn))
+	return BadAccess;
 
     if (-1 == pPPriv->fd) {
 	ret = Success /* FIXME: EBUSY/ENODEV ?? */;
@@ -383,7 +394,8 @@ V4lGetPortAttribute(ScrnInfoPtr pScrn,
     PortPrivPtr pPPriv = (PortPrivPtr) data;
     int ret = Success;
 
-    V4lOpenDevice(pPPriv, pScrn);
+    if (V4lOpenDevice(pPPriv, pScrn))
+	return BadAccess;
 
     if (-1 == pPPriv->fd) {
 	ret = Success /* FIXME: EBUSY/ENODEV ?? */;
@@ -514,26 +526,15 @@ V4LBuildEncodings(int fd, int *count)
 }
 
 
-static char *AttributeNames[8] = {
-   XV_ENCODING,
-   XV_BRIGHTNESS,
-   XV_CONTRAST,
-   XV_SATURATION, 
-   XV_HUE,   
-   XV_FREQ,    
-   XV_MUTE,  
-   XV_VOLUME
-};
-
-static int AttributeFlags[8] = {
-   XvGettable | XvSettable,
-   XvGettable | XvSettable,
-   XvGettable | XvSettable,
-   XvGettable | XvSettable,
-   XvGettable | XvSettable,
-   XvGettable | XvSettable,
-   XvGettable | XvSettable,
-   XvGettable | XvSettable,
+static XF86AttributeRec Attributes[8] = {
+   {XvSettable | XvGettable, 0, 255, XV_ENCODING},
+   {XvSettable | XvGettable, 0, 255, XV_BRIGHTNESS},
+   {XvSettable | XvGettable, 0, 255, XV_CONTRAST},
+   {XvSettable | XvGettable, 0, 255, XV_SATURATION},
+   {XvSettable | XvGettable, 0, 255, XV_HUE},
+   {XvSettable | XvGettable, 0, 255, XV_FREQ},
+   {XvSettable | XvGettable, 0, 255, XV_MUTE},
+   {XvSettable | XvGettable, 0, 255, XV_VOLUME}
 };
 
 
@@ -577,12 +578,8 @@ V4LProbe(DriverPtr drv, int flags)
 	memset(VAR[i],0,sizeof(XF86VideoAdaptorRec));
 
 	/* add attribute lists */
-	VAR[i]->pAttributes = xalloc(sizeof(XF86AttributeListRec));
-	if (!VAR[i]->pAttributes)
-	    return FALSE;
-	VAR[i]->pAttributes[0].number = 8;
-	VAR[i]->pAttributes[0].flags = AttributeFlags;
-	VAR[i]->pAttributes[0].names = AttributeNames;
+	VAR[i]->nAttributes = 8;
+	VAR[i]->pAttributes = Attributes;
 
 	/* hook in private data */
 	Private = xalloc(sizeof(DevUnion));
@@ -594,7 +591,7 @@ V4LProbe(DriverPtr drv, int flags)
 	VAR[i]->nPorts = 1;
 
 	/* init VideoAdaptorRec */
-	VAR[i]->type  = XvInputMask;
+	VAR[i]->type  = XvInputMask | XvWindowMask | XvVideoMask;
 	VAR[i]->name  = "video4linux";
 	VAR[i]->flags = VIDEO_INVERT_CLIPLIST;
 

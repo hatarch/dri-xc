@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/os-support/solx86/Imakefile,v 3.12 1999/07/18 15:37:25 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/os-support/solx86/Imakefile,v 3.15 1999/12/03 19:17:46 eich Exp $
 
 
 
@@ -13,21 +13,18 @@ PROWORKS_INOUT_SRC = solx86_iout.s
 PROWORKS_INOUT_OBJ = solx86_iout.o
 #endif
 
-#if NewInput
 MOUSESRC = solx86_mouse.c
 MOUSEOBJ = solx86_mouse.o
-#else
-MOUSESRC = std_mouse.c std_mseEv.c
-MOUSEOBJ = std_mouse.o std_mseEv.o
-#endif
 
 SRCS = solx86_init.c solx86_vid.c solx86_bios.c sysv_io.c \
 	VTsw_usl.c sysv_kbd.c std_kbdEv.c posix_tty.c $(MOUSESRC) \
-	libc_wrapper.c $(PROWORKS_INOUT_SRC) stdResource.c
+	libc_wrapper.c $(PROWORKS_INOUT_SRC) stdResource.c stdPci.c \
+        sigiostubs.c
 
 OBJS = solx86_init.o solx86_vid.o solx86_bios.o sysv_io.o \
 	VTsw_usl.o sysv_kbd.o std_kbdEv.o posix_tty.o $(MOUSEOBJ) \
-	libc_wrapper.o $(PROWORKS_INOUT_OBJ) stdResource.o
+	libc_wrapper.o $(PROWORKS_INOUT_OBJ) stdResource.o stdPci.o \
+        sigiostubs.o
 
 INCLUDES = -I$(XF86COMSRC) -I$(XF86OSSRC) -I. -I$(SERVERSRC)/include \
            -I$(XINCLUDESRC) -I$(EXTINCSRC)
@@ -43,13 +40,11 @@ NormalAsmObjectRule()
 LinkSourceFile(VTsw_usl.c,../shared)
 LinkSourceFile(sysv_kbd.c,../shared)
 LinkSourceFile(posix_tty.c,../shared)
-#if !NewInput
-LinkSourceFile(std_mouse.c,../shared)
-LinkSourceFile(std_mseEv.c,../shared)
-#endif
 LinkSourceFile(std_kbdEv.c,../shared)
 LinkSourceFile(sysv_io.c,../sysv)
 LinkSourceFile(libc_wrapper.c,../shared)
 LinkSourceFile(stdResource.c,../shared)
+LinkSourceFile(stdPci.c,../shared)
+LinkSourceFile(sigiostubs.c,../shared)
 
 DependTarget()

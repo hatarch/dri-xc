@@ -64,7 +64,7 @@
  *
  */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/xf86_OSproc.h,v 3.28 1999/06/14 07:31:57 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/xf86_OSproc.h,v 3.38 1999/12/27 00:39:47 robin Exp $ */
 
 #ifndef _XF86_OSPROC_H
 #define _XF86_OSPROC_H
@@ -83,8 +83,12 @@
 
 #define VIDMEM_FRAMEBUFFER	0x01	/* memory for framebuffer use */
 #define VIDMEM_MMIO		0x02	/* memory for I/O use */
-#define VIDMEM_SPARSE		0x04	/* sparse mapping required */
+#define VIDMEM_MMIO_32BIT	0x04	/* memory accesses >= 32bit */
 #define VIDMEM_READSIDEEFFECT	0x08	/* reads can have side-effects */
+#define VIDMEM_SPARSE		0x10	/* sparse mapping required
+					 * assumed when VIDMEM_MMIO is
+					 * set. May be used with
+					 * VIDMEM_FRAMEBUFFER) */
 
 /*
  * OS-independent modem state flags for xf86SetSerialModemState() and
@@ -108,12 +112,11 @@ extern void xf86WrapperInit(void);
 /*
  * This is to prevent re-entrancy to FatalError() when aborting.
  * Anything that can be called as a result of AbortDDX() should use this
- * instead of FatalError(). (xf86Exiting gets set to TRUE the first time
- * AbortDDX() is called.)
+ * instead of FatalError().
  */
 
 #define xf86FatalError(a, b) \
-	if (xf86Exiting) { \
+	if (dispatchException & DE_TERMINATE) { \
 		ErrorF(a, b); \
 		return; \
 	} else FatalError(a, b)
@@ -123,11 +126,13 @@ extern void xf86WrapperInit(void);
 /***************************************************************************/
 
 #include <X11/Xfuncproto.h>
+#include "opaque.h"
 
 _XFUNCPROTOBEGIN
 
 /* public functions */
 extern Bool xf86LinearVidMem(void);
+extern Bool xf86CheckMTRR(int); 
 extern pointer xf86MapVidMem(int, int, unsigned long, unsigned long);
 extern void xf86UnMapVidMem(int, pointer, unsigned long);
 extern void xf86MapReadSideEffects(int, int, pointer, unsigned long);
@@ -138,6 +143,10 @@ extern Bool xf86DisableInterrupts(void);
 extern void xf86EnableInterrupts(void);
 extern void xf86SetTVOut(int);
 extern void xf86SetRGBOut(void);
+#if defined(QNX4)
+#pragma aux xf86BusToMem modify [eax ebx ecx edx esi edi];
+#pragma aux xf86MemToBus modify [eax ebx ecx edx esi edi];
+#endif
 extern void xf86BusToMem(unsigned char *, unsigned char *, int);
 extern void xf86MemToBus(unsigned char *, unsigned char *, int);
 extern void xf86IODelay(void);
@@ -159,10 +168,6 @@ extern int xf86SerialModemClearBits(int fd, int bits);
 
 #if defined(__alpha__)
 /* entry points for SPARSE memory access routines */
-#if 0
-extern pointer xf86MapVidMemSparse(int, int, pointer, unsigned long);
-extern void xf86UnMapVidMemSparse(int, pointer, unsigned long);
-#endif
 extern int xf86ReadSparse8(pointer, unsigned long);
 extern int xf86ReadSparse16(pointer, unsigned long);
 extern int xf86ReadSparse32(pointer, unsigned long);
@@ -179,8 +184,14 @@ extern void xf86SlowBCopyToBus(unsigned char *, unsigned char *, int);
    module.  These routines are small, and the code if very POSIX-signal (or
    OS-signal) specific, so it seemed better to provide more complex
    wrappers than to wrap each individual function called. */
-extern int xf86InstallSIGIOHandler(int fd, void (*f)(int));
+extern int xf86InstallSIGIOHandler(int fd, void (*f)(int, void *), void *);
 extern int xf86RemoveSIGIOHandler(int fd);
+extern int xf86BlockSIGIO (void);
+extern void xf86UnblockSIGIO (int);
+#ifdef XFree86Server
+extern void xf86AssertBlockedSIGIO (char *);
+#endif
+extern Bool xf86SIGIOSupported (void);
 
 #ifdef XF86_OS_PRIVS
 extern void xf86OpenConsole(void);
@@ -199,17 +210,6 @@ extern void xf86KbdInit(void);
 extern int xf86KbdOn(void);
 extern int xf86KbdOff(void);
 extern void xf86KbdEvents(void);
-#ifndef NEW_INPUT
-extern void xf86SetMouseSpeed(MouseDevPtr, int, int, unsigned);
-extern void xf86MouseInit(MouseDevPtr);
-extern int xf86MouseOn(MouseDevPtr);
-extern int xf86MouseOff(MouseDevPtr, Bool);
-extern void xf86MouseEvents(MouseDevPtr);
-extern int  xf86XqueMseProc(DeviceIntPtr, int);
-extern int  xf86OsMouseProc(DeviceIntPtr, int);
-extern void xf86OsMouseEvents(void);
-extern void xf86OsMouseOption(int, pointer);
-#endif
 extern int  xf86XqueKbdProc(DeviceIntPtr, int);
 extern void xf86XqueEvents(void);
 
@@ -218,15 +218,12 @@ extern void xf86XqueEvents(void);
 /* internal to os-support layer */
 resPtr xf86StdAccWindowsFromOS(void);
 resPtr xf86StdAccResFromOS(resPtr ret);
-void xf86StdInitOSPciAllocator(const pciConfigPtr *pciInfo,
-				resPtr *sysRes, const resPtr pciRes);
 
 /* available to the common layer */
 resPtr xf86AccWindowsFromOS(void);
 resPtr xf86AccResFromOS(resPtr ret);
-PciBusPtr xf86InitOSPciAllocator(const pciConfigPtr *pciInfo,
-				resPtr *sysRes,	const resPtr pciRes);
 #endif /* NEED_OS_RAC_PROTOS */
+Bool xf86GetPciSizeFromOS(PCITAG tag, int index, int* bits);
 
 #endif /* XF86_OS_PRIVS */
 

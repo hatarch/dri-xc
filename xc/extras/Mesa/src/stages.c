@@ -515,7 +515,7 @@ static void check_fog( GLcontext *ctx, struct gl_pipeline_stage *d )
 {
    d->type = 0;
 
-   if (ctx->Fog.Enabled && ctx->FogMode==FOG_VERTEX)
+   if (ctx->FogMode==FOG_VERTEX)
    {
       GLuint flags;
 

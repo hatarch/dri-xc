@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atipreinit.c,v 1.3 1999/08/21 13:48:31 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atipreinit.c,v 1.11 1999/11/18 16:52:11 tsi Exp $ */
 /*
  * Copyright 1999 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
  *
@@ -330,6 +330,7 @@ ATIPreInit
     CARD8           BIOS[BIOS_SIZE];
 #   define          BIOSByte(_n)     (*((CARD8  *)(BIOS + (_n))))
 #   define          BIOSWord(_n)     (*((CARD16 *)(BIOS + (_n))))
+#   define          BIOSLong(_n)     (*((CARD32 *)(BIOS + (_n))))
     unsigned int    BIOSSize = BIOS_SIZE;
     unsigned int    ROMTable = 0, ClockTable = 0, FrequencyTable = 0;
     unsigned int    LCDTable = 0, LCDPanelInfo = 0;
@@ -339,6 +340,7 @@ ATIPreInit
     GDevPtr         pGDev;
     EntityInfoPtr   pEntity;
     resPtr          pResources;
+    Bool            AllowCRT = TRUE;
     CARD32          IOValue1, IOValue2;
     int             i, j, AcceleratorVideoRAM = 0, VGAVideoRAM = 0;
     int             Numerator, Denominator;
@@ -442,6 +444,8 @@ ATIPreInit
                 pATI->BankInfo.SetDestinationBank =
                 pATI->BankInfo.SetSourceAndDestinationBanks =
                     (miBankProcPtr)NoopDDA;
+            break;
+
         case ATI_ADAPTER_V3:
             pATI->NewHW.SetBank = ATIV3SetBank;
             pATI->BankInfo.SetSourceBank = ATIV3SetRead;
@@ -539,17 +543,12 @@ ATIPreInit
                     pATI->CPIO_HORZ_STRETCHING = ATIIOPort(HORZ_STRETCHING);
                     pATI->CPIO_VERT_STRETCHING = ATIIOPort(VERT_STRETCHING);
                     pATI->CPIO_LCD_GEN_CTRL = ATIIOPort(LCD_GEN_CTRL);
-                    pATI->CPIO_POWER_MANAGEMENT = ATIIOPort(POWER_MANAGEMENT);
 
-                    /*
-                     * Don't bother with panel support if it's not enabled by
-                     * BIOS initialization.
-                     */
-                    if (!(inl(pATI->CPIO_LCD_GEN_CTRL) & LCD_ON))
-                        pATI->LCDPanelID = -1;
+                    IOValue2 = inl(pATI->CPIO_LCD_GEN_CTRL);
                 }
                 else if ((pATI->Chip == ATI_CHIP_264LTPRO) ||
-                         (pATI->Chip == ATI_CHIP_264XL))
+                         (pATI->Chip == ATI_CHIP_264XL) ||
+                         (pATI->Chip == ATI_CHIP_MOBILITY))
                 {
                     pATI->LCDPanelID = GetBits(IOValue1, CFG_PANEL_ID);
 
@@ -558,15 +557,34 @@ ATIPreInit
                     pATI->CPIO_LCD_INDEX = ATIIOPort(LCD_INDEX);
                     pATI->CPIO_LCD_DATA = ATIIOPort(LCD_DATA);
 
-                    /*
-                     * Don't bother with panel support if it's not enabled by
-                     * BIOS initialization.
-                     */
                     IOValue1 = inl(pATI->CPIO_LCD_INDEX);
+                    IOValue2 = ATIGetLTProLCDReg(LCD_HORZ_STRETCHING);
+#if 0
+                    if (IOValue2 & AUTO_HORZ_RATIO)
+#endif
+                        pATI->LCDHorizontal =
+                            (GetBits(IOValue2, HORZ_PANEL_SIZE) + 1) << 3;
+                    IOValue2 = ATIGetLTProLCDReg(LCD_EXT_VERT_STRETCH);
+#if 0
+                    if (IOValue2 & AUTO_VERT_RATIO)
+#endif
+                        pATI->LCDVertical =
+                            GetBits(IOValue2, VERT_PANEL_SIZE) + 1;
                     IOValue2 = ATIGetLTProLCDReg(LCD_GEN_CNTL);
                     outl(pATI->CPIO_LCD_INDEX, IOValue1);
+                }
+
+                if (pATI->LCDPanelID >= 0)
+                {
+                    /*
+                     * Don't bother with panel support if it's not enabled by
+                     * BIOS initialization.  Also, remember if the BIOS knows
+                     * about the CRT.
+                     */
                     if (!(IOValue2 & LCD_ON))
                         pATI->LCDPanelID = -1;
+                    else if (!(IOValue2 & CRT_ON))
+                        AllowCRT = FALSE;
                 }
             }
             else
@@ -752,20 +770,75 @@ ATIPreInit
         if (pATI->LCDPanelID >= 0)
         {
             LCDTable = BIOSWord(0x78U);
-            if (((LCDTable + 0x1AU) > BIOSSize) ||
-                (BIOSByte(LCDTable + 5) != 0x1AU))
+            if ((LCDTable + BIOSByte(LCDTable + 5)) > BIOSSize)
                 LCDTable = 0;
 
             if (LCDTable > 0)
             {
                 LCDPanelInfo = BIOSWord(LCDTable + 0x0AU);
                 if (((LCDPanelInfo + 0x1DU) > BIOSSize) ||
-                    (BIOSByte(LCDPanelInfo) != pATI->LCDPanelID))
+                    ((BIOSByte(LCDPanelInfo) != pATI->LCDPanelID) &&
+                     (pATI->LCDPanelID || (BIOSByte(LCDPanelInfo) > 0x1FU) ||
+                      (pATI->Chip <= ATI_CHIP_264LTPRO))))
                     LCDPanelInfo = 0;
+            }
+
+            if (!LCDPanelInfo)
+            {
+                /*
+                 * Scan BIOS for panel info table.
+                 */
+                for (i = 0;  i <= (int)(BIOSSize - 0x1DU);  i++)
+                {
+                    /* Look for panel ID ... */
+                    if ((BIOSByte(i) != pATI->LCDPanelID) &&
+                        (pATI->LCDPanelID || (BIOSByte(i) > 0x1FU) ||
+                         (pATI->Chip <= ATI_CHIP_264LTPRO)))
+                        continue;
+
+                    /* ... followed by 24-byte panel model name ... */
+                    for (j = 0;  j < 24;  j++)
+                        if ((CARD8)(BIOSByte(i + j + 1) - 0x20U) > 0x5FU)
+                        {
+                            i += j;
+                            goto NextBIOSByte;
+                        }
+                    /* ... verify panel width ... */
+                    if ((pATI->LCDHorizontal > 8) &&
+                        (pATI->LCDHorizontal <=
+                         (int)(MaxBits(HORZ_PANEL_SIZE) << 3)) &&
+                        (pATI->LCDHorizontal != BIOSWord(i + 0x19U)))
+                        continue;
+
+                    /* ... and verify panel height */
+                    if ((pATI->LCDVertical > 1) &&
+                        (pATI->LCDVertical <= (int)MaxBits(VERT_PANEL_SIZE)) &&
+                        (pATI->LCDVertical != BIOSWord(i + 0x1BU)))
+                        continue;
+
+                    if (LCDPanelInfo)
+                    {
+                        /*
+                         * More than one possibility, but don't care if all
+                         * tables describe panels of the same size.
+                         */
+                        if (BIOSLong(LCDPanelInfo + 0x19U) ==
+                            BIOSLong(i + 0x19U))
+                            continue;
+
+                        LCDPanelInfo = 0;
+                        break;
+                    }
+
+                    LCDPanelInfo = i;
+
+            NextBIOSByte:  ;
+                }
             }
 
             if (LCDPanelInfo > 0)
             {
+                pATI->LCDPanelID = BIOSByte(LCDPanelInfo);
                 pATI->LCDHorizontal = BIOSWord(LCDPanelInfo + 0x19U);
                 pATI->LCDVertical = BIOSWord(LCDPanelInfo + 0x1BU);
 
@@ -888,30 +961,28 @@ ATIPreInit
     {
         if (LCDPanelInfo <= 0)
         {
-            xf86DrvMsgVerb(pScreenInfo->scrnIndex, X_WARNING, 0,
+            xf86DrvMsgVerb(pScreenInfo->scrnIndex, X_ERROR, 0,
                 "Unable to determine dimensions of panel (ID %d).\n",
                 pATI->LCDPanelID);
-            pATI->LCDPanelID = -1;      /* Revert to unsupported status */
+            ATILock(pATI);
+            return FALSE;
         }
-        else
-        {
-            xf86DrvMsg(pScreenInfo->scrnIndex, X_PROBED,
-                "%dx%d panel (ID %d) detected.\n",
-                pATI->LCDHorizontal, pATI->LCDVertical, pATI->LCDPanelID);
-            for (i = 0;  i < 24;  i++)
-                Buffer[i] = BIOSByte(LCDPanelInfo + 1 + i);
-            for (i = 24;  --i >= 0;  )
-                if (Buffer[i] != ' ')
-                {
-                    Buffer[i + 1] = '\0';
-                    xf86DrvMsg(pScreenInfo->scrnIndex, X_PROBED,
-                        "Panel model %s.\n", Buffer);
-                    break;
-                }
-            xf86DrvMsg(pScreenInfo->scrnIndex, X_PROBED,
-                "Panel clock is %.3f MHz.\n",
-                (double)(pATI->LCDClock) / 1000.0);
-        }
+
+        xf86DrvMsg(pScreenInfo->scrnIndex, X_PROBED,
+            "%dx%d panel (ID %d) detected.\n",
+            pATI->LCDHorizontal, pATI->LCDVertical, pATI->LCDPanelID);
+        for (i = 0;  i < 24;  i++)
+            Buffer[i] = BIOSByte(LCDPanelInfo + 1 + i);
+        for (i = 24;  --i >= 0;  )
+            if (Buffer[i] != ' ')
+            {
+                Buffer[i + 1] = '\0';
+                xf86DrvMsg(pScreenInfo->scrnIndex, X_PROBED,
+                    "Panel model %s.\n", Buffer);
+                break;
+            }
+        xf86DrvMsg(pScreenInfo->scrnIndex, X_PROBED,
+            "Panel clock is %.3f MHz.\n", (double)(pATI->LCDClock) / 1000.0);
     }
 
     /* Report BIOS address */
@@ -942,6 +1013,7 @@ ATIPreInit
         case ATI_CHIPSET_MACH8:
         case ATI_CHIPSET_MACH32:
         case ATI_CHIPSET_MACH64:
+        case ATI_CHIPSET_RAGE128:
             pATI->Chipset = ATI_CHIPSET_ATI;
             break;
 
@@ -969,6 +1041,7 @@ ATIPreInit
             xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
                 "Driver does not support depth %d.\n",
                 pScreenInfo->depth);
+            ATILock(pATI);
             return FALSE;
     }
 
@@ -979,6 +1052,7 @@ ATIPreInit
         xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
             "Depth %d is not supported through this adapter.\n",
             pScreenInfo->depth);
+        ATILock(pATI);
         return FALSE;
     }
 
@@ -997,7 +1071,10 @@ ATIPreInit
     else
         pScreenInfo->rgbBits = 8;
     if (!xf86SetWeight(pScreenInfo, defaultWeight, defaultWeight))
+    {
+        ATILock(pATI);
         return FALSE;
+    }
 
     if ((pScreenInfo->depth > 8) &&
         ((pScreenInfo->weight.red != pScreenInfo->weight.blue) ||
@@ -1010,6 +1087,7 @@ ATIPreInit
             "Driver does not support weight %d%d%d for depth %d.\n",
             pScreenInfo->weight.red, pScreenInfo->weight.green,
             pScreenInfo->weight.blue, pScreenInfo->depth);
+        ATILock(pATI);
         return FALSE;
     }
 
@@ -1018,14 +1096,21 @@ ATIPreInit
      */
 
     if (!xf86SetDefaultVisual(pScreenInfo, -1))
+    {
+        ATILock(pATI);
         return FALSE;
+    }
 
-    if ((pScreenInfo->depth > 8) && (pScreenInfo->defaultVisual != TrueColor))
+    if ((pScreenInfo->depth > 8) &&
+        (((pScreenInfo->defaultVisual | DynamicClass) != DirectColor) ||
+         ((pScreenInfo->defaultVisual == DirectColor) &&
+          (pATI->DAC == ATI_DAC_INTERNAL))))
     {
         xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
             "Driver does not support default visual %s for depth %d.\n",
             xf86GetVisualName(pScreenInfo->defaultVisual),
             pScreenInfo->depth);
+        ATILock(pATI);
         return FALSE;
     }
 
@@ -1034,7 +1119,10 @@ ATIPreInit
      */
 
     if ((pScreenInfo->depth > 1) && !xf86SetGamma(pScreenInfo, defaultGamma))
+    {
+        ATILock(pATI);
         return FALSE;
+    }
 
     /*
      * Determine which CRT controller to use for video modes.
@@ -1055,6 +1143,7 @@ ATIPreInit
         {
             xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
                 "VGA is not available through this adapter.\n");
+            ATILock(pATI);
             return FALSE;
         }
 
@@ -1065,6 +1154,22 @@ ATIPreInit
 
             /* Accelerator and VGA cannot share memory */
             pATI->VideoRAM = 0;
+        }
+    }
+
+    /*
+     * Decide between the CRT and the panel.
+     */
+    if (pATI->LCDPanelID >= 0)
+    {
+        if (pATI->OptionCRT && AllowCRT)
+            xf86DrvMsg(pScreenInfo->scrnIndex, X_CONFIG,
+                "Using CRT interface and disabling digital flat panel.\n");
+        else if (pATI->OptionCRT || AllowCRT)
+        {
+            pATI->OptionCRT = FALSE;
+            xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+                "Using digital flat panel and disabling CRT interface.\n");
         }
     }
 
@@ -1143,6 +1248,11 @@ ATIPreInit
     else if ((pATI->NewHW.crtc == ATI_CRTC_MACH64) ||
              (pATI->Chip >= ATI_CHIP_264CT))
     {
+        /* Set MMIO address from PCI configuration space, if available */
+        if (pATI->PCIInfo &&
+            (pATI->Block0Base = pATI->PCIInfo->memBase[2]))
+            pATI->Block0Base += 0x0400U;
+
         /* Possibly set up for linear aperture */
         if ((pScreenInfo->depth >= 8) && pATI->OptionLinear)
         {
@@ -1156,23 +1266,30 @@ ATIPreInit
             if ((pATI->BusType != ATI_BUS_PCI) &&
                 (pATI->BusType != ATI_BUS_AGP))
             {
-                if (pATI->Chip >= ATI_CHIP_88800GXE)
+                if (pATI->Chip == ATI_CHIP_88800CX)
+                    IOValue2 = ~((unsigned long)((1 << 23) - 1));
+                else if (pATI->Chip >= ATI_CHIP_88800GXE)
                     IOValue2 = ~((unsigned long)((1 << 24) - 1));
                 else if (pATI->VideoRAM >= 4096)
                     IOValue2 = ~((unsigned long)((1 << 23) - 1));
                 else
                     IOValue2 = ~((unsigned long)((1 << 22) - 1));
+
                 if ((IOValue2 &= pGDev->MemBase) &&
                     (IOValue2 <= (MaxBits(CFG_MEM_AP_LOC) << 22)))
                     pATI->LinearBase = IOValue2;
+            }
 
-                if (pATI->LinearBase)
+            if (pATI->LinearBase)
+            {
+                if (pATI->VideoRAM < 4096)
+                    pATI->LinearSize = 4 * 1024 * 1024;
+                else
+                    pATI->LinearSize = 8 * 1024 * 1024;
+
+                if ((pATI->BusType != ATI_BUS_PCI) &&
+                    (pATI->BusType != ATI_BUS_AGP))
                 {
-                    if (pATI->VideoRAM < 4096)
-                        pATI->LinearSize = 4 * 1024 * 1024;
-                    else
-                        pATI->LinearSize = 8 * 1024 * 1024;
-
                     Resources[0].type = ResExcMemBlock;
                     Resources[0].rBegin = pATI->LinearBase;
                     Resources[0].rEnd = pATI->LinearBase +
@@ -1197,6 +1314,7 @@ ATIPreInit
                     xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
                         "A linear aperture is not available through this"
                         " adapter.\n");
+                    ATILock(pATI);
                     return FALSE;
                 }
 
@@ -1205,10 +1323,18 @@ ATIPreInit
             }
             else
             {
+                /*
+                 * Unless specified in PCI configuration space, set MMIO
+                 * address to tail end of linear aperture.
+                 */
+                if (!pATI->Block0Base)
+                    pATI->Block0Base =
+                        pATI->LinearBase + pATI->LinearSize - 0x00000400U;
+
                 AcceleratorVideoRAM = (pATI->LinearSize >> 10) - 2; /* 4? */
                 if (AcceleratorVideoRAM < pATI->VideoRAM)
                 {
-                    if (pATI->Chip < ATI_CHIP_264CT)
+                    if (pATI->Chip < ATI_CHIP_264VTB)
                     {
                         /*
                          * Don't allow virtual resolution to overlay register
@@ -1272,6 +1398,35 @@ ATIPreInit
                 pATI->BankInfo.SetSourceAndDestinationBanks =
                     ATIMach64SetReadWritePacked;
             }
+
+            /*
+             * Unless specified in PCI configuration space, or at the top of
+             * of a linear aperture, set MMIO address to the one just above the
+             * VGA aperture.  This does not work on the CT (maybe others).
+             */
+            if (!pATI->Block0Base &&
+                ((pATI->Chip < ATI_CHIP_264CT) ||
+                 (pATI->Chip >= ATI_CHIP_264VT) ||
+                 pATI->OptionDevel))
+                pATI->Block0Base = 0x000BFC00U;
+        }
+
+        if (pATI->Block0Base)
+        {
+            pATI->PageSize = getpagesize();
+            pATI->MMIOBase = pATI->Block0Base & ~(pATI->PageSize - 1);
+
+            xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+                "Using Block 0 MMIO aperture at 0x%08X.\n", pATI->Block0Base);
+
+            /* Set Block1 MMIO address if supported */
+            if (pATI->Chip >= ATI_CHIP_264VT)
+            {
+                pATI->Block1Base = pATI->Block0Base - 0x00000400U;
+                xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+                    "Using Block 1 MMIO aperture at 0x%08X.\n",
+                    pATI->Block1Base);
+            }
         }
     }
     else
@@ -1333,6 +1488,7 @@ ATIPreInit
     {
         pATI->OldHW.crtc = pATI->NewHW.crtc;
         pATI->OldHW.SetBank = (ATIBankProcPtr)NoopDDA;
+        pATI->BankInfo.BankSize = 0;            /* No banking */
     }
     else
     {
@@ -1386,12 +1542,48 @@ ATIPreInit
             pATI->OldHW.SetBank = ATIMach64SetBankPacked;
         else
             pATI->OldHW.SetBank = ATIMach64SetBankPlanar;
+
+        if (((pATI->ApertureSize * pScreenInfo->depth) /
+             pATI->BankInfo.nBankDepth) >=
+            (unsigned)(pScreenInfo->videoRam * 1024))
+            pATI->BankInfo.BankSize = 0;        /* No banking */
+    }
+
+    if (pATI->OptionShadowFB)
+    {
+        /* Until ShadowFB becomes a true screen wrapper... */
+        if (pATI->BankInfo.BankSize)
+        {
+            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+                "Cannot shadow a banked frame buffer.\n");
+            pATI->OptionShadowFB = FALSE;
+        }
+        else if (pScreenInfo->depth < 8)
+        {
+            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+                "Cannot shadow a planar frame buffer.\n");
+            pATI->OptionShadowFB = FALSE;
+        }
+#if 0
+        else if (pATI->OptionAccel)
+        {
+            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+                "Cannot shadow an accelerated frame buffer.\n");
+            pATI->OptionShadowFB = FALSE;
+        }
+#endif
+        else
+            xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+                "Using shadow frame buffer.\n");
     }
 
     /* 264VT-B's and later have DSP registers */
     if ((pATI->Chip >= ATI_CHIP_264VTB) && (pATI->CPIODecoding == BLOCK_IO) &&
         !ATIDSPPreInit(pScreenInfo, pATI))
+    {
+        ATILock(pATI);
         return FALSE;
+    }
 
     /*
      * Determine maxClock.  For adapters with supported programmable clock
@@ -1502,6 +1694,8 @@ ATIPreInit
      */
 
     ATIClockPreInit(pScreenInfo, pATI, pGDev, &ATIClockRange);
+    if (pATI->ProgrammableClock != ATI_CLOCK_FIXED)
+        Strategy = LOOKUP_BEST_REFRESH;
 
     /*
      * Mode validation.
@@ -1513,7 +1707,10 @@ ATIPreInit
              (pATI->Chip <= ATI_CHIP_18800_1) &&
              (pATI->VideoRAM == 256) &&
              (pScreenInfo->depth >= 8))
+    {
         minPitch = 32;          /* Very strange, but true */
+        maxPitch = 0x3FU;
+    }
     else
         minPitch = 16;
 
@@ -1525,24 +1722,19 @@ ATIPreInit
     {
         case ATI_CRTC_VGA:
             /*
-             * IBM's VGA doesn't allow for interlaced modes.  Neither do ATI
-             * VGA Wonder adapters when the virtual width is too high.  Here,
-             * only the requested virtual width can be factored in.  The actual
-             * virtual width will be factored in later.
+             * IBM's VGA doesn't allow for interlaced modes.
              */
-            if ((pATI->Adapter <= ATI_ADAPTER_VGA) /* XXX ||
-                ((pATI->Chip <= ATI_CHIP_28800_6) &&
-                 (pScreenInfo->display->virtualX > 2032)) */ )
+            if (pATI->Adapter <= ATI_ADAPTER_VGA)
                 ATIClockRange.interlaceAllowed = FALSE;
 
-            pScreenInfo->maxHValue = (0xFFU + 5) << 3;  /* max HTotal */
+            pScreenInfo->maxHValue = (0xFFU + 1) << 3;  /* max HTotal */
 
             /*
              * The maximum VTotal value set here applies to all modes,
              * including interlaced, doublescanned or multiscanned modes.
              * Finer-grained checks are done in ATIValidateMode().
              */
-            pScreenInfo->maxVValue = 0x03FFU + 2;
+            pScreenInfo->maxVValue = 0x03FFU + 1;
             if (pATI->Adapter > ATI_ADAPTER_VGA)
             {
                 pScreenInfo->maxVValue <<= 1;
@@ -1553,14 +1745,17 @@ ATIPreInit
 
             /*
              * 18800-x and 28800-x do not support interlaced modes when the
-             * scanline pitch is 2048 pixels or more.
+             * scanline pitch is 2048 pixels or more.  For 18800-x's with 256
+             * kB of video memory, the limit for 8bpp is 1024.
              */
-            if (pATI->Chip > ATI_CHIP_28800_6)
-                maxPitch = 0xFFU;
-            else if (minPitch == 32)
-                maxPitch = 0x3FU;
-            else
-                maxPitch = 0x7FU;
+            if (ATIClockRange.interlaceAllowed &&
+                (pATI->Chip <= ATI_CHIP_28800_6))
+            {
+                if (minPitch == 32)
+                    pATI->MaximumInterlacedPitch = 0x1FU * 32;
+                else
+                    pATI->MaximumInterlacedPitch = 0x7FU * minPitch;
+            }
 
             Strategy |= LOOKUP_CLKDIV2;
 
@@ -1595,13 +1790,26 @@ ATIPreInit
 
     maxPitch *= minPitch;
 
+    if (!pATI->OptionCRT && pATI->LCDPanelID >= 0)
+    {
+        /*
+         * Given LCD modes are more tightly controlled than CRT modes, allow
+         * the user the option of not specifying a panel's horizontal sync
+         * and/or vertical refresh tolerances.
+         */
+        Strategy |= LOOKUP_OPTIONAL_TOLERANCES;
+    }
+
     i = xf86ValidateModes(pScreenInfo,
             pScreenInfo->monitor->Modes, pScreenInfo->display->modes,
             &ATIClockRange, NULL, minPitch, maxPitch, pitchInc, 0, 0,
             pScreenInfo->display->virtualX, pScreenInfo->display->virtualY,
             pATI->ApertureSize, Strategy);
     if (i <= 0)
+    {
+        ATILock(pATI);
         return FALSE;
+    }
 
     /* Remove invalid modes */
     xf86PruneDriverModes(pScreenInfo);
@@ -1617,8 +1825,11 @@ ATIPreInit
 
 #ifdef XFree86LOADER
     /* Load required modules */
-    if (!ATILoadModules(pScreenInfo))
+    if (!ATILoadModules(pScreenInfo, pATI))
+    {
+        ATILock(pATI);
         return FALSE;
+    }
 #endif
 
     /* Initialize for panning */

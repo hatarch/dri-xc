@@ -25,7 +25,7 @@
  */
 
 
-/* $XFree86: xc/lib/GL/mesa/src/enable.c,v 1.3 1999/04/04 00:20:23 dawes Exp $ */
+/* $XFree86: xc/extras/Mesa/src/enable.c,v 1.1 1999/12/14 01:31:30 robin Exp $ */
 
 #ifdef PC_HEADER
 #include "all.h"

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/nv/nv_proto.h,v 1.2 1999/08/01 12:17:41 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/nv/nv_proto.h,v 1.3 1999/11/12 02:12:40 mvojkovi Exp $ */
 
 #ifndef __NV_PROTO_H__
 #define __NV_PROTO_H__
@@ -22,6 +22,7 @@ void    RivaEnterLeave(ScrnInfoPtr pScrn, Bool enter);
 void    NV1Setup(ScrnInfoPtr pScrn);
 void    NV3Setup(ScrnInfoPtr pScrn);
 void    NV4Setup(ScrnInfoPtr pScrn);
+void    NV10Setup(ScrnInfoPtr pScrn);
 
 /* in nv_cursor.c */
 Bool    NVCursorInit(ScreenPtr pScreen);

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfxdefs.h,v 1.1 1999/08/29 12:21:04 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfxdefs.h,v 1.3 1999/12/14 01:33:50 robin Exp $ */
 /*
    Voodoo Banshee driver version 1.0.1
 
@@ -35,6 +35,9 @@
 #define SST_VGA0_LEGACY_DECODE          (1 << SST_VGA0_LEGACY_DECODE_SHIFT)
 #define SST_VGA0_ENABLE_DECODE          0
 #define SST_ENABLE_ALT_READBACK         0
+#define SST_VGA0_CLUT_SELECT_SHIFT      2
+#define SST_CLUT_SELECT_6BIT            0
+#define SST_CLUT_SELECT_8BIT            1
 #define SST_VGA0_CONFIG_READBACK_SHIFT  10
 #define SST_VIDEO_PROCESSOR_EN          BIT(0)
 #define SST_CURSOR_MODE_SHIFT           1
@@ -49,6 +52,9 @@
 
 #define MEM_TYPE_SGRAM  0
 #define MEM_TYPE_SDRAM  1
+#define SST_RAW_LFB_ADDR_STRIDE_SHIFT 13
+#define SST_RAW_LFB_ADDR_STRIDE_4K 0x2<<SST_RAW_LFB_ADDR_STRIDE_SHIFT
+#define SST_RAW_LFB_TILE_STRIDE_SHIFT 16
 
 #define BLIT_LEFT 1
 #define BLIT_UP 2

@@ -25,7 +25,7 @@
  */
 
 
-/* $XFree86: xc/lib/GL/mesa/src/xform.c,v 1.4 1999/04/04 00:20:36 dawes Exp $ */
+/* $XFree86: xc/extras/Mesa/src/xform.c,v 1.1 1999/12/14 01:32:02 robin Exp $ */
 
 /*
  * Matrix/vertex/vector transformation stuff

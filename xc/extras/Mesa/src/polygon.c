@@ -25,7 +25,7 @@
  */
 
 
-/* $XFree86: xc/lib/GL/mesa/src/polygon.c,v 1.3 1999/04/04 00:20:29 dawes Exp $ */
+/* $XFree86: xc/extras/Mesa/src/polygon.c,v 1.1 1999/12/14 01:31:46 robin Exp $ */
 
 #ifdef PC_HEADER
 #include "all.h"

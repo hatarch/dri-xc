@@ -39,7 +39,7 @@
  */
 extern int gl_extensions_add( struct gl_context *ctx, int state, 
 			      const char *name, void (*notify)( void ) );
-
+extern GLboolean gl_extension_is_enabled( GLcontext *ctx, const char *name);
 extern int gl_extensions_enable( struct gl_context *ctx, const char *name );
 extern int gl_extensions_disable( struct gl_context *ctx, const char *name );
 extern void gl_extensions_dtr( struct gl_context *ctx );

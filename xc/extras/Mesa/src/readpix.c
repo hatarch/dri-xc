@@ -38,6 +38,7 @@
 #else
 #include "GL/xf86glx.h"
 #endif
+#include "alphabuf.h"
 #include "context.h"
 #include "depth.h"
 #include "feedback.h"
@@ -570,7 +571,11 @@ read_fast_rgba_pixels( GLcontext *ctx,
          GLint row;
          for (row=0; row<readHeight; row++) {
             (*ctx->Driver.ReadRGBASpan)(ctx, readWidth, srcX, srcY,
-                                        (void *) dest);
+                                        (GLubyte (*)[4]) dest);
+            if (ctx->Visual->SoftwareAlpha) {
+               gl_read_alpha_span(ctx, readWidth, srcX, srcY,
+                                  (GLubyte (*)[4]) dest);
+            }
             dest += rowLength * 4;
             srcY++;
          }

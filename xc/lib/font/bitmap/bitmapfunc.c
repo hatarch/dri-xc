@@ -22,7 +22,7 @@ in this Software without prior written authorization from The Open Group.
 
 */
 
-/* $XFree86: xc/lib/font/bitmap/bitmapfunc.c,v 3.8 1999/07/17 05:30:30 dawes Exp $ */
+/* $XFree86: xc/lib/font/bitmap/bitmapfunc.c,v 3.9 1999/11/19 13:53:28 hohndel Exp $ */
 
 /*
  * Author:  Keith Packard, MIT X Consortium
@@ -50,6 +50,7 @@ typedef struct _BitmapFileFunctions {
  *
  */
 static BitmapFileFunctionsRec readers[] = {
+#ifdef PCFFORMAT
     { pcfReadFont, pcfReadFontInfo} ,
     { pcfReadFont, pcfReadFontInfo} ,
 #ifdef X_GZIP_FONT_COMPRESSION
@@ -58,17 +59,24 @@ static BitmapFileFunctionsRec readers[] = {
 #ifdef __EMX__
     { pcfReadFont, pcfReadFontInfo},
 #endif
+#endif
+#ifdef SNFFORMAT
     { snfReadFont, snfReadFontInfo},
     { snfReadFont, snfReadFontInfo},
 #ifdef X_GZIP_FONT_COMPRESSION
     { snfReadFont, snfReadFontInfo} ,
 #endif
+#endif
+#ifdef BDFFORMAT
     { bdfReadFont, bdfReadFontInfo} ,
     { bdfReadFont, bdfReadFontInfo} ,
 #ifdef X_GZIP_FONT_COMPRESSION
     { bdfReadFont, bdfReadFontInfo} ,
 #endif
+#endif
+#ifdef PCFFORMAT
     { pmfReadFont, pcfReadFontInfo} ,
+#endif
 };
 
 

@@ -33,7 +33,7 @@
  *
  * This file contains the implementations of all the device driver functions.
  */
-/* $XFree86: xc/lib/GL/mesa/src/X/xmesa2.c,v 1.2 1999/03/14 03:21:02 dawes Exp $ */
+/* $XFree86: xc/extras/Mesa/src/X/xmesa2.c,v 1.1 1999/12/14 01:32:12 robin Exp $ */
 
 
 #ifdef HAVE_CONFIG_H

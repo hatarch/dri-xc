@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bus/axpPci.c,v 1.6 1998/11/15 04:30:37 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bus/axpPci.c,v 1.7 1999/12/03 19:17:40 eich Exp $ */
 /*
  * Copyright 1998 by Concurrent Computer Corporation
  *
@@ -97,7 +97,7 @@ axpPciInit()
 CARD32
 axpPciCfgRead(PCITAG tag, int off)
 {
-	int bus, dfn, len;
+	int bus, dfn;
 	CARD32 val = 0xffffffff;
 
 	bus = PCI_BUS_FROM_TAG(tag);
@@ -110,7 +110,7 @@ axpPciCfgRead(PCITAG tag, int off)
 void
 axpPciCfgWrite(PCITAG tag, int off, CARD32 val)
 {
-	int bus, dfn, len;
+	int bus, dfn;
 
 	bus = PCI_BUS_FROM_TAG(tag);
 	dfn = PCI_DFN_FROM_TAG(tag);
@@ -121,7 +121,7 @@ axpPciCfgWrite(PCITAG tag, int off, CARD32 val)
 void
 axpPciCfgSetBits(PCITAG tag, int off, CARD32 mask, CARD32 bits)
 {
-    int bus, dfn, len;
+    int bus, dfn;
     CARD32 val = 0xffffffff;
 
     bus = PCI_BUS_FROM_TAG(tag);

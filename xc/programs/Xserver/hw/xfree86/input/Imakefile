@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/input/Imakefile,v 1.11 1999/06/12 15:37:09 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/input/Imakefile,v 1.12 1999/09/04 13:04:39 dawes Exp $
 
 #define IHaveModules
 #include <Server.tmpl>
@@ -8,16 +8,10 @@ XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/input/Imakefile,v 1.11 1999/06/12
 JOYSTICKDIR = joystick
 #endif
 
-#if NewInput
 MOUSEDIR = mouse
-#endif
 
 SUBDIRS = $(MOUSEDIR) XInputDrivers $(JOYSTICKDIR)
-#if !NewInput
-DRIVERS = XInputDrivers $(JOYSTICKDIR)
-#else
 DRIVERS = mouse XInputDrivers
-#endif
 
 #ifndef OS2Architecture
 OBJS = `cat idriver.list`

@@ -1,9 +1,9 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_dripriv.h,v 1.1 1999/08/29 12:21:03 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_dripriv.h,v 1.2 1999/12/14 01:33:50 robin Exp $ */
 
 #ifndef _TDFX_DRIPRIV_H_
 #define _TDFX_DRIPRIV_H_
 
-#define TDFX_MAX_DRAWABLES 5
+#define TDFX_MAX_DRAWABLES 256
 
 extern void GlxSetVisualConfigs(
     int nconfigs,

@@ -22,7 +22,7 @@
  * Authors:  Alan Hourihane, <alanh@fairlite.demon.co.uk>
  *           Matthew Grossman, <mattg@oz.net> - acceleration and misc fixes
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tga/tga_driver.c,v 1.28 1999/08/14 10:49:55 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tga/tga_driver.c,v 1.33 1999/12/27 01:33:58 robin Exp $ */
 
 /*  #include "compiler.h" */
 /* everybody includes these */
@@ -55,8 +55,7 @@
 #define PSZ 8
 #include "cfb.h"
 #undef PSZ
-/*  #include "cfb16.h" */
-/*  #include "cfb24.h" */
+
 #include "cfb32.h"
 
 /* more RAC stuff */
@@ -78,6 +77,11 @@
 #include "globals.h"
 #define DPMS_SERVER
 #include "extensions/dpms.h"
+#endif
+
+#ifdef XvExtension
+#include "xf86xv.h"
+#include "Xv.h"
 #endif
 
 static void	TGAIdentify(int flags);
@@ -115,6 +119,8 @@ static void TGADisplayPowerManagementSet(ScrnInfoPtr pScrn,
 					 int flags);
 #endif
 
+void TGASync(ScrnInfoPtr pScrn);
+
 #define VERSION 4000
 #define TGA_NAME "TGA"
 #define TGA_DRIVER_NAME "tga"
@@ -132,7 +138,10 @@ static void TGADisplayPowerManagementSet(ScrnInfoPtr pScrn,
 
 DriverRec TGA = {
     VERSION,
+    TGA_DRIVER_NAME,
+#if 0
     "accelerated driver for Digital chipsets",
+#endif
     TGAIdentify,
     TGAProbe,
     NULL,
@@ -154,7 +163,9 @@ typedef enum {
     OPTION_HW_CURSOR,
     OPTION_PCI_RETRY,
     OPTION_RGB_BITS,
-    OPTION_NOACCEL
+    OPTION_NOACCEL,
+    OPTION_SYNC_ON_GREEN,
+    OPTION_DAC_6_BIT
 } TGAOpts;
 
 static OptionInfoRec TGAOptions[] = {
@@ -163,6 +174,8 @@ static OptionInfoRec TGAOptions[] = {
     { OPTION_PCI_RETRY,		"PciRetry",	OPTV_BOOLEAN,	{0}, FALSE },
     { OPTION_RGB_BITS,		"RGBbits",	OPTV_INTEGER,	{0}, FALSE },
     { OPTION_NOACCEL,		"NoAccel",	OPTV_BOOLEAN,	{0}, FALSE },
+    { OPTION_SYNC_ON_GREEN,     "SyncOnGreen",  OPTV_BOOLEAN,   {0}, FALSE },
+    { OPTION_DAC_6_BIT,          "Dac6Bit",      OPTV_BOOLEAN,   {0}, FALSE },
     { -1,			NULL,		OPTV_NONE,	{0}, FALSE }
 };
 
@@ -259,12 +272,14 @@ TGAFreeRec(ScrnInfoPtr pScrn)
 	return;
 
     pTga = TGAPTR(pScrn);
-#ifdef __alpha__
-    if(pTga->buffers)
+
+    if(pTga->buffers[0])
       free(pTga->buffers[0]);
-#endif
+
     xfree(pScrn->driverPrivate);
     pScrn->driverPrivate = NULL;
+
+    return;
 }
 
 
@@ -273,6 +288,7 @@ static void
 TGAIdentify(int flags)
 {
     xf86PrintChipsets(TGA_NAME, "driver for Digital chipsets", TGAChipsets);
+    return;
 }
 
 
@@ -282,7 +298,7 @@ TGAProbe(DriverPtr drv, int flags)
 {
     int i;
     pciVideoPtr pPci;
-    GDevPtr *devSections;
+    GDevPtr *devSections = NULL;
 /*      GDevPtr *usedDevs; */
     int *usedChips;
     int numDevSections;
@@ -340,10 +356,14 @@ TGAProbe(DriverPtr drv, int flags)
 		   TGAChipsets, TGAPciChipsets, devSections, numDevSections,
 		   drv, &usedChips);
 				    
-    xfree(devSections);
+    if (devSections)
+	xfree(devSections);
     devSections = NULL;
     if (numUsed <= 0)
 	return FALSE;
+
+    if (flags & PROBE_DETECT)
+	return TRUE;
 
     for (i = 0; i < numUsed; i++) {
 	pEnt = xf86GetEntityInfo(usedChips[i]);
@@ -536,6 +556,17 @@ TGAPreInit(ScrnInfoPtr pScrn, int flags)
 	pTga->UsePCIRetry = TRUE;
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "PCI retry enabled\n");
     }
+
+    if(xf86ReturnOptValBool(TGAOptions, OPTION_SYNC_ON_GREEN, FALSE)) {
+	pTga->SyncOnGreen = TRUE;
+	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Sync-on-Green enabled\n");
+    }
+
+    if(xf86ReturnOptValBool(TGAOptions, OPTION_DAC_6_BIT, FALSE)) {
+	pTga->Dac6Bit = TRUE;
+	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "6 bit DAC enabled\n");
+    }
+    
     /* end option processing */
     
     /*
@@ -580,14 +611,10 @@ TGAPreInit(ScrnInfoPtr pScrn, int flags)
 
     /* Set the bits per RGB for 8bpp mode */
     if (pScrn->depth == 8) {
-	/* XXX This is here just to test options. */
 	/* Default to 8 */
 	pScrn->rgbBits = 8;
-	if (xf86GetOptValInteger(TGAOptions, OPTION_RGB_BITS,
-				 &pScrn->rgbBits)) {
-	    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Bits per RGB set to %d\n",
-		       pScrn->rgbBits);
-	}
+	if(pTga->Dac6Bit)
+	    pScrn->rgbBits = 6;
     }
     from = X_DEFAULT;
 
@@ -651,7 +678,7 @@ TGAPreInit(ScrnInfoPtr pScrn, int flags)
       }
     }
     else { /* try to divine the amount of RAM */
-      Base = xf86MapPciMem(pScrn->scrnIndex, VIDMEM_MMIO,
+      Base = xf86MapPciMem(pScrn->scrnIndex, 0x0,
 			   pTga->PciTag, pTga->FbAddress, 4);
       pTga->CardType = (*(unsigned int *)Base >> 12) & 0xf;
       xf86UnMapVidMem(pScrn->scrnIndex, Base, 4);
@@ -924,7 +951,7 @@ TGAMapMem(ScrnInfoPtr pScrn)
     /* TGA doesn't need a sparse memory mapping, because all register
        accesses are doublewords */
     
-    pTga->IOBase = xf86MapPciMem(pScrn->scrnIndex, VIDMEM_MMIO,
+    pTga->IOBase = xf86MapPciMem(pScrn->scrnIndex, 0x0,
 				      pTga->PciTag,
 				      pTga->IOAddress, 0x100000);
     if (pTga->IOBase == NULL)
@@ -1168,6 +1195,8 @@ TGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	return FALSE;
 
     miInitializeBackingStore(pScreen);
+    xf86SetBackingStore(pScreen);
+    xf86SetSilkenMouse(pScreen);
 
     xf86SetBlackWhitePixels(pScreen);
 
@@ -1190,21 +1219,9 @@ TGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
         switch (pTga->Chipset)
         {
 	case PCI_CHIP_DEC21030:
-	  if (pScrn->bitsPerPixel == 8) {
-	    if(DEC21030AccelInit8(pScreen) == FALSE) {
-	      xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-			 "XAA Initialization failed\n");
-	      return(FALSE);
-	    }
-	  } else if (pScrn->bitsPerPixel == 32) {
-	    if(DEC21030AccelInit32(pScreen) == FALSE) {
-	      xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-			 "XAA Initialization failed\n");
-	      return(FALSE);
-	    }
-	  } else {
+	  if(DEC21030AccelInit(pScreen) == FALSE) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		       "Unsupported acceleration depth\n");
+		       "XAA Initialization failed\n");
 	    return(FALSE);
 	  }
 	  break;
@@ -1243,6 +1260,23 @@ TGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
       ErrorF("DPMS initialization failed!\n");
 #endif /* DPMSExtension */
 
+#ifdef XvExtension
+    {
+      XF86VideoAdaptorPtr *ptr;
+      int n;
+
+      pScrn->memPhysBase = pTga->FbAddress;
+      pScrn->fbOffset = 0;
+
+      n = xf86XVListGenericAdaptors(&ptr);
+
+      if(n) {
+	xf86XVScreenInit(pScreen, ptr, n);
+      }
+
+    }
+#endif
+    
     /* Report any unused options (only for the first generation) */
     if (serverGeneration == 1) {
 	xf86ShowUnusedOptions(pScrn->scrnIndex, pScrn->options);
@@ -1316,8 +1350,8 @@ TGALeaveVT(int scrnIndex, int flags)
     pTga = TGAPTR(pScrn);
     TGARestore(pScrn);
 
-    /* clear the screen...there's probably a better way to do this */
-    memset(pTga->FbBase, 0, pTga->FbMapSize);
+    /* no longer necessary with new VT switching code */
+/*      memset(pTga->FbBase, 0, pTga->FbMapSize); */
     return;
 }
 
@@ -1524,5 +1558,25 @@ TGARestoreHWCursor(ScrnInfoPtr pScrn)
     tgaBTOutIndReg(pScrn, BT_CURS_RAM_DATA, 0x00, 0xff);
 
   return;
+}
+
+
+/*
+ * This is the implementation of the Sync() function.
+ */
+void
+TGASync(ScrnInfoPtr pScrn)
+{
+#if 0
+  /* I'm experiencing lockups which could be due to this function.
+     We don't seem to need it anyway...
+  */
+    TGAPtr pTga = NULL;
+    
+    pTga = TGAPTR(pScrn);
+
+    while (TGA_READ_REG(TGA_CMD_STAT_REG) & 0x01);
+#endif
+    return;
 }
 

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/shared/vidmem.c,v 1.4 1999/04/25 15:39:36 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/shared/vidmem.c,v 1.7 1999/12/03 19:17:45 eich Exp $ */
 /*
  * Copyright 1993-1999 by The XFree86 Project, Inc
  *
@@ -134,10 +134,14 @@ checkMtrrOption(VidMapPtr vp)
 pointer
 xf86MapVidMem(int ScreenNum, int Flags, unsigned long Base, unsigned long Size)
 {
-	pointer vbase;
+	pointer vbase = NULL;
 	VidMapPtr vp;
 	MappingPtr mp;
 
+	if (((Flags & VIDMEM_FRAMEBUFFER) &&
+	     (Flags & (VIDMEM_MMIO | VIDMEM_MMIO_32BIT))))
+	    FatalError("Mapping memory with more than one type");
+	    
 	if (!vidMemInfo.initialised) {
 		memset(&vidMemInfo, 0, sizeof(VidMemInfo));
 		xf86OSInitVidMem(&vidMemInfo);
@@ -145,10 +149,19 @@ xf86MapVidMem(int ScreenNum, int Flags, unsigned long Base, unsigned long Size)
 	if (!vidMemInfo.initialised || !vidMemInfo.mapMem)
 		return NULL;
 
+	/*
+	 * non-32bit vidmem is always assumed to be SPARSE.
+	 * It doesn't affect systems where we don't have to
+	 * map sparsely.
+	 */
+	if ((Flags & VIDMEM_MMIO) && !(Flags & VIDMEM_MMIO_32BIT))
+	    Flags |= VIDMEM_SPARSE;
+
 	if ((Flags & VIDMEM_SPARSE) && vidMemInfo.mapMemSparse)
 		vbase = vidMemInfo.mapMemSparse(ScreenNum, Base, Size);
 	else
 		vbase = vidMemInfo.mapMem(ScreenNum, Base, Size);
+
 	if (!vbase || vbase == (pointer)-1)
 		return NULL;
 
@@ -166,7 +179,7 @@ xf86MapVidMem(int ScreenNum, int Flags, unsigned long Base, unsigned long Size)
 	checkMtrrOption(vp);
 
 	if (vp->mtrrEnabled && vidMemInfo.setWC) {
-		if (Flags & VIDMEM_MMIO)
+		if (Flags & (VIDMEM_MMIO | VIDMEM_MMIO_32BIT))
 			mp->mtrrInfo =
 				vidMemInfo.setWC(ScreenNum, Base, Size, FALSE,
 						 vp->mtrrFrom);
@@ -206,6 +219,23 @@ xf86UnMapVidMem(int ScreenNum, pointer Base, unsigned long Size)
 	else
 		vidMemInfo.unmapMem(ScreenNum, Base, Size);
 	removeMapping(vp, mp);
+}
+
+Bool
+xf86CheckMTRR(int ScreenNum)
+{
+	VidMapPtr vp = getVidMapRec(ScreenNum);
+
+	/*
+	 * Check the "mtrr" option even when MTRR isn't supported to avoid
+	 * warnings about unrecognised options.
+	 */
+	checkMtrrOption(vp);
+
+	if (vp->mtrrEnabled && vidMemInfo.setWC)
+		return TRUE;
+		
+	return FALSE;
 }
 
 Bool

@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/mesa/src/drv/Imakefile,v 1.2 1999/06/27 14:07:29 dawes Exp $
+XCOMM $XFree86: xc/lib/GL/mesa/src/drv/Imakefile,v 1.4 1999/12/29 00:44:13 robin Exp $
 XCOMM $PI: xc/lib/GL/mesa/src/drv/Imakefile,v 1.3 1999/06/14 21:10:41 faith Exp $
 
 #define DoNormalLib NormalLibGlx
@@ -12,12 +12,18 @@ XCOMM $PI: xc/lib/GL/mesa/src/drv/Imakefile,v 1.3 1999/06/14 21:10:41 faith Exp 
 
 #if GlxUseBuiltInDRIDriver
 #if GlxBuiltInGamma
-DRIVER = gamma
+DRIVER += gamma
+#endif
+#if GlxBuiltInTdfx
+DRIVER += tdfx
 #endif
 
 SUBDIRS = $(DRIVER)
 #else
-SUBDIRS = gamma
+SUBDIRS += gamma
+#if HasGlide
+SUBDIRS += tdfx
+#endif
 #endif
 
 MakeSubdirs($(SUBDIRS))

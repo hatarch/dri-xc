@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/nv/nv_include.h,v 1.3 1999/08/14 10:49:51 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/nv/nv_include.h,v 1.4 1999/10/31 23:54:39 mvojkovi Exp $ */
 
 #ifndef __NV_INCLUDE_H__
 #define __NV_INCLUDE_H__
@@ -36,8 +36,6 @@
 #include "cfb16.h"
 #include "cfb24.h"
 #include "cfb32.h"
-#include "cfb24_32.h"
-#include "cfb8_32.h"
 
 #include "xaa.h"
 #include "xf86cmap.h"

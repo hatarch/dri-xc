@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/xaa/Imakefile,v 3.37 1999/08/14 10:50:10 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/xaa/Imakefile,v 3.40 1999/11/04 21:32:55 dawes Exp $
 
 #define IHaveModules
 #include <Server.tmpl>
@@ -35,7 +35,8 @@ DONES = lsb_first/DONE msb_first/DONE lsb_fixed/DONE msb_fixed/DONE
 
 INCLUDES = -I$(XF86COMSRC) -I$(XF86OSSRC) -I$(EXTINCSRC) \
            -I$(SERVERSRC)/cfb -I$(SERVERSRC)/mfb -I$(SERVERSRC)/mi \
-	   -I$(SERVERSRC)/include -I$(XINCLUDESRC) -I$(FONTINCSRC)
+	   -I$(SERVERSRC)/include -I$(XINCLUDESRC) -I$(FONTINCSRC) \
+	   -I$(SERVERSRC)/Xext
 
 ModuleObjectRule()
 
@@ -62,3 +63,4 @@ InstallDriverSDKLibraryModule(xaa,$(DRIVERSDKMODULEDIR),.)
 InstallDriverSDKNonExecFile(xaa.h,$(DRIVERSDKINCLUDEDIR))
 InstallDriverSDKNonExecFile(xaalocal.h,$(DRIVERSDKINCLUDEDIR))
 InstallDriverSDKNonExecFile(xaarop.h,$(DRIVERSDKINCLUDEDIR))
+

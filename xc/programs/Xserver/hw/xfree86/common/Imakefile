@@ -4,7 +4,7 @@ XCOMM $XConsortium: Imakefile /main/34 1996/10/27 11:05:08 kaleb $
 
 
 
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/common/Imakefile,v 3.105 1999/08/14 10:49:34 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/common/Imakefile,v 3.109 1999/12/03 19:17:21 eich Exp $
 
 
 
@@ -23,7 +23,11 @@ XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/common/Imakefile,v 3.105 1999/08/
 #  ifdef LinuxArchitecture
         KBD = xf86KbdLnx
 #  else
+#  if defined(SunArchitecture) && defined(SVR4Architecture) && OSMinorVersion >= 8
+        KBD = xf86KbdSol8
+#else
         KBD = xf86Kbd
+#  endif
 #  endif
 # endif
 #endif
@@ -43,16 +47,6 @@ LOGDEFINES = -DDEFAULT_LOGPREFIX=\"$(LOGDIRECTORY)/XFree86.\"
 
 #if DoLoadableServer
 EXT_MODULES_DEFINES = $(GLX_DEFINES)
-#endif
-
-#if !NewInput
-#if !defined(LynxOSArchitecture) && !defined(OS2Architecture)
-    PNPMOUSESRCS = xf86PnPMouse.c
-    PNPMOUSEOBJS = xf86PnPMouse.o
- PNPMOUSEDEFINES = -DPNP_MOUSE
-#endif
-    MOUSESRCS = xf86Mouse.c
-    MOUSEOBJS = xf86Mouse.o
 #endif
 
 #if defined(LinuxArchitecture) && defined(PpcArchitecture)
@@ -82,12 +76,15 @@ EXP_FORCE_DEFINES = -DSHOW_BETA_MESSAGE -DEXPIRE_SERVER
 
 SRCS =	\
 	xf86Bus.c \
+	xf86isaBus.c \
+	xf86pciBus.c \
 	xf86IniExt.c \
 	xf86Config.c \
 	xf86Cursor.c \
 	xf86DGA.c \
 	xf86DPMS.c \
 	xf86DefModes.c \
+	xf86DoProbe.c \
 	xf86DoScanPci.c \
 	xf86Events.c \
 	xf86Globals.c \
@@ -96,8 +93,6 @@ SRCS =	\
 	xf86Io.c \
 	xf86MiscExt.c \
 	xf86Mode.c \
-	$(MOUSESRCS) \
-	$(PNPMOUSESRCS) \
 	xf86Option.c \
 	xf86VidMode.c \
 	xf86fbman.c \
@@ -112,11 +107,14 @@ SRCS =	\
 
 OBJS = \
 	xf86Bus.o \
+	xf86isaBus.o \
+	xf86pciBus.o \
 	xf86Config.o \
 	xf86Cursor.o \
 	xf86DGA.o \
 	xf86DPMS.o \
 	xf86DefModes.o \
+	xf86DoProbe.o \
 	xf86DoScanPci.o \
 	xf86Events.o \
 	xf86Globals.o \
@@ -124,8 +122,6 @@ OBJS = \
 	xf86Io.o \
 	xf86MiscExt.o \
 	xf86Mode.o \
-	$(MOUSEOBJS) \
-	$(PNPMOUSEOBJS) \
 	xf86Option.o \
 	xf86VidMode.o \
 	xf86fbman.o \
@@ -135,6 +131,7 @@ OBJS = \
 	$(XKBDDXOBJ) \
 	$(BETAOBJ) \
 	$(KBD).o
+
 
 OFILES = \
 	xf86Init.o \
@@ -158,7 +155,11 @@ EXP_DEFINES = -DEXPIRY_TIME=XF86ServerExpiry $(EXP_FORCE_DEFINES)
 PROJECTROOT = ProjectRoot
 XCONFIGDEFINES = -DPROJECTROOT='"$(PROJECTROOT)"'
 
-    DEFINES =	$(CONSDEFINES) $(PNPMOUSEDEFINES) $(KBDDEFINES) $(EXT_DEFINES)
+#if defined(SunArchitecture) && defined(SVR4Architecture) && OSMinorVersion >= 8
+  OSDEFINES = -DSOL8
+#endif
+
+    DEFINES = $(CONSDEFINES) $(KBDDEFINES) $(EXT_DEFINES) $(OSDEFINES)
 
 AllTarget($(OFILES))
 

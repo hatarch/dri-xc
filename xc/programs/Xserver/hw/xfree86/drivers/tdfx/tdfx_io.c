@@ -24,7 +24,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_io.c,v 1.1 1999/08/29 12:21:04 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_io.c,v 1.3 1999/12/03 19:17:36 eich Exp $ */
 
 /*
  * Authors:
@@ -40,21 +40,10 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "tdfx.h"
 
-#ifndef __alpha__
-#define minb(p) *(volatile CARD8 *)(pTDFX->MMIOBase + (p))
-#define moutb(p,v) \
-	*(volatile CARD8 *)(pTDFX->MMIOBase + (p)) = (v)
-#define minl(p) *(volatile CARD32 *)(pTDFX->MMIOBase + (p))
-#define moutl(p,v) \
-	*(volatile CARD32 *)(pTDFX->MMIOBase + (p)) = (v)
-#else
-#define minb(p) xf86ReadSparse8(pI740->MMIOBase, (p))
-#define moutb(p,v) \
-	xf86WriteSparse8((v), pI740->MMIOBase, (p))
-#define minl(p) xf86ReadSparse32(pI740->MMIOBase, (p))
-#define moutl(p,v) \
-	xf86WriteSparse32((v), pI740->MMIOBase, (p))
-#endif
+#define minb(p) MMIO_IN8(pTDFX->MMIOBase, (p))
+#define moutb(p,v) MMIO_OUT8(pTDFX->MMIOBase, (p),(v))
+#define minl(p) MMIO_IN32(pTDFX->MMIOBase, (p))
+#define moutl(p,v) MMIO_OUT32(pTDFX->MMIOBase, (p),(v))
 
 static void TDFXWriteControlPIO(TDFXPtr pTDFX, int addr, char index, char val) {
   outb(pTDFX->PIOBase+addr, index);

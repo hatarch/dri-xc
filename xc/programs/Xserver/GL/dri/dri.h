@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/GL/dri/dri.h,v 1.2 1999/06/27 14:07:38 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/GL/dri/dri.h,v 1.4 1999/12/14 01:33:39 robin Exp $ */
 /**************************************************************************
 
 Copyright 1998-1999 Precision Insight, Inc., Cedar Park, Texas.
@@ -30,7 +30,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  * Authors:
  *   Jens Owen <jens@precisioninsight.com>
  *
- * $PI: xc/programs/Xserver/GL/dri/dri.h,v 1.22 1999/06/16 20:08:35 faith Exp $
+ * $PI: xc/programs/Xserver/GL/dri/dri.h,v 1.24 1999/08/04 18:12:56 faith Exp $
  */
 
 /* Prototypes for DRI functions */
@@ -75,13 +75,17 @@ typedef struct {
     Bool	(*CreateContext)(ScreenPtr pScreen,
 				 VisualPtr visual,
 				 drmContext hHWContext,
-				 void* pVisualConfigPriv);
+				 void* pVisualConfigPriv,
+				 DRIContextType context);
+    void        (*DestroyContext)(ScreenPtr pScreen,
+				  drmContext hHWContext,
+                                  DRIContextType context);
     void	(*SwapContext)(ScreenPtr pScreen,
 			       DRISyncType syncType,
 			       DRIContextType readContextType,
-			       void** readContextStore,
+			       void* readContextStore,
 			       DRIContextType writeContextType,
-			       void** writeContextStore);
+			       void* writeContextStore);
     void	(*InitBuffers)(WindowPtr pWin,
 			       RegionPtr prgn,
 			       CARD32 index);
@@ -113,7 +117,7 @@ typedef struct {
 extern Bool DRIScreenInit(
     ScreenPtr pScreen,
     DRIInfoPtr pDRIInfo,
-    int* pDRMSubFD);
+    int* pDRMFD);
 void DRICloseScreen(ScreenPtr pScreen);
 Bool DRIExtensionInit(void);
 void DRIReset(void);
@@ -189,10 +193,10 @@ void DRIBlockHandler(
     struct timeval **pTimeout,
     pointer pReadmask);
 void DRISwapContext(
-    int drmSubFD,
+    int drmFD,
     void *oldctx,
     void *newctx);
-void** DRIGetContextStore(DRIContextPrivPtr context);
+void* DRIGetContextStore(DRIContextPrivPtr context);
 void DRIPaintWindow(
     WindowPtr pWin,
     RegionPtr prgn,
@@ -215,7 +219,9 @@ void DRIClipNotify(
     int dy);
 CARD32 DRIGetDrawableIndex(
     WindowPtr pWin);
-
+void DRILock(ScreenPtr pScreen);
+void DRIUnlock(ScreenPtr pScreen);
+void *DRIGetSAREAPrivate(ScreenPtr pScreen);
 DRIContextPrivPtr
 DRICreateContextPriv(ScreenPtr pScreen,
 		     drmContextPtr pHWContext,

@@ -395,7 +395,7 @@ static void draw_index_pixels( GLcontext *ctx, GLint x, GLint y,
       widthInBytes = width;
 
    /* Fragment depth values */
-   if (ctx->Depth.Test) {
+   if (ctx->Depth.Test || ctx->Fog.Enabled) {
       GLdepth zval = (GLdepth) (ctx->Current.RasterPos[2] * DEPTH_SCALE);
       for (i=0;i<width;i++) {
 	 zspan[i] = zval;
@@ -741,7 +741,7 @@ static void draw_rgba_pixels( GLcontext *ctx, GLint x, GLint y,
    height = image->Height;
 
    /* Fragment depth values */
-   if (ctx->Depth.Test) {
+   if (ctx->Depth.Test || ctx->Fog.Enabled) {
       /* fill in array of z values */
       GLdepth z = (GLdepth) (ctx->Current.RasterPos[2] * DEPTH_SCALE);
       for (i=0;i<width;i++) {

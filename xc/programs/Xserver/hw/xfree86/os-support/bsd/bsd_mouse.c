@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bsd/bsd_mouse.c,v 1.9 1999/07/18 08:14:35 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bsd/bsd_mouse.c,v 1.11 1999/12/06 02:50:22 robin Exp $ */
 
 /*
  * Copyright 1999 by The XFree86 Project, Inc.
@@ -6,6 +6,7 @@
 
 #include "X.h"
 #include "xf86.h"
+#include "xf86Priv.h"
 #include "xf86_OSlib.h"
 #include "xf86Xinput.h"
 #include "xf86OSmouse.h"
@@ -14,6 +15,8 @@
 #ifdef WSCONS_SUPPORT
 #include <dev/wscons/wsconsio.h>
 #endif
+
+static void wsconsSigioReadInput (int fd, void *closure);
 
 static int
 SupportedInterfaces(void)
@@ -194,7 +197,8 @@ wsconsMouseProc(DeviceIntPtr pPointer, int what)
 		pInfo->fd = -1;
 	    } else {
 		xf86FlushInput(pInfo->fd);
-		AddEnabledDevice(pInfo->fd);
+		if (!xf86InstallSIGIOHandler (pInfo->fd, wsconsSigioReadInput, pInfo))
+		    AddEnabledDevice(pInfo->fd);
 	    }
 	}
 	pMse->lastButtons = 0;
@@ -276,6 +280,13 @@ wsconsReadInput(InputInfoPtr pInfo)
     }
     return;
 }
+
+static void
+wsconsSigioReadInput (int fd, void *closure)
+{
+    wsconsReadInput ((InputInfoPtr) closure);
+}
+
 
 /* This function is called when the protocol is "wsmouse". */
 static Bool

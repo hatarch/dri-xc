@@ -98,9 +98,14 @@
  */
 #if STENCIL_BITS==8
    typedef GLubyte GLstencil;
+#  define STENCIL_MAX 0xff
+#elif STENCIL_BITS==16
+   typedef GLushort GLstencil
+#  define STENCIL_MAX 0xffff
 #else
 #  error "illegal number of stencil bits"
 #endif
+
 
 
 /*
@@ -1559,6 +1564,7 @@ struct gl_extensions {
 #define DD_TRI_CULL_FRONT_BACK      0x400000 /* not supported by most drivers */
 #define DD_Z_NEVER                  0x800000 
 #define DD_STENCIL                  0x1000000 
+#define DD_CLIP_FOG_COORD           0x2000000
 
 #define DD_SW_SETUP           (DD_TRI_CULL|		\
                                DD_TRI_CULL_FRONT_BACK|	\
@@ -1762,6 +1768,7 @@ typedef union node Node;
 #define VERT_EVAL_P1         0x4000000  /*  */
 #define VERT_EVAL_P2         0x8000000  /*  */
 #define VERT_FLOAT_RGBA      0x10000000	/* allow partial support for this */
+#define VERT_FOG_COORD       0x20000000	/* internal use only, currently */
 
 #define VERT_EYE             VERT_BEGIN /* for pipeline management & cva */
 #define VERT_WIN             VERT_END   /* some overlaps can be tolerated */
@@ -1812,7 +1819,7 @@ typedef union node Node;
 #define VERT_DATA          (VERT_TEX0_ANY|VERT_TEX1_ANY|VERT_RGBA| \
 			    VERT_INDEX|VERT_EDGE|VERT_NORM| \
 	                    VERT_OBJ_ANY|VERT_MATERIAL|VERT_ELT| \
-	                    VERT_EVAL_ANY)
+	                    VERT_EVAL_ANY|VERT_FOG_COORD)
 
 
 #define VERT_TO_PIPE      (~VERT_END_VB)
@@ -2054,6 +2061,7 @@ struct gl_context {
         
         /* For debugging/development only */
         GLboolean NoRaster;
+        GLboolean FirstTimeCurrent;
 
         /* Dither disable via MESA_NO_DITHER env var */
         GLboolean NoDither;

@@ -23,7 +23,7 @@
  * AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
  * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
-/* $XFree86: xc/lib/GL/mesa/src/texobj.c,v 1.3 1999/04/04 00:20:32 dawes Exp $ */
+/* $XFree86: xc/extras/Mesa/src/texobj.c,v 1.1 1999/12/14 01:31:53 robin Exp $ */
 
 
 
@@ -65,7 +65,7 @@ gl_alloc_texture_object( struct gl_shared_state *shared, GLuint name,
 {
    struct gl_texture_object *obj;
 
-   assert(dimensions <= 3);
+   ASSERT(dimensions <= 3);
 
    obj = (struct gl_texture_object *)
                      calloc(1,sizeof(struct gl_texture_object));
@@ -423,14 +423,21 @@ void gl_BindTexture( GLcontext *ctx, GLenum target, GLuint texName )
 
    ASSERT_OUTSIDE_BEGIN_END_AND_FLUSH(ctx, "glBindTexture");
 
-   dim = (GLuint) (target - GL_TEXTURE_1D);
-
-   if (dim < 0 || dim > 2) {
-      gl_error( ctx, GL_INVALID_ENUM, "glBindTexture" );
-      return;
+   switch (target) {
+      case GL_TEXTURE_1D:
+         dim = 1;
+         break;
+      case GL_TEXTURE_2D:
+         dim = 2;
+         break;
+      case GL_TEXTURE_3D:
+         dim = 3;
+         break;
+      default:
+         gl_error( ctx, GL_INVALID_ENUM, "glBindTexture(target)" );
+         return;
    }
 
-   dim++;
    oldTexObj = texUnit->CurrentD[dim];
 
    if (oldTexObj->Name == texName)
@@ -447,6 +454,7 @@ void gl_BindTexture( GLcontext *ctx, GLenum target, GLuint texName )
 
       if (newTexObj->Dimensions != dim) {
 	 if (newTexObj->Dimensions) {
+            /* the named texture object's dimensions don't match the target */
 	    gl_error( ctx, GL_INVALID_OPERATION, "glBindTexture" );
 	    return;
 	 }

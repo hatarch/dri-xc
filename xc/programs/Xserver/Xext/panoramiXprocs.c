@@ -19,7 +19,7 @@
 *   or  in  FAR 52.227-19, as applicable.                       *
 *                                                               *
 *****************************************************************/
-/* $XFree86: xc/programs/Xserver/Xext/panoramiXprocs.c,v 3.13 1999/06/27 14:07:40 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/Xext/panoramiXprocs.c,v 3.17 1999/11/16 03:27:50 tsi Exp $ */
 
 #include <stdio.h>
 #include "X.h"
@@ -38,6 +38,8 @@
 #include "dixstruct.h"
 #include "panoramiX.h"
 #include "panoramiXsrv.h"
+
+#define XINERAMA_IMAGE_BUFSIZE (256*1024)
 
 extern ScreenInfo *GlobalScrInfo;
 extern int (* SavedProcVector[256])();
@@ -159,10 +161,8 @@ int PanoramiXCreateWindow(register ClientPtr client)
 	localWin->info[j].id = winID;
     }
     localWin->FreeMe = FALSE;
-    localWin->visibility = VisibilityNotViewable;
-    localWin->VisibilitySent = FALSE;
-    PANORAMIXFIND_LAST(pPanoramiXWin, PanoramiXWinRoot);
-    pPanoramiXWin->next = localWin;
+    localWin->u.win.visibility = VisibilityNotViewable;
+    PANORAMIXFIND_ADD(PanoramiXWinRoot, localWin);
    
     if (stuff->class == InputOnly) {
 	/* Kludge.  DEC forgot about InputOnly windows */
@@ -192,9 +192,8 @@ int PanoramiXCreateWindow(register ClientPtr client)
 	BREAK_IF(result != Success); 
     }
     if (result != Success) {
-       pPanoramiXWin->next = NULL;
-       if (localWin)
-           Xfree(localWin);
+	PanoramiXWinRoot->next = localWin->next;
+	Xfree(localWin);
     }
     return (result);
 }
@@ -203,7 +202,6 @@ int PanoramiXCreateWindow(register ClientPtr client)
 
 int PanoramiXChangeWindowAttributes(register ClientPtr client)
 {
-    register WindowPtr 	pWin;
     REQUEST(xChangeWindowAttributesReq);
     register int  	result;
     int 	  	len;
@@ -418,15 +416,11 @@ SecurityReadAccess);
     for (pChild = pWin->firstChild; pChild; pChild = pChild->nextSib) {
       pPanoramiXWin = PanoramiXWinRoot;
       PANORAMIXFIND_ID(pPanoramiXWin, pChild->drawable.id);
-      if (pPanoramiXWin)
-	  pPanoramiXWin->VisibilitySent = FALSE;
     }
     pPanoramiXWin = PanoramiXWinRoot;
     PANORAMIXFIND_ID(pPanoramiXWin, stuff->id);
     IF_RETURN(!pPanoramiXWin, BadWindow);
     PanoramiXMapped = TRUE;
-    PanoramiXVisibilityNotifySent = FALSE;
-    pPanoramiXWin->VisibilitySent = FALSE;
     for (j = 0; j <= (PanoramiXNumScreens - 1); j++)
     {
 	 winID = pPanoramiXWin->info[j].id;
@@ -438,15 +432,11 @@ client,SecurityReadAccess);
     }
     /* clean up */
     PanoramiXMapped = FALSE;
-    PanoramiXVisibilityNotifySent = FALSE;
-    pPanoramiXWin->VisibilitySent = FALSE;
     pWin = (WindowPtr) SecurityLookupWindow(stuff->id, 
 client,SecurityReadAccess);
     for (pChild = pWin->firstChild; pChild; pChild = pChild->nextSib){
       pPanoramiXWin = PanoramiXWinRoot;
       PANORAMIXFIND_ID(pPanoramiXWin, pChild->drawable.id);
-      if (pPanoramiXWin)
-	pPanoramiXWin->VisibilitySent = FALSE;
     }
     return (result);
 }
@@ -476,16 +466,12 @@ client,SecurityReadAccess);
     for (pChild = pWin->firstChild; pChild; pChild = pChild->nextSib){
       pPanoramiXWin = PanoramiXWinRoot;
       PANORAMIXFIND_ID(pPanoramiXWin, pChild->drawable.id);
-      if (pPanoramiXWin)
-	pPanoramiXWin->VisibilitySent = FALSE;
     }
 
     pPanoramiXWin = PanoramiXWinRoot;
     PANORAMIXFIND_ID(pPanoramiXWin, stuff->id);
     IF_RETURN(!pPanoramiXWin, BadWindow);
     PanoramiXMapped = TRUE;
-    PanoramiXVisibilityNotifySent = FALSE;
-    pPanoramiXWin->VisibilitySent = FALSE;
     for (j = 0; j <= (PanoramiXNumScreens - 1); j++)
     {
 	stuff->id = pPanoramiXWin->info[j].id;
@@ -493,15 +479,11 @@ client,SecurityReadAccess);
     }
     /* clean up */
     PanoramiXMapped = FALSE;
-    PanoramiXVisibilityNotifySent = FALSE;
-    pPanoramiXWin->VisibilitySent = FALSE;
     pWin = (WindowPtr) SecurityLookupWindow(stuff->id, 
 client,SecurityReadAccess);
     for (pChild = pWin->firstChild; pChild; pChild = pChild->nextSib) {
       pPanoramiXWin = PanoramiXWinRoot;
       PANORAMIXFIND_ID(pPanoramiXWin, pChild->drawable.id);
-      if (pPanoramiXWin)
-	pPanoramiXWin->VisibilitySent = FALSE;
     }
     PANORAMIX_FREE(client);
     return (result);
@@ -532,15 +514,11 @@ client,SecurityReadAccess);
     for (pChild = pWin->firstChild; pChild; pChild = pChild->nextSib){
       pPanoramiXWin = PanoramiXWinRoot;
       PANORAMIXFIND_ID(pPanoramiXWin, pWin->drawable.id);
-      if (pPanoramiXWin)
-	pPanoramiXWin->VisibilitySent = FALSE;
     }
 
     PANORAMIXFIND_ID(pPanoramiXWin, stuff->id);
     IF_RETURN(!pPanoramiXWin, BadWindow);
     PanoramiXMapped = TRUE;
-    PanoramiXVisibilityNotifySent = FALSE;
-    pPanoramiXWin->VisibilitySent = FALSE;
     for (j = 0; j <= (PanoramiXNumScreens - 1); j++)
     {
 	 stuff->id = pPanoramiXWin->info[j].id;
@@ -549,15 +527,11 @@ client,SecurityReadAccess);
 
     /* clean up */
     PanoramiXMapped = FALSE;
-    PanoramiXVisibilityNotifySent = FALSE;
-    pPanoramiXWin->VisibilitySent = FALSE;
     pWin = (WindowPtr) SecurityLookupWindow(stuff->id, 
 client,SecurityReadAccess);
     for (pChild = pWin->firstChild; pChild; pChild = pChild->nextSib) {
       pPanoramiXWin = PanoramiXWinRoot;
       PANORAMIXFIND_ID(pPanoramiXWin, pChild->drawable.id);
-      if (pPanoramiXWin)
-	pPanoramiXWin->VisibilitySent = FALSE;
     }
     PANORAMIX_FREE(client);
     return (client->noClientException);
@@ -588,15 +562,11 @@ client,SecurityReadAccess);
     for (pChild = pWin->firstChild; pChild; pChild = pChild->nextSib){
       pPanoramiXWin = PanoramiXWinRoot;
       PANORAMIXFIND_ID(pPanoramiXWin, pWin->drawable.id);
-      if (pPanoramiXWin)
-	pPanoramiXWin->VisibilitySent = FALSE;
     }
 
     PANORAMIXFIND_ID(pPanoramiXWin, stuff->id);
     IF_RETURN(!pPanoramiXWin, BadWindow);
     PanoramiXMapped = TRUE;
-    PanoramiXVisibilityNotifySent = FALSE;
-    pPanoramiXWin->VisibilitySent = FALSE;
     for (j = 0; j <= (PanoramiXNumScreens - 1); j++)
     {
 	stuff->id = pPanoramiXWin->info[j].id;
@@ -605,14 +575,10 @@ client,SecurityReadAccess);
 
     /* clean up */
     PanoramiXMapped = FALSE;
-    PanoramiXVisibilityNotifySent = FALSE;
-    pPanoramiXWin->VisibilitySent = FALSE;
     pWin = (WindowPtr) SecurityLookupWindow(stuff->id, client,SecurityReadAccess);
     for (pChild = pWin->firstChild; pChild; pChild = pChild->nextSib){
       pPanoramiXWin = PanoramiXWinRoot;
       PANORAMIXFIND_ID(pPanoramiXWin, pWin->drawable.id);
-      if (pPanoramiXWin)
-	pPanoramiXWin->VisibilitySent = FALSE;
     }
     PANORAMIX_FREE(client);
     return (client->noClientException);
@@ -884,8 +850,7 @@ RC_DRAWABLE,
 	localPmap->info[j].id = pmapID;
     }
     localPmap->FreeMe = FALSE;
-    PANORAMIXFIND_LAST(pPanoramiXPmap, PanoramiXPmapRoot);
-    pPanoramiXPmap->next = localPmap;
+    PANORAMIXFIND_ADD(PanoramiXPmapRoot, localPmap);
    
     FOR_NSCREENS_OR_ONCE(pPanoramiXWin, j) {
 	stuff->pid = localPmap->info[j].id;
@@ -894,9 +859,8 @@ RC_DRAWABLE,
 	BREAK_IF(result != Success);
     }
     if (result != Success) {
-	pPanoramiXPmap->next = NULL;
-	if (localPmap)
-	    Xfree(localPmap);
+	PanoramiXPmapRoot->next = localPmap->next;
+	Xfree(localPmap);
     }
     return (result);
 }
@@ -997,8 +961,7 @@ RC_DRAWABLE,
 	localGC->info[j].id = GCID;
     }
     localGC->FreeMe = FALSE;
-    PANORAMIXFIND_LAST(pPanoramiXGC, PanoramiXGCRoot);
-    pPanoramiXGC->next = localGC;
+    PANORAMIXFIND_ADD(PanoramiXGCRoot, localGC);
    
     FOR_NSCREENS_OR_ONCE(pPanoramiXWin, j) {
 	stuff->gc = localGC->info[j].id;
@@ -1013,8 +976,8 @@ RC_DRAWABLE,
 	BREAK_IF(result != Success);
     }
     if (result != Success) {
-       pPanoramiXGC->next = NULL;
-       Xfree(localGC);
+	PanoramiXGCRoot->next = localGC->next;
+	Xfree(localGC);
     }
     return (result);
 }
@@ -1235,13 +1198,13 @@ int PanoramiXClearToBackground(register ClientPtr client)
 
 
 /* 
-   CopyArea and CopyPlane are not correct yet.  We still need to
-   take care of the case where src and dst are windows on different
-   screens.  DEC's original code tried to do this but segfaults
-   during xtest.  I will rewrite it eventually but for now it has
-   been removed.  There are also problems with expose events.
-   At the moment, each screen sends an event for its part.  These
-   should be combined and sent as one event.
+    For Window to Pixmap copies you're screwed since each screen's
+    pixmap will look like what it sees on its screen.  Unless the
+    screens overlap and the window lies on each, the two copies
+    will be out of sync.  To remedy this we do a GetImage and PutImage
+    in place of the copy.  Doing this as a single Image isn't quite
+    correct since it will include the obscured areas but we will
+    have to fix this later. (MArk).
 */
 
 int PanoramiXCopyArea(ClientPtr client)
@@ -1249,7 +1212,6 @@ int PanoramiXCopyArea(ClientPtr client)
     int			j, result;
     DrawablePtr		pSrc, pDst;
     GContext		GCID;
-    GC			*pGC;
     PanoramiXWindow 	*pPanoramiXSrcRoot;
     PanoramiXWindow 	*pPanoramiXDstRoot;
     PanoramiXWindow	*pPanoramiXSrc;
@@ -1285,22 +1247,54 @@ int PanoramiXCopyArea(ClientPtr client)
     PANORAMIXFIND_ID(pPanoramiXGC, GCID);
     IF_RETURN(!pPanoramiXGC, BadGC);
 
-    FOR_NSCREENS_OR_ONCE(pPanoramiXSrc, j) {
-	stuff->dstDrawable = pPanoramiXDst->info[j].id;
-	stuff->srcDrawable = pPanoramiXSrc->info[j].id;
-	stuff->gc = pPanoramiXGC->info[j].id;
- 	if (pPanoramiXSrc == pPanoramiXSrcRoot) {	
-	    stuff->srcX = srcx - panoramiXdataPtr[j].x;
-	    stuff->srcY = srcy - panoramiXdataPtr[j].y;
-	}
- 	if (pPanoramiXDst == pPanoramiXDstRoot) {	
-	    stuff->dstX = dstx - panoramiXdataPtr[j].x;
-	    stuff->dstY = dsty - panoramiXdataPtr[j].y;
+    if((pDst->type == DRAWABLE_PIXMAP) && (pSrc->type == DRAWABLE_WINDOW)) {
+	DrawablePtr drawables[MAXSCREENS];
+	GCPtr pGC;
+	char *data;
+	int pitch = PixmapBytePad(stuff->width, pDst->depth);
+	
+	if(!(data = xcalloc(stuff->height, pitch)))
+	    return BadAlloc;
+	
+	drawables[0] = pSrc;
+	for(j = 1; j < PanoramiXNumScreens; j++) 
+	    VERIFY_DRAWABLE(drawables[j], pPanoramiXSrc->info[j].id, client);
+
+	XineramaGetImageData(drawables, srcx, srcy, 
+		stuff->width, stuff->height, ZPixmap, ~0, data, pitch, 
+		(pPanoramiXSrc == PanoramiXWinRoot));
+
+	FOR_NSCREENS_OR_ONCE(pPanoramiXSrc, j) {
+	    stuff->gc = pPanoramiXGC->info[j].id;
+	    VALIDATE_DRAWABLE_AND_GC(pPanoramiXDst->info[j].id, 
+					pDst, pGC, client);
+	     
+	    (*pGC->ops->PutImage) (pDst, pGC, pDst->depth, dstx, dsty, 
+				   stuff->width, stuff->height, 
+				   0, ZPixmap, data);
 	}
 
-	result = (* SavedProcVector[X_CopyArea])(client);
+	xfree(data);
 
-	BREAK_IF(result != Success);
+	result = Success;
+    } else {
+	FOR_NSCREENS_OR_ONCE(pPanoramiXSrc, j) {
+	    stuff->dstDrawable = pPanoramiXDst->info[j].id;
+	    stuff->srcDrawable = pPanoramiXSrc->info[j].id;
+	    stuff->gc = pPanoramiXGC->info[j].id;
+ 	    if (pPanoramiXSrc == pPanoramiXSrcRoot) {	
+		stuff->srcX = srcx - panoramiXdataPtr[j].x;
+		stuff->srcY = srcy - panoramiXdataPtr[j].y;
+	    }
+ 	    if (pPanoramiXDst == pPanoramiXDstRoot) {	
+		stuff->dstX = dstx - panoramiXdataPtr[j].x;
+		stuff->dstY = dsty - panoramiXdataPtr[j].y;
+	    }
+
+	    result = (* SavedProcVector[X_CopyArea])(client);
+
+	    BREAK_IF(result != Success);
+	}
     }
     return (result);
 }
@@ -1311,7 +1305,6 @@ int PanoramiXCopyPlane(ClientPtr client)
     int			j, result;
     DrawablePtr		pSrc, pDst;
     GContext		GCID;
-    GC			*pGC;
     PanoramiXWindow 	*pPanoramiXSrcRoot;
     PanoramiXWindow 	*pPanoramiXDstRoot;
     PanoramiXWindow	*pPanoramiXSrc;
@@ -1376,13 +1369,11 @@ int PanoramiXCopyPlane(ClientPtr client)
 
 int PanoramiXPolyPoint(ClientPtr client)
 {
-    int 	  result, npoint, i, j;
+    int 	  result, npoint, j;
     PanoramiXWindow *pPanoramiXWin;
-    PanoramiXGC 	  *pPanoramiXGC = PanoramiXGCRoot;
+    PanoramiXGC   *pPanoramiXGC = PanoramiXGCRoot;
     DrawablePtr   locDraw;
-    int           x_off = 0, y_off = 0;
     xPoint 	  *origPts;
-    xPoint	  *origPtr, *modPtr;
     REQUEST(xPolyPointReq);
 
     REQUEST_AT_LEAST_SIZE(xPolyPointReq);
@@ -1400,20 +1391,28 @@ int PanoramiXPolyPoint(ClientPtr client)
         origPts = (xPoint *) ALLOCATE_LOCAL(npoint * sizeof(xPoint));
         memcpy((char *) origPts, (char *) &stuff[1], npoint * sizeof(xPoint));
         FOR_NSCREENS_OR_ONCE(pPanoramiXWin, j) {
-	  if (pPanoramiXWin == PanoramiXWinRoot) {
-	      x_off = panoramiXdataPtr[j].x;
-	      y_off = panoramiXdataPtr[j].y;
-	  }
-	  modPtr = (xPoint *) &stuff[1];
-	  origPtr = origPts;
-	  for (i = npoint; i; i--) {
-	      modPtr->x = origPtr->x - x_off;
-	      modPtr++->y = origPtr++->y - y_off;
-	  }
-	  stuff->drawable = pPanoramiXWin->info[j].id;
-	  stuff->gc = pPanoramiXGC->info[j].id;
-	  result = (* SavedProcVector[X_PolyPoint])(client);
-	  BREAK_IF(result != Success);
+
+            memcpy(&stuff[1], origPts, npoint * sizeof(xPoint));
+
+            if (pPanoramiXWin == PanoramiXWinRoot) {
+                xPoint *pnts = (xPoint*)&stuff[1];
+                int x_off = panoramiXdataPtr[j].x;
+                int y_off = panoramiXdataPtr[j].y;
+                int i;
+
+                i = (stuff->coordMode == CoordModePrevious) ? 1 : npoint;
+
+                while(i--) {
+                    pnts->x -= x_off;
+                    pnts->y -= y_off;
+                    pnts++;
+                }
+            }
+
+	    stuff->drawable = pPanoramiXWin->info[j].id;
+	    stuff->gc = pPanoramiXGC->info[j].id;
+	    result = (* SavedProcVector[X_PolyPoint])(client);
+	    BREAK_IF(result != Success);
         }
         DEALLOCATE_LOCAL(origPts);
         return (result);
@@ -1425,13 +1424,11 @@ int PanoramiXPolyPoint(ClientPtr client)
 
 int PanoramiXPolyLine(ClientPtr client)
 {
-    int 	  result, npoint, i, j;
+    int 	  result, npoint, j;
     PanoramiXWindow *pPanoramiXWin;
     PanoramiXGC 	  *pPanoramiXGC = PanoramiXGCRoot;
     DrawablePtr   locDraw;
-    int           x_off = 0, y_off = 0;
     xPoint 	  *origPts;
-    xPoint	  *origPtr, *modPtr;
     REQUEST(xPolyLineReq);
 
     REQUEST_AT_LEAST_SIZE(xPolyLineReq);
@@ -1456,20 +1453,28 @@ RC_DRAWABLE,
         origPts = (xPoint *) ALLOCATE_LOCAL(npoint * sizeof(xPoint));
         memcpy((char *) origPts, (char *) &stuff[1], npoint * sizeof(xPoint));
         FOR_NSCREENS_OR_ONCE(pPanoramiXWin, j) {
-	  if (pPanoramiXWin == PanoramiXWinRoot) {
-	      x_off = panoramiXdataPtr[j].x;
-	      y_off = panoramiXdataPtr[j].y;
-	  }
-	  modPtr = (xPoint *) &stuff[1];
-	  origPtr = origPts;
-	  for (i = npoint; i; i--) {
-	      modPtr->x = origPtr->x - x_off;
-	      modPtr++->y = origPtr++->y - y_off;
-	  }
-	  stuff->drawable = pPanoramiXWin->info[j].id;
-	  stuff->gc = pPanoramiXGC->info[j].id;
-	  result = (* SavedProcVector[X_PolyLine])(client);
-	  BREAK_IF(result != Success);
+
+            memcpy(&stuff[1], origPts, npoint * sizeof(xPoint));
+
+            if (pPanoramiXWin == PanoramiXWinRoot) {
+                xPoint *pnts = (xPoint*)&stuff[1];
+                int x_off = panoramiXdataPtr[j].x;
+                int y_off = panoramiXdataPtr[j].y;
+                int i;
+
+                i = (stuff->coordMode == CoordModePrevious) ? 1 : npoint;
+
+                while(i--) {
+                    pnts->x -= x_off;
+                    pnts->y -= y_off;
+                    pnts++;
+                }
+            }
+
+	    stuff->drawable = pPanoramiXWin->info[j].id;
+	    stuff->gc = pPanoramiXGC->info[j].id;
+	    result = (* SavedProcVector[X_PolyLine])(client);
+	    BREAK_IF(result != Success);
         }
         DEALLOCATE_LOCAL(origPts);
         return (result);
@@ -1640,13 +1645,11 @@ int PanoramiXPolyArc(ClientPtr client)
 
 int PanoramiXFillPoly(ClientPtr client)
 {
-    int 	  result, count, i, j;
+    int 	  result, count, j;
     PanoramiXWindow *pPanoramiXWin;
     PanoramiXGC 	  *pPanoramiXGC = PanoramiXGCRoot;
     DrawablePtr   locDraw;
-    int		  x_off = 0, y_off = 0;
     DDXPointPtr	  locPts;
-    DDXPointPtr	  origPts, modPts;
     REQUEST(xFillPolyReq);
 
     REQUEST_AT_LEAST_SIZE(xFillPolyReq);
@@ -1664,20 +1667,28 @@ int PanoramiXFillPoly(ClientPtr client)
        locPts = (DDXPointPtr) ALLOCATE_LOCAL(count * sizeof(DDXPointRec));
        memcpy((char *) locPts, (char *) &stuff[1], count * sizeof(DDXPointRec));
        FOR_NSCREENS_OR_ONCE((pPanoramiXWin && pPanoramiXGC), j) {
-	if (pPanoramiXWin == PanoramiXWinRoot) {
-	    x_off = panoramiXdataPtr[j].x;
-	    y_off = panoramiXdataPtr[j].y;
-	}
-	modPts = (DDXPointPtr) &stuff[1];
-	origPts = locPts;
-	for (i = count; i; i--) {
-	    modPts->x = origPts->x - x_off;
-	    modPts++->y = origPts++->y - y_off;
-	}
-	stuff->drawable = pPanoramiXWin->info[j].id;
-	stuff->gc = pPanoramiXGC->info[j].id;
-	result = (* SavedProcVector[X_FillPoly])(client);
-	BREAK_IF(result != Success);
+
+	    memcpy(&stuff[1], locPts, count * sizeof(DDXPointRec));
+
+	    if (pPanoramiXWin == PanoramiXWinRoot) {
+		DDXPointPtr pnts = (DDXPointPtr)&stuff[1];
+		int x_off = panoramiXdataPtr[j].x;
+		int y_off = panoramiXdataPtr[j].y;
+		int i;
+
+		i = (stuff->coordMode == CoordModePrevious) ? 1 : count;
+
+		while(i--) {
+		    pnts->x -= x_off;
+		    pnts->y -= y_off;
+		    pnts++;
+		}
+	    }
+
+	    stuff->drawable = pPanoramiXWin->info[j].id;
+	    stuff->gc = pPanoramiXGC->info[j].id;
+	    result = (* SavedProcVector[X_FillPoly])(client);
+	    BREAK_IF(result != Success);
        }
        DEALLOCATE_LOCAL(locPts);
        return (result);
@@ -1843,93 +1854,96 @@ typedef struct _SrcParts{
 } SrcPartsRec;
 
 
-int PanoramiXGetImage(register ClientPtr client)
+
+int PanoramiXGetImage(ClientPtr client)
 {
-    register DrawablePtr pDraw;
-    int			nlines, linesPerBuf;
-    register int	height, linesDone;
+    PanoramiXWindow	*pPanoramiXWin = PanoramiXWinRoot;
+    DrawablePtr 	drawables[MAXSCREENS];
+    DrawablePtr 	pDraw;
+    xGetImageReply	xgi;
+    char		*pBuf;
+    int         	i, x, y, w, h, format;
+    Mask		plane, planemask;
+    int			linesDone, nlines, linesPerBuf;
     long		widthBytesLine, length;
+    Bool		isRoot;
 #ifdef INTERNAL_VS_EXTERNAL_PADDING
     long		widthBytesLineProto, lengthProto;
-    char 		*tmpImage;
 #endif
-    Mask		plane;
-    char		*pBuf;
-    xGetImageReply	xgi;
-    int			j, k, ScrNum;
-    DrawablePtr		locDraw;
-    SrcPartsRec		srcParts;
-    BoxRec		SrcBox;
-    char		*BufPtr, *PartPtr;
-    PanoramiXWindow	*pPanoramiXWin = PanoramiXWinRoot;
 
     REQUEST(xGetImageReq);
 
-    height = stuff->height;
     REQUEST_SIZE_MATCH(xGetImageReq);
+
     if ((stuff->format != XYPixmap) && (stuff->format != ZPixmap)) {
 	client->errorValue = stuff->format;
         return(BadValue);
     }
+
     VERIFY_DRAWABLE(pDraw, stuff->drawable, client);
-    ScrNum = 0;
-    if (stuff->drawable == PanoramiXWinRoot->info[0].id) {
-       for (j = 0; j <= (PanoramiXNumScreens - 1); j++) {
-	  ScrNum = j;
-	  VERIFY_DRAWABLE(pDraw, pPanoramiXWin->info[ScrNum].id, client);
-	  if (stuff->x < panoramiXdataPtr[ScrNum].x  && 
-	      stuff->y < panoramiXdataPtr[ScrNum].y ) 
-	      break;	
-       }
-    }
-    if (pDraw->type == DRAWABLE_WINDOW) {
-	if (!((WindowPtr) pDraw)->realized	    /* Check for viewable */
-	    || pDraw->x + stuff->x < 0		    /* Check for on screen */
-	    || pDraw->x + stuff->x + (int)stuff->width > PanoramiXPixWidth
-	    || pDraw->y + stuff->y < 0
-	    || pDraw->y + stuff->y + height > PanoramiXPixHeight
-	    || stuff->x < - wBorderWidth((WindowPtr)pDraw)  /* Inside border */
-	    || stuff->x + (int)stuff->width >
-			wBorderWidth((WindowPtr)pDraw) + (int) pDraw->width
-			+ panoramiXdataPtr[ScrNum].x
-	    || stuff->y < -wBorderWidth((WindowPtr)pDraw) 
-	    || stuff->y + height >
-			wBorderWidth ((WindowPtr)pDraw) + (int) pDraw->height
-			+ panoramiXdataPtr[ScrNum].y)
+
+    if(pDraw->type == DRAWABLE_PIXMAP)
+	return (*SavedProcVector[X_GetImage])(client);
+
+    if(!((WindowPtr)pDraw)->realized)
+	return(BadMatch);
+
+    x = stuff->x;
+    y = stuff->y;
+    w = stuff->width;
+    h = stuff->height;
+    format = stuff->format;
+    planemask = stuff->planeMask;
+
+    isRoot = (stuff->drawable == pPanoramiXWin->info[0].id);
+
+    if(isRoot) {
+      if( /* check for being onscreen */
+	x < 0 || x + w > PanoramiXPixWidth ||
+	y < 0 || y + h > PanoramiXPixHeight )
 	    return(BadMatch);
-        VERIFY_DRAWABLE(pDraw, stuff->drawable, client);
-	xgi.visual = wVisual (((WindowPtr) pDraw));
-	pPanoramiXWin = PanoramiXWinRoot;
-	PANORAMIXFIND_ID(pPanoramiXWin, stuff->drawable);
-	IF_RETURN(!pPanoramiXWin, BadWindow);
     } else {
-	if (stuff->x < 0 || stuff->x + (int)stuff->width > pDraw->width
-	    || stuff->y < 0 || stuff->y + height > pDraw->height)
+      if( /* check for being onscreen */
+	panoramiXdataPtr[0].x + pDraw->x + x < 0 ||
+	panoramiXdataPtr[0].x + pDraw->x + x + w > PanoramiXPixWidth ||
+        panoramiXdataPtr[0].y + pDraw->y + y < 0 ||
+	panoramiXdataPtr[0].y + pDraw->y + y + h > PanoramiXPixHeight ||
+	 /* check for being inside of border */
+       	x < - wBorderWidth((WindowPtr)pDraw) ||
+	x + w > wBorderWidth((WindowPtr)pDraw) + (int)pDraw->width ||
+	y < -wBorderWidth((WindowPtr)pDraw) ||
+	y + h > wBorderWidth ((WindowPtr)pDraw) + (int)pDraw->height)
 	    return(BadMatch);
-	xgi.visual = None;
+
+	PANORAMIXFIND_ID(pPanoramiXWin, stuff->drawable);
     }
+
+    drawables[0] = pDraw;
+    for(i = 1; i < PanoramiXNumScreens; i++)
+	VERIFY_DRAWABLE(drawables[i], pPanoramiXWin->info[i].id, client);
+
+    xgi.visual = wVisual (((WindowPtr) pDraw));
     xgi.type = X_Reply;
     xgi.sequenceNumber = client->sequence;
     xgi.depth = pDraw->depth;
-    if (stuff->format == ZPixmap) {
-	widthBytesLine 	= PixmapBytePad(stuff->width, pDraw->depth);
-	length 		= widthBytesLine * height;
+    if(format == ZPixmap) {
+	widthBytesLine = PixmapBytePad(w, pDraw->depth);
+	length = widthBytesLine * h;
 
 #ifdef INTERNAL_VS_EXTERNAL_PADDING
-	widthBytesLineProto = PixmapBytePadProto(stuff->width, pDraw->depth);
-	lengthProto 	    = widthBytesLineProto * height;
+	widthBytesLineProto = PixmapBytePadProto(w, pDraw->depth);
+	lengthProto 	    = widthBytesLineProto * h;
 #endif
     } else {
-	widthBytesLine = BitmapBytePad(stuff->width);
+	widthBytesLine = BitmapBytePad(w);
 	plane = ((Mask)1) << (pDraw->depth - 1);
 	/* only planes asked for */
-	length = widthBytesLine * height *
-		 Ones(stuff->planeMask & (plane | (plane - 1)));
+	length = widthBytesLine * h *
+		 Ones(planemask & (plane | (plane - 1)));
 
 #ifdef INTERNAL_VS_EXTERNAL_PADDING
-	widthBytesLineProto = BitmapBytePadProto(stuff->width);
-	lengthProto = widthBytesLineProto * height *
-		 Ones(stuff->planeMask & (plane | (plane - 1)));
+	widthBytesLineProto = BitmapBytePadProto(w);
+	lengthProto = (length / widthBytesLine) * widthBytesLineProto;
 #endif
     }
 
@@ -1939,217 +1953,82 @@ int PanoramiXGetImage(register ClientPtr client)
     xgi.length = (length + 3) >> 2;
 #endif
 
-    if (widthBytesLine == 0 || height == 0) {
+
+    if (widthBytesLine == 0 || h == 0)
 	linesPerBuf = 0;
-    } else if (widthBytesLine >= IMAGE_BUFSIZE) {
+    else if (widthBytesLine >= XINERAMA_IMAGE_BUFSIZE)
 	linesPerBuf = 1;
-    } else {
-	linesPerBuf = IMAGE_BUFSIZE / widthBytesLine;
-	if (linesPerBuf > height)
-	    linesPerBuf = height;
+    else {
+	linesPerBuf = XINERAMA_IMAGE_BUFSIZE / widthBytesLine;
+	if (linesPerBuf > h)
+	    linesPerBuf = h;
     }
     length = linesPerBuf * widthBytesLine;
-    if (linesPerBuf < height) {
-
-	/*
-	 *	Have to make sure intermediate buffers don't need padding
-	 */
-
-	while ((linesPerBuf > 1)
-		&& (length & ((1 << LOG2_BYTES_PER_SCANLINE_PAD)-1))) {
-	    linesPerBuf--;
-	    length -= widthBytesLine;
-	}
-	while (length & ((1 << LOG2_BYTES_PER_SCANLINE_PAD)-1)) {
-	    linesPerBuf++;
-	    length += widthBytesLine;
-	}
-    }
-    IF_RETURN((!(pBuf = (char *) ALLOCATE_LOCAL(length))), BadAlloc);
-
-#ifdef INTERNAL_VS_EXTERNAL_PADDING
-    /*
-     *	Check for protocol/server padding differences
-     */
-
-    if (widthBytesLine != widthBytesLineProto)
-    	if (!(tmpImage = (char *) ALLOCATE_LOCAL(length))) {
-	    DEALLOCATE_LOCAL(pBuf);
-	    return (BadAlloc);
-	}
-#endif
+    if(!(pBuf = xalloc(length)))
+	return (BadAlloc);
 
     WriteReplyToClient(client, sizeof (xGetImageReply), &xgi);
 
     if (linesPerBuf == 0) {
-
-	/*
-	 *	Nothing to do
-	 */
-
-    } else if (stuff->format == ZPixmap) {
+	/* nothing to do */
+    }
+    else if (format == ZPixmap) {
         linesDone = 0;
-        while (height - linesDone > 0) {
-	  nlines = min(linesPerBuf, height - linesDone);
-	  if (pDraw->type == DRAWABLE_WINDOW) {
-	    int Bpp = BitsPerPixel(pDraw->depth) >> 3;
+        while (h - linesDone > 0) {
+	    nlines = min(linesPerBuf, h - linesDone);
 
-	    SrcBox.x1 = pDraw->x + stuff->x;
-	    SrcBox.y1 = pDraw->y + stuff->y + linesDone;
-	    SrcBox.x2 = SrcBox.x1 + stuff->width;
-	    SrcBox.y2 = SrcBox.y1 + nlines;
-	    FOR_NSCREENS_OR_ONCE(pPanoramiXWin, j) {
-		
-		/*
-		 *	If it isn't even on this screen, just continue.
-		 */
+	    if(pDraw->depth == 1)
+		bzero(pBuf, nlines * widthBytesLine);
 
-		if ((SrcBox.x1 >= panoramiXdataPtr[j].x + panoramiXdataPtr[j].width)
-		    || (SrcBox.x2 <= panoramiXdataPtr[j].x)
-		    || (SrcBox.y1 >= panoramiXdataPtr[j].y+panoramiXdataPtr[j].height)
-		    || (SrcBox.y2 <= panoramiXdataPtr[j].y))
-		    continue;
-
-		srcParts.x1 = max(SrcBox.x1 - panoramiXdataPtr[j].x, 0);
-		srcParts.x2 = min(SrcBox.x2 - panoramiXdataPtr[j].x, 
-						    panoramiXdataPtr[j].width);
-		srcParts.y1 = max(SrcBox.y1 - panoramiXdataPtr[j].y, 0);
-		srcParts.y2 = min(SrcBox.y2 - panoramiXdataPtr[j].y,
-						    panoramiXdataPtr[j].height);
-		srcParts.width = srcParts.x2 - srcParts.x1;
-
-		srcParts.ByteWidth = PixmapBytePad(srcParts.width,pDraw->depth);
-		srcParts.buf = (char *) Xalloc(nlines * srcParts.ByteWidth);
-		locDraw = (DrawablePtr) SecurityLookupIDByClass(client,
-								pPanoramiXWin->info[j].id,
-								RC_DRAWABLE,
-								SecurityReadAccess);
-		(*pDraw->pScreen->GetImage)(locDraw,
-					   srcParts.x1 - locDraw->x,
-					   srcParts.y1 - locDraw->y,
-					   srcParts.width,
-					   srcParts.y2 - srcParts.y1,
-					   stuff->format,
-					   (unsigned long)stuff->planeMask,
-					   srcParts.buf);
-
-		BufPtr = pBuf
-		    + (Bpp * (srcParts.x1 - stuff->x - (pDraw->x - panoramiXdataPtr[j].x)))
-		    + widthBytesLine * (srcParts.y1 - stuff->y
-				- (pDraw->y + linesDone - panoramiXdataPtr[j].y));
-		PartPtr = srcParts.buf; 
-
-		for (k = (srcParts.y2 - srcParts.y1); k; k--) {
-		    memmove(BufPtr, PartPtr, srcParts.width * Bpp);
-		    BufPtr += widthBytesLine;
-		    PartPtr += srcParts.ByteWidth;
-		}
-		Xfree(srcParts.buf);
-	    }
-	  } else {
-	    (*pDraw->pScreen->GetImage) (pDraw, stuff->x, stuff->y + linesDone,
-					 stuff->width, nlines, stuff->format, 
-					 (unsigned long)stuff->planeMask, pBuf);
-	  }
+	    XineramaGetImageData(drawables, x, y + linesDone, w, nlines,
+			format, planemask, pBuf, widthBytesLine, isRoot);
 
 #ifdef INTERNAL_VS_EXTERNAL_PADDING
-	    /*
-	     *	For 64-bit server, convert image to pad to 32 bits
-	     */
-
 	    if ( widthBytesLine != widthBytesLineProto ) {
-		register char * bufPtr, * protoPtr;
-		register int i;
-
-		bzero(tmpImage,length);
-
-		for (i = 0, bufPtr = pBuf, protoPtr = tmpImage; i < nlines;
-		    bufPtr += widthBytesLine, protoPtr += widthBytesLineProto, 
-			i++)
-		    memmove(protoPtr,bufPtr,widthBytesLineProto);
-
-	        /* 
-		 *	Note this is NOT a call to WriteSwappedDataToClient,
-		 *	as we do NOT byte swap
-		 */
-
-	        (void)WriteToClient(client, 
-		    (int)(nlines * widthBytesLineProto), tmpImage);
+		char *linePtr = pBuf;
+		for(i = 0; i < nlines; i++, linePtr += widthBytesLine) {
+		    (void)WriteToClient(client, widthBytesLineProto, linePtr);
+		}
 	    } else
+#else
+		(void)WriteToClient(client,
+				    (int)(nlines * widthBytesLine),
+				    pBuf);
 #endif
-	    {
-
-	        /*
-		 *	Note this is NOT a call to WriteSwappedDataToClient,
-                 *	as we do NOT byte swap
-		 */
-
-	        (void)WriteToClient(client, 
-		     (int)(nlines * widthBytesLine), pBuf);
-	    }
 	    linesDone += nlines;
         }
-    } else {						/* XYPixmap	*/
+    } else { /* XYPixmap */
         for (; plane; plane >>= 1) {
-	    if (stuff->planeMask & plane) {
+	    if (planemask & plane) {
 	        linesDone = 0;
-	        while (height - linesDone > 0) {
-		    nlines = min(linesPerBuf, height - linesDone);
-	            (*pDraw->pScreen->GetImage) (pDraw,
-	                                         stuff->x,
-				                 stuff->y + linesDone,
-				                 stuff->width, 
-				                 nlines,
-				                 stuff->format,
-				                 (unsigned long)plane,
-				                 pBuf);
+	        while (h - linesDone > 0) {
+		    nlines = min(linesPerBuf, h - linesDone);
+
+		    bzero(pBuf, nlines * widthBytesLine);
+
+		    XineramaGetImageData(drawables, x, y + linesDone, w, 
+					nlines, format, plane, pBuf,
+					widthBytesLine, isRoot);
 
 #ifdef INTERNAL_VS_EXTERNAL_PADDING
-	    	    /*
-		     *	For 64-bit server, convert image to pad to 32 bits
-		     */
-
-	    	    if (widthBytesLine != widthBytesLineProto) {
-			register char * bufPtr, * protoPtr;
-			register int i;
-
-			bzero(tmpImage, length);
-
-			for (i = 0,bufPtr = pBuf,protoPtr =tmpImage; i < nlines;
-		    	      bufPtr += widthBytesLine,
-			      protoPtr += widthBytesLineProto, 
-			      i++)
-		    	    memmove(protoPtr, bufPtr, widthBytesLineProto);
-
-		        /*
-			 *	Note: NOT a call to WriteSwappedDataToClient,
-		         *	  as we do NOT byte swap
-			 */
-
-		        (void)WriteToClient(client, 
-				 (int)(nlines * widthBytesLineProto), tmpImage);
-	    	    } else
+	    if ( widthBytesLine != widthBytesLineProto ) {
+		char *linePtr = pBuf;
+		for(i = 0; i < nlines; i++, linePtr += widthBytesLine) {
+		    (void)WriteToClient(client, widthBytesLineProto, linePtr);
+		}
+	    } else
+#else
+		(void)WriteToClient(client,
+				    (int)(nlines * widthBytesLine),
+				    pBuf);
 #endif
-		    {
 
-		        /*
-			 *	Note: NOT a call to WriteSwappedDataToClient,
-		         *	  as we do NOT byte swap
-			 */
-
-		        (void)WriteToClient(client, 
-				 (int)(nlines * widthBytesLine), pBuf);
-		    }
 		    linesDone += nlines;
 		}
             }
 	}
     }
-    DEALLOCATE_LOCAL(pBuf);
-#ifdef INTERNAL_VS_EXTERNAL_PADDING
-    if (widthBytesLine != widthBytesLineProto) 
-        DEALLOCATE_LOCAL(tmpImage);
-#endif
+    xfree(pBuf);
     return (client->noClientException);
 }
 
@@ -2254,7 +2133,6 @@ PanoramiXPolyText16(register ClientPtr client)
 }
 
 
-
 int PanoramiXImageText8(ClientPtr client)
 {
     int 	  result, j;
@@ -2329,6 +2207,7 @@ int PanoramiXImageText16(ClientPtr client)
 }
 
 
+
 int PanoramiXCreateColormap(register ClientPtr client)
 {
     Colormap		mid;
@@ -2362,8 +2241,7 @@ int PanoramiXCreateColormap(register ClientPtr client)
 	localCmap->info[j].id = cmapID;
     }
     localCmap->FreeMe = FALSE;
-    PANORAMIXFIND_LAST(pPanoramiXCmap, PanoramiXCmapRoot);
-    pPanoramiXCmap->next = localCmap;
+    PANORAMIXFIND_ADD(PanoramiXCmapRoot, localCmap);
    
     /* Use Screen 0 to get the matching Visual ID */
     pWin = (WindowPtr)SecurityLookupWindow(stuff->window, client,
@@ -2381,9 +2259,8 @@ int PanoramiXCreateColormap(register ClientPtr client)
 	BREAK_IF(result != Success);
     }
     if (result != Success) {
-       pPanoramiXCmap->next = NULL ;
-       if (localCmap)
-           Xfree(localCmap);
+	PanoramiXCmapRoot->next = localCmap->next;
+	Xfree(localCmap);
     }
     return (result);
 }
@@ -2408,8 +2285,10 @@ int PanoramiXFreeColormap(ClientPtr client)
     REQUEST_SIZE_MATCH(xResourceReq);
 
     for (; pPanoramiXCmap && (pPanoramiXCmap->info[0].id != stuff->id);
-					    pPanoramiXCmap = pPanoramiXCmap->next)
-        pPanoramiXCmapback = pPanoramiXCmap;
+         pPanoramiXCmap = pPanoramiXCmap->next) 
+    {
+	pPanoramiXCmapback = pPanoramiXCmap;
+    }
     IF_RETURN(!pPanoramiXCmap, BadColor);
     FOR_NSCREENS_OR_ONCE(pPanoramiXCmap, j) {
         stuff->id = pPanoramiXCmap->info[j].id;

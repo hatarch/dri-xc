@@ -60,7 +60,7 @@
  * the clear pixel value if needed.
  *
  */
-/* $XFree86: xc/lib/GL/mesa/src/X/xmesa1.c,v 1.4 1999/06/27 14:07:27 dawes Exp $ */
+/* $XFree86: xc/extras/Mesa/src/X/xmesa1.c,v 1.1 1999/12/14 01:32:11 robin Exp $ */
 
 
 #ifdef HAVE_CONFIG_H

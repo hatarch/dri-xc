@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/ati.c,v 1.4 1999/08/01 07:57:17 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/ati.c,v 1.7 1999/10/13 16:49:15 dawes Exp $ */
 /*
  * Copyright 1997 through 1999 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
  *
@@ -54,6 +54,8 @@
  * James Fast Kane, jfk2@engr.uark.edu
  * Randall Hopper, rhh@ct.picker.com
  * W. Marcus Miller, marcus@llnl.gov
+ * Henrik Harmsen, ervhch@erv.ericsson.se (ShadowFB support)
+ * Christian Lupien <lupien@physics.utoronto.ca>
  *
  * ... and, many, many others from around the world.
  *
@@ -74,7 +76,7 @@
 DriverRec ATI =
 {
     ATI_VERSION_CURRENT,
-    "ATI driver",
+    "ati",
     ATIIdentify,
     ATIProbe,
     NULL,

@@ -27,10 +27,16 @@
 
 <title>XFree86 X server ``New Design'' (DRAFT)
 <author>The XFree86 Project, Inc
-<date>Last modified 17 July 1999
+<date>Last modified 25 November 1999
+
+
+
+
+
+
 
 <ident>
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/DESIGN.sgml,v 1.9 1999/07/18 03:26:51 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/DESIGN.sgml,v 1.18 1999/12/17 03:02:26 mvojkovi Exp $
 </ident>
 
 
@@ -162,11 +168,15 @@ changes:
     the command line.  In the absence of this, a default will be chosen
     (the first one found).  The screen names may optionally be followed
     by a number specifying the preferred screen number, and optionally
-    by the names of the four screens adjacent to it.  The order of these
-    is top, bottom, left, right.  When no screen number is specified,
-    they are numbered according to the order in which they are listed.
-    Here is an example of a &k.serverlayout; section for two screens, with
-    the second located to the right of the first:
+    by information specifying the physical positioning of the screen,
+    either in absolute terms or relative to another screen (or screens).
+    When no screen number is specified, they are numbered according to
+    the order in which they are listed.  The old (now obsolete) method
+    of providing the positioning information is to give the names of
+    the four adjacent screens.  The order of these is top, bottom, left,
+    right.  Here is an example of a &k.serverlayout; section for two
+    screens using the old method, with the second located to the right
+    of the first:
 
     <code>
       Section "ServerLayout"
@@ -174,6 +184,49 @@ changes:
         Screen     "Screen 1" 0 ""  ""  ""  "Screen 2"
         Screen     "Screen 2" 1
         Screen     "Screen 3"
+      EndSection
+    </code>
+
+    The preferred way of specifying the layout is to explicitly specify
+    the screen's location in absolute terms or relative to another
+    screen.
+
+    In the absolute case, the upper left corner's coordinates are given
+    after the &s.key;Absolute&e.key; keyword.  If the coordinates are
+    omitted, a value of &s.code;(0,0)&e.code; is assumed.  An example
+    of absolute positioning follows:
+
+    <code>
+      Section "ServerLayout"
+        Identifier "Main Layout"
+        Screen     "Screen 1" 0 Absolute 0 0
+        Screen     "Screen 2" 1 Absolute 1024 0
+        Screen     "Screen 3" Absolute 2048 0
+      EndSection
+    </code>
+
+    In the relative case, the position is specified by either using one of
+    the following keywords followed by the name of the reference screen:
+
+    <quote>
+      &s.key;RightOf&nl;
+      LeftOf&nl;
+      Above&nl;
+      Below&nl;
+      Relative&e.key;
+    </quote>
+
+    When the &s.key;Relative&e.key; keyword is used, the reference screen
+    name is followed by the coordinates of the new screen's origin
+    relative to reference screen.  The following example shows how to use
+    some of the relative positioning options.
+
+    <code>
+      Section "ServerLayout"
+        Identifier "Main Layout"
+        Screen     "Screen 1" 0
+        Screen     "Screen 2" 1 RightOf "Screen 1"
+        Screen     "Screen 3" Relative "Screen 1" 2048 0
       EndSection
     </code>
 
@@ -906,7 +959,7 @@ is what &s.code;InitOutput()&e.code; does:
     exits with an appropriate message.
 
 
-<sect1>Check of Resource Control is Needed
+<sect1>Check if Resource Control is Needed
 <p>
 
     Determine if resource access control is needed.  This is the case
@@ -1105,9 +1158,9 @@ is what &s.code;InitOutput()&e.code; does:
     <quote><p>
     &s.code;Bool ChipEnterVT(int index, int flags)&e.code;
     <quote><p>
-      This function should map memory regions, initialise the current
-      video mode and initialise the viewport, turn on the HW cursor if
-      appropriate, etc.
+      This function should initialise the current video mode and
+      initialise the viewport, turn on the HW cursor if appropriate,
+      etc.
 
       Should it re-save the video state before initialising the video
       mode?
@@ -1116,11 +1169,38 @@ is what &s.code;InitOutput()&e.code; does:
 
     &s.code;void ChipLeaveVT(int index, int flags)&e.code;
     <quote><p>
-      This function should restore the saved video state and unmap the
-      memory regions.  If appropriate it should also turn off the HW
-      cursor, and invalidate any pixmap/font caches.
+      This function should restore the saved video state.  If
+      appropriate it should also turn off the HW cursor, and invalidate
+      any pixmap/font caches.
 
     </quote>
+
+    Optionally, &s.code;ChipLeaveVT()&e.code; may also unmap memory
+    regions.  If so, &s.code;ChipEnterVT()&e.code; will need to remap
+    them.  Additionally, if an aperture used to access video memory is
+    unmapped and remapped in this fashion, &s.code;ChipEnterVT()&e.code;
+    will also need to notify the framebuffer layers of the aperture's new
+    location in virtual memory.  This is done with a call to the screen's
+    &s.code;ModifyPixmapHeader()&e.code; function, as follows
+
+    <quote><p>
+    &s.code;(*pScreen->ModifyPixmapHeader)(pScrn->ppix,
+        &f.indent;-1, -1, -1, -1, -1, <it>NewApertureAddress</it>);&e.code;
+    <quote><p>
+        where the &s.code``ppix''&e.code; field in a ScrnInfoRec
+        points to the pixmap used by the screen's
+        &s.code;SaveRestoreImage()&e.code; function to hold the screen's
+        contents while switched out.
+
+    </quote>
+    </quote>
+
+    Currently, aperture remapping, as described here, should not be
+    attempted if the driver uses the &s.code;xf8_16bpp&e.code; or
+    &s.code;xf8_32bpp&e.code; framebuffer layers.  A pending
+    restructuring of VT switching will address this restriction in
+    the near future.
+
     </quote>
 
     Other layers may wrap the &s.code;ChipEnterVT()&e.code; and
@@ -1179,6 +1259,30 @@ but their presence is optional.
 
     </quote>
     </quote>
+
+<p>
+This function may also modify the effective timings and clock of the passed
+mode.  These have been stored in the mode's &s.code;Crtc*&e.code; and
+&s.code;SynthClock&e.code; elements, and have already been adjusted for
+interlacing, doublescanning, multiscanning and clock multipliers and dividers.
+The function should not modify any other mode field, unless it wants to modify
+the mode timings reported to the user by &s.code;xf86PrintModes()&e.code;.
+
+<p>
+The function is called once for every mode in the XF86Config Monitor section
+assigned to the screen, with &s.code;flags&e.code; set to
+&s.code;MODECHECK_INITIAL&e.code;.  It is subsequently called for every mode
+in the XF86Config Display subsection assigned to the screen, with
+&s.code;flags&e.code; set to &s.code;MODECHECK_FINAL&e.code;.  In the second
+case, the mode will have successfully passed all other tests.  In addition,
+the &s.code;ScrnInfoRec&e.code;'s &s.code;virtualX&e.code;,
+&s.code;virtualY&e.code; and &s.code;displayWidth&e.code; fields will have been
+set as if the mode to be validated were to be the last mode accepted.
+
+<p>
+In effect, calls with MODECHECK_INITIAL are intended for checks that do not
+depend on any mode other than the one being validated, while calls with
+MODECHECK_FINAL are intended for checks that may involve more than one mode.
 
 <sect1>Free screen data
 <p>
@@ -2878,7 +2982,19 @@ To use the colormap layer, a driver calls the
 
       </quote>
 
-      The colormap layer always reloads the palette after VT enters so it
+      &s.code;CMAP_LOAD_EVEN_IF_OFFSCREEN&e.code;
+      <quote><p>
+				    reload the colormap even if the screen
+				    is switched out of the server's VC.
+				    The palette is <it>not</it> reloaded when
+				    the screen is switched back in, nor after
+				    mode switches.  This is useful when the
+				    driver needs to keep track of palette
+				    changes.
+
+      </quote>
+
+      The colormap layer normally reloads the palette after VT enters so it
       is not necessary for the driver to save and restore the palette
       when switching VTs.  The driver must, however, still save the
       initial palette during server start up and restore it during 
@@ -3345,7 +3461,7 @@ The &s.code;XF86VideoAdaptorRec&e.code;:
 <quote><p>
 <verb>
 typedef struct {
-	unsigned char type; 
+	unsigned int type; 
 	int flags;
 	char *name;
 	int nEncodings;
@@ -3353,8 +3469,11 @@ typedef struct {
 	int nFormats;
 	XF86VideoFormatPtr pFormats;  
 	int nPorts;
-	XF86AttributeListPtr pAttributes;
 	DevUnion *pPortPrivates;
+	int nAttributes;
+	XF86AttributePtr pAttributes;
+	int nImages;
+	XF86ImagePtr pImages;
 	PutVideoFuncPtr PutVideo;
 	PutStillFuncPtr PutStill;
 	GetVideoFuncPtr GetVideo;
@@ -3363,6 +3482,8 @@ typedef struct {
 	SetPortAttributeFuncPtr SetPortAttribute;
 	GetPortAttributeFuncPtr GetPortAttribute;
 	QueryBestSizeFuncPtr QueryBestSize;
+	PutImageFuncPtr PutImage;
+	QueryImageAttributesFuncPtr QueryImageAttributes;
 } XF86VideoAdaptorRec, *XF86VideoAdaptorPtr;
 </verb>
 
@@ -3371,13 +3492,32 @@ typedef struct {
     
      &s.code;type&e.code;
      <quote><p>
-	This can be &s.code;XvInputMask&e.code;,
-	&s.code;XvOutputMask&e.code; or both OR'd together.  This refers
-	to the target drawable and is similar to a Window's
-	&s.code;class&e.code;.  &s.code;XvInputMask&e.code; indicates
-	that the adaptor can put video into a drawable.
-	&s.code;XvOutputMask&e.code; indicates that the adaptor can get
-	video from a drawable.
+	This can be any of the following flags OR'd together.
+
+	&s.code;XvInputMask&e.code;
+	&s.code;XvOutputMask&e.code;
+	<quote><p>
+	    These refer to the target drawable and are similar to a Window's 
+	    class. &s.code;XvInputMask&e.code; indicates that the adaptor
+	    can put video into a drawable.  &s.code;XvOutputMask&e.code;
+	    indicates that the adaptor can get video from a drawable.
+	</quote>
+
+	&s.code;XvVideoMask&e.code;
+	&s.code;XvStillMask&e.code;
+	&s.code;XvImageMask&e.code;
+	<quote><p>
+	    These indicate that the adaptor supports video, still or
+	    image primitives respectively.
+	</quote>
+
+	&s.code;XvWindowMask&e.code;
+	&s.code;XvPixmapMask&e.code;
+	<quote><p>
+	    These indicate the types of drawables the adaptor is capable
+	    of rendering into.  At the moment, Pixmap rendering is not
+	    supported and the &s.code;XvPixmapMask&e.code; flag is ignored.
+	</quote>
 
      </quote>
 
@@ -3388,10 +3528,13 @@ typedef struct {
 	&s.code;VIDEO_NO_CLIPPING&e.code;
 	<quote><p>
 	   This indicates that the video adaptor does not support
-	   clipping.  The driver will never receive Get/Put requests
+	   clipping.  The driver will never receive ``Put'' requests
 	   where less than the entire area determined by
 	   &s.code;drw_x&e.code;, &s.code;drw_y&e.code;,
 	   &s.code;drw_w&e.code; and &s.code;drw_h&e.code; is visible.
+	   This flag does not apply to ``Get'' requests.  Hardware
+	   that is incapable of clipping ``Gets'' may punt or get
+	   the extents of the clipping region passed to it.
 
 	</quote>
 
@@ -3403,15 +3546,26 @@ typedef struct {
 
 	</quote>
 
-	&s.code;VIDEO_EXPOSE&e.code;
+	&s.code;VIDEO_OVERLAID_STILLS&e.code;
 	<quote><p>
-	   This flag applies to &s.code;GetStill&e.code; and
-	   &s.code;GetVideo&e.code; only, it indicates the clip list
-	   shall contain obscured regions.  Note the source region will
-	   still be clipped against the screen bounds.  This flag is
-	   meant for showing all the contents of the [root] window, if
-	   the administrator has no hesitations regarding security.
+	   Implementing PutStill for hardware that does video as an
+	   overlay can be awkward since it's unclear how long to leave
+	   the video up for.  When this flag is set, StopVideo will be
+	   called whenever the destination gets clipped or moved so that
+	   the still can be left up until then.
 
+	</quote>
+
+	&s.code;VIDEO_OVERLAID_IMAGES&e.code;
+	<quote><p>
+	    Same as &s.code;VIDEO_OVERLAID_STILLS&e.code; but for images.
+	</quote>
+
+	&s.code;VIDEO_CLIP_TO_VIEWPORT&e.code;
+	<quote><p>
+	    Indicates that the clip region passed to the driver functions
+	    should be clipped to the visible portion of the screen in the
+	    case where the viewport is smaller than the virtual desktop.
 	</quote>
 
      </quote>
@@ -3428,6 +3582,9 @@ typedef struct {
 	The number of encodings the adaptor is capable of and pointer
 	to the &s.code;XF86VideoEncodingRec&e.code; array.  The
 	&s.code;XF86VideoEncodingRec&e.code; is described later on.
+	For drivers that only support XvImages there should be an encoding
+	named "XV_IMAGE" and the width and height should specify
+	the maximum size source image supported.
 
      </quote>
 
@@ -3453,19 +3610,34 @@ typedef struct {
 	In the case where there may be many ports, this enables the
 	driver to know which port the request is intended for.  Most
 	commonly, this will contain a pointer to the data structure
-	containing information about the port.
+	containing information about the port.  In Xv, all ports on
+	a particular adaptor are expected to be identical in their
+	functionality.
 
      </quote>
 
-     &s.code;pAttributes&e.code;
+     &s.code;nAttributes&nl;
+     pAttributes&e.code;
      <quote><p>
-	There is an array of &s.code;XF86AttributeListRecs&e.code; with
-	an entry for each port.
+	The number of attributes recognized by the adaptor and a pointer to
+	the array of &s.code;XF86AttributeRecs&e.code;.  The
+	&s.code;XF86AttributeRec&e.code; is described later on.
 
      </quote>
+
+     &s.code;nImages&nl;
+     pImages&e.code;
+     <quote><p>
+	The number of &s.code;XF86ImageRecs&e.code; supported by the adaptor 
+	and a pointer to the array of &s.code;XF86ImageRecs&e.code;. The
+	&s.code;XF86ImageRec&e.code; is described later on.
+
+     </quote>
+
 
      &s.code;PutVideo PutStill GetVideo GetStill StopVideo
-     SetPortAttribute GetPortAttribute QueryBestSize&e.code;
+     SetPortAttribute GetPortAttribute QueryBestSize PutImage
+     QueryImageAttributes&e.code;
      <quote><p>
 	These functions define the DDX-&gt;driver interface.  In each
 	case, the pointer &s.code;data&e.code; is passed to the driver.
@@ -3473,40 +3645,47 @@ typedef struct {
 	fields are required except under the following conditions:
 
 	<enum>
-	 <item>&s.code;PutVideo&e.code; and &s.code;PutStill&e.code;
-	     are not required when the adaptor type does not contain
-	     &s.code;XvInputMask&e.code;.
+	 <item>&s.code;PutVideo&e.code;, &s.code;PutStill&e.code; and
+	     the image routines &s.code;PutImage&e.code; and 
+	     &s.code;QueryImageAttributes&e.code; are not required when the 
+	     adaptor type does not contain &s.code;XvInputMask&e.code;.
 
 	 <item>&s.code;GetVideo&e.code; and &s.code;GetStill&e.code;
 	     are not required when the adaptor type does not contain
 	     &s.code;XvOutputMask&e.code;.
 
+	 <item>&s.code;GetVideo&e.code; and &s.code;PutVideo&e.code;
+	     are not required when the adaptor type does not contain
+	     &s.code;XvVideoMask&e.code;.
+
+	 <item>&s.code;GetStill&e.code; and &s.code;PutStill&e.code;
+	     are not required when the adaptor type does not contain
+	     &s.code;XvStillMask&e.code;.
+
+	 <item>&s.code;PutImage&e.code; and &s.code;QueryImageAttributes&e.code;
+	     are not required when the adaptor type does not contain
+	     &s.code;XvImageMask&e.code;.
+
 	</enum>
 
-	These functions should return Success if the operation was
-	completed successfully.  They can return &s.code;XvBadAlloc&e.code;
-	otherwise.  Xv DDX will not call a Get/Put function while video
-	is active, rather issue a &s.code;StopVideo&e.code; call first.
+	With the exception of &s.code;QueryImageAttributes&e.code;, these
+	functions should return &s.code;Success&e.code; if the operation was
+	completed successfully.  They can return &s.code;XvBadAlloc&e.code; 
+	otherwise. &s.code;QueryImageAttributes&e.code; returns the size
+	of the XvImage queried.
 
-	Earlier versions of Xv DDX had a &s.code;ReclipVideo&e.code;
-	function, obsolete now.  The clip region will be passed directly
-	by the functions below.  If the &s.code;VIDEO_NO_CLIPPING&e.code;
-	flag is set, the &s.code;RegionPtr&e.code; should be ignored by
+	If the &s.code;VIDEO_NO_CLIPPING&e.code;
+	flag is set, the &s.code;clipBoxes&e.code; may be ignored by
 	the driver.  &s.code;ClipBoxes&e.code; is an &s.code;X-Y&e.code;
 	banded region identical to those used throughout the server.
-	The clipBoxes represent the visible portions of area determined
+	The clipBoxes represent the visible portions of the area determined
 	by &s.code;drw_x&e.code;, &s.code;drw_y&e.code;,
 	&s.code;drw_w&e.code; and &s.code;drw_h&e.code; in the Get/Put
 	function.  The boxes are in screen coordinates, are guaranteed
-	not to overlap and an empty region will be passed only to
-	&s.code;GetVideo&e.code;, once.  This to notify the driver the
-	primitive is totally obscured now.  A &s.code;StopVideo&e.code;
-	call will immediately follow nevertheless.  In the case where
-	the &s.code;VIDEO_INVERT_CLIPLIST&e.code; flag is set,
+	not to overlap and an empty region will never be passed.  
+	If the driver has specified &s.code;VIDEO_INVERT_CLIPLIST&e.code;,
 	&s.code;clipBoxes&e.code; will indicate the areas of the primitive
-	which are obscured rather than the areas visible.  The Region
-	must not be altered by the driver and will be deleted when the
-	function returns.
+	which are obscured rather than the areas visible. 
 
     </quote>
 
@@ -3516,11 +3695,10 @@ typedef struct {
 		&f.indent;RegionPtr clipBoxes, pointer data )&e.code;
     <quote><p>
 	  This indicates that the driver should take a subsection
-	  &s.code;vid_w&nbsp;&times;&nbsp;vid_h&e.code; at location
+	  &s.code;vid_w&e.code; by &s.code;vid_h&e.code; at location
 	  &s.code;(vid_x,vid_y)&e.code; from the video stream and direct
-	  it into the rectangle
-	  &s.code;rw_w&nbsp;&times;&nbsp;drw_h&e.code; at location
-	  &s.code;(drw_x,drw_y)&e.code; on the screen, scaling as
+	  it into the rectangle &s.code;drw_w&e.code; by &s.code;drw_h&e.code;
+	  at location &s.code;(drw_x,drw_y)&e.code; on the screen, scaling as
 	  necessary.  Due to the large variations in capabilities of
 	  the various hardware expected to be used with this extension,
 	  it is not expected that all hardware will be able to do this
@@ -3608,8 +3786,9 @@ typedef struct {
 	  encoding the particular port should be using (see the description
 	  of &s.code;XF86VideoEncodingRec&e.code; below).  If the
 	  requested encoding is unsupported, the driver should return
-	  &s.code;XvBadEncoding&e.code;.  &s.code;Success&e.code; should
-	  be returned otherwise.
+	  &s.code;XvBadEncoding&e.code;.  If the value lies outside the
+	  advertised range &s.code;BadValue&e.code; may be returned.
+	  &s.code;Success&e.code; should be returned otherwise.
 
     </quote>
 
@@ -3621,15 +3800,58 @@ typedef struct {
 	   &s.code;QueryBestSize&e.code; provides the client with a way
 	   to query what the destination dimensions would end up being
 	   if they were to request that an area
-	   &s.code;vid_w&nbsp;&times;&nbsp;vid_h&e.code; from the video
+	   &s.code;vid_w&e.code by &s.code;vid_h&e.code; from the video
 	   stream be scaled to rectangle of
-	   &s.code;drw_w&nbsp;&times;&nbsp;drw_h&e.code; on the screen.
+	   &s.code;drw_w&e.code; by &s.code;drw_h&e.code; on the screen.
 	   Since it is not expected that all hardware will be able to
 	   get the target dimensions exactly, it is important that the
 	   driver provide this function.  The returned dimensions must
 	   be less than or equal to the requested dimension.
 
     </quote>
+
+	&s.code;typedef  int (* PutImageFuncPtr)( ScrnInfoPtr pScrn, 
+		&f.indent;short src_x, short src_y, short drw_x, short drw_y,
+		&f.indent;short src_w, short src_h, short drw_w, short drw_h,
+		&f.indent;int image, char *buf, short width, short height,
+		&f.indent;Bool sync, RegionPtr clipBoxes, pointer data )&e.code;
+    <quote><p>
+	  This is similar to &s.code;PutStill&e.code; except that the
+	  source of the video is not a port but the data stored in a system 
+	  memory buffer at &s.code;buf&e.code;.  The data is in the format 
+	  indicated by the &s.code;image&e.code; descriptor and represents a 
+	  source of size &s.code;width&e.code; by &s.code;height&e.code;.
+	  If &s.code;sync&e.code; is TRUE the driver should not return
+	  from this function until it is through reading the data
+	  from &s.code;buf&e.code;.  Returning when &s.code;sync&e.code;
+	  is TRUE indicates that it is safe for the data at &s.code;buf&e.code;
+	  to be replaced, freed, or modified.
+	
+    </quote>
+
+	&s.code;typedef  int (* QueryImageAttributesFuncPtr)( ScrnInfoPtr pScrn,
+		&f.indent;int image, short *width, short *height,
+		&f.indent;int *pitches, int *offsets)&e.code;
+    <quote><p>
+	  This function is called to let the driver specify how data for
+	  a particular &s.code;image&e.code; of size &s.code;width&e.code;
+	  by &s.code;height&e.code; should be stored.  Sometimes only
+	  the size and corrected width and height are needed.  In that
+	  case &s.code;pitches&e.code; and &s.code;offsets&e.code; are
+	  NULL.  The size of the memory required for the image is returned
+	  by this function.  The &s.code;width&e.code; and 
+	  &s.code;height&e.code; of the requested image can be altered by
+	  the driver to reflect format limitations (such as component
+	  sampling periods that are larger than one).  If 
+	  &s.code;pitches&e.code; and &s.code;offsets&e.code; are not NULL,
+	  these will be arrays with as many elements in them as there
+	  are planes in the &s.code;image&e.code; format.  The driver
+	  should specify the pitch (in bytes) of each scanline in the
+	  particular plane as well as the offset to that plane (in bytes)
+	  from the begining of the image.
+	
+    </quote>
+
     </quote>
 
 The XF86VideoEncodingRec:
@@ -3641,8 +3863,8 @@ typedef struct {
 	unsigned short width, height;
 	XvRationalRec rate;
 } XF86VideoEncodingRec, *XF86VideoEncodingPtr;
-</verb>
 
+</verb>
    The &s.code;XF86VideoEncodingRec&e.code; specifies what encodings
    the adaptor can support.  Most of this data is just informational
    and for the client's benefit, and is what will be reported by
@@ -3671,32 +3893,159 @@ typedef struct {
 
 </quote>
 
-The XF86AttributeListRec:
+The XF86AttributeRec:
 
 <quote><p>
 <verb>
 typedef struct {
-	int   number;  
-	int   *flags;
-	char  **names;
+	int   flags;
+	int   min_value;
+	int   max_value;
+	char  *name;
 } XF86AttributeListRec, *XF86AttributeListPtr;
+
 </verb>
 
-   Each port will have one of these indicating the &s.code;number&e.code;
-   of attributes for that port, an array of names of the attributes and
-   an array of flags associated with each attribute.  Both arrays are
-   &s.code;number&e.code; in size.  Currently defined flags are
-   &s.code;XvGettable&e.code; and &s.code;XvSettable&e.code; which may
-   be OR'd together indicating that attribute is ``gettable'' or ``settable''
-   by the client.  Both arrays can be nulled if number is zero.  While
-   the Xv DDX copies most data from these structures and stores it
-   internally, including adaptor and encoding names, the attribute names
-   are not copied, but only their pointers.  Because of this, the strings
-   pointed to by &s.code;names[]&e.code; must exist as long as Xv is
-   initialized.
+   Each adaptor may have an array of these advertising the attributes
+   for its ports.  Currently defined flags are &s.code;XvGettable&e.code; 
+   and &s.code;XvSettable&e.code; which may be OR'd together indicating that 
+   attribute is ``gettable'' or ``settable'' by the client.  The 
+   &s.code;min&e.code; and &s.code;max&e.code; field specify the valid range 
+   for the value.  &s.code;Name&e.code; is a text string describing the
+   attribute by name.
 
 </quote>
 
+The XF86ImageRec:
+
+<quote><p>
+<verb>
+typedef struct {
+	int id;
+	int type;
+	int byte_order;
+	char guid[16];               
+	int bits_per_pixel;
+	int format;
+	int num_planes;
+
+	/* for RGB formats */
+	int depth;
+	unsigned int red_mask;       
+	unsigned int green_mask;   
+	unsigned int blue_mask;   
+
+	/* for YUV formats */
+	unsigned int y_sample_bits;
+	unsigned int u_sample_bits;
+	unsigned int v_sample_bits;   
+	unsigned int horz_y_period;
+	unsigned int horz_u_period;
+	unsigned int horz_v_period;
+	unsigned int vert_y_period;
+	unsigned int vert_u_period;
+	unsigned int vert_v_period;
+	char component_order[32];
+	int scanline_order;
+} XF86ImageRec, *XF86ImagePtr; 
+</verb>
+
+   XF86ImageRec describes how video source data is laid out in memory.
+   The fields are as follows:
+
+    &s.code;id&e.code;
+    <quote><p>
+	This is a unique descriptor for the format.  It is often good to
+        set this value to the FOURCC for the format when applicable. 
+    </quote>
+
+    &s.code;type&e.code;
+    <quote><p>
+	This is &s.code;XvRGB&e.code; or &s.code;XvYUV&e.code;. 
+    </quote>
+
+    &s.code;byte_order&e.code;
+    <quote><p>
+	This is &s.code;LSBFirst&e.code; or &s.code;MSBFirst&e.code;. 
+    </quote>
+
+    &s.code;guid&e.code;
+    <quote><p>
+	This is the Globally Unique IDentifier for the format.  When
+	not applicable, all characters should be NULL. 
+    </quote>
+
+    &s.code;bits_per_pixel&e.code;
+    <quote><p>
+	The number of bits taken up (but not necessarily used) by each
+	pixel.  Note that for some planar formats which have fractional
+	bits per pixel (such as IF09) this number may be rounded _down_.
+    </quote>
+
+    &s.code;format&e.code;
+    <quote><p>
+	This is &s.code;XvPlanar&e.code; or &s.code;XvPacked&e.code;. 
+    </quote>
+
+   &s.code;num_planes&e.code;
+    <quote><p>
+	The number of planes in planar formats.  This should be set to
+	one for packed formats.
+    </quote>
+
+   &s.code;depth&e.code;
+    <quote><p>
+	The significant bits per pixel in RGB formats (analgous to the
+	depth of a pixmap format).
+    </quote>
+
+   &s.code;red_mask&e.code;
+   &s.code;green_mask&e.code;
+   &s.code;blue_mask&e.code;
+    <quote><p>
+	The red, green and blue bitmasks for packed RGB formats.
+    </quote>
+
+   &s.code;y_sample_bits&e.code;
+   &s.code;u_sample_bits&e.code;
+   &s.code;v_sample_bits&e.code;
+    <quote><p>
+	The y, u and v sample sizes (in bits).
+    </quote>
+
+   &s.code;horz_y_period&e.code;
+   &s.code;horz_u_period&e.code;
+   &s.code;horz_v_period&e.code;
+    <quote><p>
+	The y, u and v sampling periods in the horizontal direction.
+    </quote>
+
+   &s.code;vert_y_period&e.code;
+   &s.code;vert_u_period&e.code;
+   &s.code;vert_v_period&e.code;
+    <quote><p>
+	The y, u and v sampling periods in the vertical direction.
+    </quote>
+
+   &s.code;component_order&e.code;
+    <quote><p>
+	Uppercase ascii characters representing the order that 
+	samples are stored within packed formats.  For planar formats
+	this represents the ordering of the planes.  Unused characters
+	in the 32 byte string should be set to NULL.
+    </quote>
+
+   &s.code;scanline_order&e.code;
+    <quote><p>
+	This is &s.code;XvTopToBottom&e.code; or &s.code;XvBottomToTop&e.code;. 
+    </quote>
+
+  Since some formats (particular some planar YUV formats) may not
+be completely defined by the parameters above, the guid, when
+available, should provide the most accurate description of the 
+format.
+
+</quote>
 
 <sect>The Loader
 <p>
@@ -4488,8 +4837,8 @@ strongly encouraged to improve the consistency of driver behaviour.
 <p>
 
   <quote><p>
-    &s.code;Bool xf86SetDepthBpp(ScrnInfoPtr scrp, int depth, int bpp, int fbbpp,
-			&f.indent;int depth24flags)&e.code;
+    &s.code;Bool xf86SetDepthBpp(ScrnInfoPtr scrp, int depth, int bpp,
+                        &f.indent;int fbbpp, int depth24flags)&e.code;
     <quote><p>
       This function sets the &s.code;depth&e.code;, &s.code;pixmapBPP&e.code; and &s.code;bitsPerPixel&e.code; fields
       of the &s.code;ScrnInfoRec&e.code;.  It also determines the defaults for display-wide
@@ -4845,11 +5194,21 @@ be catered for the by the helpers.
 		<quote>mode with closest matching clock</quote>
                 &s.code;LOOKUP_LIST_ORDER&e.code;
 		<quote>first usable mode in list</quote>
+
+		The following options can also be combined (OR'ed) with
+		one of the above:
+
                 &s.code;LOOKUP_CLKDIV2&e.code;
 		<quote>Allow halved clocks</quote>
+		&s.code;LOOKUP_OPTIONAL_TOLERANCES&e.code;
+		<quote>Allow missing horizontal sync and/or vertical refresh
+		ranges in the XF86Config Monitor section</quote>
 
-		&s.code;LOOKUP_CLKDIV2&e.code; can be combined (OR'ed)
-		with one of the others.
+		&s.code;LOOKUP_OPTIONAL_TOLERANCES&e.code; should only be
+		specified when the driver can ensure all modes it generates
+		can sync on, or at least not damage, the monitor or digital
+		flat panel.  Horizontal sync and/or vertical refresh ranges
+		specified by the user will still be honoured (and acted upon).
 
 	</quote>
 
@@ -4857,21 +5216,23 @@ be catered for the by the helpers.
       &s.code;ScrnInfoRec&e.code; are initialised prior to calling it:
 
         &s.code;clock[]&e.code;
-	<quote>List of discrete clocks (when non-programmable).</quote>
+	<quote>List of discrete clocks (when non-programmable)</quote>
         &s.code;numClocks&e.code;
-	<quote>Number of discrete clocks (when non-programmable).</quote>
+	<quote>Number of discrete clocks (when non-programmable)</quote>
         &s.code;progClock&e.code;
-	<quote>Whether the clock is programmable or not.</quote>
-        &s.code;formats&e.code;
-	<quote>pixmap formats for screen</quote>
-        &s.code;numFormats&e.code;
-	<quote>number of pixmap formats for screen</quote>
+	<quote>Whether the clock is programmable or not</quote>
+        &s.code;monitor&e.code;
+	<quote>Pointer to the applicable XF86Config monitor section</quote>
+        &s.code;fdFormat&e.code;
+	<quote>Format of the screen buffer</quote>
         &s.code;videoRam&e.code;
 	<quote>total video memory size (in bytes)</quote>
         &s.code;maxHValue&e.code;
 	<quote>Maximum horizontal timing value allowed</quote>
         &s.code;maxVValue&e.code;
 	<quote>Maximum vertical timing value allowed</quote>
+        &s.code;xInc&e.code;
+	<quote>Horizontal timing increment in pixels (defaults to 8)</quote>
 
       This function fills in the following &s.code;ScrnInfoRec&e.code;
       fields:
@@ -4922,14 +5283,20 @@ be catered for the by the helpers.
       the virtual width and height limits (if greater than zero).  For
       each mode removed an informational message is printed at verbosity
       level &s.code;2&e.code;.  If the mode pool ends up being empty,
-      an error message is printed, and the return value is
-      &s.code;-1&e.code;.
+      a warning message is printed, and the return value is
+      &s.code;0&e.code;.
 
-      The final stage is to lookup each mode, and fill in the remaining
+      The final stage is to lookup each mode name, and fill in the remaining
       parameters.  If an error condition is encountered, a message is
       printed, and the return value is &s.code;-1&e.code;.  Otherwise,
       the return value is the number of valid modes found
       (&s.code;0&e.code; if none are found).
+
+      Even if the supplied mode names include duplicates, no two names will
+      ever match the same mode.  Furthermore, if the supplied mode names do not
+      yield a valid mode (including the case where no names are passed at all),
+      the function will continue looking through the mode pool until it finds
+      a mode that survives all checks, or until the mode pool is exhausted.
 
       A message is only printed by this function when a fundamental
       problem is found.  It is intended that this function may be called
@@ -4972,8 +5339,8 @@ be catered for the by the helpers.
 	</quote>
         &s.code;doubleScanAllowed&e.code;
 	<quote><p>
-		&s.code;TRUE&e.code; if doublescan is allowed for this
-		range
+		&s.code;TRUE&e.code; if doublescan or multiscan is allowed
+		for this range
 
 	</quote>
         &s.code;ClockMulFactor&nl;
@@ -5052,10 +5419,6 @@ be catered for the by the helpers.
       This function is normally called after calling
       &s.code;xf86PruneDriverModes()&e.code;.
 
-      NOTE: The &s.code;Crtc*&e.code; fields are not initialised anywhere
-      else, so the driver must either call this function or initialise
-      them itself.
-
     </quote>
 
     &s.code;void xf86PrintModes(ScrnInfoPtr scrp)&e.code;
@@ -5126,7 +5489,8 @@ use of some of these secondary mode helper functions.
     </quote>
 
     &s.code;ModeStatus xf86InitialCheckModeForDriver(ScrnInfoPtr scrp,
-		&f.indent;DisplayModePtr mode, int maxPitch,
+		&f.indent;DisplayModePtr mode, ClockRangePtr clockRanges,
+		&f.indent;LookupModeFlags strategy, int maxPitch,
 		&f.indent;int virtualX, int virtualY)&e.code;
     <quote><p>
       This function checks the passed mode against some basic driver
@@ -5134,9 +5498,10 @@ use of some of these secondary mode helper functions.
       &s.code;maxHValue&e.code; and &s.code;maxVValue&e.code; fields of
       the &s.code;ScrnInfoRec&e.code; are also used.  If the
       &s.code;ValidMode&e.code; field of the &s.code;ScrnInfoRec&e.code;
-      is set, that function is also called to check the mode.
+      is set, that function is also called to check the mode.  Next, the
+      mode is checked against the monitor's constraints.
 
-      If the mode is consistent with the constraints, the return value
+      If the mode is consistent with all constraints, the return value
       is &s.code;MODE_OK&e.code;.  Otherwise the return value indicates
       which constraint wasn't met.
 

@@ -25,7 +25,7 @@ dealings in this Software without prior written authorization from
 Pascal Haible.
 */
 
-/* $XFree86: xc/programs/Xserver/os/xalloc.c,v 3.22 1999/07/04 06:40:08 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/os/xalloc.c,v 3.23 1999/10/15 15:45:56 tsi Exp $ */
 
 /* Only used if INTERNAL_MALLOC is defined
  * - otherwise xalloc() in utils.c is used
@@ -633,8 +633,7 @@ Xfree(pointer ptr)
 	    sleep(5);
 	    XfreeTrap();
 #endif
-	    LOG_REALLOC("Xalloc error: ranged already freed in Xrealloc() :-(",
-			ptr, amount, 0);
+	    LOG_FREE("Xalloc error: ranged already freed in Xrealloc() :-(", ptr);
 	    return;
 	}
 #ifdef FATALERRORS

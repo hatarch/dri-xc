@@ -1,5 +1,5 @@
 XCOMM $XConsortium: Imakefile /main/9 1996/11/03 19:31:58 kaleb $
-XCOMM $XFree86: xc/lib/font/bitmap/Imakefile,v 1.7 1999/03/02 02:49:15 dawes Exp $
+XCOMM $XFree86: xc/lib/font/bitmap/Imakefile,v 1.8 1999/11/19 13:53:27 hohndel Exp $
 
 #if DoLoadableServer
 #define IHaveSubdirs
@@ -7,6 +7,21 @@ XCOMM $XFree86: xc/lib/font/bitmap/Imakefile,v 1.7 1999/03/02 02:49:15 dawes Exp
 #define PassCDebugFlags
 SUBDIRS = module
 #endif
+
+#ifndef KDriveXServer
+BDFSRCS=bdfread.c bdfutils.c
+BDFOBJS=bdfread.o bdfutils.o
+BDFDEFS=-DBDFFORMAT
+
+SNFSRCS=snfread.c
+SNFOBJS=snfread.o
+SNFDEFS=-DSNFFORMAT
+#endif
+
+PCFSRCS=pcfread.c pcfwrite.c
+PCFOBJS=pcfread.o pcfwrite.o
+PCFDEFS=-DPCFFORMAT
+
 
         INCLUDES = -I$(FONTINCSRC) -I../include 
          HEADERS = 
@@ -16,13 +31,14 @@ SUBDIRS = module
 #if GzipFontCompression
        GZIP_DEFS = -DX_GZIP_FONT_COMPRESSION
 #endif
+         DEFINES = $(BDFDEFS) $(PCFDEFS) $(SNFDEFS)
 
-            SRCS = bdfread.c bdfutils.c bitmap.c bitmaputil.c bitscale.c \
-		   bitmapfunc.c pcfread.c pcfwrite.c snfread.c \
+            SRCS = $(BDFSRCS) bitmap.c bitmaputil.c bitscale.c \
+		   bitmapfunc.c $(PCFSRCS) $(SNFSRCS) \
 		   fontink.c 
 
-            OBJS = bdfread.o bdfutils.o bitmap.o bitmaputil.o bitscale.o \
-		   bitmapfunc.o pcfread.o pcfwrite.o snfread.o \
+            OBJS = $(BDFOBJS) bitmap.o bitmaputil.o bitscale.o \
+		   bitmapfunc.o $(PCFOBJS) $(SNFOBJS) \
 		   fontink.o
 
 #define DoNormalLib NormalLibFont

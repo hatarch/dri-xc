@@ -2,7 +2,7 @@
 
                           The XFree86 Project, Inc
 
-                         Last modified 17 July 1999
+                       Last modified 25 November 1999
 
 NOTE: This is a DRAFT document, and the interfaces described here are subject
 to change without notice.
@@ -122,17 +122,58 @@ possible to override the global values in the ServerFlags section.
 A ServerLayout section can be made active by being referenced on the command
 line.  In the absence of this, a default will be chosen (the first one
 found).  The screen names may optionally be followed by a number specifying
-the preferred screen number, and optionally by the names of the four screens
-adjacent to it.  The order of these is top, bottom, left, right.  When no
-screen number is specified, they are numbered according to the order in which
-they are listed.  Here is an example of a ServerLayout section for two
-screens, with the second located to the right of the first:
+the preferred screen number, and optionally by information specifying the
+physical positioning of the screen, either in absolute terms or relative to
+another screen (or screens).  When no screen number is specified, they are
+numbered according to the order in which they are listed.  The old (now obso-
+lete) method of providing the positioning information is to give the names of
+the four adjacent screens.  The order of these is top, bottom, left, right.
+Here is an example of a ServerLayout section for two screens using the old
+method, with the second located to the right of the first:
 
            Section "ServerLayout"
              Identifier "Main Layout"
              Screen     "Screen 1" 0 ""  ""  ""  "Screen 2"
              Screen     "Screen 2" 1
              Screen     "Screen 3"
+           EndSection
+
+The preferred way of specifying the layout is to explicitly specify the
+screen's location in absolute terms or relative to another screen.
+
+In the absolute case, the upper left corner's coordinates are given after the
+Absolute keyword.  If the coordinates are omitted, a value of (0,0) is
+assumed.  An example of absolute positioning follows:
+
+           Section "ServerLayout"
+             Identifier "Main Layout"
+             Screen     "Screen 1" 0 Absolute 0 0
+             Screen     "Screen 2" 1 Absolute 1024 0
+             Screen     "Screen 3" Absolute 2048 0
+           EndSection
+
+In the relative case, the position is specified by either using one of the
+following keywords followed by the name of the reference screen:
+
+     RightOf
+
+     LeftOf
+
+     Above
+
+     Below
+
+     Relative
+
+When the Relative keyword is used, the reference screen name is followed by
+the coordinates of the new screen's origin relative to reference screen.  The
+following example shows how to use some of the relative positioning options.
+
+           Section "ServerLayout"
+             Identifier "Main Layout"
+             Screen     "Screen 1" 0
+             Screen     "Screen 2" 1 RightOf "Screen 1"
+             Screen     "Screen 3" Relative "Screen 1" 2048 0
            EndSection
 
 2.5  Options
@@ -755,7 +796,7 @@ bit order, bitmap scanline unit and image byte order are compared for each of
 the screens.  If a mismatch is found, the server exits with an appropriate
 message.
 
-5.15  Check of Resource Control is Needed
+5.15  Check if Resource Control is Needed
 
 Determine if resource access control is needed.  This is the case if more
 than one screen is used.  If necessary the RAC wrapper module is loaded.
@@ -909,19 +950,40 @@ does the following:
 
      Bool ChipEnterVT(int index, int flags)
 
-          This function should map memory regions, initialise the
-          current video mode and initialise the viewport, turn on
-          the HW cursor if appropriate, etc.
+          This function should initialise the current video mode
+          and initialise the viewport, turn on the HW cursor if
+          appropriate, etc.
 
           Should it re-save the video state before initialising the
           video mode?
 
      void ChipLeaveVT(int index, int flags)
 
-          This function should restore the saved video state and
-          unmap the memory regions.  If appropriate it should also
-          turn off the HW cursor, and invalidate any pixmap/font
-          caches.
+          This function should restore the saved video state.  If
+          appropriate it should also turn off the HW cursor, and
+          invalidate any pixmap/font caches.
+
+     Optionally, ChipLeaveVT() may also unmap memory regions.  If so,
+     ChipEnterVT() will need to remap them.  Additionally, if an aper-
+     ture used to access video memory is unmapped and remapped in this
+     fashion, ChipEnterVT() will also need to notify the framebuffer
+     layers of the aperture's new location in virtual memory.  This is
+     done with a call to the screen's ModifyPixmapHeader() function, as
+     follows
+
+          (*pScreen->ModifyPixmapHeader)(pScrn->ppix,
+
+                    -1, -1, -1, -1, -1, NewApertureAddress);
+
+               where the ``ppix'' field in a ScrnInfoRec
+               points to the pixmap used by the screen's
+               SaveRestoreImage() function to hold the
+               screen's contents while switched out.
+
+     Currently, aperture remapping, as described here, should not be
+     attempted if the driver uses the xf8_16bpp or xf8_32bpp framebuffer
+     layers.  A pending restructuring of VT switching will address this
+     restriction in the near future.
 
 Other layers may wrap the ChipEnterVT() and ChipLeaveVT() functions if they
 need to take some action when these events are received.
@@ -967,6 +1029,25 @@ constraints:
 
           Check the passed mode for hw-specific constraints, and
           return the appropriate status value.
+
+This function may also modify the effective timings and clock of the passed
+mode.  These have been stored in the mode's Crtc* and SynthClock elements,
+and have already been adjusted for interlacing, doublescanning, multiscanning
+and clock multipliers and dividers.  The function should not modify any other
+mode field, unless it wants to modify the mode timings reported to the user
+by xf86PrintModes().
+
+The function is called once for every mode in the XF86Config Monitor section
+assigned to the screen, with flags set to MODECHECK_INITIAL.  It is subse-
+quently called for every mode in the XF86Config Display subsection assigned
+to the screen, with flags set to MODECHECK_FINAL.  In the second case, the
+mode will have successfully passed all other tests.  In addition, the ScrnIn-
+foRec's virtualX, virtualY and displayWidth fields will have been set as if
+the mode to be validated were to be the last mode accepted.
+
+In effect, calls with MODECHECK_INITIAL are intended for checks that do not
+depend on any mode other than the one being validated, while calls with MOD-
+ECHECK_FINAL are intended for checks that may involve more than one mode.
 
 6.2  Free screen data
 
@@ -2393,7 +2474,16 @@ use the colormap layer, a driver calls the xf86HandleColormaps() function.
                is resetting the hardware during mode switches
                and corrupting or erasing the hardware palette.
 
-          The colormap layer always reloads the palette after VT
+          CMAP_LOAD_EVEN_IF_OFFSCREEN
+
+               reload the colormap even if the screen is
+               switched out of the server's VC.  The palette
+               is not reloaded when the screen is switched
+               back in, nor after mode switches.  This is use-
+               ful when the driver needs to keep track of
+               palette changes.
+
+          The colormap layer normally reloads the palette after VT
           enters so it is not necessary for the driver to save and
           restore the palette when switching VTs.  The driver must,
           however, still save the initial palette during server
@@ -2836,6 +2926,15 @@ The XF86VideoAdaptorRec:
                This flag is meant for showing all the contents
                of the [root] window, if the administrator has
                no hesitations regarding security.
+
+          VIDEO_OVERLAID_STILLS
+
+               Implementing PutStill for hardware that does
+               video as an overlay can be awkward since it's
+               unclear how long to leave the video up for.
+               When this flag is set, StopVideo will be called
+               whenever the destination gets clipped or moved
+               so that the still can be left up until then.
 
      name
 
@@ -3762,10 +3861,9 @@ improve the consistency of driver behaviour.
 
 18.2  Functions for setting values based on command line and config file
 
-     Bool xf86SetDepthBpp(ScrnInfoPtr scrp, int depth, int bpp, int
-     fbbpp,
+     Bool xf86SetDepthBpp(ScrnInfoPtr scrp, int depth, int bpp,
 
-               int depth24flags)
+               int fbbpp, int depth24flags)
 
           This function sets the depth, pixmapBPP and bitsPerPixel
           fields of the ScrnInfoRec.  It also determines the
@@ -4094,37 +4192,51 @@ the helpers.
 
                     first usable mode in list
 
+               The following options can also be combined
+               (OR'ed) with one of the above:
+
                LOOKUP_CLKDIV2
 
                     Allow halved clocks
 
-               LOOKUP_CLKDIV2 can be combined (OR'ed) with one
-               of the others.
+               LOOKUP_OPTIONAL_TOLERANCES
+
+                    Allow missing horizontal sync and/or
+                    vertical refresh ranges in the
+                    XF86Config Monitor section
+
+               LOOKUP_OPTIONAL_TOLERANCES should only be spec-
+               ified when the driver can ensure all modes it
+               generates can sync on, or at least not damage,
+               the monitor or digital flat panel.  Horizontal
+               sync and/or vertical refresh ranges specified
+               by the user will still be honoured (and acted
+               upon).
 
           This function requires that the following fields of the
           ScrnInfoRec are initialised prior to calling it:
 
           clock[]
 
-               List of discrete clocks (when non-pro-
-               grammable).
+               List of discrete clocks (when non-programmable)
 
           numClocks
 
                Number of discrete clocks (when non-pro-
-               grammable).
+               grammable)
 
           progClock
 
-               Whether the clock is programmable or not.
+               Whether the clock is programmable or not
 
-          formats
+          monitor
 
-               pixmap formats for screen
+               Pointer to the applicable XF86Config monitor
+               section
 
-          numFormats
+          fdFormat
 
-               number of pixmap formats for screen
+               Format of the screen buffer
 
           videoRam
 
@@ -4137,6 +4249,11 @@ the helpers.
           maxVValue
 
                Maximum vertical timing value allowed
+
+          xInc
+
+               Horizontal timing increment in pixels (defaults
+               to 8)
 
           This function fills in the following ScrnInfoRec fields:
 
@@ -4179,14 +4296,22 @@ the helpers.
           limits, and also the virtual width and height limits (if
           greater than zero).  For each mode removed an informa-
           tional message is printed at verbosity level 2.  If the
-          mode pool ends up being empty, an error message is
-          printed, and the return value is -1.
+          mode pool ends up being empty, a warning message is
+          printed, and the return value is 0.
 
-          The final stage is to lookup each mode, and fill in the
-          remaining parameters.  If an error condition is encoun-
-          tered, a message is printed, and the return value is -1.
-          Otherwise, the return value is the number of valid modes
-          found (0 if none are found).
+          The final stage is to lookup each mode name, and fill in
+          the remaining parameters.  If an error condition is
+          encountered, a message is printed, and the return value
+          is -1.  Otherwise, the return value is the number of
+          valid modes found (0 if none are found).
+
+          Even if the supplied mode names include duplicates, no
+          two names will ever match the same mode.  Furthermore, if
+          the supplied mode names do not yield a valid mode
+          (including the case where no names are passed at all),
+          the function will continue looking through the mode pool
+          until it finds a mode that survives all checks, or until
+          the mode pool is exhausted.
 
           A message is only printed by this function when a funda-
           mental problem is found.  It is intended that this func-
@@ -4225,7 +4350,8 @@ the helpers.
 
           doubleScanAllowed
 
-               TRUE if doublescan is allowed for this range
+               TRUE if doublescan or multiscan is allowed for
+               this range
 
           ClockMulFactor
 
@@ -4299,10 +4425,6 @@ the helpers.
           This function is normally called after calling
           xf86PruneDriverModes().
 
-          NOTE: The Crtc* fields are not initialised anywhere else,
-          so the driver must either call this function or ini-
-          tialise them itself.
-
      void xf86PrintModes(ScrnInfoPtr scrp)
 
           This function prints out the virtual size setting, and
@@ -4361,7 +4483,9 @@ helper functions.
 
      ModeStatus xf86InitialCheckModeForDriver(ScrnInfoPtr scrp,
 
-               DisplayModePtr mode, int maxPitch,
+               DisplayModePtr mode, ClockRangePtr clockRanges,
+
+               LookupModeFlags strategy, int maxPitch,
 
                int virtualX, int virtualY)
 
@@ -4370,8 +4494,10 @@ helper functions.
           itly, the maxHValue and maxVValue fields of the ScrnIn-
           foRec are also used.  If the ValidMode field of the Scrn-
           InfoRec is set, that function is also called to check the
-          mode.
-          If the mode is consistent with the constraints, the
+          mode.  Next, the mode is checked against the monitor's
+          constraints.
+
+          If the mode is consistent with all constraints, the
           return value is MODE_OK.  Otherwise the return value
           indicates which constraint wasn't met.
 
@@ -5912,7 +6038,7 @@ eScreen() function.
          ZZZFreeRec(xf86Screens[scrnIndex]);
      }
 
-     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/DESIGN.sgml,v 1.9 1999/07/18 03:26:51 dawes Exp $
+     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/DESIGN.sgml,v 1.16 1999/11/26 00:31:12 dawes Exp $
 
 
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/DESIGN,v 1.5 1999/07/18 08:34:28 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/DESIGN,v 1.13 1999/11/26 00:58:20 dawes Exp $

@@ -62,22 +62,21 @@ void gl_ShadeModel( GLcontext *ctx, GLenum mode )
    if (MESA_VERBOSE & VERBOSE_API)
       fprintf(stderr, "glShadeModel %s\n", gl_lookup_enum_by_nr(mode));
 
-
-   switch (mode) {
-   case GL_FLAT:
-   case GL_SMOOTH:
-      if (ctx->Light.ShadeModel!=mode) {
+   if (mode == GL_FLAT || mode == GL_SMOOTH) {
+      if (ctx->Light.ShadeModel != mode) {
 	 ctx->Light.ShadeModel = mode;
-	 ctx->TriangleCaps ^= DD_FLATSHADE;
+         if (ctx->Light.ShadeModel == GL_FLAT)
+            ctx->TriangleCaps |= DD_FLATSHADE;
+         else
+            ctx->TriangleCaps &= ~DD_FLATSHADE;
 	 ctx->NewState |= NEW_RASTER_OPS;
+         if (ctx->Driver.ShadeModel) 
+            (*ctx->Driver.ShadeModel)( ctx, mode );
       }
-      break;
-   default:
+   }
+   else {
       gl_error( ctx, GL_INVALID_ENUM, "glShadeModel" );
    }
-
-   if (ctx->Driver.ShadeModel) 
-      (*ctx->Driver.ShadeModel)( ctx, mode );
 }
 
 
@@ -1122,7 +1121,7 @@ void gl_update_lighting( GLcontext *ctx )
 void gl_compute_light_positions( GLcontext *ctx )
 {
    struct gl_light *light;
-   
+
    if (ctx->Light.NeedVertices && !ctx->Light.Model.LocalViewer) {
       GLfloat eye_z[3] = { 0, 0, 1 };
       if (!ctx->NeedEyeCoords) {

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint.h,v 1.21 1999/07/18 03:26:56 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint.h,v 1.23 1999/12/03 19:17:33 eich Exp $ */
 /*
  * Copyright 1997,1998 by Alan Hourihane <alanh@fairlite.demon.co.uk>
  *
@@ -46,6 +46,7 @@
 #endif
 
 #define GLINT_MAX_MX_DEVICES 2
+#define GLINT_VGA_MMIO_OFF 0x6000
 
 typedef struct {
 	CARD32 glintRegs[0x2000];
@@ -94,10 +95,16 @@ typedef struct {
     CARD32		FbAddress;
     int                 irq;
     unsigned char *     IOBase;
+    unsigned char *     IOBaseVGA;
     unsigned char *	FbBase;
     long		FbMapSize;
     Bool		DoubleBuffer;
     Bool		NoAccel;
+    Bool		FBDev;
+    Bool		ShadowFB;
+    Bool		WriteBitmap;
+    unsigned char *	ShadowPtr;
+    int			ShadowPitch;
     Bool		Dac6Bit;
     Bool		HWCursor;
     Bool		ClippingOn;
@@ -252,4 +259,6 @@ void GLINTDRIMoveBuffers(WindowPtr pWin, DDXPointRec ptOldOrg,
 
 void GLINT_VERB_WRITE_REG(GLINTPtr, CARD32 v, int r, char *file, int line);
 CARD32 GLINT_VERB_READ_REG(GLINTPtr, CARD32 r, char *file, int line);
+
+void GLINTRefreshArea(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
 #endif /* _GLINT_H_ */
