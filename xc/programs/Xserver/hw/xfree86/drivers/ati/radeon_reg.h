@@ -1373,8 +1373,11 @@
 #       define RADEON_LINE_CURRENT_PTR_SHIFT   0
 #       define RADEON_LINE_CURRENT_COUNT_SHIFT 8
 #define RADEON_RE_MISC                      0x26c4
+#       define RADEON_STIPPLE_COORD_MASK       0x1f
 #       define RADEON_STIPPLE_X_OFFSET_SHIFT   0
+#       define RADEON_STIPPLE_X_OFFSET_MASK    (0x1f << 0)
 #       define RADEON_STIPPLE_Y_OFFSET_SHIFT   8
+#       define RADEON_STIPPLE_Y_OFFSET_MASK    (0x1f << 8)
 #       define RADEON_STIPPLE_LITTLE_BIT_ORDER (0 << 16)
 #       define RADEON_STIPPLE_BIG_BIT_ORDER    (1 << 16)
 #define RADEON_RE_SOLID_COLOR               0x1c1c

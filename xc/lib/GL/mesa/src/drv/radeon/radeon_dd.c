@@ -46,7 +46,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "X86/common_x86_asm.h"
 #endif
 
-#define RADEON_DATE	"20010102"
+#define RADEON_DATE	"20010103"
 
 
 /* Return the width and height of the current color buffer.
@@ -186,7 +186,6 @@ void radeonDDInitExtensions( GLcontext *ctx )
    gl_extensions_disable( ctx, "GL_EXT_shared_texture_palette" );
    gl_extensions_enable(  ctx, "GL_EXT_texture_env_combine" );
    gl_extensions_enable(  ctx, "GL_EXT_texture_env_dot3" );
-   gl_extensions_disable( ctx, "GL_EXT_texture_lod_bias" );
 
    gl_extensions_disable( ctx, "GL_HP_occlusion_test" );
 

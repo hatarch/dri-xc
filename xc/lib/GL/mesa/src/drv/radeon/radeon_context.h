@@ -134,10 +134,10 @@ struct radeon_context {
    GLint multitex;
    GLint tmu_source[RADEON_MAX_TEXTURE_UNITS];
    GLint tex_dest[RADEON_MAX_TEXTURE_UNITS];
-   GLint lod_bias;
    GLuint color_combine[RADEON_MAX_TEXTURE_UNITS];
    GLuint alpha_combine[RADEON_MAX_TEXTURE_UNITS];
    GLuint env_color[RADEON_MAX_TEXTURE_UNITS];
+   GLuint lod_bias[RADEON_MAX_TEXTURE_UNITS];
 
    /* Texture object bookkeeping
     */

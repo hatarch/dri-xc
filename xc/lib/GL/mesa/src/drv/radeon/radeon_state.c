@@ -562,20 +562,35 @@ static void radeonDDShadeModel( GLcontext *ctx, GLenum mode )
 void radeonUpdateWindow( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   const GLfloat one = 1.0;
+   CARD32 m = rmesa->setup.re_misc;
    GLfloat x = (GLfloat) rmesa->driDrawable->x;
    GLfloat y = (GLfloat) rmesa->driDrawable->y;
+   const GLfloat one = 1.0;
+   CARD32 sx, sy;
 
    rmesa->setup.se_vport_xscale  = *(GLuint *)&one;
    rmesa->setup.se_vport_xoffset = *(GLuint *)&x;
    rmesa->setup.se_vport_yscale  = *(GLuint *)&one;
    rmesa->setup.se_vport_yoffset = *(GLuint *)&y;
-#if 0
    rmesa->setup.se_vport_zscale  = *(GLuint *)&one;
    rmesa->setup.se_vport_zoffset = 0x00000000;
-#endif
+
+   /* FIXME: This appears to be broken...
+    */
+   m &= ~(RADEON_STIPPLE_X_OFFSET_MASK |
+	  RADEON_STIPPLE_Y_OFFSET_MASK);
+
+   sx = rmesa->driDrawable->x & RADEON_STIPPLE_COORD_MASK;
+   sy = rmesa->driDrawable->y & RADEON_STIPPLE_COORD_MASK;
+
+   m |= ((sx << RADEON_STIPPLE_X_OFFSET_SHIFT) |
+	 (sy << RADEON_STIPPLE_Y_OFFSET_SHIFT));
 
    rmesa->dirty |= RADEON_UPLOAD_VIEWPORT;
+   if ( rmesa->setup.re_misc != m ) {
+      rmesa->setup.re_misc = m;
+      rmesa->dirty |= RADEON_UPLOAD_MISC;
+   }
 }
 
 
@@ -608,6 +623,8 @@ static void radeonDDLogicOpCode( GLcontext *ctx, GLenum opcode )
 
       FLUSH_BATCH( rmesa );
 
+      /* FIXME: We can do color logic ops.
+       */
       if ( opcode == GL_COPY ) {
 	 rmesa->Fallback &= ~RADEON_FALLBACK_LOGICOP;
       } else {
@@ -778,9 +795,7 @@ static void radeonDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       break;
 
    case GL_POLYGON_STIPPLE:
-      if ( (ctx->Driver.TriangleCaps & DD_TRI_STIPPLE) &&
-	   ctx->PB->primitive == GL_POLYGON )
-      {
+      if ( ctx->PB->primitive == GL_POLYGON ) {
 	 FLUSH_BATCH( rmesa );
 	 if ( state ) {
 	    rmesa->setup.pp_cntl |=  RADEON_STIPPLE_ENABLE;
@@ -877,7 +892,7 @@ void radeonEmitHwStateLocked( radeonContextPtr rmesa )
    if ( (rmesa->dirty & RADEON_UPLOAD_TEX0) && t0 ) {
       radeon_texture_regs_t *tex = &sarea->TexState[0];
 
-      tex->pp_txfilter = t0->setup.pp_txfilter;
+      tex->pp_txfilter = t0->setup.pp_txfilter | rmesa->lod_bias[0] << 8;
       tex->pp_txformat = t0->setup.pp_txformat | RADEON_TXF_ST_ROUTE_STQ0;
       tex->pp_txoffset = t0->setup.pp_txoffset;
 
@@ -891,7 +906,7 @@ void radeonEmitHwStateLocked( radeonContextPtr rmesa )
    if ( (rmesa->dirty & RADEON_UPLOAD_TEX1) && t1 ) {
       radeon_texture_regs_t *tex = &sarea->TexState[1];
 
-      tex->pp_txfilter = t1->setup.pp_txfilter;
+      tex->pp_txfilter = t1->setup.pp_txfilter | rmesa->lod_bias[1] << 8;
       tex->pp_txformat = t1->setup.pp_txformat | RADEON_TXF_ST_ROUTE_STQ1;
       tex->pp_txoffset = t1->setup.pp_txoffset;
 

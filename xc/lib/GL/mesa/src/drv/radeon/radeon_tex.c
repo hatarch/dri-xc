@@ -314,8 +314,7 @@ static radeonTexObjPtr radeonCreateTexObj( radeonContextPtr rmesa,
 
    /* Hardware state:
     */
-   t->setup.pp_txfilter = ((rmesa->lod_bias << RADEON_LOD_BIAS_SHIFT) |
-			   (log2Size << RADEON_MAX_MIP_LEVEL_SHIFT) |
+   t->setup.pp_txfilter = ((log2Size << RADEON_MAX_MIP_LEVEL_SHIFT) |
 			   RADEON_BORDER_MODE_OGL);
 
    t->setup.pp_txformat = (txformat | txalpha |
@@ -1997,6 +1996,8 @@ void radeonUpdateTextureState( GLcontext *ctx )
  * FIXME: Many of these are deprecated -- we should move to the new
  * single-copy texture interface.
  */
+#define SCALED_FLOAT_TO_BYTE( x, scale ) \
+		((((GLint)((256.0F / scale) * (x))) - 1) / 2)
 
 static void radeonDDTexEnv( GLcontext *ctx, GLenum target,
 			    GLenum pname, const GLfloat *param )
@@ -2005,7 +2006,9 @@ static void radeonDDTexEnv( GLcontext *ctx, GLenum target,
    struct gl_texture_unit *texUnit;
    GLuint source;
    GLubyte c[4];
-   CARD32 col;
+   GLuint col;
+   GLfloat bias;
+   GLubyte b;
 
    if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s( %s )\n",
@@ -2032,7 +2035,26 @@ static void radeonDDTexEnv( GLcontext *ctx, GLenum target,
       break;
 
    case GL_TEXTURE_LOD_BIAS_EXT:
-      /* FIXME: Add support for LOD biasing... */
+      /* The Radeon's LOD bias is a signed 2's complement value with a
+       * range of -1.0 <= bias < 4.0.  We break this into two linear
+       * functions, one mapping [-1.0,0.0] to [-128,0] and one mapping
+       * [0.0,4.0] to [0,127].
+       */
+      source = rmesa->tmu_source[ctx->Texture.CurrentUnit];
+      bias = CLAMP( *param, -1.0, 4.0 );
+      if ( bias == 0 ) {
+	 b = 0;
+      } else if ( bias > 0 ) {
+	 b = (GLubyte) SCALED_FLOAT_TO_BYTE( bias, 4.0 );
+      } else {
+	 b = (GLubyte) SCALED_FLOAT_TO_BYTE( bias, 1.0 );
+      }
+      if ( rmesa->lod_bias[source] != (GLuint)b ) {
+	 FLUSH_BATCH( rmesa );
+	 rmesa->lod_bias[source] = (GLuint)b;
+
+	 rmesa->new_state |= RADEON_NEW_TEXTURE;
+      }
       break;
 
    default:
