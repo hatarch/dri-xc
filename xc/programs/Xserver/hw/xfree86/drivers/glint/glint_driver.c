@@ -120,7 +120,7 @@ static Bool FBDevProbed = FALSE;
  */
 
 DriverRec GLINT = {
-    GLINT_VERSION,
+    VERSION,
     GLINT_DRIVER_NAME,
 #if 0
     "accelerated driver for 3dlabs and derived chipsets",
@@ -198,12 +198,6 @@ static OptionInfoRec GLINTOptions[] = {
 };
 
 static RamDacSupportedInfoRec IBMRamdacs[] = {
-    { IBM526DB_RAMDAC },
-    { IBM526_RAMDAC },
-    { -1 }
-};
-
-static RamDacSupportedInfoRec TXMXRamdacs[] = {
     { IBM526DB_RAMDAC },
     { IBM526_RAMDAC },
     { IBM640_RAMDAC },
@@ -670,7 +664,7 @@ GLINTProbe(DriverPtr drv, int flags)
   		    /* Fill in what we can of the ScrnInfoRec */
  		    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
  			       "%s successfully probed\n", dev ? dev : "default framebuffer device");
-  		    pScrn->driverVersion = GLINT_VERSION;
+  		    pScrn->driverVersion = VERSION;
   		    pScrn->driverName	 = GLINT_DRIVER_NAME;
 		    pScrn->name		 = GLINT_NAME;
 		    pScrn->Probe	 = GLINTProbe;
@@ -735,7 +729,7 @@ GLINTProbe(DriverPtr drv, int flags)
 		    }
 
 		    /* Fill in what we can of the ScrnInfoRec */
-		    pScrn->driverVersion	= GLINT_VERSION;
+		    pScrn->driverVersion	= VERSION;
 		    pScrn->driverName		= GLINT_DRIVER_NAME;
 		    pScrn->name			= GLINT_NAME;
 		    pScrn->Probe	 	= GLINTProbe;
