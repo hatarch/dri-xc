@@ -68,7 +68,7 @@ GetDepthFlag(vbeInfoPtr pVbe, int id)
 	case 16:
 	    return V_DEPTH_16;
 	case 24:
-	    switch (mode->BitsPerPixel) {
+	    switch (bpp) {
 	    case 24:
 		return V_DEPTH_24_24;
 	    case 32:
