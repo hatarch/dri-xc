@@ -1038,6 +1038,9 @@ void mgaDDUpdateState( GLcontext *ctx )
       ctx->Driver.TriangleFunc=mmesa->TriangleFunc;
       ctx->Driver.QuadFunc=mmesa->QuadFunc;
    }
+   else {
+      ctx->IndirectTriangles |= mmesa->IndirectTriangles;
+   }
 }
 
 

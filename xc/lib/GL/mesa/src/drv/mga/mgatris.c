@@ -38,25 +38,6 @@
 #include "mgavb.h"
 
 
-static void mga_null_quad( GLcontext *ctx, GLuint v0,
-			   GLuint v1, GLuint v2, GLuint v3, GLuint pv ) 
-{
-}     
-
-static void mga_null_triangle( GLcontext *ctx, GLuint v0,
-			       GLuint v1, GLuint v2, GLuint pv ) 
-{
-}     
-
-static void mga_null_line( GLcontext *ctx, GLuint v1, GLuint v2, GLuint pv ) 
-{
-}
-
-static void mga_null_points( GLcontext *ctx, GLuint first, GLuint last ) 
-{
-}
-
-
 #define MGA_COLOR(to, from) {			\
   (to)[0] = (from)[2];				\
   (to)[1] = (from)[1];				\
@@ -112,8 +93,6 @@ static points_func   points_tab[0x10];
 
 void mgaDDTrifuncInit()
 {
-   int i;
-
    init();
    init_flat();
    init_offset();
@@ -144,6 +123,9 @@ void mgaDDChooseRenderState(GLcontext *ctx)
 
     if (mmesa->Fallback) {
 	mmesa->renderindex = MGA_FALLBACK_BIT;
+        if (flags & DD_TRI_LIGHT_TWOSIDE) {
+           mmesa->IndirectTriangles = DD_TRI_LIGHT_TWOSIDE;
+        }
 	return;
     }
 
