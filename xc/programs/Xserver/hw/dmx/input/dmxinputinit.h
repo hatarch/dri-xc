@@ -47,7 +47,8 @@
 #define DMX_LOCAL_DEFAULT_POINTER  "ps2"
 #define DMX_MAX_BUTTONS            256
 #define DMX_MOTION_SIZE            256
-#define DMX_MAX_VALUATORS          6 /* defined by XInput? */
+#define DMX_MAX_VALUATORS          32
+#define DMX_MAX_AXES               32
 
 typedef enum {
     DMX_FUNCTION_GRAB,
@@ -85,9 +86,13 @@ typedef struct _DMXLocalInitInfo {
     unsigned char        map[DMX_MAX_BUTTONS];
 
     int                  valuatorClass;
-    int                  numAxes;
-    int                  mode;
-    int                  minval, maxval, res, minres, maxres;
+    int                  numRelAxes;
+    int                  numAbsAxes;
+    int                  minval[DMX_MAX_AXES];
+    int                  maxval[DMX_MAX_AXES];
+    int                  res[DMX_MAX_AXES];
+    int                  minres[DMX_MAX_AXES];
+    int                  maxres[DMX_MAX_AXES];
 
     int                  focusClass;
     int                  proximityClass;
@@ -121,6 +126,8 @@ typedef int     (*dmxVTSwitchProcPtr)(pointer, int vt,
 typedef void    (*dmxMotionProcPtr)(DevicePtr,
                                     int numValuators,
                                     int *valuators,
+                                    int firstAxis,
+                                    int axesCount,
                                     DMXMotionType type);
 typedef void    (*dmxEnqueueProcPtr)(DevicePtr, int type, int detail,
                                      KeySym keySym, unsigned short state);

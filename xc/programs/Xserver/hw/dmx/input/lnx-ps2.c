@@ -177,7 +177,7 @@ void ps2LinuxRead(DevicePtr pDev, MOTIONPROC motion,
             v[0] = -dx;
             v[1] = -dy;
 
-            motion(pDev, 2, v, 1);
+            motion(pDev, 2, v, 0, 2, 1);
             ps2LinuxButton(pDev, enqueue, &xE,
                            (((b[0] & 4) ? button2 : 0)
                             | ((b[0] & 2) ? button3 : 0)
@@ -255,12 +255,11 @@ void ps2LinuxGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info)
     info->buttonClass      = 1;
     ps2LinuxGetMap(pDev, info->map, &info->numButtons);
     info->valuatorClass    = 1;
-    info->numAxes          = 2;
-    info->mode             = 0; /* Relative */
-    info->minval           = 0;
-    info->maxval           = 0;
-    info->res              = 1;
-    info->minres           = 0;
-    info->maxres           = 1;
+    info->numRelAxes       = 2;
+    info->minval[0]        = 0;
+    info->maxval[0]        = 0;
+    info->res[0]           = 1;
+    info->minres[0]        = 0;
+    info->maxres[0]        = 1;
     info->ptrFeedbackClass = 1;
 }

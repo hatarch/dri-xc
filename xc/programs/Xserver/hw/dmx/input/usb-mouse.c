@@ -32,15 +32,12 @@
  *
  */
 
-#include "usb-common.h"
-
-#define USB_MOUSE_DEBUG 1
+#include "usb-private.h"
 
 /*****************************************************************************/
 /* Define some macros to make it easier to move this file to another
  * part of the Xserver tree.  All calls to the dmx* layer are #defined
  * here for the .c file.  The .h file will also have to be edited. */
-#include "dmxinputinit.h"
 #include "usb-mouse.h"
 
 #define GETPRIV       myPrivate *priv                            \
@@ -60,120 +57,17 @@
 /* End of interface definitions. */
 /*****************************************************************************/
 
-typedef struct _myPrivate {
-    DeviceIntPtr   pMouse;
-    int            fd;
-} myPrivate;
-
 void mouUSBRead(DevicePtr pDev,
                 MOTIONPROC motion,
                 ENQUEUEPROC enqueue,
                 CHECKPROC checkspecial)
 {
-    GETPRIV;
-    struct input_event raw;
-    int                v[2];
-
-#define PRESS(b)                                                          \
-    do {                                                                  \
-        enqueue(pDev, ButtonPress, priv->pMouse->button->map[b], 0, 0);   \
-    } while (0)
-
-#define RELEASE(b)                                                        \
-    do {                                                                  \
-        enqueue(pDev, ButtonRelease, priv->pMouse->button->map[b], 0, 0); \
-    } while (0)
-
-    while (read(priv->fd, &raw, sizeof(raw)) > 0) {
-#if USB_MOUSE_DEBUG > 1
-        LOG3("MOU: type = %d, code = 0x%02x, value = %d\n",
-             raw.type, raw.code, raw.value);
-#endif
-        switch (raw.type) {
-        case EV_KEY:
-                                /* raw.value = 1 for first, 2 for repeat */
-            if (raw.code > BTN_MISC) {
-                if (raw.value) PRESS(raw.code & 0x0f);
-                else           RELEASE(raw.code & 0x0f);
-            } else {
-                enqueue(pDev, raw.value ? KeyPress : KeyRelease,
-                        (raw.code & 0xff) + 8, 0, 0);
-            }
-            break;
-        case EV_REL:
-            switch (raw.code) {
-            case REL_X:
-                v[0] = -raw.value;
-                v[1] = 0;
-                motion(pDev, 2, v, DMX_RELATIVE); break;
-            case REL_Y:
-                v[0] = 0;
-                v[1] = -raw.value;
-                motion(pDev, 2, v, DMX_RELATIVE); break;
-            case REL_WHEEL:
-                if (raw.value > 0) {
-                    PRESS(4);
-                    RELEASE(4);
-                } else if (raw.value < 0) {
-                    PRESS(5);
-                    RELEASE(5);
-                }
-            }
-            break;
-        }
-    }
+    usbRead(pDev, motion, enqueue, BTN_MISC);
 }
 
 void mouUSBInit(DevicePtr pDev)
 {
-    GETPRIV;
-    char          name[64];
-    int           i, j;
-    char          buf[256] = { 0, };
-    int           version;
-    unsigned char mask[EV_MAX/8 + 1];
-
-    if (priv->fd >=0) return;
-
-#define test_bit(bit) (mask[(bit)/8] & (1 << ((bit)%8)))
-
-    for (i = 0; i < 32; i++) {
-        XmuSnprintf(name, sizeof(name), "/dev/input/event%d", i);
-        if ((priv->fd = open(name, O_RDWR | O_NONBLOCK, 0)) >= 0) {
-            ioctl(priv->fd, EVIOCGVERSION, &version);
-            ioctl(priv->fd, EVIOCGNAME(sizeof(buf)), buf);
-            ioctl(priv->fd, EVIOCGBIT(0, sizeof(mask)), mask);
-#if USB_MOUSE_DEBUG
-            LOG3("evdev version %d.%d.%d\n",
-                 version >> 16, (version >> 8) & 0xff, version & 0xff);
-            LOG2("%s: %s\n", name, buf);
-#endif
-            for (j = 0; j < EV_MAX; j++) {
-                if (test_bit(j)) {
-                    const char *type = "unknown";
-                    switch(j) {
-                    case EV_KEY: type = "keys/buttons"; break;
-                    case EV_REL: type = "relative";     break;
-                    case EV_ABS: type = "absolute";     break;
-                    case EV_MSC: type = "reserved";     break;
-                    case EV_LED: type = "leds";         break;
-                    case EV_SND: type = "sound";        break;
-                    case EV_REP: type = "repeat";       break;
-                    case EV_FF:  type = "feedback";     break;
-                    }
-#if USB_MOUSE_DEBUG
-                    LOG3("%s: Feature 0x%02x = %s\n", name, j, type);
-#endif
-                }
-            }
-            if (test_bit(EV_REL) && test_bit(EV_KEY)) break;
-            close(priv->fd);
-            priv->fd = -1;
-        }
-    }
-    if (priv->fd < 0)
-        FATAL1("mouUSBInit: Cannot open mouse port (%s)\n",
-               strerror(errno));
+    usbInit(pDev, usbMouse);
 }
 
 int mouUSBOn(DevicePtr pDev)
@@ -184,14 +78,6 @@ int mouUSBOn(DevicePtr pDev)
     return priv->fd;
 }
 
-void mouUSBOff(DevicePtr pDev)
-{
-    GETPRIV;
-
-    if (priv->fd >= 0) close(priv->fd);
-    priv->fd = -1;
-}
-
 static void mouUSBGetMap(DevicePtr pDev, unsigned char *map, int *nButtons)
 {
     int i;
@@ -200,31 +86,27 @@ static void mouUSBGetMap(DevicePtr pDev, unsigned char *map, int *nButtons)
     if (map) for (i = 0; i <= *nButtons; i++) map[i] = i;
 }
 
-pointer mouUSBCreatePrivate(DeviceIntPtr pMouse)
-{
-    myPrivate *priv = xalloc(sizeof(*priv));
-    memset(priv, 0, sizeof(*priv));
-    priv->fd     = -1;
-    priv->pMouse = pMouse;
-    return priv;
-}
-
-void mouUSBDestroyPrivate(pointer priv)
-{
-    if (priv) xfree(priv);
-}
-
 void mouUSBGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info)
 {
-    info->buttonClass      = 1;
+    static KeySym keyboard_mapping = NoSymbol;
+
+    info->buttonClass        = 1;
     mouUSBGetMap(pDev, info->map, &info->numButtons);
-    info->valuatorClass    = 1;
-    info->numAxes          = 2;
-    info->mode             = 0; /* Relative */
-    info->minval           = 0;
-    info->maxval           = 0;
-    info->res              = 1;
-    info->minres           = 0;
-    info->maxres           = 1;
-    info->ptrFeedbackClass = 1;
+    info->valuatorClass      = 1;
+    info->numRelAxes         = 2;
+    info->minval[0]          = 0;
+    info->maxval[0]          = 0;
+    info->res[0]             = 1;
+    info->minres[0]          = 0;
+    info->maxres[0]          = 1;
+    info->ptrFeedbackClass   = 1;
+
+                                /* Some USB mice devices return key
+                                 * events from their pair'd
+                                 * keyboard...  */
+    info->keyClass           = 1;
+    info->keySyms.minKeyCode = 8;
+    info->keySyms.maxKeyCode = 8;
+    info->keySyms.mapWidth   = 1;
+    info->keySyms.map        = &keyboard_mapping;
 }

@@ -67,16 +67,14 @@
  */
 
 #include "atKeynames.h"
-#include "usb-common.h"
+#include "usb-private.h"
 
-#define NUM_STATE_ENTRIES (256/32)
-#define USB_KEYBOARD_DEBUG 1
+#define USB_KEYBOARD_DEBUG 0
 
 /*****************************************************************************/
 /* Define some macros to make it easier to move this file to another
  * part of the Xserver tree.  All calls to the dmx* layer are #defined
  * here for the .c file.  The .h file will also have to be edited. */
-#include "dmxinputinit.h"
 #include "usb-keyboard.h"
 
 #define GETPRIV       myPrivate *priv                            \
@@ -95,18 +93,6 @@
 
 /* End of interface definitions. */
 /*****************************************************************************/
-
-typedef struct _myPrivate {
-    int            fd;
-
-    CARD32         kbdState[NUM_STATE_ENTRIES];
-    CARD32         modState;
-    DeviceIntPtr   pKeyboard;
-
-                                /* For bell */
-    int            pitch;
-    unsigned long  duration;
-} myPrivate;
 
 #define GLYPHS_PER_KEY	4
 #define NUM_KEYCODES	248
@@ -264,34 +250,23 @@ static void kbdUSBKeyState(myPrivate *priv, int type, int keyCode)
     else                  priv->kbdState[byte] &= ~bit;
 }
 
-pointer kbdUSBCreatePrivate(DeviceIntPtr pKeyboard)
-{
-    myPrivate *priv = xalloc(sizeof(*priv));
-    memset(priv, 0, sizeof(*priv));
-    priv->fd        = -1;
-    priv->pKeyboard = pKeyboard;
-    return priv;
-}
-
-void kbdUSBDestroyPrivate(pointer priv)
-{
-    if (priv) xfree(priv);
-}
-
 void kbdUSBCtrl(DevicePtr pDev, KeybdCtrl *ctrl)
 {
     GETPRIV;
     struct timeval     tv;
     struct input_event event;
-    int                i;
+    int                i, led;
 
     gettimeofday(&tv, NULL);
     for (i = 0; i < 5; i++) {
-        event.time.tv_sec  = tv.tv_sec;
-        event.time.tv_usec = tv.tv_usec;
-        event.type         = EV_LED;
-        event.code         = i;
-        event.value        = !!(ctrl->leds & (1 << i));
+        event.time.tv_sec    = tv.tv_sec;
+        event.time.tv_usec   = tv.tv_usec;
+        event.type           = EV_LED;
+        if (i == 0)      led = 1; /* LED_CAPSL == 0x01 */
+        else if (i == 1) led = 0; /* LED_NUML  == 0x00 */
+        else             led = i;
+        event.code           = led;
+        event.value          = !!(ctrl->leds & (1 << led));
         write(priv->fd, &event, sizeof(event));
     }
 }
@@ -303,55 +278,7 @@ Bool kbdUSBLegalModifier(unsigned int key, DevicePtr pDev)
 
 void kbdUSBInit(DevicePtr pDev)
 {
-    GETPRIV;
-    char          name[64];
-    int           i, j;
-    char          buf[256] = { 0, };
-    int           version;
-    unsigned char mask[EV_MAX/8 + 1];
-
-    if (priv->fd >=0) return;
-
-#define test_bit(bit) (mask[(bit)/8] & (1 << ((bit)%8)))
-
-    for (i = 0; i < 32; i++) {
-        XmuSnprintf(name, sizeof(name), "/dev/input/event%d", i);
-        if ((priv->fd = open(name, O_RDWR | O_NONBLOCK, 0)) >= 0) {
-            ioctl(priv->fd, EVIOCGVERSION, &version);
-            ioctl(priv->fd, EVIOCGNAME(sizeof(buf)), buf);
-            ioctl(priv->fd, EVIOCGBIT(0, sizeof(mask)), mask);
-#if USB_KEYBOARD_DEBUG
-            LOG3("evdev version %d.%d.%d\n",
-                 version >> 16, (version >> 8) & 0xff, version & 0xff);
-            LOG2("%s: %s\n", name, buf);
-#endif
-            for (j = 0; j < EV_MAX; j++) {
-                if (test_bit(j)) {
-                    const char *type = "unknown";
-                    switch(j) {
-                    case EV_KEY: type = "keys/buttons"; break;
-                    case EV_REL: type = "relative";     break;
-                    case EV_ABS: type = "absolute";     break;
-                    case EV_MSC: type = "reserved";     break;
-                    case EV_LED: type = "leds";         break;
-                    case EV_SND: type = "sound";        break;
-                    case EV_REP: type = "repeat";       break;
-                    case EV_FF:  type = "feedback";     break;
-                    }
-#if USB_KEYBOARD_DEBUG
-                    LOG3("%s: Feature 0x%02x = %s\n", name, j, type);
-#endif
-                }
-            }
-            if (test_bit(EV_KEY) && test_bit(EV_LED) && !test_bit(EV_ABS))
-                break;
-            close(priv->fd);
-            priv->fd = -1;
-        }
-    }
-    if (priv->fd < 0)
-        FATAL1("kbdUSBInit: Cannot open mouse port (%s)\n",
-               strerror(errno));
+    usbInit(pDev, usbKeyboard);
 }
 
 static void kbdUSBConvert(DevicePtr pDev,
@@ -361,7 +288,7 @@ static void kbdUSBConvert(DevicePtr pDev,
                           CHECKPROC checkspecial)
 {
     GETPRIV;
-    KeySymsPtr     pKeySyms = &priv->pKeyboard->key->curKeySyms;
+    KeySymsPtr     pKeySyms = &priv->pDevice->key->curKeySyms;
     int            type;
     int            keyCode;
     KeySym         keySym   = NoSymbol;
@@ -392,11 +319,11 @@ static void kbdUSBConvert(DevicePtr pDev,
         
         /* If key is already down, ignore or autorepeat */
         if (type == KeyPress && kbdUSBKeyDown(priv, keyCode)) {
-            KbdFeedbackClassRec *feed = priv->pKeyboard->kbdfeed;
+            KbdFeedbackClassRec *feed = priv->pDevice->kbdfeed;
 
             /* No auto-repeat? */
             if ((feed && !feed->ctrl.autoRepeat)
-                || priv->pKeyboard->key->modifierMap[keyCode]
+                || priv->pDevice->key->modifierMap[keyCode]
                 || (feed
                     && !(feed->ctrl.autoRepeats[keyCode >> 3]
                          & (1 << (keyCode & 7))))) return; /* Ignore */
@@ -428,7 +355,7 @@ void kbdUSBRead(DevicePtr pDev,
     struct input_event raw;
 
     while (read(priv->fd, &raw, sizeof(raw)) > 0) {
-#if USB_KEYBOARD_DEBUG > 1
+#if USB_KEYBOARD_DEBUG
         LOG3("KBD: type = %d, code = 0x%02x, value = %d\n",
              raw.type, raw.code, raw.value);
 #endif
@@ -443,15 +370,6 @@ int kbdUSBOn(DevicePtr pDev)
     if (priv->fd < 0) kbdUSBInit(pDev);
     return priv->fd;
 }
-
-void kbdUSBOff(DevicePtr pDev)
-{
-    GETPRIV;
-
-    if (priv->fd >= 0) close(priv->fd);
-    priv->fd = -1;
-}
-
 
 static void kbdUSBGetMap(DevicePtr pDev, KeySymsPtr pKeySyms, CARD8 *pModMap)
 {

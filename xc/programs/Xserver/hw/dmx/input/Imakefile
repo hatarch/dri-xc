@@ -3,8 +3,11 @@ XCOMM $XFree86$
 #include <Server.tmpl>
 #include <lnxdoc.rules>
 
-RAWSRCS = lnx-keyboard.c lnx-ms.c lnx-ps2.c usb-keyboard.c usb-mouse.c
-RAWOBJS = lnx-keyboard.o lnx-ms.o lnx-ps2.o usb-keyboard.o usb-mouse.o
+RAWSRCS = lnx-keyboard.c lnx-ms.c lnx-ps2.c
+RAWOBJS = lnx-keyboard.o lnx-ms.o lnx-ps2.o
+
+USBSRCS = usb-keyboard.c usb-mouse.c usb-other.c usb-common.c
+USBOBJS = usb-keyboard.o usb-mouse.o usb-other.o usb-common.o
 
 DRVSRCS = dmxdummy.c dmxbackend.c dmxconsole.c dmxcommon.c
 DRVOBJS = dmxdummy.o dmxbackend.o dmxconsole.o dmxcommon.o
@@ -17,8 +20,8 @@ DMXOBJS = dmxinputinit.o dmxarg.o dmxsigio.o dmxevents.o dmxxtest.o \
 LIBSRCS = ChkNotMaskEv.c
 LIBOBJS = ChkNotMaskEv.o
 
-SRCS = $(RAWSRCS) $(DRVSRCS) $(DMXSRCS) $(LIBSRCS)
-OBJS = $(RAWOBJS) $(DRVOBJS) $(DMXOBJS) $(LIBOBJS)
+SRCS = $(RAWSRCS) $(USBSRCS) $(DRVSRCS) $(DMXSRCS) $(LIBSRCS)
+OBJS = $(RAWOBJS) $(USBOBJS) $(DRVOBJS) $(DMXOBJS) $(LIBOBJS)
 
 INCLUDES = -I. -I.. -I$(XBUILDINCDIR) -I$(FONTINCSRC) -I../../../mi \
 	-I../../../include -I../../../render -I$(EXTINCSRC) \

@@ -266,7 +266,7 @@ static void dmxConsoleMoveAbsolute(myPrivate *priv, int x, int y,
     if (tmpX == priv->curX && tmpY == priv->curY) return;
     v[0] = unscalex(priv, x);
     v[1] = unscaley(priv, y);
-    motion(pDev, 2, v, DMX_ABSOLUTE_CONFINED);
+    motion(pDev, 2, v, 0, 2, DMX_ABSOLUTE_CONFINED);
     /* dmxConsoleUpdatePosition gets called here by dmxAbsoluteMotion */
 }
 
@@ -278,7 +278,7 @@ static void dmxConsoleMoveRelative(myPrivate *priv, int x, int y,
     if (x == priv->lastX && y == priv->lastY) return;
     v[0] = priv->lastX - x;
     v[1] = priv->lastY - y;
-    motion(pDev, 2, v, DMX_RELATIVE);
+    motion(pDev, 2, v, 0, 2, DMX_RELATIVE);
     /* dmxConsoleUpdatePosition gets called here by dmxAbsoluteMotion */
 }
 
@@ -623,13 +623,12 @@ void dmxConsoleMouGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info)
     info->buttonClass      = 1;
     dmxCommonMouGetMap(pDev, info->map, &info->numButtons);
     info->valuatorClass    = 1;
-    info->numAxes          = 2;
-    info->mode             = 0; /* Relative */
-    info->minval           = 0;
-    info->maxval           = 0;
-    info->res              = 1;
-    info->minres           = 0;
-    info->maxres           = 1;
+    info->numRelAxes       = 2;
+    info->minval[0]        = 0;
+    info->maxval[0]        = 0;
+    info->res[0]           = 1;
+    info->minres[0]        = 0;
+    info->maxres[0]        = 1;
     info->ptrFeedbackClass = 1;
 }
 

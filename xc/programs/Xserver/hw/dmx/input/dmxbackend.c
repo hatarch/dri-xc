@@ -257,7 +257,7 @@ void dmxBackendCollectEvents(DevicePtr pDev,
                 
                 v[0]     = dmxScreen->originX + newX;
                 v[1]     = dmxScreen->originY + newY;
-                motion(priv->mou, 2, v, DMX_ABSOLUTE);
+                motion(priv->mou, 2, v, 0, 2, DMX_ABSOLUTE);
             } else {
                 int newX = dmxScreen->originX + priv->lastX - X.xmotion.x;
                 int newY = dmxScreen->originY + priv->lastY - X.xmotion.y;
@@ -271,7 +271,7 @@ void dmxBackendCollectEvents(DevicePtr pDev,
                 priv->lastY = X.xmotion.y;
                 v[0]        = newX;
                 v[1]        = newY;
-                motion(priv->mou, 2, v, DMX_RELATIVE);
+                motion(priv->mou, 2, v, 0, 2, DMX_RELATIVE);
             }
 	    break;
 
@@ -374,13 +374,12 @@ void dmxBackendMouGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info)
     info->buttonClass      = 1;
     dmxCommonMouGetMap(pDev, info->map, &info->numButtons);
     info->valuatorClass    = 1;
-    info->numAxes          = 2;
-    info->mode             = 0; /* Relative */
-    info->minval           = 0;
-    info->maxval           = 0;
-    info->res              = 1;
-    info->minres           = 0;
-    info->maxres           = 1;
+    info->numRelAxes       = 2;
+    info->minval[0]        = 0;
+    info->maxval[0]        = 0;
+    info->res[0]           = 1;
+    info->minres[0]        = 0;
+    info->maxres[0]        = 1;
     info->ptrFeedbackClass = 1;
 }
 

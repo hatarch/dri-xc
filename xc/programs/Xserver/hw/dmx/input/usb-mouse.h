@@ -34,9 +34,6 @@
 
 #ifndef _USB_MOU_H_
 #define _USB_MOU_H_
-
-extern pointer mouUSBCreatePrivate(DeviceIntPtr pMouse);
-extern void    mouUSBDestroyPrivate(pointer priv);
 extern void    mouUSBRead(DevicePtr pDev,
                           dmxMotionProcPtr motion,
                           dmxEnqueueProcPtr enqueue,
@@ -44,7 +41,5 @@ extern void    mouUSBRead(DevicePtr pDev,
 extern void    mouUSBInit(DevicePtr pDev);
 extern void    mouUSBGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info);
 extern int     mouUSBOn(DevicePtr pDev);
-extern void    mouUSBOff(DevicePtr pDev);
 extern void    mouUSBCtrl(DevicePtr pDev, PtrCtrl *ctrl);
-
 #endif

@@ -144,24 +144,25 @@ static void dmxEnqueueExtEvent(DMXLocalInputInfoPtr dmxLocal, xEvent *e,
          * *ClassPtr. */
     case KeyPress:
     case KeyRelease:
-        pDevice->key->state    = state;
+        if (pDevice->key)    pDevice->key->state    = state;
         break;
     case ButtonPress:
     case ButtonRelease:
-        pDevice->button->state = state;
+        if (pDevice->button) pDevice->button->state = state;
         break;
     }
     
-    xev->type         = type;
-    xev->detail       = e->u.u.detail;
-    xev->time         = e->u.keyButtonPointer.time;
-    xev->root_x       = rootX;
-    xev->root_y       = rootY;
-    xev->deviceid     = pDevice->id | MORE_EVENTS;
+    xev->type          = type;
+    xev->detail        = e->u.u.detail;
+    xev->time          = e->u.keyButtonPointer.time;
+    xev->root_x        = rootX;
+    xev->root_y        = rootY;
+    xev->deviceid      = pDevice->id | MORE_EVENTS;
 
-    xv->type          = DeviceValuator;
-    xv->deviceid      = pDevice->id;
-    xv->num_valuators = 0;
+    xv->type           = DeviceValuator;
+    xv->deviceid       = pDevice->id;
+    xv->num_valuators  = 0;
+    xv->first_valuator = 0;
 
     if (pDevice->public.processInputProc)
         pDevice->public.processInputProc(&xE[0], pDevice, 2);
@@ -267,10 +268,11 @@ static void dmxCoreMotion(int x, int y, int delta)
 #ifdef XINPUT
 #define DMX_MAX_AXES 32         /* Max axes reported by this routine */
 static void dmxExtMotion(DMXLocalInputInfoPtr dmxLocal,
-                         int numAxes, int *v, DMXMotionType type)
+                         int numAxes, int *v, int firstAxis, int axesCount,
+                         DMXMotionType type)
 {
     DeviceIntPtr           pDevice = dmxLocal->pDevice;
-    xEvent                 xE[2 + DMX_MAX_AXES/6];
+    xEvent                 xE[2 * DMX_MAX_AXES/6];
     deviceKeyButtonPointer *xev    = (deviceKeyButtonPointer *)xE;
     deviceValuator         *xv     = (deviceValuator *)xev+1;
     int                    thisX   = 0;
@@ -308,35 +310,60 @@ static void dmxExtMotion(DMXLocalInputInfoPtr dmxLocal,
         v[0] = thisX;
         v[1] = thisY;
     }
-            
-    xev->time          = GetTimeInMillis();
-    xev->type          = DeviceMotionNotify;
-    xev->detail        = 0;
-    xev->deviceid      = pDevice->id | MORE_EVENTS;
-    xev->root_x        = rootX;
-    xev->root_y        = rootY;
-    count              = 1;
 
-    for (i = 0; i < numAxes; i += 6) {
-        xv->type           = DeviceValuator;
-        xv->deviceid       = (pDevice->id
-                              | (i+6 >= numAxes ? 0 : MORE_EVENTS));
-        xv->num_valuators  = numAxes;
-        xv->first_valuator = 0;
-        xv->valuator0      = v[i+0];
-        xv->valuator1      = v[i+1];
-        xv->valuator2      = v[i+2];
-        xv->valuator3      = v[i+3];
-        xv->valuator4      = v[i+4];
-        xv->valuator5      = v[i+5];
-        ++xv;
-        ++count;
+    if (axesCount <= 6) {
+                                /* Optimize for the common case when
+                                 * only 1 or 2 axes change. */
+            xev->time          = GetTimeInMillis();
+            xev->type          = DeviceMotionNotify;
+            xev->detail        = 0;
+            xev->deviceid      = pDevice->id | MORE_EVENTS;
+            xev->root_x        = rootX;
+            xev->root_y        = rootY;
+            
+            xv->type           = DeviceValuator;
+            xv->deviceid       = pDevice->id;
+            xv->num_valuators  = axesCount;
+            xv->first_valuator = firstAxis;
+            xv->valuator0      = v[firstAxis+0];
+            xv->valuator1      = v[firstAxis+1];
+            xv->valuator2      = v[firstAxis+2];
+            xv->valuator3      = v[firstAxis+3];
+            xv->valuator4      = v[firstAxis+4];
+            xv->valuator5      = v[firstAxis+5];
+            
+            count              = 2;
+    } else {
+        for (i = 0, count = 0; i < numAxes; i += 6) {
+            xev->time          = GetTimeInMillis();
+            xev->type          = DeviceMotionNotify;
+            xev->detail        = 0;
+            xev->deviceid      = pDevice->id | MORE_EVENTS;
+            xev->root_x        = rootX;
+            xev->root_y        = rootY;
+            xev               += 2;
+            
+            xv->type           = DeviceValuator;
+            xv->deviceid       = (pDevice->id
+                                  | (i+6 >= numAxes ? 0 : MORE_EVENTS));
+            xv->num_valuators  = (i+6 >= numAxes ? numAxes - i : 6);
+            xv->first_valuator = i;
+            xv->valuator0      = v[i+0];
+            xv->valuator1      = v[i+1];
+            xv->valuator2      = v[i+2];
+            xv->valuator3      = v[i+3];
+            xv->valuator4      = v[i+4];
+            xv->valuator5      = v[i+5];
+            xv                += 2;
+            
+            count             += 2;
+        }
     }
 
     dmxPointerPutMotionEvent(pDevice, numAxes, v, xev->time);
 
     if (pDevice->public.processInputProc)
-        pDevice->public.processInputProc(&xE[0], pDevice, 2);
+        pDevice->public.processInputProc(&xE[0], pDevice, count);
     else
         dmxLog(dmxDebug, "No processInputProc for %s\n", pDevice->name);
 }
@@ -360,13 +387,14 @@ void dmxGetGlobalPosition(int *x, int *y)
     *y = dmxGlobalY;
 }
 
-void dmxMotion(DevicePtr pDev, int numAxes, int *v, DMXMotionType type)
+void dmxMotion(DevicePtr pDev, int numAxes, int *v,
+               int first, int count, DMXMotionType type)
 {
     GETDMXLOCALFROMPDEV;
     
 #ifdef XINPUT
     if (!dmxLocal->sendsCore) {
-        dmxExtMotion(dmxLocal, numAxes, v, type);
+        dmxExtMotion(dmxLocal, numAxes, v, first, count, type);
         return;
     }
 #endif
@@ -381,7 +409,12 @@ void dmxMotion(DevicePtr pDev, int numAxes, int *v, DMXMotionType type)
 static KeySym dmxKeyCodeToKeySym(DMXLocalInputInfoPtr dmxLocal,
                                  KeyCode keyCode)
 {
-    KeySymsPtr pKeySyms = &dmxLocal->pDevice->key->curKeySyms;
+    KeySymsPtr pKeySyms = NULL;
+
+    if (!dmxLocal || !dmxLocal->pDevice || !dmxLocal->pDevice->key)
+        return NoSymbol;
+    pKeySyms = &dmxLocal->pDevice->key->curKeySyms;
+    if (!pKeySyms) return NoSymbol;
     
     if (keyCode > pKeySyms->minKeyCode && keyCode <= pKeySyms->maxKeyCode) {
 #if DMX_EVENTS_DEBUG

@@ -61,12 +61,11 @@ void dmxDummyMouGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info)
     info->map[1]           = 2;
     info->map[2]           = 3;
     info->valuatorClass    = 1;
-    info->numAxes          = 2;
-    info->mode             = 0; /* Relative */
-    info->minval           = 0;
-    info->maxval           = 0;
-    info->res              = 1;
-    info->minres           = 0;
-    info->maxres           = 1;
+    info->numRelAxes       = 2;
+    info->minval[0]        = 0;
+    info->maxval[0]        = 0;
+    info->res[0]           = 1;
+    info->minres[0]        = 0;
+    info->maxres[0]        = 1;
     info->ptrFeedbackClass = 1;
 }

@@ -195,17 +195,23 @@ int main(int argc, char **argv)
             XNextEvent(display, &event);
             for (i = 0; i < count; i++) {
                 XDeviceMotionEvent *e = (XDeviceMotionEvent *)&event;
+                XDeviceButtonEvent *b = (XDeviceButtonEvent *)&event;
                 if (event.type == event_type[i]) {
                     printf("%s (%d @ %d,%d; state=0x%04x, detail=%d)"
-                           " axes_count=%d %d %d\n",
+                           " axes_count=%d first=%d %d %d %d %d %d %d\n",
                            names[i],
                            e->type,
                            e->x, e->y,
                            e->device_state,
-                           e->is_hint,
+                           b->button,
                            e->axes_count,
+                           e->first_axis,
                            e->axis_data[0],
-                           e->axis_data[1]);
+                           e->axis_data[1],
+                           e->axis_data[2],
+                           e->axis_data[3],
+                           e->axis_data[4],
+                           e->axis_data[5]);
                 }
             }
             ++total;

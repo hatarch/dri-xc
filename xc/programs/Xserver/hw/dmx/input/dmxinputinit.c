@@ -52,6 +52,8 @@
 #include "lnx-ps2.h"
 #include "usb-keyboard.h"
 #include "usb-mouse.h"
+#include "usb-other.h"
+#include "usb-common.h"
 
 #include "dmxsigio.h"
 #include "dmxarg.h"
@@ -150,20 +152,28 @@ static DMXLocalInputInfoRec DMXLocalDevices[] = {
     },
     {
         "usb-kbd", DMX_LOCAL_KEYBOARD, 1,
-        kbdUSBCreatePrivate, kbdUSBDestroyPrivate,
+        usbCreatePrivate, usbDestroyPrivate,
         kbdUSBInit, kbdUSBGetInfo,
-        kbdUSBOn, kbdUSBOff, NULL,
+        kbdUSBOn, usbOff, NULL,
         NULL, NULL, NULL,
         kbdUSBRead, NULL, NULL,
         NULL, kbdUSBCtrl
     },
     {
         "usb-mou", DMX_LOCAL_MOUSE, 1,
-        mouUSBCreatePrivate, mouUSBDestroyPrivate,
+        usbCreatePrivate, usbDestroyPrivate,
         mouUSBInit, mouUSBGetInfo,
-        mouUSBOn, mouUSBOff, NULL,
+        mouUSBOn, usbOff, NULL,
         NULL, NULL, NULL,
         mouUSBRead
+    },
+    {
+        "usb-oth", DMX_LOCAL_OTHER, 1,
+        usbCreatePrivate, usbDestroyPrivate,
+        othUSBInit, othUSBGetInfo,
+        othUSBOn, usbOff, NULL,
+        NULL, NULL, NULL,
+        othUSBRead
     },
     { NULL }                    /* Must be last */
 };
@@ -353,19 +363,35 @@ static int dmxDeviceOnOff(DeviceIntPtr pDevice, int what)
             InitButtonClassDeviceStruct(pDevice, info.numButtons, info.map);
         }
         if (info.valuatorClass) {
-            if (dmxLocal->sendsCore)
-                InitValuatorClassDeviceStruct(pDevice, info.numAxes,
+            if (info.numRelAxes && dmxLocal->sendsCore) {
+                InitValuatorClassDeviceStruct(pDevice, info.numRelAxes,
                                               miPointerGetMotionEvents,
                                               miPointerGetMotionBufferSize(),
-                                              info.mode);
-            else
-                InitValuatorClassDeviceStruct(pDevice, info.numAxes,
+                                              Relative);
+                for (i = 0; i < info.numRelAxes; i++)
+                    InitValuatorAxisStruct(pDevice, i, info.minval[0],
+                                           info.maxval[0], info.res[0],
+                                           info.minres[0], info.maxres[0]);
+            } else if (info.numRelAxes) {
+                InitValuatorClassDeviceStruct(pDevice, info.numRelAxes,
                                               dmxPointerGetMotionEvents,
                                               dmxPointerGetMotionBufferSize(),
-                                              info.mode);
-            for (i = 0; i < info.numAxes; i++)
-                InitValuatorAxisStruct(pDevice, i, info.minval, info.maxval,
-                                       info.res, info.minres, info.maxres);
+                                              Relative);
+                for (i = 0; i < info.numRelAxes; i++)
+                    InitValuatorAxisStruct(pDevice, i, info.minval[0],
+                                           info.maxval[0], info.res[0],
+                                           info.minres[0], info.maxres[0]);
+            } else if (info.numAbsAxes) {
+                InitValuatorClassDeviceStruct(pDevice, info.numAbsAxes,
+                                              dmxPointerGetMotionEvents,
+                                              dmxPointerGetMotionBufferSize(),
+                                              Absolute);
+                for (i = 0; i < info.numAbsAxes; i++)
+                    InitValuatorAxisStruct(pDevice, i+info.numRelAxes,
+                                           info.minval[i+1], info.maxval[i+1],
+                                           info.res[i+1], info.minres[i+1],
+                                           info.maxres[i+1]);
+            }
         }
         if (info.focusClass)       InitFocusClassDeviceStruct(pDevice);
         if (info.proximityClass)   InitProximityClassDeviceStruct(pDevice);
