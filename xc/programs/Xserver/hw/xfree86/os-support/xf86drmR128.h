@@ -87,7 +87,7 @@ extern int drmR128Clear( int fd, unsigned int flags,
 			 int x, int y, int w, int h,
 			 unsigned int clear_color, unsigned int clear_depth,
 			 unsigned int color_mask, unsigned int depth_mask );
-extern int drmR128FlushVertexBuffer( int fd, int index,
+extern int drmR128FlushVertexBuffer( int fd, int prim, int index,
 				     int used, int discard );
 extern int drmR128TextureBlit( int fd, int offset, int pitch, int format,
 			       drmR128BlitRectPtr rects, int count );

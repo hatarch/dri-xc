@@ -180,9 +180,10 @@ int drmR128WaitForIdleCCE( int fd )
 {
    int ret, i = 0;
 
+   /* HACK: Q3 menu seems jerky with MMIO 2D, try and fix it */
    do {
       ret = ioctl( fd, DRM_IOCTL_R128_CCE_IDLE, NULL );
-   } while ( ( ret == -EBUSY ) && ( i++ < R128_RETRY_COUNT ) );
+   } while ( ( ret == -EBUSY ) && ( i++ < 16 * 1024 ) );
 
    if ( ret == 0 ) {
       return 0;
@@ -233,10 +234,12 @@ int drmR128Clear( int fd, unsigned int flags,
    }
 }
 
-int drmR128FlushVertexBuffer( int fd, int index, int used, int discard )
+int drmR128FlushVertexBuffer( int fd, int prim, int index,
+			      int used, int discard )
 {
    drm_r128_vertex_t v;
 
+   v.prim = prim;
    v.idx = index;
    v.used = used;
    v.discard = discard;
