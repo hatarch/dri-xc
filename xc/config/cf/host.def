@@ -85,5 +85,3 @@
 #define XInputDrivers /* */
 #define XF1Bpp NO
 #define XF4Bpp NO
-
-#define MesaSrcDir /home/sourceforge/Mesa-5.0/Mesa
