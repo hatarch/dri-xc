@@ -60,7 +60,7 @@ int MACH64_DEBUG = (0
 		    | DEBUG_VERBOSE_MSG
 		    | DEBUG_VERBOSE_LRU
 		    | DEBUG_VERBOSE_DRI
-		    | DEBUG_VERBOSE_IOCTL
+/*		    | DEBUG_VERBOSE_IOCTL */
 		    | DEBUG_VERBOSE_2D 
    );
 #endif

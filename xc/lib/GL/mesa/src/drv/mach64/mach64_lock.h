@@ -81,10 +81,6 @@ extern int   prevLockLine;
  * do not do any drawing !!!
  */
 
-#if 1
-#define LOCK_HARDWARE( mmesa )
-#define UNLOCK_HARDWARE( mmesa )
-#else
 /* Lock the hardware and validate our state.
  */
 #define LOCK_HARDWARE( mmesa )						\
@@ -107,7 +103,6 @@ extern int   prevLockLine;
 		  mmesa->hHWContext );					\
       DEBUG_RESET();							\
    } while (0)
-#endif
 
 #endif
 #endif /* __MACH64_LOCK_H__ */

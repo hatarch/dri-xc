@@ -842,7 +842,7 @@ void mach64EmitHwStateLocked( mach64ContextPtr mmesa )
    mach64TexObjPtr t0 = mmesa->CurrentTexObj[0];
    mach64TexObjPtr t1 = mmesa->CurrentTexObj[1];
 
-   if ( MACH64_DEBUG & DEBUG_VERBOSE_MSG ) {
+   if ( MACH64_DEBUG & DEBUG_VERBOSE_MSG & 0) {
       mach64DDPrintDirty( "mach64EmitHwStateLocked", mmesa->dirty );
    }
 

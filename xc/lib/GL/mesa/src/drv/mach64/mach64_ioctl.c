@@ -321,7 +321,7 @@ void mach64UploadHwStateLocked( mach64ContextPtr mmesa )
    ATISAREAPrivPtr sarea = mmesa->sarea;
    mach64_context_regs_t *regs = &(sarea->ContextState);
 
-   if ( MACH64_DEBUG & DEBUG_VERBOSE_MSG ) {
+   if ( MACH64_DEBUG & DEBUG_VERBOSE_MSG & 0) {
       mach64DDPrintDirty( "mach64UploadHwStateLocked", sarea->dirty );
    }
 

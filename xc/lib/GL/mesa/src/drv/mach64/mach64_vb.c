@@ -65,14 +65,14 @@ static struct {
    GLuint               vertex_format;
 } setup_tab[MACH64_MAX_SETUP];
 
-#define TINY_VERTEX_FORMAT      0
-#define NOTEX_VERTEX_FORMAT     0
-#define TEX0_VERTEX_FORMAT      0
-#define TEX1_VERTEX_FORMAT      0
-#define PROJ_TEX1_VERTEX_FORMAT 0
-#define TEX2_VERTEX_FORMAT      0
-#define TEX3_VERTEX_FORMAT      0
-#define PROJ_TEX3_VERTEX_FORMAT 0
+#define TINY_VERTEX_FORMAT      1
+#define NOTEX_VERTEX_FORMAT     2
+#define TEX0_VERTEX_FORMAT      3
+#define TEX1_VERTEX_FORMAT      4
+#define PROJ_TEX1_VERTEX_FORMAT 5
+#define TEX2_VERTEX_FORMAT      6
+#define TEX3_VERTEX_FORMAT      7
+#define PROJ_TEX3_VERTEX_FORMAT 8
 
 #define DO_XYZW (IND & MACH64_XYZW_BIT)
 #define DO_RGBA (IND & MACH64_RGBA_BIT)
@@ -99,8 +99,8 @@ static struct {
 #define HAVE_RGBA_COLOR     0
 #define HAVE_TINY_VERTICES  0
 #define HAVE_NOTEX_VERTICES 0
-#define HAVE_TEX0_VERTICES  0
-#define HAVE_TEX1_VERTICES  0
+#define HAVE_TEX0_VERTICES  1
+#define HAVE_TEX1_VERTICES  1
 #define HAVE_TEX2_VERTICES  0
 #define HAVE_TEX3_VERTICES  0
 #define HAVE_PTEX_VERTICES  0
