@@ -113,45 +113,33 @@ static int cmdscl2( int offset, int stride, int count )
    return h.i;
 }
 
-#define CHECK( NM, FLAG )			\
-static GLboolean check_##NM( GLcontext *ctx )	\
-{						\
-   return FLAG;					\
+#define CHECK( NM, FLAG )				\
+static GLboolean check_##NM( GLcontext *ctx, int idx )	\
+{							\
+   (void) idx;						\
+   return FLAG;						\
 }
 
 #define TCL_CHECK( NM, FLAG )				\
-static GLboolean check_##NM( GLcontext *ctx )		\
+static GLboolean check_##NM( GLcontext *ctx, int idx )	\
 {							\
-   r200ContextPtr rmesa = R200_CONTEXT(ctx);	\
+   r200ContextPtr rmesa = R200_CONTEXT(ctx);		\
+   (void) idx;						\
    return !rmesa->TclFallback && (FLAG);		\
 }
 
 
 CHECK( always, GL_TRUE )
 CHECK( tex_any, ctx->Texture._ReallyEnabled )
-CHECK( tex0, ctx->Texture.Unit[0]._ReallyEnabled )
-CHECK( tex1, ctx->Texture.Unit[1]._ReallyEnabled )
+CHECK( tex, ctx->Texture.Unit[idx]._ReallyEnabled )
 CHECK( fog, ctx->Fog.Enabled )
 TCL_CHECK( tcl, GL_TRUE )
 TCL_CHECK( tcl_tex_any, ctx->Texture._ReallyEnabled )
-TCL_CHECK( tcl_tex0, ctx->Texture.Unit[0]._ReallyEnabled )
-TCL_CHECK( tcl_tex1, ctx->Texture.Unit[1]._ReallyEnabled )
+TCL_CHECK( tcl_tex, ctx->Texture.Unit[idx]._ReallyEnabled )
 TCL_CHECK( tcl_lighting, ctx->Light.Enabled )
 TCL_CHECK( tcl_eyespace_or_lighting, ctx->_NeedEyeCoords || ctx->Light.Enabled )
-TCL_CHECK( tcl_lit0, ctx->Light.Enabled && ctx->Light.Light[0].Enabled )
-TCL_CHECK( tcl_lit1, ctx->Light.Enabled && ctx->Light.Light[1].Enabled )
-TCL_CHECK( tcl_lit2, ctx->Light.Enabled && ctx->Light.Light[2].Enabled )
-TCL_CHECK( tcl_lit3, ctx->Light.Enabled && ctx->Light.Light[3].Enabled )
-TCL_CHECK( tcl_lit4, ctx->Light.Enabled && ctx->Light.Light[4].Enabled )
-TCL_CHECK( tcl_lit5, ctx->Light.Enabled && ctx->Light.Light[5].Enabled )
-TCL_CHECK( tcl_lit6, ctx->Light.Enabled && ctx->Light.Light[6].Enabled )
-TCL_CHECK( tcl_lit7, ctx->Light.Enabled && ctx->Light.Light[7].Enabled )
-TCL_CHECK( tcl_ucp0, ctx->Transform.ClipEnabled[0] )
-TCL_CHECK( tcl_ucp1, ctx->Transform.ClipEnabled[1] )
-TCL_CHECK( tcl_ucp2, ctx->Transform.ClipEnabled[2] )
-TCL_CHECK( tcl_ucp3, ctx->Transform.ClipEnabled[3] )
-TCL_CHECK( tcl_ucp4, ctx->Transform.ClipEnabled[4] )
-TCL_CHECK( tcl_ucp5, ctx->Transform.ClipEnabled[5] )
+TCL_CHECK( tcl_light, ctx->Light.Enabled && ctx->Light.Light[idx].Enabled )
+TCL_CHECK( tcl_ucp, ctx->Transform.ClipEnabled[idx] )
 TCL_CHECK( tcl_eyespace_or_fog, ctx->_NeedEyeCoords || ctx->Fog.Enabled ) 
 
 
@@ -218,13 +206,13 @@ void r200InitState( r200ContextPtr rmesa )
    make_empty_list(&(rmesa->hw.clean));
 
 
-#define ALLOC_STATE( ATOM, CHK, SZ, NM, FLAG )				\
+#define ALLOC_STATE( ATOM, CHK, SZ, NM, IDX )				\
    do {								\
       rmesa->hw.ATOM.cmd_size = SZ;				\
       rmesa->hw.ATOM.cmd = (int *)CALLOC(SZ * sizeof(int));	\
       rmesa->hw.ATOM.lastcmd = (int *)CALLOC(SZ * sizeof(int));	\
       rmesa->hw.ATOM.name = NM;					\
-      rmesa->hw.ATOM.is_tcl = FLAG;					\
+      rmesa->hw.ATOM.idx = IDX;					\
       rmesa->hw.ATOM.check = check_##CHK;				\
       insert_at_head(&(rmesa->hw.dirty), &(rmesa->hw.ATOM));	\
    } while (0)
@@ -244,35 +232,37 @@ void r200InitState( r200ContextPtr rmesa )
    ALLOC_STATE( zbs, always, ZBS_STATE_SIZE, "ZBS/zbias", 0 );
    ALLOC_STATE( tf, tex_any, TF_STATE_SIZE, "TF/tfactor", 0 );
    ALLOC_STATE( tex[0], always, TEX_STATE_SIZE, "TEX/tex-0", 0 );
-   ALLOC_STATE( tex[1], tex1, TEX_STATE_SIZE, "TEX/tex-1", 0 );
+   ALLOC_STATE( tex[1], tex, TEX_STATE_SIZE, "TEX/tex-1", 1 );
 
-   ALLOC_STATE( tcl, tcl, TCL_STATE_SIZE, "TCL/tcl", 1 );
-   ALLOC_STATE( msl, tcl, MSL_STATE_SIZE, "MSL/matrix-select", 1 );
-   ALLOC_STATE( tcg, tcl_tex_any, TCG_STATE_SIZE, "TCG/texcoordgen", 1 );
-   ALLOC_STATE( mtl[0], tcl_lighting, MTL_STATE_SIZE, "MTL0/material0", 1 );
-   ALLOC_STATE( grd, always, GRD_STATE_SIZE, "GRD/guard-band", 1 );
-   ALLOC_STATE( fog, fog, FOG_STATE_SIZE, "FOG/fog", 1 );
-   ALLOC_STATE( glt, tcl_lighting, GLT_STATE_SIZE, "GLT/light-global", 1 );
-   ALLOC_STATE( eye, tcl_lighting, EYE_STATE_SIZE, "EYE/eye-vector", 1 );
-   ALLOC_STATE( mat[0], tcl, MAT_STATE_SIZE, "MAT/modelproject", 1 );
-   ALLOC_STATE( mat[1], tcl_eyespace_or_fog, MAT_STATE_SIZE, "MAT/modelview", 1 );
-   ALLOC_STATE( mat[2], tcl_eyespace_or_lighting, MAT_STATE_SIZE, "MAT/it-modelview", 1 );
-   ALLOC_STATE( mat[3], tcl_tex0, MAT_STATE_SIZE, "MAT/texmat0", 1 );
-   ALLOC_STATE( mat[4], tcl_tex1, MAT_STATE_SIZE, "MAT/texmat1", 1 );
-   ALLOC_STATE( ucp[0], tcl_ucp0, UCP_STATE_SIZE, "UCP/userclip-0", 1 );
-   ALLOC_STATE( ucp[1], tcl_ucp1, UCP_STATE_SIZE, "UCP/userclip-1", 1 );
-   ALLOC_STATE( ucp[2], tcl_ucp2, UCP_STATE_SIZE, "UCP/userclip-2", 1 );
-   ALLOC_STATE( ucp[3], tcl_ucp3, UCP_STATE_SIZE, "UCP/userclip-3", 1 );
-   ALLOC_STATE( ucp[4], tcl_ucp4, UCP_STATE_SIZE, "UCP/userclip-4", 1 );
-   ALLOC_STATE( ucp[5], tcl_ucp5, UCP_STATE_SIZE, "UCP/userclip-5", 1 );
-   ALLOC_STATE( lit[0], tcl_lit0, LIT_STATE_SIZE, "LIT/light-0", 1 );
-   ALLOC_STATE( lit[1], tcl_lit1, LIT_STATE_SIZE, "LIT/light-1", 1 );
-   ALLOC_STATE( lit[2], tcl_lit2, LIT_STATE_SIZE, "LIT/light-2", 1 );
-   ALLOC_STATE( lit[3], tcl_lit3, LIT_STATE_SIZE, "LIT/light-3", 1 );
-   ALLOC_STATE( lit[4], tcl_lit4, LIT_STATE_SIZE, "LIT/light-4", 1 );
-   ALLOC_STATE( lit[5], tcl_lit5, LIT_STATE_SIZE, "LIT/light-5", 1 );
-   ALLOC_STATE( lit[6], tcl_lit6, LIT_STATE_SIZE, "LIT/light-6", 1 );
-   ALLOC_STATE( lit[7], tcl_lit7, LIT_STATE_SIZE, "LIT/light-7", 1 );
+   ALLOC_STATE( tcl, tcl, TCL_STATE_SIZE, "TCL/tcl", 0 );
+   ALLOC_STATE( msl, tcl, MSL_STATE_SIZE, "MSL/matrix-select", 0 );
+   ALLOC_STATE( tcg, tcl_tex_any, TCG_STATE_SIZE, "TCG/texcoordgen", 0 );
+   ALLOC_STATE( mtl[0], tcl_lighting, MTL_STATE_SIZE, "MTL0/material0", 0 );
+   ALLOC_STATE( grd, always, GRD_STATE_SIZE, "GRD/guard-band", 0 );
+   ALLOC_STATE( fog, fog, FOG_STATE_SIZE, "FOG/fog", 0 );
+   ALLOC_STATE( glt, tcl_lighting, GLT_STATE_SIZE, "GLT/light-global", 0 );
+   ALLOC_STATE( eye, tcl_lighting, EYE_STATE_SIZE, "EYE/eye-vector", 0 );
+   ALLOC_STATE( mat[0], tcl, MAT_STATE_SIZE, "MAT/modelproject", 0 );
+   ALLOC_STATE( mat[1], tcl_eyespace_or_fog, MAT_STATE_SIZE, "MAT/modelview", 0 );
+   ALLOC_STATE( mat[2], tcl_eyespace_or_lighting, MAT_STATE_SIZE, "MAT/it-modelview", 0 );
+   ALLOC_STATE( mat[3], tcl_tex, MAT_STATE_SIZE, "MAT/texmat0", 0 );
+   ALLOC_STATE( mat[4], tcl_tex, MAT_STATE_SIZE, "MAT/texmat1", 1 );
+   ALLOC_STATE( ucp[0], tcl_ucp, UCP_STATE_SIZE, "UCP/userclip-0", 0 );
+   ALLOC_STATE( ucp[1], tcl_ucp, UCP_STATE_SIZE, "UCP/userclip-1", 1 );
+   ALLOC_STATE( ucp[2], tcl_ucp, UCP_STATE_SIZE, "UCP/userclip-2", 2 );
+   ALLOC_STATE( ucp[3], tcl_ucp, UCP_STATE_SIZE, "UCP/userclip-3", 3 );
+   ALLOC_STATE( ucp[4], tcl_ucp, UCP_STATE_SIZE, "UCP/userclip-4", 4 );
+   ALLOC_STATE( ucp[5], tcl_ucp, UCP_STATE_SIZE, "UCP/userclip-5", 5 );
+   ALLOC_STATE( lit[0], tcl_light, LIT_STATE_SIZE, "LIT/light-0", 0 );
+   ALLOC_STATE( lit[1], tcl_light, LIT_STATE_SIZE, "LIT/light-1", 1 );
+   ALLOC_STATE( lit[2], tcl_light, LIT_STATE_SIZE, "LIT/light-2", 2 );
+   ALLOC_STATE( lit[3], tcl_light, LIT_STATE_SIZE, "LIT/light-3", 3 );
+   ALLOC_STATE( lit[4], tcl_light, LIT_STATE_SIZE, "LIT/light-4", 4 );
+   ALLOC_STATE( lit[5], tcl_light, LIT_STATE_SIZE, "LIT/light-5", 5 );
+   ALLOC_STATE( lit[6], tcl_light, LIT_STATE_SIZE, "LIT/light-6", 6 );
+   ALLOC_STATE( lit[7], tcl_light, LIT_STATE_SIZE, "LIT/light-7", 7 );
+   ALLOC_STATE( pix[0], always, PIX_STATE_SIZE, "PIX/pixstage-0", 0 );
+   ALLOC_STATE( pix[1], tex, PIX_STATE_SIZE, "PIX/pixstage-1", 1 );
 
 
    /* Fill in the packet headers:
@@ -289,10 +279,10 @@ void r200InitState( r200ContextPtr rmesa )
    rmesa->hw.tf.cmd[TF_CMD_0]   = cmdpkt(R200_EMIT_TFACTOR_0);
    rmesa->hw.tex[0].cmd[TEX_CMD_0] = cmdpkt(R200_EMIT_PP_TXFILTER_0);
    rmesa->hw.tex[0].cmd[TEX_CMD_1] = cmdpkt(R200_EMIT_PP_TXOFFSET_0);
-   rmesa->hw.tex[0].cmd[TEX_CMD_2] = cmdpkt(R200_EMIT_PP_TXCBLEND_0);
    rmesa->hw.tex[1].cmd[TEX_CMD_0] = cmdpkt(R200_EMIT_PP_TXFILTER_1);
    rmesa->hw.tex[1].cmd[TEX_CMD_1] = cmdpkt(R200_EMIT_PP_TXOFFSET_1);
-   rmesa->hw.tex[1].cmd[TEX_CMD_2] = cmdpkt(R200_EMIT_PP_TXCBLEND_1);
+   rmesa->hw.pix[0].cmd[PIX_CMD_0] = cmdpkt(R200_EMIT_PP_TXCBLEND_0);
+   rmesa->hw.pix[1].cmd[PIX_CMD_0] = cmdpkt(R200_EMIT_PP_TXCBLEND_1);
    rmesa->hw.zbs.cmd[ZBS_CMD_0] = cmdpkt(RADEON_EMIT_SE_ZBIAS_FACTOR);
    rmesa->hw.tcl.cmd[TCL_CMD_0] = cmdpkt(R200_EMIT_TCL_LIGHT_MODEL_CTL_0);
    rmesa->hw.tcl.cmd[TCL_CMD_1] = cmdpkt(R200_EMIT_TCL_UCP_VERT_BLEND_CTL);
@@ -358,7 +348,6 @@ void r200InitState( r200ContextPtr rmesa )
 
    rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] = (depth_fmt |
  					       R200_Z_TEST_LESS | 
-/* 					       R200_Z_TEST_ALWAYS | */
 					       R200_STENCIL_TEST_ALWAYS |
 					       R200_STENCIL_FAIL_KEEP |
 					       R200_STENCIL_ZPASS_KEEP |
@@ -366,8 +355,7 @@ void r200InitState( r200ContextPtr rmesa )
 					       R200_Z_WRITE_ENABLE);
 
    rmesa->hw.ctx.cmd[CTX_PP_CNTL] = (R200_ANTI_ALIAS_NONE 
- 				     | R200_TEX_BLEND_0_ENABLE 
-      );
+ 				     | R200_TEX_BLEND_0_ENABLE);
 
    rmesa->hw.ctx.cmd[CTX_RB3D_CNTL] = (R200_PLANE_MASK_ENABLE |
 				       color_fmt);
@@ -436,25 +424,25 @@ void r200InitState( r200ContextPtr rmesa )
    rmesa->hw.tex[0].cmd[TEX_PP_TXOFFSET] = 0;
    rmesa->hw.tex[0].cmd[TEX_PP_BORDER_COLOR] = 0;
 
-   rmesa->hw.tex[0].cmd[TEX_PP_TXCBLEND] =  
+   rmesa->hw.pix[0].cmd[PIX_PP_TXCBLEND] =  
       (R200_TXC_ARG_A_ZERO |
        R200_TXC_ARG_B_ZERO |
        R200_TXC_ARG_C_DIFFUSE_COLOR |
        R200_TXC_OP_MADD);
 
-   rmesa->hw.tex[0].cmd[TEX_PP_TXCBLEND2] =  
+   rmesa->hw.pix[0].cmd[PIX_PP_TXCBLEND2] =  
       ((0 << R200_TXC_TFACTOR_SEL_SHIFT) | 
        R200_TXC_SCALE_1X |
        R200_TXC_CLAMP_0_1 |
        R200_TXC_OUTPUT_REG_R0);
 
-   rmesa->hw.tex[0].cmd[TEX_PP_TXABLEND] =  
+   rmesa->hw.pix[0].cmd[PIX_PP_TXABLEND] =  
       (R200_TXA_ARG_A_ZERO |
        R200_TXA_ARG_B_ZERO |
        R200_TXA_ARG_C_DIFFUSE_ALPHA |
        R200_TXA_OP_MADD);
 
-   rmesa->hw.tex[0].cmd[TEX_PP_TXABLEND2] =  
+   rmesa->hw.pix[0].cmd[PIX_PP_TXABLEND2] =  
       ((0 << R200_TXA_TFACTOR_SEL_SHIFT) | 
        R200_TXA_SCALE_1X |
        R200_TXA_CLAMP_0_1 |
@@ -472,25 +460,25 @@ void r200InitState( r200ContextPtr rmesa )
 
    rmesa->hw.tex[1].cmd[TEX_PP_BORDER_COLOR] = 0;
 
-   rmesa->hw.tex[1].cmd[TEX_PP_TXCBLEND] =  
+   rmesa->hw.pix[1].cmd[PIX_PP_TXCBLEND] =  
       (R200_TXC_ARG_A_ZERO |
        R200_TXC_ARG_B_ZERO |
        R200_TXC_ARG_C_DIFFUSE_COLOR |
        R200_TXC_OP_MADD);
 
-   rmesa->hw.tex[1].cmd[TEX_PP_TXCBLEND2] =  
+   rmesa->hw.pix[1].cmd[PIX_PP_TXCBLEND2] =  
       ((0 << R200_TXC_TFACTOR_SEL_SHIFT) | 
        R200_TXC_SCALE_1X |
        R200_TXC_CLAMP_0_1 |
        R200_TXC_OUTPUT_REG_R0);
 
-   rmesa->hw.tex[1].cmd[TEX_PP_TXABLEND] =  
+   rmesa->hw.pix[1].cmd[PIX_PP_TXABLEND] =  
       (R200_TXA_ARG_A_ZERO |
        R200_TXA_ARG_B_ZERO |
        R200_TXA_ARG_C_DIFFUSE_ALPHA |
        R200_TXA_OP_MADD);
 
-   rmesa->hw.tex[1].cmd[TEX_PP_TXABLEND2] =  
+   rmesa->hw.pix[1].cmd[PIX_PP_TXABLEND2] =  
       ((0 << R200_TXA_TFACTOR_SEL_SHIFT) | 
        R200_TXA_SCALE_1X |
        R200_TXA_CLAMP_0_1 |
@@ -531,7 +519,6 @@ void r200InitState( r200ContextPtr rmesa )
       (R200_OUTPUT_XYZW |
        R200_OUTPUT_COLOR_0);
 						   
-
 
    /* Matrix selection */
    rmesa->hw.msl.cmd[MSL_MATRIX_SELECT_0] = 
@@ -593,7 +580,6 @@ void r200InitState( r200ContextPtr rmesa )
    rmesa->hw.tcg.cmd[TCG_TEX_PROC_CTL_1] = 0; 
    rmesa->hw.tcg.cmd[TCG_TEX_CYL_WRAP_CTL] = 0; 
 
-
    for (i = 0 ; i < 8; i++) {
       struct gl_light *l = &ctx->Light.Light[i];
       GLenum p = GL_LIGHT0 + i;
@@ -619,7 +605,7 @@ void r200InitState( r200ContextPtr rmesa )
 
    TNL_CONTEXT(ctx)->Driver.NotifyMaterialChange( ctx );
 
-   for (i = 0 ; i < 8; i++) {
+   for (i = 0 ; i < 6; i++) {
       ctx->Driver.ClipPlane( ctx, GL_CLIP_PLANE0 + i, NULL );
    }
 
@@ -629,7 +615,6 @@ void r200InitState( r200ContextPtr rmesa )
    ctx->Driver.Fogfv( ctx, GL_FOG_END, &ctx->Fog.End );
    ctx->Driver.Fogfv( ctx, GL_FOG_COLOR, ctx->Fog.Color );
    ctx->Driver.Fogfv( ctx, GL_FOG_COORDINATE_SOURCE_EXT, 0 );
-   
    
    /* Set up vector and scalar state commands:
     */

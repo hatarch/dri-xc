@@ -982,7 +982,8 @@ static int radeon_emit_packet3( drmRadeonCmdBuffer *cmdbuf )
       if (NORMAL)
 	 fprintf(stderr, "PACKET3_3D_DRAW_VBUF, %d dwords\n", cmdsz);
 /*       print_vertex_format(cmd[1]); */
-      print_prim_and_flags(cmd[2]);
+      if (print_prim_and_flags(cmd[2]))
+	 return -EINVAL;
       break;
 
    case R200_CP_CMD_3D_DRAW_IMMD:
@@ -994,7 +995,8 @@ static int radeon_emit_packet3( drmRadeonCmdBuffer *cmdbuf )
       if (NORMAL)
 	 fprintf(stderr, "PACKET3_3D_DRAW_INDX, %d dwords\n", cmdsz);
 /*       print_vertex_format(cmd[1]); */
-      print_prim_and_flags(cmd[2]);
+      if (print_prim_and_flags(cmd[2]))
+	 return -EINVAL;
       neltdwords = cmd[2]>>16;
       neltdwords += neltdwords & 1;
       neltdwords /= 2;
@@ -1083,18 +1085,22 @@ static int radeon_emit_packet3( drmRadeonCmdBuffer *cmdbuf )
       if (NORMAL)
 	 fprintf(stderr, "R200_CP_CMD_3D_DRAW_VBUF_2, %d dwords\n", 
 	      cmdsz);
-      print_prim_and_flags(cmd[1]);
+      if (print_prim_and_flags(cmd[1]))
+	 return -EINVAL;
       break;
    case R200_CP_CMD_3D_DRAW_IMMD_2:
       if (NORMAL)
 	 fprintf(stderr, "R200_CP_CMD_3D_DRAW_IMMD_2, %d dwords\n", 
 	      cmdsz);
+      if (print_prim_and_flags(cmd[1]))
+	 return -EINVAL;
       break;
    case R200_CP_CMD_3D_DRAW_INDX_2:
       if (NORMAL)
 	 fprintf(stderr, "R200_CP_CMD_3D_DRAW_INDX_2, %d dwords\n", 
 	      cmdsz);
-      print_prim_and_flags(cmd[1]);
+      if (print_prim_and_flags(cmd[1]))
+	 return -EINVAL;
       break;
    default:
       fprintf(stderr, "UNKNOWN PACKET, %d dwords\n", cmdsz);

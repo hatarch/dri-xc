@@ -37,6 +37,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r200_ioctl.h"
 #include "r200_tcl.h"
 #include "r200_sanity.h"
+#include "radeon_reg.h"
 
 #include "mem.h"
 #include "macros.h"
@@ -71,7 +72,7 @@ static void r200_emit_state_list( r200ContextPtr rmesa,
    char *dest;
 
    foreach_s( state, tmp, list ) {
-      if (state->check( rmesa->glCtx )) {
+      if (state->check( rmesa->glCtx, state->idx )) {
 	 dest = r200AllocCmdBuf( rmesa, state->cmd_size * 4, __FUNCTION__);
 	 memcpy( dest, state->cmd, state->cmd_size * 4);
 	 move_to_head( &(rmesa->hw.clean), state );
@@ -533,9 +534,8 @@ static void delay( void ) {
 static int r200WaitForFrameCompletion( r200ContextPtr rmesa )
 {
    int wait = 0;
-#if 0
-   unsigned char *R200MMIO = rmesa->r200Screen->mmio.map;
-   RadeonSAREAPrivPtr sarea = rmesa->sarea;
+   unsigned char *RADEONMMIO = rmesa->r200Screen->mmio.map;
+   RADEONSAREAPrivPtr sarea = rmesa->sarea;
    CARD32 frame;
    int i;
 
@@ -550,7 +550,6 @@ static int r200WaitForFrameCompletion( r200ContextPtr rmesa )
 	 delay();
       }
    }
-#endif
 
 /*     fprintf(stderr, "%d\n", wait); */
    return wait;

@@ -615,24 +615,24 @@ static GLuint r200_primary_alpha[] =
 /* Extract the arg from slot A, shift it into the correct argument slot
  * and set the corresponding complement bit.
  */
-#define R200_COLOR_ARG( n, arg )					\
-do {									\
-   color_combine |=							\
-      ((color_arg[n] & R200_TXC_ARG_A_MASK)				\
-       << R200_TXC_ARG_##arg##_SHIFT);				\
-   color_combine |=							\
-      ((color_arg[n] >> R200_TXC_COMP_ARG_A_SHIFT)				\
-       << R200_TXC_COMP_ARG_##arg##_SHIFT);				\
+#define R200_COLOR_ARG( n, arg )			\
+do {							\
+   color_combine |=					\
+      ((color_arg[n] & R200_TXC_ARG_A_MASK)		\
+       << R200_TXC_ARG_##arg##_SHIFT);			\
+   color_combine |=					\
+      ((color_arg[n] >> R200_TXC_COMP_ARG_A_SHIFT)	\
+       << R200_TXC_COMP_ARG_##arg##_SHIFT);		\
 } while (0)
 
-#define R200_ALPHA_ARG( n, arg )					\
-do {									\
-   alpha_combine |=							\
-      ((alpha_arg[n] & R200_TXA_ARG_A_MASK)				\
-       << R200_TXA_ARG_##arg##_SHIFT);				\
-   alpha_combine |=							\
-      ((alpha_arg[n] >> R200_TXA_COMP_ARG_A_SHIFT)				\
-       << R200_TXA_COMP_ARG_##arg##_SHIFT);				\
+#define R200_ALPHA_ARG( n, arg )			\
+do {							\
+   alpha_combine |=					\
+      ((alpha_arg[n] & R200_TXA_ARG_A_MASK)		\
+       << R200_TXA_ARG_##arg##_SHIFT);			\
+   alpha_combine |=					\
+      ((alpha_arg[n] >> R200_TXA_COMP_ARG_A_SHIFT)	\
+       << R200_TXA_COMP_ARG_##arg##_SHIFT);		\
 } while (0)
 
 
@@ -661,7 +661,15 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
     * reduces the amount of special-casing we have to do, alpha-only
     * textures being a notable exception.
     */
-   switch ( texUnit->EnvMode ) {
+   if ( !texUnit->_ReallyEnabled ) {
+      /* Don't cache these results.
+       */
+      rmesa->state.texture.unit[unit].format = 0;
+      rmesa->state.texture.unit[unit].envMode = 0;
+      color_combine = r200_color_combine[unit][R200_DISABLE];
+      alpha_combine = r200_alpha_combine[unit][R200_DISABLE];
+   }
+   else switch ( texUnit->EnvMode ) {
    case GL_REPLACE:
       switch ( format ) {
       case GL_RGBA:
@@ -1003,11 +1011,11 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
       return;
    }
 
-   if ( rmesa->hw.tex[unit].cmd[TEX_PP_TXCBLEND] != color_combine ||
-	rmesa->hw.tex[unit].cmd[TEX_PP_TXABLEND] != alpha_combine ) {
-      R200_STATECHANGE( rmesa, tex[unit] );
-      rmesa->hw.tex[unit].cmd[TEX_PP_TXCBLEND] = color_combine;
-      rmesa->hw.tex[unit].cmd[TEX_PP_TXABLEND] = alpha_combine;
+   if ( rmesa->hw.pix[unit].cmd[PIX_PP_TXCBLEND] != color_combine ||
+	rmesa->hw.pix[unit].cmd[PIX_PP_TXABLEND] != alpha_combine ) {
+      R200_STATECHANGE( rmesa, pix[unit] );
+      rmesa->hw.pix[unit].cmd[PIX_PP_TXCBLEND] = color_combine;
+      rmesa->hw.pix[unit].cmd[PIX_PP_TXABLEND] = alpha_combine;
    }
 }
 
@@ -1148,8 +1156,6 @@ static GLboolean r200_validate_texgen( GLcontext *ctx, GLuint unit )
       rmesa->NewGLState |= _NEW_TEXTURE_MATRIX;
    }
 
-/*     fprintf(stderr, "%s unit %d texgenEnabled %x\n", __FUNCTION__, */
-/*  	   unit, rmesa->TexGenEnabled); */
    return GL_TRUE;
 }
 
@@ -1160,8 +1166,6 @@ static GLboolean r200UpdateTextureUnit( GLcontext *ctx, int unit )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
-
-/*     fprintf(stderr, "%s\n", __FUNCTION__); */
 
    if ( texUnit->_ReallyEnabled & (TEXTURE0_1D|TEXTURE0_2D) ) {
       struct gl_texture_object *tObj = texUnit->_Current;
@@ -1197,8 +1201,8 @@ static GLboolean r200UpdateTextureUnit( GLcontext *ctx, int unit )
        */
       if ( !(rmesa->hw.ctx.cmd[CTX_PP_CNTL] & (R200_TEX_0_ENABLE<<unit))) {
 	 R200_STATECHANGE( rmesa, ctx );
-	 rmesa->hw.ctx.cmd[CTX_PP_CNTL] |= 
-	    (R200_TEX_0_ENABLE | R200_TEX_BLEND_0_ENABLE) << unit;
+	 rmesa->hw.ctx.cmd[CTX_PP_CNTL] |= (R200_TEX_0_ENABLE | 
+					    R200_TEX_BLEND_0_ENABLE) << unit;
 
 	 R200_STATECHANGE( rmesa, vtx );
 	 rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_1] |= 2 << (unit * 3);
@@ -1234,8 +1238,9 @@ static GLboolean r200UpdateTextureUnit( GLcontext *ctx, int unit )
       /* Texture unit disabled */
       rmesa->state.texture.unit[unit].texobj = 0;
       R200_STATECHANGE( rmesa, ctx );
-      rmesa->hw.ctx.cmd[CTX_PP_CNTL] &= 
-	 ~((R200_TEX_0_ENABLE | R200_TEX_BLEND_0_ENABLE) << unit);
+      rmesa->hw.ctx.cmd[CTX_PP_CNTL] &= ~((R200_TEX_0_ENABLE |
+					   R200_TEX_BLEND_0_ENABLE) << unit);
+       rmesa->hw.ctx.cmd[CTX_PP_CNTL] |= R200_TEX_BLEND_0_ENABLE; 
 
       R200_STATECHANGE( rmesa, tcl );
       rmesa->hw.vtx.cmd[VTX_TCL_OUTPUT_VTXFMT_1] &= ~(7 << (unit * 3));
@@ -1245,6 +1250,11 @@ static GLboolean r200UpdateTextureUnit( GLcontext *ctx, int unit )
 	 rmesa->recheck_texgen[unit] = GL_TRUE;
       }
 
+      /* Actually want to keep all units less than max active texture
+       * enabled, right?  Fix this for >2 texunits.
+       */
+      if (unit == 0) 
+ 	 r200UpdateTextureEnv( ctx, unit ); 
 
 
       {

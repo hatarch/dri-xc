@@ -184,10 +184,10 @@ struct r200_state_atom {
    struct r200_state_atom *next, *prev;
    const char *name;		         /* for debug */
    int cmd_size;		         /* size in bytes */
-   GLuint is_tcl;
+   GLuint idx;
    int *cmd;			         /* one or more cmd's */
    int *lastcmd;			 /* one or more cmd's */
-   GLboolean (*check)( GLcontext * );    /* is this state active? */
+   GLboolean (*check)( GLcontext *, int );    /* is this state active? */
 };
    
 
@@ -263,12 +263,14 @@ struct r200_state_atom {
 #define TEX_PP_BORDER_COLOR         6
 #define TEX_CMD_1                   7
 #define TEX_PP_TXOFFSET             8
-#define TEX_CMD_2                   9
-#define TEX_PP_TXCBLEND             10
-#define TEX_PP_TXCBLEND2            11
-#define TEX_PP_TXABLEND             12
-#define TEX_PP_TXABLEND2            13
-#define TEX_STATE_SIZE              14
+#define TEX_STATE_SIZE              9
+
+#define PIX_CMD_0                   0
+#define PIX_PP_TXCBLEND             1
+#define PIX_PP_TXCBLEND2            2
+#define PIX_PP_TXABLEND             3
+#define PIX_PP_TXABLEND2            4
+#define PIX_STATE_SIZE              5
 
 #define TF_CMD_0                    0
 #define TF_TFACTOR_0                1
@@ -464,6 +466,7 @@ struct r200_hw_state {
    struct r200_state_atom mat[5]; 
    struct r200_state_atom lit[8]; /* includes vec, scl commands */
    struct r200_state_atom ucp[6];
+   struct r200_state_atom pix[6]; /* pixshader stages */
    struct r200_state_atom eye; /* eye pos */
    struct r200_state_atom grd; /* guard band clipping */
    struct r200_state_atom fog; 
