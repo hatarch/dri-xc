@@ -333,7 +333,7 @@ static void r200WaitForFrameCompletion( r200ContextPtr rmesa )
          UNLOCK_HARDWARE( rmesa ); 
          do {
 	    ret = drmCommandWrite( fd, DRM_RADEON_IRQ_WAIT, iw, sizeof(*iw) );
-	 } while (ret && errno == EINTR);
+	 } while (ret && (errno == EINTR || errno == EAGAIN));
          if ( ret ) {
             fprintf( stderr, "%s: drmRadeonIrqWait: %d\n", __FUNCTION__, ret );
             exit(1);
@@ -642,29 +642,20 @@ static void r200Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
 void r200WaitForIdleLocked( r200ContextPtr rmesa )
 {
-    int fd = rmesa->dri.fd;
-    int to = 0;
-    int ret, i = 0;
-
-/*     fprintf(stderr, "%s\n", __FUNCTION__); */
-
-      do {
-	 do {
-            ret = drmCommandNone( fd, DRM_RADEON_CP_IDLE);
-	 } while ( ret && errno == EBUSY && i++ < R200_IDLE_RETRY );
-	 if (ret == -EBUSY && rmesa->do_usleeps) {
-	    UNLOCK_HARDWARE( rmesa );
-	    do_usleep(1, __FUNCTION__);
-	    LOCK_HARDWARE( rmesa );
-	 }
-      } while ( ( ret == -EBUSY ) && ( to++ < R200_TIMEOUT ) );
-
-      if ( ret < 0 ) {
-	 UNLOCK_HARDWARE( rmesa );
-	 fprintf( stderr, "Error: R200 timed out... exiting\n" );
-	 exit( -1 );
-      }
-   
+    int ret;
+    int i = 0;
+    
+    do {
+       ret = drmCommandNone( rmesa->dri.fd, DRM_RADEON_CP_IDLE);
+       if (ret) 
+	  do_usleep( 1, __FUNCTION__ );
+    } while (ret && ++i < 100);
+    
+    if ( ret < 0 ) {
+       UNLOCK_HARDWARE( rmesa );
+       fprintf( stderr, "Error: R200 timed out... exiting\n" );
+       exit( -1 );
+    }
 }
 
 static void r200WaitForIdle( r200ContextPtr rmesa )
@@ -738,7 +729,8 @@ void r200Finish( GLcontext *ctx )
 
       do {
 	 ret = drmCommandWrite( fd, DRM_RADEON_IRQ_WAIT, &iw, sizeof(iw) );
-      } while (ret && errno == EINTR);
+      } while (ret && (errno == EINTR || errno == EAGAIN));
+
       if ( ret ) {
 	 fprintf( stderr, "%s: drmRadeonIrqWait: %d\n", __FUNCTION__, ret );
 	 exit(1);
