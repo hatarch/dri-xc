@@ -954,11 +954,12 @@ Mesa Version History
 	- mipmap LOD computation
 
 
-4.0.3  May ??, 2002
+4.0.3  June 25, 2002
     New:
-	- updated GL/glext.h file (version 13)
+	- updated GL/glext.h file (version 15)
 	- corrected MMX blend code (Jose Fonseca)
 	- support for software-based alpha planes in Windows driver
+	- updated GGI driver (Filip Spacek)
     Bug fixes:
 	- glext.h had wrong values for GL_DOT3_RGB[A]_EXT tokens
 	- OSMesaMakeCurrent() didn't recognize buffer size changes
@@ -972,6 +973,8 @@ Mesa Version History
 	- glGetTexImage() didn't accept packed pixel types
 	- glPixelMapu[is]v() could explode given too large of pixelmap
 	- glGetTexParameter[if]v() didn't accept GL_TEXTURE_MAX_ANISOTROPY_EXT
+	- glXCopyContext() could lead to segfaults
+	- glCullFace(GL_FRONT_AND_BACK) didn't work (bug 572665)
     Changes:
 	- lots of C++ (g++) code clean-ups
 	- lots of T&L updates for the Radeon DRI driver
