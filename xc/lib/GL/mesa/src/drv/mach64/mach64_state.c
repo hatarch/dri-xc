@@ -513,6 +513,8 @@ static void mach64DDFrontFace( GLcontext *ctx, GLenum mode )
 
 static void mach64UpdateMasks( GLcontext *ctx )
 {
+   /* FIXME: is this the correct? Can we do color masking? */
+#if 0
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
 
    if ( !ctx->Color.BlendEnabled ) {
@@ -525,9 +527,9 @@ static void mach64UpdateMasks( GLcontext *ctx )
       if ( mmesa->setup.dp_write_mask != mask ) {
 	 mmesa->setup.dp_write_mask = mask;
 	 mmesa->dirty |= MACH64_UPLOAD_CONTEXT | MACH64_UPLOAD_DP_WRITE_MASK;
+      }
    }
-   }
-
+#endif
 }
 
 static void mach64DDColorMask( GLcontext *ctx,
