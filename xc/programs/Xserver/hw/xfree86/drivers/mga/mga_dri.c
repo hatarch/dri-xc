@@ -645,10 +645,10 @@ void MGALostContext(ScreenPtr pScreen)
   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
   MGAPtr pMga = MGAPTR(pScrn);
 /*    MGAFBLayout *pLayout = &pMga->CurrentLayout; */
-
-  ErrorF("Syncing : lost\n");
-  MGABUSYWAIT();
-  ErrorF("Syncing done\n");
+   
+/* This will eventually have to figure out if the
+ * dma engine needs to sync to get things going again
+ */
 }
 
 static void

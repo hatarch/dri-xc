@@ -449,11 +449,8 @@ MGAStormSync(ScrnInfoPtr pScrn)
 {
     MGAPtr pMga = MGAPTR(pScrn);
    
-# ifndef XF86DRI
     while(MGAISBUSY());
-# else
-     MGABUSYWAIT();
-# endif
+   
     /* flush cache before a read (mga-1064g 5.1.6) */
     OUTREG8(MGAREG_CRTC_INDEX, 0); 
     if(pMga->AccelFlags & CLIPPER_ON) {
