@@ -38,14 +38,12 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 		-I$(TOP)/include -I$(TOP)/include/GL \
 		-I$(XF86OSSRC) -I$(SERVERSRC)/GL/dri \
 		-I$(XF86DRIVERSRC)/sis \
-		-I../../../include -I../.. -I../../X \
+		-I../../../include -I../.. \
                 -I../common/
 #endif
 
 MESA_INCLUDES = -I. -I.. -I../../include \
 		-I../../../../dri/drm
-
-LinkSourceFile(xdriP.h, ../../X)
 
 #if 0
  DEBUG_SRC = sis_debug.c
