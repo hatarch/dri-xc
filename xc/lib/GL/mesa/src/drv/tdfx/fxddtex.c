@@ -744,11 +744,11 @@ fxTexGetFormat(GLenum glformat, GrTextureFormat_t *glideFormat,
         }
         else {
             if (glideFormat)
-                *glideFormat = GR_TEXFMT_ARGB_4444;
+                *glideFormat = GR_TEXFMT_RGB_565;
             if (glFormat)
                 *glFormat = GL_RGB;
             if (mesaFormat)
-                *mesaFormat = MESA_A4_R4_G4_B4;
+                *mesaFormat = MESA_R5_G6_B5;
             if (texelSize)
                 *texelSize = 2;
         }
