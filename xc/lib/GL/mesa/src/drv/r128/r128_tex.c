@@ -54,7 +54,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define TEX_1	2
 
 
-void r128SetTexWrap( r128TexObjPtr t, GLenum swrap, GLenum twrap )
+static void r128SetTexWrap( r128TexObjPtr t, GLenum swrap, GLenum twrap )
 {
    t->setup.tex_cntl &= ~(R128_TEX_CLAMP_S_MASK | R128_TEX_CLAMP_T_MASK);
 
@@ -77,7 +77,7 @@ void r128SetTexWrap( r128TexObjPtr t, GLenum swrap, GLenum twrap )
    }
 }
 
-void r128SetTexFilter( r128TexObjPtr t, GLenum minf, GLenum magf )
+static void r128SetTexFilter( r128TexObjPtr t, GLenum minf, GLenum magf )
 {
    t->setup.tex_cntl &= ~(R128_MIN_BLEND_MASK | R128_MAG_BLEND_MASK);
 
@@ -112,7 +112,7 @@ void r128SetTexFilter( r128TexObjPtr t, GLenum minf, GLenum magf )
    }
 }
 
-void r128SetTexBorderColor( r128TexObjPtr t, GLubyte c[4] )
+static void r128SetTexBorderColor( r128TexObjPtr t, GLubyte c[4] )
 {
    t->setup.tex_border_color = r128PackColor( 4, c[0], c[1], c[2], c[3] );
 }

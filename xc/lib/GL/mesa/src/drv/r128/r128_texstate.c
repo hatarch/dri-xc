@@ -78,7 +78,7 @@ static void r128SetTexImages( r128ContextPtr rmesa,
       t->textureFormat = R128_DATATYPE_CI8;
       break;
    default:
-      _mesa_problem(rmesa->glCtx, "Bad texture format in r128CreateTexObj");
+      _mesa_problem(rmesa->glCtx, "Bad texture format in r128SetTexImages");
    };
 
    /* Calculate dimensions in log domain */
@@ -119,13 +119,6 @@ static void r128SetTexImages( r128ContextPtr rmesa,
 
    t->totalSize = totalSize;
 
-   /*   t->age = 0;*/
-   /*t->bound = 0;*/
-   /*t->heap = 0;*/
-
-   /*t->memBlock = NULL;*/
-   /*t->bufAddr = 0;*/
-
    /* Hardware state:
     */
    t->setup.tex_cntl = (R128_MIN_BLEND_NEAREST |
@@ -150,7 +143,9 @@ static void r128SetTexImages( r128ContextPtr rmesa,
       t->setup.tex_cntl |= R128_MIP_MAP_DISABLE;
    }
 
+   /* XXX this is done in r128EmitHwStateLocked():
    r128UploadTexImages( rmesa, t );
+   */
 }
 
 
@@ -463,84 +458,67 @@ static void r128UpdateTextureEnv( GLcontext *ctx, int unit )
    rmesa->tex_combine[unit] = combine;
 }
 
-static void r128UpdateTextureObject( GLcontext *ctx, int unit )
+static void r128UpdateTextureUnit( GLcontext *ctx, int unit )
 {
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
-   int source = rmesa->tmu_source[unit];
-   struct gl_texture_object *tObj;
-   r128TexObjPtr t;
-   GLuint enabled;
+   const int source = rmesa->tmu_source[unit];
+   const struct gl_texture_unit *texUnit = &ctx->Texture.Unit[source];
+   const struct gl_texture_object *tObj = ctx->Texture.Unit[source]._Current;
+   r128TexObjPtr t = tObj->DriverData;
 
-   if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, "%s( %p, %d ) really=0x%x\n",
-	       __FUNCTION__, ctx, unit, ctx->Texture._ReallyEnabled );
-   }
+   assert(unit == 0 || unit == 1);  /* only two tex units */
+   assert(t);  /* should have driver tex data by now */
 
-   enabled = ctx->Texture.Unit[source]._ReallyEnabled;
-   if ( enabled != TEXTURE0_2D && enabled != TEXTURE0_1D ) {
-      if ( enabled )
-	 FALLBACK( rmesa, R128_FALLBACK_TEXTURE, GL_TRUE );
-      return;
-   }
+   if (texUnit->_ReallyEnabled & (TEXTURE0_1D | TEXTURE0_2D)) {
 
-   /* Only update the hardware texture state if the texture is current,
-    * complete and enabled.
-    */
-   tObj = ctx->Texture.Unit[source]._Current;
+      /* Fallback if there's a texture border */
+      if ( tObj->Image[tObj->BaseLevel]->Border > 0 ) {
+         FALLBACK( rmesa, R128_FALLBACK_TEXTURE, GL_TRUE );
+         return;
+      }
 
-   if ( !tObj->DriverData ) {
-      /* If this is the first time the texture has been used, then create
-       * a new texture object for it.
-       */
-      r128CreateTexObj( rmesa, tObj );
+      /* Upload teximages */
+      if (t->dirty_images) {
+         r128SetTexImages( rmesa, tObj );
+      }
 
-      if ( !tObj->DriverData ) {
-	 /* Can't create a texture object... */
-	 fprintf( stderr, "%s: texture object creation failed!\n",
-		  __FUNCTION__ );
-	 FALLBACK( rmesa, R128_FALLBACK_TEXTURE, GL_TRUE );
-	 return;
+      /* Bind to the given texture unit */
+      rmesa->CurrentTexObj[unit] = t;
+      t->bound |= (1 << unit);
+
+      if ( t->memBlock )
+         r128UpdateTexLRU( rmesa, t );
+
+      /* register setup */
+      if ( unit == 0 ) {
+         rmesa->setup.tex_cntl_c       |= R128_TEXMAP_ENABLE;
+         rmesa->setup.tex_size_pitch_c |= t->setup.tex_size_pitch << 0;
+         rmesa->setup.scale_3d_cntl    &= ~R128_TEX_CACHE_SPLIT;
+         t->setup.tex_cntl             &= ~R128_SEC_SELECT_SEC_ST;
+      }
+      else {
+         rmesa->setup.tex_cntl_c       |= R128_SEC_TEXMAP_ENABLE;
+         rmesa->setup.tex_size_pitch_c |= t->setup.tex_size_pitch << 16;
+         rmesa->setup.scale_3d_cntl    |= R128_TEX_CACHE_SPLIT;
+         t->setup.tex_cntl             |=  R128_SEC_SELECT_SEC_ST;
       }
    }
-
-   /* We definately have a valid texture now */
-   t = tObj->DriverData;
-
-   /* Force the texture unit state to be loaded into the hardware */
-   rmesa->dirty |= R128_UPLOAD_CONTEXT | (R128_UPLOAD_TEX0 << unit);
-
-   /* Force any texture images to be loaded into the hardware */
-   if ( t->dirty_images )
-      rmesa->dirty |= (R128_UPLOAD_TEX0IMAGES << unit);
-
-   /* Bind to the given texture unit */
-   rmesa->CurrentTexObj[unit] = t;
-   t->bound |= unit + 1;
-
-   if ( t->memBlock )
-      r128UpdateTexLRU( rmesa, t );
-
-   if ( unit == 0 ) {
-      rmesa->setup.tex_cntl_c       |= R128_TEXMAP_ENABLE;
-      rmesa->setup.tex_size_pitch_c |= t->setup.tex_size_pitch << 0;
-      rmesa->setup.scale_3d_cntl    &= ~R128_TEX_CACHE_SPLIT;
-
-      t->setup.tex_cntl &= ~R128_SEC_SELECT_SEC_ST;
-   } else {
-      t->setup.tex_cntl |=  R128_SEC_SELECT_SEC_ST;
-
-      rmesa->setup.tex_cntl_c       |= R128_SEC_TEXMAP_ENABLE;
-      rmesa->setup.tex_size_pitch_c |= t->setup.tex_size_pitch << 16;
-      rmesa->setup.scale_3d_cntl    |= R128_TEX_CACHE_SPLIT;
+   else if (texUnit->_ReallyEnabled) {
+      /* 3D or cube map texture enabled - fallback */
+      FALLBACK( rmesa, R128_FALLBACK_TEXTURE, GL_TRUE );
+   }
+   else {
+      /* texture unit disabled */
    }
 }
+
 
 void r128UpdateTextureState( GLcontext *ctx )
 {
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
 
    if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, "%s( %p ) en=0x%x\n",
+      fprintf( stderr, "%s( %p ) enabled=0x%x\n",
 	       __FUNCTION__, ctx, ctx->Texture._ReallyEnabled );
    }
 
@@ -548,8 +526,8 @@ void r128UpdateTextureState( GLcontext *ctx )
    FALLBACK( rmesa, R128_FALLBACK_TEXTURE, GL_FALSE );
 
    /* Unbind any currently bound textures */
-   if ( rmesa->CurrentTexObj[0] ) rmesa->CurrentTexObj[0]->bound = 0;
-   if ( rmesa->CurrentTexObj[1] ) rmesa->CurrentTexObj[1]->bound = 0;
+   if ( rmesa->CurrentTexObj[0] )  rmesa->CurrentTexObj[0]->bound = 0;
+   if ( rmesa->CurrentTexObj[1] )  rmesa->CurrentTexObj[1]->bound = 0;
    rmesa->CurrentTexObj[0] = NULL;
    rmesa->CurrentTexObj[1] = NULL;
 
@@ -558,61 +536,39 @@ void r128UpdateTextureState( GLcontext *ctx )
 				R128_SEC_TEXMAP_ENABLE);
    rmesa->setup.tex_size_pitch_c = 0x00000000;
 
-
+   /*
+    * Now examine texture enable state to do rest of setup.
+    */
    rmesa->tmu_source[0] = 0;
    rmesa->tmu_source[1] = 1;
    rmesa->blend_flags &= ~R128_BLEND_MULTITEX;
 
-   /* Tex unit 0 setup */
-   if (ctx->Texture._ReallyEnabled & TEXTURE0_ANY) {
-      const struct gl_texture_object *tObj = ctx->Texture.Unit[0]._Current;
-      r128TexObjPtr t = (r128TexObjPtr) tObj->DriverData;
-      /* check for texture borders */
-      if (tObj->Image[tObj->BaseLevel]->Border > 0) {
-         FALLBACK( rmesa, R128_FALLBACK_TEXTURE, GL_TRUE );
-         rmesa->dirty |= R128_UPLOAD_CONTEXT;
-         return;
-      }
-      if (t->dirty_images) {
-         /* FIREVERTICES? */
-         r128SetTexImages( rmesa, tObj );
-      }
-   }
-
-   /* Tex unit 1 setup */
-   if (ctx->Texture._ReallyEnabled & TEXTURE1_ANY) {
-      const struct gl_texture_object *tObj = ctx->Texture.Unit[1]._Current;
-      r128TexObjPtr t = (r128TexObjPtr) tObj->DriverData;
-      if (tObj->Image[tObj->BaseLevel]->Border > 0) {
-         FALLBACK( rmesa, R128_FALLBACK_TEXTURE, GL_TRUE );
-         rmesa->dirty |= R128_UPLOAD_CONTEXT;
-         return;
-      }
-      if (t->dirty_images) {
-         /* FIREVERTICES? */
-         r128SetTexImages( rmesa, tObj );
-      }
-   }
-
    if (ctx->Texture._ReallyEnabled & TEXTURE1_ANY) {
       if (ctx->Texture._ReallyEnabled & TEXTURE0_ANY) {
+         /* both texture 0 and 1 enabled */
 	 if ( R128_IS_PLAIN( rmesa ) )
 	    rmesa->blend_flags |= R128_BLEND_MULTITEX;
-	 r128UpdateTextureObject( ctx, 0 );
+	 r128UpdateTextureUnit( ctx, 0 );
 	 r128UpdateTextureEnv( ctx, 0 );
-	 r128UpdateTextureObject( ctx, 1 );
+	 r128UpdateTextureUnit( ctx, 1 );
 	 r128UpdateTextureEnv( ctx, 1 );
+         rmesa->dirty |= (R128_UPLOAD_TEX0IMAGES | R128_UPLOAD_TEX0 |
+                          R128_UPLOAD_TEX1IMAGES | R128_UPLOAD_TEX1);
       }
       else {
+         /* only texture 1 enabled */
 	 rmesa->tmu_source[0] = 1;
 	 rmesa->tmu_source[1] = 0;
-	 r128UpdateTextureObject( ctx, 0 );
+	 r128UpdateTextureUnit( ctx, 0 );
 	 r128UpdateTextureEnv( ctx, 0 );
+         rmesa->dirty |= (R128_UPLOAD_TEX0IMAGES | R128_UPLOAD_TEX0);
       }
    }
    else if (ctx->Texture._ReallyEnabled & TEXTURE0_ANY) {
-      r128UpdateTextureObject( ctx, 0 );
+      /* only texture 0 enabled */
+      r128UpdateTextureUnit( ctx, 0 );
       r128UpdateTextureEnv( ctx, 0 );
+      rmesa->dirty |= (R128_UPLOAD_TEX0IMAGES | R128_UPLOAD_TEX0);
    }
 
    rmesa->dirty |= R128_UPLOAD_CONTEXT;

@@ -51,130 +51,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define TEX_1	2
 
 
-/* Allocate and initialize hardware state associated with texture `t'.
- */
-r128TexObjPtr r128CreateTexObj( r128ContextPtr rmesa,
-                                struct gl_texture_object *tObj )
-{
-   r128TexObjPtr t;
-   struct gl_texture_image *image;
-   int log2Pitch, log2Height, log2Size, log2MinSize;
-   int totalSize;
-   int i;
-
-   image = tObj->Image[tObj->BaseLevel];
-   if ( !image )
-      return NULL;
-
-   t = (r128TexObjPtr) CALLOC( sizeof(*t) );
-   if ( !t )
-      return NULL;
-
-   if ( R128_DEBUG & DEBUG_VERBOSE_API )
-      fprintf( stderr, "%s( %p )\n", __FUNCTION__, tObj );
-
-   switch (image->TexFormat->MesaFormat) {
-   case MESA_FORMAT_ARGB8888:
-      t->textureFormat = R128_DATATYPE_ARGB8888;
-      break;
-   case MESA_FORMAT_ARGB4444:
-      t->textureFormat = R128_DATATYPE_ARGB4444;
-      break;
-   case MESA_FORMAT_RGB565:
-      t->textureFormat = R128_DATATYPE_RGB565;
-      break;
-   case MESA_FORMAT_RGB332:
-      t->textureFormat = R128_DATATYPE_RGB8;
-      break;
-   case MESA_FORMAT_CI8:
-      t->textureFormat = R128_DATATYPE_CI8;
-      break;
-   default:
-      _mesa_problem(rmesa->glCtx, "Bad texture format in r128CreateTexObj");
-   };
-
-   /* Calculate dimensions in log domain */
-   for ( i = 1, log2Height = 0 ; i < image->Height ; i *= 2 ) {
-      log2Height++;
-   }
-   for ( i = 1, log2Pitch = 0 ;  i < image->Width ;  i *= 2 ) {
-      log2Pitch++;
-   }
-   if ( image->Width > image->Height ) {
-      log2Size = log2Pitch;
-   } else {
-      log2Size = log2Height;
-   }
-
-   assert(log2Pitch == image->WidthLog2);
-   assert(log2Height == image->HeightLog2);
-   assert(log2Size == image->MaxLog2);
-
-   t->dirty_images = 0;
-
-   /* Calculate mipmap offsets and dimensions */
-   totalSize = 0;
-   for ( i = 0 ; i <= log2Size && tObj->Image[i] ; i++ ) {
-      t->image[i].offset = totalSize;
-      t->image[i].width  = tObj->Image[i]->Width;
-      t->image[i].height = tObj->Image[i]->Height;
-
-      t->dirty_images |= (1 << i);
-
-      totalSize += (tObj->Image[i]->Height *
-		    tObj->Image[i]->Width *
-		    tObj->Image[i]->TexFormat->TexelBytes);
-
-      /* Offsets must be 32-byte aligned for host data blits and tiling */
-      totalSize = (totalSize + 31) & ~31;
-   }
-   log2MinSize = log2Size - i + 1;
-
-   t->totalSize = totalSize;
-
-   t->age = 0;
-   t->bound = 0;
-   t->heap = 0;
-   t->tObj = tObj;
-
-   t->memBlock = NULL;
-   t->bufAddr = 0;
-
-   /* Hardware state:
-    */
-   t->setup.tex_cntl = (R128_MIN_BLEND_NEAREST |
-			R128_MAG_BLEND_NEAREST |
-			R128_TEX_CLAMP_S_WRAP |
-			R128_TEX_CLAMP_T_WRAP |
-			t->textureFormat);
-
-   t->setup.tex_combine_cntl = 0x00000000;
-
-   t->setup.tex_size_pitch = ((log2Pitch   << R128_TEX_PITCH_SHIFT) |
-			      (log2Size    << R128_TEX_SIZE_SHIFT) |
-			      (log2Height  << R128_TEX_HEIGHT_SHIFT) |
-			      (log2MinSize << R128_TEX_MIN_SIZE_SHIFT));
-
-   for ( i = 0 ; i < R128_MAX_TEXTURE_LEVELS ; i++ ) {
-      t->setup.tex_offset[i]  = 0x00000000;
-   }
-   t->setup.tex_border_color = 0x00000000;
-
-   if ( ( log2MinSize == log2Size ) || ( log2MinSize != 0 ) ) {
-      t->setup.tex_cntl |= R128_MIP_MAP_DISABLE;
-   }
-
-   r128SetTexWrap( t, tObj->WrapS, tObj->WrapT );
-   r128SetTexFilter( t, tObj->MinFilter, tObj->MagFilter );
-   r128SetTexBorderColor( t, tObj->BorderColor );
-
-   tObj->DriverData = t;
-
-   make_empty_list( t );
-
-   return t;
-}
-
 /* Destroy hardware state associated with texture `t'.
  */
 void r128DestroyTexObj( r128ContextPtr rmesa, r128TexObjPtr t )
@@ -594,6 +470,7 @@ static void r128UploadSubImage( r128ContextPtr rmesa,
    rmesa->new_state |= R128_NEW_CONTEXT;
    rmesa->dirty |= R128_UPLOAD_CONTEXT | R128_UPLOAD_MASKS;
 }
+
 
 /* Upload the texture images associated with texture `t'.  This might
  * require removing our own and/or other client's texture objects to
