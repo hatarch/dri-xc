@@ -516,7 +516,7 @@ struct tdfx_depth {
    FxBool Mask;				/* Write enable flag */
 };
 
-#ifndef GrStippleMode_t
+#ifndef GR_STIPPLE_PATTERN
 #error "You MUST upgrade your Glide3 libraries and headers."
 #error "Get the latest from http://dri.sourceforge.net/resources.html"
 #endif
