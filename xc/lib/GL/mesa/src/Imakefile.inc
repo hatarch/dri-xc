@@ -70,9 +70,6 @@ COREMESABASESRCS = \
 		$(MESABUILDDIR)texstore.c \
 		$(MESABUILDDIR)texutil.c \
 		$(MESABUILDDIR)varray.c \
-		$(MESABUILDDIR)vpexec.c \
-		$(MESABUILDDIR)vpparse.c \
-		$(MESABUILDDIR)vpstate.c \
 		$(MESABUILDDIR)vtxfmt.c
 
 COREMESASRCS = $(COREMESABASESRCS) \
@@ -136,7 +133,6 @@ COREMESASRCS = $(COREMESABASESRCS) \
 		$(MESABUILDDIR)tnl/t_vb_light.c \
 		$(MESABUILDDIR)tnl/t_vb_normals.c \
 		$(MESABUILDDIR)tnl/t_vb_points.c \
-		$(MESABUILDDIR)tnl/t_vb_program.c \
 		$(MESABUILDDIR)tnl/t_vb_render.c \
 		$(MESABUILDDIR)tnl/t_vb_texgen.c \
 		$(MESABUILDDIR)tnl/t_vb_texmat.c \
@@ -197,9 +193,6 @@ LinkSourceFile(texstate.c, $(MESASRCDIR)/src)
 LinkSourceFile(texstore.c, $(MESASRCDIR)/src)
 LinkSourceFile(texutil.c, $(MESASRCDIR)/src)
 LinkSourceFile(varray.c, $(MESASRCDIR)/src)
-LinkSourceFile(vpexec.c, $(MESASRCDIR)/src)
-LinkSourceFile(vpparse.c, $(MESASRCDIR)/src)
-LinkSourceFile(vpstate.c, $(MESASRCDIR)/src)
 LinkSourceFile(vtxfmt.c, $(MESASRCDIR)/src)
 #endif
 
@@ -261,9 +254,6 @@ COREMESABASEOBJS = \
 		$(MESABUILDDIR)texstore.o \
 		$(MESABUILDDIR)texutil.o \
 		$(MESABUILDDIR)varray.o \
-		$(MESABUILDDIR)vpexec.o \
-		$(MESABUILDDIR)vpparse.o \
-		$(MESABUILDDIR)vpstate.o \
 		$(MESABUILDDIR)vtxfmt.o
 
 COREMESAOBJS = $(COREMESABASEOBJS) \
@@ -331,9 +321,6 @@ COREMESABASEUOBJS = $(MESABUILDDIR)unshared/accum.o \
 		$(MESABUILDDIR)unshared/texstore.o \
 		$(MESABUILDDIR)unshared/texutil.o \
 		$(MESABUILDDIR)unshared/varray.o \
-		$(MESABUILDDIR)unshared/vpexec.o \
-		$(MESABUILDDIR)unshared/vpparse.o \
-		$(MESABUILDDIR)unshared/vpstate.o \
 		$(MESABUILDDIR)unshared/vtxfmt.o \
 #else
 COREMESABASEUOBJS = $(COREMESABASEOBJS)
@@ -403,9 +390,6 @@ COREMESABASEDOBJS = $(MESABUILDDIR)debugger/accum.o \
 		$(MESABUILDDIR)debugger/texstore.o \
 		$(MESABUILDDIR)debugger/texutil.o \
 		$(MESABUILDDIR)debugger/varray.o \
-		$(MESABUILDDIR)debugger/vpexec.o \
-		$(MESABUILDDIR)debugger/vpparse.o \
-		$(MESABUILDDIR)debugger/vpstate.o \
 		$(MESABUILDDIR)debugger/vtxfmt.o \
 
 COREMESADOBJS = $(COREMESABASEDOBJS) \
@@ -472,9 +456,6 @@ COREMESABASEPOBJS = $(MESABUILDDIR)profiled/accum.o \
 		$(MESABUILDDIR)profiled/texstore.o \
 		$(MESABUILDDIR)profiled/texutil.o \
 		$(MESABUILDDIR)profiled/varray.o \
-		$(MESABUILDDIR)profiled/vpexec.o \
-		$(MESABUILDDIR)profiled/vpparse.o \
-		$(MESABUILDDIR)profiled/vpstate.o \
 		$(MESABUILDDIR)profiled/vtxfmt.o \
 
 COREMESAPOBJS = $(COREMESABASEPOBJS) \
