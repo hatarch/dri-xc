@@ -102,7 +102,7 @@ void mgaDDExtensionsInit( GLcontext *ctx )
 
    /* Support multitexture only on the g400.
     */
-   if (!MGA_IS_G400(MGA_CONTEXT(ctx))) 
+   if (1 /*!MGA_IS_G400(MGA_CONTEXT(ctx))*/) 
    {
       gl_extensions_disable( ctx, "GL_EXT_multitexture" );
       gl_extensions_disable( ctx, "GL_SGIS_multitexture" );
