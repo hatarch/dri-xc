@@ -3,12 +3,30 @@
 //
 //  This class keeps track of the user preferences.
 //
-/* $XFree86: xc/programs/Xserver/hw/darwin/bundle/Preferences.m,v 1.4 2001/04/25 02:23:47 torrey Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/darwin/bundle/Preferences.m,v 1.6 2001/05/09 07:16:19 torrey Exp $ */
 
 #import "Preferences.h"
 #import "quartzShared.h"
 
 @implementation Preferences
+
++ (void)initialize {
+    // Provide user defaults if needed
+    NSDictionary *appDefaults = [NSDictionary dictionaryWithObjectsAndKeys:
+                    [NSNumber numberWithInt:0], @"Display",
+                    @"YES", @"FakeButtons",
+                    @"/System/Library/Keyboards/USA.keymapping", @"KeymappingFile",
+                    @"NO", @"UseKeymappingFile",
+                    @"Cmd-Opt-a", @"SwitchString",
+                    @"YES", @"ShowStartupHelp",
+                    [NSNumber numberWithInt:0], @"SwitchKeyCode",
+                    [NSNumber numberWithInt:(NSCommandKeyMask | NSAlternateKeyMask)],
+                    @"SwitchModifiers", @"NO", @"UseSystemBeep", 
+                    @"NO", @"DockSwitch", nil];
+
+    [super initialize];
+    [[NSUserDefaults standardUserDefaults] registerDefaults:appDefaults];
+}
 
 // Initialize internal state info of switch key button
 - (void)initSwitchKey {
@@ -18,26 +36,10 @@
 }
 
 - (id)init {
-    self=[super init];
+    self = [super init];
 
     isGettingKeyCode=NO;
     switchString=[[NSMutableString alloc] init];
-
-    // Provide user defaults if needed
-    if ([[NSUserDefaults standardUserDefaults] stringForKey:@"SwitchKeyCode"] == nil) {
-        [Preferences setKeyCode:0];
-        [Preferences setModifiers:(NSCommandKeyMask | NSAlternateKeyMask)];
-        [Preferences setSwitchString:@"Cmd-Opt-a"];
-        [Preferences setDisplay:0];
-        [Preferences setFakeButtons:YES];
-        [Preferences setStartupHelp:YES];
-        [Preferences setSystemBeep:NO];
-    }
-    if ([[NSUserDefaults standardUserDefaults] stringForKey:@"UseKeymappingFile"] == nil) {
-        [Preferences setUseKeymapFile:NO];
-        [Preferences setKeymapFile:@"/System/Library/Keyboards/USA.keymapping"];
-    }
-
     [self initSwitchKey];
 
     return self;
@@ -58,6 +60,7 @@
         [keyField setTitle:[Preferences switchString]];
 
     [displayNumber setIntValue:[Preferences display]];
+    [dockSwitchButton setIntValue:[Preferences dockSwitch]];
     [fakeButton setIntValue:[Preferences fakeButtons]];
     [startupHelpButton setIntValue:[Preferences startupHelp]];
     [systemBeepButton setIntValue:[Preferences systemBeep]];
@@ -99,6 +102,7 @@
     [Preferences setKeymapFile:[keymapFileField stringValue]];
     [Preferences setUseKeymapFile:[loadKeymapFileButton intValue]];
     [Preferences setDisplay:[displayNumber intValue]];
+    [Preferences setDockSwitch:[dockSwitchButton intValue]];
     [Preferences setFakeButtons:[fakeButton intValue]];
     [Preferences setStartupHelp:[startupHelpButton intValue]];
     [Preferences setSystemBeep:[systemBeepButton intValue]];
@@ -170,6 +174,10 @@
     [[NSUserDefaults standardUserDefaults] setInteger:newDisplay forKey:@"Display"];
 }
 
++ (void)setDockSwitch:(BOOL)newDockSwitch {
+    [[NSUserDefaults standardUserDefaults] setBool:newDockSwitch forKey:@"DockSwitch"];
+}
+
 + (void)setFakeButtons:(BOOL)newFakeButtons {
     [[NSUserDefaults standardUserDefaults] setBool:newFakeButtons forKey:@"FakeButtons"];
     // Update the setting used by the X server thread
@@ -212,6 +220,10 @@
 
 + (int)display {
     return [[NSUserDefaults standardUserDefaults] integerForKey:@"Display"];
+}
+
++ (BOOL)dockSwitch {
+    return [[NSUserDefaults standardUserDefaults] boolForKey:@"DockSwitch"];
 }
 
 + (BOOL)fakeButtons {

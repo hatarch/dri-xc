@@ -6,7 +6,7 @@
 //
 //  Created by Andreas Monitzer on January 6, 2001.
 //
-/* $XFree86: xc/programs/Xserver/hw/darwin/bundle/Xserver.m,v 1.14 2001/04/25 02:23:47 torrey Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/darwin/bundle/Xserver.m,v 1.18 2001/05/16 06:10:08 torrey Exp $ */
 
 #import "Xserver.h"
 #import "Preferences.h"
@@ -26,6 +26,8 @@ extern char **envpGlobal;
 extern int main(int argc, char *argv[], char *envp[]);
 extern void HideMenuBar(void);
 extern void ShowMenuBar(void);
+
+static NSPortMessage *signalMessage;
 
 @implementation Xserver
 
@@ -105,13 +107,15 @@ extern void ShowMenuBar(void);
             break;
         case NSLeftMouseDragged:
         case NSRightMouseDragged:
-        case 27:			// undocumented high button MouseDragged event
+        case 27:        // undocumented high button MouseDragged event
             ev.type=NSMouseMoved;
             break;
         case NSSystemDefined:
-            if(([anEvent subtype]==7) && ([anEvent data1] & 1))
+            if (![anEvent subtype]==7)
+                return NO; // we only use multibutton mouse events
+            if ([anEvent data1] & 1)
                 return NO; // skip mouse button 1 events
-            if(mouseState==[anEvent data2])
+            if (mouseState==[anEvent data2])
                 return NO; // ignore double events
             ev.data.compound.subType=[anEvent subtype];
             ev.data.compound.misc.L[0]=[anEvent data1];
@@ -128,6 +132,10 @@ extern void ShowMenuBar(void);
         case NSFlagsChanged:
             ev.data.key.keyCode = [anEvent keyCode];
             break;
+        case 25:        // undocumented MouseDown
+        case 26:        // undocumented MouseUp
+            // Hide these from AppKit to avoid its log messages
+            return YES;
         default:
             return NO;
     }
@@ -164,7 +172,7 @@ extern void ShowMenuBar(void);
         char xinitrcbuf[PATH_MAX];
         NSString *path = [NSString stringWithCString:XPATH(xinit)];
         NSString *server = [NSString stringWithCString:XPATH(XDarwinStartup)];
-        NSString *client;
+        NSString *client, *displayName;
         BOOL hasClient = YES;
         NSArray *args;
 
@@ -185,6 +193,9 @@ extern void ShowMenuBar(void);
         [Xserver append:@":" toEnv:@"PATH"];
         [Xserver append:@XSTRPATH(XBINDIR) toEnv:@"PATH"];
 
+        displayName = [NSString localizedStringWithFormat:@":%d",
+                                [Preferences display]];
+
         // Find the client init file to use
         snprintf(xinitrcbuf, PATH_MAX, "%s/.xinitrc", home);
         if (access(xinitrcbuf, F_OK)) {
@@ -195,9 +206,11 @@ extern void ShowMenuBar(void);
         }
         if (hasClient) {
             client = [NSString stringWithCString:xinitrcbuf];
-            args = [NSArray arrayWithObjects:client, @"--", server, @"-idle", nil];
+            args = [NSArray arrayWithObjects:client, @"--", server,
+                            displayName, @"-idle", nil];
         } else {
-            args = [NSArray arrayWithObjects:@"--", server, @"-idle", nil];
+            args = [NSArray arrayWithObjects:@"--", server, displayName,
+                            @"-idle", nil];
         }
 
         // Launch a new task to run start X clients
@@ -207,12 +220,16 @@ extern void ShowMenuBar(void);
     // Make sure the menu bar gets drawn
     [NSApp setWindowsNeedUpdate:YES];
 
+    // Show the X switch window if not using dock icon switching
+    if (![Preferences dockSwitch])
+        [switchWindow orderFront:nil];
+
     // Display the help splash screen or show the X server
     if ([Preferences startupHelp]) {
-        [helpWindow makeKeyAndOrderFront:self];
+        [helpWindow makeKeyAndOrderFront:nil];
     } else {
         ShowMenuBar();
-        [self closeHelpAndShow:self];
+        [self closeHelpAndShow:nil];
     }
 }
 
@@ -225,7 +242,7 @@ extern void ShowMenuBar(void);
     serverVisible = NO;
     [serverLock unlock];
     [pool release];
-    [signalMessage sendBeforeDate:[NSDate distantPast]];
+    QuartzMessageMainThread(kQuartzServerDied);
 }
 
 // Close the help splash screen and show the X server
@@ -241,6 +258,11 @@ extern void ShowMenuBar(void);
     serverVisible = YES;
     [self sendShowHide:YES];
     [NSApp activateIgnoringOtherApps:YES];
+}
+
+// Show the X server when sent message from GUI
+- (IBAction)showAction:(id)sender {
+    [self sendShowHide:YES];
 }
 
 // Show or hide the X server
@@ -286,9 +308,10 @@ extern void ShowMenuBar(void);
     ev.type = NX_APPDEFINED;
 
     if (show) {
+        QuartzCapture();
+        HideMenuBar();
         ev.data.compound.subType = kXDarwinShow;
         [self sendNXEvent:&ev];
-        HideMenuBar();
 
         // inform the X server of the current modifier state
         ev.flags = [[NSApp currentEvent] modifierFlags];
@@ -336,16 +359,29 @@ extern void ShowMenuBar(void);
     // FIXME: handle bad writes better?
 }
 
-// Handle message that X server thread is finished
+// Handle messages from the X server thread
 - (void)handlePortMessage:(NSPortMessage *)portMessage {
-    if (appQuitting) {
-        // If we quit before the clients start, they may sit and wait
-        // for the X server to start. Kill them instead.
-        if ([clientTask isRunning])
-            [clientTask terminate];
-        [NSApp replyToApplicationShouldTerminate:YES];
-    } else {
-        [NSApp terminate:nil];	// quit if we aren't already
+    unsigned msg = [portMessage msgid];
+
+    switch(msg) {
+        case kQuartzServerHidden:
+            // FIXME: This hack is necessary (but not completely effective)
+            // since Mac OS X 10.0.2
+            [NSCursor unhide];
+            break;
+        case kQuartzServerDied:
+            if (appQuitting) {
+                // If we quit before the clients start, they may sit and wait
+                // for the X server to start. Kill them instead.
+                if ([clientTask isRunning])
+                    [clientTask terminate];
+                [NSApp replyToApplicationShouldTerminate:YES];
+            } else {
+                [NSApp terminate:nil];	// quit if we aren't already
+            }
+            break;
+        default:
+            NSLog(@"Unknown message from server thread.");
     }
 }
 
@@ -365,7 +401,9 @@ extern void ShowMenuBar(void);
 
 // Called when the user clicks the application icon, but not when Cmd-Tab is used
 - (BOOL)applicationShouldHandleReopen:(NSApplication *)theApplication hasVisibleWindows:(BOOL)flag {
-    [self show];
+    if ([Preferences dockSwitch]) {
+        [self show];
+    }
     return NO;
 }
 
@@ -378,3 +416,11 @@ extern void ShowMenuBar(void);
 }
 
 @end
+
+// Send a message to the main thread, which calls handlePortMessage in
+// response. Must only be called from the X server thread because
+// NSPort is not thread safe.
+void QuartzMessageMainThread(unsigned msg) {
+    [signalMessage setMsgid:msg];
+    [signalMessage sendBeforeDate:[NSDate distantPast]];
+}

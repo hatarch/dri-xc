@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/savage/savage_vbe.c,v 1.6 2001/04/19 14:07:05 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/savage/savage_vbe.c,v 1.9 2001/05/19 02:05:55 dawes Exp $ */
 
 #include "savage_driver.h"
 #include "savage_vbe.h"
@@ -13,9 +13,7 @@
 #endif
 #define L_ADD(x)  (B_O32(x) & 0xffff) + ((B_O32(x) >> 12) & 0xffff00)
 
-#if 0
 Bool vbeModeInit( vbeInfoPtr, int );
-#endif
 
 static void
 SavageClearVM86Regs( xf86Int10InfoPtr pInt )
@@ -63,7 +61,7 @@ SavageSetVESAMode( SavagePtr psav, int n, int Refresh )
 	    ErrorF("Set video mode failed\n");
 	}
     }
-#if 0
+#ifdef XFree86LOADER
     else
     {
 	if( !vbeModeInit( psav->pVbe, n ) )

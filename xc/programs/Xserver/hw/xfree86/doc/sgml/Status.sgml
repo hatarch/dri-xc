@@ -6,10 +6,10 @@
 
 <title>Driver Status for XFree86&trade; &relvers;
 <author>The XFree86 Project, Inc
-<date>4 December 2000
+<date>1 June 2001
 
 <ident>
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/Status.sgml,v 1.29 2001/04/04 01:34:18 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/Status.sgml,v 1.29.2.2 2001/06/01 18:09:49 dawes Exp $
 </ident>
 
 <abstract>
@@ -18,7 +18,7 @@ This document provides information about the status of the driver and
 hardware support in XFree86 &relvers; compared with that in XFree86
 &legacyvers;.  Please send updates for this document to
 <email>fixes@xfree86.org</email>.  Please do not send requests for
-information or support to that address.
+information or support to that address (they will not be answered).
 
 </abstract>
 
@@ -157,7 +157,7 @@ other architectures known to work on (e.g., Alpha, PPC), etc.
 	All chips supported in &legacyvers; are supported in &relvers;
 	except for Mach8 and some old Mach32 chips.  The support in
 	&relvers; is, however, unaccelerated for all chips except the
-	Mach64, Rage and Rage 128 variants.
+	Mach64, Rage, Rage 128 and Radeon variants.
 
 </descrip>
 

@@ -27,23 +27,25 @@
  *
  * Authors:	Harold L Hunt II
  */
-/* $XFree86: xc/programs/Xserver/hw/xwin/winmisc.c,v 1.2 2001/04/18 17:14:06 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xwin/winmisc.c,v 1.3 2001/05/02 00:45:26 alanh Exp $ */
 
 #include "win.h"
 
 /* See Porting Layer Definition - p. 33 */
-/* Called by clients, returns the best size for a cursor, tile, or
-   stipple, specified by class (sometimes called kind) */
+/*
+ * Called by clients, returns the best size for a cursor, tile, or
+ * stipple, specified by class (sometimes called kind)
+ */
 void
 winQueryBestSizeNativeGDI (int class, unsigned short *pWidth,
 			   unsigned short *pHeight, ScreenPtr pScreen)
 {
-  fprintf (stderr, "winQueryBestSize()\n");
+  ErrorF ("winQueryBestSize()\n");
 }
 
 /*
-  Count the number of one bits in a color mask.
-*/
+ * Count the number of one bits in a color mask.
+ */
 CARD8
 winCountBits (DWORD dw)
 {
