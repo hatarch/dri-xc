@@ -1,0 +1,27 @@
+Initial work on the DRI driver for the ATI Rage Pro chipset.
+
+This will be non-functional for a while, but I want to be able to check
+stuff into CVS as I progress.  Basic client-side 3D functionality is
+close to finished and will appear when I have the time.  Other things
+like interactions with the DRI won't appear until much later.  All DMA
+will be handled by the kernel module, and also won't appear until much
+later - ie. with the rest of the kernel module.
+
+Basic architecture will be similar to the other DRI drivers, and will
+bear little resemblance to the Utah-GLX driver.  In fact, very little of
+the Utah-GLX driver will be used, perhaps only the texture blitting code
+and a few other minor bits.  State management will be very different
+(although I may implement the monolithic stuff so this is a good
+starting point for other driver efforts, much like the Utah-GLX Rage Pro
+driver), there will be a fastpath, there will be parameterized triangle
+functions - all in all, it should be a much more mature driver than the
+Utah-GLX one, and thus better performing.
+
+Currently, this branch isn't really useful.  It won't even compile, as
+I'm not going to provide Makefiles until the 2D driver and kernel module
+work has at least started.  However, those interested can feel free to
+check out the code and monitor my progress (and, I guess, keep emailing
+me to ask when it will be done).
+
+Gareth Hughes
+August 2000
