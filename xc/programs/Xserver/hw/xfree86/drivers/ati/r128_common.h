@@ -67,9 +67,9 @@
 #define DRM_R128_FULLSCREEN     0x10
 #define DRM_R128_CLEAR2         0x11
 
-#define DRM_R128_FRONT		0x1
-#define DRM_R128_BACK		0x2
-#define DRM_R128_DEPTH		0x4
+#define DRM_R128_FRONT_BUFFER	0x1
+#define DRM_R128_BACK_BUFFER	0x2
+#define DRM_R128_DEPTH_BUFFER	0x4
 
 typedef struct {
    enum {
