@@ -45,7 +45,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "X86/common_x86_asm.h"
 #endif
 
-#define R128_DATE	"20010101"
+#define R128_DATE	"20010124"
 
 
 /* Return the width and height of the current color buffer.
@@ -86,16 +86,20 @@ static const GLubyte *r128DDGetString( GLcontext *ctx, GLenum name )
 
       /* Append any AGP-specific information.
        */
-      switch ( rmesa->r128Screen->AGPMode ) {
-      case 1:
-	 strncat( buffer, " AGP 1x", 7 );
-	 break;
-      case 2:
-	 strncat( buffer, " AGP 2x", 7 );
-	 break;
-      case 4:
-	 strncat( buffer, " AGP 4x", 7 );
-	 break;
+      if ( !rmesa->r128Screen->IsPCI ) {
+	 switch ( rmesa->r128Screen->AGPMode ) {
+	 case 1:
+	    strncat( buffer, " AGP 1x", 7 );
+	    break;
+	 case 2:
+	    strncat( buffer, " AGP 2x", 7 );
+	    break;
+	 case 4:
+	    strncat( buffer, " AGP 4x", 7 );
+	    break;
+	 }
+      } else {
+	 strncat( buffer, " PCI", 4 );
       }
 
       /* Append any CPU-specific information.
@@ -103,6 +107,11 @@ static const GLubyte *r128DDGetString( GLcontext *ctx, GLenum name )
 #ifdef USE_X86_ASM
       if ( gl_x86_cpu_features ) {
 	 strncat( buffer, " x86", 4 );
+      }
+#endif
+#ifdef USE_MMX_ASM
+      if ( cpu_has_mmx ) {
+	 strncat( buffer, "/MMX", 4 );
       }
 #endif
 #ifdef USE_3DNOW_ASM
