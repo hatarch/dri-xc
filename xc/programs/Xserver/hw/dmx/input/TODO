@@ -1,18 +1,36 @@
-Thu Feb 28 11:16:40 2002
+Thu Apr 18 22:57:47 2002r
 
 1) If the input is from the backend that is not in the upper-left
    corner, and -noshadowfb, then the first mouse movement may not be as
    desired.  This will probably be handled in the cursor initialization
    code for -noshdowfb.
 
-2) When using -noshadowfb, the cursor does not appear to be movable
-   within about 7 pixels of the left edge of the screen.  This happens
-   because of the underlying backend X server, and is not a bug in Xdmx.
-
-3) xmodmap and xset should work as expected -- only some functions
+2) xmodmap and xset should work as expected -- only some functions
    currently work.  For example, xmodmap on the mouse buttons does not
-   work in local mode.
+   work in local mode.  The beep does not have the correct pitch and
+   duration.
 
-4) Allow multiple -inputfrom command line options to work as expected.
+3) Allow multiple -inputfrom command line options to work as expected.
    Currently, only one kind of each input is allowed, and multiple kinds
    of input can "fight" each other.
+
+4) When there are "empty" areas in the virtual screen (i.e., areas that
+   have no back end screen associated with them, either because of gaps
+   or because of a mixture of different sized backends), then the cursor
+   doesn't move as expected when moving off the current screen.
+   Associated problems:
+        a) the fine-grain cursor doesn't work with "empty" areas
+        b) the cursor can't move off a screen that is an "island"
+   Planned fix: reimplement cursor input such that global coordinates
+   are passed up from the individual drivers and the high-level code
+   determines which screens the cursor is on (if any) and sends events
+   based on that information.  This should improve #3 and #1.
+
+5) When screens overlap, only one cursor is displayed for the overlapped
+   region.  This will be fixed along with #4.
+
+6) The input code has not yet been audited for memory leaks.
+
+7) Make the configuration file be re-read on server regeneration.  This
+   requires caching the command line parameters and re-initializing
+   dmxScreens and dmxInputs in InitOutput.
