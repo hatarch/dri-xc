@@ -729,7 +729,7 @@ tdfxDDTexImage2D(GLcontext * ctx, GLenum target, GLint level,
                  GLboolean * retainInternalCopy)
 {
     tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-    const GLboolean allow32bpt = (ctx->Visual->RedBits >= 8);
+    const GLboolean allow32bpt = 0/*TDFX_IS_NAPALM(fxMesa);*/;
     GrTextureFormat_t gldformat;
     tdfxTexInfo *ti;
     tdfxMipMapLevel *mml;
@@ -1108,7 +1108,7 @@ tdfxDDCompressedTexImage2D( GLcontext *ctx, GLenum target,
                             GLboolean *retainInternalCopy)
 {
     tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-    const GLboolean allow32bpt = fxMesa->haveHwStencil;
+    const GLboolean allow32bpt = 0;/*TDFX_IS_NAPALM(fxMesa);*/
     GrTextureFormat_t gldformat;
     tdfxTexInfo *ti;
     tdfxMipMapLevel *mml;
