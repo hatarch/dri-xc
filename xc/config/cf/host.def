@@ -69,7 +69,7 @@
  */
 /* #define ProjectRoot /usr/X11R6-DRI */
 
-#define UsrLibDir /usr/X11R6/lib
+/* #define UsrLibDir /usr/X11R6/lib */
 
 /* Optionally turn this on to force the kernel modules to build */
 /* #define BuildXF86DRM YES */
