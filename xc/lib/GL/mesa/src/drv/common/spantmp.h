@@ -5,6 +5,7 @@
 #ifndef HW_WRITE_LOCK
 #define HW_WRITE_LOCK()		HW_LOCK()
 #endif
+
 #ifndef HW_WRITE_UNLOCK
 #define HW_WRITE_UNLOCK()	HW_UNLOCK()
 #endif
@@ -12,9 +13,19 @@
 #ifndef HW_READ_LOCK
 #define HW_READ_LOCK()		HW_LOCK()
 #endif
+
 #ifndef HW_READ_UNLOCK
 #define HW_READ_UNLOCK()	HW_UNLOCK()
 #endif
+
+#ifndef HW_READ_CLIPLOOP
+#define HW_READ_CLIPLOOP()	HW_CLIPLOOP()
+#endif
+
+#ifndef HW_WRITE_CLIPLOOP
+#define HW_WRITE_CLIPLOOP()	HW_CLIPLOOP()
+#endif
+
 
 static void TAG(WriteRGBASpan)( const GLcontext *ctx,
 				GLuint n, GLint x, GLint y,
@@ -29,8 +40,7 @@ static void TAG(WriteRGBASpan)( const GLcontext *ctx,
 
 	 y = Y_FLIP(y);
 
-
-	 HW_CLIPLOOP()
+	 HW_WRITE_CLIPLOOP()
 	    {
 	       GLint i = 0;
 	       CLIPSPAN(x,y,n,x1,n1,i);
@@ -72,7 +82,7 @@ static void TAG(WriteRGBSpan)( const GLcontext *ctx,
 
 	 y = Y_FLIP(y);
 
-	 HW_CLIPLOOP()
+	 HW_WRITE_CLIPLOOP()
 	    {
 	       GLint i = 0;
 	       CLIPSPAN(x,y,n,x1,n1,i);
@@ -111,7 +121,7 @@ static void TAG(WriteRGBAPixels)( const GLcontext *ctx,
 
 	 if (DBG) fprintf(stderr, "WriteRGBAPixels\n");
 
-	 HW_CLIPLOOP()
+	 HW_WRITE_CLIPLOOP()
 	    {
 	       for (i=0;i<n;i++)
 	       {
@@ -145,7 +155,7 @@ static void TAG(WriteMonoRGBASpan)( const GLcontext *ctx,
 
 	 if (DBG) fprintf(stderr, "WriteMonoRGBASpan\n");
 
-	 HW_CLIPLOOP()
+	 HW_WRITE_CLIPLOOP()
 	    {
 	       GLint i = 0;
 	       CLIPSPAN(x,y,n,x1,n1,i);
@@ -172,7 +182,7 @@ static void TAG(WriteMonoRGBAPixels)( const GLcontext *ctx,
 
 	 if (DBG) fprintf(stderr, "WriteMonoRGBAPixels\n");
 
-	 HW_CLIPLOOP()
+	 HW_WRITE_CLIPLOOP()
 	    {
 	       for (i=0;i<n;i++)
 		  if (mask[i]) {
@@ -185,7 +195,6 @@ static void TAG(WriteMonoRGBAPixels)( const GLcontext *ctx,
       }
    HW_WRITE_UNLOCK();
 }
-
 
 
 static void TAG(ReadRGBASpan)( const GLcontext *ctx,
@@ -201,17 +210,18 @@ static void TAG(ReadRGBASpan)( const GLcontext *ctx,
 
 	 if (DBG) fprintf(stderr, "ReadRGBASpan\n");
 
-	 HW_CLIPLOOP()
+	 HW_READ_CLIPLOOP()
 	    {
 	       GLint i = 0;
 	       CLIPSPAN(x,y,n,x1,n1,i);
 	       for (;n1>0;i++,x1++,n1--)
 		  READ_RGBA( rgba[i], x1, y );
 	    }
-	 HW_ENDCLIPLOOP();
+         HW_ENDCLIPLOOP();
       }
    HW_READ_UNLOCK();
 }
+
 
 static void TAG(ReadRGBAPixels)( const GLcontext *ctx,
 				 GLuint n, const GLint x[], const GLint y[],
@@ -224,7 +234,7 @@ static void TAG(ReadRGBAPixels)( const GLcontext *ctx,
 
 	 if (DBG) fprintf(stderr, "ReadRGBAPixels\n");
 
-	 HW_CLIPLOOP()
+	 HW_READ_CLIPLOOP()
 	    {
 	       for (i=0;i<n;i++)
 		  if (mask[i]) {

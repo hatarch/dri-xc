@@ -59,18 +59,26 @@
 		   GR_ORIGIN_UPPER_LEFT, FXFALSE, &info ) )		\
    {
 
+#define HW_WRITE_UNLOCK()						\
+      grLfbUnlock( GR_LFB_WRITE_ONLY, fxMesa->DrawBuffer );		\
+   }	
+
+
 #define HW_READ_LOCK()							\
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);				\
    GrLfbInfo_t info;							\
    FLUSH_BATCH( fxMesa );						\
-   UNLOCK_HARDWARE( fxMesa );						\
-   LOCK_HARDWARE( fxMesa );						\
    info.size = sizeof(GrLfbInfo_t);					\
    if ( grLfbLock( GR_LFB_READ_ONLY, fxMesa->ReadBuffer, LFB_MODE,	\
 		   GR_ORIGIN_UPPER_LEFT, FXFALSE, &info ) )		\
    {
 
-#define HW_CLIPLOOP()							\
+#define HW_READ_UNLOCK()						\
+      grLfbUnlock( GR_LFB_READ_ONLY, fxMesa->ReadBuffer );		\
+   }	
+
+
+#define HW_WRITE_CLIPLOOP()						\
       do {								\
          int _nc = fxMesa->numClipRects;				\
          while (_nc--) {						\
@@ -79,17 +87,21 @@
 	    int maxx = fxMesa->pClipRects[_nc].x2 - fxMesa->x_offset;	\
 	    int maxy = fxMesa->pClipRects[_nc].y2 - fxMesa->y_offset;
 
+#define HW_READ_CLIPLOOP()						\
+      do {								\
+         const __DRIdrawablePrivate *dPriv = fxMesa->driDrawable;	\
+         XF86DRIClipRectPtr rect = dPriv->pClipRects;			\
+         int _nc = dPriv->numClipRects;					\
+         while (_nc--) {						\
+            const int minx = rect->x1 - fxMesa->x_offset;		\
+            const int miny = rect->y1 - fxMesa->y_offset;		\
+            const int maxx = rect->x2 - fxMesa->x_offset;		\
+            const int maxy = rect->y2 - fxMesa->y_offset;		\
+            rect++;
+
 #define HW_ENDCLIPLOOP()						\
 	 }								\
       } while (0)
-
-#define HW_WRITE_UNLOCK()						\
-      grLfbUnlock( GR_LFB_WRITE_ONLY, fxMesa->DrawBuffer );		\
-   }	
-
-#define HW_READ_UNLOCK()						\
-      grLfbUnlock( GR_LFB_READ_ONLY, fxMesa->ReadBuffer );		\
-   }	
 
 
 
