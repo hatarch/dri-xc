@@ -53,7 +53,7 @@
 extern char dispatchException;
 static int  dmxGlobalX, dmxGlobalY; /* Global cursor position */
 
-#define DMX_EVENTS_DEBUG 2
+#define DMX_EVENTS_DEBUG 0
 
 static int dmxApplyFunctions(DMXInputInfo *dmxInput, DMXFunctionType f)
 {
