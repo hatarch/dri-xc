@@ -542,6 +542,7 @@ static Bool R128GetPLLParameters(ScrnInfoPtr pScrn)
     CARD16        bios_header;
     CARD16        pll_info_block;
 
+
     if (!info->VBIOS) {
 	xf86DrvMsg(pScrn->scrnIndex, X_WARNING,
 		   "Video BIOS not detected, using default PLL parameters!\n");
@@ -673,7 +674,6 @@ static Bool R128PreInitVisual(ScrnInfoPtr pScrn)
     if (!xf86SetDepthBpp(pScrn, 8, 8, 8, (Support24bppFb
 					  | Support32bppFb
 					  | SupportConvert32to24
-					  | PreferConvert32to24
 					  )))
 	return FALSE;
 
@@ -876,6 +876,7 @@ static Bool R128PreInitConfig(ScrnInfoPtr pScrn)
     else
 	pScrn->videoRam      = INREG(R128_CONFIG_MEMSIZE) / 1024;
     info->MemCntl            = INREG(R128_MEM_CNTL);
+
     info->BusCntl            = INREG(R128_BUS_CNTL);
     R128MMIO                 = NULL;
     R128UnmapMMIO(pScrn);
