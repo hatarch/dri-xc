@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_fastpath.c,v 1.2 2000/08/25 13:42:28 dawes Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_fastpath.c,v 1.4 2000/12/04 19:21:46 dawes Exp $ */
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
@@ -70,7 +70,7 @@ struct r128_fast_tab {
 #define RENDER_POINTS(start, count)					\
 do {									\
    GLuint e;								\
-   for (e = start; e <= count; e++)					\
+   for (e = start; e < count; e++)					\
       POINT(elt[e]);							\
 } while (0)
 
@@ -109,18 +109,6 @@ do {									\
 
 #define TAG(x) r128_##x##_smooth_indirect
 #include "render_tmp.h"
-
-
-#define R128_CCE_VC_CNTL_PRIM_TYPE_NONE          0x00000000
-#define R128_CCE_VC_CNTL_PRIM_TYPE_POINT         0x00000001
-#define R128_CCE_VC_CNTL_PRIM_TYPE_LINE          0x00000002
-#define R128_CCE_VC_CNTL_PRIM_TYPE_POLY_LINE     0x00000003
-
-#define R128_CCE_VC_CNTL_PRIM_TYPE_TRI_LIST      0x00000004
-#define R128_CCE_VC_CNTL_PRIM_TYPE_TRI_FAN       0x00000005
-#define R128_CCE_VC_CNTL_PRIM_TYPE_TRI_STRIP     0x00000006
-#define R128_CCE_VC_CNTL_PRIM_TYPE_TRI_TYPE2     0x00000007
-
 
 
 
@@ -375,6 +363,7 @@ do {									 \
 #include "render_tmp.h"
 
 
+
 /* Pack rgba and/or texture into the remaining half of a 32 byte vertex.
  */
 #define CLIP_UBYTE_COLOR	4
@@ -508,7 +497,6 @@ void r128DDFastPath( struct vertex_buffer *VB )
 
    gl_prepare_arrays_cva( VB );   /* still need this */
 
-#if 0
    if ( ( gl_reduce_prim[prim] == GL_TRIANGLES ) &&
 	( VB->Count < (R128_BUFFER_SIZE / (10 * sizeof(GLuint))) ) &&
 	( ctx->ModelProjectMatrix.flags & (MAT_FLAG_GENERAL|
@@ -517,7 +505,6 @@ void r128DDFastPath( struct vertex_buffer *VB )
       r128DDEltPath( VB );
       return;
    }
-#endif
 
    /* Reserve enough space for the pathological case */
    if ( VB->EltPtr->count * 12 > R128_DRIVER_DATA(VB)->size ) {

@@ -1,6 +1,6 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/r128_sarea.h,v 1.1 2000/11/02 16:55:38 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/r128_sarea.h,v 1.5 2000/12/15 22:48:43 dawes Exp $ */
 /*
- * Copyright 1999, 2000 ATI Technologies Inc., Markham, Ontario, 
+ * Copyright 1999, 2000 ATI Technologies Inc., Markham, Ontario,
  *                      Precision Insight, Inc., Cedar Park, Texas, and
  *                      VA Linux Systems Inc., Fremont, California.
  *
@@ -21,7 +21,7 @@
  * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
  * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
  * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
- * NON-INFRINGEMENT. IN NO EVENT SHALL ATI, PRECISION INSIGHT, VA LINUX
+ * NON-INFRINGEMENT.  IN NO EVENT SHALL ATI, PRECISION INSIGHT, VA LINUX
  * SYSTEMS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM, DAMAGES OR
  * OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
  * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
@@ -31,18 +31,23 @@
 /*
  * Authors:
  *   Kevin E. Martin <martin@valinux.com>
+ *   Gareth Hughes <gareth@valinux.com>
  *
  */
 
 #ifndef _R128_SAREA_H_
 #define _R128_SAREA_H_
 
+#include "Xmd.h"
+
 /* WARNING: If you change any of these defines, make sure to change the
- * defines in the kernel file (r128_drm.h) */
+ * defines in the kernel file (r128_drm.h)
+ */
 #ifndef __R128_SAREA_DEFINES__
 #define __R128_SAREA_DEFINES__
 
-/* What needs to be changed for the current vertex buffer?  */
+/* What needs to be changed for the current vertex buffer?
+ */
 #define R128_UPLOAD_CONTEXT		0x001
 #define R128_UPLOAD_SETUP		0x002
 #define R128_UPLOAD_TEX0		0x004
@@ -60,7 +65,8 @@
 #define R128_BACK			0x2
 #define R128_DEPTH			0x4
 
-/* Primitive types */
+/* Primitive types
+ */
 #define R128_POINTS			0x1
 #define R128_LINES			0x2
 #define R128_LINE_STRIP			0x3
@@ -68,26 +74,30 @@
 #define R128_TRIANGLE_FAN		0x5
 #define R128_TRIANGLE_STRIP		0x6
 
-/* Vertex/indirect buffer size */
+/* Vertex/indirect buffer size
+ */
 #if 1
 #define R128_BUFFER_SIZE		16384
 #else
 #define R128_BUFFER_SIZE		(128 * 1024)
 #endif
 
-/* Byte offsets for indirect buffer data */
+/* Byte offsets for indirect buffer data
+ */
 #define R128_INDEX_PRIM_OFFSET		20
 #define R128_HOSTDATA_BLIT_OFFSET	32
 
-/* Keep these small for testing */
+/* Keep these small for testing
+ */
 #define R128_NR_SAREA_CLIPRECTS		12
 
 /* There are 2 heaps (local/AGP).  Each region within a heap is a
-   minimum of 64k, and there are at most 64 of them per heap. */
+ * minimum of 64k, and there are at most 64 of them per heap.
+ */
 #define R128_LOCAL_TEX_HEAP		0
 #define R128_AGP_TEX_HEAP		1
 #define R128_NR_TEX_HEAPS		2
-#define R128_NR_TEX_REGIONS		16
+#define R128_NR_TEX_REGIONS		64
 #define R128_LOG_TEX_GRANULARITY	16
 
 #define R128_NR_CONTEXT_REGS		12
@@ -97,46 +107,47 @@
 
 typedef struct {
     /* Context state - can be written in one large chunk */
-    unsigned long dst_pitch_offset_c;
-    unsigned long dp_gui_master_cntl_c;
-    unsigned long sc_top_left_c;
-    unsigned long sc_bottom_right_c;
-    unsigned long z_offset_c;
-    unsigned long z_pitch_c;
-    unsigned long z_sten_cntl_c;
-    unsigned long tex_cntl_c;
-    unsigned long misc_3d_state_cntl_reg;
-    unsigned long texture_clr_cmp_clr_c;
-    unsigned long texture_clr_cmp_msk_c;
-    unsigned long fog_color_c;
+    unsigned int dst_pitch_offset_c;
+    unsigned int dp_gui_master_cntl_c;
+    unsigned int sc_top_left_c;
+    unsigned int sc_bottom_right_c;
+    unsigned int z_offset_c;
+    unsigned int z_pitch_c;
+    unsigned int z_sten_cntl_c;
+    unsigned int tex_cntl_c;
+    unsigned int misc_3d_state_cntl_reg;
+    unsigned int texture_clr_cmp_clr_c;
+    unsigned int texture_clr_cmp_msk_c;
+    unsigned int fog_color_c;
 
     /* Texture state */
-    unsigned long tex_size_pitch_c;
-    unsigned long constant_color_c;
+    unsigned int tex_size_pitch_c;
+    unsigned int constant_color_c;
 
     /* Setup state */
-    unsigned long pm4_vc_fpu_setup;
-    unsigned long setup_cntl;
+    unsigned int pm4_vc_fpu_setup;
+    unsigned int setup_cntl;
 
     /* Mask state */
-    unsigned long dp_write_mask;
-    unsigned long sten_ref_mask_c;
-    unsigned long plane_3d_mask_c;
+    unsigned int dp_write_mask;
+    unsigned int sten_ref_mask_c;
+    unsigned int plane_3d_mask_c;
 
     /* Window state */
-    unsigned long window_xy_offset;
+    unsigned int window_xy_offset;
 
     /* Core state */
-    unsigned long scale_3d_cntl;
+    unsigned int scale_3d_cntl;
 } r128_context_regs_t;
 
-/* Setup registers for each texture unit */
+/* Setup registers for each texture unit
+ */
 typedef struct {
-    unsigned long tex_cntl;
-    unsigned long tex_combine_cntl;
-    unsigned long tex_size_pitch;
-    unsigned long tex_offset[R128_TEX_MAXLEVELS];
-    unsigned long tex_border_color;
+    unsigned int tex_cntl;
+    unsigned int tex_combine_cntl;
+    unsigned int tex_size_pitch;
+    unsigned int tex_offset[R128_TEX_MAXLEVELS];
+    unsigned int tex_border_color;
 } r128_texture_regs_t;
 
 typedef struct {
@@ -155,11 +166,13 @@ typedef struct {
     unsigned int	vertsize;
     unsigned int	vc_format;
 
-    /* The current cliprects, or a subset thereof */
+    /* The current cliprects, or a subset thereof.
+     */
     XF86DRIClipRectRec	boxes[R128_NR_SAREA_CLIPRECTS];
     unsigned int	nbox;
 
-    /* Counters for throttling of rendering clients */
+    /* Counters for throttling of rendering clients.
+     */
     unsigned int	last_frame;
     unsigned int	last_dispatch;
 

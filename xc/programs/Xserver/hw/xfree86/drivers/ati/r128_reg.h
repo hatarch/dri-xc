@@ -1,6 +1,6 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/r128_reg.h,v 1.1 2000/11/02 16:55:37 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/r128_reg.h,v 1.6 2000/12/12 17:17:13 dawes Exp $ */
 /*
- * Copyright 1999, 2000 ATI Technologies Inc., Markham, Ontario, 
+ * Copyright 1999, 2000 ATI Technologies Inc., Markham, Ontario,
  *                      Precision Insight, Inc., Cedar Park, Texas, and
  *                      VA Linux Systems Inc., Fremont, California.
  *
@@ -21,7 +21,7 @@
  * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
  * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
  * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
- * NON-INFRINGEMENT. IN NO EVENT SHALL ATI, PRECISION INSIGHT, VA LINUX
+ * NON-INFRINGEMENT.  IN NO EVENT SHALL ATI, PRECISION INSIGHT, VA LINUX
  * SYSTEMS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM, DAMAGES OR
  * OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
  * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
@@ -32,6 +32,7 @@
  * Authors:
  *   Rickard E. Faith <faith@valinux.com>
  *   Kevin E. Martin <martin@valinux.com>
+ *   Gareth Hughes <gareth@valinux.com>
  *
  * References:
  *
@@ -46,7 +47,9 @@
 
 #ifndef _R128_REG_H_
 #define _R128_REG_H_
-#include <compiler.h>
+
+#include "xf86_ansic.h"
+#include "compiler.h"
 
 				/* Memory mapped register access macros */
 #define INREG8(addr)        MMIO_IN8(R128MMIO, addr)
@@ -285,6 +288,8 @@
 #define R128_CONFIG_APER_SIZE             0x0108
 #define R128_CONFIG_BONDS                 0x00e8
 #define R128_CONFIG_CNTL                  0x00e0
+#       define APER_0_BIG_ENDIAN_16BPP_SWAP (1 << 0)
+#       define APER_0_BIG_ENDIAN_32BPP_SWAP (2 << 0)
 #define R128_CONFIG_MEMSIZE               0x00f8
 #define R128_CONFIG_MEMSIZE_EMBEDDED      0x0114
 #define R128_CONFIG_REG_1_BASE            0x010c
@@ -509,6 +514,7 @@
 #define R128_DST_PITCH_OFFSET             0x142c
 #define R128_DST_PITCH_OFFSET_C           0x1c80
 #       define R128_PITCH_SHIFT               21
+#       define R128_DST_TILE                 (1 << 31)
 #define R128_DST_WIDTH                    0x140c
 #define R128_DST_WIDTH_HEIGHT             0x1598
 #define R128_DST_WIDTH_X                  0x1588
@@ -1093,6 +1099,7 @@
 
 #define R128_Z_OFFSET_C                   0x1c90
 #define R128_Z_PITCH_C                    0x1c94
+#       define R128_Z_TILE                    (1 << 16)
 #define R128_Z_STEN_CNTL_C                0x1c98
 #       define R128_Z_PIX_WIDTH_16            (0 <<  1)
 #       define R128_Z_PIX_WIDTH_24            (1 <<  1)

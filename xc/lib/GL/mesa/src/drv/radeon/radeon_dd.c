@@ -46,7 +46,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "X86/common_x86_asm.h"
 #endif
 
-#define RADEON_DATE	"20001106"
+#define RADEON_DATE	"20001223"
 
 /* Return the current color buffer size */
 static void radeonDDGetBufferSize( GLcontext *ctx,

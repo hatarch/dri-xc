@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/parser/Monitor.c,v 1.15 2000/10/24 22:45:10 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/parser/Monitor.c,v 1.18 2000/12/05 19:06:53 paulo Exp $ */
 /* 
  * 
  * Copyright (c) 1997  Metro Link Incorporated
@@ -201,6 +201,7 @@ xf86parseModeLine (void)
 			if (xf86getToken (NULL) != NUMBER)
 				Error (NUMBER_MSG, "Vscan");
 			ptr->ml_vscan = val.num;
+			ptr->ml_flags |= XF86CONF_VSCAN;
 			break;
 		case TT_CUSTOM:
 			ptr->ml_flags |= XF86CONF_CUSTOM;
@@ -345,6 +346,7 @@ xf86parseVerboseMode (void)
 		case VSCAN:
 			if (xf86getToken (NULL) != NUMBER)
 				Error ("Vertical scan count expected", NULL);
+			ptr->ml_flags |= XF86CONF_VSCAN;
 			ptr->ml_vscan = val.num;
 			break;
 		case EOF_TOKEN:
@@ -422,83 +424,71 @@ xf86parseMonitorSection (void)
 		case HORIZSYNC:
 			if (xf86getToken (NULL) != NUMBER)
 				Error (HORIZSYNC_MSG, NULL);
-			ptr->mon_hsync[ptr->mon_n_hsync].lo = val.realnum;
-			if (xf86getToken (NULL) == DASH)
-			{
-				if (xf86getToken (NULL) != NUMBER)
-					Error (HORIZSYNC_MSG, NULL);
-				ptr->mon_hsync[ptr->mon_n_hsync].hi = val.realnum;
-			}
-			else
-			{
-				xf86unGetToken (token);
-				ptr->mon_hsync[ptr->mon_n_hsync].hi =
-					ptr->mon_hsync[ptr->mon_n_hsync].lo;
-			}
-			ptr->mon_n_hsync++;
-			while ((token = xf86getToken (NULL)) == COMMA)
-			{
+			do {
+				ptr->mon_hsync[ptr->mon_n_hsync].lo = val.realnum;
+				switch (token = xf86getToken (NULL))
+				{
+					case COMMA:
+						ptr->mon_hsync[ptr->mon_n_hsync].hi =
+						ptr->mon_hsync[ptr->mon_n_hsync].lo;
+						break;
+					case DASH:
+						if (xf86getToken (NULL) != NUMBER ||
+						    val.realnum < ptr->mon_hsync[ptr->mon_n_hsync].lo)
+							Error (HORIZSYNC_MSG, NULL);
+						ptr->mon_hsync[ptr->mon_n_hsync].hi = val.realnum;
+						break;
+					default:
+						/* We cannot currently know if a '\n' was found,
+						 * or this is a real error
+						 */
+						ptr->mon_hsync[ptr->mon_n_hsync].hi =
+						ptr->mon_hsync[ptr->mon_n_hsync].lo;
+						ptr->mon_n_hsync++;
+						goto HorizDone;
+				}
 				if (ptr->mon_n_hsync == CONF_MAX_HSYNC)
 					Error ("Sorry. Too many horizontal sync intervals.", NULL);
-				if (xf86getToken (NULL) != NUMBER)
-					Error (HORIZSYNC_MSG, NULL);
-				ptr->mon_hsync[ptr->mon_n_hsync].lo = val.realnum;
-				if (xf86getToken (NULL) == DASH)
-				{
-					if (xf86getToken (NULL) != NUMBER)
-						Error (HORIZSYNC_MSG, NULL);
-					ptr->mon_hsync[ptr->mon_n_hsync].hi = val.realnum;
-				}
-				else
-				{
-					xf86unGetToken (token);
-					ptr->mon_hsync[ptr->mon_n_hsync].hi =
-						ptr->mon_hsync[ptr->mon_n_hsync].lo;
-				}
 				ptr->mon_n_hsync++;
-			}
+			} while ((token = xf86getToken (NULL)) == NUMBER);
+HorizDone:
 			xf86unGetToken (token);
 			break;
+
 		case VERTREFRESH:
 			if (xf86getToken (NULL) != NUMBER)
 				Error (VERTREFRESH_MSG, NULL);
-			ptr->mon_vrefresh[ptr->mon_n_vrefresh].lo = val.realnum;
-			if (xf86getToken (NULL) == DASH)
-			{
-				if (xf86getToken (NULL) != NUMBER)
-					Error (VERTREFRESH_MSG, NULL);
-				ptr->mon_vrefresh[ptr->mon_n_vrefresh].hi = val.realnum;
-			}
-			else
-			{
-				xf86unGetToken (token);
-				ptr->mon_vrefresh[ptr->mon_n_vrefresh].hi =
-					ptr->mon_vrefresh[ptr->mon_n_vrefresh].lo;
-			}
-			ptr->mon_n_vrefresh++;
-			while ((token = xf86getToken (NULL)) == COMMA)
-			{
-				if (ptr->mon_n_vrefresh == CONF_MAX_HSYNC)
-					Error ("Sorry. Too many vertical refresh intervals.", NULL);
-				if (xf86getToken (NULL) != NUMBER)
-					Error (VERTREFRESH_MSG, NULL);
+			do {
 				ptr->mon_vrefresh[ptr->mon_n_vrefresh].lo = val.realnum;
-				if (xf86getToken (NULL) == DASH)
+				switch (token = xf86getToken (NULL))
 				{
-					if (xf86getToken (NULL) != NUMBER)
-						Error (VERTREFRESH_MSG, NULL);
-					ptr->mon_vrefresh[ptr->mon_n_vrefresh].hi = val.realnum;
-				}
-				else
-				{
-					xf86unGetToken (token);
-					ptr->mon_vrefresh[ptr->mon_n_vrefresh].hi =
+					case COMMA:
+						ptr->mon_vrefresh[ptr->mon_n_vrefresh].hi =
 						ptr->mon_vrefresh[ptr->mon_n_vrefresh].lo;
+						break;
+					case DASH:
+						if (xf86getToken (NULL) != NUMBER ||
+						    val.realnum < ptr->mon_vrefresh[ptr->mon_n_vrefresh].lo)
+							Error (VERTREFRESH_MSG, NULL);
+						ptr->mon_vrefresh[ptr->mon_n_vrefresh].hi = val.realnum;
+						break;
+					default:
+						/* We cannot currently know if a '\n' was found,
+						 * or this is a real error
+						 */
+						ptr->mon_vrefresh[ptr->mon_n_vrefresh].hi =
+						ptr->mon_vrefresh[ptr->mon_n_vrefresh].lo;
+						ptr->mon_n_vrefresh++;
+						goto VertDone;
 				}
+				if (ptr->mon_n_vrefresh == CONF_MAX_VREFRESH)
+					Error ("Sorry. Too many vertical refresh intervals.", NULL);
 				ptr->mon_n_vrefresh++;
-			}
+			} while ((token = xf86getToken (NULL)) == NUMBER);
+VertDone:
 			xf86unGetToken (token);
 			break;
+
 		case GAMMA:
 			if( xf86getToken (NULL) != NUMBER )
 			{
@@ -634,10 +624,12 @@ xf86printMonitorSection (FILE * cf, XF86ConfMonitorPtr ptr)
 {
 	int i;
 	XF86ConfModeLinePtr mlptr;
+	XF86ConfModesLinkPtr mptr;
 	XF86OptionPtr optr;
 
 	while (ptr)
 	{
+		mptr = ptr->mon_modes_sect_lst;
 		fprintf (cf, "Section \"Monitor\"\n");
 		if (ptr->mon_comment)
 			fprintf (cf, "\t###          \"%s\"\n", ptr->mon_comment);
@@ -647,6 +639,10 @@ xf86printMonitorSection (FILE * cf, XF86ConfMonitorPtr ptr)
 			fprintf (cf, "\tVendorName   \"%s\"\n", ptr->mon_vendor);
 		if (ptr->mon_modelname)
 			fprintf (cf, "\tModelName    \"%s\"\n", ptr->mon_modelname);
+		while (mptr) {
+			fprintf (cf, "\tUseModes     \"%s\"\n", mptr->ml_modes_str);
+			mptr = mptr->list.next;
+		}
 		if (ptr->mon_width)
 			fprintf (cf, "\tDisplaySize  %d\t%d\n",
 					 ptr->mon_width,
@@ -760,6 +756,8 @@ xf86printModesSection (FILE * cf, XF86ConfModesPtr ptr)
 				fprintf (cf, " doublescan");
 			if (mlptr->ml_flags & XF86CONF_HSKEW)
 				fprintf (cf, " hskew %d", mlptr->ml_hskew);
+			if (mlptr->ml_flags & XF86CONF_VSCAN)
+				fprintf (cf, " vscan %d", mlptr->ml_vscan);
 			if (mlptr->ml_flags & XF86CONF_BCAST)
 				fprintf (cf, " bcast");
 			fprintf (cf, "\n");
@@ -870,6 +868,7 @@ xf86validateMonitor (XF86ConfigPtr p, XF86ConfScreenPtr screen)
 					     screen->scrn_identifier);
 			return (FALSE);
 		}
+		modeslnk->ml_modes = modes;
 		modeslnk = modeslnk->list.next;
 	}
 	return (TRUE);

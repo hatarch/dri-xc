@@ -1,6 +1,6 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/r128_dri.c,v 1.2 2000/11/03 01:15:49 martin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/r128_dri.c,v 1.7 2000/12/12 17:17:12 dawes Exp $ */
 /*
- * Copyright 1999, 2000 ATI Technologies Inc., Markham, Ontario, 
+ * Copyright 1999, 2000 ATI Technologies Inc., Markham, Ontario,
  *                      Precision Insight, Inc., Cedar Park, Texas, and
  *                      VA Linux Systems Inc., Fremont, California.
  *
@@ -21,7 +21,7 @@
  * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
  * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
  * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
- * NON-INFRINGEMENT. IN NO EVENT SHALL ATI, PRECISION INSIGHT, VA LINUX
+ * NON-INFRINGEMENT.  IN NO EVENT SHALL ATI, PRECISION INSIGHT, VA LINUX
  * SYSTEMS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM, DAMAGES OR
  * OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
  * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
@@ -33,38 +33,26 @@
  *   Kevin E. Martin <martin@valinux.com>
  *   Rickard E. Faith <faith@valinux.com>
  *   Daryll Strauss <daryll@valinux.com>
+ *   Gareth Hughes <gareth@valinux.com>
  *
  */
 
+				/* Driver data structures */
+#include "r128.h"
+#include "r128_dri.h"
+#include "r128_reg.h"
+#include "r128_sarea.h"
+#include "r128_version.h"
 
 				/* X and server generic header files */
 #include "xf86.h"
-#include "xf86_ansic.h"
-#include "xf86_OSproc.h"
-#include "xf86Resources.h"
-#include "xf86RAC.h"
-#include "xf86cmap.h"
-#include "xf86fbman.h"
+#include "windowstr.h"
 
-				/* Backing store, software cursor, and
-				   colormap initialization */
-#include "mibstore.h"
-#include "mipointer.h"
-#include "micmap.h"
+				/* GLX/DRI/DRM definitions */
+#define _XF86DRI_SERVER_
+#include "GL/glxtokens.h"
+#include "sarea.h"
 
-				/* CFB support */
-#define PSZ 8
-#include "cfb.h"
-#undef PSZ
-#include "cfb16.h"
-#include "cfb24.h"
-#include "cfb32.h"
-#include "cfb24_32.h"
-
-				/* Driver data structures */
-#include "r128.h"
-#include "r128_reg.h"
-#include "r128_version.h"
 
 /* Initialize the visual configs that are supported by the hardware.
    These are combined with the visual configs that the indirect
@@ -118,7 +106,7 @@ static Bool R128InitVisualConfigs(ScreenPtr pScreen)
 	    for (stencil = 0; stencil <= R128_USE_STENCIL; stencil++) {
 		pR128ConfigPtrs[i] = &pR128Configs[i];
 
-		pConfigs[i].vid                = -1;
+		pConfigs[i].vid                = (VisualID)(-1);
 		pConfigs[i].class              = -1;
 		pConfigs[i].rgba               = TRUE;
 		pConfigs[i].redSize            = 5;
@@ -150,7 +138,11 @@ static Bool R128InitVisualConfigs(ScreenPtr pScreen)
 		    pConfigs[i].stencilSize    = 0;
 		pConfigs[i].auxBuffers         = 0;
 		pConfigs[i].level              = 0;
-		pConfigs[i].visualRating       = GLX_NONE_EXT;
+		if (accum || stencil) {
+		   pConfigs[i].visualRating    = GLX_SLOW_VISUAL_EXT;
+		} else {
+		   pConfigs[i].visualRating    = GLX_NONE_EXT;
+		}
 		pConfigs[i].transparentPixel   = GLX_NONE;
 		pConfigs[i].transparentRed     = 0;
 		pConfigs[i].transparentGreen   = 0;
@@ -161,6 +153,7 @@ static Bool R128InitVisualConfigs(ScreenPtr pScreen)
 	    }
 	}
 	break;
+
     case 32:
 	numConfigs = 1;
 	if (R128_USE_ACCUM)   numConfigs *= 2;
@@ -190,7 +183,7 @@ static Bool R128InitVisualConfigs(ScreenPtr pScreen)
 	    for (stencil = 0; stencil <= R128_USE_STENCIL; stencil++) {
 		pR128ConfigPtrs[i] = &pR128Configs[i];
 
-		pConfigs[i].vid                = -1;
+		pConfigs[i].vid                = (VisualID)(-1);
 		pConfigs[i].class              = -1;
 		pConfigs[i].rgba               = TRUE;
 		pConfigs[i].redSize            = 8;
@@ -219,12 +212,16 @@ static Bool R128InitVisualConfigs(ScreenPtr pScreen)
 		    pConfigs[i].depthSize      = 24;
 		    pConfigs[i].stencilSize    = 8;
 		} else {
-		    pConfigs[i].depthSize      = 32;
+		    pConfigs[i].depthSize      = 24;
 		    pConfigs[i].stencilSize    = 0;
 		}
 		pConfigs[i].auxBuffers         = 0;
 		pConfigs[i].level              = 0;
-		pConfigs[i].visualRating       = GLX_NONE_EXT;
+		if (accum || stencil) {
+		   pConfigs[i].visualRating    = GLX_SLOW_VISUAL_EXT;
+		} else {
+		   pConfigs[i].visualRating    = GLX_NONE_EXT;
+		}
 		pConfigs[i].transparentPixel   = GLX_NONE;
 		pConfigs[i].transparentRed     = 0;
 		pConfigs[i].transparentGreen   = 0;
@@ -348,7 +345,7 @@ static void R128DRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 indx)
     pboxSave = pbox = REGION_RECTS(prgn);
     nboxSave = nbox = REGION_NUM_RECTS(prgn);
 
-    (*info->accel->SetupForSolidFill)(pScrn, 0, GXcopy, -1);
+    (*info->accel->SetupForSolidFill)(pScrn, 0, GXcopy, (CARD32)(-1));
     for (; nbox; nbox--, pbox++) {
 	(*info->accel->SubsequentSolidFillRect)(pScrn,
 						pbox->x1 + info->fbX,
@@ -365,7 +362,8 @@ static void R128DRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 indx)
     pbox = pboxSave;
     nbox = nboxSave;
 
-    (*info->accel->SetupForSolidFill)(pScrn, depth, GXcopy, -1);
+    /* FIXME: this needs to consider depth tiling. */
+    (*info->accel->SetupForSolidFill)(pScrn, depth, GXcopy, (CARD32)(-1));
     for (; nbox; nbox--, pbox++)
 	(*info->accel->SubsequentSolidFillRect)(pScrn,
 						pbox->x1 + info->depthX,
@@ -421,6 +419,7 @@ static Bool R128DRIAgpInit(R128InfoPtr info, ScreenPtr pScreen)
 
     mode &= ~R128_AGP_MODE_MASK;
     switch (info->agpMode) {
+    case 4:          mode |= R128_AGP_4X_MODE;
     case 2:          mode |= R128_AGP_2X_MODE;
     case 1: default: mode |= R128_AGP_1X_MODE;
     }
@@ -615,9 +614,6 @@ static Bool R128DRIMapInit(R128InfoPtr info, ScreenPtr pScreen)
 /* Initialize the kernel data structures. */
 static int R128DRIKernelInit(R128InfoPtr info, ScreenPtr pScreen)
 {
-    ScrnInfoPtr pScrn   = xf86Screens[pScreen->myNum];
-    int         pitch   = pScrn->virtualX;
-    int         cpp     = info->CurrentLayout.pixel_bytes;
     drmR128Init drmInfo;
 
     drmInfo.sarea_priv_offset   = sizeof(XF86DRISAREARec);
@@ -630,35 +626,15 @@ static int R128DRIKernelInit(R128InfoPtr info, ScreenPtr pScreen)
     drmInfo.fb_bpp              = info->CurrentLayout.pixel_code;
     drmInfo.depth_bpp           = info->CurrentLayout.pixel_code;
 
-    drmInfo.front_offset        = (info->fbY * pitch * cpp +
-				   info->fbX * cpp);
-    drmInfo.front_pitch                = pitch;
-    drmInfo.front_x             = info->fbX;
-    drmInfo.front_y             = info->fbY;
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-               "[drm] front offset=%d pitch=%d x=%d y=%d\n",
-               drmInfo.front_offset, drmInfo.front_pitch,
-               drmInfo.front_x, drmInfo.front_y);
+    drmInfo.front_offset        = info->frontOffset;
+    drmInfo.front_pitch         = info->frontPitch;
 
-    drmInfo.back_offset         = (info->backY * pitch * cpp +
-				   info->backX * cpp);
-    drmInfo.back_pitch          = pitch;
-    drmInfo.back_x              = info->backX;
-    drmInfo.back_y              = info->backY;
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[drm]  back offset=%d pitch=%d x=%d y=%d\n",
-	       drmInfo.back_offset, drmInfo.back_pitch,
-	       drmInfo.back_x, drmInfo.back_y);
+    drmInfo.back_offset         = info->backOffset;
+    drmInfo.back_pitch          = info->backPitch;
 
-    drmInfo.depth_offset        = (info->depthY * pitch * cpp +
-				   info->depthX * cpp);
-    drmInfo.depth_pitch         = pitch;
-    drmInfo.depth_x             = info->depthX;
-    drmInfo.depth_y             = info->depthY;
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[drm] depth offset=%d pitch=%d x=%d y=%d\n",
-	       drmInfo.depth_offset, drmInfo.depth_pitch,
-	       drmInfo.depth_x, drmInfo.depth_y);
+    drmInfo.depth_offset        = info->depthOffset;
+    drmInfo.depth_pitch         = info->depthPitch;
+    drmInfo.span_offset         = info->spanOffset;
 
     drmInfo.fb_offset           = info->LinearAddr;
     drmInfo.mmio_offset         = info->registerHandle;
@@ -860,12 +836,12 @@ Bool R128DRIScreenInit(ScreenPtr pScreen)
     version = drmGetVersion(info->drmFD);
     if (version) {
 	if (version->version_major != 2 ||
-	    version->version_minor != 0 ||
+	    version->version_minor != 1 ||
 	    version->version_patchlevel < 0) {
 	    /* incompatible drm version */
 	    xf86DrvMsg(pScreen->myNum, X_ERROR,
 		       "R128DRIScreenInit failed "
-		       "(DRM version = %d.%d.%d, expected 1.0.x).  "
+		       "(DRM version = %d.%d.%d, expected 2.1.x).  "
 		       "Disabling DRI.\n",
 		       version->version_major,
 		       version->version_minor,
@@ -981,14 +957,14 @@ Bool R128DRIFinishScreenInit(ScreenPtr pScreen)
     pR128DRI->depth          = pScrn->depth;
     pR128DRI->bpp            = pScrn->bitsPerPixel;
 
-    pR128DRI->fbX            = info->fbX;
-    pR128DRI->fbY            = info->fbY;
-    pR128DRI->backX          = info->backX;
-    pR128DRI->backY          = info->backY;
-    pR128DRI->depthX         = info->depthX;
-    pR128DRI->depthY         = info->depthY;
-    pR128DRI->textureX       = info->textureX;
-    pR128DRI->textureY       = info->textureY;
+    pR128DRI->frontOffset    = info->frontOffset;
+    pR128DRI->frontPitch     = info->frontPitch;
+    pR128DRI->backOffset     = info->backOffset;
+    pR128DRI->backPitch      = info->backPitch;
+    pR128DRI->depthOffset    = info->depthOffset;
+    pR128DRI->depthPitch     = info->depthPitch;
+    pR128DRI->spanOffset     = info->spanOffset;
+    pR128DRI->textureOffset  = info->textureOffset;
     pR128DRI->textureSize    = info->textureSize;
     pR128DRI->log2TexGran    = info->log2TexGran;
 

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/rendition/rendition.c,v 1.36 2000/09/19 16:52:45 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/rendition/rendition.c,v 1.38 2000/12/14 16:33:10 eich Exp $ */
 /*
  * Copyright (C) 1998 The XFree86 Project, Inc.  All Rights Reserved.
  *
@@ -121,7 +121,7 @@ OptionInfoRec renditionOptions[]={
 
 DriverRec RENDITION={
     RENDITION_VERSION_CURRENT,
-    "rendition driver",
+    "rendition",
     renditionIdentify,
     renditionProbe,
     renditionAvailableOptions,
@@ -314,9 +314,7 @@ renditionProbe(DriverPtr drv, int flags)
                     renditionChipsets, renditionPCIchipsets, 
                     devSections, numDevSections, drv, &usedChips);
 
-	if (devSections)
-	    xfree(devSections);
-	devSections = NULL;
+	xfree(devSections);
 	if (numUsed <= 0)
 	    return FALSE;
 
@@ -646,7 +644,9 @@ renditionPreInit(ScrnInfoPtr pScreenInfo, int flags)
 	       pRendition->board.mem_base);
 
     /* First of all get a "clean" starting state */
+#if 1
     verite_resetboard(pScreenInfo);
+#endif
 
     /* determine video ram -- to do so, we assume a full size memory of 16M,
      * then map it and use verite_getmemorysize() to determine the real amount of

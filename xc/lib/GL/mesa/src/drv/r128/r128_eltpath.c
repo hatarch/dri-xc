@@ -1,3 +1,4 @@
+/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_eltpath.c,v 1.2 2000/12/07 20:26:08 dawes Exp $ */
 /*
  * GLX Hardware Device Driver for Matrox G400
  * Copyright (C) 1999 Keith Whitwell
@@ -38,27 +39,23 @@
 #include "mmath.h"
 #include "xform.h"
 
+#define DEBUG_ELTPATH	0
+
 /* Always use a full-sized stride for vertices. [FIXME]
  * Stride in the buffers must be a quadword multiple.
- *
- * GTH: Vertex buffers must be multiples of 32K, otherwise the 10-dword
- * stride multitextured vertices won't fit in evenly.  8-dword vertices
- * are fine in any case.
  */
 #define CLIP_STRIDE	10
-
-#define MAX_ELT		(0x3fff + 0x5)
 
 static void fire_elts( r128ContextPtr r128ctx )
 {
    int vertsize = r128ctx->vertsize;
-   int offset, adjust;
 
    LOCK_HARDWARE( r128ctx );
 
-   fprintf( stderr, "\n%s: elt=%p ret=%p vs=%d\n",
-	    __FUNCTION__, r128ctx->elt_buf,
-	    r128ctx->retained_buf, vertsize );
+   if ( DEBUG_ELTPATH )
+      fprintf( stderr, "\n%s: elt=%p ret=%p vs=%d\n",
+	       __FUNCTION__, r128ctx->elt_buf,
+	       r128ctx->retained_buf, vertsize );
 
    /* Fire queued elements and discard that buffer if its contents
     * won't be referenced by future elements.
@@ -89,36 +86,57 @@ static void fire_elts( r128ContextPtr r128ctx )
 
    UNLOCK_HARDWARE( r128ctx );
 
+   /* Give the compiler a chance to optimize the divisions.
+    */
    switch ( vertsize ) {
    case 8:
-      r128ctx->next_vert = (GLfloat *)((GLuint)r128ctx->elt_buf->address +
-				       r128ctx->elt_buf->total -
-				       8 * sizeof(GLfloat));
-
-      r128ctx->next_vert_index = (GLushort)(((r128ctx->elt_buf->idx + 1) *
-					     R128_BUFFER_SIZE /
-					     (8 * sizeof(GLuint))) - 1);
+      r128ctx->next_vert_index = (GLushort)
+	 (((r128ctx->elt_buf->idx + 1) *
+	   R128_BUFFER_SIZE / (8 * sizeof(GLuint))) - 1);
+      r128ctx->next_vert = (GLfloat *)
+	 ((GLuint)r128ctx->vert_heap +
+	  r128ctx->next_vert_index * 8 * sizeof(GLfloat));
       break;
 
    case 10:
-      fprintf( stderr, "*** multitextured elt path not done! ***\n" );
-      exit( -1 );
+      r128ctx->next_vert_index = (GLushort)
+	 (((r128ctx->elt_buf->idx + 1) *
+	   R128_BUFFER_SIZE / (10 * sizeof(GLuint))) - 1);
+      r128ctx->next_vert = (GLfloat *)
+	 ((GLuint)r128ctx->vert_heap +
+	  r128ctx->next_vert_index * 10 * sizeof(GLfloat));
       break;
    }
 
    r128ctx->first_elt = r128ctx->next_elt = (GLushort *)
       ((GLubyte *)r128ctx->elt_buf->address + R128_INDEX_PRIM_OFFSET);
 
+   r128ctx->elt_vertsize = vertsize;
 
-   fprintf( stderr, "new elt=%p idx=%d tot=%d next=%p idx=%d\n\n",
-	    r128ctx->elt_buf, r128ctx->elt_buf->idx, r128ctx->elt_buf->total,
-	    r128ctx->next_vert, r128ctx->next_vert_index );
+   if ( DEBUG_ELTPATH )
+      fprintf( stderr, "new elt=%p idx=%d tot=%d next=%p idx=%d\n\n",
+	       r128ctx->elt_buf, r128ctx->elt_buf->idx,
+	       r128ctx->elt_buf->total,
+	       r128ctx->next_vert, r128ctx->next_vert_index );
+
+   {
+      GLint space = (GLint)((GLuint)r128ctx->next_vert -
+			    (GLuint)r128ctx->next_elt);
+      if ( DEBUG_ELTPATH )
+	 fprintf( stderr, "   new nv=%p ne=%p space=%d\n",
+		  r128ctx->next_vert, r128ctx->next_elt, space );
+   }
 }
 
 
 static void release_bufs( r128ContextPtr r128ctx )
 {
-   fprintf( stderr, "%s\n", __FUNCTION__ );
+   if ( DEBUG_ELTPATH )
+      fprintf( stderr, "%s: %d idx=%d\n",
+	       __FUNCTION__,
+	       r128ctx->retained_buf &&
+	       r128ctx->retained_buf != r128ctx->elt_buf,
+	       r128ctx->retained_buf ? r128ctx->retained_buf->idx : -1 );
 
    if ( r128ctx->retained_buf && r128ctx->retained_buf != r128ctx->elt_buf )
    {
@@ -131,6 +149,7 @@ static void release_bufs( r128ContextPtr r128ctx )
 			      (GLuint)r128ctx->elt_buf->address),
 			     0 );
 
+	 ALIGN_NEXT_ELT( r128ctx );
 	 r128ctx->first_elt = r128ctx->next_elt;
       }
 
@@ -206,7 +225,7 @@ static void r128_tri_clip( r128ContextPtr r128ctx,
 {
    struct r128_elt_tab *tab = r128ctx->elt_tab;
    r128_interp_func interp = tab->interp;
-   int vertsize = r128ctx->vertsize;
+   GLint vertsize = r128ctx->vertsize;
    GLuint inlist[2][VB_MAX_CLIPPED_VERTS];
    GLuint in = 0;
    GLuint n = 3, next_vert = 3;
@@ -232,9 +251,19 @@ static void r128_tri_clip( r128ContextPtr r128ctx,
 
    {
       GLuint *out = inlist[in];
-      GLuint space = ((GLuint)r128ctx->next_vert - (GLuint)r128ctx->next_elt);
+      GLint space = (GLint)((GLuint)r128ctx->next_vert -
+			    (GLuint)r128ctx->next_elt);
 
-      if ( space < n * (vertsize + 2) * sizeof(GLuint) ) {
+      if ( DEBUG_ELTPATH )
+	 fprintf( stderr, "  clip nv=%p ne=%p space=%d thresh=%d %d\n",
+		  r128ctx->next_vert, r128ctx->next_elt,
+		  space, (GLint)n * (vertsize + 2) * (GLint)sizeof(GLuint),
+		  space < (GLint)n * (vertsize + 2) * (GLint)sizeof(GLuint) );
+
+      /* GH: Why the hell do we explicitly have to test the sign of the
+       * available space here?
+       */
+      if ( space < (GLint)n * (vertsize + 2) * (GLint)sizeof(GLuint) ) {
 	 fire_elts( r128ctx );
       }
 
@@ -253,6 +282,8 @@ static void r128_tri_clip( r128ContextPtr r128ctx,
 	 r128ctx->next_elt += 3;
       }
    }
+   if ( DEBUG_ELTPATH )
+      fflush( stderr );
 }
 
 
@@ -266,35 +297,35 @@ static void r128_tri_clip( r128ContextPtr r128ctx,
 
 #define INIT(x)
 
-#if 1
-#define TRI_THRESHOLD		(3 * sizeof(GLuint))
-#else
-#define TRI_THRESHOLD		(16230)
-#endif
+#define TRI_THRESHOLD		(GLint)(2 * sizeof(GLuint))
 
 #define UNCLIPPED_VERT(x)	(GLushort)(r128ctx->first_vert_index - x)
 
 #define TRIANGLE( e2, e1, e0 )						\
 do {									\
-   fprintf( stderr, "    nv=%p ne=%p space=%d thresh=%d %d\n",		\
-	    r128ctx->next_vert, r128ctx->next_elt,			\
-	    (GLuint)r128ctx->next_vert -				\
-	    (GLuint)r128ctx->next_elt, TRI_THRESHOLD,			\
-	    ( (GLuint)r128ctx->next_vert -				\
-	      (GLuint)r128ctx->next_elt < TRI_THRESHOLD ) );		\
-   if ( (GLuint)r128ctx->next_vert -					\
-        (GLuint)r128ctx->next_elt < TRI_THRESHOLD ) {			\
-      fprintf( stderr, "      firing elts...\n" );			\
+   if ( DEBUG_ELTPATH )							\
+      fprintf( stderr, "   tri nv=%p ne=%p space=%d thresh=%d %d\n",	\
+	       r128ctx->next_vert, r128ctx->next_elt,			\
+	       (GLint)((GLuint)r128ctx->next_vert -			\
+		       (GLuint)r128ctx->next_elt), TRI_THRESHOLD,	\
+	       ( (GLint)((GLuint)r128ctx->next_vert -			\
+			 (GLuint)r128ctx->next_elt) < TRI_THRESHOLD ) );\
+   if ( (GLint)((GLuint)r128ctx->next_vert -				\
+		(GLuint)r128ctx->next_elt) < TRI_THRESHOLD ) {		\
+      if ( DEBUG_ELTPATH )						\
+	 fprintf( stderr, "      firing elts...\n" );			\
       fire_elts( r128ctx );						\
    }									\
    r128ctx->next_elt[0] = UNCLIPPED_VERT( e2 );				\
    r128ctx->next_elt[1] = UNCLIPPED_VERT( e1 );				\
    r128ctx->next_elt[2] = UNCLIPPED_VERT( e0 );				\
-   if ( 1 )								\
+   if ( 0 )								\
       fprintf( stderr, "    tri %d,%d,%d -> %hd,%hd,%hd\n",		\
 	       e2, e1, e0, r128ctx->next_elt[0],			\
 	       r128ctx->next_elt[1], r128ctx->next_elt[2]);		\
    r128ctx->next_elt += 3;						\
+   if ( DEBUG_ELTPATH )							\
+      fflush( stderr );							\
 } while (0)
 
 #define CLIP_TRIANGLE( e2, e1, e0 )					\
@@ -444,10 +475,14 @@ void r128DDEltPath( struct vertex_buffer *VB )
    GLenum prim = ctx->CVA.elt_mode;
    r128ContextPtr r128ctx = R128_CONTEXT( ctx );
    struct r128_elt_tab *tab = &r128EltTab[r128ctx->SetupIndex & VALID_SETUP];
-   int vertsize = r128ctx->vertsize;
+   GLint vertsize = r128ctx->vertsize;
+   GLint space;
 
-   if ( 1 )
-      fprintf( stderr, "%s:\n", __FUNCTION__ );
+   if ( DEBUG_ELTPATH )
+      fprintf( stderr, "\n\n\n%s: count=%d space=%d\n",
+	       __FUNCTION__, VB->Count,
+	       (GLint)((GLuint)r128ctx->next_vert -
+		       (GLuint)r128ctx->next_elt) );
 
    VB->ClipPtr = TransformRaw( &VB->Clip,
 			       &ctx->ModelProjectMatrix,
@@ -464,6 +499,8 @@ void r128DDEltPath( struct vertex_buffer *VB )
 						   &VB->ClipAndMask );
 
    if ( VB->ClipAndMask ) {
+      if ( DEBUG_ELTPATH )
+	 fprintf( stderr, "    clipped, returning...\n" );
       return;
    }
    if ( r128ctx->vert_buf ) {
@@ -473,20 +510,25 @@ void r128DDEltPath( struct vertex_buffer *VB )
       r128DDUpdateHWState( ctx );
    }
 
+   space = (GLint)((GLuint)r128ctx->next_vert -
+		   (GLuint)r128ctx->next_elt);
+
    /* Allocate a single buffer to hold unclipped vertices.  All
     * unclipped vertices must be contiguous.
     */
-   if ( (GLuint)r128ctx->next_vert - (GLuint)r128ctx->next_elt <
-	VB->Count * vertsize * sizeof(GLuint) ) {
+   if ( DEBUG_ELTPATH )
+      fprintf( stderr, "   top nv=%p ne=%p space=%d reqd=%d count=%d   clip=0x%x\n\n",
+	       r128ctx->next_vert, r128ctx->next_elt, space,
+	       (GLint)VB->Count * vertsize * sizeof(GLuint),
+	       VB->Count, VB->ClipOrMask );
+
+   /* Because we need to adjust the next_elt pointer to accomodate the
+    * CCE packet header, we can sometimes go past the next_vert pointer
+    * and thus have negative space.
+    */
+   if ( space < (GLint)VB->Count * vertsize * (GLint)sizeof(GLuint) ||
+	r128ctx->vertsize != r128ctx->elt_vertsize ) {
       fire_elts( r128ctx );
-   } else {
-      /* Make room for the next indexed prim packet header, and
-       * dword-align the resulting address.
-       */
-      r128ctx->next_elt = (GLushort *)((GLubyte *)r128ctx->next_elt
-				       + R128_INDEX_PRIM_OFFSET);
-      r128ctx->next_elt = (GLushort *)(((GLuint)r128ctx->next_elt + 3) & ~0x3);
-      r128ctx->first_elt = r128ctx->next_elt;
    }
 
    r128ctx->retained_buf = r128ctx->elt_buf;
@@ -512,4 +554,14 @@ void r128DDEltPath( struct vertex_buffer *VB )
     */
    VB->pipeline->data_valid = 0;
    VB->pipeline->new_state = 0;
+
+   if ( DEBUG_ELTPATH ) {
+      FLUSH_BATCH( r128ctx );
+
+      LOCK_HARDWARE( r128ctx );
+      drmR128WaitForIdleCCE( r128ctx->driFd );
+      UNLOCK_HARDWARE( r128ctx );
+
+      __asm__ __volatile__ ( "int $3" );
+   }
 }

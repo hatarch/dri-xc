@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/linux/lnx_apm.c,v 3.6 2000/03/31 22:55:52 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/linux/lnx_apm.c,v 3.9 2000/12/08 20:13:37 eich Exp $ */
 
 #include "X.h"
 #include "os.h"
@@ -66,15 +66,7 @@ lnxPMGetEventFromOs(int fd, pmEvent *events, int num)
 {
     int i,j,n;
     apm_event_t linuxEvents[8];
-#if 0
-    if (wait) {
-	FD_ZERO( &fds );
-	FD_SET( fd, &fds );
-	ret = select( fd + 1, &fds, NULL, NULL, NULL );
-	if (ret <= 0)
-	    return 0;
-    }
-#endif
+
     if ((n = read( fd, linuxEvents, num * sizeof(apm_event_t) )) == -1)
 	return 0;
     n /= sizeof(apm_event_t);
@@ -98,13 +90,15 @@ lnxPMConfirmEventToOs(int fd, pmEvent event)
     switch (event) {
     case XF86_APM_SYS_STANDBY:
     case XF86_APM_USER_STANDBY:
-	ioctl( fd, APM_IOC_STANDBY, NULL );
-	return PM_CONTINUE;
+	(void) ioctl( fd, APM_IOC_STANDBY, NULL );
+	return PM_NONE;
     case XF86_APM_SYS_SUSPEND:
     case XF86_APM_CRITICAL_SUSPEND:
     case XF86_APM_USER_SUSPEND:
-	ioctl( fd, APM_IOC_SUSPEND, NULL );
-	return PM_CONTINUE;
+	if (ioctl( fd, APM_IOC_SUSPEND, NULL ) == 0)
+            return PM_WAIT;
+        else
+            return PM_NONE;
     case XF86_APM_STANDBY_RESUME:
     case XF86_APM_NORMAL_RESUME:
     case XF86_APM_CRITICAL_RESUME:
@@ -121,19 +115,28 @@ xf86OSPMOpen(void)
 {
    int fd;    
 
+#ifdef DEBUG
+   ErrorF("APM: OSPMOpen called\n");
+#endif
    if (APMihPtr || !xf86Info.pmFlag)
        return NULL;
    
-   if (access( APM_PROC, R_OK ) || ((fd = open( APM_PROC, O_RDONLY)) == -1))
+   if (access( APM_PROC, R_OK ) || ((fd = open( APM_PROC, O_RDONLY)) == -1)) {
+       xf86MsgVerb(X_WARNING,3,"Cannot open APM\n");
        return NULL;
+   }
    close( fd );
-
+#ifdef DEBUG
+   ErrorF("APM: Opening device\n");
+#endif
    if ((fd = open( APM_DEVICE, O_RDWR )) > -1) {
        xf86PMGetEventFromOs = lnxPMGetEventFromOs;
        xf86PMConfirmEventToOs = lnxPMConfirmEventToOs;
        APMihPtr = xf86AddInputHandler(fd,xf86HandlePMEvents,NULL);
+       xf86MsgVerb(X_INFO,3,"Open APM successful\n");
        return lnxCloseAPM;
    }
+   xf86MsgVerb(X_WARNING,3,"Open APM failed\n");
    return NULL;
 }
 
@@ -142,6 +145,9 @@ lnxCloseAPM(void)
 {
     int fd;
     
+#ifdef DEBUG
+   ErrorF("APM: Closing device\n");
+#endif
     if (APMihPtr) {
 	fd = xf86RemoveInputHandler(APMihPtr);
 	close(fd);

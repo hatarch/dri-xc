@@ -50,6 +50,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		radeon_fastpath.c \
 		radeon_eltpath.c \
 		radeon_ioctl.c \
+		radeon_lock.c \
 		radeon_pipeline.c \
                 radeon_screen.c \
 		radeon_span.c \
@@ -64,6 +65,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		radeon_fastpath.o \
 		radeon_eltpath.o \
 		radeon_ioctl.o \
+		radeon_lock.o \
 		radeon_pipeline.o \
                 radeon_screen.o \
 		radeon_span.o \

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/int10/xf86int10.h,v 1.10 2000/11/03 18:46:16 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/int10/xf86int10.h,v 1.15 2000/12/06 18:08:55 eich Exp $ */
 
 /*
  *                   XFree86 int10 module
@@ -66,7 +66,7 @@ void xf86ExecX86int10(xf86Int10InfoPtr pInt);
 #define I_S_DEFAULT_INT_VECT 0xFF065
 #define SYS_SIZE 0x100000
 #define SYS_BIOS 0xF0000
-#if 0
+#if 1
 #define BIOS_SIZE 0x10000
 #else /* a bug in DGUX requires this - let's try it */
 #define BIOS_SIZE (0x10000 - 1)
@@ -106,8 +106,8 @@ extern xf86Int10InfoPtr Int10Current;
 int int_handler(xf86Int10InfoPtr pInt);
 
 /* helper_exec.c */
-void setup_int(xf86Int10InfoPtr pInt);
-void finish_int(xf86Int10InfoPtr);
+int setup_int(xf86Int10InfoPtr pInt);
+void finish_int(xf86Int10InfoPtr, int sig);
 CARD32 getIntVect(xf86Int10InfoPtr pInt,int num);
 int vm86_GP_fault(xf86Int10InfoPtr pInt);
 void pushw(xf86Int10InfoPtr pInt, CARD16 val);
@@ -170,7 +170,7 @@ int setup_system_bios(unsigned long base_addr);
 void reset_int_vect(xf86Int10InfoPtr pInt);
 void set_return_trap(xf86Int10InfoPtr pInt);
 Bool int10skip(ScrnInfoPtr pScrn, int entityIndex);
-Bool int10_read_bios(int scrnIndex, int codeSeg, unsigned char* vbiosMem);
+Bool int10_check_bios(int scrnIndex, int codeSeg, unsigned char* vbiosMem);
 
 #ifdef DEBUG
 void dprint(unsigned long start, unsigned long size);

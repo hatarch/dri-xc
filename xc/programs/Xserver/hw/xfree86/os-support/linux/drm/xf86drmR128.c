@@ -26,7 +26,7 @@
  * Author: Kevin E. Martin <martin@valinux.com>
  *
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/linux/drm/xf86drmR128.c,v 1.3 2000/08/24 22:20:18 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/linux/drm/xf86drmR128.c,v 1.6 2000/12/12 17:17:14 dawes Exp $ */
 
 #ifdef XFree86Server
 # include "xf86.h"
@@ -96,22 +96,15 @@ int drmR128InitCCE( int fd, drmR128Init *info )
    init.usec_timeout		= info->usec_timeout;
 
    init.fb_bpp			= info->fb_bpp;
-   init.depth_bpp		= info->depth_bpp;
-
    init.front_offset		= info->front_offset;
    init.front_pitch		= info->front_pitch;
-   init.front_x			= info->front_x;
-   init.front_y			= info->front_y;
-
    init.back_offset		= info->back_offset;
    init.back_pitch		= info->back_pitch;
-   init.back_x			= info->back_x;
-   init.back_y			= info->back_y;
 
+   init.depth_bpp		= info->depth_bpp;
    init.depth_offset		= info->depth_offset;
    init.depth_pitch		= info->depth_pitch;
-   init.depth_x			= info->depth_x;
-   init.depth_y			= info->depth_y;
+   init.span_offset		= info->span_offset;
 
    init.fb_offset		= info->fb_offset;
    init.mmio_offset		= info->mmio_offset;
@@ -226,8 +219,8 @@ int drmR128SwapBuffers( int fd )
 
 int drmR128Clear( int fd, unsigned int flags,
 		  int x, int y, int w, int h,
-		  unsigned int clear_color, unsigned int clear_depth,
-		  unsigned int color_mask, unsigned int depth_mask )
+		  unsigned int clear_color,
+		  unsigned int clear_depth )
 {
    drm_r128_clear_t clear;
 
@@ -238,8 +231,6 @@ int drmR128Clear( int fd, unsigned int flags,
    clear.h = h;
    clear.clear_color = clear_color;
    clear.clear_depth = clear_depth;
-   clear.color_mask = color_mask;
-   clear.depth_mask = depth_mask;
 
    if ( ioctl( fd, DRM_IOCTL_R128_CLEAR, &clear ) < 0 ) {
       return -errno;
@@ -283,18 +274,113 @@ int drmR128FlushIndices( int fd, int prim, int index,
    }
 }
 
-int drmR128TextureBlit( int fd, int offset, int pitch, int format,
-			drmR128BlitRectPtr rects, int count )
+int drmR128TextureBlit( int fd, int index,
+			int offset, int pitch, int format,
+			int x, int y, int width, int height )
 {
    drm_r128_blit_t blit;
 
+   blit.idx = index;
    blit.offset = offset;
    blit.pitch = pitch;
    blit.format = format;
-   blit.rects = (drm_r128_blit_rect_t *) rects;
-   blit.count = count;
+   blit.x = x;
+   blit.y = y;
+   blit.width = width;
+   blit.height = height;
 
    if ( ioctl( fd, DRM_IOCTL_R128_BLIT, &blit ) < 0 ) {
+      return -errno;
+   } else {
+      return 0;
+   }
+}
+
+int drmR128WriteDepthSpan( int fd, int n, int x, int y,
+			   const unsigned int depth[],
+			   const unsigned char mask[] )
+{
+   drm_r128_depth_t d;
+
+   d.func = R128_WRITE_SPAN;
+   d.n = n;
+   d.x = &x;
+   d.y = &y;
+   d.buffer = (unsigned int *)depth;
+   d.mask = (unsigned char *)mask;
+
+   if ( ioctl( fd, DRM_IOCTL_R128_DEPTH, &d ) < 0 ) {
+      return -errno;
+   } else {
+      return 0;
+   }
+}
+
+int drmR128WriteDepthPixels( int fd, int n,
+			     const int x[], const int y[],
+			     const unsigned int depth[],
+			     const unsigned char mask[] )
+{
+   drm_r128_depth_t d;
+
+   d.func = R128_WRITE_PIXELS;
+   d.n = n;
+   d.x = (int *)x;
+   d.y = (int *)y;
+   d.buffer = (unsigned int *)depth;
+   d.mask = (unsigned char *)mask;
+
+   if ( ioctl( fd, DRM_IOCTL_R128_DEPTH, &d ) < 0 ) {
+      return -errno;
+   } else {
+      return 0;
+   }
+}
+
+int drmR128ReadDepthSpan( int fd, int n, int x, int y )
+{
+   drm_r128_depth_t d;
+
+   d.func = R128_READ_SPAN;
+   d.n = n;
+   d.x = &x;
+   d.y = &y;
+   d.buffer = NULL;
+   d.mask = NULL;
+
+   if ( ioctl( fd, DRM_IOCTL_R128_DEPTH, &d ) < 0 ) {
+      return -errno;
+   } else {
+      return 0;
+   }
+}
+
+int drmR128ReadDepthPixels( int fd, int n,
+			    const int x[], const int y[] )
+{
+   drm_r128_depth_t d;
+
+   d.func = R128_READ_PIXELS;
+   d.n = n;
+   d.x = (int *)x;
+   d.y = (int *)y;
+   d.buffer = NULL;
+   d.mask = NULL;
+
+   if ( ioctl( fd, DRM_IOCTL_R128_DEPTH, &d ) < 0 ) {
+      return -errno;
+   } else {
+      return 0;
+   }
+}
+
+int drmR128PolygonStipple( int fd, unsigned int *mask )
+{
+   drm_r128_stipple_t stipple;
+
+   stipple.mask = mask;
+
+   if ( ioctl( fd, DRM_IOCTL_R128_STIPPLE, &stipple ) < 0 ) {
       return -errno;
    } else {
       return 0;

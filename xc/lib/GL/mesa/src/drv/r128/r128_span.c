@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_span.c,v 1.2 2000/08/25 13:42:30 dawes Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_span.c,v 1.4 2000/12/12 17:17:07 dawes Exp $ */
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
@@ -39,10 +39,15 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_state.h"
 #include "r128_span.h"
 
+#include "pb.h"
+
 #define DBG 0
 
+#define HAVE_HW_DEPTH_SPANS	1
+#define HAVE_HW_DEPTH_PIXELS	1
+
 #define LOCAL_VARS							\
-   r128ContextPtr r128ctx = R128_CONTEXT( ctx );			\
+   r128ContextPtr r128ctx = R128_CONTEXT(ctx);				\
    r128ScreenPtr r128scrn = r128ctx->r128Screen;			\
    __DRIdrawablePrivate *dPriv = r128ctx->driDrawable;			\
    GLuint pitch = r128scrn->fbStride;					\
@@ -60,18 +65,14 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #define LOCAL_DEPTH_VARS						\
    r128ContextPtr r128ctx = R128_CONTEXT(ctx);				\
-   r128ScreenPtr r128scrn = r128ctx->r128Screen;			\
    __DRIdrawablePrivate *dPriv = r128ctx->driDrawable;			\
-   GLuint pitch = r128scrn->fbStride;					\
    GLuint height = dPriv->h;						\
-   char *buf = (char *)(r128scrn->fb +					\
-			r128scrn->depthOffset +				\
-			(dPriv->x * r128scrn->bpp/8) +			\
-			(dPriv->y * pitch));				\
-   (void) buf
+   (void) height
+
+#define LOCAL_STENCIL_VARS	LOCAL_DEPTH_VARS
 
 #define INIT_MONO_PIXEL( p )						\
-   p = R128_CONTEXT(ctx)->Color
+   p = r128ctx->Color
 
 #define CLIPPIXEL( _x, _y )						\
    ((_x >= minx) && (_x < maxx) && (_y >= miny) && (_y < maxy))
@@ -91,7 +92,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
 #define HW_LOCK()							\
-   r128ContextPtr r128ctx = R128_CONTEXT( ctx );			\
+   r128ContextPtr r128ctx = R128_CONTEXT(ctx);				\
    FLUSH_BATCH( r128ctx );						\
    LOCK_HARDWARE( r128ctx );						\
    r128WaitForIdleLocked( r128ctx );
@@ -116,7 +117,12 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
 
-/* 16 bit, RGB565 color spanline and pixel functions */			\
+/* ================================================================
+ * Color buffer
+ */
+
+/* 16 bit, RGB565 color spanline and pixel functions
+ */			\
 #define WRITE_RGBA( _x, _y, r, g, b, a )				\
    *(GLushort *)(buf + _x*2 + _y*pitch) = ((((int)r & 0xf8) << 8) |	\
 					   (((int)g & 0xfc) << 3) |	\
@@ -138,55 +144,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "spantmp.h"
 
 
-
-/* 15 bit, ARGB1555 color spanline and pixel functions */
-#define WRITE_RGBA( _x, _y, r, g, b, a )				\
-   *(GLushort *)(buf + _x*2 + _y*pitch) = (((r & 0xf8) << 7) |		\
-					   ((g & 0xf8) << 2) |		\
-					   ((b & 0xf8) >> 3) |		\
-					   ((a) ? 0x8000 : 0))
-
-#define WRITE_PIXEL( _x, _y, p )					\
-    *(GLushort *)(buf + _x*2 + _y*pitch) = p
-
-#define READ_RGBA( rgba, _x, _y )					\
-    do {								\
-	GLushort p = *(GLushort *)(read_buf + _x*2 + _y*pitch);		\
-	rgba[0] = (p >> 7) & 0xf8;					\
-	rgba[1] = (p >> 2) & 0xf8;					\
-	rgba[2] = (p << 3) & 0xf8;					\
-	rgba[3] = (p & 0x8000) ? 0xff : 0;				\
-    } while (0)
-
-#define TAG(x) r128##x##_ARGB1555
-#include "spantmp.h"
-
-
-
-/* 24 bit, RGB888 color spanline and pixel functions */
-#define WRITE_RGBA( _x, _y, r, g, b, a )				\
-   *(GLuint *)(buf + _x*3 + _y*pitch) = ((b << 0) |			\
-					 (g << 8) |			\
-					 (r << 16))
-
-#define WRITE_PIXEL( _x, _y, p )					\
-   *(GLuint *)(buf + _x*3 + _y*pitch) = p
-
-#define READ_RGBA( rgba, _x, _y )					\
-do {									\
-   GLuint p = *(GLuint *)(read_buf + _x*3 + _y*pitch);			\
-   rgba[0] = (p >> 16) & 0xff;						\
-   rgba[1] = (p >> 8)  & 0xff;						\
-   rgba[2] = (p >> 0)  & 0xff;						\
-   rgba[3] = 0xff;							\
-} while (0)
-
-#define TAG(x) r128##x##_RGB888
-#include "spantmp.h"
-
-
-
-/* 32 bit, ARGB8888 color spanline and pixel functions */
+/* 32 bit, ARGB8888 color spanline and pixel functions
+ */
 #define WRITE_RGBA( _x, _y, r, g, b, a )				\
    *(GLuint *)(buf + _x*4 + _y*pitch) = ((b <<  0) |			\
 					 (g <<  8) |			\
@@ -210,130 +169,232 @@ do {									\
 
 
 
-/* 16 bit depthbuffer functions */
-#define WRITE_DEPTH( _x, _y, d )					\
-    *(GLushort *)(buf + _x*2 + _y*pitch) = d;
+/* ================================================================
+ * Depth buffer
+ */
 
-#define READ_DEPTH( d, _x, _y )						\
-    d = *(GLushort *)(buf + _x*2 + _y*pitch)
+/* 16-bit depth buffer functions
+ */
+
+#define WRITE_DEPTH_SPAN()						\
+   r128WriteDepthSpanLocked( r128ctx, n,				\
+			     x + dPriv->x,				\
+			     y + dPriv->y,				\
+			     depth, mask );
+
+#define WRITE_DEPTH_PIXELS()						\
+do {									\
+   GLint ox[PB_SIZE];							\
+   GLint oy[PB_SIZE];							\
+   for ( i = 0 ; i < n ; i++ ) {					\
+      ox[i] = x[i] + dPriv->x;						\
+   }									\
+   for ( i = 0 ; i < n ; i++ ) {					\
+      oy[i] = Y_FLIP( y[i] ) + dPriv->y;				\
+   }									\
+   r128WriteDepthPixelsLocked( r128ctx, n, ox, oy, depth, mask );	\
+} while (0)
+
+#define READ_DEPTH_SPAN()						\
+do {									\
+   r128ScreenPtr r128scrn = r128ctx->r128Screen;			\
+   GLushort *buf = (GLushort *)((GLubyte *)r128scrn->fb +		\
+				r128scrn->spanOffset);			\
+   GLint i;								\
+									\
+   r128ReadDepthSpanLocked( r128ctx, n,					\
+			    x + dPriv->x,				\
+			    y + dPriv->y );				\
+   r128WaitForIdleLocked( r128ctx );					\
+									\
+   for ( i = 0 ; i < n ; i++ ) {					\
+      depth[i] = buf[i];						\
+   }									\
+} while (0)
+
+#define READ_DEPTH_PIXELS()						\
+do {									\
+   r128ScreenPtr r128scrn = r128ctx->r128Screen;			\
+   GLushort *buf = (GLushort *)((GLubyte *)r128scrn->fb +		\
+				r128scrn->spanOffset);			\
+   GLint i, remaining = n;						\
+									\
+   while ( remaining > 0 ) {						\
+      GLint ox[PB_SIZE];						\
+      GLint oy[PB_SIZE];						\
+      GLint count;							\
+									\
+      if ( remaining <= 128 ) {						\
+	 count = remaining;						\
+      } else {								\
+	 count = 128;							\
+      }									\
+      for ( i = 0 ; i < count ; i++ ) {					\
+	 ox[i] = x[i] + dPriv->x;					\
+      }									\
+      for ( i = 0 ; i < count ; i++ ) {					\
+	 oy[i] = Y_FLIP( y[i] ) + dPriv->y;				\
+      }									\
+									\
+      r128ReadDepthPixelsLocked( r128ctx, count, ox, oy );		\
+      r128WaitForIdleLocked( r128ctx );					\
+									\
+      for ( i = 0 ; i < count ; i++ ) {					\
+	 depth[i] = buf[i];						\
+      }									\
+      depth += count;							\
+      x += count;							\
+      y += count;							\
+      remaining -= count;						\
+   }									\
+} while (0)
 
 #define TAG(x) r128##x##_16
 #include "depthtmp.h"
 
 
+/* 24-bit depth, 8-bit stencil buffer functions
+ */
+#define WRITE_DEPTH_SPAN()						\
+   r128WriteDepthSpanLocked( r128ctx, n,				\
+			     x + dPriv->x,				\
+			     y + dPriv->y,				\
+			     depth, mask );
 
-/* 24 bit depth, 8 bit stencil depthbuffer functions */
-#define WRITE_DEPTH( _x, _y, d )					\
+#define WRITE_DEPTH_PIXELS()						\
 do {									\
-   GLuint _d = *(GLuint *)(buf + _x*4 + _y*pitch);			\
-   _d &= 0xff000000;							\
-   _d |= (d & 0x00ffffff);						\
-   *(GLuint *)(buf + _x*4 + _y*pitch) = _d;				\
+   GLint ox[PB_SIZE];							\
+   GLint oy[PB_SIZE];							\
+   for ( i = 0 ; i < n ; i++ ) {					\
+      ox[i] = x[i] + dPriv->x;						\
+   }									\
+   for ( i = 0 ; i < n ; i++ ) {					\
+      oy[i] = Y_FLIP( y[i] ) + dPriv->y;				\
+   }									\
+   r128WriteDepthPixelsLocked( r128ctx, n, ox, oy, depth, mask );	\
 } while (0)
 
-#define READ_DEPTH( d, _x, _y )						\
-    d = *(GLuint *)(buf + _x*4 + _y*pitch) & 0x00ffffff;
+#define READ_DEPTH_SPAN()						\
+do {									\
+   r128ScreenPtr r128scrn = r128ctx->r128Screen;			\
+   GLuint *buf = (GLuint *)((GLubyte *)r128scrn->fb +			\
+			    r128scrn->spanOffset);			\
+   GLint i;								\
+									\
+   r128ReadDepthSpanLocked( r128ctx, n,					\
+			    x + dPriv->x,				\
+			    y + dPriv->y );				\
+   r128WaitForIdleLocked( r128ctx );					\
+									\
+   for ( i = 0 ; i < n ; i++ ) {					\
+      depth[i] = buf[i] & 0x00ffffff;					\
+   }									\
+} while (0)
+
+#define READ_DEPTH_PIXELS()						\
+do {									\
+   r128ScreenPtr r128scrn = r128ctx->r128Screen;			\
+   GLuint *buf = (GLuint *)((GLubyte *)r128scrn->fb +			\
+			    r128scrn->spanOffset);			\
+   GLint i, remaining = n;						\
+									\
+   while ( remaining > 0 ) {						\
+      GLint ox[PB_SIZE];						\
+      GLint oy[PB_SIZE];						\
+      GLint count;							\
+									\
+      if ( remaining <= 128 ) {						\
+	 count = remaining;						\
+      } else {								\
+	 count = 128;							\
+      }									\
+      for ( i = 0 ; i < count ; i++ ) {					\
+	 ox[i] = x[i] + dPriv->x;					\
+      }									\
+      for ( i = 0 ; i < count ; i++ ) {					\
+	 oy[i] = Y_FLIP( y[i] ) + dPriv->y;				\
+      }									\
+									\
+      r128ReadDepthPixelsLocked( r128ctx, count, ox, oy );		\
+      r128WaitForIdleLocked( r128ctx );					\
+									\
+      for ( i = 0 ; i < count ; i++ ) {					\
+	 depth[i] = buf[i] & 0x00ffffff;				\
+      }									\
+      depth += count;							\
+      x += count;							\
+      y += count;							\
+      remaining -= count;						\
+   }									\
+} while (0)
 
 #define TAG(x) r128##x##_24_8
 #include "depthtmp.h"
 
 
 
-/* 32 bit depthbuffer functions */
-#define WRITE_DEPTH( _x, _y, d )					\
-    *(GLuint *)(buf + _x*4 + _y*pitch) = d
+/* ================================================================
+ * Stencil buffer
+ */
 
-#define READ_DEPTH( d, _x, _y )						\
-    d = *(GLuint *)(buf + _x*4 + _y*pitch)
-
-#define TAG(x) r128##x##_32
-#include "depthtmp.h"
+/* FIXME: Add support for hardware stencil buffers.
+ */
 
 
 
 void r128DDInitSpanFuncs( GLcontext *ctx )
 {
-    r128ContextPtr r128ctx = R128_CONTEXT( ctx );
+   r128ContextPtr r128ctx = R128_CONTEXT(ctx);
 
-    switch ( r128ctx->BufferSize ) {
-    case 8: /* Color Index mode not supported */
-	break;
+   switch ( r128ctx->r128Screen->bpp ) {
+   case 16:
+      ctx->Driver.WriteRGBASpan		= r128WriteRGBASpan_RGB565;
+      ctx->Driver.WriteRGBSpan		= r128WriteRGBSpan_RGB565;
+      ctx->Driver.WriteMonoRGBASpan	= r128WriteMonoRGBASpan_RGB565;
+      ctx->Driver.WriteRGBAPixels	= r128WriteRGBAPixels_RGB565;
+      ctx->Driver.WriteMonoRGBAPixels	= r128WriteMonoRGBAPixels_RGB565;
+      ctx->Driver.ReadRGBASpan		= r128ReadRGBASpan_RGB565;
+      ctx->Driver.ReadRGBAPixels	= r128ReadRGBAPixels_RGB565;
+      break;
 
-    case 15:
-	ctx->Driver.WriteRGBASpan       = r128WriteRGBASpan_ARGB1555;
-	ctx->Driver.WriteRGBSpan        = r128WriteRGBSpan_ARGB1555;
-	ctx->Driver.WriteMonoRGBASpan   = r128WriteMonoRGBASpan_ARGB1555;
-	ctx->Driver.WriteRGBAPixels     = r128WriteRGBAPixels_ARGB1555;
-	ctx->Driver.WriteMonoRGBAPixels = r128WriteMonoRGBAPixels_ARGB1555;
-	ctx->Driver.ReadRGBASpan        = r128ReadRGBASpan_ARGB1555;
-	ctx->Driver.ReadRGBAPixels      = r128ReadRGBAPixels_ARGB1555;
-	break;
+   case 32:
+      ctx->Driver.WriteRGBASpan		= r128WriteRGBASpan_ARGB8888;
+      ctx->Driver.WriteRGBSpan		= r128WriteRGBSpan_ARGB8888;
+      ctx->Driver.WriteMonoRGBASpan	= r128WriteMonoRGBASpan_ARGB8888;
+      ctx->Driver.WriteRGBAPixels	= r128WriteRGBAPixels_ARGB8888;
+      ctx->Driver.WriteMonoRGBAPixels	= r128WriteMonoRGBAPixels_ARGB8888;
+      ctx->Driver.ReadRGBASpan		= r128ReadRGBASpan_ARGB8888;
+      ctx->Driver.ReadRGBAPixels	= r128ReadRGBAPixels_ARGB8888;
+      break;
 
-    case 16:
-	ctx->Driver.WriteRGBASpan       = r128WriteRGBASpan_RGB565;
-	ctx->Driver.WriteRGBSpan        = r128WriteRGBSpan_RGB565;
-	ctx->Driver.WriteMonoRGBASpan   = r128WriteMonoRGBASpan_RGB565;
-	ctx->Driver.WriteRGBAPixels     = r128WriteRGBAPixels_RGB565;
-	ctx->Driver.WriteMonoRGBAPixels = r128WriteMonoRGBAPixels_RGB565;
-	ctx->Driver.ReadRGBASpan        = r128ReadRGBASpan_RGB565;
-	ctx->Driver.ReadRGBAPixels      = r128ReadRGBAPixels_RGB565;
-	break;
+   default:
+      break;
+   }
 
-    case 24:
-	ctx->Driver.WriteRGBASpan       = r128WriteRGBASpan_RGB888;
-	ctx->Driver.WriteRGBSpan        = r128WriteRGBSpan_RGB888;
-	ctx->Driver.WriteMonoRGBASpan   = r128WriteMonoRGBASpan_RGB888;
-	ctx->Driver.WriteRGBAPixels     = r128WriteRGBAPixels_RGB888;
-	ctx->Driver.WriteMonoRGBAPixels = r128WriteMonoRGBAPixels_RGB888;
-	ctx->Driver.ReadRGBASpan        = r128ReadRGBASpan_RGB888;
-	ctx->Driver.ReadRGBAPixels      = r128ReadRGBAPixels_RGB888;
-	break;
+   switch ( r128ctx->DepthSize ) {
+   case 16:
+      ctx->Driver.ReadDepthSpan		= r128ReadDepthSpan_16;
+      ctx->Driver.WriteDepthSpan	= r128WriteDepthSpan_16;
+      ctx->Driver.ReadDepthPixels	= r128ReadDepthPixels_16;
+      ctx->Driver.WriteDepthPixels	= r128WriteDepthPixels_16;
+      break;
 
-    case 32:
-	ctx->Driver.WriteRGBASpan       = r128WriteRGBASpan_ARGB8888;
-	ctx->Driver.WriteRGBSpan        = r128WriteRGBSpan_ARGB8888;
-	ctx->Driver.WriteMonoRGBASpan   = r128WriteMonoRGBASpan_ARGB8888;
-	ctx->Driver.WriteRGBAPixels     = r128WriteRGBAPixels_ARGB8888;
-	ctx->Driver.WriteMonoRGBAPixels = r128WriteMonoRGBAPixels_ARGB8888;
-	ctx->Driver.ReadRGBASpan        = r128ReadRGBASpan_ARGB8888;
-	ctx->Driver.ReadRGBAPixels      = r128ReadRGBAPixels_ARGB8888;
-	break;
+   case 24:
+      ctx->Driver.ReadDepthSpan		= r128ReadDepthSpan_24_8;
+      ctx->Driver.WriteDepthSpan	= r128WriteDepthSpan_24_8;
+      ctx->Driver.ReadDepthPixels	= r128ReadDepthPixels_24_8;
+      ctx->Driver.WriteDepthPixels	= r128WriteDepthPixels_24_8;
+      break;
 
-    default:
-	break;
-    }
+   default:
+      break;
+   }
 
-    switch ( r128ctx->DepthSize ) {
-    case 16:
-	ctx->Driver.ReadDepthSpan       = r128ReadDepthSpan_16;
-	ctx->Driver.WriteDepthSpan      = r128WriteDepthSpan_16;
-	ctx->Driver.ReadDepthPixels     = r128ReadDepthPixels_16;
-	ctx->Driver.WriteDepthPixels    = r128WriteDepthPixels_16;
-	break;
-
-    case 24:
-	ctx->Driver.ReadDepthSpan       = r128ReadDepthSpan_24_8;
-	ctx->Driver.WriteDepthSpan      = r128WriteDepthSpan_24_8;
-	ctx->Driver.ReadDepthPixels     = r128ReadDepthPixels_24_8;
-	ctx->Driver.WriteDepthPixels    = r128WriteDepthPixels_24_8;
-	break;
-
-    case 32:
-	ctx->Driver.ReadDepthSpan       = r128ReadDepthSpan_32;
-	ctx->Driver.WriteDepthSpan      = r128WriteDepthSpan_32;
-	ctx->Driver.ReadDepthPixels     = r128ReadDepthPixels_32;
-	ctx->Driver.WriteDepthPixels    = r128WriteDepthPixels_32;
-	break;
-
-    default:
-	break;
-    }
-
-    ctx->Driver.WriteCI8Span      = NULL;
-    ctx->Driver.WriteCI32Span     = NULL;
-    ctx->Driver.WriteMonoCISpan   = NULL;
-    ctx->Driver.WriteCI32Pixels   = NULL;
-    ctx->Driver.WriteMonoCIPixels = NULL;
-    ctx->Driver.ReadCI32Span      = NULL;
-    ctx->Driver.ReadCI32Pixels    = NULL;
+   ctx->Driver.WriteCI8Span		= NULL;
+   ctx->Driver.WriteCI32Span		= NULL;
+   ctx->Driver.WriteMonoCISpan		= NULL;
+   ctx->Driver.WriteCI32Pixels		= NULL;
+   ctx->Driver.WriteMonoCIPixels	= NULL;
+   ctx->Driver.ReadCI32Span		= NULL;
+   ctx->Driver.ReadCI32Pixels		= NULL;
 }

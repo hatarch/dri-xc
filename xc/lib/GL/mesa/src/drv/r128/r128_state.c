@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_state.c,v 1.4 2000/08/25 13:42:30 dawes Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_state.c,v 1.6 2000/12/12 17:17:07 dawes Exp $ */
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
@@ -346,19 +346,56 @@ static void r128UpdateClipping( GLcontext *ctx )
 {
    r128ContextPtr r128ctx = R128_CONTEXT( ctx );
 
-   /* FIXME: This is broken...
-    */
    if ( r128ctx->driDrawable ) {
-      int x1 = r128ctx->driDrawable->x;
-      int y1 = r128ctx->driDrawable->y;
+      __DRIdrawablePrivate *drawable = r128ctx->driDrawable;
+      int x1 = 0;
+      int y1 = 0;
+      int x2 = r128ctx->driDrawable->w - 1;
+      int y2 = r128ctx->driDrawable->h - 1;
 
-      int x2 = r128ctx->driDrawable->x + r128ctx->driDrawable->w - 1;
-      int y2 = r128ctx->driDrawable->y + r128ctx->driDrawable->h - 1;
+      if ( ctx->Scissor.Enabled ) {
+	 if ( ctx->Scissor.X > x1 ) {
+	    x1 = ctx->Scissor.X;
+	 }
+	 if ( drawable->h - ctx->Scissor.Y - ctx->Scissor.Height > y1 ) {
+	    y1 = drawable->h - ctx->Scissor.Y - ctx->Scissor.Height;
+	 }
+	 if ( ctx->Scissor.X + ctx->Scissor.Width - 1 < x2 ) {
+	    x2 = ctx->Scissor.X + ctx->Scissor.Width - 1;
+	 }
+	 if ( drawable->h - ctx->Scissor.Y - 1 < y2 ) {
+	    y2 = drawable->h - ctx->Scissor.Y - 1;
+	 }
+      }
 
-      if ( x1 < 0 ) x1 = 0;
-      if ( y1 < 0 ) y1 = 0;
-      if ( x2 < 0 ) x2 = 0;
-      if ( y2 < 0 ) y2 = 0;
+      x1 += r128ctx->driDrawable->x;
+      y1 += r128ctx->driDrawable->y;
+      x2 += r128ctx->driDrawable->x;
+      y2 += r128ctx->driDrawable->y;
+
+      if ( 0 ) {
+	 fprintf( stderr, "%s: drawable %3d %3d %3d %3d\n",
+		  __FUNCTION__,
+		  r128ctx->driDrawable->x,
+		  r128ctx->driDrawable->y,
+		  r128ctx->driDrawable->w,
+		  r128ctx->driDrawable->h );
+	 fprintf( stderr, "%s: draw buf %3d %3d %3d %3d\n",
+		  __FUNCTION__,
+		  ctx->DrawBuffer->Xmin,
+		  ctx->DrawBuffer->Ymin,
+		  ctx->DrawBuffer->Xmax,
+		  ctx->DrawBuffer->Ymax );
+	 fprintf( stderr, "%s:  scissor %3d %3d %3d %3d\n",
+		  __FUNCTION__,
+		  ctx->Scissor.X,
+		  ctx->Scissor.Y,
+		  ctx->Scissor.Width,
+		  ctx->Scissor.Height );
+	 fprintf( stderr, "%s:    final %3d %3d %3d %3d\n",
+		  __FUNCTION__, x1, y1, x2, y2 );
+	 fprintf( stderr, "\n" );
+      }
 
       r128ctx->setup.sc_top_left_c = ((x1 << 0) |
 				      (y1 << 16));
@@ -447,7 +484,7 @@ static void r128UpdateMasks( GLcontext *ctx )
 {
    r128ContextPtr r128ctx = R128_CONTEXT( ctx );
 
-   GLuint mask = r128PackColor( r128ctx->BufferSize,
+   GLuint mask = r128PackColor( r128ctx->r128Screen->bpp,
 				ctx->Color.ColorMask[RCOMP],
 				ctx->Color.ColorMask[GCOMP],
 				ctx->Color.ColorMask[BCOMP],
@@ -559,8 +596,6 @@ void r128UpdateWindow( GLcontext *ctx )
    r128ctx->setup.window_xy_offset = ((y << R128_WINDOW_Y_SHIFT) |
 				      (x << R128_WINDOW_X_SHIFT));
 
-   r128ctx->setup.z_offset_c = r128ctx->r128Screen->depthOffset;
-
    r128ctx->dirty |= R128_UPLOAD_CONTEXT | R128_UPLOAD_WINDOW;
 }
 
@@ -574,7 +609,7 @@ static void r128DDClearColor( GLcontext *ctx,
 {
    r128ContextPtr r128ctx = R128_CONTEXT( ctx );
 
-   r128ctx->ClearColor = r128PackColor( r128ctx->r128Screen->depth,
+   r128ctx->ClearColor = r128PackColor( r128ctx->r128Screen->bpp,
 					r, g, b, a );
 }
 
@@ -583,15 +618,9 @@ static void r128DDColor( GLcontext *ctx,
 {
    r128ContextPtr r128ctx = R128_CONTEXT( ctx );
 
-   r128ctx->Color = r128PackColor( r128ctx->r128Screen->depth,
+   r128ctx->Color = r128PackColor( r128ctx->r128Screen->bpp,
 				   r, g, b, a );
 }
-
-#if 0
-static void r128DDDither( GLcontext *ctx, GLboolean enable )
-{
-}
-#endif
 
 static void r128DDLogicOpCode( GLcontext *ctx, GLenum opcode )
 {
@@ -685,8 +714,7 @@ static void r128DDSetReadBuffer( GLcontext *ctx,
 static void r128DDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
 {
    r128ContextPtr r128ctx = R128_CONTEXT( ctx );
-   CARD32 *stipple = (CARD32 *)mask;
-   GLuint i;
+   GLuint *stipple = (GLuint *)mask;
 
    FLUSH_BATCH( r128ctx );
    ctx->Driver.TriangleCaps |= DD_TRI_STIPPLE;
@@ -701,11 +729,7 @@ static void r128DDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
 
    LOCK_HARDWARE( r128ctx );
 
-   R128CCE0( R128_CCE_PACKET0, R128_BRUSH_DATA0, 31 );
-   for ( i = 0 ; i < 32 ; i++ ) {
-      R128CCE( stipple[i] );
-   }
-   R128CCE_SUBMIT_PACKET();
+   drmR128PolygonStipple( r128ctx->driFd, stipple );
 
    UNLOCK_HARDWARE( r128ctx );
 
@@ -721,6 +745,12 @@ static void r128DDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
 static void r128DDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 {
    r128ContextPtr r128ctx = R128_CONTEXT( ctx );
+
+   if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
+      fprintf( stderr, "%s( %s = %s )\n",
+	       __FUNCTION__, gl_lookup_enum_by_nr( cap ),
+	       state ? "GL_TRUE" : "GL_FALSE" );
+   }
 
    switch ( cap ) {
    case GL_ALPHA_TEST:
@@ -837,15 +867,17 @@ void r128EmitHwStateLocked( r128ContextPtr r128ctx )
    r128TexObjPtr t0 = r128ctx->CurrentTexObj[0];
    r128TexObjPtr t1 = r128ctx->CurrentTexObj[1];
 
-   if ( 0 ) {
+   if ( R128_DEBUG & DEBUG_VERBOSE_MSG ) {
       r128DDPrintDirty( "r128EmitHwStateLocked", r128ctx->dirty );
    }
 
-   if ( (r128ctx->dirty & R128_UPLOAD_TEX0IMAGES) && t0 ) {
-      r128UploadTexImages( r128ctx, t0 );
+   if ( r128ctx->dirty & R128_UPLOAD_TEX0IMAGES ) {
+      if ( t0 ) r128UploadTexImages( r128ctx, t0 );
+      r128ctx->dirty &= ~R128_UPLOAD_TEX0IMAGES;
    }
-   if ( (r128ctx->dirty & R128_UPLOAD_TEX1IMAGES) && t1 ) {
-      r128UploadTexImages( r128ctx, t1 );
+   if ( r128ctx->dirty & R128_UPLOAD_TEX1IMAGES ) {
+      if ( t1 ) r128UploadTexImages( r128ctx, t1 );
+      r128ctx->dirty &= ~R128_UPLOAD_TEX1IMAGES;
    }
 
    if ( r128ctx->dirty & (R128_UPLOAD_CONTEXT |
@@ -904,7 +936,7 @@ void r128DDUpdateHWState( GLcontext *ctx )
 
       r128ctx->new_state = 0;
 
-      if ( 0 )
+      if ( R128_DEBUG & DEBUG_VERBOSE_MSG )
 	 r128DDPrintState( "r128UpdateHwState", new_state );
 
       /* Update the various parts of the context's state.
@@ -984,23 +1016,22 @@ static void r128DDReducedPrimitiveChange( GLcontext *ctx, GLenum prim )
 		      NEW_PROJECTION |		\
 		      NEW_TEXTURE_MATRIX |	\
 		      NEW_USER_CLIP |		\
-		      NEW_CLIENT_STATE |	\
-		      NEW_TEXTURE_ENABLE))
+		      NEW_CLIENT_STATE))
 
 void r128DDUpdateState( GLcontext *ctx )
 {
    r128ContextPtr r128ctx = R128_CONTEXT( ctx );
+
+   if ( ctx->NewState & INTERESTED ) {
+      r128DDChooseRenderState( ctx );
+      r128DDChooseRasterSetupFunc( ctx );
+   }
 
    /* Need to do this here to detect texture fallbacks before
     * setting triangle functions.
     */
    if ( r128ctx->new_state & R128_NEW_TEXTURE ) {
       r128DDUpdateHWState( ctx );
-   }
-
-   if ( 1 /*ctx->NewState & INTERESTED*/ ) {
-      r128DDChooseRenderState( ctx );
-      r128DDChooseRasterSetupFunc( ctx );
    }
 
    if ( !r128ctx->Fallback ) {
@@ -1021,15 +1052,12 @@ void r128DDInitState( r128ContextPtr r128ctx )
    int dst_bpp, depth_bpp;
    CARD32 bias;
 
-   switch ( r128ctx->BufferSize ) {
-   case  8: dst_bpp = R128_GMC_DST_8BPP_CI; break;
-   case 15: dst_bpp = R128_GMC_DST_15BPP;   break;
+   switch ( r128ctx->r128Screen->bpp ) {
    case 16: dst_bpp = R128_GMC_DST_16BPP;   break;
-   case 24: dst_bpp = R128_GMC_DST_24BPP;   break;
    case 32: dst_bpp = R128_GMC_DST_32BPP;   break;
    default:
       fprintf( stderr, "Error: Unsupported pixel depth %d... exiting\n",
-	       r128ctx->BufferSize );
+	       r128ctx->r128Screen->bpp );
       exit( -1 );
    }
 
@@ -1103,7 +1131,8 @@ void r128DDInitState( r128ContextPtr r128ctx )
    r128ctx->setup.sc_bottom_right_c = 0x1fff1fff;
 
    r128ctx->setup.z_offset_c = r128ctx->r128Screen->depthOffset;
-   r128ctx->setup.z_pitch_c = r128ctx->r128Screen->depthPitch >> 3;
+   r128ctx->setup.z_pitch_c = ((r128ctx->r128Screen->depthPitch >> 3) |
+			       R128_Z_TILE);
 
    r128ctx->setup.z_sten_cntl_c = (depth_bpp |
 				   R128_Z_TEST_LESS |
@@ -1177,7 +1206,7 @@ void r128DDInitState( r128ContextPtr r128ctx )
 				   R128_ALPHA_TEST_ALWAYS |
 				   R128_COMPOSITE_SHADOW_CMP_EQUAL |
 				   R128_TEX_MAP_ALPHA_IN_TEXTURE |
-				   R128_TEX_CACHE_LINE_SIZE_8QW);
+				   R128_TEX_CACHE_LINE_SIZE_4QW);
 
    r128ctx->new_state = R128_NEW_ALL;
 }
@@ -1197,11 +1226,7 @@ void r128DDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.IndexMask		= NULL;
    ctx->Driver.ColorMask		= r128DDColorMask;
    ctx->Driver.LogicOp			= NULL;
-#if 0
-   ctx->Driver.Dither			= r128DDDither;
-#else
    ctx->Driver.Dither			= NULL;
-#endif
 
    ctx->Driver.NearFar			= NULL;
 

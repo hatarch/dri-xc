@@ -1,4 +1,4 @@
-XCOMM platform:  $XFree86: xc/config/cf/OpenBSD.cf,v 3.40 2000/11/06 19:24:00 dawes Exp $
+XCOMM platform:  $XFree86: xc/config/cf/OpenBSD.cf,v 3.44 2000/12/02 20:15:03 herrb Exp $
 XCOMM
 
 #ifndef OSName
@@ -198,6 +198,8 @@ XCOMM operating system:  OSName (OSMajorVersion./**/OSMinorVersion./**/OSTeenyVe
 
 #define	AdmDir			/var/log
 
+#define HasFlex			YES
+
 /*
  * Make & install Features
  */
@@ -235,6 +237,12 @@ XCOMM operating system:  OSName (OSMajorVersion./**/OSMinorVersion./**/OSTeenyVe
 #ifndef HasNetBSDApertureDriver
 #define HasNetBSDApertureDriver	YES
 #endif
+#endif
+
+#ifndef HasCookieMaker
+#  define HasCookieMaker	YES
+#  define MkCookieCmd \
+	'dd if=/dev/urandom bs=16 count=1 2>/dev/null | hexdump -e \\"%08x\\"'
 #endif
 
 
@@ -521,13 +529,13 @@ install:: fonts.alias							@@\
 # define ServerExtraDefines    GccGasOption -Dmc68000 -Dmc68020
 
 # ifndef Xsun24Server
-#  define Xsun24Server		YES
+#  define Xsun24Server		NO
 # endif
 # ifndef XsunServer
 #  define XsunServer		YES
 # endif
 # ifndef XsunMonoServer
-#  define XsunMonoServer	YES
+#  define XsunMonoServer	NO
 # endif
 
 #define XkbServerDefines  -DXKB_ALWAYS_USES_SOFT_REPEAT
@@ -632,13 +640,13 @@ install:: fonts.alias							@@\
 #ifdef SparcArchitecture
 
 # ifndef Xsun24Server
-# define Xsun24Server		YES
+# define Xsun24Server		NO
 # endif
 # ifndef XsunServer
 # define XsunServer		YES
 # endif
 # ifndef XsunMonoServer
-# define XsunMonoServer		YES
+# define XsunMonoServer		NO
 # endif
 
 #define XkbServerDefines  -DXKB_ALWAYS_USES_SOFT_REPEAT

@@ -2,7 +2,7 @@
 
           VA Linux Systems, Inc. Professional Services - Graphics.
 
-                               22 August 2000
+                              20 November 2000
 
 1.  Preamble
 
@@ -47,14 +47,56 @@ can be found at http://dri.sourceforge.net/DRIcompile.html
 Edits, corrections and updates to this document may be mailed to brianp@val-
 inux.com.
 
-3.  Supported Hardware
+3.  Supported Architectures & Hardware
 
-3D acceleration is currently only available for systems with Intel-compatible
-CPUs.  Support for Alpha, and perhaps other CPUs, should be available in the
-future.
+     "
+
+3.1  Architectures
+
+     "
+
+The Architectures currently supported by the DRI have grown from the initial
+Intel i386 based machines to now include, the Alpha Processor and the Sun
+SPARC machines.
+
+The build environment for both of these new architectures have a pre-build
+environment that will correctly build the DRI drivers and Mesa meaning no
+extra configuration is necessary to build the DRI for these architectures.
+
+3.1.1  Alpha Features
+
+     "
+
+On newer Alpha processors, it should be noted that a significant performance
+increase can be seen with the addition of the -mcpu= command that should be
+passed to GCC upon compilation. Dependent of the architecture of the proces-
+sor, for example -mcpu=ev6 will build specifically for the EV6 based AXP's,
+giving both byte and word alignment access to the DRI/Mesa drivers.
+
+Use this as an example of compiling with this extra speed.  In your host.def
+file that should reside in the xc/config directory, add the line.
+
+#define DefaultGcc2AxpOpt -O2 -mcpu=ev6
+
+Additional speed improvements to 3D rendering can be achieved by installing
+Compaq's Math Libraries (CPML) which can be obtained from the following URL.
+
+http://www.support.compaq.com/alpha-tools/software/index.html
+
+Once installed, you can set this option in your host.def to build against the
+CPML libraries.
+
+#define UseCompaqMathLibrary YES
+
+3.2  Graphics Hardware
+
+     "
 
 XFree86 4.0 (or later versions) includes 3D acceleration for the following
 graphics hardware:
+
+NOTE: This is a complete list of graphics hardware supported. It may not be
+supported on your platform.
 
    o 3dfx:
 
@@ -141,9 +183,9 @@ See the DRI Compilation Guide for information on compiling the DRI kernel
 modules.
 
 XFree86 4.0.1 added automatic kernel module loading to the X server.  On
-Linux, the X server uses modprobe to load kernel modules.  The DRM kernel
-modules should be in /lib/modules/KERNEL-VERSION/misc/ for automatic loading
-to work.
+Linux, the X server uses modprobe to load kernel modules.  In Linux 2.4.x the
+DRM kernel modules should be kept in /lib/modules/2.4.x/ker-
+nel/driver/char/drm/ for automatic loading to work.
 
 Optionally, DRM kernel modules can be loaded manually with insmod prior to
 starting the X server.
@@ -219,7 +261,11 @@ may require four times the memory used for a simple 2D display.
 
 If your graphics card doesn't have a lot of memory (less than 16MB, for exam-
 ple), you may have to reduce your screen size and/or color depth in order to
-use 3D features.
+use 3D features.  Reducing the screen resolution will also leave more space
+for texture images, possibly improving 3D performance.  If, for example, you
+play Quake3 at 1024x768 but start your display at 1600x1200 you might con-
+sider restarting X at 1024x768 in order to maximize your texture memory
+space.
 
 The documentation included with your card should have information about maxi-
 mum screen size when using 3D.
@@ -253,11 +299,12 @@ A simple GLUT/OpenGL program may be compiled and linked as follows:
 The -I option is used to specify where the GL/glut.h (and possibly the
 GL/gl.h and GL/glu.h) header file may be found.
 
-The -L options specify where the libglut.so, libGLU.so and X libraries are
-located.
+The -L options specify where the libglut.so and the X libraries are located.
+libGL.so and libGLU.so should be in /usr/lib, as specified by the
+Linux/OpenGL ABI standard.
 
 The -lglut -lGLU -lGL arguments specify that the application should link with
-the GLUT, GLU and GL libraries.
+the GLUT, GLU and GL libraries, in that order.
 
 8.3  Running your OpenGL program
 
@@ -274,13 +321,15 @@ trouble shooting section.
 8.4  libOSMesa.so
 
 OSMesa (Off-Screen Mesa) is an interface and driver for rendering 3D images
-into a user-allocated block of memory rather than an on-screen window.
+into a user-allocated block of memory rather than an on-screen window.  It
+was originally developed for Mesa before Mesa became part of the XFree86/DRI
+project.  It can now be used with the XFree86/DRI libGL.so as well.
 
-libOSMesa.so implements the OSMesa interface and must be linked with your
+libOSMesa.so implements the OSMesa interface and it must be linked with your
 application if you want to use the OSMesa functions.  You must also link with
 libGL.so.  For example:
 
-             gcc osdemo.c -L/usr/X11R6/lib -lOSMesa -lGLU -lGL -o osdemo
+             gcc osdemo.c -lOSMesa -lGLU -lGL -o osdemo
 
 In stand-alone Mesa this interface was compiled into the monolithic libGL.so
 (formerly libMesaGL.so) library.  In XFree86 4.0.1 and later this interface
@@ -310,9 +359,9 @@ unaccelerated rendering is being used.
 If you see that indirect rendering is being used when direct rendering was
 expected, proceed to the troubleshooting section.
 
-glxinfo also lists all of the GLX-enhanced visuals available.  Here you can
-determine which visuals may have depth buffers, stencil buffers, accumulation
-buffers, etc.
+glxinfo also lists all of the GLX-enhanced visuals available so you can
+determine which visuals are double-bufferd, have depth (Z) buffers, stencil
+buffers, accumulation buffers, etc.
 
 8.6  Environment Variables
 
@@ -504,13 +553,21 @@ The Screen section should then reference the Voodoo3 device:
              EndSection
 
 The kernel module for the Voodoo3 is named tdfx.o and should be installed in
-/lib/modules/KERNEL-VERSION/misc/.  It will be automatically loaded by the
-Xserver if needed.
+/lib/modules/2.4.x/kernel/driver/char/drm/.  It will be automatically loaded
+by the Xserver if needed.
 
-The DRI 3D driver for the Voodoo3 hould be in /usr/X11R6/lib/mod-
+The DRI 3D driver for the Voodoo3 should be in /usr/X11R6/lib/mod-
 ules/dri/tdfx_dri.so.  This will be automatically loaded by libGL.so.
 
 10.1.3  Troubleshooting
+
+   o If you try to run an OpenGL application and see an error message similar
+     to
+
+                gd error (glide): gd error (glide): grSstSelect:  non-existent SSTgd error (glide): grSstSelect:  non-existent SSTS
+
+     it means that you have the wrong version of the Glide library for your
+     hardware.
 
    o 3D acceleration for Voodoo3 is only supported in the 16 bit/pixel screen
      mode.  Use xdpyinfo to verify that all your visuals are depth 16.  Edit
@@ -532,6 +589,38 @@ ules/dri/tdfx_dri.so.  This will be automatically loaded by libGL.so.
      not implemented at this time.  Applications which use that mode, such as
      the Performer Town demo, may become sluggish when falling back to soft-
      ware rendering to render in that mode.
+
+   o The Voodoo3/Banshee driver reverts to software rendering under the fol-
+     lowing conditions:
+
+        o Setting GL_LIGHT_MODEL_COLOR_CONTROL to GL_SEPARATE_SPECULAR_COLOR.
+
+        o Enabling line stippling or polygon stippling.
+
+        o Enabling point smoothing or polygon smoothing.
+
+        o Enabling line smoothing when line width is not 1.0.  That is,
+          antialiased lines are done in hardware only when the line width is
+          1.0.
+
+        o Using 1-D or 3-D texture maps.
+
+        o Using the GL_BLEND texture environment.
+
+        o Using stencil operations.
+
+        o Using the accumulation buffer.
+
+        o Using glBlendEquation(GL_LOGIC_OP).
+
+        o Using glDrawBuffer(GL_FRONT_AND_BACK).
+
+        o Using glPolygonMode(face, GL_POINT) or glPolygonMode(face,
+          GL_LINE).
+
+        o Using point size attenuation (i.e. GL_DISTANCE_ATTENUATION_EXT).
+
+        o Using glColorMask(r, g, b, a) when r!=g or g!=b.
 
 10.1.5  Known Problems
 
@@ -582,15 +671,15 @@ The Screen section should then reference the Voodoo3 device:
              EndSection
 
 The kernel module for the Voodoo5 is named tdfx.o and should be installed in
-/lib/modules/KERNEL-VERSION/misc/.  It will be automatically loaded by the
-Xserver if needed.
+/lib/modules/2.4.x/kernel/driver/char/drm/.  It will be automatically loaded
+by the Xserver if needed.
 
-The DRI 3D driver for the Voodoo5 hould be in /usr/X11R6/lib/mod-
+The DRI 3D driver for the Voodoo5 should be in /usr/X11R6/lib/mod-
 ules/dri/tdfx_dri.so.  This will be automatically loaded by libGL.so.
 
 The Voodoo5 supports 3D rendering in 16 and 32 bpp modes.  When running in
 32bpp mode an 8-bit stencil buffer and 24-bit Z (depth) buffer are offered.
-When running in 32bpp mode only a 16-bit Z (depth) buffer is offered and
+When running in 16bpp mode only a 16-bit Z (depth) buffer is offered and
 stencil is implemented in software.
 
 A software-based accumulation buffer is available in both 16 and 32bpp modes.
@@ -611,13 +700,30 @@ A software-based accumulation buffer is available in both 16 and 32bpp modes.
      variable indicates the maximum number of swap buffer commands can be
      buffered.  Zero allows maximum frame rate.
 
+   o Rendering with 16-bit per texel textures is faster than using 32-bit per
+     texel textures.  The internalFormat parameter to glTexImage2D can be
+     used to control texel size.
+
+   o The Voodoo5 driver reverts to software rendering under the same condi-
+     tions Voodoo3 with three exceptions.  First, stencil operations are
+     implemented in hardware when the screen is configured for 32 bits/pixel.
+     Second, the GL_BLEND texture env mode is fully supported in hardware.
+     Third, glColorMask is fully supported in hardware when the screen is
+     configured for 32 bits/pixel.
+
 10.2.5  Known Problems
 
    o The Glide library cannot be used directly; it's only meant to be used
      via the tdfx DRI driver.
 
    o 24bpp screen modes are supported by the hardware but not by the current
-     driver.
+     driver.  32bpp is fully supported.
+
+   o As of October, 2000 the second VSA-100 chip on the Voodoo5 is not yet
+     operational.  Therefore, the board isn't being used to its full capac-
+     ity.  The second VSA-100 chip will allow Scan-Line Interleave (SLI) mode
+     for full-screen applications and games, potentially doubling the sys-
+     tem's fill rate.
 
 10.3  Intel i810
 
@@ -660,8 +766,8 @@ The Screen section should then reference the i810 device:
              EndSection
 
 The kernel module for the i810 is named i810.o and should be installed in
-/lib/modules/KERNEL-VERSION/misc/.  It will be automatically loaded by the
-Xserver if needed.
+/lib/modules/2.4.x/kernel/driver/char/drm/.  It will be automatically loaded
+by the Xserver if needed.
 
 The DRI 3D driver for the i810 should be in /usr/X11R6/lib/mod-
 ules/dri/i810_dri.so.  This will be automatically loaded by libGL.so.
@@ -735,22 +841,68 @@ To use a 32bpp screen mode, use this Screen section instead:
              EndSection
 
 The kernel module for the G200/G400 is named mga.o and should be installed in
-/lib/modules/KERNEL-VERSION/misc/.  It will be automatically loaded by the
-Xserver if needed.
+/lib/modules/2.4.x/kernel/driver/char/drm/.  It will be automatically loaded
+by the Xserver if needed.
 
 The DRI 3D driver for the G200/G400 should be in /usr/X11R6/lib/mod-
 ules/dri/mga_dri.so.  This will be automatically loaded by libGL.so.
 
 10.4.3  Performance
 
-No data at this time.
+Software rendering will be used under any of the following conditions:
 
-10.4.4  Known Problems
+   o Using glDrawBuffer(GL_FRONT_AND_BACK).
 
-   o Multitexture is currently disabled on the G400 to work around a hardware
-     lockup bug.  This should be restored in a subsequent release.
+   o Using point, line, or triangle smoothing.
 
-   o 32bpp mode has not been tested on the G400 at this time.
+   o Using glLogicOp.
+
+   o Using glPolygonStipple or glLineStipple.
+
+   o Using 1D or 3D textures.
+
+   o Using the accumulation buffer.
+
+10.4.4  IRQ Assignment
+
+There have been problems in the past with the MGA driver being very sluggish
+when the DRI is enabled (to the point of being unusable.)  This is caused by
+the graphics card not having an interrupt assigned to it.  The current DRI
+trunk will attempt to detect this condition and bail out gracefully.
+
+The solution to the above problem is to assign an interrupt to your graphics
+card.  This is something you must turn on in your system BIOS configuration.
+Please consult your system BIOS manual for instructions on how to enable an
+interrupt for your graphics card.
+
+10.4.5  MGA HAL lib
+
+MGAHALlib.a is a binary library Matrox has provided for use under Linux to
+expose functionality for which they can not provide documentation.  (For
+example TV-Out requires MacroVision be enabled on the output.)  This binary
+library also sets the pixel/memory clocks to the optimal settings for your
+Matrox card.
+
+Currently the MGAHAL library is required for the G450 to work.  You can down-
+load this from the driver section on Matrox's website: www.matrox.com/mga
+
+Here modifications to the DRI build instructions which make the mga ddx
+driver use the MGAHAL library:
+
+            1.Put the following define in your host.def file
+                 #define UseMatroxHal YES
+            2. Place mgaHALlib.a in the following directory
+                 xc/programs/Xserver/hw/xfree86/drivers/mga/HALlib/
+
+You can use DualHead on the G400/G450 DH cards by creating two device sec-
+tions which both point to the same BusID.  For most AGP devices the BusID
+will be "PCI:1:0:0".  Configure your screen section as you would normally
+configure XFree86 4.x Multihead.  It should be noted that currently the sec-
+ond head does not support direct rendering.
+
+10.4.6  Known Problems
+
+None.
 
 10.5  ATI Rage 128
 
@@ -795,8 +947,8 @@ The Screen section should then reference the Rage 128 device:
              EndSection
 
 The kernel module for the Rage 128 is named r128.o and should be installed in
-/lib/modules/KERNEL-VERSION/misc/.  It will be automatically loaded by the
-Xserver if needed.
+/lib/modules/2.4.x/kernel/driver/char/drm/.  It will be automatically loaded
+by the Xserver if needed.
 
 The DRI 3D driver for the Rage 128 should be in /usr/X11R6/lib/mod-
 ules/dri/r128_dri.so.  This will be automatically loaded by libGL.so.
@@ -841,14 +993,12 @@ GLXPixmap rendering is only supported for indirect rendering contexts.  This
 is a common OpenGL limitation.  Attempting to use a direct rendering context
 with a GLXPixmap will result in an X protocol error.
 
-11.3  Signal Handling
+11.3  Debugging
 
-There are several understood, but unresolved problems relating to hardware
-locking and signal handling.  Hitting CTRL-z to suspend a 3D application can
-sometimes cause the X server to lock-up if executing device driver code at
-that moment.  Also, using a debugger to step through OpenGL/Mesa device
-driver functions code could cause a lock-up.  These problems will be fixed in
-the future.
+Debugging DRI drivers with gdb can be difficult because of the locking
+involved.  When debugging OpenGL applications, you should avoid stepping
+inside the GL functions.  If you're trying to debug a DRI driver it's recom-
+mended that you do so remotely, from a second system.
 
 11.4  Scheduling
 
@@ -928,7 +1078,7 @@ forge.net/resources/resources.html
    o In the future there may be IHV and Linux vendor support resources for
      the DRI.
 
-     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/DRI.sgml,v 1.8 2000/09/24 13:51:26 alanh Exp $
+     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/DRI.sgml,v 1.15 2000/12/12 18:54:29 dawes Exp $
 
 
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/README.DRI,v 1.8 2000/11/06 22:07:05 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/README.DRI,v 1.12 2000/12/12 19:04:02 dawes Exp $

@@ -1,6 +1,6 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon.h,v 1.1 2000/11/02 16:55:40 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon.h,v 1.8 2000/12/08 14:41:16 alanh Exp $ */
 /*
- * Copyright 2000 ATI Technologies Inc., Markham, Ontario, 
+ * Copyright 2000 ATI Technologies Inc., Markham, Ontario, and
  *                VA Linux Systems Inc., Fremont, California.
  *
  * All Rights Reserved.
@@ -20,7 +20,7 @@
  * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
  * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
  * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
- * NON-INFRINGEMENT. IN NO EVENT SHALL ATI, VA LINUX SYSTEMS AND/OR
+ * NON-INFRINGEMENT.  IN NO EVENT SHALL ATI, VA LINUX SYSTEMS AND/OR
  * THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
  * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
@@ -31,52 +31,34 @@
  * Authors:
  *   Kevin E. Martin <martin@valinux.com>
  *   Rickard E. Faith <faith@valinux.com>
+ *   Alan Hourihane <ahourihane@valinux.com>
  *
  */
 
 #ifndef _RADEON_H_
 #define _RADEON_H_
 
-				/* Xv support */
-#include "xf86xv.h"
-#include "Xv.h"
+#include "xf86str.h"
 
-				/* vgahw module (for VC save/restore only) */
-#include "vgaHW.h"
-
-#include "fbdevhw.h"
+				/* PCI support */
+#include "xf86Pci.h"
 
 				/* XAA and Cursor Support */
 #include "xaa.h"
-#include "xaalocal.h"
 #include "xf86Cursor.h"
 
-
-				/* PCI support */
-#include "xf86PciInfo.h"
-#include "xf86Pci.h"
-
-				/* DDC support */
-#include "xf86DDC.h"
-
-				/* VESA support */
-#include "vbe.h"
+				/* Xv support */
+#include "xf86xv.h"
 
 				/* DRI support */
 #ifdef XF86DRI
-#include "GL/glxint.h"
-#include "GL/glxtokens.h"
-#include "xf86drm.h"
-#include "xf86drmRadeon.h"
-#include "sarea.h"
 #define _XF86DRI_SERVER_
-#include "xf86dri.h"
-#include "dri.h"
-#include "radeon_dri.h"
 #include "radeon_dripriv.h"
-#include "radeon_sarea.h"
+#include "dri.h"
+#include "GL/glxint.h"
 #endif
 
+				/* Render support */
 #ifdef RENDER
 #include "picturestr.h"
 #endif
@@ -248,6 +230,8 @@ typedef struct {
     RADEONSaveRec       ModeReg;          /* Current mode                            */
     Bool              (*CloseScreen)(int, ScreenPtr);
 
+    void              (*BlockHandler)(int, pointer, pointer, pointer);
+
     Bool              PaletteSavedOnVT; /* Palette saved on last VT switch   */
 
     XAAInfoRecPtr     accel;
@@ -364,6 +348,9 @@ typedef struct {
 #endif
 
     XF86VideoAdaptorPtr adaptor;
+    void              (*VideoTimerCallback)(ScrnInfoPtr, Time);
+    int               videoKey;
+    Bool              showCache;
 } RADEONInfoRec, *RADEONInfoPtr;
 
 #define RADEONWaitForFifo(pScrn, entries)                                    \
@@ -380,7 +367,7 @@ extern void        RADEONEngineReset(ScrnInfoPtr pScrn);
 extern void        RADEONEngineFlush(ScrnInfoPtr pScrn);
 extern void        RADEONEngineRestore(ScrnInfoPtr pScrn);
 
-extern int         RADEONINPLL(ScrnInfoPtr pScrn, int addr);
+extern unsigned    RADEONINPLL(ScrnInfoPtr pScrn, int addr);
 extern void        RADEONWaitForVerticalSync(ScrnInfoPtr pScrn);
 
 extern Bool        RADEONAccelInit(ScreenPtr pScreen);

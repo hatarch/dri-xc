@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_context.c,v 1.2 2000/08/25 13:42:28 dawes Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_context.c,v 1.4 2000/12/12 17:17:06 dawes Exp $ */
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
@@ -48,6 +48,18 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "simple_list.h"
 #include "mem.h"
 
+#ifndef R128_DEBUG
+int R128_DEBUG = (0
+/*		  | DEBUG_ALWAYS_SYNC */
+/*		  | DEBUG_VERBOSE_API */
+/*		  | DEBUG_VERBOSE_MSG */
+/*		  | DEBUG_VERBOSE_LRU */
+/*		  | DEBUG_VERBOSE_DRI */
+/*		  | DEBUG_VERBOSE_IOCTL */
+/*		  | DEBUG_VERBOSE_2D */
+   );
+#endif
+
 /* Create the device specific context */
 GLboolean r128CreateContext(Display *dpy, GLvisual *glVisual,
 			    __DRIcontextPrivate *driContextPriv)
@@ -89,7 +101,6 @@ GLboolean r128CreateContext(Display *dpy, GLvisual *glVisual,
     }
     r128ctx->lastTexHeap = r128scrn->NRTexHeaps;
 
-    r128ctx->BufferSize  = glVisual->DepthBits;
     r128ctx->DepthSize   = glVisual->DepthBits;
     r128ctx->StencilSize = glVisual->StencilBits;
 
@@ -99,15 +110,15 @@ GLboolean r128CreateContext(Display *dpy, GLvisual *glVisual,
     r128ctx->num_verts = 0;
     r128ctx->vert_buf = NULL;
 
-    r128ctx->BlitRects = (drmR128BlitRectPtr)
-       MALLOC( R128_MAX_BLIT_BUFFERS * sizeof(drmR128BlitRectRec) );
-    r128ctx->BlitBuffers = (drmBufPtr *)
-       MALLOC( R128_MAX_BLIT_BUFFERS * sizeof(drmBufPtr) );
-    r128ctx->numBlitBuffers = 0;
+    r128ctx->elt_buf = NULL;
+    r128ctx->retained_buf = NULL;
+    r128ctx->vert_heap = r128ctx->r128Screen->buffers->list->address;
 
+#if 0
     r128ctx->CCEbuf= (CARD32 *)MALLOC(sizeof(*r128ctx->CCEbuf) *
 				      r128scrn->ringEntries);
     r128ctx->CCEcount = 0;
+#endif
 
     if ((v = getenv("LIBGL_CCE_TIMEOUT")))
 	r128ctx->CCEtimeout   = strtoul(v, NULL, 10);
@@ -189,9 +200,9 @@ void r128DestroyContext(r128ContextPtr r128ctx)
 	r128TexObjPtr t, next_t;
 	int           i;
 
-	FREE( r128ctx->BlitRects );
-	FREE( r128ctx->BlitBuffers );
+#if 0
 	FREE( r128ctx->CCEbuf );
+#endif
 
 	for (i = 0; i < r128ctx->r128Screen->NRTexHeaps; i++) {
 	    foreach_s (t, next_t, &r128ctx->TexObjList[i])

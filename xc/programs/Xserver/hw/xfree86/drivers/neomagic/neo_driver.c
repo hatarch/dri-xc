@@ -22,7 +22,7 @@ RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF
 CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
 CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 **********************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/neomagic/neo_driver.c,v 1.39 2000/11/03 18:46:11 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/neomagic/neo_driver.c,v 1.46 2000/12/06 18:08:54 eich Exp $ */
 
 /*
  * The original Precision Insight driver for
@@ -486,7 +486,7 @@ NEOProbe(DriverPtr drv, int flags)
 {
     Bool foundScreen = FALSE;
     int numDevSections, numUsed;
-    GDevPtr *devSections = NULL;
+    GDevPtr *devSections;
     int *usedChips;
     int i;
 
@@ -845,11 +845,11 @@ NEOPreInit(ScrnInfoPtr pScrn, int flags)
 
     if (xf86LoadSubModule(pScrn, "ddc")) {
         xf86LoaderReqSymLists(ddcSymbols, NULL);
-#if 1
+#if 1 /* for DDC1 testing */
 	if (!neoDoDDCVBE(pScrn))
 	  if (!neoDoDDC2(pScrn))
-	      neoDoDDC1(pScrn);
 #endif
+	      neoDoDDC1(pScrn);
     }
 
     if (!xf86SetDepthBpp(pScrn, 8, 8, 8, bppSupport ))
@@ -1461,11 +1461,12 @@ NEOScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	} else xf86DrvMsg(scrnIndex, X_ERROR,
 			  "Too little space for H/W cursor.\n");
 	
+	if (!nPtr->noAccel && nPtr->noMMIO)
 	  xf86DrvMsg(pScrn->scrnIndex,X_INFO,
 		     "Acceleration disabled when not using MMIO\n");
 
 	/* Setup the acceleration primitives */
-	if (!nPtr->noAccel || nPtr->noMMIO) {
+	if (!nPtr->noAccel && !nPtr->noMMIO) {
 	    nAcl->cacheStart = currentaddr - freespace;
 	    nAcl->cacheEnd = currentaddr;
 	    freespace = 0;
@@ -1494,7 +1495,6 @@ NEOScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	    }
 	    xf86DrvMsg(pScrn->scrnIndex,X_INFO,"Acceleration Initialized\n");
 	} 
-	if (!nPtr->noAccel && nPtr->noMMIO)
 
 	miInitializeBackingStore(pScreen);
 	xf86SetBackingStore(pScreen);
@@ -2267,6 +2267,7 @@ neoModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
     vgaHWPtr hwp = VGAHWPTR(pScrn);
     NeoRegPtr NeoNew = &nPtr->NeoModeReg;
     vgaRegPtr NeoStd = &hwp->ModeReg;
+    Bool noLcdStretch = nPtr->noLcdStretch;
 
     neoUnlock(pScrn);
 
@@ -2399,15 +2400,19 @@ neoModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
     NeoNew->PanelDispCntlReg3 = 0x00;
     nAcl->NoCursorMode = FALSE;
 
-    if ((!nPtr->noLcdStretch) &&
+    if ((!noLcdStretch) &&
 	(NeoNew->PanelDispCntlReg1 & 0x02)) {
 	if (mode->HDisplay == nPtr->NeoPanelWidth) {
+	    /*
+	     * Don't disable the flag.  It will be needed if another mode
+	     * is selected.
+	     */
 	    /*
 	     * No stretching required when the requested display width
 	     * equals the panel width.
 	     */
 	    xf86DrvMsg(pScrn->scrnIndex,X_INFO,"Stretching disabled\n");
-	    nPtr->noLcdStretch = TRUE;
+	        noLcdStretch = TRUE;
 	} else {
 
 	    switch (mode->HDisplay) {
@@ -2423,7 +2428,7 @@ neoModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 		/* No stretching in these modes. */
 		xf86DrvMsg(pScrn->scrnIndex,X_INFO,
 			   "Stretching disabled not supported in this mode\n");
-		nPtr->noLcdStretch = TRUE;
+		noLcdStretch = TRUE;
 		break;
 	    }
 	}
@@ -2458,7 +2463,7 @@ neoModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	    NeoNew->PanelDispCntlReg3 |= 0x10;
 
 	    /* Calculate the horizontal and vertical offsets. */
-	    if (nPtr->noLcdStretch) {
+	    if (noLcdStretch) {
 		hoffset = ((nPtr->NeoPanelWidth - mode->HDisplay) >> 4) - 1;
 		voffset = ((nPtr->NeoPanelHeight - mode->VDisplay) >> 1) - 2;
 	    } else {
@@ -2531,7 +2536,7 @@ neoModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 #define MAX_N 127
 #define MAX_D 31
 #define MAX_F 1
-#define DEBUG
+
 static void
 neoCalcVCLK(ScrnInfoPtr pScrn, long freq)
 {
@@ -2647,18 +2652,11 @@ static unsigned int
 neo_ddc1Read(ScrnInfoPtr pScrn)
 {
     register vgaHWPtr hwp = VGAHWPTR(pScrn);
-#if 0
-    register unsigned int ST01reg = ((NEOPtr)pScrn->driverPrivate)->vgaIOBase 
-                                     + 0x0A;
-#endif
     register unsigned int tmp;
 
-#if 0
-    while(inb(ST01reg)&0x8){};
-    while(!(inb(ST01reg)&0x8)) {};
-#endif
+    /* This needs to be investigated: we may have to swap this around */
+    while (!(hwp->readST01(hwp)&0x8)) {};
     while (hwp->readST01(hwp)&0x8) {};
-    while (!hwp->readST01(hwp)&0x8) {};
     
     tmp = (VGArGR(0xA1) & 0x08);
     

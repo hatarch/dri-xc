@@ -1,5 +1,5 @@
 /*
- * Copyright 1992-1998 by Alan Hourihane, Wigan, England.
+ * Copyright 1992-2000 by Alan Hourihane, Wigan, England.
  *
  * Permission to use, copy, modify, distribute, and sell this software and its
  * documentation for any purpose is hereby granted without fee, provided that
@@ -28,7 +28,7 @@
  *	    Massimiliano Ghilardi, max@Linuz.sns.it, some fixes to the
  *				   clockchip programming code.
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/trident_driver.c,v 1.108 2000/11/03 18:46:14 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/trident_driver.c,v 1.119 2000/12/08 09:05:16 alanh Exp $ */
 
 #include "xf1bpp.h"
 #include "xf4bpp.h"
@@ -47,7 +47,7 @@
 #include "vgaHW.h"
 #include "xf86RAC.h"
 #include "vbe.h"
-
+#include "dixstruct.h"
 #include "compiler.h"
 
 #include "mipointer.h"
@@ -94,6 +94,7 @@ static Bool	TRIDENTUnmapMem(ScrnInfoPtr pScrn);
 static void	TRIDENTSave(ScrnInfoPtr pScrn);
 static void	TRIDENTRestore(ScrnInfoPtr pScrn);
 static Bool	TRIDENTModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode);
+static void 	TRIDENTBlockHandler(int, pointer, pointer, pointer);
 
 static void	TRIDENTEnableMMIO(ScrnInfoPtr pScrn);
 static void	TRIDENTDisableMMIO(ScrnInfoPtr pScrn);
@@ -125,9 +126,6 @@ static int pix24bpp = 0;
 DriverRec TRIDENT = {
     VERSION,
     TRIDENT_DRIVER_NAME,
-#if 0
-    "accelerated driver for Trident chipsets",
-#endif
     TRIDENTIdentify,
     TRIDENTProbe,
     TRIDENTAvailableOptions,
@@ -143,7 +141,7 @@ static SymTabRec TRIDENTChipsets[] = {
     { CYBER9397DVD,		"cyber9397dvd" },
     { CYBER9520,		"cyber9520" },
     { CYBER9525DVD,		"cyber9525dvd" },
-    { CYBER9540,		"cyber9540" },
+    { CYBERBLADEE4,		"cyberblade/e4" },
     { TGUI9420DGi,		"tgui9420dgi" },
     { TGUI9440AGi,		"tgui9440agi" },
     { TGUI9660,			"tgui9660" },
@@ -159,6 +157,8 @@ static SymTabRec TRIDENTChipsets[] = {
     { CYBERBLADEI7D,		"cyberbladei7d" },
     { CYBERBLADEI1,		"cyberbladei1" },
     { CYBERBLADEI1D,		"cyberbladei1d" },
+    { CYBERBLADEAI1,		"cyberbladeAi1" },
+    { CYBERBLADEAI1D,		"cyberbladeAi1d" },
     { -1,				NULL }
 };
 
@@ -174,7 +174,7 @@ static PciChipsets TRIDENTPciChipsets[] = {
     { CYBER9397DVD,	PCI_CHIP_939A,	RES_SHARED_VGA },
     { CYBER9520,	PCI_CHIP_9520,	RES_SHARED_VGA },
     { CYBER9525DVD,	PCI_CHIP_9525,	RES_SHARED_VGA },
-    { CYBER9540,	PCI_CHIP_9540,	RES_SHARED_VGA },
+    { CYBERBLADEE4,	PCI_CHIP_9540,	RES_SHARED_VGA },
     { TGUI9420DGi,	PCI_CHIP_9420,	RES_SHARED_VGA },
     { TGUI9440AGi,	PCI_CHIP_9440,	RES_SHARED_VGA },
     { TGUI9660,		PCI_CHIP_9660,	RES_SHARED_VGA },
@@ -190,12 +190,13 @@ static PciChipsets TRIDENTPciChipsets[] = {
     { CYBERBLADEI7D,	PCI_CHIP_8420,	RES_SHARED_VGA },
     { CYBERBLADEI1,	PCI_CHIP_8500,	RES_SHARED_VGA },
     { CYBERBLADEI1D,	PCI_CHIP_8520,	RES_SHARED_VGA },
+    { CYBERBLADEAI1,	PCI_CHIP_8600,	RES_SHARED_VGA },
+    { CYBERBLADEAI1D,	PCI_CHIP_8620,	RES_SHARED_VGA },
     { -1,		-1,		RES_UNDEFINED }
 };
     
 typedef enum {
     OPTION_SW_CURSOR,
-    OPTION_HW_CURSOR,
     OPTION_PCI_RETRY,
     OPTION_RGB_BITS,
     OPTION_NOACCEL,
@@ -204,64 +205,27 @@ typedef enum {
     OPTION_SHADOW_FB,
     OPTION_ROTATE,
     OPTION_MMIO_ONLY,
-#if 0
-    /* obsolete */
-    OPTION_CYBER_SHADOW,
-#endif
+    OPTION_VIDEO_KEY,
     OPTION_NOMMIO,
-    OPTION_NOPCIBURST
+    OPTION_NOPCIBURST,
+    OPTION_CYBER_SHADOW
 } TRIDENTOpts;
 
 static OptionInfoRec TRIDENTOptions[] = {
     { OPTION_SW_CURSOR,		"SWcursor",	OPTV_BOOLEAN,	{0}, FALSE },
-    { OPTION_HW_CURSOR,		"HWcursor",	OPTV_BOOLEAN,	{0}, FALSE },
     { OPTION_PCI_RETRY,		"PciRetry",	OPTV_BOOLEAN,	{0}, FALSE },
     { OPTION_NOACCEL,		"NoAccel",	OPTV_BOOLEAN,	{0}, FALSE },
     { OPTION_SETMCLK,		"SetMClk",	OPTV_FREQ,	{0}, FALSE },
     { OPTION_MUX_THRESHOLD,	"MUXThreshold",	OPTV_INTEGER,	{0}, FALSE },
     { OPTION_SHADOW_FB,		"ShadowFB",	OPTV_BOOLEAN,	{0}, FALSE },
     { OPTION_ROTATE,  	        "Rotate",	OPTV_ANYSTR,	{0}, FALSE },
-#if 0
-        /* obsolete */
-    { OPTION_CYBER_SHADOW,	"CyberShadow",	OPTV_BOOLEAN,	{0}, FALSE },
-#endif
+    { OPTION_VIDEO_KEY,		"VideoKey",	OPTV_INTEGER,	{0}, FALSE },
     { OPTION_NOMMIO,		"NoMMIO",	OPTV_BOOLEAN,	{0}, FALSE },
     { OPTION_NOPCIBURST,	"NoPciBurst",	OPTV_BOOLEAN,	{0}, FALSE },
     { OPTION_MMIO_ONLY,		"MMIOonly",	OPTV_BOOLEAN,	{0}, FALSE },
+    { OPTION_CYBER_SHADOW,	"CyberShadow",	OPTV_BOOLEAN,	{0}, FALSE },
     { -1,			NULL,		OPTV_NONE,	{0}, FALSE }
 };
-
-#if 0
-static int AvailablePitches[] = {
-	{ 0 },		/* 8200LX */
-	{ 0 },		/* 8800CS */
-	{ 0 },		/* 8900B */
-	{ 0 },		/* 8900C */
-	{ 0 },		/* 8900CL */
-	{ 0 },		/* 8900D */
-	{ 0 },		/* 9000 */
-	{ 0 },		/* 9000i */
-	{ 0 },		/* 9100B */
-	{ 0 },		/* 9200CXr */
-	{ 0 },		/* 9400CXi */
-	{ 0 },				/* 9420 */
-	{ 0 },				/* 9420DGi */
-	{ 0 },				/* 9430DGi */
-	{ 512, 1024, 2048, 4096 },	/* 9440AGi */
-	{ 512, 640, 800, 1024, 1280, 2048, 4096 },	/* 9320 */
-	{ 512, 640, 832, 1024, 1280, 2048, 4096 },	/* 9660 */
-	{ 512, 640, 800, 1024, 1280, 2048, 4096 },	/* 9680 */
-	{ 512, 640, 800, 832, 1024, 1280, 1600, 2048, 4096 },	/* 9682 */
-	{ 512, 640, 800, 832, 1024, 1280, 1600, 2048, 4096 },	/* 9685 */
-	{ 512, 640, 800, 832, 1024, 1280, 1600, 2048, 4096 },	/* 9685 */
-	{ 512, 640, 800, 832, 1024, 1280, 1600, 2048, 4096 },	/* 9685 */
-	{ 0 },
-	{ 0 },
-	{ 0 },
-	{ 0 },
-	{ 0 },
-};
-#endif
 
 /* Clock Limits */
 static int ClockLimit[] = {
@@ -290,6 +254,8 @@ static int ClockLimit[] = {
 	170000,
 	170000,
 	170000,
+	230000,
+	230000,
 	230000,
 	230000,
 	230000,
@@ -338,6 +304,8 @@ static int ClockLimit16bpp[] = {
 	230000,
 	230000,
 	230000,
+	230000,
+	230000,
 }; 
 
 static int ClockLimit24bpp[] = {
@@ -366,6 +334,8 @@ static int ClockLimit24bpp[] = {
 	85000,
 	85000,
 	85000,
+	115000,
+	115000,
 	115000,
 	115000,
 	115000,
@@ -415,6 +385,8 @@ static int ClockLimit32bpp[] = {
 	115000,
 	115000,
 	115000,
+	115000,
+	115000,
 };
 
 /*
@@ -425,8 +397,8 @@ static int ClockLimit32bpp[] = {
 tridentLCD LCD[] = {   /* 0    3    4    5   6    7    10   11  16 */
     { 0,"640x480",25200,0x5f,0x82,0x54,0x80,0xb,0x3e,0xea,0x8c,0xb,0x08},
     { 1,"800x600",40000,0x7f,0x99,0x69,0x99,0x72,0xf0,0x59,0x2d,0x5e,0x08},
-    { 2,"1024x768",65000,0xa3,0x6,0x8f,0xa0,0x24,0xf5,0x0f,0x25,0x96,0x08},
-    { 3,"1024x768",65000,0xa3,0x6,0x8f,0xa0,0x24,0xf5,0x0f,0x25,0x96,0x08}, /*0x96*/
+    { 2,"1024x768",65000,0xa3,/*0x6*/ 0x98,0x8f,0xa0,0x24,0xf5,0x0f,0x25,0x96,0x08},
+    { 3,"1024x768",65000,0xa3,/*0x6*/ 0x98,0x8f,0xa0,0x24,0xf5,0x0f,0x25,0x96,0x08}, /*0x96*/
     { 4,"1280x1024",108000,0xa3,0x6,0x8f,0xa0,0x24,0xf5,0x0f,0x25,0x96,0x08},
     { 5,"1024x600",50500 ,0xa3,0x6,0x8f,0xa0,0xb,0x3e,0xea,0x8c,0xb,0x08},
     { 0xff,"", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }
@@ -435,7 +407,7 @@ tridentLCD LCD[] = {   /* 0    3    4    5   6    7    10   11  16 */
 tridentLCD LCD[] = { 
     { 1,"640x480",25200,0x5f,0x82,0x54,0x80,0xb,0x3e,0xea,0x8c,0xb,0x08},
     { 3,"800x600",40000,0x7f,0x82,0x6b,0x1b,0x72,0xf8,0x58,0x8c,0x72,0x08},
-    { 2,"1024x768",65000,0xa3,0x6,0x8f,0xa0,0x24,0xf5,0x0f,0x24,0x0a,0x08},
+    { 2,"1024x768",65000,0xa3,/*0x6*/0x98,0x8f,0xa0,0x24,0xf5,0x0f,0x24,0x0a,0x08},
     { 0,"1280x1024",108000,0xce,0x81,0xa6,0x9a,0x27,0x50,0x00,0x03,0x26,0xa8},
     { 0xff,"", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }
 };
@@ -613,6 +585,27 @@ TRIDENTDisplayPowerManagementSet(ScrnInfoPtr pScrn, int PowerManagementMode, int
     OUTW(0x3C4, (temp<<8) | 0x0E);
 }
 #endif
+
+static void
+TRIDENTBlockHandler (
+    int i,
+    pointer     blockData,
+    pointer     pTimeout,
+    pointer     pReadmask
+){
+    ScreenPtr      pScreen = screenInfo.screens[i];
+    ScrnInfoPtr    pScrn = xf86Screens[i];
+    TRIDENTPtr     pTrident = TRIDENTPTR(pScrn);
+
+    pScreen->BlockHandler = pTrident->BlockHandler;
+    (*pScreen->BlockHandler) (i, blockData, pTimeout, pReadmask);
+    pScreen->BlockHandler = TRIDENTBlockHandler;
+
+    if(pTrident->VideoTimerCallback) {
+	UpdateCurrentTime();
+	(*pTrident->VideoTimerCallback)(pScrn, currentTime.milliseconds);
+    }
+}
 
 static 
 OptionInfoPtr
@@ -837,7 +830,7 @@ static Bool
 TRIDENTProbe(DriverPtr drv, int flags)
 {
     int i;
-    GDevPtr *devSections = NULL;
+    GDevPtr *devSections;
     int *usedChips = NULL;
     int numDevSections;
     int numUsed;
@@ -897,6 +890,7 @@ TRIDENTProbe(DriverPtr drv, int flags)
 		    foundScreen = TRUE;
 		}
 	    }
+	    xfree(usedChips);
 	}
     }
 
@@ -931,8 +925,7 @@ TRIDENTProbe(DriverPtr drv, int flags)
 	xfree(usedChips);
     }
     
-    if (devSections)
-	xfree(devSections);
+    xfree(devSections);
     return foundScreen;
 }
 	
@@ -1050,9 +1043,29 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 	case 1:
 	case 4:
 	case 8:
+	    if (pScrn->bitsPerPixel != pScrn->depth) {
+	        xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+	     "Given depth (%d)/ fbbpp (%d) is not supported by this driver\n",
+		       pScrn->depth, pScrn->bitsPerPixel);
+		return FALSE;
+	    }
+	    break;
 	case 15:
 	case 16:
+	    if (pScrn->bitsPerPixel != 16) {
+	        xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+	     "Given depth (%d)/ fbbpp (%d) is not supported by this driver\n",
+		       pScrn->depth, pScrn->bitsPerPixel);
+		return FALSE;
+	    }
+	    break;
 	case 24:
+	    if ((pScrn->bitsPerPixel != 24) && (pScrn->bitsPerPixel != 32)) {
+	        xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+	     "Given depth (%d)/ fbbpp (%d) is not supported by this driver\n",
+		       pScrn->depth, pScrn->bitsPerPixel);
+		return FALSE;
+	    }
 	    /* OK */
 	    break;
 	default:
@@ -1156,8 +1169,6 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
     }
     from = X_DEFAULT;
     pTrident->HWCursor = TRUE;
-    if (xf86GetOptValBool(TRIDENTOptions, OPTION_HW_CURSOR, &pTrident->HWCursor))
-	from = X_CONFIG;
     if (xf86ReturnOptValBool(TRIDENTOptions, OPTION_SW_CURSOR, FALSE)) {
 	from = X_CONFIG;
 	pTrident->HWCursor = FALSE;
@@ -1177,14 +1188,16 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 	pTrident->UsePCIBurst = FALSE;
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "PCI Burst disbled\n");
     }
-#if 0
-    /* obsolete */
-    if ((pTrident->CyberShadowSet = xf86GetOptValBool(TRIDENTOptions,
-						     OPTION_CYBER_SHADOW,
-						      &pTrident->CyberShadow)))
-	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Cyber Shadow Registers %s\n",
-		   pTrident->CyberShadow?"enabled":"disabled");
-#endif
+    if(xf86GetOptValInteger(TRIDENTOptions, OPTION_VIDEO_KEY,
+						&(pTrident->videoKey))) {
+	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "video key set to 0x%x\n",
+							pTrident->videoKey);
+    } else {
+	pTrident->videoKey =  (1 << pScrn->offset.red) | 
+			(1 << pScrn->offset.green) |
+			(((pScrn->mask.blue >> pScrn->offset.blue) - 1)
+			<< pScrn->offset.blue); 
+    }
     if (xf86ReturnOptValBool(TRIDENTOptions, OPTION_NOMMIO, FALSE)) {
 	pTrident->NoMMIO = TRUE;
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "MMIO Disabled\n");
@@ -1198,8 +1211,12 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 	    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "MMIO Disabled\n");
 	}
     }
+    if (xf86ReturnOptValBool(TRIDENTOptions, OPTION_CYBER_SHADOW, FALSE)) {
+	pTrident->CyberShadow = TRUE;
+	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Cyber Shadow enabled\n");
+    }
 
-    pTrident->MUXThreshold = 80000; /* 100MHz */
+    pTrident->MUXThreshold = 160000; /* 160MHz */
     if (xf86GetOptValInteger(TRIDENTOptions, OPTION_MUX_THRESHOLD, 
 						&pTrident->MUXThreshold)) {
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "MUX Threshold set to %d\n",
@@ -1254,23 +1271,6 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 
     /* FIXME ACCELERATION */
     if (!UseMMIO) pTrident->NoAccel = TRUE;
-
-#if 0
-    /*
-     * This shouldn't happen because such problems should be caught in
-     * TRIDENTProbe(), but check it just in case.
-     */
-    if (pScrn->chipset == NULL) {
-	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		   "ChipID 0x%04X is not recognised\n", pTrident->Chipset);
-	return FALSE;
-    }
-    if (pTrident->Chipset < 0) {
-	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		   "Chipset \"%s\" is not recognised\n", pScrn->chipset);
-	return FALSE;
-    }
-#endif
 
     if (pTrident->Linear) {
     	if (pTrident->pEnt->device->MemBase != 0) {
@@ -1358,7 +1358,6 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 
     pScrn->progClock = TRUE;
     pTrident->EngineOperation = 0x00;
-    pTrident->UseGERetry = FALSE;
     pTrident->IsCyber = FALSE;
     pTrident->HasSGRAM = FALSE;
     pTrident->NewClockCode = FALSE;
@@ -1584,19 +1583,12 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 	    chipset = "Cyber 9525/DVD";
 	    pTrident->NewClockCode = TRUE;
 	    break;
-	case CYBER9540:
+	case CYBERBLADEE4:
     	    pTrident->ddc1Read = Tridentddc1Read;
-    	    if ((INB(vgaIOBase + 5) & 0x0C) == 0x04)
-		ramtype = "EDO Ram";
-    	    if ((INB(vgaIOBase + 5) & 0x0C) == 0x08)
-		ramtype = "SDRAM";
-    	    if ((INB(vgaIOBase + 5) & 0x0C) == 0x0C) {
-		pTrident->HasSGRAM = TRUE;
-		ramtype = "SGRAM";
-	    }
+	    ramtype = "SDRAM";
 	    pTrident->IsCyber = TRUE;
 	    Support24bpp = TRUE;
-	    chipset = "Cyber 9540";
+	    chipset = "CyberBlade e4/128";
 	    pTrident->NewClockCode = TRUE;
 	    break;
 	case IMAGE975:
@@ -1642,12 +1634,7 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 	    break;
 	case CYBERBLADEI7:
     	    pTrident->ddc1Read = Tridentddc1Read;
-    	    if ((INB(vgaIOBase + 5) & 0x0C) == 0x08)
-		ramtype = "SDRAM";
-    	    if ((INB(vgaIOBase + 5) & 0x0C) == 0x0C) {
-		pTrident->HasSGRAM = TRUE;
-		ramtype = "SGRAM";
-	    }
+	    ramtype = "SDRAM";
 	    pTrident->IsCyber = TRUE;
 	    Support24bpp = TRUE;
 	    chipset = "CyberBlade/i7";
@@ -1656,12 +1643,7 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 	    break;
 	case CYBERBLADEI7D:
     	    pTrident->ddc1Read = Tridentddc1Read;
-    	    if ((INB(vgaIOBase + 5) & 0x0C) == 0x08)
-		ramtype = "SDRAM";
-    	    if ((INB(vgaIOBase + 5) & 0x0C) == 0x0C) {
-		pTrident->HasSGRAM = TRUE;
-		ramtype = "SGRAM";
-	    }
+	    ramtype = "SDRAM";
 	    pTrident->IsCyber = TRUE;
 	    Support24bpp = TRUE;
 	    chipset = "CyberBlade/DSTN/i7";
@@ -1670,12 +1652,7 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 	    break;
 	case CYBERBLADEI1:
     	    pTrident->ddc1Read = Tridentddc1Read;
-    	    if ((INB(vgaIOBase + 5) & 0x0C) == 0x08)
-		ramtype = "SDRAM";
-    	    if ((INB(vgaIOBase + 5) & 0x0C) == 0x0C) {
-		pTrident->HasSGRAM = TRUE;
-		ramtype = "SGRAM";
-	    }
+	    ramtype = "SDRAM";
 	    pTrident->IsCyber = TRUE;
 	    Support24bpp = TRUE;
 	    chipset = "CyberBlade/i1";
@@ -1684,15 +1661,28 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 	    break;
 	case CYBERBLADEI1D:
     	    pTrident->ddc1Read = Tridentddc1Read;
-    	    if ((INB(vgaIOBase + 5) & 0x0C) == 0x08)
-		ramtype = "SDRAM";
-    	    if ((INB(vgaIOBase + 5) & 0x0C) == 0x0C) {
-		pTrident->HasSGRAM = TRUE;
-		ramtype = "SGRAM";
-	    }
+	    ramtype = "SDRAM";
 	    pTrident->IsCyber = TRUE;
 	    Support24bpp = TRUE;
 	    chipset = "CyberBlade/DSTN/i1";
+	    pTrident->NewClockCode = TRUE;
+	    pTrident->frequency = NTSC;
+	    break;
+	case CYBERBLADEAI1:
+    	    pTrident->ddc1Read = Tridentddc1Read;
+	    ramtype = "SDRAM";
+	    pTrident->IsCyber = TRUE;
+	    Support24bpp = TRUE;
+	    chipset = "CyberBlade/Ai1";
+	    pTrident->NewClockCode = TRUE;
+	    pTrident->frequency = NTSC;
+	    break;
+	case CYBERBLADEAI1D:
+    	    pTrident->ddc1Read = Tridentddc1Read;
+	    ramtype = "SDRAM";
+	    pTrident->IsCyber = TRUE;
+	    Support24bpp = TRUE;
+	    chipset = "CyberBlade/DSTN/Ai1";
 	    pTrident->NewClockCode = TRUE;
 	    pTrident->frequency = NTSC;
 	    break;
@@ -1750,9 +1740,13 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 	case 0x04: /* 8MB, but - hw cursor can't store above 4MB */
 		   /* So, we force to 4MB for now */
 	    	   /* pScrn->videoRam = 8192; */
+
+	  if (pTrident->HWCursor) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_PROBED, 
-					"Found 8MB board, using 4MB\n");
+		       "Found 8MB board, using 4MB\n");
 	    pScrn->videoRam = 4096;
+	  } else
+	    pScrn->videoRam = 8192;
 	    break;
 	case 0x07:
 	    pScrn->videoRam = 2048;
@@ -1991,7 +1985,8 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 
     xf86LoaderReqSymbols(Sym, NULL);
 #ifdef RENDER
-    xf86LoaderReqSymbols("fbPictureInit", NULL);
+    if (pScrn->depth > 8)
+    	xf86LoaderReqSymbols("fbPictureInit", NULL);
 #endif
 
     if (!xf86LoadSubModule(pScrn, "i2c")) {
@@ -2200,9 +2195,11 @@ TRIDENTModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	case CYBERBLADEI7D:
 	case CYBERBLADEI1:
 	case CYBERBLADEI1D:
+	case CYBERBLADEAI1:
+	case CYBERBLADEAI1D:
 	case CYBER9520:
 	case CYBER9525DVD:
-	case CYBER9540:
+	case CYBERBLADEE4:
 	case CYBER9397:
 	case CYBER9397DVD:
 	    /* Get ready for MUX mode */
@@ -2219,6 +2216,10 @@ TRIDENTModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	    }
 	    break;
     }
+
+    /* Calculate skew offsets for video overlay */
+    pTrident->hsync = (mode->CrtcHTotal - mode->CrtcHSyncStart) - 23;
+    pTrident->vsync = (mode->CrtcVTotal - mode->CrtcVSyncStart) - 4;
 
     vgaHWUnlock(hwp);
 
@@ -2427,6 +2428,11 @@ TRIDENTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	ret = fbScreenInit(pScreen, FBStart, width,
 			height, pScrn->xDpi, pScrn->yDpi, 
 			displayWidth, pScrn->bitsPerPixel);
+#ifdef RENDER
+	if (ret)
+    	    fbPictureInit (pScreen, 0, 0);
+#endif
+    
 	break;
     default:
 	xf86DrvMsg(scrnIndex, X_ERROR,
@@ -2438,10 +2444,6 @@ TRIDENTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     if (!ret)
 	return FALSE;
 
-#ifdef RENDER
-    fbPictureInit (pScreen, 0, 0);
-#endif
-    
     if (pScrn->bitsPerPixel > 8) {
         /* Fixup RGB ordering */
         visual = pScreen->visuals + pScreen->numVisuals;
@@ -2462,6 +2464,9 @@ TRIDENTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     }
 
     xf86SetBlackWhitePixels(pScreen);
+
+    pTrident->BlockHandler = pScreen->BlockHandler;
+    pScreen->BlockHandler = TRIDENTBlockHandler;
 
     if (!pTrident->ShadowFB)
 	TRIDENTDGAInit(pScreen);
@@ -2499,6 +2504,9 @@ TRIDENTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	        (pTrident->Chipset == CYBERBLADEI7D) ||
 	        (pTrident->Chipset == CYBERBLADEI1) ||
 	        (pTrident->Chipset == CYBERBLADEI1D) ||
+	        (pTrident->Chipset == CYBERBLADEAI1) ||
+	        (pTrident->Chipset == CYBERBLADEAI1D) ||
+	        (pTrident->Chipset == CYBERBLADEE4) ||
 	        (pTrident->Chipset == BLADE3D))
 		BladeAccelInit(pScreen);
 	    else
@@ -2518,8 +2526,8 @@ TRIDENTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	pTrident->HWCursor = FALSE;
 
     if (pTrident->HWCursor) {
-	TridentHWCursorInit(pScreen);
     	xf86SetSilkenMouse(pScreen);
+	TridentHWCursorInit(pScreen);
     }
 
     /* Initialise default colourmap */
@@ -2571,16 +2579,12 @@ TRIDENTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     pScrn->fbOffset = 0;
 
 #ifdef XvExtension
-    {
-	XF86VideoAdaptorPtr *ptr;
-	int n;
-	
-	n = xf86XVListGenericAdaptors(pScrn,&ptr);
-	if (n) {
-	    xf86XVScreenInit(pScreen, ptr, n);
-	}
-    }
+    if (pTrident->Chipset >= CYBER9397)
+	TRIDENTInitVideo(pScreen);
 #endif
+
+    if(pTrident->BlockHandler)
+	pScreen->BlockHandler = pTrident->BlockHandler;
 
     pTrident->CloseScreen = pScreen->CloseScreen;
     pScreen->CloseScreen = TRIDENTCloseScreen;

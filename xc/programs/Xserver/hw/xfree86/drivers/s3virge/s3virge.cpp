@@ -1,7 +1,7 @@
-.\" $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3virge/s3virge.cpp,v 1.9 2000/06/14 02:13:13 dawes Exp $
+.\" $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3virge/s3virge.cpp,v 1.12 2000/12/12 18:54:31 dawes Exp $
 .\" shorthand for double quote that works everywhere.
 .ds q \N'34'
-.TH s3virge __drivermansuffix__ "Version 4.0.1"  "XFree86"
+.TH s3virge __drivermansuffix__ "Version 4.0.2"  "XFree86"
 .SH NAME
 s3virge \- S3 ViRGE video driver
 .SH SYNOPSIS
@@ -60,7 +60,7 @@ driver supports PCI and AGP video cards based on the following S3 chips:
 Please refer to XF86Config(__filemansuffix__) for general configuration
 details.  This section only covers configuration details specific to this
 driver.  All options names are case and white space insensitive when
-parsed by the server, for exmaple,  "virge vx" and "VIRGEvx" are equivalent.
+parsed by the server, for example,  "virge vx" and "VIRGEvx" are equivalent.
 .PP
 The driver auto-detects the chipset type, but the following
 .B ChipSet
@@ -147,6 +147,12 @@ option to try if your server runs but you see graphic corruption on the screen.
 Using it decreases performance, as it uses software emulation for drawing
 operations the video driver can accelerate with hardware.
 Default: acceleration is enabled.
+.TP
+.B "Option \*qUseFB\*q"
+There are two framebuffer rendering methods.  fb and cfb.  Both are
+available in the driver.  fb is the newer and default method.  To switch
+back to cfb use this option with no, off or other negative parameter.
+Default: on.
 .TP
 .BR "Option \*qfifo_aggressive " | " fifo_moderate " | " fifo_conservative\*q"
 alter the settings

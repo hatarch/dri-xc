@@ -25,14 +25,17 @@
  *
  * Author: Kevin E. Martin <kevin@precisioninsight.com>
  *
- * $XFree86: xc/programs/Xserver/hw/xfree86/os-support/xf86drmR128.h,v 3.1 2000/06/17 00:03:26 martin Exp $
+ * $XFree86: xc/programs/Xserver/hw/xfree86/os-support/xf86drmR128.h,v 3.5 2000/12/12 17:17:13 dawes Exp $
  *
  */
 
 #ifndef _XF86DRI_R128_H_
 #define _XF86DRI_R128_H_
 
-/* WARNING: If you change any of these defines, make sure to change
+#include "X11/Xmd.h"
+
+/*
+ * WARNING: If you change any of these defines, make sure to change
  * the kernel include file as well (r128_drm.h)
  */
 
@@ -50,12 +53,10 @@ typedef struct {
 
    unsigned int fb_bpp;
    unsigned int front_offset, front_pitch;
-   unsigned int front_x, front_y;
    unsigned int back_offset, back_pitch;
-   unsigned int back_x, back_y;
    unsigned int depth_bpp;
    unsigned int depth_offset, depth_pitch;
-   unsigned int depth_x, depth_y;
+   unsigned int span_offset;
 
    unsigned int fb_offset;
    unsigned int mmio_offset;
@@ -64,13 +65,6 @@ typedef struct {
    unsigned int buffers_offset;
    unsigned int agp_textures_offset;
 } drmR128Init;
-
-typedef struct {
-   int index;
-   unsigned short x, y;
-   unsigned short width, height;
-   int padding;
-} drmR128BlitRectRec, *drmR128BlitRectPtr;
 
 extern int drmR128InitCCE( int fd, drmR128Init *info );
 extern int drmR128CleanupCCE( int fd );
@@ -85,16 +79,30 @@ extern int drmR128EngineReset( int fd );
 extern int drmR128SwapBuffers( int fd );
 extern int drmR128Clear( int fd, unsigned int flags,
 			 int x, int y, int w, int h,
-			 unsigned int clear_color, unsigned int clear_depth,
-			 unsigned int color_mask, unsigned int depth_mask );
+			 unsigned int clear_color,
+			 unsigned int clear_depth );
 
-extern int drmR128FlushVertexBuffer( int fd, int prim, int index,
+extern int drmR128FlushVertexBuffer( int fd, int prim, int indx,
 				     int count, int discard );
-extern int drmR128FlushIndices( int fd, int prim, int index,
+extern int drmR128FlushIndices( int fd, int prim, int indx,
 				int start, int end, int discard );
 
-extern int drmR128TextureBlit( int fd, int offset, int pitch, int format,
-			       drmR128BlitRectPtr rects, int count );
+extern int drmR128TextureBlit( int fd, int indx,
+			       int offset, int pitch, int format,
+			       int x, int y, int width, int height );
+
+extern int drmR128WriteDepthSpan( int fd, int n, int x, int y,
+				  const unsigned int depth[],
+				  const unsigned char mask[] );
+extern int drmR128WriteDepthPixels( int fd, int n,
+				    const int x[], const int y[],
+				    const unsigned int depth[],
+				    const unsigned char mask[] );
+extern int drmR128ReadDepthSpan( int fd, int n, int x, int y );
+extern int drmR128ReadDepthPixels( int fd, int n,
+				   const int x[], const int y[] );
+
+extern int drmR128PolygonStipple( int fd, unsigned int *mask );
 
 extern int drmR128SubmitPacket( int fd, void *buffer,
 				int *count, int flags );

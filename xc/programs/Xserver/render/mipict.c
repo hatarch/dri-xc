@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/programs/Xserver/render/mipict.c,v 1.2 2000/08/28 02:43:17 tsi Exp $
+ * $XFree86: xc/programs/Xserver/render/mipict.c,v 1.5 2000/12/07 06:11:30 keithp Exp $
  *
  * Copyright © 1999 Keith Packard
  *
@@ -28,6 +28,7 @@
 #include "windowstr.h"
 #include "mi.h"
 #include "picturestr.h"
+#include "mipict.h"
 
 int
 miCreatePicture (PicturePtr pPicture)
@@ -120,9 +121,8 @@ miValidatePicture (PicturePtr pPicture,
 		   Mask       mask)
 {
     DrawablePtr	    pDrawable = pPicture->pDrawable;
-    ScreenPtr       pScreen = pDrawable->pScreen;
 
-    if ((mask & (GCClipXOrigin|GCClipYOrigin|GCClipMask|GCSubwindowMode)) ||
+    if ((mask & (CPClipXOrigin|CPClipYOrigin|CPClipMask|CPSubwindowMode)) ||
 	(pDrawable->serialNumber != (pPicture->serialNumber & DRAWABLE_SERIAL_BITS)))
     {
 	if (pDrawable->type == DRAWABLE_WINDOW)
@@ -314,11 +314,8 @@ miComputeCompositeRegion (RegionPtr	pRegion,
 			  CARD16	width,
 			  CARD16	height)
 {
-    DrawablePtr	pDstDraw = pDst->pDrawable;
-    ScreenPtr	pScreen = pDstDraw->pScreen;    
     BoxRec	dstBox;
     RegionPtr	pDstClip = pDst->pCompositeClip;
-    int		x2, y2;
 
     miInitBox (&dstBox, xDst, yDst, width, height);
     REGION_INIT (pScreen, pRegion, &dstBox, 1);
@@ -343,6 +340,69 @@ miComputeCompositeRegion (RegionPtr	pRegion,
 	}	
     }
     return TRUE;
+}
+
+void
+miRenderColorToPixel (PictFormatPtr format,
+		      xRenderColor  *color,
+		      CARD32	    *pixel)
+{
+    CARD32  r, g, b, a;
+    
+    switch (format->type) {
+    case PictTypeDirect:
+	r = color->red >> (16 - Ones (format->direct.redMask));
+	g = color->green >> (16 - Ones (format->direct.greenMask));
+	b = color->blue >> (16 - Ones (format->direct.blueMask));
+	a = color->alpha >> (16 - Ones (format->direct.alphaMask));
+	r = r << format->direct.red;
+	g = g << format->direct.green;
+	b = b << format->direct.blue;
+	a = a << format->direct.alpha;
+	*pixel = r|g|b|a;
+	break;
+    case PictTypeIndexed:
+	*pixel = 0;
+	break;
+    }
+}
+
+static CARD16
+miFillColor (CARD32 pixel, int bits)
+{
+    while (bits < 16)
+    {
+	pixel |= pixel << bits;
+	bits <<= 1;
+    }
+    return (CARD16) pixel;
+}
+
+void
+miRenderPixelToColor (PictFormatPtr format,
+		      CARD32	    pixel,
+		      xRenderColor  *color)
+{
+    CARD32  r, g, b, a;
+    
+    switch (format->type) {
+    case PictTypeDirect:
+	r = (pixel >> format->direct.red) & format->direct.redMask;
+	g = (pixel >> format->direct.green) & format->direct.greenMask;
+	b = (pixel >> format->direct.blue) & format->direct.blueMask;
+	a = (pixel >> format->direct.alpha) & format->direct.alphaMask;
+	color->red = miFillColor (r, Ones (format->direct.redMask));
+	color->green = miFillColor (r, Ones (format->direct.greenMask));
+	color->blue = miFillColor (r, Ones (format->direct.blueMask));
+	color->alpha = miFillColor (r, Ones (format->direct.alphaMask));
+	break;
+    case PictTypeIndexed:
+	color->red = 0;
+	color->green = 0;
+	color->blue = 0;
+	color->alpha = 0;
+	break;
+    }
 }
 
 Bool

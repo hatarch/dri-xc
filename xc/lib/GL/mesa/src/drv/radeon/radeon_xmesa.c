@@ -231,54 +231,16 @@ void __driRegisterExtensions( void )
 {
 }
 
-/* Update the hardware state.  This is called if another context has
- * grabbed the hardware lock, which includes the X server.  This
- * function also updates the driver's window state after the X server
- * moves, resizes or restacks a window -- the change will be reflected
- * in the drawable position and clip rects.  Since the X server grabs
- * the hardware lock when it changes the window state, this routine will
- * automatically be called after such a change.
- */
-void radeonGetLock( radeonContextPtr radeon_ctx, GLuint flags )
+GLboolean
+XMesaOpenFullScreen(__DRIcontextPrivate *driContextPriv)
 {
-    __DRIdrawablePrivate *dPriv = radeon_ctx->driDrawable;
-    __DRIscreenPrivate *sPriv = radeon_ctx->driScreen;
-    RADEONSAREAPriv *sarea = radeon_ctx->sarea;
-    int stamp = dPriv->lastStamp;
-    int i;
+    return GL_TRUE;
+}
 
-    drmGetLock( radeon_ctx->driFd, radeon_ctx->hHWContext, flags );
-
-    /* The window might have moved, so we might need to get new clip
-     * rects.
-     *
-     * NOTE: This releases and regrabs the hw lock to allow the X server
-     * to respond to the DRI protocol request for new drawable info.
-     * Since the hardware state depends on having the latest drawable
-     * clip rects, all state checking must be done _after_ this call.
-     */
-    XMESA_VALIDATE_DRAWABLE_INFO( radeon_ctx->display, sPriv, dPriv );
-
-    if ( stamp != dPriv->lastStamp ) {
-	radeon_ctx->new_state |= RADEON_NEW_WINDOW | RADEON_NEW_CLIP;
-	radeon_ctx->SetupDone = 0;
-    }
-
-    radeon_ctx->dirty |= RADEON_UPLOAD_CONTEXT | RADEON_UPLOAD_CLIPRECTS;
-
-    radeon_ctx->numClipRects = dPriv->numClipRects;
-    radeon_ctx->pClipRects = dPriv->pClipRects;
-
-    if ( sarea->ctxOwner != radeon_ctx->hHWContext ) {
-	sarea->ctxOwner = radeon_ctx->hHWContext;
-	radeon_ctx->dirty = RADEON_UPLOAD_ALL;
-    }
-
-    for ( i = 0 ; i < radeon_ctx->lastTexHeap ; i++ ) {
-	if ( sarea->texAge[i] != radeon_ctx->lastTexAge[i] ) {
-	    radeonAgeTextures( radeon_ctx, i );
-	}
-    }
+GLboolean
+XMesaCloseFullScreen(__DRIcontextPrivate *driContextPriv)
+{
+    return GL_TRUE;
 }
 
 #endif

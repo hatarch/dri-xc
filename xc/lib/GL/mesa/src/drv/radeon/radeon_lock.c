@@ -72,7 +72,7 @@ void radeonGetLock( radeonContextPtr radeon_ctx, GLuint flags )
    XMESA_VALIDATE_DRAWABLE_INFO( radeon_ctx->display, sPriv, dPriv );
 
    if ( stamp != dPriv->lastStamp ) {
-      radeon_ctx->new_state |= RADEON_NEW_WINDOW;
+      radeon_ctx->new_state |= RADEON_NEW_WINDOW | RADEON_NEW_CLIP;
       radeon_ctx->SetupDone = 0;
    }
 

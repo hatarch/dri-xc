@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_screen.h,v 1.2 2000/08/25 13:42:30 dawes Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_screen.h,v 1.3 2000/12/04 19:21:47 dawes Exp $ */
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
@@ -81,6 +81,7 @@ typedef struct {
     unsigned int	backOffset, backPitch;
     unsigned int	depthX, depthY;	/* Start of shared depth buffer */
     unsigned int	depthOffset, depthPitch;
+    unsigned int	spanOffset;
 
     int			chipset;
     int                 IsPCI;		/* Current card is a PCI card */

@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_cce.c,v 1.3 2000/08/25 13:42:27 dawes Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_ioctl.c,v 1.2 2000/12/12 17:17:07 dawes Exp $ */
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
@@ -80,7 +80,6 @@ drmBufPtr r128GetBufferLocked( r128ContextPtr r128ctx )
 #endif
 	 return buf;
       }
-      fprintf( stderr, "hmmmm... trying again\n" );
    }
 
    if ( !buf ) {
@@ -101,6 +100,10 @@ void r128FlushVerticesLocked( r128ContextPtr r128ctx )
    int prim = R128_TRIANGLES;
    int fd = r128ctx->driScreen->fd;
    int i;
+
+   if ( 0 )
+	fprintf( stderr, "%s: buf=%d count=%d\n",
+		 __FUNCTION__, buffer ? buffer->idx : -1, count );
 
    r128ctx->num_verts = 0;
    r128ctx->vert_buf = NULL;
@@ -178,8 +181,9 @@ void r128FireEltsLocked( r128ContextPtr r128ctx,
    int fd = r128ctx->driScreen->fd;
    int i;
 
-   fprintf( stderr, "%s: start=%d end=%d discard=%d\n",
-	    __FUNCTION__, start, end, discard );
+   if ( 0 )
+	fprintf( stderr, "%s: start=%d end=%d discard=%d\n",
+		 __FUNCTION__, start, end, discard );
 
    if ( !buffer ) {
       return;
@@ -229,6 +233,10 @@ void r128FireEltsLocked( r128ContextPtr r128ctx,
       }
    }
 
+   if ( R128_DEBUG & DEBUG_ALWAYS_SYNC ) {
+      drmR128WaitForIdleCCE( r128ctx->driFd );
+   }
+
    r128ctx->dirty &= ~R128_UPLOAD_CLIPRECTS;
 }
 
@@ -241,6 +249,8 @@ void r128FlushEltsLocked( r128ContextPtr r128ctx )
 			  ((GLuint)r128ctx->next_elt -
 			   (GLuint)r128ctx->elt_buf->address),
 			  0 );
+
+      ALIGN_NEXT_ELT( r128ctx );
       r128ctx->first_elt = r128ctx->next_elt;
    }
 }
@@ -249,9 +259,13 @@ void r128ReleaseBufLocked( r128ContextPtr r128ctx, drmBufPtr buffer )
 {
    int fd = r128ctx->driScreen->fd;
 
-   if ( !buffer )
-      return;
+   if ( 0 )
+	fprintf( stderr, "%s: buffer=%p\n",
+		 __FUNCTION__, buffer );
 
+   if ( !buffer ) {
+      return;
+   }
    drmR128FlushVertexBuffer( fd, R128_TRIANGLES, buffer->idx, 0, 1 );
 }
 
@@ -269,61 +283,16 @@ CARD32 *r128AllocVertices( r128ContextPtr r128ctx, int count )
 /* ================================================================
  * Texture uploads
  */
-static int blit_index[R128_MAX_BLIT_BUFFERS];
-static int blit_sizes[R128_MAX_BLIT_BUFFERS];
 
-void r128GetBlitBuffersLocked( r128ContextPtr r128ctx, GLint count )
-{
-   int fd = r128ctx->r128Screen->driScreen->fd;
-   drmDMAReq dma;
-   drmBufPtr buf = NULL;
-   int i, to = 0;
-   int ret;
-
-   dma.context = r128ctx->hHWContext;
-   dma.send_count = 0;
-   dma.send_list = NULL;
-   dma.send_sizes = NULL;
-   dma.flags = 0;
-   dma.request_count = count;
-   dma.request_size = R128_BUFFER_SIZE;
-   dma.request_list = blit_index;
-   dma.request_sizes = blit_sizes;
-   dma.granted_count = 0;
-
-   while ( to++ < r128ctx->CCEtimeout ) {
-      ret = drmDMA( fd, &dma );
-
-      if ( ret == 0 ) {
-	 for ( i = 0 ; i < dma.granted_count ; i++ ) {
-	    buf = &r128ctx->r128Screen->buffers->list[blit_index[i]];
-	    buf->used = 0;
-
-	    r128ctx->BlitRects[i].index = blit_index[i];
-	    r128ctx->BlitRects[i].x = 0;
-	    r128ctx->BlitRects[i].y = 0;
-	    r128ctx->BlitRects[i].width = 0;
-	    r128ctx->BlitRects[i].height = 0;
-
-	    r128ctx->BlitBuffers[i] = buf;
-	 }
-	 r128ctx->numBlitBuffers = dma.granted_count;
-	 return;
-      }
-   }
-
-   drmR128EngineReset( fd );
-   fprintf( stderr, "Error: Could not get blit buffers... exiting\n" );
-   exit( -1 );
-}
-
-void r128FireBlitLocked( r128ContextPtr r128ctx,
-			 GLint offset, GLint pitch, GLint format )
+void r128FireBlitLocked( r128ContextPtr r128ctx, drmBufPtr buffer,
+			 GLint offset, GLint pitch, GLint format,
+			 GLint x, GLint y, GLint width, GLint height )
 {
    GLint ret;
 
-   ret = drmR128TextureBlit( r128ctx->driFd, offset, pitch, format,
-			     r128ctx->BlitRects, r128ctx->numBlitBuffers );
+   ret = drmR128TextureBlit( r128ctx->driFd, buffer->idx,
+			     offset, pitch, format,
+			     x, y, width, height );
 
    if ( ret ) {
       fprintf( stderr, "drmR128TextureBlit: return = %d\n", ret );
@@ -340,7 +309,7 @@ static void delay( void ) {
 /* Prevent an optimizing compiler from removing a spin loop */
 }
 
-#define R128_MAX_OUTSTANDING	4
+#define R128_MAX_OUTSTANDING	2
 
 /* Throttle the frame rate -- only allow one pending swap buffers
  * request at a time.
@@ -379,7 +348,10 @@ void r128SwapBuffers( r128ContextPtr r128ctx )
    GLint ret;
 
    if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, "\n%s( %p )\n\n", __FUNCTION__, r128ctx->glCtx );
+      fprintf( stderr, "\n********************************\n" );
+      fprintf( stderr, "\n%s( %p )\n\n",
+	       __FUNCTION__, r128ctx->glCtx );
+      fflush( stderr );
    }
 
    /* Flush any outstanding vertex buffers */
@@ -414,6 +386,10 @@ void r128SwapBuffers( r128ContextPtr r128ctx )
 	 fprintf( stderr, "drmR128SwapBuffers: return = %d\n", ret );
 	 exit( 1 );
       }
+   }
+
+   if ( R128_DEBUG & DEBUG_ALWAYS_SYNC ) {
+      drmR128WaitForIdleCCE( r128ctx->driFd );
    }
 
    UNLOCK_HARDWARE( r128ctx );
@@ -478,6 +454,10 @@ static GLbitfield r128DDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
    }
 #endif
 
+   if ( !flags ) {
+      return mask;
+   }
+
    /* Flip top to bottom */
    cx += dPriv->x;
    cy  = dPriv->y + dPriv->h - cy - ch;
@@ -535,8 +515,7 @@ static GLbitfield r128DDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
       ret = drmR128Clear( r128ctx->driFd, flags,
 			  cx, cy, cw, ch,
-			  r128ctx->ClearColor, r128ctx->ClearDepth,
-			  0xffffffff, 0xffffffff );
+			  r128ctx->ClearColor, r128ctx->ClearDepth );
 
       if ( ret ) {
 	 fprintf( stderr, "drmR128Clear: return = %d\n", ret );
@@ -551,6 +530,190 @@ static GLbitfield r128DDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
    return mask;
 }
 
+
+/* ================================================================
+ * Depth spans, pixels
+ */
+
+void r128WriteDepthSpanLocked( r128ContextPtr r128ctx,
+			       GLuint n, GLint x, GLint y,
+			       const GLdepth depth[],
+			       const GLubyte mask[] )
+{
+   XF86DRIClipRectPtr pbox = r128ctx->pClipRects;
+   int nbox = r128ctx->numClipRects;
+   int fd = r128ctx->driScreen->fd;
+   int i;
+
+   if ( !nbox || !n ) {
+      return;
+   }
+   if ( nbox >= R128_NR_SAREA_CLIPRECTS ) {
+      r128ctx->dirty |= R128_UPLOAD_CLIPRECTS;
+   }
+
+   if ( !(r128ctx->dirty & R128_UPLOAD_CLIPRECTS) )
+   {
+      if ( nbox < 3 ) {
+	 r128ctx->sarea->nbox = 0;
+      } else {
+	 r128ctx->sarea->nbox = nbox;
+      }
+
+      drmR128WriteDepthSpan( fd, n, x, y, depth, mask );
+   }
+   else
+   {
+      for (i = 0 ; i < nbox ; ) {
+	 int nr = MIN2( i + R128_NR_SAREA_CLIPRECTS, nbox );
+	 XF86DRIClipRectPtr b = r128ctx->sarea->boxes;
+
+	 r128ctx->sarea->nbox = nr - i;
+	 for ( ; i < nr ; i++) {
+	    *b++ = pbox[i];
+	 }
+
+	 r128ctx->sarea->dirty |= R128_UPLOAD_CLIPRECTS;
+	 drmR128WriteDepthSpan( fd, n, x, y, depth, mask );
+      }
+   }
+
+   r128ctx->dirty &= ~R128_UPLOAD_CLIPRECTS;
+}
+
+void r128WriteDepthPixelsLocked( r128ContextPtr r128ctx, GLuint n,
+				 const GLint x[], const GLint y[],
+				 const GLdepth depth[],
+				 const GLubyte mask[] )
+{
+   XF86DRIClipRectPtr pbox = r128ctx->pClipRects;
+   int nbox = r128ctx->numClipRects;
+   int fd = r128ctx->driScreen->fd;
+   int i;
+
+   if ( !nbox || !n ) {
+      return;
+   }
+   if ( nbox >= R128_NR_SAREA_CLIPRECTS ) {
+      r128ctx->dirty |= R128_UPLOAD_CLIPRECTS;
+   }
+
+   if ( !(r128ctx->dirty & R128_UPLOAD_CLIPRECTS) )
+   {
+      if ( nbox < 3 ) {
+	 r128ctx->sarea->nbox = 0;
+      } else {
+	 r128ctx->sarea->nbox = nbox;
+      }
+
+      drmR128WriteDepthPixels( fd, n, x, y, depth, mask );
+   }
+   else
+   {
+      for (i = 0 ; i < nbox ; ) {
+	 int nr = MIN2( i + R128_NR_SAREA_CLIPRECTS, nbox );
+	 XF86DRIClipRectPtr b = r128ctx->sarea->boxes;
+
+	 r128ctx->sarea->nbox = nr - i;
+	 for ( ; i < nr ; i++) {
+	    *b++ = pbox[i];
+	 }
+
+	 r128ctx->sarea->dirty |= R128_UPLOAD_CLIPRECTS;
+	 drmR128WriteDepthPixels( fd, n, x, y, depth, mask );
+      }
+   }
+
+   r128ctx->dirty &= ~R128_UPLOAD_CLIPRECTS;
+}
+
+void r128ReadDepthSpanLocked( r128ContextPtr r128ctx,
+			      GLuint n, GLint x, GLint y )
+{
+   XF86DRIClipRectPtr pbox = r128ctx->pClipRects;
+   int nbox = r128ctx->numClipRects;
+   int fd = r128ctx->driScreen->fd;
+   int i;
+
+   if ( !nbox || !n ) {
+      return;
+   }
+   if ( nbox >= R128_NR_SAREA_CLIPRECTS ) {
+      r128ctx->dirty |= R128_UPLOAD_CLIPRECTS;
+   }
+
+   if ( !(r128ctx->dirty & R128_UPLOAD_CLIPRECTS) )
+   {
+      if ( nbox < 3 ) {
+	 r128ctx->sarea->nbox = 0;
+      } else {
+	 r128ctx->sarea->nbox = nbox;
+      }
+
+      drmR128ReadDepthSpan( fd, n, x, y );
+   }
+   else
+   {
+      for (i = 0 ; i < nbox ; ) {
+	 int nr = MIN2( i + R128_NR_SAREA_CLIPRECTS, nbox );
+	 XF86DRIClipRectPtr b = r128ctx->sarea->boxes;
+
+	 r128ctx->sarea->nbox = nr - i;
+	 for ( ; i < nr ; i++) {
+	    *b++ = pbox[i];
+	 }
+
+	 r128ctx->sarea->dirty |= R128_UPLOAD_CLIPRECTS;
+	 drmR128ReadDepthSpan( fd, n, x, y );
+      }
+   }
+
+   r128ctx->dirty &= ~R128_UPLOAD_CLIPRECTS;
+}
+
+void r128ReadDepthPixelsLocked( r128ContextPtr r128ctx, GLuint n,
+				const GLint x[], const GLint y[] )
+{
+   XF86DRIClipRectPtr pbox = r128ctx->pClipRects;
+   int nbox = r128ctx->numClipRects;
+   int fd = r128ctx->driScreen->fd;
+   int i;
+
+   if ( !nbox || !n ) {
+      return;
+   }
+   if ( nbox >= R128_NR_SAREA_CLIPRECTS ) {
+      r128ctx->dirty |= R128_UPLOAD_CLIPRECTS;
+   }
+
+   if ( !(r128ctx->dirty & R128_UPLOAD_CLIPRECTS) )
+   {
+      if ( nbox < 3 ) {
+	 r128ctx->sarea->nbox = 0;
+      } else {
+	 r128ctx->sarea->nbox = nbox;
+      }
+
+      drmR128ReadDepthPixels( fd, n, x, y );
+   }
+   else
+   {
+      for (i = 0 ; i < nbox ; ) {
+	 int nr = MIN2( i + R128_NR_SAREA_CLIPRECTS, nbox );
+	 XF86DRIClipRectPtr b = r128ctx->sarea->boxes;
+
+	 r128ctx->sarea->nbox = nr - i;
+	 for ( ; i < nr ; i++) {
+	    *b++ = pbox[i];
+	 }
+
+	 r128ctx->sarea->dirty |= R128_UPLOAD_CLIPRECTS;
+	 drmR128ReadDepthPixels( fd, n, x, y );
+      }
+   }
+
+   r128ctx->dirty &= ~R128_UPLOAD_CLIPRECTS;
+}
 
 
 /* ================================================================

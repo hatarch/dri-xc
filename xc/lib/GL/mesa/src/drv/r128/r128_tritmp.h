@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_tritmp.h,v 1.2 2000/08/25 13:42:31 dawes Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_tritmp.h,v 1.4 2000/12/04 22:46:01 dawes Exp $ */
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
@@ -351,7 +351,7 @@ static void TAG(points)(GLcontext *ctx,
    int                   i;
 
 
-   for(i = first; i <= last; i++) {
+   for(i = first; i < last; i++) {
       if(VB->ClipMask[i] == 0) {
 	 if (IND & (R128_TWOSIDE_BIT|R128_OFFSET_BIT)) {
 	    r128Vertex tmp0 = r128verts[i];

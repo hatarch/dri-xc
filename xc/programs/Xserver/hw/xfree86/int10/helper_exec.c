@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/int10/helper_exec.c,v 1.9 2000/11/03 18:46:16 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/int10/helper_exec.c,v 1.11 2000/12/06 15:35:26 eich Exp $ */
 /*
  *                   XFree86 int10 module
  *   execute BIOS int 10h calls in x86 real mode environment
@@ -16,6 +16,7 @@
  */
 #include "xf86.h"
 #include "xf86str.h"
+#include "xf86_OSproc.h"
 #include "xf86_ansic.h"
 #include "compiler.h"
 #include "xf86Pci.h"
@@ -30,7 +31,7 @@ static int pciCfg1out(CARD16 addr, CARD32 val);
 
 #define REG pInt
 
-void
+int
 setup_int(xf86Int10InfoPtr pInt)
 {
     if (pInt != Int10Current) {
@@ -53,12 +54,14 @@ setup_int(xf86Int10InfoPtr pInt)
     X86_FS = 0;
     X86_GS = 0;
     X86_EFLAGS = (X86_IF_MASK | X86_IOPL_MASK);
-    
+   
+    return xf86BlockSIGIO();
 }
 
 void
-finish_int(xf86Int10InfoPtr pInt)
+finish_int(xf86Int10InfoPtr pInt, int sig)
 {
+    xf86UnblockSIGIO(sig);
     pInt->ax = (CARD16) X86_EAX;
     pInt->bx = (CARD16) X86_EBX;
     pInt->cx = (CARD16) X86_ECX;
@@ -302,22 +305,24 @@ dump_code(xf86Int10InfoPtr pInt)
 void
 dump_registers(xf86Int10InfoPtr pInt)
 {
-    PRINT(X86_IP);
     PRINT(X86_AX);
     PRINT(X86_BX);
     PRINT(X86_CX);
     PRINT(X86_DX);
+    ErrorF("\n");
+    PRINT(X86_IP);
     PRINT(X86_SI);
     PRINT(X86_DI);
     PRINT(X86_BP);
-    ErrorF("\n");
     PRINT(X86_SP);
+    ErrorF("\n");
     PRINT(X86_CS);
     PRINT(X86_SS);
     PRINT(X86_ES);
     PRINT(X86_DS);
     PRINT(X86_FS);
     PRINT(X86_GS);
+    ErrorF("\n");
     PRINT_FLAGS(X86_EFLAGS);
     ErrorF("\n");
 }

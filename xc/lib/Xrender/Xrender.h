@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/lib/Xrender/Xrender.h,v 1.2 2000/08/28 02:43:13 tsi Exp $
+ * $XFree86: xc/lib/Xrender/Xrender.h,v 1.7 2000/12/05 03:13:30 keithp Exp $
  *
  * Copyright © 2000 SuSE, Inc.
  *
@@ -27,6 +27,10 @@
 #define _XRENDER_H_
 
 #include "render.h"
+
+#include <X11/Xfuncproto.h>
+#include <X11/Xosdefs.h>
+#include <X11/Xutil.h>
 
 typedef struct {
     short   red;
@@ -101,7 +105,15 @@ typedef struct _XRenderPictureAttributes {
     int			poly_edge;
     int			poly_mode;
     Atom		dither;
+    Bool		component_alpha;
 } XRenderPictureAttributes;
+
+typedef struct {
+    unsigned short   red;
+    unsigned short   green;
+    unsigned short   blue;
+    unsigned short   alpha;
+} XRenderColor;
 
 typedef struct _XGlyphInfo {
     unsigned short  width;
@@ -111,6 +123,8 @@ typedef struct _XGlyphInfo {
     short	    xOff;
     short	    yOff;
 } XGlyphInfo;
+
+_XFUNCPROTOBEGIN
 
 Bool XRenderQueryExtension (Display *dpy, int *event_basep, int *error_basep);
 
@@ -126,7 +140,7 @@ XRenderFindVisualFormat (Display *dpy, Visual *visual);
 XRenderPictFormat *
 XRenderFindFormat (Display		*dpy,
 		   unsigned long	mask,
-		   XRenderPictFormat	*template,
+		   XRenderPictFormat	*templ,
 		   int			count);
     
 Picture
@@ -141,6 +155,19 @@ XRenderChangePicture (Display                   *dpy,
 		      Picture			picture,
 		      unsigned long             valuemask,
 		      XRenderPictureAttributes  *attributes);
+
+void
+XRenderSetPictureClipRectangles (Display	*dpy,
+				 Picture	picture,
+				 int		xOrigin,
+				 int		yOrigin,
+				 XRectangle	*rects,
+				 int		n);
+
+void
+XRenderSetPictureClipRegion (Display	    *dpy,
+			     Picture	    picture,
+			     Region	    r);
 
 void
 XRenderFreePicture (Display                   *dpy,
@@ -199,5 +226,52 @@ XRenderCompositeString8 (Display	    *dpy,
 			 char		    *string,
 			 int		    nchar);
 
+void
+XRenderCompositeString16 (Display	    *dpy,
+			  int		    op,
+			  Picture	    src,
+			  Picture	    dst,
+			  XRenderPictFormat *maskFormat,
+			  GlyphSet	    glyphset,
+			  int		    xSrc,
+			  int		    ySrc,
+			  int		    xDst,
+			  int		    yDst,
+			  unsigned short    *string,
+			  int		    nchar);
+
+void
+XRenderCompositeString32 (Display	    *dpy,
+			  int		    op,
+			  Picture	    src,
+			  Picture	    dst,
+			  XRenderPictFormat *maskFormat,
+			  GlyphSet	    glyphset,
+			  int		    xSrc,
+			  int		    ySrc,
+			  int		    xDst,
+			  int		    yDst,
+			  unsigned int	    *string,
+			  int		    nchar);
+
+void
+XRenderFillRectangle (Display	    *dpy,
+		      int	    op,
+		      Picture	    dst,
+		      XRenderColor  *color,
+		      int	    x,
+		      int	    y,
+		      unsigned int  width,
+		      unsigned int  height);
+
+void
+XRenderFillRectangles (Display	    *dpy,
+		       int	    op,
+		       Picture	    dst,
+		       XRenderColor *color,
+		       XRectangle   *rectangles,
+		       int	    n_rects);
+
+_XFUNCPROTOEND
 
 #endif /* _XRENDER_H_ */

@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tseng/tseng_driver.c,v 1.75 2000/11/03 18:46:15 eich Exp $ 
+ * $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tseng/tseng_driver.c,v 1.79 2000/12/14 16:33:10 eich Exp $ 
  *
  * Copyright 1990,91 by Thomas Roell, Dinkelscherben, Germany.
  *
@@ -75,9 +75,6 @@ static Bool TsengSaveScreen(ScreenPtr pScreen, int mode);
 /* Required if the driver supports mode switching */
 static Bool TsengSwitchMode(int scrnIndex, DisplayModePtr mode, int flags);
 
-/* Required if the driver supports moving the viewport */
-static void TsengAdjustFrame(int scrnIndex, int x, int y, int flags);
-
 /* Optional functions */
 static void TsengFreeScreen(int scrnIndex, int flags);
 static ModeStatus TsengValidMode(int scrnIndex, DisplayModePtr mode,
@@ -91,7 +88,6 @@ static Bool TsengMapMem(ScrnInfoPtr pScrn);
 static Bool TsengUnmapMem(ScrnInfoPtr pScrn);
 static void TsengSave(ScrnInfoPtr pScrn);
 static void TsengRestore(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, TsengRegPtr tsengReg, int flags);
-static Bool TsengModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode);
 static void TsengUnlock(void);
 static void TsengLock(void);
 
@@ -511,7 +507,7 @@ static Bool
 TsengProbe(DriverPtr drv, int flags)
 {
     int i;
-    GDevPtr *devSections = NULL;
+    GDevPtr *devSections;
     int numDevSections;
     int numUsed;
     int *usedChips = NULL;
@@ -572,8 +568,8 @@ TsengProbe(DriverPtr drv, int flags)
 		    TsengAssignFPtr(pScrn);
 		    foundScreen = TRUE;
 		}
-		xfree(usedChips);
 	    }
+	    xfree(usedChips);
 	}
     }
     
@@ -595,8 +591,7 @@ TsengProbe(DriverPtr drv, int flags)
 	}
 	xfree(usedChips);
     }
-    if (devSections)
-	xfree(devSections);
+    xfree(devSections);
     return foundScreen;
 }
 
@@ -1272,7 +1267,8 @@ TsengProcessOptions(ScrnInfoPtr pScrn)
 	pTseng->HWCursor ? "HW" : "SW");
 
     if (pScrn->bitsPerPixel >= 8) {
-	pTseng->UseAccel = TRUE;
+        if (pTseng->ChipType != TYPE_ET4000)
+	    pTseng->UseAccel = TRUE;
 	if (xf86ReturnOptValBool(TsengOptions, OPTION_NOACCEL, FALSE)) {
 	    pTseng->UseAccel = FALSE;
 	    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "Acceleration disabled\n");
@@ -1846,12 +1842,13 @@ TsengPreInit(ScrnInfoPtr pScrn, int flags)
     }
 
     /* Load XAA if needed */
-    if (pTseng->UseAccel)
+    if (pTseng->UseAccel) {
 	if (!xf86LoadSubModule(pScrn, "xaa")) {
 	    TsengFreeRec(pScrn);
 	    return FALSE;
 	}
-    xf86LoaderReqSymLists(xaaSymbols, NULL);
+	xf86LoaderReqSymLists(xaaSymbols, NULL);
+    }
     /* Load ramdac if needed */
     if (pTseng->HWCursor) {
 	if (!xf86LoadSubModule(pScrn, "ramdac")) {
@@ -2004,7 +2001,6 @@ TsengScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     pScrn = xf86Screens[pScreen->myNum];
 
     pTseng = TsengPTR(pScrn);
-
     /* Map the Tseng memory areas */
     if (!TsengMapMem(pScrn))
 	return FALSE;
@@ -2033,7 +2029,6 @@ TsengScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
      * support TrueColor and not DirectColor.  To deal with this, call
      * miSetVisualTypes for each visual supported.
      */
-
     if (!miSetVisualTypes(pScrn->depth, TrueColorMask, pScrn->rgbBits,
 			  pScrn->defaultVisual))
       return FALSE;
@@ -2069,10 +2064,14 @@ TsengScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 #endif
 	break;
     }
+
     if (!ret)
 	return FALSE;
 
     xf86SetBlackWhitePixels(pScreen);
+
+    if (pScrn->depth >= 8)
+        TsengDGAInit(pScreen);
 
     if (pScrn->bitsPerPixel > 8) {
 	/* Fixup RGB ordering */
@@ -2120,7 +2119,7 @@ TsengScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
      */
     TsengSetupAccelMemory(scrnIndex, pScreen);
     if (pTseng->UseAccel) {
-	tseng_init_acl(pScreen);	/* set up accelerator */
+	tseng_init_acl(pScrn);	/* set up accelerator */
 	if (!TsengXAAInit(pScreen)) {	/* set up XAA interface */
 	    return FALSE;
 	}
@@ -2142,7 +2141,7 @@ TsengScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     if (!miCreateDefColormap(pScreen))
 	return FALSE;
 
-    if (pScrn->depth == 4 || pScrn->depth == 8) { /* cfb and xf4bpp */
+    if (pScrn->depth == 4 || pScrn->depth == 8) { /* fb and xf4bpp */
 	vgaHWHandleColormaps(pScreen);
     }
     pScrn->racIoFlags = RAC_FB | RAC_COLORMAP | RAC_CURSOR | RAC_VIEWPORT;
@@ -2177,13 +2176,19 @@ static Bool
 TsengEnterVT(int scrnIndex, int flags)
 {
     ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
+    TsengPtr pTseng = TsengPTR(pScrn);
 
     PDEBUG("	TsengEnterVT\n");
 
     vgaHWUnlock(VGAHWPTR(pScrn));
     TsengUnlock();
 
-    return TsengModeInit(pScrn, pScrn->currentMode);
+    if (!TsengModeInit(pScrn, pScrn->currentMode))
+        return FALSE;
+    if (pTseng->UseAccel) {
+	tseng_init_acl(pScrn);	/* set up accelerator */
+    }
+    return TRUE;
 }
 
 static void
@@ -2319,8 +2324,8 @@ TsengMapMem(ScrnInfoPtr pScrn)
 	}
     } else {
         vgaHWPtr hwp = VGAHWPTR(pScrn);
+	pTseng->FbBase = hwp->Base;
 	if (pTseng->UseAccel) {
-	    pTseng->FbBase = hwp->Base;
 	    pTseng->MMioBase = xf86MapPciMem(pScrn->scrnIndex, 
 					     VIDMEM_MMIO,
 					     pTseng->PciTag,
@@ -2367,7 +2372,7 @@ TsengFreeScreen(int scrnIndex, int flags)
     TsengFreeRec(xf86Screens[scrnIndex]);
 }
 
-static Bool
+Bool
 TsengModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 {
     vgaHWPtr hwp;
@@ -2711,7 +2716,7 @@ TsengSwitchMode(int scrnIndex, DisplayModePtr mode, int flags)
 /*
  * adjust the current video frame (viewport) to display the mousecursor.
  */
-static void
+void
 TsengAdjustFrame(int scrnIndex, int x, int y, int flags)
 {
     ScrnInfoPtr pScrn = xf86Screens[scrnIndex];

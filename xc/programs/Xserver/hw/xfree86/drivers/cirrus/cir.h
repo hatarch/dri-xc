@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/cirrus/cir.h,v 1.16 2000/09/22 11:12:32 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/cirrus/cir.h,v 1.17 2000/12/06 15:35:15 eich Exp $ */
 
 /* (c) Itai Nahshon */
 
@@ -76,6 +76,7 @@ extern PciChipsets CIRPciChipsets[];
 
 extern Bool CirMapMem(CirPtr pCir, int scrnIndex);
 extern Bool CirUnmapMem(CirPtr pCir, int scrnIndex);
+extern void cirProbeDDC(ScrnInfoPtr pScrn, int index);
 
 /* in cir_shadow.c */
 void cirPointerMoved(int index, int x, int y);

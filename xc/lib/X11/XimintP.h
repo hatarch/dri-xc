@@ -35,7 +35,7 @@ PERFORMANCE OF THIS SOFTWARE.
                                  miyamoto@jrd.dec.com
 
 ******************************************************************/
-/* $XFree86: xc/lib/X11/XimintP.h,v 1.3 2000/06/14 18:20:33 dawes Exp $ */
+/* $XFree86: xc/lib/X11/XimintP.h,v 1.6 2000/12/04 18:49:19 dawes Exp $ */
 
 #ifndef _XIMINTP_H
 #define _XIMINTP_H
@@ -102,12 +102,15 @@ typedef Bool (*XimTransCallDispatcher)(
  * private part of IM
  */
 typedef struct _XimProtoPrivateRec {
+    /* The first fields are identical with XimCommonPrivateRec. */
     XlcConv			 ctom_conv;
     XlcConv			 ctow_conv;
+    XlcConv			 ctoutf8_conv;
     XlcConv			 cstomb_conv;
     XlcConv			 cstowc_conv;
-    XlcCharSet			 keyboard_charset;
-    unsigned long		 locale_code;
+    XlcConv			 cstoutf8_conv;
+    XlcConv			 ucstoc_conv;
+    XlcConv			 ucstoutf8_conv;
 
     Window			 im_window;
     XIMID			 imid;

@@ -6,10 +6,10 @@
 <title>README for XFree86 &relvers; on OpenBSD
 <author>
 Matthieu Herrb
-<Date>Last modified on: 1 July 2000
+<Date>Last modified on: 2 December 2000
 
 <ident>
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/OpenBSD.sgml,v 1.11 2000/07/02 02:35:27 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/OpenBSD.sgml,v 1.15 2000/12/12 18:54:29 dawes Exp $
 </ident>
 
 <toc>
@@ -30,14 +30,14 @@ The sources for XFree86 &relvers; are available by anonymous ftp from:
 <htmlurl name="ftp://ftp.XFree86.org/pub/XFree86/&relvers;"
 url="ftp://ftp.XFree86.org/pub/XFree86/&relvers;">
 
-Binaries for OpenBSD/i386 2.6 and later are available from:
+Binaries for OpenBSD/i386 2.8 and later are available from:
 
 <htmlurl name="ftp://ftp.XFree86.org/pub/XFree86/&relvers;/binaries/OpenBSD"
 url="ftp://ftp.XFree86.org/pub/XFree86/&relvers;/binaries/OpenBSD">
 
 A list of mirror sites is provided by
-<htmlurl name="ftp://ftp.XFree86.org/pub/XFree86/MIRRORS"
-url="ftp://ftp.XFree86.org/pub/XFree86/MIRRORS">
+<htmlurl name="http://www.xfree86.org/MIRRORS.shtml"
+url="http://www.xfree86.org/MIRRORS.shtml">
 
 <p>
 
@@ -56,6 +56,16 @@ this file and we'll revise it.
 <p>
 See the <htmlurl url="RELNOTES.html" name="Release Notes"> for
 non-OS dependent new features in XFree86 &relvers;.
+
+<sect1>New OS dependent features in 4.0.2
+<p>
+<itemize>
+<item>Support for the OpenBSD ports tree, 
+<item>Preliminary support for the powerpc architecture (clients build
+and work, the server doesn't work yet),
+<item>xdm now writes an utmp entry,
+<item>startx now creates an Xauthority magic cookie for the display. 
+</itemize>
 
 <sect1>New OS dependent features in 4.0.1
 <p>
@@ -223,7 +233,44 @@ To enable the aperture driver, once included in the kernel, set
 machdep.allowaperture=1     
 </verb></tscreen>
 in <tt>/etc/sysctl.conf</tt>.
-     
+
+Some drivers need a patch to the aperture driver in the kernel to work
+correctly with int10 support. If you get warning from xf86ReadBIOS
+like this one:
+<tscreen><verb>
+(II) checkDevMem: using aperture driver /dev/xf86
+(WW) xf86ReadBIOS: /dev/mem mmap[s=600,a=0,o=0] failed (Invalid argument)
+</verb></tscreen>
+you should patch your kernel and rebuild it. Until it's integrated in
+OpenBSD-current, or a better fix is found, the patch is available at 
+<htmlurl
+name="ftp://ftp.laas.fr/pub/ii/matthieu/OpenBSD/patch-kernel-xf4"
+url="ftp://ftp.laas.fr/pub/ii/matthieu/OpenBSD/patch-kernel-xf4">.
+
+I've also included it below, if you want to edit the source file by
+hand. 
+
+<tscreen><verb>
+Index: sys/arch/i386/i386/mem.c
+===================================================================
+RCS file: /cvs/src/sys/arch/i386/i386/mem.c,v
+retrieving revision 1.14
+diff -u -r1.14 mem.c
+--- sys/arch/i386/i386/mem.c	1999/11/20 11:11:28	1.14
++++ sys/arch/i386/i386/mem.c	2000/11/13 10:54:22
+@@ -269,8 +269,8 @@
+ /* minor device 4 is aperture driver */
+ 	case 4:
+ 		if (allowaperture &&
+-		    (((off >= VGA_START && off <= BIOS_END) ||
+-		    (unsigned)off > (unsigned)ctob(physmem))))
++		    (off <= BIOS_END || 
++		     (unsigned)off > (unsigned)ctob(physmem)))
+ 			return i386_btop(off);
+ 		else 
+ 			return -1;
+</verb></tscreen>
+
 <p>
 Another (less recommended) way to enable linear memory and I/O ports
 access is to disable the kernel security feature by adding ``option
@@ -280,7 +327,7 @@ sources, invoke ``<tt/make World/'' in the xc directory.
 
 <p>
 XFree86 has a configuration option to select the console
-drivers to use in <tt/xf86site.def/:
+drivers to use in <tt/host.def/:
 <itemize>
 <item> if you're using pccons only put:
 <tscreen><verb>
@@ -291,8 +338,18 @@ drivers to use in <tt/xf86site.def/:
  #define XFree86ConsoleDefines -DPCVT_SUPPORT
 </verb></tscreen>
 </itemize>
-If you don't define <bf/XFree86ConsoleDefines/ in <tt/xf86site.def/ the
-pccons and pcvt drivers will be supported.
+If you don't define <bf/XFree86ConsoleDefines/ in <tt/host.def/ the
+pccons and pcvt drivers will be supported by default.
+
+<p>
+Experimental native support for the wscons console driver found on
+OpenBSD/powerpc and on OpenBSD/i386 -current  can be built
+by adding:
+<tscreen><verb>
+ #define XFree86ConsoleDefines -DWSCONS_SUPPORT
+</verb></tscreen>
+to <tt>xc/config/host.def</tt> before rebuilding the server. 
+This has not been thoroughly tested, except on the macppc. 
 
 
 

@@ -1,4 +1,4 @@
-/* $XFree86$ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_ioctl.h,v 1.1 2000/12/04 19:21:46 dawes Exp $ */
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
@@ -46,7 +46,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #define R128_DEFAULT_TOTAL_CCE_TIMEOUT 1000000 /* usecs */
 
-#define R128_MAX_BLIT_BUFFERS	((2048 * 2048 * 4) / R128_BUFFER_SIZE)
+#define R128_BUFFER_MAX_DWORDS	(R128_BUFFER_SIZE / sizeof(CARD32))
 
 
 #define FLUSH_BATCH( r128ctx )						\
@@ -87,6 +87,18 @@ extern void r128FireEltsLocked( r128ContextPtr r128ctx,
 extern void r128ReleaseBufLocked( r128ContextPtr r128ctx, drmBufPtr buffer );
 
 
+/* 64-bit align the next element address, and then make room for the
+ * next indexed prim packet header.
+ */
+#define ALIGN_NEXT_ELT( r128ctx )					\
+do {									\
+   r128ctx->next_elt = (GLushort *)					\
+      (((GLuint)r128ctx->next_elt + 7) & ~0x7);				\
+   r128ctx->next_elt = (GLushort *)					\
+      ((GLubyte *)r128ctx->next_elt + R128_INDEX_PRIM_OFFSET);		\
+} while (0)
+
+
 /* Make this available as both a regular and an inline function.
  */
 extern CARD32 *r128AllocVertices( r128ContextPtr r128ctx, int count );
@@ -94,7 +106,7 @@ extern CARD32 *r128AllocVertices( r128ContextPtr r128ctx, int count );
 static __inline CARD32 *r128AllocVerticesInline( r128ContextPtr r128ctx,
 						 int count )
 {
-    int bytes = count * r128ctx->vertsize * 4;
+    int bytes = count * r128ctx->vertsize * sizeof(CARD32);
     CARD32 *head;
 
     if ( !r128ctx->vert_buf ) {
@@ -125,9 +137,24 @@ static __inline CARD32 *r128AllocVerticesInline( r128ContextPtr r128ctx,
 }
 
 
-extern void r128GetBlitBuffersLocked( r128ContextPtr r128ctx, GLint count );
-extern void r128FireBlitLocked( r128ContextPtr r128ctx,
-				GLint offset, GLint pitch, GLint format );
+extern void r128FireBlitLocked( r128ContextPtr r128ctx, drmBufPtr buffer,
+				GLint offset, GLint pitch, GLint format,
+				GLint x, GLint y, GLint width, GLint height );
+
+
+extern void r128WriteDepthSpanLocked( r128ContextPtr r128ctx,
+				      GLuint n, GLint x, GLint y,
+				      const GLdepth depth[],
+				      const GLubyte mask[] );
+extern void r128WriteDepthPixelsLocked( r128ContextPtr r128ctx, GLuint n,
+					const GLint x[], const GLint y[],
+					const GLdepth depth[],
+					const GLubyte mask[] );
+extern void r128ReadDepthSpanLocked( r128ContextPtr r128ctx,
+				     GLuint n, GLint x, GLint y );
+extern void r128ReadDepthPixelsLocked( r128ContextPtr r128ctx, GLuint n,
+				       const GLint x[], const GLint y[] );
+
 
 extern void r128SwapBuffers( r128ContextPtr r128ctx );
 

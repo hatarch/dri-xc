@@ -1,3 +1,4 @@
+/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_elttmp.h,v 1.1 2000/12/04 19:21:46 dawes Exp $ */
 /*
  * DRI Hardware Device Driver for G200/G400
  * Copyright (C) 1999 Keith Whitwell
@@ -52,8 +53,8 @@ static void TAG(emit_unclipped_verts)( struct vertex_buffer *VB )
    const GLfloat sx = m[0], sy = m[5], sz = m[10];
    const GLfloat tx = m[12], ty = m[13], tz = m[14];
 
-   if ( 1 )
-      fprintf(stderr, "%s:\n", __FUNCTION__);
+   if ( 0 )
+      fprintf( stderr, "%s: stride=%d\n", __FUNCTION__, buffer_stride );
 
    r128ctx->retained_buf = r128ctx->elt_buf;
    r128ctx->first_vert_index = r128ctx->next_vert_index;
@@ -62,7 +63,7 @@ static void TAG(emit_unclipped_verts)( struct vertex_buffer *VB )
    {
       if ( !clipmask[i] )
       {
-	 if ( 1 )
+	 if ( 0 )
 	    fprintf( stderr, "vert=%d addr=%p space=0x%x\n",
 		     i, f, (GLuint)f - (GLuint)r128ctx->elt_buf->address );
 
@@ -72,7 +73,7 @@ static void TAG(emit_unclipped_verts)( struct vertex_buffer *VB )
 	 f[3] = dev[3];
 
 	 if (TYPE & R128_RGBA_BIT) {
-#if defined(USE_X86_ASM)
+#if 0 /*defined(USE_X86_ASM)*/
 	    __asm__ (
 	       "movl (%%edx),%%eax   \n"
 	       "bswap %%eax          \n"
@@ -140,11 +141,11 @@ static void TAG(build_tri_verts)( r128ContextPtr r128ctx,
 	 b[CLIP_UBYTE_A] = col[3];
       }
 
-      if ( 1 )
+      if ( 0 )
 	 fprintf(stderr,
-		 "build_tri_vert elt[%d]: %d phys: %x (first_index %x elt_buf %x\n",
+		 "build_tri_vert elt[%d]=%d index=0x%x (first_index=0x%x)\n",
 		 i, elt[i], (GLuint)UNCLIPPED_VERT(elt[i]),
-		 (GLuint)r128ctx->first_vert_index, (GLuint)r128ctx->elt_buf);
+		 (GLuint)r128ctx->first_vert_index);
 
       *(GLuint *)&O[5] = UNCLIPPED_VERT(elt[i]);
 
@@ -182,7 +183,7 @@ static void TAG(interp)( GLfloat t,
 		  ((GLubyte *)&(J[4])));
    }
 
-   if (1) fprintf(stderr, "setting 0x%x to ~0\n", (GLuint)&O[5]);
+   if (0) fprintf(stderr, "setting 0x%x to ~0\n", (GLuint)&O[5]);
 
    *(GLuint *)&O[5] = ~0;	/* note that this is a new vertex */
 
@@ -210,7 +211,7 @@ static void TAG(project_and_emit_verts)( r128ContextPtr r128ctx,
 {
    GLfloat *O = r128ctx->next_vert;
    GLushort index = r128ctx->next_vert_index;
-   GLuint buffer_stride = r128ctx->vertsize * sizeof(GLuint);
+   GLuint buffer_stride = r128ctx->vertsize;
 
    const GLfloat *m = r128ctx->device_matrix;
    const GLfloat sx = m[0], sy = m[5], sz = m[10];
@@ -221,14 +222,14 @@ static void TAG(project_and_emit_verts)( r128ContextPtr r128ctx,
       const GLfloat *I = &verts[elt[i] * CLIP_STRIDE];
       GLuint tmp = *(GLuint *)&I[5];
 
-      if (1) fprintf(stderr, "elt[%d] (tmp 0x%x %d) %d --> ",
+      if (0) fprintf(stderr, "elt[%d] (tmp 0x%x %d) %d --> ",
 		     i, (GLuint)&I[5], tmp, elt[i]);
 
       if ((elt[i] = tmp) == ~0)
       {
 	 GLfloat oow = 1.0/I[3];
 
-	 elt[i] = index++;
+	 elt[i] = index--;
 
 	 O[0] = sx * I[0] * oow + tx;
 	 O[1] = sy * I[1] * oow + ty;
@@ -249,9 +250,9 @@ static void TAG(project_and_emit_verts)( r128ContextPtr r128ctx,
 	    *(int*)&O[9] = *(int*)&I[9];
 	 }
 
-	 O += buffer_stride;
+	 O -= buffer_stride;
       }
-      if (1) fprintf(stderr, "0x%x\n", elt[i]);
+      if (0) fprintf(stderr, "0x%x\n", elt[i]);
    }
 
    r128ctx->next_vert = O;

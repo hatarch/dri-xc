@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/tdfx/fxfasttmp.h,v 1.1 2000/09/24 13:51:15 alanh Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/tdfx/fxfasttmp.h,v 1.4 2000/12/12 23:24:28 dawes Exp $ */
 /*
  * Mesa 3-D graphics library
  * Version:  3.3
@@ -144,8 +144,7 @@ static void TAG(fx_project_vertices) (GLfloat * first,
 
 #if FX_USE_PARGB
         if (TYPE & SETUP_RGBA) {
-            PACK_4F_ARGB(GET_PARGB(f), f[CLIP_A], f[CLIP_R], f[CLIP_G],
-                         f[CLIP_B]);
+            PACK_4F_ARGB(GET_PARGB(f), f[CLIP_A], f[CLIP_R], f[CLIP_G], f[CLIP_B]);
         }
 #else
         if (TYPE & SETUP_RGBA) {
@@ -183,12 +182,7 @@ static void TAG(fx_project_clipped_vertices) (GLfloat * first,
             GLfloat oow = 1.0f / f[CLIP_WCOORD];
 #if FX_USE_PARGB
             if (TYPE & SETUP_RGBA) {
-                const GLuint r = f[CLIP_R];
-                const GLuint g = f[CLIP_G];
-                const GLuint b = f[CLIP_B];
-                const GLuint a = f[CLIP_A];
-                /* ToDo Optimize */
-                GET_PARGB(f) = a << 24 | r << 16 | g << 8 | b;
+                PACK_4F_ARGB(GET_PARGB(f), f[CLIP_A], f[CLIP_R], f[CLIP_G], f[CLIP_B]);
             }
 #else
             if (TYPE & SETUP_RGBA) {

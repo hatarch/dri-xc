@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_context.h,v 1.2 2000/08/25 13:42:28 dawes Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_context.h,v 1.4 2000/12/12 17:17:06 dawes Exp $ */
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
@@ -59,7 +59,8 @@ typedef struct r128_context *r128ContextPtr;
 #include "r128_texobj.h"
 #include "r128_screen.h"
 
-/* Flags for what context state needs to be updated */
+/* Flags for what context state needs to be updated:
+ */
 #define R128_NEW_ALPHA		0x0001
 #define R128_NEW_DEPTH		0x0002
 #define R128_NEW_FOG		0x0004
@@ -72,7 +73,8 @@ typedef struct r128_context *r128ContextPtr;
 #define R128_NEW_CONTEXT	0x0200
 #define R128_NEW_ALL		0x03ff
 
-/* Flags for software fallback cases */
+/* Flags for software fallback cases:
+ */
 #define R128_FALLBACK_TEXTURE		0x0001
 #define R128_FALLBACK_DRAW_BUFFER	0x0002
 #define R128_FALLBACK_READ_BUFFER	0x0004
@@ -80,6 +82,16 @@ typedef struct r128_context *r128ContextPtr;
 #define R128_FALLBACK_RENDER_MODE	0x0010
 #define R128_FALLBACK_MULTIDRAW		0x0020
 #define R128_FALLBACK_LOGICOP		0x0040
+
+/* Reasons why the GL_BLEND fallback mightn't work:
+ */
+#define R128_BLEND_ENV_COLOR	0x1
+#define R128_BLEND_MULTITEX	0x2
+
+/* Subpixel offsets for window coordinates:
+ */
+#define SUBPIXEL_X		(-0.125F)
+#define SUBPIXEL_Y		( 0.375F)
 
 typedef void (*r128_interp_func)( GLfloat t,
 				  GLfloat *result,
@@ -126,7 +138,7 @@ struct r128_context {
    GLint		tmu_source[2];
    GLint		tex_dest[2];
    GLuint		blend_flags;
-   GLuint		envcolor;
+   CARD32		env_color;
    GLint		lod_bias;
 
    /* Texture object bookkeeping
@@ -158,35 +170,31 @@ struct r128_context {
 
    /* Vertex buffers
     */
-   GLuint		num_verts;
    drmBufPtr		vert_buf;
+   GLuint		num_verts;
 
    /* Elt path
     */
    drmBufPtr		elt_buf, retained_buf;
    GLushort		*first_elt, *next_elt;
-   GLfloat		*next_vert;
+   GLfloat		*next_vert, *vert_heap;
    GLushort		next_vert_index;
    GLushort		first_vert_index;
+   GLuint		elt_vertsize;
    struct r128_elt_tab	*elt_tab;
    GLfloat		device_matrix[16];
 
-   /* Texture blit buffers
-    */
-   drmR128BlitRectPtr	BlitRects;
-   drmBufPtr		*BlitBuffers;
-   GLint		numBlitBuffers;
-
    /* CCE command packets
     */
+#if 0
    CARD32		*CCEbuf;	/* buffer to submit to CCE */
    GLuint		CCEcount;	/* number of dwords in CCEbuf */
+#endif
    GLint		CCEtimeout;	/* number of times to loop
 					   before exiting */
 
    /* Visual, drawable, cliprect and scissor information
     */
-   GLint		BufferSize;	/* Bits in color buffer */
    GLint		DepthSize;	/* Bits in depth buffer */
    GLint		StencilSize;	/* Bits in stencil buffer */
 

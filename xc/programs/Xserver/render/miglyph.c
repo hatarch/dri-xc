@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/programs/Xserver/render/miglyph.c,v 1.3 2000/10/02 05:25:45 keithp Exp $
+ * $XFree86: xc/programs/Xserver/render/miglyph.c,v 1.6 2000/12/05 03:13:31 keithp Exp $
  *
  * Copyright © 2000 SuSE, Inc.
  *
@@ -29,6 +29,7 @@
 #include "windowstr.h"
 #include "mi.h"
 #include "picturestr.h"
+#include "mipict.h"
 
 void
 miGlyphExtents (int		nlist,
@@ -82,6 +83,8 @@ miGlyphExtents (int		nlist,
     }
 }
 
+#define NeedsComponent(f) (PICT_FORMAT_A(f) != 0 && PICT_FORMAT_RGB(f) != 0)
+
 void
 miGlyphs (CARD8		op,
 	  PicturePtr	pSrc,
@@ -93,20 +96,19 @@ miGlyphs (CARD8		op,
 	  GlyphListPtr	list,
 	  GlyphPtr	*glyphs)
 {
-    PixmapPtr	pPixmap;
+    PixmapPtr	pPixmap = 0;
     PicturePtr	pPicture;
-    PixmapPtr   pMaskPixmap;
+    PixmapPtr   pMaskPixmap = 0;
     PicturePtr  pMask;
     ScreenPtr   pScreen = pDst->pDrawable->pScreen;
-    PictureScreenPtr	ps = GetPictureScreen(pDst->pDrawable->pScreen);
-    int		width, height;
+    int		width = 0, height = 0;
     int		x, y;
     int		xDst = list->xOff, yDst = list->yOff;
     int		n;
     GlyphPtr	glyph;
     int		error;
-    CARD8	opTemp = op;
     BoxRec	extents;
+    CARD32	component_alpha;
     
     if (maskFormat)
     {
@@ -122,8 +124,10 @@ miGlyphs (CARD8		op,
 	pMaskPixmap = (*pScreen->CreatePixmap) (pScreen, width, height, maskFormat->depth);
 	if (!pMaskPixmap)
 	    return;
+	component_alpha = NeedsComponent(maskFormat->format);
 	pMask = CreatePicture (0, &pMaskPixmap->drawable,
-			       maskFormat, 0, 0, serverClient, &error);
+			       maskFormat, CPComponentAlpha, &component_alpha,
+			       serverClient, &error);
 	if (!pMask)
 	{
 	    (*pScreen->DestroyPixmap) (pMaskPixmap);
@@ -163,8 +167,10 @@ miGlyphs (CARD8		op,
 						  0, (pointer) (glyph + 1));
 		if (!pPixmap)
 		    return;
+		component_alpha = NeedsComponent(list->format->format);
 		pPicture = CreatePicture (0, &pPixmap->drawable, list->format,
-					  0, 0, serverClient, &error);
+					  CPComponentAlpha, &component_alpha, 
+					  serverClient, &error);
 		if (!pPicture)
 		{
 		    FreeScratchPixmapHeader (pPixmap);

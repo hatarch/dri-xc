@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/loader.c,v 1.46 2000/11/03 18:46:16 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/loader.c,v 1.49 2000/12/13 16:52:01 tsi Exp $ */
 
 /*
  *
@@ -48,6 +48,9 @@
 #include "loaderProcs.h"
 #include "xf86.h"
 #include "xf86Priv.h"
+
+#define NO_COMPILER_H_EXTRAS
+#include "compiler.h"
 
 extern LOOKUP miLookupTab[];
 extern LOOKUP xfree86LookupTab[];
@@ -1309,3 +1312,24 @@ LoaderDuplicateSymbol(const char *symbol, const int handle)
 void _loader_debug_state()
 {
 }
+
+unsigned long LoaderOptions = 0;
+
+void
+LoaderResetOptions(void)
+{
+	LoaderOptions = 0;
+}
+
+void
+LoaderSetOptions(unsigned long opts)
+{
+	LoaderOptions |= opts;
+}
+
+void
+LoaderClearOptions(unsigned long opts)
+{
+	LoaderOptions &= ~opts;
+}
+

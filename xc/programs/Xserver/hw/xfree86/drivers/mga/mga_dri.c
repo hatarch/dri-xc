@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_dri.c,v 1.10 2000/11/02 19:10:51 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_dri.c,v 1.14 2000/12/11 22:34:55 dawes Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -254,9 +254,8 @@ MGAInitVisualConfigs(ScreenPtr pScreen)
 	 pMGAConfigPtrs[i] = &pMGAConfigs[i];
 
       i = 0;
-      depth = 1;
       for (accum = 0; accum <= 1; accum++) {
-         for (stencil = 0; stencil <= 1; stencil++) { 
+         for (depth = 0; depth <= 1; depth++) { /* and stencil */
             for (db=1; db>=0; db--) {
                pConfigs[i].vid = -1;
                pConfigs[i].class = -1;
@@ -286,17 +285,14 @@ MGAInitVisualConfigs(ScreenPtr pScreen)
                   pConfigs[i].doubleBuffer = FALSE;
                pConfigs[i].stereo = FALSE;
                pConfigs[i].bufferSize = 32;
-               if (depth)
-		  if (stencil) 
+               if (depth) {
 		     pConfigs[i].depthSize = 24;
-		  else
-		     pConfigs[i].depthSize = 32;
-               else 
-                  pConfigs[i].depthSize = 0;
-               if (stencil)
-                  pConfigs[i].stencilSize = 8;
-               else
-                  pConfigs[i].stencilSize = 0;
+                     pConfigs[i].stencilSize = 8;
+               }
+               else {
+                     pConfigs[i].depthSize = 0;
+                     pConfigs[i].stencilSize = 0;
+               }
                pConfigs[i].auxBuffers = 0;
                pConfigs[i].level = 0;
                if (accum)
@@ -754,6 +750,25 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
 					     ->thisCard)->devnum,
 					    ((pciConfigPtr)pMGA->PciInfo
 					     ->thisCard)->funcnum);
+
+      if(!pMGADRIServer->irq && !pMGA->ReallyUseIrqZero) {
+	 xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+		    "[drm] Your graphics card has Interrupt zero"
+		    " assigned to it.\n"
+		    "This is highly unlikely so I'm disabling the DRI.\n"
+		    "If your graphics card really has Interrupt zero, please"
+		    "add the config option UseIrqZero\n"
+		    "to the device section in your XF86Config file.\n"
+		    "Please be warned that Interrupt zero is normally "
+		    "the timer interrupt on X86 systems.\n"
+		    "Using this option could make your system unusable.\n"
+		    "The more likely solution is that your graphics card has"
+		    " no interrupt assigned to it.\nPlease consult your"
+		    " system BIOS manual for instructions on how to enable "
+		    "an interrupt for your graphics card.\n");
+	 MGADRICloseScreen(pScreen);
+	 return FALSE;
+      }
       drmCtlInstHandler(pMGA->drmSubFD, pMGADRIServer->irq);
    }
 

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga.h,v 1.65 2000/10/24 22:45:06 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga.h,v 1.70 2000/12/06 15:35:19 eich Exp $ */
 /*
  * MGA Millennium (MGA2064W) functions
  *
@@ -80,9 +80,9 @@ typedef struct {
 } MGARegRec, *MGARegPtr;
 
 typedef struct {
-   unsigned char brightness;
-   unsigned char contrast;
-   FBAreaPtr	area;
+   int          brightness;
+   int          contrast;
+   FBLinearPtr	linear;
    RegionRec	clip;
    CARD32	colorKey;
    CARD32	videoStatus;
@@ -271,6 +271,7 @@ typedef struct {
     int			expandY;
 #ifdef XF86DRI
     int 		agp_mode;
+    Bool		ReallyUseIrqZero;
     Bool		have_quiescense;
     Bool 		directRenderingEnabled;
     DRIInfoPtr 		pDRIInfo;
@@ -300,6 +301,10 @@ typedef struct {
     Time		RenderTime;
     MGAPaletteInfo	palinfo[256];  /* G400 hardware bug workaround */
     FBLinearPtr		LinearScratch;
+    Bool                softbooted;
+#ifdef USEMGAHAL
+    Bool                HALLoaded;
+#endif
 } MGARec, *MGAPtr;
 
 #ifdef XF86DRI

@@ -20,7 +20,7 @@
  * IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
  * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86sbusBus.c,v 3.3 2000/06/20 16:01:20 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86sbusBus.c,v 3.5 2000/12/06 15:35:11 eich Exp $ */
 
 #include <ctype.h>
 #include <stdio.h>
@@ -39,6 +39,8 @@
 #include "xf86Sbus.h"
 
 #define FB_DEV_PATH "/dev/fb%d"
+
+Bool sbusSlotClaimed = FALSE;
 
 sbusDevicePtr *xf86SbusInfo = NULL;
 static int xf86nSbusInfo;
@@ -372,6 +374,7 @@ xf86ClaimSbusSlot(sbusDevicePtr psdp, DriverPtr drvp,
         p->access = xnfcalloc(1,sizeof(EntityAccessRec));
 	p->access->fallback = &AccessNULL;
         p->access->pAccess = &AccessNULL;
+	sbusSlotClaimed = TRUE;
 	return num;
     } else
 	return -1;
@@ -436,7 +439,7 @@ xf86MatchSbusInstances(const char *driverName, int sbusDevId,
 	int actualcards = 0;
 	for (i = 0; i < allocatedInstances; i++) {
 	    actualcards++;
-	    pGDev = xf86AddBusDeviceToConfigure(driverName, BUS_SBUS,
+	    pGDev = xf86AddBusDeviceToConfigure(drvp->driverName, BUS_SBUS,
 						instances[i].sbus, -1);
 	    if (pGDev) {
 		/*

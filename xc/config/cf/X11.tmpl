@@ -5,7 +5,7 @@ XCOMM
 XCOMM
 XCOMM
 XCOMM
-XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.79 2000/11/02 20:39:05 dawes Exp $
+XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.93 2000/12/15 18:18:04 keithp Exp $
 
 /***************************************************************************
  *                                                                         *
@@ -305,10 +305,10 @@ XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.79 2000/11/02 20:39:05 dawes Exp $
 #define BuildRender		NO
 #endif
 #ifndef BuildRenderLibrary
-#define BuildRenderLibrary	BuildRender
+#define BuildRenderLibrary	YES
 #endif
 #ifndef BuildXftLibrary
-#define BuildXftLibrary		BuildRenderLibrary && defined(Freetype2Dir)
+#define BuildXftLibrary		BuildRenderLibrary
 #endif
 
 #ifndef BuildMiscDocs
@@ -319,6 +319,18 @@ XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.79 2000/11/02 20:39:05 dawes Exp $
 #endif
 #ifndef BuildAllSpecsDocs
 #define BuildAllSpecsDocs	NO
+#endif
+
+#ifndef InstallHardcopyDocs
+#define InstallHardcopyDocs	NO
+#endif
+
+#ifndef InstallMiscManPages
+#define InstallMiscManPages	NO
+#endif
+
+#ifndef FSUseSyslog
+#define FSUseSyslog		NO
 #endif
 
 #ifndef InstallLibManPages
@@ -845,6 +857,31 @@ FCHOWN_DEFINES = -DHAS_FCHOWN
 #define PexCCOptions DefaultCCOptions
 #endif
 #endif
+
+#ifndef MesaUseMMX
+#ifdef HasMMXSupport
+#define MesaUseMMX HasMMXSupport
+#else
+#define MesaUseMMX NO
+#endif
+#endif
+
+#ifndef MesaUse3DNow
+#ifdef Has3DNowSupport
+#define MesaUse3DNow Has3DNowSupport
+#else
+#define MesaUse3DNow NO
+#endif
+#endif
+
+#ifndef MesaUseKatmai
+#ifdef HasKatmaiSupport
+#define MesaUseKatmai HasKatmaiSupport
+#else
+#define MesaUseKatmai NO
+#endif
+#endif
+
 #ifndef DefaultFSConfigFile
 #define DefaultFSConfigFile $(LIBDIR)/fs/config
 #endif
@@ -1024,9 +1061,6 @@ FCHOWN_DEFINES = -DHAS_FCHOWN
 #ifndef XPrintDir
 #define XPrintDir ServerConfigDir
 #endif
-#ifndef VarDirectory
-#define VarDirectory /var/X11
-#endif
 #ifndef EtcX11Directory
 #define EtcX11Directory /etc/X11
 #endif
@@ -1128,9 +1162,6 @@ XCOMM X Window System make variables; these need to be coordinated with rules
         MODULEDIR = ModuleDir
    TOP_X_INCLUDES = TopXInclude
 
-#ifdef VarDirectory
-           VARDIR = VarDirectory
-#endif
 #ifdef EtcX11Directory
         ETCX11DIR = EtcX11Directory
 #endif
@@ -1165,11 +1196,17 @@ XCOMM X Window System make variables; these need to be coordinated with rules
             FONTC = $(BINDIR)/bdftopcf
         MKFONTDIR = $(BINDIR)/mkfontdir
       MKHTMLINDEX = $(BINDIR)/mkhtmlindex
+          UCS2ANY = $(BINDIR)/ucs2any.pl
+      BDFTRUNCATE = $(BINDIR)/bdftruncate.pl
+     UCSMAPPREFIX = $(FONTDIR)/util/map-
 #else
               RGB = $(CLIENTENVSETUP) $(XBUILDBINDIR)/rgb
             FONTC = $(CLIENTENVSETUP) $(XBUILDBINDIR)/bdftopcf
         MKFONTDIR = $(CLIENTENVSETUP) $(XBUILDBINDIR)/mkfontdir
       MKHTMLINDEX = $(SHELL) $(CONFIGSRC)/util/mkhtmlindex.sh
+          UCS2ANY = $(FONTSRC)/util/ucs2any.pl
+      BDFTRUNCATE = $(FONTSRC)/util/bdftruncate.pl
+     UCSMAPPREFIX = $(FONTSRC)/util/map-
 #endif
 
      HTMLINDEXCMD = HtmlIndexCmd
@@ -1249,7 +1286,7 @@ XCOMM X Window System make variables; these need to be coordinated with rules
           XLIBSRC = $(LIBSRC)/X11
 #if SharedLibX11
 #ifndef SharedX11Rev
-#define SharedX11Rev 6.1
+#define SharedX11Rev 6.2
 #endif
 SharedLibReferences(XONLY,X11,$(XLIBSRC),SOXLIBREV,SharedX11Rev)
 #else
@@ -1770,7 +1807,7 @@ ProjectUnsharedLibReferences(XDMCP,Xdmcp,$(XDMCPLIBSRC),XBuildLibDir)
            XMUSRC = $(LIBSRC)/Xmu
 #if SharedLibXmu
 #ifndef SharedXmuRev
-#define SharedXmuRev 6.1
+#define SharedXmuRev 6.2
 #endif
 SharedDSLibReferences(XMU,Xmu,$(XMUSRC),SOXMUREV,SharedXmuRev)
 #else
@@ -2192,23 +2229,23 @@ ProjectUnsharedLibReferences(XFT,Xft,$(XFTLIBSRC),XBuildLibDir)
 #endif
 
 #ifndef Freetype2IncDir
-#define Freetype2IncDir Freetype2Dir/include
+#define Freetype2IncDir Freetype2Dir/include/freetype2
 #endif
 
 FREETYPE2DIR = Freetype2Dir
 FREETYPE2LIBDIR = Freetype2LibDir
 FREETYPE2INCDIR = Freetype2IncDir
 FREETYPE2INCLUDES = -I$(FREETYPE2INCDIR)
-FREETYPE2LIB = -L$(FREETYPE2DIR)/lib -lfreetype
+FREETYPE2LIB = -L$(FREETYPE2LIBDIR) -lfreetype
 FREETYPE2DEFINES = -DFREETYPE2
 
 #endif
 
 #ifndef XftClientDepLibs
-#define XftClientDepLibs $(DEPXFTLIB)
+#define XftClientDepLibs $(DEPXFTLIB) $(DEPXRENDERLIB)
 #endif
 #ifndef XftClientLibs
-#define XftClientLibs $(XFTLIB) $(FREETYPE2LIB)
+#define XftClientLibs $(XFTLIB) $(FREETYPE2LIB) $(XRENDERLIB)
 #endif
 
 #ifndef LdLibraryPath
@@ -2329,7 +2366,7 @@ InstallNamedTargetNoClobber(install,file.ad,$(INSTAPPFLAGS),$(XAPPLOADDIR),class
 all:: fonts.dir								@@\
 									@@\
 fonts.dir:  deplist							@@\
-	RunProgram(MKFONTDIR,.)						@@\
+	RunProgram(MKFONTDIR, $(MKFONTDIROPTS) .)			@@\
 									@@\
 clean::									@@\
 	RemoveFile(fonts.dir)
@@ -2378,6 +2415,11 @@ InstallFontObjs($(OBJS),dest)
 InstallTarget(install,fonts.alias,$(INSTDATFLAGS),dest)
 #endif /* InstallFontAliases */
 
+#ifndef InstallNamedFontAliases
+#define InstallNamedFontAliases(src,dest)				@@\
+InstallNamedTarget(install,src,$(INSTDATFLAGS),dest,fonts.alias)
+#endif /* InstallNamedFontAliases */
+
 #ifndef FontSrc
 #define FontSrc(basename) basename.bdf
 #endif
@@ -2395,13 +2437,13 @@ InstallTarget(install,fonts.scale,$(INSTDATFLAGS),dest)
 #endif /* InstallFontScale */
 
 /*
- * UncompressedFontTarget
+ * UncompressedFontTargetLong
  */
-#ifndef UncompressedFontTarget
-#define UncompressedFontTarget(basename)				@@\
-FontBaseObj(basename):  FontSrc(basename)				@@\
+#ifndef UncompressedFontTargetLong
+#define UncompressedFontTargetLong(sname,tname)				@@\
+FontBaseObj(tname):  FontSrc(sname)					@@\
 	RunProgram(FONTC,$(FONTCFLAGS) $? -o $@)
-#endif /* UncompressedFontTarget */
+#endif /* UncompressedFontTargetLong */
 
 /*
  * CompressedFontTarget
@@ -2410,20 +2452,32 @@ FontBaseObj(basename):  FontSrc(basename)				@@\
 #define GzipFontCompression NO
 #endif
 
-#ifndef CompressedFontTarget
+#ifndef CompressedFontTargetLong
 #if GzipFontCompression
-#define CompressedFontTarget(basename)					@@\
-FontBaseObj(basename).gz:  FontSrc(basename)				@@\
+#define CompressedFontTargetLong(sname,tname)				@@\
+FontBaseObj(tname).gz:  FontSrc(sname)					@@\
 	RunProgram(FONTC,$(FONTCFLAGS) $?) | $(GZIPCMD) > $@
 #else
-#define CompressedFontTarget(basename)					@@\
-FontBaseObj(basename).Z:  FontSrc(basename)				@@\
+#define CompressedFontTargetLong(sname,tname)				@@\
+FontBaseObj(tname).Z:  FontSrc(sname)					@@\
 	RunProgram(FONTC,$(FONTCFLAGS) $?) | $(COMPRESS) > $@
 #endif
+#endif /* CompressedFontTargetLong */
+
+/*
+ * UncompressedFontTarget
+ */
+#ifndef UncompressedFontTarget
+#define UncompressedFontTarget(basename) UncompressedFontTargetLong(basename,basename)
+#endif /* UncompressedFontTarget */
+
+#ifndef CompressedFontTarget
+#define CompressedFontTarget(basename) CompressedFontTargetLong(basename,basename)
 #endif /* CompressedFontTarget */
 
 #if !defined(FontTarget) && !defined(FontObj)
 #if CompressAllFonts
+#define FontTargetLong(sname,tname) CompressedFontTargetLong(sname,tname)
 #define FontTarget(basename) CompressedFontTarget(basename)
 #if GzipFontCompression
 #define FontObj(basename) FontBaseObj(basename).gz
@@ -2431,10 +2485,12 @@ FontBaseObj(basename).Z:  FontSrc(basename)				@@\
 #define FontObj(basename) FontBaseObj(basename).Z
 #endif
 #else
+#define FontTargetLong(sname,tname) UncompressedFontTargetLong(sname,tname)
 #define FontTarget(basename) UncompressedFontTarget(basename)
 #define FontObj(basename) FontBaseObj(basename)
 #endif /* CompressAllFonts */
 #endif
+
 
 #ifndef EncObj
 #define EncObj(basename) basename.enc
@@ -2502,6 +2558,35 @@ InstallEncObjs($(OBJS),dest)
 #ifndef InstallEncodingsDir
 #define InstallEncodingsDir(edir,fdir)					@@\
 InstallNamedTarget(install,edir/encodings.dir,$(INSTDATFLAGS),fdir,encodings.dir)
+#endif
+
+
+#ifndef MakeBdfFontFromUCSMaster
+#if HasPerl
+#define MakeBdfFontFromUCSMaster(font,enc)				@@\
+includes:: font-enc.bdf							@@\
+									@@\
+font-enc.bdf: font.bdf $(UCS2ANY)					@@\
+	RemoveFile($@)							@@\
+	RunPerlScript($(UCS2ANY),font.bdf $(UCSMAPPREFIX)enc enc)	@@\
+									@@\
+clean::									@@\
+	RemoveFile(font-enc.bdf)
+#endif
+#endif
+
+#ifndef MakeTruncatedUCSBdfFont
+#if HasPerl
+#define MakeTruncatedUCSBdfFont(font,trunc,name)			@@\
+includes:: name.bdf							@@\
+									@@\
+name.bdf: font.bdf $(BDFTRUNCATE)					@@\
+	RemoveFile($@)							@@\
+	RunPerlScript($(BDFTRUNCATE),trunc < font.bdf > name.bdf)	@@\
+									@@\
+clean::									@@\
+	RemoveFile(name.bdf)
+#endif
 #endif
 
 
@@ -2633,5 +2718,21 @@ install:: deps								@@\
 
 #ifndef InstallRoffDoc
 #define InstallRoffDoc(name) InstallDoc(name,name.PS name.txt)
+#endif
+
+#ifndef InstallHardcopyDoc
+#define InstallHardcopyDoc(name,deps)					@@\
+all:: deps								@@\
+	@if [ -f name.PS.gz ]; then set -x; \				@@\
+	  RemoveFile(name.PS); \					@@\
+	  gzip -d < name.PS.gz > name.PS; \				@@\
+	fi								@@\
+									@@\
+clean::									@@\
+	@if [ -f name.PS.gz ]; then set -x; \				@@\
+	  RemoveFile(name.PS); \					@@\
+	fi								@@\
+									@@\
+InstallDoc(name,deps)
 #endif
 

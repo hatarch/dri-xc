@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/lib/Xrender/Picture.c,v 1.2 2000/08/28 02:43:13 tsi Exp $
+ * $XFree86: xc/lib/Xrender/Picture.c,v 1.7 2000/12/07 23:55:56 keithp Exp $
  *
  * Copyright © 2000 SuSE, Inc.
  *
@@ -24,8 +24,9 @@
  */
 
 #include "Xrenderint.h"
+#include "region.h"
 
-void
+static void
 _XRenderProcessPictureAttributes (Display		    *dpy,
 				  xRenderChangePictureReq   *req,
 				  unsigned long		    valuemask,
@@ -59,6 +60,8 @@ _XRenderProcessPictureAttributes (Display		    *dpy,
 	*value++ = attributes->poly_mode;
     if (valuemask & CPDither)
 	*value++ = attributes->dither;
+    if (valuemask & CPComponentAlpha)
+	*value++ = attributes->component_alpha;
 
     req->length += (nvalues = value - values);
 
@@ -82,7 +85,7 @@ XRenderCreatePicture (Display			*dpy,
     GetReq(RenderCreatePicture, req);
     req->reqType = info->codes->major_opcode;
     req->renderReqType = X_RenderCreatePicture;
-    req->pid = pid = _XAllocID(dpy);
+    req->pid = pid = XAllocID(dpy);
     req->drawable = drawable;
     req->format = format->id;
     if ((req->mask = valuemask))
@@ -110,6 +113,7 @@ XRenderChangePicture (Display                   *dpy,
     req->reqType = info->codes->major_opcode;
     req->renderReqType = X_RenderChangePicture;
     req->picture = picture;
+    req->mask = valuemask;
     _XRenderProcessPictureAttributes (dpy,
 				      req,
 				      valuemask,
@@ -117,6 +121,79 @@ XRenderChangePicture (Display                   *dpy,
     UnlockDisplay(dpy);
     SyncHandle();
 }
+
+static void
+_XRenderSetPictureClipRectangles (Display	    *dpy,
+				  XExtDisplayInfo   *info,
+				  Picture	    picture,
+				  int		    xOrigin,
+				  int		    yOrigin,
+				  XRectangle	    *rects,
+				  int		    n)
+{
+    xRenderSetPictureClipRectanglesReq	*req;
+    long				len;
+
+    GetReq (RenderSetPictureClipRectangles, req);
+    req->reqType = info->codes->major_opcode;
+    req->renderReqType = X_RenderSetPictureClipRectangles;
+    req->picture = picture;
+    req->xOrigin = xOrigin;
+    req->yOrigin = yOrigin;
+    len = ((long) n) << 1;
+    SetReqLen (req, len, 1);
+    len <<= 2;
+    Data16 (dpy, (short *) rects, len);
+}
+
+void
+XRenderSetPictureClipRectangles (Display	*dpy,
+				 Picture	picture,
+				 int		xOrigin,
+				 int		yOrigin,
+				 XRectangle	*rects,
+				 int		n)
+{
+    XExtDisplayInfo	    *info = XRenderFindDisplay (dpy);
+    
+    RenderSimpleCheckExtension (dpy, info);
+    LockDisplay(dpy);
+    _XRenderSetPictureClipRectangles (dpy, info, picture, 
+				      xOrigin, yOrigin, rects, n);
+    UnlockDisplay (dpy);
+    SyncHandle ();
+}
+
+void
+XRenderSetPictureClipRegion (Display	    *dpy,
+			     Picture	    picture,
+			     Region	    r)
+{
+    XExtDisplayInfo *info = XRenderFindDisplay (dpy);
+    int		    i;
+    XRectangle	    *xr, *pr;
+    BOX		    *pb;
+    unsigned long   total;
+    
+    RenderSimpleCheckExtension (dpy, info);
+    LockDisplay(dpy);
+    total = r->numRects * sizeof (XRectangle);
+    if ((xr = (XRectangle *) _XAllocTemp(dpy, total))) {
+	for (pr = xr, pb = r->rects, i = r->numRects; --i >= 0; pr++, pb++) {
+	    pr->x = pb->x1;
+	    pr->y = pb->y1;
+	    pr->width = pb->x2 - pb->x1;
+	    pr->height = pb->y2 - pb->y1;
+	}
+    }
+    if (xr || !r->numRects)
+	_XRenderSetPictureClipRectangles (dpy, info, picture, 0, 0, 
+					  xr, r->numRects);
+    if (xr)
+	_XFreeTemp(dpy, (char *)xr, total);
+    UnlockDisplay(dpy);
+    SyncHandle();
+}    
 
 void
 XRenderFreePicture (Display                   *dpy,

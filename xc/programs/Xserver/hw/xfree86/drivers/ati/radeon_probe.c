@@ -1,6 +1,6 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon_probe.c,v 1.1 2000/11/02 16:55:44 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon_probe.c,v 1.5 2000/12/13 02:45:00 tsi Exp $ */
 /*
- * Copyright 2000 ATI Technologies Inc., Markham, Ontario, 
+ * Copyright 2000 ATI Technologies Inc., Markham, Ontario, and
  *                VA Linux Systems Inc., Fremont, California.
  *
  * All Rights Reserved.
@@ -20,7 +20,7 @@
  * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
  * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
  * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
- * NON-INFRINGEMENT. IN NO EVENT SHALL ATI, VA LINUX SYSTEMS AND/OR
+ * NON-INFRINGEMENT.  IN NO EVENT SHALL ATI, VA LINUX SYSTEMS AND/OR
  * THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
  * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
@@ -157,6 +157,25 @@ RADEONProbe(DriverPtr drv, int flags)
 	    }
 
 	    xf86LoaderReqSymLists(RADEONSymbols, NULL);
+
+	    /* Workaround for possible loader bug */
+#	    define RADEONPreInit     \
+		(xf86PreInitProc*)    LoaderSymbol("RADEONPreInit")
+#	    define RADEONScreenInit  \
+		(xf86ScreenInitProc*) LoaderSymbol("RADEONScreenInit")
+#	    define RADEONSwitchMode  \
+		(xf86SwitchModeProc*) LoaderSymbol("RADEONSwitchMode")
+#	    define RADEONAdjustFrame \
+		(xf86AdjustFrameProc*)LoaderSymbol("RADEONAdjustFrame")
+#	    define RADEONEnterVT     \
+		(xf86EnterVTProc*)    LoaderSymbol("RADEONEnterVT")
+#	    define RADEONLeaveVT     \
+		(xf86LeaveVTProc*)    LoaderSymbol("RADEONLeaveVT")
+#	    define RADEONFreeScreen  \
+		(xf86FreeScreenProc*) LoaderSymbol("RADEONFreeScreen")
+#	    define RADEONValidMode   \
+		(xf86ValidModeProc*)  LoaderSymbol("RADEONValidMode")
+
 #endif
 
 	    pScrn->driverVersion = RADEON_VERSION_CURRENT;
@@ -180,7 +199,7 @@ RADEONProbe(DriverPtr drv, int flags)
 	xfree(pEnt);
     }
 
-    if (numUsed) xfree(usedChips);
+    xfree(usedChips);
     xfree(devSections);
 
     return foundScreen;

@@ -35,34 +35,22 @@
  */
 
 
-				/* X and server generic header files */
-#include "xf86.h"
-#include "xf86_ansic.h"
-#include "xf86_OSproc.h"
-#include "xf86Resources.h"
-#include "xf86RAC.h"
-#include "xf86cmap.h"
-#include "xf86fbman.h"
-
-				/* Backing store, software cursor, and
-                                   colormap initialization */
-#include "mibstore.h"
-#include "mipointer.h"
-#include "micmap.h"
-
-				/* CFB support */
-#define PSZ 8
-#include "cfb.h"
-#undef PSZ
-#include "cfb16.h"
-#include "cfb24.h"
-#include "cfb32.h"
-#include "cfb24_32.h"
-
 				/* Driver data structures */
 #include "radeon.h"
+#include "radeon_dri.h"
 #include "radeon_reg.h"
+#include "radeon_sarea.h"
 #include "radeon_version.h"
+
+				/* X and server generic header files */
+#include "xf86.h"
+#include "windowstr.h"
+
+				/* GLX/DRI/DRM definitions */
+#define _XF86DRI_SERVER_
+#include "GL/glxtokens.h"
+#include "sarea.h"
+
 
 /* Initialize the visual configs that are supported by the hardware.
    These are combined with the visual configs that the indirect

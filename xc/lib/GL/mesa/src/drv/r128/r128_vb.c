@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_vb.c,v 1.4 2000/08/25 13:42:31 dawes Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/r128/r128_vb.c,v 1.10 2000/12/12 17:17:08 dawes Exp $ */
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
@@ -90,7 +90,7 @@ do {									\
    }									\
 } while (0)
 
-#if USE_RHW2
+#ifdef USE_RHW2
 
 #define TEX1_4								\
 do {									\
@@ -109,8 +109,8 @@ do {									\
 #define COORD								\
 do {									\
    GLfloat *win = VB->Win.data[i];					\
-   v->v.x =               win[0];					\
-   v->v.y =  r128height - win[1];					\
+   v->v.x =               win[0] + SUBPIXEL_X;				\
+   v->v.y =  r128height - win[1] + SUBPIXEL_Y;				\
    v->v.z =       scale * win[2];					\
    v->v.rhw = v->v.rhw2 = win[3];					\
 } while (0)
@@ -121,12 +121,12 @@ do {									\
 
 #define COORD								\
 do {									\
-    GLfloat *win = VB->Win.data[i];					\
-    v->v.x =                win[0];					\
-    v->v.y =   r128height - win[1];					\
-    v->v.z =        scale * win[2];					\
-    v->v.rhw =              win[3];					\
-} while (0)								\
+   GLfloat *win = VB->Win.data[i];					\
+   v->v.x =              win[0] + SUBPIXEL_X;				\
+   v->v.y = r128height - win[1] + SUBPIXEL_Y;				\
+   v->v.z =      scale * win[2];					\
+   v->v.rhw =            win[3];					\
+} while (0)
 
 #endif /* USE_RHW2 */
 
@@ -292,15 +292,25 @@ void r128DDChooseRasterSetupFunc( GLcontext *ctx )
    r128ContextPtr r128ctx = R128_CONTEXT( ctx );
    int index = R128_WIN_BIT | R128_RGBA_BIT;
 
+   r128ctx->multitex = 0;
    r128ctx->vertsize = 8;
    r128ctx->vc_format = R128_TEX0_VERTEX_FORMAT;
    r128ctx->tmu_source[0] = 0;
    r128ctx->tmu_source[1] = 1;
    r128ctx->tex_dest[0] = R128_TEX0_BIT;
    r128ctx->tex_dest[1] = R128_TEX1_BIT;
-   r128ctx->multitex = 0;
+   r128ctx->blend_flags &= ~R128_BLEND_MULTITEX;
 
    if ( ctx->Texture.ReallyEnabled & ENABLE_TEX0 ) {
+      if ( ctx->Texture.Unit[0].EnvMode == GL_BLEND &&
+	   (r128ctx->env_color & 0x00ffffff) ) {
+	 r128ctx->multitex = 1;
+	 r128ctx->vertsize = 10;
+	 r128ctx->vc_format = R128_TEX1_VERTEX_FORMAT;
+	 r128ctx->tmu_source[1] = 0;
+	 index |= R128_TEX1_BIT;
+      }
+
       index |= R128_TEX0_BIT;
    }
 
@@ -309,12 +319,23 @@ void r128DDChooseRasterSetupFunc( GLcontext *ctx )
 	 r128ctx->multitex = 1;
 	 r128ctx->vertsize = 10;
 	 r128ctx->vc_format = R128_TEX1_VERTEX_FORMAT;
+	 r128ctx->blend_flags |= R128_BLEND_MULTITEX;
 	 index |= R128_TEX1_BIT;
       } else {
 	 /* Just a funny way of doing single texturing.
 	  */
 	 r128ctx->tmu_source[0] = 1;
 	 r128ctx->tex_dest[1] = R128_TEX0_BIT;
+
+	 if ( ctx->Texture.Unit[1].EnvMode == GL_BLEND &&
+	      (r128ctx->env_color & 0x00ffffff) ) {
+	    r128ctx->multitex = 1;
+	    r128ctx->vertsize = 10;
+	    r128ctx->vc_format = R128_TEX1_VERTEX_FORMAT;
+	    r128ctx->tmu_source[1] = 1;
+	    index |= R128_TEX1_BIT;
+	 }
+
 	 index |= R128_TEX0_BIT;
       }
    }

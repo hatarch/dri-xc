@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/elfloader.c,v 1.28 2000/09/29 08:59:47 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/elfloader.c,v 1.31 2000/12/13 16:52:01 tsi Exp $ */
 
 /*
  *
@@ -45,6 +45,9 @@
 
 #include "sym.h"
 #include "loader.h"
+
+#define NO_COMPILER_H_EXTRAS
+#include "compiler.h"
 
 /*
 #ifndef LDTEST
@@ -2597,6 +2600,11 @@ int		*maxalign;
 	/* .stabstr */
 	if( strcmp(ElfGetSectionName(elffile, elffile->sections[i].sh_name),
 		   ".stabstr" ) == 0 ) {
+	    continue;
+	}
+	/* .stab.* */
+	if( strncmp(ElfGetSectionName(elffile, elffile->sections[i].sh_name),
+		   ".stab.", strlen(".stab.") ) == 0 ) {
 	    continue;
 	}
 #if defined(__powerpc__) || defined(__mc68000__)
