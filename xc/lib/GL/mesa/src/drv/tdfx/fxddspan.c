@@ -936,7 +936,7 @@ read_R8G8B8A8_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
 
     BEGIN_BOARD_LOCK(fxMesa);
     info.size = sizeof(info);
-    if (grLfbLock(GR_LFB_READ_ONLY, fxMesa->currentFB, GR_LFBWRITEMODE_8888,
+    if (grLfbLock(GR_LFB_READ_ONLY, fxMesa->currentFB, GR_LFBWRITEMODE_ANY,
                   GR_ORIGIN_UPPER_LEFT, FXFALSE, &info)) {
         const GLint winY = fxMesa->y_offset + fxMesa->height - 1;
         const GLint winX = fxMesa->x_offset;
@@ -946,12 +946,14 @@ read_R8G8B8A8_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
             const GLuint *src32 = (const GLuint *) info.lfbPtr
                 + (winY - y) * srcStride + (winX + x);
             GLuint i;
+	    GLuint *color = (GLuint*)rgba;
+	    MEMCPY(color, src32, n * 4);
             for (i = 0; i < n; i++) {
-                const GLuint p = src32[i];
-                rgba[i][0] = (p >> 16) & 0xff;
-                rgba[i][1] = (p >>  8) & 0xff;
-                rgba[i][2] = (p >>  0) & 0xff;
-                rgba[i][3] = (p >> 24) & 0xff;
+                const GLuint p = *color;
+                *color++ = ((p & 0x00ff0000) >> 16) |
+                           ((p & 0x0000ff00) >>  0) |
+                           ((p & 0x000000ff) << 16) |
+                           ((p & 0xff000000) >>  0);
             }
         }
         else {
@@ -960,12 +962,14 @@ read_R8G8B8A8_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
             const GLuint *src32 = (const GLuint *) info.lfbPtr
                 + (winY - y) * srcStride + (winX + x);
             GLuint i;
+	    GLuint *color = (GLuint*)rgba;
+	    MEMCPY(color, src32, n * 4);
             for (i = 0; i < n; i++) {
-                const GLuint p = src32[i];
-                rgba[i][0] = (p >> 16) & 0xff;
-                rgba[i][1] = (p >>  8) & 0xff;
-                rgba[i][2] = (p >>  0) & 0xff;
-                rgba[i][3] = (p >> 24) & 0xff;
+                const GLuint p = *color;
+                *color++ = ((p & 0x00ff0000) >> 16) |
+                           ((p & 0x0000ff00) >>  0) |
+                           ((p & 0x000000ff) << 16) |
+                           ((p & 0xff000000) >>  0);
             }
         }
         grLfbUnlock(GR_LFB_READ_ONLY, fxMesa->currentFB);
