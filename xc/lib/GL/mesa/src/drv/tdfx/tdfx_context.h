@@ -167,8 +167,8 @@
  * Glide coordinates.  We need these to ensure precise rasterization.
  * Otherwise, we'll fail a bunch of conformance tests.
  */
-#define TRI_X_OFFSET    (-0.5F)
-#define TRI_Y_OFFSET    (-0.375F)
+#define TRI_X_OFFSET    ( 0.0F)
+#define TRI_Y_OFFSET    ( 0.0F)
 #define LINE_X_OFFSET   ( 0.0F)
 #define LINE_Y_OFFSET   ( 0.125F)
 #define PNT_X_OFFSET    (-0.125F)
