@@ -450,11 +450,14 @@ static Bool AllocAndFetchScreenConfigs(Display *dpy, __GLXdisplayPrivate *priv)
 
 #ifdef GLX_DIRECT_RENDERING
 	/* Initialize the direct rendering per screen data and functions */
-	if (priv->driDisplay.private)
+	if (priv->driDisplay.private &&
+		priv->driDisplay.createScreen &&
+		priv->driDisplay.createScreen[i]) {
 	    psc->driScreen.private =
-		(*priv->driDisplay.createScreen)(dpy, i, &psc->driScreen,
+		(*(priv->driDisplay.createScreen[i]))(dpy, i, &psc->driScreen,
 						 psc->numConfigs,
 						 psc->configs);
+	}
 #endif
     }
     SyncHandle();

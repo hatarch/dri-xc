@@ -212,7 +212,8 @@ typedef enum {
     OPTION_CABLETYPE,
     OPTION_USEIRQZERO,
     OPTION_NOHAL,
-    OPTION_SWAPPED_HEAD
+    OPTION_SWAPPED_HEAD,
+    OPTION_DRI
 } MGAOpts;
 
 static OptionInfoRec MGAOptions[] = {
@@ -241,7 +242,8 @@ static OptionInfoRec MGAOptions[] = {
     { OPTION_TVSTANDARD,	"TVStandard",	OPTV_ANYSTR,	{0}, FALSE },
     { OPTION_CABLETYPE,		"CableType",	OPTV_ANYSTR,	{0}, FALSE },
     { OPTION_NOHAL,		"NoHal",	OPTV_BOOLEAN,	{0}, FALSE },
-    { OPTION_SWAPPED_HEAD,      "SwappedHead",  OPTV_BOOLEAN,   {0}, FALSE },
+    { OPTION_SWAPPED_HEAD,	"SwappedHead",	OPTV_BOOLEAN,	{0}, FALSE },
+    { OPTION_DRI,		"DRI",		OPTV_BOOLEAN,	{0}, FALSE },
     { -1,			NULL,		OPTV_NONE,	{0}, FALSE }
 };
 
@@ -313,20 +315,28 @@ static const char *drmSymbols[] = {
     "drmAddMap",
     "drmCtlInstHandler",
     "drmGetInterruptFromBusID",
+    "drmFreeVersion",
+    "drmGetVersion",
+    "drmMap",
+    "drmUnmap",
+    "drmMapBufs",
+    "drmUnmapBufs",
     "drmAgpAcquire",
     "drmAgpRelease",
     "drmAgpEnable",
     "drmAgpAlloc",
     "drmAgpFree",
     "drmAgpBind",
+    "drmAgpUnbind",
     "drmAgpGetMode",
     "drmAgpBase",
     "drmAgpSize",
+    "drmAgpVendorId",
+    "drmAgpDeviceId",
     "drmMGAInitDMA",
     "drmMGACleanupDMA",
     "drmMGAFlushDMA",
-    "drmFreeVersion",
-    "drmGetVersion",
+    "drmMGAEngineReset",
     NULL
 };
 
@@ -2759,6 +2769,7 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     int width, height, displayWidth;
     MGAEntPtr pMgaEnt = NULL;
     int f;
+    MessageType driFrom = X_DEFAULT;
 
     /*
      * First get the ScrnInfoRec
@@ -2954,15 +2965,19 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
       * InitGLXVisuals call back.
       * The DRI does not work when textured video is enabled at this time.
       */
-    if ( pMga->NoAccel ) {
+    if (!xf86ReturnOptValBool(MGAOptions, OPTION_DRI, TRUE)) {
+	driFrom = X_CONFIG;
+    } else if ( pMga->NoAccel ) {
        xf86DrvMsg( pScrn->scrnIndex, X_ERROR,
 		   "Acceleration disabled, not initializing the DRI\n" );
        pMga->directRenderingEnabled = FALSE;
+       driFrom = X_CONFIG;
     }
     else if ( pMga->TexturedVideo == TRUE ) {
        xf86DrvMsg( pScrn->scrnIndex, X_ERROR,
 		   "Textured video enabled, not initializing the DRI\n" );
        pMga->directRenderingEnabled = FALSE;
+       driFrom = X_CONFIG;
     }
     else if ( pMga->SecondCrtc == TRUE ) {
        xf86DrvMsg( pScrn->scrnIndex, X_ERROR,
@@ -2978,6 +2993,7 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 		   (3 * displayWidth * height *
 		    (pScrn->bitsPerPixel >> 3)) / 1024 );
        pMga->directRenderingEnabled = FALSE;
+       driFrom = X_PROBED;
     }
     else {
        pMga->directRenderingEnabled = MGADRIScreenInit(pScreen);
@@ -3103,9 +3119,9 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
         pMga->directRenderingEnabled = MGADRIFinishScreenInit(pScreen);
     }
     if (pMga->directRenderingEnabled) {
-        xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Direct rendering enabled\n");
+        xf86DrvMsg(pScrn->scrnIndex, driFrom, "Direct rendering enabled\n");
     } else {
-        xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Direct rendering disabled\n");
+        xf86DrvMsg(pScrn->scrnIndex, driFrom, "Direct rendering disabled\n");
     }
     if (xf86IsEntityShared(pScrn->entityList[0]) && pMga->SecondCrtc == FALSE)
 	pMgaEnt->directRenderingEnabled = pMga->directRenderingEnabled;

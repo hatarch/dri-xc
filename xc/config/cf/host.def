@@ -12,6 +12,10 @@
 #endif
 #endif
 #define BuildServersOnly YES
+/*
+ * Turn this on to build xf86cfg and xf86config.  It has the side-effect of
+ * building lots of libraries in xc/lib.
+ */
 #define BuildXFree86ConfigTools NO
 #define XF86CardDrivers vga tdfx i810 mga ati glint
 #define LinuxDistribution LinuxRedHat
@@ -60,3 +64,6 @@
 #define XVirtualFramebufferServer NO
 #define XprtServer NO
 
+/* No need to build these extensions */
+#define BuildXIE NO
+#define BuildPexExt NO
