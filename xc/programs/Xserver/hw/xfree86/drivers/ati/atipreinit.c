@@ -2441,9 +2441,14 @@ ATIPreInit
 #endif /* AVOID_CPIO */
 
         {
+#ifndef XF86DRI
+	   /* For DRI, we postpone the decision to enable MMIO
+	    * write caching until after DRI initialization
+	    */
             xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
                 "MMIO write caching %sabled.\n",
                 pATI->OptionMMIOCache ? "en" : "dis");
+#endif
         }
     }
 

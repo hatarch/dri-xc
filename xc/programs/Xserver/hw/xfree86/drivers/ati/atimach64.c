@@ -775,11 +775,6 @@ ATIMach64Set
 
         ATIMach64WaitForIdle(pATI);
 
-	/* Caching the Registers has nosense when DRI is
-	 * enabled (at least for the registers being accesed
-	 * from DRM )
-	 */
-#ifndef XF86DRI
         if (pATI->OptionMMIOCache)
         {
             /*
@@ -808,7 +803,6 @@ ATIMach64Set
             CacheRegister(CLR_CMP_MSK);
             CacheRegister(CLR_CMP_CNTL);
         }
-#endif
     }
 
     /* Aperture setup */

@@ -527,10 +527,17 @@ ATIScreenInit
     if (pATI->directRenderingEnabled) {
 	xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
 		   "Direct rendering enabled\n");
+	pATI->OptionMMIOCache = FALSE;
     } else {
 	xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
 		   "Direct rendering disabled\n");
     }
+
+    xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+	       "MMIO write caching %sabled\n",
+	       pATI->OptionMMIOCache ? "en" : "dis");
+    
+
 #endif
 
     return TRUE;
