@@ -629,7 +629,7 @@ static Bool ATIDRIMapInit( ScreenPtr pScreen )
    pATIDRIServer->regsSize = getpagesize();
    if ( drmAddMap( pATI->drmFD, pATI->Block1Base,
 		   pATIDRIServer->regsSize,
-		   DRM_REGISTERS, 0 /*DRM_READ_ONLY*/,
+		   DRM_REGISTERS, DRM_READ_ONLY,
 		   &pATIDRIServer->regsHandle ) < 0 ) {
       xf86DrvMsg( pScreen->myNum, X_ERROR,
 		  "[drm] failed to map registers\n" );
