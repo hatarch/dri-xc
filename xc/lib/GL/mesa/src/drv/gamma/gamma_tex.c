@@ -18,11 +18,12 @@
 /*
  * Compute the 'S2.4' lod bias factor from the floating point OpenGL bias.
  */
+#if 0
 static GLuint gammaComputeLodBias(GLfloat bias)
 {
    return bias;
 }
-
+#endif
 
 static void gammaSetTexWrapping(gammaTextureObjectPtr t, 
 			       GLenum wraps, GLenum wrapt)
@@ -139,7 +140,7 @@ static void gammaTexParameter( GLcontext *ctx, GLenum target,
       break;
   
    case GL_TEXTURE_BORDER_COLOR:
-      gammaSetTexBorderColor( gmesa, t, tObj->BorderColor );
+      gammaSetTexBorderColor( gmesa, t, tObj->_BorderChan );
       break;
 
    case GL_TEXTURE_BASE_LEVEL:
@@ -203,6 +204,7 @@ static void gammaTexEnv( GLcontext *ctx, GLenum target,
       {
          struct gl_texture_object *tObj = ctx->Texture.Unit[unit]._Current;
          gammaTextureObjectPtr t = (gammaTextureObjectPtr) tObj->DriverData;
+         (void) t;
       }
       break;
 
@@ -211,6 +213,7 @@ static void gammaTexEnv( GLcontext *ctx, GLenum target,
    }
 } 
 
+#if 0
 static void gammaTexImage1D( GLcontext *ctx, GLenum target, GLint level,
 			    GLint internalFormat,
 			    GLint width, GLint border,
@@ -228,7 +231,9 @@ static void gammaTexImage1D( GLcontext *ctx, GLenum target, GLint level,
 			   width, border, format, type,
 			   pixels, pack, texObj, texImage );
 }
+#endif
 
+#if 0
 static void gammaTexSubImage1D( GLcontext *ctx, 
 			       GLenum target,
 			       GLint level,	
@@ -248,6 +253,7 @@ static void gammaTexSubImage1D( GLcontext *ctx,
 			     format, type, pixels, pack, texObj,
 			     texImage);
 }
+#endif
 
 static void gammaTexImage2D( GLcontext *ctx, GLenum target, GLint level,
 			    GLint internalFormat,
@@ -336,7 +342,7 @@ static void gammaBindTexture( GLcontext *ctx, GLenum target,
 
 	 gammaSetTexWrapping( t, tObj->WrapS, tObj->WrapT );
 	 gammaSetTexFilter( gmesa, t, tObj->MinFilter, tObj->MagFilter, bias );
-	 gammaSetTexBorderColor( gmesa, t, tObj->BorderColor );
+	 gammaSetTexBorderColor( gmesa, t, tObj->_BorderChan );
       }
 }
 
@@ -365,7 +371,6 @@ static GLboolean gammaIsTextureResident( GLcontext *ctx,
 
 static void gammaInitTextureObjects( GLcontext *ctx )
 {
-   gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
    struct gl_texture_object *texObj;
    GLuint tmp = ctx->Texture.CurrentUnit;
 

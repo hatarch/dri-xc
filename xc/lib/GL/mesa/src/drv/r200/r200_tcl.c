@@ -320,7 +320,7 @@ static void r200_check_tcl_render( GLcontext *ctx,
 				     struct gl_pipeline_stage *stage )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
-   GLuint inputs = VERT_OBJ;
+   GLuint inputs = VERT_BIT_POS;
 
    /* Validate state:
     */
@@ -338,37 +338,37 @@ static void r200_check_tcl_render( GLcontext *ctx,
       /* Make all this event-driven:
        */
       if (ctx->Light.Enabled) {
-	 inputs |= VERT_NORM;
+	 inputs |= VERT_BIT_NORMAL;
 
 	 if (ctx->Light.ColorMaterialEnabled) {
-	    inputs |= VERT_RGBA;
+	    inputs |= VERT_BIT_COLOR0;
 	 }
       }
       else {
-	 inputs |= VERT_RGBA;
+	 inputs |= VERT_BIT_COLOR0;
 	 
 	 if (ctx->_TriangleCaps & DD_SEPARATE_SPECULAR) {
-	    inputs |= VERT_SPEC_RGB;
+	    inputs |= VERT_BIT_COLOR1;
 	 }
       }
 
       if (ctx->Texture.Unit[0]._ReallyEnabled) {
 	 if (ctx->Texture.Unit[0].TexGenEnabled) {
 	    if (rmesa->TexGenNeedNormals[0]) {
-	       inputs |= VERT_NORM;
+	       inputs |= VERT_BIT_NORMAL;
 	    }
 	 } else {
-	    inputs |= VERT_TEX(0);
+	    inputs |= VERT_BIT_TEX0;
 	 }
       }
 
       if (ctx->Texture.Unit[1]._ReallyEnabled) {
 	 if (ctx->Texture.Unit[1].TexGenEnabled) {
 	    if (rmesa->TexGenNeedNormals[1]) {
-	       inputs |= VERT_NORM;
+	       inputs |= VERT_BIT_NORMAL;
 	    }
 	 } else {
-	    inputs |= VERT_TEX(1);
+	    inputs |= VERT_BIT_TEX1;
 	 }
       }
 

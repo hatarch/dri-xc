@@ -99,6 +99,16 @@ static const GLubyte *i830DDGetString( GLcontext *ctx, GLenum name )
 	 return 0;
       }
       break;
+   default:
+      switch (name) {
+      case GL_VENDOR:
+	 return (GLubyte *)"DRI Project";
+      case GL_RENDERER:
+	 return (GLubyte *)"Mesa DRI Intel? " DRIVER_DATE;
+      default:
+	 return 0;
+      }
+      break;
    }
 }
 
@@ -209,6 +219,7 @@ GLboolean i830CreateContext( Display *dpy, const __GLcontextModes *mesaVis,
    i830ScreenPrivate *i830Screen = (i830ScreenPrivate *)sPriv->private;
    I830SAREAPtr saPriv=(I830SAREAPtr)
        (((GLubyte *)sPriv->pSAREA)+i830Screen->sarea_priv_offset);
+   __GLimports imports;
 
    /* Allocate i830 context */
    imesa = (i830ContextPtr) CALLOC_STRUCT(i830_context_t);
@@ -219,8 +230,8 @@ GLboolean i830CreateContext( Display *dpy, const __GLcontextModes *mesaVis,
      shareCtx = ((i830ContextPtr) sharedContextPrivate)->glCtx;
    else
      shareCtx = NULL;
-   
-   imesa->glCtx = _mesa_create_context(mesaVis, shareCtx, imesa, GL_TRUE);
+   _mesa_init_default_imports( &imports, (void *) imesa );
+   imesa->glCtx = _mesa_create_context(mesaVis, shareCtx, &imports);
    if (!imesa->glCtx) {
       FREE(imesa);
       return GL_FALSE;
@@ -402,7 +413,7 @@ void i830XMesaSetBackClipRects( i830ContextPtr imesa )
 
 static void i830XMesaWindowMoved( i830ContextPtr imesa )
 {
-   switch (imesa->glCtx->Color.DriverDrawBuffer) {
+   switch (imesa->glCtx->Color._DriverDrawBuffer) {
    case GL_FRONT_LEFT:
       i830XMesaSetFrontClipRects( imesa );
       break;

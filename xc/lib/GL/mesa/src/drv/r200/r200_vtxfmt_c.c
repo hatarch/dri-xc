@@ -282,7 +282,7 @@ static void r200_Color4ub_3f( GLubyte r, GLubyte g, GLubyte b, GLubyte a )
    dest[0] = UBYTE_TO_FLOAT(r);
    dest[1] = UBYTE_TO_FLOAT(g);
    dest[2] = UBYTE_TO_FLOAT(b);
-   vb.context->Current.Color[3] = UBYTE_TO_FLOAT(a);
+   vb.context->Current.Attrib[VERT_ATTRIB_COLOR0][3] = UBYTE_TO_FLOAT(a);
 }
 
 static void r200_Color4ubv_3f( const GLubyte *v )
@@ -291,7 +291,7 @@ static void r200_Color4ubv_3f( const GLubyte *v )
    dest[0] = UBYTE_TO_FLOAT(v[0]);
    dest[1] = UBYTE_TO_FLOAT(v[1]);
    dest[2] = UBYTE_TO_FLOAT(v[2]);
-   vb.context->Current.Color[3] = UBYTE_TO_FLOAT(v[3]);
+   vb.context->Current.Attrib[VERT_ATTRIB_COLOR0][3] = UBYTE_TO_FLOAT(v[3]);
 }
 
 
@@ -317,7 +317,7 @@ static void r200_Color4f_3f( GLfloat r, GLfloat g, GLfloat b, GLfloat a )
    dest[0] = r;
    dest[1] = g;
    dest[2] = b;
-   vb.context->Current.Color[3] = a;
+   vb.context->Current.Attrib[VERT_ATTRIB_COLOR0][3] = a;
 }
 
 static void r200_Color4fv_3f( const GLfloat *v )
@@ -326,7 +326,7 @@ static void r200_Color4fv_3f( const GLfloat *v )
    dest[0] = v[0];
    dest[1] = v[1];
    dest[2] = v[2];
-   vb.context->Current.Color[3] = v[3]; 
+   vb.context->Current.Attrib[VERT_ATTRIB_COLOR0][3] = v[3]; 
 }
 
 
@@ -510,17 +510,17 @@ static void choose_##FN ARGS1						\
    int key[2];								\
    struct dynfn *dfn;							\
 									\
-   key[0] = rmesa->vb.vtxfmt_0 & MASK0;				\
-   key[1] = rmesa->vb.vtxfmt_1 & MASK1;				\
+   key[0] = rmesa->vb.vtxfmt_0 & MASK0;					\
+   key[1] = rmesa->vb.vtxfmt_1 & MASK1;					\
 									\
-   if (VTX_COLOR(rmesa->vb.vtxfmt_0,0) == R200_VTX_PK_RGBA) {	\
+   if (VTX_COLOR(rmesa->vb.vtxfmt_0,0) == R200_VTX_PK_RGBA) {		\
       ctx->Exec->FN = r200_##FN##_ub;					\
    }									\
    else if (VTX_COLOR(rmesa->vb.vtxfmt_0,0) == R200_VTX_FP_RGB) {	\
 									\
       if (rmesa->vb.installed_color_3f_sz != NR) {			\
          rmesa->vb.installed_color_3f_sz = NR;				\
-         if (NR == 3) ctx->Current.Color[3] = 1.0;			\
+         if (NR == 3) ctx->Current.Attrib[VERT_ATTRIB_COLOR0][3] = 1.0;	\
          if (ctx->Driver.NeedFlush & FLUSH_UPDATE_CURRENT) {		\
             r200_copy_to_current( ctx );				\
             _mesa_install_exec_vtxfmt( ctx, &rmesa->vb.vtxfmt );	\

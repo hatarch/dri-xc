@@ -507,7 +507,7 @@ struct tdfx_texcombine_ext {
 
 /* Used to track changes between Glide's state and Mesa's */
 struct tdfx_texstate {
-   GLuint Enabled;                 /* bitmask of all units */
+   GLuint Enabled[2];              /* values ala ctx->Texture.Unit[i]._ReallyEnabled */
    GLenum EnvMode[TDFX_NUM_TMU];   /* index is Glide index, not OpenGL */
    GLenum TexFormat[TDFX_NUM_TMU]; /* index is Glide index, not OpenGL */
 };

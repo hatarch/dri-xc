@@ -116,8 +116,8 @@ do {									\
 #include "depthtmp.h"
 
 
-static void i810SetReadBuffer(GLcontext *ctx, GLframebuffer *colorBuffer,
-				GLenum mode )
+static void i810SetBuffer(GLcontext *ctx, GLframebuffer *colorBuffer,
+                          GLenum mode )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
 
@@ -137,7 +137,7 @@ void i810InitSpanFuncs( GLcontext *ctx )
 {
    struct swrast_device_driver *swdd = _swrast_GetDeviceDriverReference(ctx);
 
-   swdd->SetReadBuffer = i810SetReadBuffer;
+   swdd->SetBuffer = i810SetBuffer;
 
    swdd->WriteRGBASpan = i810WriteRGBASpan_565;
    swdd->WriteRGBSpan = i810WriteRGBSpan_565;

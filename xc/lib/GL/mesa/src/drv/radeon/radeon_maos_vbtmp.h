@@ -41,7 +41,7 @@ static void TAG(emit)( GLcontext *ctx,
    LOCALVARS
       struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
    GLuint (*tc0)[4], (*tc1)[4];
-   GLfloat *fog;
+   GLfloat (*fog)[4];
    GLuint (*tc2)[4], (*norm)[3];
    GLubyte (*col)[4], (*spec)[4];
    GLuint tc0_stride, tc1_stride, col_stride, spec_stride, fog_stride;
@@ -102,7 +102,7 @@ static void TAG(emit)( GLcontext *ctx,
 	    _mesa_vector4f_clean_elem( VB->TexCoordPtr[t1], VB->Count, 3 );
 	 }
       } else {
-	 tc1 = (GLuint (*)[4])&ctx->Current.Texcoord[1]; /* could be anything, really */
+	 tc1 = (GLuint (*)[4])&ctx->Current.Attrib[VERT_ATTRIB_TEX1]; /* could be anything, really */
 	 tc1_stride = 0;
       }
    }
@@ -119,7 +119,7 @@ static void TAG(emit)( GLcontext *ctx,
 	    _mesa_vector4f_clean_elem( VB->TexCoordPtr[t0], VB->Count, 3 );
 	 }
       } else {
-	 tc0 = (GLuint (*)[4])&ctx->Current.Texcoord[0]; /* could be anything, really */
+	 tc0 = (GLuint (*)[4])&ctx->Current.Attrib[VERT_ATTRIB_TEX0]; /* could be anything, really */
 	 tc0_stride = 0;
       }
 	 
@@ -131,7 +131,7 @@ static void TAG(emit)( GLcontext *ctx,
 	 norm = (GLuint (*)[3])VB->NormalPtr->data;
       } else {
 	 norm_stride = 0;
-	 norm = (GLuint (*)[3])&ctx->Current.Normal;
+	 norm = (GLuint (*)[3])&ctx->Current.Attrib[VERT_ATTRIB_NORMAL];
       }
    }
 
@@ -170,7 +170,7 @@ static void TAG(emit)( GLcontext *ctx,
 	 fog = VB->FogCoordPtr->data;
 	 fog_stride = VB->FogCoordPtr->stride;
       } else {
-	 fog = (GLfloat *)&dummy; *fog = 0;
+	 fog = (GLfloat (*)[4])&dummy; *fog[0] = 0;
 	 fog_stride = 0;
       }
 	      
@@ -193,7 +193,7 @@ static void TAG(emit)( GLcontext *ctx,
 	 if (DO_SPEC)
 	    STRIDE_4UB(spec, start * spec_stride);
 	 if (DO_FOG)
-	    STRIDE_F(fog, start * fog_stride);
+	    fog =  (GLfloat (*)[4])((GLubyte *)fog + start * fog_stride);
       }
 
       for (i=start; i < end; i++) {
@@ -232,8 +232,8 @@ static void TAG(emit)( GLcontext *ctx,
 	       STRIDE_4UB(spec, spec_stride);
 	    }
 	    if (DO_FOG) {
-	       v[0].specular.alpha = fog[0] * 255.0;
-	       STRIDE_F(fog, fog_stride);
+	       v[0].specular.alpha = fog[0][0] * 255.0;
+               fog = (GLfloat (*)[4])((GLubyte *)fog + fog_stride);
 	    }
 	    if (TCL_DEBUG) fprintf(stderr, "%x ", v[0].ui);
 	    v++;
@@ -306,7 +306,7 @@ static void TAG(emit)( GLcontext *ctx,
 	       v[0].specular.blue  = spec[i][2];
 	    }
 	    if (DO_FOG) {
-	       v[0].specular.alpha = fog[i] * 255.0;
+	       v[0].specular.alpha = fog[i][0] * 255.0;
 	    }
 	    v++;
 	 }

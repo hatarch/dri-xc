@@ -67,7 +67,7 @@ static const GLubyte *i810GetString( GLcontext *ctx, GLenum name )
    case GL_VENDOR:
       return (GLubyte *)"Keith Whitwell";
    case GL_RENDERER:
-      return (GLubyte *)"Mesa DRI I810 20020221";
+      return (GLubyte *)"Mesa DRI I810 20021009";
    default:
       return 0;
    }
@@ -127,6 +127,7 @@ i810CreateContext( Display *dpy, const __GLcontextModes *mesaVis,
    i810ScreenPrivate *i810Screen = (i810ScreenPrivate *)sPriv->private;
    I810SAREAPtr saPriv = (I810SAREAPtr)
       (((GLubyte *)sPriv->pSAREA) + i810Screen->sarea_priv_offset);
+   __GLimports imports;
 
    /* Allocate i810 context */
    imesa = (i810ContextPtr) CALLOC_STRUCT(i810_context_t);
@@ -139,7 +140,8 @@ i810CreateContext( Display *dpy, const __GLcontextModes *mesaVis,
       shareCtx = ((i810ContextPtr) sharedContextPrivate)->glCtx;
    else
       shareCtx = NULL;
-   imesa->glCtx = _mesa_create_context(mesaVis, shareCtx, imesa, GL_TRUE);
+   _mesa_init_default_imports( &imports, (void *) imesa );
+   imesa->glCtx = _mesa_create_context(mesaVis, shareCtx, &imports);
    if (!imesa->glCtx) {
       FREE(imesa);
       return GL_FALSE;
@@ -299,7 +301,7 @@ void i810XMesaSetBackClipRects( i810ContextPtr imesa )
 
 static void i810XMesaWindowMoved( i810ContextPtr imesa )
 {
-   switch (imesa->glCtx->Color.DriverDrawBuffer) {
+   switch (imesa->glCtx->Color._DriverDrawBuffer) {
    case GL_BACK_LEFT:
       i810XMesaSetBackClipRects( imesa );
       break;

@@ -80,6 +80,7 @@ GLboolean r128CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    r128ContextPtr rmesa;
    r128ScreenPtr r128scrn;
    int i;
+   __GLimports imports;
 
    /* Allocate the r128 context */
    rmesa = (r128ContextPtr) CALLOC( sizeof(*rmesa) );
@@ -91,7 +92,8 @@ GLboolean r128CreateContext( Display *dpy, const __GLcontextModes *glVisual,
       shareCtx = ((r128ContextPtr) sharedContextPrivate)->glCtx;
    else 
       shareCtx = NULL;
-   rmesa->glCtx = _mesa_create_context(glVisual, shareCtx, rmesa, GL_TRUE);
+   _mesa_init_default_imports( &imports, (void *) rmesa );
+   rmesa->glCtx = _mesa_create_context(glVisual, shareCtx, &imports);
    if (!rmesa->glCtx) {
       FREE(rmesa);
       return GL_FALSE;

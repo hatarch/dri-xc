@@ -256,19 +256,19 @@ void r200EmitArrays( GLcontext *ctx, GLuint inputs )
       }
    }
 
-   if (inputs & VERT_NORM) {
+   if (inputs & VERT_BIT_NORMAL) {
       req |= R200_CP_VC_FRMT_N0;
    }
    
-   if (inputs & VERT_RGBA) {
+   if (inputs & VERT_BIT_COLOR0) {
       req |= R200_CP_VC_FRMT_PKCOLOR;
    }
 
-   if (inputs & VERT_SPEC_RGB) {
+   if (inputs & VERT_BIT_COLOR1) {
       req |= R200_CP_VC_FRMT_PKSPEC;
    }
 
-   if (inputs & VERT_TEX0) {
+   if (inputs & VERT_BIT_TEX0) {
       req |= R200_CP_VC_FRMT_ST0;
 
       if (VB->TexCoordPtr[0]->size == 4) {
@@ -277,7 +277,7 @@ void r200EmitArrays( GLcontext *ctx, GLuint inputs )
       }
    }
 
-   if (inputs & VERT_TEX1) {
+   if (inputs & VERT_BIT_TEX1) {
       req |= R200_CP_VC_FRMT_ST1;
 
       if (VB->TexCoordPtr[1]->size == 4) {

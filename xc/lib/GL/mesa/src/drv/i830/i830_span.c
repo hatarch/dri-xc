@@ -262,8 +262,8 @@ do {								\
 #define TAG(x) i830##x##_24_8
 #include "stenciltmp.h"
 
-static void i830SetReadBuffer(GLcontext *ctx, GLframebuffer *colorBuffer,
-							  GLenum mode)
+static void i830SetBuffer(GLcontext *ctx, GLframebuffer *colorBuffer,
+                          GLenum mode)
 {
    i830ContextPtr imesa = I830_CONTEXT(ctx);
    if (mode == GL_FRONT_LEFT) {
@@ -301,7 +301,7 @@ void i830DDInitSpanFuncs( GLcontext *ctx )
 
    struct swrast_device_driver *swdd = _swrast_GetDeviceDriverReference(ctx);
 
-   swdd->SetReadBuffer = i830SetReadBuffer;
+   swdd->SetBuffer = i830SetBuffer;
 
    switch (i830Screen->fbFormat) {
    case DV_PF_555:

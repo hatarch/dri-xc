@@ -64,7 +64,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "X86/common_x86_asm.h"
 #endif
 
-#define R200_DATE	"20020827"
+#define R200_DATE	"20021009"
 
 #ifndef R200_DEBUG
 int R200_DEBUG = (0);
@@ -292,6 +292,7 @@ GLboolean r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    r200ContextPtr rmesa;
    GLcontext *ctx, *shareCtx;
    int i;
+   __GLimports imports;
 
    assert(dpy);
    assert(glVisual);
@@ -308,7 +309,8 @@ GLboolean r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
       shareCtx = ((r200ContextPtr) sharedContextPrivate)->glCtx;
    else
       shareCtx = NULL;
-   rmesa->glCtx = _mesa_create_context(glVisual, shareCtx, rmesa, GL_TRUE);
+   _mesa_init_default_imports( &imports, (void *) rmesa );
+   rmesa->glCtx = _mesa_create_context(glVisual, shareCtx, &imports);
    if (!rmesa->glCtx) {
       FREE(rmesa);
       return GL_FALSE;
@@ -377,7 +379,6 @@ GLboolean r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    ctx->Const.MaxLineWidth = 10.0;
    ctx->Const.MaxLineWidthAA = 10.0;
    ctx->Const.LineWidthGranularity = 0.0625;
-
 
    /* Initialize the software rasterizer and helper modules.
     */

@@ -284,9 +284,9 @@ do {									\
 #include "stenciltmp.h"
 
 
-static void radeonSetReadBuffer( GLcontext *ctx,
-				 GLframebuffer *colorBuffer,
-				 GLenum mode )
+static void radeonSetBuffer( GLcontext *ctx,
+                             GLframebuffer *colorBuffer,
+                             GLenum mode )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
@@ -340,7 +340,7 @@ void radeonInitSpanFuncs( GLcontext *ctx )
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    struct swrast_device_driver *swdd = _swrast_GetDeviceDriverReference(ctx);
 
-   swdd->SetReadBuffer = radeonSetReadBuffer;
+   swdd->SetBuffer = radeonSetBuffer;
 
    switch ( rmesa->radeonScreen->cpp ) {
    case 2:

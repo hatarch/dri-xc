@@ -57,8 +57,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "i830_state.h"
 #include "i830_debug.h"
 
-#include "drm.h"
-
 
 /*
  * XXX This is here only while not all of the XFree86 versions of interest
@@ -304,8 +302,8 @@ static void i830ClearWithTris(GLcontext *ctx, GLbitfield mask,
 		imesa->clear_blue, imesa->clear_alpha);
 
       i830ClearDrawQuad(imesa, (float)x0, (float)x1, (float)y0, (float)y1,
-			   imesa->clear_red, imesa->clear_green,
-		   imesa->clear_blue, imesa->clear_alpha);
+                        imesa->clear_red, imesa->clear_green,
+                        imesa->clear_blue, imesa->clear_alpha);
       i830FlushPrimsLocked( imesa );
    }
 
@@ -373,7 +371,7 @@ static void i830ClearWithTris(GLcontext *ctx, GLbitfield mask,
    }
 
    if(mask & DD_STENCIL_BIT) {
-      GLuint s_mask = ctx->Stencil.WriteMask;
+      GLuint s_mask = ctx->Stencil.WriteMask[0];
 
       sarea->dirty |= (I830_UPLOAD_CTX | I830_UPLOAD_BUFFERS |
 		       I830_UPLOAD_TEXBLEND0);
@@ -515,7 +513,7 @@ static void i830Clear(GLcontext *ctx, GLbitfield mask, GLboolean all,
    }
 
    if((mask & DD_STENCIL_BIT) && imesa->hw_stencil) {
-      if (ctx->Stencil.WriteMask != 0xff) {
+      if (ctx->Stencil.WriteMask[0] != 0xff) {
 	 tri_mask |= DD_STENCIL_BIT;
       } else {
 	 clear.flags |= I830_DEPTH;

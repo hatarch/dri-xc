@@ -134,7 +134,7 @@ check_color_per_fragment_ops( const GLcontext *ctx )
 		    !ctx->Color.ColorMask[2] ||
 		    !ctx->Color.ColorMask[3] ||
 		    ctx->Color.ColorLogicOpEnabled ||
-		    ctx->Texture._ReallyEnabled ||
+		    ctx->Texture._EnabledUnits ||
 		    ctx->Depth.OcclusionTest
            ) &&
 	   ctx->Current.RasterPosValid &&
@@ -227,11 +227,12 @@ mgaTryReadPixels( GLcontext *ctx,
 
    GLuint planemask;
    GLuint source, dest;
+#if 0
    GLint source_pitch, dest_pitch;
    GLint delta_sx, delta_sy;
    GLint delta_dx, delta_dy;
    GLint blit_height, ydir;
-
+#endif
 
    if (!clip_pixelrect(ctx, ctx->ReadBuffer,
 		       &x, &y, &width, &height,

@@ -423,7 +423,7 @@ static void mgaCreateTexObj(mgaContextPtr mmesa,
    /* set all the register values for filtering, border, etc */
    mgaSetTexWrapping( t, tObj->WrapS, tObj->WrapT );
    mgaSetTexFilter( t, tObj->MinFilter, tObj->MagFilter );
-   mgaSetTexBorderColor( t, tObj->BorderColor );
+   mgaSetTexBorderColor( t, tObj->_BorderChan );
 }
 
 
@@ -708,7 +708,8 @@ static void mgaUpdateTextureObject( GLcontext *ctx, int hw_unit )
 /*        mgaUpdateTexLRU( mmesa, t ); */
 
    t->setup.texctl2 &= ~TMC_dualtex_enable;
-   if (ctx->Texture._ReallyEnabled == (TEXTURE0_2D|TEXTURE1_2D)) 
+   if (ctx->Texture.Unit[0]._ReallyEnabled == TEXTURE_2D_BIT &&
+       ctx->Texture.Unit[1]._ReallyEnabled == TEXTURE_2D_BIT)
       t->setup.texctl2 |= TMC_dualtex_enable;
 
    t->setup.texctl2 &= ~TMC_specen_enable;
@@ -738,7 +739,8 @@ void mgaUpdateTextureState( GLcontext *ctx )
       mmesa->CurrentTexObj[1] = 0;
    }
 
-   if (ctx->Texture._ReallyEnabled == TEXTURE1_2D) {
+   if (ctx->Texture.Unit[0]._ReallyEnabled == 0 &&
+       ctx->Texture.Unit[1]._ReallyEnabled == TEXTURE_2D_BIT) {
       mmesa->tmu_source[0] = 1;
    } else {
       mmesa->tmu_source[0] = 0;
@@ -750,7 +752,8 @@ void mgaUpdateTextureState( GLcontext *ctx )
 
       mmesa->setup.tdualstage1 = mmesa->setup.tdualstage0;
       
-      if (ctx->Texture._ReallyEnabled == (TEXTURE0_2D|TEXTURE1_2D)) {
+      if (ctx->Texture.Unit[0]._ReallyEnabled == TEXTURE_2D_BIT &&
+          ctx->Texture.Unit[1]._ReallyEnabled == TEXTURE_2D_BIT) {
 	 mgaUpdateTextureObject( ctx, 1 );	
 	 mgaUpdateTextureEnvG400( ctx, 1 );
 	 mmesa->dirty |= MGA_UPLOAD_TEX1;
@@ -763,7 +766,7 @@ void mgaUpdateTextureState( GLcontext *ctx )
    mmesa->dirty |= MGA_UPLOAD_CONTEXT | MGA_UPLOAD_TEX0;
 
    mmesa->setup.dwgctl &= DC_opcod_MASK;
-   mmesa->setup.dwgctl |= (ctx->Texture._ReallyEnabled
+   mmesa->setup.dwgctl |= (ctx->Texture._EnabledUnits
 			   ? DC_opcod_texture_trap
 			   : DC_opcod_trap);
 }
@@ -895,7 +898,7 @@ mgaDDTexParameter( GLcontext *ctx, GLenum target,
 
    case GL_TEXTURE_BORDER_COLOR:
       FLUSH_BATCH(mmesa);
-      mgaSetTexBorderColor(t,tObj->BorderColor);
+      mgaSetTexBorderColor(t, tObj->_BorderChan);
       break;
 
    default:

@@ -40,7 +40,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_span.h"
 #include "r128_tex.h"
 
-#include "swrast/s_pb.h"	/* for PB_SIZE */
+#include "swrast/swrast.h"
 
 #define DBG 0
 
@@ -219,8 +219,8 @@ do {									\
 
 #define WRITE_DEPTH_PIXELS()						\
 do {									\
-   GLint ox[PB_SIZE];							\
-   GLint oy[PB_SIZE];							\
+   GLint ox[MAX_WIDTH];							\
+   GLint oy[MAX_WIDTH];							\
    for ( i = 0 ; i < n ; i++ ) {					\
       ox[i] = x[i] + dPriv->x;						\
    }									\
@@ -253,8 +253,8 @@ do {									\
    GLint i, remaining = n;						\
 									\
    while ( remaining > 0 ) {						\
-      GLint ox[PB_SIZE];						\
-      GLint oy[PB_SIZE];						\
+      GLint ox[MAX_WIDTH];						\
+      GLint oy[MAX_WIDTH];						\
       GLint count;							\
 									\
       if ( remaining <= 128 ) {						\
@@ -296,8 +296,8 @@ do {									\
 
 #define WRITE_DEPTH_PIXELS()						\
 do {									\
-   GLint ox[PB_SIZE];							\
-   GLint oy[PB_SIZE];							\
+   GLint ox[MAX_WIDTH];							\
+   GLint oy[MAX_WIDTH];							\
    for ( i = 0 ; i < n ; i++ ) {					\
       ox[i] = x[i] + dPriv->x;						\
    }									\
@@ -330,8 +330,8 @@ do {									\
    GLint i, remaining = n;						\
 									\
    while ( remaining > 0 ) {						\
-      GLint ox[PB_SIZE];						\
-      GLint oy[PB_SIZE];						\
+      GLint ox[MAX_WIDTH];						\
+      GLint oy[MAX_WIDTH];						\
       GLint count;							\
 									\
       if ( remaining <= 128 ) {						\
@@ -378,9 +378,9 @@ do {									\
 
 
 
-static void r128DDSetReadBuffer( GLcontext *ctx,
-				 GLframebuffer *colorBuffer,
-				 GLenum mode )
+static void r128DDReadBuffer( GLcontext *ctx,
+                              GLframebuffer *colorBuffer,
+                              GLenum mode )
 {
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
 
@@ -404,7 +404,7 @@ void r128DDInitSpanFuncs( GLcontext *ctx )
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
    struct swrast_device_driver *swdd = _swrast_GetDeviceDriverReference(ctx);
 
-   swdd->SetReadBuffer = r128DDSetReadBuffer;
+   swdd->SetBuffer = r128DDReadBuffer;
 
    switch ( rmesa->r128Screen->cpp ) {
    case 2:

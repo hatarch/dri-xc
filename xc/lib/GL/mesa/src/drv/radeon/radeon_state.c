@@ -62,15 +62,18 @@
  * Alpha blending
  */
 
-static void radeonAlphaFunc( GLcontext *ctx, GLenum func, GLchan ref )
+static void radeonAlphaFunc( GLcontext *ctx, GLenum func, GLfloat ref )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    int pp_misc = rmesa->hw.ctx.cmd[CTX_PP_MISC];
+   GLubyte refByte;
+
+   CLAMPED_FLOAT_TO_UBYTE(refByte, ref);
 
    RADEON_STATECHANGE( rmesa, ctx );
 
    pp_misc &= ~(RADEON_ALPHA_TEST_OP_MASK | RADEON_REF_ALPHA_MASK);
-   pp_misc |= (ref & RADEON_REF_ALPHA_MASK);
+   pp_misc |= (refByte & RADEON_REF_ALPHA_MASK);
 
    switch ( func ) {
    case GL_NEVER:
@@ -1193,7 +1196,7 @@ static void radeonUpdateClipPlanes( GLcontext *ctx )
    GLuint p;
 
    for (p = 0; p < ctx->Const.MaxClipPlanes; p++) {
-      if (ctx->Transform.ClipEnabled[p]) {
+      if (ctx->Transform.ClipPlanesEnabled & (1 << p)) {
 	 GLint *ip = (GLint *)ctx->Transform._ClipUserPlane[p];
 
 	 RADEON_STATECHANGE( rmesa, ucp[p] );
@@ -1214,8 +1217,8 @@ static void radeonStencilFunc( GLcontext *ctx, GLenum func,
 			       GLint ref, GLuint mask )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   GLuint refmask = ((ctx->Stencil.Ref << RADEON_STENCIL_REF_SHIFT) |
-		     (ctx->Stencil.ValueMask << RADEON_STENCIL_MASK_SHIFT));
+   GLuint refmask = ((ctx->Stencil.Ref[0] << RADEON_STENCIL_REF_SHIFT) |
+		     (ctx->Stencil.ValueMask[0] << RADEON_STENCIL_MASK_SHIFT));
 
    RADEON_STATECHANGE( rmesa, ctx );
    RADEON_STATECHANGE( rmesa, msk );
@@ -1224,7 +1227,7 @@ static void radeonStencilFunc( GLcontext *ctx, GLenum func,
    rmesa->hw.msk.cmd[MSK_RB3D_STENCILREFMASK] &= ~(RADEON_STENCIL_REF_MASK|
 						   RADEON_STENCIL_VALUE_MASK);
 
-   switch ( ctx->Stencil.Function ) {
+   switch ( ctx->Stencil.Function[0] ) {
    case GL_NEVER:
       rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_STENCIL_TEST_NEVER;
       break;
@@ -1261,7 +1264,7 @@ static void radeonStencilMask( GLcontext *ctx, GLuint mask )
    RADEON_STATECHANGE( rmesa, msk );
    rmesa->hw.msk.cmd[MSK_RB3D_STENCILREFMASK] &= ~RADEON_STENCIL_WRITE_MASK;
    rmesa->hw.msk.cmd[MSK_RB3D_STENCILREFMASK] |=
-      (ctx->Stencil.WriteMask << RADEON_STENCIL_WRITEMASK_SHIFT);
+      (ctx->Stencil.WriteMask[0] << RADEON_STENCIL_WRITEMASK_SHIFT);
 }
 
 static void radeonStencilOp( GLcontext *ctx, GLenum fail,
@@ -1274,7 +1277,7 @@ static void radeonStencilOp( GLcontext *ctx, GLenum fail,
 					       RADEON_STENCIL_ZFAIL_MASK |
 					       RADEON_STENCIL_ZPASS_MASK);
 
-   switch ( ctx->Stencil.FailFunc ) {
+   switch ( ctx->Stencil.FailFunc[0] ) {
    case GL_KEEP:
       rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_STENCIL_FAIL_KEEP;
       break;
@@ -1295,7 +1298,7 @@ static void radeonStencilOp( GLcontext *ctx, GLenum fail,
       break;
    }
 
-   switch ( ctx->Stencil.ZFailFunc ) {
+   switch ( ctx->Stencil.ZFailFunc[0] ) {
    case GL_KEEP:
       rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_STENCIL_ZFAIL_KEEP;
       break;
@@ -1316,7 +1319,7 @@ static void radeonStencilOp( GLcontext *ctx, GLenum fail,
       break;
    }
 
-   switch ( ctx->Stencil.ZPassFunc ) {
+   switch ( ctx->Stencil.ZPassFunc[0] ) {
    case GL_KEEP:
       rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= RADEON_STENCIL_ZPASS_KEEP;
       break;
@@ -1345,7 +1348,7 @@ static void radeonClearStencil( GLcontext *ctx, GLint s )
    rmesa->state.stencil.clear = 
       ((GLuint) ctx->Stencil.Clear |
        (0xff << RADEON_STENCIL_MASK_SHIFT) |
-       (ctx->Stencil.WriteMask << RADEON_STENCIL_WRITEMASK_SHIFT));
+       (ctx->Stencil.WriteMask[0] << RADEON_STENCIL_WRITEMASK_SHIFT));
 }
 
 
@@ -1455,9 +1458,14 @@ void radeonUpdateViewportOffset( GLcontext *ctx )
  * Miscellaneous
  */
 
-static void radeonClearColor( GLcontext *ctx, const GLchan c[4] )
+static void radeonClearColor( GLcontext *ctx, const GLfloat color[4] )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   GLubyte c[4];
+   CLAMPED_FLOAT_TO_UBYTE(c[0], color[0]);
+   CLAMPED_FLOAT_TO_UBYTE(c[1], color[1]);
+   CLAMPED_FLOAT_TO_UBYTE(c[2], color[2]);
+   CLAMPED_FLOAT_TO_UBYTE(c[3], color[3]);
    rmesa->state.color.clear = radeonPackColor( rmesa->radeonScreen->cpp,
 					       c[0], c[1], c[2], c[3] );
 }
@@ -1532,7 +1540,7 @@ void radeonSetCliprects( radeonContextPtr rmesa, GLenum mode )
 }
 
 
-static void radeonSetDrawBuffer( GLcontext *ctx, GLenum mode )
+static void radeonDrawBuffer( GLcontext *ctx, GLenum mode )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
@@ -1578,6 +1586,11 @@ static void radeonSetDrawBuffer( GLcontext *ctx, GLenum mode )
    rmesa->hw.ctx.cmd[CTX_RB3D_COLOROFFSET] = (rmesa->state.color.drawOffset &
 					    RADEON_COLOROFFSET_MASK);
    rmesa->hw.ctx.cmd[CTX_RB3D_COLORPITCH] = rmesa->state.color.drawPitch;
+}
+
+static void radeonReadBuffer( GLcontext *ctx, GLenum mode )
+{
+   /* XXX anything */
 }
 
 
@@ -1938,7 +1951,7 @@ static void update_texturematrix( GLcontext *ctx )
    for (unit = 0 ; unit < 2; unit++) {
       if (!ctx->Texture.Unit[unit]._ReallyEnabled) {
       }
-      else if (ctx->TextureMatrix[unit].type != MATRIX_IDENTITY) {
+      else if (ctx->TextureMatrixStack[unit].Top->type != MATRIX_IDENTITY) {
 	 GLuint inputshift = RADEON_TEXGEN_0_INPUT_SHIFT + unit*4;
 	 
 	 rmesa->TexMatEnabled |= (RADEON_TEXGEN_TEXMAT_0_ENABLE|
@@ -1950,13 +1963,13 @@ static void update_texturematrix( GLcontext *ctx )
 	     */
 	    _math_matrix_mul_matrix( &rmesa->tmpmat, 
 				     &rmesa->TexGenMatrix[unit],
-				     &ctx->TextureMatrix[unit] );
+				     ctx->TextureMatrixStack[unit].Top );
 	    upload_matrix( rmesa, rmesa->tmpmat.m, TEXMAT_0+unit );
 	 } 
 	 else {
 	    rmesa->TexMatEnabled |= 
 	       (RADEON_TEXGEN_INPUT_TEXCOORD_0+unit) << inputshift;
-	    upload_matrix( rmesa, ctx->TextureMatrix[unit].m, 
+	    upload_matrix( rmesa, ctx->TextureMatrixStack[unit].Top->m, 
 			   TEXMAT_0+unit );
 	 }
       }
@@ -2011,8 +2024,8 @@ void radeonValidateState( GLcontext *ctx )
    /* Need these for lighting (shouldn't upload otherwise)
     */
    if (new_state & (_NEW_MODELVIEW)) {
-      upload_matrix( rmesa, ctx->ModelView.m, MODEL );
-      upload_matrix_t( rmesa, ctx->ModelView.inv, MODEL_IT );
+      upload_matrix( rmesa, ctx->ModelviewMatrixStack.Top->m, MODEL );
+      upload_matrix_t( rmesa, ctx->ModelviewMatrixStack.Top->inv, MODEL_IT );
    }
 
    /* Does this need to be triggered on eg. modelview for
@@ -2029,7 +2042,7 @@ void radeonValidateState( GLcontext *ctx )
    /* emit all active clip planes if projection matrix changes.
     */
    if (new_state & (_NEW_PROJECTION)) {
-      if (ctx->Transform._AnyClip) 
+      if (ctx->Transform.ClipPlanesEnabled) 
 	 radeonUpdateClipPlanes( ctx );
    }
 
@@ -2086,7 +2099,8 @@ void radeonInitStateFuncs( GLcontext *ctx )
    ctx->Driver.UpdateState		= radeonInvalidateState;
    ctx->Driver.LightingSpaceChange      = radeonLightingSpaceChange;
 
-   ctx->Driver.SetDrawBuffer		= radeonSetDrawBuffer;
+   ctx->Driver.DrawBuffer		= radeonDrawBuffer;
+   ctx->Driver.ReadBuffer		= radeonReadBuffer;
 
    ctx->Driver.AlphaFunc		= radeonAlphaFunc;
    ctx->Driver.BlendEquation		= radeonBlendEquation;

@@ -202,6 +202,9 @@ void gammaPrintGlobalLRU( gammaContextPtr gmesa );
 extern void gammaFallback( gammaContextPtr gmesa, GLuint bit, GLboolean mode );
 #define FALLBACK( imesa, bit, mode ) gammaFallback( imesa, bit, mode )
 
+void gammaSwapOutTexObj( gammaContextPtr gmesa, gammaTextureObjectPtr t );
+void gammaUpdateTexLRU( gammaContextPtr gmesa, gammaTextureObjectPtr t );
+
 /* Use the templated vertex formats.  Only one of these is used in gamma.
  */
 #define TAG(x) gamma##x

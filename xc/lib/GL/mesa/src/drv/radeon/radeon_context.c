@@ -65,7 +65,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "X86/common_x86_asm.h"
 #endif
 
-#define RADEON_DATE	"20020611"
+#define RADEON_DATE	"20021009"
 
 #ifndef RADEON_DEBUG
 int RADEON_DEBUG = (0);
@@ -255,6 +255,7 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    radeonContextPtr rmesa;
    GLcontext *ctx, *shareCtx;
    int i;
+   __GLimports imports;
 
    assert(dpy);
    assert(glVisual);
@@ -271,7 +272,8 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
       shareCtx = ((radeonContextPtr) sharedContextPrivate)->glCtx;
    else
       shareCtx = NULL;
-   rmesa->glCtx = _mesa_create_context(glVisual, shareCtx, rmesa, GL_TRUE);
+   _mesa_init_default_imports( &imports, (void *) rmesa );
+   rmesa->glCtx = _mesa_create_context(glVisual, shareCtx, &imports);
    if (!rmesa->glCtx) {
       FREE(rmesa);
       return GL_FALSE;

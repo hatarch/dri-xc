@@ -233,8 +233,7 @@ do {								\
 
 
 
-static void mgaDDSetReadBuffer(GLcontext *ctx, GLframebuffer *buffer,
-			GLenum mode )
+static void mgaDDSetBuffer(GLcontext *ctx, GLframebuffer *buffer, GLenum mode)
 {
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
 
@@ -255,7 +254,7 @@ void mgaDDInitSpanFuncs( GLcontext *ctx )
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
    struct swrast_device_driver *swdd = _swrast_GetDeviceDriverReference(ctx);
 
-   swdd->SetReadBuffer = mgaDDSetReadBuffer;
+   swdd->SetBuffer = mgaDDSetBuffer;
 
    switch (mmesa->mgaScreen->cpp) {
    case 2:

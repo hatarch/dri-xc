@@ -76,6 +76,7 @@ GLboolean gammaCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    gammaScreenPtr gammascrn;
    GLINTSAREADRIPtr saPriv=(GLINTSAREADRIPtr)(((char*)sPriv->pSAREA)+
 						 sizeof(XF86DRISAREARec));
+   __GLimports imports;
 
    gmesa = (gammaContextPtr) CALLOC( sizeof(*gmesa) );
    if ( !gmesa ) return GL_FALSE;
@@ -86,7 +87,8 @@ GLboolean gammaCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    else
       shareCtx = NULL;
 
-   gmesa->glCtx = _mesa_create_context(glVisual, shareCtx, gmesa, GL_TRUE);
+   _mesa_init_default_imports( &imports, (void *) gmesa );
+   gmesa->glCtx = _mesa_create_context(glVisual, shareCtx, &imports);
    if (!gmesa->glCtx) {
       FREE(gmesa);
       return GL_FALSE;

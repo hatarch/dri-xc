@@ -616,7 +616,7 @@ tdfx_drawpixels_R8G8B8A8(GLcontext * ctx, GLint x, GLint y,
        !ctx->Color.ColorMask[2] ||
        !ctx->Color.ColorMask[3] ||
        ctx->Color.ColorLogicOpEnabled ||
-       ctx->Texture._ReallyEnabled ||
+       ctx->Texture._EnabledUnits ||
        ctx->Depth.OcclusionTest ||
        fxMesa->Fallback)       
    {

@@ -51,7 +51,7 @@ r200UpdatePageFlipping( r200ContextPtr rmesa )
    int use_back;
    rmesa->doPageFlip = rmesa->sarea->pfAllowPageFlip;
 
-   use_back = (rmesa->glCtx->Color.DriverDrawBuffer == GL_BACK_LEFT);
+   use_back = (rmesa->glCtx->Color._DriverDrawBuffer == GL_BACK_LEFT);
    use_back ^= (rmesa->sarea->pfCurrentPage == 1);
    
    if (use_back) {
@@ -97,7 +97,7 @@ void r200GetLock( r200ContextPtr rmesa, GLuint flags )
 
    if ( rmesa->lastStamp != dPriv->lastStamp ) {
       r200UpdatePageFlipping( rmesa );
-      r200SetCliprects( rmesa, rmesa->glCtx->Color.DriverDrawBuffer );
+      r200SetCliprects( rmesa, rmesa->glCtx->Color._DriverDrawBuffer );
       r200UpdateViewportOffset( rmesa->glCtx );
       rmesa->lastStamp = dPriv->lastStamp;
    }

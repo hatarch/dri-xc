@@ -244,10 +244,11 @@ static void i830StencilOp(GLcontext *ctx, GLenum fail, GLenum zfail,
 					    STENCIL_PASS_DEPTH_PASS_OP(dpop));
 }
 
-static void i830AlphaFunc(GLcontext *ctx, GLenum func, GLchan ref)
+static void i830AlphaFunc(GLcontext *ctx, GLenum func, GLfloat ref)
 {
    i830ContextPtr imesa = I830_CONTEXT(ctx);
    int test = 0;
+   GLuint refByte = (GLint) (ref * 255.0);
 
    switch(func) {
    case GL_NEVER: 
@@ -274,7 +275,8 @@ static void i830AlphaFunc(GLcontext *ctx, GLenum func, GLchan ref)
    case GL_ALWAYS: 
       test = COMPAREFUNC_ALWAYS; 
       break;
-   default: return;
+   default:
+      return;
    }
 
    I830_STATECHANGE(imesa, I830_UPLOAD_CTX);
@@ -282,7 +284,7 @@ static void i830AlphaFunc(GLcontext *ctx, GLenum func, GLchan ref)
    imesa->Setup[I830_CTXREG_STATE2] |= (ENABLE_ALPHA_TEST_FUNC |
 					ENABLE_ALPHA_REF_VALUE |
 					ALPHA_TEST_FUNC(test) |
-					ALPHA_REF_VALUE(ref));
+					ALPHA_REF_VALUE(refByte));
 }
 
 /* This function makes sure that the proper enables are
@@ -843,7 +845,7 @@ static void i830RenderMode( GLcontext *ctx, GLenum mode )
    FALLBACK( imesa, I830_FALLBACK_RENDERMODE, (mode != GL_RENDER) );
 }
 
-static void i830SetDrawBuffer(GLcontext *ctx, GLenum mode )
+static void i830DrawBuffer(GLcontext *ctx, GLenum mode )
 {
    i830ContextPtr imesa = I830_CONTEXT(ctx);
 
@@ -873,20 +875,24 @@ static void i830SetDrawBuffer(GLcontext *ctx, GLenum mode )
    }
 }
 
-static void i830ClearColor(GLcontext *ctx, const GLchan color[4])
+static void i830ReadBuffer(GLcontext *ctx, GLenum mode )
+{
+}
+
+static void i830ClearColor(GLcontext *ctx, const GLfloat color[4])
 {
    i830ContextPtr imesa = I830_CONTEXT(ctx);
 
-   imesa->clear_red = color[RCOMP];
-   imesa->clear_green = color[GCOMP];
-   imesa->clear_blue = color[BCOMP];
-   imesa->clear_alpha = color[ACOMP];
+   CLAMPED_FLOAT_TO_UBYTE(imesa->clear_red, color[0]);
+   CLAMPED_FLOAT_TO_UBYTE(imesa->clear_green, color[1]);
+   CLAMPED_FLOAT_TO_UBYTE(imesa->clear_blue, color[2]);
+   CLAMPED_FLOAT_TO_UBYTE(imesa->clear_alpha, color[3]);
 
    imesa->ClearColor = i830PackColor(imesa->i830Screen->fbFormat,
-				     color[RCOMP], 
-				     color[GCOMP], 
-				     color[BCOMP], 
-				     color[ACOMP] );
+				     imesa->clear_red,
+                                     imesa->clear_green,
+                                     imesa->clear_blue,
+                                     imesa->clear_alpha);
 }
 
 static void i830CullFaceFrontFace(GLcontext *ctx, GLenum unused)
@@ -1566,7 +1572,7 @@ void i830DDInitState( GLcontext *ctx )
    memset(imesa->BufferSetup, 0, sizeof(imesa->BufferSetup));
 
 
-   if (imesa->glCtx->Color.DriverDrawBuffer == GL_BACK_LEFT) {
+   if (imesa->glCtx->Color._DriverDrawBuffer == GL_BACK_LEFT) {
       imesa->drawMap = i830Screen->back.map;
       imesa->readMap = i830Screen->back.map;
       imesa->BufferSetup[I830_DESTREG_CBUFADDR] = i830Screen->backOffset;
@@ -1655,7 +1661,8 @@ void i830DDInitStateFuncs(GLcontext *ctx)
    ctx->Driver.PolygonStipple = i830PolygonStipple;
    ctx->Driver.RenderMode = i830RenderMode;
    ctx->Driver.Scissor = i830Scissor;
-   ctx->Driver.SetDrawBuffer = i830SetDrawBuffer;
+   ctx->Driver.DrawBuffer = i830DrawBuffer;
+   ctx->Driver.ReadBuffer = i830ReadBuffer;
    ctx->Driver.ShadeModel = i830ShadeModel;
    ctx->Driver.DepthRange = i830DepthRange;
    ctx->Driver.Viewport = i830Viewport;

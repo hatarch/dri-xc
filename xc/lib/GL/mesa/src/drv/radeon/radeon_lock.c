@@ -57,7 +57,7 @@ radeonUpdatePageFlipping( radeonContextPtr rmesa )
 
    rmesa->doPageFlip = rmesa->sarea->pfAllowPageFlip;
 
-   use_back = (rmesa->glCtx->Color.DriverDrawBuffer == GL_BACK_LEFT);
+   use_back = (rmesa->glCtx->Color._DriverDrawBuffer == GL_BACK_LEFT);
    use_back ^= (rmesa->sarea->pfCurrentPage == 1);
 
    fprintf(stderr, "%s allow %d current %d\n", __FUNCTION__, 
@@ -108,7 +108,7 @@ void radeonGetLock( radeonContextPtr rmesa, GLuint flags )
 
    if ( rmesa->lastStamp != dPriv->lastStamp ) {
       radeonUpdatePageFlipping( rmesa );
-      radeonSetCliprects( rmesa, rmesa->glCtx->Color.DriverDrawBuffer );
+      radeonSetCliprects( rmesa, rmesa->glCtx->Color._DriverDrawBuffer );
       radeonUpdateViewportOffset( rmesa->glCtx );
       rmesa->lastStamp = dPriv->lastStamp;
    }

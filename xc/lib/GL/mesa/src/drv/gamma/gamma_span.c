@@ -258,7 +258,7 @@ done:
 }
 #endif
 
-static void gammaSetReadBuffer( GLcontext *ctx,
+static void gammaSetBuffer( GLcontext *ctx,
 				 GLframebuffer *colorBuffer,
 				 GLenum mode )
 {
@@ -280,7 +280,7 @@ void gammaDDInitSpanFuncs( GLcontext *ctx )
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
    struct swrast_device_driver *swdd = _swrast_GetDeviceDriverReference(ctx);
 
-   swdd->SetReadBuffer = gammaSetReadBuffer;
+   swdd->SetBuffer = gammaSetBuffer;
 
    switch ( gmesa->gammaScreen->cpp ) {
    case 2:

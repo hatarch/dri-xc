@@ -137,6 +137,7 @@ GLboolean tdfxCreateContext( Display *dpy, const __GLcontextModes *mesaVis,
    tdfxScreenPrivate *fxScreen = (tdfxScreenPrivate *) sPriv->private;
    TDFXSAREAPriv *saPriv = (TDFXSAREAPriv *) ((char *) sPriv->pSAREA +
 					      sizeof(XF86DRISAREARec));
+   __GLimports imports;
 
 
    /* Allocate tdfx context */
@@ -149,7 +150,9 @@ GLboolean tdfxCreateContext( Display *dpy, const __GLcontextModes *mesaVis,
       shareCtx = ((tdfxContextPtr) sharedContextPrivate)->glCtx;
    else 
       shareCtx = NULL;
-   fxMesa->glCtx = _mesa_create_context(mesaVis, shareCtx, fxMesa, GL_TRUE);
+
+   _mesa_init_default_imports( &imports, (void *) fxMesa );
+   fxMesa->glCtx = _mesa_create_context(mesaVis, shareCtx, &imports);
    if (!fxMesa->glCtx) {
       FREE(fxMesa);
       return GL_FALSE;
@@ -227,10 +230,8 @@ GLboolean tdfxCreateContext( Display *dpy, const __GLcontextModes *mesaVis,
    ctx = fxMesa->glCtx;
    if ( TDFX_IS_NAPALM( fxMesa ) ) {
       ctx->Const.MaxTextureLevels = 12;
-      ctx->Const.NumCompressedTextureFormats = 1;
    } else {
       ctx->Const.MaxTextureLevels = 9;
-      ctx->Const.NumCompressedTextureFormats = 0;
    }
    ctx->Const.MaxTextureUnits = TDFX_IS_BANSHEE( fxMesa ) ? 1 : 2;
 

@@ -1307,8 +1307,8 @@ static void tdfxSpanRenderFinish( GLcontext *ctx )
 }
 
 /* Set the buffer used for reading */
-static void tdfxDDSetReadBuffer( GLcontext *ctx,
-				 GLframebuffer *buffer, GLenum mode )
+static void tdfxDDSetBuffer( GLcontext *ctx,
+                             GLframebuffer *buffer, GLenum mode )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    (void) buffer;
@@ -1336,7 +1336,7 @@ void tdfxDDInitSpanFuncs( GLcontext *ctx )
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    struct swrast_device_driver *swdd = _swrast_GetDeviceDriverReference( ctx );
 
-   swdd->SetReadBuffer = tdfxDDSetReadBuffer;
+   swdd->SetBuffer = tdfxDDSetBuffer;
 
    if ( VISUAL_EQUALS_RGBA(ctx->Visual, 5, 6, 5, 0) )
    {

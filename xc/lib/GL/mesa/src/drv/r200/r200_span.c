@@ -285,9 +285,9 @@ do {									\
 #include "stenciltmp.h"
 
 
-static void r200SetReadBuffer( GLcontext *ctx,
-				 GLframebuffer *colorBuffer,
-				 GLenum mode )
+static void r200SetBuffer( GLcontext *ctx,
+                           GLframebuffer *colorBuffer,
+                           GLenum mode )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
@@ -359,7 +359,7 @@ void r200InitSpanFuncs( GLcontext *ctx )
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    struct swrast_device_driver *swdd = _swrast_GetDeviceDriverReference(ctx);
 
-   swdd->SetReadBuffer = r200SetReadBuffer;
+   swdd->SetBuffer = r200SetBuffer;
 
    switch ( rmesa->r200Screen->cpp ) {
    case 2:

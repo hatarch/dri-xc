@@ -182,7 +182,7 @@ static r200TexObjPtr r200AllocTexObj( struct gl_texture_object *texObj )
    r200SetTexWrap( t, texObj->WrapS, texObj->WrapT );
    r200SetTexMaxAnisotropy( t, texObj->MaxAnisotropy );
    r200SetTexFilter( t, texObj->MinFilter, texObj->MagFilter );
-   r200SetTexBorderColor( t, texObj->BorderColor );
+   r200SetTexBorderColor( t, texObj->_BorderChan );
    return t;
 }
 
@@ -630,7 +630,7 @@ static void r200TexParameter( GLcontext *ctx, GLenum target,
       break;
 
    case GL_TEXTURE_BORDER_COLOR:
-      r200SetTexBorderColor( t, texObj->BorderColor );
+      r200SetTexBorderColor( t, texObj->_BorderChan );
       break;
 
    case GL_TEXTURE_BASE_LEVEL:

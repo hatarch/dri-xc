@@ -234,7 +234,7 @@ void mgaUpdateRects( mgaContextPtr mmesa, GLuint buffers )
 
 
 
-void mgaDDSetDrawBuffer(GLcontext *ctx, GLenum mode )
+void mgaDDDrawBuffer(GLcontext *ctx, GLenum mode )
 {
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
 
@@ -267,3 +267,8 @@ void mgaDDSetDrawBuffer(GLcontext *ctx, GLenum mode )
    }
 }
 
+
+void mgaDDReadBuffer(GLcontext *ctx, GLenum mode )
+{
+   /* XXX anything? */
+}

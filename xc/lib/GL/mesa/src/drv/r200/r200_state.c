@@ -58,15 +58,18 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  * Alpha blending
  */
 
-static void r200AlphaFunc( GLcontext *ctx, GLenum func, GLchan ref )
+static void r200AlphaFunc( GLcontext *ctx, GLenum func, GLfloat ref )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    int pp_misc = rmesa->hw.ctx.cmd[CTX_PP_MISC];
+   GLubyte refByte;
+
+   CLAMPED_FLOAT_TO_UBYTE(refByte, ref);
 
    R200_STATECHANGE( rmesa, ctx );
 
    pp_misc &= ~(R200_ALPHA_TEST_OP_MASK | R200_REF_ALPHA_MASK);
-   pp_misc |= (ref & R200_REF_ALPHA_MASK);
+   pp_misc |= (refByte & R200_REF_ALPHA_MASK);
 
    switch ( func ) {
    case GL_NEVER:
@@ -1200,7 +1203,7 @@ static void r200UpdateClipPlanes( GLcontext *ctx )
    GLuint p;
 
    for (p = 0; p < ctx->Const.MaxClipPlanes; p++) {
-      if (ctx->Transform.ClipEnabled[p]) {
+      if (ctx->Transform.ClipPlanesEnabled & (1 << p)) {
 	 GLint *ip = (GLint *)ctx->Transform._ClipUserPlane[p];
 
 	 R200_STATECHANGE( rmesa, ucp[p] );
@@ -1221,8 +1224,8 @@ static void r200StencilFunc( GLcontext *ctx, GLenum func,
 			       GLint ref, GLuint mask )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
-   GLuint refmask = ((ctx->Stencil.Ref << R200_STENCIL_REF_SHIFT) |
-		     (ctx->Stencil.ValueMask << R200_STENCIL_MASK_SHIFT));
+   GLuint refmask = ((ctx->Stencil.Ref[0] << R200_STENCIL_REF_SHIFT) |
+		     (ctx->Stencil.ValueMask[0] << R200_STENCIL_MASK_SHIFT));
 
    R200_STATECHANGE( rmesa, ctx );
    R200_STATECHANGE( rmesa, msk );
@@ -1231,7 +1234,7 @@ static void r200StencilFunc( GLcontext *ctx, GLenum func,
    rmesa->hw.msk.cmd[MSK_RB3D_STENCILREFMASK] &= ~(R200_STENCIL_REF_MASK|
 						   R200_STENCIL_VALUE_MASK);
 
-   switch ( ctx->Stencil.Function ) {
+   switch ( ctx->Stencil.Function[0] ) {
    case GL_NEVER:
       rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_STENCIL_TEST_NEVER;
       break;
@@ -1268,7 +1271,7 @@ static void r200StencilMask( GLcontext *ctx, GLuint mask )
    R200_STATECHANGE( rmesa, msk );
    rmesa->hw.msk.cmd[MSK_RB3D_STENCILREFMASK] &= ~R200_STENCIL_WRITE_MASK;
    rmesa->hw.msk.cmd[MSK_RB3D_STENCILREFMASK] |=
-      (ctx->Stencil.WriteMask << R200_STENCIL_WRITEMASK_SHIFT);
+      (ctx->Stencil.WriteMask[0] << R200_STENCIL_WRITEMASK_SHIFT);
 }
 
 static void r200StencilOp( GLcontext *ctx, GLenum fail,
@@ -1281,7 +1284,7 @@ static void r200StencilOp( GLcontext *ctx, GLenum fail,
 					       R200_STENCIL_ZFAIL_MASK |
 					       R200_STENCIL_ZPASS_MASK);
 
-   switch ( ctx->Stencil.FailFunc ) {
+   switch ( ctx->Stencil.FailFunc[0] ) {
    case GL_KEEP:
       rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_STENCIL_FAIL_KEEP;
       break;
@@ -1308,7 +1311,7 @@ static void r200StencilOp( GLcontext *ctx, GLenum fail,
       break;
    }
 
-   switch ( ctx->Stencil.ZFailFunc ) {
+   switch ( ctx->Stencil.ZFailFunc[0] ) {
    case GL_KEEP:
       rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_STENCIL_ZFAIL_KEEP;
       break;
@@ -1335,7 +1338,7 @@ static void r200StencilOp( GLcontext *ctx, GLenum fail,
       break;
    }
 
-   switch ( ctx->Stencil.ZPassFunc ) {
+   switch ( ctx->Stencil.ZPassFunc[0] ) {
    case GL_KEEP:
       rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] |= R200_STENCIL_ZPASS_KEEP;
       break;
@@ -1370,7 +1373,7 @@ static void r200ClearStencil( GLcontext *ctx, GLint s )
    rmesa->state.stencil.clear = 
       ((GLuint) ctx->Stencil.Clear |
        (0xff << R200_STENCIL_MASK_SHIFT) |
-       (ctx->Stencil.WriteMask << R200_STENCIL_WRITEMASK_SHIFT));
+       (ctx->Stencil.WriteMask[0] << R200_STENCIL_WRITEMASK_SHIFT));
 }
 
 
@@ -1480,11 +1483,17 @@ void r200UpdateViewportOffset( GLcontext *ctx )
  * Miscellaneous
  */
 
-static void r200ClearColor( GLcontext *ctx, const GLchan c[4] )
+static void r200ClearColor( GLcontext *ctx, const GLfloat c[4] )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
+   GLubyte color[4];
+   CLAMPED_FLOAT_TO_UBYTE(color[0], c[0]);
+   CLAMPED_FLOAT_TO_UBYTE(color[1], c[1]);
+   CLAMPED_FLOAT_TO_UBYTE(color[2], c[2]);
+   CLAMPED_FLOAT_TO_UBYTE(color[3], c[3]);
    rmesa->state.color.clear = r200PackColor( rmesa->r200Screen->cpp,
-					       c[0], c[1], c[2], c[3] );
+                                             color[0], color[1],
+                                             color[2], color[3] );
 }
 
 
@@ -1557,7 +1566,7 @@ void r200SetCliprects( r200ContextPtr rmesa, GLenum mode )
 }
 
 
-static void r200SetDrawBuffer( GLcontext *ctx, GLenum mode )
+static void r200DrawBuffer( GLcontext *ctx, GLenum mode )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
@@ -1601,6 +1610,11 @@ static void r200SetDrawBuffer( GLcontext *ctx, GLenum mode )
    rmesa->hw.ctx.cmd[CTX_RB3D_COLORPITCH] = rmesa->state.color.drawPitch;
 }
 
+
+static void r200ReadBuffer( GLcontext *ctx, GLenum mode )
+{
+   /* XXX what to do? */
+}
 
 /* =============================================================
  * State enable/disable
@@ -1957,7 +1971,7 @@ static void update_texturematrix( GLcontext *ctx )
       if (!ctx->Texture.Unit[unit]._ReallyEnabled) 
 	 continue;
 
-      if (ctx->TextureMatrix[unit].type != MATRIX_IDENTITY) {
+      if (ctx->TextureMatrixStack[unit].Top->type != MATRIX_IDENTITY) {
 	 rmesa->TexMatEnabled |= (R200_TEXGEN_TEXMAT_0_ENABLE|
 				  R200_TEXMAT_0_ENABLE) << unit;
 
@@ -1969,11 +1983,11 @@ static void update_texturematrix( GLcontext *ctx )
 	     */
 	    _math_matrix_mul_matrix( &rmesa->tmpmat, 
 				     &rmesa->TexGenMatrix[unit],
-				     &ctx->TextureMatrix[unit] );
+				     ctx->TextureMatrixStack[unit].Top );
 	    upload_matrix( rmesa, rmesa->tmpmat.m, R200_MTX_TEX0+unit );
 	 } 
 	 else {
-	    upload_matrix( rmesa, ctx->TextureMatrix[unit].m, 
+	    upload_matrix( rmesa, ctx->TextureMatrixStack[unit].Top->m, 
 			   R200_MTX_TEX0+unit );
 	 }
       }
@@ -2019,8 +2033,8 @@ void r200ValidateState( GLcontext *ctx )
    /* Need these for lighting (shouldn't upload otherwise)
     */
    if (new_state & (_NEW_MODELVIEW)) {
-      upload_matrix( rmesa, ctx->ModelView.m, R200_MTX_MV );
-      upload_matrix_t( rmesa, ctx->ModelView.inv, R200_MTX_IMV );
+      upload_matrix( rmesa, ctx->ModelviewMatrixStack.Top->m, R200_MTX_MV );
+      upload_matrix_t( rmesa, ctx->ModelviewMatrixStack.Top->inv, R200_MTX_IMV );
    }
 
    /* Does this need to be triggered on eg. modelview for
@@ -2037,7 +2051,7 @@ void r200ValidateState( GLcontext *ctx )
    /* emit all active clip planes if projection matrix changes.
     */
    if (new_state & (_NEW_PROJECTION)) {
-      if (ctx->Transform._AnyClip) 
+      if (ctx->Transform.ClipPlanesEnabled) 
 	 r200UpdateClipPlanes( ctx );
    }
 
@@ -2092,7 +2106,8 @@ void r200InitStateFuncs( GLcontext *ctx )
    ctx->Driver.UpdateState		= r200InvalidateState;
    ctx->Driver.LightingSpaceChange      = r200LightingSpaceChange;
 
-   ctx->Driver.SetDrawBuffer		= r200SetDrawBuffer;
+   ctx->Driver.DrawBuffer		= r200DrawBuffer;
+   ctx->Driver.ReadBuffer		= r200ReadBuffer;
 
    ctx->Driver.AlphaFunc		= r200AlphaFunc;
    ctx->Driver.BlendEquation		= r200BlendEquation;
