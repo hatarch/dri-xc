@@ -143,6 +143,9 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    mgaScreen->logTextureGranularity = serverInfo->logTextureGranularity;
    mgaScreen->mAccess = serverInfo->mAccess;
 
+
+   fprintf(stderr, "\n\n\nbackOffset: %x\n", mgaScreen->backOffset);
+
    
    mgaScreen->Attrib = MGA_PF_565;
 
@@ -398,6 +401,10 @@ void mgaXMesaSetFrontClipRects( mgaContextPtr mmesa )
    mmesa->drawY = dPriv->y;
 
    mmesa->drawOffset = mmesa->mgaScreen->frontOffset;
+   mmesa->Setup[MGA_CTXREG_DSTORG] = mmesa->drawOffset;
+   mmesa->dirty |= MGA_UPLOAD_CTX;
+   fprintf(stderr, "set DSTORG %x in mgaXMesaSetFrontClipRects\n", 
+	   mmesa->Setup[MGA_CTXREG_DSTORG]);
 }
 
 
@@ -419,6 +426,10 @@ void mgaXMesaSetBackClipRects( mgaContextPtr mmesa )
    }
 
    mmesa->drawOffset = mmesa->mgaScreen->backOffset;
+   mmesa->Setup[MGA_CTXREG_DSTORG] = mmesa->drawOffset;
+   mmesa->dirty |= MGA_UPLOAD_CTX;
+   fprintf(stderr, "set DSTORG %x in mgaXMesaSetBackClipRects\n", 
+	   mmesa->Setup[MGA_CTXREG_DSTORG]);
 }
 
 

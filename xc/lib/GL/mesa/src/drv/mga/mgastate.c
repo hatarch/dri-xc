@@ -495,7 +495,7 @@ static void mgaDDPrintDirty( const char *msg, GLuint state )
  */
 void mgaEmitHwStateLocked( mgaContextPtr mmesa )
 {
-   if (MGA_DEBUG & MGA_DEBUG_VERBOSE_MSG)
+/*     if (MGA_DEBUG & MGA_DEBUG_VERBOSE_MSG) */
       mgaDDPrintDirty( "mgaEmitHwStateLocked", mmesa->dirty );
 
    if ((mmesa->dirty & MGA_UPLOAD_TEX0IMAGE) && mmesa->CurrentTexObj[0])
@@ -505,6 +505,10 @@ void mgaEmitHwStateLocked( mgaContextPtr mmesa )
       mgaUploadTexImages(mmesa, mmesa->CurrentTexObj[1]);
   
    if (mmesa->dirty & MGA_UPLOAD_CTX) {
+      
+      fprintf(stderr, "Emitting DSTORG %x in mgaEmitHwStateLocked\n",
+	      mmesa->Setup[MGA_CTXREG_DSTORG]);
+      
       memcpy( mmesa->sarea->ContextState, 
 	      mmesa->Setup,
 	      sizeof(mmesa->Setup));
@@ -696,8 +700,17 @@ void mgaInitState( mgaContextPtr mmesa )
    mgaScreenPrivate *mgaScreen = mmesa->mgaScreen;
    GLcontext *ctx = mmesa->glCtx;
 
-   mmesa->Setup[MGA_CTXREG_DSTORG] = mgaScreen->frontOffset;
+   if (ctx->Color.DriverDrawBuffer == GL_BACK_LEFT)
+	   mmesa->Setup[MGA_CTXREG_DSTORG] = mgaScreen->frontOffset;
+   else
+	   mmesa->Setup[MGA_CTXREG_DSTORG] = mgaScreen->backOffset;
+
+   fprintf(stderr, "set DSTORG %x in mgaInitState\n", 
+	   mmesa->Setup[MGA_CTXREG_DSTORG]);
+
    mmesa->Setup[MGA_CTXREG_MACCESS] = mgaScreen->mAccess;
+   mmesa->Setup[MGA_CTXREG_MACCESS] = 0x1;
+
    mmesa->Setup[MGA_CTXREG_PLNWT] = ~0;
 
    mmesa->Setup[MGA_CTXREG_DWGCTL] = ( DC_clipdis_disable | 
@@ -705,6 +718,9 @@ void mgaInitState( mgaContextPtr mmesa )
 				       DC_shftzero_enable | 
 				       DC_zmode_nozcmp | 
 				       DC_atype_zi );
+
+
+   mmesa->Setup[MGA_CTXREG_DWGCTL] = 0xc4074;
 
    mmesa->Setup[MGA_CTXREG_ALPHACTRL] = ( AC_src_one |
 					  AC_dst_zero | 

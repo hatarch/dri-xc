@@ -126,129 +126,109 @@ static void mga_get_buffer_ioctl( mgaContextPtr mmesa )
    fprintf(stderr, "finished getbuffer\n");
 }
 
-static void mga_swap_ioctl( mgaContextPtr mmesa )
-{
-   int retcode;
-   drm_mga_swap_t swap;
-      
-   fprintf(stderr, "DRM_IOCTL_MGA_SWAP\n");
-
-   if((retcode = ioctl(mmesa->driFd, DRM_IOCTL_MGA_SWAP, &swap))) {
-      printf("send swap retcode = %d\n", retcode);
-      exit(1);
-   }
-   fprintf(stderr, "finished swap\n");
-}
-
-
-
-static void mga_clear_ioctl( mgaContextPtr mmesa, int flags, int col, int zval )
-{
-   int retcode;
-   drm_mga_clear_t clear;
-   
-   clear.flags = flags;
-   clear.clear_color = col;
-   clear.clear_depth = zval;
-
-   fprintf(stderr, "DRM_IOCTL_MGA_CLEAR flag 0x%x color %x depth %x\n",
-	   clear.flags, clear.clear_color, clear.clear_depth);
-      
-   if((retcode = ioctl(mmesa->driFd, DRM_IOCTL_MGA_CLEAR, &clear))) {
-      printf("send clear retcode = %d\n", retcode);
-      exit(1);
-   }
-
-   fprintf(stderr, "finished clear\n");
-}
-
-
-
-
 
 
 
 GLbitfield mgaClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 		     GLint cx, GLint cy, GLint cw, GLint ch ) 
 {
-   mgaContextPtr mmesa = MGA_CONTEXT( ctx );
-   GLuint c = mmesa->ClearColor;
-   mgaUI32 zval = (mgaUI32) (ctx->Depth.Clear * DEPTH_SCALE);
-   __DRIdrawablePrivate *dPriv = mmesa->driDrawable;
-   int flags = 0;
-   int i;
-
-   mgaMsg( 10, "mgaClear( %i, %i, %i, %i, %i )\n", 
-	   mask, x, y, width, height );
-
-
-   mgaFlushVertices( mmesa );
-
-
-   if (mask & GL_COLOR_BUFFER_BIT) {
-      if (ctx->Color.DriverDrawBuffer == GL_FRONT_LEFT) {
-	 flags |= MGA_CLEAR_FRONT;
-	 mask &= ~GL_COLOR_BUFFER_BIT;
-      } else if (ctx->Color.DriverDrawBuffer == GL_BACK_LEFT) {
-	 flags |= MGA_CLEAR_BACK;
-	 mask &= ~GL_COLOR_BUFFER_BIT;
-      }
-   }
-
-   if ((flags & GL_DEPTH_BUFFER_BIT) && ctx->Depth.Mask) {
-      flags |= MGA_CLEAR_DEPTH;
-      mask &= ~GL_DEPTH_BUFFER_BIT;
-   }
-
-   if (!flags)
-      return mask;
-
-   LOCK_HARDWARE( mmesa );
+	mgaContextPtr mmesa = MGA_CONTEXT( ctx );
+	__DRIdrawablePrivate *dPriv = mmesa->driDrawable;
+	drm_mga_clear_t clear;
+	int retcode;
+	int i;
+	static int nrclears;
    
-   /* flip top to bottom */
-   cy = dPriv->h-cy-ch;
-   cx += mmesa->drawX;
-   cy += mmesa->drawY;
+	clear.flags = 0;
+	clear.clear_color = mmesa->ClearColor;
+	clear.clear_depth = (mgaUI32) (ctx->Depth.Clear * DEPTH_SCALE);
 
-   for (i = 0 ; i < dPriv->numClipRects ; ) { 	 
+	mgaFlushVertices( mmesa );
 
-      /* Use the cliprects for the current draw buffer
-       */
-      int nr = MIN2(i + MGA_NR_SAREA_CLIPRECTS, mmesa->numClipRects);
-      XF86DRIClipRectRec *box = mmesa->pClipRects;	 
-      xf86drmClipRectRec *b = mmesa->sarea->boxes;
-      mmesa->sarea->nbox = nr - i;
+	if (mask & GL_COLOR_BUFFER_BIT) {
+		if (ctx->Color.DriverDrawBuffer == GL_FRONT_LEFT) {
+			clear.flags |= MGA_CLEAR_FRONT;
+			mask &= ~GL_COLOR_BUFFER_BIT;
+		} else if (ctx->Color.DriverDrawBuffer == GL_BACK_LEFT) {
+			clear.flags |= MGA_CLEAR_BACK;
+			mask &= ~GL_COLOR_BUFFER_BIT;
+		}
+	}
 
-      if (!all) {
-	 for ( ; i < nr ; i++) {
-	    GLint x = box[i].x1;
-	    GLint y = box[i].y1;
-	    GLint w = box[i].x2 - x;
-	    GLint h = box[i].y2 - y;
+	if ((mask & GL_DEPTH_BUFFER_BIT) && ctx->Depth.Mask) {
+		clear.flags |= MGA_CLEAR_DEPTH;
+		mask &= ~GL_DEPTH_BUFFER_BIT;
+	}
 
-	    if (x < cx) w -= cx - x, x = cx; 
-	    if (y < cy) h -= cy - y, y = cy;
-	    if (x + w > cx + cw) w = cx + cw - x;
-	    if (y + h > cy + ch) h = cy + ch - y;
-	    if (w <= 0) continue;
-	    if (h <= 0) continue;
+	if (!clear.flags)
+		return mask;
 
-	    b->x1 = x;
-	    b->y1 = y;
-	    b->x2 = x + w;
-	    b->y2 = y + h;
-	    b++;
-	 }
-      } else {
-	 for ( ; i < nr ; i++) 
-	    *b++ = *(xf86drmClipRectRec *)&box[i];
-      }
 
-      mga_clear_ioctl( mmesa, mask, c, zval );
-   }
+	LOCK_HARDWARE( mmesa );
+   
+	/* flip top to bottom */
+	cy = dPriv->h-cy-ch;
+	cx += mmesa->drawX;
+	cy += mmesa->drawY;
 
-   UNLOCK_HARDWARE( mmesa );
-   return mask;
+	for (i = 0 ; i < mmesa->numClipRects ; ) { 	 
+
+		/* Use the cliprects for the current draw buffer
+		 */
+		int nr = MIN2(i + MGA_NR_SAREA_CLIPRECTS, mmesa->numClipRects);
+		XF86DRIClipRectRec *box = mmesa->pClipRects;	 
+		xf86drmClipRectRec *b = mmesa->sarea->boxes;
+		mmesa->sarea->nbox = nr - i;
+
+
+		/* Bogus getbuffer - fix me.
+		 */
+		mga_get_buffer_ioctl( mmesa );
+		clear.idx = mmesa->dma_buffer->idx;
+		mmesa->dma_buffer = 0;
+
+		if (!all) {
+			for ( ; i < nr ; i++) {
+				GLint x = box[i].x1;
+				GLint y = box[i].y1;
+				GLint w = box[i].x2 - x;
+				GLint h = box[i].y2 - y;
+
+				if (x < cx) w -= cx - x, x = cx; 
+				if (y < cy) h -= cy - y, y = cy;
+				if (x + w > cx + cw) w = cx + cw - x;
+				if (y + h > cy + ch) h = cy + ch - y;
+				if (w <= 0) continue;
+				if (h <= 0) continue;
+
+				b->x1 = x;
+				b->y1 = y;
+				b->x2 = x + w;
+				b->y2 = y + h;
+				b++;
+			}
+		} else {
+			for ( ; i < nr ; i++) 
+				*b++ = *(xf86drmClipRectRec *)&box[i];
+		}
+
+
+
+		fprintf(stderr, 
+			"DRM_IOCTL_MGA_CLEAR flag 0x%x color %x depth %x\n",
+			clear.flags, clear.clear_color, clear.clear_depth);
+      
+		retcode = ioctl(mmesa->driFd, DRM_IOCTL_MGA_CLEAR, &clear);
+		if (retcode) {
+		   printf("send clear retcode = %d\n", retcode);
+		   exit(1);
+		}
+		fprintf(stderr, "finished clear %d\n", ++nrclears);
+	}
+
+	UNLOCK_HARDWARE( mmesa );
+
+	return mask;
 }
 
 
@@ -260,9 +240,14 @@ GLbitfield mgaClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 void mgaSwapBuffers( mgaContextPtr mmesa ) 
 {
    __DRIdrawablePrivate *dPriv = mmesa->driDrawable;
+   drm_mga_swap_t swap;
+   static int nrswaps;
+   int retcode;
    int i;
 
    mgaFlushVertices( mmesa );
+
+
 
    LOCK_HARDWARE( mmesa );
    {
@@ -280,7 +265,18 @@ void mgaSwapBuffers( mgaContextPtr mmesa )
 	 for ( ; i < nr ; i++) 
 	    *b++ = pbox[i];
 	 
-	 mga_swap_ioctl( mmesa );
+	 mga_get_buffer_ioctl( mmesa );
+	 swap.idx = mmesa->dma_buffer->idx;
+	 mmesa->dma_buffer = 0;
+      
+	 fprintf(stderr, "DRM_IOCTL_MGA_SWAP\n");
+	 
+	 if((retcode = ioctl(mmesa->driFd, DRM_IOCTL_MGA_SWAP, &swap))) {
+	    printf("send swap retcode = %d\n", retcode);
+	    exit(1);
+	 }
+
+	 fprintf(stderr, "finished swap %d\n", ++nrswaps);
       }
    }
 
