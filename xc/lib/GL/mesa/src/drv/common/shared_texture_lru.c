@@ -1,32 +1,12 @@
 #include <stdio.h>
 #include "shared_texture_lru.h"
 
-static void printGlobalLRU( driHeapPtr heap )
-{
-   int i, j;
-   driTexRegion *list = heap->shared->list;
-
-   fprintf(stderr, "\nGlobal LRU, heap %d list %p:\n", heap, list);
-
-   for (i = 0, j = heap->nrRegions ; i < heap->nrRegions ; i++) {
-      fprintf(stderr, "list[%d] age %d next %d prev %d\n",
-	      j, list[j].age, list[j].next, list[j].prev);
-      j = list[j].next;
-      if (j == heap->nrRegions) break;
-   }
-   
-   if (j != heap->nrRegions) {
-      fprintf(stderr, "Loop detected in global LRU\n\n\n");
-      for (i = 0 ; i < heap->nrRegions ; i++) {
-	 fprintf(stderr, "list[%d] age %d next %d prev %d\n",
-		 i, list[i].age, list[i].next, list[i].prev);
-      }
-   }
-   
-   fprintf(stderr, "\n\n");
-}
-
-
+/* (Re)initialize the global circular LRU list.  The last element
+ * in the array (heap->nrRegions) is the sentinal.  Keeping it
+ * at the end of the array allows the other elements of the array
+ * to be addressed rationally when looking up objects at a
+ * particular location in texture memory.  
+ */
 static void resetGlobalLRU( driHeapPtr heap )
 {
    driTexRegion *list = heap->shared->list;
@@ -35,14 +15,6 @@ static void resetGlobalLRU( driHeapPtr heap )
 
    heap->localAge = ++heap->shared->texAge;
 
-   if (0) fprintf(stderr, "driResetGlobalLRU %d\n", (int)heap);
-
-   /* (Re)initialize the global circular LRU list.  The last element
-    * in the array (heap->nrRegions) is the sentinal.  Keeping it
-    * at the end of the array allows the other elements of the array
-    * to be addressed rationally when looking up objects at a
-    * particular location in texture memory.  
-    */
    for (i = 0 ; (i+1) * sz <= heap->size ; i++) {
       list[i].prev = i-1;
       list[i].next = i+1;
@@ -55,25 +27,21 @@ static void resetGlobalLRU( driHeapPtr heap )
    list[i].next = heap->nrRegions;
    list[heap->nrRegions].prev = i;
    list[heap->nrRegions].next = 0;
-
 }
 
+/* Called by the client whenever it touches a local texture.  
+ */
 void driUpdateHeap( driHeapPtr heap, int start, int end )
 {
-   int logsz = mmesa->mgaScreen->logTextureGranularity[heap];
-   int start = t->MemBlock->ofs >> logsz;
-   int end = (t->MemBlock->ofs + t->MemBlock->size - 1) >> logsz;
-   mgaTexRegion *list = mmesa->sarea->texList[heap];
-   
-   mmesa->texAge[heap] = ++mmesa->sarea->texAge[heap];
-
-   int age = ++heap->localAge;
+   driTexRegion *list = heap->shared->list;
    int i;
+
+   heap->localAge = ++heap->shared->globalAge;
 
    for (i = start ; i <= end ; i++) 
    {
       list[i].in_use = 1;
-      list[i].age = age;
+      list[i].age = heap->localAge;
 
       /* remove_from_list(i)
        */
@@ -87,9 +55,12 @@ void driUpdateHeap( driHeapPtr heap, int start, int end )
       list[(unsigned)list[heap->nrRegions].next].prev = i;
       list[heap->nrRegions].next = i;
    }
-
 }
 
+
+/* Called by the client on lock contention to determine whether
+ * textures have been stolen
+ */
 void driAgeTextures( driHeapPtr heap )
 {
    driTexRegion *list = heap->shared->list;
@@ -111,13 +82,7 @@ void driAgeTextures( driHeapPtr heap )
     */
    if (nr == heap->nrRegions) {
       heap->texturesGone( heap->driverContext, heap->heapId, 0, heap->size, 0);
-      driResetGlobalLRU( heap );
-   }
-
-	
-   if (0) {
-      driPrintGlobalLRU( heap );
-      heap->printLocalLRU( heap->driverContext, heap->heapId );
+      resetGlobalLRU( heap );
    }
 }
 
