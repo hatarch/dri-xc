@@ -49,7 +49,7 @@ void tdfxGetLock( tdfxContextPtr fxMesa )
     __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;
     TDFXSAREAPriv *saPriv = (TDFXSAREAPriv *) (((char *) sPriv->pSAREA) +
 					fxMesa->fxScreen->sarea_priv_offset);
-    int stamp = dPriv->lastStamp;
+    unsigned int stamp = dPriv->lastStamp;
 
     drmGetLock( fxMesa->driFd, fxMesa->hHWContext, 0 );
 
