@@ -1,9 +1,9 @@
-/*  pcfdriver.h                      
+/*  pcfdriver.h
 
     FreeType font driver for pcf fonts
 
-  Copyright 2000 by            
-  Francesco Zappa Nardelli     
+  Copyright 2000-2001, 2002 by
+  Francesco Zappa Nardelli
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -33,7 +33,7 @@ THE SOFTWARE.
 
 FT_BEGIN_HEADER
 
-  FT_EXPORT_VAR( const FT_Driver_Class )  pcf_driver_class;
+  FT_EXPORT_VAR( const FT_Driver_ClassRec )  pcf_driver_class;
 
 FT_END_HEADER
 

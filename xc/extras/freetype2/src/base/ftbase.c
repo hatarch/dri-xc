@@ -4,7 +4,7 @@
 /*                                                                         */
 /*    Single object library component (body only).                         */
 /*                                                                         */
-/*  Copyright 1996-2000 by                                                 */
+/*  Copyright 1996-2001, 2002 by                                           */
 /*  David Turner, Robert Wilhelm, and Werner Lemberg.                      */
 /*                                                                         */
 /*  This file is part of the FreeType project, and may only be used,       */
@@ -20,15 +20,15 @@
 
 #define  FT_MAKE_OPTION_SINGLE_OBJECT
 
-#include "ftcalc.c"
-#include "ftobjs.c"
+#include "ftutil.c"
+#include "ftdbgmem.c"
 #include "ftstream.c"
-#include "ftlist.c"
+#include "ftcalc.c"
+#include "fttrigon.c"
 #include "ftoutln.c"
+#include "ftgloadr.c"
+#include "ftobjs.c"
 #include "ftnames.c"
 
-#if 0
-#include "ftextend.c"
-#endif
 
 /* END */

@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/config/cf/xfree86.cf,v 3.388 2002/01/03 22:51:54 alanh Exp $
+XCOMM $XFree86: xc/config/cf/xfree86.cf,v 3.411 2002/10/15 01:47:58 dawes Exp $
 /*
  * This configuration file contains all of the configuration
  * information for the XFree86 based X Servers.
@@ -32,30 +32,35 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
  *
  */
 #ifndef XFree86Version
-#ifdef XF86_VERSION_CURRENT
-# define XFree86Version XF86_VERSION_CURRENT
-#endif
+# ifdef XF86_VERSION_CURRENT
+#  define XFree86Version	XF86_VERSION_CURRENT
+# else	/* Must be defined for bootstrapping purposes */
+#  define XFree86Version	0
+# endif
 #endif
 
-#ifndef XFree86VersionString
-#ifdef XF86_VERSION_MAJOR
-#if XF86_VERSION_SNAP == 0
+#if !defined(XFree86VersionString) && \
+    defined(XF86_VERSION_MAJOR) && defined(XF86_VERSION_MINOR) && \
+    defined(XF86_VERSION_PATCH) && defined(XF86_VERSION_SNAP)
+# if XF86_VERSION_SNAP == 0
 #define XFree86VersionString `echo XF86_VERSION_MAJOR XF86_VERSION_MINOR XF86_VERSION_PATCH | sed 's/ /./g'`
 #else
 #define XFree86VersionString `echo XF86_VERSION_MAJOR XF86_VERSION_MINOR XF86_VERSION_PATCH XF86_VERSION_SNAP | sed 's/ /./g'`
-#endif
-#endif
-#endif
-
-#ifndef XFree86DateString
-#ifdef XF86_DATE
-#define XFree86DateString XF86_DATE
-#endif
+# endif
 #endif
 
-/* This must be defined here for boostrapping purposes */
-#ifndef XFree86Version
-# define XFree86Version	0
+#if !defined(XFree86ManVersionString) && \
+    defined(XF86_VERSION_MAJOR) && defined(XF86_VERSION_MINOR) && \
+    defined(XF86_VERSION_PATCH) && defined(XF86_VERSION_SNAP)
+# if XF86_VERSION_SNAP == 0
+#define XFree86ManVersionString `echo XF86_VERSION_MAJOR XF86_VERSION_MINOR XF86_VERSION_PATCH | sed -e 's/ /./g' -e 's/^/Version /'`
+#else
+#define XFree86ManVersionString `echo XF86_VERSION_MAJOR XF86_VERSION_MINOR XF86_VERSION_PATCH XF86_VERSION_SNAP | sed -e 's/ /./g' -e 's/^/Version\\\ /'`
+# endif
+#endif
+
+#if !defined(XFree86DateString) && defined(XF86_DATE)
+# define XFree86DateString XF86_DATE
 #endif
 
 #ifndef XVendorString
@@ -67,7 +72,7 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 #endif
 
 #ifndef XVendorManVersionString
-#define XVendorManVersionString Version XFree86VersionString
+#define XVendorManVersionString XFree86ManVersionString
 #endif
 
 #ifndef XVendorManNameString
@@ -134,15 +139,24 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 #endif
 
 /*
+ * When this is set, modules are always built separately from the libraries
+ * that statically link into an Xserver.  This is for platforms where the
+ * module and native object formats are different (e.g., OS/2).
+ */
+#ifndef BuildModuleInSubdir
+#define BuildModuleInSubdir	NO
+#endif
+
+/*
  * Default settings for which X Servers to build.
  */
 
 /* XInput drivers */
 #ifndef XInputDrivers
-#define XInputDrivers		mouse /* acecad */ calcomp citron \
+#define XInputDrivers		mouse keyboard /* acecad */ calcomp citron \
 				digitaledge dmc dynapro elographics \
 				microtouch mutouch penmount spaceorb summa \
-				wacom void /* magictouch */ hyperpen
+				wacom void magellan /* magictouch */ hyperpen
 #endif
 
 /* <linux/input.h> support mainly for USB support */
@@ -203,7 +217,7 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 #define BuildMatroxHal NO
 #endif
 
-#ifndef UseMatroxHal 
+#ifndef UseMatroxHal
 #if DoLoadableServer
 #define UseMatroxHal YES
 #else
@@ -271,7 +285,6 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 # ifndef XF86RAC
 #  define XF86RAC		YES
 # endif
-
 /* int10 module */
 # ifndef XF86Int10
 #  define XF86Int10		YES
@@ -285,11 +298,7 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 #  define XF86AFB		YES
 # endif
 
-# if HasAgpGart || XFree86Devel
-#  define AgpGartDrivers	i810
-# else
-#  define AgpGartDrivers	/**/
-# endif
+# define AgpGartDrivers	/**/
 
 /*
  * Drivers under development, but not ready for binary releases, or
@@ -308,33 +317,126 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 #  define XF86CardDrivers	mga glint nv tga s3 s3virge sis rendition \
 				neomagic i740 tdfx savage \
 				cirrus vmware tseng trident chips apm \
-				GlideDriver fbdev i128 \
-				ati AgpGartDrivers DevelDrivers ark cyrix \
-				siliconmotion \
-				vesa vga XF86OSCardDrivers XF86ExtraCardDrivers
+				GlideDriver fbdev i128 geode \
+				ati i810 AgpGartDrivers DevelDrivers ark \
+				cyrix siliconmotion \
+				vesa vga \
+				dummy XF86OSCardDrivers XF86ExtraCardDrivers
 # endif
-# if HasGlide3
-#  define TdfxDriDriver		tdfx
-# else
-#  define TdfxDriDriver		/**/
+
+/*
+ * DRI drivers under development, or drivers included on this platform
+ * only for build testing.
+ */
+# ifndef DevelDRIDrivers
+#  if XFree86Devel
+#   define DevelDRIDrivers	ffb
+#  else
+#   define DevelDRIDrivers	/**/
+#  endif
 # endif
+
 # ifndef DriDrivers
-#  define DriDrivers		gamma TdfxDriDriver mga i810 i830 r128 radeon sis
+#  define DriDrivers		gamma i810 i830 mga r128 radeon \
+				/*sis*/ tdfx DevelDRIDrivers
 # endif
 #endif
 
-/* Sparc drivers */
+#if defined(x86_64Architecture)
+# ifndef XF86Server
+#  define XF86Server		YES
+# endif
+/* 1bpp module */
+# ifndef XF1Bpp
+#  define XF1Bpp		YES
+# endif
+/* 4bpp module */
+# ifndef XF4Bpp
+#  define XF4Bpp		YES
+# endif
+/* 8/32bpp overlay module */
+# ifndef XF8_32Bpp
+#  define XF8_32Bpp		YES
+# endif
+/* 8/16bpp dual fb module */
+# ifndef XF8_16Bpp
+#  define XF8_16Bpp		YES
+# endif
+/* 24/32bpp conversion module */
+# ifndef XF24_32Bpp
+#  define XF24_32Bpp		YES
+# endif
+/* shadow fb module */
+# ifndef XFShadowFB
+#  define XFShadowFB		YES
+# endif
+/* vgahw module */
+# ifndef XF86VgaHw
+#  define XF86VgaHw		YES
+# endif
+/* fbdevhw module */
+# ifndef XF86FBDevHw
+#  define XF86FBDevHw		YES
+# endif
+/* XAA module */
+# ifndef XF86XAA
+#  define XF86XAA		YES
+# endif
+/* ramdac module */
+# ifndef XF86Ramdac
+#  define XF86Ramdac		YES
+# endif
+/* I2C module */
+# ifndef XF86I2C
+#  define XF86I2C		YES
+# endif
+/* DDC module */
+# ifndef XF86DDC
+#  define XF86DDC		YES
+# endif
+/* RAC (Resource Access Control) module */
+# ifndef XF86RAC
+#  define XF86RAC		YES
+# endif
+
+/* int10 module */
+# ifndef XF86Int10
+#  define XF86Int10		YES
+# endif
+
+# define AgpGartDrivers	/**/
+
+# define DevelDrivers		/**/
+
+/* Pure PCI drivers should go first */
+# ifndef XF86CardDrivers
+#  define XF86CardDrivers	mga glint nv tga s3 s3virge sis rendition \
+				neomagic tdfx savage cirrus tseng trident \
+				chips apm i128 ati ark cyrix siliconmotion \
+				vga dummy
+# endif
+
+/* DRI tdfx driver needs Glide, which is not available for x86_64 */
+# define TdfxDriDriver		/**/
+
+# define DevelDRIDrivers	/**/
+
+# define DriDrivers		gamma i810 mga r128 radeon \
+				TdfxDriDriver DevelDRIDrivers
+#endif /*x86_64Arcitecture*/
+
+/* SPARC and UltraSPARC drivers */
 
 #if  defined(SparcArchitecture) && \
     !defined(LynxOSArchitecture) && \
     !defined(NetBSDArchitecture) && \
-    !defined(OpenBSDArchitecture) 
+    !defined(OpenBSDArchitecture)
 # ifndef XF86Server
-#  define XF86Server            YES
+#  define XF86Server		YES
 # endif
 /* 1bpp module */
 # ifndef XF1Bpp
-#  define XF1Bpp                YES
+#  define XF1Bpp		YES
 # endif
 /* 4bpp module */
 # ifndef XF4Bpp
@@ -366,7 +468,7 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 # endif
 /* XAA module */
 # ifndef XF86XAA
-#  define XF86XAA               YES
+#  define XF86XAA		YES
 # endif
 /* ramdac module */
 # ifndef XF86Ramdac
@@ -389,11 +491,27 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 #  define XF86Int10		YES
 # endif
 
+# ifndef DevelDrivers
+#  if XFree86Devel
+   /*
+    * Some of these are compiled just for the fun of it.  Undoubtedly some
+    * require changes (or even removal) for things like endianness, etc.  Move
+    * those known to work into the main XF86CardDrivers #define.
+    */
+#   define DevelDrivers		apm ark chips cirrus i128 i740 i810 imstt \
+				neomagic newport nv rendition s3virge savage \
+				siliconmotion tga trident vmware dummy
+#  else
+#   define DevelDrivers		/* */
+#  endif
+# endif
+
 /* Pure SBUS and PCI drivers should go first */
 # ifndef XF86CardDrivers
 #  define XF86CardDrivers	sunffb sunleo suncg6 suncg3 suncg14 suntcx \
-				sunbw2 ati glint fbdev \
-				XF86OSCardDrivers XF86ExtraCardDrivers
+				sunbw2 glint mga tdfx ati vesa vga fbdev \
+				XF86OSCardDrivers XF86ExtraCardDrivers \
+				DevelDrivers
 # endif
 # ifndef DriDrivers
 #  define DriDrivers		ffb
@@ -401,7 +519,97 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 
 #endif
 
-/* Mips drivers */
+/* Sparc64 Drivers */
+#if defined(OpenBSDArchitecture) && defined(Sparc64Architecture)
+# ifndef XF86Server
+#  define XF86Server		YES
+# endif
+/* Amiga framebuffer module */
+# ifndef XF86AFB
+#  define XF86AFB		NO
+# endif
+/* 1bpp module */
+# ifndef XF1Bpp
+#  define XF1Bpp		YES
+# endif
+/* 4bpp module */
+# ifndef XF4Bpp
+#  define XF4Bpp		YES
+# endif
+/* 8/32bpp overlay module */
+# ifndef XF8_32Bpp
+#  define XF8_32Bpp		YES
+# endif
+/* 8/16bpp dual fb module */
+# ifndef XF8_16Bpp
+#  define XF8_16Bpp		YES
+# endif
+/* 24/32bpp conversion module */
+# ifndef XF24_32Bpp
+#  define XF24_32Bpp		YES
+# endif
+/* shadow fb module */
+# ifndef XFShadowFB
+#  define XFShadowFB		YES
+# endif
+/* vgahw module */
+# ifndef XF86VgaHw
+#  define XF86VgaHw		YES
+# endif
+/* fbdevhw module */
+# ifndef XF86FBDevHw
+#  define XF86FBDevHw		YES
+# endif
+/* XAA module */
+# ifndef XF86XAA
+#  define XF86XAA		YES
+# endif
+/* ramdac module */
+# ifndef XF86Ramdac
+#  define XF86Ramdac		YES
+# endif
+/* I2C module */
+# ifndef XF86I2C
+#  define XF86I2C		YES
+# endif
+/* DDC module */
+# ifndef XF86DDC
+#  define XF86DDC		YES
+# endif
+/* RAC (Resource Access Control) module */
+# ifndef XF86RAC
+#  define XF86RAC		YES
+# endif
+
+/* int10 module */
+# ifndef XF86Int10
+#  define XF86Int10		YES
+# endif
+# ifndef UseX86Emu
+#  define UseX86Emu		NO
+# endif
+
+# ifndef DevelDrivers
+#  if XFree86Devel
+#   define DevelDrivers		/* */
+#  else
+#   define DevelDrivers		/* */
+#  endif
+# endif
+
+/* Pure PCI drivers should go first */
+# ifndef XF86CardDrivers
+#  define XF86CardDrivers	ati \
+				DevelDrivers \
+				XF86OSCardDrivers XF86ExtraCardDrivers
+# endif
+# define TdfxDriDriver		/**/
+# ifndef DriDrivers
+#  define DriDrivers		/**/
+# endif
+#endif
+
+/* MIPS drivers */
 
 #ifdef MipsArchitecture
 # ifndef XF86Server
@@ -482,8 +690,7 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 #endif
 
 /*
- * For Digital Alpha platforms, the default is to build all modules which
- * are supported on this platform.
+ * DEC Alpha drivers
  */
 #ifdef AlphaArchitecture
 # ifndef XF86Server
@@ -541,7 +748,6 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 # ifndef XF86RAC
 #  define XF86RAC		YES
 # endif
-
 /* int10 module */
 # ifndef XF86Int10
 #  define XF86Int10		YES
@@ -561,22 +767,15 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 				savage nv DevelDrivers siliconmotion vga \
 				XF86OSCardDrivers XF86ExtraCardDrivers
 # endif
-# if HasGlide3
-#  define TdfxDriDriver		tdfx
-# else
-#  define TdfxDriDriver		/**/
-# endif
 # ifndef DriDrivers
-#  define DriDrivers		gamma TdfxDriDriver mga r128 radeon sis
+#  define DriDrivers		gamma tdfx mga r128 radeon /*sis*/
 # endif
 #endif
 
 /*
- * For Motorola 68k and PPC (currently Linux, LynxOS and Net/OpenBSD)
- * and Intel StrongARM (currently Linux, maybe NetBSD)
+ * Motorola 68k and PowerPC drivers
  */
-#if defined(PpcArchitecture) || defined(Mc68020Architecture) || \
-    defined(Arm32Architecture) || defined(HPArchitecture)
+#if defined(PpcArchitecture) || defined(Mc68020Architecture)
 # ifndef XF86Server
 #  define XF86Server		YES
 # endif
@@ -636,7 +835,6 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 # ifndef XF86RAC
 #  define XF86RAC		YES
 # endif
-
 /* int10 module */
 # ifndef XF86Int10
 #  define XF86Int10		YES
@@ -657,6 +855,90 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 				DevelDrivers vga \
 				XF86OSCardDrivers XF86ExtraCardDrivers
 # endif
+# ifndef DriDrivers
+#  define DriDrivers		gamma tdfx mga r128 radeon
+# endif
+#endif
+
+/*
+ * Intel StrongARM and Hewlett-Packard PA-RISC
+ */
+#if defined(Arm32Architecture) || defined(HPArchitecture)
+# ifndef XF86Server
+#  define XF86Server		YES
+# endif
+/* 1bpp module */
+# ifndef XF1Bpp
+#  define XF1Bpp		YES
+# endif
+/* 4bpp module */
+# ifndef XF4Bpp
+#  define XF4Bpp		YES
+# endif
+/* 8/32bpp overlay module */
+# ifndef XF8_32Bpp
+#  define XF8_32Bpp		YES
+# endif
+/* 8/16bpp dual fb module */
+# ifndef XF8_16Bpp
+#  define XF8_16Bpp		YES
+# endif
+/* 24/32bpp conversion module */
+# ifndef XF24_32Bpp
+#  define XF24_32Bpp		YES
+# endif
+/* shadow fb module */
+# ifndef XFShadowFB
+#  define XFShadowFB		YES
+# endif
+/* vgahw module */
+# ifndef XF86VgaHw
+#  define XF86VgaHw		YES
+# endif
+/* fbdevhw module */
+# ifndef XF86FBDevHw
+#  define XF86FBDevHw		YES
+# endif
+/* XAA module */
+# ifndef XF86XAA
+#  define XF86XAA		YES
+# endif
+/* ramdac module */
+# ifndef XF86Ramdac
+#  define XF86Ramdac		YES
+# endif
+/* I2C module */
+# ifndef XF86I2C
+#  define XF86I2C		YES
+# endif
+/* DDC module */
+# ifndef XF86DDC
+#  define XF86DDC		YES
+# endif
+/* RAC (Resource Access Control) module */
+# ifndef XF86RAC
+#  define XF86RAC		YES
+# endif
+/* int10 module */
+# ifndef XF86Int10
+#  define XF86Int10		YES
+# endif
+
+# ifndef DevelDrivers
+#  if XFree86Devel
+#   define DevelDrivers		/* */
+#  else
+#   define DevelDrivers		/* */
+#  endif
+# endif
+
+/* Pure PCI drivers should go first */
+# ifndef XF86CardDrivers
+#  define XF86CardDrivers	ati mga glint nv s3 s3virge sis savage\
+				trident chips tdfx fbdev \
+				DevelDrivers vga \
+				XF86OSCardDrivers XF86ExtraCardDrivers
+# endif
 # if HasGlide3
 #  define TdfxDriDriver		tdfx
 # else
@@ -667,76 +949,74 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 # endif
 #endif
 
-
 /* SuperH drivers */
 
 #if defined(SuperHArchitecture)
 # ifndef XF86Server
-#  define XF86Server           YES
+#  define XF86Server		YES
 # endif
 /* 1bpp module */
 # ifndef XF1Bpp
-#  define XF1Bpp               YES
+#  define XF1Bpp		YES
 # endif
 /* 4bpp module */
 # ifndef XF4Bpp
-#  define XF4Bpp               YES
+#  define XF4Bpp		YES
 # endif
 /* 8/32bpp overlay module */
 # ifndef XF8_32Bpp
-#  define XF8_32Bpp            YES
+#  define XF8_32Bpp		YES
 # endif
 /* 8/16bpp dual fb module */
 # ifndef XF8_16Bpp
-#  define XF8_16Bpp            YES
+#  define XF8_16Bpp		YES
 # endif
 /* 24/32bpp conversion module */
 # ifndef XF24_32Bpp
-#  define XF24_32Bpp           YES
+#  define XF24_32Bpp		YES
 # endif
 /* shadow fb module */
 # ifndef XFShadowFB
-#  define XFShadowFB           YES
+#  define XFShadowFB		YES
 # endif
 /* fbdevhw module */
 # ifndef XF86FBDevHw
-#  define XF86FBDevHw          YES
+#  define XF86FBDevHw		YES
 # endif
 /* XAA module */
 # ifndef XF86XAA
-#  define XF86XAA              YES
+#  define XF86XAA		YES
 # endif
 /* ramdac module */
 # ifndef XF86Ramdac
-#  define XF86Ramdac           YES
+#  define XF86Ramdac		YES
 # endif
 /* I2C module */
 # ifndef XF86I2C
-#  define XF86I2C              YES
+#  define XF86I2C		YES
 # endif
 /* DDC module */
 # ifndef XF86DDC
-#  define XF86DDC              YES
+#  define XF86DDC		YES
 # endif
 /* RAC (Resource Access Control) module */
 # ifndef XF86RAC
-#  define XF86RAC              YES
+#  define XF86RAC		YES
 # endif
-
 /* int10 module */
 # ifndef XF86Int10
-#  define XF86Int10            YES
+#  define XF86Int10		YES
 # endif
 
 # ifndef XF86CardDrivers
-#  define XF86CardDrivers              fbdev XF86OSCardDrivers XF86ExtraCardDrivers
+#  define XF86CardDrivers		fbdev XF86OSCardDrivers XF86ExtraCardDrivers
 # endif
 #endif
 
 
-/* 
+/*
  * For Mips/Arc platforms, the default is to build all modules which
- * are supported on this platform. 
+ * are supported on this platform.
  */
 #ifdef ArcArchitecture
 # ifndef XF86Server
@@ -763,19 +1043,19 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
  * on different architectures.
  */
 #ifndef XF86AFB
-# define XF86AFB NO
+# define XF86AFB		NO
 #endif
 #ifndef XF86ILBM
-# define XF86ILBM NO
+# define XF86ILBM		NO
 #endif
 #ifndef XF86IPLAN2P2
-# define XF86IPLAN2P2 NO
+# define XF86IPLAN2P2		NO
 #endif
 #ifndef XF86IPLAN2P4
-# define XF86IPLAN2P4 NO
+# define XF86IPLAN2P4		NO
 #endif
 #ifndef XF86IPLAN2P8
-# define XF86IPLAN2P8 NO
+# define XF86IPLAN2P8		NO
 #endif
 #if XF86AFB
 AFB_DEFS = -DUSE_AFB
@@ -811,7 +1091,11 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
  * The server-side of PEX is not 64-bit clean.
  */
 #if !defined(BuildPexExt)
-# if XF86Server && !defined(AlphaArchitecture) && !defined(ia64Architecture) && !defined(s390xArchitecture)
+# if XF86Server \
+  && !defined(AlphaArchitecture) \
+  && !defined(ia64Architecture) \
+  && !defined(s390xArchitecture) \
+  && !defined (x86_64Architecture)
 #  define BuildPexExt		NO	/* But we turn off PEX anyway now */
 # else
 #  define BuildPexExt		NO
@@ -823,7 +1107,7 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
  *   --- Doesn't work for 1-bit and 4-bit servers
  */
 #ifndef BuildGlxExt
-#  define BuildGlxExt    YES
+#  define BuildGlxExt	YES
 #endif
 
 #ifndef BuildXF86DRI
@@ -841,11 +1125,21 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
  * If more than one are defined, the compilation will fail with multiply
  * defined references of GLX and OpenGL functions.
  */
+
+/*
+ * The first is a built-in driver that does software rendering client-side
+ * and renders to the X server via Xlib.
+ */
+
+#  ifndef GlxBuiltInXMesa
+#    define GlxBuiltInXMesa         NO
+#  endif
+
+/*
+ * The rest are hardware-specific DRI drivers.
+ */
 #  ifndef GlxBuiltInGamma
 #    define GlxBuiltInGamma        NO
-#  endif
-#  ifndef GlxBuiltInMesa
-#    define GlxBuiltInMesa         NO
 #  endif
 #  ifndef GlxBuiltInTdfx
 #    define GlxBuiltInTdfx         NO
@@ -891,8 +1185,7 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
       GlxBuiltInR128 || \
       GlxBuiltInRadeon || \
       GlxBuiltInFfb || \
-      GlxBuiltInSIS || \
-      GlxBuiltInMesa
+      GlxBuiltInSIS
 #    define GlxUseBuiltInDRIDriver YES
 #    define DRIDynLoadDefines /**/
 #  else
@@ -963,7 +1256,11 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #    define GlxCoreLibDefines /**/
 #  endif
 
-#  if defined(SparcArchitecture)  || defined(ia64Architecture) || defined(s390xArchitecture)
+#  if defined(SparcArchitecture)  \
+   || defined (Sparc64Architecture) \
+   || defined(ia64Architecture) \
+   || defined(s390xArchitecture) \
+   || defined(x86_64Architecture)
 #    define GlxArchDefines -D__GLX_ALIGN64
 #  elif defined(AlphaArchitecture)
 /* On the Alpha we need to ensure floating point accuracy for 3D */
@@ -1089,6 +1386,9 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #ifndef BuildGLXLibrary
 # define BuildGLXLibrary	YES
 #endif
+#ifndef BuildXResLibrary
+# define BuildXResLibrary       YES
+#endif
 #endif
 
 /*
@@ -1152,7 +1452,7 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #endif
 
 /*
- * Build the X Video Extension 
+ * Build the X Video Extension
  */
 #ifndef BuildXvExt
 # define BuildXvExt			YES
@@ -1165,6 +1465,12 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 # define BuildXvMCExt			YES
 #endif
 
+/*
+ * Build the X-Resource Extension 
+ */
+#ifndef BuildXResExt
+# define BuildXResExt                   YES
+#endif
 
 #if Malloc0ReturnsNull
 # ifndef XtMalloc0ReturnsNullDefines
@@ -1310,6 +1616,12 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 # define XFree86XvMCDefines	/**/
 #endif
 
+#if BuildXResExt
+# define XFree86XResDefines     -DXResExtension
+#else
+# define XFree86XResDefines     /**/
+#endif
+
 #ifndef DlopenHack
 # define DlopenHack		-DDLOPEN_HACK
 #endif
@@ -1361,7 +1673,7 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 				XFree86XvMCDefines \
 				ServerSnprintfDefines \
 				SmartScheduleDefines \
-				DebugDefines \
+				DebugDefines XFree86XResDefines \
 				-DX_BYTE_ORDER=ByteOrder
 #endif
 
@@ -1464,8 +1776,11 @@ XFREE86JAPANESEDOCDIR = $(DOCDIR)/Japanese
 /*
  * GNU Compiler stuff
  */
+#ifndef HasGcc3
+# define HasGcc3 NO
+#endif
 #ifndef HasGcc2
-# define HasGcc2 NO
+# define HasGcc2 HasGcc3
 #endif
 #ifndef HasGcc
 # define HasGcc HasGcc2
@@ -1476,12 +1791,20 @@ XFREE86JAPANESEDOCDIR = $(DOCDIR)/Japanese
 
 #if HasGcc
 # ifndef GccWarningOptions
+#  ifndef Gcc28Warnings
+#   if (GccMajorVersion > 2) || \
+       ((GccMajorVersion == 2) && (GccMinorVersion >= 8))
+#    define Gcc28Warnings -Wundef
+#   else
+#    define Gcc28Warnings /* */
+#   endif
+#  endif
 #  if XFree86Devel
 #   define GccWarningOptions -Wall -Wpointer-arith -Wstrict-prototypes \
 			  -Wmissing-prototypes -Wmissing-declarations \
-			  -Wredundant-decls -Wnested-externs
+			  -Wredundant-decls -Wnested-externs Gcc28Warnings
 #  else
-#   define GccWarningOptions -Wall -Wpointer-arith
+#   define GccWarningOptions -Wall -Wpointer-arith Gcc28Warnings
 #  endif
 # endif
 # ifndef DefaultCCOptions
@@ -1498,21 +1821,31 @@ XFREE86JAPANESEDOCDIR = $(DOCDIR)/Japanese
 # endif
 #endif
 
+#ifndef GccAliasingArgs
+#define GccAliasingArgs /* */
+#endif
+
 #if HasGcc2 && defined(i386Architecture)
 # ifndef DefaultGcc2i386Opt
-#  define DefaultGcc2i386Opt -O2 -fno-strength-reduce
+#  define DefaultGcc2i386Opt -O2 -fno-strength-reduce GccAliasingArgs
+# endif
+#endif
+
+#if HasGcc2 && defined(x86_64Architecture)
+# ifndef DefaultGcc2x86_64Opt
+#  define DefaultGcc2x86_64Opt -O2 -fno-strength-reduce GccAliasingArgs
 # endif
 #endif
 
 #if HasGcc2 && defined(AlphaArchitecture)
 # ifndef DefaultGcc2AxpOpt
-#  define DefaultGcc2AxpOpt -O2
+#  define DefaultGcc2AxpOpt -O2 GccAliasingArgs
 # endif
 #endif
 
 #if HasGcc2 && defined(PpcArchitecture)
 # ifndef DefaultGcc2PpcOpt
-#  define DefaultGcc2PpcOpt -O2
+#  define DefaultGcc2PpcOpt -O2 GccAliasingArgs
 # endif
 #endif
 
@@ -1530,7 +1863,9 @@ XFREE86JAPANESEDOCDIR = $(DOCDIR)/Japanese
  */
 
 #ifndef Egcs112Bug
-# if HasGcc2 && defined(i386Architecture)
+  /* Not exactly precise, but it'll do for now... */
+# if HasGcc2 && defined(i386Architecture) && \
+     (GccMajorVersion == 2) && (GccMinorVersion > 8)
 #  define Egcs112Bug YES
 # else
 #  define Egcs112Bug NO
@@ -1547,7 +1882,17 @@ XFREE86JAPANESEDOCDIR = $(DOCDIR)/Japanese
 # ifndef Has3DNowSupport
 #  define Has3DNowSupport NO
 # endif
-#else
+#elif defined (x86_64Architecture)
+# ifndef HasMMXSupport
+#  define HasMMXSupport NO
+# endif
+# ifndef HasKatmaiSupport
+#  define HasKatmaiSupport NO
+# endif
+# ifndef Has3DNowSupport
+#  define Has3DNowSupport YES
+# endif
+#else 
 # ifndef HasMMXSupport
 #  define HasMMXSupport NO
 # endif
@@ -1559,5 +1904,21 @@ XFREE86JAPANESEDOCDIR = $(DOCDIR)/Japanese
 # endif
 #endif
 
+#ifndef StaticNeedsPicForShared
+# if defined (x86_64Architecture)\
+  || defined (AlphaArchitecture) \
+  || defined (ia64Architecture) \
+  || defined (PpcArchitecture) \
+  || defined (SparcArchitecture) \
+  || defined (s390xArchitecture) 
+#  define StaticNeedsPicForShared YES
+# else
+#  define StaticNeedsPicForShared NO
+# endif
+#endif
+
+#if CrossCompiling
+#include <cross.def>
+#endif
 #include <xf86.rules>
 

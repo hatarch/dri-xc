@@ -3,7 +3,7 @@
 #
 
 
-# Copyright (C) 2000 by
+# Copyright (C) 2000, 2001 by
 # Francesco Zappa Nardelli
 #
 # Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -44,7 +44,8 @@ PCF_DRV_SRC := $(PCF_DIR_)pcfread.c   \
 #
 PCF_DRV_H := $(PCF_DIR_)pcf.h       \
              $(PCF_DIR_)pcfdriver.h \
-             $(PCF_DIR_)pcfutil.h
+             $(PCF_DIR_)pcfutil.h   \
+             $(PCF_DIR_)pcferror.h
 
 # pcf driver object(s)
 #

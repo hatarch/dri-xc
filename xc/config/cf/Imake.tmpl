@@ -5,7 +5,7 @@ XCOMM
 XCOMM
 XCOMM
 XCOMM
-XCOMM $XFree86: xc/config/cf/Imake.tmpl,v 3.116 2002/01/15 21:22:33 keithp Exp $
+XCOMM $XFree86: xc/config/cf/Imake.tmpl,v 3.130 2002/10/12 16:06:38 herrb Exp $
 XCOMM ----------------------------------------------------------------------
 
 /*
@@ -45,6 +45,9 @@ XCOMM the platform-specific parameters - edit site.def to change
 #include <site.def>
 #undef BeforeVendorCF
 
+#if defined(HasGcc3) && !defined(HasGcc2)
+# define HasGcc2 HasGcc3
+#endif
 #if defined(HasGcc2) && !defined(HasGcc)
 # define HasGcc HasGcc2
 #endif
@@ -301,6 +304,7 @@ XCOMM the platform-specific parameters - edit site.def to change
 
 #ifndef CrossCompiling
 #define CrossCompiling		NO
+#undef  CrossCompileDir
 #endif
 #ifndef BourneShell			/* to force shell in makefile */
 #define BourneShell		/bin/sh
@@ -359,6 +363,10 @@ XCOMM the platform-specific parameters - edit site.def to change
 #ifndef HasPutenv
 #define HasPutenv		NO	/* assume not */
 #endif
+/* setenv(3) and unsetenv(3) */
+#ifndef HasSetenv
+#define HasSetenv		YES	/* assume yes */
+#endif
 #ifndef HasVoidSignalReturn
 #define HasVoidSignalReturn	YES	/* assume yes */
 #endif
@@ -371,11 +379,20 @@ XCOMM the platform-specific parameters - edit site.def to change
 #ifndef HasDlopen
 #define HasDlopen		NO	/* assume not */
 #endif
+#ifndef HasIssetugid
+#define HasIssetugid		NO	/* assume not */
+#endif
+#ifndef HasGetresuid
+#define HasGetresuid		NO	/* assume not */
+#endif
 #ifndef HasMkstemp
 #define HasMkstemp		NO	/* assume not */
 #endif
 #ifndef HasUsableFileMmap
 #define HasUsableFileMmap	NO	/* assume not */
+#endif
+#ifndef HasGetIfAddrs
+#define HasGetIfAddrs		NO	/* assume not */
 #endif
 #ifndef HasStickyDirBit
 #define HasStickyDirBit		YES
@@ -389,6 +406,9 @@ XCOMM the platform-specific parameters - edit site.def to change
 #ifndef HasPamMisc
 #define HasPamMisc		NO
 #endif
+#ifndef HasGetpeereid
+#define HasGetpeereid		NO
+#endif
 /* byte-order defaults */
 #ifndef ByteOrder
 #if defined(VaxArchitecture)
@@ -400,6 +420,8 @@ XCOMM the platform-specific parameters - edit site.def to change
 #elif defined(i386Architecture)
 #define ByteOrder		X_LITTLE_ENDIAN
 #elif defined(ia64Architecture)
+#define ByteOrder		X_LITTLE_ENDIAN
+#elif defined(x86_64Architecture)
 #define ByteOrder		X_LITTLE_ENDIAN
 #elif defined(SparcArchitecture) || defined(Sparc64Architecture)
 #define ByteOrder		X_BIG_ENDIAN
@@ -484,12 +506,23 @@ XCOMM the platform-specific parameters - edit site.def to change
 #ifndef HasFreetype2
 #define HasFreetype2		NO
 #endif
+/* If the system has the Fontconfig library */
+#ifndef HasFontconfig
+#define HasFontconfig		NO
+#endif
+/* If the system has the libxml2 library */
+#ifndef HasLibxml2
+#define HasLibxml2		NO
+#endif
+#ifndef HasLibpng
+#define HasLibpng		NO
+#endif
 #if HasKrbIV
 #ifndef KrbIVIncludes
 #define KrbIVIncludes /**/
 #endif
 #ifndef KrbIVLibraries
-#define KrbIVLibraries -lkafs -lkrb -ldes
+#define KrbIVLibraries -lkrb -ldes
 #endif
 #endif
 #if HasKrb5
@@ -688,14 +721,18 @@ TCLIBDIR = TclLibDir
 #define	DefaultUsrBin /usr/bin
 #endif
 
+#ifndef LibDirName
+# define LibDirName lib
+#endif
+
 #ifndef UsrLibDir
 #ifdef ProjectRoot
-#define UsrLibDir Concat(ProjectRoot,/lib)
+#define UsrLibDir Concat3(ProjectRoot,/,LibDirName)
 #ifndef AlternateUsrLibDir
 #define AlternateUsrLibDir YES
 #endif
 #else
-#define UsrLibDir /usr/lib
+#define UsrLibDir Concat3(/usr,/,LibDirName)
 #ifndef AlternateUsrLibDir
 #define AlternateUsrLibDir NO
 #endif
@@ -788,6 +825,9 @@ TCLIBDIR = TclLibDir
 #endif
 #ifndef AppLoadDefs
 #define AppLoadDefs -D__apploaddir__=$(XAPPLOADDIR)
+#endif
+#ifndef LibManDefs
+#define LibManDefs -D__libmansuffix__=$(LIBMANSUFFIX)
 #endif
 #ifndef FileManDefs
 #define FileManDefs -D__filemansuffix__=$(FILEMANSUFFIX)
@@ -948,8 +988,11 @@ TCLIBDIR = TclLibDir
 #ifndef BootstrapCFlags
 #define BootstrapCFlags /**/
 #endif
+#ifndef HasGcc3
+#define HasGcc3 NO
+#endif
 #ifndef HasGcc2
-#define HasGcc2 NO
+#define HasGcc2 HasGcc3
 #endif
 #ifndef HasGcc
 #define HasGcc HasGcc2
@@ -1166,6 +1209,9 @@ TCLIBDIR = TclLibDir
 #define ModuleRanlibCmd RanlibCmd
 #endif
 
+#ifndef HostCcCmd
+#define HostCcCmd cc
+#endif
 #ifndef StandardIncludes	/* for platform-specifics */
 #define StandardIncludes /**/
 #endif
@@ -1209,18 +1255,18 @@ TCLIBDIR = TclLibDir
 #endif
 #endif
 #ifndef LdPreLib
-#if !defined(UseInstalled)
-#if !BuildLibraries && AlternateUsrLibDir
-#define LdPreLib -L$(BUILDLIBDIR) -L$(USRLIBDIR)
-#else
-#define LdPreLib -L$(BUILDLIBDIR)
-#endif
-#else
-#if AlternateUsrLibDir
-#define LdPreLib -L$(USRLIBDIR)
-#else
-#define LdPreLib /**/
-#endif
+# if !defined(UseInstalled)
+#  if !BuildLibraries && AlternateUsrLibDir
+#   define LdPreLib -L$(BUILDLIBDIR) -L$(USRLIBDIR)
+#  else
+#   define LdPreLib -L$(BUILDLIBDIR)
+#  endif
+# else
+# if AlternateUsrLibDir
+#  define LdPreLib -L$(USRLIBDIR)
+# else
+# define LdPreLib /**/
+# endif
 #endif
 #endif
 #ifndef LdPostLib
@@ -1472,6 +1518,59 @@ TCLIBDIR = TclLibDir
 #define FilesToClean *.CKP *.ln *.BAK *.bak *.Osuf core errs ,* *~ *.a .emacs_* tags TAGS make.log MakeOut 
 #endif
 
+#ifdef CrossCompileDir
+# ifndef StripPath
+#  define StripPath(x) `echo x|sed "s%.*/%%"`
+# endif
+# ifndef CrossArCmd
+#  define CrossArCmd Concat3(CrossCompileDir,/,StripPath(ArCmd))
+# endif
+# ifndef CrossCcCmd
+#  define CrossCcCmd Concat3(CrossCompileDir,/,StripPath(CcCmd))
+# endif
+# ifndef CrossAsCmd
+#  define CrossAsCmd Concat3(CrossCompileDir,/,StripPath(AsCmd))
+# endif
+# ifdef HasFortran
+#  ifndef CrossFortranCmd
+#   define CrossFortranCmd Concat3(CrossCompileDir,/,StripPath(FortranCmd))
+#  endif
+# endif
+# ifndef CrossCplusplusCmd
+#  define CrossCplusplusCmd Concat3(CrossCompileDir,/,StripPath(CplusplusCmd))
+# endif
+# ifndef CrossCppCmd
+#  define CrossCppCmd Concat3(CrossCompileDir,/,StripPath(CppCmd))
+# endif
+# ifndef CrossRawCppCmdCmd
+#  define CrossRawCppCmd Concat3(CrossCompileDir,/,StripPath(RawCppCmd))
+# endif
+# ifndef CrossPreProcessCmd
+#  define CrossPreProcessCmd Concat3(CrossCompileDir,/,StripPath(PreProcessCmd))
+# endif
+# ifndef CrossAsCmd
+#  define CrossAsCmd Concat3(CrossCompileDir,/,StripPath(AsCmd))
+# endif
+# ifndef CrossLdCmd
+#  define CrossLdCmd Concat3(CrossCompileDir,/,StripPath(LdCmd))
+# endif
+# ifndef CrossModuleLdCmd
+#  define CrossModuleLdCmd CrossLdCmd
+# endif
+# ifndef CrossLintCmd
+#  define CrossLintCmd Concat3(CrossCompileDir,/,StripPath(LintCmd))
+# endif
+# ifndef CrossRanlibCmd
+#  define CrossRanlibCmd Concat3(CrossCompileDir,/,StripPath(RanlibCmd))
+# endif
+# ifndef CrossModuleCcCmd
+#  define CrossModuleCcCmd Concat3(CrossCompileDir,/,StripPath(ModuleCcCmd))
+# endif
+# ifndef CrossAsCmd
+#  define CrossAsCmd Concat3(CrossCompileDir,/,StripPath(AsCmd))
+# endif
+#endif
+
           PATHSEP = PathSeparator
             SHELL = BourneShell
 
@@ -1484,6 +1583,7 @@ TCLIBDIR = TclLibDir
           REVPATH = RevPathCmd
     EXPORTLISTGEN = ExportListCmd
              RMAN = RmanCmd
+     RMANBASENAME = HostProgramTargetName(rman)
       RMANOPTIONS = RmanOptions
         CONFIGSRC = ConfigSrc
          IMAKESRC = $(CONFIGSRC)/imake
@@ -1511,13 +1611,27 @@ TCLIBDIR = TclLibDir
 #ifdef VarDbDirectory
          VARDBDIR = VarDbDirectory	/* OS location of db/state files */
 #endif
-
+#ifdef CrossCompileDir
+               AR = CrossArCmd
+#else
                AR = ArCmd
+#endif
+XCOMM Nice try but useless: make will inherit BOOTSTRAPCFLAGS 
+XCOMM from  top Makefile
   BOOTSTRAPCFLAGS = BootstrapCFlags	/* set if cpp does not have uniq sym */
+#ifdef CrossCompileDir
+               CC = CrossCcCmd
+               AS = CrossAsCmd
+#else
                CC = CcCmd
                AS = AsCmd
+#endif
 #if HasFortran
+# ifdef CrossCompileDir
+               FC = CrossFortranCmd
+# else
                FC = FortranCmd
+# endif
       FDEBUGFLAGS = FortranDebugFlags
           FCFLAGS = FortranFlags $(FDEBUGFLAGS)
 #endif
@@ -1525,7 +1639,11 @@ TCLIBDIR = TclLibDir
 
 .SUFFIXES: .CCsuf
 
+#ifdef CrossCompileDir
+              CXX = CrossCplusplusCmd
+#else
               CXX = CplusplusCmd
+#endif
           CXXFILT = CplusplusFilt
            CXXLIB = CplusplusLibC
     CXXDEBUGFLAGS = DefaultCplusplusDebugFlags
@@ -1538,26 +1656,35 @@ CXXEXTRA_INCLUDES = CplusplusExtraIncludes
        CXXDEFINES = $(CXXINCLUDES) $(CXXSTD_DEFINES) $(THREADS_CXXDEFINES) $(DEFINES) $(CXXEXTRA_DEFINES)
          CXXFLAGS = $(CXXDEBUGFLAGS) $(CXXOPTIONS) $(THREADS_CXXFLAGS) $(CXXDEFINES)
 #endif
-
-#if !BuildLibraries && AlternateIncRoot
-INSTALLED_INCLUDES = -I$(INCROOT)
-#endif
-
          COMPRESS = CompressCmd
           GZIPCMD = GzipCmd
+#ifdef CrossCompileDir
+              CPP = CrossCppCmd $(STD_CPP_DEFINES)
+           RAWCPP = CrossRawCppCmd $(STD_CPP_OPTIONS)
+    PREPROCESSCMD = CrossPreProcessCmd $(STD_CPP_DEFINES)
+#else
               CPP = CppCmd $(STD_CPP_DEFINES)		/* simple filters */
            RAWCPP = RawCppCmd $(STD_CPP_OPTIONS)
     PREPROCESSCMD = PreProcessCmd $(STD_CPP_DEFINES)	/* prefered; mdep */
+#endif
           INSTALL = InstallCmd
      INSTALLFLAGS = InstallFlags
+#ifdef CrossCompileDir
+               LD = CrossLdCmd
+#else
                LD = LdCmd
+#endif
               LEX = LexCmd
                M4 = M4Cmd
           M4FLAGS = M4Flags
            LEXLIB = LexLib
              YACC = YaccCmd
            CCYACC = CplusplusYaccCmd
+#ifdef CrossCompileDir
+             LINT = CrossLintCmd
+#else
              LINT = LintCmd
+#endif
       LINTLIBFLAG = LintLibFlag
          LINTOPTS = LintOpts
                LN = LnCmd
@@ -1565,7 +1692,11 @@ INSTALLED_INCLUDES = -I$(INCROOT)
                MV = MvCmd
                CP = CpCmd
 #if DoRanlibCmd
+#ifdef CrossCompileDir
+           RANLIB = CrossCompileDir/RanlibCmd
+#else
            RANLIB = RanlibCmd
+#endif
   RANLIBINSTFLAGS = RanlibInstFlags
 #endif
                RM = RmCmd
@@ -1578,7 +1709,7 @@ INSTALLED_INCLUDES = -I$(INCROOT)
   DRIVERMANSUFFIX = DriverManSuffix	/* suffix for driver man pages */
      MANSRCSUFFIX = ManSrcSuffix	/* suffix for man page source */
      MANNEWSUFFIX = ManNewSuffix	/* suffix for preprocessed man source */
-          MANDEFS = AppLoadDefs FileManDefs MiscManDefs DriverManDefs ProjectManDefs $(XORGMANDEFS) $(VENDORMANDEFS)
+          MANDEFS = AppLoadDefs FileManDefs LibManDefs MiscManDefs DriverManDefs ProjectManDefs $(XORGMANDEFS) $(VENDORMANDEFS)
 
    COMPRESSMANCMD = CompressManCmd
 
@@ -1591,16 +1722,28 @@ INSTALLED_INCLUDES = -I$(INCROOT)
              NEQN = NeqnCmd
               COL = ColCmd
          COLFLAGS = ColFlags
+#ifdef CrossCompileDir
+	    MODCC = CrossModuleCcCmd
+#else
             MODCC = ModuleCcCmd
+#endif
            MODCPP = ModuleCppCmd
         MODCFLAGS = ModuleCFlags
             MODAS = ModuleAsCmd
        MODASFLAGS = ModuleAsFlags
+#ifdef CrossCompileDir
+	    MODLD = CrossModuleLdCmd
+#else
             MODLD = ModuleLdCmd
+#endif
        MODLDFLAGS = ModuleLdFlags
 MODLDCOMBINEFLAGS = ModuleLdCombineFlags
             MODAR = ModuleArCmd
+#ifdef CrossCompileDir
+        MODRANLIB = CrossCompileDir/ModuleRanlibCmd
+#else
         MODRANLIB = ModuleRanlibCmd
+#endif
 #if HasLatex
             DVIPS = DvipsCmd
             LATEX = LatexCmd
@@ -1616,6 +1759,9 @@ MODLDCOMBINEFLAGS = ModuleLdCombineFlags
 #if HasTestCenter
            PROOF = ProofCmd
     PROOFOPTIONS = ProofOptions
+#endif
+#if CrossCompiling
+          HOST_CC = HostCcCmd
 #endif
      STD_INCLUDES = StandardIncludes
   STD_CPP_OPTIONS = StandardCppOptions
@@ -1822,6 +1968,11 @@ XCOMM Not sure this belongs here
 #endif
 #include LocalTmplFile
 
+#if !BuildLibraries && AlternateIncRoot
+INSTALLED_INCLUDES = -I$(INCROOT)
+#endif
+
+
 #ifdef FixupLibReferences
 FixupLibReferences()
 #endif
@@ -1945,9 +2096,9 @@ depend::
 #endif /* if subdirectory rules are needed */
 
 #ifndef IHaveSpecialMakefileTarget
-/* "distclean" also removes the Makefile */
+/* "distclean" also removes the Makefile and the depend file */
 distclean::
-	RemoveFile(Makefile)
+	RemoveFiles(Makefile DependFileName)
 #endif
 
 XCOMM ----------------------------------------------------------------------

@@ -24,12 +24,12 @@
  * Authors:
  *    Keith Whitwell <keithw@valinux.com>
  */
-/* $XFree86: xc/lib/GL/mesa/src/drv/mga/mgapixel.h,v 1.3 2001/04/10 16:07:51 dawes Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/mga/mgapixel.h,v 1.4 2002/02/22 21:33:07 dawes Exp $ */
 
 #ifndef MGA_PIXELS_H
 #define MGA_PIXELS_H
 
-#include "types.h"
+#include "mtypes.h"
 
 extern void mgaDDInitPixelFuncs( GLcontext *ctx );
 

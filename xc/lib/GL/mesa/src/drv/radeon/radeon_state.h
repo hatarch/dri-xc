@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/radeon/radeon_state.h,v 1.1 2001/01/08 01:07:28 martin Exp $ */
+/* $XFree86: xc/lib/GL/mesa/src/drv/radeon/radeon_state.h,v 1.3 2002/09/16 18:05:20 eich Exp $ */
 /**************************************************************************
 
 Copyright 2000, 2001 ATI Technologies Inc., Ontario, Canada, and
@@ -41,15 +41,23 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "radeon_context.h"
 
-extern void radeonDDInitState( radeonContextPtr rmesa );
-extern void radeonDDInitStateFuncs( GLcontext *ctx );
-
-extern void radeonDDUpdateState( GLcontext *ctx );
-extern void radeonDDUpdateHWState( GLcontext *ctx );
+extern void radeonInitState( radeonContextPtr rmesa );
+extern void radeonInitStateFuncs( GLcontext *ctx );
 
 extern void radeonUpdateWindow( GLcontext *ctx );
+extern void radeonSetCliprects( radeonContextPtr rmesa, GLenum mode );
+extern void radeonUpdateViewportOffset( GLcontext *ctx );
 
-extern void radeonEmitHwStateLocked( radeonContextPtr rmesa );
+extern void radeonPrintDirty( const char *msg, GLuint state );
+
+
+extern void radeonFallback( GLcontext *ctx, GLuint bit, GLboolean mode );
+#define FALLBACK( rmesa, bit, mode ) do {				\
+   if ( 0 ) fprintf( stderr, "FALLBACK in %s: #%d=%d\n",__FUNCTION__,	\
+		     bit, mode );					\
+   radeonFallback( rmesa->glCtx, bit, mode );				\
+} while (0)
+
 
 #endif
 #endif

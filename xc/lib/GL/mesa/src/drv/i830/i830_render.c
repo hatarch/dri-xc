@@ -1,5 +1,3 @@
-/* $Id$ */
-
 /*
  * Intel i810 DRI driver for Mesa 3.5
  *
@@ -28,7 +26,7 @@
  * Adapted for use on the I830:
  *    Jeff Hartmann <jhartmann@2d3d.com>
  */
-
+/* $XFree86: xc/lib/GL/mesa/src/drv/i830/i830_render.c,v 1.1 2002/09/09 19:18:48 dawes Exp $ */
 
 /*
  * Render unclipped vertex buffers by emitting vertices directly to
