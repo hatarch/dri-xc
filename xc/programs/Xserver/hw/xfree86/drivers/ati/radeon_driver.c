@@ -4405,6 +4405,7 @@ Bool RADEONSwitchMode(int scrnIndex, DisplayModePtr mode, int flags)
 {
     ScrnInfoPtr   pScrn       = xf86Screens[scrnIndex];
     RADEONInfoPtr info        = RADEONPTR(pScrn);
+    unsigned char *RADEONMMIO = info->MMIO;
 
     /* when switch mode in dual-head setup, this function will be called
        separately for each screen (depending on which screen the cursor is
@@ -4414,6 +4415,7 @@ Bool RADEONSwitchMode(int scrnIndex, DisplayModePtr mode, int flags)
        So we set the flag for RADEONRestoreMode here. */
     info->SwitchingMode = TRUE;
     return RADEONModeInit(xf86Screens[scrnIndex], mode);
+    OUTREG( RADEON_GEN_INT_CNTL, info->gen_int_cntl );
     info->SwitchingMode = FALSE;
 }
 
