@@ -276,6 +276,11 @@ tdfxDDTexEnv(GLcontext * ctx, GLenum target, GLenum pname,
             fprintf(stderr, "fxmesa: texenv(%x)\n", pname);
     }
 
+    /* XXX this is a bit of a hack to force the Glide texture
+     * state to be updated.
+     */
+    fxMesa->TexState.EnvMode[ctx->Texture.CurrentUnit]  = 0;
+
     fxMesa->new_state |= TDFX_NEW_TEXTURE;
 }
 
