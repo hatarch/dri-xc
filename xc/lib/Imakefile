@@ -32,6 +32,10 @@ XKBUILIBDIR = xkbui
 THRSTUBLIBDIR = XThrStub
 #endif
 
+#if BuildXIElib
+XIELIBDIR = XIE
+#endif
+
 #if BuildScreenSaverLibrary
 SSLIBDIR = Xss
 #endif
@@ -118,17 +122,18 @@ FONTCACHELIBDIR = Xfontcache
 
 FONTSUBDIR = font
 
-#if !BuildServersOnly
+#if BuildLibraries
 LINTSUBDIRS = Xau Xdmcp $(THRSTUBLIBDIR) X11 oldX ICE SM Xext Xt \
 	     $(SSLIBDIR) $(XF86MISCLIBDIR) $(XF86VMLIBDIR) $(XF86DGALIBDIR) \
-	     $(XF86RUSHLIBDIR) Xmu Xpm Xaw $(XAW6LIBDIR) XIE Xi Xtst FS \
+	     $(XF86RUSHLIBDIR) Xmu Xpm Xaw $(XAW6LIBDIR) $(XIELIBDIR) Xi \
+	     Xtst FS \
 	     PEX5 $(XKBLIBDIR) $(XKBUILIBDIR) $(LBXUTILDIR) $(XALIBDIR) \
 	     Xp $(XVLIBDIR) $(GLXLIBDIR) $(GLULIBDIR) $(GLWLIBDIR) \
 	     $(DPSLIBDIR) $(DPSTKLIBDIR) $(PSRESLIBDIR) $(XINERAMADIR) \
 	     $(ZLIBDIR) $(REGEXDIR) $(RENDERLIBDIR) $(FREETYPE2LIBDIR) \
 	     $(XFTLIBDIR)
 #else
-#if XnestServer || BuildGLXLibrary || BuildClients || BuildXFree86ConfigTools
+#if XnestServer || BuildGLXLibrary
 XEXTDIR = Xext
 #endif
 

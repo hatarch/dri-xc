@@ -85,6 +85,9 @@ VENDORMANVERSION = XVendorManVersionString
 #ifndef BuildDocs
 #define BuildDocs		!BuildServersOnly
 #endif
+#ifndef BuildLibraries
+#define BuildLibraries		(!BuildServersOnly || BuildClients)
+#endif
 #ifndef BuildFontServer
 #define BuildFontServer		YES
 #endif
@@ -214,7 +217,7 @@ VENDORMANVERSION = XVendorManVersionString
 #endif
 #endif
 #ifndef BuildXIElib
-#define BuildXIElib		BuildXIE
+#define BuildXIElib		(BuildXIE && !BuildServersOnly)
 #endif
 #ifndef BuildXKB
 #define BuildXKB		YES
@@ -2370,7 +2373,7 @@ ProjectUnsharedLibReferences(XFT,Xft,$(XFTLIBSRC),XBuildLibDir)
 #define LdLibraryPath LD_LIBRARY_PATH
 #endif
 
-#ifdef BuildXKBlib
+#if BuildXKBlib
     XKBFILELIBSRC = $(LIBSRC)/xkbfile
 ProjectUnsharedLibReferences(XKBFILE,xkbfile,$(XKBFILELIBSRC),XBuildLibDir)
 #ifndef XkbClientDepLibs
@@ -2402,7 +2405,7 @@ ProjectUnsharedLibReferences(XKBFILE,xkbfile,$(XKBFILELIBSRC),XBuildLibDir)
 #endif
 #endif /* BuildXKBlib */
 
-#ifdef BuildXKBuilib
+#if BuildXKBuilib
     XKBUILIBSRC = $(LIBSRC)/xkbui
 ProjectUnsharedLibReferences(XKBUI,xkbui,$(XKBUILIBSRC),XBuildLibDir)
 #ifndef XkbuiLibs
