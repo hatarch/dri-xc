@@ -251,7 +251,7 @@ extern r128ContextPtr r128MakeCurrent( r128ContextPtr oldCtx,
 #include <endian.h>
 
 #if __BYTE_ORDER == __LITTLE_ENDIAN
-#define LE32_OUT( x, x )	do { x = y; } while (0)
+#define LE32_OUT( x, y )	do { x = y; } while (0)
 #define LE32_OUT_FLOAT( x, y )	do { *(GLfloat *)&(x) = y; } while (0)
 #else
 #include <byteswap.h>

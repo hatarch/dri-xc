@@ -573,13 +573,8 @@ static void r128ConvertTexture16bpp( CARD32 *dst,
       for ( i = 0 ; i < height ; i++ ) {
 	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 4;
 	 for ( j = width >> 1 ; j ; j-- ) {
-#if __BYTE_ORDER == __BIG_ENDIAN
-	    *dst++ = ((R128PACKCOLOR4444( src[4], src[5], src[6], src[7] )) |
-		      (R128PACKCOLOR4444( src[0], src[1], src[2], src[3] ) << 16));
-#else
-	    *dst++ = ((R128PACKCOLOR4444( src[0], src[1], src[2], src[3] )) |
-		      (R128PACKCOLOR4444( src[4], src[5], src[6], src[7] ) << 16));
-#endif
+	    *dst++ = R128PACKCOLORS4444( src[0], src[1], src[2], src[3],
+					 src[4], src[5], src[6], src[7] );
 	    src += 8;
 	 }
       }
@@ -589,13 +584,8 @@ static void r128ConvertTexture16bpp( CARD32 *dst,
       for ( i = 0 ; i < height ; i++ ) {
 	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 3;
 	 for ( j = width >> 1 ; j ; j-- ) {
-#if __BYTE_ORDER == __BIG_ENDIAN
-	    *dst++ = ((R128PACKCOLOR565( src[3], src[4], src[5] )) |
-		      (R128PACKCOLOR565( src[0], src[1], src[2] ) << 16));
-#else
-	    *dst++ = ((R128PACKCOLOR565( src[0], src[1], src[2] )) |
-		      (R128PACKCOLOR565( src[3], src[4], src[5] ) << 16));
-#endif
+	    *dst++ = R128PACKCOLORS565( src[0], src[1], src[2],
+					src[3], src[4], src[5] );
 	    src += 6;
 	 }
       }
@@ -605,13 +595,8 @@ static void r128ConvertTexture16bpp( CARD32 *dst,
       for ( i = 0 ; i < height ; i++ ) {
 	 src = (CARD8 *)image->Data + ((y + i) * pitch + x);
 	 for ( j = width >> 1 ; j ; j-- ) {
-#if __BYTE_ORDER == __BIG_ENDIAN
-	    *dst++ = ((R128PACKCOLOR4444( 0xff, 0xff, 0xff, src[1] )) |
-		      (R128PACKCOLOR4444( 0xff, 0xff, 0xff, src[0] ) << 16));
-#else
-	    *dst++ = ((R128PACKCOLOR4444( 0xff, 0xff, 0xff, src[0] )) |
-		      (R128PACKCOLOR4444( 0xff, 0xff, 0xff, src[1] ) << 16));
-#endif
+	    *dst++ = R128PACKCOLORS4444( 0xff, 0xff, 0xff, src[0],
+					 0xff, 0xff, 0xff, src[1] );
 	    src += 2;
 	 }
       }
@@ -621,13 +606,8 @@ static void r128ConvertTexture16bpp( CARD32 *dst,
       for ( i = 0 ; i < height ; i++ ) {
 	 src = (CARD8 *)image->Data + ((y + i) * pitch + x) * 2;
 	 for ( j = width >> 1 ; j ; j-- ) {
-#if __BYTE_ORDER == __BIG_ENDIAN
-	    *dst++ = ((R128PACKCOLOR4444( src[2], src[2], src[2], src[3] )) |
-		      (R128PACKCOLOR4444( src[0], src[0], src[0], src[1] ) << 16));
-#else
-	    *dst++ = ((R128PACKCOLOR4444( src[0], src[0], src[0], src[1] )) |
-		      (R128PACKCOLOR4444( src[2], src[2], src[2], src[3] ) << 16));
-#endif
+	    *dst++ = R128PACKCOLORS4444( src[0], src[0], src[0], src[1],
+					 src[2], src[2], src[2], src[3] );
 	    src += 4;
 	 }
       }
