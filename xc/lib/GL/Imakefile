@@ -3,7 +3,13 @@ XCOMM $XFree86: xc/lib/GL/Imakefile,v 1.16 2000/03/02 16:07:30 martin Exp $
 #include <Threads.tmpl>
 
 #define IHaveSubdirs
+
+#ifdef AlphaArchitecture
+XCOMM Ensure floating point precision, we do get FP exceptions without this.
+#define PassCDebugFlags CDEBUGFLAGS="$(CDEBUGFLAGS) -mieee"
+#else
 #define PassCDebugFlags
+#endif
 
 #define DoNormalLib NormalLibGlx
 #define DoSharedLib SharedLibGlx
@@ -45,6 +51,7 @@ REQUIREDLIBS = SharedGLReqs
     DRMPOBJS = dri/drm/profiled/?*.o
     DRMDONES = dri/drm/DONE
 
+    MESAOBJS = mesa/src/?*.o
 #ifdef i386Architecture
     ASM_OBJS =  mesa/src/X86/common_x86asm.o \
 		mesa/src/X86/mmx_blend.o \
@@ -77,9 +84,9 @@ REQUIREDLIBS = SharedGLReqs
 		mesa/src/X86/vertex_katmai.o
 #endif
 
+    MESAOBJS = mesa/src/?*.o mesa/src/X86/?*.o
 #endif
 
-    MESAOBJS = mesa/src/?*.o mesa/src/X86/?*.o
    MESAUOBJS = mesa/src/unshared/?*.o mesa/src/X86/unshared/?*.o $(ASM_OBJS)
    MESADOBJS = mesa/src/debugger/?*.o mesa/src/X86/debugger/?*.o $(ASM_OBJS)
    MESAPOBJS = mesa/src/profiled/?*.o mesa/src/X86/profiled/?*.o $(ASM_OBJS)
