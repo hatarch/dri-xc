@@ -1176,7 +1176,17 @@ write_R8G8B8A8_mono_pixels(const GLcontext *ctx,
                            GLuint n, const GLint x[], const GLint y[],
                            const GLubyte mask[])
 {
+  fxMesaContext fxMesa = (fxMesaContext)ctx->DriverCtx; 
+  GLuint i;
+  GLuint color = fxMesa->color;
+  for (i = 0; i < n; i++) {
+    if (mask[i]) {
+      write_R8G8B8A8_rgba_span(ctx, 1, x[i], y[i],
+                               (const GLubyte (*)[4]) &color, mask + i);
+    }
+  }
 }
+
 
 
 static void
@@ -1184,6 +1194,12 @@ read_R8G8B8A8_pixels(const GLcontext *ctx,
                      GLuint n, const GLint x[], const GLint y[],
                      GLubyte rgba[][4], const GLubyte mask[])
 {
+  GLuint i;
+  for (i = 0; i < n; i++) {
+    if (mask[i]) {
+      read_R8G8B8A8_span(ctx, 1, x[i], y[i], rgba + i);
+    }
+  }
   printf("read_R8G8B8A8_pixels %d\n", n);
 }
 
