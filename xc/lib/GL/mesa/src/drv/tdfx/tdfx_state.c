@@ -72,7 +72,8 @@ static void tdfxUpdateAlphaMode( GLcontext *ctx )
       func = GR_CMP_ALWAYS;
    }
 
-   if ( ctx->Color.BlendEnabled ) {
+   if ( ctx->Color.BlendEnabled
+        && (fxMesa->Fallback & TDFX_FALLBACK_BLEND) == 0 ) {
       switch ( ctx->Color.BlendSrcRGB ) {
       case GL_ZERO:
 	 srcRGB = GR_BLEND_ZERO;
@@ -113,25 +114,25 @@ static void tdfxUpdateAlphaMode( GLcontext *ctx )
 	 srcA = GR_BLEND_ONE;
 	 break;
       case GL_DST_COLOR:
-	 srcA = GR_BLEND_DST_ALPHA;
+	 srcA = GR_BLEND_DST_ALPHA;  /* Napalm only */
 	 break;
       case GL_ONE_MINUS_DST_COLOR:
-	 srcA = GR_BLEND_ONE_MINUS_DST_ALPHA;
+	 srcA = GR_BLEND_ONE_MINUS_DST_ALPHA;  /* Napalm only */
 	 break;
       case GL_SRC_ALPHA:
-	 srcA = GR_BLEND_SRC_ALPHA;
+	 srcA = GR_BLEND_SRC_ALPHA;  /* Napalm only */
 	 break;
       case GL_ONE_MINUS_SRC_ALPHA:
-	 srcA = GR_BLEND_ONE_MINUS_SRC_ALPHA;
+	 srcA = GR_BLEND_ONE_MINUS_SRC_ALPHA;  /* Napalm only */
 	 break;
       case GL_DST_ALPHA:
-	 srcA = GR_BLEND_DST_ALPHA;
+	 srcA = GR_BLEND_DST_ALPHA;  /* Napalm only */
 	 break;
       case GL_ONE_MINUS_DST_ALPHA:
-	 srcA = GR_BLEND_ONE_MINUS_DST_ALPHA;
+	 srcA = GR_BLEND_ONE_MINUS_DST_ALPHA;  /* Napalm only */
 	 break;
       case GL_SRC_ALPHA_SATURATE:
-	 srcA = GR_BLEND_ALPHA_SATURATE;
+         srcA = GR_BLEND_ONE;
 	 break;
       default:
 	 srcA = GR_BLEND_ONE;
@@ -174,22 +175,22 @@ static void tdfxUpdateAlphaMode( GLcontext *ctx )
 	 dstA = GR_BLEND_ONE;
 	 break;
       case GL_SRC_COLOR:
-	 dstA = GR_BLEND_SRC_ALPHA;
+	 dstA = GR_BLEND_SRC_ALPHA;  /* Napalm only */
 	 break;
       case GL_ONE_MINUS_SRC_COLOR:
-	 dstA = GR_BLEND_ONE_MINUS_SRC_ALPHA;
+	 dstA = GR_BLEND_ONE_MINUS_SRC_ALPHA;  /* Napalm only */
 	 break;
       case GL_SRC_ALPHA:
-	 dstA = GR_BLEND_SRC_ALPHA;
+	 dstA = GR_BLEND_SRC_ALPHA;  /* Napalm only */
 	 break;
       case GL_ONE_MINUS_SRC_ALPHA:
-	 dstA = GR_BLEND_ONE_MINUS_SRC_ALPHA;
+	 dstA = GR_BLEND_ONE_MINUS_SRC_ALPHA;  /* Napalm only */
 	 break;
       case GL_DST_ALPHA:
-	 dstA = GR_BLEND_DST_ALPHA;
+	 dstA = GR_BLEND_DST_ALPHA;  /* Napalm only */
 	 break;
       case GL_ONE_MINUS_DST_ALPHA:
-	 dstA = GR_BLEND_ONE_MINUS_DST_ALPHA;
+	 dstA = GR_BLEND_ONE_MINUS_DST_ALPHA;  /* Napalm only */
 	 break;
       default:
 	 dstA = GR_BLEND_ZERO;
@@ -246,6 +247,36 @@ static void tdfxDDBlendFunc( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
 
    FLUSH_BATCH( fxMesa );
    fxMesa->new_state |= TDFX_NEW_ALPHA;
+
+   fxMesa->Fallback &= ~TDFX_FALLBACK_BLEND;
+
+#if 0
+   /* Ugh, it seems that we'd have to implement a _lot_ of blend modes in
+    * software if we want to pass the conformance tests!
+    */
+   if ((ctx->Color.BlendSrcRGB == GL_DST_COLOR &&
+        ctx->Color.BlendDstRGB == GL_SRC_ALPHA) ||
+       (ctx->Color.BlendSrcRGB == GL_SRC_ALPHA &&
+        ctx->Color.BlendDstRGB == GL_SRC_ALPHA) ||
+       (ctx->Color.BlendSrcRGB == GL_SRC_ALPHA &&
+        ctx->Color.BlendDstRGB == GL_ONE_MINUS_DST_ALPHA)) {
+      fxMesa->Fallback |= TDFX_FALLBACK_BLEND;
+   }
+   else if (ctx->Color.BlendSrcRGB == GL_ZERO ||
+            ctx->Color.BlendSrcRGB == GL_ONE ||
+            ctx->Color.BlendDstRGB == GL_ZERO ||
+            ctx->Color.BlendDstRGB == GL_ONE) {
+      fxMesa->Fallback |= TDFX_FALLBACK_BLEND;
+   }
+#endif
+
+   if (!TDFX_IS_NAPALM(fxMesa)) {
+      /* Can't do these on Voodoo3 or earlier */
+      if ((ctx->Color.BlendSrcA != GL_ZERO && ctx->Color.BlendSrcA != GL_ONE)||
+          (ctx->Color.BlendDstA != GL_ZERO && ctx->Color.BlendDstA != GL_ONE)){
+         fxMesa->Fallback |= TDFX_FALLBACK_BLEND;
+      }
+   }
 }
 
 static void tdfxDDBlendFuncSeparate( GLcontext *ctx,
