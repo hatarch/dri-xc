@@ -652,7 +652,12 @@ static void *driMesaCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
 					  config->depthSize,
 					  config->stencilSize,
 					  config->accumRedSize,
-					  config->level);
+					  config->accumGreenSize,
+					  config->accumBlueSize,
+					  config->accumAlphaSize,
+                                          0, /* num samples */
+					  config->level,
+                                          GLX_NONE_EXT /* caveat */);
 	if (!psp->visuals[i].xm_vis) {
 	    /* Free the visuals so far created */
 	    while (--i >= 0) {

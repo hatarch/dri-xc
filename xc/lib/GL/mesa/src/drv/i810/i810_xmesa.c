@@ -222,8 +222,13 @@ XMesaVisual XMesaCreateVisual(XMesaDisplay *display,
 			      GLboolean ximage_flag,
 			      GLint depth_size,
 			      GLint stencil_size,
-			      GLint accum_size,
-			      GLint level)
+                              GLint accum_red_size,
+                              GLint accum_green_size,
+                              GLint accum_blue_size,
+                              GLint accum_alpha_size,
+                              GLint num_samples,
+                              GLint level,
+                              GLint visualCaveat )
 {
    XMesaVisual v;
 
@@ -242,24 +247,35 @@ XMesaVisual XMesaCreateVisual(XMesaDisplay *display,
 
    v->display = display;
    v->level = level;
-   v->gl_visual = gl_create_visual(rgb_flag, GL_FALSE, db_flag, stereo_flag,
-				   depth_size, stencil_size, accum_size, 0,
-				   count_bits(visinfo->red_mask),
-				   count_bits(visinfo->green_mask),
-				   count_bits(visinfo->blue_mask),
-				   GL_FALSE);
+   v->VisualCaveat = visualCaveat;
+   v->gl_visual = _mesa_create_visual(rgb_flag,
+                                      GL_FALSE,  /* alpha flag */
+                                      db_flag,
+                                      stereo_flag,
+                                      count_bits(visinfo->red_mask),
+                                      count_bits(visinfo->green_mask),
+                                      count_bits(visinfo->blue_mask),
+                                      0, /* alpha bits */
+                                      0, /* index bits */
+                                      depth_size,
+                                      stencil_size,
+                                      accum_red_size,
+                                      accum_green_size,
+                                      accum_blue_size,
+                                      accum_alpha_size,
+                                      0 /* num samples */ );
    if (!v->gl_visual) {
       Xfree(v->visinfo);
       Xfree(v);
       return NULL;
    }
-  
-   return v;
+   else
+      return v;
 }
 
 void XMesaDestroyVisual(XMesaVisual v)
 {
-   Xfree(v->gl_visual);
+   _mesa_destroy_visual(v->gl_visual);
    Xfree(v->visinfo);
    Xfree(v);
 }
@@ -331,7 +347,7 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
    imesa->glBuffer = gl_create_framebuffer(v->gl_visual,
 					   GL_FALSE,
 					   v->gl_visual->StencilBits > 0,
-					   v->gl_visual->AccumBits > 0,
+					   v->gl_visual->AccumRedBits > 0,
 					   v->gl_visual->AlphaBits > 0);
 
 
