@@ -14,10 +14,17 @@
    __DRIscreenPrivate *sPriv = mmesa->driScreen;	\
    GLuint pitch = mgaScreen->frontPitch;		\
    GLuint height = dPriv->h;				\
+   char *read_buf = (char *)(sPriv->pFB +		\
+			mmesa->readOffset +		\
+			dPriv->x * 2 +			\
+			dPriv->y * pitch);              \
    char *buf = (char *)(sPriv->pFB +			\
 			mmesa->drawOffset +		\
 			dPriv->x * 2 +			\
-			dPriv->y * pitch)
+			dPriv->y * pitch);              \
+   GLushort p = MGA_CONTEXT( ctx )->MonoColor;          \
+   (void) read_buf; (void) buf; (void) p
+   
 
 
 #define LOCAL_DEPTH_VARS				\
@@ -26,17 +33,12 @@
    __DRIscreenPrivate *sPriv = mmesa->driScreen;	\
    GLuint pitch = mgaScreen->frontPitch;		\
    GLuint height = dPriv->h;				\
-   GLfloat scale = 1.0/DEPTH_SCALE;			\
-   GLfloat iscale = DEPTH_SCALE;			\
    char *buf = (char *)(sPriv->pFB +			\
 			mgaScreen->depthOffset +	\
 			dPriv->x * 2 +			\
-			dPriv->y * pitch);              \
-   (void) iscale ; (void) scale
+			dPriv->y * pitch)
 
-
-#define INIT_MONO_PIXEL(p) \
-   GLushort p = MGA_CONTEXT( ctx )->MonoColor;
+#define INIT_MONO_PIXEL(p) 
 
 #define CLIPPIXEL(_x,_y) (_x >= minx && _x <= maxx && \
 			  _y >= miny && _y <= maxy)
@@ -92,7 +94,7 @@
 
 #define READ_RGBA( rgba, _x, _y )			\
 do {							\
-   GLushort p = *(GLushort *)(buf + _x*2 + _y*pitch);	\
+   GLushort p = *(GLushort *)(read_buf + _x*2 + _y*pitch);	\
    rgba[0] = (p >> 8) & 0xf8;				\
    rgba[1] = (p >> 3) & 0xfc;				\
    rgba[2] = (p << 3) & 0xf8;				\
@@ -116,7 +118,7 @@ do {							\
 
 #define READ_RGBA( rgba, _x, _y )			\
 do {							\
-   GLushort p = *(GLushort *)(buf + _x*2 + _y*pitch);	\
+   GLushort p = *(GLushort *)(read_buf + _x*2 + _y*pitch);	\
    rgba[0] = (p >> 7) & 0xf8;				\
    rgba[1] = (p >> 3) & 0xf8;				\
    rgba[2] = (p << 3) & 0xf8;				\
@@ -131,10 +133,10 @@ do {							\
 /* 16 bit depthbuffer functions.
  */
 #define WRITE_DEPTH( _x, _y, d )  \
-   *(GLdepth *)(buf + _x*2 + _y*pitch)  = d * scale;
+   *(GLdepth *)(buf + _x*2 + _y*pitch)  = d;
 
 #define READ_DEPTH( d, _x, _y )			\
-   d = *(GLdepth *)(buf + _x*2 + _y*pitch) * iscale;	
+   d = *(GLdepth *)(buf + _x*2 + _y*pitch);	
 
 #define TAG(x) mga##x##_16
 #include "depthtmp.h"

@@ -646,6 +646,9 @@ void mgaDDUpdateState( GLcontext *ctx )
     */
    if (mmesa->new_state & MGA_NEW_TEXTURE)
       mgaDDUpdateHwState( ctx );
+
+   if (0) fprintf(stderr, "fallback %x indirect %x\n", mmesa->Fallback, 
+		  mmesa->IndirectTriangles);
    
    if (!mmesa->Fallback) {
       ctx->IndirectTriangles &= ~DD_SW_RASTERIZE;
@@ -668,8 +671,12 @@ void mgaInitState( mgaContextPtr mmesa )
    if (ctx->Color.DriverDrawBuffer == GL_BACK_LEFT) {
       mmesa->draw_buffer = MGA_BACK;
       mmesa->read_buffer = MGA_BACK;
+      mmesa->drawOffset = mmesa->mgaScreen->backOffset;
+      mmesa->readOffset = mmesa->mgaScreen->backOffset;
       mmesa->Setup[MGA_CTXREG_DSTORG] = mgaScreen->backOffset;
    } else {
+      mmesa->drawOffset = mmesa->mgaScreen->frontOffset;
+      mmesa->readOffset = mmesa->mgaScreen->frontOffset;
       mmesa->draw_buffer = MGA_FRONT;
       mmesa->read_buffer = MGA_FRONT;
       mmesa->Setup[MGA_CTXREG_DSTORG] = mgaScreen->frontOffset;

@@ -726,7 +726,7 @@ int mgaUploadTexImages( mgaContextPtr mmesa, mgaTextureObjectPtr t )
 		mgaWaitAgeLocked( mmesa, mmesa->dirtyAge );
 
 	if (t->dirty_images) {
-		if (MGA_DEBUG&DEBUG_VERBOSE_LRU)
+/*  		if (MGA_DEBUG&DEBUG_VERBOSE_LRU) */
 			fprintf(stderr, "*");
 
 		for (i = 0 ; i <= t->lastLevel ; i++)
