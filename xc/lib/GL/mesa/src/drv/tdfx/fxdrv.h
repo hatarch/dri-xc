@@ -443,7 +443,6 @@ struct tfxMesaVertexBuffer
 #define FX_CONTEXT(ctx) ((fxMesaContext)((ctx)->DriverCtx))
 #define FX_TEXTURE_DATA(t) fxTMGetTexInfo((t)->Current)
 
-
 #if !defined(FX_PXCONV_TABULAR) \
     && !defined(FX_PXCONV_APPROXIMATION) \
     && !defined(FX_PXCONV_EXACT)
@@ -490,13 +489,13 @@ extern GLubyte FX_PixelToBArray[0x10000];
 #elif	defined(FX_PXCONV_EXACT)
 #define FX_PixelToR(fxMesa, v) \
     ((((fxMesa)->bgrOrder \
-        ? FX_PXCONV_INT_FIELD(v, 5,  0)
+        ? FX_PXCONV_INT_FIELD(v, 5,  0) \
         : FX_PXCONV_INT_FIELD(v, 5, 11)) * 8 * 255) / 0xF8)
 #define FX_PixelToG(fxMesa, v) \
      ((FX_PXCONV_INT_FIELD(v, 6, 5) * 4 * 255) / 0xFC)
 #define FX_PixelToB(fxMesa, v) \
     ((((fxMesa)->bgrOrder \
-        ? FX_PXCONV_INT_FIELD(v, 5, 11)
+        ? FX_PXCONV_INT_FIELD(v, 5, 11) \
         : FX_PXCONV_INT_FIELD(v, 5,  0)) * 8 * 255) / 0xF8)
 #else
 #error	Need to define pixel a conversion method.
