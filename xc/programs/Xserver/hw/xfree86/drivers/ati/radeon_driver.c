@@ -2990,7 +2990,7 @@ static Bool RADEONPreInitDRI(ScrnInfoPtr pScrn)
 
 	if ((info->allowPageFlip = xf86ReturnOptValBool(info->Options,
 							OPTION_PAGE_FLIP,
-							TRUE))) {
+							FALSE))) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 		       "Page flipping enabled\n");
 	} else {
