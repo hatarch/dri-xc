@@ -248,8 +248,6 @@ static void r200BlendFuncSeparate( GLcontext *ctx,
 static void r200DepthFunc( GLcontext *ctx, GLenum func )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
-
-   return;
    
    R200_STATECHANGE( rmesa, ctx );
    rmesa->hw.ctx.cmd[CTX_RB3D_ZSTENCILCNTL] &= ~R200_Z_TEST_MASK;

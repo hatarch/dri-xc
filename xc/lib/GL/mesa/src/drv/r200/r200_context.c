@@ -433,19 +433,19 @@ r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
 #if DO_DEBUG
    if (getenv("R200_DEBUG"))
       add_debug_flags( getenv("R200_DEBUG") );
-   add_debug_flags("ioctl,state,sanity,verbose");
+/*    add_debug_flags("ioctl,state,sanity,verbose"); */
 #endif
 
    if (getenv("R200_NO_RAST")) {
       fprintf(stderr, "disabling 3D acceleration\n");
       FALLBACK(rmesa, R200_FALLBACK_DISABLE, 1); 
    }
-   else if (getenv("R200_NO_TCL")) {
+   else if (1 || getenv("R200_NO_TCL")) {
       fprintf(stderr, "disabling TCL support\n");
       TCL_FALLBACK(rmesa->glCtx, R200_TCL_FALLBACK_TCL_DISABLE, 1); 
    }
    else {
-      if (1 || !getenv("R200_NO_VTXFMT"))
+      if (!getenv("R200_NO_VTXFMT"))
 	 r200VtxfmtInit( ctx );
 
       _tnl_need_dlist_norm_lengths( ctx, GL_FALSE );

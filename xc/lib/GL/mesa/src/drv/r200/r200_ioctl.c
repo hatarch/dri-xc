@@ -330,7 +330,8 @@ static int r200FlushCmdBufLocked( r200ContextPtr rmesa,
 			  DRM_RADEON_CMDBUF,
 			  &cmd, sizeof(cmd) );
 
-   fprintf(stderr, "drmCommandWrite: %d\n", ret);
+   if (ret)
+      fprintf(stderr, "drmCommandWrite: %d\n", ret);
 
  out:
    rmesa->store.primnr = 0;
