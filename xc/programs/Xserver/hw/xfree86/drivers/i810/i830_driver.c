@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i830_driver.c,v 1.7 2002/01/08 18:59:29 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i830_driver.c,v 1.11 2002/05/10 12:57:01 alanh Exp $ */
 /**************************************************************************
 
 Copyright 2001 VA Linux Systems Inc., Fremont, California.
@@ -111,17 +111,20 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "dri.h"
 #endif
 
+#define BDG845G_WORKAROUND
 #define BIT(x) (1 << (x))
 #define MAX(a,b) ((a) > (b) ? (a) : (b))
 #define NB_OF(x) (sizeof (x) / sizeof (*x))
 
 static SymTabRec I830BIOSChipsets[] = {
    { PCI_CHIP_I830_M,	  "i830"},
+   { PCI_CHIP_845_G,      "845G"},
    { -1, NULL }
 };
 
 static PciChipsets I830BIOSPciChipsets[] = {
    { PCI_CHIP_I830_M,	  PCI_CHIP_I830_M,	       RES_SHARED_VGA },
+   { PCI_CHIP_845_G,      PCI_CHIP_845_G,          RES_SHARED_VGA},
    { -1, -1, RES_UNDEFINED }
 };
 
@@ -491,15 +494,15 @@ static int I830DetectMemory (ScrnInfoPtr pScrn)
    switch (gmch_ctrl & I830_GMCH_GMS_MASK)
 	 {
 	  case I830_GMCH_GMS_STOLEN_512:
-		memsize = KB (512);
+		memsize = KB(512) - KB(132);
 		xf86DrvMsg (pScrn->scrnIndex,X_INFO,"detected %dK stolen memory.\n",memsize / 1024);
 		break;
 	  case I830_GMCH_GMS_STOLEN_1024:
-		memsize = MB (1);
+		memsize = MB(1) - KB(132);
 		xf86DrvMsg (pScrn->scrnIndex,X_INFO,"detected %dK stolen memory.\n",memsize / 1024);
 		break;
 	  case I830_GMCH_GMS_STOLEN_8192:
-		memsize = MB (8);
+		memsize = MB(8) - KB(132);
 		xf86DrvMsg (pScrn->scrnIndex,X_INFO,"detected %dK stolen memory.\n",memsize / 1024);
 		break;
 	  case I830_GMCH_GMS_LOCAL:
@@ -767,7 +770,8 @@ Bool I830BIOSPreInit (ScrnInfoPtr pScrn,int flags)
    /* Load vbe module */
    if((pVbeModule = xf86LoadSubModule(pScrn, "vbe")) == NULL) return FALSE;
    xf86LoaderReqSymLists(I810vbeSymbols, NULL);
-   if((pVbe = VBEInit(pVesa->pInt, pVesa->pEnt->index)) == NULL) return FALSE;
+   if((pVbe = VBEInit(pVesa->pInt, pVesa->pEnt->index)) == NULL)
+       return FALSE;
 
    /* Load ddc module */
    if((pDDCModule = xf86LoadSubModule(pScrn, "ddc")) == NULL) return FALSE;
@@ -1172,132 +1176,73 @@ Bool I830BIOSPreInit (ScrnInfoPtr pScrn,int flags)
    return TRUE;
 }
 
-/*
- * Just adapted from the std* functions in vgaHW.c
- */
-
-static void
-WriteAttr(int index, int value)
-{
-   CARD8 tmp;
-
-   tmp = inb(VGA_IOBASE_COLOR + VGA_IN_STAT_1_OFFSET);
-
-   index |= 0x20;
-   outb(VGA_ATTR_INDEX, index);
-   outb(VGA_ATTR_DATA_W, value);
-}
-
-static int
-ReadAttr(int index)
-{
-   CARD8 tmp;
-
-   tmp = inb(VGA_IOBASE_COLOR + VGA_IN_STAT_1_OFFSET);
-
-   index |= 0x20;
-   outb(VGA_ATTR_INDEX, index);
-   return (inb(VGA_ATTR_DATA_R));
-}
-
-#define WriteMiscOut(value)	outb(VGA_MISC_OUT_W, value)
-#define ReadMiscOut()		inb(VGA_MISC_OUT_R)
-#define WriteSeq(index, value)	outb(VGA_SEQ_INDEX, index);\
-				outb(VGA_SEQ_DATA, value)
-
-static int
-ReadSeq(int index)
-{
-   outb(VGA_SEQ_INDEX, index);
-
-   return (inb(VGA_SEQ_DATA));
-}
-
-#define WriteGr(index, value)	outb(VGA_GRAPH_INDEX, index);\
-				outb(VGA_GRAPH_DATA, value)
-static int
-ReadGr(int index)
-{
-   outb(VGA_GRAPH_INDEX, index);
-
-   return (inb(VGA_GRAPH_DATA));
-}
-
-static void
-SeqReset(Bool start)
-{
-   if(start) {
-      WriteSeq(0x00, 0x01);		/* Synchronous Reset */
-   } else {
-      WriteSeq(0x00, 0x03);			/* End Reset */
-   }
-}
-
 static void
 SaveFonts(ScrnInfoPtr pScrn)
 {
    I810Ptr pI810;
    VESAPtr pVesa;
+   vgaHWPtr hwp;
    unsigned char miscOut, attr10, gr4, gr5, gr6, seq2, seq4, scrn;
 
    pI810 = I810PTR(pScrn);
    pVesa = pI810->vesa;
+   hwp = VGAHWPTR(pScrn);
 
    if(pVesa->fonts != NULL) return;
 
    /* If in graphics mode, don't save anything */
-   attr10 = ReadAttr(0x10);
+   attr10 = (*hwp->readAttr)(hwp, 0x10);
    if(attr10 & 0x01) return;
 
    pVesa->fonts = xalloc(16384);
 
    /* save the registers that are needed here */
-   miscOut = ReadMiscOut();
-   gr4 = ReadGr(0x04);
-   gr5 = ReadGr(0x05);
-   gr6 = ReadGr(0x06);
-   seq2 = ReadSeq(0x02);
-   seq4 = ReadSeq(0x04);
+   miscOut = (*hwp->readMiscOut)(hwp);
+   gr4 = (*hwp->readGr)(hwp, 0x04);
+   gr5 = (*hwp->readGr)(hwp, 0x05);
+   gr6 = (*hwp->readGr)(hwp, 0x06);
+   seq2 = (*hwp->readSeq)(hwp, 0x02);
+   seq4 = (*hwp->readSeq)(hwp, 0x04);
 
    /* Force into colour mode */
-   WriteMiscOut(miscOut | 0x01);
+   (*hwp->writeMiscOut)(hwp, miscOut | 0x01);
 
-   scrn = ReadSeq(0x01) | 0x20;
-   SeqReset(TRUE);
-   WriteSeq(0x01, scrn);
-   SeqReset(FALSE);
+   scrn = (*hwp->readSeq)(hwp, 0x01) | 0x20;
+   (*hwp->writeSeq)(hwp, 0x00, 0x01);
+   (*hwp->writeSeq)(hwp, 0x01, scrn);
+   (*hwp->writeSeq)(hwp, 0x00, 0x03);
 
-   WriteAttr(0x10, 0x01);	/* graphics mode */
+   (*hwp->writeAttr)(hwp, 0x10, 0x01);	/* graphics mode */
 
-   /*font1 */
-   WriteSeq(0x02, 0x04);	/* write to plane 2 */
-   WriteSeq(0x04, 0x06);	/* enable plane graphics */
-   WriteGr(0x04, 0x02); 	/* read plane 2 */
-   WriteGr(0x05, 0x00); 	/* write mode 0, read mode 0 */
-   WriteGr(0x06, 0x05); 	/* set graphics */
+   /* font1 */
+   (*hwp->writeSeq)(hwp, 0x02, 0x04);	/* write to plane 2 */
+   (*hwp->writeSeq)(hwp, 0x04, 0x06);	/* enable plane graphics */
+   (*hwp->writeGr)(hwp, 0x04, 0x02); 	/* read plane 2 */
+   (*hwp->writeGr)(hwp, 0x05, 0x00); 	/* write mode 0, read mode 0 */
+   (*hwp->writeGr)(hwp, 0x06, 0x05); 	/* set graphics */
    slowbcopy_frombus(pVesa->VGAbase, pVesa->fonts, 8192);
 
    /* font2 */
-   WriteSeq(0x02, 0x08);	/* write to plane 3 */
-   WriteSeq(0x04, 0x06);	/* enable plane graphics */
-   WriteGr(0x04, 0x03); 	/* read plane 3 */
-   WriteGr(0x05, 0x00); 	/* write mode 0, read mode 0 */
-   WriteGr(0x06, 0x05); 	/* set graphics */
+   (*hwp->writeSeq)(hwp, 0x02, 0x08);	/* write to plane 3 */
+   (*hwp->writeSeq)(hwp, 0x04, 0x06);	/* enable plane graphics */
+   (*hwp->writeGr)(hwp, 0x04, 0x03); 	/* read plane 3 */
+   (*hwp->writeGr)(hwp, 0x05, 0x00); 	/* write mode 0, read mode 0 */
+   (*hwp->writeGr)(hwp, 0x06, 0x05); 	/* set graphics */
    slowbcopy_frombus(pVesa->VGAbase, pVesa->fonts + 8192, 8192);
 
-   scrn = ReadSeq(0x01) & ~0x20;
-   SeqReset(TRUE);
-   WriteSeq(0x01, scrn);
-   SeqReset(FALSE);
+   scrn = (*hwp->readSeq)(hwp, 0x01) & ~0x20;
+   (*hwp->writeSeq)(hwp, 0x00, 0x01);
+   (*hwp->writeSeq)(hwp, 0x01, scrn);
+   (*hwp->writeSeq)(hwp, 0x00, 0x03);
 
    /* Restore clobbered registers */
-   WriteAttr(0x10, attr10);
-   WriteSeq(0x02, seq2);
-   WriteSeq(0x04, seq4);
-   WriteGr(0x04, gr4);
-   WriteGr(0x05, gr5);
-   WriteGr(0x06, gr6);
-   WriteMiscOut(miscOut);
+   (*hwp->writeAttr)(hwp, 0x10, attr10);
+   (*hwp->writeSeq)(hwp, 0x02, seq2);
+   (*hwp->writeSeq)(hwp, 0x04, seq4);
+   (*hwp->writeGr)(hwp, 0x04, gr4);
+   (*hwp->writeGr)(hwp, 0x05, gr5);
+   (*hwp->writeGr)(hwp, 0x06, gr6);
+   (*hwp->writeMiscOut)(hwp, miscOut);
 }
 
 static void
@@ -1305,65 +1250,67 @@ RestoreFonts(ScrnInfoPtr pScrn)
 {
    I810Ptr pI810;
    VESAPtr pVesa;
+   vgaHWPtr hwp;
    unsigned char miscOut, attr10, gr1, gr3, gr4, gr5, gr6, gr8, seq2, seq4, scrn;
 
    pI810 = I810PTR(pScrn);
    pVesa = pI810->vesa;
+   hwp = VGAHWPTR(pScrn);
 
    if(pVesa->fonts == NULL) return;
 
    /* save the registers that are needed here */
-   miscOut = ReadMiscOut();
-   attr10 = ReadAttr(0x10);
-   gr1 = ReadGr(0x01);
-   gr3 = ReadGr(0x03);
-   gr4 = ReadGr(0x04);
-   gr5 = ReadGr(0x05);
-   gr6 = ReadGr(0x06);
-   gr8 = ReadGr(0x08);
-   seq2 = ReadSeq(0x02);
-   seq4 = ReadSeq(0x04);
+   miscOut = (*hwp->readMiscOut)(hwp);
+   attr10 = (*hwp->readAttr)(hwp, 0x10);
+   gr1 = (*hwp->readGr)(hwp, 0x01);
+   gr3 = (*hwp->readGr)(hwp, 0x03);
+   gr4 = (*hwp->readGr)(hwp, 0x04);
+   gr5 = (*hwp->readGr)(hwp, 0x05);
+   gr6 = (*hwp->readGr)(hwp, 0x06);
+   gr8 = (*hwp->readGr)(hwp, 0x08);
+   seq2 = (*hwp->readSeq)(hwp, 0x02);
+   seq4 = (*hwp->readSeq)(hwp, 0x04);
 
    /* Force into colour mode */
-   WriteMiscOut(miscOut | 0x01);
+   (*hwp->writeMiscOut)(hwp, miscOut | 0x01);
 
-   scrn = ReadSeq(0x01) | 0x20;
-   SeqReset(TRUE);
-   WriteSeq(0x01, scrn);
-   SeqReset(FALSE);
+   scrn = (*hwp->readSeq)(hwp, 0x01) | 0x20;
+   (*hwp->writeSeq)(hwp, 0x00, 0x01);
+   (*hwp->writeSeq)(hwp, 0x01, scrn);
+   (*hwp->writeSeq)(hwp, 0x00, 0x03);
 
-   WriteAttr(0x10, 0x01);	/* graphics mode */
+   (*hwp->writeAttr)(hwp, 0x10, 0x01);	/* graphics mode */
 
-   WriteSeq(0x02, 0x04);   /* write to plane 2 */
-   WriteSeq(0x04, 0x06);   /* enable plane graphics */
-   WriteGr(0x04, 0x02);    /* read plane 2 */
-   WriteGr(0x05, 0x00);    /* write mode 0, read mode 0 */
-   WriteGr(0x06, 0x05);    /* set graphics */
+   (*hwp->writeSeq)(hwp, 0x02, 0x04);   /* write to plane 2 */
+   (*hwp->writeSeq)(hwp, 0x04, 0x06);   /* enable plane graphics */
+   (*hwp->writeGr)(hwp, 0x04, 0x02);    /* read plane 2 */
+   (*hwp->writeGr)(hwp, 0x05, 0x00);    /* write mode 0, read mode 0 */
+   (*hwp->writeGr)(hwp, 0x06, 0x05);    /* set graphics */
    slowbcopy_tobus(pVesa->fonts, pVesa->VGAbase, 8192);
 
-   WriteSeq(0x02, 0x08);   /* write to plane 3 */
-   WriteSeq(0x04, 0x06);   /* enable plane graphics */
-   WriteGr(0x04, 0x03);    /* read plane 3 */
-   WriteGr(0x05, 0x00);    /* write mode 0, read mode 0 */
-   WriteGr(0x06, 0x05);    /* set graphics */
+   (*hwp->writeSeq)(hwp, 0x02, 0x08);   /* write to plane 3 */
+   (*hwp->writeSeq)(hwp, 0x04, 0x06);   /* enable plane graphics */
+   (*hwp->writeGr)(hwp, 0x04, 0x03);    /* read plane 3 */
+   (*hwp->writeGr)(hwp, 0x05, 0x00);    /* write mode 0, read mode 0 */
+   (*hwp->writeGr)(hwp, 0x06, 0x05);    /* set graphics */
    slowbcopy_tobus(pVesa->fonts + 8192, pVesa->VGAbase, 8192);
 
-   scrn = ReadSeq(0x01) & ~0x20;
-   SeqReset(TRUE);
-   WriteSeq(0x01, scrn);
-   SeqReset(FALSE);
+   scrn = (*hwp->readSeq)(hwp, 0x01) & ~0x20;
+   (*hwp->writeSeq)(hwp, 0x00, 0x01);
+   (*hwp->writeSeq)(hwp, 0x01, scrn);
+   (*hwp->writeSeq)(hwp, 0x00, 0x03);
 
    /* restore the registers that were changed */
-   WriteMiscOut(miscOut);
-   WriteAttr(0x10, attr10);
-   WriteGr(0x01, gr1);
-   WriteGr(0x03, gr3);
-   WriteGr(0x04, gr4);
-   WriteGr(0x05, gr5);
-   WriteGr(0x06, gr6);
-   WriteGr(0x08, gr8);
-   WriteSeq(0x02, seq2);
-   WriteSeq(0x04, seq4);
+   (*hwp->writeMiscOut)(hwp, miscOut);
+   (*hwp->writeAttr)(hwp, 0x10, attr10);
+   (*hwp->writeGr)(hwp, 0x01, gr1);
+   (*hwp->writeGr)(hwp, 0x03, gr3);
+   (*hwp->writeGr)(hwp, 0x04, gr4);
+   (*hwp->writeGr)(hwp, 0x05, gr5);
+   (*hwp->writeGr)(hwp, 0x06, gr6);
+   (*hwp->writeGr)(hwp, 0x08, gr8);
+   (*hwp->writeSeq)(hwp, 0x02, seq2);
+   (*hwp->writeSeq)(hwp, 0x04, seq4);
 }
 
 /* End font code */
@@ -1851,6 +1798,139 @@ static Bool I830VESASetMode (ScrnInfoPtr pScrn,DisplayModePtr pMode)
    pScrn->vtSema = TRUE;
    return (TRUE);
 }
+static Bool I830VESASetMode_845G (ScrnInfoPtr pScrn,DisplayModePtr pMode)
+{
+   I810Ptr pI810;
+   VESAPtr pVesa;
+   ModeInfoData *data;
+   int mode;
+
+   pI810 = I810PTR (pScrn);
+   pVesa = pI810->vesa;
+
+   data = (ModeInfoData *) pMode->Private;
+
+   /* Always Enable Linear Addressing */
+   mode = data->mode | (1 << 15) | (1 << 14);
+   
+
+
+#ifdef XF86DRI
+   if(pI810->directRenderingEnabled)
+	 {
+		DRILock (screenInfo.screens[pScrn->scrnIndex],0);
+		pI810->LockHeld = 1;
+	 }
+#endif
+
+
+
+
+   if (I830VESASetVBEMode (pScrn,mode,data->block) == FALSE)
+	 {
+		if ((data->block || (data->mode & (1 << 11))) &&
+			I830VESASetVBEMode (pScrn,(mode & ~(1 << 11)),NULL) == TRUE)
+		  {
+			 xf86DrvMsg (pScrn->scrnIndex,X_WARNING,"Set VBE Mode rejected this modeline. Trying current mode instead!\n");
+			 DPRINTF (PFX,"OOPS!\n");
+			 xfree (data->block);
+			 data->block = NULL;
+			 data->mode &= ~(1 << 11);
+		  }
+		else
+		  {
+			 xf86DrvMsg (pScrn->scrnIndex,X_ERROR,"Set VBE Mode failed!\n");
+			 return (FALSE);
+		  }
+	 }
+
+
+   /* test if CRT display is present */
+   pVesa->pInt->num = 0x10;
+   pVesa->pInt->ax = 0x5f55;
+   xf86ExecX86int10_wrapper (pVesa->pInt,pScrn);
+
+   /* is this a CRT? */
+   if (pVesa->pInt->ax == 0x005f && pVesa->pInt->bx != 0x0002)
+	 {
+		DPRINTF (PFX,
+				 "data->data = {\n"
+				 "   XResolution: %d\n"
+				 "   YResolution: %d\n"
+				 "}\n",
+				 data->data->XResolution,data->data->YResolution);
+		if (data->block != NULL)
+		  DPRINTF (PFX,
+				   "data->block = {\n"
+				   "       HorizontalTotal: %d\n"
+				   "   HorizontalSyncStart: %d\n"
+				   "     HorizontalSyncEnd: %d\n"
+				   "         VerticalTotal: %d\n"
+				   "     VerticalSyncStart: %d\n"
+				   "       VerticalSyncEnd: %d\n"
+				   "                 Flags: %d\n"
+				   "            PixelClock: %d\n"
+				   "           RefreshRate: %d\n"
+				   "}\n",
+				   data->block->HorizontalTotal,data->block->HorizontalSyncStart,data->block->HorizontalSyncEnd,
+				   data->block->VerticalTotal,data->block->VerticalSyncStart,data->block->VerticalSyncEnd,
+				   data->block->Flags,data->block->PixelClock,data->block->RefreshRate / 100);
+
+		/* make double sure it's not an LCD */
+		pVesa->pInt->num = 0x10;
+		pVesa->pInt->ax = 0x5f64;
+		pVesa->pInt->bx = 0x0100;
+		xf86ExecX86int10_wrapper (pVesa->pInt,pScrn);
+		if (data->data != NULL && data->block != NULL && pVesa->pInt->ax == 0x005f && !(pVesa->pInt->cx & 0x0008))
+		  {
+			 int i;
+			 static const int VesaRefresh[] = { 43, 56, 60, 70, 72, 75, 85, 100, 120, -1 };
+
+			 for (i = 0; VesaRefresh[i] != -1 && VesaRefresh[i] != data->block->RefreshRate / 100; i++) ;
+
+			 if (VesaRefresh[i] == data->block->RefreshRate / 100)
+			   {
+				  DPRINTF (PFX,
+						   "Setting refresh rate to %dHz for mode %d\n",
+						   VesaRefresh[i],
+						   mode & 0xff);
+
+				  pVesa->pInt->num = 0x10;
+				  pVesa->pInt->ax = 0x5f05;
+				  pVesa->pInt->bx = mode & 0xff;
+				  pVesa->pInt->cx = 1 << i;
+				  xf86ExecX86int10_wrapper (pVesa->pInt,pScrn);
+
+				  if (pVesa->pInt->ax != 0x5f)
+					xf86DrvMsg (pScrn->scrnIndex,X_WARNING,"Failed to set refresh rate to %dHz!\n",VesaRefresh[i]);
+			   }
+		  }
+	 }
+
+   if (data->data->XResolution != pScrn->displayWidth)
+	 I830VESASetLogicalScanline (pScrn,pScrn->displayWidth);
+
+   if (pScrn->bitsPerPixel >= 8 && pVesa->vbeInfo->Capabilities[0] & 0x01)
+	 I830VESASetGetDACPaletteFormat (pScrn,8);
+
+
+#ifndef BDG845G_WORKAROUND
+   I830BIOSSetRegisters (pScrn,SET_CURRENT_MODE);
+   I810SetRingRegs (pScrn);   
+#endif
+   
+   
+#ifdef XF86DRI
+   if (pI810->directRenderingEnabled)
+	 {
+		DRIUnlock (screenInfo.screens[pScrn->scrnIndex]);
+		pI810->LockHeld = 0;
+	 }
+#endif
+
+   pScrn->vtSema = TRUE;
+   return (TRUE);
+}
 
 CARD32 *
 I830VESASetGetPaletteData(ScrnInfoPtr pScrn, Bool set, int first, int num,
@@ -2148,8 +2228,9 @@ I830BIOSScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 
    if (!xf86ReturnOptValBool(I810AvailableOptions(0,0), OPTION_NOACCEL, 
 			     FALSE) &&
-       xf86ReturnOptValBool(I810AvailableOptions(0,0), OPTION_DRI, TRUE)) {
-      pI810->directRenderingEnabled = I830DRIScreenInit(pScreen); 
+      xf86ReturnOptValBool(I810AvailableOptions(0,0), OPTION_DRI, TRUE)) {
+
+      pI810->directRenderingEnabled = I830DRIScreenInit(pScreen);      
    } else {
       pI810->directRenderingEnabled = FALSE;
    }
@@ -2425,13 +2506,47 @@ I830BIOSEnterVT (int scrnIndex,int flags) {
 Bool
 I830BIOSSwitchMode(int scrnIndex, DisplayModePtr mode, int flags)
 {
+   
+   int _head;
+   int _tail;
+   int _i;
+   I810Ptr pI810;       
+   ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
+   pI810 = I810PTR (pScrn);
+   if (IS_845G(pI810))  /*Stops head pointer freezes for 845G*/
+	 { 
+   		do
+		 {
+			_head = INREG(LP_RING + RING_HEAD) & HEAD_ADDR;
+			_tail = INREG(LP_RING + RING_TAIL) & TAIL_ADDR;
+			 for(_i = 0; _i < 65535; _i++);
+		 } while (_head != _tail);
+	 }
    DPRINTF (PFX,"mode == %s\n",mode);
-   return I830VESASetMode(xf86Screens[scrnIndex], mode);
+
+if (IS_845G (pI810))
+	 {
+			
+		#ifdef BDG845G_WORKAROUND   
+		return I830VESASetMode_845G(xf86Screens[scrnIndex], mode);
+		#else
+	    return I830VESASetMode(xf86Screens[scrnIndex], mode);
+		#endif
+		
+	 }
+else
+	 {
+	    return I830VESASetMode(xf86Screens[scrnIndex], mode);		
+	 }
+   
+   
+	  
 }
 
 Bool
 I830BIOSSaveScreen(ScreenPtr pScreen, Bool unblack)
 {
+   
    return vgaHWSaveScreen(pScreen, unblack);
 }
 
@@ -2463,27 +2578,45 @@ I830BIOSCloseScreen(int scrnIndex, ScreenPtr pScreen)
    vgaHWPtr hwp = VGAHWPTR(pScrn);
    I810Ptr pI810 = I810PTR(pScrn);
    VESAPtr pVesa = pI810->vesa;
-   XAAInfoRecPtr infoPtr = pI810->AccelInfoRec;
+   XAAInfoRecPtr infoPtr = pI810->AccelInfoRec;   
 
 #ifdef XF86DRI
    if (pI810->directRenderingEnabled) {
        I830DRICloseScreen(pScreen);
        pI810->directRenderingEnabled = FALSE;
    }
-#endif
+#endif   
 
    if (pScrn->vtSema == TRUE) {
       if(pI810->AccelInfoRec) {
-	 I810Sync(pScrn);
-	 DO_RING_IDLE();
-      }
+		 
+#ifdef BDG845G_WORKAROUND		 
+   if (IS_845G(pI810))
+	 {
+			  
+	 if ((pScrn->virtualY != 1200 && pScrn->virtualX != 1600))
+		   {
+			DPRINTF(PFX,"Xres = %d  Yres = %d",pScrn->virtualX,pScrn->virtualY);  
+	 		I810Sync(pScrn);
+	 		DO_RING_IDLE();       
+		   }
+		
+	  }		 
+#else
+	 		I810Sync(pScrn);
+	 		DO_RING_IDLE();
+		 
+#endif
+	  }
+	  
       I830VESASaveRestore(pScrn, MODE_RESTORE);
       I830VESASetGetPaletteData(pScrn, TRUE, 0, 256,
 				pVesa->savedPal, FALSE, TRUE);
-      I810UnbindGARTMemory(pScrn);
+	  I810UnbindGARTMemory(pScrn);
       vgaHWLock(hwp);
    }
-
+   
+   DPRINTF(PFX,"\nUnmapping memory\n");
    I810UnmapMem(pScrn);
    vgaHWUnmapMem(pScrn);
 
