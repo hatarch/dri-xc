@@ -6114,9 +6114,9 @@ glFrustum:
 	jmpl	%g3, %g0
 	nop
 
-GLOBL_FN(GL_PREFIX(LoadIdentity))
+.globl glLoadIdentity
 .type glLoadIdentity,#function
-GL_PREFIX(LoadIdentity):
+glLoadIdentity:
 #ifdef __sparc_v9__
 	sethi	%hi(0x00000000), %g2
 	sethi	%hi(0x00000000), %g1

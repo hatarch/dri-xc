@@ -48,7 +48,7 @@
 #endif
 
 
-#define TDFX_DATE	"20010624"
+#define TDFX_DATE	"20020221"
 
 
 /* These are used in calls to FX_grColorMaskv() */

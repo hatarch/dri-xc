@@ -262,19 +262,16 @@ static const char *drmSymbols[] = {
     "drmAgpRelease",
     "drmAgpUnbind",
     "drmAgpVendorId",
+    "drmCommandNone",
+    "drmCommandRead",
+    "drmCommandWrite",
+    "drmCommandWriteRead",
     "drmDMA",
     "drmFreeVersion",
+    "drmGetLibVersion",
     "drmGetVersion",
     "drmMap",
     "drmMapBufs",
-    "drmRadeonCleanupCP",
-    "drmRadeonClear",
-    "drmRadeonFlushIndirectBuffer",
-    "drmRadeonInitCP",
-    "drmRadeonResetCP",
-    "drmRadeonStartCP",
-    "drmRadeonStopCP",
-    "drmRadeonWaitForIdleCP",
     "drmScatterGatherFree"
     "drmUnmap",
     "drmUnmapBufs",
@@ -4476,6 +4473,14 @@ void RADEONLeaveVT(int scrnIndex, int flags)
     }
 #endif
 
+#if X_BYTE_ORDER == X_BIG_ENDIAN
+    {
+	unsigned char *RADEONMMIO = info->MMIO;
+	RADEONWaitForFifo(pScrn, 1);
+	OUTREG(RADEON_RBBM_GUICNTL, RADEON_HOST_DATA_SWAP_NONE);
+    }
+#endif
+
     if (info->FBDev) {
         RADEONSavePalette(pScrn, save);
         info->PaletteSavedOnVT = TRUE;
@@ -4504,6 +4509,11 @@ static Bool RADEONCloseScreen(int scrnIndex, ScreenPtr pScreen)
 
     if (pScrn->vtSema) 
     {	
+#if X_BYTE_ORDER == X_BIG_ENDIAN
+	unsigned char *RADEONMMIO = info->MMIO;
+	RADEONWaitForFifo(pScrn, 1);
+	OUTREG(RADEON_RBBM_GUICNTL, RADEON_HOST_DATA_SWAP_NONE);
+#endif
 	RADEONRestore(pScrn);
 	RADEONUnmapMem(pScrn);
     }

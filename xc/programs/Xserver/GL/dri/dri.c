@@ -1572,7 +1572,7 @@ static void
 DRISpinLockTimeout(drmLock *lock, int val, unsigned long timeout /* in mS */)
 {
     int  count = 10000;
-#ifndef __alpha__
+#if !defined(__alpha__) && !defined(__powerpc__)
     char ret;
 #else
     int ret;

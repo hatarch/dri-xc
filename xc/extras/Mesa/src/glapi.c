@@ -1,4 +1,4 @@
-/* $XFree86: xc/extras/Mesa/src/glapi.c,v 1.10 2001/12/19 15:44:34 tsi Exp $ */
+
 /*
  * Mesa 3-D graphics library
  * Version:  4.0.1
@@ -2078,7 +2078,7 @@ _glapi_get_proc_name(GLuint offset)
 
 /*
  * Make sure there are no NULL pointers in the given dispatch table.
- * Intented for debugging purposes.
+ * Intended for debugging purposes.
  */
 void
 _glapi_check_table(const struct _glapi_table *table)

@@ -1,14 +1,18 @@
-XCOMM $XFree86: xc/lib/GL/mesa/src/X/Imakefile,v 1.6 2000/08/01 20:28:39 dawes Exp $
+XCOMM $XFree86: xc/lib/GL/mesa/src/tnl_dd/Imakefile,v 1.4 2002/02/28 17:52:17 dawes Exp $
 
 #include <Threads.tmpl>
 
 /*
- * Only need SharedLib build unless OSMesa lib is built, or driver is built
- * in to libGL
+ * Need both shared and unshared Mesa objects in the following cases:
+ *   GlxDriverUsesMesa
+ *   GlxBuiltInXMesa
+ *   BuildOSMesaLib
+ *
+ * In other cases, only the shared version is needed to link in to loadable
+ * driver modules.
  */
-#if BuildXF86DRI && !GlxUseSGISI && \
-        (GlxUseBuiltInDRIDriver || \
-         !GlxBuiltInMesa || !defined(GlxDriverUsesMesa))
+
+#if GlxDriverUsesMesa || GlxBuiltInXMesa || BuildOSMesaLib
 #define DoNormalLib (NormalLibGlx || SharedLibGlxWithoutPIC)
 #define DoSharedLib (SharedLibGlx && !SharedLibGlxWithoutPIC)
 #define DoExtraLib SharedLibGlx
@@ -22,10 +26,10 @@ XCOMM $XFree86: xc/lib/GL/mesa/src/X/Imakefile,v 1.6 2000/08/01 20:28:39 dawes E
 #define DoProfileLib NO
 #endif
 
-LinkSourceFile(t_array_api.c, $(MESASRCDIR)/src/tnl)
-LinkSourceFile(t_dd.c, $(MESASRCDIR)/src/tnl_dd)
-LinkSourceFile(t_dd_vb.c, $(MESASRCDIR)/src/tnl_dd)
 
+#define MesaTnlDdBuildDir /**/
+#define NeedToLinkMesaSrc
+#include "Imakefile.inc"
 
 #if Malloc0ReturnsNull
 ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
@@ -34,7 +38,7 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 #if BuildXF86DRI
   DRI_DEFINES = GlxDefines
  DRI_INCLUDES = -I../../../dri -I../../../glx -I../../dri -I../../../include \
-		-I$(TOP)/include -I$(TOP)/include/GL \
+		-I$(XINCLUDESRC) -I$(INCLUDESRC)/GL \
 		-I$(XF86OSSRC) -I$(SERVERSRC)/GL/dri
 #endif
 
@@ -45,9 +49,8 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		-I../../../include
 
      INCLUDES = $(MESA_INCLUDES) $(DRI_INCLUDES)
-         SRCS =
-
-         OBJS =
+         SRCS = $(MESA_TNL_DD_SRCS)
+         OBJS = $(MESA_TNL_DD_OBJS)
 
 #ifdef i386Architecture
      ASM_SRCS =

@@ -1,4 +1,3 @@
-/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
@@ -1647,7 +1646,9 @@ enum _debug {
 
 #define Elements(x) sizeof(x)/sizeof(*(x))
 
-
+#ifndef __GNUC__
+#define __FUNCTION__ "some function"
+#endif
 
 /* Eventually let the driver specify what statechanges require a flush:
  */

@@ -1,14 +1,18 @@
-XCOMM $XFree86: xc/lib/GL/mesa/src/X/Imakefile,v 1.6 2000/08/01 20:28:39 dawes Exp $
+XCOMM $XFree86: xc/lib/GL/mesa/src/tnl/Imakefile,v 1.5 2002/02/28 17:52:17 dawes Exp $
 
 #include <Threads.tmpl>
 
 /*
- * Only need SharedLib build unless OSMesa lib is built, or driver is built
- * in to libGL
+ * Need both shared and unshared Mesa objects in the following cases:
+ *   GlxDriverUsesMesa
+ *   GlxBuiltInXMesa
+ *   BuildOSMesaLib
+ *
+ * In other cases, only the shared version is needed to link in to loadable
+ * driver modules.
  */
-#if BuildXF86DRI && !GlxUseSGISI && \
-        (GlxUseBuiltInDRIDriver || \
-         !GlxBuiltInMesa || !defined(GlxDriverUsesMesa))
+
+#if GlxDriverUsesMesa || GlxBuiltInXMesa || BuildOSMesaLib
 #define DoNormalLib (NormalLibGlx || SharedLibGlxWithoutPIC)
 #define DoSharedLib (SharedLibGlx && !SharedLibGlxWithoutPIC)
 #define DoExtraLib SharedLibGlx
@@ -22,27 +26,10 @@ XCOMM $XFree86: xc/lib/GL/mesa/src/X/Imakefile,v 1.6 2000/08/01 20:28:39 dawes E
 #define DoProfileLib NO
 #endif
 
-LinkSourceFile(t_array_api.c, $(MESASRCDIR)/src/tnl)
-LinkSourceFile(t_array_import.c, $(MESASRCDIR)/src/tnl)
-LinkSourceFile(t_context.c, $(MESASRCDIR)/src/tnl)
-LinkSourceFile(t_eval_api.c, $(MESASRCDIR)/src/tnl)
-LinkSourceFile(t_imm_alloc.c, $(MESASRCDIR)/src/tnl)
-LinkSourceFile(t_imm_api.c, $(MESASRCDIR)/src/tnl)
-LinkSourceFile(t_imm_debug.c, $(MESASRCDIR)/src/tnl)
-LinkSourceFile(t_imm_dlist.c, $(MESASRCDIR)/src/tnl)
-LinkSourceFile(t_imm_elt.c, $(MESASRCDIR)/src/tnl)
-LinkSourceFile(t_imm_eval.c, $(MESASRCDIR)/src/tnl)
-LinkSourceFile(t_imm_exec.c, $(MESASRCDIR)/src/tnl)
-LinkSourceFile(t_imm_fixup.c, $(MESASRCDIR)/src/tnl)
-LinkSourceFile(t_pipeline.c, $(MESASRCDIR)/src/tnl)
-LinkSourceFile(t_vb_fog.c, $(MESASRCDIR)/src/tnl)
-LinkSourceFile(t_vb_light.c, $(MESASRCDIR)/src/tnl)
-LinkSourceFile(t_vb_normals.c, $(MESASRCDIR)/src/tnl)
-LinkSourceFile(t_vb_points.c, $(MESASRCDIR)/src/tnl)
-LinkSourceFile(t_vb_render.c, $(MESASRCDIR)/src/tnl)
-LinkSourceFile(t_vb_texgen.c, $(MESASRCDIR)/src/tnl)
-LinkSourceFile(t_vb_texmat.c, $(MESASRCDIR)/src/tnl)
-LinkSourceFile(t_vb_vertex.c, $(MESASRCDIR)/src/tnl)
+
+#define MesaTnlBuildDir /**/
+#define NeedToLinkMesaSrc
+#include "Imakefile.inc"
 
 
 #if Malloc0ReturnsNull
@@ -52,65 +39,11 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 #if BuildXF86DRI
   DRI_DEFINES = GlxDefines
  DRI_INCLUDES = -I../../../dri -I../../../glx -I../../dri -I../../../include \
-		-I$(TOP)/include -I$(TOP)/include/GL \
-		-I$(XF86OSSRC) -I$(SERVERSRC)/GL/dri
+		-I$(INCLUDESRC)/GL -I$(XF86OSSRC) -I$(SERVERSRC)/GL/dri
 #endif
 
-MESA_INCLUDES = -I$(MESASRCDIR)/src \
-		-I$(MESASRCDIR)/src/X86 \
-		-I$(MESASRCDIR)/src/array_cache \
-		-I$(MESASRCDIR)/src/math \
-		-I$(MESASRCDIR)/src/swrast_setup \
-		-I$(MESASRCDIR)/src/tnl \
-		-I$(MESASRCDIR)/include \
-		-I../../../include
-
-     INCLUDES = $(MESA_INCLUDES) $(DRI_INCLUDES)
-         SRCS = t_array_api.c \
-		t_array_import.c \
-		t_context.c \
-		t_eval_api.c \
-		t_imm_alloc.c \
-		t_imm_api.c \
-		t_imm_debug.c \
-		t_imm_dlist.c \
-		t_imm_elt.c \
-		t_imm_eval.c \
-		t_imm_exec.c \
-		t_imm_fixup.c \
-		t_pipeline.c \
-		t_vb_fog.c \
-		t_vb_light.c \
-		t_vb_normals.c \
-		t_vb_points.c \
-		t_vb_render.c \
-		t_vb_texgen.c \
-		t_vb_texmat.c \
-		t_vb_vertex.c
-
-         OBJS = t_array_api.o \
-		t_array_import.o \
-		t_context.o \
-		t_eval_api.o \
-		t_imm_alloc.o \
-		t_imm_api.o \
-		t_imm_debug.o \
-		t_imm_dlist.o \
-		t_imm_elt.o \
-		t_imm_eval.o \
-		t_imm_exec.o \
-		t_imm_fixup.o \
-		t_pipeline.o \
-		t_vb_fog.o \
-		t_vb_light.o \
-		t_vb_normals.o \
-		t_vb_points.o \
-		t_vb_render.o \
-		t_vb_texgen.o \
-		t_vb_texmat.o \
-		t_vb_vertex.o
-
 #ifdef i386Architecture
+      ASM_DIR = X86
      ASM_SRCS =
      ASM_OBJS =
 #if MesaUseMMX
@@ -126,6 +59,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 #endif
 
 #ifdef SparcArchitecture
+      ASM_DIR = SPARC
      ASM_SRCS =
      ASM_OBJS =
      ASM_DEFS = -DUSE_SPARC_ASM
@@ -135,7 +69,20 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
       MATHDEF = -DCCPML
 #endif
 
+MESA_INCLUDES = -I$(MESASRCDIR)/src \
+		-I$(MESASRCDIR)/src/$(ASM_DIR) \
+		-I$(MESASRCDIR)/src/array_cache \
+		-I$(MESASRCDIR)/src/math \
+		-I$(MESASRCDIR)/src/swrast_setup \
+		-I$(MESASRCDIR)/src/tnl \
+		-I$(MESASRCDIR)/include \
+		-I../../../include -I$(XINCLUDESRC)
+
       DEFINES = $(ALLOC_DEFINES) $(DRI_DEFINES) $(ASM_DEFS) $(MATHDEF)
+     INCLUDES = $(MESA_INCLUDES) $(DRI_INCLUDES)
+         SRCS = $(MESA_TNL_SRCS)
+         OBJS = $(MESA_TNL_OBJS)
+
 
 #include <Library.tmpl>
 

@@ -17,9 +17,17 @@
 
 #define BuildXFree86ConfigTools YES
 
-#define XF86CardDrivers tdfx i810 mga ati glint vga
+#if defined(PpcArchitecture)
 
-#define DriDrivers ffb tdfx mga i810 r128 radeon gamma /* i830 sis */
+#define XF86CardDrivers ati
+#define DriDrivers r128 radeon
+
+#else
+
+#define XF86CardDrivers tdfx i810 mga ati glint vga
+#define DriDrivers tdfx mga i810 r128 radeon gamma i830 /* sis ffb */
+
+#endif
 
 #define GccWarningOptions -Wall -Wpointer-arith -Wstrict-prototypes \
                           -Wmissing-prototypes -Wmissing-declarations \
@@ -53,6 +61,7 @@
  * Warning: trailing blanks will cause build failures.
  */
 /* #define ProjectRoot /usr/X11R6-DRI */
+#define ProjectRoot /home/XF4/xc-tcl
 
 /* Optionally turn this on to force the kernel modules to build */
 /* #define BuildXF86DRM YES */

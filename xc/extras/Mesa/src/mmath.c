@@ -1,3 +1,4 @@
+
 /*
  * Mesa 3-D graphics library
  * Version:  3.5
@@ -27,7 +28,6 @@
 #include "all.h"
 #else
 #include "glheader.h"
-#include "macros.h"
 #include "mmath.h"
 #endif
 

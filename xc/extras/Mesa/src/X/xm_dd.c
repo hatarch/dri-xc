@@ -1,4 +1,3 @@
-/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
@@ -80,46 +79,6 @@ get_buffer_size( GLframebuffer *buffer, GLuint *width, GLuint *height )
 
    *width = winwidth;
    *height = winheight;
-
-#if 0000
-   if (winwidth != xmBuffer->width || winheight != xmBuffer->height) {
-      xmBuffer->width = winwidth;
-      xmBuffer->height = winheight;
-      xmesa_alloc_back_buffer( xmesa->xm_buffer );
-   }
-
-   /* Needed by FLIP macro */
-   xmBuffer->bottom = (int) winheight - 1;
-
-   if (xmBuffer->backimage) {
-      /* Needed by PIXELADDR1 macro */
-      xmBuffer->ximage_width1
-                  = xmBuffer->backimage->bytes_per_line;
-      xmBuffer->ximage_origin1
-                  = (GLubyte *) xmBuffer->backimage->data
-                    + xmBuffer->ximage_width1 * (winheight-1);
-
-      /* Needed by PIXELADDR2 macro */
-      xmBuffer->ximage_width2
-                  = xmBuffer->backimage->bytes_per_line / 2;
-      xmBuffer->ximage_origin2
-                  = (GLushort *) xmBuffer->backimage->data
-                    + xmBuffer->ximage_width2 * (winheight-1);
-
-      /* Needed by PIXELADDR3 macro */
-      xmBuffer->ximage_width3
-                  = xmBuffer->backimage->bytes_per_line;
-      xmBuffer->ximage_origin3
-                  = (GLubyte *) xmBuffer->backimage->data
-                    + xmBuffer->ximage_width3 * (winheight-1);
-
-      /* Needed by PIXELADDR4 macro */
-      xmBuffer->ximage_width4 = xmBuffer->backimage->width;
-      xmBuffer->ximage_origin4
-                  = (GLuint *) xmBuffer->backimage->data
-                    + xmBuffer->ximage_width4 * (winheight-1);
-   }
-#endif
 }
 
 

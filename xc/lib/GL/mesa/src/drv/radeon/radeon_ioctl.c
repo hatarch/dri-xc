@@ -46,6 +46,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "swrast/swrast.h"
 #include "simple_list.h"
 
+#define RADEON_TIMEOUT             512
+#define RADEON_IDLE_RETRY           16
 
 static void radeonWaitForIdle( radeonContextPtr rmesa );
 
@@ -670,10 +672,10 @@ void radeonCopyBuffer( const __DRIdrawablePrivate *dPriv )
       }
       rmesa->sarea->nbox = n;
 
-      ret = drmRadeonSwapBuffers( rmesa->dri.fd );
+      ret = drmCommandNone( rmesa->dri.fd, DRM_RADEON_SWAP );
 
       if ( ret ) {
-	 fprintf( stderr, "drmRadeonSwapBuffers: return = %d\n", ret );
+	 fprintf( stderr, "DRM_RADEON_SWAP_BUFFERS: return = %d\n", ret );
 	 UNLOCK_HARDWARE( rmesa );
 	 exit( 1 );
       }
@@ -711,12 +713,12 @@ void radeonPageFlip( const __DRIdrawablePrivate *dPriv )
       rmesa->hardwareWentIdle = 0;
    }
 
-   ret = drmRadeonFlipBuffers( rmesa->dri.fd );
+   ret = drmCommandNone( rmesa->dri.fd, DRM_RADEON_FLIP );
 
    UNLOCK_HARDWARE( rmesa );
 
    if ( ret ) {
-      fprintf( stderr, "drmRadeonFlipBuffers: return = %d\n", ret );
+      fprintf( stderr, "DRM_RADEON_FLIP: return = %d\n", ret );
       exit( 1 );
    }
 
@@ -812,6 +814,8 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
       GLint nr = MIN2( i + RADEON_NR_SAREA_CLIPRECTS, dPriv->numClipRects );
       XF86DRIClipRectPtr box = dPriv->pClipRects;
       XF86DRIClipRectPtr b = rmesa->sarea->boxes;
+      drmRadeonClearType clear;
+      drmRadeonClearRect depth_boxes[RADEON_NR_SAREA_CLIPRECTS];
       GLint n = 0;
 
       if ( !all ) {
@@ -844,28 +848,30 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
       rmesa->sarea->nbox = n;
 
-      if (RADEON_DEBUG & DEBUG_IOCTL)
-	 fprintf(stderr, 
-		 "drmRadeonClear( flags %x, col %x dep %x, "
-		 "pmask %x sten %x nbox %d\n",
-		 flags,
-		 rmesa->state.color.clear,
-		 rmesa->state.depth.clear,
-		 rmesa->hw.msk.cmd[MSK_RB3D_PLANEMASK],
-		 rmesa->state.stencil.clear,
-		 rmesa->sarea->nbox );
+      clear.flags       = flags;
+      clear.clear_color = rmesa->state.color.clear;
+      clear.clear_depth = rmesa->state.depth.clear;
+      clear.color_mask  = rmesa->state.hw.mask.rb3d_planemask;
+      clear.depth_mask  = rmesa->state.stencil.clear;
+      clear.depth_boxes = depth_boxes;
 
+      nr = rmesa->sarea->nbox;
+      b = rmesa->sarea->boxes;
+      for ( i = 0 ; i < nr ; i++ ) {
+	 depth_boxes[i].f[RADEON_CLEAR_X1] = (float)b[i].x1;
+	 depth_boxes[i].f[RADEON_CLEAR_Y1] = (float)b[i].y1;
+	 depth_boxes[i].f[RADEON_CLEAR_X2] = (float)b[i].x2;
+	 depth_boxes[i].f[RADEON_CLEAR_Y2] = (float)b[i].y2;
+	 depth_boxes[i].f[RADEON_CLEAR_DEPTH] = 
+	    (float)rmesa->state.depth.clear;
+      }
 
-      ret = drmRadeonClear( rmesa->dri.fd, flags,
-			    rmesa->state.color.clear,
-			    rmesa->state.depth.clear,
-			    rmesa->hw.msk.cmd[MSK_RB3D_PLANEMASK],
-			    rmesa->state.stencil.clear,
-			    rmesa->sarea->boxes, rmesa->sarea->nbox );
+      ret = drmCommandWrite( rmesa->dri.fd, DRM_RADEON_CLEAR,
+			     &clear, sizeof(drmRadeonClearType));
 
       if ( ret ) {
 	 UNLOCK_HARDWARE( rmesa );
-	 fprintf( stderr, "drmRadeonClear: return = %d\n", ret );
+	 fprintf( stderr, "DRM_RADEON_CLEAR: return = %d\n", ret );
 	 exit( 1 );
       }
    }
@@ -873,18 +879,27 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
    UNLOCK_HARDWARE( rmesa );
 }
 
-#define RADEON_TIMEOUT             512
 
 void radeonWaitForIdleLocked( radeonContextPtr rmesa )
 {
     int fd = rmesa->dri.fd;
     int to = 0;
-    int ret;
+    int ret, i;
 
     rmesa->c_drawWaits++;
 
     do {
-	ret = drmRadeonWaitForIdleCP( fd );
+        do {
+            ret = drmCommandNone( fd, DRM_RADEON_CP_IDLE);
+        } while ( ret && errno == EBUSY && i++ < RADEON_IDLE_RETRY );
+        if (ret && ret != -EBUSY) {
+            /*
+             * JO - I'm reluctant to print this message while holding the lock
+             *
+            xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+                   "%s: CP idle %d\n", __FUNCTION__, ret);
+             */
+        }
     } while ( ( ret == -EBUSY ) && ( to++ < RADEON_TIMEOUT ) );
 
     if ( ret < 0 ) {

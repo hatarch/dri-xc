@@ -1075,6 +1075,12 @@
 #	define RADEON_WAIT_3D_IDLECLEAN     (1 << 17)
 #	define RADEON_WAIT_HOST_IDLECLEAN   (1 << 18)
 
+#define RADEON_RBBM_GUICNTL                 0x172c
+#	define RADEON_HOST_DATA_SWAP_NONE   (0 << 0)
+#	define RADEON_HOST_DATA_SWAP_16BIT  (1 << 0)
+#	define RADEON_HOST_DATA_SWAP_32BIT  (2 << 0)
+#	define RADEON_HOST_DATA_SWAP_HDW    (3 << 0)
+
 #define RADEON_X_MPLL_REF_FB_DIV            0x000a /* PLL */
 #define RADEON_XCLK_CNTL                    0x000d /* PLL */
 #define RADEON_XDLL_CNTL                    0x000c /* PLL */

@@ -29,6 +29,7 @@
 #if defined(USE_X86_ASM)
 #include "X86/common_x86_asm.h"
 #endif
+
 #include "context.h"
 #include "swrast/swrast.h"
 
@@ -116,6 +117,7 @@ void gammaDDInitDriverFuncs( GLcontext *ctx )
    ctx->Driver.CopyPixels               = _swrast_CopyPixels;
    ctx->Driver.DrawPixels               = _swrast_DrawPixels;
    ctx->Driver.ReadPixels               = _swrast_ReadPixels;
+   ctx->Driver.ResizeBuffers            = _swrast_alloc_buffers;
 
    /* Swrast hooks for imaging extensions:
     */

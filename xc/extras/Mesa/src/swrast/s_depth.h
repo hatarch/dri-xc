@@ -1,4 +1,3 @@
-/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
@@ -62,8 +61,7 @@ _mesa_alloc_depth_buffer( GLframebuffer *buffer );
 
 
 extern void
-_mesa_clear_depth_buffer( GLcontext* ctx );
-
+_mesa_clear_depth_buffer( GLcontext *ctx );
 
 
 #endif

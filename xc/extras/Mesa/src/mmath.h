@@ -1,4 +1,4 @@
-/* $XFree86: xc/extras/Mesa/src/mmath.h,v 1.15 2002/01/07 17:26:06 alanh Exp $ */
+
 /*
  * Mesa 3-D graphics library
  * Version:  4.0
@@ -138,7 +138,7 @@ __inline END_FAST_MATH(unsigned short x)
 /* The mac float really is a float, with the same precision as a
  * single precision 387 float.
  */
-#if defined(macintosh)
+#if defined(macintosh) || defined(__powerpc__)
 #define HAVE_FAST_MATH
 #endif
 
@@ -169,8 +169,8 @@ extern float gl_sqrt(float x);
 #define NORMALIZE_3FV( V )			\
 do {						\
    GLfloat len = LEN_SQUARED_3FV(V);		\
-   if (len) {				\
-      len = 1.0 / GL_SQRT(len);			\
+   if (len) {					\
+      len = (GLfloat) (1.0 / GL_SQRT(len));	\
       V[0] = (GLfloat) (V[0] * len);		\
       V[1] = (GLfloat) (V[1] * len);		\
       V[2] = (GLfloat) (V[2] * len);		\
@@ -198,8 +198,7 @@ do {						\
 #endif
 
 
-#if defined(__i386__) || defined(__sparc__) || defined(__s390x__) || \
-    defined(__ppc__) || defined(__powerpc__) || \
+#if defined(__i386__) || defined(__sparc__) || defined(__s390x__) || defined(__powerpc__) || \
     ( defined(__alpha__) && ( defined( __IEEE_FLOAT ) || !defined( VMS ) ) )
 #define USE_IEEE
 #endif

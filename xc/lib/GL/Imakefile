@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/Imakefile,v 1.37 2001/03/23 20:56:28 dawes Exp $
+XCOMM $XFree86: xc/lib/GL/Imakefile,v 1.40 2002/02/27 00:51:14 dawes Exp $
 
 XCOMM
 XCOMM Imake tokens which are significant to building libGL:
@@ -59,17 +59,47 @@ XCOMM    GlxUseSGISI
 LIBGLBUILDDIR = GL
       GLXDIRS = glx
 
-#if BuildXF86DRI && !GlxUseSGISI && \
-	(!GlxBuiltInMesa || !defined(GlxDriverUsesMesa))
-     MESADIRS = mesa/src mesa/src/X
+/*
+ * Need to build the Mesa + XMesa source in the following cases:
+ *   BuildXF86DRI && defined(DriDrivers)
+ *   GlxDriverUsesMesa
+ *   GlxBuiltInXMesa
+ *   BuildOSMesaLib
+ */
+#if (BuildXF86DRI && defined(DriDrivers)) || \
+	GlxDriverUsesMesa || GlxBuiltInXMesa || BuildOSMesaLib
+     MESADIRS = mesa/src
+#endif
+
+/*
+ * Only need the OSmesa code in the following case:
+ *   BuildOSMesaLib
+ */
+#if BuildOSMesaLib
    OSMESADIRS = mesa/src/OSmesa
 #endif
 
+/*
+ * Need to build the DRI code in the following cases:
+ *   BuildXF86DRI
+ */
 #if BuildXF86DRI
       DRIDIRS = dri
+#endif
+
+/*
+ * Need to build the DRI drivers in the following cases:
+ *   BuildXF86DRI && defined(DriDrivers)
+ */
+#if BuildXF86DRI && defined(DriDrivers)
    DRIVERDIRS = mesa/src/drv
 #endif
 
+/*
+ * The build order depends on whether the drivers are loaded into libGL or
+ * built-in to libGL.  In the former case, libGL needs to be built before
+ * the drivers, and in the latter case, it needs to be built after the driver.
+ */
 #if GlxUseBuiltInDRIDriver
 SUBDIRS = $(MESADIRS) $(DRIDIRS) $(DRIVERDIRS) $(GLXDIRS) $(LIBGLBUILDDIR) $(OSMESADIRS)
 #else
