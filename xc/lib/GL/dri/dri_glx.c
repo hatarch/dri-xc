@@ -97,10 +97,6 @@ static void *DummyCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
  * screen number.
  * We use the DRI in order to find the __driCreateScreen function
  * exported by each screen on a display.
- *
- * Also, this function calls the driver's __driRegisterExtensions()
- * function in order to let the driver hook new extension functions
- * into the libGL dispatcher.
  */
 static void Find_CreateScreenFuncs(Display *dpy,
                                    CreateScreenFunc *createFuncs,
@@ -178,19 +174,6 @@ static void Find_CreateScreenFuncs(Display *dpy,
                 ErrorMessage(message);
                 dlclose(handle);
             }
-
-            /* Find the driver's __driRegisterExtensions() function and
-             * call it if present.  This will let the driver tell libGL.so
-             * about any extension functions it wants to export.
-             */
-            {
-               typedef void *(*RegisterExtFunc)(void);
-               RegisterExtFunc registerExtFunc = (RegisterExtFunc) dlsym(handle, "__driRegisterExtensions");
-               if (registerExtFunc) {
-                  (*registerExtFunc)();
-               }
-            }
-
         }
     }
 }
@@ -267,6 +250,132 @@ void *driCreateDisplay(Display *dpy, __DRIdisplay *pdisp)
 #endif
 
     return (void *)pdpyp;
+}
+
+
+#ifndef BUILT_IN_DRI_DRIVER
+
+static GLboolean verbose = GL_FALSE;  /* for debugging only */
+
+
+/*
+ * Use the DRI and dlopen/dlsym facilities to find the GL extensions
+ * possible on the given display and screen.
+ */
+static void
+get_extensions_on_display(Display *dpy, int scrNum)
+{
+   int eventBase, errorBase;
+   Bool b, b2;
+   int driMajor, driMinor, driPatch;
+   int driverMajor, driverMinor, driverPatch;
+   char *driverName = NULL;
+
+   /*
+    * Check if the DRI extension is available, check the DRI version,
+    * determine the 3D driver for the screen.
+    */
+   b = XF86DRIQueryExtension(dpy, &eventBase, &errorBase);
+   if (!b) {
+      if (verbose)
+         fprintf(stderr, "XF86DRIQueryExtension failed\n");
+      return;
+   }
+
+   b = XF86DRIQueryDirectRenderingCapable(dpy, scrNum, &b2);
+   if (!b) {
+      if (verbose)
+         fprintf(stderr, "XF86DRIQueryDirectRenderingCapable failed\n");
+      return;
+   }
+
+   b = XF86DRIQueryVersion(dpy, &driMajor, &driMinor, &driPatch);
+   if (!b) {
+      if (verbose)
+         fprintf(stderr, "XF86DRIQueryVersion failed\n");
+      return;
+   }
+
+   b = XF86DRIGetClientDriverName(dpy, scrNum, &driverMajor, &driverMinor,
+                                  &driverPatch, &driverName);
+   if (!b) {
+      if (verbose)
+         fprintf(stderr, "XF86DRIGetClientDriverName failed\n");
+      return;
+   }
+   else if (verbose) {
+      printf("XF86DRIGetClientDriverName: %d.%d.%d %s\n", driverMajor,
+             driverMinor, driverPatch, driverName);
+   }
+
+   /*
+    * OK, now we know the name of the relevant driver for this screen.
+    * dlopen() the driver library file, get a pointer to the driver's
+    * __driRegisterExtensions() function, and call it if it exists.
+    */
+   {
+      char realDriverName[100];
+      char *libDir = NULL;
+      void *handle;
+
+      if (geteuid() == getuid()) {
+         /* don't allow setuid apps to use LIBGL_DRIVERS_DIR */
+         libDir = getenv("LIBGL_DRIVERS_DIR");
+      }
+      if (!libDir)
+         libDir = DEFAULT_DRIVER_DIR;
+
+      sprintf(realDriverName, "%s/%s_dri.so", libDir, driverName);
+      /*printf("OPEN %s\n", realDriverName);*/
+      handle = dlopen(realDriverName, RTLD_LAZY);
+      if (handle) {
+         typedef void *(*RegisterExtFunc)(void);
+         RegisterExtFunc registerExtFunc = (RegisterExtFunc) dlsym(handle, "__driRegisterExtensions");
+         if (registerExtFunc) {
+            (*registerExtFunc)();
+         }
+         dlclose(handle);
+      }
+   }
+}
+
+#endif /* BUILT_IN_DRI_DRIVER */
+
+
+
+/*
+** This is called as soon as libGL is loaded.
+** Here we'll query the DRI driver for each screen and let each
+** driver register its GL extension functions.
+*/
+extern void _init(void);  /* silence compiler warning */
+void _init(void)
+{
+#ifdef BUILT_IN_DRI_DRIVER
+   __driRegisterExtensions();
+#else
+   int displayNum = 0, screenNum = 0;
+   while (1) {
+      char displayName[200];
+      Display *dpy;
+      snprintf(displayName, 199, ":%d.%d", displayNum, screenNum);
+      dpy = XOpenDisplay(displayName);
+      if (dpy) {
+         get_extensions_on_display(dpy, screenNum);
+         XCloseDisplay(dpy);
+         screenNum++;
+      }
+      else if (screenNum == 0) {
+         /* 0th screen on current server couldn't be opened - we're done */
+         break;
+      }
+      else {
+         /* continue with 0th screen on the next server */
+         screenNum = 0;
+         displayNum++;
+      }
+   }
+#endif
 }
 
 
