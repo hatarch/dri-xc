@@ -19,7 +19,7 @@
 #include "pb.h"
 
 
-#define TDFX_DATE	"20001124"
+#define TDFX_DATE	"20001214"
 
 
 /* These are used in calls to FX_grColorMaskv() */
@@ -50,10 +50,10 @@ static const GLubyte *tdfxDDGetString( GLcontext *ctx, GLenum name )
       else if ( strcmp( hardware, "Voodoo Banshee (tm)" ) == 0 ) {
 	 strcpy( hardware, "VoodooBanshee" );
       }
-      else if (TDFX_IS_VOODOO4(fxMesa)) {
+      else if ( strcmp( hardware, "Voodoo4 (tm)" ) == 0 ) {
 	 strcpy( hardware, "Voodoo4" );
       }
-      else if (TDFX_IS_VOODOO5(fxMesa)) {
+      else if ( strcmp( hardware, "Voodoo5 (tm)" ) == 0 ) {
 	 strcpy( hardware, "Voodoo5" );
       }
       else {
