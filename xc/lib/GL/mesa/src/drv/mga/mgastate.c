@@ -172,14 +172,14 @@ static void mgaDDStencilOp(GLcontext *ctx, GLenum fail, GLenum zfail,
 
 static void mgaDDClearDepth(GLcontext *ctx, GLclampd d)
 {
-    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
+   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
 
-    switch (mmesa->setup.maccess & ~MA_zwidth_MASK) {
-    case MA_zwidth_16: mmesa->ClearDepth = d * 0x0000ffff; break;
-    case MA_zwidth_24: mmesa->ClearDepth = d * 0xffffff00; break;
-    case MA_zwidth_32: mmesa->ClearDepth = d * 0xffffffff; break;
-    default: return;
-    }
+   switch (mmesa->setup.maccess & ~MA_zwidth_MASK) {
+   case MA_zwidth_16: mmesa->ClearDepth = d * 0x0000ffff; break;
+   case MA_zwidth_24: mmesa->ClearDepth = d * 0xffffff00; break;
+   case MA_zwidth_32: mmesa->ClearDepth = d * 0xffffffff; break;
+   default: return;
+   }
 }
 
 static void mgaUpdateZMode(const GLcontext *ctx)
@@ -321,7 +321,7 @@ static void mgaDDLogicOp( GLcontext *ctx, GLenum opcode )
 	 MGA_CONTEXT(ctx)->Fallback |= MGA_FALLBACK_LOGICOP;
    }
    else
-	 MGA_CONTEXT(ctx)->Fallback &= ~MGA_FALLBACK_LOGICOP;
+      MGA_CONTEXT(ctx)->Fallback &= ~MGA_FALLBACK_LOGICOP;
 }
 #endif
 
@@ -331,8 +331,8 @@ static void mgaUpdateFogAttrib( GLcontext *ctx )
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
 
    GLuint color = MGAPACKCOLOR888((GLubyte)(ctx->Fog.Color[0]*255.0F),
-				   (GLubyte)(ctx->Fog.Color[1]*255.0F),
-				   (GLubyte)(ctx->Fog.Color[2]*255.0F));
+				  (GLubyte)(ctx->Fog.Color[1]*255.0F),
+				  (GLubyte)(ctx->Fog.Color[2]*255.0F));
 
    if (color != mmesa->setup.fogcolor)
       mmesa->setup.fogcolor = color;
@@ -489,10 +489,10 @@ static void mgaUpdateAlphaMode(GLcontext *ctx)
    }
 
    mmesa->setup.alphactrl = (AC_amode_alpha_channel |
-					AC_astipple_disable |
-					AC_aten_disable |
-					AC_atmode_noacmp |
-					a);
+			     AC_astipple_disable |
+			     AC_aten_disable |
+			     AC_atmode_noacmp |
+			     a);
 
    mmesa->dirty |= MGA_UPLOAD_CONTEXT;
 }
@@ -511,7 +511,7 @@ void mgaUpdateClipping(const GLcontext *ctx)
    {
       int x1 = mmesa->driDrawable->x + ctx->Scissor.X;
       int y1 = mmesa->driDrawable->y + mmesa->driDrawable->h
-               - (ctx->Scissor.Y + ctx->Scissor.Height);
+	 - (ctx->Scissor.Y + ctx->Scissor.Height);
       int x2 = x1 + ctx->Scissor.Width - 1;
       int y2 = y1 + ctx->Scissor.Height - 1;
 
@@ -557,8 +557,8 @@ static void mgaDDDither(GLcontext *ctx, GLboolean enable)
 
 
 static void mgaDDSetColor(GLcontext *ctx,
-			   GLubyte r, GLubyte g,
-			   GLubyte b, GLubyte a )
+			  GLubyte r, GLubyte g,
+			  GLubyte b, GLubyte a )
 {
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
 
@@ -567,8 +567,8 @@ static void mgaDDSetColor(GLcontext *ctx,
 
 
 static void mgaDDClearColor(GLcontext *ctx,
-			     GLubyte r, GLubyte g,
-			     GLubyte b, GLubyte a )
+			    GLubyte r, GLubyte g,
+			    GLubyte b, GLubyte a )
 {
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
 
@@ -751,7 +751,7 @@ static void mgaDDPrintDirty( const char *msg, GLuint state )
 	   (state & MGA_UPLOAD_TEX0)       ? "upload-tex0, " : "",
 	   (state & MGA_UPLOAD_TEX1)       ? "upload-tex1, " : "",
 	   (state & MGA_UPLOAD_PIPE)       ? "upload-pipe, " : ""
-	   );
+      );
 }
 
 /* Push the state into the sarea and/or texture memory.
@@ -977,7 +977,7 @@ void mgaDDUpdateHwState( GLcontext *ctx )
 	 mgaUpdateClipping(ctx);
 
       if (new_state & MGA_NEW_STENCIL)
-	mgaUpdateStencil(ctx);
+	 mgaUpdateStencil(ctx);
 
       if (new_state & (MGA_NEW_WARP|MGA_NEW_CULL))
 	 mgaUpdateCull(ctx);
@@ -1057,67 +1057,68 @@ void mgaInitState( mgaContextPtr mmesa )
       mmesa->readOffset = mmesa->mgaScreen->backOffset;
       mmesa->setup.dstorg = mgaScreen->backOffset;
    } else {
-      mmesa->drawOffset = mmesa->mgaScreen->frontOffset;
-      mmesa->readOffset = mmesa->mgaScreen->frontOffset;
       mmesa->draw_buffer = MGA_FRONT;
       mmesa->read_buffer = MGA_FRONT;
+      mmesa->drawOffset = mmesa->mgaScreen->frontOffset;
+      mmesa->readOffset = mmesa->mgaScreen->frontOffset;
       mmesa->setup.dstorg = mgaScreen->frontOffset;
+   }
+
+   mmesa->setup.maccess = (MA_memreset_disable |
+			   MA_fogen_disable |
+			   MA_tlutload_disable |
+			   MA_nodither_disable |
+			   MA_dit555_disable);
+
+   switch (mmesa->mgaScreen->cpp) {
+   case 2:
+      mmesa->setup.maccess |= MA_pwidth_16;
+      break;
+   case 4:
+      mmesa->setup.maccess |= MA_pwidth_32;
+      break;
+   default:
+      fprintf( stderr, "Error: unknown cpp %d, exiting...\n",
+	       mmesa->mgaScreen->cpp );
+      exit( 1 );
    }
 
    switch (mmesa->glCtx->Visual->DepthBits) {
    case 16:
-      mmesa->setup.maccess = (MA_pwidth_16 |
-					  MA_zwidth_16 | /* 1bit stencil? */
-					  MA_memreset_disable |
-					  MA_fogen_disable |
-					  MA_tlutload_disable |
-					  MA_nodither_disable |
-					  MA_dit555_disable);
+      mmesa->setup.maccess |= MA_zwidth_16;
       break;
    case 24:
-      mmesa->setup.maccess = (MA_pwidth_32 |
-					  MA_zwidth_24 |
-					  MA_memreset_disable |
-					  MA_fogen_disable |
-					  MA_tlutload_disable |
-					  MA_nodither_enable |
-					  MA_dit555_disable);
+      mmesa->setup.maccess |= MA_zwidth_24;
       break;
    case 32:
-      mmesa->setup.maccess = (MA_pwidth_32 |
-					  MA_zwidth_32 |
-					  MA_memreset_disable |
-					  MA_fogen_disable |
-					  MA_tlutload_disable |
-					  MA_nodither_enable |
-					  MA_dit555_disable);
+      mmesa->setup.maccess |= MA_pwidth_32;
       break;
    }
 
    mmesa->setup.dwgctl = (DC_opcod_trap |
-				      DC_atype_i |
-				      DC_linear_xy |
-				      DC_zmode_nozcmp |
-				      DC_solid_disable |
-				      DC_arzero_disable |
-				      DC_sgnzero_disable |
-				      DC_shftzero_enable |
-				      (0xC << DC_bop_SHIFT) |
-				      (0x0 << DC_trans_SHIFT) |
-				      DC_bltmod_bmonolef |
-				      DC_pattern_disable |
-				      DC_transc_disable |
-				      DC_clipdis_disable);
+			  DC_atype_i |
+			  DC_linear_xy |
+			  DC_zmode_nozcmp |
+			  DC_solid_disable |
+			  DC_arzero_disable |
+			  DC_sgnzero_disable |
+			  DC_shftzero_enable |
+			  (0xC << DC_bop_SHIFT) |
+			  (0x0 << DC_trans_SHIFT) |
+			  DC_bltmod_bmonolef |
+			  DC_pattern_disable |
+			  DC_transc_disable |
+			  DC_clipdis_disable);
 
 
    mmesa->setup.plnwt = ~0;
    mmesa->setup.alphactrl = ( AC_src_one |
-					  AC_dst_zero |
-					  AC_amode_FCOL |
-					  AC_astipple_disable |
-					  AC_aten_disable |
-					  AC_atmode_noacmp |
-					  AC_alphasel_fromtex );
+			      AC_dst_zero |
+			      AC_amode_FCOL |
+			      AC_astipple_disable |
+			      AC_aten_disable |
+			      AC_atmode_noacmp |
+			      AC_alphasel_fromtex );
 
    mmesa->setup.fogcolor =
       MGAPACKCOLOR888((GLubyte)(ctx->Fog.Color[0]*255.0F),

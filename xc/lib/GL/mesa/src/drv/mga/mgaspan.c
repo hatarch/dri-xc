@@ -9,38 +9,38 @@
 #define DBG 0
 
 
-#define LOCAL_VARS					\
-   __DRIdrawablePrivate *dPriv = mmesa->driDrawable;	\
-   mgaScreenPrivate *mgaScreen = mmesa->mgaScreen;	\
-   __DRIscreenPrivate *sPriv = mmesa->driScreen;	\
-   GLuint pitch = mgaScreen->frontPitch;		\
-   GLuint height = dPriv->h;				\
-   char *read_buf = (char *)(sPriv->pFB +		\
-			mmesa->readOffset +		\
-			dPriv->x * mgaScreen->cpp +	\
-			dPriv->y * pitch);		\
-   char *buf = (char *)(sPriv->pFB +			\
-			mmesa->drawOffset +		\
-			dPriv->x * mgaScreen->cpp +	\
-			dPriv->y * pitch);		\
-   GLuint p = MGA_CONTEXT( ctx )->MonoColor;		\
+#define LOCAL_VARS							\
+   __DRIdrawablePrivate *dPriv = mmesa->driDrawable;			\
+   mgaScreenPrivate *mgaScreen = mmesa->mgaScreen;			\
+   __DRIscreenPrivate *sPriv = mmesa->driScreen;			\
+   GLuint pitch = mgaScreen->frontPitch * mgaScreen->cpp;		\
+   GLuint height = dPriv->h;						\
+   char *read_buf = (char *)(sPriv->pFB +				\
+			mmesa->readOffset +				\
+			dPriv->x * mgaScreen->cpp +			\
+			dPriv->y * pitch);				\
+   char *buf = (char *)(sPriv->pFB +					\
+			mmesa->drawOffset +				\
+			dPriv->x * mgaScreen->cpp +			\
+			dPriv->y * pitch);				\
+   GLuint p = MGA_CONTEXT( ctx )->MonoColor;				\
    (void) read_buf; (void) buf; (void) p
 
 
-#define LOCAL_DEPTH_VARS				\
-   __DRIdrawablePrivate *dPriv = mmesa->driDrawable;	\
-   mgaScreenPrivate *mgaScreen = mmesa->mgaScreen;	\
-   __DRIscreenPrivate *sPriv = mmesa->driScreen;	\
-   GLuint pitch = mgaScreen->frontPitch;		\
-   GLuint height = dPriv->h;				\
-   char *buf = (char *)(sPriv->pFB +			\
-			mgaScreen->depthOffset +	\
-			dPriv->x * mgaScreen->cpp +	\
+#define LOCAL_DEPTH_VARS						\
+   __DRIdrawablePrivate *dPriv = mmesa->driDrawable;			\
+   mgaScreenPrivate *mgaScreen = mmesa->mgaScreen;			\
+   __DRIscreenPrivate *sPriv = mmesa->driScreen;			\
+   GLuint pitch = mgaScreen->frontPitch * mgaScreen->cpp;		\
+   GLuint height = dPriv->h;						\
+   char *buf = (char *)(sPriv->pFB +					\
+			mgaScreen->depthOffset +			\
+			dPriv->x * mgaScreen->cpp +			\
 			dPriv->y * pitch)
 
-#define LOCAL_STENCIL_VARS LOCAL_DEPTH_VARS 
+#define LOCAL_STENCIL_VARS LOCAL_DEPTH_VARS
 
-#define INIT_MONO_PIXEL(p) 
+#define INIT_MONO_PIXEL(p)
 
 #define CLIPPIXEL(_x,_y) (_x >= minx && _x < maxx && \
 			  _y >= miny && _y < maxy)
@@ -143,7 +143,7 @@ do {								\
    *(GLushort *)(buf + _x*2 + _y*pitch) = d;
 
 #define READ_DEPTH( d, _x, _y )		\
-   d = *(GLushort *)(buf + _x*2 + _y*pitch);	
+   d = *(GLushort *)(buf + _x*2 + _y*pitch);
 
 #define TAG(x) mga##x##_16
 #include "depthtmp.h"
@@ -157,7 +157,7 @@ do {								\
    *(GLuint *)(buf + _x*4 + _y*pitch) = d;
 
 #define READ_DEPTH( d, _x, _y )		\
-   d = *(GLuint *)(buf + _x*4 + _y*pitch);	
+   d = *(GLuint *)(buf + _x*4 + _y*pitch);
 
 #define TAG(x) mga##x##_32
 #include "depthtmp.h"
@@ -188,7 +188,7 @@ do {								\
 }
 
 #define READ_STENCIL( d, _x, _y )		\
-   d = *(GLuint *)(buf + _x*4 + _y*pitch) & 0xff;	
+   d = *(GLuint *)(buf + _x*4 + _y*pitch) & 0xff;
 
 #define TAG(x) mga##x##_24_8
 #include "stenciltmp.h"
@@ -224,7 +224,7 @@ void mgaDDInitSpanFuncs( GLcontext *ctx )
       ctx->Driver.WriteMonoRGBAPixels = mgaWriteMonoRGBAPixels_8888;
       ctx->Driver.ReadRGBASpan = mgaReadRGBASpan_8888;
       ctx->Driver.ReadRGBAPixels = mgaReadRGBAPixels_8888;
-      
+
       if (!mmesa->hw_stencil) {
 	 ctx->Driver.ReadDepthSpan = mgaReadDepthSpan_32;
 	 ctx->Driver.WriteDepthSpan = mgaWriteDepthSpan_32;
