@@ -18,7 +18,7 @@ static struct {
    line_func    	line;
    triangle_func	triangle;
    quad_func		quad;
-} rast_tab[0x10];
+} rast_tab[0x20];
 
 #define TDFX_COLOR( to, from )						\
    do {									\
@@ -29,7 +29,8 @@ static struct {
    } while (0)
 
 static void tdfx_null_quad( GLcontext *ctx, GLuint v0, GLuint v1,
-			    GLuint v2, GLuint v3, GLuint pv ) {
+			    GLuint v2, GLuint v3, GLuint pv ) 
+{
 }
 static void tdfx_null_triangle( GLcontext *ctx, GLuint v0,
 				GLuint v1, GLuint v2, GLuint pv ) {
