@@ -318,7 +318,7 @@ NormalLintTarget($(SRCS))
 #define IHaveSubdirs
 #define PassCDebugFlags
 
-SUBDIRS = math X86 swrast array_cache tnl swrast_setup tnl_dd drv
+SUBDIRS = array_cache math swrast swrast_setup tnl tnl_dd X86 drv
 
 MakeSubdirs($(SUBDIRS))
 DependSubdirs($(SUBDIRS))
