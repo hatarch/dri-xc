@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/lib/Xrender/Xrender.h,v 1.2 2000/08/28 02:43:13 tsi Exp $
+ * $XFree86: xc/lib/Xrender/Xrender.h,v 1.4 2000/11/29 08:25:45 keithp Exp $
  *
  * Copyright © 2000 SuSE, Inc.
  *
@@ -101,7 +101,15 @@ typedef struct _XRenderPictureAttributes {
     int			poly_edge;
     int			poly_mode;
     Atom		dither;
+    Bool		component_alpha;
 } XRenderPictureAttributes;
+
+typedef struct {
+    unsigned short   red;
+    unsigned short   green;
+    unsigned short   blue;
+    unsigned short   alpha;
+} XRenderColor;
 
 typedef struct _XGlyphInfo {
     unsigned short  width;
@@ -199,5 +207,50 @@ XRenderCompositeString8 (Display	    *dpy,
 			 char		    *string,
 			 int		    nchar);
 
+void
+XRenderCompositeString16 (Display	    *dpy,
+			  int		    op,
+			  Picture	    src,
+			  Picture	    dst,
+			  XRenderPictFormat *maskFormat,
+			  GlyphSet	    glyphset,
+			  int		    xSrc,
+			  int		    ySrc,
+			  int		    xDst,
+			  int		    yDst,
+			  unsigned short    *string,
+			  int		    nchar);
+
+void
+XRenderCompositeString32 (Display	    *dpy,
+			  int		    op,
+			  Picture	    src,
+			  Picture	    dst,
+			  XRenderPictFormat *maskFormat,
+			  GlyphSet	    glyphset,
+			  int		    xSrc,
+			  int		    ySrc,
+			  int		    xDst,
+			  int		    yDst,
+			  unsigned long	    *string,
+			  int		    nchar);
+
+void
+XRenderFillRectangle (Display	    *dpy,
+		      int	    op,
+		      Picture	    dst,
+		      XRenderColor  *color,
+		      int	    x,
+		      int	    y,
+		      unsigned int  width,
+		      unsigned int  height);
+
+void
+XRenderFillRectangles (Display	    *dpy,
+		       int	    op,
+		       Picture	    dst,
+		       XRenderColor *color,
+		       XRectangle   *rectangles,
+		       int	    n_rects);
 
 #endif /* _XRENDER_H_ */

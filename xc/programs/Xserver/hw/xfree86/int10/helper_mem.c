@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/int10/helper_mem.c,v 1.12 2000/11/03 18:46:16 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/int10/helper_mem.c,v 1.13 2000/11/21 23:10:38 tsi Exp $ */
 /*
  *                   XFree86 int10 module
  *   execute BIOS int 10h calls in x86 real mode environment
@@ -165,7 +165,7 @@ int10skip(ScrnInfoPtr pScrn, int entityIndex)
 
 
 Bool
-int10_read_bios(int scrnIndex, int codeSeg, unsigned char* vbiosMem)
+int10_check_bios(int scrnIndex, int codeSeg, unsigned char* vbiosMem)
 {
     int size;
 
@@ -180,11 +180,6 @@ int10_read_bios(int scrnIndex, int codeSeg, unsigned char* vbiosMem)
     if (xf86IsPc98())
         return FALSE;
 
-    if (xf86ReadBIOS(codeSeg << 4, 0, vbiosMem, 0x10) < 0) {
-	xf86DrvMsg(scrnIndex,X_WARNING,"Cannot read V_BIOS (1)\n");
-	return FALSE;
-    }
-    
     if ((*vbiosMem != 0x55) || (*(vbiosMem+1) != 0xAA) || !*(vbiosMem+2) ||
 	  (*(vbiosMem+2) > 0x80U))
 	return FALSE;
@@ -194,22 +189,6 @@ int10_read_bios(int scrnIndex, int codeSeg, unsigned char* vbiosMem)
     if ((size + (codeSeg << 4)) > SYS_SIZE)
 	return FALSE;
 
-#ifdef _PC
-    /* 
-     * Read everything between V_BIOS start and SYS_BIOS:
-     * Some systems with built in graphics might jump here.
-     */
-    size = SYS_BIOS - (codeSeg << 4);
-#else
-    /* We might already have the tail end */
-    if ((size + (codeSeg << 4)) > SYS_BIOS)
-	size = SYS_BIOS - (codeSeg << 4);
-#endif
-
-    if (xf86ReadBIOS(codeSeg << 4,0,vbiosMem, size) < 0) {
-	xf86DrvMsg(scrnIndex,X_ERROR,"Cannot read V_BIOS (2)\n");
-	return FALSE;
-    }
     if (bios_checksum(vbiosMem, size))
 	xf86DrvMsg(scrnIndex, X_WARNING, "Bad V_BIOS checksum\n");
 

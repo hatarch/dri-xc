@@ -32,7 +32,7 @@ THIS SOFTWARE.
 	                          frankyling@hgrd01.enet.dec.com
 
 ******************************************************************/
-/* $XFree86: xc/lib/X11/imLcIm.c,v 1.5 2000/06/14 18:20:33 dawes Exp $ */
+/* $XFree86: xc/lib/X11/imLcIm.c,v 1.7 2000/11/28 18:49:37 dawes Exp $ */
 
 #include <stdio.h>
 /*
@@ -82,6 +82,7 @@ XimFreeDefaultTree(top)
     if (top->next) XimFreeDefaultTree(top->next);
     if (top->mb) Xfree(top->mb);
     if (top->wc) Xfree(top->wc);
+    if (top->utf8) Xfree(top->utf8);
     Xfree(top);
 }
 
@@ -130,6 +131,10 @@ _XimLocalIMFree(im)
 	_XlcCloseConverter(im->private.local.ctow_conv);
 	im->private.local.ctow_conv = NULL;
     }
+    if (im->private.local.ctoutf8_conv) {
+	_XlcCloseConverter(im->private.local.ctoutf8_conv);
+	im->private.local.ctoutf8_conv = NULL;
+    }
     if (im->private.local.cstomb_conv) {
 	_XlcCloseConverter(im->private.local.cstomb_conv);
         im->private.local.cstomb_conv = NULL;
@@ -137,6 +142,10 @@ _XimLocalIMFree(im)
     if (im->private.local.cstowc_conv) {
 	_XlcCloseConverter(im->private.local.cstowc_conv);
 	im->private.local.cstowc_conv = NULL;
+    }
+    if (im->private.local.cstoutf8_conv) {
+	_XlcCloseConverter(im->private.local.cstoutf8_conv);
+	im->private.local.cstoutf8_conv = NULL;
     }
     return;
 }
@@ -214,7 +223,8 @@ Private XIMMethodsRec      Xim_im_local_methods = {
     _XimLocalGetIMValues,       /* get_values */
     _XimLocalCreateIC,          /* create_ic */
     _XimLcctstombs,		/* ctstombs */
-    _XimLcctstowcs		/* ctstowcs */
+    _XimLcctstowcs,		/* ctstowcs */
+    _XimLcctstoutf8		/* ctstoutf8 */
 };
 
 Public Bool
@@ -255,6 +265,10 @@ _XimLocalOpenIM(im)
 	goto Open_Error;
     private->ctow_conv = conv;
 
+    if (!(conv = _XlcOpenConverter(lcd,	XlcNCompoundText, lcd, XlcNUtf8String)))
+	goto Open_Error;
+    private->ctoutf8_conv = conv;
+
     if (!(conv = _XlcOpenConverter(lcd,	XlcNCharSet, lcd, XlcNMultiByte)))
 	goto Open_Error;
     private->cstomb_conv = conv;
@@ -263,8 +277,13 @@ _XimLocalOpenIM(im)
 	goto Open_Error;
     private->cstowc_conv = conv;
 
-    private->locale_code = * _XimGetLocaleCode(XLC_PUBLIC(lcd,encoding_name),
-                            (XlcCharSet*) &(private->keyboard_charset));
+    if (!(conv = _XlcOpenConverter(lcd,	XlcNCharSet, lcd, XlcNUtf8String)))
+	goto Open_Error;
+    private->cstoutf8_conv = conv;
+
+    if (!(conv = _XlcOpenConverter(lcd,	XlcNUcsChar, lcd, XlcNChar)))
+	goto Open_Error;
+    private->ucs_conv = conv;
 
     im->methods = &Xim_im_local_methods;
     private->current_ic = (XIC)NULL;

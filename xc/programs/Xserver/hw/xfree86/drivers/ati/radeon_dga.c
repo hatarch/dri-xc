@@ -1,6 +1,6 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon_dga.c,v 1.3 2000/11/09 03:24:36 martin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon_dga.c,v 1.5 2000/11/21 23:10:35 tsi Exp $ */
 /*
- * Copyright 2000 ATI Technologies Inc., Markham, Ontario, 
+ * Copyright 2000 ATI Technologies Inc., Markham, Ontario, and
  *                VA Linux Systems Inc., Fremont, California.
  *
  * All Rights Reserved.
@@ -20,7 +20,7 @@
  * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
  * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
  * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
- * NON-INFRINGEMENT. IN NO EVENT SHALL ATI, VA LINUX SYSTEMS AND/OR
+ * NON-INFRINGEMENT.  IN NO EVENT SHALL ATI, VA LINUX SYSTEMS AND/OR
  * THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
  * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
@@ -39,14 +39,12 @@
  *
  */
 
-				/* X and server generic header files */
-#include "xf86.h"
-#include "xf86_OSproc.h"
-#include "xf86_ansic.h"
-
 				/* Driver data structures */
 #include "radeon.h"
 #include "radeon_probe.h"
+
+				/* X and server generic header files */
+#include "xf86.h"
 
 				/* DGA support */
 #include "dgaproc.h"
@@ -306,7 +304,7 @@ static void RADEON_FillRect(ScrnInfoPtr pScrn,
     RADEONInfoPtr info = RADEONPTR(pScrn);
 
     if (info->accel) {
-	(*info->accel->SetupForSolidFill)(pScrn, color, GXcopy, ~0);
+	(*info->accel->SetupForSolidFill)(pScrn, color, GXcopy, (CARD32)(~0));
 	(*info->accel->SubsequentSolidFillRect)(pScrn, x, y, w, h);
 	SET_SYNC_FLAG(info->accel);
     }
@@ -323,7 +321,7 @@ static void RADEON_BlitRect(ScrnInfoPtr pScrn,
 	int ydir = (srcy < dsty) ? -1 : 1;
 
 	(*info->accel->SetupForScreenToScreenCopy)(pScrn, xdir, ydir,
-						   GXcopy, ~0, -1);
+						   GXcopy, (CARD32)(~0), -1);
 	(*info->accel->SubsequentScreenToScreenCopy)(pScrn, srcx, srcy,
 						     dstx, dsty, w, h);
 	SET_SYNC_FLAG(info->accel);

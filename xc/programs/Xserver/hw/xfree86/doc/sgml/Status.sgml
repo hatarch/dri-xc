@@ -9,7 +9,7 @@
 <date>11 August 2000
 
 <ident>
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/Status.sgml,v 1.18 2000/08/11 21:12:49 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/Status.sgml,v 1.19 2000/11/28 20:59:17 dawes Exp $
 </ident>
 
 <abstract>
@@ -543,8 +543,8 @@ dependencies/limitations, other architectures known to work on
 	(accelerated) for those ViRGE chips, as well as the Trio3D and
 	Trio3D/2X is provided by the XF86_SVGA server with the s3v
 	driver.  Support (accelerated) for the Savage3D, Savage3D/MV,
-	Savage4, Savage2000, Savage/MX-MV, Savage/MX, Savage/IX-MV and
-	Savage/IX is provided by the XF86_SVGA server with the s3_savage
+	Savage4, Savage2000, is provided by the XF86_SVGA server with
+ the s3_savage
 	driver (CHECK: is this support Linux-only?).
 
 <tag>&relvers;:</tag>
