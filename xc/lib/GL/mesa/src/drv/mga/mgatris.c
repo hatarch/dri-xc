@@ -54,12 +54,13 @@ static void mgaRenderPrimitive( GLcontext *ctx, GLenum prim );
 
 #if defined (USE_X86_ASM)
 #define EMIT_VERT( j, vb, vertex_size, v )		\
-   __asm__ __volatile__( "rep ; movsl"		\
-			 : "=%c" (j), "=D" (vb)	\
-			 : "0" (vertex_size), 	\
-			   "D" ((long)vb), 	\
-			   "S" ((long)v)	\
-			 : "esi" )
+do {	int __tmp;					\
+	__asm__ __volatile__( "rep ; movsl"		\
+			 : "=%c" (j), "=D" (vb), "=S" (__tmp)		\
+			 : "0" (vertex_size), 		\
+			   "D" ((long)vb), 		\
+			   "S" ((long)v));		\
+} while (0)
 #else
 #define EMIT_VERT( j, vb, vertex_size, v )		\
 do {						\
