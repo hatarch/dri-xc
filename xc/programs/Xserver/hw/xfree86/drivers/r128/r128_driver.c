@@ -210,7 +210,7 @@ typedef enum {
   OPTION_PER_BUFFER_SIZE,
   OPTION_USE_CCE_2D,
 #endif
-#if 0
+#if 1
   /* FIXME: Disable CRTOnly until it is tested */
   OPTION_CRT,
 #endif
@@ -236,7 +236,7 @@ static OptionInfoRec R128Options[] = {
   { OPTION_BUFFER_SIZE,  "BufferSize",       OPTV_INTEGER, {0}, FALSE },
   { OPTION_USE_CCE_2D,   "UseCCEfor2D",      OPTV_BOOLEAN, {0}, FALSE },
 #endif
-#if 0
+#if 1
   /* FIXME: Disable CRTOnly until it is tested */
   { OPTION_CRT,          "CRTOnly",          OPTV_BOOLEAN, {0}, FALSE },
 #endif
@@ -1113,7 +1113,7 @@ static Bool R128PreInitConfig(ScrnInfoPtr pScrn)
 
 				/* Flat panel (part 2) */
     if (info->HasPanelRegs) {
-#if 1
+#if 0
 	info->CRTOnly = FALSE;
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 		   "Using flat panel for display\n");

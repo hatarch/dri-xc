@@ -77,6 +77,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R128_BUFFER_SIZE		(128 * 1024)
 #endif
 
+#define R128_TEX0_VB_MAX		510
+#define R128_TEX1_VB_MAX		408
+
 /* Byte offsets for indirect buffer data
  */
 #define R128_INDEX_PRIM_OFFSET		20

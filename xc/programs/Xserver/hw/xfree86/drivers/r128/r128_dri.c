@@ -440,6 +440,7 @@ static Bool R128DRIAgpInit(R128InfoPtr pR128, ScreenPtr pScreen)
 
     mode &= ~R128_AGP_MODE_MASK;
     switch (pR128->agpMode) {
+    case 4:          mode |= R128_AGP_4X_MODE;
     case 2:          mode |= R128_AGP_2X_MODE;
     case 1: default: mode |= R128_AGP_1X_MODE;
     }

@@ -974,8 +974,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #       define R128_SET_UP_CONTINUE       (1 << 31)
 
 #define R128_WINDOW_XY_OFFSET             0x1bcc
-#       define R128_WINDOW_Y_SHIFT        4
-#       define R128_WINDOW_X_SHIFT        20
+#       define R128_WINDOW_Y_SHIFT        2
+#       define R128_WINDOW_X_SHIFT        18
 
 #define R128_Z_OFFSET_C                   0x1c90
 #define R128_Z_PITCH_C                    0x1c94
