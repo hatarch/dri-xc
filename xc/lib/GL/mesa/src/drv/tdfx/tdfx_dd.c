@@ -45,7 +45,7 @@
 #include "pb.h"
 
 
-#define TDFX_DATE	"20010131"
+#define TDFX_DATE	"20010206"
 
 
 /* These are used in calls to FX_grColorMaskv() */

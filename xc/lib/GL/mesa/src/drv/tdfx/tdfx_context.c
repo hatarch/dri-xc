@@ -463,4 +463,8 @@ void tdfxDestroyContext( tdfxContextPtr fxMesa )
       tdfxTMClose(fxMesa);  /* free texture memory */
       XFree( fxMesa );
    }
+
+#if 0
+   glx_fini_prof();
+#endif
 }

@@ -2210,7 +2210,7 @@ static void radeonDDBindTexture( GLcontext *ctx, GLenum target,
 }
 
 static void radeonDDDeleteTexture( GLcontext *ctx,
-				 struct gl_texture_object *tObj )
+				   struct gl_texture_object *tObj )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    radeonTexObjPtr t = (radeonTexObjPtr)tObj->DriverData;

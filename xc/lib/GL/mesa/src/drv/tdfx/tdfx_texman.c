@@ -903,10 +903,10 @@ tdfxTMMoveOutTM_NoLock( tdfxContextPtr fxMesa, struct gl_texture_object *tObj )
     ti->tm[1] = NULL;
     ti->whichTMU = TDFX_TMU_NONE;
 
-    /*
+#if 0
     VerifyFreeList(fxMesa, 0);
     VerifyFreeList(fxMesa, 1);
-    */
+#endif
 }
 
 
@@ -929,10 +929,11 @@ tdfxTMFreeTexture(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
         FREE(ti);
         tObj->DriverData = NULL;
     }
-    /*
+
+#if 0
     VerifyFreeList(fxMesa, 0);
     VerifyFreeList(fxMesa, 1);
-    */
+#endif
 }
 
 
@@ -961,8 +962,9 @@ void tdfxTMRestoreTextures_NoLock( tdfxContextPtr fxMesa )
 	 }
       }
    }
-   /*
+
+#if 0
    VerifyFreeList(fxMesa, 0);
    VerifyFreeList(fxMesa, 1);
-   */
+#endif
 }
