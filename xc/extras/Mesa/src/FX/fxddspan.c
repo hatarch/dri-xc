@@ -564,7 +564,308 @@ read_R5G6B5_pixels(const GLcontext *ctx,
 
 
 /*
- * 16bpp span/pixel functions
+ * 24bpp span/pixel functions
+ */
+
+static void
+write_R8G8B8_rgb_span(const GLcontext *ctx, GLuint n, GLint x, GLint y,
+                      const GLubyte rgb[][3], const GLubyte mask[])
+{
+  fxMesaContext fxMesa = FX_CONTEXT(ctx);
+  GrLfbWriteMode_t mode;
+  GrLfbInfo_t info;
+
+  if (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT)
+    mode = GR_LFBWRITEMODE_888;
+  else
+    mode = GR_LFBWRITEMODE_888;
+
+  BEGIN_BOARD_LOCK();
+  info.size = sizeof(info);
+  if (grLfbLock(GR_LFB_WRITE_ONLY,
+                fxMesa->currentFB,
+                mode,
+                GR_ORIGIN_UPPER_LEFT,
+                FXFALSE,
+                &info)) {
+    const GLint winY = fxMesa->y_offset + fxMesa->height - 1;
+    const GLint winX = fxMesa->x_offset;
+    const GLint scrX = winX + x;
+    const GLint scrY = winY - y;
+
+    if (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT) {
+      /*GLint dstStride = fxMesa->screen_width * 3;*/
+      GLint dstStride = info.strideInBytes / 1;
+      GLubyte *dst = (GLubyte *) info.lfbPtr
+                   + (winY - y) * dstStride + (winX + x) * 1;
+      GLuint *dst32 = (GLuint *) dst;
+      GLubyte visMask[MAX_WIDTH];
+      GLuint i;
+      generate_vismask(fxMesa, scrX, scrY, n, visMask);
+      for (i = 0; i < n; i++) {
+        if (visMask[i] && (!mask || mask[i])) {
+          dst32[i] = PACK_BGRA32(rgb[i][0], rgb[i][1], rgb[i][2], 255);
+        }
+      }
+    }
+    else {
+      /* back buffer */
+      GLint dstStride = info.strideInBytes;
+      GLubyte *dst = (GLubyte *) info.lfbPtr
+                   + (winY - y) * dstStride + (winX + x) * 4;
+      GLuint *dst32 = (GLuint *) dst;
+      if (mask) {
+        GLuint i;
+        for (i = 0; i < n; i++) {
+          if (mask[i]) {
+            dst32[i] = PACK_RGBA32(rgb[i][0], rgb[i][1], rgb[i][2], 255);
+          }
+        }
+      }
+      else {
+        GLuint i;
+        for (i = 0; i < n; i++) {
+          dst32[i] = PACK_RGBA32(rgb[i][2], rgb[i][1], rgb[i][0], 255);
+        }
+      }
+    }
+    grLfbUnlock(GR_LFB_WRITE_ONLY, fxMesa->currentFB);
+  }
+  END_BOARD_LOCK();
+}
+
+
+
+static void
+write_R8G8B8_rgba_span(const GLcontext *ctx, GLuint n, GLint x, GLint y,
+                       const GLubyte rgba[][4], const GLubyte mask[])
+{
+  fxMesaContext fxMesa = FX_CONTEXT(ctx);
+  GrLfbWriteMode_t mode;
+  GrLfbInfo_t info;
+
+  if (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT)
+    mode = GR_LFBWRITEMODE_8888;
+  else
+    mode = GR_LFBWRITEMODE_888 /*565*/;
+
+  BEGIN_BOARD_LOCK();
+  info.size = sizeof(info);
+  if (grLfbLock(GR_LFB_WRITE_ONLY,
+                fxMesa->currentFB,
+                mode,
+                GR_ORIGIN_UPPER_LEFT,
+                FXFALSE,
+                &info)) {
+    const GLint winY = fxMesa->y_offset + fxMesa->height - 1;
+    const GLint winX = fxMesa->x_offset;
+    const GLint scrX = winX + x;
+    const GLint scrY = winY - y;
+
+    if (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT) {
+      /* XXX have to do cliprect clipping! */
+      GLint dstStride = fxMesa->screen_width * 4;
+      GLubyte *dst = (GLubyte *) info.lfbPtr
+                   + (winY - y) * dstStride + (winX + x) * 4;
+      GLuint *dst32 = (GLuint *) dst;
+      GLubyte visMask[MAX_WIDTH];
+      GLuint i;
+      generate_vismask(fxMesa, scrX, scrY, n, visMask);
+      for (i = 0; i < n; i++) {
+        if (visMask[i] && (!mask || mask[i])) {
+          dst32[i] = PACK_BGRA32(rgba[i][0], rgba[i][1], rgba[i][2], rgba[i][3]);
+        }
+      }
+    }
+    else {
+      /* back buffer */
+      GLint dstStride = info.strideInBytes;
+      GLubyte *dst = (GLubyte *) info.lfbPtr
+                   + (winY - y) * dstStride + (winX + x) * 4;
+      if (mask) {
+        const GLuint *src32 = (const GLuint *) rgba;
+        GLuint *dst32 = (GLuint *) dst;
+        GLuint i;
+        for (i = 0; i < n; i++) {
+          if (mask[i]) {
+            dst32[i] = src32[i];
+          }
+        }
+      }
+      else {
+        /* no mask, write all pixels */
+        MEMCPY(dst, rgba, 4 * n);
+      }
+    }
+    grLfbUnlock(GR_LFB_WRITE_ONLY, fxMesa->currentFB);
+  }
+  END_BOARD_LOCK();
+}
+
+
+static void
+write_R8G8B8_mono_span(const GLcontext *ctx, GLuint n, GLint x, GLint y,
+                       const GLubyte mask[])
+{
+  fxMesaContext fxMesa = FX_CONTEXT(ctx);
+  GLubyte rgba[MAX_WIDTH][4];
+  GLuint *data = (GLuint *) rgba;
+  GLuint i;
+
+  /* XXX this is a simple-minded implementation but good enough for now */
+  for (i = 0; i < n; i++) {
+    data[i] = (GLuint) fxMesa->color;
+  }
+  write_R8G8B8_rgba_span(ctx, n, x, y, (const GLubyte (*)[4]) rgba, mask);
+}
+
+
+static void
+read_R8G8B8_span(const GLcontext *ctx, GLuint n, GLint x, GLint y,
+                 GLubyte rgba[][4])
+{
+  fxMesaContext fxMesa = FX_CONTEXT(ctx);
+  GrLfbWriteMode_t mode;
+  GrLfbInfo_t info;
+
+  if (1 || fxMesa->glCtx->Color.DrawBuffer == GL_FRONT) {
+    mode = GR_LFBWRITEMODE_8888;
+  }
+  else {
+    mode = GR_LFBWRITEMODE_565; /*888*/ /*565*/;
+  }
+
+  BEGIN_BOARD_LOCK();
+  info.size = sizeof(info);
+  if (grLfbLock(GR_LFB_READ_ONLY,
+                fxMesa->currentFB,
+                mode, /*GR_LFBWRITEMODE_ANY,*/
+                GR_ORIGIN_UPPER_LEFT,
+                FXFALSE,
+                &info)) {
+    const GLint winY = fxMesa->y_offset + fxMesa->height - 1;
+    const GLint winX = fxMesa->x_offset;
+
+    if (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT) {
+      GLint srcStride = fxMesa->screen_width * 4;
+      const GLubyte *src = (const GLubyte *) info.lfbPtr
+                         + (winY - y) * srcStride + (winX + x) * 4;
+      GLuint i;
+      for (i = 0; i < n; i++) {
+        rgba[i][0] = src[i * 4 + 2];
+        rgba[i][1] = src[i * 4 + 1];
+        rgba[i][2] = src[i * 4 + 0];
+        rgba[i][3] = src[i * 4 + 3];
+      }
+    }
+    else {
+      /* back buffer */
+      GLint srcStride = /*info.strideInBytes;*/ 8192 / 2;  /* XXX a hack! */
+      const GLubyte *src = (const GLubyte *) info.lfbPtr
+                         + (winY - y) * srcStride + (winX + x) * 4;
+      GLuint i;
+      for (i = 0; i < n; i++) {
+        rgba[i][0] = src[i * 4 + 2];
+        rgba[i][1] = src[i * 4 + 1];
+        rgba[i][2] = src[i * 4 + 0];
+        rgba[i][3] = src[i * 4 + 3];
+      }
+    }
+    grLfbUnlock(GR_LFB_READ_ONLY, fxMesa->currentFB);
+  }
+  END_BOARD_LOCK();
+}
+
+
+static void
+write_R8G8B8_pixels(const GLcontext *ctx,
+                    GLuint n, const GLint x[], const GLint y[],
+                    CONST GLubyte rgba[][4], const GLubyte mask[])
+{
+#if 00
+  GLuint i;
+  for (i = 0; i < n; i++) {
+    write_R8G8B8_rgba_span(ctx, 1, x[i], y[i], rgba + i, mask + i);
+  }
+
+#else
+  fxMesaContext fxMesa = FX_CONTEXT(ctx);
+  GrLfbWriteMode_t mode;
+  GrLfbInfo_t info;
+
+  if (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT)
+    mode = GR_LFBWRITEMODE_8888;
+  else
+    mode = GR_LFBWRITEMODE_888 /*565*/;
+
+  BEGIN_BOARD_LOCK();
+  info.size = sizeof(info);
+  if (grLfbLock(GR_LFB_WRITE_ONLY,
+                fxMesa->currentFB,
+                mode,
+                GR_ORIGIN_UPPER_LEFT,
+                FXFALSE,
+                &info)) {
+    if (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT) {
+      GLuint i;
+      for (i = 0; i < n; i++) {
+        const GLint winY = fxMesa->y_offset + fxMesa->height - 1;
+        const GLint winX = fxMesa->x_offset;
+        const GLint scrX = winX + x[i];
+        const GLint scrY = winY - y[i];
+        if (mask[i] && visible_pixel(fxMesa, scrX, scrY)) {
+          GLint dstStride = fxMesa->screen_width * 4;
+          GLubyte *dst = (GLubyte *) info.lfbPtr + scrY * dstStride + scrX * 4;
+          GLuint *dst32 = (GLuint *) dst;
+          *dst32 = PACK_BGRA32(rgba[i][0], rgba[i][1],
+                               rgba[i][2], rgba[i][3]);
+        }
+      }
+    }
+    else {
+      /* back buffer */
+      GLuint i;
+      for (i = 0; i < n; i++) {
+        const GLint winY = fxMesa->y_offset + fxMesa->height - 1;
+        const GLint winX = fxMesa->x_offset;
+        const GLint scrX = winX + x[i];
+        const GLint scrY = winY - y[i];
+        if (mask[i] && visible_pixel(fxMesa, scrX, scrY)) {
+          GLint dstStride = info.strideInBytes;
+          GLubyte *dst = (GLubyte *) info.lfbPtr + scrY * dstStride + scrX * 4;
+          GLuint *dst32 = (GLuint *) dst;
+          const GLuint *src32 = (const GLuint *) rgba;
+          *dst32 = src32[i];
+        }
+      }
+    }
+    grLfbUnlock(GR_LFB_WRITE_ONLY, fxMesa->currentFB);
+  }
+  END_BOARD_LOCK();
+#endif
+}
+
+
+static void
+write_R8G8B8_mono_pixels(const GLcontext *ctx,
+                         GLuint n, const GLint x[], const GLint y[],
+                         const GLubyte mask[])
+{
+}
+
+
+static void
+read_R8G8B8_pixels(const GLcontext *ctx,
+                   GLuint n, const GLint x[], const GLint y[],
+                   GLubyte rgba[][4], const GLubyte mask[])
+{
+  printf("read_R8G8B8_pixels %d\n", n);
+}
+
+
+
+/*
+ * 32bpp span/pixel functions
  */
 
 static void
@@ -681,7 +982,6 @@ write_R8G8B8A8_rgba_span(const GLcontext *ctx, GLuint n, GLint x, GLint y,
     const GLint scrY = winY - y;
 
     if (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT) {
-      /* XXX have to do cliprect clipping! */
       GLint dstStride = fxMesa->screen_width * 4;
       GLubyte *dst = (GLubyte *) info.lfbPtr
                    + (winY - y) * dstStride + (winX + x) * 4;
@@ -697,7 +997,7 @@ write_R8G8B8A8_rgba_span(const GLcontext *ctx, GLuint n, GLint x, GLint y,
     }
     else {
       /* back buffer */
-      GLint dstStride = info.strideInBytes;
+      GLint dstStride = 8192; /* XXX a hack  info.strideInBytes; */
       GLubyte *dst = (GLubyte *) info.lfbPtr
                    + (winY - y) * dstStride + (winX + x) * 4;
       if (mask) {
@@ -716,6 +1016,9 @@ write_R8G8B8A8_rgba_span(const GLcontext *ctx, GLuint n, GLint x, GLint y,
       }
     }
     grLfbUnlock(GR_LFB_WRITE_ONLY, fxMesa->currentFB);
+  }
+  else {
+    info.strideInBytes = -1;
   }
   END_BOARD_LOCK();
 }
@@ -750,14 +1053,14 @@ read_R8G8B8A8_span(const GLcontext *ctx, GLuint n, GLint x, GLint y,
     mode = GR_LFBWRITEMODE_8888;
   }
   else {
-    mode = GR_LFBWRITEMODE_565; /*888*/ /*565*/;
+    mode = GR_LFBWRITEMODE_8888; /*565;*/
   }
 
   BEGIN_BOARD_LOCK();
   info.size = sizeof(info);
   if (grLfbLock(GR_LFB_READ_ONLY,
                 fxMesa->currentFB,
-                mode, /*GR_LFBWRITEMODE_ANY,*/
+                mode,
                 GR_ORIGIN_UPPER_LEFT,
                 FXFALSE,
                 &info)) {
@@ -765,32 +1068,36 @@ read_R8G8B8A8_span(const GLcontext *ctx, GLuint n, GLint x, GLint y,
     const GLint winX = fxMesa->x_offset;
 
     if (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT) {
-      GLint srcStride = fxMesa->screen_width * 4;
-      const GLubyte *src = (const GLubyte *) info.lfbPtr
-                         + (winY - y) * srcStride + (winX + x) * 4;
+      GLint srcStride = fxMesa->screen_width;
+      const GLuint *src32 = (const GLuint *) info.lfbPtr
+                          + (winY - y) * srcStride + (winX + x);
       GLuint i;
       for (i = 0; i < n; i++) {
-        rgba[i][0] = src[i * 4 + 2];
-        rgba[i][1] = src[i * 4 + 1];
-        rgba[i][2] = src[i * 4 + 0];
-        rgba[i][3] = src[i * 4 + 3];
+        const GLuint p = src32[i];
+        rgba[i][0] = (p >> 16) & 0xff;
+        rgba[i][1] = (p >>  8) & 0xff;
+        rgba[i][2] = (p >>  0) & 0xff;
+        rgba[i][3] = (p >> 24) & 0xff;
       }
     }
     else {
       /* back buffer */
-      GLint srcStride = /*info.strideInBytes;*/ 8192 / 2;  /* XXX a hack! */
-      const GLubyte *src = (const GLubyte *) info.lfbPtr
-                         + (winY - y) * srcStride + (winX + x) * 4;
+      GLint srcStride = 1024;  /* XXX a hack */
+      const GLuint *src32 = (const GLuint *) info.lfbPtr
+                          + (winY - y) * srcStride + (winX + x);
       GLuint i;
       for (i = 0; i < n; i++) {
-        rgba[i][0] = src[i * 4 + 2];
-        rgba[i][1] = src[i * 4 + 1];
-        rgba[i][2] = src[i * 4 + 0];
-        rgba[i][3] = src[i * 4 + 3];
+        GLuint p = src32[i];
+        rgba[i][0] = (p >> 16) & 0xff;
+        rgba[i][1] = (p >>  8) & 0xff;
+        rgba[i][2] = (p >>  0) & 0xff;
+        rgba[i][3] = (p >> 24) & 0xff;
       }
     }
     grLfbUnlock(GR_LFB_READ_ONLY, fxMesa->currentFB);
   }
+  else
+    info.strideInBytes = -1;
   END_BOARD_LOCK();
 }
 
@@ -1356,9 +1663,11 @@ static void write_stencil_span(GLcontext *ctx, GLuint n, GLint x, GLint y,
     d = 0;
   }
   END_BOARD_LOCK();
+  /*
   printf("write stencil span %d %p\n", s, d);
   printf("info: size=%d lfbPtr=%p stride=%x writeMode=%x origin=%x\n",
     info.size, info.lfbPtr, info.strideInBytes, info.writeMode, info.origin);
+  */
 }
 
 
@@ -1368,8 +1677,10 @@ read_stencil_span(GLcontext *ctx, GLuint n, GLint x, GLint y,
 {
   fxMesaContext fxMesa = FX_CONTEXT(ctx);
   GrLfbInfo_t info;
+  /*
   int s;
   void *d;
+  */
 
   BEGIN_BOARD_LOCK();
   info.size = sizeof(info);
@@ -1386,18 +1697,21 @@ read_stencil_span(GLcontext *ctx, GLuint n, GLint x, GLint y,
                        + (winY - y) * srcStride + (winX + x) * 4;
     const GLuint *src32 = (const GLuint *) src;
     GLuint i;
+    /*
     s = srcStride;
     d = src32;
+    */
     for (i = 0; i < n; i++) {
       stencil[i] = EXTRACT_S_FROM_ZS(src32[i]);
     }
     grLfbUnlock(GR_LFB_READ_ONLY, GR_BUFFER_AUXBUFFER);
   }
   END_BOARD_LOCK();
-
+  /*
   printf("read stencil span %d %p\n", s, d);
   printf("info: size=%d lfbPtr=%p stride=%x writeMode=%x origin=%x\n",
     info.size, info.lfbPtr, info.strideInBytes, info.writeMode, info.origin);
+  */
 }
 
 
@@ -1407,6 +1721,7 @@ void fxSetupDDSpanPointers(GLcontext *ctx)
       ctx->Visual->GreenBits == 6 &&
       ctx->Visual->BlueBits  == 5 &&
       ctx->Visual->AlphaBits == 0) {
+    /* 16bpp mode */
     ctx->Driver.WriteRGBASpan       = write_R5G6B5_rgba_span;
     ctx->Driver.WriteRGBSpan        = write_R5G6B5_rgb_span;
     ctx->Driver.WriteMonoRGBASpan   = write_R5G6B5_mono_span;
@@ -1418,7 +1733,23 @@ void fxSetupDDSpanPointers(GLcontext *ctx)
   else if (ctx->Visual->RedBits   == 8 &&
            ctx->Visual->GreenBits == 8 &&
            ctx->Visual->BlueBits  == 8 &&
+           ctx->Visual->AlphaBits == 0) {
+    /* 24bpp mode */
+    ctx->Driver.WriteRGBASpan       = write_R8G8B8_rgba_span;
+    ctx->Driver.WriteRGBSpan        = write_R8G8B8_rgb_span;
+    ctx->Driver.WriteMonoRGBASpan   = write_R8G8B8_mono_span;
+    ctx->Driver.WriteRGBAPixels     = write_R8G8B8_pixels;
+    ctx->Driver.WriteMonoRGBAPixels = write_R8G8B8_mono_pixels;
+    ctx->Driver.ReadRGBASpan        = read_R8G8B8_span;
+    ctx->Driver.ReadRGBAPixels      = read_R8G8B8_pixels;
+    ctx->Driver.ReadStencilSpan     = read_stencil_span;
+    ctx->Driver.WriteStencilSpan    = write_stencil_span;
+  }
+  else if (ctx->Visual->RedBits   == 8 &&
+           ctx->Visual->GreenBits == 8 &&
+           ctx->Visual->BlueBits  == 8 &&
            ctx->Visual->AlphaBits == 8) {
+    /* 32bpp mode */
     ctx->Driver.WriteRGBASpan       = write_R8G8B8A8_rgba_span;
     ctx->Driver.WriteRGBSpan        = write_R8G8B8A8_rgb_span;
     ctx->Driver.WriteMonoRGBASpan   = write_R8G8B8A8_mono_span;
@@ -1430,7 +1761,6 @@ void fxSetupDDSpanPointers(GLcontext *ctx)
     ctx->Driver.WriteStencilSpan    = write_stencil_span;
   }
   else {
-    /* XXX do 24bpp mode! */
     abort();
   }
 
