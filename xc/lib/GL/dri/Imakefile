@@ -12,8 +12,8 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 #endif
 
 #if !GlxUseSGISI
-     DRI_SRCS = dri_mesa.c dri_mesa_init.c
-     DRI_OBJS = dri_mesa.o dri_mesa_init.o
+     DRI_SRCS = dri_glx.c
+     DRI_OBJS = dri_glx.o
      DRI_INCS = -I. -I../glx -I$(TOP)/include -I$(TOP)/include/GL \
 		-I$(SERVERSRC)/GL/dri \
 		-I../mesa/include -I../mesa/src -I../mesa/src/drv/gamma
