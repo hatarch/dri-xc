@@ -72,8 +72,7 @@ MESA_INCLUDES = -I. -I.. -I../../include -I../../../../include \
 		tdfx_texstate.c \
 		tdfx_tris.c \
 		tdfx_vb.c \
-		tdfx_wrapper.c \
-		tdfx_xmesa.c
+		tdfx_wrapper.c
 
      TDFXOBJS = tdfx_context.o \
 		tdfx_dd.o \
@@ -89,8 +88,7 @@ MESA_INCLUDES = -I. -I.. -I../../include -I../../../../include \
 		tdfx_texstate.o \
 		tdfx_tris.o \
 		tdfx_vb.o \
-		tdfx_wrapper.o \
-		tdfx_xmesa.o
+		tdfx_wrapper.o
 
      MESASRCS = ../../accum.c \
 		../../alpha.c \
