@@ -440,7 +440,7 @@ radeonDDTexImage2D( GLcontext *ctx, GLenum target, GLint level,
 				      0, 0, texImage->Width, texImage->Height,
 				      texImage->Width, format, type, packing,
 				      pixels, data ) ) {
-      if ( 1 )
+      if ( 0 )
 	 fprintf( stderr, "   *** convert failed!  %s/%s-> %s\n",
 		  gl_lookup_enum_by_nr( format ),
 		  gl_lookup_enum_by_nr( type ),
