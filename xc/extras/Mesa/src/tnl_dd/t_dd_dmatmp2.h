@@ -103,7 +103,7 @@ static void TAG(emit_consecutive_elts)( GLcontext *ctx, GLuint start, GLuint nr 
       INCR_ELTS( 2 );
    }
    if (i < nr) {
-      EMIT_TWO_ELTS( 0, start, 0 );
+      EMIT_ELT( 0, start );
       INCR_ELTS( 1 );
    }
 }
@@ -239,6 +239,9 @@ static void TAG(render_tri_strip_verts)( GLcontext *ctx,
 					 GLuint flags )
 {
    LOCAL_VARS;
+
+   if (start + 2 >= count)
+      return;
 
 #if 0
    {   
