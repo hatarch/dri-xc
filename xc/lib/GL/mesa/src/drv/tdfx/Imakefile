@@ -1,396 +1,38 @@
-XCOMM $XFree86: xc/lib/GL/mesa/src/drv/tdfx/Imakefile,v 1.19 2000/12/12 23:24:28 dawes Exp $
+XCOMM $XFree86: xc/lib/GL/mesa/src/drv/tdfx/Imakefile,v 1.24 2001/04/03 02:29:36 dawes Exp $
 
 #include <Threads.tmpl>
 
-#define DoNormalLib NormalLibGlx
-#define DoSharedLib SharedLibGlx
+#if GlxUseBuiltInDRIDriver
+#define DoNormalLib (NormalLibGlx || SharedLibGlxWithoutPIC)
+#define DoSharedLib (SharedLibGlx && !SharedLibGlxWithoutPIC)
 #define DoExtraLib SharedLibGlx
 #define DoDebugLib DebugLibGlx
 #define DoProfileLib ProfileLibGlx
-
-#if Malloc0ReturnsNull
-ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
+#else
+#define DoNormalLib SharedLibGlxWithoutPIC
+#define DoSharedLib !SharedLibGlxWithoutPIC
+#define DoExtrasLib NO
+#define DoDebugLib NO
+#define DoProfileLib NO
 #endif
 
+#include "../common/Imakefile.inc"
+#include "Imakefile.inc"
+#include "../../Imakefile.inc"
 #ifdef i386Architecture
-#if MesaUseMMX
-     MMX_DEFS = -DUSE_MMX_ASM
-#endif
-#if MesaUse3DNow
-   3DNOW_DEFS = -DUSE_3DNOW_ASM
-#endif
-#if MesaUseSSE
-     SSE_DEFS = -DUSE_SSE_ASM
-#endif
-  ASM_DEFINES = -DUSE_X86_ASM $(MMX_DEFS) $(3DNOW_DEFS) $(SSE_DEFS)
+#include "../../X86/Imakefile.inc"
 #endif
 
-#if BuildXF86DRI
-  DRI_DEFINES = GlxDefines -DFX_GLIDE3 -DDRIVERTS
- DRI_INCLUDES = -I../../../../dri -I../../../../glx \
-		-I../../../dri \
-		-I$(TOP)/include -I$(TOP)/include/GL \
-		-I$(XF86OSSRC) -I$(SERVERSRC)/GL/dri \
-		-I$(XF86DRIVERSRC)/tdfx \
-		-I../../../include -I../.. -I../../X -I../common
-#endif
-
-MESA_INCLUDES = -I. -I.. -I../../include -I../../../../include \
-		-I../../../../dri/drm
-
-      DEFINES = $(ALLOC_DEFINES) $(DRI_DEFINES) $(ASM_DEFINES)
-     INCLUDES = -I$(XLIBSRC) -I$(EXTINCSRC) $(MESA_INCLUDES) $(DRI_INCLUDES) \
+      DEFINES = $(ALLOC_DEFINES) $(DRI_DEFINES) $(MESA_ASM_DEFINES)
+     INCLUDES = $(X_INCLUDES) $(MESA_INCLUDES) $(DRI_INCLUDES) \
 		-I$(GLIDE3INCDIR)
 
-      DRISRCS = ../../../dri/dri_mesa.c
+      DRIOBJS = $(GLXLIBSRC)/mesa/dri/dri_mesa.o
 
-      DRIOBJS = ../../../dri/dri_mesa.o
-
-      DRMSRCS = ../../../../dri/drm/xf86drm.c \
-		../../../../dri/drm/xf86drmHash.c \
-		../../../../dri/drm/xf86drmRandom.c \
-		../../../../dri/drm/xf86drmSL.c
-
-      DRMOBJS = ../../../../dri/drm/xf86drm.o \
-		../../../../dri/drm/xf86drmHash.o \
-		../../../../dri/drm/xf86drmRandom.o \
-		../../../../dri/drm/xf86drmSL.o
-
-     TDFXSRCS = tdfx_context.c \
-		tdfx_dd.c \
-		tdfx_pixels.c \
-		tdfx_g3ext.c \
-		tdfx_lock.c \
-		tdfx_render.c \
-		tdfx_screen.c \
-		tdfx_span.c \
-		tdfx_state.c \
-		tdfx_tex.c \
-		tdfx_texman.c \
-		tdfx_texstate.c \
-		tdfx_tris.c \
-		tdfx_vb.c \
-		tdfx_wrapper.c
-
-     TDFXOBJS = tdfx_context.o \
-		tdfx_dd.o \
-		tdfx_pixels.o \
-		tdfx_g3ext.o \
-		tdfx_lock.o \
-		tdfx_render.o \
-		tdfx_screen.o \
-		tdfx_span.o \
-		tdfx_state.o \
-		tdfx_tex.o \
-		tdfx_texman.o \
-		tdfx_texstate.o \
-		tdfx_tris.o \
-		tdfx_vb.o \
-		tdfx_wrapper.o
-
-     MESASRCS = ../../accum.c \
-		../../alpha.c \
-		../../api_loopback.c \
-		../../api_noop.c \
-		../../api_validate.c \
-		../../array_cache/ac_context.c \
-		../../array_cache/ac_import.c \
-		../../attrib.c \
-		../../bitmap.c \
-		../../blend.c \
-		../../buffers.c \
-		../../clip.c \
-		../../colortab.c \
-		../../config.c \
-		../../context.c \
-		../../convolve.c \
-		../../copypix.c \
-		../../debug.c \
-		../../depth.c \
-		../../dlist.c \
-		../../drawpix.c \
-		../../enable.c \
-		../../enums.c \
-		../../eval.c \
-		../../extensions.c \
-		../../feedback.c \
-		../../fog.c \
-		../../get.c \
-		../../hash.c \
-		../../hint.c \
-		../../histogram.c \
-		../../image.c \
-		../../imports.c \
-		../../light.c \
-		../../lines.c \
-		../../logic.c \
-		../../masking.c \
-		../../math/m_debug_xform.c \
-		../../math/m_eval.c \
-		../../math/m_matrix.c \
-		../../math/m_translate.c \
-		../../math/m_vector.c \
-		../../math/m_vertices.c \
-		../../math/m_xform.c \
-		../../matrix.c \
-		../../mem.c \
-		../../mmath.c \
-		../../pixel.c \
-		../../pixeltex.c \
-		../../points.c \
-		../../polygon.c \
-		../../rastpos.c \
-		../../readpix.c \
-		../../scissor.c \
-		../../state.c \
-		../../stencil.c \
-		../../swrast/s_aaline.c \
-		../../swrast/s_aatriangle.c \
-		../../swrast/s_accum.c \
-		../../swrast/s_alpha.c \
-		../../swrast/s_alphabuf.c \
-		../../swrast/s_bitmap.c \
-		../../swrast/s_blend.c \
-		../../swrast/s_buffers.c \
-		../../swrast/s_context.c \
-		../../swrast/s_copypix.c \
-		../../swrast/s_depth.c \
-		../../swrast/s_drawpix.c \
-		../../swrast/s_feedback.c \
-		../../swrast/s_fog.c \
-		../../swrast/s_histogram.c \
-		../../swrast/s_imaging.c \
-		../../swrast/s_lines.c \
-		../../swrast/s_logic.c \
-		../../swrast/s_masking.c \
-		../../swrast/s_pb.c \
-		../../swrast/s_pixeltex.c \
-		../../swrast/s_points.c \
-		../../swrast/s_readpix.c \
-		../../swrast/s_scissor.c \
-		../../swrast/s_span.c \
-		../../swrast/s_stencil.c \
-		../../swrast/s_texture.c \
-		../../swrast/s_texstore.c \
-		../../swrast/s_triangle.c \
-		../../swrast/s_zoom.c \
-		../../swrast_setup/ss_context.c \
-		../../swrast_setup/ss_triangle.c \
-		../../swrast_setup/ss_vb.c \
-		../../swrast_setup/ss_interp.c \
-		../../texformat.c \
-		../../teximage.c \
-		../../texobj.c \
-		../../texstate.c \
-		../../texstore.c \
-		../../texutil.c \
-		../../tnl/t_array_api.c \
-		../../tnl/t_array_import.c \
-		../../tnl/t_context.c \
-		../../tnl/t_eval_api.c \
-		../../tnl/t_imm_alloc.c \
-		../../tnl/t_imm_api.c \
-		../../tnl/t_imm_debug.c \
-		../../tnl/t_imm_dlist.c \
-		../../tnl/t_imm_elt.c \
-		../../tnl/t_imm_eval.c \
-		../../tnl/t_imm_exec.c \
-		../../tnl/t_imm_fixup.c \
-		../../tnl/t_pipeline.c \
-		../../tnl/t_vb_fog.c \
-		../../tnl/t_vb_light.c \
-		../../tnl/t_vb_normals.c \
-		../../tnl/t_vb_points.c \
-		../../tnl/t_vb_render.c \
-		../../tnl/t_vb_texgen.c \
-		../../tnl/t_vb_texmat.c \
-		../../tnl/t_vb_vertex.c \
-		../../varray.c \
-		../../vtxfmt.c \
-		../../winpos.c
-
-     MESAOBJS = ../../accum.o \
-		../../alpha.o \
-		../../api_loopback.o \
-		../../api_noop.o \
-		../../api_validate.o \
-		../../array_cache/ac_context.o \
-		../../array_cache/ac_import.o \
-		../../attrib.o \
-		../../bitmap.o \
-		../../blend.o \
-		../../buffers.o \
-		../../clip.o \
-		../../colortab.o \
-		../../config.o \
-		../../context.o \
-		../../convolve.o \
-		../../copypix.o \
-		../../debug.o \
-		../../depth.o \
-		../../dlist.o \
-		../../drawpix.o \
-		../../enable.o \
-		../../enums.o \
-		../../eval.o \
-		../../extensions.o \
-		../../feedback.o \
-		../../fog.o \
-		../../get.o \
-		../../hash.o \
-		../../hint.o \
-		../../histogram.o \
-		../../image.o \
-		../../imports.o \
-		../../light.o \
-		../../lines.o \
-		../../logic.o \
-		../../masking.o \
-		../../math/m_debug_xform.o \
-		../../math/m_eval.o \
-		../../math/m_matrix.o \
-		../../math/m_translate.o \
-		../../math/m_vector.o \
-		../../math/m_vertices.o \
-		../../math/m_xform.o \
-		../../matrix.o \
-		../../mem.o \
-		../../mmath.o \
-		../../pixel.o \
-		../../pixeltex.o \
-		../../points.o \
-		../../polygon.o \
-		../../rastpos.o \
-		../../readpix.o \
-		../../scissor.o \
-		../../state.o \
-		../../stencil.o \
-		../../swrast/s_aaline.o \
-		../../swrast/s_aatriangle.o \
-		../../swrast/s_accum.o \
-		../../swrast/s_alpha.o \
-		../../swrast/s_alphabuf.o \
-		../../swrast/s_bitmap.o \
-		../../swrast/s_blend.o \
-		../../swrast/s_buffers.o \
-		../../swrast/s_context.o \
-		../../swrast/s_copypix.o \
-		../../swrast/s_depth.o \
-		../../swrast/s_drawpix.o \
-		../../swrast/s_feedback.o \
-		../../swrast/s_fog.o \
-		../../swrast/s_histogram.o \
-		../../swrast/s_imaging.o \
-		../../swrast/s_lines.o \
-		../../swrast/s_logic.o \
-		../../swrast/s_masking.o \
-		../../swrast/s_pb.o \
-		../../swrast/s_pixeltex.o \
-		../../swrast/s_points.o \
-		../../swrast/s_readpix.o \
-		../../swrast/s_scissor.o \
-		../../swrast/s_span.o \
-		../../swrast/s_stencil.o \
-		../../swrast/s_texture.o \
-		../../swrast/s_texstore.o \
-		../../swrast/s_triangle.o \
-		../../swrast/s_zoom.o \
-		../../swrast_setup/ss_context.o \
-		../../swrast_setup/ss_triangle.o \
-		../../swrast_setup/ss_vb.o \
-		../../swrast_setup/ss_interp.o \
-		../../texformat.o \
-		../../teximage.o \
-		../../texobj.o \
-		../../texstate.o \
-		../../texstore.o \
-		../../texutil.o \
-		../../tnl/t_array_api.o \
-		../../tnl/t_array_import.o \
-		../../tnl/t_context.o \
-		../../tnl/t_eval_api.o \
-		../../tnl/t_imm_alloc.o \
-		../../tnl/t_imm_api.o \
-		../../tnl/t_imm_debug.o \
-		../../tnl/t_imm_dlist.o \
-		../../tnl/t_imm_elt.o \
-		../../tnl/t_imm_eval.o \
-		../../tnl/t_imm_exec.o \
-		../../tnl/t_imm_fixup.o \
-		../../tnl/t_pipeline.o \
-		../../tnl/t_vb_fog.o \
-		../../tnl/t_vb_light.o \
-		../../tnl/t_vb_normals.o \
-		../../tnl/t_vb_points.o \
-		../../tnl/t_vb_render.o \
-		../../tnl/t_vb_texgen.o \
-		../../tnl/t_vb_texmat.o \
-		../../tnl/t_vb_vertex.o \
-		../../varray.o \
-		../../vtxfmt.o \
-		../../winpos.o
-
-#ifdef i386Architecture
-     X86_SRCS = ../../X86/common_x86.c \
-		../../X86/common_x86_asm.S \
-		../../X86/x86.c \
-		../../X86/x86_cliptest.S \
-		../../X86/x86_vertex.S \
-		../../X86/x86_xform2.S \
-		../../X86/x86_xform3.S \
-		../../X86/x86_xform4.S
-
-     X86_OBJS = ../../X86/common_x86.o \
-		../../X86/common_x86_asm.o \
-		../../X86/x86.o \
-		../../X86/x86_cliptest.o \
-		../../X86/x86_vertex.o \
-		../../X86/x86_xform2.o \
-		../../X86/x86_xform3.o \
-		../../X86/x86_xform4.o
-
-#if MesaUseMMX
-     MMX_SRCS = ../../X86/mmx_blend.S
-
-     MMX_OBJS = ../../X86/mmx_blend.o
-#endif
-
-#if MesaUse3DNow
-   3DNOW_SRCS = ../../X86/3dnow.c \
-		../../X86/3dnow_normal.S \
-		../../X86/3dnow_vertex.S \
-		../../X86/3dnow_xform1.S \
-		../../X86/3dnow_xform2.S \
-		../../X86/3dnow_xform3.S \
-		../../X86/3dnow_xform4.S
-
-   3DNOW_OBJS = ../../X86/3dnow.o \
-		../../X86/3dnow_normal.o \
-		../../X86/3dnow_vertex.o \
-		../../X86/3dnow_xform1.o \
-		../../X86/3dnow_xform2.o \
-		../../X86/3dnow_xform3.o \
-		../../X86/3dnow_xform4.o
-#endif
-
-#if MesaUseSSE
-     SSE_SRCS = ../../X86/sse.c \
-		../../X86/sse_normal.S \
-		../../X86/sse_vertex.S \
-		../../X86/sse_xform1.S \
-		../../X86/sse_xform2.S \
-		../../X86/sse_xform3.S \
-		../../X86/sse_xform4.S
-
-     SSE_OBJS = ../../X86/sse.o \
-		../../X86/sse_normal.o \
-		../../X86/sse_vertex.o \
-		../../X86/sse_xform1.o \
-		../../X86/sse_xform2.o \
-		../../X86/sse_xform3.o \
-		../../X86/sse_xform4.o
-#endif
-#endif
+      DRMOBJS = $(GLXLIBSRC)/dri/drm/xf86drm.o \
+		$(GLXLIBSRC)/dri/drm/xf86drmHash.o \
+		$(GLXLIBSRC)/dri/drm/xf86drmRandom.o \
+		$(GLXLIBSRC)/dri/drm/xf86drmSL.o
 
 #ifdef GlxSoProf
        LOSRCS = ../../../../lowpc.c
@@ -400,45 +42,30 @@ MESA_INCLUDES = -I. -I.. -I../../include -I../../../../include \
        HIOBJS = ../../../../highpc.o
 #endif
 
-      ASMSRCS = $(X86_SRCS) $(MMX_SRCS) $(3DNOW_SRCS) $(SSE_SRCS)
-      ASMOBJS = $(X86_OBJS) $(MMX_OBJS) $(3DNOW_OBJS) $(SSE_OBJS)
+         SRCS = $(TDFXSRCS)
+         OBJS = $(LOOBJS) $(DRIOBJS) $(DRMOBJS) $(COREMESAOBJS) \
+		$(MESA_ASM_OBJS) $(TDFXOBJS) $(HIOBJS)
 
-         SRCS = $(LOSRCS) $(DRISRCS) $(DRMSRCS) $(MESASRCS) \
-		$(ASMSRCS) $(TDFXSRCS) $(HISRCS)
-         OBJS = $(LOOBJS) $(MESAOBJS) $(DRIOBJS) $(DRMOBJS)  \
-		$(ASMOBJS) $(TDFXOBJS) $(HIOBJS)
-
-REQUIREDLIBS = -l$(GLIDE3LIBNAME) MathLibrary
-#if !GlxBuiltInTdfx
-REQUIREDLIBS += -L../../../.. -lGL
-#endif
-
-#if !GlxUseBuiltInDRIDriver
-#undef DoNormalLib NormalLibGlx
-#undef DoExtraLib SharedLibGlx
-#undef DoDebugLib DebugLibGlx
-#undef DoProfileLib ProfileLibGlx
-#endif
+REQUIREDLIBS = -l$(GLIDE3LIBNAME) MathLibrary $(LDPRELIB) $(GLXLIB)
 
 #include <Library.tmpl>
 
 LibraryObjectRule()
 
-SubdirLibraryRule($(OBJS))
+SubdirLibraryRule($(TDFXOBJS))
 NormalLintTarget($(SRCS))
 
 #if !GlxUseBuiltInDRIDriver
 LIBNAME = tdfx_dri.so
-ALL_OBJS = $(OBJS)
-ALL_DEPS = DONE
-SharedDepModuleTarget($(LIBNAME),$(ALL_DEPS),$(ALL_OBJS))
+SharedDriModuleTarget($(LIBNAME),DONE,$(OBJS))
 InstallDynamicModule($(LIBNAME),$(MODULEDIR),dri)
 
 #ifdef GlxSoProf
 SOPROF_LIBNAME = _tdfx_dri_p
-NormalDepLibraryTarget($(SOPROF_LIBNAME),$(ALL_DEPS),$(ALL_OBJS))
+NormalDepLibraryTarget($(SOPROF_LIBNAME),DONE,$(OBJS))
 InstallLibrary($(SOPROF_LIBNAME),$(MODULEDIR)/dri)
 #endif
 #endif
 
 DependTarget()
+

@@ -1,159 +1,40 @@
-XCOMM $XFree86: xc/lib/GL/mesa/src/X86/Imakefile,v 1.14 2000/12/12 23:24:27 dawes Exp $
+XCOMM $XFree86: xc/lib/GL/mesa/src/X86/Imakefile,v 1.17 2001/04/03 02:29:34 dawes Exp $
 
-#define DoNormalLib NormalLibGlx
-#define DoSharedLib SharedLibGlx
+/*
+ * Only need SharedLib build unless OSMesa lib is built, or driver is built
+ * in to libGL
+ */
+#if BuildXF86DRI && !GlxUseSGISI && \
+	(GlxUseBuiltInDRIDriver || \
+	 !GlxBuiltInMesa || !defined(GlxDriverUsesMesa))
+#define DoNormalLib (NormalLibGlx || SharedLibGlxWithoutPIC)
+#define DoSharedLib (SharedLibGlx && !SharedLibGlxWithoutPIC)
 #define DoExtraLib SharedLibGlx
 #define DoDebugLib DebugLibGlx
 #define DoProfileLib ProfileLibGlx
-
-LinkSourceFile(assyntax.h, $(MESASRCDIR)/src/X86)
-LinkSourceFile(common_x86.c, $(MESASRCDIR)/src/X86)
-LinkSourceFile(common_x86_asm.S, $(MESASRCDIR)/src/X86)
-LinkSourceFile(common_x86_asm.h, $(MESASRCDIR)/src/X86)
-LinkSourceFile(common_x86_features.h, $(MESASRCDIR)/src/X86)
-LinkSourceFile(common_x86_macros.h, $(MESASRCDIR)/src/X86)
-LinkSourceFile(glapi_x86.S, $(MESASRCDIR)/src/X86)
-LinkSourceFile(gen_matypes.c, $(MESASRCDIR)/src/X86)
-
-LinkSourceFile(clip_args.h, $(MESASRCDIR)/src/X86)
-LinkSourceFile(norm_args.h, $(MESASRCDIR)/src/X86)
-LinkSourceFile(xform_args.h, $(MESASRCDIR)/src/X86)
-
-LinkSourceFile(x86.c, $(MESASRCDIR)/src/X86)
-LinkSourceFile(x86.h, $(MESASRCDIR)/src/X86)
-LinkSourceFile(x86_cliptest.S, $(MESASRCDIR)/src/X86)
-LinkSourceFile(x86_vertex.S, $(MESASRCDIR)/src/X86)
-LinkSourceFile(x86_xform2.S, $(MESASRCDIR)/src/X86)
-LinkSourceFile(x86_xform3.S, $(MESASRCDIR)/src/X86)
-LinkSourceFile(x86_xform4.S, $(MESASRCDIR)/src/X86)
-
-LinkSourceFile(mmx.h, $(MESASRCDIR)/src/X86)
-LinkSourceFile(mmx_blend.S, $(MESASRCDIR)/src/X86)
-
-LinkSourceFile(3dnow.c, $(MESASRCDIR)/src/X86)
-LinkSourceFile(3dnow.h, $(MESASRCDIR)/src/X86)
-LinkSourceFile(3dnow_normal.S, $(MESASRCDIR)/src/X86)
-LinkSourceFile(3dnow_vertex.S, $(MESASRCDIR)/src/X86)
-LinkSourceFile(3dnow_xform1.S, $(MESASRCDIR)/src/X86)
-LinkSourceFile(3dnow_xform2.S, $(MESASRCDIR)/src/X86)
-LinkSourceFile(3dnow_xform3.S, $(MESASRCDIR)/src/X86)
-LinkSourceFile(3dnow_xform4.S, $(MESASRCDIR)/src/X86)
-
-LinkSourceFile(sse.c, $(MESASRCDIR)/src/X86)
-LinkSourceFile(sse.h, $(MESASRCDIR)/src/X86)
-LinkSourceFile(sse_normal.S, $(MESASRCDIR)/src/X86)
-LinkSourceFile(sse_vertex.S, $(MESASRCDIR)/src/X86)
-LinkSourceFile(sse_xform1.S, $(MESASRCDIR)/src/X86)
-LinkSourceFile(sse_xform2.S, $(MESASRCDIR)/src/X86)
-LinkSourceFile(sse_xform3.S, $(MESASRCDIR)/src/X86)
-LinkSourceFile(sse_xform4.S, $(MESASRCDIR)/src/X86)
-
-LinkSourceFile(glapioffsets.h, $(MESASRCDIR)/src)
+#else
+#define DoNormalLib SharedLibGlxWithoutPIC
+#define DoSharedLib !SharedLibGlxWithoutPIC
+#define DoExtraLib NO
+#define DoDebugLib NO
+#define DoProfileLib NO
+#endif
 
 #if Malloc0ReturnsNull
 ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 #endif
 
-#ifdef i386Architecture
-XCOMM Determine at runtime whether 3DNow!, SSE, MMX, etc are really present.
+#define MesaX86BuildDir /**/
+#define NeedToLinkMesaSrc
+#include "Imakefile.inc"
 
-GEN_MATYPES = ./gen_matypes
+      DEFINES = $(ALLOC_DEFINES) GlxDefines $(MESA_ASM_DEFINES)
+     INCLUDES = -I$(INCLUDESRC) -I$(EXTINCSRC) -I$(MESASRCDIR)/src \
+		-I$(MESASRCDIR)/src/X86 \
+		-I../../../include
 
-matypes.h : gen_matypes.c
-	RemoveFiles($@ ProgramTargetName(gen_matypes))
-	-HostLinkRule(ProgramTargetName(gen_matypes), $(CFLAGS), gen_matypes.c,$(LDLIBS))
-	RunProgram(GEN_MATYPES, > matypes_h)
-	$(MV) matypes_h $@
-	RemoveFiles(ProgramTargetName(gen_matypes) matypes_h)
-
-includes:: matypes.h
-
-clean::
-	RemoveFiles(ProgramTargetName(gen_matypes) matypes_h matypes.h)
-
-     X86_SRCS = common_x86.c \
-		common_x86_asm.S \
-		glapi_x86.S \
-		x86.c \
-		x86_cliptest.S \
-		x86_vertex.S \
-		x86_xform2.S \
-		x86_xform3.S \
-		x86_xform4.S
-
-     X86_OBJS = common_x86.o \
-		common_x86_asm.o \
-		x86.o \
-		x86_cliptest.o \
-		x86_vertex.o \
-		x86_xform2.o \
-		x86_xform3.o \
-		x86_xform4.o
-
-     X86_DEFS = -DUSE_X86_ASM
-
-
-#if MesaUseMMX
-     MMX_SRCS = mmx_blend.S
-
-     MMX_OBJS = mmx_blend.o
-
-     MMX_DEFS = -DUSE_MMX_ASM
-#endif
-
-#if MesaUse3DNow
-   3DNOW_SRCS = 3dnow.c \
-		3dnow_normal.S \
-		3dnow_vertex.S \
-		3dnow_xform1.S \
-		3dnow_xform2.S \
-		3dnow_xform3.S \
-		3dnow_xform4.S
-
-   3DNOW_OBJS = 3dnow.o \
-		3dnow_normal.o \
-		3dnow_vertex.o \
-		3dnow_xform1.o \
-		3dnow_xform2.o \
-		3dnow_xform3.o \
-		3dnow_xform4.o
-
-   3DNOW_DEFS = -DUSE_3DNOW_ASM
-#endif
-
-#if MesaUseSSE
-     SSE_SRCS = sse.c \
-		sse_normal.S \
-		sse_vertex.S \
-		sse_xform1.S \
-		sse_xform2.S \
-		sse_xform3.S \
-		sse_xform4.S
-
-     SSE_OBJS = sse.o \
-		sse_normal.o \
-		sse_vertex.o \
-		sse_xform1.o \
-		sse_xform2.o \
-		sse_xform3.o \
-		sse_xform4.o
-
-  SSE_DEFS = -DUSE_SSE_ASM
-#endif
-
-#endif
-
-      DEFINES = $(ALLOC_DEFINES) GlxDefines -DFX $(X86_DEFS) $(MMX_DEFS) $(3DNOW_DEFS) $(SSE_DEFS)
-     INCLUDES = -I$(XLIBSRC) -I$(EXTINCSRC) -I../include -I../../include -I../../dri -I.. -I../../../include
-         SRCS = $(X86_SRCS) $(MMX_SRCS) $(3DNOW_SRCS) $(SSE_SRCS)
-         OBJS = $(X86_OBJS) $(MMX_OBJS) $(3DNOW_OBJS) $(SSE_OBJS)
-
-#if !GlxUseBuiltInDRIDriver
-#undef DoNormalLib NormalLibGlx
-#undef DoExtraLib SharedLibGlx
-#undef DoDebugLib DebugLibGlx
-#undef DoProfileLib ProfileLibGlx
-#endif
+         SRCS = $(MESA_ASM_SRCS)
+         OBJS = $(MESA_ASM_OBJS)
 
 #include <Library.tmpl>
 
@@ -185,7 +66,7 @@ ObjectFromAsmSource(3dnow_xform3, NullParameter)
 ObjectFromAsmSource(3dnow_xform4, NullParameter)
 #endif
 
-#if MesaUseSSE
+#if MesaUseKatmai
 ObjectFromAsmSource(sse_normal, NullParameter)
 ObjectFromAsmSource(sse_vertex, NullParameter)
 ObjectFromAsmSource(sse_xform1, NullParameter)

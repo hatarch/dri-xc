@@ -42,7 +42,7 @@ SUBDIRS = $(DRIVER)
 #if defined(i386Architecture) || defined(ia64Architecture)
 
 SUBDIRS += common
-SUBDIRS += gamma
+XCOMM BP SUBDIRS += gamma
 XCOMM SUBDIRS += mga
 SUBDIRS += i810
 SUBDIRS += r128
@@ -51,7 +51,7 @@ XCOMM SUBDIRS += sis
 #if HasGlide3
 SUBDIRS += tdfx
 #endif
-SUBDIRS += ffb
+XCOMM BP SUBDIRS += ffb
 
 #elif defined(AlphaArchitecture)
 

@@ -10,10 +10,12 @@ XCOMM $XFree86: xc/lib/GL/mesa/src/X/Imakefile,v 1.6 2000/08/01 20:28:39 dawes E
 
 LinkSourceFile(m_clip_tmp.h, $(MESASRCDIR)/src/math)
 LinkSourceFile(m_copy_tmp.h, $(MESASRCDIR)/src/math)
+LinkSourceFile(m_debug.h, $(MESASRCDIR)/src/math)
+LinkSourceFile(m_debug_norm.c, $(MESASRCDIR)/src/math)
+LinkSourceFile(m_debug_util.h, $(MESASRCDIR)/src/math)
+LinkSourceFile(m_debug_vertex.c, $(MESASRCDIR)/src/math)
 LinkSourceFile(m_debug_xform.c, $(MESASRCDIR)/src/math)
 LinkSourceFile(m_dotprod_tmp.h, $(MESASRCDIR)/src/math)
-LinkSourceFile(m_debug.h, $(MESASRCDIR)/src/math)
-LinkSourceFile(m_debug_util.h, $(MESASRCDIR)/src/math)
 LinkSourceFile(m_eval.c, $(MESASRCDIR)/src/math)
 LinkSourceFile(m_eval.h, $(MESASRCDIR)/src/math)
 LinkSourceFile(m_matrix.c, $(MESASRCDIR)/src/math)
@@ -46,7 +48,9 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 MESA_INCLUDES = -I. -I.. -I../../include -I../../../include
 
      INCLUDES = $(MESA_INCLUDES) $(DRI_INCLUDES)
-         SRCS = m_debug_xform.c \
+         SRCS = m_debug_norm.c \
+		m_debug_xform.c \
+		m_debug_vertex.c \
 		m_eval.c \
 		m_matrix.c \
 		m_translate.c \
@@ -54,7 +58,9 @@ MESA_INCLUDES = -I. -I.. -I../../include -I../../../include
 		m_vertices.c \
 		m_xform.c
 
-	 OBJS = m_debug_xform.o \
+	 OBJS = m_debug_norm.o \
+		m_debug_xform.o \
+		m_debug_vertex.o \
 		m_eval.o \
 		m_matrix.o \
 		m_translate.o \
