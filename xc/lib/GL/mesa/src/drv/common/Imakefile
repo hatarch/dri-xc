@@ -26,8 +26,8 @@ MESA_INCLUDES = -I. -I.. -I../../include
       DRISRCS = hwlog.c mm.c
       DRIOBJS = hwlog.o mm.o
 
-	 SRCS = $(DRISRCS) 
-	 OBJS = $(DRIOBJS) 
+         SRCS = $(DRISRCS) 
+         OBJS = $(DRIOBJS) 
 
 #if !GlxUseBuiltInDRIDriver
 #undef DoNormalLib NormalLibGlx

@@ -257,8 +257,8 @@ XCOMM Disabling 3Dnow code for the time being.
       COMMONSRCS = ../common/mm.c ../common/hwlog.c
       COMMONOBJS = ../common/mm.o ../common/hwlog.o
 
-	 SRCS = $(DRISRCS) $(DRMSRCS) $(MESASRCS) $(ASMSRCS) $(COMMONSRCS) $(I810SRCS) 
-	 OBJS = $(DRIOBJS) $(DRMOBJS) $(MESAOBJS) $(ASMOBJS) $(COMMONOBJS) $(I810OBJS)
+         SRCS = $(DRISRCS) $(DRMSRCS) $(MESASRCS) $(ASMSRCS) $(COMMONSRCS) $(I810SRCS) 
+         OBJS = $(DRIOBJS) $(DRMOBJS) $(MESAOBJS) $(ASMOBJS) $(COMMONOBJS) $(I810OBJS)
 
 REQUIREDLIBS += -lm
 
