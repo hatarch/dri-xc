@@ -781,19 +781,20 @@ write_R8G8B8A8_rgb_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
         const GLint winX = fxMesa->x_offset;
         const GLint scrX = winX + x;
         const GLint scrY = winY - y;
+        GLubyte visMask[MAX_WIDTH];
+
+        generate_vismask(fxMesa, scrX, scrY, n, visMask);
 
         if (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT) {
             GLint dstStride = fxMesa->screen_width * 4;
             GLubyte *dst = (GLubyte *) info.lfbPtr
                 + (winY - y) * dstStride + (winX + x) * 4;
             GLuint *dst32 = (GLuint *) dst;
-            GLubyte visMask[MAX_WIDTH];
             GLuint i;
-            generate_vismask(fxMesa, scrX, scrY, n, visMask);
             for (i = 0; i < n; i++) {
                 if (visMask[i] && (!mask || mask[i])) {
                     dst32[i] =
-                        PACK_BGRA32(rgb[i][0], rgb[i][1], rgb[i][2], 255);
+                       PACK_BGRA32(rgb[i][0], rgb[i][1], rgb[i][2], 255);
                 }
             }
         }
@@ -806,7 +807,7 @@ write_R8G8B8A8_rgb_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
             if (mask) {
                 GLuint i;
                 for (i = 0; i < n; i++) {
-                    if (mask[i]) {
+                    if (visMask[i] && mask[i]) {
                         dst32[i] =
                             PACK_BGRA32(rgb[i][0], rgb[i][1], rgb[i][2], 255);
                     }
@@ -815,8 +816,10 @@ write_R8G8B8A8_rgb_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
             else {
                 GLuint i;
                 for (i = 0; i < n; i++) {
-                    dst32[i] =
-                        PACK_BGRA32(rgb[i][0], rgb[i][1], rgb[i][2], 255);
+                    if (visMask[i]) {
+                        dst32[i] = PACK_BGRA32(rgb[i][0], rgb[i][1],
+                                               rgb[i][2], 255);
+                    }
                 }
             }
         }
@@ -860,20 +863,20 @@ write_R8G8B8A8_rgba_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
         const GLint winX = fxMesa->x_offset;
         const GLint scrX = winX + x;
         const GLint scrY = winY - y;
+        GLubyte visMask[MAX_WIDTH];
+
+        generate_vismask(fxMesa, scrX, scrY, n, visMask);
 
         if (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT) {
             GLint dstStride = fxMesa->screen_width * 4;
             GLubyte *dst = (GLubyte *) info.lfbPtr
                 + (winY - y) * dstStride + (winX + x) * 4;
             GLuint *dst32 = (GLuint *) dst;
-            GLubyte visMask[MAX_WIDTH];
             GLuint i;
-            generate_vismask(fxMesa, scrX, scrY, n, visMask);
             for (i = 0; i < n; i++) {
                 if (visMask[i] && (!mask || mask[i])) {
-                    dst32[i] =
-                        PACK_BGRA32(rgba[i][0], rgba[i][1], rgba[i][2],
-                                    rgba[i][3]);
+                    dst32[i] = PACK_BGRA32(rgba[i][0], rgba[i][1], rgba[i][2],
+                                           rgba[i][3]);
                 }
             }
         }
@@ -883,12 +886,14 @@ write_R8G8B8A8_rgba_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
             GLubyte *dst = (GLubyte *) info.lfbPtr
                 + (winY - y) * dstStride + (winX + x) * 4;
             GLuint *dst32 = (GLuint *) dst;
+            GLubyte visMask[MAX_WIDTH];
+            generate_vismask(fxMesa, scrX, scrY, n, visMask);
             if (mask) {
                 GLuint i;
                 for (i = 0; i < n; i++) {
-                    if (mask[i]) {
-                       dst32[i] = PACK_BGRA32(rgba[i][0], rgba[i][1],
-                                              rgba[i][2], rgba[i][3]);
+                    if (visMask[i] && mask[i]) {
+                        dst32[i] = PACK_BGRA32(rgba[i][0], rgba[i][1],
+                                               rgba[i][2], rgba[i][3]);
                     }
                 }
             }
@@ -896,8 +901,10 @@ write_R8G8B8A8_rgba_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
                 /* no mask, write all pixels */
                 GLuint i;
                 for (i = 0; i < n; i++) {
-                   dst32[i] = PACK_BGRA32(rgba[i][0], rgba[i][1],
-                                          rgba[i][2], rgba[i][3]);
+                   if (visMask[i]) {
+                       dst32[i] = PACK_BGRA32(rgba[i][0], rgba[i][1],
+                                              rgba[i][2], rgba[i][3]);
+                   }
                 }
             }
         }
