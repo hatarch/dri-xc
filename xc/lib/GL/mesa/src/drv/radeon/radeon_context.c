@@ -169,6 +169,7 @@ static void radeonInitExtensions( GLcontext *ctx )
 
    _mesa_enable_extension( ctx, "GL_ARB_multitexture" );
    _mesa_enable_extension( ctx, "GL_ARB_texture_env_add" );
+   _mesa_enable_extension( ctx, "GL_ARB_texture_env_combine" );
 
    _mesa_enable_extension( ctx, "GL_EXT_blend_logic_op" );
    _mesa_enable_extension( ctx, "GL_EXT_texture_env_add" );
