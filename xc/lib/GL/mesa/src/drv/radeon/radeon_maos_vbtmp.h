@@ -1,8 +1,8 @@
 /*
  * Mesa 3-D graphics library
- * Version:  3.5
+ * Version:  4.1
  *
- * Copyright (C) 1999-2001  Brian Paul   All Rights Reserved.
+ * Copyright (C) 1999-2002  Brian Paul   All Rights Reserved.
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
@@ -39,20 +39,19 @@ static void TAG(emit)( GLcontext *ctx,
 		       void *dest )
 {
    LOCALVARS
-      struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
-   GLuint (*tc0)[4], (*tc1)[4];
+   struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
+   GLuint (*tc0)[4], (*tc1)[4], (*tc2)[4];
    GLfloat (*fog)[4];
-   GLuint (*tc2)[4], (*norm)[3];
+   GLuint (*norm)[4];
    GLubyte (*col)[4], (*spec)[4];
    GLuint tc0_stride, tc1_stride, col_stride, spec_stride, fog_stride;
    GLuint tc2_stride, norm_stride;
    GLuint (*coord)[4];
-   GLuint coord_stride;
+   GLuint coord_stride; /* object coordinates */
    GLubyte dummy[4];
    int i;
 
    union emit_union *v = (union emit_union *)dest;
-
 
    if (RADEON_DEBUG & DEBUG_VERTS)
       fprintf(stderr, "%s\n", __FUNCTION__); 
@@ -128,10 +127,10 @@ static void TAG(emit)( GLcontext *ctx,
    if (DO_NORM) {
       if (VB->NormalPtr) {
 	 norm_stride = VB->NormalPtr->stride;
-	 norm = (GLuint (*)[3])VB->NormalPtr->data;
+	 norm = (GLuint (*)[4])VB->NormalPtr->data;
       } else {
 	 norm_stride = 0;
-	 norm = (GLuint (*)[3])&ctx->Current.Attrib[VERT_ATTRIB_NORMAL];
+	 norm = (GLuint (*)[4])&ctx->Current.Attrib[VERT_ATTRIB_NORMAL];
       }
    }
 
@@ -149,7 +148,6 @@ static void TAG(emit)( GLcontext *ctx,
 	 col = &dummy; /* any old memory is fine */
 	 col_stride = 0;
       }
-      
    }
 
    if (DO_SPEC) {
@@ -162,7 +160,6 @@ static void TAG(emit)( GLcontext *ctx,
 	 spec = &dummy;
 	 spec_stride = 0;
       }
-	 
    }
 
    if (DO_FOG) {
@@ -170,10 +167,9 @@ static void TAG(emit)( GLcontext *ctx,
 	 fog = VB->FogCoordPtr->data;
 	 fog_stride = VB->FogCoordPtr->stride;
       } else {
-	 fog = (GLfloat (*)[4])&dummy; *fog[0] = 0;
+	 fog = (GLfloat (*)[4])&dummy; fog[0][0] = 0.0F;
 	 fog_stride = 0;
       }
-	      
    }
    
    
@@ -187,7 +183,7 @@ static void TAG(emit)( GLcontext *ctx,
 	 if (DO_TEX2) 
 	    tc2 =  (GLuint (*)[4])((GLubyte *)tc2 + start * tc2_stride);
 	 if (DO_NORM) 
-	    norm =  (GLuint (*)[3])((GLubyte *)norm + start * norm_stride);
+	    norm =  (GLuint (*)[4])((GLubyte *)norm + start * norm_stride);
 	 if (DO_RGBA) 
 	    STRIDE_4UB(col, start * col_stride);
 	 if (DO_SPEC)
@@ -216,7 +212,7 @@ static void TAG(emit)( GLcontext *ctx,
 	    v[2].ui = norm[0][2];
 	    if (TCL_DEBUG) fprintf(stderr, "norm: %.2f %.2f %.2f ", v[0].f, v[1].f, v[2].f);
 	    v += 3;
-	    norm =  (GLuint (*)[3])((GLubyte *)norm +  norm_stride);
+	    norm =  (GLuint (*)[4])((GLubyte *)norm +  norm_stride);
 	 }
 	 if (DO_RGBA) {
 	    v[0].ui = LE32_TO_CPU(*(GLuint *)&col[0]);
@@ -306,7 +302,8 @@ static void TAG(emit)( GLcontext *ctx,
 	       v[0].specular.blue  = spec[i][2];
 	    }
 	    if (DO_FOG) {
-	       v[0].specular.alpha = fog[i][0] * 255.0;
+               GLfloat *f = (GLfloat *) ((GLubyte *)fog + fog_stride);
+               v[0].specular.alpha = *f * 255.0;
 	    }
 	    v++;
 	 }
