@@ -3,7 +3,7 @@
 ]>
 
 <!-- Created: Mon Feb 28 13:00:00 2000 by brian@precisioninsight.com -->
-<!-- Revised: Mon Mar  6 20:10:02 2000 by kevin@precisioninsight.com -->
+<!-- Revised: Fri May 19 09:41:48 2000 by martin@valinux.com -->
 
   <article>
 
@@ -44,7 +44,7 @@
           3dfx, Voodoo3, Voodoo4, and Voodoo5 are registered trademarks of
           3dfx Interactive, Incorporated.
 	  Matrox is a registered trademark of Matrox Electronic Systems Ltd.
-	  ATI RAGE is a registered trademark of ATI Technologies, Inc.
+	  ATI Rage is a registered trademark of ATI Technologies, Inc.
           All other trademarks mentioned are the property of their
           respective owners.
 
@@ -94,7 +94,18 @@
             There are many configurations of 3dfx cards on the market.
             Not all have been tested.
 	  <item>Matrox G400
-	  <item>ATI RAGE 128
+	  <item>ATI Rage 128
+            <itemize>
+              <item>Rage Fury AGP
+              <item>Rage Magnum AGP
+              <item>XPERT 2000 AGP
+              <item>XPERT 128 AGP
+	      <item>XPERT 99 AGP
+	      <item>All-in-Wonder 128 AGP
+            </itemize>
+	    The PCI versions of these cards also have minimal support.
+	    Note that there are also Rage 128 Pro based boards on the
+	    market, and these are not yet supported.
           <item>3Dlabs Oxygen GMX 2000 (MX/Gamma based)
         </itemize>
 
@@ -227,13 +238,12 @@
         </verb>
 
         <p>
-          Here's the Device section for an ATI RAGE 128 card:
+          Here's the Device section for an ATI Rage 128 card:
         <verb>
 	Section "Device"
-	    Identifier  "RAGE128"
+	    Identifier  "Rage128"
 	    VendorName  "ATI"
 	    Driver      "r128"
-	    VideoRam    32768
 	EndSection
         </verb>
 
@@ -258,7 +268,7 @@
         <p>
           Replace <em>Voodoo3</em> with <em>G400</em> for Matrox G400.
         <p>
-          Replace <em>Voodoo3</em> with <em>RAGE128</em> for ATI RAGE 128.
+          Replace <em>Voodoo3</em> with <em>Rage128</em> for ATI Rage 128.
         <p>
           If there are errors in the XF86Config file, the X server will
           log errors to the file /var/log/XFree86.0.log
@@ -726,7 +736,7 @@
           No data at this time.
 
 
-      <sect1>ATI RAGE 128
+      <sect1>ATI Rage 128
 <p>
         <sect2>Configuration
 <p>
@@ -734,16 +744,16 @@
             <tt>r128</tt> device:
             <verb>
         Section "Device"
-            Identifier  "RAGE128"
+            Identifier  "Rage128"
             VendorName  "ATI"
             Driver      "r128"
         EndSection
             </verb>
-            The Screen section should then reference the G400 mga device:
+            The Screen section should then reference the Rage 128 device:
             <verb>
 	Section "Screen"
 	    Identifier  "Screen 1"
-	    Device      "RAGE128"
+	    Device      "Rage128"
 	    Monitor     "High Res Monitor"
 	    DefaultDepth 16
 	    Subsection "Display"
@@ -751,14 +761,19 @@
 		Modes       "1280x1024" "1024x768" "800x600" "640x480"
 		ViewPort    0 0
 	    EndSubsection
+	    Subsection "Display"
+		Depth       32
+		Modes       "1280x1024" "1024x768" "800x600" "640x480"
+		ViewPort    0 0
+	    EndSubsection
         EndSection
             </verb>
           <p>
-            The kernel module for the RAGE 128 is named <tt>r128.o</tt> and
+            The kernel module for the Rage 128 is named <tt>r128.o</tt> and
 	    should be installed in /lib/modules/KERNEL-VERSION/misc/.
             It will be automatically loaded by the Xserver if needed.
           <p>
-	    The DRI 3D driver for the RAGE 128 should be in
+	    The DRI 3D driver for the Rage 128 should be in
 	    <tt>/usr/X11R6/lib/modules/dri/r128_dri.so</tt>.
             This will be automatically loaded by libGL.so.
           <p>
@@ -767,11 +782,14 @@
 
         <sect2>Performance
 <p>
-          No data at this time.
+          While PCI Rage 128 based cards are supported, they do not yet
+          support PCI GART, so they will not perform as well as their
+          AGP counterparts.
 
         <sect2>Known Problems
 <p>
-          No data at this time.
+          DGA is not yet supported in the ATI Rage 128 X server.  This
+          feature will be added in a future release.
 
 
       <sect1>3DLabs Oxygen GMX 2000
