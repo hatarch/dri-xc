@@ -318,9 +318,9 @@ r128InitDriver( __DRIscreenPrivate *sPriv )
    }
 
    /* Check that the DRM driver version is compatible */
-   if ( sPriv->drmMajor != 3 ||
-	sPriv->drmMinor < 0 ) {
-      __driUtilMessage( "R128 DRI driver expected DRM driver version 3.0.x but got version %d.%d.%d", sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch );
+   if ( sPriv->drmMajor != 2 ||
+	sPriv->drmMinor < 2 ) {
+      __driUtilMessage( "R128 DRI driver expected DRM driver version 2.2.x but got version %d.%d.%d", sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch );
       return GL_FALSE;
    }
 
