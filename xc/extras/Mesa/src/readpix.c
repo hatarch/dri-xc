@@ -567,7 +567,7 @@ read_fast_rgba_pixels( GLcontext *ctx,
          for (row=0; row<readHeight; row++) {
             (*ctx->Driver.ReadRGBASpan)(ctx, readWidth, srcX, srcY,
                                         (GLubyte (*)[4]) dest);
-            if (ctx->Visual->SoftwareAlpha) {
+            if (ctx->ReadBuffer->UseSoftwareAlphaBuffers) {
                _mesa_read_alpha_span(ctx, readWidth, srcX, srcY,
                                      (GLubyte (*)[4]) dest);
             }
