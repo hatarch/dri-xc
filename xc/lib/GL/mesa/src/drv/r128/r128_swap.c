@@ -161,6 +161,8 @@ static void delay( void ) {
 /* Prevent an optimizing compiler from removing a spin loop */
 }
 
+#define R128_MAX_OUTSTANDING	1
+
 /* Throttle the frame rate -- only allow one pending swap buffers
  * request at a time.
  * GTH: We probably don't want a timeout here, as we can wait as
@@ -176,9 +178,21 @@ static int r128WaitForFrameCompletion( r128ContextPtr r128ctx )
 
    while ( 1 ) {
       frame = INREG( R128_LAST_FRAME_REG );
-      if ( r128ctx->sarea->last_frame <= frame ) {
+
+#if 0
+      fprintf( stderr, "%s: frame=%d last=%d diff=%d",
+	       __FUNCTION__, frame, r128ctx->sarea->last_frame,
+	       r128ctx->sarea->last_frame - frame );
+      if ( r128ctx->sarea->last_frame - frame <= R128_MAX_OUTSTANDING ) {
+	 fprintf( stderr, " done!\n" );
 	 break;
       }
+      fprintf( stderr, "\n" );
+#else
+      if ( r128ctx->sarea->last_frame - frame <= R128_MAX_OUTSTANDING ) {
+	 break;
+      }
+#endif
 
       /* Spin in place a bit so we aren't hammering the register */
       wait++;

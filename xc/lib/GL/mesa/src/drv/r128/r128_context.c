@@ -206,14 +206,14 @@ r128ContextPtr r128MakeCurrent(r128ContextPtr oldCtx,
 	    newCtx->dirty |= R128_REQUIRE_QUIESCENCE;
 	if (oldCtx != newCtx) {
 	    newCtx->new_state |= R128_NEW_CONTEXT;
-	    newCtx->dirty = ~0;
+	    newCtx->dirty = R128_UPLOAD_ALL;
 	}
 	if (oldCtx->driDrawable != dPriv) {
 	    newCtx->new_state |= R128_NEW_WINDOW;
 	}
     } else {
 	newCtx->new_state |= R128_NEW_CONTEXT;
-	newCtx->dirty = ~0;
+	newCtx->dirty = R128_UPLOAD_ALL;
     }
 
     newCtx->driDrawable = dPriv;

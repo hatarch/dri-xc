@@ -46,7 +46,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "extensions.h"
 
-#define R128_DATE	"20001010"
+#define R128_DATE	"20001015"
 
 
 /* Driver entry point for clearing color and ancillary buffers */
@@ -194,7 +194,7 @@ static const GLubyte *r128DDGetString( GLcontext *ctx, GLenum name )
 	 return "Mesa DRI Rage128 " R128_DATE " (Rage 128 Pro)";
       }
       if ( R128_IS_MOBILITY( r128ctx ) ) {
-	 return "Mesa DRI Rage128 " R128_DATE " (Rage 128 Mobility)";
+	 return "Mesa DRI Rage128 " R128_DATE " (Rage Mobility M3)";
       }
       /* Default to standard Rage 128 */
       return "Mesa DRI Rage128 " R128_DATE " (Unknown)";

@@ -1234,7 +1234,7 @@ void r128DDInitState( r128ContextPtr r128ctx )
 				   R128_TEX_MAP_ALPHA_IN_TEXTURE |
 				   R128_TEX_CACHE_LINE_SIZE_8QW);
 
-   r128ctx->new_state = ~0;
+   r128ctx->new_state = R128_NEW_ALL;
 }
 
 /* Initialize the driver's state functions */

@@ -55,6 +55,7 @@ typedef struct r128_context *r128ContextPtr;
 #define R128_NEW_WINDOW		0x0080
 #define R128_NEW_TEXTURE	0x0100
 #define R128_NEW_CONTEXT	0x0200
+#define R128_NEW_ALL		0x03ff
 
 /* Flags for software fallback cases */
 #define R128_FALLBACK_TEXTURE		0x0001

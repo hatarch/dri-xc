@@ -251,7 +251,7 @@ void r128GetLock( r128ContextPtr r128ctx, GLuint flags )
    XMESA_VALIDATE_DRAWABLE_INFO( r128ctx->display, sPriv, dPriv );
 
    if ( stamp != dPriv->lastStamp ) {
-      r128ctx->new_state = R128_NEW_WINDOW;
+      r128ctx->new_state |= R128_NEW_WINDOW;
       r128ctx->SetupDone = 0;
    }
 
@@ -262,7 +262,7 @@ void r128GetLock( r128ContextPtr r128ctx, GLuint flags )
 
    if ( sarea->ctxOwner != r128ctx->hHWContext ) {
       sarea->ctxOwner = r128ctx->hHWContext;
-      r128ctx->dirty = ~0;
+      r128ctx->dirty = R128_UPLOAD_ALL;
    }
 
    for ( i = 0 ; i < r128ctx->lastTexHeap ; i++ ) {
