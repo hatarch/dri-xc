@@ -975,8 +975,7 @@ void mgaDDReducedPrimitiveChange( GLcontext *ctx, GLenum prim )
 
 #define INTERESTED (~(NEW_MODELVIEW|NEW_PROJECTION|\
                       NEW_TEXTURE_MATRIX|\
-                      NEW_USER_CLIP|NEW_CLIENT_STATE|\
-                      NEW_TEXTURE_ENABLE))
+                      NEW_USER_CLIP|NEW_CLIENT_STATE))
 
 void mgaDDUpdateState( GLcontext *ctx )
 {
