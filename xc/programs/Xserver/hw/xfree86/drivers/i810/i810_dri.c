@@ -604,6 +604,14 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
 		  I810_DMA_BUF_NR * I810_DMA_BUF_SZ);
    
    ErrorF("Buffer map : %lx\n", pI810->BufferMem.Start);
+   
+   if(pI810->BufferMem.Start == 0 || 
+      pI810->BufferMem.End - pI810->BufferMem.Start > 
+      I810_DMA_BUF_NR * I810_DMA_BUF_SZ) {
+      ErrorF("Not enough memory for dma buffers\n");
+      DRICloseScreen(pScreen);
+      return FALSE;
+   }
    if(drmAddMap(pI810->drmSubFD, (drmHandle)pI810->BufferMem.Start,
 		pI810->BufferMem.Size, DRM_AGP, 0,
 		&pI810->buffer_map) < 0) {
