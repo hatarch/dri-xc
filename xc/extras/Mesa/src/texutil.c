@@ -558,13 +558,8 @@ convert_needs_packing( const struct gl_pixelstore_attrib *packing,
 		       GLenum format, GLenum type )
 {
    if ( ( packing->Alignment == 1 ||
-#if 0
 	  ( packing->Alignment == 4 &&	/* Pick up the common Q3A case... */
-	    format == GL_RGBA && type == GL_UNSIGNED_BYTE )
-#else
-	  0
-#endif
-      ) &&
+	    format == GL_RGBA && type == GL_UNSIGNED_BYTE ) ) &&
 	packing->RowLength == 0 &&
 	packing->SkipPixels == 0 &&
 	packing->SkipRows == 0 &&
@@ -574,17 +569,6 @@ convert_needs_packing( const struct gl_pixelstore_attrib *packing,
 	packing->LsbFirst == GL_FALSE ) {
       return GL_FALSE;
    } else {
-      if ( 0 ) {
-	 fprintf( stderr, "convert needs packing:\n" );
-	 fprintf( stderr, "     Alignment = %d\n", packing->Alignment );
-	 fprintf( stderr, "     RowLength = %d\n", packing->RowLength );
-	 fprintf( stderr, "    SkipPixels = %d\n", packing->SkipPixels );
-	 fprintf( stderr, "      SkipRows = %d\n", packing->SkipRows );
-	 fprintf( stderr, "   ImageHeight = %d\n", packing->ImageHeight );
-	 fprintf( stderr, "    SkipImages = %d\n", packing->SkipImages );
-	 fprintf( stderr, "     SwapBytes = %d\n", packing->SwapBytes );
-	 fprintf( stderr, "      LsbFirst = %d\n", packing->LsbFirst );
-      }
       return GL_TRUE;
    }
 }
