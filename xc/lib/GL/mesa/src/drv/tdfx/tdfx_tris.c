@@ -567,7 +567,6 @@ static void tdfx_render_vb_points( GLcontext *ctx,
    char *fxVB = fxMesa->verts + (start << shift);
    int stride = 1<<shift;
    char *tmp;
-   GLint pass = 0;
    GLint i;
    (void) flags;
 
@@ -577,12 +576,8 @@ static void tdfx_render_vb_points( GLcontext *ctx,
       ((tdfxVertexPtr)tmp)->v.y += PNT_Y_OFFSET - TRI_Y_OFFSET;
    }
 
-   do {
-      fxMesa->Glide.grDrawVertexArrayContiguous( GR_POINTS, count-start,
-                                                 fxVB, stride);
-   } while (tnl->Driver.MultipassFunc &&
-	    tnl->Driver.MultipassFunc( ctx, ++pass ));
-
+   fxMesa->Glide.grDrawVertexArrayContiguous( GR_POINTS, count-start,
+                                              fxVB, stride);
    /* restore point coords */
    for (i = start, tmp = fxVB; i < count; i++, tmp += stride) {
       ((tdfxVertexPtr)tmp)->v.x -= PNT_X_OFFSET - TRI_X_OFFSET;
@@ -601,9 +596,7 @@ static void tdfx_render_vb_line_strip( GLcontext *ctx,
    char *fxVB = fxMesa->verts + (start << shift);
    int stride = 1<<shift;
    char *tmp;
-   GLint pass = 0;
    GLint i;
-
    (void) flags;
 
    /* adjust line coords */
@@ -612,11 +605,8 @@ static void tdfx_render_vb_line_strip( GLcontext *ctx,
       ((tdfxVertexPtr)tmp)->v.y += LINE_Y_OFFSET - TRI_Y_OFFSET;
    }
 
-   do {
-      fxMesa->Glide.grDrawVertexArrayContiguous( GR_LINE_STRIP, count-start,
-                                                 fxVB, 1<<shift);
-   } while (tnl->Driver.MultipassFunc &&
-	    tnl->Driver.MultipassFunc( ctx, ++pass ));
+   fxMesa->Glide.grDrawVertexArrayContiguous( GR_LINE_STRIP, count-start,
+                                              fxVB, 1<<shift);
 
    /* restore line coords */
    for (i = start, tmp = fxVB; i < count; i++, tmp += stride) {
@@ -636,7 +626,6 @@ static void tdfx_render_vb_line_loop( GLcontext *ctx,
    char *fxVB = fxMesa->verts + (start << shift);
    int stride = 1<<shift;
    char *tmp, *tmp2 = fxVB;
-   GLint pass = 0;
    GLint i;
    GLint j = start;
    (void) flags;
@@ -652,17 +641,12 @@ static void tdfx_render_vb_line_loop( GLcontext *ctx,
       ((tdfxVertexPtr)tmp)->v.y += LINE_Y_OFFSET - TRI_Y_OFFSET;
    }
 
-   do {
-      fxMesa->Glide.grDrawVertexArrayContiguous( GR_LINE_STRIP, count-j,
-                                                 fxVB, 1<<shift);
+   fxMesa->Glide.grDrawVertexArrayContiguous( GR_LINE_STRIP, count-j,
+                                              fxVB, 1<<shift);
 
-      if (flags & PRIM_END) 
-	 fxMesa->Glide.grDrawLine( fxMesa->verts + ((count - 1)<<shift), 
-                                   fxMesa->verts + (start<<shift) );
-
-   } while (tnl->Driver.MultipassFunc &&
-	    tnl->Driver.MultipassFunc( ctx, ++pass ));
-
+   if (flags & PRIM_END) 
+      fxMesa->Glide.grDrawLine( fxMesa->verts + ((count - 1)<<shift), 
+                                fxMesa->verts + (start<<shift) );
 
    /* restore line coords */
    for (i = start, tmp = tmp2; i < count; i++, tmp += stride) {
@@ -682,7 +666,6 @@ static void tdfx_render_vb_lines( GLcontext *ctx,
    char *fxVB = fxMesa->verts + (start << shift);
    int stride = 1<<shift;
    char *tmp;
-   GLint pass = 0;
    GLint i;
    (void) flags;
 
@@ -692,11 +675,8 @@ static void tdfx_render_vb_lines( GLcontext *ctx,
       ((tdfxVertexPtr)tmp)->v.y += LINE_Y_OFFSET - TRI_Y_OFFSET;
    }
 
-   do {
-      fxMesa->Glide.grDrawVertexArrayContiguous( GR_LINES, count-start,
-                                                 fxVB, 1<<shift);
-   } while (tnl->Driver.MultipassFunc &&
-	    tnl->Driver.MultipassFunc( ctx, ++pass ));
+   fxMesa->Glide.grDrawVertexArrayContiguous( GR_LINES, count-start,
+                                              fxVB, 1<<shift);
 
    /* restore line coords */
    for (i = start, tmp = fxVB; i < count; i++, tmp += stride) {
@@ -714,15 +694,10 @@ static void tdfx_render_vb_triangles( GLcontext *ctx,
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint shift = fxMesa->vertex_stride_shift;
    char *fxVB = fxMesa->verts + (start << shift);
-   GLint pass = 0;
-
-   do {
-      fxMesa->Glide.grDrawVertexArrayContiguous( GR_TRIANGLES, count-start,
-                                                 fxVB, 1<<shift);
-   } while (tnl->Driver.MultipassFunc &&
-	    tnl->Driver.MultipassFunc( ctx, ++pass ));
-
    (void) flags;
+
+   fxMesa->Glide.grDrawVertexArrayContiguous( GR_TRIANGLES, count-start,
+                                              fxVB, 1<<shift);
 }
 
 
@@ -735,8 +710,8 @@ static void tdfx_render_vb_tri_strip( GLcontext *ctx,
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint shift = fxMesa->vertex_stride_shift;
    char *fxVB = fxMesa->verts + (start << shift);
-   GLint pass = 0;
    int mode;
+   (void) flags;
 
 /*     fprintf(stderr, "%s\n", __FUNCTION__); */
 /*     if(!prevLockLine) abort(); */
@@ -746,13 +721,8 @@ static void tdfx_render_vb_tri_strip( GLcontext *ctx,
    else
       mode = GR_TRIANGLE_STRIP;
 
-   do {
-      fxMesa->Glide.grDrawVertexArrayContiguous( mode, count-start,
-                                                 fxVB, 1<<shift);
-   } while (tnl->Driver.MultipassFunc &&
-	    tnl->Driver.MultipassFunc( ctx, ++pass ));
-
-   (void) flags;
+   fxMesa->Glide.grDrawVertexArrayContiguous( mode, count-start,
+                                              fxVB, 1<<shift);
 }
 
 
@@ -765,15 +735,10 @@ static void tdfx_render_vb_tri_fan( GLcontext *ctx,
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint shift = fxMesa->vertex_stride_shift;
    char *fxVB = fxMesa->verts + (start << shift);
-   GLint pass = 0;
-
-   do {
-      fxMesa->Glide.grDrawVertexArrayContiguous( GR_TRIANGLE_FAN, count-start,
-                                                 fxVB, 1<<shift );
-   } while (tnl->Driver.MultipassFunc &&
-	    tnl->Driver.MultipassFunc( ctx, ++pass ));
-
    (void) flags;
+
+   fxMesa->Glide.grDrawVertexArrayContiguous( GR_TRIANGLE_FAN, count-start,
+                                              fxVB, 1<<shift );
 }
 
 static void tdfx_render_vb_quads( GLcontext *ctx,
@@ -785,20 +750,15 @@ static void tdfx_render_vb_quads( GLcontext *ctx,
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint shift = fxMesa->vertex_stride_shift;
    char *fxVB = fxMesa->verts;
-   GLint pass = 0;
    GLuint i;
    (void) flags;
    
-   do {
-      for (i = start ; i < count-3 ; i += 3 ) {
+   for (i = start ; i < count-3 ; i += 3 ) {
 #define VERT(x) (fxVB + ((x)<<shift))
-	 fxMesa->Glide.grDrawTriangle( VERT(i),   VERT(i+1), VERT(i+3) );
-	 fxMesa->Glide.grDrawTriangle( VERT(i+1), VERT(i+2), VERT(i+3) );
+      fxMesa->Glide.grDrawTriangle( VERT(i),   VERT(i+1), VERT(i+3) );
+      fxMesa->Glide.grDrawTriangle( VERT(i+1), VERT(i+2), VERT(i+3) );
 #undef VERT
-      }
-   } while (tnl->Driver.MultipassFunc &&
-	    tnl->Driver.MultipassFunc( ctx, ++pass ));
-
+   }
 }
 
 static void tdfx_render_vb_quad_strip( GLcontext *ctx,
@@ -810,17 +770,12 @@ static void tdfx_render_vb_quad_strip( GLcontext *ctx,
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint shift = fxMesa->vertex_stride_shift;
    char *fxVB = fxMesa->verts + (start << shift);
-   GLint pass = 0;
+   (void) flags;
 
    count -= (count-start)&1;
 
-   do {
-      fxMesa->Glide.grDrawVertexArrayContiguous( GR_TRIANGLE_STRIP,
-                                                 count-start, fxVB, 1<<shift);
-   } while (tnl->Driver.MultipassFunc &&
-	    tnl->Driver.MultipassFunc( ctx, ++pass ));
-
-   (void) flags;
+   fxMesa->Glide.grDrawVertexArrayContiguous( GR_TRIANGLE_STRIP,
+                                              count-start, fxVB, 1<<shift);
 }
 
 static void tdfx_render_vb_poly( GLcontext *ctx,
@@ -832,15 +787,10 @@ static void tdfx_render_vb_poly( GLcontext *ctx,
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint shift = fxMesa->vertex_stride_shift;
    char *fxVB = fxMesa->verts + (start << shift);
-   GLint pass = 0;
-   
-   do {
-      fxMesa->Glide.grDrawVertexArrayContiguous( GR_POLYGON, count-start,
-                                                 fxVB, 1<<shift);
-   } while (tnl->Driver.MultipassFunc &&
-	    tnl->Driver.MultipassFunc( ctx, ++pass ));
-
    (void) flags;
+   
+   fxMesa->Glide.grDrawVertexArrayContiguous( GR_POLYGON, count-start,
+                                              fxVB, 1<<shift);
 }
 
 static void tdfx_render_vb_noop( GLcontext *ctx,
@@ -1069,6 +1019,7 @@ static void tdfxChooseRenderState(GLcontext *ctx)
 
 /* TODO: Benchmark this.
  * TODO: Use single back-buffer cliprect where possible.  
+ * NOTE: <pass> starts at 1, not zero!
  */
 static GLboolean multipass_cliprect( GLcontext *ctx, GLuint pass )
 {
@@ -1133,10 +1084,13 @@ static void tdfxRenderStart( GLcontext *ctx )
 		   fxMesa->screen_height - fxMesa->pClipRects[0].y2,
 		   fxMesa->pClipRects[0].x2,
 		   fxMesa->screen_height - fxMesa->pClipRects[0].y1);
-      tnl->Driver.MultipassFunc = multipass_cliprect;
+      if (fxMesa->numClipRects > 1)
+         tnl->Driver.MultipassFunc = multipass_cliprect;
+      else
+         tnl->Driver.MultipassFunc = NULL;
    }
    else
-      tnl->Driver.MultipassFunc = 0;
+      tnl->Driver.MultipassFunc = NULL;
 }
 
 
