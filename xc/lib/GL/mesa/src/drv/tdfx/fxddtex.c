@@ -193,6 +193,18 @@ fxDDTexEnv(GLcontext * ctx, GLenum target, GLenum pname,
         }
     }
 
+    /* invalidate currently bound texture(s) */
+    {
+       int i;
+       for (i = 0; i < ctx->Const.MaxTextureUnits; i++) {
+          struct gl_texture_object *tObj = ctx->Texture.Unit[i].CurrentD[2];
+          if (!tObj->DriverData) {
+             tObj->DriverData = fxAllocTexObjData(fxMesa);
+          }
+          fxTexInvalidate(ctx, tObj);
+       }
+    }
+
     fxMesa->new_state |= FX_NEW_TEXTURING;
     ctx->Driver.RenderStart = fxSetupFXUnits;
 }
@@ -899,7 +911,6 @@ fxDDTexImage2D(GLcontext * ctx, GLenum target, GLint level,
                                 dstStride,
                                 texImage->Width, texImage->Height,
                                 format, type, pixels, packing)) {
-       printf("convert failed\n");
         return GL_FALSE;
     }
 

@@ -96,7 +96,6 @@ fxTexValidate(GLcontext * ctx, struct gl_texture_object *tObj)
 
     switch (tObj->WrapS) {
     case GL_CLAMP_TO_EDGE:
-        /* What's this really mean compared to GL_CLAMP? */
     case GL_CLAMP:
         ti->sClamp = 1;
         break;
@@ -108,7 +107,6 @@ fxTexValidate(GLcontext * ctx, struct gl_texture_object *tObj)
     }
     switch (tObj->WrapT) {
     case GL_CLAMP_TO_EDGE:
-        /* What's this really mean compared to GL_CLAMP? */
     case GL_CLAMP:
         ti->tClamp = 1;
         break;
@@ -572,6 +570,43 @@ fxSetupTextureSingleTMU_NoLock(GLcontext * ctx, GLuint textureset)
                                      GR_COMBINE_FACTOR_ONE,
                                      localc, GR_COMBINE_OTHER_TEXTURE,
                                      FXFALSE);
+        break;
+    case GL_ADD:
+        if (ifmt == GL_ALPHA ||
+            ifmt == GL_LUMINANCE_ALPHA ||
+            ifmt == GL_RGBA) {
+            /* product of texel and fragment alpha */
+            FX_grAlphaCombine_NoLock(GR_COMBINE_FUNCTION_SCALE_OTHER,
+                                     GR_COMBINE_FACTOR_LOCAL,
+                                     locala, GR_COMBINE_OTHER_TEXTURE, FXFALSE);
+        }
+        else if (ifmt == GL_LUMINANCE || ifmt == GL_RGB) {
+            /* fragment alpha is unchanged */
+            FX_grAlphaCombine_NoLock(GR_COMBINE_FUNCTION_LOCAL,
+                                     GR_COMBINE_FACTOR_NONE,
+                                     locala, GR_COMBINE_OTHER_NONE, FXFALSE);
+        }
+        else {
+            ASSERT(ifmt == GL_INTENSITY);
+            /* sum of texel and fragment alpha */
+            FX_grAlphaCombine_NoLock(GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL,
+                                     GR_COMBINE_FACTOR_ONE,
+                                     locala, GR_COMBINE_OTHER_TEXTURE,
+                                     FXFALSE);
+        }
+        if (ifmt == GL_ALPHA) {
+            /* rgb unchanged */
+            FX_grColorCombine_NoLock(GR_COMBINE_FUNCTION_LOCAL,
+                                     GR_COMBINE_FACTOR_NONE,
+                                     localc, GR_COMBINE_OTHER_NONE, FXFALSE);
+        }
+        else {
+            /* sum of texel and fragment rgb */
+            FX_grColorCombine_NoLock(GR_COMBINE_FUNCTION_SCALE_OTHER_ADD_LOCAL,
+                                     GR_COMBINE_FACTOR_ONE,
+                                     localc, GR_COMBINE_OTHER_TEXTURE,
+                                     FXFALSE);
+        }
         break;
     default:
         if (MESA_VERBOSE & VERBOSE_DRIVER)
