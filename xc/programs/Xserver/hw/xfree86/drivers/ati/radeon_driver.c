@@ -2916,6 +2916,7 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	info->directRenderingEnabled = RADEONDRIFinishScreenInit(pScreen);
     }
     if (info->directRenderingEnabled) {
+	info->directRenderingInitialized = TRUE;
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Direct rendering enabled\n");
     } else {
 	xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Direct rendering disabled\n");
@@ -4432,6 +4433,9 @@ Bool RADEONEnterVT(int scrnIndex, int flags)
 {
     ScrnInfoPtr   pScrn = xf86Screens[scrnIndex];
     RADEONInfoPtr info  = RADEONPTR(pScrn);
+#ifdef XF86DRI
+    Bool directRenderingWasEnabled = info->directRenderingEnabled;
+#endif
 
     RADEONTRACE(("RADEONEnterVT\n"));
 
@@ -4447,6 +4451,16 @@ Bool RADEONEnterVT(int scrnIndex, int flags)
 	RADEONEngineRestore(pScrn);
 
 #ifdef XF86DRI
+    if (!info->directRenderingEnabled && info->directRenderingInitialized) {
+	if (RADEONDRIScreenInit(pScrn->pScreen)
+	    && RADEONDRIFinishScreenInit(pScrn->pScreen)) {
+	    info->directRenderingEnabled = TRUE;
+	} else {
+	    xf86DrvMsg(pScrn->scrnIndex, X_WARNING, 
+		       "Direct rendering disabled after VT switch.\n");
+	}
+    }
+
     if (info->directRenderingEnabled) {
 	/* This seems to fix that !@#$ irritating switch to VT and back X-freeze
 	 * that has been plaguing some DRI users.  It seems that bus mastering
@@ -4456,7 +4470,10 @@ Bool RADEONEnterVT(int scrnIndex, int flags)
 	xf86EnablePciBusMaster(info->PciInfo, TRUE);
 
 	RADEONCP_START(pScrn, info);
-	DRIUnlock(pScrn->pScreen);
+
+	if (directRenderingWasEnabled) {
+	    DRIUnlock(pScrn->pScreen);
+	}
     }
 #endif
 
@@ -4474,9 +4491,14 @@ void RADEONLeaveVT(int scrnIndex, int flags)
 
     RADEONTRACE(("RADEONLeaveVT\n"));
 #ifdef XF86DRI
-    if (RADEONPTR(pScrn)->directRenderingEnabled) {
-	DRILock(pScrn->pScreen, 0);
-	RADEONCP_STOP(pScrn, info);
+    if (info->directRenderingEnabled) {
+	if (info->have3DWindows) {
+	    DRILock(pScrn->pScreen, 0);
+	    RADEONCP_STOP(pScrn, info);
+	} else {
+	    RADEONDRICloseScreen(pScrn->pScreen);
+	    info->directRenderingEnabled = FALSE;
+	}
     }
 #endif
 
