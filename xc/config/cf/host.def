@@ -1,4 +1,5 @@
 
+/* #define UseCompaqMathLibrary YES */
 #define DefaultGcc2i386Opt -g -O2 -mcpu=ev6
 #define LibraryCDebugFlags -g -O2 -mcpu=ev6
 #define BuildServersOnly YES

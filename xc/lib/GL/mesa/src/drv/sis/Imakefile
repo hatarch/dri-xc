@@ -298,7 +298,7 @@ LinkSourceFile(xdriP.h, ../../X)
          SRCS = $(DRISRCS) $(DRMSRCS) $(SISSRCS) $(MESASRCS) $(ASMSRCS)
          OBJS = $(DRIOBJS) $(DRMOBJS) $(SISOBJS) $(MESAOBJS) $(ASMOBJS)
 
-REQUIREDLIBS += -lm
+REQUIREDLIBS += MathLibrary
 #if !GlxBuiltInSIS
 REQUIREDLIBS += -L../../../.. -lGL -L../../../../../X11 -lX11
 #endif
