@@ -629,6 +629,41 @@ static void mach64DDShadeModel( GLcontext *ctx, GLenum mode )
 
 
 /* =============================================================
+ * Viewport
+ */
+
+
+static void mach64CalcViewport( GLcontext *ctx )
+{
+   mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
+   const GLfloat *v = ctx->Viewport._WindowMap.m;
+   GLfloat *m = mmesa->hw_viewport;
+
+   /* See also mach64_translate_vertex.
+    */
+   m[MAT_SX] =   v[MAT_SX];
+   m[MAT_TX] =   v[MAT_TX] + SUBPIXEL_X;
+   m[MAT_SY] = - v[MAT_SY];
+   m[MAT_TY] = - v[MAT_TY] + mmesa->driDrawable->h + SUBPIXEL_Y;
+   m[MAT_SZ] =   v[MAT_SZ] * mmesa->depth_scale;
+   m[MAT_TZ] =   v[MAT_TZ] * mmesa->depth_scale;
+}
+
+static void mach64Viewport( GLcontext *ctx,
+			  GLint x, GLint y,
+			  GLsizei width, GLsizei height )
+{
+   mach64CalcViewport( ctx );
+}
+
+static void mach64DepthRange( GLcontext *ctx,
+			    GLclampd nearval, GLclampd farval )
+{
+   mach64CalcViewport( ctx );
+}
+
+
+/* =============================================================
  * Miscellaneous
  */
 
@@ -1065,8 +1100,8 @@ void mach64DDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.StencilMask		= NULL;
    ctx->Driver.StencilOp		= NULL;
    
-   ctx->Driver.DepthRange		= NULL;
-   ctx->Driver.Viewport			= NULL;
+   ctx->Driver.DepthRange		= mach64DepthRange;
+   ctx->Driver.Viewport			= mach64Viewport;
    
    /* Pixel path fallbacks.
     */

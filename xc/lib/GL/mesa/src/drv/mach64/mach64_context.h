@@ -160,6 +160,7 @@ struct mach64_context {
    GLuint SetupIndex;
    GLuint SetupNewInputs;
    GLuint RenderIndex;
+   GLfloat hw_viewport[16];
    GLfloat depth_scale;
    GLuint vertex_size;
    GLuint vertex_stride_shift;
@@ -263,7 +264,7 @@ extern GLboolean mach64UnbindContext( __DRIcontextPrivate *driContextPriv );
 /* ================================================================
  * Debugging:
  */
-#define DO_DEBUG		0
+#define DO_DEBUG		1
 
 #if DO_DEBUG
 extern int MACH64_DEBUG;
