@@ -1255,7 +1255,7 @@ fxDDGetString(GLcontext * ctx, GLenum name)
         {
             static char buffer[100];
             char hardware[100];
-            strcpy(hardware, grGetString(GR_HARDWARE));
+            strcpy(hardware, FX_grGetString(fxMesa, GR_HARDWARE));
             if (strcmp(hardware, "Voodoo3 (tm)") == 0)
                 strcpy(hardware, "Voodoo3");
             else if (strcmp(hardware, "Voodoo Banshee (tm)") == 0)
@@ -1537,6 +1537,11 @@ fxIsInHardware(GLcontext * ctx)
         }
 
         if (ctx->Texture.ReallyEnabled & TEXTURE0_2D) {
+#if 0
+           if (ctx->Texture.Unit[0].EnvMode == GL_BLEND) {
+              return GL_FALSE;
+           }
+#endif
             if (ctx->Texture.Unit[0].EnvMode == GL_BLEND &&
                 (ctx->Texture.ReallyEnabled & TEXTURE1_2D ||
                  ctx->Texture.Unit[0].EnvColor[0] != 0 ||
