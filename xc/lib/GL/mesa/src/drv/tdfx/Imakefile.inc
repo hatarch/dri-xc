@@ -35,7 +35,6 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src -I$(MESADRVSRCDIR)/common \
 
      TDFXSRCS = $(MESADRVTDFXBUILDDIR)tdfx_context.c \
 		$(MESADRVTDFXBUILDDIR)tdfx_dd.c \
-		$(MESADRVTDFXBUILDDIR)tdfx_g3ext.c \
 		$(MESADRVTDFXBUILDDIR)tdfx_lock.c \
 		$(MESADRVTDFXBUILDDIR)tdfx_pixels.c \
 		$(MESADRVTDFXBUILDDIR)tdfx_render.c \
@@ -51,7 +50,6 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src -I$(MESADRVSRCDIR)/common \
 
      TDFXOBJS = $(MESADRVTDFXBUILDDIR)tdfx_context.o \
 		$(MESADRVTDFXBUILDDIR)tdfx_dd.o \
-		$(MESADRVTDFXBUILDDIR)tdfx_g3ext.o \
 		$(MESADRVTDFXBUILDDIR)tdfx_lock.o \
 		$(MESADRVTDFXBUILDDIR)tdfx_pixels.o \
 		$(MESADRVTDFXBUILDDIR)tdfx_render.o \
@@ -67,7 +65,6 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src -I$(MESADRVSRCDIR)/common \
 
      TDFXUOBJS = $(MESADRVTDFXBUILDDIR)unshared/tdfx_context.o \
 		$(MESADRVTDFXBUILDDIR)unshared/tdfx_dd.o \
-		$(MESADRVTDFXBUILDDIR)unshared/tdfx_g3ext.o \
 		$(MESADRVTDFXBUILDDIR)unshared/tdfx_lock.o \
 		$(MESADRVTDFXBUILDDIR)unshared/tdfx_pixels.o \
 		$(MESADRVTDFXBUILDDIR)unshared/tdfx_render.o \
@@ -83,7 +80,6 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src -I$(MESADRVSRCDIR)/common \
 
      TDFXDOBJS = $(MESADRVTDFXBUILDDIR)debugger/tdfx_context.o \
 		$(MESADRVTDFXBUILDDIR)debugger/tdfx_dd.o \
-		$(MESADRVTDFXBUILDDIR)debugger/tdfx_g3ext.o \
 		$(MESADRVTDFXBUILDDIR)debugger/tdfx_lock.o \
 		$(MESADRVTDFXBUILDDIR)debugger/tdfx_pixels.o \
 		$(MESADRVTDFXBUILDDIR)debugger/tdfx_render.o \
@@ -99,7 +95,6 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src -I$(MESADRVSRCDIR)/common \
 
      TDFXPOBJS = $(MESADRVTDFXBUILDDIR)profiled/tdfx_context.o \
 		$(MESADRVTDFXBUILDDIR)profiled/tdfx_dd.o \
-		$(MESADRVTDFXBUILDDIR)profiled/tdfx_g3ext.o \
 		$(MESADRVTDFXBUILDDIR)profiled/tdfx_lock.o \
 		$(MESADRVTDFXBUILDDIR)profiled/tdfx_pixels.o \
 		$(MESADRVTDFXBUILDDIR)profiled/tdfx_render.o \
@@ -116,7 +111,6 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src -I$(MESADRVSRCDIR)/common \
 #ifdef NeedToLinkMesaSrc
 LinkSourceFile(tdfx_context.c, $(MESADRVSRCDIR)/tdfx)
 LinkSourceFile(tdfx_dd.c, $(MESADRVSRCDIR)/tdfx)
-LinkSourceFile(tdfx_g3ext.c, $(MESADRVSRCDIR)/tdfx)
 LinkSourceFile(tdfx_lock.c, $(MESADRVSRCDIR)/tdfx)
 LinkSourceFile(tdfx_pixels.c, $(MESADRVSRCDIR)/tdfx)
 LinkSourceFile(tdfx_render.c, $(MESADRVSRCDIR)/tdfx)
