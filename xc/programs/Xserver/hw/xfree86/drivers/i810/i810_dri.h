@@ -1,12 +1,12 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810_dri.h,v 1.1 2000/02/11 17:25:52 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810_dri.h,v 1.1 1999/08/29 12:21:03 dawes Exp $ */
 
 #ifndef _I810_DRI_
 #define _I810_DRI_
 
 #include <xf86drm.h>
-#include "i810_sarea.h"
 
 #define I810_MAX_DRAWABLES 256
+
 
 typedef struct {
    drmHandle regs;
@@ -27,7 +27,6 @@ typedef struct {
    int auxPitch;
    int auxPitchBits;
 
-   int logTextureGranularity;
    int textureOffset;
    int textureSize;
 
@@ -36,11 +35,27 @@ typedef struct {
    int ringOffset;
    int ringSize;
 
+   drmHandle agp;
+   unsigned long agpMode;
+   unsigned long agpSize;
+   unsigned long agpBase;
+   unsigned long agpHandle;
    drmBufMapPtr drmBufs;
    int irq;
 
 } I810DRIRec, *I810DRIPtr;
 
+
+
+
+typedef struct {
+   volatile int ctxOwner;
+   volatile int texOwner;	/* trigger texture uploads if necessary */
+   volatile int ringOwner;	/* either X server or no-one (kernel does an 
+				 * inreg always?)  Is this secure if 
+				 * clients can write to the sarea?
+				 */
+} I810SAREAPriv;
 
 
 typedef struct {

@@ -22,8 +22,6 @@
  *
  */
 
-/* $Id$ */
-
 #include "xsmesaP.h"
 #include <stdlib.h>
 #include <stdio.h>
@@ -64,6 +62,7 @@ i810ContextPtr i810CreateContext(GLcontext *ctx)
    c->CurrentTex0Obj = 0;
    c->CurrentTex1Obj = 0;
    ctx->Shared->DefaultD[2][0].DriverData = 0;
+   ctx->Shared->DefaultD[2][1].DriverData = 0;
 
    if (ctx->VB) 
       i810DDRegisterVB( ctx->VB );
@@ -92,6 +91,8 @@ i810ContextPtr i810CreateContext(GLcontext *ctx)
    i810DDTrifuncInit();
    i810DDSetupInit();
    i810DDExtensionsInit( ctx );
+
+   i810_setup_DD_pointers( ctx );
    i810DDInitState( c );
 
    if (MESA_VERBOSE&VERBOSE_DRIVER)
@@ -115,9 +116,6 @@ int i810DestroyContext(i810ContextPtr ctx)
 
    foreach_s (t, next_t, &(ctx->SwappedOut))
       i810DestroyTexObj(ctx, t);
-
-   if ( ctx == i810Ctx ) 
-      i810Ctx = 0;
 
    free(ctx);
 
