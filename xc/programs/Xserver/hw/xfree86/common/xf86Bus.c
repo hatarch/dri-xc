@@ -259,8 +259,31 @@ xf86AddEntityToScreen(ScrnInfoPtr pScrn, int entityIndex)
     xf86Entities[entityIndex]->access->next = pScrn->access;
     pScrn->access = xf86Entities[entityIndex]->access;
     xf86Entities[entityIndex]->inUse = TRUE;
+    pScrn->entityInstanceList = xnfrealloc(pScrn->entityInstanceList,
+				    pScrn->numEntities * sizeof(int));
+    pScrn->entityInstanceList[pScrn->numEntities - 1] = 0;
 }
 
+void
+xf86SetEntityInstanceForScreen(ScrnInfoPtr pScrn, int entityIndex, int instance)
+{
+    int i;
+
+    if (entityIndex == -1 || entityIndex >= xf86NumEntities)
+	return;
+
+    for (i = 0; i < pScrn->numEntities; i++) {
+	if (pScrn->entityList[i] == entityIndex) {
+	    pScrn->entityInstanceList[i] = instance;
+	    break;
+	}
+    }
+}
+
+/*
+ * XXX  This needs to be updated for the case where a single entity may have
+ * instances associated with more than one screen.
+ */
 ScrnInfoPtr
 xf86FindScreenForEntity(int entityIndex)
 {
@@ -332,6 +355,8 @@ xf86ClearEntityListForScreen(int scrnIndex)
 	xf86DeallocateResourcesForEntity(i, ResShared);
     }
     xfree(xf86Screens[scrnIndex]->entityList);
+    if (xf86Screens[scrnIndex]->entityInstanceList)
+	xfree(xf86Screens[scrnIndex]->entityInstanceList);
     if (xf86Screens[scrnIndex]->CurrentAccess->pIoAccess
 	== (EntityAccessPtr) xf86Screens[scrnIndex]->access)
 	xf86Screens[scrnIndex]->CurrentAccess->pIoAccess = NULL;
@@ -339,6 +364,7 @@ xf86ClearEntityListForScreen(int scrnIndex)
 	== (EntityAccessPtr) xf86Screens[scrnIndex]->access)
 	xf86Screens[scrnIndex]->CurrentAccess->pMemAccess = NULL;
     xf86Screens[scrnIndex]->entityList = NULL;
+    xf86Screens[scrnIndex]->entityInstanceList = NULL;
 }
 
 void

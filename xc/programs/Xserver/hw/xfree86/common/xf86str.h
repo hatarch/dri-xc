@@ -413,7 +413,7 @@ typedef struct _confdrirec {
     
 /* These values should be adjusted when new fields are added to ScrnInfoRec */
 #define NUM_RESERVED_INTS		16
-#define NUM_RESERVED_POINTERS		16
+#define NUM_RESERVED_POINTERS		15
 #define NUM_RESERVED_FUNCS		16
 
 typedef pointer (*funcPointer)(void);
@@ -799,6 +799,8 @@ typedef struct _ScrnInfoRec {
      * structure size and alignment unchanged.
      */
     int			reservedInt[NUM_RESERVED_INTS];
+
+    int *		entityInstanceList;
     pointer		reservedPtr[NUM_RESERVED_POINTERS];
 
     /*

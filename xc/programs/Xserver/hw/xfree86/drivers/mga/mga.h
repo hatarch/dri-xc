@@ -229,9 +229,24 @@ typedef struct {
 #endif
 
     Bool		SecondCrtc;
+    GDevPtr		device;
 
     XF86VideoAdaptorPtr adaptor;
 } MGARec, *MGAPtr;
+
+typedef struct {
+    int			lastInstance;
+#ifdef USEMGAHAL
+    LPCLIENTDATA	pClientStruct;
+    LPBOARDHANDLE	pBoard;
+    LPMGAHWINFO		pMgaHwInfo;
+#endif
+    int			refCount;
+    CARD32		masterFbAddress;
+    long		masterFbMapSize;
+    CARD32		slaveFbAddress;
+    long		slaveFbMapSize;
+} MGAEntRec, *MGAEntPtr;
 
 #ifdef XF86DRI
 extern void GlxSetVisualConfigs(

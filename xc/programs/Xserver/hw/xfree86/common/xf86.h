@@ -82,6 +82,8 @@ int xf86CheckPciGAType(pciVideoPtr pPci);
 /* new RAC */
 void xf86ClaimFixedResources(resList list, int entityIndex);
 void xf86AddEntityToScreen(ScrnInfoPtr pScrn, int entityIndex);
+void xf86SetEntityInstanceForScreen(ScrnInfoPtr pScrn, int entityIndex,
+					int instance);
 void xf86RemoveEntityFromScreen(ScrnInfoPtr pScrn, int entityIndex);
 EntityInfoPtr xf86GetEntityInfo(int entityIndex);
 int xf86GetNumEntityInstances(int entityIndex);

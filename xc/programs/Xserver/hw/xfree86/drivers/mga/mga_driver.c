@@ -146,6 +146,9 @@ static Bool	MGAUnmapMem(ScrnInfoPtr pScrn);
 static void	MGASave(ScrnInfoPtr pScrn);
 static void	MGARestore(ScrnInfoPtr pScrn);
 static Bool	MGAModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode);
+void		MGAAdjustFrameCrtc2(int scrnIndex, int x, int y, int flags);
+
+static int MGAEntityIndex = -1;
 
 #define VERSION 4000
 #define MGA_NAME "MGA"
@@ -628,7 +631,7 @@ ErrorF("Handling #%d\n", i);
 	 */
 	pEnt = xf86GetEntityInfo(usedChips[i]);
 	if (pEnt->chipset == PCI_CHIP_MGAG400)
-	    xf86SetEntitySharabled(usedChips[i]);
+	    xf86SetEntitySharable(usedChips[i]);
     }
     xfree(usedChips);
     return foundScreen;
@@ -1094,6 +1097,7 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
     const char *reqSym = NULL;
     const char *s;
     int flags24;
+    MGAEntPtr pMgaEnt = NULL;
 #ifdef USEMGAHAL
     MGAMODEINFO mgaModeInfo = {0};
     ULONG ulBOARDHANDLESize;
@@ -1129,6 +1133,33 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
     pMga->pEnt = xf86GetEntityInfo(pScrn->entityList[0]);
     if (pMga->pEnt->location.type != BUS_PCI)
 	return FALSE;
+
+    /* Allocate an entity private if necessary */
+    if (xf86IsEntityShared(pScrn->entityList[0])) {
+	DevUnion *pPriv;
+
+	if (MGAEntityIndex < 0)
+	    MGAEntityIndex = xf86AllocateEntityPrivateIndex();
+	pPriv = xf86GetEntityPrivate(pScrn->entityList[0], MGAEntityIndex);
+	if (!pPriv->ptr) {
+	    pPriv->ptr = xnfcalloc(sizeof(MGAEntRec), 1);
+	    pMgaEnt = pPriv->ptr;
+	    pMgaEnt->lastInstance = -1;
+	} else
+	    pMgaEnt = pPriv->ptr;
+	/*
+	 * Set the entity instance for this instance of the driver.  For
+	 * dual head per card, instance 0 is the "master" instance, driving
+	 * the primary head, and instance 1 is the "slave".
+	 */
+	pMgaEnt->lastInstance++;
+	xf86SetEntityInstanceForScreen(pScrn, pScrn->entityList[0],
+					pMgaEnt->lastInstance);
+    }
+
+    /* Set pMga->device to the relevant Device section */
+    pMga->device = xf86GetDevFromEntity(pScrn->entityList[0],
+					pScrn->entityInstanceList[0]);
 
     if (flags & PROBE_DETECT) {
 	MGAProbeDDC(pScrn, pMga->pEnt->index);
@@ -1210,7 +1241,7 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
     flags24 = Support24bppFb | Support32bppFb | SupportConvert32to24;
     s = xf86TokenToOptName(MGAOptions, OPTION_OVERLAY);
     if (!(xf86FindOption(pScrn->confScreen->options, s) ||
-	  xf86FindOption(pMga->pEnt->device->options, s))) {
+	  xf86FindOption(pMga->device->options, s))) {
 	flags24 |= PreferConvert32to24;
     }
 
@@ -1276,12 +1307,12 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
      * Set the Chipset and ChipRev, allowing config file entries to
      * override.
      */
-    if (pMga->pEnt->device->chipset && *pMga->pEnt->device->chipset) {
-	pScrn->chipset = pMga->pEnt->device->chipset;
+    if (pMga->device->chipset && *pMga->device->chipset) {
+	pScrn->chipset = pMga->device->chipset;
         pMga->Chipset = xf86StringToToken(MGAChipsets, pScrn->chipset);
         from = X_CONFIG;
-    } else if (pMga->pEnt->device->chipID >= 0) {
-	pMga->Chipset = pMga->pEnt->device->chipID;
+    } else if (pMga->device->chipID >= 0) {
+	pMga->Chipset = pMga->device->chipID;
 	pScrn->chipset = (char *)xf86TokenToString(MGAChipsets, pMga->Chipset);
 	from = X_CONFIG;
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "ChipID override: 0x%04X\n",
@@ -1291,8 +1322,8 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
 	pMga->Chipset = pMga->PciInfo->chipType;
 	pScrn->chipset = (char *)xf86TokenToString(MGAChipsets, pMga->Chipset);
     }
-    if (pMga->pEnt->device->chipRev >= 0) {
-	pMga->ChipRev = pMga->pEnt->device->chipRev;
+    if (pMga->device->chipRev >= 0) {
+	pMga->ChipRev = pMga->device->chipRev;
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "ChipRev override: %d\n",
 		   pMga->ChipRev);
     } else {
@@ -1322,6 +1353,7 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
         /* This is the second crtc */
         pMga->SecondCrtc = TRUE;
         pMga->HWCursor = FALSE;
+       	pScrn->AdjustFrame = MGAAdjustFrameCrtc2;
     } else {
         pMga->SecondCrtc = FALSE;
         pMga->HWCursor = TRUE;
@@ -1366,7 +1398,7 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
     }
     if ((s = xf86GetOptValString(MGAOptions, OPTION_OVERLAY))) {
       if (!*s || !xf86NameCmp(s, "8,24") || !xf86NameCmp(s, "24,8")) {
-	if(pScrn->bitsPerPixel == 32) {
+	if(pScrn->bitsPerPixel == 32 && pMga->SecondCrtc == FALSE) {
 	    pMga->Overlay8Plus24 = TRUE;
 	    if(!xf86GetOptValInteger(
 			MGAOptions, OPTION_COLOR_KEY,&(pMga->colorKey)))
@@ -1377,13 +1409,15 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
 				"PseudoColor overlay enabled\n");
 	} else {
 	    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, 
-		"Option \"Overlay\" is only supported in 32 bits per pixel\n");
+	         "Option \"Overlay\" is only supported in 32 bits per pixel on"
+		 "the first CRTC\n");
 	}
       } else {
-	    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, 
+	  xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, 
 		"\"%s\" is not a valid value for Option \"Overlay\"\n", s);
       }
     }
+      
     if(xf86GetOptValInteger(MGAOptions, OPTION_VIDEO_KEY, &(pMga->videoKey))) {
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "video key set to 0x%x\n",
 				pMga->videoKey);
@@ -1484,16 +1518,16 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
      * For the 2064 and older rev 1064, base0 is the MMIO and base0 is
      * the framebuffer is base1.  Let the config file override these.
      */
-    if (pMga->pEnt->device->MemBase != 0) {
+    if (pMga->device->MemBase != 0) {
 	/* Require that the config file value matches one of the PCI values. */
-	if (!xf86CheckPciMemBase(pMga->PciInfo, pMga->pEnt->device->MemBase)) {
+	if (!xf86CheckPciMemBase(pMga->PciInfo, pMga->device->MemBase)) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 		"MemBase 0x%08lX doesn't match any PCI base register.\n",
-		pMga->pEnt->device->MemBase);
+		pMga->device->MemBase);
 	    MGAFreeRec(pScrn);
 	    return FALSE;
 	}
-	pMga->FbAddress = pMga->pEnt->device->MemBase;
+	pMga->FbAddress = pMga->device->MemBase;
 	from = X_CONFIG;
     } else {
 	/* details: mgabase2 sdk pp 4-12 */
@@ -1510,19 +1544,20 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
 	    return FALSE;
 	}
     }
+
     xf86DrvMsg(pScrn->scrnIndex, from, "Linear framebuffer at 0x%lX\n",
 	       (unsigned long)pMga->FbAddress);
 
-    if (pMga->pEnt->device->IOBase != 0) {
+    if (pMga->device->IOBase != 0) {
 	/* Require that the config file value matches one of the PCI values. */
-	if (!xf86CheckPciMemBase(pMga->PciInfo, pMga->pEnt->device->IOBase)) {
+	if (!xf86CheckPciMemBase(pMga->PciInfo, pMga->device->IOBase)) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 		"IOBase 0x%08lX doesn't match any PCI base register.\n",
-		pMga->pEnt->device->IOBase);
+		pMga->device->IOBase);
 	    MGAFreeRec(pScrn);
 	    return FALSE;
 	}
-	pMga->IOAddress = pMga->pEnt->device->IOBase;
+	pMga->IOAddress = pMga->device->IOBase;
 	from = X_CONFIG;
     } else {
 	/* details: mgabase1 sdk pp 4-11 */
@@ -1559,9 +1594,9 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
      */
 
     pMga->BiosFrom = X_NONE;
-    if (pMga->pEnt->device->BiosBase != 0) {
+    if (pMga->device->BiosBase != 0) {
 	/* XXX This isn't used */
-	pMga->BiosAddress = pMga->pEnt->device->BiosBase;
+	pMga->BiosAddress = pMga->device->BiosBase;
 	pMga->BiosFrom = X_CONFIG;
     } else {
 	/* details: rombase sdk pp 4-15 */
@@ -1608,8 +1643,8 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
      * file, we respect that setting.
      */
     from = X_PROBED;
-    if (pMga->pEnt->device->videoRam != 0) {
-	pScrn->videoRam = pMga->pEnt->device->videoRam;
+    if (pMga->device->videoRam != 0) {
+	pScrn->videoRam = pMga->device->videoRam;
 	from = X_CONFIG;
     } else if (pMga->FBDev) {
 	pScrn->videoRam = fbdevHWGetVidmem(pScrn)/1024;
@@ -1618,10 +1653,42 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
     }
     xf86DrvMsg(pScrn->scrnIndex, from, "VideoRAM: %d kByte\n",
                pScrn->videoRam);
-	
-    pMga->FbMapSize = pScrn->videoRam * 1024;
 
-    /* Set the bpp shift value */
+    if(xf86IsEntityShared(pScrn->entityList[0])) {
+       /* This takes halves the ram in between the two instances */
+       /* We Need to setup srcorg and dstorg here */
+       if(pMga->SecondCrtc == FALSE) {
+	  pMgaEnt->masterFbAddress = pMga->FbAddress;
+	  pMgaEnt->masterFbMapSize = (pScrn->videoRam * 1024) / 2;
+	  pMgaEnt->slaveFbAddress = pMga->FbAddress + 
+	    pMgaEnt->masterFbMapSize;
+	  pMgaEnt->slaveFbMapSize = pMgaEnt->masterFbMapSize; 
+	  pMga->FbMapSize = pMgaEnt->masterFbMapSize;
+	  pMga->SrcOrg = 0;
+	  pMga->DstOrg = 0;
+       } else {
+	  pMga->FbAddress = pMgaEnt->slaveFbAddress;
+	  pMga->FbMapSize = pMgaEnt->slaveFbMapSize;
+	  pMga->SrcOrg = pMga->DstOrg = 
+	    pMgaEnt->slaveFbAddress - pMgaEnt->masterFbAddress;
+       }
+       pMgaEnt->refCount++;
+    } else {
+       /* Normal Handling of video ram etc */
+       pMga->FbMapSize = pScrn->videoRam * 1024;
+       switch(pMga->Chipset) {
+	case PCI_CHIP_MGAG400:
+	case PCI_CHIP_MGAG200:
+	case PCI_CHIP_MGAG200_PCI:
+	  pMga->SrcOrg = 0;
+	  pMga->DstOrg = 0;
+	  break;
+	default:
+	  break;
+       }
+    }
+   
+   /* Set the bpp shift value */
     pMga->BppShifts[0] = 0;
     pMga->BppShifts[1] = 1;
     pMga->BppShifts[2] = 0;
@@ -1687,25 +1754,25 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
      * If the user has specified ramdac speed in the XF86Config
      * file, we respect that setting.
      */
-    if (pMga->pEnt->device->dacSpeeds[0]) {
+    if (pMga->device->dacSpeeds[0]) {
 	int speed = 0;
 
 	switch (pScrn->bitsPerPixel) {
 	case 8:
-	   speed = pMga->pEnt->device->dacSpeeds[DAC_BPP8];
+	   speed = pMga->device->dacSpeeds[DAC_BPP8];
 	   break;
 	case 16:
-	   speed = pMga->pEnt->device->dacSpeeds[DAC_BPP16];
+	   speed = pMga->device->dacSpeeds[DAC_BPP16];
 	   break;
 	case 24:
-	   speed = pMga->pEnt->device->dacSpeeds[DAC_BPP24];
+	   speed = pMga->device->dacSpeeds[DAC_BPP24];
 	   break;
 	case 32:
-	   speed = pMga->pEnt->device->dacSpeeds[DAC_BPP32];
+	   speed = pMga->device->dacSpeeds[DAC_BPP32];
 	   break;
 	}
 	if (speed == 0)
-	    pMga->MaxClock = pMga->pEnt->device->dacSpeeds[0];
+	    pMga->MaxClock = pMga->device->dacSpeeds[0];
 	else
 	    pMga->MaxClock = speed;
 	from = X_CONFIG;
@@ -1819,47 +1886,59 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
     /* ADDED BY MATROX */
     /*******************/    
 #ifdef USEMGAHAL
-    ulBOARDHANDLESize = MGAGetBOARDHANDLESize();
-    pMga->pBoard = (LPBOARDHANDLE) xalloc (sizeof(CLIENTDATA) + ulBOARDHANDLESize);
-    pMga->pClientStruct = (LPCLIENTDATA) xalloc (sizeof(CLIENTDATA));
-    
-    /* Fill the client part */
-    pMga->pClientStruct->pMga = (MGAPtr) pMga;
-    
-    /* Determine the Frame buffer limit size */
-    if((pMga->Chipset == PCI_CHIP_MGA1064 && pMga->ChipRev < 3) ||
-       (pMga->Chipset == PCI_CHIP_MGA2064)) {
-        ucMgaBase2 = 0x14;
-    } else {
-        ucMgaBase2 = 0x10;
-    }
-    ulOrgFBuffer = pciReadLong(pMga->PciTag,ucMgaBase2);
-    pciWriteLong(pMga->PciTag,ucMgaBase2,0xffffffff);
-    pMga->FbMapSize = pciReadLong(pMga->PciTag,ucMgaBase2);
-    pciWriteLong(pMga->PciTag,ucMgaBase2,ulOrgFBuffer);
-    pMga->FbMapSize = ~(pMga->FbMapSize & 0xfffffff0) + 1;
-
-    /* Open the matrox low level library */
-    MGAMapMem(pScrn);    
-    MGAOpenLibrary(pMga->pBoard,pMga->pClientStruct,sizeof(CLIENTDATA));
-    MGAUnmapMem(pScrn);    
-
-    pMga->pMgaHwInfo = (LPMGAHWINFO) xalloc (sizeof(MGAHWINFO));
-    MGAGetHardwareInfo(pMga->pBoard,pMga->pMgaHwInfo);
-    if(pMga->SecondCrtc == TRUE) {
-       mgaModeInfo.flOutput = MGAMODEINFO_ANALOG2 |
-	                      MGAMODEINFO_SECOND_CRTC;
-    } else {
-       mgaModeInfo.flOutput = MGAMODEINFO_ANALOG1; 
-    }
-
-    mgaModeInfo.ulDispWidth = pScrn->virtualX;
-    mgaModeInfo.ulDispHeight = pScrn->virtualY;
-    mgaModeInfo.ulDeskWidth = pScrn->virtualX;
-    mgaModeInfo.ulDeskHeight = pScrn->virtualY;
-    mgaModeInfo.ulBpp = pScrn->bitsPerPixel;    
-    mgaModeInfo.ulZoom = 1;
+    if(pMga->SecondCrtc == FALSE) {
+        ulBOARDHANDLESize = MGAGetBOARDHANDLESize();
+        pMga->pBoard = (LPBOARDHANDLE) xalloc (sizeof(CLIENTDATA) + ulBOARDHANDLESize);
+        pMga->pClientStruct = (LPCLIENTDATA) xalloc (sizeof(CLIENTDATA));
+        /* Fill the client part */
+        pMga->pClientStruct->pMga = (MGAPtr) pMga;
+      
+        /* Determine the Frame buffer limit size */
+        if((pMga->Chipset == PCI_CHIP_MGA1064 && pMga->ChipRev < 3) ||
+	   (pMga->Chipset == PCI_CHIP_MGA2064)) {
+	    ucMgaBase2 = 0x14;
+	} else {
+	    ucMgaBase2 = 0x10;
+	}
+        ulOrgFBuffer = pciReadLong(pMga->PciTag,ucMgaBase2);
+        pciWriteLong(pMga->PciTag,ucMgaBase2,0xffffffff);
+        pMga->FbMapSize = pciReadLong(pMga->PciTag,ucMgaBase2);
+        pciWriteLong(pMga->PciTag,ucMgaBase2,ulOrgFBuffer);
+        pMga->FbMapSize = ~(pMga->FbMapSize & 0xfffffff0) + 1;
+        /* Open the matrox low level library */
+        MGAMapMem(pScrn);    
+        MGAOpenLibrary(pMga->pBoard,pMga->pClientStruct,sizeof(CLIENTDATA));
+        MGAUnmapMem(pScrn);    
+        pMga->pMgaHwInfo = (LPMGAHWINFO) xalloc (sizeof(MGAHWINFO));
+        MGAGetHardwareInfo(pMga->pBoard,pMga->pMgaHwInfo);
+        /* Restore the old FbMapSize and copy the board handles */
+        if(xf86IsEntityShared(pScrn->entityList[0])) {
+	    pMga->FbMapSize = pMgaEnt->masterFbMapSize;
+	    pMgaEnt->pClientStruct = pMga->pClientStruct;
+	    pMgaEnt->pBoard = pMga->pBoard;
+	    pMgaEnt->pMgaHwInfo = pMga->pMgaHwInfo;
+	}
  
+        mgaModeInfo.flOutput = MGAMODEINFO_ANALOG1;      
+        mgaModeInfo.ulDispWidth = pScrn->virtualX;
+        mgaModeInfo.ulDispHeight = pScrn->virtualY;
+        mgaModeInfo.ulDeskWidth = pScrn->virtualX;
+        mgaModeInfo.ulDeskHeight = pScrn->virtualY;
+        mgaModeInfo.ulBpp = pScrn->bitsPerPixel;    
+        mgaModeInfo.ulZoom = 1;
+    } else { /* Second CRTC && entity is shared */
+        mgaModeInfo.flOutput = MGAMODEINFO_ANALOG2 |
+	  MGAMODEINFO_SECOND_CRTC;
+        mgaModeInfo.ulDispWidth = pScrn->virtualX;
+        mgaModeInfo.ulDispHeight = pScrn->virtualY;
+        mgaModeInfo.ulDeskWidth = pScrn->virtualX;
+        mgaModeInfo.ulDeskHeight = pScrn->virtualY;
+        mgaModeInfo.ulBpp = pScrn->bitsPerPixel;    
+        mgaModeInfo.ulZoom = 1;
+        pMga->pBoard = pMgaEnt->pBoard;
+        pMga->pClientStruct = pMgaEnt->pClientStruct;
+        pMga->pMgaHwInfo = pMga->pMgaHwInfo;
+    }
     if(MGAValidateMode(pMga->pBoard,&mgaModeInfo) != 0) {
         return FALSE;
     }
@@ -1945,7 +2024,7 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
     if( pMga->HWCursor && pMga->Dac.CursorOffscreenMemSize ) {
         if( pScrn->virtualY * pScrn->displayWidth * pScrn->bitsPerPixel / 8 <=
         	pMga->FbUsableSize - pMga->Dac.CursorOffscreenMemSize ) {
-            pMga->FbUsableSize -= pMga->Dac.CursorOffscreenMemSize;
+	    pMga->FbUsableSize -= pMga->Dac.CursorOffscreenMemSize;
             pMga->FbCursorOffset =
                 pMga->FbMapSize - pMga->Dac.CursorOffscreenMemSize;
         } else {
@@ -2028,25 +2107,40 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
     pMga->CurrentLayout.weight.blue = pScrn->weight.blue;
     pMga->CurrentLayout.Overlay8Plus24 = pMga->Overlay8Plus24;
     pMga->CurrentLayout.mode = pScrn->currentMode;
-/*
- * Bool xf86IsEntityShared(int entityIndex);
- * void xf86SetEntityShared(int entityIndex);
- * Bool xf86IsPrimInitDone(int entityIndex);
- * void xf86SetPrimInitDone(int entityIndex);
- * void xf86ClearPrimInitDone(int entityIndex);
- */
 #ifdef USEMGAHAL
     /* Close the library after preinit */
-    MGACloseLibrary(pMga->pBoard);
-    
-    if (pMga->pBoard)
-	xfree(pMga->pBoard);
-    if (pMga->pClientStruct)
-	xfree(pMga->pClientStruct);
-    if (pMga->pMgaModeInfo)
-	xfree(pMga->pMgaModeInfo);
-    if (pMga->pMgaHwInfo)
-	xfree(pMga->pMgaHwInfo);
+    /* This needs to only happen after this board has completed preinit
+     * both times
+     */
+      if(xf86IsEntityShared(pScrn->entityList[0])) {
+	  /* Entity is shared make sure refcount == 2 */
+	  /* If ref count is 2 then reset it to 0 */
+	  if(pMgaEnt->refCount == 2) {
+	      /* Both boards have done there initialization */
+	      MGACloseLibrary(pMga->pBoard);
+	     
+	      if (pMga->pBoard)
+	        xfree(pMga->pBoard);
+	      if (pMga->pClientStruct)
+	        xfree(pMga->pClientStruct);
+	      if (pMga->pMgaModeInfo)
+	        xfree(pMga->pMgaModeInfo);
+	      if (pMga->pMgaHwInfo)
+	        xfree(pMga->pMgaHwInfo);
+	      pMgaEnt->refCount = 0;
+	  }
+      } else {
+	  MGACloseLibrary(pMga->pBoard);
+	 
+	  if (pMga->pBoard)
+	    xfree(pMga->pBoard);
+	  if (pMga->pClientStruct)
+	    xfree(pMga->pClientStruct);
+	  if (pMga->pMgaModeInfo)
+	    xfree(pMga->pMgaModeInfo);
+	  if (pMga->pMgaHwInfo)
+	    xfree(pMga->pMgaHwInfo);
+      }
 #endif
 
     xf86SetPrimInitDone(pScrn->entityList[0]);
@@ -2232,8 +2326,9 @@ static void FillModeInfoStruct(ScrnInfoPtr pScrn, DisplayModePtr mode)
     pMga->pMgaModeInfo->ulVFPorch = mode->VSyncStart - mode->VDisplay;
     pMga->pMgaModeInfo->ulVSync = mode->VSyncEnd - mode->VSyncStart;
     pMga->pMgaModeInfo->ulVBPorch = mode->VTotal - mode->VSyncEnd;
-    pMga->pMgaModeInfo->ulDstOrg = 0;
-    pMga->pMgaModeInfo->ulDisplayOrg = 0;
+    /* Use DstOrg directly */
+    pMga->pMgaModeInfo->ulDstOrg = pMga->DstOrg;
+    pMga->pMgaModeInfo->ulDisplayOrg = pMga->DstOrg;
     pMga->pMgaModeInfo->ulPanXGran = 0;
     pMga->pMgaModeInfo->ulPanYGran = 0;
 }
@@ -2373,6 +2468,7 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     VisualPtr visual;
     unsigned char *FBStart;
     int width, height, displayWidth;
+    MGAEntPtr pMgaEnt = NULL;
 
     /* 
      * First get the ScrnInfoRec
@@ -2382,6 +2478,7 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     hwp = VGAHWPTR(pScrn);
     pMga = MGAPTR(pScrn);
     MGAdac = &pMga->Dac;
+   
 
     /* Map the MGA memory and MMIO areas */
     if (pMga->FBDev) {
@@ -2392,25 +2489,50 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	    return FALSE;
     }
 
+    if (xf86IsEntityShared(pScrn->entityList[0])) {
+       DevUnion *pPriv;
+       pPriv = xf86GetEntityPrivate(pScrn->entityList[0], MGAEntityIndex);
+       pMgaEnt = pPriv->ptr;
+       pMgaEnt->refCount++;
 #ifdef USEMGAHAL
-    MGAOpenLibrary(pMga->pBoard,pMga->pClientStruct,sizeof(CLIENTDATA));
-
-    pMga->pMgaHwInfo = (LPMGAHWINFO) xalloc (sizeof(MGAHWINFO));
-    MGAGetHardwareInfo(pMga->pBoard,pMga->pMgaHwInfo);
-    if(pMga->SecondCrtc == TRUE) {
-       pMga->pMgaModeInfo->flOutput = MGAMODEINFO_ANALOG2 |
-	                      MGAMODEINFO_SECOND_CRTC;
+       if(pMgaEnt->refCount == 1) {
+	  pMga->pBoard = 
+	    (LPBOARDHANDLE) xalloc (sizeof(CLIENTDATA) + 
+				    MGAGetBOARDHANDLESize());
+	  pMga->pClientStruct = (LPCLIENTDATA) xalloc (sizeof(CLIENTDATA));
+	  /* Fill the client part */
+	  pMga->pClientStruct->pMga = (MGAPtr) pMga;
+	  
+	  MGAOpenLibrary(pMga->pBoard,pMga->pClientStruct,sizeof(CLIENTDATA));
+	  
+	  pMga->pMgaHwInfo = (LPMGAHWINFO) xalloc (sizeof(MGAHWINFO));
+	  MGAGetHardwareInfo(pMga->pBoard,pMga->pMgaHwInfo);
+	  /* Now copy these to the entitystructure */
+	  pMgaEnt->pClientStruct = pMga->pClientStruct;
+	  pMgaEnt->pBoard = pMga->pBoard;
+	  pMgaEnt->pMgaHwInfo = pMga->pMgaHwInfo;
+       } else { /* Ref count is 2 */
+	  pMga->pClientStruct = pMgaEnt->pClientStruct;
+	  pMga->pBoard = pMgaEnt->pBoard;
+	  pMga->pMgaHwInfo = pMgaEnt->pMgaHwInfo;
+       }
+#endif /* USEMGAHAL */
     } else {
-       pMga->pMgaModeInfo->flOutput = MGAMODEINFO_ANALOG1; 
+#ifdef USEMGAHAL
+       	  pMga->pBoard = 
+	    (LPBOARDHANDLE) xalloc (sizeof(CLIENTDATA) + 
+				    MGAGetBOARDHANDLESize());
+	  pMga->pClientStruct = (LPCLIENTDATA) xalloc (sizeof(CLIENTDATA));
+	  /* Fill the client part */
+	  pMga->pClientStruct->pMga = (MGAPtr) pMga;
+	  
+	  MGAOpenLibrary(pMga->pBoard,pMga->pClientStruct,sizeof(CLIENTDATA));
+	  
+	  pMga->pMgaHwInfo = (LPMGAHWINFO) xalloc (sizeof(MGAHWINFO));
+	  MGAGetHardwareInfo(pMga->pBoard,pMga->pMgaHwInfo);
+#endif /* USEMGAHAL */
     }
 
-    pMga->pMgaModeInfo->ulDispWidth = pScrn->virtualX;
-    pMga->pMgaModeInfo->ulDispHeight = pScrn->virtualY;
-    pMga->pMgaModeInfo->ulDeskWidth = pScrn->virtualX;
-    pMga->pMgaModeInfo->ulDeskHeight = pScrn->virtualY;
-    pMga->pMgaModeInfo->ulBpp = pScrn->bitsPerPixel;    
-    pMga->pMgaModeInfo->ulZoom = 1;
-#endif /* USEMGAHAL */
 
     /* Initialise the MMIO vgahw functions */
     vgaHWSetMmioFuncs(hwp, pMga->IOBase, PORT_OFFSET);
@@ -2508,7 +2630,7 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
       * is called.   cfbScreenInit will eventually call into the drivers
       * InitGLXVisuals call back.
       */
-    if (!pMga->NoAccel)
+    if (!pMga->NoAccel && pMga->SecondCrtc == FALSE)
      pMga->directRenderingEnabled = MGADRIScreenInit(pScreen);
     else
      pMga->directRenderingEnabled = FALSE;
@@ -2862,7 +2984,8 @@ MGACloseScreen(int scrnIndex, ScreenPtr pScreen)
     ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
     vgaHWPtr hwp = VGAHWPTR(pScrn);
     MGAPtr pMga = MGAPTR(pScrn);
-
+    MGAEntPtr pMgaEnt = NULL;
+   
     if (pScrn->vtSema) {
 	if (pMga->FBDev) {
 	    fbdevHWRestore(pScrn);
@@ -2881,17 +3004,40 @@ MGACloseScreen(int scrnIndex, ScreenPtr pScreen)
    }
 #endif
 
+   if (xf86IsEntityShared(pScrn->entityList[0])) {
+       DevUnion *pPriv;
+       pPriv = xf86GetEntityPrivate(pScrn->entityList[0], MGAEntityIndex);
+       pMgaEnt = pPriv->ptr;
+       pMgaEnt->refCount--;
+   }
+
 #ifdef USEMGAHAL
-    MGACloseLibrary(pMga->pBoard);
-    
-    if (pMga->pBoard)
+   if(xf86IsEntityShared(pScrn->entityList[0])) {
+      if(pMgaEnt->refCount == 0) {
+	 /* Both boards have closed there screen */
+	 MGACloseLibrary(pMga->pBoard);
+	 
+	 if (pMga->pBoard)
+	   xfree(pMga->pBoard);
+	 if (pMga->pClientStruct)
+	   xfree(pMga->pClientStruct);
+	 if (pMga->pMgaModeInfo)
+	   xfree(pMga->pMgaModeInfo);
+	 if (pMga->pMgaHwInfo)
+	   xfree(pMga->pMgaHwInfo);
+      }
+   } else {
+      MGACloseLibrary(pMga->pBoard);
+      
+      if (pMga->pBoard)
 	xfree(pMga->pBoard);
-    if (pMga->pClientStruct)
+      if (pMga->pClientStruct)
 	xfree(pMga->pClientStruct);
-    if (pMga->pMgaModeInfo)
+      if (pMga->pMgaModeInfo)
 	xfree(pMga->pMgaModeInfo);
-    if (pMga->pMgaHwInfo)
+      if (pMga->pMgaHwInfo)
 	xfree(pMga->pMgaHwInfo);
+   }   
 #endif /* USEMGAHAL */
 
     if (pMga->AccelInfoRec)

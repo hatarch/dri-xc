@@ -385,20 +385,28 @@ MGANAME(AccelInit)(ScreenPtr pScreen)
     AvailFBArea.x1 = 0;
     AvailFBArea.x2 = pScrn->displayWidth;
 
+    if(pMga->SecondCrtc == FALSE) {
 #ifndef XF86DRI
-    AvailFBArea.y1 = 0;
-    AvailFBArea.y2 = (min(pMga->FbUsableSize, 16*1024*1024)) / 
-			(pScrn->displayWidth * PSZ / 8);
-   
-    xf86InitFBManager(pScreen, &AvailFBArea); 
+       AvailFBArea.y1 = 0;
+       AvailFBArea.y2 = (min(pMga->FbUsableSize, 16*1024*1024)) / 
+	 (pScrn->displayWidth * PSZ / 8);
+       
+       xf86InitFBManager(pScreen, &AvailFBArea); 
 #else
-    AvailFBArea.y1 = pScrn->virtualY;
-    AvailFBArea.y2 = pScrn->virtualY+128;
-   
-    REGION_INIT(pScreen, &MemRegion, &AvailFBArea, 1);
-    xf86InitFBManagerRegion(pScreen, &MemRegion);
-    REGION_UNINIT(pScreen, &MemRegion);
+       AvailFBArea.y1 = pScrn->virtualY;
+       AvailFBArea.y2 = pScrn->virtualY+128;
+       
+       REGION_INIT(pScreen, &MemRegion, &AvailFBArea, 1);
+       xf86InitFBManagerRegion(pScreen, &MemRegion);
+       REGION_UNINIT(pScreen, &MemRegion);
 #endif
+    } else {
+       AvailFBArea.y1 = 0;
+       AvailFBArea.y2 = (min(pMga->FbUsableSize, 16*1024*1024)) / 
+	 (pScrn->displayWidth * PSZ / 8);
+       
+       xf86InitFBManager(pScreen, &AvailFBArea); 
+    }
 
     {
        Bool shared_accel = FALSE;
@@ -538,10 +546,8 @@ MGAStormEngineInit(ScrnInfoPtr pScrn)
     case PCI_CHIP_MGAG400:
     case PCI_CHIP_MGAG200:
     case PCI_CHIP_MGAG200_PCI:
-	pMga->SrcOrg = 0;
-	pMga->DstOrg = 0;
-	OUTREG(MGAREG_SRCORG, 0);
-	OUTREG(MGAREG_DSTORG, 0);
+	OUTREG(MGAREG_SRCORG, pMga->SrcOrg);
+	OUTREG(MGAREG_DSTORG, pMga->DstOrg);
 	break;
     default:
 	break;
