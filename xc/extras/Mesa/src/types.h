@@ -171,18 +171,18 @@ typedef void (*TextureSampleFunc)( const struct gl_texture_object *tObj,
                                    const GLfloat u[], const GLfloat lambda[],
                                    GLubyte rgba[][4] );
 
-/* Texture format */
+/* Texture format record */
 /* GH: This is an interim structure until 3.5 */
 struct gl_texture_format {
    GLint IntFormat;		/* One of the MESA_FORMAT_* values */
 
-   GLint RedBits;
-   GLint GreenBits;
-   GLint BlueBits;
-   GLint AlphaBits;
-   GLint LuminanceBits;
-   GLint IntensityBits;
-   GLint IndexBits;
+   GLubyte RedBits;		/* Bits per texel component */
+   GLubyte GreenBits;
+   GLubyte BlueBits;
+   GLubyte AlphaBits;
+   GLubyte LuminanceBits;
+   GLubyte IntensityBits;
+   GLubyte IndexBits;
 
    GLint TexelBytes;
 };
@@ -207,10 +207,10 @@ struct gl_texture_image {
    GLuint MaxLog2;		/* = MAX(WidthLog2, HeightLog2) */
    GLubyte *Data;		/* Image data as unsigned bytes */
 
+   const struct gl_texture_format *TexFormat;
+
    GLboolean IsCompressed;	/* GL_ARB_texture_compression */
    GLuint CompressedSize;	/* GL_ARB_texture_compression */
-
-   const struct gl_texture_format *TexFormat;
 
    /* For device driver: */
    void *DriverData;		/* Arbitrary device driver data */

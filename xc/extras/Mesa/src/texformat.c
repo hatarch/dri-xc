@@ -240,9 +240,8 @@ void _mesa_init_texture_format( GLcontext *ctx,
 {
    texImage->IntFormat = internalFormat;
 
-   /*
-    * Ask the driver for the base format, if it doesn't
-    * know, it will return -1;
+   /* Ask the driver for the base format, if it doesn't know, it will
+    * return -1;
     */
    if ( ctx->Driver.BaseCompressedTexFormat ) {
       GLint format = 0;			/* Silence compiler warning */

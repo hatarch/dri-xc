@@ -50,7 +50,7 @@ enum _format {			/* ---- ---- ---- ---- ---- ---- ---- ---- */
    MESA_FORMAT_A8,		/*                               AAAA AAAA */
    MESA_FORMAT_L8,		/*                               LLLL LLLL */
    MESA_FORMAT_I8,		/*                               IIII IIII */
-   MESA_FORMAT_CI8,		/*                               CCCC CCCC */
+   MESA_FORMAT_CI8		/*                               CCCC CCCC */
 };
 
 

@@ -1187,7 +1187,7 @@ void _mesa_unconvert_teximage1d( GLint mesaFormat, GLenum format, GLint width,
    convert.srcImage = srcImage;
    convert.dstImage = dstImage;
 
-   return gl_unconvert_teximage_tab[mesaFormat]( &convert );
+   gl_unconvert_teximage_tab[mesaFormat]( &convert );
 }
 
 void _mesa_unconvert_teximage2d( GLint mesaFormat, GLenum format,
@@ -1211,7 +1211,7 @@ void _mesa_unconvert_teximage2d( GLint mesaFormat, GLenum format,
    convert.srcImage = srcImage;
    convert.dstImage = dstImage;
 
-   return gl_unconvert_teximage_tab[mesaFormat]( &convert );
+   gl_unconvert_teximage_tab[mesaFormat]( &convert );
 }
 
 void _mesa_unconvert_teximage3d( GLint mesaFormat, GLenum format,
@@ -1235,7 +1235,7 @@ void _mesa_unconvert_teximage3d( GLint mesaFormat, GLenum format,
    convert.srcImage = srcImage;
    convert.dstImage = dstImage;
 
-   return gl_unconvert_teximage_tab[mesaFormat]( &convert );
+   gl_unconvert_teximage_tab[mesaFormat]( &convert );
 }
 
 

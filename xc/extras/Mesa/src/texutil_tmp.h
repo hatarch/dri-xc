@@ -1,4 +1,6 @@
-
+/*
+ * NOTE: All 3D code is untested and most definitely broken...
+ */
 
 #define DST_TEXEL_BYTES		(4 / DST_TEXELS_PER_DWORD)
 #define DST_ROW_WIDTH		(convert->width * DST_TEXEL_BYTES)
