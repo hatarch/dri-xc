@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atibank.h,v 1.4 2000/02/18 12:19:13 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atibank.h,v 1.5 2000/08/04 21:07:12 tsi Exp $ */
 /*
  * Copyright 1997 through 2000 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
  *
@@ -26,7 +26,10 @@
 
 #include "atipriv.h"
 #include "atiproto.h"
+
 #include "mibank.h"
+
+#ifndef AVOID_CPIO
 
 /*
  * Banking definitions.
@@ -79,5 +82,7 @@ extern ATIBankProc       ATIV3SetBank,
                          ATIx8800SetBank,
                          ATIMach64SetBankPacked,
                          ATIMach64SetBankPlanar;
+
+#endif /* AVOID_CPIO */
 
 #endif /* ___ATIBANK_H___ */

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/linux/int10/linux.c,v 1.11 2000/05/31 07:15:10 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/linux/int10/linux.c,v 1.14 2000/07/21 21:04:05 tsi Exp $ */
 /*
  * linux specific part of the int10 module
  * Copyright 1999 Egbert Eich
@@ -113,14 +113,18 @@ xf86InitInt10(int entityIndex)
     pInt->private = (pointer)xnfcalloc(1,sizeof(linuxInt10Priv));
     ((linuxInt10Priv*)pInt->private)->screen = screen;
     ((linuxInt10Priv*)pInt->private)->alloc = 
-	(pointer)xnfcalloc(1,sizeof(ALLOC_ENTRIES(pagesize)));
+	(pointer)xnfcalloc(1,ALLOC_ENTRIES(pagesize));
 
 #ifdef DEBUG
     ErrorF("Mapping high memory area\n");
 #endif
     if ((high_mem = shmget(counter++, HIGH_MEM_SIZE,
-			       IPC_CREAT | SHM_R | SHM_W)) == -1)
+			       IPC_CREAT | SHM_R | SHM_W)) == -1) {
+	if (errno == ENOSYS)
+	    xf86DrvMsg(screen, X_ERROR, "shmget error\n Please reconfigure"
+		       " your kernel to include System V IPC support\n");
 	goto error1;
+    }
     ((linuxInt10Priv*)pInt->private)->highMem = high_mem;
 #ifdef DEBUG
     ErrorF("Mapping 640kB area\n");
@@ -158,7 +162,7 @@ xf86InitInt10(int entityIndex)
 	CARD8 *bios_base = (unsigned char *)(cs << 4);
 	
 	if (!int10_read_bios(screen,cs,bios_base)) {
-	    int cs = ((CARD16*)0)[(0x42<<1)+1];
+	    cs = ((CARD16*)0)[(0x42<<1)+1];
 	    bios_base = (unsigned char *)(cs << 4);
 	    if (!int10_read_bios(screen,cs,bios_base)) {
 		cs = V_BIOS >> 4;

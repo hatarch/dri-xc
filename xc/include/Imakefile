@@ -3,7 +3,7 @@ XCOMM $TOG: Imakefile /main/93 1997/06/13 15:34:58 kaleb $
 
 
 
-XCOMM $XFree86: xc/include/Imakefile,v 3.24 2000/06/30 21:51:51 dawes Exp $
+XCOMM $XFree86: xc/include/Imakefile,v 3.25 2000/07/02 19:23:34 dawes Exp $
 #define IHaveSubdirs
 #define PassCDebugFlags /**/
 
@@ -73,8 +73,9 @@ InstallDriverSDKNonExecFile(Xprotostr.h,$(DRIVERSDKINCLUDEDIR))
 XCOMM For the Linux/OpenGL base standard
 #if LinkGLToUsrInclude && AlternateIncRoot
 install::
-/*	-$(RM) $(SYSTEMUSRINCDIR)/GL */
-	@if [ ! -d $(SYSTEMUSRINCDIR)/GL ]; then \
-		set -x; $(LN) $(INCDIR)/GL $(SYSTEMUSRINCDIR)/GL; \
+	MakeDir($(DESTDIR)$(SYSTEMUSRINCDIR))
+	-$(RM) $(DESTDIR)$(SYSTEMUSRINCDIR)/GL
+	@if [ ! -d $(DESTDIR)$(SYSTEMUSRINCDIR)/GL ]; then \
+		set -x; $(LN) $(INCDIR)/GL $(DESTDIR)$(SYSTEMUSRINCDIR)/GL; \
 	fi
 #endif

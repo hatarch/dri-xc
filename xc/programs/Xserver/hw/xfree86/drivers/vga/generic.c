@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/vga/generic.c,v 1.44 2000/04/27 16:26:49 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/vga/generic.c,v 1.45 2000/08/04 16:13:37 eich Exp $ */
 /*
  * Copyright (C) 1998 The XFree86 Project, Inc.  All Rights Reserved.
  *
@@ -825,8 +825,10 @@ GenericCloseScreen(int scrnIndex, ScreenPtr pScreen)
         Closed = (*pScreen->CloseScreen)(scrnIndex, pScreen);
     }
 
-    GenericLeaveGraphics(pScreenInfo);
-    pScreenInfo->vtSema = FALSE;
+    if (pScreenInfo->vtSema) {
+	GenericLeaveGraphics(pScreenInfo);
+	pScreenInfo->vtSema = FALSE;
+    }
 
     return Closed;
 }

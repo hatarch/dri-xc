@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/imstt/imstt_reg.h,v 1.2 2000/06/19 15:01:02 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/imstt/imstt_reg.h,v 1.4 2000/08/02 21:36:32 dawes Exp $ */
 
 #ifndef _IMSTT_REG_H
 #define _IMSTT_REG_H
@@ -28,13 +28,13 @@ static inline unsigned long regr(unsigned long base_addr, unsigned long regindex
 }
 
 
-#define INREG(addr)		regr(((unsigned long)IMSTTMMIO), (addr))
-#define OUTREG(addr, val)	regw(((unsigned long)IMSTTMMIO), (addr), (val))
+#define INREG(addr)		regr(((unsigned long)(iptr->MMIOBase)), (addr))
+#define OUTREG(addr, val)	regw(((unsigned long)(iptr->MMIOBase)), (addr), (val))
 
 #else
 
-#define INREG(addr)		MMIO_IN32(IMSTTMMIO, addr)
-#define OUTREG(addr, val)	MMIO_OUT32(IMSTTMMIO, addr, val)
+#define INREG(addr)		MMIO_IN32(iptr->MMIOBase, addr)
+#define OUTREG(addr, val)	MMIO_OUT32(iptr->MMIOBase, addr, val)
 
 #endif
 
