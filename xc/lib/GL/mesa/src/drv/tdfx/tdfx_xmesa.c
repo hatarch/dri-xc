@@ -133,7 +133,9 @@ GLvisual *XMesaCreateVisual( Display * dpy,
 GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
 			      __DRIcontextPrivate *driContextPriv )
 {
-   return tdfxCreateContext( dpy, mesaVis, driContextPriv );
+   GLboolean b = tdfxCreateContext( dpy, mesaVis, driContextPriv );
+   tdfxContextPtr fxMesa = (tdfxContextPtr) driContextPriv->driverPrivate;
+   return b;
 }
 
 
@@ -208,10 +210,12 @@ void XMesaSwapBuffers( __DRIdrawablePrivate *driDrawPriv )
 	 /* swapping window bound to current context, flush first */
 	 FLUSH_VB( ctx, "swap buffers" );
 	 LOCK_HARDWARE( fxMesa );
-      } else {
-	 /* make fxMesa context current */
-	 grGlideGetState( (GrState *) fxMesa->Glide.State );
+      }
+      else {
+         /* find the fxMesa context previously bound to the window */
 	 fxMesa = (tdfxContextPtr) driDrawPriv->driContextPriv->driverPrivate;
+         if (!fxMesa)
+            return;
 	 LOCK_HARDWARE( fxMesa );
 	 grSstSelect( fxMesa->Glide.Board );
 	 grGlideSetState( (GrState *) fxMesa->Glide.State );
@@ -267,15 +271,7 @@ void XMesaSwapBuffers( __DRIdrawablePrivate *driDrawPriv )
 #endif
    fxMesa->stats.swapBuffer++;
 
-   if ( ctx ) {
-      if ( ctx->DriverCtx != fxMesa ) {
-	 /* restore original context */
-	 fxMesa = TDFX_CONTEXT(ctx);
-	 grSstSelect( fxMesa->Glide.Board );
-	 grGlideSetState( (GrState *) fxMesa->Glide.State );
-      }
-      UNLOCK_HARDWARE( fxMesa );
-   }
+   UNLOCK_HARDWARE( fxMesa );
 }
 
 
