@@ -79,6 +79,12 @@ struct dri_texture_object {
 					 * for each cube face for cubic
 					 * textures.
 					 */
+
+        unsigned    timestamp;	        /**< Timestamp used to
+					 * synchronize with 3d engine
+					 * in hardware where textures
+					 * are uploaded directly to
+					 * the framebuffer.  */
 };
 
 
@@ -187,6 +193,13 @@ struct dri_tex_heap {
 	/**
 	 */
 	unsigned * texture_swaps;
+
+        /**
+	 * Timestamp used to synchronize with 3d engine in hardware
+	 * where textures are uploaded directly to the
+	 * framebuffer.  
+	 */
+        unsigned timestamp;
 };
 
 
