@@ -508,7 +508,7 @@ void radeonSwapBuffer( radeonContextPtr rmesa, __DRIdrawablePrivate *drawable )
       GLint n = 0;
 
       for ( ; i < nr ; i++ ) {
-	 *b++ = *(XF86DRIClipRectRec *)&box[i];
+	 *b++ = *(XF86DRIClipRectPtr)&box[i];
 	 n++;
       }
       rmesa->sarea->nbox = n;
@@ -629,18 +629,14 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
    }
 
    if ( mask & DD_DEPTH_BIT ) {
-      if ( ctx->Depth.Mask ) {
-	 flags |= DRM_RADEON_DEPTH;
-      }
+      if ( ctx->Depth.Mask ) flags |= DRM_RADEON_DEPTH; /* FIXME: ??? */
       mask &= ~DD_DEPTH_BIT;
    }
-#if 0
-   /* FIXME: Add stencil support */
-   if ( mask & DD_STENCIL_BIT ) {
-      flags |= DRM_RADEON_DEPTH;
+
+   if ( (mask & DD_STENCIL_BIT) && rmesa->state.stencil.hardware ) {
+      flags |= DRM_RADEON_STENCIL;
       mask &= ~DD_STENCIL_BIT;
    }
-#endif
 
    if ( flags ) {
       /* Flip top to bottom */
@@ -709,7 +705,7 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	    }
 	 } else {
 	    for ( ; i < nr ; i++ ) {
-	       *b++ = *(XF86DRIClipRectRec *)&box[i];
+	       *b++ = *(XF86DRIClipRectPtr)&box[i];
 	       n++;
 	    }
 	 }
@@ -718,10 +714,11 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
 	 if ( RADEON_DEBUG & DEBUG_VERBOSE_IOCTL ) {
 	    fprintf( stderr,
-		     "drmRadeonClear: flag 0x%x color %x depth %x nbox %d\n",
+		     "drmRadeonClear: flag 0x%x color %x depth %x sten %x nbox %d\n",
 		     flags,
 		     rmesa->state.color.clear,
 		     rmesa->state.depth.clear,
+		     rmesa->state.stencil.clear,
 		     rmesa->sarea->nbox );
 	 }
 
@@ -729,7 +726,8 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 			       cx, cy, cw, ch,
 			       rmesa->state.color.clear,
 			       rmesa->state.mask.rb3d_planemask,
-			       rmesa->state.depth.clear );
+			       rmesa->state.depth.clear,
+			       rmesa->state.stencil.clear );
 
 	 if ( ret ) {
 	    UNLOCK_HARDWARE( rmesa );

@@ -61,7 +61,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "X86/common_x86_asm.h"
 #endif
 
-#define RADEON_DATE	"20010319"
+#define RADEON_DATE	"20010322"
 
 #ifndef RADEON_DEBUG
 int RADEON_DEBUG = (0
@@ -283,6 +283,13 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    rmesa->radeonScreen = radeonScreen;
    rmesa->sarea = (RADEONSAREAPrivPtr)((char *)sPriv->pSAREA +
 				       sizeof(XF86DRISAREARec));
+
+#if 0
+   rmesa->state.stencil.hwBuffer = ( glVisual->stencilBits &&
+				     glVisual->depthBits == 24 );
+#else
+   rmesa->state.stencil.hwBuffer = GL_FALSE;
+#endif
 
    make_empty_list( &rmesa->texture.swapped );
 

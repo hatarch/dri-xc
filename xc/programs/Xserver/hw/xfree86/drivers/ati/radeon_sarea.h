@@ -62,6 +62,7 @@
 #define RADEON_FRONT			0x1
 #define RADEON_BACK			0x2
 #define RADEON_DEPTH			0x4
+#define RADEON_STENCIL			0x8
 
 /* Vertex/indirect buffer size
  */

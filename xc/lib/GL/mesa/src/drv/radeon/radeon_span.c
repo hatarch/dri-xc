@@ -353,19 +353,19 @@ void radeonInitSpanFuncs( GLcontext *ctx )
       swdd->WriteDepthPixels	= radeonWriteDepthPixels_16;
       break;
 
-    case 24:
-	swdd->ReadDepthSpan	= radeonReadDepthSpan_24_8;
-	swdd->WriteDepthSpan	= radeonWriteDepthSpan_24_8;
-	swdd->ReadDepthPixels	= radeonReadDepthPixels_24_8;
-	swdd->WriteDepthPixels	= radeonWriteDepthPixels_24_8;
+   case 24:
+      swdd->ReadDepthSpan	= radeonReadDepthSpan_24_8;
+      swdd->WriteDepthSpan	= radeonWriteDepthSpan_24_8;
+      swdd->ReadDepthPixels	= radeonReadDepthPixels_24_8;
+      swdd->WriteDepthPixels	= radeonWriteDepthPixels_24_8;
 
-	swdd->ReadStencilSpan	= radeonReadStencilSpan_24_8;
-	swdd->WriteStencilSpan	= radeonWriteStencilSpan_24_8;
-	swdd->ReadStencilPixels	= radeonReadStencilPixels_24_8;
-	swdd->WriteStencilPixels= radeonWriteStencilPixels_24_8;
-	break;
+      swdd->ReadStencilSpan	= radeonReadStencilSpan_24_8;
+      swdd->WriteStencilSpan	= radeonWriteStencilSpan_24_8;
+      swdd->ReadStencilPixels	= radeonReadStencilPixels_24_8;
+      swdd->WriteStencilPixels	= radeonWriteStencilPixels_24_8;
+      break;
 
-    default:
-	break;
-    }
+   default:
+      break;
+   }
 }

@@ -130,14 +130,16 @@ static Bool RADEONInitVisualConfigs(ScreenPtr pScreen)
 		pConfigs[i].doubleBuffer       = TRUE;
 		pConfigs[i].stereo             = FALSE;
 		pConfigs[i].bufferSize         = 16;
-		pConfigs[i].depthSize          = 16;
-		if (stencil)
-		    pConfigs[i].stencilSize    = 8; /* Simulated in software */
-		else
+		if (stencil) {
+		    pConfigs[i].depthSize      = 16; /* FIXME: ... */
+		    pConfigs[i].stencilSize    = 8;
+		} else {
+		    pConfigs[i].depthSize      = 16;
 		    pConfigs[i].stencilSize    = 0;
+		}
 		pConfigs[i].auxBuffers         = 0;
 		pConfigs[i].level              = 0;
-		if (accum || stencil) {
+		if (accum) {
 		   pConfigs[i].visualRating    = GLX_SLOW_VISUAL_EXT;
 		} else {
 		   pConfigs[i].visualRating    = GLX_NONE_EXT;
@@ -215,7 +217,7 @@ static Bool RADEONInitVisualConfigs(ScreenPtr pScreen)
 		}
 		pConfigs[i].auxBuffers         = 0;
 		pConfigs[i].level              = 0;
-		if (accum || stencil) {
+		if (accum) {
 		   pConfigs[i].visualRating    = GLX_SLOW_VISUAL_EXT;
 		} else {
 		   pConfigs[i].visualRating    = GLX_NONE_EXT;
@@ -428,15 +430,22 @@ static void RADEONDRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index)
     RADEONSAREAPrivPtr pSAREAPriv;
     BoxPtr             pbox;
     int                nbox;
-    int                depth;
+    unsigned int       flags, depth, stencil;
 
     /* FIXME: This should be based on the __GLXvisualConfig info */
     switch (pScrn->bitsPerPixel) {
-    case  8: depth = 0x000000ff; break;
-    case 16: depth = 0x0000ffff; break;
-    case 24: depth = 0x00ffffff; break;
-    case 32: depth = 0xffffffff; break;
-    default: depth = 0x00000000; break;
+    case 16:
+       depth   = 0x0000ffff;
+       stencil = 0x00000000;
+       flags = DRM_RADEON_BACK | DRM_RADEON_DEPTH;
+       break;
+    case 32:
+       depth   = 0x00ffffff;
+       stencil = 0xffff0000;
+       flags = DRM_RADEON_BACK | DRM_RADEON_DEPTH | DRM_RADEON_STENCIL;
+       break;
+    default:
+       return;
     }
 
     /* FIXME: Copy XAAPaintWindow() and use REGION_TRANSLATE() */
@@ -462,14 +471,11 @@ static void RADEONDRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index)
 	pSAREAPriv->boxes[0].y2 = pbox->y2;
 	pSAREAPriv->nbox = 1;
 
-	ret = drmRadeonClear(info->drmFD,
-			     DRM_RADEON_BACK | DRM_RADEON_DEPTH,
-			     pbox->x1,
-			     pbox->y1,
+	ret = drmRadeonClear(info->drmFD, flags,
+			     pbox->x1, pbox->y1,
 			     pbox->x2 - pbox->x1,
 			     pbox->y2 - pbox->y1,
-			     0, ~0,
-			     depth);
+			     0, ~0, depth, stencil);
 	if (ret) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 		       "DRIInitBuffers timed out, resetting engine...\n");
@@ -996,7 +1002,7 @@ static void RADEONDRISAREAInit(ScreenPtr pScreen,
    state->context.rb3d_zstencilcntl = (depth_fmt |
 				       RADEON_Z_TEST_LESS |
 				       RADEON_STENCIL_TEST_ALWAYS |
-				       RADEON_STENCIL_S_FAIL_KEEP |
+				       RADEON_STENCIL_FAIL_KEEP |
 				       RADEON_STENCIL_ZPASS_KEEP |
 				       RADEON_STENCIL_ZFAIL_KEEP |
 				       RADEON_Z_WRITE_ENABLE);
@@ -1032,10 +1038,9 @@ static void RADEONDRISAREAInit(ScreenPtr pScreen,
 			   RADEON_ROUND_MODE_TRUNC |
 			   RADEON_ROUND_PREC_8TH_PIX);
 
-   state->setup.se_coord_fmt = (
-      RADEON_VTX_XY_PRE_MULT_1_OVER_W0 |
-      RADEON_VTX_Z_PRE_MULT_1_OVER_W0 |
-      RADEON_TEX1_W_ROUTING_USE_Q1);
+   state->setup.se_coord_fmt = (RADEON_VTX_XY_PRE_MULT_1_OVER_W0 |
+				RADEON_VTX_Z_PRE_MULT_1_OVER_W0 |
+				RADEON_TEX1_W_ROUTING_USE_Q1);
 
    state->setup.se_cntl_status = (RADEON_VC_NO_SWAP |
 				  RADEON_TCL_BYPASS);

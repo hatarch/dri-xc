@@ -238,7 +238,8 @@ int drmRadeonClear( int fd, unsigned int flags,
 		    int x, int y, int w, int h,
 		    unsigned int clear_color,
 		    unsigned int clear_colormask,
-		    unsigned int clear_depth )
+		    unsigned int clear_depth,
+		    unsigned int clear_stencil )
 {
    drm_radeon_clear_t clear;
 
@@ -250,6 +251,7 @@ int drmRadeonClear( int fd, unsigned int flags,
    clear.clear_color = clear_color;
    clear.clear_colormask = clear_colormask;
    clear.clear_depth = clear_depth;
+   clear.clear_stencil = clear_stencil;
 
    /* We can remove this when we do real depth clears, instead of
     * rendering a rectangle into the depth buffer.  This prevents

@@ -41,6 +41,7 @@
 #define DRM_RADEON_FRONT	0x1
 #define DRM_RADEON_BACK		0x2
 #define DRM_RADEON_DEPTH	0x4
+#define DRM_RADEON_STENCIL	0x8
 
 typedef struct {
     int sarea_priv_offset;
@@ -81,7 +82,8 @@ extern int drmRadeonClear( int fd, unsigned int flags,
 			   int x, int y, int w, int h,
 			   unsigned int clear_color,
 			   unsigned int clear_colormask,
-			   unsigned int clear_depth );
+			   unsigned int clear_depth,
+			   unsigned int clear_stencil );
 
 extern int drmRadeonFlushPrims( int fd, int index, int discard );
 

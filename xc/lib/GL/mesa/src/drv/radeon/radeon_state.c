@@ -59,27 +59,27 @@ static void radeonAlphaFunc( GLcontext *ctx, GLenum func, GLchan ref )
    rmesa->state.context.pp_misc &= ~(RADEON_ALPHA_TEST_OP_MASK |
 				     RADEON_REF_ALPHA_MASK);
 
-   switch ( ctx->Color.AlphaFunc ) {
+   switch ( func ) {
    case GL_NEVER:
       rmesa->state.context.pp_misc |= RADEON_ALPHA_TEST_FAIL;
       break;
    case GL_LESS:
       rmesa->state.context.pp_misc |= RADEON_ALPHA_TEST_LESS;
       break;
-   case GL_LEQUAL:
-      rmesa->state.context.pp_misc |= RADEON_ALPHA_TEST_LEQUAL;
-      break;
    case GL_EQUAL:
       rmesa->state.context.pp_misc |= RADEON_ALPHA_TEST_EQUAL;
       break;
-   case GL_GEQUAL:
-      rmesa->state.context.pp_misc |= RADEON_ALPHA_TEST_GEQUAL;
+   case GL_LEQUAL:
+      rmesa->state.context.pp_misc |= RADEON_ALPHA_TEST_LEQUAL;
       break;
    case GL_GREATER:
       rmesa->state.context.pp_misc |= RADEON_ALPHA_TEST_GREATER;
       break;
    case GL_NOTEQUAL:
       rmesa->state.context.pp_misc |= RADEON_ALPHA_TEST_NEQUAL;
+      break;
+   case GL_GEQUAL:
+      rmesa->state.context.pp_misc |= RADEON_ALPHA_TEST_GEQUAL;
       break;
    case GL_ALWAYS:
       rmesa->state.context.pp_misc |= RADEON_ALPHA_TEST_PASS;
@@ -221,36 +221,33 @@ static void radeonDepthFunc( GLcontext *ctx, GLenum func )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
-   RADEON_STATECHANGE(rmesa, RADEON_UPLOAD_CONTEXT);
+   RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
    rmesa->state.context.rb3d_zstencilcntl &= ~RADEON_Z_TEST_MASK;
-
-/*        rmesa->state.context.rb3d_zstencilcntl |= RADEON_Z_TEST_ALWAYS; */
-/*        return; */
 
    switch ( ctx->Depth.Func ) {
    case GL_NEVER:
       rmesa->state.context.rb3d_zstencilcntl |= RADEON_Z_TEST_NEVER;
       break;
-   case GL_ALWAYS:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_Z_TEST_ALWAYS;
-      break;
    case GL_LESS:
       rmesa->state.context.rb3d_zstencilcntl |= RADEON_Z_TEST_LESS;
-      break;
-   case GL_LEQUAL:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_Z_TEST_LEQUAL;
       break;
    case GL_EQUAL:
       rmesa->state.context.rb3d_zstencilcntl |= RADEON_Z_TEST_EQUAL;
       break;
-   case GL_GEQUAL:
-      rmesa->state.context.rb3d_zstencilcntl |= RADEON_Z_TEST_GEQUAL;
+   case GL_LEQUAL:
+      rmesa->state.context.rb3d_zstencilcntl |= RADEON_Z_TEST_LEQUAL;
       break;
    case GL_GREATER:
       rmesa->state.context.rb3d_zstencilcntl |= RADEON_Z_TEST_GREATER;
       break;
    case GL_NOTEQUAL:
       rmesa->state.context.rb3d_zstencilcntl |= RADEON_Z_TEST_NEQUAL;
+      break;
+   case GL_GEQUAL:
+      rmesa->state.context.rb3d_zstencilcntl |= RADEON_Z_TEST_GEQUAL;
+      break;
+   case GL_ALWAYS:
+      rmesa->state.context.rb3d_zstencilcntl |= RADEON_Z_TEST_ALWAYS;
       break;
    }
 }
@@ -259,7 +256,7 @@ static void radeonDepthFunc( GLcontext *ctx, GLenum func )
 static void radeonDepthMask( GLcontext *ctx, GLboolean flag )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   RADEON_STATECHANGE(rmesa, RADEON_UPLOAD_CONTEXT);
+   RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
 
    if ( ctx->Depth.Mask ) {
       rmesa->state.context.rb3d_zstencilcntl |=  RADEON_Z_WRITE_ENABLE;
@@ -271,8 +268,10 @@ static void radeonDepthMask( GLcontext *ctx, GLboolean flag )
 static void radeonClearDepth( GLcontext *ctx, GLclampd d )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   GLuint format = (rmesa->state.context.rb3d_zstencilcntl &
+		    RADEON_DEPTH_FORMAT_MASK);
 
-   switch ( rmesa->state.context.rb3d_zstencilcntl & RADEON_DEPTH_FORMAT_MASK ) {
+   switch ( format ) {
    case RADEON_DEPTH_FORMAT_16BIT_INT_Z:
       rmesa->state.depth.clear = d * 0x0000ffff;
       break;
@@ -292,9 +291,10 @@ static void radeonFogfv( GLcontext *ctx, GLenum pname, const GLfloat *param )
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    GLchan c[4];
 
-   RADEON_STATECHANGE(rmesa, RADEON_UPLOAD_CONTEXT);
+   RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
    UNCLAMPED_FLOAT_TO_RGB_CHAN( c, ctx->Fog.Color );
-   rmesa->state.context.pp_fog_color = radeonPackColor( 4, c[0], c[1], c[2], 0 );
+   rmesa->state.context.pp_fog_color =
+      radeonPackColor( 4, c[0], c[1], c[2], 0 );
 }
 
 
@@ -330,8 +330,8 @@ static void radeonScissor( GLcontext *ctx,
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
-   if (ctx->Scissor.Enabled)
-      RADEON_FIREVERTICES(rmesa);	/* don't pipeline cliprect changes */
+   if ( ctx->Scissor.Enabled )
+      RADEON_FIREVERTICES( rmesa );	/* don't pipeline cliprect changes */
 
    radeonUpdateScissor( ctx );
 }
@@ -386,7 +386,6 @@ static void radeonFrontFace( GLcontext *ctx, GLenum mode )
 }
 
 
-
 /* =============================================================
  * Line state
  */
@@ -433,9 +432,45 @@ static void radeonColorMask( GLcontext *ctx,
 				  ctx->Color.ColorMask[ACOMP] );
 
    if ( rmesa->state.mask.rb3d_planemask != mask ) {
-      RADEON_STATECHANGE(rmesa,  RADEON_UPLOAD_MASKS);
+      RADEON_STATECHANGE( rmesa,  RADEON_UPLOAD_MASKS );
       rmesa->state.mask.rb3d_planemask = mask;
    }
+}
+
+
+/* =============================================================
+ * Polygon state
+ */
+
+static void radeonPolygonOffset( GLcontext *ctx,
+				 GLfloat factor, GLfloat units )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   GLfloat constant = units * rmesa->state.depth.scale;
+
+   RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_VIEWPORT );
+   rmesa->state.viewport.se_zbias_factor   = *(GLuint *)&factor;
+   rmesa->state.viewport.se_zbias_constant = *(GLuint *)&constant;
+}
+
+static void radeonPolygonStipple( GLcontext *ctx, const GLubyte *mask )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   GLuint i;
+
+   /* Must flip pattern upside down.
+    */
+   for ( i = 0 ; i < 32 ; i++ ) {
+      rmesa->state.stipple.mask[31 - i] = ((GLuint *) mask)[i];
+   }
+
+   RADEON_FIREVERTICES( rmesa );
+   LOCK_HARDWARE( rmesa );
+
+   /* FIXME: Use window x,y offsets into stipple RAM.
+    */
+   drmRadeonPolygonStipple( rmesa->dri.fd, rmesa->state.stipple.mask );
+   UNLOCK_HARDWARE( rmesa );
 }
 
 
@@ -463,7 +498,7 @@ static void radeonUpdateSpecular( GLcontext *ctx )
    }
 
    if ( rmesa->state.context.pp_cntl != p ) {
-      RADEON_STATECHANGE(rmesa, RADEON_UPLOAD_CONTEXT);
+      RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
       rmesa->state.context.pp_cntl = p;
    }
 }
@@ -505,9 +540,150 @@ static void radeonShadeModel( GLcontext *ctx, GLenum mode )
    }
 
    if ( rmesa->state.setup.se_cntl != s ) {
-      RADEON_STATECHANGE(rmesa, RADEON_UPLOAD_SETUP);
+      RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_SETUP );
       rmesa->state.setup.se_cntl = s;
    }
+}
+
+
+/* =============================================================
+ * Stencil
+ */
+
+static void radeonStencilFunc( GLcontext *ctx, GLenum func,
+			       GLint ref, GLuint mask )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   GLuint refmask = ((ctx->Stencil.Ref << RADEON_STENCIL_REF_SHIFT) |
+		     (ctx->Stencil.ValueMask << RADEON_STENCIL_MASK_SHIFT));
+
+   RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT | RADEON_UPLOAD_MASKS );
+
+   rmesa->state.context.rb3d_zstencilcntl &= ~RADEON_STENCIL_TEST_MASK;
+   rmesa->state.mask.rb3d_stencilrefmask &= ~(RADEON_STENCIL_REF_MASK|
+					      RADEON_STENCIL_VALUE_MASK);
+
+   switch ( ctx->Stencil.Function ) {
+   case GL_NEVER:
+      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_TEST_NEVER;
+      break;
+   case GL_LESS:
+      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_TEST_LESS;
+      break;
+   case GL_EQUAL:
+      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_TEST_EQUAL;
+      break;
+   case GL_LEQUAL:
+      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_TEST_LEQUAL;
+      break;
+   case GL_GREATER:
+      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_TEST_GREATER;
+      break;
+   case GL_NOTEQUAL:
+      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_TEST_NEQUAL;
+      break;
+   case GL_GEQUAL:
+      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_TEST_GEQUAL;
+      break;
+   case GL_ALWAYS:
+      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_TEST_ALWAYS;
+      break;
+   }
+
+   rmesa->state.mask.rb3d_stencilrefmask |= refmask;
+}
+
+static void radeonStencilMask( GLcontext *ctx, GLuint mask )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+
+   RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_MASKS );
+   rmesa->state.mask.rb3d_stencilrefmask &= ~RADEON_STENCIL_WRITE_MASK;
+
+   rmesa->state.mask.rb3d_stencilrefmask |= (ctx->Stencil.WriteMask << 24);
+}
+
+static void radeonStencilOp( GLcontext *ctx, GLenum fail,
+			     GLenum zfail, GLenum zpass )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+
+   RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
+   rmesa->state.context.rb3d_zstencilcntl &= ~(RADEON_STENCIL_FAIL_MASK |
+					       RADEON_STENCIL_ZFAIL_MASK |
+					       RADEON_STENCIL_ZPASS_MASK);
+
+   switch ( ctx->Stencil.FailFunc ) {
+   case GL_KEEP:
+      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_FAIL_KEEP;
+      break;
+   case GL_ZERO:
+      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_FAIL_ZERO;
+      break;
+   case GL_REPLACE:
+      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_FAIL_REPLACE;
+      break;
+   case GL_INCR:
+      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_FAIL_INC;
+      break;
+   case GL_DECR:
+      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_FAIL_DEC;
+      break;
+   case GL_INVERT:
+      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_FAIL_INVERT;
+      break;
+   }
+
+   switch ( ctx->Stencil.ZFailFunc ) {
+   case GL_KEEP:
+      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_ZFAIL_KEEP;
+      break;
+   case GL_ZERO:
+      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_ZFAIL_ZERO;
+      break;
+   case GL_REPLACE:
+      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_ZFAIL_REPLACE;
+      break;
+   case GL_INCR:
+      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_ZFAIL_INC;
+      break;
+   case GL_DECR:
+      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_ZFAIL_DEC;
+      break;
+   case GL_INVERT:
+      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_ZFAIL_INVERT;
+      break;
+   }
+
+   switch ( ctx->Stencil.ZPassFunc ) {
+   case GL_KEEP:
+      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_ZPASS_KEEP;
+      break;
+   case GL_ZERO:
+      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_ZPASS_ZERO;
+      break;
+   case GL_REPLACE:
+      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_ZPASS_REPLACE;
+      break;
+   case GL_INCR:
+      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_ZPASS_INC;
+      break;
+   case GL_DECR:
+      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_ZPASS_DEC;
+      break;
+   case GL_INVERT:
+      rmesa->state.context.rb3d_zstencilcntl |= RADEON_STENCIL_ZPASS_INVERT;
+      break;
+   }
+}
+
+static void radeonClearStencil( GLcontext *ctx, GLint s )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+
+   rmesa->state.stencil.clear = ((GLuint)ctx->Stencil.Clear |
+				 (0xff << RADEON_STENCIL_MASK_SHIFT) |
+				 (0xff << RADEON_STENCIL_WRITEMASK_SHIFT));
 }
 
 
@@ -732,44 +908,6 @@ static GLboolean radeonSetDrawBuffer( GLcontext *ctx, GLenum mode )
 }
 
 
-
-
-/* =============================================================
- * Polygon stipple
- */
-
-static void radeonPolygonStipple( GLcontext *ctx, const GLubyte *mask )
-{
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   GLuint i;
-
-   /* Must flip pattern upside down.
-    */
-   for ( i = 0 ; i < 32 ; i++ ) {
-      rmesa->state.stipple.mask[31 - i] = ((GLuint *) mask)[i];
-   }
-
-   RADEON_FIREVERTICES( rmesa );
-   LOCK_HARDWARE( rmesa );
-
-   /* FIXME: Use window x,y offsets into stipple RAM.
-    */
-   drmRadeonPolygonStipple( rmesa->dri.fd, rmesa->state.stipple.mask );
-   UNLOCK_HARDWARE( rmesa );
-}
-
-static void radeonPolygonOffset( GLcontext *ctx,
-				 GLfloat factor, GLfloat units )
-{
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   GLfloat constant = units * rmesa->state.depth.scale;
-
-   RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_VIEWPORT );
-   rmesa->state.viewport.se_zbias_factor   = *(GLuint *)&factor;
-   rmesa->state.viewport.se_zbias_constant = *(GLuint *)&constant;
-}
-
-
 /* =============================================================
  * State enable/disable
  */
@@ -777,6 +915,11 @@ static void radeonPolygonOffset( GLcontext *ctx,
 static void radeonEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+
+   if ( 0 )
+      fprintf( stderr, __FUNCTION__"( %s = %s )\n",
+	       _mesa_lookup_enum_by_nr( cap ),
+	       state ? "GL_TRUE" : "GL_FALSE" );
 
    switch ( cap ) {
       /* Fast track this one...
@@ -921,10 +1064,17 @@ static void radeonEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       rmesa->upload_cliprects = 1;
       break;
 
-      /* Fix me:
-       */
    case GL_STENCIL_TEST:
-      FALLBACK( rmesa, RADEON_FALLBACK_STENCIL, state );
+      if ( rmesa->state.stencil.hwBuffer ) {
+	 RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
+	 if ( state ) {
+	    rmesa->state.context.rb3d_cntl |=  RADEON_STENCIL_ENABLE;
+	 } else {
+	    rmesa->state.context.rb3d_cntl &= ~RADEON_STENCIL_ENABLE;
+	 }
+      } else {
+	 FALLBACK( rmesa, RADEON_FALLBACK_STENCIL, state );
+      }
       break;
 
    default:
@@ -998,11 +1148,13 @@ void radeonInitState( radeonContextPtr rmesa )
       rmesa->state.depth.clear = 0x0000ffff;
       rmesa->state.depth.scale = 1.0 / (GLfloat)0xffff;
       depth_fmt = RADEON_DEPTH_FORMAT_16BIT_INT_Z;
+      rmesa->state.stencil.clear = 0x00000000;
       break;
    case 24:
       rmesa->state.depth.clear = 0x00ffffff;
       rmesa->state.depth.scale = 1.0 / (GLfloat)0xffffff;
       depth_fmt = RADEON_DEPTH_FORMAT_24BIT_INT_Z;
+      rmesa->state.stencil.clear = 0xffff0000;
       break;
    default:
       fprintf( stderr, "Error: Unsupported depth %d... exiting\n",
@@ -1053,7 +1205,7 @@ void radeonInitState( radeonContextPtr rmesa )
    rmesa->state.context.rb3d_zstencilcntl = (depth_fmt |
 					     RADEON_Z_TEST_LESS |
 					     RADEON_STENCIL_TEST_ALWAYS |
-					     RADEON_STENCIL_S_FAIL_KEEP |
+					     RADEON_STENCIL_FAIL_KEEP |
 					     RADEON_STENCIL_ZPASS_KEEP |
 					     RADEON_STENCIL_ZFAIL_KEEP |
 					     RADEON_Z_WRITE_ENABLE);
@@ -1188,7 +1340,7 @@ void radeonInitStateFuncs( GLcontext *ctx )
    ctx->Driver.ClearColor		= radeonClearColor;
    ctx->Driver.ClearDepth		= radeonClearDepth;
    ctx->Driver.ClearIndex		= NULL;
-   ctx->Driver.ClearStencil		= NULL;
+   ctx->Driver.ClearStencil		= radeonClearStencil;
    ctx->Driver.ColorMask		= radeonColorMask;
    ctx->Driver.CullFace			= radeonCullFace;
    ctx->Driver.DepthFunc		= radeonDepthFunc;
@@ -1210,9 +1362,9 @@ void radeonInitStateFuncs( GLcontext *ctx )
    ctx->Driver.RenderMode		= radeonRenderMode;
    ctx->Driver.Scissor			= radeonScissor;
    ctx->Driver.ShadeModel		= radeonShadeModel;
-   ctx->Driver.StencilFunc		= NULL;
-   ctx->Driver.StencilMask		= NULL;
-   ctx->Driver.StencilOp		= NULL;
+   ctx->Driver.StencilFunc		= radeonStencilFunc;
+   ctx->Driver.StencilMask		= radeonStencilMask;
+   ctx->Driver.StencilOp		= radeonStencilOp;
    ctx->Driver.Viewport			= radeonViewport;
 
    /* Pixel path fallbacks

@@ -107,7 +107,7 @@ struct radeon_colorbuffer_state {
 
 struct radeon_current_state {
    GLubyte color[4];
-   GLubyte specular[4];		/* RGB = secondary color, A = fog coord */
+   GLubyte specular[4];			/* RGB = secondary, A = fog coord */
    GLfloat normal[4];
    GLfloat texture[RADEON_MAX_TEXTURE_UNITS][4];
 };
@@ -129,6 +129,11 @@ struct radeon_pixel_state {
 struct radeon_scissor_state {
    XF86DRIClipRectRec rect;
    GLboolean enabled;
+};
+
+struct radeon_stencilbuffer_state {
+   GLboolean hwBuffer;
+   GLuint clear;			/* rb3d_stencilrefmask value */
 };
 
 struct radeon_stipple_state {
@@ -166,6 +171,7 @@ struct radeon_state {
    struct radeon_pixel_state pixel;
    struct radeon_scissor_state scissor;
    struct radeon_setup_state setup;
+   struct radeon_stencilbuffer_state stencil;
    struct radeon_stipple_state stipple;
    struct radeon_texture_state texture;
    struct radeon_viewport_state viewport;
