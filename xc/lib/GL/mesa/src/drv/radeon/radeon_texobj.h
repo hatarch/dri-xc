@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/radeon/radeon_texobj.h,v 1.3 2001/04/10 16:07:53 dawes Exp $ */
+/* $XFree86$ */
 /**************************************************************************
 
 Copyright 2000, 2001 ATI Technologies Inc., Ontario, Canada, and
@@ -68,10 +68,16 @@ struct radeon_tex_obj {
    GLint totalSize;			/* Total size of the texture
 					   including all mipmap levels */
 
-   GLuint pp_txfilter;		        /* Hardware register values */
+   GLuint pp_txfilter;		        /* hardware register values */
    GLuint pp_txformat;
    GLuint pp_txoffset;
    GLuint pp_border_color;
+
+   /* texObj->Image[firstLevel] through texObj->Image[lastLevel] are the
+    * images to upload.
+    */
+   GLint firstLevel;     
+   GLint lastLevel;      
 };
 
 #endif /* __RADEON_TEXOBJ_H__ */

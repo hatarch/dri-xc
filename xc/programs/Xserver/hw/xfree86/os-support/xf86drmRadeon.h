@@ -41,6 +41,7 @@
 #define DRM_RADEON_FRONT	0x1
 #define DRM_RADEON_BACK		0x2
 #define DRM_RADEON_DEPTH	0x4
+#define DRM_RADEON_STENCIL	0x8
 
 typedef struct {
    unsigned long sarea_priv_offset;
@@ -69,8 +70,15 @@ typedef struct {
    unsigned int y;
    unsigned int width;
    unsigned int height;
-   void *data;
 } drmRadeonTexImage;
+
+typedef struct {
+   unsigned int x;
+   unsigned int y;
+   unsigned int width;
+   unsigned int height;
+   void *data;
+} drmRadeonTexImage2;
 
 extern int drmRadeonInitCP( int fd, drmRadeonInit *info );
 extern int drmRadeonCleanupCP( int fd );
@@ -90,10 +98,30 @@ extern int drmRadeonClear( int fd, unsigned int flags,
 			   unsigned int color_mask, unsigned int depth_mask,
 			   void *boxes, int nbox );
 
+extern int drmRadeonClear2( int fd, unsigned int flags,
+			   unsigned int clear_color,
+			   unsigned int clear_colormask,
+			   unsigned int clear_depth,
+			   unsigned int clear_stencil,
+			   void *boxes, int nbox );
+
+/* Obsolete
+ */
 extern int drmRadeonFlushVertexBuffer( int fd, int prim, int indx,
 				       int count, int discard );
+/* Obsolete
+ */
 extern int drmRadeonFlushIndices( int fd, int prim, int indx,
 				  int start, int end, int discard );
+
+/* Replaces FlushVertexBuffer, FlushIndices
+ */
+extern int drmRadeonFlushPrims( int fd, int indx,
+				int discard, 
+				int nr_states, 
+				drmRadeonState *state, 
+				int nr_prims,
+				drmRadeonPrim *prim );
 
 extern int drmRadeonLoadTexture( int fd, int offset, int pitch, int format,
 				 int width, int height,

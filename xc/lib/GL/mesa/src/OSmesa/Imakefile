@@ -12,6 +12,9 @@ XCOMM $XFree86: xc/lib/GL/mesa/src/OSmesa/Imakefile,v 1.11 2001/06/04 20:43:30 d
 #ifdef i386Architecture
 #include "../X86/Imakefile.inc"
 #endif
+#ifdef SparcArchitecture
+#include "../SPARC/Imakefile.inc"
+#endif
 
 LinkSourceFile(osmesa.c, $(MESASRCDIR)/src/OSmesa)
 
@@ -56,7 +59,7 @@ SubdirLibraryRule($(OBJS))
 NormalLintTarget($(SRCS))
 
 LIBNAME = OSMesa
-SOREV = 3.3
+SOREV = 3.5
 
 
 #if DoNormalLib

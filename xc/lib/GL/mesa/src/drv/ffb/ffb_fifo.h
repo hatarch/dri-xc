@@ -17,7 +17,7 @@ do {	ffbScreenPrivate *__fScrn = (__fmesa)->ffbScreen; \
 do {	ffbScreenPrivate *__fScrn = (__fmesa)->ffbScreen; \
 	if (__fScrn->rp_active) { \
 		unsigned int __regval = (__ffb)->ucsr; \
-		while((__regval & FFB_UCSR_RP_BUSY) != 0) { \
+		while((__regval & FFB_UCSR_ALL_BUSY) != 0) { \
 			__regval = (__ffb)->ucsr; \
 		} \
 		__fScrn->fifo_cache = ((int)(__regval & FFB_UCSR_FIFO_MASK)) - 4; \
