@@ -172,7 +172,13 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
   c->private = (void *)cPriv;
 
   cPriv->glVis=v->gl_visual;
-  cPriv->glBuffer=gl_create_framebuffer(v->gl_visual);
+  cPriv->glBuffer=gl_create_framebuffer(v->gl_visual,
+                                        GL_FALSE,  /* software depth buffer? */
+                                        v->gl_visual->StencilBits > 0,
+                                        v->gl_visual->AccumBits > 0,
+                                        v->gl_visual->AlphaBits > 0
+                                        );
+
   cPriv->screen_width=sPriv->width;
   cPriv->screen_height=sPriv->height;
 
