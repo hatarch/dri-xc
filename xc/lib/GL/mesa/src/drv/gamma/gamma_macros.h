@@ -104,12 +104,13 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define DEBUG_ERROR(s)
 #endif
 
-#define WRITEV(buf,val1,val2,val3)                                           \
+#define WRITEV(buf,val1,val2,val3,val4)                               \
 do {                                                                  \
-    buf++->i = 0x58008300;                        \
+    buf++->i = 0x9C008300;                        \
     buf++->f = val1;                                                   \
     buf++->f = val2;                                                   \
     buf++->f = val3;                                                   \
+    buf++->f = val4;                                                   \
 } while (0)
 
 #define WRITE(buf,reg,val)                                            \
@@ -136,6 +137,13 @@ do {                                                                  \
     if ((gcp)->bufCount+(n<<1) >= (gcp)->bufSize)                     \
 	PROCESS_DMA_BUFFER(gcp);                                  \
     (gcp)->bufCount += (n<<1);                                        \
+} while (0)
+
+#define CHECK_DMA_BUFFER2(gcp,n)                                   \
+do {                                                                  \
+    if ((gcp)->bufCount+n >= (gcp)->bufSize)                     \
+	PROCESS_DMA_BUFFER(gcp);                                  \
+    (gcp)->bufCount += n;                                        \
 } while (0)
 
 #define FLUSH_DMA_BUFFER(gcp)                                     \

@@ -105,13 +105,7 @@ static void gammaSetTexBorderColor(gammaContextPtr gmesa,
 				  gammaTextureObjectPtr t, 
 				  GLubyte color[4])
 {
-    GLuint c;
-
-#if 0
-    c = GAMMAPACKCOLOR8888(color[0], color[1], color[2], color[3]);
-    CHECK_DMA_BUFFER(gmesa, 1);
-    WRITE(gmesa->buf, GLINTBorderColor, c);
-#endif
+    t->TextureBorderColor = GAMMAPACKCOLOR8888(color[0], color[1], color[2], color[3]);
 }
 
 
@@ -308,7 +302,7 @@ static void gammaBindTexture( GLcontext *ctx, GLenum target,
    	 t->TextureAddressMode = TextureAddressModeEnable | TAM_Operation_3D |
 			   TAM_DY_Enable | TAM_LODEnable;
          t->TextureReadMode = TextureReadModeEnable | TRM_PrimaryCacheEnable |
-			TRM_MipMapEnable | TRM_BorderClamp;
+			TRM_MipMapEnable | TRM_BorderClamp | TRM_Border;
          t->TextureColorMode = TextureColorModeEnable;
          t->TextureFilterMode = TextureFilterModeEnable;
 

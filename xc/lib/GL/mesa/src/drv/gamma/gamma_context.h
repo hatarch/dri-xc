@@ -157,6 +157,7 @@ struct gamma_texture_object_t {
    CARD32 TextureFilterMode;
    CARD32 TextureFormat;
    CARD32 TextureReadMode;
+   CARD32 TextureBorderColor;
 };		
 
 #define GAMMA_NO_PALETTE        0x0

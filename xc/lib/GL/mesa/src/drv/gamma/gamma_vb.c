@@ -87,15 +87,15 @@ static struct {
 #define INVALIDATE_STORED_VERTICES()
 
 #define HAVE_HW_VIEWPORT    1
-#define HAVE_HW_DIVIDE      0
-#define HAVE_RGBA_COLOR     0
+#define HAVE_HW_DIVIDE      1
+#define HAVE_RGBA_COLOR     0 	/* we're BGRA */
 #define HAVE_TINY_VERTICES  0
 #define HAVE_NOTEX_VERTICES 0
 #define HAVE_TEX0_VERTICES  1	/* single vertex format */
 #define HAVE_TEX1_VERTICES  0
 #define HAVE_TEX2_VERTICES  0
 #define HAVE_TEX3_VERTICES  0
-#define HAVE_PTEX_VERTICES  0
+#define HAVE_PTEX_VERTICES  1
 
 #define PTEX_FALLBACK()		/* never needed */
 

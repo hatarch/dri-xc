@@ -49,6 +49,7 @@
 #define GAMMA_RAST_ALPHA_BIT	0x01
 #define GAMMA_RAST_TEX_BIT	0x02
 
+static gamma_point_func gamma_point_tab[0x4];
 static gamma_line_func gamma_line_tab[0x4];
 static gamma_tri_func gamma_tri_tab[0x4];
 static gamma_quad_func gamma_quad_tab[0x4];
@@ -180,7 +181,7 @@ void gammaDDChooseRasterState(GLcontext *ctx)
    gmesa->draw_line = gamma_line_tab[ind];
    gmesa->draw_tri = gamma_tri_tab[ind];
    gmesa->draw_quad = gamma_quad_tab[ind];
-   gmesa->draw_point = gamma_fallback_point;
+   gmesa->draw_point = gamma_point_tab[ind];
 
    /* Hook in fallbacks for specific primitives.  CURRENTLY DISABLED
     */
@@ -428,7 +429,12 @@ static void gammaChooseRenderState(GLcontext *ctx)
       tnl->Driver.TriangleFunc = rast_tab[index].triangle;
       tnl->Driver.QuadFunc = rast_tab[index].quad;
          
-      tnl->Driver.RenderTabVerts = _tnl_render_tab_verts;
+#if 0
+      if (gmesa->RenderIndex == 0)
+         tnl->Driver.RenderTabVerts = gamma_render_tab_verts;
+      else
+#endif
+         tnl->Driver.RenderTabVerts = _tnl_render_tab_verts;
       tnl->Driver.RenderTabElts = _tnl_render_tab_elts;
       tnl->Driver.RenderClippedLine = gammaRenderClippedLine;
       tnl->Driver.RenderClippedPolygon = gammaRenderClippedPoly;

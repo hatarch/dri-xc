@@ -1473,7 +1473,7 @@ void gammaEmitHwState( gammaContextPtr gmesa )
 	gammaTextureObjectPtr curTex = gmesa->CurrentTexObj[0];
 	gmesa->dirty &= ~GAMMA_UPLOAD_TEX0;
 	if (curTex) {
-	CHECK_DMA_BUFFER(gmesa, 20);
+	CHECK_DMA_BUFFER(gmesa, 21);
 	WRITE(gmesa->buf, GeometryMode, gmesa->GeometryMode | GM_TextureEnable);
 	WRITE(gmesa->buf, DeltaMode, gmesa->DeltaMode | DM_TextureEnable);
 	WRITE(gmesa->buf, TextureAddressMode, curTex->TextureAddressMode);
@@ -1481,6 +1481,7 @@ void gammaEmitHwState( gammaContextPtr gmesa )
 	WRITE(gmesa->buf, TextureColorMode, curTex->TextureColorMode);
 	WRITE(gmesa->buf, TextureFilterMode, curTex->TextureFilterMode);
 	WRITE(gmesa->buf, TextureFormat, curTex->TextureFormat);
+	WRITE(gmesa->buf, GLINTBorderColor, curTex->TextureBorderColor);
 	WRITE(gmesa->buf, TxBaseAddr0, curTex->TextureBaseAddr[0]);
 	WRITE(gmesa->buf, TxBaseAddr1, curTex->TextureBaseAddr[1]);
 	WRITE(gmesa->buf, TxBaseAddr2, curTex->TextureBaseAddr[2]);

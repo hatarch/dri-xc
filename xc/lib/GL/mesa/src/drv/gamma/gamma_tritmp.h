@@ -1,5 +1,52 @@
+static void TAG(gamma_point)( gammaContextPtr gmesa, 
+			     const gammaVertex *v0 )
+{
+    CARD32 vBegin;
+    CARD32 vColor;
+
+    vBegin = gmesa->Begin | B_PrimType_Points;
+
+    CHECK_DMA_BUFFER(gmesa, 1);
+    WRITE(gmesa->buf, Begin, vBegin);
+
+#if (IND & GAMMA_RAST_ALPHA_BIT)
+    vColor = (v0->v.color.alpha << 24) |
+	     (v0->v.color.blue  << 16) |
+	     (v0->v.color.green <<  8) |
+	     (v0->v.color.red   <<  0);
+#else
+    vColor = (0xff               << 24) |
+	     (v0->v.color.blue  << 16) |
+	     (v0->v.color.green <<  8) |
+	     (v0->v.color.red   <<  0);
+#endif
+
+    CHECK_DMA_BUFFER(gmesa, 1);
+    WRITE(gmesa->buf, PackedColor4, vColor);
+
+#if (IND & GAMMA_RAST_TEX_BIT)
+    CHECK_DMA_BUFFER(gmesa, 2);
+    WRITEF(gmesa->buf, Tt2, v0->v.u0);
+    WRITEF(gmesa->buf, Ts2, v0->v.v0);
+#endif
+
+#if 1
+    CHECK_DMA_BUFFER(gmesa, 4);
+    WRITEF(gmesa->buf, Vw, v0->v.w);
+    WRITEF(gmesa->buf, Vz, v0->v.z);
+    WRITEF(gmesa->buf, Vy, v0->v.y);
+    WRITEF(gmesa->buf, Vx4, v0->v.x);
+#else
+    CHECK_DMA_BUFFER2(gmesa, 5);
+    WRITEV(gmesa->buf, v0->v.w, v0->v.z, v0->v.y, v0->v.x);
+#endif
+
+    CHECK_DMA_BUFFER(gmesa, 1);
+    WRITE(gmesa->buf, End, 0);
+}
+
 static void TAG(gamma_line)( gammaContextPtr gmesa, 
-			     const gammaVertex *v0, 
+			     const gammaVertex *v0,
 			     const gammaVertex *v1 )
 {
     CARD32 vBegin;
@@ -31,10 +78,16 @@ static void TAG(gamma_line)( gammaContextPtr gmesa,
     WRITEF(gmesa->buf, Ts2, v0->v.v0);
 #endif
 
-    CHECK_DMA_BUFFER(gmesa, 3);
+#if 1
+    CHECK_DMA_BUFFER(gmesa, 4);
+    WRITEF(gmesa->buf, Vw, v0->v.w);
     WRITEF(gmesa->buf, Vz, v0->v.z);
     WRITEF(gmesa->buf, Vy, v0->v.y);
-    WRITEF(gmesa->buf, Vx3, v0->v.x);
+    WRITEF(gmesa->buf, Vx4, v0->v.x);
+#else
+    CHECK_DMA_BUFFER2(gmesa, 5);
+    WRITEV(gmesa->buf, v0->v.w, v0->v.z, v0->v.y, v0->v.x);
+#endif
 
 #if (IND & GAMMA_RAST_ALPHA_BIT)
     vColor = (v1->v.color.alpha << 24) |
@@ -57,10 +110,16 @@ static void TAG(gamma_line)( gammaContextPtr gmesa,
     WRITEF(gmesa->buf, Ts2, v1->v.v0);
 #endif
 
-    CHECK_DMA_BUFFER(gmesa, 3);
+#if 1
+    CHECK_DMA_BUFFER(gmesa, 4);
+    WRITEF(gmesa->buf, Vw, v1->v.w);
     WRITEF(gmesa->buf, Vz, v1->v.z);
     WRITEF(gmesa->buf, Vy, v1->v.y);
-    WRITEF(gmesa->buf, Vx3, v1->v.x);
+    WRITEF(gmesa->buf, Vx4, v1->v.x);
+#else
+    CHECK_DMA_BUFFER2(gmesa, 5);
+    WRITEV(gmesa->buf, v1->v.w, v1->v.z, v1->v.y, v1->v.x);
+#endif
 
     CHECK_DMA_BUFFER(gmesa, 1);
     WRITE(gmesa->buf, End, 0);
@@ -101,13 +160,14 @@ static void TAG(gamma_triangle)( gammaContextPtr gmesa,
 #endif
 
 #if 1
-    CHECK_DMA_BUFFER(gmesa, 3);
+    CHECK_DMA_BUFFER(gmesa, 4);
+    WRITEF(gmesa->buf, Vw, v0->v.w);
     WRITEF(gmesa->buf, Vz, v0->v.z);
     WRITEF(gmesa->buf, Vy, v0->v.y);
-    WRITEF(gmesa->buf, Vx3, v0->v.x);
+    WRITEF(gmesa->buf, Vx4, v0->v.x);
 #else
-    CHECK_DMA_BUFFER(gmesa, 2);
-    WRITEV(gmesa->buf, v0->v.z, v0->v.y, v0->v.x);
+    CHECK_DMA_BUFFER2(gmesa, 5);
+    WRITEV(gmesa->buf, v0->v.w, v0->v.z, v0->v.y, v0->v.x);
 #endif
 
 #if (IND & GAMMA_RAST_ALPHA_BIT)
@@ -132,13 +192,14 @@ static void TAG(gamma_triangle)( gammaContextPtr gmesa,
 #endif
 
 #if 1
-    CHECK_DMA_BUFFER(gmesa, 3);
+    CHECK_DMA_BUFFER(gmesa, 4);
+    WRITEF(gmesa->buf, Vw, v1->v.w);
     WRITEF(gmesa->buf, Vz, v1->v.z);
     WRITEF(gmesa->buf, Vy, v1->v.y);
-    WRITEF(gmesa->buf, Vx3, v1->v.x);
+    WRITEF(gmesa->buf, Vx4, v1->v.x);
 #else
-    CHECK_DMA_BUFFER(gmesa, 2);
-    WRITEV(gmesa->buf, v1->v.z, v1->v.y, v1->v.x);
+    CHECK_DMA_BUFFER2(gmesa, 5);
+    WRITEV(gmesa->buf, v1->v.w, v1->v.z, v1->v.y, v1->v.x);
 #endif
 
 #if (IND & GAMMA_RAST_ALPHA_BIT)
@@ -163,13 +224,14 @@ static void TAG(gamma_triangle)( gammaContextPtr gmesa,
 #endif
 
 #if 1
-    CHECK_DMA_BUFFER(gmesa, 3);
+    CHECK_DMA_BUFFER(gmesa, 4);
+    WRITEF(gmesa->buf, Vw, v2->v.w);
     WRITEF(gmesa->buf, Vz, v2->v.z);
     WRITEF(gmesa->buf, Vy, v2->v.y);
-    WRITEF(gmesa->buf, Vx3, v2->v.x);
+    WRITEF(gmesa->buf, Vx4, v2->v.x);
 #else
-    CHECK_DMA_BUFFER(gmesa, 2);
-    WRITEV(gmesa->buf, v2->v.z, v2->v.y, v2->v.x);
+    CHECK_DMA_BUFFER2(gmesa, 5);
+    WRITEV(gmesa->buf, v2->v.w, v2->v.z, v2->v.y, v2->v.x);
 #endif
 
     CHECK_DMA_BUFFER(gmesa, 1);
@@ -212,13 +274,14 @@ static void TAG(gamma_quad)( gammaContextPtr gmesa,
 #endif
 
 #if 1
-    CHECK_DMA_BUFFER(gmesa, 3);
+    CHECK_DMA_BUFFER(gmesa, 4);
+    WRITEF(gmesa->buf, Vw, v0->v.w);
     WRITEF(gmesa->buf, Vz, v0->v.z);
     WRITEF(gmesa->buf, Vy, v0->v.y);
-    WRITEF(gmesa->buf, Vx3, v0->v.x);
+    WRITEF(gmesa->buf, Vx4, v0->v.x);
 #else
-    CHECK_DMA_BUFFER(gmesa, 2);
-    WRITEV(gmesa->buf, v0->v.z, v0->v.y, v0->v.x);
+    CHECK_DMA_BUFFER2(gmesa, 5);
+    WRITEV(gmesa->buf, v0->v.w, v0->v.z, v0->v.y, v0->v.x);
 #endif
 
 #if (IND & GAMMA_RAST_ALPHA_BIT)
@@ -243,13 +306,14 @@ static void TAG(gamma_quad)( gammaContextPtr gmesa,
 #endif
 
 #if 1
-    CHECK_DMA_BUFFER(gmesa, 3);
+    CHECK_DMA_BUFFER(gmesa, 4);
+    WRITEF(gmesa->buf, Vw, v1->v.w);
     WRITEF(gmesa->buf, Vz, v1->v.z);
     WRITEF(gmesa->buf, Vy, v1->v.y);
-    WRITEF(gmesa->buf, Vx3, v1->v.x);
+    WRITEF(gmesa->buf, Vx4, v1->v.x);
 #else
-    CHECK_DMA_BUFFER(gmesa, 2);
-    WRITEV(gmesa->buf, v1->v.z, v1->v.y, v1->v.x);
+    CHECK_DMA_BUFFER2(gmesa, 5);
+    WRITEV(gmesa->buf, v1->v.w, v1->v.z, v1->v.y, v1->v.x);
 #endif
 
 #if (IND & GAMMA_RAST_ALPHA_BIT)
@@ -274,13 +338,14 @@ static void TAG(gamma_quad)( gammaContextPtr gmesa,
 #endif
 
 #if 1
-    CHECK_DMA_BUFFER(gmesa, 3);
+    CHECK_DMA_BUFFER(gmesa, 4);
+    WRITEF(gmesa->buf, Vw, v2->v.w);
     WRITEF(gmesa->buf, Vz, v2->v.z);
     WRITEF(gmesa->buf, Vy, v2->v.y);
-    WRITEF(gmesa->buf, Vx3, v2->v.x);
+    WRITEF(gmesa->buf, Vx4, v2->v.x);
 #else
-    CHECK_DMA_BUFFER(gmesa, 2);
-    WRITEV(gmesa->buf, v2->v.z, v2->v.y, v2->v.x);
+    CHECK_DMA_BUFFER2(gmesa, 5);
+    WRITEV(gmesa->buf, v2->v.w, v2->v.z, v2->v.y, v2->v.x);
 #endif
 
 #if (IND & GAMMA_RAST_ALPHA_BIT)
@@ -305,13 +370,14 @@ static void TAG(gamma_quad)( gammaContextPtr gmesa,
 #endif
 
 #if 1
-    CHECK_DMA_BUFFER(gmesa, 3);
+    CHECK_DMA_BUFFER(gmesa, 4);
+    WRITEF(gmesa->buf, Vw, v3->v.w);
     WRITEF(gmesa->buf, Vz, v3->v.z);
     WRITEF(gmesa->buf, Vy, v3->v.y);
-    WRITEF(gmesa->buf, Vx3, v3->v.x);
+    WRITEF(gmesa->buf, Vx4, v3->v.x);
 #else
-    CHECK_DMA_BUFFER(gmesa, 2);
-    WRITEV(gmesa->buf, v3->v.z, v3->v.y, v3->v.x);
+    CHECK_DMA_BUFFER2(gmesa, 5);
+    WRITEV(gmesa->buf, v3->v.w, v3->v.z, v3->v.y, v3->v.x);
 #endif
 
     CHECK_DMA_BUFFER(gmesa, 1);
@@ -320,6 +386,7 @@ static void TAG(gamma_quad)( gammaContextPtr gmesa,
 
 static void TAG(gamma_init)(void)
 {
+	gamma_point_tab[IND]	= TAG(gamma_point);
 	gamma_line_tab[IND]	= TAG(gamma_line);
 	gamma_tri_tab[IND]	= TAG(gamma_triangle);
 	gamma_quad_tab[IND]	= TAG(gamma_quad);
