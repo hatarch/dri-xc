@@ -49,6 +49,8 @@ static void I810HideCursor(ScrnInfoPtr pScrn);
 static void I810SetCursorColors(ScrnInfoPtr pScrn, int bg, int fb);
 static Bool I810UseHWCursor(ScreenPtr pScrn, CursorPtr pCurs);
 
+
+
 Bool
 I810CursorInit(ScreenPtr pScreen)
 {
@@ -77,7 +79,9 @@ I810CursorInit(ScreenPtr pScreen)
   infoPtr->ShowCursor = I810ShowCursor;
   infoPtr->UseHWCursor = I810UseHWCursor;
 
-  if (!I810AllocAligned( pScreen, &(pI810->Cursor), 1024, 4096 ) )
+  /* Alloc memory after the frame buffer and pixcache.
+   */
+  if (!I810AllocLow( &(pI810->Cursor), &(pI810->SysMem), 4096 ) )
      return FALSE;
 
   pI810->CursorPhysical = I810LocalToPhysical( pScrn, pI810->Cursor.Start );
@@ -115,7 +119,7 @@ I810SetCursorPosition(ScrnInfoPtr pScrn, int x, int y) {
   int flag;
 
   if (I810_DEBUG & DEBUG_VERBOSE_CURSOR)
-     fprintf(stderr, "I810SetCursorPosition %d %d\n", x, y);
+     ErrorF( "I810SetCursorPosition %d %d\n", x, y);
 
   x += pI810->CursorOffset;
 

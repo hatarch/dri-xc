@@ -1,4 +1,3 @@
-/* $Id$ */
 /*
  * GLX Hardware Device Driver for Intel i810
  * Copyright (C) 1999 Keith Whitwell
@@ -237,6 +236,7 @@ GLuint *i810AllocPrimitiveVerts( int dwords )
 
 void i810DDChooseRenderState( GLcontext *ctx )
 {
+   i810ContextPtr imesa = I810_CONTEXT( ctx );
    GLuint flags = ctx->TriangleCaps;
 
    ctx->IndirectTriangles &= ~DD_SW_RASTERIZE;
@@ -244,7 +244,7 @@ void i810DDChooseRenderState( GLcontext *ctx )
    if (flags) {
       GLuint ind = 0;
       GLuint shared = 0;
-      GLuint setup = i810Ctx->setupindex;
+      GLuint setup = imesa->setupindex;
       GLuint fallback = I810_FALLBACK_BIT; 
 
       if (i810glx.noFallback) fallback = 0; 
@@ -258,8 +258,8 @@ void i810DDChooseRenderState( GLcontext *ctx )
       if (flags & DD_POINT_SMOOTH)                 ind |= I810_ANTIALIAS_BIT;
       if (flags & DD_POINT_ATTEN)                  ind |= fallback;
 
-      i810Ctx->renderindex = ind;
-      i810Ctx->PointsFunc = points_tab[ind]; 
+      imesa->renderindex = ind;
+      imesa->PointsFunc = points_tab[ind]; 
       if (ind & I810_FALLBACK_BIT)  
 	 ctx->IndirectTriangles |= DD_POINT_SW_RASTERIZE;
 
@@ -267,8 +267,8 @@ void i810DDChooseRenderState( GLcontext *ctx )
       if (flags & DD_LINE_SMOOTH)                   ind |= I810_ANTIALIAS_BIT;
       if (flags & DD_LINE_STIPPLE)                  ind |= fallback;
 
-      i810Ctx->renderindex |= ind;
-      i810Ctx->LineFunc = line_tab[ind];
+      imesa->renderindex |= ind;
+      imesa->LineFunc = line_tab[ind];
       if (ind & I810_FALLBACK_BIT) 
 	 ctx->IndirectTriangles |= DD_LINE_SW_RASTERIZE;
 
@@ -278,24 +278,24 @@ void i810DDChooseRenderState( GLcontext *ctx )
       if (flags & DD_TRI_LIGHT_TWOSIDE)             ind |= I810_TWOSIDE_BIT;
       if (flags & (DD_TRI_UNFILLED|DD_TRI_STIPPLE)) ind |= fallback;	
 
-      i810Ctx->renderindex |= ind;
-      i810Ctx->TriangleFunc = tri_tab[ind];
-      i810Ctx->QuadFunc = quad_tab[ind];
+      imesa->renderindex |= ind;
+      imesa->TriangleFunc = tri_tab[ind];
+      imesa->QuadFunc = quad_tab[ind];
       if (ind & I810_FALLBACK_BIT)
 	 ctx->IndirectTriangles |= (DD_TRI_SW_RASTERIZE|DD_QUAD_SW_RASTERIZE);
    } 
-   else if (i810Ctx->renderindex)
+   else if (imesa->renderindex)
    {
-      i810Ctx->renderindex  = 0;
-      i810Ctx->PointsFunc   = points_tab[0]; 
-      i810Ctx->LineFunc     = line_tab[0];
-      i810Ctx->TriangleFunc = tri_tab[0];
-      i810Ctx->QuadFunc     = quad_tab[0];
+      imesa->renderindex  = 0;
+      imesa->PointsFunc   = points_tab[0]; 
+      imesa->LineFunc     = line_tab[0];
+      imesa->TriangleFunc = tri_tab[0];
+      imesa->QuadFunc     = quad_tab[0];
    }
 
    if (MESA_VERBOSE&VERBOSE_DRIVER) {
       gl_print_tri_caps("tricaps", ctx->TriangleCaps);
-      i810PrintRenderState("i810: Render state", i810Ctx->renderindex);
+      i810PrintRenderState("i810: Render state", imesa->renderindex);
    }
 }
 

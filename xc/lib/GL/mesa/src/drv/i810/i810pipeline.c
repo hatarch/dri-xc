@@ -37,9 +37,10 @@ static struct gl_pipeline_stage i810_fast_stage = {
  */
 GLboolean i810DDBuildPrecalcPipeline( GLcontext *ctx )
 {   
+   i810ContextPtr imesa = I810_CONTEXT( ctx );
    struct gl_pipeline *pipe = &ctx->CVA.pre;
    
-   if (i810Ctx->renderindex == 0 && 
+   if (imesa->renderindex == 0 && 
        (ctx->Enabled & ILLEGAL_ENABLES) == 0 &&
        (ctx->Array.Flags & (VERT_OBJ_234|
 			    VERT_TEX0_4|
@@ -50,13 +51,13 @@ GLboolean i810DDBuildPrecalcPipeline( GLcontext *ctx )
       pipe->stages[1] = 0;
       pipe->new_inputs = ctx->RenderFlags & VERT_DATA;
       pipe->ops = pipe->stages[0]->ops;
-      i810Ctx->using_fast_path = 1;
+      imesa->using_fast_path = 1;
       return 1;
    } 
 
-   if (i810Ctx->using_fast_path) 
+   if (imesa->using_fast_path) 
    {
-      i810Ctx->using_fast_path = 0;
+      imesa->using_fast_path = 0;
       ctx->CVA.VB->ClipOrMask = 0;
       ctx->CVA.VB->ClipAndMask = CLIP_ALL_BITS;
       ctx->Array.NewArrayState |= ctx->Array.Summary;

@@ -214,7 +214,7 @@ TDFX_OpenFramebuffer(
     TDFXPtr pTDFX = TDFXPTR(pScrn);
 
     *name = NULL; 		/* no special device */
-    *mem = (unsigned char*)pTDFX->FbBase;
+    *mem = (unsigned char*)pTDFX->LinearAddr;
     *size = pTDFX->FbMapSize;
     *offset = 0;
     *flags = DGA_NEED_ROOT;

@@ -1,4 +1,3 @@
-/* $Id$ */
 /*
  * GLX Hardware Device Driver for Intel i810
  * Copyright (C) 1999 Keith Whitwell
@@ -38,8 +37,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-extern i810ContextPtr i810Ctx;
-extern struct i810_dest_buffer *i810DB;
 
 #define TEX0 {					\
   v->v.v.tu0 = tc0[i][0];			\
@@ -82,7 +79,7 @@ extern struct i810_dest_buffer *i810DB;
   {							\
      GLfloat (*tc)[4] = VB->TexCoordPtr[0]->data;	\
      v = &(I810_DRIVER_DATA(VB)->verts[start]);		\
-     i810Ctx->setupdone &= ~I810_WIN_BIT;		\
+     imesa->setupdone &= ~I810_WIN_BIT;		\
      for (i=start; i < end; i++, v++)	{		\
         float oow = 1.0 / tc[i][3];			\
 	v->v.v.oow *= tc[i][3];				\
@@ -104,11 +101,10 @@ extern struct i810_dest_buffer *i810DB;
 #define NOP
 
 
-
-
 #define SETUPFUNC(name,win,col,tex0,tex1,tex0_4,spec,fog)		\
 static void name(struct vertex_buffer *VB, GLuint start, GLuint end)	\
 {									\
+   i810ContextPtr imesa = I810_CONTEXT( ctx );                          \
    i810VertexPtr v;							\
    GLfloat (*tc0)[4];							\
    GLfloat (*tc1)[4];							\
@@ -259,6 +255,7 @@ void i810PrintSetupFlags(char *msg, GLuint flags )
 
 void i810ChooseRasterSetupFunc(GLcontext *ctx)
 {
+  i810ContextPtr imesa = I810_CONTEXT( ctx );
   int funcindex = (I810_WIN_BIT | I810_RGBA_BIT);
 
   if (ctx->Texture.Enabled & 0xf) {
@@ -280,7 +277,7 @@ void i810ChooseRasterSetupFunc(GLcontext *ctx)
   if (MESA_VERBOSE || I810_DEBUG)
      i810PrintSetupFlags("xsmesa: full setup function", funcindex); 
 
-  i810Ctx->setupindex = funcindex;
+  imesa->setupindex = funcindex;
   ctx->Driver.RasterSetup = setup_func[funcindex];
 }
 
@@ -290,10 +287,11 @@ void i810ChooseRasterSetupFunc(GLcontext *ctx)
 void i810DDCheckPartialRasterSetup( GLcontext *ctx, 
 				    struct gl_pipeline_stage *d )
 {
-   GLuint tmp = i810Ctx->setupdone;
+   i810ContextPtr imesa = I810_CONTEXT( ctx );
+   GLuint tmp = imesa->setupdone;
 
    d->type = 0;
-   i810Ctx->setupdone = 0;	/* cleared if we return */
+   imesa->setupdone = 0;	/* cleared if we return */
 
    if ((ctx->Array.Summary & VERT_OBJ_ANY) == 0)
       return;
@@ -301,7 +299,7 @@ void i810DDCheckPartialRasterSetup( GLcontext *ctx,
    if (ctx->IndirectTriangles) 
       return;
 
-   i810Ctx->setupdone = tmp;
+   imesa->setupdone = tmp;
 
    /* disabled until we have a merge&render op */
    /*     d->inputs = available; */
@@ -335,9 +333,9 @@ void i810DDPartialRasterSetup( struct vertex_buffer *VB )
    if (new & VERT_FOG_COORD)
       ind |= I810_FOG_BIT;
 
-   i810Ctx->setupdone &= ~ind;
-   ind &= i810Ctx->setupindex;
-   i810Ctx->setupdone |= ind;
+   imesa->setupdone &= ~ind;
+   ind &= imesa->setupindex;
+   imesa->setupdone |= ind;
 
    i810PrintSetupFlags("xsmesa: partial setup function", ind);
 

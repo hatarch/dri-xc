@@ -48,7 +48,10 @@
     xGLXVendorPrivateReq *req
 
 #define __GLX_VENDPRIV_LOAD_VARIABLES() \
-    pc = gc->pc
+    pc = gc->pc;            \
+    (void) pixelHeaderPC;   \
+    (void) compsize;        \
+    (void) cmdlen
 
 /* Start a vendor private command */
 #define __GLX_VENDPRIV_BEGIN(glxcode, opcode,bytes)	   \

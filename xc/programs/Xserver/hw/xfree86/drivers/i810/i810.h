@@ -37,13 +37,25 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #ifndef _I810_H_
 #define _I810_H_
 
+
 #include "xf86PciInfo.h"
 #include "xf86Pci.h"
-
 #include "i810_reg.h"
-
 #include "xaa.h"
 #include "xf86Cursor.h"
+
+
+
+#ifdef XF86DRI
+#include "xf86drm.h"
+#include "sarea.h"
+#define _XF86DRI_SERVER_
+#include "xf86dri.h"
+#include "dri.h"
+#include "GL/glxint.h"
+#include "i810_dri.h"
+#endif
+
 
 /* Globals */
 
@@ -55,10 +67,16 @@ typedef char (*I810ReadIndexedByteFunc)(I810Ptr pI810, int addr, char index);
 typedef void (*I810WriteByteFunc)(I810Ptr pI810, int addr, char value);
 typedef char (*I810ReadByteFunc)(I810Ptr pI810, int addr);
 
+
+#ifdef XF86DRI
+extern void FillPrivateDRI(I810Ptr pI810, I810DRIPtr pI810DRI);
+#endif
+
+
 /* Linear region allocated in framebuffer.
  */
 typedef struct {
-   FBAreaPtr Fbarea; 
+/*     FBAreaPtr Fbarea;  */
    unsigned long Start;
    unsigned long End;
    unsigned long Size;
@@ -117,6 +135,14 @@ typedef struct _I810Rec {
    int cpp;
    int MaxClock;
 
+   I810MemRange FrontBuffer;
+   I810MemRange BackBuffer;   
+   I810MemRange DepthBuffer;
+   I810MemRange TexMem;
+
+   int auxPitch;
+   int auxPitchBits;
+
    I810MemRange Cursor;
    int CursorPhysical;
    int CursorOffset;
@@ -137,6 +163,9 @@ typedef struct _I810Rec {
    I810MemRange DcacheMem;
    I810MemRange SysMem;
 
+   I810MemRange SavedDcacheMem;
+   I810MemRange SavedSysMem;
+
    unsigned char **ScanlineColorExpandBuffers;
    int NumScanlineColorExpandBuffers;
    int nextColorExpandBuf;
@@ -145,14 +174,42 @@ typedef struct _I810Rec {
    I810RegRec ModeReg;
    XAAInfoRecPtr AccelInfoRec;
    xf86CursorInfoPtr CursorInfoRec;
-   FBAreaPtr CursorData;
+/*     FBAreaPtr CursorData; */
    CloseScreenProcPtr CloseScreen;
 
    I810WriteIndexedByteFunc writeControl;
    I810ReadIndexedByteFunc readControl;
    I810WriteByteFunc writeStandard;
    I810ReadByteFunc readStandard;
+
+#ifdef XF86DRI
+   Bool directRenderingEnabled;
+   DRIInfoPtr pDRIInfo;
+   int drmSubFD;
+   int numVisualConfigs;
+   __GLXvisualConfig* pVisualConfigs;
+   I810ConfigPrivPtr pVisualConfigsPriv;
+#endif
+
+
 } I810Rec;
+
+#define I810PTR(p) ((I810Ptr)((p)->driverPrivate))
+
+#define DRAW_STATE_CLIPPING 0x1
+#define DRAW_STATE_TRANSPARENT 0x2
+#define DRAW_STATE_CLIP1CHANGED 0x4
+
+#define I810_FRONT 0
+#define I810_BACK 1
+#define I810_DEPTH 2
+
+#define I8102XCUTOFF 135000
+
+
+extern Bool I810DRIScreenInit(ScreenPtr pScreen);
+extern void I810DRICloseScreen(ScreenPtr pScreen);
+extern Bool I810DRIFinishScreenInit(ScreenPtr pScreen);
 
 #define I810PTR(p) ((I810Ptr)((p)->driverPrivate))
 #define I810REGPTR(p) (&(I810PTR(p)->ModeReg))
@@ -163,17 +220,22 @@ extern void I810SetPIOAccess(I810Ptr pI810);
 extern void I810SetMMIOAccess(I810Ptr pI810);
 extern unsigned int I810CalcWatermark( ScrnInfoPtr pScrn, double freq, 
 				       Bool dcache );
-extern int I810AllocateGARTMemory( ScrnInfoPtr pScrn );
-extern void I810FreeGARTMemory( ScrnInfoPtr pScrn );
 extern void I810PrintErrorState( ScrnInfoPtr pScrn  );
-extern int I810WaitLpRing( ScrnInfoPtr pScrn, int n, int timeout_usec );
+extern int I810WaitLpRing( ScrnInfoPtr pScrn, int n, int timeout_millis );
 extern void I810Sync( ScrnInfoPtr pScrn );
 extern unsigned long I810LocalToPhysical( ScrnInfoPtr pScrn, 
 					  unsigned long local );
-extern int I810AllocAligned(ScreenPtr pScreen, I810MemRange *mem,
-			    int size, int alignment );
+extern int I810AllocLow( I810MemRange *result, I810MemRange *pool, int size );
+extern int I810AllocHigh( I810MemRange *result, I810MemRange *pool, int size );
 
 extern void I810SetCursorPosition(ScrnInfoPtr pScrn, int x, int y);
+
+extern int I810AllocateGARTMemory( ScrnInfoPtr pScrn );
+extern void I810FreeGARTMemory( ScrnInfoPtr pScrn );
+
+
+
+
 
 #define minb(p) *(volatile CARD8 *)(pI810->MMIOBase + (p))
 #define moutb(p,v) *(volatile CARD8 *)(pI810->MMIOBase + (p)) = (v)
@@ -243,6 +305,11 @@ extern int I810_DEBUG;
 #define DEBUG_VERBOSE_MEMORY 0x20
 #define DEBUG_VERBOSE_CURSOR 0x40
 #define DEBUG_ALWAYS_SYNC    0x80
+
+
+/* Size of the mmio region.
+ */
+#define I810_REG_SIZE 0x80000
 
 #endif
   
