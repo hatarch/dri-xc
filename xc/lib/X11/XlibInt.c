@@ -706,6 +706,9 @@ _XWaitForReadable(dpy)
 	    }
 #endif
 	UnlockDisplay(dpy);
+#ifdef XF86SMT
+	_X11TransSmtKickServer(dpy->trans_conn, 1);
+#endif
 #ifdef USE_POLL
 	result = poll(filedes,
 		      (dpy->flags & XlibDisplayProcConni) ? 1 : 1+dpy->im_fd_length,

@@ -44,10 +44,10 @@
 #define NEED_EVENTS
 #define NEED_REPLIES
 #include "Xlibint.h"
+#include <X11/Xtrans.h>
 #include "xf86smtstr.h"
 #include "Xext.h"
 #include "extutil.h"
-#include <X11/Xtrans.h>
 
 static XExtensionInfo _xf86smt_info_data;
 static XExtensionInfo *xf86smt_info = &_xf86smt_info_data;
@@ -128,13 +128,14 @@ Bool XF86SmtQueryVersion(Display *dpy, int *majorVersion, int *minorVersion)
 
 Bool XF86SmtUseExtension(Display *dpy, int *majorVersion, int *minorVersion)
 {
-    char *size;
-    int  majorV;
-    int  minorV;
-    int  grant_size;
-    char *buf;
-    int  eventBase;
-    int  errorBase;
+    char         *size;
+    int          majorV;
+    int          minorV;
+    int          grant;
+    char         *buf;
+    XtransSmtSrv *server;
+    int          eventBase;
+    int          errorBase;
 				/* Determine if SMT is requested */
     if (!(size = getenv("XF86SMT")))                           return False;
 
@@ -149,10 +150,10 @@ Bool XF86SmtUseExtension(Display *dpy, int *majorVersion, int *minorVersion)
 
 				/* Switch from local transport to SMT */
     fprintf(stderr, "Calling XF86SmtOpen =================================\n");
-    if (!XF86SmtOpen(dpy, atoi(size), &grant_size, &buf))      return False;
+    if (!XF86SmtOpen(dpy, atoi(size), &grant, &buf, &server))  return False;
     fprintf(stderr, "Calling SmtStart %d %d ==============================\n",
 	    eventBase, errorBase);
-    if (_X11TransSmtStart(dpy->trans_conn, buf, grant_size,
+    if (_X11TransSmtStart(dpy->trans_conn, buf, grant, server,
 			  eventBase, errorBase))               return False;
     fprintf(stderr, "Finished calling SmtStart   =========================\n");
 
@@ -161,7 +162,8 @@ Bool XF86SmtUseExtension(Display *dpy, int *majorVersion, int *minorVersion)
     return True;
 }
 
-Bool XF86SmtOpen(Display *dpy, int request_size, int *grant_size, char **buf)
+Bool XF86SmtOpen(Display *dpy, int request_size, int *grant_size, char **buf,
+		 XtransSmtSrv **server)
 {
     XExtDisplayInfo   *info = find_display(dpy);
     xXF86SmtOpenReply rep;
@@ -181,8 +183,9 @@ Bool XF86SmtOpen(Display *dpy, int request_size, int *grant_size, char **buf)
 	return False;
     }
     
-    *buf        = shmat(rep.shmid, NULL, 0);
+    *buf        = shmat(rep.shmid, NULL, SHM_RND);
     *grant_size = rep.size;
+    *server     = shmat(rep.serverid, NULL, SHM_RND | SHM_RDONLY);
 #if 0
 				/* FIXME: put this in after server-side
                                    resource tracking is working. */
@@ -192,7 +195,11 @@ Bool XF86SmtOpen(Display *dpy, int request_size, int *grant_size, char **buf)
     UnlockDisplay(dpy);
     SyncHandle();
 
-    if (!*buf || *buf == (void *)(-1)) return False;
+    if (*buf == (void *)(-1) || *server == (void *)(-1)) {
+	if (*buf != (void *)(-1))    shmdt(buf);
+	if (*server != (void *)(-1)) shmdt(server);
+	return False;
+    }
     return True;
 }
 
