@@ -1,3 +1,4 @@
+/* $XFree86: xc/lib/GL/mesa/src/drv/i810/i810state.c,v 1.4 2000/06/22 16:59:24 tsi Exp $ */
 
 #include <stdio.h>
 
@@ -252,7 +253,7 @@ static GLboolean i810DDSetDrawBuffer(GLcontext *ctx, GLenum mode )
 
    if (mode == GL_FRONT_LEFT) 
    {
-      imesa->drawMap = imesa->driScreen->pFB;
+      imesa->drawMap = (char *)imesa->driScreen->pFB;
       imesa->BufferSetup[I810_DESTREG_DI1] = (imesa->i810Screen->fbOffset | 
 					      imesa->i810Screen->backPitchBits);
       imesa->dirty |= I810_UPLOAD_BUFFERS;
@@ -280,7 +281,7 @@ static void i810DDSetReadBuffer(GLcontext *ctx, GLframebuffer *colorBuffer,
 
    if (mode == GL_FRONT_LEFT) 
    {
-      imesa->readMap = imesa->driScreen->pFB;
+      imesa->readMap = (char *)imesa->driScreen->pFB;
       imesa->Fallback &= ~I810_FALLBACK_READ_BUFFER;
    } 
    else if (mode == GL_BACK_LEFT) 
@@ -439,7 +440,23 @@ static void i810DDLightModelfv(GLcontext *ctx, GLenum pname,
    }
 }
 
+/* The 815 has it...
+ */
+static void i810DDLightModelfv_i815(GLcontext *ctx, GLenum pname, 
+			      const GLfloat *param)
+{
+   if (pname == GL_LIGHT_MODEL_COLOR_CONTROL) 
+   {            
+      i810ContextPtr imesa = I810_CONTEXT( ctx );
+      FLUSH_BATCH(imesa);
+      
+      imesa->Setup[I810_CTXREG_B1] &= ~B1_SPEC_ENABLE;
 
+      if (ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR)
+	 imesa->Setup[I810_CTXREG_B1] |= B1_SPEC_ENABLE;
+   }
+}
+  
 
 /* =============================================================
  * Fog
@@ -911,7 +928,7 @@ void i810DDInitState( i810ContextPtr imesa )
       imesa->BufferSetup[I810_DESTREG_DI1] = (i810Screen->backOffset | 
 					      i810Screen->backPitchBits);
    } else {
-      imesa->drawMap = imesa->driScreen->pFB;
+      imesa->drawMap = (char *)imesa->driScreen->pFB;
       imesa->BufferSetup[I810_DESTREG_DI1] = (i810Screen->fbOffset | 
 					      i810Screen->backPitchBits);
    }
@@ -919,7 +936,7 @@ void i810DDInitState( i810ContextPtr imesa )
    if (imesa->glCtx->Color.DriverDrawBuffer == GL_BACK_LEFT) {
       imesa->readMap = i810Screen->back.map;
    } else {
-      imesa->readMap = imesa->driScreen->pFB;
+      imesa->readMap = (char *)imesa->driScreen->pFB;
    }
 
    imesa->BufferSetup[I810_DESTREG_DV0] = GFX_OP_DESTBUFFER_VARS;
@@ -973,7 +990,6 @@ void i810DDInitStateFuncs(GLcontext *ctx)
 {
    ctx->Driver.UpdateState = i810DDUpdateState;
    ctx->Driver.Enable = i810DDEnable;
-   ctx->Driver.LightModelfv = i810DDLightModelfv;
    ctx->Driver.AlphaFunc = i810DDAlphaFunc;
    ctx->Driver.BlendEquation = i810DDBlendEquation;
    ctx->Driver.BlendFunc = i810DDBlendFunc;
@@ -988,19 +1004,20 @@ void i810DDInitStateFuncs(GLcontext *ctx)
    ctx->Driver.ReducedPrimitiveChange = i810DDReducedPrimitiveChange;
    ctx->Driver.RenderStart = i810DDUpdateHwState; 
    ctx->Driver.RenderFinish = 0; 
-   
    ctx->Driver.PolygonStipple = i810DDPolygonStipple;
    ctx->Driver.LineStipple = 0;
-
    ctx->Driver.SetReadBuffer = i810DDSetReadBuffer;
    ctx->Driver.SetDrawBuffer = i810DDSetDrawBuffer;
-
    ctx->Driver.Color = i810DDSetColor;
    ctx->Driver.ClearColor = i810DDClearColor;
    ctx->Driver.Dither = i810DDDither;
-
    ctx->Driver.Index = 0;
    ctx->Driver.ClearIndex = 0;
    ctx->Driver.IndexMask = 0;
-}
 
+   if (IS_I815(I810_CONTEXT(ctx))) {
+      ctx->Driver.LightModelfv = i810DDLightModelfv_i815;
+   } else {
+      ctx->Driver.LightModelfv = i810DDLightModelfv;
+   }
+}

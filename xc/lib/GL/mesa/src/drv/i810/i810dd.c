@@ -21,7 +21,7 @@
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
-
+/* $XFree86: xc/lib/GL/mesa/src/drv/i810/i810dd.c,v 1.3 2000/06/22 16:59:24 tsi Exp $ */
 
 #include "types.h"
 #include "vbrender.h"
@@ -54,9 +54,9 @@ static const GLubyte *i810DDGetString( GLcontext *ctx, GLenum name )
 {
    switch (name) {
    case GL_VENDOR:
-      return "Keith Whitwell, Precision Insight Inc.";
+      return (GLubyte *)"Keith Whitwell, Precision Insight Inc.";
    case GL_RENDERER:
-      return "Mesa DRI I810 20000510";
+      return (GLubyte *)"Mesa DRI I810 20000510";
    default:
       return 0;
    }
