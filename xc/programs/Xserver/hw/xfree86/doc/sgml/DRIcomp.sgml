@@ -60,8 +60,8 @@
         to brian@precisioninsight.com.
 
 
-    <sect>Prerequisites
-      <p>
+    <sect>Prerequisites <p>
+
         You'll need the following:
         <itemize>
           <item>At least 400MB of free disk space.  More is needed if you want
@@ -450,8 +450,8 @@
 	  It's possible to run and test the X server directly from the
 	  build directory but it's a bit error prone.
 
-      <sect1>Update Locale Information
-        <p>
+      <sect1>Update Locale Information <p>
+
           To update your X locale information do the following:
           <verb>
              cd ~/DRI-CVS/build/xc/nls
