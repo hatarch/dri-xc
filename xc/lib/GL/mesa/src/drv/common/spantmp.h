@@ -205,8 +205,8 @@ static void TAG(ReadRGBASpan)( const GLcontext *ctx,
 	    {
 	       GLint i = 0;
 	       CLIPSPAN(x,y,n,x1,n1,i);
-	       for (;n1>0;i++,n1--)
-		  READ_RGBA( rgba[i], (x1+i), y );
+	       for (;n1>0;i++,x1++,n1--)
+		  READ_RGBA( rgba[i], x1, y );
 	    }
 	 HW_ENDCLIPLOOP();
       }
