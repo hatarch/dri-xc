@@ -70,7 +70,7 @@ static const char * const card_extensions[] =
    "GL_EXT_texture_env_add",
    "GL_IBM_texture_mirrored_repeat",
    "GL_SGIS_generate_mipmap",
-   "NULL"
+   NULL
 };
 
 static const struct dri_debug_control debug_control[] =
