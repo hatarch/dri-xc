@@ -24,6 +24,7 @@
  */
 /* $XFree86: xc/extras/Mesa/src/mmath.h,v 1.7 2000/09/24 13:50:14 alanh Exp $ */
 
+
 /*
  * Faster arithmetic functions.  If the FAST_MATH preprocessor symbol is
  * defined on the command line (-DFAST_MATH) then we'll use some (hopefully)
