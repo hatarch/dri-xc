@@ -70,6 +70,7 @@ struct __XMESAapiRec {
     void         (*DestroyBuffer)(XMesaBuffer b);
     void         (*SwapBuffers)(XMesaBuffer b);
     GLboolean    (*MakeCurrent)(XMesaContext c, XMesaBuffer b);
+    GLboolean    (*UnbindContext)(XMesaContext c);
 };
 
 #endif

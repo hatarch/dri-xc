@@ -246,6 +246,12 @@ extern GLboolean XMesaMakeCurrent2( XMesaContext c,
 
 
 /*
+ * Unbind the current context from its buffer.
+ */
+extern GLboolean XMesaUnbindContext( XMesaContext c );
+
+
+/*
  * Return a handle to the current context.
  */
 extern XMesaContext XMesaGetCurrentContext( void );
