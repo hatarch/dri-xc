@@ -682,7 +682,9 @@ static Bool RADEONPreInitVisual(ScrnInfoPtr pScrn)
 {
     RADEONInfoPtr info          = RADEONPTR(pScrn);
 
-    if (!xf86SetDepthBpp(pScrn, 8, 8, 8, Support32bppFb))
+    if (!xf86SetDepthBpp(pScrn, 8, 8, 8, Support32bppFb
+					  | Support32bppFb
+					  | SupportConvert32to24))
 	return FALSE;
 
     switch (pScrn->depth) {

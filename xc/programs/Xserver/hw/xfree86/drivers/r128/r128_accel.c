@@ -705,6 +705,8 @@ static void R128SubsequentScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
 {
     R128InfoPtr   info      = R128PTR(pScrn);
     unsigned char *R128MMIO = info->MMIO;
+    int x1clip = x+skipleft;
+    int x2clip = x+w;
 
     info->scanline_h      = h;
     info->scanline_words  = (w + 31) >> 5;
@@ -727,11 +729,16 @@ static void R128SubsequentScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
     	info->scanline_direct = 0;
     }
 
+    if (pScrn->bitsPerPixel == 24) {
+	x1clip *= 3;
+	x2clip *= 3;
+    }
+
     R128WaitForFifo(pScrn, 4 + (info->scanline_direct ?
 					(info->scanline_words * h) : 0) );
-    OUTREG(R128_SC_TOP_LEFT,      (y << 16)       | ((x+skipleft) & 0xffff));
-    OUTREG(R128_SC_BOTTOM_RIGHT,  ((y+h-1) << 16)   | ((x+w-1) & 0xffff));
-    OUTREG(R128_DST_Y_X,          (y << 16)       | (x & 0xffff));
+    OUTREG(R128_SC_TOP_LEFT,     (y << 16)       | (x1clip & 0xffff));
+    OUTREG(R128_SC_BOTTOM_RIGHT, ((y+h-1) << 16) | ((x2clip-1) & 0xffff));
+    OUTREG(R128_DST_Y_X,         (y << 16)       | (x & 0xffff));
     /* Have to pad the width here and use clipping engine */
     OUTREG(R128_DST_HEIGHT_WIDTH, (h << 16)       | ((w + 31) & ~31));
 }
@@ -824,6 +831,8 @@ static void R128SubsequentScanlineImageWriteRect(ScrnInfoPtr pScrn,
 {
     R128InfoPtr   info      = R128PTR(pScrn);
     unsigned char *R128MMIO = info->MMIO;
+    int x1clip = x+skipleft;
+    int x2clip = x+w;
 
     int shift = 0; /* 32bpp */
 
@@ -849,11 +858,16 @@ static void R128SubsequentScanlineImageWriteRect(ScrnInfoPtr pScrn,
     	info->scratch_buffer[0]            = info->scratch_save;
     	info->scanline_direct = 0;
     }
+
+    if (pScrn->bitsPerPixel == 24) {
+	x1clip *= 3;
+	x2clip *= 3;
+    }
    
     R128WaitForFifo(pScrn, 4 + (info->scanline_direct ?
 					(info->scanline_words * h) : 0) );
-    OUTREG(R128_SC_TOP_LEFT,      (y << 16)       | ((x+skipleft) & 0xffff));
-    OUTREG(R128_SC_BOTTOM_RIGHT,  ((y+h-1) << 16)   | ((x+w-1) & 0xffff));
+    OUTREG(R128_SC_TOP_LEFT,      (y << 16)       | (x1clip & 0xffff));
+    OUTREG(R128_SC_BOTTOM_RIGHT,  ((y+h-1) << 16)   | ((x2clip-1) & 0xffff));
     OUTREG(R128_DST_Y_X,          (y << 16)       | (x & 0xffff));
     /* Have to pad the width here and use clipping engine */
     OUTREG(R128_DST_HEIGHT_WIDTH, (h << 16)       | ((w + shift) & ~shift));
