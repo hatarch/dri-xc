@@ -260,7 +260,6 @@ struct gamma_context {
    	GLuint Fallback;
 	GLuint RenderIndex;
 	GLuint SetupNewInputs;
-	GLuint DoTex;
 	GLuint SetupIndex;
 
 	GLuint vertex_format;

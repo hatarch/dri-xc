@@ -9,6 +9,7 @@ static void TAG(gamma_point)( gammaContextPtr gmesa,
     CHECK_DMA_BUFFER(gmesa, 1);
     WRITE(gmesa->buf, Begin, vBegin);
 
+/* Don't have to worry about GAMMA_RAST_FLAT_BIT here */
 #if (IND & GAMMA_RAST_ALPHA_BIT)
     vColor = (v0->v.color.alpha << 24) |
 	     (v0->v.color.blue  << 16) |
@@ -61,6 +62,7 @@ static void TAG(gamma_line)( gammaContextPtr gmesa,
     CHECK_DMA_BUFFER(gmesa, 1);
     WRITE(gmesa->buf, Begin, vBegin);
 
+#if !(IND & GAMMA_RAST_FLAT_BIT)
 #if (IND & GAMMA_RAST_ALPHA_BIT)
     vColor = (v0->v.color.alpha << 24) |
 	     (v0->v.color.blue  << 16) |
@@ -76,6 +78,24 @@ static void TAG(gamma_line)( gammaContextPtr gmesa,
 
     CHECK_DMA_BUFFER(gmesa, 1);
     WRITE(gmesa->buf, PackedColor3, vColor);
+#endif
+#else
+#if (IND & GAMMA_RAST_ALPHA_BIT)
+    vColor = (v1->v.color.alpha << 24) |
+	     (v1->v.color.blue  << 16) |
+	     (v1->v.color.green <<  8) |
+	     (v1->v.color.red   <<  0);
+
+    CHECK_DMA_BUFFER(gmesa, 1);
+    WRITE(gmesa->buf, PackedColor4, vColor);
+#else
+    vColor = (v1->v.color.blue  << 16) |
+	     (v1->v.color.green <<  8) |
+	     (v1->v.color.red   <<  0);
+
+    CHECK_DMA_BUFFER(gmesa, 1);
+    WRITE(gmesa->buf, PackedColor3, vColor);
+#endif
 #endif
 
 #if (IND & GAMMA_RAST_TEX_BIT)
@@ -97,6 +117,7 @@ static void TAG(gamma_line)( gammaContextPtr gmesa,
     WRITEV(gmesa->buf, v0->v.w, v0->v.z, v0->v.y, v0->v.x);
 #endif
 
+#if !(IND & GAMMA_RAST_FLAT_BIT)
 #if (IND & GAMMA_RAST_ALPHA_BIT)
     vColor = (v1->v.color.alpha << 24) |
 	     (v1->v.color.blue  << 16) |
@@ -112,6 +133,7 @@ static void TAG(gamma_line)( gammaContextPtr gmesa,
 
     CHECK_DMA_BUFFER(gmesa, 1);
     WRITE(gmesa->buf, PackedColor3, vColor);
+#endif
 #endif
 
 #if (IND & GAMMA_RAST_TEX_BIT)
@@ -150,20 +172,41 @@ static void TAG(gamma_triangle)( gammaContextPtr gmesa,
     CHECK_DMA_BUFFER(gmesa, 1);
     WRITE(gmesa->buf, Begin, vBegin);
 
+#if !(IND & GAMMA_RAST_FLAT_BIT)
 #if (IND & GAMMA_RAST_ALPHA_BIT)
     vColor = (v0->v.color.alpha << 24) |
 	     (v0->v.color.blue  << 16) |
 	     (v0->v.color.green <<  8) |
 	     (v0->v.color.red   <<  0);
-#else
-    vColor = (0xff               << 24) |
-	     (v0->v.color.blue  << 16) |
-	     (v0->v.color.green <<  8) |
-	     (v0->v.color.red   <<  0);
-#endif
 
     CHECK_DMA_BUFFER(gmesa, 1);
     WRITE(gmesa->buf, PackedColor4, vColor);
+#else
+    vColor = (v0->v.color.blue  << 16) |
+	     (v0->v.color.green <<  8) |
+	     (v0->v.color.red   <<  0);
+
+    CHECK_DMA_BUFFER(gmesa, 1);
+    WRITE(gmesa->buf, PackedColor3, vColor);
+#endif
+#else
+#if (IND & GAMMA_RAST_ALPHA_BIT)
+    vColor = (v2->v.color.alpha << 24) |
+	     (v2->v.color.blue  << 16) |
+	     (v2->v.color.green <<  8) |
+	     (v2->v.color.red   <<  0);
+
+    CHECK_DMA_BUFFER(gmesa, 1);
+    WRITE(gmesa->buf, PackedColor4, vColor);
+#else
+    vColor = (v2->v.color.blue  << 16) |
+	     (v2->v.color.green <<  8) |
+	     (v2->v.color.red   <<  0);
+
+    CHECK_DMA_BUFFER(gmesa, 1);
+    WRITE(gmesa->buf, PackedColor3, vColor);
+#endif
+#endif
 
 #if (IND & GAMMA_RAST_TEX_BIT)
     CHECK_DMA_BUFFER(gmesa, 4);
@@ -184,20 +227,24 @@ static void TAG(gamma_triangle)( gammaContextPtr gmesa,
     WRITEV(gmesa->buf, v0->v.w, v0->v.z, v0->v.y, v0->v.x);
 #endif
 
+#if !(IND & GAMMA_RAST_FLAT_BIT)
 #if (IND & GAMMA_RAST_ALPHA_BIT)
     vColor = (v1->v.color.alpha << 24) |
 	     (v1->v.color.blue  << 16) |
 	     (v1->v.color.green <<  8) |
 	     (v1->v.color.red   <<  0);
-#else
-    vColor = (0xff               << 24) |
-	     (v1->v.color.blue  << 16) |
-	     (v1->v.color.green <<  8) |
-	     (v1->v.color.red   <<  0);
-#endif
 
     CHECK_DMA_BUFFER(gmesa, 1);
     WRITE(gmesa->buf, PackedColor4, vColor);
+#else
+    vColor = (v1->v.color.blue  << 16) |
+	     (v1->v.color.green <<  8) |
+	     (v1->v.color.red   <<  0);
+
+    CHECK_DMA_BUFFER(gmesa, 1);
+    WRITE(gmesa->buf, PackedColor3, vColor);
+#endif
+#endif
 
 #if (IND & GAMMA_RAST_TEX_BIT)
     CHECK_DMA_BUFFER(gmesa, 4);
@@ -218,20 +265,24 @@ static void TAG(gamma_triangle)( gammaContextPtr gmesa,
     WRITEV(gmesa->buf, v1->v.w, v1->v.z, v1->v.y, v1->v.x);
 #endif
 
+#if !(IND & GAMMA_RAST_FLAT_BIT)
 #if (IND & GAMMA_RAST_ALPHA_BIT)
     vColor = (v2->v.color.alpha << 24) |
 	     (v2->v.color.blue  << 16) |
 	     (v2->v.color.green <<  8) |
 	     (v2->v.color.red   <<  0);
-#else
-    vColor = (0xff               << 24) |
-	     (v2->v.color.blue  << 16) |
-	     (v2->v.color.green <<  8) |
-	     (v2->v.color.red   <<  0);
-#endif
 
     CHECK_DMA_BUFFER(gmesa, 1);
     WRITE(gmesa->buf, PackedColor4, vColor);
+#else
+    vColor = (v2->v.color.blue  << 16) |
+	     (v2->v.color.green <<  8) |
+	     (v2->v.color.red   <<  0);
+
+    CHECK_DMA_BUFFER(gmesa, 1);
+    WRITE(gmesa->buf, PackedColor3, vColor);
+#endif
+#endif
 
 #if (IND & GAMMA_RAST_TEX_BIT)
     CHECK_DMA_BUFFER(gmesa, 4);
@@ -270,20 +321,41 @@ static void TAG(gamma_quad)( gammaContextPtr gmesa,
     CHECK_DMA_BUFFER(gmesa, 1);
     WRITE(gmesa->buf, Begin, vBegin);
 
+#if !(IND & GAMMA_RAST_FLAT_BIT)
 #if (IND & GAMMA_RAST_ALPHA_BIT)
     vColor = (v0->v.color.alpha << 24) |
 	     (v0->v.color.blue  << 16) |
 	     (v0->v.color.green <<  8) |
 	     (v0->v.color.red   <<  0);
-#else
-    vColor = (0xff               << 24) |
-	     (v0->v.color.blue  << 16) |
-	     (v0->v.color.green <<  8) |
-	     (v0->v.color.red   <<  0);
-#endif
 
     CHECK_DMA_BUFFER(gmesa, 1);
     WRITE(gmesa->buf, PackedColor4, vColor);
+#else
+    vColor = (v0->v.color.blue  << 16) |
+	     (v0->v.color.green <<  8) |
+	     (v0->v.color.red   <<  0);
+
+    CHECK_DMA_BUFFER(gmesa, 1);
+    WRITE(gmesa->buf, PackedColor3, vColor);
+#endif
+#else
+#if (IND & GAMMA_RAST_ALPHA_BIT)
+    vColor = (v3->v.color.alpha << 24) |
+	     (v3->v.color.blue  << 16) |
+	     (v3->v.color.green <<  8) |
+	     (v3->v.color.red   <<  0);
+
+    CHECK_DMA_BUFFER(gmesa, 1);
+    WRITE(gmesa->buf, PackedColor4, vColor);
+#else
+    vColor = (v3->v.color.blue  << 16) |
+	     (v3->v.color.green <<  8) |
+	     (v3->v.color.red   <<  0);
+
+    CHECK_DMA_BUFFER(gmesa, 1);
+    WRITE(gmesa->buf, PackedColor3, vColor);
+#endif
+#endif
 
 #if (IND & GAMMA_RAST_TEX_BIT)
     CHECK_DMA_BUFFER(gmesa, 4);
@@ -304,20 +376,24 @@ static void TAG(gamma_quad)( gammaContextPtr gmesa,
     WRITEV(gmesa->buf, v0->v.w, v0->v.z, v0->v.y, v0->v.x);
 #endif
 
+#if !(IND & GAMMA_RAST_FLAT_BIT)
 #if (IND & GAMMA_RAST_ALPHA_BIT)
     vColor = (v1->v.color.alpha << 24) |
 	     (v1->v.color.blue  << 16) |
 	     (v1->v.color.green <<  8) |
 	     (v1->v.color.red   <<  0);
-#else
-    vColor = (0xff               << 24) |
-	     (v1->v.color.blue  << 16) |
-	     (v1->v.color.green <<  8) |
-	     (v1->v.color.red   <<  0);
-#endif
 
     CHECK_DMA_BUFFER(gmesa, 1);
     WRITE(gmesa->buf, PackedColor4, vColor);
+#else
+    vColor = (v1->v.color.blue  << 16) |
+	     (v1->v.color.green <<  8) |
+	     (v1->v.color.red   <<  0);
+
+    CHECK_DMA_BUFFER(gmesa, 1);
+    WRITE(gmesa->buf, PackedColor3, vColor);
+#endif
+#endif
 
 #if (IND & GAMMA_RAST_TEX_BIT)
     CHECK_DMA_BUFFER(gmesa, 4);
@@ -338,20 +414,24 @@ static void TAG(gamma_quad)( gammaContextPtr gmesa,
     WRITEV(gmesa->buf, v1->v.w, v1->v.z, v1->v.y, v1->v.x);
 #endif
 
+#if !(IND & GAMMA_RAST_FLAT_BIT)
 #if (IND & GAMMA_RAST_ALPHA_BIT)
     vColor = (v2->v.color.alpha << 24) |
 	     (v2->v.color.blue  << 16) |
 	     (v2->v.color.green <<  8) |
 	     (v2->v.color.red   <<  0);
-#else
-    vColor = (0xff               << 24) |
-	     (v2->v.color.blue  << 16) |
-	     (v2->v.color.green <<  8) |
-	     (v2->v.color.red   <<  0);
-#endif
 
     CHECK_DMA_BUFFER(gmesa, 1);
     WRITE(gmesa->buf, PackedColor4, vColor);
+#else
+    vColor = (v2->v.color.blue  << 16) |
+	     (v2->v.color.green <<  8) |
+	     (v2->v.color.red   <<  0);
+
+    CHECK_DMA_BUFFER(gmesa, 1);
+    WRITE(gmesa->buf, PackedColor3, vColor);
+#endif
+#endif
 
 #if (IND & GAMMA_RAST_TEX_BIT)
     CHECK_DMA_BUFFER(gmesa, 4);
@@ -372,20 +452,24 @@ static void TAG(gamma_quad)( gammaContextPtr gmesa,
     WRITEV(gmesa->buf, v2->v.w, v2->v.z, v2->v.y, v2->v.x);
 #endif
 
+#if !(IND & GAMMA_RAST_FLAT_BIT)
 #if (IND & GAMMA_RAST_ALPHA_BIT)
     vColor = (v3->v.color.alpha << 24) |
 	     (v3->v.color.blue  << 16) |
 	     (v3->v.color.green <<  8) |
 	     (v3->v.color.red   <<  0);
-#else
-    vColor = (0xff               << 24) |
-	     (v3->v.color.blue  << 16) |
-	     (v3->v.color.green <<  8) |
-	     (v3->v.color.red   <<  0);
-#endif
 
     CHECK_DMA_BUFFER(gmesa, 1);
     WRITE(gmesa->buf, PackedColor4, vColor);
+#else
+    vColor = (v3->v.color.blue  << 16) |
+	     (v3->v.color.green <<  8) |
+	     (v3->v.color.red   <<  0);
+
+    CHECK_DMA_BUFFER(gmesa, 1);
+    WRITE(gmesa->buf, PackedColor3, vColor);
+#endif
+#endif
 
 #if (IND & GAMMA_RAST_TEX_BIT)
     CHECK_DMA_BUFFER(gmesa, 4);

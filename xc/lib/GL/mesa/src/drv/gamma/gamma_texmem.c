@@ -72,6 +72,7 @@ static void gammaUploadTexLevel( gammaContextPtr gmesa, gammaTextureObjectPtr t,
    const struct gl_texture_image *image = t->image[level].image;
    int i,j;
    int l2d;
+   int offset = 0;
    int words, depthLog2;
 
    /* fprintf(stderr, "%s\n", __FUNCTION__);  */
@@ -104,6 +105,7 @@ static void gammaUploadTexLevel( gammaContextPtr gmesa, gammaTextureObjectPtr t,
 
    switch (t->image[level].internalFormat) {
    case GL_RGB:
+   case 3:
    {
       GLubyte  *src = (GLubyte *)image->Data;
 
@@ -155,6 +157,7 @@ static void gammaUploadTexLevel( gammaContextPtr gmesa, gammaTextureObjectPtr t,
    break;
 
    case GL_RGBA:
+   case 4:
    {
       GLubyte  *src = (GLubyte *)image->Data;
 

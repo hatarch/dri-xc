@@ -50,11 +50,12 @@
 
 #define GAMMA_RAST_ALPHA_BIT	0x01
 #define GAMMA_RAST_TEX_BIT	0x02
+#define GAMMA_RAST_FLAT_BIT	0x04
 
-static gamma_point_func gamma_point_tab[0x4];
-static gamma_line_func gamma_line_tab[0x4];
-static gamma_tri_func gamma_tri_tab[0x4];
-static gamma_quad_func gamma_quad_tab[0x4];
+static gamma_point_func gamma_point_tab[0x8];
+static gamma_line_func gamma_line_tab[0x8];
+static gamma_tri_func gamma_tri_tab[0x8];
+static gamma_quad_func gamma_quad_tab[0x8];
 
 #define IND (0)
 #define TAG(x) x
@@ -72,12 +73,33 @@ static gamma_quad_func gamma_quad_tab[0x4];
 #define TAG(x) x##_alpha_tex
 #include "gamma_tritmp.h"
 
+#define IND (GAMMA_RAST_FLAT_BIT)
+#define TAG(x) x##_flat
+#include "gamma_tritmp.h"
+
+#define IND (GAMMA_RAST_ALPHA_BIT|GAMMA_RAST_FLAT_BIT)
+#define TAG(x) x##_alpha_flat
+#include "gamma_tritmp.h"
+
+#define IND (GAMMA_RAST_TEX_BIT|GAMMA_RAST_FLAT_BIT)
+#define TAG(x) x##_tex_flat
+#include "gamma_tritmp.h"
+
+#define IND (GAMMA_RAST_ALPHA_BIT|GAMMA_RAST_TEX_BIT|GAMMA_RAST_FLAT_BIT)
+#define TAG(x) x##_alpha_tex_flat
+#include "gamma_tritmp.h"
+
+
 static void init_rast_tab( void )
 {
    gamma_init();
    gamma_init_alpha();
    gamma_init_tex();
    gamma_init_alpha_tex();
+   gamma_init_flat();
+   gamma_init_alpha_flat();
+   gamma_init_tex_flat();
+   gamma_init_alpha_tex_flat();
 }
 
 /***********************************************************************
@@ -155,7 +177,7 @@ gamma_fallback_point( gammaContextPtr gmesa,
 #define LINE_FALLBACK (0)
 #define TRI_FALLBACK (0)
 
-void gammaDDChooseRasterState(GLcontext *ctx)
+void gammaChooseRasterState(GLcontext *ctx)
 {
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
    GLuint flags = ctx->_TriangleCaps;
@@ -191,6 +213,9 @@ void gammaDDChooseRasterState(GLcontext *ctx)
 
    if (ctx->Color.BlendEnabled || ctx->Color.AlphaEnabled)
       ind |= GAMMA_RAST_ALPHA_BIT;
+
+   if ( flags & DD_FLATSHADE )
+      ind |= GAMMA_RAST_FLAT_BIT;
 
    gmesa->draw_line = gamma_line_tab[ind];
    gmesa->draw_tri = gamma_tri_tab[ind];
@@ -286,7 +311,6 @@ static struct {
 #define VERT_COPY_RGBA( v0, v1 ) v0->ui[4] = v1->ui[4]
 #define VERT_SAVE_RGBA( idx )    color[idx] = v[idx]->ui[4]
 #define VERT_RESTORE_RGBA( idx ) v[idx]->ui[4] = color[idx]   
-
 
 #define LOCAL_VARS(n)					\
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);	\
@@ -530,7 +554,7 @@ static void gammaPipelineStart( GLcontext *ctx )
 	 gammaChooseVertexState( ctx );
       
       if (gmesa->new_gl_state & _GAMMA_NEW_RASTER_STATE)
-	 gammaDDChooseRasterState( ctx );
+	 gammaChooseRasterState( ctx );
       
       if (gmesa->new_gl_state & _GAMMA_NEW_RENDERSTATE)
 	 gammaChooseRenderState( ctx );
@@ -574,8 +598,6 @@ static void gammaResetLineStipple( GLcontext *ctx )
 /**********************************************************************/
 
 
-/* Driver currently has no fallbacks???
- */
 void gammaFallback( gammaContextPtr gmesa, GLuint bit, GLboolean mode )
 {
    GLcontext *ctx = gmesa->glCtx;
@@ -586,10 +608,6 @@ void gammaFallback( gammaContextPtr gmesa, GLuint bit, GLboolean mode )
    if (mode) {
       gmesa->Fallback |= bit;
       if (oldfallback == 0) {
-#if 0
-	 GAMMA_FIREVERTICES(gmesa);
-#endif
-	 FLUSH_DMA_BUFFER(gmesa);
 	 tnl->Driver.PointsFunc = _swsetup_Points;
 	 tnl->Driver.LineFunc = _swsetup_Line;
 	 tnl->Driver.TriangleFunc = _swsetup_Triangle;

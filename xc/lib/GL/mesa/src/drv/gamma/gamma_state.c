@@ -618,6 +618,8 @@ static void gammaDDLineStipple( GLcontext *ctx, GLint factor, GLushort pattern )
 
    gmesa->LineMode &= ~(LM_StippleMask | LM_RepeatFactorMask);
    gmesa->LineMode |= ((GLuint)(factor - 1) << 1) | ((GLuint)pattern << 10); 
+
+   gmesa->dirty |= GAMMA_UPLOAD_LINEMODE;
 }
 
 
@@ -1247,7 +1249,7 @@ static void gammaDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 	 CARD32 d = gmesa->DitherMode;
 	 FLUSH_BATCH( gmesa );
 
-	 if ( ctx->Color.DitherFlag ) {
+	 if ( state ) {
 	    d |=  DM_DitherEnable;
 	 } else {
 	    d &= ~DM_DitherEnable;
@@ -1277,7 +1279,7 @@ static void gammaDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 	 CARD32 l = gmesa->LightingMode;
 	 FLUSH_BATCH( gmesa );
 
-	 if ( ctx->Light.Enabled ) {
+	 if ( state ) {
 	    l |=  LightingModeEnable;
 	 } else {
 	    l &= ~LightingModeEnable;
@@ -1295,7 +1297,7 @@ static void gammaDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 	 CARD32 m = gmesa->MaterialMode;
 	 FLUSH_BATCH( gmesa );
 
-	 if ( ctx->Light.ColorMaterialEnabled ) {
+	 if ( state ) {
 	    m |=  MaterialModeEnable;
 	 } else {
 	    m &= ~MaterialModeEnable;
@@ -1311,7 +1313,7 @@ static void gammaDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 
    case GL_LINE_SMOOTH:
       FLUSH_BATCH( gmesa );
-      if (ctx->Line.SmoothFlag) {
+      if ( state ) {
          gmesa->AntialiasMode |= AntialiasModeEnable;
          gmesa->LineMode |= LM_AntialiasEnable;
       } else {
@@ -1323,7 +1325,7 @@ static void gammaDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 
    case GL_POINT_SMOOTH:
       FLUSH_BATCH( gmesa );
-      if (ctx->Point.SmoothFlag) {
+      if ( state ) {
          gmesa->AntialiasMode |= AntialiasModeEnable;
          gmesa->PointMode |= PM_AntialiasEnable;
       } else {
@@ -1335,7 +1337,7 @@ static void gammaDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 
    case GL_POLYGON_SMOOTH:
       FLUSH_BATCH( gmesa );
-      if (ctx->Polygon.SmoothFlag) {
+      if ( state ) {
          gmesa->AntialiasMode |= AntialiasModeEnable;
          gmesa->TriangleMode |= TM_AntialiasEnable;
       } else {
