@@ -1362,6 +1362,9 @@ _mesa_GetTexLevelParameteriv( GLenum target, GLint level,
             *params = 0;
          else if (img->TexFormat->IntensityBits > 0)
             *params = img->TexFormat->IntensityBits;
+         else if (img->TexFormat->LuminanceBits > 0)
+	    /* intensity probably stored as luminance-alpha texture */
+            *params = MIN2(img->TexFormat->LuminanceBits, img->TexFormat->AlphaBits);
          else /* intensity probably stored as rgb texture */
             *params = MIN2(img->TexFormat->RedBits, img->TexFormat->GreenBits);
          return;
