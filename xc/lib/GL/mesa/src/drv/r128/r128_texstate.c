@@ -470,7 +470,10 @@ static GLboolean r128UpdateTextureEnv( GLcontext *ctx, int unit )
       return GL_FALSE;
    }
 
-   rmesa->tex_combine[unit] = combine;
+   if ( rmesa->tex_combine[unit] != combine ) {
+     rmesa->tex_combine[unit] = combine;
+     rmesa->dirty |= R128_UPLOAD_TEX0 << unit;
+   }
    return GL_TRUE;
 }
 
@@ -556,6 +559,13 @@ static GLboolean update_tex_common( GLcontext *ctx, int unit )
 
       driUpdateTextureLRU( (driTextureObject *) t ); /* XXX: should be locked! */
    }
+
+   /* FIXME: We need to update the texture unit if any texture parameters have
+    * changed, but this texture was already bound.  This could be changed to
+    * work like the Radeon driver where the texture object has it's own
+    * dirty state flags
+    */
+   rmesa->dirty |= R128_UPLOAD_TEX0 << unit;
 
    /* register setup */
    rmesa->setup.tex_size_pitch_c &= ~(R128_TEX_SIZE_PITCH_MASK << 
