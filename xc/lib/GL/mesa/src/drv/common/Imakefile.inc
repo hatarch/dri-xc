@@ -37,26 +37,31 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
    COMMONSRCS = $(MESADRVCOMMONBUILDDIR)hwlog.c \
 		$(MESADRVCOMMONBUILDDIR)mm.c \
 		$(MESADRVCOMMONBUILDDIR)utils.c \
+		$(MESADRVCOMMONBUILDDIR)vblank.c \
 		$(MESADRVCOMMONBUILDDIR)texmem.c
 
    COMMONOBJS = $(MESADRVCOMMONBUILDDIR)hwlog.o \
 		$(MESADRVCOMMONBUILDDIR)mm.o \
 		$(MESADRVCOMMONBUILDDIR)utils.o \
+		$(MESADRVCOMMONBUILDDIR)vblank.o \
 		$(MESADRVCOMMONBUILDDIR)texmem.o
 
    COMMONUOBJS = $(MESADRVCOMMONBUILDDIR)unshared/hwlog.o \
 		$(MESADRVCOMMONBUILDDIR)unshared/mm.o \
 		$(MESADRVCOMMONBUILDDIR)unshared/utils.o \
+		$(MESADRVCOMMONBUILDDIR)unshared/vblank.o \
 		$(MESADRVCOMMONBUILDDIR)unshared/texmem.o
 
    COMMONDOBJS = $(MESADRVCOMMONBUILDDIR)debugger/hwlog.o \
 		$(MESADRVCOMMONBUILDDIR)debugger/mm.o \
 		$(MESADRVCOMMONBUILDDIR)debugger/utils.o \
+		$(MESADRVCOMMONBUILDDIR)debugger/vblank.o \
 		$(MESADRVCOMMONBUILDDIR)debugger/texmem.o
 
    COMMONPOBJS = $(MESADRVCOMMONBUILDDIR)profiled/hwlog.o \
 		$(MESADRVCOMMONBUILDDIR)profiled/mm.o \
 		$(MESADRVCOMMONBUILDDIR)profiled/utils.o \
+		$(MESADRVCOMMONBUILDDIR)profiled/vblank.o \
 		$(MESADRVCOMMONBUILDDIR)profiled/texmem.o
 
 #ifdef NeedToLinkMesaSrc
@@ -64,4 +69,5 @@ LinkSourceFile(hwlog.c, $(MESADRVSRCDIR)/common)
 LinkSourceFile(mm.c, $(MESADRVSRCDIR)/common)
 LinkSourceFile(texmem.c, $(MESADRVSRCDIR)/common)
 LinkSourceFile(utils.c, $(MESADRVSRCDIR)/common)
+LinkSourceFile(vblank.c, $(MESADRVSRCDIR)/common)
 #endif
