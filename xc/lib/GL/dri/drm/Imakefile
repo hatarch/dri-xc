@@ -33,6 +33,9 @@ OS_SUBDIR = cygwin
 OS_SUBDIR2 = cygwin
 #endif
 
+LinkSourceFile(xf86drm.h,$(XF86OSSRC))
+LinkSourceFile(xf86drmR128.h,$(XF86OSSRC))
+
 LinkSourceFile(xf86drm.c,$(XF86OSSRC)/$(OS_SUBDIR)/drm)
 
 LinkSourceFile(xf86drmHash.c,$(XF86OSSRC)/$(OS_SUBDIR2)/drm)

@@ -283,9 +283,15 @@ static Bool driMesaUnbindContext(Display *dpy, int scrn,
 #endif
     }
 
+    /* XXX this is disabled so that if we call SwapBuffers on an unbound
+     * window we can determine the last context bound to the window and
+     * use that context's lock. (BrianP, 2-Dec-2000)
+     */
+#if 0
     /* Unbind the drawable */
     pcp->driDrawablePriv = NULL;
     pdp->driContextPriv = &psp->dummyContextPriv;
+#endif
 
     return GL_TRUE;
 }
@@ -634,6 +640,7 @@ static void *driMesaCreateContext(Display *dpy, XVisualInfo *vis, void *shared,
 	psp->dummyContextPriv.driScreenPriv = psp;
 	psp->dummyContextPriv.mesaContext = NULL;
 	psp->dummyContextPriv.driDrawablePriv = NULL;
+        psp->dummyContextPriv.driverPrivate = NULL;
 	/* No other fields should be used! */
     }
 
@@ -672,6 +679,7 @@ static void *driMesaCreateContext(Display *dpy, XVisualInfo *vis, void *shared,
                 else {
                     gl_destroy_context(pcp->mesaContext);
                     pcp->mesaContext = NULL;
+                    pcp->driverPrivate = NULL;
                 }
             }
         }
