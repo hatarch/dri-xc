@@ -1859,7 +1859,7 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
   if (!xf86ReturnOptValBool(TDFXOptions, OPTION_DRI, TRUE) || pTDFX->NoAccel) {
       pTDFX->directRenderingEnabled = FALSE;
       driFrom = X_CONFIG;
-  } else if ((pTDFX->backOffset != -1) && (pTDFX->depthOffset != -1)) {
+  } else if ((pTDFX->backOffset == -1) || (pTDFX->depthOffset == -1)) {
       pTDFX->directRenderingEnabled = FALSE;
       driFrom = X_PROBED;
   } else {
