@@ -548,13 +548,11 @@ static void radeonChooseRenderState(GLcontext *ctx)
    }
 
    if (index != rmesa->RenderIndex) {
-      if ((index & RADEON_FALLBACK_BIT) == 0) {
-         ctx->Driver.PointsFunc = rast_tab[index].points;
-         ctx->Driver.LineFunc = rast_tab[index].line;
-         ctx->Driver.TriangleFunc = rast_tab[index].triangle;
-         ctx->Driver.QuadFunc = rast_tab[index].quad;
-      }
-   
+      ctx->Driver.PointsFunc = rast_tab[index].points;
+      ctx->Driver.LineFunc = rast_tab[index].line;
+      ctx->Driver.TriangleFunc = rast_tab[index].triangle;
+      ctx->Driver.QuadFunc = rast_tab[index].quad;
+
       if (index == 0) {
 	 ctx->Driver.RenderTabVerts = radeon_render_tab_verts;
 	 ctx->Driver.RenderTabElts = radeon_render_tab_elts;
@@ -657,6 +655,7 @@ void radeonFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 	 ctx->Driver.RenderTabVerts = _tnl_render_tab_verts;
 	 ctx->Driver.RenderTabElts = _tnl_render_tab_elts;
 	 ctx->Driver.BuildProjectedVertices = _swsetup_BuildProjectedVertices;
+         ctx->Driver.PipelineStart = NULL;
 	 ctx->Driver.RenderStart = _swsetup_RenderStart;
 	 ctx->Driver.RenderFinish = _swsetup_RenderFinish;
 	 ctx->Driver.RenderPrimitive = _swsetup_RenderPrimitive;
@@ -672,6 +671,7 @@ void radeonFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
       rmesa->Fallback &= ~bit;
       if (oldfallback == bit) {
 	 _swrast_flush( ctx );
+         ctx->Driver.PipelineStart = radeonPipelineStart;
 	 ctx->Driver.RenderStart = radeonRenderStart;
 	 ctx->Driver.RenderPrimitive = radeonRenderPrimitive;
 	 ctx->Driver.RenderFinish = radeonRenderFinish;
