@@ -523,14 +523,16 @@ int radeonUploadTexImages( radeonContextPtr rmesa, radeonTexObjPtr t )
    radeonUpdateTexLRU( rmesa, t );
 
    /* Upload any images that are new */
-   for ( i = 0 ; i < numLevels ; i++ ) {
-      if ( t->dirty_images & (1 << i) ) {
-	 radeonUploadSubImage( rmesa, t, i, 0, 0,
-			       t->image[i].width, t->image[i].height );
+   if (t->dirty_images) {
+      for ( i = 0 ; i < numLevels ; i++ ) {
+         if ( t->dirty_images & (1 << i) ) {
+            radeonUploadSubImage( rmesa, t, i, 0, 0,
+                                  t->image[i].width, t->image[i].height );
+         }
       }
+      t->dirty_images = 0;
    }
 
-   t->dirty_images = 0;
 
    UNLOCK_HARDWARE( rmesa );
 
