@@ -65,7 +65,7 @@
 
 #ifdef XDMCP
 #undef REQUEST
-#include "Xdmcp.h"
+#include <X11/Xdmcp.h>
 
 extern char *display;
 extern fd_set EnabledDevices;

@@ -52,7 +52,7 @@ copyright holders.
 #include <stdio.h>
 #include "scrnintstr.h"
 
-/*
+#if 0
 #include "X.h"
 #include "Xproto.h"
 #include "Xatom.h"
@@ -61,7 +61,8 @@ copyright holders.
 #include "colormapst.h"
 #include "windowstr.h"
 #include "propertyst.h"
-#include "servermd.h" */	/* needed for IMAGE_BUFSIZE */
+#include "servermd.h" 	/* needed for IMAGE_BUFSIZE */
+#endif
 
 #include "PclDef.h"
 #include "Pclmap.h"
@@ -83,8 +84,8 @@ typedef char *XPointer;
 #define True 1
 #define False 0
 #include "misc.h"
-#include <Xfuncproto.h>
-#include "Xresource.h"
+#include <X11/Xfuncproto.h>
+#include <X11/Xresource.h>
 
 /******
  * externally visible variables from PclInit.c

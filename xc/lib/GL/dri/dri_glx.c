@@ -36,9 +36,9 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #ifdef GLX_DIRECT_RENDERING
 
 #include <unistd.h>
-#include <Xlibint.h>
-#include <Xext.h>
-#include <extutil.h>
+#include <X11/Xlibint.h>
+#include <X11/extensions/Xext.h>
+#include "extutil.h"
 #include "glxclient.h"
 #include "xf86dri.h"
 #include "sarea.h"
@@ -94,6 +94,7 @@ static void ErrorMessageF(const char *f, ...)
     }
 }
 
+#if 0
 static void PrintF(const char *f, ...)
 {
     va_list args;
@@ -105,6 +106,7 @@ static void PrintF(const char *f, ...)
 	va_end(args);
     }
 }
+#endif
 
 static void ErrorMessage(const char *msg)
 {

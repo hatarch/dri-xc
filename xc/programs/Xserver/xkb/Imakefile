@@ -72,7 +72,7 @@ LinkSourceFile(XKBMAlloc.c,$(XLIBSRC))
 LinkSourceFile(XKBAlloc.c,$(XLIBSRC))
 LinkSourceFile(XKBGAlloc.c,$(XLIBSRC))
 
-#if UseConfDirForXkb
+#if UseConfDirForXkb && BuildLibraries
 LinkConfDirectory(xkb,.,xkb,.)
 #endif
 

@@ -38,9 +38,9 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 /* THIS IS NOT AN X CONSORTIUM STANDARD */
 
 #define NEED_REPLIES
-#include "Xlibint.h"
+#include <X11/Xlibint.h>
 #include "xf86dristr.h"
-#include "Xext.h"
+#include <X11/extensions/Xext.h>
 #include "extutil.h"
 
 static XExtensionInfo _xf86dri_info_data;
