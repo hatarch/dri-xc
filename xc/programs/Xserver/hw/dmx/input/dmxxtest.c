@@ -77,7 +77,8 @@ int dmxXTestEvent(xEvent *xE)
     case KeyRelease:
         if (!on_steal_input
             || XTestStealKeyData(xE->u.u.detail, xE->u.u.type,
-                                 XTestKEY_ACTION, x, y)) return 1;
+                                 XTestKEY_ACTION, x, y)) return 0;
+        return 1;
         break;
     case MotionNotify:
         if (on_steal_input) {
