@@ -149,19 +149,19 @@ void TDFXResetFifo(ScrnInfoPtr pScrn)
   1) Send a NOP, which waits for any commands in progress
   2) Read the status register for 3 consecutive non-busy
 
-  !!! We should use expedential backoff in our reads !!!
+  !!! We should use exponential backoff in our reads !!!
 */
 static void TDFXSyncFifo(ScrnInfoPtr pScrn)
 {
-  TDFXPtr pTDFX;
+  TDFXPtr pTDFX = TDFXPTR(pScrn);
   int i, cnt, chip;
   int stat;
   long start_sec, end_sec, dummy, readptr;
+  int numchips = pTDFX->isFullScreen ? pTDFX->numChips : 1;
 
   TDFXTRACEACCEL("TDFXSyncFifo start\n");
-  pTDFX=TDFXPTR(pScrn);
   TDFXSendNOPFifo(pScrn);
-  for (chip=pTDFX->numChips-1; chip>=0; chip--) {
+  for (chip=numchips-1; chip>=0; chip--) {
     i=0;
     cnt=0;
     start_sec=0;
@@ -177,8 +177,9 @@ static void TDFXSyncFifo(ScrnInfoPtr pScrn)
 	  getsecs(&end_sec, &dummy);
 	  if (end_sec-start_sec>3) {
 	    dummy=TDFXReadChipLongMMIO(pTDFX, chip, SST_FIFO_RDPTRL0);
-	    if (dummy==readptr)
+	    if (dummy==readptr) {
 	      TDFXResetFifo(pScrn);
+            }
 	    start_sec=0;
 	  }
 	}
@@ -216,9 +217,10 @@ void TDFXShutdownFifo(ScreenPtr pScreen)
   ScrnInfoPtr pScrn;
   TDFXPtr pTDFX;
 
+  TDFX_CLOSE_STREAM_FILE();
   pScrn = xf86Screens[pScreen->myNum];
   pTDFX=TDFXPTR(pScrn);
-  TDFXSyncFifo(pScrn);
+  pTDFX->sync(pScrn);
   TDFXWriteLongMMIO(pTDFX, SST_FIFO_BASESIZE0, 0);
   pTDFX->sync=TDFXSync;
 #ifdef DEBUG_FIFO
@@ -242,19 +244,18 @@ GetReadPtr(TDFXPtr pTDFX)
 #ifdef XF86DRI
 void TDFXSwapContextFifo(ScreenPtr pScreen)
 {
-  ScrnInfoPtr pScrn;
-  TDFXPtr pTDFX;
+  ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+  TDFXPtr pTDFX = TDFXPTR(pScrn);
   int i, dummy, readPos;
   TDFXSAREAPriv *sPriv;
   int ctr;
+  int numchips = pTDFX->isFullScreen ? pTDFX->numChips : 1;
 
-  pScrn = xf86Screens[pScreen->myNum];
-  pTDFX=TDFXPTR(pScrn);
   sPriv=(TDFXSAREAPriv*)DRIGetSAREAPrivate(pScreen);
   /* if (sPriv)
      ErrorF("In FifoPtr=%d FifoRead=%d\n", sPriv->fifoPtr, sPriv->fifoRead); */
 #if 1
-  for (i=0; i<pTDFX->numChips; i++) {
+  for (i=0; i < numchips; i++) {
     dummy=TDFXReadChipLongMMIO(pTDFX, i, STATUS);
     do {
       dummy=TDFXReadChipLongMMIO(pTDFX, i, SST_FIFO_DEPTH0);

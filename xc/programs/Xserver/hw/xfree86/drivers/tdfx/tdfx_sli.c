@@ -35,6 +35,12 @@ Bool TDFXDisableSLI(ScrnInfoPtr pScrn)
   pTDFX=TDFXPTR(pScrn);
   TDFXShutdownFifo(pScrn->pScreen);
   TDFXRestoreStateForFullScreen(pScrn);
+ /*
+  * Ok, we aare no longer full screen.  The fifo sync
+  * code depends on this being set properly, so we needed
+  * to wait until now to change this.
+  */
+  pTDFX->isFullScreen = FALSE;
 #if	0
   DoRestore(pScrn, &hwp->SavedReg, &pTDFX->SavedReg, TRUE);
   for (i=0; i<pTDFX->numChips; i++) {
@@ -61,7 +67,10 @@ Bool TDFXDisableSLI(ScrnInfoPtr pScrn)
 		 (0 << CFG_VGA_VSYNC_OFFSET_CHARS_SHIFT) |
 		 (0 << CFG_VGA_VSYNC_OFFSET_HXTRA_SHIFT));
     if (i == 0) {
-      /* only write these regs for chip 0 */
+      /*
+       * Only write these regs for the 1st chip (chip 0).
+       * (If you write to these regs for chip 1, bad things will happen.)
+       */
       pciWriteLong(pTDFX->PciTag[i], CFG_VIDEO_CTRL0, 0);
       pciWriteLong(pTDFX->PciTag[i], CFG_VIDEO_CTRL1, 0);
       pciWriteLong(pTDFX->PciTag[i], CFG_VIDEO_CTRL2, 0);
@@ -83,7 +92,7 @@ Bool TDFXDisableSLI(ScrnInfoPtr pScrn)
     }
   }
   VidModeSwitchMode(pScrn->scrnIndex, pScrn->currentMode);
-#endif
+#endif /* 0 */
   TDFXInitFifo(pScrn->pScreen);
   return TRUE;
 }
@@ -233,7 +242,16 @@ Bool TDFXSetupSLI(ScrnInfoPtr pScrn)
       return TRUE;
   }
   pTDFX->sync(pScrn);
+#ifdef NOTDEF
+  pTDFX->syncDone=FALSE;
+#endif
   TDFXShutdownFifo(pScrn->pScreen);
+ /*
+  * Ok, now we are full screen.  The fifo sync code
+  * depends on this, so we ahve to wait until now before
+  * we can mark it this way.
+  */
+  pTDFX->isFullScreen = TRUE;
   oldVtSema=pScrn->vtSema;
   pScrn->vtSema=TRUE;
  /*
@@ -284,7 +302,7 @@ Bool TDFXSetupSLI(ScrnInfoPtr pScrn)
     pciWriteWord(pTDFX->PciTag[i], CFG_PCI_COMMAND, 0x3);
     TDFXEnableVGAPIO(pScrn, TRUE);
     TDFXVgaProtect(pScrn, TRUE);
-    TDFXVgaRestoreMode(pScrn, &pTDFX->prevMode, &pTDFX->PrevTDFXReg);
+    TDFXVgaRestoreMode(pScrn, &pTDFX->prevMode, &pTDFX->ModeReg);
     TDFXVgaProtect(pScrn, FALSE);
     TDFXEnableVGAPIO(pScrn, FALSE);
   }

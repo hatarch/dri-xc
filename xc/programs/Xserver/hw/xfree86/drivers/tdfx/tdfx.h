@@ -177,7 +177,8 @@ typedef struct _TDFXRec {
   unsigned int PIOBase[MAXCHIPS];
   long FbMapSize;
   int pixelFormat;
-  int stride;
+  int stride;  /* desktop stride in bytes */
+  int strideInTiles;
   int cpp;
   int maxClip;
   int MaxClock;
@@ -199,7 +200,6 @@ typedef struct _TDFXRec {
   BoxRec prevBlitDest;
   TDFXRegRec SavedReg;
   TDFXRegRec ModeReg;
-  TDFXRegRec PrevTDFXReg;  /* tdfx regs prior to going into SLI */
   XAAInfoRecPtr AccelInfoRec;
   xf86CursorInfoPtr CursorInfoRec;
   CloseScreenProcPtr CloseScreen;
@@ -221,6 +221,8 @@ typedef struct _TDFXRec {
   *   1/heightDivisor buffers.
   */
   int fbOffset;
+  int fbSize;
+  int fbHeight; /* includes size of pixmap cache */
   int backOffset;
   int depthOffset;
   int secondaryBackOffset;
@@ -250,6 +252,13 @@ typedef struct _TDFXRec {
   __GLXvisualConfig* pVisualConfigs;
   TDFXConfigPrivPtr pVisualConfigsPriv;
   TDFXRegRec DRContextRegs;
+ /*
+  * This is logically duplicated in the SAREA.frame.fullscreen
+  * field.  However, the fifo synchronization code depends on
+  * this having the right value, adn SAREA.frame.fullscreen is
+  * not set at the right time for us.
+  */
+  Bool isFullScreen;
 #endif
   SLIAAMode sliaaMode;
 
@@ -309,6 +318,8 @@ extern void TDFXDumpRegisters(ScrnInfoPtr pScrn, int which, Bool partial);
 #define TDFX_BOTH_REGDUMP	(TDFX_3D_REGDUMP|TDFX_BASE_REGDUMP)
 #endif	/* defined(TDFX_REGISTER_DEBUG) */
 
+extern void DoRestore(ScrnInfoPtr, vgaRegPtr, TDFXRegPtr, Bool);
+extern void TDFXRestore(ScrnInfoPtr pScrn);
 extern Bool TDFXAccelInit(ScreenPtr pScreen);
 extern Bool TDFXCursorInit(ScreenPtr pScreen);
 extern void TDFXSync(ScrnInfoPtr pScrn);
@@ -330,6 +341,7 @@ extern int TDFXReadLongMMIO(TDFXPtr pTDFX, int addr);
 
 extern void TDFXNeedSync(ScrnInfoPtr pScrn);
 extern void TDFXCheckSync(ScrnInfoPtr pScrn);
+extern void TDFXFirstSync(ScrnInfoPtr pScrn);
 
 extern void TDFXSetupForScreenToScreenCopy(ScrnInfoPtr pScrn, int xdir, 
 					   int ydir, int rop,

@@ -37,7 +37,7 @@ INCLUDES = -I. -I$(XF86COMSRC) -I$(XF86OSSRC) \
 	   $(DRIINCLUDES)
 #endif
 
-DEFINES = -DPROP_3DFX $(DRIDEFINES) 
+DEFINES = -DPROP_3DFX $(DRIDEFINES) -DTDFX_DESKTOP_IS_TILED
 
 #if MakeHasPosixVariableSubstitutions
 SubdirLibraryRule($(OBJS))

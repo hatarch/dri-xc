@@ -327,7 +327,11 @@ YUVPlanarToPacked (ScrnInfoPtr pScrn,
 		     pTDFX->stride * (fbarea->box.y1 + pScrn->virtualY) 
 		     + fbarea->box.x1);
   /* Set yuvStride register to reflect stride of U and V planes */
+#ifdef TDFX_DESKTOP_IS_TILED
+  TDFXWriteLongMMIO (pTDFX, YUVSTRIDE, pTDFX->stride | BIT(31));
+#else
   TDFXWriteLongMMIO (pTDFX, YUVSTRIDE, pTDFX->stride);
+#endif
 
   psrc = (char*)buf;
 

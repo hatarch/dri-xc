@@ -1102,3 +1102,491 @@ TDFXDumpRegisters(ScrnInfoPtr pScrn, int which, Bool partial)
     }
 }
 #endif	/* TDFX_REGISTER_DEBUG */
+
+#ifdef TDFX_PRINT_STREAM
+typedef enum {PacketType0 = 0, PacketType1 = 1, PacketType2 = 2,
+	      PacketType3 = 3, PacketType4 = 4, PacketType5 = 5,
+              PacketType6 = 6, PacketType7 = 7,
+              UnknownPacketType = 0xFFFFFFFF} PacketType;
+              
+typedef struct {
+    PacketType	CurrentPacket;
+    uint32      NumWordsExpected;
+    uint32	NumWordsSeen;
+    uint32	AutoInc;
+    uint32      RegBase;
+    uint32      BitMask;
+    uint32      BitNum;
+    uint32      Function;
+    uint32      Address;
+    uint32	NumVerts;
+    uint32	ParamMask;
+    uint32	SMode;
+    uint32	PC;
+    uint32	Num;
+} TDFXStreamState;
+
+#define MASK(n) ((1 << (n)) - 1)
+
+static char *Packet0FunctionNames[] = {
+/*   000    001    010    011       100      101        110       111 */
+    "NOP", "JSR", "RET", "JMPLFB", "JMPAGP", "UNDEF5", "UNDEF6", "UNDEF7"};
+    
+static char *Packet3FunctionNames[] = {
+    "INDEPTRI ", "TRISTRIP ", "TRISTRIPC",
+    "RESERV011", "RESERV100", "RESERV101", "RESERVE110", "RESERVE111"
+};
+
+static char *Packet2RegisterNames[] = {
+    "SSTCP_CLIP0MIN",
+    "SSTCP_CLIP0MAX",
+    "SSTCP_DSTBASEADDR",
+    "SSTCP_DSTFORMAT",
+    "SSTCP_SRCCOLORKEYMIN",
+    "SSTCP_SRCCOLORKEYMAX",
+    "SSTCP_DSTCOLORKEYMIN",
+    "SSTCP_DSTCOLORKEYMAX",
+    "SSTCP_BRESERROR0",
+    "SSTCP_BRESERROR1",
+    "SSTCP_ROP",
+    "SSTCP_SRCBASEADDR",
+    "SSTCP_COMMANDEXTRA",
+    "SSTCP_LINESTIPPLE",
+    "SSTCP_LINESTYLE",
+    "SSTCP_PATTERN0ALIAS",
+    "SSTCP_PATTERN1ALIAS",
+    "SSTCP_CLIP1MIN",
+    "SSTCP_CLIP1MAX",
+    "SSTCP_SRCFORMAT",
+    "SSTCP_SRCSIZE",
+    "SSTCP_SRCXY",
+    "SSTCP_COLORBACK",
+    "SSTCP_COLORFORE",
+    "SSTCP_DSTSIZE",
+    "SSTCP_DSTXY",
+    "SSTCP_COMMAND",
+};
+
+#define NUM_PK2_REG_NAMES \
+    (sizeof(Packet2RegisterNames)/sizeof(Packet2RegisterNames[0]))
+
+typedef struct {
+    uint32	address;
+    char       *name;
+} Pio_Mmio_Regnames;
+
+Pio_Mmio_Regnames PioMMioRegnames[] = {
+    {DACADDR,	"DACADDR"},
+    {DACDATA,	"DACDATA"},
+    {DACMODE,	"DACMODE"},
+    {DRAMINIT1,	"DRAMINIT1"},
+    {HWCURC0,	"HWCURC0"},
+    {HWCURC1,	"HWCURC1"},
+    {HWCURLOC,	"HWCURLOC"},
+    {HWCURPATADDR,	"HWCURPATADDR"},
+    {MISCINIT0, "MISCINIT0"},
+    {MISCINIT1,	"MISCINIT1"},
+    {PLLCTRL0,	"PLLCTRL0"},
+    {PLLCTRL1,	"PLLCTRL1"},
+    {PLLCTRL2,	"PLLCTRL2"},
+    {VGAINIT0,	"VGAINIT0"},
+    {VIDDESKTOPOVERLAYSTRIDE,	"VIDDESKTOPOVERLAYSTRIDE"},
+    {VIDDESKTOPSTARTADDR,	"VIDDESKTOPSTARTADDR"},
+    {VIDPROCCFG,	"VIDPROCCFG"},
+    {VIDSCREENSIZE,	"VIDSCREENSIZE"},
+    {PCIINIT0,          "PCIINIT0"},
+    {TMUGBEINIT,        "TMUGBEINIT"},
+    {SST_3D_SLICTRL,    "SST_3D_SLICTRL"},
+    {LFBMEMORYCONFIG,	"LFBMEMORYCONFIG"},
+    {SST_2D_SRCBASEADDR,	"SST_2D_SRCBASEADDR"},
+    {SST_2D_DSTBASEADDR,	"SST_2D_DSTBASEADDR"},
+    {SST_2D_COMMAND,	"SST_2D_COMMAND"},
+    {SST_2D_CLIP0MIN,	"SST_2D_CLIP0MIN"},
+    {SST_2D_CLIP0MAX,	"SST_2D_CLIP0MAX"},
+    {SST_2D_CLIP1MIN,	"SST_2D_CLIP1MIN"},
+    {SST_2D_CLIP1MAX,	"SST_2D_CLIP1MAX"},
+    {SST_FIFO_BASEADDR0,	"SST_FIFO_BASEADDR0"},
+    {SST_FIFO_BUMP0,	"SST_FIFO_BUMP0"},
+    {SST_FIFO_RDPTRL0,	"SST_FIFO_RDPTRL0"},
+    {SST_FIFO_RDPTRH0,	"SST_FIFO_RDPTRH0"},
+    {SST_FIFO_AMIN0,	"SST_FIFO_AMIN0"},
+    {SST_FIFO_AMAX0,	"SST_FIFO_AMAX0"},
+    {SST_FIFO_DEPTH0,	"SST_FIFO_DEPTH0"},
+    {SST_FIFO_HOLECNT0,	"SST_FIFO_HOLECNT0"},
+    {SST_FIFO_FIFOTHRESH,	"SST_FIFO_FIFOTHRESH"},
+    {SST_FIFO_BASESIZE0,	"SST_FIFO_BASESIZE0"},
+    {0,                 (char *)0},
+};
+
+static char *
+TDFXPioMMioRegisterName(uint32 regno)
+{
+    static char cbuff[16];
+    Pio_Mmio_Regnames *rp;
+    for (rp = PioMMioRegnames;
+	 rp->name && (rp->address != regno);
+	 rp += 1);
+    if (rp->name) {
+	return(rp->name);
+    }
+    sprintf(cbuff, "0x%08x", regno);
+    return(cbuff);
+}
+	
+/*
+ * This is not used yet.
+ */
+typedef enum {VS_X, VS_Y,
+	      VS_Red_PackedColor, VS_Green,
+	      VS_Blue, VS_Alpha,
+	      VS_Z,
+	      VS_W0, VS_S0, VS_T0,
+	      VS_W1, VS_S1, VS_T1} VertexParseState;
+
+static FILE *TDFXStreamFile = NULL;
+
+void
+TDFXCloseStreamFile(void)
+{
+    fprintf(TDFXStreamFile, "Closing stream file\n");
+}
+
+static void
+TDFXPrintFIFORegisters(char *label, TDFXPtr pTDFX)
+{
+    uint32 regval;
+    fprintf(TDFXStreamFile, "FIFO Status at %s:\n", label);
+    regval = pTDFX->readLong(pTDFX, SST_FIFO_BASEADDR0);
+    fprintf(TDFXStreamFile,
+	    "    %25s: 0x%08x\n", "SST_FIFO_BASEADDR0", regval);
+    regval = pTDFX->readLong(pTDFX, SST_FIFO_BASESIZE0);
+    fprintf(TDFXStreamFile,
+	    "    %25s: 0x%08x\n", "SST_FIFO_BASESIZE0", regval);
+    regval = pTDFX->readLong(pTDFX, SST_FIFO_BUMP0);
+    fprintf(TDFXStreamFile,
+	    "    %25s: 0x%08x\n", "SST_FIFO_BUMP0", regval);
+    regval = pTDFX->readLong(pTDFX, SST_FIFO_RDPTRL0);
+    fprintf(TDFXStreamFile,
+	    "    %25s: 0x%08x\n", "SST_FIFO_RDPTRL0", regval);
+    regval = pTDFX->readLong(pTDFX, SST_FIFO_RDPTRH0);
+    fprintf(TDFXStreamFile,
+	    "    %25s: 0x%08x\n", "SST_FIFO_RDPTRH0", regval);
+    regval = pTDFX->readLong(pTDFX, SST_FIFO_AMIN0);
+    fprintf(TDFXStreamFile,
+	    "    %25s: 0x%08x\n", "SST_FIFO_AMIN0", regval);
+    regval = pTDFX->readLong(pTDFX, SST_FIFO_AMAX0);
+    fprintf(TDFXStreamFile,
+	    "    %25s: 0x%08x\n", "SST_FIFO_AMAX0", regval);
+    regval = pTDFX->readLong(pTDFX, SST_FIFO_DEPTH0);
+    fprintf(TDFXStreamFile,
+	    "    %25s: 0x%08x\n", "SST_FIFO_DEPTH0", regval);
+    regval = pTDFX->readLong(pTDFX, SST_FIFO_HOLECNT0);
+    fprintf(TDFXStreamFile,
+	    "    %25s: 0x%08x\n", "SST_FIFO_HOLECNT0", regval);
+    regval = pTDFX->readLong(pTDFX, SST_FIFO_BUMP0);
+}
+
+void
+TDFXDumpRegister(int write_type,
+		 TDFXPtr pTDFX,
+		 uint32 chip,
+		 void *fifo_location,
+		 uint32 loc,
+		 uint32 value)
+{
+    static TDFXStreamState TDFXState = {UnknownPacketType};
+
+    uint32 bitnumber;
+    uint32 function, address;
+    uint32 chipnumber;
+    uint32 is2d;
+    uint32 idx;
+    uint32 packetend = 0;
+    
+    if (TDFXStreamFile == NULL) {
+	TDFXStreamFile = fopen(TDFX_STREAM_FILE, "w");
+	if (TDFXStreamFile == NULL) {
+	    return;
+	}
+    }
+    switch (write_type) {
+    case TDFX_PIO_DUMP:
+	fprintf(TDFXStreamFile,
+		"PIO[%d] : loc %s (%d), value 0x%08x\n",
+		chip, TDFXPioMMioRegisterName(loc), loc, value);
+	break;
+    case TDFX_MMIO_DUMP:
+	fprintf(TDFXStreamFile,
+		"MMIO[%d]: loc %s (%d), value 0x%08x\n",
+		chip, TDFXPioMMioRegisterName(loc), loc, value);
+	break;
+    case TDFX_FIFO_DUMP:
+	switch (TDFXState.CurrentPacket) {
+	case UnknownPacketType:
+	    /* TDFXPrintFIFORegisters("Packet Start", pTDFX); */
+	    switch (value & MASK(3)) {
+	    case PacketType0:
+		function = (value >> 3) & MASK(3);
+		address = (value >> 6) & MASK(23);
+		fprintf(TDFXStreamFile,
+			"FIFO[%d,0x%08x]: Packet type 0, func %s, Addr 0x%08x%s",
+			chip,
+			fifo_location,
+			Packet0FunctionNames[function],
+			address,
+			(function == 0x4) ? "\n" : ":");
+		if (function == 0x4) {
+		    TDFXState.CurrentPacket = PacketType0;
+		} else {
+		    packetend = 1;
+		}
+		break;
+	    case PacketType1:
+		TDFXState.RegBase = (value >> 3) & MASK(8);
+		chipnumber = (value >> 11) & MASK(3);
+		is2d = (value >> 14) & MASK(1);
+		TDFXState.AutoInc = (value >> 15) & MASK(1);
+		TDFXState.NumWordsExpected = (value >> 16) & MASK(16);
+		TDFXState.NumWordsSeen = 0;
+		fprintf(TDFXStreamFile,
+			"FIFO[%d,0x%08x]: Packet type 1, %d words, %sbase 0x%02x, chip %d, %sinc\n",
+			chip,
+			fifo_location,
+			TDFXState.NumWordsExpected,
+			is2d ? "2D" : "3D",
+			TDFXState.RegBase,
+			chipnumber,
+			TDFXState.AutoInc ? "auto" : "no");
+		if (TDFXState.NumWordsExpected == 0) {
+		    fprintf(TDFXStreamFile,
+			    "    Error!! Zero data size\n");
+		    packetend = 1;
+		} else {
+		    TDFXState.CurrentPacket = PacketType1;
+		}
+		break;
+	    case PacketType2:
+		TDFXState.BitMask = (value >> 3) & MASK(29);
+		fprintf(TDFXStreamFile,
+			"FIFO[%d,0x%08x]: Packet type 2, mask 0x%08x\n",
+			chip,
+			fifo_location,
+			TDFXState.BitMask);
+		if (TDFXState.BitMask == 0) {
+		    fprintf(TDFXStreamFile,
+			    "    Error: register mask is zero\n");
+		    packetend = 1;
+		} else {
+		    TDFXState.CurrentPacket = PacketType2;
+		}
+		break;
+	    case PacketType3:
+		TDFXState.Function  = (value >>  3) & MASK( 3);
+		TDFXState.NumVerts  = (value >>  6) & MASK( 4);
+		TDFXState.ParamMask = (value >> 10) & MASK(12);
+		TDFXState.SMode     = (value >> 22) & MASK( 6);
+		TDFXState.PC        = (value >> 28) & MASK( 1);
+		TDFXState.Num       = (value >> 29) & MASK( 3);
+		TDFXState.NumWordsExpected = 2;
+		if (TDFXState.ParamMask & 0x1) {
+		    TDFXState.NumWordsExpected
+			+= TDFXState.PC ? 1 : 3;
+		}
+		if ((TDFXState.ParamMask & (0x1 << 1))
+		    && !TDFXState.PC) {
+		    TDFXState.NumWordsExpected += 1;
+		}
+		for (idx = 2; idx <= 7; idx += 1) {
+		    if (TDFXState.ParamMask & (0x1 << idx)) {
+			TDFXState.NumWordsExpected += 1;
+		    }
+		}
+		TDFXState.NumWordsExpected *= TDFXState.NumVerts;
+		TDFXState.CurrentPacket = PacketType3;
+		fprintf(TDFXStreamFile,
+			"FIFO[%d,0x%08x]: Packet type 3, function %s, %d verts, 0x%08x pmask,\n    %d Smode, %spacked color, %d pad\n",
+			chip,
+			fifo_location,
+			Packet3FunctionNames[TDFXState.Function],
+			TDFXState.NumVerts,
+			TDFXState.ParamMask,
+			TDFXState.SMode,
+			TDFXState.PC ? "" : "un",
+			TDFXState.Num);
+		break;
+	    case PacketType4:
+		TDFXState.RegBase = (value >> 3) & MASK(8);
+		chipnumber = (value >> 11) & MASK(3);
+		is2d = (value >> 14) & MASK(1);
+		TDFXState.BitMask = (value >> 15) & MASK(14);
+		TDFXState.Num = (value >> 29) & MASK(3);
+		fprintf(TDFXStreamFile,
+			"FIFO[%d,0x%08x]: Packet type 4, mask 0x%08x, RegBase 0x%04x, %s, chip %d, Num %d\n",
+			chip,
+			fifo_location,
+			TDFXState.BitMask,
+			TDFXState.RegBase,
+			is2d ? "2D" : "3D",
+			chipnumber,
+			TDFXState.Num);
+		if (TDFXState.BitMask) {
+		    TDFXState.CurrentPacket = PacketType4;
+		} else {
+		    fprintf(TDFXStreamFile,
+			    "    Error!! zero bit mask\n");
+		    packetend = 1;
+		}
+		break;
+	    case PacketType5:
+		TDFXState.NumWordsExpected = (value >> 3) & MASK(19);
+		fprintf(TDFXStreamFile,
+			"FIFO[%d,0x%08x]: Packet type 5, %d words expected\n",
+			chip,
+			fifo_location,
+			TDFXState.NumWordsExpected);
+		if (TDFXState.NumWordsExpected) {
+		    TDFXState.CurrentPacket = PacketType5;
+		} else {
+		    fprintf(TDFXStreamFile,
+			    "    Error!! Zero data size in type 5 packet\n");
+		    packetend = 1;
+		}
+		break;
+	    case PacketType6:
+		fprintf(TDFXStreamFile,
+			"FIFO[%d,0x%08x]: Packet type 6\n",
+			chip,
+			fifo_location);
+		TDFXState.CurrentPacket = PacketType6;
+		TDFXState.NumWordsExpected = 4;
+		break;
+	    case PacketType7:
+		fprintf(TDFXStreamFile,
+			"FIFO[%d, 0x%08x]: Packet type 7 (error)\n",
+			chip,
+			fifo_location);
+		break;
+	    }
+	    break;
+	case PacketType0:
+	    fprintf(TDFXStreamFile,
+		    "0x%08x\n",
+		    value & MASK(11));
+	    TDFXState.CurrentPacket = UnknownPacketType;
+	    packetend = 1;
+	    break;
+	case PacketType1:
+	    fprintf(TDFXStreamFile,
+		    "    %s (0x%04x): 0x%08x\n",
+		    "SillyRegister",
+		    TDFXState.RegBase,
+		    value);
+	    if (TDFXState.AutoInc) {
+		TDFXState.RegBase += 1;
+	    }
+	    TDFXState.CurrentPacket = UnknownPacketType;
+	    packetend = 1;
+	    break;
+	case PacketType2:
+	    for (bitnumber = 0;
+		 (bitnumber < 29)
+		     && !(TDFXState.BitMask & (1 << bitnumber));
+		 bitnumber += 1);
+	    if (bitnumber < 29) {
+		fprintf(TDFXStreamFile,
+			"    %25s (0x%04x): 0x%08x\n",
+			Packet2RegisterNames[bitnumber],
+			bitnumber + 2,
+			value);
+		TDFXState.BitMask &= ~(MASK(bitnumber + 1));
+	    } else {
+		fprintf(TDFXStreamFile,
+			"Cannot find a set bit in 0x%08x\n",
+			TDFXState.BitMask);
+	    }
+	    if (!TDFXState.BitMask) {
+		TDFXState.CurrentPacket = UnknownPacketType;
+		packetend = 1;
+	    }
+	    break;
+	case PacketType3:
+	    if (0 < TDFXState.NumWordsExpected) {
+		fprintf(TDFXStreamFile,
+			"    0x%08x\n",
+			value);
+		TDFXState.NumWordsExpected -= 1;
+	    } else if (0 < TDFXState.Num) {
+		fprintf(TDFXStreamFile,
+			"    0x%08x (ignored)\n",
+			value);
+		TDFXState.Num -= 1;
+	    }
+	    if ((TDFXState.NumWordsExpected <= 0)
+		|| (TDFXState.Num <= 0)) {
+		TDFXState.CurrentPacket = UnknownPacketType;
+		packetend = 1;
+	    }
+	    break;
+	case PacketType4:
+	    if (TDFXState.BitMask) {
+		while (TDFXState.BitMask && !(TDFXState.BitMask & 0x1)) {
+		    TDFXState.BitMask >>= 1;
+		    TDFXState.RegBase += 1;
+		}
+		fprintf(TDFXStreamFile,
+			"    0x%04x: 0x%08x\n",
+			TDFXState.RegBase,
+			value);
+		TDFXState.BitMask >>= 1;
+		TDFXState.RegBase += 1;
+	    } else if (TDFXState.Num) {
+		fprintf(TDFXStreamFile,
+			"    0x%08x (ignored)\n",
+			value);
+		TDFXState.Num -= 1;
+	    }
+	    if (!TDFXState.BitMask && !TDFXState.Num) {
+		TDFXState.CurrentPacket = UnknownPacketType;
+		packetend = 1;
+	    }
+	    break;
+	case PacketType5:
+	case PacketType6:
+#if	0
+	    fprintf(TDFXStreamFile,
+		    "    0x%08x\n",
+		    value);
+#endif
+	    TDFXState.NumWordsExpected -= 1;
+	    if (!TDFXState.NumWordsExpected) {
+		TDFXState.CurrentPacket = UnknownPacketType;
+		packetend = 1;
+	    }
+	    break;
+	case PacketType7:
+	    fprintf(TDFXStreamFile,
+		    "FIFO[%d, 0x%08x]: Packet type 7 (Error)\n",
+		    chip,
+		    fifo_location);
+	    TDFXState.CurrentPacket = UnknownPacketType;
+	    packetend = 1;
+	    break;
+	}
+	break;
+    default:
+	fprintf(TDFXStreamFile,
+		"Bad Write Type %d\n",
+		write_type);
+	break;
+    }
+   /*
+    * If this is the end of a packet, then
+    * put in a delay.
+    */
+#if	0
+    if (packetend) {
+	TDFXPrintFIFORegisters("Packet End", pTDFX);
+    }
+#endif	/* 0 */
+}
+#endif /* defined(TDFX_PRINT_STREAM) */

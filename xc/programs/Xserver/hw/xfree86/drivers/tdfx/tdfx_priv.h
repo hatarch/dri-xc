@@ -27,7 +27,7 @@ typedef char  int8;
   int fifoSize
 
 #define PROPDATADBG \
-  unsigned int *fifoMirrorBase; \
+  unsigned int *fifoMirrorBase;  \
   unsigned int *fifoMirrorPtr;
 
 #ifdef FIFO_DEBUG
@@ -87,15 +87,42 @@ void TDFXAllocateSlots(TDFXPtr pTDFX, int slots);
 	if ((pTDFX->fifoSlots -= (_n)) < 0) \
 		cmdfifo_make_room(adapter, fifo_ptr, _n); \
 
+/*
+ * If TDFX_PRINT_STREAM is defined, we print the
+ * FIFO stream as it is being written out.
+ */
+#undef TDFX_PRINT_STREAM
+#ifdef TDFX_PRINT_STREAM
+#define TDFX_FIFO_DUMP  1
+#define TDFX_MMIO_DUMP  2
+#define TDFX_PIO_DUMP   3
+#define TDFX_STREAM_FILE   "/3dfx/tmp/FXstream.txt"
+extern void TDFXDumpRegister(int dump_type,
+			     TDFXPtr pTDFX,
+			     uint32 chip,
+			     void  *fifo_location,
+			     uint32 loc,
+			     uint32 value);
+extern void TDFXCloseStreamFile(void);
+#define TDFX_DUMP_REGISTER(label, chip, fifo_location, loc, val) \
+    TDFXDumpRegister(label, pTDFX, chip, fifo_location, loc, val)
+#define TDFX_CLOSE_STREAM_FILE() TDFXCloseStreamFile()
+#else	/* TDFX_PRINT_STREAM */
+#define TDFX_DUMP_REGISTER(label, chip, fifo_location, loc, val)
+#define TDFX_CLOSE_STREAM_FILE()
+#endif	/* TDFX_PRINT_STREAM */
+
 #ifdef DEBUG_FIFO
 #define WRITE_FIFO(ptr, loc, _val) \
   do { \
+    TDFX_DUMP_REGISTER(TDFX_FIFO_DUMP, 0, (void *)pTDFX->fifoPtr, loc, _val); \
     *pTDFX->fifoMirrorPtr++ = _val; \
     *pTDFX->fifoPtr++ = _val; \
   } while(0) 
 #else
 #define WRITE_FIFO(ptr, loc, _val) \
   do { \
+    TDFX_DUMP_REGISTER(TDFX_FIFO_DUMP, 0, (void *)pTDFX->fifoPtr, loc, _val); \
     *pTDFX->fifoPtr++ = _val; \
   } while(0) 
 #endif
