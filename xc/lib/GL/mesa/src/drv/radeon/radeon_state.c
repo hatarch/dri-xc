@@ -960,6 +960,7 @@ static void update_light( GLcontext *ctx )
       else
 	 tmp |= RADEON_LIGHT_IN_MODELSPACE;
       
+
       /* Leave this test disabled: (unexplained q3 lockup) (even with
          new packets)
       if (tmp != rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL]) 
@@ -969,7 +970,6 @@ static void update_light( GLcontext *ctx )
 	 rmesa->hw.tcl.cmd[TCL_LIGHT_MODEL_CTL] = tmp;
       }
    }
-
 
    {
       GLfloat *fcmd = (GLfloat *)RADEON_DB_STATE( eye );
@@ -1861,6 +1861,9 @@ static void radeonLightingSpaceChange( GLcontext *ctx )
    GLboolean tmp;
    RADEON_STATECHANGE( rmesa, tcl );
 
+   if (RADEON_DEBUG & DEBUG_STATE)
+      fprintf(stderr, "%s %d\n", __FUNCTION__, ctx->_NeedEyeCoords);
+
    if (ctx->_NeedEyeCoords)
       tmp = ctx->Transform.RescaleNormals;
    else
@@ -1903,46 +1906,20 @@ static void upload_matrix_t( radeonContextPtr rmesa, GLfloat *src, int idx )
    RADEON_DB_STATECHANGE( rmesa, &rmesa->hw.mat[idx] );
 }
 
-static void update_texgen_texmat_enabled( radeonContextPtr rmesa )
-{
-   GLuint tpc = rmesa->hw.tcl.cmd[TCL_TEXTURE_PROC_CTL];
-   GLuint vs = rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL];
-
-   tpc = (rmesa->TexMatEnabled | rmesa->TexGenEnabled);
-
-   vs &= ~((0xf << RADEON_TCL_TEX_0_OUTPUT_SHIFT) |
-	   (0xf << RADEON_TCL_TEX_1_OUTPUT_SHIFT));
-
-   if (tpc & RADEON_TEXGEN_TEXMAT_0_ENABLE)
-      vs |= RADEON_TCL_TEX_COMPUTED_TEX_0 << RADEON_TCL_TEX_0_OUTPUT_SHIFT;
-   else
-      vs |= RADEON_TCL_TEX_INPUT_TEX_0 << RADEON_TCL_TEX_0_OUTPUT_SHIFT;
-
-   if (tpc & RADEON_TEXGEN_TEXMAT_1_ENABLE)
-      vs |= RADEON_TCL_TEX_COMPUTED_TEX_1 << RADEON_TCL_TEX_1_OUTPUT_SHIFT;
-   else
-      vs |= RADEON_TCL_TEX_INPUT_TEX_1 << RADEON_TCL_TEX_1_OUTPUT_SHIFT;
-
-
-   if (tpc != rmesa->hw.tcl.cmd[TCL_TEXTURE_PROC_CTL] ||
-       vs != rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL]) {
-      
-      RADEON_STATECHANGE(rmesa, tcl);
-      rmesa->hw.tcl.cmd[TCL_TEXTURE_PROC_CTL] = tpc;
-      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] = vs;
-   }
-}
-
 
 static void update_texturematrix( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
+   GLuint tpc = rmesa->hw.tcl.cmd[TCL_TEXTURE_PROC_CTL];
+   GLuint vs = rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL];
    int unit;
 
    rmesa->TexMatEnabled = 0;
 
    for (unit = 0 ; unit < 2; unit++) {
-      if (ctx->TextureMatrix[unit].type != MATRIX_IDENTITY) {
+      if (!ctx->Texture.Unit[unit]._ReallyEnabled) {
+      }
+      else if (ctx->TextureMatrix[unit].type != MATRIX_IDENTITY) {
 	 GLuint inputshift = RADEON_TEXGEN_0_INPUT_SHIFT + unit*4;
 	 
 	 rmesa->TexMatEnabled |= (RADEON_TEXGEN_TEXMAT_0_ENABLE|
@@ -1970,8 +1947,29 @@ static void update_texturematrix( GLcontext *ctx )
       }
    }
 
-/*     if (lastTexMatEnabled != rmesa->TexMatEnabled) */
-      update_texgen_texmat_enabled( rmesa );
+
+   tpc = (rmesa->TexMatEnabled | rmesa->TexGenEnabled);
+
+   vs &= ~((0xf << RADEON_TCL_TEX_0_OUTPUT_SHIFT) |
+	   (0xf << RADEON_TCL_TEX_1_OUTPUT_SHIFT));
+
+   if (tpc & RADEON_TEXGEN_TEXMAT_0_ENABLE)
+      vs |= RADEON_TCL_TEX_COMPUTED_TEX_0 << RADEON_TCL_TEX_0_OUTPUT_SHIFT;
+   else
+      vs |= RADEON_TCL_TEX_INPUT_TEX_0 << RADEON_TCL_TEX_0_OUTPUT_SHIFT;
+
+   if (tpc & RADEON_TEXGEN_TEXMAT_1_ENABLE)
+      vs |= RADEON_TCL_TEX_COMPUTED_TEX_1 << RADEON_TCL_TEX_1_OUTPUT_SHIFT;
+   else
+      vs |= RADEON_TCL_TEX_INPUT_TEX_1 << RADEON_TCL_TEX_1_OUTPUT_SHIFT;
+
+   if (tpc != rmesa->hw.tcl.cmd[TCL_TEXTURE_PROC_CTL] ||
+       vs != rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL]) {
+      
+      RADEON_STATECHANGE(rmesa, tcl);
+      rmesa->hw.tcl.cmd[TCL_TEXTURE_PROC_CTL] = tpc;
+      rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXSEL] = vs;
+   }
 }
 
 
@@ -1983,7 +1981,7 @@ void radeonValidateState( GLcontext *ctx )
 
    if (new_state & _NEW_TEXTURE) {
       radeonUpdateTextureState( ctx );
-      new_state = rmesa->NewGLState; /* may add TEXTURE_MATRIX */
+      new_state |= rmesa->NewGLState; /* may add TEXTURE_MATRIX */
    }
 
    /* Need an event driven matrix update?
@@ -2009,7 +2007,7 @@ void radeonValidateState( GLcontext *ctx )
       update_light( ctx );
    }
 
-   /* Emit all active clip planes if projection matrix changes.
+   /* emit all active clip planes if projection matrix changes.
     */
    if (new_state & (_NEW_PROJECTION)) {
       if (ctx->Transform._AnyClip) 
