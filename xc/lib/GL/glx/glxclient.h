@@ -119,6 +119,8 @@ struct __DRIdisplayRec {
     /*
     ** Get the number of vertical refreshes since some point in time before
     ** this function was first called (i.e., system start up).
+    ** 
+    ** Added with internal API version "20030317".
     */
     int (*getMSC)( void *priv, int64_t *msc );
 };
@@ -169,6 +171,8 @@ struct __DRIscreenRec {
     /*
     ** Get the number of vertical refreshes since some point in time before
     ** this function was first called (i.e., system start up).
+    ** 
+    ** Added with internal API version "20030317".
     */
     int (*getMSC)( void *priv, int64_t *msc );
 };
@@ -207,6 +211,8 @@ struct __DRIcontextRec {
     /*
     ** Used by drivers that implement the GLX_SGI_swap_control or
     ** GLX_MESA_swap_control extension.
+    ** 
+    ** Added with internal API version "20030317".
     */
     unsigned swap_interval;
 };
@@ -236,6 +242,8 @@ struct __DRIdrawableRec {
 
     /*
     ** Get the number of completed swap buffers for this drawable.
+    ** 
+    ** Added with internal API version "20030317".
     */
     int (*getSBC)(Display *dpy, void *drawablePrivate, int64_t *sbc );
 
@@ -251,6 +259,8 @@ struct __DRIdrawableRec {
     ** the next time (MSC % divisor) is equal to remainder.  If divisor is
     ** zero, the function will return as soon as MSC is greater than or equal
     ** to target_msc.
+    ** 
+    ** Added with internal API version "20030317".
     */
     int (*waitForMSC)( Display * dpy, void *drawablePriv,
 		       int64_t target_msc, int64_t divisor, int64_t remainder,
@@ -262,6 +272,8 @@ struct __DRIdrawableRec {
     ** if that has already passed, waits until (MSC % divisor) is equal
     ** to remainder.  If divisor is zero, the swap will happen as soon as
     ** MSC is greater than or equal to target_msc.
+    ** 
+    ** Added with internal API version "20030317".
     */
     int64_t (*swapBuffersMSC)(Display *dpy, void *drawablePrivate,
 			      int64_t target_msc,
@@ -269,11 +281,15 @@ struct __DRIdrawableRec {
 
     /*
     ** Enable or disable frame usage tracking.
+    ** 
+    ** Added with internal API version "20030317".
     */
     int (*frameTracking)(Display *dpy, void *drawablePrivate, Bool enable);
 
     /*
     ** Retrieve frame usage information.
+    ** 
+    ** Added with internal API version "20030317".
     */
     int (*queryFrameTracking)(Display *dpy, void *drawablePrivate,
 			      int64_t * sbc, int64_t * missedFrames,
@@ -520,8 +536,9 @@ struct __GLXcontextRec {
     __DRIcontext driContext;
 #endif
     
-    /* Added w/GLX API version 20030317.
-     */
+    /*
+    ** Added with internal API version "20030317".
+    */
     GLXFBConfigID  fbconfigID;
 };
 
