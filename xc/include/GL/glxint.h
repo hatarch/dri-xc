@@ -27,8 +27,34 @@
 #include <X11/Xdefs.h>
 
 typedef struct __GLXvisualConfigRec __GLXvisualConfig;
+typedef struct __GLXFBConfigRec __GLXFBConfig;
 
 struct __GLXvisualConfigRec {
+    VisualID vid;
+    int class;
+    Bool rgba;
+    int redSize, greenSize, blueSize, alphaSize;
+    unsigned long redMask, greenMask, blueMask, alphaMask;
+    int accumRedSize, accumGreenSize, accumBlueSize, accumAlphaSize;
+    Bool doubleBuffer;
+    Bool stereo;
+    int bufferSize;
+    int depthSize;
+    int stencilSize;
+    int auxBuffers;
+    int level;
+
+    /* EXT_visual_rating / GLX 1.2 */
+    int visualRating;
+
+    /* EXT_visual_info / GLX 1.2 */
+    int transparentPixel;
+				/*    colors are floats scaled to ints */
+    int transparentRed, transparentGreen, transparentBlue, transparentAlpha;
+    int transparentIndex;
+};
+
+struct __GLXFBConfigRec {
     VisualID vid;
     int class;
     Bool rgba;

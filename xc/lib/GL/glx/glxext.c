@@ -145,6 +145,8 @@ int __glXDebug = 0;
 */
 int __glXCloseDisplay(Display *dpy, XExtCodes *codes);
 
+static GLboolean FillInVisuals( __GLXscreenConfigs * psc );
+
 /************************************************************************/
 
 /* Extension required boiler plate */
@@ -222,6 +224,13 @@ static void FreeScreenConfigs(__GLXdisplayPrivate *priv)
 	    Xfree((char*) psc->configs);
 	    if(psc->effectiveGLXexts)
 		Xfree(psc->effectiveGLXexts);
+
+	    if ( psc->old_configs != NULL ) {
+		Xfree( psc->old_configs );
+		psc->old_configs = NULL;
+		psc->numOldConfigs = 0;
+	    }
+
 	    psc->configs = 0;	/* NOTE: just for paranoia */
 	}
 
@@ -306,8 +315,53 @@ static Bool QueryVersion(Display *dpy, int opcode, int *major, int *minor)
 }
 
 
+static GLboolean
+FillInVisuals( __GLXscreenConfigs * psc )
+{
+    int glx_visual_count;
+    int i;
+
+
+    glx_visual_count = 0;
+    for ( i = 0 ; i < psc->numConfigs ; i++ ) {
+	if ( (psc->configs[i].vid != GLX_DONT_CARE)
+	     && (psc->configs[i].sampleBuffers == 0)
+	     && (psc->configs[i].samples == 0)
+	     && (psc->configs[i].drawableType == GLX_WINDOW_BIT)
+	     && ((psc->configs[i].xRenderable == GL_TRUE)
+		 || (psc->configs[i].xRenderable == GLX_DONT_CARE)) ) {
+	    glx_visual_count++;
+	}
+    }
+
+    psc->old_configs = (__GLXvisualConfig *)
+	Xmalloc( sizeof( __GLXvisualConfig ) * glx_visual_count );
+    if ( psc->old_configs == NULL ) {
+	return GL_FALSE;
+    }
+
+    glx_visual_count = 0;
+    for ( i = 0 ; i < psc->numConfigs ; i++ ) {
+	if ( (psc->configs[i].vid != GLX_DONT_CARE)
+	     && (psc->configs[i].sampleBuffers == 0)
+	     && (psc->configs[i].samples == 0)
+	     && (psc->configs[i].drawableType == GLX_WINDOW_BIT)
+	     && ((psc->configs[i].xRenderable == GL_TRUE)
+		 || (psc->configs[i].xRenderable == GLX_DONT_CARE)) ) {
+	    (void) memcpy( & psc->old_configs[glx_visual_count],
+			   & psc->configs[i],
+			   sizeof( __GLXvisualConfig ) );
+	    glx_visual_count++;
+	}
+    }
+
+    psc->numOldConfigs = glx_visual_count;
+    return GL_TRUE;
+}
+
+
 void 
-__glXInitializeVisualConfigFromTags( __GLXvisualConfig *config, int count, 
+__glXInitializeVisualConfigFromTags( __GLXFBConfig *config, int count, 
 				     const INT32 *bp, Bool tagged_only,
 				     Bool two_part_tags )
 {
@@ -561,7 +615,7 @@ static Bool AllocAndFetchScreenConfigs(Display *dpy, __GLXdisplayPrivate *priv)
     xGLXGetFBConfigsSGIXReq *sgi_req;
     xGLXGetVisualConfigsReply reply;
     __GLXscreenConfigs *psc;
-    __GLXvisualConfig *config;
+    __GLXFBConfig *config;
     GLint i, j, nprops, screens;
     INT32 buf[__GLX_TOTAL_CONFIG], *props;
     unsigned supported_request = 0;
@@ -671,8 +725,8 @@ static Bool AllocAndFetchScreenConfigs(Display *dpy, __GLXdisplayPrivate *priv)
 	}
 
 	/* Allocate memory for our config structure */
-	psc->configs = (__GLXvisualConfig*)
-	    Xmalloc(reply.numVisuals * sizeof(__GLXvisualConfig));
+	psc->configs = (__GLXFBConfig*)
+	    Xmalloc(reply.numVisuals * sizeof(__GLXFBConfig));
 	psc->numConfigs = reply.numVisuals;
 	if (!psc->configs) {
 	    FreeScreenConfigs(priv);
@@ -714,10 +768,17 @@ static Bool AllocAndFetchScreenConfigs(Display *dpy, __GLXdisplayPrivate *priv)
 	    if (driver && driver->registerExtensionsFunc)
 		(*driver->registerExtensionsFunc)();
 	    /* screen initialization (bootstrap the driver) */
+
+	    if ( (psc->old_configs == NULL)
+		 && !FillInVisuals(psc) ) {
+		FreeScreenConfigs(priv);
+		return GL_FALSE;
+	    }
+			
 	    psc->driScreen.private =
 		(*(priv->driDisplay.createScreen[i]))(dpy, i, &psc->driScreen,
-						 psc->numConfigs,
-						 psc->configs);
+						 psc->numOldConfigs,
+						 psc->old_configs);
 	}
 #endif
     }

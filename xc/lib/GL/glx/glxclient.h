@@ -138,7 +138,7 @@ struct __DRIscreenRec {
     ** context dependent methods.
     */
     void *(*createContext)(Display *dpy, XVisualInfo *vis, void *sharedPrivate,
-			   __DRIcontext *pctx, __GLXvisualConfig * fbconfig);
+			   __DRIcontext *pctx, __GLXFBConfig * fbconfig);
 
     /*
     ** Method to create the private DRI drawable data and initialize the
@@ -565,8 +565,11 @@ extern void __glFreeAttributeState(__GLXcontext *);
 ** a pointer to the config data for that screen (if the screen supports GL).
 */
 typedef struct __GLXscreenConfigsRec {
-    __GLXvisualConfig *configs;
+    __GLXFBConfig *configs;
     int numConfigs;
+    __GLXvisualConfig * old_configs;
+    int numOldConfigs;
+
     const char *serverGLXexts;
     char *effectiveGLXexts;
 
@@ -746,7 +749,7 @@ extern void _XSend(Display*, const void*, long);
 #endif
 
 
-extern void __glXInitializeVisualConfigFromTags( __GLXvisualConfig *config,
+extern void __glXInitializeVisualConfigFromTags( __GLXFBConfig *config,
     int count, const INT32 *bp, Bool tagged_only, Bool two_part_tags );
 
 extern char *__glXInternalQueryServerString( Display *dpy, int opcode,
