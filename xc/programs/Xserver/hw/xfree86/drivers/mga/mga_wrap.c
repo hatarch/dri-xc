@@ -112,12 +112,14 @@ static void MGABlockHandler(int screenNum,
       XF86DRIClipRectPtr boxes = (XF86DRIClipRectPtr)sa->exported_boxes;
       WindowPtr window = LookupIDByType( sa->req_drawable, RT_WINDOW );
 
+   if (0)
       ErrorF("Trying to update req_drawable: %d (exp %d), stamp %d/%d\n", 
 	     sa->req_drawable, sa->exported_drawable);
 
       sa->exported_drawable = 0;
 
       if (!window) {
+   if (0)
 	 ErrorF("Couldn't retreive window\n");
 	 sa->req_drawable = 0;
 	 goto finished;
@@ -137,6 +139,7 @@ static void MGABlockHandler(int screenNum,
 			       &sa->exported_nback, 
 			       &backboxes ))
       {
+   if (0)
 	 ErrorF("Couldn't get DRI info\n");
 	 sa->req_drawable = 0;
 	 goto finished;
@@ -183,7 +186,6 @@ static void MGABlockHandler(int screenNum,
  */
 void MGADRIWrapFunctions(ScreenPtr pScreen, DRIInfoPtr pDRIInfo)
 {
-   return;
    pDRIInfo->wrap.BlockHandler = MGABlockHandler;   
    pDRIInfo->wrap.ValidateTree = NULL;
    pDRIInfo->wrap.PostValidateTree = NULL;
