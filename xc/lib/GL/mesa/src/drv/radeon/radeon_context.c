@@ -76,25 +76,21 @@ int RADEON_DEBUG = (0);
 const char __driConfigOptions[] =
 DRI_CONF_BEGIN
     DRI_CONF_SECTION_DEBUG
-        DRI_CONF_DEBUG_DMA(false)
-        DRI_CONF_PERFORMANCE_BOXES(false)
+        DRI_CONF_DEBUG_DMA(false) /* not implemented */
+        DRI_CONF_PERFORMANCE_BOXES(false) /* doesn't really work */
         DRI_CONF_NO_RAST(false)
     DRI_CONF_SECTION_END
     DRI_CONF_SECTION_TEXTURE
-        DRI_CONF_PREFERRED_BPT(0,"0,16,32")
+        DRI_CONF_PREFERRED_BPT(0,"0,16,32") /* not implemented */
     DRI_CONF_SECTION_END
     DRI_CONF_SECTION_PERFORMANCE
-        DRI_CONF_USE_TCL(true)
-        DRI_CONF_FORCE_TCL(false)
-        DRI_CONF_USE_VTXFMT(true)
-        DRI_CONF_USE_CODEGEN(true)
-        DRI_CONF_USE_IRQS(true)
-        DRI_CONF_USE_USLEEPS(true)
+        DRI_CONF_TCL_MODE(DRI_CONF_TCL_CODEGEN)
+        DRI_CONF_FTHROTTLE_MODE(DRI_CONF_FTHROTTLE_IRQS)
         DRI_CONF_SYNC_REFRESH(false)
         DRI_CONF_THROTTLE_REFRESH(false)
     DRI_CONF_SECTION_END
 DRI_CONF_END;
-const GLuint __driNConfigOptions = 12;
+const GLuint __driNConfigOptions = 8;
 
 /* Return the width and height of the given buffer.
  */
@@ -261,6 +257,7 @@ radeonCreateContext( const __GLcontextModes *glVisual,
    radeonContextPtr rmesa;
    GLcontext *ctx, *shareCtx;
    int i;
+   int tcl_mode, fthrottle_mode;
 
    assert(glVisual);
    assert(driContextPriv);
@@ -424,12 +421,13 @@ radeonCreateContext( const __GLcontextModes *glVisual,
    radeonInitState( rmesa );
    radeonInitSwtcl( ctx );
 
+   fthrottle_mode = driQueryOptioni(&rmesa->optionCache, "fthrottle_mode");
    rmesa->iw.irq_seq = -1;
    rmesa->irqsEmitted = 0;
    rmesa->do_irqs = (rmesa->radeonScreen->irq &&
-		     driQueryOptionb(&rmesa->optionCache, "use_irqs"));
+		     fthrottle_mode == DRI_CONF_FTHROTTLE_IRQS);
 
-   rmesa->do_usleeps = driQueryOptionb(&rmesa->optionCache, "use_usleeps");
+   rmesa->do_usleeps = (fthrottle_mode == DRI_CONF_FTHROTTLE_USLEEPS);
 
    rmesa->vblank_flags = (rmesa->do_irqs)
        ? driGetDefaultVBlankFlags(&rmesa->optionCache) : VBLANK_FLAG_NO_IRQ;
@@ -447,14 +445,15 @@ radeonCreateContext( const __GLcontextModes *glVisual,
 				       debug_control );
 #endif
 
+   tcl_mode = driQueryOptioni(&rmesa->optionCache, "tcl_mode");
    if (driQueryOptionb(&rmesa->optionCache, "no_rast")) {
       fprintf(stderr, "disabling 3D acceleration\n");
       FALLBACK(rmesa, RADEON_FALLBACK_DISABLE, 1); 
-   } else if (driQueryOptionb(&rmesa->optionCache, "force_tcl")) {
+   }/* else if (driQueryOptionb(&rmesa->optionCache, "force_tcl")) {
       fprintf(stderr, "Enabling TCL support...  this will probably crash\n");
       fprintf(stderr, "         your card if it isn't capable of TCL!\n");
       rmesa->radeonScreen->chipset |= RADEON_CHIPSET_TCL;
-   } else if (!driQueryOptionb(&rmesa->optionCache, "use_tcl") ||
+   }*/ else if (tcl_mode == DRI_CONF_TCL_SW ||
 	      rmesa->dri.drmMinor < 3 ||
 	      !(rmesa->radeonScreen->chipset & RADEON_CHIPSET_TCL)) {
       rmesa->radeonScreen->chipset &= ~RADEON_CHIPSET_TCL;
@@ -463,8 +462,8 @@ radeonCreateContext( const __GLcontextModes *glVisual,
    }
 
    if (rmesa->radeonScreen->chipset & RADEON_CHIPSET_TCL) {
-      if (driQueryOptionb(&rmesa->optionCache, "use_vtxfmt"))
-	 radeonVtxfmtInit( ctx );
+      if (tcl_mode >= DRI_CONF_TCL_VTXFMT)
+	 radeonVtxfmtInit( ctx, tcl_mode >= DRI_CONF_TCL_CODEGEN );
 
       _tnl_need_dlist_norm_lengths( ctx, GL_FALSE );
    }
