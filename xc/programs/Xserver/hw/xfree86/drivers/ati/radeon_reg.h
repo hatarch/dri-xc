@@ -1123,10 +1123,10 @@
 #       define RADEON_LOD_BIAS_SHIFT                       8
 #       define RADEON_MAX_MIP_LEVEL_MASK                   (0x0f << 16)
 #       define RADEON_MAX_MIP_LEVEL_SHIFT                  16
-#	define RADEON_YUV_TO_RGB                           (1  << 20)
-#	define RADEON_YUV_TEMPERATURE_COOL                 (0  << 21)
-#	define RADEON_YUV_TEMPERATURE_HOT                  (1  << 21)
-#	define RADEON_YUV_TEMPERATURE_MASK                 (1  << 21)
+#       define RADEON_YUV_TO_RGB                           (1  << 20)
+#       define RADEON_YUV_TEMPERATURE_COOL                 (0  << 21)
+#       define RADEON_YUV_TEMPERATURE_HOT                  (1  << 21)
+#       define RADEON_YUV_TEMPERATURE_MASK                 (1  << 21)
 #       define RADEON_WRAPEN_S                             (1  << 22)
 #       define RADEON_CLAMP_S_WRAP                         (0  << 23)
 #       define RADEON_CLAMP_S_MIRROR                       (1  << 23)
@@ -1192,20 +1192,20 @@
 #define RADEON_PP_CUBIC_FACES_2             0x1d2c
 #       define RADEON_FACE_WIDTH_1_SHIFT          0
 #       define RADEON_FACE_HEIGHT_1_SHIFT         4
-#       define RADEON_FACE_WIDTH_1_MASK           0xf << 0)
-#       define RADEON_FACE_HEIGHT_1_MASK          0xf << 4)
+#       define RADEON_FACE_WIDTH_1_MASK           (0xf << 0)
+#       define RADEON_FACE_HEIGHT_1_MASK          (0xf << 4)
 #       define RADEON_FACE_WIDTH_2_SHIFT          8
-#       define RADEON_FACE_HEIGHT_2_SHIFT         2
-#       define RADEON_FACE_WIDTH_2_MASK           0xf << 8)
-#       define RADEON_FACE_HEIGHT_2_MASK          0xf << 12)
-#       define RADEON_FACE_WIDTH_3_SHIFT          6
-#       define RADEON_FACE_HEIGHT_3_SHIFT         0
-#       define RADEON_FACE_WIDTH_3_MASK           0xf << 16)
-#       define RADEON_FACE_HEIGHT_3_MASK          0xf << 20)
-#       define RADEON_FACE_WIDTH_4_SHIFT          4
-#       define RADEON_FACE_HEIGHT_4_SHIFT         8
-#       define RADEON_FACE_WIDTH_4_MASK           0xf << 24)
-#       define RADEON_FACE_HEIGHT_4_MASK          0xf << 28)
+#       define RADEON_FACE_HEIGHT_2_SHIFT         12
+#       define RADEON_FACE_WIDTH_2_MASK           (0xf << 8)
+#       define RADEON_FACE_HEIGHT_2_MASK          (0xf << 12)
+#       define RADEON_FACE_WIDTH_3_SHIFT          16
+#       define RADEON_FACE_HEIGHT_3_SHIFT         20
+#       define RADEON_FACE_WIDTH_3_MASK           (0xf << 16)
+#       define RADEON_FACE_HEIGHT_3_MASK          (0xf << 20)
+#       define RADEON_FACE_WIDTH_4_SHIFT          24
+#       define RADEON_FACE_HEIGHT_4_SHIFT         28
+#       define RADEON_FACE_WIDTH_4_MASK           (0xf << 24)
+#       define RADEON_FACE_HEIGHT_4_MASK          (0xf << 28)
 
 #define RADEON_PP_TXOFFSET_0                0x1c5c
 #define RADEON_PP_TXOFFSET_1                0x1c74
