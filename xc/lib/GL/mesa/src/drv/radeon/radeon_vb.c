@@ -474,26 +474,6 @@ void radeonChooseVertexState( GLcontext *ctx )
       rmesa->vertex_format = setup_tab[ind].vertex_format;
       rmesa->vertex_size = setup_tab[ind].vertex_size;
       rmesa->vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
-
-#if 0
-      switch ( rmesa->vertex_format ) {
-      case TINY_VERTEX_FORMAT:
-	 rmesa->imm.flush_tab = radeon_flush_tab_tiny;
-	 break;
-      case NOTEX_VERTEX_FORMAT:
-	 rmesa->imm.flush_tab = radeon_flush_tab_notex;
-	 break;
-      case TEX0_VERTEX_FORMAT:
-	 rmesa->imm.flush_tab = radeon_flush_tab_tex0;
-	 break;
-      case TEX1_VERTEX_FORMAT:
-	 rmesa->imm.flush_tab = radeon_flush_tab_tex1;
-	 break;
-      default:
-	 fprintf( stderr, "this is a hack...\n" );
-	 exit( 1 );
-      }
-#endif
    }
 }
 

@@ -119,6 +119,9 @@ static void emit_state( radeonContextPtr rmesa,
    if ( dirty & RADEON_UPLOAD_CONTEXT )
       memcpy( &dest->context, &state->hw.context, sizeof(dest->context) );
 
+   if ( dirty & RADEON_UPLOAD_VERTFMT )
+      memcpy( &dest->vertex, &state->hw.vertex, sizeof(dest->vertex) );
+
    if ( dirty & RADEON_UPLOAD_LINE )
       memcpy( &dest->line, &state->hw.line, sizeof(dest->line) );
 
@@ -185,9 +188,10 @@ static void emit_prim( radeonContextPtr rmesa )
    rmesa->dma.last = rmesa->dma.low;
 
 
-/*     fprintf(stderr, "emit_prim %d hwprim 0x%x %d..%d %d verts stateidx %x\n", */
+/*     fprintf(stderr, "emit_prim %d hwprim 0x%x vfmt 0x%x %d..%d %d verts stateidx %x\n", */
 /*  	   prim, */
 /*  	   rmesa->store.prim[prim].prim, */
+/*  	   rmesa->store.prim[prim].vc_format, */
 /*  	   rmesa->store.prim[prim].start, */
 /*  	   rmesa->store.prim[prim].finish, */
 /*  	   rmesa->store.prim[prim].numverts, */
@@ -209,8 +213,7 @@ static void emit_prim( radeonContextPtr rmesa )
 
       emit_state( rmesa, &rmesa->store.state[state], dirty );
 /*        fprintf(stderr, "emit state %d, dirty %x rmesa->dirty %x\n", */
-/*  	      state, dirty, rmesa->dirty ); */
-
+/*  	      state, dirty, rmesa->state.hw.dirty ); */
       rmesa->store.prim[prim].stateidx = state;
       rmesa->store.state[state].dirty = rmesa->state.hw.dirty;	/* override */
       rmesa->store.texture[0][state] = rmesa->state.texture.unit[0].texobj;
