@@ -2984,20 +2984,17 @@ static Bool RADEONPreInitDRI(ScrnInfoPtr pScrn)
     } else if (!xf86LoadSubModule(pScrn, "shadowfb")) {
 	info->allowPageFlip = 0;
 	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		   "Couldn't load shadowfb module: disabling page flipping\n");
+		   "Couldn't load shadowfb module:\n");
     } else {
 	xf86LoaderReqSymLists(driShadowFBSymbols, NULL);
 
-	if ((info->allowPageFlip = xf86ReturnOptValBool(info->Options,
-							OPTION_PAGE_FLIP,
-							FALSE))) {
-	    xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		       "Page flipping enabled\n");
-	} else {
-	    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
-		       "Disabling page flipping\n");
-	}
+	info->allowPageFlip = xf86ReturnOptValBool(info->Options,
+						   OPTION_PAGE_FLIP,
+						   FALSE);
     }
+
+    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Page flipping %sabled\n",
+					info->allowPageFlip ? "en" : "dis");
 
     return TRUE;
 }
