@@ -401,10 +401,21 @@ Bool dmxCloseScreen(int index, ScreenPtr pScreen)
 
     DMX_UNWRAP(SaveScreen, dmxScreen, pScreen);
 
+    /* Free resources allocated during initialization (in dmxinit.c) */
+    for (i = 0; i < dmxScreen->numDefColormaps; i++)
+	XFreeColormap(dmxScreen->display, dmxScreen->defColormaps[i]);
+    xfree(dmxScreen->defColormaps);
+
+    XFree(dmxScreen->visuals);
+    XFree(dmxScreen->depths);
+    XFree(dmxScreen->pixmapFormats);
+
     XSync(dmxScreen->display, False);
 
-    if (dmxScreen->display) XCloseDisplay(dmxScreen->display);
-    dmxScreen->display = NULL;
+    if (dmxScreen->display) {
+	XCloseDisplay(dmxScreen->display);
+	dmxScreen->display = NULL;
+    }
 
     DMX_UNWRAP(CloseScreen, dmxScreen, pScreen);
     return pScreen->CloseScreen(index, pScreen);
