@@ -30,6 +30,7 @@
 #include "atistruct.h"
 #include "ativga.h"
 #include "atividmem.h"
+#include "atichip.h"
 
 #include "xf86.h"
 
