@@ -414,7 +414,7 @@ void gl_build_immediate_pipeline( GLcontext *ctx )
       gl_print_pipeline( ctx, elt ); 
 }
    
-#define INTERESTED ~(NEW_DRIVER_STATE|NEW_CLIENT_STATE|NEW_TEXTURE_ENABLE)
+#define INTERESTED ~(NEW_DRIVER_STATE|NEW_CLIENT_STATE)
 
 void gl_update_pipelines( GLcontext *ctx )
 {
@@ -489,7 +489,7 @@ void gl_run_pipeline( struct vertex_buffer *VB )
 
    START_FAST_MATH(x);
    
-   for ( VB->Culled = 0; *stages && !VB->Culled ; stages++ ) 
+   for ( VB->Culled = 0; *stages && !VB->Culled ; stages++ )
       (*stages)->run( VB );
       
    END_FAST_MATH(x);
