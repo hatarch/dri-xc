@@ -644,13 +644,6 @@ write_R8G8B8_pixels(const GLcontext * ctx,
                     GLuint n, const GLint x[], const GLint y[],
                     CONST GLubyte rgba[][4], const GLubyte mask[])
 {
-#if 00
-    GLuint i;
-    for (i = 0; i < n; i++) {
-        write_R8G8B8_rgba_span(ctx, 1, x[i], y[i], rgba + i, mask + i);
-    }
-
-#else
     fxMesaContext fxMesa = FX_CONTEXT(ctx);
     GrLfbWriteMode_t mode;
     GrLfbInfo_t info;
@@ -703,7 +696,6 @@ write_R8G8B8_pixels(const GLcontext * ctx,
         grLfbUnlock(GR_LFB_WRITE_ONLY, fxMesa->currentFB);
     }
     END_BOARD_LOCK(fxMesa);
-#endif
 }
 
 
@@ -712,6 +704,7 @@ write_R8G8B8_mono_pixels(const GLcontext * ctx,
                          GLuint n, const GLint x[], const GLint y[],
                          const GLubyte mask[])
 {
+    printf("write_r8g8b8_mono_pixels\n");
 }
 
 
@@ -912,8 +905,8 @@ read_R8G8B8A8_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
             for (i = 0; i < n; i++) {
                 const GLuint p = src32[i];
                 rgba[i][0] = (p >> 16) & 0xff;
-                rgba[i][1] = (p >> 8) & 0xff;
-                rgba[i][2] = (p >> 0) & 0xff;
+                rgba[i][1] = (p >>  8) & 0xff;
+                rgba[i][2] = (p >>  0) & 0xff;
                 rgba[i][3] = (p >> 24) & 0xff;
             }
         }
@@ -924,10 +917,10 @@ read_R8G8B8A8_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
                 + (winY - y) * srcStride + (winX + x);
             GLuint i;
             for (i = 0; i < n; i++) {
-                GLuint p = src32[i];
+                const GLuint p = src32[i];
                 rgba[i][0] = (p >> 16) & 0xff;
-                rgba[i][1] = (p >> 8) & 0xff;
-                rgba[i][2] = (p >> 0) & 0xff;
+                rgba[i][1] = (p >>  8) & 0xff;
+                rgba[i][2] = (p >>  0) & 0xff;
                 rgba[i][3] = (p >> 24) & 0xff;
             }
         }

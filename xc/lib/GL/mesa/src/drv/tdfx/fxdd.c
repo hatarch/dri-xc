@@ -544,11 +544,12 @@ bitmap_R5G6B5(GLcontext * ctx, GLint px, GLint py,
         GLint g = (GLint) (ctx->Current.RasterColor[1] * 255.0f);
         GLint b = (GLint) (ctx->Current.RasterColor[2] * 255.0f);
         /*GLint a = (GLint)(ctx->Current.RasterColor[3]*255.0f); */
-        if (fxMesa->bgrOrder)
+        if (fxMesa->bgrOrder) {
             color = (FxU16)
                 (((FxU16) 0xf8 & b) << (11 - 3)) |
                 (((FxU16) 0xfc & g) << (5 - 3 + 1)) |
                 (((FxU16) 0xf8 & r) >> 3);
+        }
         else
             color = (FxU16)
                 (((FxU16) 0xf8 & r) << (11 - 3)) |
@@ -657,8 +658,6 @@ bitmap_R8G8B8A8(GLcontext * ctx, GLint px, GLint py,
 {
     fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
     GrLfbInfo_t info;
-    GrLfbWriteMode_t mode;
-    /*FxU16 color; */
     GLuint color;
     const struct gl_pixelstore_attrib *finalUnpack;
     struct gl_pixelstore_attrib scissoredUnpack;
@@ -720,21 +719,13 @@ bitmap_R8G8B8A8(GLcontext * ctx, GLint px, GLint py,
         GLint g = (GLint) (ctx->Current.RasterColor[1] * 255.0f);
         GLint b = (GLint) (ctx->Current.RasterColor[2] * 255.0f);
         GLint a = (GLint) (ctx->Current.RasterColor[3] * 255.0f);
-        if (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT)
-            color = PACK_BGRA32(r, g, b, a);
-        else
-            color = PACK_RGBA32(r, g, b, a);
+        color = PACK_BGRA32(r, g, b, a);
     }
-
-    if (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT)
-        mode = GR_LFBWRITEMODE_8888;
-    else
-        mode = GR_LFBWRITEMODE_888;
 
     info.size = sizeof(info);
     if (!FX_grLfbLock(fxMesa, GR_LFB_WRITE_ONLY,
-                      fxMesa->currentFB,
-                      mode, GR_ORIGIN_UPPER_LEFT, FXFALSE, &info)) {
+                      fxMesa->currentFB, GR_LFBWRITEMODE_8888,
+                      GR_ORIGIN_UPPER_LEFT, FXFALSE, &info)) {
 #ifndef FX_SILENT
         fprintf(stderr, "fx Driver: error locking the linear frame buffer\n");
 #endif
@@ -1180,8 +1171,14 @@ fxDDInitFxMesaContext(fxMesaContext fxMesa)
     FX_grLfbWriteColorFormat(fxMesa, GR_COLORFORMAT_ABGR);
 
     fxMesa->textureAlign = FX_grGetInteger(fxMesa, FX_TEXTURE_ALIGN);
-    fxMesa->glCtx->Const.MaxTextureLevels = 9;
-    fxMesa->glCtx->Const.MaxTextureSize = 256;
+    if (fxMesa->isNapalm) {
+       fxMesa->glCtx->Const.MaxTextureLevels = 12;
+       fxMesa->glCtx->Const.MaxTextureSize = 2048;
+    }
+    else {
+       fxMesa->glCtx->Const.MaxTextureLevels = 9;
+       fxMesa->glCtx->Const.MaxTextureSize = 256;
+    }
     fxMesa->glCtx->Const.MaxTextureUnits = fxMesa->emulateTwoTMUs ? 2 : 1;
     fxMesa->glCtx->NewState |= NEW_DRVSTATE1;
     fxMesa->new_state = NEW_ALL;

@@ -509,6 +509,7 @@ struct tfxMesaContext
     GLboolean haveAlphaBuffer;
     GLboolean haveHwStencil;
     GLboolean haveGlobalPaletteTexture;
+    GLboolean isNapalm;
     GLint swapInterval;
     GLint maxPendingSwapBuffers;
 
@@ -643,15 +644,16 @@ extern void fxTMMoveInTM(fxMesaContext, struct gl_texture_object *, GLint);
 extern void fxTMMoveOutTM(fxMesaContext, struct gl_texture_object *);
 #define fxTMMoveOutTM_NoLock fxTMMoveOutTM
 extern void fxTMFreeTexture(fxMesaContext, struct gl_texture_object *);
-extern void fxTMReloadMipMapLevel(fxMesaContext, struct gl_texture_object *,
+extern void fxTMReloadMipMapLevel(GLcontext *, struct gl_texture_object *,
                                   GLint);
-extern void fxTMReloadSubMipMapLevel(fxMesaContext,
+extern void fxTMReloadSubMipMapLevel(GLcontext *,
                                      struct gl_texture_object *, GLint, GLint,
                                      GLint);
 
-extern void fxTexGetFormat(GLenum, GrTextureFormat_t *, GLint *);
-extern int fxTexGetInfo(int, int, GrLOD_t *, GrAspectRatio_t *,
-                        float *, float *, int *, int *, int *, int *);
+extern void fxTexGetFormat(GLenum, GrTextureFormat_t *, GLint *, GLboolean);
+extern void fxTexGetInfo(const GLcontext *, int, int, GrLOD_t *,
+                         GrAspectRatio_t *,
+                         float *, float *, int *, int *, int *, int *);
 
 extern void fxDDScissor(GLcontext * ctx,
                         GLint x, GLint y, GLsizei w, GLsizei h);

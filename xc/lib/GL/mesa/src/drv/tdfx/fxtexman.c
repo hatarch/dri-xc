@@ -119,8 +119,7 @@ fxTMNewRangeNode(fxMesaContext fxMesa, FxU32 start, FxU32 end)
     else {
         if (!(result = MALLOC(sizeof(MemRange)))) {
             fprintf(stderr, "fxDriver: out of memory!\n");
-            fxCloseHardware();
-            exit(-1);
+            return 0;
         }
     }
     result->startAddr = start;
@@ -487,24 +486,23 @@ fxTMMoveInTM(fxMesaContext fxMesa, struct gl_texture_object *tObj,
 
 
 void
-fxTMReloadMipMapLevel(fxMesaContext fxMesa, struct gl_texture_object *tObj,
+fxTMReloadMipMapLevel(GLcontext *ctx, struct gl_texture_object *tObj,
                       GLint level)
 {
+    fxMesaContext fxMesa = FX_CONTEXT(ctx);
     tfxTexInfo *ti = fxTMGetTexInfo(tObj);
     GrLOD_t lodlevel;
     GLint tmu;
 
     if (!ti->validated) {
-        fprintf(stderr,
-                "fx Driver: internal error in fxTMReloadMipMapLevel() -> not validated\n");
-        fxCloseHardware();
-        exit(-1);
+        gl_problem(ctx, "internal error in fxTMReloadMipMapLevel() -> not validated\n");
+        return;
     }
 
     tmu = (int) ti->whichTMU;
     fxTMMoveInTM(fxMesa, tObj, tmu);
 
-    fxTexGetInfo(ti->mipmapLevel[0].width, ti->mipmapLevel[0].height,
+    fxTexGetInfo(ctx, ti->mipmapLevel[0].width, ti->mipmapLevel[0].height,
                  &lodlevel, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
 
 #ifdef FX_GLIDE3
@@ -567,32 +565,30 @@ fxTMReloadMipMapLevel(fxMesaContext fxMesa, struct gl_texture_object *tObj,
         fprintf(stderr,
                 "fx Driver: internal error in fxTMReloadMipMapLevel() -> wrong tmu (%d)\n",
                 tmu);
-        fxCloseHardware();
-        exit(-1);
+        break;
     }
 }
 
 void
-fxTMReloadSubMipMapLevel(fxMesaContext fxMesa,
+fxTMReloadSubMipMapLevel(GLcontext *ctx,
                          struct gl_texture_object *tObj,
                          GLint level, GLint yoffset, GLint height)
 {
+    fxMesaContext fxMesa = FX_CONTEXT(ctx);
     tfxTexInfo *ti = fxTMGetTexInfo(tObj);
     GrLOD_t lodlevel;
     unsigned short *data;
     GLint tmu;
 
     if (!ti->validated) {
-        fprintf(stderr,
-                "fx Driver: internal error in fxTMReloadSubMipMapLevel() -> not validated\n");
-        fxCloseHardware();
-        exit(-1);
+       gl_problem(ctx, "fx Driver: internal error in fxTMReloadSubMipMapLevel() -> not validated\n");
+       return;
     }
 
     tmu = (int) ti->whichTMU;
     fxTMMoveInTM(fxMesa, tObj, tmu);
 
-    fxTexGetInfo(ti->mipmapLevel[0].width, ti->mipmapLevel[0].height,
+    fxTexGetInfo(ctx, ti->mipmapLevel[0].width, ti->mipmapLevel[0].height,
                  &lodlevel, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
 
     data = ti->mipmapLevel[level].data +
@@ -658,8 +654,7 @@ fxTMReloadSubMipMapLevel(fxMesaContext fxMesa,
         fprintf(stderr,
                 "fx Driver: internal error in fxTMReloadSubMipMapLevel() -> wrong tmu (%d)\n",
                 tmu);
-        fxCloseHardware();
-        exit(-1);
+        return;
     }
 }
 
@@ -688,8 +683,7 @@ fxTMMoveOutTM(fxMesaContext fxMesa, struct gl_texture_object *tObj)
         break;
     default:
         fprintf(stderr, "fx Driver: internal error in fxTMMoveOutTM()\n");
-        fxCloseHardware();
-        exit(-1);
+        return;
     }
 
     ti->isInTM = GL_FALSE;

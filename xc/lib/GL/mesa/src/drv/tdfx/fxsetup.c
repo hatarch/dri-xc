@@ -62,6 +62,7 @@ static GLboolean fxMultipassTexture(struct vertex_buffer *, GLuint);
 static void
 fxTexValidate(GLcontext * ctx, struct gl_texture_object *tObj)
 {
+    fxMesaContext fxMesa = FX_CONTEXT(ctx);
     tfxTexInfo *ti = fxTMGetTexInfo(tObj);
     GLint minl, maxl;
 
@@ -81,21 +82,21 @@ fxTexValidate(GLcontext * ctx, struct gl_texture_object *tObj)
     minl = ti->minLevel = tObj->BaseLevel;
     maxl = ti->maxLevel = MIN2(tObj->MaxLevel, tObj->Image[0]->MaxLog2);
 
-    fxTexGetInfo(tObj->Image[minl]->Width, tObj->Image[minl]->Height,
+    fxTexGetInfo(ctx, tObj->Image[minl]->Width, tObj->Image[minl]->Height,
                  &(FX_largeLodLog2(ti->info)),
                  &(FX_aspectRatioLog2(ti->info)), &(ti->sScale),
                  &(ti->tScale), &(ti->int_sScale), &(ti->int_tScale), NULL,
                  NULL);
 
     if ((tObj->MinFilter != GL_NEAREST) && (tObj->MinFilter != GL_LINEAR))
-        fxTexGetInfo(tObj->Image[maxl]->Width, tObj->Image[maxl]->Height,
+        fxTexGetInfo(ctx, tObj->Image[maxl]->Width, tObj->Image[maxl]->Height,
                      &(FX_smallLodLog2(ti->info)), NULL,
                      NULL, NULL, NULL, NULL, NULL, NULL);
     else
         FX_smallLodLog2(ti->info) = FX_largeLodLog2(ti->info);
 
     fxTexGetFormat(tObj->Image[minl]->IntFormat, &(ti->info.format),
-                   &(ti->baseLevelInternalFormat));
+                   &(ti->baseLevelInternalFormat), fxMesa->haveHwStencil);
 
     switch (tObj->WrapS) {
     case GL_CLAMP_TO_EDGE:

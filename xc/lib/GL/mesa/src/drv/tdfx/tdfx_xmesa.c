@@ -42,6 +42,12 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "vbxform.h"
 
 
+/* including xf86PciInfo.h causes a bunch of errors */
+#ifndef PCI_CHIP_VOODOO5
+#define PCI_CHIP_VOODOO5	0x0009
+#endif
+
+
 
 GLboolean
 XMesaInitDriver(__DRIscreenPrivate * sPriv)
@@ -149,8 +155,10 @@ XMesaCreateContext(Display * dpy, GLvisual * mesaVis,
     cPriv->hHWContext = driContextPriv->hHWContext;
     cPriv->tdfxScrnPriv = sPriv;
     /* deviceID = 0x05 = Voodoo3 */
-    /* deviceID = 0x09 = Voodoo5 (and Voodoo5?) */
-    cPriv->haveHwStencil = sPriv->deviceID == 0x9 && sPriv->cpp == 4;
+    /* deviceID = 0x09 = Voodoo5 (and Voodoo4?) */
+    cPriv->isNapalm = sPriv->deviceID == PCI_CHIP_VOODOO5;
+    cPriv->haveHwStencil = cPriv->isNapalm && sPriv->cpp == 4;
+
 
     cPriv->glVis = mesaVis;
 #if 000
