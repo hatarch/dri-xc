@@ -51,9 +51,4 @@ typedef struct {
     int dummy;
 } R128DRIContextRec, *R128DRIContextPtr;
 
-typedef struct {
-    /* Nothing here yet */
-    int dummy;
-} R128SAREAPriv;
-
 #endif

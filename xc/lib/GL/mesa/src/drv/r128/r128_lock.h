@@ -92,6 +92,8 @@ extern int   prevLockLine;
 	DRM_CAS(&sPriv->pSAREA->lock, cPriv->hHWContext,                \
 		DRM_LOCK_HELD|cPriv->hHWContext, __ret);                \
 	if (__ret) {                                                    \
+	    /* We lost the context, so we need to request the lock from \
+               the kernel and update our state. */                      \
 	    drmGetLock(sPriv->fd, cPriv->hHWContext, 0);                \
 	    XMesaUpdateState(CC->xmCtx);                                \
 	}                                                               \
@@ -116,16 +118,26 @@ extern int   prevLockLine;
 /* FIXME: The Rage128 has multiple clip rects -- optimize! */
 #define BEGIN_CLIP_LOOP(CC)                                             \
     do {                                                                \
-	__DRIdrawablePrivate *dPriv = CC->driDrawable;                  \
-	int                   _nc   = dPriv->numClipRects;              \
+	__DRIdrawablePrivate *_dPriv = CC->driDrawable;                 \
+	int                   _nc    = _dPriv->numClipRects;            \
                                                                         \
 	LOCK_HARDWARE(CC);                                              \
 	while (_nc--) {                                                 \
 	    if (CC->needClip) {                                         \
-		r128SetClipRect(CC, &dPriv->pClipRects[_nc]);           \
+		r128SetClipRect(CC, &_dPriv->pClipRects[_nc]);          \
 	    }
 
+/* FIXME: Have the X server save/restore its own clip rect */
 #define END_CLIP_LOOP(CC)                                               \
+	    if (CC->needClip) {                                         \
+		/* FIXME: Move this to r128_state.c ?? */               \
+		unsigned char *R128MMIO = CC->r128Screen->mmio;         \
+		R128CCE_WAIT_LOCKED(3);                                 \
+		R128CCE0(R128_CCE_PACKET0, R128_SC_TOP_LEFT_C, 1);      \
+		R128CCE(0x00000000);                                    \
+		R128CCE(0x1fff1fff);                                    \
+		R128CCE_END_LOCKED();                                   \
+	    }                                                           \
 	}                                                               \
 	UNLOCK_HARDWARE(CC);                                            \
     } while (0)

@@ -108,6 +108,14 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R128_AGP_APER_OFFSET              0x0178
 #define R128_AGP_BASE                     0x0170
 #define R128_AGP_CNTL                     0x0174
+#       define R128_AGP_APER_SIZE_256MB   (0x00 << 0)
+#       define R128_AGP_APER_SIZE_128MB   (0x20 << 0)
+#       define R128_AGP_APER_SIZE_64MB    (0x30 << 0)
+#       define R128_AGP_APER_SIZE_32MB    (0x38 << 0)
+#       define R128_AGP_APER_SIZE_16MB    (0x3c << 0)
+#       define R128_AGP_APER_SIZE_8MB     (0x3e << 0)
+#       define R128_AGP_APER_SIZE_4MB     (0x3f << 0)
+#       define R128_AGP_APER_SIZE_MASK    (0x3f << 0)
 #define R128_AGP_COMMAND                  0x0f58 /* PCI */
 #define R128_AGP_PLL_CNTL                 0x0010 /* PLL */
 #define R128_AGP_STATUS                   0x0f54 /* PCI */
@@ -556,6 +564,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R128_PC_GUI_CTLSTAT               0x1748
 #define R128_PC_GUI_MODE                  0x1744
 #define R128_PC_NGUI_CTLSTAT              0x0184
+#       define R128_PC_FLUSH_GUI          (3 << 0)
 #       define R128_PC_FLUSH_ALL          0x00ff
 #       define R128_PC_BUSY               (1 << 31)
 #define R128_PC_NGUI_MODE                 0x0180
@@ -660,9 +669,16 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #define R128_PM4_BUFFER_OFFSET            0x0700
 #define R128_PM4_BUFFER_CNTL              0x0704
-#       define R128_PM4_NONPM4            (0 << 28)
-#       define R128_PM4_192_DWORD_CCE_PIO (1 << 28)
-#       define R128_PM4_192_DWORD_CCE_BM  (2 << 28)
+#       define R128_PM4_NONPM4                 (0  << 28)
+#       define R128_PM4_192PIO                 (1  << 28)
+#       define R128_PM4_192BM                  (2  << 28)
+#       define R128_PM4_128PIO_64INDBM         (3  << 28)
+#       define R128_PM4_128BM_64INDBM          (4  << 28)
+#       define R128_PM4_64PIO_128INDBM         (5  << 28)
+#       define R128_PM4_64BM_128INDBM          (6  << 28)
+#       define R128_PM4_64PIO_64VCBM_64INDBM   (7  << 28)
+#       define R128_PM4_64BM_64VCBM_64INDBM    (8  << 28)
+#       define R128_PM4_64PIO_64VCPIO_64INDPIO (15 << 28)
 #define R128_PM4_BUFFER_WM_CNTL           0x0708
 #       define R128_WMA_SHIFT                  0
 #       define R128_WMB_SHIFT                  8
@@ -810,6 +826,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #       define R128_WINDOW_Y_SHIFT        4
 #       define R128_WINDOW_X_SHIFT        20
 
+#define R128_Z_OFFSET_C                   0x1c90
+#define R128_Z_PITCH_C                    0x1c94
 #define R128_Z_STEN_CNTL_C                0x1c98
 #       define R128_Z_PIX_WIDTH_16            (0 <<  1)
 #       define R128_Z_PIX_WIDTH_24            (1 <<  1)
@@ -856,7 +874,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #       define R128_STENCIL_ENABLE             (1 <<  3)
 #       define R128_SHADE_ENABLE               (0 <<  4)
 #       define R128_TEXMAP_ENABLE              (1 <<  4)
-#       define R128_SECONDARY_TEX_ENABLE       (1 <<  5)
+#       define R128_SEC_TEXMAP_ENABLE          (1 <<  5)
 #       define R128_FOG_ENABLE                 (1 <<  7)
 #       define R128_DITHER_ENABLE              (1 <<  8)
 #       define R128_ALPHA_ENABLE               (1 <<  9)
@@ -918,7 +936,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #       define R128_ALPHA_BLEND_DST_DESTCOLOR       (8  << 20)
 #       define R128_ALPHA_BLEND_DST_INVDESTCOLOR    (9  << 20)
 #       define R128_ALPHA_BLEND_DST_SRCALPHASAT     (10 << 20)
-#       define R128_ALPHA_BLEND_DST_MASK            (15 << 16)
+#       define R128_ALPHA_BLEND_DST_MASK            (15 << 20)
 #       define R128_ALPHA_TEST_NEVER                (0  << 24)
 #       define R128_ALPHA_TEST_LESS                 (1  << 24)
 #       define R128_ALPHA_TEST_LESSEQUAL            (2  << 24)
@@ -941,18 +959,22 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #       define R128_MIN_BLEND_MIPLINEAR        (3  <<  1)
 #       define R128_MIN_BLEND_LINEARMIPNEAREST (4  <<  1)
 #       define R128_MIN_BLEND_LINEARMIPLINEAR  (5  <<  1)
+#       define R128_MIN_BLEND_MASK             (7  <<  1)
 #       define R128_MAG_BLEND_NEAREST          (0  <<  4)
 #       define R128_MAG_BLEND_LINEAR           (1  <<  4)
+#       define R128_MAG_BLEND_MASK             (7  <<  4)
 #       define R128_MIP_MAP_DISABLE            (1  <<  7)
 #       define R128_TEX_CLAMP_S_WRAP           (0  <<  8)
 #       define R128_TEX_CLAMP_S_MIRROR         (1  <<  8)
 #       define R128_TEX_CLAMP_S_CLAMP          (2  <<  8)
 #       define R128_TEX_CLAMP_S_BORDER_COLOR   (3  <<  8)
+#       define R128_TEX_CLAMP_S_MASK           (3  <<  8)
 #       define R128_TEX_WRAP_S                 (1  << 10)
 #       define R128_TEX_CLAMP_T_WRAP           (0  << 11)
 #       define R128_TEX_CLAMP_T_MIRROR         (1  << 11)
 #       define R128_TEX_CLAMP_T_CLAMP          (2  << 11)
 #       define R128_TEX_CLAMP_T_BORDER_COLOR   (3  << 11)
+#       define R128_TEX_CLAMP_T_MASK           (3  << 11)
 #       define R128_TEX_WRAP_T                 (1  << 13)
 #       define R128_TEX_PERSPECTIVE_DISABLE    (1  << 14)
 #       define R128_DATATYPE_VQ                (0  << 16)
@@ -968,8 +990,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #       define R128_DATATYPE_CI16              (10 << 16)
 #       define R128_DATATYPE_YUV422            (11 << 16)
 #       define R128_DATATYPE_YUV422_2          (12 << 16)
-#       define R128_DATATYPE_AYUV444           (13 << 16)
-#       define R128_DATATYPE_ARGB4444          (14 << 16)
+#       define R128_DATATYPE_AYUV444           (14 << 16)
+#       define R128_DATATYPE_ARGB4444          (15 << 16)
 #       define R128_PALLETE_EITHER             (0  << 20)
 #       define R128_PALLETE_1                  (1  << 20)
 #       define R128_PALLETE_2                  (2  << 20)
@@ -993,14 +1015,17 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #       define R128_COMB_BLEND_PREMULT_INV   (13 <<  0)
 #       define R128_COMB_ADD_SIGNED2X        (14 <<  0)
 #       define R128_COMB_BLEND_CONST_COLOR   (15 <<  0)
+#       define R128_COMB_MASK                (15 <<  0)
 #       define R128_COLOR_FACTOR_TEX         (4  <<  4)
 #       define R128_COLOR_FACTOR_NTEX        (5  <<  4)
 #       define R128_COLOR_FACTOR_ALPHA       (6  <<  4)
 #       define R128_COLOR_FACTOR_NALPHA      (7  <<  4)
+#       define R128_COLOR_FACTOR_MASK        (15 <<  4)
 #       define R128_INPUT_FACTOR_CONST_COLOR (2  << 10)
 #       define R128_INPUT_FACTOR_CONST_ALPHA (3  << 10)
 #       define R128_INPUT_FACTOR_INT_COLOR   (4  << 10)
 #       define R128_INPUT_FACTOR_INT_ALPHA   (5  << 10)
+#       define R128_INPUT_FACTOR_MASK        (15 << 10)
 #       define R128_COMB_ALPHA_DIS           (0  << 14)
 #       define R128_COMB_ALPHA_COPY          (1  << 14)
 #       define R128_COMB_ALPHA_COPY_INP      (2  << 14)
@@ -1010,19 +1035,34 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #       define R128_COMB_ALPHA_ADD           (6  << 14)
 #       define R128_COMB_ALPHA_ADD_SIGNED    (7  << 14)
 #       define R128_COMB_ALPHA_ADD_SIGNED2X  (14 << 14)
+#       define R128_COMB_ALPHA_MASK          (15 << 14)
 #       define R128_ALPHA_FACTOR_TEX_ALPHA   (6  << 18)
 #       define R128_ALPHA_FACTOR_NTEX_ALPHA  (7  << 18)
+#       define R128_ALPHA_FACTOR_MASK        (15 << 18)
 #       define R128_INP_FACTOR_A_CONST_ALPHA (1  << 25)
 #       define R128_INP_FACTOR_A_INT_ALPHA   (2  << 25)
+#       define R128_INP_FACTOR_A_MASK        (7  << 25)
 #define R128_TEX_SIZE_PITCH_C             0x1cb8
-#       define R128_TEX_PITCH_SHIFT            0
-#       define R128_TEX_SIZE_SHIFT             4
-#       define R128_TEX_HEIGHT_SHIFT           8
-#       define R128_TEX_MIN_SIZE_SHIFT        12
-#       define R128_SEC_TEX_PITCH_SHIFT       16
-#       define R128_SEC_TEX_SIZE_SHIFT        20
-#       define R128_SEC_TEX_HEIGHT_SHIFT      24
-#       define R128_SEC_TEX_MIN_SIZE_SHIFT    28
+#       define R128_TEX_PITCH_SHIFT           0
+#       define R128_TEX_SIZE_SHIFT            4
+#       define R128_TEX_HEIGHT_SHIFT          8
+#       define R128_TEX_MIN_SIZE_SHIFT       12
+#       define R128_SEC_TEX_PITCH_SHIFT      16
+#       define R128_SEC_TEX_SIZE_SHIFT       20
+#       define R128_SEC_TEX_HEIGHT_SHIFT     24
+#       define R128_SEC_TEX_MIN_SIZE_SHIFT   28
+#       define R128_TEX_PITCH_MASK           (0x0f <<  0)
+#       define R128_TEX_SIZE_MASK            (0x0f <<  4)
+#       define R128_TEX_HEIGHT_MASK          (0x0f <<  8)
+#       define R128_TEX_MIN_SIZE_MASK        (0x0f << 12)
+#       define R128_SEC_TEX_PITCH_MASK       (0x0f << 16)
+#       define R128_SEC_TEX_SIZE_MASK        (0x0f << 20)
+#       define R128_SEC_TEX_HEIGHT_MASK      (0x0f << 24)
+#       define R128_SEC_TEX_MIN_SIZE_MASK    (0x0f << 28)
+#       define R128_TEX_SIZE_PITCH_SHIFT      0
+#       define R128_SEC_TEX_SIZE_PITCH_SHIFT 16
+#       define R128_TEX_SIZE_PITCH_MASK      (0xffff <<  0)
+#       define R128_SEC_TEX_SIZE_PITCH_MASK  (0xffff << 16)
 #define R128_PRIM_TEX_0_OFFSET_C          0x1cbc
 #define R128_PRIM_TEX_1_OFFSET_C          0x1cc0
 #define R128_PRIM_TEX_2_OFFSET_C          0x1cc4

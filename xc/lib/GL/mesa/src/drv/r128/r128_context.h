@@ -37,17 +37,50 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
+#include "r128_sarea.h"
+#include "r128_texobj.h"
+#include "r128_fastpath.h"
+#include "r128_ccevb.h"
+
+/* Flags for what needs to be updated before a new primitive is rendered */
 #define R128_CLEAN                  0x0000
 #define R128_REQUIRE_QUIESCENCE     0x0001
-#define R128_START_CCE              0x0002
-#define R128_UPDATE_CONTEXT         0x0004
-#define R128_UPDATE_CLIPRECTS       0x0008
+#define R128_UPDATE_CONTEXT         0x0002
+#define R128_UPDATE_WINPOS          0x0004
+#define R128_UPDATE_TEX0IMAGES      0x0008
+#define R128_UPDATE_TEX1IMAGES      0x0010
+#define R128_UPDATE_TEXSTATE        0x0020
 #define R128_ALL_DIRTY              0xffff
 
-typedef struct {
-    CARD32  scale_3d_cntl;                 /* 0x1a00 */
+/* Flags for what context state needs to be updated */
+#define R128_CTX_CLEAN              0x0000
+#define R128_CTX_MISC               0x0001
+#define R128_CTX_ENGINESTATE        0x0002
+#define R128_CTX_TEX0STATE          0x0004
+#define R128_CTX_TEX1STATE          0x0008
+#define R128_CTX_TEXENVSTATE        0x0010
+#define R128_CTX_FOGSTATE           0x0020
+#define R128_CTX_ZSTENSTATE         0x0040
+#define R128_CTX_SCISSORS           0x0080
+#define R128_CTX_ALPHASTATE         0x0100
+#define R128_CTX_SETUPSTATE         0x0200
+#define R128_CTX_WIN_Z_POS          0x0400
+#define R128_CTX_FLUSH_PIX_CACHE    0x0800
+#define R128_CTX_ALL_DIRTY          0xffff
 
-    CARD32  dst_pitch_offset_c;            /* 0x1c80 */
+/* Flags for software fallback cases */
+#define R128_FALLBACK_TEXTURE       0x0001
+#define R128_FALLBACK_DRAW_BUFFER   0x0002
+#define R128_FALLBACK_READ_BUFFER   0x0004
+#define R128_FALLBACK_COLORMASK     0x0008
+#define R128_FALLBACK_STIPPLE       0x0010
+
+/* NOTE: The groups below need to be kept together so that a single
+   memcpy can be used to transfer data to the ring buffer */
+typedef struct {
+    CARD32  scale_3d_cntl;                        /* 0x1a00 */
+
+    CARD32  dst_pitch_offset_c;                   /* 0x1c80 */
     CARD32  dp_gui_master_cntl;
     CARD32  sc_top_left_c;
     CARD32  sc_bottom_right_c;
@@ -62,80 +95,100 @@ typedef struct {
     CARD32  prim_tex_cntl_c;
     CARD32  prim_texture_combine_cntl_c;
     CARD32  tex_size_pitch_c;
-    CARD32  prim_tex_0_offset_c;
-    CARD32  prim_tex_1_offset_c;
-    CARD32  prim_tex_2_offset_c;
-    CARD32  prim_tex_3_offset_c;
-    CARD32  prim_tex_4_offset_c;
-    CARD32  prim_tex_5_offset_c;
-    CARD32  prim_tex_6_offset_c;
-    CARD32  prim_tex_7_offset_c;
-    CARD32  prim_tex_8_offset_c;
-    CARD32  prim_tex_9_offset_c;
-    CARD32  prim_tex_10_offset_c;          /* 0x1ce4 */
+    CARD32  prim_tex_offset[R128_TEX_MAXLEVELS];  /* 0x1ce4 */
 
-    CARD32  sec_tex_cntl_c;                /* 0x1d00 */
+    CARD32  sec_tex_cntl_c;                       /* 0x1d00 */
     CARD32  sec_tex_combine_cntl_c;
-    CARD32  sec_tex_0_offset_c;
-    CARD32  sec_tex_1_offset_c;
-    CARD32  sec_tex_2_offset_c;
-    CARD32  sec_tex_3_offset_c;
-    CARD32  sec_tex_4_offset_c;
-    CARD32  sec_tex_5_offset_c;
-    CARD32  sec_tex_6_offset_c;
-    CARD32  sec_tex_7_offset_c;
-    CARD32  sec_tex_8_offset_c;
-    CARD32  sec_tex_9_offset_c;
-    CARD32  sec_tex_10_offset_c;
+    CARD32  sec_tex_offset[R128_TEX_MAXLEVELS];
     CARD32  constant_color_c;
     CARD32  prim_texture_border_color_c;
     CARD32  sec_texture_border_color_c;
     CARD32  sten_ref_mask_c;
-    CARD32  plane_3d_mask_c;               /* 0x1d44 */
+    CARD32  plane_3d_mask_c;                      /* 0x1d44 */
 
-    CARD32  setup_cntl;                    /* 0x1bc4 */
-    CARD32  pm4_vc_fpu_setup;              /* 0x071c */
+    CARD32  setup_cntl;                           /* 0x1bc4 */
 
-    CARD32  fog_3d_table_start;            /* 0x1810 */
+    CARD32  pm4_vc_fpu_setup;                     /* 0x071c */
+
+    CARD32  fog_3d_table_start;                   /* 0x1810 */
     CARD32  fog_3d_table_end;
-    CARD32  fog_3d_table_density;          /* 0x181c */
+    CARD32  fog_3d_table_density;                 /* 0x181c */
 
-    CARD32  window_xy_offset;              /* 0x1bcc */
+    CARD32  window_xy_offset;                     /* 0x1bcc */
 
-    CARD32  dp_write_mask;                 /* 0x16cc */
+    CARD32  dp_write_mask;                        /* 0x16cc */
+
+    CARD32  pc_gui_ctlstat;                       /* 0x1748 */
 } r128ContextRegs;
 
 typedef struct {
-    XMesaContext          xmCtx;
-    GLcontext            *glCtx;
-    int                   dirty;
-    int                   needClip;
+    XMesaContext          xmCtx;	/* XMesa context */
+    GLcontext            *glCtx;	/* Mesa context */
+    int                   dirty;	/* Hardware state to be updated */
+    int                   dirty_context; /* Context state to be updated */
 
-    int                   RenderIndex;
-    points_func           PointsFunc;
-    line_func             LineFunc;
+    int                   needClip;	/* Primitives need to be clipped
+					   to the window */
+
+    int                   SWonly;	/* Force software-only rendering */
+    int                   SWfallbackDisable; /* Disable software fallbacks */
+
+
+    r128TexObjPtr         CurrentTexObj[2]; /* Ptr to current texture
+					       object associated with
+					       each texture unit */
+    r128TexObj            TexObjList;	/* List of textures swapped in */
+    r128TexObj            SwappedOut;	/* List of textures swapped out */
+    memHeap_t            *texHeap;	/* Global heap of textures */
+    int                   lastTexAge;	/* Last known global texture age */
+
+    int                   useFastPath;	/* Currently using Fast Path code */
+    int                   SetupIndex;	/* Raster setup function index */
+    int                   SetupDone;	/* Partial raster setup done? */
+    int                   RenderIndex;	/* Render state function index */
+    r128InterpFunc        interp;	/* Current vert interp function */
+
+    r128CCEVertBufPtr     vb;		/* VB currently being filled */
+
+    points_func           PointsFunc;	/* Current Points, Line, Triangle */
+    line_func             LineFunc;	/* and Quad rendering functions */
     triangle_func         TriangleFunc;
     quad_func             QuadFunc;
 
-    CARD32                IndirectTriangles;
-    CARD32                Fallback;
+    CARD32                IndirectTriangles; /* Flags for point, line,
+						tri and quad software
+						fallbacks */
+    CARD32                Fallback;     /* Need software fallback */
 
-    r128ContextRegs       regs;
-    CARD32                ClearColor;
-    CARD32                ClearDepth;
+    r128ContextRegs       regs;		/* Hardware state */
+    CARD32                Color;	/* Current draw color */
+    CARD32                ClearColor;	/* Color used to clear color buffer */
+    CARD32                ClearDepth;	/* Value used to clear depth buffer */
 
-    int                   bufX;
-    int                   bufY;
+    int                   bufX;		/* x-offset to current draw buffer */
+    int                   bufY;		/* y-offset to current draw buffer */
 
-    Display              *display;
+    R128SAREAPrivPtr      SAREA;	/* Pointer to SAREA private data */
 
-    __DRIcontextPrivate  *driContext;
-    __DRIdrawablePrivate *driDrawable;
+    Display              *display;	/* X server display */
 
-    r128ScreenPtr         r128Screen;
+    __DRIcontextPrivate  *driContext;	/* DRI context */
+    __DRIdrawablePrivate *driDrawable;	/* DRI drawable bound to this ctx */
+
+    r128ScreenPtr         r128Screen;	/* Screen private DRI data */
 } r128ContextRec, *r128ContextPtr;
 
-extern r128ContextPtr r128Context;
+#define R128_MESACTX(r128ctx)     ((r128ctx)->glCtx)
+#define R128_DRIDRAWABLE(r128ctx) ((r128ctx)->driDrawable)
+#define R128_DRISCREEN(r128ctx)   ((r128ctx)->r128Screen->driScreen)
+
+extern r128ContextPtr r128CreateContext(GLvisual *glVisual, 
+					XMesaContext c,
+					XMesaContext share_list);
+extern void           r128DestroyContext(r128ContextPtr r128ctx);
+extern r128ContextPtr r128MakeCurrent(r128ContextPtr oldCtx,
+				      r128ContextPtr newCtx,
+				      __DRIdrawablePrivate *dPriv);
 
 #endif
 #endif /* _R128_CONTEXT_H_ */

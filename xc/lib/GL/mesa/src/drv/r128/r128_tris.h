@@ -37,6 +37,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
+#include "r128_vb.h"
+
 #define R128_ANTIALIAS_BIT   0x00   /* ignored for now, no fallback */
 #define R128_FLAT_BIT        0x01
 #define R128_OFFSET_BIT      0x02
@@ -46,6 +48,16 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R128_FEEDBACK_BIT    0x20
 #define R128_SELECT_BIT      0x40
 #define R128_POINT_PARAM_BIT 0x80   /* not needed? */
+
+extern void r128DrawTriangle(r128ContextPtr r128ctx,
+			     r128_vertex *v0,
+			     r128_vertex *v1,
+			     r128_vertex *v2);
+extern void r128DrawLine(r128ContextPtr r128ctx,
+			 r128_vertex *tmp0, r128_vertex *tmp1,
+			 float width);
+extern void r128DrawPoint(r128ContextPtr r128ctx,
+			  r128_vertex *tmp, float sz);
 
 extern void r128ChooseRenderState(GLcontext *ctx);
 extern void r128TriangleFuncsInit(void);

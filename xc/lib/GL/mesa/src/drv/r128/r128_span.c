@@ -42,60 +42,42 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_cce.h"
 #include "r128_span.h"
 
+/* Null functions for span functions not yet implemented */
+
 static void r128DDWriteRGBASpan(const GLcontext *ctx,
 				GLuint n,
 				GLint x, GLint y,
 				const GLubyte rgba[][4],
-				const GLubyte mask[])
-{
-}
-
+				const GLubyte mask[]) {}
 static void r128DDWriteRGBSpan(const GLcontext *ctx,
 			       GLuint n,
 			       GLint x, GLint y,
 			       const GLubyte rgb[][3],
-			       const GLubyte mask[])
-{
-}
-
+			       const GLubyte mask[]) {}
 static void r128DDWriteMonoRGBASpan(const GLcontext *ctx,
 				    GLuint n,
 				    GLint x, GLint y,
-				    const GLubyte mask[])
-{
-}
-
+				    const GLubyte mask[]) {}
 static void r128DDWriteRGBAPixels(const GLcontext *ctx,
 				  GLuint n,
 				  const GLint x[], const GLint y[],
 				  const GLubyte rgba[][4],
-				  const GLubyte mask[])
-{
-}
-
+				  const GLubyte mask[]) {}
 static void r128DDWriteMonoRGBAPixels(const GLcontext *ctx,
 				      GLuint n,
 				      const GLint x[], const GLint y[],
-				      const GLubyte mask[])
-{
-}
-
+				      const GLubyte mask[]) {}
 static void r128DDReadRGBASpan(const GLcontext *ctx,
 			       GLuint n,
 			       GLint x, GLint y,
-			       GLubyte rgba[][4])
-{
-}
-
+			       GLubyte rgba[][4]) {}
 static void r128DDReadRGBAPixels(const GLcontext *ctx,
 				 GLuint n,
 				 const GLint x[], const GLint y[],
 				 GLubyte rgba[][4],
-				 const GLubyte mask[])
-{
-}
+				 const GLubyte mask[]) {}
 
-/* 16bpp span routines */
+/* 16bpp-specific span functions */
 
 #define DBG 0
 
@@ -114,7 +96,7 @@ static void r128DDReadRGBAPixels(const GLcontext *ctx,
 			 (r128ctx->bufY + dPriv->y) * pitch)
 
 #define INIT_MONO_PIXEL(p)                                                  \
-    GLushort p = R128_CONTEXT(ctx)->regs.constant_color_c;
+    GLushort p = R128_CONTEXT(ctx)->Color;
 
 #define CLIPPIXEL(_x,_y) (_x >= minx && _x <= maxx &&                       \
 			  _y >= miny && _y <= maxy)
@@ -146,7 +128,6 @@ static void r128DDReadRGBAPixels(const GLcontext *ctx,
     UNLOCK_HARDWARE(r128ctx);
 
 
-/* For 16 bit depth visuals */
 #define Y_FLIP(_y) (height - _y)
 #define WRITE_RGBA(_x, _y, r, g, b, a)                                      \
     *(GLushort *)(buf + (_x)*2 + (_y)*pitch) = ((((int)r & 0xf8) << 8) |    \
@@ -168,6 +149,7 @@ static void r128DDReadRGBAPixels(const GLcontext *ctx,
 #include "spantmp.h"
 
 
+/* Initialize the driver's span functions */
 void r128DDInitSpanFuncs(GLcontext *ctx)
 {
     r128ContextPtr r128ctx = R128_CONTEXT(ctx);

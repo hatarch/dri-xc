@@ -37,13 +37,15 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
-extern void r128DDInitState(r128ContextPtr r128ctx);
-extern void r128DDInitStateFuncs(GLcontext *ctx);
+extern void   r128DDInitState(r128ContextPtr r128ctx);
+extern void   r128DDInitStateFuncs(GLcontext *ctx);
 
-extern void r128UpdateState(r128ContextPtr r128ctx);
-extern void r128UpdateStateLocked(r128ContextPtr r128ctx);
+extern void   r128UpdateState(r128ContextPtr r128ctx, int winMoved);
+extern void   r128UpdateHWState(r128ContextPtr r128ctx);
 
-extern void r128SetClipRect(r128ContextPtr r128ctx, XF86DRIClipRectPtr pc);
+extern void   r128SetClipRect(r128ContextPtr r128ctx, XF86DRIClipRectPtr pc);
+extern CARD32 r128PackColor(GLuint d,
+			    GLubyte r, GLubyte g, GLubyte b, GLubyte a);
 
 #endif
 #endif /* _R128_STATE_H_ */

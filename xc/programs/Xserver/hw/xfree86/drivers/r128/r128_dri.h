@@ -28,8 +28,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * Authors:
- *   Rickard E. Faith <faith@precisioninsight.com>
  *   Kevin E. Martin <kevin@precisioninsight.com>
+ *   Rickard E. Faith <faith@precisioninsight.com>
  *
  */
 
@@ -38,36 +38,62 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include <xf86drm.h>
 
+/* The CCE will default to the following mode: */
+#define R128_CCE_MODE R128_PM4_64PIO_64VCBM_64INDBM
 
 typedef struct {
+    /* FIXME: There needs to be two register regions.  One to allow
+       read-only access to the block of non-FIFO'd GUI registers
+       (0x0000-0x0FFC), and one to allow read/write acces to the block
+       of FIFO'd GUI registers (0x1000-0x1FFC) */
+
+    /* MMIO register data */
     drmHandle     registerHandle;
     drmSize       registerSize;
+
+    /* AGP data */
     drmHandle     agpHandle;
     drmSize       agpSize;
 
-    int           deviceID;
-    int           width;
-    int           height;
-    int           depth;
-    int           bpp;
+    /* DRI screen private data */
+    int           deviceID;	/* PCI device ID */
+    int           width;	/* Width in pixels of display */
+    int           height;	/* Height in scanlines of display */
+    int           depth;	/* Depth of display (8, 15, 16, 24) */
+    int           bpp;		/* Bit depth of display (8, 16, 24, 32) */
 
-    int           fbX;
+    int           fbX;		/* Start of frame buffer */
     int           fbY;
-    int           backX;
+    int           backX;	/* Start of shared back buffer */
     int           backY;
-    int           depthX;
+    int           depthX;	/* Start of shared depth buffer */
     int           depthY;
-    int           textureX;
+    int           textureX;	/* Start of texture data in frame buffer */
     int           textureY;
     int           textureSize;
+    int           log2TexGran;
 
-    int           CCEMode;
-    int           CCEFifoSize;
+    int           CCEMode;	/* CCE mode that server/clients use */
+    int           CCEFifoSize;	/* Size of the CCE command FIFO */
 
+    /* CCE ring buffer data */
     unsigned long ringStart;
     int           ringSize;
     int           ringWrite;
     unsigned long ringReadOffset;
+
+    /* CCE vertex buffer data */
+    unsigned long vbStart;
+    int           vbSize;
+
+    /* CCE indirect buffer data */
+    unsigned long indStart;
+    int           indSize;
+
+    /* CCE AGP Texture data */
+    unsigned long agpTexStart;
+    int           agpTexSize;
+    int           log2AGPTexGran;
 } R128DRIRec, *R128DRIPtr;
 
 #endif

@@ -58,10 +58,13 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
     volatile GLdepth *zptr;                                                 \
     int               i
 
+/* Return a pointer to the offset in the depth buffer at (x,y) */
 #define DEPTH_ADDR(base, _x, _y)                                            \
     (GLdepth*)(zbase + _x * (r128scrn->bpp/8) +                             \
 	       (height - _y) * r128scrn->fbStride)
 
+/* Test a span for a particular `_op_' comparison, and update the depth
+   buffer (if needed). */
 #define DEPTH_TEST_SPAN(_op_)                                               \
 	if (ctx->Depth.Mask) {              /* Update Z buffer */           \
 	    for (i = 0; i < n; i++, zptr++, m++) {                          \
@@ -86,6 +89,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 	    }                                                               \
 	}
      
+/* Test a list of pixels for a particular `_op_' comparison, and update
+   the depth buffer (if needed). */
 #define DEPTH_TEST_PIXELS(_op_)                                             \
 	if (ctx->Depth.Mask) {              /* Update Z buffer */           \
 	    for (i = 0; i < n; i++) {                                       \
@@ -105,10 +110,13 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 	    }                                                               \
 	}
 
+/* Allocate a depth buffer */
 static void r128DDAllocDepthBuffer(GLcontext *ctx)
 {
 }
 
+/* Update the depth buffer for a given span.  This is only used for
+   software fallbacks. */
 static GLuint r128DDDepthTestSpan(GLcontext *ctx,
 				  GLuint n, GLint x, GLint y,
 				  const GLdepth z[],
@@ -154,6 +162,8 @@ static GLuint r128DDDepthTestSpan(GLcontext *ctx,
     return passed;
 }
 
+/* Update the depth buffer for a given array of pixels.  This is only
+   used for software fallbacks. */
 static void r128DDDepthTestPixels(GLcontext *ctx,
 				  GLuint n,
 				  const GLint x[],
@@ -195,6 +205,8 @@ static void r128DDDepthTestPixels(GLcontext *ctx,
     UNLOCK_HARDWARE(r128ctx);
 }
 
+/* Return a span in the depth buffer as floats.  This is only used for
+   software fallbacks. */
 static void r128DDReadDepthSpanFloat(GLcontext *ctx,
 				     GLuint n,
 				     GLint x, GLint y, GLfloat depth[])
@@ -216,6 +228,8 @@ static void r128DDReadDepthSpanFloat(GLcontext *ctx,
     UNLOCK_HARDWARE(r128ctx);
 }
 
+/* Return a span in the depth buffer as ints.  This is only used for
+   software fallbacks. */
 static void r128DDReadDepthSpanInt(GLcontext *ctx,
 				   GLuint n,
 				   GLint x, GLint y, GLdepth depth[])
@@ -237,6 +251,7 @@ static void r128DDReadDepthSpanInt(GLcontext *ctx,
 }
 
 
+/* Initialize the driver's depth functions */
 void r128DDInitDepthFuncs(GLcontext *ctx)
 {
     ctx->Driver.AllocDepthBuffer   = r128DDAllocDepthBuffer;

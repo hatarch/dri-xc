@@ -33,9 +33,11 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
 #if !defined(TAG) || !defined(IND)
-    this is an error;
+    this is an error
 #endif
 
+/* Draw a single triangle.  Note that the device-dependent vertex data
+   might need to be changed based on the render state. */
 static void TAG(triangle)(GLcontext *ctx,
 			  GLuint e0, GLuint e1, GLuint e2,
 			  GLuint pv)
@@ -101,60 +103,153 @@ static void TAG(triangle)(GLcontext *ctx,
     }
 #endif  
 
-    BEGIN_CLIP_LOOP(r128ctx);
+    if (r128ctx->regs.tex_cntl_c & (R128_TEXMAP_ENABLE |
+				    R128_SEC_TEXMAP_ENABLE)) {
+	BEGIN_CLIP_LOOP(r128ctx);
 
-    R128CCE_BEGIN_LOCKED(15);
-    R128CCE3(R128_CCE_PACKET3_3D_RNDR_GEN_PRIM, 13);
-    R128CCE(R128_CCE_VC_FRMT_DIFFUSE_ARGB);
-    R128CCE(R128_CCE_VC_CNTL_PRIM_TYPE_TRI_LIST |
-	    R128_CCE_VC_CNTL_PRIM_WALK_RING |
-	    (3 << R128_CCE_VC_CNTL_NUM_SHIFT));
-
-    R128CCEF(v0->x);
-    R128CCEF(v0->y);
-#if (IND & R128_OFFSET_BIT)
-    R128CCEF(v0->z + offset);
+#if USE_RHW2
+	R128CCE_WAIT_LOCKED(36);
+	R128CCE3(R128_CCE_PACKET3_3D_RNDR_GEN_PRIM, 34);
 #else
-    R128CCEF(v0->z);
+	R128CCE_WAIT_LOCKED(33);
+	R128CCE3(R128_CCE_PACKET3_3D_RNDR_GEN_PRIM, 31);
+#endif
+	R128CCE(R128_FULL_VERTEX_FORMAT);
+	R128CCE(R128_CCE_VC_CNTL_PRIM_TYPE_TRI_LIST |
+		R128_CCE_VC_CNTL_PRIM_WALK_RING     |
+		(3 << R128_CCE_VC_CNTL_NUM_SHIFT));
+
+	R128CCEF(v0->x);
+	R128CCEF(v0->y);
+#if (IND & R128_OFFSET_BIT)
+	R128CCEF(v0->z + offset);
+#else
+	R128CCEF(v0->z);
+#endif
+	R128CCEF(v0->rhw);
+
+#if (IND & (R128_FLAT_BIT | R128_TWOSIDE_BIT))
+	R128CCE(c0);
+#else
+	R128CCE(*(int *)&v0->dif_argb);
+#endif
+	R128CCE(*(int *)&v0->spec_frgb);
+
+	R128CCEF(v0->tu0);
+	R128CCEF(v0->tv0);
+	R128CCEF(v0->tu1);
+	R128CCEF(v0->tv1);
+#if USE_RHW2
+	R128CCEF(v0->rhw2);
+#endif
+
+	R128CCEF(v1->x);
+	R128CCEF(v1->y);
+#if (IND & R128_OFFSET_BIT)
+	R128CCEF(v1->z + offset);
+#else
+	R128CCEF(v1->z);
+#endif
+	R128CCEF(v1->rhw);
+
+#if (IND & (R128_FLAT_BIT | R128_TWOSIDE_BIT))
+	R128CCE(c1);
+#else
+	R128CCE(*(int *)&v1->dif_argb);
+#endif
+	R128CCE(*(int *)&v1->spec_frgb);
+
+	R128CCEF(v1->tu0);
+	R128CCEF(v1->tv0);
+	R128CCEF(v1->tu1);
+	R128CCEF(v1->tv1);
+#if USE_RHW2
+	R128CCEF(v1->rhw2);
+#endif
+
+	R128CCEF(v2->x);
+	R128CCEF(v2->y);
+#if (IND & R128_OFFSET_BIT)
+	R128CCEF(v2->z + offset);
+#else
+	R128CCEF(v2->z);
+#endif
+	R128CCEF(v2->rhw);
+
+#if (IND & (R128_FLAT_BIT | R128_TWOSIDE_BIT))
+	R128CCE(c2);
+#else
+	R128CCE(*(int *)&v2->dif_argb);
+#endif
+	R128CCE(*(int *)&v2->spec_frgb);
+
+	R128CCEF(v2->tu0);
+	R128CCEF(v2->tv0);
+	R128CCEF(v2->tu1);
+	R128CCEF(v2->tv1);
+#if USE_RHW2
+	R128CCEF(v2->rhw2);
+#endif
+
+	R128CCE_END_LOCKED();
+
+	END_CLIP_LOOP(r128ctx);
+    } else {
+	BEGIN_CLIP_LOOP(r128ctx);
+
+	R128CCE_WAIT_LOCKED(15);
+	R128CCE3(R128_CCE_PACKET3_3D_RNDR_GEN_PRIM, 13);
+	R128CCE(R128_CCE_VC_FRMT_DIFFUSE_ARGB);
+	R128CCE(R128_CCE_VC_CNTL_PRIM_TYPE_TRI_LIST |
+		R128_CCE_VC_CNTL_PRIM_WALK_RING     |
+		(3 << R128_CCE_VC_CNTL_NUM_SHIFT));
+
+	R128CCEF(v0->x);
+	R128CCEF(v0->y);
+#if (IND & R128_OFFSET_BIT)
+	R128CCEF(v0->z + offset);
+#else
+	R128CCEF(v0->z);
 #endif
 
 #if (IND & (R128_FLAT_BIT | R128_TWOSIDE_BIT))
-    R128CCE(c0);
+	R128CCE(c0);
 #else
-    R128CCE(*(int *)&v0->dif_argb);
+	R128CCE(*(int *)&v0->dif_argb);
 #endif
 
-    R128CCEF(v1->x);
-    R128CCEF(v1->y);
+	R128CCEF(v1->x);
+	R128CCEF(v1->y);
 #if (IND & R128_OFFSET_BIT)
-    R128CCEF(v1->z + offset);
+	R128CCEF(v1->z + offset);
 #else
-    R128CCEF(v1->z);
+	R128CCEF(v1->z);
 #endif
 
 #if (IND & (R128_FLAT_BIT | R128_TWOSIDE_BIT))
-    R128CCE(c1);
+	R128CCE(c1);
 #else
-    R128CCE(*(int *)&v1->dif_argb);
+	R128CCE(*(int *)&v1->dif_argb);
 #endif
 
-    R128CCEF(v2->x);
-    R128CCEF(v2->y);
+	R128CCEF(v2->x);
+	R128CCEF(v2->y);
 #if (IND & R128_OFFSET_BIT)
-    R128CCEF(v2->z + offset);
+	R128CCEF(v2->z + offset);
 #else
-    R128CCEF(v2->z);
+	R128CCEF(v2->z);
 #endif
 
 #if (IND & (R128_FLAT_BIT | R128_TWOSIDE_BIT))
-    R128CCE(c2);
+	R128CCE(c2);
 #else
-    R128CCE(*(int *)&v2->dif_argb);
+	R128CCE(*(int *)&v2->dif_argb);
 #endif
 
-    R128CCE_END_LOCKED();
+	R128CCE_END_LOCKED();
 
-    END_CLIP_LOOP(r128ctx);
+	END_CLIP_LOOP(r128ctx);
+    }
 }
 
 static void TAG(quad)(GLcontext *ctx,
@@ -167,15 +262,17 @@ static void TAG(quad)(GLcontext *ctx,
 
 #if ((IND & ~R128_FLAT_BIT) == 0)
 
+/* Draw a single line.  Note that the device-dependent vertex data might
+   need to be changed based on the render state. */
 static void TAG(line)(GLcontext *ctx,
 		      GLuint v0, GLuint v1,
 		      GLuint pv)
 {
-    r128ContextPtr r128ctx   = R128_CONTEXT(ctx);
-    r128VertexPtr  r128verts = R128_DRIVER_DATA(ctx->VB)->verts;
-    r128_vertex    tmp0      = r128verts[v0].v;
-    r128_vertex    tmp1      = r128verts[v1].v;
-    float          width     = ctx->Line.Width;
+    r128ContextPtr  r128ctx   = R128_CONTEXT(ctx);
+    r128VertexPtr   r128verts = R128_DRIVER_DATA(ctx->VB)->verts;
+    r128_vertex     tmp0      = r128verts[v0].v;
+    r128_vertex     tmp1      = r128verts[v1].v;
+    float           width     = ctx->Line.Width;
 
     if (IND & R128_FLAT_BIT) {
 	*(int *)&tmp1.dif_argb =
@@ -190,6 +287,8 @@ static void TAG(line)(GLcontext *ctx,
     END_CLIP_LOOP(r128ctx);
 }
 
+/* Draw a set of points.  Note that the device-dependent vertex data
+   might need to be changed based on the render state. */
 static void TAG(points)(GLcontext *ctx,
 			GLuint first, GLuint last)
 {
@@ -199,10 +298,6 @@ static void TAG(points)(GLcontext *ctx,
     GLfloat               sz        = ctx->Point.Size * 0.5;
     int                   i;
 
-    /* Culling is disabled automatically via. the
-     * ctx->Driver.ReducedPrimitiveChange() callback.  
-     */
-   
     BEGIN_CLIP_LOOP(r128ctx);
 
     for(i = first; i <= last; i++) {
@@ -217,6 +312,7 @@ static void TAG(points)(GLcontext *ctx,
 
 #endif
 
+/* Initialize the table of primitives to render. */
 static void TAG(init)(void)
 {
     tri_tab[IND]    = TAG(triangle);

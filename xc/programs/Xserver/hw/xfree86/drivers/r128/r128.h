@@ -219,14 +219,30 @@ typedef struct {
     drmHandle         agpHandle;        /* Handle from drmAddMap   */
     unsigned char     *AGP;	        /* Map */
 
-    int               CCEMode;
-    int               CCEFifoSize;
+    Bool              CCEInUse;		/* CCE is currently active */
+    int               CCEMode;		/* CCE mode that server/clients use */
+    int               CCEFifoSize;	/* Size of the CCE command FIFO */
 
+				/* CCE ring buffer data */
     unsigned long     ringStart;
     int               ringSize;
     int               ringWrite;
     unsigned long     ringReadOffset;
 
+				/* CCE vertex buffer data */
+    unsigned long     vbStart;
+    int               vbSize;
+
+				/* CCE indirect buffer data */
+    unsigned long     indStart;
+    int               indSize;
+
+				/* CCE AGP Texture data */
+    unsigned long     agpTexStart;
+    int               agpTexSize;
+    int               log2AGPTexGran;
+
+				/* DRI screen private data */
     int               fbX;
     int               fbY;
     int               backX;
@@ -236,6 +252,7 @@ typedef struct {
     int               textureX;
     int               textureY;
     int               textureSize;
+    int               log2TexGran;
 #endif
 } R128InfoRec, *R128InfoPtr;
 
@@ -256,13 +273,15 @@ extern void        R128WaitForVerticalSync(ScrnInfoPtr pScrn);
 extern Bool        R128AccelInit(ScreenPtr pScreen);
 extern Bool        R128CursorInit(ScreenPtr pScreen);
 
+extern int         R128MinBits(int val);
+
 #ifdef XF86DRI
 extern Bool        R128DRIScreenInit(ScreenPtr pScreen);
 extern void        R128DRICloseScreen(ScreenPtr pScreen);
 extern Bool        R128DRIFinishScreenInit(ScreenPtr pScreen);
 extern void        R128DRICCEInitRingBuffer(ScrnInfoPtr pScrn);
-extern void        R128LostContext(ScreenPtr pScreen);
-extern void        R128SwapContextPrivate(ScreenPtr pScreen);
+extern void        R128CCEStart(ScrnInfoPtr pScrn);
+extern void        R128CCEStop(ScrnInfoPtr pScrn);
 #endif
 
 #endif
