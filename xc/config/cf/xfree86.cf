@@ -121,7 +121,7 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 #endif
 
 #ifndef BuildLibrariesForConfigTools
-#define BuildLibrariesForConfigTools	YES
+#define BuildLibrariesForConfigTools	BuildXFree86ConfigTools
 #endif
 
 #if BuildXFree86ConfigTools && BuildLibrariesForConfigTools
