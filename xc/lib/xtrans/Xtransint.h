@@ -376,24 +376,6 @@ typedef struct _Xtransport {
 	XtransConnInfo		/* connection */
     );
 
-#ifdef XF86SMT
-    int (*SmtStart)(
-	XtransConnInfo		/* connection */,
-	char *                  /* buf */,
-	int                     /* size */,
-#ifdef TRANS_CLIENT
-	int                     /* eventBase */,
-	int                     /* errorBase */
-#endif
-#ifdef TRANS_SERVER
-	void *                  /* client */
-#endif
-    );
-    int (*SmtClose)(
-	XtransConnInfo		/* connection */
-    );
-#endif
-
 } Xtransport;
 
 
