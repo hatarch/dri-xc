@@ -1,4 +1,3 @@
-/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
@@ -25,7 +24,15 @@
  */
 
 
-/* Stub functions for GL_ARB_imaging subset */
+/*
+ * Stub functions for GL_ARB_imaging subset
+ *
+ * Some of the imaging functions (like blending and color tables) are
+ * defined elsewhere in Mesa.
+ *
+ * There's been some initial work on histogram and minmax support done
+ * here but there's a lot more to do.  Any volunteers?
+ */
 
 
 #ifdef PC_HEADER
@@ -34,6 +41,7 @@
 #include "glheader.h"
 #include "context.h"
 #include "imaging.h"
+#include "mmath.h"
 #include "teximage.h"
 #endif
 
@@ -41,62 +49,6 @@
 
 #define WARNING(MSG)  fprintf(stderr,"Mesa warning: GL_ARB_imaging functions not implemented\n")
 
-
-
-#if 0
-void _mesa_BlendColor(GLclampf r, GLclampf g, GLclampf b, GLclampf a)
-{
-   (void) r;
-   (void) g;
-   (void) b;
-   (void) a;
-   WARNING("glBlendColor");
-}
-
-void _mesa_BlendEquation(GLenum eq)
-{
-   (void) eq;
-   WARNING("glBlendEquation");
-}
-
-void _mesa_ColorSubTable(GLenum target, GLsizei start, GLsizei count, GLenum format, GLenum type, const GLvoid *data)
-{
-   (void) target;
-   (void) start;
-   (void) count;
-   (void) format;
-   (void) type;
-   (void) data;
-   WARNING("glColorSubTable");
-}
-
-void _mesa_ColorTable(GLenum target, GLenum internalformat, GLsizei width, GLenum format, GLenum type, const GLvoid *table)
-{
-   (void) target;
-   (void) internalformat;
-   (void) width;
-   (void) format;
-   (void) type;
-   (void) table;
-   WARNING("glColorTable");
-}
-#endif
-
-void _mesa_ColorTableParameterfv(GLenum target, GLenum pname, const GLfloat *params)
-{
-   (void) target;
-   (void) pname;
-   (void) params;
-   WARNING("glColorTableParameterfv");
-}
-
-void _mesa_ColorTableParameteriv(GLenum target, GLenum pname, const GLint *params)
-{
-   (void) target;
-   (void) pname;
-   (void) params;
-   WARNING("glColorTableParameteriv");
-}
 
 
 void _mesa_ConvolutionFilter1D(GLenum target, GLenum internalformat, GLsizei width, GLenum format, GLenum type, const GLvoid *image)
@@ -154,26 +106,6 @@ void _mesa_ConvolutionParameteriv(GLenum target, GLenum pname, const GLint *para
    WARNING("glConvolutionParameteriv");
 }
 
-void _mesa_CopyColorSubTable(GLenum target, GLsizei start, GLint x, GLint y, GLsizei width)
-{
-   (void) target;
-   (void) start;
-   (void) x;
-   (void) y;
-   (void) width;
-   WARNING("glCopyColorSubTable");
-}
-
-void _mesa_CopyColorTable(GLenum target, GLenum internalformat, GLint x, GLint y, GLsizei width)
-{
-   (void) target;
-   (void) internalformat;
-   (void) x;
-   (void) y;
-   (void) width;
-   WARNING("glCopyColorTable");
-}
-
 void _mesa_CopyConvolutionFilter1D(GLenum target, GLenum internalformat, GLint x, GLint y, GLsizei width)
 {
    (void) target;
@@ -194,33 +126,6 @@ void _mesa_CopyConvolutionFilter2D(GLenum target, GLenum internalformat, GLint x
    (void) height;
    WARNING("glCopyConvolutionFilter2D");
 }
-
-#if 0
-void _mesa_GetColorTable(GLenum target, GLenum format, GLenum type, GLvoid *table)
-{
-   (void) target;
-   (void) format;
-   (void) type;
-   (void) table;
-   WARNING("glGetColorTable");
-}
-
-void _mesa_GetColorTableParameterfv(GLenum target, GLenum pname, GLfloat *params)
-{
-   (void) target;
-   (void) pname;
-   (void) params;
-   WARNING("glGetColorTableParameterfv");
-}
-
-void _mesa_GetColorTableParameteriv(GLenum target, GLenum pname, GLint *params)
-{
-   (void) target;
-   (void) pname;
-   (void) params;
-   WARNING("glGetColorTableParameteriv");
-}
-#endif
 
 void _mesa_GetConvolutionFilter(GLenum target, GLenum format, GLenum type, GLvoid *image)
 {
@@ -448,19 +353,6 @@ void _mesa_GetSeparableFilter(GLenum target, GLenum format, GLenum type, GLvoid 
 }
 
 
-static GLuint
-bitcount( GLuint n )
-{
-   GLuint bits;
-   for (bits = 0; n > 0; n = n >> 1) {
-      if (n & 1) {
-         bits++;
-      }
-   }
-   return bits;
-}
-
-
 void
 _mesa_Histogram(GLenum target, GLsizei width, GLenum internalFormat, GLboolean sink)
 {
@@ -490,7 +382,7 @@ _mesa_Histogram(GLenum target, GLsizei width, GLenum internalFormat, GLboolean s
       }
    }
 
-   if (width != 0 && bitcount(width) != 1) {
+   if (width != 0 && _mesa_bitcount(width) != 1) {
       if (target == GL_PROXY_HISTOGRAM) {
          error = GL_TRUE;
       }

@@ -1,9 +1,9 @@
 
 /*
  * Mesa 3-D graphics library
- * Version:  3.1
+ * Version:  3.3
  * 
- * Copyright (C) 1999  Brian Paul   All Rights Reserved.
+ * Copyright (C) 1999-2000  Brian Paul   All Rights Reserved.
  * 
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
@@ -28,6 +28,16 @@
  */
 
 
+/*
+ * NOTE: The tests such as this:  X(in) - W(in) == dw - dx
+ * were added to stop a clipping problem found in Unreal Tournament.
+ * The patch was contributed by Andreas Ehliar <ehliar@lysator.liu.se>.
+ * There's some concern that this just fixes a problem which occurs
+ * earlier in transformation.  Well, until that (unknown) problem is
+ * fixed, this will have to do.
+ */
+
+
 
 /*
  * Clip against +X
@@ -36,14 +46,17 @@
  */
 #define PLANE          (CLIP_RIGHT_BIT)
 #define INSIDE(K)      (X(K) <= W(K))
-#define COMPUTE_INTERSECTION( in, out, new )		\
-        dx = X(out)-X(in);				\
-        dw = W(out)-W(in);                      	\
-        t = (X(in)-W(in)) / (dw-dx);			\
-	neww = W(in) + t * dw;				\
-	X(new) = neww;					\
-	Y(new) = Y(in) + t * (Y(out) - Y(in));		\
-	if (SIZE>=3) coord[new][2] = Z(in) + t * (Z(out) - Z(in)); 		\
+#define COMPUTE_INTERSECTION( in, out, new )				\
+	dx = X(out) - X(in);						\
+	dw = W(out) - W(in);						\
+	if (X(in) - W(in) == dw - dx)					\
+	   t = 1.0F;							\
+	else								\
+	   t = (X(in) - W(in)) / (dw - dx);				\
+	neww = W(in) + t * dw;						\
+	X(new) = neww;							\
+	Y(new) = Y(in) + t * (Y(out) - Y(in));				\
+	if (SIZE>=3) coord[new][2] = Z(in) + t * (Z(out) - Z(in));	\
 	if (SIZE==4) coord[new][3] = neww;
 
    GENERAL_CLIP
@@ -58,15 +71,18 @@
  */
 #define PLANE          (CLIP_LEFT_BIT)
 #define INSIDE(K)       (X(K) >= -W(K))
-#define COMPUTE_INTERSECTION( in, out, new )		\
-        dx = X(out)-X(in);                      	\
-        dw = W(out)-W(in);                      	\
-        t = -(X(in)+W(in)) / (dw+dx);           	\
-	neww = W(in) + t * dw;				\
-        X(new) = -neww;					\
-        Y(new) = Y(in) + t * (Y(out) - Y(in));		\
-        if (SIZE>=3) coord[new][2] = Z(in) + t * (Z(out) - Z(in));		\
-        if (SIZE==4) coord[new][3] = neww;
+#define COMPUTE_INTERSECTION( in, out, new )				\
+	dx = X(out) - X(in);						\
+	dw = W(out) - W(in);						\
+	if (X(in) + W(in) == dw + dx)					\
+	   t = 1.0F;							\
+	else								\
+	   t = -(X(in) + W(in)) / (dw + dx);				\
+	neww = W(in) + t * dw;						\
+	X(new) = -neww;							\
+	Y(new) = Y(in) + t * (Y(out) - Y(in));				\
+	if (SIZE>=3) coord[new][2] = Z(in) + t * (Z(out) - Z(in));	\
+	if (SIZE==4) coord[new][3] = neww;
 
    GENERAL_CLIP
 
@@ -78,17 +94,20 @@
 /*
  * Clip against +Y
  */
-#define PLANE          (CLIP_TOP_BIT)
+#define PLANE	  (CLIP_TOP_BIT)
 #define INSIDE(K)       (Y(K) <= W(K))
-#define COMPUTE_INTERSECTION( in, out, new )		\
-        dy = Y(out)-Y(in);                      	\
-        dw = W(out)-W(in);                      	\
-        t = (Y(in)-W(in)) / (dw-dy);            	\
-	neww = W(in) + t * dw; 				\
-        X(new) = X(in) + t * (X(out) - X(in));		\
-        Y(new) = neww;					\
-        if (SIZE>=3) coord[new][2] = Z(in) + t * (Z(out) - Z(in));		\
-        if (SIZE==4) coord[new][3] = neww;
+#define COMPUTE_INTERSECTION( in, out, new )				\
+	dy = Y(out) - Y(in);						\
+	dw = W(out) - W(in);						\
+	if (Y(in) - W(in) == dw - dy)					\
+	   t = 1.0F;							\
+	else								\
+	   t = (Y(in) - W(in)) / (dw - dy);				\
+	neww = W(in) + t * dw; 						\
+	X(new) = X(in) + t * (X(out) - X(in));				\
+	Y(new) = neww;							\
+	if (SIZE>=3) coord[new][2] = Z(in) + t * (Z(out) - Z(in));	\
+	if (SIZE==4) coord[new][3] = neww;
 
    GENERAL_CLIP
 
@@ -100,17 +119,20 @@
 /*
  * Clip against -Y
  */
-#define PLANE          (CLIP_BOTTOM_BIT)
+#define PLANE	  (CLIP_BOTTOM_BIT)
 #define INSIDE(K)       (Y(K) >= -W(K))
-#define COMPUTE_INTERSECTION( in, out, new )		\
-        dy = Y(out)-Y(in);                      	\
-        dw = W(out)-W(in);                      	\
-        t = -(Y(in)+W(in)) / (dw+dy);           	\
-	neww = W(in) + t * dw;				\
-        X(new) = X(in) + t * (X(out) - X(in));		\
-        Y(new) = -neww;					\
-        if (SIZE>=3) coord[new][2] = Z(in) + t * (Z(out) - Z(in));		\
-        if (SIZE==4) coord[new][3] = neww;
+#define COMPUTE_INTERSECTION( in, out, new )				\
+	dy = Y(out) - Y(in);						\
+	dw = W(out) - W(in);						\
+	if (Y(in) + W(in) == dw + dy)					\
+	   t = 1.0F;							\
+	else								\
+	   t = -(Y(in) + W(in)) / (dw + dy);				\
+	neww = W(in) + t * dw;						\
+	X(new) = X(in) + t * (X(out) - X(in));				\
+	Y(new) = -neww;							\
+	if (SIZE>=3) coord[new][2] = Z(in) + t * (Z(out) - Z(in));	\
+	if (SIZE==4) coord[new][3] = neww;
 
    GENERAL_CLIP
 
@@ -123,21 +145,24 @@
 /*
  * Clip against +Z
  */
-#define PLANE          (CLIP_FAR_BIT)
+#define PLANE	  (CLIP_FAR_BIT)
 #define INSIDE(K)       (Z(K) <= W(K))
-#define COMPUTE_INTERSECTION( in, out, new )		\
-	   dz = Z(out)-Z(in);				\
-	   dw = W(out)-W(in);				\
-	   t = (Z(in)-W(in)) / (dw-dz);			\
-	   neww = W(in) + t * dw;			\
-	   X(new) = X(in) + t * (X(out) - X(in));	\
-	   Y(new) = Y(in) + t * (Y(out) - Y(in));	\
-	   coord[new][2] = neww;				\
-	   if (SIZE==4) coord[new][3] = neww;
+#define COMPUTE_INTERSECTION( in, out, new )				\
+	dz = Z(out) - Z(in);						\
+	dw = W(out) - W(in);						\
+	if (Z(in) - W(in) == dw - dx)					\
+	   t = 1.0F;							\
+	else								\
+	   t = (Z(in) - W(in)) / (dw - dz);				\
+	neww = W(in) + t * dw;						\
+	X(new) = X(in) + t * (X(out) - X(in));				\
+	Y(new) = Y(in) + t * (Y(out) - Y(in));				\
+	coord[new][2] = neww;						\
+	if (SIZE==4) coord[new][3] = neww;
 
-  if (SIZE>=3) { 
-   GENERAL_CLIP
-  }
+   if (SIZE >= 3) { 
+      GENERAL_CLIP
+   }
 
 #undef INSIDE
 #undef PLANE
@@ -147,25 +172,26 @@
 /*
  * Clip against -Z
  */
-#define PLANE          (CLIP_NEAR_BIT)
+#define PLANE	  (CLIP_NEAR_BIT)
 #define INSIDE(K)       (Z(K) >= -W(K))
-#define COMPUTE_INTERSECTION( in, out, new )	\
-        dz = Z(out)-Z(in);			\
-        dw = W(out)-W(in);			\
-        t = -(Z(in)+W(in)) / (dw+dz);		\
-	neww = W(in) + t * dw;			\
-        X(new) = X(in) + t * (X(out) - X(in));	\
-        Y(new) = Y(in) + t * (Y(out) - Y(in));	\
-        coord[new][2] = -neww;				\
-        if (SIZE==4) coord[new][3] = neww; 
+#define COMPUTE_INTERSECTION( in, out, new )				\
+	dz = Z(out) - Z(in);						\
+	dw = W(out) - W(in);						\
+	if (Z(in) + W(in) == dw + dz)					\
+	   t = 1.0F;							\
+	else								\
+	   t = -(Z(in) + W(in)) / (dw + dz);				\
+	neww = W(in) + t * dw;						\
+	X(new) = X(in) + t * (X(out) - X(in));				\
+	Y(new) = Y(in) + t * (Y(out) - Y(in));				\
+	coord[new][2] = -neww;						\
+	if (SIZE==4) coord[new][3] = neww; 
 
-  if (SIZE>=3) { 
-   GENERAL_CLIP
-  }
+   if (SIZE >=3 ) { 
+      GENERAL_CLIP
+   }
 
 #undef INSIDE
 #undef PLANE
 #undef COMPUTE_INTERSECTION
 #undef GENERAL_CLIP
-
-

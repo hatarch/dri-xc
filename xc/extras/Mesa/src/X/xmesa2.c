@@ -735,14 +735,31 @@ clear_24bit_ximage( GLcontext *ctx, GLboolean all,
    }
 
    if (all) {
-      register GLint n = xmesa->xm_buffer->width * xmesa->xm_buffer->height;
-      register bgr_t *ptr3 = (bgr_t *) xmesa->xm_buffer->backimage->data;
       if (r==g && g==b) {
          /* same value for all three components (gray) */
-         MEMSET(ptr3, r, 3 * n);
+         const GLint w3 = xmesa->xm_buffer->width * 3;
+         const GLint h = xmesa->xm_buffer->height;
+         GLint i;
+         for (i = 0; i < h; i++) {
+            bgr_t *ptr3 = PIXELADDR3(xmesa->xm_buffer, 0, i);
+            MEMSET(ptr3, r, w3);
+         }
       }
       else {
          /* the usual case */
+         const GLint w = xmesa->xm_buffer->width;
+         const GLint h = xmesa->xm_buffer->height;
+         GLint i, j;
+         for (i = 0; i < h; i++) {
+            bgr_t *ptr3 = PIXELADDR3(xmesa->xm_buffer, 0, i);
+            for (j = 0; j < w; j++) {
+               ptr3->r = r;
+               ptr3->g = g;
+               ptr3->b = b;
+               ptr3++;
+            }
+         }
+#if 0 /* this code doesn't work for all window widths */
          register GLuint *ptr4 = (GLuint *) ptr3;
          register GLuint px;
          GLuint pixel4[3];
@@ -809,6 +826,7 @@ clear_24bit_ximage( GLcontext *ctx, GLboolean all,
             case 0:
                break;
          }
+#endif
       }
    }
    else {
@@ -823,6 +841,17 @@ clear_24bit_ximage( GLcontext *ctx, GLboolean all,
       }
       else {
          /* non-gray clear color */
+         GLint i, j;
+         for (j = 0; j < height; j++) {
+            bgr_t *ptr3 = PIXELADDR3( xmesa->xm_buffer, x, y+j );
+            for (i = 0; i < width; i++) {
+               ptr3->r = r;
+               ptr3->g = g;
+               ptr3->b = b;
+               ptr3++;
+            }
+         }
+#if 0 /* this code might not always (seems ptr3 always == ptr4) */
          GLint j;
          GLuint pixel4[3];
          pixel4[0] = clearPixel | (clearPixel << 24);
@@ -893,6 +922,7 @@ clear_24bit_ximage( GLcontext *ctx, GLboolean all,
                   break;
             }
          }
+#endif
       }
    }
 }

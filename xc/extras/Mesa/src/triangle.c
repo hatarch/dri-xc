@@ -615,14 +615,16 @@ static void affine_textured_triangle( GLcontext *ctx, GLuint v0, GLuint v1,
  * Render an perspective corrected RGB/RGBA textured triangle.
  * The Q (aka V in Mesa) coordinate must be zero such that the divide
  * by interpolated Q/W comes out right.
- *
- * XXX (May 15, 1999) this function not used for now because repeating
- * of negative texture coords not handled correctly!!!
  */
-#if 000
 static void persp_textured_triangle( GLcontext *ctx, GLuint v0, GLuint v1,
 				     GLuint v2, GLuint pv )
 {
+/* The BIAS value is used to shift negative values into positive values.
+ * Without this, negative texture values don't GL_REPEAT correctly at just
+ * below zero.  We're not going to worry about texture coords less than -BIAS.
+ * Only seems to be a problem with GL_NEAREST filtering.
+ */
+#define BIAS 4096.0F
 
 #define INTERP_Z 1
 #define DEPTH_TYPE DEFAULT_SOFTWARE_DEPTH_TYPE
@@ -686,8 +688,8 @@ static void persp_textured_triangle( GLcontext *ctx, GLuint v0, GLuint v1,
 #define SPAN1(DO_TEX,COMP)                                 \
         for (i=0;i<n;i++) {                                \
            GLfloat invQ = 1.0f / vv;                       \
-           GLint s = (int)(SS * invQ) & smask;             \
-           GLint t = (int)(TT * invQ) & tmask;             \
+           GLint s = (int)(SS * invQ + BIAS) & smask;      \
+           GLint t = (int)(TT * invQ + BIAS) & tmask;      \
            GLint pos = COMP * ((t << twidth_log2) + s);    \
            GLubyte *tex00 = texture + pos;                 \
 	   zspan[i] = FixedToDepth(ffz);                   \
@@ -842,8 +844,8 @@ static void persp_textured_triangle( GLcontext *ctx, GLuint v0, GLuint v1,
 #include "tritemp.h"
 #undef SPAN1
 #undef SPAN2
+#undef BIAS
 }
-#endif
 
 
 
@@ -1567,8 +1569,7 @@ void gl_set_triangle_function( GLcontext *ctx )
 	       }
 	    }
 	    else {
-	       /*ctx->Driver.TriangleFunc = persp_textured_triangle;*/
-               ctx->Driver.TriangleFunc = general_textured_triangle;
+	       ctx->Driver.TriangleFunc = persp_textured_triangle;
 	       dputs("persp_textured_triangle");
 	    }
 	 }

@@ -98,6 +98,7 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		../../pb.c \
 		../../pipeline.c \
 		../../pixel.c \
+		../../pixeltex.c \
 		../../points.c \
 		../../polygon.c \
 		../../quads.c \
@@ -171,6 +172,7 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		../../pb.o \
 		../../pipeline.o \
 		../../pixel.o \
+		../../pixeltex.o \
 		../../points.o \
 		../../polygon.o \
 		../../quads.o \

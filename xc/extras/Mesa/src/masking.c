@@ -120,7 +120,7 @@ _mesa_mask_rgba_pixels( GLcontext *ctx,
 
    (*ctx->Driver.ReadRGBAPixels)( ctx, n, x, y, dest, mask );
    if (ctx->RasterMask & ALPHABUF_BIT) {
-      gl_read_alpha_pixels( ctx, n, x, y, dest, mask );
+      _mesa_read_alpha_pixels( ctx, n, x, y, dest, mask );
    }
 
    for (i=0; i<n; i++) {

@@ -218,7 +218,7 @@ void gl_write_index_span( GLcontext *ctx,
 
    if (ctx->Stencil.Enabled) {
       /* first stencil test */
-      if (gl_stencil_and_depth_test_span(ctx, n, x, y, z, mask) == GL_FALSE) {
+      if (_mesa_stencil_and_ztest_span(ctx, n, x, y, z, mask) == GL_FALSE) {
 	 return;
       }
    }
@@ -281,7 +281,7 @@ void gl_write_monoindex_span( GLcontext *ctx,
 
    if (ctx->Stencil.Enabled) {
       /* first stencil test */
-      if (gl_stencil_and_depth_test_span(ctx, n, x, y, z, mask) == GL_FALSE) {
+      if (_mesa_stencil_and_ztest_span(ctx, n, x, y, z, mask) == GL_FALSE) {
 	 return;
       }
    }
@@ -404,8 +404,8 @@ static void multi_write_rgba_span( GLcontext *ctx, GLuint n,
          (*ctx->Driver.WriteRGBASpan)( ctx, n, x, y, 
 				       (const GLubyte (*)[4]) rgbaTmp, mask );
          if (ctx->RasterMask & ALPHABUF_BIT) {
-            gl_write_alpha_span( ctx, n, x, y, 
-				 (const GLubyte (*)[4])rgbaTmp, mask );
+            _mesa_write_alpha_span( ctx, n, x, y, 
+                                    (const GLubyte (*)[4])rgbaTmp, mask );
          }
       }
    }
@@ -476,7 +476,7 @@ void gl_write_rgba_span( GLcontext *ctx,
 
    if (ctx->Stencil.Enabled) {
       /* first stencil test */
-      if (gl_stencil_and_depth_test_span(ctx, n, x, y, z, mask) == GL_FALSE) {
+      if (_mesa_stencil_and_ztest_span(ctx, n, x, y, z, mask) == GL_FALSE) {
 	 return;
       }
       write_all = GL_FALSE;
@@ -521,9 +521,9 @@ void gl_write_rgba_span( GLcontext *ctx,
 				    write_all ? Null : mask );
 
       if (ctx->RasterMask & ALPHABUF_BIT) {
-         gl_write_alpha_span( ctx, n, x, y, 
-			      (const GLubyte (*)[4]) rgba, 
-			      write_all ? Null : mask );
+         _mesa_write_alpha_span( ctx, n, x, y, 
+                                 (const GLubyte (*)[4]) rgba, 
+                                 write_all ? Null : mask );
       }
 
    }
@@ -589,7 +589,7 @@ void gl_write_monocolor_span( GLcontext *ctx,
 
    if (ctx->Stencil.Enabled) {
       /* first stencil test */
-      if (gl_stencil_and_depth_test_span(ctx, n, x, y, z, mask) == GL_FALSE) {
+      if (_mesa_stencil_and_ztest_span(ctx, n, x, y, z, mask) == GL_FALSE) {
 	 return;
       }
       write_all = GL_FALSE;
@@ -645,9 +645,9 @@ void gl_write_monocolor_span( GLcontext *ctx,
 				       (const GLubyte (*)[4]) rgba, 
 				       write_all ? Null : mask );
          if (ctx->RasterMask & ALPHABUF_BIT) {
-            gl_write_alpha_span( ctx, n, x, y, 
-				 (const GLubyte (*)[4]) rgba, 
-				 write_all ? Null : mask );
+            _mesa_write_alpha_span( ctx, n, x, y, 
+                                    (const GLubyte (*)[4]) rgba, 
+                                    write_all ? Null : mask );
          }
       }
    }
@@ -670,8 +670,8 @@ void gl_write_monocolor_span( GLcontext *ctx,
       else {
          (*ctx->Driver.WriteMonoRGBASpan)( ctx, n, x, y, mask );
          if (ctx->RasterMask & ALPHABUF_BIT) {
-            gl_write_mono_alpha_span( ctx, n, x, y, (GLubyte) color[ACOMP],
-                                      write_all ? Null : mask );
+            _mesa_write_mono_alpha_span( ctx, n, x, y, (GLubyte) color[ACOMP],
+                                         write_all ? Null : mask );
          }
       }
    }
@@ -744,7 +744,7 @@ void gl_write_texture_span( GLcontext *ctx,
    }
 
    /* Texture */
-   ASSERT(ctx->Texture.Enabled);
+   ASSERT(ctx->Texture.ReallyEnabled);
    gl_texture_pixels( ctx, 0, n, s, t, u, lambda, rgba );
 
    /* Add base and specular colors */
@@ -781,7 +781,7 @@ void gl_write_texture_span( GLcontext *ctx,
 
    if (ctx->Stencil.Enabled) {
       /* first stencil test */
-      if (gl_stencil_and_depth_test_span(ctx, n, x, y, z, mask) == GL_FALSE) {
+      if (_mesa_stencil_and_ztest_span(ctx, n, x, y, z, mask) == GL_FALSE) {
 	 return;
       }
       write_all = GL_FALSE;
@@ -819,8 +819,8 @@ void gl_write_texture_span( GLcontext *ctx,
       (*ctx->Driver.WriteRGBASpan)( ctx, n, x, y, (const GLubyte (*)[4])rgba,
 				    write_all ? Null : mask );
       if (ctx->RasterMask & ALPHABUF_BIT) {
-         gl_write_alpha_span( ctx, n, x, y, (const GLubyte (*)[4]) rgba, 
-			      write_all ? Null : mask );
+         _mesa_write_alpha_span( ctx, n, x, y, (const GLubyte (*)[4]) rgba, 
+                                 write_all ? Null : mask );
       }
    }
 }
@@ -871,7 +871,7 @@ gl_write_multitexture_span( GLcontext *ctx, GLuint texUnits,
    }
 
    /* Texture */
-   ASSERT(ctx->Texture.Enabled);
+   ASSERT(ctx->Texture.ReallyEnabled);
    ASSERT(texUnits <= MAX_TEXTURE_UNITS);
    for (i=0;i<texUnits;i++) {
       gl_texture_pixels( ctx, i, n, s[i], t[i], u[i], lambda[i], rgba );
@@ -911,7 +911,7 @@ gl_write_multitexture_span( GLcontext *ctx, GLuint texUnits,
 
    if (ctx->Stencil.Enabled) {
       /* first stencil test */
-      if (gl_stencil_and_depth_test_span(ctx, n, x, y, z, mask) == GL_FALSE) {
+      if (_mesa_stencil_and_ztest_span(ctx, n, x, y, z, mask) == GL_FALSE) {
 	 return;
       }
       write_all = GL_FALSE;
@@ -949,8 +949,8 @@ gl_write_multitexture_span( GLcontext *ctx, GLuint texUnits,
 
       (*ctx->Driver.WriteRGBASpan)( ctx, n, x, y, (const GLubyte (*)[4])rgba, write_all ? Null : mask );
       if (ctx->RasterMask & ALPHABUF_BIT) {
-         gl_write_alpha_span( ctx, n, x, y, (const GLubyte (*)[4])rgba,
-			      write_all ? Null : mask );
+         _mesa_write_alpha_span( ctx, n, x, y, (const GLubyte (*)[4])rgba,
+                                 write_all ? Null : mask );
       }
    }
 }
@@ -1002,7 +1002,7 @@ void gl_read_rgba_span( GLcontext *ctx, GLframebuffer *buffer,
 
       (*ctx->Driver.ReadRGBASpan)( ctx, length, x + skip, y, rgba + skip );
       if (ctx->Visual->SoftwareAlpha) {
-         gl_read_alpha_span( ctx, length, x + skip, y, rgba + skip );
+         _mesa_read_alpha_span( ctx, length, x + skip, y, rgba + skip );
       }
    }
 }

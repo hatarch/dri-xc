@@ -79,12 +79,14 @@ typedef unsigned short fpu_control_t;
    }
 #endif
 
+
 /* Put it back how the application had it.
  */
 #define END_FAST_MATH(x)			\
    {						\
       _FPU_SETCW( x );				\
    }
+
 
 #define HAVE_FAST_MATH
 
@@ -327,7 +329,13 @@ do {						\
 } while(0)
 
 
-extern void _mesa_init_math(void);
+
+extern void
+_mesa_init_math(void);
+
+
+extern GLuint
+_mesa_bitcount(GLuint n);
 
 
 #endif

@@ -1,5 +1,4 @@
 /* -*- mode: C; tab-width:8; c-basic-offset:8 -*- */
-/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
@@ -209,10 +208,16 @@ struct gl_texture_image {
 
 /* Data structure for color tables */
 struct gl_color_table {
-	GLubyte Table[4 * MAX_TEXTURE_PALETTE_SIZE];
+	GLubyte Table[4 * MAX_COLOR_TABLE_SIZE];
 	GLuint Size;           /* number of entries (rows) in table */
 	GLenum Format;
 	GLenum IntFormat;
+        GLint RedSize;
+        GLint GreenSize;
+        GLint BlueSize;
+        GLint AlphaSize;
+        GLint LuminanceSize;
+        GLint IntensitySize;
 };
 
 
@@ -428,6 +433,7 @@ struct gl_enable_attrib {
 	GLboolean Map2Vertex4;
 	GLboolean MinMax;
 	GLboolean Normalize;
+	GLboolean PixelTexture;
 	GLboolean PointSmooth;
 	GLboolean PolygonOffsetPoint;
 	GLboolean PolygonOffsetLine;
@@ -493,7 +499,7 @@ struct gl_hint_attrib {
 
 	/* GL_PGI_misc_hints */
 	GLenum AllowDrawWin;
-	GLenum AllowDrawSpn;
+	GLenum AllowDrawFrg;
 	GLenum AllowDrawMem;
 	GLenum StrictLighting;
 
@@ -578,8 +584,7 @@ struct gl_pixel_attrib {
 	GLint IndexShift, IndexOffset;
 	GLboolean MapColorFlag;
 	GLboolean MapStencilFlag;
-	GLfloat ZoomX;			/* Pixel zoom X factor */
-	GLfloat ZoomY;			/* Pixel zoom Y factor */
+	GLfloat ZoomX, ZoomY;
 	GLint MapStoSsize;		/* Size of each pixel map */
 	GLint MapItoIsize;
 	GLint MapItoRsize;
@@ -604,8 +609,33 @@ struct gl_pixel_attrib {
 	GLfloat MapGtoG[MAX_PIXEL_MAP_TABLE];
 	GLfloat MapBtoB[MAX_PIXEL_MAP_TABLE];
 	GLfloat MapAtoA[MAX_PIXEL_MAP_TABLE];
+        /* GL_EXT_histogram */
 	GLboolean HistogramEnabled;
 	GLboolean MinMaxEnabled;
+        /* GL_SGIS_pixel_texture */
+        GLboolean PixelTextureEnabled;
+        GLenum FragmentRgbSource;
+        GLenum FragmentAlphaSource;
+        /* GL_SGI_color_matrix */
+        GLfloat PostColorMatrixRedScale;
+        GLfloat PostColorMatrixRedBias;
+        GLfloat PostColorMatrixGreenScale;
+        GLfloat PostColorMatrixGreenBias;
+        GLfloat PostColorMatrixBlueScale;
+        GLfloat PostColorMatrixBlueBias;
+        GLfloat PostColorMatrixAlphaScale;
+        GLfloat PostColorMatrixAlphaBias;
+	GLboolean ScaleOrBiasRGBApcm;
+        /* GL_SGI_color_table */
+        GLfloat ColorTableScale[4];
+        GLfloat ColorTableBias[4];
+        GLboolean ColorTableEnabled;
+        GLfloat PCCTscale[4];
+        GLfloat PCCTbias[4];
+        GLboolean PostConvolutionColorTableEnabled;
+        GLfloat PCMCTscale[4];
+        GLfloat PCMCTbias[4];
+        GLboolean PostColorMatrixColorTableEnabled;
 };
 
 
@@ -1338,6 +1368,7 @@ struct gl_extensions {
 #define NEW_NORMAL_TRANSFORM    0x8000
 #define NEW_VIEWPORT            0x10000
 #define NEW_TEXTURE_ENABLE      0x20000
+#define NEW_COLOR_MATRIX        0x40000
 #define NEW_ALL		        ~0
 
 
@@ -1714,6 +1745,11 @@ struct gl_context {
 	GLuint TextureStackDepth[MAX_TEXTURE_UNITS];
 	GLmatrix TextureStack[MAX_TEXTURE_UNITS][MAX_TEXTURE_STACK_DEPTH - 1];
 
+	/* Color matrix and stack */
+	GLmatrix ColorMatrix;
+	GLuint ColorStackDepth;
+	GLmatrix ColorStack[MAX_COLOR_STACK_DEPTH - 1];
+
 	/* Display lists */
 	GLuint CallDepth;	/* Current recursion calling depth */
 	GLboolean ExecuteFlag;	/* Execute GL commands? */
@@ -1776,6 +1812,13 @@ struct gl_context {
 	struct gl_evaluators EvalMap;	/* All evaluators */
 	struct gl_feedback Feedback;	/* Feedback */
 	struct gl_selection Select;	/* Selection */
+
+        struct gl_color_table ColorTable;       /* Pre-convolution */
+        struct gl_color_table ProxyColorTable;  /* Pre-convolution */
+        struct gl_color_table PostConvolutionColorTable;
+        struct gl_color_table ProxyPostConvolutionColorTable;
+        struct gl_color_table PostColorMatrixColorTable;
+        struct gl_color_table ProxyPostColorMatrixColorTable;
 
 	/* Optimized Accumulation buffer info */
 	GLboolean IntegerAccumMode;	/* Storing unscaled integers? */

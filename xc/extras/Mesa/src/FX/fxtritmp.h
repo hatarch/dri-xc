@@ -291,7 +291,7 @@ static void TAG(fx_line)(GLcontext *ctx, GLuint e1, GLuint e2, GLuint pv)
    fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
    struct vertex_buffer *VB=ctx->VB;
    fxVertex *gWin = FX_DRIVER_DATA(VB)->verts;
-   GLubyte (* const color)[4] = VB->Color[0]->data;
+   GLubyte (* const color)[4] = VB->ColorPtr->data;
    GrVertex *v1 = (GrVertex *)gWin[e1].f; 
    GrVertex *v2 = (GrVertex *)gWin[e2].f;
    GLfloat w = ctx->Line.Width*.5;

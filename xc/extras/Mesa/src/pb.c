@@ -182,8 +182,8 @@ static void multi_write_rgba_pixels( GLcontext *ctx, GLuint n,
          (*ctx->Driver.WriteRGBAPixels)( ctx, n, x, y, 
 					 (const GLubyte (*)[4])rgbaTmp, mask );
          if (ctx->RasterMask & ALPHABUF_BIT) {
-            gl_write_alpha_pixels( ctx, n, x, y, 
-				   (const GLubyte (*)[4])rgbaTmp, mask );
+            _mesa_write_alpha_pixels( ctx, n, x, y, 
+                                      (const GLubyte (*)[4])rgbaTmp, mask );
          }
       }
    }
@@ -292,7 +292,7 @@ void gl_flush_pb( GLcontext *ctx )
 
 	 if (ctx->Stencil.Enabled) {
 	    /* first stencil test */
-	    if (gl_stencil_and_depth_test_pixels(ctx, PB->count,
+	    if (_mesa_stencil_and_ztest_pixels(ctx, PB->count,
                                        PB->x, PB->y, PB->z, mask) == 0) {
 	       goto CleanUp;
 	    }
@@ -325,7 +325,7 @@ void gl_flush_pb( GLcontext *ctx )
                                             (const GLubyte (*)[4]) PB->rgba,
 					    mask );
             if (ctx->RasterMask & ALPHABUF_BIT) {
-               gl_write_alpha_pixels( ctx, PB->count, PB->x, PB->y, 
+               _mesa_write_alpha_pixels( ctx, PB->count, PB->x, PB->y, 
 				      (const GLubyte (*)[4]) PB->rgba, mask );
             }
          }
@@ -344,7 +344,7 @@ void gl_flush_pb( GLcontext *ctx )
 
 	 if (ctx->Stencil.Enabled) {
 	    /* first stencil test */
-	    if (gl_stencil_and_depth_test_pixels(ctx, PB->count,
+	    if (_mesa_stencil_and_ztest_pixels(ctx, PB->count,
                                        PB->x, PB->y, PB->z, mask) == 0) {
 	       goto CleanUp;
 	    }
@@ -382,8 +382,8 @@ void gl_flush_pb( GLcontext *ctx )
 
             (*ctx->Driver.WriteMonoRGBAPixels)( ctx, PB->count, PB->x, PB->y, mask );
             if (ctx->RasterMask & ALPHABUF_BIT) {
-               gl_write_mono_alpha_pixels( ctx, PB->count, PB->x, PB->y,
-                                           PB->color[ACOMP], mask );
+               _mesa_write_mono_alpha_pixels( ctx, PB->count, PB->x, PB->y,
+                                              PB->color[ACOMP], mask );
             }
          }
          /*** ALL DONE ***/
@@ -416,7 +416,7 @@ void gl_flush_pb( GLcontext *ctx )
 
 	 if (ctx->Stencil.Enabled) {
 	    /* first stencil test */
-	    if (gl_stencil_and_depth_test_pixels(ctx, PB->count,
+	    if (_mesa_stencil_and_ztest_pixels(ctx, PB->count,
                                        PB->x, PB->y, PB->z, mask) == 0) {
 	       goto CleanUp;
 	    }
@@ -452,7 +452,7 @@ void gl_flush_pb( GLcontext *ctx )
 
 	 if (ctx->Stencil.Enabled) {
 	    /* first stencil test */
-	    if (gl_stencil_and_depth_test_pixels(ctx, PB->count,
+	    if (_mesa_stencil_and_ztest_pixels(ctx, PB->count,
                                        PB->x, PB->y, PB->z, mask) == 0) {
 	       goto CleanUp;
 	    }
