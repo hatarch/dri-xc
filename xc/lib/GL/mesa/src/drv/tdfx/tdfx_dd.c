@@ -167,8 +167,10 @@ static GLboolean get_occlusion_result( GLcontext *ctx )
       }
       else {
 	 FxI32 zfail, in;
-	 zfail = FX_grGetInteger_NoLock(GR_STATS_PIXELS_DEPTHFUNC_FAIL);
-	 in = FX_grGetInteger_NoLock(GR_STATS_PIXELS_IN);
+         fxMesa->Glide.grGet(GR_STATS_PIXELS_DEPTHFUNC_FAIL, 4, &zfail);
+	 /*zfail = FX_grGetInteger_NoLock(GR_STATS_PIXELS_DEPTHFUNC_FAIL);*/
+         fxMesa->Glide.grGet(GR_STATS_PIXELS_IN, 4, &in);
+	 /*in = FX_grGetInteger_NoLock(GR_STATS_PIXELS_IN);*/
 	 if (in == zfail)
 	    result = GL_FALSE; /* geom was completely occluded */
 	 else
@@ -180,7 +182,7 @@ static GLboolean get_occlusion_result( GLcontext *ctx )
    }
 
    /* reset results now */
-   grReset(GR_STATS_PIXELS);
+   fxMesa->Glide.grReset(GR_STATS_PIXELS);
    ctx->OcclusionResult = GL_FALSE;
    ctx->OcclusionResultSaved = GL_FALSE;
 
