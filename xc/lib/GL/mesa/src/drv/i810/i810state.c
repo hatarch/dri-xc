@@ -183,9 +183,7 @@ static void i810DepthMask(GLcontext *ctx, GLboolean flag)
  * Polygon stipple 
  * 
  * The i810 supports a 4x4 stipple natively, GL wants 32x32. 
- * Fortunately stipple is usually a repeating pattern.  Could
- * also consider using a multitexturing mechanism for this, but
- * that has real issues, too.
+ * Fortunately stipple is usually a repeating pattern.  
  */
 static void i810PolygonStipple( GLcontext *ctx, const GLubyte *mask )
 {

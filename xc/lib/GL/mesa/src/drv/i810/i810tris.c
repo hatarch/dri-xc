@@ -147,7 +147,8 @@ static __inline__ void i810_draw_line( i810ContextPtr imesa,
  ***********************************************************************/
 
 #define TRI( a, b, c )				\
-do {						\
+do { 						\
+   if (0) fprintf(stderr, "hw TRI\n");		\
    if (DO_FALLBACK)				\
       imesa->draw_tri( imesa, a, b, c );	\
    else						\
@@ -155,27 +156,30 @@ do {						\
 } while (0)
 
 #define QUAD( a, b, c, d )			\
-do {						\
+do { 						\
+   if (0) fprintf(stderr, "hw QUAD\n");		\
    if (DO_FALLBACK) {				\
       imesa->draw_tri( imesa, a, b, d );	\
       imesa->draw_tri( imesa, b, c, d );	\
-   } else 					\
+   } else					\
       i810_draw_quad( imesa, a, b, c, d );	\
 } while (0)
 
 #define LINE( v0, v1 )				\
-do {						\
+do { 						\
+   if (0) fprintf(stderr, "hw LINE\n");		\
    if (DO_FALLBACK)				\
       imesa->draw_line( imesa, v0, v1 );	\
-   else 					\
-      i810_draw_line( imesa, v0, v1 );	\
+   else						\
+      i810_draw_line( imesa, v0, v1 );		\
 } while (0)
 
 #define POINT( v0 )				\
-do {						\
+do { 						\
+   if (0) fprintf(stderr, "hw POINT\n");	\
    if (DO_FALLBACK)				\
       imesa->draw_point( imesa, v0 );		\
-   else 					\
+   else						\
       i810_draw_point( imesa, v0 );		\
 } while (0)
 
@@ -426,16 +430,13 @@ i810_fallback_point( i810ContextPtr imesa,
 /*               Render unclipped begin/end objects                   */
 /**********************************************************************/
 
-#define VERT(x) (i810Vertex *)(vertptr + ((x)<<vertshift))
-#define RENDER_POINTS( start, count )		\
-   for ( ; start < count ; start++)		\
-      i810_draw_point( imesa, VERT(ELT(start)) );
-#define RENDER_LINE( v0, v1 ) \
-   i810_draw_line( imesa, VERT(v0), VERT(v1) )
-#define RENDER_TRI( v0, v1, v2 )  \
-   i810_draw_triangle( imesa, VERT(v0), VERT(v1), VERT(v2) )
-#define RENDER_QUAD( v0, v1, v2, v3 ) \
-   i810_draw_quad( imesa, VERT(v0), VERT(v1), VERT(v2), VERT(v3) )
+#define IND 0
+#define V(x) (i810Vertex *)(vertptr + ((x)<<vertshift))
+#define RENDER_POINTS( start, count )	\
+   for ( ; start < count ; start++) POINT( V(ELT(start)) );
+#define RENDER_LINE( v0, v1 )         LINE( V(v0), V(v1) )
+#define RENDER_TRI(  v0, v1, v2 )     TRI(  V(v0), V(v1), V(v2) )
+#define RENDER_QUAD( v0, v1, v2, v3 ) QUAD( V(v0), V(v1), V(v2), V(v3) )
 #define INIT(x) i810RenderPrimitive( ctx, x )
 #undef LOCAL_VARS
 #define LOCAL_VARS						\
@@ -504,13 +505,13 @@ static void i810FastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
    GLuint *vb = i810AllocDmaLow( imesa, (n-2) * 3 * 4 * vertsize );
    GLubyte *vertptr = (GLubyte *)imesa->verts;			
    const GLuint vertshift = imesa->vertex_stride_shift;       	
-   const GLuint *start = (const GLuint *)VERT(elts[0]);
+   const GLuint *start = (const GLuint *)V(elts[0]);
    int i,j;
 
    for (i = 2 ; i < n ; i++) {
       COPY_DWORDS( j, vb, vertsize, start );
-      COPY_DWORDS( j, vb, vertsize, VERT(elts[i-1]) );
-      COPY_DWORDS( j, vb, vertsize, VERT(elts[i]) );
+      COPY_DWORDS( j, vb, vertsize, V(elts[i-1]) );
+      COPY_DWORDS( j, vb, vertsize, V(elts[i]) );
    }
 }
 
@@ -645,13 +646,15 @@ static void i810PipelineStart( GLcontext *ctx )
    if (imesa->new_state) {
       if (imesa->new_state & _NEW_TEXTURE) 
 	 i810UpdateTextureState( ctx );	/* may modify imesa->new_state */
-    
-      if (imesa->new_state & _I810_NEW_VERTEX)
-	 i810ChooseVertexState( ctx );
+
+      if (!imesa->Fallback) {
+	 if (imesa->new_state & _I810_NEW_VERTEX)
+	    i810ChooseVertexState( ctx );
       
-      if (imesa->new_state & _I810_NEW_RENDERSTATE)
-	 i810ChooseRenderState( ctx );
-      
+	 if (imesa->new_state & _I810_NEW_RENDERSTATE)
+	    i810ChooseRenderState( ctx );
+      }
+
       imesa->new_state = 0;
    }
 }
@@ -750,12 +753,13 @@ void i810Fallback( i810ContextPtr imesa, GLuint bit, GLboolean mode )
    TNLcontext *tnl = TNL_CONTEXT(ctx);
    GLuint oldfallback = imesa->Fallback;
 
-/*     fprintf(stderr, "%s old %x bit %x mode %d\n", __FUNCTION__, */
-/*  	   imesa->Fallback, bit, mode ); */
+   if (0) fprintf(stderr, "%s old %x bit %x mode %d\n", __FUNCTION__,
+		  imesa->Fallback, bit, mode );
 
    if (mode) {
       imesa->Fallback |= bit;
       if (oldfallback == 0) {
+	 if (0) fprintf(stderr, "ENTER FALLBACK\n");
 	 I810_FIREVERTICES(imesa);
 	 tnl->Driver.PointsFunc = _swsetup_Points;
 	 tnl->Driver.LineFunc = _swsetup_Line;
@@ -764,7 +768,6 @@ void i810Fallback( i810ContextPtr imesa, GLuint bit, GLboolean mode )
 	 tnl->Driver.RenderTabVerts = _tnl_render_tab_verts;
 	 tnl->Driver.RenderTabElts = _tnl_render_tab_elts;
 	 tnl->Driver.BuildProjectedVertices = _swsetup_BuildProjectedVertices;
-	 tnl->Driver.PipelineStart = 0;
 	 tnl->Driver.RenderStart = _swsetup_RenderStart;
 	 tnl->Driver.RenderFinish = _swsetup_RenderFinish;
 	 tnl->Driver.RenderPrimitive = _swsetup_RenderPrimitive;
@@ -778,8 +781,8 @@ void i810Fallback( i810ContextPtr imesa, GLuint bit, GLboolean mode )
    else {
       imesa->Fallback &= ~bit;
       if (oldfallback == bit) {
+	 if (0) fprintf(stderr, "LEAVE FALLBACK\n");
 	 _swrast_flush( ctx );
-	 tnl->Driver.PipelineStart = i810PipelineStart;
 	 tnl->Driver.RenderStart = i810RenderStart;
 	 tnl->Driver.RenderPrimitive = i810RenderPrimitive;
 	 tnl->Driver.RenderFinish = i810RenderFinish;

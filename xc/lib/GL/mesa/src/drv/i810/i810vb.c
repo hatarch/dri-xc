@@ -359,6 +359,8 @@ void i810BuildVertices( GLcontext *ctx,
    GLubyte *v = ((GLubyte *)imesa->verts + (start<<imesa->vertex_stride_shift));
    GLuint stride = 1<<imesa->vertex_stride_shift;
 
+   if (0) fprintf(stderr, "%s\n", __FUNCTION__);
+   
    newinputs |= imesa->SetupNewInputs;
    imesa->SetupNewInputs = 0;
 

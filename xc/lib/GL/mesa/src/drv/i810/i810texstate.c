@@ -674,6 +674,11 @@ static void i810UpdateTexUnit( GLcontext *ctx, GLuint unit )
 	 }
       }
 
+      if (tObj->Image[tObj->BaseLevel]->Border > 0) {
+         FALLBACK( imesa, I810_FALLBACK_TEXTURE, GL_TRUE );
+         return;
+      }
+
       /* Update state if this is a different texture object to last
        * time.
        */
@@ -710,6 +715,7 @@ static void i810UpdateTexUnit( GLcontext *ctx, GLuint unit )
 void i810UpdateTextureState( GLcontext *ctx )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
+   /*  fprintf(stderr, "%s\n", __FUNCTION__); */
    FALLBACK( imesa, I810_FALLBACK_TEXTURE, GL_FALSE );
    i810UpdateTexUnit( ctx, 0 );
    i810UpdateTexUnit( ctx, 1 );
