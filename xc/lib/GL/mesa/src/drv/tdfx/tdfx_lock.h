@@ -1,5 +1,5 @@
-/* -*- mode: c; c-basic-offset: 3 -*-
- *
+/* $XFree86$ */
+/*
  * Copyright 2000 VA Linux Systems Inc., Fremont, California.
  *
  * All Rights Reserved.
@@ -22,16 +22,12 @@
  * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF
  * OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
- */
-/* $XFree86$ */
-
-/*
+ *
  * Original rewrite:
- *	Gareth Hughes <gareth@valinux.com>, 29 Sep - 1 Oct 2000
+ *    Gareth Hughes <gareth@valinux.com>, 29 Sep - 1 Oct 2000
  *
  * Authors:
- *	Gareth Hughes <gareth@valinux.com>
- *
+ *    Gareth Hughes <gareth@valinux.com>
  */
 
 #ifndef __TDFX_LOCK_H__
@@ -48,26 +44,26 @@ extern char *prevLockFile;
 extern int prevLockLine;
 
 #define DEBUG_LOCK()							\
-   do {									\
-      prevLockFile = (__FILE__);					\
-      prevLockLine = (__LINE__);					\
-   } while (0)
+do {									\
+   prevLockFile = (__FILE__);						\
+   prevLockLine = (__LINE__);						\
+} while (0)
 
 #define DEBUG_RESET()							\
-   do {									\
-      prevLockFile = 0;							\
-      prevLockLine = 0;							\
-   } while (0)
+do {									\
+   prevLockFile = 0;							\
+   prevLockLine = 0;							\
+} while (0)
 
 #define DEBUG_CHECK_LOCK()						\
-   do {									\
-      if ( prevLockFile ) {						\
-	 fprintf( stderr,						\
-		  "LOCK SET!\n\tPrevious %s:%d\n\tCurrent: %s:%d\n",	\
-		  prevLockFile, prevLockLine, __FILE__, __LINE__ );	\
-	 exit( 1 );							\
-      }									\
-   } while (0)
+do {									\
+   if ( prevLockFile ) {						\
+      fprintf( stderr,							\
+	       "LOCK SET!\n\tPrevious %s:%d\n\tCurrent: %s:%d\n",	\
+	       prevLockFile, prevLockLine, __FILE__, __LINE__ );	\
+      exit( 1 );							\
+   }									\
+} while (0)
 
 #else
 
@@ -85,63 +81,62 @@ extern void tdfxGetLock( tdfxContextPtr fxMesa );
    This could be used to improve performance for those things
    commands that do not do any drawing !!! */
 
-#define DRM_LIGHT_LOCK_RETURN(fd,lock,context,__ret)                   \
-	do {                                                           \
-		DRM_CAS(lock,context,DRM_LOCK_HELD|context,__ret);     \
-                if (__ret) drmGetLock(fd,context,0);                   \
-        } while(0)
+#define LOCK_HARDWARE( tmesa )						\
+do {									\
+   char __ret = 0;							\
+   DEBUG_CHECK_LOCK();							\
+   DRM_CAS( tmesa->dri.hwLock, tmesa->dri.hwContext,			\
+	    DRM_LOCK_HELD | tmesa->dri.hwContext, __ret );		\
+   if ( __ret )								\
+      tdfxGetLock( tmesa );						\
+   DEBUG_LOCK();							\
+} while (0)
 
-#define LOCK_HARDWARE( fxMesa )						\
-   do {									\
-      char __ret = 0;							\
-									\
-      DEBUG_CHECK_LOCK();						\
-      DRM_CAS( fxMesa->driHwLock, fxMesa->hHWContext,			\
-	      DRM_LOCK_HELD | fxMesa->hHWContext, __ret );		\
-      if ( __ret ) {							\
-	 tdfxGetLock( fxMesa );						\
-      }									\
-      DEBUG_LOCK();							\
-   } while (0)
+#define UNLOCK_HARDWARE( tmesa )					\
+do {									\
+   DRM_UNLOCK( tmesa->dri.fd, tmesa->dri.hwLock,			\
+	       tmesa->dri.hwContext );					\
+   DEBUG_RESET();							\
+} while (0)
 
-/* Unlock the hardware using the global current context */
-#define UNLOCK_HARDWARE( fxMesa )					\
-  do {									\
-    DRM_UNLOCK( fxMesa->driFd, fxMesa->driHwLock, fxMesa->hHWContext );	\
-    DEBUG_RESET();							\
-  } while (0)
+#define LOCK( code )							\
+do {									\
+   LOCK_HARDWARE( tmesa );						\
+   code									\
+   UNLOCK_HARDWARE( tmesa );						\
+} while (0)
 
 /*
  * This pair of macros makes a loop over the drawing operations
  * so it is not self contained and doesn't have the nice single
  * statement semantics of most macros.
  */
-#define BEGIN_CLIP_LOOP(fxMesa)			\
-  do {						\
-    LOCK_HARDWARE( fxMesa );			\
-    BEGIN_CLIP_LOOP_LOCKED( fxMesa )
+#define BEGIN_CLIP_LOOP( tmesa )					\
+do {									\
+   LOCK_HARDWARE( tmesa );						\
+   BEGIN_CLIP_LOOP_LOCKED( tmesa )
 
-#define BEGIN_CLIP_LOOP_LOCKED(fxMesa)				\
-  do {								\
-    int _nc = fxMesa->numClipRects;				\
-    while (_nc--) {						\
-      if (fxMesa->numClipRects > 1) {				\
-        int _height = fxMesa->screen_height;			\
-        grClipWindow(fxMesa->pClipRects[_nc].x1,		\
-                     _height - fxMesa->pClipRects[_nc].y2,	\
-                     fxMesa->pClipRects[_nc].x2,		\
-                     _height - fxMesa->pClipRects[_nc].y1);	\
+#define BEGIN_CLIP_LOOP_LOCKED( tmesa )					\
+do {									\
+   int _nc = tmesa->numClipRects;					\
+   while ( _nc-- ) {							\
+      if ( tmesa->numClipRects > 1 ) {					\
+	 int _height = tmesa->state.color.height;			\
+	 grClipWindow( tmesa->pClipRects[_nc].x1,			\
+		       _height - tmesa->pClipRects[_nc].y2,		\
+		       tmesa->pClipRects[_nc].x2,			\
+		       _height - tmesa->pClipRects[_nc].y1 );		\
       }
 
 
-#define END_CLIP_LOOP_LOCKED( fxMesa )		\
-    }						\
-  } while (0)
+#define END_CLIP_LOOP_LOCKED( tmesa )					\
+   }									\
+} while (0)
 
-#define END_CLIP_LOOP( fxMesa )			\
-    END_CLIP_LOOP_LOCKED( fxMesa );		\
-    UNLOCK_HARDWARE( fxMesa );			\
-  } while (0)
+#define END_CLIP_LOOP( tmesa )						\
+   END_CLIP_LOOP_LOCKED( tmesa );					\
+   UNLOCK_HARDWARE( tmesa );						\
+} while (0)
 
 
 #endif /* GLX_DIRECT_RENDERING */

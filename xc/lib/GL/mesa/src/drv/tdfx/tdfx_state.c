@@ -1,5 +1,5 @@
-/* -*- mode: c; c-basic-offset: 3 -*-
- *
+/* $XFree86$ */
+/*
  * Copyright 2000 VA Linux Systems Inc., Fremont, California.
  *
  * All Rights Reserved.
@@ -22,20 +22,17 @@
  * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF
  * OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
- */
-/* $XFree86$ */
-
-/*
+ *
  * Original rewrite:
- *	Gareth Hughes <gareth@valinux.com>, 29 Sep - 1 Oct 2000
+ *    Gareth Hughes <gareth@valinux.com>, 29 Sep - 1 Oct 2000
  *
  * Authors:
- *	Gareth Hughes <gareth@valinux.com>
- *	Brian Paul <brianp@valinux.com>
- *      Keith Whitwell <keithw@valinux.com> (port to 3.5)
- *
+ *    Gareth Hughes <gareth@valinux.com>
+ *    Brian Paul <brianp@valinux.com>
+ *    Keith Whitwell <keithw@valinux.com> (port to 3.5)
  */
 
+#include "colormac.h"
 #include "mtypes.h"
 #include "texformat.h"
 #include "texstore.h"
@@ -47,7 +44,6 @@
 #include "tdfx_vb.h"
 #include "tdfx_tex.h"
 #include "tdfx_texman.h"
-#include "tdfx_texstate.h"
 #include "tdfx_tris.h"
 #include "tdfx_render.h"
 
@@ -57,269 +53,454 @@
 #include "tnl/t_pipeline.h"
 #include "swrast_setup/swrast_setup.h"
 
+#define TDFX_CONVERT_CMP_FUNC(f)	((f) - GL_NEVER)
+
 
 /* =============================================================
  * Alpha blending
  */
 
-static void tdfxUpdateAlphaMode( GLcontext *ctx )
+static void tdfxAlphaFunc( GLcontext *ctx, GLenum func, GLchan ref )
 {
-   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-   GrCmpFnc_t func;
-   GrAlphaBlendFnc_t srcRGB, dstRGB, srcA, dstA;
-   GrAlpha_t ref = ctx->Color.AlphaRef;
+   tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
 
-   if ( TDFX_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, "%s()\n", __FUNCTION__ );
-   }
+   tmesa->state.alpha.function = TDFX_CONVERT_CMP_FUNC( func );
+   tmesa->state.alpha.value = CHAN_TO_UBYTE( ref );
 
-   if ( ctx->Color.AlphaEnabled ) {
-      switch ( ctx->Color.AlphaFunc ) {
-      case GL_NEVER:
-	 func = GR_CMP_NEVER;
-	 break;
-      case GL_LESS:
-	 func = GR_CMP_LESS;
-         break;
-      case GL_LEQUAL:
-	 func = GR_CMP_LEQUAL;
-	 break;
-      case GL_EQUAL:
-	 func = GR_CMP_EQUAL;
-	 break;
-      case GL_GEQUAL:
-	 func = GR_CMP_GEQUAL;
-	 break;
-      case GL_GREATER:
-	 func = GR_CMP_GREATER;
-	 break;
-      case GL_NOTEQUAL:
-	 func = GR_CMP_NOTEQUAL;
-	 break;
-      case GL_ALWAYS:
-      default:
-	 func = GR_CMP_ALWAYS;
-	 break;
-      }
-   } else {
-      func = GR_CMP_ALWAYS;
-   }
-
-   if ( ctx->Color.BlendEnabled
-        && (fxMesa->Fallback & TDFX_FALLBACK_BLEND) == 0 ) {
-      switch ( ctx->Color.BlendSrcRGB ) {
-      case GL_ZERO:
-	 srcRGB = GR_BLEND_ZERO;
-	 break;
-      case GL_ONE:
-	 srcRGB = GR_BLEND_ONE;
-	 break;
-      case GL_DST_COLOR:
-	 srcRGB = GR_BLEND_DST_COLOR;
-	 break;
-      case GL_ONE_MINUS_DST_COLOR:
-	 srcRGB = GR_BLEND_ONE_MINUS_DST_COLOR;
-	 break;
-      case GL_SRC_ALPHA:
-	 srcRGB = GR_BLEND_SRC_ALPHA;
-	 break;
-      case GL_ONE_MINUS_SRC_ALPHA:
-	 srcRGB = GR_BLEND_ONE_MINUS_SRC_ALPHA;
-	 break;
-      case GL_DST_ALPHA:
-	 srcRGB = GR_BLEND_DST_ALPHA;
-	 break;
-      case GL_ONE_MINUS_DST_ALPHA:
-	 srcRGB = GR_BLEND_ONE_MINUS_DST_ALPHA;
-	 break;
-      case GL_SRC_ALPHA_SATURATE:
-	 srcRGB = GR_BLEND_ALPHA_SATURATE;
-	 break;
-      default:
-	 srcRGB = GR_BLEND_ONE;
-      }
-
-      switch ( ctx->Color.BlendSrcA ) {
-      case GL_ZERO:
-	 srcA = GR_BLEND_ZERO;
-	 break;
-      case GL_ONE:
-	 srcA = GR_BLEND_ONE;
-	 break;
-      case GL_DST_COLOR:
-	 srcA = GR_BLEND_DST_ALPHA;  /* Napalm only */
-	 break;
-      case GL_ONE_MINUS_DST_COLOR:
-	 srcA = GR_BLEND_ONE_MINUS_DST_ALPHA;  /* Napalm only */
-	 break;
-      case GL_SRC_ALPHA:
-	 srcA = GR_BLEND_SRC_ALPHA;  /* Napalm only */
-	 break;
-      case GL_ONE_MINUS_SRC_ALPHA:
-	 srcA = GR_BLEND_ONE_MINUS_SRC_ALPHA;  /* Napalm only */
-	 break;
-      case GL_DST_ALPHA:
-	 srcA = GR_BLEND_DST_ALPHA;  /* Napalm only */
-	 break;
-      case GL_ONE_MINUS_DST_ALPHA:
-	 srcA = GR_BLEND_ONE_MINUS_DST_ALPHA;  /* Napalm only */
-	 break;
-      case GL_SRC_ALPHA_SATURATE:
-         srcA = GR_BLEND_ONE;
-	 break;
-      default:
-	 srcA = GR_BLEND_ONE;
-      }
-
-      switch ( ctx->Color.BlendDstRGB ) {
-      case GL_ZERO:
-	 dstRGB = GR_BLEND_ZERO;
-	 break;
-      case GL_ONE:
-	 dstRGB = GR_BLEND_ONE;
-	 break;
-      case GL_SRC_COLOR:
-	 dstRGB = GR_BLEND_SRC_COLOR;
-	 break;
-      case GL_ONE_MINUS_SRC_COLOR:
-	 dstRGB = GR_BLEND_ONE_MINUS_SRC_COLOR;
-	 break;
-      case GL_SRC_ALPHA:
-	 dstRGB = GR_BLEND_SRC_ALPHA;
-	 break;
-      case GL_ONE_MINUS_SRC_ALPHA:
-	 dstRGB = GR_BLEND_ONE_MINUS_SRC_ALPHA;
-	 break;
-      case GL_DST_ALPHA:
-	 dstRGB = GR_BLEND_DST_ALPHA;
-	 break;
-      case GL_ONE_MINUS_DST_ALPHA:
-	 dstRGB = GR_BLEND_ONE_MINUS_DST_ALPHA;
-	 break;
-      default:
-	 dstRGB = GR_BLEND_ZERO;
-      }
-
-      switch ( ctx->Color.BlendDstA ) {
-      case GL_ZERO:
-	 dstA = GR_BLEND_ZERO;
-	 break;
-      case GL_ONE:
-	 dstA = GR_BLEND_ONE;
-	 break;
-      case GL_SRC_COLOR:
-	 dstA = GR_BLEND_SRC_ALPHA;  /* Napalm only */
-	 break;
-      case GL_ONE_MINUS_SRC_COLOR:
-	 dstA = GR_BLEND_ONE_MINUS_SRC_ALPHA;  /* Napalm only */
-	 break;
-      case GL_SRC_ALPHA:
-	 dstA = GR_BLEND_SRC_ALPHA;  /* Napalm only */
-	 break;
-      case GL_ONE_MINUS_SRC_ALPHA:
-	 dstA = GR_BLEND_ONE_MINUS_SRC_ALPHA;  /* Napalm only */
-	 break;
-      case GL_DST_ALPHA:
-	 dstA = GR_BLEND_DST_ALPHA;  /* Napalm only */
-	 break;
-      case GL_ONE_MINUS_DST_ALPHA:
-	 dstA = GR_BLEND_ONE_MINUS_DST_ALPHA;  /* Napalm only */
-	 break;
-      default:
-	 dstA = GR_BLEND_ZERO;
-      }
-   } else {
-      /* blend disabled */
-      srcRGB = GR_BLEND_ONE;
-      dstRGB = GR_BLEND_ZERO;
-      srcA = GR_BLEND_ONE;
-      dstA = GR_BLEND_ZERO;
-   }
-
-   if ( fxMesa->Color.AlphaFunc != func ) {
-      fxMesa->Color.AlphaFunc = func;
-      fxMesa->dirty |= TDFX_UPLOAD_ALPHA_TEST;
-   }
-   if ( fxMesa->Color.AlphaRef != ref ) {
-      fxMesa->Color.AlphaRef = ref;
-      fxMesa->dirty |= TDFX_UPLOAD_ALPHA_REF;
-   }
-
-   if ( fxMesa->Color.BlendSrcRGB != srcRGB ||
-	fxMesa->Color.BlendDstRGB != dstRGB ||
-	fxMesa->Color.BlendSrcA != srcA ||
-	fxMesa->Color.BlendDstA != dstA )
-   {
-      fxMesa->Color.BlendSrcRGB = srcRGB;
-      fxMesa->Color.BlendDstRGB = dstRGB;
-      fxMesa->Color.BlendSrcA = srcA;
-      fxMesa->Color.BlendDstA = dstA;
-      fxMesa->dirty |= TDFX_UPLOAD_BLEND_FUNC;
-   }
+   LOCK( grAlphaTestFunction( tmesa->state.alpha.function );
+	 grAlphaTestReferenceValue( tmesa->state.alpha.value ); );
 }
 
-static void tdfxDDAlphaFunc( GLcontext *ctx, GLenum func, GLchan ref )
+
+/* =============================================================
+ * Voodoo3-specific alpha blending
+ */
+
+static void tdfxBlendEquationV3( GLcontext *ctx, GLenum mode )
 {
-   tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
+   tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
 
-   FLUSH_BATCH( fxMesa );
-   fxMesa->new_state |= TDFX_NEW_ALPHA;
-}
-
-static void tdfxDDBlendEquation( GLcontext *ctx, GLenum mode )
-{
-   tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
-
-   FLUSH_BATCH( fxMesa );
-   fxMesa->new_state |= TDFX_NEW_ALPHA;
-}
-
-static void tdfxDDBlendFunc( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
-{
-   tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
-
-   FLUSH_BATCH( fxMesa );
-   fxMesa->new_state |= TDFX_NEW_ALPHA;
-
-   /*
-    * XXX - Voodoo5 seems to suffer from precision problems in some
-    * blend modes.  To pass all the conformance tests we'd have to
-    * fall back to software for many modes.  Revisit someday.
+   /* FIXME: Combine this into one call...
     */
+   FALLBACK( tmesa, TDFX_FALLBACK_BLEND_EQ, mode != GL_FUNC_ADD_EXT );
+   FALLBACK( tmesa, TDFX_FALLBACK_BLEND_EQ,
+	     ctx->Color.ColorLogicOpEnabled && ctx->Color.LogicOp != GL_COPY );
 }
 
-static void tdfxDDBlendFuncSeparate( GLcontext *ctx,
+/* This is nasty, as vanilla Glide3 doesn't support source or
+ * destination alpha factors of anything other than GL_ZERO and GL_ONE.
+ */
+static void tdfxBlendFuncV3( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
+{
+   tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
+   GrAlphaBlendFnc_t sf, df;
+   GLboolean fallback = GL_FALSE;
+
+   switch ( sfactor ) {
+   case GL_ZERO:
+      sf = GR_BLEND_ZERO;
+      break;
+   case GL_ONE:
+      sf = GR_BLEND_ONE;
+      break;
+   case GL_DST_COLOR:
+   case GL_ONE_MINUS_DST_COLOR:
+   case GL_SRC_ALPHA:
+   case GL_ONE_MINUS_SRC_ALPHA:
+   case GL_DST_ALPHA:
+   case GL_ONE_MINUS_DST_ALPHA:
+   case GL_SRC_ALPHA_SATURATE:
+   case GL_CONSTANT_COLOR:
+   case GL_ONE_MINUS_CONSTANT_COLOR:
+   case GL_CONSTANT_ALPHA:
+   case GL_ONE_MINUS_CONSTANT_ALPHA:
+   default:
+      sf = GR_BLEND_ONE;
+      fallback = GL_TRUE;
+      break;
+   }
+
+   switch ( dfactor ) {
+   case GL_ZERO:
+      df = GR_BLEND_ZERO;
+      break;
+   case GL_ONE:
+      df = GR_BLEND_ONE;
+      break;
+   case GL_SRC_COLOR:
+   case GL_ONE_MINUS_SRC_COLOR:
+   case GL_SRC_ALPHA:
+   case GL_ONE_MINUS_SRC_ALPHA:
+   case GL_DST_ALPHA:
+   case GL_ONE_MINUS_DST_ALPHA:
+   case GL_CONSTANT_COLOR:
+   case GL_ONE_MINUS_CONSTANT_COLOR:
+   case GL_CONSTANT_ALPHA:
+   case GL_ONE_MINUS_CONSTANT_ALPHA:
+   default:
+      df = GR_BLEND_ZERO;
+      fallback = GL_TRUE;
+      break;
+   }
+
+   FALLBACK( tmesa, TDFX_FALLBACK_BLEND_FUNC, fallback );
+   if ( !fallback ) {
+      tmesa->state.alpha.rgb_sf = sf;
+      tmesa->state.alpha.rgb_df = df;
+      tmesa->state.alpha.alpha_sf = sf;
+      tmesa->state.alpha.alpha_df = df;
+
+      LOCK( grAlphaBlendFunction( tmesa->state.alpha.rgb_sf,
+				  tmesa->state.alpha.rgb_df,
+				  tmesa->state.alpha.alpha_sf,
+				  tmesa->state.alpha.alpha_df ); );
+   }
+}
+
+static void tdfxBlendFuncSeparateV3( GLcontext *ctx,
 				     GLenum sfactorRGB, GLenum dfactorRGB,
 				     GLenum sfactorA, GLenum dfactorA )
 {
-   tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
-
-   FLUSH_BATCH( fxMesa );
-   fxMesa->new_state |= TDFX_NEW_ALPHA;
+   tdfxBlendFuncV3( ctx, sfactorRGB, dfactorRGB );
 }
 
+
 /* =============================================================
- * Stipple
+ * Voodoo5-specific alpha blending
  */
 
-void tdfxUpdateStipple( GLcontext *ctx )
+static void tdfxBlendEquationV5( GLcontext *ctx, GLenum mode )
 {
-   tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
-   GrStippleMode_t mode = GR_STIPPLE_DISABLE;
+   tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
+   GrAlphaBlendOp_t op;
+   GLboolean fallback = GL_FALSE;
 
-   if ( TDFX_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, "%s()\n", __FUNCTION__ );
+   switch ( mode ) {
+   case GL_FUNC_ADD_EXT:
+      op = GR_BLEND_OP_ADD;
+      break;
+   case GL_FUNC_SUBTRACT_EXT:
+      op = GR_BLEND_OP_SUB;
+      break;
+   case GL_FUNC_REVERSE_SUBTRACT_EXT:
+      op = GR_BLEND_OP_REVSUB;
+      break;
+   default:
+      op = GR_BLEND_OP_ADD;
+      fallback = GL_TRUE;
+      break;
    }
 
-   FLUSH_BATCH( fxMesa );
+   FALLBACK( tmesa, TDFX_FALLBACK_BLEND_EQ,
+	     fallback || ( ctx->Color.ColorLogicOpEnabled &&
+			   ctx->Color.LogicOp != GL_COPY ) );
+   if ( !fallback ) {
+      tmesa->state.alpha.rgb_op = op;
+      tmesa->state.alpha.alpha_op = op;
 
-   if (ctx->Polygon.StippleFlag) {
-      mode = GR_STIPPLE_PATTERN;
+      LOCK( __grAlphaBlendFunctionExt( tmesa->state.alpha.rgb_sf,
+				       tmesa->state.alpha.rgb_df,
+				       tmesa->state.alpha.rgb_op,
+				       tmesa->state.alpha.alpha_sf,
+				       tmesa->state.alpha.alpha_df,
+				       tmesa->state.alpha.alpha_op ); );
+   }
+}
+
+/* Voodoo5 seems to suffer from precision problems in some blend modes.
+ * To pass all the conformance tests we'd have to fall back to software
+ * for many modes.  Revisit someday.
+ */
+static void tdfxBlendFuncV5( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
+{
+   tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
+   GrAlphaBlendFnc_t sf, df;
+   GLboolean fallback = GL_FALSE;
+
+   switch ( sfactor ) {
+   case GL_ZERO:
+      sf = GR_BLEND_ZERO;
+      break;
+   case GL_ONE:
+      sf = GR_BLEND_ONE;
+      break;
+   case GL_DST_COLOR:
+      sf = GR_BLEND_DST_COLOR;
+      break;
+   case GL_ONE_MINUS_DST_COLOR:
+      sf = GR_BLEND_ONE_MINUS_DST_COLOR;
+      break;
+   case GL_SRC_ALPHA:
+      sf = GR_BLEND_SRC_ALPHA;
+      break;
+   case GL_ONE_MINUS_SRC_ALPHA:
+      sf = GR_BLEND_ONE_MINUS_SRC_ALPHA;
+      break;
+   case GL_DST_ALPHA:
+      sf = GR_BLEND_DST_ALPHA;
+      break;
+   case GL_ONE_MINUS_DST_ALPHA:
+      sf = GR_BLEND_ONE_MINUS_DST_ALPHA;
+      break;
+   case GL_SRC_ALPHA_SATURATE:
+      /* Can't do GL_SRC_ALPHA_SATURATE on source alpha factor.
+       */
+   case GL_SRC_COLOR:
+   case GL_ONE_MINUS_SRC_COLOR:
+      /* Can't do NV_blend_square on source alpha factor.
+       */
+   case GL_CONSTANT_COLOR:
+   case GL_ONE_MINUS_CONSTANT_COLOR:
+   case GL_CONSTANT_ALPHA:
+   case GL_ONE_MINUS_CONSTANT_ALPHA:
+   default:
+      sf = GR_BLEND_ONE;
+      fallback = GL_TRUE;
+      break;
    }
 
-   if ( fxMesa->Stipple.Mode != mode ) {
-      fxMesa->Stipple.Mode = mode;
-      fxMesa->dirty |= TDFX_UPLOAD_STIPPLE;
+   switch ( dfactor ) {
+   case GL_ZERO:
+      df = GR_BLEND_ZERO;
+      break;
+   case GL_ONE:
+      df = GR_BLEND_ONE;
+      break;
+   case GL_SRC_COLOR:
+      df = GR_BLEND_SRC_COLOR;
+      break;
+   case GL_ONE_MINUS_SRC_COLOR:
+      df = GR_BLEND_ONE_MINUS_SRC_COLOR;
+      break;
+   case GL_SRC_ALPHA:
+      df = GR_BLEND_SRC_ALPHA;
+      break;
+   case GL_ONE_MINUS_SRC_ALPHA:
+      df = GR_BLEND_ONE_MINUS_SRC_ALPHA;
+      break;
+   case GL_DST_ALPHA:
+      df = GR_BLEND_DST_ALPHA;
+      break;
+   case GL_ONE_MINUS_DST_ALPHA:
+      df = GR_BLEND_ONE_MINUS_DST_ALPHA;
+      break;
+   case GL_DST_COLOR:
+   case GL_ONE_MINUS_DST_COLOR:
+      /* Can't do NV_blend_square on destination alpha factor.
+       */
+   case GL_CONSTANT_COLOR:
+   case GL_ONE_MINUS_CONSTANT_COLOR:
+   case GL_CONSTANT_ALPHA:
+   case GL_ONE_MINUS_CONSTANT_ALPHA:
+   default:
+      df = GR_BLEND_ZERO;
+      fallback = GL_TRUE;
+      break;
+   }
+
+   FALLBACK( tmesa, TDFX_FALLBACK_BLEND_FUNC, fallback );
+   if ( !fallback ) {
+      tmesa->state.alpha.rgb_sf = sf;
+      tmesa->state.alpha.rgb_df = df;
+      tmesa->state.alpha.alpha_sf = sf;
+      tmesa->state.alpha.alpha_df = df;
+
+      LOCK( __grAlphaBlendFunctionExt( tmesa->state.alpha.rgb_sf,
+				       tmesa->state.alpha.rgb_df,
+				       tmesa->state.alpha.rgb_op,
+				       tmesa->state.alpha.alpha_sf,
+				       tmesa->state.alpha.alpha_df,
+				       tmesa->state.alpha.alpha_op ); );
+   }
+}
+
+static void tdfxBlendFuncSeparateV5( GLcontext *ctx,
+				     GLenum sfactorRGB, GLenum dfactorRGB,
+				     GLenum sfactorA, GLenum dfactorA )
+{
+   tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
+   GrAlphaBlendFnc_t rgb_sf, rgb_df, alpha_sf, alpha_df;
+   GLboolean fallback = GL_FALSE;
+
+   switch ( sfactorRGB ) {
+   case GL_ZERO:
+      rgb_sf = GR_BLEND_ZERO;
+      break;
+   case GL_ONE:
+      rgb_sf = GR_BLEND_ONE;
+      break;
+   case GL_SRC_COLOR:
+      rgb_sf = GR_BLEND_SAME_COLOR_EXT;
+      break;
+   case GL_ONE_MINUS_SRC_COLOR:
+      rgb_sf = GR_BLEND_ONE_MINUS_SAME_COLOR_EXT;
+      break;
+   case GL_DST_COLOR:
+      rgb_sf = GR_BLEND_DST_COLOR;
+      break;
+   case GL_ONE_MINUS_DST_COLOR:
+      rgb_sf = GR_BLEND_ONE_MINUS_DST_COLOR;
+      break;
+   case GL_SRC_ALPHA:
+      rgb_sf = GR_BLEND_SRC_ALPHA;
+      break;
+   case GL_ONE_MINUS_SRC_ALPHA:
+      rgb_sf  = GR_BLEND_ONE_MINUS_SRC_ALPHA;
+      break;
+   case GL_DST_ALPHA:
+      rgb_sf = GR_BLEND_DST_ALPHA;
+      break;
+   case GL_ONE_MINUS_DST_ALPHA:
+      rgb_sf = GR_BLEND_ONE_MINUS_DST_ALPHA;
+      break;
+   case GL_SRC_ALPHA_SATURATE:
+      rgb_sf = GR_BLEND_ALPHA_SATURATE;
+      break;
+   case GL_CONSTANT_COLOR:
+   case GL_ONE_MINUS_CONSTANT_COLOR:
+   case GL_CONSTANT_ALPHA:
+   case GL_ONE_MINUS_CONSTANT_ALPHA:
+   default:
+      rgb_sf = GR_BLEND_ONE;
+      fallback = GL_TRUE;
+      break;
+   }
+
+   switch ( sfactorA ) {
+   case GL_ZERO:
+      alpha_sf = GR_BLEND_ZERO;
+      break;
+   case GL_ONE:
+      alpha_sf = GR_BLEND_ONE;
+      break;
+   case GL_DST_COLOR:
+      alpha_sf = GR_BLEND_DST_COLOR;
+      break;
+   case GL_ONE_MINUS_DST_COLOR:
+      alpha_sf = GR_BLEND_ONE_MINUS_DST_COLOR;
+      break;
+   case GL_SRC_ALPHA:
+      alpha_sf = GR_BLEND_SRC_ALPHA;
+      break;
+   case GL_ONE_MINUS_SRC_ALPHA:
+      alpha_sf = GR_BLEND_ONE_MINUS_SRC_ALPHA;
+      break;
+   case GL_DST_ALPHA:
+      alpha_sf = GR_BLEND_DST_ALPHA;
+      break;
+   case GL_ONE_MINUS_DST_ALPHA:
+      alpha_sf = GR_BLEND_ONE_MINUS_DST_ALPHA;
+      break;
+   case GL_SRC_ALPHA_SATURATE:
+      /* Can't do GL_SRC_ALPHA_SATURATE on source alpha factor.
+       */
+   case GL_SRC_COLOR:
+   case GL_ONE_MINUS_SRC_COLOR:
+      /* Can't do NV_blend_square on source alpha factor.
+       */
+   case GL_CONSTANT_COLOR:
+   case GL_ONE_MINUS_CONSTANT_COLOR:
+   case GL_CONSTANT_ALPHA:
+   case GL_ONE_MINUS_CONSTANT_ALPHA:
+   default:
+      alpha_sf = GR_BLEND_ONE;
+      fallback = GL_TRUE;
+      break;
+   }
+
+   switch ( dfactorRGB ) {
+   case GL_ZERO:
+      rgb_df = GR_BLEND_ZERO;
+      break;
+   case GL_ONE:
+      rgb_df = GR_BLEND_ONE;
+      break;
+   case GL_SRC_COLOR:
+      rgb_df = GR_BLEND_SRC_COLOR;
+      break;
+   case GL_ONE_MINUS_SRC_COLOR:
+      rgb_df = GR_BLEND_ONE_MINUS_SRC_COLOR;
+      break;
+   case GL_DST_COLOR:
+      rgb_df = GR_BLEND_SAME_COLOR_EXT;
+      break;
+   case GL_ONE_MINUS_DST_COLOR:
+      rgb_df = GR_BLEND_ONE_MINUS_SAME_COLOR_EXT;
+      break;
+   case GL_SRC_ALPHA:
+      rgb_df = GR_BLEND_SRC_ALPHA;
+      break;
+   case GL_ONE_MINUS_SRC_ALPHA:
+      rgb_df = GR_BLEND_ONE_MINUS_SRC_ALPHA;
+      break;
+   case GL_DST_ALPHA:
+      rgb_df = GR_BLEND_DST_ALPHA;
+      break;
+   case GL_ONE_MINUS_DST_ALPHA:
+      rgb_df = GR_BLEND_ONE_MINUS_DST_ALPHA;
+      break;
+   case GL_CONSTANT_COLOR:
+   case GL_ONE_MINUS_CONSTANT_COLOR:
+   case GL_CONSTANT_ALPHA:
+   case GL_ONE_MINUS_CONSTANT_ALPHA:
+   default:
+      rgb_df = GR_BLEND_ZERO;
+      fallback = GL_TRUE;
+      break;
+   }
+
+   switch ( dfactorA ) {
+   case GL_ZERO:
+      alpha_df = GR_BLEND_ZERO;
+      break;
+   case GL_ONE:
+      alpha_df = GR_BLEND_ONE;
+      break;
+   case GL_SRC_COLOR:
+      alpha_df = GR_BLEND_SRC_COLOR;
+      break;
+   case GL_ONE_MINUS_SRC_COLOR:
+      alpha_df = GR_BLEND_ONE_MINUS_SRC_COLOR;
+      break;
+   case GL_SRC_ALPHA:
+      alpha_df = GR_BLEND_SRC_ALPHA;
+      break;
+   case GL_ONE_MINUS_SRC_ALPHA:
+      alpha_df = GR_BLEND_ONE_MINUS_SRC_ALPHA;
+      break;
+   case GL_DST_ALPHA:
+      alpha_df = GR_BLEND_DST_ALPHA;
+      break;
+   case GL_ONE_MINUS_DST_ALPHA:
+      alpha_df = GR_BLEND_ONE_MINUS_DST_ALPHA;
+      break;
+   case GL_DST_COLOR:
+   case GL_ONE_MINUS_DST_COLOR:
+      /* Can't do NV_blend_square on destination alpha factor.
+       */
+   case GL_CONSTANT_COLOR:
+   case GL_ONE_MINUS_CONSTANT_COLOR:
+   case GL_CONSTANT_ALPHA:
+   case GL_ONE_MINUS_CONSTANT_ALPHA:
+   default:
+      alpha_df = GR_BLEND_ZERO;
+      fallback = GL_TRUE;
+      break;
+   }
+
+   FALLBACK( tmesa, TDFX_FALLBACK_BLEND_FUNC, fallback );
+   if ( !fallback ) {
+      tmesa->state.alpha.rgb_sf = rgb_sf;
+      tmesa->state.alpha.rgb_df = rgb_df;
+      tmesa->state.alpha.alpha_sf = alpha_sf;
+      tmesa->state.alpha.alpha_df = alpha_df;
+
+      LOCK( __grAlphaBlendFunctionExt( tmesa->state.alpha.rgb_sf,
+				       tmesa->state.alpha.rgb_df,
+				       tmesa->state.alpha.rgb_op,
+				       tmesa->state.alpha.alpha_sf,
+				       tmesa->state.alpha.alpha_df,
+				       tmesa->state.alpha.alpha_op ); );
    }
 }
 
@@ -328,252 +509,30 @@ void tdfxUpdateStipple( GLcontext *ctx )
  * Depth testing
  */
 
-static void tdfxUpdateZMode( GLcontext *ctx )
+static void tdfxDepthFunc( GLcontext *ctx, GLenum func )
 {
-   tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
-   GrCmpFnc_t func;
-   FxI32 bias;
-   FxBool mask;
+   tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
 
-   if ( TDFX_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, "%s()\n", __FUNCTION__ );
-   }
+   tmesa->state.depth.function = TDFX_CONVERT_CMP_FUNC( func );
 
-   bias = (FxI32) (ctx->Polygon.OffsetUnits * TDFX_DEPTH_BIAS_SCALE);
-
-   if ( ctx->Depth.Test ) {
-      switch ( ctx->Depth.Func ) {
-      case GL_NEVER:
-	 func = GR_CMP_NEVER;
-	 break;
-      case GL_LESS:
-	 func = GR_CMP_LESS;
-         break;
-      case GL_LEQUAL:
-	 func = GR_CMP_LEQUAL;
-	 break;
-      case GL_EQUAL:
-	 func = GR_CMP_EQUAL;
-	 break;
-      case GL_GEQUAL:
-	 func = GR_CMP_GEQUAL;
-	 break;
-      case GL_GREATER:
-	 func = GR_CMP_GREATER;
-	 break;
-      case GL_NOTEQUAL:
-	 func = GR_CMP_NOTEQUAL;
-	 break;
-      case GL_ALWAYS:
-      default:
-	 func = GR_CMP_ALWAYS;
-	 break;
-      }
-
-      if ( ctx->Depth.Mask ) {
-         mask = FXTRUE;
-      }
-      else {
-         mask = FXFALSE;
-      }
-   }
-   else {
-      /* depth testing disabled */
-      func = GR_CMP_ALWAYS;  /* fragments always pass */
-      mask = FXFALSE;        /* zbuffer is not touched */
-   }
-
-   fxMesa->Depth.Clear = (FxU32) (((1 << fxMesa->glCtx->Visual.depthBits) - 1)
-                                  * ctx->Depth.Clear);
-
-   if ( fxMesa->Depth.Bias != bias ) {
-      fxMesa->Depth.Bias = bias;
-      fxMesa->dirty |= TDFX_UPLOAD_DEPTH_BIAS;
-   }
-   if ( fxMesa->Depth.Func != func ) {
-      fxMesa->Depth.Func = func;
-      fxMesa->dirty |= TDFX_UPLOAD_DEPTH_FUNC | TDFX_UPLOAD_DEPTH_MASK;
-   }
-   if ( fxMesa->Depth.Mask != mask ) {
-      fxMesa->Depth.Mask = mask;
-      fxMesa->dirty |= TDFX_UPLOAD_DEPTH_MASK;
-   }
+   LOCK( grDepthBufferFunction( tmesa->state.depth.function ); );
 }
 
-static void tdfxDDDepthFunc( GLcontext *ctx, GLenum func )
+static void tdfxDepthMask( GLcontext *ctx, GLboolean flag )
 {
-   tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
+   tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
 
-   FLUSH_BATCH( fxMesa );
-   fxMesa->new_state |= TDFX_NEW_DEPTH;
+   tmesa->state.depth.mask = flag;
+
+   LOCK( grDepthMask( tmesa->state.depth.mask ); );
 }
 
-static void tdfxDDDepthMask( GLcontext *ctx, GLboolean flag )
+static void tdfxClearDepth( GLcontext *ctx, GLclampd d )
 {
-   tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
+   tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
+   FxU32 maxDepth = ((1 << ctx->Visual.depthBits) - 1);
 
-   FLUSH_BATCH( fxMesa );
-   fxMesa->new_state |= TDFX_NEW_DEPTH;
-}
-
-static void tdfxDDClearDepth( GLcontext *ctx, GLclampd d )
-{
-   tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
-
-   FLUSH_BATCH( fxMesa );
-   fxMesa->new_state |= TDFX_NEW_DEPTH;
-}
-
-
-
-/* =============================================================
- * Stencil
- */
-
-
-/* Evaluate all stencil state and make the Glide calls.
- */
-static GrStencil_t convertGLStencilOp( GLenum op )
-{
-   switch ( op ) {
-   case GL_KEEP:
-      return GR_STENCILOP_KEEP;
-   case GL_ZERO:
-      return GR_STENCILOP_ZERO;
-   case GL_REPLACE:
-      return GR_STENCILOP_REPLACE;
-   case GL_INCR:
-      return GR_STENCILOP_INCR_CLAMP;
-   case GL_DECR:
-      return GR_STENCILOP_DECR_CLAMP;
-   case GL_INVERT:
-      return GR_STENCILOP_INVERT;
-   case GL_INCR_WRAP_EXT:
-      return GR_STENCILOP_INCR_WRAP;
-   case GL_DECR_WRAP_EXT:
-      return GR_STENCILOP_DECR_WRAP;
-   default:
-      _mesa_problem( NULL, "bad stencil op in convertGLStencilOp" );
-   }
-   return GR_STENCILOP_KEEP;   /* never get, silence compiler warning */
-}
-
-
-static void tdfxUpdateStencil( GLcontext *ctx )
-{
-   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-
-   if ( TDFX_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, "%s()\n", __FUNCTION__ );
-   }
-
-   if (fxMesa->haveHwStencil) {
-      if (ctx->Stencil.Enabled) {
-         fxMesa->Stencil.Function = ctx->Stencil.Function - GL_NEVER;
-         fxMesa->Stencil.RefValue = ctx->Stencil.Ref;
-         fxMesa->Stencil.ValueMask = ctx->Stencil.ValueMask;
-         fxMesa->Stencil.WriteMask = ctx->Stencil.WriteMask;
-         fxMesa->Stencil.FailFunc = convertGLStencilOp(ctx->Stencil.FailFunc);
-         fxMesa->Stencil.ZFailFunc =convertGLStencilOp(ctx->Stencil.ZFailFunc);
-         fxMesa->Stencil.ZPassFunc =convertGLStencilOp(ctx->Stencil.ZPassFunc);
-         fxMesa->Stencil.Clear = ctx->Stencil.Clear & 0xff;
-      }
-      fxMesa->dirty |= TDFX_UPLOAD_STENCIL;
-   }
-}
-
-
-static void tdfxDDStencilFunc( GLcontext *ctx, GLenum func,
-			       GLint ref, GLuint mask )
-{
-   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-
-   FLUSH_BATCH( fxMesa );
-   fxMesa->new_state |= TDFX_NEW_STENCIL;
-}
-
-static void tdfxDDStencilMask( GLcontext *ctx, GLuint mask )
-{
-   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-
-   FLUSH_BATCH( fxMesa );
-   fxMesa->new_state |= TDFX_NEW_STENCIL;
-}
-
-static void tdfxDDStencilOp( GLcontext *ctx, GLenum sfail,
-			     GLenum zfail, GLenum zpass )
-{
-   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-
-   FLUSH_BATCH( fxMesa );
-   fxMesa->new_state |= TDFX_NEW_STENCIL;
-}
-
-
-/* =============================================================
- * Fog - orthographic fog still not working
- */
-
-static void tdfxUpdateFogAttrib( GLcontext *ctx )
-{
-   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-   GrFogMode_t mode;
-   GrColor_t color;
-
-   if ( TDFX_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, "%s()\n", __FUNCTION__ );
-   }
-
-   if ( ctx->Fog.Enabled ) {
-      mode = GR_FOG_WITH_TABLE_ON_Q;
-   } else {
-      mode = GR_FOG_DISABLE;
-   }
-
-   color = TDFXPACKCOLOR888((GLubyte)(ctx->Fog.Color[0]*255.0F),
-			    (GLubyte)(ctx->Fog.Color[1]*255.0F),
-			    (GLubyte)(ctx->Fog.Color[2]*255.0F));
-
-   if ( fxMesa->Fog.Mode != mode ) {
-      fxMesa->Fog.Mode = mode;
-      fxMesa->dirty |= TDFX_UPLOAD_FOG_MODE;
-   }
-   if ( fxMesa->Fog.Color != color ) {
-      fxMesa->Fog.Color = color;
-      fxMesa->dirty |= TDFX_UPLOAD_FOG_COLOR;
-   }
-   if ( fxMesa->Fog.TableMode != ctx->Fog.Mode ||
-	fxMesa->Fog.Density != ctx->Fog.Density ||
-	fxMesa->Fog.Near != ctx->Fog.Start ||
-	fxMesa->Fog.Far != ctx->Fog.End )
-   {
-      switch( ctx->Fog.Mode ) {
-      case GL_EXP:
-	 guFogGenerateExp( fxMesa->Fog.Table, ctx->Fog.Density );
-	 break;
-      case GL_EXP2:
-	 guFogGenerateExp2( fxMesa->Fog.Table, ctx->Fog.Density );
-	 break;
-      case GL_LINEAR:
-	 guFogGenerateLinear( fxMesa->Fog.Table,
-			      ctx->Fog.Start, ctx->Fog.End );
-	 break;
-      }
-
-      fxMesa->Fog.TableMode = ctx->Fog.Mode;
-      fxMesa->Fog.Density = ctx->Fog.Density;
-      fxMesa->Fog.Near = ctx->Fog.Start;
-      fxMesa->Fog.Far = ctx->Fog.End;
-      fxMesa->dirty |= TDFX_UPLOAD_FOG_TABLE;
-   }
-}
-
-static void tdfxDDFogfv( GLcontext *ctx, GLenum pname, const GLfloat *param )
-{
-   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-
-   FLUSH_BATCH( fxMesa );
-   fxMesa->new_state |= TDFX_NEW_FOG;
+   tmesa->state.depth.clear = (FxU32)(d * maxDepth);
 }
 
 
@@ -583,15 +542,15 @@ static void tdfxDDFogfv( GLcontext *ctx, GLenum pname, const GLfloat *param )
 
 static int intersect_rect( XF86DRIClipRectPtr out,
 			   const XF86DRIClipRectPtr a,
-			   const XF86DRIClipRectPtr b)
+			   const XF86DRIClipRectPtr b )
 {
    *out = *a;
-   if (b->x1 > out->x1) out->x1 = b->x1;
-   if (b->y1 > out->y1) out->y1 = b->y1;
-   if (b->x2 < out->x2) out->x2 = b->x2;
-   if (b->y2 < out->y2) out->y2 = b->y2;
-   if (out->x1 >= out->x2) return 0;
-   if (out->y1 >= out->y2) return 0;
+   if ( b->x1 > out->x1 ) out->x1 = b->x1;
+   if ( b->y1 > out->y1 ) out->y1 = b->y1;
+   if ( b->x2 < out->x2 ) out->x2 = b->x2;
+   if ( b->y2 < out->y2 ) out->y2 = b->y2;
+   if ( out->x1 >= out->x2 ) return 0;
+   if ( out->y1 >= out->y2 ) return 0;
    return 1;
 }
 
@@ -603,15 +562,15 @@ static int intersect_rect( XF86DRIClipRectPtr out,
 void tdfxUpdateClipping( GLcontext *ctx )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-   __DRIdrawablePrivate *dPriv = fxMesa->driDrawable;
+   __DRIdrawablePrivate *dPriv = fxMesa->dri.drawable;
 
    if ( TDFX_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s()\n", __FUNCTION__ );
    }
 
-   assert(ctx);
-   assert(fxMesa);
-   assert(dPriv);
+   assert( ctx );
+   assert( fxMesa );
+   assert( dPriv );
 
    if ( dPriv->x != fxMesa->x_offset || dPriv->y != fxMesa->y_offset ||
 	dPriv->w != fxMesa->width || dPriv->h != fxMesa->height ) {
@@ -620,7 +579,7 @@ void tdfxUpdateClipping( GLcontext *ctx )
       fxMesa->width = dPriv->w;
       fxMesa->height = dPriv->h;
       fxMesa->y_delta =
-	 fxMesa->screen_height - fxMesa->y_offset - fxMesa->height;
+	 fxMesa->state.color.height - fxMesa->y_offset - fxMesa->height;
       tdfxUpdateViewport( ctx );
    }
 
@@ -634,7 +593,7 @@ void tdfxUpdateClipping( GLcontext *ctx )
        */
       XF86DRIClipRectRec scissor;
       int x1 = ctx->Scissor.X + fxMesa->x_offset;
-      int y1 = fxMesa->screen_height - fxMesa->y_delta
+      int y1 = fxMesa->state.color.height - fxMesa->y_delta
              - ctx->Scissor.Y - ctx->Scissor.Height;
       int x2 = x1 + ctx->Scissor.Width;
       int y2 = y1 + ctx->Scissor.Height;
@@ -676,19 +635,14 @@ void tdfxUpdateClipping( GLcontext *ctx )
 }
 
 
-
 /* =============================================================
  * Culling
  */
 
 void tdfxUpdateCull( GLcontext *ctx )
 {
-   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
    GrCullMode_t mode = GR_CULL_DISABLE;
-
-   if ( TDFX_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, "%s()\n", __FUNCTION__ );
-   }
 
    /* XXX it seems that raster_primitive is never set/changed */
    if ( ctx->Polygon.CullFlag
@@ -711,60 +665,86 @@ void tdfxUpdateCull( GLcontext *ctx )
 	 break;
 
       case GL_FRONT_AND_BACK:
+	 /* FIXME: ??? */
       default:
 	 mode = GR_CULL_DISABLE;
 	 break;
       }
    }
+
+   if ( tmesa->state.polygon.cullMode != mode ) {
+      tmesa->state.polygon.cullMode = mode;
    else {
       mode = GR_CULL_DISABLE;
    }
 
-   if ( fxMesa->CullMode != mode ) {
-      fxMesa->CullMode = mode;
-      fxMesa->dirty |= TDFX_UPLOAD_CULL;
+      LOCK( grCullMode( tmesa->state.polygon.cullMode ); );
    }
 }
 
-static void tdfxDDCullFace( GLcontext *ctx, GLenum mode )
+static void tdfxCullFace( GLcontext *ctx, GLenum mode )
 {
-   tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
-
-   FLUSH_BATCH( fxMesa );
-   fxMesa->new_state |= TDFX_NEW_CULL;
+   tdfxUpdateCull( ctx );
 }
 
-static void tdfxDDFrontFace( GLcontext *ctx, GLenum mode )
+static void tdfxFrontFace( GLcontext *ctx, GLenum mode )
 {
-   tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
-
-   FLUSH_BATCH( fxMesa );
-   fxMesa->new_state |= TDFX_NEW_CULL;
+   tdfxUpdateCull( ctx );
 }
 
 
 /* =============================================================
- * Line drawing.
+ * Fog - orthographic fog still not working
  */
 
-static void tdfxUpdateLine( GLcontext *ctx )
+void tdfxUpdateFogTable( GLcontext *ctx )
 {
-   tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
+   tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
 
-   if ( TDFX_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, "%s()\n", __FUNCTION__ );
+   LOCK_HARDWARE( tmesa );
+
+   switch( ctx->Fog.Mode ) {
+   case GL_EXP:
+      guFogGenerateExp( tmesa->state.fog.table, tmesa->state.fog.density );
+      break;
+   case GL_EXP2:
+      guFogGenerateExp2( tmesa->state.fog.table, tmesa->state.fog.density );
+      break;
+   case GL_LINEAR:
+      guFogGenerateLinear( tmesa->state.fog.table,
+			   tmesa->state.fog.near, tmesa->state.fog.far );
+      break;
    }
 
-   FLUSH_BATCH( fxMesa );
-   fxMesa->dirty |= TDFX_UPLOAD_LINE;
+   grFogTable( tmesa->state.fog.table );
+
+   UNLOCK_HARDWARE( tmesa );
 }
 
-
-static void tdfxDDLineWidth( GLcontext *ctx, GLfloat width )
+static void tdfxFogfv( GLcontext *ctx, GLenum pname, const GLfloat *params )
 {
-   tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
-   FLUSH_BATCH( fxMesa );
-   fxMesa->new_state |= TDFX_NEW_LINE;
+   tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
+
+   switch ( pname ) {
+   case GL_FOG_DENSITY:
+      TDFX_STATECHANGE( tmesa, TDFX_UPLOAD_FOG_TABLE );
+      tmesa->state.fog.density = *params;
+      break;
+   case GL_FOG_START:
+      TDFX_STATECHANGE( tmesa, TDFX_UPLOAD_FOG_TABLE );
+      tmesa->state.fog.near = *params;
+      break;
+   case GL_FOG_END:
+      TDFX_STATECHANGE( tmesa, TDFX_UPLOAD_FOG_TABLE );
+      tmesa->state.fog.far = *params;
+      break;
+   case GL_FOG_COLOR:
+      tmesa->state.fog.color = PACK_COLOR_888( (GLubyte)(params[2] * 255.0F),
+					       (GLubyte)(params[1] * 255.0F),
+					       (GLubyte)(params[0] * 255.0F) );
+      LOCK( grFogColorValue( tmesa->state.fog.color ); );
+      break;
+   }
 }
 
 
@@ -772,65 +752,79 @@ static void tdfxDDLineWidth( GLcontext *ctx, GLfloat width )
  * Color Attributes
  */
 
-static void tdfxDDColorMask( GLcontext *ctx,
+static void tdfxColorMask16( GLcontext *ctx,
 			     GLboolean r, GLboolean g,
 			     GLboolean b, GLboolean a )
 {
-   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
 
-   FLUSH_BATCH( fxMesa );
+   tmesa->state.color.mask[RCOMP] = r;
+   tmesa->state.color.mask[GCOMP] = g;
+   tmesa->state.color.mask[BCOMP] = b;
+   tmesa->state.color.mask[ACOMP] = a;
 
-   if ( fxMesa->Color.ColorMask[RCOMP] != r ||
-	fxMesa->Color.ColorMask[GCOMP] != g ||
-	fxMesa->Color.ColorMask[BCOMP] != b ||
-	fxMesa->Color.ColorMask[ACOMP] != a ) {
-      fxMesa->Color.ColorMask[RCOMP] = r;
-      fxMesa->Color.ColorMask[GCOMP] = g;
-      fxMesa->Color.ColorMask[BCOMP] = b;
-      fxMesa->Color.ColorMask[ACOMP] = a;
-      fxMesa->dirty |= TDFX_UPLOAD_COLOR_MASK;
+   /* Can't do RGB colormasking in 16bpp mode.  We can completely
+    * ignore the alpha mask.
+    */
+   FALLBACK( tmesa, TDFX_FALLBACK_COLORMASK, ( r != g || g != b ) );
 
-      if (ctx->Visual.redBits < 8) {
-         /* Can't do RGB colormasking in 16bpp mode. */
-         /* We can completely ignore the alpha mask. */
-	 FALLBACK( fxMesa, TDFX_FALLBACK_COLORMASK, (r != g || g != b) );
-      }
-   }
+   LOCK( grColorMask( r, GL_FALSE ); );
+}
+
+static void tdfxColorMask32( GLcontext *ctx,
+			     GLboolean r, GLboolean g,
+			     GLboolean b, GLboolean a )
+{
+   tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
+
+   tmesa->state.color.mask[RCOMP] = r;
+   tmesa->state.color.mask[GCOMP] = g;
+   tmesa->state.color.mask[BCOMP] = b;
+   tmesa->state.color.mask[ACOMP] = a;
+
+   LOCK( __grColorMaskExt( tmesa->state.color.mask[RCOMP],
+			   tmesa->state.color.mask[GCOMP],
+			   tmesa->state.color.mask[BCOMP],
+			   tmesa->state.color.mask[ACOMP] ); );
 }
 
 
-static void tdfxDDClearColor( GLcontext *ctx,
+static void tdfxClearColor( GLcontext *ctx,
 			      const GLchan color[4] )
 {
-   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-   FLUSH_BATCH( fxMesa );
-   fxMesa->Color.ClearColor = TDFXPACKCOLOR888( color[0], color[1], color[2] );
-   fxMesa->Color.ClearAlpha = color[3];
+   tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
+
+   tmesa->state.color.clearColor =
+      PACK_COLOR_888( color[2], color[1], color[0] );
+   tmesa->state.color.clearAlpha = color[3];
 }
 
 
 /* =============================================================
- * Light Model
+ * Lighting
  */
 
-static void tdfxDDLightModelfv( GLcontext *ctx, GLenum pname,
-				const GLfloat *param )
+static void tdfxUpdateSpecular( GLcontext *ctx )
 {
-   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
 
+   FALLBACK( tmesa, TDFX_FALLBACK_SPECULAR, ctx->Light.Enabled &&
+	     ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR );
+}
+
+static void tdfxLightModelfv( GLcontext *ctx, GLenum pname,
+			      const GLfloat *param )
+{
    if ( pname == GL_LIGHT_MODEL_COLOR_CONTROL ) {
-      FALLBACK( fxMesa, TDFX_FALLBACK_SPECULAR, 
-		(ctx->Light.Enabled &&
-		 ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR ));
+      tdfxUpdateSpecular( ctx );
    }
 }
 
-static void tdfxDDShadeModel( GLcontext *ctx, GLenum mode )
+static void tdfxShadeModel( GLcontext *ctx, GLenum mode )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
 
    /* FIXME: Can we implement native flat shading? */
-   FLUSH_BATCH( fxMesa );
    fxMesa->new_state |= TDFX_NEW_TEXTURE;
 }
 
@@ -840,12 +834,128 @@ static void tdfxDDShadeModel( GLcontext *ctx, GLenum mode )
  */
 
 static void
-tdfxDDScissor(GLcontext * ctx, GLint x, GLint y, GLsizei w, GLsizei h)
+tdfxScissor(GLcontext * ctx, GLint x, GLint y, GLsizei w, GLsizei h)
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-   FLUSH_BATCH( fxMesa );
    fxMesa->new_state |= TDFX_NEW_CLIP;
 }
+
+
+
+
+
+
+
+
+/* =============================================================
+ * Stencil
+ */
+
+static void tdfxStencilFunc( GLcontext *ctx, GLenum func,
+			     GLint ref, GLuint mask )
+{
+   tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
+
+   tmesa->state.stencil.function = TDFX_CONVERT_CMP_FUNC( func );
+   tmesa->state.stencil.ref = (GrStencil_t)ref;
+   tmesa->state.stencil.mask = (GrStencil_t)mask;
+
+   LOCK( __grStencilFunc( tmesa->state.stencil.function,
+			  tmesa->state.stencil.ref,
+			  tmesa->state.stencil.mask ); );
+}
+
+static void tdfxStencilMask( GLcontext *ctx, GLuint mask )
+{
+   tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
+
+   tmesa->state.stencil.write_mask = (GrStencil_t)mask;
+
+   LOCK( __grStencilMask( tmesa->state.stencil.write_mask ); );
+}
+
+static GrStencilOp_t tdfxConvertStencilOp( GLenum op )
+{
+   switch ( op ) {
+   case GL_KEEP:
+      return GR_STENCILOP_KEEP;
+   case GL_ZERO:
+      return GR_STENCILOP_ZERO;
+   case GL_REPLACE:
+      return GR_STENCILOP_REPLACE;
+   case GL_INCR:
+      return GR_STENCILOP_INCR_CLAMP;
+   case GL_DECR:
+      return GR_STENCILOP_DECR_CLAMP;
+   case GL_INVERT:
+      return GR_STENCILOP_INVERT;
+   case GL_INCR_WRAP_EXT:
+      return GR_STENCILOP_INCR_WRAP;
+   case GL_DECR_WRAP_EXT:
+      return GR_STENCILOP_DECR_WRAP;
+   default:
+      _mesa_problem( NULL, "bad stencil op in tdfxConvertStencilOp()" );
+      return GR_STENCILOP_KEEP;
+   }
+}
+
+static void tdfxStencilOp( GLcontext *ctx, GLenum fail,
+			   GLenum zfail, GLenum zpass )
+{
+   tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
+
+   tmesa->state.stencil.stencil_fail = tdfxConvertStencilOp( fail );
+   tmesa->state.stencil.depth_fail = tdfxConvertStencilOp( zfail );
+   tmesa->state.stencil.depth_pass = tdfxConvertStencilOp( zpass );
+
+   LOCK( __grStencilOp( tmesa->state.stencil.stencil_fail,
+			tmesa->state.stencil.depth_fail,
+			tmesa->state.stencil.depth_pass ); );
+}
+
+static void tdfxClearStencil( GLcontext *ctx, GLint s )
+{
+   tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
+
+   tmesa->state.stencil.clear = (GrStencil_t)s;
+}
+
+
+
+
+/* =============================================================
+ * Polygon stipple
+ */
+
+static void tdfxPolygonStipple( GLcontext *ctx, const GLubyte *mask )
+{
+   tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
+   const GLubyte *m = mask;
+   GLubyte q[4];
+   GLint i, j, k;
+
+   tmesa->state.stipple.pattern = 0xffffffff;
+
+   q[0] = mask[0];
+   q[1] = mask[4];
+   q[2] = mask[8];
+   q[3] = mask[12];
+
+   for ( k = 0 ; k < 8 ; k++ ) {
+      for ( j = 0 ; j < 4 ; j++ ) {
+	 for ( i = 0 ; i < 4 ; i++, m++ ) {
+	    if ( *m != q[j] ) {
+	       tmesa->state.stipple.hwStipple = GL_FALSE;
+	       return;
+	    }
+         }
+      }
+   }
+
+   tmesa->state.stipple.pattern = PACK_COLOR_8888( q[3], q[2], q[1], q[0] );
+}
+
+
 
 /* =============================================================
  * Render
@@ -854,7 +964,7 @@ tdfxDDScissor(GLcontext * ctx, GLint x, GLint y, GLsizei w, GLsizei h)
 static void tdfxUpdateRenderAttrib( GLcontext *ctx )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-   FLUSH_BATCH( fxMesa );
+
    fxMesa->dirty |= TDFX_UPLOAD_RENDER_BUFFER;
 }
 
@@ -867,31 +977,31 @@ void tdfxUpdateViewport( GLcontext *ctx )
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    const GLfloat *v = ctx->Viewport._WindowMap.m;
    GLfloat *m = fxMesa->hw_viewport;
-   
+
    m[MAT_SX] = v[MAT_SX];
    m[MAT_TX] = v[MAT_TX] + fxMesa->x_offset + TRI_X_OFFSET;
    m[MAT_SY] = v[MAT_SY];
    m[MAT_TY] = v[MAT_TY] + fxMesa->y_delta + TRI_Y_OFFSET;
    m[MAT_SZ] = v[MAT_SZ];
    m[MAT_TZ] = v[MAT_TZ];
-   
+
    fxMesa->SetupNewInputs |= VERT_CLIP;
 }
 
 
-static void tdfxDDViewport( GLcontext *ctx, GLint x, GLint y,
-			    GLsizei w, GLsizei h )
+static void tdfxViewport( GLcontext *ctx, GLint x, GLint y,
+			  GLsizei w, GLsizei h )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-   FLUSH_BATCH( fxMesa );
+
    fxMesa->new_state |= TDFX_NEW_VIEWPORT;
 }
 
 
-static void tdfxDDNearFar( GLcontext *ctx, GLclampd nearVal, GLclampd farVal )
+static void tdfxNearFar( GLcontext *ctx, GLclampd nearVal, GLclampd farVal )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-   FLUSH_BATCH( fxMesa );
+
    fxMesa->new_state |= TDFX_NEW_VIEWPORT;
 }
 
@@ -900,91 +1010,102 @@ static void tdfxDDNearFar( GLcontext *ctx, GLclampd nearVal, GLclampd farVal )
  * State enable/disable
  */
 
-static void tdfxDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
+static void tdfxEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 {
-   tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
+   tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
 
    switch ( cap ) {
    case GL_ALPHA_TEST:
-      FLUSH_BATCH( fxMesa );
-      fxMesa->new_state |= TDFX_NEW_ALPHA;
+      if ( state ) {
+	 grAlphaTestFunction( tmesa->state.alpha.function );
+      } else {
+	 grAlphaTestFunction( GR_CMP_ALWAYS );
+      }
       break;
 
    case GL_BLEND:
-      FLUSH_BATCH( fxMesa );
-      fxMesa->new_state |= TDFX_NEW_ALPHA;
-      FALLBACK( fxMesa, TDFX_FALLBACK_LOGICOP,
-		(ctx->Color.ColorLogicOpEnabled && 
-		 ctx->Color.LogicOp != GL_COPY));
+      FALLBACK( tmesa, TDFX_FALLBACK_LOGICOP,
+		( ctx->Color.ColorLogicOpEnabled &&
+		  ctx->Color.LogicOp != GL_COPY ) );
       break;
 
    case GL_CULL_FACE:
-      FLUSH_BATCH( fxMesa );
-      fxMesa->new_state |= TDFX_NEW_CULL;
+      if ( state ) {
+	 grCullMode( tmesa->state.polygon.cullMode );
+      } else {
+	 grCullMode( GR_CULL_DISABLE );
+      }
       break;
 
    case GL_DEPTH_TEST:
-      FLUSH_BATCH( fxMesa );
-      fxMesa->new_state |= TDFX_NEW_DEPTH;
+      if ( state && ctx->Visual.depthBits > 0 ) {
+	 tmesa->state.depth.mode = GR_DEPTHBUFFER_ZBUFFER;
+      } else {
+	 tmesa->state.depth.mode = GR_DEPTHBUFFER_DISABLE;
+      }
+      grDepthBufferMode( tmesa->state.depth.mode );
       break;
 
    case GL_DITHER:
-      FLUSH_BATCH( fxMesa );
       if ( state ) {
-	 fxMesa->Color.Dither = GR_DITHER_2x2;
+	 grDitherMode( GR_DITHER_2x2 );
       } else {
-	 fxMesa->Color.Dither = GR_DITHER_DISABLE;
+	 grDitherMode( GR_DITHER_DISABLE );
       }
-      fxMesa->dirty |= TDFX_UPLOAD_DITHER;
       break;
 
    case GL_FOG:
-      FLUSH_BATCH( fxMesa );
-      fxMesa->new_state |= TDFX_NEW_FOG;
+      if ( state ) {
+	 grFogMode( GR_FOG_WITH_TABLE_ON_Q );
+      } else {
+	 grFogMode( GR_FOG_DISABLE );
+      }
       break;
 
    case GL_COLOR_LOGIC_OP:
-      FALLBACK( fxMesa, TDFX_FALLBACK_LOGICOP,
-		(ctx->Color.ColorLogicOpEnabled && 
-		 ctx->Color.LogicOp != GL_COPY));
+      FALLBACK( tmesa, TDFX_FALLBACK_LOGICOP,
+		( ctx->Color.ColorLogicOpEnabled &&
+		  ctx->Color.LogicOp != GL_COPY ) );
       break;
 
    case GL_LIGHTING:
-      FALLBACK( fxMesa, TDFX_FALLBACK_SPECULAR, 
-		(ctx->Light.Enabled &&
-		 ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR ));
+      tdfxUpdateSpecular( ctx );
       break;
 
    case GL_LINE_SMOOTH:
-      FLUSH_BATCH( fxMesa );
-      fxMesa->new_state |= TDFX_NEW_LINE;
+      tmesa->new_state |= TDFX_NEW_LINE;
       break;
 
    case GL_POLYGON_STIPPLE:
-      FLUSH_BATCH(fxMesa);
-      fxMesa->new_state |= TDFX_NEW_STIPPLE;
+      if ( state ) {
+	 grStippleMode( GR_STIPPLE_PATTERN );
+      } else {
+	 grStippleMode( GR_STIPPLE_DISABLE );
+      }
       break;
 
    case GL_SCISSOR_TEST:
-      FLUSH_BATCH( fxMesa );
-      fxMesa->new_state |= TDFX_NEW_CLIP;
+      tmesa->new_state |= TDFX_NEW_CLIP;
       break;
 
    case GL_STENCIL_TEST:
-      FLUSH_BATCH( fxMesa );
-      FALLBACK( fxMesa, TDFX_FALLBACK_STENCIL, state && !fxMesa->haveHwStencil);
+      FALLBACK( tmesa, TDFX_FALLBACK_STENCIL,
+		state && !tmesa->state.stencil.hwBuffer );
+      if ( state ) {
+
+      } else {
+
+      }
       break;
 
    case GL_TEXTURE_1D:
    case GL_TEXTURE_3D:
-      FLUSH_BATCH( fxMesa );
-      FALLBACK( fxMesa, TDFX_FALLBACK_TEXTURE, state); /* wrong */
-      fxMesa->new_state |= TDFX_NEW_TEXTURE;
+      FALLBACK( tmesa, TDFX_FALLBACK_TEXTURE, state ); /* wrong */
+      tmesa->new_state |= TDFX_NEW_TEXTURE;
       break;
 
    case GL_TEXTURE_2D:
-      FLUSH_BATCH( fxMesa );
-      fxMesa->new_state |= TDFX_NEW_TEXTURE;
+      tmesa->new_state |= TDFX_NEW_TEXTURE;
       break;
 
    default:
@@ -996,38 +1117,40 @@ static void tdfxDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 
 /* Set the buffer used for drawing */
 /* XXX support for separate read/draw buffers hasn't been tested */
-static GLboolean tdfxDDSetDrawBuffer( GLcontext *ctx, GLenum mode )
+static GLboolean tdfxSetDrawBuffer( GLcontext *ctx, GLenum mode )
 {
-   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
+   GLboolean ret = GL_TRUE;
 
-   if ( TDFX_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, "%s()\n", __FUNCTION__ );
-   }
+   LOCK_HARDWARE( tmesa );
 
-   FLUSH_BATCH( fxMesa );
-
-   switch( mode) {
+   switch ( mode ) {
    case GL_FRONT_LEFT:
-      fxMesa->DrawBuffer = GR_BUFFER_FRONTBUFFER;
-      fxMesa->new_state |= TDFX_NEW_RENDER;
-      FALLBACK( fxMesa, TDFX_FALLBACK_DRAW_BUFFER, GL_FALSE );
-      return GL_TRUE;
+      FALLBACK( tmesa, TDFX_FALLBACK_DRAW_BUFFER, GL_FALSE );
+      tmesa->state.color.drawBuffer = GR_BUFFER_FRONTBUFFER;
+      grRenderBuffer( tmesa->state.color.drawBuffer );
+      break;
 
    case GL_BACK_LEFT:
-      fxMesa->DrawBuffer = GR_BUFFER_BACKBUFFER;
-      fxMesa->new_state |= TDFX_NEW_RENDER;
-      FALLBACK( fxMesa, TDFX_FALLBACK_DRAW_BUFFER, GL_FALSE );
-      return GL_TRUE;
+      FALLBACK( tmesa, TDFX_FALLBACK_DRAW_BUFFER, GL_FALSE );
+      tmesa->state.color.drawBuffer = GR_BUFFER_BACKBUFFER;
+      grRenderBuffer( tmesa->state.color.drawBuffer );
+      break;
 
    case GL_NONE:
-      FX_grColorMaskv( ctx, false4 );
-      FALLBACK( fxMesa, TDFX_FALLBACK_DRAW_BUFFER, GL_FALSE );
-      return GL_TRUE;
+      FALLBACK( tmesa, TDFX_FALLBACK_DRAW_BUFFER, GL_FALSE );
+      tdfxGlideColorMaskv( ctx, false4 );
+      break;
 
    default:
-      FALLBACK( fxMesa, TDFX_FALLBACK_DRAW_BUFFER, GL_TRUE );
-      return GL_FALSE;
+      FALLBACK( tmesa, TDFX_FALLBACK_DRAW_BUFFER, GL_TRUE );
+      ret = GL_FALSE;
+      break;
    }
+
+   UNLOCK_HARDWARE( tmesa );
+
+   return ret;
 }
 
 
@@ -1035,39 +1158,6 @@ static GLboolean tdfxDDSetDrawBuffer( GLcontext *ctx, GLenum mode )
 /* =============================================================
  * Polygon stipple
  */
-
-static void tdfxDDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
-{
-   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-   const GLubyte *m = mask;
-   GLubyte q[4];
-   int i,j,k;
-/*     int active = (ctx->Polygon.StippleFlag &&  */
-/*  		 fxMesa->reduced_prim == GL_TRIANGLES); */
-
-   FLUSH_BATCH(fxMesa);
-   fxMesa->Stipple.Pattern = 0xffffffff; 
-   fxMesa->dirty |= TDFX_UPLOAD_STIPPLE;
-
-   q[0] = mask[0];
-   q[1] = mask[4];
-   q[2] = mask[8];
-   q[3] = mask[12];
-
-   for (k = 0 ; k < 8 ; k++)
-      for (j = 0 ; j < 4; j++)
-	 for (i = 0 ; i < 4 ; i++,m++) {
-	    if (*m != q[j]) {
-	       fxMesa->haveHwStipple = GL_FALSE;
-	       return;
-	    }
-         }
-
-   fxMesa->Stipple.Pattern = ( (q[0] << 0) |
-                               (q[1] << 8) |
-                               (q[2] << 16) |
-                               (q[3] << 24) );
-}
 
 
 
@@ -1094,10 +1184,11 @@ static void tdfxDDPrintState( const char *msg, GLuint flags )
 
 
 
-void tdfxDDUpdateHwState( GLcontext *ctx )
+void tdfxUpdateHwState( GLcontext *ctx )
 {
-   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-   int new_state = fxMesa->new_state;
+#if 0
+   tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
+   int new_state = tmesa->new_state;
 
    if ( TDFX_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s()\n", __FUNCTION__ );
@@ -1105,9 +1196,7 @@ void tdfxDDUpdateHwState( GLcontext *ctx )
 
    if ( new_state )
    {
-      FLUSH_BATCH( fxMesa );
-
-      fxMesa->new_state = 0;
+      tmesa->new_state = 0;
 
       if ( 0 )
 	 tdfxDDPrintState( "tdfxUpdateHwState", new_state );
@@ -1156,26 +1245,28 @@ void tdfxDDUpdateHwState( GLcontext *ctx )
    if ( 0 ) {
       FxI32 bias = (FxI32) (ctx->Polygon.OffsetUnits * TDFX_DEPTH_BIAS_SCALE);
 
-      if ( fxMesa->Depth.Bias != bias ) {
-	 fxMesa->Depth.Bias = bias;
-	 fxMesa->dirty |= TDFX_UPLOAD_DEPTH_BIAS;
+      if ( tmesa->Depth.Bias != bias ) {
+	 tmesa->Depth.Bias = bias;
+	 tmesa->dirty |= TDFX_UPLOAD_DEPTH_BIAS;
       }
    }
 
-   if ( fxMesa->dirty ) {
-      LOCK_HARDWARE( fxMesa );
-      tdfxEmitHwStateLocked( fxMesa );
-      UNLOCK_HARDWARE( fxMesa );
+   if ( tmesa->dirty ) {
+      LOCK_HARDWARE( tmesa );
+      tdfxEmitHwStateLocked( tmesa );
+      UNLOCK_HARDWARE( tmesa );
    }
+#endif
 }
 
 
-static void tdfxDDInvalidateState( GLcontext *ctx, GLuint new_state )
+static void tdfxInvalidateState( GLcontext *ctx, GLuint new_state )
 {
    _swrast_InvalidateState( ctx, new_state );
    _swsetup_InvalidateState( ctx, new_state );
    _ac_InvalidateState( ctx, new_state );
    _tnl_InvalidateState( ctx, new_state );
+
    TDFX_CONTEXT(ctx)->new_gl_state |= new_state;
 }
 
@@ -1184,198 +1275,261 @@ static void tdfxDDInvalidateState( GLcontext *ctx, GLuint new_state )
 /* Initialize the context's Glide state mirror.  These values will be
  * used as Glide function call parameters when the time comes.
  */
-void tdfxInitState( tdfxContextPtr fxMesa )
+void tdfxInitState( tdfxContextPtr tmesa )
 {
-   GLcontext *ctx = fxMesa->glCtx;
+   GLcontext *ctx = tmesa->glCtx;
    GLint i;
 
-   fxMesa->ColorCombine.Function	= GR_COMBINE_FUNCTION_LOCAL;
-   fxMesa->ColorCombine.Factor		= GR_COMBINE_FACTOR_NONE;
-   fxMesa->ColorCombine.Local		= GR_COMBINE_LOCAL_ITERATED;
-   fxMesa->ColorCombine.Other		= GR_COMBINE_OTHER_NONE;
-   fxMesa->ColorCombine.Invert		= FXFALSE;
-   fxMesa->AlphaCombine.Function	= GR_COMBINE_FUNCTION_LOCAL;
-   fxMesa->AlphaCombine.Factor		= GR_COMBINE_FACTOR_NONE;
-   fxMesa->AlphaCombine.Local		= GR_COMBINE_LOCAL_ITERATED;
-   fxMesa->AlphaCombine.Other		= GR_COMBINE_OTHER_NONE;
-   fxMesa->AlphaCombine.Invert		= FXFALSE;
+   tmesa->state.alpha.function = GR_CMP_ALWAYS;
+   tmesa->state.alpha.value = 0x00;
+   tmesa->state.alpha.rgb_sf = GR_BLEND_ONE;
+   tmesa->state.alpha.rgb_df = GR_BLEND_ZERO;
+   tmesa->state.alpha.rgb_op = GR_BLEND_OP_ADD;
+   tmesa->state.alpha.alpha_sf = GR_BLEND_ONE;
+   tmesa->state.alpha.alpha_df = GR_BLEND_ZERO;
+   tmesa->state.alpha.alpha_op = GR_BLEND_OP_ADD;
 
-   fxMesa->ColorCombineExt.SourceA	= GR_CMBX_ITRGB;
-   fxMesa->ColorCombineExt.ModeA	= GR_FUNC_MODE_X;
-   fxMesa->ColorCombineExt.SourceB	= GR_CMBX_ZERO;
-   fxMesa->ColorCombineExt.ModeB	= GR_FUNC_MODE_ZERO;
-   fxMesa->ColorCombineExt.SourceC	= GR_CMBX_ZERO;
-   fxMesa->ColorCombineExt.InvertC	= FXTRUE;
-   fxMesa->ColorCombineExt.SourceD	= GR_CMBX_ZERO;
-   fxMesa->ColorCombineExt.InvertD	= FXFALSE;
-   fxMesa->ColorCombineExt.Shift	= 0;
-   fxMesa->ColorCombineExt.Invert	= FXFALSE;
-   fxMesa->AlphaCombineExt.SourceA	= GR_CMBX_ITALPHA;
-   fxMesa->AlphaCombineExt.ModeA	= GR_FUNC_MODE_X;
-   fxMesa->AlphaCombineExt.SourceB	= GR_CMBX_ZERO;
-   fxMesa->AlphaCombineExt.ModeB	= GR_FUNC_MODE_ZERO;
-   fxMesa->AlphaCombineExt.SourceC	= GR_CMBX_ZERO;
-   fxMesa->AlphaCombineExt.InvertC	= FXTRUE;
-   fxMesa->AlphaCombineExt.SourceD	= GR_CMBX_ZERO;
-   fxMesa->AlphaCombineExt.InvertD	= FXFALSE;
-   fxMesa->AlphaCombineExt.Shift	= 0;
-   fxMesa->AlphaCombineExt.Invert	= FXFALSE;
+   if ( ctx->Visual.doubleBufferMode ) {
+      tmesa->state.color.drawBuffer = GR_BUFFER_BACKBUFFER;
+   } else {
+      tmesa->state.color.drawBuffer = GR_BUFFER_FRONTBUFFER;
+   }
+   tmesa->state.color.clearColor = 0x00000000;
+   tmesa->state.color.clearAlpha = 0x00;
+   tmesa->state.color.mask[RCOMP] = FXTRUE;
+   tmesa->state.color.mask[GCOMP] = FXTRUE;
+   tmesa->state.color.mask[BCOMP] = FXTRUE;
+   tmesa->state.color.mask[ACOMP] = FXTRUE;
+   tmesa->state.color.width = 0; /* FIXME */
+   tmesa->state.color.height = 0;
 
-   fxMesa->sScale0 = fxMesa->tScale0 = 1.0;
-   fxMesa->sScale1 = fxMesa->tScale1 = 1.0;
-   fxMesa->inv_sScale0 = fxMesa->inv_tScale0 = 1.0;
-   fxMesa->inv_sScale1 = fxMesa->inv_tScale1 = 1.0;
+   if ( ctx->Visual.depthBits > 0 ) {
+      tmesa->state.depth.mode = GR_DEPTHBUFFER_ZBUFFER;
+   } else {
+      tmesa->state.depth.mode = GR_DEPTHBUFFER_DISABLE;
+   }
+   tmesa->state.depth.function = GR_CMP_LESS;
+   tmesa->state.depth.mask = FXTRUE;
+   tmesa->state.depth.clear = 0;
 
-   fxMesa->TexPalette.Type = 0;
-   fxMesa->TexPalette.Data = NULL;
+   tmesa->state.fog.mode = GR_FOG_DISABLE;
+   tmesa->state.fog.color = 0x00000000;
+   tmesa->state.fog.density = 1.0;
+   tmesa->state.fog.near = 1.0;
+   tmesa->state.fog.far = 1.0;
+
+   tmesa->state.pixel.readBuffer = tmesa->state.color.drawBuffer;
+
+   tmesa->state.polygon.cullMode = GR_CULL_DISABLE;
+
+   tmesa->state.stencil.function = GR_CMP_ALWAYS;
+   tmesa->state.stencil.ref = 0;
+   tmesa->state.stencil.mask = 0xff;
+   tmesa->state.stencil.write_mask = 0xff;
+   tmesa->state.stencil.stencil_fail = 0;
+   tmesa->state.stencil.depth_fail = 0;
+   tmesa->state.stencil.depth_pass = 0;
+   tmesa->state.stencil.clear = 0;
+   tmesa->state.stencil.hwBuffer = 0; /* FIXME */
+
+   tmesa->state.stipple.hwStipple = GL_FALSE;
+   tmesa->state.stipple.pattern = 0xffffffff;
+
+   tmesa->state.viewport.mode = GR_WINDOW_COORDS;
+   tmesa->state.viewport.x = 0;
+   tmesa->state.viewport.y = 0;
+   tmesa->state.viewport.width = 0;
+   tmesa->state.viewport.height = 0;
+   tmesa->state.viewport.near = 0.0;
+   tmesa->state.viewport.far = 0.0;
+
+   tmesa->glide.colorFormat = GR_COLORFORMAT_ABGR;
+   tmesa->glide.origin = GR_ORIGIN_LOWER_LEFT;
+
+
+
+
+
+   tmesa->ColorCombine.Function = GR_COMBINE_FUNCTION_LOCAL;
+   tmesa->ColorCombine.Factor = GR_COMBINE_FACTOR_NONE;
+   tmesa->ColorCombine.Local = GR_COMBINE_LOCAL_ITERATED;
+   tmesa->ColorCombine.Other = GR_COMBINE_OTHER_NONE;
+   tmesa->ColorCombine.Invert = FXFALSE;
+   tmesa->AlphaCombine.Function	= GR_COMBINE_FUNCTION_LOCAL;
+   tmesa->AlphaCombine.Factor = GR_COMBINE_FACTOR_NONE;
+   tmesa->AlphaCombine.Local = GR_COMBINE_LOCAL_ITERATED;
+   tmesa->AlphaCombine.Other = GR_COMBINE_OTHER_NONE;
+   tmesa->AlphaCombine.Invert = FXFALSE;
+
+   tmesa->ColorCombineExt.SourceA = GR_CMBX_ITRGB;
+   tmesa->ColorCombineExt.ModeA = GR_FUNC_MODE_X;
+   tmesa->ColorCombineExt.SourceB = GR_CMBX_ZERO;
+   tmesa->ColorCombineExt.ModeB = GR_FUNC_MODE_ZERO;
+   tmesa->ColorCombineExt.SourceC = GR_CMBX_ZERO;
+   tmesa->ColorCombineExt.InvertC = FXTRUE;
+   tmesa->ColorCombineExt.SourceD = GR_CMBX_ZERO;
+   tmesa->ColorCombineExt.InvertD = FXFALSE;
+   tmesa->ColorCombineExt.Shift = 0;
+   tmesa->ColorCombineExt.Invert = FXFALSE;
+   tmesa->AlphaCombineExt.SourceA = GR_CMBX_ITALPHA;
+   tmesa->AlphaCombineExt.ModeA = GR_FUNC_MODE_X;
+   tmesa->AlphaCombineExt.SourceB = GR_CMBX_ZERO;
+   tmesa->AlphaCombineExt.ModeB = GR_FUNC_MODE_ZERO;
+   tmesa->AlphaCombineExt.SourceC = GR_CMBX_ZERO;
+   tmesa->AlphaCombineExt.InvertC = FXTRUE;
+   tmesa->AlphaCombineExt.SourceD = GR_CMBX_ZERO;
+   tmesa->AlphaCombineExt.InvertD = FXFALSE;
+   tmesa->AlphaCombineExt.Shift = 0;
+   tmesa->AlphaCombineExt.Invert = FXFALSE;
+
+   tmesa->sScale0 = tmesa->tScale0 = 1.0;
+   tmesa->sScale1 = tmesa->tScale1 = 1.0;
+   tmesa->inv_sScale0 = tmesa->inv_tScale0 = 1.0;
+   tmesa->inv_sScale1 = tmesa->inv_tScale1 = 1.0;
+
+   tmesa->TexPalette.Type = 0;
+   tmesa->TexPalette.Data = NULL;
 
    for ( i = 0 ; i < TDFX_NUM_TMU ; i++ ) {
-      fxMesa->TexSource[i].StartAddress	= 0;
-      fxMesa->TexSource[i].EvenOdd	= GR_MIPMAPLEVELMASK_EVEN;
-      fxMesa->TexSource[i].Info		= NULL;
+      tmesa->TexSource[i].StartAddress = 0;
+      tmesa->TexSource[i].EvenOdd = GR_MIPMAPLEVELMASK_EVEN;
+      tmesa->TexSource[i].Info = NULL;
 
-      fxMesa->TexCombine[i].FunctionRGB		= 0;
-      fxMesa->TexCombine[i].FactorRGB		= 0;
-      fxMesa->TexCombine[i].FunctionAlpha	= 0;
-      fxMesa->TexCombine[i].FactorAlpha		= 0;
-      fxMesa->TexCombine[i].InvertRGB		= FXFALSE;
-      fxMesa->TexCombine[i].InvertAlpha		= FXFALSE;
+      tmesa->TexCombine[i].FunctionRGB = 0;
+      tmesa->TexCombine[i].FactorRGB = 0;
+      tmesa->TexCombine[i].FunctionAlpha = 0;
+      tmesa->TexCombine[i].FactorAlpha = 0;
+      tmesa->TexCombine[i].InvertRGB = FXFALSE;
+      tmesa->TexCombine[i].InvertAlpha = FXFALSE;
 
-      fxMesa->TexCombineExt[i].Alpha.SourceA	= 0;
+      tmesa->TexCombineExt[i].Alpha.SourceA = 0;
       /* XXX more state to init here */
-      fxMesa->TexCombineExt[i].Color.SourceA	= 0;
-      fxMesa->TexCombineExt[i].EnvColor        = 0x0;
+      tmesa->TexCombineExt[i].Color.SourceA = 0;
+      tmesa->TexCombineExt[i].EnvColor = 0x0;
 
-      fxMesa->TexParams[i].sClamp 	= GR_TEXTURECLAMP_WRAP;
-      fxMesa->TexParams[i].tClamp	= GR_TEXTURECLAMP_WRAP;
-      fxMesa->TexParams[i].minFilt	= GR_TEXTUREFILTER_POINT_SAMPLED;
-      fxMesa->TexParams[i].magFilt	= GR_TEXTUREFILTER_BILINEAR;
-      fxMesa->TexParams[i].mmMode	= GR_MIPMAP_DISABLE;
-      fxMesa->TexParams[i].LODblend	= FXFALSE;
-      fxMesa->TexParams[i].LodBias	= 0.0;
+      tmesa->TexParams[i].sClamp = GR_TEXTURECLAMP_WRAP;
+      tmesa->TexParams[i].tClamp = GR_TEXTURECLAMP_WRAP;
+      tmesa->TexParams[i].minFilt = GR_TEXTUREFILTER_POINT_SAMPLED;
+      tmesa->TexParams[i].magFilt = GR_TEXTUREFILTER_BILINEAR;
+      tmesa->TexParams[i].mmMode = GR_MIPMAP_DISABLE;
+      tmesa->TexParams[i].LODblend = FXFALSE;
+      tmesa->TexParams[i].LodBias = 0.0;
 
-      fxMesa->TexState.EnvMode[i]	= ~0;
-      fxMesa->TexState.TexFormat[i]	= ~0;
-      fxMesa->TexState.Enabled		= 0;
+      tmesa->TexState.EnvMode[i] = ~0;
+      tmesa->TexState.TexFormat[i] = ~0;
+      tmesa->TexState.Enabled = 0;
    }
 
-   if ( ctx->Visual.doubleBufferMode) {
-      fxMesa->DrawBuffer		= GR_BUFFER_BACKBUFFER;
-      fxMesa->ReadBuffer		= GR_BUFFER_BACKBUFFER;
+#if 0
+   tmesa->Color.ClearColor = 0x00000000;
+   tmesa->Color.ClearAlpha = 0x00;
+   tmesa->Color.ColorMask[RCOMP] = FXTRUE;
+   tmesa->Color.ColorMask[BCOMP] = FXTRUE;
+   tmesa->Color.ColorMask[GCOMP] = FXTRUE;
+   tmesa->Color.ColorMask[ACOMP] = FXTRUE;
+   tmesa->Color.MonoColor = 0xffffffff;
+
+   tmesa->Color.AlphaFunc = GR_CMP_ALWAYS;
+   tmesa->Color.AlphaRef = 0x00;
+   tmesa->Color.BlendSrcRGB = GR_BLEND_ONE;
+   tmesa->Color.BlendDstRGB = GR_BLEND_ZERO;
+   tmesa->Color.BlendSrcA = GR_BLEND_ONE;
+   tmesa->Color.BlendSrcA = GR_BLEND_ZERO;
+
+   tmesa->Color.Dither = GR_DITHER_2x2;
+
+   if ( tmesa->glCtx->Visual.depthBits > 0 ) {
+      tmesa->Depth.Mode = GR_DEPTHBUFFER_ZBUFFER;
    } else {
-      fxMesa->DrawBuffer		= GR_BUFFER_FRONTBUFFER;
-      fxMesa->ReadBuffer		= GR_BUFFER_FRONTBUFFER;
+      tmesa->Depth.Mode = GR_DEPTHBUFFER_DISABLE;
    }
+   tmesa->Depth.Bias = 0;
+   tmesa->Depth.Func = GR_CMP_LESS;
+   tmesa->Depth.Clear = 0; /* computed later */
+   tmesa->Depth.Mask = FXTRUE;
 
-   fxMesa->Color.ClearColor		= 0x00000000;
-   fxMesa->Color.ClearAlpha		= 0x00;
-   fxMesa->Color.ColorMask[RCOMP]	= FXTRUE;
-   fxMesa->Color.ColorMask[BCOMP]	= FXTRUE;
-   fxMesa->Color.ColorMask[GCOMP]	= FXTRUE;
-   fxMesa->Color.ColorMask[ACOMP]	= FXTRUE;
-   fxMesa->Color.MonoColor		= 0xffffffff;
+   tmesa->Fog.Mode = GR_FOG_DISABLE;
+   tmesa->Fog.Color = 0x00000000;
+   tmesa->Fog.Table = NULL;
+   tmesa->Fog.Density = 1.0;
+   tmesa->Fog.Near = 1.0;
+   tmesa->Fog.Far = 1.0;
 
-   fxMesa->Color.AlphaFunc		= GR_CMP_ALWAYS;
-   fxMesa->Color.AlphaRef		= 0x00;
-   fxMesa->Color.BlendSrcRGB		= GR_BLEND_ONE;
-   fxMesa->Color.BlendDstRGB		= GR_BLEND_ZERO;
-   fxMesa->Color.BlendSrcA		= GR_BLEND_ONE;
-   fxMesa->Color.BlendSrcA		= GR_BLEND_ZERO;
+   tmesa->Stencil.Function		= GR_CMP_ALWAYS;
+   tmesa->Stencil.RefValue		= 0;
+   tmesa->Stencil.ValueMask		= 0xff;
+   tmesa->Stencil.WriteMask		= 0xff;
+   tmesa->Stencil.FailFunc		= 0;
+   tmesa->Stencil.ZFailFunc		= 0;
+   tmesa->Stencil.ZPassFunc		= 0;
+   tmesa->Stencil.Clear		= 0;
 
-   fxMesa->Color.Dither			= GR_DITHER_2x2;
+   tmesa->Stipple.Mode                 = GR_STIPPLE_DISABLE;
+   tmesa->Stipple.Pattern              = 0xffffffff;
 
-   if ( fxMesa->glCtx->Visual.depthBits > 0 ) {
-      fxMesa->Depth.Mode		= GR_DEPTHBUFFER_ZBUFFER;
-   } else {
-      fxMesa->Depth.Mode		= GR_DEPTHBUFFER_DISABLE;
-   }
-   fxMesa->Depth.Bias			= 0;
-   fxMesa->Depth.Func			= GR_CMP_LESS;
-   fxMesa->Depth.Clear			= 0; /* computed later */
-   fxMesa->Depth.Mask			= FXTRUE;
+   tmesa->Scissor.minX			= 0;
+   tmesa->Scissor.minY			= 0;
+   tmesa->Scissor.maxX			= 0;
+   tmesa->Scissor.maxY			= 0;
 
+   tmesa->Viewport.Mode		= GR_WINDOW_COORDS;
+   tmesa->Viewport.X			= 0;
+   tmesa->Viewport.Y			= 0;
+   tmesa->Viewport.Width		= 0;
+   tmesa->Viewport.Height		= 0;
+   tmesa->Viewport.Near		= 0.0;
+   tmesa->Viewport.Far			= 0.0;
 
-   fxMesa->Fog.Mode			= GR_FOG_DISABLE;
-   fxMesa->Fog.Color			= 0x00000000;
-   fxMesa->Fog.Table			= NULL;
-   fxMesa->Fog.Density			= 1.0;
-   fxMesa->Fog.Near			= 1.0;
-   fxMesa->Fog.Far			= 1.0;
+   tmesa->CullMode			= GR_CULL_DISABLE;
 
-   fxMesa->Stencil.Function		= GR_CMP_ALWAYS;
-   fxMesa->Stencil.RefValue		= 0;
-   fxMesa->Stencil.ValueMask		= 0xff;
-   fxMesa->Stencil.WriteMask		= 0xff;
-   fxMesa->Stencil.FailFunc		= 0;
-   fxMesa->Stencil.ZFailFunc		= 0;
-   fxMesa->Stencil.ZPassFunc		= 0;
-   fxMesa->Stencil.Clear		= 0;
-
-   fxMesa->Stipple.Mode                 = GR_STIPPLE_DISABLE;
-   fxMesa->Stipple.Pattern              = 0xffffffff;
-
-   fxMesa->Scissor.minX			= 0;
-   fxMesa->Scissor.minY			= 0;
-   fxMesa->Scissor.maxX			= 0;
-   fxMesa->Scissor.maxY			= 0;
-
-   fxMesa->Viewport.Mode		= GR_WINDOW_COORDS;
-   fxMesa->Viewport.X			= 0;
-   fxMesa->Viewport.Y			= 0;
-   fxMesa->Viewport.Width		= 0;
-   fxMesa->Viewport.Height		= 0;
-   fxMesa->Viewport.Near		= 0.0;
-   fxMesa->Viewport.Far			= 0.0;
-
-   fxMesa->CullMode			= GR_CULL_DISABLE;
-
-   fxMesa->Glide.ColorFormat		= GR_COLORFORMAT_ABGR;
-   fxMesa->Glide.Origin			= GR_ORIGIN_LOWER_LEFT;
-   fxMesa->Glide.Initialized		= FXFALSE;
+   tmesa->Glide.ColorFormat		= GR_COLORFORMAT_ABGR;
+   tmesa->Glide.Origin			= GR_ORIGIN_LOWER_LEFT;
+   tmesa->Glide.Initialized		= FXFALSE;
+#endif
 }
 
 
 
-void tdfxDDInitStateFuncs( GLcontext *ctx )
+void tdfxInitStateFuncs( GLcontext *ctx )
 {
-   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
 
-   ctx->Driver.UpdateState		= tdfxDDInvalidateState;
-
+   ctx->Driver.UpdateState		= tdfxInvalidateState;
 
    /* State notification callbacks:
     */
    ctx->Driver.ClearIndex		= NULL;
-   ctx->Driver.ClearColor		= tdfxDDClearColor;
-   ctx->Driver.SetDrawBuffer		= tdfxDDSetDrawBuffer;
+   ctx->Driver.ClearColor		= tdfxClearColor;
+   ctx->Driver.SetDrawBuffer		= tdfxSetDrawBuffer;
 
    ctx->Driver.IndexMask		= NULL;
-   ctx->Driver.ColorMask		= tdfxDDColorMask;
+   ctx->Driver.ColorMask		= tdfxColorMask32;
 
-   ctx->Driver.DepthRange		= tdfxDDNearFar;
+   ctx->Driver.DepthRange		= tdfxNearFar;
 
-   ctx->Driver.AlphaFunc		= tdfxDDAlphaFunc;
-   ctx->Driver.BlendEquation		= tdfxDDBlendEquation;
-   ctx->Driver.BlendFunc		= tdfxDDBlendFunc;
-   ctx->Driver.BlendFuncSeparate	= tdfxDDBlendFuncSeparate;
-   ctx->Driver.ClearDepth		= tdfxDDClearDepth;
-   ctx->Driver.ClearStencil		= NULL;
-   ctx->Driver.CullFace			= tdfxDDCullFace;
-   ctx->Driver.FrontFace		= tdfxDDFrontFace;
-   ctx->Driver.DepthFunc		= tdfxDDDepthFunc;
-   ctx->Driver.DepthMask		= tdfxDDDepthMask;
+   ctx->Driver.AlphaFunc		= tdfxAlphaFunc;
+   ctx->Driver.BlendEquation		= tdfxBlendEquationV5;
+   ctx->Driver.BlendFunc		= tdfxBlendFuncV5;
+   ctx->Driver.BlendFuncSeparate	= tdfxBlendFuncSeparateV5;
+   ctx->Driver.ClearDepth		= tdfxClearDepth;
+   ctx->Driver.ClearStencil		= tdfxClearStencil;
+   ctx->Driver.CullFace			= tdfxCullFace;
+   ctx->Driver.FrontFace		= tdfxFrontFace;
+   ctx->Driver.DepthFunc		= tdfxDepthFunc;
+   ctx->Driver.DepthMask		= tdfxDepthMask;
    ctx->Driver.DepthRange		= NULL;
-   ctx->Driver.Enable			= tdfxDDEnable;
-   ctx->Driver.Fogfv			= tdfxDDFogfv;
+   ctx->Driver.Enable			= tdfxEnable;
+   ctx->Driver.Fogfv			= tdfxFogfv;
    ctx->Driver.Hint			= NULL;
    ctx->Driver.Lightfv			= NULL;
-   ctx->Driver.LightModelfv		= tdfxDDLightModelfv;
+   ctx->Driver.LightModelfv		= tdfxLightModelfv;
    ctx->Driver.LineStipple		= NULL;
-   ctx->Driver.LineWidth		= tdfxDDLineWidth;
-   ctx->Driver.PolygonStipple		= tdfxDDPolygonStipple;
-   ctx->Driver.Scissor			= tdfxDDScissor;
-   ctx->Driver.ShadeModel		= tdfxDDShadeModel;
+   ctx->Driver.LineWidth		= NULL;
+   ctx->Driver.PolygonStipple		= tdfxPolygonStipple;
+   ctx->Driver.Scissor			= tdfxScissor;
+   ctx->Driver.ShadeModel		= tdfxShadeModel;
 
+#if 0
    ctx->Driver.BindTexture		= tdfxDDBindTexture;
    ctx->Driver.DeleteTexture		= tdfxDDDeleteTexture;
    ctx->Driver.TexEnv			= tdfxDDTexEnv;
@@ -1399,20 +1553,20 @@ void tdfxDDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.CopyTexSubImage3D        = _swrast_copy_texsubimage3d;
    ctx->Driver.TestProxyTexImage        = _mesa_test_proxy_teximage;
 
-/*     ctx->Driver.GetTexImage		= tdfxDDGetTexImage; */
    ctx->Driver.UpdateTexturePalette	= tdfxDDTexturePalette;
+#endif
 
-   if ( fxMesa->haveHwStencil ) {
-      ctx->Driver.StencilFunc		= tdfxDDStencilFunc;
-      ctx->Driver.StencilMask		= tdfxDDStencilMask;
-      ctx->Driver.StencilOp		= tdfxDDStencilOp;
+   if ( tmesa->state.stencil.hwBuffer ) {
+      ctx->Driver.StencilFunc		= tdfxStencilFunc;
+      ctx->Driver.StencilMask		= tdfxStencilMask;
+      ctx->Driver.StencilOp		= tdfxStencilOp;
    } else {
       ctx->Driver.StencilFunc		= NULL;
       ctx->Driver.StencilMask		= NULL;
       ctx->Driver.StencilOp		= NULL;
    }
 
-   ctx->Driver.Viewport			= tdfxDDViewport;
+   ctx->Driver.Viewport			= tdfxViewport;
 
 
    /* Swrast hooks for imaging extensions:

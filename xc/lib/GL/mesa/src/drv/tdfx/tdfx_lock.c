@@ -1,5 +1,5 @@
-/* -*- mode: c; c-basic-offset: 3 -*-
- *
+/* $XFree86$ */
+/*
  * Copyright 2000 VA Linux Systems Inc., Fremont, California.
  *
  * All Rights Reserved.
@@ -22,16 +22,12 @@
  * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF
  * OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
- */
-/* $XFree86$ */
-
-/*
+ *
  * Original rewrite:
- *	Gareth Hughes <gareth@valinux.com>, 29 Sep - 1 Oct 2000
+ *    Gareth Hughes <gareth@valinux.com>, 29 Sep - 1 Oct 2000
  *
  * Authors:
- *	Gareth Hughes <gareth@valinux.com>
- *
+ *    Gareth Hughes <gareth@valinux.com>
  */
 
 #include "dri_glide.h"
@@ -43,47 +39,56 @@
 #include "tdfx_texman.h"
 #include "tdfx_tris.h"
 
+#ifdef DEBUG_LOCKING
+char *prevLockFile = 0;
+int prevLockLine = 0;
+#endif
 
-void tdfxGetLock( tdfxContextPtr fxMesa )
+
+void tdfxGetLock( tdfxContextPtr tmesa )
 {
-    __DRIcontextPrivate *cPriv = fxMesa->driContext;
+    __DRIcontextPrivate *cPriv = tmesa->dri.context;
     __DRIdrawablePrivate *dPriv = cPriv->driDrawablePriv;
     __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;
-    TDFXSAREAPriv *saPriv = (TDFXSAREAPriv *) (((char *) sPriv->pSAREA) +
-                                               sizeof(XF86DRISAREARec));
+    TDFXSAREAPrivPtr saPriv = (TDFXSAREAPrivPtr)
+       (((char *) sPriv->pSAREA) + tmesa->tdfxScreen->sarea_priv_offset);
     int stamp = dPriv->lastStamp;
 
-    drmGetLock( fxMesa->driFd, fxMesa->hHWContext, 0 );
+    drmGetLock( tmesa->dri.fd, tmesa->dri.hwContext, 0 );
 
     /* This macro will update dPriv's cliprects if needed */
     DRI_VALIDATE_DRAWABLE_INFO( cPriv->display, sPriv, dPriv );
 
-    if ( saPriv->fifoOwner != fxMesa->hHWContext ) {
+    if ( saPriv->fifoOwner != tmesa->dri.hwContext ) {
         grDRIImportFifo( saPriv->fifoPtr, saPriv->fifoRead );
     }
 
-    if ( saPriv->ctxOwner != fxMesa->hHWContext ) {
+    if ( saPriv->ctxOwner != tmesa->dri.hwContext ) {
         /* This sequence looks a little odd. Glide mirrors the state, and
 	 * when you get the state you are forcing the mirror to be up to
 	 * date, and then getting a copy from the mirror. You can then force
 	 * that state onto the hardware when you set the state.
 	 */
         void *state;
-        state = malloc( FX_grGetInteger_NoLock( FX_GLIDE_STATE_SIZE ) );
-        FX_grGlideGetState_NoLock( state );
-        FX_grGlideSetState_NoLock( state );
-        free( state );
+        state = MALLOC( tdfxGlideGetInteger( GR_GLIDE_STATE_SIZE ) );
+	if ( !state ) {
+	   /* FIXME: This is evil... */
+	}
+        grGlideGetState( state );
+        grGlideSetState( state );
+        FREE( state );
     }
 
 #if 0
-    if ( saPriv->texOwner != fxMesa->hHWContext ) {
-        tdfxTMRestoreTextures_NoLock( fxMesa );
+    if ( saPriv->texOwner != tmesa->hHWContext ) {
+        tdfxTMRestoreTextures_NoLock( tmesa );
     }
 #endif
 
-    if ( *dPriv->pStamp != stamp || saPriv->ctxOwner != fxMesa->hHWContext ) {
-       tdfxUpdateClipping(fxMesa->glCtx);
-       tdfxUploadClipping(fxMesa);
+    if ( *dPriv->pStamp != stamp ||
+	 saPriv->ctxOwner != tmesa->dri.hwContext ) {
+       tdfxUpdateClipping( tmesa->glCtx );
+       tdfxUploadClipping( tmesa );
     }
 
     DEBUG_LOCK();

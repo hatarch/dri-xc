@@ -1,5 +1,5 @@
-/* -*- mode: c; c-basic-offset: 3 -*-
- *
+/* $XFree86$ */
+/*
  * Copyright 2000 VA Linux Systems Inc., Fremont, California.
  *
  * All Rights Reserved.
@@ -22,20 +22,16 @@
  * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF
  * OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
- */
-/* $XFree86$ */
-
-/*
+ *
  * Original rewrite:
- *	Gareth Hughes <gareth@valinux.com>, 29 Sep - 1 Oct 2000
+ *    Gareth Hughes <gareth@valinux.com>, 29 Sep - 1 Oct 2000
  *
  * Authors:
- *	Gareth Hughes <gareth@valinux.com>
- *
+ *    Gareth Hughes <gareth@valinux.com>
  */
 
-#ifndef __TDFX_G3EXT_H__
-#define __TDFX_G3EXT_H__
+#ifndef __TDFX_GLIDE_H__
+#define __TDFX_GLIDE_H__
 
 #ifdef GLX_DIRECT_RENDERING
 
@@ -118,28 +114,38 @@ typedef void (*txErrorSetCallback_t)( TxErrorCallbackFnc_t  fnc,
 
 /* PIXEXT extension
  */
-GrProc grStencilFuncProc;
-GrProc grStencilMaskProc;
-GrProc grStencilOpProc;
-GrProc grBufferClearExtProc;
-GrProc grColorMaskExtProc;
+GrProc __grStencilFunc;
+GrProc __grStencilMask;
+GrProc __grStencilOp;
+GrProc __grBufferClearExt;
+GrProc __grColorMaskExt;
 
 /* COMBINE extension
  */
-GrProc grColorCombineExtProc;
-GrProc grTexColorCombineExtProc;
-GrProc grAlphaCombineExtProc;
-GrProc grTexAlphaCombineExtProc;
-GrProc grAlphaBlendFunctionExtProc;
-GrProc grConstantColorValueExtProc;
+GrProc __grColorCombineExt;
+GrProc __grTexColorCombineExt;
+GrProc __grAlphaCombineExt;
+GrProc __grTexAlphaCombineExt;
+GrProc __grAlphaBlendFunctionExt;
+GrProc __grConstantColorValueExt;
 
 /* Texus extensions???
  */
-GrProc txImgQuantizeProc;
-GrProc txImgDequantizeFXT1Proc;
-GrProc txErrorSetCallbackProc;
+GrProc __txImgQuantize;
+GrProc __txImgDequantizeFXT1;
+GrProc __txErrorSetCallback;
 
-extern void tdfxDDGlideExtensionsInit( void );
+extern void tdfxGlideExtensionsInit( void );
+
+
+/* Glide3 helper functions:
+ */
+extern FxI32 tdfxGlideGetInteger( FxU32 pname );
+
+extern void tdfxGlideColorMask( GLcontext *ctx,
+				GLboolean r, GLboolean g,
+				GLboolean b, GLboolean a );
+extern void tdfxGlideColorMaskv( GLcontext *ctx, const GLboolean rgba[4] );
 
 #endif
 #endif

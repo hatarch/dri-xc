@@ -1,5 +1,5 @@
-/* -*- mode: c; c-basic-offset: 3 -*-
- *
+/* $XFree86$ */
+/*
  * Copyright 2000 VA Linux Systems Inc., Fremont, California.
  *
  * All Rights Reserved.
@@ -22,16 +22,12 @@
  * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF
  * OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
- */
-/* $XFree86$ */
-
-/*
+ *
  * Original rewrite:
- *	Gareth Hughes <gareth@valinux.com>, 29 Sep - 1 Oct 2000
+ *    Gareth Hughes <gareth@valinux.com>, 29 Sep - 1 Oct 2000
  *
  * Authors:
- *	Gareth Hughes <gareth@valinux.com>
- *
+ *    Gareth Hughes <gareth@valinux.com>
  */
 
 #ifndef __TDFX_CONTEXT_H__
@@ -139,6 +135,9 @@
 #define TDFX_FALLBACK_TEXTURE_BORDER	0x0200
 #define TDFX_FALLBACK_COLORMASK		0x0400
 #define TDFX_FALLBACK_BLEND		0x0800
+#define TDFX_FALLBACK_BLEND_EQ		0x1000
+#define TDFX_FALLBACK_BLEND_FUNC	0x2000
+#define TDFX_FALLBACK_STIPPLE		0x4000
 
 /* Different Glide vertex layouts
  */
@@ -191,17 +190,17 @@
 #define PCI_CHIP_VOODOO5	0x0009
 #endif
 
-#define TDFX_IS_BANSHEE( fxMesa ) \
-		( fxMesa->fxScreen->deviceID == PCI_CHIP_BANSHEE )
-#define TDFX_IS_VOODOO3( fxMesa ) \
-		( fxMesa->fxScreen->deviceID == PCI_CHIP_VOODOO3 )
-#define TDFX_IS_VOODOO4( fxMesa ) \
-		( fxMesa->fxScreen->deviceID == PCI_CHIP_VOODOO4 )
-#define TDFX_IS_VOODOO5( fxMesa ) \
-		( fxMesa->fxScreen->deviceID == PCI_CHIP_VOODOO5 )
-#define TDFX_IS_NAPALM( fxMesa ) \
-                ( (fxMesa->fxScreen->deviceID == PCI_CHIP_VOODOO4) || \
-                  (fxMesa->fxScreen->deviceID == PCI_CHIP_VOODOO5) )
+#define TDFX_IS_BANSHEE( tmesa )					\
+		( tmesa->tdfxScreen->deviceID == PCI_CHIP_BANSHEE )
+#define TDFX_IS_VOODOO3( tmesa )					\
+		( tmesa->tdfxScreen->deviceID == PCI_CHIP_VOODOO3 )
+#define TDFX_IS_VOODOO4( tmesa )					\
+		( tmesa->tdfxScreen->deviceID == PCI_CHIP_VOODOO4 )
+#define TDFX_IS_VOODOO5( tmesa )					\
+		( tmesa->tdfxScreen->deviceID == PCI_CHIP_VOODOO5 )
+#define TDFX_IS_NAPALM( tmesa )						\
+                ( tmesa->tdfxScreen->deviceID == PCI_CHIP_VOODOO4 ||	\
+                  tmesa->tdfxScreen->deviceID == PCI_CHIP_VOODOO5 )
 
 
 #define PACK_BGRA32(R, G, B, A)  \
@@ -255,8 +254,7 @@ typedef struct {
    volatile int fifoOwner;
    volatile int ctxOwner;
    volatile int texOwner;
-}
-TDFXSAREAPriv;
+} TDFXSAREAPriv, *TDFXSAREAPrivPtr;
 
 
 typedef struct {
@@ -267,31 +265,25 @@ typedef struct {
    GLuint texSwaps;
 } tdfxStats;
 
-
-
 /*
  *  Memory range from startAddr to endAddr-1
  */
 typedef struct mem_range {
    struct mem_range *next;
    FxU32 startAddr, endAddr;
-}
-tdfxMemRange;
-
+} tdfxMemRange;
 
 typedef struct {
-    GLsizei		width, height;	/* image size */
-    GLint		wScale, hScale; /* scale factors */
-    GrTextureFormat_t	glideFormat;	/* Glide image format */
-}
-tdfxMipMapLevel;
+   GLsizei width, height;		/* Image size */
+   GLint wScale, hScale;		/* Scale factors */
+   GrTextureFormat_t glideFormat;	/* Glide image format */
+} tdfxTexImage, *tdfxTexImagePtr;
 
 
 #define TDFX_NUM_TMU		2
 
 
-typedef struct tdfxTexInfo_t
-{
+typedef struct {
    GLboolean isInTM;
    GLboolean reloadImages;  /* if true, resend images to Glide */
    GLuint lastTimeUsed;
@@ -299,44 +291,40 @@ typedef struct tdfxTexInfo_t
 
    GrTexInfo info;
    GrAspectRatio_t aspectRatio;
-   tdfxMemRange *tm[TDFX_NUM_TMU];
+   tdfxMemRange *range[TDFX_NUM_TMU];
 
    GLint minLevel, maxLevel;
+   GrMipMapMode_t mmMode;
+   GrAspectRatio_t aspectRatio;
+   FxBool LODblend;
    GrTextureFilterMode_t minFilt;
    GrTextureFilterMode_t magFilt;
    GrTextureClampMode_t sClamp;
    GrTextureClampMode_t tClamp;
-   FxBool LODblend;
-   GrMipMapMode_t mmMode;
 
-   GLfloat sScale, tScale;  /* texcoord scale factor */
+   GLfloat sScale, tScale;		/* texcoord scale factor */
 
    GuTexPalette palette;
-}
-tdfxTexInfo;
+} tdfxTexObj, *tdfxTexObjPtr;
 
 
-#define TDFX_TEXTURE_DATA(mesaObj) ((tdfxTexInfo *)((mesaObj)->DriverData))
-
-#define TDFX_TEXIMAGE_DATA(mesaImg) ((tdfxMipMapLevel *)((mesaImg)->DriverData))
-
-
+#define TDFX_TEXTURE_DATA(tObj)		((tdfxTexObjPtr)((tObj)->DriverData))
 
 /*
  * This is state which may be shared by several tdfx contexts.
  * It hangs off of Mesa's gl_shared_state object (ctx->Shared->DriverData).
  */
-struct tdfxSharedState {
+typedef struct tdfx_shared_state {
    GLboolean umaTexMemory;
-   GLuint totalTexMem[TDFX_NUM_TMU]; /* constant */
-   GLuint freeTexMem[TDFX_NUM_TMU]; /* changes as we go */
-   tdfxMemRange *tmPool;
-   tdfxMemRange *tmFree[TDFX_NUM_TMU];
-};
+   GLuint totalTexMem[TDFX_NUM_TMU];	/* constant */
+   GLuint freeTexMem[TDFX_NUM_TMU];	/* changes as we go */
+   tdfxMemRange *rangePool;
+   tdfxMemRange *freeRanges[TDFX_NUM_TMU];
+} tdfxSharedState, *tdfxSharedStatePtr;
 
 
 
-/* ================================================================
+/* =============================================================
  * The vertex structures.
  */
 typedef struct {
@@ -350,7 +338,7 @@ typedef struct {
    GLfloat x, y, z;			/* Coordinates in screen space */
    GLfloat rhw;				/* Reciprocal homogeneous w */
    tdfx_color_t color;		/* Diffuse color */
-   GLuint pad;			
+   GLuint pad;
    GLfloat tu0, tv0;			/* Texture 0 coordinates */
    GLfloat tu1, tv1;			/* Texture 1 coordinates */
 } tdfx_vertex;
@@ -359,7 +347,7 @@ typedef struct {
    GLfloat x, y, z;			/* Coordinates in screen space */
    GLfloat rhw;				/* Reciprocal homogeneous w */
    tdfx_color_t color;		/* Diffuse color */
-   GLuint pad;			
+   GLuint pad;
    GLfloat tu0, tv0, tq0;		/* Texture 0 coordinates */
    GLfloat tu1, tv1, tq1;		/* Texture 1 coordinates */
 } tdfx_ptex_vertex;
@@ -383,7 +371,7 @@ union tdfx_vertex_t {
 typedef union tdfx_vertex_t tdfxVertex, *tdfxVertexPtr;
 
 
-/* ================================================================
+/* =============================================================
  *
  * We want to keep a mirror of the Glide function call parameters so we
  * can avoid updating our state too often.
@@ -393,6 +381,170 @@ typedef union tdfx_vertex_t tdfxVertex, *tdfxVertexPtr;
  * Glide function calls each have a dirty flag and will only be called
  * when absolutely necessary.
  */
+
+
+
+
+
+
+
+struct tdfx_alpha_state {
+   GrCmpFnc_t function;
+   GrAlpha_t value;
+
+   GrAlphaBlendFnc_t rgb_sf;
+   GrAlphaBlendFnc_t rgb_df;
+   GrAlphaBlendFnc_t rgb_op;
+   GrAlphaBlendFnc_t alpha_sf;
+   GrAlphaBlendFnc_t alpha_df;
+   GrAlphaBlendFnc_t alpha_op;
+};
+
+struct tdfx_colorbuffer_state {
+   GrColor_t clearColor;
+   GrAlpha_t clearAlpha;
+
+   FxBool mask[4];
+
+   GrBuffer_t drawBuffer;
+
+   GLint width;
+   GLint height;
+};
+
+struct tdfx_depthbuffer_state {
+   GrDepthBufferMode_t mode;
+   GrCmpFnc_t function;
+   FxBool mask;
+   FxU32 clear;
+};
+
+struct tdfx_fog_state {
+   GrFogMode_t mode;
+   GrColor_t color;
+   FxFloat density;
+   FxFloat near;
+   FxFloat far;
+
+   GrFog_t *table;
+};
+
+struct tdfx_pixel_state {
+   GrBuffer_t readBuffer;
+};
+
+struct tdfx_polygon_state {
+   GrCullMode_t cullMode;
+};
+
+struct tdfx_stencilbuffer_state {
+   GrCmpFnc_t function;
+   GrStencil_t ref;
+   GrStencil_t mask;
+   GrStencil_t write_mask;
+   GrStencilOp_t stencil_fail;
+   GrStencilOp_t depth_fail;
+   GrStencilOp_t depth_pass;
+   GrStencil_t clear;
+
+   GLboolean hwBuffer;
+};
+
+struct tdfx_stipple_state {
+   GLboolean hwStipple;
+   FxU32 pattern;
+};
+
+struct tdfx_texture_state {
+
+   GLuint source;
+   GLuint numUnits;
+};
+
+struct tdfx_vertex_state {
+   void *layout[TDFX_NUM_LAYOUTS];
+};
+
+struct tdfx_viewport_state {
+   GrCoordinateSpaceMode_t mode;
+   FxI32 x;
+   FxI32 y;
+   FxI32 width;
+   FxI32 height;
+   FxFloat near;
+   FxFloat far;
+};
+
+struct tdfx_state {
+   struct tdfx_alpha_state alpha;
+   struct tdfx_colorbuffer_state color;
+   struct tdfx_depthbuffer_state depth;
+   struct tdfx_fog_state fog;
+   struct tdfx_pixel_state pixel;
+   struct tdfx_polygon_state polygon;
+   struct tdfx_stencilbuffer_state stencil;
+   struct tdfx_stipple_state stipple;
+   struct tdfx_texture_state texture;
+   struct tdfx_vertex_state vertex;
+   struct tdfx_viewport_state viewport;
+   GLuint dirty;
+};
+
+
+
+
+struct tdfx_dri_mirror {
+   Display *display;			/* X server display */
+
+   __DRIcontextPrivate	*context;	/* DRI context */
+   __DRIscreenPrivate	*screen;	/* DRI screen */
+   __DRIdrawablePrivate	*drawable;	/* DRI drawable bound to this ctx */
+
+   drmContext hwContext;
+   drmLock *hwLock;
+   int fd;
+};
+
+
+struct tdfx_glide {
+   void *state;				/* Mirror of internal Glide state */
+   GrContext_t context;			/* Glide context identifier */
+   FxI32 board;				/* Current graphics subsystem */
+   GrColorFormat_t colorFormat;		/* Framebuffer format */
+   GrOriginLocation_t origin;		/* Location of screen space origin */
+
+   FxBool initialized;			/* Glide initialization done? */
+
+   FxI32 swapInterval;			/* SwapBuffers interval */
+   FxI32 maxPendingSwaps;		/* Maximum outstanding SwapBuffers */
+   FxI32 textureAlign;
+};
+
+struct tdfx_glide_extensions {
+   FxBool HaveCombineExt;		/* COMBINE */
+   FxBool HaveCommandTransportExt;	/* COMMAND_TRANSPORT */
+   FxBool HaveFogCoordExt;		/* FOGCOORD */
+   FxBool HavePixelExt;			/* PIXEXT */
+   FxBool HaveTextureBufferExt;		/* TEXTUREBUFFER */
+   FxBool HaveTexFmtExt;		/* TEXFMT */
+   FxBool HaveTexUMAExt;		/* TEXUMA */
+   FxBool HaveTexus2;			/* Texus 2 - FXT1 */
+};
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* for grTexSource() */
 struct tdfx_texsource {
@@ -536,6 +688,11 @@ struct tdfx_depth {
    FxBool Mask;				/* Write enable flag */
 };
 
+#ifndef GR_STIPPLE_PATTERN
+#error You MUST upgrade your Glide3 libraries and headers.
+#error Get the latest from http://dri.sourceforge.net/res.phtml
+#endif
+
 struct tdfx_stipple {
    GrStippleMode_t Mode;		/* Stipple enable/disable */
    FxU32 Pattern;			/* 8x4 Stipple Pattern */
@@ -574,7 +731,7 @@ struct tdfx_viewport {
    FxFloat Near, Far;			/* Depth buffer range */
 };
 
-struct tdfx_glide {
+struct tdfx_glide_old {
    void *State;				/* Mirror of internal Glide state */
    GrContext_t Context;			/* Glide context identifier */
    FxI32 Board;				/* Current graphics subsystem */
@@ -603,6 +760,13 @@ typedef void (*tdfx_tri_func)( tdfxContextPtr, tdfxVertex *, tdfxVertex *,
 typedef void (*tdfx_line_func)( tdfxContextPtr, tdfxVertex *, tdfxVertex * );
 typedef void (*tdfx_point_func)( tdfxContextPtr, tdfxVertex * );
 
+
+
+
+
+
+
+
 struct tdfx_context {
    /* Set once and never changed:
     */
@@ -611,6 +775,13 @@ struct tdfx_context {
    GLuint new_gl_state;
    GLuint new_state;
    GLuint dirty;
+
+
+   struct tdfx_state state;
+
+   struct tdfx_glide glide;
+   struct tdfx_glide_extensions extensions;
+
 
    /* Mirror of hardware state, Glide parameters
     */
@@ -631,6 +802,7 @@ struct tdfx_context {
    /* Tracks tex state difference between Glide and Mesa */
    struct tdfx_texstate		TexState;
 
+#if 0
    GrBuffer_t		DrawBuffer;	/* Current draw buffer */
    GrBuffer_t		ReadBuffer;	/* Current read buffer */
 
@@ -645,14 +817,14 @@ struct tdfx_context {
    GrCullMode_t		CullMode;
 
    struct tdfx_glide	Glide;
-
+#endif
 
    /* Temporaries for translating away float colors:
     */
    struct gl_client_array UbyteColor;
    struct gl_client_array UbyteSecondaryColor;
 
-   /* Fallback rasterization functions 
+   /* Fallback rasterization functions
     */
    tdfx_point_func draw_point;
    tdfx_line_func draw_line;
@@ -663,11 +835,10 @@ struct tdfx_context {
     */
    GLuint vertexFormat;            /* the current format */
    GLuint vertex_stride_shift;
-   void *layout[TDFX_NUM_LAYOUTS];
    char *verts;			   /* tdfxVertices, arbitarily packed */
-   
+
    GLfloat hw_viewport[16];
-   
+
    GLuint SetupIndex;
    GLuint SetupNewInputs;
    GLuint RenderIndex;
@@ -684,23 +855,12 @@ struct tdfx_context {
    GLuint texBindNumber;
    GLint tmuSrc;
 
-   int screen_width;
-   int screen_height;
-
-   GLboolean haveTwoTMUs;      /* True if we have 2 tmu's  */
-   GLboolean haveHwStencil;
-   GLboolean haveHwStipple;
-
    GLint maxPendingSwapBuffers;
 
    /* stuff added for DRI */
-   __DRIscreenPrivate *driScreen;
-   __DRIcontextPrivate *driContext;
-   __DRIdrawablePrivate *driDrawable;
-   drmContext hHWContext;
-   drmLock *driHwLock;
-   int driFd;
-   tdfxScreenPrivate *fxScreen;
+   struct tdfx_dri_mirror dri;
+
+   tdfxScreenPrivate *tdfxScreen;
    TDFXSAREAPriv *sarea;
 
 
@@ -741,6 +901,8 @@ tdfxMakeCurrent( __DRIcontextPrivate *driContextPriv,
                  __DRIdrawablePrivate *driDrawPriv,
                  __DRIdrawablePrivate *driReadPriv );
 
+
+#if 0
 /* Color packing utilities
  */
 #define TDFXPACKCOLOR332( r, g, b )					   \
@@ -761,6 +923,7 @@ tdfxMakeCurrent( __DRIcontextPrivate *driContextPriv,
 
 #define TDFXPACKCOLOR4444( r, g, b, a )					   \
    ((((a) & 0xf0) << 8) | (((b) & 0xf0) << 4) | ((g) & 0xf0) | ((r) >> 4))
+#endif
 
 static __inline__ GrColor_t tdfxPackColor( GLuint cpp,
 					   GLubyte r, GLubyte g,
@@ -768,15 +931,15 @@ static __inline__ GrColor_t tdfxPackColor( GLuint cpp,
 {
    switch ( cpp ) {
    case 2:
-      return TDFXPACKCOLOR565( r, g, b );
+      return PACK_COLOR_565( r, g, b );
    case 4:
-      return TDFXPACKCOLOR8888( r, g, b, a );
+      return PACK_COLOR_8888( a, r, g, b );
    default:
       return 0;
   }
 }
 
-#define DO_DEBUG		0
+#define DO_DEBUG		1
 #if DO_DEBUG
 extern int TDFX_DEBUG;
 #else
@@ -790,6 +953,7 @@ extern int TDFX_DEBUG;
 #define DEBUG_VERBOSE_DRI	0x10
 #define DEBUG_VERBOSE_IOCTL	0x20
 #define DEBUG_VERBOSE_2D	0x40
+#define DEBUG_VERBOSE_TEXTURE	0x80
 
 #endif /* GLX_DIRECT_RENDERING */
 

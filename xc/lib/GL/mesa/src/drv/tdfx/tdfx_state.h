@@ -1,5 +1,5 @@
-/* -*- mode: c; c-basic-offset: 3 -*-
- *
+/* $XFree86$ */
+/*
  * Copyright 2000 VA Linux Systems Inc., Fremont, California.
  *
  * All Rights Reserved.
@@ -22,17 +22,13 @@
  * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF
  * OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
- */
-/* $XFree86$ */
-
-/*
+ *
  * Original rewrite:
- *	Gareth Hughes <gareth@valinux.com>, 29 Sep - 1 Oct 2000
+ *    Gareth Hughes <gareth@valinux.com>, 29 Sep - 1 Oct 2000
  *
  * Authors:
- *	Gareth Hughes <gareth@valinux.com>
- *	Brian Paul <brianp@valinux.com>
- *
+ *    Gareth Hughes <gareth@valinux.com>
+ *    Brian Paul <brianp@valinux.com>
  */
 
 #ifndef __TDFX_STATE_H__
@@ -43,22 +39,25 @@
 #include "context.h"
 #include "tdfx_context.h"
 
-extern void tdfxDDInitStateFuncs( GLcontext *ctx );
+extern void tdfxInitStateFuncs( GLcontext *ctx );
 
-extern void tdfxDDUpdateHwState( GLcontext *ctx );
+extern void tdfxUpdateHwState( GLcontext *ctx );
 
-extern void tdfxInitState( tdfxContextPtr fxMesa );
+extern void tdfxInitState( tdfxContextPtr tmesa );
 
 extern void tdfxUpdateClipping( GLcontext *ctx );
 
 
 extern void tdfxFallback( GLcontext *ctx, GLuint bit, GLboolean mode );
-#define FALLBACK( rmesa, bit, mode ) tdfxFallback( rmesa->glCtx, bit, mode )
+#define FALLBACK( tmesa, bit, mode ) tdfxFallback( tmesa->glCtx, bit, mode )
 
 extern void tdfxUpdateCull( GLcontext *ctx );
 extern void tdfxUpdateStipple( GLcontext *ctx );
 extern void tdfxUpdateViewport( GLcontext *ctx );
 
+
+
+extern void tdfxUpdateFogTable( GLcontext *ctx );
 
 #endif
 #endif

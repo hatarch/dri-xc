@@ -1,5 +1,5 @@
-/* -*- mode: c; c-basic-offset: 3 -*-
- *
+/* $XFree86$ */
+/*
  * Copyright 2000 VA Linux Systems Inc., Fremont, California.
  *
  * All Rights Reserved.
@@ -22,17 +22,13 @@
  * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF
  * OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
- */
-/* $XFree86$ */
-
-/*
+ *
  * Original rewrite:
- *	Gareth Hughes <gareth@valinux.com>, 29 Sep - 1 Oct 2000
+ *    Gareth Hughes <gareth@valinux.com>, 29 Sep - 1 Oct 2000
  *
  * Authors:
- *	Gareth Hughes <gareth@valinux.com>
- *	Brian Paul <brianp@valinux.com>
- *
+ *    Gareth Hughes <gareth@valinux.com>
+ *    Brian Paul <brianp@valinux.com>
  */
 
 #include "dri_glide.h"
@@ -43,9 +39,9 @@
 #include "tdfx_tris.h"
 #include "tdfx_render.h"
 #include "tdfx_span.h"
+#include "tdfx_tex.h"
 #include "tdfx_texman.h"
 #include "extensions.h"
-
 
 #include "swrast/swrast.h"
 #include "swrast_setup/swrast_setup.h"
@@ -54,34 +50,259 @@
 #include "tnl/tnl.h"
 #include "tnl/t_pipeline.h"
 
+#define TDFX_DATE	"20010504"
+
+#ifndef TDFX_DEBUG
+int TDFX_DEBUG = (0
+/*  		  | DEBUG_ALWAYS_SYNC */
+		  | DEBUG_VERBOSE_API
+/*		  | DEBUG_VERBOSE_MSG */
+/*		  | DEBUG_VERBOSE_LRU */
+  		  | DEBUG_VERBOSE_DRI
+/*  		  | DEBUG_VERBOSE_IOCTL */
+/*   		  | DEBUG_VERBOSE_2D */
+/*   		  | DEBUG_VERBOSE_TEXTURE */
+   );
+#endif
+
 
 #if 0
-/* Example extension function */
-static void
-fxFooBarEXT(GLint i)
+/* Example extension function.
+ */
+static void tdfxFooBarEXT( GLint i )
 {
-   printf("You called glFooBarEXT(%d)\n", i);
+   printf( "You called glFooBarEXT( %d )\n", i );
 }
 #endif
+
+
+/* Return uptodate buffer size information.
+ */
+static void tdfxGetBufferSize( GLcontext *ctx,
+			       GLuint *width, GLuint *height )
+{
+   tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
+
+   LOCK_HARDWARE( tmesa );
+   *width = tmesa->width;
+   *height = tmesa->height;
+   UNLOCK_HARDWARE( tmesa );
+}
+
+
+/* KW: Put the word Mesa in the render string because quakeworld
+ * checks for this rather than doing a glGet(GL_MAX_TEXTURE_SIZE).
+ * Why?
+ */
+static const GLubyte *tdfxGetString( GLcontext *ctx, GLenum name )
+{
+   tdfxContextPtr tmesa = (tdfxContextPtr) ctx->DriverCtx;
+
+   switch ( name ) {
+   case GL_VENDOR:
+      return (GLubyte *)"VA Linux Systems, Inc.";
+
+   case GL_RENDERER: {
+      static char buffer[128];
+      char hardware[128];
+
+      LOCK( strcpy( hardware, grGetString( GR_HARDWARE ) ); );
+
+      if ( strcmp( hardware, "Voodoo3 (tm)" ) == 0 ) {
+	 strcpy( hardware, "Voodoo3" );
+      }
+      else if ( strcmp( hardware, "Voodoo Banshee (tm)" ) == 0 ) {
+	 strcpy( hardware, "VoodooBanshee" );
+      }
+      else if ( strcmp( hardware, "Voodoo4 (tm)" ) == 0 ) {
+	 strcpy( hardware, "Voodoo4" );
+      }
+      else if ( strcmp( hardware, "Voodoo5 (tm)" ) == 0 ) {
+	 strcpy( hardware, "Voodoo5" );
+      }
+      else {
+	 /* Unexpected result: replace spaces with hyphens */
+	 int i;
+	 for ( i = 0 ; hardware[i] ; i++ ) {
+	    if ( hardware[i] == ' ' || hardware[i] == '\t' )
+	       hardware[i] = '-';
+	 }
+      }
+      /* Now make the GL_RENDERER string */
+      sprintf( buffer, "Mesa DRI %s " TDFX_DATE, hardware );
+
+      /* Append any CPU-specific information.
+       */
+#ifdef USE_X86_ASM
+      if ( _mesa_x86_cpu_features ) {
+	 strncat( buffer, " x86", 4 );
+      }
+#ifdef USE_MMX_ASM
+      if ( cpu_has_mmx ) {
+	 strncat( buffer, "/MMX", 4 );
+      }
+#endif
+#ifdef USE_3DNOW_ASM
+      if ( cpu_has_3dnow ) {
+	 strncat( buffer, "/3DNow!", 7 );
+      }
+#endif
+#ifdef USE_SSE_ASM
+      if ( cpu_has_xmm ) {
+	 strncat( buffer, "/SSE", 4 );
+      }
+#endif
+#endif
+      return (GLubyte *)buffer;
+   }
+
+   default:
+      return NULL;
+   }
+}
+
+
+/*
+ * Return the current value of the occlusion test flag and
+ * reset the flag (hardware counters) to false.
+ */
+static GLboolean get_occlusion_result( GLcontext *ctx )
+{
+   tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
+   GLboolean result;
+
+   LOCK_HARDWARE( tmesa );
+
+   if ( ctx->Depth.OcclusionTest ) {
+      if ( ctx->OcclusionResult ) {
+	 result = GL_TRUE;		/* result of software rendering */
+      }
+      else {
+	 FxI32 zfail, in;
+	 zfail = tdfxGlideGetInteger( GR_STATS_PIXELS_DEPTHFUNC_FAIL );
+	 in = tdfxGlideGetInteger( GR_STATS_PIXELS_IN );
+	 if ( in == zfail ) {
+	    result = GL_FALSE;		/* geom was completely occluded */
+	 } else {
+	    result = GL_TRUE;		/* all or part of geom was visible */
+	 }
+      }
+   }
+   else {
+      result = ctx->OcclusionResultSaved;
+   }
+
+   /* reset results now */
+   grReset( GR_STATS_PIXELS );
+   ctx->OcclusionResult = GL_FALSE;
+   ctx->OcclusionResultSaved = GL_FALSE;
+
+   UNLOCK_HARDWARE( tmesa );
+
+   return result;
+}
+
+/*
+ * We're only implementing this function to handle the
+ * GL_OCCLUSTION_TEST_RESULT_HP case.  It's special because it
+ * has a side-effect: resetting the occlustion result flag.
+ */
+static GLboolean tdfxGetBooleanv( GLcontext *ctx,
+				  GLenum pname, GLboolean *result )
+{
+   if ( pname == GL_OCCLUSION_TEST_RESULT_HP ) {
+      *result = get_occlusion_result( ctx );
+      return GL_TRUE;
+   }
+   return GL_FALSE;
+}
+
+static GLboolean tdfxGetDoublev( GLcontext *ctx,
+				 GLenum pname, GLdouble *result )
+{
+   if ( pname == GL_OCCLUSION_TEST_RESULT_HP ) {
+      *result = (GLdouble) get_occlusion_result( ctx );
+      return GL_TRUE;
+   }
+   return GL_FALSE;
+}
+
+static GLboolean tdfxGetFloatv( GLcontext *ctx,
+				GLenum pname, GLfloat *result )
+{
+   if ( pname == GL_OCCLUSION_TEST_RESULT_HP ) {
+      *result = (GLfloat) get_occlusion_result( ctx );
+      return GL_TRUE;
+   }
+   return GL_FALSE;
+}
+
+static GLboolean tdfxGetIntegerv( GLcontext *ctx,
+				  GLenum pname, GLint *result )
+{
+   if ( pname == GL_OCCLUSION_TEST_RESULT_HP ) {
+      *result = (GLint) get_occlusion_result( ctx );
+      return GL_TRUE;
+   }
+   return GL_FALSE;
+}
+
+
+
+#define VISUAL_EQUALS_RGBA( vis, r, g, b, a )				\
+   ( ( vis.redBits == r ) && ( vis.greenBits == g ) &&			\
+     ( vis.blueBits == b ) && ( vis.alphaBits == a ) )
+
+static void tdfxInitDriverFuncs( GLcontext *ctx )
+{
+   ctx->Driver.GetBufferSize		= tdfxGetBufferSize;
+   ctx->Driver.GetString		= tdfxGetString;
+   ctx->Driver.Error			= NULL;
+
+   /* Pixel path fallbacks.
+    */
+   ctx->Driver.Accum                    = _swrast_Accum;
+   ctx->Driver.Bitmap                   = _swrast_Bitmap;
+   ctx->Driver.CopyPixels               = _swrast_CopyPixels;
+   ctx->Driver.DrawPixels               = _swrast_DrawPixels;
+   ctx->Driver.ReadPixels               = _swrast_ReadPixels;
+   ctx->Driver.ResizeBuffersMESA        = _swrast_alloc_buffers;
+
+   /* Accelerated paths
+    */
+   if ( VISUAL_EQUALS_RGBA( ctx->Visual, 8, 8, 8, 8 ) ) {
+      ctx->Driver.DrawPixels		= tdfx_drawpixels_RGBA8888;
+      ctx->Driver.ReadPixels		= tdfx_readpixels_RGBA8888;
+   }
+   else if ( VISUAL_EQUALS_RGBA( ctx->Visual, 5, 6, 5, 0 ) ) {
+      ctx->Driver.ReadPixels		= tdfx_readpixels_RGB565;
+   }
+
+   ctx->Driver.GetBooleanv		= tdfxGetBooleanv;
+   ctx->Driver.GetDoublev		= tdfxGetDoublev;
+   ctx->Driver.GetFloatv		= tdfxGetFloatv;
+   ctx->Driver.GetIntegerv		= tdfxGetIntegerv;
+   ctx->Driver.GetPointerv		= NULL;
+}
 
 
 /*
  * Enable/Disable the extensions for this context.
  */
-static void tdfxDDInitExtensions( GLcontext *ctx )
+static void tdfxInitExtensions( GLcontext *ctx )
 {
-   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
 
    _mesa_enable_extension( ctx, "GL_HP_occlusion_test" );
    _mesa_enable_extension( ctx, "GL_EXT_paletted_texture" );
    _mesa_enable_extension( ctx, "GL_EXT_texture_lod_bias" );
 
-   if ( fxMesa->haveTwoTMUs ) {
+   if ( ctx->Const.MaxTextureUnits > 1 ) {
       _mesa_enable_extension( ctx, "GL_EXT_texture_env_add" );
       _mesa_enable_extension( ctx, "GL_ARB_multitexture" );
    }
 
-   if ( TDFX_IS_NAPALM( fxMesa ) ) {
+   if ( TDFX_IS_NAPALM( tmesa ) ) {
 #if 0
       _mesa_enable_extension( ctx, "GL_ARB_texture_compression" );
       _mesa_enable_extension( ctx, "GL_3DFX_texture_compression_FXT1" );
@@ -89,7 +310,7 @@ static void tdfxDDInitExtensions( GLcontext *ctx )
       _mesa_enable_extension( ctx, "GL_EXT_texture_env_combine" );
    }
 
-   if (fxMesa->haveHwStencil) {
+   if ( tmesa->state.stencil.hwBuffer ) {
       _mesa_enable_extension( ctx, "GL_EXT_stencil_wrap" );
    }
 
@@ -114,15 +335,18 @@ static void tdfxDDInitExtensions( GLcontext *ctx )
 }
 
 
+/* =============================================================
+ * External DRI DD interface
+ */
 
 static const struct gl_pipeline_stage *tdfx_pipeline[] = {
-   &_tnl_vertex_transform_stage, 
-   &_tnl_normal_transform_stage, 
+   &_tnl_vertex_transform_stage,
+   &_tnl_normal_transform_stage,
    &_tnl_lighting_stage,	/* REMOVE: fog coord stage */
-   &_tnl_texgen_stage, 
-   &_tnl_texture_transform_stage, 
+   &_tnl_texgen_stage,
+   &_tnl_texture_transform_stage,
 				/* REMOVE: point attenuation stage */
-   &_tnl_render_stage,		
+   &_tnl_render_stage,
    0,
 };
 
@@ -131,52 +355,60 @@ GLboolean tdfxCreateContext( Display *dpy, const __GLcontextModes *mesaVis,
 			     __DRIcontextPrivate *driContextPriv,
                              void *sharedContextPrivate )
 {
-   tdfxContextPtr fxMesa;
+   tdfxContextPtr tmesa;
    GLcontext *ctx, *shareCtx;
    __DRIscreenPrivate *sPriv = driContextPriv->driScreenPriv;
    tdfxScreenPrivate *fxScreen = (tdfxScreenPrivate *) sPriv->private;
    TDFXSAREAPriv *saPriv = (TDFXSAREAPriv *) ((char *) sPriv->pSAREA +
-					      sizeof(XF86DRISAREARec));
+					      fxScreen->sarea_priv_offset);
 
+   if ( TDFX_DEBUG & DEBUG_VERBOSE_DRI ) {
+      fprintf( stderr, __FUNCTION__"(): offset=0x%x\n",
+	       fxScreen->sarea_priv_offset );
+   }
 
    /* Allocate tdfx context */
-   fxMesa = (tdfxContextPtr) CALLOC( sizeof(tdfxContextRec) );
-   if (!fxMesa)
+   tmesa = (tdfxContextPtr) CALLOC( sizeof(tdfxContextRec) );
+   if ( !tmesa )
       return GL_FALSE;
 
    /* Allocate the Mesa context */
-   if (sharedContextPrivate)
-      shareCtx = ((tdfxContextPtr) sharedContextPrivate)->glCtx;
-   else 
+   if ( sharedContextPrivate ) {
+      shareCtx = ((tdfxContextPtr)sharedContextPrivate)->glCtx;
+   } else {
       shareCtx = NULL;
-   fxMesa->glCtx = _mesa_create_context(mesaVis, shareCtx, fxMesa, GL_TRUE);
-   if (!fxMesa->glCtx) {
-      FREE(fxMesa);
+   }
+   tmesa->glCtx = _mesa_create_context( mesaVis, shareCtx, tmesa, GL_TRUE );
+   if ( !tmesa->glCtx ) {
+      FREE( tmesa );
       return GL_FALSE;
    }
-   driContextPriv->driverPrivate = fxMesa;
+   driContextPriv->driverPrivate = tmesa;
 
    /* Mirror some important DRI state
     */
-   fxMesa->hHWContext = driContextPriv->hHWContext;
-   fxMesa->driHwLock = &sPriv->pSAREA->lock;
-   fxMesa->driFd = sPriv->fd;
+   tmesa->dri.hwContext = driContextPriv->hHWContext;
+   tmesa->dri.hwLock = &sPriv->pSAREA->lock;
+   tmesa->dri.fd = sPriv->fd;
 
-   fxMesa->driScreen = sPriv;
-   fxMesa->driContext = driContextPriv;
-   fxMesa->fxScreen = fxScreen;
-   fxMesa->sarea = saPriv;
+   tmesa->dri.screen = sPriv;
+   tmesa->dri.context = driContextPriv;
+   tmesa->tdfxScreen = fxScreen;
+   tmesa->sarea = saPriv;
 
-   fxMesa->haveHwStencil = ( TDFX_IS_NAPALM( fxMesa ) &&
-			     mesaVis->stencilBits &&
-			     mesaVis->depthBits == 24 );
+   tmesa->state.stencil.hwBuffer = ( TDFX_IS_NAPALM( tmesa ) &&
+				     mesaVis->stencilBits &&
+				     mesaVis->depthBits == 24 );
 
-   fxMesa->screen_width = fxScreen->width;
-   fxMesa->screen_height = fxScreen->height;
+   tmesa->state.color.width = fxScreen->width;
+   tmesa->state.color.height = fxScreen->height;
 
-   fxMesa->new_gl_state = ~0;
-   fxMesa->new_state = ~0;
-   fxMesa->dirty = ~0;
+   tmesa->new_gl_state = ~0;
+   tmesa->new_state = ~0;
+   tmesa->dirty = ~0;
+
+   fprintf( stderr, "*** sarea=0x%08x ptr=0x%08x read=0x%08x\n",
+	    saPriv, &saPriv->fifoPtr, &saPriv->fifoRead );
 
    grDRIOpen( sPriv->pFB, fxScreen->regs.map, fxScreen->deviceID,
 	      fxScreen->width, fxScreen->height, fxScreen->mem, fxScreen->cpp,
@@ -186,49 +418,41 @@ GLboolean tdfxCreateContext( Display *dpy, const __GLcontextModes *mesaVis,
 	      &saPriv->fifoRead );
 
    if ( getenv( "FX_GLIDE_SWAPINTERVAL" ) ) {
-      fxMesa->Glide.SwapInterval = atoi( getenv( "FX_GLIDE_SWAPINTERVAL" ) );
+      tmesa->glide.swapInterval = atoi( getenv( "FX_GLIDE_SWAPINTERVAL" ) );
    } else {
-      fxMesa->Glide.SwapInterval = 1;
+      tmesa->glide.swapInterval = 1;
    }
    if ( getenv( "FX_MAX_PENDING_SWAPS" ) ) {
-      fxMesa->Glide.MaxPendingSwaps = atoi( getenv( "FX_MAX_PENDING_SWAPS" ) );
+      tmesa->glide.maxPendingSwaps = atoi( getenv( "FX_MAX_PENDING_SWAPS" ) );
    } else {
-      fxMesa->Glide.MaxPendingSwaps = 2;
+      tmesa->glide.maxPendingSwaps = 2;
    }
 
-   fxMesa->Glide.Initialized = GL_FALSE;
-   fxMesa->Glide.Board = 0;
+   tmesa->glide.initialized = GL_FALSE;
+   tmesa->glide.board = 0;
 
+   tmesa->stats.swapBuffer = 0;
+   tmesa->stats.reqTexUpload = 0;
+   tmesa->stats.texUpload = 0;
+   tmesa->stats.memTexUpload = 0;
 
-   if (getenv("FX_EMULATE_SINGLE_TMU")) {
-      fxMesa->haveTwoTMUs = GL_FALSE;
-   }
-   else {
-      if ( TDFX_IS_BANSHEE( fxMesa ) ) {
-         fxMesa->haveTwoTMUs = GL_FALSE;
-      } else {
-         fxMesa->haveTwoTMUs = GL_TRUE;
-      }
-   }
+   tmesa->state.texture.source = TDFX_TMU_NONE;
 
-   fxMesa->stats.swapBuffer = 0;
-   fxMesa->stats.reqTexUpload = 0;
-   fxMesa->stats.texUpload = 0;
-   fxMesa->stats.memTexUpload = 0;
-
-   fxMesa->tmuSrc = TDFX_TMU_NONE;
-
-   ctx = fxMesa->glCtx;
-   if ( TDFX_IS_NAPALM( fxMesa ) ) {
+   ctx = tmesa->glCtx;
+   if ( TDFX_IS_NAPALM( tmesa ) ) {
       ctx->Const.MaxTextureLevels = 12;
       ctx->Const.MaxTextureSize = 2048;
-      ctx->Const.NumCompressedTextureFormats = 1;
+      ctx->Const.NumCompressedTextureFormats = 0;
    } else {
       ctx->Const.MaxTextureLevels = 9;
       ctx->Const.MaxTextureSize = 256;
       ctx->Const.NumCompressedTextureFormats = 0;
    }
-   ctx->Const.MaxTextureUnits = TDFX_IS_BANSHEE( fxMesa ) ? 1 : 2;
+   if ( getenv( "FX_EMULATE_SINGLE_TMU" ) || TDFX_IS_BANSHEE( tmesa ) ) {
+      ctx->Const.MaxTextureUnits = 1;
+   } else {
+      ctx->Const.MaxTextureUnits = 2;
+   }
 
    /* No wide points.
     */
@@ -263,31 +487,32 @@ GLboolean tdfxCreateContext( Display *dpy, const __GLcontextModes *mesaVis,
    _swrast_allow_pixel_fog( ctx, GL_TRUE );
    _swrast_allow_vertex_fog( ctx, GL_FALSE );
 
-   tdfxDDInitExtensions( ctx );
-   tdfxDDInitDriverFuncs( ctx );
-   tdfxDDInitStateFuncs( ctx );
-   tdfxDDInitRenderFuncs( ctx );
-   tdfxDDInitSpanFuncs( ctx ); 
-   tdfxDDInitTriFuncs( ctx );
+   tdfxInitExtensions( ctx );
+   tdfxInitDriverFuncs( ctx );
+   tdfxInitStateFuncs( ctx );
+   tdfxInitRenderFuncs( ctx );
+   tdfxInitSpanFuncs( ctx );
+   tdfxInitTriFuncs( ctx );
    tdfxInitVB( ctx );
-   tdfxInitState( fxMesa );
+
+   tdfxInitState( tmesa );
 
    return GL_TRUE;
 }
 
 
-static GLboolean tdfxInitVertexFormats( tdfxContextPtr fxMesa )
+static GLboolean tdfxInitVertexFormats( tdfxContextPtr tmesa )
 {
-   FxI32 result;
+   FxI32 size;
    int i;
 
-   LOCK_HARDWARE( fxMesa );
+   LOCK_HARDWARE( tmesa );
 
-   grGet( GR_GLIDE_VERTEXLAYOUT_SIZE, sizeof(FxI32), &result );
+   size = tdfxGlideGetInteger( GR_GLIDE_VERTEXLAYOUT_SIZE );
    for ( i = 0 ; i < TDFX_NUM_LAYOUTS ; i++ ) {
-      fxMesa->layout[i] = MALLOC( result );
-      if ( !fxMesa->layout[i] ) {
-	 UNLOCK_HARDWARE( fxMesa );
+      tmesa->state.vertex.layout[i] = MALLOC( size );
+      if ( !tmesa->state.vertex.layout[i] ) {
+	 UNLOCK_HARDWARE( tmesa );
 	 return GL_FALSE;
       }
    }
@@ -299,7 +524,7 @@ static GLboolean tdfxInitVertexFormats( tdfxContextPtr fxMesa )
    grVertexLayout( GR_PARAM_XY,	TDFX_XY_OFFSET, GR_PARAM_ENABLE );
    grVertexLayout( GR_PARAM_Z, TDFX_Z_OFFSET, GR_PARAM_ENABLE );
    grVertexLayout( GR_PARAM_PARGB, TDFX_Q_OFFSET, GR_PARAM_ENABLE );
-   grGlideGetVertexLayout( fxMesa->layout[TDFX_LAYOUT_TINY] );
+   grGlideGetVertexLayout( tmesa->state.vertex.layout[TDFX_LAYOUT_TINY] );
 
    /* Single textured vertex format - 32 bytes.
     */
@@ -310,8 +535,7 @@ static GLboolean tdfxInitVertexFormats( tdfxContextPtr fxMesa )
    grVertexLayout( GR_PARAM_Q, TDFX_Q_OFFSET, GR_PARAM_ENABLE );
    grVertexLayout( GR_PARAM_PARGB, TDFX_ARGB_OFFSET, GR_PARAM_ENABLE );
    grVertexLayout( GR_PARAM_ST0, TDFX_ST0_OFFSET, GR_PARAM_ENABLE );
-   /*grVertexLayout( GR_PARAM_FOG_EXT, TDFX_FOG_OFFSET, GR_PARAM_ENABLE );*/
-   grGlideGetVertexLayout( fxMesa->layout[TDFX_LAYOUT_SINGLE] );
+   grGlideGetVertexLayout( tmesa->state.vertex.layout[TDFX_LAYOUT_SINGLE] );
 
    /* Multitextured vertex format - 40 bytes.
     */
@@ -323,8 +547,7 @@ static GLboolean tdfxInitVertexFormats( tdfxContextPtr fxMesa )
    grVertexLayout( GR_PARAM_PARGB, TDFX_ARGB_OFFSET, GR_PARAM_ENABLE );
    grVertexLayout( GR_PARAM_ST0, TDFX_ST0_OFFSET, GR_PARAM_ENABLE );
    grVertexLayout( GR_PARAM_ST1, TDFX_ST1_OFFSET, GR_PARAM_ENABLE );
-   /*grVertexLayout( GR_PARAM_FOG_EXT, TDFX_FOG_OFFSET, GR_PARAM_ENABLE );*/
-   grGlideGetVertexLayout( fxMesa->layout[TDFX_LAYOUT_MULTI] );
+   grGlideGetVertexLayout( tmesa->state.vertex.layout[TDFX_LAYOUT_MULTI] );
 
    /* Projected texture vertex format - 48 bytes.
     */
@@ -338,10 +561,9 @@ static GLboolean tdfxInitVertexFormats( tdfxContextPtr fxMesa )
    grVertexLayout( GR_PARAM_Q0, TDFX_Q0_OFFSET, GR_PARAM_ENABLE );
    grVertexLayout( GR_PARAM_ST1, TDFX_ST1_OFFSET, GR_PARAM_ENABLE );
    grVertexLayout( GR_PARAM_Q1, TDFX_Q1_OFFSET, GR_PARAM_ENABLE );
-   /*grVertexLayout( GR_PARAM_FOG_EXT, TDFX_FOG_OFFSET, GR_PARAM_ENABLE );*/
-   grGlideGetVertexLayout( fxMesa->layout[TDFX_LAYOUT_PROJECT] );
+   grGlideGetVertexLayout( tmesa->state.vertex.layout[TDFX_LAYOUT_PROJECT] );
 
-   UNLOCK_HARDWARE( fxMesa );
+   UNLOCK_HARDWARE( tmesa );
 
    return GL_TRUE;
 }
@@ -351,93 +573,90 @@ static GLboolean tdfxInitVertexFormats( tdfxContextPtr fxMesa )
  * Initialize the state in an tdfxContextPtr struct.
  */
 static GLboolean
-tdfxInitContext( __DRIdrawablePrivate *driDrawPriv, tdfxContextPtr fxMesa )
+tdfxInitContext( __DRIdrawablePrivate *driDrawPriv, tdfxContextPtr tmesa )
 {
-   /* KW: Would be nice to make one of these a member of the other.
-    */
-   FxI32 result[2];
+   FxI32 size;
 
    if ( TDFX_DEBUG & DEBUG_VERBOSE_DRI ) {
-      fprintf( stderr, "%s( %p )\n", __FUNCTION__, fxMesa );
+      fprintf( stderr, "%s( %p )\n", __FUNCTION__, tmesa );
    }
 
 #if DEBUG_LOCKING
    fprintf(stderr, "Debug locking enabled\n");
 #endif
 
-   if ( fxMesa->Glide.Initialized )
+   if ( tmesa->glide.initialized )
       return GL_TRUE;
 
-   fxMesa->width = driDrawPriv->w;
-   fxMesa->height = driDrawPriv->h;
+   tmesa->width = driDrawPriv->w;
+   tmesa->height = driDrawPriv->h;
 
    /* We have to use a light lock here, because we can't do any glide
     * operations yet. No use of FX_* functions in this function.
     */
-   DRM_LIGHT_LOCK( fxMesa->driFd, fxMesa->driHwLock, fxMesa->hHWContext );
+   DRM_LIGHT_LOCK( tmesa->dri.fd, tmesa->dri.hwLock, tmesa->dri.hwContext );
 
    grGlideInit();
-   grSstSelect( fxMesa->Glide.Board );
+   grSstSelect( tmesa->glide.board );
 
-   fxMesa->Glide.Context = grSstWinOpen( (FxU32) -1,
-					 GR_RESOLUTION_NONE,
-					 GR_REFRESH_NONE,
-					 fxMesa->Glide.ColorFormat,
-					 fxMesa->Glide.Origin,
-					 2, 1 );
+   tmesa->glide.context = grSstWinOpen( (FxU32) -1,
+					GR_RESOLUTION_NONE,
+					GR_REFRESH_NONE,
+					tmesa->glide.colorFormat,
+					tmesa->glide.origin,
+					2, 1 );
 
    grDRIResetSAREA();
 
-   DRM_UNLOCK( fxMesa->driFd, fxMesa->driHwLock, fxMesa->hHWContext );
+   DRM_UNLOCK( tmesa->dri.fd, tmesa->dri.hwLock, tmesa->dri.hwContext );
 
-   if ( !fxMesa->Glide.Context )
+   if ( !tmesa->glide.context )
       return GL_FALSE;
 
 
    /* Perform the Glide-dependant part of the context initialization.
     */
-   FX_grColorMaskv( fxMesa->glCtx, true4 );
+   tdfxGlideColorMaskv( tmesa->glCtx, true4 );
 
-   tdfxTMInit( fxMesa );
+   tdfxTMInit( tmesa );
 
-   LOCK_HARDWARE( fxMesa );
+   LOCK_HARDWARE( tmesa );
 
-   if ( fxMesa->glCtx->Visual.depthBits > 0 ) {
-      grDepthBufferMode(GR_DEPTHBUFFER_ZBUFFER);
+   if ( tmesa->glCtx->Visual.depthBits > 0 ) {
+      grDepthBufferMode( GR_DEPTHBUFFER_ZBUFFER );
    } else {
-      grDepthBufferMode(GR_DEPTHBUFFER_DISABLE);
+      grDepthBufferMode( GR_DEPTHBUFFER_DISABLE );
    }
 
    grLfbWriteColorFormat( GR_COLORFORMAT_ABGR );
 
-   grGet( GR_TEXTURE_ALIGN, sizeof(FxI32), result );
-   fxMesa->Glide.TextureAlign = result[0];
+   tmesa->glide.textureAlign = tdfxGlideGetInteger( GR_TEXTURE_ALIGN );
 
-   fxMesa->Glide.State = NULL;
-   grGet( GR_GLIDE_STATE_SIZE, sizeof(FxI32), result );
-   fxMesa->Glide.State = MALLOC( result[0] );
+   tmesa->glide.state = NULL;
+   size = tdfxGlideGetInteger( GR_GLIDE_STATE_SIZE );
+   tmesa->glide.state = MALLOC( size );
 
-   fxMesa->Fog.Table = NULL;
-   grGet( GR_FOG_TABLE_ENTRIES, sizeof(FxI32), result );
-   fxMesa->Fog.Table = MALLOC( result[0] * sizeof(GrFog_t) );
+   tmesa->state.fog.table = NULL;
+   size = tdfxGlideGetInteger( GR_FOG_TABLE_ENTRIES );
+   tmesa->state.fog.table = MALLOC( size * sizeof(GrFog_t) );
 
-   UNLOCK_HARDWARE( fxMesa );
+   UNLOCK_HARDWARE( tmesa );
 
-   if ( !fxMesa->Glide.State || !fxMesa->Fog.Table ) {
-      if ( fxMesa->Glide.State )
-	 FREE( fxMesa->Glide.State );
-      if ( fxMesa->Fog.Table )
-	 FREE( fxMesa->Fog.Table );
+   if ( !tmesa->glide.state || !tmesa->state.fog.table ) {
+      if ( tmesa->glide.state )
+	 FREE( tmesa->glide.state );
+      if ( tmesa->state.fog.table )
+	 FREE( tmesa->state.fog.table );
       return GL_FALSE;
    }
 
-   if ( !tdfxInitVertexFormats( fxMesa ) ) {
+   if ( !tdfxInitVertexFormats( tmesa ) ) {
       return GL_FALSE;
    }
 
-   LOCK_HARDWARE( fxMesa );
+   LOCK_HARDWARE( tmesa );
 
-   grGlideGetState( fxMesa->Glide.State );
+   grGlideGetState( tmesa->glide.state );
 
    if ( getenv( "FX_GLIDE_INFO" ) ) {
       printf( "GR_RENDERER  = %s\n", (char *) grGetString( GR_RENDERER ) );
@@ -447,13 +666,13 @@ tdfxInitContext( __DRIdrawablePrivate *driDrawPriv, tdfxContextPtr fxMesa )
       printf( "GR_EXTENSION = %s\n", (char *) grGetString( GR_EXTENSION ) );
    }
 
-   UNLOCK_HARDWARE( fxMesa );
+   UNLOCK_HARDWARE( tmesa );
 
-   fxMesa->numClipRects = 0;
-   fxMesa->pClipRects = NULL;
-   fxMesa->scissoredClipRects = GL_FALSE;
+   tmesa->numClipRects = 0;
+   tmesa->pClipRects = NULL;
+   tmesa->scissoredClipRects = GL_FALSE;
 
-   fxMesa->Glide.Initialized = GL_TRUE;
+   tmesa->glide.initialized = GL_TRUE;
 
    return GL_TRUE;
 }
@@ -462,40 +681,43 @@ tdfxInitContext( __DRIdrawablePrivate *driDrawPriv, tdfxContextPtr fxMesa )
 void
 tdfxDestroyContext( __DRIcontextPrivate *driContextPriv )
 {
-   tdfxContextPtr fxMesa = (tdfxContextPtr) driContextPriv->driverPrivate;
+   tdfxContextPtr tmesa = (tdfxContextPtr) driContextPriv->driverPrivate;
 
    if ( TDFX_DEBUG & DEBUG_VERBOSE_DRI ) {
-      fprintf( stderr, "%s( %p )\n", __FUNCTION__, fxMesa );
+      fprintf( stderr, "%s( %p )\n", __FUNCTION__, tmesa );
    }
 
-   if ( fxMesa ) {
-      if (fxMesa->glCtx->Shared->RefCount == 1) {
+   if ( tmesa ) {
+      GLcontext *ctx = tmesa->glCtx;
+      struct gl_texture_object *tObj;
+
+      if ( ctx->Shared->RefCount == 1 ) {
          /* This share group is about to go away, free our private
           * texture object data.
           */
-         struct gl_texture_object *tObj;
-         tObj = fxMesa->glCtx->Shared->TexObjectList;
-         while (tObj) {
-            tdfxTMFreeTexture(fxMesa, tObj);
-            tObj = tObj->Next;
+	 LOCK_HARDWARE( tmesa );
+         for ( tObj = ctx->Shared->TexObjectList ; tObj ; tObj = tObj->Next ) {
+            tdfxTMFreeTextureLocked( tmesa, tObj );
          }
+	 UNLOCK_HARDWARE( tmesa );
       }
 
-      tdfxTMClose(fxMesa);  /* free texture memory */
+      /* Free texture memory */
+      tdfxTMClose( tmesa );
 
-      _swsetup_DestroyContext( fxMesa->glCtx );
-      _tnl_DestroyContext( fxMesa->glCtx );
-      _ac_DestroyContext( fxMesa->glCtx );
-      _swrast_DestroyContext( fxMesa->glCtx );
+      _swsetup_DestroyContext( ctx );
+      _tnl_DestroyContext( ctx );
+      _ac_DestroyContext( ctx );
+      _swrast_DestroyContext( ctx );
 
-      tdfxFreeVB( fxMesa->glCtx );
+      tdfxFreeVB( ctx );
 
       /* Free Mesa context */
-      fxMesa->glCtx->DriverCtx = NULL;
-      _mesa_destroy_context(fxMesa->glCtx);
+      ctx->DriverCtx = NULL;
+      _mesa_destroy_context( ctx );
 
-      /* free the tdfx context */
-      XFree( fxMesa );
+      /* Free the tdfx context */
+      XFree( tmesa );
    }
 }
 
@@ -504,15 +726,18 @@ GLboolean
 tdfxUnbindContext( __DRIcontextPrivate *driContextPriv )
 {
    GET_CURRENT_CONTEXT(ctx);
-   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
 
    if ( TDFX_DEBUG & DEBUG_VERBOSE_DRI ) {
       fprintf( stderr, "%s( %p )\n", __FUNCTION__, driContextPriv );
    }
 
-   if ( driContextPriv && (tdfxContextPtr) driContextPriv == fxMesa ) {
+   if ( driContextPriv && (tdfxContextPtr) driContextPriv == tmesa ) {
       printf("Unbind GetState\n");
-      FX_grGlideGetState( fxMesa, (GrState *) fxMesa->Glide.State );
+
+      LOCK_HARDWARE( tmesa );
+      grGlideGetState( tmesa->glide.state );
+      UNLOCK_HARDWARE( tmesa );
    }
    return GL_TRUE;
 }
@@ -532,16 +757,16 @@ tdfxMakeCurrent( __DRIcontextPrivate *driContextPriv,
       GLcontext *newCtx = newFx->glCtx;
       GET_CURRENT_CONTEXT(curCtx);
 
-      if ( newFx->driDrawable != driDrawPriv ) {
-	 newFx->driDrawable = driDrawPriv;
+      if ( newFx->dri.drawable != driDrawPriv ) {
+	 newFx->dri.drawable = driDrawPriv;
 	 newFx->dirty = ~0;
       }
-      else if (curCtx == newCtx) {
+      else if ( curCtx == newCtx ) {
          /* same drawable, same context -> no-op */
          return GL_TRUE;
       }
 
-      if ( !newFx->Glide.Initialized ) {
+      if ( !newFx->glide.initialized ) {
 	 if ( !tdfxInitContext( driDrawPriv, newFx ) )
 	    return GL_FALSE;
 
@@ -549,25 +774,25 @@ tdfxMakeCurrent( __DRIcontextPrivate *driContextPriv,
 
 	 /* FIXME: Force loading of window information */
 	 newFx->width = 0;
-         tdfxUpdateClipping(newCtx);
-         tdfxUploadClipping(newFx);
+         tdfxUpdateClipping( newCtx );
+         tdfxUploadClipping( newFx );
 
 	 UNLOCK_HARDWARE( newFx );
       } else {
 	 LOCK_HARDWARE( newFx );
 
-	 grSstSelect( newFx->Glide.Board );
-	 grGlideSetState( newFx->Glide.State );
+	 grSstSelect( newFx->glide.board );
+	 grGlideSetState( newFx->glide.state );
 
-         tdfxUpdateClipping(newCtx);
-         tdfxUploadClipping(newFx);
+         tdfxUpdateClipping( newCtx );
+         tdfxUploadClipping( newFx );
 
 	 UNLOCK_HARDWARE( newFx );
       }
 
       _mesa_make_current2( newCtx,
-                           (GLframebuffer *) driDrawPriv->driverPrivate,
-                           (GLframebuffer *) driReadPriv->driverPrivate );
+                           (GLframebuffer *)driDrawPriv->driverPrivate,
+                           (GLframebuffer *)driReadPriv->driverPrivate );
 
       if ( !newCtx->Viewport.Width ) {
 	 _mesa_set_viewport( newCtx, 0, 0, driDrawPriv->w, driDrawPriv->h );
@@ -578,4 +803,3 @@ tdfxMakeCurrent( __DRIcontextPrivate *driContextPriv,
 
    return GL_TRUE;
 }
-

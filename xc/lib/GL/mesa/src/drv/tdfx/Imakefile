@@ -68,4 +68,3 @@ InstallLibrary($(SOPROF_LIBNAME),$(MODULEDIR)/dri)
 #endif
 
 DependTarget()
-

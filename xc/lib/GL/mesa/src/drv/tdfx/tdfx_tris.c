@@ -110,13 +110,13 @@ do {						\
  *              Fallback to swrast for basic primitives                *
  ***********************************************************************/
 
-/* Build an SWvertex from a hardware vertex. 
+/* Build an SWvertex from a hardware vertex.
  *
  * This code is hit only when a mix of accelerated and unaccelerated
  * primitives are being drawn, and only for the unaccelerated
- * primitives.  
+ * primitives.
  */
-static void 
+static void
 tdfx_translate_vertex( GLcontext *ctx, const tdfxVertex *src, SWvertex *dst)
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
@@ -126,12 +126,12 @@ tdfx_translate_vertex( GLcontext *ctx, const tdfxVertex *src, SWvertex *dst)
       dst->win[1] = src->tv.y;
       dst->win[2] = src->tv.z;
       dst->win[3] = 1.0;
-      
+
       dst->color[0] = src->tv.color.red;
       dst->color[1] = src->tv.color.green;
       dst->color[2] = src->tv.color.blue;
       dst->color[3] = src->tv.color.alpha;
-   } 
+   }
    else {
       GLfloat w = 1.0 / src->v.rhw;
 
@@ -139,7 +139,7 @@ tdfx_translate_vertex( GLcontext *ctx, const tdfxVertex *src, SWvertex *dst)
       dst->win[1] = src->v.y;
       dst->win[2] = src->v.z;
       dst->win[3] = src->v.rhw;
-      
+
       dst->color[0] = src->v.color.red;
       dst->color[1] = src->v.color.green;
       dst->color[2] = src->v.color.blue;
@@ -172,10 +172,10 @@ tdfx_translate_vertex( GLcontext *ctx, const tdfxVertex *src, SWvertex *dst)
 }
 
 
-static void 
-tdfx_fallback_tri( tdfxContextPtr fxMesa, 
-		   tdfxVertex *v0, 
-		   tdfxVertex *v1, 
+static void
+tdfx_fallback_tri( tdfxContextPtr fxMesa,
+		   tdfxVertex *v0,
+		   tdfxVertex *v1,
 		   tdfxVertex *v2 )
 {
    GLcontext *ctx = fxMesa->glCtx;
@@ -187,7 +187,7 @@ tdfx_fallback_tri( tdfxContextPtr fxMesa,
 }
 
 
-static void 
+static void
 tdfx_fallback_line( tdfxContextPtr fxMesa,
 		    tdfxVertex *v0,
 		    tdfxVertex *v1 )
@@ -200,8 +200,8 @@ tdfx_fallback_line( tdfxContextPtr fxMesa,
 }
 
 
-static void 
-tdfx_fallback_point( tdfxContextPtr fxMesa, 
+static void
+tdfx_fallback_point( tdfxContextPtr fxMesa,
 		     tdfxVertex *v0 )
 {
    GLcontext *ctx = fxMesa->glCtx;
@@ -222,22 +222,22 @@ static void tdfx_print_vertex( GLcontext *ctx, const tdfxVertex *v )
 
    if (imesa->vertexFormat == TDFX_LAYOUT_TINY) {
       fprintf(stderr, "x %f y %f z %f\n", v->v.x, v->v.y, v->v.z);
-      fprintf(stderr, "r %d g %d b %d a %d\n", 
+      fprintf(stderr, "r %d g %d b %d a %d\n",
 	      v->tv.color.red,
 	      v->tv.color.green,
 	      v->tv.color.blue,
 	      v->tv.color.alpha);
-   } 
+   }
    else {
-      fprintf(stderr, "x %f y %f z %f oow %f\n", 
+      fprintf(stderr, "x %f y %f z %f oow %f\n",
 	      v->v.x, v->v.y, v->v.z, v->v.rhw);
-      fprintf(stderr, "r %d g %d b %d a %d\n", 
+      fprintf(stderr, "r %d g %d b %d a %d\n",
 	      v->v.color.red,
 	      v->v.color.green,
 	      v->v.color.blue,
 	      v->v.color.alpha);
    }
-   
+
    fprintf(stderr, "\n");
 }
 
@@ -348,7 +348,7 @@ do {						\
 #define VERT_SET_RGBA( v, c )    TDFX_COLOR( v->ub4[coloroffset], c )
 #define VERT_COPY_RGBA( v0, v1 ) v0->ui[coloroffset] = v1->ui[coloroffset]
 #define VERT_SAVE_RGBA( idx )    color[idx] = v[idx]->ui[coloroffset]
-#define VERT_RESTORE_RGBA( idx ) v[idx]->ui[coloroffset] = color[idx]   
+#define VERT_RESTORE_RGBA( idx ) v[idx]->ui[coloroffset] = color[idx]
 
 #define LOCAL_VARS(n)					\
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);		\
@@ -653,8 +653,8 @@ static void tdfx_render_vb_line_loop( GLcontext *ctx,
    do {
       grDrawVertexArrayContiguous( GR_LINE_STRIP, count-j, fxVB, 1<<shift);
 
-      if (flags & PRIM_END) 
-	 grDrawLine( fxMesa->verts + ((count - 1)<<shift), 
+      if (flags & PRIM_END)
+	 grDrawLine( fxMesa->verts + ((count - 1)<<shift),
 		     fxMesa->verts + (start<<shift) );
 
    } while (tnl->Driver.MultipassFunc &&
@@ -736,7 +736,7 @@ static void tdfx_render_vb_tri_strip( GLcontext *ctx,
 /*     fprintf(stderr, "%s\n", __FUNCTION__); */
 /*     if(!prevLockLine) abort(); */
 
-   if (flags & PRIM_PARITY) 
+   if (flags & PRIM_PARITY)
       mode = GR_TRIANGLE_STRIP_CONTINUE;
    else
       mode = GR_TRIANGLE_STRIP;
@@ -782,7 +782,7 @@ static void tdfx_render_vb_quads( GLcontext *ctx,
    GLint pass = 0;
    GLuint i;
    (void) flags;
-   
+
    do {
       for (i = start ; i < count-3 ; i += 3 ) {
 #define VERT(x) (fxVB + ((x)<<shift))
@@ -827,7 +827,7 @@ static void tdfx_render_vb_poly( GLcontext *ctx,
    GLuint shift = fxMesa->vertex_stride_shift;
    char *fxVB = fxMesa->verts + (start << shift);
    GLint pass = 0;
-   
+
    do {
       grDrawVertexArrayContiguous( GR_POLYGON, count-start, fxVB, 1<<shift);
    } while (tnl->Driver.MultipassFunc &&
@@ -847,7 +847,7 @@ static void tdfx_render_vb_noop( GLcontext *ctx,
 static void (*tdfx_render_tab_verts[GL_POLYGON+2])(GLcontext *,
 						   GLuint,
 						   GLuint,
-						   GLuint) = 
+						   GLuint) =
 {
    tdfx_render_vb_points,
    tdfx_render_vb_lines,
@@ -893,8 +893,8 @@ static void (*tdfx_render_tab_verts[GL_POLYGON+2])(GLcontext *,
     const GLuint * const elt = TNL_CONTEXT(ctx)->vb.Elts;	\
     (void) elt;
 
-#define RESET_STIPPLE 
-#define RESET_OCCLUSION 
+#define RESET_STIPPLE
+#define RESET_OCCLUSION
 #define PRESERVE_VB_DEFS
 
 /* Elts, no clipping.
@@ -913,7 +913,7 @@ static void (*tdfx_render_tab_verts[GL_POLYGON+2])(GLcontext *,
 
 
 
-static void tdfxRenderClippedPoly( GLcontext *ctx, const GLuint *elts, 
+static void tdfxRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 				   GLuint n )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
@@ -924,7 +924,7 @@ static void tdfxRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
    if (tnl->Driver.RenderInterp == _swsetup_RenderInterp)
       _swsetup_RenderProjectInterpVerts( ctx );
 
-   /* Render the new vertices as an unclipped polygon. 
+   /* Render the new vertices as an unclipped polygon.
     */
    {
       GLuint *tmp = VB->Elts;
@@ -947,12 +947,12 @@ static void tdfxRenderClippedLine( GLcontext *ctx, GLuint ii, GLuint jj )
    tnl->Driver.LineFunc( ctx, ii, jj );
 }
 
-static void tdfxFastRenderClippedPoly( GLcontext *ctx, const GLuint *elts, 
+static void tdfxFastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 				       GLuint n )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
-   GLubyte *vertptr = (GLubyte *)fxMesa->verts;			
-   const GLuint vertshift = fxMesa->vertex_stride_shift;       	
+   GLubyte *vertptr = (GLubyte *)fxMesa->verts;
+   const GLuint vertshift = fxMesa->vertex_stride_shift;
    const GLuint *start = (const GLuint *)VERT(elts[0]);
    int i;
 
@@ -1013,7 +1013,6 @@ static void tdfxChooseRenderState(GLcontext *ctx)
        * DD_TRI_UNFILLED is here because the unfilled_tri functions use
        * fxMesa->draw_tri *always*, and thus can't use the multipass
        * approach to cliprects.
-       *
        */
       if (flags & (POINT_FALLBACK|
 		   LINE_FALLBACK|
@@ -1021,18 +1020,19 @@ static void tdfxChooseRenderState(GLcontext *ctx)
 		   DD_TRI_STIPPLE|
 		   DD_TRI_UNFILLED))
       {
-	 if (flags & POINT_FALLBACK) 
+	 if (flags & POINT_FALLBACK)
 	    fxMesa->draw_point = tdfx_fallback_point;
-	 
-	 if (flags & LINE_FALLBACK) 
+
+	 if (flags & LINE_FALLBACK)
 	    fxMesa->draw_line = tdfx_fallback_line;
-	 
-	 if (flags & TRI_FALLBACK) 
+
+	 if (flags & TRI_FALLBACK)
 	    fxMesa->draw_triangle = tdfx_fallback_tri;
-	 
-	 if ((flags & DD_TRI_STIPPLE) && !fxMesa->haveHwStipple)
+
+	 if ((flags & DD_TRI_STIPPLE) &&
+	     (fxMesa->Fallback & TDFX_FALLBACK_STIPPLE))
 	    fxMesa->draw_triangle = tdfx_fallback_tri;
-      
+
 	 index |= TDFX_FALLBACK_BIT;
       }
    }
@@ -1044,7 +1044,7 @@ static void tdfxChooseRenderState(GLcontext *ctx)
       tnl->Driver.LineFunc = rast_tab[index].line;
       tnl->Driver.TriangleFunc = rast_tab[index].triangle;
       tnl->Driver.QuadFunc = rast_tab[index].quad;
-         
+
       if (index == 0) {
 	 tnl->Driver.RenderTabVerts = tdfx_render_tab_verts;
 	 tnl->Driver.RenderTabElts = tdfx_render_tab_elts;
@@ -1066,19 +1066,19 @@ static void tdfxChooseRenderState(GLcontext *ctx)
 
 
 /* TODO: Benchmark this.
- * TODO: Use single back-buffer cliprect where possible.  
+ * TODO: Use single back-buffer cliprect where possible.
  */
 static GLboolean multipass_cliprect( GLcontext *ctx, GLuint pass )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    if (pass >= fxMesa->numClipRects)
       return GL_FALSE;
-   else {   
+   else {
       grClipWindow(fxMesa->pClipRects[pass].x1,
-		   fxMesa->screen_height - fxMesa->pClipRects[pass].y2,
+		   fxMesa->state.color.height - fxMesa->pClipRects[pass].y2,
 		   fxMesa->pClipRects[pass].x2,
-		   fxMesa->screen_height - fxMesa->pClipRects[pass].y1);
-      
+		   fxMesa->state.color.height - fxMesa->pClipRects[pass].y1);
+
       return GL_TRUE;
    }
 }
@@ -1090,29 +1090,33 @@ static GLboolean multipass_cliprect( GLcontext *ctx, GLuint pass )
 
 static void tdfxPipelineStart( GLcontext *ctx )
 {
-   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
 
-   if (fxMesa->new_state) {
-      tdfxDDUpdateHwState( ctx );
+   if ( tmesa->new_state ) {
+      tdfxUpdateHwState( ctx );
    }
 
-   if (!fxMesa->Fallback && fxMesa->new_gl_state) {
-      if (fxMesa->new_gl_state & _TDFX_NEW_RASTERSETUP)
+   if ( tmesa->new_gl_state & _NEW_FOG )
+      tdfxUpdateFogTable( ctx );
+
+   if ( !tmesa->Fallback && tmesa->new_gl_state ) {
+
+      if ( tmesa->new_gl_state & _TDFX_NEW_RASTERSETUP )
 	 tdfxChooseVertexState( ctx );
-      
-      if (fxMesa->new_gl_state & _TDFX_NEW_RENDERSTATE)
+
+      if ( tmesa->new_gl_state & _TDFX_NEW_RENDERSTATE )
 	 tdfxChooseRenderState( ctx );
-      
-      fxMesa->new_gl_state = 0;
+
+      tmesa->new_gl_state = 0;
    }
 
    /* XXX is this OK here?  Without it, vertex format changes aren't
     * uploaded soon enough.
     */
-   if (fxMesa->dirty) {
-      LOCK_HARDWARE( fxMesa );
-      tdfxEmitHwStateLocked( fxMesa );
-      UNLOCK_HARDWARE( fxMesa );
+   if ( tmesa->dirty ) {
+      LOCK_HARDWARE( tmesa );
+      tdfxEmitHwStateLocked( tmesa );
+      UNLOCK_HARDWARE( tmesa );
    }
 }
 
@@ -1133,9 +1137,9 @@ static void tdfxRenderStart( GLcontext *ctx )
 
    if (fxMesa->numClipRects && !(fxMesa->RenderIndex & TDFX_FALLBACK_BIT)) {
       grClipWindow(fxMesa->pClipRects[0].x1,
-		   fxMesa->screen_height - fxMesa->pClipRects[0].y2,
+		   fxMesa->state.color.height - fxMesa->pClipRects[0].y2,
 		   fxMesa->pClipRects[0].x2,
-		   fxMesa->screen_height - fxMesa->pClipRects[0].y1);
+		   fxMesa->state.color.height - fxMesa->pClipRects[0].y1);
       tnl->Driver.MultipassFunc = multipass_cliprect;
    }
    else
@@ -1165,27 +1169,27 @@ static void tdfxRasterPrimitive( GLcontext *ctx, GLenum prim )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
 
-   FLUSH_BATCH( fxMesa );
-
    fxMesa->raster_primitive = prim;
 
    tdfxUpdateCull(ctx);
    if ( fxMesa->dirty & TDFX_UPLOAD_CULL ) {
-      grCullMode( fxMesa->CullMode );
+      grCullMode( fxMesa->state.polygon.cullMode );
       fxMesa->dirty &= ~TDFX_UPLOAD_CULL;
    }
 
+#if 0
    tdfxUpdateStipple(ctx);
    if ( fxMesa->dirty & TDFX_UPLOAD_STIPPLE ) {
-      grStipplePattern ( fxMesa->Stipple.Pattern );
-      grStippleMode ( fxMesa->Stipple.Mode );
+      grStipplePattern ( fxMesa->state.stipple.pattern );
+      grStippleMode ( fxMesa->Stipple.mode );
       fxMesa->dirty &= ~TDFX_UPLOAD_STIPPLE;
    }
+#endif
 }
 
 
 
-/* Determine the rasterized primitive when not drawing unfilled 
+/* Determine the rasterized primitive when not drawing unfilled
  * polygons.
  *
  * Used only for the default render stage which always decomposes
@@ -1202,7 +1206,7 @@ static void tdfxRenderPrimitive( GLcontext *ctx, GLenum prim )
 
    if (rprim == GL_TRIANGLES && (ctx->_TriangleCaps & DD_TRI_UNFILLED))
       return;
-       
+
    if (fxMesa->raster_primitive != rprim) {
       tdfxRasterPrimitive( ctx, rprim );
    }
@@ -1231,7 +1235,6 @@ void tdfxFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
    if (mode) {
       fxMesa->Fallback |= bit;
       if (oldfallback == 0) {
-	 FLUSH_BATCH(fxMesa);
 	 tnl->Driver.PointsFunc = _swsetup_Points;
 	 tnl->Driver.LineFunc = _swsetup_Line;
 	 tnl->Driver.TriangleFunc = _swsetup_Triangle;
@@ -1265,7 +1268,7 @@ void tdfxFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 }
 
 
-void tdfxDDInitTriFuncs( GLcontext *ctx )
+void tdfxInitTriFuncs( GLcontext *ctx )
 {
    TNLcontext *tnl = TNL_CONTEXT(ctx);
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
@@ -1277,10 +1280,10 @@ void tdfxDDInitTriFuncs( GLcontext *ctx )
    }
 
    fxMesa->RenderIndex = ~0;
-	
+
    tnl->Driver.PipelineStart            = tdfxPipelineStart;
    tnl->Driver.RenderStart              = tdfxRenderStart;
-   tnl->Driver.RenderFinish             = tdfxRenderFinish; 
+   tnl->Driver.RenderFinish             = tdfxRenderFinish;
    tnl->Driver.RenderPrimitive          = tdfxRenderPrimitive;
    tnl->Driver.ResetLineStipple         = _swrast_ResetLineStipple;
    tnl->Driver.RenderInterp             = _swsetup_RenderInterp;

@@ -15,15 +15,15 @@
  * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
  * OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
  * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
- * KEITH WHITWELL, OR ANY OTHER CONTRIBUTORS BE LIABLE FOR ANY CLAIM, 
- * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR 
- * OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE 
+ * KEITH WHITWELL, OR ANY OTHER CONTRIBUTORS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+ * OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
  * OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  *
  */
 /* $XFree86: xc/lib/GL/mesa/src/drv/tdfx/tdfxvb.c,v 1.7 2000/11/08 05:02:43 dawes Exp $ */
- 
+
 #include "glheader.h"
 #include "mtypes.h"
 #include "mem.h"
@@ -218,7 +218,7 @@ void tdfxPrintSetupFlags(char *msg, GLuint flags )
    fprintf(stderr, "%s(%x): %s%s%s%s\n",
 	   msg,
 	   (int)flags,
-	   (flags & TDFX_XYZW_BIT)      ? " xyzw," : "", 
+	   (flags & TDFX_XYZW_BIT)      ? " xyzw," : "",
 	   (flags & TDFX_RGBA_BIT)     ? " rgba," : "",
 	   (flags & TDFX_TEX0_BIT)     ? " tex-0," : "",
 	   (flags & TDFX_TEX1_BIT)     ? " tex-1," : "");
@@ -238,8 +238,7 @@ void tdfxCheckTexSizes( GLcontext *ctx )
        * up to the new vertex format.
        */
       if (setup_tab[ind].vertex_format != fxMesa->vertexFormat) {
-	 FLUSH_BATCH(fxMesa);
-	 fxMesa->dirty |= TDFX_UPLOAD_VERTEX_LAYOUT;      
+	 fxMesa->dirty |= TDFX_UPLOAD_VERTEX_LAYOUT;
 	 fxMesa->vertexFormat = setup_tab[ind].vertex_format;
 	 fxMesa->vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
 
@@ -271,14 +270,14 @@ void tdfxBuildVertices( GLcontext *ctx, GLuint start, GLuint count,
       return;
 
    if (newinputs & VERT_CLIP) {
-      setup_tab[fxMesa->SetupIndex].emit( ctx, start, count, v, stride );   
+      setup_tab[fxMesa->SetupIndex].emit( ctx, start, count, v, stride );
    } else {
       GLuint ind = 0;
 
       if (newinputs & VERT_RGBA)
 	 ind |= TDFX_RGBA_BIT;
-      
-      if (newinputs & VERT_TEX0) 
+
+      if (newinputs & VERT_TEX0)
 	 ind |= TDFX_TEX0_BIT;
 
       if (newinputs & VERT_TEX1)
@@ -290,7 +289,7 @@ void tdfxBuildVertices( GLcontext *ctx, GLuint start, GLuint count,
       ind &= fxMesa->SetupIndex;
 
       if (ind) {
-	 setup_tab[ind].emit( ctx, start, count, v, stride );   
+	 setup_tab[ind].emit( ctx, start, count, v, stride );
       }
    }
 }
@@ -302,11 +301,11 @@ void tdfxChooseVertexState( GLcontext *ctx )
    tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
    GLuint ind = TDFX_XYZW_BIT|TDFX_RGBA_BIT;
 
-   if (ctx->Texture._ReallyEnabled & 0xf0) 
+   if (ctx->Texture._ReallyEnabled & 0xf0)
       ind |= TDFX_TEX1_BIT|TDFX_TEX0_BIT;
-   else if (ctx->Texture._ReallyEnabled & 0xf) 
+   else if (ctx->Texture._ReallyEnabled & 0xf)
       ind |= TDFX_TEX0_BIT;
-   
+
    fxMesa->SetupIndex = ind;
 
    if (ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED)) {
@@ -318,8 +317,7 @@ void tdfxChooseVertexState( GLcontext *ctx )
    }
 
    if (setup_tab[ind].vertex_format != fxMesa->vertexFormat) {
-      FLUSH_BATCH(fxMesa);
-      fxMesa->dirty |= TDFX_UPLOAD_VERTEX_LAYOUT;      
+      fxMesa->dirty |= TDFX_UPLOAD_VERTEX_LAYOUT;
       fxMesa->vertexFormat = setup_tab[ind].vertex_format;
       fxMesa->vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
    }

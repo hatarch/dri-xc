@@ -1,5 +1,5 @@
-/* -*- mode: c; c-basic-offset: 3 -*-
- *
+/* $XFree86$ */
+/*
  * Copyright 2000 VA Linux Systems Inc., Fremont, California.
  *
  * All Rights Reserved.
@@ -22,17 +22,13 @@
  * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF
  * OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
- */
-/* $XFree86$ */
-
-/*
+ *
  * Original rewrite:
- *	Gareth Hughes <gareth@valinux.com>, 29 Sep - 1 Oct 2000
+ *    Gareth Hughes <gareth@valinux.com>, 29 Sep - 1 Oct 2000
  *
  * Authors:
- *	Gareth Hughes <gareth@valinux.com>
- *	Brian Paul <brianp@valinux.com>
- *
+ *    Gareth Hughes <gareth@valinux.com>
+ *    Brian Paul <brianp@valinux.com>
  */
 
 #include "dri_glide.h"
@@ -44,84 +40,15 @@
 
 /* Clear the color and/or depth buffers.
  */
-static void tdfxDDClear( GLcontext *ctx,
-			 GLbitfield mask, GLboolean all,
-			 GLint x, GLint y, GLint width, GLint height )
+static void tdfxClear( GLcontext *ctx,
+		       GLbitfield mask, GLboolean all,
+		       GLint x, GLint y, GLint width, GLint height )
 {
-   tdfxContextPtr fxMesa = (tdfxContextPtr) ctx->DriverCtx;
+   tdfxContextPtr tmesa = (tdfxContextPtr) ctx->DriverCtx;
    GLbitfield softwareMask = mask & (DD_ACCUM_BIT);
-   const GLuint stencil_size =
-      fxMesa->haveHwStencil ? fxMesa->glCtx->Visual.stencilBits : 0;
-
 #if 0
-   GLuint flags;
-
-   FLUSH_BATCH( fxMesa );
-
-   if ( mask & DD_FRONT_LEFT_BIT ) {
-      flags |= TDFX_FRONT;
-      mask &= ~DD_FRONT_LEFT_BIT;
-   }
-
-   if ( mask & DD_BACK_LEFT_BIT ) {
-      flags |= TDFX_BACK;
-      mask &= ~DD_BACK_LEFT_BIT;
-   }
-
-   if ( (mask & DD_DEPTH_BIT) && ctx->Depth.Mask ) {
-      flags |= TDFX_DEPTH;
-      mask &= ~DD_DEPTH_BIT;
-   }
-
-   if ( (mask & DD_STENCIL_BIT) && fxMesa->haveHwStencil ) {
-      clear.flags |= TDFX_STENCIL;
-      mask &= ~DD_STENCIL_BIT;
-   }
-
-   if ( !flags )
-      return mask;
-
-   LOCK_HARDWARE( fxMesa );
-
-
-   if ( flags & TDFX_FRONT ) {
-
-   }
-
-   if ( flags & TDFX_BACK ) {
-
-   }
-
-   if ( flags & TDFX_DEPTH ) {
-
-   }
-
-   if ( flags & TDFX_STENCIL ) {
-      grStencilMask( fxMesa->Stencil.WriteMask );
-      /* set stencil ref value = desired clear value */
-      grStencilFunc( GR_CMP_ALWAYS, fxMesa->Stencil.Clear, 0xff );
-      grStencilOp( GR_STENCILOP_REPLACE,
-		   GR_STENCILOP_REPLACE,
-		   GR_STENCILOP_REPLACE );
-      grEnable( GR_STENCIL_MODE_EXT );
-
-      if ( ctx->Stencil.Enabled ) {
-	 grStencilOp( fxMesa->Stencil.FailFunc,
-		      fxMesa->Stencil.ZFailFunc,
-		      fxMesa->Stencil.ZPassFunc );
-	 grStencilMask( fxMesa->Stencil.WriteMask );
-	 grStencilFunc( fxMesa->Stencil.Function,
-			fxMesa->Stencil.RefValue,
-			fxMesa->Stencil.ValueMask );
-	 grEnable_NoLock( GR_STENCIL_MODE_EXT );
-      } else {
-	 grDisable( GR_STENCIL_MODE_EXT );
-      }
-
-   }
-   UNLOCK_HARDWARE( fxMesa );
-
-#else
+   const GLuint stencil_size =
+      tmesa->haveHwStencil ? tmesa->glCtx->Visual.stencilBits : 0;
 
    if ( TDFX_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s( %d, %d, %d, %d )\n",
@@ -129,8 +56,8 @@ static void tdfxDDClear( GLcontext *ctx,
    }
 
    /* Need this check to respond to glScissor and clipping updates */
-   if ((fxMesa->new_state & (TDFX_NEW_CLIP | TDFX_NEW_DEPTH)) ||
-       (fxMesa->dirty & TDFX_UPLOAD_COLOR_MASK)) {
+   if ((tmesa->new_state & (TDFX_NEW_CLIP | TDFX_NEW_DEPTH)) ||
+       (tmesa->dirty & TDFX_UPLOAD_COLOR_MASK)) {
       tdfxDDUpdateHwState(ctx);
    }
 
@@ -138,7 +65,7 @@ static void tdfxDDClear( GLcontext *ctx,
    mask &= ~(DD_ACCUM_BIT);
 
    if (mask & DD_STENCIL_BIT) {
-      if (!fxMesa->haveHwStencil || ctx->Stencil.WriteMask != 0xff) {
+      if (!tmesa->haveHwStencil || ctx->Stencil.WriteMask != 0xff) {
          /* Napalm seems to have trouble with stencil write masks != 0xff */
          /* do stencil clear in software */
          mask &= ~(DD_STENCIL_BIT);
@@ -146,7 +73,7 @@ static void tdfxDDClear( GLcontext *ctx,
       }
    }
 
-   if (fxMesa->glCtx->Visual.redBits != 8) {
+   if (tmesa->glCtx->Visual.redBits != 8) {
       /* can only do color masking if running in 24/32bpp on Napalm */
       if (ctx->Color.ColorMask[RCOMP] != ctx->Color.ColorMask[GCOMP] ||
           ctx->Color.ColorMask[GCOMP] != ctx->Color.ColorMask[BCOMP]) {
@@ -155,13 +82,13 @@ static void tdfxDDClear( GLcontext *ctx,
       }
    }
 
-   if (fxMesa->haveHwStencil) {
+   if (tmesa->haveHwStencil) {
       /*
        * If we want to clear stencil, it must be enabled
        * in the HW, even if the stencil test is not enabled
        * in the OGL state.
        */
-      LOCK_HARDWARE(fxMesa);
+      LOCK_HARDWARE(tmesa);
       if (mask & DD_STENCIL_BIT) {
 	 FX_grStencilMask_NoLock(/*ctx->Stencil.WriteMask*/ 0xff);
 	 /* set stencil ref value = desired clear value */
@@ -173,13 +100,13 @@ static void tdfxDDClear( GLcontext *ctx,
       else {
 	 FX_grDisable_NoLock(GR_STENCIL_MODE_EXT);
       }
-      UNLOCK_HARDWARE(fxMesa);
+      UNLOCK_HARDWARE(tmesa);
    }
 
    /*
     * FIXME: This is just plain ugly...
     */
-   BEGIN_CLIP_LOOP(fxMesa);
+   BEGIN_CLIP_LOOP(tmesa);
    {
       /*
        * This could probably be done fancier but doing each possible case
@@ -192,15 +119,15 @@ static void tdfxDDClear( GLcontext *ctx,
 	 FX_grDepthMask_NoLock(FXTRUE);
 	 FX_grRenderBuffer_NoLock(GR_BUFFER_BACKBUFFER);
 	 if (stencil_size > 0) {
-            FX_grBufferClearExt_NoLock(fxMesa->Color.ClearColor,
-				       fxMesa->Color.ClearAlpha,
-				       fxMesa->Depth.Clear,
+            FX_grBufferClearExt_NoLock(tmesa->Color.ClearColor,
+				       tmesa->Color.ClearAlpha,
+				       tmesa->Depth.Clear,
                                        (FxU32) ctx->Stencil.Clear);
          }
 	 else
-            FX_grBufferClear_NoLock(fxMesa->Color.ClearColor,
-				    fxMesa->Color.ClearAlpha,
-                                    fxMesa->Depth.Clear);
+            FX_grBufferClear_NoLock(tmesa->Color.ClearColor,
+				    tmesa->Color.ClearAlpha,
+                                    tmesa->Depth.Clear);
 	 if (!ctx->Depth.Mask || !ctx->Depth.Test) {
             FX_grDepthMask_NoLock(FXFALSE);
 	 }
@@ -215,26 +142,26 @@ static void tdfxDDClear( GLcontext *ctx,
 	 FX_grRenderBuffer_NoLock(GR_BUFFER_BACKBUFFER);
 	 FX_grColorMaskv_NoLock(ctx, false4);
 	 if (stencil_size > 0)
-            FX_grBufferClearExt_NoLock(fxMesa->Color.ClearColor,
-                                       fxMesa->Color.ClearAlpha,
-				       fxMesa->Depth.Clear,
+            FX_grBufferClearExt_NoLock(tmesa->Color.ClearColor,
+                                       tmesa->Color.ClearAlpha,
+				       tmesa->Depth.Clear,
                                        (FxU32) ctx->Stencil.Clear);
 	 else
-            FX_grBufferClear_NoLock(fxMesa->Color.ClearColor,
-                                    fxMesa->Color.ClearAlpha,
-                                    fxMesa->Depth.Clear);
+            FX_grBufferClear_NoLock(tmesa->Color.ClearColor,
+                                    tmesa->Color.ClearAlpha,
+                                    tmesa->Depth.Clear);
 	 /* clear front */
 	 FX_grColorMaskv_NoLock(ctx, true4);
 	 FX_grRenderBuffer_NoLock(GR_BUFFER_FRONTBUFFER);
 	 if (stencil_size > 0)
-            FX_grBufferClearExt_NoLock(fxMesa->Color.ClearColor,
-                                       fxMesa->Color.ClearAlpha,
-				       fxMesa->Depth.Clear,
+            FX_grBufferClearExt_NoLock(tmesa->Color.ClearColor,
+                                       tmesa->Color.ClearAlpha,
+				       tmesa->Depth.Clear,
                                        (FxU32) ctx->Stencil.Clear);
 	 else
-            FX_grBufferClear_NoLock(fxMesa->Color.ClearColor,
-                                    fxMesa->Color.ClearAlpha,
-                                    fxMesa->Depth.Clear);
+            FX_grBufferClear_NoLock(tmesa->Color.ClearColor,
+                                    tmesa->Color.ClearAlpha,
+                                    tmesa->Depth.Clear);
 	 if (!ctx->Depth.Mask || !ctx->Depth.Test) {
             FX_grDepthMask_NoLock(FXFALSE);
 	 }
@@ -244,14 +171,14 @@ static void tdfxDDClear( GLcontext *ctx,
 	 FX_grDepthMask_NoLock(FXFALSE);
 	 FX_grRenderBuffer_NoLock(GR_BUFFER_BACKBUFFER);
 	 if (stencil_size > 0)
-            FX_grBufferClearExt_NoLock(fxMesa->Color.ClearColor,
-                                       fxMesa->Color.ClearAlpha,
-				       fxMesa->Depth.Clear,
+            FX_grBufferClearExt_NoLock(tmesa->Color.ClearColor,
+                                       tmesa->Color.ClearAlpha,
+				       tmesa->Depth.Clear,
                                        (FxU32) ctx->Stencil.Clear);
 	 else
-            FX_grBufferClear_NoLock(fxMesa->Color.ClearColor,
-                                    fxMesa->Color.ClearAlpha,
-                                    fxMesa->Depth.Clear);
+            FX_grBufferClear_NoLock(tmesa->Color.ClearColor,
+                                    tmesa->Color.ClearAlpha,
+                                    tmesa->Depth.Clear);
 	 if (ctx->Depth.Mask && ctx->Depth.Test) {
             FX_grDepthMask_NoLock(FXTRUE);
 	 }
@@ -261,14 +188,14 @@ static void tdfxDDClear( GLcontext *ctx,
 	 FX_grDepthMask_NoLock(FXFALSE);
 	 FX_grRenderBuffer_NoLock(GR_BUFFER_FRONTBUFFER);
 	 if (stencil_size > 0)
-            FX_grBufferClearExt_NoLock(fxMesa->Color.ClearColor,
-                                       fxMesa->Color.ClearAlpha,
-				       fxMesa->Depth.Clear,
+            FX_grBufferClearExt_NoLock(tmesa->Color.ClearColor,
+                                       tmesa->Color.ClearAlpha,
+				       tmesa->Depth.Clear,
                                        (FxU32) ctx->Stencil.Clear);
 	 else
-            FX_grBufferClear_NoLock(fxMesa->Color.ClearColor,
-                                    fxMesa->Color.ClearAlpha,
-                                    fxMesa->Depth.Clear);
+            FX_grBufferClear_NoLock(tmesa->Color.ClearColor,
+                                    tmesa->Color.ClearAlpha,
+                                    tmesa->Depth.Clear);
 	 if (ctx->Depth.Mask && ctx->Depth.Test) {
             FX_grDepthMask_NoLock(FXTRUE);
 	 }
@@ -278,24 +205,24 @@ static void tdfxDDClear( GLcontext *ctx,
 	 FX_grDepthMask_NoLock(FXFALSE);
 	 FX_grRenderBuffer_NoLock(GR_BUFFER_BACKBUFFER);
 	 if (stencil_size > 0)
-            FX_grBufferClearExt_NoLock(fxMesa->Color.ClearColor,
-                                       fxMesa->Color.ClearAlpha,
-				       fxMesa->Depth.Clear,
+            FX_grBufferClearExt_NoLock(tmesa->Color.ClearColor,
+                                       tmesa->Color.ClearAlpha,
+				       tmesa->Depth.Clear,
                                        (FxU32) ctx->Stencil.Clear);
 	 else
-            FX_grBufferClear_NoLock(fxMesa->Color.ClearColor,
-                                    fxMesa->Color.ClearAlpha,
-                                    fxMesa->Depth.Clear);
+            FX_grBufferClear_NoLock(tmesa->Color.ClearColor,
+                                    tmesa->Color.ClearAlpha,
+                                    tmesa->Depth.Clear);
 	 FX_grRenderBuffer_NoLock(GR_BUFFER_FRONTBUFFER);
 	 if (stencil_size > 0)
-            FX_grBufferClearExt_NoLock(fxMesa->Color.ClearColor,
-                                       fxMesa->Color.ClearAlpha,
-				       fxMesa->Depth.Clear,
+            FX_grBufferClearExt_NoLock(tmesa->Color.ClearColor,
+                                       tmesa->Color.ClearAlpha,
+				       tmesa->Depth.Clear,
                                        (FxU32) ctx->Stencil.Clear);
 	 else
-            FX_grBufferClear_NoLock(fxMesa->Color.ClearColor,
-                                    fxMesa->Color.ClearAlpha,
-                                    fxMesa->Depth.Clear);
+            FX_grBufferClear_NoLock(tmesa->Color.ClearColor,
+                                    tmesa->Color.ClearAlpha,
+                                    tmesa->Depth.Clear);
 	 if (ctx->Depth.Mask && ctx->Depth.Test) {
             FX_grDepthMask_NoLock(FXTRUE);
 	 }
@@ -305,26 +232,26 @@ static void tdfxDDClear( GLcontext *ctx,
 	 FX_grDepthMask_NoLock(FXFALSE);
 	 FX_grRenderBuffer_NoLock(GR_BUFFER_FRONTBUFFER);
 	 if (stencil_size > 0)
-            FX_grBufferClearExt_NoLock(fxMesa->Color.ClearColor,
-                                       fxMesa->Color.ClearAlpha,
-				       fxMesa->Depth.Clear,
+            FX_grBufferClearExt_NoLock(tmesa->Color.ClearColor,
+                                       tmesa->Color.ClearAlpha,
+				       tmesa->Depth.Clear,
                                        (FxU32) ctx->Stencil.Clear);
 	 else
-            FX_grBufferClear_NoLock(fxMesa->Color.ClearColor,
-                                    fxMesa->Color.ClearAlpha,
-                                    fxMesa->Depth.Clear);
+            FX_grBufferClear_NoLock(tmesa->Color.ClearColor,
+                                    tmesa->Color.ClearAlpha,
+                                    tmesa->Depth.Clear);
 	 /* clear back and depth */
 	 FX_grDepthMask_NoLock(FXTRUE);
 	 FX_grRenderBuffer_NoLock(GR_BUFFER_BACKBUFFER);
 	 if (stencil_size > 0)
-            FX_grBufferClearExt_NoLock(fxMesa->Color.ClearColor,
-                                       fxMesa->Color.ClearAlpha,
-				       fxMesa->Depth.Clear,
+            FX_grBufferClearExt_NoLock(tmesa->Color.ClearColor,
+                                       tmesa->Color.ClearAlpha,
+				       tmesa->Depth.Clear,
                                        (FxU32) ctx->Stencil.Clear);
 	 else
-            FX_grBufferClear_NoLock(fxMesa->Color.ClearColor,
-                                    fxMesa->Color.ClearAlpha,
-                                    fxMesa->Depth.Clear);
+            FX_grBufferClear_NoLock(tmesa->Color.ClearColor,
+                                    tmesa->Color.ClearAlpha,
+                                    tmesa->Depth.Clear);
 	 if (!ctx->Depth.Mask || !ctx->Depth.Mask) {
             FX_grDepthMask_NoLock(FXFALSE);
 	 }
@@ -335,14 +262,14 @@ static void tdfxDDClear( GLcontext *ctx,
 	 FX_grColorMaskv_NoLock(ctx, false4);
 	 FX_grDepthMask_NoLock(FXTRUE);
 	 if (stencil_size > 0)
-            FX_grBufferClearExt_NoLock(fxMesa->Color.ClearColor,
-                                       fxMesa->Color.ClearAlpha,
-				       fxMesa->Depth.Clear,
+            FX_grBufferClearExt_NoLock(tmesa->Color.ClearColor,
+                                       tmesa->Color.ClearAlpha,
+				       tmesa->Depth.Clear,
                                        (FxU32) ctx->Stencil.Clear);
 	 else
-            FX_grBufferClear_NoLock(fxMesa->Color.ClearColor,
-                                    fxMesa->Color.ClearAlpha,
-                                    fxMesa->Depth.Clear);
+            FX_grBufferClear_NoLock(tmesa->Color.ClearColor,
+                                    tmesa->Color.ClearAlpha,
+                                    tmesa->Depth.Clear);
 	 FX_grColorMaskv_NoLock(ctx, true4);
 	 if (ctx->Color.DrawDestMask & FRONT_LEFT_BIT)
             FX_grRenderBuffer_NoLock(GR_BUFFER_FRONTBUFFER);
@@ -356,9 +283,9 @@ static void tdfxDDClear( GLcontext *ctx,
             FX_grRenderBuffer_NoLock(GR_BUFFER_BACKBUFFER);
             FX_grDepthMask_NoLock(FXFALSE);
             FX_grColorMaskv_NoLock(ctx, false4);
-            FX_grBufferClearExt_NoLock(fxMesa->Color.ClearColor,
-                                       fxMesa->Color.ClearAlpha,
-				       fxMesa->Depth.Clear,
+            FX_grBufferClearExt_NoLock(tmesa->Color.ClearColor,
+                                       tmesa->Color.ClearAlpha,
+				       tmesa->Depth.Clear,
                                        (FxU32) ctx->Stencil.Clear);
             if (ctx->Depth.Mask && ctx->Depth.Test) {
                FX_grDepthMask_NoLock(FXTRUE);
@@ -369,15 +296,14 @@ static void tdfxDDClear( GLcontext *ctx,
          }
       }
    }
-   END_CLIP_LOOP(fxMesa);
+   END_CLIP_LOOP(tmesa);
 
-   if (fxMesa->haveHwStencil && (mask & DD_STENCIL_BIT)) {
+   if (tmesa->haveHwStencil && (mask & DD_STENCIL_BIT)) {
       /* We changed the stencil state above.  Signal that we need to
        * upload it again.
        */
-      fxMesa->dirty |= TDFX_UPLOAD_STENCIL;
+      tmesa->dirty |= TDFX_UPLOAD_STENCIL;
    }
-
 #endif
 
    if (softwareMask)
@@ -386,29 +312,26 @@ static void tdfxDDClear( GLcontext *ctx,
 
 
 
-static void tdfxDDFinish( GLcontext *ctx )
+static void tdfxFinish( GLcontext *ctx )
 {
-   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
 
-   FLUSH_BATCH( fxMesa );
-
-   LOCK_HARDWARE( fxMesa );
+   LOCK_HARDWARE( tmesa );
    grFinish();
-   UNLOCK_HARDWARE( fxMesa );
+   UNLOCK_HARDWARE( tmesa );
 }
 
-static void tdfxDDFlush( GLcontext *ctx )
+static void tdfxFlush( GLcontext *ctx )
 {
-   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   tdfxContextPtr tmesa = TDFX_CONTEXT(ctx);
 
-   FLUSH_BATCH( fxMesa );
-
-   LOCK_HARDWARE( fxMesa );
+   LOCK_HARDWARE( tmesa );
    grFlush();
-   UNLOCK_HARDWARE( fxMesa );
+   UNLOCK_HARDWARE( tmesa );
 }
 
 
+#if 0
 
 static const char *texSource(int k)
 {
@@ -477,66 +400,66 @@ static const char *texInvert(int k)
    return k ? "FXTRUE" : "FXFALSE";
 }
 
-static void uploadTextureEnv( tdfxContextPtr fxMesa )
+static void uploadTextureEnv( tdfxContextPtr tmesa )
 {
-   if (TDFX_IS_NAPALM(fxMesa)) {
+   if (TDFX_IS_NAPALM(tmesa)) {
       int unit;
       for (unit = 0; unit < TDFX_NUM_TMU; unit++) {
 #if 0
          printf("upload env %d\n", unit);
-         printf("   cSourceA = %s\t", texSource(fxMesa->TexCombineExt[unit].Color.SourceA));
-         printf("     cModeA = %s\n", texMode(fxMesa->TexCombineExt[unit].Color.ModeA));
-         printf("   cSourceB = %s\t", texSource(fxMesa->TexCombineExt[unit].Color.SourceB));
-         printf("     cModeB = %s\n", texMode(fxMesa->TexCombineExt[unit].Color.ModeB));
-         printf("   cSourceC = %s\t", texSource(fxMesa->TexCombineExt[unit].Color.SourceC));
-         printf("   cInvertC = %s\n", texInvert(fxMesa->TexCombineExt[unit].Color.InvertC));
-         printf("   cSourceD = %s\t", texSource(fxMesa->TexCombineExt[unit].Color.SourceD));
-         printf("   cInvertD = %s\n", texInvert(fxMesa->TexCombineExt[unit].Color.InvertD));
-         printf("     cShift = %d\t", fxMesa->TexCombineExt[unit].Color.Shift);
-         printf("    cInvert = %d\n", fxMesa->TexCombineExt[unit].Color.Invert);
-         printf("   aSourceA = %s\t", texSource(fxMesa->TexCombineExt[unit].Alpha.SourceA));
-         printf("     aModeA = %s\n", texMode(fxMesa->TexCombineExt[unit].Alpha.ModeA));
-         printf("   aSourceB = %s\t", texSource(fxMesa->TexCombineExt[unit].Alpha.SourceB));
-         printf("     aModeB = %s\n", texMode(fxMesa->TexCombineExt[unit].Alpha.ModeB));
-         printf("   aSourceC = %s\t", texSource(fxMesa->TexCombineExt[unit].Alpha.SourceC));
-         printf("   aInvertC = %s\n", texInvert(fxMesa->TexCombineExt[unit].Alpha.InvertC));
-         printf("   aSourceD = %s\t", texSource(fxMesa->TexCombineExt[unit].Alpha.SourceD));
-         printf("   aInvertD = %s\n", texInvert(fxMesa->TexCombineExt[unit].Alpha.InvertD));
-         printf("     aShift = %d\t", fxMesa->TexCombineExt[unit].Alpha.Shift);
-         printf("    aInvert = %d\n", fxMesa->TexCombineExt[unit].Alpha.Invert);
-         printf("      Color = 0x%08x\n", fxMesa->TexCombineExt[unit].EnvColor);
+         printf("   cSourceA = %s\t", texSource(tmesa->TexCombineExt[unit].Color.SourceA));
+         printf("     cModeA = %s\n", texMode(tmesa->TexCombineExt[unit].Color.ModeA));
+         printf("   cSourceB = %s\t", texSource(tmesa->TexCombineExt[unit].Color.SourceB));
+         printf("     cModeB = %s\n", texMode(tmesa->TexCombineExt[unit].Color.ModeB));
+         printf("   cSourceC = %s\t", texSource(tmesa->TexCombineExt[unit].Color.SourceC));
+         printf("   cInvertC = %s\n", texInvert(tmesa->TexCombineExt[unit].Color.InvertC));
+         printf("   cSourceD = %s\t", texSource(tmesa->TexCombineExt[unit].Color.SourceD));
+         printf("   cInvertD = %s\n", texInvert(tmesa->TexCombineExt[unit].Color.InvertD));
+         printf("     cShift = %d\t", tmesa->TexCombineExt[unit].Color.Shift);
+         printf("    cInvert = %d\n", tmesa->TexCombineExt[unit].Color.Invert);
+         printf("   aSourceA = %s\t", texSource(tmesa->TexCombineExt[unit].Alpha.SourceA));
+         printf("     aModeA = %s\n", texMode(tmesa->TexCombineExt[unit].Alpha.ModeA));
+         printf("   aSourceB = %s\t", texSource(tmesa->TexCombineExt[unit].Alpha.SourceB));
+         printf("     aModeB = %s\n", texMode(tmesa->TexCombineExt[unit].Alpha.ModeB));
+         printf("   aSourceC = %s\t", texSource(tmesa->TexCombineExt[unit].Alpha.SourceC));
+         printf("   aInvertC = %s\n", texInvert(tmesa->TexCombineExt[unit].Alpha.InvertC));
+         printf("   aSourceD = %s\t", texSource(tmesa->TexCombineExt[unit].Alpha.SourceD));
+         printf("   aInvertD = %s\n", texInvert(tmesa->TexCombineExt[unit].Alpha.InvertD));
+         printf("     aShift = %d\t", tmesa->TexCombineExt[unit].Alpha.Shift);
+         printf("    aInvert = %d\n", tmesa->TexCombineExt[unit].Alpha.Invert);
+         printf("      Color = 0x%08x\n", tmesa->TexCombineExt[unit].EnvColor);
 #endif
          (*grTexColorCombineExtProc)(TDFX_TMU0 + unit,
-                                     fxMesa->TexCombineExt[unit].Color.SourceA,
-                                     fxMesa->TexCombineExt[unit].Color.ModeA,
-                                     fxMesa->TexCombineExt[unit].Color.SourceB,
-                                     fxMesa->TexCombineExt[unit].Color.ModeB,
-                                     fxMesa->TexCombineExt[unit].Color.SourceC,
-                                     fxMesa->TexCombineExt[unit].Color.InvertC,
-                                     fxMesa->TexCombineExt[unit].Color.SourceD,
-                                     fxMesa->TexCombineExt[unit].Color.InvertD,
-                                     fxMesa->TexCombineExt[unit].Color.Shift,
-                                     fxMesa->TexCombineExt[unit].Color.Invert);
+                                     tmesa->TexCombineExt[unit].Color.SourceA,
+                                     tmesa->TexCombineExt[unit].Color.ModeA,
+                                     tmesa->TexCombineExt[unit].Color.SourceB,
+                                     tmesa->TexCombineExt[unit].Color.ModeB,
+                                     tmesa->TexCombineExt[unit].Color.SourceC,
+                                     tmesa->TexCombineExt[unit].Color.InvertC,
+                                     tmesa->TexCombineExt[unit].Color.SourceD,
+                                     tmesa->TexCombineExt[unit].Color.InvertD,
+                                     tmesa->TexCombineExt[unit].Color.Shift,
+                                     tmesa->TexCombineExt[unit].Color.Invert);
          (*grTexAlphaCombineExtProc)(TDFX_TMU0 + unit,
-                                     fxMesa->TexCombineExt[unit].Alpha.SourceA,
-                                     fxMesa->TexCombineExt[unit].Alpha.ModeA,
-                                     fxMesa->TexCombineExt[unit].Alpha.SourceB,
-                                     fxMesa->TexCombineExt[unit].Alpha.ModeB,
-                                     fxMesa->TexCombineExt[unit].Alpha.SourceC,
-                                     fxMesa->TexCombineExt[unit].Alpha.InvertC,
-                                     fxMesa->TexCombineExt[unit].Alpha.SourceD,
-                                     fxMesa->TexCombineExt[unit].Alpha.InvertD,
-                                     fxMesa->TexCombineExt[unit].Alpha.Shift,
-                                     fxMesa->TexCombineExt[unit].Alpha.Invert);
+                                     tmesa->TexCombineExt[unit].Alpha.SourceA,
+                                     tmesa->TexCombineExt[unit].Alpha.ModeA,
+                                     tmesa->TexCombineExt[unit].Alpha.SourceB,
+                                     tmesa->TexCombineExt[unit].Alpha.ModeB,
+                                     tmesa->TexCombineExt[unit].Alpha.SourceC,
+                                     tmesa->TexCombineExt[unit].Alpha.InvertC,
+                                     tmesa->TexCombineExt[unit].Alpha.SourceD,
+                                     tmesa->TexCombineExt[unit].Alpha.InvertD,
+                                     tmesa->TexCombineExt[unit].Alpha.Shift,
+                                     tmesa->TexCombineExt[unit].Alpha.Invert);
          (*grConstantColorValueExtProc)(TDFX_TMU0 + unit,
-                                        fxMesa->TexCombineExt[unit].EnvColor);
+                                        tmesa->TexCombineExt[unit].EnvColor);
       }
    }
    else {
       /* Voodoo3 */
       int unit;
       for (unit = 0; unit < TDFX_NUM_TMU; unit++) {
-         struct tdfx_texcombine *comb = &fxMesa->TexCombine[unit];
+         struct tdfx_texcombine *comb = &tmesa->TexCombine[unit];
          FX_grTexCombine_NoLock(TDFX_TMU0 + unit,
                                 comb->FunctionRGB,
                                 comb->FactorRGB,
@@ -549,11 +472,11 @@ static void uploadTextureEnv( tdfxContextPtr fxMesa )
 }
 
 
-static void uploadTextureParams( tdfxContextPtr fxMesa )
+static void uploadTextureParams( tdfxContextPtr tmesa )
 {
    int unit;
    for (unit = 0; unit < TDFX_NUM_TMU; unit++) {
-      const struct tdfx_texparams *p = &fxMesa->TexParams[unit];
+      const struct tdfx_texparams *p = &tmesa->TexParams[unit];
       /*
       printf("upload params %d\n", unit);
       printf("   clamp %x %x\n", env->sClamp, env->tClamp);
@@ -569,11 +492,11 @@ static void uploadTextureParams( tdfxContextPtr fxMesa )
 }
 
 
-static void uploadTextureSource( tdfxContextPtr fxMesa )
+static void uploadTextureSource( tdfxContextPtr tmesa )
 {
    int unit;
    for (unit = 0; unit < TDFX_NUM_TMU; unit++) {
-      const struct tdfx_texsource *src = &fxMesa->TexSource[unit];
+      const struct tdfx_texsource *src = &tmesa->TexSource[unit];
       /*
       printf("upload source %d @ %d %p\n", unit, src->StartAddress, src->Info);
       */
@@ -593,26 +516,24 @@ static void uploadTextureSource( tdfxContextPtr fxMesa )
 }
 
 
-static void uploadTextureImages( tdfxContextPtr fxMesa )
+static void uploadTextureImages( tdfxContextPtr tmesa )
 {
-   GLcontext *ctx = fxMesa->glCtx;
+   GLcontext *ctx = tmesa->glCtx;
    int unit;
-   for (unit = 0; unit < TDFX_NUM_TMU; unit++) {
-      if (ctx->Texture.Unit[unit]._ReallyEnabled == TEXTURE0_2D) {
+
+   for ( unit = 0 ; unit < TDFX_NUM_TMU ; unit++ ) {
+      if ( ctx->Texture.Unit[unit]._ReallyEnabled == TEXTURE0_2D ) {
          struct gl_texture_object *tObj = ctx->Texture.Unit[unit].Current2D;
-         tdfxTexInfo *ti = TDFX_TEXTURE_DATA(tObj);
-         if (ti && ti->reloadImages) {
-            /*
-            printf("download texture image on unit %d\n", unit);
-            */
-            tdfxTMDownloadTexture(fxMesa, tObj);
-            ti->reloadImages = GL_FALSE;
+         tdfxTexObjPtr t = TDFX_TEXTURE_DATA(tObj);
+         if ( t && t->reloadImages ) {
+            tdfxTMDownloadTextureLocked( tmesa, tObj );
+            t->reloadImages = GL_FALSE;
          }
       }
    }
 }
 
-
+#endif
 
 /*
  * If scissoring is enabled, compute intersection of scissor region
@@ -621,247 +542,247 @@ static void uploadTextureImages( tdfxContextPtr fxMesa )
  * the clip region.  Otherwise we'll call grClipWindow inside the
  * BEGIN_CLIP_LOOP macro.
  */
-void tdfxUploadClipping( tdfxContextPtr fxMesa )
+void tdfxUploadClipping( tdfxContextPtr tmesa )
 {
-   __DRIdrawablePrivate *dPriv = fxMesa->driDrawable;
+   __DRIdrawablePrivate *dPriv = tmesa->dri.drawable;
 
-   assert(dPriv);
+   assert( dPriv );
 
-   if (fxMesa->numClipRects == 0) {
+   if ( tmesa->numClipRects == 0 ) {
       /* all drawing clipped away */
-      grClipWindow(0, 0, 0, 0);
+      grClipWindow( 0, 0, 0, 0 );
    }
-   else if (fxMesa->numClipRects == 1) {
-      grClipWindow(fxMesa->pClipRects[0].x1,
-                   fxMesa->screen_height - fxMesa->pClipRects[0].y2,
-                   fxMesa->pClipRects[0].x2,
-                   fxMesa->screen_height - fxMesa->pClipRects[0].y1);
+   else if ( tmesa->numClipRects == 1 ) {
+      grClipWindow( tmesa->pClipRects[0].x1,
+		    tmesa->state.color.height - tmesa->pClipRects[0].y2,
+		    tmesa->pClipRects[0].x2,
+		    tmesa->state.color.height - tmesa->pClipRects[0].y1 );
    }
    /* else, we'll do a cliprect loop around all drawing */
 
    grDRIPosition( dPriv->x, dPriv->y, dPriv->w, dPriv->h,
-		  fxMesa->numClipRects, fxMesa->pClipRects );
+		  tmesa->numClipRects, tmesa->pClipRects );
 }
 
-
-void tdfxEmitHwStateLocked( tdfxContextPtr fxMesa )
+void tdfxEmitHwStateLocked( tdfxContextPtr tmesa )
 {
-   if ( !fxMesa->dirty )
+#if 0
+   if ( !tmesa->dirty )
       return;
 
-   if ( fxMesa->dirty & TDFX_UPLOAD_COLOR_COMBINE ) {
-      if (TDFX_IS_NAPALM(fxMesa)) {
-         (*grColorCombineExtProc)(fxMesa->ColorCombineExt.SourceA,
-                                  fxMesa->ColorCombineExt.ModeA,
-                                  fxMesa->ColorCombineExt.SourceB,
-                                  fxMesa->ColorCombineExt.ModeB,
-                                  fxMesa->ColorCombineExt.SourceC,
-                                  fxMesa->ColorCombineExt.InvertC,
-                                  fxMesa->ColorCombineExt.SourceD,
-                                  fxMesa->ColorCombineExt.InvertD,
-                                  fxMesa->ColorCombineExt.Shift,
-                                  fxMesa->ColorCombineExt.Invert);
+   if ( tmesa->dirty & TDFX_UPLOAD_COLOR_COMBINE ) {
+      if (TDFX_IS_NAPALM(tmesa)) {
+         (*grColorCombineExtProc)(tmesa->ColorCombineExt.SourceA,
+                                  tmesa->ColorCombineExt.ModeA,
+                                  tmesa->ColorCombineExt.SourceB,
+                                  tmesa->ColorCombineExt.ModeB,
+                                  tmesa->ColorCombineExt.SourceC,
+                                  tmesa->ColorCombineExt.InvertC,
+                                  tmesa->ColorCombineExt.SourceD,
+                                  tmesa->ColorCombineExt.InvertD,
+                                  tmesa->ColorCombineExt.Shift,
+                                  tmesa->ColorCombineExt.Invert);
       }
       else {
          /* Voodoo 3 */
-         grColorCombine( fxMesa->ColorCombine.Function,
-                         fxMesa->ColorCombine.Factor,
-                         fxMesa->ColorCombine.Local,
-                         fxMesa->ColorCombine.Other,
-                         fxMesa->ColorCombine.Invert );
+         grColorCombine( tmesa->ColorCombine.Function,
+                         tmesa->ColorCombine.Factor,
+                         tmesa->ColorCombine.Local,
+                         tmesa->ColorCombine.Other,
+                         tmesa->ColorCombine.Invert );
       }
-      fxMesa->dirty &= ~TDFX_UPLOAD_COLOR_COMBINE;
+      tmesa->dirty &= ~TDFX_UPLOAD_COLOR_COMBINE;
    }
-   if ( fxMesa->dirty & TDFX_UPLOAD_ALPHA_COMBINE ) {
-      if (TDFX_IS_NAPALM(fxMesa)) {
-         (*grAlphaCombineExtProc)(fxMesa->AlphaCombineExt.SourceA,
-                                  fxMesa->AlphaCombineExt.ModeA,
-                                  fxMesa->AlphaCombineExt.SourceB,
-                                  fxMesa->AlphaCombineExt.ModeB,
-                                  fxMesa->AlphaCombineExt.SourceC,
-                                  fxMesa->AlphaCombineExt.InvertC,
-                                  fxMesa->AlphaCombineExt.SourceD,
-                                  fxMesa->AlphaCombineExt.InvertD,
-                                  fxMesa->AlphaCombineExt.Shift,
-                                  fxMesa->AlphaCombineExt.Invert);
+   if ( tmesa->dirty & TDFX_UPLOAD_ALPHA_COMBINE ) {
+      if (TDFX_IS_NAPALM(tmesa)) {
+         (*grAlphaCombineExtProc)(tmesa->AlphaCombineExt.SourceA,
+                                  tmesa->AlphaCombineExt.ModeA,
+                                  tmesa->AlphaCombineExt.SourceB,
+                                  tmesa->AlphaCombineExt.ModeB,
+                                  tmesa->AlphaCombineExt.SourceC,
+                                  tmesa->AlphaCombineExt.InvertC,
+                                  tmesa->AlphaCombineExt.SourceD,
+                                  tmesa->AlphaCombineExt.InvertD,
+                                  tmesa->AlphaCombineExt.Shift,
+                                  tmesa->AlphaCombineExt.Invert);
       }
       else {
          /* Voodoo 3 */
-         grAlphaCombine( fxMesa->AlphaCombine.Function,
-                         fxMesa->AlphaCombine.Factor,
-                         fxMesa->AlphaCombine.Local,
-                         fxMesa->AlphaCombine.Other,
-                         fxMesa->AlphaCombine.Invert );
+         grAlphaCombine( tmesa->AlphaCombine.Function,
+                         tmesa->AlphaCombine.Factor,
+                         tmesa->AlphaCombine.Local,
+                         tmesa->AlphaCombine.Other,
+                         tmesa->AlphaCombine.Invert );
       }
-      fxMesa->dirty &= ~TDFX_UPLOAD_ALPHA_COMBINE;
+      tmesa->dirty &= ~TDFX_UPLOAD_ALPHA_COMBINE;
    }
 
-   if ( fxMesa->dirty & TDFX_UPLOAD_RENDER_BUFFER ) {
-      grRenderBuffer( fxMesa->DrawBuffer );
-      fxMesa->dirty &= ~TDFX_UPLOAD_RENDER_BUFFER;
+   if ( tmesa->dirty & TDFX_UPLOAD_RENDER_BUFFER ) {
+      grRenderBuffer( tmesa->DrawBuffer );
+      tmesa->dirty &= ~TDFX_UPLOAD_RENDER_BUFFER;
    }
 
-   if ( fxMesa->dirty & TDFX_UPLOAD_STIPPLE) {
-      grStipplePattern( fxMesa->Stipple.Pattern );
-      grStippleMode( fxMesa->Stipple.Mode );
-      fxMesa->dirty &= ~TDFX_UPLOAD_STIPPLE;
+   if ( tmesa->dirty & TDFX_UPLOAD_STIPPLE) {
+      grStipplePattern( tmesa->Stipple.Pattern );
+      grStippleMode( tmesa->Stipple.Mode );
+      tmesa->dirty &= ~TDFX_UPLOAD_STIPPLE;
    }
 
-   if ( fxMesa->dirty & TDFX_UPLOAD_ALPHA_TEST ) {
-      grAlphaTestFunction( fxMesa->Color.AlphaFunc );
-      fxMesa->dirty &= ~TDFX_UPLOAD_ALPHA_TEST;
+   if ( tmesa->dirty & TDFX_UPLOAD_ALPHA_TEST ) {
+      grAlphaTestFunction( tmesa->Color.AlphaFunc );
+      tmesa->dirty &= ~TDFX_UPLOAD_ALPHA_TEST;
    }
-   if ( fxMesa->dirty & TDFX_UPLOAD_ALPHA_REF ) {
-      grAlphaTestReferenceValue( fxMesa->Color.AlphaRef );
-      fxMesa->dirty &= ~TDFX_UPLOAD_ALPHA_REF;
+   if ( tmesa->dirty & TDFX_UPLOAD_ALPHA_REF ) {
+      grAlphaTestReferenceValue( tmesa->Color.AlphaRef );
+      tmesa->dirty &= ~TDFX_UPLOAD_ALPHA_REF;
    }
-   if ( fxMesa->dirty & TDFX_UPLOAD_BLEND_FUNC ) {
+   if ( tmesa->dirty & TDFX_UPLOAD_BLEND_FUNC ) {
       if (grAlphaBlendFunctionExtProc) {
-         (*grAlphaBlendFunctionExtProc)( fxMesa->Color.BlendSrcRGB,
-                                         fxMesa->Color.BlendDstRGB,
+         (*grAlphaBlendFunctionExtProc)( tmesa->Color.BlendSrcRGB,
+                                         tmesa->Color.BlendDstRGB,
                                          GR_BLEND_OP_ADD,
-                                         fxMesa->Color.BlendSrcA,
-                                         fxMesa->Color.BlendDstA,
+                                         tmesa->Color.BlendSrcA,
+                                         tmesa->Color.BlendDstA,
                                          GR_BLEND_OP_ADD );
       }
       else {
-         grAlphaBlendFunction( fxMesa->Color.BlendSrcRGB,
-                               fxMesa->Color.BlendDstRGB,
-                               fxMesa->Color.BlendSrcA,
-                               fxMesa->Color.BlendDstA );
+         grAlphaBlendFunction( tmesa->Color.BlendSrcRGB,
+                               tmesa->Color.BlendDstRGB,
+                               tmesa->Color.BlendSrcA,
+                               tmesa->Color.BlendDstA );
       }
-      fxMesa->dirty &= ~TDFX_UPLOAD_BLEND_FUNC;
+      tmesa->dirty &= ~TDFX_UPLOAD_BLEND_FUNC;
    }
 
-   if ( fxMesa->dirty & TDFX_UPLOAD_DEPTH_MODE ) {
-      grDepthBufferMode( fxMesa->Depth.Mode );
-      fxMesa->dirty &= ~TDFX_UPLOAD_DEPTH_MODE;
+   if ( tmesa->dirty & TDFX_UPLOAD_DEPTH_MODE ) {
+      grDepthBufferMode( tmesa->Depth.Mode );
+      tmesa->dirty &= ~TDFX_UPLOAD_DEPTH_MODE;
    }
-   if ( fxMesa->dirty & TDFX_UPLOAD_DEPTH_BIAS ) {
-      grDepthBiasLevel( fxMesa->Depth.Bias );
-      fxMesa->dirty &= ~TDFX_UPLOAD_DEPTH_BIAS;
+   if ( tmesa->dirty & TDFX_UPLOAD_DEPTH_BIAS ) {
+      grDepthBiasLevel( tmesa->Depth.Bias );
+      tmesa->dirty &= ~TDFX_UPLOAD_DEPTH_BIAS;
    }
-   if ( fxMesa->dirty & TDFX_UPLOAD_DEPTH_FUNC ) {
-      grDepthBufferFunction( fxMesa->Depth.Func );
-      fxMesa->dirty &= ~TDFX_UPLOAD_DEPTH_FUNC;
+   if ( tmesa->dirty & TDFX_UPLOAD_DEPTH_FUNC ) {
+      grDepthBufferFunction( tmesa->Depth.Func );
+      tmesa->dirty &= ~TDFX_UPLOAD_DEPTH_FUNC;
    }
-   if ( fxMesa->dirty & TDFX_UPLOAD_DEPTH_MASK ) {
-      grDepthMask( fxMesa->Depth.Mask );
-      fxMesa->dirty &= ~TDFX_UPLOAD_DEPTH_MASK;
-   }
-
-   if ( fxMesa->dirty & TDFX_UPLOAD_DITHER) {
-      grDitherMode( fxMesa->Color.Dither );
+   if ( tmesa->dirty & TDFX_UPLOAD_DEPTH_MASK ) {
+      grDepthMask( tmesa->Depth.Mask );
+      tmesa->dirty &= ~TDFX_UPLOAD_DEPTH_MASK;
    }
 
-   if ( fxMesa->dirty & TDFX_UPLOAD_FOG_MODE ) {
-      grFogMode( fxMesa->Fog.Mode );
-      fxMesa->dirty &= ~TDFX_UPLOAD_FOG_MODE;
-   }
-   if ( fxMesa->dirty & TDFX_UPLOAD_FOG_COLOR ) {
-      grFogColorValue( fxMesa->Fog.Color );
-      fxMesa->dirty &= ~TDFX_UPLOAD_FOG_COLOR;
-   }
-   if ( fxMesa->dirty & TDFX_UPLOAD_FOG_TABLE ) {
-      grFogTable( fxMesa->Fog.Table );
-      fxMesa->dirty &= ~TDFX_UPLOAD_FOG_TABLE;
+   if ( tmesa->dirty & TDFX_UPLOAD_DITHER) {
+      grDitherMode( tmesa->Color.Dither );
    }
 
-   if ( fxMesa->dirty & TDFX_UPLOAD_CULL ) {
-      grCullMode( fxMesa->CullMode );
-      fxMesa->dirty &= ~TDFX_UPLOAD_CULL;
+   if ( tmesa->dirty & TDFX_UPLOAD_FOG_MODE ) {
+      grFogMode( tmesa->Fog.Mode );
+      tmesa->dirty &= ~TDFX_UPLOAD_FOG_MODE;
+   }
+   if ( tmesa->dirty & TDFX_UPLOAD_FOG_COLOR ) {
+      grFogColorValue( tmesa->Fog.Color );
+      tmesa->dirty &= ~TDFX_UPLOAD_FOG_COLOR;
+   }
+   if ( tmesa->dirty & TDFX_UPLOAD_FOG_TABLE ) {
+      grFogTable( tmesa->Fog.Table );
+      tmesa->dirty &= ~TDFX_UPLOAD_FOG_TABLE;
    }
 
-   if ( fxMesa->dirty & TDFX_UPLOAD_CLIP ) {
-      tdfxUploadClipping( fxMesa );
-      fxMesa->dirty &= ~TDFX_UPLOAD_CLIP;
+   if ( tmesa->dirty & TDFX_UPLOAD_CULL ) {
+      grCullMode( tmesa->CullMode );
+      tmesa->dirty &= ~TDFX_UPLOAD_CULL;
    }
 
-   if ( fxMesa->dirty & TDFX_UPLOAD_COLOR_MASK ) {
-      if ( grColorMaskExtProc && fxMesa->glCtx->Visual.redBits == 8) {
-	 grColorMaskExtProc( fxMesa->Color.ColorMask[RCOMP],
-			     fxMesa->Color.ColorMask[GCOMP],
-			     fxMesa->Color.ColorMask[BCOMP],
-			     fxMesa->Color.ColorMask[ACOMP] );
+   if ( tmesa->dirty & TDFX_UPLOAD_CLIP ) {
+      tdfxUploadClipping( tmesa );
+      tmesa->dirty &= ~TDFX_UPLOAD_CLIP;
+   }
+
+   if ( tmesa->dirty & TDFX_UPLOAD_COLOR_MASK ) {
+      if ( grColorMaskExtProc && tmesa->glCtx->Visual.redBits == 8) {
+	 grColorMaskExtProc( tmesa->Color.ColorMask[RCOMP],
+			     tmesa->Color.ColorMask[GCOMP],
+			     tmesa->Color.ColorMask[BCOMP],
+			     tmesa->Color.ColorMask[ACOMP] );
       } else {
-	 grColorMask( fxMesa->Color.ColorMask[RCOMP] ||
-		      fxMesa->Color.ColorMask[GCOMP] ||
-		      fxMesa->Color.ColorMask[BCOMP],
-		      fxMesa->Color.ColorMask[ACOMP] );
+	 grColorMask( tmesa->Color.ColorMask[RCOMP] ||
+		      tmesa->Color.ColorMask[GCOMP] ||
+		      tmesa->Color.ColorMask[BCOMP],
+		      tmesa->Color.ColorMask[ACOMP] );
       }
-      fxMesa->dirty &= ~TDFX_UPLOAD_COLOR_MASK;
+      tmesa->dirty &= ~TDFX_UPLOAD_COLOR_MASK;
    }
 
-/*     if ( fxMesa->dirty & TDFX_UPLOAD_CONSTANT_COLOR ) { */
-/*        grConstantColorValue( fxMesa->Color.MonoColor ); */
-/*        fxMesa->dirty &= ~TDFX_UPLOAD_CONSTANT_COLOR; */
+/*     if ( tmesa->dirty & TDFX_UPLOAD_CONSTANT_COLOR ) { */
+/*        grConstantColorValue( tmesa->Color.MonoColor ); */
+/*        tmesa->dirty &= ~TDFX_UPLOAD_CONSTANT_COLOR; */
 /*     } */
 
-   if ( fxMesa->dirty & TDFX_UPLOAD_LINE ) {
-      if (fxMesa->glCtx->Line.SmoothFlag && fxMesa->glCtx->Line.Width == 1.0)
+   if ( tmesa->dirty & TDFX_UPLOAD_LINE ) {
+      if (tmesa->glCtx->Line.SmoothFlag && tmesa->glCtx->Line.Width == 1.0)
          grEnable(GR_AA_ORDERED);
       else
          grDisable(GR_AA_ORDERED);
-      fxMesa->dirty &= ~TDFX_UPLOAD_LINE;
+      tmesa->dirty &= ~TDFX_UPLOAD_LINE;
    }
 
-   if ( fxMesa->dirty & TDFX_UPLOAD_STENCIL ) {
-      if (fxMesa->glCtx->Stencil.Enabled) {
+   if ( tmesa->dirty & TDFX_UPLOAD_STENCIL ) {
+      if (tmesa->glCtx->Stencil.Enabled) {
          grEnable(GR_STENCIL_MODE_EXT);
-         FX_grStencilOp_NoLock(fxMesa->Stencil.FailFunc,
-                               fxMesa->Stencil.ZFailFunc,
-                               fxMesa->Stencil.ZPassFunc);
-         FX_grStencilFunc_NoLock(fxMesa->Stencil.Function,
-                                 fxMesa->Stencil.RefValue,
-                                 fxMesa->Stencil.ValueMask);
-         FX_grStencilMask_NoLock(fxMesa->Stencil.WriteMask);
+         FX_grStencilOp_NoLock(tmesa->Stencil.FailFunc,
+                               tmesa->Stencil.ZFailFunc,
+                               tmesa->Stencil.ZPassFunc);
+         FX_grStencilFunc_NoLock(tmesa->Stencil.Function,
+                                 tmesa->Stencil.RefValue,
+                                 tmesa->Stencil.ValueMask);
+         FX_grStencilMask_NoLock(tmesa->Stencil.WriteMask);
       }
       else {
          grDisable(GR_STENCIL_MODE_EXT);
       }
-      fxMesa->dirty &= ~TDFX_UPLOAD_STENCIL;
+      tmesa->dirty &= ~TDFX_UPLOAD_STENCIL;
    }
 
-   if ( fxMesa->dirty & TDFX_UPLOAD_VERTEX_LAYOUT ) {
-      grGlideSetVertexLayout( fxMesa->layout[fxMesa->vertexFormat] );
-      fxMesa->dirty &= ~TDFX_UPLOAD_VERTEX_LAYOUT;
+   if ( tmesa->dirty & TDFX_UPLOAD_VERTEX_LAYOUT ) {
+      grGlideSetVertexLayout( tmesa->layout[tmesa->vertexFormat] );
+      tmesa->dirty &= ~TDFX_UPLOAD_VERTEX_LAYOUT;
    }
 
-   if ( fxMesa->dirty & TDFX_UPLOAD_TEXTURE_ENV ) {
-      uploadTextureEnv(fxMesa);
-      fxMesa->dirty &= ~TDFX_UPLOAD_TEXTURE_ENV;
+   if ( tmesa->dirty & TDFX_UPLOAD_TEXTURE_ENV ) {
+      uploadTextureEnv(tmesa);
+      tmesa->dirty &= ~TDFX_UPLOAD_TEXTURE_ENV;
    }
 
-   if ( fxMesa->dirty & TDFX_UPLOAD_TEXTURE_PARAMS ) {
-      uploadTextureParams(fxMesa);
-      fxMesa->dirty &= ~TDFX_UPLOAD_TEXTURE_PARAMS;
+   if ( tmesa->dirty & TDFX_UPLOAD_TEXTURE_PARAMS ) {
+      uploadTextureParams(tmesa);
+      tmesa->dirty &= ~TDFX_UPLOAD_TEXTURE_PARAMS;
    }
 
-   if ( fxMesa->dirty & TDFX_UPLOAD_TEXTURE_PALETTE ) {
-      if (fxMesa->TexPalette.Data) {
-         grTexDownloadTable(fxMesa->TexPalette.Type, fxMesa->TexPalette.Data);
+   if ( tmesa->dirty & TDFX_UPLOAD_TEXTURE_PALETTE ) {
+      if (tmesa->TexPalette.Data) {
+         grTexDownloadTable(tmesa->TexPalette.Type, tmesa->TexPalette.Data);
       }
-      fxMesa->dirty &= ~TDFX_UPLOAD_TEXTURE_PALETTE;
+      tmesa->dirty &= ~TDFX_UPLOAD_TEXTURE_PALETTE;
    }
 
-   if ( fxMesa->dirty & TDFX_UPLOAD_TEXTURE_SOURCE ) {
-      uploadTextureSource(fxMesa);
-      fxMesa->dirty &= ~TDFX_UPLOAD_TEXTURE_SOURCE;
+   if ( tmesa->dirty & TDFX_UPLOAD_TEXTURE_SOURCE ) {
+      uploadTextureSource(tmesa);
+      tmesa->dirty &= ~TDFX_UPLOAD_TEXTURE_SOURCE;
    }
 
-   if ( fxMesa->dirty & TDFX_UPLOAD_TEXTURE_IMAGES ) {
-      uploadTextureImages(fxMesa);
-      fxMesa->dirty &= ~TDFX_UPLOAD_TEXTURE_IMAGES;
+   if ( tmesa->dirty & TDFX_UPLOAD_TEXTURE_IMAGES ) {
+      uploadTextureImages(tmesa);
+      tmesa->dirty &= ~TDFX_UPLOAD_TEXTURE_IMAGES;
    }
 
-   fxMesa->dirty = 0;
+   tmesa->dirty = 0;
+#endif
 }
 
 
-
-void tdfxDDInitRenderFuncs( GLcontext *ctx )
+void tdfxInitRenderFuncs( GLcontext *ctx )
 {
-   ctx->Driver.Clear		= tdfxDDClear;
-   ctx->Driver.Finish		= tdfxDDFinish;
-   ctx->Driver.Flush		= tdfxDDFlush;
+   ctx->Driver.Clear	= tdfxClear;
+   ctx->Driver.Finish	= tdfxFinish;
+   ctx->Driver.Flush	= tdfxFlush;
 }
