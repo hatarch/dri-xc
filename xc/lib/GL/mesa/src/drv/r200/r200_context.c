@@ -416,10 +416,13 @@ GLboolean r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    r200InitState( rmesa );
    r200InitSwtcl( ctx );
 
-   rmesa->do_irqs = (0 &&
+   if (rmesa->r200Screen->irq && getenv("LIBGL_THROTTLE_REFRESH"))
+      rmesa->vblwait = GL_TRUE;
+
+   rmesa->do_irqs = (0 && 
 		     rmesa->dri.drmMinor >= 6 && 
 		     !getenv("R200_NO_IRQS") &&
-		     rmesa->r200Screen->irq_active);
+		     rmesa->r200Screen->irq);
 
    rmesa->do_usleeps = !getenv("R200_NO_USLEEPS");
    
@@ -532,6 +535,11 @@ r200SwapBuffers(Display *dpy, void *drawablePrivate)
       ctx = rmesa->glCtx;
       if (ctx->Visual.doubleBufferMode) {
          _mesa_swapbuffers( ctx );  /* flush pending rendering comands */
+
+	 if ( rmesa->vblwait ) {
+	    r200WaitForVBlank( rmesa );
+	 }
+
          if ( rmesa->doPageFlip ) {
             r200PageFlip( dPriv );
          }

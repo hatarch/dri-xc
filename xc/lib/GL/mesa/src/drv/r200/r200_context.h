@@ -825,6 +825,11 @@ struct r200_context {
    GLuint TexGenCompSel;
    GLmatrix tmpmat;
 
+   /* VBI
+    */
+   GLuint vbl_seq;
+   GLboolean vblwait;
+
    /* r200_tcl.c
     */
    struct r200_tcl_info tcl;

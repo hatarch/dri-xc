@@ -61,6 +61,7 @@ typedef struct {
    int cpp;
    int IsPCI;				/* Current card is a PCI card */
    int AGPMode;
+   unsigned int irq;			/* IRQ number (0 means none) */
 
    unsigned int frontOffset;
    unsigned int frontPitch;
@@ -89,8 +90,6 @@ typedef struct {
    unsigned int agp_buffer_offset;	/* offset in card memory space */
    unsigned int agp_texture_offset;	/* offset in card memory space */
    unsigned int agp_base;
-
-   unsigned int irq_active;
 } r200ScreenRec, *r200ScreenPtr;
 
 #endif
