@@ -193,7 +193,7 @@ static struct {
 #define TAG(x) x##_rgba_stq_stq
 #include "radeon_tcl_vbtmp.h"
 
-#define IDX 11
+#define IDX 12
 #define IND (RADEON_CP_VC_FRMT_XY|		\
 	     RADEON_CP_VC_FRMT_Z|		\
 	     RADEON_CP_VC_FRMT_W0|		\
@@ -629,7 +629,7 @@ static void transition_to_swtnl( GLcontext *ctx )
 
    RADEON_NEWPRIM( rmesa );
    rmesa->vertex_format = 0;
-   rmesa->tcl_vertex_format = 0;
+/*   rmesa->tcl_vertex_format = 0; */
 
    radeonChooseVertexState( ctx );
    radeonChooseRenderState( ctx );
@@ -671,7 +671,7 @@ static void transition_to_hwtnl( GLcontext *ctx )
 
    RADEON_NEWPRIM( rmesa );
    rmesa->vertex_format = 0;
-   rmesa->tcl_vertex_format = 0;
+/*   rmesa->tcl_vertex_format = 0; */
 
    if (rmesa->dma.indexed_verts.buf) 
       RELEASE_ELT_VERTS();
