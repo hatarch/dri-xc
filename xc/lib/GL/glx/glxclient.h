@@ -157,7 +157,7 @@ struct __DRIcontextRec {
     ** Method to unbind a DRI drawable to a DRI graphics context.
     */
     Bool (*unbindContext)(Display *dpy, int scrn, GLXDrawable draw,
-			  GLXContext gc);
+			  GLXContext gc, int will_rebind);
 
     /*
     ** Opaque pointer to private per context direct rendering data.
