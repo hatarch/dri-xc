@@ -110,33 +110,21 @@ XMesaVisual XMesaCreateVisual(XMesaDisplay *display,
 
   v->display = display;
   v->level = level;
-  
-  v->gl_visual = (GLvisual *)Xmalloc(sizeof(GLvisual));
-  if (!v->gl_visual) {
-    Xfree(v->visinfo);
-    XFree(v);
-    return 0;
-  }
-
-  v->gl_visual->RGBAflag   = rgb_flag;
-  v->gl_visual->DBflag     = db_flag;
-  v->gl_visual->StereoFlag = stereo_flag;
-
-  v->gl_visual->RedBits   = count_bits(visinfo->red_mask);
-  v->gl_visual->GreenBits = count_bits(visinfo->green_mask);
-  v->gl_visual->BlueBits  = count_bits(visinfo->blue_mask);
-  v->gl_visual->AlphaBits = 0; /* Not currently supported */
-
-  v->gl_visual->AccumBits   = accum_size;
-  v->gl_visual->DepthBits   = depth_size;
-  v->gl_visual->StencilBits = stencil_size;
-
-  return v;
+    v->gl_visual = gl_create_visual(rgb_flag, GL_FALSE, db_flag, stereo_flag,
+                                  depth_size, stencil_size, accum_size, 0,
+                                  count_bits(visinfo->red_mask),
+                                  count_bits(visinfo->green_mask),
+                                  count_bits(visinfo->blue_mask),
+                                  GL_FALSE);
+  if (!v->gl_visual)
+     return NULL;
+  else
+     return v;
 }
 
 void XMesaDestroyVisual(XMesaVisual v)
 {
-  Xfree(v->gl_visual);
+  gl_destroy_visual(v->gl_visual);
   Xfree(v->visinfo);
   Xfree(v);
 }
@@ -150,7 +138,7 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
   tdfxScreenPrivate *sPriv = (tdfxScreenPrivate *)driScrnPriv->private;
   TDFXSAREAPriv *saPriv;
   GLcontext *shareCtx;
-  int **fifoPtr;
+  /*int **fifoPtr;*/
 
   c = (XMesaContext)Xmalloc(sizeof(struct xmesa_context));
   if (!c) return 0;
@@ -190,7 +178,7 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
   cPriv->glCtx=gl_create_context(v->gl_visual, shareCtx, (void*)cPriv, GL_TRUE);
   cPriv->initDone=GL_FALSE;
 
-  saPriv=(TDFXSAREAPriv*)((void*)driScrnPriv->pSAREA+sizeof(XF86DRISAREARec));
+  saPriv=(TDFXSAREAPriv*)((char*)driScrnPriv->pSAREA+sizeof(XF86DRISAREARec));
   grDRIOpen(driScrnPriv->pFB, sPriv->regs.map, sPriv->deviceID, 
 	    sPriv->width, sPriv->height, sPriv->mem, sPriv->cpp, sPriv->stride,
 	    sPriv->fifoOffset, sPriv->fifoSize, sPriv->fbOffset,
