@@ -2374,6 +2374,8 @@ MGASave(ScrnInfoPtr pScrn)
 
     ErrorF("\n\n\n\n\n\nMGASave  pBoard : %p\n", pMga->pBoard);
 #ifdef USEMGAHAL
+    if(pMga->SecondCrtc == TRUE) return;
+
     if(pMga->pBoard != NULL) {
        MGASaveVgaState(pMga->pBoard);
     }
@@ -2534,8 +2536,10 @@ MGARestore(ScrnInfoPtr pScrn)
    
    MGAStormSync(pScrn);
 
+   if(pMga->SecondCrtc == TRUE) return;
    /* Only restore text mode fonts/text for the primary card */
    vgaHWProtect(pScrn, TRUE);
+   ErrorF("\n\n\n\npMga->pBoard : %p\n", pMga->pBoard);
    if (pMga->Primary) {
 #ifdef USEMGAHAL
         if(pMga->pBoard != NULL) {              
@@ -2641,7 +2645,7 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     vgaHWGetIOBase(hwp);
 
     /* Map the VGA memory when the primary video */
-    if (pMga->Primary && !pMga->FBDev && pMga->SecondCrtc == FALSE) {
+    if (pMga->Primary && !pMga->FBDev) {
 	hwp->MapSize = 0x10000;
 	if (!vgaHWMapMem(pScrn))
 	    return FALSE;

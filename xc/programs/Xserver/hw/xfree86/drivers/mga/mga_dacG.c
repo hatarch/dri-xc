@@ -638,6 +638,7 @@ MGAGRestore(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, MGARegPtr mgaReg,
 	int i;
 	MGAPtr pMga = MGAPTR(pScrn);
 
+   	if(pMga->SecondCrtc == TRUE) return;
 /*******************/
 /* ADDED BY MATROX */
 /*******************/
@@ -722,7 +723,9 @@ MGAGSave(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, MGARegPtr mgaReg,
 {
 	int i;
 	MGAPtr pMga = MGAPTR(pScrn);
-	
+
+      	if(pMga->SecondCrtc == TRUE) return;
+
 /*******************/
 /* ADDED BY MATROX */
 /*******************/
