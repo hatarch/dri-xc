@@ -50,9 +50,18 @@ typedef struct {
     drmMapFlags 	flagsControlRegs1;
     drmMapFlags 	flagsControlRegs2;
     drmMapFlags		flagsControlRegs3;
-    int			numMXDevices;
+    int			numMultiDevices;
     int			pprod;
+    int			cpp;
+    int			frontOffset;
+    int			frontPitch;
+    int			backOffset;
+    int			backPitch;
+    int			backX;
+    int			backY;
+    int			depthOffset;
+    int			depthPitch;
 } GLINTDRIRec, *GLINTDRIPtr;
 
-#define GLINT_DRI_BUF_COUNT 20
-#define GLINT_DRI_BUF_SIZE  0x1000
+#define GLINT_DRI_BUF_COUNT 100
+#define GLINT_DRI_BUF_SIZE  0x4000
