@@ -30,35 +30,35 @@
 
 
 #include "mtypes.h"
-#include "s_context.h"
+#include "swrast.h"
 
 
 extern GLvoid *
-_swrast_zbuffer_address(GLcontext *ctx, GLint x, GLint y);
+_mesa_zbuffer_address(GLcontext *ctx, GLint x, GLint y);
 
 
 
 extern GLuint
-_swrast_depth_test_span( GLcontext *ctx, struct sw_span *span);
+_mesa_depth_test_span( GLcontext *ctx, struct sw_span *span);
 
 
 
 extern void
-_swrast_read_depth_span( GLcontext *ctx,
+_mesa_read_depth_span( GLcontext *ctx,
                        GLint n, GLint x, GLint y, GLdepth depth[] );
 
 
 extern void
-_swrast_read_depth_span_float( GLcontext *ctx, GLint n, GLint x, GLint y,
+_mesa_read_depth_span_float( GLcontext *ctx, GLint n, GLint x, GLint y,
                              GLfloat depth[] );
 
 
 extern void
-_swrast_alloc_depth_buffer( GLframebuffer *buffer );
+_mesa_alloc_depth_buffer( GLframebuffer *buffer );
 
 
 extern void
-_swrast_clear_depth_buffer( GLcontext *ctx );
+_mesa_clear_depth_buffer( GLcontext *ctx );
 
 
 #endif

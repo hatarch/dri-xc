@@ -33,6 +33,7 @@
 #include "glheader.h"
 #include "image.h"
 #include "macros.h"
+#include "mmath.h"
 #include "pixel.h"
 
 #include "s_context.h"
@@ -79,11 +80,11 @@ _swrast_Bitmap( GLcontext *ctx, GLint px, GLint py,
    }
 
    if (ctx->Depth.Test)
-      _swrast_span_default_z(ctx, &span);
+      _mesa_span_default_z(ctx, &span);
    if (ctx->Fog.Enabled)
-      _swrast_span_default_fog(ctx, &span);
+      _mesa_span_default_fog(ctx, &span);
    if (ctx->Texture._EnabledUnits)
-      _swrast_span_default_texcoords(ctx, &span);
+      _mesa_span_default_texcoords(ctx, &span);
 
    for (row = 0; row < height; row++, span.y++) {
       const GLubyte *src = (const GLubyte *) _mesa_image_address( unpack,
@@ -138,9 +139,9 @@ _swrast_Bitmap( GLcontext *ctx, GLint px, GLint py,
          /* flush the span */
          span.end = count;
          if (ctx->Visual.rgbMode)
-            _swrast_write_rgba_span(ctx, &span);
+            _mesa_write_rgba_span(ctx, &span);
          else
-            _swrast_write_index_span(ctx, &span);
+            _mesa_write_index_span(ctx, &span);
          span.end = 0;
          count = 0;
       }
@@ -195,11 +196,11 @@ _swrast_Bitmap( GLcontext *ctx, GLint px, GLint py,
    }
 
    if (ctx->Depth.Test)
-      _swrast_span_default_z(ctx, &span);
+      _mesa_span_default_z(ctx, &span);
    if (ctx->Fog.Enabled)
-      _swrast_span_default_fog(ctx, &span);
+      _mesa_span_default_fog(ctx, &span);
    if (ctx->Texture._EnabledUnits)
-      _swrast_span_default_texcoords(ctx, &span);
+      _mesa_span_default_texcoords(ctx, &span);
 
    for (row=0; row<height; row++, span.y++) {
       const GLubyte *src = (const GLubyte *) _mesa_image_address( unpack,
@@ -220,9 +221,9 @@ _swrast_Bitmap( GLcontext *ctx, GLint px, GLint py,
          }
 
          if (ctx->Visual.rgbMode)
-            _swrast_write_rgba_span(ctx, &span);
+            _mesa_write_rgba_span(ctx, &span);
          else
-	    _swrast_write_index_span(ctx, &span);
+	    _mesa_write_index_span(ctx, &span);
 
          /* get ready for next row */
          if (mask != 1)
@@ -243,9 +244,9 @@ _swrast_Bitmap( GLcontext *ctx, GLint px, GLint py,
          }
 
          if (ctx->Visual.rgbMode)
-            _swrast_write_rgba_span(ctx, &span);
+            _mesa_write_rgba_span(ctx, &span);
          else
-            _swrast_write_index_span(ctx, &span);
+            _mesa_write_index_span(ctx, &span);
 
          /* get ready for next row */
          if (mask != 128)

@@ -26,13 +26,13 @@
 
 
 #include "glheader.h"
-#include "imports.h"
-#include "macros.h"
 #include "swrast/s_aaline.h"
 #include "swrast/s_context.h"
 #include "swrast/s_span.h"
 #include "swrast/swrast.h"
 #include "mtypes.h"
+#include "mmath.h"
+#include "macros.h"
 
 
 #define SUB_PIXEL 4
@@ -70,13 +70,12 @@ struct LineInfo
    /* DO_SPEC */
    GLfloat srPlane[4], sgPlane[4], sbPlane[4];
    /* DO_TEX or DO_MULTITEX */
-   GLfloat sPlane[MAX_TEXTURE_COORD_UNITS][4];
-   GLfloat tPlane[MAX_TEXTURE_COORD_UNITS][4];
-   GLfloat uPlane[MAX_TEXTURE_COORD_UNITS][4];
-   GLfloat vPlane[MAX_TEXTURE_COORD_UNITS][4];
-   GLfloat lambda[MAX_TEXTURE_COORD_UNITS];
-   GLfloat texWidth[MAX_TEXTURE_COORD_UNITS];
-   GLfloat texHeight[MAX_TEXTURE_COORD_UNITS];
+   GLfloat sPlane[MAX_TEXTURE_UNITS][4];
+   GLfloat tPlane[MAX_TEXTURE_UNITS][4];
+   GLfloat uPlane[MAX_TEXTURE_UNITS][4];
+   GLfloat vPlane[MAX_TEXTURE_UNITS][4];
+   GLfloat lambda[MAX_TEXTURE_UNITS];
+   GLfloat texWidth[MAX_TEXTURE_UNITS], texHeight[MAX_TEXTURE_UNITS];
 
    struct sw_span span;
 };

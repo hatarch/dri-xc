@@ -34,7 +34,7 @@
 
 
 extern void
-_swrast_set_aa_triangle_function(GLcontext *ctx);
+_mesa_set_aa_triangle_function(GLcontext *ctx);
 
 
 #endif

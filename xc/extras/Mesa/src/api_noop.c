@@ -2,9 +2,9 @@
 
 /*
  * Mesa 3-D graphics library
- * Version:  5.1
+ * Version:  4.1
  *
- * Copyright (C) 1999-2003  Brian Paul   All Rights Reserved.
+ * Copyright (C) 1999-2001  Brian Paul   All Rights Reserved.
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
@@ -32,6 +32,7 @@
 #include "colormac.h"
 #include "light.h"
 #include "macros.h"
+#include "mmath.h"
 #include "mtypes.h"
 
 
@@ -238,7 +239,7 @@ void _mesa_noop_MultiTexCoord1fARB( GLenum target, GLfloat a )
 
    /* unit is unsigned -- cannot be less than zero.
     */
-   if (unit < MAX_TEXTURE_COORD_UNITS)
+   if (unit < MAX_TEXTURE_UNITS)
    {
       GLfloat *dest = ctx->Current.Attrib[VERT_ATTRIB_TEX0 + unit];
       COPY_FLOAT(dest[0], a);
@@ -255,7 +256,7 @@ void _mesa_noop_MultiTexCoord1fvARB( GLenum target, const GLfloat *v )
 
    /* unit is unsigned -- cannot be less than zero.
     */
-   if (unit < MAX_TEXTURE_COORD_UNITS)
+   if (unit < MAX_TEXTURE_UNITS)
    {
       GLfloat *dest = ctx->Current.Attrib[VERT_ATTRIB_TEX0 + unit];
       COPY_FLOAT(dest[0], v[0]);
@@ -272,7 +273,7 @@ void _mesa_noop_MultiTexCoord2fARB( GLenum target, GLfloat a, GLfloat b )
 
    /* unit is unsigned -- cannot be less than zero.
     */
-   if (unit < MAX_TEXTURE_COORD_UNITS)
+   if (unit < MAX_TEXTURE_UNITS)
    {
       GLfloat *dest = ctx->Current.Attrib[VERT_ATTRIB_TEX0 + unit];
       COPY_FLOAT(dest[0], a);
@@ -289,7 +290,7 @@ void _mesa_noop_MultiTexCoord2fvARB( GLenum target, const GLfloat *v )
 
    /* unit is unsigned -- cannot be less than zero.
     */
-   if (unit < MAX_TEXTURE_COORD_UNITS)
+   if (unit < MAX_TEXTURE_UNITS)
    {
       GLfloat *dest = ctx->Current.Attrib[VERT_ATTRIB_TEX0 + unit];
       COPY_FLOAT(dest[0], v[0]);
@@ -306,7 +307,7 @@ void _mesa_noop_MultiTexCoord3fARB( GLenum target, GLfloat a, GLfloat b, GLfloat
 
    /* unit is unsigned -- cannot be less than zero.
     */
-   if (unit < MAX_TEXTURE_COORD_UNITS)
+   if (unit < MAX_TEXTURE_UNITS)
    {
       GLfloat *dest = ctx->Current.Attrib[VERT_ATTRIB_TEX0 + unit];
       COPY_FLOAT(dest[0], a);
@@ -323,7 +324,7 @@ void _mesa_noop_MultiTexCoord3fvARB( GLenum target, const GLfloat *v )
 
    /* unit is unsigned -- cannot be less than zero.
     */
-   if (unit < MAX_TEXTURE_COORD_UNITS)
+   if (unit < MAX_TEXTURE_UNITS)
    {
       GLfloat *dest = ctx->Current.Attrib[VERT_ATTRIB_TEX0 + unit];
       COPY_FLOAT(dest[0], v[0]);
@@ -341,7 +342,7 @@ void _mesa_noop_MultiTexCoord4fARB( GLenum target, GLfloat a, GLfloat b,
 
    /* unit is unsigned -- cannot be less than zero.
     */
-   if (unit < MAX_TEXTURE_COORD_UNITS)
+   if (unit < MAX_TEXTURE_UNITS)
    {
       GLfloat *dest = ctx->Current.Attrib[VERT_ATTRIB_TEX0 + unit];
       COPY_FLOAT(dest[0], a);
@@ -358,7 +359,7 @@ void _mesa_noop_MultiTexCoord4fvARB( GLenum target, const GLfloat *v )
 
    /* unit is unsigned -- cannot be less than zero.
     */
-   if (unit < MAX_TEXTURE_COORD_UNITS)
+   if (unit < MAX_TEXTURE_UNITS)
    {
       GLfloat *dest = ctx->Current.Attrib[VERT_ATTRIB_TEX0 + unit];
       COPY_FLOAT(dest[0], v[0]);

@@ -35,6 +35,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "api_arrayelt.h"
 #include "context.h"
 #include "imports.h"
+#include "mmath.h"
 #include "mtypes.h"
 #include "enums.h"
 #include "glapi.h"

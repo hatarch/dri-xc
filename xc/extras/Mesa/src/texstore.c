@@ -2,7 +2,7 @@
 
 /*
  * Mesa 3-D graphics library
- * Version:  5.1
+ * Version:  5.0.1
  *
  * Copyright (C) 1999-2003  Brian Paul   All Rights Reserved.
  *
@@ -1162,7 +1162,7 @@ _mesa_store_compressed_teximage2d(GLcontext *ctx, GLenum target, GLint level,
    }
 
    /* copy the data */
-   ASSERT(texImage->CompressedSize == (GLuint) imageSize);
+   ASSERT(texImage->CompressedSize == imageSize);
    MEMCPY(texImage->Data, data, imageSize);
 }
 

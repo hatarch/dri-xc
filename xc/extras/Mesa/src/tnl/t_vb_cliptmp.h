@@ -44,7 +44,7 @@ do {									\
 	 GLfloat dp = CLIP_DOTPROD(idx, A, B, C, D );			\
 									\
          clipmask[idxPrev] |= PLANE;					\
-	 if (!IS_NEGATIVE(dpPrev)) {					\
+	 if (!NEGATIVE(dpPrev)) {					\
 	    outlist[outcount++] = idxPrev;				\
  	    clipmask[idxPrev] &= ~PLANE;				\
 	 }								\
@@ -53,7 +53,7 @@ do {									\
             GLuint newvert = VB->LastClipped++;				\
             VB->ClipMask[newvert] = 0;					\
             outlist[outcount++] = newvert;				\
-	    if (IS_NEGATIVE(dp)) {					\
+	    if (NEGATIVE(dp)) {						\
 	       /* Going out of bounds.  Avoid division by zero as we	\
 		* know dp != dpPrev from DIFFERENT_SIGNS, above.	\
 		*/							\
@@ -95,7 +95,7 @@ do {									\
       if (DIFFERENT_SIGNS(dpI, dpJ)) {					\
          GLuint newvert = VB->LastClipped++;				\
          VB->ClipMask[newvert] = 0;					\
-	 if (IS_NEGATIVE(dpJ)) {					\
+	 if (NEGATIVE(dpJ)) {						\
 	    GLfloat t = dpI / (dpI - dpJ);				\
             VB->ClipMask[jj] |= PLANE;					\
             INTERP_4F( t, coord[newvert], coord[ii], coord[jj] );	\
@@ -109,7 +109,7 @@ do {									\
             ii = newvert;						\
 	 }								\
       }									\
-      else if (IS_NEGATIVE(dpI))					\
+      else if (NEGATIVE(dpI))						\
 	 return;							\
   }									\
 } while (0)

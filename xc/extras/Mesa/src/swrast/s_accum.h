@@ -34,11 +34,11 @@
 
 
 extern void
-_swrast_alloc_accum_buffer( GLframebuffer *buffer );
+_mesa_alloc_accum_buffer( GLframebuffer *buffer );
 
 
 extern void
-_swarst_clear_accum_buffer( GLcontext *ctx );
+_mesa_clear_accum_buffer( GLcontext *ctx );
 
 
 #endif

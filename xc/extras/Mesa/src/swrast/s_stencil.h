@@ -35,26 +35,26 @@
 
 
 extern GLboolean
-_swrast_stencil_and_ztest_span(GLcontext *ctx, struct sw_span *span);
+_mesa_stencil_and_ztest_span(GLcontext *ctx, struct sw_span *span);
 
 
 
 extern void
-_swrast_read_stencil_span( GLcontext *ctx, GLint n, GLint x, GLint y,
+_mesa_read_stencil_span( GLcontext *ctx, GLint n, GLint x, GLint y,
                          GLstencil stencil[] );
 
 
 extern void
-_swrast_write_stencil_span( GLcontext *ctx, GLint n, GLint x, GLint y,
+_mesa_write_stencil_span( GLcontext *ctx, GLint n, GLint x, GLint y,
                           const GLstencil stencil[] );
 
 
 extern void
-_swrast_alloc_stencil_buffer( GLframebuffer *buffer );
+_mesa_alloc_stencil_buffer( GLframebuffer *buffer );
 
 
 extern void
-_swrast_clear_stencil_buffer( GLcontext *ctx );
+_mesa_clear_stencil_buffer( GLcontext *ctx );
 
 
 #endif

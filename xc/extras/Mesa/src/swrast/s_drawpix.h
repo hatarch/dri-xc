@@ -34,7 +34,7 @@
 
 
 extern GLboolean
-_swrast_clip_pixelrect(const GLcontext *ctx,
+_mesa_clip_pixelrect(const GLcontext *ctx,
                      GLint *destX, GLint *destY,
                      GLsizei *width, GLsizei *height,
                      GLint *skipPixels, GLint *skipRows);

@@ -30,12 +30,12 @@
 
 
 #include "mtypes.h"
-#include "s_context.h"
+#include "swrast.h"
 
 
 
 extern void
-_swrast_blend_span( GLcontext *ctx, const struct sw_span *span,
+_mesa_blend_span( GLcontext *ctx, const struct sw_span *span,
                   GLchan rgba[][4] );
 
 

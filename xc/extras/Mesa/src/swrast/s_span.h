@@ -2,9 +2,9 @@
 
 /*
  * Mesa 3-D graphics library
- * Version:  5.1
+ * Version:  4.1
  *
- * Copyright (C) 1999-2003  Brian Paul   All Rights Reserved.
+ * Copyright (C) 1999-2002  Brian Paul   All Rights Reserved.
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
@@ -34,43 +34,38 @@
 
 
 extern void
-_swrast_span_default_z( GLcontext *ctx, struct sw_span *span );
+_mesa_span_default_z( GLcontext *ctx, struct sw_span *span );
 
 extern void
-_swrast_span_interpolate_z( const GLcontext *ctx, struct sw_span *span );
+_mesa_span_interpolate_z( const GLcontext *ctx, struct sw_span *span );
 
 extern void
-_swrast_span_default_fog( GLcontext *ctx, struct sw_span *span );
+_mesa_span_default_fog( GLcontext *ctx, struct sw_span *span );
 
 extern void
-_swrast_span_default_color( GLcontext *ctx, struct sw_span *span );
+_mesa_span_default_color( GLcontext *ctx, struct sw_span *span );
 
 extern void
-_swrast_span_default_texcoords( GLcontext *ctx, struct sw_span *span );
-
-extern GLfloat
-_swrast_compute_lambda(GLfloat dsdx, GLfloat dsdy, GLfloat dtdx, GLfloat dtdy,
-                     GLfloat dqdx, GLfloat dqdy, GLfloat texW, GLfloat texH,
-                     GLfloat s, GLfloat t, GLfloat q, GLfloat invQ);
+_mesa_span_default_texcoords( GLcontext *ctx, struct sw_span *span );
 
 extern void
-_swrast_write_index_span( GLcontext *ctx, struct sw_span *span);
+_mesa_write_index_span( GLcontext *ctx, struct sw_span *span);
 
 
 extern void
-_swrast_write_rgba_span( GLcontext *ctx, struct sw_span *span);
+_mesa_write_rgba_span( GLcontext *ctx, struct sw_span *span);
 
 
 extern void
-_swrast_write_texture_span( GLcontext *ctx, struct sw_span *span);
+_mesa_write_texture_span( GLcontext *ctx, struct sw_span *span);
 
 
 extern void
-_swrast_read_rgba_span( GLcontext *ctx, GLframebuffer *buffer,
+_mesa_read_rgba_span( GLcontext *ctx, GLframebuffer *buffer,
                       GLuint n, GLint x, GLint y, GLchan rgba[][4] );
 
 extern void
-_swrast_read_index_span( GLcontext *ctx, GLframebuffer *buffer,
+_mesa_read_index_span( GLcontext *ctx, GLframebuffer *buffer,
                        GLuint n, GLint x, GLint y, GLuint indx[] );
 
 #endif

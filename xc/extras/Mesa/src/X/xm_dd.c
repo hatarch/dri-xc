@@ -35,7 +35,6 @@
 #include "imports.h"
 #include "mtypes.h"
 #include "state.h"
-#include "texobj.h"
 #include "texstore.h"
 #include "texformat.h"
 #include "xmesaP.h"
@@ -706,7 +705,7 @@ clear_buffers( GLcontext *ctx, GLbitfield mask,
    if ((mask & (DD_FRONT_LEFT_BIT | DD_BACK_LEFT_BIT)) &&
        xmesa->xm_draw_buffer->mesa_buffer.UseSoftwareAlphaBuffers &&
        ctx->Color.ColorMask[ACOMP]) {
-      _swrast_clear_alpha_buffers(ctx);
+      _mesa_clear_alpha_buffers(ctx);
    }
 
    /* we can't handle color or index masking */

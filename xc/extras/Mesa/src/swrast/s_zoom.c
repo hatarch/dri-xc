@@ -2,7 +2,7 @@
 
 /*
  * Mesa 3-D graphics library
- * Version:  5.1
+ * Version:  5.0.1
  *
  * Copyright (C) 1999-2003  Brian Paul   All Rights Reserved.
  *
@@ -36,11 +36,11 @@
 
 
 /*
- * Helper function called from _swrast_write_zoomed_rgba/rgb/index_span().
+ * Helper function called from _mesa_write_zoomed_rgba/rgb/index_span().
  */
 static void
 zoom_span( GLcontext *ctx, const struct sw_span *span,
-           const GLvoid *src, GLint y0, GLenum format, GLint skipPixels )
+           const GLvoid *src, GLint y0, GLenum format )
 {
    GLint r0, r1, row;
    GLint c0, c1, skipCol;
@@ -61,15 +61,19 @@ zoom_span( GLcontext *ctx, const struct sw_span *span,
    INIT_SPAN(zoomed, GL_BITMAP, 0, 0, 0);
    zoomed.array = &zoomed_arrays;
 
-   zoomed.z = span->z;
-   zoomed.zStep = span->zStep;  /* span->zStep == 0 */
-   zoomed.fog = span->fog;
-   zoomed.fogStep = span->fogStep;
    if (format == GL_RGBA || format == GL_RGB) {
+      zoomed.z = span->z;
+      zoomed.zStep = span->zStep;  /* span->zStep == 0 */
+      zoomed.fog = span->fog;
+      zoomed.fogStep = span->fogStep;
       zoomed.interpMask = span->interpMask & ~SPAN_RGBA;
       zoomed.arrayMask |= SPAN_RGBA;
    }
    else if (format == GL_COLOR_INDEX) {
+      zoomed.z = span->z;
+      zoomed.zStep = span->zStep;
+      zoomed.fog = span->fog;
+      zoomed.fogStep = span->fogStep;
       zoomed.interpMask = span->interpMask & ~SPAN_INDEX;
       zoomed.arrayMask |= SPAN_INDEX;
    }
@@ -77,13 +81,8 @@ zoom_span( GLcontext *ctx, const struct sw_span *span,
    /*
     * Compute which columns to draw: [c0, c1)
     */
-#if 0
    c0 = (GLint) span->x;
    c1 = (GLint) (span->x + span->end * ctx->Pixel.ZoomX);
-#else
-   c0 = (GLint) (span->x + skipPixels * ctx->Pixel.ZoomX);
-   c1 = (GLint) (span->x + (skipPixels + span->end) * ctx->Pixel.ZoomX);
-#endif
    if (c0 == c1) {
       return;
    }
@@ -153,12 +152,8 @@ zoom_span( GLcontext *ctx, const struct sw_span *span,
          const GLfloat xscale = 1.0F / ctx->Pixel.ZoomX;
          for (j = (GLint) zoomed.start; j < (GLint) zoomed.end; j++) {
             i = (GLint) ((j + skipCol) * xscale);
-            if (ctx->Pixel.ZoomX < 0.0) {
-               ASSERT(i <= 0);
+            if (i < 0)
                i = span->end + i - 1;
-            }
-            ASSERT(i >= 0);
-            ASSERT(i < (GLint)  span->end);
             COPY_CHAN4(zoomed.array->rgba[j], rgba[i]);
          }
       }
@@ -179,12 +174,8 @@ zoom_span( GLcontext *ctx, const struct sw_span *span,
          const GLfloat xscale = 1.0F / ctx->Pixel.ZoomX;
          for (j = (GLint) zoomed.start; j < (GLint) zoomed.end; j++) {
             i = (GLint) ((j + skipCol) * xscale);
-            if (ctx->Pixel.ZoomX < 0.0) {
-               ASSERT(i <= 0);
+            if (i < 0)
                i = span->end + i - 1;
-            }
-            ASSERT(i >= 0);
-            ASSERT(i < (GLint) span->end);
             zoomed.array->rgba[j][0] = rgb[i][0];
             zoomed.array->rgba[j][1] = rgb[i][1];
             zoomed.array->rgba[j][2] = rgb[i][2];
@@ -205,12 +196,8 @@ zoom_span( GLcontext *ctx, const struct sw_span *span,
          const GLfloat xscale = 1.0F / ctx->Pixel.ZoomX;
          for (j = (GLint) zoomed.start; j < (GLint) zoomed.end; j++) {
             i = (GLint) ((j + skipCol) * xscale);
-            if (ctx->Pixel.ZoomX < 0.0) {
-               ASSERT(i <= 0);
+            if (i < 0)
                i = span->end + i - 1;
-            }
-            ASSERT(i >= 0);
-            ASSERT(i < (GLint) span->end);
             zoomed.array->index[j] = indexes[i];
          }
       }
@@ -219,7 +206,7 @@ zoom_span( GLcontext *ctx, const struct sw_span *span,
    /* write the span in rows [r0, r1) */
    if (format == GL_RGBA || format == GL_RGB) {
       /* Writing the span may modify the colors, so make a backup now if we're
-       * going to call _swrast_write_zoomed_span() more than once.
+       * going to call _mesa_write_zoomed_span() more than once.
        * Also, clipping may change the span end value, so store it as well.
        */
       const GLint end = zoomed.end; /* save */
@@ -227,7 +214,7 @@ zoom_span( GLcontext *ctx, const struct sw_span *span,
          MEMCPY(rgbaSave, zoomed.array->rgba, zoomed.end * 4 * sizeof(GLchan));
       }
       for (zoomed.y = r0; zoomed.y < r1; zoomed.y++) {
-         _swrast_write_rgba_span(ctx, &zoomed);
+         _mesa_write_rgba_span(ctx, &zoomed);
          zoomed.end = end;  /* restore */
          if (r1 - r0 > 1) {
             /* restore the colors */
@@ -241,7 +228,7 @@ zoom_span( GLcontext *ctx, const struct sw_span *span,
          MEMCPY(indexSave, zoomed.array->index, zoomed.end * sizeof(GLuint));
       }
       for (zoomed.y = r0; zoomed.y < r1; zoomed.y++) {
-         _swrast_write_index_span(ctx, &zoomed);
+         _mesa_write_index_span(ctx, &zoomed);
          zoomed.end = end;  /* restore */
          if (r1 - r0 > 1) {
             /* restore the colors */
@@ -253,29 +240,26 @@ zoom_span( GLcontext *ctx, const struct sw_span *span,
 
 
 void
-_swrast_write_zoomed_rgba_span( GLcontext *ctx, const struct sw_span *span,
-                              CONST GLchan rgba[][4], GLint y0,
-                              GLint skipPixels )
+_mesa_write_zoomed_rgba_span( GLcontext *ctx, const struct sw_span *span,
+                              CONST GLchan rgba[][4], GLint y0 )
 {
-   zoom_span(ctx, span, (const GLvoid *) rgba, y0, GL_RGBA, skipPixels);
+   zoom_span(ctx, span, (const GLvoid *) rgba, y0, GL_RGBA);
 }
 
 
 void
-_swrast_write_zoomed_rgb_span( GLcontext *ctx, const struct sw_span *span,
-                             CONST GLchan rgb[][3], GLint y0,
-                             GLint skipPixels )
+_mesa_write_zoomed_rgb_span( GLcontext *ctx, const struct sw_span *span,
+                             CONST GLchan rgb[][3], GLint y0 )
 {
-   zoom_span(ctx, span, (const GLvoid *) rgb, y0, GL_RGB, skipPixels);
+   zoom_span(ctx, span, (const GLvoid *) rgb, y0, GL_RGB);
 }
 
 
 void
-_swrast_write_zoomed_index_span( GLcontext *ctx, const struct sw_span *span,
-                               GLint y0, GLint skipPixels )
+_mesa_write_zoomed_index_span( GLcontext *ctx, const struct sw_span *span,
+                               GLint y0 )
 {
-  zoom_span(ctx, span, (const GLvoid *) span->array->index, y0,
-            GL_COLOR_INDEX, skipPixels);
+  zoom_span(ctx, span, (const GLvoid *) span->array->index, y0, GL_COLOR_INDEX);
 }
 
 
@@ -283,10 +267,9 @@ _swrast_write_zoomed_index_span( GLcontext *ctx, const struct sw_span *span,
  * As above, but write stencil values.
  */
 void
-_swrast_write_zoomed_stencil_span( GLcontext *ctx,
+_mesa_write_zoomed_stencil_span( GLcontext *ctx,
                                  GLuint n, GLint x, GLint y,
-                                 const GLstencil stencil[], GLint y0,
-                                 GLint skipPixels )
+                                 const GLstencil stencil[], GLint y0 )
 {
    GLint m;
    GLint r0, r1, row, r;
@@ -294,10 +277,8 @@ _swrast_write_zoomed_stencil_span( GLcontext *ctx,
    GLstencil zstencil[MAX_WIDTH];  /* zoomed stencil values */
    GLint maxwidth = MIN2( ctx->DrawBuffer->Width, MAX_WIDTH );
 
-   (void) skipPixels;  /* XXX this shouldn't be ignored */
-
    /* compute width of output row */
-   m = (GLint) FABSF( n * ctx->Pixel.ZoomX );
+   m = (GLint) ABSF( n * ctx->Pixel.ZoomX );
    if (m==0) {
       return;
    }
@@ -307,7 +288,7 @@ _swrast_write_zoomed_stencil_span( GLcontext *ctx,
    }
 
    /* compute which rows to draw */
-   row = y - y0;
+   row = y-y0;
    r0 = y0 + (GLint) (row * ctx->Pixel.ZoomY);
    r1 = y0 + (GLint) ((row+1) * ctx->Pixel.ZoomY);
    if (r0==r1) {
@@ -365,6 +346,6 @@ _swrast_write_zoomed_stencil_span( GLcontext *ctx,
 
    /* write the span */
    for (r=r0; r<r1; r++) {
-      _swrast_write_stencil_span( ctx, m, x+skipcol, r, zstencil );
+      _mesa_write_stencil_span( ctx, m, x+skipcol, r, zstencil );
    }
 }

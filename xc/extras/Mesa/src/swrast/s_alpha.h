@@ -30,11 +30,11 @@
 
 
 #include "mtypes.h"
-#include "s_context.h"
+#include "swrast.h"
 
 
 extern GLint
-_swrast_alpha_test( const GLcontext *ctx, struct sw_span *span );
+_mesa_alpha_test( const GLcontext *ctx, struct sw_span *span );
 
 
 #endif

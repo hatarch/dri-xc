@@ -2,9 +2,9 @@
 
 /*
  * Mesa 3-D graphics library
- * Version:  5.1
+ * Version:  4.1
  *
- * Copyright (C) 1999-2003  Brian Paul   All Rights Reserved.
+ * Copyright (C) 1999-2002  Brian Paul   All Rights Reserved.
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
@@ -69,10 +69,10 @@ TAG(transform_normalize_normals)( const GLmatrix *mat,
 	 {
 	    GLdouble len = tx*tx + ty*ty + tz*tz;
 	    if (len > 1e-20) {
-	       GLfloat scale = INV_SQRTF(len);
-	       out[i][0] = tx * scale;
-	       out[i][1] = ty * scale;
-	       out[i][2] = tz * scale;
+	       GLdouble scale = 1.0 / GL_SQRT(len);
+	       out[i][0] = (GLfloat) (tx * scale);
+	       out[i][1] = (GLfloat) (ty * scale);
+	       out[i][2] = (GLfloat) (tz * scale);
 	    }
 	    else {
 	       out[i][0] = out[i][1] = out[i][2] = 0;
@@ -136,10 +136,10 @@ TAG(transform_normalize_normals_no_rot)( const GLmatrix *mat,
 	 {
 	    GLdouble len = tx*tx + ty*ty + tz*tz;
 	    if (len > 1e-20) {
-	       GLfloat scale = INV_SQRTF(len);
-	       out[i][0] = tx * scale;
-	       out[i][1] = ty * scale;
-	       out[i][2] = tz * scale;
+	       GLdouble scale = 1.0 / GL_SQRT(len);
+	       out[i][0] = (GLfloat) (tx * scale);
+	       out[i][1] = (GLfloat) (ty * scale);
+	       out[i][2] = (GLfloat) (tz * scale);
 	    }
 	    else {
 	       out[i][0] = out[i][1] = out[i][2] = 0;
@@ -323,10 +323,10 @@ TAG(normalize_normals)( const GLmatrix *mat,
 	 const GLfloat x = from[0], y = from[1], z = from[2];
 	 GLdouble len = x * x + y * y + z * z;
 	 if (len > 1e-50) {
-	    len = INV_SQRTF(len);
-	    out[i][0] = x * len;
-	    out[i][1] = y * len;
-	    out[i][2] = z * len;
+	    len = 1.0 / GL_SQRT(len);
+	    out[i][0] = (GLfloat) (x * len);
+	    out[i][1] = (GLfloat) (y * len);
+	    out[i][2] = (GLfloat) (z * len);
 	 }
 	 else {
 	    out[i][0] = x;

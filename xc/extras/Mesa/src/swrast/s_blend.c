@@ -774,7 +774,7 @@ void _swrast_choose_blend_func( GLcontext *ctx )
  * pixel coordinates.
  */
 void
-_swrast_blend_span( GLcontext *ctx, const struct sw_span *span,
+_mesa_blend_span( GLcontext *ctx, const struct sw_span *span,
                   GLchan rgba[][4] )
 {
    SWcontext *swrast = SWRAST_CONTEXT(ctx);
@@ -791,14 +791,14 @@ _swrast_blend_span( GLcontext *ctx, const struct sw_span *span,
                                         span->array->x, span->array->y,
                                         framebuffer, span->array->mask );
       if (swrast->_RasterMask & ALPHABUF_BIT) {
-         _swrast_read_alpha_pixels( ctx, span->end,
+         _mesa_read_alpha_pixels( ctx, span->end,
                                   span->array->x, span->array->y,
                                   framebuffer, span->array->mask );
       }
    }
    else {
       /* horizontal run of pixels */
-      _swrast_read_rgba_span( ctx, ctx->DrawBuffer, span->end,
+      _mesa_read_rgba_span( ctx, ctx->DrawBuffer, span->end,
                             span->x, span->y, framebuffer );
    }
 
