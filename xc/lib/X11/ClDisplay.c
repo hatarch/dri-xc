@@ -65,6 +65,11 @@ XCloseDisplay (dpy)
 	    if (dpy->request != dpy->last_request_read)
 		XSync(dpy, 1);
 	}
+#ifdef XF86SMT
+	if (_X11TransSmtClient(dpy->trans_conn)) {
+	    dpy->buffer = dpy->bufptr = dpy->bufmax = NULL;
+	}
+#endif
 	_XDisconnectDisplay(dpy->trans_conn);
 	_XFreeDisplayStructure (dpy);
 	return 0;

@@ -771,6 +771,11 @@ static void OutOfMemory (dpy, setup)
     Display *dpy;
     char *setup;
 {
+#ifdef XF86SMT
+    if (_X11TransSmtClient(dpy->trans_conn)) {
+	dpy->buffer = dpy->bufptr = dpy->bufmax = NULL;
+    }
+#endif
     _XDisconnectDisplay (dpy->trans_conn);
     _XFreeDisplayStructure (dpy);
     if (setup) Xfree (setup);
