@@ -147,14 +147,10 @@ void mach64FlushVerticesLocked( mach64ContextPtr mmesa )
       }
    }
 #else
-   /*fprintf(stderr, "idx = %u, offset=0x%08x, used=%u\n", buffer->idx, buffer->address, buffer->used );*/
    /* HACK!!!  This is evil shit...
     */
    if ( mmesa->dirty ) {
       mach64EmitHwStateLocked( mmesa );
-   }
-   if ( mmesa->sarea->dirty ) {
-      mach64UploadHwStateLocked( mmesa );
    }
 
    drmMach64FlushVertexBuffer( fd, prim, buffer->idx, buffer->used, 1 );
@@ -386,99 +382,6 @@ static void mach64DDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
    if ( mask )
       _swrast_Clear( ctx, mask, all, cx, cy, cw, ch );
-}
-
-
-
-static void mach64DDPrintDirty( const char *msg, GLuint state )
-{
-   fprintf( stderr,
-	    "%s: (0x%x) %s%s%s%s%s%s%s%s%s%s%s%s\n",
-	    msg,
-	    state,
-	    (state & MACH64_UPLOAD_DST_OFF_PITCH) ? "dst_off_pitch, " : "",
-	    (state & MACH64_UPLOAD_Z_ALPHA_CNTL)  ? "z_alpha_cntl, " : "",
-	    (state & MACH64_UPLOAD_SCALE_3D_CNTL) ? "scale_3d_cntl, " : "",
-	    (state & MACH64_UPLOAD_DP_FOG_CLR)    ? "dp_fog_clr, " : "",
-	    (state & MACH64_UPLOAD_DP_WRITE_MASK) ? "dp_write_mask, " : "",
-	    (state & MACH64_UPLOAD_DP_PIX_WIDTH)  ? "dp_pix_width, " : "",
-	    (state & MACH64_UPLOAD_SETUP_CNTL)    ? "setup_cntl, " : "",
-	    (state & MACH64_UPLOAD_TEXTURE)       ? "texture, " : "",
-	    (state & MACH64_UPLOAD_MISC)          ? "misc, " : "",
-	    (state & MACH64_UPLOAD_TEX0IMAGE)     ? "tex0 image, " : "",
-	    (state & MACH64_UPLOAD_TEX1IMAGE)     ? "tex1 image, " : "",
-	    (state & MACH64_UPLOAD_CLIPRECTS)     ? "cliprects, " : "" );
-}
-
-void mach64UploadHwStateLocked( mach64ContextPtr mmesa )
-{
-   ATISAREAPrivPtr sarea = mmesa->sarea;
-   mach64_context_regs_t *regs = &(sarea->ContextState);
-
-   if ( MACH64_DEBUG & DEBUG_VERBOSE_MSG & 0) {
-      mach64DDPrintDirty( "mach64UploadHwStateLocked", sarea->dirty );
-   }
-
-   if ( sarea->dirty & MACH64_UPLOAD_MISC ) {
-      MACH64_WRITE( MACH64_DP_MIX, regs->dp_mix );
-      MACH64_WRITE( MACH64_DP_SRC, regs->dp_src );
-      MACH64_WRITE( MACH64_CLR_CMP_CNTL, regs->clr_cmp_cntl );
-      MACH64_WRITE( MACH64_GUI_TRAJ_CNTL, regs->gui_traj_cntl );
-      sarea->dirty &= ~MACH64_UPLOAD_MISC;
-   }
-
-   if ( sarea->dirty & MACH64_UPLOAD_DST_OFF_PITCH ) {
-      MACH64_WRITE( MACH64_DST_OFF_PITCH, regs->dst_off_pitch );
-      sarea->dirty &= ~MACH64_UPLOAD_DST_OFF_PITCH;
-   }
-   if ( sarea->dirty & MACH64_UPLOAD_Z_OFF_PITCH ) {
-      MACH64_WRITE( MACH64_Z_OFF_PITCH, regs->z_off_pitch );
-      sarea->dirty &= ~MACH64_UPLOAD_Z_OFF_PITCH;
-   }
-   if ( sarea->dirty & MACH64_UPLOAD_Z_ALPHA_CNTL ) {
-      MACH64_WRITE( MACH64_Z_CNTL, regs->z_cntl );
-      MACH64_WRITE( MACH64_ALPHA_TST_CNTL, regs->alpha_tst_cntl );
-      sarea->dirty &= ~MACH64_UPLOAD_Z_ALPHA_CNTL;
-   }
-   if ( sarea->dirty & MACH64_UPLOAD_SCALE_3D_CNTL ) {
-      MACH64_WRITE( MACH64_SCALE_3D_CNTL, regs->scale_3d_cntl );
-      sarea->dirty &= ~MACH64_UPLOAD_SCALE_3D_CNTL;
-   }
-   if ( sarea->dirty & MACH64_UPLOAD_DP_FOG_CLR ) {
-      MACH64_WRITE( MACH64_DP_FOG_CLR, regs->dp_fog_clr );
-      sarea->dirty &= ~MACH64_UPLOAD_DP_FOG_CLR;
-   }
-   if ( sarea->dirty & MACH64_UPLOAD_DP_WRITE_MASK ) {
-      MACH64_WRITE( MACH64_DP_WRITE_MASK, regs->dp_write_mask );
-      sarea->dirty &= ~MACH64_UPLOAD_DP_WRITE_MASK;
-   }
-   if ( sarea->dirty & MACH64_UPLOAD_DP_PIX_WIDTH ) {
-      MACH64_WRITE( MACH64_DP_PIX_WIDTH, regs->dp_pix_width );
-      sarea->dirty &= ~MACH64_UPLOAD_DP_PIX_WIDTH;
-   }
-   if ( sarea->dirty & MACH64_UPLOAD_SETUP_CNTL ) {
-      MACH64_WRITE( MACH64_SETUP_CNTL, regs->setup_cntl );
-      sarea->dirty &= ~MACH64_UPLOAD_SETUP_CNTL;
-   }
-
-   if ( sarea->dirty & MACH64_UPLOAD_TEXTURE ) {
-      GLuint offset = ((regs->tex_size_pitch & 0xf0) >> 2);
-
-      MACH64_WRITE( MACH64_TEX_SIZE_PITCH, regs->tex_size_pitch );
-      MACH64_WRITE( MACH64_TEX_CNTL, regs->tex_cntl );
-      MACH64_WRITE( MACH64_SECONDARY_TEX_OFF, regs->secondary_tex_off );
-      MACH64_WRITE( MACH64_TEX_0_OFF + offset, regs->tex_offset );
-
-      sarea->dirty &= ~MACH64_UPLOAD_TEXTURE;
-   }
-
-   if ( sarea->dirty & MACH64_UPLOAD_CLIPRECTS ) {
-      MACH64_WRITE( MACH64_SC_LEFT_RIGHT, regs->sc_left_right );
-      MACH64_WRITE( MACH64_SC_TOP_BOTTOM, regs->sc_top_bottom );
-      sarea->dirty &= ~MACH64_UPLOAD_CLIPRECTS;
-   }
-
-   sarea->dirty = 0;
 }
 
 

@@ -894,8 +894,8 @@ static void mach64DDPrintDirty( const char *msg, GLuint state )
 	    (state & MACH64_UPLOAD_DP_WRITE_MASK) ? "dp_write_mask, " : "",
 	    (state & MACH64_UPLOAD_DP_PIX_WIDTH)  ? "dp_pix_width, " : "",
 	    (state & MACH64_UPLOAD_SETUP_CNTL)    ? "setup_cntl, " : "",
-	    (state & MACH64_UPLOAD_TEXTURE)       ? "texture, " : "",
 	    (state & MACH64_UPLOAD_MISC)          ? "misc, " : "",
+	    (state & MACH64_UPLOAD_TEXTURE)       ? "texture, " : "",
 	    (state & MACH64_UPLOAD_TEX0IMAGE)     ? "tex0 image, " : "",
 	    (state & MACH64_UPLOAD_TEX1IMAGE)     ? "tex1 image, " : "",
 	    (state & MACH64_UPLOAD_CLIPRECTS)     ? "cliprects, " : "" );
