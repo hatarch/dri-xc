@@ -230,7 +230,7 @@ XMesaSwapBuffers( __DRIdrawablePrivate *driDrawPriv )
       fprintf( stderr, "%s( %p )\n", __FUNCTION__, driDrawPriv );
    }
 
-   if ( !driDrawPriv->mesaBuffer->Visual->doubleBufferMode )
+   if ( !driDrawPriv->mesaBuffer->Visual.doubleBufferMode )
       return; /* can't swap a single-buffered window */
 
    /* If the current context's drawable matches the given drawable
