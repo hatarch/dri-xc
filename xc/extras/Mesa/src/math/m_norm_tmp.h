@@ -139,13 +139,9 @@ TAG(transform_normalize_normals_no_rot)( const GLmatrix *mat,
       }
    }
    else {
-      /* scale has been snapped to 1.0 if it is close.
-       */
-      if (scale != 1.0) {
-	 m0 *= scale;
-	 m5 *= scale;
-	 m10 *= scale;
-      }
+      m0 *= scale;
+      m5 *= scale;
+      m10 *= scale;
 
       STRIDE_LOOP {
 	 GLfloat tx, ty, tz;

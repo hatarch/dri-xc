@@ -64,10 +64,11 @@ static GLboolean run_normal_stage( GLcontext *ctx,
       store->NormalTransform( &ctx->ModelView,
 			      ctx->_ModelViewInvScale,
 			      VB->NormalPtr,
-			      0,
+			      VB->NormalLengthPtr,
 			      &store->normal );
 
    VB->NormalPtr = &store->normal;
+   VB->NormalLengthPtr = 0;	/* no longer valid */
    return GL_TRUE;
 }
 

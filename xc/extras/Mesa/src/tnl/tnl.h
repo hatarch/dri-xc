@@ -60,10 +60,15 @@ _tnl_wakeup_exec( GLcontext *ctx );
 extern void
 _tnl_wakeup_save_exec( GLcontext *ctx );
 
+/* Driver configuration options:
+ */
 extern void
 _tnl_need_projected_coords( GLcontext *ctx, GLboolean flag );
 
 extern void
 _tnl_need_dlist_loopback( GLcontext *ctx, GLboolean flag );
+
+extern void
+_tnl_need_dlist_norm_lengths( GLcontext *ctx, GLboolean flag );
 
 #endif

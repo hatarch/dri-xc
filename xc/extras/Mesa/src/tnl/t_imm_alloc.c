@@ -56,6 +56,7 @@ static struct immediate *real_alloc_immediate( GLcontext *ctx )
    IM->MaterialMask = 0;
    IM->MaxTextureUnits = ctx->Const.MaxTextureUnits;
    IM->TexSize = 0;
+   IM->NormalLengthPtr = 0;
 
    IM->CopyTexSize = 0;
    IM->CopyStart = IM->Start;
@@ -95,6 +96,8 @@ static void real_free_immediate( struct immediate *IM )
    for (j = 1; j < IM->MaxTextureUnits; j++)
       ALIGN_FREE( IM->TexCoord[j] );
 
+   if (IM->NormalLengthPtr)
+      ALIGN_FREE( IM->NormalLengthPtr );
 
    ALIGN_FREE( IM );
    freed++;
