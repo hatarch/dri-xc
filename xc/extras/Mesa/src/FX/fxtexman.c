@@ -324,7 +324,7 @@ static MemRange *fxTMAddObj(fxMesaContext fxMesa,
   MemRange *range;
 
   startAddr=fxTMFindStartAddr(fxMesa, tmu, texmemsize);
-  if (startAddr<0) {
+  if (startAddr<0 || startAddr > 0xffffff00) {
     tfxTexInfo *ti=fxTMGetTexInfo(tObj);
     GrTexInfo *info = &(ti->info);
     fprintf(stderr, "  smallLodLog2 = %d\n", (int) info->smallLodLog2);
