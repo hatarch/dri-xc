@@ -43,6 +43,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon_tex.h"
 #include "radeon_tris.h"
 #include "radeon_vb.h"
+#include "radeon_vtxfmt.h"
 
 #include "swrast/swrast.h"
 #include "swrast_setup/swrast_setup.h"
@@ -359,6 +360,7 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    radeonInitSpanFuncs( ctx );
    radeonInitTextureFuncs( ctx );
    radeonInitTriFuncs( ctx );
+   radeonInitTnlModule( ctx );
    radeonInitState( rmesa );
 
    return GL_TRUE;
@@ -453,7 +455,7 @@ radeonCreateBuffer( Display *dpy,
       return GL_FALSE; /* not implemented */
    }
    else {
-      driDrawPriv->driverPrivate = (void *) 
+      driDrawPriv->driverPrivate = (void *)
          _mesa_create_framebuffer( mesaVis,
                                    GL_FALSE, /* software depth buffer? */
                                    mesaVis->stencilBits > 0,

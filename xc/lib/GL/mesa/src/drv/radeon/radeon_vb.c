@@ -48,6 +48,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon_vb.h"
 #include "radeon_ioctl.h"
 #include "radeon_state.h"
+#include "radeon_vtxfmt.h"
 
 /***********************************************************************
  *              Build render functions from dd templates               *
@@ -392,6 +393,25 @@ void radeonChooseVertexState( GLcontext *ctx )
       rmesa->vertex_size = setup_tab[ind].vertex_size;
       rmesa->vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
 
+#if 0
+      switch ( rmesa->vertex_format ) {
+      case TINY_VERTEX_FORMAT:
+	 rmesa->imm.flush_tab = radeon_flush_tab_tiny;
+	 break;
+      case NOTEX_VERTEX_FORMAT:
+	 rmesa->imm.flush_tab = radeon_flush_tab_notex;
+	 break;
+      case TEX0_VERTEX_FORMAT:
+	 rmesa->imm.flush_tab = radeon_flush_tab_tex0;
+	 break;
+      case TEX1_VERTEX_FORMAT:
+	 rmesa->imm.flush_tab = radeon_flush_tab_tex1;
+	 break;
+      default:
+	 fprintf( stderr, "this is a hack...\n" );
+	 exit( 1 );
+      }
+#endif
    }
 }
 

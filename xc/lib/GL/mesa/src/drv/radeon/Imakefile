@@ -60,7 +60,8 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		radeon_texmem.c \
 		radeon_texstate.c \
 		radeon_tris.c \
-		radeon_vb.c
+		radeon_vb.c \
+		radeon_vtxfmt.c
 
    RADEONOBJS = radeon_context.o \
 		radeon_ioctl.o \
@@ -73,7 +74,8 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		radeon_texmem.o \
 		radeon_texstate.o \
 		radeon_tris.o \
-		radeon_vb.o
+		radeon_vb.o \
+		radeon_vtxfmt.o
 
 #if !GlxUseBuiltInDRIDriver
       DRISRCS = ../../../dri/dri_mesa.c \

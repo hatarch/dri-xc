@@ -90,6 +90,13 @@ typedef void (*radeon_line_func)( radeonContextPtr,
 typedef void (*radeon_point_func)( radeonContextPtr,
 				   radeonVertex * );
 
+typedef void (*radeon_interp_func)( GLfloat t,
+				    radeonTnlVertex *O,
+				    const radeonTnlVertex *I,
+				    const radeonTnlVertex *J );
+
+typedef void (*radeon_prim_func)( GLcontext *ctx );
+typedef void (*radeon_flush_func)( GLcontext *ctx, radeonTnlVertex *v );
 
 
 struct radeon_colorbuffer_state {
@@ -99,10 +106,10 @@ struct radeon_colorbuffer_state {
 };
 
 struct radeon_current_state {
-   radeon_color_t color;
-   radeon_color_t specular;	/* RGB = secondary color, A = fog coord */
-   radeon_coord_t normal;
-   radeon_coord_t texture[RADEON_MAX_TEXTURE_UNITS];
+   GLubyte color[4];
+   GLubyte specular[4];		/* RGB = secondary color, A = fog coord */
+   GLfloat normal[4];
+   GLfloat texture[RADEON_MAX_TEXTURE_UNITS][4];
 };
 
 struct radeon_depthbuffer_state {
@@ -214,10 +221,22 @@ struct radeon_imm_vertex {
     * a lot simpler, and avoids the need to swap lots of function
     * pointers around.
     */
-   radeonTnlVertexPtr v0;
-   radeonTnlVertexPtr v1;
-   radeonTnlVertexPtr v2;
-   radeonTnlVertexPtr v3;
+   radeonTnlVertex *v0;
+   radeonTnlVertex *v1;
+   radeonTnlVertex *v2;
+   radeonTnlVertex *v3;
+
+   radeon_flush_func *flush_tab;
+
+   void (*save_vertex)( GLcontext *ctx, radeonTnlVertex *v );
+   void (*flush_vertex)( GLcontext *ctx, radeonTnlVertex *v );
+
+   radeon_interp_func interp;
+
+   GLuint prim;
+   GLuint format;
+
+   GLvertexformat vtxfmt;
 };
 
 
