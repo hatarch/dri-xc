@@ -45,8 +45,7 @@ static void mach64SetTexImages( mach64ContextPtr mmesa,
                               const struct gl_texture_object *tObj )
 {
    mach64TexObjPtr t = (mach64TexObjPtr) tObj->DriverData;
-   /*struct gl_texture_image *baseImage = tObj->Image[tObj->BaseLevel];*/
-   struct gl_texture_image *baseImage = tObj->Image[0];
+   struct gl_texture_image *baseImage = tObj->Image[tObj->BaseLevel];
    int log2Pitch, log2Height, log2Size, log2MinSize;
    int totalSize;
    int i;
@@ -177,6 +176,7 @@ static void mach64UpdateTextureEnv( GLcontext *ctx, int unit )
    GLint source = mmesa->tmu_source[unit];
    const struct gl_texture_unit *texUnit = &ctx->Texture.Unit[source];
    const struct gl_texture_object *tObj = texUnit->_Current;
+   const GLenum format = tObj->Image[tObj->BaseLevel]->Format;
    GLuint enabled;
    GLuint s = mmesa->setup.scale_3d_cntl;
 
@@ -220,7 +220,7 @@ static void mach64UpdateTextureEnv( GLcontext *ctx, int unit )
        */
       switch ( ctx->Texture.Unit[source].EnvMode ) {
       case GL_REPLACE:
-	 switch ( tObj->Image[0]->Format ) {
+	 switch ( format ) {
 	 case GL_ALPHA:
 	 case GL_LUMINANCE_ALPHA:
 	 case GL_INTENSITY:
@@ -233,7 +233,7 @@ static void mach64UpdateTextureEnv( GLcontext *ctx, int unit )
 	 }
 	 break;
       case GL_MODULATE:
-	 switch ( tObj->Image[0]->Format ) {
+	 switch ( format ) {
 	 case GL_ALPHA:
 	    FALLBACK( mmesa, MACH64_FALLBACK_TEXTURE, GL_TRUE );
 	    s |= MACH64_TEX_LIGHT_FCN_MODULATE;
@@ -257,7 +257,7 @@ static void mach64UpdateTextureEnv( GLcontext *ctx, int unit )
 	 }
 	 break;
       case GL_DECAL:
-	 switch ( tObj->Image[0]->Format ) {
+	 switch ( format ) {
 	 case GL_RGBA: 
 	    s |= MACH64_TEX_LIGHT_FCN_ALPHA_DECAL;
 	    break;
@@ -306,7 +306,7 @@ static void mach64UpdateTextureEnv( GLcontext *ctx, int unit )
       /* Set the texture composite function for multitexturing*/
       switch ( ctx->Texture.Unit[source].EnvMode ) {
       case GL_BLEND:
-	 switch ( tObj->Image[0]->Format ) {
+	 switch ( format ) {
 	 case GL_ALPHA:
 	    mmesa->setup.tex_cntl |= MACH64_COMP_COMBINE_MODULATE;
 	    break;
@@ -319,7 +319,7 @@ static void mach64UpdateTextureEnv( GLcontext *ctx, int unit )
 	 mmesa->setup.tex_cntl |= MACH64_COMP_COMBINE_MODULATE;
 	 break;
       case GL_REPLACE:
-	 switch ( tObj->Image[0]->Format ) {
+	 switch ( format ) {
 	 case GL_ALPHA:
 	    mmesa->setup.tex_cntl |= MACH64_COMP_COMBINE_MODULATE;
 	    break;
@@ -329,7 +329,7 @@ static void mach64UpdateTextureEnv( GLcontext *ctx, int unit )
 	 }
 	 break;
       case GL_DECAL:
-	 switch ( tObj->Image[0]->Format ) {
+	 switch ( format ) {
 	 case GL_ALPHA:
 	 case GL_LUMINANCE:
 	 case GL_LUMINANCE_ALPHA:
@@ -522,6 +522,9 @@ void mach64UpdateTextureState( GLcontext *ctx )
    mmesa->setup.tex_cntl	&= ~MACH64_TEXTURE_COMPOSITE;
 
    mmesa->setup.tex_size_pitch = 0x00000000;
+
+   mmesa->tmu_source[0] = 0;
+   mmesa->tmu_source[1] = 1;
 
    if (ctx->Texture._ReallyEnabled & TEXTURE0_ANY) {
       mach64UpdateTextureUnit( ctx, 0 );

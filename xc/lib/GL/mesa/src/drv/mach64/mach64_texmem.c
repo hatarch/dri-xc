@@ -332,10 +332,10 @@ static void mach64UploadSubImage( mach64ContextPtr mmesa,
    int i;
 
    /* Ensure we have a valid texture to upload */
-   if ( level != 0 )
-      return;
+   if ( ( level < 0 ) || ( level > mmesa->glCtx->Const.MaxTextureLevels ) )
+     return;
 
-   image = t->tObj->Image[0];
+   image = t->tObj->Image[level];
    if ( !image )
       return;
 
@@ -560,9 +560,9 @@ void mach64UploadTexImages( mach64ContextPtr mmesa, mach64TexObjPtr t )
    /* Upload any images that are new */
    if ( t->dirty ) {
       mach64WaitForIdleLocked( mmesa );
-      mach64UploadSubImage( mmesa, t, 0, 0, 0,
-			    t->tObj->Image[0]->Width,
-			    t->tObj->Image[0]->Height );
+      mach64UploadSubImage( mmesa, t, t->tObj->BaseLevel, 0, 0,
+			    t->tObj->Image[t->tObj->BaseLevel]->Width,
+			    t->tObj->Image[t->tObj->BaseLevel]->Height );
       mach64WaitForIdleLocked( mmesa );
 
       mmesa->setup.tex_cntl |= MACH64_TEX_CACHE_FLUSH;
