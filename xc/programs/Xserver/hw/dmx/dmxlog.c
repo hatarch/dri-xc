@@ -68,10 +68,9 @@ dmxCloseLogFile(void)
 }
 #endif
 
-void
-dmxLog(dmxLogLevel logLevel, const char *format, ...)
+static void
+dmxHeader(dmxLogLevel logLevel, DMXScreenInfo *dmxScreen, const char *note)
 {
-    va_list    args;
     const char *type = "??";
 
     switch (logLevel) {
@@ -82,19 +81,91 @@ dmxLog(dmxLogLevel logLevel, const char *format, ...)
     case dmxFatal:   type = "Fatal Error"; break;
     }
 
-    ErrorF("(%s) dmx: ", type);
+    if (dmxScreen && note) {
+        ErrorF("(%s) dmx[%s%d/%s]: ", type,
+               note, dmxScreen->index, dmxScreen->name);
+    } else {
+        ErrorF("(%s) dmx: ", type);
+    }
+}
+
+static void
+dmxMessage(dmxLogLevel logLevel, const char *format, va_list args)
+{
     if (logLevel == dmxFatal || logLevel >= dmxCurrentLogLevel) {
-        va_start(args, format);
         if (logLevel == dmxFatal) VFatalError(format, args);
         else VErrorF(format, args);
-        va_end(args);
     }
 }
 
 void
-dmxArgList(dmxLogLevel logLevel, int argc, char **argv)
+dmxLog(dmxLogLevel logLevel, const char *format, ...)
+{
+    va_list args;
+    
+    dmxHeader(logLevel, NULL, NULL);
+    va_start(args, format);
+    dmxMessage(logLevel, format, args);
+    va_end(args);
+}
+
+void
+dmxLogOutput(DMXScreenInfo *dmxScreen, const char *format, ...)
+{
+    va_list args;
+
+    dmxHeader(dmxInfo, dmxScreen, "o");
+    va_start(args, format);
+    dmxMessage(dmxInfo, format, args);
+    va_end(args);
+}
+
+void
+dmxLogInput(DMXScreenInfo *dmxScreen, const char *format, ...)
+{
+    va_list args;
+
+    dmxHeader(dmxInfo, dmxScreen, "i");
+    va_start(args, format);
+    dmxMessage(dmxInfo, format, args);
+    va_end(args);
+}
+
+void
+dmxLogArgs(dmxLogLevel logLevel, int argc, char **argv)
 {
     int i;
     for (i = 0; i < argc; i++)
         dmxLog(logLevel, "   Arg[%d] = \"%s\"\n", i, argv[i]);
+}
+
+void
+dmxLogVisual(DMXScreenInfo *dmxScreen, XVisualInfo *vi, int defaultVisual)
+{
+    const char  *class = "Unknown";
+
+    switch (vi->class) {
+    case StaticGray:  class = "StaticGray "; break;
+    case GrayScale:   class = "GrayScale  "; break;
+    case StaticColor: class = "StaticColor"; break;
+    case PseudoColor: class = "PseudoColor"; break;
+    case TrueColor:   class = "TrueColor  "; break;
+    case DirectColor: class = "DirectColor"; break;
+    }
+
+    if (dmxScreen) {
+        dmxLogOutput(dmxScreen,
+                     "0x%02x %s %2db %db/rgb %3d 0x%04x 0x%04x 0x%04x%s\n",
+                     vi->visualid, class, vi->depth, vi->bits_per_rgb,
+                     vi->colormap_size,
+                     vi->red_mask, vi->green_mask, vi->blue_mask,
+                     defaultVisual ? " *" : "");
+    } else {
+        dmxLog(dmxInfo,
+               "0x%02x %s %2db %db/rgb %3d 0x%04x 0x%04x 0x%04x%s\n",
+               vi->visualid, class, vi->depth, vi->bits_per_rgb,
+               vi->colormap_size,
+               vi->red_mask, vi->green_mask, vi->blue_mask,
+               defaultVisual ? " *" : "");
+    }
 }

@@ -112,13 +112,17 @@ typedef enum {
 extern dmxLogLevel dmxSetLogLevel(dmxLogLevel newLevel);
 extern dmxLogLevel dmxGetLogLevel(void);
 extern void dmxLog(dmxLogLevel logLevel, const char *format, ...);
-extern void dmxArgList(dmxLogLevel logLevel, int argc, char **argv);
+extern void dmxLogOutput(DMXScreenInfo *dmxScreen, const char *format, ...);
+extern void dmxLogInput(DMXScreenInfo *dmxScreen, const char *format, ...);
+extern void dmxLogArgs(dmxLogLevel logLevel, int argc, char **argv);
+extern void dmxLogVisual(DMXScreenInfo *dmxScreen, XVisualInfo *vi,
+                         int defaultVisual);
 
-extern int            dmxNumScreens;
-extern DMXScreenInfo *dmxScreens;
+extern int             dmxNumScreens;
+extern DMXScreenInfo   *dmxScreens;
 
-extern int            dmxEventMask;
-extern int            dmxInputScreen;
+extern int             dmxEventMask;
+extern int             dmxInputScreen;
 extern InputSourceType dmxInputSource;
 
 #define DEFAULT_INPUT_SOURCE InputFromBackEnd

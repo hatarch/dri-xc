@@ -50,6 +50,8 @@
 #include "dmxbepointer.h"
 #include "dmxbekeyboard.h"
 
+#include "XInput.h"
+
 static long backEndEventMask = 0;
 static CARD32 lastEventTime = 0;
 
@@ -171,7 +173,34 @@ dmxBackEndProcessInputEvents(void)
 void
 dmxBackEndInitInput(int argc, char **argv)
 {
-    DeviceIntPtr pKeyboard, pPointer;
+    DeviceIntPtr      pKeyboard, pPointer;
+    XExtensionVersion *ext;
+    XDeviceInfo       *devices;
+    int               num;
+    int               i;
+
+    dmxLog(dmxInfo, "dmxBackEndInitInput\n");
+    dmxLogArgs(dmxInfo, argc, argv);
+
+    ext = XGetExtensionVersion(dmxScreens[dmxInputScreen].display, INAME);
+    if (ext && ext != (XExtensionVersion *)NoSuchExtension) {
+        dmxLogInput(&dmxScreens[dmxInputScreen], "%s version %d.%d\n",
+                    INAME, ext->major_version, ext->minor_version);
+        devices = XListInputDevices(dmxScreens[dmxInputScreen].display, &num);
+        if (num)
+            dmxLogInput(&dmxScreens[dmxInputScreen], "Extended devices:\n");
+        for (i = 0; i < num; i++) {
+            const char *kind = "Unknown";
+            switch (devices[i].use) {
+            case IsXPointer:         kind = "XPointer";         break;
+            case IsXKeyboard:        kind = "XKeybaord";        break;
+            case IsXExtensionDevice: kind = "XExtensionDevice"; break;
+            }
+            dmxLogInput(&dmxScreens[dmxInputScreen], "  \"%s\": %s\n",
+                        devices[i].name ? devices[i].name : "<noname>", kind);
+        }
+        XFreeDeviceList(devices);
+    }
 
     pPointer = AddInputDevice(dmxPointerProc, TRUE);
     pKeyboard = AddInputDevice(dmxKeyboardProc, TRUE);

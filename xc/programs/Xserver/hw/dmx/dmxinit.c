@@ -44,19 +44,25 @@
 #include "dmxcursor.h"
 #include "dmxconsole.h"
 
-int            dmxNumScreens;
-DMXScreenInfo *dmxScreens;
+#include "dixstruct.h"
+#include "panoramiXsrv.h"
 
-char         **dmxDisplays = NULL;
-int            dmxNumDisplays = 0;
+int             dmxNumScreens;
+DMXScreenInfo   *dmxScreens;
 
-Display       *dmxConsoleDisplay = NULL;
-InputSourceType dmxInputSource = DEFAULT_INPUT_SOURCE;
-int            dmxInputScreen = 0;
-InputRec       dmxInputRec;
+char            **dmxDisplays      = NULL;
+int             dmxNumDisplays     = 0;
 
-static char   *consoleName = NULL;
-static char   *inputName = NULL;
+Display         *dmxConsoleDisplay = NULL;
+InputSourceType dmxInputSource     = DEFAULT_INPUT_SOURCE;
+int             dmxInputScreen     = 0;
+InputRec        dmxInputRec;
+
+static char     *consoleName       = NULL;
+static char     *inputName         = NULL;
+
+extern char     *ConnectionInfo;
+extern int      connBlockScreenStart;
 
 static void dmxGetScreenAttribs(DMXScreenInfo *dmxScreen)
 {
@@ -66,17 +72,23 @@ static void dmxGetScreenAttribs(DMXScreenInfo *dmxScreen)
 			 DefaultRootWindow(dmxScreen->display),
 			 &attribs);
     
-    dmxLog(dmxInfo, "%d %s %dx%d depth=%d\n",
-           dmxScreen->index,
-           dmxScreen->name,
-           attribs.width, attribs.height, attribs.depth);
+    dmxLogOutput(dmxScreen, "%dx%d depth=%d\n",
+                 attribs.width, attribs.height, attribs.depth);
     
     dmxScreen->width = attribs.width;
     dmxScreen->height = attribs.height;
-    dmxScreen->bpp = 16; /* FIXME */
     
-    if (attribs.depth != dmxScreen->bpp)
-        dmxLog(dmxWarning, "Depth mismatch, using %dbpp\n", dmxScreen->bpp);
+    dmxScreen->bpp = attribs.depth; /* FIXME: verify that this works
+                                     * always.  In particular, this will
+                                     * work well for depth=16, will fail
+                                     * because of colormap issues at
+                                     * depth 8, and will dump core at
+                                     * depth=24 because of XCreateImage.
+                                     * More work needs to be done
+                                     * here. */
+
+    if (dmxScreen->bpp != 16)
+        dmxLog(dmxWarning, "Support for depth != 16 is not complete\n");
 }
 
 static void dmxGetVisualInfo(DMXScreenInfo *dmxScreen)
@@ -85,6 +97,7 @@ static void dmxGetVisualInfo(DMXScreenInfo *dmxScreen)
     XVisualInfo visinfo;
 
     visinfo.screen = DefaultScreen(dmxScreen->display);
+                                /* FIXME: this structure isn't freed */
     dmxScreen->visuals = XGetVisualInfo(dmxScreen->display,
 					VisualScreenMask,
 					&visinfo,
@@ -97,6 +110,11 @@ static void dmxGetVisualInfo(DMXScreenInfo *dmxScreen)
     for (i = 0; i < dmxScreen->numVisuals; i++)
 	if (visinfo.visualid == dmxScreen->visuals[i].visualid)
 	    dmxScreen->defVisualIndex = i;
+
+    for (i = 0; i < dmxScreen->numVisuals; i++)
+        dmxLogVisual(dmxScreen, &dmxScreen->visuals[i],
+                     (i == dmxScreen->defVisualIndex));
+
 }
 
 static void dmxGetColormaps(DMXScreenInfo *dmxScreen)
@@ -186,6 +204,40 @@ static void dmxDisplayClose(DMXScreenInfo *dmxScreen)
     XCloseDisplay(dmxScreen->display);
 }
 
+static void dmxConnectionBlockCallback(void)
+{
+    xWindowRoot *root   = (xWindowRoot *)(ConnectionInfo+connBlockScreenStart);
+    int         offset  = connBlockScreenStart + sizeof(xWindowRoot);
+    int         i;
+    
+    for (i = 0; i < root->nDepths; i++) {
+        xDepth      *depth  = (xDepth *)(ConnectionInfo + offset);
+        int         voffset = offset + sizeof(xDepth);
+        xVisualType *visual = (xVisualType *)(ConnectionInfo + voffset);
+        int         j;
+        
+        dmxLog(dmxInfo, "%d visuals at depth %d\n",
+               depth->nVisuals, depth->depth);
+        for (j = 0; j < depth->nVisuals; j++, visual++) {
+            XVisualInfo vi;
+            
+            vi.visual        = NULL;
+            vi.visualid      = visual->visualID;
+            vi.screen        = 0;
+            vi.depth         = depth->depth;
+            vi.class         = visual->class;
+            vi.red_mask      = visual->redMask;
+            vi.green_mask    = visual->greenMask;
+            vi.blue_mask     = visual->blueMask;
+            vi.colormap_size = visual->colormapEntries;
+            vi.bits_per_rgb  = visual->bitsPerRGB;
+            dmxLogVisual(NULL, &vi, 0);
+        }
+        offset = voffset + depth->nVisuals * sizeof(xVisualType);
+    }
+}
+
+
 void InitOutput(ScreenInfo *pScreenInfo, int argc, char *argv[])
 {
     int i;
@@ -215,6 +267,13 @@ void InitOutput(ScreenInfo *pScreenInfo, int argc, char *argv[])
 	dmxScreens[i].name = dmxDisplays[i];
 	dmxDisplayInit(pScreenInfo, &dmxScreens[i], argc, argv);
     }
+
+    /* Register a Xinerama callback which will run from within
+     * PanoramiXCreateConnection Block.  We can use the callback to
+     * determine if Xinerama is loaded and to check the visuals
+     * determined by PanoramiXConsolidate. */
+    XineramaRegisterConnectionBlockCallback(dmxConnectionBlockCallback);
+
 
     /* Since we only have a single screen thus far, we only need to set
        the pixmap formats to match that screen. */
