@@ -247,7 +247,6 @@ TDFXDoWakeupHandler(int screenNum, pointer wakeupData, unsigned long result,
   ScreenPtr pScreen = screenInfo.screens[screenNum];
   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
 
-  fprintf(stderr, "Wakeup\n");
   TDFXNeedSync(pScrn);
 }
 
@@ -259,7 +258,6 @@ TDFXDoBlockHandler(int screenNum, pointer blockData, pointer pTimeout,
   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
 
   TDFXCheckSync(pScrn);
-  fprintf(stderr, "Block\n");
 }
 
 Bool TDFXDRIScreenInit(ScreenPtr pScreen)

@@ -87,7 +87,6 @@ TDFXFirstSync(ScrnInfoPtr pScrn) {
 
   if (!pTDFX->syncDone) {
     if (pTDFX->directRenderingEnabled) {
-      fprintf(stderr, "Lock\n");
       DRILock(screenInfo.screens[pScrn->scrnIndex], 0);
       TDFXSwapContextPrivate(screenInfo.screens[pScrn->scrnIndex]);
     }
@@ -106,7 +105,6 @@ TDFXCheckSync(ScrnInfoPtr pScrn) {
     if (pTDFX->directRenderingEnabled) {
       TDFXLostContext(screenInfo.screens[pScrn->scrnIndex]);
       DRIUnlock(screenInfo.screens[pScrn->scrnIndex]);
-      fprintf(stderr, "Unlock\n");
     }
   }
 }
