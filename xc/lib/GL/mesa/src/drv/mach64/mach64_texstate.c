@@ -71,6 +71,9 @@ static void mach64SetTexImages( mach64ContextPtr mmesa,
       t->textureFormat = MACH64_DATATYPE_ARGB1555;
       break;
    case MESA_FORMAT_RGB332:
+      t->textureFormat = MACH64_DATATYPE_RGB332;
+      break;
+   case MESA_FORMAT_RGB888:
       t->textureFormat = MACH64_DATATYPE_RGB8;
       break;
    case MESA_FORMAT_CI8:

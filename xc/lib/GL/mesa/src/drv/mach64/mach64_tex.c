@@ -161,16 +161,25 @@ mach64ChooseTextureFormat( GLcontext *ctx, GLint internalFormat,
    case 4:
    case GL_RGBA:
    case GL_RGBA2:
-   case GL_RGB5_A1:
-   case GL_RGBA8:
-   case GL_RGB10_A2:
-   case GL_RGBA12:
-   case GL_RGBA16:
       if (mmesa->mach64Screen->cpp == 4)
          return &_mesa_texformat_argb8888;
       else
          return &_mesa_texformat_argb4444;
+
+   case GL_RGB5_A1:
+      if (mmesa->mach64Screen->cpp == 4)
+         return &_mesa_texformat_argb8888;
+      else
+         return &_mesa_texformat_argb1555;
+
+   case GL_RGBA8:
+   case GL_RGB10_A2:
+   case GL_RGBA12:
+   case GL_RGBA16:
    case GL_RGBA4:
+      if (mmesa->mach64Screen->cpp == 4)
+         return &_mesa_texformat_argb8888;
+      else
          return &_mesa_texformat_argb4444;
 
    case 3:
@@ -199,7 +208,6 @@ mach64ChooseTextureFormat( GLcontext *ctx, GLint internalFormat,
          return &_mesa_texformat_argb1555;
 
    case GL_INTENSITY4:
-      return &_mesa_texformat_argb4444;
    case GL_INTENSITY:
    case GL_INTENSITY8:
    case GL_INTENSITY12:
