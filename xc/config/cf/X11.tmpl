@@ -5,7 +5,7 @@ XCOMM
 XCOMM
 XCOMM
 XCOMM
-XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.125 2001/08/17 22:08:09 tsi Exp $
+XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.141 2002/01/15 22:55:26 herrb Exp $
 
 /***************************************************************************
  *                                                                         *
@@ -41,7 +41,7 @@ XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.125 2001/08/17 22:08:09 tsi Exp $
 
 /* X.Org release string */
 #ifndef XOrgReleaseString
-#define XOrgReleaseString	Release 6.5
+#define XOrgReleaseString	Release 6.6
 #endif
 
 #ifndef XOrgManNameString
@@ -66,7 +66,7 @@ VENDORMANNAME = XVendorManNameString
 VENDORMANVERSION = XVendorManVersionString
 
 #ifndef VendorManDefs
-#define VendorManDefs -D__vendorversion__='"$(VENDORMANVERSION)" "$(VENDORMANNAME)"'
+#define VendorManDefs -D__vendorversion__="$(VENDORMANVERSION) $(VENDORMANNAME)"
 #endif
 
 /*
@@ -91,7 +91,7 @@ VENDORMANVERSION = XVendorManVersionString
 #define BuildLibraries		(!BuildServersOnly || BuildClients)
 #endif
 #ifndef BuildLibrariesForXServers
-#define BuildLibrariesForXservers	BuildServer
+#define BuildLibrariesForXServers	BuildServer
 #endif
 #ifndef BuildFontServer
 #define BuildFontServer		YES
@@ -135,9 +135,12 @@ VENDORMANVERSION = XVendorManVersionString
 #ifndef BuildCIDFonts
 #define BuildCIDFonts		YES
 #endif
+#ifndef BuildTrueTypeFonts
+#define BuildTrueTypeFonts	YES
+#endif
 /* Not used now */
 #ifndef BuildLatin2Fonts
-#define BuildLatin2Fonts	YES
+#define BuildLatin2Fonts	NO
 #endif
 #ifndef BuildCyrillicFonts
 #define BuildCyrillicFonts	YES
@@ -237,6 +240,9 @@ VENDORMANVERSION = XVendorManVersionString
 #endif
 #ifndef BuildX11Lib
 #define BuildX11Lib		(BuildLibraries || (BuildLibrariesForXServers && XnestServer))
+#endif
+#ifndef BuildLoadableXlibI18n
+#define BuildLoadableXlibI18n	(HasDlopen && SharedLibX11)
 #endif
 #ifndef BuildXextLib
 #define BuildXextLib		(BuildLibraries || (BuildLibrariesForXServers && XnestServer))
@@ -359,6 +365,13 @@ VENDORMANVERSION = XVendorManVersionString
 #ifndef BuildXKBfilelib
 #define BuildXKBfilelib		(BuildXKB && !BuildServersOnly)
 #endif
+#ifndef BuildXTrap
+#define BuildXTrap		YES
+#endif
+#ifndef BuildXTrapLibrary
+#define BuildXTrapLibrary	(BuildXTrap && !BuildServersOnly)
+#endif
+
 	/*
 	 * WARNING: Setting UseXKBInClients to YES cause incompatibilities
 	 *          between many clients (such as xterm) and pre-XKB shared
@@ -450,8 +463,23 @@ VENDORMANVERSION = XVendorManVersionString
 #ifndef BuildXvLibrary
 #define BuildXvLibrary		(BuildXvExt && !BuildServersOnly)
 #endif
+#ifndef BuildXvMCExt
+#define BuildXvMCExt		NO
+#endif
+#ifndef BuildXvMCLibrary
+#define BuildXvMCLibrary	(BuildXvMCExt && !BuildServersOnly)
+#endif
 #ifndef BuildGlxExt
 #define BuildGlxExt		NO
+#else
+#if     BuildGlxExt && !defined(XFree86Version)
+#undef  BuildXF86DRI
+#undef  BuildXF86DRM
+#undef  BuildXF86DRIDriverSupport
+#define BuildXF86DRI			NO
+#define BuildXF86DRM			NO
+#define BuildXF86DRIDriverSupport	NO
+#endif
 #endif
 #ifndef BuildGLXLibrary
 #define BuildGLXLibrary		(BuildGlxExt && !BuildServersOnly)
@@ -712,6 +740,13 @@ FCHOWN_DEFINES = -DHAS_FCHOWN
 #define XTestDefines /**/
 #endif
 #endif
+#ifndef XTrapDefines
+#if BuildXTrap
+#define XTrapDefines -DXTRAP
+#else
+#define XTrapDefines /**/
+#endif
+#endif
 #ifndef XSyncDefines
 #if BuildSyncExt
 #define XSyncDefines -DXSYNC
@@ -897,6 +932,14 @@ FCHOWN_DEFINES = -DHAS_FCHOWN
 #endif
 #endif
 
+#ifndef XvMCExtensionDefines
+#if BuildXvMCExt
+#define XvMCExtensionDefines -DXVMC
+#else
+#define XvMCExtensionDefines /**/
+#endif
+#endif
+
 #ifndef RECORDDefines
 #if BuildRECORD
 #define RECORDDefines -DXRECORD
@@ -985,11 +1028,11 @@ FCHOWN_DEFINES = -DHAS_FCHOWN
 #endif
 #ifndef BaseExtensionDefines
 #define BaseExtensionDefines \
-	MultibufferDefines MITMiscDefines XTestDefines XSyncDefines \
-	XCMiscDefines RECORDDefines \
+	MultibufferDefines MITMiscDefines XTestDefines XTrapDefines \
+	XSyncDefines XCMiscDefines RECORDDefines \
 	PexDefines ShmDefines XieDefines BigReqDefines VidModeExtensionDefines \
 	XF86MiscExtensionDefines DBEDefines DPMSDefines EVIDefines \
-	ScreenSaverExtensionDefines XvExtensionDefines \
+	ScreenSaverExtensionDefines XvExtensionDefines XvMCExtensionDefines \
 	GlxDefines FontCacheExtensionDefines SiteExtensionDefines
 #endif
 #define ExtensionDefines BaseExtensionDefines ExtensionOSDefines
@@ -1542,7 +1585,7 @@ ProjectUnsharedLibReferences(XONLY,X11,$(XLIBSRC),XBuildLibDir)
    XTHRSTUBLIBSRC = $(LIBSRC)/XThrStub
 #if SharedLibXThrStub
 #ifndef SharedXThrStubRev
-#define SharedXThrStubRev 6.0
+#define SharedXThrStubRev 6.1
 #endif
 SharedLibReferences(XTHRSTUB,XThrStub,$(XTHRSTUBLIBSRC),SOXTHRSTUBREV,SharedXThrStubRev)
 #else
@@ -1637,6 +1680,21 @@ ProjectUnsharedLibReferences(XTHRSTUB,XThrStub,$(XTHRSTUBSRC),XBuildLibDir)
 #endif
 #ifndef ProfileLibXv
 #define ProfileLibXv		NO
+#endif
+#endif
+
+#if BuildXvMCLibrary
+#ifndef SharedLibXvMC
+#define SharedLibXvMC		NO
+#endif
+#ifndef NormalLibXvMC
+#define NormalLibXvMC		YES
+#endif
+#ifndef DebugLibXvMC
+#define DebugLibXvMC		NO
+#endif
+#ifndef ProfileLibXvMC
+#define ProfileLibXvMC		NO
 #endif
 #endif
 
@@ -1887,6 +1945,17 @@ SharedLibReferences(XV,Xv,$(XVLIBSRC),SOXVREV,SharedXvRev)
 ProjectUnsharedLibReferences(XV,Xv,$(XVLIBSRC),XBuildLibDir)
 #endif
 
+
+    XVMCLIBSRC = $(LIBSRC)/XvMC
+#if SharedLibXvMC
+#ifndef SharedXvMCRev
+#define SharedXvMCRev 1.0
+#endif
+SharedLibReferences(XVMC,XvMC,$(XVMCLIBSRC),SOXVMCREV,SharedXvMCRev)
+#else
+ProjectUnsharedLibReferences(XVMC,XvMC,$(XVMCLIBSRC),XBuildLibDir)
+#endif
+
     XINERAMALIBSRC = $(LIBSRC)/Xinerama
 #if SharedLibXinerama
 #ifndef SharedXineramaRev
@@ -1959,7 +2028,7 @@ ProjectUnsharedLibReferences(GLW,GLw,$(GLWIDGETSRC),XBuildLibDir)
     XRENDERLIBSRC = $(LIBSRC)/Xrender
 #if SharedLibXrender
 #ifndef SharedXrenderRev
-#define SharedXrenderRev 1.0
+#define SharedXrenderRev 1.1
 #endif
 SharedLibReferences(XRENDER,Xrender,$(XRENDERLIBSRC),SOXRENDERREV,SharedXrenderRev)
 #else
@@ -2018,7 +2087,11 @@ ProjectUnsharedLibReferences(XFONTCACHE,Xfontcache,$(XFONTCACHELIBSRC),XBuildLib
 #endif
 SharedLibReferences(XAUTH,Xau,$(XAUTHSRC),SOXAUTHREV,SharedXauRev)
 #else
+#if BuildXauLib || UseInstalled
 ProjectUnsharedLibReferences(XAUTH,Xau,$(XAUTHSRC),XBuildLibDir)
+#else
+ProjectUnsharedLibReferences(XAUTH,Xau,$(XAUTHSRC),$(USRLIBDIR))
+#endif
 #endif
 
 #ifndef SharedLibXdmcp
@@ -2040,7 +2113,11 @@ ProjectUnsharedLibReferences(XAUTH,Xau,$(XAUTHSRC),XBuildLibDir)
 #endif
 SharedLibReferences(XDMCP,Xdmcp,$(XDMCPLIBSRC),SOXDMCPREV,SharedXdmcpRev)
 #else
+#if BuildXdmcpLib || UseInstalled
 ProjectUnsharedLibReferences(XDMCP,Xdmcp,$(XDMCPLIBSRC),XBuildLibDir)
+#else
+ProjectUnsharedLibReferences(XDMCP,Xdmcp,$(XDMCPLIBSRC),$(USRLIBDIR))
+#endif
 #endif
 
 #ifndef SharedLibXmu
@@ -2457,7 +2534,7 @@ ProjectUnsharedLibReferences(FONTSTUB,fntstubs,$(FONTSUBLIBSRC),XBuildLibDir)
 #define SharedLibFontEnc	NO
 #endif
 #ifndef NormalLibFontEnc
-#define NormalLibFontEnc (!SharedLibFont | ForceNormalLib)
+#define NormalLibFontEnc (!SharedLibFontEnc | ForceNormalLib)
 #endif
 #ifndef DebugLibFontEnc
 #define DebugLibFontEnc		NO	/* debugged fontenc library */
@@ -2510,9 +2587,19 @@ ProjectUnsharedLibReferences(XPM,Xpm,$(XPMLIBSRC),XBuildLibDir)
 #define ProfileLibFreetype2		NO
 #endif
           FREETYPE2LIBSRC = $(LIBSRC)/freetype2
+
+/* FreeType 2.0.6, version_info 8:0:2 */
+#ifndef Freetype2Version
+#define Freetype2Version 8.0.2
+#endif
+
 #if SharedLibFreetype2
 #ifndef SharedFreetype2Rev
-#define SharedFreetype2Rev 6.0
+#if LibtoolMinorVersions
+#define SharedFreetype2Rev 6.2
+#else
+#define SharedFreetype2Rev 8.0
+#endif
 #endif
 SharedLibReferences(FREETYPE2,freetype,$(FREETYPE2LIBSRC),SOFREETYPE2REV,SharedFreetype2Rev)
 #else
@@ -2620,7 +2707,11 @@ ProjectUnsharedLibReferences(XKBFILE,xkbfile,$(XKBFILELIBSRC),XBuildLibDir)
      XKBCOMPCMD = $(BINDIR)/XkbComp
 #else
      XKBCOMPSRC = $(PROGRAMSRC)/XkbComp
+#if CrossCompiling
+     XKBCOMPCMD = $(PROGRAMSRC)/XkbComp/cross/XkbComp
+#else
      XKBCOMPCMD = $(CLIENTENVSETUP) $(PRELOADSETUP) $(XBUILDBINDIR)/XkbComp
+#endif
 #endif
 #else /* !BuildXKBlib */
 #ifndef XkbClientDepLibs
@@ -2645,6 +2736,28 @@ ProjectUnsharedLibReferences(XKBUI,xkbui,$(XKBUILIBSRC),XBuildLibDir)
 #endif
 #ifndef XawClientLibs
 #define XawClientLibs $(XAWLIB) $(XMULIB) $(XTOOLLIB) $(XPMLIB) $(XLIB)
+#endif
+
+#ifndef SharedLibXTrap
+#define SharedLibXTrap HasSharedLibraries
+#endif
+#ifndef NormalLibXTrap
+#define NormalLibXTrap (!SharedLibXTrap | ForceNormalLib)
+#endif
+#ifndef DebugLibXTrap
+#define DebugLibXTrap		NO	/* debugged XTrap library */
+#endif
+#ifndef ProfileLibXTrap
+#define ProfileLibXTrap		NO	/* profiled XTrap library */
+#endif
+        XTRAPLIBSRC = $(LIBSRC)/XTrap
+#if SharedLibXTrap
+#ifndef SharedXTrapRev
+#define SharedXTrapRev 6.4
+#endif
+SharedLibReferences(XTRAP,XTrap,$(XTRAPLIBSRC),SOXTRAPREV,SharedXTrapRev)
+#else
+ProjectUnsharedLibReferences(XTRAP,XTrap,$(XTRAPLIBSRC),XBuildLibDir)
 #endif
 
 #ifndef NeedDefaultDepLibs
