@@ -90,7 +90,7 @@ GLINTInitVisualConfigs(ScreenPtr pScreen)
     case 32:
 	/* if(pGlint->Overlay): differentiate overlays when we support
 	   either alpha buffer or 3D rendering in Overlay */
-	numConfigs = 5;
+	numConfigs = 4;
 
 	if (!(pConfigs = (__GLXvisualConfig *)xnfcalloc(
 					    sizeof(__GLXvisualConfig),
@@ -245,6 +245,7 @@ GLINTInitVisualConfigs(ScreenPtr pScreen)
 	pConfigs[3].transparentIndex = 0;
 	pGlintConfigs[3].index = 3;
 
+#if 0
 	/* config 4: db=TRUE, depth=16, stencil=8, conformant (a lie) */ 
 	pConfigs[4].vid              = -1;
 	pConfigs[4].class            = -1;
@@ -276,6 +277,7 @@ GLINTInitVisualConfigs(ScreenPtr pScreen)
 	pConfigs[4].transparentAlpha = 0;
 	pConfigs[4].transparentIndex = 0;
 	pGlintConfigs[4].index = 4;
+#endif
 
 	break;
     }
