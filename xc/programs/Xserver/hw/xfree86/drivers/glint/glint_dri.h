@@ -32,7 +32,8 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  *   Jens Owen <jens@precisioninsight.com>
  *
  */
-
+#include <xf86drm.h>
+#include <xf86drmGlint.h>
 /* 
  * Glint specific record passed back to client driver 
  * via DRIGetDeviceInfo request
