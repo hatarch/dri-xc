@@ -51,7 +51,7 @@ extern void radeonTclFallback( GLcontext *ctx, GLuint bit, GLboolean mode );
 #define RADEON_TCL_FALLBACK_TEXGEN_2          0x40 /* texgen, unit 2 */
 #define RADEON_TCL_FALLBACK_TCL_DISABLE       0x80 /* user disable */
 
-#define RADEON_MAX_TCL_VERTSIZE (15*4/15) /* xyzw/rgba/spec/stq0/stq1/n0 */
+#define RADEON_MAX_TCL_VERTSIZE (15*4) /* xyzw/rgba/spec/stq0/stq1/n0 */
 
 #define TCL_FALLBACK( ctx, bit, mode )	radeonTclFallback( ctx, bit, mode )
 

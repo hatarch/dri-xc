@@ -428,8 +428,6 @@ static void radeonWrapRunPipeline( GLcontext *ctx )
       radeonValidateState( ctx );
 
    if (tnl->vb.Material) {
-/*        if (tnl->vb.Count) */
-/*  	 fprintf(stderr, "Material + Vert: %d\n", tnl->vb.Count); */
       TCL_FALLBACK( ctx, RADEON_TCL_FALLBACK_MATERIAL, GL_TRUE );
    }
 
@@ -456,14 +454,6 @@ static void radeonRasterPrimitive( GLcontext *ctx, GLuint hwprim )
    if (rmesa->hw_primitive != hwprim) {
       RADEON_NEWPRIM( rmesa );
       rmesa->hw_primitive = hwprim;
-   }
-
-   se_cntl = rmesa->hw.set.cmd[SET_SE_CNTL];
-   se_cntl |= RADEON_FLAT_SHADE_VTX_LAST;
-
-   if (se_cntl != rmesa->hw.set.cmd[SET_SE_CNTL]) {
-      RADEON_STATECHANGE( rmesa, set );
-      rmesa->hw.set.cmd[SET_SE_CNTL] = se_cntl;
    }
 }
 
@@ -531,7 +521,7 @@ void radeonFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 	 _tnl_need_projected_coords( ctx, GL_TRUE );
 	 rmesa->RenderIndex = ~0;
          if (rmesa->debugFallbacks) {
-            fprintf(stderr, "Radeon begin software fallback: 0x%x %s\n",
+            fprintf(stderr, "Radeon begin rasterization fallback: 0x%x %s\n",
                     bit, getFallbackString(bit));
          }
       }
@@ -548,14 +538,14 @@ void radeonFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 	 tnl->Driver.Render.ResetLineStipple = radeonResetLineStipple;
 	 TCL_FALLBACK( ctx, RADEON_TCL_FALLBACK_RASTER, GL_FALSE );
 	 if (0) {
-	    /* These are already done when rmesa->TclFallback goes
-	     * to zero, above.
+	    /* These are already done if rmesa->TclFallback goes to
+	     * zero above.  
 	     */
 	    radeonChooseVertexState( ctx );
 	    radeonChooseRenderState( ctx );
 	 }
          if (rmesa->debugFallbacks) {
-            fprintf(stderr, "Radeon end software fallback: 0x%x %s\n",
+            fprintf(stderr, "Radeon end rasterization fallback: 0x%x %s\n",
                     bit, getFallbackString(bit));
          }
       }

@@ -1174,7 +1174,7 @@ static GLboolean radeon_validate_texgen( GLcontext *ctx, GLuint unit )
 	    texUnit->GenModeS != texUnit->GenModeT) {
       /* Mixed modes, fallback:
        */
-      fprintf(stderr, "fallback mixed texgen\n");
+/*        fprintf(stderr, "fallback mixed texgen\n"); */
       return GL_FALSE;
    }
    else
@@ -1209,12 +1209,12 @@ static GLboolean radeon_validate_texgen( GLcontext *ctx, GLuint unit )
    default:
       /* Unsupported mode, fallback:
        */
-      fprintf(stderr, "fallback unsupported\n");
+      /*  fprintf(stderr, "fallback unsupported texgen\n"); */
       return GL_FALSE;
    }
 
-   fprintf(stderr, "%s unit %d texgenEnabled %x\n", __FUNCTION__,
-	   unit, rmesa->TexGenEnabled);
+/*     fprintf(stderr, "%s unit %d texgenEnabled %x\n", __FUNCTION__, */
+/*  	   unit, rmesa->TexGenEnabled); */
    return GL_TRUE;
 }
 
@@ -1299,6 +1299,11 @@ static GLboolean radeonUpdateTextureUnit( GLcontext *ctx, int unit )
 
       RADEON_STATECHANGE( rmesa, tcl );
       rmesa->hw.tcl.cmd[TCL_OUTPUT_VTXFMT] &= ~(RADEON_TCL_VTX_ST0 << unit);
+
+      if (rmesa->TclFallback & (RADEON_TCL_FALLBACK_TEXGEN_0<<unit)) {
+	 TCL_FALLBACK( ctx, (RADEON_TCL_FALLBACK_TEXGEN_0<<unit), GL_FALSE);
+	 rmesa->recheck_texgen[unit] = GL_TRUE;
+      }
    }
 
    return GL_TRUE;

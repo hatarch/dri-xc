@@ -62,46 +62,10 @@ static void emit_state( radeonContextPtr rmesa )
 {
    struct radeon_state_atom *state, *tmp;
 
-   foreach_s( state, tmp, &(rmesa->hw.dirty) ) {
-      char *dest = radeonAllocCmdBuf( rmesa, state->cmd_size * 4, __FUNCTION__);
-      memcpy( dest, state->cmd, state->cmd_size * 4);
-      move_to_head( &(rmesa->hw.clean), state );
-/*        fprintf(stderr, "emit %s/%d at %p\n", state->name, state->cmd_size, dest); */
-/*        if (state == &rmesa->hw.mat[0]) print_state_atom( state ); */
-/*        print_state_atom( state );  */
-   }
-}
-
-
-void radeonEmitPrim( radeonContextPtr rmesa )
-{
-   char *dest;
-   drmRadeonCmdHeader *cmd;
-   drmRadeonPrim *prim;
-   GLuint low, last_prim, num_verts;
-   
-/*     fprintf(stderr, "%s\n", __FUNCTION__); */
-
-
-   /* Need to do this to prevent recursion:
-    */
-   low = rmesa->dma.low;
-   last_prim = rmesa->dma.last_prim;
-   num_verts = rmesa->dma.num_verts;
-   rmesa->dma.low = (rmesa->dma.low + 0x7) & ~0x7;  /* alignment */
-   rmesa->dma.last_prim = rmesa->dma.low;
-   rmesa->dma.num_verts = 0;
-
-   /* bogus:
+   /* Somewhat overkill:
     */
    if (rmesa->lost_context) {
-/*        fprintf(stderr, "%s - lost context\n", __FUNCTION__); */
-#if 0
-      struct radeon_state_atom *a, *tmp;
-      foreach_s( a, tmp, &(rmesa->hw.clean) ) {
-	 move_to_tail(&(rmesa->hw.dirty), a );
-      }
-#endif
+/*        fprintf(stderr, "%s - lost context\n", __FUNCTION__);  */
       move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.ctx) );
       move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.set) );
       move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.lin) );
@@ -137,21 +101,37 @@ void radeonEmitPrim( radeonContextPtr rmesa )
       move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.ucp[3]) );
       move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.ucp[4]) );
       move_to_tail(&(rmesa->hw.dirty), &(rmesa->hw.ucp[5]) );
-
       rmesa->lost_context = 0;
-
    }
 
-   if (!is_empty_list(&(rmesa->hw.dirty))) {
-      emit_state( rmesa );
+   foreach_s( state, tmp, &(rmesa->hw.dirty) ) {
+      char *dest = radeonAllocCmdBuf( rmesa, state->cmd_size * 4, __FUNCTION__);
+      memcpy( dest, state->cmd, state->cmd_size * 4);
+      move_to_head( &(rmesa->hw.clean), state );
    }
+}
+
+
+void radeonEmitCurrentPrim( radeonContextPtr rmesa )
+{
+   char *dest;
+   drmRadeonCmdHeader *cmd;
+   drmRadeonPrim *prim;
+   GLuint low, last_prim, num_verts;
    
-   if (rmesa->store.primnr++ == 0) {
-      /* Make sure we keep a copy of the initial state???
-       *    --> Copy state only as it is changed???
-       */
-/*        save_initial_state(); */
-   }
+/*     fprintf(stderr, "%s\n", __FUNCTION__); */
+
+
+   /* Need to do this to prevent recursion:
+    */
+   low = rmesa->dma.low;
+   last_prim = rmesa->dma.last_prim;
+   num_verts = rmesa->dma.num_verts;
+   rmesa->dma.low = (rmesa->dma.low + 0x7) & ~0x7;  /* alignment */
+   rmesa->dma.last_prim = rmesa->dma.low;
+   rmesa->dma.num_verts = 0;
+
+   emit_state( rmesa );
    
    dest = radeonAllocCmdBuf( rmesa, sizeof(*cmd) + sizeof(*prim), 
 			     __FUNCTION__ );
@@ -169,23 +149,73 @@ void radeonEmitPrim( radeonContextPtr rmesa )
    prim->finish = low;
    prim->vc_format = rmesa->vertex_format;
 
-   if (rmesa->hw_primitive & RADEON_CP_VC_CNTL_PRIM_WALK_IND)
+   if (rmesa->hw_primitive & RADEON_CP_VC_CNTL_PRIM_WALK_IND) {
       prim->numverts = (rmesa->dma.indexed_verts.start - 
 			rmesa->dma.area_start) / 64;
-   else
+   }
+   else {
       prim->numverts = num_verts;
+   }
+
+/*        fprintf(stderr, "%s: hwprim 0x%x vfmt 0x%x %d..%d %d verts stateidx %x\n", */
+/*  	      __FUNCTION__, */
+/*  	      prim->prim, */
+/*  	      prim->vc_format, */
+/*  	      prim->start, */
+/*  	      prim->finish, */
+/*  	      prim->numverts, */
+/*  	      prim->stateidx); */
+
+}
 
 
-/*     fprintf(stderr, "emit_prim: hwprim 0x%x vfmt 0x%x %d..%d %d verts stateidx %x\n", */
+
+/* Fire a section of the retained (indexed_verts) buffer as a regular
+ * primtive.  
+ */
+void radeonEmitArrayPrim( radeonContextPtr rmesa,
+			  GLuint bufidx,
+			  GLuint hwprim,
+			  GLuint start, 
+			  GLuint finish, 
+			  GLuint numverts )
+{
+   char *dest;
+   drmRadeonCmdHeader *cmd;
+   drmRadeonPrim *prim;
+   
+/*     fprintf(stderr, "%s\n", __FUNCTION__); */
+
+   RADEON_NEWPRIM(rmesa);
+   emit_state( rmesa );
+   
+   dest = radeonAllocCmdBuf( rmesa, sizeof(*cmd) + sizeof(*prim), 
+			     __FUNCTION__ );
+
+   cmd = (drmRadeonCmdHeader *)dest;
+   cmd->primitive.cmd_type = RADEON_CMD_PRIMITIVE;
+   cmd->primitive.buf_idx = bufidx;
+   dest += sizeof(*cmd);
+   
+   prim = (drmRadeonPrim *)dest;
+   prim->stateidx = 0xFF;		/* unused */
+   prim->prim = hwprim;
+   prim->start = start;
+   prim->finish = finish;
+   prim->vc_format = rmesa->vertex_format;
+   prim->numverts = numverts;
+
+   assert(!(rmesa->hw_primitive & RADEON_CP_VC_CNTL_PRIM_WALK_IND));
+
+/*     fprintf(stderr, "%s: hwprim 0x%x vfmt 0x%x %d..%d %d verts stateidx %x\n", */
+/*  	   __FUNCTION__, */
 /*  	   prim->prim, */
 /*  	   prim->vc_format, */
 /*  	   prim->start, */
 /*  	   prim->finish, */
 /*  	   prim->numverts, */
 /*  	   prim->stateidx); */
-
 }
-
 
 /* Note: does not emit any commands to avoid recursion on
  * radeonAllocCmdBuf.
@@ -195,11 +225,6 @@ void radeonFlushCmdBuf( radeonContextPtr rmesa )
 /*     fprintf(stderr, "%s\n", __FUNCTION__); */
 
    LOCK_HARDWARE( rmesa );
-
-   
-   if (rmesa->lost_context) {
-/*  	 emit_initial_state( rmesa ); */
-   }
 
    if (rmesa->state.scissor.enabled) 
       drmRadeonCmdBuffer( rmesa->dri.fd, 
@@ -219,6 +244,7 @@ void radeonFlushCmdBuf( radeonContextPtr rmesa )
    rmesa->store.statenr = 0;
    rmesa->store.cmd_used = 0;
    rmesa->dma.nr_released_bufs = 0;
+   rmesa->lost_context = 1;	
 
    UNLOCK_HARDWARE( rmesa );
 }
@@ -241,7 +267,7 @@ void radeonRefillCurrentDmaRegion( radeonContextPtr rmesa )
 /*     fprintf(stderr, "%s\n", __FUNCTION__);  */
 
    if (rmesa->dma.low != rmesa->dma.last_prim)
-      radeonEmitPrim( rmesa );
+      radeonEmitCurrentPrim( rmesa );
 
    if (rmesa->dma.current.buf)
       radeonReleaseDmaRegion( rmesa, &rmesa->dma.current );
@@ -313,7 +339,7 @@ void radeonAllocDmaRegion( radeonContextPtr rmesa,
 			   int alignment )
 {
    if (rmesa->dma.low != rmesa->dma.last_prim)
-      radeonEmitPrim( rmesa );
+      radeonEmitCurrentPrim( rmesa );
 
    if (region->buf)
       radeonReleaseDmaRegion( rmesa, region );
@@ -322,10 +348,15 @@ void radeonAllocDmaRegion( radeonContextPtr rmesa,
    rmesa->dma.low = (rmesa->dma.low + alignment) & ~alignment;
    rmesa->dma.last_prim = rmesa->dma.low;
 
-   region->start = radeonAllocDmaLow( rmesa, bytes, __FUNCTION__ );
+   if ( rmesa->dma.low + bytes > rmesa->dma.high ) 
+      radeonRefillCurrentDmaRegion( rmesa );
+
+   region->start = rmesa->dma.address + rmesa->dma.low;
+   region->start_offset = rmesa->dma.low;
    region->buf = rmesa->dma.current.buf;
    region->buf->refcount++;
 
+   rmesa->dma.low += bytes;
    rmesa->dma.low = (rmesa->dma.low + 0x7) & ~0x7;  
    rmesa->dma.last_prim = rmesa->dma.low;
 }
@@ -416,16 +447,6 @@ void radeonCopyBuffer( const __DRIdrawablePrivate *dPriv )
    }
 
    UNLOCK_HARDWARE( rmesa );
-
-   /* 
-    */
-   rmesa->lost_context = 1;
-   /* XXX: Just fake it for now:
-    */
-   RADEON_STATECHANGE( rmesa, msk );
-   RADEON_STATECHANGE( rmesa, ctx );
-   RADEON_STATECHANGE( rmesa, tex[0] );
-   RADEON_STATECHANGE( rmesa, tex[1] );
 }
 
 void radeonPageFlip( const __DRIdrawablePrivate *dPriv )
@@ -507,6 +528,9 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	       __FUNCTION__, all, cx, cy, cw, ch );
    }
 
+   /* Need to cope with lostcontext here as kernel relies on
+    * some residual state:
+    */
    RADEON_FIREVERTICES( rmesa ); 
 
    if ( mask & DD_FRONT_LEFT_BIT ) {
@@ -543,10 +567,6 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
    cy  = dPriv->y + dPriv->h - cy - ch;
 
    LOCK_HARDWARE( rmesa );
-
-/*     if (rmesa->lost_context) */
-/*        asdf; */
-
 
    /* Throttle the number of clear ioctls we do.
     */
@@ -611,16 +631,6 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
    }
 
    UNLOCK_HARDWARE( rmesa );
-
-   /* Cope with kernel hoo-hah on this ioctl:
-    */
-   rmesa->lost_context = 1;
-   /* XXX: Just fake it for now:
-    */
-   RADEON_STATECHANGE( rmesa, msk );
-   RADEON_STATECHANGE( rmesa, ctx );
-   RADEON_STATECHANGE( rmesa, tex[0] );
-   RADEON_STATECHANGE( rmesa, tex[1] );
 }
 
 #define RADEON_TIMEOUT             512
@@ -657,7 +667,7 @@ void radeonFlush( GLcontext *ctx )
    radeonContextPtr rmesa = RADEON_CONTEXT( ctx );
 
    if (rmesa->dma.low != rmesa->dma.last_prim)
-      radeonEmitPrim( rmesa );
+      radeonEmitCurrentPrim( rmesa );
    else if (!is_empty_list(&rmesa->hw.dirty)) 
       emit_state( rmesa );
    

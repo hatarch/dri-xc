@@ -268,63 +268,6 @@ static struct {
 #include "tnl_dd/t_dd_vbtmp.h"
 
 
-/* Specialized emit, hardwired with q3 strides.
- */
-static void emit_q3( GLcontext *ctx,
-		     GLuint start, GLuint end,
-		     void *dest,
-		     GLuint stride )
-{
-   LOCALVARS
-      struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
-   GLuint *coord;
-   GLuint coord_stride;
-   int i;
-
-   if (CHECK_HW_DIVIDE) {
-      coord = (GLuint *)VB->ClipPtr->data;
-      coord_stride = VB->ClipPtr->stride;
-   }
-   else {
-      coord = (GLuint *)VB->ProjectedClipPtr->data;
-      coord_stride = VB->ProjectedClipPtr->stride;
-   }
-
-   if (VB->ColorPtr[0]->Type != GL_UNSIGNED_BYTE)
-      IMPORT_FLOAT_COLORS( ctx );
-
-   if (coord_stride != 4 * sizeof(GLfloat) ||
-       VB->TexCoordPtr[0]->stride != 2 * sizeof(GLfloat) ||
-       VB->ColorPtr[0]->StrideB != 4 * sizeof(GLubyte) ||
-       start != 0) {      
-      emit_wgt0( ctx, start, end, dest, stride );
-      return;
-   }
-
-   ASSERT(stride == 8*sizeof(GLuint));
-
-   {
-      GLuint *tc0 = (GLuint *)VB->TexCoordPtr[0]->data;
-      GLuint *col = (GLuint *)VB->ColorPtr[0]->Ptr;
-      GLuint *v = (GLuint *)dest;
-      
-      for (i=end+1; --i ; ) {
-	 GLuint *x;
-  	 x = coord; coord += 4; 
-	 v[0] = x[0];
-	 v[1] = x[1];
-	 v[2] = x[2];
-	 v[3] = x[3];
-	 v[4] = *col++;
-  	 x = tc0; tc0 += 2; 
-	 v[6] = x[0];
-	 v[7] = x[1]; 
-	 v += 8;
-      }
-   }
-}
-
-
 
 /***********************************************************************
  *                         Initialization 
@@ -352,8 +295,6 @@ static void init_setup_tab( void )
    init_wgfspt0();
    init_wgfst0t1();
    init_wgfspt0t1();
-
-   setup_tab[RADEON_XYZW_BIT|RADEON_RGBA_BIT|RADEON_TEX0_BIT].emit = emit_q3;
 }
 
 

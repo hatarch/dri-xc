@@ -47,7 +47,8 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVRADEONBUILDDIR)radeon_texmem.c \
 		$(MESADRVRADEONBUILDDIR)radeon_texstate.c \
 		$(MESADRVRADEONBUILDDIR)radeon_tris.c \
-		$(MESADRVRADEONBUILDDIR)radeon_vb.c 
+		$(MESADRVRADEONBUILDDIR)radeon_vb.c \
+		$(MESADRVRADEONBUILDDIR)radeon_vtxfmt.c
 
    RADEONOBJS = $(MESADRVRADEONBUILDDIR)radeon_context.o \
 		$(MESADRVRADEONBUILDDIR)radeon_ioctl.o \
@@ -61,7 +62,8 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVRADEONBUILDDIR)radeon_texmem.o \
 		$(MESADRVRADEONBUILDDIR)radeon_texstate.o \
 		$(MESADRVRADEONBUILDDIR)radeon_tris.o \
-		$(MESADRVRADEONBUILDDIR)radeon_vb.o 
+		$(MESADRVRADEONBUILDDIR)radeon_vb.o \
+		$(MESADRVRADEONBUILDDIR)radeon_vtxfmt.o 
 
    RADEONUOBJS = $(MESADRVRADEONBUILDDIR)unshared/radeon_context.o \
 		$(MESADRVRADEONBUILDDIR)unshared/radeon_ioctl.o \
@@ -75,7 +77,8 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVRADEONBUILDDIR)unshared/radeon_texmem.o \
 		$(MESADRVRADEONBUILDDIR)unshared/radeon_texstate.o \
 		$(MESADRVRADEONBUILDDIR)unshared/radeon_tris.o \
-		$(MESADRVRADEONBUILDDIR)unshared/radeon_vb.o 
+		$(MESADRVRADEONBUILDDIR)unshared/radeon_vb.o \
+		$(MESADRVRADEONBUILDDIR)unshared/radeon_vtxfmt.o 
 
    RADEONDOBJS = $(MESADRVRADEONBUILDDIR)debugger/radeon_context.o \
 		$(MESADRVRADEONBUILDDIR)debugger/radeon_ioctl.o \
@@ -89,7 +92,8 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVRADEONBUILDDIR)debugger/radeon_texmem.o \
 		$(MESADRVRADEONBUILDDIR)debugger/radeon_texstate.o \
 		$(MESADRVRADEONBUILDDIR)debugger/radeon_tris.o \
-		$(MESADRVRADEONBUILDDIR)debugger/radeon_vb.o 
+		$(MESADRVRADEONBUILDDIR)debugger/radeon_vb.o \
+		$(MESADRVRADEONBUILDDIR)debugger/radeon_vtxfmt.o 
 
    RADEONPOBJS = $(MESADRVRADEONBUILDDIR)profiled/radeon_context.o \
 		$(MESADRVRADEONBUILDDIR)profiled/radeon_ioctl.o \
@@ -103,7 +107,8 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVRADEONBUILDDIR)profiled/radeon_texmem.o \
 		$(MESADRVRADEONBUILDDIR)profiled/radeon_texstate.o \
 		$(MESADRVRADEONBUILDDIR)profiled/radeon_tris.o \
-		$(MESADRVRADEONBUILDDIR)profiled/radeon_vb.o 
+		$(MESADRVRADEONBUILDDIR)profiled/radeon_vb.o \
+		$(MESADRVRADEONBUILDDIR)profiled/radeon_vtxfmt.o 
 
 #ifdef NeedToLinkMesaSrc
 LinkSourceFile(radeon_context.c, $(MESADRVSRCDIR)/radeon)
@@ -119,4 +124,5 @@ LinkSourceFile(radeon_texmem.c, $(MESADRVSRCDIR)/radeon)
 LinkSourceFile(radeon_texstate.c, $(MESADRVSRCDIR)/radeon)
 LinkSourceFile(radeon_tris.c, $(MESADRVSRCDIR)/radeon)
 LinkSourceFile(radeon_vb.c, $(MESADRVSRCDIR)/radeon)
+LinkSourceFile(radeon_vtxfmt.c, $(MESADRVSRCDIR)/radeon)
 #endif

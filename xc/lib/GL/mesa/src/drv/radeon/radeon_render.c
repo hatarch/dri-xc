@@ -63,7 +63,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define HAVE_TRI_FANS    1
 #define HAVE_QUADS       0
 #define HAVE_QUAD_STRIPS 0
-#define HAVE_POLYGONS    1
+#define HAVE_POLYGONS    0
 #define HAVE_ELTS        1
 
 static const GLuint hw_prim[GL_POLYGON+1] = {

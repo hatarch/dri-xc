@@ -196,30 +196,22 @@ static struct {
  ***********************************************************************/
 
 
-static void emit_contiguous_verts( GLcontext *ctx, GLuint start, GLuint count )
-{
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   CARD32 *dest = radeonAllocDmaLow( rmesa, 
-				     (count-start) * rmesa->vertex_size * 4,
-				     __FUNCTION__ );
-
-   rmesa->dma.num_verts += count - start;
-   rmesa->tcl_vertex_emit( ctx, start, count, dest );
-}
-
 
 static void emit_indexed_verts( GLcontext *ctx, GLuint start, GLuint count )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
-/*     fprintf(stderr, "%s vert_size %d\n", __FUNCTION__, rmesa->vertex_size); */
+/*     fprintf(stderr, "%s vert_size %d verts %d..%d\n",  */
+/*  	   __FUNCTION__, rmesa->vertex_size, */
+/*  	   start, count); */
 
    radeonAllocDmaRegion( rmesa, 
 			 &rmesa->dma.indexed_verts, 
 			 (count-start) * rmesa->vertex_size * 4, 
 			 64);
 
-   rmesa->tcl_vertex_emit( ctx, start, count, rmesa->dma.indexed_verts.start );
+   rmesa->tcl_vertex_emit( ctx, start, count, 
+			   rmesa->dma.indexed_verts.start );
 }
 
 
@@ -232,6 +224,7 @@ static void emit_indexed_verts( GLcontext *ctx, GLuint start, GLuint count )
  */
 #define HAVE_POINTS      1
 #define HAVE_LINES       1
+#define HAVE_LINE_LOOP   0
 #define HAVE_LINE_STRIPS 1
 #define HAVE_TRIANGLES   1
 #define HAVE_TRI_STRIPS  1
@@ -243,64 +236,68 @@ static void emit_indexed_verts( GLcontext *ctx, GLuint start, GLuint count )
 #define HAVE_ELTS        1
 
 
-static const GLuint hw_prim[GL_POLYGON+1] = {
-   RADEON_CP_VC_CNTL_PRIM_TYPE_POINT,
-   RADEON_CP_VC_CNTL_PRIM_TYPE_LINE,
-   0,
-   RADEON_CP_VC_CNTL_PRIM_TYPE_LINE_STRIP,
-   RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_LIST,
-   RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_STRIP,
-   RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_FAN,
-   0,
-   0,
-   RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_FAN
-};
+#define HW_POINTS           RADEON_CP_VC_CNTL_PRIM_TYPE_POINT
+#define HW_LINES            RADEON_CP_VC_CNTL_PRIM_TYPE_LINE
+#define HW_LINE_LOOP        0
+#define HW_LINE_STRIP       RADEON_CP_VC_CNTL_PRIM_TYPE_LINE_STRIP
+#define HW_TRIANGLES        RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_LIST
+#define HW_TRIANGLE_STRIP_0 RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_STRIP
+#define HW_TRIANGLE_STRIP_1 0
+#define HW_TRIANGLE_FAN     RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_FAN
+#define HW_QUADS            0
+#define HW_QUAD_STRIP       0
+#define HW_POLYGON          RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_FAN
 
 
-
-static void radeonPrimitive( GLcontext *ctx, GLenum prim,
-			     int hw_primitive)
+static void radeonTclPrimitive( GLcontext *ctx, 
+				GLenum prim,
+				int hw_prim )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    GLuint se_cntl;
 	 
    RADEON_NEWPRIM( rmesa );
-   rmesa->hw_primitive = hw_primitive  | RADEON_CP_VC_CNTL_TCL_ENABLE;
+   rmesa->hw_primitive = hw_prim | RADEON_CP_VC_CNTL_TCL_ENABLE;
    
-/*     se_cntl = rmesa->hw.set.cmd[SET_SE_CNTL]; */
-/*     se_cntl &= ~RADEON_FLAT_SHADE_VTX_LAST; */
+   se_cntl = rmesa->hw.set.cmd[SET_SE_CNTL];
+   se_cntl &= ~RADEON_FLAT_SHADE_VTX_LAST;
 
-/*     if (prim == GL_POLYGON && (ctx->_TriangleCaps & DD_FLATSHADE))  */
-/*        se_cntl |= RADEON_FLAT_SHADE_VTX_0; */
-/*     else */
-/*        se_cntl |= RADEON_FLAT_SHADE_VTX_LAST; */
+   if (prim == GL_POLYGON && (ctx->_TriangleCaps & DD_FLATSHADE)) 
+      se_cntl |= RADEON_FLAT_SHADE_VTX_0;
+   else
+      se_cntl |= RADEON_FLAT_SHADE_VTX_LAST;
 
-/*     if (se_cntl != rmesa->hw.set.cmd[SET_SE_CNTL]) { */
-/*        RADEON_STATECHANGE( rmesa, set ); */
-/*        rmesa->hw.set.cmd[SET_SE_CNTL] = se_cntl; */
-/*     } */
+   if (se_cntl != rmesa->hw.set.cmd[SET_SE_CNTL]) {
+      RADEON_STATECHANGE( rmesa, set );
+      rmesa->hw.set.cmd[SET_SE_CNTL] = se_cntl;
+   }
 }
 
 
 
-#define VERT_FALLBACK(a,b,c,d) assert(0)
-#define ELT_FALLBACK(a,b,c,d) assert(0)
 
 #define LOCAL_VARS radeonContextPtr rmesa = RADEON_CONTEXT(ctx)
 #define ELTS_VARS  GLushort *dest
-#define INIT( prim ) radeonPrimitive( ctx, prim, hw_prim[prim] )
-#define ELT_INIT(prim) \
-   radeonPrimitive( ctx, prim, hw_prim[prim] | RADEON_CP_VC_CNTL_PRIM_WALK_IND )
+#define ELT_INIT(prim, hw_prim) \
+   radeonTclPrimitive( ctx, prim, hw_prim | RADEON_CP_VC_CNTL_PRIM_WALK_IND )
 #define NEW_PRIMITIVE()  RADEON_NEWPRIM( rmesa )
 #define NEW_BUFFER()  radeonRefillCurrentDmaRegion( rmesa )
 #define GET_CURRENT_VB_MAX_ELTS() \
   (((int)rmesa->dma.high - (int)rmesa->dma.low - 20) / 2)
-#define GET_CURRENT_VB_MAX_VERTS() \
-  (((int)rmesa->dma.high - (int)rmesa->dma.low) / (rmesa->vertex_size*4))
 #define GET_SUBSEQUENT_VB_MAX_ELTS() \
   ((RADEON_BUFFER_SIZE - 20) / 2)
-#define GET_SUBSEQUENT_VB_MAX_VERTS() \
-  RADEON_BUFFER_SIZE / (rmesa->vertex_size * 4)
+
+#define RESET_STIPPLE() RADEON_STATECHANGE( rmesa, lin )
+
+#define AUTO_STIPPLE( mode )  do {			\
+   RADEON_STATECHANGE( rmesa, lin );			\
+   if (mode) 						\
+      rmesa->hw.lin.cmd[LIN_RE_LINE_PATTERN] |= 	\
+	 RADEON_LINE_PATTERN_AUTO_RESET;		\
+   else							\
+      rmesa->hw.lin.cmd[LIN_RE_LINE_PATTERN] &= 	\
+	 ~RADEON_LINE_PATTERN_AUTO_RESET;		\
+} while (0)
 
 #define ALLOC_ELTS_NEW_PRIMITIVE(nr) do {			\
    dest = (GLushort *)radeonAllocDmaLow( rmesa, 20 + nr * 2,	\
@@ -317,6 +314,19 @@ static void radeonPrimitive( GLcontext *ctx, GLenum prim,
    }								\
 } while (0)
 
+#define EMIT_PRIM(ctx, prim, hwprim, start, count)			\
+do {									\
+   int bufstart = rmesa->dma.indexed_verts.start_offset;		\
+   if (0) fprintf(stderr, "EMIT_PRIM offset %x start %x count %d\n", bufstart, start, count);		\
+   radeonTclPrimitive( ctx, prim, hwprim );				\
+   radeonEmitArrayPrim( rmesa, 						\
+			rmesa->dma.indexed_verts.buf->buf->idx,		\
+			rmesa->hw_primitive,				\
+			bufstart + (start) * rmesa->vertex_size * 4,	\
+			bufstart + (count) * rmesa->vertex_size * 4, \
+			(count)-(start) );					\
+} while (0)
+
 #define EMIT_ELT(offset, x) (dest)[offset] = (GLushort) (x)
 #if defined(__i386__)
 #define EMIT_TWO_ELTS(offset, x, y)  *(GLuint *)(dest+offset) = ((y)<<16)|(x);
@@ -324,14 +334,10 @@ static void radeonPrimitive( GLcontext *ctx, GLenum prim,
 #define INCR_ELTS( nr ) dest += nr
 #define RELEASE_ELT_VERTS() \
   radeonReleaseDmaRegion( rmesa, &rmesa->dma.indexed_verts )
-#define EMIT_VERTS( ctx, j, nr ) \
-  emit_contiguous_verts(ctx, j, (j)+(nr))
-#define EMIT_INDEXED_VERTS( ctx, start, count ) \
-  emit_indexed_verts( ctx, start, count )
 
 
 #define TAG(x) tcl_##x
-#include "tnl_dd/t_dd_dmatmp.h"
+#include "tnl_dd/t_dd_dmatmp2.h"
 
 
 /**********************************************************************/
@@ -381,9 +387,11 @@ static void check_vector_sizes( GLcontext *ctx )
       rmesa->vertex_format = setup_tab[i].vertex_format;
       rmesa->vertex_size = setup_tab[i].vertex_size;
       rmesa->tcl_vertex_emit = setup_tab[i].emit;
-/*        fprintf(stderr, "%s: format %d/%x/%x (sz %d)\n",  */
-/*  	      __FUNCTION__, i, req, rmesa->vertex_format, */
-/*  	      rmesa->vertex_size);  */
+
+      if (rmesa->dma.indexed_verts.buf) {
+/*  	 fprintf(stderr, "RELEASE_ELT_VERTS 2\n"); */
+	 RELEASE_ELT_VERTS();
+      }
    }
 }
 
@@ -396,27 +404,29 @@ static GLboolean radeon_run_tcl_render( GLcontext *ctx,
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    TNLcontext *tnl = TNL_CONTEXT(ctx);
    struct vertex_buffer *VB = &tnl->vb;
-   render_func *tab;
+   render_func *tab = VB->Elts ? tcl_render_tab_elts : tcl_render_tab_verts;
    GLuint i,flags = 0,length;
 
-   if (rmesa->dma.indexed_verts.buf && (!VB->Elts || stage->changed_inputs)) {
+   /* TODO: separate this from the swtnl pipeline 
+    */
+   if (rmesa->TclFallback)
+      return GL_TRUE;	/* fallback to software t&l */
+
+
+   if (rmesa->dma.indexed_verts.buf && stage->changed_inputs) {
 /*        fprintf(stderr, "RELEASE_ELT_VERTS\n"); */
       RELEASE_ELT_VERTS();
    }
 
-   if (rmesa->TclFallback)
-      return GL_TRUE;	/* fallback to software t&l */
+   if (VB->Count == 0)
+      return GL_FALSE;
 
+   /* Do this in check, ie. only for certain statechanges:
+    */
    check_vector_sizes( ctx );
 
-   if (VB->Elts) {
-      tab = tcl_render_tab_elts;
-      if (!rmesa->dma.indexed_verts.buf)
-	 if (!tcl_emit_elt_verts(ctx, 0, VB->Count))
-	    assert(0);	/* can't fail */
-   } else {
-      tab = tcl_render_tab_verts;
-   }
+   if (!rmesa->dma.indexed_verts.buf)
+      emit_indexed_verts(ctx, 0, VB->Count);
 
    for (i = VB->FirstPrimitive ; !(flags & PRIM_LAST) ; i += length)
    {
@@ -519,6 +529,8 @@ static void dtr( struct gl_pipeline_stage *stage )
 }
 
 
+/* Initial state for tcl stage.  
+ */
 const struct gl_pipeline_stage _radeon_tcl_stage =
 {
    "radeon render",
@@ -537,40 +549,77 @@ const struct gl_pipeline_stage _radeon_tcl_stage =
 };
 
 
+/*-----------------------------------------------------------------------
+ * Manage TCL fallbacks
+ */
+
+
+static void transition_to_swtnl( GLcontext *ctx )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
+   GLuint se_cntl;
+
+   if (rmesa->debugFallbacks) 
+      fprintf(stderr, "Radeon begin tcl fallback\n");
+
+   radeonChooseVertexState( ctx );
+   radeonChooseRenderState( ctx );
+
+   _mesa_validate_all_lighting_tables( ctx ); 
+
+   tnl->Driver.NotifyMaterialChange = 
+      _mesa_validate_all_lighting_tables;
+
+   if (rmesa->dma.indexed_verts.buf) 
+      RELEASE_ELT_VERTS();
+	 
+   se_cntl = rmesa->hw.set.cmd[SET_SE_CNTL];
+   se_cntl |= RADEON_FLAT_SHADE_VTX_LAST;
+	 
+   if (se_cntl != rmesa->hw.set.cmd[SET_SE_CNTL]) {
+      RADEON_STATECHANGE( rmesa, set );
+      rmesa->hw.set.cmd[SET_SE_CNTL] = se_cntl;
+   }
+}
+
+
+static void transition_to_hwtnl( GLcontext *ctx )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
+   GLuint se_coord_fmt = (RADEON_VTX_W0_IS_NOT_1_OVER_W0 |
+			  RADEON_TEX1_W_ROUTING_USE_Q1);
+
+   if ( se_coord_fmt != rmesa->hw.set.cmd[SET_SE_COORDFMT] ) {
+      RADEON_STATECHANGE( rmesa, set );
+      rmesa->hw.set.cmd[SET_SE_COORDFMT] = se_coord_fmt;
+      _tnl_need_projected_coords( ctx, GL_FALSE );
+   }
+
+   tnl->Driver.NotifyMaterialChange = radeonUpdateMaterial;
+
+   if (rmesa->dma.indexed_verts.buf) 
+      RELEASE_ELT_VERTS();
+
+   if (rmesa->debugFallbacks) 
+      fprintf(stderr, "Radeon end tcl fallback\n");
+}
 
 
 void radeonTclFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 {
-   TNLcontext *tnl = TNL_CONTEXT(ctx);
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    GLuint oldfallback = rmesa->TclFallback;
 
    if (mode) {
       rmesa->TclFallback |= bit;
-      if (oldfallback == 0) {
-	 if (0) fprintf(stderr, "tcl fallback ON\n");
-	 radeonChooseVertexState( ctx );
-	 radeonChooseRenderState( ctx );
-  	 _mesa_validate_all_lighting_tables( ctx ); 
-	 tnl->Driver.NotifyMaterialChange = 
-	    _mesa_validate_all_lighting_tables;
-      }
+      if (oldfallback == 0) 
+	 transition_to_swtnl( ctx );
    }
    else {
       rmesa->TclFallback &= ~bit;
-      if (oldfallback == bit) {
-	 GLuint se_coord_fmt = (RADEON_VTX_W0_IS_NOT_1_OVER_W0 |
-				RADEON_TEX1_W_ROUTING_USE_Q1);
-
-	 if ( se_coord_fmt != rmesa->hw.set.cmd[SET_SE_COORDFMT] ) {
-	    RADEON_STATECHANGE( rmesa, set );
-	    rmesa->hw.set.cmd[SET_SE_COORDFMT] = se_coord_fmt;
-	    _tnl_need_projected_coords( ctx, GL_FALSE );
-	 }
-	 tnl->Driver.NotifyMaterialChange = radeonUpdateMaterial;
-	 if (0) fprintf(stderr, "tcl fallback OFF\n");
-      }
+      if (oldfallback == bit) 
+	 transition_to_hwtnl( ctx );
    }
-
-/*     fprintf(stderr, "tcl fallback 0x%x\n", rmesa->TclFallback); */
 }

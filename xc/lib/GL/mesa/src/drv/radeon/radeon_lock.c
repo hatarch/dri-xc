@@ -79,9 +79,7 @@ void radeonGetLock( radeonContextPtr rmesa, GLuint flags )
    }
 
    if ( sarea->ctxOwner != rmesa->dri.hwContext ) {
-
       sarea->ctxOwner = rmesa->dri.hwContext;
-      rmesa->lost_context = 1;
 
       for ( i = 0 ; i < rmesa->texture.numHeaps ; i++ ) {
 	 if ( sarea->texAge[i] != rmesa->texture.age[i] ) {

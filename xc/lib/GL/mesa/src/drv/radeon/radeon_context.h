@@ -456,6 +456,7 @@ struct radeon_dma_buffer {
 struct radeon_dma_region {
    struct radeon_dma_buffer *buf;
    char *start;
+   int start_offset;
 };
 
 
@@ -563,9 +564,6 @@ struct radeon_context {
    GLuint numClipRects;			/* Cliprects for the draw buffer */
    XF86DRIClipRectPtr pClipRects;
    GLuint lastStamp;
-
-   /* HW context uptodate with start of cmdbuf?
-    */
    GLboolean lost_context;
 
    /* TCL stuff

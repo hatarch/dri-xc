@@ -1,638 +1,834 @@
 /* $XFree86$ */
+/**************************************************************************
+
+Copyright 2000, 2001 ATI Technologies Inc., Ontario, Canada, and
+                     Tungsten Graphics Inc., Cedar Park, Texas.
+
+All Rights Reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of this software and associated documentation files (the "Software"),
+to deal in the Software without restriction, including without limitation
+on the rights to use, copy, modify, merge, publish, distribute, sub
+license, and/or sell copies of the Software, and to permit persons to whom
+the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice (including the next
+paragraph) shall be included in all copies or substantial portions of the
+Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
+ATI, TUNGSTEN GRAPHICS AND/OR THEIR SUPPLIERS BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+**************************************************************************/
+
 /*
- * Copyright 2000, 2001 VA Linux Systems Inc., Fremont, California.
- *
- * All Rights Reserved.
- *
- * Permission is hereby granted, free of charge, to any person obtaining a
- * copy of this software and associated documentation files (the "Software"),
- * to deal in the Software without restriction, including without limitation
- * on the rights to use, copy, modify, merge, publish, distribute, sub
- * license, and/or sell copies of the Software, and to permit persons to whom
- * the Software is furnished to do so, subject to the following conditions:
- *
- * The above copyright notice and this permission notice (including the next
- * paragraph) shall be included in all copies or substantial portions of the
- * Software.
- *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL
- * VA LINUX SYSTEMS AND/OR ITS SUPPLIERS BE LIABLE FOR ANY CLAIM, DAMAGES OR
- * OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
- * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
- * OTHER DEALINGS IN THE SOFTWARE.
- *
  * Authors:
- *    Gareth Hughes <gareth@valinux.com>
+ *   Keith Whitwell <keith@tungstengraphics.com>
+ *
  */
+#include "radeon_context.h"
+#include "radeon_state.h"
+#include "radeon_ioctl.h"
+#include "radeon_tex.h"
+#include "radeon_tcl.h"
+#include "radeon_vtxfmt.h"
 
-
-#include "glheader.h"
 #include "api_noop.h"
-#include "colormac.h"
+#include "api_arrayelt.h"
 #include "context.h"
-#include "light.h"
-#include "macros.h"
 #include "mem.h"
 #include "mmath.h"
 #include "mtypes.h"
-#include "simple_list.h"
+#include "enums.h"
+#include "glapi.h"
+#include "colormac.h"
+#include "light.h"
+#include "state.h"
 #include "vtxfmt.h"
 
-#include "math/m_xform.h"
 #include "tnl/tnl.h"
+#include "tnl/t_context.h"
+#include "tnl/t_array_api.h"
 
-#include "radeon_context.h"
-#include "radeon_ioctl.h"
-#include "radeon_vb.h"
-#include "radeon_vtxfmt.h"
-
-
-struct radeon_imm_vertex {
-   /* The immediate mode vertex cache.
+/* Parameterization and other state for vertex engine.  
+ */
+static struct _vb {
+   /* Keep these first: referenced from codegen templates:
     */
-   radeonTnlVertex vertices[8];
+   int counter;
+   void (*notify)( void );
+   union { float f; int i; GLubyte ub4[4]; } vertex[15];
 
-   /* Current vertices out of the cache.  This makes the state machine
-    * a lot simpler, and avoids the need to swap lots of function
-    * pointers around.
-    */
-   radeonTnlVertex *v0;
-   radeonTnlVertex *v1;
-   radeonTnlVertex *v2;
-   radeonTnlVertex *v3;
+   GLcontext *context;		/* current context : Single thread only! */
+   radeonContextPtr rmesa;	/* current context : Single thread only! */
+   GLenum *prim;		/* &ctx->Driver.CurrentExecPrimitive */
+   GLuint primflags;
+   GLboolean installed;
+   int *dmaptr;
+   int vertex_size;
 
-   radeon_flush_func *flush_tab;
+   GLubyte tmpcolor[4];
 
-   void (*save_vertex)( GLcontext *ctx, radeonTnlVertex *v );
-   void (*flush_vertex)( GLcontext *ctx, radeonTnlVertex *v );
-
-   radeon_interp_func interp;
-
-   GLuint prim;
-   GLuint format;
-
+   float *normalptr;
+   char *colorptr;		/* only doing ubyte color for now */
+   float *texcoordptr[2];
+   
    GLvertexformat vtxfmt;
-};
+} vb;
 
 
-#define VERTEX				radeonVertex
-#define TNL_VERTEX			radeonTnlVertex
+static void copy_to_current( GLcontext *ctx ) 
+{
+   COPY_3V( ctx->Current.Normal, vb.normalptr );
+
+   ctx->Current.Color[0] = UBYTE_TO_FLOAT( (int)vb.colorptr[0] );
+   ctx->Current.Color[1] = UBYTE_TO_FLOAT( (int)vb.colorptr[1] );
+   ctx->Current.Color[2] = UBYTE_TO_FLOAT( (int)vb.colorptr[2] );
+   ctx->Current.Color[3] = UBYTE_TO_FLOAT( (int)vb.colorptr[3] );
+
+   ctx->Current.Texcoord[0][0] = vb.texcoordptr[0][0];
+   ctx->Current.Texcoord[0][1] = vb.texcoordptr[0][1];
+   ctx->Current.Texcoord[0][2] = 0.0F;
+   ctx->Current.Texcoord[0][3] = 1.0F;
+
+   ctx->Current.Texcoord[1][0] = vb.texcoordptr[1][0];
+   ctx->Current.Texcoord[1][1] = vb.texcoordptr[1][1];
+   ctx->Current.Texcoord[1][2] = 0.0F;
+   ctx->Current.Texcoord[1][3] = 1.0F;
+
+   ctx->Driver.NeedFlush &= ~FLUSH_UPDATE_CURRENT;
+}
+
+static void copy_from_current( GLcontext *ctx )
+{
+   assert(!(ctx->Driver.NeedFlush & FLUSH_UPDATE_CURRENT));
+
+   vb.normalptr[0] = ctx->Current.Normal[0];
+   vb.normalptr[1] = ctx->Current.Normal[1];
+   vb.normalptr[2] = ctx->Current.Normal[2];
+
+#define FLOAT_TO_UBYTE(i) (GLubyte)((i)*255.0)
+   vb.colorptr[0] = FLOAT_TO_UBYTE( ctx->Current.Color[0] );
+   vb.colorptr[1] = FLOAT_TO_UBYTE( ctx->Current.Color[1] );
+   vb.colorptr[2] = FLOAT_TO_UBYTE( ctx->Current.Color[2] );
+   vb.colorptr[3] = FLOAT_TO_UBYTE( ctx->Current.Color[3] );
+
+   vb.texcoordptr[0][0] = ctx->Current.Texcoord[0][0];
+   vb.texcoordptr[0][1] = ctx->Current.Texcoord[0][1];
+
+   vb.texcoordptr[1][0] = ctx->Current.Texcoord[1][0];
+   vb.texcoordptr[1][1] = ctx->Current.Texcoord[1][1];
+}
 
 
-#define LINTERP( T, A, B )		((A) + (T) * ((B) - (A)))
+static void erase_vertex( void )
+{
+   vb.dmaptr -= vb.vertex_size;
+   vb.counter = 1;
+}
 
-#define INTERP_RGBA( t, out, a, b )					\
-do {									\
-   GLint i;								\
-   for ( i = 0 ; i < 4 ; i++ ) {					\
-      GLfloat fa = UBYTE_TO_FLOAT( a[i] );				\
-      GLfloat fb = UBYTE_TO_FLOAT( b[i] );				\
-      GLfloat fo = LINTERP( t, fa, fb );				\
-      UNCLAMPED_FLOAT_TO_UBYTE( out[i], fo );				\
-   }									\
-} while (0)
+static void emit_line_loop_elts( void )
+{
+}
+
+static void emit_quad_elts( void )
+{
+}
+
+
+static void emit_last_prim( radeonContextPtr rmesa )
+{
+   GLuint nr = ((GLuint)vb.dmaptr - rmesa->dma.low) / rmesa->vertex_size * 4;
+   GLuint hwprim;
+
+   /* Do we need to back out one or more vertices to finish on a good
+    * number for the primitive?  (Don't update vb as copying will
+    * reference this)
+    */
+   switch (vb.prim[0]) {
+   case GL_POINTS:
+      hwprim = RADEON_CP_VC_CNTL_PRIM_TYPE_POINT;
+      break;
+
+   case GL_LINES:
+      if (nr < 2) return;
+      nr -= nr%2;
+      hwprim = RADEON_CP_VC_CNTL_PRIM_TYPE_LINE;
+      break;
+
+   case GL_LINE_STRIP:
+      if (nr < 2) return;
+      hwprim = RADEON_CP_VC_CNTL_PRIM_TYPE_LINE_STRIP;
+      break;
+
+   case GL_LINE_LOOP:
+      if (nr < 2) return;
+      emit_line_loop_elts();
+      return;
+
+   case GL_TRIANGLES:
+      if (nr < 3) return;
+      nr -= nr%3;
+      hwprim = RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_LIST;
+      break;
+
+   case GL_TRIANGLE_STRIP:
+      if (nr < 3) return;
+      hwprim = RADEON_CP_VC_CNTL_PRIM_TYPE_TRI_STRIP; 
+      break;
+
+   case GL_TRIANGLE_FAN:
+      if (nr < 3) return;
+      break;
+
+   case GL_QUADS:
+      if (nr < 4) return;
+      nr -= nr%4;
+      emit_quad_elts();
+      return;
+      
+   case GL_QUAD_STRIP:
+      if (nr < 4) return;
+      nr -= nr%2;
+      break;
+
+   default:
+      return;
+   }
+
+   rmesa->dma.high = rmesa->dma.last_prim + nr * rmesa->vertex_size;
+   RADEON_NEWPRIM( rmesa );
+}
+
+static void copy_vertex( radeonContextPtr rmesa, GLuint n, GLfloat *dst )
+{
+   GLuint i;
+   GLfloat *src = (GLfloat *)(rmesa->dma.last_prim + 
+			      n * rmesa->vertex_size * 4);
+
+   for (i = 0 ; i < vb.vertex_size; i++) 
+      dst[i] = src[i];
+}
+
+static GLuint copy_dma_verts( radeonContextPtr rmesa, GLfloat (*tmp)[15] )
+{
+   GLuint ovf, i;
+   GLuint nr;
+   
+   nr = (rmesa->dma.low - rmesa->dma.last_prim) / (rmesa->vertex_size * 4);
+
+   switch( vb.prim[0] )
+   {
+   case GL_POINTS:
+      return 0;
+   case GL_LINES:
+      ovf = nr%2;
+      for (i = 0 ; i < ovf ; i++)
+	 copy_vertex( rmesa, nr-ovf+i, tmp[i] );
+      return i;
+   case GL_TRIANGLES:
+      ovf = nr%3;
+      for (i = 0 ; i < ovf ; i++)
+	 copy_vertex( rmesa, nr-ovf+i, tmp[i] );
+      return i;
+   case GL_QUADS:
+      ovf = nr%4;
+      for (i = 0 ; i < ovf ; i++)
+	 copy_vertex( rmesa, nr-ovf+i, tmp[i] );
+      return i;
+   case GL_LINE_STRIP:
+      copy_vertex( rmesa, nr, tmp[0] );
+      return 1;
+   case GL_LINE_LOOP:
+   case GL_TRIANGLE_FAN:
+   case GL_POLYGON:
+      copy_vertex( rmesa, 0, tmp[0] );
+      copy_vertex( rmesa, nr, tmp[1] );
+      return 2;
+   case GL_TRIANGLE_STRIP:
+   case GL_QUAD_STRIP:
+      copy_vertex( rmesa, nr-1, tmp[0] );
+      copy_vertex( rmesa, nr, tmp[1] );
+      return 2;
+   default:
+      return 0;
+   }
+}
+
+static void VFMT_FALLBACK_OUTSIDE_BEGIN_END( void )
+{
+   GLcontext *ctx = vb.context;
+   ctx->Driver.CurrentExecPrimitive = GL_POLYGON+1;
+   copy_to_current( ctx );
+   _tnl_wakeup_exec( ctx );
+}
+
+
+static void VFMT_FALLBACK( void )
+{
+   GLcontext *ctx = vb.context;
+   radeonContextPtr rmesa = vb.rmesa;
+   GLfloat tmp[3][15];
+   GLuint i;
+   GLuint ind = rmesa->vertex_format;
+   GLuint nrverts;
+
+   if (vb.prim[0] == GL_POLYGON+1) {
+      VFMT_FALLBACK_OUTSIDE_BEGIN_END();
+      return;
+   }
+
+   /* Copy vertices out of dma:
+    */
+   nrverts = copy_dma_verts( rmesa, tmp );
+
+   /* Finish the prim at this point:
+    */
+   emit_last_prim( rmesa );
+
+   /* Update ctx->Driver.CurrentExecPrimitive and swap in swtnl.  If
+    * this was the first vertex of the primitive, replay the Begin as
+    * well.
+    */
+   if (rmesa->dma.last_prim == (int)vb.dmaptr) {
+      ctx->Driver.CurrentExecPrimitive = GL_POLYGON+1;
+      _tnl_wakeup_exec( ctx );
+      glBegin( vb.prim[0] );
+   } 
+   else {
+      ctx->Driver.CurrentExecPrimitive = vb.prim[0];
+      _tnl_wakeup_exec( ctx );
+   }
+   
+   /* Replay saved vertices
+    */
+   for (i = 0 ; i < nrverts; i++) {
+      GLuint offset = 3;
+      if (ind & RADEON_CP_VC_FRMT_N0) {
+	 glNormal3fv( &tmp[i][offset] ); 
+	 offset += 3;
+      }
+      if (ind & RADEON_CP_VC_FRMT_PKCOLOR) {
+	 glColor4ubv( (GLubyte *)&tmp[i][offset] ); 
+	 offset++;
+      }
+      if (ind & RADEON_CP_VC_FRMT_ST0) {
+	 glTexCoord2fv( &tmp[i][offset] ); 
+	 offset += 2;
+      }
+      if (ind & RADEON_CP_VC_FRMT_ST1) {
+	 glMultiTexCoord2fvARB( GL_TEXTURE1_ARB, &tmp[i][offset] );
+	 offset += 2;
+      }
+      glVertex3fv( &tmp[i][0] );
+   }
+
+   /* Replay current vertex
+    */
+   if (ind & RADEON_CP_VC_FRMT_N0) 
+      glNormal3fv( vb.normalptr );
+
+   if (ind & RADEON_CP_VC_FRMT_PKCOLOR) 
+      glColor4ubv( vb.colorptr );
+
+   if (ind & RADEON_CP_VC_FRMT_ST0) 
+      glTexCoord2fv( vb.texcoordptr[0] );
+
+   if (ind & RADEON_CP_VC_FRMT_ST1) 
+      glMultiTexCoord2fvARB( GL_TEXTURE1_ARB, vb.texcoordptr[1] );
+}
 
 
 
+static void wrap_buffer( void )
+{
+   radeonContextPtr rmesa = vb.rmesa;
+   GLfloat tmp[3][15];
+   GLuint i, nrverts;
 
-/* ================================================================
- * Color functions:  Always update ctx->Current.*
+   /* Copy vertices out of dma:
+    */
+   nrverts = copy_dma_verts( rmesa, tmp );
+
+   /* Finish the prim at this point:
+    */
+   emit_last_prim( rmesa );
+
+   /* Get new buffer
+    */
+   radeonRefillCurrentDmaRegion( rmesa );
+
+   /* Reemit saved vertices
+    */
+   for (i = 0 ; i < nrverts; i++) {
+      memcpy( vb.dmaptr, tmp[i], vb.vertex_size * 4 );
+      vb.dmaptr += vb.vertex_size;
+   }
+
+   /* Reset counter
+    */
+   vb.counter = (rmesa->dma.high - rmesa->dma.low) / (rmesa->vertex_size * 4);
+   vb.counter -= vb.counter & 1;
+   vb.notify = wrap_buffer;
+}
+
+
+/* Called when rmesa->vertex_format changes
  */
-
-/* ================================================================
- * Material functions:
- */
-
-static __inline void radeon_recalc_base_color( GLcontext *ctx )
+static GLboolean check_vtx_fmt( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   struct gl_light *light;
+   GLuint ind = rmesa->vertex_format;
 
-   COPY_3V( rmesa->state.light.base_color, ctx->Light._BaseColor[0] );
-   foreach ( light, &ctx->Light.EnabledList ) {
-      ACC_3V( rmesa->state.light.base_color, light->_MatAmbient[0] );
+   if (ctx->Driver.NeedFlush & FLUSH_UPDATE_CURRENT) 
+      copy_to_current( ctx );
+   
+   if (ind & (RADEON_CP_VC_FRMT_W0|RADEON_CP_VC_FRMT_Q0)) 
+      return GL_FALSE;
+
+   if ((ind & RADEON_CP_VC_FRMT_ST0) && ctx->Current.Texcoord[0][2] != 0.0F) 
+      return GL_FALSE;
+
+   if ((ind & RADEON_CP_VC_FRMT_ST1) && ctx->Current.Texcoord[1][2] != 0.0F) 
+      return GL_FALSE;
+
+
+   vb.vertex_size = 3;
+   vb.prim = &ctx->Driver.CurrentExecPrimitive;
+
+   if (ind & RADEON_CP_VC_FRMT_N0) {
+      vb.normalptr = &vb.vertex[vb.vertex_size].f;
+      COPY_3V( ctx->Current.Color, vb.normalptr );
+      vb.vertex_size += 3;
    }
-    
-   UNCLAMPED_FLOAT_TO_UBYTE( rmesa->state.light.base_alpha, 
-			     ctx->Light.Material[0].Diffuse[3] );
-}
+   else
+      vb.normalptr = ctx->Current.Normal;
 
-
-/* ================================================================
- * Normal functions:
- */
-
-struct radeon_norm_tab {
-   void (*normal3f_multi)( GLfloat x, GLfloat y, GLfloat z );
-   void (*normal3fv_multi)( const GLfloat *v );
-   void (*normal3f_single)( GLfloat x, GLfloat y, GLfloat z );
-   void (*normal3fv_single)( const GLfloat *v );
-};
-
-static struct radeon_norm_tab norm_tab[0x4];
-
-
-#define HAVE_HW_LIGHTING 0
-
-#define GET_CURRENT_VERTEX						\
-   GET_CURRENT_CONTEXT(ctx);						\
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);			\
-   radeonTnlVertexPtr v = rmesa->imm.v0
-
-#define CURRENT_NORMAL			rmesa->state.current.normal
-#define BASE_COLOR			rmesa->state.light.base_color
-#define BASE_ALPHA			rmesa->state.light.base_alpha
-
-#define VERT_COLOR( COMP )		v->color[COMP]
-
-
-#define IND (0)
-#define TAG(x) radeon_##x
-#define PRESERVE_NORMAL_DEFS
-#include "tnl_dd/t_dd_imm_napi.h"
-
-#define IND (NORM_RESCALE)
-#define TAG(x) radeon_##x##_rescale
-#define PRESERVE_NORMAL_DEFS
-#include "tnl_dd/t_dd_imm_napi.h"
-
-#define IND (NORM_NORMALIZE)
-#define TAG(x) radeon_##x##_normalize
-#include "tnl_dd/t_dd_imm_napi.h"
-
-
-static void radeon_init_norm_funcs( void )
-{
-   radeon_init_norm();
-   radeon_init_norm_rescale();
-   radeon_init_norm_normalize();
-}
-
-static void radeon_choose_Normal3f( GLfloat x, GLfloat y, GLfloat z )
-{
-   GET_CURRENT_CONTEXT(ctx);
-   GLuint index;
-
-   if ( ctx->Light.Enabled ) {
-      if ( ctx->Transform.Normalize ) {
-	 index = NORM_NORMALIZE;
-      }
-      else if ( !ctx->Transform.RescaleNormals &&
-		ctx->_ModelViewInvScale != 1.0 ) {
-	 index = NORM_RESCALE;
-      }
-      else {
-	 index = 0;
-      }
-
-      if ( ctx->Light.EnabledList.next == ctx->Light.EnabledList.prev ) {
-	 ctx->Exec->Normal3f  = norm_tab[index].normal3f_single;
-      } else {
-	 ctx->Exec->Normal3f  = norm_tab[index].normal3f_multi;
-      }
+   if (ind & RADEON_CP_VC_FRMT_PKCOLOR) {
+      vb.colorptr = &vb.vertex[vb.vertex_size].ub4[0];
+      UNCLAMPED_FLOAT_TO_RGB_CHAN( vb.colorptr, ctx->Current.Color );
+      vb.vertex_size += 1;
    } else {
-      ctx->Exec->Normal3f  = _mesa_noop_Normal3f;
+      vb.colorptr = vb.tmpcolor;
+      UNCLAMPED_FLOAT_TO_RGB_CHAN( vb.colorptr, ctx->Current.Color );
    }
+   
+   if (ind & RADEON_CP_VC_FRMT_ST0) {
+      vb.texcoordptr[0] = &vb.vertex[vb.vertex_size].f;
+      COPY_2V( ctx->Current.Texcoord[0], vb.texcoordptr[0] );
+      vb.vertex_size += 2;
+   } else
+      vb.texcoordptr[0] = ctx->Current.Texcoord[0];
 
-   glNormal3f( x, y, z );
+   if (ind & RADEON_CP_VC_FRMT_ST1) {
+      vb.texcoordptr[1] = &vb.vertex[vb.vertex_size].f;
+      COPY_2V( ctx->Current.Texcoord[1], vb.texcoordptr[1] );
+      vb.vertex_size += 2;
+   } else
+      vb.texcoordptr[1] = ctx->Current.Texcoord[1];
+
+   RADEON_NEWPRIM(rmesa);
+
+   if (rmesa->dma.low <= rmesa->dma.high + 12*rmesa->vertex_size*4)
+      radeonRefillCurrentDmaRegion( rmesa );
+
+   vb.dmaptr = (int *)(rmesa->dma.low + rmesa->dma.address);
+   vb.counter = 1;
+   vb.notify = erase_vertex;
+   
+   assert(vb.vertex_size = rmesa->vertex_size);
+   return GL_TRUE;
 }
 
-static void radeon_choose_Normal3fv( const GLfloat *v )
+static void radeonFlushVertices( GLcontext *ctx, GLuint flags )
 {
-   GET_CURRENT_CONTEXT(ctx);
-   GLuint index;
-
-   if ( ctx->Light.Enabled ) {
-      if ( ctx->Transform.Normalize ) {
-	 index = NORM_NORMALIZE;
-      }
-      else if ( !ctx->Transform.RescaleNormals &&
-		ctx->_ModelViewInvScale != 1.0 ) {
-	 index = NORM_RESCALE;
-      }
-      else {
-	 index = 0;
-      }
-
-      if ( ctx->Light.EnabledList.next == ctx->Light.EnabledList.prev ) {
-	 ctx->Exec->Normal3fv = norm_tab[index].normal3fv_single;
-      } else {
-	 ctx->Exec->Normal3fv = norm_tab[index].normal3fv_multi;
-      }
-   } else {
-      ctx->Exec->Normal3fv = _mesa_noop_Normal3fv;
-   }
-
-   glNormal3fv( v );
+   if (flags & FLUSH_UPDATE_CURRENT)
+      copy_to_current( ctx );
 }
 
-
-
-
-/* ================================================================
- * Texture functions:
- */
-
-#define GET_CURRENT							\
-   GET_CURRENT_CONTEXT(ctx);						\
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx)
-
-#define NUM_TEXTURE_UNITS		RADEON_MAX_TEXTURE_UNITS
-#define DO_PROJ_TEX
-
-#define CURRENT_TEXTURE( unit )		rmesa->state.current.texture[unit]
-
-#define TAG(x) radeon_##x
-#include "tnl_dd/t_dd_imm_tapi.h"
-
-
-
-/* ================================================================
- * Vertex functions:
- */
-
-#define GET_CURRENT_VERTEX						\
-   GET_CURRENT_CONTEXT(ctx);						\
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);			\
-   radeonTnlVertexPtr v = rmesa->imm.v0
-
-#define CURRENT_VERTEX			v->obj
-#define SAVE_VERTEX			rmesa->imm.save_vertex( ctx, v )
-
-#define TAG(x) radeon_##x
-#include "tnl_dd/t_dd_imm_vapi.h"
-
-
-
-
-struct radeon_vert_tab {
-   void (*save_vertex)( GLcontext *ctx, radeonTnlVertexPtr v );
-   void (*interpolate_vertex)( GLfloat t,
-			       radeonTnlVertex *O,
-			       const radeonTnlVertex *I,
-			       const radeonTnlVertex *J );
-};
-
-static struct radeon_vert_tab vert_tab[0xf];
-
-#define VTX_NORMAL	0x0
-#define VTX_RGBA	0x1
-#define VTX_SPEC	0x2
-#define VTX_TEX0	0x4
-#define VTX_TEX1	0x8
-
-#define LOCAL_VARS							\
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx)
-
-#define CURRENT_COLOR			rmesa->state.current.color
-#define CURRENT_SPECULAR		rmesa->state.current.specular
-
-#define CURRENT_NORMAL( COMP )		rmesa->state.current.normal[COMP]
-#define CURRENT_TEXTURE( U, COMP )	rmesa->state.current.texture[U][COMP]
-
-#define FLUSH_VERTEX			rmesa->imm.flush_vertex( ctx, v );
-
-
-#define IND (VTX_NORMAL)
-#define TAG(x) radeon_##x##_NORMAL
-#define PRESERVE_VERTEX_DEFS
-#include "tnl_dd/t_dd_imm_vertex.h"
-
-#define IND (VTX_NORMAL|VTX_TEX0)
-#define TAG(x) radeon_##x##_NORMAL_TEX0
-#define PRESERVE_VERTEX_DEFS
-#include "tnl_dd/t_dd_imm_vertex.h"
-
-#define IND (VTX_NORMAL|VTX_TEX0|VTX_TEX1)
-#define TAG(x) radeon_##x##_NORMAL_TEX0_TEX1
-#define PRESERVE_VERTEX_DEFS
-#include "tnl_dd/t_dd_imm_vertex.h"
-
-#define IND (VTX_RGBA)
-#define TAG(x) radeon_##x##_RGBA
-#define PRESERVE_VERTEX_DEFS
-#include "tnl_dd/t_dd_imm_vertex.h"
-
-#define IND (VTX_RGBA|VTX_TEX0)
-#define TAG(x) radeon_##x##_RGBA_TEX0
-#define PRESERVE_VERTEX_DEFS
-#include "tnl_dd/t_dd_imm_vertex.h"
-
-#define IND (VTX_RGBA|VTX_TEX1)
-#define TAG(x) radeon_##x##_RGBA_TEX0_TEX1
-#include "tnl_dd/t_dd_imm_vertex.h"
-
-
-static void radeon_init_vert_funcs( void )
+void radeonUpdateVtxFmt( GLcontext *ctx )
 {
-   radeon_init_vert_NORMAL();
-   radeon_init_vert_NORMAL_TEX0();
-   radeon_init_vert_NORMAL_TEX0_TEX1();
-   radeon_init_vert_RGBA();
-   radeon_init_vert_RGBA_TEX0();
-   radeon_init_vert_RGBA_TEX0_TEX1();
+   if (check_vtx_fmt( ctx )) {
+      if (!vb.installed) {
+	 _mesa_install_exec_vtxfmt( ctx, &vb.vtxfmt );
+	 vb.installed = GL_TRUE;
+	 ctx->Driver.NeedFlush |= FLUSH_UPDATE_CURRENT;
+	 ctx->Driver.FlushVertices = radeonFlushVertices;
+      }
+   } 
+   else {
+      if (vb.installed) {
+	 _tnl_wakeup_exec( ctx );
+	 vb.installed = GL_FALSE;
+      }
+   }      
+}
+
+
+static void radeon_Vertex3f( GLfloat x, GLfloat y, GLfloat z )
+{
+   int i;
+
+   *vb.dmaptr++ = *(int *)&x;
+   *vb.dmaptr++ = *(int *)&y;
+   *vb.dmaptr++ = *(int *)&z;
+
+   for (i = 3; i < vb.vertex_size; i++)
+      *vb.dmaptr++ = vb.vertex[i].i;
+   
+   if (--vb.counter == 0)
+      vb.notify();
+}
+
+
+static void radeon_Vertex3fv( const GLfloat *v )
+{
+   int i;
+
+   *vb.dmaptr++ = *(int *)&v[0];
+   *vb.dmaptr++ = *(int *)&v[1];
+   *vb.dmaptr++ = *(int *)&v[2];
+
+   for (i = 3; i < vb.vertex_size; i++)
+      *vb.dmaptr++ = vb.vertex[i].i;
+   
+   if (--vb.counter == 0)
+      vb.notify();
+}
+
+
+static void radeon_Vertex2f( GLfloat x, GLfloat y )
+{
+   int i;
+
+   *vb.dmaptr++ = *(int *)&x;
+   *vb.dmaptr++ = *(int *)&y;
+   *vb.dmaptr++ = 0;
+
+   for (i = 3; i < vb.vertex_size; i++)
+      *vb.dmaptr++ = *(int *)&vb.vertex[i];
+   
+   if (--vb.counter == 0)
+      vb.notify();
+}
+
+
+static void radeon_Vertex2fv( const GLfloat *v )
+{
+   int i;
+
+   *vb.dmaptr++ = *(int *)&v[0];
+   *vb.dmaptr++ = *(int *)&v[1];
+   *vb.dmaptr++ = 0;
+
+   for (i = 3; i < vb.vertex_size; i++)
+      *vb.dmaptr++ = vb.vertex[i].i;
+   
+   if (--vb.counter == 0)
+      vb.notify();
+}
+
+
+
+static void radeon_Color3ub( GLubyte r, GLubyte g, GLubyte b )
+{
+   GLubyte *dest = vb.colorptr;
+   dest[0] = r;
+   dest[1] = g;
+   dest[2] = b;
+   dest[3] = 0xff;
+}
+
+static void radeon_Color3ubv( const GLubyte *v )
+{
+   GLubyte *dest = vb.colorptr;
+   dest[0] = v[0];
+   dest[1] = v[1];
+   dest[2] = v[2];
+   dest[3] = 0xff;
+}
+
+static void radeon_Color4ub( GLubyte r, GLubyte g, GLubyte b, GLubyte a )
+{
+   GLubyte *dest = vb.colorptr;
+   dest[0] = r;
+   dest[1] = g;
+   dest[2] = b;
+   dest[3] = a;
+}
+
+static void radeon_Color4ubv( const GLubyte *v )
+{
+   GLubyte *dest = vb.colorptr;
+   *(int *)dest = *(int *)v;
+}
+
+
+static void radeon_Color3f( GLfloat r, GLfloat g, GLfloat b )
+{
+   GLubyte tmp[4];
+   UNCLAMPED_FLOAT_TO_UBYTE( tmp[0], r );
+   UNCLAMPED_FLOAT_TO_UBYTE( tmp[1], g );
+   UNCLAMPED_FLOAT_TO_UBYTE( tmp[2], b );
+   tmp[3] = 255;
+   radeon_Color4ubv( tmp );
+}
+
+static void radeon_Color3fv( const GLfloat *v )
+{
+   GLubyte tmp[4];
+   UNCLAMPED_FLOAT_TO_UBYTE( tmp[0], v[0] );
+   UNCLAMPED_FLOAT_TO_UBYTE( tmp[1], v[1] );
+   UNCLAMPED_FLOAT_TO_UBYTE( tmp[2], v[2] );
+   tmp[3] = 255;
+   radeon_Color4ubv( tmp );
+}
+
+static void radeon_Color4f( GLfloat r, GLfloat g, GLfloat b, GLfloat a )
+{
+   GLubyte tmp[4];
+   UNCLAMPED_FLOAT_TO_UBYTE( tmp[0], r );
+   UNCLAMPED_FLOAT_TO_UBYTE( tmp[1], g );
+   UNCLAMPED_FLOAT_TO_UBYTE( tmp[2], b );
+   UNCLAMPED_FLOAT_TO_UBYTE( tmp[3], a );
+   radeon_Color4ubv( tmp );
+}
+
+static void radeon_Color4fv( const GLfloat *v )
+{
+   GLubyte tmp[4];
+   UNCLAMPED_FLOAT_TO_UBYTE( tmp[0], v[0] );
+   UNCLAMPED_FLOAT_TO_UBYTE( tmp[1], v[1] );
+   UNCLAMPED_FLOAT_TO_UBYTE( tmp[2], v[2] );
+   UNCLAMPED_FLOAT_TO_UBYTE( tmp[3], v[3] );
+   radeon_Color4ubv( tmp );
+}
+
+
+
+/* Normal
+ */
+static void radeon_Normal3f( GLfloat n0, GLfloat n1, GLfloat n2 )
+{
+   GLfloat *dest = vb.normalptr;
+   dest[0] = n0;
+   dest[1] = n1;
+   dest[2] = n2;
+}
+
+static void radeon_Normal3fv( const GLfloat *v )
+{
+   GLfloat *dest = vb.normalptr;
+   dest[0] = v[0];
+   dest[1] = v[1];
+   dest[2] = v[2];
+}
+
+
+/* TexCoord
+ */
+static void radeon_TexCoord1f( GLfloat s )
+{
+   GLfloat *dest = vb.texcoordptr[0];
+   dest[0] = s;
+   dest[1] = 0;
+}
+
+static void radeon_TexCoord1fv( const GLfloat *v )
+{
+   GLfloat *dest = vb.texcoordptr[0];
+   dest[0] = v[0];
+   dest[1] = 0;
+}
+
+static void radeon_TexCoord2f( GLfloat s, GLfloat t )
+{
+   GLfloat *dest = vb.texcoordptr[0];
+   dest[0] = s;
+   dest[1] = t;
+}
+
+static void radeon_TexCoord2fv( const GLfloat *v )
+{
+   GLfloat *dest = vb.texcoordptr[0];
+   dest[0] = v[0];
+   dest[1] = v[1];
+}
+
+
+/* MultiTexcoord
+ */
+static void radeon_MultiTexCoord1fARB( GLenum target, GLfloat s  )
+{
+   GLfloat *dest = vb.texcoordptr[(target - GL_TEXTURE0_ARB)&1];
+   dest[0] = s;
+   dest[1] = 0;
+}
+
+static void radeon_MultiTexCoord1fvARB( GLenum target, const GLfloat *v )
+{
+   GLfloat *dest = vb.texcoordptr[(target - GL_TEXTURE0_ARB)&1];
+   dest[0] = v[0];
+   dest[1] = 0;
+}
+
+static void radeon_MultiTexCoord2fARB( GLenum target, GLfloat s, GLfloat t )
+{
+   GLfloat *dest = vb.texcoordptr[(target - GL_TEXTURE0_ARB)&1];
+   dest[0] = s;
+   dest[1] = t;
+}
+
+static void radeon_MultiTexCoord2fvARB( GLenum target, const GLfloat *v )
+{
+   GLfloat *dest = vb.texcoordptr[(target - GL_TEXTURE0_ARB)&1];
+   dest[0] = v[0];
+   dest[1] = v[1];
 }
 
 
 
 
-
-
-
-#define LOCAL_VARS							\
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx)
-
-#define GET_INTERP_FUNC							\
-   radeon_interp_func interp = rmesa->imm.interp
-
-#define FLUSH_VERTEX			rmesa->imm.flush_vertex
-
-#define IMM_VERTEX( V )			rmesa->imm.V
-#define IMM_VERTICES( n )		rmesa->imm.vertices[n]
-
-
-/* TINY_VERTEX_FORMAT:
+/* Materials:
  */
-#define GET_VERTEX_SPACE( n ) radeonAllocDmaLow( rmesa, n * 16, __FUNCTION__ )
-
-#define EMIT_VERTEX( vb, v )						\
-do {									\
-   vb[0] = *(GLuint *)&(v->clip[0]);					\
-   vb[1] = *(GLuint *)&(v->clip[1]);					\
-   vb[2] = *(GLuint *)&(v->clip[2]);					\
-   vb[3] = *(GLuint *)&(v->color);					\
-   vb += 4;								\
-} while (0)
-
-#define TAG(x) radeon_##x##_tiny
-#define PRESERVE_PRIM_DEFS
-#include "tnl_dd/t_dd_imm_primtmp.h"
-
-
-/* NOTEX_VERTEX_FORMAT:
- */
-#define GET_VERTEX_SPACE( n ) radeonAllocDmaLow( rmesa, n * 24, __FUNCTION__ )
-
-#define EMIT_VERTEX( vb, v )						\
-do {									\
-   vb[0] = *(GLuint *)&(v->clip[0]);					\
-   vb[1] = *(GLuint *)&(v->clip[1]);					\
-   vb[2] = *(GLuint *)&(v->clip[2]);					\
-   vb[3] = *(GLuint *)&(v->clip[3]);					\
-   vb[4] = *(GLuint *)&(v->color);					\
-   vb[5] = *(GLuint *)&(v->specular);					\
-   vb += 6;								\
-} while (0)
-
-#define TAG(x) radeon_##x##_notex
-#define PRESERVE_PRIM_DEFS
-#include "tnl_dd/t_dd_imm_primtmp.h"
-
-
-/* TEX0_VERTEX_FORMAT:
- */
-#define GET_VERTEX_SPACE( n ) radeonAllocDmaLow( rmesa, n * 32, __FUNCTION__ )
-
-#define EMIT_VERTEX( vb, v )						\
-do {									\
-   vb[0] = *(GLuint *)&(v->clip[0]);					\
-   vb[1] = *(GLuint *)&(v->clip[1]);					\
-   vb[2] = *(GLuint *)&(v->clip[2]);					\
-   vb[3] = *(GLuint *)&(v->clip[3]);					\
-   vb[4] = *(GLuint *)&(v->color);					\
-   vb[5] = *(GLuint *)&(v->specular);					\
-   vb[6] = *(GLuint *)&(v->texture[0][0]);				\
-   vb[7] = *(GLuint *)&(v->texture[0][1]);				\
-   vb += 8;								\
-} while (0)
-
-#define TAG(x) radeon_##x##_tex0
-#define PRESERVE_PRIM_DEFS
-#include "tnl_dd/t_dd_imm_primtmp.h"
-
-
-/* TEX1_VERTEX_FORMAT:
- */
-#define GET_VERTEX_SPACE( n ) radeonAllocDmaLow( rmesa, n * 40, __FUNCTION__ )
-
-#define EMIT_VERTEX( vb, v )						\
-do {									\
-   vb[0] = *(GLuint *)&(v->clip[0]);					\
-   vb[1] = *(GLuint *)&(v->clip[1]);					\
-   vb[2] = *(GLuint *)&(v->clip[2]);					\
-   vb[3] = *(GLuint *)&(v->clip[3]);					\
-   vb[4] = *(GLuint *)&(v->color);					\
-   vb[5] = *(GLuint *)&(v->specular);					\
-   vb[6] = *(GLuint *)&(v->texture[0][0]);				\
-   vb[7] = *(GLuint *)&(v->texture[0][1]);				\
-   vb[8] = *(GLuint *)&(v->texture[1][0]);				\
-   vb[9] = *(GLuint *)&(v->texture[1][1]);				\
-   vb += 10;								\
-} while (0)
-
-#define TAG(x) radeon_##x##_tex1
-#define PRESERVE_PRIM_DEFS
-#include "tnl_dd/t_dd_imm_primtmp.h"
-
-
-
-
-
-
-
-/* Bzzt: Material changes are lost on fallback.
- */
-static void radeon_Materialfv( GLenum face, GLenum pname,
+static void radeon_Materialfv( GLenum face, GLenum pname, 
 			       const GLfloat *params )
 {
-   GET_CURRENT_CONTEXT(ctx);
-
+   if (vb.prim[0] != GL_POLYGON+1) {
+      VFMT_FALLBACK();
+      glMaterialfv( face, pname, params );
+      return;
+   }
    _mesa_noop_Materialfv( face, pname, params );
-   radeon_recalc_base_color( ctx );
+   radeonUpdateMaterial( vb.context );
 }
 
 
-
-
-
-/* ================================================================
- * Fallback functions:
+/* Begin/End
  */
-
-static void radeon_do_fallback( GLcontext *ctx )
+static void radeon_Begin( GLenum mode )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   struct radeon_current_state *current = &rmesa->state.current;
-
-   /* Tell tnl to restore its exec vtxfmt, rehook its driver callbacks
-    * and revive internal state that depended on those callbacks:
-    */
-   _tnl_wakeup_exec( ctx );
-
-   /* Replay enough vertices that the current primitive is continued
-    * correctly:
-    */
-   if ( rmesa->imm.prim != PRIM_OUTSIDE_BEGIN_END ) {
-      glBegin( rmesa->imm.prim );
-      /*rmesa->fire_on_fallback( ctx );*/
+   GLcontext *ctx = vb.context;
+   radeonContextPtr rmesa = vb.rmesa;
+   
+   if (mode > GL_POLYGON) {
+      _mesa_error( ctx, GL_INVALID_ENUM, "glBegin" );
+      return;
    }
+   if (vb.prim[0] != GL_POLYGON+1) {
+      _mesa_error( ctx, GL_INVALID_OPERATION, "glBegin" );
+      return;
+   }
+   if (ctx->NewState) 
+      _mesa_update_state( ctx );
 
-   /* Replay the current, partially complete vertex:
+   if (rmesa->NewGLState)
+      radeonValidateState( ctx );
+
+   if (!vb.installed) {
+      glBegin( mode );
+      return;
+   }
+   
+   /* Need to arrange to save vertices here?  Or always copy from dma (yuk)?
     */
-   if ( current->texture[0][3] == 1.0 ) {
-      glMultiTexCoord3fvARB( GL_TEXTURE0_ARB, current->texture[0] );
-   } else {
-      glMultiTexCoord4fvARB( GL_TEXTURE0_ARB, current->texture[0] );
-   }
+   vb.prim[0] = mode;
+   vb.primflags = PRIM_BEGIN;
 
-   if ( current->texture[1][3] == 1.0 ) {
-      glMultiTexCoord3fvARB( GL_TEXTURE1_ARB, current->texture[1] );
-   } else {
-      glMultiTexCoord4fvARB( GL_TEXTURE1_ARB, current->texture[1] );
-   }
+   if (rmesa->dma.low <= rmesa->dma.high + 12*rmesa->vertex_size*4)
+      radeonRefillCurrentDmaRegion( rmesa );
 
-   /* FIXME: Secondary color, fog coord...
-    */
-
-   if ( ctx->Light.Enabled ) {
-      glColor4fv( ctx->Current.Color );	/* Catch ColorMaterial */
-      glNormal3fv( current->normal );
-   } else {
-      glColor4ubv( current->color );
-   }
+   vb.dmaptr = (int *)(rmesa->dma.address + rmesa->dma.low);
+   vb.counter = (rmesa->dma.high - rmesa->dma.low) / (rmesa->vertex_size * 4);
+   vb.counter -= vb.counter & 1;
+   vb.notify = wrap_buffer;
 }
 
-#define PRE_LOOPBACK( FUNC ) do {					\
-   GET_CURRENT_CONTEXT(ctx);						\
-   radeon_do_fallback( ctx );						\
-} while (0)
 
+
+static void radeon_End( void )
+{
+   radeonContextPtr rmesa = vb.rmesa;
+   GLcontext *ctx = vb.context;
+
+   if (vb.prim[0] == GL_POLYGON+1) {
+      _mesa_error( ctx, GL_INVALID_OPERATION, "glEnd" );
+      return;
+   }
+	  
+   emit_last_prim( rmesa );
+   vb.prim[0] = GL_POLYGON+1;
+   vb.counter = 1;
+   vb.notify = erase_vertex;
+}
+
+
+/* Fallback on difficult entrypoints:
+ */
+#define PRE_LOOPBACK( FUNC ) VFMT_FALLBACK()
 #define TAG(x) radeon_fallback_##x
 #include "vtxfmt_tmp.h"
 
 
 
-
-
-
-static void radeon_Begin( GLenum prim )
-{
-   GET_CURRENT_CONTEXT(ctx);
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-
-   if ( prim > GL_POLYGON ) {
-      _mesa_error( ctx, GL_INVALID_ENUM, "glBegin" );
-      return;
-   }
-   if ( rmesa->imm.prim != PRIM_OUTSIDE_BEGIN_END ) {
-      _mesa_error( ctx, GL_INVALID_OPERATION, "glBegin" );
-      return;
-   }
-
-   ctx->Driver.NeedFlush |= (FLUSH_STORED_VERTICES |
-			     FLUSH_UPDATE_CURRENT);
-
-
-   radeonChooseVertexState( ctx );
-
-
-   rmesa->imm.prim = prim;
-   rmesa->imm.v0 = &rmesa->imm.vertices[0];
-
-   rmesa->imm.save_vertex = radeon_save_vertex_RGBA;
-   rmesa->imm.flush_vertex = rmesa->imm.flush_tab[prim];
-}
-
-static void radeon_End( void )
-{
-   GET_CURRENT_CONTEXT(ctx);
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-
-   if ( rmesa->imm.prim == PRIM_OUTSIDE_BEGIN_END ) {
-      _mesa_error( ctx, GL_INVALID_OPERATION, "glEnd" );
-      return;
-   }
-
-   rmesa->imm.prim = PRIM_OUTSIDE_BEGIN_END;
-
-   ctx->Driver.NeedFlush &= ~(FLUSH_STORED_VERTICES |
-			      FLUSH_UPDATE_CURRENT);
-}
-
-
-
-
-
-
 void radeonInitTnlModule( GLcontext *ctx )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   GLvertexformat *vfmt = &(rmesa->imm.vtxfmt);
-
-   return;
-
-   radeon_init_norm_funcs();
-   radeon_init_vert_funcs();
+   GLvertexformat *vfmt = &(vb.vtxfmt);
 
    MEMSET( vfmt, 0, sizeof(GLvertexformat) );
 
    /* Handled fully in supported states:
     */
-   vfmt->ArrayElement = NULL;				/* FIXME: ... */
-   vfmt->Color3f = radeon_choose_Color3f;
-   vfmt->Color3fv = radeon_choose_Color3fv;
-   vfmt->Color3ub = radeon_choose_Color3ub;
-   vfmt->Color3ubv = radeon_choose_Color3ubv;
-   vfmt->Color4f = radeon_choose_Color4f;
-   vfmt->Color4fv = radeon_choose_Color4fv;
-   vfmt->Color4ub = radeon_choose_Color4ub;
-   vfmt->Color4ubv = radeon_choose_Color4ubv;
-   vfmt->FogCoordfvEXT = radeon_FogCoordfvEXT;
-   vfmt->FogCoordfEXT = radeon_FogCoordfEXT;
+   vfmt->ArrayElement = _ae_loopback_array_elt;	        /* generic helper */
+   vfmt->Rectf = _mesa_noop_Rectf;			/* generic helper */
+   vfmt->Color3f = radeon_Color3f;
+   vfmt->Color3fv = radeon_Color3fv;
+   vfmt->Color3ub = radeon_Color3ub;
+   vfmt->Color3ubv = radeon_Color3ubv;
+   vfmt->Color4f = radeon_Color4f;
+   vfmt->Color4fv = radeon_Color4fv;
+   vfmt->Color4ub = radeon_Color4ub;
+   vfmt->Color4ubv = radeon_Color4ubv;
    vfmt->Materialfv = radeon_Materialfv;
    vfmt->MultiTexCoord1fARB = radeon_MultiTexCoord1fARB;
    vfmt->MultiTexCoord1fvARB = radeon_MultiTexCoord1fvARB;
    vfmt->MultiTexCoord2fARB = radeon_MultiTexCoord2fARB;
    vfmt->MultiTexCoord2fvARB = radeon_MultiTexCoord2fvARB;
-   vfmt->MultiTexCoord3fARB = radeon_MultiTexCoord3fARB;
-   vfmt->MultiTexCoord3fvARB = radeon_MultiTexCoord3fvARB;
-   vfmt->MultiTexCoord4fARB = radeon_MultiTexCoord4fARB;
-   vfmt->MultiTexCoord4fvARB = radeon_MultiTexCoord4fvARB;
-   vfmt->Normal3f = radeon_choose_Normal3f;
-   vfmt->Normal3fv = radeon_choose_Normal3fv;
-   vfmt->SecondaryColor3ubEXT = radeon_SecondaryColor3ubEXT;
-   vfmt->SecondaryColor3ubvEXT = radeon_SecondaryColor3ubvEXT;
-   vfmt->SecondaryColor3fEXT = radeon_SecondaryColor3fEXT;
-   vfmt->SecondaryColor3fvEXT = radeon_SecondaryColor3fvEXT;
+   vfmt->Normal3f = radeon_Normal3f;
+   vfmt->Normal3fv = radeon_Normal3fv;
    vfmt->TexCoord1f = radeon_TexCoord1f;
    vfmt->TexCoord1fv = radeon_TexCoord1fv;
    vfmt->TexCoord2f = radeon_TexCoord2f;
    vfmt->TexCoord2fv = radeon_TexCoord2fv;
-   vfmt->TexCoord3f = radeon_TexCoord3f;
-   vfmt->TexCoord3fv = radeon_TexCoord3fv;
-   vfmt->TexCoord4f = radeon_TexCoord4f;
-   vfmt->TexCoord4fv = radeon_TexCoord4fv;
    vfmt->Vertex2f = radeon_Vertex2f;
    vfmt->Vertex2fv = radeon_Vertex2fv;
    vfmt->Vertex3f = radeon_Vertex3f;
    vfmt->Vertex3fv = radeon_Vertex3fv;
-   vfmt->Vertex4f = radeon_Vertex4f;
-   vfmt->Vertex4fv = radeon_Vertex4fv;
-
    vfmt->Begin = radeon_Begin;
    vfmt->End = radeon_End;
 
-   vfmt->Rectf = _mesa_noop_Rectf;			/* generic helper */
-
-   vfmt->DrawArrays = NULL;
-   vfmt->DrawElements = NULL;
-   vfmt->DrawRangeElements = _mesa_noop_DrawRangeElements; /* discard range */
+   /* Use the swtnl versions 
+    * (this is ok as long as we keep calling _tnl_InvalidateState).
+    */
+   vfmt->DrawArrays = _tnl_DrawArrays;
+   vfmt->DrawElements = _tnl_DrawElements;
+   vfmt->DrawRangeElements = _tnl_DrawRangeElements; 
 
 
    /* Not active in supported states; just keep ctx->Current uptodate:
     */
+   vfmt->SecondaryColor3ubEXT = _mesa_noop_SecondaryColor3ubEXT;
+   vfmt->SecondaryColor3ubvEXT = _mesa_noop_SecondaryColor3ubvEXT;
+   vfmt->SecondaryColor3fEXT = _mesa_noop_SecondaryColor3fEXT;
+   vfmt->SecondaryColor3fvEXT = _mesa_noop_SecondaryColor3fvEXT;
+   vfmt->FogCoordfvEXT = _mesa_noop_FogCoordfvEXT;
+   vfmt->FogCoordfEXT = _mesa_noop_FogCoordfEXT;
    vfmt->EdgeFlag = _mesa_noop_EdgeFlag;
    vfmt->EdgeFlagv = _mesa_noop_EdgeFlagv;
    vfmt->Indexi = _mesa_noop_Indexi;
@@ -640,10 +836,6 @@ void radeonInitTnlModule( GLcontext *ctx )
 
 
    /* Active but unsupported -- fallback if we receive these:
-    *
-    * All of these fallbacks can be fixed with additional code, except
-    * CallList, unless we build a play_immediate_noop() command which
-    * turns an immediate back into glBegin/glEnd commands...
     */
    vfmt->CallList = radeon_fallback_CallList;
    vfmt->EvalCoord1f = radeon_fallback_EvalCoord1f;
@@ -654,132 +846,17 @@ void radeonInitTnlModule( GLcontext *ctx )
    vfmt->EvalMesh2 = radeon_fallback_EvalMesh2;
    vfmt->EvalPoint1 = radeon_fallback_EvalPoint1;
    vfmt->EvalPoint2 = radeon_fallback_EvalPoint2;
+   vfmt->TexCoord3f = radeon_fallback_TexCoord3f;
+   vfmt->TexCoord3fv = radeon_fallback_TexCoord3fv;
+   vfmt->TexCoord4f = radeon_fallback_TexCoord4f;
+   vfmt->TexCoord4fv = radeon_fallback_TexCoord4fv;
+   vfmt->MultiTexCoord3fARB = radeon_fallback_MultiTexCoord3fARB;
+   vfmt->MultiTexCoord3fvARB = radeon_fallback_MultiTexCoord3fvARB;
+   vfmt->MultiTexCoord4fARB = radeon_fallback_MultiTexCoord4fARB;
+   vfmt->MultiTexCoord4fvARB = radeon_fallback_MultiTexCoord4fvARB;
+   vfmt->Vertex4f = radeon_fallback_Vertex4f;
+   vfmt->Vertex4fv = radeon_fallback_Vertex4fv;
 
-
-   rmesa->imm.prim = PRIM_OUTSIDE_BEGIN_END;
-
-   /* THIS IS A HACK!
-    */
-   _mesa_install_exec_vtxfmt( ctx, vfmt );
+   (void)radeon_fallback_vtxfmt;
 }
 
-
-
-
-
-
-#if 0
-
-
-
-static void radeon_Begin( GLenum prim )
-{
-   GET_CURRENT_CONTEXT(ctx);
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   radeon_prim *tab = &radeon_prim_tab[(int)prim];
-
-   if ( prim > GL_POLYGON ) {
-      gl_error( ctx, GL_INVALID_ENUM, "glBegin" );
-      return;
-   }
-
-   if ( rmesa->prim != PRIM_OUTSIDE_BEGIN_END ) {
-      gl_error( ctx, GL_INVALID_OPERATION, "glBegin" );
-      return;
-   }
-
-   if ( tab->fire_on_vertex ) {
-      rmesa->fire_on_vertex = tab->fire_on_vertex;
-      rmesa->fire_on_end = tab->fire_on_end;
-      rmesa->fire_on_fallback = tab->fire_on_fallback;
-      rmesa->vert = &(rmesa->cache[0]);
-      rmesa->prim = prim;
-      ctx->Driver.NeedFlush |= (FLUSH_INSIDE_BEGIN_END |
-				FLUSH_STORED_VERTICES);
-   } else {
-      radeon_fallback_vtxfmt( ctx );
-   }
-}
-
-static void radeon_End( void )
-{
-   GET_CURRENT_CONTEXT(ctx);
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-
-   if ( rmesa->prim == PRIM_OUTSIDE_BEGIN_END ) {
-      gl_error( ctx, GL_INVALID_OPERATION, "glEnd" );
-      return;
-   }
-
-   rmesa->fire_on_end( ctx );
-   rmesa->prim = PRIM_OUTSIDE_BEGIN_END;
-
-   ctx->Exec->Vertex3fv = radeon_noop_Vertex3fv;
-   ctx->Exec->Vertex3f = radeon_noop_Vertex3f;
-   ctx->Exec->Vertex2f = radeon_noop_Vertex2f;
-
-   ctx->Driver.NeedFlush &= ~(FLUSH_INSIDE_BEGIN_END |
-			      FLUSH_STORED_VERTICES);
-}
-
-
-
-
-static GLboolean radeon_flush_vtxfmt( GLcontext *ctx, GLuint flags )
-{
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-
-   if ( fxMesa->prim != PRIM_OUTSIDE_BEGIN_END )
-      return GL_FALSE;
-
-   /* Outside begin/end.  All vertices will already be flushed, just
-    * update ctx->Current.
-    */
-   if ( flags & FLUSH_UPDATE_CURRENT ) {
-      radeonClipVertexPtr v = &(RADEON_CONTEXT(ctx)->Current);
-      COPY_2FV( ctx->Current.Texcoord[0], v->texcoord[0] );
-      COPY_2FV( ctx->Current.Texcoord[1], v->texcoord[1] );
-      if ( rmesa->accel_light == ACCEL_LIGHT ) {
-	 COPY_3FV( ctx->Current.Normal, v->normal );
-      } else {
-	 ctx->Current.Color[RCOMP] = UBYTE_TO_CHAN( v->v.color.red );
-	 ctx->Current.Color[GCOMP] = UBYTE_TO_CHAN( v->v.color.green );
-	 ctx->Current.Color[BCOMP] = UBYTE_TO_CHAN( v->v.color.blue );
-	 ctx->Current.Color[ACOMP] = UBYTE_TO_CHAN( v->v.color.alpha );
-
-	 if ( ctx->Light.ColorMaterialEnabled )
-	    _mesa_update_color_material( ctx, ctx->Current.Color );
-      }
-   }
-
-   /* Could clear this flag and set it from each 'choose' function,
-    * maybe, but there isn't much of a penalty for leaving it set:
-    */
-   ctx->Driver.NeedFlush = FLUSH_UPDATE_CURRENT;
-   return GL_TRUE;
-}
-
-void radeon_update_lighting( GLcontext *ctx )
-{
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-
-   if ( !ctx->Light.Enabled ) {
-      rmesa->accel_light = ACCEL_NO_LIGHT;
-   }
-   else if ( !ctx->Light._NeedVertices && !ctx->Light.Model.TwoSide ) {
-      rmesa->accel_light = ACCEL_LIGHT;
-      radeon_recalc_basecolor( ctx );
-   }
-   else {
-      radeon->accel_light = 0;
-   }
-}
-
-
-/* How to fallback:
- *   - install default vertex format
- *   - call glBegin
- *   - revive stalled vertices (may be reordered).
- *   - re-issue call that caused fallback.
- */
-#endif

@@ -171,6 +171,9 @@ static void radeonInitExtensions( GLcontext *ctx )
    _mesa_enable_extension( ctx, "GL_EXT_texture_filter_anisotropic" );
    _mesa_enable_extension( ctx, "GL_EXT_texture_lod_bias" );
 
+/*     _mesa_enable_extension( ctx, "GL_EXT_fog_coord" ); */
+/*     _mesa_enable_extension( ctx, "GL_EXT_secondary_color" ); */
+   _mesa_enable_extension( ctx, "GL_EXT_blend_subtract" );
 }
 
 extern const struct gl_pipeline_stage _radeon_render_stage;
@@ -550,13 +553,7 @@ radeonMakeCurrent( __DRIcontextPrivate *driContextPriv,
 {
    /*printf("Begin %s\n", __FUNCTION__);*/
    if ( driContextPriv ) {
-      GET_CURRENT_CONTEXT(ctx);
-      radeonContextPtr oldRadeonCtx = ctx ? RADEON_CONTEXT(ctx) : NULL;
       radeonContextPtr newRadeonCtx = (radeonContextPtr) driContextPriv->driverPrivate;
-
-      if ( newRadeonCtx != oldRadeonCtx ) {
-	 newRadeonCtx->lost_context = 1;
-      }
 
       if ( newRadeonCtx->dri.drawable != driDrawPriv ) {
 	 newRadeonCtx->dri.drawable = driDrawPriv;

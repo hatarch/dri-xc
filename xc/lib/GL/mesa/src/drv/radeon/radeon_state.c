@@ -1377,7 +1377,6 @@ void radeonUpdateViewportOffset( GLcontext *ctx )
        */
       rmesa->hw.vpt.cmd[VPT_SE_VPORT_XOFFSET] = *(GLuint *)&tx;
       rmesa->hw.vpt.cmd[VPT_SE_VPORT_YOFFSET] = *(GLuint *)&ty;
-      rmesa->lost_context = 1;
       
       /* update polygon stipple x/y screen offset */
       {
@@ -1781,6 +1780,9 @@ static void radeonEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       break;
 
    case GL_COLOR_SUM_EXT:
+      if (rmesa->TclFallback) {
+	 radeonChooseVertexState( ctx );
+      }
       break;
 
    default:
@@ -2429,11 +2431,6 @@ void radeonInitState( radeonContextPtr rmesa )
    rmesa->hw.eye.cmd[EYE_Y] = 0;
    rmesa->hw.eye.cmd[EYE_Z] = IEEE_ONE;
    rmesa->hw.eye.cmd[EYE_RESCALE_FACTOR] = IEEE_ONE;
-
-   /* Mark all state for upload:
-    */
-   rmesa->lost_context = 1;
-
 }
 
 /* Initialize the driver's state functions.

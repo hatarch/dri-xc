@@ -47,7 +47,14 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "xf86drmRadeon.h"
 
 
-extern void radeonEmitPrim( radeonContextPtr rmesa );
+extern void radeonEmitArrayPrim( radeonContextPtr rmesa,
+				 GLuint bufidx,
+				 GLuint prim,
+				 GLuint start, 
+				 GLuint finish, 
+				 GLuint numverts );
+
+extern void radeonEmitCurrentPrim( radeonContextPtr rmesa );
 extern void radeonFlushCmdBuf( radeonContextPtr rmesa );
 extern void radeonRefillCurrentDmaRegion( radeonContextPtr rmesa );
 
@@ -75,7 +82,7 @@ extern void radeonInitIoctlFuncs( GLcontext *ctx );
 #define RADEON_NEWPRIM( rmesa )			\
 do {						\
    if ( rmesa->dma.low != rmesa->dma.last_prim )	\
-      radeonEmitPrim( rmesa );			\
+      radeonEmitCurrentPrim( rmesa );			\
 } while (0)
 
 /* Can accomodate several state changes and primitive changes without
@@ -91,7 +98,7 @@ do {								\
  */
 #define RADEON_FIREVERTICES( rmesa )					\
 do {									\
-   if ( rmesa->store.primnr || rmesa->dma.low != rmesa->dma.last_prim ) { \
+   if ( rmesa->store.cmd_used || rmesa->dma.low != rmesa->dma.last_prim ) { \
       radeonFlush( rmesa->glCtx );					\
    }									\
 } while (0)

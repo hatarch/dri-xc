@@ -34,13 +34,8 @@
 
 #include "radeon_context.h"
 
+extern void radeonUpdateVtxFmt( GLcontext *ctx );
 extern void radeonInitTnlModule( GLcontext *ctx );
-
-
-extern radeon_flush_func radeon_flush_tab_tiny[GL_POLYGON+1];
-extern radeon_flush_func radeon_flush_tab_notex[GL_POLYGON+1];
-extern radeon_flush_func radeon_flush_tab_tex0[GL_POLYGON+1];
-extern radeon_flush_func radeon_flush_tab_tex1[GL_POLYGON+1];
 
 #endif
 #endif
