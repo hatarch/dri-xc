@@ -248,35 +248,11 @@ static void tdfxDDBlendFunc( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
    FLUSH_BATCH( fxMesa );
    fxMesa->new_state |= TDFX_NEW_ALPHA;
 
-   fxMesa->Fallback &= ~TDFX_FALLBACK_BLEND;
-
-#if 0
-   /* Ugh, it seems that we'd have to implement a _lot_ of blend modes in
-    * software if we want to pass the conformance tests!
+   /*
+    * XXX - Voodoo5 seems to suffer from precision problems in some
+    * blend modes.  To pass all the conformance tests we'd have to
+    * fall back to software for many modes.  Revisit someday.
     */
-   if ((ctx->Color.BlendSrcRGB == GL_DST_COLOR &&
-        ctx->Color.BlendDstRGB == GL_SRC_ALPHA) ||
-       (ctx->Color.BlendSrcRGB == GL_SRC_ALPHA &&
-        ctx->Color.BlendDstRGB == GL_SRC_ALPHA) ||
-       (ctx->Color.BlendSrcRGB == GL_SRC_ALPHA &&
-        ctx->Color.BlendDstRGB == GL_ONE_MINUS_DST_ALPHA)) {
-      fxMesa->Fallback |= TDFX_FALLBACK_BLEND;
-   }
-   else if (ctx->Color.BlendSrcRGB == GL_ZERO ||
-            ctx->Color.BlendSrcRGB == GL_ONE ||
-            ctx->Color.BlendDstRGB == GL_ZERO ||
-            ctx->Color.BlendDstRGB == GL_ONE) {
-      fxMesa->Fallback |= TDFX_FALLBACK_BLEND;
-   }
-#endif
-
-   if (!TDFX_IS_NAPALM(fxMesa)) {
-      /* Can't do these on Voodoo3 or earlier */
-      if ((ctx->Color.BlendSrcA != GL_ZERO && ctx->Color.BlendSrcA != GL_ONE)||
-          (ctx->Color.BlendDstA != GL_ZERO && ctx->Color.BlendDstA != GL_ONE)){
-         fxMesa->Fallback |= TDFX_FALLBACK_BLEND;
-      }
-   }
 }
 
 static void tdfxDDBlendFuncSeparate( GLcontext *ctx,
@@ -467,7 +443,7 @@ static void tdfxUpdateStencil( GLcontext *ctx )
          fxMesa->Stencil.FailFunc = convertGLStencilOp(ctx->Stencil.FailFunc);
          fxMesa->Stencil.ZFailFunc =convertGLStencilOp(ctx->Stencil.ZFailFunc);
          fxMesa->Stencil.ZPassFunc =convertGLStencilOp(ctx->Stencil.ZPassFunc);
-         fxMesa->Stencil.Clear = 0; /* XXX fix this */
+         fxMesa->Stencil.Clear = ctx->Stencil.Clear & 0xff;
       }
       fxMesa->dirty |= TDFX_UPLOAD_STENCIL;
    }
@@ -882,26 +858,25 @@ static void tdfxUpdateRenderAttrib( GLcontext *ctx )
 
 static void tdfxUpdateViewport( GLcontext *ctx )
 {
-   /* FIXME: Implement this when we're doing clip coordinates */
-
+   /* XXX: Implement this when we're doing clip coordinates */
    if ( TDFX_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s()\n", __FUNCTION__ );
    }
 }
 
+
 static void tdfxDDViewport( GLcontext *ctx, GLint x, GLint y,
 			    GLsizei w, GLsizei h )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-
    FLUSH_BATCH( fxMesa );
    fxMesa->new_state |= TDFX_NEW_VIEWPORT;
 }
 
+
 static void tdfxDDNearFar( GLcontext *ctx, GLfloat nearVal, GLfloat farVal )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-
    FLUSH_BATCH( fxMesa );
    fxMesa->new_state |= TDFX_NEW_VIEWPORT;
 }
@@ -1029,7 +1004,6 @@ static GLboolean tdfxDDSetDrawBuffer( GLcontext *ctx, GLenum mode )
       return GL_TRUE;
 
    case GL_NONE:
-      /* FIXME: */
       FX_grColorMaskv( ctx, false4 );
       return GL_TRUE;
 
