@@ -242,6 +242,8 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
 						  &color, &color, 0, 0);
 	XDefineCursor(dmxScreen->display, dmxScreen->window,
 		      dmxScreen->noCursor);
+
+	XFreePixmap(dmxScreen->display, pixmap);
     }
 
     XMapWindow(dmxScreen->display, dmxScreen->window);
@@ -333,7 +335,8 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
 Bool dmxCloseScreen(int index, ScreenPtr pScreen)
 {
     DMXScreenInfo *dmxScreen = &dmxScreens[index];
-    int timeout, interval, preferBlanking, allowExposures;
+    int            timeout, interval, preferBlanking, allowExposures;
+    int            i;
 
     /* Restore the back end screen saver state. */
     XGetScreenSaver(dmxScreen->display, &timeout, &interval,
@@ -342,7 +345,21 @@ Bool dmxCloseScreen(int index, ScreenPtr pScreen)
 		    preferBlanking, allowExposures);
     XSync(dmxScreen->display, False);
 
-    if (!dmxShadowFB) {
+    /* Free the screen resources */
+    XUnmapWindow(dmxScreen->display, dmxScreen->window);
+    XDestroyWindow(dmxScreen->display, dmxScreen->window);
+    XFreeCursor(dmxScreen->display, dmxScreen->noCursor);
+    XFreeGC(dmxScreen->display, dmxScreen->gc);
+
+    if (dmxShadowFB) {
+	/* Free the shadow framebuffer */
+	xfree(dmxScreen->shadow);
+	XFree(dmxScreen->image);
+    } else {
+	/* Free the default drawables */
+	for (i = 0; i < dmxScreen->numPixmapFormats; i++)
+	    XFreePixmap(dmxScreen->display, dmxScreen->defDrawables[i]);
+
 	/* Unwrap the pScreen functions */
 	DMX_UNWRAP(CreateGC, dmxScreen, pScreen);
 
@@ -380,6 +397,8 @@ Bool dmxCloseScreen(int index, ScreenPtr pScreen)
     }
 
     DMX_UNWRAP(SaveScreen, dmxScreen, pScreen);
+
+    XSync(dmxScreen->display, False);
 
     if (dmxScreen->display) XCloseDisplay(dmxScreen->display);
     dmxScreen->display = NULL;
