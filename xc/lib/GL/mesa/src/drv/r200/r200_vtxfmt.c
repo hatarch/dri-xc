@@ -118,10 +118,10 @@ void r200_copy_to_current( GLcontext *ctx )
 
    switch( VTX_COLOR(rmesa->vb.vtxfmt_0, 0) ) {
    case R200_VTX_PK_RGBA:
-      ctx->Current.Attrib[VERT_ATTRIB_COLOR0][0] = UBYTE_TO_FLOAT( vb.ubytecolorptr[0] );
-      ctx->Current.Attrib[VERT_ATTRIB_COLOR0][1] = UBYTE_TO_FLOAT( vb.ubytecolorptr[1] );
-      ctx->Current.Attrib[VERT_ATTRIB_COLOR0][2] = UBYTE_TO_FLOAT( vb.ubytecolorptr[2] );
-      ctx->Current.Attrib[VERT_ATTRIB_COLOR0][3] = UBYTE_TO_FLOAT( vb.ubytecolorptr[3] );
+      ctx->Current.Attrib[VERT_ATTRIB_COLOR0][0] = UBYTE_TO_FLOAT( vb.colorptr->red );
+      ctx->Current.Attrib[VERT_ATTRIB_COLOR0][1] = UBYTE_TO_FLOAT( vb.colorptr->green );
+      ctx->Current.Attrib[VERT_ATTRIB_COLOR0][2] = UBYTE_TO_FLOAT( vb.colorptr->blue );
+      ctx->Current.Attrib[VERT_ATTRIB_COLOR0][3] = UBYTE_TO_FLOAT( vb.colorptr->alpha );
       break;
 
    case R200_VTX_FP_RGB:
@@ -142,9 +142,9 @@ void r200_copy_to_current( GLcontext *ctx )
    }
       
    if (VTX_COLOR(rmesa->vb.vtxfmt_0, 1) == R200_VTX_PK_RGBA) {
-      ctx->Current.Attrib[VERT_ATTRIB_COLOR1][0] = UBYTE_TO_FLOAT( vb.ubytespecptr[0] );
-      ctx->Current.Attrib[VERT_ATTRIB_COLOR1][1] = UBYTE_TO_FLOAT( vb.ubytespecptr[1] );
-      ctx->Current.Attrib[VERT_ATTRIB_COLOR1][2] = UBYTE_TO_FLOAT( vb.ubytespecptr[2] );
+      ctx->Current.Attrib[VERT_ATTRIB_COLOR1][0] = UBYTE_TO_FLOAT( vb.specptr->red );
+      ctx->Current.Attrib[VERT_ATTRIB_COLOR1][1] = UBYTE_TO_FLOAT( vb.specptr->green );
+      ctx->Current.Attrib[VERT_ATTRIB_COLOR1][2] = UBYTE_TO_FLOAT( vb.specptr->blue );
    } 
 
    if (rmesa->vb.vtxfmt_1 & (7 << R200_VTX_TEX0_COMP_CNT_SHIFT)) {
@@ -460,7 +460,7 @@ static void VFMT_FALLBACK( const char *caller )
       glNormal3fv( vb.normalptr );
 
    if (VTX_COLOR(ind0, 0) == R200_VTX_PK_RGBA) 
-         glColor4ubv( vb.ubytecolorptr );
+         glColor4ub( vb.colorptr->red, vb.colorptr->green, vb.colorptr->blue, vb.colorptr->alpha );
    else if (VTX_COLOR(ind0, 0) == R200_VTX_FP_RGBA) 
       glColor4fv( vb.floatcolorptr );
    else if (VTX_COLOR(ind0, 0) == R200_VTX_FP_RGB) {
@@ -474,7 +474,7 @@ static void VFMT_FALLBACK( const char *caller )
    }
 
    if (VTX_COLOR(ind0, 1) == R200_VTX_PK_RGBA) 
-      _glapi_Dispatch->SecondaryColor3ubvEXT( vb.ubytespecptr ); 
+      _glapi_Dispatch->SecondaryColor3ubEXT( vb.specptr->red, vb.specptr->green, vb.specptr->blue ); 
 
    if (ind1 & (7 << R200_VTX_TEX0_COMP_CNT_SHIFT)) 
       glTexCoord2fv( vb.texcoordptr[0] );
@@ -634,7 +634,7 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
 
    vb.vertex_size = 3;
    vb.normalptr = ctx->Current.Attrib[VERT_ATTRIB_NORMAL];
-   vb.ubytecolorptr = 0;
+   vb.colorptr = NULL;
    vb.floatcolorptr = ctx->Current.Attrib[VERT_ATTRIB_COLOR0];
    vb.texcoordptr[0] = ctx->Current.Attrib[VERT_ATTRIB_TEX0];
    vb.texcoordptr[1] = ctx->Current.Attrib[VERT_ATTRIB_TEX1];
@@ -651,9 +651,12 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
    }
 
    if (VTX_COLOR(ind0, 0) == R200_VTX_PK_RGBA) {
-      vb.ubytecolorptr = &vb.vertex[vb.vertex_size].ub4[0];
+      vb.colorptr = &vb.vertex[vb.vertex_size].color;
       vb.vertex_size += 1;
-      UNCLAMPED_FLOAT_TO_RGBA_CHAN( vb.ubytecolorptr, ctx->Current.Attrib[VERT_ATTRIB_COLOR0] );
+      UNCLAMPED_FLOAT_TO_CHAN( vb.colorptr->red,   ctx->Current.Attrib[VERT_ATTRIB_COLOR0][0] );
+      UNCLAMPED_FLOAT_TO_CHAN( vb.colorptr->green, ctx->Current.Attrib[VERT_ATTRIB_COLOR0][1] );
+      UNCLAMPED_FLOAT_TO_CHAN( vb.colorptr->blue,  ctx->Current.Attrib[VERT_ATTRIB_COLOR0][2] );
+      UNCLAMPED_FLOAT_TO_CHAN( vb.colorptr->alpha, ctx->Current.Attrib[VERT_ATTRIB_COLOR0][3] );
    }
    else if (VTX_COLOR(ind0, 0) == R200_VTX_FP_RGBA) {
       vb.floatcolorptr = &vb.vertex[vb.vertex_size].f;
@@ -672,10 +675,11 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
    }   
    
    if (VTX_COLOR(ind0, 1) == R200_VTX_PK_RGBA) {
-      vb.ubytespecptr = &vb.vertex[vb.vertex_size].ub4[0];
+      vb.specptr = &vb.vertex[vb.vertex_size].color;
       vb.vertex_size += 1;
-      UNCLAMPED_FLOAT_TO_RGB_CHAN( vb.ubytespecptr, 
-				   ctx->Current.Attrib[VERT_ATTRIB_COLOR1] );
+      UNCLAMPED_FLOAT_TO_CHAN( vb.specptr->red,   ctx->Current.Attrib[VERT_ATTRIB_COLOR1][0] );
+      UNCLAMPED_FLOAT_TO_CHAN( vb.specptr->green, ctx->Current.Attrib[VERT_ATTRIB_COLOR1][1] );
+      UNCLAMPED_FLOAT_TO_CHAN( vb.specptr->blue,  ctx->Current.Attrib[VERT_ATTRIB_COLOR1][2] );
    }
 
 

@@ -741,12 +741,12 @@ struct r200_vb {
    GLint *dmaptr;
    void (*notify)( void );
    GLint vertex_size;
-   union { float f; int i; GLubyte ub4[4]; } vertex[15];
+   union { float f; int i; r200_color_t color; } vertex[15];
 
    GLfloat *normalptr;
    GLfloat *floatcolorptr;
-   GLubyte *ubytecolorptr;
-   GLubyte *ubytespecptr;
+   r200_color_t *colorptr;
+   r200_color_t *specptr;
    GLfloat *texcoordptr[2];
 
    GLcontext *context;		/* current context : Single thread only! */
