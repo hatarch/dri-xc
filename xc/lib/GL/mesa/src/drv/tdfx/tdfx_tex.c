@@ -551,131 +551,6 @@ tdfxDDTexturePalette(GLcontext * ctx, struct gl_texture_object *tObj)
 }
 
 
-/*
- * Given an OpenGL internal texture format, return the corresponding
- * Glide internal texture format and MesaIntTexFormat.
- * If allow32bpp is true, we'll return 32-bit texel formats when
- * appropriate.
- */
-static const struct gl_texture_format *
-tdfxTexGetFormat(GLenum intFormatHint, GLboolean allow32bpp,
-                 GrTextureFormat_t *glideFormat)
-{
-    switch (intFormatHint) {
-    case 1:
-    case GL_LUMINANCE:
-    case GL_LUMINANCE4:
-    case GL_LUMINANCE8:
-    case GL_LUMINANCE12:
-    case GL_LUMINANCE16:
-        if (glideFormat)
-            *glideFormat = GR_TEXFMT_INTENSITY_8;
-        return &_mesa_texformat_l8;
-    case 2:
-    case GL_LUMINANCE_ALPHA:
-    case GL_LUMINANCE4_ALPHA4:
-    case GL_LUMINANCE6_ALPHA2:
-    case GL_LUMINANCE8_ALPHA8:
-    case GL_LUMINANCE12_ALPHA4:
-    case GL_LUMINANCE12_ALPHA12:
-    case GL_LUMINANCE16_ALPHA16:
-        if (glideFormat)
-            *glideFormat = GR_TEXFMT_ALPHA_INTENSITY_88;
-        return &_mesa_texformat_al88;
-    case GL_INTENSITY:
-    case GL_INTENSITY4:
-    case GL_INTENSITY8:
-    case GL_INTENSITY12:
-    case GL_INTENSITY16:
-        if (glideFormat)
-            *glideFormat = GR_TEXFMT_ALPHA_8;
-        return &_mesa_texformat_i8;
-       break;
-    case GL_ALPHA:
-    case GL_ALPHA4:
-    case GL_ALPHA8:
-    case GL_ALPHA12:
-    case GL_ALPHA16:
-        if (glideFormat)
-            *glideFormat = GR_TEXFMT_ALPHA_8;
-        return &_mesa_texformat_a8;
-    case GL_R3_G3_B2:
-    case GL_RGB4:
-    case GL_RGB5:
-        if (glideFormat)
-            *glideFormat = GR_TEXFMT_RGB_565;
-        return &_mesa_texformat_rgb565;
-    case 3:
-    case GL_RGB:
-    case GL_RGB8:
-    case GL_RGB10:
-    case GL_RGB12:
-    case GL_RGB16:
-        if (allow32bpp) {
-            if (glideFormat)
-                *glideFormat = GR_TEXFMT_ARGB_8888;
-            return &_mesa_texformat_argb8888;
-        }
-        else {
-            if (glideFormat)
-                *glideFormat = GR_TEXFMT_RGB_565;
-            return &_mesa_texformat_rgb565;
-        }
-        break;
-    case GL_RGBA2:
-    case GL_RGBA4:
-        if (glideFormat)
-            *glideFormat = GR_TEXFMT_ARGB_4444;
-        return &_mesa_texformat_argb4444;
-    case 4:
-    case GL_RGBA:
-    case GL_RGBA8:
-    case GL_RGB10_A2:
-    case GL_RGBA12:
-    case GL_RGBA16:
-        if (allow32bpp) {
-            if (glideFormat)
-                *glideFormat = GR_TEXFMT_ARGB_8888;
-            return &_mesa_texformat_argb8888;
-        }
-        else {
-            if (glideFormat)
-                *glideFormat = GR_TEXFMT_ARGB_4444;
-            return &_mesa_texformat_argb4444;
-        }
-        break;
-    case GL_RGB5_A1:
-        if (glideFormat)
-            *glideFormat = GR_TEXFMT_ARGB_1555;
-        return &_mesa_texformat_argb1555;
-    case GL_COLOR_INDEX:
-    case GL_COLOR_INDEX1_EXT:
-    case GL_COLOR_INDEX2_EXT:
-    case GL_COLOR_INDEX4_EXT:
-    case GL_COLOR_INDEX8_EXT:
-    case GL_COLOR_INDEX12_EXT:
-    case GL_COLOR_INDEX16_EXT:
-        if (glideFormat)
-            *glideFormat = GR_TEXFMT_P_8;
-        return &_mesa_texformat_ci8;
-#if 000
-    case GL_COMPRESSED_RGB_FXT1_3DFX:
-        if (glideFormat)
-            *glideFormat = GR_TEXFMT_ARGB_CMP_FXT1;
-        return &_mesa_texformat_argb8888;
-    case GL_COMPRESSED_RGBA_FXT1_3DFX:
-        if (glideFormat)
-            *glideFormat = GR_TEXFMT_ARGB_CMP_FXT1;
-        return &_mesa_texformat_argb8888;
-#endif
-    default:
-        _mesa_problem(NULL, "bad texture format in tdfxTexGetFormat()");
-        return NULL;
-    }
-    return NULL;
-}
-
-
 /**********************************************************************/
 /**** NEW TEXTURE IMAGE FUNCTIONS                                  ****/
 /**********************************************************************/
@@ -685,6 +560,7 @@ static FxBool TexusError = FXFALSE;
 
 #define TX_DITHER_NONE                                  0x00000000
 
+#if 000
 static void
 fxTexusError(const char *string, FxBool fatal)
 {
@@ -695,37 +571,314 @@ fxTexusError(const char *string, FxBool fatal)
     TexusError = FXTRUE;
     TexusFatalError = fatal;
 }
+#endif
 
 
-static const struct gl_texture_format *
-choose_format(GLenum format, GLenum type)
+const struct gl_texture_format *
+tdfxDDChooseTextureFormat( GLcontext *ctx, GLint internalFormat,
+                           GLenum srcFormat, GLenum srcType )
 {
-   if (type == CHAN_TYPE) {
-      switch (format) {
-      case GL_ALPHA:
-         return &_mesa_texformat_alpha;
-      case GL_LUMINANCE:
-         return &_mesa_texformat_luminance;
-      case GL_LUMINANCE_ALPHA:
-         return &_mesa_texformat_luminance_alpha;
-      case GL_INTENSITY:
-         return &_mesa_texformat_intensity;
-      case GL_RGB:
-         return &_mesa_texformat_rgb;
-      case GL_RGBA:
-         return &_mesa_texformat_rgba;
-      case GL_COLOR_INDEX:
-         return &_mesa_texformat_color_index;
-      default:
-         _mesa_problem(NULL, "Unexpected CHAN format in choose_format\n");
-         return NULL;
-      }
+   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   const GLboolean allow32bpt = TDFX_IS_NAPALM(fxMesa);
+
+   switch (internalFormat) {
+   case GL_ALPHA:
+   case GL_ALPHA4:
+   case GL_ALPHA8:
+   case GL_ALPHA12:
+   case GL_ALPHA16:
+      return &_mesa_texformat_a8;
+   case 1:
+   case GL_LUMINANCE:
+   case GL_LUMINANCE4:
+   case GL_LUMINANCE8:
+   case GL_LUMINANCE12:
+   case GL_LUMINANCE16:
+      return &_mesa_texformat_l8;
+   case 2:
+   case GL_LUMINANCE_ALPHA:
+   case GL_LUMINANCE4_ALPHA4:
+   case GL_LUMINANCE6_ALPHA2:
+   case GL_LUMINANCE8_ALPHA8:
+   case GL_LUMINANCE12_ALPHA4:
+   case GL_LUMINANCE12_ALPHA12:
+   case GL_LUMINANCE16_ALPHA16:
+      return &_mesa_texformat_al88;
+   case GL_INTENSITY:
+   case GL_INTENSITY4:
+   case GL_INTENSITY8:
+   case GL_INTENSITY12:
+   case GL_INTENSITY16:
+      return &_mesa_texformat_i8;
+   case GL_R3_G3_B2:
+   case GL_RGB4:
+   case GL_RGB5:
+      return &_mesa_texformat_rgb565;
+   case 3:
+   case GL_RGB:
+   case GL_RGB8:
+   case GL_RGB10:
+   case GL_RGB12:
+   case GL_RGB16:
+      return (allow32bpt) ? &_mesa_texformat_argb8888
+                          : &_mesa_texformat_rgb565;
+      break;
+   case GL_RGBA2:
+   case GL_RGBA4:
+      return &_mesa_texformat_argb4444;
+   case 4:
+   case GL_RGBA:
+   case GL_RGBA8:
+   case GL_RGB10_A2:
+   case GL_RGBA12:
+   case GL_RGBA16:
+      return allow32bpt ? &_mesa_texformat_argb8888
+                        : &_mesa_texformat_argb4444;
+   case GL_RGB5_A1:
+      return &_mesa_texformat_argb1555;
+   case GL_COLOR_INDEX:
+   case GL_COLOR_INDEX1_EXT:
+   case GL_COLOR_INDEX2_EXT:
+   case GL_COLOR_INDEX4_EXT:
+   case GL_COLOR_INDEX8_EXT:
+   case GL_COLOR_INDEX12_EXT:
+   case GL_COLOR_INDEX16_EXT:
+      return &_mesa_texformat_ci8;
+   default:
+      _mesa_problem(ctx, "unexpected format in tdfxDDChooseTextureFormat");
+      return NULL;
    }
-   else if (format == GL_DEPTH_COMPONENT && type == GL_FLOAT) {
-      return &_mesa_texformat_depth_component;
+}
+
+
+/*
+ * Return the Glide format for the given mesa texture format.
+ */
+static GrTextureFormat_t
+fxGlideFormat(GLint mesaFormat)
+{
+   switch (mesaFormat) {
+   case MESA_FORMAT_I8:
+      return GR_TEXFMT_ALPHA_8;
+   case MESA_FORMAT_A8:
+      return GR_TEXFMT_ALPHA_8;
+   case MESA_FORMAT_L8:
+      return GR_TEXFMT_INTENSITY_8;
+   case MESA_FORMAT_CI8:
+      return GR_TEXFMT_P_8;
+   case MESA_FORMAT_AL88:
+      return GR_TEXFMT_ALPHA_INTENSITY_88;
+   case MESA_FORMAT_RGB565:
+      return GR_TEXFMT_RGB_565;
+   case MESA_FORMAT_ARGB4444:
+      return GR_TEXFMT_ARGB_4444;
+   case MESA_FORMAT_ARGB1555:
+      return GR_TEXFMT_ARGB_1555;
+   case MESA_FORMAT_ARGB8888:
+      return GR_TEXFMT_ARGB_8888;
+   default:
+      _mesa_problem(NULL, "Unexpected format in fxGlideFormat");
+      return 0;
    }
-   else {
-         _mesa_problem(NULL, "Unexpected format/type in choose_format\n");
+}
+
+
+/* Texel-fetch functions for software texturing and glGetTexImage().
+ * We should have been able to use some "standard" fetch functions (which
+ * may get defined in texutil.c) but we have to account for scaled texture
+ * images on tdfx hardware (the 8:1 aspect ratio limit).
+ * Hence, we need special functions here.
+ */
+
+static void
+fetch_intensity8(const struct gl_texture_image *texImage,
+		 GLint i, GLint j, GLint k, GLvoid * texelOut)
+{
+    GLchan *rgba = (GLchan *) texelOut;
+    const tdfxMipMapLevel *mml = TDFX_TEXIMAGE_DATA(texImage);
+    const GLubyte *texel;
+
+    i = i * mml->wScale;
+    j = j * mml->hScale;
+
+    texel = ((GLubyte *) texImage->Data) + j * mml->width + i;
+    rgba[RCOMP] = *texel;
+    rgba[GCOMP] = *texel;
+    rgba[BCOMP] = *texel;
+    rgba[ACOMP] = *texel;
+}
+
+
+static void
+fetch_luminance8(const struct gl_texture_image *texImage,
+		 GLint i, GLint j, GLint k, GLvoid * texelOut)
+{
+    GLchan *rgba = (GLchan *) texelOut;
+    const tdfxMipMapLevel *mml = TDFX_TEXIMAGE_DATA(texImage);
+    const GLubyte *texel;
+
+    i = i * mml->wScale;
+    j = j * mml->hScale;
+
+    texel = ((GLubyte *) texImage->Data) + j * mml->width + i;
+    rgba[RCOMP] = *texel;
+    rgba[GCOMP] = *texel;
+    rgba[BCOMP] = *texel;
+    rgba[ACOMP] = 255;
+}
+
+
+static void
+fetch_alpha8(const struct gl_texture_image *texImage,
+	     GLint i, GLint j, GLint k, GLvoid * texelOut)
+{
+    GLchan *rgba = (GLchan *) texelOut;
+    const tdfxMipMapLevel *mml = TDFX_TEXIMAGE_DATA(texImage);
+    const GLubyte *texel;
+
+    i = i * mml->wScale;
+    j = j * mml->hScale;
+    i = i * mml->width / texImage->Width;
+    j = j * mml->height / texImage->Height;
+
+    texel = ((GLubyte *) texImage->Data) + j * mml->width + i;
+    rgba[RCOMP] = 255;
+    rgba[GCOMP] = 255;
+    rgba[BCOMP] = 255;
+    rgba[ACOMP] = *texel;
+}
+
+
+static void
+fetch_index8(const struct gl_texture_image *texImage,
+	     GLint i, GLint j, GLint k, GLvoid * texelOut)
+{
+    const tdfxMipMapLevel *mml = TDFX_TEXIMAGE_DATA(texImage);
+    (void) mml;
+   /* XXX todo */
+}
+
+
+static void
+fetch_luminance8_alpha8(const struct gl_texture_image *texImage,
+			GLint i, GLint j, GLint k, GLvoid * texelOut)
+{
+    GLchan *rgba = (GLchan *) texelOut;
+    const tdfxMipMapLevel *mml = TDFX_TEXIMAGE_DATA(texImage);
+    const GLubyte *texel;
+
+   i = i * mml->wScale;
+   j = j * mml->hScale;
+
+   texel = ((GLubyte *) texImage->Data) + (j * mml->width + i) * 2;
+   rgba[RCOMP] = texel[0];
+   rgba[GCOMP] = texel[0];
+   rgba[BCOMP] = texel[0];
+   rgba[ACOMP] = texel[1];
+}
+
+
+static void
+fetch_r5g6b5(const struct gl_texture_image *texImage,
+	     GLint i, GLint j, GLint k, GLvoid * texelOut)
+{
+    GLchan *rgba = (GLchan *) texelOut;
+    const tdfxMipMapLevel *mml = TDFX_TEXIMAGE_DATA(texImage);
+    const GLushort *texel;
+
+    i = i * mml->wScale;
+    j = j * mml->hScale;
+
+    texel = ((GLushort *) texImage->Data) + j * mml->width + i;
+    rgba[RCOMP] = (((*texel) >> 11) & 0x1f) * 255 / 31;
+    rgba[GCOMP] = (((*texel) >> 5) & 0x3f) * 255 / 63;
+    rgba[BCOMP] = (((*texel) >> 0) & 0x1f) * 255 / 31;
+    rgba[ACOMP] = 255;
+}
+
+
+static void
+fetch_r4g4b4a4(const struct gl_texture_image *texImage,
+	       GLint i, GLint j, GLint k, GLvoid * texelOut)
+{
+    GLchan *rgba = (GLchan *) texelOut;
+    const tdfxMipMapLevel *mml = TDFX_TEXIMAGE_DATA(texImage);
+    const GLushort *texel;
+
+    i = i * mml->wScale;
+    j = j * mml->hScale;
+
+    texel = ((GLushort *) texImage->Data) + j * mml->width + i;
+    rgba[RCOMP] = (((*texel) >> 12) & 0xf) * 255 / 15;
+    rgba[GCOMP] = (((*texel) >> 8) & 0xf) * 255 / 15;
+    rgba[BCOMP] = (((*texel) >> 4) & 0xf) * 255 / 15;
+    rgba[ACOMP] = (((*texel) >> 0) & 0xf) * 255 / 15;
+}
+
+
+static void
+fetch_r5g5b5a1(const struct gl_texture_image *texImage,
+	       GLint i, GLint j, GLint k, GLvoid * texelOut)
+{
+    GLchan *rgba = (GLchan *) texelOut;
+    const tdfxMipMapLevel *mml = TDFX_TEXIMAGE_DATA(texImage);
+    const GLushort *texel;
+
+    i = i * mml->wScale;
+    j = j * mml->hScale;
+
+    texel = ((GLushort *) texImage->Data) + j * mml->width + i;
+    rgba[RCOMP] = (((*texel) >> 11) & 0x1f) * 255 / 31;
+    rgba[GCOMP] = (((*texel) >> 6) & 0x1f) * 255 / 31;
+    rgba[BCOMP] = (((*texel) >> 1) & 0x1f) * 255 / 31;
+    rgba[ACOMP] = (((*texel) >> 0) & 0x01) * 255;
+}
+
+
+static void
+fetch_a8r8g8b8(const struct gl_texture_image *texImage,
+	       GLint i, GLint j, GLint k, GLvoid * texelOut)
+{
+    GLchan *rgba = (GLchan *) texelOut;
+    const tdfxMipMapLevel *mml = TDFX_TEXIMAGE_DATA(texImage);
+    const GLuint *texel;
+
+    i = i * mml->wScale;
+    j = j * mml->hScale;
+
+    texel = ((GLuint *) texImage->Data) + j * mml->width + i;
+    rgba[RCOMP] = (((*texel) >> 16) & 0xff);
+    rgba[GCOMP] = (((*texel) >>  8) & 0xff);
+    rgba[BCOMP] = (((*texel)      ) & 0xff);
+    rgba[ACOMP] = (((*texel) >> 24) & 0xff);
+}
+
+
+static FetchTexelFunc
+fxFetchFunction(GLint mesaFormat)
+{
+   switch (mesaFormat) {
+   case MESA_FORMAT_I8:
+      return fetch_intensity8;
+   case MESA_FORMAT_A8:
+      return fetch_alpha8;
+   case MESA_FORMAT_L8:
+      return fetch_luminance8;
+   case MESA_FORMAT_CI8:
+      return fetch_index8;
+   case MESA_FORMAT_AL88:
+      return fetch_luminance8_alpha8;
+   case MESA_FORMAT_RGB565:
+      return fetch_r5g6b5;
+   case MESA_FORMAT_ARGB4444:
+      return fetch_r4g4b4a4;
+   case MESA_FORMAT_ARGB1555:
+      return fetch_r5g5b5a1;
+   case MESA_FORMAT_ARGB8888:
+      return fetch_a8r8g8b8;
+   default:
+      _mesa_problem(NULL, "Unexpected format in fxFetchFunction");
+      printf("%d\n", mesaFormat);
       return NULL;
    }
 }
@@ -740,12 +893,9 @@ tdfxDDTexImage2D(GLcontext *ctx, GLenum target, GLint level,
                struct gl_texture_image *texImage)
 {
     tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-    const GLboolean allow32bpt = TDFX_IS_NAPALM(fxMesa);
-    GrTextureFormat_t gldformat;
     tdfxTexInfo *ti;
     tdfxMipMapLevel *mml;
-    GLint dstWidth, dstHeight, wScale, hScale;
-    GLint texSize;
+    GLint texelBytes;
 
     /*
     printf("TexImage id=%d int 0x%x  format 0x%x  type 0x%x  %dx%d\n",
@@ -753,19 +903,25 @@ tdfxDDTexImage2D(GLcontext *ctx, GLenum target, GLint level,
            texImage->Width, texImage->Height);
     */
 
-    if (!texObj->DriverData)
-        texObj->DriverData = fxAllocTexObjData(fxMesa);
-
     ti = TDFX_TEXTURE_DATA(texObj);
-    mml = &ti->mipmapLevel[level];
+    if (!ti) {
+        texObj->DriverData = fxAllocTexObjData(fxMesa);
+        if (!texObj->DriverData) {
+            _mesa_error(ctx, GL_OUT_OF_MEMORY, "glTexImage2D");
+            return;
+        }
+        ti = TDFX_TEXTURE_DATA(texObj);
+    }
 
-    /* Determine the appropriate GL internal texel format and Glide format
-     */
-    texImage->TexFormat = tdfxTexGetFormat(texImage->TexFormat->BaseFormat,
-                                           allow32bpt, &gldformat);
-#if 0
-    texImage->Type = 0; /* indicates a driver-specific format */
-#endif
+    mml = TDFX_TEXIMAGE_DATA(texImage);
+    if (!mml) {
+        texImage->DriverData = CALLOC(sizeof(tdfxMipMapLevel));
+        if (!texImage->DriverData) {
+            _mesa_error(ctx, GL_OUT_OF_MEMORY, "glTexImage2D");
+            return;
+        }
+        mml = TDFX_TEXIMAGE_DATA(texImage);
+    }
 
     /* Determine width and height scale factors for texture.
      * Remember, Glide is limited to 8:1 aspect ratios.
@@ -775,114 +931,68 @@ tdfxDDTexImage2D(GLcontext *ctx, GLenum target, GLint level,
                    NULL,       /* lod level          */
                    NULL,       /* aspect ratio       */
                    NULL, NULL, /* sscale, tscale     */
-                   &wScale, &hScale);
+                   &mml->wScale, &mml->hScale);
 
     /* rescaled size: */
-    dstWidth = texImage->Width * wScale;
-    dstHeight = texImage->Height * hScale;
+    mml->width = width * mml->wScale;
+    mml->height = height * mml->hScale;
 
-    if (texImage->IsCompressed) {
-        texSize = tdfxDDCompressedImageSize(ctx,
-                                            texImage->TexFormat->BaseFormat,
-                                            2,
-                                            texImage->Width,
-                                            texImage->Height,
-                                            1);
-    }
-    else {
-        texSize = dstWidth * dstHeight * texImage->TexFormat->TexelBytes;
-    }
 
-    /* allocate storage for texture image */
-    assert(!texImage->Data);
-    texImage->Data = MALLOC(texSize);
-    if (!texImage->Data) {
-        _mesa_error(ctx, GL_OUT_OF_MEMORY, "glTexImage2D");
-        return;
-    }
+    /* choose the texture format */
+    assert(ctx->Driver.ChooseTextureFormat);
+    texImage->TexFormat = (*ctx->Driver.ChooseTextureFormat)(ctx,
+                                     internalFormat, format, type);
+    assert(texImage->TexFormat);
+    mml->glideFormat = fxGlideFormat(texImage->TexFormat->MesaFormat);
+    ti->info.format = mml->glideFormat;
+    texImage->FetchTexel = fxFetchFunction(texImage->TexFormat->MesaFormat);
+    texelBytes = texImage->TexFormat->TexelBytes;
 
-    mml->width = dstWidth;
-    mml->height = dstHeight;
-    ti->info.format = gldformat;
-    tdfxTMMoveOutTM(fxMesa, texObj);
-
-    if (!ctx->_ImageTransferState &&
-        dstWidth == width &&
-        dstHeight == height) {
-       /* Common case: no image transfer ops and no image rescaling */
-        GLboolean b;
-        b = _mesa_convert_texsubimage2d(texImage->TexFormat->BaseFormat,
-                                        0, 0, /* xoffset, yoffset */
-                                        width, height,
-                                        width, /* dst image width (stride) */
-                                        format, type, packing,
-                                        pixels, texImage->Data);
-        assert(b); /* this should have worked */
-    }
-    else {
-        /* Need to do pixel transfer ops and/or image rescaling */
-        GLenum simpleFormat = _mesa_base_tex_format(ctx, internalFormat);
-        GLint comps = _mesa_components_in_format(simpleFormat);
-        GLubyte *tempImage;
-
-        tempImage = MALLOC(width * height * comps * sizeof(GLubyte));
+    if (mml->width != width || mml->height != height) {
+        /* rescale the image to overcome 1:8 aspect limitation */
+        GLvoid *tempImage;
+        tempImage = MALLOC(width * height * texelBytes);
         if (!tempImage) {
             _mesa_error(ctx, GL_OUT_OF_MEMORY, "glTexImage2D");
             return;
         }
-
-        /* Apply pixel transfer ops and convert image format to something
-         * simple (format = simpleFormat, type = CHAN_TYPE).
-         */
-        _mesa_transfer_teximage(ctx, 2,			/* dimensions */
-                                simpleFormat,		/* base int format */
+        /* unpack image, apply transfer ops and store in tempImage */
+        _mesa_transfer_teximage(ctx, 2, texImage->Format,
                                 texImage->TexFormat,
-                                tempImage,		/* dest addr */
-                                width, height, 1,	/* src size */
-                                0, 0, 0,		/* dst offsets */
-                                width * comps,		/* dstRowStride */
-                                0, 			/* dstImageStride */
-                                format, type, pixels, packing /* src info */);
-
-        if (dstWidth != width || dstHeight != height) {
-            GLboolean b;
-            const struct gl_texture_format *texFormat
-                = choose_format(simpleFormat, CHAN_TYPE);
-            GLvoid *rescaledImage = MALLOC(dstWidth * dstHeight * comps *
-                                           sizeof(GLubyte));
-            if (!rescaledImage) {
-                _mesa_error(ctx, GL_OUT_OF_MEMORY, "glTexImage2D");
-                return;
-            }
-            _mesa_rescale_teximage2d(texFormat,
-                                  width, height, dstWidth, dstHeight,
-                                  tempImage, rescaledImage);
-
-            b = _mesa_convert_texsubimage2d(texImage->TexFormat->BaseFormat,
-                                            0, 0, /* xoffset, yoffset */
-                                            dstWidth, dstHeight,
-                                            dstWidth,   /* destImageWidth */
-                                            simpleFormat, /* source format */
-                                            CHAN_TYPE,    /* source type */
-                                            &_mesa_native_packing,
-                                            rescaledImage, texImage->Data);
-            assert(b);
-            FREE(rescaledImage);
+                                tempImage,
+                                width, height, 1, 0, 0, 0,
+                                width * texelBytes,
+                                0, /* dstImageStride */
+                                format, type, pixels, packing);
+        assert(!texImage->Data);
+        texImage->Data = MALLOC(mml->width * mml->height * texelBytes);
+        if (!texImage->Data) {
+            _mesa_error(ctx, GL_OUT_OF_MEMORY, "glTexImage2D");
+            FREE(tempImage);
+            return;
         }
-        else {
-            /* rescale not needed */
-            GLboolean b;
-            b = _mesa_convert_texsubimage2d(texImage->TexFormat->BaseFormat,
-                                            0, 0, /* xoffset, yoffset */
-                                            dstWidth, dstHeight,
-                                            dstWidth,   /* destImageWidth */
-                                            simpleFormat, /* source format */
-                                            CHAN_TYPE,    /* source type */
-                                            &_mesa_native_packing,
-                                            tempImage, texImage->Data);
-            assert(b);
-        }
+        _mesa_rescale_teximage2d(texelBytes,
+                                 mml->width * texelBytes, /* dst stride */
+                                 width, height,
+                                 mml->width, mml->height,
+                                 tempImage /*src*/, texImage->Data /*dst*/ );
         FREE(tempImage);
+    }
+    else {
+        /* no rescaling needed */
+      assert(!texImage->Data);
+      texImage->Data = MALLOC(mml->width * mml->height * texelBytes);
+      if (!texImage->Data) {
+          _mesa_error(ctx, GL_OUT_OF_MEMORY, "glTexImage2D");
+          return;
+      }
+      /* unpack image, apply transfer ops and store in texImage->Data */
+      _mesa_transfer_teximage(ctx, 2, texImage->Format,
+                              texImage->TexFormat, texImage->Data,
+                              width, height, 1, 0, 0, 0,
+                              texImage->Width * texelBytes,
+                              0, /* dstImageStride */
+                              format, type, pixels, packing);
     }
 
     RevalidateTexture(ctx, texObj);
@@ -904,106 +1014,77 @@ tdfxDDTexSubImage2D(GLcontext *ctx, GLenum target, GLint level,
 {
     tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
     tdfxTexInfo *ti;
-    GLint wScale, hScale;
     tdfxMipMapLevel *mml;
+    GLint texelBytes;
 
-    if (target != GL_TEXTURE_2D)
+    if (!texObj->DriverData) {
+        _mesa_problem(ctx, "problem in fxDDTexSubImage2D");
         return;
-
-    /* Must have an existing texture image! */
-    assert(texImage->Data);
-    assert(texObj->DriverData);
-
-    /*
-    printf("TexSubImage id=%d lvl=%d int=0x%x format=0x%x type=0x%x  x=%d y=%d w=%d h=%d fullW=%d fullH=%d\n",
-           texObj->Name, level,
-           texImage->BaseFormat, format, type, xoffset, yoffset, width, height,
-           texImage->Width, texImage->Height);
-    */
+    }
 
     ti = TDFX_TEXTURE_DATA(texObj);
-    mml = &ti->mipmapLevel[level];
+    assert(ti);
+    mml = TDFX_TEXIMAGE_DATA(texImage);
+    assert(mml);
 
-    assert(mml->width >= texImage->Width);
-    assert(mml->height >= texImage->Height);
-    wScale = mml->width / texImage->Width;
-    hScale = mml->height / texImage->Height;
+    assert(texImage->Data);	/* must have an existing texture image! */
+    assert(texImage->Format);
 
-    if (!ctx->_ImageTransferState && 
-        texImage->Width == mml->width &&
-        texImage->Height == mml->height) {
-        /* Common case: no pixel transfer ops or image rescale */
-        GLboolean b;
-        b = _mesa_convert_texsubimage2d(texImage->TexFormat->BaseFormat,
-                                        xoffset, yoffset,
-                                        width, height,
-                                        mml->width,
-                                        format, type, packing,
-                                        pixels, texImage->Data);
-        assert(b);
+    texelBytes = texImage->TexFormat->TexelBytes;
+
+    if (mml->wScale != 1 || mml->hScale != 1) {
+        /* need to rescale subimage to match mipmap level's rescale factors */
+        const GLint newWidth = width * mml->wScale;
+        const GLint newHeight = height * mml->hScale;
+        GLvoid *scaledImage, *tempImage;
+        GLubyte *destAddr;
+        tempImage = MALLOC(width * height * texelBytes);
+        if (!tempImage) {
+            _mesa_error(ctx, GL_OUT_OF_MEMORY, "glTexSubImage2D");
+            return;
+        }
+
+        _mesa_transfer_teximage(ctx, 2, texImage->Format,/* Tex int format */
+                                texImage->TexFormat,     /* dest format */
+                                (GLubyte *) tempImage,   /* dest */
+                                width, height, 1,        /* subimage size */
+                                0, 0, 0,                 /* subimage pos */
+                                width * texelBytes,      /* dest row stride */
+                                0,                       /* dst image stride */
+                                format, type, pixels, packing);
+
+        /* now rescale */
+        scaledImage = MALLOC(newWidth * newHeight * texelBytes);
+        if (!scaledImage) {
+            _mesa_error(ctx, GL_OUT_OF_MEMORY, "glTexSubImage2D");
+            FREE(tempImage);
+            return;
+        }
+
+        /* compute address of dest subimage within the overal tex image */
+        destAddr = (GLubyte *) texImage->Data
+            + (yoffset * mml->hScale * mml->width
+               + xoffset * mml->wScale) * texelBytes;
+
+        _mesa_rescale_teximage2d(texelBytes,
+                                 mml->width * texelBytes, /* dst stride */
+                                 width, height,
+                                 newWidth, newHeight,
+                                 tempImage, destAddr);
+
+        FREE(tempImage);
+        FREE(scaledImage);
     }
     else {
-        /* Incoming image might need scale/bias or is in an uncommon format
-         * that _mesa_convert_texsubimage() can't deal with.  Convert it to
-         * a simpler format now.
-         */
-
-        GLenum simpleFormat = _mesa_base_tex_format(ctx, texImage->TexFormat->BaseFormat);
-        GLint comps = _mesa_components_in_format(simpleFormat);
-        GLubyte *tempImage;
-
-        tempImage = MALLOC(width * height * comps * sizeof(GLubyte));
-
-        /* Apply pixel transfer ops and convert image format to something
-         * simple (format = simpleFormat, type = CHAN_TYPE).
-         */
-        _mesa_transfer_teximage(ctx, 2,			/* dimensions */
-                                simpleFormat,		/* base int format */
-                                texImage->TexFormat,
-                                tempImage,		/* dest addr */
-                                width, height, 1,	/* src size */
-                                0, 0, 0,		/* dst offsets */
-                                width * comps,		/* dstRowStride */
-                                0,			/* dstImageStride */
-                                format, type, pixels, packing /* src info */ );
-
-        if (texImage->Width != mml->width || texImage->Height != mml->height) {
-            /* Upscale image to accomodate Glide's image aspect limitations. */
-            GLboolean b;
-            const GLint newWidth = width * wScale;
-            const GLint newHeight = height *hScale;
-            GLvoid *rescaledImage = MALLOC(newWidth * newHeight
-                                           * texImage->TexFormat->TexelBytes);
-            if (!rescaledImage) {
-                _mesa_error(ctx, GL_OUT_OF_MEMORY, "glTexSubImage2D");
-                return;
-            }
-            _mesa_rescale_teximage2d(texImage->TexFormat,
-                                     width, height, newWidth, newHeight,
-                                     tempImage, rescaledImage);
-            b = _mesa_convert_texsubimage2d(texImage->TexFormat->BaseFormat,
-                                            xoffset * wScale, yoffset * hScale,
-                                            newWidth, newHeight,
-                                            mml->width,   /* destImageWidth */
-                                            simpleFormat, /* source format */
-                                            CHAN_TYPE,    /* source type */
-                                            &_mesa_native_packing,
-                                            rescaledImage, texImage->Data);
-            assert(b);
-            FREE(rescaledImage);
-        }
-        else {
-            GLboolean b;
-            b = _mesa_convert_texsubimage2d(texImage->TexFormat->BaseFormat,
-                                            xoffset, yoffset,
-                                            width, height,
-                                            mml->width,
-                                            simpleFormat, CHAN_TYPE,
-                                            &_mesa_native_packing,
-                                            tempImage, texImage->Data);
-            assert(b);
-        }
-        FREE(tempImage);
+        /* no rescaling needed */
+        _mesa_transfer_teximage(ctx, 2, texImage->Format,  /* Tex int format */
+                                texImage->TexFormat,       /* dest format */
+                                (GLubyte *) texImage->Data,/* dest */
+                                width, height, 1,          /* subimage size */
+                                xoffset, yoffset, 0,       /* subimage pos */
+                                mml->width * texelBytes, /* dest row stride */
+                                0,                       /* dst image stride */
+                                format, type, pixels, packing);
     }
 
     ti->reloadImages = GL_TRUE; /* signal the image needs to be reloaded */

@@ -80,6 +80,10 @@ tdfxDDTexParameter(GLcontext * ctx, GLenum target,
                    struct gl_texture_object *tObj,
                    GLenum pname, const GLfloat * params);
 
+extern const struct gl_texture_format *
+tdfxDDChooseTextureFormat( GLcontext *ctx, GLint internalFormat,
+                           GLenum srcFormat, GLenum srcType );
+
 extern void
 tdfxDDTexImage2D(GLcontext * ctx, GLenum target, GLint level,
                  GLint internalFormat, GLint width, GLint height,

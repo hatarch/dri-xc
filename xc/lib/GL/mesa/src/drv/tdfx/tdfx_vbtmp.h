@@ -20,7 +20,7 @@ static void TAG(emit)( GLcontext *ctx,
    const GLfloat *s = fxMesa->hw_viewport;
    int i;
 
-/*     fprintf(stderr, "%s\n", __FUNCTION__); */
+   /*     fprintf(stderr, "%s\n", __FUNCTION__); */
 
    if (IND & TDFX_TEX0_BIT) {
       tc0_stride = VB->TexCoordPtr[0]->stride;
@@ -74,7 +74,16 @@ static void TAG(emit)( GLcontext *ctx,
 	    proj =  (GLfloat (*)[4])((GLubyte *)proj +  proj_stride);
 	 }
 	 if (IND & TDFX_RGBA_BIT) {
+#if 0
 	    *(GLuint *)&v->v.color = *(GLuint *)col;
+#else
+	    GLubyte *b = (GLubyte *) &v->v.color;
+	    b[0] = col[0][2];
+	    b[1] = col[0][1];
+	    b[2] = col[0][0];
+	    b[3] = col[0][3];
+
+#endif
 	    STRIDE_4UB(col, col_stride);
 	 }
 	 if (IND & TDFX_TEX0_BIT) {
@@ -122,7 +131,16 @@ static void TAG(emit)( GLcontext *ctx,
 	    }
 	 }
 	 if (IND & TDFX_RGBA_BIT) {
+#if 0
 	    *(GLuint *)&v->v.color = *(GLuint *)&col[i];
+#else
+	    GLubyte *b = (GLubyte *) &v->v.color;
+	    b[0] = col[i][2];
+	    b[1] = col[i][1];
+	    b[2] = col[i][0];
+	    b[3] = col[i][3];
+
+#endif
 	 }
 	 if (IND & TDFX_TEX0_BIT) {
 	    GLfloat w = v->v.rhw;
@@ -170,9 +188,11 @@ static void TAG(emit)( GLcontext *ctx, GLuint start, GLuint end,
    const GLfloat *s = fxMesa->hw_viewport;
    int i;
 
-/*     fprintf(stderr, "%s %d..%d dest %p stride %d\n", __FUNCTION__, */
-/*  	   start, end, dest, stride); */
-   
+   /*
+     fprintf(stderr, "%s %d..%d dest %p stride %d\n", __FUNCTION__, 
+  	   start, end, dest, stride); 
+   */
+
    ASSERT(fxMesa->SetupIndex == (TDFX_XYZW_BIT|TDFX_RGBA_BIT));
    ASSERT(stride == 4);
 

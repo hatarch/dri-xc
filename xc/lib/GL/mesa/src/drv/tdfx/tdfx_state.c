@@ -1375,11 +1375,13 @@ void tdfxDDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.DeleteTexture		= tdfxDDDeleteTexture;
    ctx->Driver.TexEnv			= tdfxDDTexEnv;
    ctx->Driver.TexParameter		= tdfxDDTexParameter;
-/*     ctx->Driver.TexImage2D		= tdfxDDTexImage2D; */
-/*     ctx->Driver.TexSubImage2D		= tdfxDDTexSubImage2D; */
-   ctx->Driver.ChooseTextureFormat      = _mesa_choose_tex_format;
+   ctx->Driver.ChooseTextureFormat      = tdfxDDChooseTextureFormat;
+   ctx->Driver.TexImage2D		= tdfxDDTexImage2D;
+   ctx->Driver.TexSubImage2D		= tdfxDDTexSubImage2D;
+   /*
    ctx->Driver.TexImage2D               = _mesa_store_teximage2d;
    ctx->Driver.TexSubImage2D            = _mesa_store_texsubimage2d;
+   */
 
    ctx->Driver.TexImage1D               = _mesa_store_teximage1d;
    ctx->Driver.TexImage3D               = _mesa_store_teximage3d;

@@ -280,12 +280,9 @@ tdfxMemRange;
 
 
 typedef struct {
-   GLsizei		width, height;	/* image size */
-#if 0
-   GLint		texelSize;	/* How many bytes to a texel */
-   GrTextureFormat_t	glideFormat;	/* Glide image format */
-   FxU32		dataSize;	/* image size in bytes */
-#endif
+    GLsizei		width, height;	/* image size */
+    GLint		wScale, hScale; /* scale factors */
+    GrTextureFormat_t	glideFormat;	/* Glide image format */
 }
 tdfxMipMapLevel;
 
@@ -302,7 +299,6 @@ typedef struct tdfxTexInfo_t
 
    GrTexInfo info;
    GrAspectRatio_t aspectRatio;
-   tdfxMipMapLevel mipmapLevel[MAX_TEXTURE_LEVELS];
    tdfxMemRange *tm[TDFX_NUM_TMU];
 
    GLint minLevel, maxLevel;
@@ -321,6 +317,8 @@ tdfxTexInfo;
 
 
 #define TDFX_TEXTURE_DATA(mesaObj) ((tdfxTexInfo *)((mesaObj)->DriverData))
+
+#define TDFX_TEXIMAGE_DATA(mesaImg) ((tdfxMipMapLevel *)((mesaImg)->DriverData))
 
 
 

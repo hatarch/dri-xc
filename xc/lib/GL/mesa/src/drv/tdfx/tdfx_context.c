@@ -73,6 +73,8 @@ static void tdfxDDInitExtensions( GLcontext *ctx )
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
 
    _mesa_enable_extension( ctx, "GL_HP_occlusion_test" );
+   _mesa_enable_extension( ctx, "GL_EXT_paletted_texture" );
+   _mesa_enable_extension( ctx, "GL_EXT_texture_lod_bias" );
 
    if ( fxMesa->haveTwoTMUs ) {
       _mesa_enable_extension( ctx, "GL_EXT_texture_env_add" );
