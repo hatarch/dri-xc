@@ -735,8 +735,8 @@ static void driMesaDestroyScreen(Display *dpy, int scrn, void *private)
  * This is the entrypoint into the driver.
  * The driCreateScreen name is the symbol that libGL.so fetches.
  */
-void *driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
-                      int numConfigs, __GLXvisualConfig *config)
+void *__driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
+                        int numConfigs, __GLXvisualConfig *config)
 {
    return driMesaCreateScreen(dpy, scrn, psc, numConfigs, config);
 }
