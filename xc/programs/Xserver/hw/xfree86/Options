@@ -266,6 +266,11 @@ r128.UseFBDev:\
 Enable or disable use of on OS-specific fb interface (and is not supported \
 on all OSs). See fbdevhw(4) for further information. Default: off.
 
+r128.DMAForXv:\
+Try or don't try to use DMA for Xv image transfers. This will reduce CPU \
+usage when playing big videos like DVDs, but may cause instabilities. \
+Default: off.
+
 !! NeoMagic options
 
 neo.StrangeLockups:\

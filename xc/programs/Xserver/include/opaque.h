@@ -75,6 +75,7 @@ extern int limitNoFile;
 extern Bool permitOldBugs;
 extern Bool defeatAccessControl;
 extern char* protNoListen;
+extern Bool blackRoot;
 
 
 

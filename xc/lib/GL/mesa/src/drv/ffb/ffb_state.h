@@ -6,7 +6,7 @@
 extern void ffbDDInitStateFuncs(GLcontext *);
 extern void ffbDDInitContextHwState(GLcontext *);
 
-extern void ffbDDScissor(GLcontext *, GLint, GLint, GLint, GLint);
+extern void ffbCalcViewport(GLcontext *);
 extern void ffbXformAreaPattern(ffbContextPtr, const GLubyte *);
 extern void ffbSyncHardware(ffbContextPtr fmesa);
 
