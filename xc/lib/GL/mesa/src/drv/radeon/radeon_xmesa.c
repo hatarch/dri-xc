@@ -86,7 +86,7 @@ GLboolean XMesaInitDriver( __DRIscreenPrivate *sPriv )
        sPriv->drmMinor != 0 ||
        sPriv->drmPatch < 0) {
       char msg[1000];
-      sprintf(msg, "RADEON DRI driver expected DRM driver version 2.1.x but got version %d.%d.%d", sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch);
+      sprintf(msg, "RADEON DRI driver expected DRM driver version 1.0.x but got version %d.%d.%d", sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch);
       __driMesaMessage(msg);
       return GL_FALSE;
    }
