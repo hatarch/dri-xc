@@ -40,7 +40,6 @@
 #define IS_SET(m,b)    ((m[ (b) / 8 ] & (1U << ((b) % 8))) != 0)
 #define CONCAT(a,b) a ## b
 #define GLX(n) "GLX_" # n, CONCAT(n,_bit)
-#define GLX2(n,b) "GLX_" # n, CONCAT(b,_bit)
 #define VER(a,b)  a, b
 #define Y  1
 #define N  0
@@ -84,7 +83,7 @@ static struct {
    { GLX(EXT_import_context),          VER(0,0), Y, Y, N, N },
    { GLX(EXT_visual_info),             VER(0,0), Y, Y, N, N },
    { GLX(EXT_visual_rating),           VER(0,0), Y, Y, N, N },
-   { GLX(MESA_agp_offset),             VER(0,0), N, N, N, Y },
+   { GLX(MESA_agp_offset),             VER(0,0), N, N, N, Y }, /* Deprecated */
    { GLX(MESA_copy_sub_buffer),        VER(0,0), N, N, N, N }, /* Deprecated? */
    { GLX(MESA_pixmap_colormap),        VER(0,0), N, N, N, N }, /* Deprecated */
    { GLX(MESA_release_buffers),        VER(0,0), N, N, N, N }, /* Deprecated */
@@ -94,7 +93,7 @@ static struct {
    { GLX(NV_float_buffer),             VER(0,0), N, N, N, N },
    { GLX(NV_render_depth_texture),     VER(0,0), N, N, N, N },
    { GLX(NV_render_texture_rectangle), VER(0,0), N, N, N, N },
-   { GLX(NV_vertex_array_range),       VER(0,0), N, N, N, Y },
+   { GLX(NV_vertex_array_range),       VER(0,0), N, N, N, Y }, /* Deprecated */
    { GLX(OML_swap_method),             VER(0,0), Y, N, N, N },
    { GLX(OML_sync_control),            VER(0,0), Y, N, N, Y },
    { GLX(SGI_cushion),                 VER(0,0), N, N, N, N },
@@ -118,7 +117,6 @@ static struct {
 
 static struct glx_extension  ext_list;
 static GLboolean ext_list_first_time = GL_TRUE;
-static GLuint next_bit = 0;
 
 static unsigned char client_support[8];
 static unsigned char direct_support[8];
@@ -231,22 +229,6 @@ __glXEnableExtension( const char * name, GLboolean force_client )
 
 
 /**
- * Disable a named GLX extension.
- * 
- * \param name  Name of the extension to disable.
- * \sa __glXEnableExtension
- */
-void
-__glXDisableExtension( const char * name )
-{
-   if ( __glXGLXClientExtensions == NULL ) {
-      __glXExtensionsCtr();
-      set_glx_extension( name, strlen( name ), GL_FALSE, direct_support );
-   }
-}
-
-
-/**
  * Add an extension to the global list of known GLX extensions.
  * 
  * \param enabled  Default state of the extension.
@@ -314,37 +296,6 @@ add_extension( const char * name, GLuint version_major, GLuint version_minor,
 
 
 
-/**
- * Add a new extension string to the set of possible strings.  This is
- * intended to be used by drivers to advertise support for unlisted,
- * proprietary extensions.
- * 
- * \param enabled      Is the extension enabled by default?
- * \param name         Name of the extension.
- * \param client_only  Is the extension client-side only?
- */
-void
-__glXAddExtension( GLboolean enabled, const char * name, 
-		   GLboolean client_only )
-{
-   if ( __glXGLXClientExtensions == NULL ) {
-      GLuint bit;
-
-      __glXExtensionsCtr();
-
-      bit = next_bit;
-      if ( next_bit < 255 ) {
-	 next_bit++;
-      }
-
-      add_extension( name, 0, 0, bit, enabled, enabled,
-		     client_only, GL_TRUE );
-   }
-}
-
-
-
-
 static void
 __glXExtensionsCtr( void )
 {
@@ -370,10 +321,7 @@ __glXExtensionsCtr( void )
 			default_glx_extensions[i].direct_support,
 			default_glx_extensions[i].client_only,
 			default_glx_extensions[i].direct_only );
-	 if ( default_glx_extensions[i].bit >= next_bit ) {
-	    next_bit = default_glx_extensions[i].bit + 1;
-	 }
-      }
+     }
    }
 }
 

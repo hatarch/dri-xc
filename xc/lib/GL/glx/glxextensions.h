@@ -73,10 +73,7 @@ extern GLboolean __glXExtensionBitIsEnabled( unsigned bit );
 extern const char * __glXGetClientExtensions( void );
 extern char * __glXGetUsableExtensions( const char * server_string,
     GLboolean display_is_direct_capable, int server_minor_version );
-extern void __glXAddExtension( GLboolean enabled, const char * name,
-    GLboolean client_side );
 extern void __glXEnableExtension( const char * name, GLboolean force_client );
-extern void __glXDisableExtension( const char * name );
 
 typedef void (* PFNGLXADDEXTENSIONPROC) ( GLboolean enabled, const char * name );
 typedef void (* PFNGLXENABLEEXTENSIONPROC) ( const char * name,

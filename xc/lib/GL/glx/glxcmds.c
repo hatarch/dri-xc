@@ -3011,13 +3011,6 @@ static struct name_address_pair GLX_functions[] = {
    /*** GLX 1.4 ***/
    { "glXGetProcAddress", (GLvoid *) glXGetProcAddress, NULL },
 
-   /*** GLX_???_allocate_memory ***/
-   { "glXAllocateMemoryNV", (GLvoid *) glXAllocateMemoryNV, NULL },
-   { "glXFreeMemoryNV", (GLvoid *) glXFreeMemoryNV, NULL },
-
-   /*** GLX_MESA_agp_pointer ***/
-   { "glXGetAGPOffsetMESA", (GLvoid *) glXGetAGPOffsetMESA, NULL },
-
    /*** GLX_OML_sync_control ***/
    { "glXWaitForSbcOML", (GLvoid *) glXWaitForSbcOML, NULL },
    { "glXWaitForMscOML", (GLvoid *) glXWaitForMscOML, NULL },
@@ -3033,13 +3026,9 @@ static struct name_address_pair GLX_functions[] = {
    { "__glXInitialize", (GLvoid *) __glXInitialize, NULL },
    { "__glXFindDRIScreen", (GLvoid *) __glXFindDRIScreen, NULL },
    { "__glXGetInternalVersion", (GLvoid *) __glXGetInternalVersion, NULL },
-   { "__glXRegisterGLXExtensionString", (GLvoid *) __glXRegisterGLXExtensionString, NULL },
-   { "__glXRegisterGLXFunction", (GLvoid *) __glXRegisterGLXFunction, NULL },
    { "__glXWindowExists", (GLvoid *) __glXWindowExists, NULL },
 
    { "__glXEnableExtension", (GLvoid *) __glXEnableExtension, NULL },
-   { "__glXDisableExtension", (GLvoid *) __glXDisableExtension, NULL },
-   { "__glXAddExtension", (GLvoid *) __glXAddExtension, NULL },
 
    { "__glXGetUST", (GLvoid *) __glXGetUST, NULL },
 
@@ -3047,90 +3036,15 @@ static struct name_address_pair GLX_functions[] = {
 };
 
 
-static struct name_address_pair *Dynamic_GLX_functions = NULL;
-
-
-/*
- * Drivers can call this function to append the name of a new GLX
- * extension string to __glXGLXClientExtensions.  Then, when the user
- * calls glXGetClientString() they'll see it listed.
- * This is a companion to __glXRegisterGLXFunction().
- */
-void
-__glXRegisterGLXExtensionString(const char *extName)
-{
-   __glXEnableExtension( extName, GL_TRUE );
-}
-
-
-/**
- * DRI drivers should call this function if they want to extend
- * the GLX API.  After registering a new GLX function, the user
- * can query and use it by calling \c glXGetProcAddress.
- * 
- * \param funcName name of new GLX function
- * \param funcAddr pointer to the function
- * \return Address of previously registered function with this name or NULL.
- * 
- * \sa __glXEnableExtension glXGetProcAddress
-  */
-void *
-__glXRegisterGLXFunction(const char *funcName, void *funcAddr)
-{
-   struct name_address_pair *ext;
-
-   assert(funcName);
-   assert(funcName[0] == 'g');
-   assert(funcName[1] == 'l');
-   assert(funcName[2] == 'X');
-
-   /* look if the function is already registered */
-   for (ext = Dynamic_GLX_functions; ext; ext = ext->Next) {
-      if (strcmp(ext->Name, funcName) == 0) {
-	 /* It's up the caller to use this return value if he wants
-	  * to chain-call or wrap the previously registered function.
-	  */
-         void *prevAddr = ext->Address;
-	 ext->Address = funcAddr;
-	 return prevAddr;
-      }
-   }
-
-   /* add new function */
-   ext = Xmalloc(sizeof(struct name_address_pair));
-   if (!ext)
-      return NULL;
-   ext->Name = __glXstrdup(funcName);
-   if (!ext->Name) {
-      Xfree(ext);
-      return NULL;
-   }
-   ext->Address = funcAddr;
-   ext->Next = Dynamic_GLX_functions;
-   Dynamic_GLX_functions = ext;
-   return NULL;
-}
-
-
 static const GLvoid *
-get_glx_proc_address(const char *funcName, GLboolean dynamic_only)
+get_glx_proc_address(const char *funcName)
 {
-   const struct name_address_pair *ext;
    GLuint i;
 
-   /* try dynamic functions */
-   for (ext = Dynamic_GLX_functions; ext; ext = ext->Next) {
-      if (strcmp(ext->Name, funcName) == 0) {
-	 return ext->Address;
-      }
-   }
-
    /* try static functions */
-   if ( ! dynamic_only ) {	
-      for (i = 0; GLX_functions[i].Name; i++) {
-	 if (strcmp(GLX_functions[i].Name, funcName) == 0)
-	     return GLX_functions[i].Address;
-      }
+   for (i = 0; GLX_functions[i].Name; i++) {
+      if (strcmp(GLX_functions[i].Name, funcName) == 0)
+	 return GLX_functions[i].Address;
    }
 
    return NULL;
@@ -3143,21 +3057,12 @@ void (*glXGetProcAddressARB(const GLubyte *procName))( void )
    typedef void (*gl_function)( void );
    gl_function f;
 
-   f = (gl_function) get_glx_proc_address((const char *) procName, GL_FALSE);
+   /* try GLX functions */
+   f = (gl_function) get_glx_proc_address((const char *) procName);
    if (f) {
       return f;
    }
-#if defined(GLX_DIRECT_RENDERING)
-   else if (procName[0] == 'g' && procName[1] == 'l' && procName[2] == 'X') {
-      /* The user might be asking for a glX function that might be
-       * dynamically added by a driver.  Call __glXRegisterExtensions()
-       * to try to make that happen.
-       */
-      __glXRegisterExtensions();
-      f = (gl_function) get_glx_proc_address((const char *) procName, GL_TRUE);
-      return f; /* may be NULL */
-   }
-#endif
+
    /* try regular "gl*" functions */
    f = (gl_function) _glapi_get_proc_address((const char *) procName);
    return f;
@@ -3169,77 +3074,6 @@ void (*glXGetProcAddress(const GLubyte *procName))( void )
    return glXGetProcAddressARB(procName);
 }
 #endif
-
-
-/*
- * AGP memory allocation
- */
-void *GLX_PREFIX(glXAllocateMemoryNV)(GLsizei size,
-				      GLfloat readFrequency,
-				      GLfloat writeFrequency,
-				      GLfloat priority)
-{
-   /* This is special - search the list of dynamically-added functions
-    * and call the allocator if present.
-    * More typically, the user will have gotten a pointer to
-    * glXAllocateMemoryNV() via glXGetProcAddress() so we won't be
-    * doing this.
-    */
-   typedef void * (*allocFunc)(GLsizei size, GLfloat readFrequency, GLfloat writeFrequency, GLfloat priority);
-   static allocFunc f = (allocFunc) NULL;
-
-   if (!f) {
-      f = (allocFunc) get_glx_proc_address( "glXAllocateMemoryNV", GL_TRUE );
-   }
-
-   if (f)
-      return (*f)(size, readFrequency, writeFrequency, priority);
-   return NULL;
-}
-
-
-void GLX_PREFIX(glXFreeMemoryNV)(GLvoid *pointer)
-{
-   /* This is special - search the list of dynamically-added functions
-    * and call the free func if present.
-    * More typically, the user will have gotten a pointer to
-    * glXFreeMemoryNV() via glXGetProcAddress() so we won't be
-    * doing this.
-    */
-   typedef void * (*freeFunc)(GLvoid *pointer);
-   static freeFunc f = (freeFunc) NULL;
-
-   if (!f) {
-      f = (freeFunc) get_glx_proc_address( "glXFreeMemoryNV", GL_TRUE );
-   }
-
-   if (f)
-      (*f)(pointer);
-}
-
-
-GLuint GLX_PREFIX(glXGetAGPOffsetMESA)( const GLvoid *pointer )
-{
-   /* This is special - search the list of dynamically-added functions
-    * and call the free func if present.
-    * More typically, the user will have gotten a pointer to
-    * glXGetAGPOffsetMESA() via glXGetProcAddress() so we won't be
-    * doing this.
-    */
-   typedef GLuint (*getAGPOffsetFunc)(const GLvoid *pointer);
-   static getAGPOffsetFunc f = (getAGPOffsetFunc) NULL;
-
-   if (!f) {
-      f = (getAGPOffsetFunc) get_glx_proc_address( "glXGetAGPOffsetMESA",
-						   GL_TRUE );
-   }
-
-   if (f)
-      return (*f)(pointer);
-   else
-      return ~0;
-}
-
 
 
 /*
