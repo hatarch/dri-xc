@@ -354,6 +354,13 @@ static void uploadTextureEnv( tdfxContextPtr fxMesa )
    if (TDFX_IS_VOODOO5(fxMesa)) {
       int unit;
       for (unit = 0; unit < TDFX_NUM_TMU; unit++) {
+         /*
+         printf("upload env %d\n", unit);
+         printf("   cSourceA = %x\n", fxMesa->TexEnv[unit].Color.SourceA);
+         printf("   cSourceB = %x\n", fxMesa->TexEnv[unit].Color.SourceB);
+         printf("   aSourceA = %x\n", fxMesa->TexEnv[unit].Alpha.SourceA);
+         printf("   aSourceB = %x\n", fxMesa->TexEnv[unit].Alpha.SourceB);
+         */
          (*grTexColorCombineExtProc)(TDFX_TMU0 + unit,
                                      fxMesa->TexEnv[unit].Color.SourceA,
                                      fxMesa->TexEnv[unit].Color.ModeA,
@@ -402,6 +409,13 @@ static void uploadTextureParams( tdfxContextPtr fxMesa )
    int unit;
    for (unit = 0; unit < TDFX_NUM_TMU; unit++) {
       const struct tdfx_texenv *env = &fxMesa->TexEnv[unit];
+      /*
+      printf("upload params %d\n", unit);
+      printf("   clamp %x %x\n", env->sClamp, env->tClamp);
+      printf("   filter %x %x\n", env->minFilt, env->magFilt);
+      printf("   mipmap %x %x\n", env->mmMode, env->LODblend);
+      printf("   lod bias %f\n", env->LodBias);
+      */
       FX_grTexClampMode_NoLock(GR_TMU0 + unit, env->sClamp, env->tClamp);
       FX_grTexFilterMode_NoLock(GR_TMU0 + unit, env->minFilt, env->magFilt);
       FX_grTexMipMapMode_NoLock(GR_TMU0 + unit, env->mmMode, env->LODblend);
@@ -415,7 +429,9 @@ static void uploadTextureSource( tdfxContextPtr fxMesa )
    int unit;
    for (unit = 0; unit < TDFX_NUM_TMU; unit++) {
       const struct tdfx_texsource *src = &fxMesa->TexSource[unit];
-      /*printf("source %d @ %d\n", unit, src->StartAddress);*/
+      /*
+      printf("upload source %d @ %d %p\n", unit, src->StartAddress, src->Info);
+      */
       if (src->Info) {
          FX_grTexSource_NoLock(GR_TMU0 + unit,
                                src->StartAddress,
