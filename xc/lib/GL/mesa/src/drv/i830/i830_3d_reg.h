@@ -325,8 +325,13 @@
 #define TEXCOORD_ADDR_U_MASK		0x7
 
 /* STATE3D_MAP_CUBE, p168 TODO */
-
-
+#define STATE3D_MAP_CUBE		(CMD_3D|(0x1c<<24)|(0x0a<<19))
+#define CUBE_NEGX_ENABLE                (1<<5)
+#define CUBE_POSX_ENABLE                (1<<4)
+#define CUBE_NEGY_ENABLE                (1<<3)
+#define CUBE_POSY_ENABLE                (1<<2)
+#define CUBE_NEGZ_ENABLE                (1<<1)
+#define CUBE_POSZ_ENABLE                (1<<0)
 
 
 /* STATE3D_MODES_1, p190 */
