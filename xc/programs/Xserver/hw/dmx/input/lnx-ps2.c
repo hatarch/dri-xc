@@ -132,18 +132,18 @@ static void ps2LinuxButton(myPrivate *priv, ENQUEUEPROC enqueue, xEvent *xE,
                            int buttons)
 {
 
-#define PRESS(button)                   \
-    do {                                \
-        xE->u.u.type   = ButtonPress;   \
-        xE->u.u.detail = button;        \
-        enqueue(xE);                    \
+#define PRESS(b)                                       \
+    do {                                               \
+        xE->u.u.type   = ButtonPress;                  \
+        xE->u.u.detail = priv->pMouse->button->map[b]; \
+        enqueue(xE);                                   \
     } while (0)
 
-#define RELEASE(button)                 \
-    do {                                \
-        xE->u.u.type   = ButtonRelease; \
-        xE->u.u.detail = button;        \
-        enqueue(xE);                    \
+#define RELEASE(b)                                     \
+    do {                                               \
+        xE->u.u.type   = ButtonRelease;                \
+        xE->u.u.detail = priv->pMouse->button->map[b]; \
+        enqueue(xE);                                   \
     } while (0)
           
     if ((buttons & button1) && !(priv->buttons & button1)) PRESS(1);
@@ -227,7 +227,7 @@ void ps2LinuxGetMap(DevicePtr pDev, unsigned char *map, int *nButtons)
     int i;
     
     if (nButtons) *nButtons = 3;
-    if (map) for (i = 0; i < 3; i++) map[i] = i+1;
+    if (map) for (i = 0; i <= *nButtons; i++) map[i] = i;
 }
 
 void ps2LinuxVTPreSwitch(pointer p)

@@ -263,9 +263,6 @@ void dmxMotion(int x, int y, int relative)
 
 static int dmxGetButtonMapping(DMXInputInfo *dmxInput, int button)
 {
-#if 0
-    return button;
-#else
     ButtonClassPtr b = dmxInput->pPointer->button;
 
     if (button > b->numButtons) { /* This shouldn't happen. */
@@ -274,7 +271,6 @@ static int dmxGetButtonMapping(DMXInputInfo *dmxInput, int button)
         return button;
     }
     return b->map[button];
-#endif
 }
 
 void dmxEnqueueXEvent(DMXInputInfo *dmxInput, XEvent *X)

@@ -123,7 +123,7 @@ void dmxCommonMouGetMap(DevicePtr pDev, unsigned char *map, int *nButtons)
     int i;
     
     *nButtons = XGetPointerMapping(priv->display, map, DMX_MAX_BUTTONS);
-    for (i = 0; i <= *nButtons; i++) map[i] = i; /* FIXME: i+1? */
+    for (i = 0; i <= *nButtons; i++) map[i] = i;
 }
 
 static void *dmxCommonXSelect(DMXScreenInfo *dmxScreen, void *closure)
