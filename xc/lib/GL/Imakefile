@@ -164,14 +164,15 @@ GLXSUBDIRS = glx
 
 
 #if BuildXF86DRI
-XCOMM SUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src
-SUBDIRS = glx dri
+SUBDIRS = $(GLXSUBDIRS)
+OTHERSUBDIRS = mesa/dri mesa/include/GL mesa/src
 #else
 SUBDIRS = glx
 #endif
 
 MakeSubdirs($(SUBDIRS))
-DependSubdirs($(SUBDIRS))
+MakefileSubdirs($(OTHERSUBDIRS))
+DependSubdirs($(SUBDIRS) $(OTHERSUBDIRS))
 
 
 
