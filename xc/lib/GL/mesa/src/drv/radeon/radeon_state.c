@@ -415,24 +415,33 @@ static void radeonColorMask( GLcontext *ctx,
  * sense to break them out of the core texture state update routines.
  */
 
+/* Examine lighting and texture state to determine if separate specular
+ * should be enabled.
+ */
+static void radeonUpdateSpecular( GLcontext *ctx )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   CARD32 p = rmesa->s_context.pp_cntl;
+
+   if ( ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR &&
+        ctx->Light.Enabled /*&& ctx->Texture._ReallyEnabled*/) {
+      p |=  RADEON_SPECULAR_ENABLE;
+   } else {
+      p &= ~RADEON_SPECULAR_ENABLE;
+   }
+
+   if ( rmesa->s_context.pp_cntl != p ) {
+      RADEON_STATECHANGE(rmesa, RADEON_UPLOAD_CONTEXT);
+      rmesa->s_context.pp_cntl = p;
+   }
+}
+
+
 static void radeonLightModelfv( GLcontext *ctx, GLenum pname,
 				  const GLfloat *param )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-
    if ( pname == GL_LIGHT_MODEL_COLOR_CONTROL ) {
-      CARD32 p = rmesa->s_context.pp_cntl;
-
-      if ( ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR ) {
-	 p |=  RADEON_SPECULAR_ENABLE;
-      } else {
-	 p &= ~RADEON_SPECULAR_ENABLE;
-      }
-
-      if ( rmesa->s_context.pp_cntl != p ) {
-	 RADEON_STATECHANGE(rmesa, RADEON_UPLOAD_CONTEXT);
-	 rmesa->s_context.pp_cntl = p;
-      }
+      radeonUpdateSpecular(ctx);
    }
 }
 
@@ -798,6 +807,10 @@ static void radeonEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       } else {
 	 rmesa->s_context.pp_cntl &= ~RADEON_FOG_ENABLE;
       }
+      break;
+
+   case GL_LIGHTING:
+      radeonUpdateSpecular(ctx);
       break;
 
    case GL_LINE_STIPPLE:
