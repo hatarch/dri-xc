@@ -39,7 +39,7 @@
 extern void mach64DDInitState( mach64ContextPtr mmesa );
 extern void mach64DDInitStateFuncs( GLcontext *ctx );
 
-extern void mach64SetCliprects( mach64ContextPtr mmesa, GLenum mode );
+extern void mach64SetCliprects( GLcontext *ctx, GLenum mode );
 extern void mach64CalcViewport( GLcontext *ctx );
 
 extern void mach64DDUpdateState( GLcontext *ctx );

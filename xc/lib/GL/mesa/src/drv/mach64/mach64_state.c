@@ -681,37 +681,25 @@ static void mach64DDLogicOpCode( GLcontext *ctx, GLenum opcode )
    }
 }
 
-void mach64SetCliprects( mach64ContextPtr mmesa, GLenum mode )
+void mach64SetCliprects( GLcontext *ctx, GLenum mode )
 {
+   mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
    __DRIdrawablePrivate *dPriv = mmesa->driDrawable;
 
    switch ( mode ) {
    case GL_FRONT_LEFT:
-      if (dPriv->numClipRects == 0) {
-	 static XF86DRIClipRectRec zeroareacliprect = {0,0,0,0};
-	 mmesa->numClipRects = 1;
-	 mmesa->pClipRects = &zeroareacliprect;
-      } else {
-	 mmesa->numClipRects = dPriv->numClipRects;
-	 mmesa->pClipRects = (XF86DRIClipRectPtr)dPriv->pClipRects;
-      }
+      mmesa->numClipRects = dPriv->numClipRects;
+      mmesa->pClipRects = (XF86DRIClipRectPtr)dPriv->pClipRects;
       mmesa->drawX = dPriv->x;
       mmesa->drawY = dPriv->y;
       break;
    case GL_BACK_LEFT:
       if ( dPriv->numBackClipRects == 0 ) {
-	  if (dPriv->numClipRects == 0) {
-	     static XF86DRIClipRectRec zeroareacliprect = {0,0,0,0};
-	     mmesa->numClipRects = 1;
-	     mmesa->pClipRects = &zeroareacliprect;
-	  } else {
-	     mmesa->numClipRects = dPriv->numClipRects;
-	     mmesa->pClipRects = (XF86DRIClipRectPtr)dPriv->pClipRects;
-	     mmesa->drawX = dPriv->x;
-	     mmesa->drawY = dPriv->y;
-	  }
-      }
-      else {
+	 mmesa->numClipRects = dPriv->numClipRects;
+	 mmesa->pClipRects = (XF86DRIClipRectPtr)dPriv->pClipRects;
+	 mmesa->drawX = dPriv->x;
+	 mmesa->drawY = dPriv->y;
+      } else {
 	 mmesa->numClipRects = dPriv->numBackClipRects;
 	 mmesa->pClipRects = (XF86DRIClipRectPtr)dPriv->pBackClipRects;
 	 mmesa->drawX = dPriv->backX;
@@ -721,6 +709,8 @@ void mach64SetCliprects( mach64ContextPtr mmesa, GLenum mode )
    default:
       return;
    }
+
+   mach64UpdateClipping( ctx );
 
    mmesa->dirty |= MACH64_UPLOAD_CLIPRECTS;
 }
@@ -739,13 +729,13 @@ static void mach64DDSetDrawBuffer( GLcontext *ctx, GLenum mode )
 	 FALLBACK( mmesa, MACH64_FALLBACK_DRAW_BUFFER, GL_FALSE );
 	 mmesa->drawOffset = mmesa->mach64Screen->frontOffset;
 	 mmesa->drawPitch  = mmesa->mach64Screen->frontPitch;
-	 mach64SetCliprects( mmesa, GL_FRONT_LEFT );
+	 mach64SetCliprects( ctx, GL_FRONT_LEFT );
 	 break;
       case GL_BACK_LEFT:
 	 FALLBACK( mmesa, MACH64_FALLBACK_DRAW_BUFFER, GL_FALSE );
 	 mmesa->drawOffset = mmesa->mach64Screen->backOffset;
 	 mmesa->drawPitch  = mmesa->mach64Screen->backPitch;
-	 mach64SetCliprects( mmesa, GL_BACK_LEFT );
+	 mach64SetCliprects( ctx, GL_BACK_LEFT );
 	 break;
       default:
 	 FALLBACK( mmesa, MACH64_FALLBACK_DRAW_BUFFER, GL_TRUE );

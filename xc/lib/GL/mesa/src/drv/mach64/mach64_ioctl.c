@@ -98,7 +98,7 @@ void mach64FlushVerticesLocked( mach64ContextPtr mmesa )
    XF86DRIClipRectPtr pbox = mmesa->pClipRects;
    int nbox = mmesa->numClipRects;
    drmBufPtr buffer = mmesa->vert_buf;
-   int count = mmesa->num_verts;
+   int count;
    int prim = mmesa->hw_primitive;
    int fd = mmesa->driScreen->fd;
    drmMach64Vertex vertex;
@@ -110,32 +110,44 @@ void mach64FlushVerticesLocked( mach64ContextPtr mmesa )
    if ( !buffer )
       return;
 
-#if 0
    if ( mmesa->dirty & ~MACH64_UPLOAD_CLIPRECTS )
       mach64EmitHwStateLocked( mmesa );
 
+#if 0
    if ( !nbox )
       count = 0;
+   else
+#endif
+      count = buffer->used;
 
    if ( nbox >= MACH64_NR_SAREA_CLIPRECTS )
       mmesa->dirty |= MACH64_UPLOAD_CLIPRECTS;
 
-   if ( !count || !(mmesa->dirty & MACH64_UPLOAD_CLIPRECTS) )
-   {
-      if ( nbox < 3 ) {
+#if 0
+   if ( !count || !(mmesa->dirty & MACH64_UPLOAD_CLIPRECTS) ) {
+
+      if ( nbox == 1 )
 	 mmesa->sarea->nbox = 0;
-      } else {
+      else
 	 mmesa->sarea->nbox = nbox;
-      }
+#else
+   if (1) {
+      mmesa->sarea->nbox = nbox;
+#endif
 
       vertex.prim = prim;
       vertex.idx = buffer->idx;
       vertex.count = count;
       vertex.discard = 1;
-      drmCommandWrite( fd, DRM_MACH64_VERTEX, &vertex, sizeof(drmMach64Vertex) );
-   }
-   else
-   {
+      ret = drmCommandWrite( fd, DRM_MACH64_VERTEX, &vertex, sizeof(drmMach64Vertex) );
+      if ( ret ) {
+	 UNLOCK_HARDWARE( mmesa );
+	 fprintf( stderr, "Error flushing vertex buffer: return = %d\n", ret );
+	 exit( -1 );
+      }
+
+   } else {
+
       for ( i = 0 ; i < nbox ; ) {
 	 int nr = MIN2( i + MACH64_NR_SAREA_CLIPRECTS, nbox );
 	 XF86DRIClipRectPtr b = mmesa->sarea->boxes;
@@ -158,26 +170,14 @@ void mach64FlushVerticesLocked( mach64ContextPtr mmesa )
 	 vertex.idx = buffer->idx;
 	 vertex.count = count;
 	 vertex.discard = discard;
-	 drmCommandWrite( fd, DRM_MACH64_VERTEX, &vertex, sizeof(drmMach64Vertex) );
+	 ret = drmCommandWrite( fd, DRM_MACH64_VERTEX, &vertex, sizeof(drmMach64Vertex) );
+	 if ( ret ) {
+	    UNLOCK_HARDWARE( mmesa );
+	    fprintf( stderr, "Error flushing vertex buffer: return = %d\n", ret );
+	    exit( -1 );
+	 }
       }
    }
-#else
-   if ( mmesa->dirty & ~MACH64_UPLOAD_CLIPRECTS ) {
-      mach64EmitHwStateLocked( mmesa );
-   }
-
-   vertex.prim = prim;
-   vertex.idx = buffer->idx;
-   vertex.count = buffer->used;
-   vertex.discard = 1;
-
-   ret = drmCommandWrite( fd, DRM_MACH64_VERTEX, &vertex, sizeof(drmMach64Vertex) );
-   if ( ret ) {
-      UNLOCK_HARDWARE( mmesa );
-      fprintf( stderr, "Error flushing vertex buffer: return = %d\n", ret );
-      exit( -1 );
-   }
-#endif
 
    mmesa->dirty &= ~MACH64_UPLOAD_CLIPRECTS;
 }
@@ -216,7 +216,7 @@ void mach64FireBlitLocked( mach64ContextPtr mmesa, drmBufPtr buffer,
 /* ================================================================
  * SwapBuffers with client-side throttling
  */
-
+#if 0
 static void delay( void ) {
 /* Prevent an optimizing compiler from removing a spin loop */
 }
@@ -250,6 +250,7 @@ static int mach64WaitForFrameCompletion( mach64ContextPtr mmesa )
 
    return wait;
 }
+#endif
 
 /* Copy the back color buffer to the front color buffer.
  */
@@ -633,8 +634,16 @@ static void mach64DDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
    FLUSH_BATCH( mmesa );
 
-   if ( mmesa->new_state )
+    /* The only state change we care about here is the RGBA colormask
+     * We'll just update that state, if needed.  Clipping gets updated
+     * by the lock below.
+     */
+   if ( mmesa->new_state & MACH64_NEW_MASKS ) {
+      const GLuint save_state = mmesa->new_state;
+      mmesa->new_state = MACH64_NEW_MASKS;
       mach64DDUpdateHWState( ctx );
+      mmesa->new_state = save_state & ~MACH64_NEW_MASKS;
+   }
 
    if ( mask & DD_FRONT_LEFT_BIT ) {
       flags |= DRM_MACH64_FRONT;
@@ -651,92 +660,94 @@ static void mach64DDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
       mask &= ~DD_DEPTH_BIT;
    }
 
-   if ( flags ) {
+   if ( mask )
+      _swrast_Clear( ctx, mask, all, cx, cy, cw, ch );
 
-      /* Flip top to bottom */
-      cx += mmesa->drawX;
-      cy  = mmesa->drawY + dPriv->h - cy - ch;
+   if ( !flags )
+      return;
 
-      LOCK_HARDWARE( mmesa );
+   LOCK_HARDWARE( mmesa );
 
-      /* HACK!!!
-       */
-      if ( mmesa->dirty & ~MACH64_UPLOAD_CLIPRECTS ) {
-         mach64EmitHwStateLocked( mmesa );
-      }
+   /* This needs to be in the locked region, so updated drawable origin is used */
+   /* Flip top to bottom */
+   cx += mmesa->drawX;
+   cy  = mmesa->drawY + dPriv->h - cy - ch;
 
-      for ( i = 0 ; i < mmesa->numClipRects ; ) {
-         int nr = MIN2( i + MACH64_NR_SAREA_CLIPRECTS, mmesa->numClipRects );
-         XF86DRIClipRectPtr box = mmesa->pClipRects;
-         XF86DRIClipRectPtr b = mmesa->sarea->boxes;
-         GLint n = 0;
+   /* HACK!!!
+    */
+   if ( mmesa->dirty & ~MACH64_UPLOAD_CLIPRECTS ) {
+      mach64EmitHwStateLocked( mmesa );
+   }
 
-         if ( !all ) {
-	    for ( ; i < nr ; i++ ) {
-	       GLint x = box[i].x1;
-	       GLint y = box[i].y1;
-	       GLint w = box[i].x2 - x;
-	       GLint h = box[i].y2 - y;
+   for ( i = 0 ; i < mmesa->numClipRects ; ) {
+      int nr = MIN2( i + MACH64_NR_SAREA_CLIPRECTS, mmesa->numClipRects );
+      XF86DRIClipRectPtr box = mmesa->pClipRects;
+      XF86DRIClipRectPtr b = mmesa->sarea->boxes;
+      GLint n = 0;
 
-	       if ( x < cx ) w -= cx - x, x = cx;
-	       if ( y < cy ) h -= cy - y, y = cy;
-	       if ( x + w > cx + cw ) w = cx + cw - x;
-	       if ( y + h > cy + ch ) h = cy + ch - y;
-	       if ( w <= 0 ) continue;
-	       if ( h <= 0 ) continue;
+      if ( !all ) {
+	 for ( ; i < nr ; i++ ) {
+	    GLint x = box[i].x1;
+	    GLint y = box[i].y1;
+	    GLint w = box[i].x2 - x;
+	    GLint h = box[i].y2 - y;
 
-	       b->x1 = x;
-	       b->y1 = y;
-	       b->x2 = x + w;
-	       b->y2 = y + h;
-	       b++;
-	       n++;
-	    }
-         } else {
-	    for ( ; i < nr ; i++ ) {
-	       *b++ = box[i];
-	       n++;
-	    }
-         }
+	    if ( x < cx ) w -= cx - x, x = cx;
+	    if ( y < cy ) h -= cy - y, y = cy;
+	    if ( x + w > cx + cw ) w = cx + cw - x;
+	    if ( y + h > cy + ch ) h = cy + ch - y;
+	    if ( w <= 0 ) continue;
+	    if ( h <= 0 ) continue;
 
-         mmesa->sarea->nbox = n;
-
-         if ( MACH64_DEBUG & DEBUG_VERBOSE_IOCTL ) {
-	    fprintf( stderr,
-		     "DRM_MACH64_CLEAR: flag 0x%x color %x depth %x nbox %d\n",
-		     flags,
-		     (GLuint)mmesa->ClearColor,
-		     (GLuint)mmesa->ClearDepth,
-		     mmesa->sarea->nbox );
-         }
-
-         clear.flags = flags;
-	 clear.x = cx;
-	 clear.y = cy;
-	 clear.w = cw;
-	 clear.h = ch;
-         clear.clear_color = mmesa->ClearColor;
-         clear.clear_depth = mmesa->ClearDepth;
-
-         ret = drmCommandWrite( mmesa->driFd, DRM_MACH64_CLEAR,
-                                &clear, sizeof(drmMach64Clear) );
-
-	 if ( ret ) {
-	    UNLOCK_HARDWARE( mmesa );
-	    fprintf( stderr, "DRM_MACH64_CLEAR: return = %d\n", ret );
-	    exit( -1 );
+	    b->x1 = x;
+	    b->y1 = y;
+	    b->x2 = x + w;
+	    b->y2 = y + h;
+	    b++;
+	    n++;
+	 }
+      } else {
+	 for ( ; i < nr ; i++ ) {
+	    *b++ = box[i];
+	    n++;
 	 }
       }
 
-      UNLOCK_HARDWARE( mmesa );
+      mmesa->sarea->nbox = n;
 
-      mmesa->dirty |= (MACH64_UPLOAD_CONTEXT |
-		       MACH64_UPLOAD_MISC |
-		       MACH64_UPLOAD_CLIPRECTS);
+      if ( MACH64_DEBUG & DEBUG_VERBOSE_IOCTL ) {
+	 fprintf( stderr,
+		  "DRM_MACH64_CLEAR: flag 0x%x color %x depth %x nbox %d\n",
+		  flags,
+		  (GLuint)mmesa->ClearColor,
+		  (GLuint)mmesa->ClearDepth,
+		  mmesa->sarea->nbox );
+      }
+
+      clear.flags = flags;
+      clear.x = cx;
+      clear.y = cy;
+      clear.w = cw;
+      clear.h = ch;
+      clear.clear_color = mmesa->ClearColor;
+      clear.clear_depth = mmesa->ClearDepth;
+
+      ret = drmCommandWrite( mmesa->driFd, DRM_MACH64_CLEAR,
+			     &clear, sizeof(drmMach64Clear) );
+
+      if ( ret ) {
+	 UNLOCK_HARDWARE( mmesa );
+	 fprintf( stderr, "DRM_MACH64_CLEAR: return = %d\n", ret );
+	 exit( -1 );
+      }
    }
 
-   if ( mask )
-      _swrast_Clear( ctx, mask, all, cx, cy, cw, ch );
+   UNLOCK_HARDWARE( mmesa );
+
+   mmesa->dirty |= (MACH64_UPLOAD_CONTEXT |
+		    MACH64_UPLOAD_MISC |
+		    MACH64_UPLOAD_CLIPRECTS);
+
 }
 
 

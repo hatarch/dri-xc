@@ -69,9 +69,8 @@ void mach64GetLock( mach64ContextPtr mmesa, GLuint flags )
 
    if ( mmesa->lastStamp != dPriv->lastStamp ) {
       mmesa->lastStamp = dPriv->lastStamp;
-      mach64SetCliprects( mmesa, mmesa->glCtx->Color.DriverDrawBuffer );
+      mach64SetCliprects( mmesa->glCtx, mmesa->glCtx->Color.DriverDrawBuffer );
       mach64CalcViewport( mmesa->glCtx );
-      mmesa->new_state |= MACH64_NEW_CLIP;
    }
 
    mmesa->dirty |= (MACH64_UPLOAD_CONTEXT
