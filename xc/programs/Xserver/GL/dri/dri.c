@@ -1099,6 +1099,9 @@ DRICreateInfoRec(void)
     inforec->wrap.PostValidateTree      = DRIPostValidateTree;
     inforec->wrap.ClipNotify            = DRIClipNotify;
 
+    inforec->TransitionTo2d = 0;
+    inforec->TransitionTo3d = 0;
+
     return inforec;
 }
 
