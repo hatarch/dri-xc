@@ -192,7 +192,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		../../teximage.c \
 		../../texobj.c \
 		../../texstate.c \
-		../../texture.c \
+		../../texstore.c \
 		../../texutil.c \
 		../../tnl/t_array_api.c \
 		../../tnl/t_array_import.c \
@@ -218,7 +218,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		../../tnl/t_vb_vertex.c \
 		../../varray.c \
 		../../vtxfmt.c \
-		../../winpos.c 
+		../../winpos.c
 
      MESAOBJS = ../../accum.o \
 		../../alpha.o \
@@ -316,7 +316,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		../../teximage.o \
 		../../texobj.o \
 		../../texstate.o \
-		../../texture.o \
+		../../texstore.o \
 		../../texutil.o \
 		../../tnl/t_array_api.o \
 		../../tnl/t_array_import.o \
@@ -342,7 +342,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		../../tnl/t_vb_vertex.o \
 		../../varray.o \
 		../../vtxfmt.o \
-		../../winpos.o 
+		../../winpos.o
 
 #ifdef i386Architecture
      X86_SRCS = ../../X86/common_x86.c \

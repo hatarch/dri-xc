@@ -133,8 +133,8 @@ LinkSourceFile(texobj.c, $(MESASRCDIR)/src)
 LinkSourceFile(texobj.h, $(MESASRCDIR)/src)
 LinkSourceFile(texstate.c, $(MESASRCDIR)/src)
 LinkSourceFile(texstate.h, $(MESASRCDIR)/src)
-LinkSourceFile(texture.c, $(MESASRCDIR)/src)
-LinkSourceFile(texture.h, $(MESASRCDIR)/src)
+LinkSourceFile(texstore.c, $(MESASRCDIR)/src)
+LinkSourceFile(texstore.h, $(MESASRCDIR)/src)
 LinkSourceFile(texutil.c, $(MESASRCDIR)/src)
 LinkSourceFile(texutil.h, $(MESASRCDIR)/src)
 LinkSourceFile(varray.c, $(MESASRCDIR)/src)
@@ -202,7 +202,7 @@ LinkSourceFile(winpos.h, $(MESASRCDIR)/src)
 		teximage.c \
 		texobj.c \
 		texstate.c \
-		texture.c \
+		texstore.c \
 		texutil.c \
 		varray.c \
 		vtxfmt.c \
@@ -264,7 +264,7 @@ LinkSourceFile(winpos.h, $(MESASRCDIR)/src)
 		teximage.o \
 		texobj.o \
 		texstate.o \
-		texture.o \
+		texstore.o \
 		texutil.o \
 		varray.o \
 		vtxfmt.o \
@@ -272,8 +272,8 @@ LinkSourceFile(winpos.h, $(MESASRCDIR)/src)
 
 
 #ifdef i386Architecture
-     ASM_SRCS = 
-     ASM_OBJS = 
+     ASM_SRCS =
+     ASM_OBJS =
 #if MesaUseMMX
      MMX_DEFS = -DUSE_MMX_ASM
 #endif
