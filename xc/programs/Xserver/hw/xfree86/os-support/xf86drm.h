@@ -227,6 +227,19 @@ typedef struct _drmClipRect {
 } drmClipRect, *drmClipRectPtr;
 
 
+typedef enum {
+    DRM_VBLANK_ABSOLUTE = 0x0,	/* Wait for specific vblank sequence number */
+    DRM_VBLANK_RELATIVE = 0x1	/* Wait for given number of vblanks */
+} drmVBlankSeqType;
+
+typedef struct _drmVBlank {
+	drmVBlankSeqType type;
+	unsigned int sequence;
+	long tval_sec;
+	long tval_usec;
+} drmVBlank, *drmVBlankPtr;
+
+
 
 #define __drm_dummy_lock(lock) (*(__volatile__ unsigned int *)lock)
 
@@ -540,6 +553,8 @@ extern unsigned int  drmAgpDeviceId(int fd);
 extern int           drmScatterGatherAlloc(int fd, unsigned long size,
 					   unsigned long *handle);
 extern int           drmScatterGatherFree(int fd, unsigned long handle);
+
+extern int           drmWaitVBlank(int fd, drmVBlankPtr vbl);
 
 /* Support routines */
 extern int           drmError(int err, const char *label);
