@@ -61,8 +61,6 @@ extern void *driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
 #else /* BUILT_IN_DRI_DRIVER */
 
 
-#define QUOTE(s)   #s
-
 #ifndef DEFAULT_DRIVER_DIR
 /* this should be defined in the Imakefile */
 #define DEFAULT_DRIVER_DIR /usr/X11R6/lib/modules/dri
@@ -151,7 +149,7 @@ static void Find_CreateScreenFuncs(Display *dpy,
                 libDir = getenv("DRI_MODULES_DIR");
             }
             if (!libDir)
-                libDir = QUOTE(DEFAULT_DRIVER_DIR);
+                libDir = DEFAULT_DRIVER_DIR;
 
             sprintf(realDriverName, "%s/%s_dri.so", libDir, driverName);
             /*printf("OPEN %s\n", realDriverName);*/
