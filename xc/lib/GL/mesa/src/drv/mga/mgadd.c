@@ -153,11 +153,6 @@ void mgaDDExtensionsInit( GLcontext *ctx )
 #if defined (MESA_packed_depth_stencil)
       _mesa_enable_extension( ctx, "GL_MESA_packed_depth_stencil" );
 #endif
-
-#if defined (MESA_experimetal_agp_allocator)
-      if (!getenv("MGA_DISABLE_AGP_ALLOCATOR"))  
-	 _mesa_enable_extension( ctx, "GL_MESA_experimental_agp_allocator" );
-#endif
    }
 }
 

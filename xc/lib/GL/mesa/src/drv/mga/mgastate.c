@@ -207,7 +207,10 @@ static void mgaDDClearDepth(GLcontext *ctx, GLclampd d)
 {
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
 
-   /* KW: should the ~ be there? */
+   /* Select the Z depth.  The ~ is used because the _MASK values in the
+    * MGA driver are used to mask OFF the selected bits.  In this case,
+    * we want to mask off everything except the MA_zwidth bits.
+    */
    switch (mmesa->setup.maccess & ~MA_zwidth_MASK) {
    case MA_zwidth_16: mmesa->ClearDepth = d * 0x0000ffff; break;
    case MA_zwidth_24: mmesa->ClearDepth = d * 0xffffff00; break;
@@ -356,9 +359,9 @@ static void mgaDDFogfv(GLcontext *ctx, GLenum pname, const GLfloat *param)
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
 
    if (pname == GL_FOG_COLOR) {
-      GLuint color = MGAPACKCOLOR888((GLubyte)(ctx->Fog.Color[0]*255.0F), 
-				     (GLubyte)(ctx->Fog.Color[1]*255.0F), 
-				     (GLubyte)(ctx->Fog.Color[2]*255.0F));
+      GLuint color = PACK_COLOR_888((GLubyte)(ctx->Fog.Color[0]*255.0F), 
+				    (GLubyte)(ctx->Fog.Color[1]*255.0F), 
+				    (GLubyte)(ctx->Fog.Color[2]*255.0F));
 
       MGA_STATECHANGE(mmesa, MGA_UPLOAD_CONTEXT);   
       mmesa->setup.fogcolor = color;
@@ -554,7 +557,7 @@ void mgaUpdateClipping(const GLcontext *ctx)
       mmesa->scissor_rect.x2 = x2;
       mmesa->scissor_rect.y2 = y2;
 
-      if (MGA_DEBUG&DEBUG_VERBOSE_2D)
+      if (MGA_DEBUG&DEBUG_VERBOSE_MSG)
 	 fprintf(stderr, "SET SCISSOR %d,%d-%d,%d\n",
 		 mmesa->scissor_rect.x1,
 		 mmesa->scissor_rect.y1,
@@ -755,12 +758,6 @@ void mgaEmitHwStateLocked( mgaContextPtr mmesa )
 
    if (MGA_DEBUG & DEBUG_VERBOSE_MSG)
       mgaDDPrintDirty( "mgaEmitHwStateLocked", mmesa->dirty );
-
-   if ((mmesa->dirty & MGA_UPLOAD_TEX0IMAGE) && mmesa->CurrentTexObj[0])
-      mgaUploadTexImages(mmesa, mmesa->CurrentTexObj[0]);
-
-   if ((mmesa->dirty & MGA_UPLOAD_TEX1IMAGE) && mmesa->CurrentTexObj[1])
-      mgaUploadTexImages(mmesa, mmesa->CurrentTexObj[1]);
 
    if (mmesa->dirty & MGA_UPLOAD_CONTEXT) {
       memcpy( &sarea->ContextState, &mmesa->setup, sizeof(mmesa->setup));
@@ -1071,10 +1068,9 @@ void mgaInitState( mgaContextPtr mmesa )
 			      AC_atmode_noacmp |
 			      AC_alphasel_fromtex );
 
-   mmesa->setup.fogcolor =
-      MGAPACKCOLOR888((GLubyte)(ctx->Fog.Color[0]*255.0F),
-		      (GLubyte)(ctx->Fog.Color[1]*255.0F),
-		      (GLubyte)(ctx->Fog.Color[2]*255.0F));
+   mmesa->setup.fogcolor = PACK_COLOR_888((GLubyte)(ctx->Fog.Color[0]*255.0F),
+					  (GLubyte)(ctx->Fog.Color[1]*255.0F),
+					  (GLubyte)(ctx->Fog.Color[2]*255.0F));
 
    mmesa->setup.wflag = 0;
    mmesa->setup.tdualstage0 = 0;
