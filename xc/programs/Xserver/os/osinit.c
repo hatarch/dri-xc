@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/os/osinit.c,v 3.17 1999/03/21 12:46:43 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/os/osinit.c,v 3.19 1999/12/27 00:39:58 robin Exp $ */
 /***********************************************************
 
 Copyright 1987, 1998  The Open Group
@@ -49,6 +49,10 @@ SOFTWARE.
 #include "osdep.h"
 #include "Xos.h"
 
+#ifdef SMART_SCHEDULE
+#include "dixstruct.h"
+#endif
+
 #ifndef PATH_MAX
 #ifdef MAXPATHLEN
 #define PATH_MAX MAXPATHLEN
@@ -57,7 +61,7 @@ SOFTWARE.
 #endif
 #endif
 
-#if !defined(SYSV) && !defined(AMOEBA) && !defined(_MINIX) && !defined(WIN32) && !defined(Lynx)
+#if !defined(SYSV) && !defined(AMOEBA) && !defined(_MINIX) && !defined(WIN32) && !defined(Lynx) && !defined(QNX4)
 #include <sys/resource.h>
 #endif
 
@@ -205,6 +209,11 @@ OsInit()
     TimerInit();
 #ifdef DDXOSINIT
     OsVendorInit();
+#endif
+#ifdef SMART_SCHEDULE
+    if (!SmartScheduleDisable)
+	if (!SmartScheduleInit ())
+	    SmartScheduleDisable = TRUE;
 #endif
     OsInitAllocator();
     if (!OsDelayInitColors) OsInitColors();

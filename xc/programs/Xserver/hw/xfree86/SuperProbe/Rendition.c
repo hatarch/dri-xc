@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/SuperProbe/Rendition.c,v 3.1 1997/08/15 07:19:16 hohndel Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/SuperProbe/Rendition.c,v 3.2 1999/11/19 13:54:16 hohndel Exp $ */
 /*
  * (c) Copyright 1997 by Dirk Hohndel <hohndel@xfree86.org>
  *
@@ -72,7 +72,7 @@ int *Chipset;
 	while (pci_devp[++i] != NULL)
 	{
 	    pcip = pci_devp[i];
-	    if (pcip->_vendor == PCI_VENDOR_RENDITION)
+	    if (pcip->_vendor == PCI_VENDOR_RENDITION && pcrp->_status_command & 7)
 	    {
 	    	switch (pcip->_device)
 		{

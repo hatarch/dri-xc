@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga.h,v 1.47 1999/08/22 05:57:33 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga.h,v 1.50 1999/12/12 00:37:21 mvojkovi Exp $ */
 /*
  * MGA Millennium (MGA2064W) functions
  *
@@ -14,21 +14,22 @@
 #ifndef MGA_H
 #define MGA_H
 
+#include "compiler.h"
 #include "xaa.h"
 #include "xf86Cursor.h"
 #include "vgaHW.h"
 #include "colormapst.h"
 #include "xf86DDC.h"
+#include "xf86xv.h"
 
-#if defined(__alpha__)
-#define INREG8(addr) xf86ReadSparse8(pMga->IOBase, (addr))
-#define INREG16(addr) xf86ReadSparse16(pMga->IOBase, (addr))
-#define INREG(addr) xf86ReadSparse32(pMga->IOBase, (addr))
-#define OUTREG8(addr,val) xf86WriteSparse8((val),pMga->IOBase,(addr))
-#define OUTREG16(addr,val) xf86WriteSparse16((val),pMga->IOBase,(addr))
-#define OUTREG(addr, val) xf86WriteSparse32((val),pMga->IOBase,(addr))
-#else /* __alpha__ */
-#if defined(EXTRADEBUG)
+#if !defined(EXTRADEBUG)
+#define INREG8(addr) MMIO_IN8(pMga->IOBase, addr)
+#define INREG16(addr) MMIO_IN16(pMga->IOBase, addr)
+#define INREG(addr) MMIO_IN32(pMga->IOBase, addr)
+#define OUTREG8(addr, val) MMIO_OUT8(pMga->IOBase, addr, val)
+#define OUTREG16(addr, val) MMIO_OUT16(pMga->IOBase, addr, val)
+#define OUTREG(addr, val) MMIO_OUT32(pMga->IOBase, addr, val)
+#else /* !EXTRADEBUG */
 CARD8 dbg_inreg8(ScrnInfoPtr,int,int);
 CARD16 dbg_inreg16(ScrnInfoPtr,int,int);
 CARD32 dbg_inreg32(ScrnInfoPtr,int,int);
@@ -41,15 +42,7 @@ void dbg_outreg32(ScrnInfoPtr,int,int);
 #define OUTREG8(addr,val) dbg_outreg8(pScrn,addr,val)
 #define OUTREG16(addr,val) dbg_outreg16(pScrn,addr,val)
 #define OUTREG(addr,val) dbg_outreg32(pScrn,addr,val)
-#else /* EXTRADEBUG */
-#define INREG8(addr) *(volatile CARD8 *)(pMga->IOBase + (addr))
-#define INREG16(addr) *(volatile CARD16 *)(pMga->IOBase + (addr))
-#define INREG(addr) *(volatile CARD32 *)(pMga->IOBase + (addr))
-#define OUTREG8(addr, val) *(volatile CARD8 *)(pMga->IOBase + (addr)) = (val)
-#define OUTREG16(addr, val) *(volatile CARD16 *)(pMga->IOBase + (addr)) = (val)
-#define OUTREG(addr, val) *(volatile CARD32 *)(pMga->IOBase + (addr)) = (val)
 #endif /* EXTRADEBUG */
-#endif /* __alpha__ */
 
 #define PORT_OFFSET 	(0x1F00 - 0x300)
 
@@ -93,6 +86,7 @@ typedef struct {
     int displayWidth;
     rgb weight;
     Bool Overlay8Plus24;
+    DisplayModePtr mode;
 } MGAFBLayout;
 
 
@@ -133,9 +127,6 @@ typedef struct {
     CARD32		BiosAddress;
     MessageType		BiosFrom;
     unsigned char *     IOBase;
-#ifdef __alpha__
-    unsigned char *     IOBaseDense;
-#endif
     unsigned char *	FbBase;
     unsigned char *	ILOADBase;
     unsigned char *	FbStart;
@@ -185,6 +176,7 @@ typedef struct {
     Bool		(*ModeInit)(ScrnInfoPtr, DisplayModePtr);
     void		(*PointerMoved)(int index, int x, int y);
     CloseScreenProcPtr	CloseScreen;
+    ScreenBlockHandlerProcPtr BlockHandler;
     unsigned int	(*ddc1Read)(ScrnInfoPtr);
     void (*DDC1SetSpeed)(ScrnInfoPtr, xf86ddcSpeed);
     Bool		(*i2cInit)(ScrnInfoPtr);
@@ -196,6 +188,9 @@ typedef struct {
     MGAFBLayout		CurrentLayout;
     Bool		DrawTransparent;
     int			MaxBlitDWORDS;
+    Bool		timerIsOn;
+    Time		offTime;
+    XF86VideoAdaptorPtr adaptor;
 } MGARec, *MGAPtr;
 
 extern CARD32 MGAAtype[16];
@@ -267,5 +262,8 @@ void Mga32SetupForSolidFill(ScrnInfoPtr pScrn, int color, int rop,
 				unsigned int planemask);
 
 void MGAPointerMoved(int index, int x, int y);
+
+void MGAInitVideo(ScreenPtr pScreen);
+void MGAResetVideo(ScrnInfoPtr pScrn); 
 
 #endif

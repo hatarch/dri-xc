@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/vgafb/enhanced/suBox.s,v 1.2 1998/07/25 16:58:31 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/vgafb/enhanced/suBox.s,v 1.3 1999/12/27 00:39:50 robin Exp $ */
 /*******************************************************************************
 			Copyright 1992 by Glenn G. Lai 
 
@@ -93,6 +93,10 @@ notVHLine:
 	PUSH_L 	(EDI)
 	PUSH_L	(ESI)
 	PUSH_L	(EBX)
+#ifdef QNX4
+	PUSH_SR (DS)
+	POP_SR  (ES)
+#endif
 pix:
 	MOV_L	(fill, EBX)
 	MOV_L	(width, ECX)
@@ -186,6 +190,10 @@ window:
 	MOV_L	(EAX, EDI)
 	PUSH_L	(ESI)
 	PUSH_L	(EBX)
+#ifdef QNX4
+	PUSH_SR (DS)
+	POP_SR  (ES)
+#endif
 
 /* Change THRESHOLD at your own risk!!! */ 
 #define THRESHOLD	CONST(22)

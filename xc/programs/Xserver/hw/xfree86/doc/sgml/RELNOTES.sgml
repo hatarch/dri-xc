@@ -9,7 +9,7 @@
 <date>31 August 1999
 
 <ident>
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/RELNOTES.sgml,v 1.18 1999/08/31 08:39:09 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/RELNOTES.sgml,v 1.21 2000/01/03 15:19:08 robin Exp $
 </ident>
 
 <abstract>
@@ -29,6 +29,42 @@ listed here.  For detailed information, refer to the <tt>CHANGELOG</tt>
 file in the <tt>xc/programs/Xserver/hw/xfree86</tt> directory in the
 source tree.  The sections that follow this one have details of features
 that are new to the pre-4.0 snapshot series.
+
+<itemize>
+  <item>The 3dfx driver is now supported by the DRI.
+  <item>Tiny-X for the Itsy has been added.
+  <item>Significant font and font server enhancements.
+  <item>New driver for ATI Rage 128.  The driver is called "r128".
+  <item>Xterm enhancements and fixes.
+  <item>DPS support hooks have been added.
+       Display Postscript support is being maintained outside of the
+       server tree due to licensing issues.  A web page for DPS resources
+       under XFree86 will be available shortly.
+  <item>DRI enhancements including Mesa update to version 3.2, full support
+     and fifo code for 3dfx hardware, and device driver updates for
+     Linux 2.3 kernels.
+  <item>Significant enhancements to Xv including support for XvImages
+	(YUV XImages).
+  <item>Add initial VESA VBE support including initialization and DDC.
+  <item>Several PCI enhancements.
+  <item>"SilkenMouse" (asynchronous pointer handling) for smoother mouse movement.
+  <item>Add GeForce/Quadro support to the NVIDIA driver.
+  <item>Int10 "soft-booting" support for Linux.
+  <item>Resource allocation infrastructure added.
+  <item>Syntax of the layout section has changed to make multi-head configuration easier.
+  <item>Some Xinerama bug fixes.
+  <item>The DGA 2.0 interface is mostly finalized and includes some preliminary documentation.
+  <item>ViRGE MX Melco BIOS support has been added.
+  <item>Keyboard AutoRepeat now works correctly on Linux.  This means
+     that the AutoRepeat keyword in XF86Config is now obeyed; you may be
+     more comfortable using "250 30" rather than the default setting of
+     "500 5".
+
+
+</itemize>
+
+<sect>Summary of new features in 3.9.16 compared with 3.9.15.
+<p>
 
 <itemize>
   <item>The "apm" driver has been updated.
@@ -214,8 +250,16 @@ Section "InputDevice"
     Driver      "mouse"
     Option      "Protocol"   "PS/2"
     Option      "Device"     "/dev/mouse"
+    SampleRate  80
 EndSection
 </verb></quote>
+
+     Note: Additional sample rates have been added for some mice.
+           Matching the mouse sampling rate with the vertical refresh
+           rate can yield very noticeable improvements in smoothness of
+           pointer event driven operations such as window moves and
+           scrolling.
+
 
   <item>The Monitor section is mostly unchanged.  The main difference is
 	that a set of VESA modes is defined internally in the server,
@@ -258,13 +302,17 @@ EndSection
 Section "ServerLayout"
     Identifier  "Layout 1"
     Screen      "MGA 1"
-    Screen      "MGA 2"
+    Screen      "MGA 2" RightOf "MGA 1"
     InputDevice "Keyboard 1" "CoreKeyboard"
     InputDevice "Mouse 1"    "CorePointer"
     InputDevice "Mouse 2"    "SendCoreEvents"
     Option      "BlankTime"  "5"
 EndSection
 </verb></quote>
+
+     See the document xc/programs/Xserver/hw/xfree86/doc/DESIGN for a
+     more detailed explanation of the new ServerLayout section syntax.
+
 
 </itemize>
 
@@ -461,9 +509,6 @@ we expect it to be improved further in future snapshots.
 
 Known problems:
 <itemize>
-  <item>The Xinerama layout doesn't match the layout specified in the
-	config file's ServerLayout section.
-
   <item>It appears that there are still some bugs that cause unexpected
 	behaviour from time to time.
 
@@ -483,10 +528,11 @@ Known problems:
 <sect1>DGA version 2
 <p>
 
-The DGA extension has been reworked.  The version present in this snapshot
-is preliminary, not documented, not implemented by many drivers, and
-subject to further change without notice.  Compatibility with version 1.0
-is provided.
+DGA 2.0 is nearly completed but still not implemented by all drivers.
+Preliminary documentation for the client libraries can be found in the
+xc/programs/Xserver/hw/xfree86/DGA document.  Some degree of backwards
+compatibility with version 1.0 is provided.
+
 
 <sect1>DDC
 <p>
@@ -496,8 +542,7 @@ monitor to tell the video card (or on some cases the computer
 directly) about itself; particularly the supported screen resolutions
 and refresh rates.
 
-Partial or complete DDC support is available in the following hardware modules
-(this list needs to be verified):
+Partial or complete DDC support is available in the following hardware modules:
 <itemize>
   <item>APM
   <item>Chips
@@ -559,10 +604,19 @@ highly optimized path for sending 3D data directly to the graphics
 hardware.  This release <url name="demonstrates a sample implementation
 of direct rendering" url="http://www.precisioninsight.com/demo.html">
 by providing a single path of 3D hardware accelerated rendering for
-the GMX2000 graphics card.  Future releases will support much broader
-implementations of hardware accelerated direct rendering on a wide
-range of 3D capable graphics devices.
+the GMX2000 and 3dfx voodoo graphics cards.  Future releases will support
+much broader implementations of hardware accelerated direct rendering on
+a wide range of 3D capable graphics devices.
 
+<sect1>X-Video Extension (Xv)
+<p>
+
+An XvQueryPortAttributes function has been added as well as
+support for XvImages.  XvImages are XImages in alternate color spaces 
+such as YUV and can be passed to the server through shared memory
+segments.  This allows clients to display YUV data with high quality
+hardware scaling and filtering.   XvImages are only supported
+by the Matrox G200/G400 cards at the moment.
 
 <sect1>Other extensions
 <p>
@@ -600,6 +654,7 @@ XFree86 &relvers; includes the following drivers:
    <tabrow><tt>mga</tt><colsep>Matrox</tabrow>
    <tabrow><tt>neomagic</tt><colsep>NeoMagic</tabrow>
    <tabrow><tt>nv</tt><colsep>NVIDIA</tabrow>
+   <tabrow><tt>r128</tt><colsep>ATI Rage 128</tabrow>
    <tabrow><tt>rendition</tt><colsep>Rendition</tabrow>
    <tabrow><tt>s3virge</tt><colsep>S3 ViRGE</tabrow>
    <tabrow><tt>sis</tt><colsep>SiS</tabrow>
@@ -650,7 +705,6 @@ Outstanding items not implemented or fully tested:
 
 <itemize>
   <item>DGA support is implemented, but preliminary and untested.
-  <item>ViRGE MX Melco BIOS support has not been ported yet.
 </itemize>
 
 <sect2>TGA
@@ -677,13 +731,10 @@ By default, the color key for the overlays is 255, but this can be
 changed with the <tt>"ColorKey"</tt> option to work around problems in
 specific programs.  Valid values for the key are 2-255.
 
-Option <tt>"OverclockMem"</tt> will raise the memory clock on the G200.
-Matrox doesn't recommend deviating from the BIOS defaults but we find
-that some hardware shows static during graphics operations in high
-resolutions/depths when run at the regular clocks so this option is
-needed for some cards (it also improves performance).  Beware, some
-hardware experiences difficultly restoring the console when this option
-is used.
+This release contains performance enhancements for the G400 and particularly
+for the G400 MAX.  It also includes XvImage support for G200/G400 chips and
+improved memory autodetection support.
+
 
 Further information can be found in the <tt>mga</tt> man page.
 
@@ -694,6 +745,38 @@ Information about the ATI driver can be found in <url name="README.ati"
 url="ati.html">.  The current version is not accelerated.  Acceleration
 support is planned for a future snapshot.
 
+<sect2>NVIDIA
+<p>
+
+The "nv" driver supports all Riva TNT accelerators as well as the  
+new GeForce and Quadro accelerators.  3.9.17 adds DGA 2.0 support
+and performance improvements as well as resolving some rendering
+correctness issues.
+
+Further information can be found in the nv man page.   
+
+<sect2>Glide
+<p>
+This driver is for Voodoo 1 and Voodoo 2 boards. It runs X on top of
+the 3DFX Glide API (where this is available, like for Linux). You need
+to have Glide 2.x installed before you can run this driver. This
+driver uses no hardware acceleration (since there is no 2D
+acceleration in these boards) but is rather quick anyway since the CPU
+renders to local RAM which is then copied block-wise to the
+board. Unfortunately the Voodoo 1/2 boards are rather limited in
+resolution. The Voodoo 1 can do 800x600 and the Voodoo 2 can do
+1024x768 at best, but still it has some use as a second head in 
+Xinerama or multihead mode.
+
+16 and 24 bpp modes are supported (24 bit in 32-bit sparse-packed
+mode).
+
+Further information about this driver can be found in the 'glide' driver
+manpage for XFree86. You will not get this driver running before
+reading this manpage.
+
+For Voodoo Banshee and Voodoo 3 boards or later: Please use the tdfx
+driver which talks directly to the hardware and is much faster.
 
 <sect>X libraries and clients
 <p>

@@ -21,7 +21,7 @@
  *
  */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/lynxos/lynx_io.c,v 3.7 1999/05/22 08:40:14 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/lynxos/lynx_io.c,v 3.8 1999/09/04 13:04:45 dawes Exp $ */
 
 #include "X.h"
 
@@ -153,32 +153,3 @@ xf86KbdOff()
 	return(xf86Info.consoleFd);
 }
 
-#ifndef NEW_INPUT
-void
-xf86MouseInit(MouseDevPtr mouse)
-{
-	return;
-}
-
-int
-xf86MouseOn(MouseDevPtr mouse)
-{
-	if ((mouse->mseFd = open(mouse->mseDevice, O_RDWR | O_NDELAY)) < 0)
-	{
-		if (xf86Info.allowMouseOpenFail) {
-			xf86Msg(X_WARNING,
-				"Cannot open mouse (%s) - Continuing...\n",
-				strerror(errno));
-			return(-2);
-		}
-		FatalError("Cannot open mouse (%s)\n", strerror(errno));
-	}
-
-	/* assert DTR */
-	ioctl(mouse->mseFd, TIOCSDTR, NULL);
-
-	xf86SetupMouse(mouse);
-
-	return(mouse->mseFd);
-}
-#endif

@@ -1,3 +1,5 @@
+/* $XFree86: xc/programs/Xserver/Xprint/ps/PsAttr.c,v 1.3 1999/12/16 02:26:28 robin Exp $ */
+
 /* $TOG: PsAttr.c /main/3 1998/02/09 15:42:17 kaleb $ */
 /*
 
@@ -71,7 +73,6 @@ in this Software without prior written authorization from The Open Group.
 ********************************************************************/
 
 #include "Ps.h"
-#include "attributes.h"
 
 char *
 PsGetAttributes(

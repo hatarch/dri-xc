@@ -1,20 +1,13 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/rendition/vramdac.c,v 1.3 1999/04/25 10:02:16 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/rendition/vramdac.c,v 1.7 1999/12/30 03:38:35 robin Exp $ */
 /*
  * includes
  */
 
+#include "rendition.h"
 #include "vramdac.h"
 #include "vos.h"
 #include "v1kregs.h"
-#include "xf86.h"
-
-/*
-#define XCONFIG_FLAGS_ONLY
-#include "xf86_Config.h"
-*/
-
-
-
+#include "v2kregs.h"
 
 /*
  * defines
@@ -115,16 +108,17 @@ int Cursor_size=0;
  */
 
 /*
- * int v_initdac(struct v_board_t *board, vu8 bpp, vu8 doubleclock)
+ * int v_initdac(ScrnInfoPtr pScreenInfo, vu8 bpp, vu8 doubleclock)
  *
  * Used to initialize the ramdac. Palette-bypass is dis-/enabled with respect
  * to the color depth, the cursor is disabled by default. If needed (i.e. if
  * the corresponding field in the v_board_t struct is set), the clock doubling
  * is turned on.
  */
-int v_initdac(struct v_board_t *board, vu8 bpp, vu8 doubleclock)
+int v_initdac(ScrnInfoPtr pScreenInfo, vu8 bpp, vu8 doubleclock)
 {
-    vu16 iob=board->io_base+RAMDACBASEADDR;
+    renditionPtr pRendition = RENDITIONPTR(pScreenInfo);
+    vu16 iob=pRendition->board.io_base+RAMDACBASEADDR;
     vu8 cmd3_data=0;
 
     if (doubleclock)
@@ -138,7 +132,9 @@ int v_initdac(struct v_board_t *board, vu8 bpp, vu8 doubleclock)
 			return -1;
 
         case 8:
-            v_out8(iob+BT485_COMMAND_REG_0, BT485_CR0_EXTENDED_REG_ACCESS );
+            v_out8(iob+BT485_COMMAND_REG_0, BT485_CR0_EXTENDED_REG_ACCESS |
+                                            BT485_CR0_8_BIT_DAC);
+                                           
             v_out8(iob+BT485_COMMAND_REG_1, BT485_CR1_8BPP |
                                             BT485_CR1_PIXEL_PORT_AB);
             v_out8(iob+BT485_COMMAND_REG_2, BT485_PIXEL_INPUT_GATE |
@@ -199,23 +195,27 @@ int v_initdac(struct v_board_t *board, vu8 bpp, vu8 doubleclock)
 
 
 /*
- * void v_enablecursor(struct v_board_t *board, int type, int size)
+ * void v_enablecursor(ScrnInfoPtr pScreenInfo, int type, int size)
  *
  * Used to enable the hardware cursor. Size indicates, whether to use no cursor
  * at all, a 32x32 or a 64x64 cursor. The type selects a two-color, three-color
  * or X-window-like cursor. Valid values are defined in vramdac.h. 
+ *
  */
-void v_enablecursor(struct v_board_t *board, int type, int size)
+void v_enablecursor(ScrnInfoPtr pScreenInfo, int type, int size)
 {
+    renditionPtr pRendition = RENDITIONPTR(pScreenInfo);
+
     static vu8 ctypes[]={ BT485_DISABLE_CURSOR, BT485_2_COLOR_CURSOR,
                       BT485_3_COLOR_CURSOR, BT485_X_WINDOW_CURSOR };
     static vu8 csizes[]={ BT485_32_BY_32_CURSOR, BT485_64_BY_64_CURSOR };
   
-    vu16 iob=board->io_base+RAMDACBASEADDR;
+    vu16 iob=pRendition->board.io_base+RAMDACBASEADDR;
 
+#ifdef DEBUG
     /* ensure proper ranges */
-    type&=3;
-    size&=1;
+    size=1; /* Enforce 64x64 Cursor */
+#endif
 
     /* type goes to command register 2 */
     Bt485_write_masked(iob, BT485_COMMAND_REG_2, ~BT485_CURSOR_MASK, 
@@ -232,14 +232,16 @@ void v_enablecursor(struct v_board_t *board, int type, int size)
 
 
 /*
- * void v_movecursor(struct v_board_t *board, vu16 x, vu16 y, vu8 xo, vu8 yo)
+ * void v_movecursor(ScrnInfoPtr pScreenInfo, vu16 x, vu16 y, vu8 xo, vu8 yo)
  *
  * Moves the cursor to the specified location. To hide the cursor, call
  * this routine with x=0x0 and y=0x0.
+ *
  */
-void v_movecursor(struct v_board_t *board, vu16 x, vu16 y, vu8 xo, vu8 yo)
+void v_movecursor(ScrnInfoPtr pScreenInfo, vu16 x, vu16 y, vu8 xo, vu8 yo)
 {
-    vu16 iob=board->io_base+RAMDACBASEADDR;
+    renditionPtr pRendition = RENDITIONPTR(pScreenInfo);
+    vu16 iob=pRendition->board.io_base+RAMDACBASEADDR;
 
     x+=Cursor_size-xo;
     y+=Cursor_size-yo;
@@ -253,29 +255,31 @@ void v_movecursor(struct v_board_t *board, vu16 x, vu16 y, vu8 xo, vu8 yo)
 
 
 /*
- * void v_setcursorcolor(struct v_board_t *board, vu32 fg, vu32 bg)
+ * void v_setcursorcolor(ScrnInfoPtr pScreenInfo, vu32 fg, vu32 bg)
  *
  * Sets the color of the cursor -- should be revised for use with 3 colors!
+ *
  */
-void v_setcursorcolor(struct v_board_t *board, vu32 fg, vu32 bg)
+void v_setcursorcolor(ScrnInfoPtr pScreenInfo, vu32 fg, vu32 bg)
 {
-    vu16 iob=board->io_base+RAMDACBASEADDR;
+    renditionPtr pRendition = RENDITIONPTR(pScreenInfo);
+    vu16 iob=pRendition->board.io_base+RAMDACBASEADDR;
 
-    /* load the cursor color 0, i.e. overscan */
     v_out8(iob+BT485_CURS_WR_ADDR, 0x00);
-    v_out8(iob+BT485_CURS_DATA, 0x00);
-    v_out8(iob+BT485_CURS_DATA, 0x00);
-    v_out8(iob+BT485_CURS_DATA, 0x00);
-
-    /* load the cursor color 1 */
+    /* load the cursor color 0 */
     v_out8(iob+BT485_CURS_DATA, bg&0xff);
     v_out8(iob+BT485_CURS_DATA, (bg>>8)&0xff);
     v_out8(iob+BT485_CURS_DATA, (bg>>16)&0xff);
 
-    /* load the cursor color 2 */
+    /* load the cursor color 1 */
     v_out8(iob+BT485_CURS_DATA, fg&0xff);
     v_out8(iob+BT485_CURS_DATA, (fg>>8)&0xff);
     v_out8(iob+BT485_CURS_DATA, (fg>>16)&0xff);
+
+    /* load the cursor color 2 (not used) */
+    v_out8(iob+BT485_CURS_DATA, 0x00);
+    v_out8(iob+BT485_CURS_DATA, 0x00);
+    v_out8(iob+BT485_CURS_DATA, 0x00);
 
 }
 
@@ -284,16 +288,23 @@ void v_setcursorcolor(struct v_board_t *board, vu32 fg, vu32 bg)
 /*
  * Oh god, this code is quite a mess ... should be re-written soon.
  * But for now I'm happy it works ;) <ml> 
+ *
  */
-void v_loadcursor(struct v_board_t *board, vu8 size, vu8 *cursorimage)
+void v_loadcursor(ScrnInfoPtr pScreenInfo, vu8 size, vu8 *cursorimage)
 {
     int c, bytes, row;
-    vu8 *src;
-    vu16 iob=board->io_base+RAMDACBASEADDR;
+    vu8 *src = cursorimage;
+    renditionPtr pRendition = RENDITIONPTR(pScreenInfo);
+    vu16 iob=pRendition->board.io_base+RAMDACBASEADDR;
     vu8 tmp;
+    vu8 memend; /* Added for byte-swap fix */
 
     if (NULL == cursorimage) 
         return;
+
+    /* Following two lines added for the byte-swap fix */
+    memend = v_in8(pRendition->board.io_base + MEMENDIAN);
+    v_out8(pRendition->board.io_base + MEMENDIAN, MEMENDIAN_HW);
 
     size&=1;
     if (size)
@@ -302,61 +313,65 @@ void v_loadcursor(struct v_board_t *board, vu8 size, vu8 *cursorimage)
         bytes=32;
     bytes=(bytes*bytes)/8;
 
-    if (board->chip == V1000_DEVICE) {
+    if (pRendition->board.chip == V1000_DEVICE) {
       /* now load the cursor data into the cursor ram */
-/*
-  Bt485_write_cmd3_masked(iob, 0xfc, 0x00);
-  Bt485_write_masked(iob, BT485_COMMAND_REG_0, 0x7d, 0x00);
-*/
-      /*Bt485_write_masked(iob, BT485_COMMAND_REG_0, 0x7f, 0x80);*/
+
       tmp=v_in8(iob+BT485_COMMAND_REG_0)&0x7f;
       v_out8(iob+BT485_COMMAND_REG_0, tmp|0x80);
+
       v_out8(iob+BT485_WRITE_ADDR, BT485_COMMAND_REG_3);
-      /*Bt485_write_masked(iob, BT485_STATUS_REG, 0xfc, size<<2);*/
+
       tmp=v_in8(iob+BT485_STATUS_REG)&0xf8;
       v_out8(iob+BT485_STATUS_REG, tmp|(size<<2));
       v_out8(iob+BT485_WRITE_ADDR, 0x00);
 
       /* output cursor image */
-      src=cursorimage+1;
-      
-      for (c=0; c<bytes; c++)  {
-        v_out8(iob+BT485_CURS_RAM_DATA, *src);
-        src+=2;
-      }
-      
-/*
-    tmp=v_in8(iob+BT485_STATUS_REG)&0xf8;
-    v_out8(iob+BT485_STATUS_REG, tmp|(size<<2)|(1<<size));
-    if (size)
-        v_out8(iob+BT485_WRITE_ADDR, 0x00);
-*/
-
       src=cursorimage;
+      
+      /* First plane data */
       for (c=0; c<bytes; c++)  {
         v_out8(iob+BT485_CURS_RAM_DATA, *src);
         src+=2;
       }
-    } else {                                            /* V2x00 */
-      v_out32(iob+0xAC /* CURSORBASE - v2k */, 0);
+
+      /* Second plane data */
+      src=cursorimage+1;
+      for (c=0; c<bytes; c++)  {
+        v_out8(iob+BT485_CURS_RAM_DATA, *src);
+        src+=2;
+      }
+    }
+    else {
+      /* V2x00 HW-Cursor, supports only 64x64x2 size */
+
+      v_out32(iob+CURSORBASE, pRendition->board.hwcursor_membase);
+
+      /* First plane data */
       for (row=0; row<64; row++)
 	for (c=0, src=cursorimage+1+16*row; c<8; c++, src+=2)
-	  v_write_memory8(board->vmem_base, 16*(63-row)+c,
-			  (c&1)?(*(src-2)):(*(src+2)));
-
+	  v_write_memory8(pRendition->board.vmem_base, 16*(63-row)+c,
+     			  (c&1)?(*(src-2)):(*(src+2)));
+      /* Second plane data */
       for (row=0; row<64; row++)
 	for (c=0, src=cursorimage+16*row; c<8; c++, src+=2)
-	  v_write_memory8(board->vmem_base, 8+16*(63-row)+c,
+	  v_write_memory8(pRendition->board.vmem_base, 8+16*(63-row)+c,
 			  (c&1)?(*(src-2)):(*(src+2)));
+
     }
+#if DEBUG
+    /* Following line added for the byte-swap fix */
+    v_out8(pRendition->board.io_base + MEMENDIAN, memend);
+#endif
 }
 
 
 
 /* NOTE: count is the actual number of colors decremented by 1 */
-void v_setpalette(struct v_board_t *board, vu8 start, vu8 count, vu8 *table)
+
+void v_setpalette(ScrnInfoPtr pScreenInfo, vu8 start, vu8 count, vu8 *table)
 {
-    vu16 iob=board->io_base;
+    renditionPtr pRendition = RENDITIONPTR(pScreenInfo);
+    vu16 iob=pRendition->board.io_base;
     vu32 crtc_status;
     int c;
 

@@ -41,33 +41,26 @@
 /* Hacked together from mga driver and 3.3.4 NVIDIA driver by
    Jarno Paananen <jpaana@s2.org> */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/nv/nv_xaa.c,v 1.3 1999/08/28 09:01:07 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/nv/nv_xaa.c,v 1.11 1999/12/07 19:36:51 mvojkovi Exp $ */
 
 #include "nv_include.h"
 #include "xaalocal.h"
+#include "xaarop.h"
 
 #include "nvreg.h"
 #include "nvvga.h"
+#define PSZ 8
+#include "cfb.h"
+#undef PSZ
+#include "cfb16.h"
+#include "cfb32.h"
+#include "miline.h"
 
 /*
  * Macro to define valid rectangle.
  */
 #define NV_RECT_VALID(rr)  (((rr).x1 < (rr).x2) && ((rr).y1 < (rr).y2))
 
-
-/*
- * 2D render flag for 3D code.
- */
-int rivaRendered2D = 0;
-
-/*
- * Opaque monochrome bits.
- */
-unsigned int rivaOpaqueMonochrome;
-
-/*
- * Set scissor clip rect.
- */
 static void NVSetClippingRectangle(ScrnInfoPtr pScrn, int x1, int y1,
                                    int x2, int y2)
 {
@@ -75,16 +68,11 @@ static void NVSetClippingRectangle(ScrnInfoPtr pScrn, int x1, int y1,
     int width  = x2-x1 + 1;
     NVPtr pNv = NVPTR(pScrn);
 
-    rivaRendered2D = 1;
     RIVA_FIFO_FREE(pNv->riva, Clip, 2);
     pNv->riva.Clip->TopLeft     = (y1     << 16) | (x1 & 0xffff);
     pNv->riva.Clip->WidthHeight = (height << 16) | width;
 }
 
-static void NVDisableClipping(ScrnInfoPtr pScrn)
-{
-    NVSetClippingRectangle(pScrn, 0, 0, 0x7FFF, 0x7FFF);
-}
 
 /*
  * Set pattern. Internal routine. The upper bits of the colors
@@ -93,7 +81,6 @@ static void NVDisableClipping(ScrnInfoPtr pScrn)
 static void NVSetPattern(NVPtr pNv, int clr0, int clr1, int pat0,
                          int pat1)
 {
-    rivaRendered2D = 1;
     RIVA_FIFO_FREE(pNv->riva, Patt, 5);
     pNv->riva.Patt->Shape         = 0; /* 0 = 8X8, 1 = 64X1, 2 = 1X64 */
     pNv->riva.Patt->Color0        = clr0;
@@ -105,82 +92,38 @@ static void NVSetPattern(NVPtr pNv, int clr0, int clr1, int pat0,
 /*
  * Set ROP.  Translate X rop into ROP3.  Internal routine.
  */
-static int currentRop = -1;
 static void NVSetRopSolid(NVPtr pNv, int rop)
-{
-    static int ropTrans[16] = 
+{    
+    if (pNv->currentRop != rop)
     {
-        0x00, /* GXclear        */
-        0x88, /* Gxand          */
-        0x44, /* GXandReverse   */
-        0xCC, /* GXcopy         */
-        0x22, /* GXandInverted  */
-        0xAA, /* GXnoop         */
-        0x66, /* GXxor          */
-        0xEE, /* GXor           */
-        0x11, /* GXnor          */
-        0x99, /* GXequiv        */
-        0x55, /* GXinvert       */
-        0xDD, /* GXorReverse    */
-        0x33, /* GXcopyInverted */
-        0xBB, /* GXorInverted   */
-        0x77, /* GXnand         */
-        0xFF  /* GXset          */
-    };
-    
-    if (currentRop != rop)
-    {
-        if (currentRop > 16)
-            NVSetPattern(pNv, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
-                         0xFFFFFFFF);
-        currentRop     = rop;
-        rivaRendered2D = 1;
+        if (pNv->currentRop > 16)
+            NVSetPattern(pNv, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF);
+        pNv->currentRop = rop;
         RIVA_FIFO_FREE(pNv->riva, Rop, 1);
-        pNv->riva.Rop->Rop3 = ropTrans[rop];
+        pNv->riva.Rop->Rop3 = XAACopyROP[rop];
     }
 }
 
 static void NVSetRopPattern(NVPtr pNv, int rop)
 {
-    static int ropTrans[16] = 
+    if (pNv->currentRop != rop + 16)
     {
-        0x00, /* GXclear        */
-        0xA0, /* Gxand          */
-        0x0A, /* GXandReverse   */
-        0xF0, /* GXcopy         */
-        0x30, /* GXandInverted  */
-        0xAA, /* GXnoop         */
-        0x3A, /* GXxor          */
-        0xFA, /* GXor           */
-        0x03, /* GXnor          */
-        0xA0, /* Gxequiv        */
-        0x0F, /* GXinvert       */
-        0xAF, /* GXorReverse    */
-        0x33, /* GXcopyInverted */
-        0xBB, /* GXorInverted   */
-        0xF3, /* GXnand         */
-        0xFF  /* GXset          */
-    };
-
-    if (currentRop != rop + 16)
-    {
-        currentRop     = rop + 16; /* +16 is important */
-        rivaRendered2D = 1;
+        pNv->currentRop = rop + 16; /* +16 is important */
         RIVA_FIFO_FREE(pNv->riva, Rop, 1);
-        pNv->riva.Rop->Rop3 = ropTrans[rop];
+        pNv->riva.Rop->Rop3 = XAAPatternROP[rop];
     }
 }
 
 /*
  * Fill solid rectangles.
- */                                           
+ */                              
+             
 static void NVSetupForSolidFill(ScrnInfoPtr pScrn,
                                 int color, int rop, unsigned planemask)
 {
     NVPtr pNv = NVPTR(pScrn);
 
     NVSetRopSolid(pNv, rop);
-    rivaRendered2D = 1;
     RIVA_FIFO_FREE(pNv->riva, Bitmap, 1);
     pNv->riva.Bitmap->Color1A = color;
 }
@@ -189,7 +132,7 @@ static void NVSubsequentSolidFillRect(ScrnInfoPtr pScrn,
                                       int x, int y, int w, int h)
 {
     NVPtr pNv = NVPTR(pScrn);
-
+    
     RIVA_FIFO_FREE(pNv->riva, Bitmap, 2);
     pNv->riva.Bitmap->UnclippedRectangle[0].TopLeft     = (x << 16) | y; 
     pNv->riva.Bitmap->UnclippedRectangle[0].WidthHeight = (w << 16) | h;
@@ -203,7 +146,6 @@ static void NVSetupForScreenToScreenCopy(ScrnInfoPtr pScrn,
                                          unsigned planemask,
                                          int transparency_color)
 {
-    rivaRendered2D = 1;
     NVSetRopSolid(NVPTR(pScrn), rop);
 }
 
@@ -232,8 +174,7 @@ static void NVSetupForMono8x8PatternFill(ScrnInfoPtr pScrn,
     NVPtr pNv = NVPTR(pScrn);
 
     NVSetRopPattern(pNv, rop);
-    rivaRendered2D = 1;
-    if (pScrn->bitsPerPixel == 16 && pScrn->weight.green == 6)
+    if (pScrn->depth == 16)
     {
         fg = ((fg & 0x0000F800) << 8)
            | ((fg & 0x000007E0) << 5)
@@ -249,8 +190,8 @@ static void NVSetupForMono8x8PatternFill(ScrnInfoPtr pScrn,
     }
     else
     {
-	fg |= rivaOpaqueMonochrome;
-	bg  = (bg == -1) ? 0 : bg | rivaOpaqueMonochrome;
+	fg |= pNv->opaqueMonochrome;
+	bg  = (bg == -1) ? 0 : bg | pNv->opaqueMonochrome;
     };
     NVSetPattern(pNv, bg, fg, patternx, patterny);
     RIVA_FIFO_FREE(pNv->riva, Bitmap, 1);
@@ -273,8 +214,6 @@ static void NVSubsequentMono8x8PatternFillRect(ScrnInfoPtr pScrn,
 /*
  * Synchronise with graphics engine.  Make sure it is idle before returning.
  * Should attempt to yield CPU if busy for awhile.
- *
- * Also used in an evil hack with the color expansion
  */
 void NVSync(ScrnInfoPtr pScrn)
 {
@@ -291,8 +230,6 @@ NVSetupForScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
 {
     NVPtr pNv = NVPTR(pScrn);
 
-    rivaRendered2D = 1;
-
     NVSetRopSolid(pNv, rop);
 
     if ( bg == -1 )
@@ -304,7 +241,7 @@ NVSetupForScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
     else
     {
         pNv->expandFifo = (unsigned char*)&pNv->riva.Bitmap->MonochromeData01E;
-        if (pScrn->bitsPerPixel == 16 && pScrn->weight.green == 6)
+        if (pScrn->depth == 16)
         {
             bg = ((bg & 0x0000F800) << 8)
                | ((bg & 0x000007E0) << 5)
@@ -313,11 +250,71 @@ NVSetupForScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
         }
         else
         {
-            bg  |= rivaOpaqueMonochrome;
+            bg  |= pNv->opaqueMonochrome;
         };
     }
     pNv->FgColor = fg;
     pNv->BgColor = bg;
+}
+
+static void
+NVSubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno)
+{
+    NVPtr pNv = NVPTR(pScrn);
+
+    int t = pNv->expandWidth, i;
+    CARD32 *pbits = (CARD32*)pNv->expandBuffer;
+    CARD32 *d = (CARD32*)pNv->expandFifo;
+    
+    while(t >= 16) 
+    {
+	RIVA_FIFO_FREE(pNv->riva, Bitmap, 16);
+	d[0]  = pbits[0];
+	d[1]  = pbits[1];
+	d[2]  = pbits[2];
+	d[3]  = pbits[3];
+	d[4]  = pbits[4];
+	d[5]  = pbits[5];
+	d[6]  = pbits[6];
+	d[7]  = pbits[7];
+	d[8]  = pbits[8];
+	d[9]  = pbits[9];
+	d[10] = pbits[10];
+	d[11] = pbits[11];
+	d[12] = pbits[12];
+	d[13] = pbits[13];
+	d[14] = pbits[14];
+	d[15] = pbits[15];
+	t -= 16; pbits += 16;
+    }
+    if(t) {
+	RIVA_FIFO_FREE(pNv->riva, Bitmap, t);
+	while(t >= 4) 
+	{
+	    d[0]  = pbits[0];
+	    d[1]  = pbits[1];
+	    d[2]  = pbits[2];
+	    d[3]  = pbits[3];
+	    t -= 4; pbits += 4;
+	}
+	while(t--) 
+	    *(d++) = *(pbits++); 
+    }
+
+    if (!(--pNv->expandRows))
+	while (pNv->riva.Busy(&pNv->riva));
+}
+
+static void
+NVSubsequentColorExpandScanlineFifo(ScrnInfoPtr pScrn, int bufno)
+{
+    NVPtr pNv = NVPTR(pScrn);
+
+    if ( --pNv->expandRows ) {
+       RIVA_FIFO_FREE(pNv->riva, Bitmap, pNv->expandWidth);
+    } else {
+	while (pNv->riva.Busy(&pNv->riva));
+    }
 }
 
 static void
@@ -335,7 +332,8 @@ NVSubsequentScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn, int x,
     {
         /* Use faster transparent method */
         RIVA_FIFO_FREE(pNv->riva, Bitmap, 5);
-        pNv->riva.Bitmap->ClipC.TopLeft     = (y << 16) | ((x+skipleft) & 0xFFFF);
+        pNv->riva.Bitmap->ClipC.TopLeft     = (y << 16) | ((x+skipleft)
+                                                           & 0xFFFF);
         pNv->riva.Bitmap->ClipC.BottomRight = ((y+h) << 16) | ((x+w)&0xffff);
         pNv->riva.Bitmap->Color1C           = pNv->FgColor;
         pNv->riva.Bitmap->WidthHeightC      = (h << 16) | bw;
@@ -345,7 +343,8 @@ NVSubsequentScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn, int x,
     {
         /* Opaque */
         RIVA_FIFO_FREE(pNv->riva, Bitmap, 7);
-        pNv->riva.Bitmap->ClipE.TopLeft     = (y << 16) | ((x+skipleft) & 0xFFFF);
+        pNv->riva.Bitmap->ClipE.TopLeft     = (y << 16) | ((x+skipleft)
+                                                           & 0xFFFF);
         pNv->riva.Bitmap->ClipE.BottomRight = ((y+h) << 16) | ((x+w)&0xffff);
         pNv->riva.Bitmap->Color0E           = pNv->BgColor;
         pNv->riva.Bitmap->Color1E           = pNv->FgColor;
@@ -354,53 +353,20 @@ NVSubsequentScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn, int x,
         pNv->riva.Bitmap->PointE          = (y << 16) | (x & 0xFFFF);
     }
 
-    if ( pNv->useFifo )
-    {
-        /* Using fifo writes, set it up */
-        pNv->expandRows = h;
-	while (pNv->riva.Busy(&pNv->riva));
-        RIVA_FIFO_FREE(pNv->riva, Bitmap, pNv->expandWidth);
+    pNv->expandRows = h;
+
+    if(pNv->expandWidth > (pNv->riva.FifoEmptyCount >> 2)) {
+	pNv->AccelInfoRec->ScanlineColorExpandBuffers = &pNv->expandBuffer;
+	pNv->AccelInfoRec->SubsequentColorExpandScanline = 
+				NVSubsequentColorExpandScanline;
+    } else {
+	pNv->AccelInfoRec->ScanlineColorExpandBuffers = &pNv->expandFifo;
+	pNv->AccelInfoRec->SubsequentColorExpandScanline = 
+				NVSubsequentColorExpandScanlineFifo;
+	RIVA_FIFO_FREE(pNv->riva, Bitmap, pNv->expandWidth);
     }
-}
 
-
-static void
-NVSubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno)
-{
-    NVPtr pNv = NVPTR(pScrn);
-
-    int t = pNv->expandWidth;
-    unsigned int *pbits = (unsigned int*)pNv->expandBuffer;
-    unsigned int *d = (unsigned int*)pNv->expandFifo;
-    
     while (pNv->riva.Busy(&pNv->riva));
-    while(t >= 4) 
-    {    
-	RIVA_FIFO_FREE(pNv->riva, Bitmap, 4); 
-	d[0] = pbits[0]; /* burst */ 
-	d[1] = pbits[1]; 
-	d[2] = pbits[2]; 
-	d[3] = pbits[3]; 
-	t -= 4; d += 4; pbits += 4; 
-    }
-     
-    while(t--) 
-    {
-	RIVA_FIFO_FREE(pNv->riva, Bitmap, 1); 
-	*d++ = *pbits++; 
-    }
-}
-
-static void
-NVSubsequentColorExpandScanlineFifo(ScrnInfoPtr pScrn, int bufno)
-{
-    NVPtr pNv = NVPTR(pScrn);
-
-    if ( --pNv->expandRows )
-    {
-	while (pNv->riva.Busy(&pNv->riva));
-        RIVA_FIFO_FREE(pNv->riva, Bitmap, pNv->expandWidth);
-    }
 }
 
 
@@ -410,19 +376,7 @@ NVSetupForScanlineImageWrite(ScrnInfoPtr pScrn, int rop,
                              unsigned int planemask, int transparency_color,
                              int bpp, int depth)
 {
-    NVPtr pNv = NVPTR(pScrn);
-
-    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Setup\n"
-	       "rop %i\n"
-	       "planemask %i\n"
-	       "transparency_color %i\n"
-	       "bpp %i\n"
-	       "depth %i\n",
-	       rop, planemask, transparency_color, bpp, depth);
-    
-    rivaRendered2D = 1;
-    NVSetRopSolid(pNv, rop);
-    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "-Done\n");
+    NVSetRopSolid(NVPTR(pScrn), rop);
 }
 
 static void
@@ -430,27 +384,17 @@ NVSubsequentScanlineImageWriteRect(ScrnInfoPtr pScrn, int x, int y,
                                    int w, int h, int skipleft)
 {
     NVPtr pNv = NVPTR(pScrn);
-    int bpp = pScrn->bitsPerPixel/8;
-    int bw = ((w * bpp) + 3) & ~3;
+    int bw;
 
-    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Subsequent\n"
-	       "x %i\n"
-	       "y %i\n"
-	       "w %i\n"
-	       "h %i\n"
-	       "skip %i\n"
-	       "bw %i\n"
-	       "bpp %i\n",
-	       x, y, w, h, skipleft, bw, bpp);
+    pNv->expandWidth = ((w * pScrn->bitsPerPixel) + 31) >> 5;
+    bw = (pNv->expandWidth << 2) / (pScrn->bitsPerPixel >> 3);
 
-    pNv->expandWidth = bw >> 2;
-
-    RIVA_FIFO_FREE(pNv->riva, Pixmap, 3);
+    RIVA_FIFO_FREE( pNv->riva, Pixmap, 3 );
     pNv->riva.Pixmap->TopLeft         = (y << 16) | (x & 0xFFFF);
     pNv->riva.Pixmap->WidthHeight     = (h << 16) | w;
-    pNv->riva.Pixmap->WidthHeightIn   = (h << 16) | w;
+    pNv->riva.Pixmap->WidthHeightIn   = (h << 16) | bw;
 
-    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "-Done\n");
+    while (pNv->riva.Busy(&pNv->riva));
 }
 
 
@@ -459,24 +403,183 @@ NVSubsequentImageWriteScanline(ScrnInfoPtr pScrn, int bufno)
 {
     NVPtr pNv = NVPTR(pScrn);
 
-    int t = pNv->expandWidth;
-    unsigned int *pbits = (unsigned int*)pNv->expandBuffer;
-    unsigned int *d = (unsigned int*)&pNv->riva.Pixmap->Pixels;
+    int t = pNv->expandWidth, i;
+    CARD32 *pbits = (CARD32*)pNv->expandBuffer;
+    CARD32 *d = (CARD32*)&pNv->riva.Pixmap->Pixels;
 
-    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Write %i\n", t);
-    
-    while (pNv->riva.Busy(&pNv->riva));
-    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "- Synced\n");
-
-    do
+    while(t >= 16) 
     {
-	RIVA_FIFO_FREE(pNv->riva, Pixmap, 1); 
-	*d = *pbits++; 
-    }while(--t);
-    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "-Done\n");
+	RIVA_FIFO_FREE(pNv->riva, Pixmap, 16);
+	d[0]  = pbits[0];
+	d[1]  = pbits[1];
+	d[2]  = pbits[2];
+	d[3]  = pbits[3];
+	d[4]  = pbits[4];
+	d[5]  = pbits[5];
+	d[6]  = pbits[6];
+	d[7]  = pbits[7];
+	d[8]  = pbits[8];
+	d[9]  = pbits[9];
+	d[10] = pbits[10];
+	d[11] = pbits[11];
+	d[12] = pbits[12];
+	d[13] = pbits[13];
+	d[14] = pbits[14];
+	d[15] = pbits[15];
+	t -= 16; pbits += 16;
+    }
+    if(t) {
+	RIVA_FIFO_FREE(pNv->riva, Pixmap, t);
+	while(t >= 4) 
+	{
+	    d[0]  = pbits[0];
+	    d[1]  = pbits[1];
+	    d[2]  = pbits[2];
+	    d[3]  = pbits[3];
+	    t -= 4; pbits += 4;
+	}
+	while(t--) 
+	    *(d++) = *(pbits++); 
+    }
 }
 
 
+#if 0
+
+/* Broken at the moment */
+
+static void
+NVSetupForSolidLine(ScrnInfoPtr pScrn, int color, int rop, unsigned planemask)
+{
+    NVPtr pNv = NVPTR(pScrn);
+
+    NVSetRopSolid(pNv, rop);
+    RIVA_FIFO_FREE(pNv->riva, Line, 1);
+    pNv->riva.Line->Color = color;
+}
+
+static void 
+NVSubsequentSolidHorVertLine(ScrnInfoPtr pScrn, int x, int y, int len, int dir)
+{
+    NVPtr pNv = NVPTR(pScrn);
+
+    RIVA_FIFO_FREE(pNv->riva, Line, 2);
+    pNv->riva.Line->Lin[0].point0 = (y << 16) | ( x & 0xffff);
+    if ( dir ==DEGREES_0 )
+        pNv->riva.Line->Lin[0].point1 = (y << 16) | (( x + len ) & 0xffff);
+    else
+        pNv->riva.Line->Lin[0].point1 = ((y + len) << 16) | ( x & 0xffff);
+}
+
+static void 
+NVSubsequentSolidTwoPointLine(ScrnInfoPtr pScrn, int x1, int y1,
+                              int x2, int y2, int flags)
+{
+    NVPtr pNv = NVPTR(pScrn);
+
+    RIVA_FIFO_FREE(pNv->riva, Line, 2);
+    if ( flags & OMIT_LAST )
+    {
+        pNv->riva.Line->Lin[0].point1 = (y1 << 16) | ( x1 & 0xffff);
+        pNv->riva.Line->PolyLin[0] = (y2 << 16) | ( x2 & 0xffff);
+    }
+    else
+    {
+        pNv->riva.Line->Lin[0].point0 = (y1 << 16) | ( x1 & 0xffff);
+        pNv->riva.Line->Lin[0].point1 = (y2 << 16) | ( x2 & 0xffff);
+    }
+}
+
+#else
+
+static void 
+NVPolylinesThinSolidWrapper(
+   DrawablePtr     pDraw,
+   GCPtr           pGC,
+   int             mode,
+   int             npt,
+   DDXPointPtr     pPts
+){
+    XAAInfoRecPtr infoRec = GET_XAAINFORECPTR_FROM_GC(pGC);
+    NVPtr pNv = NVPTR(infoRec->pScrn);
+    pNv->CurrentGC = pGC;
+    if(infoRec->NeedToSync) 
+	while (pNv->riva.Busy(&pNv->riva));
+    XAAPolyLines(pDraw, pGC, mode, npt, pPts);
+}
+
+static void 
+NVPolySegmentThinSolidWrapper(
+   DrawablePtr     pDraw,
+   GCPtr           pGC,
+   int             nseg,
+   xSegment        *pSeg
+){
+    XAAInfoRecPtr infoRec = GET_XAAINFORECPTR_FROM_GC(pGC);
+    NVPtr pNv = NVPTR(infoRec->pScrn);
+    pNv->CurrentGC = pGC;
+    if(infoRec->NeedToSync) 
+	while (pNv->riva.Busy(&pNv->riva));
+    XAAPolySegment(pDraw, pGC, nseg, pSeg);
+}
+
+
+#define NVSetupForSolidLine NVSetupForSolidFill
+
+static void
+NVSubsequentSolidHorVertLine(
+    ScrnInfoPtr pScrn,
+    int x, int y, 
+    int len, int dir
+){
+    NVPtr pNv = NVPTR(pScrn);
+    int w, h;
+
+    if(dir == DEGREES_0) {
+	w = len; h = 1;
+    } else {
+	w = 1; h = len;
+    }
+
+    RIVA_FIFO_FREE(pNv->riva, Bitmap, 2);
+    pNv->riva.Bitmap->UnclippedRectangle[0].TopLeft     = (x << 16) | y; 
+    pNv->riva.Bitmap->UnclippedRectangle[0].WidthHeight = (w << 16) | h;
+}
+
+static void (*LineFuncs[4])() = {
+  cfbBresS,
+  cfb16BresS,
+  NULL,
+  cfb32BresS
+};
+
+static void 
+NVSubsequentSolidBresenhamLine( 
+   ScrnInfoPtr pScrn,
+   int x, int y, 
+   int dmaj, int dmin, 
+   int e, int len, int octant
+){
+    NVPtr pNv = NVPTR(pScrn);
+    cfbPrivGCPtr devPriv;
+    int Bpp = pScrn->bitsPerPixel >> 3;
+
+    devPriv = cfbGetGCPrivate(pNv->CurrentGC);
+
+    /* you could trap for lines you could do here and accelerate them */
+
+    (*LineFuncs[Bpp - 1])
+	(devPriv->rop, devPriv->and, devPriv->xor, 
+        (unsigned long*)pNv->FbStart,
+	(pNv->CurrentLayout.displayWidth * Bpp) >> LOG2_BYTES_PER_SCANLINE_PAD,
+	(octant & XDECREASING) ? -1 : 1, 
+	(octant & YDECREASING) ? -1 : 1, 
+	(octant & YMAJOR) ? Y_AXIS : X_AXIS,
+	x, y, dmin + e, dmin, dmin - dmaj, len);
+}
+
+
+#endif
 
 /* Initialize XAA acceleration info */
 Bool
@@ -491,18 +594,14 @@ NVAccelInit(ScreenPtr pScreen)
     if(!infoPtr) return FALSE;
 
     /* fill out infoPtr here */
-/*    infoPtr->Flags = 	PIXMAP_CACHE | 
-			OFFSCREEN_PIXMAPS |
-			LINEAR_FRAMEBUFFER |
-			MICROSOFT_ZERO_LINE_BIAS;
-*/
-    infoPtr->Flags = 	LINEAR_FRAMEBUFFER | PIXMAP_CACHE | OFFSCREEN_PIXMAPS;
+    infoPtr->Flags = LINEAR_FRAMEBUFFER | PIXMAP_CACHE | OFFSCREEN_PIXMAPS;
 
     /* Initialize pixmap cache */
     AvailFBArea.x1 = 0;
     AvailFBArea.y1 = 0;
     AvailFBArea.x2 = pScrn->displayWidth;
-    AvailFBArea.y2 = pNv->FbUsableSize / (pScrn->displayWidth * pScrn->bitsPerPixel / 8);
+    AvailFBArea.y2 = (min(pNv->FbUsableSize, 32*1024*1024)) / 
+		     (pScrn->displayWidth * pScrn->bitsPerPixel / 8);
     xf86InitFBManager(pScreen, &AvailFBArea);
     
     /* sync */
@@ -512,7 +611,6 @@ NVAccelInit(ScreenPtr pScreen)
     infoPtr->SolidFillFlags = NO_PLANEMASK;
     infoPtr->SetupForSolidFill = NVSetupForSolidFill;
     infoPtr->SubsequentSolidFillRect = NVSubsequentSolidFillRect;
-/*    infoPtr->SubsequentSolidFillTrap = NVSubsequentSolidFillTrap; */
 
     /* screen to screen copy */
     infoPtr->ScreenToScreenCopyFlags = NO_TRANSPARENCY | NO_PLANEMASK;
@@ -523,38 +621,24 @@ NVAccelInit(ScreenPtr pScreen)
     /*
      * Set pattern opaque bits based on pixel format.
      */
-    switch (pScrn->bitsPerPixel)
-    {
-        case 8:
-            rivaOpaqueMonochrome = 0xFFFFFF00;
-            break;
-        case 15:
-        case 16:
-            rivaOpaqueMonochrome = (pScrn->weight.green == 5) ? 0xFFFF8000 : 0xFFFF0000;
-            break;
-        default:
-            rivaOpaqueMonochrome = 0xFF000000;
-    }
+    pNv->opaqueMonochrome = ~((1 << pScrn->depth) - 1);
+
+    pNv->currentRop = -1;
 
     infoPtr->Mono8x8PatternFillFlags = HARDWARE_PATTERN_SCREEN_ORIGIN |
-        HARDWARE_PATTERN_PROGRAMMED_BITS | NO_PLANEMASK;
+				       HARDWARE_PATTERN_PROGRAMMED_BITS |
+				       NO_PLANEMASK;
     infoPtr->SetupForMono8x8PatternFill = NVSetupForMono8x8PatternFill;
     infoPtr->SubsequentMono8x8PatternFillRect =
         NVSubsequentMono8x8PatternFillRect;
-    /*infoPtr->SubsequentMono8x8PatternFillTrap = 
-      NVSubsequentMono8x8PatternFillTrap; */
-
-    /* clipping */
-    infoPtr->SetClippingRectangle = NVSetClippingRectangle;
-    infoPtr->DisableClipping = NVDisableClipping;
-    infoPtr->ClippingFlags =    /*HARDWARE_CLIP_SOLID_FILL |
-                                  HARDWARE_CLIP_MONO_8x8_FILL | */
-				HARDWARE_CLIP_SCREEN_TO_SCREEN_COPY;
 
     /* Color expansion */
     infoPtr->ScanlineCPUToScreenColorExpandFillFlags = 
-        BIT_ORDER_IN_BYTE_LSBFIRST | NO_PLANEMASK | CPU_TRANSFER_PAD_DWORD |
-        LEFT_EDGE_CLIPPING | LEFT_EDGE_CLIPPING_NEGATIVE_X;
+				BIT_ORDER_IN_BYTE_LSBFIRST | 
+				NO_PLANEMASK | 
+				CPU_TRANSFER_PAD_DWORD |
+				LEFT_EDGE_CLIPPING | 		
+				LEFT_EDGE_CLIPPING_NEGATIVE_X;
 
     infoPtr->NumScanlineColorExpandBuffers = 1;
     infoPtr->SetupForScanlineCPUToScreenColorExpandFill =
@@ -566,159 +650,55 @@ NVAccelInit(ScreenPtr pScreen)
     
     /* Allocate buffer for color expansion and also image writes in the
        future */
-    pNv->expandBuffer = xnfalloc((pScrn->virtualX + 62)
-                                 * pScrn->bitsPerPixel / 8);
-    if ( pNv->riva.Architecture == 3 )
+    pNv->expandBuffer = xnfalloc(((pScrn->virtualX*pScrn->bitsPerPixel)/8) + 8);
+
+
+    infoPtr->ScanlineColorExpandBuffers = &pNv->expandBuffer;
+    infoPtr->SubsequentColorExpandScanline = NVSubsequentColorExpandScanline;
+
+    if (pNv->riva.Architecture == 4 && pScrn->bitsPerPixel == 32)
     {
-        /* Riva 128(ZX) can't use direct fifo writes, so we use buffer */
-        pNv->useFifo = FALSE;
-        infoPtr->ScanlineColorExpandBuffers = &pNv->expandBuffer;
-        infoPtr->SubsequentColorExpandScanline = 
-            NVSubsequentColorExpandScanline;
-    }
-    else
-    {
-        /* TNT(2) can */
-        pNv->useFifo = TRUE;
-        infoPtr->ScanlineColorExpandBuffers = &pNv->expandFifo;
-        infoPtr->SubsequentColorExpandScanline = 
-            NVSubsequentColorExpandScanlineFifo;
-    }
-#if 0
     /* Image writes */
-    infoPtr->ScanlineImageWriteFlags = 	CPU_TRANSFER_PAD_DWORD |
-                                        SCANLINE_PAD_DWORD |
-/*                                        LEFT_EDGE_CLIPPING |
-	                                LEFT_EDGE_CLIPPING_NEGATIVE_X; */
-                                        NO_PLANEMASK | NO_TRANSPARENCY |
-                                        NO_GXCOPY;
+        infoPtr->ScanlineImageWriteFlags = CPU_TRANSFER_PAD_DWORD |
+                                           SCANLINE_PAD_DWORD |
+/*                                         LEFT_EDGE_CLIPPING |
+	                                   LEFT_EDGE_CLIPPING_NEGATIVE_X; */
+                                           NO_PLANEMASK | NO_TRANSPARENCY |
+                                           NO_GXCOPY |
+					   SYNC_AFTER_IMAGE_WRITE;
 
-    infoPtr->SetupForScanlineImageWrite = NVSetupForScanlineImageWrite;
-    infoPtr->SubsequentScanlineImageWriteRect =
-        NVSubsequentScanlineImageWriteRect;
-    infoPtr->SubsequentImageWriteScanline = NVSubsequentImageWriteScanline;
+        infoPtr->SetupForScanlineImageWrite = NVSetupForScanlineImageWrite;
+        infoPtr->SubsequentScanlineImageWriteRect =
+            NVSubsequentScanlineImageWriteRect;
+        infoPtr->SubsequentImageWriteScanline = NVSubsequentImageWriteScanline;
     
-    /* We reuse the same buffer as color expansion */
-    infoPtr->NumScanlineImageWriteBuffers = 1;
-    infoPtr->ScanlineImageWriteBuffers = &pNv->expandBuffer;
-#endif    
+        /* We reuse the color expansion buffer */
+        infoPtr->NumScanlineImageWriteBuffers = 1;
+        infoPtr->ScanlineImageWriteBuffers = &pNv->expandBuffer;
+    }
+
 #if 0
-    /* Left-overs from mga driver */
-    /* solid lines */
-    infoPtr->SetupForSolidLine = infoPtr->SetupForSolidFill;
+    /* Solid lines, don't work yet */
+    infoPtr->SolidLineFlags = NO_PLANEMASK;
+    infoPtr->PolySegmentThinSolidFlags = NO_PLANEMASK;
+    infoPtr->PolylinesThinSolidFlags = NO_PLANEMASK;
+    infoPtr->SetupForSolidLine = NVSetupForSolidLine;
     infoPtr->SubsequentSolidHorVertLine =
-		NVNAME(SubsequentSolidHorVertLine);
+		NVSubsequentSolidHorVertLine;
     infoPtr->SubsequentSolidTwoPointLine = 
-		NVNAME(SubsequentSolidTwoPointLine);
-
-
-    /* dashed lines */
-    infoPtr->DashedLineFlags = LINE_PATTERN_MSBFIRST_LSBJUSTIFIED;
-    infoPtr->SetupForDashedLine = NVNAME(SetupForDashedLine);
-    infoPtr->SubsequentDashedTwoPointLine =  
-		NVNAME(SubsequentDashedTwoPointLine);
-    infoPtr->DashPatternMaxLength = 128;
-
-
-    /* cpu to screen color expansion */
-    infoPtr->CPUToScreenColorExpandFillFlags = 	CPU_TRANSFER_PAD_DWORD |
-					SCANLINE_PAD_DWORD |
-					BIT_ORDER_IN_BYTE_LSBFIRST |
-					LEFT_EDGE_CLIPPING |
-					LEFT_EDGE_CLIPPING_NEGATIVE_X |
-					SYNC_AFTER_COLOR_EXPAND;
-    if(pNv->ILOADBase) {
-	infoPtr->ColorExpandRange = 0x800000;
-	infoPtr->ColorExpandBase = pNv->ILOADBase;
-    } else {
-	infoPtr->ColorExpandRange = 0x1C00;
-	infoPtr->ColorExpandBase = pNv->IOBase;
-    }
-    infoPtr->SetupForCPUToScreenColorExpandFill =
-		NVNAME(SetupForCPUToScreenColorExpandFill);
-    infoPtr->SubsequentCPUToScreenColorExpandFill =
-		NVNAME(SubsequentCPUToScreenColorExpandFill);
-
-
-    /* screen to screen color expansion */
-    if(pNv->AccelFlags & USE_LINEAR_EXPANSION) {
-	infoPtr->ScreenToScreenColorExpandFillFlags = 
-						BIT_ORDER_IN_BYTE_LSBFIRST;
-	infoPtr->SetupForScreenToScreenColorExpandFill = 
-		NVNAME(SetupForScreenToScreenColorExpandFill);
-	infoPtr->SubsequentScreenToScreenColorExpandFill = 
-		NVNAME(SubsequentScreenToScreenColorExpandFill);
-    } else {
-#if PSZ != 24
-    /* Alternate (but slower) planar expansions */
-	infoPtr->SetupForScreenToScreenColorExpandFill = 
-		NVNAME(SetupForPlanarScreenToScreenColorExpandFill);
-	infoPtr->SubsequentScreenToScreenColorExpandFill = 
-		NVNAME(SubsequentPlanarScreenToScreenColorExpandFill);
-	infoPtr->CacheColorExpandDensity = PSZ;
-	infoPtr->CacheMonoStipple = XAACachePlanarMonoStipple;
-	/* It's faster to blit the stipples if you have fastbilt */
-	if(pNv->HasFBitBlt)
-	    infoPtr->ScreenToScreenColorExpandFillFlags = TRANSPARENCY_ONLY;
-#endif
-    }
-
-    /* image reads */
-    infoPtr->ImageReadFlags = 	CPU_TRANSFER_PAD_DWORD |
-				SCANLINE_PAD_DWORD;
-    if(pNv->ILOADBase) {
-	infoPtr->ImageReadRange = 0x800000;
-	infoPtr->ImageReadBase = pNv->ILOADBase;
-    } else {
-	infoPtr->ImageReadRange = 0x1C00;
-	infoPtr->ImageReadBase = pNv->IOBase;
-    }
-    infoPtr->SetupForImageRead = NVNAME(SetupForImageRead);
-    infoPtr->SubsequentImageReadRect = NVNAME(SubsequentImageReadRect);
-
-    /* midrange replacements */
-
-    if(infoPtr->SetupForCPUToScreenColorExpandFill && 
-			infoPtr->SubsequentCPUToScreenColorExpandFill) {
-	infoPtr->FillColorExpandRects = NVFillColorExpandRects; 
-	infoPtr->WriteBitmap = NVWriteBitmapColorExpand;
-        if(BITMAP_SCANLINE_PAD == 32)
-	    infoPtr->NonTEGlyphRenderer = NVNonTEGlyphRenderer;  
-    }
-
-    if(pNv->ILOADBase && pNv->UsePCIRetry && infoPtr->SetupForSolidFill) {
-	infoPtr->FillSolidRects = NVFillSolidRectsDMA;
-	infoPtr->FillSolidSpans = NVFillSolidSpansDMA;
-    }
-
-    if(pNv->AccelFlags & TWO_PASS_COLOR_EXPAND) {
-	if(infoPtr->SetupForMono8x8PatternFill)
-	    infoPtr->FillMono8x8PatternRects = 
-				NVFillMono8x8PatternRectsTwoPass;
-    }
-
-    infoPtr->ValidatePolyArc = NVValidatePolyArc;
-    infoPtr->PolyArcMask = GCFunction | GCLineWidth | GCPlaneMask | 
-				GCLineStyle | GCFillStyle;
-
-    if((PSZ == 24) || (pNv->AccelFlags & NV_NO_PLANEMASK)) {
-	infoPtr->ImageWriteFlags |= NO_PLANEMASK;
-	infoPtr->ScreenToScreenCopyFlags |= NO_PLANEMASK;
-	infoPtr->CPUToScreenColorExpandFillFlags |= NO_PLANEMASK;
-	infoPtr->WriteBitmapFlags |= NO_PLANEMASK;
-	infoPtr->SolidFillFlags |= NO_PLANEMASK;
-	infoPtr->SolidLineFlags |= NO_PLANEMASK;
-	infoPtr->DashedLineFlags |= NO_PLANEMASK;
-	infoPtr->Mono8x8PatternFillFlags |= NO_PLANEMASK; 
-	infoPtr->FillColorExpandRectsFlags |= NO_PLANEMASK; 
-	infoPtr->ScreenToScreenColorExpandFillFlags |= NO_PLANEMASK;
-	infoPtr->FillSolidRectsFlags |= NO_PLANEMASK;
-	infoPtr->FillSolidSpansFlags |= NO_PLANEMASK;
-	infoPtr->FillMono8x8PatternRectsFlags |= NO_PLANEMASK;
-	infoPtr->NonTEGlyphRendererFlags |= NO_PLANEMASK;
-	infoPtr->FillCacheBltRectsFlags |= NO_PLANEMASK;
-    }
-#endif
+		NVSubsequentSolidTwoPointLine;
+#else
+    infoPtr->SolidLineFlags = NO_PLANEMASK;
+    infoPtr->SetupForSolidLine = NVSetupForSolidLine;
+    infoPtr->SubsequentSolidHorVertLine =
+		NVSubsequentSolidHorVertLine;
+    infoPtr->SubsequentSolidBresenhamLine = 
+		NVSubsequentSolidBresenhamLine;
+    infoPtr->PolySegmentThinSolid =
+		NVPolySegmentThinSolidWrapper;
+    infoPtr->PolylinesThinSolid = 
+		NVPolylinesThinSolidWrapper;
+#endif    
 
     NVSetClippingRectangle(pScrn, 0, 0, 0x7fff, 0x7fff);
     return(XAAInit(pScreen, infoPtr));

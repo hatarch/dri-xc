@@ -23,9 +23,10 @@
  * used in advertising or otherwise to promote the sale, use or other dealings
  * in this Software without prior written authorization from Alan Hourihane.
  *
+ * added SiS 6326/530/620 Dirk Hohndel <hohndel@XFree86.Org>
  */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/SuperProbe/SiS.c,v 3.5 1999/06/06 08:48:44 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/SuperProbe/SiS.c,v 3.7 1999/11/19 13:54:17 hohndel Exp $ */
 
 #include "Probe.h"
 
@@ -53,7 +54,7 @@ int *Chipset;
 	if (!NoPCI)
 	{
 	    while ((pcrp = pci_devp[i]) != (struct pci_config_reg *)NULL) {
-		if (pcrp->_vendor == PCI_VENDOR_SIS)
+		if (pcrp->_vendor == PCI_VENDOR_SIS && pcrp->_status_command & 7)
 		{
 			switch (pcrp->_device)
 			{

@@ -21,7 +21,9 @@
  *
  * Author:  Alan Hourihane, alanh@fairlite.demon.co.uk
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/trident_regs.h,v 1.8 1999/06/20 07:14:37 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/trident_regs.h,v 1.11 1999/10/24 18:01:47 alanh Exp $ */
+
+#define DEBUG 1
 
 #define NTSC 14.31818
 #define PAL  17.73448
@@ -31,11 +33,13 @@
 
 /* 3C4 */
 #define RevisionID 0x09
-#define ConfPort 0x0C
+#define ConfPort1 0x0C
+#define ConfPort2 0x0C
 #define NewMode2 0x0D
-#define OldMode2 0x0D
+#define OldMode2 0x00 /* Should be 0x0D - dealt with in trident_dac.c */
 #define OldMode1 0x0E
 #define NewMode1 0x0E
+#define Protection 0x11
 #define MCLKLow 0x16
 #define MCLKHigh 0x17
 #define ClockLow 0x18
@@ -43,10 +47,13 @@
 
 /* 3x4 */
 #define Offset 0x13
+#define Underline 0x14
+#define CRTCMode 0x17
 #define CRTCModuleTest 0x1E
 #define FIFOControl 0x20
 #define LinearAddReg 0x21
 #define DRAMTiming 0x23
+#define RAMDACTiming 0x25
 #define CRTHiOrd 0x27
 #define AddColReg 0x29
 #define InterfaceSel 0x2A
@@ -57,6 +64,7 @@
 #define PixelBusReg 0x38
 #define PCIReg 0x39
 #define DRAMControl 0x3A
+#define MiscContReg 0x3C
 #define CursorXLow 0x40
 #define CursorXHigh 0x41
 #define CursorYLow 0x42
@@ -85,6 +93,8 @@
 /* 3CE */
 #define MiscExtFunc 0x0F
 #define MiscIntContReg 0x2F
+#define CyberControl 0x30
+#define CyberEnhance 0x31
 
 /* Graphics Engine for 9420/9430 */
 
@@ -151,6 +161,7 @@
 #define GER_DIM_XY	0x2140
 #define GER_DIM_X	0x2140		/* Word */
 #define GER_DIM_Y	0x2142		/* Word */
+#define GER_STYLE	0x2144		/* Long */
 #define GER_CKEY	0x2168		/* Long */
 #define GER_FPATCOL	0x2178
 #define GER_BPATCOL	0x217C
@@ -171,12 +182,17 @@
 /* Defines for BLADE Graphics Engine */
 #define BLADE_GE_STATUS		0x2120
 
-#define REPLICATE(x)  				\
-	if (pScrn->bitsPerPixel < 32) {		\
-		x |= x << 16;			\
-		if (pScrn->bitsPerPixel < 16)	\
-			x |= x << 8;		\
-	}
+#define REPLICATE(r)						\
+{								\
+	if (pScrn->bitsPerPixel == 16) {			\
+		r = ((r & 0xFFFF) << 16) | (r & 0xFFFF);	\
+	} else							\
+	if (pScrn->bitsPerPixel == 8) { 			\
+		r &= 0xFF;					\
+		r |= (r<<8);					\
+		r |= (r<<16);					\
+	}							\
+}
 
 #define CHECKCLIPPING					\
 	if (pTrident->Clipping)	{			\
@@ -198,33 +214,40 @@
 #define TRIDENT_READ_REG(r) \
 	*(volatile CARD32 *)((char*)pTrident->IOBase+(r))
 
-#define MMIO_OUTB(addr, data) \
-	(*(volatile CARD8 *)(pTrident->IOBase + (addr)) = (data))
-#define MMIO_OUTW(addr, data) \
-	(*(volatile CARD16 *)(pTrident->IOBase + (addr)) = (data))
-#define MMIO_INB(addr) \
-	*(volatile CARD8 *)(pTrident->IOBase + (addr))
+#define OUTB(addr, data) \
+{ \
+	if (IsPciCard && UseMMIO) { \
+	    (*(volatile CARD8 *)(pTrident->IOBase + (addr)) = (data)); \
+	} else { \
+	    outb(addr, data); \
+	} \
+}
+#define OUTW(addr, data) \
+{ \
+	if (IsPciCard && UseMMIO) { \
+	    (*(volatile CARD16 *)(pTrident->IOBase + (addr)) = (data)); \
+	} else { \
+	    outw(addr, data); \
+	} \
+}
+#define INB(addr) ((IsPciCard && UseMMIO) ? *(volatile CARD8 *)(pTrident->IOBase + addr) : inb(addr))
 
-#define MMIO_OUTW_3C4(reg) \
-    	MMIO_OUTW(0x3C4, (tridentReg->tridentRegs3C4[reg])<<8 | (reg))
-#define MMIO_OUTW_3CE(reg) \
-    	MMIO_OUTW(0x3CE, (tridentReg->tridentRegs3CE[reg])<<8 | (reg))
-#define MMIO_OUTW_3x4(reg) \
-    	MMIO_OUTW(vgaIOBase + 4, (tridentReg->tridentRegs3x4[reg])<<8 | (reg))
-#define MMIO_INB_3x4(reg) \
-    	(MMIO_OUTB(vgaIOBase + 4, reg), \
-    	tridentReg->tridentRegs3x4[reg] = MMIO_INB(vgaIOBase + 5))
-#define MMIO_INB_3C4(reg) \
-    	(MMIO_OUTB(0x3C4, reg), \
-    	tridentReg->tridentRegs3C4[reg] = MMIO_INB(0x3C5))
-#define MMIO_INB_3CE(reg) \
-    	(MMIO_OUTB(0x3CE, reg), \
-    	tridentReg->tridentRegs3CE[reg] = MMIO_INB(0x3CF))
+#define OUTW_3C4(reg) \
+    	OUTW(0x3C4, (tridentReg->tridentRegs3C4[reg])<<8 | (reg))
+#define OUTW_3CE(reg) \
+    	OUTW(0x3CE, (tridentReg->tridentRegs3CE[reg])<<8 | (reg))
+#define OUTW_3x4(reg) \
+    	OUTW(vgaIOBase + 4, (tridentReg->tridentRegs3x4[reg])<<8 | (reg))
+#define INB_3x4(reg) \
+    	OUTB(vgaIOBase + 4, reg); \
+    	tridentReg->tridentRegs3x4[reg] = INB(vgaIOBase + 5)
+#define INB_3C4(reg) \
+    	OUTB(0x3C4, reg); \
+    	tridentReg->tridentRegs3C4[reg] = INB(0x3C5);
+#define INB_3CE(reg) \
+    	OUTB(0x3CE, reg); \
+    	tridentReg->tridentRegs3CE[reg] = INB(0x3CF);
 
-#define IMAGEBUSY(b) \
-	(b = (*(volatile CARD32 *)(pTrident->IOBase+IMAGE_GE_STATUS)) & 0xF0000000)
-#define BLADEBUSY(b) \
-	(b = (*(volatile CARD32 *)(pTrident->IOBase+BLADE_GE_STATUS)) & 0xFE800000)
 #define BLTBUSY(b) \
 	(b = (*(volatile CARD8 *)(pTrident->IOBase+GER_STATUS)) & GE_BUSY)
 #define OLDBLTBUSY(b) \
@@ -270,6 +293,8 @@
 	(*(volatile CARD8 *)(pTrident->IOBase + OLDGER_BMIX) = (c))
 #define TGUI_DIM_XY(w,h) \
 	(*(volatile CARD32 *)(pTrident->IOBase + GER_DIM_XY) = XY_MERGE((w)-1,(h)-1))
+#define TGUI_STYLE(c) \
+	(*(volatile CARD32 *)(pTrident->IOBase + GER_STYLE) = (c))
 #define OLDTGUI_DIMXY(w,h) \
 	(*(volatile CARD32 *)(pTrident->IOBase + OLDGER_DIMXY) = XY_MERGE((w)-1,(h)-1))
 #define TGUI_SRC_XY(x,y) \
@@ -285,9 +310,13 @@
 #define TGUI_DSTCLIP_XY(x,y) \
 	(*(volatile CARD32 *)(pTrident->IOBase + GER_DSTCLIP_XY) = XY_MERGE(x,y))
 #define TGUI_PATLOC(addr) \
-	(*(volatile CARD16 *)(pTrident->IOBase +GER_PATLOC) = (addr))
+	(*(volatile CARD16 *)(pTrident->IOBase + GER_PATLOC) = (addr))
 #define TGUI_CKEY(c) \
 	(*(volatile CARD32 *)(pTrident->IOBase + GER_CKEY) = (c))
+#define IMAGEBUSY(b) \
+	(b = (*(volatile CARD32 *)(pTrident->IOBase+IMAGE_GE_STATUS)) & 0xF0000000)
+#define BLADEBUSY(b) \
+	(b = (*(volatile CARD32 *)(pTrident->IOBase+BLADE_GE_STATUS)) & 0xFE800000)
 #define IMAGE_OUT(addr, c) \
 	(*(volatile CARD32 *)(pTrident->IOBase + addr) = (c))
 #define BLADE_OUT(addr, c) \

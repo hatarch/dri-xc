@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/vgahw/vgaHW.h,v 1.20 1999/08/21 13:48:42 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/vgahw/vgaHW.h,v 1.21 1999/12/03 19:17:48 eich Exp $ */
 
 
 /*
@@ -135,7 +135,10 @@ typedef struct _vgaHWRec {
     vgaHWReadIndexProcPtr	readCrtc;
     vgaHWWriteIndexProcPtr	writeGr;
     vgaHWReadIndexProcPtr	readGr;
+    vgaHWReadProcPtr            readST00;
     vgaHWReadProcPtr            readST01;
+    vgaHWReadProcPtr            readFCR;
+    vgaHWWriteProcPtr           writeFCR;
     vgaHWWriteIndexProcPtr	writeAttr;
     vgaHWReadIndexProcPtr	readAttr;
     vgaHWWriteIndexProcPtr	writeSeq;

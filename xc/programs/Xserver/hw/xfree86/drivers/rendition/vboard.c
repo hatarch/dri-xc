@@ -1,8 +1,9 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/rendition/vboard.c,v 1.3 1999/04/25 10:02:15 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/rendition/vboard.c,v 1.8 1999/12/14 03:12:10 robin Exp $ */
 /*
  * includes
  */
 
+#include "rendition.h"
 #include "v1krisc.h"
 #include "vboard.h"
 #include "vloaduc.h"
@@ -16,69 +17,91 @@
 
 #include "cscode.h"
 
-
-
 /*
  * local function prototypes
  */
 
 
-#ifdef NOT_YET_USED
 /*
  * functions
  */
-int v_initboard(struct v_board_t *board)
+int v_initboard(ScrnInfoPtr pScreenInfo)
 {
-  vu16 iob=board->io_base;
+  renditionPtr pRendition = RENDITIONPTR(pScreenInfo);
+
+  vu16 iob=pRendition->board.io_base;
   vu8 *vmb;
   vu32 offset;
-  int c;
-
+  vu8 memendian;
+  int c,pc;
+  
   /* write "monitor" program to memory */
-  v1k_stop(board);
-  board->csucode_base=0x800;
+  v1k_stop(pScreenInfo);
+  pRendition->board.csucode_base=0x800;
+  memendian=v_in8(iob+MEMENDIAN);
   v_out8(iob+MEMENDIAN, MEMENDIAN_NO);
-
+ 
   /* Note that CS ucode must wait on address in csucode_base
    * when initialized for later context switch code to work. */
-  vmb=board->vmem_base;
-  offset=board->csucode_base/4;
-  for (c=0; c<sizeof(csrisc)/sizeof(vu32); c++, offset++)
+
+  ErrorF("Loading csucode @ 0x%x + 0x800\n", pRendition->board.vmem_base);
+  vmb=pRendition->board.vmem_base;
+  offset=pRendition->board.csucode_base;
+  for (c=0; c<sizeof(csrisc)/sizeof(vu32); c++, offset+=sizeof(vu32))
     v_write_memory32(vmb, offset, csrisc[c]);
 
-  /* ... and start it */
-  v1k_flushicache(board);
-  v1k_start(board, board->csucode_base);
+  /* Initialize the CS flip semaphore */
+  v_write_memory32(vmb, 0x7f8, 0);
+  v_write_memory32(vmb, 0x7fc, 0);
 
-  c=v_load_ucfile(board, "/home/smurf/RENDITION/rendition/v10002d.uc");
-  if (c == -1) {
-    ErrorF( "Jeuch\n");
-  }
-  else {
-    board->ucode_entry=c;
-    v_out32(iob, 0);     /* a0 - ucode init command */
-    v_out32(iob, 0);     /* a1 - 1024 byte context store area */
-    v_out32(iob, 0);     /* a2 */
-    v_out32(iob, board->ucode_entry);
-  }
+  /* Run the code we just transfered to the boards memory */
+  /* ... and start accelerator */
+  v1k_flushicache(pScreenInfo);
 
+  v_out8(iob + STATEINDEX, STATEINDEX_PC);
+  pc = v_in32(iob + STATEDATA);
+  v1k_start(pScreenInfo, pRendition->board.csucode_base);
+
+  /* Get on loading the ucode */
+  v_out8(iob + STATEINDEX, STATEINDEX_PC);
+
+  for (c = 0; c < 0xffffffL; c++){
+    v1k_stop(pScreenInfo);
+    pc = v_in32(iob + STATEDATA);
+    v1k_continue(pScreenInfo);
+    if (pc == pRendition->board.csucode_base)
+      break;
+  }
+  if (pc != pRendition->board.csucode_base){
+    ErrorF ("RENDITION: V_INITBOARD -- PC != CSUCODEBASE\n");
+    ErrorF ("RENDITION: PC == 0x%x   --  CSU == 0x%x\n",pc,pRendition->board.csucode_base);
+  }
+  
+  /* reset memory endian */
+  v_out8(iob+MEMENDIAN, memendian);
+
+  /* upload the u-code here */
+
+  /* Everything's OK */
   return 0;
 }
 
-#endif
 
-int v_resetboard(struct v_board_t *board)
+int v_resetboard(ScrnInfoPtr pScreenInfo)
 {
-/*
-  v1k_softreset(board);
-*/
+  /*
+    renditionPtr pRendition = RENDITIONPTR(pScreenInfo);
+  */
+  v1k_softreset(pScreenInfo);
   return 0;
 }
 
 
 
-int v_getmemorysize(struct v_board_t *board)
+int v_getmemorysize(ScrnInfoPtr pScreenInfo)
 {
+    renditionPtr pRendition = RENDITIONPTR(pScreenInfo);
+
 #define PATTERN  0xf5faaf5f
 #define START    0x12345678
 #define ONEMEG   (1024L*1024L)
@@ -89,23 +112,23 @@ int v_getmemorysize(struct v_board_t *board)
 #ifdef XSERVER
     vu8 modereg;
 
-    modereg=v_in8(board->io_base+MODEREG);
-    v_out8(board->io_base+MODEREG, NATIVE_MODE);
+    modereg=v_in8(pRendition->board.io_base+MODEREG);
+    v_out8(pRendition->board.io_base+MODEREG, NATIVE_MODE);
 #endif
 
     /* no byte swapping */
-    memendian=v_in8(board->io_base+MEMENDIAN);
-    v_out8(board->io_base+MEMENDIAN, MEMENDIAN_NO);
+    memendian=v_in8(pRendition->board.io_base+MEMENDIAN);
+    v_out8(pRendition->board.io_base+MEMENDIAN, MEMENDIAN_NO);
 
     /* it looks like the v1000 wraps the memory; but for I'm not sure,
      * let's test also for non-writable offsets */
-    start=v_read_memory32(board->vmem_base, 0);
-    v_write_memory32(board->vmem_base, 0, START);
+    start=v_read_memory32(pRendition->board.vmem_base, 0);
+    v_write_memory32(pRendition->board.vmem_base, 0, START);
     for (offset=ONEMEG; offset<16*ONEMEG; offset+=ONEMEG) {
 #ifdef DEBUG
         ErrorF( "Testing %d MB: ", offset/ONEMEG);
 #endif
-        pattern=v_read_memory32(board->vmem_base, offset/4);
+        pattern=v_read_memory32(pRendition->board.vmem_base, offset);
         if (START == pattern) {
 #ifdef DEBUG
             ErrorF( "Back at the beginning\n");
@@ -114,38 +137,76 @@ int v_getmemorysize(struct v_board_t *board)
         }
         
         pattern^=PATTERN;
-        v_write_memory32(board->vmem_base, offset/4, pattern);
+        v_write_memory32(pRendition->board.vmem_base, offset, pattern);
         
 #ifdef DEBUG
         ErrorF( "%x <-> %x\n", (int)pattern, 
-                    (int)v_read_memory32(board->vmem_base, offset/4));
+                    (int)v_read_memory32(pRendition->board.vmem_base, offset));
 #endif
 
-        if (pattern != v_read_memory32(board->vmem_base, offset/4)) {
+        if (pattern != v_read_memory32(pRendition->board.vmem_base, offset)) {
             offset-=ONEMEG;
             break;    
         }
-        v_write_memory32(board->vmem_base, offset/4, pattern^PATTERN);
+        v_write_memory32(pRendition->board.vmem_base, offset, pattern^PATTERN);
     }
-    v_write_memory32(board->vmem_base, 0, start);
+    v_write_memory32(pRendition->board.vmem_base, 0, start);
 
     if (16*ONEMEG <= offset)
-        board->mem_size=4*ONEMEG;
+        pRendition->board.mem_size=4*ONEMEG;
     else 
-	    board->mem_size=offset;
+	    pRendition->board.mem_size=offset;
 
     /* restore default byte swapping */
-    v_out8(board->io_base+MEMENDIAN, MEMENDIAN_NO);
+    v_out8(pRendition->board.io_base+MEMENDIAN, MEMENDIAN_NO);
 
 #ifdef XSERVER
-    v_out8(board->io_base+MODEREG, modereg);
+    v_out8(pRendition->board.io_base+MODEREG, modereg);
 #endif
 
-    return board->mem_size;
+    return pRendition->board.mem_size;
 #undef PATTERN
 #undef ONEMEG
 }
 
+void
+v_check_csucode(ScrnInfoPtr pScreenInfo)
+{
+  renditionPtr pRendition = RENDITIONPTR(pScreenInfo);
+  vu16 iob=pRendition->board.io_base;
+  vu8 *vmb;
+  vu32 offset;
+  int c;
+  int memend;
+  int mismatches=0;
+
+  memend=v_in8(iob+MEMENDIAN);
+  v_out8(iob+MEMENDIAN, MEMENDIAN_NO);
+
+  ErrorF("Checking presence of csucode @ 0x%x + 0x800\n",
+	 pRendition->board.vmem_base);
+
+  if (0x800 != pRendition->board.csucode_base)
+    ErrorF("pRendition->board.csucode_base == 0x%x\n",
+	   pRendition->board.csucode_base);
+
+  /* compare word by word */
+  vmb=pRendition->board.vmem_base;
+  offset=pRendition->board.csucode_base;
+  for (c=0; c<sizeof(csrisc)/sizeof(vu32); c++, offset+=sizeof(vu32))
+    if (csrisc[c] != v_read_memory32(vmb, offset)) {
+      ErrorF("csucode mismatch in word %02d: 0x%08x should be 0x%08x\n",
+	     c,
+	     v_read_memory32(vmb, offset),
+	     csrisc[c]);
+      mismatches++;
+    }
+  ErrorF("Encountered %d out of %d possible mismatches\n",
+	 mismatches,
+	 sizeof(csrisc)/sizeof(vu32));
+
+  v_out8(iob+MEMENDIAN, memend);
+}
 
 
 /*

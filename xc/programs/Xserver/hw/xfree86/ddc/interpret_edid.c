@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/ddc/interpret_edid.c,v 1.3 1999/01/31 14:07:12 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/ddc/interpret_edid.c,v 1.5 1999/12/03 19:17:26 eich Exp $ */
 
 /* interpret_edid.c: interpret a primary EDID block
  * 
@@ -25,12 +25,13 @@ static void get_whitepoint_section(Uchar *, struct whitePoints *);
 static void get_detailed_timing_section(Uchar*, struct 	detailed_timings *);
 
 xf86MonPtr
-InterpretEDID(Uchar *block)
+xf86InterpretEDID(Uchar *block)
 {
     xf86MonPtr m;
 
     if (!block) return NULL;
     if (! (m = xnfcalloc(sizeof(xf86Monitor),1))) return NULL;
+    m->rawData = block;
     get_vendor_section(SECTION(VENDOR_SECTION,block),&m->vendor);
     get_version_section(SECTION(VERSION_SECTION,block),&m->ver);
     get_display_section(SECTION(DISPLAY_SECTION,block),&m->features);

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/Xext/panoramiXstubs.c,v 3.6 1999/06/27 16:56:07 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/Xext/panoramiXstubs.c,v 3.9 1999/12/13 02:12:44 robin Exp $ */
 /*
  * HISTORY
  * Log
@@ -18,12 +18,12 @@ typedef int Bool;
 
 void *panoramiXdataPtr = 0;
 
-void PanoramiXConsolidate()
+void PanoramiXConsolidate(void)
 {
 	/* Not supported with Xnest */ 
 }
 
-Bool PanoramiXCreateConnectionBlock()
+Bool PanoramiXCreateConnectionBlock(void)
 {
 	/* Not supported with Xnest */ 
 	return 0;
@@ -39,12 +39,12 @@ void* PanoramiXPmapRoot = 0;
 
 int PanoramiXNumScreens = 0;
 
-void PanoramiXExtensionInit()
+void PanoramiXExtensionInit(void)
 {
 	/* Not supported with Xnest */ 
 }
 
-Bool PanoramiXCreateScreenRegion()
+Bool PanoramiXCreateScreenRegion(void)
 {
 	/* Not supported with Xnest */
 	return 0;
@@ -57,3 +57,10 @@ Bool PanoramiXGCRootFreeable = 0;
 Bool PanoramiXCmapRootFreeable = 0;
 Bool PanoramiXPmapRootFreeable = 0;
 
+int PanoramiXPixWidth = 0;
+int PanoramiXPixHeight = 0;
+
+void XineramaGetImageData(void)
+{
+	/* Not supported with Xnest */ 
+}

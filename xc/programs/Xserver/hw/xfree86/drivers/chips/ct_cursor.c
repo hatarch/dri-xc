@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/chips/ct_cursor.c,v 1.17 1998/12/20 11:57:42 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/chips/ct_cursor.c,v 1.18 1999/12/03 19:17:27 eich Exp $ */
 
 /*
  * Copyright 1994  The XFree86 Project
@@ -80,7 +80,8 @@ CHIPSShowCursor(ScrnInfoPtr pScrn)
 	    outw(DR(0x8), 0x21);
 	} else {
 	    HW_DEBUG(DR(8));
-	    MMIOmemw(MR(8)) = 0x21;
+	    /*  Used to be: MMIOmemw(MR(8)) = 0x21; */
+	    MMIOmeml(MR(8)) = 0x21;
 	}
     }
     cPtr->HWCursorShown = TRUE;
@@ -104,7 +105,8 @@ CHIPSHideCursor(ScrnInfoPtr pScrn)
 	    outw(DR(0x8), 0x20);
 	} else {
 	    HW_DEBUG(DR(0x8));
-	    MMIOmemw(DR(0x8)) = 0x20;
+	    /* Used to be: MMIOmemw(DR(0x8)) = 0x20; */
+	    MMIOmeml(DR(0x8)) = 0x20;
 	}
     }
     cPtr->HWCursorShown = FALSE;

@@ -25,7 +25,7 @@
  *
  */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/SuperProbe/SigmaDesigns.c,v 3.2 1999/03/14 03:21:45 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/SuperProbe/SigmaDesigns.c,v 3.3 1999/11/19 13:54:17 hohndel Exp $ */
 
 #include "Probe.h"
 
@@ -55,7 +55,7 @@ int *Chipset;
 	if (!NoPCI)
 	{
 	    while ((pcrp = pci_devp[i]) != (struct pci_config_reg *)NULL) {
-		if (pcrp->_vendor == PCI_VENDOR_SIGMADESIGNS)
+		if (pcrp->_vendor == PCI_VENDOR_SIGMADESIGNS && pcrp->_status_command & 7)
 		{
 			switch (pcrp->_device)
 			{

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/SuperProbe/Cirrus.c,v 3.14 1999/03/14 03:21:40 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/SuperProbe/Cirrus.c,v 3.15 1999/11/19 13:54:13 hohndel Exp $ */
 /*
  * (c) Copyright 1993,1994 by David Wexelblat <dwex@xfree86.org>
  *
@@ -110,7 +110,7 @@ int Class;
 	{
 	    i = 0;
 	    while ((pcrp = pci_devp[i]) != (struct pci_config_reg *)NULL) {
-		if (pcrp->_vendor == PCI_VENDOR_CIRRUS)
+		if (pcrp->_vendor == PCI_VENDOR_CIRRUS && pcrp->_status_command & 7)
 		{
 			switch (pcrp->_device)
 			{

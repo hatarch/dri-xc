@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/SuperProbe/S3.c,v 3.23 1999/06/06 08:48:44 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/SuperProbe/S3.c,v 3.26 1999/11/19 14:46:51 hohndel Exp $ */
 /*
  * (c) Copyright 1993,1994 by David Wexelblat <dwex@xfree86.org>
  *
@@ -56,7 +56,7 @@ int *Chipset;
 	if (!NoPCI)
 	{
 	    while ((pcrp = pci_devp[i]) != (struct pci_config_reg *)NULL) {
-		if (pcrp->_vendor == PCI_VENDOR_S3)
+		if (pcrp->_vendor == PCI_VENDOR_S3 && pcrp->_status_command & 7)
 		{ 
 		        Ports[0] = CRTC_IDX;
 			Ports[1] = CRTC_REG;
@@ -174,6 +174,10 @@ int *Chipset;
 			        PCIProbed = TRUE;
 				*Chipset = CHIP_S3_Trio3D;
 				break;
+			case PCI_CHIP_TRIO3D_2X:
+			        PCIProbed = TRUE;
+				*Chipset = CHIP_S3_Trio3D_2X;
+				break;
 			case PCI_CHIP_SAVAGE3D:
 			        PCIProbed = TRUE;
 				*Chipset = CHIP_S3_Savage3D;
@@ -181,6 +185,14 @@ int *Chipset;
 			case PCI_CHIP_SAVAGE3D_M:
 			        PCIProbed = TRUE;
 				*Chipset = CHIP_S3_Savage3D_M;
+				break;
+			case PCI_CHIP_SAVAGE4:
+			        PCIProbed = TRUE;
+				*Chipset = CHIP_S3_Savage4;
+				break;
+			case PCI_CHIP_SAVAGE2000:
+			        PCIProbed = TRUE;
+				*Chipset = CHIP_S3_Savage2000;
 				break;
 #if 0  /* use port probing then... */
 			default:
@@ -395,6 +407,27 @@ int *Chipset;
 			   case PCI_CHIP_ViRGE_MXP:
 			      *Chipset = CHIP_S3_ViRGE_MXP;
 			      break;
+			   case PCI_CHIP_TRIO3D_B:
+			      *Chipset = CHIP_S3_Trio3D_B;
+			      break;
+                           case PCI_CHIP_TRIO3D:
+                              *Chipset = CHIP_S3_Trio3D;
+			      break;
+                           case PCI_CHIP_TRIO3D_2X:
+                              *Chipset = CHIP_S3_Trio3D_2X;
+			      break;
+                           case PCI_CHIP_SAVAGE3D:
+                              *Chipset = CHIP_S3_Savage3D;
+			      break;
+                           case PCI_CHIP_SAVAGE3D_M:
+                              *Chipset = CHIP_S3_Savage3D_M;
+			      break;
+                           case PCI_CHIP_SAVAGE4:
+                              *Chipset = CHIP_S3_Savage4;
+			      break;
+                           case PCI_CHIP_SAVAGE2000:
+                              *Chipset = CHIP_S3_Savage2000;
+			      break;
 			   default:
 			     Chip_data = rev;
 			     Chip_data = (Chip_data << 16) | chip_id;
@@ -402,27 +435,6 @@ int *Chipset;
 			     *Chipset = CHIP_S3_UNKNOWN;
 			   }
 			   break;
-			case 0xE1: {
-                           int chip_id, chip_rev;
-                           chip_id  = rdinx(CRTC_IDX, 0x2d) << 8;
-                           chip_id |= rdinx(CRTC_IDX, 0x2e);
-                           chip_rev = rdinx(CRTC_IDX, 0x2f);
-                           if (chip_id == PCI_CHIP_TRIO3D_B)
-                              *Chipset = CHIP_S3_Trio3D_B;
-                           else if (chip_id == PCI_CHIP_TRIO3D)
-                              *Chipset = CHIP_S3_Trio3D;
-                           else if (chip_id == PCI_CHIP_SAVAGE3D)
-                              *Chipset = CHIP_S3_Savage3D;
-                           else if (chip_id == PCI_CHIP_SAVAGE3D_M)
-                              *Chipset = CHIP_S3_Savage3D_M;
-                           else {
-                              Chip_data = rev;
-                              Chip_data = (Chip_data << 16) | chip_id;
-                              Chip_data = (Chip_data <<  8) | chip_rev;
-                              *Chipset = CHIP_S3_UNKNOWN;
-                              }
-                           }
-                           break;
 			}
 			default:
 				Chip_data = rev;
@@ -503,6 +515,40 @@ int Chipset;
 			      Mem = 2 * 1024;
 			      break;
 			   }
+			}
+			else if (Chipset == CHIP_S3_Trio3D_2X)
+			{
+			   switch((config & 0xE0) >> 5)
+			   {
+			   case 0:
+			      Mem = 8 * 1024;
+			      break;
+			   case 1:  /* 32 bit interface -- yuck */
+			   case 2:
+			      Mem = 4 * 1024;
+			      break;
+			   case 6:
+			      Mem = 2 * 1024;
+			      break;
+			   }
+			}
+			else if (Chipset == CHIP_S3_Savage3D || Chipset == CHIP_S3_Savage3D_M)
+			{  
+			  int memsize[] = { 8, 4, 4, 2};
+			  int sel = (config & 0xC0) >> 6;
+			  Mem = memsize[sel] * 1024;
+			}
+			else if (Chipset == CHIP_S3_Savage4)
+			{  
+			  int memsize[] = { 2, 4, 8, 12, 16, 32, 0, 32 };
+			  int sel = (config & 0xE0) >> 5;
+			  Mem = memsize[sel] * 1024;
+			}
+			else if (Chipset == CHIP_S3_Savage2000)
+			{  
+			  int memsize[] = { 2, 4, 8, 12, 16, 32, 64, 32 };
+			  int sel = (config & 0xE0) >> 5;
+			  Mem = memsize[sel] * 1024;
 			}
 			else if (Chipset == CHIP_S3_ViRGE_VX)
 			{

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bus/Pci.h,v 1.6 1999/03/28 15:32:56 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bus/Pci.h,v 1.7 1999/12/03 19:17:39 eich Exp $ */
 /*
  * Copyright 1998 by Concurrent Computer Corporation
  *
@@ -214,7 +214,6 @@ extern int    pciFuncNum;
 extern PCITAG pciDeviceTag;
 
 extern pciBusInfo_t  *pciBusInfo[];
-extern int            pciNumBuses;
 
 extern pciBusFuncs_t pciNOOPFuncs;
 

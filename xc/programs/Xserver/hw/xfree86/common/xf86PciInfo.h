@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86PciInfo.h,v 1.39 1999/08/29 12:42:55 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86PciInfo.h,v 1.46 1999/12/27 00:16:07 robin Exp $ */
 /*
  * PCI Probe
  *
@@ -169,17 +169,34 @@
 #define PCI_CHIP_MACH64GB	0x4742
 #define PCI_CHIP_MACH64GD	0x4744
 #define PCI_CHIP_MACH64GI	0x4749
+#define PCI_CHIP_MACH64GL	0x474C
+#define PCI_CHIP_MACH64GM	0x474D
+#define PCI_CHIP_MACH64GN	0x474E
+#define PCI_CHIP_MACH64GO	0x474F
 #define PCI_CHIP_MACH64GP	0x4750
 #define PCI_CHIP_MACH64GQ	0x4751
+#define PCI_CHIP_MACH64GR	0x4752
+#define PCI_CHIP_MACH64GS	0x4753
 #define PCI_CHIP_MACH64GT	0x4754
 #define PCI_CHIP_MACH64GU	0x4755
+#define PCI_CHIP_MACH64GV	0x4756
+#define PCI_CHIP_MACH64GW	0x4757
 #define PCI_CHIP_MACH64GX	0x4758
 #define PCI_CHIP_MACH64GZ	0x475A
 #define PCI_CHIP_MACH64LB	0x4C42
 #define PCI_CHIP_MACH64LD	0x4C44
 #define PCI_CHIP_MACH64LG	0x4C47
 #define PCI_CHIP_MACH64LI	0x4C49
+#define PCI_CHIP_MACH64LM	0x4C4D
+#define PCI_CHIP_MACH64LN	0x4C4E
 #define PCI_CHIP_MACH64LP	0x4C50
+#define PCI_CHIP_MACH64LR	0x4C52
+#define PCI_CHIP_MACH64LS	0x4C53
+#define PCI_CHIP_RAGE128RE	0x5245
+#define PCI_CHIP_RAGE128RF	0x5246
+#define PCI_CHIP_RAGE128RK	0x524B
+#define PCI_CHIP_RAGE128RL	0x524C
+#define PCI_CHIP_RAGE128PF      0x5046
 #define PCI_CHIP_MACH64VT	0x5654
 #define PCI_CHIP_MACH64VU	0x5655
 #define PCI_CHIP_MACH64VV	0x5656
@@ -404,6 +421,9 @@
 #define PCI_CHIP_VTNT2		0x002C
 #define PCI_CHIP_UVTNT2		0x002D
 #define PCI_CHIP_ITNT2		0x00A0
+#define PCI_CHIP_GEFORCE256     0x0100
+#define PCI_CHIP_GEFORCEDDR     0x0101
+#define PCI_CHIP_QUADRO         0x0103
 
 /* NVIDIA & SGS */
 #define PCI_CHIP_RIVA128	0x0018
@@ -412,6 +432,7 @@
 #define PCI_CHIP_AP6410		0x3210
 #define PCI_CHIP_AP6422		0x6422
 #define PCI_CHIP_AT24		0x6424
+#define PCI_CHIP_AT3D		0x643D
 
 /* 3Dfx Interactive */
 #define PCI_CHIP_VOODOO_GRAPHICS 0x0001
@@ -450,10 +471,13 @@
 #define PCI_CHIP_TRIO64V2_DXGX	0x8901
 #define PCI_CHIP_PLATO_PX	0x8902
 #define PCI_CHIP_Trio3D		0x8904
+#define PCI_CHIP_Trio3D_2X	0x8A13
 #define PCI_CHIP_VIRGE_DXGX	0x8A01
 #define PCI_CHIP_VIRGE_GX2	0x8A10
 #define PCI_CHIP_Savage3D	0x8A20
 #define PCI_CHIP_Savage3D_MV	0x8A21
+#define PCI_CHIP_Savage4	0x8A22
+#define PCI_CHIP_Savage2000	0x9102
 #define PCI_CHIP_VIRGE_MX	0x8C01
 #define PCI_CHIP_VIRGE_MXPLUS	0x8C01
 #define PCI_CHIP_VIRGE_MXP	0x8C03
@@ -647,17 +671,34 @@ pciVendorDeviceInfo xf86PCIVendorInfoData[] = {
 				{PCI_CHIP_MACH64GB,	"Mach64 GB"},
 				{PCI_CHIP_MACH64GD,	"Mach64 GD"},
 				{PCI_CHIP_MACH64GI,	"Mach64 GI"},
+				{PCI_CHIP_MACH64GL,	"Mach64 GL"},
+				{PCI_CHIP_MACH64GM,	"Mach64 GM"},
+				{PCI_CHIP_MACH64GN,	"Mach64 GN"},
+				{PCI_CHIP_MACH64GO,	"Mach64 GO"},
 				{PCI_CHIP_MACH64GP,	"Mach64 GP"},
 				{PCI_CHIP_MACH64GQ,	"Mach64 GQ"},
+				{PCI_CHIP_MACH64GR,	"Mach64 GR"},
+				{PCI_CHIP_MACH64GS,	"Mach64 GS"},
 				{PCI_CHIP_MACH64GT,	"Mach64 GT"},
-				{PCI_CHIP_MACH64GU,	"Mach64 GT"},
+				{PCI_CHIP_MACH64GU,	"Mach64 GU"},
+				{PCI_CHIP_MACH64GV,	"Mach64 GV"},
+				{PCI_CHIP_MACH64GW,	"Mach64 GW"},
 				{PCI_CHIP_MACH64GX,	"Mach64 GX"},
 				{PCI_CHIP_MACH64GZ,	"Mach64 GZ"},
 				{PCI_CHIP_MACH64LB,	"Mach64 LB"},
 				{PCI_CHIP_MACH64LD,	"Mach64 LD"},
 				{PCI_CHIP_MACH64LG,	"Mach64 LG"},
 				{PCI_CHIP_MACH64LI,	"Mach64 LI"},
+				{PCI_CHIP_MACH64LM,	"Mach64 LM"},
+				{PCI_CHIP_MACH64LN,	"Mach64 LN"},
 				{PCI_CHIP_MACH64LP,	"Mach64 LP"},
+				{PCI_CHIP_MACH64LR,	"Mach64 LR"},
+				{PCI_CHIP_MACH64LS,	"Mach64 LS"},
+				{PCI_CHIP_RAGE128RE,	"Rage 128 RE"},
+				{PCI_CHIP_RAGE128RF,	"Rage 128 RF"},
+				{PCI_CHIP_RAGE128RK,	"Rage 128 RK"},
+				{PCI_CHIP_RAGE128RL,	"Rage 128 RL"},
+				{PCI_CHIP_RAGE128PF,    "Rage 128 Pro PF"},
 				{PCI_CHIP_MACH64VT,	"Mach64 VT"},
 				{PCI_CHIP_MACH64VU,	"Mach64 VU"},
 				{PCI_CHIP_MACH64VV,	"Mach64 VV"},
@@ -1031,6 +1072,9 @@ pciVendorDeviceInfo xf86PCIVendorInfoData[] = {
 				{PCI_CHIP_VTNT2,	"Riva Vanta"},
 				{PCI_CHIP_UVTNT2,	"Riva Ultra 64"},
 				{PCI_CHIP_ITNT2,	"Riva Integrated"},
+				{PCI_CHIP_GEFORCE256,	"GeForce 256"},
+				{PCI_CHIP_GEFORCEDDR,	"GeForce DDR"},
+				{PCI_CHIP_QUADRO,	"Quadro"},
 				{0x0000,		NULL}}},
 #ifdef VENDOR_INCLUDE_NONVIDEO
     {PCI_VENDOR_IMS, {
@@ -1116,7 +1160,7 @@ pciVendorDeviceInfo xf86PCIVendorInfoData[] = {
 #endif
     {PCI_VENDOR_RENDITION,	{
 				{PCI_CHIP_V1000,	"Verite 1000"},
-				{PCI_CHIP_V2x00,	"Verite 2x00"},
+				{PCI_CHIP_V2x00,	"Verite 2100/2200"},
 				{0x0000,		NULL}}},
 #ifdef VENDOR_INCLUDE_NONVIDEO
     {PCI_VENDOR_TOSHIBA, {
@@ -1137,6 +1181,7 @@ pciVendorDeviceInfo xf86PCIVendorInfoData[] = {
 				{PCI_CHIP_VOODOO_GRAPHICS, "Voodoo Graphics"},
 				{PCI_CHIP_VOODOO2, 	"Voodoo2"},
 				{PCI_CHIP_BANSHEE, 	"Banshee"},
+				{PCI_CHIP_VOODOO3, 	"Voodoo3"},
 				{0x0000,		NULL}}},
     {PCI_VENDOR_SIGMADESIGNS, {
                                 {0x6401, "REALmagic64/GX (SD 6425)" },
@@ -1186,11 +1231,14 @@ pciVendorDeviceInfo xf86PCIVendorInfoData[] = {
 				{PCI_CHIP_TRIO64V2_DXGX,"Trio64V2/DX or /GX"},
 				{PCI_CHIP_PLATO_PX,	"PLATO/PX"},
 				{PCI_CHIP_Trio3D,	"Trio3D"},
+				{PCI_CHIP_Trio3D_2X,	"Trio3D/2X"},
 				{PCI_CHIP_VIRGE_VX,	"ViRGE/VX"},
 				{PCI_CHIP_VIRGE_DXGX,	"ViRGE/DX or /GX"},
 				{PCI_CHIP_VIRGE_GX2,	"ViRGE/GX2"},
 				{PCI_CHIP_Savage3D,	"Savage3D (86E391)"},
 				{PCI_CHIP_Savage3D_MV,	"Savage3D+MacroVision (86E390)"},
+				{PCI_CHIP_Savage4,	"Savage4"},
+				{PCI_CHIP_Savage2000,	"Savage2000"},
 				{PCI_CHIP_VIRGE_MX,	"ViRGE/MX"},
 				{PCI_CHIP_VIRGE_MXPLUS,	"ViRGE/MX+"},
 				{PCI_CHIP_VIRGE_MXP,	"ViRGE/MX+MV"},
@@ -1317,14 +1365,7 @@ pciVendorCardInfo xf86PCICardInfoData[] = {
                         { 0x7881, "AHA-2940U/UW SCSI", NF },
                         { 0x0000, (char *)NULL, NF } } },
 #endif
-        { PCI_VENDOR_ATI, {
-                        { 0x4750, "XPERT XL", NF },
-                        { 0x4755, "Mach64-GT-B+DVD", NF },
-                        { 0x0084, "Xpert'98", NF },
-                        { 0x4d55, "264GT3 (Rage3D III)", NF },
-                        { 0x0088, "Mach64 (SuSE Econ)", NF },
-                        { 0x4c42, "XPERT LCD", NF },
-                        { 0x0000, (char *)NULL, NF } } },
+	/* ATI card info deleted;  unmaintainable */
 #ifdef VENDOR_INCLUDE_NONVIDEO
 #ifdef INCLUDE_EMPTY_LISTS
 	{ PCI_VENDOR_COMPAQ, {

@@ -43,7 +43,7 @@ SOFTWARE.
 
 ******************************************************************/
 
-/* $XFree86: xc/lib/Xaw/Form.c,v 1.15 1999/07/19 13:36:01 dawes Exp $ */
+/* $XFree86: xc/lib/Xaw/Form.c,v 1.16 1999/11/19 13:53:26 hohndel Exp $ */
 
 #include <X11/IntrinsicP.h>
 #include <X11/StringDefs.h>
@@ -1108,11 +1108,12 @@ XawFormDoLayout(Widget w,
 	    XMoveResizeWindow(XtDisplay(nw), XtWindow(nw),
 			      XtX(nw), XtY(nw), XtWidth(nw), XtHeight(nw));
 
-	    if (form->form.deferred_resize &&
+	    if (form)
+	      if (form->form.deferred_resize &&
 		XtClass(nw)->core_class.resize != NULL) {
 		(*(XtClass(nw)->core_class.resize))(nw);
 		form->form.deferred_resize = False;
-	    }
+	      }
 	}
     }
 }

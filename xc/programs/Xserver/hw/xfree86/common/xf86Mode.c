@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Mode.c,v 1.20 1999/08/01 07:57:11 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Mode.c,v 1.25 1999/12/13 01:39:46 robin Exp $ */
 
 /*
  * Copyright (c) 1997,1998 by The XFree86 Project, Inc.
@@ -123,12 +123,15 @@ xf86ModeStatusToString(ModeStatus status)
 	return "vertical blanking too wide";
     case MODE_PANEL:
 	return "exceeds panel dimensions";
+    case MODE_INTERLACE_WIDTH:
+	return "width too large for interlaced mode";
     case MODE_BAD:
 	return "unknown reason";
     case MODE_ERROR:
 	return "internal error";
+    default:
+	return "unknown";
     }
-    return "unknown";
 }
 
 /*
@@ -169,6 +172,26 @@ xf86ShowClockRanges(ScrnInfoPtr scrp, ClockRangePtr clockRanges)
     }
 }
 
+
+/*
+ * xf86FindClockRangeForMode()    [... like the name says ...]
+ */
+static ClockRangePtr
+xf86FindClockRangeForMode(ClockRangePtr clockRanges, DisplayModePtr p)
+{
+    ClockRangePtr cp;
+
+    for (cp = clockRanges; ; cp = cp->next)
+	if (!cp ||
+	    ((p->Clock >= cp->minClock) &&
+	     (p->Clock <= cp->maxClock) &&
+	     (cp->interlaceAllowed || !(p->Flags & V_INTERLACE)) &&
+	     (cp->doubleScanAllowed ||
+	      ((p->VScan <= 1) && !(p->Flags & V_DBLSCAN)))))
+	    return cp;
+}
+
+
 /*
  * xf86HandleBuiltinMode() - handles built-in modes
  */
@@ -185,19 +208,20 @@ xf86HandleBuiltinMode(ScrnInfoPtr scrp,
     int DivFactor = 1;
     int clockIndex;
     
+    /* Reject previously rejected modes */
+    if (p->status != MODE_OK)
+	return p->status;
+
+    /* Reject previously considered modes */
+    if (p->prev)
+        return MODE_NOMODE;
+
     if ((p->type & M_T_CLOCK_C) == M_T_CLOCK_C) {
 	/* Check clock is in range */
-	for (cp = clockRanges; cp != NULL; cp = cp->next) {
-	    if ((cp->minClock <= p->Clock) &&
-		(cp->maxClock >= p->Clock) &&
-		(cp->interlaceAllowed ||
-		 !(p->Flags & V_INTERLACE)) &&
-		(cp->doubleScanAllowed ||
-		 ((!(p->Flags & V_DBLSCAN)) && (p->VScan <= 1))))
-		break;
-	}
+	cp = xf86FindClockRangeForMode(clockRanges, p);
 	if (cp == NULL){
 	    modep->type = p->type;
+	    p->status = MODE_CLOCK_RANGE;
 	    return MODE_CLOCK_RANGE;
 	}
 	DivFactor = cp->ClockDivFactor;
@@ -233,29 +257,37 @@ xf86HandleBuiltinMode(ScrnInfoPtr scrp,
 	}
 	modep->PrivFlags = p->PrivFlags;
     }
-    modep->type = p->type;
-    modep->HDisplay  = p->HDisplay;
-    modep->HSyncStart = p->HSyncStart;
-    modep->HSyncEnd = p->HSyncEnd;
-    modep->HTotal = p->HTotal;
-    modep->HSkew = p->HSkew;
-    modep->VDisplay	= p->VDisplay;
-    modep->VSyncStart = p->VSyncStart;
-    modep->VSyncEnd	= p->VSyncEnd;
-    modep->VTotal = p->VTotal;
-    modep->VScan = p->VScan;
-    modep->Flags = p->Flags | extraFlags;
-    modep->CrtcHDisplay = p->CrtcHDisplay;
-    modep->CrtcHSyncStart = p->CrtcHSyncStart;
-    modep->CrtcHSyncEnd = p->CrtcHSyncEnd;
-    modep->CrtcHTotal = p->CrtcHTotal;
-    modep->CrtcHSkew = p->CrtcHSkew;
-    modep->CrtcVDisplay = p->CrtcVDisplay;
-    modep->CrtcVSyncStart = p->CrtcVSyncStart;
-    modep->CrtcVSyncEnd = p->CrtcVSyncEnd;
-    modep->CrtcVTotal = p->CrtcVTotal;
-    modep->CrtcHAdjusted = p->CrtcHAdjusted;
-    modep->CrtcVAdjusted = p->CrtcVAdjusted;
+    modep->type            = p->type;
+    modep->HDisplay        = p->HDisplay;
+    modep->HSyncStart      = p->HSyncStart;
+    modep->HSyncEnd        = p->HSyncEnd;
+    modep->HTotal          = p->HTotal;
+    modep->HSkew           = p->HSkew;
+    modep->VDisplay        = p->VDisplay;
+    modep->VSyncStart      = p->VSyncStart;
+    modep->VSyncEnd        = p->VSyncEnd;
+    modep->VTotal          = p->VTotal;
+    modep->VScan           = p->VScan;
+    modep->Flags           = p->Flags | extraFlags;
+    modep->CrtcHDisplay    = p->CrtcHDisplay;
+    modep->CrtcHBlankStart = p->CrtcHBlankStart;
+    modep->CrtcHSyncStart  = p->CrtcHSyncStart;
+    modep->CrtcHSyncEnd    = p->CrtcHSyncEnd;
+    modep->CrtcHBlankEnd   = p->CrtcHBlankEnd;
+    modep->CrtcHTotal      = p->CrtcHTotal;
+    modep->CrtcHSkew       = p->CrtcHSkew;
+    modep->CrtcVDisplay    = p->CrtcVDisplay;
+    modep->CrtcVBlankStart = p->CrtcVBlankStart;
+    modep->CrtcVSyncStart  = p->CrtcVSyncStart;
+    modep->CrtcVSyncEnd    = p->CrtcVSyncEnd;
+    modep->CrtcVBlankEnd   = p->CrtcVBlankEnd;
+    modep->CrtcVTotal      = p->CrtcVTotal;
+    modep->CrtcHAdjusted   = p->CrtcHAdjusted;
+    modep->CrtcVAdjusted   = p->CrtcVAdjusted;
+    modep->HSync           = p->HSync;
+    modep->VRefresh        = p->VRefresh;
+
+    p->prev = modep;
     
     return MODE_OK;
 }
@@ -266,8 +298,7 @@ xf86HandleBuiltinMode(ScrnInfoPtr scrp,
  * This function returns a mode from the given list which matches the
  * given name.  When multiple modes with the same name are available,
  * the method of picking the matching mode is determined by the
- * strategy selected.  There is an implicit assumption in this that modes
- * with the same name are of the same size.
+ * strategy selected.
  *
  * This function takes the following parameters:
  *    scrp         ScrnInfoPtr
@@ -339,21 +370,26 @@ xf86LookupMode(ScrnInfoPtr scrp, DisplayModePtr modep,
 	    if (p->type & M_T_BUILTIN) 
 		return xf86HandleBuiltinMode(scrp, p,modep, clockRanges,
 					     allowDiv2);
-		
-	    /* Check clock is in range */
-	    for (cp = clockRanges; cp != NULL; cp = cp->next) {
-		if ((cp->minClock <= p->Clock) &&
-		    (cp->maxClock >= p->Clock) &&
-		    (cp->interlaceAllowed || !(p->Flags & V_INTERLACE)) &&
-		    (cp->doubleScanAllowed ||
-		     ((!(p->Flags & V_DBLSCAN)) && (p->VScan <= 1))))
-		    break;
+
+	    /* Skip over previously rejected modes */
+	    if (p->status != MODE_OK) {
+		if (!found)
+		    status = p->status;
+		continue;
 	    }
+		
+	    /* Skip over previously considered modes */
+	    if (p->prev)
+		continue;
+
+	    /* Check clock is in range */
+	    cp = xf86FindClockRangeForMode(clockRanges, p);
 	    if (cp == NULL) {
 		/*
 		 * XXX Could do more here to provide a more detailed
 		 * reason for not finding a mode.
 		 */
+		p->status = MODE_CLOCK_RANGE;
 		if (!found)
 		    status = MODE_CLOCK_RANGE;
 		continue;
@@ -372,25 +408,28 @@ xf86LookupMode(ScrnInfoPtr scrp, DisplayModePtr modep,
 		    MulFactor = cp->ClockMulFactor;
 		    ModePrivFlags = cp->PrivFlags;
 		    break;
-		} else {
+		}
+		if (p->VRefresh > 0.0)
+		    refresh = p->VRefresh;
+		else {
 		    refresh = p->Clock * 1000.0 / p->HTotal / p->VTotal;
-		    if (p->Flags & V_INTERLACE) {
+		    if (p->Flags & V_INTERLACE)
 			refresh *= 2.0;
-			refresh /= INTERLACE_REFRESH_WEIGHT;
-		    }
 		    if (p->Flags & V_DBLSCAN)
 			refresh /= 2.0;
 		    if (p->VScan > 1)
 			refresh /= p->VScan;
-		    if (refresh > bestRefresh) {
-			bestMode = p;
-			DivFactor = cp->ClockDivFactor;
-			MulFactor = cp->ClockMulFactor;
-			ModePrivFlags = cp->PrivFlags;
-			bestRefresh = refresh;
-		    }
-		    continue;
 		}
+		if (p->Flags & V_INTERLACE)
+		    refresh /= INTERLACE_REFRESH_WEIGHT;
+		if (refresh > bestRefresh) {
+		    bestMode = p;
+		    DivFactor = cp->ClockDivFactor;
+		    MulFactor = cp->ClockMulFactor;
+		    ModePrivFlags = cp->PrivFlags;
+		    bestRefresh = refresh;
+		}
+		continue;
 	    }
 
 	    /*
@@ -411,38 +450,27 @@ xf86LookupMode(ScrnInfoPtr scrp, DisplayModePtr modep,
 		gap = abs(p->Clock -
 		    ((scrp->clock[i] * cp->ClockDivFactor) / cp->ClockMulFactor));
 	    if (gap > minimumGap) {
+		p->status = MODE_NOCLOCK;
 		if (!found)
 		    status = MODE_NOCLOCK;
 		continue;
-	    } else {
-		found = TRUE;
 	    }
+	    found = TRUE;
 
-	    /*
-	     * If strategy is neither LOOKUP_BEST_REFRESH or
-	     * LOOKUP_CLOSEST_CLOCK the required mode has been found.
-	     */
-	    if (strategy != LOOKUP_BEST_REFRESH &&
-		strategy != LOOKUP_CLOSEST_CLOCK) {
-		bestMode = p;
-		DivFactor = cp->ClockDivFactor;
-		MulFactor = cp->ClockMulFactor;
-		ModePrivFlags = cp->PrivFlags;
-		extraFlags = k;
-		clockIndex = i;
-		break;
-	    } else
-	    /* Otherwise, record the refresh or gap and continue looking */
 	    if (strategy == LOOKUP_BEST_REFRESH) {
-		refresh = p->Clock * 1000.0 / p->HTotal / p->VTotal;
-		if (p->Flags & V_INTERLACE) {
-		    refresh *= 2.0;
-		    refresh /= INTERLACE_REFRESH_WEIGHT;
+		if (p->VRefresh > 0.0)
+		    refresh = p->VRefresh;
+		else {
+		    refresh = p->Clock * 1000.0 / p->HTotal / p->VTotal;
+		    if (p->Flags & V_INTERLACE)
+			refresh *= 2.0;
+		    if (p->Flags & V_DBLSCAN)
+			refresh /= 2.0;
+		    if (p->VScan > 1)
+			refresh /= p->VScan;
 		}
-		if (p->Flags & V_DBLSCAN)
-		    refresh /= 2.0;
-		if (p->VScan > 1)
-		    refresh /= p->VScan;
+		if (p->Flags & V_INTERLACE)
+		    refresh /= INTERLACE_REFRESH_WEIGHT;
 		if (refresh > bestRefresh) {
 		    bestMode = p;
 		    DivFactor = cp->ClockDivFactor;
@@ -453,7 +481,8 @@ xf86LookupMode(ScrnInfoPtr scrp, DisplayModePtr modep,
 		    bestRefresh = refresh;
 		}
 		continue;
-	    } else if (strategy == LOOKUP_CLOSEST_CLOCK) {
+	    }
+	    if (strategy == LOOKUP_CLOSEST_CLOCK) {
 		if (gap < minimumGap) {
 		    bestMode = p;
 		    DivFactor = cp->ClockDivFactor;
@@ -465,6 +494,17 @@ xf86LookupMode(ScrnInfoPtr scrp, DisplayModePtr modep,
 		}
 		continue;
 	    }
+	    /*
+	     * If strategy is neither LOOKUP_BEST_REFRESH or
+	     * LOOKUP_CLOSEST_CLOCK the required mode has been found.
+	     */
+	    bestMode = p;
+	    DivFactor = cp->ClockDivFactor;
+	    MulFactor = cp->ClockMulFactor;
+	    ModePrivFlags = cp->PrivFlags;
+	    extraFlags = k;
+	    clockIndex = i;
+	    break;
 	}
     }
     if (!found || bestMode == NULL)
@@ -498,18 +538,96 @@ xf86LookupMode(ScrnInfoPtr scrp, DisplayModePtr modep,
     modep->VScan		= bestMode->VScan;
     modep->Flags		= bestMode->Flags | extraFlags;
     modep->CrtcHDisplay		= bestMode->CrtcHDisplay;
+    modep->CrtcHBlankStart	= bestMode->CrtcHBlankStart;
     modep->CrtcHSyncStart	= bestMode->CrtcHSyncStart;
     modep->CrtcHSyncEnd		= bestMode->CrtcHSyncEnd;
+    modep->CrtcHBlankEnd	= bestMode->CrtcHBlankEnd;
     modep->CrtcHTotal		= bestMode->CrtcHTotal;
     modep->CrtcHSkew		= bestMode->CrtcHSkew;
     modep->CrtcVDisplay		= bestMode->CrtcVDisplay;
+    modep->CrtcVBlankStart	= bestMode->CrtcVBlankStart;
     modep->CrtcVSyncStart	= bestMode->CrtcVSyncStart;
     modep->CrtcVSyncEnd		= bestMode->CrtcVSyncEnd;
+    modep->CrtcVBlankEnd	= bestMode->CrtcVBlankEnd;
     modep->CrtcVTotal		= bestMode->CrtcVTotal;
     modep->CrtcHAdjusted	= bestMode->CrtcHAdjusted;
     modep->CrtcVAdjusted	= bestMode->CrtcVAdjusted;
+    modep->HSync		= bestMode->HSync;
+    modep->VRefresh		= bestMode->VRefresh;
+
+    bestMode->prev = modep;
 
     return MODE_OK;
+}
+
+
+/*
+ * xf86SetModeCrtc
+ *
+ * Initialises the Crtc parameters for a mode.  The initialisation includes
+ * adjustments for interlaced and double scan modes.
+ */
+static void
+xf86SetModeCrtc(DisplayModePtr p, int adjustFlags)
+{
+    if ((p == NULL) || ((p->type & M_T_CRTC_C) == M_T_BUILTIN))
+	return;
+
+    p->CrtcHDisplay             = p->HDisplay;
+    p->CrtcHSyncStart           = p->HSyncStart;
+    p->CrtcHSyncEnd             = p->HSyncEnd;
+    p->CrtcHTotal               = p->HTotal;
+    p->CrtcHSkew                = p->HSkew;
+    p->CrtcVDisplay             = p->VDisplay;
+    p->CrtcVSyncStart           = p->VSyncStart;
+    p->CrtcVSyncEnd             = p->VSyncEnd;
+    p->CrtcVTotal               = p->VTotal;
+    if ((p->Flags & V_INTERLACE) && (adjustFlags & INTERLACE_HALVE_V))
+    {
+        p->CrtcVDisplay         /= 2;
+        p->CrtcVSyncStart       /= 2;
+        p->CrtcVSyncEnd         /= 2;
+        p->CrtcVTotal           /= 2;
+    }
+    if (p->Flags & V_DBLSCAN) {
+        p->CrtcVDisplay         *= 2;
+        p->CrtcVSyncStart       *= 2;
+        p->CrtcVSyncEnd         *= 2;
+        p->CrtcVTotal           *= 2;
+    }
+    if (p->VScan > 1) {
+        p->CrtcVDisplay         *= p->VScan;
+        p->CrtcVSyncStart       *= p->VScan;
+        p->CrtcVSyncEnd         *= p->VScan;
+        p->CrtcVTotal           *= p->VScan;
+    }
+    p->CrtcHAdjusted = FALSE;
+    p->CrtcVAdjusted = FALSE;
+
+    /*
+     * XXX
+     *
+     * The following is taken from VGA, but applies to other cores as well.
+     */
+    p->CrtcVBlankStart = min(p->CrtcVSyncStart, p->CrtcVDisplay);
+    p->CrtcVBlankEnd = max(p->CrtcVSyncEnd, p->CrtcVTotal);
+    if ((p->CrtcVBlankEnd - p->CrtcVBlankStart) >= 127) {
+        /* 
+         * V Blanking size must be < 127.
+         * Moving blank start forward is safer than moving blank end
+         * back, since monitors clamp just AFTER the sync pulse (or in
+         * the sync pulse), but never before.
+         */
+        p->CrtcVBlankStart = p->CrtcVBlankEnd - 127;
+    }
+    p->CrtcHBlankStart = min(p->CrtcHSyncStart, p->CrtcHDisplay);
+    p->CrtcHBlankEnd = max(p->CrtcHSyncEnd, p->CrtcHTotal);
+    if ((p->CrtcHBlankEnd - p->CrtcHBlankStart) >= 63 * 8) {
+        /*
+         * H Blanking size must be < 63*8. Same remark as above.
+         */
+        p->CrtcHBlankStart = p->CrtcHBlankEnd - 63 * 8;
+    }
 }
 
 /*
@@ -518,7 +636,6 @@ xf86LookupMode(ScrnInfoPtr scrp, DisplayModePtr modep,
  * This function takes a mode and monitor description, and determines
  * if the mode is valid for the monitor.
  */
-
 ModeStatus
 xf86CheckModeForMonitor(DisplayModePtr mode, MonPtr monitor)
 {
@@ -540,33 +657,37 @@ xf86CheckModeForMonitor(DisplayModePtr mode, MonPtr monitor)
 	mode->VSyncStart >= mode->VSyncEnd || mode->VSyncEnd >= mode->VTotal)
 	return MODE_V_ILLEGAL;
 
-    /* Check hsync against the allowed ranges */
-    hsync = (float)mode->Clock / (float)mode->HTotal;
-    for (i = 0; i < monitor->nHsync; i++)
-	if ((hsync > monitor->hsync[i].lo * (1.0 - SYNC_TOLERANCE)) &&
-	    (hsync < monitor->hsync[i].hi * (1.0 + SYNC_TOLERANCE)))
-	    break;
+    if (monitor->nHsync > 0) {
+	/* Check hsync against the allowed ranges */
+	hsync = (float)mode->Clock / (float)mode->HTotal;
+	for (i = 0; i < monitor->nHsync; i++)
+	    if ((hsync > monitor->hsync[i].lo * (1.0 - SYNC_TOLERANCE)) &&
+		(hsync < monitor->hsync[i].hi * (1.0 + SYNC_TOLERANCE)))
+		break;
 
-    /* Now see whether we ran out of sync ranges without finding a match */
-    if (i == monitor->nHsync)
-	return MODE_HSYNC;
+	/* Now see whether we ran out of sync ranges without finding a match */
+	if (i == monitor->nHsync)
+	    return MODE_HSYNC;
+    }
 
-    /* Check vrefresh against the allowed ranges */
-    vrefresh = mode->Clock * 1000.0 / (mode->HTotal * mode->VTotal);
-    if (mode->Flags & V_INTERLACE)
-	vrefresh *= 2.0;
-    if (mode->Flags & V_DBLSCAN)
-	vrefresh /= 2.0;
-    if (mode->VScan > 1)
-	vrefresh /= (float)(mode->VScan);
-    for (i = 0; i < monitor->nVrefresh; i++)
-	if ((vrefresh > monitor->vrefresh[i].lo * (1.0 - SYNC_TOLERANCE)) &&
-	    (vrefresh < monitor->vrefresh[i].hi * (1.0 + SYNC_TOLERANCE)))
-	    break;
+    if (monitor->nVrefresh > 0) {
+	/* Check vrefresh against the allowed ranges */
+	vrefresh = mode->Clock * 1000.0 / (mode->HTotal * mode->VTotal);
+	if (mode->Flags & V_INTERLACE)
+	    vrefresh *= 2.0;
+	if (mode->Flags & V_DBLSCAN)
+	    vrefresh /= 2.0;
+	if (mode->VScan > 1)
+	    vrefresh /= (float)(mode->VScan);
+	for (i = 0; i < monitor->nVrefresh; i++)
+	    if ((vrefresh > monitor->vrefresh[i].lo * (1.0 - SYNC_TOLERANCE)) &&
+		(vrefresh < monitor->vrefresh[i].hi * (1.0 + SYNC_TOLERANCE)))
+		break;
 
-    /* Now see whether we ran out of refresh ranges without finding a match */
-    if (i == monitor->nVrefresh)
-	return MODE_VSYNC;
+	/* Now see whether we ran out of refresh ranges without finding a match */
+	if (i == monitor->nVrefresh)
+	    return MODE_VSYNC;
+    }
 
     /* Force interlaced modes to have an odd VTotal */
     if (mode->Flags & V_INTERLACE)
@@ -592,6 +713,7 @@ xf86CheckModeForMonitor(DisplayModePtr mode, MonPtr monitor)
  *    virtualY     (optional) virtual height requested
  *
  * In addition, the following fields from the ScrnInfoRec are used:
+ *    monitor      pointer to structure for monitor section
  *    fbFormat     pixel format for the framebuffer
  *    videoRam     video memory size (in kB)
  *    maxHValue    maximum horizontal timing value
@@ -600,14 +722,31 @@ xf86CheckModeForMonitor(DisplayModePtr mode, MonPtr monitor)
 
 ModeStatus
 xf86InitialCheckModeForDriver(ScrnInfoPtr scrp, DisplayModePtr mode,
+			      ClockRangePtr clockRanges,
+			      LookupModeFlags strategy,
 			      int maxPitch, int virtualX, int virtualY)
 {
+    MonPtr monitor;
+    ClockRangePtr cp;
+    ModeStatus status;
+    Bool allowDiv2 = (strategy & LOOKUP_CLKDIV2) != 0;
+    int i, needDiv2;
+
     /* Sanity checks */
-    if (scrp == NULL || mode == NULL) {
+    if (!scrp || !mode || !clockRanges) {
 	ErrorF("xf86InitialCheckModeForDriver: "
 		"called with invalid parameters\n");
 	return MODE_ERROR;
     }
+
+    /* Some basic mode validity checks */
+    if (0 >= mode->HDisplay || mode->HDisplay > mode->HSyncStart ||
+	mode->HSyncStart >= mode->HSyncEnd || mode->HSyncEnd >= mode->HTotal)
+	return MODE_H_ILLEGAL;
+
+    if (0 >= mode->VDisplay || mode->VDisplay > mode->VSyncStart ||
+	mode->VSyncStart >= mode->VSyncEnd || mode->VSyncEnd >= mode->VTotal)
+	return MODE_V_ILLEGAL;
 
     if (mode->HDisplay * mode->VDisplay * scrp->fbFormat.bitsPerPixel >
         scrp->videoRam * (1024 * 8))
@@ -628,8 +767,88 @@ xf86InitialCheckModeForDriver(ScrnInfoPtr scrp, DisplayModePtr mode,
     if (scrp->maxVValue > 0 && mode->VTotal > scrp->maxVValue)
 	return MODE_BAD_VVALUE;
 
-    if (scrp->ValidMode)
-	return scrp->ValidMode(scrp->scrnIndex, mode, FALSE, 0);
+    /*
+     * The use of the DisplayModeRec's Crtc* and SynthClock elements below is
+     * provisional, in that they are later reused by the driver at mode-set
+     * time.  Here, they are temporarily enlisted to contain the mode timings
+     * as seen by the CRT or panel (rather than the CRTC).  The driver's
+     * ValidMode() is allowed to modify these so it can deal with such things
+     * as mode stretching and/or centering.  The driver should >NOT< modify the
+     * user-supplied values as these are reported back when mode validation is
+     * said and done.
+     */
+    xf86SetModeCrtc(mode, INTERLACE_HALVE_V);
+
+    cp = xf86FindClockRangeForMode(clockRanges, mode);
+    if (!cp)
+	return MODE_CLOCK_RANGE;
+
+    if (cp->ClockMulFactor < 1)
+	cp->ClockMulFactor = 1;
+    if (cp->ClockDivFactor < 1)
+	cp->ClockDivFactor = 1;
+
+    /*
+     * XXX  The effect of clock dividers and multipliers on the monitor's
+     *      pixel clock needs to be verified.
+     */
+    if (scrp->progClock) {
+	mode->SynthClock = mode->Clock;
+    } else {
+	i = xf86GetNearestClock(scrp, mode->Clock, allowDiv2,
+				cp->ClockDivFactor, cp->ClockMulFactor,
+				&needDiv2);
+	mode->SynthClock = (scrp->clock[i] * cp->ClockDivFactor) /
+			   cp->ClockMulFactor;
+	if (needDiv2 & V_CLKDIV2)
+	    mode->SynthClock /= 2;
+    }
+
+    if (scrp->ValidMode) {
+	status = (*scrp->ValidMode)(scrp->scrnIndex, mode, FALSE,
+				    MODECHECK_INITIAL);
+	if (status != MODE_OK)
+	    return status;
+    }
+
+    if (!(monitor = scrp->monitor)) {
+	ErrorF("xf86InitialCheckModeForDriver: "
+		"called with invalid monitor\n");
+	return MODE_ERROR;
+    }
+
+    mode->HSync = (float)mode->SynthClock / (float)mode->CrtcHTotal;
+    if (monitor->nHsync > 0) {
+	/* Check hsync against the allowed ranges */
+	for (i = 0; i < monitor->nHsync; i++)
+	    if ((mode->HSync > monitor->hsync[i].lo * (1.0 - SYNC_TOLERANCE)) &&
+		(mode->HSync < monitor->hsync[i].hi * (1.0 + SYNC_TOLERANCE)))
+		break;
+
+	/* Now see whether we ran out of sync ranges without finding a match */
+	if (i == monitor->nHsync)
+	    return MODE_HSYNC;
+    }
+
+    mode->VRefresh = (mode->SynthClock * 1000.0) /
+	(mode->CrtcHTotal * mode->CrtcVTotal);
+    if (monitor->nVrefresh > 0) {
+	/* Check vrefresh against the allowed ranges */
+	for (i = 0; i < monitor->nVrefresh; i++)
+	    if ((mode->VRefresh >
+		 monitor->vrefresh[i].lo * (1.0 - SYNC_TOLERANCE)) &&
+		(mode->VRefresh <
+		 monitor->vrefresh[i].hi * (1.0 + SYNC_TOLERANCE)))
+		break;
+
+	/* Now see whether we ran out of refresh ranges without finding a match */
+	if (i == monitor->nVrefresh)
+	    return MODE_VSYNC;
+    }
+
+    /* Force interlaced modes to have an odd VTotal */
+    if (mode->Flags & V_INTERLACE)
+	mode->CrtcVTotal |= 1;
 
     /* Assume it is OK */
     return MODE_OK;
@@ -662,7 +881,130 @@ xf86InitialCheckModeForDriver(ScrnInfoPtr scrp, DisplayModePtr mode,
 ModeStatus
 xf86CheckModeForDriver(ScrnInfoPtr scrp, DisplayModePtr mode, int flags)
 {
-/* To be implemented */
+    ClockRangesPtr cp;
+    int i, k, gap, minimumGap = CLOCK_TOLERANCE + 1;
+    int extraFlags = 0;
+    int clockIndex = -1;
+    int MulFactor = 1;
+    int DivFactor = 1;
+    int ModePrivFlags = 0;
+    Bool allowDiv2;
+    ModeStatus status = MODE_NOMODE;
+
+    /* Some sanity checking */
+    if (scrp == NULL ||	(!scrp->progClock && scrp->numClocks == 0)) {
+	ErrorF("xf86CheckModeForDriver: called with invalid scrnInfoRec\n");
+	return MODE_ERROR;
+    }
+    if (mode == NULL) {
+	ErrorF("xf86CheckModeForDriver: called with invalid modep\n");
+	return MODE_ERROR;
+    }
+    if (scrp->clockRanges == NULL) {
+	ErrorF("xf86CheckModeForDriver: called with invalid clockRanges\n");
+	return MODE_ERROR;
+    }
+
+    /* Check the mode size */
+    if (mode->HDisplay > scrp->virtualX)
+	return MODE_VIRTUAL_X;
+
+    if (mode->VDisplay > scrp->virtualY)
+	return MODE_VIRTUAL_Y;
+
+    if (scrp->maxHValue > 0 && mode->HTotal > scrp->maxHValue)
+	return MODE_BAD_HVALUE;
+
+    if (scrp->maxVValue > 0 && mode->VTotal > scrp->maxVValue)
+	return MODE_BAD_VVALUE;
+
+    for (cp = scrp->clockRanges; cp != NULL; cp = cp->next) {
+	/* DivFactor and MulFactor must be > 0 */
+	cp->ClockDivFactor = max(1, cp->ClockDivFactor);
+	cp->ClockMulFactor = max(1, cp->ClockMulFactor);
+    }
+
+    if (scrp->progClock) {
+	/* Check clock is in range */
+	for (cp = scrp->clockRanges; cp != NULL; cp = cp->next) {
+	    if ((cp->minClock <= mode->Clock) &&
+		(cp->maxClock >= mode->Clock) &&
+		(cp->interlaceAllowed || !(mode->Flags & V_INTERLACE)) &&
+		(cp->doubleScanAllowed ||
+		 ((!(mode->Flags & V_DBLSCAN)) && (mode->VScan <= 1))))
+	        break;
+	}
+	if (cp == NULL) {
+	    return MODE_CLOCK_RANGE;
+	}
+	/*
+	 * If programmable clock the required mode has been found
+	 */
+    	DivFactor = cp->ClockDivFactor;
+	MulFactor = cp->ClockMulFactor;
+	ModePrivFlags = cp->PrivFlags;
+    } else {
+	 status = MODE_CLOCK_RANGE;
+	/* Check clock is in range */
+	for (cp = scrp->clockRanges; cp != NULL; cp = cp->next) {
+	    if ((cp->minClock <= mode->Clock) &&
+		(cp->maxClock >= mode->Clock) &&
+		(cp->interlaceAllowed || !(mode->Flags & V_INTERLACE)) &&
+		(cp->doubleScanAllowed ||
+		 ((!(mode->Flags & V_DBLSCAN)) && (mode->VScan <= 1)))) {
+
+		/*
+	 	 * Clock is in range, so if it is not a programmable clock,
+		 * find a matching clock.
+		 */
+    
+		allowDiv2 = (cp->strategy & LOOKUP_CLKDIV2) != 0;
+		i = xf86GetNearestClock(scrp, mode->Clock, allowDiv2,
+			   cp->ClockDivFactor, cp->ClockMulFactor, &k);
+		/*
+		 * If the clock is too far from the requested clock, this
+		 * mode is no good.
+		 */
+		if (k & V_CLKDIV2)
+		    gap = abs((mode->Clock * 2) -
+			      ((scrp->clock[i] * cp->ClockDivFactor) /
+			       cp->ClockMulFactor));
+		else
+		    gap = abs(mode->Clock -
+			      ((scrp->clock[i] * cp->ClockDivFactor) /
+			       cp->ClockMulFactor));
+		if (gap > minimumGap) {
+		    status = MODE_NOCLOCK;
+		    continue;
+		}
+		
+		DivFactor = cp->ClockDivFactor;
+		MulFactor = cp->ClockMulFactor;
+		ModePrivFlags = cp->PrivFlags;
+		extraFlags = k;
+		clockIndex = i;
+		break;
+	    }
+	}
+	if (cp == NULL)
+	    return status;
+    }
+
+    /* Fill in the mode parameters */
+    if (scrp->progClock) {
+	mode->ClockIndex	= -1;
+	mode->SynthClock	= (mode->Clock * MulFactor) / DivFactor;
+    } else {
+	mode->Clock		= (scrp->clock[clockIndex] * DivFactor) / MulFactor;
+	mode->ClockIndex	= clockIndex;
+	mode->SynthClock	= scrp->clock[clockIndex];
+	if (extraFlags & V_CLKDIV2) {
+	    mode->Clock /= 2;
+	    mode->SynthClock /= 2;
+	}
+    }
+    mode->PrivFlags		= ModePrivFlags;
+
     return MODE_OK;
 }
 
@@ -675,7 +1017,7 @@ xf86CheckModeForDriver(ScrnInfoPtr scrp, DisplayModePtr mode, int flags)
  * This function takes the following parameters:
  *    scrp         ScrnInfoPtr
  *    availModes   the list of modes available for the monitor
- *    modeNames    list of mode names that the screen is requesting
+ *    modeNames    (optional) list of mode names that the screen is requesting
  *    clockRanges  a list of clock ranges
  *    linePitches  (optional) a list of line pitches
  *    minPitch     (optional) minimum line pitch (in pixels)
@@ -693,6 +1035,7 @@ xf86CheckModeForDriver(ScrnInfoPtr scrp, DisplayModePtr mode, int flags)
  *    clocks       a list of discrete clocks
  *    numClocks    number of discrete clocks
  *    progClock    clock is programmable
+ *    monitor      pointer to structure for monitor section
  *    fbFormat     format of the framebuffer
  *    videoRam     video memory size
  *    maxHValue    maximum horizontal timing value
@@ -720,26 +1063,22 @@ xf86ValidateModes(ScrnInfoPtr scrp, DisplayModePtr availModes,
 		  int minHeight, int maxHeight, int virtualX, int virtualY,
 		  int apertureSize, LookupModeFlags strategy)
 {
-    /* XXX Implement checking against minHeight and maxHeight */
-
-    DisplayModePtr p, q, new;
+    DisplayModePtr p, q, r, new, last, *endp;
     int i, numModes = 0;
-    Bool firstMode = TRUE;
     ModeStatus status;
     int linePitch = -1, virtX = 0, virtY = 0;
     int newLinePitch, newVirtX, newVirtY;
     int pixelArea = scrp->videoRam * (1024 * 8);	/* in bits */
+    int modeSize;					/* in pixels */
     int bitsPerPixel, pixmapPad;
     PixmapFormatRec *BankFormat;
+    ClockRangePtr cp;
+    ClockRangesPtr storeClockRanges;
 
     /* Some sanity checking */
-    if (scrp == NULL || scrp->name == NULL ||
+    if (scrp == NULL || scrp->name == NULL || !scrp->monitor ||
 	(!scrp->progClock && scrp->numClocks == 0)) {
 	ErrorF("xf86ValidateModes: called with invalid scrnInfoRec\n");
-	return -1;
-    }
-    if (modeNames == NULL || modeNames[0] == NULL) {
-	ErrorF("xf86ValidateModes: called with invalid modeNames\n");
 	return -1;
     }
     if (linePitches != NULL && linePitches[0] <= 0) {
@@ -757,6 +1096,42 @@ xf86ValidateModes(ScrnInfoPtr scrp, DisplayModePtr availModes,
     if ((virtualX > 0) != (virtualY > 0)) {
 	ErrorF("xf86ValidateModes: called with invalid virtual resolution\n");
 	return -1;
+    }
+
+    /*
+     * If requested by the driver, allow missing hsync and/or vrefresh ranges
+     * in the monitor section.
+     */
+    if (strategy & LOOKUP_OPTIONAL_TOLERANCES) {
+	strategy &= ~LOOKUP_OPTIONAL_TOLERANCES;
+    } else {
+	if (scrp->monitor->nHsync <= 0) {
+	    ErrorF("xf86ValidateModes: called with missing monitor horizontal"
+		   " sync rates\n");
+	    return -1;
+	}
+	if (scrp->monitor->nVrefresh <= 0) {
+	    ErrorF("xf86ValidateModes: called with missing monitor vertical"
+		   " refresh rates\n");
+	    return -1;
+	}
+    }
+
+    /*
+     * Store the clockRanges for later use by the VidMode extension. Must
+     * also store the strategy, since ClockDiv2 flag is stored there.
+     */
+    storeClockRanges = scrp->clockRanges;
+    while (storeClockRanges != NULL) {
+	storeClockRanges = storeClockRanges->next;
+    }
+    for (cp = clockRanges; cp != NULL; cp = cp->next,
+	   	storeClockRanges = storeClockRanges->next) {
+	storeClockRanges = xnfalloc(sizeof(ClockRanges));
+	if (scrp->clockRanges == NULL)
+	    scrp->clockRanges = storeClockRanges;
+	memcpy(storeClockRanges, cp, sizeof(ClockRange));
+	storeClockRanges->strategy = strategy;
     }
 
     /* Determine which pixmap format to pass to miScanLineWidth() */
@@ -806,6 +1181,13 @@ xf86ValidateModes(ScrnInfoPtr scrp, DisplayModePtr availModes,
 	    return -1;
 	}
 
+	if (minHeight > 0 && virtualY < minHeight) {
+	    xf86DrvMsg(scrp->scrnIndex, X_ERROR,
+		       "Virtual height (%d) is too small for the hardware "
+		       "(min %d)\n", virtualY, minHeight);
+	    return -1;
+	}
+
 	virtualX = _VIRTUALX(virtualX);
 	if (linePitches != NULL) {
 	    for (i = 0; linePitches[i] != 0; i++) {
@@ -840,19 +1222,22 @@ xf86ValidateModes(ScrnInfoPtr scrp, DisplayModePtr availModes,
 	virtY = virtualY;
 	scrp->virtualFrom = X_CONFIG;
     }
+
     /* Print clock ranges and scaled clocks */
     xf86ShowClockRanges(scrp, clockRanges);
 
     /*
-     * If scrp->modePool hasn't been setup yet, set it up now.  This allows
-     * the modes that the driver definitely can't use to be weeded out
-     * early.
+     * If scrp->modePool hasn't been setup yet, set it up now.  This allows the
+     * modes that the driver definitely can't use to be weeded out early.  Note
+     * that a modePool mode's prev field is used to hold a pointer to the
+     * member of the scrp->modes list for which a match was considered.
      */
     if (scrp->modePool == NULL) {
 	q = NULL;
 	for (p = availModes; p != NULL; p = p->next) {
-	    status = xf86InitialCheckModeForDriver(scrp, p, maxPitch, virtualX,
-						   virtualY);
+	    status = xf86InitialCheckModeForDriver(scrp, p, clockRanges,
+						   strategy, maxPitch,
+						   virtualX, virtualY);
 	    if (status == MODE_OK) {
 		new = xnfalloc(sizeof(DisplayModeRec));
 		*new = *p;
@@ -862,9 +1247,10 @@ xf86ValidateModes(ScrnInfoPtr scrp, DisplayModePtr availModes,
 		} else {
 		    q->next = new;
 		}
-		new->prev = q;
+		new->prev = NULL;
 		q = new;
 		q->name = xnfstrdup(p->name);
+	        q->status = MODE_OK;
 	    } else {
 		if (p->type & M_T_BUILTIN)
 		    xf86DrvMsg(scrp->scrnIndex, X_WARNING,
@@ -876,51 +1262,85 @@ xf86ValidateModes(ScrnInfoPtr scrp, DisplayModePtr availModes,
 			       xf86ModeStatusToString(status));
 	    }
 	}
-    }
 
-    if (scrp->modePool == NULL) {
-	xf86DrvMsg(scrp->scrnIndex, X_WARNING, "Mode pool is empty\n");
-	return 0;
-    }
-
-    /*
-     * Allocate one entry in scrp->modes for each named mode, if not already
-     * done.
-     */
-    if (scrp->modes == NULL) {
-	scrp->modes = xnfalloc(sizeof(DisplayModeRec));
-	scrp->modes->next = NULL;
-	scrp->modes->prev = NULL;
-    }
-    q = scrp->modes;
-    for (i = 0; modeNames[i] != NULL; i++) {
-	if (firstMode) {
-	    firstMode = FALSE;
-	} else {
-	    if (q->next == NULL) {
-		q->next = xnfalloc(sizeof(DisplayModeRec));
-		q->next->next = NULL;
-		q->next->name = NULL;
-	    } else {
-		if (q->next->name)
-		    xfree(q->next->name);
-	    }
-	    q->next->prev = q;
-	    q = q->next;
+	if (scrp->modePool == NULL) {
+	    xf86DrvMsg(scrp->scrnIndex, X_WARNING, "Mode pool is empty\n");
+	    return 0;
 	}
-	q->name = xnfalloc(strlen(modeNames[i]) + 1);
-	strcpy(q->name, modeNames[i]);
-	q->type = 0;
+    } else {
+	for (p = scrp->modePool; p != NULL; p = p->next) {
+	    p->prev = NULL;
+	    p->status = MODE_OK;
+	}
     }
-    q->next = NULL;
+
     /*
-     * XXX Check if there are any remaining previously allocated entries
-     * which should be freed?  (but there shouldn't normally be any such
-     * entries)
+     * Allocate one entry in scrp->modes for each named mode.
      */
+    while (scrp->modes)
+	xf86DeleteMode(&scrp->modes, scrp->modes);
+    endp = &scrp->modes;
+    last = NULL;
+    if (modeNames != NULL) {
+	for (i = 0; modeNames[i] != NULL; i++) {
+	    new = xnfcalloc(1, sizeof(DisplayModeRec));
+	    new->prev = last;
+	    new->name = xnfalloc(strlen(modeNames[i]) + 1);
+	    strcpy(new->name, modeNames[i]);
+	    if (new->prev)
+		new->prev->next = new;
+	    *endp = last = new;
+	    endp = &new->next;
+	}
+    }
 
     /* Lookup each mode */
-    for (p = scrp->modes; p != NULL; p = p->next) {
+    for (p = scrp->modes; ; p = p->next) {
+	/*
+	 * If the supplied mode names don't produce a valid mode, scan through
+	 * unconsidered modePool members until one survives validation.  This
+	 * is done in decreasing order by mode pixel area.
+	 */
+	if (p == NULL) {
+	    if (numModes > 0)
+		break;
+
+	    r = NULL;
+	    modeSize = 0;
+	    for (q = scrp->modePool;  q != NULL;  q = q->next) {
+		if ((q->prev == NULL) && (q->status == MODE_OK)) {
+		    /*
+		     * Deal with the case where this mode wasn't considered
+		     * because of a builtin mode of the same name.
+		     */
+		    for (p = scrp->modes; p != NULL; p = p->next) {
+			if ((p->status != MODE_OK) &&
+			    !strcmp(p->name, q->name))
+			    break;
+		    }
+
+		    if (p != NULL)
+			q->prev = p;
+		    else if (modeSize < (q->HDisplay * q->VDisplay)) {
+			r = q;
+			modeSize = q->HDisplay * q->VDisplay;
+		    }
+		}
+	    }
+
+	    if (r == NULL)
+		break;
+
+	    p = xnfcalloc(1, sizeof(DisplayModeRec));
+	    p->prev = last;
+	    p->name = xnfalloc(strlen(r->name) + 1);
+	    strcpy(p->name, r->name);
+	    if (p->prev)
+		p->prev->next = p;
+	    *endp = last = p;
+	    endp = &p->next;
+	}
+    lookupNext:
 	status = xf86LookupMode(scrp, p, clockRanges, strategy);
 	if (status == MODE_ERROR) {
 	    ErrorF("xf86ValidateModes: "
@@ -928,7 +1348,8 @@ xf86ValidateModes(ScrnInfoPtr scrp, DisplayModePtr availModes,
 	    return -1;
 	}
 	if (status != MODE_OK) {
-	    p->status = status;
+	    if (p->status == MODE_OK)
+		p->status = status;
 	    continue;
 	}
 
@@ -942,8 +1363,13 @@ xf86ValidateModes(ScrnInfoPtr scrp, DisplayModePtr availModes,
 	 */
 	if (virtualX <= 0 && p->HDisplay > newVirtX)
 	    newVirtX = _VIRTUALX(p->HDisplay);
-	if (virtualY <= 0 && p->VDisplay > newVirtY)
+	if (virtualY <= 0 && p->VDisplay > newVirtY) {
+	    if (maxHeight > 0 && p->VDisplay > maxHeight) {
+		p->status = MODE_VIRTUAL_Y;	/* ? */
+		goto lookupNext;
+	    }
 	    newVirtY = p->VDisplay;
+	}
 
 	/*
 	 * If virtual resolution is to be increased, revalidate it.
@@ -970,7 +1396,7 @@ xf86ValidateModes(ScrnInfoPtr scrp, DisplayModePtr availModes,
 	    }
 	    if ((newLinePitch < minPitch) || (newLinePitch > maxPitch)) {
 		p->status = MODE_BAD_WIDTH;
-		continue;
+		goto lookupNext;
 	    }
 
 	    /*
@@ -979,15 +1405,28 @@ xf86ValidateModes(ScrnInfoPtr scrp, DisplayModePtr availModes,
 	     */
 	    if (_VIDEOSIZE(newLinePitch, newVirtX, newVirtY) > pixelArea) {
 		p->status = MODE_MEM_VIRT;
-		continue;
+		goto lookupNext;
 	    }
+	}
 
-	    virtX = newVirtX;
-	    virtY = newVirtY;
-	    linePitch = newLinePitch;
+	if (scrp->ValidMode) {
+	    /*
+	     * Give the driver a final say, passing it the proposed virtual
+	     * geometry.
+	     */
+	    scrp->virtualX = newVirtX;
+	    scrp->virtualY = newVirtY;
+	    scrp->displayWidth = newLinePitch;
+	    p->status = (scrp->ValidMode)(scrp->scrnIndex, p, FALSE,
+					  MODECHECK_FINAL);
+	    if (p->status != MODE_OK)
+		goto lookupNext;
 	}
 
 	/* Mode has passed all the tests */
+	virtX = newVirtX;
+	virtY = newVirtY;
+	linePitch = newLinePitch;
 	p->status = MODE_OK;
 	numModes++;
     }
@@ -1011,6 +1450,13 @@ xf86ValidateModes(ScrnInfoPtr scrp, DisplayModePtr availModes,
 	scrp->modes->prev = p;
     }
 
+    if (minHeight > 0 && virtY < minHeight) {
+	xf86DrvMsg(scrp->scrnIndex, X_ERROR,
+		   "Virtual height (%d) is too small for the hardware "
+		   "(min %d)\n", virtY, minHeight);
+	return -1;
+    }
+
     return numModes;
 }
 
@@ -1019,8 +1465,9 @@ xf86ValidateModes(ScrnInfoPtr scrp, DisplayModePtr availModes,
  *
  * This function removes a mode from a list of modes.
  *
- * There are two types of mode lists:
+ * There are different types of mode lists:
  *
+ *  - singly linked linear lists, ending in NULL
  *  - doubly linked linear lists, starting and ending in NULL
  *  - doubly linked circular lists
  *
@@ -1038,70 +1485,17 @@ xf86DeleteMode(DisplayModePtr *modeList, DisplayModePtr mode)
 	*modeList = mode->next;
 
     /* If mode is the only one on the list, set the list to NULL */
-    if ((mode == mode->prev) && (mode->prev == mode->next)) {
+    if ((mode == mode->prev) && (mode == mode->next)) {
 	*modeList = NULL;
     } else {
-	if (mode->prev != NULL)
+	if ((mode->prev != NULL) && (mode->prev->next == mode))
 	    mode->prev->next = mode->next;
-	if (mode->next != NULL)
+	if ((mode->next != NULL) && (mode->next->prev == mode))
 	    mode->next->prev = mode->prev;
     }
 
     xfree(mode->name);
     xfree(mode);
-}
-
-/*
- * xf86PruneMonitorModes
- *
- * Remove the monitor modes which are inconsistent with the monitor's
- * specs.
- */
-
-void
-xf86PruneMonitorModes(MonPtr monp)
-{
-    DisplayModePtr p, n;
-    ModeStatus status;
-    Bool first = TRUE;
-    float refresh;
-
-    p = monp->Modes;
-    while (p != NULL) {
-	n = p->next;
-	status = xf86CheckModeForMonitor(p, monp);
-	if (status != MODE_OK) {
-	    if ((p->type & M_T_DEFAULT) == 0) {
-		if (first) {
-		    first = FALSE;
-		    xf86Msg(X_INFO, "Bad modes for monitor \"%s\"\n",
-			    monp->id);
-		}
-		xf86Msg(X_INFO, "  Mode \"%s\" deleted (%s", p->name,	/*) */
-			xf86ModeStatusToString(status));
-		switch (status) {
-		case MODE_HSYNC:
-		    xf86ErrorF(": %.2f kHz", (double)p->Clock / p->HTotal);
-		    break;
-		case MODE_VSYNC:
-		    refresh = p->Clock * 1000.0 / (p->HTotal * p->VTotal);
-		    if (p->Flags & V_INTERLACE)
-			refresh *= 2.0;
-		    if (p->Flags & V_DBLSCAN)
-			refresh /= 2.0;
-		    if (p->VScan > 1)
-			refresh /= (float)(p->VScan);
-		    xf86ErrorF(": %.2f Hz", refresh);
-		    break;
-		default:
-		    break;
-		}
-		xf86ErrorF( /*( */ ")\n");
-	    }
-	    xf86DeleteMode(&(monp->Modes), p);
-	}
-	p = n;
-    }
 }
 
 /*
@@ -1137,6 +1531,10 @@ xf86PruneDriverModes(ScrnInfoPtr scrp)
 	}
 	p = n;
     } while (p != NULL && p != first);
+
+    /* modePool is no longer needed, turf it */
+    while (scrp->modePool)
+	xf86DeleteMode(&scrp->modePool, scrp->modePool);
 }
 
 
@@ -1152,66 +1550,21 @@ xf86SetCrtcForModes(ScrnInfoPtr scrp, int adjustFlags)
 {
     DisplayModePtr p;
 
+    /*
+     * Store adjustFlags for use with the VidMode extension. There is an
+     * implicit assumption here that SetCrtcForModes is called once.
+     */
+    scrp->adjustFlags = adjustFlags;
+
     p = scrp->modes;
     if (p == NULL)
 	return;
 
     do {
-	if (!(p->type & M_T_BUILTIN) ||
-	    ((p->type & M_T_CRTC_C) == M_T_CRTC_C)) {
-	    p->CrtcHDisplay		= p->HDisplay;
-	    p->CrtcHSyncStart	        = p->HSyncStart;
-	    p->CrtcHSyncEnd		= p->HSyncEnd;
-	    p->CrtcHTotal		= p->HTotal;
-	    p->CrtcHSkew		= p->HSkew;
-	    p->CrtcVDisplay		= p->VDisplay;
-	    p->CrtcVSyncStart    	= p->VSyncStart;
-	    p->CrtcVSyncEnd		= p->VSyncEnd;
-	    p->CrtcVTotal		= p->VTotal;
-	    if ((p->Flags & V_INTERLACE) && (adjustFlags & INTERLACE_HALVE_V))
-	    {
-		p->CrtcVDisplay	        /= 2;
-		p->CrtcVSyncStart	/= 2;
-		p->CrtcVSyncEnd	        /= 2;
-		p->CrtcVTotal           /= 2;
-	    }
-	    if (p->Flags & V_DBLSCAN) {
-		p->CrtcVDisplay	        *= 2;
-		p->CrtcVSyncStart	*= 2;
-		p->CrtcVSyncEnd	        *= 2;
-		p->CrtcVTotal           *= 2;
-	    }
-	    if (p->VScan > 1) {
-		p->CrtcVDisplay	        *= p->VScan;
-		p->CrtcVSyncStart	*= p->VScan;
-		p->CrtcVSyncEnd	        *= p->VScan;
-		p->CrtcVTotal	        *= p->VScan;
-	    }
-	    p->CrtcHAdjusted = FALSE;
-	    p->CrtcVAdjusted = FALSE;
-	    p->CrtcVBlankStart = min(p->CrtcVSyncStart, p->CrtcVDisplay);
-	    p->CrtcVBlankEnd = max(p->CrtcVSyncEnd, p->CrtcVTotal);
-	    if ((p->CrtcVBlankEnd - p->CrtcVBlankStart) >= 127) {
-		/* 
-		 * V Blanking size must be < 127.
-		 * Moving blank start forward is safer than moving blank end
-		 * back, since monitors clamp just AFTER the sync pulse (or in
-		 * the sync pulse), but never before.
-		 */
-		p->CrtcVBlankStart = p->CrtcVBlankEnd - 127;
-	    }
-	    p->CrtcHBlankStart = min(p->CrtcHSyncStart, p->CrtcHDisplay);
-	    p->CrtcHBlankEnd = max(p->CrtcHSyncEnd, p->CrtcHTotal);
-	    if ((p->CrtcHBlankEnd - p->CrtcHBlankStart) >= 63 * 8) {
-		/*
-		 * H Blanking size must be < 63*8. Same remark as above.
-		 */
-		p->CrtcHBlankStart = p->CrtcHBlankEnd - 63 * 8;
-	    }
-	}
+	xf86SetModeCrtc(p, adjustFlags);
 #ifdef DEBUG
-	ErrorF("%s %s: %d (%d) %d %d (%d) %d %d (%d) %d %d (%d) %d\n",
-	       (p->type & M_T_DEFAULT) ? "(VESA)Mode" : "Mode",
+	ErrorF("%sMode %s: %d (%d) %d %d (%d) %d %d (%d) %d %d (%d) %d\n",
+	       (p->type & M_T_DEFAULT) ? "Default " : "",
 	       p->name, p->CrtcHDisplay, p->CrtcHBlankStart,
 	       p->CrtcHSyncStart, p->CrtcHSyncEnd, p->CrtcHBlankEnd,
 	       p->CrtcHTotal, p->CrtcVDisplay, p->CrtcVBlankStart,
@@ -1243,7 +1596,10 @@ xf86PrintModes(ScrnInfoPtr scrp)
 
     do {
 	desc = desc2 = "";
-	hsync = (float)p->Clock / (float)p->HTotal;
+	if (p->HSync > 0.0)
+	    hsync = p->HSync;
+	else
+	    hsync = (float)p->Clock / (float)p->HTotal;
 	refresh = hsync * 1000.0 / p->VTotal;
 	if (p->Flags & V_INTERLACE) {
 	    refresh *= 2.0;
@@ -1257,10 +1613,12 @@ xf86PrintModes(ScrnInfoPtr scrp)
 	    refresh /= p->VScan;
 	    desc2 = " (VScan)";
 	}
+	if (p->VRefresh > 0.0)
+	    refresh = p->VRefresh;
 	if (p->type & M_T_BUILTIN)
 	    prefix = "Built-in mode";
 	else if (p->type & M_T_DEFAULT)
-	    prefix = "VESA mode";
+	    prefix = "Default mode";
 	else
 	    prefix = "Mode";
 	if (p->Clock == p->SynthClock) {

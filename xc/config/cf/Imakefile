@@ -1,5 +1,5 @@
 XCOMM $XConsortium: Imakefile /main/38 1996/11/07 14:43:46 kaleb $
-XCOMM $XFree86: xc/config/cf/Imakefile,v 3.20 1999/08/14 10:48:58 dawes Exp $
+XCOMM $XFree86: xc/config/cf/Imakefile,v 3.21 1999/12/27 00:39:16 robin Exp $
 
 XCOMM Some compilers generate fatal errors if an -L directory does
 XCOMM not exist.  Since BUILDLIBDIR may not exist yet suppress its use.
@@ -44,6 +44,7 @@ sgiLib.rules \
 sunLib.rules \
 sv3Lib.rules \
 sv4Lib.rules \
+QNX4.rules \
 xf86.rules
 
 TMPLFILES = \
@@ -115,6 +116,7 @@ ultrix.cf \
 usl.cf \
 lynx.cf \
 x386.cf \
+QNX4.cf \
 xfree86.cf
 
 INSTFILES = $(RULEFILES) $(TMPLFILES) $(DEFFILES) $(CFFILES) $(LOCALFILES)

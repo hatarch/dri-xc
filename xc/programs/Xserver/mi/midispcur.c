@@ -3,6 +3,7 @@
  *
  * machine independent cursor display routines
  */
+/* $XFree86: xc/programs/Xserver/mi/midispcur.c,v 1.3 1999/11/19 14:59:19 hohndel Exp $ */
 
 /* $TOG: midispcur.c /main/16 1998/02/09 14:46:39 kaleb $ */
 
@@ -289,7 +290,7 @@ miDCMakeGC(ppGC, pWin)
     gcvals[1] = FALSE;
     pGC = CreateGC((DrawablePtr)pWin,
 		   GCSubwindowMode|GCGraphicsExposures, gcvals, &status);
-    if (pGC)
+    if (pGC && pWin->drawable.pScreen->DrawGuarantee)
 	(*pWin->drawable.pScreen->DrawGuarantee) (pWin, pGC, GuaranteeVisBack);
     *ppGC = pGC;
     return pGC;

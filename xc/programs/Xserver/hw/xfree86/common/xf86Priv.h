@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Priv.h,v 3.54 1999/08/01 07:57:11 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Priv.h,v 3.61 1999/12/03 19:17:23 eich Exp $ */
 
 /*
  * Copyright (c) 1997 by The XFree86 Project, Inc.
@@ -15,6 +15,7 @@
 #define _XF86PRIV_H
 
 #include "xf86Privstr.h"
+#include "propertyst.h"
 
 /*
  * Parameters set ONLY from the command line options
@@ -35,6 +36,7 @@ extern Bool xf86coFlag;
 extern Bool xf86sFlag;
 extern Bool xf86bsEnableFlag;
 extern Bool xf86bsDisableFlag;
+extern Bool xf86silkenMouseDisableFlag;
 extern char *xf86LayoutName;
 extern char *xf86ScreenName;
 extern char *xf86PointerName;
@@ -66,6 +68,7 @@ extern confDRIRec xf86ConfigDRI;
 extern unsigned short xf86MouseCflags[];
 extern Bool xf86SupportedMouseTypes[];
 extern int xf86NumMouseTypes;
+extern int xf86EstimateSizesAggressively;
 
 #ifdef XFree86LOADER
 extern DriverPtr *xf86DriverList;
@@ -73,7 +76,6 @@ extern DriverPtr *xf86DriverList;
 extern DriverPtr xf86DriverList[];
 #endif
 extern int xf86NumDrivers;
-extern Bool xf86Exiting;
 extern Bool xf86Resetting;
 extern Bool xf86Initialising;
 extern Bool xf86ProbeFailed;
@@ -84,6 +86,7 @@ extern const char *xf86VisualNames[];
 extern int xf86Verbose;                 /* verbosity level */
 extern int xf86LogVerbose;		/* log file verbosity level */
 extern Bool xf86ProbeOnly;
+extern Bool xf86DoProbe;
 
 #ifndef DEFAULT_VERBOSE
 #define DEFAULT_VERBOSE		1
@@ -125,7 +128,6 @@ void xf86FreeResList(resPtr rlist);
 void xf86ResourceBrokerInit(void);
 void xf86PostProbe(void);
 void xf86ClearEntityListForScreen(int scrnIndex);
-ScrnInfoPtr xf86FindScreenForEntity(int entityIndex);
 extern void xf86PostPreInit(void);
 extern void xf86PostScreenInit(void);
 extern memType getValidBIOSBase(PCITAG tag, int num);
@@ -143,13 +145,14 @@ extern DisplayModeRec xf86DefaultModes [];
 
 void DoScanPci(int argc, char **argv, int i);
 
+/* xf86DoProbe.c */
+void DoProbeArgs(int argc, char **argv, int i);
+void DoProbe(void);
+
 /* xf86Events.c */
 
 void xf86PostKbdEvent(unsigned key);
 void xf86PostMseEvent(DeviceIntPtr device, int buttons, int dx, int dy);
-#ifndef NEW_INPUT
-void xf86Block(pointer blockData, OSTimePtr pTimeout, pointer pReadmask);
-#endif
 void xf86Wakeup(pointer blockData, int err, pointer pReadmask);
 void xf86SigHandler(int signo);
 
@@ -169,25 +172,6 @@ void xf86KbdLeds(void);
 void xf86KbdCtrl(DevicePtr pKeyboard, KeybdCtrl *ctrl); 
 void xf86InitKBD(Bool init);  
 int xf86KbdProc(DeviceIntPtr pKeyboard, int what);
-#ifndef NEW_INPUT
-void xf86MseCtrl(DevicePtr pPointer, PtrCtrl *ctrl);
-int xf86MseProc(DeviceIntPtr pPointer, int what);
-int xf86MseProcAux(DeviceIntPtr pPointer, int what, MouseDevPtr mouse,
-		   int *fd, PtrCtrlProcPtr ctrl);
-void xf86MseEvents(MouseDevPtr mouse);
-
-/* xf86Mouse.c */
-
-Bool xf86MouseSupported(int mousetype);
-void xf86SetupMouse(MouseDevPtr mouse);  
-void xf86MouseProtocol(DeviceIntPtr device, unsigned char *rBuf,  int nBytes);  
-#ifdef XINPUT
-void xf86MouseCtrl(DeviceIntPtr device, PtrCtrl *ctrl);
-#endif
-
-/* xf86PnPMouse.c */
-int xf86GetPnPMouseProtocol(MouseDevPtr mouse);
-#endif
 
 /* xf86Kbd.c */ 
 

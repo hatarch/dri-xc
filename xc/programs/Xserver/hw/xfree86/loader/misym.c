@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/misym.c,v 1.20 1999/06/14 07:31:55 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/misym.c,v 1.25 1999/12/28 13:47:43 robin Exp $ */
 
 /*
  *
@@ -43,15 +43,14 @@
 
 extern miPointerSpriteFuncRec miSpritePointerFuncs;
 
-#ifdef PANORAMIX
-extern PanoramiXWindow *PanoramiXWinRoot;
-extern Bool noPanoramiXExtension;
-extern int PanoramiXNumScreens;
-extern PanoramiXPmap *PanoramiXPmapRoot;
-extern PanoramiXData *panoramiXdataPtr;
-#endif
-
 LOOKUP miLookupTab[] = {
+   SYMFUNC(miClearToBackground)
+   SYMFUNC(miSendGraphicsExpose)
+   SYMFUNC(miModifyPixmapHeader)
+   SYMFUNC(miHandleValidateExposures)
+   SYMFUNC(miSetShape)
+   SYMFUNC(miChangeBorderWidth)
+   SYMFUNC(miShapedWindowIn)
    SYMFUNC(miRectIn)
    SYMFUNC(miZeroClipLine)
    SYMFUNC(miZeroDashLine)
@@ -61,8 +60,16 @@ LOOKUP miLookupTab[] = {
    SYMFUNC(miEmptyBox)
    SYMFUNC(miEmptyData)
    SYMFUNC(miIntersect)
+   SYMFUNC(miRegionAppend)
    SYMFUNC(miRegionCopy)
    SYMFUNC(miRegionDestroy)
+   SYMFUNC(miRegionEmpty)
+   SYMFUNC(miRegionExtents)
+   SYMFUNC(miRegionInit)
+   SYMFUNC(miRegionNotEmpty)
+   SYMFUNC(miRegionReset)
+   SYMFUNC(miRegionUninit)
+   SYMFUNC(miRegionValidate)
    SYMFUNC(miTranslateRegion)
    SYMFUNC(miHandleExposures)
    SYMFUNC(miPolyFillRect)
@@ -105,6 +112,7 @@ LOOKUP miLookupTab[] = {
    SYMFUNC(miRectAlloc)
    SYMFUNC(miInitializeBackingStore)
    SYMFUNC(miInitializeBanking)
+   SYMFUNC(miModifyBanking)
    SYMFUNC(miCopyPlane)
    SYMFUNC(miCopyArea)
    SYMFUNC(miCreateScreenResources)
@@ -117,6 +125,8 @@ LOOKUP miLookupTab[] = {
    SYMFUNC(miPointerWarpCursor)
    SYMFUNC(miDCInitialize)
    SYMFUNC(miRectsToRegion)
+   SYMFUNC(miPointInRegion)
+   SYMFUNC(miInverse)
    SYMFUNC(miSubtract)
    SYMFUNC(miUnion)
    SYMFUNC(miPolyBuildEdge)
@@ -144,13 +154,6 @@ LOOKUP miLookupTab[] = {
    SYMVAR(miPointerScreenIndex)
    SYMVAR(miInstalledMaps)
    SYMVAR(miInitVisualsProc)
-#ifdef PANORAMIX
-   SYMVAR(PanoramiXWinRoot)
-   SYMVAR(noPanoramiXExtension)
-   SYMVAR(PanoramiXNumScreens)
-   SYMVAR(PanoramiXPmapRoot)
-   SYMVAR(panoramiXdataPtr)
-#endif
 
   { 0, 0 },
 

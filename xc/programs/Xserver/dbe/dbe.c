@@ -30,7 +30,7 @@
  *     DIX DBE code
  *
  *****************************************************************************/
-/* $XFree86: xc/programs/Xserver/dbe/dbe.c,v 3.6 1998/12/20 11:57:31 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/dbe/dbe.c,v 3.7 1999/11/11 03:38:15 mvojkovi Exp $ */
 
 
 /* INCLUDES */
@@ -1819,6 +1819,10 @@ DbeExtensionInit()
     int			nStubbedScreens = 0;
     Bool		ddxInitSuccess;
 
+#ifdef PANORAMIX
+    extern Bool noPanoramiXExtension;
+    if(!noPanoramiXExtension) return;
+#endif
 
     /* Allocate private pointers in windows and screens. */
 

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atibios.c,v 1.2 1999/08/21 13:48:30 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atibios.c,v 1.4 1999/09/27 06:29:39 dawes Exp $ */
 /*
  * Copyright 1999 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
  *
@@ -42,10 +42,16 @@ ATIReadBIOS
     pciVideoPtr  pVideo;
     pciConfigPtr pPCI;
 
-    /* Read PCI adapter expansion ROM */
-    if ((pVideo = pATI->PCIInfo))
+    /*
+     * Read PCI adapter expansion ROM, but only for adapters found to have been
+     * disabled on server entry.
+     */
+    if ((pVideo = pATI->PCIInfo) &&
+        (((pPCI = (pciConfigPtr)(pVideo->thisCard))->pci_command &
+          (PCI_CMD_IO_ENABLE | PCI_CMD_MEM_ENABLE)) !=
+         (PCI_CMD_IO_ENABLE | PCI_CMD_MEM_ENABLE)))
+
     {
-        pPCI = (pciConfigPtr)(pVideo->thisCard);
         pATI->BIOSBase = PCIGETROM(pciReadLong(pPCI->tag, PCI_MAP_ROM_REG));
         return xf86ReadPciBIOS(Offset, pPCI->tag, 0, Buffer, Length);
     }

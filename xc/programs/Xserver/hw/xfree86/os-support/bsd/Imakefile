@@ -4,7 +4,7 @@ XCOMM $XConsortium: Imakefile /main/12 1996/10/27 11:06:35 kaleb $
 
 
 
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bsd/Imakefile,v 3.30 1999/08/22 11:59:50 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bsd/Imakefile,v 3.35 1999/12/14 02:40:15 robin Exp $
 
 #include <Server.tmpl>
 
@@ -39,13 +39,8 @@ IOPERM_SRC = ioperm_noop.c
 IOPERM_OBJ = ioperm_noop.o
 #endif
 
-#if NewInput
 MOUSESRC = bsd_mouse.c
 MOUSEOBJ = bsd_mouse.o
-#else
-MOUSESRC = std_mouse.c std_mseEv.c
-MOUSEOBJ = std_mouse.o std_mseEv.o
-#endif
 
 #if HasMTRRSupport
 MTRRDEFINES = -DHAS_MTRR_SUPPORT
@@ -53,20 +48,22 @@ MTRRDEFINES = -DHAS_MTRR_SUPPORT
 
 SRCS = bsd_init.c bsd_video.c bsd_io.c bsd_VTsw.c \
        libc_wrapper.c $(IOPERM_SRC) std_kbdEv.c posix_tty.c $(MOUSESRC) \
-       stdResource.c vidmem.c $(JOYSTICK_SRC)
+       stdResource.c stdPci.c vidmem.c $(JOYSTICK_SRC) sigio.c
 
 OBJS = bsd_init.o bsd_video.o bsd_io.o bsd_VTsw.o \
        libc_wrapper.o $(IOPERM_OBJ) std_kbdEv.o posix_tty.o $(MOUSEOBJ) \
-       stdResource.o vidmem.o $(JOYSTICK_OBJ)
+       stdResource.o stdPci.o vidmem.o $(JOYSTICK_OBJ) sigio.o
 
 INCLUDES = -I$(XF86COMSRC) -I$(XF86OSSRC) -I. -I$(SERVERSRC)/include \
-           -I$(XINCLUDESRC) -I$(EXTINCSRC) -I$(SERVERSRC)/mi
+           -I$(XINCLUDESRC) -I$(EXTINCSRC) -I$(SERVERSRC)/mi -I$(APINCLUDES)
 
 CONSDEFINES = XFree86ConsoleDefines
 RESDEFINES = -DUSESTDRES
 
 #if HasNetBSDApertureDriver
+APDIR = NetBSDApertureDir
 APDEFINES = -DHAS_APERTURE_DRV
+APINCLUDES = $(APDIR)/include
 #endif
 
 DEFINES = $(CONSDEFINES) $(APDEFINES) $(IOPERMDEFINES) $(RESDEFINES) \
@@ -89,13 +86,11 @@ InstallDynamicModule(bsd_jstk.o,$(MODULEDIR))
 LinkSourceFile(ioperm_noop.c,../shared)
 LinkSourceFile(std_kbdEv.c,../shared)
 LinkSourceFile(posix_tty.c,../shared)
-#if !NewInput
-LinkSourceFile(std_mouse.c,../shared)
-LinkSourceFile(std_mseEv.c,../shared)
-#endif
 LinkSourceFile(libc_wrapper.c,../shared)
 LinkSourceFile(stdResource.c,../shared)
+LinkSourceFile(stdPci.c,../shared)
 LinkSourceFile(vidmem.c,../shared)
+LinkSourceFile(sigio.c,../shared)
 
 DependTarget()
 

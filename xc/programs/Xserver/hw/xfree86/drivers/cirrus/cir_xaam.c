@@ -1,6 +1,6 @@
 /* (c) Itai Nahshon */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/cirrus/cir_xaam.c,v 1.1 1998/11/15 04:30:24 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/cirrus/cir_xaam.c,v 1.2 1999/12/03 19:17:32 eich Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -14,15 +14,9 @@
 
 #include "cir.h"
 
-#ifndef __alpha__
-#define minb(p) (*(volatile CARD8 *)(hwp->MMIOBase + hwp->MMIOOffset + (p)))
+#define minb(p) MMIO_IN8(hwp->MMIOBase, hwp->MMIOOffset + (p))
 #define moutb(p,v) \
-	(*(volatile CARD8 *)(hwp->MMIOBase + hwp->MMIOOffset + (p)) = (v))
-#else
-#define minb(p) xf86ReadSparse8(hwp->MMIOBase, hwp->MMIOOffset + (p))
-#define moutb(p,v) \
-	xf86WriteSparse8((v), hwp->MMIOBase, hwp->MMIOOffset + (p))
-#endif
+	MMIO_OUT8(hwp->MMIOBase, hwp->MMIOOffset + (p),(v))
 
 static void CIRSync(ScrnInfoPtr pScrn)
 {

@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tseng/tseng_driver.c,v 1.55 1999/06/27 09:20:23 dawes Exp $ 
+ * $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tseng/tseng_driver.c,v 1.58 1999/12/03 19:17:36 eich Exp $ 
  *
  * Copyright 1990,91 by Thomas Roell, Dinkelscherben, Germany.
  *
@@ -56,6 +56,7 @@
 #include "cfb24_32.h"
 #include "xf86RAC.h"
 #include "xf86Resources.h"
+#include "xf86int10.h"
 
 /*** Chip-specific includes ***/
 
@@ -125,7 +126,10 @@ static int pix24bpp = 0;
 DriverRec TSENG =
 {
     VERSION,
+    TSENG_DRIVER_NAME,
+#if 0
     "unaccelerated driver for Tseng Labs ET4000, accelerated driver for Tseng Labs ET4000W32, W32i, W32p, ET6000 and ET6100 cards",
+#endif
     TsengIdentify,
     TsengProbe,
     NULL,
@@ -439,7 +443,7 @@ ET4000MinimalProbe(void)
 }
 
 static int
-TsengFindIsaDevice()
+TsengFindIsaDevice(GDevPtr dev)
 {
     /* XXX Need to implement this */
     return -1;
@@ -449,7 +453,7 @@ static Bool
 TsengProbe(DriverPtr drv, int flags)
 {
     int i;
-    GDevPtr *devSections;
+    GDevPtr *devSections = NULL;
     int numDevSections;
     int numUsed;
     int *usedChips;
@@ -499,6 +503,8 @@ TsengProbe(DriverPtr drv, int flags)
 					devSections,numDevSections, drv,
 					&usedChips);
 	if (numUsed > 0) {
+	    if (flags & PROBE_DETECT)
+		return TRUE;
 	    for (i = 0; i < numUsed; i++) {
 		/* Allocate a ScrnInfoRec  */
 		ScrnInfoPtr pScrn = xf86AllocateScreen(drv,0);
@@ -515,7 +521,9 @@ TsengProbe(DriverPtr drv, int flags)
     numUsed = xf86MatchIsaInstances(TSENG_NAME, TsengChipsets,
 			TsengIsaChipsets,drv, TsengFindIsaDevice, devSections,
 			numDevSections, &usedChips);
-    if (numUsed >= 0)  {
+    if (numUsed > 0)  {
+	if (flags & PROBE_DETECT)
+	    return TRUE;
 	for (i = 0; i < numUsed; i++) {
 	    ScrnInfoPtr pScrn = xf86AllocateScreen(drv,0);
 	    TsengAssignFPtr(pScrn);
@@ -525,7 +533,8 @@ TsengProbe(DriverPtr drv, int flags)
 	}
 	xfree(usedChips);
     }
-    xfree(devSections);
+    if (devSections)
+	xfree(devSections);
     return foundScreen;
 }
 
@@ -1176,6 +1185,7 @@ TsengProcessOptions(ScrnInfoPtr pScrn)
     TsengPtr pTseng = TsengPTR(pScrn);
 
     PDEBUG("	TsengProcessOptions\n");
+
     /* Collect all of the relevant option flags (fill in pScrn->options) */
     xf86CollectOptions(pScrn, NULL);
 
@@ -1452,6 +1462,30 @@ TsengPreInit(ScrnInfoPtr pScrn, int flags)
 
     /* The vgahw module should be loaded here when needed */
     
+    /* This driver doesn't expect more than one entity per screen */
+    if (pScrn->numEntities > 1) 
+	    return FALSE;
+
+    /* Allocate the TsengRec driverPrivate */
+    if (!TsengGetRec(pScrn)) {
+	return FALSE;
+    }
+    pTseng = TsengPTR(pScrn);
+
+    /* This is the general case */
+    pTseng->pEnt = xf86GetEntityInfo(*pScrn->entityList);
+
+#if 1
+    if (xf86LoadSubModule(pScrn, "int10")) {
+ 	xf86Int10InfoPtr pInt;
+#if 1
+	xf86DrvMsg(pScrn->scrnIndex,X_INFO,"initializing int10\n");
+	pInt = xf86InitInt10(pTseng->pEnt->index);
+	xf86FreeInt10(pInt);
+#endif
+    }
+#endif
+    
     if (!xf86LoadSubModule(pScrn, "vgahw"))
 	return FALSE;
 
@@ -1467,25 +1501,12 @@ TsengPreInit(ScrnInfoPtr pScrn, int flags)
      * thing to do is to figure out the chipset and its capabilities.
      */
 
-    /* Allocate the TsengRec driverPrivate */
-    if (!TsengGetRec(pScrn)) {
-	return FALSE;
-    }
-    pTseng = TsengPTR(pScrn);
-
     TsengUnlock();
 
     /*
      * Find the bus slot for this screen (PCI or other). This also finds the
      * exact chipset type.
      */
-    /* This driver doesn't expect more than one entity per screen */
-    if (pScrn->numEntities > 1) {
-	    TsengFreeRec(pScrn);
-	    return FALSE;
-	}
-    /* This is the general case */
-    pTseng->pEnt = xf86GetEntityInfo(*pScrn->entityList);
     /* This driver can handle ISA and PCI buses */
     if (pTseng->pEnt->location.type == BUS_PCI) {
 	pTseng->PciInfo = xf86GetPciInfoForEntity(pTseng->pEnt->index);
@@ -1658,15 +1679,12 @@ TsengPreInit(ScrnInfoPtr pScrn, int flags)
 	VGAHWPTR(pScrn)->MapSize = 0x10000;
 
     if (pTseng->UseLinMem) {
-	resRange vgamem[] =	{ {ResShrMemBlock,0xA0000,0xAFFFF},
-				  {ResShrMemBlock,0xB0000,0xB7FFF},
-				  {ResShrMemBlock,0xB8000,0xBFFFF},
-				  _END };
 	/*
 	 * XXX At least part of this range does appear to be disabled,
 	 * but to play safe, it is marked as "unused" for now.
+	 * Changed this to "disable". Otherwise it might interfere with DGA.
 	 */
-	xf86SetOperatingState(vgamem, pTseng->pEnt->index, ResUnusedOpr);
+	xf86SetOperatingState(resVgaMemShared, pTseng->pEnt->index, ResDisableOpr);
     }
     
     /* hibit processing (TsengProcessOptions() must have been called first) */
@@ -1930,7 +1948,7 @@ TsengScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     /* Map the Tseng memory areas */
     if (!TsengMapMem(pScrn))
 	return FALSE;
-
+    
     /* Save the current state */
     TsengSave(pScrn);
 
@@ -2008,12 +2026,14 @@ TsengScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	    pScrn->displayWidth);
 	break;
     case 24:
+	if (pix24bpp == 24)
 	    ret = cfb24ScreenInit(pScreen, pTseng->FbBase, pScrn->virtualX,
-		pScrn->virtualY, pScrn->xDpi, pScrn->yDpi,
-		pScrn->displayWidth);
+				  pScrn->virtualY, pScrn->xDpi, pScrn->yDpi,
+				  pScrn->displayWidth);
+	else
 	    ret = cfb24_32ScreenInit(pScreen, pTseng->FbBase, pScrn->virtualX,
-		pScrn->virtualY, pScrn->xDpi, pScrn->yDpi,
-		pScrn->displayWidth);
+				     pScrn->virtualY, pScrn->xDpi, pScrn->yDpi,
+				     pScrn->displayWidth);
 	break;
     case 32:
 	ret = cfb32ScreenInit(pScreen, pTseng->FbBase, pScrn->virtualX,
@@ -2299,7 +2319,6 @@ TsengModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
     TsengRegPtr new = &(pTseng->ModeReg);
     TsengRegPtr initial = &(pTseng->SavedReg);
     int row_offset;
-    int temp1, temp2, temp3;
     int min_n2;
     int hdiv = 1, hmul = 1;
 
@@ -2678,8 +2697,6 @@ TsengValidMode(int scrnIndex, DisplayModePtr mode, Bool verbose, int flags)
 {
 #define Tseng_HMAX (4096-8)
 #define Tseng_VMAX (2048-1)
-    ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
-    TsengPtr pTseng = TsengPTR(pScrn);
 
     PDEBUG("	TsengValidMode\n");
 
