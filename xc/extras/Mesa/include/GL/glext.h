@@ -1419,6 +1419,13 @@ extern "C" {
 #define GL_TEXTURE_COLOR_WRITEMASK_SGIS   0x81EF
 #endif
 
+#ifndef GL_MESA_packed_depth_stencil
+#define GL_DEPTH_STENCIL_MESA             0x8701
+#define GL_UNSIGNED_INT_8_24_MESA         0x8702
+#define GL_UNSIGNED_INT_24_8_REV_MESA     0x8703
+#define GL_UNSIGNED_SHORT_1_15_MESA       0x8704
+#define GL_UNSIGNED_SHORT_15_1_REV_MESA   0x8705
+#endif
 
 /*************************************************************/
 
@@ -2918,6 +2925,9 @@ extern void APIENTRY glTextureColorMaskSGIS (GLboolean, GLboolean, GLboolean, GL
 typedef void (APIENTRY * PFNGLTEXTURECOLORMASKSGISPROC) (GLboolean red, GLboolean green, GLboolean blue, GLboolean alpha);
 #endif
 
+#ifndef GL_MESA_packed_depth_stencil
+#ifndef GL_MESA_packed_depth_stencil 1
+#endif
 
 #ifdef __cplusplus
 }
