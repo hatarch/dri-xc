@@ -25,7 +25,7 @@
  * 
  * Author: Kevin E. Martin <kevin@precisioninsight.com>
  * 
- * $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bsd/drm/xf86drmR128.c,v 1.1 2000/06/17 00:03:27 martin Exp $
+ * $XFree86$
  * 
  */
 

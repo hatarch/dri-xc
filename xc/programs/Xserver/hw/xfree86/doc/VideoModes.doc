@@ -1123,7 +1123,7 @@ Here is a copy of modeplot:
      #
      # Do `modeplot -?' to see the control options.
      #
-     # (Id: video-modes.sgml,v 1.2 1997/08/08 15:07:24 esr Exp $)
+     # ($Id$)
 
      # Monitor description. Bandwidth in MHz, horizontal frequencies in kHz
      # and vertical frequencies in Hz.
@@ -1162,7 +1162,7 @@ Here is a copy of modeplot:
      The modeplot tool was created by Eric S. Raymond <esr@thyrsus.com> based on
      analysis and scratch code by Martin Lottermoser <Martin.Lottermoser@mch.sni.de>
 
-     This is modeplot Revision: 1.2 $
+     This is modeplot $Revision$
      EOF
                exit;;
           esac

@@ -102,5 +102,4 @@ typedef struct {
   int dummy;
 } I810DRIContextRec, *I810DRIContextPtr;
 
-
 #endif

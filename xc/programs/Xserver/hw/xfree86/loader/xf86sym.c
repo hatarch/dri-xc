@@ -61,6 +61,8 @@
 int sysctlbyname(const char*, void *, size_t *, void *, size_t);
 #endif
 
+extern xf86MonPtr ConfiguredMonitor;
+
 /* XXX Should get all of these from elsewhere */
 #if defined (PowerMAX_OS)
 #undef inb
