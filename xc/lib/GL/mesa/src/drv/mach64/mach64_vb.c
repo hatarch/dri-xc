@@ -137,143 +137,143 @@ static struct {
 
 #define IND (MACH64_XYZW_BIT|MACH64_RGBA_BIT)
 #define TAG(x) x##_wg
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "mach64_vbtmp.h"
 
 #define IND (MACH64_XYZW_BIT|MACH64_RGBA_BIT|MACH64_SPEC_BIT)
 #define TAG(x) x##_wgs
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "mach64_vbtmp.h"
 
 #define IND (MACH64_XYZW_BIT|MACH64_RGBA_BIT|MACH64_TEX0_BIT)
 #define TAG(x) x##_wgt0
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "mach64_vbtmp.h"
 
 #define IND (MACH64_XYZW_BIT|MACH64_RGBA_BIT|MACH64_TEX0_BIT|MACH64_TEX1_BIT)
 #define TAG(x) x##_wgt0t1
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "mach64_vbtmp.h"
 
 #define IND (MACH64_XYZW_BIT|MACH64_RGBA_BIT|MACH64_TEX0_BIT|MACH64_PTEX_BIT)
 #define TAG(x) x##_wgpt0
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "mach64_vbtmp.h"
 
 #define IND (MACH64_XYZW_BIT|MACH64_RGBA_BIT|MACH64_SPEC_BIT|MACH64_TEX0_BIT)
 #define TAG(x) x##_wgst0
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "mach64_vbtmp.h"
 
 #define IND (MACH64_XYZW_BIT|MACH64_RGBA_BIT|MACH64_SPEC_BIT|MACH64_TEX0_BIT|\
              MACH64_TEX1_BIT)
 #define TAG(x) x##_wgst0t1
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "mach64_vbtmp.h"
 
 #define IND (MACH64_XYZW_BIT|MACH64_RGBA_BIT|MACH64_SPEC_BIT|MACH64_TEX0_BIT|\
              MACH64_PTEX_BIT)
 #define TAG(x) x##_wgspt0
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "mach64_vbtmp.h"
 
 #define IND (MACH64_XYZW_BIT|MACH64_RGBA_BIT|MACH64_FOG_BIT)
 #define TAG(x) x##_wgf
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "mach64_vbtmp.h"
 
 #define IND (MACH64_XYZW_BIT|MACH64_RGBA_BIT|MACH64_FOG_BIT|MACH64_SPEC_BIT)
 #define TAG(x) x##_wgfs
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "mach64_vbtmp.h"
 
 #define IND (MACH64_XYZW_BIT|MACH64_RGBA_BIT|MACH64_FOG_BIT|MACH64_TEX0_BIT)
 #define TAG(x) x##_wgft0
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "mach64_vbtmp.h"
 
 #define IND (MACH64_XYZW_BIT|MACH64_RGBA_BIT|MACH64_FOG_BIT|MACH64_TEX0_BIT|\
              MACH64_TEX1_BIT)
 #define TAG(x) x##_wgft0t1
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "mach64_vbtmp.h"
 
 #define IND (MACH64_XYZW_BIT|MACH64_RGBA_BIT|MACH64_FOG_BIT|MACH64_TEX0_BIT|\
              MACH64_PTEX_BIT)
 #define TAG(x) x##_wgfpt0
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "mach64_vbtmp.h"
 
 #define IND (MACH64_XYZW_BIT|MACH64_RGBA_BIT|MACH64_FOG_BIT|MACH64_SPEC_BIT|\
              MACH64_TEX0_BIT)
 #define TAG(x) x##_wgfst0
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "mach64_vbtmp.h"
 
 #define IND (MACH64_XYZW_BIT|MACH64_RGBA_BIT|MACH64_FOG_BIT|MACH64_SPEC_BIT|\
              MACH64_TEX0_BIT|MACH64_TEX1_BIT)
 #define TAG(x) x##_wgfst0t1
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "mach64_vbtmp.h"
 
 #define IND (MACH64_XYZW_BIT|MACH64_RGBA_BIT|MACH64_FOG_BIT|MACH64_SPEC_BIT|\
              MACH64_TEX0_BIT|MACH64_PTEX_BIT)
 #define TAG(x) x##_wgfspt0
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "mach64_vbtmp.h"
 
 #define IND (MACH64_TEX0_BIT)
 #define TAG(x) x##_t0
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "mach64_vbtmp.h"
 
 #define IND (MACH64_TEX0_BIT|MACH64_TEX1_BIT)
 #define TAG(x) x##_t0t1
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "mach64_vbtmp.h"
 
 #define IND (MACH64_FOG_BIT)
 #define TAG(x) x##_f
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "mach64_vbtmp.h"
 
 #define IND (MACH64_FOG_BIT|MACH64_TEX0_BIT)
 #define TAG(x) x##_ft0
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "mach64_vbtmp.h"
 
 #define IND (MACH64_FOG_BIT|MACH64_TEX0_BIT|MACH64_TEX1_BIT)
 #define TAG(x) x##_ft0t1
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "mach64_vbtmp.h"
 
 #define IND (MACH64_RGBA_BIT)
 #define TAG(x) x##_g
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "mach64_vbtmp.h"
 
 #define IND (MACH64_RGBA_BIT|MACH64_SPEC_BIT)
 #define TAG(x) x##_gs
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "mach64_vbtmp.h"
 
 #define IND (MACH64_RGBA_BIT|MACH64_TEX0_BIT)
 #define TAG(x) x##_gt0
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "mach64_vbtmp.h"
 
 #define IND (MACH64_RGBA_BIT|MACH64_TEX0_BIT|MACH64_TEX1_BIT)
 #define TAG(x) x##_gt0t1
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "mach64_vbtmp.h"
 
 #define IND (MACH64_RGBA_BIT|MACH64_SPEC_BIT|MACH64_TEX0_BIT)
 #define TAG(x) x##_gst0
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "mach64_vbtmp.h"
 
 #define IND (MACH64_RGBA_BIT|MACH64_SPEC_BIT|MACH64_TEX0_BIT|MACH64_TEX1_BIT)
 #define TAG(x) x##_gst0t1
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "mach64_vbtmp.h"
 
 #define IND (MACH64_RGBA_BIT|MACH64_FOG_BIT)
 #define TAG(x) x##_gf
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "mach64_vbtmp.h"
 
 #define IND (MACH64_RGBA_BIT|MACH64_FOG_BIT|MACH64_SPEC_BIT)
 #define TAG(x) x##_gfs
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "mach64_vbtmp.h"
 
 #define IND (MACH64_RGBA_BIT|MACH64_FOG_BIT|MACH64_TEX0_BIT)
 #define TAG(x) x##_gft0
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "mach64_vbtmp.h"
 
 #define IND (MACH64_RGBA_BIT|MACH64_FOG_BIT|MACH64_TEX0_BIT|MACH64_TEX1_BIT)
 #define TAG(x) x##_gft0t1
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "mach64_vbtmp.h"
 
 #define IND (MACH64_RGBA_BIT|MACH64_FOG_BIT|MACH64_SPEC_BIT|MACH64_TEX0_BIT)
 #define TAG(x) x##_gfst0
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "mach64_vbtmp.h"
 
 #define IND (MACH64_RGBA_BIT|MACH64_FOG_BIT|MACH64_SPEC_BIT|MACH64_TEX0_BIT|\
              MACH64_TEX1_BIT)
 #define TAG(x) x##_gfst0t1
-#include "tnl_dd/t_dd_vbtmp.h"
+#include "mach64_vbtmp.h"
 
 
 static void init_setup_tab( void )

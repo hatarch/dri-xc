@@ -36,9 +36,8 @@
 #include "swrast/swrast.h"
 #include "mach64_context.h"
 
-/* premultiply texture coordinates by homogenous coordinate
+/* premultiply texture coordinates by homogenous coordinate */
 #define MACH64_PREMULT_TEXCOORDS
-*/
 
 #define _MACH64_NEW_VERTEX_STATE (_DD_NEW_SEPARATE_SPECULAR |          \
                                _DD_NEW_TRI_LIGHT_TWOSIDE |             \
