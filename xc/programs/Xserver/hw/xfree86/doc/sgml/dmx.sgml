@@ -1,25 +1,27 @@
 <!DOCTYPE linuxdoc PUBLIC "-//XFree86//DTD linuxdoc//EN">
-<article>
+  <article>
 
-<!-- Title information -->
-<title>Distributed multihead X design
-<author>Kevin E. Martin and David H. Dawes, <htmlurl url="http://www.valinux.com/" name="VA Linux Systems, Inc.">
-<date>26 November 2001 (created 25 July 2001)
-<abstract>
-This document covers the motivation, background, design and
-implementation of the distributed multihead X (DMX) system.  It is a
-living document and describes the current design and implementation
-details of the DMX system.  As the project progresses, this document
-will be continually updated to reflect the changes in the code and/or
-design.  <it>Copyright 2001 by VA Linux Systems, Inc., Fremont,
-California.  Copyright 2001 by Red Hat, Inc., Durham, North Carolina</it>
-</abstract>
+    <!-- Title information -->
+      <title>Distributed multihead X design
+      <author>Kevin E. Martin and David H. Dawes, <htmlurl
+      url="http://www.valinux.com/" name="VA Linux Systems, Inc.">
+      <date>26 November 2001 (created 25 July 2001)
+      <abstract>
+        This document covers the motivation, background, design and
+        implementation of the distributed multihead X (DMX) system.  It
+        is a living document and describes the current design and
+        implementation details of the DMX system.  As the project
+        progresses, this document will be continually updated to reflect
+        the changes in the code and/or design.  <it>Copyright 2001 by VA
+        Linux Systems, Inc., Fremont, California.  Copyright 2001 by Red
+        Hat, Inc., Durham, North Carolina</it>
+      </abstract>
 
-<!-- Table of contents -->
-<toc>
+      <!-- Table of contents -->
+    <toc>
 
-<!-- Begin the document -->
-<sect>Introduction
+    <!-- Begin the document -->
+    <sect>Introduction
 
 <p>Current Open Source multihead solutions are limited to a single
 physical machine.  A single X server controls multiple display devices,
@@ -1086,353 +1088,432 @@ Chromium/WireGL.
 
 
 <!-- ============================================================ -->
-<sect>Implementation Details
-
-<p>In this section the current state of the project implementation is
-discussed.
-
-<sect1>Input
-
-<p>Currently the bootstrap code has two types of core input sources:
-dummy input devices and the input events from a single back-end server.
-The dummy input devices are stub core input devices that don't generate
-any input events.  The back-end input source is handled by input devices
-that retransmit core input events from a single back-end server.
-
-Below is a description of the current input handling routines.
-
-<sect2>InitInput()
-
-<p>The type of input source to use is specified from the command line,
-and dmxInputSource is initialised to one of <tt/InputFromDummy/ or
-<tt/InputFromBackEnd/.  When it is set to <tt/InputFromDummy/, the dummy input
-driver's InitInput function (dmxDummyInitInput()) is called.  When it is set
-to <tt/InputFromBackEnd/, dmxBackEndInitInput() is called.
-
-<sect3>dmxDummyInitInput()
-
-<p>AddInputDevice() is called first with the MouseOnOff() callback to
-register the pointer and then called again with the KeyboardOnOff()
-callback to register the keyboard.  The input handles are pPointer and
-pKeyboard.  pPointer and pKeyboard are subsequently registered as the
-core keyboard and pointer device handles via RegisterPointerDevice() and
-RegisterKeyboardDevice() respectively.  pPointer is also registered with
-MI code via miRegisterPointerDevice().
-
-<p>The MI event queue handling code is initialized with the
-&amp;pKeyboard-&gt;public and &amp;pPointer-&gt;public.  Since the bootstrap
-code currently using dummy input devices, no wakeup handler to deliver
-synchronous input events is registered at this time.
-
-<p>The processInputEvents fields of dmxInputRec is initialized with
-dmxDummyProcessInputEvents().
-
-<sect3>dmxBackEndInitInput()
-
-<p>AddInputDevice() is called first with the dmxPointerProc() callback to
-register the pointer and then called again with the dmxKeyboardProc()
-callback to register the keyboard.  The input handles are pPointer and
-pKeyboard.  pPointer and pKeyboard are subsequently registered as the
-core keyboard and pointer device handles via RegisterPointerDevice() and
-RegisterKeyboardDevice() respectively.  pPointer is also registered with
-MI code via miRegisterPointerDevice().
-
-<p>The MI event queue handling code is initialized with the
-&amp;pKeyboard-&gt;public and &amp;pPointer-&gt;public.
-
-<p>A dmx input device structure (dmxInputRec) is initialized with pointers
-and parameters for back-end server.  These include the display, window,
-initial pointer position.  The processInputEvents field is set to
-dmxBackEndProcessInputEvents().
-
-<p>The file descriptor for the connection to the back end X server is
-registered with AddEnabledDevice().  The input-related file descriptors
-are often registered later when the devices are turned on.  In this case
-they're registered here instead because input for both pointer and
-keyboard comes in over the connection to the back-end, and it is
-easier/better to turn the input devices on/off by changing the event
-mask.  dmxBlockHandler() and dmxWakeupHandler() are registered as block
-and wakeup handlers.  The block handler does nothing, but is registered
-here because block and wakeup handlers must be registered as pairs, and
-because it might be needed later.
-
-<sect2>InitAndStartDevices()
-
-<sect3>Init and Start for the dummy input source.
-<!-- dix/devices.c - no changes -->  
-
-<p>MouseOnOff(dev, DEVICE_INIT) calls the DIX function
-InitPointerDeviceStruct() to initialize the core pointer parameters and
-mappings.  The number of buttons is set to 3, the initial button map is
-an identity mapping, miPointerGetMotionEvents() is registered as the
-get-motion-events-function, a dummy function (NoopDDA()) is registered
-as the control-function, and the motion buffer size is set to the value
-returned by miPointerGetMotionBufferSize().
-
-<p>KeyboardOnOff(dev, DEVICE_INIT) calls the DIX function
-InitKeyboardDeviceStruct() to initialize the core keyboard parameters
-and mappings.  The keycode range is set to the minimal range (8-8), the
-keycode to keysym table is set to the minimum size (1x1) with the single
-entry initialized to NoSymbol, the modifier mapping is initialized
-implicitly to empty, and a dummy function (NoopDDA()) is registered as
-the bell and control functions.
-
-<p>MouseOnOff(dev, DEVICE_ON) and KeyboardOnOff(dev, DEVICE_ON) both set
-((DevicePtr)dev)-&gt;on to TRUE to indicate that the devices are on.  No
-file descriptors are registered since these input devices are dummy
-devices that don't generate any events.
-
-<sect3>Init and Start for the back-end input source.
-
-<p>dmxPointerProc(dev, DEVICE_INIT) calls XGetPointerMapping() to find
-out the number of physical buttons that the back-end's core pointer has.
-It then initializes the pointer map with the identity mapping.
-
-<quote>Note: this preserves any changes that may have been made to the
-back-end's pointer map.
-</quote>
-
-<quote>TODO: consider setting the back-end map with XSetPointerMapping()
-after initializing it, or leaving the back-end map unchanged and maintain
-map changes internally.
-</quote>
-
-<p>It then calls the DIX function InitPointerDeviceStruct() to initialize
-the core pointer parameters and mappings.  miPointerGetMotionEvents()
-is registered as the get-motionevents-function,
-dmxChangePointerControl() is registered as the control-function, and
-the motion buffer size is set to the value returned by
-miPointerGetMotionBufferSize().
-
-<quote>TODO: Add a section about the pointer control function.</quote>
-
-<p>dmxKeyboardProc(dev, DEVICE_INIT) calls XGetModifierMapping() to get
-the back-end's modifier map, XDisplayKeycodes() to get the range of the
-back-end's keycodes, and XGetKeyboardMapping to get the back-end's
-keymap.  That information is passed to the DIX function
-InitKeyboardDeviceStruct() to initialize them for the front-end.
-
-<quote>Note: Code is present for handling the XKEYBOARD extension.  It
-is currently disabled, untested, and not described here.</quote>
-
-<p>dmxPointerProc(dev, DEVICE_ON) and dmxKeyboardProc(dev, DEVICE_ON)
-both set ((DevicePtr)dev)-&gt;on to TRUE to indicate that the devices are
-on.  No file descriptors are registered here because the back-end's
-connection file descriptor was already registered in the InitInput()
-phase.  The back-end's event mask is changed to enable pointer and
-keyboard events respectively to be received.  dmxPointerProc() also
-moves the back-end's cursor position to the center of the screen.
-
-<sect2>devReadInput()
-
-<sect3>Reading input for the dummy input source.
-
-<p>No input events are generated, so there are no devReadInput
-functions.
-
-<sect3>Reading input for the back-end input source.
-
-<p>dmxWakeupHandler() gets called after input has been detected.  It calls
-dmxCollectEvents() to collect and enqueue this back end input events.
-
-<p>dmxCollectEvents() processes all selected events from the back-end,
-and enqueues KeyPress, KeyRelease, ButtonPress, ButtonRelease, and
-MotionNotify events.  The key and button events are enqueued directly.
-The motion events need to be converted into the necessary form.  The
-motion events come in as the absolute position of the cursor on the
-back-end screen.  To allow the motion events to extend beyond the
-coordinates of the back-end screen, a technique is used to get relative
-events from the back-end.  This is done by setting (and resetting) the
-back-end cursor position back to the middle of the screen.  The movement
-relative to that position is calculated.  The current front-end cursor
-position is retrieved by calling miPointerPosition(), and the new
-front-end cursor position is calculated by adding in the movement.  This
-absolute position is enqueued as the motion event, and
-miPointerAbsoluteCursor() is called to set the new front-end cursor
-position.
-
-<sect2>ProcessInputEvents()
-<!-- dmx/dmxinput.c - currently empty -->
-
-<p>ProcessInputEvents() calls the function that the dmxInputRec's
-processInputEvents field was initialized to during the InitInput() phase.
-If it wasn't initialized, then it returns without doing anything.
-
-<sect3>dmxDummyProcessInputEvents()
-
-<p>dmxDummyProcessInputEvents() is an empty function that returns without
-doing anything.  This is because there are no input events to process.
-
-<sect3>dmxBackEndProcessInputEvents()
-
-<p>dmxBackEndProcessInputEvents() processes the event queue by calling
-mieqProcessInputEvents(), and synchronizes the sprite with the cursor
-position by calling miPointerUpdate().  If the back-end's cursor has
-moved from the middle of its screen, it is moved back to the middle here.
-
-<quote>TODO: Add a description of the code that handles moving the pointer
-between screens.</quote>
-
-<sect2>DisableDevice()
-
-<sect3>DisableDevice() for dummy input
-
-<p>MouseOnOff(dev, DEVICE_OFF) and KeyboardOnOff(dev, DEVICE_OFF) both
-set ((DevicePtr)dev)-&gt;on to FALSE to indicate that the devices are off.
-No file descriptors were registered, so none need to be unregistered.
-
-<sect3>DisableDevice() for back-end input
-
-<p>dmxPointerProc(dev, DEVICE_OFF) and dmxKeyboardProc(dev, DEVICE_OFF)
-both set ((DevicePtr)dev)-&gt;on to FALSE to indicate that the devices are
-off.  No file descriptors are unregistered here because the back-end's
-connection file descriptor is always registered.
-The back-end's event mask is changed to disable pointer and
-keyboard events respectively to be received.
-
-<sect2>CloseDevice()
-
-<p>All of device proc functions do exactly the same for DEVICE_CLOSE
-as for DEVICE_OFF.  No data structures are allocated within the drivers,
-so none need to be freed here.
-
-<sect1>Output
-
-<p>Currently, the bootstrap code connects to a single back-end server.
-All primitives are rendering in a shadow framebuffer and updates are
-sent to the back-end X server via XPutImage() calls.  The front-end's
-screen characteristics are initialized to match those of the back-end
-server to which it is connected.  Below is a description of the basic
-output functions and how they are currently handled.
-
-<sect2>InitOutput()
-<!-- dmx/dmxinit.c -->
-
-<p>In the current DMX bootstrap code, the main configuration info required
-is the back-end server display names.  These can be specified from the
-command line.  When not specified in that way, a single back-end is
-assumed, with its name taken from the DISPLAY environment variable.
-dmxDisplayInit() collects the back-end screens' attributes, visual info,
-colormap info and pixmap formats and initializes screen-dependent internal
-data structures.  dmxSetPixmapFormat() initializes the pixmap settings
-from the back-end screens' pixmap format(s).  If is is possible to open
-a connection to the back-end server(s) and collect the required data
-from them, the screens are valid so AddScreen() can be called for each
-screen.
-
-<p>After all of the screens are initialized, their relative positions
-are set.  For now, the first screen (screen 0) has its origin set to
-(0,&nbsp;0), and each other screen is positioned to the right of the
-preceding screen, with the top edges aligned.  Configuration options
-will be added later to allow the screen layout to be customized.
-dmxInitOrigins() is called to calculate the DIX global array
-dixScreenOrigins&lsqb;&rsqb;,
-and to initialize other information used internally
-to determine how the pointer/cursor moves between multiple screens.
-The dixScreenOrigins&lsqb;&rsqb; array is used both in our DDX code, and in
-the DIX Xinerama code.
-
-<sect2>dmxScreenInit()
-<!-- dmx/dmxscrinit.c -->
-
-<p>The DMX ScreenInit() performs several functions, which are outlined
-below.  All data about the screen is stored in the
-dmxScreens&lsqb;&rsqb; structure.  A pointer to the current screen,
-dmxScreen, is used locally in dmxScreenInit().
-
-<p>First, since the shadow framebuffer layer is used, the main memory
-copy of the framebuffer is allocated by calling shadowAlloc().  The
-pointer to the shadow framebuffer is saved in the dmxScreen private data
-structure.
-
-<p>The visual types for each depth are collected and
-miSetVisualTypesAndMasks() is called to set the MI layer's visual
-information.
-
-<p>The generic framebuffer layer code, FB, is used to render to the
-shadow framebuffer.  To initialize the FB layer, fbScreenInit() is
-called with the pointer to the shadow framebuffer among the arguments.
-After the framebuffer has initialized the basic screen functions,
-shadowInit() is called to initialize the shadow framebuffer layer.
-miInitializeBackingStore() and miDCInitialize() are called next to
-initialize backing store and the software cursor.  Several screen
-structure elements are initialized including the width and height of the
-screen, the white and black pixel (from the back-end sever).
-
-<p>Next, the CloseScreen() function is wrapped and the SaveScreen()
-function is replaced.  The back-end's screen saver is disabled and
-reset (unblanked).  The DMX SaveScreen() function takes care of turning
-on and off the back-end's screen saver as required.
-
-<p>At this point, the root window of the front-end server is created,
-which is simply a window on the back-end server.  The window is
-initialized to be the full screen size, with the override_redirect bit
-set.  The back-end cursor is disabled, since the software cursor in the
-shadow framebuffer is currently used.  Next, the window is mapped and
-the default colormap is created (via fbCreateDefColormap()).
-
-<p>Finally, a GC, which is used to copy data from the shadow frame
-buffer to the back-end server, is created, and an Ximage is created from
-the shadow framebuffer, which is used in the XPutImage() calls in
-dmxShadowUpdateProc() (see below).
-
-<sect2>dmxCloseScreen()
-<!-- dmx/dmxscrinit.c - currently returns TRUE -->
-
-<p>The DMX CloseScreen currently restores the back-end server's screen
-saver parameters, and unwraps and calls the CloseScreen() that it wraps.
-
-<quote>TODO: code will be added to free resources allocated during screen
-initialization and unwrap any additional wrapped functions.</quote>
-
-<sect2>Rendering
-
-<p>Since the bootstrap code uses the shadow FB layer, its drawing
-functions are called initially.  They calculate the damaged area caused
-by the drawing function, and then call the lower layers that actually
-perform the rendering.  Rendering requests are currently handled by the
-FB and MI layers.  The damaged areas of the screen are then refreshed by
-the dmxShadowUpdateProc() function the next time the shadow FB layer's
-BlockHandler is called.
-
+    <sect>Implementation Details
+
+      <p>
+        In this section the current state of the project implementation
+        is discussed.
+
+      <sect1>Input
+
+        <p>
+          Input can currently be accepted from dummy input devices (for
+          debugging), from a back-end server, and from the console.  In
+          the future, input will also be accepted from the front-end.
+
+        <sect2>InitInput()
+
+          <sect3>dmxDummyInitInput()
+              <!-- dmx/dmxdummy.c -->
+            <p>
+              Dummy input is selected using the <tt/-inputfrom dummy/
+              command-line option.  The dummy input devices are stub
+              core input devices that don't generate any input events.
+              When dummy input is selected, dmxInputSource is
+              initialized to <tt/InputFromDummy/.
+            <p>
+              Since the bootstrap code currently using dummy input
+              devices, no wakeup handler to deliver synchronous input
+              events is registered at this time.
+            <p>
+              The processInputEvents fields of dmxInputRec is
+              initialized with dmxDummyProcessInputEvents().
+
+          <sect3>dmxBackEndInitInput()
+              <!-- dmx/dmxbeinput.c -->
+            <p>
+              When a back-end server is specified on the command-line
+              using the <tt/-inputfrom/ option, the keyboard and mouse
+              from that back-end server is handled by input devices that
+              retransmit core intput events from a single back-end
+              server.  This configuration would typically be used for a
+              desktop, where one of the back-end servers is running on
+              the user's main computer (i.e., the one connected to the
+              most convenient keyboard and mouse).  When back-end input
+              is selected, dmxInputSource is initialized to
+              <tt/InputFromBackEnd/.
+            <p>
+              A DMX input device structure (dmxInputRec) is initialized
+              with pointers and parameters for the back-end server.
+              These include the display, window, initial pointer
+              position.  The processInputEvents field is set to
+              dmxBackEndProcessInputEvents().
+            <p>
+              The file descriptor for the connection to the back end X
+              server is registered with AddEnabledDevice().  The
+              input-related file descriptors are often registered later
+              when the devices are turned on.  In this case they're
+              registered here because input for both pointer and
+              keyboard arrives over the connection to the back-end and
+              it is easier to turn the input devices on/off by changing
+              the event mask.  dmxBlockHandler() and dmxWakeupHandler()
+              are registered as block and wakeup handlers.  The block
+              handler does nothing, but is registered here because block
+              and wakeup handlers must be registered as pairs, and
+              because it might be needed later.
+
+          <sect3>dmxConsoleInitInput()
+            <p>
+              If a console has been specified with the <tt/-console/
+              option (the console window will currently display the
+              layout of the back-end displays), then the <tt/-inputfrom
+              console/ command-line option can be used to specify that
+              mouse and keyboard events occurring over the console
+              window (a normal X window) will be retransmitted to the
+              back-end servers.  When console input is selected,
+              dmxInputSource is initialized to <tt/InputFromConsole/.
+            <p>
+              A DMX input device structure (dmxInputRec) is initialized
+              with pointers and parameters for the console window.  The
+              processInputEvents field is set to
+              dmxConsoleProcessInputEvents().  No event handlers are
+              registered.
+              
+        <sect2>InitAndStartDevices()
+            <!-- dix/devices.c - no changes to code - effect via
+            function pointers, as described here -->  
+
+          <sect3>Init and Start for the dummy input source.
+            <p>
+              MouseOnOff(dev, DEVICE_INIT) calls the DIX function
+              InitPointerDeviceStruct() to initialize the core pointer
+              parameters and mappings.  The number of buttons is set to
+              3, the initial button map is an identity mapping,
+              miPointerGetMotionEvents() is registered as the
+              get-motion-events-function, a dummy function (NoopDDA())
+              is registered as the control-function, and the motion
+              buffer size is set to the value returned by
+              miPointerGetMotionBufferSize().
+            <p>
+              KeyboardOnOff(dev, DEVICE_INIT) calls the DIX function
+              InitKeyboardDeviceStruct() to initialize the core keyboard
+              parameters and mappings.  The keycode range is set to the
+              minimal range (8-8), the keycode to keysym table is set to
+              the minimum size (1x1) with the single entry initialized
+              to <tt/NoSymbol/, the modifier mapping is initialized
+              implicitly to empty, and a dummy function (NoopDDA()) is
+              registered as the bell and control functions.
+            <p>
+              MouseOnOff(dev, DEVICE_ON) and KeyboardOnOff(dev,
+              DEVICE_ON) both set ((DevicePtr)dev)-&gt;on to TRUE to
+              indicate that the devices are on.  No file descriptors are
+              registered since these input devices are dummy devices
+              that don't generate any events.
+
+          <sect3>Init and Start for the back-end and console input sources.
+            <p>
+              dmxPointerProc(dev, DEVICE_INIT) calls
+              XGetPointerMapping() to find out the number of physical
+              buttons that the back-end's core pointer has. It then
+              initializes the pointer map with the identity mapping.
+              <bf/Note:/ this preserves any changes that may have been
+              made to the back-end's pointer map.
+            <p>
+              In the future, we will consider setting the back-end map
+              with XSetPointerMapping() after initializing it, or
+              leaving the back-end map unchanged and maintain map
+              changes internally. <!-- FIXME -->
+            <p>
+              It then calls the DIX function InitPointerDeviceStruct()
+              to initialize the core pointer parameters and
+              mappings. miPointerGetMotionEvents() is registered as the
+              get-motionevents-function, dmxChangePointerControl() is
+              registered as the control-function, and the motion buffer
+              size is set to the value returned by
+              miPointerGetMotionBufferSize().
+              
+              <!-- FIXME - Add a section about the pointer control
+              function. -->
+
+            <p>
+              dmxKeyboardProc(dev, DEVICE_INIT) calls
+              XGetModifierMapping() to get the back-end's modifier map,
+              XDisplayKeycodes() to get the range of the back-end's
+              keycodes, and XGetKeyboardMapping to get the back-end's
+              keymap.  That information is passed to the DIX function
+              InitKeyboardDeviceStruct() to initialize them for the
+              front-end.
+            <p>
+              <bf/Note:/ Code is present for handling the XKEYBOARD
+              extension, but it is currently disabled, untested, and is
+              not described here.
+            <p>
+              dmxPointerProc(dev, DEVICE_ON) and dmxKeyboardProc(dev,
+              DEVICE_ON) both set ((DevicePtr)dev)-&gt;on to TRUE to
+              indicate that the devices are on.  No file descriptors are
+              registered here because the back-end's connection file
+              descriptor was already registered in the InitInput()
+              phase.  The back-end's event mask is changed to enable
+              pointer and keyboard events respectively to be received.
+              dmxPointerProc() also moves the back-end's cursor position
+              to the center of the screen.
+
+        <sect2>devReadInput()
+
+          <sect3>Reading input for the dummy input source.
+            <p>
+              No input events are generated, so there are no
+              devReadInput functions.
+
+          <sect3>Reading input for the back-end input source.
+            <p>
+              dmxWakeupHandler() gets called after input has been
+              detected and, in turn, calls dmxCollectEvents() to collect
+              and enqueue this back end input events.
+            <p>
+              dmxCollectEvents() processes all selected events from the
+              back-end, and enqueues KeyPress, KeyRelease, ButtonPress,
+              ButtonRelease, and MotionNotify events.  The key and
+              button events are enqueued directly. The motion events
+              need to be converted into the necessary form.  The motion
+              events come in as the absolute position of the cursor on
+              the back-end screen.  To allow the motion events to extend
+              beyond the coordinates of the back-end screen, a technique
+              is used to get relative events from the back-end.  This is
+              done by setting (and resetting) the back-end cursor
+              position back to the middle of the screen.  The movement
+              relative to that position is calculated.  The current
+              front-end cursor position is retrieved by calling
+              miPointerPosition(), and the new front-end cursor position
+              is calculated by adding in the movement.  This absolute
+              position is enqueued as the motion event, and
+              miPointerAbsoluteCursor() is called to set the new
+              front-end cursor position.
+
+          <sect3>Reading input for the console input source.
+            <p>
+              Reading input from the console window is similar to
+              reading input from a standard X window and used the same
+              functions as described above for reading input from the
+              ban-end server.
+              
+        <sect2>ProcessInputEvents()
+            <!-- dmx/dmxinput.c -->
+          <p>
+            ProcessInputEvents() calls the function that the
+            dmxInputRec's processInputEvents field was initialized to
+            during the InitInput() phase. If it wasn't initialized, then
+            it returns without doing anything.
+
+          <sect3>dmxDummyProcessInputEvents()
+            <p>
+              dmxDummyProcessInputEvents() is an empty function that
+              returns without doing anything.  This is because there are
+              no input events to process.
+
+          <sect3>dmxBackEndProcessInputEvents()
+            <p>
+              dmxBackEndProcessInputEvents() processes the event queue
+              by calling mieqProcessInputEvents(), and synchronizes the
+              sprite with the cursor position by calling
+              miPointerUpdate().  If the back-end's cursor has moved
+              from the middle of its screen, it is moved back to the
+              middle here.
+            <p>
+              Movement between screens is handled by the routines that
+              this routine calls.  <!-- FIXME - Add a better description
+              of the code that handles moving the pointer between
+              screens. -->
+
+          <sect3>dmxConsoelProcessInputEvents()
+            <p>
+              dmxConcoleProcessInputEvents() processes the event queue
+              by calling mieqProcessInputEvents(), and synchronizes the
+              sprite with the cursor position by calling
+              miPointerUpdate().
+              
+        <sect2>DisableDevice()
+
+          <sect3>DisableDevice() for dummy input.
+            <p>
+              MouseOnOff(dev, DEVICE_OFF) and KeyboardOnOff(dev,
+              DEVICE_OFF) both set ((DevicePtr)dev)-&gt;on to FALSE to
+              indicate that the devices are off.  No file descriptors
+              were registered, so none need to be unregistered.
+
+          <sect3>DisableDevice() for back-end and console input.
+            <p>
+              dmxPointerProc(dev, DEVICE_OFF) and dmxKeyboardProc(dev,
+              DEVICE_OFF) both set ((DevicePtr)dev)-&gt;on to FALSE to
+              indicate that the devices are off.  No file descriptors
+              are unregistered here because the back-end's connection
+              file descriptor is always registered. The back-end's event
+              mask is changed to disable pointer and keyboard events
+              respectively to be received.
+
+        <sect2>CloseDevice()
+          <p>
+            All of device proc functions do exactly the same for
+            DEVICE_CLOSE as for DEVICE_OFF.  No data structures are
+            allocated within the drivers, so none need to be freed here.
+
+      <sect1>Output
+        <p>
+          Currently, the bootstrap code can connect to multiple back-end
+          servers.  All primitives are rendering in a shadow framebuffer
+          and updates are sent to the back-end X servers via XPutImage()
+          calls.  The front-end's screen characteristics are initialized
+          to match those of the back-end server to which it is
+          connected.  Below is a description of the basic output
+          functions and how they are currently handled.
+
+        <sect2>InitOutput()
+            <!-- dmx/dmxinit.c -->
+          <p>
+            In the current DMX bootstrap code, the main configuration
+            info required is the back-end server display names.  These
+            can be specified from the command line (but not yet via a
+            configuration file).  When not specified on the command
+            line, a single back-end server is assumed, with its name
+            taken from the DISPLAY environment variable.
+            dmxDisplayInit() collects the back-end screens' attributes,
+            visual info, colormap info and pixmap formats and
+            initializes screen-dependent internal data structures.
+            <bf/NOTE:/ at this time, the screen depth is hard-coded to
+            16 bits, so the front-end server and all of the back-end
+            servers must all run at this depth -- this will be changed
+            in the future.  <!-- FIXME --> dmxSetPixmapFormat()
+            initializes the pixmap settings from the back-end screens'
+            pixmap format(s).  If is is possible to open a connection to
+            the back-end server(s) and collect the required data from
+            them, the screens are valid so AddScreen() can be called for
+            each screen.
+          <p>
+            After all of the screens are initialized, their relative
+            positions are set.  For now, the first screen (screen 0) has
+            its origin set to (0,&nbsp;0), and each other screen is
+            positioned to the right of the preceding screen, with the
+            top edges aligned.  Configuration options will be added
+            later to allow the screen layout to be
+            customized. dmxInitOrigins() is called to calculate the DIX
+            global array dixScreenOrigins&lsqb;&rsqb;, and to initialize
+            other information used internally to determine how the
+            pointer/cursor moves between multiple screens. The
+            dixScreenOrigins&lsqb;&rsqb; array is used both in our DDX
+            code, and in the DIX Xinerama code.
+          <p>
+            Currently, no signal handlers are installed to clean up
+            after unexpected signals.  However, the DIX/OS layer hangles
+            SIGINT and SIGTERM.
+
+        <sect2>dmxScreenInit()
+            <!-- dmx/dmxscrinit.c -->
+          <p>
+            dmxScreenInit() performs several functions, which are
+            outlined below.  All data about the screens are stored in
+            the dmxScreens&lsqb;&rsqb; structure.  A pointer to the
+            current screen, dmxScreen, is used locally in
+            dmxScreenInit().
+          <p>
+            First, since the shadow framebuffer layer is used, the main
+            memory copy of the framebuffer is allocated by calling
+            shadowAlloc().  The pointer to the shadow framebuffer is
+            saved in the dmxScreen private data structure.
+          <p>
+            The visual types for each depth are collected and
+            miSetVisualTypesAndMasks() is called to set the MI layer's
+            visual information.
+          <p>
+            The generic framebuffer layer code, FB, is used to render to
+            the shadow framebuffer.  To initialize the FB layer,
+            fbScreenInit() is called with the pointer to the shadow
+            framebuffer among the arguments. After the framebuffer has
+            initialized the basic screen functions, shadowInit() is
+            called to initialize the shadow framebuffer
+            layer. miInitializeBackingStore() and miDCInitialize() are
+            called next to initialize backing store and the software
+            cursor.  Several screen structure elements are initialized
+            including the width and height of the screen, the white and
+            black pixel (from the back-end sever).
+          <p>
+            Next, the CloseScreen() function is wrapped and the
+            SaveScreen() function is replaced.  The back-end's screen
+            saver is disabled and reset (unblanked).  The
+            dmxSaveScreen() function takes care of turning on and off
+            the back-end's screen saver as required.
+          <p>
+            At this point, the root window of the front-end server is
+            created, which is simply a window on the back-end server.
+            The window is initialized to be the full screen size, with
+            the override_redirect bit set.  The back-end cursor is
+            disabled, since the software cursor in the shadow
+            framebuffer is currently used.  Next, the window is mapped
+            and the default colormap is created (via
+            fbCreateDefColormap()).
+          <p>
+            Finally, a GC, which is used to copy data from the shadow
+            frame buffer to the back-end server, is created, and an
+            Ximage is created from the shadow framebuffer, which is used
+            in the XPutImage() calls in dmxShadowUpdateProc() (see
+            below).
+
+        <sect2>dmxCloseScreen()
+            <!-- dmx/dmxscrinit.c -->
+          <p>
+            dmxCloseScreen currently restores the back-end server's
+            screen saver parameters, and unwraps and calls the
+            CloseScreen() that it wraps.
+          <p> <!-- FIXME -->
+            In the future code will be added to free resources allocated
+            during screen initialization and unwrap any additional
+            wrapped functions.
+
+        <sect2>Rendering
+          <p>
+            Since the bootstrap code uses the shadow FB layer, its
+            drawing functions are called initially.  They calculate the
+            damaged area caused by the drawing function, and then call
+            the lower layers that actually perform the rendering.
+            Rendering requests are currently handled by the FB and MI
+            layers.  The damaged areas of the screen are then refreshed
+            by the dmxShadowUpdateProc() function the next time the
+            shadow FB layer's BlockHandler is called.
 
 <!-- ============================================================ -->
-<sect>Current issues
+    <sect>Current issues
 
-<p>In this sections the current issues are outlined that require further
-investigation.
+      <p>
+        In this sections the current issues are outlined that require
+        further investigation.
 
-<sect1>Fonts
+      <sect1>Fonts
+        <p>
+          The font path and glyphs need to be the same for the front-end
+          and each of the back-end servers.  Font glyphs could be sent
+          to the back-end servers as necessary but this might consume a
+          significant amount of available bandwidth during font
+          rendering for clients that use many different fonts (e.g.,
+          Netscape).  Initially, the font server (xfs) will be used to
+          provide the fonts to both the front-end and back-end servers.
+          Other possibilities will be investigated during development.
 
-<p>The font path and glyphs need to be the same for the front-end and
-each of the back-end servers.  Font glyphs could be sent to the back-end
-servers as necessary but this might consume a significant amount of
-available bandwidth during font rendering for clients that use many
-different fonts (e.g., Netscape).  Initially, the font server (xfs) will
-be used to provide the fonts to both the front-end and back-end servers.
-Other possibilities will be investigated during development.
+      <sect1>Pixmaps
+        <p>
+          Is it more efficient to handle pixmaps in the front-end or the
+          back-end?  During our initial development, rendering to
+          pixmaps will be handled in the front end and transfer the data
+          to the back-end servers as necessary.  Alternatives will be
+          investigated during development.
 
-<sect1>Pixmaps
+      <sect1>Zero width rendering primitives
+        <p>
+          To allow pixmap and on-screen rendering to be pixel perfect,
+          all back-end servers must render zero width primitives exactly
+          the same as the front-end renders the primitives to pixmaps.
+          For those back-end servers that do not exactly match, zero
+          width primitives will be automatically converted to one width
+          primitives.  This can be handled in the front-end server via
+          the GC state.
 
-<p>Is it more efficient to handle them in the front-end or the back-end?
-During our initial development, rendering to pixmaps will be handled in
-the front end and transfer the data to the back-end servers as
-necessary.  Alternatives will be investigated during development.
+      <sect1>Properties, resources and GC state
+        <p>
+          Properties, resources and GC state will handled in the
+          front-end server and duplicate the state in each back-end
+          server.  During the development cycle, other alternatives and
+          optimizations will be investigated.
 
-<sect1>Zero width rendering primitives
-
-<p>To allow pixmap and on-screen rendering to be pixel perfect, all
-back-end servers must render zero width primitives exactly the same as
-the front-end renders the primitives to pixmaps.  For those back-end
-servers that do not exactly match, zero width primitives will be
-automatically converted to one width primitives.  This can be handled in
-the front-end server via the GC state.
-
-<sect1>Properties, resources and GC state
-
-<p>Properties, resources and GC state will handled in the front-end
-server and duplicate the state in each back-end server.  During the
-development cycle, other alternatives and optimizations will be
-investigated.
-
-</article>
+  </article>
+  
+  <!-- Local Variables: -->
+  <!-- fill-column: 72  -->
+  <!-- End:             -->
