@@ -20,6 +20,25 @@
 #include "i810.h"
 #include "i810_dri.h"
 
+#include <linux/ioctl.h>
+#include "xf86drm.h"
+
+
+#define DRM_IOCTL_BASE	     'd'
+#define DRM_IOCTL_NR(n)	     _IOC_NR(n)
+#define DRM_IO(nr)	     _IO(DRM_IOCTL_BASE,nr)
+#define DRM_IOR(nr,size)     _IOR(DRM_IOCTL_BASE,nr,size)
+#define DRM_IOW(nr,size)     _IOW(DRM_IOCTL_BASE,nr,size)
+#define DRM_IOWR(nr,size)    _IOWR(DRM_IOCTL_BASE,nr,size)
+
+typedef struct drm_agp_binding {
+	unsigned long handle;   /* From drm_agp_buffer */
+	unsigned long offset;	/* In bytes -- will round to page boundary */
+} drm_agp_binding_t;
+
+#define DRM_IOCTL_AGP_BIND    DRM_IOWR(0x36, drm_agp_binding_t)
+
+
 static char I810KernelDriverName[] = "i810";
 static char I810ClientDriverName[] = "i810";
 
@@ -39,6 +58,7 @@ static void I810DRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg,
 			       RegionPtr prgnSrc, CARD32 index);
 
 
+extern int xf86ioctl(int fd, unsigned long request, pointer argp);
 
 extern void GlxSetVisualConfigs(int nconfigs,
 				__GLXvisualConfig *configs,
@@ -228,7 +248,11 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
 /*     int bufs; */
 
    pDRIInfo = DRICreateInfoRec();
-   if (!pDRIInfo) return FALSE;
+   if (!pDRIInfo) {
+      ErrorF("DRICreateInfoRec failed\n");
+      return FALSE;
+   }
+
    pI810->pDRIInfo = pDRIInfo;
 
    pDRIInfo->drmDriverName = I810KernelDriverName;
@@ -281,6 +305,7 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
     * to allocate it.  Scary stuff, hold on...
     */
    if (!DRIScreenInit(pScreen, pDRIInfo, &pI810->drmSubFD)) {
+      ErrorF("DRIScreenInit failed\n");
       xfree(pDRIInfo->devPrivate);
       pDRIInfo->devPrivate=0;
       DRIDestroyInfoRec(pI810->pDRIInfo);
@@ -291,6 +316,7 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
    pI810DRI->regsSize=I810_REG_SIZE;
    if (drmAddMap(pI810->drmSubFD, (drmHandle)pI810->MMIOAddr, 
 		 pI810DRI->regsSize, DRM_REGISTERS, 0, &pI810DRI->regs)<0) {
+      ErrorF("drmAddMap(regs) failed\n");
       DRICloseScreen(pScreen);
       return FALSE;
    }
@@ -302,14 +328,20 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
    /* Agp Support - Need this just to get the framebuffer.
     */
    if(drmAgpAcquire(pI810->drmSubFD) < 0) {
+      ErrorF("drmAgpAquire failed\n");
       DRICloseScreen(pScreen);
       return FALSE;
    }
    pI810DRI->agpSize = drmAgpSize(pI810->drmSubFD);
    pI810DRI->agpBase = drmAgpBase(pI810->drmSubFD);
+
+
+   /* Don't we already have this as the framebuffer map?
+    */
    if (drmAddMap(pI810->drmSubFD, (drmHandle)pI810DRI->agpBase,
 		 pI810DRI->agpSize, DRM_AGP, DRM_WRITE_COMBINING, 
 		 &pI810DRI->agp) < 0) {
+      ErrorF("drmAddMap(agp space) failed\n");
       DRICloseScreen(pScreen);
       return FALSE;
    }
@@ -322,14 +354,43 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
     */
    pI810DRI->agpHandle = drmAgpAlloc(pI810->drmSubFD, pScrn->videoRam * 1024);
    if(pI810DRI->agpHandle == 0) {
+      ErrorF("drmAgpAlloc failed\n");
       DRICloseScreen(pScreen);
       return FALSE;
    }
 
-   if(drmAgpBind(pI810->drmSubFD, pI810DRI->agpHandle, 0) < 0) {
+#if 1
+   {
+      struct {
+	 unsigned long handle;   /* From drm_agp_buffer */
+	 unsigned long offset;	/* In bytes -- will round to page boundary */
+      } b;
+
+      int rv;
+
+      b.handle = pI810DRI->agpHandle;
+      b.offset = 0;
+      
+      rv = xf86ioctl(pI810->drmSubFD, DRM_IOCTL_AGP_BIND, &b);
+ 
+      ErrorF("xf86ioctl(%d, %x, {%x,%x}) returns %d\n",
+	     pI810->drmSubFD, DRM_IOCTL_AGP_BIND, b.handle, b.offset, rv);
+
+
+      if (rv < 0) {
+	 ErrorF("drmAgpBind failed\n");
+	 DRICloseScreen(pScreen);
+	 return FALSE;
+      }
+   }
+#else
+   ErrorF("Calling bloody drmAgpBind, handle %x \n", pI810DRI->agpHandle);
+   if(drmAgpBind(pI810->drmSubFD, pI810DRI->agpHandle, 0) != 0) {
+      ErrorF("drmAgpBind failed\n");
       DRICloseScreen(pScreen);
       return FALSE;
    }
+#endif
 
    pI810->SysMem.Start = 0;
    pI810->SysMem.Size = pScrn->videoRam * 1024;
@@ -390,6 +451,7 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
 #endif
 
    if (!(I810InitVisualConfigs(pScreen))) {
+      ErrorF("I810InitVisualConfigs failed\n");
       DRICloseScreen(pScreen);
       return FALSE;
    }

@@ -208,16 +208,32 @@ static const char *ramdacSymbols[] = {
 
 #ifdef XF86DRI
 static const char *drmSymbols[] = {
-    "drmAddBufs",
-    "drmAddMap",
-    "drmAvailable",
-    "drmCtlAddCommand",
-    "drmCtlInstHandler",
-    "drmGetInterruptFromBusID",
-    "drmMapBufs",
-    "drmMarkBufs",
-    "drmUnmapBufs",
-    NULL
+   "drmAddBufs",
+   "drmAddMap",
+   "drmAvailable",
+   "drmCtlAddCommand",
+   "drmCtlInstHandler",
+   "drmGetInterruptFromBusID",
+   "drmMapBufs",
+   "drmMarkBufs",
+   "drmUnmapBufs",
+   "drmAgpAcquire",
+   "drmAgpRelease",
+   "drmAgpEnable",
+   "drmAgpAlloc",
+   "drmAgpFree",
+   "drmAgpBind",
+   "drmAgpUnbind",
+   "drmAgpVersionMajor",
+   "drmAgpVersionMinor",
+   "drmAgpGetMode",
+   "drmAgpBase",
+   "drmAgpSize",
+   "drmAgpMemoryUsed",
+   "drmAgpMemoryAvail",
+   "drmAgpVendorId",
+   "drmAgpDeviceId",
+   NULL
 };
 
 static const char *driSymbols[] = {
@@ -1711,10 +1727,26 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 
    if (pI810->directRenderingEnabled) {
       xf86DrvMsg(pScrn->scrnIndex, X_INFO, "direct rendering: Enabled\n");
+
    } else {
       xf86DrvMsg(pScrn->scrnIndex, X_INFO, "direct rendering: Disabled\n");
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Allocating memory from agpgart.o\n");
+
+      if (!I810AllocateGARTMemory( pScrn )) {
+	 xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Failed to alloc gart memory\n");
+	 return FALSE;
+      }
+   }
+
+
+#else
+   xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Allocating memory from agpgart.o\n");
+   if (!I810AllocateGARTMemory( pScrn )) {
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Failed to alloc gart memory\n");
+      return FALSE;
    }
 #endif
+
 
    pScreen->SaveScreen = I810SaveScreen;
    pI810->CloseScreen = pScreen->CloseScreen;

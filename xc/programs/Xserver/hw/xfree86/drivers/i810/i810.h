@@ -230,10 +230,8 @@ extern int I810AllocHigh( I810MemRange *result, I810MemRange *pool, int size );
 
 extern void I810SetCursorPosition(ScrnInfoPtr pScrn, int x, int y);
 
-#ifndef XF86DRI
 extern int I810AllocateGARTMemory( ScrnInfoPtr pScrn );
 extern void I810FreeGARTMemory( ScrnInfoPtr pScrn );
-#endif
 
 
 
