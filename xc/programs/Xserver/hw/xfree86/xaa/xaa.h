@@ -315,7 +315,6 @@ typedef struct _XAAInfoRec {
 	unsigned int planemask
    );    
    int SolidLineFlags;  
-   BoxRec SolidLineLimits;
 
    void (*SubsequentSolidTwoPointLine)(
 	ScrnInfoPtr pScrn,
@@ -345,7 +344,6 @@ typedef struct _XAAInfoRec {
    );    
    int DashedLineFlags; 
    int DashPatternMaxLength; 
-   BoxRec DashedLineLimits;
 
    void (*SubsequentDashedTwoPointLine)(
 	ScrnInfoPtr pScrn,
@@ -1331,6 +1329,9 @@ typedef struct _XAAInfoRec {
 
 #endif
     
+   BoxRec SolidLineLimits;
+   BoxRec DashedLineLimits;
+
 } XAAInfoRec, *XAAInfoRecPtr;
 
 #define SET_SYNC_FLAG(infoRec)	(infoRec)->NeedToSync = TRUE

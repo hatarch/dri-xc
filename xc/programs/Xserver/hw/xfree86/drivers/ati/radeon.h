@@ -492,6 +492,7 @@ typedef struct {
 				/* general */
     Bool              showCache;
     OptionInfoPtr     Options;
+    XF86ModReqInfo    xaaReq;
 } RADEONInfoRec, *RADEONInfoPtr;
 
 #define RADEONWaitForFifo(pScrn, entries)				\
