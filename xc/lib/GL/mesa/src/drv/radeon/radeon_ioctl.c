@@ -134,8 +134,10 @@ static void emit_state( radeonContextPtr rmesa,
    if ( dirty & RADEON_UPLOAD_VIEWPORT )
       memcpy( &dest->viewport, &state->hw.viewport, sizeof(dest->viewport) );
 
-   if ( dirty & RADEON_UPLOAD_SETUP )
-      memcpy( &dest->setup, &state->hw.setup, sizeof(dest->setup) );
+   if ( dirty & RADEON_UPLOAD_SETUP ) {
+      memcpy( &dest->setup1, &state->hw.setup1, sizeof(dest->setup1) );
+      memcpy( &dest->setup2, &state->hw.setup2, sizeof(dest->setup2) );
+   }
 
    if ( dirty & RADEON_UPLOAD_MISC )
       memcpy( &dest->misc, &state->hw.misc, sizeof(dest->misc) );
@@ -176,7 +178,6 @@ static void emit_prim( radeonContextPtr rmesa )
    rmesa->store.prim[prim].prim = rmesa->hw_primitive;
    rmesa->store.prim[prim].start = rmesa->dma.last;
    rmesa->store.prim[prim].finish = rmesa->dma.low;
-   rmesa->store.prim[prim].stateidx = 0xff;
    rmesa->store.prim[prim].vc_format = rmesa->vertex_format;
 
    if (rmesa->hw_primitive & RADEON_CP_VC_CNTL_PRIM_WALK_IND)
@@ -188,14 +189,6 @@ static void emit_prim( radeonContextPtr rmesa )
    rmesa->dma.last = rmesa->dma.low;
 
 
-/*     fprintf(stderr, "emit_prim %d hwprim 0x%x vfmt 0x%x %d..%d %d verts stateidx %x\n", */
-/*  	   prim, */
-/*  	   rmesa->store.prim[prim].prim, */
-/*  	   rmesa->store.prim[prim].vc_format, */
-/*  	   rmesa->store.prim[prim].start, */
-/*  	   rmesa->store.prim[prim].finish, */
-/*  	   rmesa->store.prim[prim].numverts, */
-/*  	   rmesa->store.prim[prim].stateidx); */
 
 
    /* Make sure we keep a copy of the initial state.
@@ -214,12 +207,22 @@ static void emit_prim( radeonContextPtr rmesa )
       emit_state( rmesa, &rmesa->store.state[state], dirty );
 /*        fprintf(stderr, "emit state %d, dirty %x rmesa->dirty %x\n", */
 /*  	      state, dirty, rmesa->state.hw.dirty ); */
-      rmesa->store.prim[prim].stateidx = state;
       rmesa->store.state[state].dirty = rmesa->state.hw.dirty;	/* override */
       rmesa->store.texture[0][state] = rmesa->state.texture.unit[0].texobj;
       rmesa->store.texture[1][state] = rmesa->state.texture.unit[1].texobj;
       rmesa->state.hw.dirty = 0;
    }
+
+   rmesa->store.prim[prim].stateidx = rmesa->store.statenr - 1;
+
+/*     fprintf(stderr, "emit_prim %d hwprim 0x%x vfmt 0x%x %d..%d %d verts stateidx %x\n", */
+/*  	   prim, */
+/*  	   rmesa->store.prim[prim].prim, */
+/*  	   rmesa->store.prim[prim].vc_format, */
+/*  	   rmesa->store.prim[prim].start, */
+/*  	   rmesa->store.prim[prim].finish, */
+/*  	   rmesa->store.prim[prim].numverts, */
+/*  	   rmesa->store.prim[prim].stateidx); */
 }
 
 
@@ -542,6 +545,12 @@ void radeonCopyBuffer( const __DRIdrawablePrivate *dPriv )
    UNLOCK_HARDWARE( rmesa );
 
    RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT_ALL );
+   if ( rmesa->state.texture.unit[0].texobj )
+      RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_TEX0 );
+   if ( rmesa->state.texture.unit[1].texobj )
+      RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_TEX1 );
+
+
    rmesa->upload_cliprects = 1;
 
    /* Log the performance counters if necessary */
@@ -700,8 +709,8 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	 emit_state( rmesa, &rmesa->store.state[0], rmesa->state.hw.dirty );
       }
 
-      rmesa->store.state[0].dirty = rmesa->state.hw.dirty;
-      rmesa->store.state[0].dirty = 0;
+/*        rmesa->store.state[0].dirty = rmesa->state.hw.dirty; */
+/*        rmesa->store.state[0].dirty = 0; */
       rmesa->state.hw.dirty = 0;
 
       for ( i = 0 ; i < dPriv->numClipRects ; ) {
@@ -768,6 +777,10 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
       UNLOCK_HARDWARE( rmesa );
       RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT_ALL );
+   if ( rmesa->state.texture.unit[0].texobj )
+      RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_TEX0 );
+   if ( rmesa->state.texture.unit[1].texobj )
+      RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_TEX1 );
       rmesa->upload_cliprects = 1;
    }
 
