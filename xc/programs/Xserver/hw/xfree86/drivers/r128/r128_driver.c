@@ -1,8 +1,8 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/r128/r128_driver.c,v 1.26 2000/03/06 23:17:44 martin Exp $ */ /* -*- mode: c; c-basic-offset: 4 -*- */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/r128/r128_driver.c,v 1.38 2000/07/01 01:40:45 martin Exp $ */
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
-                                               Cedar Park, Texas.
+                                               Cedar Park, Texas. 
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -70,7 +70,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "mipointer.h"
 #include "micmap.h"
 
-#undef USE_FB			/* not until overlays and 24->32 code added */
+#define USE_FB			/* not until overlays and 24->32 code added */
 #ifdef USE_FB
 #include "fb.h"
 #else
@@ -139,7 +139,6 @@ static Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen,
 
 static int  R128ValidMode(int scrnIndex, DisplayModePtr mode,
 			  Bool verbose, int flag);
-static void R128AdjustFrame(int scrnIndex, int x, int y, int flags);
 static Bool R128EnterVT(int scrnIndex, int flags);
 static void R128LeaveVT(int scrnIndex, int flags);
 static Bool R128CloseScreen(int scrnIndex, ScreenPtr pScreen);
@@ -148,7 +147,6 @@ static Bool R128SaveScreen(ScreenPtr pScreen, int mode);
 static void R128Save(ScrnInfoPtr pScrn);
 static void R128Restore(ScrnInfoPtr pScrn);
 static Bool R128ModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode);
-static Bool R128SwitchMode(int ScrnIndex, DisplayModePtr mode, int flags);
 static void R128DisplayPowerManagementSet(ScrnInfoPtr pScrn,
 					  int PowerManagementMode, int flags);
 static Bool R128EnterVTFBDev(int scrnIndex, int flags);
@@ -355,6 +353,8 @@ static const char *drmSymbols[] = {
     "drmMapBufs",
     "drmMarkBufs",
     "drmUnmapBufs",
+    "drmFreeVersion",
+    "drmGetVersion",
     NULL
 };
 
@@ -371,6 +371,7 @@ static const char *driSymbols[] = {
     "DRIUnlock",
     "DRIGetSAREAPrivate",
     "DRIGetContext",
+    "DRIQueryVersion",
     "GlxSetVisualConfigs",
     NULL
 };
@@ -795,16 +796,18 @@ static Bool R128PreInitVisual(ScrnInfoPtr pScrn)
 
     info->fifo_slots  = 0;
     info->pix24bpp    = xf86GetBppFromDepth(pScrn, pScrn->depth);
-    info->pixel_bytes = pScrn->bitsPerPixel / 8;
-    info->pixel_code  = (pScrn->bitsPerPixel != 16
-			 ? pScrn->bitsPerPixel
-			 : pScrn->depth);
+    info->CurrentLayout.bitsPerPixel = pScrn->bitsPerPixel;
+    info->CurrentLayout.depth        = pScrn->depth;
+    info->CurrentLayout.pixel_bytes  = pScrn->bitsPerPixel / 8;
+    info->CurrentLayout.pixel_code   = (pScrn->bitsPerPixel != 16
+				       ? pScrn->bitsPerPixel
+				       : pScrn->depth);
 
     xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 	       "Pixel depth = %d bits stored in %d byte%s (%d bpp pixmaps)\n",
 	       pScrn->depth,
-	       info->pixel_bytes,
-	       info->pixel_bytes > 1 ? "s" : "",
+	       info->CurrentLayout.pixel_bytes,
+	       info->CurrentLayout.pixel_bytes > 1 ? "s" : "",
 	       info->pix24bpp);
 
 
@@ -992,6 +995,7 @@ static Bool R128PreInitConfig(ScrnInfoPtr pScrn)
 	case PCI_CHIP_RAGE128RL:
 	default:                 offset = 1; break; /*  64-bit SDR SGRAM 1:1 */
 	}
+	break;
     case 1:                      offset = 2; break; /*  64-bit SDR SGRAM 2:1 */
     case 2:                      offset = 3; break; /*  64-bit DDR SGRAM     */
     default:                     offset = 1; break; /*  64-bit SDR SGRAM 1:1 */
@@ -1049,7 +1053,8 @@ static Bool R128PreInitConfig(ScrnInfoPtr pScrn)
 	    (crtc_h_sync_strt_wid & R128_CRTC_H_SYNC_STRT_CHAR)
 		>> R128_CRTC_H_SYNC_STRT_CHAR_SHIFT;
 	info->PanelHOverPlus  -= tmp;
-	switch (info->pixel_code) { /* Adjustments are from ATI */
+	switch (info->CurrentLayout.pixel_code) {
+	    /* Adjustments are from ATI */
 	case 8:  info->PanelHOverPlus += 2; break;
 	case 15:
 	case 16: info->PanelHOverPlus += 1; break;
@@ -1151,7 +1156,7 @@ static Bool R128PreInitModes(ScrnInfoPtr pScrn)
 
 				/* Get mode information */
     pScrn->progClock               = TRUE;
-    clockRanges                    = xnfalloc(sizeof(*clockRanges));
+    clockRanges                    = xnfcalloc(sizeof(*clockRanges), 1);
     clockRanges->next              = NULL;
     clockRanges->minClock          = info->pll.min_pll_freq;
     clockRanges->maxClock          = info->pll.max_pll_freq * 10;
@@ -1195,7 +1200,8 @@ static Bool R128PreInitModes(ScrnInfoPtr pScrn)
 
 				/* Get ScreenInit function */
 #ifdef USE_FB
-    mod = "fb"; Sym = "fbScreenInit";
+    mod = "fb";
+    Sym = "fbScreenInit";
 #else
     switch (pScrn->bitsPerPixel) {
     case  8: mod = "cfb";   Sym = "cfbScreenInit";   break;
@@ -1213,6 +1219,9 @@ static Bool R128PreInitModes(ScrnInfoPtr pScrn)
     if (mod && !xf86LoadSubModule(pScrn, mod)) return FALSE;
     xf86LoaderReqSymbols(Sym, NULL);
 
+    info->CurrentLayout.displayWidth = pScrn->displayWidth;
+    info->CurrentLayout.mode = pScrn->currentMode;
+    
     return TRUE;
 }
 
@@ -1251,7 +1260,7 @@ static Bool R128PreInitInt10(ScrnInfoPtr pScrn)
 #ifdef XF86DRI
 static Bool R128PreInitDRI(ScrnInfoPtr pScrn)
 {
-    R128InfoPtr   info = R128PTR(pScrn);
+    R128InfoPtr   info = R128PTR(pScrn);    
 
     if (info->IsPCI) {
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "CCE in PIO mode\n");
@@ -1365,37 +1374,16 @@ static Bool R128PreInitDRI(ScrnInfoPtr pScrn)
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
 		   "Using %d MB AGP aperture\n", info->agpSize);
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
-		   "Using %d MB for AGP textures\n", info->agpTexSize);
-	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
 		   "Using %d MB for the ring buffer\n", info->ringSize);
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+		   "Using %d MB for vertex buffers\n", info->vbSize);
+	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
 		   "Using %d MB for indirect buffers\n", info->indSize);
-    } else {
-	if (xf86GetOptValInteger(R128Options,
-				 OPTION_VERT_SIZE, &(info->vbSize))) {
-	    if (info->vbSize < 1) {
-		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-			   "Illegal vertex buffers list size: %d MB\n",
-			   info->vbSize);
-		return FALSE;
-	    }
-	}
-
-	if (xf86GetOptValInteger(R128Options,
-				 OPTION_VBUF_SIZE, &(info->vbBufSize))) {
-	    if (info->vbBufSize < 1024) { /* FIXME: 1024 is arbitrary */
-		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-			   "Illegal individual vertex buffer size: %d bytes\n",
-			   info->vbBufSize);
-		return FALSE;
-	    }
-	}
+	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+		   "Using %d MB for AGP textures\n", info->agpTexSize);
+	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+		   "Using %d byte vertex buffers\n", info->vbBufSize);
     }
-
-    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
-	       "Using %d MB for vertex buffers\n", info->vbSize);
-    xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
-	       "Using %d byte vertex buffers\n", info->vbBufSize);
 
     if (xf86GetOptValInteger(R128Options, OPTION_USEC_TIMEOUT,
 			     &(info->CCEusecTimeout))) {
@@ -1406,15 +1394,13 @@ static Bool R128PreInitDRI(ScrnInfoPtr pScrn)
 }
 #endif
 
-extern xf86MonPtr ConfiguredMonitor;
-
 static void
 R128ProbeDDC(ScrnInfoPtr pScrn, int index)
 {
     vbeInfoPtr pVbe;
     if (xf86LoadSubModule(pScrn, "vbe")) {
 	pVbe = VBEInit(NULL,index);
-	ConfiguredMonitor = vbeDoEDID(pVbe);
+	ConfiguredMonitor = vbeDoEDID(pVbe, NULL);
     }
 }
 
@@ -1518,62 +1504,53 @@ static Bool R128PreInit(ScrnInfoPtr pScrn, int flags)
     return FALSE;
 }
 
-/* Load a palette for 15bpp mode.  This sends 32 values. */
-static void R128LoadPalette15(ScrnInfoPtr pScrn, int numColors,
-			      int *indices, LOCO *colors, VisualPtr pVisual)
+/* Load a palette. */
+static void R128LoadPalette(ScrnInfoPtr pScrn, int numColors,
+			    int *indices, LOCO *colors, VisualPtr pVisual)
 {
+    R128InfoPtr   info = R128PTR(pScrn);
     int           i;
     int           idx;
     unsigned char r, g, b;
     R128MMIO_VARS();
 
-    for (i = 0; i < numColors; i++) {
-	idx = indices[i];
-	r   = colors[idx].red;
-	g   = colors[idx].green;
-	b   = colors[idx].blue;
-	OUTPAL(idx * 8, r, g, b);
+    /* Select palette 0 (main CRTC) if using FP-enabled chip */
+    if (info->HasPanelRegs) PAL_SELECT(0);
+
+    if (info->CurrentLayout.depth == 15) {
+	/* 15bpp mode.  This sends 32 values. */
+	for (i = 0; i < numColors; i++) {
+	    idx = indices[i];
+	    r   = colors[idx].red;
+	    g   = colors[idx].green;
+	    b   = colors[idx].blue;
+	    OUTPAL(idx * 8, r, g, b);
+	}
     }
-}
-
-/* Load a palette for 16bpp mode.  This sends 64 values. */
-static void R128LoadPalette16(ScrnInfoPtr pScrn, int numColors,
-			      int *indices, LOCO *colors, VisualPtr pVisual)
-{
-    int           i;
-    int           idx;
-    unsigned char r, g, b;
-    R128MMIO_VARS();
-
+    else if (info->CurrentLayout.depth == 16) {
+	/* 16bpp mode.  This sends 64 values. */
 				/* There are twice as many green values as
                                    there are values for red and blue.  So,
                                    we take each red and blue pair, and
                                    combine it with each of the two green
                                    values. */
-    for (i = 0; i < numColors; i++) {
-	idx = indices[i];
-	r   = colors[idx / 2].red;
-	g   = colors[idx].green;
-	b   = colors[idx / 2].blue;
-	OUTPAL(idx * 4, r, g, b);
+	for (i = 0; i < numColors; i++) {
+	    idx = indices[i];
+	    r   = colors[idx / 2].red;
+	    g   = colors[idx].green;
+	    b   = colors[idx / 2].blue;
+	    OUTPAL(idx * 4, r, g, b);
+	}
     }
-}
-
-/* Load a palette for 8bpp mode.  This sends 256 values. */
-static void R128LoadPalette(ScrnInfoPtr pScrn, int numColors,
-			    int *indices, LOCO *colors, VisualPtr pVisual)
-{
-    int           i;
-    int           idx;
-    unsigned char r, g, b;
-    R128MMIO_VARS();
-
-    for (i = 0; i < numColors; i++) {
-	idx = indices[i];
-	r   = colors[idx].red;
-	b   = colors[idx].blue;
-	g   = colors[idx].green;
-	OUTPAL(idx, r, g, b);
+    else {
+	/* 8bpp mode.  This sends 256 values. */
+	for (i = 0; i < numColors; i++) {
+	    idx = indices[i];
+	    r   = colors[idx].red;
+	    b   = colors[idx].blue;
+	    g   = colors[idx].green;
+	    OUTPAL(idx, r, g, b);
+	}
     }
 }
 
@@ -1587,7 +1564,7 @@ static Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen,
     int         y2;
 
     R128TRACE(("R128ScreenInit %x %d\n", pScrn->memPhysBase, pScrn->fbOffset));
-
+    
 #ifdef XF86DRI
 				/* Turn off the CCE for now. */
     info->CCEInUse     = FALSE;
@@ -1697,11 +1674,13 @@ static Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen,
 	}
     }
 
+    R128DGAInit(pScreen);
+
 				/* Memory manager setup */
     MemBox.x1 = 0;
     MemBox.y1 = 0;
     MemBox.x2 = pScrn->displayWidth;
-    y2        = info->FbMapSize / (pScrn->displayWidth * info->pixel_bytes);
+    y2        = info->FbMapSize / (pScrn->displayWidth * info->CurrentLayout.pixel_bytes);
     if (y2 >= 32768) y2 = 32767; /* because MemBox.y2 is signed short */
     MemBox.y2 = y2;
 
@@ -1744,10 +1723,11 @@ static Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen,
                                    as for local textures. */
     if (info->directRenderingEnabled) {
 	FBAreaPtr fbarea;
-	int       width_bytes = pScrn->displayWidth * info->pixel_bytes;
+	int       width_bytes = (pScrn->displayWidth *
+				 info->CurrentLayout.pixel_bytes);
 	int       maxy        = info->FbMapSize / width_bytes;
 	int       l;
-
+	
 				/* Allocate the shared back buffer */
 	if ((fbarea = xf86AllocateOffscreenArea(pScreen,
 						pScrn->virtualX,
@@ -1786,7 +1766,8 @@ static Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen,
 
 				/* Allocate local texture space */
 	if (((maxy - MemBox.y2 - 1) * width_bytes) >
-	    (pScrn->virtualX * pScrn->virtualY * 2 * info->pixel_bytes)) {
+	    (pScrn->virtualX * pScrn->virtualY * 2 *
+	     info->CurrentLayout.pixel_bytes)) {
 	    info->textureX = 0;
 	    info->textureY = MemBox.y2 + 1;
 	    info->textureSize = (maxy - MemBox.y2 - 1) * width_bytes;
@@ -1811,7 +1792,7 @@ static Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen,
 	    info->textureY = fbarea->box.y1;
 	    info->textureSize = ((fbarea->box.y2 - fbarea->box.y1) *
 				 (fbarea->box.x2 - fbarea->box.x1) *
-				 info->pixel_bytes);
+				 info->CurrentLayout.pixel_bytes);
 
 	    l = R128MinBits((info->textureSize-1) / R128_NR_TEX_REGIONS);
 	    if (l < R128_LOG_TEX_GRANULARITY) l = R128_LOG_TEX_GRANULARITY;
@@ -1878,28 +1859,12 @@ static Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen,
 
 				/* Colormap setup */
     if (!miCreateDefColormap(pScreen)) return FALSE;
-    if (pScrn->depth == 15) {
-	if (!xf86HandleColormaps(pScreen, 256, info->dac6bits ? 6 : 8,
-				 (info->FBDev ? fbdevHWLoadPalette :
-				 R128LoadPalette15), NULL,
-				 CMAP_PALETTED_TRUECOLOR
-				 | CMAP_RELOAD_ON_MODE_SWITCH
-				 | CMAP_LOAD_EVEN_IF_OFFSCREEN)) return FALSE;
-    } else if (pScrn->depth == 16) {
-	if (!xf86HandleColormaps(pScreen, 256, info->dac6bits ? 6 : 8,
-				 (info->FBDev ? fbdevHWLoadPalette :
-				 R128LoadPalette16), NULL,
-				 CMAP_PALETTED_TRUECOLOR
-				 | CMAP_RELOAD_ON_MODE_SWITCH
-				 | CMAP_LOAD_EVEN_IF_OFFSCREEN)) return FALSE;
-    } else {
-	if (!xf86HandleColormaps(pScreen, 256, info->dac6bits ? 6 : 8,
-				 (info->FBDev ? fbdevHWLoadPalette :
-				 R128LoadPalette), NULL,
-				 CMAP_PALETTED_TRUECOLOR
-				 | CMAP_RELOAD_ON_MODE_SWITCH
-				 | CMAP_LOAD_EVEN_IF_OFFSCREEN)) return FALSE;
-    }
+    if (!xf86HandleColormaps(pScreen, 256, info->dac6bits ? 6 : 8,
+			     (info->FBDev ? fbdevHWLoadPalette :
+			     R128LoadPalette), NULL,
+			     CMAP_PALETTED_TRUECOLOR
+			     | CMAP_RELOAD_ON_MODE_SWITCH
+			     | CMAP_LOAD_EVEN_IF_OFFSCREEN)) return FALSE;
 
 				/* DPMS setup */
 #ifdef DPMSExtension
@@ -2074,10 +2039,14 @@ static void R128RestoreDDARegisters(ScrnInfoPtr pScrn, R128SavePtr restore)
 /* Write palette data. */
 static void R128RestorePalette(ScrnInfoPtr pScrn, R128SavePtr restore)
 {
-    int i;
+    R128InfoPtr info = R128PTR(pScrn);
+    int         i;
     R128MMIO_VARS();
 
     if (!restore->palette_valid) return;
+
+    /* Select palette 0 (main CRTC) if using FP-enabled chip */
+    if (info->HasPanelRegs) PAL_SELECT(0);
 
     OUTPAL_START(0);
     for (i = 0; i < 256; i++) OUTPAL_NEXT_CARD32(restore->palette[i]);
@@ -2180,8 +2149,12 @@ static void R128SaveDDARegisters(ScrnInfoPtr pScrn, R128SavePtr save)
 /* Read palette data. */
 static void R128SavePalette(ScrnInfoPtr pScrn, R128SavePtr save)
 {
-    int i;
+    R128InfoPtr info = R128PTR(pScrn);
+    int         i;
     R128MMIO_VARS();
+    
+    /* Select palette 0 (main CRTC) if using FP-enabled chip */
+    if (info->HasPanelRegs) PAL_SELECT(0);
 
     INPAL_START(0);
     for (i = 0; i < 256; i++) save->palette[i] = INPAL_NEXT();
@@ -2294,8 +2267,8 @@ static Bool R128InitCrtcRegisters(ScrnInfoPtr pScrn, R128SavePtr save,
     int    hsync_fudge;
     int    vsync_wid;
     int    bytpp;
-
-    switch (info->pixel_code) {
+    
+    switch (info->CurrentLayout.pixel_code) {
     case 4:  format = 1; bytpp = 0; hsync_fudge =  0; break;
     case 8:  format = 2; bytpp = 1; hsync_fudge = 18; break;
     case 15: format = 3; bytpp = 2; hsync_fudge =  9; break;	/*  555 */
@@ -2304,7 +2277,7 @@ static Bool R128InitCrtcRegisters(ScrnInfoPtr pScrn, R128SavePtr save,
     case 32: format = 6; bytpp = 4; hsync_fudge =  5; break;	/* xRGB */
     default:
 	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		   "Unsupported pixel depth (%d)\n", pScrn->bitsPerPixel);
+		   "Unsupported pixel depth (%d)\n", info->CurrentLayout.bitsPerPixel);
 	return FALSE;
     }
     R128TRACE(("Format = %d (%d bytes per pixel)\n", format, bytpp));
@@ -2364,10 +2337,10 @@ static Bool R128InitCrtcRegisters(ScrnInfoPtr pScrn, R128SavePtr save,
 				    : 0));
     save->crtc_offset      = 0;
     save->crtc_offset_cntl = 0;
-    save->crtc_pitch       = pScrn->displayWidth / 8;
+    save->crtc_pitch       = info->CurrentLayout.displayWidth / 8;
 
     R128TRACE(("Pitch = %d bytes (virtualX = %d, displayWidth = %d)\n",
-	       save->crtc_pitch, pScrn->virtualX, pScrn->displayWidth));
+	       save->crtc_pitch, pScrn->virtualX, info->CurrentLayout.displayWidth));
     return TRUE;
 }
 
@@ -2469,7 +2442,8 @@ static void R128InitFPRegisters(ScrnInfoPtr pScrn, R128SavePtr orig,
 				    R128_CRTC_H_SYNC_WID);
     save->crtc_h_sync_strt_wid |=
 	(disp_end + info->PanelHOverPlus) << R128_CRTC_H_SYNC_STRT_CHAR_SHIFT;
-    switch (info->pixel_code) { /* Adjustments are from ATI */
+    switch (info->CurrentLayout.pixel_code) {
+	/* Adjustments are from ATI */
     case 8:  save->crtc_h_sync_strt_wid |= 2; break;
     case 15:
     case 16: save->crtc_h_sync_strt_wid |= 1; break;
@@ -2565,14 +2539,14 @@ static Bool R128InitDDARegisters(ScrnInfoPtr pScrn, R128SavePtr save,
 		       pll->reference_div * save->post_div);
 
     XclksPerTransfer = R128Div(XclkFreq * DisplayFifoWidth,
-			       VclkFreq * (info->pixel_bytes * 8));
-
+			       VclkFreq * (info->CurrentLayout.pixel_bytes * 8));
+    
     UseablePrecision = R128MinBits(XclksPerTransfer) + 1;
 
     XclksPerTransferPrecise = R128Div((XclkFreq * DisplayFifoWidth)
 				      << (11 - UseablePrecision),
-				      VclkFreq * (info->pixel_bytes * 8));
-
+				      VclkFreq * (info->CurrentLayout.pixel_bytes * 8));
+    
     Roff  = XclksPerTransferPrecise * (DisplayFifoDepth - 4);
 
     Ron   = (4 * info->ram->MB
@@ -2694,6 +2668,9 @@ static Bool R128ModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
     R128Blank(pScrn);
     R128RestoreMode(pScrn, &info->ModeReg);
     R128Unblank(pScrn);
+
+    info->CurrentLayout.mode = mode;
+
     return TRUE;
 }
 
@@ -2708,7 +2685,7 @@ static Bool R128SaveScreen(ScreenPtr pScreen, int mode)
     return TRUE;
 }
 
-static Bool R128SwitchMode(int scrnIndex, DisplayModePtr mode, int flags)
+Bool R128SwitchMode(int scrnIndex, DisplayModePtr mode, int flags)
 {
     return R128ModeInit(xf86Screens[scrnIndex], mode);
 }
@@ -2722,16 +2699,16 @@ static int R128ValidMode(int scrnIndex, DisplayModePtr mode,
 
 /* Adjust viewport into virtual desktop such that (0,0) in viewport space
    is (x,y) in virtual space. */
-static void R128AdjustFrame(int scrnIndex, int x, int y, int flags)
+void R128AdjustFrame(int scrnIndex, int x, int y, int flags)
 {
     ScrnInfoPtr   pScrn = xf86Screens[scrnIndex];
     R128InfoPtr   info  = R128PTR(pScrn);
     int           Base;
     R128MMIO_VARS();
 
-    Base = y * pScrn->displayWidth + x;
+    Base = y * info->CurrentLayout.displayWidth + x;
 
-    switch (info->pixel_code) {
+    switch (info->CurrentLayout.pixel_code) {
     case 15:
     case 16: Base *= 2; break;
     case 24: Base *= 3; break;
@@ -2740,7 +2717,7 @@ static void R128AdjustFrame(int scrnIndex, int x, int y, int flags)
 
     Base &= ~7;			/* 3 lower bits are always 0 */
 
-    if (info->pixel_code == 24)
+    if (info->CurrentLayout.pixel_code == 24)
 	Base += 8 * (Base % 3); /* Must be multiple of 8 and 3 */
 
     OUTREG(R128_CRTC_OFFSET, Base);
@@ -2825,7 +2802,7 @@ static Bool R128CloseScreen(int scrnIndex, ScreenPtr pScreen)
 	info->directRenderingEnabled = FALSE;
     }
 #endif
-
+    
     if (pScrn->vtSema) {
 	R128Restore(pScrn);
 	R128UnmapMem(pScrn);
@@ -2840,6 +2817,9 @@ static Bool R128CloseScreen(int scrnIndex, ScreenPtr pScreen)
     if (info->cursor)            xf86DestroyCursorInfoRec(info->cursor);
     info->cursor                 = NULL;
 
+    if (info->DGAModes)          xfree(info->DGAModes);
+    info->DGAModes               = NULL;
+    
     pScrn->vtSema = FALSE;
 
     pScreen->CloseScreen = info->CloseScreen;

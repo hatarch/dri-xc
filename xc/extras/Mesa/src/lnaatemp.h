@@ -22,6 +22,7 @@
  * AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
  * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
+/* $XFree86: xc/extras/Mesa/src/lnaatemp.h,v 1.10 2000/06/21 20:18:13 tsi Exp $ */
 
 
 /*
@@ -64,7 +65,7 @@
    const GLint depthBits = ctx->Visual->DepthBits;
    const GLint fixedToDepthShift = depthBits <= 16 ? FIXED_SHIFT : 0;
 #define FixedToDepth(F)  ((F) >> fixedToDepthShift)
-#if INTERP_RGBA
+#ifdef INTERP_RGBA
    GLfixed fr, fg, fb, fa;      /* fixed-pt RGBA */
    GLfixed dfr, dfg, dfb, dfa;  /* fixed-pt RGBA deltas */
 #endif
@@ -202,7 +203,7 @@
       const GLfloat invDx = 1.0F / dx;
       GLfloat yStep = (VB->Win.data[vert1][1] - y) * invDx;
       GLint dz = (GLint) ((z1 - z0) * invDx);
-#if INTERP_RGBA
+#ifdef INTERP_RGBA
       if (ctx->Light.ShadeModel == GL_SMOOTH) {
          dfr = (IntToFixed(VB->ColorPtr->data[vert1][0]) - fr) * invDx;
          dfg = (IntToFixed(VB->ColorPtr->data[vert1][1]) - fg) * invDx;
@@ -229,7 +230,7 @@
       dhu1 *= invDx;
       dhv1 *= invDx;
 #endif
-#if INTERP_INDEX
+#ifdef INTERP_INDEX
       if (ctx->Light.ShadeModel == GL_SMOOTH) {
          dfi = (IntToFixed(VB->IndexPtr->data[vert1]) - fi) * invDx;
       }
@@ -353,7 +354,7 @@
       const GLfloat invDy = 1.0F / dy;
       GLfloat xStep = (VB->Win.data[vert1][0] - x) * invDy;
       GLint dz = (GLint) ((z1 - z0) * invDy);
-#if INTERP_RGBA
+#ifdef INTERP_RGBA
       if (ctx->Light.ShadeModel == GL_SMOOTH) {
          dfr = (IntToFixed(VB->ColorPtr->data[vert1][0]) - fr) * invDy;
          dfg = (IntToFixed(VB->ColorPtr->data[vert1][1]) - fg) * invDy;

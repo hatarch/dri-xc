@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_dri.c,v 1.1 2000/02/11 17:25:55 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_dri.c,v 1.5 2000/06/23 23:43:44 alanh Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -258,13 +258,16 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
    int init_offset;
    int i;
 
-#if XFree86LOADER
    /* Check that the GLX, DRI, and DRM modules have been loaded by testing
     * for canonical symbols in each module. */
-   if (!LoaderSymbol("GlxSetVisualConfigs")) return FALSE;
-   if (!LoaderSymbol("DRIScreenInit"))       return FALSE;
-   if (!LoaderSymbol("drmAvailable"))        return FALSE;
-#endif   
+   if (!xf86LoaderCheckSymbol("GlxSetVisualConfigs")) return FALSE;
+   if (!xf86LoaderCheckSymbol("DRIScreenInit"))       return FALSE;
+   if (!xf86LoaderCheckSymbol("drmAvailable"))        return FALSE;
+   if (!xf86LoaderCheckSymbol("DRIQueryVersion")) {
+      xf86DrvMsg(pScreen->myNum, X_ERROR,
+                 "TDFXDRIScreenInit failed (libdri.a too old)\n");
+      return FALSE;
+   }
      
    /* Check the DRI version */
    {
@@ -519,7 +522,8 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
 
 
    pMGADRI->frontOffset = 0; /* pMGA->YDstOrg * (pScrn->bitsPerPixel / 8) */
-   pMGADRI->backOffset = ((pScrn->virtualY+129) * pScrn->displayWidth *
+   pMGADRI->backOffset = ((pScrn->virtualY + pMGA->numXAALines + 1) * 
+			  pScrn->displayWidth *
                           (pScrn->bitsPerPixel / 8) + 4095) & ~0xFFF;
 
 

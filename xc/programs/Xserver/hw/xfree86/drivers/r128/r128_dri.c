@@ -238,7 +238,7 @@ static Bool R128InitVisualConfigs(ScreenPtr pScreen)
     R128ConfigPrivPtr *pR128ConfigPtrs = 0;
     int               i, accum, stencil;
 
-    switch (pR128->pixel_code) {
+    switch (pR128->CurrentLayout.pixel_code) {
     case 8:  /* 8bpp mode is not support */
     case 15: /* FIXME */
     case 24: /* FIXME */
@@ -1007,7 +1007,7 @@ Bool R128DRIScreenInit(ScreenPtr pScreen)
 	return FALSE;
     }
 
-    switch (pR128->pixel_code) {
+    switch (pR128->CurrentLayout.pixel_code) {
     case 8:
 	/* These modes are not supported (yet). */
     case 15:
@@ -1039,7 +1039,7 @@ Bool R128DRIScreenInit(ScreenPtr pScreen)
     pDRIInfo->frameBufferPhysicalAddress = pR128->LinearAddr;
     pDRIInfo->frameBufferSize            = pR128->FbMapSize;
     pDRIInfo->frameBufferStride          = (pScrn->displayWidth
-					    * pR128->pixel_bytes);
+					    * pR128->CurrentLayout.pixel_bytes);
     pDRIInfo->ddxDrawableTableEntry      = R128_MAX_DRAWABLES;
     pDRIInfo->maxDrawableTableEntry      = (SAREA_MAX_DRAWABLES
 					    < R128_MAX_DRAWABLES

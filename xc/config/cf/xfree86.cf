@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/config/cf/xfree86.cf,v 3.282 2000/03/07 14:31:36 dawes Exp $
+XCOMM $XFree86: xc/config/cf/xfree86.cf,v 3.300 2000/06/30 19:30:15 dawes Exp $
 /*
  * This configuration file contains all of the configuration
  * information for the XFree86 based X Servers.
@@ -34,7 +34,8 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 /* XInput drivers */
 #ifndef XInputDrivers
 #if 1
-#define XInputDrivers		mouse dynapro microtouch wacom void
+#define XInputDrivers		mouse dynapro elographics microtouch mutouch \
+				wacom void
 #else
 #define XInputDrivers		mouse dynapro elo2300 elographics magellan \
 				microtouch mutouch spaceorb wacom void
@@ -42,6 +43,11 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 #endif
 
 /* OS.cf files may set this for OS-specific drivers */
+#ifndef XF86OSCardDrivers
+#define XF86OSCardDrivers /**/
+#endif
+
+/* This may be set in host.def for 3rd party drivers */
 #ifndef XF86ExtraCardDrivers
 #define XF86ExtraCardDrivers /**/
 #endif
@@ -137,9 +143,18 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
  * support (when it is useful to do so).
  */
 # if HasAgpGart
-#  define AgpGartDrivers		i810
+#  define AgpGartDrivers	i810
 # else
-#  define AgpGartDrivers		/**/
+#  define AgpGartDrivers	/**/
+# endif
+
+/* Drivers under development, but not ready for binary releases */
+# ifndef DevelDrivers
+#  if XFree86Devel
+#   define DevelDrivers		imstt
+#  else
+#   define DevelDrivers		/**/
+#  endif
 # endif
 
 /* Pure PCI drivers should go first */
@@ -148,8 +163,8 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 				neomagic i740 tdfx \
 				cirrus tseng trident chips apm \
 				GlideDriver fbdev \
-				ati r128 AgpGartDrivers cyrix \
-				vga XF86ExtraCardDrivers
+				ati r128 AgpGartDrivers DevelDrivers cyrix \
+				vga XF86OSCardDrivers XF86ExtraCardDrivers
 # endif
 #endif
 
@@ -235,13 +250,33 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 
 /* Sparc drivers */
 
-#if defined(SparcArchitecture) && !defined(LynxOSArchitecture)
+#if defined(SparcArchitecture) && !defined(LynxOSArchitecture) && !defined(NetBSDArchitecture) && !defined(OpenBSDArchitecture) && !defined(SunArchitecture)
 # ifndef XF86Server
 #  define XF86Server            YES
 # endif
 /* 1bpp module */
 # ifndef XF1Bpp
 #  define XF1Bpp                YES
+# endif
+/* 4bpp module */
+# ifndef XF4Bpp
+#  define XF4Bpp		YES
+# endif
+/* 8/32wid fb module */
+# ifndef XF8_32Wid
+#  define XF8_32Wid		YES
+# endif
+/* 8/32bpp overlay module */
+# ifndef XF8_32Bpp
+#  define XF8_32Bpp		YES
+# endif
+/* 8/16bpp dual fb module */
+# ifndef XF8_16Bpp
+#  define XF8_16Bpp		YES
+# endif
+/* 24/32bpp conversion module */
+# ifndef XF24_32Bpp
+#  define XF24_32Bpp		YES
 # endif
 /* shadow fb module */
 # ifndef XFShadowFB
@@ -255,15 +290,62 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 # ifndef XF86XAA
 #  define XF86XAA               YES
 # endif
+/* ramdac module */
+# ifndef XF86Ramdac
+#  define XF86Ramdac		YES
+# endif
+/* I2C module */
+# ifndef XF86I2C
+#  define XF86I2C		YES
+# endif
 /* DDC module */
 # ifndef XF86DDC
 #  define XF86DDC		YES
 # endif
-
-# ifndef XF86CardDrivers
-#  define XF86CardDrivers	fbdev XF86ExtraCardDrivers
+/* RAC (Resource Access Control) module */
+# ifndef XF86RAC
+#  define XF86RAC		YES
 # endif
 
+/* Pure SBUS and PCI drivers should go first */
+# ifndef XF86CardDrivers
+#  define XF86CardDrivers	sunffb sunleo suncg6 suncg3 suncg14 suntcx \
+				sunbw2 ati glint fbdev \
+				XF86OSCardDrivers XF86ExtraCardDrivers
+# endif
+
+#endif
+
+/* Mips drivers */
+
+#ifdef MipsArchitecture
+# ifndef XF86Server
+#  define XF86Server            YES
+# endif
+/* shadow fb module */
+# ifndef XFShadowFB
+#  define XFShadowFB            YES
+# endif
+/* XAA module */
+# ifndef XF86XAA
+#  define XF86XAA               YES
+# endif
+/* ramdac module */
+# ifndef XF86Ramdac
+#  define XF86Ramdac            YES
+# endif
+/* RAC (Resource Access Control) module */
+# ifndef XF86RAC
+#  define XF86RAC		YES
+# endif
+/* int10 module */
+# ifndef XF86Int10
+#  define XF86Int10		YES
+# endif
+
+# ifndef XF86CardDrivers
+#  define XF86CardDrivers      	XF86OSCardDrivers XF86ExtraCardDrivers
+# endif
 #endif
 
 /*
@@ -335,7 +417,7 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 /* Pure PCI drivers should go first */
 # ifndef XF86CardDrivers
 #  define XF86CardDrivers	mga tdfx glint s3virge rendition tga \
-				r128 vga XF86ExtraCardDrivers
+				r128 vga XF86OSCardDrivers XF86ExtraCardDrivers
 # endif
 #endif
 
@@ -411,7 +493,8 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 /* Pure PCI drivers should go first */
 # ifndef XF86CardDrivers
 #  define XF86CardDrivers	r128 mga glint s3virge sis cirrus tseng \
-				trident chips fbdev vga XF86ExtraCardDrivers
+				trident chips fbdev \
+				vga XF86OSCardDrivers XF86ExtraCardDrivers
 # endif
 #endif
 
@@ -521,12 +604,18 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #  ifndef GlxBuiltInR128
 #    define GlxBuiltInR128         NO
 #  endif
+#  ifndef GlxBuiltInFfb
+#    define GlxBuiltInFfb          NO
+#  endif
+#  ifndef GlxBuiltInSIS
+#    define GlxBuiltInSIS          NO
+#  endif
 
-#  if GlxBuiltInTdfx || GlxBuiltInMga || GlxBuiltInI810 || GlxBuiltInR128
+#  if GlxBuiltInTdfx || GlxBuiltInMga || GlxBuiltInI810 || GlxBuiltInR128 || GlxBuildInFfb || GlxBuiltInSIS
 #    define GlxDriverUsesMesa      YES
 #  endif
 
-#  if GlxBuiltInGamma || GlxBuiltInTdfx || GlxBuiltInMga || GlxBuiltInI810 || GlxBuiltInR128 || GlxBuiltInMesa
+#  if GlxBuiltInGamma || GlxBuiltInTdfx || GlxBuiltInMga || GlxBuiltInI810 || GlxBuiltInR128 || GlxBuiltInFfb || GlxBuiltInMesa
 #    define GlxUseBuiltInDRIDriver YES
 #    define DRIDynLoadDefines /**/
 #  else
@@ -569,8 +658,14 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #    define GlxCoreLibDefines /**/
 #  endif
 
+#  if defined(SparcArchitecture) || defined(AlphaArchitecture)
+#    define GlxArchDefines -D__GLX_ALIGN64
+#  else
+#    define GlxArchDefines /**/
+#  endif
+
 #  ifndef GlxExtraDefines
-#    define GlxExtraDefines DRIDefines GlxCoreLibDefines
+#    define GlxExtraDefines DRIDefines GlxCoreLibDefines GlxArchDefines
 #  endif
 
 #else
@@ -694,7 +789,7 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
  * Build the XFree86-Misc extension
  */
 #ifndef BuildXF86MiscExt
-# define BuildXF86MiscExt		NO
+# define BuildXF86MiscExt		YES
 #endif
 
 /*
@@ -765,7 +860,7 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #endif
 
 #ifndef UseInternalMalloc
-# define UseInternalMalloc	YES
+# define UseInternalMalloc	NO
 #endif
 
 #ifndef HasDlsymBug
@@ -928,6 +1023,16 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 # define ServerSnprintfDefines /**/
 #endif
 
+#ifndef UseSmartScheduler
+#define UseSmartScheduler YES
+#endif
+
+#if UseSmartScheduler
+#define SmartScheduleDefines -DSMART_SCHEDULE
+#else
+#define SmartScheduleDefines /**/
+#endif
+
 /* Server defines required for all OSs */
 #ifndef XFree86ServerDefines
 # define XFree86ServerDefines	-DAVOID_GLYPHBLT -DPIXPRIV -DSINGLEDEPTH \
@@ -935,13 +1040,13 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 				XFree86LoaderDefines -DXFree86Server \
 				VidModeExtensionDefines \
 				ServerSnprintfDefines \
-				-DX_BYTE_ORDER=ByteOrder \
-				-DSMART_SCHEDULE
+				SmartScheduleDefines \
+				-DX_BYTE_ORDER=ByteOrder
 #endif
 
 #ifndef XFree86ServerOSDefines
 # define XFree86ServerOSDefines	-DDDXOSINIT -DSERVER_LOCK -DDDXOSFATALERROR \
-				-DDDXOSVERRORF -DSMART_SCHEDULE
+				-DDDXOSVERRORF
 #endif
 
 #ifndef XFree86ConsoleDefines
@@ -1031,8 +1136,19 @@ XFREE86JAPANESEDOCDIR = $(DOCDIR)/Japanese
 # define OtherIConfigFiles $(IRULESRC)/xfree86.cf $(IRULESRC)/xf86.rules
 #endif
 
+/*
+ * As of 3.9.15, XFree86 release versions are X.Y.Z, and XFree86Version is:
+ *
+ *    X * 1000 + Y * 100 + Z
+ *
+ * For the 3.3.x branch, the versions are X.Y.Z.W, with XFree86Version
+ * calculated as:
+ *
+ *    X * 1000 + Y * 100 + Z * 10 + W
+ *
+ */
 #ifndef XFree86Version
-# define XFree86Version	4000
+# define XFree86Version	4001
 #endif
 
 #ifndef XVendorString

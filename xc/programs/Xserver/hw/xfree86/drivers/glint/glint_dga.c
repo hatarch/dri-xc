@@ -98,7 +98,7 @@ SECOND_PASS:
 	num++;
 
 	currentMode->mode = pMode;
-	currentMode->flags = DGA_CONCURRENT_ACCESS /*| DGA_PIXMAP_AVAILABLE*/;
+	currentMode->flags = DGA_CONCURRENT_ACCESS | DGA_PIXMAP_AVAILABLE;
 	if(!pGlint->NoAccel)
 	   currentMode->flags |= DGA_FILL_RECT /*| DGA_BLIT_RECT*/;
 	if(pMode->Flags & V_DBLSCAN)

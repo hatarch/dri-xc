@@ -1,5 +1,5 @@
 XCOMM platform:  $TOG: linux.cf /main/47 1998/04/17 11:32:51 mgreess
-XCOMM platform:  $XFree86: xc/config/cf/linux.cf,v 3.119 2000/03/03 01:11:05 mvojkovi Exp $
+XCOMM platform:  $XFree86: xc/config/cf/linux.cf,v 3.129 2000/06/24 17:43:44 dawes Exp $
 
 #ifndef LinuxElfDefault
 #define LinuxElfDefault		YES
@@ -172,12 +172,14 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 /* The DRM module requires kernel services that appeared in late 2.1.x
    kernels and are known to be present in 2.2.x kernels. */
 #ifndef BuildXF86DRI
-#  ifdef i386Architecture
+#  if defined(i386Architecture)
 #    if OSMajorVersion > 2 || (OSMajorVersion == 2 && OSMinorVersion >= 2)
 #      define BuildXF86DRI            YES
 #    else
 #      define BuildXF86DRI            NO
 #    endif
+#  elif defined(SparcArchitecture)
+#    define BuildXF86DRI              YES
 #  else
 #    define BuildXF86DRI              NO
 #  endif
@@ -270,7 +272,9 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 #endif
 
 #define AvoidNullMakeCommand	YES
-#define DebuggableLibraries	YES
+#ifndef DebuggableLibraries
+#define DebuggableLibraries	NO
+#endif
 #define CompressAllFonts	YES
 #define Malloc0ReturnsNull	YES
 #define NeedConstPrototypes	YES
@@ -289,6 +293,14 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 #define MkdirHierCmd		mkdir -p
 #if LinuxElfDefault
 #if UseElfFormat
+# ifdef MipsArchitecture
+#  ifndef AsCmd
+#    define AsCmd                gcc -c -x assembler-with-cpp
+#  endif
+#  ifndef DoLoadableServer
+#    define DoLoadableServer NO
+#  endif
+# endif /* MipsArchitecure */
 #ifndef CcCmd
 #define CcCmd			gcc
 #endif
@@ -336,7 +348,6 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 #define AsCmd                 as
 #define LdCmd                 ld
 #define AsmDefines            -DUSE_GAS -U__ELF__
-#define HasSharedLibraries    NO
 #endif /* ia64Architecture */
 #ifdef i386Architecture
 #define CcCmd			gcc -b i486-linuxaout
@@ -368,7 +379,6 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 #define AsCmd                 as
 #define LdCmd                 ld
 #define AsmDefines            -D__ELF__
-#define HasSharedLibraries    NO
 #endif /* ia64Architecture */
 #ifdef i386Architecture
 #define CcCmd			gcc -b i486-linux
@@ -396,7 +406,9 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 #define DoLoadableServer	YES
 #endif
 #endif
+#ifndef CppCmd
 #define CppCmd			/lib/cpp
+#endif
 /* Some Linux distributions have yacc, some don't. All have bison. */
 #define YaccCmd			bison -y
 #define LexCmd			flex -l
@@ -414,8 +426,8 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 #define HasVarRun		YES
 #define VarDbDirectory		/var/state
 
-#ifndef XF86ExtraCardDrivers
-#define XF86ExtraCardDrivers	v4l
+#ifndef XF86OSCardDrivers
+#define XF86OSCardDrivers	v4l
 #endif
 
 #ifdef i386Architecture
@@ -441,6 +453,7 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 #define LinuxMachineDefines   -D__ia64__
 #define ServerOSDefines       XFree86ServerOSDefines -DDDXTIME -DPART_NET
 #define ServerExtraDefines    -DGCCUSESGAS XFree86ServerDefines -D_XSERVER64
+#define DoLoadableServer      NO
 #endif /* ia64Architecture */
 
 #ifdef Mc68020Architecture
@@ -465,9 +478,20 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 #define LinuxMachineDefines	-D__sparc__
 #define ServerOSDefines		XFree86ServerOSDefines -DDDXTIME -DPART_NET
 #define ServerExtraDefines	-DGCCUSESGAS XFree86ServerDefines
-#define PositionIndependentCFlags -fpic
-#define PositionIndependentCplusplusFlags -fpic
+#define AsVISOption		-Av9a
+#ifdef Sparc64Architecture
+#define AsOutputArchSize	64
+#else
+#define AsOutputArchSize	32
 #endif
+#endif
+
+#ifdef MipsArchitecture
+#define OptimizedCDebugFlags	-O2
+#define LinuxMachineDefines	-D__mips__
+#define ServerOSDefines		XFree86ServerOSDefines -DDDXTIME -DPART_NET
+#define ServerExtraDefines	-DGCCUSESGAS XFree86ServerDefines
+#endif 
 
 #ifndef StandardDefines
 #define StandardDefines		-Dlinux LinuxMachineDefines LinuxSourceDefines
