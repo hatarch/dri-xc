@@ -46,10 +46,14 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon_tcl.h"
 #include "radeon_sanity.h"
 
+#include "radeon_macros.h"  /* for INREG() */
+
+#undef usleep
+#include <unistd.h>  /* for usleep() */
+
 #define RADEON_TIMEOUT             512
 #define RADEON_IDLE_RETRY           16
 
-#undef usleep
 
 static void do_usleep( int nr, const char *caller )
 {
