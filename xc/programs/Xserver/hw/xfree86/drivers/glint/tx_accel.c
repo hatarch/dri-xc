@@ -123,12 +123,10 @@ TXInitializeEngine(ScrnInfoPtr pScrn)
     	/* Make sure the rest of the register writes go to both chip's */
     	GLINT_SLOW_WRITE_REG(3, BroadcastMask);
 
-    	GLINT_SLOW_WRITE_REG(pGlint->pprod | LBRM_ScanlineInt2,	LBReadMode);
     	pGlint->pprod |= FBRM_ScanlineInt2;
-    } else {
-    	GLINT_SLOW_WRITE_REG(pGlint->pprod, LBReadMode);
     }
 
+    GLINT_SLOW_WRITE_REG(pGlint->pprod, LBReadMode);
     GLINT_SLOW_WRITE_REG(pGlint->rasterizerMode, RasterizerMode);
     GLINT_SLOW_WRITE_REG(UNIT_DISABLE, ScissorMode);
     GLINT_SLOW_WRITE_REG(pGlint->pprod,	FBReadMode);

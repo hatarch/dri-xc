@@ -32,6 +32,9 @@
 #define PCI_CHIP_TI_PERMEDIA 	  				0x3d04
 
 /* The boards we know */
+#define IS_GLORIAXXL	((pGlint->PciInfo->subsysVendor == 0x1048) && \
+			 (pGlint->PciInfo->subsysCard   == 0x0a42))
+
 #define IS_GMX2000	((pGlint->PciInfo->subsysVendor == 0x3d3d) && \
 			 (pGlint->PciInfo->subsysCard   == 0x0106))
 
