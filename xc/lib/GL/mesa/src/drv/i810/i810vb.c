@@ -59,9 +59,9 @@ static struct {
    GLuint               vertex_format;
 } setup_tab[I810_MAX_SETUP];
 
-#define TINY_VERTEX_FORMAT (GFX_OP_VERTEX_FMT |	\
+#define TINY_VERTEX_FORMAT (GFX_OP_VERTEX_FMT |		\
 		            VF_TEXCOORD_COUNT_0 |	\
-		            VF_RGBA_ENABLE |	\
+		            VF_RGBA_ENABLE |		\
 		            VF_XYZ)
 
 #define NOTEX_VERTEX_FORMAT (GFX_OP_VERTEX_FMT |	\
@@ -70,16 +70,16 @@ static struct {
 		             VF_RGBA_ENABLE |		\
 		             VF_XYZW)
 
-#define TEX0_VERTEX_FORMAT (GFX_OP_VERTEX_FMT |	\
+#define TEX0_VERTEX_FORMAT (GFX_OP_VERTEX_FMT |		\
 		            VF_TEXCOORD_COUNT_1 |	\
 		            VF_SPEC_FOG_ENABLE |	\
 		            VF_RGBA_ENABLE |		\
 		            VF_XYZW)
 
-#define TEX1_VERTEX_FORMAT (GFX_OP_VERTEX_FMT |	\
+#define TEX1_VERTEX_FORMAT (GFX_OP_VERTEX_FMT |		\
 		            VF_TEXCOORD_COUNT_2 |	\
 		            VF_SPEC_FOG_ENABLE |	\
-		            VF_RGBA_ENABLE |	\
+		            VF_RGBA_ENABLE |		\
 		            VF_XYZW)
 
 #define PROJ_TEX1_VERTEX_FORMAT 0
@@ -103,7 +103,6 @@ static struct {
 #define GET_VERTEX_FORMAT() I810_CONTEXT(ctx)->Setup[I810_CTXREG_VF]
 #define GET_VERTEX_STORE() I810_CONTEXT(ctx)->verts
 #define GET_VERTEX_STRIDE_SHIFT() I810_CONTEXT(ctx)->vertex_stride_shift
-#define INVALIDATE_STORED_VERTICES() 
 
 #define HAVE_HW_VIEWPORT    0
 #define HAVE_HW_DIVIDE      0
@@ -159,11 +158,13 @@ static struct {
 #define TAG(x) x##_wgst0
 #include "tnl_dd/t_dd_vbtmp.h"
 
-#define IND (I810_XYZW_BIT|I810_RGBA_BIT|I810_SPEC_BIT|I810_TEX0_BIT|I810_TEX1_BIT)
+#define IND (I810_XYZW_BIT|I810_RGBA_BIT|I810_SPEC_BIT|I810_TEX0_BIT|\
+             I810_TEX1_BIT)
 #define TAG(x) x##_wgst0t1
 #include "tnl_dd/t_dd_vbtmp.h"
 
-#define IND (I810_XYZW_BIT|I810_RGBA_BIT|I810_SPEC_BIT|I810_TEX0_BIT|I810_PTEX_BIT)
+#define IND (I810_XYZW_BIT|I810_RGBA_BIT|I810_SPEC_BIT|I810_TEX0_BIT|\
+             I810_PTEX_BIT)
 #define TAG(x) x##_wgspt0
 #include "tnl_dd/t_dd_vbtmp.h"
 
@@ -179,23 +180,28 @@ static struct {
 #define TAG(x) x##_wgft0
 #include "tnl_dd/t_dd_vbtmp.h"
 
-#define IND (I810_XYZW_BIT|I810_RGBA_BIT|I810_FOG_BIT|I810_TEX0_BIT|I810_TEX1_BIT)
+#define IND (I810_XYZW_BIT|I810_RGBA_BIT|I810_FOG_BIT|I810_TEX0_BIT|\
+             I810_TEX1_BIT)
 #define TAG(x) x##_wgft0t1
 #include "tnl_dd/t_dd_vbtmp.h"
 
-#define IND (I810_XYZW_BIT|I810_RGBA_BIT|I810_FOG_BIT|I810_TEX0_BIT|I810_PTEX_BIT)
+#define IND (I810_XYZW_BIT|I810_RGBA_BIT|I810_FOG_BIT|I810_TEX0_BIT|\
+             I810_PTEX_BIT)
 #define TAG(x) x##_wgfpt0
 #include "tnl_dd/t_dd_vbtmp.h"
 
-#define IND (I810_XYZW_BIT|I810_RGBA_BIT|I810_FOG_BIT|I810_SPEC_BIT|I810_TEX0_BIT)
+#define IND (I810_XYZW_BIT|I810_RGBA_BIT|I810_FOG_BIT|I810_SPEC_BIT|\
+             I810_TEX0_BIT)
 #define TAG(x) x##_wgfst0
 #include "tnl_dd/t_dd_vbtmp.h"
 
-#define IND (I810_XYZW_BIT|I810_RGBA_BIT|I810_FOG_BIT|I810_SPEC_BIT|I810_TEX0_BIT|I810_TEX1_BIT)
+#define IND (I810_XYZW_BIT|I810_RGBA_BIT|I810_FOG_BIT|I810_SPEC_BIT|\
+             I810_TEX0_BIT|I810_TEX1_BIT)
 #define TAG(x) x##_wgfst0t1
 #include "tnl_dd/t_dd_vbtmp.h"
 
-#define IND (I810_XYZW_BIT|I810_RGBA_BIT|I810_FOG_BIT|I810_SPEC_BIT|I810_TEX0_BIT|I810_PTEX_BIT)
+#define IND (I810_XYZW_BIT|I810_RGBA_BIT|I810_FOG_BIT|I810_SPEC_BIT|\
+             I810_TEX0_BIT|I810_PTEX_BIT)
 #define TAG(x) x##_wgfspt0
 #include "tnl_dd/t_dd_vbtmp.h"
 
@@ -263,7 +269,8 @@ static struct {
 #define TAG(x) x##_gfst0
 #include "tnl_dd/t_dd_vbtmp.h"
 
-#define IND (I810_RGBA_BIT|I810_FOG_BIT|I810_SPEC_BIT|I810_TEX0_BIT|I810_TEX1_BIT)
+#define IND (I810_RGBA_BIT|I810_FOG_BIT|I810_SPEC_BIT|I810_TEX0_BIT|\
+             I810_TEX1_BIT)
 #define TAG(x) x##_gfst0t1
 #include "tnl_dd/t_dd_vbtmp.h"
 
@@ -375,6 +382,9 @@ static void i810BuildProjVerts( GLcontext *ctx,
 
       if (newinputs & VERT_FOG_COORD)
 	 ind |= I810_FOG_BIT;
+
+      if (imesa->setupindex & I810_PTEX_BIT)
+	 ind = ~0;
 
       ind &= imesa->setupindex;
 

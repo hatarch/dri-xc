@@ -99,12 +99,6 @@ static const GLenum reduced_prim[GL_POLYGON+1] = {
    GL_TRIANGLES
 };
 
-static __inline void emit_verts( GLcontext *ctx, GLuint j, GLuint nr )
-{
-   i810_emit_contiguous_verts( ctx, j, j + nr );
-}
-
-
 /* Fallback to normal rendering.
  */
 static void VERT_FALLBACK( GLcontext *ctx,
@@ -121,7 +115,6 @@ static void VERT_FALLBACK( GLcontext *ctx,
 
 
 #define LOCAL_VARS i810ContextPtr imesa = I810_CONTEXT(ctx) 
-#define ELTS_VARS  
 #define INIT( prim ) do {						\
    I810_STATECHANGE(imesa, 0);						\
    i810RasterPrimitive( ctx, reduced_prim[prim], hw_prim[prim] );	\
