@@ -616,7 +616,6 @@ struct tdfx_context {
 #if 0
    GLuint last_tri_caps;
    GLuint stw_hint_state;      /* for grHints */
-   GLuint is_in_hardware;
 #endif
    GLuint using_fast_path, passes, multipass;
    GLuint texBindNumber;

@@ -24,6 +24,10 @@ onscreen, and X server rendering is corrupted generally.
   X server had message: 
 	Resetting FIFO
 
+	KW: This seems to happen when locking bugs are present.  If
+	nobody sees this again, we may be able to assume that the cause has
+	been removed.
+
 --------------------------------------
 
 book/fog - not fogging

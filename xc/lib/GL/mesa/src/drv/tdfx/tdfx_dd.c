@@ -204,11 +204,14 @@ void tdfxDDInitExtensions( GLcontext *ctx )
    gl_extensions_disable( ctx, "GL_INGR_blend_func_separate" );
    gl_extensions_enable( ctx, "GL_HP_occlusion_test" );
 
-   if ( !fxMesa->haveTwoTMUs )
-      gl_extensions_disable( ctx, "GL_EXT_texture_env_add" );
+   /* Can't do this in hardware:
+    */
+   gl_extensions_disable( ctx, "GL_EXT_point_parameters" );
 
-   if ( !fxMesa->haveTwoTMUs )
+   if ( !fxMesa->haveTwoTMUs ) {
+      gl_extensions_disable( ctx, "GL_EXT_texture_env_add" );
       gl_extensions_disable( ctx, "GL_ARB_multitexture" );
+   }
 
    if ( TDFX_IS_VOODOO5( fxMesa ) ) {
       gl_extensions_enable( ctx, "GL_ARB_texture_compression" );

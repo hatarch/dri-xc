@@ -453,7 +453,7 @@ static void tdfx_render_elements_direct( struct vertex_buffer *VB )
 
    if ( fxMesa->new_state )
       tdfxDDUpdateHwState( ctx );
-
+      
    BEGIN_CLIP_LOOP( fxMesa );
    do {
       func( VB, 0, nr, 0 );
@@ -520,32 +520,18 @@ void tdfxDDFastPath( struct vertex_buffer *VB )
    tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
    tdfxVertexBufferPtr fxVB = TDFX_DRIVER_DATA(VB);
    struct tdfx_fast_tab *tab = &fxFastTab[fxMesa->SetupIndex & VALID_SETUP];
-   GLuint do_cliptest = 1;
-
-
-   if (0) fprintf(stderr, "%s\n", __FUNCTION__);
-
-
+   
+   fxMesa->new_state |= TDFX_NEW_TEXTURE;
    if ( fxMesa->new_state )
       tdfxDDUpdateHwState( ctx );
-
 
    gl_prepare_arrays_cva( VB );   /* still need this */
 
    /* Reserve enough space for the pathological case */
-   if ( VB->EltPtr->count * 12 > fxVB->size ) {
+   if ( VB->EltPtr->count * 12 > fxVB->size ) 
       tdfxDDResizeVB( VB, VB->EltPtr->count * 12 );
-      do_cliptest = 1;
-   }
 
-#if 0
-   /* Reserve enough space for the CVA elements */
-   if ( VB->EltPtr->count > fxVB->elt_size ) {
-      tdfxDDResizeElts( VB, VB->EltPtr->count );
-   }
-#endif
-
-   tab->build_vertices( VB, do_cliptest );	/* object->clip space */
+   tab->build_vertices( VB, 1 );	/* object->clip space */
 
    if ( VB->ClipOrMask ) {
       if ( !VB->ClipAndMask ) {

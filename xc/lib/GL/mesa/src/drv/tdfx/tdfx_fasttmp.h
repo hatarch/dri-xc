@@ -21,8 +21,9 @@
 static void TAG(tdfx_setup_full)( struct vertex_buffer *VB,
 				  GLuint do_cliptest )
 {
-   GLcontext *ctx = VB->ctx;
    tdfxVertexBufferPtr fxVB = TDFX_DRIVER_DATA(VB);
+   GLcontext *ctx = VB->ctx;
+   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    const GLfloat * const m = ctx->ModelProjectMatrix.m;
    GLuint start = VB->CopyStart;
    GLuint count = VB->Count;
@@ -50,12 +51,12 @@ static void TAG(tdfx_setup_full)( struct vertex_buffer *VB,
     */
    if ( TYPE ) {
       GLubyte *color = VB->ColorPtr->start;
-      GLfloat *tex0_data = VB->TexCoordPtr[0]->start;
-      GLfloat *tex1_data = VB->TexCoordPtr[1]->start;
+      GLfloat *tex0_data = VB->TexCoordPtr[fxMesa->tmu_source[0]]->start;
+      GLfloat *tex1_data = VB->TexCoordPtr[fxMesa->tmu_source[1]]->start;
 
       const GLuint color_stride = VB->ColorPtr->stride;
-      const GLuint tex0_stride = VB->TexCoordPtr[0]->stride;
-      const GLuint tex1_stride = VB->TexCoordPtr[1]->stride;
+      const GLuint tex0_stride = VB->TexCoordPtr[fxMesa->tmu_source[0]]->stride;
+      const GLuint tex1_stride = VB->TexCoordPtr[fxMesa->tmu_source[1]]->stride;
 
       GLfloat *f = fxVB->verts[start].f;
       GLfloat *end = f + (16 * (count - start));

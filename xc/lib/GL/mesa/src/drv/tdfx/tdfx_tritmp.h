@@ -267,13 +267,12 @@ static void TAG(line)( GLcontext *ctx, GLuint v0, GLuint v1, GLuint pv )
       vert1->v.z += offset;
    }
 
-#if (IND & TDFX_CLIPRECT_BIT)
-   BEGIN_CLIP_LOOP_LOCKED( fxMesa );
-   tdfx_draw_line( fxMesa, &fxVB[v0], &fxVB[v1], width );
-   END_CLIP_LOOP_LOCKED( fxMesa ); 
-#else
-   tdfx_draw_line( fxMesa, &fxVB[v0], &fxVB[v1], width );
-#endif
+   if (IND & TDFX_CLIPRECT_BIT) {
+      BEGIN_CLIP_LOOP_LOCKED( fxMesa );
+      tdfx_draw_line( fxMesa, &fxVB[v0], &fxVB[v1], width );
+      END_CLIP_LOOP_LOCKED( fxMesa ); 
+   } else
+      tdfx_draw_line( fxMesa, &fxVB[v0], &fxVB[v1], width );
 
    if ( IND & TDFX_OFFSET_BIT ) {
       vert0->v.z = z0;
