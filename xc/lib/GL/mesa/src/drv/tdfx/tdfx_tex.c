@@ -1004,109 +1004,43 @@ tdfxDDTestProxyTexImage( GLcontext *ctx, GLenum target,
 }
 
 
-/*
- * Return a texture image to Mesa.  This is either to satisfy
+/* Return a texture image to Mesa.  This is either to satisfy
  * a glGetTexImage() call or to prepare for software texturing.
  */
 static GLvoid *
 tdfxDDGetTexImage( GLcontext *ctx, GLenum target, GLint level,
-                  const struct gl_texture_object *texObj,
-                  GLenum *formatOut, GLenum * typeOut,
-                  GLboolean *freeImageOut )
+		   const struct gl_texture_object *texObj,
+		   GLenum *formatOut, GLenum *typeOut,
+		   GLboolean *freeImageOut )
 {
+   const struct gl_texture_image *texImage = texObj->Image[level];
+   const struct gl_texture_format *texFormat = texImage->TexFormat;
    tdfxTexObjPtr t = TDFX_TEXTURE_DATA(texObj);
    tdfxTexImagePtr image;
+   GLubyte *data;
 
    if ( target != GL_TEXTURE_2D )
       return NULL;
-
    if ( !t )
       return NULL;
 
-#if 0
-
-   t = TDFX_TEXTURE_DATA(texObj);
-   mml = &t->mipmapLevel[level];
-   if (image->data) {
-      MesaIntTexFormat mesaFormat;
-      GLenum glFormat;
-      struct gl_texture_image *texImage = texObj->Image[level];
-      GLint srcStride;
-      void *uncompressedImage = NULL;
-
-      GLubyte *data =
-	 (GLubyte *) MALLOC(texImage->Width * texImage->Height * 4);
-      if (!data)
-	 return NULL;
-
-      uncompressedImage = (void *)image->data;
-      switch (image->glideFormat) {
-      case GR_TEXFMT_INTENSITY_8:
-	 mesaFormat = MESA_I8;
-	 glFormat = GL_INTENSITY;
-	 srcStride = image->width;
-	 break;
-      case GR_TEXFMT_ALPHA_INTENSITY_88:
-	 mesaFormat = MESA_A8_L8;
-	 glFormat = GL_LUMINANCE_ALPHA;
-	 srcStride = image->width;
-	 break;
-      case GR_TEXFMT_ALPHA_8:
-	 if (texImage->Format == GL_INTENSITY) {
-	    mesaFormat = MESA_I8;
-	    glFormat = GL_INTENSITY;
-	 }
-	 else {
-	    mesaFormat = MESA_A8;
-	    glFormat = GL_ALPHA;
-	 }
-	 srcStride = image->width;
-	 break;
-      case GR_TEXFMT_RGB_565:
-	 mesaFormat = MESA_R5_G6_B5;
-	 glFormat = GL_RGB;
-	 srcStride = image->width * 2;
-	 break;
-      case GR_TEXFMT_ARGB_8888:
-	 mesaFormat = MESA_A8_R8_G8_B8;
-	 glFormat = GL_RGBA;
-	 srcStride = image->width * 4;
-	 break;
-      case GR_TEXFMT_ARGB_4444:
-	 mesaFormat = MESA_A4_R4_G4_B4;
-	 glFormat = GL_RGBA;
-	 srcStride = image->width * 2;
-	 break;
-      case GR_TEXFMT_ARGB_1555:
-	 mesaFormat = MESA_A1_R5_G5_B5;
-	 glFormat = GL_RGBA;
-	 srcStride = image->width * 2;
-	 break;
-      case GR_TEXFMT_P_8:
-	 mesaFormat = MESA_C8;
-	 glFormat = GL_COLOR_INDEX;
-	 srcStride = image->width;
-	 break;
-      default:
-	 gl_problem(NULL, "Bad glideFormat in tdfxDDGetTexImage");
-	 return NULL;
-      }
-      _mesa_unconvert_teximage(mesaFormat, image->width, image->height,
-			       uncompressedImage, srcStride, texImage->Width,
-			       texImage->Height, glFormat, data);
-      if (uncompressedImage != image->data) {
-	 FREE(uncompressedImage);
-      }
-      *formatOut = glFormat;
-      *typeOut = GL_UNSIGNED_BYTE;
-      *freeImageOut = GL_TRUE;
-      return data;
-   }
-   else
-#endif
-   {
+   image = &t->image[level];
+   if ( !image->original.data )
       return NULL;
-   }
+
+   data = (GLubyte *) MALLOC( texImage->Width * texImage->Height * 4 );
+   if ( !data )
+      return NULL;
+
+   _mesa_unconvert_teximage2d( texFormat->IntFormat, texImage->Format,
+			       texImage->Width, texImage->Height,
+			       image->original.data, data );
+
+   *formatOut = texImage->Format;
+   *typeOut = GL_UNSIGNED_BYTE;
+   *freeImageOut = GL_TRUE;
+
+   return data;
 }
 
 

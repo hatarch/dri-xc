@@ -664,6 +664,53 @@ radeonDDTexSubImage3D( GLcontext *ctx, GLenum target, GLint level,
 
 
 /* ================================================================
+ * DEPRECATED...
+ */
+
+static GLvoid *radeonDDGetTexImage( GLcontext *ctx, GLenum target, GLint level,
+				    const struct gl_texture_object *texObj,
+				    GLenum *formatOut, GLenum *typeOut,
+				    GLboolean *freeImageOut )
+{
+   const struct gl_texture_image *texImage = texObj->Image[level];
+   const struct gl_texture_format *texFormat = texImage->TexFormat;
+   radeonTexObjPtr t = (radeonTexObjPtr)texObj->DriverData;
+   GLubyte *data;
+
+   if ( !t || !t->image[level].data )
+      return NULL;
+
+   data = (GLubyte *) MALLOC( texImage->Width * texImage->Height * 4 );
+   if ( !data )
+      return NULL;
+
+   fprintf( stderr, "   in=%d out=%s\n",
+	    texFormat->IntFormat, gl_lookup_enum_by_nr( texImage->Format ) );
+
+   switch ( target ) {
+   case GL_TEXTURE_1D:
+      _mesa_unconvert_teximage1d( texFormat->IntFormat, texImage->Format,
+				  texImage->Width,
+				  t->image[level].data, data );
+      break;
+   case GL_TEXTURE_2D:
+      _mesa_unconvert_teximage2d( texFormat->IntFormat, texImage->Format,
+				  texImage->Width, texImage->Height,
+				  t->image[level].data, data );
+      break;
+   default:
+      return NULL;
+   }
+
+   *formatOut = texImage->Format;
+   *typeOut = GL_UNSIGNED_BYTE;
+   *freeImageOut = GL_TRUE;
+
+   return data;
+}
+
+
+/* ================================================================
  * Texture state callbacks
  */
 
@@ -839,7 +886,7 @@ void radeonDDInitTextureFuncs( GLcontext *ctx )
    ctx->Driver.TexSubImage1D		= radeonDDTexSubImage1D;
    ctx->Driver.TexSubImage2D		= radeonDDTexSubImage2D;
    ctx->Driver.TexSubImage3D		= NULL /*radeonDDTexSubImage3D*/;
-   ctx->Driver.GetTexImage		= NULL /*radeonDDGetTexImage*/;
+   ctx->Driver.GetTexImage		= radeonDDGetTexImage;
    ctx->Driver.TexEnv			= radeonDDTexEnv;
    ctx->Driver.TexParameter		= radeonDDTexParameter;
    ctx->Driver.BindTexture		= radeonDDBindTexture;

@@ -31,6 +31,7 @@
 #else
 #include "glheader.h"
 #include "context.h"
+#include "enums.h"
 #include "image.h"
 #include "mem.h"
 #include "texformat.h"
@@ -61,6 +62,19 @@ typedef void (*unconvert_func)( struct gl_texture_convert *convert );
 
 #define CONVERT_STRIDE_BIT	0x1
 #define CONVERT_PACKING_BIT	0x2
+
+#ifdef __GNUC__
+#define ERROR_STRING	__FUNCTION__
+#else
+#define ERROR_STRING	__FILE__ ":" __LINE__
+#endif
+#define UNCONVERT_ERROR( format )					\
+do {									\
+   static char buffer[128];						\
+   sprintf( buffer, "illegal format %s in " ERROR_STRING "\n",		\
+	    gl_lookup_enum_by_nr( format ) );				\
+   gl_problem( NULL, buffer );						\
+} while (0)
 
 
 
@@ -146,14 +160,32 @@ static void
 unconvert_teximage_rgba8888( struct gl_texture_convert *convert )
 {
    const GLubyte *src = (const GLubyte *)convert->srcImage;
-   GLuint *dst = (GLuint *)convert->dstImage;
    GLint texels, i;
 
    texels = convert->width * convert->height * convert->depth;
 
-   for ( i = 0 ; i < texels ; i++ ) {
-      *dst++ = PACK_COLOR_8888( src[0], src[1], src[2], src[3] );
-      src += 4;
+   switch ( convert->format ) {
+   case GL_RGBA: {
+      GLuint *dst = (GLuint *)convert->dstImage;
+      for ( i = 0 ; i < texels ; i++ ) {
+	 *dst++ = PACK_COLOR_8888( src[0], src[1], src[2], src[3] );
+	 src += 4;
+      }
+      break;
+   }
+   case GL_RGB: {
+      GLubyte *dst = (GLubyte *)convert->dstImage;
+      for ( i = 0 ; i < texels ; i++ ) {
+	 *dst++ = src[3];
+	 *dst++ = src[2];
+	 *dst++ = src[1];
+	 src += 4;
+      }
+      break;
+   }
+   default:
+      UNCONVERT_ERROR( convert->format );
+      break;
    }
 }
 
@@ -222,8 +254,29 @@ CONVERT_ABGR8888( texsubimage3d )
 static void
 unconvert_teximage_abgr8888( struct gl_texture_convert *convert )
 {
-   MEMCPY( convert->dstImage, convert->srcImage,
-	   convert->width * convert->height * convert->depth * 4 );
+   const GLubyte *src = (const GLubyte *)convert->srcImage;
+   GLint texels, i;
+
+   texels = convert->width * convert->height * convert->depth;
+
+   switch ( convert->format ) {
+   case GL_RGBA:
+      MEMCPY( convert->dstImage, src, texels * 4 );
+      break;
+   case GL_RGB: {
+      GLubyte *dst = (GLubyte *)convert->dstImage;
+      for ( i = 0 ; i < texels ; i++ ) {
+	 *dst++ = src[0];
+	 *dst++ = src[1];
+	 *dst++ = src[2];
+	 src += 4;
+      }
+      break;
+   }
+   default:
+      UNCONVERT_ERROR( convert->format );
+      break;
+   }
 }
 
 
@@ -309,14 +362,32 @@ static void
 unconvert_teximage_argb8888( struct gl_texture_convert *convert )
 {
    const GLubyte *src = (const GLubyte *)convert->srcImage;
-   GLuint *dst = (GLuint *)convert->dstImage;
    GLint texels, i;
 
    texels = convert->width * convert->height * convert->depth;
 
-   for ( i = 0 ; i < texels ; i++ ) {
-      *dst++ = PACK_COLOR_8888( src[3], src[0], src[1], src[2] );
-      src += 4;
+   switch ( convert->format ) {
+   case GL_RGBA: {
+      GLuint *dst = (GLuint *)convert->dstImage;
+      for ( i = 0 ; i < texels ; i++ ) {
+	 *dst++ = PACK_COLOR_8888( src[3], src[0], src[1], src[2] );
+	 src += 4;
+      }
+      break;
+   }
+   case GL_RGB: {
+      GLubyte *dst = (GLubyte *)convert->dstImage;
+      for ( i = 0 ; i < texels ; i++ ) {
+	 *dst++ = src[2];
+	 *dst++ = src[1];
+	 *dst++ = src[0];
+	 src += 4;
+      }
+      break;
+   }
+   default:
+      UNCONVERT_ERROR( convert->format );
+      break;
    }
 }
 
@@ -346,18 +417,7 @@ convert_texsubimage3d_rgb888( struct gl_texture_convert *convert )
 static void
 unconvert_teximage_rgb888( struct gl_texture_convert *convert )
 {
-   const GLubyte *src = (const GLubyte *)convert->srcImage;
-   GLubyte *dst = (GLubyte *)convert->dstImage;
-   GLint texels, i;
-
-   texels = convert->width * convert->height * convert->depth;
-
-   for ( i = 0 ; i < texels ; i++ ) {
-      *dst++ = src[2];
-      *dst++ = src[1];
-      *dst++ = src[0];
-      src += 3;
-   }
+   UNCONVERT_ERROR( convert->format );
 }
 
 
@@ -386,8 +446,7 @@ convert_texsubimage3d_bgr888( struct gl_texture_convert *convert )
 static void
 unconvert_teximage_bgr888( struct gl_texture_convert *convert )
 {
-   MEMCPY( convert->dstImage, convert->srcImage,
-	   convert->width * convert->height * convert->depth * 3 );
+   UNCONVERT_ERROR( convert->format );
 }
 
 
@@ -482,11 +541,27 @@ unconvert_teximage_rgb565( struct gl_texture_convert *convert )
 
    texels = convert->width * convert->height * convert->depth;
 
-   for ( i = 0 ; i < texels ; i++ ) {
-      GLushort s = *src++;
-      *dst++ = ((s >> 8) & 0xf8) * 255 / 0xf8;
-      *dst++ = ((s >> 3) & 0xfc) * 255 / 0xfc;
-      *dst++ = ((s << 3) & 0xf8) * 255 / 0xf8;
+   switch ( convert->format ) {
+   case GL_RGBA:
+      for ( i = 0 ; i < texels ; i++ ) {
+	 GLushort s = *src++;
+	 *dst++ = ((s >> 8) & 0xf8) * 255 / 0xf8;
+	 *dst++ = ((s >> 3) & 0xfc) * 255 / 0xfc;
+	 *dst++ = ((s << 3) & 0xf8) * 255 / 0xf8;
+	 *dst++ = 0xff;
+      }
+      break;
+   case GL_RGB:
+      for ( i = 0 ; i < texels ; i++ ) {
+	 GLushort s = *src++;
+	 *dst++ = ((s >> 8) & 0xf8) * 255 / 0xf8;
+	 *dst++ = ((s >> 3) & 0xfc) * 255 / 0xfc;
+	 *dst++ = ((s << 3) & 0xf8) * 255 / 0xf8;
+      }
+      break;
+   default:
+      UNCONVERT_ERROR( convert->format );
+      break;
    }
 }
 
@@ -563,12 +638,19 @@ unconvert_teximage_argb4444( struct gl_texture_convert *convert )
 
    texels = convert->width * convert->height * convert->depth;
 
-   for ( i = 0 ; i < texels ; i++ ) {
-      GLushort s = *src++;
-      *dst++ = ((s >>  8) & 0xf) * 255 / 0xf;
-      *dst++ = ((s >>  4) & 0xf) * 255 / 0xf;
-      *dst++ = ((s      ) & 0xf) * 255 / 0xf;
-      *dst++ = ((s >> 12) & 0xf) * 255 / 0xf;
+   switch ( convert->format ) {
+   case GL_RGBA:
+      for ( i = 0 ; i < texels ; i++ ) {
+	 GLushort s = *src++;
+	 *dst++ = ((s >>  8) & 0xf) * 255 / 0xf;
+	 *dst++ = ((s >>  4) & 0xf) * 255 / 0xf;
+	 *dst++ = ((s      ) & 0xf) * 255 / 0xf;
+	 *dst++ = ((s >> 12) & 0xf) * 255 / 0xf;
+      }
+      break;
+   default:
+      UNCONVERT_ERROR( convert->format );
+      break;
    }
 }
 
@@ -645,12 +727,19 @@ unconvert_teximage_argb1555( struct gl_texture_convert *convert )
 
    texels = convert->width * convert->height * convert->depth;
 
-   for ( i = 0 ; i < texels ; i++ ) {
-      GLushort s = *src++;
-      *dst++ = ((s >> 10) & 0xf8) * 255 / 0xf8;
-      *dst++ = ((s >>  5) & 0xf8) * 255 / 0xf8;
-      *dst++ = ((s      ) & 0xf8) * 255 / 0xf8;
-      *dst++ = ((s >> 15) & 0x01) * 255;
+   switch ( convert->format ) {
+   case GL_RGBA:
+      for ( i = 0 ; i < texels ; i++ ) {
+	 GLushort s = *src++;
+	 *dst++ = ((s >> 10) & 0xf8) * 255 / 0xf8;
+	 *dst++ = ((s >>  5) & 0xf8) * 255 / 0xf8;
+	 *dst++ = ((s      ) & 0xf8) * 255 / 0xf8;
+	 *dst++ = ((s >> 15) & 0x01) * 255;
+      }
+      break;
+   default:
+      UNCONVERT_ERROR( convert->format );
+      break;
    }
 }
 
@@ -676,11 +765,11 @@ unconvert_teximage_argb1555( struct gl_texture_convert *convert )
 
 
 #define CONVERT_TEXEL( src )						\
-		PACK_COLOR_88( 0x00, src[0] )
+		PACK_COLOR_88( src[0], 0x00 )
 
 #define CONVERT_TEXEL_DWORD( src )					\
-		((PACK_COLOR_88( 0x00, src[0] )) |			\
-		 (PACK_COLOR_88( 0x00, src[1] ) << 16))
+		((PACK_COLOR_88( src[0], 0x00 )) |			\
+		 (PACK_COLOR_88( src[1], 0x00 ) << 16))
 
 #define SRC_TEXEL_BYTES		1
 
@@ -690,11 +779,11 @@ unconvert_teximage_argb1555( struct gl_texture_convert *convert )
 
 
 #define CONVERT_TEXEL( src )						\
-		PACK_COLOR_88( src[0], 0xff )
+		PACK_COLOR_88( 0xff, src[0] )
 
 #define CONVERT_TEXEL_DWORD( src )					\
-		((PACK_COLOR_88( src[0], 0xff )) |			\
-		 (PACK_COLOR_88( src[1], 0xff ) << 16))
+		((PACK_COLOR_88( 0xff, src[0] )) |			\
+		 (PACK_COLOR_88( 0xff, src[1] ) << 16))
 
 #define SRC_TEXEL_BYTES		1
 
@@ -740,8 +829,35 @@ CONVERT_AL88( texsubimage3d )
 static void
 unconvert_teximage_al88( struct gl_texture_convert *convert )
 {
-   MEMCPY( convert->dstImage, convert->srcImage,
-	   convert->width * convert->height * convert->depth * 2 );
+   const GLubyte *src = (const GLubyte *)convert->srcImage;
+   GLint texels, i;
+
+   texels = convert->width * convert->height * convert->depth;
+
+   switch ( convert->format ) {
+   case GL_LUMINANCE_ALPHA:
+      MEMCPY( convert->dstImage, src, texels * 2 );
+      break;
+   case GL_ALPHA: {
+      GLubyte *dst = (GLubyte *)convert->dstImage;
+      for ( i = 0 ; i < texels ; i++ ) {
+	 *dst++ = src[1];
+	 src += 2;
+      }
+      break;
+   }
+   case GL_LUMINANCE: {
+      GLubyte *dst = (GLubyte *)convert->dstImage;
+      for ( i = 0 ; i < texels ; i++ ) {
+	 *dst++ = src[0];
+	 src += 2;
+      }
+      break;
+   }
+   default:
+      UNCONVERT_ERROR( convert->format );
+      break;
+   }
 }
 
 
@@ -770,18 +886,7 @@ convert_texsubimage3d_rgb332( struct gl_texture_convert *convert )
 static void
 unconvert_teximage_rgb332( struct gl_texture_convert *convert )
 {
-   const GLubyte *src = (const GLubyte *)convert->srcImage;
-   GLubyte *dst = (GLubyte *)convert->dstImage;
-   GLint texels, i;
-
-   texels = convert->width * convert->height * convert->depth;
-
-   for ( i = 0 ; i < texels ; i++ ) {
-      GLushort s = *src++;
-      *dst++ = (s & 0xe0) * 255 / 0xe0;
-      *dst++ = (s & 0x1c) * 255 / 0x1c;
-      *dst++ = (s & 0x03) * 255 / 0x03;
-   }
+   UNCONVERT_ERROR( convert->format );
 }
 
 
@@ -834,8 +939,22 @@ CONVERT_CI8( texsubimage3d )
 static void
 unconvert_teximage_ci8( struct gl_texture_convert *convert )
 {
-   MEMCPY( convert->dstImage, convert->srcImage,
-	   convert->width * convert->height * convert->depth );
+   const GLubyte *src = (const GLubyte *)convert->srcImage;
+   GLint texels;
+
+   texels = convert->width * convert->height * convert->depth;
+
+   switch ( convert->format ) {
+   case GL_ALPHA:
+   case GL_LUMINANCE:
+   case GL_INTENSITY:
+   case GL_COLOR_INDEX:
+      MEMCPY( convert->dstImage, src, texels );
+      break;
+   default:
+      UNCONVERT_ERROR( convert->format );
+      break;
+   }
 }
 
 
@@ -1048,8 +1167,7 @@ _mesa_convert_texsubimage3d( GLint mesaFormat,
 
 
 
-void _mesa_unconvert_teximage1d( GLint mesaFormat,
-				 GLint width, GLenum format, GLenum type,
+void _mesa_unconvert_teximage1d( GLint mesaFormat, GLenum format, GLint width,
 				 const GLvoid *srcImage, GLvoid *dstImage )
 {
    struct gl_texture_convert convert;
@@ -1066,16 +1184,14 @@ void _mesa_unconvert_teximage1d( GLint mesaFormat,
    convert.height = 1;
    convert.depth = 1;
    convert.format = format;
-   convert.type = type;
    convert.srcImage = srcImage;
    convert.dstImage = dstImage;
 
    return gl_unconvert_teximage_tab[mesaFormat]( &convert );
 }
 
-void _mesa_unconvert_teximage2d( GLint mesaFormat,
+void _mesa_unconvert_teximage2d( GLint mesaFormat, GLenum format,
 				 GLint width, GLint height,
-				 GLenum format, GLenum type,
 				 const GLvoid *srcImage, GLvoid *dstImage )
 {
    struct gl_texture_convert convert;
@@ -1092,16 +1208,14 @@ void _mesa_unconvert_teximage2d( GLint mesaFormat,
    convert.height = height;
    convert.depth = 1;
    convert.format = format;
-   convert.type = type;
    convert.srcImage = srcImage;
    convert.dstImage = dstImage;
 
    return gl_unconvert_teximage_tab[mesaFormat]( &convert );
 }
 
-void _mesa_unconvert_teximage3d( GLint mesaFormat,
+void _mesa_unconvert_teximage3d( GLint mesaFormat, GLenum format,
 				 GLint width, GLint height, GLint depth,
-				 GLenum format, GLenum type,
 				 const GLvoid *srcImage, GLvoid *dstImage )
 {
    struct gl_texture_convert convert;
@@ -1118,7 +1232,6 @@ void _mesa_unconvert_teximage3d( GLint mesaFormat,
    convert.height = height;
    convert.depth = depth;
    convert.format = format;
-   convert.type = type;
    convert.srcImage = srcImage;
    convert.dstImage = dstImage;
 

@@ -62,20 +62,17 @@ _mesa_convert_texsubimage3d( GLint mesaFormat,
 /* Deprecated in 3.5:
  */
 extern void
-_mesa_unconvert_teximage1d( GLint mesaFormat,
-			    GLint width, GLenum format, GLenum type,
+_mesa_unconvert_teximage1d( GLint mesaFormat, GLenum format, GLint width,
 			    const GLvoid *srcImage, GLvoid *dstImage );
 
 extern void
-_mesa_unconvert_teximage2d( GLint mesaFormat,
+_mesa_unconvert_teximage2d( GLint mesaFormat, GLenum format,
 			    GLint width, GLint height,
-			    GLenum format, GLenum type,
 			    const GLvoid *srcImage, GLvoid *dstImage );
 
 extern void
-_mesa_unconvert_teximage3d( GLint mesaFormat,
+_mesa_unconvert_teximage3d( GLint mesaFormat, GLenum format,
 			    GLint width, GLint height, GLint depth,
-			    GLenum format, GLenum type,
 			    const GLvoid *srcImage, GLvoid *dstImage );
 
 /* Nearest filtering only (for broken hardware that can't support

@@ -194,15 +194,6 @@ struct gl_texture_image {
 				 * GL_COLOR_INDEX only
 				 */
    GLenum IntFormat;		/* Internal format as given by the user */
-#if 0
-   GLubyte RedBits;		/* Bits per texel component              */
-   GLubyte GreenBits;		/*   These are initialized by Mesa but   */
-   GLubyte BlueBits;		/*   may be reassigned by the device     */
-   GLubyte AlphaBits;		/*   driver to indicate the true texture */
-   GLubyte LuminanceBits;	/*   color resolution.                   */
-   GLubyte IntensityBits;
-   GLubyte IndexBits;
-#endif
    GLuint Border;		/* 0 or 1 */
    GLuint Width;		/* = 2^WidthLog2 + 2*Border */
    GLuint Height;		/* = 2^HeightLog2 + 2*Border */
