@@ -46,7 +46,6 @@ SOFTWARE.
 /* $TOG: lbxio.c /main/11 1998/02/09 15:12:30 kaleb $ */
 
 #include <stdio.h>
-#include <X11/Xtrans.h>
 #ifdef X_NOT_STDC_ENV
 extern int errno;
 #endif
@@ -61,6 +60,7 @@ extern int errno;
 #include <uio.h>
 #endif
 #include "X.h"
+#include <X11/Xtrans.h>
 #include "Xproto.h"
 #include "os.h"
 #include "Xpoll.h"

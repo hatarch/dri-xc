@@ -301,6 +301,9 @@ XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.59 2000/02/18 16:23:07 dawes Exp $
 #ifndef BuildPSResLibrary
 #define BuildPSResLibrary	BuildDPSLibraries
 #endif
+#ifndef BuildXF86SmtExt
+#define BuildXF86SmtExt         NO
+#endif
 
 #ifndef BuildMiscDocs
 #define BuildMiscDocs		NO
@@ -526,8 +529,14 @@ FCHOWN_DEFINES = -DHAS_FCHOWN
 #ifndef ShmDefines
 #if HasShm
 #define ShmDefines -DMITSHM
+#if BuildXF86SmtExt
+#define XF86SmtExtensionDefines -DXF86SMT
+#else
+#define XF86SmtExtensionDefines /**/
+#endif
 #else
 #define ShmDefines /**/
+#define XFree86SmtExtensionDefines /**/
 #endif
 #endif
 #ifndef XInputDefines
@@ -735,7 +744,7 @@ FCHOWN_DEFINES = -DHAS_FCHOWN
 	ShapeDefines XInputDefines XkbDefines LbxDefines AppgroupDefines \
 	XCSecurityDefines CupDefines PervasiveDBEDefines \
 	XF86BigfontExtensionDefines DPMSDefines \
-	LowMemDefines XprintDefines XineramaDefines \
+	LowMemDefines XprintDefines XineramaDefines XF86SmtExtensionDefines \
 	SitePervasiveExtensionDefines
 #endif
 #ifndef SiteExtensionDefines
@@ -748,7 +757,8 @@ FCHOWN_DEFINES = -DHAS_FCHOWN
 	PexDefines ShmDefines XieDefines BigReqDefines VidModeExtensionDefines \
 	XF86MiscExtensionDefines DBEDefines DPMSDefines EVIDefines \
 	ScreenSaverExtensionDefines XvExtensionDefines XantiExtensionDefines \
-	GlxDefines FontCacheExtensionDefines SiteExtensionDefines
+	GlxDefines FontCacheExtensionDefines XF86SmtExtensionDefines \
+	SiteExtensionDefines
 #endif
 #define ExtensionDefines BaseExtensionDefines ExtensionOSDefines
 #endif /* ExtensionDefines */

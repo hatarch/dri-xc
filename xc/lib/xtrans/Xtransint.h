@@ -74,6 +74,8 @@ from The Open Group.
 #define XTRANSDEBUG 1
 #endif
 
+#define XF86SMT_STATS 0		/* Print performance stats at close? */
+
 #ifdef WIN32
 #define _WILLWINSOCK_
 #endif
@@ -191,6 +193,22 @@ extern int  errno;		/* Internal system error number. */
 #define X_TCP_PORT	6000
 #endif
 
+/* This structure is for the client's shared memory segment.  We pad the
+   read and write pointers for SMP systems.  Passing sendEvent probably
+   isn't important, since there is only a cache conflict when the buffer
+   wraps. */
+#ifdef XF86SMT
+struct _XtransSmtBuf {
+    volatile CARD32 rp;		/* read pointer */
+    CARD32          pad0[7];
+    volatile CARD32 wp;		/* write pointer */
+    CARD32          pad1[7];
+    volatile CARD32 sendEvent;	/* request for server to send event */
+    volatile CARD32 kickPending;/* server has been kicked */
+    volatile char   data[1];	/* start of data */
+};
+#endif
+
 struct _XtransConnInfo {
     struct _Xtransport     *transptr;
     int		index;
@@ -203,6 +221,35 @@ struct _XtransConnInfo {
     int		addrlen;
     char	*peeraddr;
     int		peeraddrlen;
+#ifdef XF86SMT
+    struct _Xtransport   *smt_orig;   /* original function pointers     */
+    XtransSmtSrv         *smt_server; /* server's shared memory segment */
+    struct _XtransSmtBuf *smt_buf;    /* client's shared memory segment */
+    int                  smt_size;    /* size of client's buffer        */
+    int                  smt_last;    /* end of client's buffer         */
+#ifdef TRANS_CLIENT
+    int                  smt_eventBase;
+    int                  smt_errorBase;
+#if XF86SMT_STATS
+    unsigned long        smt_stats_possible_kicks;
+    unsigned long        smt_stats_actual_kicks;
+    unsigned long        smt_stats_event_requests;
+#endif /* XF86SMT_STATS */
+#endif /* TRANS_CLIENT */
+#ifdef TRANS_SERVER
+    void                 *smt_client; /* copy of ClientPtr                  */
+    int                  smt_pending; /* FIXME -- remove? */
+    int                  smt_sendEvent;	/* FIXME -- remove? */
+    int                  smt_counter; /* FIXME: just for debugging          */
+    int                  smt_rp;      /* server-side notion of read pointer */
+    int                  smt_slot;    /* client's position in table         */
+    int                  smt_shmid;   /* id of client's segment             */
+    XID                  smt_xid;     /* XID of client's segment            */
+#if XF86SMT_STATS
+    unsigned long        smt_stats_events_sent;
+#endif /* XF86SMT_STATS */
+#endif /* TRANS_SERVER */
+#endif /* XF86SMT */
 };
 
 #define XTRANS_OPEN_COTS_CLIENT       1

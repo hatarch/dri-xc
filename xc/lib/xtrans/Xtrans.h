@@ -50,6 +50,7 @@ from The Open Group.
 #ifndef _XTRANS_H_
 #define _XTRANS_H_
 
+#include <X11/Xproto.h>
 #include <X11/Xfuncproto.h>
 #include <X11/Xos.h>
 
@@ -174,6 +175,17 @@ static char* __xtransname = "_XTrans";
 typedef	struct {
     unsigned char	addr[XTRANS_MAX_ADDR_LEN];
 } Xtransaddr;
+
+
+/* For SMT, the server maintains a flag that indicates when it is sleeping
+   (i.e., waiting in select).  The client uses this flag to avoid using the
+   non-SMT transport mechanism. */
+#ifdef XF86SMT
+typedef struct _XtransSmtSrv {
+    volatile CARD32 sleeping;
+    CARD32 pad[7];
+} XtransSmtSrv;
+#endif
 
 
 #ifdef LONG64
@@ -470,5 +482,102 @@ TRANS(GetHostname) (
 #if defined(WIN32) && (defined(TCPCONN) || defined(DNETCONN))
 int TRANS(WSAStartup)();
 #endif
+
+#ifdef XF86SMT
+#ifdef TRANS_CLIENT
+int
+TRANS(SmtInit)(
+    XtransConnInfo	/* ciptr */,
+    char *		/* buf */,
+    int			/* size */,
+    XtransSmtSrv *      /* server */,
+    int                 /* eventBase */,
+    int                 /* errorBase */
+);
+
+int
+TRANS(SmtOpen)(
+    XtransConnInfo	/* ciptr */
+);
+
+int
+TRANS(SmtRequestEvent)(
+    XtransConnInfo      /* ciptr */
+);
+
+int
+TRANS(SmtCheckEvent)(
+    XtransConnInfo      /* ciptr */,
+    int                 /* eventType */
+);
+
+int
+TRANS(SmtAvailable)(
+    XtransConnInfo      /* ciptr */
+);
+
+int
+TRANS(SmtKickServer)(
+    XtransConnInfo      /* ciptr */,
+    int                 /* force */
+);
+
+void *
+TRANS(SmtGetClientBuf)(
+    XtransConnInfo      /* ciptr */
+);
+
+void *
+TRANS(SmtGetServerBuf)(
+    XtransConnInfo      /* ciptr */
+);
+#endif /* TRANS_CLIENT */
+
+#ifdef TRANS_SERVER
+int
+TRANS(SmtInit)(
+    XtransConnInfo	/* ciptr */,
+    int			/* size */,
+    int                 /* shmid */,
+    XID                 /* xid */,
+    void *              /* client */
+);
+
+int
+TRANS(SmtOpen)(
+    XtransConnInfo	/* ciptr */,
+    char *		/* buf */
+);
+
+int
+TRANS(SmtClient)(
+    XtransConnInfo      /* ciptr */
+);
+
+XID
+TRANS(SmtGetClientId)(
+    XtransConnInfo      /* ciptr */
+);
+
+int
+TRANS(SmtReadPointers)(
+    XtransConnInfo      /* ciptr */,
+    int                 /* gotnow */,
+    char **             /* buffer */,
+    char **             /* bufptr */,
+    int *               /* bufcnt */,
+    int *               /* size */
+);
+
+int
+TRANS(SmtSelect)(
+    int                 /* n */,
+    fd_set *            /* read_fds */,
+    fd_set *            /* write_fds */,
+    fd_set *            /* except_fds */,
+    struct timeval *    /* timeout */
+);
+#endif /* TRANS_SERVER */
+#endif /* XF86SMT */
 
 #endif /* _XTRANS_H_ */

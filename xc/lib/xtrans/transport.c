@@ -82,5 +82,8 @@ from The Open Group.
 #if defined(MNX_TCPCONN)
 #include "Xtransmnx.c"
 #endif
+#ifdef XF86SMT
+#include "Xtranssmt.c"
+#endif
 #include "Xtrans.c"
 #include "Xtransutil.c"

@@ -206,6 +206,9 @@ _XWaitForWritable(dpy
     fd_set w_mask;
 #endif
     int nfound;
+#ifdef XF86SMT
+    Bool smt_ready = False;
+#endif
 
 #ifdef USE_POLL
     filedes.fd = dpy->fd;
@@ -213,6 +216,14 @@ _XWaitForWritable(dpy
 #else
     FD_ZERO(&r_mask);
     FD_ZERO(&w_mask);
+#endif
+
+#ifdef XF86SMT
+				/* Request an event from the server.
+                                   _X11TransSmtRequestEvent will kick the
+                                   server if necessary, so it's ok to go to
+                                   sleep after this. */
+    if (dpy->trans_smt) _X11TransSmtRequestEvent(dpy->trans_conn);
 #endif
 
     for (;;) {
@@ -243,9 +254,15 @@ _XWaitForWritable(dpy
 #endif
 #ifdef USE_POLL
 	    filedes.events = POLLIN;
+#ifdef XF86SMT
+	if (!dpy->trans_smt)
+#endif
 	filedes.events |= POLLOUT;
 #else
 	FD_SET(dpy->fd, &r_mask);
+#ifdef XF86SMT
+	if (!dpy->trans_smt)
+#endif
         FD_SET(dpy->fd, &w_mask);
 #endif
 
@@ -306,8 +323,16 @@ _XWaitForWritable(dpy
 		} else {
 		    if (rep->generic.type == X_Error)
 			_XError (dpy, (xError *)rep);
-		    else	/* must be an event packet */
+		    else {	/* must be an event packet */
+#ifdef XF86SMT
+			if (dpy->trans_smt
+			    && _X11TransSmtCheckEvent(dpy->trans_conn,
+						      rep->generic.type)) {
+			    smt_ready = True;
+			} else
+#endif
 			_XEnq (dpy, (xEvent *)rep);
+		    }
 		    INCITERPTR(rep,xReply);
 		    len -= SIZEOF(xReply);
 		}
@@ -318,10 +343,14 @@ _XWaitForWritable(dpy
 #endif
 	}
 #ifdef USE_POLL
-	if (filedes.revents & (POLLOUT|POLLHUP|POLLERR))
+	if (filedes.revents & (POLLOUT|POLLHUP|POLLERR)
 #else
-	if (FD_ISSET(dpy->fd, &w_mask))
+	if (FD_ISSET(dpy->fd, &w_mask)
 #endif
+#ifdef XF86SMT
+	    || smt_ready
+#endif
+	    )
 	{
 #ifdef XTHREADS
 	    if (dpy->lock) {
@@ -464,6 +493,11 @@ _XWaitForReadable(dpy)
 	    }
 #endif
 	UnlockDisplay(dpy);
+#ifdef XF86SMT
+	if (dpy->trans_smt && _X11TransSmtKickServer(dpy->trans_conn, 0) < 0) {
+	    if (!ECHECK(EINTR) && !ETEST()) _XIOError(dpy);
+	}
+#endif
 #ifdef USE_POLL
 	result = poll(filedes,
 		      (dpy->flags & XlibDisplayProcConni) ? 1 : 1+dpy->im_fd_length,
@@ -657,6 +691,15 @@ static void _XFlushInt (dpy, cv)
 	    dpy->flags |= XlibDisplayPrivSync;
 	}
 	dpy->bufptr = dpy->buffer;
+#ifdef XF86SMT
+				/* xtest assumes that XFlush will check the
+                                   status of the pipe, so we force a write
+                                   here, and raise an error if the pipe was
+                                   closed. */
+	if (dpy->trans_smt && _X11TransSmtKickServer(dpy->trans_conn, 1) < 0) {
+	    if (!ECHECK(EINTR) && !ETEST()) _XIOError(dpy);
+	}
+#endif
 #ifdef XTHREADS
 	dpy->flags &= ~XlibDisplayWriting;
 #endif

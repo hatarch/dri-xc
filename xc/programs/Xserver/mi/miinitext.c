@@ -196,6 +196,9 @@ extern void XFree86MiscExtensionInit(INITARGS);
 #ifdef XFreeXDGA
 extern void XFree86DGAExtensionInit(INITARGS);
 #endif
+#ifdef XF86SMT
+extern void XFree86SMTExtensionInit(INITARGS);
+#endif
 #ifdef GLXEXT
 extern void GlxExtensionInit(INITARGS);
 extern void GlxWrapInitVisuals(miInitVisualsProcPtr *);
@@ -348,6 +351,9 @@ InitExtensions(argc, argv)
     DPSExtensionInit();
 #endif
 #endif
+#ifdef XF86SMT
+    XFree86SMTExtensionInit();
+#endif
 }
 
 void
@@ -414,6 +420,7 @@ ExtensionModule extension[] =
     { NULL, "XFree86-DRI", NULL, NULL },
     { NULL, "Adobe-DPS-Extension", NULL, NULL },
     { NULL, "FontCache", NULL, NULL },
+    { NULL, "XFree86-SMT", NULL, NULL },
     { NULL, NULL, NULL, NULL }
 };
 #endif
@@ -461,6 +468,9 @@ static ExtensionModule staticExtensions[] = {
 #endif
 #ifdef XF86BIGFONT
     { XFree86BigfontExtensionInit, XF86BIGFONTNAME, NULL, NULL, NULL },
+#endif
+#ifdef XF86SMT
+    { XFree86SMTExtensionInit, XF86SMTNAME, NULL, NULL, NULL },
 #endif
     { NULL, NULL, NULL, NULL, NULL }
 };
