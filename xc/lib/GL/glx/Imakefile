@@ -46,7 +46,8 @@ SRCS = \
 	renderpix.c \
 	single2.c \
 	singlepix.c \
-	vertarr.c
+	vertarr.c \
+        xfont.c
 
 OBJS = \
 	dri_glapi.o \
@@ -65,7 +66,8 @@ OBJS = \
 	renderpix.o \
 	single2.o \
 	singlepix.o \
-	vertarr.o
+	vertarr.o \
+        xfont.o
 
 #if BuildXF86DRI
 DEFINES = GlxDefines

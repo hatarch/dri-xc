@@ -10,6 +10,9 @@ typedef struct {
   drmSize regsSize;
   drmAddress regsMap;
   int deviceID;
+  int width;
+  int height;
+  int mem;
   int cpp;
   int stride;
   int priv1;

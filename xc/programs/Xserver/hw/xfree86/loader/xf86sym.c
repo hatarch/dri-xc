@@ -432,6 +432,7 @@ LOOKUP xfree86LookupTab[] = {
 
    /* xf86fbman.c */
    SYMFUNC(xf86InitFBManager)
+   SYMFUNC(xf86InitFBManagerRegion)
    SYMFUNC(xf86RegisterFreeBoxCallback)
    SYMFUNC(xf86FreeOffscreenArea)
    SYMFUNC(xf86AllocateOffscreenArea)
@@ -638,6 +639,7 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86getc)
    SYMFUNC(xf86getenv)
    SYMFUNC(xf86hypot)
+   SYMFUNC(xf86qsort)
    SYMFUNC(xf86ioctl)
    SYMFUNC(xf86isalnum)
    SYMFUNC(xf86isalpha)
@@ -744,6 +746,7 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86chmod)
    SYMFUNC(xf86chown)
    SYMFUNC(xf86sleep)
+   SYMFUNC(xf86mkdir)
 #ifdef XF86DRI
 				/* These may have more general uses, but
                                    for now, they are only used by the DRI.
