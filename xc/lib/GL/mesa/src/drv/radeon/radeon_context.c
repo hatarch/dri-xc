@@ -210,9 +210,15 @@ GLboolean radeonCreateContext( Display *dpy, GLvisual *glVisual,
 void radeonDestroyContext( radeonContextPtr rmesa )
 {
    if ( rmesa ) {
+      radeonScreenPtr radeonScreen = rmesa->radeonScreen;
       radeonTexObjPtr t, next_t;
       int i;
 
+      if( rmesa->private_sarea ) {
+	 drmUnmap( (drmAddress)rmesa->private_sarea, 
+		   radeonScreen->private_sarea_size );
+	 rmesa->private_sarea = NULL;
+      }
       for ( i = 0 ; i < rmesa->radeonScreen->numTexHeaps ; i++ ) {
 	 foreach_s ( t, next_t, &rmesa->TexObjList[i] ) {
 	    radeonDestroyTexObj( rmesa, t );
