@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/config/cf/xf86site.def,v 3.165 2000/11/02 16:48:05 tsi Exp $
+XCOMM $XFree86: xc/config/cf/xf86site.def,v 3.166 2000/11/14 17:32:54 dawes Exp $
 /******************************************************************************/
 /*
  * This file is to provide a quick method for most people to change the
@@ -255,7 +255,7 @@ XCOMM $XFree86: xc/config/cf/xf86site.def,v 3.165 2000/11/02 16:48:05 tsi Exp $
 				neomagic i740 tdfx \
 				cirrus tseng trident chips apm \
 				GlideDriver fbdev i128 \
-				ati AgpGartDrivers DevelDrivers cyrix \
+				ati AgpGartDrivers DevelDrivers ark cyrix \
 				vesa vga XF86OSCardDrivers XF86ExtraCardDrivers
  */
 
