@@ -807,8 +807,10 @@ static void *driCreateDrawable(Display *dpy, int scrn, GLXDrawable draw,
         pdraw->frameTracking = NULL;
         pdraw->queryFrameTracking = driQueryFrameTracking;
 
-        pdraw->swap_interval = (getenv( "LIBGL_THROTTLE_REFRESH" ) == NULL)
-	    ? 0 : 1;
+        /* This special default value is replaced with the configured
+	 * default value when the drawable is first bound to a direct
+	 * rendering context. */
+        pdraw->swap_interval = (unsigned)-1;
     }
 
     pdp->swapBuffers = psp->DriverAPI.SwapBuffers;

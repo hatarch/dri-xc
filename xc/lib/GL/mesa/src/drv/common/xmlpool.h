@@ -162,6 +162,7 @@ DRI_CONF_OPT_BEGIN_V(tcl_mode,enum,def,"0:3") \
                 DRI_CONF_ENUM(3,"Umgehe MESA's Pipeline mit zustandsbasierter Codegenerierung") \
         DRI_CONF_DESC_END \
 DRI_CONF_OPT_END
+
 #define DRI_CONF_FTHROTTLE_BUSY 0
 #define DRI_CONF_FTHROTTLE_USLEEPS 1
 #define DRI_CONF_FTHROTTLE_IRQS 2
@@ -178,27 +179,13 @@ DRI_CONF_OPT_BEGIN_V(fthrottle_mode,enum,def,"0:2") \
                 DRI_CONF_ENUM(2,"Sortware Interrutps") \
         DRI_CONF_DESC_END \
 DRI_CONF_OPT_END
-#define DRI_CONF_FORCE_TCL(def) \
-DRI_CONF_OPT_BEGIN(force_tcl,bool,def) \
-        DRI_CONF_DESC(en,"Force hardware T&amp;L (dangerous!)") \
-        DRI_CONF_DESC(de,"Erzwinge Hardware T&amp;L (gefährlich!)") \
-DRI_CONF_OPT_END
-#define DRI_CONF_SYNC_REFRESH(def) \
-DRI_CONF_OPT_BEGIN(sync_refresh,bool,def) \
-        DRI_CONF_DESC(en,"Synchronize to CRT refresh") \
-        DRI_CONF_DESC(de,"Synchronisation mit Kathodenstrahlrücklauf") \
-DRI_CONF_OPT_END
-#define DRI_CONF_THROTTLE_REFRESH(def) \
-DRI_CONF_OPT_BEGIN(throttle_refresh,bool,def) \
-        DRI_CONF_DESC(en,"Throttle frame rate to CRT refresh rate") \
-        DRI_CONF_DESC(de,"Begrenze Framerate auf Bildwiederholfrequenz") \
-DRI_CONF_OPT_END
-#define DRI_CONF_VSYNC_NEVER 0
-#define DRI_CONF_VSYNC_DEF_INTERVAL_0 1
-#define DRI_CONF_VSYNC_DEF_INTERVAL_1 2
-#define DRI_CONF_VSYNC_ALWAYS_SYNC 3
-#define DRI_CONF_VSYNC_MODE(def) \
-DRI_CONF_OPT_BEGIN_V(vsync,enum,def,"0:3") \
+
+#define DRI_CONF_VBLANK_NEVER 0
+#define DRI_CONF_VBLANK_DEF_INTERVAL_0 1
+#define DRI_CONF_VBLANK_DEF_INTERVAL_1 2
+#define DRI_CONF_VBLANK_ALWAYS_SYNC 3
+#define DRI_CONF_VBLANK_MODE(def) \
+DRI_CONF_OPT_BEGIN_V(vblank_mode,enum,def,"0:3") \
         DRI_CONF_DESC_BEGIN(en,"Synchronization with vertical refresh (swap intervals)") \
                 DRI_CONF_ENUM(0,"Never, FPS rulez!") \
                 DRI_CONF_ENUM(1,"Application preference, default interval 0") \

@@ -71,14 +71,13 @@ DRI_CONF_BEGIN
     DRI_CONF_SECTION_END
 #endif
     DRI_CONF_SECTION_PERFORMANCE
-        DRI_CONF_SYNC_REFRESH(false)
-        DRI_CONF_THROTTLE_REFRESH(false)
+        DRI_CONF_VBLANK_MODE(DRI_CONF_VBLANK_DEF_INTERVAL_1)
     DRI_CONF_SECTION_END
 DRI_CONF_END;
 #if ENABLE_PERF_BOXES
-const GLuint __driNConfigOptions = 4;
+const GLuint __driNConfigOptions = 2;
 #else
-const GLuint __driNConfigOptions = 3;
+const GLuint __driNConfigOptions = 1;
 #endif
 
 #ifndef R128_DEBUG
@@ -326,6 +325,7 @@ r128MakeCurrent( __DRIcontextPrivate *driContextPriv,
 	 newR128Ctx->dirty = R128_UPLOAD_ALL;
       }
 
+      driDrawableInitVBlank( driDrawPriv, newR128Ctx->vblank_flags );
       newR128Ctx->driDrawable = driDrawPriv;
 
       _mesa_make_current2( newR128Ctx->glCtx,
