@@ -361,16 +361,33 @@ void kbdLinuxDestroyPrivate(pointer priv)
     if (priv) xfree(priv);
 }
 
-void kbdLinuxBell(DevicePtr pDev, int volume, int pitch, int duration)
+void kbdLinuxBell(DevicePtr pDev, int percent,
+                  int volume, int pitch, int duration)
 {
     GETPRIV;
-    
-    LOG3("kbdLinuxBell %d %d %d\n", volume, pitch, duration);
-    if (volume && pitch) {
+
+    /* Note: we completely ignore the volume, since the ioctl interface
+     * does not provide a way to control it.  If it did, the XBell
+     * manpage tells how the actual volume is a function of the percent
+     * and the (base) volume.
+     *
+     * I should note that all of the other PC-based bell drivers compute
+     * the duration for KDMKTONE as a function of the volume and the
+     * duration.  For some drivers, the duration is only measured in
+     * msec if the volume is 50, and is scaled by the volume for other
+     * values.  This seems confusing and possibly incorrect (the xset
+     * man page says that the bell will be "as closely as it can to the
+     * user's specifications" -- if we ignore the volume and set the
+     * duration correctly, then we'll get one parameter "wrong" -- but
+     * if we use the volume to scale the duration, then we'll get both
+     * parameters "wrong").
+     */
+
+    if (duration && pitch) {
         ioctl(priv->fd,
               KDMKTONE,
-              ((1193190 / pitch) & 0xffff)
-              | (((unsigned long)duration * volume / 50) << 16));
+              ((1193190 / pitch) & 0xffff) /* Low bits specify cycle time */
+              | (duration << 16)); /* High bits are duration in msec */
     }
 }
 
@@ -378,7 +395,6 @@ void kbdLinuxLeds(DevicePtr pDev, int leds)
 {
     GETPRIV;
 
-    LOG1("kbdLinuxLeds 0x%x\n", leds);
     ioctl(priv->fd, KDSETLED, leds & 0x07);
 }
 

@@ -56,7 +56,7 @@ extern void    kbdLinuxRead(pointer priv,
 extern pointer kbdLinuxGetMap(DevicePtr pDev,
                               KeySymsPtr pKeySyms, CARD8 *pModMap);
 extern void    kbdLinuxLeds(DevicePtr pDev, int leds);
-extern void    kbdLinuxBell(DevicePtr pDev,
+extern void    kbdLinuxBell(DevicePtr pDev, int percent,
                             int volume, int pitch, int duration);
 
 extern Bool    kbdLinuxLegalModifier(unsigned int key, DevicePtr pDev);

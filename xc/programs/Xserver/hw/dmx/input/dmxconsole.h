@@ -41,5 +41,6 @@ extern void    dmxConsoleInitialize(pointer private);
 extern void    dmxConsoleCollectEvents(pointer private);
 extern int     dmxConsoleFunctions(pointer private, DMXFunctionType function);
 extern void    dmxConsoleUpdatePosition(pointer private, int x, int y);
+extern void    dmxConsoleKbdLeds(pointer private, int leds);
 
 #endif

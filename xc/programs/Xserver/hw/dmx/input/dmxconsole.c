@@ -74,8 +74,9 @@ typedef struct _myPrivate {
     double                  xScale;
     double                  yScale;
     XlibGC                  gc, gcRev, gcCur;
-    int                     grabbed, fine;
+    int                     grabbed, fine, entered;
     Cursor                  cursorNormal, cursorGrabbed, cursorEmpty;
+    int                     oldLeds;
     
     CloseScreenProcPtr      CloseScreen;
     struct _myPrivate       *next; /* for closing multiple consoles */
@@ -112,6 +113,31 @@ pointer dmxConsoleCreatePrivate(DMXInputInfo *dmxInput)
 void dmxConsoleDestroyPrivate(pointer private)
 {
     if (private) xfree(private);
+}
+
+static void dmxConsoleEnter(myPrivate *priv)
+{
+    XKeyboardState   ks;
+
+    XGetKeyboardControl(priv->display, &ks);
+    priv->oldLeds = ks.led_mask;
+    dmxCommonSetLeds(priv->display,
+                     priv->oldLeds, priv->dmxInput->kbd->ledState);
+    priv->leds = priv->dmxInput->kbd->ledState;
+}
+
+static void dmxConsoleLeave(myPrivate *priv)
+{
+    dmxCommonSetLeds(priv->display, priv->leds, priv->oldLeds);
+}
+
+void dmxConsoleKbdLeds(pointer private, int leds)
+{
+    GETONLYPRIVFROMPRIVATE;
+     
+    if (!priv->entered) return;
+    dmxCommonSetLeds(priv->display, priv->leds, priv->dmxInput->kbd->ledState);
+    priv->leds = priv->dmxInput->kbd->ledState;
 }
 
 static void dmxConsoleDrawFineCursor(myPrivate *priv)
@@ -349,7 +375,13 @@ void dmxConsoleCollectEvents(pointer private)
 	    attribs.override_redirect = False;
 	    XChangeWindowAttributes(dsp, win, CWOverrideRedirect, &attribs);
 	    break;
+        case LeaveNotify:
+            priv->entered = 0;
+            dmxConsoleLeave(priv);
+            break;
         case EnterNotify:
+            priv->entered = 1;
+            dmxConsoleEnter(priv);
             if (raising) {
                 raising = 0;
                 dmxConsoleMoveAbsolute(priv, raiseX, raiseY);

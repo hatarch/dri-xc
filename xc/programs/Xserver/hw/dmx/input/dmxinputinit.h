@@ -86,7 +86,7 @@ typedef void    (*dmxMReadProcPtr)(pointer, dmxEnqueueProcPtr,
 typedef pointer (*dmxGetkbmapProcPtr)(DevicePtr, KeySymsPtr, CARD8 *);
 typedef void    (*dmxGetmmapProcPtr)(DevicePtr, unsigned char *, int *);
 typedef void    (*dmxLedsProcPtr)(DevicePtr, int leds);
-typedef void    (*dmxBellProcPtr)(DevicePtr,
+typedef void    (*dmxBellProcPtr)(DevicePtr, int percent,
                                   int volume, int pitch, int duration);
 
 typedef enum {
@@ -130,6 +130,7 @@ typedef struct _DMXLocalInputInfo {
 
     pointer                  private;
     int                      ledState;
+    int                      volume; /* base volume (percent) */
     int                      pitch;
     int                      duration;
 } DMXLocalInputInfoRec;

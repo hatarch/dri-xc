@@ -22,6 +22,9 @@ DEFINES = $(OS_DEFINES) $(EXT_DEFINES)
 
 all:: $(OBJS)
 
+NormalProgramTarget(xbell,xbell.o,libdmxinput.a,$(XLIB),NullParameter)
+AllTarget(ProgramTargetName(xbell))
+
 LinkSourceFile(atKeynames.h,$(XF86COMSRC))
 LinkSourceFile(xf86Keymap.h,$(XF86COMSRC))
 

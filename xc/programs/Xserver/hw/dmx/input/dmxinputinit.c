@@ -82,7 +82,7 @@ static DMXLocalInputInfoRec DMXCommonKbd = {
     NULL, NULL, NULL,
     NULL, NULL, NULL,
     dmxCommonKbdGetMap,
-    NULL, /* dmxBackendKbdLeds, FIXME */
+    dmxCommonKbdLeds,
     dmxCommonKbdBell
 };
 
@@ -235,28 +235,36 @@ static int dmxMouseOnOff(DeviceIntPtr pDevice, int what)
 
 static void dmxKeyboardKbdCtrlProc(DeviceIntPtr pDevice, KeybdCtrl *ctrl)
 {
-    DevicePtr       pDev         = &pDevice->public;
-    DMXInputInfo    *dmxInput    = pDev->devicePrivate;
+    int             i;
 
-    dmxInput->kbd->ledState = ctrl->leds;
-    dmxInput->kbd->pitch    = ctrl->bell_pitch;
-    dmxInput->kbd->duration = ctrl->bell_duration;
+    for (i = 0; i < dmxNumInputs; i++) {
+        DMXInputInfo *dmxInput = &dmxInputs[i];
+        if (dmxInput->kbd) {
+            dmxInput->kbd->ledState = ctrl->leds;
+            dmxInput->kbd->volume   = ctrl->bell;
+            dmxInput->kbd->pitch    = ctrl->bell_pitch;
+            dmxInput->kbd->duration = ctrl->bell_duration;
 
-    if (dmxInput->kbd->leds)
-        dmxInput->kbd->leds(pDev,  dmxInput->kbd->ledState);
+            if (dmxInput->kbd->leds)
+                dmxInput->kbd->leds(&dmxInput->pKeyboard->public, ctrl->leds);
+        }
+    }
 }
 
 static void dmxKeyboardBellProc(int percent, DeviceIntPtr pDevice,
                                 pointer ctrl, int unknown)
 {
-    DevicePtr       pDev         = &pDevice->public;
-    DMXInputInfo    *dmxInput    = pDev->devicePrivate;
+    int             i;
 
-    if (dmxInput->kbd->bell)
-        dmxInput->kbd->bell(pDev,
-                            percent,
-                            dmxInput->kbd->pitch,
-                            dmxInput->kbd->duration);
+    for (i = 0; i < dmxNumInputs; i++) {
+        DMXInputInfo *di = &dmxInputs[i];
+        if (di->kbd && di->kbd->bell)
+            di->kbd->bell(&di->pKeyboard->public,
+                          percent,
+                          di->kbd->volume,
+                          di->kbd->pitch,
+                          di->kbd->duration);
+    }
 }
 
 static int dmxKeyboardOnOff(DeviceIntPtr pDevice, int what)
@@ -379,13 +387,20 @@ static DeviceIntPtr dmxAddMouse(DMXInputInfo *dmxInput)
     return pPointer;
 }
 
-static DMXLocalInputInfoRec *dmxLookupLocal(const char *name)
+static DMXLocalInputInfoPtr dmxLookupLocal(const char *name)
 {
-    DMXLocalInputInfoRec *pt;
+    DMXLocalInputInfoPtr pt;
     
     for (pt = &DMXLocalDevices[0]; pt->name; ++pt)
         if (!strcmp(pt->name, name)) return pt;
     return NULL;
+}
+
+static DMXLocalInputInfoPtr dmxInputCopyLocal(DMXLocalInputInfoPtr s)
+{
+    DMXLocalInputInfoPtr d = xalloc(sizeof(*d));
+    memcpy(d, s, sizeof(*d));
+    return d;
 }
 
 static void dmxPopulateLocal(DMXInputInfo *dmxInput, dmxArg a)
@@ -398,9 +413,14 @@ static void dmxPopulateLocal(DMXInputInfo *dmxInput, dmxArg a)
         const char *name = dmxArgV(a, i);
         if ((pt = dmxLookupLocal(name))) {
             switch (pt->type) {
-            case DMX_LOCAL_KEYBOARD: dmxInput->kbd = pt; break;
-            case DMX_LOCAL_MOUSE:    dmxInput->mou = pt; break;
-            default:                                     break;
+            case DMX_LOCAL_KEYBOARD:
+                dmxInput->kbd = dmxInputCopyLocal(pt);
+                break;
+            case DMX_LOCAL_MOUSE:
+                dmxInput->mou = dmxInputCopyLocal(pt);
+                break;
+            default:
+                break;
             }
         } else {
             if (strlen(name))
@@ -423,19 +443,14 @@ static void dmxPopulateLocal(DMXInputInfo *dmxInput, dmxArg a)
     }
     
     if (!dmxInput->kbd)
-        dmxInput->kbd = dmxLookupLocal(DMX_LOCAL_DEFAULT_KEYBOARD);
+        dmxInput->kbd = dmxInputCopyLocal(
+            dmxLookupLocal(DMX_LOCAL_DEFAULT_KEYBOARD));
     if (!dmxInput->mou)
-        dmxInput->mou = dmxLookupLocal(DMX_LOCAL_DEFAULT_POINTER);
+        dmxInput->mou = dmxInputCopyLocal(
+            dmxLookupLocal(DMX_LOCAL_DEFAULT_POINTER));
     
     dmxLogInput(dmxInput, "Using local (raw) device drivers: %s, %s\n",
                 dmxInput->kbd->name, dmxInput->mou->name);
-}
-
-static DMXLocalInputInfoPtr dmxInputCopyLocal(DMXLocalInputInfoPtr s)
-{
-    DMXLocalInputInfoPtr d = xalloc(sizeof(*d));
-    memcpy(d, s, sizeof(*d));
-    return d;
 }
 
 void dmxInputInit(DMXInputInfo *dmxInput)

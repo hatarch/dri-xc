@@ -44,6 +44,7 @@
     int                     initPointerX; \
     int                     initPointerY; \
     long                    eventMask;    \
+    unsigned long           leds;         \
     DMXScreenInfo           *backendScreen
 
 #define GETONLYPRIVFROMPRIVATE myPrivate    *priv = private
@@ -62,7 +63,10 @@
 #define DMX_POINTER_EVENT_MASK \
         (ButtonPressMask | ButtonReleaseMask | PointerMotionMask)
 
-extern void    dmxCommonKbdBell(DevicePtr pDev,
+extern void    dmxCommonKbdLeds(DevicePtr pDev, int leds);
+extern void    dmxCommonSetLeds(Display *display, unsigned long old,
+                                unsigned long new);
+extern void    dmxCommonKbdBell(DevicePtr pDev, int percent,
                                 int volume, int pitch, int duration);
 extern pointer dmxCommonKbdGetMap(DevicePtr pDev,
                                   KeySymsPtr pKeySyms, CARD8 *pModMap);

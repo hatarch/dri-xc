@@ -45,6 +45,7 @@
 #include "dmxinputinit.h"
 #include "dmxevents.h"
 #include "dmxcommon.h"
+#include "dmxconsole.h"
 #include "dmxprop.h"
 
 #include "globals.h"
@@ -55,10 +56,52 @@ typedef struct _myPrivate {
     DMX_COMMON_PRIVATE;
 } myPrivate;
 
-void dmxCommonKbdBell(DevicePtr pDev, int volume, int pitch, int duration)
+void dmxCommonSetLeds(Display *display, unsigned long old, unsigned long new)
+{
+    unsigned long    change = old ^ new;
+    int              i;
+    XKeyboardControl kc;
+    unsigned long    mask = KBLed | KBLedMode;
+
+    for (i = 0; i < 32; i++) {
+        if (change & (1 << i)) {
+            kc.led_mode = (new & (1 << i)) ? LedModeOn : LedModeOff;
+            kc.led      = i + 1;
+            XChangeKeyboardControl(display, mask, &kc);
+        }
+    }
+}
+
+void dmxCommonKbdLeds(DevicePtr pDev, int leds)
 {
     GETPRIVFROMPDEV;
-    XBell(priv->display, volume);
+
+    if (!priv->backendScreen) dmxConsoleKbdLeds(priv, leds);
+    else dmxCommonSetLeds(priv->display, priv->leds,
+                          priv->dmxInput->kbd->ledState);
+    priv->leds = priv->dmxInput->kbd->ledState;
+}
+
+void dmxCommonKbdBell(DevicePtr pDev, int percent,
+                      int volume, int pitch, int duration)
+{
+    GETPRIVFROMPDEV;
+    XKeyboardControl kc;
+    XKeyboardState   ks;
+    unsigned long    mask = KBBellPercent | KBBellPitch | KBBellDuration;
+    
+    if (!priv->backendScreen) XGetKeyboardControl(priv->display, &ks);
+    kc.bell_percent  = volume;
+    kc.bell_pitch    = pitch;
+    kc.bell_duration = duration;
+    XChangeKeyboardControl(priv->display, mask, &kc);
+    XBell(priv->display, percent);
+    if (!priv->backendScreen) {
+        kc.bell_percent  = ks.bell_percent;
+        kc.bell_pitch    = ks.bell_pitch;
+        kc.bell_duration = ks.bell_duration;
+        XChangeKeyboardControl(priv->display, mask, &kc);
+    }
 }
 
 pointer dmxCommonKbdGetMap(DevicePtr pDev, KeySymsPtr pKeySyms, CARD8 *pModMap)
