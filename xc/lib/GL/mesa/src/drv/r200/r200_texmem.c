@@ -610,7 +610,7 @@ static void r200UploadSubImage( r200ContextPtr rmesa,
    t->image[hwlevel].data = texImage->Data;
 
    /* Init the DRM_RADEON_TEXTURE command / drmRadeonTexture struct.
-   /* NOTE: we're always use a 1KB-wide blit and I8 texture format.
+    * NOTE: we're always use a 1KB-wide blit and I8 texture format.
     * We used to use 1, 2 and 4-byte texels and used to use the texture
     * width to dictate the blit width - but that won't work for compressed
     * textures. (Brian)
