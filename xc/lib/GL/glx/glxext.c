@@ -127,7 +127,6 @@ void __glXSetCurrentContext(__GLXcontext *c)
 
 /* Used by the __glXLock() and __glXUnlock() macros */
 xmutex_rec __glXmutex;
-xmutex_rec __glXSwapBuffersMutex;
 
 #else
 
@@ -478,7 +477,6 @@ __GLXdisplayPrivate *__glXInitialize(Display* dpy)
         if (firstCall) {
             /* initialize the GLX mutexes */
             xmutex_init(&__glXmutex);
-            xmutex_init(&__glXSwapBuffersMutex);
             firstCall = 0;
         }
     }
