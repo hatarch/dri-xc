@@ -77,6 +77,7 @@ GLOBL GLNAME( _mesa_identify_x86_cpu_features )
 GLNAME( _mesa_identify_x86_cpu_features ):
 
 	PUSH_L	( EBX )
+	PUSH_L	( ESI )
 
 	/* Test for the CPUID command.  If the ID Flag bit in EFLAGS
 	 * (bit 21) is writable, the CPUID command is present.
@@ -116,6 +117,11 @@ GLNAME( _mesa_identify_x86_cpu_features ):
 	MOV_L	( CONST(0x1), EAX )
 	CPUID
 	MOV_L	( EDX, EAX )
+
+	/* Mask out highest bit, which is used by AMD for 3dnow
+         * Newer Intel have this bit set, but do not support 3dnow 
+ 	 */
+        AND_L   ( CONST(0X7FFFFFFF), EAX)
 	JMP	( LLBL(cpuid_done) )
 
 LLBL(cpuid_amd):
@@ -172,6 +178,7 @@ LLBL(cpuid_failed):
 
 LLBL (cpuid_done):
 
+	POP_L	( ESI )
 	POP_L	( EBX )
 	RET
 

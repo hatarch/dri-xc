@@ -1,4 +1,3 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/gamma/gamma_state.c,v 1.3 2002/09/10 00:39:37 dawes Exp $ */
 /*
  * Copyright 2001 by Alan Hourihane.
  *
@@ -20,7 +19,7 @@
  * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
  * PERFORMANCE OF THIS SOFTWARE.
  *
- * Authors:  Alan Hourihane, <alanh@fairlite.demon.co.uk>
+ * Authors:  Alan Hourihane, <alanh@tungstengraphics.com>
  *
  * 3DLabs Gamma driver
  */
@@ -1050,10 +1049,10 @@ static void gammaDDSetDrawBuffer( GLcontext *ctx, GLenum mode )
 
    switch ( mode ) {
    case GL_FRONT_LEFT:
-      gmesa->drawOffset = 0;
+      gmesa->drawOffset = gmesa->readOffset = 0;
       break;
    case GL_BACK_LEFT:
-      gmesa->drawOffset = gmesa->driScreen->fbHeight * gmesa->driScreen->fbWidth * gmesa->gammaScreen->cpp; 
+      gmesa->drawOffset = gmesa->readOffset = gmesa->driScreen->fbHeight * gmesa->driScreen->fbWidth * gmesa->gammaScreen->cpp; 
       break;
    }
 }

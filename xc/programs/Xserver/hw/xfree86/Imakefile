@@ -75,7 +75,7 @@ XF86SETUPDIR = XF86Setup
 LOADERDIR = loader
 #endif
 
-#if BuildXInputExt
+#if BuildXInputExt && defined(XInputDrivers)
 INPUTDIR = input
 #endif
 

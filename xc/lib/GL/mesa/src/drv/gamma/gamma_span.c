@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/gamma/gamma_span.c,v 1.2 2002/02/26 23:37:33 tsi Exp $ */
+/* $XFree86$ */
 
 #include "gamma_context.h"
 #include "gamma_lock.h"
@@ -156,7 +156,7 @@ do {									\
 
 
 
-#if 0	/* unused */
+#if 0 /* Unused */
 /* 32 bit depthbuffer functions.
  */
 #define WRITE_DEPTH( _x, _y, d )	\

@@ -154,6 +154,21 @@ r128CreateScreen( __DRIscreenPrivate *sPriv )
 	 r128DRIPriv->log2AGPTexGran;
    }
 
+   if (sPriv->drmMinor >= 3) {
+      drmR128GetParam gp;
+      int ret;
+
+      gp.param = R128_PARAM_IRQ_NR;
+      gp.value = &r128Screen->irq;
+
+      ret = drmCommandWriteRead( sPriv->fd, DRM_R128_GETPARAM,
+				    &gp, sizeof(gp));
+      if (ret) {
+         fprintf(stderr, "drmR128GetParam (R128_PARAM_IRQ_NR): %d\n", ret);
+         return NULL;
+      }
+   }
+
    r128Screen->driScreen = sPriv;
 
    return r128Screen;
@@ -185,6 +200,7 @@ r128OpenFullScreen( __DRIcontextPrivate *driContextPriv )
 {
 #if 0
    r128ContextPtr rmesa = (r128ContextPtr)driContextPriv->driverPrivate;
+   drmR128Fullscreen fullscreen;
    GLint ret;
 
    /* FIXME: Do we need to check this?
@@ -197,7 +213,9 @@ r128OpenFullScreen( __DRIcontextPrivate *driContextPriv )
 
    /* Ignore errors.  If this fails, we simply don't do page flipping.
     */
-   ret = drmR128FullScreen( rmesa->driFd, GL_TRUE );
+   fullscreen.func = DRM_R128_INIT_FULLSCREEN;
+   ret = drmCommandWrite( rmesa->driFd, DRM_R128_FULLSCREEN, 
+                          &fullscreen, sizeof(drmR128Fullscreen) );
 
    UNLOCK_HARDWARE( rmesa );
 
@@ -214,12 +232,15 @@ r128CloseFullScreen( __DRIcontextPrivate *driContextPriv )
 {
 #if 0
    r128ContextPtr rmesa = (r128ContextPtr)driContextPriv->driverPrivate;
+   drmR128Fullscreen fullscreen;
    LOCK_HARDWARE( rmesa );
    r128WaitForIdleLocked( rmesa );
 
    /* Don't care if this fails, we're not page flipping anymore.
     */
-   drmR128FullScreen( rmesa->driFd, GL_FALSE );
+   fullscreen.func = DRM_R128_CLEANUP_FULLSCREEN;
+   drmCommandWrite( rmesa->driFd, DRM_R128_FULLSCREEN, 
+                    &fullscreen, sizeof(drmR128Fullscreen) );
 
    UNLOCK_HARDWARE( rmesa );
 
@@ -277,6 +298,7 @@ r128SwapBuffers(Display *dpy, void *drawablePrivate)
       ctx = rmesa->glCtx;
       if (ctx->Visual.doubleBufferMode) {
          _mesa_swapbuffers( ctx );  /* flush pending rendering comands */
+
          if ( rmesa->doPageFlip ) {
             r128PageFlip( dPriv );
          }

@@ -517,7 +517,8 @@ VENDORMANVERSION = XVendorManVersionString
 #define BuildOSMesaLib		(BuildGlxExt && defined(XFree86Version))
 #endif
 #ifndef BuildGLULibrary
-#define BuildGLULibrary		(BuildGLXLibrary && HasCplusplus)
+#define BuildGLULibrary		(BuildGLXLibrary && HasCplusplus && \
+				!BuildServersOnly)
 #endif
 #ifndef BuildGLwLibrary
 #define BuildGLwLibrary		((BuildGlxExt || BuildGLXLibrary) && \
