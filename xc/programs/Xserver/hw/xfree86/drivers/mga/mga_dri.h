@@ -77,22 +77,6 @@ typedef struct {
 
    drmBufMapPtr drmBuffers;
 
-
-
-
-   Bool agpAcquired;
-   drmHandle agp_private;
-   drmSize agpSizep;
-   drmAddress agpBase;
-   int irq;
-   drmHandle regs;
-   drmSize regsSize;
-   drmAddress regsMap;
-
-#if 0
-   drmMGAWarpIndex WarpIndex[MGA_MAX_WARP_PIPES];
-#endif
-   CARD8 *agp_map;
 } MGADRIServerPrivateRec, *MGADRIServerPrivatePtr;
 
 typedef struct {
@@ -127,6 +111,7 @@ typedef struct {
 
    unsigned int mAccess;
 
+   drmRegion registers;
    drmRegion status;
    drmRegion primary;
    drmRegion buffers;

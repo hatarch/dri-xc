@@ -285,7 +285,7 @@ mgaDDReadPixels( GLcontext *ctx,
       __DRIdrawablePrivate *dPriv = mmesa->driDrawable;
       int nbox, retcode, i;
 
-      mgaUpdateLock( mmesa, DRM_LOCK_FLUSH | DRM_LOCK_QUIESCENT );
+      UPDATE_LOCK( mmesa, DRM_LOCK_FLUSH | DRM_LOCK_QUIESCENT );
 
       if (mmesa->dirty_cliprects & MGA_FRONT)
 	 mgaUpdateRects( mmesa, MGA_FRONT );
@@ -349,7 +349,7 @@ mgaDDReadPixels( GLcontext *ctx,
 	 }
       }
 
-      mgaUpdateLock( mmesa, DRM_LOCK_FLUSH | DRM_LOCK_QUIESCENT );
+      UPDATE_LOCK( mmesa, DRM_LOCK_FLUSH | DRM_LOCK_QUIESCENT );
    }
 
    UNLOCK_HARDWARE( mmesa );
@@ -511,8 +511,7 @@ mgaDDDrawPixels( GLcontext *ctx,
       return GL_FALSE;
    }
 
-   LOCK_HARDWARE( mmesa );
-	 mgaUpdateLock( mmesa, DRM_LOCK_FLUSH | DRM_LOCK_QUIESCENT );
+   LOCK_HARDWARE_QUIESCENT( mmesa );
 
    if (mmesa->dirty_cliprects & MGA_FRONT)
       mgaUpdateRects( mmesa, MGA_FRONT );
@@ -522,7 +521,7 @@ mgaDDDrawPixels( GLcontext *ctx,
    {
       do_draw_pix( ctx, x, y, width, height, pitch, pixels,
 		   dest, planemask );
-      mgaUpdateLock( mmesa, DRM_LOCK_FLUSH | DRM_LOCK_QUIESCENT );
+      UPDATE_LOCK( mmesa, DRM_LOCK_FLUSH | DRM_LOCK_QUIESCENT );
    }
    else
    {
@@ -578,7 +577,7 @@ mgaDDDrawPixels( GLcontext *ctx,
 
 	 /* Fix me -- use multiple buffers to avoid flush.
 	  */
-	 mgaUpdateLock( mmesa, DRM_LOCK_FLUSH | DRM_LOCK_QUIESCENT );
+	 UPDATE_LOCK( mmesa, DRM_LOCK_FLUSH | DRM_LOCK_QUIESCENT );
 
 	 pixels = (void *)((char *) pixels + rows * pitch);
 	 height -= rows;

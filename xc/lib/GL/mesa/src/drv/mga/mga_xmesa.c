@@ -169,16 +169,30 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    mgaScreen->depthOffset = serverInfo->depthOffset;
    mgaScreen->depthPitch  =  serverInfo->depthPitch;
 
+   mgaScreen->mmio.handle = serverInfo->registers.handle;
+   mgaScreen->mmio.size = serverInfo->registers.size;
+   if ( drmMap( sPriv->fd,
+		mgaScreen->mmio.handle, mgaScreen->mmio.size,
+		&mgaScreen->mmio.map ) < 0 ) {
+      FREE( mgaScreen );
+      sPriv->private = NULL;
+      __driMesaMessage( "Couldn't map MMIO registers" );
+      return GL_FALSE;
+   }
+
+#if 0
    mgaScreen->status.handle = serverInfo->status.handle;
    mgaScreen->status.size = serverInfo->status.size;
-
    if ( drmMap( sPriv->fd,
 		mgaScreen->status.handle, mgaScreen->status.size,
 		&mgaScreen->status.map ) < 0 ) {
+      drmUnmap( mgaScreen->mmio.map, mgaScreen->mmio.size );
       FREE( mgaScreen );
       sPriv->private = NULL;
+      __driMesaMessage( "Couldn't map status page" );
       return GL_FALSE;
    }
+#endif
 
    mgaScreen->primary.handle = serverInfo->primary.handle;
    mgaScreen->primary.size = serverInfo->primary.size;
@@ -386,8 +400,10 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
    mmesa->texAge[0] = 0;
    mmesa->texAge[1] = 0;
 
+#if 0
    mmesa->status = (GLuint *)mmesa->mgaScreen->status.map;
-   mmesa->status_offset = mmesa->mgaScreen->primary.handle;
+#endif
+   mmesa->primary_offset = mmesa->mgaScreen->primary.handle;
 
    ctx->DriverCtx = (void *) mmesa;
    mmesa->glCtx = ctx;
