@@ -143,7 +143,9 @@ static radeonTexObjPtr radeonCreateTexObj( radeonContextPtr rmesa,
 
    switch ( image->Format ) {
    case GL_RGBA:
-      if ( rmesa->radeonScreen->cpp == 4 ) {
+      if ( image->IntFormat != GL_RGBA4 &&
+	   ( image->IntFormat == GL_RGBA8 ||
+	     rmesa->radeonScreen->cpp == 4 ) ) {
 	 t->texelBytes = 4;
 	 txformat = RADEON_TXF_32BPP_ARGB8888;
       } else {
@@ -154,7 +156,9 @@ static radeonTexObjPtr radeonCreateTexObj( radeonContextPtr rmesa,
       break;
 
    case GL_RGB:
-      if ( rmesa->radeonScreen->cpp == 4 ) {
+      if ( image->IntFormat != GL_RGB5 &&
+	   ( image->IntFormat == GL_RGB8 ||
+	     rmesa->radeonScreen->cpp == 4 ) ) {
 	 t->texelBytes = 4;
 	 txformat = RADEON_TXF_32BPP_ARGB8888;
       } else {
@@ -906,9 +910,6 @@ static void radeonUploadSubImage( radeonContextPtr rmesa,
 
    rmesa->new_state |= RADEON_NEW_CONTEXT;
    rmesa->dirty |= RADEON_UPLOAD_CONTEXT | RADEON_UPLOAD_MASKS;
-
-
-   radeonWaitForIdleLocked( rmesa );
 }
 
 /* Upload the texture images associated with texture `t'.  This might

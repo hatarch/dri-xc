@@ -418,6 +418,10 @@ static void radeon_render_elements_direct( struct vertex_buffer *VB )
 	     ctx->Driver.MultipassFunc( VB, ++p ) );
 }
 
+/* GH: These should go away altogether on the Radeon.  We should disable
+ * the viewport mapping entirely in Mesa and let the hardware do it in
+ * all cases.
+ */
 static void radeon_project_vertices( struct vertex_buffer *VB )
 {
    GLcontext *ctx = VB->ctx;
@@ -429,9 +433,9 @@ static void radeon_project_vertices( struct vertex_buffer *VB )
    m[MAT_SX] =  mat->m[MAT_SX];
    m[MAT_TX] =  mat->m[MAT_TX];
    m[MAT_SY] = -mat->m[MAT_SY];
-   m[MAT_TY] = -mat->m[MAT_TY] + rmesa->driDrawable->h;
-   m[MAT_SZ] =  mat->m[MAT_SZ] * rmesa->depth_scale;
-   m[MAT_TZ] =  mat->m[MAT_TZ] * rmesa->depth_scale;
+   m[MAT_TY] = -mat->m[MAT_TY];
+   m[MAT_SZ] =  mat->m[MAT_SZ];
+   m[MAT_TZ] =  mat->m[MAT_TZ];
 
    gl_project_v16( rvb->verts[VB->CopyStart].f,
 		   rvb->verts[rvb->last_vert].f,
@@ -450,9 +454,9 @@ static void radeon_project_clipped_vertices( struct vertex_buffer *VB )
    m[MAT_SX] =  mat->m[MAT_SX];
    m[MAT_TX] =  mat->m[MAT_TX];
    m[MAT_SY] = -mat->m[MAT_SY];
-   m[MAT_TY] = -mat->m[MAT_TY] + rmesa->driDrawable->h;
-   m[MAT_SZ] =  mat->m[MAT_SZ] * rmesa->depth_scale;
-   m[MAT_TZ] =  mat->m[MAT_TZ] * rmesa->depth_scale;
+   m[MAT_TY] = -mat->m[MAT_TY];
+   m[MAT_SZ] =  mat->m[MAT_SZ];
+   m[MAT_TZ] =  mat->m[MAT_TZ];
 
    gl_project_clipped_v16( rvb->verts[VB->CopyStart].f,
 			   rvb->verts[rvb->last_vert].f,

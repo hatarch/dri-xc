@@ -126,10 +126,10 @@ GLframebuffer *XMesaCreateWindowBuffer( Display *dpy,
 					GLvisual *mesaVis )
 {
    return gl_create_framebuffer( mesaVis,
-				 GL_FALSE,  /* software depth buffer? */
+				 GL_FALSE, /* software depth buffer? */
 				 mesaVis->StencilBits > 0,
 				 mesaVis->AccumRedBits > 0,
-				 mesaVis->AlphaBits > 0 );
+				 GL_FALSE  /* software alpha buffer? */ );
 }
 
 /* Create and initialize the Mesa and driver specific pixmap buffer

@@ -107,9 +107,9 @@ do {									\
 #define COORD								\
 do {									\
    GLfloat *win = VB->Win.data[i];					\
-   v->v.x =               win[0] + xoffset;				\
-   v->v.y =             - win[1] + yoffset;				\
-   v->v.z = depth_scale * win[2];					\
+   v->v.x =               win[0];					\
+   v->v.y =             - win[1];					\
+   v->v.z =               win[2];					\
    v->v.rhw = v->v.rhw2 = win[3];					\
 } while (0)
 
@@ -120,10 +120,10 @@ do {									\
 #define COORD								\
 do {									\
    GLfloat *win = VB->Win.data[i];					\
-   v->v.x =               win[0] + xoffset;				\
-   v->v.y =             - win[1] + yoffset;				\
-   v->v.z = depth_scale * win[2];					\
-   v->v.rhw =             win[3];					\
+   v->v.x =   win[0];							\
+   v->v.y = - win[1];							\
+   v->v.z =   win[2];							\
+   v->v.rhw = win[3];							\
 } while (0)								\
 
 #endif /* USE_RHW2 */
@@ -135,16 +135,10 @@ do {									\
 static void name( struct vertex_buffer *VB, GLuint start, GLuint end )	\
 {									\
    radeonContextPtr rmesa = RADEON_CONTEXT(VB->ctx);			\
-   __DRIdrawablePrivate *dPriv = rmesa->driDrawable;			\
    radeonVertexPtr v;							\
    GLfloat (*tc0)[4];							\
    GLfloat (*tc1)[4];							\
-   const GLfloat depth_scale = rmesa->depth_scale;			\
-   const GLfloat xoffset = SUBPIXEL_X;					\
-   const GLfloat yoffset = dPriv->h + SUBPIXEL_Y;			\
    GLint i;								\
-									\
-   (void) xoffset; (void) yoffset; (void) depth_scale;			\
 									\
    gl_import_client_data( VB, VB->ctx->RenderFlags,			\
 			  (VB->ClipOrMask				\

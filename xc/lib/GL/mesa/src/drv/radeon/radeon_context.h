@@ -81,15 +81,6 @@ typedef struct radeon_context *radeonContextPtr;
 #define RADEON_FALLBACK_MULTIDRAW	0x0020
 #define RADEON_FALLBACK_LOGICOP		0x0040
 
-/* Subpixel offsets for window coordinates: */
-#if 1
-#define SUBPIXEL_X		(-0.125F)
-#define SUBPIXEL_Y		( 0.375F)
-#else
-#define SUBPIXEL_X		(0.0F)
-#define SUBPIXEL_Y		(0.0F)
-#endif
-
 typedef void (*radeon_interp_func)( GLfloat t,
 				    GLfloat *result,
 				    const GLfloat *in,

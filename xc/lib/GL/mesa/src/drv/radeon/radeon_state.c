@@ -562,19 +562,23 @@ static void radeonDDShadeModel( GLcontext *ctx, GLenum mode )
 void radeonUpdateWindow( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   CARD32 m = rmesa->setup.re_misc;
-   GLfloat x = (GLfloat) rmesa->driDrawable->x;
-   GLfloat y = (GLfloat) rmesa->driDrawable->y;
+   __DRIdrawablePrivate *dPriv = rmesa->driDrawable;
+   GLfloat xoffset = (GLfloat)dPriv->x;
+   GLfloat yoffset = (GLfloat)dPriv->y + dPriv->h;
    const GLfloat one = 1.0;
+#if 0
+   CARD32 m = rmesa->setup.re_misc;
    CARD32 sx, sy;
+#endif
 
    rmesa->setup.se_vport_xscale  = *(GLuint *)&one;
-   rmesa->setup.se_vport_xoffset = *(GLuint *)&x;
+   rmesa->setup.se_vport_xoffset = *(GLuint *)&xoffset;
    rmesa->setup.se_vport_yscale  = *(GLuint *)&one;
-   rmesa->setup.se_vport_yoffset = *(GLuint *)&y;
-   rmesa->setup.se_vport_zscale  = *(GLuint *)&one;
+   rmesa->setup.se_vport_yoffset = *(GLuint *)&yoffset;
+   rmesa->setup.se_vport_zscale  = *(GLuint *)&rmesa->depth_scale;
    rmesa->setup.se_vport_zoffset = 0x00000000;
 
+#if 0
    /* FIXME: This appears to be broken...
     */
    m &= ~(RADEON_STIPPLE_X_OFFSET_MASK |
@@ -586,11 +590,12 @@ void radeonUpdateWindow( GLcontext *ctx )
    m |= ((sx << RADEON_STIPPLE_X_OFFSET_SHIFT) |
 	 (sy << RADEON_STIPPLE_Y_OFFSET_SHIFT));
 
-   rmesa->dirty |= RADEON_UPLOAD_VIEWPORT;
    if ( rmesa->setup.re_misc != m ) {
       rmesa->setup.re_misc = m;
       rmesa->dirty |= RADEON_UPLOAD_MISC;
    }
+#endif
+   rmesa->dirty |= RADEON_UPLOAD_VIEWPORT;
 }
 
 
@@ -889,6 +894,9 @@ void radeonEmitHwStateLocked( radeonContextPtr rmesa )
       memcpy( &sarea->ContextState, regs, sizeof(sarea->ContextState) );
    }
 
+   /* Assemble the texture state, combining the texture object and
+    * texture environment state into the hardware texture unit state.
+    */
    if ( (rmesa->dirty & RADEON_UPLOAD_TEX0) && t0 ) {
       radeon_texture_regs_t *tex = &sarea->TexState[0];
 
@@ -1181,6 +1189,7 @@ void radeonDDInitState( radeonContextPtr rmesa )
 			   RADEON_SPECULAR_SHADE_GOURAUD |
 			   RADEON_FOG_SHADE_GOURAUD |
 			   RADEON_VPORT_XY_XFORM_ENABLE |
+			   RADEON_VPORT_Z_XFORM_ENABLE |
 			   RADEON_VTX_PIX_CENTER_OGL |
 			   RADEON_ROUND_MODE_TRUNC |
 			   RADEON_ROUND_PREC_8TH_PIX);

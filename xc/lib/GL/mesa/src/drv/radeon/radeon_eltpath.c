@@ -360,9 +360,9 @@ static void refresh_projection_matrix( GLcontext *ctx )
    m[MAT_SX] =  mat->m[MAT_SX];
    m[MAT_TX] =  mat->m[MAT_TX];
    m[MAT_SY] = -mat->m[MAT_SY];
-   m[MAT_TY] = -mat->m[MAT_TY] + rmesa->driDrawable->h;
-   m[MAT_SZ] =  mat->m[MAT_SZ] * rmesa->depth_scale;
-   m[MAT_TZ] =  mat->m[MAT_TZ] * rmesa->depth_scale;
+   m[MAT_TY] = -mat->m[MAT_TY];
+   m[MAT_SZ] =  mat->m[MAT_SZ];
+   m[MAT_TZ] =  mat->m[MAT_TZ];
 }
 
 #define CLIP_UBYTE_R 0

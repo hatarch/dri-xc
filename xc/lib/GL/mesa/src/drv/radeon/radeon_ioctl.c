@@ -542,7 +542,8 @@ static GLbitfield radeonDDClear( GLcontext *ctx, GLbitfield mask,
    GLint ret, i;
 
    if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, "%s:\n", __FUNCTION__ );
+      fprintf( stderr, "%s:  all=%d cx=%d cy=%d cw=%d ch=%d\n",
+	       __FUNCTION__, all, cx, cy, cw, ch );
    }
 
    FLUSH_BATCH( rmesa );

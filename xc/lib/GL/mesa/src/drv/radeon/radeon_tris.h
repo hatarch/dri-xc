@@ -163,7 +163,7 @@ static __inline void radeon_draw_quad( radeonContextPtr rmesa,
 static __inline void radeon_draw_line( radeonContextPtr rmesa,
 				       radeonVertexPtr tmp0,
 				       radeonVertexPtr tmp1,
-				       float width )
+				       GLfloat width )
 {
 #if 1
    GLuint vertsize = rmesa->vertsize;
@@ -248,7 +248,7 @@ static __inline void radeon_draw_line( radeonContextPtr rmesa,
 }
 
 static __inline void radeon_draw_point( radeonContextPtr rmesa,
-					radeonVertexPtr tmp, float sz )
+					radeonVertexPtr tmp, GLfloat sz )
 {
 #if 1
    GLuint vertsize = rmesa->vertsize;
