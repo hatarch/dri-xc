@@ -152,7 +152,7 @@ static void mgaDDLogicOp( GLcontext *ctx, GLenum opcode )
    if (ctx->Color.ColorLogicOpEnabled) {
       FLUSH_BATCH( MGA_CONTEXT(ctx) );
    
-      if (opcode == GL_SET)
+      if (opcode == GL_COPY)
 	 MGA_CONTEXT(ctx)->Fallback &= ~MGA_FALLBACK_LOGICOP;
       else
 	 MGA_CONTEXT(ctx)->Fallback |= MGA_FALLBACK_LOGICOP;
@@ -681,7 +681,7 @@ static void mgaDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
       FLUSH_BATCH( mmesa );
 #if !defined(ACCEL_ROP)
       mmesa->Fallback &= ~MGA_FALLBACK_LOGICOP;
-      if (state && ctx->Color.LogicOp != GL_SET)
+      if (state && ctx->Color.LogicOp != GL_COPY)
 	 mmesa->Fallback |= MGA_FALLBACK_LOGICOP;
 #else
       mmesa->new_state |= MGA_NEW_DEPTH;
