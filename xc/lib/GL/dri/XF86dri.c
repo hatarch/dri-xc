@@ -492,9 +492,9 @@ Bool XF86DRIGetDrawableInfo(dpy, screen, drawable,
     *numBackClipRects = rep.numBackClipRects;
     total_rects += *numBackClipRects;
 
-    if (rep.length != (SIZEOF(xXF86DRIGetDrawableInfoReply) - 
+    if (rep.length !=  ((((SIZEOF(xXF86DRIGetDrawableInfoReply) - 
 		       SIZEOF(xGenericReply) + 
-		       total_rects * sizeof(XF86DRIClipRectRec))) {
+		       total_rects * sizeof(XF86DRIClipRectRec)) + 3) & ~3) >> 2)) {
         _XEatData(dpy, rep.length);
 	UnlockDisplay(dpy);
 	SyncHandle();
@@ -569,14 +569,14 @@ Bool XF86DRIGetDeviceInfo(dpy, screen, hFrameBuffer,
     *devPrivateSize = rep.devPrivateSize;
 
     if (rep.length) {
-        if (!(*pDevPrivate = (void *)Xcalloc(rep.length, 1))) {
-            _XEatData(dpy, ((rep.length+3) & ~3));
+        if (!(*pDevPrivate = (void *)Xcalloc(rep.devPrivateSize, 1))) {
+            _XEatData(dpy, ((rep.devPrivateSize+3) & ~3));
             UnlockDisplay(dpy);
             SyncHandle();
             TRACE("GetDeviceInfo... return False");
             return False;
         }
-	_XRead(dpy, (char*)*pDevPrivate, rep.length);
+	_XRead(dpy, (char*)*pDevPrivate, rep.devPrivateSize);
     } else {
         *pDevPrivate = NULL;
     }
