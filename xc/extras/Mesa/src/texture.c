@@ -2003,6 +2003,7 @@ _mesa_set_texture_sampler( struct gl_texture_object *t )
 
 
 #define PROD(A,B)   ( (GLuint)(A) * ((GLuint)(B)+1) )
+#define S_PROD(A,B) ( (GLint)(A) * ((GLint)(B)+1) )
 
 static INLINE void
 _mesa_texture_combine(const GLcontext *ctx,
@@ -2227,15 +2228,15 @@ _mesa_texture_combine(const GLcontext *ctx,
 	     */
             RGBshift = 6;
             for (i = 0; i < n; i++) {
-               GLuint dot = (PROD(arg0[i][RCOMP] - 128,
-				  arg1[i][RCOMP] - 128) +
-			     PROD(arg0[i][GCOMP] - 128,
-				  arg1[i][GCOMP] - 128) +
-			     PROD(arg0[i][BCOMP] - 128,
-				  arg1[i][BCOMP] - 128)) >> RGBshift;
-               rgba[i][RCOMP] = (GLubyte) MIN2(dot, 255);
-               rgba[i][GCOMP] = (GLubyte) MIN2(dot, 255);
-               rgba[i][BCOMP] = (GLubyte) MIN2(dot, 255);
+               GLint dot = (S_PROD((GLint)arg0[i][RCOMP] - 128,
+				   (GLint)arg1[i][RCOMP] - 128) +
+			    S_PROD((GLint)arg0[i][GCOMP] - 128,
+				   (GLint)arg1[i][GCOMP] - 128) +
+			    S_PROD((GLint)arg0[i][BCOMP] - 128,
+				   (GLint)arg1[i][BCOMP] - 128)) >> RGBshift;
+               rgba[i][RCOMP] = (GLubyte) CLAMP(dot, 0, 255);
+               rgba[i][GCOMP] = (GLubyte) CLAMP(dot, 0, 255);
+               rgba[i][BCOMP] = (GLubyte) CLAMP(dot, 0, 255);
             }
          }
          break;
