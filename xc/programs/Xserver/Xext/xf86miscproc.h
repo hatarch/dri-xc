@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/Xext/xf86miscproc.h,v 1.3 2001/08/15 16:25:20 paulo Exp $ */
+/* $XFree86: xc/programs/Xserver/Xext/xf86miscproc.h,v 1.4 2002/04/04 14:05:37 eich Exp $ */
 
 /* Prototypes for Pointer/Keyboard functions that the DDX must provide */
 
@@ -56,6 +56,7 @@ int MiscExtSetGrabKeysState(ClientPtr client, int enable);
 pointer MiscExtCreateStruct(MiscExtStructType mse_or_kbd);
 void    MiscExtDestroyStruct(pointer structure, MiscExtStructType mse_or_kbd);
 MiscExtReturn MiscExtApply(pointer structure, MiscExtStructType mse_or_kbd);
+Bool MiscExtSetMouseDevice(pointer mouse, char* device);
 
 #endif
 

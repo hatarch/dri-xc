@@ -26,13 +26,27 @@
  *from the XFree86 Project.
  *
  * Authors:	Harold L Hunt II
+ *		MATSUZAKI Kensuke
  */
-/* $XFree86: xc/programs/Xserver/hw/xwin/winwindow.c,v 1.2 2001/06/04 13:04:41 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xwin/winwindow.c,v 1.3 2002/10/17 08:18:25 alanh Exp $ */
 
 #include "win.h"
 
+/*
+ * Prototypes for local functions
+ */
+
+static int
+winAddRgn (WindowPtr pWindow, pointer data);
+
+static void
+winUpdateRgn (WindowPtr pWindow);
+
+
+
 /* See Porting Layer Definition - p. 37 */
 /* See mfb/mfbwindow.c - mfbCreateWindow() */
+
 Bool
 winCreateWindowNativeGDI (WindowPtr pWin)
 {
@@ -40,8 +54,10 @@ winCreateWindowNativeGDI (WindowPtr pWin)
   return TRUE;
 }
 
+
 /* See Porting Layer Definition - p. 37 */
 /* See mfb/mfbwindow.c - mfbDestroyWindow() */
+
 Bool
 winDestroyWindowNativeGDI (WindowPtr pWin)
 {
@@ -49,8 +65,10 @@ winDestroyWindowNativeGDI (WindowPtr pWin)
   return TRUE;
 }
 
+
 /* See Porting Layer Definition - p. 37 */
 /* See mfb/mfbwindow.c - mfbPositionWindow() */
+
 Bool
 winPositionWindowNativeGDI (WindowPtr pWin, int x, int y)
 {
@@ -58,8 +76,10 @@ winPositionWindowNativeGDI (WindowPtr pWin, int x, int y)
   return TRUE;
 }
 
+
 /* See Porting Layer Definition - p. 39 */
 /* See mfb/mfbwindow.c - mfbCopyWindow() */
+
 void 
 winCopyWindowNativeGDI (WindowPtr pWin,
 			DDXPointRec ptOldOrg,
@@ -68,8 +88,10 @@ winCopyWindowNativeGDI (WindowPtr pWin,
   ErrorF ("winCopyWindow()\n");
 }
 
+
 /* See Porting Layer Definition - p. 37 */
 /* See mfb/mfbwindow.c - mfbChangeWindowAttributes() */
+
 Bool
 winChangeWindowAttributesNativeGDI (WindowPtr pWin, unsigned long mask)
 {
@@ -77,9 +99,11 @@ winChangeWindowAttributesNativeGDI (WindowPtr pWin, unsigned long mask)
   return TRUE;
 }
 
+
 /* See Porting Layer Definition - p. 37
  * Also referred to as UnrealizeWindow
  */
+
 Bool
 winUnmapWindowNativeGDI (WindowPtr pWindow)
 {
@@ -90,9 +114,11 @@ winUnmapWindowNativeGDI (WindowPtr pWindow)
   return TRUE;
 }
 
+
 /* See Porting Layer Definition - p. 37
  * Also referred to as RealizeWindow
  */
+
 Bool
 winMapWindowNativeGDI (WindowPtr pWindow)
 {
@@ -101,4 +127,200 @@ winMapWindowNativeGDI (WindowPtr pWindow)
    * we probably won't need to do anything
    */
   return TRUE;
+
+}
+
+
+/* See Porting Layer Definition - p. 37 */
+/* See mfb/mfbwindow.c - mfbCreateWindow() */
+
+Bool
+winCreateWindowPRootless (WindowPtr pWin)
+{
+  Bool			fResult = FALSE;
+
+#if CYGDEBUG
+  ErrorF ("winCreateWindowPRootless()\n");
+#endif
+
+  fResult = winGetScreenPriv(pWin->drawable.pScreen)->CreateWindow(pWin);
+  
+  /*winUpdateRgn (pWin);*/
+  
+  return fResult;
+}
+
+
+/* See Porting Layer Definition - p. 37 */
+/* See mfb/mfbwindow.c - mfbDestroyWindow() */
+
+Bool
+winDestroyWindowPRootless (WindowPtr pWin)
+{
+  Bool			fResult = FALSE;
+
+#if CYGDEBUG
+  ErrorF ("winDestroyWindowPRootless()\n");
+#endif
+
+  fResult = winGetScreenPriv(pWin->drawable.pScreen)->DestroyWindow(pWin);
+  
+  winUpdateRgn (pWin);
+  
+  return fResult;
+}
+
+
+/* See Porting Layer Definition - p. 37 */
+/* See mfb/mfbwindow.c - mfbPositionWindow() */
+
+Bool
+winPositionWindowPRootless (WindowPtr pWin, int x, int y)
+{
+  Bool			fResult = FALSE;
+
+#if CYGDEBUG
+  ErrorF ("winPositionWindowPRootless()\n");
+#endif
+
+  fResult = winGetScreenPriv(pWin->drawable.pScreen)->PositionWindow(pWin, x, y);
+  
+  winUpdateRgn (pWin);
+  
+  return fResult;
+}
+
+
+/* See Porting Layer Definition - p. 37 */
+/* See mfb/mfbwindow.c - mfbChangeWindowAttributes() */
+
+Bool
+winChangeWindowAttributesPRootless (WindowPtr pWin, unsigned long mask)
+{
+  Bool			fResult = FALSE;
+
+#if CYGDEBUG
+  ErrorF ("winChangeWindowAttributesPRootless()\n");
+#endif
+
+  fResult = winGetScreenPriv(pWin->drawable.pScreen)->ChangeWindowAttributes(pWin, mask);
+  
+  winUpdateRgn (pWin);
+  
+  return fResult;
+}
+
+
+/* See Porting Layer Definition - p. 37
+ * Also referred to as UnrealizeWindow
+ */
+
+Bool
+winUnmapWindowPRootless (WindowPtr pWin)
+{
+  Bool			fResult = FALSE;
+
+#if CYGDEBUG
+  ErrorF ("winUnmapWindowPRootless()\n");
+#endif
+
+  fResult = winGetScreenPriv(pWin->drawable.pScreen)->UnrealizeWindow(pWin);
+  
+  winUpdateRgn (pWin);
+  
+  return fResult;
+}
+
+
+/* See Porting Layer Definition - p. 37
+ * Also referred to as RealizeWindow
+ */
+
+Bool
+winMapWindowPRootless (WindowPtr pWin)
+{
+  Bool			fResult = FALSE;
+
+#if CYGDEBUG
+  ErrorF ("winMapWindowPRootless()\n");
+#endif
+
+  fResult = winGetScreenPriv(pWin->drawable.pScreen)->RealizeWindow(pWin);
+  
+  winUpdateRgn (pWin);
+  
+  return fResult;
+}
+
+
+/*
+ * Local function for adding a region to the Windows window region
+ */
+
+static
+int
+winAddRgn (WindowPtr pWindow, pointer data)
+{
+  int		iX, iY, iWidth, iHeight, iBorder;
+  HRGN		hRgn = *(HRGN*)data;
+  HRGN		hRgnWin;
+  
+  /* If pWindow is not Root */
+  if (pWindow->parent != NULL) 
+    {
+      ErrorF("winAddRgn()\n");
+      if (pWindow->mapped)
+	{
+	  iBorder = wBorderWidth (pWindow);
+	  
+	  iX = pWindow->drawable.x - iBorder;
+	  iY = pWindow->drawable.y - iBorder;
+	  
+	  iWidth = pWindow->drawable.width + iBorder * 2;
+	  iHeight = pWindow->drawable.height + iBorder * 2;
+	  
+	  hRgnWin = CreateRectRgn (iX, iY, iX + iWidth, iY + iHeight);
+	  if (hRgnWin == NULL)
+	    {
+	      ErrorF ("winAddRgn - CreateRectRgn() failed\n");
+	      ErrorF ("  Rect %d %d %d %d\n",
+		     iX, iY, iX + iWidth, iY + iHeight);
+	    }
+
+	  if (CombineRgn (hRgn, hRgn, hRgnWin, RGN_OR) == ERROR)
+	    {
+	      ErrorF("winAddRgn - CombineRgn() failed\n");
+	    }
+	  
+	  DeleteObject(hRgnWin);
+	}
+      return WT_DONTWALKCHILDREN;
+    }
+  else
+    {
+      return WT_WALKCHILDREN;
+    }
+}
+
+
+/*
+ * Local function to update the Windows window's region
+ */
+
+static
+void
+winUpdateRgn (WindowPtr pWindow)
+{
+  HRGN		hRgn = CreateRectRgn (0, 0, 0, 0);
+  
+  if (hRgn != NULL)
+    {
+      WalkTree (pWindow->drawable.pScreen, winAddRgn, &hRgn);
+      SetWindowRgn (winGetScreenPriv(pWindow->drawable.pScreen)->hwndScreen,
+		    hRgn, TRUE);
+    }
+  else
+    {
+      ErrorF ("winUpdateRgn fail to CreateRectRgn\n");
+    }
 }

@@ -24,7 +24,7 @@
  *
  *
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3/s3.h,v 1.14 2001/09/28 07:45:21 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3/s3.h,v 1.15 2002/09/18 17:11:48 tsi Exp $ */
 
 
 #ifndef _S3_H
@@ -96,8 +96,8 @@ typedef struct _S3Rec {
         pciVideoPtr             PciInfo;
         PCITAG                  PciTag;
         EntityInfoPtr           pEnt;
-        CARD32                  IOAddress;
-        CARD32                  FBAddress; 
+        unsigned long           IOAddress;
+        unsigned long           FBAddress; 
         unsigned char *         FBBase;   
         unsigned char *         MMIOBase;
         unsigned long           videoRam;

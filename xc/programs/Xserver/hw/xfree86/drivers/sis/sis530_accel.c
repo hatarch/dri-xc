@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis530_accel.c,v 1.3 2002/01/10 19:05:43 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis530_accel.c,v 1.4 2002/04/04 14:05:47 eich Exp $ */
 
 /*
  *      Acceleration for SiS530 SiS620.
@@ -135,7 +135,7 @@ SiS530AccelInit(ScreenPtr pScreen)
 	else if (pSiS->TurboQueue || pSiS->HWCursor) 
 	    offset = 32768;
     }
-    topFB = (pSiS->maxxfbmem >= pSiS->FbMapSize - offset) ?
+    topFB = (pSiS->maxxfbmem < pSiS->FbMapSize - offset) ?
 	pSiS->maxxfbmem : pSiS->FbMapSize - offset;
 
     /* CPU To screen color expansion indirect method */
