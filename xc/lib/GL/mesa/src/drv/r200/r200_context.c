@@ -493,7 +493,12 @@ r200DestroyContext( __DRIcontextPrivate *driContextPriv )
       _swrast_DestroyContext( rmesa->glCtx );
 
       r200DestroySwtcl( rmesa->glCtx );
+
       r200ReleaseArrays( rmesa->glCtx, ~0 );
+
+      if (rmesa->dma.current.buf)
+	 r200ReleaseDmaRegion( rmesa, &rmesa->dma.current, __FUNCTION__ );
+
       R200_FIREVERTICES( rmesa );
 
       if (!rmesa->TclFallback & R200_TCL_FALLBACK_TCL_DISABLE)
