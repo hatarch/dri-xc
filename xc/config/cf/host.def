@@ -1,14 +1,19 @@
-
-#define DefaultCCOptions -Wall
-#define DefaultGcc2i386Opt -O2
-#define LibraryCDebugFlags -O2
+#define ProjectRoot /usr/XF39-r128
+#define XF86CardDrivers vga r128
+#define GlxBuiltInR128 YES
+#define NormalLibGlx NO
 #define BuildServersOnly YES
-#define XF86CardDrivers vga tdfx
-#define LinuxDistribution LinuxRedHat
-#define DefaultCCOptions -ansi GccWarningOptions -pipe
-#define BuildXF86DRI YES
-#define GlxBuiltInTdfx YES
-/* #define DoLoadableServer NO */
-#define BuildXinerama NO
-#define SharedLibFont NO
 
+#define DoLoadableServer NO
+#define SharedLibFont NO
+#define DefaultGcc2i386Opt -O -pipe -g
+#define XnestServer NO
+#define XVirtualFramebufferServer NO
+#define XprtServer NO
+
+/* #define BuildXF86DRI YES */
+/* #define DefaultCCOptions -Wall */
+/* #define DefaultGcc2i386Opt -O2 */
+/* #define LibraryCDebugFlags -O2 */
+/* #define LinuxDistribution LinuxRedHat */
+/* #define DefaultCCOptions -ansi GccWarningOptions -pipe */
