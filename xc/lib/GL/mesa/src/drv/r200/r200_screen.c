@@ -387,8 +387,10 @@ void *__driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
 }
 
 
-/* This function is called by libGL.so as soon as libGL.so is loaded.
- * This is where we'd register new extension functions with the dispatcher.
+/* This function is called by libGL.so to allow the driver to dynamically
+ * extend libGL.  We can add new GLX functions and/or new GL functions.
+ * Note that _mesa_create_context() will probably add most of the newer
+ * OpenGL extension functions into the dispatcher.
  */
 void
 __driRegisterExtensions( void )

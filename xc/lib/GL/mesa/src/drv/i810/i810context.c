@@ -301,16 +301,17 @@ void i810XMesaSetBackClipRects( i810ContextPtr imesa )
 
 static void i810XMesaWindowMoved( i810ContextPtr imesa )
 {
-   switch (imesa->glCtx->Color._DriverDrawBuffer) {
-   case GL_BACK_LEFT:
-      i810XMesaSetBackClipRects( imesa );
-      break;
-   case GL_FRONT_LEFT:
-   default:
+   switch (imesa->glCtx->Color._DrawDestMask) {
+   case FRONT_LEFT_BIT:
       i810XMesaSetFrontClipRects( imesa );
       break;
+   case BACK_LEFT_BIT:
+      i810XMesaSetBackClipRects( imesa );
+      break;
+   default:
+      /* glDrawBuffer(GL_NONE or GL_FRONT_AND_BACK): software fallback */
+      i810XMesaSetFrontClipRects( imesa );
    }
-
 }
 
 

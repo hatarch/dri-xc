@@ -279,11 +279,11 @@ void mgaDDReadBuffer(GLcontext *ctx, GLenum mode )
 
    FLUSH_BATCH( MGA_CONTEXT(ctx) );
 
-   switch (ctx->Pixel._DriverReadBuffer) {
-   case GL_FRONT_LEFT:
+   switch (ctx->Pixel._ReadSrcMask) {
+   case FRONT_LEFT_BIT:
       mmesa->read_buffer = MGA_FRONT;
       break;
-   case GL_BACK_LEFT:
+   case BACK_LEFT_BIT:
       mmesa->read_buffer = MGA_FRONT;
       break;
    default:

@@ -259,16 +259,16 @@ done:
 #endif
 
 static void gammaSetBuffer( GLcontext *ctx,
-				 GLframebuffer *colorBuffer,
-				 GLenum mode )
+                            GLframebuffer *colorBuffer,
+                            GLuint bufferBit )
 {
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
 
-   switch ( mode ) {
-   case GL_FRONT_LEFT:
+   switch ( bufferBit ) {
+   case FRONT_LEFT_BIT:
       gmesa->readOffset = 0;
       break;
-   case GL_BACK_LEFT:
+   case BACK_LEFT_BIT:
       gmesa->readOffset = gmesa->driScreen->fbHeight * gmesa->driScreen->fbWidth * gmesa->gammaScreen->cpp; 
       break;
    }

@@ -914,12 +914,14 @@ void i810InitState( GLcontext *ctx )
    memset(imesa->BufferSetup, 0, sizeof(imesa->BufferSetup));
    imesa->BufferSetup[I810_DESTREG_DI0] = CMD_OP_DESTBUFFER_INFO;
 
-   if (imesa->glCtx->Color._DriverDrawBuffer == GL_BACK_LEFT) {
+   if (imesa->glCtx->Visual.doubleBufferMode) {
+      /* use back buffer by default */
       imesa->drawMap = i810Screen->back.map;
       imesa->readMap = i810Screen->back.map;
       imesa->BufferSetup[I810_DESTREG_DI1] = (i810Screen->backOffset |
 					      i810Screen->backPitchBits);
    } else {
+      /* use front buffer by default */
       imesa->drawMap = (char *)imesa->driScreen->pFB;
       imesa->readMap = (char *)imesa->driScreen->pFB;
       imesa->BufferSetup[I810_DESTREG_DI1] = (i810Screen->fbOffset |

@@ -1578,12 +1578,14 @@ void i830DDInitState( GLcontext *ctx )
    memset(imesa->BufferSetup, 0, sizeof(imesa->BufferSetup));
 
 
-   if (imesa->glCtx->Color._DriverDrawBuffer == GL_BACK_LEFT) {
+   if (imesa->glCtx->Visual.doubleBufferMode) {
+      /* use back buffer by default */
       imesa->drawMap = i830Screen->back.map;
       imesa->readMap = i830Screen->back.map;
       imesa->BufferSetup[I830_DESTREG_CBUFADDR] = i830Screen->backOffset;
       imesa->BufferSetup[I830_DESTREG_DBUFADDR] = 0;
    } else {
+      /* use front buffer by default */
       imesa->drawMap = (char *)imesa->driScreen->pFB;
       imesa->readMap = (char *)imesa->driScreen->pFB;
       imesa->BufferSetup[I830_DESTREG_CBUFADDR] = i830Screen->fbOffset;

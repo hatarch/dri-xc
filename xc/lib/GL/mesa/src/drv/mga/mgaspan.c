@@ -238,20 +238,23 @@ do {								\
  * for software rasterization (swrast) fallbacks.  This doesn't necessarily
  * correspond to glDrawBuffer() or glReadBuffer() calls.
  */
-static void mgaDDSetBuffer(GLcontext *ctx, GLframebuffer *buffer, GLenum mode)
+static void mgaDDSetBuffer(GLcontext *ctx, GLframebuffer *buffer,
+                           GLuint bufferBit)
 {
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
 
-   if (mode == GL_FRONT_LEFT) 
+   if (bufferBit == FRONT_LEFT_BIT) 
    {
       mmesa->drawOffset = mmesa->mgaScreen->frontOffset;
       mmesa->readOffset = mmesa->mgaScreen->frontOffset;
    } 
-   else 
+   else if (bufferBit == BACK_LEFT_BIT)
    {
-      /* mode == GL_BACK_LEFT */
       mmesa->drawOffset = mmesa->mgaScreen->backOffset;
       mmesa->readOffset = mmesa->mgaScreen->backOffset;
+   }
+   else {
+      assert(0);
    }
 }
 

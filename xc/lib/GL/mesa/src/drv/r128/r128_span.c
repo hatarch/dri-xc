@@ -384,17 +384,17 @@ do {									\
  * correspond to glDrawBuffer() or glReadBuffer() calls.
  */
 static void r128DDSetBuffer( GLcontext *ctx,
-                              GLframebuffer *colorBuffer,
-                              GLenum mode )
+                             GLframebuffer *colorBuffer,
+                             GLuint bufferBit )
 {
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
 
-   switch ( mode ) {
-   case GL_FRONT_LEFT:
+   switch ( bufferBit ) {
+   case FRONT_LEFT_BIT:
       rmesa->drawOffset = rmesa->readOffset = rmesa->r128Screen->frontOffset;
       rmesa->drawPitch  = rmesa->readPitch  = rmesa->r128Screen->frontPitch;
       break;
-   case GL_BACK_LEFT:
+   case BACK_LEFT_BIT:
       rmesa->drawOffset = rmesa->readOffset = rmesa->r128Screen->backOffset;
       rmesa->drawPitch  = rmesa->readPitch  = rmesa->r128Screen->backPitch;
       break;

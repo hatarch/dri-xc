@@ -292,12 +292,12 @@ do {									\
  */
 static void r200SetBuffer( GLcontext *ctx,
                            GLframebuffer *colorBuffer,
-                           GLenum mode )
+                           GLuint bufferBit )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
 
-   switch ( mode ) {
-   case GL_FRONT_LEFT:
+   switch ( bufferBit ) {
+   case FRONT_LEFT_BIT:
       if ( rmesa->doPageFlip && rmesa->sarea->pfCurrentPage == 1 ) {
         rmesa->state.pixel.readOffset = rmesa->r200Screen->backOffset;
         rmesa->state.pixel.readPitch  = rmesa->r200Screen->backPitch;
@@ -310,7 +310,7 @@ static void r200SetBuffer( GLcontext *ctx,
       	rmesa->state.color.drawPitch  = rmesa->r200Screen->frontPitch;
       }
       break;
-   case GL_BACK_LEFT:
+   case BACK_LEFT_BIT:
       if ( rmesa->doPageFlip && rmesa->sarea->pfCurrentPage == 1 ) {
       	rmesa->state.pixel.readOffset = rmesa->r200Screen->frontOffset;
       	rmesa->state.pixel.readPitch  = rmesa->r200Screen->frontPitch;
@@ -324,7 +324,7 @@ static void r200SetBuffer( GLcontext *ctx,
       }
       break;
    default:
-      assert(0);
+      _mesa_problem(ctx, "Bad bufferBit in r200SetBuffer()");
       break;
    }
 }

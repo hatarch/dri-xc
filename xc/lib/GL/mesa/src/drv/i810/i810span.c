@@ -121,16 +121,17 @@ do {									\
  * for software rasterization (swrast) fallbacks.  This doesn't necessarily
  * correspond to glDrawBuffer() or glReadBuffer() calls.
  */
-static void i810SetBuffer(GLcontext *ctx, GLframebuffer *colorBuffer,
-                          GLenum mode )
+static void i810SetBuffer(GLcontext *ctx, GLframebuffer *buffer,
+                          GLuint bufferBit )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
+   (void) buffer;
 
-   if (mode == GL_FRONT_LEFT) {
+   if (bufferBit == FRONT_LEFT_BIT) {
       imesa->drawMap = (char *)imesa->driScreen->pFB;
       imesa->readMap = (char *)imesa->driScreen->pFB;
    }
-   else if (mode == GL_BACK_LEFT) {
+   else if (bufferBit == BACK_LEFT_BIT) {
       imesa->drawMap = imesa->i810Screen->back.map;
       imesa->readMap = imesa->i810Screen->back.map;
    }

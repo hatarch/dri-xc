@@ -268,13 +268,13 @@ do {								\
  * correspond to glDrawBuffer() or glReadBuffer() calls.
  */
 static void i830SetBuffer(GLcontext *ctx, GLframebuffer *colorBuffer,
-                          GLenum mode)
+                          GLuint bufferBit)
 {
    i830ContextPtr imesa = I830_CONTEXT(ctx);
-   if (mode == GL_FRONT_LEFT) {
+   if (bufferBit == FRONT_LEFT_BIT) {
       imesa->drawMap = (char *)imesa->driScreen->pFB;
       imesa->readMap = (char *)imesa->driScreen->pFB;
-   } else if (mode == GL_BACK_LEFT) {
+   } else if (bufferBit == BACK_LEFT_BIT) {
       imesa->drawMap = imesa->i830Screen->back.map;
       imesa->readMap = imesa->i830Screen->back.map;
    } else {

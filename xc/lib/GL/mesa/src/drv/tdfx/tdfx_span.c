@@ -1308,16 +1308,16 @@ static void tdfxSpanRenderFinish( GLcontext *ctx )
 
 /* Set the buffer used for reading */
 static void tdfxDDSetBuffer( GLcontext *ctx,
-                             GLframebuffer *buffer, GLenum mode )
+                             GLframebuffer *buffer, GLuint bufferBit )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    (void) buffer;
 
-   switch ( mode ) {
-   case GL_FRONT_LEFT:
+   switch ( bufferBit ) {
+   case FRONT_LEFT_BIT:
       fxMesa->DrawBuffer = fxMesa->ReadBuffer = GR_BUFFER_FRONTBUFFER;
       break;
-   case GL_BACK_LEFT:
+   case BACK_LEFT_BIT:
       fxMesa->DrawBuffer = fxMesa->ReadBuffer = GR_BUFFER_BACKBUFFER;
       break;
    default:
