@@ -915,6 +915,7 @@ ATIMach64SetDPMSMode
     }
 
 #ifdef XF86DRI
+    /* XAA Sync requires the DRM lock if DRI enabled */
     ATIDRILock(pScreenInfo);
 #endif
 
@@ -2054,12 +2055,12 @@ ATIMach64LoadCursorImage
     CARD32          *pSrc     = (pointer)pImage;
     volatile CARD32 *pDst     = pATI->pCursorImage;
 
-    /* Synchronise video memory accesses */
-
 #ifdef XF86DRI
+    /* XAA Sync requires the DRM lock if DRI enabled */
     ATIDRILock(pScreenInfo);
 #endif
 
+    /* Synchronise video memory accesses */
     if (pXAAInfo && pXAAInfo->NeedToSync)
         (*pXAAInfo->Sync)(pScreenInfo);
 

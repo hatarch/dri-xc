@@ -121,7 +121,8 @@ typedef struct {
 
 typedef struct {
    enum {
-      MACH64_PARAM_FRAMES_QUEUED = 0x01
+      MACH64_PARAM_FRAMES_QUEUED = 0x01,
+      MACH64_PARAM_IRQ_NR = 0x02
    } param;
    int *value;
 } drmMach64GetParam;

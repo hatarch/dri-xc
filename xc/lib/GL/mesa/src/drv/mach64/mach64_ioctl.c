@@ -260,6 +260,40 @@ static int mach64WaitForFrameCompletion( mach64ContextPtr mmesa )
    return wait;
 }
 
+static void mach64WaitForVBlank( mach64ContextPtr mmesa )
+{
+    drmVBlank vbl;
+    int ret;
+
+    if ( !mmesa->mach64Screen->irq )
+	return;
+
+    if ( getenv("LIBGL_SYNC_REFRESH") ) {
+	/* Wait until the next vertical blank */
+	vbl.request.type = DRM_VBLANK_RELATIVE;
+	vbl.request.sequence = 1;
+    } else if ( getenv("LIBGL_THROTTLE_REFRESH") ) {
+	/* Wait for at least one vertical blank since the last call */
+	vbl.request.type = DRM_VBLANK_ABSOLUTE;
+	vbl.request.sequence = mmesa->vbl_seq + 1;
+    } else {
+	return;
+    }
+
+    UNLOCK_HARDWARE( mmesa );
+
+    if ((ret = drmWaitVBlank( mmesa->driFd, &vbl ))) {
+	fprintf(stderr, "%s: drmWaitVBlank returned %d, IRQs don't seem to be"
+		" working correctly.\nTry running with LIBGL_THROTTLE_REFRESH"
+		" and LIBL_SYNC_REFRESH unset.\n", __FUNCTION__, ret);
+	exit(1);
+    }
+
+    mmesa->vbl_seq = vbl.reply.sequence;
+
+    LOCK_HARDWARE( mmesa );
+}
+
 /* Copy the back color buffer to the front color buffer.
  */
 void mach64CopyBuffer( const __DRIdrawablePrivate *dPriv )
@@ -295,12 +329,13 @@ void mach64CopyBuffer( const __DRIdrawablePrivate *dPriv )
       mmesa->hardwareWentIdle = 0;
    }
 
-
 #if ENABLE_PERF_BOXES
    if ( mmesa->boxes ) {
       mach64PerformanceBoxesLocked( mmesa );
    }
 #endif
+
+   mach64WaitForVBlank( mmesa );
 
    /* use front buffer cliprects */
    nbox = dPriv->numClipRects;

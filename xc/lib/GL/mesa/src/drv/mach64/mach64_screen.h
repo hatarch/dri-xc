@@ -59,6 +59,7 @@ typedef struct {
 
    int IsPCI;
    int AGPMode;
+   unsigned int irq;			/* IRQ number (0 means none) */
 
    /* Shared Texture data */
    int firstTexHeap, numTexHeaps;

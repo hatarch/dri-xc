@@ -978,6 +978,49 @@ static Bool ATIDRIMapBuffers( ScreenPtr pScreen )
    return TRUE;
 }
 
+static Bool ATIDRIIrqInit( ScreenPtr pScreen )
+{
+   ScrnInfoPtr pScreenInfo = xf86Screens[pScreen->myNum];
+   ATIPtr pATI = ATIPTR(pScreenInfo);
+
+   if ( pATI->irq <= 0 ) {
+      pATI->irq = drmGetInterruptFromBusID(pATI->drmFD,
+					   ((pciConfigPtr)pATI->PCIInfo
+					    ->thisCard)->busnum,
+					   ((pciConfigPtr)pATI->PCIInfo
+					    ->thisCard)->devnum,
+					   ((pciConfigPtr)pATI->PCIInfo
+					    ->thisCard)->funcnum);
+      if ( pATI->irq <= 0 ) {
+	 xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
+		    "[drm] Couldn't find IRQ for bus id %d:%d:%d\n",
+		    ((pciConfigPtr)pATI->PCIInfo->thisCard)->busnum,
+		    ((pciConfigPtr)pATI->PCIInfo->thisCard)->devnum,
+		    ((pciConfigPtr)pATI->PCIInfo->thisCard)->funcnum);
+	 pATI->irq = 0;
+      } else if ((drmCtlInstHandler(pATI->drmFD, pATI->irq)) != 0) {
+ 	 xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
+		    "[drm] Failed to initialize interrupt handler with IRQ %d\n",
+		    pATI->irq);
+	 pATI->irq = 0;
+      }
+
+      if (pATI->irq)
+	 xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+		    "[drm] Installed interrupt handler, using IRQ %d\n",
+		    pATI->irq);
+      else {
+	 xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
+		    "[drm] Falling back to irq-free operation\n",
+		    pATI->irq);
+	 return FALSE;
+      }
+   }
+
+   return TRUE;
+
+}
+
 /* Initialize the screen-specific data structures for the DRI and the
  * Rage Pro.  This is the main entry point to the device-specific
  * initialization code.  It calls device-independent DRI functions to
@@ -1309,41 +1352,8 @@ Bool ATIDRIFinishScreenInit( ScreenPtr pScreen )
       return FALSE;
    }
 
-#if 0
-   if ( pATI->irq <= 0 ) {
-      int ret;
-      pATI->irq = drmGetInterruptFromBusID(pATI->drmFD,
-					   ((pciConfigPtr)pATI->PCIInfo
-					    ->thisCard)->busnum,
-					   ((pciConfigPtr)pATI->PCIInfo
-					    ->thisCard)->devnum,
-					   ((pciConfigPtr)pATI->PCIInfo
-					    ->thisCard)->funcnum);
-      if ( pATI->irq <= 0 ) {
-	 xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
-		    "[drm] Couldn't find IRQ for bus id %d:%d:%d\n",
-		    ((pciConfigPtr)pATI->PCIInfo->thisCard)->busnum,
-		    ((pciConfigPtr)pATI->PCIInfo->thisCard)->devnum,
-		    ((pciConfigPtr)pATI->PCIInfo->thisCard)->funcnum);
-	 pATI->irq = 0;
-	 ATIDRICloseScreen(pScreen);
-	 return FALSE;
-      }
-      ret = drmCtlInstHandler(pATI->drmFD, pATI->irq);
-      if ( ret < 0 ) {
-	 xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
-		    "[drm] Cannot initialize interrupt handler with IRQ %d\n",
-		    pATI->irq);
-	 pATI->irq = 0;
-	 ATIDRICloseScreen(pScreen);
-	 return FALSE;
-      }
-
-      xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
-		 "[drm] Installed interrupt handler, using IRQ %d\n",
-		 pATI->irq);
-   }
-#endif
+   /* Initialize IRQ */
+   ATIDRIIrqInit( pScreen );
 
    pSAREAPriv = (ATISAREAPrivPtr) DRIGetSAREAPrivate( pScreen );
    memset( pSAREAPriv, 0, sizeof(*pSAREAPriv) );
@@ -1395,16 +1405,14 @@ void ATIDRICloseScreen( ScreenPtr pScreen )
 
    /* Stop interrupt generation and handling if used */
    if ( pATI->irq > 0 ) {
-      int ret;
-      ret = drmCtlUninstHandler(pATI->drmFD);
-      pATI->irq = 0;
-      if ( ret < 0 ) {
+      if ( drmCtlUninstHandler(pATI->drmFD) != 0 ) {
 	 xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
 		    "[drm] Error uninstalling interrupt handler for IRQ %d\n", pATI->irq);
       } else {
 	 xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
 		    "[drm] Uninstalled interrupt handler for IRQ %d\n", pATI->irq);
       }
+      pATI->irq = 0;
    }
 
    /* De-allocate DMA buffers */

@@ -297,6 +297,10 @@ struct mach64_context {
    GLuint c_texsrc_card;
    GLuint c_vertexBuffers;
 #endif
+
+   /* VBI
+    */
+   GLuint vbl_seq;
 };
 
 #define MACH64_CONTEXT(ctx)		((mach64ContextPtr)(ctx->DriverCtx))
