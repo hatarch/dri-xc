@@ -17,8 +17,12 @@
 
 extern void tdfxDDInitRenderFuncs( GLcontext *ctx );
 
+extern void tdfxUploadClipRects( tdfxContextPtr fxMesa );
+
 extern void tdfxSwapBuffers( tdfxContextPtr fxMesa );
+
 extern void tdfxFlushVertices( tdfxContextPtr fxMesa, int prim );
+
 extern void tdfxEmitHwStateLocked( tdfxContextPtr fxMesa );
 
 

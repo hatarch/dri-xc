@@ -858,65 +858,6 @@ static void tdfxDDSetReadBuffer( GLcontext *ctx,
 }
 
 
-/* This routine is used in managing the lock state, and therefore can't lock */
-void tdfxEmitScissorLocked( tdfxContextPtr fxMesa )
-{
-#if 0
-   GLcontext *ctx = fxMesa->glCtx;
-   int xmin, xmax, ymin, ymax;
-
-   if ( TDFX_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, "%s()\n", __FUNCTION__ );
-   }
-
-   if ( ctx->Scissor.Enabled ) {
-      xmin = ctx->Scissor.X;
-      xmax = ctx->Scissor.X + ctx->Scissor.Width;
-      ymin = ctx->Scissor.Y;
-      ymax = ctx->Scissor.Y + ctx->Scissor.Height;
-   } else {
-      xmin = 0;
-      ymin = 0;
-      xmax = fxMesa->width;
-      ymax = fxMesa->height;
-   }
-   /* translate to screen coords */
-   xmin += fxMesa->x_offset;
-   xmax += fxMesa->x_offset;
-   ymin += fxMesa->y_delta;
-   ymax += fxMesa->y_delta;
-
-   /* intersect scissor region with first clip rect */
-   if ( xmin < fxMesa->Scissor.minX ) {
-      xmin = fxMesa->Scissor.minX;
-   } else if ( xmin > fxMesa->Scissor.maxX ) {
-      xmin = fxMesa->Scissor.maxX;
-   }
-
-   if ( xmax > fxMesa->Scissor.maxX )
-      xmax = fxMesa->Scissor.maxX;
-
-   if ( ymin < fxMesa->screen_height - fxMesa->Scissor.maxY ) {
-      ymin = fxMesa->screen_height - fxMesa->Scissor.maxY;
-   } else if ( ymin > fxMesa->screen_height - fxMesa->Scissor.minY ) {
-      ymin = fxMesa->screen_height - fxMesa->Scissor.minY;
-   }
-
-   if ( ymax > fxMesa->screen_height - fxMesa->Scissor.minY )
-      ymax = fxMesa->screen_height - fxMesa->Scissor.minY;
-
-   /* prevent wrap-around problems */
-   if ( xmax < xmin )
-      xmax = xmin;
-   if ( ymax < ymin )
-      ymax = ymin;
-
-   FX_grClipWindow_NoLock( xmin, ymin, xmax, ymax );
-#endif
-}
-
-
-
 static void tdfxDDReducedPrimitiveChange( GLcontext *ctx, GLenum prim )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
@@ -1036,13 +977,6 @@ void tdfxDDUpdateHwState( GLcontext *ctx )
 void tdfxUpdateWindowLocked( tdfxContextPtr fxMesa )
 {
    __DRIdrawablePrivate *dPriv = fxMesa->driDrawable;
-   /*GLcontext *ctx = fxMesa->glCtx;*/
-
-   grDRIPosition( dPriv->x, dPriv->y, dPriv->w, dPriv->h,
-		  dPriv->numClipRects, dPriv->pClipRects );
-
-   fxMesa->numClipRects = dPriv->numClipRects;
-   fxMesa->pClipRects = dPriv->pClipRects;
 
    if ( dPriv->x != fxMesa->x_offset || dPriv->y != fxMesa->y_offset ||
 	dPriv->w != fxMesa->width || dPriv->h != fxMesa->height ) {
@@ -1054,28 +988,10 @@ void tdfxUpdateWindowLocked( tdfxContextPtr fxMesa )
 	 fxMesa->screen_height - fxMesa->y_offset - fxMesa->height;
    }
 
-#if 0
-   switch ( dPriv->numClipRects ) {
-   case 0:
-      fxMesa->Scissor.minX = dPriv->x;
-      fxMesa->Scissor.maxX = dPriv->x + dPriv->w;
-      fxMesa->Scissor.minY = dPriv->y;
-      fxMesa->Scissor.maxY = dPriv->y + dPriv->h;
-      tdfxEmitScissorLocked( fxMesa );
-      fxMesa->needClip = 0;
-      break;
-   case 1:
-      fxMesa->Scissor.minX = dPriv->pClipRects[0].x1;
-      fxMesa->Scissor.maxX = dPriv->pClipRects[0].x2;
-      fxMesa->Scissor.minY = dPriv->pClipRects[0].y1;
-      fxMesa->Scissor.maxY = dPriv->pClipRects[0].y2;
-      tdfxEmitScissorLocked( fxMesa );
-      fxMesa->needClip = 0;
-      break;
-   default:
-      fxMesa->needClip = 1;
-   }
-#endif
+   tdfxUploadClipRects(fxMesa);
+
+   grDRIPosition( dPriv->x, dPriv->y, dPriv->w, dPriv->h,
+		  fxMesa->numClipRects, fxMesa->pClipRects );
 }
 
 

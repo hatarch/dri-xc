@@ -641,8 +641,6 @@ struct tdfx_context {
    int driFd;
    tdfxScreenPrivate *fxScreen;
    TDFXSAREAPriv *sarea;
-   int numClipRects;
-   XF86DRIClipRectPtr pClipRects;
 
 
    /*
@@ -652,7 +650,11 @@ struct tdfx_context {
    int x_offset;        /* distance from window left to screen left */
    int y_offset;        /* distance from window top to screen top */
    int y_delta;         /* distance from window bottom to screen bottom */
-   int needClip;        /* need to loop over cliprects? */
+
+   int numClipRects;
+   XF86DRIClipRectPtr pClipRects;
+   GLboolean scissoredClipRects;  /* if true, pClipRects is private storage */
+
 
    GuTexPalette glbPalette;         /* global texture palette */
 

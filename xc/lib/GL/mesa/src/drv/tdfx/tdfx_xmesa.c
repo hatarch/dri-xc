@@ -238,6 +238,12 @@ void XMesaSwapBuffers( __DRIdrawablePrivate *driDrawPriv )
    }
 #endif
 
+   if (fxMesa->scissoredClipRects) {
+      /* restore clip rects without scissor box */
+      grDRIPosition( driDrawPriv->x, driDrawPriv->y,
+                     driDrawPriv->w, driDrawPriv->h,
+                     driDrawPriv->numClipRects, driDrawPriv->pClipRects );
+   }
 
    /* XXX prototype grDRISwapClipRects() function may not be
     * needed after all
@@ -251,6 +257,14 @@ void XMesaSwapBuffers( __DRIdrawablePrivate *driDrawPriv )
 		       driDrawPriv->numClipRects,
 		       driDrawPriv->pClipRects );
 #endif
+
+   if (fxMesa->scissoredClipRects) {
+      /* restore clip rects WITH scissor box */
+      grDRIPosition( driDrawPriv->x, driDrawPriv->y,
+                     driDrawPriv->w, driDrawPriv->h,
+                     fxMesa->numClipRects, fxMesa->pClipRects );
+   }
+
 
 #if 0
    {

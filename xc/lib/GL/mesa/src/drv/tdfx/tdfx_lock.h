@@ -89,22 +89,22 @@ extern void tdfxGetLock( tdfxContextPtr fxMesa );
 #define END_BOARD_LOCK(fxMesa) UNLOCK_HARDWARE(fxMesa)
 
 /*
-  This pair of macros makes a loop over the drawing operations
-  so it is not self contained and doesn't have the nice single
-  statement semantics of most macros
-*/
-
+ * This pair of macros makes a loop over the drawing operations
+ * so it is not self contained and doesn't have the nice single
+ * statement semantics of most macros.
+ */
 #define BEGIN_CLIP_LOOP(fxMesa)					\
   do {								\
-    __DRIdrawablePrivate *dPriv = fxMesa->driDrawable;		\
-    int _nc;							\
+    int _nc = fxMesa->numClipRects;				\
     LOCK_HARDWARE( fxMesa );					\
-    _nc = dPriv->numClipRects;					\
-    while ( _nc-- ) {						\
-      grClipWindow(dPriv->pClipRects[_nc].x1,			\
-          fxMesa->screen_height - dPriv->pClipRects[_nc].y2,	\
-          dPriv->pClipRects[_nc].x2,				\
-          fxMesa->screen_height - dPriv->pClipRects[_nc].y1);
+    while (_nc--) {						\
+      if (fxMesa->numClipRects > 1) {				\
+        grClipWindow(fxMesa->pClipRects[_nc].x1,		\
+            fxMesa->screen_height - fxMesa->pClipRects[_nc].y2,	\
+            fxMesa->pClipRects[_nc].x2,				\
+            fxMesa->screen_height - fxMesa->pClipRects[_nc].y1);\
+      }
+
 
 #define END_CLIP_LOOP( fxMesa )					\
     }								\

@@ -360,8 +360,6 @@ GLboolean tdfxInitContext( __DRIdrawablePrivate *driDrawPriv,
    if ( !fxMesa->Glide.Context )
       return GL_FALSE;
 
-   fxMesa->needClip = 1;
-
 
    /* Perform the Glide-dependant part of the context initialization.
     */
