@@ -1007,9 +1007,10 @@ void mach64DDInitState( mach64ContextPtr mmesa )
       exit( -1 );
    }
 
-   /* Always have a 16-bit depth buffer.
+   /* Always have a 16-bit depth buffer
+    * but Z coordinates are specified in 16.1 format to the setup engine.
     */
-   mmesa->depth_scale = 1.0 / (GLfloat)0xffff;
+   mmesa->depth_scale = 2.0;
 
    mmesa->ClearColor = 0x00000000;
    mmesa->ClearDepth = 0x0000ffff;
