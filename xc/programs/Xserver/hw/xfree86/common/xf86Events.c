@@ -1101,9 +1101,16 @@ xf86VTSwitch()
 	  (*xf86Screens[i]->EnableDisableFBAccess) (i, FALSE);
     }
     xf86EnterServerState(SETUP);
+#if 0
     for (i = 0; i < xf86NumScreens; i++) {
       xf86Screens[i]->LeaveVT(i, 0);
     }
+#else
+    for (i = xf86NumScreens - 1; i >= 0; i--) {
+ErrorF("Leave %d\n", i);
+      xf86Screens[i]->LeaveVT(i, 0);
+    }
+#endif
 #ifndef __EMX__
     DisableDevice((DeviceIntPtr)xf86Info.pKeyboard);
     pInfo = xf86InputDevs;
