@@ -23,6 +23,7 @@
  * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
+
 /*
  * Render points, lines, and polygons.  The only entry point to this
  * file is the gl_render_vb() function.  This function is called after
@@ -150,7 +151,7 @@ static void unfilled_polygon( GLcontext *ctx,
          j = vlist[i];
          if (edge_ptr[j] & 0x3) {
 	    edge_ptr[j] &= ~0x3;
-            (*ctx->Driver.PointsFunc)( ctx, j, j );
+            (*ctx->Driver.PointsFunc)( ctx, j, j+1 );
          }
       }
    }

@@ -774,7 +774,7 @@ static void update_pixel_masking( GLcontext *ctx )
 
 static void update_fog_mode( GLcontext *ctx )
 {
-   int old_mode = ctx->FogMode;
+   const GLuint old_mode = ctx->FogMode;
 
    if (ctx->Fog.Enabled) {
       if (ctx->Texture.ReallyEnabled)
@@ -925,7 +925,6 @@ void gl_update_state( GLcontext *ctx )
       ctx->NewState |= NEW_TEXTURING | NEW_RASTER_OPS;
    }
 
-#if 0
    if (ctx->NewState & NEW_TEXTURE_ENV) {
       if (ctx->Texture.Unit[0].EnvMode == ctx->Texture.Unit[0].LastEnvMode &&
 	  ctx->Texture.Unit[1].EnvMode == ctx->Texture.Unit[1].LastEnvMode)
@@ -933,7 +932,6 @@ void gl_update_state( GLcontext *ctx )
       ctx->Texture.Unit[0].LastEnvMode = ctx->Texture.Unit[0].EnvMode;
       ctx->Texture.Unit[1].LastEnvMode = ctx->Texture.Unit[1].EnvMode;
    }
-#endif
 
    /* Update ctx->Enabled's ENABLE_TEXMATn flags */
    if (ctx->NewState & (NEW_TEXTURE_MATRIX | NEW_TEXTURE_ENABLE)) {

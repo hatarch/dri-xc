@@ -5112,7 +5112,7 @@ static const GLubyte *get_string( GLcontext *ctx, GLenum name )
 #endif
       case GL_VENDOR:
 #ifdef XFree86Server
-         return (const GLubyte *) "Precision Insight, Inc.";
+         return (const GLubyte *) "VA Linux Systems, Inc.";
 #else
          return NULL;
 #endif

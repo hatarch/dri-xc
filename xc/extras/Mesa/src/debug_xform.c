@@ -396,7 +396,7 @@ static void ref_transform( GLvector4f *dst,
                            const GLubyte *clipmask,
                            const GLubyte flag )
 {
-   int i;
+   GLuint i;
    GLfloat *s = (GLfloat *)src->start;
    GLfloat (*d)[4] = (GLfloat (*)[4])dst->start;
    const GLfloat *m = mat->m;
@@ -421,7 +421,7 @@ static void ref_norm_transform_rescale( const GLmatrix *mat,
 					const GLubyte mask[],
 					GLvector3f *dest )
 {
-   int i;
+   GLuint i;
    const GLfloat *s = in->start;
    const GLfloat *m = mat->inv;
    GLfloat (*out)[3] = (GLfloat (*)[3])dest->start;
@@ -450,7 +450,7 @@ static void ref_norm_transform_normalize( const GLmatrix *mat,
 					  const GLubyte mask[],
 					  GLvector3f *dest )
 {
-   int i;
+   GLuint i;
    const GLfloat *s = in->start;
    const GLfloat *m = mat->inv;
    GLfloat (*out)[3] = (GLfloat (*)[3])dest->start;
