@@ -635,7 +635,7 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
 #warning "disabled stencil clears"
 #if 0
-   if ( (mask & DD_STENCIL_BIT) && rmesa->state.stencil.hardware ) {
+   if ( (mask & DD_STENCIL_BIT) && rmesa->state.stencil.hwBuffer ) {
       flags |= DRM_RADEON_STENCIL;
       mask &= ~DD_STENCIL_BIT;
    }
