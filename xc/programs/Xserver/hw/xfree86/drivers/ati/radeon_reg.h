@@ -981,6 +981,7 @@
 #       define RADEON_SPECULAR_ENABLE       (1 << 21)
 #       define RADEON_FOG_ENABLE            (1 << 22)
 #       define RADEON_ALPHA_TEST_ENABLE     (1 << 23)
+#       define RADEON_ANTI_ALIAS_MASK       (3 << 24)
 #       define RADEON_ANTI_ALIAS_NONE       (0 << 24)
 #       define RADEON_ANTI_ALIAS_LINE       (1 << 24)
 #       define RADEON_ANTI_ALIAS_POLY       (2 << 24)
