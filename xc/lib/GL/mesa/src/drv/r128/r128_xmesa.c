@@ -203,7 +203,8 @@ GLboolean XMesaMakeCurrent( __DRIcontextPrivate *driContextPriv,
       r128Ctx->new_state = R128_NEW_WINDOW | R128_NEW_CLIP;
 
       if ( !r128Ctx->glCtx->Viewport.Width ) {
-	 gl_Viewport( r128Ctx->glCtx, 0, 0, driDrawPriv->w, driDrawPriv->h );
+	 _mesa_set_viewport(r128Ctx->glCtx, 0, 0,
+                            driDrawPriv->w, driDrawPriv->h);
       }
    } else {
       gl_make_current( 0, 0 );

@@ -122,7 +122,7 @@ static const GLubyte *radeonGetString( GLcontext *ctx, GLenum name )
       /* Append any CPU-specific information.
        */
 #ifdef USE_X86_ASM
-      if ( gl_x86_cpu_features ) {
+      if ( _mesa_x86_cpu_features ) {
 	 strncat( buffer, " x86", 4 );
       }
 #endif

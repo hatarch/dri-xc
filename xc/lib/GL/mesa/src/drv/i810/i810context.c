@@ -329,7 +329,8 @@ GLboolean XMesaMakeCurrent(__DRIcontextPrivate *driContextPriv,
        */
       i810XMesaWindowMoved( i810Ctx );      
       if (!i810Ctx->glCtx->Viewport.Width)
-	 gl_Viewport(i810Ctx->glCtx, 0, 0, driDrawPriv->w, driDrawPriv->h);
+	 _mesa_set_viewport(i810Ctx->glCtx, 0, 0,
+                            driDrawPriv->w, driDrawPriv->h);
    }
    else 
    {

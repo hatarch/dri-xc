@@ -473,7 +473,7 @@ GLboolean XMesaMakeCurrent(__DRIcontextPrivate *driContextPriv,
 				 driDrawPriv->mesaBuffer, driReadPriv->mesaBuffer);
 
 		if (!ffbCtx->glCtx->Viewport.Width)
-			gl_Viewport(ffbCtx->glCtx,
+			_mesa_set_viewport(ffbCtx->glCtx,
 				    0, 0,
 				    driDrawPriv->w, driDrawPriv->h);
 

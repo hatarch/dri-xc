@@ -382,7 +382,7 @@ XMesaMakeCurrent( __DRIcontextPrivate *driContextPriv,
 			driReadPriv->mesaBuffer );
 
       if ( !ctx->Viewport.Width ) {
-	 gl_Viewport( ctx, 0, 0, driDrawPriv->w, driDrawPriv->h );
+	 _mesa_set_viewport( ctx, 0, 0, driDrawPriv->w, driDrawPriv->h );
       }
    } else {
       _mesa_make_current( 0, 0 );

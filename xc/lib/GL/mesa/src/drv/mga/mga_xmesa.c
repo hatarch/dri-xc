@@ -534,7 +534,8 @@ GLboolean XMesaMakeCurrent(__DRIcontextPrivate *driContextPriv,
       }
 
       if (!mgaCtx->glCtx->Viewport.Width)
-	 gl_Viewport(mgaCtx->glCtx, 0, 0, driDrawPriv->w, driDrawPriv->h);
+	 _mesa_set_viewport(mgaCtx->glCtx, 0, 0,
+                            driDrawPriv->w, driDrawPriv->h);
 
    }
    else {

@@ -470,7 +470,7 @@ GLboolean XMesaMakeCurrent(__DRIcontextPrivate *driContextPriv,
       if (c->gl_ctx->Viewport.Width == 0)
 	{
 	  /* initialize viewport to window size */
-	  gl_Viewport (c->gl_ctx, 0, 0, b->width, b->height);
+	  _mesa_set_viewport (c->gl_ctx, 0, 0, b->width, b->height);
 	  c->gl_ctx->Scissor.Width = b->width;
 	  c->gl_ctx->Scissor.Height = b->height;
 	}
