@@ -138,8 +138,7 @@ typedef struct _DMXConsoleInfo {
 struct _DMXInputInfo;
 typedef void (*ProcessInputEventsProc)(struct _DMXInputInfo *);
 
-typedef struct _DMXKeyboardInfo *DMXKeyboardInfoPtr;
-typedef struct _DMXMouseInfo    *DMXMouseInfoPtr;
+typedef struct _DMXLocalInputInfo *DMXLocalInputInfoPtr;
 
 typedef enum {
     DMX_NOSIGIO = 0,
@@ -166,14 +165,14 @@ typedef struct _DMXInputInfo {
     int                     lastX;
     int                     lastY;
 
+                                /* Local input information */
     dmxSigioState           sigioState;
     int                     sigioFdCount;
     int                     sigioFd[DMX_MAX_SIGIO_FDS];
     Bool                    sigioAdded[DMX_MAX_SIGIO_FDS];
-    DMXKeyboardInfoPtr      kbd;
-    DMXMouseInfoPtr         mou;
     int                     vt_switch_pending;
     int                     vt_switched;
+    DMXLocalInputInfoPtr    kbd, mou;
 } DMXInputInfo;
 
 /* Global variables available to all Xserver/hw/dmx routines. */

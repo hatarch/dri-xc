@@ -51,8 +51,57 @@
 #include "lnx-ms.h"
 #include "lnx-ps2.h"
 
+static DMXLocalInputInfoRec DMXLocalDevices[] = {
+    {
+        "kbd",
+        DMX_LOCAL_KEYBOARD,
+        kbdLinuxCreatePrivate,
+        kbdLinuxDestroyPrivate,
+        kbdLinuxInit,
+        kbdLinuxOn,
+        kbdLinuxOff,
+        kbdLinuxVTPreSwitch,
+        kbdLinuxVTPostSwitch,
+        kbdLinuxVTSwitch,
+        NULL, NULL,
+        kbdLinuxRead,
+        kbdLinuxGetMap,
+        kbdLinuxLeds,
+        kbdLinuxBell
+    },
+    {
+        "ms",
+        DMX_LOCAL_MOUSE,
+        msLinuxCreatePrivate,
+        msLinuxDestroyPrivate,
+        msLinuxInit,
+        msLinuxOn,
+        msLinuxOff,
+        msLinuxVTPreSwitch,
+        msLinuxVTPostSwitch,
+        NULL,
+        msLinuxRead,
+        msLinuxGetMap
+    },
+    {
+        "ps2",
+        DMX_LOCAL_MOUSE,
+        ps2LinuxCreatePrivate,
+        ps2LinuxDestroyPrivate,
+        ps2LinuxInit,
+        ps2LinuxOn,
+        ps2LinuxOff,
+        ps2LinuxVTPreSwitch,
+        ps2LinuxVTPostSwitch,
+        NULL,
+        ps2LinuxRead,
+        ps2LinuxGetMap
+    }
+};
 
-static int MouseOnOff(DeviceIntPtr pDevice, int what)
+#define ARRAYSIZE(x) (sizeof(x)/sizeof(x[0]))
+
+static int dmxMouseOnOff(DeviceIntPtr pDevice, int what)
 {
     DevicePtr     pDev      = &pDevice->public;
     DMXInputInfo  *dmxInput = pDev->devicePrivate;
@@ -63,7 +112,7 @@ static int MouseOnOff(DeviceIntPtr pDevice, int what)
     switch (what) {
     case DEVICE_INIT:
         dmxInput->mou->init(pDev);
-        dmxInput->mou->getmap(pDev, map, &nButtons);
+        dmxInput->mou->mGetmap(pDev, map, &nButtons);
         if (!InitPointerDeviceStruct(pDev, map, nButtons,
                                      miPointerGetMotionEvents,
                                      (PtrCtrlProcPtr)NoopDDA,
@@ -124,7 +173,7 @@ static int dmxKeyboardOnOff(DeviceIntPtr pDevice, int what)
     switch (what) {
     case DEVICE_INIT:
         dmxInput->kbd->init(pDev);
-        dmxInput->kbd->getmap(pDev, &keysyms, modmap);
+        dmxInput->kbd->kGetmap(pDev, &keysyms, modmap);
         if (!InitKeyboardDeviceStruct(pDev, &keysyms, modmap,
                                       dmxKeyboardBellProc,
                                       dmxKeyboardKbdCtrlProc))
@@ -196,58 +245,130 @@ static void dmxLocalWakeupHandler(pointer blockData, int result,
     }
 }
 
+static DeviceIntPtr dmxLocalAddKeyboard(DMXInputInfo *dmxInput,
+                                        const char *name)
+{
+    DeviceIntPtr pKeyboard;
+    int          i;
+
+    for (i = 0; i < ARRAYSIZE(DMXLocalDevices); i++) {
+        if (DMXLocalDevices[i].type != DMX_LOCAL_KEYBOARD) continue;
+        if (!strcmp(DMXLocalDevices[i].name, name)
+            && !DMXLocalDevices[i].private) {
+            pKeyboard = AddInputDevice(dmxKeyboardOnOff, TRUE);
+            pKeyboard->public.devicePrivate = dmxInput;
+            RegisterKeyboardDevice(pKeyboard);
+            dmxInput->kbd = &DMXLocalDevices[i];
+            dmxInput->kbd->private = dmxInput->kbd->create_private(pKeyboard);
+            return pKeyboard;
+        }
+    }
+    return NULL;
+}
+
+static DeviceIntPtr dmxLocalAddMouse(DMXInputInfo *dmxInput, const char *name)
+{
+    DeviceIntPtr pPointer;
+    int          i;
+
+    for (i = 0; i < ARRAYSIZE(DMXLocalDevices); i++) {
+        if (DMXLocalDevices[i].type != DMX_LOCAL_MOUSE) continue;
+        if (!strcmp(DMXLocalDevices[i].name, name)
+            && !DMXLocalDevices[i].private) {
+            pPointer = AddInputDevice(dmxMouseOnOff, TRUE);
+            pPointer->public.devicePrivate = dmxInput;
+            RegisterPointerDevice(pPointer);
+            miRegisterPointerDevice(screenInfo.screens[0], pPointer);
+            dmxInput->mou = &DMXLocalDevices[i];
+            dmxInput->mou->private = dmxInput->mou->create_private(pPointer);
+            return pPointer;
+        }
+    }
+    return NULL;
+}
+
 void dmxLocalInitInput(DMXInputInfo *dmxInput)
 {
-    DeviceIntPtr pKeyboard, pPointer;
+    DeviceIntPtr pKeyboard = NULL, pPointer = NULL;
+    const char   *pname = NULL;
+    const char   *kname = NULL;
+    const char   *start;
+    char         *pt, *tmp = NULL;
+    int          i;
+    int          found;
+    int          help = 0;
 
-    pPointer = AddInputDevice(MouseOnOff, TRUE);
-    pKeyboard = AddInputDevice(dmxKeyboardOnOff, TRUE);
-    RegisterPointerDevice(pPointer);
-    RegisterKeyboardDevice(pKeyboard);
-    miRegisterPointerDevice(screenInfo.screens[0], pPointer);
-    mieqInit(&pKeyboard->public, &pPointer->public);
+    dmxLog(dmxDebug, "Parsing %s\n", dmxInput->name);
 
-    dmxInput->kbd                   = malloc(sizeof(*dmxInput->kbd));
-    memset(dmxInput->kbd, 0, sizeof(*dmxInput->kbd));
+    if (dmxInput->name) {
+        tmp = malloc(strlen(dmxInput->name)+1);
+        strcpy(tmp, dmxInput->name);
+        if ((pt = strchr(tmp, ','))) {
+            for (start = ++pt; pt && *pt; start = ++pt) {
+                for (;*pt && *pt != ','; pt++);
+                *pt = '\0';
+                for (found = 0, i = 0; i < ARRAYSIZE(DMXLocalDevices); i++) {
+                    if (!strcmp(DMXLocalDevices[i].name, start)) {
+                        ++found;
+                        switch (DMXLocalDevices[i].type) {
+                        case DMX_LOCAL_MOUSE:    pname = start; break;
+                        case DMX_LOCAL_KEYBOARD: kname = start; break;
+                        default:
+                            dmxLog(dmxWarning,
+                                   "Driver %s has unknown type %d\n",
+                                   start, DMXLocalDevices[i].type);
+                            ++help;
+                            break;
+                        }
+                    }
+                }
+                if (!found) {
+                    dmxLog(dmxWarning,
+                           "Could not find a driver called %s\n", start);
+                    ++help;
+                }
+            }
+        }
+    }
+    if (!pname) {
+        pname = DMX_LOCAL_DEFAULT_POINTER;
+        dmxLog(dmxInfo,
+               "Could not find pointer name: using %s\n", pname);
+        ++help;
+    }
+    if (!kname) {
+        kname = DMX_LOCAL_DEFAULT_KEYBOARD;
+        dmxLog(dmxInfo,
+               "Could not find keyboard name: using %s\n", kname);
+        ++help;
+    }
 
-    dmxInput->kbd->private          = kbdLinuxCreatePrivate(pKeyboard);
-    dmxInput->kbd->destroy_private  = kbdLinuxDestroyPrivate;
-    dmxInput->kbd->init             = kbdLinuxInit;
-    dmxInput->kbd->on               = kbdLinuxOn;
-    dmxInput->kbd->off              = kbdLinuxOff;
-
-    dmxInput->kbd->vt_pre_switch    = kbdLinuxVTPreSwitch;
-    dmxInput->kbd->vt_post_switch   = kbdLinuxVTPostSwitch;
-    dmxInput->kbd->vt_switch        = kbdLinuxVTSwitch;
+    if (help) {
+        dmxLog(dmxInfo, "Available local device drivers:\n");
+        for (i = 0; i < ARRAYSIZE(DMXLocalDevices); i++) {
+            const char *type;
+            switch (DMXLocalDevices[i].type) {
+            case DMX_LOCAL_MOUSE:    type = "pointer";  break;
+            case DMX_LOCAL_KEYBOARD: type = "keyboard"; break;
+            default:                 type = "unknown";  break;
+            }
+            dmxLog(dmxInfo, "   %s (%s)\n", DMXLocalDevices[i].name, type);
+        }
+    }
     
-    dmxInput->kbd->read             = kbdLinuxRead;
-    dmxInput->kbd->getmap           = kbdLinuxGetMap;
-    dmxInput->kbd->leds             = kbdLinuxLeds;
-    dmxInput->kbd->bell             = kbdLinuxBell;
+    pKeyboard = dmxLocalAddKeyboard(dmxInput, kname);
+    pPointer  = dmxLocalAddMouse(dmxInput, pname);
 
-
-    dmxInput->mou                   = malloc(sizeof(*dmxInput->mou));
-    memset(dmxInput->mou, 0, sizeof(*dmxInput->mou));
-    dmxInput->mou->private          = ps2LinuxCreatePrivate(pPointer);
-    dmxInput->mou->destroy_private  = ps2LinuxDestroyPrivate;
-    dmxInput->mou->init             = ps2LinuxInit;
-    dmxInput->mou->on               = ps2LinuxOn;
-    dmxInput->mou->off              = ps2LinuxOff;
-
-    dmxInput->mou->vt_pre_switch    = ps2LinuxVTPreSwitch;
-    dmxInput->mou->vt_post_switch   = ps2LinuxVTPostSwitch;
-
-    dmxInput->mou->read             = ps2LinuxRead;
-    dmxInput->mou->getmap           = ps2LinuxGetMap;
-
-    pKeyboard->public.devicePrivate = dmxInput;
-    pPointer->public.devicePrivate  = dmxInput;
+    
+    mieqInit(&pKeyboard->public, &pPointer->public);
 
     dmxInput->processInputEvents    = dmxLocalProcessInputEvents;
     
-    RegisterBlockAndWakeupHandlers(dmxLocalBlockHandler, dmxLocalWakeupHandler,
+    RegisterBlockAndWakeupHandlers(dmxLocalBlockHandler,
+                                   dmxLocalWakeupHandler,
                                    dmxInput);
 
-    dmxLogInput(dmxInput, "Keyboard: %s; Pointer: %s\n",
-                pKeyboard->name, pPointer->name);
+    dmxLogInput(dmxInput, "Keyboard: %s (%s); Pointer: %s (%s)\n",
+                pKeyboard->name, kname, pPointer->name, pname);
+    if (tmp) free(tmp);         /* After last use of kname, pname */
 }

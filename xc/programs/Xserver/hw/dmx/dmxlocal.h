@@ -35,6 +35,9 @@
 #ifndef _DMXLOCAL_H_
 #define _DMXLOCAL_H_
 
+#define DMX_LOCAL_DEFAULT_KEYBOARD "kbd"
+#define DMX_LOCAL_DEFAULT_POINTER  "ps2"
+
 typedef pointer (*dmxCreatePrivateProcPtr)(DeviceIntPtr);
 typedef void    (*dmxDestroyPrivateProcPtr)(pointer);
 
@@ -63,38 +66,37 @@ typedef void    (*dmxLedsProcPtr)(DevicePtr, int leds);
 typedef void    (*dmxBellProcPtr)(DevicePtr,
                                   int volume, int pitch, int duration);
 
+typedef enum {
+    DMX_LOCAL_KEYBOARD,
+    DMX_LOCAL_MOUSE,
+    DMX_LOCAL_OTHER
+} DMXLocalInputType;
+
+typedef struct _DMXLocalInputInfo {
+    const char               *name;
+    DMXLocalInputType        type;
+    dmxCreatePrivateProcPtr  create_private;
+    dmxDestroyPrivateProcPtr destroy_private;
+    dmxInitProcPtr           init;
+    dmxOnProcPtr             on;
+    dmxOffProcPtr            off;
+    dmxVTPreSwitchProcPtr    vt_pre_switch;
+    dmxVTPostSwitchProcPtr   vt_post_switch;
+    dmxVTSwitchProcPtr       vt_switch;
     
-
-#define DMXLOCAL_COMMON                                        \
-    pointer                  private;                          \
-    dmxCreatePrivateProcPtr  create_private;                   \
-    dmxDestroyPrivateProcPtr destroy_private;                  \
-    dmxInitProcPtr           init;                             \
-    dmxOnProcPtr             on;                               \
-    dmxOffProcPtr            off;                              \
-    dmxVTPreSwitchProcPtr    vt_pre_switch;                    \
-    dmxVTPostSwitchProcPtr   vt_post_switch;                   \
-    dmxVTSwitchProcPtr       vt_switch
-
-typedef struct _DMXKeyboardInfo {
-    DMXLOCAL_COMMON;
-
+    dmxMReadProcPtr          mRead;
+    dmxGetmmapProcPtr        mGetmap;
+    
+    dmxKBReadProcPtr         kRead;
+    dmxGetkbmapProcPtr       kGetmap;
+    dmxLedsProcPtr           leds;
+    dmxBellProcPtr           bell;
+    
+    pointer                  private;
     int                      ledState;
     int                      pitch;
     int                      duration;
-
-    dmxKBReadProcPtr         read;
-    dmxGetkbmapProcPtr       getmap;
-    dmxLedsProcPtr           leds;
-    dmxBellProcPtr           bell;
-} DMXKeyboardInfo;
-
-typedef struct _DMXMouseInfo {
-    DMXLOCAL_COMMON;
-    
-    dmxMReadProcPtr          read;
-    dmxGetmmapProcPtr        getmap;
-} DMXMouseInfo;
+} DMXLocalInputInfoRec;
 
 extern void dmxLocalInitInput(DMXInputInfo *dmxInput);
 

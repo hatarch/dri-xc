@@ -51,13 +51,13 @@ static void dmxSigioHandler(int sig)
 
     for (i = 0, dmxInput = &dmxInputs[0]; i < dmxNumInputs; i++, dmxInput++) {
         if (dmxInput->sigioState == DMX_ACTIVESIGIO) {
-            if (dmxInput->kbd->read)
-                dmxInput->kbd->read(dmxInput->kbd->private,
-                                    dmxEnqueueEvent,
-                                    dmxCheckSpecialKeys,
-                                    dmxInput);
-            if (dmxInput->mou->read)
-                dmxInput->mou->read(dmxInput->mou->private, dmxEnqueueEvent);
+            if (dmxInput->kbd->kRead)
+                dmxInput->kbd->kRead(dmxInput->kbd->private,
+                                     dmxEnqueueEvent,
+                                     dmxCheckSpecialKeys,
+                                     dmxInput);
+            if (dmxInput->mou->mRead)
+                dmxInput->mou->mRead(dmxInput->mou->private, dmxEnqueueEvent);
         }
     }
 }

@@ -79,7 +79,7 @@
 #include "lnx-ms.h"
 
 #define GETPRIV       myPrivate *priv                            \
-                      = ((DMXMouseInfo *)                        \
+                      = ((DMXLocalInputInfoPtr)                  \
                          ((DMXInputInfo *)                       \
                           (pDev->devicePrivate))->mou)->private
 

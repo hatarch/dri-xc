@@ -56,6 +56,16 @@ Button and key press/release events are also passed through.
 A set of dummy core input drivers are used.  These never generate any
 input events.
 .TP 4
+.B local
+The raw keyboard and pointer from the local computer are used.  A
+comma-separated list of driver names can be appended.  For example, to
+select the example Linux keyboard and PS/2 mouse driver use:
+.BR -inputfrom local,kbd,ps2 .
+The following drivers have been implemented for Linux: kbd, ms (a
+two-button Microsoft mouse driver), and ps2 (a PS/2 mouse driver).
+Additional drivers may be implemented in the future.  Appropriate
+defaults will be used if no comma-separated list is provided.
+.TP 4
 .I display-name
 Core input events are taken from the back-end server specified.
 .PP
@@ -75,9 +85,12 @@ specified on the command line.
 X(__miscmansuffix__), Xserver(1)
 .SH AUTHORS
 Kevin E. Martin
-.I <martin@valinux.com>
-and David H. Dawes
-.I <dawes@valinux.com>
+.I <kem@redhat.com>,
+David H. Dawes
+.I <dawes@xfree86.org>,
+and
+Rik Faith
+.I <faith@redhat.com>
 for Lawrence Livermore National Labs.
 .PP
 Portions of

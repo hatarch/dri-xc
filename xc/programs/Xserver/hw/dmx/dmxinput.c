@@ -62,7 +62,8 @@ void InitInput(int argc, char **argv)
         dmxLogInput(dmxInput, "\n");
         if (!strcmp(dmxInput->name, "console")) dmxConsoleInitInput(dmxInput);
         else if (!strcmp(dmxInput->name, "dummy")) dmxDummyInitInput(dmxInput);
-        else if (!strcmp(dmxInput->name, "local")) dmxLocalInitInput(dmxInput);
+        else if (!strncmp(dmxInput->name, "local", 5))
+            dmxLocalInitInput(dmxInput);
         else dmxBackEndInitInput(dmxInput);
     }
 }

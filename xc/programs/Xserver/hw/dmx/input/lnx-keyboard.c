@@ -144,7 +144,7 @@
 #include "lnx-keyboard.h"
 
 #define GETPRIV       myPrivate *priv                            \
-                      = ((DMXKeyboardInfo *)                     \
+                      = ((DMXLocalInputInfoPtr)                  \
                          ((DMXInputInfo *)                       \
                           (pDev->devicePrivate))->kbd)->private
 
