@@ -45,7 +45,7 @@
  * The Original Software is CID font code that was developed by Silicon
  * Graphics, Inc.
  */
-/* $XFree86: xc/lib/font/Type1/fontfcn.c,v 1.9 2001/01/17 19:43:22 dawes Exp $ */
+/* $XFree86: xc/lib/font/Type1/fontfcn.c,v 1.10 2001/04/05 17:42:27 dawes Exp $ */
  
 #ifndef FONTMODULE
 #include <stdio.h>
@@ -61,6 +61,7 @@
 #include "range.h"
 #include "Xdefs.h"
 #endif
+#include "fntfilst.h"
 #include "fontfcn.h"
 
 extern struct segment *Type1Char ( char *env, XYspace S, 

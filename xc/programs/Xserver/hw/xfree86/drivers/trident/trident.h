@@ -21,7 +21,7 @@
  *
  * Authors:  Alan Hourihane, <alanh@fairlite.demon.co.uk>
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/trident.h,v 1.35 2001/01/11 14:42:50 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/trident.h,v 1.38 2001/04/04 12:46:35 alanh Exp $ */
 
 #ifndef _TRIDENT_H_
 #define _TRIDENT_H_
@@ -61,9 +61,6 @@ typedef struct {
     CARD32		IOAddress;
     unsigned long	FbAddress;
     unsigned char *     IOBase;
-#ifdef __alpha__
-    unsigned char *     IOBaseDense;
-#endif
     unsigned char *	FbBase;
     long		FbMapSize;
     Bool		NoAccel;
@@ -109,6 +106,8 @@ typedef struct {
     int			w;
     int			y;
     int                 lcdMode;
+    Bool                lcdActive;
+    Bool                doInit;
 #ifdef READOUT
     Bool                DontSetClock;
 #endif
@@ -143,7 +142,8 @@ typedef struct {
 
 typedef struct {
     CARD8 mode;
-    char* display;
+    int display_x;
+    int display_y;
     int clock;
     int shadow_0;
     int shadow_3;
@@ -254,7 +254,9 @@ typedef enum {
     CYBERBLADEI1D,
     CYBERBLADEAI1,
     CYBERBLADEAI1D,
-    CYBERBLADEE4
+    CYBERBLADEE4,
+    CYBERBLADEXP,
+    CYBERBLADEXPm
 } TRIDENTType;
 
 #define UseMMIO		(pTrident->NoMMIO == FALSE)
@@ -280,7 +282,9 @@ typedef enum {
 			 (pTrident->Chipset == CYBERBLADEI1D)  || \
 			 (pTrident->Chipset == CYBERBLADEAI1)  || \
 			 (pTrident->Chipset == CYBERBLADEAI1D)  || \
-			 (pTrident->Chipset == BLADE3D))
+			 (pTrident->Chipset == BLADE3D) || \
+			 (pTrident->Chipset == CYBERBLADEXP) || \
+			 (pTrident->Chipset == CYBERBLADEXPm))
 
 /*
  * Trident DAC's

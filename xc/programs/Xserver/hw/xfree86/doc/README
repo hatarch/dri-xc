@@ -40,6 +40,9 @@ whether your hardware is supported before upgrading to the 4.x series.
 
 Specific release enhancements can be viewed in the Release Notes.
 
+The XFree86 version numbering system has had some changes as of the 4.0.2
+release.  Information about this can be found in the Versions Document.
+
 Information about binary distributions and the attendant installation
 instructions can be found in the Installation Document.
 
@@ -158,7 +161,7 @@ yourself, send the entire log file with your bug report but not the operating
 system core dump.  Do not edit  the log file as our developers use it to
 reproduce and debug your problem.
 
-     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/README.sgml,v 3.110 2000/12/15 16:11:57 dawes Exp $
+     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/README.sgml,v 3.113 2001/03/16 22:13:19 dawes Exp $
 
 
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/README,v 3.109 2000/12/15 18:14:32 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/README,v 3.111 2001/03/25 05:42:43 tsi Exp $

@@ -1,7 +1,7 @@
 /*
  * Host.def for building Linux/ix86 bindists
  *
- * $XFree86: xc/programs/Xserver/hw/xfree86/etc/bindist/Linux-ix86/host.def,v 1.6 2000/03/17 15:59:46 dawes Exp $
+ * $XFree86: xc/programs/Xserver/hw/xfree86/etc/bindist/Linux-ix86/host.def,v 1.7 2001/03/17 18:41:32 dawes Exp $
  */
 
 #define InstallEmptyHostDef
@@ -15,4 +15,6 @@
 #endif
 
 #define BuildXF86DRI YES
+
+#define ForceNormalLib YES
 

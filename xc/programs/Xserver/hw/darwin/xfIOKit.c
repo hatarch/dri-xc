@@ -8,7 +8,7 @@
  * Significantly rewritten for XFree86 4.0.1 by Torrey Lyons
  *
  **************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/darwin/xfIOKit.c,v 1.2 2001/01/23 21:14:26 herrb Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/darwin/xfIOKit.c,v 1.5 2001/04/02 05:39:36 torrey Exp $ */
 
 #define NDEBUG 1
 
@@ -84,6 +84,18 @@ static void XFIOKitStoreColors(
     kern_assert( kr );
 
     xfree( newColors );
+}
+
+/*
+ * XFIOKitBell
+ * FIXME
+ */
+void XFIOKitBell(
+    int             loud,
+    DeviceIntPtr    pDevice,
+    pointer         ctrl,
+    int             fbclass)
+{
 }
 
 /*
@@ -200,12 +212,23 @@ static void SetupFBandHID(void)
                         &iter );
     kern_assert( kr );
 
+    // find the requested screen
     assert(service = IOIteratorNext(iter));
+    for (i = 0; i < darwinScreenNumber; i++) {
+        service = IOIteratorNext(iter);
+        if (service == 0)
+            FatalError("Could not find the requested screen number %i.\n",
+                       darwinScreenNumber);
+    }
 
     kr = IOServiceOpen( service, mach_task_self(),
                         kIOFBServerConnectType, &dfb.fbService );
     if (kr != KERN_SUCCESS)
-        FatalError("failed to connect as window server!\nMake sure you have quit the Mac OS X window server.\n");
+#ifdef DARWIN_WITH_QUARTZ
+        FatalError("Failed to connect as window server!\nQuit the Mac OS X window server or use the -quartz option.\n");
+#else
+        FatalError("Failed to connect as window server!\nMake sure you have quit the Mac OS X window server.\n");
+#endif
 
     IOObjectRelease( service );
     IOObjectRelease( iter );

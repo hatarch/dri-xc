@@ -3,7 +3,7 @@ XCOMM $Xorg: Imakefile,v 1.3 2000/08/17 19:46:48 cpqbld Exp $
 
 
 
-XCOMM $XFree86: xc/nls/Compose/Imakefile,v 1.14 2001/02/09 00:02:55 dawes Exp $
+XCOMM $XFree86: xc/nls/Compose/Imakefile,v 1.16 2001/03/06 18:03:17 dawes Exp $
 
 #ifndef Win32Architecture
 #ifndef OS2Architecture
@@ -57,10 +57,10 @@ ComposeTarget(koi8-u)
 ComposeTarget(koi8-c)
 ComposeTarget(mk_MK.UTF-8)
 ComposeTarget(mulelao-1)
-ComposeTarget(th_TH)
 ComposeTarget(vi_VN.tcvn)
 ComposeTarget(vi_VN.viscii)
 ComposeTarget(zh)
+ComposeTarget(zh_CN.gbk)
 ComposeTarget(zh_TW)
 ComposeTarget(zh_TW.big5)
 
