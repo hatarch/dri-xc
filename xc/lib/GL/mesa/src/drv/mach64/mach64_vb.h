@@ -32,56 +32,12 @@
 #ifndef __MACH64_VB_H__
 #define __MACH64_VB_H__
 
-#ifdef GLX_DIRECT_RENDERING
+#include "mtypes.h"
+#include "swrast/swrast.h"
+#include "mach64_context.h"
 
 /* premultiply texture coordinates by homogenous coordinate */
 #define MACH64_PREMULT_TEXCOORDS
-
-/* This is endian-specific.  PPC will need to change this.
- */
-typedef struct {
-   GLubyte blue;
-   GLubyte green;
-   GLubyte red;
-   GLubyte alpha;
-} mach64_color_t;
-
-/* The vertex structure.  The final tu1/tv1 values are only used in
- * multitexture modes.
- *
- * NOTE: This is not the Rage Pro vertex format, but we use a D3D-format
- * vertex for all processing, fastpath assembly etc.  Conversion to the
- * Rage Pro setup engine format is done at primitive rendering time, and
- * can have its own assembly optimized versions.
- */
-typedef struct {
-   GLfloat x, y, z;		/* Coordinates in screen space */
-   GLfloat rhw;			/* Reciprocal homogeneous w */
-   mach64_color_t color;	/* Diffuse color */
-   mach64_color_t specular;	/* Specular color (alpha is fog) */
-   GLfloat tu0, tv0;		/* Texture 0 coordinates */
-   GLfloat tu1, tv1;		/* Texture 1 coordinates */
-   GLfloat rhw2;		/* Reciprocal homogeneous w2 */
-} mach64_vertex;
-
-/* The fastpath code still expects a 16-float stride vertex.
- */
-union mach64_vertex_t {
-   mach64_vertex v;
-   GLfloat f[16];
-   CARD32 ui[16];
-};
-
-typedef union mach64_vertex_t mach64Vertex;
-typedef union mach64_vertex_t *mach64VertexPtr;
-
-typedef struct {
-   mach64VertexPtr verts;
-   GLvector1ui clipped_elements;
-   GLint last_vert;
-   void *vert_store;
-   GLuint size;
-} *mach64VertexBufferPtr;
 
 #define MACH64_DRIVER_DATA(vb) ((mach64VertexBufferPtr)((vb)->driver_data))
 
@@ -93,19 +49,30 @@ typedef struct {
 #define MACH64_TEX1_BIT		0x20
 #define MACH64_MAX_SETUPFUNC	0x40
 
-extern void mach64DDSetupInit( void );
+extern void mach64CheckTexSizes( GLcontext *ctx );
+extern void mach64ChooseVertexState( GLcontext *ctx );
 
-extern void mach64DDChooseRasterSetupFunc( GLcontext *ctx );
-extern void mach64PrintSetupFlags( char *msg, GLuint flags );
+extern void mach64BuildVertices( GLcontext *ctx, GLuint start, GLuint count,
+				   GLuint newinputs );
 
-extern void mach64DDCheckPartialRasterSetup( GLcontext *ctx,
-					     struct gl_pipeline_stage *s );
-extern void mach64DDPartialRasterSetup( struct vertex_buffer *VB );
-extern void mach64DDDoRasterSetup( struct vertex_buffer *VB );
+extern void mach64PrintSetupFlags(char *msg, GLuint flags );
 
-extern void mach64DDResizeVB( struct vertex_buffer *VB, GLuint size );
-extern void mach64DDRegisterVB( struct vertex_buffer *VB );
-extern void mach64DDUnregisterVB( struct vertex_buffer *VB );
+extern void mach64InitVB( GLcontext *ctx );
+extern void mach64FreeVB( GLcontext *ctx );
 
-#endif
+extern void mach64_emit_contiguous_verts( GLcontext *ctx,
+					    GLuint start,
+					    GLuint count );
+
+extern void mach64_emit_indexed_verts( GLcontext *ctx,
+					 GLuint start,
+					 GLuint count );
+
+extern void mach64_translate_vertex( GLcontext *ctx,
+				       const mach64Vertex *src,
+				       SWvertex *dst );
+
+extern void mach64_print_vertex( GLcontext *ctx, const mach64Vertex *v );
+
+
 #endif /* __MACH64_VB_H__ */

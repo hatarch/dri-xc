@@ -36,13 +36,12 @@
 
 #include <X11/Xlibint.h>
 
-#include "dri_mesaint.h"
-#include "dri_tmm.h"
+#include "dri_util.h"
 
 #include "xf86drm.h"
 #include "xf86drmMach64.h"
 
-#include "types.h"
+#include "mtypes.h"
 #include "mm.h"
 
 #include "mach64_sarea.h"
@@ -79,10 +78,33 @@ typedef struct mach64_context *mach64ContextPtr;
 #define MACH64_FALLBACK_MULTIDRAW	0x0020
 #define MACH64_FALLBACK_LOGICOP		0x0040
 
+/* Use the templated vertex format:
+ */
+#define TAG(x) mach64##x
+#include "tnl_dd/t_dd_vertex.h"
+#undef TAG
+
 /* Subpixel offsets for window coordinates:
  */
 #define SUBPIXEL_X	(0.0F)
 #define SUBPIXEL_Y	(0.0F)
+
+
+typedef void (*mach64_tri_func)( mach64ContextPtr,
+				   mach64Vertex *,
+				   mach64Vertex *,
+				   mach64Vertex * );
+
+typedef void (*mach64_line_func)( mach64ContextPtr,
+				    mach64Vertex *,
+				    mach64Vertex *,
+				    mach64Vertex * );
+
+typedef void (*mach64_point_func)( mach64ContextPtr,
+				     mach64Vertex *,
+				     mach64Vertex *,
+				     mach64Vertex * );
+
 
 typedef void (*mach64_interp_func)( GLfloat t,
 				    GLfloat *result,
@@ -155,15 +177,11 @@ struct mach64_context {
    struct mach64_texture_object TexObjList[MACH64_NR_TEX_HEAPS];
    memHeap_t *texHeap[MACH64_NR_TEX_HEAPS];
 
-   /* Current rendering state, fallbacks
+   /* Fallback rasterization functions
     */
-   points_func   PointsFunc;
-   line_func     LineFunc;
-   triangle_func TriangleFunc;
-   quad_func     QuadFunc;
-
-   GLint IndirectTriangles;
-   GLint Fallback;
+   mach64_point_func draw_point;
+   mach64_line_func draw_line;
+   mach64_tri_func draw_tri;
 
    /* Fast path
     */
