@@ -526,7 +526,7 @@ static GLuint r200_alpha_combine[][R200_MAX_COMBFUNC] =
       (R200_TXA_ARG_A_DIFFUSE_ALPHA |
        R200_TXA_ARG_B_ZERO |
        R200_TXA_ARG_C_R0_ALPHA |
-       R200_TXC_COMP_ARG_B |
+       R200_TXA_COMP_ARG_B |
        R200_TXA_OP_MADD),
    },
 
@@ -573,7 +573,7 @@ static GLuint r200_alpha_combine[][R200_MAX_COMBFUNC] =
       (R200_TXA_ARG_A_R0_ALPHA |
        R200_TXA_ARG_B_ZERO |
        R200_TXA_ARG_C_R1_ALPHA |
-       R200_TXC_COMP_ARG_B |
+       R200_TXA_COMP_ARG_B |
        R200_TXA_OP_MADD),
    },
 
@@ -620,7 +620,7 @@ static GLuint r200_alpha_combine[][R200_MAX_COMBFUNC] =
       (R200_TXA_ARG_A_R0_ALPHA |
        R200_TXA_ARG_B_ZERO |
        R200_TXA_ARG_C_R2_ALPHA |
-       R200_TXC_COMP_ARG_B |
+       R200_TXA_COMP_ARG_B |
        R200_TXA_OP_MADD),
    }
 };
@@ -672,6 +672,17 @@ static GLuint r200_primary_color[] =
    R200_TXC_ARG_A_DIFFUSE_ALPHA | R200_TXC_COMP_ARG_A
 };
 
+/* GL_ZERO table - indices 0-3
+ * GL_ONE  table - indices 1-4
+ */
+static GLuint r200_zero_color[] =
+{
+   R200_TXC_ARG_A_ZERO,
+   R200_TXC_ARG_A_ZERO | R200_TXC_COMP_ARG_A,
+   R200_TXC_ARG_A_ZERO,
+   R200_TXC_ARG_A_ZERO | R200_TXC_COMP_ARG_A,
+   R200_TXC_ARG_A_ZERO
+};
 
 /* The alpha tables only have GL_SRC_ALPHA and GL_ONE_MINUS_SRC_ALPHA.
  */
@@ -683,24 +694,33 @@ static GLuint r200_register_alpha[][R200_MAX_TEXTURE_UNITS] =
       R200_TXA_ARG_A_R2_ALPHA
    },
    {
-      R200_TXA_ARG_A_R0_ALPHA | R200_TXC_COMP_ARG_A,
-      R200_TXA_ARG_A_R1_ALPHA | R200_TXC_COMP_ARG_A,
-      R200_TXA_ARG_A_R2_ALPHA | R200_TXC_COMP_ARG_A
+      R200_TXA_ARG_A_R0_ALPHA | R200_TXA_COMP_ARG_A,
+      R200_TXA_ARG_A_R1_ALPHA | R200_TXA_COMP_ARG_A,
+      R200_TXA_ARG_A_R2_ALPHA | R200_TXA_COMP_ARG_A
    },
 };
 
 static GLuint r200_tfactor_alpha[] =
 {
    R200_TXA_ARG_A_TFACTOR_ALPHA,
-   R200_TXA_ARG_A_TFACTOR_ALPHA | R200_TXC_COMP_ARG_A
+   R200_TXA_ARG_A_TFACTOR_ALPHA | R200_TXA_COMP_ARG_A
 };
 
 static GLuint r200_primary_alpha[] =
 {
    R200_TXA_ARG_A_DIFFUSE_ALPHA,
-   R200_TXA_ARG_A_DIFFUSE_ALPHA | R200_TXC_COMP_ARG_A
+   R200_TXA_ARG_A_DIFFUSE_ALPHA | R200_TXA_COMP_ARG_A
 };
 
+/* GL_ZERO table - indices 0-1
+ * GL_ONE  table - indices 1-2
+ */
+static GLuint r200_zero_alpha[] =
+{
+   R200_TXA_ARG_A_ZERO,
+   R200_TXA_ARG_A_ZERO | R200_TXA_COMP_ARG_A,
+   R200_TXA_ARG_A_ZERO,
+};
 
 
 /* Extract the arg from slot A, shift it into the correct argument slot
@@ -906,6 +926,9 @@ static GLboolean r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	    numColorArgs = 2;
 	    break;
 	 case GL_INTERPOLATE:
+	 case GL_MODULATE_ADD_ATI:
+	 case GL_MODULATE_SIGNED_ADD_ATI:
+	 case GL_MODULATE_SUBTRACT_ATI:
 	    numColorArgs = 3;
 	    break;
 	 default:
@@ -923,6 +946,9 @@ static GLboolean r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	    numAlphaArgs = 2;
 	    break;
 	 case GL_INTERPOLATE:
+	 case GL_MODULATE_ADD_ATI:
+	 case GL_MODULATE_SIGNED_ADD_ATI:
+	 case GL_MODULATE_SUBTRACT_ATI:
 	    numAlphaArgs = 3;
 	    break;
 	 default:
@@ -952,6 +978,12 @@ static GLboolean r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	       else
 		  color_arg[i] = r200_register_color[op][0];
 	       break;
+	    case GL_ZERO:
+	       color_arg[i] = r200_zero_color[op];
+	       break;
+	    case GL_ONE:
+	       color_arg[i] = r200_zero_color[op+1];
+	       break;
 	    default:
 	       return GL_FALSE;
 	    }
@@ -976,6 +1008,12 @@ static GLboolean r200UpdateTextureEnv( GLcontext *ctx, int unit )
 		  alpha_arg[i] = r200_primary_alpha[op];
 	       else
 		  alpha_arg[i] = r200_register_alpha[op][0];
+	       break;
+	    case GL_ZERO:
+	       alpha_arg[i] = r200_zero_alpha[op];
+	       break;
+	    case GL_ONE:
+	       alpha_arg[i] = r200_zero_alpha[op+1];
 	       break;
 	    default:
 	       return GL_FALSE;
@@ -1042,6 +1080,27 @@ static GLboolean r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	    R200_COLOR_ARG( 0, A );
 	    R200_COLOR_ARG( 1, B );
 	    break;
+
+	 case GL_MODULATE_ADD_ATI:
+	    color_combine = (R200_TXC_OP_MADD);
+	    R200_COLOR_ARG( 0, A );
+	    R200_COLOR_ARG( 1, C );
+	    R200_COLOR_ARG( 2, B );
+	    break;
+	 case GL_MODULATE_SIGNED_ADD_ATI:
+	    color_combine = (R200_TXC_BIAS_ARG_C |	/* new */
+			     R200_TXC_OP_MADD); /* was ADDSIGNED */
+	    R200_COLOR_ARG( 0, A );
+	    R200_COLOR_ARG( 1, C );
+	    R200_COLOR_ARG( 2, B );
+	    break;
+	 case GL_MODULATE_SUBTRACT_ATI:
+	    color_combine = (R200_TXC_NEG_ARG_C |
+			     R200_TXC_OP_MADD);
+	    R200_COLOR_ARG( 0, A );
+	    R200_COLOR_ARG( 1, C );
+	    R200_COLOR_ARG( 2, B );
+	    break;
 	 default:
 	    return GL_FALSE;
 	 }
@@ -1061,23 +1120,23 @@ static GLboolean r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	    break;
 	 case GL_ADD:
 	    alpha_combine = (R200_TXA_ARG_B_ZERO |
-			     R200_TXC_COMP_ARG_B |
+			     R200_TXA_COMP_ARG_B |
 			     R200_TXA_OP_MADD);
 	    R200_ALPHA_ARG( 0, A );
 	    R200_ALPHA_ARG( 1, C );
 	    break;
 	 case GL_ADD_SIGNED:
 	    alpha_combine = (R200_TXA_ARG_B_ZERO |
-			     R200_TXC_COMP_ARG_B |
-			     R200_TXC_BIAS_ARG_C |	/* new */
+			     R200_TXA_COMP_ARG_B |
+			     R200_TXA_BIAS_ARG_C |	/* new */
 			     R200_TXA_OP_MADD); /* was ADDSIGNED */
 	    R200_ALPHA_ARG( 0, A );
 	    R200_ALPHA_ARG( 1, C );
 	    break;
 	 case GL_SUBTRACT:
 	    alpha_combine = (R200_TXA_ARG_B_ZERO |
-			     R200_TXC_COMP_ARG_B |
-			     R200_TXC_NEG_ARG_C |
+			     R200_TXA_COMP_ARG_B |
+			     R200_TXA_NEG_ARG_C |
 			     R200_TXA_OP_MADD);
 	    R200_ALPHA_ARG( 0, A );
 	    R200_ALPHA_ARG( 1, C );
@@ -1087,6 +1146,27 @@ static GLboolean r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	    R200_ALPHA_ARG( 0, B );
 	    R200_ALPHA_ARG( 1, A );
 	    R200_ALPHA_ARG( 2, C );
+	    break;
+
+	 case GL_MODULATE_ADD_ATI:
+	    alpha_combine = (R200_TXA_OP_MADD);
+	    R200_ALPHA_ARG( 0, A );
+	    R200_ALPHA_ARG( 1, C );
+	    R200_ALPHA_ARG( 2, B );
+	    break;
+	 case GL_MODULATE_SIGNED_ADD_ATI:
+	    alpha_combine = (R200_TXA_BIAS_ARG_C |	/* new */
+			     R200_TXA_OP_MADD); /* was ADDSIGNED */
+	    R200_ALPHA_ARG( 0, A );
+	    R200_ALPHA_ARG( 1, C );
+	    R200_ALPHA_ARG( 2, B );
+	    break;
+	 case GL_MODULATE_SUBTRACT_ATI:
+	    alpha_combine = (R200_TXA_NEG_ARG_C |
+			     R200_TXA_OP_MADD);
+	    R200_ALPHA_ARG( 0, A );
+	    R200_ALPHA_ARG( 1, C );
+	    R200_ALPHA_ARG( 2, B );
 	    break;
 	 default:
 	    return GL_FALSE;
