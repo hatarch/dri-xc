@@ -77,6 +77,9 @@ r128CreateScreen( __DRIscreenPrivate *sPriv )
    r128Screen = (r128ScreenPtr) CALLOC( sizeof(*r128Screen) );
    if ( !r128Screen ) return NULL;
 
+   /* parse information in __driConfigOptions */
+   driParseOptionInfo (&r128Screen->optionCache);
+
    /* This is first since which regions we map depends on whether or
     * not we are using a PCI card.
     */
@@ -199,6 +202,9 @@ r128DestroyScreen( __DRIscreenPrivate *sPriv )
    }
    drmUnmapBufs( r128Screen->buffers );
    drmUnmap( (drmAddress)r128Screen->mmio.map, r128Screen->mmio.size );
+
+   /* free all option information */
+   driDestroyOptionInfo (&r128Screen->optionCache);
 
    FREE( r128Screen );
    sPriv->private = NULL;
