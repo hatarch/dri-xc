@@ -166,10 +166,15 @@ static void r200InitExtensions( GLcontext *ctx )
    _mesa_enable_extension( ctx, "GL_ARB_texture_env_add" );
    _mesa_enable_extension( ctx, "GL_ARB_texture_env_combine" );
    _mesa_enable_extension( ctx, "GL_ARB_texture_env_dot3" );
+   _mesa_enable_extension( ctx, "GL_ARB_texture_mirrored_repeat" );
+   _mesa_enable_extension( ctx, "GL_ARB_texture_border_clamp" );
+
+   _mesa_enable_extension( ctx, "GL_ATI_texture_mirror_once" );
 
    _mesa_enable_extension( ctx, "GL_EXT_blend_logic_op" );
    /*_mesa_enable_extension( ctx, "GL_EXT_fog_coord" );*/
    _mesa_enable_extension( ctx, "GL_EXT_stencil_wrap" );
+   _mesa_enable_extension( ctx, "GL_EXT_texture_edge_clamp" );
    _mesa_enable_extension( ctx, "GL_EXT_texture_env_add" );
    _mesa_enable_extension( ctx, "GL_EXT_texture_env_combine" );
    _mesa_enable_extension( ctx, "GL_EXT_texture_env_dot3" );
@@ -184,7 +189,6 @@ static void r200InitExtensions( GLcontext *ctx )
    _mesa_enable_extension( ctx, "GL_MESA_pack_invert" );
    _mesa_enable_extension( ctx, "GL_MESA_ycbcr_texture" );
    _mesa_enable_extension( ctx, "GL_NV_texture_rectangle" );
-
 }
 
 extern const struct gl_pipeline_stage _r200_render_stage;
