@@ -127,7 +127,7 @@ extern i810ContextPtr i810Ctx;
     LOCK_HARDWARE( imesa );						\
     for (_nc = imesa->numClipRects; _nc ; _nc--) {			\
       if (imesa->needClip)						\
-        i810EmitScissorValues(imesa, _nc, 1);
+        i810EmitScissorValues(imesa, _nc-1, 1);
 
 
 
