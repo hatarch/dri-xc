@@ -1113,6 +1113,8 @@ void radeonFinish( GLcontext *ctx )
 	 exit(1);
       }
    }
+   else
+      radeonWaitForIdle( rmesa );
 }
 
 
