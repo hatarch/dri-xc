@@ -64,6 +64,12 @@ static void mga_null_points( GLcontext *ctx, GLuint first, GLuint last )
   (to)[3] = (from)[3];				\
 }
 
+#define MGA_COLOR3(to, from) {			\
+  (to)[0] = (from)[2];				\
+  (to)[1] = (from)[1];				\
+  (to)[2] = (from)[0];				\
+}
+
 
 
 static triangle_func tri_tab[0x10];   
