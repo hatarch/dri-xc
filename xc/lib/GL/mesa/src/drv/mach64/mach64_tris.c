@@ -128,6 +128,18 @@ static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
    GLfloat ooa;
    GLint xx[3], yy[3]; /* 2 fractional bits for hardware */
 
+   if ( MACH64_DEBUG & DEBUG_VERBOSE_MSG ) {
+      fprintf(stderr, "%s:\n", __FUNCTION__);
+      fprintf(stderr,"Vertex 1: x: %.2f, y: %.2f, z: %.2f, w: %.2f\n", 
+	      v0->v.x, v0->v.y, v0->v.z, v0->v.w);
+      fprintf(stderr,"Vertex 2: x: %.2f, y: %.2f, z: %.2f, w: %.2f\n", 
+	      v1->v.x, v1->v.y, v1->v.z, v0->v.w);
+      fprintf(stderr,"Vertex 3: x: %.2f, y: %.2f, z: %.2f, w: %.2f\n", 
+	      v2->v.x, v2->v.y, v2->v.z, v0->v.w);
+      fprintf(stderr,"Vertex 4: x: %.2f, y: %.2f, z: %.2f, w: %.2f\n", 
+	      v3->v.x, v3->v.y, v3->v.z, v3->v.w);
+   }
+
    xx[0] = (GLint)(v0->v.x * 4);
    yy[0] = (GLint)(v0->v.y * 4);
 
@@ -257,6 +269,16 @@ static __inline void mach64_draw_triangle( mach64ContextPtr mmesa,
    GLfloat ooa;
    GLint xx[3], yy[3]; /* 2 fractional bits for hardware */
 
+   if ( MACH64_DEBUG & DEBUG_VERBOSE_MSG ) {
+      fprintf(stderr, "%s:\n", __FUNCTION__);
+      fprintf(stderr,"Vertex 1: x: %.2f, y: %.2f, z: %.2f, w: %.2f\n", 
+	      v0->v.x, v0->v.y, v0->v.z, v0->v.w);
+      fprintf(stderr,"Vertex 2: x: %.2f, y: %.2f, z: %.2f, w: %.2f\n", 
+	      v1->v.x, v1->v.y, v1->v.z, v0->v.w);
+      fprintf(stderr,"Vertex 3: x: %.2f, y: %.2f, z: %.2f, w: %.2f\n", 
+	      v2->v.x, v2->v.y, v2->v.z, v0->v.w);
+   }
+
    xx[0] = (GLint)(v0->v.x * 4);
    yy[0] = (GLint)(v0->v.y * 4);
 
@@ -353,7 +375,7 @@ static __inline void mach64_draw_line( mach64ContextPtr mmesa,
 				     mach64VertexPtr v0,
 				     mach64VertexPtr v1 )
 {
-#if 0
+   float width = 1.0; /* Only support 1 pix lines now */
    GLcontext *ctx = mmesa->glCtx;
    GLint vertsize = mmesa->vertex_size;
 
@@ -365,6 +387,14 @@ static __inline void mach64_draw_line( mach64ContextPtr mmesa,
    GLfloat y0 = v0->v.y;
    GLfloat x1 = v1->v.x;
    GLfloat y1 = v1->v.y;
+
+   if ( MACH64_DEBUG & DEBUG_VERBOSE_MSG ) {
+      fprintf(stderr, "%s:\n", __FUNCTION__);
+      fprintf(stderr,"Vertex 1: x: %.2f, y: %.2f, z: %.2f, w: %.2f\n", 
+	      v0->v.x, v0->v.y, v0->v.z, v0->v.w);
+      fprintf(stderr,"Vertex 2: x: %.2f, y: %.2f, z: %.2f, w: %.2f\n", 
+	      v1->v.x, v1->v.y, v1->v.z, v0->v.w);
+   }
 
    hw = 0.5F * width;
    if (hw > 0.1F && hw < 0.5F) {
@@ -471,7 +501,6 @@ static __inline void mach64_draw_line( mach64ContextPtr mmesa,
    MACH64_WRITE( MACH64_ONE_OVER_AREA_UC, *(GLuint *)&ooa );
 
    UNLOCK_HARDWARE( mmesa );
-#endif
 }
 #endif /* MACH64_USE_DMA */
 
@@ -490,12 +519,18 @@ static __inline void mach64_draw_point( mach64ContextPtr mmesa,
 static __inline void mach64_draw_point( mach64ContextPtr mmesa,
 				      mach64VertexPtr v0 )
 {
-#if 0
+   float sz = 1.0; /* Only support 1 pix points now */
    GLcontext *ctx = mmesa->glCtx;
    GLint vertsize = mmesa->vertex_size;
 
    GLfloat ooa;
    GLint xx[3], yy[3]; /* 2 fractional bits for hardware */
+
+   if ( MACH64_DEBUG & DEBUG_VERBOSE_MSG ) {
+      fprintf(stderr, "%s:\n", __FUNCTION__);
+      fprintf(stderr,"Vertex 1: x: %.2f, y: %.2f, z: %.2f, w: %.2f\n", 
+	      v0->v.x, v0->v.y, v0->v.z, v0->v.w);
+   }
 
    xx[0] = (GLint)((v0->v.x - sz) * 4);
    yy[0] = (GLint)((v0->v.y - sz) * 4);
@@ -571,7 +606,6 @@ static __inline void mach64_draw_point( mach64ContextPtr mmesa,
    MACH64_WRITE( MACH64_ONE_OVER_AREA_UC, *(GLuint *)&ooa );
 
    UNLOCK_HARDWARE( mmesa );
-#endif
 }
 #endif /* MACH64_USE_DMA */
 
@@ -987,7 +1021,7 @@ static void mach64ChooseRenderState(GLcontext *ctx)
 	 tnl->Driver.Render.PrimTabVerts = mach64_render_tab_verts;
 	 tnl->Driver.Render.PrimTabElts = mach64_render_tab_elts;
 	 tnl->Driver.Render.ClippedLine = rast_tab[index].line;
-#if MACH64_USE_DMA
+#if defined(MACH64_USE_DMA)
 	 tnl->Driver.Render.ClippedPolygon = mach64FastRenderClippedPoly;
 #else
 	 tnl->Driver.Render.ClippedPolygon = mach64RenderClippedPoly;
