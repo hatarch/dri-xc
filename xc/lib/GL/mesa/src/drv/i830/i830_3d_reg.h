@@ -227,7 +227,7 @@
 #define TEXBLEND_ARG1			(1<<15)
 #define TEXBLEND_ARG2			(2<<15)
 #define TEXBLEND_ARG3			(3<<15)
-#define TEXBLENDARG_MODIFY_PARMS		(1<<6)
+#define TEXBLENDARG_MODIFY_PARMS	(1<<6)
 #define TEXBLENDARG_REPLICATE_ALPHA 	(1<<5)
 #define TEXBLENDARG_INV_ARG 		(1<<4)
 #define TEXBLENDARG_ONE 		0
@@ -245,9 +245,9 @@
 /* STATE3D_MAP_BLEND_OP, p155 */
 #define STATE3D_MAP_BLEND_OP_CMD(stage)	(CMD_3D|(0x0d<<24)|((stage)<<20))
 #if 0
-#define TEXPIPE_COLOR			0
-#define TEXPIPE_ALPHA			(1<<18)
-#define TEXPIPE_KILL			(2<<18)
+#   define TEXPIPE_COLOR		0
+#   define TEXPIPE_ALPHA		(1<<18)
+#   define TEXPIPE_KILL			(2<<18)
 #endif
 #define ENABLE_TEXOUTPUT_WRT_SEL	(1<<17)
 #define TEXOP_OUTPUT_CURRENT		0

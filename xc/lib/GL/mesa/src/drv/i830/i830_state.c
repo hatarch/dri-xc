@@ -1361,15 +1361,19 @@ static void i830DepthRange( GLcontext *ctx,
 
 void i830PrintDirty( const char *msg, GLuint state )
 {
-   fprintf(stderr, "%s (0x%x): %s%s%s%s%s%s%s\n",
+   fprintf(stderr, "%s (0x%x): %s%s%s%s%s%s%s%s%s%s%s\n",
 	   msg,
 	   (unsigned int) state,
 	   (state & I830_UPLOAD_TEX0)  ? "upload-tex0, " : "",
 	   (state & I830_UPLOAD_TEX1)  ? "upload-tex1, " : "",
+	   (state & I830_UPLOAD_TEX2)  ? "upload-tex2, " : "",
+	   (state & I830_UPLOAD_TEX3)  ? "upload-tex3, " : "",
 	   (state & I830_UPLOAD_CTX)        ? "upload-ctx, " : "",
 	   (state & I830_UPLOAD_BUFFERS)    ? "upload-bufs, " : "",
 	   (state & I830_UPLOAD_TEXBLEND0)  ? "upload-blend0, " : "",
 	   (state & I830_UPLOAD_TEXBLEND1)  ? "upload-blend1, " : "",
+	   (state & I830_UPLOAD_TEXBLEND2)  ? "upload-blend2, " : "",
+	   (state & I830_UPLOAD_TEXBLEND3)  ? "upload-blend3, " : "",
 	   (state & I830_UPLOAD_STIPPLE)  ? "stipple, " : ""
 	   );
 }
@@ -1383,39 +1387,35 @@ void i830EmitHwStateLocked( i830ContextPtr imesa )
    if (I830_DEBUG & DEBUG_STATE)
       i830PrintDirty( __FUNCTION__, imesa->dirty );
 
-   if ((imesa->dirty & I830_UPLOAD_TEX0_IMAGE) && imesa->CurrentTexObj[0])
-      i830UploadTexImagesLocked(imesa, imesa->CurrentTexObj[0]);
-   if ((imesa->dirty & I830_UPLOAD_TEX1_IMAGE) && imesa->CurrentTexObj[1])
-      i830UploadTexImagesLocked(imesa, imesa->CurrentTexObj[1]);
    if (imesa->dirty & I830_UPLOAD_CTX) {
       memcpy( imesa->sarea->ContextState,
 	     imesa->Setup, sizeof(imesa->Setup) );
    }
 
-   for (i = 0; i < I830_TEXTURE_COUNT; i++) {
+   for (i = 0; i < I830_TEX_UNITS; i++) {
+      if ((imesa->dirty & I830_UPLOAD_TEX_N_IMAGE(i)) && imesa->CurrentTexObj[i])
+	 i830UploadTexImagesLocked(imesa, imesa->CurrentTexObj[i]);
+
       if ((imesa->dirty & I830_UPLOAD_TEX_N(i)) && imesa->CurrentTexObj[i]) {
 	 imesa->sarea->dirty |= I830_UPLOAD_TEX_N(i);
-	 memcpy(imesa->sarea->TexState[i],
+	 memcpy(imesa->SareaTexState[i],
 		imesa->CurrentTexObj[i]->Setup,
-		sizeof(imesa->sarea->TexState[i]));
+		sizeof(imesa->CurrentTexObj[i]->Setup));
 	  
-	 imesa->sarea->TexState[i][I830_TEXREG_TM0S3] &= ~TM0S3_LOD_BIAS_MASK;
-	 imesa->sarea->TexState[i][I830_TEXREG_TM0S3] |= imesa->LodBias[i];
+	 imesa->SareaTexState[i][I830_TEXREG_TM0S3] &= ~TM0S3_LOD_BIAS_MASK;
+	 imesa->SareaTexState[i][I830_TEXREG_TM0S3] |= imesa->LodBias[i];
 
 	 /* Update the LRU usage */
 	 if (imesa->CurrentTexObj[i]->base.memBlock)
 	    driUpdateTextureLRU( (driTextureObject *) 
 				 imesa->CurrentTexObj[i] );
       }
-   }
-   /* Need to figure out if texturing state, or enable changed. */
 
-   for (i = 0; i < I830_TEXBLEND_COUNT; i++) {
       if (imesa->dirty & I830_UPLOAD_TEXBLEND_N(i)) {
 	 imesa->sarea->dirty |= I830_UPLOAD_TEXBLEND_N(i);
-	 memcpy(imesa->sarea->TexBlendState[i],imesa->TexBlend[i],
+	 memcpy(imesa->SareaTexBlendState[i],imesa->TexBlend[i],
 		imesa->TexBlendWordsUsed[i] * 4);
-	 imesa->sarea->TexBlendStateWordsUsed[i] =
+	 *(imesa->SareaTexBlendStateWordsUsed[i]) =
 	   imesa->TexBlendWordsUsed[i];
       }
    }
@@ -1473,7 +1473,7 @@ void i830DDInitState( GLcontext *ctx )
    imesa->mask_alpha = GL_FALSE;
 
    /* Zero all texture state */
-   for (i = 0; i < I830_TEXBLEND_COUNT; i++) {
+   for (i = 0; i < I830_TEX_UNITS; i++) {
       for (j = 0; j < I830_TEXBLEND_SIZE; j++) {
 	 imesa->TexBlend[i][j] = 0;
 	 imesa->Init_TexBlend[i][j] = 0;

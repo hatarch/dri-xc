@@ -261,7 +261,7 @@ GLboolean i830CreateContext( const __GLcontextModes *mesaVis,
     */
 
    ctx = imesa->glCtx;
-   ctx->Const.MaxTextureUnits = 2;
+   ctx->Const.MaxTextureUnits = I830_TEX_UNITS;
 
    /* FIXME: driCalcualteMaxTextureLevels assumes that mipmaps are tightly
     * FIXME: packed, but they're not in Intel graphics hardware.
@@ -348,8 +348,21 @@ GLboolean i830CreateContext( const __GLcontextModes *mesaVis,
    imesa->dirty = ~0;
    imesa->upload_cliprects = GL_TRUE;
 
-   imesa->CurrentTexObj[0] = 0;
-   imesa->CurrentTexObj[1] = 0;
+
+   imesa->SareaTexState[0] = imesa->sarea->TexState[0];
+   imesa->SareaTexState[1] = imesa->sarea->TexState[1];
+   imesa->SareaTexState[2] = imesa->sarea->TexState2;
+   imesa->SareaTexState[3] = imesa->sarea->TexState3;
+
+   imesa->SareaTexBlendState[0] = imesa->sarea->TexBlendState[0];
+   imesa->SareaTexBlendState[1] = imesa->sarea->TexBlendState[1];
+   imesa->SareaTexBlendState[2] = imesa->sarea->TexBlendState2;
+   imesa->SareaTexBlendState[3] = imesa->sarea->TexBlendState3;
+
+   imesa->SareaTexBlendStateWordsUsed[0] = &imesa->sarea->TexBlendStateWordsUsed[0];
+   imesa->SareaTexBlendStateWordsUsed[1] = &imesa->sarea->TexBlendStateWordsUsed[1];
+   imesa->SareaTexBlendStateWordsUsed[2] = &imesa->sarea->TexBlendStateWordsUsed2;
+   imesa->SareaTexBlendStateWordsUsed[3] = &imesa->sarea->TexBlendStateWordsUsed3;
 
    imesa->do_irqs = (imesa->i830Screen->irq_active &&
 		     !getenv("I830_NO_IRQS"));
@@ -473,17 +486,8 @@ static void i830XMesaWindowMoved( i830ContextPtr imesa )
 GLboolean i830UnbindContext(__DRIcontextPrivate *driContextPriv)
 {
    i830ContextPtr imesa = (i830ContextPtr) driContextPriv->driverPrivate;
-   if (imesa) {
-      /* Might want to change this so texblend isn't always updated */
-      imesa->dirty |= (I830_UPLOAD_CTX |
-		       I830_UPLOAD_BUFFERS |
-		       I830_UPLOAD_STIPPLE |
-		       I830_UPLOAD_TEXBLEND0 |
-		       I830_UPLOAD_TEXBLEND1);
-
-      if (imesa->CurrentTexObj[0]) imesa->dirty |= I830_UPLOAD_TEX0;
-      if (imesa->CurrentTexObj[1]) imesa->dirty |= I830_UPLOAD_TEX1;
-   }
+   if (imesa) 
+      imesa->dirty = ~0;
    return GL_TRUE;
 }
 
@@ -544,10 +548,10 @@ void i830GetLock( i830ContextPtr imesa, GLuint flags )
 		       I830_UPLOAD_BUFFERS | 
 		       I830_UPLOAD_STIPPLE);
 
-      if(imesa->CurrentTexObj[0]) imesa->dirty |= I830_UPLOAD_TEX0;
-      if(imesa->CurrentTexObj[1]) imesa->dirty |= I830_UPLOAD_TEX1;
-      if(imesa->TexBlendWordsUsed[0]) imesa->dirty |= I830_UPLOAD_TEXBLEND0;
-      if(imesa->TexBlendWordsUsed[1]) imesa->dirty |= I830_UPLOAD_TEXBLEND1;
+      for (i = 0 ; i < I830_TEX_UNITS ; i++) {
+	 if(imesa->CurrentTexObj[i]) imesa->dirty |= I830_UPLOAD_TEX_N(i);
+	 if(imesa->TexBlendWordsUsed[i]) imesa->dirty |= I830_UPLOAD_TEXBLEND_N(i);
+      }
 
       sarea->perf_boxes = imesa->perf_boxes | I830_BOX_LOST_CONTEXT;
       sarea->ctxOwner = me;

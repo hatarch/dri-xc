@@ -53,8 +53,6 @@ typedef struct i830_texture_object_t *i830TextureObjectPtr;
 #define I830_TEX_MAXLEVELS 10
 
 #define I830_CONTEXT(ctx)	((i830ContextPtr)(ctx->DriverCtx))
-#define GET_DISPATCH_AGE(imesa) imesa->sarea->last_dispatch
-#define GET_ENQUEUE_AGE(imesa)	imesa->sarea->last_enqueue
 
 
 typedef void (*i830_tri_func)(i830ContextPtr, i830Vertex *, i830Vertex *,
@@ -71,6 +69,8 @@ typedef void (*i830_point_func)(i830ContextPtr, i830Vertex *);
 #define I830_FALLBACK_STIPPLE		 0x40
 #define I830_FALLBACK_USER		 0x80
 
+#define I830_TEX_UNITS 2
+
 struct i830_context_t 
 {
    GLint refcount;   
@@ -79,14 +79,14 @@ struct i830_context_t
    /*From I830 stuff*/
    int TextureMode;
    GLuint renderindex;
-   GLuint TexBlendWordsUsed[I830_TEXBLEND_COUNT];
-   GLuint TexBlend[I830_TEXBLEND_COUNT][I830_TEXBLEND_SIZE];
-   GLuint Init_TexBlend[I830_TEXBLEND_COUNT][I830_TEXBLEND_SIZE];
-   GLuint Init_TexBlendWordsUsed[I830_TEXBLEND_COUNT];
-   GLuint Init_TexBlendColorPipeNum[I830_TEXBLEND_COUNT];
-   GLuint TexBlendColorPipeNum[I830_TEXBLEND_COUNT];
+   GLuint TexBlendWordsUsed[I830_TEX_UNITS];
+   GLuint TexBlend[I830_TEX_UNITS][I830_TEXBLEND_SIZE];
+   GLuint Init_TexBlend[I830_TEX_UNITS][I830_TEXBLEND_SIZE];
+   GLuint Init_TexBlendWordsUsed[I830_TEX_UNITS];
+   GLuint Init_TexBlendColorPipeNum[I830_TEX_UNITS];
+   GLuint TexBlendColorPipeNum[I830_TEX_UNITS];
    GLuint Init_BufferSetup[I830_DEST_SETUP_SIZE];
-   GLuint LodBias[2];
+   GLuint LodBias[I830_TEX_UNITS];
    
    GLenum palette_format;
    GLuint palette[256];
@@ -123,7 +123,7 @@ struct i830_context_t
    driTexHeap          * texture_heaps[1];
    driTextureObject      swapped;
 
-   struct i830_texture_object_t *CurrentTexObj[2];
+   struct i830_texture_object_t *CurrentTexObj[I830_TEX_UNITS];
 
    /* Rasterization and vertex state:
     */
@@ -173,7 +173,7 @@ struct i830_context_t
    unsigned int lastStamp;
    GLboolean hw_stipple;
 
-   GLenum TexEnvImageFmt[2];
+   GLenum TexEnvImageFmt[I830_TEX_UNITS];
 
    /* State which can't be computed completely on the fly:
     */
@@ -224,16 +224,13 @@ struct i830_context_t
    __DRIscreenPrivate *driScreen;
    i830ScreenPrivate *i830Screen; 
    I830SAREAPtr sarea;
+
+   unsigned int *SareaTexState[I830_TEX_UNITS];
+   unsigned int *SareaTexBlendState[I830_TEX_UNITS];
+   unsigned int *SareaTexBlendStateWordsUsed[I830_TEX_UNITS];
 };
 
 
-#define I830_TEX_UNIT_ENABLED(unit)     (1<<unit)
-#define VALID_I830_TEXTURE_OBJECT(tobj) (tobj)
-
-#define I830_CONTEXT(ctx)   ((i830ContextPtr)(ctx->DriverCtx))
-#define I830_DRIVER_DATA(vb) ((i830VertexBufferPtr)((vb)->driver_data))
-#define GET_DISPATCH_AGE(imesa) imesa->sarea->last_dispatch
-#define GET_ENQUEUE_AGE(imesa)  imesa->sarea->last_enqueue
 
 
 /* Lock the hardware and validate our state.  

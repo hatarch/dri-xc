@@ -63,11 +63,9 @@ void i830DestroyTexObj(i830ContextPtr imesa, i830TextureObjectPtr t)
       if ( t->age > imesa->dirtyAge )
 	  imesa->dirtyAge = t->age;
 
-      for ( i = 0 ; i < imesa->glCtx->Const.MaxTextureUnits ; i++ ) {
-	 if ( t == imesa->CurrentTexObj[ i ] ) {
+      for ( i = 0 ; i < I830_TEX_UNITS ; i++ ) {
+	 if ( t == imesa->CurrentTexObj[ i ] ) 
 	    imesa->CurrentTexObj[ i ] = NULL;
-	    imesa->dirty &= ~(I830_UPLOAD_TEX0 << i);
-	 }
       }
    }
 }
@@ -185,10 +183,10 @@ static void i830UploadTexLevel( i830ContextPtr imesa,
 static void upload_dirty( i830ContextPtr imesa, i830TextureObjectPtr t )
 {
    if (t == imesa->CurrentTexObj[0])
-      imesa->dirty |= I830_UPLOAD_TEX0;
+      I830_STATECHANGE(imesa, I830_UPLOAD_TEX0);
 
    if (t == imesa->CurrentTexObj[1])
-      imesa->dirty |= I830_UPLOAD_TEX1;
+      I830_STATECHANGE(imesa, I830_UPLOAD_TEX1);
 
    if (t == imesa->CurrentTexObj[2])
       I830_STATECHANGE(imesa, I830_UPLOAD_TEX2);
@@ -224,11 +222,9 @@ int i830UploadTexImagesLocked( i830ContextPtr imesa, i830TextureObjectPtr t )
       return GL_TRUE;
    }
    else {
-      if (I830_DEBUG & DEBUG_TEXTURE)      
-	 fprintf(stderr, "Uploading client data to agp %d %d %d\n",
-		 numLevels,
-		 firstImage->IsClientData,
-		 (pitch & 3));
+/*       if (I830_DEBUG & DEBUG_TEXTURE)       */
+	 fprintf(stderr, "Uploading client data to agp, current_unit %d\n",
+		 t->current_unit);
 
       if ( t->base.memBlock == NULL ) {
 	 int heap;
@@ -251,7 +247,7 @@ int i830UploadTexImagesLocked( i830ContextPtr imesa, i830TextureObjectPtr t )
        */
       driUpdateTextureLRU( (driTextureObject *) t );
 
-      if (imesa->dirtyAge >= GET_DISPATCH_AGE(imesa))
+      if (imesa->dirtyAge >= imesa->sarea->last_dispatch)
 	 i830WaitAgeLocked( imesa, imesa->dirtyAge, GL_FALSE );
 
       /* Upload any images that are new */

@@ -84,7 +84,7 @@ static drmBufPtr i830_get_buffer_ioctl( i830ContextPtr imesa )
 
       if (++i > 1000) {
 	 imesa->sarea->perf_boxes |= I830_BOX_WAIT;
-	 i830WaitAgeLocked( imesa, GET_ENQUEUE_AGE(imesa), GL_TRUE );
+	 i830WaitAgeLocked( imesa, imesa->sarea->last_enqueue, GL_TRUE );
 	 i = 0;
       }
    }
@@ -568,7 +568,10 @@ static void i830WaitIrq( i830ContextPtr imesa, int seq )
 
    iw.irq_seq = seq;
 	 
-   ret = drmCommandWrite( imesa->driFd, DRM_I830_IRQ_WAIT, &iw, sizeof(iw) );
+   do {
+      ret = drmCommandWrite( imesa->driFd, DRM_I830_IRQ_WAIT, &iw, sizeof(iw) );
+   } while (ret == -EAGAIN || ret == -EINTR);
+
    if ( ret ) {
       fprintf( stderr, "%s: drmI830IrqWait: %d\n", __FUNCTION__, ret );
       exit(1);
@@ -582,7 +585,7 @@ void i830WaitAgeLocked( i830ContextPtr imesa, int age, GLboolean unlock )
 
    drmCommandNone(imesa->driFd, DRM_I830_GETAGE);
 
-   while (GET_DISPATCH_AGE(imesa) < age) {
+   while (imesa->sarea->last_dispatch < age) {
       if (imesa->do_irqs) {
 	 imesa->lastIrqSeq = i830EmitIrqLocked( imesa );
 	 if (unlock) UNLOCK_HARDWARE( imesa );  
@@ -600,13 +603,13 @@ void i830WaitAgeLocked( i830ContextPtr imesa, int age, GLboolean unlock )
 
 void i830WaitForIdleLocked( i830ContextPtr imesa )
 {   
-   if (GET_ENQUEUE_AGE(imesa) > imesa->lastIdleAge) {
-      imesa->lastIdleAge = GET_ENQUEUE_AGE(imesa);
+   if (imesa->sarea->last_enqueue > imesa->lastIdleAge) {
+      imesa->lastIdleAge = imesa->sarea->last_enqueue;
 
       /* Use an irq to wait for dma idle (hopefully the bulk of the
        * waiting):
        */
-      i830WaitAgeLocked( imesa, GET_ENQUEUE_AGE(imesa), GL_FALSE );
+      i830WaitAgeLocked( imesa, imesa->lastIdleAge, GL_FALSE );
       
       /* Flush pixel caches, etc
        */
@@ -621,7 +624,7 @@ void i830WaitForIdleLocked( i830ContextPtr imesa )
 static void i830WaitForFrameCompletionLocked( i830ContextPtr imesa )
 {
    GLint tmp = imesa->lastSwap;
-   imesa->lastSwap = GET_ENQUEUE_AGE(imesa)-1;
+   imesa->lastSwap = imesa->sarea->last_enqueue-1;
    i830WaitAgeLocked( imesa, tmp, GL_TRUE );
    if (0) fprintf(stderr, ">>> %d\n", imesa->lastSwap);
 }
@@ -708,12 +711,12 @@ void i830PageFlip( const __DRIdrawablePrivate *dPriv )
       exit(1);
    }
 
-   tmp = GET_ENQUEUE_AGE(imesa);
+   tmp = imesa->sarea->last_enqueue;
    UNLOCK_HARDWARE( imesa );
 
    /* multiarb will suck the life out of the server without this throttle:
     */
-   if (GET_DISPATCH_AGE(imesa) < imesa->lastSwap) {
+   if (imesa->sarea->last_dispatch < imesa->lastSwap) {
       i830WaitAge(imesa, imesa->lastSwap);
    }
 

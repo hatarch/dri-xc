@@ -62,7 +62,7 @@ static GLboolean i830SetTexImages( i830ContextPtr imesa,
    GLuint total_height, pitch, i, textureFormat;
    i830TextureObjectPtr t = (i830TextureObjectPtr) tObj->DriverData;
    const struct gl_texture_image *baseImage = tObj->Image[tObj->BaseLevel];
-   GLint firstLevel, lastLevel, numLevels, ret;
+   GLint firstLevel, lastLevel, numLevels, ret = 0;
 
    switch( baseImage->TexFormat->MesaFormat ) {
    case MESA_FORMAT_L8:
@@ -194,11 +194,13 @@ static GLboolean i830SetTexImages( i830ContextPtr imesa,
    t->Setup[I830_TEXREG_TM0S3] &= ~TM0S3_MAX_MIP_MASK;
    t->Setup[I830_TEXREG_TM0S3] &= ~TM0S3_MIN_MIP_MASK;
    t->Setup[I830_TEXREG_TM0S3] |= ((numLevels - 1)*4) << TM0S3_MIN_MIP_SHIFT;
-   t->dirty = I830_UPLOAD_TEX0 | I830_UPLOAD_TEX1;
+   t->dirty = I830_UPLOAD_TEX0 | I830_UPLOAD_TEX1 | I830_UPLOAD_TEX2 | I830_UPLOAD_TEX3;
 
+#if 1
    LOCK_HARDWARE( imesa );
    ret = i830UploadTexImagesLocked( imesa, t );
    UNLOCK_HARDWARE( imesa );
+#endif
 
    return ret;
 }
@@ -217,24 +219,24 @@ static __inline__ GLuint GetTexelOp(GLint unit)
    }
 }
 
-static void i830SetBlend_GL1_2(i830ContextPtr imesa, int curTex, 
+static void i830SetBlend_GL1_2(i830ContextPtr imesa, int unit, 
 			       GLenum envMode, GLenum format)
 {
-   GLuint texel_op = GetTexelOp(curTex);
+   GLuint texel_op = GetTexelOp(unit);
 
    if(I830_DEBUG&DEBUG_TEXTURE)
      fprintf(stderr, "%s %s %s unit (%d) texel_op(0x%x)\n",
 	     __FUNCTION__,
 	     _mesa_lookup_enum_by_nr(format),
 	     _mesa_lookup_enum_by_nr(envMode),
-	     curTex,
+	     unit,
 	     texel_op);
 
    switch(envMode) {
    case GL_REPLACE:
       switch(format) {
       case GL_ALPHA:
-	 imesa->TexBlend[curTex][0] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][0] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
@@ -242,30 +244,30 @@ static void i830SetBlend_GL1_2(i830ContextPtr imesa, int curTex,
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_ARG1);
-	 imesa->TexBlend[curTex][1] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][1] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_ARG1);
-	 imesa->TexBlend[curTex][2] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][2] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlend[curTex][3] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][3] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       texel_op);
-	 imesa->TexBlendColorPipeNum[curTex] = 0;
-	 imesa->TexBlendWordsUsed[curTex] = 4;
+	 imesa->TexBlendColorPipeNum[unit] = 0;
+	 imesa->TexBlendWordsUsed[unit] = 4;
 	 break;
       case GL_LUMINANCE:
       case GL_RGB:
       case GL_YCBCR_MESA:
-	 imesa->TexBlend[curTex][0] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][0] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
@@ -273,31 +275,31 @@ static void i830SetBlend_GL1_2(i830ContextPtr imesa, int curTex,
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_ARG1);
-	 imesa->TexBlend[curTex][1] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][1] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_ARG1);
-	 imesa->TexBlend[curTex][2] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][2] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       texel_op);
-	 imesa->TexBlend[curTex][3] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][3] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlendColorPipeNum[curTex] = 0;
-	 imesa->TexBlendWordsUsed[curTex] = 4;
+	 imesa->TexBlendColorPipeNum[unit] = 0;
+	 imesa->TexBlendWordsUsed[unit] = 4;
 	 break;
 
       case GL_INTENSITY:
       case GL_LUMINANCE_ALPHA:
       case GL_RGBA:
-	 imesa->TexBlend[curTex][0] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][0] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
@@ -305,29 +307,29 @@ static void i830SetBlend_GL1_2(i830ContextPtr imesa, int curTex,
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_ARG1);
-	 imesa->TexBlend[curTex][1] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][1] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_ARG1);
-	 imesa->TexBlend[curTex][2] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][2] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       texel_op);
-	 imesa->TexBlend[curTex][3] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][3] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       texel_op);
-	 imesa->TexBlendColorPipeNum[curTex] = 0;
-	 imesa->TexBlendWordsUsed[curTex] = 4;
+	 imesa->TexBlendColorPipeNum[unit] = 0;
+	 imesa->TexBlendWordsUsed[unit] = 4;
 	 break;
       default:
 	 /* Always set to passthru if something is funny */
-	 imesa->TexBlend[curTex][0] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][0] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
@@ -335,25 +337,25 @@ static void i830SetBlend_GL1_2(i830ContextPtr imesa, int curTex,
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_ARG1);
-	 imesa->TexBlend[curTex][1] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][1] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_ARG1);
-	 imesa->TexBlend[curTex][2] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][2] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlend[curTex][3] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][3] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlendColorPipeNum[curTex] = 0;
-	 imesa->TexBlendWordsUsed[curTex] = 4;
+	 imesa->TexBlendColorPipeNum[unit] = 0;
+	 imesa->TexBlendWordsUsed[unit] = 4;
 	 break;
       }
       break;
@@ -361,7 +363,7 @@ static void i830SetBlend_GL1_2(i830ContextPtr imesa, int curTex,
    case GL_MODULATE:
       switch(format) {
       case GL_ALPHA:
-	 imesa->TexBlend[curTex][0] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][0] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
@@ -369,36 +371,36 @@ static void i830SetBlend_GL1_2(i830ContextPtr imesa, int curTex,
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_ARG1);
-	 imesa->TexBlend[curTex][1] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][1] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_MODULATE);
-	 imesa->TexBlend[curTex][2] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][2] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlend[curTex][3] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][3] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       texel_op);
-	 imesa->TexBlend[curTex][4] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][4] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       TEXBLEND_ARG2 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlendColorPipeNum[curTex] = 0;
-	 imesa->TexBlendWordsUsed[curTex] = 5;
+	 imesa->TexBlendColorPipeNum[unit] = 0;
+	 imesa->TexBlendWordsUsed[unit] = 5;
 	 break;
 
       case GL_LUMINANCE:
       case GL_RGB:
       case GL_YCBCR_MESA:
-	 imesa->TexBlend[curTex][0] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][0] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
@@ -406,36 +408,36 @@ static void i830SetBlend_GL1_2(i830ContextPtr imesa, int curTex,
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_MODULATE);
-	 imesa->TexBlend[curTex][1] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][1] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_ARG1);
-	 imesa->TexBlend[curTex][2] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][2] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       texel_op);
-	 imesa->TexBlend[curTex][3] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][3] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       TEXBLEND_ARG2 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlend[curTex][4] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][4] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlendColorPipeNum[curTex] = 0;
-	 imesa->TexBlendWordsUsed[curTex] = 5;
+	 imesa->TexBlendColorPipeNum[unit] = 0;
+	 imesa->TexBlendWordsUsed[unit] = 5;
 	 break;
 
       case GL_INTENSITY:
       case GL_LUMINANCE_ALPHA:
       case GL_RGBA:
-	 imesa->TexBlend[curTex][0] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][0] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
@@ -443,39 +445,39 @@ static void i830SetBlend_GL1_2(i830ContextPtr imesa, int curTex,
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_MODULATE);
-	 imesa->TexBlend[curTex][1] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][1] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_MODULATE);
-	 imesa->TexBlend[curTex][2] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][2] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       texel_op);
-	 imesa->TexBlend[curTex][3] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][3] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       TEXBLEND_ARG2 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlend[curTex][4] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][4] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       texel_op);
-	 imesa->TexBlend[curTex][5] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][5] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       TEXBLEND_ARG2 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlendColorPipeNum[curTex] = 0;
-	 imesa->TexBlendWordsUsed[curTex] = 6;
+	 imesa->TexBlendColorPipeNum[unit] = 0;
+	 imesa->TexBlendWordsUsed[unit] = 6;
 	 break;
       default:
 	 /* Always set to passthru if something is funny */
-	 imesa->TexBlend[curTex][0] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][0] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
@@ -483,25 +485,25 @@ static void i830SetBlend_GL1_2(i830ContextPtr imesa, int curTex,
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_ARG1);
-	 imesa->TexBlend[curTex][1] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][1] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_ARG1);
-	 imesa->TexBlend[curTex][2] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][2] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlend[curTex][3] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][3] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlendColorPipeNum[curTex] = 0;
-	 imesa->TexBlendWordsUsed[curTex] = 4;
+	 imesa->TexBlendColorPipeNum[unit] = 0;
+	 imesa->TexBlendWordsUsed[unit] = 4;
 	 break;
       }
       break;
@@ -510,7 +512,7 @@ static void i830SetBlend_GL1_2(i830ContextPtr imesa, int curTex,
       switch(format) {
       case GL_RGB:
       case GL_YCBCR_MESA:
-	 imesa->TexBlend[curTex][0] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][0] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
@@ -518,29 +520,29 @@ static void i830SetBlend_GL1_2(i830ContextPtr imesa, int curTex,
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_ARG1);
-	 imesa->TexBlend[curTex][1] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][1] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_ARG1);
-	 imesa->TexBlend[curTex][2] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][2] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       texel_op);
-	 imesa->TexBlend[curTex][3] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][3] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlendColorPipeNum[curTex] = 0;
-	 imesa->TexBlendWordsUsed[curTex] = 4;
+	 imesa->TexBlendColorPipeNum[unit] = 0;
+	 imesa->TexBlendWordsUsed[unit] = 4;
 	 break;
 
       case GL_RGBA:
-	 imesa->TexBlend[curTex][0] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][0] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
@@ -548,40 +550,40 @@ static void i830SetBlend_GL1_2(i830ContextPtr imesa, int curTex,
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_BLEND);
-	 imesa->TexBlend[curTex][1] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][1] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_ARG1);
-	 imesa->TexBlend[curTex][2] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][2] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       TEXBLEND_ARG0 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_REPLICATE_ALPHA |
 				       texel_op);
-	 imesa->TexBlend[curTex][3] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][3] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       texel_op);
-	 imesa->TexBlend[curTex][4] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][4] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       TEXBLEND_ARG2 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlend[curTex][5] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][5] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlendColorPipeNum[curTex] = 0;
-	 imesa->TexBlendWordsUsed[curTex] = 6;
+	 imesa->TexBlendColorPipeNum[unit] = 0;
+	 imesa->TexBlendWordsUsed[unit] = 6;
 	 break;
       default:
 	 /* Always set to passthru if something is funny */
-	 imesa->TexBlend[curTex][0] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][0] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
@@ -589,25 +591,25 @@ static void i830SetBlend_GL1_2(i830ContextPtr imesa, int curTex,
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_ARG1);
-	 imesa->TexBlend[curTex][1] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][1] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_ARG1);
-	 imesa->TexBlend[curTex][2] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][2] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlend[curTex][3] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][3] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlendColorPipeNum[curTex] = 0;
-	 imesa->TexBlendWordsUsed[curTex] = 4;
+	 imesa->TexBlendColorPipeNum[unit] = 0;
+	 imesa->TexBlendWordsUsed[unit] = 4;
 	 break;
       }
       break;
@@ -615,7 +617,7 @@ static void i830SetBlend_GL1_2(i830ContextPtr imesa, int curTex,
    case GL_BLEND:
       switch(format) {
       case GL_ALPHA:
-	 imesa->TexBlend[curTex][0] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][0] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
@@ -623,36 +625,36 @@ static void i830SetBlend_GL1_2(i830ContextPtr imesa, int curTex,
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_ARG1);
-	 imesa->TexBlend[curTex][1] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][1] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_MODULATE);
-	 imesa->TexBlend[curTex][2] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][2] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlend[curTex][3] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][3] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       texel_op);
-	 imesa->TexBlend[curTex][4] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][4] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       TEXBLEND_ARG2 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlendColorPipeNum[curTex] = 0;
-	 imesa->TexBlendWordsUsed[curTex] = 5;
+	 imesa->TexBlendColorPipeNum[unit] = 0;
+	 imesa->TexBlendWordsUsed[unit] = 5;
 	 break;
 
       case GL_LUMINANCE:
       case GL_RGB:
       case GL_YCBCR_MESA:
-	 imesa->TexBlend[curTex][0] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][0] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
@@ -660,39 +662,39 @@ static void i830SetBlend_GL1_2(i830ContextPtr imesa, int curTex,
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_BLEND);
-	 imesa->TexBlend[curTex][1] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][1] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_ARG1);
-	 imesa->TexBlend[curTex][2] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][2] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       TEXBLEND_ARG0 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       texel_op);
-	 imesa->TexBlend[curTex][3] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][3] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_FACTOR_N);
-	 imesa->TexBlend[curTex][4] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][4] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       TEXBLEND_ARG2 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlend[curTex][5] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][5] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlendColorPipeNum[curTex] = 0;
-	 imesa->TexBlendWordsUsed[curTex] = 6;
+	 imesa->TexBlendColorPipeNum[unit] = 0;
+	 imesa->TexBlendWordsUsed[unit] = 6;
 	 break;
 
       case GL_INTENSITY:
-	 imesa->TexBlend[curTex][0] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][0] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
@@ -700,50 +702,50 @@ static void i830SetBlend_GL1_2(i830ContextPtr imesa, int curTex,
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_BLEND);
-	 imesa->TexBlend[curTex][1] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][1] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_BLEND);
-	 imesa->TexBlend[curTex][2] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][2] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       TEXBLEND_ARG0 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       texel_op);
-	 imesa->TexBlend[curTex][3] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][3] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_FACTOR_N);
-	 imesa->TexBlend[curTex][4] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][4] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       TEXBLEND_ARG2 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlend[curTex][5] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][5] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       TEXBLEND_ARG0 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       texel_op);
-	 imesa->TexBlend[curTex][6] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][6] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_FACTOR_N);
-	 imesa->TexBlend[curTex][7] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][7] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       TEXBLEND_ARG2 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlendColorPipeNum[curTex] = 0;
-	 imesa->TexBlendWordsUsed[curTex] = 8;
+	 imesa->TexBlendColorPipeNum[unit] = 0;
+	 imesa->TexBlendWordsUsed[unit] = 8;
 	 break;
 
       case GL_LUMINANCE_ALPHA:
       case GL_RGBA:
-	 imesa->TexBlend[curTex][0] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][0] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
@@ -751,44 +753,44 @@ static void i830SetBlend_GL1_2(i830ContextPtr imesa, int curTex,
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_BLEND);
-	 imesa->TexBlend[curTex][1] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][1] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_MODULATE);
-	 imesa->TexBlend[curTex][2] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][2] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       TEXBLEND_ARG0 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       texel_op);
-	 imesa->TexBlend[curTex][3] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][3] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_FACTOR_N);
-	 imesa->TexBlend[curTex][4] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][4] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       TEXBLEND_ARG2 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlend[curTex][5] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][5] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       texel_op);
-	 imesa->TexBlend[curTex][6] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][6] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       TEXBLEND_ARG2 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlendColorPipeNum[curTex] = 0;
-	 imesa->TexBlendWordsUsed[curTex] = 7;
+	 imesa->TexBlendColorPipeNum[unit] = 0;
+	 imesa->TexBlendWordsUsed[unit] = 7;
 	 break;
       default:
 	 /* Always set to passthru if something is funny */
-	 imesa->TexBlend[curTex][0] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][0] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
@@ -796,25 +798,25 @@ static void i830SetBlend_GL1_2(i830ContextPtr imesa, int curTex,
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_ARG1);
-	 imesa->TexBlend[curTex][1] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][1] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_ARG1);
-	 imesa->TexBlend[curTex][2] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][2] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlend[curTex][3] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][3] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlendColorPipeNum[curTex] = 0;
-	 imesa->TexBlendWordsUsed[curTex] = 4;
+	 imesa->TexBlendColorPipeNum[unit] = 0;
+	 imesa->TexBlendWordsUsed[unit] = 4;
 	 break;
       }
       break;
@@ -822,7 +824,7 @@ static void i830SetBlend_GL1_2(i830ContextPtr imesa, int curTex,
    case GL_ADD:
       switch(format) {
       case GL_ALPHA:
-	 imesa->TexBlend[curTex][0] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][0] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
@@ -830,35 +832,35 @@ static void i830SetBlend_GL1_2(i830ContextPtr imesa, int curTex,
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_ARG1);
-	 imesa->TexBlend[curTex][1] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][1] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_MODULATE);
-	 imesa->TexBlend[curTex][2] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][2] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlend[curTex][3] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][3] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       texel_op);
-	 imesa->TexBlend[curTex][4] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][4] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       TEXBLEND_ARG2 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlendColorPipeNum[curTex] = 0;
-	 imesa->TexBlendWordsUsed[curTex] = 5;
+	 imesa->TexBlendColorPipeNum[unit] = 0;
+	 imesa->TexBlendWordsUsed[unit] = 5;
 	 break;
       case GL_LUMINANCE:
       case GL_RGB:
       case GL_YCBCR_MESA:
-	 imesa->TexBlend[curTex][0] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][0] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
@@ -866,34 +868,34 @@ static void i830SetBlend_GL1_2(i830ContextPtr imesa, int curTex,
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_ADD);
-	 imesa->TexBlend[curTex][1] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][1] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_ARG1);
-	 imesa->TexBlend[curTex][2] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][2] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       texel_op);
-	 imesa->TexBlend[curTex][3] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][3] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       TEXBLEND_ARG2 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlend[curTex][4] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][4] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlendColorPipeNum[curTex] = 0;
-	 imesa->TexBlendWordsUsed[curTex] = 5;
+	 imesa->TexBlendColorPipeNum[unit] = 0;
+	 imesa->TexBlendWordsUsed[unit] = 5;
 	 break;
 
       case GL_INTENSITY:
-	 imesa->TexBlend[curTex][0] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][0] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
@@ -901,40 +903,40 @@ static void i830SetBlend_GL1_2(i830ContextPtr imesa, int curTex,
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_ADD);
-	 imesa->TexBlend[curTex][1] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][1] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_ADD);
-	 imesa->TexBlend[curTex][2] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][2] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       texel_op);
-	 imesa->TexBlend[curTex][3] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][3] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       TEXBLEND_ARG2 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlend[curTex][4] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][4] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       texel_op);
-	 imesa->TexBlend[curTex][5] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][5] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       TEXBLEND_ARG2 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlendColorPipeNum[curTex] = 0;
-	 imesa->TexBlendWordsUsed[curTex] = 6;
+	 imesa->TexBlendColorPipeNum[unit] = 0;
+	 imesa->TexBlendWordsUsed[unit] = 6;
 	 break;
 
       case GL_LUMINANCE_ALPHA:
       case GL_RGBA:
-	 imesa->TexBlend[curTex][0] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][0] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
@@ -942,39 +944,39 @@ static void i830SetBlend_GL1_2(i830ContextPtr imesa, int curTex,
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_ADD);
-	 imesa->TexBlend[curTex][1] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][1] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_MODULATE);
-	 imesa->TexBlend[curTex][2] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][2] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       texel_op);
-	 imesa->TexBlend[curTex][3] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][3] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       TEXBLEND_ARG2 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlend[curTex][4] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][4] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       texel_op);
-	 imesa->TexBlend[curTex][5] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][5] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       TEXBLEND_ARG2 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlendColorPipeNum[curTex] = 0;
-	 imesa->TexBlendWordsUsed[curTex] = 6;
+	 imesa->TexBlendColorPipeNum[unit] = 0;
+	 imesa->TexBlendWordsUsed[unit] = 6;
 	 break;
       default:
 	 /* Always set to passthru if something is funny */
-	 imesa->TexBlend[curTex][0] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][0] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
@@ -982,31 +984,31 @@ static void i830SetBlend_GL1_2(i830ContextPtr imesa, int curTex,
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_ARG1);
-	 imesa->TexBlend[curTex][1] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][1] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_ARG1);
-	 imesa->TexBlend[curTex][2] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][2] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlend[curTex][3] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][3] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlendColorPipeNum[curTex] = 0;
-	 imesa->TexBlendWordsUsed[curTex] = 4;
+	 imesa->TexBlendColorPipeNum[unit] = 0;
+	 imesa->TexBlendWordsUsed[unit] = 4;
 	 break;
       }
       break;
    default:
 	 /* Always set to passthru if something is funny */
-	 imesa->TexBlend[curTex][0] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][0] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
@@ -1014,25 +1016,25 @@ static void i830SetBlend_GL1_2(i830ContextPtr imesa, int curTex,
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_ARG1);
-	 imesa->TexBlend[curTex][1] = (STATE3D_MAP_BLEND_OP_CMD(curTex) |
+	 imesa->TexBlend[unit][1] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       ENABLE_TEXOUTPUT_WRT_SEL |
 				       TEXOP_OUTPUT_CURRENT |
 				       TEXOP_SCALE_1X |
 				       TEXOP_MODIFY_PARMS |
 				       TEXBLENDOP_ARG1);
-	 imesa->TexBlend[curTex][2] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][2] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_COLOR |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlend[curTex][3] = (STATE3D_MAP_BLEND_ARG_CMD(curTex) |
+	 imesa->TexBlend[unit][3] = (STATE3D_MAP_BLEND_ARG_CMD(unit) |
 				       TEXPIPE_ALPHA |
 				       TEXBLEND_ARG1 |
 				       TEXBLENDARG_MODIFY_PARMS |
 				       TEXBLENDARG_CURRENT);
-	 imesa->TexBlendColorPipeNum[curTex] = 0;
-	 imesa->TexBlendWordsUsed[curTex] = 4;
+	 imesa->TexBlendColorPipeNum[unit] = 0;
+	 imesa->TexBlendWordsUsed[unit] = 4;
 	 break;
    }
 
@@ -1333,7 +1335,7 @@ static void i830UpdateTexEnv( GLcontext *ctx, GLuint unit )
  */
 static void i830TexSetUnit( i830TextureObjectPtr t, GLuint unit )
 {
-   if(I830_DEBUG&DEBUG_TEXTURE)
+/*    if(I830_DEBUG&DEBUG_TEXTURE) */
       fprintf(stderr, "%s unit(%d)\n", __FUNCTION__, unit);
    
    t->Setup[I830_TEXREG_TM0LI] = (STATE3D_LOAD_STATE_IMMEDIATE_2 | 
@@ -1474,7 +1476,6 @@ static GLboolean disable_tex0( GLcontext *ctx )
    }
 
    imesa->TexEnvImageFmt[unit] = 0;
-   imesa->dirty &= ~(I830_UPLOAD_TEX_N(unit));
    
    imesa->TexBlend[unit][0] = (STATE3D_MAP_BLEND_OP_CMD(unit) |
 			       TEXPIPE_COLOR |

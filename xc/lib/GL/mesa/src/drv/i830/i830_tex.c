@@ -320,7 +320,7 @@ static void i830TexParameter( GLcontext *ctx, GLenum target,
    }
 
    if (t == imesa->CurrentTexObj[unit]) {
-      I830_STATECHANGE( imesa, I830_UPLOAD_TEX0 );
+      I830_STATECHANGE( imesa, I830_UPLOAD_TEX_N(unit) );
    }
 }
 

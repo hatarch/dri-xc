@@ -303,37 +303,30 @@ void i830EmitHwStateLockedDebug( i830ContextPtr imesa )
 {
    int i;
 
-   if ((imesa->dirty & I830_UPLOAD_TEX0_IMAGE) && imesa->CurrentTexObj[0]) {
-      i830UploadTexImagesLocked(imesa, imesa->CurrentTexObj[0]);
-   }
-
-   if ((imesa->dirty & I830_UPLOAD_TEX1_IMAGE) && imesa->CurrentTexObj[1]) {
-      i830UploadTexImagesLocked(imesa, imesa->CurrentTexObj[1]);
-   }
-
    if (imesa->dirty & I830_UPLOAD_CTX) {
       memcpy( imesa->sarea->ContextState,
 	     imesa->Setup, sizeof(imesa->Setup) );
       i830DumpContextState(imesa);
    }
 
-   for(i = 0; i < I830_TEXTURE_COUNT; i++) {
+
+   for (i = 0 ; i < I830_TEX_UNITS; i++) {
+      if ((imesa->dirty & I830_UPLOAD_TEX_N_IMAGE(i)) && imesa->CurrentTexObj[i])
+	 i830UploadTexImagesLocked(imesa, imesa->CurrentTexObj[i]);
+
       if ((imesa->dirty & I830_UPLOAD_TEX_N(i)) && imesa->CurrentTexObj[i]) {
 	 imesa->sarea->dirty |= I830_UPLOAD_TEX_N(i);
-	 memcpy(imesa->sarea->TexState[i],
+	 memcpy(imesa->SareaTexState[i],
 		imesa->CurrentTexObj[i]->Setup,
-		sizeof(imesa->sarea->TexState[i]));
+		sizeof(imesa->CurrentTexObj[i]->Setup));
 	 i830DumpTextureState(imesa, i);
       }
-   }
-   /* Need to figure out if texturing state, or enable changed. */
 
-   for(i = 0; i < I830_TEXBLEND_COUNT; i++) {
       if (imesa->dirty & I830_UPLOAD_TEXBLEND_N(i)) {
 	 imesa->sarea->dirty |= I830_UPLOAD_TEXBLEND_N(i);
-	 memcpy(imesa->sarea->TexBlendState[i],imesa->TexBlend[i],
+	 memcpy(imesa->SareaTexBlendState[i],imesa->TexBlend[i],
 		imesa->TexBlendWordsUsed[i] * 4);
-	 imesa->sarea->TexBlendStateWordsUsed[i] =
+	 *(imesa->SareaTexBlendStateWordsUsed[i]) =
 	   imesa->TexBlendWordsUsed[i];
 	 i830DumpTextureBlendState(imesa, i);
       }

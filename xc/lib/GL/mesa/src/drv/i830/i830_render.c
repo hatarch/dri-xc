@@ -227,15 +227,15 @@ static void i830_check_render( GLcontext *ctx,
 			       struct gl_pipeline_stage *stage )
 {
    GLuint inputs = VERT_BIT_CLIP | VERT_BIT_COLOR0;
+   GLuint i;
+
    if (ctx->RenderMode == GL_RENDER) {
       if (ctx->_TriangleCaps & DD_SEPARATE_SPECULAR)
 	 inputs |= VERT_BIT_COLOR1;
 
-      if (ctx->Texture.Unit[0]._ReallyEnabled)
-	 inputs |= VERT_BIT_TEX0;
-
-      if (ctx->Texture.Unit[1]._ReallyEnabled)
-	 inputs |= VERT_BIT_TEX1;
+      for (i = 0 ; i < I830_TEX_UNITS ; i++)
+	 if (ctx->Texture.Unit[i]._ReallyEnabled)
+	    inputs |= (VERT_BIT_TEX0<<i);
 
       if (ctx->Fog.Enabled)
 	 inputs |= VERT_BIT_FOG;
