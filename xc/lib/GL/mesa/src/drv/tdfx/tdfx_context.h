@@ -116,7 +116,7 @@
 
 #define TDFX_UPLOAD_LINE		0x02000000
 
-#define TDFX_UPLOAD_STIPPLE		0x02000000
+#define TDFX_UPLOAD_STIPPLE		0x04000000
 
 /* Flags for software fallback cases
  */
