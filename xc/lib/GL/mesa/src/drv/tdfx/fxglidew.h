@@ -650,6 +650,8 @@ extern void FX_grDrawPolygonVertexList(fxMesaContext fxMesa,
     END_BOARD_LOCK(fxMesa);		\
   } while (0)
 
+#define FX_grRenderBuffer_NoLock(b)  grRenderBuffer(b)
+
 #define FX_grBufferClear(fxMesa, c, a, d)	\
   do {						\
     BEGIN_CLIP_LOOP(fxMesa);			\
@@ -657,12 +659,17 @@ extern void FX_grDrawPolygonVertexList(fxMesaContext fxMesa,
     END_CLIP_LOOP(fxMesa);			\
   } while (0)
 
+#define FX_grBufferClearExt_NoLock(c, a, d, s)  (*grBufferClearExtPtr)(c, a, d, s)
+
 #define FX_grBufferClearExt(fxMesa, c, a, d, s)	\
   do {						\
     BEGIN_CLIP_LOOP(fxMesa);			\
     (*grBufferClearExtPtr)(c, a, d, s);		\
     END_CLIP_LOOP(fxMesa);			\
   } while (0)
+
+#define FX_grBufferClear_NoLock(c, a, d)  grBufferClear(c, a, d)
+
 
 /*
  * Enable/Disable
@@ -674,6 +681,8 @@ extern void FX_grDrawPolygonVertexList(fxMesaContext fxMesa,
     END_BOARD_LOCK(fxMesa);	         \
   } while (0)
 
+#define FX_grEnable_NoLock(m) grEnable(m)
+
 #define FX_grDisable(fxMesa, m)          \
   do {				         \
     BEGIN_BOARD_LOCK(fxMesa);	         \
@@ -681,43 +690,59 @@ extern void FX_grDrawPolygonVertexList(fxMesaContext fxMesa,
     END_BOARD_LOCK(fxMesa);	         \
   } while (0)
 
+#define FX_grDisable_NoLock(m) grDisable(m)
+
+
 /*
  * Stencil operations.
  */
-#define FX_grStencilFunc(fxMesa, fnc, ref, mask) \
-  do {				         \
-    BEGIN_BOARD_LOCK(fxMesa);		         \
-    (*grStencilFuncPtr)((fnc), (ref), (mask)); \
-    END_BOARD_LOCK(fxMesa);		         \
+#define FX_grStencilFunc(fxMesa, fnc, ref, mask)	\
+  do {							\
+    BEGIN_BOARD_LOCK(fxMesa);				\
+    (*grStencilFuncPtr)((fnc), (ref), (mask));		\
+    END_BOARD_LOCK(fxMesa);				\
   } while (0)
 
-#define FX_grStencilMask(fxMesa, write_mask)     \
-  do {				         \
-    BEGIN_BOARD_LOCK(fxMesa);		         \
-    (*grStencilMaskPtr)(write_mask);           \
-    END_BOARD_LOCK(fxMesa);		         \
+#define FX_grStencilFunc_NoLock(f, r, m)  (*grStencilFuncPtr)(f, r, m)
+
+#define FX_grStencilMask(fxMesa, write_mask)	\
+  do {						\
+    BEGIN_BOARD_LOCK(fxMesa);			\
+    (*grStencilMaskPtr)(write_mask);		\
+    END_BOARD_LOCK(fxMesa);			\
   } while (0)
 
+#define FX_grStencilMask_NoLock(m) (*grStencilMaskPtr)(m)
 
-#define FX_grStencilOp(fxMesa, stencil_fail, depth_fail, depth_pass) \
-  do {				                             \
-    BEGIN_BOARD_LOCK(fxMesa);		                             \
-    (*grStencilOpPtr)((stencil_fail), (depth_fail), (depth_pass)); \
-    END_BOARD_LOCK(fxMesa);		                             \
+#define FX_grStencilOp(fxMesa, stencil_fail, depth_fail, depth_pass)	\
+  do {									\
+    BEGIN_BOARD_LOCK(fxMesa);						\
+    (*grStencilOpPtr)((stencil_fail), (depth_fail), (depth_pass));	\
+    END_BOARD_LOCK(fxMesa);						\
   } while (0)
+
+#define FX_grStencilOp_NoLock(sf, df, dp)  (*grStencilOpPtr)(sf, df, dp)
 
 #define FX_grDepthMask(fxMesa, m)	\
-  do {				\
+  do {					\
     BEGIN_BOARD_LOCK(fxMesa);		\
-    grDepthMask(m);		\
+    grDepthMask(m);			\
     END_BOARD_LOCK(fxMesa);		\
   } while (0)
+
+#define FX_grDepthMask_NoLock(m)  grDepthMask(m)
 
 
 extern void FX_grColorMask(GLcontext *ctx, GLboolean r, GLboolean g,
                            GLboolean b, GLboolean a);
 
+extern void FX_grColorMask_NoLock(GLcontext *ctx, GLboolean r, GLboolean g,
+                                  GLboolean b, GLboolean a);
+
 extern void FX_grColorMaskv(GLcontext *ctx, const GLboolean rgba[4]);
+
+extern void FX_grColorMaskv_NoLock(GLcontext *ctx, const GLboolean rgba[4]);
+
 
 extern FxBool FX_grLfbLock(fxMesaContext fxMesa,
                            GrLock_t type, GrBuffer_t buffer,
