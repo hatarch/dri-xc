@@ -23,7 +23,6 @@ MTRR_DEFINES = -DHAS_MTRR_SUPPORT
 	xf86drmRadeon.c \
 	xf86drmSiS.c \
 	$(MSRC)
-
  OBJS = xf86drm.o \
 	xf86drmHash.o \
 	xf86drmRandom.o \

@@ -128,12 +128,15 @@ LINTSUBDIRS = Xau Xdmcp $(THRSTUBLIBDIR) X11 oldX ICE SM Xext Xt \
 	     $(ZLIBDIR) $(REGEXDIR) $(RENDERLIBDIR) $(FREETYPE2LIBDIR) \
 	     $(XFTLIBDIR)
 #else
-#if XnestServer || BuildGLXLibrary
+#if XnestServer || BuildGLXLibrary || BuildClients || BuildXFree86ConfigTools
 XEXTDIR = Xext
 #endif
 
-LINTSUBDIRS = Xau Xdmcp X11 $(LBXUTILDIR) $(ZLIBDIR) $(REGEXDIR) \
-              $(XKBLIBDIR)
+LINTSUBDIRS = Xau Xdmcp X11 $(XEXTDIR) $(LBXUTILDIR) $(ZLIBDIR) $(REGEXDIR) \
+              $(XKBLIBDIR) $(XF86MISCLIBDIR) $(XF86VMLIBDIR) $(XF86DGALIBDIR) \
+	      $(XVLIBDIR) $(GLXLIBDIR) $(GLULIBDIR) $(GLWLIBDIR) \
+	      $(DPSLIBDIR) $(DPSTKLIBDIR) $(PSRESLIBDIR) $(XINERAMADIR) \
+	      $(RENDERLIBDIR) $(FREETYPE2LIBDIR) $(XFTLIBDIR)
 
 #endif
 

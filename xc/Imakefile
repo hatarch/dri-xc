@@ -18,7 +18,9 @@ RELEASE = XOrgReleaseString
         FONTSDIR = fonts
 #endif
 #ifndef Win32Architecture
+#if BuildDocs
         DOCSDIR = doc
+#endif
         NLSSUBDIR = nls
 #endif
 #endif
