@@ -12,7 +12,7 @@
 #define SAVAGE_DEFAULT_BUFFER_SIZE  2 /* MB (must be page aligned) */
 #define SAVAGE_DEFAULT_AGP_TEX_SIZE 1 /* MB (must be page aligned) */
 
-#define SAVAGE_DEFAULT_CP_TIMEOUT   10000  /* usecs */
+#define SAVAGE_DEFAULT_BCI_TIMEOUT   10000  /* usecs */
 
 #define SAVAGE_AGP_MAX_MODE         4
 

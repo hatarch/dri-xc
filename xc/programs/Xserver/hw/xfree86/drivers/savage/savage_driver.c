@@ -2261,8 +2261,8 @@ static Bool SavageScreenInit(int scrnIndex, ScreenPtr pScreen,
     }
     psav->ShadowCounter = 0;
 
-#if XF86DRI
-    psav->directRenderingEnabled = FALSE;
+#ifdef XF86DRI
+	psav->directRenderingEnabled = FALSE;
 #endif
 
     SavageSave(pScrn);
@@ -2310,15 +2310,10 @@ static Bool SavageScreenInit(int scrnIndex, ScreenPtr pScreen,
 	}
     }
 
-#if XF86DRI
-    if ( psav->directRenderingEnabled ) 
-	psav->directRenderingEnabled = SAVAGEDRIFinishScreenInit( pScreen );
-    if ( psav->directRenderingEnabled )
-	xf86DrvMsg( pScrn->scrnIndex, X_INFO, "Direct Rendering enabled!\n" );
-    else 
-	xf86DrvMsg( pScrn->scrnIndex, X_INFO, "Direct Rendering disabled!\n" );	
+#ifdef XF86DRI
+	psav->directRenderingEnabled = SAVAGEDRIScreenInit( pScreen );
 #endif
-    
+
     /* must be after RGB ordering fixed */
     fbPictureInit (pScreen, 0, 0);
 
@@ -2394,6 +2389,13 @@ static Bool SavageScreenInit(int scrnIndex, ScreenPtr pScreen,
     if (serverGeneration == 1)
 	xf86ShowUnusedOptions(pScrn->scrnIndex, pScrn->options);
 
+#ifdef XF86DRI
+	if ( psav->directRenderingEnabled ) 
+		psav->directRenderingEnabled = SAVAGEDRIFinishScreenInit( pScreen );
+	if ( psav->directRenderingEnabled )
+		xf86DrvMsg( pScrn->scrnIndex, X_INFO, "Direct Rendering enabled!\n" );
+	else xf86DrvMsg( pScrn->scrnIndex, X_INFO, "Direct Rendering disabled!\n" );	
+#endif
     return TRUE;
 }
 
@@ -2822,6 +2824,13 @@ static Bool SavageCloseScreen(int scrnIndex, ScreenPtr pScreen)
     SavageRegPtr SavageSavePtr = &psav->SavedReg;
 
     TRACE(("SavageCloseScreen\n"));
+
+#ifdef XF86DRI
+    if ( psav->directRenderingEnabled ) {
+    	SAVAGEDRICloseScreen( pScreen );
+	psav->directRenderingEnabled = FALSE;
+    }	
+#endif
 
     if (psav->pVbe)
       vbeFree(psav->pVbe);

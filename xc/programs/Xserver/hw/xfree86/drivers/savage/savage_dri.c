@@ -592,13 +592,13 @@ static Bool SAVAGEDRIMapInit(SavagePtr psav, ScreenPtr pScreen)
 				/* Map bci region */
     /* FIXME: lookup BCI region size */
     psav->bciSize = SAVAGE_NEWMMIO_REGSIZE;
-    if (drmAddMap(psav->drmFD, psav->bciBase, psav->bciSize,
+    if (drmAddMap(psav->drmFD, (unsigned long) psav->BciMem, psav->bciSize,
 		  DRM_REGISTERS, DRM_READ_ONLY, &psav->bciHandle) < 0) {
 	return FALSE;
     }
     xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[drm] bci region handle = 0x%08lx\n", psav->registerHandle);
-
+	       "[drm] bci region handle = 0x%08lx\n", psav->bciHandle);
+    
     return TRUE;
 }
 
@@ -609,6 +609,8 @@ static int SAVAGEDRIKernelInit(SavagePtr psav, ScreenPtr pScreen)
     int            cpp   = ( pScrn->bitsPerPixel + 1 ) / 8;
     drmSavageInit  drmInfo;
 
+    xf86DrvMsg( pScreen->myNum, X_INFO, "[dri] trying to init kernel driver ...\n" );
+
     memset(&drmInfo, 0, sizeof(drmSavageInit));
 
     drmInfo.func                = DRM_SAVAGE_INIT_BCI;
@@ -616,7 +618,7 @@ static int SAVAGEDRIKernelInit(SavagePtr psav, ScreenPtr pScreen)
     drmInfo.sarea_priv_offset   = sizeof(XF86DRISAREARec);
     drmInfo.is_pci              = psav->IsPCI;
     drmInfo.agp_size            = psav->agpSize*1024*1024;
-    drmInfo.usec_timeout        = psav->BCIusecTimeout;
+    drmInfo.usec_timeout        = SAVAGE_DEFAULT_BCI_TIMEOUT; /* FIXME: psav->BCIusecTimeout; */
 
     drmInfo.fb_bpp              = pScrn->bitsPerPixel;
     drmInfo.depth_bpp           = pScrn->bitsPerPixel;
@@ -934,7 +936,7 @@ Bool SAVAGEDRIScreenInit(ScreenPtr pScreen)
 					    < SAVAGE_MAX_DRAWABLES
 					    ? SAREA_MAX_DRAWABLES
 					    : SAVAGE_MAX_DRAWABLES);
-    
+
 #ifdef PER_CONTEXT_SAREA
     /* This is only here for testing per-context SAREAs.  When used, the
        magic number below would be properly defined in a header file. */
@@ -984,6 +986,8 @@ Bool SAVAGEDRIScreenInit(ScreenPtr pScreen)
     pDRIInfo->createDummyCtx     = TRUE;
     pDRIInfo->createDummyCtxPriv = FALSE;
 
+	xf86DrvMsg( pScreen->myNum, X_INFO,
+		"[dri] trying to init DRI screen ...\n" );
     if (!DRIScreenInit(pScreen, pDRIInfo, &psav->drmFD)) {
 	xf86DrvMsg(pScreen->myNum, X_ERROR,
 		   "[dri] DRIScreenInit failed.  Disabling DRI.\n");
@@ -1109,6 +1113,8 @@ Bool SAVAGEDRIScreenInit(ScreenPtr pScreen)
 				 * mappings here.
 				 */
     if (!SAVAGEDRIMapInit(psav, pScreen)) {
+	xf86DrvMsg( pScreen->myNum, X_ERROR, 
+		"[dri] dri map init has failed!\n" );
 	SAVAGEDRICloseScreen(pScreen);
 	return FALSE;
     }

@@ -261,6 +261,12 @@ typedef struct _Savage {
     int			textureOffset;
     int			textureSize;
     int			log2TexGran;
+  
+   /* I don't know wether we ever will use this stuff
+   */
+  Bool noBackBuffer;
+  unsigned long bciBase;
+  drmHandle pciMemHandle;
 #endif
     
     /* Support for XVideo */
