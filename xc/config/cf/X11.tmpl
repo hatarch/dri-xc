@@ -1422,13 +1422,19 @@ ProjectUnsharedLibReferences(XTHRSTUB,XThrStub,$(XTHRSTUBSRC),XBuildLibDir)
 #define SharedLibGlx		HasSharedLibraries
 #endif
 #ifndef NormalLibGlx
-#define NormalLibGlx		YES
+#define NormalLibGlx		(!SharedLibX11 | ForceNormalLib)
 #endif
 #ifndef DebugLibGlx
 #define DebugLibGlx		NO
 #endif
 #ifndef ProfileLibGlx
 #define ProfileLibGlx		NO
+#endif
+#ifndef LinkGLToUsrLib
+#define LinkGLToUsrLib		NO
+#endif
+#ifndef LinkGLToUsrInclude
+#define LinkGLToUsrInclude	NO
 #endif
 #endif
 
