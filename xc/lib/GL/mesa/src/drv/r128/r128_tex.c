@@ -282,6 +282,8 @@ static void r128ResetGlobalLRU(r128ContextPtr r128ctx, int heap)
    int            log2sz = 1 << r128ctx->r128Screen->log2TexGran[heap];
    int            i;
 
+   r128ctx->lastTexAge[heap] = ++r128ctx->sarea->texAge[heap];
+
    /*
     * (Re)initialize the global circular LRU list.  The last element in
     * the array (R128_NR_TEX_REGIONS) is the sentinal.  Keeping it at
@@ -292,7 +294,7 @@ static void r128ResetGlobalLRU(r128ContextPtr r128ctx, int heap)
    for (i = 0; (i+1) * log2sz <= r128ctx->r128Screen->texSize[heap]; i++) {
       list[i].prev = i-1;
       list[i].next = i+1;
-      list[i].age = 0;
+      list[i].age = r128ctx->sarea->texAge[heap];
    }
 
    i--;
@@ -301,7 +303,6 @@ static void r128ResetGlobalLRU(r128ContextPtr r128ctx, int heap)
    list[i].next = R128_NR_TEX_REGIONS;
    list[R128_NR_TEX_REGIONS].prev = i;
    list[R128_NR_TEX_REGIONS].next = 0;
-   r128ctx->sarea->texAge[heap] = 0;
 }
 
 /* Update the local and glock texture LRUs */
@@ -317,6 +318,11 @@ static void r128UpdateTexLRU(r128ContextPtr r128ctx, r128TexObjPtr t)
    int            i;
 
    r128ctx->lastTexAge[heap] = ++r128ctx->sarea->texAge[heap];
+
+   if ( !t->memBlock ) {
+      fprintf( stderr, "no memblock\n\n" );
+      return;
+   }
 
    /* Update our local LRU */
    move_to_head(&r128ctx->TexObjList[heap], t);
@@ -335,6 +341,11 @@ static void r128UpdateTexLRU(r128ContextPtr r128ctx, r128TexObjPtr t)
       list[i].next = list[R128_NR_TEX_REGIONS].next;
       list[(CARD32)list[R128_NR_TEX_REGIONS].next].prev = i;
       list[R128_NR_TEX_REGIONS].next = i;
+   }
+
+   if ( 0 ) {
+      r128PrintGlobalLRU( r128ctx, t->heap );
+      r128PrintLocalLRU( r128ctx, t->heap );
    }
 }
 
@@ -355,12 +366,16 @@ static void r128TexturesGone(r128ContextPtr r128ctx, int heap,
 	 continue;
 
       /* It overlaps - kick it out.  Need to hold onto the currently
-	 bound objects, however. */
-      if (t->bound) r128SwapOutTexObj(r128ctx, t);
-      else          r128DestroyTexObj(r128ctx, t);
+       * bound objects, however.
+       */
+      if ( t->bound ) {
+	 r128SwapOutTexObj( r128ctx, t );
+      } else {
+	 r128DestroyTexObj( r128ctx, t );
+      }
    }
 
-   if (in_use) {
+   if ( in_use ) {
       t = (r128TexObjPtr) CALLOC( sizeof(*t) );
       if (!t) return;
 
@@ -632,10 +647,9 @@ static void r128UploadSubImage( r128ContextPtr r128ctx,
    int texelsPerDword = 0;
    int imageWidth, imageHeight;
    int remaining, rows;
-   int format, dwords, buffers;
+   int format, dwords;
    CARD32 pitch, offset;
    drmBufPtr buffer;
-   drmR128BlitRectPtr blit;
    CARD32 *dst;
    int i;
 
@@ -738,10 +752,6 @@ static void r128UploadSubImage( r128ContextPtr r128ctx,
    r128ctx->c_textureBytes += (dwords << 2);
 #endif
 
-   /* Grab the indirect buffers for the texture blit */
-   buffers = ((dwords + (1 << R128_BLIT_BUFFER_SHIFT) - 1) >>
-	      R128_BLIT_BUFFER_SHIFT);
-   r128GetBlitBuffersLocked( r128ctx, buffers );
 
    if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "r128UploadSubImage: %d,%d of %d,%d at %d,%d\n",
@@ -752,10 +762,10 @@ static void r128UploadSubImage( r128ContextPtr r128ctx,
    }
 
    /* Subdivide the texture if required */
-   if ( dwords <= R128_CCE_PACKET_MAX_DWORDS / 2 ) {
+   if ( dwords <= R128_BUFFER_MAX_DWORDS / 2 ) {
       rows = height;
    } else {
-      rows = (R128_CCE_PACKET_MAX_DWORDS * texelsPerDword) / (2 * width);
+      rows = (R128_BUFFER_MAX_DWORDS * texelsPerDword) / (2 * width);
    }
 
    for ( i = 0, remaining = height ;
@@ -765,18 +775,13 @@ static void r128UploadSubImage( r128ContextPtr r128ctx,
       height = (remaining >= rows) ? rows : remaining;
       dwords = width * height / texelsPerDword;
 
-      buffer = r128ctx->BlitBuffers[i];
-      blit = (drmR128BlitRectPtr) &r128ctx->BlitRects[i];
-
       if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
 	 fprintf( stderr, "          blitting: %d,%d at %d,%d - %d dwords\n",
 		 width, height, x, y, dwords );
       }
 
-      blit->x = x;
-      blit->y = y;
-      blit->width = width;
-      blit->height = height;
+      /* Grab the indirect buffer for the texture blit */
+      buffer = r128GetBufferLocked( r128ctx );
 
       dst = (CARD32 *)((char *)buffer->address + R128_HOSTDATA_BLIT_OFFSET);
 
@@ -795,9 +800,11 @@ static void r128UploadSubImage( r128ContextPtr r128ctx,
 				  x, y, width, height, width );
 	 break;
       }
-   }
 
-   r128FireBlitLocked( r128ctx, offset, pitch, format );
+      r128FireBlitLocked( r128ctx, buffer,
+			  offset, pitch, format,
+			  x, y, width, height );
+   }
 
    r128ctx->new_state |= R128_NEW_CONTEXT;
    r128ctx->dirty |= R128_UPLOAD_CONTEXT | R128_UPLOAD_MASKS;
@@ -1179,8 +1186,8 @@ static void r128UpdateTextureObject( GLcontext *ctx, int unit )
    GLuint enabled;
 
    if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, "%s( %p, %d )\n",
-	       __FUNCTION__, ctx, unit );
+      fprintf( stderr, "%s( %p, %d ) really=0x%x\n",
+	       __FUNCTION__, ctx, unit, ctx->Texture.ReallyEnabled );
    }
 
    /* Disable all texturing until it is known to be good */
@@ -1276,11 +1283,6 @@ void r128UpdateTextureState( GLcontext *ctx )
    r128ctx->CurrentTexObj[0] = NULL;
    r128ctx->CurrentTexObj[1] = NULL;
 
-#if 0
-   if ( ctx->Enabled & (TEXTURE0_3D|TEXTURE1_3D) )
-      r128ctx->Fallback |= R128_FALLBACK_TEXTURE;
-#endif
-
    r128ctx->setup.tex_size_pitch_c = 0x00000000;
 
    r128UpdateTextureObject( ctx, 0 );
@@ -1290,6 +1292,8 @@ void r128UpdateTextureState( GLcontext *ctx )
       r128UpdateTextureObject( ctx, 1 );
       r128UpdateTextureStage( ctx, 1 );
    }
+
+   r128ctx->dirty |= R128_UPLOAD_CONTEXT;
 }
 
 

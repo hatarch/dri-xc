@@ -122,10 +122,10 @@ do {									\
 #define COORD								\
 do {									\
     GLfloat *win = VB->Win.data[i];					\
-    v->v.x =                win[0];					\
-    v->v.y =   r128height - win[1];					\
-    v->v.z =        scale * win[2];					\
-    v->v.rhw =              win[3];					\
+    v->v.x =              win[0];					\
+    v->v.y = r128height - win[1];					\
+    v->v.z =      scale * win[2];					\
+    v->v.rhw =            win[3];					\
 } while (0)								\
 
 #endif /* USE_RHW2 */

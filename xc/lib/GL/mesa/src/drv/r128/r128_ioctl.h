@@ -46,7 +46,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #define R128_DEFAULT_TOTAL_CCE_TIMEOUT 1000000 /* usecs */
 
-#define R128_MAX_BLIT_BUFFERS	((2048 * 2048 * 4) / R128_BUFFER_SIZE)
+#define R128_BUFFER_MAX_DWORDS	(R128_BUFFER_SIZE / sizeof(CARD32))
 
 
 #define FLUSH_BATCH( r128ctx )						\
@@ -137,9 +137,9 @@ static __inline CARD32 *r128AllocVerticesInline( r128ContextPtr r128ctx,
 }
 
 
-extern void r128GetBlitBuffersLocked( r128ContextPtr r128ctx, GLint count );
-extern void r128FireBlitLocked( r128ContextPtr r128ctx,
-				GLint offset, GLint pitch, GLint format );
+extern void r128FireBlitLocked( r128ContextPtr r128ctx, drmBufPtr buffer,
+				GLint offset, GLint pitch, GLint format,
+				GLint x, GLint y, GLint width, GLint height );
 
 extern void r128SwapBuffers( r128ContextPtr r128ctx );
 

@@ -283,16 +283,20 @@ int drmR128FlushIndices( int fd, int prim, int index,
    }
 }
 
-int drmR128TextureBlit( int fd, int offset, int pitch, int format,
-			drmR128BlitRectPtr rects, int count )
+int drmR128TextureBlit( int fd, int index,
+			int offset, int pitch, int format,
+			int x, int y, int width, int height )
 {
    drm_r128_blit_t blit;
 
+   blit.idx = index;
    blit.offset = offset;
    blit.pitch = pitch;
    blit.format = format;
-   blit.rects = (drm_r128_blit_rect_t *) rects;
-   blit.count = count;
+   blit.x = x;
+   blit.y = y;
+   blit.width = width;
+   blit.height = height;
 
    if ( ioctl( fd, DRM_IOCTL_R128_BLIT, &blit ) < 0 ) {
       return -errno;

@@ -344,22 +344,23 @@ static void r128DDFogfv( GLcontext *ctx, GLenum pname, const GLfloat *param )
 
 static void r128UpdateClipping( GLcontext *ctx )
 {
-#if 0
    r128ContextPtr r128ctx = R128_CONTEXT( ctx );
 
-   /* FIXME: This is broken...
-    */
    if ( r128ctx->driDrawable ) {
-      int x1 = r128ctx->driDrawable->x;
-      int y1 = r128ctx->driDrawable->y;
-
-      int x2 = r128ctx->driDrawable->x + r128ctx->driDrawable->w - 1;
-      int y2 = r128ctx->driDrawable->y + r128ctx->driDrawable->h - 1;
+      int x1 = ctx->DrawBuffer->Xmin;
+      int y1 = r128ctx->driDrawable->h - ctx->DrawBuffer->Ymax - 2;
+      int x2 = ctx->DrawBuffer->Xmax;
+      int y2 = r128ctx->driDrawable->h - ctx->DrawBuffer->Ymin - 1;
 
       if ( x1 < 0 ) x1 = 0;
       if ( y1 < 0 ) y1 = 0;
       if ( x2 < 0 ) x2 = 0;
       if ( y2 < 0 ) y2 = 0;
+
+      x1 += r128ctx->driDrawable->x;
+      y1 += r128ctx->driDrawable->y;
+      x2 += r128ctx->driDrawable->x;
+      y2 += r128ctx->driDrawable->y;
 
       r128ctx->setup.sc_top_left_c = ((x1 << 0) |
 				      (y1 << 16));
@@ -368,7 +369,6 @@ static void r128UpdateClipping( GLcontext *ctx )
 
       r128ctx->dirty |= R128_UPLOAD_CONTEXT;
    }
-#endif
 }
 
 static void r128DDScissor( GLcontext *ctx,
@@ -718,7 +718,7 @@ static void r128DDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
 {
    r128ContextPtr r128ctx = R128_CONTEXT( ctx );
 
-   if ( 0 ) {
+   if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s( %s = %s )\n",
 	       __FUNCTION__, gl_lookup_enum_by_nr( cap ),
 	       state ? "GL_TRUE" : "GL_FALSE" );
@@ -988,23 +988,22 @@ static void r128DDReducedPrimitiveChange( GLcontext *ctx, GLenum prim )
 		      NEW_PROJECTION |		\
 		      NEW_TEXTURE_MATRIX |	\
 		      NEW_USER_CLIP |		\
-		      NEW_CLIENT_STATE |	\
-		      /*NEW_TEXTURE_ENABLE*/ 0))
+		      NEW_CLIENT_STATE))
 
 void r128DDUpdateState( GLcontext *ctx )
 {
    r128ContextPtr r128ctx = R128_CONTEXT( ctx );
+
+   if ( ctx->NewState & INTERESTED ) {
+      r128DDChooseRenderState( ctx );
+      r128DDChooseRasterSetupFunc( ctx );
+   }
 
    /* Need to do this here to detect texture fallbacks before
     * setting triangle functions.
     */
    if ( r128ctx->new_state & R128_NEW_TEXTURE ) {
       r128DDUpdateHWState( ctx );
-   }
-
-   if ( ctx->NewState & INTERESTED ) {
-      r128DDChooseRenderState( ctx );
-      r128DDChooseRasterSetupFunc( ctx );
    }
 
    if ( !r128ctx->Fallback ) {

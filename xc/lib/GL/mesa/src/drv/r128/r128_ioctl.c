@@ -80,7 +80,6 @@ drmBufPtr r128GetBufferLocked( r128ContextPtr r128ctx )
 #endif
 	 return buf;
       }
-      fprintf( stderr, "hmmmm... trying again\n" );
    }
 
    if ( !buf ) {
@@ -284,61 +283,16 @@ CARD32 *r128AllocVertices( r128ContextPtr r128ctx, int count )
 /* ================================================================
  * Texture uploads
  */
-static int blit_index[R128_MAX_BLIT_BUFFERS];
-static int blit_sizes[R128_MAX_BLIT_BUFFERS];
 
-void r128GetBlitBuffersLocked( r128ContextPtr r128ctx, GLint count )
-{
-   int fd = r128ctx->r128Screen->driScreen->fd;
-   drmDMAReq dma;
-   drmBufPtr buf = NULL;
-   int i, to = 0;
-   int ret;
-
-   dma.context = r128ctx->hHWContext;
-   dma.send_count = 0;
-   dma.send_list = NULL;
-   dma.send_sizes = NULL;
-   dma.flags = 0;
-   dma.request_count = count;
-   dma.request_size = R128_BUFFER_SIZE;
-   dma.request_list = blit_index;
-   dma.request_sizes = blit_sizes;
-   dma.granted_count = 0;
-
-   while ( to++ < r128ctx->CCEtimeout ) {
-      ret = drmDMA( fd, &dma );
-
-      if ( ret == 0 ) {
-	 for ( i = 0 ; i < dma.granted_count ; i++ ) {
-	    buf = &r128ctx->r128Screen->buffers->list[blit_index[i]];
-	    buf->used = 0;
-
-	    r128ctx->BlitRects[i].index = blit_index[i];
-	    r128ctx->BlitRects[i].x = 0;
-	    r128ctx->BlitRects[i].y = 0;
-	    r128ctx->BlitRects[i].width = 0;
-	    r128ctx->BlitRects[i].height = 0;
-
-	    r128ctx->BlitBuffers[i] = buf;
-	 }
-	 r128ctx->numBlitBuffers = dma.granted_count;
-	 return;
-      }
-   }
-
-   drmR128EngineReset( fd );
-   fprintf( stderr, "Error: Could not get blit buffers... exiting\n" );
-   exit( -1 );
-}
-
-void r128FireBlitLocked( r128ContextPtr r128ctx,
-			 GLint offset, GLint pitch, GLint format )
+void r128FireBlitLocked( r128ContextPtr r128ctx, drmBufPtr buffer,
+			 GLint offset, GLint pitch, GLint format,
+			 GLint x, GLint y, GLint width, GLint height )
 {
    GLint ret;
 
-   ret = drmR128TextureBlit( r128ctx->driFd, offset, pitch, format,
-			     r128ctx->BlitRects, r128ctx->numBlitBuffers );
+   ret = drmR128TextureBlit( r128ctx->driFd, buffer->idx,
+			     offset, pitch, format,
+			     x, y, width, height );
 
    if ( ret ) {
       fprintf( stderr, "drmR128TextureBlit: return = %d\n", ret );
@@ -355,7 +309,7 @@ static void delay( void ) {
 /* Prevent an optimizing compiler from removing a spin loop */
 }
 
-#define R128_MAX_OUTSTANDING	4
+#define R128_MAX_OUTSTANDING	2
 
 /* Throttle the frame rate -- only allow one pending swap buffers
  * request at a time.
@@ -394,7 +348,7 @@ void r128SwapBuffers( r128ContextPtr r128ctx )
    GLint ret;
 
    if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
-      fprintf( stderr, "\n****************************************************************\n" );
+      fprintf( stderr, "\n********************************\n" );
       fprintf( stderr, "\n%s( %p )\n\n",
 	       __FUNCTION__, r128ctx->glCtx );
       fflush( stderr );
@@ -402,14 +356,6 @@ void r128SwapBuffers( r128ContextPtr r128ctx )
 
    /* Flush any outstanding vertex buffers */
    FLUSH_BATCH( r128ctx );
-
-   if ( 0 ) {
-      LOCK_HARDWARE( r128ctx );
-      drmR128WaitForIdleCCE( r128ctx->driFd );
-      UNLOCK_HARDWARE( r128ctx );
-
-      __asm__ __volatile__ ( "int $3" );
-   }
 
    LOCK_HARDWARE( r128ctx );
 
@@ -457,14 +403,6 @@ void r128SwapBuffers( r128ContextPtr r128ctx )
    /* Log the performance counters if necessary */
    r128PerformanceCounters( r128ctx );
 #endif
-
-   if ( 0 ) {
-      LOCK_HARDWARE( r128ctx );
-      drmR128WaitForIdleCCE( r128ctx->driFd );
-      UNLOCK_HARDWARE( r128ctx );
-
-      __asm__ __volatile__ ( "int $3" );
-   }
 }
 
 

@@ -103,12 +103,6 @@ GLboolean r128CreateContext(Display *dpy, GLvisual *glVisual,
     r128ctx->retained_buf = NULL;
     r128ctx->vert_heap = r128ctx->r128Screen->buffers->list->address;
 
-    r128ctx->BlitRects = (drmR128BlitRectPtr)
-       MALLOC( R128_MAX_BLIT_BUFFERS * sizeof(drmR128BlitRectRec) );
-    r128ctx->BlitBuffers = (drmBufPtr *)
-       MALLOC( R128_MAX_BLIT_BUFFERS * sizeof(drmBufPtr) );
-    r128ctx->numBlitBuffers = 0;
-
     r128ctx->CCEbuf= (CARD32 *)MALLOC(sizeof(*r128ctx->CCEbuf) *
 				      r128scrn->ringEntries);
     r128ctx->CCEcount = 0;
@@ -193,8 +187,6 @@ void r128DestroyContext(r128ContextPtr r128ctx)
 	r128TexObjPtr t, next_t;
 	int           i;
 
-	FREE( r128ctx->BlitRects );
-	FREE( r128ctx->BlitBuffers );
 	FREE( r128ctx->CCEbuf );
 
 	for (i = 0; i < r128ctx->r128Screen->NRTexHeaps; i++) {

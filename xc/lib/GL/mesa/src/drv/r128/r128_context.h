@@ -59,7 +59,8 @@ typedef struct r128_context *r128ContextPtr;
 #include "r128_texobj.h"
 #include "r128_screen.h"
 
-/* Flags for what context state needs to be updated */
+/* Flags for what context state needs to be updated:
+ */
 #define R128_NEW_ALPHA		0x0001
 #define R128_NEW_DEPTH		0x0002
 #define R128_NEW_FOG		0x0004
@@ -72,7 +73,8 @@ typedef struct r128_context *r128ContextPtr;
 #define R128_NEW_CONTEXT	0x0200
 #define R128_NEW_ALL		0x03ff
 
-/* Flags for software fallback cases */
+/* Flags for software fallback cases:
+ */
 #define R128_FALLBACK_TEXTURE		0x0001
 #define R128_FALLBACK_DRAW_BUFFER	0x0002
 #define R128_FALLBACK_READ_BUFFER	0x0004
@@ -80,6 +82,11 @@ typedef struct r128_context *r128ContextPtr;
 #define R128_FALLBACK_RENDER_MODE	0x0010
 #define R128_FALLBACK_MULTIDRAW		0x0020
 #define R128_FALLBACK_LOGICOP		0x0040
+
+/* Subpixel offsets for window coordinates:
+ */
+#define SUBPIXEL_X (-0.5F)
+#define SUBPIXEL_Y (-0.5F + 0.125)
 
 typedef void (*r128_interp_func)( GLfloat t,
 				  GLfloat *result,
@@ -171,12 +178,6 @@ struct r128_context {
    GLuint		elt_vertsize;
    struct r128_elt_tab	*elt_tab;
    GLfloat		device_matrix[16];
-
-   /* Texture blit buffers
-    */
-   drmR128BlitRectPtr	BlitRects;
-   drmBufPtr		*BlitBuffers;
-   GLint		numBlitBuffers;
 
    /* CCE command packets
     */

@@ -93,8 +93,9 @@ extern int drmR128FlushVertexBuffer( int fd, int prim, int index,
 extern int drmR128FlushIndices( int fd, int prim, int index,
 				int start, int end, int discard );
 
-extern int drmR128TextureBlit( int fd, int offset, int pitch, int format,
-			       drmR128BlitRectPtr rects, int count );
+extern int drmR128TextureBlit( int fd, int index,
+			       int offset, int pitch, int format,
+			       int x, int y, int width, int height );
 
 extern int drmR128SubmitPacket( int fd, void *buffer,
 				int *count, int flags );
