@@ -170,13 +170,18 @@ typedef struct {
 #endif
 #ifdef XF86DRI
     Bool		directRenderingEnabled;
+    Bool		PCIMode;
     DRIInfoPtr		pDRIInfo;
     int			drmSubFD;
     drmBufMapPtr        drmBufs;         /* Map of DMA buffers */
+    drmRegion		agp;
+    drmRegion		buffers;
     int			numVisualConfigs;
     __GLXvisualConfig*	pVisualConfigs;
     GLINTConfigPrivPtr	pVisualConfigsPriv;
     GLINTRegRec		DRContextRegs;
+    int			DRIctx;
+    unsigned char 	*buf2D;
 #endif
     OptionInfoPtr	Options;
     Bool		PM3_UsingSGRAM;

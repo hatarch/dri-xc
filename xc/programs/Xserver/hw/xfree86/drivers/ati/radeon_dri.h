@@ -38,7 +38,7 @@
 #define _RADEON_DRI_
 
 #include "xf86drm.h"
-#include "xf86drmRadeon.h"
+#include "radeon_common.h"
 
 /* DRI Driver defaults */
 #define RADEON_DEFAULT_CP_PIO_MODE  RADEON_CSQ_PRIPIO_INDPIO
@@ -98,9 +98,6 @@ typedef struct {
     int           agpTexOffset;
     unsigned int  sarea_priv_offset;
 
-#ifdef PER_CONTEXT_SAREA
-    drmSize	  perctx_sarea_size;
-#endif
 } RADEONDRIRec, *RADEONDRIPtr;
 
 #endif

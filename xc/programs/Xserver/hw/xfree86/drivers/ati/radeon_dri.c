@@ -40,19 +40,21 @@
 #include "radeon.h"
 #include "radeon_dri.h"
 #include "radeon_reg.h"
-#include "radeon_sarea.h"
 #include "radeon_version.h"
 
 				/* X and server generic header files */
 #include "xf86.h"
 #include "windowstr.h"
 
+
+#include "shadow.h"
 				/* GLX/DRI/DRM definitions */
 #define _XF86DRI_SERVER_
 #include "GL/glxtokens.h"
 #include "sarea.h"
+#include "radeon_sarea.h"
 
-#if defined(__alpha__)
+#if defined(__alpha__) || defined(__powerpc__)
 # define PCIGART_ENABLED
 #else
 # undef PCIGART_ENABLED
@@ -67,6 +69,16 @@
 #else
 # define DRM_PAGE_SIZE 4096
 #endif
+
+
+static Bool RADEONDRICloseFullScreen(ScreenPtr pScreen);
+static Bool RADEONDRIOpenFullScreen(ScreenPtr pScreen);
+static void RADEONDRITransitionTo2d(ScreenPtr pScreen);
+static void RADEONDRITransitionTo3d(ScreenPtr pScreen);
+static void RADEONDRITransitionMultiToSingle3d(ScreenPtr pScreen);
+static void RADEONDRITransitionSingleToMulti3d(ScreenPtr pScreen);
+
+static void RADEONDRIShadowUpdate (ScreenPtr pScreen, shadowBufPtr pBuf);
 
 /* Initialize the visual configs that are supported by the hardware.
    These are combined with the visual configs that the indirect
@@ -150,12 +162,12 @@ static Bool RADEONInitVisualConfigs(ScreenPtr pScreen)
 		pConfigs[i].bufferSize         = 16;
 		pConfigs[i].depthSize          = 16;
 		if (stencil)
-		    pConfigs[i].stencilSize    = 8; /* Simulated in software */
+		    pConfigs[i].stencilSize    = 8;
 		else
 		    pConfigs[i].stencilSize    = 0;
 		pConfigs[i].auxBuffers         = 0;
 		pConfigs[i].level              = 0;
-		if (accum || stencil) {
+		if (accum) {
 		   pConfigs[i].visualRating    = GLX_SLOW_VISUAL_EXT;
 		} else {
 		   pConfigs[i].visualRating    = GLX_NONE_EXT;
@@ -233,7 +245,7 @@ static Bool RADEONInitVisualConfigs(ScreenPtr pScreen)
 		}
 		pConfigs[i].auxBuffers         = 0;
 		pConfigs[i].level              = 0;
-		if (accum || stencil) {
+		if (accum) {
 		   pConfigs[i].visualRating    = GLX_SLOW_VISUAL_EXT;
 		} else {
 		   pConfigs[i].visualRating    = GLX_NONE_EXT;
@@ -262,36 +274,6 @@ static Bool RADEONCreateContext(ScreenPtr pScreen, VisualPtr visual,
 				drmContext hwContext, void *pVisualConfigPriv,
 				DRIContextType contextStore)
 {
-#ifdef PER_CONTEXT_SAREA
-    ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-    RADEONInfoPtr info = RADEONPTR(pScrn);
-    RADEONDRIContextPtr ctx_info;
-
-    ctx_info = (RADEONDRIContextPtr)contextStore;
-    if (!ctx_info) return FALSE;
-
-    if (drmAddMap(info->drmFD, 0,
-		  info->perctx_sarea_size,
-		  DRM_SHM,
-		  DRM_REMOVABLE,
-		  &ctx_info->sarea_handle) < 0) {
-        xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		   "[dri] could not create private sarea for ctx id (%d)\n",
-		   (int)hwContext);
-        return FALSE;
-    }
-
-    if (drmAddContextPrivateMapping(info->drmFD, hwContext,
-				    ctx_info->sarea_handle) < 0) {
-        xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		   "[dri] could not associate private sarea to ctx id (%d)\n",
-		   (int)hwContext);
-        drmRmMap(info->drmFD, ctx_info->sarea_handle);
-        return FALSE;
-    }
-
-    ctx_info->ctx_id = hwContext;
-#endif
     return TRUE;
 }
 
@@ -299,20 +281,6 @@ static Bool RADEONCreateContext(ScreenPtr pScreen, VisualPtr visual,
 static void RADEONDestroyContext(ScreenPtr pScreen, drmContext hwContext,
 				 DRIContextType contextStore)
 {
-#ifdef PER_CONTEXT_SAREA
-    ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-    RADEONInfoPtr info = RADEONPTR(pScrn);
-    RADEONDRIContextPtr ctx_info;
-
-    ctx_info = (RADEONDRIContextPtr) contextStore;
-    if (!ctx_info) return;
-
-    if (drmRmMap(info->drmFD, ctx_info->sarea_handle) < 0) {
-        xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		   "[dri] could not remove private sarea for ctx id (%d)\n",
-		   (int)hwContext);
-    }
-#endif
 }
 
 /* Called when the X server is woken up to allow the last client's
@@ -489,8 +457,10 @@ static void RADEONDRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 indx)
     RADEONSAREAPrivPtr pSAREAPriv;
     BoxPtr             pbox;
     int                nbox;
-    unsigned int       color, depth;
-    unsigned int       color_mask, depth_mask;
+    unsigned int       color, depth, stencil;
+    unsigned int       color_mask, depth_mask, flags;
+    drmRadeonClearType clear;
+    drmRadeonClearRect depth_boxes[RADEON_NR_SAREA_CLIPRECTS];
 
     /* FIXME: This should be based on the __GLXvisualConfig info */
     color = 0;
@@ -499,17 +469,18 @@ static void RADEONDRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 indx)
        depth = 0x0000ffff;
        color_mask = 0x0000ffff;
        depth_mask = 0xffffffff;
+       stencil = 0x00000000;
+       flags = RADEON_BACK | RADEON_DEPTH;
        break;
     case 32:
        depth = 0x00ffffff;
        color_mask = 0xffffffff;
-       depth_mask = 0xffffffff;
+       depth_mask = 0x00ffffff;
+       stencil = 0xff000000;
+       flags = RADEON_BACK | RADEON_DEPTH /*| RADEON_STENCIL*/;
        break;
     default:
-       depth = 0x00000000;
-       color_mask = 0x00000000;
-       depth_mask = 0x00000000;
-       break;
+       return;
     }
 
     /* FIXME: Copy XAAPaintWindow() and use REGION_TRANSLATE() */
@@ -520,25 +491,36 @@ static void RADEONDRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 indx)
 
     pSAREAPriv = (RADEONSAREAPrivPtr)DRIGetSAREAPrivate(pScreen);
 
+    clear.flags = flags;
+    clear.clear_color = color;
+    clear.clear_depth = depth;
+    clear.color_mask = color_mask;
+    clear.depth_mask = depth_mask;
+    clear.depth_boxes = depth_boxes;
+
     pbox = REGION_RECTS(prgn);
     nbox = REGION_NUM_RECTS(prgn);
 
     for (; nbox; nbox--, pbox++) {
 	int ret;
 
-	/* drmRadeonClear uses the clip rects to draw instead of the
+	/* DRM_RADEON_CLEAR uses the clip rects to draw instead of the
            rect passed to it; however, it uses the rect for the depth
            clears */
 	pSAREAPriv->boxes[0].x1 = pbox->x1;
-	pSAREAPriv->boxes[0].x2 = pbox->x2;
 	pSAREAPriv->boxes[0].y1 = pbox->y1;
+	pSAREAPriv->boxes[0].x2 = pbox->x2;
 	pSAREAPriv->boxes[0].y2 = pbox->y2;
 	pSAREAPriv->nbox = 1;
 
-	ret = drmRadeonClear(info->drmFD,
-			     DRM_RADEON_BACK | DRM_RADEON_DEPTH,
-			     color, depth, color_mask, depth_mask,
-			     pSAREAPriv->boxes, pSAREAPriv->nbox);
+        depth_boxes[0].f[RADEON_CLEAR_X1] = (float)pbox->x1;
+        depth_boxes[0].f[RADEON_CLEAR_Y1] = (float)pbox->y1;
+        depth_boxes[0].f[RADEON_CLEAR_X2] = (float)pbox->x2;
+        depth_boxes[0].f[RADEON_CLEAR_Y2] = (float)pbox->y2;
+        depth_boxes[0].f[RADEON_CLEAR_DEPTH] = (float)depth;
+
+	ret = drmCommandWrite(info->drmFD, DRM_RADEON_CLEAR,
+                              &clear, sizeof(drmRadeonClearType));
 	if (ret) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 		       "[dri] DRIInitBuffers timed out, resetting engine...\n");
@@ -705,6 +687,9 @@ static void RADEONDRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg,
 
     info->accel->NeedToSync = TRUE;
 }
+
+
+
 
 /* Initialize the AGP state.  Request memory for use in AGP space, and
    initialize the Radeon registers to point to that memory. */
@@ -1006,6 +991,9 @@ static int RADEONDRIKernelInit(RADEONInfoPtr info, ScreenPtr pScreen)
     int           cpp         = info->CurrentLayout.pixel_bytes;
     drmRadeonInit drmInfo;
 
+    memset(&drmInfo, 0, sizeof(drmRadeonInit));
+
+    drmInfo.func                = DRM_RADEON_INIT_CP;
     drmInfo.sarea_priv_offset   = sizeof(XF86DRISAREARec);
     drmInfo.is_pci              = info->IsPCI;
     drmInfo.cp_mode             = info->CPMode;
@@ -1030,9 +1018,11 @@ static int RADEONDRIKernelInit(RADEONInfoPtr info, ScreenPtr pScreen)
     drmInfo.buffers_offset      = info->bufHandle;
     drmInfo.agp_textures_offset = info->agpTexHandle;
 
-    if (drmRadeonInitCP(info->drmFD, &drmInfo) < 0) return FALSE;
+    if (drmCommandWrite(info->drmFD, DRM_RADEON_CP_INIT,
+                        &drmInfo, sizeof(drmRadeonInit)) < 0)
+        return FALSE;
 
-    /* drmRadeonInitCP does an engine reset, which resets some engine
+    /* DRM_RADEON_CP_INIT does an engine reset, which resets some engine
        registers back to their default values, so we need to restore
        those engine register here. */
     RADEONEngineRestore(pScrn);
@@ -1151,7 +1141,7 @@ static void RADEONDRISAREAInit(ScreenPtr pScreen,
     ctx->rb3d_zstencilcntl = (depth_fmt |
 			      RADEON_Z_TEST_LESS |
 			      RADEON_STENCIL_TEST_ALWAYS |
-			      RADEON_STENCIL_S_FAIL_KEEP |
+			      RADEON_STENCIL_FAIL_KEEP |
 			      RADEON_STENCIL_ZPASS_KEEP |
 			      RADEON_STENCIL_ZFAIL_KEEP |
 			      RADEON_Z_WRITE_ENABLE);
@@ -1160,8 +1150,7 @@ static void RADEONDRISAREAInit(ScreenPtr pScreen,
 		    RADEON_ANTI_ALIAS_NONE);
 
     ctx->rb3d_cntl = (RADEON_PLANE_MASK_ENABLE |
-		      color_fmt |
-		      RADEON_ZBLOCK16);
+		      color_fmt | (1<<15));
 
     ctx->rb3d_coloroffset = (info->backOffset & RADEON_COLOROFFSET_MASK);
 
@@ -1218,43 +1207,14 @@ static void RADEONDRISAREAInit(ScreenPtr pScreen,
     ctx->se_vport_zscale  = 0x00000000;
     ctx->se_vport_zoffset = 0x00000000;
 
-    ctx->se_cntl_status = (RADEON_VC_NO_SWAP |
-			   RADEON_TCL_BYPASS);
-
-#ifdef TCL_ENABLE
-   /* FIXME: Obviously these need to be properly initialized */
-    ctx->se_tcl_material_emmissive.red   = 0x00000000;
-    ctx->se_tcl_material_emmissive.green = 0x00000000;
-    ctx->se_tcl_material_emmissive.blue  = 0x00000000;
-    ctx->se_tcl_material_emmissive.alpha = 0x00000000;
-
-    ctx->se_tcl_material_ambient.red     = 0x00000000;
-    ctx->se_tcl_material_ambient.green   = 0x00000000;
-    ctx->se_tcl_material_ambient.blue    = 0x00000000;
-    ctx->se_tcl_material_ambient.alpha   = 0x00000000;
-
-    ctx->se_tcl_material_diffuse.red     = 0x00000000;
-    ctx->se_tcl_material_diffuse.green   = 0x00000000;
-    ctx->se_tcl_material_diffuse.blue    = 0x00000000;
-    ctx->se_tcl_material_diffuse.alpha   = 0x00000000;
-
-    ctx->se_tcl_material_specular.red    = 0x00000000;
-    ctx->se_tcl_material_specular.green  = 0x00000000;
-    ctx->se_tcl_material_specular.blue   = 0x00000000;
-    ctx->se_tcl_material_specular.alpha  = 0x00000000;
-
-    ctx->se_tcl_shininess                = 0x00000000;
-    ctx->se_tcl_output_vtx_fmt           = 0x00000000;
-    ctx->se_tcl_output_vtx_sel           = 0x00000000;
-    ctx->se_tcl_matrix_select_0          = 0x00000000;
-    ctx->se_tcl_matrix_select_1          = 0x00000000;
-    ctx->se_tcl_ucp_vert_blend_ctl       = 0x00000000;
-    ctx->se_tcl_texture_proc_ctl         = 0x00000000;
-    ctx->se_tcl_light_model_ctl          = 0x00000000;
-    for ( i = 0 ; i < 4 ; i++ ) {
-	ctx->se_tcl_per_light_ctl[i]     = 0x00000000;
-    }
+#if X_BYTE_ORDER == X_LITTLE_ENDIAN
+    ctx->se_cntl_status = RADEON_VC_NO_SWAP;
+#else
+    ctx->se_cntl_status = RADEON_VC_32BIT_SWAP;
 #endif
+
+    if (info->IsM6)
+	ctx->se_cntl_status |= RADEON_TCL_BYPASS;
 
     ctx->re_top_left = ((0 << RADEON_RE_LEFT_SHIFT) |
 			(0 << RADEON_RE_TOP_SHIFT) );
@@ -1359,29 +1319,12 @@ Bool RADEONDRIScreenInit(ScreenPtr pScreen)
 					    < RADEON_MAX_DRAWABLES
 					    ? SAREA_MAX_DRAWABLES
 					    : RADEON_MAX_DRAWABLES);
-#ifdef PER_CONTEXT_SAREA
-    /* This is only here for testing per-context SAREAs.  When used, the
-       magic number below would be properly defined in a header file. */
-    info->perctx_sarea_size = 64 * 1024;
-#endif
 
-#ifdef NOT_DONE
-    /* FIXME: Need to extend DRI protocol to pass this size back to
-     * client for SAREA mapping that includes a device private record
-     */
-    pDRIInfo->SAREASize =
-	((sizeof(XF86DRISAREARec) + 0xfff) & 0x1000); /* round to page */
-    /* + shared memory device private rec */
-#else
-    /* For now the mapping works by using a fixed size defined
-     * in the SAREA header
-     */
     if (sizeof(XF86DRISAREARec)+sizeof(RADEONSAREAPriv)>SAREA_MAX) {
 	ErrorF("Data does not fit in SAREA\n");
 	return FALSE;
     }
     pDRIInfo->SAREASize = SAREA_MAX;
-#endif
 
     if (!(pRADEONDRI = (RADEONDRIPtr)xcalloc(sizeof(RADEONDRIRec),1))) {
 	DRIDestroyInfoRec(info->pDRIInfo);
@@ -1398,6 +1341,12 @@ Bool RADEONDRIScreenInit(ScreenPtr pScreen)
     pDRIInfo->InitBuffers    = RADEONDRIInitBuffers;
     pDRIInfo->MoveBuffers    = RADEONDRIMoveBuffers;
     pDRIInfo->bufferRequests = DRI_ALL_WINDOWS;
+    pDRIInfo->OpenFullScreen = RADEONDRIOpenFullScreen;
+    pDRIInfo->CloseFullScreen = RADEONDRICloseFullScreen;
+    pDRIInfo->TransitionTo2d = RADEONDRITransitionTo2d;
+    pDRIInfo->TransitionTo3d = RADEONDRITransitionTo3d;
+    pDRIInfo->TransitionSingleToMulti3D = RADEONDRITransitionSingleToMulti3d;
+    pDRIInfo->TransitionMultiToSingle3D = RADEONDRITransitionMultiToSingle3d;
 
     pDRIInfo->createDummyCtx     = TRUE;
     pDRIInfo->createDummyCtxPriv = FALSE;
@@ -1411,15 +1360,31 @@ Bool RADEONDRIScreenInit(ScreenPtr pScreen)
 	return FALSE;
     }
 
-    /* Check the radeon DRM version */
-    version = drmGetVersion(info->drmFD);
+    /* Check the DRM lib version.
+       drmGetLibVersion was not supported in version 1.0, so check for
+       symbol first to avoid possible crash or hang.
+     */
+    if (xf86LoaderCheckSymbol("drmGetLibVersion")) {
+        version = drmGetLibVersion(info->drmFD);
+    }
+    else {
+        /* drmlib version 1.0.0 didn't have the drmGetLibVersion
+           entry point.  Fake it by allocating a version record
+           via drmGetVersion and changing it to version 1.0.0
+         */
+        version = drmGetVersion(info->drmFD);
+        version->version_major      = 1;
+        version->version_minor      = 0;
+        version->version_patchlevel = 0;
+    }
+
     if (version) {
 	if (version->version_major != 1 ||
 	    version->version_minor < 1) {
-            /* incompatible drm version */
+            /* incompatible drm library version */
             xf86DrvMsg(pScreen->myNum, X_ERROR,
                 "[dri] RADEONDRIScreenInit failed because of a version mismatch.\n"
-		"[dri] radeon.o kernel module version is %d.%d.%d but version 1.1.x is needed.\n"
+		"[dri] libdrm.a module version is %d.%d.%d but version 1.1.x is needed.\n"
 		"[dri] Disabling DRI.\n",
                 version->version_major,
                 version->version_minor,
@@ -1427,6 +1392,45 @@ Bool RADEONDRIScreenInit(ScreenPtr pScreen)
             drmFreeVersion(version);
             RADEONDRICloseScreen(pScreen);
             return FALSE;
+	}
+	drmFreeVersion(version);
+    }
+
+    /* Check the radeon DRM version */
+    version = drmGetVersion(info->drmFD);
+    if (version) {
+	if (version->version_major != 1 ||
+#if X_BYTE_ORDER == X_LITTLE_ENDIAN
+	    version->version_minor < 1) {
+#else
+	    version->version_minor < 2 ||
+	    (version->version_minor == 2 && version->version_patchlevel == 0)) {
+#endif
+            /* incompatible drm version */
+            xf86DrvMsg(pScreen->myNum, X_ERROR,
+                "[dri] RADEONDRIScreenInit failed because of a version mismatch.\n"
+		"[dri] radeon.o kernel module version is %d.%d.%d "
+#if X_BYTE_ORDER == X_LITTLE_ENDIAN
+		"but version 1.1.x is needed.\n"
+#else
+		"but version 1.2.x (x > 0) is needed.\n"
+#endif
+		"[dri] Disabling DRI.\n",
+                version->version_major,
+                version->version_minor,
+                version->version_patchlevel);
+            drmFreeVersion(version);
+            RADEONDRICloseScreen(pScreen);
+            return FALSE;
+	}
+	if (version->version_minor < 3) {
+            xf86DrvMsg(pScreen->myNum, X_WARNING,
+                "[dri] Some DRI features disabled because of version mismatch.\n"
+ 	        "[dri] radeon.o kernel module version is %d.%d.%d but 1.3.1 or later is preferred.\n",
+                version->version_major,
+                version->version_minor,
+                version->version_patchlevel);
+	    info->drmMinor = version->version_minor;
 	}
 	drmFreeVersion(version);
     }
@@ -1557,10 +1561,15 @@ Bool RADEONDRIFinishScreenInit(ScreenPtr pScreen)
 
     pRADEONDRI->sarea_priv_offset = sizeof(XF86DRISAREARec);
 
-#ifdef PER_CONTEXT_SAREA
-    /* Set per-context SAREA size */
-    pRADEONDRI->perctx_sarea_size = info->perctx_sarea_size;
-#endif
+
+   /* Have shadow run only while there is 3d active.
+    */
+    if (info->allowPageFlip /*  && info->drmMinor >= 3 */) {
+       shadowSetup (pScreen);   
+       shadowAdd( pScreen, 0, RADEONDRIShadowUpdate, 0, 0, 0 );
+    }
+    else
+       info->allowPageFlip = 0;
 
     return TRUE;
 }
@@ -1571,9 +1580,21 @@ void RADEONDRICloseScreen(ScreenPtr pScreen)
 {
     ScrnInfoPtr   pScrn = xf86Screens[pScreen->myNum];
     RADEONInfoPtr info  = RADEONPTR(pScrn);
+    drmRadeonInit drmInfo;
+    RING_LOCALS;
 
 				/* Stop the CP */
     if (info->directRenderingEnabled) {
+ 	/* If we've generated any CP commands
+ 	 * we must flush them to the kernel module now.
+ 	 */
+ 	if (info->CPInUse) {
+ 	    RADEON_FLUSH_CACHE();
+ 	    RADEON_WAIT_UNTIL_IDLE();
+ 	    RADEONCPReleaseIndirect(pScrn);
+ 
+ 	    info->CPInUse = FALSE;
+ 	}
 	RADEONCP_STOP(pScrn, info);
     }
 
@@ -1584,7 +1605,10 @@ void RADEONDRICloseScreen(ScreenPtr pScreen)
     }
 
 				/* De-allocate all kernel resources */
-    drmRadeonCleanupCP(info->drmFD);
+    memset(&drmInfo, 0, sizeof(drmRadeonInit));
+    drmInfo.func = DRM_RADEON_CLEANUP_CP;
+    drmCommandWrite(info->drmFD, DRM_RADEON_CP_INIT,
+                    &drmInfo, sizeof(drmRadeonInit));
 
 				/* De-allocate all AGP resources */
     if (info->agpTex) {
@@ -1635,3 +1659,166 @@ void RADEONDRICloseScreen(ScreenPtr pScreen)
 	info->pVisualConfigsPriv = NULL;
     }
 }
+
+
+
+/* Fullscreen hooks.  The DRI fullscreen mode can probably be removed
+ * as it adds little or nothing above the mechanism below.  (and isn't
+ * widely used)
+ */
+static Bool
+RADEONDRIOpenFullScreen(ScreenPtr pScreen)
+{
+  return TRUE;
+}
+
+static Bool
+RADEONDRICloseFullScreen(ScreenPtr pScreen)
+{
+  return TRUE;
+}
+
+
+
+/* Use callbacks from dri.c to support pageflipping mode for a single
+ * 3d context without need for any specific full-screen extension.
+ *
+ * Also see tdfx driver for example of using these callbacks to
+ * allocate and free 3d-specific memory on demand.  
+ */
+
+
+/* Use the miext/shadow module to maintain a list of dirty rectangles.
+ * These are blitted to the back buffer to keep both buffers clean
+ * during page-flipping when the 3d application isn't fullscreen.
+ *
+ * Unlike most use of the shadow code, both buffers are in video
+ * memory.  
+ *
+ * An alternative to this would be to organize for all on-screen
+ * drawing operations to be duplicated for the two buffers.  That
+ * might be faster, but seems like a lot more work...  
+ */
+
+
+/* This should be done *before* XAA syncs or fires its buffer.
+ * Otherwise will have to fire it again???
+ */
+static void
+RADEONDRIShadowUpdate (ScreenPtr pScreen, shadowBufPtr pBuf)
+{
+   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+   RADEONInfoPtr info = RADEONPTR(pScrn);
+   RegionPtr damage = &pBuf->damage;
+   int i, num =  REGION_NUM_RECTS(damage);
+   BoxPtr pbox = REGION_RECTS(damage);
+   RADEONSAREAPrivPtr pSAREAPriv = DRIGetSAREAPrivate(pScreen);
+
+   /* Don't want to do this when no 3d is active and pages are
+    * right-way-round :
+    */
+   if (!info->allowPageFlip ||
+       (!info->have3DWindows && pSAREAPriv->pfCurrentPage == 0))
+      return;
+
+   (*info->accel->SetupForScreenToScreenCopy)(pScrn, 
+					      1, 1, GXcopy,
+					      (CARD32)(-1), -1);
+
+   for (i = 0 ; i < num ; i++, pbox++) {
+      (*info->accel->SubsequentScreenToScreenCopy)(pScrn,
+						   pbox->x1,
+						   pbox->y1,
+						   pbox->x1 + info->backX, 
+						   pbox->y1 + info->backY,
+						   pbox->x2 - pbox->x1, 
+						   pbox->y2 - pbox->y1);
+	
+   }
+} 
+
+
+static void
+RADEONDRITransitionSingleToMulti3d(ScreenPtr pScreen)
+{
+   /* Tell the clients not to pageflip.  How?
+    *   -- Field in sarea, plus bumping the window counters.
+    *   -- DRM needs to cope with Front-to-Back swapbuffers.
+    */
+   RADEONSAREAPrivPtr pSAREAPriv = DRIGetSAREAPrivate(pScreen);
+   pSAREAPriv->pfAllowPageFlip = 0;
+}
+
+static void
+RADEONDRITransitionMultiToSingle3d(ScreenPtr pScreen)
+{
+   /* Let the remaining 3d app start page flipping again.
+    */
+   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+   RADEONInfoPtr info = RADEONPTR(pScrn);
+   RADEONSAREAPrivPtr pSAREAPriv = DRIGetSAREAPrivate(pScreen);
+
+   if (info->allowPageFlip) 
+      pSAREAPriv->pfAllowPageFlip = 1;
+}
+
+
+static void
+RADEONDRITransitionTo3d(ScreenPtr pScreen)
+{
+   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+   RADEONInfoPtr info = RADEONPTR(pScrn);
+   RADEONSAREAPrivPtr pSAREAPriv = DRIGetSAREAPrivate(pScreen);
+
+   /* Do we have to repair the back buffer?
+    */
+   if (info->allowPageFlip && !pSAREAPriv->pfAllowPageFlip) {
+      /* Duplicate the frontbuffer to the backbuffer:
+       */
+      (*info->accel->SetupForScreenToScreenCopy)(pScrn, 
+						 1, 1, GXcopy,
+						 (CARD32)(-1), -1);
+
+      (*info->accel->SubsequentScreenToScreenCopy)(pScrn,
+						   0,
+						   0,
+						   info->backX, 
+						   info->backY,
+						   pScrn->virtualX, 
+						   pScrn->virtualY);
+	
+      pSAREAPriv->pfAllowPageFlip = 1;
+   }
+
+   info->have3DWindows = 1;
+}
+
+
+static void
+RADEONDRITransitionTo2d(ScreenPtr pScreen)
+{
+   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+   RADEONInfoPtr info = RADEONPTR(pScrn);
+   RADEONSAREAPrivPtr pSAREAPriv = DRIGetSAREAPrivate(pScreen);
+
+   /* Go back to the front buffer if things were left in a flipped state.
+    */
+   if (pSAREAPriv->pfCurrentPage != 0) {
+      /* Won't work as we're not holding the lock at this point:
+       */
+/*       drmRadeonFlipBuffers( info->drmFD ); */
+   }
+
+   /* Shut down shadowing if we've made it back to the front page: 
+    */
+   if (pSAREAPriv->pfCurrentPage == 0) {
+      pSAREAPriv->pfAllowPageFlip = 0;
+   }
+/*    else  */
+/*       xf86DrvMsg(pScreen->myNum, X_WARNING, */
+/* 		 "[dri] RADEONDRITransitionTo2d failed to unflip buffers.\n"); */
+
+   info->have3DWindows = 0;
+}
+
+
