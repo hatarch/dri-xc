@@ -194,7 +194,7 @@ do {									\
 #define TAG(x) gamma##x##_24_8
 #include "stenciltmp.h"
 
-
+#if 0
 static void gammaReadRGBASpan8888( const GLcontext *ctx,
 			       GLuint n, GLint x, GLint y,
 			       GLubyte rgba[][4])
@@ -253,6 +253,7 @@ done:
    WRITE(gmesa->buf, FBWriteMode, FBWriteModeEnable);
    WRITE(gmesa->buf, FilterMode, 0x400);
 }
+#endif
 
 static void gammaSetReadBuffer( GLcontext *ctx,
 				 GLframebuffer *colorBuffer,

@@ -172,7 +172,6 @@ struct gamma_texture_object_t {
 #define GAMMA_FALLBACK_PALETTE  0x4
 
 void gammaUpdateTextureState( GLcontext *ctx );
-void gammaDDInitTextureFuncs( GLcontext *ctx );
 
 void gammaDestroyTexObj( gammaContextPtr gmesa, gammaTextureObjectPtr t);
 void gammaUploadTexImages( gammaContextPtr gmesa, gammaTextureObjectPtr t );
@@ -181,6 +180,17 @@ void gammaResetGlobalLRU( gammaContextPtr gmesa );
 void gammaTexturesGone( gammaContextPtr gmesa, 
 		       GLuint start, GLuint end, 
 		       GLuint in_use ); 
+
+void gammaEmitHwState( gammaContextPtr gmesa );
+void gammaGetLock( gammaContextPtr gmesa, GLuint flags );
+void gammaDDInitExtensions( GLcontext *ctx );
+void gammaDDInitDriverFuncs( GLcontext *ctx );
+void gammaDDInitSpanFuncs( GLcontext *ctx );
+void gammaDDInitState( gammaContextPtr gmesa );
+void gammaInitHW( gammaContextPtr gmesa );
+void gammaDDInitStateFuncs( GLcontext *ctx );
+void gammaDDInitTextureFuncs( GLcontext *ctx );
+void gammaDDInitTriFuncs( GLcontext *ctx );
 
 void gammaUpdateWindow( GLcontext *ctx );
 void gammaUpdateViewportOffset( GLcontext *ctx );
