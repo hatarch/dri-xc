@@ -1,8 +1,8 @@
 /* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/r128/r128.h,v 1.1 1999/11/19 13:54:42 hohndel Exp $ */
 /**************************************************************************
 
-Copyright 1999 ATI Technologies Inc. and Precision Insight, Inc.,
-                                         Cedar Park, Texas. 
+Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
+                                               Cedar Park, Texas. 
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -196,6 +196,17 @@ typedef struct {
     int               scanline_words;
     int               scanline_direct;
     int               scanline_bpp; /* Only used for ImageWrite */
+
+#ifdef XF86DRI
+    Bool              directRenderingEnabled;
+    DRIInfoPtr        pDRIInfo;
+    int               drmFD;
+    int               numVisualConfigs;
+    __GLXvisualConfig *pVisualConfigs;
+    R128ConfigPrivPtr pVisualConfigsPriv;
+    drmHandle         registerHandle, agpHandle, fbHandle;
+    drmSize           registerSize, agpSize;
+#endif
 } R128InfoRec, *R128InfoPtr;
 
 extern int         INPLL(ScrnInfoPtr pScrn, int addr);
@@ -203,5 +214,13 @@ extern void        R128WaitForVerticalSync(ScrnInfoPtr pScrn);
 
 extern Bool        R128AccelInit(ScreenPtr pScreen);
 extern Bool        R128CursorInit(ScreenPtr pScreen);
+
+#ifdef XF86DRI
+extern Bool        R128DRIScreenInit(ScreenPtr pScreen);
+extern void        R128DRICloseScreen(ScreenPtr pScreen);
+extern Bool        R128DRIFinishScreenInit(ScreenPtr pScreen);
+extern void        R128LostContext(ScreenPtr pScreen);
+extern void        R128SwapContextPrivate(ScreenPtr pScreen);
+#endif
 
 #endif

@@ -1,8 +1,8 @@
 /* $XFree86$ */
 /**************************************************************************
 
-Copyright 1999 ATI Technologies Inc. and Precision Insight, Inc.,
-                                         Cedar Park, Texas. 
+Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
+                                               Cedar Park, Texas. 
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -50,5 +50,10 @@ typedef struct {
     /* Nothing here yet */
     int dummy;
 } R128DRIContextRec, *R128DRIContextPtr;
+
+typedef struct {
+    /* Nothing here yet */
+    int dummy;
+} R128SAREAPriv;
 
 #endif

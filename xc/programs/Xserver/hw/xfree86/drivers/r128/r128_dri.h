@@ -1,8 +1,8 @@
 /* $XFree86$ */
 /**************************************************************************
 
-Copyright 1999 ATI Technologies Inc. and Precision Insight, Inc.,
-                                         Cedar Park, Texas. 
+Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
+                                               Cedar Park, Texas. 
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -38,23 +38,15 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include <xf86drm.h>
 
+
 typedef struct {
-    drmHandle regs;
-    drmSize regsSize;
-    drmAddress regsMap;
-    int deviceID;
-    int width;
-    int height;
-    int mem;
-    int cpp;
-    int stride;
-    int priv1;
-    int priv2;
-    int fbOffset;
-    int backOffset;
-    int depthOffset;
-    int textureOffset;
-    int textureSize;
+				/* FIXME */
+    drmHandle     registerHandle;
+    drmSize       registerSize;
+    drmHandle     agpHandle;
+    drmSize       agpSize;
+    drmHandle     fbHandle;
+    drmSize       fbSize;
 } R128DRIRec, *R128DRIPtr;
 
 #endif
