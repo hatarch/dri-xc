@@ -4525,6 +4525,11 @@ Bool RADEONEnterVT(int scrnIndex, int flags)
 	 * Charl P. Botha <http://cpbotha.net/> */
 	xf86EnablePciBusMaster(info->PciInfo, TRUE);
 
+	if (info->irq) {
+	    unsigned char *RADEONMMIO = info->MMIO;
+	    OUTREG(RADEON_GEN_INT_CNTL, info->gen_int_cntl);
+	}
+
 	RADEONCP_START(pScrn, info);
 	DRIUnlock(pScrn->pScreen);
     }

@@ -930,6 +930,9 @@ static void RADEONDRIIrqInit(RADEONInfoPtr info, ScreenPtr pScreen)
 		    "there is a device already using that irq\n"
 		    "[drm] falling back to irq-free operation\n");
 	 info->irq = 0;
+      } else {
+	 unsigned char *RADEONMMIO = info->MMIO;
+	 info->gen_int_cntl = INREG( RADEON_GEN_INT_CNTL );
       }
    }
 
@@ -1327,6 +1330,11 @@ void RADEONDRICloseScreen(ScreenPtr pScreen)
  	    info->CPInUse = FALSE;
  	}
 	RADEONCP_STOP(pScrn, info);
+    }
+
+    if (info->irq) {
+	drmCtlUninstHandler(info->drmFD);
+	info->irq = 0;
     }
 
 				/* De-allocate vertex buffers */
