@@ -31,7 +31,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  * Authors:
  *   Daryll Strauss <daryll@precisioninsight.com>
  *
- * $PI$
  */
 
 /*
@@ -774,8 +773,8 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags) {
   clockRanges->minClock= 12000; /* !!! What's the min clock? !!! */
   clockRanges->maxClock=pTDFX->MaxClock;
   clockRanges->clockIndex = -1;
-  clockRanges->interlaceAllowed = TRUE;
-  clockRanges->doubleScanAllowed = FALSE;
+  clockRanges->interlaceAllowed = FALSE;
+  clockRanges->doubleScanAllowed = TRUE;
 
   i = xf86ValidateModes(pScrn, pScrn->monitor->Modes,
 			pScrn->display->modes, clockRanges,
@@ -1196,7 +1195,7 @@ TDFXInitVGA(ScrnInfoPtr pScrn)
 
   tdfxReg->vidcfg = SST_VIDEO_PROCESSOR_EN | SST_CURSOR_X11 | SST_DESKTOP_EN |
     (pTDFX->cpp-1)<<SST_DESKTOP_PIXEL_FORMAT_SHIFT;
-  if (pTDFX->cpp!=1) tdfxReg->vidcfg |= SST_DESKTOP_CLUT_BYPASS;
+  /* if (pTDFX->cpp!=1) tdfxReg->vidcfg |= SST_DESKTOP_CLUT_BYPASS; */
 
   tdfxReg->stride = pTDFX->stride;
 
@@ -1340,7 +1339,6 @@ TDFXModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
   return TRUE;
 }
 
-static void
 TDFXLoadPalette16(ScrnInfoPtr pScrn, int numColors, int *indices, LOCO *colors,
 		  short visualClass) {
   TDFXPtr pTDFX;
@@ -1352,18 +1350,10 @@ TDFXLoadPalette16(ScrnInfoPtr pScrn, int numColors, int *indices, LOCO *colors,
   pTDFX = TDFXPTR(pScrn);
   hwp = VGAHWPTR(pScrn);
   for (i=0; i<numColors; i++) {
-    index=indices[i/2];
-    r=colors[index].red;
-    b=colors[index].blue;
     index=indices[i];
+    r=colors[index/2].red;
     g=colors[index].green;
-    hwp->writeDacWriteAddr(hwp, index<<2);
-    hwp->writeDacData(hwp, r);
-    hwp->writeDacData(hwp, g);
-    hwp->writeDacData(hwp, b);
-    i++;
-    index=indices[i];
-    g=colors[index].green;
+    b=colors[index/2].blue;
     hwp->writeDacWriteAddr(hwp, index<<2);
     hwp->writeDacData(hwp, r);
     hwp->writeDacData(hwp, g);
@@ -1386,7 +1376,6 @@ TDFXLoadPalette24(ScrnInfoPtr pScrn, int numColors, int *indices, LOCO *colors,
     index=indices[i];
     r=colors[index].red;
     b=colors[index].blue;
-    index=indices[i];
     g=colors[index].green;
     hwp->writeDacWriteAddr(hwp, index);
     hwp->writeDacData(hwp, r);
