@@ -688,14 +688,14 @@ static GLboolean radeon_run_render( GLcontext *ctx,
       return GL_TRUE;
    }
 		
+   tnl->Driver.Render.Start( ctx );
+
    if (VB->Elts) {
       tab = TAG(render_tab_elts);
       if (!rmesa->swtcl.indexed_verts.buf)
 	 if (!TAG(emit_elt_verts)(ctx, 0, VB->Count))
 	    return GL_TRUE;	/* too many vertices */
    }
-
-   tnl->Driver.Render.Start( ctx );
 
    for (i = 0 ; !(flags & PRIM_LAST) ; i += length)
    {
