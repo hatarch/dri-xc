@@ -1,0 +1,54 @@
+Mesa 3.5 / Rage128 Conformance results
+Date: 11 April 2001
+Tester:  Brian Paul
+
+
+16bpp:
+
+conform -d 38 -v 2 -direct
+
+-p 0
+
+    Must Pass test (Test number #0) failed.
+	- blend color failure
+    Blend test (Test number #26) failed.
+    Triangle Stipple test (Test number #40) failed.
+    Polygon Stipple test (Test number #45) failed.
+	- need to adjust polygon offset depending on window position
+    Texture Border test (Test number #69) failed.
+    Mipmaps Selection test (Test number #70) failed.
+    Mipmaps Interpolation test (Test number #71) failed.
+
+-p 1
+
+    Must Pass test (Test number #0) failed.
+
+-p 2
+
+    Must Pass test (Test number #0) failed.
+    Blend test (Test number #26) failed.
+    Triangle Stipple test (Test number #40) failed.
+    Polygon Stipple test (Test number #45) failed.
+    Texture Border test (Test number #69) failed.
+    Mipmaps Selection test (Test number #70) failed.
+    Mipmaps Interpolation test (Test number #71) failed.
+
+-p 3
+
+    Must Pass test (Test number #0) failed.
+    Blend test (Test number #26) failed.
+    Triangle Stipple test (Test number #40) failed.
+    Polygon Stipple test (Test number #45) failed.
+    Texture Border test (Test number #69) failed.
+    Mipmaps Selection test (Test number #70) failed.
+    Mipmaps Interpolation test (Test number #71) failed.
+
+-p 4
+
+    Must Pass test (Test number #0) failed.
+    Blend test (Test number #26) failed.
+    Triangle Stipple test (Test number #40) failed.
+    Polygon Stipple test (Test number #45) failed.
+    Texture Border test (Test number #69) failed.
+    Mipmaps Selection test (Test number #70) failed.
+    Mipmaps Interpolation test (Test number #71) failed.
