@@ -1202,6 +1202,22 @@ void r128UpdateTextureState( GLcontext *ctx )
    rmesa->tmu_source[1] = 1;
    rmesa->blend_flags &= ~R128_BLEND_MULTITEX;
 
+   /* check for texture borders */
+   if (ctx->Texture._ReallyEnabled & TEXTURE0_2D) {
+      const struct gl_texture_object *tObj = ctx->Texture.Unit[0]._Current;
+      if (tObj->Image[tObj->BaseLevel]->Border > 0) {
+         FALLBACK( rmesa, R128_FALLBACK_TEXTURE, GL_TRUE );
+         return;
+      }
+   }
+   if (ctx->Texture._ReallyEnabled & TEXTURE1_2D) {
+      const struct gl_texture_object *tObj = ctx->Texture.Unit[1]._Current;
+      if (tObj->Image[tObj->BaseLevel]->Border > 0) {
+         FALLBACK( rmesa, R128_FALLBACK_TEXTURE, GL_TRUE );
+         return;
+      }
+   }
+
    if (ctx->Texture._ReallyEnabled & 0xf0) {
       if (ctx->Texture._ReallyEnabled & 0xf) {
 	 if ( R128_IS_PLAIN( rmesa ) )
