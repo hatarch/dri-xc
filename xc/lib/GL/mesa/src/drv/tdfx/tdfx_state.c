@@ -970,8 +970,9 @@ void tdfxDDUpdateHwState( GLcontext *ctx )
       if ( new_state & TDFX_NEW_STENCIL )
          tdfxUpdateStencil( ctx );
 
-      if ( new_state & TDFX_NEW_TEXTURE )
+      if ( new_state & TDFX_NEW_TEXTURE ) {
 	 tdfxUpdateTextureState( ctx );
+      }
 
    }
 
@@ -1052,6 +1053,12 @@ static void tdfxDDUpdateState( GLcontext *ctx )
 
    if ( ctx->NewState & INTERESTED ) {
       tdfxDDChooseRenderState( ctx );
+   }
+
+   /* The choise of vertex setup function only depends on whether fog
+    * and/or texturing is enabled.
+    */
+   if ( ctx->NewState & (NEW_FOG | NEW_TEXTURE_ENABLE) ) {
       tdfxDDChooseRasterSetupFunc( ctx );
    }
 
