@@ -1146,6 +1146,9 @@ get_gcc_version(FILE *inFile)
 #endif
    fprintf (inFile, "#define GccMajorVersion %d\n", __GNUC__);
    fprintf (inFile, "#define GccMinorVersion %d\n", __GNUC_MINOR__);
+#if defined(HAS_MERGE_CONSTANTS)
+   fprintf (inFile, "#define HasGccMergeConstants %d\n", HAS_MERGE_CONSTANTS);
+#endif
 }
 #endif
 

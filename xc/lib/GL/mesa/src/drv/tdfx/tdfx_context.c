@@ -185,7 +185,7 @@ GLboolean tdfxCreateContext( Display *dpy, GLvisual *mesaVis,
    if ( getenv( "FX_GLIDE_SWAPINTERVAL" ) ) {
       fxMesa->Glide.SwapInterval = atoi( getenv( "FX_GLIDE_SWAPINTERVAL" ) );
    } else {
-      fxMesa->Glide.SwapInterval = 1;
+      fxMesa->Glide.SwapInterval = 0;
    }
    if ( getenv( "FX_MAX_PENDING_SWAPS" ) ) {
       fxMesa->Glide.MaxPendingSwaps = atoi( getenv( "FX_MAX_PENDING_SWAPS" ) );
@@ -609,10 +609,10 @@ GLboolean tdfxInitGlide(tdfxContextPtr tmesa)
    GET_FUNCTION(grDisable, "grDisable");
    GET_FUNCTION(grCoordinateSpace, "grCoordinateSpace");
    GET_FUNCTION(grDepthRange, "grDepthRange");
-#ifdef __linux__ 
+#if defined(__linux__) || defined(__FreeBSD__) 
    GET_FUNCTION(grStippleMode, "grStippleMode");
    GET_FUNCTION(grStipplePattern, "grStipplePattern");
-#endif /* __linux__ */
+#endif /* __linux__ || __FreeBSD__ */
    GET_FUNCTION(grViewport, "grViewport");
    GET_FUNCTION(grTexCalcMemRequired, "grTexCalcMemRequired");
    GET_FUNCTION(grTexTextureMemRequired, "grTexTextureMemRequired");

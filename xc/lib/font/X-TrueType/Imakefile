@@ -27,7 +27,7 @@ CCONVINSTDIR = XTrueTypeCConvIncDir
 InstallMultipleFlags($(CCONVHEADERS),$(CCONVINSTDIR),$(INSTINCFLAGS))
 #endif
 
-#if XTTInLibXFont
+#if BuildFontLib && XTTInLibXFont
 #define DoNormalLib NormalLibFont
 #define DoSharedLib SharedLibFont
 #define DoDebugLib DebugLibFont

@@ -365,6 +365,10 @@ LibraryObjectRule()
 #  define _LinkBuildLibrary(lib) $(_NULLCMD_)
 # endif
 
+# if defined(LibBuild) && !LibBuild
+#  define LibCreate NO
+# endif
+
 # if !defined(LibCreate) || LibCreate
 #  if DoSharedLib
 #   if HugeLibrary && defined(SharedLibraryTarget3)
@@ -424,27 +428,35 @@ LintLibraryTarget($(LIBNAME),$(SRCS))
 InstallLintLibrary($(LIBNAME),$(LINTLIBDIR))
 #  endif
 # else /* not LibCreate */
-#  if HugeLibrary
+#  if LibBuild
+#   if HugeLibrary
 AllTarget($(OBJS1))
 AllTarget($(OBJS2))
 AllTarget($(OBJS3))
-#  else
+#   else
 AllTarget($(OBJS))
-#  endif
+#   endif
+#  endif /* LibBuild */
 # endif /* LibCreate */
 # ifdef IncSubdir
 #  ifdef IncSubSubdir
 BuildIncludes($(HEADERS),IncSubdir/IncSubSubdir,../..)
+#   if BuildLibraries
 InstallMultipleFlags($(HEADERS),$(INCDIR)/IncSubdir/IncSubSubdir,$(INSTINCFLAGS))
+#   endif
 #  else
 BuildIncludes($(HEADERS),IncSubdir,..)
+#   if BuildLibraries
 InstallMultipleFlags($(HEADERS),$(INCDIR)/IncSubdir,$(INSTINCFLAGS))
+#   endif
 #  endif
 # else
 #  ifndef CplusplusSource
 #   if !defined(LibHeaders) || LibHeaders
 BuildIncludesTop($(HEADERS))
+#    if BuildLibraries
 InstallMultipleFlags($(HEADERS),$(INCDIR),$(INSTINCFLAGS))
+#    endif
 #   endif
 #  endif
 # endif
