@@ -318,8 +318,9 @@ void r200AgeTextures( r200ContextPtr rmesa, int heap )
  * at the address relative to `start'.
  */
 static void r200UploadSubImage( r200ContextPtr rmesa,
-				  r200TexObjPtr t, GLint level,
-				  GLint x, GLint y, GLint width, GLint height )
+				r200TexObjPtr t, 
+				GLint hwlevel,
+				GLint x, GLint y, GLint width, GLint height )
 {
    struct gl_texture_image *texImage;
    const struct gl_texture_format *texFormat;
@@ -329,14 +330,15 @@ static void r200UploadSubImage( r200ContextPtr rmesa,
    GLint ret;
    drmRadeonTexture tex;
    drmRadeonTexImage tmp;
+   int level = hwlevel + t->firstLevel;
 
    if ( R200_DEBUG & DEBUG_TEXTURE ) {
-      fprintf( stderr, __FUNCTION__"( %p, %p )\n", t, t->tObj );
+      fprintf( stderr, "%s level %d %dx%d\n", __FUNCTION__,
+	       level, width, height);
    }
 
    /* Ensure we have a valid texture to upload */
-   level += t->firstLevel;
-   if ( ( level < 0 ) || ( level >= RADEON_MAX_TEXTURE_LEVELS ) ) {
+   if ( ( hwlevel < 0 ) || ( hwlevel >= RADEON_MAX_TEXTURE_LEVELS ) ) {
       _mesa_problem(NULL, "bad texture level in r200UploadSubimage");
       return;
    }
@@ -380,23 +382,24 @@ static void r200UploadSubImage( r200ContextPtr rmesa,
    rmesa->c_textureBytes += (dwords << 2);
 #endif
 
-   if ( R200_DEBUG & (DEBUG_TEXTURE|DEBUG_IOCTL) ) {
+   if ( R200_DEBUG & (DEBUG_TEXTURE|DEBUG_IOCTL) )
+   {
       GLint imageX = 0;
       GLint imageY = 0;
-      GLint blitX = t->image[level].x;
-      GLint blitY = t->image[level].y;
-      GLint blitWidth = t->image[level].width;
-      GLint blitHeight = t->image[level].height;
+      GLint blitX = t->image[hwlevel].x;
+      GLint blitY = t->image[hwlevel].y;
+      GLint blitWidth = t->image[hwlevel].width;
+      GLint blitHeight = t->image[hwlevel].height;
       fprintf( stderr, "   upload image: %d,%d at %d,%d\n",
 	       imageWidth, imageHeight, imageX, imageY );
       fprintf( stderr, "   upload  blit: %d,%d at %d,%d\n",
 	       blitWidth, blitHeight, blitX, blitY );
       fprintf( stderr, "       blit ofs: 0x%07x pitch: 0x%x "
-	       "level: %d format: %x\n",
-	       (GLuint)offset, (GLuint)pitch, level, format );
+	       "level: %d/%d format: %x\n",
+	       (GLuint)offset, (GLuint)pitch, hwlevel, level, format );
    }
 
-   t->image[level].data = texImage->Data;
+   t->image[hwlevel].data = texImage->Data;
 
    tex.offset = offset;
    tex.pitch = pitch;
@@ -405,7 +408,7 @@ static void r200UploadSubImage( r200ContextPtr rmesa,
    tex.height = imageHeight;
    tex.image = &tmp;
 
-   memcpy( &tmp, &t->image[level], sizeof(drmRadeonTexImage) );
+   memcpy( &tmp, &t->image[hwlevel], sizeof(drmRadeonTexImage) );
 
    do {
       ret = drmCommandWriteRead( rmesa->dri.fd, DRM_RADEON_TEXTURE,
@@ -425,8 +428,8 @@ static void r200UploadSubImage( r200ContextPtr rmesa,
       fprintf( stderr, "   image width=%d height=%d\n",
 	       imageWidth, imageHeight );
       fprintf( stderr, "    blit width=%d height=%d data=%p\n",
-	       t->image[level].width, t->image[level].height,
-	       t->image[level].data );
+	       t->image[hwlevel].width, t->image[hwlevel].height,
+	       t->image[hwlevel].data );
       exit( 1 );
    }
 }
@@ -438,7 +441,6 @@ static void r200UploadSubImage( r200ContextPtr rmesa,
 int r200UploadTexImages( r200ContextPtr rmesa, r200TexObjPtr t )
 {
    const int numLevels = t->lastLevel - t->firstLevel + 1;
-   int i;
    int heap;
    r200TexObjPtr t0 = rmesa->state.texture.unit[0].texobj;
    r200TexObjPtr t1 = rmesa->state.texture.unit[1].texobj;
@@ -530,9 +532,10 @@ int r200UploadTexImages( r200ContextPtr rmesa, r200TexObjPtr t )
 
 #if 0
       /* Fix AGP texture offsets */
-      if ( heap == R200_AGP_HEAP ) {
-	  t->setup.pp_tx_offset += R200_AGP_TEX_OFFSET +
-	      rmesa->r200Screen->agpTexOffset;
+      if ( heap == RADEON_AGP_HEAP ) {
+	 t->pp_txoffset -= rmesa->r200Screen->texOffset[heap];
+	 t->pp_txoffset += rmesa->dri.agp_texture_offset;
+	 t->bufAddr = t->pp_txoffset;
       }
 #endif
 
@@ -546,10 +549,13 @@ int r200UploadTexImages( r200ContextPtr rmesa, r200TexObjPtr t )
 
    /* Upload any images that are new */
    if (t->dirty_images) {
-      for ( i = 0 ; i < numLevels ; i++ ) {
-         if ( t->dirty_images & (1 << i) ) {
-            r200UploadSubImage( rmesa, t, i, 0, 0,
-                                  t->image[i].width, t->image[i].height );
+      int hwlevel;
+      for ( hwlevel = 0 ; hwlevel < numLevels ; hwlevel++ ) {
+         if ( t->dirty_images & (1 << (hwlevel+t->firstLevel)) ) {
+            r200UploadSubImage( rmesa, t, hwlevel, 
+				0, 0,
+				t->image[hwlevel].width, 
+				t->image[hwlevel].height );
          }
       }
       t->dirty_images = 0;
