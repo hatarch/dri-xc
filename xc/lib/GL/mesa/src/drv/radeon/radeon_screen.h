@@ -51,6 +51,10 @@ typedef struct {
    drmAddress map;			/* Mapping of the DRM region */
 } radeonRegionRec, *radeonRegionPtr;
 
+#define RADEON_CHIPSET_RADEON   1
+#define RADEON_CHIPSET_MOBILITY 2
+
+
 typedef struct {
 
    int chipset;

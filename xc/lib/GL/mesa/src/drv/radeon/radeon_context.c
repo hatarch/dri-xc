@@ -421,8 +421,11 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
 
 #endif
 
-   if (getenv("RADEON_NO_TCL"))
+   if (getenv("RADEON_NO_TCL") || 
+       rmesa->radeonScreen->chipset == RADEON_CHIPSET_MOBILITY) {
+      fprintf(stderr, "disabling TCL support\n");
       TCL_FALLBACK(rmesa->glCtx, RADEON_TCL_FALLBACK_TCL_DISABLE, 1); 
+   }
    else 
       _tnl_need_dlist_norm_lengths( ctx, GL_FALSE );
 
