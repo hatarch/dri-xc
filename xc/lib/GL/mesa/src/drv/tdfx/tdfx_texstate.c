@@ -950,7 +950,6 @@ static void setupTextureSingleTMU(GLcontext * ctx, GLuint unit)
       tmu = ti->whichTMU;
 
    if (fxMesa->tmuSrc != tmu) {
-      printf("SelectSingleTMUSrc\n");
       selectSingleTMUSrc(fxMesa, tmu, ti->LODblend);
    }
 
