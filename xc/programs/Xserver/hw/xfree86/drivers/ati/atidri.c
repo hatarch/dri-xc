@@ -152,9 +152,9 @@ static Bool ATIInitVisualConfigs( ScreenPtr pScreen )
 	       pConfigs[i].auxBuffers		= 0;
 	       pConfigs[i].level		= 0;
 	       if ( accum || stencil ) {
-		  pConfigs[i].visualRating	= GLX_SLOW_VISUAL_EXT;
+		  pConfigs[i].visualRating	= GLX_SLOW_CONFIG;
 	       } else {
-		  pConfigs[i].visualRating	= GLX_NONE_EXT;
+		  pConfigs[i].visualRating	= GLX_NONE;
 	       }
 	       pConfigs[i].transparentPixel	= GLX_NONE;
 	       pConfigs[i].transparentRed	= 0;
@@ -234,9 +234,9 @@ static Bool ATIInitVisualConfigs( ScreenPtr pScreen )
 	       pConfigs[i].auxBuffers		= 0;
 	       pConfigs[i].level		= 0;
 	       if ( accum || stencil ) {
-		  pConfigs[i].visualRating	= GLX_SLOW_VISUAL_EXT;
+		  pConfigs[i].visualRating	= GLX_SLOW_CONFIG;
 	       } else {
-		  pConfigs[i].visualRating	= GLX_NONE_EXT;
+		  pConfigs[i].visualRating	= GLX_NONE;
 	    }
 	       pConfigs[i].transparentPixel	= GLX_NONE;
 	       pConfigs[i].transparentRed	= 0;
