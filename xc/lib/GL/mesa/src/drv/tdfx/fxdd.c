@@ -1168,7 +1168,6 @@ drawpixels_R8G8B8A8(GLcontext * ctx, GLint x, GLint y,
         fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
         GrLfbInfo_t info;
         GLboolean result = GL_FALSE;
-        GrLfbWriteMode_t mode;
 
         const GLint winX = fxMesa->x_offset;
         const GLint winY = fxMesa->y_offset + fxMesa->height - 1;
