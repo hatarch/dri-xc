@@ -50,6 +50,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "array_cache/acache.h"
 #include "tnl/tnl.h"
 #include "tnl/t_pipeline.h"
+#include "tnl/t_imm_debug.h"
 
 #define RADEON_TCL_MAX_SETUP 13
 

@@ -67,6 +67,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define RADEON_MAX_SETUP	0x40
 
 static void flush_last_swtcl_prim( radeonContextPtr rmesa  );
+static void flush_last_swtcl_prim_compat( radeonContextPtr rmesa );
 
 static struct {
    void                (*emit)( GLcontext *, GLuint, GLuint, void *, GLuint );
@@ -279,7 +280,9 @@ static void radeonRenderStart( GLcontext *ctx )
       }
    }
    
-   if (rmesa->dma.flush && rmesa->dma.flush != flush_last_swtcl_prim)
+   if (rmesa->dma.flush != 0 && 
+       rmesa->dma.flush != flush_last_swtcl_prim &&
+       rmesa->dma.flush != flush_last_swtcl_prim_compat)
       rmesa->dma.flush( rmesa );
 }
 
@@ -368,6 +371,9 @@ void radeonChooseVertexState( GLcontext *ctx )
  */
 static void flush_last_swtcl_prim( radeonContextPtr rmesa  )
 {
+   if (RADEON_DEBUG & DEBUG_IOCTL)
+      fprintf(stderr, "%s\n", __FUNCTION__);
+
    if (rmesa->dma.current.buf) {
       struct radeon_dma_region *current = &rmesa->dma.current;
       GLuint current_offset = (rmesa->dri.agp_buffer_offset +
@@ -379,7 +385,6 @@ static void flush_last_swtcl_prim( radeonContextPtr rmesa  )
       assert (current->start + 
 	      rmesa->swtcl.numverts * rmesa->swtcl.vertex_size * 4 ==
 	      current->ptr);
-
 
       if (rmesa->dma.current.start != rmesa->dma.current.ptr) {
 	 radeonEmitVertexAOS( rmesa,
@@ -400,6 +405,45 @@ static void flush_last_swtcl_prim( radeonContextPtr rmesa  )
 }
 
 
+static void flush_last_swtcl_prim_compat( radeonContextPtr rmesa )
+{
+   struct radeon_dma_region *current = &rmesa->dma.current;
+
+   if (RADEON_DEBUG & DEBUG_IOCTL)
+      fprintf(stderr, "%s buf %p start %d ptr %d\n", 
+	      __FUNCTION__,
+	      current->buf,
+	      current->start,
+	      current->ptr);
+
+   assert (!(rmesa->swtcl.hw_primitive & RADEON_CP_VC_CNTL_PRIM_WALK_IND));
+   assert (current->start + 
+	   rmesa->swtcl.numverts * rmesa->swtcl.vertex_size * 4 ==
+	   current->ptr);
+   assert (current->start == 0);
+
+   if (current->ptr && current->buf) {
+      assert (current->buf->refcount == 1);
+
+      radeonCompatEmitPrimitive( rmesa,
+				 rmesa->swtcl.vertex_format,
+				 rmesa->swtcl.hw_primitive,
+				 rmesa->swtcl.numverts);
+      
+      /* The buffer has been released:
+       */
+      FREE(current->buf);
+      current->buf = 0;
+      current->start = 0;
+      current->ptr = current->end;
+
+   }
+
+   rmesa->swtcl.numverts = 0;
+   rmesa->dma.flush = 0;
+}
+
+
 /* Alloc space in the current dma region.
  */
 static __inline void *radeonAllocDmaLowVerts( radeonContextPtr rmesa,
@@ -410,10 +454,20 @@ static __inline void *radeonAllocDmaLowVerts( radeonContextPtr rmesa,
    if ( rmesa->dma.current.ptr + bytes > rmesa->dma.current.end ) 
       radeonRefillCurrentDmaRegion( rmesa );
 
-   if (!rmesa->dma.flush) 
-      rmesa->dma.flush = flush_last_swtcl_prim;
+   if (!rmesa->dma.flush) {
+      if (rmesa->dri.drmMinor == 1)
+	 rmesa->dma.flush = flush_last_swtcl_prim_compat;
+      else
+	 rmesa->dma.flush = flush_last_swtcl_prim;
+   }
 
-   assert( rmesa->dma.flush == flush_last_swtcl_prim );
+   assert( vsize == rmesa->swtcl.vertex_size * 4 );
+   assert( rmesa->dma.flush == flush_last_swtcl_prim ||
+	   rmesa->dma.flush == flush_last_swtcl_prim_compat);
+   assert (rmesa->dma.current.start + 
+	   rmesa->swtcl.numverts * rmesa->swtcl.vertex_size * 4 ==
+	   rmesa->dma.current.ptr);
+
 
    {
       GLubyte *head = rmesa->dma.current.address + rmesa->dma.current.ptr;
@@ -421,6 +475,7 @@ static __inline void *radeonAllocDmaLowVerts( radeonContextPtr rmesa,
       rmesa->swtcl.numverts += nverts;
       return head;
    }
+
 }
 
 
@@ -488,7 +543,6 @@ static __inline void radeonDmaPrimitive( radeonContextPtr rmesa, GLenum prim )
 {
    RADEON_NEWPRIM( rmesa );
    rmesa->swtcl.hw_primitive = hw_prim[prim];
-/*     rmesa->dma.flush = flush_last_swtcl_prim; */
    assert(rmesa->dma.current.ptr == rmesa->dma.current.start);
 }
 
@@ -613,7 +667,7 @@ static GLboolean radeon_run_render( GLcontext *ctx,
        ctx->Line.StippleFlag)        /* GH: THIS IS A HACK!!! */
       return GL_TRUE;		
 
-    if (rmesa->dri.drmMinor < 3) {
+   if (rmesa->dri.drmMinor < 3) {
       /* drm 1.1 doesn't support vertex primitives starting in the
        * middle of a buffer.  It doesn't support sane indexed vertices
        * either.  drm 1.2 fixes both of these problems, but we don't have a
@@ -963,7 +1017,6 @@ static void radeonRasterPrimitive( GLcontext *ctx, GLuint hwprim )
    if (rmesa->swtcl.hw_primitive != hwprim) {
       RADEON_NEWPRIM( rmesa );
       rmesa->swtcl.hw_primitive = hwprim;
-/*        rmesa->dma.flush = flush_last_swtcl_prim; */
    }
 }
 

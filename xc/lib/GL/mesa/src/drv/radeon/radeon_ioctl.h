@@ -94,8 +94,14 @@ extern void radeonFlush( GLcontext *ctx );
 extern void radeonFinish( GLcontext *ctx );
 extern void radeonWaitForIdleLocked( radeonContextPtr rmesa );
 extern void radeonInitIoctlFuncs( GLcontext *ctx );
-extern void radeonFlushCmdBuf_compat( radeonContextPtr rmesa );
 extern void radeonGetAllParams( radeonContextPtr rmesa );
+
+/* radeon_compat.c:
+ */
+extern void radeonCompatEmitPrimitive( radeonContextPtr rmesa,
+				       GLuint vertex_format,
+				       GLuint hw_primitive,
+				       GLuint nrverts );
 
 
 /* ================================================================
@@ -158,6 +164,8 @@ static __inline char *radeonAllocCmdBuf( radeonContextPtr rmesa,
    if (rmesa->store.cmd_used + bytes > RADEON_CMD_BUF_SZ)
       radeonFlushCmdBuf( rmesa, __FUNCTION__ );
    
+   assert(rmesa->dri.drmMinor >= 3);
+
    {
       char *head = rmesa->store.cmd_buf + rmesa->store.cmd_used;
       rmesa->store.cmd_used += bytes;

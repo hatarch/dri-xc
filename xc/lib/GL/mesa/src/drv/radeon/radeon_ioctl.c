@@ -96,12 +96,6 @@ void radeonEmitState( radeonContextPtr rmesa )
 	    remove_from_list( state );
 	    make_empty_list( state );
 	 }
-
-      if (rmesa->dri.drmMinor == 1) {
-	 state = &rmesa->hw.zbs;
-	 remove_from_list( state );
-	 make_empty_list( state );
-      }
    }
 
 
@@ -183,9 +177,6 @@ extern void radeonEmitVbufPrim( radeonContextPtr rmesa,
 	      __FUNCTION__,
 	      cmd[1].i, cmd[2].i, cmd[3].i);
 #endif
-
-/*     radeonFlushCmdBuf( rmesa, __FUNCTION__ ); */
-/*     sleep(1); */
 }
 
 
@@ -289,8 +280,6 @@ void radeonEmitVertexAOS( radeonContextPtr rmesa,
 #if RADEON_OLD_PACKETS
    rmesa->ioctl.vertex_size = vertex_size;
    rmesa->ioctl.vertex_offset = offset;
-/*     fprintf(stderr, "%s: size %d start %x\n",  */
-/*  	   __FUNCTION__, rmesa->ioctl.vertex_size, rmesa->ioctl.vertex_offset); */
 #else
    drmRadeonCmdHeader *cmd;
    assert(rmesa->dri.drmMinor >= 3); 
@@ -392,30 +381,25 @@ void radeonFlushCmdBuf( radeonContextPtr rmesa, const char *caller )
 		    *(int *)(&rmesa->store.cmd_buf[i]));
    }
 	      
+   assert (rmesa->dri.drmMinor >= 3);
 
-/*     if (rmesa->dri.drmMinor < 3) { */
-/*        radeonFlushCmdBuf_compat( rmesa ); */
-/*     } */
-/*     else  */
-   {
-      LOCK_HARDWARE( rmesa );
+   LOCK_HARDWARE( rmesa );
 
-      if (rmesa->state.scissor.enabled) 
-	 ret = drmRadeonCmdBuffer( rmesa->dri.fd, 
-				   rmesa->store.cmd_used,
-				   rmesa->store.cmd_buf,
-				   rmesa->state.scissor.numClipRects,
-				   (drmClipRectPtr)
-				   rmesa->state.scissor.pClipRects);
-      else
-	 ret = drmRadeonCmdBuffer( rmesa->dri.fd, 
-				   rmesa->store.cmd_used,
-				   rmesa->store.cmd_buf,
-				   rmesa->numClipRects,
-				   (drmClipRectPtr) rmesa->pClipRects);
+   if (rmesa->state.scissor.enabled) 
+      ret = drmRadeonCmdBuffer( rmesa->dri.fd, 
+				rmesa->store.cmd_used,
+				rmesa->store.cmd_buf,
+				rmesa->state.scissor.numClipRects,
+				(drmClipRectPtr)
+				rmesa->state.scissor.pClipRects);
+   else
+      ret = drmRadeonCmdBuffer( rmesa->dri.fd, 
+				rmesa->store.cmd_used,
+				rmesa->store.cmd_buf,
+				rmesa->numClipRects,
+				(drmClipRectPtr) rmesa->pClipRects);
 
-      UNLOCK_HARDWARE( rmesa );
-   }
+   UNLOCK_HARDWARE( rmesa );
 
    if (ret) {
       fprintf(stderr, "drmRadeonCmdBuffer: %d\n", ret);
@@ -449,8 +433,6 @@ void radeonRefillCurrentDmaRegion( radeonContextPtr rmesa )
 
    if (rmesa->dma.flush) {
       rmesa->dma.flush( rmesa );
-      if (rmesa->dri.drmMinor < 3)
-	 return;
    }
 
    if (rmesa->dma.current.buf)
@@ -513,8 +495,6 @@ void radeonReleaseDmaRegion( radeonContextPtr rmesa,
 	 fprintf(stderr, "%s -- DISCARD BUF %d\n", __FUNCTION__,
 		 region->buf->buf->idx);  
       
-/*        return; */
-
       cmd = (drmRadeonCmdHeader *)radeonAllocCmdBuf( rmesa, sizeof(*cmd), 
 						     __FUNCTION__ );
       cmd->dma.cmd_type = RADEON_CMD_DMA_DISCARD;
@@ -535,6 +515,8 @@ void radeonAllocDmaRegion( radeonContextPtr rmesa,
 			   int bytes,
 			   int alignment )
 {
+   fprintf(stderr, "%s %d\n", __FUNCTION__, bytes);
+
    if (rmesa->dma.flush)
       rmesa->dma.flush( rmesa );
 
@@ -891,7 +873,6 @@ static void radeonWaitForIdle( radeonContextPtr rmesa )
 void radeonGetAllParams( radeonContextPtr rmesa )
 {
    int ret;
-
    ret = drmRadeonGetParam( rmesa->dri.fd,
 			    RADEON_PARAM_AGP_BUFFER_OFFSET, 
 			    &rmesa->dri.agp_buffer_offset );
@@ -911,11 +892,13 @@ void radeonFlush( GLcontext *ctx )
    if (rmesa->dma.flush)
       rmesa->dma.flush( rmesa );
 
-   if (!is_empty_list(&rmesa->hw.dirty)) 
-      radeonEmitState( rmesa );
+   if (rmesa->dri.drmMinor >= 3) {
+      if (!is_empty_list(&rmesa->hw.dirty)) 
+	 radeonEmitState( rmesa );
    
-   if (rmesa->store.cmd_used)
-      radeonFlushCmdBuf( rmesa, __FUNCTION__ );
+      if (rmesa->store.cmd_used)
+	 radeonFlushCmdBuf( rmesa, __FUNCTION__ );
+   }
 }
 
 /* Make sure all commands have been sent to the hardware and have
@@ -924,7 +907,7 @@ void radeonFlush( GLcontext *ctx )
 void radeonFinish( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   radeonFlush( ctx );
+   ctx->Driver.Flush( ctx );
    radeonWaitForIdle( rmesa );
 }
 
@@ -934,7 +917,9 @@ void radeonInitIoctlFuncs( GLcontext *ctx )
     ctx->Driver.Clear = radeonClear;
     ctx->Driver.Finish = radeonFinish;
     ctx->Driver.Flush = radeonFlush;
-
-    radeonGetAllParams( RADEON_CONTEXT( ctx ) );
+    
+    if (RADEON_CONTEXT(ctx)->dri.drmMinor >= 3) {
+       radeonGetAllParams( RADEON_CONTEXT( ctx ) );
+    }
 }
 
