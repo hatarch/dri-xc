@@ -148,7 +148,7 @@ GLINTInitVisualConfigs(ScreenPtr pScreen)
                   pConfigs[i].doubleBuffer	= FALSE;
 	       }
                pConfigs[i].stereo		= FALSE;
-               pConfigs[i].bufferSize		= 16;
+               pConfigs[i].bufferSize		= 20;
                if ( depth ) {
                   pConfigs[i].depthSize		= 16;
                } else {
@@ -243,7 +243,7 @@ GLINTInitVisualConfigs(ScreenPtr pScreen)
                   pConfigs[i].doubleBuffer	= FALSE;
 	       }
                pConfigs[i].stereo		= FALSE;
-               pConfigs[i].bufferSize		= 32;
+               pConfigs[i].bufferSize		= 24;
                if ( depth ) {
 		     pConfigs[i].depthSize	= 16;
                      pConfigs[i].stencilSize	= 8;
