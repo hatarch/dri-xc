@@ -114,6 +114,7 @@ void i810DDChooseRenderState( GLcontext *ctx )
       if (flags & DD_MULTIDRAW)                    shared |= I810_FALLBACK_BIT;
       if (flags & DD_SELECT)                       shared |= I810_FALLBACK_BIT;
       if (flags & DD_FEEDBACK)                     shared |= I810_FALLBACK_BIT;
+      if (flags & DD_STENCIL)                      shared |= I810_FALLBACK_BIT;
 
       imesa->renderindex = shared;
       imesa->PointsFunc = points_tab[shared]; 

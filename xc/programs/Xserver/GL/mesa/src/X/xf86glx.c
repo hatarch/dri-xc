@@ -94,12 +94,12 @@ __GLXextensionInfo __glDDXExtensionInfo = {
     __MESA_setVisualConfigs
 };
 
-__MESA_screen  MESAScreens[MAXSCREENS];
-__GLcontext   *MESA_CC        = NULL;
+static __MESA_screen  MESAScreens[MAXSCREENS];
+static __GLcontext   *MESA_CC        = NULL;
 
-int                 numConfigs     = 0;
-__GLXvisualConfig  *visualConfigs  = NULL;
-void              **visualPrivates = NULL;
+static int                 numConfigs     = 0;
+static __GLXvisualConfig  *visualConfigs  = NULL;
+static void              **visualPrivates = NULL;
 
 
 static int count_bits(unsigned int n)
@@ -357,11 +357,11 @@ static Bool init_visuals(int *nvisualp, VisualPtr *visualp,
 		glXVisualPtr[j].redSize    = count_bits(pVisual[i].redMask);
 		glXVisualPtr[j].greenSize  = count_bits(pVisual[i].greenMask);
 		glXVisualPtr[j].blueSize   = count_bits(pVisual[i].blueMask);
-		glXVisualPtr[j].alphaSize  = count_bits(glXVisualPtr[i].alphaMask);
+		glXVisualPtr[j].alphaSize  = glXVisualPtr[j].alphaSize;
 		glXVisualPtr[j].redMask    = pVisual[i].redMask;
 		glXVisualPtr[j].greenMask  = pVisual[i].greenMask;
 		glXVisualPtr[j].blueMask   = pVisual[i].blueMask;
-		/*glXVisualPtr[j].alphaMask  = 0;   Not supported in Mesa */
+		glXVisualPtr[j].alphaMask  = glXVisualPtr[j].alphaMask;
 		glXVisualPtr[j].bufferSize = rootDepth;
 	    }
 

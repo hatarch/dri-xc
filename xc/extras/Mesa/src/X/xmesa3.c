@@ -66,7 +66,7 @@ static void draw_points_ANY_pixmap( GLcontext *ctx, GLuint first, GLuint last )
             register int x, y;
 	    const GLubyte *color = VB->ColorPtr->data[i];
             unsigned long pixel = xmesa_color_to_pixel( xmesa,
-				      color[0], color[1], color[2], color[3] );
+                          color[0], color[1], color[2], color[3], xmesa->pixelformat);
             XMesaSetForeground( dpy, gc, pixel );
             x =                         (GLint) VB->Win.data[i][0];
             y = FLIP( xmesa->xm_buffer, (GLint) VB->Win.data[i][1] );
@@ -131,7 +131,8 @@ static void flat_pixmap_line( GLcontext *ctx,
    unsigned long pixel;
    if (xmesa->xm_visual->gl_visual->RGBAflag) {
       const GLubyte *color = VB->ColorPtr->data[pv];
-      pixel = xmesa_color_to_pixel( xmesa, color[0], color[1], color[2], color[3] );
+      pixel = xmesa_color_to_pixel( xmesa, color[0], color[1], color[2], color[3],
+                                    xmesa->pixelformat );
    }
    else {
       pixel = VB->IndexPtr->data[pv];

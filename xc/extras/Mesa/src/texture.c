@@ -145,7 +145,12 @@ void gl_update_texture_unit( GLcontext *ctx, struct gl_texture_unit *texUnit )
 {
    (void) ctx;
 
-   if ((texUnit->Enabled & TEXTURE0_3D) && texUnit->CurrentD[3]->Complete) {
+   if ((texUnit->Enabled & TEXTURE0_CUBE) && texUnit->CurrentCubeMap->Complete) {
+      texUnit->ReallyEnabled = TEXTURE0_CUBE;
+      texUnit->Current = texUnit->CurrentCubeMap;
+      texUnit->CurrentDimension = 6;
+   }
+   else if ((texUnit->Enabled & TEXTURE0_3D) && texUnit->CurrentD[3]->Complete) {
       texUnit->ReallyEnabled = TEXTURE0_3D;
       texUnit->Current = texUnit->CurrentD[3];
       texUnit->CurrentDimension = 3;
@@ -163,6 +168,10 @@ void gl_update_texture_unit( GLcontext *ctx, struct gl_texture_unit *texUnit )
    else {
       if (MESA_VERBOSE & VERBOSE_TEXTURE) {
 	 switch (texUnit->Enabled) {
+	 case TEXTURE0_CUBE:
+	    fprintf(stderr, "Using incomplete cube texture %u\n",
+		    texUnit->CurrentCubeMap->Name);
+	    break;
 	 case TEXTURE0_3D:
 	    fprintf(stderr, "Using incomplete 3d texture %u\n",
 		    texUnit->CurrentD[3]->Name);
@@ -1651,6 +1660,187 @@ static void sample_lambda_3d( const struct gl_texture_object *tObj, GLuint n,
 }
 
 
+/**********************************************************************/
+/*                Texture Cube Map Sampling Functions                 */
+/**********************************************************************/
+
+static struct gl_texture_image *
+choose_cube_face(const struct gl_texture_object *texObj,
+                 const GLfloat texcoord[4],
+                 GLint level,
+                 GLfloat *newS, GLfloat *newT)
+{
+/*
+      major axis
+      direction     target                             sc     tc    ma
+      ----------    -------------------------------    ---    ---   ---
+       +rx          TEXTURE_CUBE_MAP_POSITIVE_X_EXT    -rz    -ry   rx
+       -rx          TEXTURE_CUBE_MAP_NEGATIVE_X_EXT    +rz    -ry   rx
+       +ry          TEXTURE_CUBE_MAP_POSITIVE_Y_EXT    +rx    +rz   ry
+       -ry          TEXTURE_CUBE_MAP_NEGATIVE_Y_EXT    +rx    -rz   ry
+       +rz          TEXTURE_CUBE_MAP_POSITIVE_Z_EXT    +rx    -ry   rz
+       -rz          TEXTURE_CUBE_MAP_NEGATIVE_Z_EXT    -rx    -ry   rz
+*/
+   struct gl_texture_image *texImg;
+   const GLfloat rx = texcoord[0], ry = texcoord[1], rz = texcoord[2];
+   const GLfloat arx = ABSF(rx),   ary = ABSF(ry),   arz = ABSF(rz);
+   GLfloat sc, tc, ma;
+
+   if (arx > ary && arx > arz) {
+      if (rx >= 0.0F) {
+         texImg = texObj->Image[level];
+         sc = -rz;
+         tc = -ry;
+         ma = arx;
+      }
+      else {
+         texImg = texObj->NegX[level];
+         sc = rz;
+         tc = -ry;
+         ma = arx;
+      }
+   }
+   else if (ary > arx && ary > arz) {
+      if (ry >= 0.0F) {
+         texImg = texObj->PosY[level];
+         sc = rx;
+         tc = rz;
+         ma = ary;
+      }
+      else {
+         texImg = texObj->NegY[level];
+         sc = rx;
+         tc = -rz;
+         ma = ary;
+      }
+   }
+   else {
+      if (rz > 0.0F) {
+         texImg = texObj->PosZ[level];
+         sc = rx;
+         tc = -ry;
+         ma = arz;
+      }
+      else {
+         texImg = texObj->NegZ[level];
+         sc = -rx;
+         tc = -ry;
+         ma = arz;
+      }
+   }
+
+   *newS = ( sc / ma + 1.0F ) * 0.5F;
+   *newT = ( tc / ma + 1.0F ) * 0.5F;
+   return texImg;
+}
+
+
+static void
+sample_nearest_cube(const struct gl_texture_object *tObj, GLuint n,
+                    const GLfloat s[], const GLfloat t[],
+                    const GLfloat u[], const GLfloat lambda[],
+                    GLubyte rgba[][4])
+{
+   GLuint i;
+   (void) lambda;
+   for (i = 0; i < n; i++) {
+      struct gl_texture_image *image;
+      GLfloat newS, newT;
+      GLfloat coord[4];
+      coord[0] = s[i];
+      coord[1] = t[i];
+      coord[2] = u[i];
+      image = choose_cube_face(tObj, coord, 0, &newS, &newT);
+      sample_2d_nearest( tObj, image, newS, newT, rgba[i] );
+   }
+}
+
+static void
+sample_linear_cube(const struct gl_texture_object *tObj, GLuint n,
+                   const GLfloat s[], const GLfloat t[],
+                   const GLfloat u[], const GLfloat lambda[],
+                   GLubyte rgba[][4])
+{
+   GLuint i;
+   (void) lambda;
+   for (i = 0; i < n; i++) {
+      struct gl_texture_image *image;
+      GLfloat newS, newT;
+      GLfloat coord[4];
+      coord[0] = s[i];
+      coord[1] = t[i];
+      coord[2] = u[i];
+      image = choose_cube_face(tObj, coord, 0, &newS, &newT);
+      sample_2d_linear( tObj, image, newS, newT, rgba[i] );
+   }
+}
+
+static void
+sample_lambda_cube(const struct gl_texture_object *tObj, GLuint n,
+                   const GLfloat s[], const GLfloat t[],
+                   const GLfloat u[], const GLfloat lambda[],
+                   GLubyte rgba[][4])
+{
+   GLuint i;
+
+   for (i = 0; i < n; i++) {
+      struct gl_texture_image *image;
+      GLfloat newS, newT;
+      GLfloat coord[4];
+      coord[0] = s[i];
+      coord[1] = t[i];
+      coord[2] = u[i];
+      image = choose_cube_face(tObj, coord, 0, &newS, &newT);
+
+      if (lambda[i] > tObj->MinMagThresh) {
+         /* minification */
+         switch (tObj->MinFilter) {
+            case GL_NEAREST:
+               sample_2d_nearest( tObj, image, newS, newT, rgba[i] );
+               break;
+            case GL_LINEAR:
+               sample_2d_linear( tObj, image, newS, newT, rgba[i] );
+               break;
+            case GL_NEAREST_MIPMAP_NEAREST:
+               /*
+               sample_3d_nearest_mipmap_nearest( tObj, s[i], t[i], u[i], lambda[i], rgba[i] );
+               */
+               break;
+            case GL_LINEAR_MIPMAP_NEAREST:
+               /*
+               sample_3d_linear_mipmap_nearest( tObj, s[i], t[i], u[i], lambda[i], rgba[i] );
+               */
+               break;
+            case GL_NEAREST_MIPMAP_LINEAR:
+               /*
+               sample_3d_nearest_mipmap_linear( tObj, s[i], t[i], u[i], lambda[i], rgba[i] );
+               */
+               break;
+            case GL_LINEAR_MIPMAP_LINEAR:
+               /*
+               sample_3d_linear_mipmap_linear( tObj, s[i], t[i], u[i], lambda[i], rgba[i] );
+               */
+               break;
+            default:
+               gl_problem(NULL, "Bad min filter in sample_lambda_cube");
+         }
+      }
+      else {
+         /* magnification */
+         switch (tObj->MagFilter) {
+            case GL_NEAREST:
+               sample_2d_nearest( tObj, image, newS, newT, rgba[i] );
+               break;
+            case GL_LINEAR:
+               sample_2d_linear( tObj, image, newS, newT, rgba[i] );
+               break;
+            default:
+               gl_problem(NULL, "Bad mag filter in sample_lambda_cube");
+         }
+      }
+   }
+}
+
 
 /**********************************************************************/
 /*                       Texture Sampling Setup                       */
@@ -1660,7 +1850,8 @@ static void sample_lambda_3d( const struct gl_texture_object *tObj, GLuint n,
 /*
  * Setup the texture sampling function for this texture object.
  */
-void gl_set_texture_sampler( struct gl_texture_object *t )
+void
+_mesa_set_texture_sampler( struct gl_texture_object *t )
 {
    if (!t->Complete) {
       t->SampleFunc = NULL;
@@ -1726,8 +1917,20 @@ void gl_set_texture_sampler( struct gl_texture_object *t )
                t->SampleFunc = sample_nearest_3d;
             }
             break;
+         case 6: /* cube map */
+            if (needLambda) {
+               t->SampleFunc = sample_lambda_cube;
+            }
+            else if (t->MinFilter==GL_LINEAR) {
+               t->SampleFunc = sample_linear_cube;
+            }
+            else {
+               ASSERT(t->MinFilter==GL_NEAREST);
+               t->SampleFunc = sample_nearest_cube;
+            }
+            break;
          default:
-            gl_problem(NULL, "invalid dimensions in gl_set_texture_sampler");
+            gl_problem(NULL, "invalid dimensions in _mesa_set_texture_sampler");
       }
    }
 }
@@ -2095,12 +2298,11 @@ void gl_texture_pixels( GLcontext *ctx, GLuint texUnit, GLuint n,
                         const GLfloat r[], GLfloat lambda[],
                         GLubyte rgba[][4] )
 {
-   GLuint mask = (TEXTURE0_1D | TEXTURE0_2D | TEXTURE0_3D) << (texUnit * 4);
+   GLuint mask = (TEXTURE0_1D | TEXTURE0_2D | TEXTURE0_3D | TEXTURE0_CUBE) << (texUnit * 4);
    if (ctx->Texture.Enabled & mask) {
       const struct gl_texture_unit *textureUnit = &ctx->Texture.Unit[texUnit];
       if (textureUnit->Current && textureUnit->Current->SampleFunc) {
          GLubyte texel[PB_SIZE][4];
-
 	 if (textureUnit->LodBias != 0.0F) {
 	    /* apply LOD bias, but don't clamp yet */
             GLuint i;
@@ -2123,7 +2325,14 @@ void gl_texture_pixels( GLcontext *ctx, GLuint texUnit, GLuint n,
 
          /* fetch texture images from device driver, if needed */
          {
-            static const GLenum targets[] = {GL_TEXTURE_1D, GL_TEXTURE_2D, GL_TEXTURE_3D};
+            static const GLenum targets[] = {
+               GL_TEXTURE_1D,
+               GL_TEXTURE_2D,
+               GL_TEXTURE_3D,
+               GL_TEXTURE_CUBE_MAP_ARB,
+               GL_TEXTURE_CUBE_MAP_ARB,
+               GL_TEXTURE_CUBE_MAP_ARB
+            };
             struct gl_texture_object *texObj = textureUnit->Current;
             GLboolean needLambda = (texObj->MinFilter != texObj->MagFilter);
             GLenum target = targets[texObj->Dimensions - 1];

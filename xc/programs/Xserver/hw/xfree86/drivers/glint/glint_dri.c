@@ -346,6 +346,18 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
     if (!LoaderSymbol("drmAvailable"))        return FALSE;
 #endif
 
+    /* Check the DRI version */
+    {
+       int major, minor, patch;
+       DRIQueryVersion(&major, &minor, &patch);
+       if (major != 3 || minor != 0 || patch < 0) {
+          xf86DrvMsg(pScreen->myNum, X_ERROR,
+                     "GLINTDRIScreenInit failed (DRI version = %d.%d.%d, expected 3.0.x).  Disabling DRI.\n",
+                     major, minor, patch);
+          return FALSE;
+       }
+    }
+
     if (pGlint->Chipset != PCI_VENDOR_3DLABS_CHIP_GAMMA) return FALSE;
 
     if (pGlint->numMXDevices > 2) return FALSE;
@@ -364,9 +376,9 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
 	    ((pciConfigPtr)pGlint->PciInfo->thisCard)->busnum,
 	    ((pciConfigPtr)pGlint->PciInfo->thisCard)->devnum,
 	    ((pciConfigPtr)pGlint->PciInfo->thisCard)->funcnum);
-    pDRIInfo->ddxDriverMajorVersion = 0;
-    pDRIInfo->ddxDriverMinorVersion = 1;
-    pDRIInfo->ddxDriverPatchVersion = 0;
+    pDRIInfo->ddxDriverMajorVersion = GLINT_MAJOR_VERSION;
+    pDRIInfo->ddxDriverMinorVersion = GLINT_MINOR_VERSION;
+    pDRIInfo->ddxDriverPatchVersion = GLINT_PATCHLEVEL;
     pDRIInfo->frameBufferPhysicalAddress = pGlint->FbAddress;
     pDRIInfo->frameBufferSize = pGlint->FbMapSize;
     pDRIInfo->frameBufferStride = 
@@ -416,6 +428,27 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
 	DRIDestroyInfoRec(pGlint->pDRIInfo);
 	xfree(pGlintDRI);
 	return FALSE;
+    }
+
+    /* Check the MGA DRM version */
+    {
+        drmVersionPtr version = drmGetVersion(pGlint->drmSubFD);
+        if (version) {
+            if (version->version_major != 1 ||
+                version->version_minor != 0 ||
+                version->version_patchlevel < 0) {
+                /* incompatible drm version */
+                xf86DrvMsg(pScreen->myNum, X_ERROR,
+                           "GLINTDRIScreenInit failed (DRM version = %d.%d.%d, expected 1.0.x).  Disabling DRI.\n",
+                           version->version_major,
+                           version->version_minor,
+                           version->version_patchlevel);
+                GLINTDRICloseScreen(pScreen);
+                drmFreeVersion(version);
+                return FALSE;
+            }
+            drmFreeVersion(version);
+        }
     }
 
     /* Tell the client driver how many MX's we have */
@@ -713,9 +746,9 @@ GLINTDRISwapContext(
     ScreenPtr pScreen,
     DRISyncType syncType,
     DRIContextType readContextType,
-    void* readContextStore,
+    void *readContextStore,
     DRIContextType writeContextType,
-    void* writeContextStore)
+    void *writeContextStore)
 {
     ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
     GLINTPtr pGlint = GLINTPTR(pScrn);

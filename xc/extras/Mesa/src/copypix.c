@@ -32,6 +32,7 @@
 #include "copypix.h"
 #include "depth.h"
 #include "feedback.h"
+#include "imaging.h"
 #include "macros.h"
 #include "mem.h"
 #include "mmath.h"
@@ -165,7 +166,8 @@ static void copy_rgba_pixels( GLcontext *ctx,
                       ctx->Pixel.ScaleOrBiasRGBApcm ||
                       ctx->Pixel.ColorTableEnabled ||
                       ctx->Pixel.PostColorMatrixColorTableEnabled ||
-                      ctx->Pixel.MinMaxEnabled;
+                      ctx->Pixel.MinMaxEnabled ||
+                      ctx->Pixel.HistogramEnabled;
 
    for (j = 0; j < height; j++, sy += stepy, dy += stepy) {
       if (overlapping) {
@@ -230,6 +232,14 @@ static void copy_rgba_pixels( GLcontext *ctx,
          /* GL_POST_COLOR_MATRIX_COLOR_TABLE lookup */
          if (ctx->Pixel.PostColorMatrixColorTableEnabled) {
             _mesa_lookup_rgba(&ctx->PostColorMatrixColorTable, width, rgbaFloat);
+         }
+         /* update histogram count */
+         if (ctx->Pixel.HistogramEnabled) {
+            _mesa_update_histogram(ctx, width, (CONST GLfloat (*)[4]) rgbaFloat);
+         }
+         /* update min/max */
+         if (ctx->Pixel.MinMaxEnabled) {
+            _mesa_update_minmax(ctx, width, (CONST GLfloat (*)[4]) rgbaFloat);
          }
          /* clamp to [0,1] and convert float back to ubyte */
          for (k = 0; k < width; k++) {

@@ -148,12 +148,7 @@ static void	MGASave(ScrnInfoPtr pScrn);
 static void	MGARestore(ScrnInfoPtr pScrn);
 static Bool	MGAModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode);
 
-#define VERSION 4000
-#define MGA_NAME "MGA"
-#define MGA_DRIVER_NAME "mga"
-#define MGA_MAJOR_VERSION 1
-#define MGA_MINOR_VERSION 0
-#define MGA_PATCHLEVEL 0
+
 
 /* 
  * This contains the functions needed by the server after loading the
@@ -164,7 +159,7 @@ static Bool	MGAModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode);
  */
 
 DriverRec MGA = {
-    VERSION,
+    MGA_VERSION,
     MGA_DRIVER_NAME,
 #if 0
     "accelerated driver for Matrox Millennium and Mystique cards",
@@ -593,7 +588,7 @@ MGAProbe(DriverPtr drv, int flags)
 	pScrn = xf86AllocateScreen(drv, 0);
 	
 	/* Fill in what we can of the ScrnInfoRec */
-	pScrn->driverVersion	= VERSION;
+	pScrn->driverVersion	= MGA_VERSION;
 	pScrn->driverName	= MGA_DRIVER_NAME;
 	pScrn->name		= MGA_NAME;
 	pScrn->Probe		= MGAProbe;
@@ -1057,7 +1052,7 @@ VgaIOEnable(void *arg)
 
 extern xf86MonPtr ConfiguredMonitor;
 
-void
+static void
 MGAProbeDDC(ScrnInfoPtr pScrn, int index)
 {
     vbeInfoPtr pVbe;

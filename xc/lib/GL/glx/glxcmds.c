@@ -49,7 +49,8 @@ static const char GLXClientVersion[] = "1.2";
 static const char GLXClientExtensions[] = 
 		    "GLX_EXT_visual_info "
 		    "GLX_EXT_visual_rating "
-		    "GLX_EXT_import_context ";
+		    "GLX_EXT_import_context "
+		    "GLX_ARB_get_proc_address ";
 
 /*
 ** Create a new context.

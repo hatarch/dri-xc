@@ -113,9 +113,43 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    i810ScreenPrivate *i810Screen;
    I810DRIPtr         gDRIPriv = (I810DRIPtr)sPriv->pDevPriv;
 
+   /* Check the DRI version */
+   {
+      int major, minor, patch;
+      if (XF86DRIQueryVersion(sPriv->display, &major, &minor, &patch)) {
+         if (major != 3 || minor != 0 || patch < 0) {
+            char msg[1000];
+            sprintf(msg, "i810 DRI driver expected DRI version 3.0.x but got version %d.%d.%d", major, minor, patch);
+            __driMesaMessage(msg);
+            return GL_FALSE;
+         }
+      }
+   }
+
+   /* Check that the DDX driver version is compatible */
+   if (sPriv->ddxMajor != 1 ||
+       sPriv->ddxMinor != 0 ||
+       sPriv->ddxPatch < 0) {
+      char msg[1000];
+      sprintf(msg, "i810 DRI driver expected DDX driver version 1.0.x but got version %d.%d.%d", sPriv->ddxMajor, sPriv->ddxMinor, sPriv->ddxPatch);
+      __driMesaMessage(msg);
+      return GL_FALSE;
+   }
+
+   /* Check that the DRM driver version is compatible */
+   if (sPriv->drmMajor != 1 ||
+       sPriv->drmMinor != 0 ||
+       sPriv->drmPatch < 0) {
+      char msg[1000];
+      sprintf(msg, "i810 DRI driver expected DRM driver version 1.0.x but got version %d.%d.%d", sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch);
+      __driMesaMessage(msg);
+      return GL_FALSE;
+   }
+
    /* Allocate the private area */
    i810Screen = (i810ScreenPrivate *)Xmalloc(sizeof(i810ScreenPrivate));
-   if (!i810Screen) return GL_FALSE;
+   if (!i810Screen)
+      return GL_FALSE;
 
    i810Screen->driScrnPriv = sPriv;
    sPriv->private = (void *)i810Screen;
@@ -141,7 +175,7 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    i810Screen->textureSize=gDRIPriv->textureSize;
    i810Screen->logTextureGranularity = gDRIPriv->logTextureGranularity;
 
-   if (1)
+   if (0)
       fprintf(stderr, "Tex heap size %x, granularity %x bytes\n",
 	      i810Screen->textureSize, 1<<(i810Screen->logTextureGranularity));
 
@@ -161,6 +195,7 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
 	      (drmAddress *)&i810Screen->back.map) != 0) 
    {
       Xfree(i810Screen);
+      sPriv->private = NULL;
       return GL_FALSE;
    }
 
@@ -173,6 +208,8 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
 	      (drmAddress *)&i810Screen->depth.map) != 0) 
    {
       Xfree(i810Screen);
+      drmUnmap(i810Screen->back.map, i810Screen->back.size);
+      sPriv->private = NULL;
       return GL_FALSE;
    }
 
@@ -185,6 +222,9 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
 	      (drmAddress *)&i810Screen->tex.map) != 0) 
    {
       Xfree(i810Screen);
+      drmUnmap(i810Screen->back.map, i810Screen->back.size);
+      drmUnmap(i810Screen->depth.map, i810Screen->depth.size);
+      sPriv->private = NULL;
       return GL_FALSE;
    }
 
@@ -204,9 +244,12 @@ void XMesaResetDriver(__DRIscreenPrivate *sPriv)
 
    /* Need to unmap all the bufs and maps here:
     */
-
+   drmUnmap(i810Screen->back.map, i810Screen->back.size);
+   drmUnmap(i810Screen->depth.map, i810Screen->depth.size);
+   drmUnmap(i810Screen->tex.map, i810Screen->tex.size);
 
    Xfree(i810Screen);
+   sPriv->private = NULL;
 }
 
 
@@ -459,7 +502,7 @@ void i810XMesaSetBackClipRects( i810ContextPtr imesa )
 static void i810XMesaWindowMoved( i810ContextPtr imesa ) 
 {
    if (0)
-   fprintf(stderr, "i810XMesaWindowMoved\n\n");
+      fprintf(stderr, "i810XMesaWindowMoved\n\n");
 
    switch (imesa->glCtx->Color.DriverDrawBuffer) {
    case GL_FRONT_LEFT:
@@ -469,7 +512,7 @@ static void i810XMesaWindowMoved( i810ContextPtr imesa )
       i810XMesaSetBackClipRects( imesa );
       break;
    default:
-      fprintf(stderr, "fallback buffer\n");
+      /*fprintf(stderr, "fallback buffer\n");*/
       break;
    }
 }

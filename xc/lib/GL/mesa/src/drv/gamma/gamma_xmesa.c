@@ -51,31 +51,65 @@ gammaContextPrivate *gCCPriv = NULL;
 static struct _glapi_table *Dispatch = NULL;
 
 
-GLboolean XMesaInitDriver(__DRIscreenPrivate *driScrnPriv)
+GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
 {
     gammaScreenPrivate *gsp;
+
+    /* Check the DRI version */
+    {
+       int major, minor, patch;
+       if (XF86DRIQueryVersion(sPriv->display, &major, &minor, &patch)) {
+          if (major != 3 || minor != 0 || patch < 0) {
+             char msg[1000];
+             sprintf(msg, "gamma DRI driver expected DRI version 3.0.x but got version %d.%d.%d", major, minor, patch);
+             __driMesaMessage(msg);
+             return GL_FALSE;
+          }
+       }
+    }
+
+    /* Check that the DDX driver version is compatible */
+    if (sPriv->ddxMajor != 1 ||
+        sPriv->ddxMinor != 0 ||
+        sPriv->ddxPatch < 0) {
+        char msg[1000];
+        sprintf(msg, "gamma DRI driver expected DDX driver version 1.0.x but got version %d.%d.%d", sPriv->ddxMajor, sPriv->ddxMinor, sPriv->ddxPatch);
+        __driMesaMessage(msg);
+        return GL_FALSE;
+    }
+
+    /* Check that the DRM driver version is compatible */
+    if (sPriv->drmMajor != 1 ||
+        sPriv->drmMinor != 0 ||
+        sPriv->drmPatch < 0) {
+        char msg[1000];
+        sprintf(msg, "gamm DRI driver expected DRM driver version 1.0.x but got version %d.%d.%d", sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch);
+        __driMesaMessage(msg);
+        return GL_FALSE;
+    }
 
     /* Allocate the private area */
     gsp = (gammaScreenPrivate *)Xmalloc(sizeof(gammaScreenPrivate));
     if (!gsp) {
 	return GL_FALSE;
     }
-    gsp->driScrnPriv = driScrnPriv;
+    gsp->driScrnPriv = sPriv;
 
-    driScrnPriv->private = (void *)gsp;
+    sPriv->private = (void *)gsp;
 
-    if (!gammaMapAllRegions(driScrnPriv)) {
-	Xfree(driScrnPriv->private);
+    if (!gammaMapAllRegions(sPriv)) {
+	Xfree(sPriv->private);
 	return GL_FALSE;
     }
 
     return GL_TRUE;
 }
 
-void XMesaResetDriver(__DRIscreenPrivate *driScrnPriv)
+void XMesaResetDriver(__DRIscreenPrivate *sPriv)
 {
-    gammaUnmapAllRegions(driScrnPriv);
-    Xfree(driScrnPriv->private);
+    gammaUnmapAllRegions(sPriv);
+    Xfree(sPriv->private);
+    sPriv->private = NULL;
 }
 
 GLvisual *XMesaCreateVisual(Display *dpy,

@@ -50,6 +50,46 @@ r128ScreenPtr r128CreateScreen(__DRIscreenPrivate *sPriv)
 {
     r128ScreenPtr    r128Screen;
     R128DRIPtr       r128DRIPriv = (R128DRIPtr)sPriv->pDevPriv;
+    int              major, minor, patch;
+
+    /* Check that the DRI version is compatible */
+    if (XF86DRIQueryVersion(sPriv->display, &major, &minor, &patch)) {
+	if (major != 3 || minor != 0 || patch < 0) {
+	    char msg[1000];
+	    sprintf(msg,
+		    "r128 DRI driver expected DRI version 3.0.x "
+		    "but got version %d.%d.%d",
+		    major, minor, patch);
+	    __driMesaMessage(msg);
+	    return NULL;
+	}
+    }
+
+    /* Check that the DDX driver version is compatible */
+    if (sPriv->ddxMajor != 3 ||
+	sPriv->ddxMinor != 1 ||
+	sPriv->ddxPatch < 0) {
+	char msg[1000];
+	sprintf(msg,
+		"r128 DRI driver expected DDX driver version 3.1.x "
+		"but got version %d.%d.%d",
+		sPriv->ddxMajor, sPriv->ddxMinor, sPriv->ddxPatch);
+	__driMesaMessage(msg);
+	return NULL;
+    }
+
+    /* Check that the DRM driver version is compatible */
+    if (sPriv->drmMajor != 1 ||
+	sPriv->drmMinor != 0 ||
+	sPriv->drmPatch < 0) {
+	char msg[1000];
+	sprintf(msg,
+		"r128 DRI driver expected DRM driver version 1.0.x "
+		"but got version %d.%d.%d",
+		sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch);
+	__driMesaMessage(msg);
+	return NULL;
+    }
 
     /* Allocate the private area */
     r128Screen = (r128ScreenPtr)Xmalloc(sizeof(*r128Screen));

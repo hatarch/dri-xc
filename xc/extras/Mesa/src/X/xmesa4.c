@@ -66,8 +66,9 @@ static void flat_pixmap_triangle( GLcontext *ctx,
       unsigned long pixel;
       if (xmesa->xm_visual->gl_visual->RGBAflag) {
          pixel = xmesa_color_to_pixel( xmesa,
-                                       VB->ColorPtr->data[pv][0], VB->ColorPtr->data[pv][1],
-                                       VB->ColorPtr->data[pv][2], VB->ColorPtr->data[pv][3] );
+                         VB->ColorPtr->data[pv][0], VB->ColorPtr->data[pv][1],
+                         VB->ColorPtr->data[pv][2], VB->ColorPtr->data[pv][3],
+                         xmesa->pixelformat );
       }
       else {
          pixel = VB->IndexPtr->data[pv];
