@@ -1111,29 +1111,31 @@ static GLboolean multipass_cliprect( GLcontext *ctx, GLuint pass )
 /*                Runtime render state and callbacks                  */
 /**********************************************************************/
 
-
-static void tdfxRenderStart( GLcontext *ctx )
+static void tdfxPipelineStart( GLcontext *ctx )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-/*     fprintf(stderr, "%s\n", __FUNCTION__); */
 
    if (fxMesa->new_state) {
       tdfxDDUpdateHwState( ctx );
-      if (fxMesa->Fallback) {
-	 _swsetup_RenderStart( ctx );
-	 return;
-      }
    }
 
    if (fxMesa->new_gl_state) {
       if (fxMesa->new_gl_state & _TDFX_NEW_RASTERSETUP)
-	 ctx->Driver.BuildProjectedVertices = tdfxValidateBuildProjVerts;
+	 tdfxChooseVertexState( ctx );
       
       if (fxMesa->new_gl_state & _TDFX_NEW_RENDERSTATE)
 	 tdfxChooseRenderState( ctx );
       
       fxMesa->new_gl_state = 0;
    }
+}
+
+
+static void tdfxRenderStart( GLcontext *ctx )
+{
+   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+
+   tdfxCheckTexSizes( ctx );
 
    /* If using old interp, may need to import data, etc.
     */
@@ -1176,7 +1178,6 @@ static void tdfxRasterPrimitive( GLcontext *ctx, GLenum prim )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
 
-/*     fprintf(stderr, "%s\n", __FUNCTION__); */
    FLUSH_BATCH( fxMesa );
 
    fxMesa->raster_primitive = prim;
@@ -1210,7 +1211,6 @@ static void tdfxRenderPrimitive( GLcontext *ctx, GLenum prim )
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint rprim = reduced_prim[prim];
 
-/*     fprintf(stderr, "%s\n", __FUNCTION__); */
    fxMesa->render_primitive = prim;
 
    if (rprim == GL_TRIANGLES && (ctx->_TriangleCaps & DD_TRI_UNFILLED))
@@ -1224,8 +1224,6 @@ static void tdfxRenderPrimitive( GLcontext *ctx, GLenum prim )
 static void tdfxRenderFinish( GLcontext *ctx )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-
-/*     fprintf(stderr, "%s\n", __FUNCTION__); */
    _swrast_flush( ctx );
    UNLOCK_HARDWARE(fxMesa);
 }
@@ -1240,9 +1238,6 @@ void tdfxFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint oldfallback = fxMesa->Fallback;
-
-/*     fprintf(stderr, "%s old %x bit %x mode %d\n", __FUNCTION__, */
-/*  	   fxMesa->Fallback, bit, mode ); */
 
    if (mode) {
       fxMesa->Fallback |= bit;
@@ -1273,8 +1268,9 @@ void tdfxFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 	 ctx->Driver.RenderStart = tdfxRenderStart;
 	 ctx->Driver.RenderPrimitive = tdfxRenderPrimitive;
 	 ctx->Driver.RenderFinish = tdfxRenderFinish;
-	 ctx->Driver.BuildProjectedVertices = tdfxValidateBuildProjVerts;
-	 fxMesa->new_gl_state |= _TDFX_NEW_RENDERSTATE;
+	 ctx->Driver.BuildProjectedVertices = tdfxBuildVertices;
+	 fxMesa->new_gl_state |= (_TDFX_NEW_RENDERSTATE|
+				  _TDFX_NEW_RASTERSETUP);
       }
    }
 }
@@ -1289,8 +1285,6 @@ void tdfxDDInitTriFuncs( GLcontext *ctx )
       firsttime = 0;
    }
 
-/*     fprintf(stderr, "%s\n", __FUNCTION__); */
-
    fxMesa->RenderIndex = ~0;
 	
    ctx->Driver.RenderStart              = tdfxRenderStart;
@@ -1299,7 +1293,7 @@ void tdfxDDInitTriFuncs( GLcontext *ctx )
    ctx->Driver.ResetLineStipple         = _swrast_ResetLineStipple;
    ctx->Driver.RenderInterp             = _swsetup_RenderInterp;
    ctx->Driver.RenderCopyPV             = _swsetup_RenderCopyPV;
-   ctx->Driver.BuildProjectedVertices   = tdfxValidateBuildProjVerts;
+   ctx->Driver.BuildProjectedVertices   = tdfxBuildVertices;
    ctx->Driver.MultipassFunc		= NULL;
 
    (void) tdfx_print_vertex;

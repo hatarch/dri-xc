@@ -140,33 +140,37 @@ void tdfxPrintSetupFlags(char *msg, GLuint flags )
 
 
 
-static void transition_to_proj_tex( GLcontext *ctx,
-				    GLuint start, 
-				    GLuint count, 
-				    GLuint newinputs )
+void tdfxCheckTexSizes( GLcontext *ctx )
 {
-   tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
-   GLuint ind = fxMesa->SetupIndex |= (TDFX_PTEX_BIT|TDFX_RGBA_BIT);
 
-   /* Tdfx handles projective textures nicely; just have to change
-    * up to the new vertex format.
-    */
-   if (setup_tab[ind].vertex_format != fxMesa->vertexFormat) {
-      FLUSH_BATCH(fxMesa);
-      fxMesa->dirty |= TDFX_UPLOAD_VERTEX_LAYOUT;      
-      fxMesa->vertexFormat = setup_tab[ind].vertex_format;
-      fxMesa->vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
+   tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
+
+   if (!setup_tab[fxMesa->SetupIndex].check_tex_sizes(ctx)) {
+      GLuint ind = fxMesa->SetupIndex |= (TDFX_PTEX_BIT|TDFX_RGBA_BIT);
+
+      /* Tdfx handles projective textures nicely; just have to change
+       * up to the new vertex format.
+       */
+      if (setup_tab[ind].vertex_format != fxMesa->vertexFormat) {
+	 FLUSH_BATCH(fxMesa);
+	 fxMesa->dirty |= TDFX_UPLOAD_VERTEX_LAYOUT;      
+	 fxMesa->vertexFormat = setup_tab[ind].vertex_format;
+	 fxMesa->vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
+      }
+
+      if (!(ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED))) {
+	 ctx->Driver.RenderInterp = setup_tab[imesa->setupindex].interp;
+	 ctx->Driver.RenderCopyPV = setup_tab[imesa->setupindex].copy_pv;
+      }
    }
 }
 
 
-static void tdfxBuildProjVerts( GLcontext *ctx, 
-				GLuint start, 
-				GLuint count,
-				GLuint newinputs )
+void tdfxBuildVertices( GLcontext *ctx, GLuint start, GLuint count,
+			GLuint newinputs )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
-   GLubyte *v = ((GLubyte *)fxMesa->verts + (start<<fxMesa->vertex_stride_shift));
+   char *v = (fxMesa->verts + (start<<fxMesa->vertex_stride_shift));
    GLuint stride = 1<<fxMesa->vertex_stride_shift;
 
    newinputs |= fxMesa->SetupNewInputs;
@@ -174,9 +178,6 @@ static void tdfxBuildProjVerts( GLcontext *ctx,
 
    if (!newinputs)
       return;
-
-   if (start == 0 && !setup_tab[fxMesa->SetupIndex].check_tex_sizes(ctx)) 
-      transition_to_proj_tex( ctx, start, count, newinputs );
 
    if (newinputs & VERT_CLIP) {
       setup_tab[fxMesa->SetupIndex].emit( ctx, start, count, v, stride );   
@@ -203,13 +204,11 @@ static void tdfxBuildProjVerts( GLcontext *ctx,
    }
 }
 
-void tdfxValidateBuildProjVerts(GLcontext *ctx, GLuint start, GLuint count,
-				GLuint newinputs )
+
+void tdfxChooseVertexState( GLcontext *ctx )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
    GLuint ind = TDFX_XYZW_BIT|TDFX_RGBA_BIT;
-
-/*     fprintf(stderr, "%s before %x\n", __FUNCTION__, fxMesa->SetupIndex); */
 
    if (ctx->Texture._ReallyEnabled & 0xf0) 
       ind |= TDFX_TEX1_BIT|TDFX_TEX0_BIT;
@@ -233,11 +232,6 @@ void tdfxValidateBuildProjVerts(GLcontext *ctx, GLuint start, GLuint count,
       fxMesa->vertexFormat = setup_tab[ind].vertex_format;
       fxMesa->vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
    }
-
-   if (count)
-      ctx->Driver.BuildProjectedVertices( ctx, start, count, newinputs );
-
-/*     fprintf(stderr, "%s after %x\n", __FUNCTION__, fxMesa->SetupIndex); */
 }
 
 
