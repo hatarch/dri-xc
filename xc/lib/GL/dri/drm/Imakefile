@@ -35,6 +35,7 @@ OS_SUBDIR2 = cygwin
 
 LinkSourceFile(xf86drm.h,$(XF86OSSRC))
 LinkSourceFile(xf86drmR128.h,$(XF86OSSRC))
+LinkSourceFile(xf86drmRadeon.h,$(XF86OSSRC))
 
 LinkSourceFile(xf86drm.c,$(XF86OSSRC)/$(OS_SUBDIR)/drm)
 
@@ -43,10 +44,6 @@ LinkSourceFile(xf86drmRandom.c,$(XF86OSSRC)/$(OS_SUBDIR2)/drm)
 LinkSourceFile(xf86drmSL.c,$(XF86OSSRC)/$(OS_SUBDIR2)/drm)
 LinkSourceFile(xf86drmR128.c,$(XF86OSSRC)/$(OS_SUBDIR2)/drm)
 LinkSourceFile(xf86drmRadeon.c,$(XF86OSSRC)/$(OS_SUBDIR2)/drm)
-
-LinkSourceFile(xf86drm.h,$(XF86OSSRC))
-LinkSourceFile(xf86drmR128.h,$(XF86OSSRC))
-LinkSourceFile(xf86drmRadeon.h,$(XF86OSSRC))
 
 LinkSourceFile(drm.h,$(XF86OSSRC)/$(OS_SUBDIR2)/drm/kernel)
 LinkSourceFile(i810_drm.h,$(XF86OSSRC)/$(OS_SUBDIR2)/drm/kernel)
