@@ -327,7 +327,7 @@ static void RADEONEngineInit(ScrnInfoPtr pScrn)
 		 info->CurrentLayout.pixel_code,
 		 info->CurrentLayout.bitsPerPixel));
 
-    OUTREG(RADEON_SCALE_3D_CNTL, 0);
+    OUTREG(RADEON_RB3D_CNTL, 0);
     RADEONEngineReset(pScrn);
 
     switch (info->CurrentLayout.pixel_code) {

@@ -120,6 +120,8 @@ int drmRadeonInitCP( int fd, drmRadeonInit *info )
     init.buffers_offset		= info->buffers_offset;
     init.agp_textures_offset	= info->agp_textures_offset;
 
+    init.agp_vm_start		= info->agp_vm_start;
+
     if ( ioctl( fd, DRM_IOCTL_RADEON_CP_INIT, &init ) ) {
 	return -errno;
     } else {

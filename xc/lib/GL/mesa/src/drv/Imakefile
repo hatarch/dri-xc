@@ -23,7 +23,10 @@ DRIVER += common mga
 DRIVER += common i810
 #endif
 #if GlxBuiltInR128
-DRIVER += r128
+DRIVER += common r128
+#endif
+#if GlxBuiltInRadeon
+DRIVER += common radeon
 #endif
 #if GlxBuiltInFfb
 DRIVER += ffb
@@ -43,6 +46,7 @@ SUBDIRS += common
 SUBDIRS += mga
 SUBDIRS += i810
 SUBDIRS += r128
+SUBDIRS += radeon
 SUBDIRS += sis
 #elif defined(AlphaArchitecture) 
 SUBDIRS += gamma
@@ -52,6 +56,7 @@ SUBDIRS += tdfx
 SUBDIRS += common
 SUBDIRS += mga
 SUBDIRS += r128
+SUBDIRS += radeon
 #elif defined(SparcArchitecture)
 SUBDIRS += ffb
 #endif

@@ -36,6 +36,7 @@
 /* #define GlxBuiltInI810 YES */
 /* #define GlxBuiltInMga YES */
 /* #define GlxBuiltInR128 YES */
+/* #define GlxBuiltInRadeon YES */
 /* #define DoLoadableServer NO */
 
 /* Optionally turn this on to change the place where you install the build */

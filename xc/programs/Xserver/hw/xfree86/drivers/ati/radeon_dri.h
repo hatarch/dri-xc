@@ -53,6 +53,8 @@
 
 #define RADEON_AGP_MAX_MODE         4
 
+#define RADEON_CARD_TYPE_RADEON     1
+
 #define RADEONCP_USE_RING_BUFFER(m)                                         \
 (((m) == RADEON_CSQ_PRIBM_INDDIS) ||                                        \
  ((m) == RADEON_CSQ_PRIBM_INDBM))
@@ -104,7 +106,6 @@ typedef struct {
     int           AGPMode;
 
     int           CPMode;	/* CP mode that server/clients use */
-    int           CPFifoSize;	/* Size of the CP command FIFO */
 } RADEONDRIRec, *RADEONDRIPtr;
 
 #endif

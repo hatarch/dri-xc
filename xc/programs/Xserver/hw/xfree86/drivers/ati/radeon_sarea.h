@@ -42,18 +42,24 @@
 #define __RADEON_SAREA_DEFINES__
 
 /* What needs to be changed for the current vertex buffer?  */
-#define RADEON_UPLOAD_CONTEXT		0x001
-#define RADEON_UPLOAD_SETUP		0x002
-#define RADEON_UPLOAD_TEX0		0x004
-#define RADEON_UPLOAD_TEX1		0x008
-#define RADEON_UPLOAD_TEX0IMAGES	0x010
-#define RADEON_UPLOAD_TEX1IMAGES	0x020
-#define RADEON_UPLOAD_CORE		0x040
-#define RADEON_UPLOAD_MASKS		0x080
-#define RADEON_UPLOAD_WINDOW		0x100
-#define RADEON_UPLOAD_CLIPRECTS		0x200	/* handled client-side */
-#define RADEON_REQUIRE_QUIESCENCE	0x400
-#define RADEON_UPLOAD_ALL		0x7ff
+#define RADEON_UPLOAD_CONTEXT		0x00000001
+#define RADEON_UPLOAD_VERTFMT		0x00000002
+#define RADEON_UPLOAD_LINE		0x00000004
+#define RADEON_UPLOAD_BUMPMAP		0x00000008
+#define RADEON_UPLOAD_MASKS		0x00000010
+#define RADEON_UPLOAD_VIEWPORT		0x00000020
+#define RADEON_UPLOAD_SETUP		0x00000040
+#define RADEON_UPLOAD_TCL		0x00000080
+#define RADEON_UPLOAD_MISC		0x00000100
+#define RADEON_UPLOAD_TEX0		0x00000200
+#define RADEON_UPLOAD_TEX1		0x00000400
+#define RADEON_UPLOAD_TEX2		0x00000800
+#define RADEON_UPLOAD_TEX0IMAGES	0x00001000
+#define RADEON_UPLOAD_TEX1IMAGES	0x00002000
+#define RADEON_UPLOAD_TEX2IMAGES	0x00004000
+#define RADEON_UPLOAD_CLIPRECTS		0x00008000 /* handled client-side */
+#define RADEON_REQUIRE_QUIESCENCE	0x00010000
+#define RADEON_UPLOAD_ALL		0x0001ffff
 
 #define RADEON_FRONT			0x1
 #define RADEON_BACK			0x2
@@ -94,48 +100,99 @@
 
 #endif /* __RADEON_SAREA_DEFINES__ */
 
+#define RADEON_FLOAT_TO_DWORD(f) *((unsigned int *)(&(f)))
+
 typedef struct {
-    /* Context state - can be written in one large chunk */
-    unsigned long dst_pitch_offset_c;
-    unsigned long dp_gui_master_cntl_c;
-    unsigned long sc_top_left_c;
-    unsigned long sc_bottom_right_c;
-    unsigned long z_offset_c;
-    unsigned long z_pitch_c;
-    unsigned long z_sten_cntl_c;
-    unsigned long tex_cntl_c;
-    unsigned long misc_3d_state_cntl_reg;
-    unsigned long texture_clr_cmp_clr_c;
-    unsigned long texture_clr_cmp_msk_c;
-    unsigned long fog_color_c;
+    unsigned int red;
+    unsigned int green;
+    unsigned int blue;
+    unsigned int alpha;
+} radeon_color_regs_t;
 
-    /* Texture state */
-    unsigned long tex_size_pitch_c;
-    unsigned long constant_color_c;
+typedef struct {
+    /* Context state */
+    unsigned int pp_misc;
+    unsigned int pp_fog_color;
+    unsigned int re_solid_color;
+    unsigned int rb3d_blendcntl;
+    unsigned int rb3d_depthoffset;
+    unsigned int rb3d_depthpitch;
+    unsigned int rb3d_zstencilcntl;
 
-    /* Setup state */
-    unsigned long pm4_vc_fpu_setup;
-    unsigned long setup_cntl;
+    unsigned int pp_cntl;
+    unsigned int rb3d_cntl;
+    unsigned int rb3d_coloroffset;
+    unsigned int re_width_height;
+    unsigned int rb3d_colorpitch;
+    unsigned int se_cntl;
+
+    /* Vertex format state */
+    unsigned int se_coord_fmt;
+
+    /* Line state */
+    unsigned int re_line_pattern;
+    unsigned int re_line_state;
+
+    unsigned int se_line_width;
+
+    /* Bumpmap state */
+    unsigned int pp_lum_matrix;
+
+    unsigned int pp_rot_matrix_0;
+    unsigned int pp_rot_matrix_1;
 
     /* Mask state */
-    unsigned long dp_write_mask;
-    unsigned long sten_ref_mask_c;
-    unsigned long plane_3d_mask_c;
+    unsigned int rb3d_stencilrefmask;
+    unsigned int rb3d_ropcntl;
+    unsigned int rb3d_planemask;
 
-    /* Window state */
-    unsigned long window_xy_offset;
+    /* Viewport state */
+    unsigned int se_vport_xscale;
+    unsigned int se_vport_xoffset;
+    unsigned int se_vport_yscale;
+    unsigned int se_vport_yoffset;
+    unsigned int se_vport_zscale;
+    unsigned int se_vport_zoffset;
 
-    /* Core state */
-    unsigned long scale_3d_cntl;
+    /* Setup state */
+    unsigned int se_cntl_status;
+
+#ifdef TCL_ENABLE
+    /* TCL state */
+    radeon_color_regs_t se_tcl_material_emmissive;
+    radeon_color_regs_t se_tcl_material_ambient;
+    radeon_color_regs_t se_tcl_material_diffuse;
+    radeon_color_regs_t se_tcl_material_specular;
+    unsigned int se_tcl_shininess;
+    unsigned int se_tcl_output_vtx_fmt;
+    unsigned int se_tcl_output_vtx_sel;
+    unsigned int se_tcl_matrix_select_0;
+    unsigned int se_tcl_matrix_select_1;
+    unsigned int se_tcl_ucp_vert_blend_ctl;
+    unsigned int se_tcl_texture_proc_ctl;
+    unsigned int se_tcl_light_model_ctl;
+    unsigned int se_tcl_per_light_ctl[4];
+#endif
+
+    /* Misc state */
+    unsigned int re_top_left;
+    unsigned int re_misc;
 } radeon_context_regs_t;
 
 /* Setup registers for each texture unit */
 typedef struct {
-    unsigned long tex_cntl;
-    unsigned long tex_combine_cntl;
-    unsigned long tex_size_pitch;
-    unsigned long tex_offset[RADEON_TEX_MAXLEVELS];
-    unsigned long tex_border_color;
+    unsigned int pp_txfilter;
+    unsigned int pp_txformat;
+    unsigned int pp_txoffset;
+    unsigned int pp_txcblend;
+    unsigned int pp_txablend;
+    unsigned int pp_tfactor;
+
+    unsigned int pp_cubic_faces;
+
+    unsigned int pp_border_color;
+
+    unsigned int pp_cubic_offset[5];
 } radeon_texture_regs_t;
 
 typedef struct {

@@ -64,6 +64,8 @@ typedef struct {
     unsigned int ring_rptr_offset;
     unsigned int buffers_offset;
     unsigned int agp_textures_offset;
+
+    unsigned int agp_vm_start;
 } drmRadeonInit;
 
 typedef struct {

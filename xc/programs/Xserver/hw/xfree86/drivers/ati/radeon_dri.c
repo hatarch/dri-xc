@@ -329,11 +329,6 @@ static void RADEONDRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index)
     int           nbox, nboxSave;
     int           depth;
 
-#if 0
-    /* FIXME: This should work now.....test */
-    if (info->CP2D) return;
-#endif
-
     /* FIXME: This should be based on the __GLXvisualConfig info */
     switch (pScrn->bitsPerPixel) {
     case  8: depth = 0x000000ff; break;
@@ -409,11 +404,6 @@ static void RADEONDRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg,
 
     int           dx       = pParent->drawable.x - ptOldOrg.x;
     int           dy       = pParent->drawable.y - ptOldOrg.y;
-
-#if 0
-    /* FIXME: This should work now.....test */
-    if (info->CP2D) return;
-#endif
 
     /* If the copy will overlap in Y, reverse the order */
     if (dy > 0) {
@@ -760,9 +750,10 @@ static Bool RADEONDRIMapInit(RADEONInfoPtr info, ScreenPtr pScreen)
 /* Initialize the kernel data structures. */
 static int RADEONDRIKernelInit(RADEONInfoPtr info, ScreenPtr pScreen)
 {
-    ScrnInfoPtr   pScrn   = xf86Screens[pScreen->myNum];
-    int           pitch   = pScrn->virtualX;
-    int           cpp     = info->CurrentLayout.pixel_bytes;
+    unsigned char *RADEONMMIO = info->MMIO;
+    ScrnInfoPtr   pScrn       = xf86Screens[pScreen->myNum];
+    int           pitch       = pScrn->virtualX;
+    int           cpp         = info->CurrentLayout.pixel_bytes;
     drmRadeonInit drmInfo;
 
     drmInfo.sarea_priv_offset   = sizeof(XF86DRISAREARec);
@@ -812,6 +803,8 @@ static int RADEONDRIKernelInit(RADEONInfoPtr info, ScreenPtr pScreen)
     drmInfo.ring_rptr_offset    = info->ringReadPtrHandle;
     drmInfo.buffers_offset      = info->bufHandle;
     drmInfo.agp_textures_offset = info->agpTexHandle;
+
+    drmInfo.agp_vm_start        = INREG(RADEON_CONFIG_APER_SIZE); /* FIXME */
 
     if (drmRadeonInitCP(info->drmFD, &drmInfo) < 0) return FALSE;
 
@@ -1134,7 +1127,6 @@ Bool RADEONDRIFinishScreenInit(ScreenPtr pScreen)
     pRADEONDRI->AGPMode        = info->agpMode;
 
     pRADEONDRI->CPMode         = info->CPMode;
-    pRADEONDRI->CPFifoSize     = info->CPFifoSize;
 
     return TRUE;
 }

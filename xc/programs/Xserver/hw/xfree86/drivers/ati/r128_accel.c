@@ -370,13 +370,13 @@ static void R128SubsequentSolidHorVertLine(ScrnInfoPtr pScrn,
     R128InfoPtr   info      = R128PTR(pScrn);
     unsigned char *R128MMIO = info->MMIO;
 
-    R128WaitForFifo(pScrn, 1);
-    OUTREG(R128_DP_CNTL, (R128_DST_X_LEFT_TO_RIGHT
-			  | R128_DST_Y_TOP_TO_BOTTOM));
-
 #ifdef XF86DRI
     R128CCE_TO_MMIO(pScrn, info);
 #endif
+
+    R128WaitForFifo(pScrn, 1);
+    OUTREG(R128_DP_CNTL, (R128_DST_X_LEFT_TO_RIGHT
+			  | R128_DST_Y_TOP_TO_BOTTOM));
 
     if (dir == DEGREES_0) {
 	R128SubsequentSolidFillRect(pScrn, x, y, len, 1);
