@@ -104,8 +104,6 @@ const char *ATIdrmSymbols[] = {
     "drmMap",
     "drmMapBufs",
     "drmDMA",
-    "drmScatterGatherAlloc",
-    "drmScatterGatherFree",
     "drmUnmap",
     "drmUnmapBufs",
     NULL
