@@ -76,9 +76,13 @@ I830InitHWCursor(ScrnInfoPtr pScrn)
       temp &= ~(CURSOR_MODE | MCURSOR_GAMMA_ENABLE | MCURSOR_MEM_TYPE_LOCAL |
 		MCURSOR_PIPE_SELECT);
       temp |= CURSOR_MODE_DISABLE;
+      /*
+       * XXX Should enable cursor B when both pipes are enabled.
+       * For now, give pipe A preference.
+       */
       if (pI830->pipeEnabled[0])
 	 temp |= MCURSOR_PIPE_A;
-      if (pI830->pipeEnabled[1])
+      else if (pI830->pipeEnabled[1])
 	 temp |= MCURSOR_PIPE_B;
       /* Need to set control, then address. */
       OUTREG(CURSOR_A_CONTROL, temp);
