@@ -42,7 +42,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "macros.h"
 #include "swrast/swrast.h"
 
-#define RADEON_TIMEOUT             32
+#define RADEON_TIMEOUT             512
 #define USE_IN_MEMORY_SCRATCH_REGS 0
 
 
@@ -657,10 +657,12 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
       mask &= ~DD_DEPTH_BIT;
    }
 
+#if 0
    if ( (mask & DD_STENCIL_BIT) && rmesa->state.stencil.hwBuffer ) {
       flags |= DRM_RADEON_STENCIL;
       mask &= ~DD_STENCIL_BIT;
    }
+#endif
 
    if ( flags ) {
       /* Flip top to bottom */

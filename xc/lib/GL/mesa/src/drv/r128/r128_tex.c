@@ -210,7 +210,7 @@ static r128TexObjPtr r128CreateTexObj( r128ContextPtr rmesa,
    log2MinSize = log2Size - i + 1;
 
    t->totalSize = totalSize;
-   t->internFormat = image->IntFormat;
+   t->internFormat = image->TexFormat->IntFormat;
 
    t->age = 0;
    t->bound = 0;
@@ -1537,9 +1537,9 @@ static void r128TexImage1D( GLcontext *ctx, GLenum target, GLint level,
 			   pixels, packing, texObj, texImage );
 }
 
-static void r128TexSubImage1D( GLcontext *ctx, 
+static void r128TexSubImage1D( GLcontext *ctx,
 			       GLenum target,
-			       GLint level,	
+			       GLint level,
 			       GLint xoffset,
 			       GLsizei width,
 			       GLenum format, GLenum type,
@@ -1552,7 +1552,7 @@ static void r128TexSubImage1D( GLcontext *ctx,
    if (t) {
       r128SwapOutTexObj( R128_CONTEXT(ctx), t );
    }
-   _mesa_store_texsubimage1d(ctx, target, level, xoffset, width, 
+   _mesa_store_texsubimage1d(ctx, target, level, xoffset, width,
 			     format, type, pixels, packing, texObj,
 			     texImage);
 
@@ -1575,9 +1575,9 @@ static void r128TexImage2D( GLcontext *ctx, GLenum target, GLint level,
 			   pixels, packing, texObj, texImage );
 }
 
-static void r128TexSubImage2D( GLcontext *ctx, 
+static void r128TexSubImage2D( GLcontext *ctx,
 			       GLenum target,
-			       GLint level,	
+			       GLint level,
 			       GLint xoffset, GLint yoffset,
 			       GLsizei width, GLsizei height,
 			       GLenum format, GLenum type,
@@ -1590,7 +1590,7 @@ static void r128TexSubImage2D( GLcontext *ctx,
    if (t) {
       r128SwapOutTexObj( R128_CONTEXT(ctx), t );
    }
-   _mesa_store_texsubimage2d(ctx, target, level, xoffset, yoffset, width, 
+   _mesa_store_texsubimage2d(ctx, target, level, xoffset, yoffset, width,
 			     height, format, type, pixels, packing, texObj,
 			     texImage);
 

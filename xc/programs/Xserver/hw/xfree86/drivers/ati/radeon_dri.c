@@ -484,7 +484,7 @@ static void RADEONDRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index)
     case 32:
        depth   = 0x00ffffff;
        stencil = 0xffff0000;
-       flags = DRM_RADEON_BACK | DRM_RADEON_DEPTH | DRM_RADEON_STENCIL;
+       flags = DRM_RADEON_BACK | DRM_RADEON_DEPTH /*| DRM_RADEON_STENCIL*/;
        break;
     default:
        return;
