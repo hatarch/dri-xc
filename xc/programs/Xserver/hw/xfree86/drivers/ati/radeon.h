@@ -328,6 +328,10 @@ typedef struct {
     int               datatype;
     CARD32            dp_gui_master_cntl;
 
+				/* Saved state for hardware clipping */
+    CARD32            dp_gui_master_cntl_clipping;
+    int               trans_color;
+
 				/* Saved values for ScreenToScreenCopy */
     int               xdir;
     int               ydir;
@@ -580,7 +584,7 @@ do {									\
 
 #define RADEON_VERBOSE	0
 
-#define RING_LOCALS	CARD32 *__head; int __count;
+#define RING_LOCALS	CARD32 *__head = NULL; int __count = 0
 
 #define BEGIN_RING( n ) do {						\
    if ( RADEON_VERBOSE ) {						\

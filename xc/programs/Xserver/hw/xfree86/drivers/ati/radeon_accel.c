@@ -32,6 +32,7 @@
  *   Kevin E. Martin <martin@valinux.com>
  *   Rickard E. Faith <faith@valinux.com>
  *   Alan Hourihane <ahourihane@valinux.com>
+ *   Michel Dänzer <michel@daenzer.net>
  *
  * Credits:
  *
@@ -79,6 +80,29 @@
 #define _XF86DRI_SERVER_
 #include "radeon_dri.h"
 #include "radeon_sarea.h"
+
+#define ACCEL_PREAMBLE		RING_LOCALS;				\
+				unsigned char *RADEONMMIO = info->MMIO;	\
+				if (info->directRenderingEnabled)	\
+					RADEONCP_REFRESH(pScrn, info)
+#define BEGIN_ACCEL(n)		if (info->directRenderingEnabled)	\
+					BEGIN_RING( 2*(n) );		\
+				else					\
+					RADEONWaitForFifo( pScrn, (n))
+#define OUT_ACCEL_REG(reg, val)	if (info->directRenderingEnabled)	\
+					OUT_RING_REG(reg, val);		\
+				else					\
+					OUTREG(reg, val)
+#define FINISH_ACCEL()		if (info->directRenderingEnabled)	\
+					ADVANCE_RING()
+
+#else
+
+#define ACCEL_PREAMBLE		unsigned char *RADEONMMIO = info->MMIO
+#define BEGIN_ACCEL(n)		RADEONWaitForFifo( pScrn, (n))
+#define OUT_ACCEL_REG(reg, val)	OUTREG(reg, val)
+#define FINISH_ACCEL()
+
 #endif
 
 				/* Line support */
@@ -507,251 +531,6 @@ static void RADEONEngineInit(ScrnInfoPtr pScrn)
     RADEONEngineRestore(pScrn);
 }
 
-/* Setup for XAA SolidFill. */
-static void RADEONSetupForSolidFill(ScrnInfoPtr pScrn,
-				    int color, int rop, unsigned int planemask)
-{
-    RADEONInfoPtr info        = RADEONPTR(pScrn);
-    unsigned char *RADEONMMIO = info->MMIO;
-
-    RADEONWaitForFifo(pScrn, 4);
-    OUTREG(RADEON_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
-				       | RADEON_GMC_BRUSH_SOLID_COLOR
-				       | RADEON_GMC_SRC_DATATYPE_COLOR
-				       | RADEON_ROP[rop].pattern));
-    OUTREG(RADEON_DP_BRUSH_FRGD_CLR,  color);
-    OUTREG(RADEON_DP_WRITE_MASK,      planemask);
-    OUTREG(RADEON_DP_CNTL,            (RADEON_DST_X_LEFT_TO_RIGHT
-				       | RADEON_DST_Y_TOP_TO_BOTTOM));
-}
-
-/* Subsequent XAA SolidFillRect.
-
-   Tests: xtest CH06/fllrctngl, xterm
-*/
-static void  RADEONSubsequentSolidFillRect(ScrnInfoPtr pScrn,
-					   int x, int y, int w, int h)
-{
-    RADEONInfoPtr info        = RADEONPTR(pScrn);
-    unsigned char *RADEONMMIO = info->MMIO;
-
-    RADEONWaitForFifo(pScrn, 2);
-    OUTREG(RADEON_DST_Y_X,          (y << 16) | x);
-    OUTREG(RADEON_DST_WIDTH_HEIGHT, (w << 16) | h);
-}
-
-/* Setup for XAA solid lines. */
-
-/* unlike r128, Radeon don't have the Last-Pel controlling bit in DP_CNTL_XDIR_YDIR_YMAJOR
-   for line drawing, so we have to do it using our own extrapolation routine*/
-static void LastLinePel(int *X1, int *Y1, int *X2, int *Y2)
-{
-	int tg, deltax, deltay;
-	int xa = *X1, ya = *Y1, xb = *X2, yb = *Y2;
-
-	deltax = xb - xa;
-	deltay = yb - ya;
-
-    	if(deltax == 0) 
-		tg = 40;
-       	else
-		tg = labs((deltay<<4) / deltax);
-
-	if((tg >= 7) && (tg <= 39))
-	{
-		if(deltax > 0)xb++;
-		else xb--;
-		if(deltay > 0)yb++;
-		else yb--;
-	}
-	else
-	{
-		if(labs(deltax) > labs(deltay))
-		{
-			if(deltax > 0) xb++;
-			else xb--;
-		}
-		else
-		{
-			if(deltay > 0) yb++;
-			else yb--;
-		}
-		   
-	}
-}
-
-
-/* Setup for XAA solid lines. */
-static void RADEONSetupForSolidLine(ScrnInfoPtr pScrn,
-				    int color, int rop, unsigned int planemask)
-{
-    RADEONInfoPtr info        = RADEONPTR(pScrn);
-    unsigned char *RADEONMMIO = info->MMIO;
-
-    RADEONWaitForFifo(pScrn, 3);
-    OUTREG(RADEON_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
-				       | RADEON_GMC_BRUSH_SOLID_COLOR
-				       | RADEON_GMC_SRC_DATATYPE_COLOR
-				       | RADEON_ROP[rop].pattern));
-    OUTREG(RADEON_DP_BRUSH_FRGD_CLR,  color);
-    OUTREG(RADEON_DP_WRITE_MASK,      planemask);
-}
-
-
-/* Subsequent XAA solid TwoPointLine line.
-
-   Tests: xtest CH06/drwln, ico, Mark Vojkovich's linetest program
-
-   [See http://www.xfree86.org/devel/archives/devel/1999-Jun/0102.shtml for
-   Mark Vojkovich's linetest program, posted 2Jun99 to devel@xfree86.org.]
-*/
-static void RADEONSubsequentSolidTwoPointLine(ScrnInfoPtr pScrn,
-					      int xa, int ya, int xb, int yb,
-					      int flags)
-{
-    RADEONInfoPtr info        = RADEONPTR(pScrn);
-    unsigned char *RADEONMMIO = info->MMIO;
-
-    if (!(flags & OMIT_LAST))
-		LastLinePel(&xa, &ya, &xb, &yb);
-
-    RADEONWaitForFifo(pScrn, 2);
-    OUTREG(RADEON_DST_LINE_START,           (ya << 16) | xa);
-    OUTREG(RADEON_DST_LINE_END,             (yb << 16) | xb);
-
-}
-
-/* Subsequent XAA solid horizontal and vertical lines */
-static void RADEONSubsequentSolidHorVertLine(ScrnInfoPtr pScrn,
-					     int x, int y, int len, int dir )
-{
-    RADEONInfoPtr info        = RADEONPTR(pScrn);
-    unsigned char *RADEONMMIO = info->MMIO;
-
-    RADEONWaitForFifo(pScrn, 1);
-    OUTREG(RADEON_DP_CNTL, (RADEON_DST_X_LEFT_TO_RIGHT
-			    | RADEON_DST_Y_TOP_TO_BOTTOM));
-
-    if (dir == DEGREES_0) {
-	RADEONSubsequentSolidFillRect(pScrn, x, y, len, 1);
-    } else {
-	RADEONSubsequentSolidFillRect(pScrn, x, y, 1, len);
-    }
-}
-
-/* Setup for XAA dashed lines.
-
-   Tests: xtest CH05/stdshs, XFree86/drwln
-
-   NOTE: Since we can only accelerate lines with power-of-2 patterns of
-   length <= 32.
-*/
-static void RADEONSetupForDashedLine(ScrnInfoPtr pScrn,
-				     int fg, int bg,
-				     int rop, unsigned int planemask,
-				     int length, unsigned char *pattern)
-{
-    RADEONInfoPtr info        = RADEONPTR(pScrn);
-    unsigned char *RADEONMMIO = info->MMIO;
-    CARD32        pat         = *(CARD32 *)(pointer)pattern;
-
-    switch (length) {
-    case  2: pat |= pat <<  2;  /* fall through */
-    case  4: pat |= pat <<  4;  /* fall through */
-    case  8: pat |= pat <<  8;  /* fall through */
-    case 16: pat |= pat << 16;
-    }
-
-    RADEONWaitForFifo(pScrn, 5);
-    OUTREG(RADEON_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
-				       | (bg == -1
-					  ? RADEON_GMC_BRUSH_32x1_MONO_FG_LA
-					  : RADEON_GMC_BRUSH_32x1_MONO_FG_BG)
-				       | RADEON_ROP[rop].pattern
-				       | RADEON_GMC_BYTE_LSB_TO_MSB));
-    OUTREG(RADEON_DP_WRITE_MASK,      planemask);
-    OUTREG(RADEON_DP_BRUSH_FRGD_CLR,  fg);
-    OUTREG(RADEON_DP_BRUSH_BKGD_CLR,  bg);
-    OUTREG(RADEON_BRUSH_DATA0,        pat);
-}
-
-/* Subsequent XAA dashed line. */
-static void RADEONSubsequentDashedTwoPointLine(ScrnInfoPtr pScrn,
-					       int xa, int ya,
-					       int xb, int yb,
-					       int flags,
-					       int phase)
-{
-    RADEONInfoPtr info        = RADEONPTR(pScrn);
-    unsigned char *RADEONMMIO = info->MMIO;
-
-    RADEONWaitForFifo(pScrn, 3);
-    if (!(flags & OMIT_LAST))
-		LastLinePel(&xa, &ya, &xb, &yb);
-
-    OUTREG(RADEON_DST_LINE_START,   (ya << 16) | xa);
-	OUTREG(RADEON_DST_LINE_PATCOUNT, phase);
-    OUTREG(RADEON_DST_LINE_END,     (yb << 16) | xb);
-}
-
-/* Setup for XAA screen-to-screen copy.
-
-   Tests: xtest CH06/fllrctngl (also tests transparency).
-*/
-static void RADEONSetupForScreenToScreenCopy(ScrnInfoPtr pScrn,
-					     int xdir, int ydir, int rop,
-					     unsigned int planemask,
-					     int trans_color)
-{
-    RADEONInfoPtr info        = RADEONPTR(pScrn);
-    unsigned char *RADEONMMIO = info->MMIO;
-
-    info->xdir = xdir;
-    info->ydir = ydir;
-    RADEONWaitForFifo(pScrn, 3);
-    OUTREG(RADEON_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
-				       | RADEON_GMC_BRUSH_NONE
-				       | RADEON_GMC_SRC_DATATYPE_COLOR
-				       | RADEON_ROP[rop].rop
-				       | RADEON_DP_SRC_SOURCE_MEMORY));
-    OUTREG(RADEON_DP_WRITE_MASK,      planemask);
-    OUTREG(RADEON_DP_CNTL,            ((xdir >= 0
-					? RADEON_DST_X_LEFT_TO_RIGHT
-					: 0)
-				       | (ydir >= 0
-					  ? RADEON_DST_Y_TOP_TO_BOTTOM
-					  : 0)));
-
-    if ((trans_color != -1) || (info->XAAForceTransBlit == TRUE)) {
-				/* Set up for transparency */
-	RADEONWaitForFifo(pScrn, 3);
-	OUTREG(RADEON_CLR_CMP_CLR_SRC, trans_color);
-	OUTREG(RADEON_CLR_CMP_MASK,    RADEON_CLR_CMP_MSK);
-	/* Mmmm, Seems as though the transparency compare is opposite to r128
-	 * It should only draw when source != trans_color,
-	 * this is the opposite of that. */
-	OUTREG(RADEON_CLR_CMP_CNTL,    (RADEON_SRC_CMP_EQ_COLOR
-					| RADEON_CLR_CMP_SRC_SOURCE));
-    }
-}
-
-/* Subsequent XAA screen-to-screen copy. */
-static void RADEONSubsequentScreenToScreenCopy(ScrnInfoPtr pScrn,
-					       int xa, int ya,
-					       int xb, int yb,
-					       int w, int h)
-{
-    RADEONInfoPtr info        = RADEONPTR(pScrn);
-    unsigned char *RADEONMMIO = info->MMIO;
-
-    if (info->xdir < 0) xa += w - 1, xb += w - 1;
-    if (info->ydir < 0) ya += h - 1, yb += h - 1;
-
-    RADEONWaitForFifo(pScrn, 3);
-    OUTREG(RADEON_SRC_Y_X,          (ya << 16) | xa);
-    OUTREG(RADEON_DST_Y_X,          (yb << 16) | xb);
-    OUTREG(RADEON_DST_HEIGHT_WIDTH, (h << 16) | w);
-}
 
 /* Setup for XAA mono 8x8 pattern color expansion.  Patterns with
    transparency use `bg == -1'.  This routine is only used if the XAA
@@ -766,20 +545,34 @@ static void RADEONSetupForMono8x8PatternFill(ScrnInfoPtr pScrn,
 					     unsigned int planemask)
 {
     RADEONInfoPtr info        = RADEONPTR(pScrn);
-    unsigned char *RADEONMMIO = info->MMIO;
+    unsigned char pattern[8];
+    ACCEL_PREAMBLE;
 
-    RADEONWaitForFifo(pScrn, 6);
-    OUTREG(RADEON_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
-				       | (bg == -1
-					  ? RADEON_GMC_BRUSH_8X8_MONO_FG_LA
-					  : RADEON_GMC_BRUSH_8X8_MONO_FG_BG)
-				       | RADEON_ROP[rop].pattern
-				       | RADEON_GMC_BYTE_LSB_TO_MSB));
-    OUTREG(RADEON_DP_WRITE_MASK,      planemask);
-    OUTREG(RADEON_DP_BRUSH_FRGD_CLR,  fg);
-    OUTREG(RADEON_DP_BRUSH_BKGD_CLR,  bg);
-    OUTREG(RADEON_BRUSH_DATA0,        patternx);
-    OUTREG(RADEON_BRUSH_DATA1,        patterny);
+    /* Take care of endianness */
+    pattern[0] = patternx & 0xff;		pattern[1] = (patternx & 0xff00) >> 8;
+    pattern[2] = (patternx & 0xff0000) >> 16;	pattern[3] = (patternx & 0xff000000) >> 24;
+    pattern[4] = patterny & 0xff;		pattern[5] = (patterny & 0xff00) >> 8;
+    pattern[6] = (patterny & 0xff0000) >> 16;	pattern[7] = (patterny & 0xff000000) >> 24;
+
+    BEGIN_ACCEL( (bg == -1) ? 5 : 6 );
+
+    OUT_ACCEL_REG(RADEON_DP_GUI_MASTER_CNTL, info->dp_gui_master_cntl_clipping =
+					     (info->dp_gui_master_cntl
+					      | (bg == -1
+						 ? RADEON_GMC_BRUSH_8X8_MONO_FG_LA
+						 : RADEON_GMC_BRUSH_8X8_MONO_FG_BG)
+					      | RADEON_ROP[rop].pattern));
+    OUT_ACCEL_REG(RADEON_DP_WRITE_MASK,      planemask);
+    OUT_ACCEL_REG(RADEON_DP_BRUSH_FRGD_CLR,  fg);
+    if (bg != -1) {
+	OUT_ACCEL_REG(RADEON_DP_BRUSH_BKGD_CLR, bg);
+    }
+    OUT_ACCEL_REG(RADEON_BRUSH_DATA0,        *(CARD32 *)&pattern[0]);
+    OUT_ACCEL_REG(RADEON_BRUSH_DATA1,        *(CARD32 *)&pattern[4]);
+
+    FINISH_ACCEL();
+
+    info->trans_color = -1;
 }
 
 /* Subsequent XAA 8x8 pattern color expansion.  Because they are used in
@@ -789,13 +582,17 @@ static void RADEONSubsequentMono8x8PatternFillRect(ScrnInfoPtr pScrn,
 						   int x, int y, int w, int h)
 {
     RADEONInfoPtr info        = RADEONPTR(pScrn);
-    unsigned char *RADEONMMIO = info->MMIO;
+    ACCEL_PREAMBLE;
 
-    RADEONWaitForFifo(pScrn, 3);
-    OUTREG(RADEON_BRUSH_Y_X,        (patterny << 8) | patternx);
-    OUTREG(RADEON_DST_Y_X,          (y << 16) | x);
-    OUTREG(RADEON_DST_HEIGHT_WIDTH, (h << 16) | w);
+    BEGIN_ACCEL( 3 );
+
+    OUT_ACCEL_REG(RADEON_BRUSH_Y_X,        (patterny << 8) | patternx);
+    OUT_ACCEL_REG(RADEON_DST_Y_X,          (y << 16) | x);
+    OUT_ACCEL_REG(RADEON_DST_HEIGHT_WIDTH, (h << 16) | w);
+
+    FINISH_ACCEL();
 }
+
 
 #if 0
 /* Setup for XAA color 8x8 pattern fill.
@@ -813,7 +610,8 @@ static void RADEONSetupForColor8x8PatternFill(ScrnInfoPtr pScrn,
     ErrorF("Color8x8 %d %d %d\n", trans_color, patx, paty);
 
     RADEONWaitForFifo(pScrn, 3);
-    OUTREG(RADEON_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
+    OUTREG(RADEON_DP_GUI_MASTER_CNTL, info->dp_gui_master_cntl_clipping =
+				      (info->dp_gui_master_cntl
 				       | RADEON_GMC_BRUSH_8x8_COLOR
 				       | RADEON_GMC_SRC_DATATYPE_COLOR
 				       | RADEON_ROP[rop].pattern
@@ -821,17 +619,7 @@ static void RADEONSetupForColor8x8PatternFill(ScrnInfoPtr pScrn,
     OUTREG(RADEON_DP_WRITE_MASK,      planemask);
     OUTREG(RADEON_SRC_Y_X, (paty << 16) | patx);
 
-    if (trans_color != -1) {
-				/* Set up for transparency */
-	RADEONWaitForFifo(pScrn, 3);
-	OUTREG(RADEON_CLR_CMP_CLR_SRC, trans_color);
-	OUTREG(RADEON_CLR_CMP_MASK,    RADEON_CLR_CMP_MSK);
-	/* Mmmm, Seems as though the transparency compare is opposite to r128
-	 * It should only draw when source != trans_color,
-	 * this is the opposite of that. */
-	OUTREG(RADEON_CLR_CMP_CNTL,    (RADEON_SRC_CMP_EQ_COLOR
-					| RADEON_CLR_CMP_SRC_SOURCE));
-    }
+    RADEONSetTransparency(pScrn, trans_color);
 }
 
 /* Subsequent XAA 8x8 pattern color expansion. */
@@ -851,21 +639,177 @@ static void RADEONSubsequentColor8x8PatternFillRect(ScrnInfoPtr pScrn,
 }
 #endif
 
-/* Setup for XAA indirect CPU-to-screen color expansion (indirect).
-   Because of how the scratch buffer is initialized, this is really a
-   mainstore-to-screen color expansion.  Transparency is supported when `bg
-   == -1'.
-   Implementing the hybrid indirect/direct scheme improved performance in a
-   few areas:
+
+/* Setup for XAA SolidFill. */
+static void RADEONSetupForSolidFill(ScrnInfoPtr pScrn,
+				    int color, int rop,
+				    unsigned int planemask)
+{
+    RADEONInfoPtr info = RADEONPTR(pScrn);
+    ACCEL_PREAMBLE;
+
+    BEGIN_ACCEL( 4 );
+
+    OUT_ACCEL_REG( RADEON_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
+					       | RADEON_GMC_BRUSH_SOLID_COLOR
+					       | RADEON_GMC_SRC_DATATYPE_COLOR
+					       | RADEON_ROP[rop].pattern) );
+    OUT_ACCEL_REG( RADEON_DP_BRUSH_FRGD_CLR,  color );
+    OUT_ACCEL_REG( RADEON_DP_WRITE_MASK,      planemask );
+    OUT_ACCEL_REG( RADEON_DP_CNTL,	      (RADEON_DST_X_LEFT_TO_RIGHT |
+					       RADEON_DST_Y_TOP_TO_BOTTOM) );
+
+    FINISH_ACCEL();
+}
+
+/* Subsequent XAA SolidFillRect.
+
+   Tests: xtest CH06/fllrctngl, xterm
 */
+static void RADEONSubsequentSolidFillRect(ScrnInfoPtr pScrn,
+					  int x, int y, int w, int h)
+{
+    RADEONInfoPtr info  = RADEONPTR(pScrn);
+    ACCEL_PREAMBLE;
+
+    BEGIN_ACCEL( 2 );
+
+    OUT_ACCEL_REG( RADEON_DST_Y_X,          (y << 16) | x );
+    OUT_ACCEL_REG( RADEON_DST_WIDTH_HEIGHT, (w << 16) | h );
+
+    FINISH_ACCEL();
+}
+
+
+static void RADEONSetTransparency(ScrnInfoPtr pScrn, int trans_color)
+{
+    RADEONInfoPtr info = RADEONPTR(pScrn);
+
+    if ((trans_color != -1) || (info->XAAForceTransBlit == TRUE)) {
+	ACCEL_PREAMBLE;
+
+	BEGIN_ACCEL( 3 );
+
+	OUT_ACCEL_REG( RADEON_CLR_CMP_CLR_SRC, trans_color );
+	OUT_ACCEL_REG( RADEON_CLR_CMP_MASK,    RADEON_CLR_CMP_MSK );
+	/* Mmmm, Seems as though the transparency compare is opposite to r128
+	 * It should only draw when source != trans_color,
+	 * this is the opposite of that. */
+	OUT_ACCEL_REG( RADEON_CLR_CMP_CNTL,    (RADEON_SRC_CMP_EQ_COLOR |
+						RADEON_CLR_CMP_SRC_SOURCE) );
+
+	FINISH_ACCEL();
+    }
+}
+
+
+/* Setup for XAA screen-to-screen copy.
+
+   Tests: xtest CH06/fllrctngl (also tests transparency).
+*/
+static void RADEONSetupForScreenToScreenCopy(ScrnInfoPtr pScrn,
+					     int xdir, int ydir, int rop,
+					     unsigned int planemask,
+					     int trans_color)
+{
+    RADEONInfoPtr info = RADEONPTR(pScrn);
+    ACCEL_PREAMBLE;
+
+    info->xdir = xdir;
+    info->ydir = ydir;
+
+    BEGIN_ACCEL( 3 );
+
+    OUT_ACCEL_REG( RADEON_DP_GUI_MASTER_CNTL, info->dp_gui_master_cntl_clipping =
+					      (info->dp_gui_master_cntl
+					       | RADEON_GMC_BRUSH_NONE
+					       | RADEON_GMC_SRC_DATATYPE_COLOR
+					       | RADEON_ROP[rop].rop
+					       | RADEON_DP_SRC_SOURCE_MEMORY) );
+    OUT_ACCEL_REG( RADEON_DP_WRITE_MASK,      planemask );
+    OUT_ACCEL_REG( RADEON_DP_CNTL,
+		   ((xdir >= 0 ? RADEON_DST_X_LEFT_TO_RIGHT : 0) |
+		    (ydir >= 0 ? RADEON_DST_Y_TOP_TO_BOTTOM : 0)) );
+
+    FINISH_ACCEL();
+
+    RADEONSetTransparency(pScrn, info->trans_color = trans_color);
+}
+
+/* Subsequent XAA screen-to-screen copy. */
+static void RADEONSubsequentScreenToScreenCopy(ScrnInfoPtr pScrn,
+					       int xa, int ya,
+					       int xb, int yb,
+					       int w, int h)
+{
+    RADEONInfoPtr info = RADEONPTR(pScrn);
+    ACCEL_PREAMBLE;
+
+    if (info->xdir < 0) xa += w - 1, xb += w - 1;
+    if (info->ydir < 0) ya += h - 1, yb += h - 1;
+
+    BEGIN_ACCEL( 3 );
+
+    OUT_ACCEL_REG( RADEON_SRC_Y_X,          (ya << 16) | xa );
+    OUT_ACCEL_REG( RADEON_DST_Y_X,          (yb << 16) | xb );
+    OUT_ACCEL_REG( RADEON_DST_HEIGHT_WIDTH, (h << 16) | w );
+
+    FINISH_ACCEL();
+}
+
+
+/*
+ * XAA scanline color expansion and image writes
+ *
+ * Without DRI:
+ * Because of how the scratch buffer is initialized, this is really a
+ * mainstore-to-screen color expansion.  Transparency is supported when `bg
+ * == -1'.
+ * Implementing the hybrid indirect/direct scheme improved performance in a
+ * few areas:
+ *
+ * With DRI:
+ * We use HOSTDATA_BLT CP packets, dividing the image in chunks that fit into
+ * the indirect buffer if necessary.
+ */
 static void RADEONSetupForScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
 							     int fg, int bg,
 							     int rop,
 							     unsigned int
 							     planemask)
 {
-    RADEONInfoPtr info        = RADEONPTR(pScrn);
-    unsigned char *RADEONMMIO = info->MMIO;
+    RADEONInfoPtr info = RADEONPTR(pScrn);
+    ACCEL_PREAMBLE;
+
+#ifdef XF86DRI
+    if (info->directRenderingEnabled) {
+	BEGIN_ACCEL( 1 );
+	OUT_ACCEL_REG(RADEON_DP_WRITE_MASK, planemask);
+	FINISH_ACCEL();
+
+#if X_BYTE_ORDER == X_BIG_ENDIAN
+	BEGIN_ACCEL( 1 );
+	OUT_ACCEL_REG(RADEON_RBBM_GUICNTL, RADEON_HOST_DATA_SWAP_32BIT);
+	FINISH_ACCEL();
+#endif
+
+	info->scanline_fg  = fg;
+	info->scanline_bg  = bg;
+
+	info->scanline_dp_gui_master_cntl = (info->dp_gui_master_cntl
+					     | RADEON_GMC_DST_CLIPPING
+					     | RADEON_GMC_BRUSH_NONE
+					     | (bg == -1
+						? RADEON_GMC_SRC_DATATYPE_MONO_FG_LA
+						: RADEON_GMC_SRC_DATATYPE_MONO_FG_BG)
+					     | RADEON_ROP[rop].rop
+#if X_BYTE_ORDER == X_LITTLE_ENDIAN
+					     | RADEON_GMC_BYTE_LSB_TO_MSB
+#endif
+					     | RADEON_DP_SRC_SOURCE_HOST_DATA);
+	return;
+    }
+#endif	/* XF86DRI */
 
 #if X_BYTE_ORDER == X_LITTLE_ENDIAN
     RADEONWaitForFifo(pScrn, 4);
@@ -983,41 +927,53 @@ static void RADEONSetupForScanlineImageWrite(ScrnInfoPtr pScrn,
 					     int bpp,
 					     int depth)
 {
-    RADEONInfoPtr info        = RADEONPTR(pScrn);
-    unsigned char *RADEONMMIO = info->MMIO;
+    RADEONInfoPtr info = RADEONPTR(pScrn);
+    ACCEL_PREAMBLE;
 
     info->scanline_bpp = bpp;
 
+    BEGIN_ACCEL( 1 );
+    OUT_ACCEL_REG(RADEON_DP_WRITE_MASK,      planemask);
+    FINISH_ACCEL();
+
+#ifdef XF86DRI
+    if (info->directRenderingEnabled) {
 #if X_BYTE_ORDER == X_BIG_ENDIAN
-    RADEONWaitForFifo(pScrn, 1);
-    if (bpp == 16)
-      OUTREG(RADEON_RBBM_GUICNTL, RADEON_HOST_DATA_SWAP_16BIT);
-    else if (bpp == 32)
-      OUTREG(RADEON_RBBM_GUICNTL, RADEON_HOST_DATA_SWAP_32BIT);
-    else	/* 8 bpp */
-      OUTREG(RADEON_RBBM_GUICNTL, RADEON_HOST_DATA_SWAP_NONE);
+	BEGIN_ACCEL( 1 );
+	OUT_ACCEL_REG(RADEON_RBBM_GUICNTL, (bpp == 16) ? RADEON_HOST_DATA_SWAP_HDW
+						       : RADEON_HOST_DATA_SWAP_NONE);
+	FINISH_ACCEL();
 #endif
 
-    RADEONWaitForFifo(pScrn, 2);
-    OUTREG(RADEON_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
-				       | RADEON_GMC_DST_CLIPPING
-				       | RADEON_GMC_BRUSH_NONE
-				       | RADEON_GMC_SRC_DATATYPE_COLOR
-				       | RADEON_ROP[rop].rop
-				       | RADEON_DP_SRC_SOURCE_HOST_DATA));
-    OUTREG(RADEON_DP_WRITE_MASK,      planemask);
+	info->scanline_dp_gui_master_cntl = (info->dp_gui_master_cntl
+					     | RADEON_GMC_DST_CLIPPING
+					     | RADEON_GMC_BRUSH_NONE
+					     | RADEON_GMC_SRC_DATATYPE_COLOR
+					     | RADEON_ROP[rop].rop
+					     | RADEON_DP_SRC_SOURCE_HOST_DATA);
+    } else
+#endif
+    {
+#if X_BYTE_ORDER == X_BIG_ENDIAN
+	RADEONWaitForFifo(pScrn, 1);
+	if (bpp == 16)
+	    OUTREG(RADEON_RBBM_GUICNTL, RADEON_HOST_DATA_SWAP_16BIT);
+	else if (bpp == 32)
+	    OUTREG(RADEON_RBBM_GUICNTL, RADEON_HOST_DATA_SWAP_32BIT);
+	else	/* 8 bpp */
+	    OUTREG(RADEON_RBBM_GUICNTL, RADEON_HOST_DATA_SWAP_NONE);
+#endif
 
-    if (trans_color != -1) {
-				/* Set up for transparency */
-	RADEONWaitForFifo(pScrn, 3);
-	OUTREG(RADEON_CLR_CMP_CLR_SRC, trans_color);
-	OUTREG(RADEON_CLR_CMP_MASK,    RADEON_CLR_CMP_MSK);
-	/* Mmmm, Seems as though the transparency compare is opposite to r128
-	 * It should only draw when source != trans_color,
-	 * this is the opposite of that. */
-	OUTREG(RADEON_CLR_CMP_CNTL,    (RADEON_SRC_CMP_EQ_COLOR
-					| RADEON_CLR_CMP_SRC_SOURCE));
+	RADEONWaitForFifo(pScrn, 1);
+	OUTREG(RADEON_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
+					   | RADEON_GMC_DST_CLIPPING
+					   | RADEON_GMC_BRUSH_NONE
+					   | RADEON_GMC_SRC_DATATYPE_COLOR
+					   | RADEON_ROP[rop].rop
+					   | RADEON_DP_SRC_SOURCE_HOST_DATA));
     }
+
+    RADEONSetTransparency(pScrn, trans_color);
 }
 
 /* Subsequent XAA indirect image write. This is only called once for each
@@ -1065,319 +1021,7 @@ static void RADEONSubsequentScanlineImageWriteRect(ScrnInfoPtr pScrn,
     OUTREG(RADEON_DST_HEIGHT_WIDTH, (h << 16)       | ((w + shift) & ~shift));
 }
 
-
-static void RADEONSetClippingRectangle(ScrnInfoPtr pScrn,
-							  int xa, int ya, int xb, int yb)
-{
-	RADEONInfoPtr   info        = RADEONPTR(pScrn);
-	unsigned char *RADEONMMIO = info->MMIO;
-	unsigned long tmp = 0;
-
-	if(xa < 0)
-	{
-		tmp = -xa;
-		tmp |= RADEON_SC_SIGN_MASK_LO;
-	}
-	else tmp = xa;
-
-	if(ya < 0)
-	{
-		tmp |= ((-ya) << 16);
-		tmp |= RADEON_SC_SIGN_MASK_HI;
-	}
-	else tmp |= (ya << 16);
-
-	OUTREG(RADEON_SC_TOP_LEFT, tmp);
-
-	if(xb < 0)
-	{
-		tmp = -xb;
-		tmp |= RADEON_SC_SIGN_MASK_LO;
-	}
-	else tmp = xb;
-
-	if(yb < 0)
-	{
-		tmp |= ((-yb) << 16);
-		tmp |= RADEON_SC_SIGN_MASK_HI;
-	}
-	else tmp |= (yb << 16);
-    OUTREG(RADEON_SC_BOTTOM_RIGHT, tmp);
-
-    OUTREG(RADEON_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl | RADEON_GMC_DST_CLIPPING));
-
-}
-
-static void
-RADEONDisableClipping(ScrnInfoPtr pScrn)
-{
-	RADEONInfoPtr   info        = RADEONPTR(pScrn);
-	unsigned char *RADEONMMIO = info->MMIO;
-
-	OUTREG(RADEON_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl & ~(CARD32)RADEON_GMC_DST_CLIPPING));
-
-	OUTREG(RADEON_SC_TOP_LEFT, 0);
-	OUTREG(RADEON_SC_BOTTOM_RIGHT, INREG(RADEON_DEFAULT_SC_BOTTOM_RIGHT));
-
-}
-
-
-
-/* ================================================================
- * CP-based 2D acceleration
- */
 #ifdef XF86DRI
-
-/* Setup for XAA SolidFill. */
-static void RADEONCPSetupForSolidFill(ScrnInfoPtr pScrn,
-				      int color, int rop,
-				      unsigned int planemask)
-{
-    RADEONInfoPtr info = RADEONPTR(pScrn);
-    RING_LOCALS;
-
-#ifdef RADEON_DRI_REINIT
-    if (!info->directRenderingEnabled) {
-	RADEONSetupForSolidFill(pScrn, color, rop, planemask);
-	return;
-    }
-#endif
-
-    RADEONCP_REFRESH( pScrn, info );
-
-    BEGIN_RING( 8 );
-
-    OUT_RING_REG( RADEON_DP_GUI_MASTER_CNTL,
-		  (info->dp_gui_master_cntl
-		   | RADEON_GMC_BRUSH_SOLID_COLOR
-		   | RADEON_GMC_SRC_DATATYPE_COLOR
-		   | RADEON_ROP[rop].pattern) );
-
-    OUT_RING_REG( RADEON_DP_BRUSH_FRGD_CLR,  color );
-    OUT_RING_REG( RADEON_DP_WRITE_MASK,	     planemask );
-    OUT_RING_REG( RADEON_DP_CNTL,	     (RADEON_DST_X_LEFT_TO_RIGHT |
-					      RADEON_DST_Y_TOP_TO_BOTTOM) );
-    ADVANCE_RING();
-}
-
-/* Subsequent XAA SolidFillRect.
-
-   Tests: xtest CH06/fllrctngl, xterm
-*/
-static void RADEONCPSubsequentSolidFillRect(ScrnInfoPtr pScrn,
-					    int x, int y, int w, int h)
-{
-    RADEONInfoPtr info  = RADEONPTR(pScrn);
-    RING_LOCALS;
-
-#ifdef RADEON_DRI_REINIT
-    if (!info->directRenderingEnabled) {
-	RADEONSubsequentSolidFillRect(pScrn, x, y, w, h);
-	return;
-    }
-#endif
-
-    RADEONCP_REFRESH( pScrn, info );
-
-    BEGIN_RING( 4 );
-
-    OUT_RING_REG( RADEON_DST_Y_X,          (y << 16) | x );
-    OUT_RING_REG( RADEON_DST_WIDTH_HEIGHT, (w << 16) | h );
-
-    ADVANCE_RING();
-}
-
-/* Setup for XAA screen-to-screen copy.
-
-   Tests: xtest CH06/fllrctngl (also tests transparency).
-*/
-static void RADEONCPSetupForScreenToScreenCopy(ScrnInfoPtr pScrn,
-					       int xdir, int ydir, int rop,
-					       unsigned int planemask,
-					       int trans_color)
-{
-    RADEONInfoPtr info = RADEONPTR(pScrn);
-    RING_LOCALS;
-
-#ifdef RADEON_DRI_REINIT
-    if (!info->directRenderingEnabled) {
-	RADEONSetupForScreenToScreenCopy(pScrn, xdir, ydir, rop, planemask,
-					 trans_color);
-	return;
-    }
-#endif
-
-    RADEONCP_REFRESH( pScrn, info );
-
-    info->xdir = xdir;
-    info->ydir = ydir;
-
-    BEGIN_RING( 6 );
-
-    OUT_RING_REG( RADEON_DP_GUI_MASTER_CNTL,
-		  (info->dp_gui_master_cntl
-		   | RADEON_GMC_BRUSH_NONE
-		   | RADEON_GMC_SRC_DATATYPE_COLOR
-		   | RADEON_ROP[rop].rop
-		   | RADEON_DP_SRC_SOURCE_MEMORY) );
-
-    OUT_RING_REG( RADEON_DP_WRITE_MASK, planemask );
-    OUT_RING_REG( RADEON_DP_CNTL,
-		  ((xdir >= 0 ? RADEON_DST_X_LEFT_TO_RIGHT : 0) |
-		   (ydir >= 0 ? RADEON_DST_Y_TOP_TO_BOTTOM : 0)) );
-
-    ADVANCE_RING();
-
-    if ((trans_color != -1) || (info->XAAForceTransBlit == TRUE)) {
-	BEGIN_RING( 6 );
-
-	OUT_RING_REG( RADEON_CLR_CMP_CLR_SRC, trans_color );
-	OUT_RING_REG( RADEON_CLR_CMP_MASK,    RADEON_CLR_CMP_MSK );
-	/* Mmmm, Seems as though the transparency compare is opposite to r128
-	 * It should only draw when source != trans_color,
-	 * this is the opposite of that. */
-	OUT_RING_REG( RADEON_CLR_CMP_CNTL,    (RADEON_SRC_CMP_EQ_COLOR |
-					       RADEON_CLR_CMP_SRC_SOURCE) );
-
-	ADVANCE_RING();
-    }
-}
-
-/* Subsequent XAA screen-to-screen copy. */
-static void RADEONCPSubsequentScreenToScreenCopy(ScrnInfoPtr pScrn,
-						 int xa, int ya,
-						 int xb, int yb,
-						 int w, int h)
-{
-    RADEONInfoPtr info = RADEONPTR(pScrn);
-    RING_LOCALS;
-
-#ifdef RADEON_DRI_REINIT
-    if (!info->directRenderingEnabled) {
-	RADEONSubsequentScreenToScreenCopy(pScrn, xa, ya, xb, yb, w, h);
-	return;
-    }
-#endif
-
-    RADEONCP_REFRESH( pScrn, info );
-
-    if (info->xdir < 0) xa += w - 1, xb += w - 1;
-    if (info->ydir < 0) ya += h - 1, yb += h - 1;
-
-    BEGIN_RING( 6 );
-
-    OUT_RING_REG( RADEON_SRC_Y_X,          (ya << 16) | xa );
-    OUT_RING_REG( RADEON_DST_Y_X,          (yb << 16) | xb );
-    OUT_RING_REG( RADEON_DST_HEIGHT_WIDTH, (h << 16) | w );
-
-    ADVANCE_RING();
-}
-
-
-/*
- * XAA scanline color expansion and image writes
- *
- * We use HOSTDATA_BLT CP packets, dividing the image in chunks that fit into
- * the indirect buffer if necessary.
- */
-static void RADEONCPSetupForScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
-							      int fg, int bg,
-							      int rop,
-							      unsigned int
-							      planemask)
-{
-    RADEONInfoPtr info = RADEONPTR(pScrn);
-    RING_LOCALS;
-
-#ifdef RADEON_DRI_REINIT
-    if (!info->directRenderingEnabled) {
-	RADEONSetupForScanlineCPUToScreenColorExpandFill(pScrn, fg, bg, rop,
-							 planemask);
-	return;
-    }
-#endif
-
-    RADEONCP_REFRESH( pScrn, info );
-
-    BEGIN_RING( 2 );
-    OUT_RING_REG(RADEON_DP_WRITE_MASK, planemask);
-    ADVANCE_RING();
-
-#if X_BYTE_ORDER == X_BIG_ENDIAN
-    BEGIN_RING( 2 );
-    OUT_RING_REG(RADEON_RBBM_GUICNTL, RADEON_HOST_DATA_SWAP_32BIT);
-    ADVANCE_RING();
-#endif
-
-    info->scanline_fg  = fg;
-    info->scanline_bg  = bg;
-
-    info->scanline_dp_gui_master_cntl = info->dp_gui_master_cntl
-				      | RADEON_GMC_DST_CLIPPING
-				      | RADEON_GMC_BRUSH_NONE
-				      | (bg == -1
-					 ? RADEON_GMC_SRC_DATATYPE_MONO_FG_LA
-					 : RADEON_GMC_SRC_DATATYPE_MONO_FG_BG)
-				      | RADEON_ROP[rop].rop
-#if X_BYTE_ORDER == X_LITTLE_ENDIAN
-				      | RADEON_GMC_BYTE_LSB_TO_MSB
-#endif
-				      | RADEON_DP_SRC_SOURCE_HOST_DATA;
-}
-
-/* Setup for XAA indirect image write. */
-static void RADEONCPSetupForScanlineImageWrite(ScrnInfoPtr pScrn,
-					     int rop,
-					     unsigned int planemask,
-					     int trans_color,
-					     int bpp,
-					     int depth)
-{
-    RADEONInfoPtr info = RADEONPTR(pScrn);
-    RING_LOCALS;
-
-#ifdef RADEON_DRI_REINIT
-    if (!info->directRenderingEnabled) {
-	RADEONSetupForScanlineImageWrite(pScrn, rop, planemask, trans_color,
-					 bpp, depth);
-	return;
-    }
-#endif
-
-    RADEONCP_REFRESH( pScrn, info );
-
-    BEGIN_RING( 2 );
-    OUT_RING_REG(RADEON_DP_WRITE_MASK,      planemask);
-    ADVANCE_RING();
-
-#if X_BYTE_ORDER == X_BIG_ENDIAN
-      BEGIN_RING( 2 );
-      OUT_RING_REG(RADEON_RBBM_GUICNTL, (bpp == 16) ? RADEON_HOST_DATA_SWAP_HDW
-						    : RADEON_HOST_DATA_SWAP_NONE);
-      ADVANCE_RING();
-#endif
-
-    if (trans_color != -1) {
-				/* Set up for transparency */
-	BEGIN_RING( 6 );
-	OUT_RING_REG(RADEON_CLR_CMP_CLR_SRC, trans_color);
-	OUT_RING_REG(RADEON_CLR_CMP_MASK,    RADEON_CLR_CMP_MSK);
-	/* Mmmm, Seems as though the transparency compare is opposite to r128
-	 * It should only draw when source != trans_color,
-	 * this is the opposite of that. */
-	OUT_RING_REG(RADEON_CLR_CMP_CNTL,    (RADEON_SRC_CMP_EQ_COLOR
-					      | RADEON_CLR_CMP_SRC_SOURCE));
-	ADVANCE_RING();
-    }
-
-    info->scanline_bpp = bpp;
-    info->scanline_dp_gui_master_cntl = info->dp_gui_master_cntl
-				      | RADEON_GMC_DST_CLIPPING
-				      | RADEON_GMC_BRUSH_NONE
-				      | RADEON_GMC_SRC_DATATYPE_COLOR
-				      | RADEON_ROP[rop].rop
-				      | RADEON_DP_SRC_SOURCE_HOST_DATA;
-}
 
 /* Helper function to write out a HOSTDATA_BLT packet into the indirect buffer
    and set the XAA scratch buffer address appropriately */
@@ -1420,16 +1064,15 @@ static void RADEONCPScanlinePacket(ScrnInfoPtr pScrn, int bufno)
 
 /* These are only called once for each rectangle. */
 static void RADEONCPSubsequentScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
-								int x, int y,
-								int w, int h,
-								int skipleft)
+							       int x, int y,
+							       int w, int h,
+							       int skipleft)
 {
     RADEONInfoPtr info = RADEONPTR(pScrn);
 
 #ifdef RADEON_DRI_REINIT
     if (!info->directRenderingEnabled) {
-	RADEONSubsequentScanlineCPUToScreenColorExpandFill(pScrn, x, y, w, h,
-							   skipleft);
+	RADEONSubsequentScanlineCPUToScreenColorExpandFill(pScrn, x, y, w, h, skipleft);
 	return;
     }
 #endif
@@ -1526,31 +1169,66 @@ static void RADEONCPSubsequentScanline(ScrnInfoPtr pScrn,
 		    __FUNCTION__, info->scanline_hpass, info->scanline_h );
 }
 
+#endif	/* XF86DRI */
+
+
+/* unlike r128, Radeon don't have the Last-Pel controlling bit in DP_CNTL_XDIR_YDIR_YMAJOR
+   for line drawing, so we have to do it using our own extrapolation routine*/
+static void LastLinePel(int *X1, int *Y1, int *X2, int *Y2)
+{
+	int tg, deltax, deltay;
+	int xa = *X1, ya = *Y1, xb = *X2, yb = *Y2;
+
+	deltax = xb - xa;
+	deltay = yb - ya;
+
+    	if(deltax == 0) 
+		tg = 40;
+       	else
+		tg = labs((deltay<<4) / deltax);
+
+	if((tg >= 7) && (tg <= 39))
+	{
+		if(deltax > 0)xb++;
+		else xb--;
+		if(deltay > 0)yb++;
+		else yb--;
+	}
+	else
+	{
+		if(labs(deltax) > labs(deltay))
+		{
+			if(deltax > 0) xb++;
+			else xb--;
+		}
+		else
+		{
+			if(deltay > 0) yb++;
+			else yb--;
+		}
+		   
+	}
+}
 
 /* Setup for XAA solid lines. */
-static void RADEONCPSetupForSolidLine(ScrnInfoPtr pScrn,
+static void RADEONSetupForSolidLine(ScrnInfoPtr pScrn,
 				    int color, int rop, unsigned int planemask)
 {
     RADEONInfoPtr info = RADEONPTR(pScrn);
-    RING_LOCALS;
+    ACCEL_PREAMBLE;
 
-#ifdef RADEON_DRI_REINIT
-    if (!info->directRenderingEnabled) {
-	RADEONSetupForSolidLine(pScrn, color, rop, planemask);
-	return;
-    }
-#endif
+    BEGIN_ACCEL( 3 );
+    OUT_ACCEL_REG(RADEON_DP_GUI_MASTER_CNTL, info->dp_gui_master_cntl_clipping =
+					     (info->dp_gui_master_cntl
+					      | RADEON_GMC_BRUSH_SOLID_COLOR
+					      | RADEON_GMC_SRC_DATATYPE_COLOR
+					      | RADEON_ROP[rop].pattern));
+    OUT_ACCEL_REG(RADEON_DP_BRUSH_FRGD_CLR,  color);
+    OUT_ACCEL_REG(RADEON_DP_WRITE_MASK,      planemask);
 
-    BEGIN_RING( 6 );
-    OUT_RING_REG(RADEON_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
-										   | RADEON_GMC_BRUSH_SOLID_COLOR
-										   | RADEON_GMC_SRC_DATATYPE_COLOR
-										   | RADEON_ROP[rop].pattern));
-    OUT_RING_REG(RADEON_DP_BRUSH_FRGD_CLR,  color);
-    OUT_RING_REG(RADEON_DP_WRITE_MASK,      planemask);
+    FINISH_ACCEL();
 
-    ADVANCE_RING();
-
+    info->trans_color = -1;
 }
 
 
@@ -1561,64 +1239,47 @@ static void RADEONCPSetupForSolidLine(ScrnInfoPtr pScrn,
    [See http://www.xfree86.org/devel/archives/devel/1999-Jun/0102.shtml for
    Mark Vojkovich's linetest program, posted 2Jun99 to devel@xfree86.org.]
 */
-static void RADEONCPSubsequentSolidTwoPointLine(ScrnInfoPtr pScrn,
+#if 0	/* This is broken */
+static void RADEONSubsequentSolidTwoPointLine(ScrnInfoPtr pScrn,
 					      int xa, int ya, int xb, int yb,
 					      int flags)
 {
     RADEONInfoPtr info = RADEONPTR(pScrn);
-    RING_LOCALS;
+    ACCEL_PREAMBLE;
 
-#ifdef RADEON_DRI_REINIT
-    if (!info->directRenderingEnabled) {
-	RADEONSubsequentSolidTwoPointLine(pScrn, xa, ya, xb, yb, flags);
-	return;
-    }
-#endif
-
-    BEGIN_RING( 4 );
+    BEGIN_ACCEL( 2 );
 
     if (!(flags & OMIT_LAST))
-	{
-		LastLinePel(&xa, &ya, &xb, &yb);
-	}
+	LastLinePel(&xa, &ya, &xb, &yb);
 
-	OUT_RING_REG(RADEON_DST_LINE_START,           (ya << 16) | xa);
-	OUT_RING_REG(RADEON_DST_LINE_END,             (yb << 16) | xb);
+    OUT_ACCEL_REG(RADEON_DST_LINE_START,           (ya << 16) | xa);
+    OUT_ACCEL_REG(RADEON_DST_LINE_END,             (yb << 16) | xb);
 
-	ADVANCE_RING();
-
+    FINISH_ACCEL();
 }
+#endif
 
 /* Subsequent XAA solid horizontal and vertical lines */
-static void RADEONCPSubsequentSolidHorVertLine(ScrnInfoPtr pScrn,
+static void RADEONSubsequentSolidHorVertLine(ScrnInfoPtr pScrn,
 					     int x, int y, int len, int dir )
 {
     RADEONInfoPtr info        = RADEONPTR(pScrn);
-    RING_LOCALS;
+    ACCEL_PREAMBLE;
 
-#ifdef RADEON_DRI_REINIT
-    if (!info->directRenderingEnabled) {
-	RADEONSubsequentSolidHorVertLine(pScrn, x, y, len, dir );
-	return;
-    }
-#endif
+    BEGIN_ACCEL( 3 );
 
-    BEGIN_RING( 6 );
-
-    OUT_RING_REG(RADEON_DP_CNTL, (RADEON_DST_X_LEFT_TO_RIGHT
-			    | RADEON_DST_Y_TOP_TO_BOTTOM));
+    OUT_ACCEL_REG(RADEON_DP_CNTL, (RADEON_DST_X_LEFT_TO_RIGHT
+				   | RADEON_DST_Y_TOP_TO_BOTTOM));
 	
-    if (dir == DEGREES_0) 
-	{
-		OUT_RING_REG( RADEON_DST_Y_X,          (y << 16) | x );
-		OUT_RING_REG( RADEON_DST_WIDTH_HEIGHT, (len << 16) | 1 );		
-    } 
-	else 
-	{
-		OUT_RING_REG( RADEON_DST_Y_X,          (y << 16) | x );
-		OUT_RING_REG( RADEON_DST_WIDTH_HEIGHT, (1 << 16) | len );		
+    if (dir == DEGREES_0) {
+	OUT_ACCEL_REG( RADEON_DST_Y_X,          (y << 16) | x );
+	OUT_ACCEL_REG( RADEON_DST_WIDTH_HEIGHT, (len << 16) | 1 );		
+    } else {
+	OUT_ACCEL_REG( RADEON_DST_Y_X,          (y << 16) | x );
+	OUT_ACCEL_REG( RADEON_DST_WIDTH_HEIGHT, (1 << 16) | len );		
     }
-    ADVANCE_RING();
+
+    FINISH_ACCEL();
 }
 
 
@@ -1629,89 +1290,81 @@ static void RADEONCPSubsequentSolidHorVertLine(ScrnInfoPtr pScrn,
    NOTE: Since we can only accelerate lines with power-of-2 patterns of
    length <= 32.
 */
-static void RADEONCPSetupForDashedLine(ScrnInfoPtr pScrn,
+static void RADEONSetupForDashedLine(ScrnInfoPtr pScrn,
 				     int fg, int bg,
 				     int rop, unsigned int planemask,
 				     int length, unsigned char *pattern)
 {
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     CARD32        pat         = *(CARD32 *)(pointer)pattern;
-    RING_LOCALS;
+    ACCEL_PREAMBLE;
 
-#ifdef RADEON_DRI_REINIT
-    if (!info->directRenderingEnabled) {
-	RADEONSetupForDashedLine(pScrn, fg, bg, rop, planemask, length,
-				 pattern);
-	return;
-    }
+#if X_BYTE_ORDER == X_BIG_ENDIAN
+# define PAT_SHIFT(pat, shift) (pat >> shift)
+#else
+# define PAT_SHIFT(pat, shift) (pat << shift)
 #endif
 
     switch (length) {
-    case  2: pat |= pat <<  2;  /* fall through */
-    case  4: pat |= pat <<  4;  /* fall through */
-    case  8: pat |= pat <<  8;  /* fall through */
-    case 16: pat |= pat << 16;
+    case  2: pat |= PAT_SHIFT(pat, 2);	/* fall through */
+    case  4: pat |= PAT_SHIFT(pat, 4);	/* fall through */
+    case  8: pat |= PAT_SHIFT(pat, 8);	/* fall through */
+    case 16: pat |= PAT_SHIFT(pat, 16);
     }
 
-    BEGIN_RING( 12 );
-    OUT_RING_REG(RADEON_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
-									 | (bg == -1
-										? RADEON_GMC_BRUSH_32x1_MONO_FG_LA
-										: RADEON_GMC_BRUSH_32x1_MONO_FG_BG)
-									 | RADEON_ROP[rop].pattern
-									 | RADEON_GMC_BYTE_LSB_TO_MSB));
-    OUT_RING_REG(RADEON_DP_WRITE_MASK,      planemask);
-    OUT_RING_REG(RADEON_DP_BRUSH_FRGD_CLR,  fg);
-    if(bg != -1) OUT_RING_REG(RADEON_DP_BRUSH_BKGD_CLR,  bg);
-    OUT_RING_REG(RADEON_BRUSH_DATA0, pat);
-	ADVANCE_RING();
+    BEGIN_ACCEL( (bg == -1) ? 5 : 6 );
 
+    OUT_ACCEL_REG(RADEON_DP_GUI_MASTER_CNTL, info->dp_gui_master_cntl_clipping =
+					     (info->dp_gui_master_cntl
+					      | (bg == -1
+						 ? RADEON_GMC_BRUSH_32x1_MONO_FG_LA
+						 : RADEON_GMC_BRUSH_32x1_MONO_FG_BG)
+					      | RADEON_ROP[rop].pattern
+					      | RADEON_GMC_BYTE_LSB_TO_MSB));
+    OUT_ACCEL_REG(RADEON_DP_WRITE_MASK,      planemask);
+    OUT_ACCEL_REG(RADEON_DP_BRUSH_FRGD_CLR,  fg);
+    if (bg != -1) {
+	OUT_ACCEL_REG(RADEON_DP_BRUSH_BKGD_CLR, bg);
+    }
+    OUT_ACCEL_REG(RADEON_BRUSH_DATA0,        pat);
+
+    FINISH_ACCEL();
+
+    info->trans_color = -1;
 }
 
 /* Subsequent XAA dashed line. */
-static void RADEONCPSubsequentDashedTwoPointLine(ScrnInfoPtr pScrn,
+static void RADEONSubsequentDashedTwoPointLine(ScrnInfoPtr pScrn,
 					       int xa, int ya,
 					       int xb, int yb,
 					       int flags,
 					       int phase)
 {
     RADEONInfoPtr info        = RADEONPTR(pScrn);
-    RING_LOCALS;
-
-#ifdef RADEON_DRI_REINIT
-    if (!info->directRenderingEnabled) {
-	RADEONSubsequentDashedTwoPointLine(pScrn, xa, ya, xb, yb, flags,
-					   phase);
-	return;
-    }
-#endif
+    ACCEL_PREAMBLE;
 
     if (!(flags & OMIT_LAST))
-	{
-		LastLinePel(&xa, &ya, &xb, &yb);
-	}
+	LastLinePel(&xa, &ya, &xb, &yb);
 
-	BEGIN_RING(6);
-    OUT_RING_REG(RADEON_DST_LINE_START,   (ya << 16) | xa);
-	OUT_RING_REG(RADEON_DST_LINE_PATCOUNT, phase);
-    OUT_RING_REG(RADEON_DST_LINE_END,     (yb << 16) | xb);
-	ADVANCE_RING();
+    BEGIN_ACCEL(6);
+
+    OUT_ACCEL_REG(RADEON_DST_LINE_START,   (ya << 16) | xa);
+    OUT_ACCEL_REG(RADEON_DST_LINE_PATCOUNT, phase);
+    OUT_ACCEL_REG(RADEON_DST_LINE_END,     (yb << 16) | xb);
+
+    FINISH_ACCEL();
 }
 
 
-static void RADEONCPSetClippingRectangle(ScrnInfoPtr pScrn,
-							  int xa, int ya, int xb, int yb)
+/* Hardware clipping functions */
+static void RADEONSetClippingRectangle(ScrnInfoPtr pScrn,
+				       int xa, int ya, int xb, int yb)
 {
 	RADEONInfoPtr   info        = RADEONPTR(pScrn);
 	unsigned long tmp1 = 0, tmp2 = 0;
+	ACCEL_PREAMBLE;
 
-#ifdef RADEON_DRI_REINIT
-	if (!info->directRenderingEnabled) {
-		RADEONSetClippingRectangle(pScrn, xa, ya, xb, yb);
-		return;
-	}
-#endif
-
+	/* set clipping rectangle */
 	if(xa < 0)
 	{
 		tmp1 = -xa;
@@ -1740,44 +1393,41 @@ static void RADEONCPSetClippingRectangle(ScrnInfoPtr pScrn,
 	}
 	else tmp2 |= (yb << 16);
 
-	{
-	
-	RING_LOCALS;
-	BEGIN_RING( 3 );
-	OUT_RING_REG(RADEON_SC_TOP_LEFT, tmp1);
-	OUT_RING_REG(RADEON_SC_BOTTOM_RIGHT, tmp2);
-	OUT_RING_REG(RADEON_DP_GUI_MASTER_CNTL, 
-				 (info->dp_gui_master_cntl | RADEON_GMC_DST_CLIPPING));
+	BEGIN_ACCEL( 3 );
 
-	ADVANCE_RING();
-	}
+	OUT_ACCEL_REG(RADEON_SC_TOP_LEFT, tmp1);
+	OUT_ACCEL_REG(RADEON_SC_BOTTOM_RIGHT, tmp2);
+	OUT_ACCEL_REG(RADEON_DP_GUI_MASTER_CNTL, info->dp_gui_master_cntl_clipping =
+						 (info->dp_gui_master_cntl_clipping
+						  | RADEON_GMC_DST_CLIPPING) );
+
+	FINISH_ACCEL();
+
+	RADEONSetTransparency(pScrn, info->trans_color);
 }
 
 static void
-RADEONCPDisableClipping(ScrnInfoPtr pScrn)
+RADEONDisableClipping(ScrnInfoPtr pScrn)
 {
     RADEONInfoPtr   info        = RADEONPTR(pScrn);
-	/* unsigned char *RADEONMMIO = info->MMIO;*/
-    RING_LOCALS;
+    ACCEL_PREAMBLE;
 
-#ifdef RADEON_DRI_REINIT
-    if (!info->directRenderingEnabled) {
-	RADEONDisableClipping(pScrn);
-	return;
-    }
-#endif
+    BEGIN_ACCEL( 3 );
 
-    BEGIN_RING( 3 );
-    OUT_RING_REG(RADEON_DP_GUI_MASTER_CNTL, 
-					 (info->dp_gui_master_cntl & ~(CARD32)(RADEON_GMC_DST_CLIPPING)));
-	OUT_RING_REG(RADEON_SC_TOP_LEFT, 0);
-    OUT_RING_REG(RADEON_SC_BOTTOM_RIGHT, (RADEON_DEFAULT_SC_RIGHT_MAX
-					    | RADEON_DEFAULT_SC_BOTTOM_MAX));
+    OUT_ACCEL_REG(RADEON_DP_GUI_MASTER_CNTL, info->dp_gui_master_cntl_clipping =
+					     (info->dp_gui_master_cntl_clipping
+					      & ~(CARD32)(RADEON_GMC_DST_CLIPPING)) );
+    OUT_ACCEL_REG(RADEON_SC_TOP_LEFT, 0);
+    OUT_ACCEL_REG(RADEON_SC_BOTTOM_RIGHT, (RADEON_DEFAULT_SC_RIGHT_MAX
+					   | RADEON_DEFAULT_SC_BOTTOM_MAX) );
 
-	ADVANCE_RING();
+    FINISH_ACCEL();
 
+    RADEONSetTransparency(pScrn, info->trans_color);
 }
 
+
+#ifdef XF86DRI
 
 /* Point the DST_PITCH_OFFSET register at the current buffer.  This
  * allows us to interact with the back and depth buffers.  All CP 2D
@@ -1786,7 +1436,7 @@ RADEONCPDisableClipping(ScrnInfoPtr pScrn)
 void RADEONSelectBuffer(ScrnInfoPtr pScrn, int buffer)
 {
     RADEONInfoPtr info = RADEONPTR(pScrn);
-    RING_LOCALS;
+    ACCEL_PREAMBLE;
 
     switch (buffer) {
     case RADEON_BACK:
@@ -1801,11 +1451,11 @@ void RADEONSelectBuffer(ScrnInfoPtr pScrn, int buffer)
 	break;
     }
 
-    BEGIN_RING( 2 );
+    BEGIN_ACCEL( 2 );
 
-    OUT_RING_REG( RADEON_DEFAULT_OFFSET, info->dst_pitch_offset );
+    OUT_ACCEL_REG( RADEON_DEFAULT_OFFSET, info->dst_pitch_offset );
 
-    ADVANCE_RING();
+    FINISH_ACCEL();
 }
 
 /* Get an indirect buffer for the CP 2D acceleration commands.
@@ -1925,226 +1575,8 @@ void RADEONCPReleaseIndirect( ScrnInfoPtr pScrn )
 	&indirect, sizeof(drmRadeonIndirect) );
 }
 
-static void RADEONCPAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
-{
-    RADEONInfoPtr info = RADEONPTR(pScrn);
+#endif	/* XF86DRI */
 
-#if 1
-    a->Flags                            = (PIXMAP_CACHE
-					   | OFFSCREEN_PIXMAPS
-					   | LINEAR_FRAMEBUFFER);
-#else
-    a->Flags                            = 0; /* GH: Do we really need this? */
-#endif
-
-				/* Sync */
-    a->Sync                             = RADEONCPWaitForIdle;
-
-    /* If direct rendering is disabled, then do not enable any CP
-       acceleration routines */
-    if (!info->directRenderingEnabled) return;
-
-				/* Solid Filled Rectangle */
-    a->PolyFillRectSolidFlags           = 0;
-    a->SetupForSolidFill                = RADEONCPSetupForSolidFill;
-    a->SubsequentSolidFillRect          = RADEONCPSubsequentSolidFillRect;
-
-				/* Screen-to-screen Copy */
-    a->ScreenToScreenCopyFlags          = 0;
-    a->SetupForScreenToScreenCopy       = RADEONCPSetupForScreenToScreenCopy;
-    a->SubsequentScreenToScreenCopy     = RADEONCPSubsequentScreenToScreenCopy;
-
-				/* Indirect CPU-To-Screen Color Expand */
-    a->ScanlineCPUToScreenColorExpandFillFlags = LEFT_EDGE_CLIPPING
-		/* RADEON gets upset, when using HOST provided data
-		 * without a source rop. To show run 'xtest's drwarc */
-					       | ROP_NEEDS_SOURCE
-					       | LEFT_EDGE_CLIPPING_NEGATIVE_X;
-    a->NumScanlineColorExpandBuffers   = 1;
-    a->ScanlineColorExpandBuffers      = info->scratch_buffer;
-#ifdef RADEON_DRI_REINIT
-    info->scratch_save                 = xalloc(((pScrn->virtualX+31)/32*4)
-					    + (pScrn->virtualX
-					    * info->CurrentLayout.pixel_bytes));
-    info->scratch_buffer[0]            = info->scratch_save;
-#else
-    info->scratch_buffer[0]            = NULL;
-#endif
-    a->SetupForScanlineCPUToScreenColorExpandFill
-	= RADEONCPSetupForScanlineCPUToScreenColorExpandFill;
-    a->SubsequentScanlineCPUToScreenColorExpandFill
-	= RADEONCPSubsequentScanlineCPUToScreenColorExpandFill;
-    a->SubsequentColorExpandScanline   = RADEONCPSubsequentScanline;
-
-				/* ImageWrite */
-    a->NumScanlineImageWriteBuffers    = 1;
-    a->ScanlineImageWriteBuffers       = info->scratch_buffer;
-    a->SetupForScanlineImageWrite      = RADEONCPSetupForScanlineImageWrite;
-    a->SubsequentScanlineImageWriteRect
-	= RADEONCPSubsequentScanlineImageWriteRect;
-    a->SubsequentImageWriteScanline    = RADEONCPSubsequentScanline;
-    a->ScanlineImageWriteFlags           = CPU_TRANSFER_PAD_DWORD
-#if 0 /* DMA should be faster anyway? */
-		/* Performance tests show that we shouldn't use GXcopy for
-		 * uploads as a memcpy is faster */
-					 | NO_GXCOPY
-#endif
-		/* RADEON gets upset, when using HOST provided data
-		 * without a source rop. To show run 'xtest's ptimg */
-					 | ROP_NEEDS_SOURCE
-					 | SCANLINE_PAD_DWORD
-					 | LEFT_EDGE_CLIPPING
-					 | LEFT_EDGE_CLIPPING_NEGATIVE_X;
-
-				/* Lines */
-    a->SetupForDashedLine              = RADEONCPSetupForDashedLine;
-    a->SubsequentDashedTwoPointLine    = RADEONCPSubsequentDashedTwoPointLine;
-    a->DashPatternMaxLength            = 32;
-	/*ROP3 doesn't seem to work properly for dashedline with GXinvert*/
-    a->DashedLineFlags                 = (LINE_PATTERN_LSBFIRST_LSBJUSTIFIED
-										  | LINE_PATTERN_POWER_OF_2_ONLY 
-										  | ROP_NEEDS_SOURCE); 
-
-
-	a->SolidLineFlags 		= 0;
-    a->SetupForSolidLine               = RADEONCPSetupForSolidLine;
-    a->SubsequentSolidTwoPointLine     = RADEONCPSubsequentSolidTwoPointLine;
-    a->SubsequentSolidHorVertLine      = RADEONCPSubsequentSolidHorVertLine;
-    a->SubsequentSolidBresenhamLine 	= NULL;
-
-    /* clipping */
-    a->SetClippingRectangle = RADEONCPSetClippingRectangle;
-    a->DisableClipping = RADEONCPDisableClipping;
-    a->ClippingFlags = 	HARDWARE_CLIP_SOLID_LINE  |
-		HARDWARE_CLIP_DASHED_LINE |
-		/*HARDWARE_CLIP_SOLID_FILL  |*/ /* seems very slow with this on ???*/
-		HARDWARE_CLIP_MONO_8x8_FILL |
-		HARDWARE_CLIP_SCREEN_TO_SCREEN_COPY;
-
-    if(!info->IsSecondary && xf86IsEntityShared(pScrn->entityList[0]))
-        a->RestoreAccelState           = RADEONRestoreCPAccelState;
-
-}
-#endif
-
-static void RADEONMMIOAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
-{
-    RADEONInfoPtr info = RADEONPTR(pScrn);
-
-    a->Flags                            = (PIXMAP_CACHE
-					   | OFFSCREEN_PIXMAPS
-					   | LINEAR_FRAMEBUFFER);
-
-				/* Sync */
-    a->Sync                             = RADEONWaitForIdle;
-
-				/* Solid Filled Rectangle */
-    a->PolyFillRectSolidFlags           = 0;
-    a->SetupForSolidFill                = RADEONSetupForSolidFill;
-    a->SubsequentSolidFillRect          = RADEONSubsequentSolidFillRect;
-
-				/* Screen-to-screen Copy */
-    a->ScreenToScreenCopyFlags          = 0;
-    a->SetupForScreenToScreenCopy       = RADEONSetupForScreenToScreenCopy;
-    a->SubsequentScreenToScreenCopy     = RADEONSubsequentScreenToScreenCopy;
-
-				/* Mono 8x8 Pattern Fill (Color Expand) */
-    a->SetupForMono8x8PatternFill
-	= RADEONSetupForMono8x8PatternFill;
-    a->SubsequentMono8x8PatternFillRect
-	= RADEONSubsequentMono8x8PatternFillRect;
-    a->Mono8x8PatternFillFlags          = (HARDWARE_PATTERN_PROGRAMMED_BITS
-					   | HARDWARE_PATTERN_PROGRAMMED_ORIGIN
-					   | HARDWARE_PATTERN_SCREEN_ORIGIN
-					   | BIT_ORDER_IN_BYTE_LSBFIRST);
-
-				/* Indirect CPU-To-Screen Color Expand */
-    a->ScanlineCPUToScreenColorExpandFillFlags = LEFT_EDGE_CLIPPING
-		/* RADEON gets upset, when using HOST provided data
-		 * without a source rop. To show run 'xtest's drwarc */
-					       | ROP_NEEDS_SOURCE
-					       | LEFT_EDGE_CLIPPING_NEGATIVE_X;
-    a->NumScanlineColorExpandBuffers   = 1;
-    a->ScanlineColorExpandBuffers      = info->scratch_buffer;
-    info->scratch_save                 = xalloc(((pScrn->virtualX+31)/32*4)
-					    + (pScrn->virtualX
-					    * info->CurrentLayout.pixel_bytes));
-    info->scratch_buffer[0]            = info->scratch_save;
-    a->SetupForScanlineCPUToScreenColorExpandFill
-	= RADEONSetupForScanlineCPUToScreenColorExpandFill;
-    a->SubsequentScanlineCPUToScreenColorExpandFill
-	= RADEONSubsequentScanlineCPUToScreenColorExpandFill;
-    a->SubsequentColorExpandScanline   = RADEONSubsequentScanline;
-
-    a->SetupForSolidLine               = RADEONSetupForSolidLine;
-    a->SubsequentSolidTwoPointLine     = RADEONSubsequentSolidTwoPointLine;
-    a->SubsequentSolidHorVertLine      = RADEONSubsequentSolidHorVertLine;
-
-    a->SetupForDashedLine              = RADEONSetupForDashedLine;
-    a->SubsequentDashedTwoPointLine    = RADEONSubsequentDashedTwoPointLine;
-    a->DashPatternMaxLength            = 32;
-	/*ROP3 doesn't seem to work properly for dashedline with GXinvert*/
-    a->DashedLineFlags                 = (LINE_PATTERN_LSBFIRST_LSBJUSTIFIED
-										  | LINE_PATTERN_POWER_OF_2_ONLY 
-										  | ROP_NEEDS_SOURCE); 
-
-    /* clipping, note without this, 
-       all line accelerations will not be called */
-    a->SetClippingRectangle = RADEONSetClippingRectangle;
-    a->DisableClipping = RADEONDisableClipping;
-    a->ClippingFlags = 	HARDWARE_CLIP_SOLID_LINE  |
-		HARDWARE_CLIP_DASHED_LINE |
-		/*HARDWARE_CLIP_SOLID_FILL  |*/ /* seems very slow with this on ???*/
-		HARDWARE_CLIP_MONO_8x8_FILL |
-		HARDWARE_CLIP_SCREEN_TO_SCREEN_COPY;
-
-
-    if(xf86IsEntityShared(pScrn->entityList[0]))
-    {
-        DevUnion* pPriv;
-        RADEONEntPtr pRADEONEnt;
-        pPriv = xf86GetEntityPrivate(pScrn->entityList[0],
-                gRADEONEntityIndex);
-        pRADEONEnt = pPriv->ptr;
-        
-        /*if there are more than one devices sharing this entity, we
-          have to assign this call back, otherwise the XAA will be
-          disabled */
-        if(pRADEONEnt->HasSecondary || pRADEONEnt->BypassSecondary)
-           a->RestoreAccelState           = RADEONRestoreAccelState;
-    }
-
-				/* ImageWrite */
-    a->NumScanlineImageWriteBuffers    = 1;
-    a->ScanlineImageWriteBuffers       = info->scratch_buffer;
-    info->scratch_buffer[0]            = info->scratch_save;
-    a->SetupForScanlineImageWrite      = RADEONSetupForScanlineImageWrite;
-    a->SubsequentScanlineImageWriteRect
-	= RADEONSubsequentScanlineImageWriteRect;
-    a->SubsequentImageWriteScanline    = RADEONSubsequentScanline;
-    a->ScanlineImageWriteFlags           = CPU_TRANSFER_PAD_DWORD
-		/* Performance tests show that we shouldn't use GXcopy for
-		 * uploads as a memcpy is faster */
-					 | NO_GXCOPY
-		/* RADEON gets upset, when using HOST provided data
-		 * without a source rop. To show run 'xtest's ptimg */
-					 | ROP_NEEDS_SOURCE
-					 | SCANLINE_PAD_DWORD
-					 | LEFT_EDGE_CLIPPING
-					 | LEFT_EDGE_CLIPPING_NEGATIVE_X;
-
-#if 0
-				/* Color 8x8 Pattern Fill */
-    a->SetupForColor8x8PatternFill
-	= RADEONSetupForColor8x8PatternFill;
-    a->SubsequentColor8x8PatternFillRect
-	= RADEONSubsequentColor8x8PatternFillRect;
-    a->Color8x8PatternFillFlags          =
-					    HARDWARE_PATTERN_PROGRAMMED_ORIGIN
-					   | HARDWARE_PATTERN_SCREEN_ORIGIN
-					   | BIT_ORDER_IN_BYTE_LSBFIRST;
-#endif
-}
 
 /* Initialize XAA for supported acceleration and also initialize the
    graphics hardware for acceleration. */
@@ -2160,12 +1592,140 @@ Bool RADEONAccelInit(ScreenPtr pScreen)
             "XAACreateInfoRec Error\n");
         return FALSE;
     }
+
+    a->Flags                            = (PIXMAP_CACHE
+					   | OFFSCREEN_PIXMAPS
+					   | LINEAR_FRAMEBUFFER);
+
+				/* Sync */
 #ifdef XF86DRI
-    if (info->directRenderingEnabled)
-	RADEONCPAccelInit(pScrn, a);
-    else
+    a->Sync                             = RADEONCPWaitForIdle;
+#else
+    a->Sync                             = RADEONWaitForIdle;
 #endif
-	RADEONMMIOAccelInit(pScrn, a);
+
+				/* Solid Filled Rectangle */
+    a->PolyFillRectSolidFlags           = 0;
+    a->SetupForSolidFill                = RADEONSetupForSolidFill;
+    a->SubsequentSolidFillRect          = RADEONSubsequentSolidFillRect;
+
+				/* Screen-to-screen Copy */
+    a->ScreenToScreenCopyFlags          = 0;
+    a->SetupForScreenToScreenCopy       = RADEONSetupForScreenToScreenCopy;
+    a->SubsequentScreenToScreenCopy     = RADEONSubsequentScreenToScreenCopy;
+
+				/* Indirect CPU-To-Screen Color Expand */
+    a->ScanlineCPUToScreenColorExpandFillFlags = LEFT_EDGE_CLIPPING
+		/* RADEON gets upset, when using HOST provided data
+		 * without a source rop. To show run 'xtest's drwarc */
+					       | ROP_NEEDS_SOURCE
+					       | LEFT_EDGE_CLIPPING_NEGATIVE_X;
+    a->NumScanlineColorExpandBuffers    = 1;
+    a->ScanlineColorExpandBuffers       = info->scratch_buffer;
+    info->scratch_save                  = xalloc(((pScrn->virtualX+31)/32*4)
+					    + (pScrn->virtualX
+					    * info->CurrentLayout.pixel_bytes));
+    info->scratch_buffer[0]             = info->scratch_save;
+    a->SetupForScanlineCPUToScreenColorExpandFill
+	= RADEONSetupForScanlineCPUToScreenColorExpandFill;
+    a->SubsequentScanlineCPUToScreenColorExpandFill
+	= RADEONCPSubsequentScanlineCPUToScreenColorExpandFill;
+    a->SubsequentColorExpandScanline    = RADEONCPSubsequentScanline;
+
+				/* ImageWrite */
+    a->NumScanlineImageWriteBuffers     = 1;
+    a->ScanlineImageWriteBuffers        = info->scratch_buffer;
+    a->SetupForScanlineImageWrite       = RADEONSetupForScanlineImageWrite;
+    a->SubsequentScanlineImageWriteRect
+	= RADEONCPSubsequentScanlineImageWriteRect;
+    a->SubsequentImageWriteScanline     = RADEONCPSubsequentScanline;
+    a->ScanlineImageWriteFlags          = CPU_TRANSFER_PAD_DWORD
+		/* RADEON gets upset, when using HOST provided data
+		 * without a source rop. To show run 'xtest's ptimg */
+					| ROP_NEEDS_SOURCE
+					| SCANLINE_PAD_DWORD
+					| LEFT_EDGE_CLIPPING
+					| LEFT_EDGE_CLIPPING_NEGATIVE_X;
+#ifdef XF86DRI /* DMA should be faster anyway? */
+    if (!info->directRenderingEnabled)
+#endif
+		/* Performance tests show that we shouldn't use GXcopy for
+		 * uploads as a memcpy is faster */
+	a->ScanlineImageWriteFlags      |= NO_GXCOPY;
+
+				/* Lines */
+    a->SetupForDashedLine               = RADEONSetupForDashedLine;
+    a->SubsequentDashedTwoPointLine     = RADEONSubsequentDashedTwoPointLine;
+    a->DashPatternMaxLength             = 32;
+	/*ROP3 doesn't seem to work properly for dashedline with GXinvert*/
+    a->DashedLineFlags                  = (LINE_PATTERN_LSBFIRST_LSBJUSTIFIED
+					   | LINE_PATTERN_POWER_OF_2_ONLY
+					   | ROP_NEEDS_SOURCE);
+
+    a->SolidLineFlags 		        = 0;
+    a->SetupForSolidLine                = RADEONSetupForSolidLine;
+#if 0    /* TwoPoint lines are broken */
+    a->SubsequentSolidTwoPointLine      = RADEONSubsequentSolidTwoPointLine;
+#endif
+    a->SubsequentSolidHorVertLine       = RADEONSubsequentSolidHorVertLine;
+    a->SubsequentSolidBresenhamLine     = NULL;
+
+    /* clipping, note without this, 
+       all line accelerations will not be called */
+    a->SetClippingRectangle             = RADEONSetClippingRectangle;
+    a->DisableClipping                  = RADEONDisableClipping;
+    a->ClippingFlags                    = HARDWARE_CLIP_SOLID_LINE
+					| HARDWARE_CLIP_DASHED_LINE
+				      /*| HARDWARE_CLIP_SOLID_FILL seems very slow with this on ???*/
+					| HARDWARE_CLIP_MONO_8x8_FILL
+					| HARDWARE_CLIP_SCREEN_TO_SCREEN_COPY;
+
+    /* We'd have to call this according to Mark Vojkovich
+       miSetZeroLineBias(pScreen, ?); */
+
+				/* Mono 8x8 Pattern Fill (Color Expand) */
+    a->SetupForMono8x8PatternFill
+	= RADEONSetupForMono8x8PatternFill;
+    a->SubsequentMono8x8PatternFillRect
+	= RADEONSubsequentMono8x8PatternFillRect;
+    a->Mono8x8PatternFillFlags          = (HARDWARE_PATTERN_PROGRAMMED_BITS
+					   | HARDWARE_PATTERN_PROGRAMMED_ORIGIN
+					   | HARDWARE_PATTERN_SCREEN_ORIGIN
+					   | BIT_ORDER_IN_BYTE_MSBFIRST);
+
+#if 0
+				/* Color 8x8 Pattern Fill */
+    a->SetupForColor8x8PatternFill
+	= RADEONSetupForColor8x8PatternFill;
+    a->SubsequentColor8x8PatternFillRect
+	= RADEONSubsequentColor8x8PatternFillRect;
+    a->Color8x8PatternFillFlags         =
+					    HARDWARE_PATTERN_PROGRAMMED_ORIGIN
+					   | HARDWARE_PATTERN_SCREEN_ORIGIN
+					   | BIT_ORDER_IN_BYTE_LSBFIRST;
+#endif
+
+    if(xf86IsEntityShared(pScrn->entityList[0]))
+    {
+        DevUnion* pPriv;
+        RADEONEntPtr pRADEONEnt;
+        pPriv = xf86GetEntityPrivate(pScrn->entityList[0],
+                gRADEONEntityIndex);
+        pRADEONEnt = pPriv->ptr;
+
+#ifdef XF86DRI
+	if(!info->IsSecondary && info->directRenderingEnabled)
+	    a->RestoreAccelState           = RADEONRestoreCPAccelState;
+	else
+#endif
+	{
+	    /*if there are more than one devices sharing this entity, we
+	      have to assign this call back, otherwise the XAA will be
+	      disabled */
+	    if(pRADEONEnt->HasSecondary || pRADEONEnt->BypassSecondary)
+		a->RestoreAccelState           = RADEONRestoreAccelState;
+	}
+    }
 
     RADEONEngineInit(pScrn);
     
@@ -2175,5 +1735,6 @@ Bool RADEONAccelInit(ScreenPtr pScreen)
             "XAAInit Error\n");
         return FALSE;
     }    
+
     return TRUE;
 }
