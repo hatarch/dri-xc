@@ -64,6 +64,7 @@
 #include "GL/xmesa.h"
 #include "xmesaP.h"
 #include "context.h"
+#include "extensions.h"
 #include "matrix.h"
 #include "mem.h"
 #include "types.h"

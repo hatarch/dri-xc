@@ -40,6 +40,7 @@
 #else
 #include "glheader.h"
 #include "context.h"
+#include "image.h"
 #include "imaging.h"
 #include "mmath.h"
 #include "teximage.h"
@@ -48,6 +49,314 @@
 
 
 #define WARNING(MSG)  fprintf(stderr,"Mesa warning: GL_ARB_imaging functions not implemented\n")
+
+
+static void
+pack_histogram( GLcontext *ctx,
+                GLuint n, CONST GLuint rgba[][4],
+                GLenum format, GLenum type, GLvoid *destination,
+                const struct gl_pixelstore_attrib *packing )
+{
+   const GLint comps = _mesa_components_in_format(format);
+   GLuint luminance[MAX_WIDTH];
+
+   if (format == GL_LUMINANCE || format == GL_LUMINANCE_ALPHA) {
+      GLuint i;
+      for (i = 0; i < n; i++) {
+         luminance[i] = rgba[i][RCOMP] + rgba[i][GCOMP] + rgba[i][BCOMP];
+      }
+   }
+
+#define PACK_MACRO(TYPE)					\
+   {								\
+      GLuint i;							\
+      switch (format) {						\
+         case GL_RED:						\
+            for (i=0;i<n;i++)					\
+               dst[i] = (TYPE) rgba[i][RCOMP];			\
+            break;						\
+         case GL_GREEN:						\
+            for (i=0;i<n;i++)					\
+               dst[i] = (TYPE) rgba[i][GCOMP];			\
+            break;						\
+         case GL_BLUE:						\
+            for (i=0;i<n;i++)					\
+               dst[i] = (TYPE) rgba[i][BCOMP];			\
+            break;						\
+         case GL_ALPHA:						\
+            for (i=0;i<n;i++)					\
+               dst[i] = (TYPE) rgba[i][ACOMP];			\
+            break;						\
+         case GL_LUMINANCE:					\
+            for (i=0;i<n;i++)					\
+               dst[i] = (TYPE) luminance[i];			\
+            break;						\
+         case GL_LUMINANCE_ALPHA:				\
+            for (i=0;i<n;i++) {					\
+               dst[i*2+0] = (TYPE) luminance[i];		\
+               dst[i*2+1] = (TYPE) rgba[i][ACOMP];		\
+            }							\
+            break;						\
+         case GL_RGB:						\
+            for (i=0;i<n;i++) {					\
+               dst[i*3+0] = (TYPE) rgba[i][RCOMP];		\
+               dst[i*3+1] = (TYPE) rgba[i][GCOMP];		\
+               dst[i*3+2] = (TYPE) rgba[i][BCOMP];		\
+            }							\
+            break;						\
+         case GL_RGBA:						\
+            for (i=0;i<n;i++) {					\
+               dst[i*4+0] = (TYPE) rgba[i][RCOMP];		\
+               dst[i*4+1] = (TYPE) rgba[i][GCOMP];		\
+               dst[i*4+2] = (TYPE) rgba[i][BCOMP];		\
+               dst[i*4+3] = (TYPE) rgba[i][ACOMP];		\
+            }							\
+            break;						\
+         case GL_BGR:						\
+            for (i=0;i<n;i++) {					\
+               dst[i*3+0] = (TYPE) rgba[i][BCOMP];		\
+               dst[i*3+1] = (TYPE) rgba[i][GCOMP];		\
+               dst[i*3+2] = (TYPE) rgba[i][RCOMP];		\
+            }							\
+            break;						\
+         case GL_BGRA:						\
+            for (i=0;i<n;i++) {					\
+               dst[i*4+0] = (TYPE) rgba[i][BCOMP];		\
+               dst[i*4+1] = (TYPE) rgba[i][GCOMP];		\
+               dst[i*4+2] = (TYPE) rgba[i][RCOMP];		\
+               dst[i*4+3] = (TYPE) rgba[i][ACOMP];		\
+            }							\
+            break;						\
+         case GL_ABGR_EXT:					\
+            for (i=0;i<n;i++) {					\
+               dst[i*4+0] = (TYPE) rgba[i][ACOMP];		\
+               dst[i*4+1] = (TYPE) rgba[i][BCOMP];		\
+               dst[i*4+2] = (TYPE) rgba[i][GCOMP];		\
+               dst[i*4+3] = (TYPE) rgba[i][RCOMP];		\
+            }							\
+            break;						\
+         default:						\
+            gl_problem(ctx, "bad format in pack_histogram");	\
+      }								\
+   }
+
+   switch (type) {
+      case GL_UNSIGNED_BYTE:
+         {
+            GLubyte *dst = (GLubyte *) destination;
+            PACK_MACRO(GLubyte);
+         }
+         break;
+      case GL_BYTE:
+         {
+            GLbyte *dst = (GLbyte *) destination;
+            PACK_MACRO(GLbyte);
+         }
+         break;
+      case GL_UNSIGNED_SHORT:
+         {
+            GLushort *dst = (GLushort *) destination;
+            PACK_MACRO(GLushort);
+            if (packing->SwapBytes) {
+               _mesa_swap2(dst, n * comps);
+            }
+         }
+         break;
+      case GL_SHORT:
+         {
+            GLshort *dst = (GLshort *) destination;
+            PACK_MACRO(GLshort);
+            if (packing->SwapBytes) {
+               _mesa_swap2((GLushort *) dst, n * comps);
+            }
+         }
+         break;
+      case GL_UNSIGNED_INT:
+         {
+            GLuint *dst = (GLuint *) destination;
+            PACK_MACRO(GLuint);
+            if (packing->SwapBytes) {
+               _mesa_swap4(dst, n * comps);
+            }
+         }
+         break;
+      case GL_INT:
+         {
+            GLint *dst = (GLint *) destination;
+            PACK_MACRO(GLint);
+            if (packing->SwapBytes) {
+               _mesa_swap4((GLuint *) dst, n * comps);
+            }
+         }
+         break;
+      case GL_FLOAT:
+         {
+            GLfloat *dst = (GLfloat *) destination;
+            PACK_MACRO(GLfloat);
+            if (packing->SwapBytes) {
+               _mesa_swap4((GLuint *) dst, n * comps);
+            }
+         }
+         break;
+      default:
+         gl_problem(ctx, "Bad type in pack_histogram");
+   }
+
+#undef PACK_MACRO
+}
+
+
+
+static void
+pack_minmax( GLcontext *ctx, CONST GLfloat minmax[2][4],
+             GLenum format, GLenum type, GLvoid *destination,
+             const struct gl_pixelstore_attrib *packing )
+{
+   const GLint comps = _mesa_components_in_format(format);
+   GLuint luminance[2];
+
+   if (format == GL_LUMINANCE || format == GL_LUMINANCE_ALPHA) {
+      luminance[0] = minmax[0][RCOMP] + minmax[0][GCOMP] + minmax[0][BCOMP];
+      luminance[1] = minmax[1][RCOMP] + minmax[1][GCOMP] + minmax[1][BCOMP];
+   }
+
+#define PACK_MACRO(TYPE, CONVERSION)				\
+   {								\
+      GLuint i;							\
+      switch (format) {						\
+         case GL_RED:						\
+            for (i=0;i<2;i++)					\
+               dst[i] = CONVERSION (minmax[i][RCOMP]);		\
+            break;						\
+         case GL_GREEN:						\
+            for (i=0;i<2;i++)					\
+               dst[i] = CONVERSION (minmax[i][GCOMP]);		\
+            break;						\
+         case GL_BLUE:						\
+            for (i=0;i<2;i++)					\
+               dst[i] = CONVERSION (minmax[i][BCOMP]);		\
+            break;						\
+         case GL_ALPHA:						\
+            for (i=0;i<2;i++)					\
+               dst[i] = CONVERSION (minmax[i][ACOMP]);		\
+            break;						\
+         case GL_LUMINANCE:					\
+            for (i=0;i<2;i++)					\
+               dst[i] = CONVERSION (luminance[i]);		\
+            break;						\
+         case GL_LUMINANCE_ALPHA:				\
+            for (i=0;i<2;i++) {					\
+               dst[i*2+0] = CONVERSION (luminance[i]);		\
+               dst[i*2+1] = CONVERSION (minmax[i][ACOMP]);	\
+            }							\
+            break;						\
+         case GL_RGB:						\
+            for (i=0;i<2;i++) {					\
+               dst[i*3+0] = CONVERSION (minmax[i][RCOMP]);	\
+               dst[i*3+1] = CONVERSION (minmax[i][GCOMP]);	\
+               dst[i*3+2] = CONVERSION (minmax[i][BCOMP]);	\
+            }							\
+            break;						\
+         case GL_RGBA:						\
+            for (i=0;i<2;i++) {					\
+               dst[i*4+0] = CONVERSION (minmax[i][RCOMP]);	\
+               dst[i*4+1] = CONVERSION (minmax[i][GCOMP]);	\
+               dst[i*4+2] = CONVERSION (minmax[i][BCOMP]);	\
+               dst[i*4+3] = CONVERSION (minmax[i][ACOMP]);	\
+            }							\
+            break;						\
+         case GL_BGR:						\
+            for (i=0;i<2;i++) {					\
+               dst[i*3+0] = CONVERSION (minmax[i][BCOMP]);	\
+               dst[i*3+1] = CONVERSION (minmax[i][GCOMP]);	\
+               dst[i*3+2] = CONVERSION (minmax[i][RCOMP]);	\
+            }							\
+            break;						\
+         case GL_BGRA:						\
+            for (i=0;i<2;i++) {					\
+               dst[i*4+0] = CONVERSION (minmax[i][BCOMP]);	\
+               dst[i*4+1] = CONVERSION (minmax[i][GCOMP]);	\
+               dst[i*4+2] = CONVERSION (minmax[i][RCOMP]);	\
+               dst[i*4+3] = CONVERSION (minmax[i][ACOMP]);	\
+            }							\
+            break;						\
+         case GL_ABGR_EXT:					\
+            for (i=0;i<2;i++) {					\
+               dst[i*4+0] = CONVERSION (minmax[i][ACOMP]);	\
+               dst[i*4+1] = CONVERSION (minmax[i][BCOMP]);	\
+               dst[i*4+2] = CONVERSION (minmax[i][GCOMP]);	\
+               dst[i*4+3] = CONVERSION (minmax[i][RCOMP]);	\
+            }							\
+            break;						\
+         default:						\
+            gl_problem(ctx, "bad format in pack_minmax");	\
+      }								\
+   }
+
+   switch (type) {
+      case GL_UNSIGNED_BYTE:
+         {
+            GLubyte *dst = (GLubyte *) destination;
+            PACK_MACRO(GLubyte, FLOAT_TO_UBYTE);
+         }
+         break;
+      case GL_BYTE:
+         {
+            GLbyte *dst = (GLbyte *) destination;
+            PACK_MACRO(GLbyte, FLOAT_TO_BYTE);
+         }
+         break;
+      case GL_UNSIGNED_SHORT:
+         {
+            GLushort *dst = (GLushort *) destination;
+            PACK_MACRO(GLushort, FLOAT_TO_USHORT);
+            if (packing->SwapBytes) {
+               _mesa_swap2(dst, 2 * comps);
+            }
+         }
+         break;
+      case GL_SHORT:
+         {
+            GLshort *dst = (GLshort *) destination;
+            PACK_MACRO(GLshort, FLOAT_TO_SHORT);
+            if (packing->SwapBytes) {
+               _mesa_swap2((GLushort *) dst, 2 * comps);
+            }
+         }
+         break;
+      case GL_UNSIGNED_INT:
+         {
+            GLuint *dst = (GLuint *) destination;
+            PACK_MACRO(GLuint, FLOAT_TO_UINT);
+            if (packing->SwapBytes) {
+               _mesa_swap4(dst, 2 * comps);
+            }
+         }
+         break;
+      case GL_INT:
+         {
+            GLint *dst = (GLint *) destination;
+            PACK_MACRO(GLint, FLOAT_TO_INT);
+            if (packing->SwapBytes) {
+               _mesa_swap4((GLuint *) dst, 2 * comps);
+            }
+         }
+         break;
+      case GL_FLOAT:
+         {
+            GLfloat *dst = (GLfloat *) destination;
+            PACK_MACRO(GLfloat, (GLfloat));
+            if (packing->SwapBytes) {
+               _mesa_swap4((GLuint *) dst, 2 * comps);
+            }
+         }
+         break;
+      default:
+         gl_problem(ctx, "Bad type in pack_minmax");
+   }
+
+#undef PACK_MACRO
+}
 
 
 
@@ -74,37 +383,199 @@ void _mesa_ConvolutionFilter2D(GLenum target, GLenum internalformat, GLsizei wid
    WARNING("glConvolutionFilter2D");
 }
 
-void _mesa_ConvolutionParameterf(GLenum target, GLenum pname, GLfloat params)
+
+void _mesa_ConvolutionParameterf(GLenum target, GLenum pname, GLfloat param)
 {
-   (void) target;
-   (void) pname;
-   (void) params;
-   WARNING("glConvolutionParameterf");
+   GET_CURRENT_CONTEXT(ctx);
+   GLuint c;
+
+   ASSERT_OUTSIDE_BEGIN_END_AND_FLUSH(ctx, "glConvolutionParameterf");
+
+   switch (target) {
+      case GL_CONVOLUTION_1D:
+         c = 0;
+         break;
+      case GL_CONVOLUTION_2D:
+         c = 1;
+         break;
+      case GL_SEPARABLE_2D:
+         c = 2;
+         break;
+      default:
+         gl_error(ctx, GL_INVALID_ENUM, "glConvolutionParameterf(target)");
+         return;
+   }
+
+   switch (pname) {
+      case GL_CONVOLUTION_BORDER_MODE:
+         if (param == (GLfloat) GL_REDUCE ||
+             param == (GLfloat) GL_CONSTANT_BORDER ||
+             param == (GLfloat) GL_REPLICATE_BORDER) {
+            ctx->Pixel.ConvolutionBorderMode[c] = (GLenum) param;
+         }
+         else {
+            gl_error(ctx, GL_INVALID_ENUM, "glConvolutionParameterf(params)");
+            return;
+         }
+         break;
+      default:
+         gl_error(ctx, GL_INVALID_ENUM, "glConvolutionParameterf(pname)");
+         return;
+   }
 }
+
 
 void _mesa_ConvolutionParameterfv(GLenum target, GLenum pname, const GLfloat *params)
 {
-   (void) target;
-   (void) pname;
-   (void) params;
-   WARNING("glConvolutionParameterfv");
+   GET_CURRENT_CONTEXT(ctx);
+   struct gl_convolution_attrib *conv;
+   GLuint c;
+
+   ASSERT_OUTSIDE_BEGIN_END_AND_FLUSH(ctx, "glConvolutionParameterfv");
+
+   switch (target) {
+      case GL_CONVOLUTION_1D:
+         c = 0;
+         conv = &ctx->Convolution1D;
+         break;
+      case GL_CONVOLUTION_2D:
+         c = 1;
+         conv = &ctx->Convolution2D;
+         break;
+      case GL_SEPARABLE_2D:
+         c = 2;
+         conv = &ctx->Separable2D;
+         break;
+      default:
+         gl_error(ctx, GL_INVALID_ENUM, "glConvolutionParameterfv(target)");
+         return;
+   }
+
+   switch (pname) {
+      case GL_CONVOLUTION_BORDER_COLOR:
+         COPY_4V(ctx->Pixel.ConvolutionBorderColor[c], params);
+         break;
+      case GL_CONVOLUTION_BORDER_MODE:
+         if (params[0] == (GLfloat) GL_REDUCE ||
+             params[0] == (GLfloat) GL_CONSTANT_BORDER ||
+             params[0] == (GLfloat) GL_REPLICATE_BORDER) {
+            ctx->Pixel.ConvolutionBorderMode[c] = (GLenum) params[0];
+         }
+         else {
+            gl_error(ctx, GL_INVALID_ENUM, "glConvolutionParameterfv(params)");
+            return;
+         }
+         break;
+      case GL_CONVOLUTION_FILTER_SCALE:
+         COPY_4V(ctx->Pixel.ConvolutionFilterScale[c], params);
+         break;
+      case GL_CONVOLUTION_FILTER_BIAS:
+         COPY_4V(ctx->Pixel.ConvolutionFilterBias[c], params);
+         break;
+      default:
+         gl_error(ctx, GL_INVALID_ENUM, "glConvolutionParameterfv(pname)");
+         return;
+   }
 }
 
-void _mesa_ConvolutionParameteri(GLenum target, GLenum pname, GLint params)
+
+void _mesa_ConvolutionParameteri(GLenum target, GLenum pname, GLint param)
 {
-   (void) target;
-   (void) pname;
-   (void) params;
-   WARNING("glConvolutionParameteri");
+   GET_CURRENT_CONTEXT(ctx);
+   GLuint c;
+
+   ASSERT_OUTSIDE_BEGIN_END_AND_FLUSH(ctx, "glConvolutionParameteri");
+
+   switch (target) {
+      case GL_CONVOLUTION_1D:
+         c = 0;
+         break;
+      case GL_CONVOLUTION_2D:
+         c = 1;
+         break;
+      case GL_SEPARABLE_2D:
+         c = 2;
+         break;
+      default:
+         gl_error(ctx, GL_INVALID_ENUM, "glConvolutionParameteri(target)");
+         return;
+   }
+
+   switch (pname) {
+      case GL_CONVOLUTION_BORDER_MODE:
+         if (param == (GLint) GL_REDUCE ||
+             param == (GLint) GL_CONSTANT_BORDER ||
+             param == (GLint) GL_REPLICATE_BORDER) {
+            ctx->Pixel.ConvolutionBorderMode[c] = (GLenum) param;
+         }
+         else {
+            gl_error(ctx, GL_INVALID_ENUM, "glConvolutionParameteri(params)");
+            return;
+         }
+         break;
+      default:
+         gl_error(ctx, GL_INVALID_ENUM, "glConvolutionParameteri(pname)");
+         return;
+   }
 }
+
 
 void _mesa_ConvolutionParameteriv(GLenum target, GLenum pname, const GLint *params)
 {
-   (void) target;
-   (void) pname;
-   (void) params;
-   WARNING("glConvolutionParameteriv");
+   GET_CURRENT_CONTEXT(ctx);
+   struct gl_convolution_attrib *conv;
+   GLuint c;
+
+   ASSERT_OUTSIDE_BEGIN_END_AND_FLUSH(ctx, "glConvolutionParameteriv");
+
+   switch (target) {
+      case GL_CONVOLUTION_1D:
+         c = 0;
+         conv = &ctx->Convolution1D;
+         break;
+      case GL_CONVOLUTION_2D:
+         c = 1;
+         conv = &ctx->Convolution2D;
+         break;
+      case GL_SEPARABLE_2D:
+         c = 2;
+         conv = &ctx->Separable2D;
+         break;
+      default:
+         gl_error(ctx, GL_INVALID_ENUM, "glConvolutionParameteriv(target)");
+         return;
+   }
+
+   switch (pname) {
+      case GL_CONVOLUTION_BORDER_COLOR:
+	 ctx->Pixel.ConvolutionBorderColor[c][0] = INT_TO_FLOAT(params[0]);
+	 ctx->Pixel.ConvolutionBorderColor[c][1] = INT_TO_FLOAT(params[1]);
+	 ctx->Pixel.ConvolutionBorderColor[c][2] = INT_TO_FLOAT(params[2]);
+	 ctx->Pixel.ConvolutionBorderColor[c][3] = INT_TO_FLOAT(params[3]);
+         break;
+      case GL_CONVOLUTION_BORDER_MODE:
+         if (params[0] == (GLint) GL_REDUCE ||
+             params[0] == (GLint) GL_CONSTANT_BORDER ||
+             params[0] == (GLint) GL_REPLICATE_BORDER) {
+            ctx->Pixel.ConvolutionBorderMode[c] = (GLenum) params[0];
+         }
+         else {
+            gl_error(ctx, GL_INVALID_ENUM, "glConvolutionParameteriv(params)");
+            return;
+         }
+         break;
+      case GL_CONVOLUTION_FILTER_SCALE:
+         COPY_4V(ctx->Pixel.ConvolutionFilterScale[c], params);
+         break;
+      case GL_CONVOLUTION_FILTER_BIAS:
+         COPY_4V(ctx->Pixel.ConvolutionFilterBias[c], params);
+         break;
+      default:
+         gl_error(ctx, GL_INVALID_ENUM, "glConvolutionParameteriv(pname)");
+         return;
+   }
 }
+
 
 void _mesa_CopyConvolutionFilter1D(GLenum target, GLenum internalformat, GLint x, GLint y, GLsizei width)
 {
@@ -138,36 +609,196 @@ void _mesa_GetConvolutionFilter(GLenum target, GLenum format, GLenum type, GLvoi
 
 void _mesa_GetConvolutionParameterfv(GLenum target, GLenum pname, GLfloat *params)
 {
-   (void) target;
-   (void) pname;
-   (void) params;
-   WARNING("glGetConvolutionParameterfv");
+   GET_CURRENT_CONTEXT(ctx);
+   const struct gl_convolution_attrib *conv;
+   GLuint c;
+
+   ASSERT_OUTSIDE_BEGIN_END_AND_FLUSH(ctx, "glGetConvolutionParameterfv");
+
+   switch (target) {
+      case GL_CONVOLUTION_1D:
+         c = 0;
+         conv = &ctx->Convolution1D;
+         break;
+      case GL_CONVOLUTION_2D:
+         c = 1;
+         conv = &ctx->Convolution2D;
+         break;
+      case GL_SEPARABLE_2D:
+         c = 2;
+         conv = &ctx->Separable2D;
+         break;
+      default:
+         gl_error(ctx, GL_INVALID_ENUM, "glGetConvolutionParameterfv(target)");
+         return;
+   }
+
+   switch (pname) {
+      case GL_CONVOLUTION_BORDER_COLOR:
+         COPY_4V(params, ctx->Pixel.ConvolutionBorderColor[c]);
+         break;
+      case GL_CONVOLUTION_BORDER_MODE:
+         *params = (GLfloat) ctx->Pixel.ConvolutionBorderMode[c];
+         break;
+      case GL_CONVOLUTION_FILTER_SCALE:
+         COPY_4V(params, ctx->Pixel.ConvolutionFilterScale[c]);
+         break;
+      case GL_CONVOLUTION_FILTER_BIAS:
+         COPY_4V(params, ctx->Pixel.ConvolutionFilterBias[c]);
+         break;
+      case GL_CONVOLUTION_FORMAT:
+         *params = (GLfloat) conv->Format;
+         break;
+      case GL_CONVOLUTION_WIDTH:
+         *params = (GLfloat) conv->Width;
+         break;
+      case GL_CONVOLUTION_HEIGHT:
+         *params = (GLfloat) conv->Height;
+         break;
+      case GL_MAX_CONVOLUTION_WIDTH:
+         *params = (GLfloat) ctx->Const.MaxConvolutionWidth;
+         break;
+      case GL_MAX_CONVOLUTION_HEIGHT:
+         *params = (GLfloat) ctx->Const.MaxConvolutionHeight;
+         break;
+      default:
+         gl_error(ctx, GL_INVALID_ENUM, "glGetConvolutionParameterfv(pname)");
+         return;
+   }
 }
+
 
 void _mesa_GetConvolutionParameteriv(GLenum target, GLenum pname, GLint *params)
 {
-   (void) target;
-   (void) pname;
-   (void) params;
-   WARNING("glGetConvolutionParameteriv");
+   GET_CURRENT_CONTEXT(ctx);
+   const struct gl_convolution_attrib *conv;
+   GLuint c;
+
+   ASSERT_OUTSIDE_BEGIN_END_AND_FLUSH(ctx, "glGetConvolutionParameteriv");
+
+   switch (target) {
+      case GL_CONVOLUTION_1D:
+         c = 0;
+         conv = &ctx->Convolution1D;
+         break;
+      case GL_CONVOLUTION_2D:
+         c = 1;
+         conv = &ctx->Convolution2D;
+         break;
+      case GL_SEPARABLE_2D:
+         c = 2;
+         conv = &ctx->Separable2D;
+         break;
+      default:
+         gl_error(ctx, GL_INVALID_ENUM, "glGetConvolutionParameteriv(target)");
+         return;
+   }
+
+   switch (pname) {
+      case GL_CONVOLUTION_BORDER_COLOR:
+         params[0] = FLOAT_TO_INT(ctx->Pixel.ConvolutionBorderColor[c][0]);
+         params[1] = FLOAT_TO_INT(ctx->Pixel.ConvolutionBorderColor[c][1]);
+         params[2] = FLOAT_TO_INT(ctx->Pixel.ConvolutionBorderColor[c][2]);
+         params[3] = FLOAT_TO_INT(ctx->Pixel.ConvolutionBorderColor[c][3]);
+         break;
+      case GL_CONVOLUTION_BORDER_MODE:
+         *params = (GLint) ctx->Pixel.ConvolutionBorderMode;
+         break;
+      case GL_CONVOLUTION_FILTER_SCALE:
+         params[0] = (GLint) ctx->Pixel.ConvolutionFilterScale[c][0];
+         params[1] = (GLint) ctx->Pixel.ConvolutionFilterScale[c][1];
+         params[2] = (GLint) ctx->Pixel.ConvolutionFilterScale[c][2];
+         params[3] = (GLint) ctx->Pixel.ConvolutionFilterScale[c][3];
+         break;
+      case GL_CONVOLUTION_FILTER_BIAS:
+         params[0] = (GLint) ctx->Pixel.ConvolutionFilterBias[c][0];
+         params[1] = (GLint) ctx->Pixel.ConvolutionFilterBias[c][1];
+         params[2] = (GLint) ctx->Pixel.ConvolutionFilterBias[c][2];
+         params[3] = (GLint) ctx->Pixel.ConvolutionFilterBias[c][3];
+         break;
+      case GL_CONVOLUTION_FORMAT:
+         *params = (GLint) conv->Format;
+         break;
+      case GL_CONVOLUTION_WIDTH:
+         *params = (GLint) conv->Width;
+         break;
+      case GL_CONVOLUTION_HEIGHT:
+         *params = (GLint) conv->Height;
+         break;
+      case GL_MAX_CONVOLUTION_WIDTH:
+         *params = (GLint) ctx->Const.MaxConvolutionWidth;
+         break;
+      case GL_MAX_CONVOLUTION_HEIGHT:
+         *params = (GLint) ctx->Const.MaxConvolutionHeight;
+         break;
+      default:
+         gl_error(ctx, GL_INVALID_ENUM, "glGetConvolutionParameteriv(pname)");
+         return;
+   }
 }
 
-void _mesa_GetMinmax(GLenum target, GLboolean reset, GLenum format, GLenum types, GLvoid *values)
+
+void _mesa_GetMinmax(GLenum target, GLboolean reset, GLenum format, GLenum type, GLvoid *values)
 {
-   (void) target;
-   (void) reset;
-   (void) format;
-   (void) types;
-   (void) values;
-   WARNING("glGetMinmax");
+   GET_CURRENT_CONTEXT(ctx);
+   ASSERT_OUTSIDE_BEGIN_END_AND_FLUSH(ctx, "glGetHistogram");
+
+   if (target != GL_MINMAX) {
+      gl_error(ctx, GL_INVALID_ENUM, "glGetMinmax(target)");
+      return;
+   }
+
+   if (format != GL_RED &&
+       format != GL_GREEN &&
+       format != GL_BLUE &&
+       format != GL_ALPHA &&
+       format != GL_RGB &&
+       format != GL_RGBA &&
+       format != GL_ABGR_EXT &&
+       format != GL_LUMINANCE &&
+       format != GL_LUMINANCE_ALPHA) {
+      gl_error(ctx, GL_INVALID_ENUM, "glGetMinmax(format)");
+      return;
+   }
+
+   if (type != GL_UNSIGNED_BYTE &&
+       type != GL_BYTE &&
+       type != GL_UNSIGNED_SHORT &&
+       type != GL_SHORT &&
+       type != GL_UNSIGNED_INT &&
+       type != GL_INT &&
+       type != GL_FLOAT) {
+      gl_error(ctx, GL_INVALID_ENUM, "glGetMinmax(type)");
+      return;
+   }
+
+   if (!values)
+      return;
+
+   {
+      GLfloat minmax[2][4];
+      minmax[0][RCOMP] = CLAMP(ctx->MinMax.Min[RCOMP], 0.0F, 1.0F);
+      minmax[0][GCOMP] = CLAMP(ctx->MinMax.Min[GCOMP], 0.0F, 1.0F);
+      minmax[0][BCOMP] = CLAMP(ctx->MinMax.Min[BCOMP], 0.0F, 1.0F);
+      minmax[0][ACOMP] = CLAMP(ctx->MinMax.Min[ACOMP], 0.0F, 1.0F);
+      minmax[1][RCOMP] = CLAMP(ctx->MinMax.Max[RCOMP], 0.0F, 1.0F);
+      minmax[1][GCOMP] = CLAMP(ctx->MinMax.Max[GCOMP], 0.0F, 1.0F);
+      minmax[1][BCOMP] = CLAMP(ctx->MinMax.Max[BCOMP], 0.0F, 1.0F);
+      minmax[1][ACOMP] = CLAMP(ctx->MinMax.Max[ACOMP], 0.0F, 1.0F);
+      pack_minmax(ctx, (CONST GLfloat (*)[4]) minmax,
+                  format, type, values, &ctx->Pack);
+   }
+
+   if (reset) {
+      _mesa_ResetMinmax(GL_MINMAX);
+   }
 }
+
 
 void _mesa_GetHistogram(GLenum target, GLboolean reset, GLenum format, GLenum type, GLvoid *values)
 {
    GET_CURRENT_CONTEXT(ctx);
    ASSERT_OUTSIDE_BEGIN_END_AND_FLUSH(ctx, "glGetHistogram");
-
-   WARNING("glGetHistogram");
 
    if (target != GL_HISTOGRAM) {
       gl_error(ctx, GL_INVALID_ENUM, "glGetHistogram(target)");
@@ -198,8 +829,12 @@ void _mesa_GetHistogram(GLenum target, GLboolean reset, GLenum format, GLenum ty
       return;
    }
 
-   /* XXX return values */
+   if (!values)
+      return;
 
+   pack_histogram(ctx, ctx->Histogram.Width,
+                  (CONST GLuint (*)[4]) ctx->Histogram.Count,
+                  format, type, values, &ctx->Pack);
 
    if (reset) {
       GLuint i;
@@ -361,9 +996,6 @@ _mesa_Histogram(GLenum target, GLsizei width, GLenum internalFormat, GLboolean s
    GET_CURRENT_CONTEXT(ctx);
    ASSERT_OUTSIDE_BEGIN_END_AND_FLUSH(ctx, "glHistogram");
 
-   WARNING("glHistogram");
-   return;
-
    if (target != GL_HISTOGRAM && target != GL_PROXY_HISTOGRAM) {
       gl_error(ctx, GL_INVALID_ENUM, "glHistogram(target)");
       return;
@@ -477,8 +1109,6 @@ _mesa_ResetHistogram(GLenum target)
    GET_CURRENT_CONTEXT(ctx);
    ASSERT_OUTSIDE_BEGIN_END_AND_FLUSH(ctx, "glResetHistogram");
 
-   WARNING("glResetHistogram");
-
    if (target != GL_HISTOGRAM) {
       gl_error(ctx, GL_INVALID_ENUM, "glResetHistogram(target)");
       return;
@@ -498,8 +1128,6 @@ _mesa_ResetMinmax(GLenum target)
 {
    GET_CURRENT_CONTEXT(ctx);
    ASSERT_OUTSIDE_BEGIN_END_AND_FLUSH(ctx, "glResetMinmax");
-
-   WARNING("glResetMinmax");
 
    if (target != GL_MINMAX) {
       gl_error(ctx, GL_INVALID_ENUM, "glResetMinMax(target)");
@@ -549,11 +1177,11 @@ _mesa_update_minmax(GLcontext *ctx, GLuint n, const GLfloat rgba[][4])
       /* update maxs */
       if (rgba[i][RCOMP] > ctx->MinMax.Max[RCOMP])
          ctx->MinMax.Max[RCOMP] = rgba[i][RCOMP];
-      if (rgba[i][GCOMP] < ctx->MinMax.Max[GCOMP])
+      if (rgba[i][GCOMP] > ctx->MinMax.Max[GCOMP])
          ctx->MinMax.Max[GCOMP] = rgba[i][GCOMP];
-      if (rgba[i][BCOMP] < ctx->MinMax.Max[BCOMP])
+      if (rgba[i][BCOMP] > ctx->MinMax.Max[BCOMP])
          ctx->MinMax.Max[BCOMP] = rgba[i][BCOMP];
-      if (rgba[i][ACOMP] < ctx->MinMax.Max[ACOMP])
+      if (rgba[i][ACOMP] > ctx->MinMax.Max[ACOMP])
          ctx->MinMax.Max[ACOMP] = rgba[i][ACOMP];
    }
 }
@@ -563,23 +1191,27 @@ _mesa_update_minmax(GLcontext *ctx, GLuint n, const GLfloat rgba[][4])
  * Update the histogram values from an array of fragment colors.
  */
 void
-_mesa_update_histogram(GLcontext *ctx, GLuint n, const GLchan rgba[][4])
+_mesa_update_histogram(GLcontext *ctx, GLuint n, const GLfloat rgba[][4])
 {
+   const GLint max = ctx->Histogram.Width - 1;
+   GLfloat w = (GLfloat) max;
    GLuint i;
-   switch (ctx->Histogram.Format) {
-      case GL_RGBA:
-         for (i = 0; i < n; i++) {
-            GLubyte r = rgba[i][RCOMP];
-            GLubyte g = rgba[i][GCOMP];
-            GLubyte b = rgba[i][BCOMP];
-            GLubyte a = rgba[i][ACOMP];
-            ctx->Histogram.Count[r][RCOMP]++;
-            ctx->Histogram.Count[g][RCOMP]++;
-            ctx->Histogram.Count[b][RCOMP]++;
-            ctx->Histogram.Count[a][RCOMP]++;
-         }
-         break;
-      default:
-         gl_problem(ctx, "Bad format in _mesa_update_histogram()");
+
+   if (ctx->Histogram.Width == 0)
+      return;
+   
+   for (i = 0; i < n; i++) {
+      GLint ri = (GLint) (rgba[i][RCOMP] * w + 0.5F);
+      GLint gi = (GLint) (rgba[i][GCOMP] * w + 0.5F);
+      GLint bi = (GLint) (rgba[i][BCOMP] * w + 0.5F);
+      GLint ai = (GLint) (rgba[i][ACOMP] * w + 0.5F);
+      ri = CLAMP(ri, 0, max);
+      gi = CLAMP(gi, 0, max);
+      bi = CLAMP(bi, 0, max);
+      ai = CLAMP(ai, 0, max);
+      ctx->Histogram.Count[ri][RCOMP]++;
+      ctx->Histogram.Count[gi][GCOMP]++;
+      ctx->Histogram.Count[bi][BCOMP]++;
+      ctx->Histogram.Count[ai][ACOMP]++;
    }
 }

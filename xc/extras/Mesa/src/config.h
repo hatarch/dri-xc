@@ -117,6 +117,9 @@
 /* Size of histogram tables */
 #define HISTOGRAM_TABLE_SIZE 256
 
+/* Max convolution filter sizes */
+#define MAX_CONVOLUTION_WIDTH 5
+#define MAX_CONVOLUTION_HEIGHT 5
 
 
 /*

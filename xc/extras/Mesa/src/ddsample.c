@@ -51,6 +51,13 @@
  * the core Mesa library.
  */
 
+/*
+ * XXX XXX
+ * THIS FILE IS VERY OUT OF DATE!  LOOK AT OSmesa/osmesa.c FOR A BETTER
+ * EXAMPLE DRIVER!
+ */
+
+
 
 #ifdef PC_HEADER
 #include "all.h"
@@ -784,7 +791,7 @@ FooMesaContext FooMesaCreateContext( FooMesaVisual visual,
 
 
    /* and then, finally let the context examine your initializations */
-   gl_context_initialize( c->gl_ctx );
+   _mesa_initialize_context( c->gl_ctx );
 
 
    return c;

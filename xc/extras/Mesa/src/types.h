@@ -31,7 +31,6 @@
 
 #include "glheader.h"
 #include "config.h"
-#include "extensions.h"
 #include "fixed.h"
 #include "glapitable.h"
 #include "glthread.h"
@@ -403,6 +402,9 @@ struct gl_enable_attrib {
 	GLboolean Blend;
 	GLboolean ClipPlane[MAX_CLIP_PLANES];
 	GLboolean ColorMaterial;
+        GLboolean Convolution1D;
+        GLboolean Convolution2D;
+        GLboolean Separable2D;
 	GLboolean CullFace;
 	GLboolean DepthTest;
 	GLboolean Dither;
@@ -529,6 +531,14 @@ struct gl_minmax_attrib {
 };
 
 
+struct gl_convolution_attrib {
+   /* XXX not done yet */
+   GLenum Format;
+   GLuint Width;
+   GLuint Height;
+};
+
+
 struct gl_light_attrib {
    struct gl_light Light[MAX_LIGHTS];	/* Array of lights */
    struct gl_lightmodel Model;		/* Lighting model */
@@ -617,14 +627,8 @@ struct gl_pixel_attrib {
         GLenum FragmentRgbSource;
         GLenum FragmentAlphaSource;
         /* GL_SGI_color_matrix */
-        GLfloat PostColorMatrixRedScale;
-        GLfloat PostColorMatrixRedBias;
-        GLfloat PostColorMatrixGreenScale;
-        GLfloat PostColorMatrixGreenBias;
-        GLfloat PostColorMatrixBlueScale;
-        GLfloat PostColorMatrixBlueBias;
-        GLfloat PostColorMatrixAlphaScale;
-        GLfloat PostColorMatrixAlphaBias;
+        GLfloat PostColorMatrixScale[4];  /* RGBA */
+        GLfloat PostColorMatrixBias[4];   /* RGBA */
 	GLboolean ScaleOrBiasRGBApcm;
         /* GL_SGI_color_table */
         GLfloat ColorTableScale[4];
@@ -636,12 +640,23 @@ struct gl_pixel_attrib {
         GLfloat PCMCTscale[4];
         GLfloat PCMCTbias[4];
         GLboolean PostColorMatrixColorTableEnabled;
+        /* Convolution */
+        GLboolean Convolution1DEnabled;
+        GLboolean Convolution2DEnabled;
+        GLboolean Separable2DEnabled;
+        GLfloat ConvolutionBorderColor[3][4];
+        GLenum ConvolutionBorderMode[3];
+        GLfloat ConvolutionFilterScale[3][4];
+        GLfloat ConvolutionFilterBias[3][4];
+        GLfloat PostConvolutionScale[4];  /* RGBA */
+        GLfloat PostConvolutionBias[4];   /* RGBA */
 };
 
 
 struct gl_point_attrib {
 	GLboolean SmoothFlag;	/* True if GL_POINT_SMOOTH is enabled */
-	GLfloat Size;		/* Point size */
+	GLfloat UserSize;	/* User-specified point size */
+	GLfloat Size;		/* Point size actually used */
 	GLfloat Params[3];	/* Point Parameters EXT distance atenuation 
 				   factors by default = {1,0,0} */ 
 	GLfloat MinSize;	/* Default 0.0 always >=0 */
@@ -1312,6 +1327,8 @@ struct gl_constants {
    GLfloat LineWidthGranularity;
    GLuint NumAuxBuffers;
    GLuint MaxColorTableSize;
+   GLuint MaxConvolutionWidth;
+   GLuint MaxConvolutionHeight;
 };
 
 
@@ -1785,11 +1802,9 @@ struct gl_context {
 	struct gl_eval_attrib		Eval;
 	struct gl_fog_attrib		Fog;
 	struct gl_hint_attrib		Hint;
-        struct gl_histogram_attrib	Histogram;
 	struct gl_light_attrib		Light;
 	struct gl_line_attrib		Line;
 	struct gl_list_attrib		List;
-	struct gl_minmax_attrib		MinMax;
 	struct gl_pixel_attrib		Pixel;
 	struct gl_point_attrib		Point;
 	struct gl_polygon_attrib	Polygon;
@@ -1799,6 +1814,13 @@ struct gl_context {
 	struct gl_texture_attrib	Texture;
 	struct gl_transform_attrib	Transform;
 	struct gl_viewport_attrib	Viewport;
+
+        /* Other attribute groups */
+        struct gl_histogram_attrib	Histogram;
+	struct gl_minmax_attrib		MinMax;
+        struct gl_convolution_attrib    Convolution1D;
+        struct gl_convolution_attrib    Convolution2D;
+        struct gl_convolution_attrib    Separable2D;
 
 	/* Client attribute stack */
 	GLuint ClientAttribStackDepth;
@@ -1895,26 +1917,6 @@ struct gl_context {
         struct gl_shine_tab *ShineTable[4];  /* Active shine tables */
         struct gl_shine_tab *ShineTabList;   /* Mru list of inactive shine tables */
 
-
-#ifdef PROFILE
-        /* Performance measurements */
-        GLuint BeginEndCount;	/* number of glBegin/glEnd pairs */
-        GLdouble BeginEndTime;	/* seconds spent between glBegin/glEnd */
-        GLuint VertexCount;	/* number of vertices processed */
-        GLdouble VertexTime;	/* total time in seconds */
-        GLuint PointCount;	/* number of points rendered */
-        GLdouble PointTime;	/* total time in seconds */
-        GLuint LineCount;	/* number of lines rendered */
-        GLdouble LineTime;	/* total time in seconds */
-        GLuint PolygonCount;	/* number of polygons rendered */
-        GLdouble PolygonTime;	/* total time in seconds */
-        GLuint ClearCount;	/* number of glClear calls */
-        GLdouble ClearTime;	/* seconds spent in glClear */
-        GLuint SwapCount;	/* number of swap-buffer calls */
-        GLdouble SwapTime;	/* seconds spent in swap-buffers */
-#endif
-
-
         /* Should 3Dfx Glide driver catch signals? */
         GLboolean CatchSignals;
         
@@ -1927,15 +1929,15 @@ struct gl_context {
 };
 
 
-#ifndef MESA_DEBUG
+#ifdef MESA_DEBUG
+extern int MESA_VERBOSE; 
+extern int MESA_DEBUG_FLAGS;
+#else
 # define MESA_VERBOSE 0
 # define MESA_DEBUG_FLAGS 0
 # ifndef NDEBUG
 #  define NDEBUG
 # endif
-#else
-extern int MESA_VERBOSE; 
-extern int MESA_DEBUG_FLAGS;
 #endif
 
 enum _verbose {
