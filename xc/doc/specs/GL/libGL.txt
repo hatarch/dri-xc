@@ -139,17 +139,22 @@ In order to provide forward compatibility with future drivers, libGL.so
 allows drivers to register new OpenGL extension functions which weren't
 known when libGL.so was built.
 
-After libGL obtains the __driCreateScreen() function pointer, it looks
-for __driRegisterExtensions() in the driver.  If __driRegisterExtensions()
-is found it will immediately be called.  Inside the driver, this
-function should call:
+The register_extensions() function in xc/lib/GL/dri/dri_glx.c is called
+as soon as libGL.so is loaded.  This is done with gcc's constructor
+attribute.  This mechanism will likely have to be changed for other compilers.
+
+register_extensions() loops over all local displays and screens, determines
+the DRI driver for each, and calls the driver's __driRegisterExtensions()
+function, if present.
+
+The __driRegisterExtensions() function can add new entrypoints to libGL
+by calling:
 
     GLboolean _glapi_add_entrypoint(const char *funcName, GLuint offset)
 
-in order to register each extension function with libGL.  The parameters
-are the name of the function (such as "glFoobarEXT") and the offset of the
-dispatch slot in the API dispatch table.  The return value indicates
-success (GL_TRUE) or failure (GL_FALSE).
+The parameters are the name of the function (such as "glFoobarEXT") and the
+offset of the dispatch slot in the API dispatch table.  The return value
+indicates success (GL_TRUE) or failure (GL_FALSE).
 
 _glapi_add_entrypoint() will synthesize entrypoint code in assembly
 language.  Assembly languages is required since parameter passing
