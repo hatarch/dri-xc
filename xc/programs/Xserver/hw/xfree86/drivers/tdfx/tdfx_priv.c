@@ -218,6 +218,7 @@ void TDFXShutdownFifo(ScreenPtr pScreen)
 
   pScrn = xf86Screens[pScreen->myNum];
   pTDFX=TDFXPTR(pScrn);
+  TDFXSyncFifo(pScrn);
   TDFXWriteLongMMIO(pTDFX, SST_FIFO_BASESIZE0, 0);
   pTDFX->sync=TDFXSync;
 #ifdef DEBUG_FIFO

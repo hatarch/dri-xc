@@ -696,10 +696,19 @@ TDFXDRIOpenFullScreen(ScreenPtr pScreen)
   xf86DrvMsg(pScreen->myNum, X_INFO, "OpenFullScreen\n");
   pScrn = xf86Screens[pScreen->myNum];
   pTDFX=TDFXPTR(pScrn);
+
 #ifdef	TDFX_REGISTER_DEBUG
+  xf86DrvMsg(pScreen->myNum, X_INFO, "Before SetupSLI\n");
   TDFXDumpRegisters(pScrn, TDFX_BOTH_REGDUMP, 1);
 #endif	/* TDFX_REGISTER_DEBUG */
+
   TDFXSetupSLI(pScrn);
+
+#ifdef	TDFX_REGISTER_DEBUG
+  xf86DrvMsg(pScreen->myNum, X_INFO, "After SetupSLI\n");
+  TDFXDumpRegisters(pScrn, TDFX_BOTH_REGDUMP, 1);
+#endif	/* TDFX_REGISTER_DEBUG */
+
   return TRUE;
 }
 
@@ -708,11 +717,23 @@ TDFXDRICloseFullScreen(ScreenPtr pScreen)
 {
   ScrnInfoPtr pScrn;
 
-  xf86DrvMsg(pScreen->myNum, X_INFO, "CloseFullScreen\n");
-  pScrn = xf86Screens[pScreen->myNum];
-  TDFXDisableSLI(pScrn);
 #ifdef	TDFX_REGISTER_DEBUG
+  xf86DrvMsg(pScreen->myNum, X_INFO, "CloseFullScreen\n");
+#endif	/* defined(TDFX_REGISTER_DEBUG) */
+
+  pScrn = xf86Screens[pScreen->myNum];
+
+#ifdef	TDFX_REGISTER_DEBUG
+  xf86DrvMsg(pScreen->myNum, X_INFO, "Before SLI Disabling\n");
   TDFXDumpRegisters(pScrn, TDFX_BOTH_REGDUMP, 1);
 #endif	/* TDFX_REGISTER_DEBUG */
+
+  TDFXDisableSLI(pScrn);
+
+#ifdef	TDFX_REGISTER_DEBUG
+  xf86DrvMsg(pScreen->myNum, X_INFO, "After SLI Disabling\n");
+  TDFXDumpRegisters(pScrn, TDFX_BOTH_REGDUMP, 1);
+#endif	/* TDFX_REGISTER_DEBUG */
+
   return TRUE;
 }

@@ -344,6 +344,21 @@ extern void TDFXSubsequentSolidFillRect(ScrnInfoPtr pScrn, int x, int y,
 					int w, int h);
 
 extern void TDFXSelectBuffer(TDFXPtr pTDFX, int which);
+/*
+ * Functions to read and write HW registers.
+ */
+extern void TDFXWriteChipLongPIO(TDFXPtr pTDFX, int chip, int addr, int val);
+extern int TDFXReadChipLongPIO(TDFXPtr pTDFX, int chip, int addr);
+extern void TDFXSetPIOAccess(TDFXPtr pTDFX);
+extern void TDFXWriteChipLongMMIO(TDFXPtr pTDFX, int chip, int addr, int val);
+extern int TDFXReadChipLongMMIO(TDFXPtr pTDFX, int chip, int addr);
+extern void TDFXWriteLongMMIO(TDFXPtr pTDFX, int addr, int val);
+extern int TDFXReadLongMMIO(TDFXPtr pTDFX, int addr);
+extern void TDFXSetMMIOAccess(TDFXPtr pTDFX);
+extern void TDFXEnableVGAPIO(ScrnInfoPtr pScrn, Bool state);
+extern void TDFXVgaProtect(ScrnInfoPtr pScrn, Bool state);
+extern void TDFXVgaBlankScreen(ScrnInfoPtr pScrn, Bool state);
+extern void TDFXVgaRestoreFonts(ScrnInfoPtr pScrn, vgaRegPtr vgaReg);
 #endif
 
 
