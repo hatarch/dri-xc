@@ -374,37 +374,6 @@ void radeonSwapBuffers( radeonContextPtr rmesa )
    /* Log the performance counters if necessary */
    radeonPerformanceCounters( rmesa );
 #endif
-
-   if ( 0 ) {
-      __DRIscreenPrivate *sPriv = rmesa->driScreen;
-      radeonScreenPtr radeonScreen = rmesa->radeonScreen;
-      GLushort *buf = (GLushort *)(sPriv->pFB + radeonScreen->depthOffset);
-      GLint i, j;
-
-      LOCK_HARDWARE( rmesa );
-
-      radeonWaitForIdleLocked( rmesa );
-
-#define WIDTH	640
-#define HEIGHT	480
-
-      for ( i = HEIGHT-1 ; i >= HEIGHT-64 ; i-- ) {
-	 for ( j = 0 ; j < WIDTH ; j++ ) {
-	    if ( buf[i*WIDTH+j] != 0xffff ) {
-	       fprintf( stderr, "0x%04hx  buf[%03d][%03d]\n",
-			buf[i*WIDTH+j], j, i );
-	    }
-	 }
-      }
-
-      for ( i = HEIGHT-1 ; i >= HEIGHT-64 ; i-- ) {
-	 for ( j = 0 ; j < WIDTH ; j++ ) {
-	    buf[i*WIDTH+j] = 0xffff;
-	 }
-      }
-
-      UNLOCK_HARDWARE( rmesa );
-   }
 }
 
 void radeonPageFlip( radeonContextPtr rmesa )
