@@ -1243,6 +1243,7 @@ static inline unsigned short regr16(volatile unsigned long base_addr, unsigned l
 #define R128_CCE_PACKET3_NEXT_VERTEX_BUNDLE      0xC0002E00
 #       define R128_CCE_PACKET_MASK              0xC0000000
 #       define R128_CCE_PACKET_COUNT_MASK        0x3fff0000
+#	define R128_CCE_PACKET_MAX_DWORDS        (1 << 14)
 #       define R128_CCE_PACKET0_REG_MASK         0x000007ff
 #       define R128_CCE_PACKET1_REG0_MASK        0x000007ff
 #       define R128_CCE_PACKET1_REG1_MASK        0x003ff800
