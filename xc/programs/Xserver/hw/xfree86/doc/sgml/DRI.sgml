@@ -7,11 +7,11 @@
 
   <article>
 
-      <title>DRI Users Guide
+      <title>DRI User Guide
       <author><htmlurl url="http://www.precisioninsight.com/"
                        name="Precision Insight, Inc.">
-      <date>6 March 2000
-
+      <date>20 March 2000
+        
     <ident>
     $XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/DRI.sgml,v 1.3 2000/03/08 05:38:41 dawes Exp $
     </ident>
@@ -25,7 +25,7 @@
           <bf>Copyright &copy; 2000 by Precision Insight, Inc.,
           Cedar Park, Texas.
           All Rights Reserved.</bf>
-        <p>
+<p>
           <bf>Permission is granted to make and distribute verbatim copies 
           of this document provided the copyright notice and this permission
           notice are preserved on all copies.</bf>
@@ -60,9 +60,13 @@
 	software downloads.
       <p>
         This document does not cover compilation or installation of
-        XFree86 4.0;
-        it is assumed that you've already installed a Linux distribution which
-        includes XFree86 4.0.  
+        XFree86 4.0.
+        It is assumed that you've already installed a Linux distribution which
+        includes XFree86 4.0 or that you're an experienced Linux developer
+        who has compiled the DRI for himself.
+        DRI download, compilation and installation instructions can be found
+        at <htmlurl url="http://dri.sourceforge.net/DRIcompile.html"
+           name="http://dri.sourceforge.net/DRIcompile.html">
 
     <sect>Supported Hardware
 <p>
@@ -104,8 +108,13 @@
 <p>
         <itemize>
           <item>XFree86 4.0
-          <item>Linux kernel 2.2.x (later kernels will be supported in
-                the near future, and may be required for some chipsets)
+          <item>Linux kernel 2.2.x.
+            Later kernels will be supported in the near future, and may be
+            required for some chipsets.
+            The DRI modules currently in the 2.3.x kernel tree will not
+            currently work.
+            DRI updates for the 2.3.x kernel series are under development
+            at the time of writing.
         </itemize>
       <p>
         Mesa 3.3 (beta) is included with XFree86 4.0; there is no need to
@@ -121,6 +130,8 @@
 <p>
           Before starting the X server you must install the correct kernel
           module for your hardware.
+          In the future, this should be automatically done by the system.
+          But until then, it must be installed manually.
         <p>
           This can be done by executing the following as root:
         <verb>
@@ -129,7 +140,17 @@
         <p>
           For example, on 3dfx hardware, the kernel module is called tdfx.o
           so you you would type insmod XXX/tdfx.o
-
+        <p>
+          Replace XXX with the location of DRI modules on your system.
+          This may vary between distributions or depend on where you
+          have your DRI build tree if you compiled it yourself.
+        <p>
+          If you compiled the XFree86 source tree yourself, the kernel
+          modules should be in
+          <tt>$BUILDROOT/xc/programs/Xserver/hw/xfree86/os-support/linux/drm/kernel/</tt>.
+          Another place to look is
+          <tt>/lib/modules/</tt><em>kernel-version</em><tt>/misc/</tt> or
+          <tt>/lib/modules/</tt><em>kernel-version</em><tt>/dri/</tt>.
         <p>
           Verify that the kernel module was installed by checking that
           /proc/dri/0 exists. 
@@ -247,6 +268,19 @@
         <p>
           The documentation included with your card should have information
           about maximum screen size when using 3D.
+
+      <sect1>Start-up
+<p>
+          Start your X server in the normal way (typically startx).
+          If the DRM kernel module loaded correctly there will be a
+          message to indicate so:
+        <verb>
+        (0): [DRI] installation complete
+        </verb>
+          When the X server is running, you can use <tt>xdpyinfo</tt> to
+          check that the GLX, SGI-GLX and XFree86-DRI extensions have loaded.
+        <p>
+          Go to the troubleshooting section if this fails.
 
 
     <sect>Using 3D Acceleration
@@ -504,14 +538,13 @@
 
           <item>
             Older Linux OpenGL applications may have been linked against
-            Mesa's GL library and will not automatically use libGL.so.
-            In some cases, making symbolic links from the Mesa GL library
-            to libGL.so.1 will solve the problem:
+            Mesa's GL library and will not automatically use the new libGL.so.
+            In some cases, making symbolic links will solve the problem:
         <verb>
         ln -s libGL.so.1 libMesaGL.so.3
         </verb>
             In other cases, the application will have to be relinked
-            against the new XFree86 libGL.so.
+            against the new libGL.so from XFree86.
             <P>
             It is reported that part of the problem is that running
             <tt/ldconfig/ will silently rewrite symbolic links based
@@ -531,6 +564,42 @@
 
       <sect1>3dfx Voodoo3
 <p>
+        <sect2>Configuration
+<p>
+            Your XF86Config file's device section must specify the
+            <tt>tdfx</tt> device:
+            <verb>
+        Section "Device"
+            Identifier  "Voodoo3"
+            VendorName  "3dfx"
+            Driver      "tdfx"
+        EndSection
+            </verb>
+            The Screen section should then reference the Voodoo3 device:
+            <verb>
+	Section "Screen"
+	    Identifier  "Screen 1"
+	    Device      "Voodoo3"
+	    Monitor     "High Res Monitor"
+	    DefaultDepth 16
+	    Subsection "Display"
+		Depth       16
+		Modes       "1280x1024" "1024x768" "800x600" "640x480"
+		ViewPort    0 0
+	    EndSubsection
+        EndSection
+            </verb>
+          <p>
+            The kernel module for the Voodoo3 is named <tt>tdfx.o</tt> and
+            must be installed with:
+            <verb>
+        insmod tdfx.o
+            </verb>
+          <p>
+	    The DRI 3D driver for the Voodoo3 should be in
+	    <tt>/usr/X11R6/lib/modules/dri/tdfx_dri.so</tt>.
+            This will be automatically loaded by libGL.so.
+
         <sect2>Troubleshooting
 <p>
           <itemize>
@@ -539,6 +608,9 @@
               bit/pixel screen mode.
               Use <tt/xdpyinfo/ to verify that all your visuals are depth 16.
               Edit your XF86Config file if needed.
+            <item>
+              The <tt>/dev/3dfx</tt> device is not used for DRI; it's only for
+              Glide on older 3dfx hardware.
           </itemize>
 
         <sect2>Performance
@@ -561,9 +633,13 @@
               demo, may become sluggish when falling back to software
               rendering to render in that mode.
           </itemize>
+
         <sect2>Known Problems
 <p>
           <itemize>
+            <item>
+              Glide cannot be used directly; only OpenGL-based programs are
+              supported on the Voodoo3.
             <item>
               SSystem has problems because of poorly set near and far
               clipping planes.
@@ -573,10 +649,16 @@
 
       <sect1>Intel i810
 <p>
+          Information to be added in the future.
+
       <sect1>Matrox G400
 <p>
+          Information to be added in the future.
+
       <sect1>ATI Rage 128
 <p>
+          Information to be added in the future.
+
       <sect1>3DLabs Oxygen GMX 2000
 <p>
           The driver for this hardware was experimental and is no longer being
@@ -654,6 +736,9 @@
           <item>Visit the <htmlurl url="http://dri.sourceforge.net"
             name="DRI project on SourceForge.net"> for the latest development
             news about the DRI and 3D drivers.
+          <item>The <htmlurl url="http://dri.sourceforge.net/DRIcompile.html"
+            name="DRI Compilation Guide"> explains how to download, compile
+            and install the DRI for yourself.
         </itemize>
 
       <sect1>Support
@@ -664,9 +749,8 @@
             <htmlurl url="http://sourceforge.net/mail/?group_id=387"
             name="SourceForge"> is a forum for people to discuss DRI problems.
           <item>
-            XXX IHV support?
-          <item>
-            XXX Linux distro support?
+            In the future there may be IHV and Linux vendor support resources
+            for the DRI.
         </itemize>
 
   </article>
