@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/compiler.h,v 3.71 2000/10/20 12:57:25 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/compiler.h,v 3.73 2000/11/06 19:24:05 dawes Exp $ */
 /*
  * Copyright 1990,91 by Thomas Roell, Dinkelscherben, Germany.
  *
@@ -355,6 +355,7 @@ static __inline__ void stw_u(unsigned long r5, unsigned short * r11)
 #endif
 }
 
+/* to flush the I-cache before jumping to code which just got loaded */
 #define PAL_imb 134
 #define istream_mem_barrier() \
 	__asm__ __volatile__("call_pal %0 #imb" : : "i" (PAL_imb) : "memory")
@@ -828,7 +829,7 @@ static __inline__ unsigned long ldw_u(unsigned short * r11)
 #define write_mem_barrier()	/* NOP */
 #endif /* __arm32__ */
 
-#elif (defined(Lynx) || defined(linux)) && defined(__powerpc__)
+#elif (defined(Lynx) || defined(linux) || defined(__OpenBSD__)) && defined(__powerpc__)
 
 #ifndef MAP_FAILED
 #define MAP_FAILED ((void *)-1)
@@ -847,7 +848,7 @@ xf86ReadMmio8(void *base, const unsigned long offset)
                         "eieio"
                         : "=r" (val)
                         : "b" (base), "r" (offset),
-                        "m" (*(volatile unsigned char *)(base+offset)));
+                        "m" (*((volatile unsigned char *)base+offset)));
         return(val);
 }
 
@@ -860,7 +861,7 @@ xf86ReadMmio16Be(void *base, const unsigned long offset)
                         "eieio"
                         : "=r" (val)
                         : "b" (base), "r" (offset),
-                        "m" (*(volatile unsigned char *)(base+offset)));
+                        "m" (*((volatile unsigned char *)base+offset)));
         return(val);
 }
 
@@ -873,7 +874,7 @@ xf86ReadMmio16Le(void *base, const unsigned long offset)
                         "eieio"
                         : "=r" (val)
                         : "b" (base), "r" (offset),
-                        "m" (*(volatile unsigned char *)(base+offset)));
+                        "m" (*((volatile unsigned char *)base+offset)));
         return(val);
 }
 
@@ -886,7 +887,7 @@ xf86ReadMmio32Be(void *base, const unsigned long offset)
                         "eieio"
                         : "=r" (val)
                         : "b" (base), "r" (offset),
-                        "m" (*(volatile unsigned char *)(base+offset)));
+                        "m" (*((volatile unsigned char *)base+offset)));
         return(val);
 }
 
@@ -899,7 +900,7 @@ xf86ReadMmio32Le(void *base, const unsigned long offset)
                         "eieio"
                         : "=r" (val)
                         : "b" (base), "r" (offset),
-                        "m" (*(volatile unsigned char *)(base+offset)));
+                        "m" (*((volatile unsigned char *)base+offset)));
         return(val);
 }
 
@@ -909,7 +910,7 @@ xf86WriteMmioNB8(void *base, const unsigned long offset,
 {
         __asm__ __volatile__(
                         "stbx %1,%2,%3\n\t"
-                        : "=m" (*(volatile unsigned char *)(base+offset))
+                        : "=m" (*((volatile unsigned char *)base+offset))
                         : "r" (val), "b" (base), "r" (offset));
 }
 
@@ -919,7 +920,7 @@ xf86WriteMmioNB16Le(void *base, const unsigned long offset,
 {
         __asm__ __volatile__(
                         "sthbrx %1,%2,%3\n\t"
-                        : "=m" (*(volatile unsigned char *)(base+offset))
+                        : "=m" (*((volatile unsigned char *)base+offset))
                         : "r" (val), "b" (base), "r" (offset));
 }
 
@@ -929,7 +930,7 @@ xf86WriteMmioNB16Be(void *base, const unsigned long offset,
 {
         __asm__ __volatile__(
                         "sthx %1,%2,%3\n\t"
-                        : "=m" (*(volatile unsigned char *)(base+offset))
+                        : "=m" (*((volatile unsigned char *)base+offset))
                         : "r" (val), "b" (base), "r" (offset));
 }
 
@@ -939,7 +940,7 @@ xf86WriteMmioNB32Le(void *base, const unsigned long offset,
 {
         __asm__ __volatile__(
                         "stwbrx %1,%2,%3\n\t"
-                        : "=m" (*(volatile unsigned char *)(base+offset))
+                        : "=m" (*((volatile unsigned char *)base+offset))
                         : "r" (val), "b" (base), "r" (offset));
 }
 
@@ -949,7 +950,7 @@ xf86WriteMmioNB32Be(void *base, const unsigned long offset,
 {
         __asm__ __volatile__(
                         "stwx %1,%2,%3\n\t"
-                        : "=m" (*(volatile unsigned char *)(base+offset))
+                        : "=m" (*((volatile unsigned char *)base+offset))
                         : "r" (val), "b" (base), "r" (offset));
 }
 

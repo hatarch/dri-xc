@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Io.c,v 3.40 2000/08/10 17:40:34 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Io.c,v 3.41 2000/11/06 19:24:06 dawes Exp $ */
 /*
  * Copyright 1990,91 by Thomas Roell, Dinkelscherben, Germany.
  *
@@ -411,3 +411,36 @@ GetTimeInMillis()
 }
 #endif /* !AMOEBA && !(sun || SVR4) && !MINIX */
 
+#ifdef WSCONS_SUPPORT
+
+#define NUMEVENTS 64
+
+static void
+wsconssig(fd, closure)
+    int fd;
+    void *closure;
+{
+    static struct wscons_event events[NUMEVENTS];
+    int n, i;
+
+    n = read(fd, events, sizeof events);
+    if (n <= 0)
+	return;
+    n /= sizeof(struct wscons_event);
+    for (i = 0; i < n; i++)
+	xf86PostWSKbdEvent(&events[i]);
+}
+
+int
+xf86WSKbdProc(pKeyboard, what)
+   DeviceIntPtr pKeyboard;	/* Keyboard to manipulate */
+   int what;			/* What to do to it */
+{
+    switch (what) {
+    case DEVICE_INIT:
+	xf86FlushInput(xf86Info.kbdFd);
+	xf86InstallSIGIOHandler(xf86Info.kbdFd, wsconssig, pKeyboard);
+    }
+    return xf86KbdProc(pKeyboard, what);
+}
+#endif /* WSCONS_SUPPORT */

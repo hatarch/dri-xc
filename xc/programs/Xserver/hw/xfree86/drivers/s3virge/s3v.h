@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3virge/s3v.h,v 1.23 2000/10/23 12:10:15 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3virge/s3v.h,v 1.24 2000/11/02 16:29:12 anderson Exp $ */
 
 /*
 Copyright (C) 1994-1999 The XFree86 Project, Inc.  All Rights Reserved.
@@ -80,11 +80,9 @@ in this Software without prior written authorization from the XFree86 Project.
 
 #include "vbe.h"
 
-#ifdef XvExtension
 #include "xf86xv.h"
 #include "Xv.h"
 #include "fourcc.h"
-#endif
 
 #ifndef _S3V_VGAHWMMIO_H
 #define _S3V_VGAHWMMIO_H
