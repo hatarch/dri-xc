@@ -35,7 +35,7 @@
  * the case where the cliptest passes.  This isn't essential,
  * and an asm implementation needn't replicate that behaviour.
  */
-static GLvector4f * TAG(cliptest_points4)( GLvector4f *clip_vec, 
+static GLvector4f * _XFORMAPI TAG(cliptest_points4)( GLvector4f *clip_vec, 
 					   GLvector4f *proj_vec, 
 					   GLubyte clipMask[],
 					   GLubyte *orMask, 
@@ -100,7 +100,7 @@ static GLvector4f * TAG(cliptest_points4)( GLvector4f *clip_vec,
    return proj_vec;
 }
 
-static GLvector4f * TAG(cliptest_points3)( GLvector4f *clip_vec, 
+static GLvector4f * _XFORMAPI TAG(cliptest_points3)( GLvector4f *clip_vec, 
 					   GLvector4f *proj_vec, 
 					   GLubyte clipMask[],
 					   GLubyte *orMask, 
@@ -134,7 +134,7 @@ static GLvector4f * TAG(cliptest_points3)( GLvector4f *clip_vec,
    return clip_vec;
 }
 
-static GLvector4f * TAG(cliptest_points2)( GLvector4f *clip_vec, 
+static GLvector4f * _XFORMAPI TAG(cliptest_points2)( GLvector4f *clip_vec, 
 					   GLvector4f *proj_vec, 
 					   GLubyte clipMask[],
 					   GLubyte *orMask, 
