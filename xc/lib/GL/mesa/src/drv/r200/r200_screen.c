@@ -67,8 +67,6 @@ r200CreateScreen( __DRIscreenPrivate *sPriv )
    r200ScreenPtr r200Screen;
    RADEONDRIPtr r200DRIPriv = (RADEONDRIPtr)sPriv->pDevPriv;
 
-   fprintf(stderr, "%s\n", __FUNCTION__);
-
    /* Check the DRI version */
    {
       int major, minor, patch;
