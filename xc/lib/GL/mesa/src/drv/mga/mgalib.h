@@ -179,7 +179,7 @@ struct mga_context_t {
    GLushort      MonoColor;
    GLushort      ClearColor;
    GLuint        poly_stipple;
-
+   GLfloat       depth_scale;
    
    /* Dma buffers
     */
@@ -294,18 +294,14 @@ extern int MGA_DEBUG;
 #define DEBUG_VERBOSE_IOCTL  0x10
 #define DEBUG_VERBOSE_2D     0x20
 
-static __inline__ mgaUI32 mgaPackColor(mgaUI32 format,
+static __inline__ mgaUI32 mgaPackColor(mgaUI32 cpp,
 				       mgaUI8 r, mgaUI8 g, 
 				       mgaUI8 b, mgaUI8 a)
 {
-  switch (format & MGA_PF_MASK) {
-  case MGA_PF_555:
-    return MGAPACKCOLOR555(r,g,b,a);
-  case MGA_PF_565:
+  switch (cpp) {
+  case 2:
     return MGAPACKCOLOR565(r,g,b);
-  case MGA_PF_888:
-    return MGAPACKCOLOR888(r,g,b);
-  case MGA_PF_8888:
+  case 4:
     return MGAPACKCOLOR8888(r,g,b,a);
   default:
     return 0;

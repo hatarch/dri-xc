@@ -2,7 +2,6 @@
 
 #include <stdio.h>
 
-
 #include "types.h"
 #include "pb.h"
 #include "dd.h"
@@ -18,6 +17,8 @@
 #include "mgaregs.h"
 #include "mgabuffers.h"
 
+/* Some outstanding problems with accelerating logic ops...
+ */
 #if defined(ACCEL_ROP)
 static GLuint mgarop_NoBLK[16] = {
    DC_atype_rpl  | 0x00000000, DC_atype_rstr | 0x00080000, 
@@ -271,13 +272,13 @@ static void mgaUpdateAlphaMode(GLcontext *ctx)
       case GL_ONE_MINUS_SRC_ALPHA:
 	 a |= AC_src_om_src_alpha; break;
       case GL_DST_ALPHA:
-	 if (mgaScreen->Attrib & MGA_PF_HASALPHA)
+	 if (mgaScreen->cpp == 4)
 	    a |= AC_src_dst_alpha;
 	 else
 	    a |= AC_src_one;
 	 break;
       case GL_ONE_MINUS_DST_ALPHA:
-	 if (mgaScreen->Attrib & MGA_PF_HASALPHA)
+	 if (mgaScreen->cpp == 4)
 	    a |= AC_src_om_dst_alpha; 
 	 else 
 	    a |= AC_src_zero;
@@ -303,13 +304,13 @@ static void mgaUpdateAlphaMode(GLcontext *ctx)
       case GL_ONE_MINUS_SRC_COLOR:
 	 a |= AC_dst_om_src_color; break;
       case GL_DST_ALPHA:
-	 if (mgaScreen->Attrib & MGA_PF_HASALPHA)
+	 if (mgaScreen->cpp == 4)
 	    a |= AC_dst_dst_alpha;
 	 else
 	    a |= AC_dst_one;
 	 break;
       case GL_ONE_MINUS_DST_ALPHA:
-	 if (mgaScreen->Attrib & MGA_PF_HASALPHA)
+	 if (mgaScreen->cpp == 4)
 	    a |= AC_dst_om_dst_alpha;
 	 else
 	    a |= AC_dst_zero;
@@ -395,8 +396,7 @@ static void mgaDDSetColor(GLcontext *ctx,
 {
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
 
-   mmesa->MonoColor = mgaPackColor( mmesa->mgaScreen->Attrib,
-				      r, g, b, a );
+   mmesa->MonoColor = mgaPackColor( mmesa->mgaScreen->cpp, r, g, b, a );
 }
 
 
@@ -406,8 +406,7 @@ static void mgaDDClearColor(GLcontext *ctx,
 {
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
 
-   mmesa->ClearColor = mgaPackColor( mmesa->mgaScreen->Attrib,
-				      r, g, b, a );
+   mmesa->ClearColor = mgaPackColor( mmesa->mgaScreen->cpp, r, g, b, a );
 }
 
 
@@ -466,19 +465,14 @@ static GLboolean mgaDDColorMask(GLcontext *ctx,
    mgaScreenPrivate *mgaScreen = mmesa->mgaScreen;	
 
 
-   GLuint mask = mgaPackColor(mgaScreen->Attrib,
+   GLuint mask = mgaPackColor(mgaScreen->cpp,
 			      ctx->Color.ColorMask[RCOMP],
 			      ctx->Color.ColorMask[GCOMP],
 			      ctx->Color.ColorMask[BCOMP],
 			      ctx->Color.ColorMask[ACOMP]);
   
-   switch (mgaScreen->Attrib & MGA_PF_MASK)
-   {
-   case MGA_PF_555:
-   case MGA_PF_565:
+   if (mgaScreen->cpp == 2)
       mask = mask | (mask << 16);
-      break;
-   }
 
    if (mmesa->Setup[MGA_CTXREG_PLNWT] != mask) {
       FLUSH_BATCH( MGA_CONTEXT(ctx) );
@@ -854,16 +848,37 @@ void mgaInitState( mgaContextPtr mmesa )
       mmesa->Setup[MGA_CTXREG_DSTORG] = mgaScreen->frontOffset;
    }
 
-/*     mmesa->Setup[MGA_CTXREG_MACCESS] = mgaScreen->mAccess; */
-/*     mmesa->Setup[MGA_CTXREG_DWGCTL] = ( DC_clipdis_disable |  */
-/*  				       (0xC << DC_bop_SHIFT) | */
-/*  				       DC_shftzero_enable |  */
-/*  				       DC_zmode_nozcmp |  */
-/*  				       DC_atype_zi ); */
+   if (mgaScreen->cpp == 2) 
+      mmesa->Setup[MGA_CTXREG_MACCESS] = (MA_pwidth_16 |
+					  MA_zwidth_16 |
+					  MA_memreset_disable |
+					  MA_fogen_disable |
+					  MA_tlutload_disable |
+					  MA_nodither_disable |
+					  MA_dit555_disable);
+   else
+      mmesa->Setup[MGA_CTXREG_MACCESS] = (MA_pwidth_32 |
+					  MA_zwidth_32 | /* stencil? */
+					  MA_memreset_disable |
+					  MA_fogen_disable |
+					  MA_tlutload_disable |
+					  MA_nodither_enable |
+					  MA_dit555_disable);
 
-
-   mmesa->Setup[MGA_CTXREG_MACCESS] = 0x1;
-   mmesa->Setup[MGA_CTXREG_DWGCTL] = 0xc4074;
+   mmesa->Setup[MGA_CTXREG_DWGCTL] = (DC_opcod_trap |
+				      DC_atype_i |
+				      DC_linear_xy |
+				      DC_zmode_nozcmp |
+				      DC_solid_disable |
+				      DC_arzero_disable |
+				      DC_sgnzero_disable |
+				      DC_shftzero_enable |
+				      (0xC << DC_bop_SHIFT) |
+				      (0x0 << DC_trans_SHIFT) |
+				      DC_bltmod_bmonolef |
+				      DC_pattern_disable |
+				      DC_transc_disable |
+				      DC_clipdis_disable);
 
 
    mmesa->Setup[MGA_CTXREG_PLNWT] = ~0;

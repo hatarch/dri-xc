@@ -214,7 +214,6 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
 	   mgaScreen->backPitch);
    */
 
-   mgaScreen->Attrib = MGA_PF_565;
    mgaScreen->bufs = drmMapBufs(sPriv->fd);
    if (!mgaScreen->bufs) {
       /*drmUnmap(mgaScreen->agp_tex.map, mgaScreen->agp_tex.size);*/
@@ -333,6 +332,13 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
 	 ctx->Const.MaxTextureSize = 1<<10;
       }      
    }
+
+   if (mgaScreen->cpp == 2) 
+      mmesa->depth_scale = 1.0/(GLdouble)0xffff;
+   else
+      mmesa->depth_scale = 1.0/(GLdouble)0xffffffff;
+
+
 
    mmesa->renderindex = -1;		/* impossible value */
    mmesa->new_state = ~0;

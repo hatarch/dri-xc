@@ -3,7 +3,7 @@ static __inline void TAG(triangle)(GLcontext *ctx,
 				   GLuint e0, GLuint e1, GLuint e2,
 				   GLuint pv)
 {
-   mgaContextPtr        mgactx   = MGA_CONTEXT(ctx);
+   mgaContextPtr        mmesa   = MGA_CONTEXT(ctx);
    struct vertex_buffer *VB        = ctx->VB;
    mgaVertexPtr         mgaverts = MGA_DRIVER_DATA(VB)->verts;
    mgaVertex     *v[3];
@@ -53,7 +53,7 @@ static __inline void TAG(triangle)(GLcontext *ctx,
 
 #if (IND & MGA_OFFSET_BIT)
       {
-	 offset = ctx->Polygon.OffsetUnits * 1.0/0x10000;
+	 offset = ctx->Polygon.OffsetUnits * mmesa->depth_scale;
 	 z[0] = v[0]->v.z;
 	 z[1] = v[1]->v.z;
 	 z[2] = v[2]->v.z;
@@ -84,7 +84,7 @@ static __inline void TAG(triangle)(GLcontext *ctx,
    }
 #endif
 
-   mga_draw_triangle( mgactx, v[0], v[1], v[2] );
+   mga_draw_triangle( mmesa, v[0], v[1], v[2] );
 
 #if (IND & MGA_OFFSET_BIT)
    v[0]->v.z = z[0];
@@ -141,7 +141,7 @@ static void TAG(line)( GLcontext *ctx, GLuint v0, GLuint v1, GLuint pv )
    }
 
    if (IND & MGA_OFFSET_BIT) {
-      GLfloat offset = ctx->LineZoffset * (1.0 / 0x10000); 
+      GLfloat offset = ctx->LineZoffset * mmesa->depth_scale; 
       z0 = vert0->v.z;
       z1 = vert1->v.z;
       vert0->v.z += offset;
@@ -179,7 +179,7 @@ static void TAG(points)( GLcontext *ctx, GLuint first, GLuint last )
 	       MGA_COLOR((char *)&tmp0.v.color, vbcolor[i]);
 	    }
 	    if (IND & MGA_OFFSET_BIT) {
-	       GLfloat offset = ctx->PointZoffset * (1.0 / 0x10000);
+	       GLfloat offset = ctx->PointZoffset * mmesa->depth_scale;
 	       tmp0.v.z += offset;
 	    }
 	    mga_draw_point( mmesa, &tmp0, sz );

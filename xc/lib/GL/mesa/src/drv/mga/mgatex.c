@@ -1135,9 +1135,7 @@ void mgaTexEnv( GLcontext *ctx, GLenum target,
 		c[2] = fc[2];
 		c[3] = fc[3];
 
-		/* No alpha at 16bpp?
-		 */
-		col = mgaPackColor( mmesa->mgaScreen->Attrib,
+		col = mgaPackColor( mmesa->mgaScreen->cpp,
 				    c[0], c[1], c[2], c[3] );
 
   		mmesa->envcolor = (c[3]<<24) | (c[0]<<16) | (c[1]<<8) | (c[2]); 

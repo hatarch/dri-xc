@@ -19,7 +19,8 @@
 #include "drm.h"
 #include <sys/ioctl.h>
 
-#define DEPTH_SCALE 65535.0F
+#define DEPTH_SCALE_16 ((GLfloat)0xffff)
+#define DEPTH_SCALE_32 ((GLfloat)0xffffffff) 
 
 static void mga_iload_dma_ioctl(mgaContextPtr mmesa,
 				unsigned long dest, 
@@ -163,7 +164,12 @@ GLbitfield mgaClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
    clear.flags = 0;
    clear.clear_color = mmesa->ClearColor;
-   clear.clear_depth = (mgaUI32) (ctx->Depth.Clear * DEPTH_SCALE);
+
+   if (mmesa->mgaScreen->cpp == 2)
+      clear.clear_depth = ctx->Depth.Clear * (GLdouble)0xffff;
+   else {
+      clear.clear_depth = ctx->Depth.Clear * (GLdouble)0xffffffff;
+   }
 
    FLUSH_BATCH( mmesa );
 	
