@@ -38,6 +38,9 @@
 
 #include "swrast/swrast.h"
 
+#define MACH64_TIMEOUT        2048
+
+
 /* =============================================================
  * Hardware vertex buffer handling
  */
@@ -46,18 +49,162 @@
  */
 drmBufPtr mach64GetBufferLocked( mach64ContextPtr mmesa )
 {
-   return NULL;
+   int fd = mmesa->mach64Screen->driScreen->fd;
+   int index = 0;
+   int size = 0;
+   drmDMAReq dma;
+   drmBufPtr buf = NULL;
+   int to = 0;
+   int ret;
+
+   dma.context = mmesa->hHWContext;
+   dma.send_count = 0;
+   dma.send_list = NULL;
+   dma.send_sizes = NULL;
+   dma.flags = 0;
+   dma.request_count = 1;
+   dma.request_size = MACH64_BUFFER_SIZE;
+   dma.request_list = &index;
+   dma.request_sizes = &size;
+   dma.granted_count = 0;
+
+   while ( !buf && ( to++ < MACH64_TIMEOUT ) ) {
+      ret = drmDMA( fd, &dma );
+
+      if ( ret == 0 ) {
+	 buf = &mmesa->mach64Screen->buffers->list[index];
+	 buf->used = 0;
+	 return buf;
+      }
+   }
+
+   if ( !buf ) {
+      drmMach64EngineReset( fd );
+      UNLOCK_HARDWARE( mmesa );
+      fprintf( stderr, "Error: Could not get new VB... exiting\n" );
+      exit( -1 );
+   }
+
+   return buf;
 }
 
+#if 0
 void mach64FlushVerticesLocked( mach64ContextPtr mmesa )
 {
-   /* HACK: Emit it all now...
+   if( mmesa->vert_buf && mmesa->vert_buf->address ) {
+      CARD32 * p = mmesa->vert_buf->address;
+      unsigned used = mmesa->vert_buf->used >> 2;
+      
+      /* HACK!!!  This is evil shit...
+       */
+      if ( mmesa->dirty ) {
+	 mach64EmitHwStateLocked( mmesa );
+      }
+      if ( mmesa->sarea->dirty ) {
+	 mach64UploadHwStateLocked( mmesa );
+      }
+
+      while(used)
+      {
+	 unsigned reg, count;
+
+	 reg = *p & 0xffff;
+	 count = (*p >> 16) + 1;
+
+	 p++;
+	 used--;
+	 
+	 while(count && used)
+	 {
+	    unsigned data;
+
+	    data = *p;
+
+	    MACH64_WRITE( reg, data );
+	    
+	    p++;
+	    used--;
+	    count--;
+	 }
+      }
+   }
+}
+#else
+void mach64FlushVerticesLocked( mach64ContextPtr mmesa )
+{
+   XF86DRIClipRectPtr pbox = mmesa->pClipRects;
+   int nbox = mmesa->numClipRects;
+   drmBufPtr buffer = mmesa->vert_buf;
+   int count = mmesa->num_verts;
+   int prim = mmesa->hw_primitive;
+   int fd = mmesa->driScreen->fd;
+   int i;
+
+   mmesa->num_verts = 0;
+   mmesa->vert_buf = NULL;
+
+   if ( !buffer )
+      return;
+
+#if 0
+   if ( mmesa->dirty & ~MACH64_UPLOAD_CLIPRECTS )
+      mach64EmitHwStateLocked( mmesa );
+
+   if ( !nbox )
+      count = 0;
+
+   if ( nbox >= MACH64_NR_SAREA_CLIPRECTS )
+      mmesa->dirty |= MACH64_UPLOAD_CLIPRECTS;
+
+   if ( !count || !(mmesa->dirty & MACH64_UPLOAD_CLIPRECTS) )
+   {
+      if ( nbox < 3 ) {
+	 mmesa->sarea->nbox = 0;
+      } else {
+	 mmesa->sarea->nbox = nbox;
+      }
+
+      drmMach64FlushVertexBuffer( fd, prim, buffer->idx, count, 1 );
+   }
+   else
+   {
+      for ( i = 0 ; i < nbox ; ) {
+	 int nr = MIN2( i + MACH64_NR_SAREA_CLIPRECTS, nbox );
+	 XF86DRIClipRectPtr b = mmesa->sarea->boxes;
+	 int discard = 0;
+
+	 mmesa->sarea->nbox = nr - i;
+	 for ( ; i < nr ; i++ ) {
+	    *b++ = pbox[i];
+	 }
+
+	 /* Finished with the buffer?
+	  */
+	 if ( nr == nbox ) {
+	    discard = 1;
+	 }
+
+	 mmesa->sarea->dirty |= MACH64_UPLOAD_CLIPRECTS;
+	 drmMach64FlushVertexBuffer( fd, prim, buffer->idx, count, discard );
+      }
+   }
+#else
+   fprintf(stderr, "idx = %u, offset=0x%08x, used=%u\n", buffer->idx, buffer->address, buffer->used );
+   /* HACK!!!  This is evil shit...
     */
    if ( mmesa->dirty ) {
       mach64EmitHwStateLocked( mmesa );
    }
-}
+   if ( mmesa->sarea->dirty ) {
+      mach64UploadHwStateLocked( mmesa );
+   }
 
+   drmMach64FlushVertexBuffer( fd, prim, buffer->idx, buffer->used, 1 );
+#endif
+
+   mmesa->dirty &= ~MACH64_UPLOAD_CLIPRECTS;
+}
+#endif
 
 /* ================================================================
  * Texture uploads

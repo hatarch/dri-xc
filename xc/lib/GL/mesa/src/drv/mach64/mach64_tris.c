@@ -98,25 +98,7 @@ do {									\
 } while (0)
 #endif
 
-#if defined(MACH64_USE_DMA)
-static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
-				     mach64VertexPtr v0,
-				     mach64VertexPtr v1,
-				     mach64VertexPtr v2,
-				     mach64VertexPtr v3 )
-{
-   GLuint vertsize = mmesa->vertex_size;
-   GLuint *vb = (GLuint *)mach64AllocDmaLow( mmesa, 4 * vertsize * 4 );
-   GLuint j;
-
-   mmesa->num_verts += 4;
-   COPY_DWORDS( j, vb, vertsize, v0 );
-   COPY_DWORDS( j, vb, vertsize, v1 );
-   COPY_DWORDS( j, vb, vertsize, v3 );
-   COPY_DWORDS( j, vb, vertsize, v2 );
-}
-#else
-static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
+/*static __inline*/ void mach64_draw_quad( mach64ContextPtr mmesa,
 				       mach64VertexPtr v0,
 				       mach64VertexPtr v1,
 				       mach64VertexPtr v2,
@@ -126,6 +108,15 @@ static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
    GLint coloridx;
    GLfloat ooa;
    GLint xx[3], yy[3]; /* 2 fractional bits for hardware */
+   unsigned vbsiz = 
+	 ((
+	    (vertsize > 6 ? 2 : 0) +
+	    (vertsize > 4 ? 2 : 0) +
+	    3 +
+	    (mmesa->multitex ? 3 : 0)
+	 ) * 4 + 2)*2;
+   CARD32 *vb;
+   unsigned vbidx = 0;
 
    if ( MACH64_DEBUG & DEBUG_VERBOSE_PRIMS ) {
       fprintf(stderr, "%s:\n", __FUNCTION__);
@@ -157,77 +148,68 @@ static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
 	 fprintf(stderr,"Quad culled\n");
       return;
    }
-
+   
+   vb = (CARD32 *)mach64AllocDmaLow( mmesa, vbsiz * 4 );
+   
    ooa = 1.0 / ooa;
-
-   LOCK_HARDWARE( mmesa );
-
-   /* HACK!!!  This is more evil shit...
-    */
-   if ( mmesa->dirty ) {
-      mach64EmitHwStateLocked( mmesa );
-   }
-   if ( mmesa->sarea->dirty ) {
-      mach64UploadHwStateLocked( mmesa );
-   }
 
    coloridx = (vertsize > 4) ? 4: 3;
 
    if (vertsize > 6) {
-      MACH64_WRITE( MACH64_VERTEX_1_S, v0->ui[6] );
-      MACH64_WRITE( MACH64_VERTEX_1_T, v0->ui[7] );
+      vb[vbidx++] = MACH64_VERTEX_1_S; vb[vbidx++] = v0->ui[6];
+      vb[vbidx++] = MACH64_VERTEX_1_T; vb[vbidx++] = v0->ui[7];
    }
    if (vertsize > 4) {
-      MACH64_WRITE( MACH64_VERTEX_1_W, v0->ui[3] );
-      MACH64_WRITE( MACH64_VERTEX_1_SPEC_ARGB, v0->ui[5] );
+      vb[vbidx++] = MACH64_VERTEX_1_W; vb[vbidx++] = v0->ui[3];
+      vb[vbidx++] = MACH64_VERTEX_1_SPEC_ARGB; vb[vbidx++] = v0->ui[5];
    }
-   MACH64_WRITE( MACH64_VERTEX_1_Z, ((GLint)(v0->v.z) << 15) );
-   MACH64_WRITE( MACH64_VERTEX_1_ARGB, v0->ui[coloridx] );
-   MACH64_WRITE( MACH64_VERTEX_1_X_Y, (xx[0] << 16) | (yy[0] & 0xffff) );
+   vb[vbidx++] = MACH64_VERTEX_1_Z; vb[vbidx++] = ((GLint)(v0->v.z) << 15);
+   vb[vbidx++] = MACH64_VERTEX_1_ARGB; vb[vbidx++] = v0->ui[coloridx];
+   vb[vbidx++] = MACH64_VERTEX_1_X_Y; vb[vbidx++] = (xx[0] << 16) | (yy[0] & 0xffff);
 
    if (mmesa->multitex) {
-      MACH64_WRITE( MACH64_VERTEX_1_SECONDARY_S, v0->ui[8] );
-      MACH64_WRITE( MACH64_VERTEX_1_SECONDARY_T, v0->ui[9] );
-      MACH64_WRITE( MACH64_VERTEX_1_SECONDARY_W, v0->ui[3] );
+      vb[vbidx++] = MACH64_VERTEX_1_SECONDARY_S; vb[vbidx++] = v0->ui[8];
+      vb[vbidx++] = MACH64_VERTEX_1_SECONDARY_T; vb[vbidx++] = v0->ui[9];
+      vb[vbidx++] = MACH64_VERTEX_1_SECONDARY_W; vb[vbidx++] = v0->ui[3];
    }
 
    if (vertsize > 6) {
-      MACH64_WRITE( MACH64_VERTEX_2_S, v1->ui[6] );
-      MACH64_WRITE( MACH64_VERTEX_2_T, v1->ui[7] );
+      vb[vbidx++] = MACH64_VERTEX_2_S; vb[vbidx++] = v1->ui[6];
+      vb[vbidx++] = MACH64_VERTEX_2_T; vb[vbidx++] = v1->ui[7];
    }
    if (vertsize > 4) {
-      MACH64_WRITE( MACH64_VERTEX_2_W, v1->ui[3] );
-      MACH64_WRITE( MACH64_VERTEX_2_SPEC_ARGB, v1->ui[5] );
+      vb[vbidx++] = MACH64_VERTEX_2_W; vb[vbidx++] = v1->ui[3];
+      vb[vbidx++] = MACH64_VERTEX_2_SPEC_ARGB; vb[vbidx++] = v1->ui[5];
    }
-   MACH64_WRITE( MACH64_VERTEX_2_Z, ((GLint)(v1->v.z) << 15) );
-   MACH64_WRITE( MACH64_VERTEX_2_ARGB, v1->ui[coloridx] );
-   MACH64_WRITE( MACH64_VERTEX_2_X_Y, (xx[1] << 16) | (yy[1] & 0xffff) );
+   vb[vbidx++] = MACH64_VERTEX_2_Z; vb[vbidx++] = ((GLint)(v1->v.z) << 15);
+   vb[vbidx++] = MACH64_VERTEX_2_ARGB; vb[vbidx++] = v1->ui[coloridx];
+   vb[vbidx++] = MACH64_VERTEX_2_X_Y; vb[vbidx++] = (xx[1] << 16) | (yy[1] & 0xffff);
 
    if (mmesa->multitex) {
-      MACH64_WRITE( MACH64_VERTEX_2_SECONDARY_S, v1->ui[8] );
-      MACH64_WRITE( MACH64_VERTEX_2_SECONDARY_T, v1->ui[9] );
-      MACH64_WRITE( MACH64_VERTEX_2_SECONDARY_W, v1->ui[3] );
+      vb[vbidx++] = MACH64_VERTEX_2_SECONDARY_S; vb[vbidx++] = v1->ui[8];
+      vb[vbidx++] = MACH64_VERTEX_2_SECONDARY_T; vb[vbidx++] = v1->ui[9];
+      vb[vbidx++] = MACH64_VERTEX_2_SECONDARY_W; vb[vbidx++] = v1->ui[3];
    }
 
    if (vertsize > 6) {
-      MACH64_WRITE( MACH64_VERTEX_3_S, v3->ui[6] );
-      MACH64_WRITE( MACH64_VERTEX_3_T, v3->ui[7] );
+      vb[vbidx++] = MACH64_VERTEX_3_S; vb[vbidx++] = v3->ui[6];
+      vb[vbidx++] = MACH64_VERTEX_3_T; vb[vbidx++] = v3->ui[7];
    }
    if (vertsize > 4) {
-      MACH64_WRITE( MACH64_VERTEX_3_W, v3->ui[3] );
-      MACH64_WRITE( MACH64_VERTEX_3_SPEC_ARGB, v3->ui[5] );
+      vb[vbidx++] = MACH64_VERTEX_3_W; vb[vbidx++] = v3->ui[3];
+      vb[vbidx++] = MACH64_VERTEX_3_SPEC_ARGB; vb[vbidx++] = v3->ui[5];
    }
-   MACH64_WRITE( MACH64_VERTEX_3_Z, ((GLint)(v3->v.z) << 15) );
-   MACH64_WRITE( MACH64_VERTEX_3_ARGB, v3->ui[coloridx] );
-   MACH64_WRITE( MACH64_VERTEX_3_X_Y, (xx[2] << 16) | (yy[2] & 0xffff) );
+   vb[vbidx++] = MACH64_VERTEX_3_Z; vb[vbidx++] = ((GLint)(v3->v.z) << 15);
+   vb[vbidx++] = MACH64_VERTEX_3_ARGB; vb[vbidx++] = v3->ui[coloridx];
+   vb[vbidx++] = MACH64_VERTEX_3_X_Y; vb[vbidx++] = (xx[2] << 16) | (yy[2] & 0xffff);
 
    if (mmesa->multitex) {
-      MACH64_WRITE( MACH64_VERTEX_3_SECONDARY_S, v3->ui[8] );
-      MACH64_WRITE( MACH64_VERTEX_3_SECONDARY_T, v3->ui[9] );
-      MACH64_WRITE( MACH64_VERTEX_3_SECONDARY_W, v3->ui[3] );
+      vb[vbidx++] = MACH64_VERTEX_3_SECONDARY_S; vb[vbidx++] = v3->ui[8];
+      vb[vbidx++] = MACH64_VERTEX_3_SECONDARY_T; vb[vbidx++] = v3->ui[9];
+      vb[vbidx++] = MACH64_VERTEX_3_SECONDARY_W; vb[vbidx++] = v3->ui[3];
    }
 
-   MACH64_WRITE( MACH64_ONE_OVER_AREA_UC, *(GLuint *)&ooa );
+   vb[vbidx++] = MACH64_ONE_OVER_AREA_UC; vb[vbidx++] = *(GLuint *)&ooa;
 
    xx[0] = (GLint)(v2->v.x * 4);
    yy[0] = (GLint)(v2->v.y * 4);
@@ -237,28 +219,26 @@ static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
    ooa = 1.0 / ooa;
 
    if (vertsize > 6) {
-      MACH64_WRITE( MACH64_VERTEX_1_S, v2->ui[6] );
-      MACH64_WRITE( MACH64_VERTEX_1_T, v2->ui[7] );
+      vb[vbidx++] = MACH64_VERTEX_1_S; vb[vbidx++] = v2->ui[6];
+      vb[vbidx++] = MACH64_VERTEX_1_T; vb[vbidx++] = v2->ui[7];
    }
    if (vertsize > 4) {
-      MACH64_WRITE( MACH64_VERTEX_1_W, v2->ui[3] );
-      MACH64_WRITE( MACH64_VERTEX_1_SPEC_ARGB, v2->ui[5] );
+      vb[vbidx++] = MACH64_VERTEX_1_W; vb[vbidx++] = v2->ui[3];
+      vb[vbidx++] = MACH64_VERTEX_1_SPEC_ARGB; vb[vbidx++] = v2->ui[5];
    }
-   MACH64_WRITE( MACH64_VERTEX_1_Z, ((GLint)(v2->v.z) << 15) );
-   MACH64_WRITE( MACH64_VERTEX_1_ARGB, v2->ui[coloridx] );
-   MACH64_WRITE( MACH64_VERTEX_1_X_Y, (xx[0] << 16) | (yy[0] & 0xffff) );
+   vb[vbidx++] = MACH64_VERTEX_1_Z; vb[vbidx++] = ((GLint)(v2->v.z) << 15);
+   vb[vbidx++] = MACH64_VERTEX_1_ARGB; vb[vbidx++] = v2->ui[coloridx];
+   vb[vbidx++] = MACH64_VERTEX_1_X_Y; vb[vbidx++] = (xx[0] << 16) | (yy[0] & 0xffff);
 
    if (mmesa->multitex) {
-      MACH64_WRITE( MACH64_VERTEX_1_SECONDARY_S, v2->ui[8] );
-      MACH64_WRITE( MACH64_VERTEX_1_SECONDARY_T, v2->ui[9] );
-      MACH64_WRITE( MACH64_VERTEX_1_SECONDARY_W, v2->ui[3] );
+      vb[vbidx++] = MACH64_VERTEX_1_SECONDARY_S; vb[vbidx++] = v2->ui[8];
+      vb[vbidx++] = MACH64_VERTEX_1_SECONDARY_T; vb[vbidx++] = v2->ui[9];
+      vb[vbidx++] = MACH64_VERTEX_1_SECONDARY_W; vb[vbidx++] = v2->ui[3];
    }
 
-   MACH64_WRITE( MACH64_ONE_OVER_AREA_UC, *(GLuint *)&ooa );
-
-   UNLOCK_HARDWARE( mmesa );
+   vb[vbidx++] = MACH64_ONE_OVER_AREA_UC; vb[vbidx++] = *(GLuint *)&ooa;
+   if (vbidx != vbsiz) fprintf(stderr, "Different vb size: %u %u\n", vbidx, vbsiz);
 }
-#endif
 
 #if defined(MACH64_USE_DMA)
 static __inline void mach64_draw_triangle( mach64ContextPtr mmesa,
