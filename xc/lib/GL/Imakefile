@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/Imakefile,v 1.16 2000/03/02 16:07:30 martin Exp $
+XCOMM $XFree86: xc/lib/GL/Imakefile,v 1.28 2000/06/30 19:30:16 dawes Exp $
 
 #include <Threads.tmpl>
 
@@ -26,10 +26,14 @@ REQUIREDLIBS = SharedGLReqs
        HIOBJ = highpc.o
 #endif
 
+#if BuildXF86DRI && defined(i386Architecture)
+   GLAPI_OBJ = glx/glapi_x86.o
+#endif
+
      GLXOBJS = glx/?*.o
-    GLXUOBJS = glx/unshared/?*.o glx/glapi_x86.o
-    GLXDOBJS = glx/debugger/?*.o glx/glapi_x86.o
-    GLXPOBJS = glx/profiled/?*.o glx/glapi_x86.o
+    GLXUOBJS = glx/unshared/?*.o $(GLAPI_OBJ)
+    GLXDOBJS = glx/debugger/?*.o $(GLAPI_OBJ)
+    GLXPOBJS = glx/profiled/?*.o $(GLAPI_OBJ)
     GLXDONES = glx/DONE
 
 #if BuildXF86DRI
@@ -102,7 +106,7 @@ XCOMM nothing
     DRVPOBJS = $(GAMMAPOBJS) $(MESAPOBJS) $(DRIMESAPOBJS) $(DRMPOBJS)
     DRVDONES = $(GAMMADONES) $(MESADONES) $(DRIMESADONES) $(DRMDONES)
 
-  GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src
+  GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src mesa/src/drv/gamma
 
 #elif GlxBuiltInTdfx
 
@@ -120,7 +124,7 @@ XCOMM nothing
 
 REQUIREDLIBS += -lglide3x -ldl
 
-  GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src
+  GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src mesa/src/drv/tdfx
 
 #elif GlxBuiltInI810
 
@@ -136,7 +140,7 @@ REQUIREDLIBS += -lglide3x -ldl
     DRVPOBJS = $(I810POBJS) $(COMMONPOBJS) $(MESAPOBJS) $(DRIMESAPOBJS) $(DRMPOBJS)
     DRVDONES = $(I810DONES) $(COMMONDONES) $(MESADONES) $(DRIMESADONES) $(DRMDONES)
 
-  GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src
+  GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src mesa/src/drv/i810
 
 #elif GlxBuiltInMga
 
@@ -152,7 +156,7 @@ REQUIREDLIBS += -lglide3x -ldl
     DRVPOBJS = $(MGAPOBJS) $(COMMONPOBJS) $(MESAPOBJS) $(DRIMESAPOBJS) $(DRMPOBJS)
     DRVDONES = $(MGADONES) $(COMMONDONES) $(MESADONES) $(DRIMESADONES) $(DRMDONES)
 
-  GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src
+  GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src mesa/src/drv/mga
 
 #elif GlxBuiltInR128
 
@@ -168,7 +172,39 @@ REQUIREDLIBS += -lglide3x -ldl
     DRVPOBJS = $(R128POBJS) $(MESAPOBJS) $(DRIMESAPOBJS) $(DRMPOBJS)
     DRVDONES = $(R128DONES) $(MESADONES) $(DRIMESADONES) $(DRMDONES)
 
-  GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src
+  GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src mesa/src/drv/r128
+
+#elif GlxBuiltInFfb
+
+     FFBOBJS = mesa/src/drv/ffb/?*.o
+    FFBUOBJS = mesa/src/drv/ffb/unshared/?*.o
+    FFBDOBJS = mesa/src/drv/ffb/debugger/?*.o
+    FFBPOBJS = mesa/src/drv/ffb/profiled/?*.o
+    FFBDONES = mesa/src/drv/ffb/DONE
+
+     DRVOBJS = $(FFBOBJS)  $(MESAOBJS)  $(DRIMESAOBJS)  $(DRMOBJS)
+    DRVUOBJS = $(FFBUOBJS) $(MESAUOBJS) $(DRIMESAUOBJS) $(DRMUOBJS)
+    DRVDOBJS = $(FFBDOBJS) $(MESADOBJS) $(DRIMESADOBJS) $(DRMDOBJS)
+    DRVPOBJS = $(FFBPOBJS) $(MESAPOBJS) $(DRIMESAPOBJS) $(DRMPOBJS)
+    DRVDONES = $(FFBDONES) $(MESADONES) $(DRIMESADONES) $(DRMDONES)
+
+  GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src mesa/src/drv/ffb
+
+#elif GlxBuiltInSIS
+
+     SISOBJS = mesa/src/drv/sis/?*.o
+    SISUOBJS = mesa/src/drv/sis/unshared/?*.o
+    SISDOBJS = mesa/src/drv/sis/debugger/?*.o
+    SISPOBJS = mesa/src/drv/sis/profiled/?*.o
+    SISDONES = mesa/src/drv/sis/DONE
+
+     DRVOBJS = $(SISOBJS) $(MESAOBJS) $(DRIMESAOBJS) $(DRMOBJS)
+    DRVUOBJS = $(SISUOBJS) $(MESAUOBJS) $(DRIMESAUOBJS) $(DRMUOBJS)
+    DRVDOBJS = $(SISDOBJS) $(MESADOBJS) $(DRIMESADOBJS) $(DRMDOBJS)
+    DRVPOBJS = $(SISPOBJS) $(MESAPOBJS) $(DRIMESAPOBJS) $(DRMPOBJS)
+    DRVDONES = $(SISDONES) $(MESADONES) $(DRIMESADONES) $(DRMDONES)
+
+  GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src mesa/src/drv/sis
 
 #elif GlxBuiltInMesa
 
@@ -185,7 +221,7 @@ REQUIREDLIBS += -lglide3x -ldl
 #else
 
 XCOMM No built-in drivers. This is the usual case.
-GLXSUBDIRS = glx dri
+GLXSUBDIRS = glx dri mesa/dri mesa/include/GL mesa/src
 
 #endif
 
@@ -197,19 +233,9 @@ GLXSUBDIRS = glx
 #endif
 
 
-
-
-#if BuildXF86DRI
-SUBDIRS = $(GLXSUBDIRS)
-OTHERSUBDIRS = mesa/dri mesa/include/GL mesa/src
-#else
-SUBDIRS = glx
+#if !GlxUseSGISI && (!GlxBuiltInMesa || !defined(GlxDriverUsesMesa))
+MakeSubdirs($(GLXSUBDIRS))
 #endif
-
-MakeSubdirs($(SUBDIRS))
-MakefileSubdirs($(OTHERSUBDIRS))
-DependSubdirs($(SUBDIRS) $(OTHERSUBDIRS))
-
 
 
 #ifdef OS2Architecture
@@ -241,10 +267,19 @@ NormalLintTarget(highpc.c lowpc.c)
   THREADOBJS = $(THREADS_LIBS)
 #endif
 
+#if HasParallelMake
+MakeMutex($(GLXSUBDIRS) $(DONES))
+#endif
+
+#if HasGnuMake || HasBsdMake
+$(DONES): $(GLXSUBDIRS)
+#endif
+
 #include <Library.tmpl>
 
 #undef _LinkBuildLibrary
 #define _LinkBuildLibrary(lib) LinkBuildLibrary(lib)
+
 
 #if NormalLibGlx
 NormalDepLibraryTarget($(LIBNAME),$(GLXSUBDIRS) $(DONES),$(UOBJS))
@@ -270,16 +305,33 @@ ProfiledDepLibraryTarget($(LIBNAME),$(GLXSUBDIRS) $(DONES),$(POBJS))
 InstallLibrary($(LIBNAME)_p,$(USRLIBDIR))
 #endif
 
+XCOMM libOSmesa needs libGL, so build it now
+
+#if BuildXF86DRI && !GlxUseSGISI && (!GlxBuiltInMesa || !defined(GlxDriverUsesMesa))
+OSMESASUBDIRS = mesa/src/OSmesa
+MakeSubdirs($(OSMESASUBDIRS))
+#endif
 
 
 XCOMM libGL has now been made, continue with building the drivers.
 
-#if BuildXF86DRI && !GlxBuiltInGamma && !GlxBuiltInTdfx && !GlxBuiltInI810 && !GlxBuiltInMga && !GlxBuiltInMesa
+#if BuildXF86DRI && \
+    !GlxUseSGISI && \
+    !GlxBuiltInGamma && \
+    !GlxBuiltInTdfx && \
+    !GlxBuiltInI810 && \
+    !GlxBuiltInMga && \
+    !GlxBuiltInR128 && \
+    !GlxBuiltInFfb && \
+    !GlxBuiltInSIS && \
+    !GlxBuiltInMesa
 
-DRIVERSUBDIRS = mesa/dri mesa/include/GL mesa/src
+DRIVERSUBDIRS = mesa/src/drv
 
 MakeSubdirs($(DRIVERSUBDIRS))
-DependSubdirs($(DRIVERSUBDIRS))
-InstallSubdirs($(DRIVERSUBDIRS))
 
 #endif
+
+SUBDIRS = $(GLXSUBDIRS) $(OSMESASUBDIRS) $(DRIVERSUBDIRS)
+
+DependSubdirs($(SUBDIRS))

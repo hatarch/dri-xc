@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/dri/drm/Imakefile,v 1.4 2000/02/23 04:46:35 martin Exp $
+XCOMM $XFree86: xc/lib/GL/dri/drm/Imakefile,v 1.6 2000/06/30 17:15:07 dawes Exp $
 
 #define DoNormalLib NormalLibGlx
 #define DoSharedLib SharedLibGlx
@@ -20,7 +20,7 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 #if defined(LinuxArchitecture)
 OS_SUBDIR = linux
 #endif
-#if defined(FreeBSDArchitecture)
+#if defined(FreeBSDArchitecture) || defined(BSDOSArchitecture)
 OS_SUBDIR = bsd
 #endif
 
