@@ -34,6 +34,7 @@
 
 #define XF86SMT_MAJOR_VERSION	1	/* current version numbers */
 #define XF86SMT_MINOR_VERSION	0
+#define XF86SMT_DEFAULT_SIZE    4096
 
 typedef struct _XF86SmtQueryVersion {
     CARD8	reqType;		/* always SmtReqCode */
@@ -56,6 +57,29 @@ typedef struct {
     CARD32	pad6 B32;
 } xXF86SmtQueryVersionReply;
 #define sz_xXF86SmtQueryVersionReply	32
+
+typedef struct _XF86SmtOpen {
+    CARD8	reqType;		/* always SmtReqCode */
+    CARD8	smtReqType;		/* always X_SmtOpen */
+    CARD16	length B16;
+    CARD32      size B32;	        /* requested size, in bytes */
+    CARD32      uid B32;	        /* uid of requesting process */
+} xXF86SmtOpenReq;
+#define sz_xXF86SmtOpenReq              12
+
+typedef struct {
+    BYTE	type;			/* X_Reply */
+    BOOL	pad1;
+    CARD16	sequenceNumber B16;
+    CARD32	length B32;
+    CARD32      size B32;	        /* granted size, in bytes */
+    CARD32	shmid B32;	        /* id of shared-memory segment */
+    CARD32	pad2 B32;
+    CARD32	pad3 B32;
+    CARD32	pad4 B32;
+    CARD32	pad5 B32;
+} xXF86SmtOpenReply;
+#define sz_xXF86SmtOpenReply            32
 
 #endif
 

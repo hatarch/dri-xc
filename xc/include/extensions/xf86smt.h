@@ -31,11 +31,12 @@
 #include <X11/Xfuncproto.h>
 
 #define X_XF86SmtQueryVersion		0
+#define X_XF86SmtOpen                   1
 
 #define XF86SmtNumberEvents		0
 
 #define XF86SmtClientNotLocal		0
-#define XF86SmtNumberErrors		(XF86SmtClientNotLocal + 1)
+#define XF86SmtNumberErrors		1
 
 #ifndef _XF86SMT_SERVER_
 
@@ -62,6 +63,15 @@ Bool XF86SmtUseExtension(
     Display*		/* dpy */,
     int*		/* majorVersion */,
     int*		/* minorVersion */
+#endif
+);
+
+Bool XF86SmtOpen(
+#if NeedFunctionPrototypes
+    Display*		/* dpy */,
+    int                 /* request_size */,
+    int*                /* grant_size */,
+    char**              /* buf */
 #endif
 );
 
