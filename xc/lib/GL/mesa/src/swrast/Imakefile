@@ -38,6 +38,7 @@ LinkSourceFile(s_fog.c, $(MESASRCDIR)/src/swrast)
 LinkSourceFile(s_fog.h, $(MESASRCDIR)/src/swrast)
 LinkSourceFile(s_histogram.c, $(MESASRCDIR)/src/swrast)
 LinkSourceFile(s_histogram.h, $(MESASRCDIR)/src/swrast)
+LinkSourceFile(s_imaging.c, $(MESASRCDIR)/src/swrast)
 LinkSourceFile(s_lines.c, $(MESASRCDIR)/src/swrast)
 LinkSourceFile(s_lines.h, $(MESASRCDIR)/src/swrast)
 LinkSourceFile(s_linetemp.h, $(MESASRCDIR)/src/swrast)
@@ -59,6 +60,7 @@ LinkSourceFile(s_span.c, $(MESASRCDIR)/src/swrast)
 LinkSourceFile(s_span.h, $(MESASRCDIR)/src/swrast)
 LinkSourceFile(s_stencil.c, $(MESASRCDIR)/src/swrast)
 LinkSourceFile(s_stencil.h, $(MESASRCDIR)/src/swrast)
+LinkSourceFile(s_texstore.c, $(MESASRCDIR)/src/swrast)
 LinkSourceFile(s_texture.c, $(MESASRCDIR)/src/swrast)
 LinkSourceFile(s_texture.h, $(MESASRCDIR)/src/swrast)
 LinkSourceFile(s_triangle.c, $(MESASRCDIR)/src/swrast)
@@ -97,6 +99,7 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		s_feedback.c \
 		s_fog.c \
 		s_histogram.c \
+		s_imaging.c \
 		s_lines.c \
 		s_logic.c \
 		s_masking.c \
@@ -107,6 +110,7 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		s_scissor.c \
 		s_span.c \
 		s_stencil.c \
+		s_texstore.c \
 		s_texture.c \
 		s_triangle.c \
 		s_zoom.c 
@@ -126,6 +130,7 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		s_feedback.o \
 		s_fog.o \
 		s_histogram.o \
+		s_imaging.o \
 		s_lines.o \
 		s_logic.o \
 		s_masking.o \
@@ -136,6 +141,7 @@ MESA_INCLUDES = -I. -I.. -I../../include
 		s_scissor.o \
 		s_span.o \
 		s_stencil.o \
+		s_texstore.o \
 		s_texture.o \
 		s_triangle.o \
 		s_zoom.o 
