@@ -70,7 +70,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "mipointer.h"
 #include "micmap.h"
 
-#define USE_FB			/* not until overlays and 24->32 code added */
+#define USE_FB			/* not until overlays */
 #ifdef USE_FB
 #include "fb.h"
 #else
@@ -670,9 +670,8 @@ static Bool R128PreInitVisual(ScrnInfoPtr pScrn)
 
     if (!xf86SetDepthBpp(pScrn, 8, 8, 8, (Support24bppFb
 					  | Support32bppFb
-#ifndef USE_FB
 					  | SupportConvert32to24
-#endif
+					  | PreferConvert32to24
 					  )))
 	return FALSE;
 

@@ -71,7 +71,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "mipointer.h"
 #include "micmap.h"
 
-#define USE_FB			/* not until overlays and 24->32 code added */
+#define USE_FB			/* not until overlays */
 #ifdef USE_FB
 #include "fb.h"
 #else
@@ -682,9 +682,7 @@ static Bool RADEONPreInitVisual(ScrnInfoPtr pScrn)
 {
     RADEONInfoPtr info          = RADEONPTR(pScrn);
 
-    if (!xf86SetDepthBpp(pScrn, 8, 8, 8, Support32bppFb
-					  | Support32bppFb
-					  | SupportConvert32to24))
+    if (!xf86SetDepthBpp(pScrn, 8, 8, 8, Support32bppFb))
 	return FALSE;
 
     switch (pScrn->depth) {
