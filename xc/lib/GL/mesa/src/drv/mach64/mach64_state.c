@@ -450,7 +450,6 @@ static void mach64UpdateClipping( GLcontext *ctx )
       mmesa->setup.sc_left_right = ((x1 << 0) |
 				    (x2 << 16));
 
-      /* mark scissors for upload - Note these are NOT cliprects */
       mmesa->dirty |= MACH64_UPLOAD_MISC;
    }
 }
@@ -723,22 +722,35 @@ static void mach64DDSetDrawBuffer( GLcontext *ctx, GLenum mode )
 
    if ( mmesa->DrawBuffer != mode ) {
       mmesa->DrawBuffer = mode;
-      
+
+      /* We change the ReadBuffer here as well because Mesa must read from
+       * the DrawBuffer when doing software fallback rendering.  Mesa will
+       * call swrast->Driver.SetReadBuffer() for glReadPixels() to set the
+       * correct app-visible ReadBuffer state, and then again afterwards
+       * to set the ReadBuffer = DrawBuffer again for software rendering.
+       */
+
       switch ( mode ) {
       case GL_FRONT_LEFT:
 	 FALLBACK( mmesa, MACH64_FALLBACK_DRAW_BUFFER, GL_FALSE );
-	 mmesa->drawOffset = mmesa->mach64Screen->frontOffset;
-	 mmesa->drawPitch  = mmesa->mach64Screen->frontPitch;
+	 mmesa->drawOffset = mmesa->readOffset = mmesa->mach64Screen->frontOffset;
+	 mmesa->drawPitch  = mmesa->readPitch = mmesa->mach64Screen->frontPitch;
 	 mach64SetCliprects( ctx, GL_FRONT_LEFT );
+	 if (MACH64_DEBUG & DEBUG_VERBOSE_MSG)
+	    fprintf(stderr,"SetDrawBuffer: GL_FRONT_LEFT\n");
 	 break;
       case GL_BACK_LEFT:
 	 FALLBACK( mmesa, MACH64_FALLBACK_DRAW_BUFFER, GL_FALSE );
-	 mmesa->drawOffset = mmesa->mach64Screen->backOffset;
-	 mmesa->drawPitch  = mmesa->mach64Screen->backPitch;
+	 mmesa->drawOffset = mmesa->readOffset = mmesa->mach64Screen->backOffset;
+	 mmesa->drawPitch  = mmesa->readPitch = mmesa->mach64Screen->backPitch;
 	 mach64SetCliprects( ctx, GL_BACK_LEFT );
+	 if (MACH64_DEBUG & DEBUG_VERBOSE_MSG)
+	    fprintf(stderr,"SetDrawBuffer: GL_BACK_LEFT\n");
 	 break;
       default:
 	 FALLBACK( mmesa, MACH64_FALLBACK_DRAW_BUFFER, GL_TRUE );
+	 if (MACH64_DEBUG & DEBUG_VERBOSE_MSG)
+	    fprintf(stderr,"SetDrawBuffer: fallback (mode=%d)\n",mode);
 	 break;
       }
 

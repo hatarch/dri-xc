@@ -189,50 +189,6 @@ do {									\
 
 
 
-/* 32 bit depthbuffer functions.
- */
-#define WRITE_DEPTH( _x, _y, d )					\
-   *(GLuint *)(buf + _x*4 + _y*pitch) = d;
-
-#define READ_DEPTH( d, _x, _y )						\
-   d = *(GLuint *)(buf + _x*4 + _y*pitch);
-
-#define TAG(x) mach64##x##_32
-#include "depthtmp.h"
-
-
-
-/* 24/8 bit interleaved depth/stencil functions.
- */
-#define WRITE_DEPTH( _x, _y, d ) {					\
-   GLuint tmp = *(GLuint *)(buf + _x*4 + _y*pitch);			\
-   tmp &= 0xff;								\
-   tmp |= (d) & 0xffffff00;						\
-   *(GLuint *)(buf + _x*4 + _y*pitch) = tmp;				\
-}
-
-#define READ_DEPTH( d, _x, _y )						\
-   d = *(GLuint *)(buf + _x*4 + _y*pitch) >> 8;
-
-
-#define TAG(x) mach64##x##_24_8
-#include "depthtmp.h"
-
-#define WRITE_STENCIL( _x, _y, d ) {					\
-   GLuint tmp = *(GLuint *)(buf + _x*4 + _y*pitch);			\
-   tmp &= 0xffffff00;							\
-   tmp |= d & 0xff;							\
-   *(GLuint *)(buf + _x*4 + _y*pitch) = tmp;				\
-}
-
-#define READ_STENCIL( d, _x, _y )					\
-   d = *(GLuint *)(buf + _x*4 + _y*pitch) & 0xff;
-
-#define TAG(x) mach64##x##_24_8
-#include "stenciltmp.h"
-
-
-   
 static void mach64DDSetReadBuffer( GLcontext *ctx,
 				   GLframebuffer *colorBuffer,
 				   GLenum mode )
@@ -241,10 +197,14 @@ static void mach64DDSetReadBuffer( GLcontext *ctx,
 
    switch ( mode ) {
    case GL_FRONT_LEFT:
+      if (MACH64_DEBUG & DEBUG_VERBOSE_MSG)
+	 fprintf(stderr,"SetReadBuffer: GL_FRONT_LEFT\n");
       mmesa->readOffset = mmesa->mach64Screen->frontOffset;
       mmesa->readPitch  = mmesa->mach64Screen->frontPitch;
       break;
    case GL_BACK_LEFT:
+      if (MACH64_DEBUG & DEBUG_VERBOSE_MSG)
+	 fprintf(stderr,"SetReadBuffer: GL_BACK_LEFT\n");
       mmesa->readOffset = mmesa->mach64Screen->backOffset;
       mmesa->readPitch  = mmesa->mach64Screen->backPitch;
       break;
@@ -288,43 +248,17 @@ void mach64DDInitSpanFuncs( GLcontext *ctx )
       break;
    }
 
-   switch ( mmesa->glCtx->Visual.depthBits ) {
-   case 16:
-      swdd->ReadDepthSpan	= mach64ReadDepthSpan_16;
-      swdd->WriteDepthSpan	= mach64WriteDepthSpan_16;
-      swdd->ReadDepthPixels	= mach64ReadDepthPixels_16;
-      swdd->WriteDepthPixels	= mach64WriteDepthPixels_16;
-      break;
-
-   case 24:
-      swdd->ReadDepthSpan	= mach64ReadDepthSpan_24_8;
-      swdd->WriteDepthSpan	= mach64WriteDepthSpan_24_8;
-      swdd->ReadDepthPixels	= mach64ReadDepthPixels_24_8;
-      swdd->WriteDepthPixels	= mach64WriteDepthPixels_24_8;
-      break;
-
-   case 32:
-      swdd->ReadDepthSpan	= mach64ReadDepthSpan_32;
-      swdd->WriteDepthSpan	= mach64WriteDepthSpan_32;
-      swdd->ReadDepthPixels	= mach64ReadDepthPixels_32;
-      swdd->WriteDepthPixels	= mach64WriteDepthPixels_32;
-      break;
-
-   default:
-      break;
-   }
-
-   switch ( mmesa->glCtx->Visual.stencilBits ) {
-   case 8:
-      swdd->ReadStencilSpan	= mach64ReadStencilSpan_24_8;
-      swdd->WriteStencilSpan	= mach64WriteStencilSpan_24_8;
-      swdd->ReadStencilPixels	= mach64ReadStencilPixels_24_8;
-      swdd->WriteStencilPixels	= mach64WriteStencilPixels_24_8;
-      break;
-
-   default:
-      break;
-   }
+   /* Depth buffer is always 16 bit */
+   swdd->ReadDepthSpan		= mach64ReadDepthSpan_16;
+   swdd->WriteDepthSpan		= mach64WriteDepthSpan_16;
+   swdd->ReadDepthPixels	= mach64ReadDepthPixels_16;
+   swdd->WriteDepthPixels	= mach64WriteDepthPixels_16;
+  
+   /* No hardware stencil buffer */
+   swdd->ReadStencilSpan	= NULL;
+   swdd->WriteStencilSpan	= NULL;
+   swdd->ReadStencilPixels	= NULL;
+   swdd->WriteStencilPixels	= NULL;
 
    swdd->WriteCI8Span		= NULL;
    swdd->WriteCI32Span		= NULL;
