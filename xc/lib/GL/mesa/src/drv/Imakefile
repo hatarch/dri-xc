@@ -5,10 +5,6 @@ XCOMM $XFree86: xc/lib/GL/mesa/src/drv/Imakefile,v 1.19 2001/03/23 20:56:33 dawe
 #define IHaveSubdirs
 #define PassCDebugFlags
 
-XCOMM This is temporary
-#undef DriDrivers
-#define DriDrivers ffb TdfxDriDriver mga i810 r128 radeon gamma
-
 
 SUBDIRS = common DriDrivers
 
