@@ -1103,8 +1103,14 @@ fxDDGetTexImage(GLcontext * ctx, GLenum target, GLint level,
             srcStride = mml->width;
             break;
         case GR_TEXFMT_ALPHA_8:
-            mesaFormat = MESA_A8;
-            glFormat = GL_ALPHA;
+            if (texImage->Format == GL_INTENSITY) {
+                mesaFormat = MESA_I8;
+                glFormat = GL_INTENSITY;
+            }
+            else {
+                mesaFormat = MESA_A8;
+                glFormat = GL_ALPHA;
+            }
             srcStride = mml->width;
             break;
         case GR_TEXFMT_RGB_565:
