@@ -1,7 +1,8 @@
+/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
- * Version:  5.0.1
+ * Version:  5.1
  *
  * Copyright (C) 1999-2003  Brian Paul   All Rights Reserved.
  *
@@ -29,7 +30,6 @@
 #include "image.h"
 #include "imports.h"
 #include "macros.h"
-#include "mmath.h"
 #include "state.h"
 #include "texcompress.h"
 #include "texformat.h"

@@ -1,7 +1,8 @@
+/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
- * Version:  4.1
+ * Version:  5.1
  *
  * Copyright (C) 1999-2002  Brian Paul   All Rights Reserved.
  *
@@ -65,9 +66,9 @@ clear_color_buffer_with_masking( GLcontext *ctx )
          for (j = 0; j < width; j++) {
             COPY_CHAN4(rgba[j], clearColor);
          }
-         _mesa_mask_rgba_array( ctx, width, x, y + i, rgba );
+         _swrast_mask_rgba_array( ctx, width, x, y + i, rgba );
          (*swrast->Driver.WriteRGBASpan)( ctx, width, x, y + i,
-				       (CONST GLchan (*)[4]) rgba, NULL );
+                                          (CONST GLchan (*)[4]) rgba, NULL );
       }
    }
    else {
@@ -80,7 +81,7 @@ clear_color_buffer_with_masking( GLcontext *ctx )
          for (j=0;j<width;j++) {
             span[j] = ctx->Color.ClearIndex;
          }
-         _mesa_mask_index_array( ctx, width, x, y + i, span );
+         _swrast_mask_index_array( ctx, width, x, y + i, span );
          (*swrast->Driver.WriteCI32Span)( ctx, width, x, y + i, span, mask );
       }
    }
@@ -103,7 +104,6 @@ clear_color_buffer(GLcontext *ctx)
    if (ctx->Visual.rgbMode) {
       /* RGBA mode */
       GLchan clearColor[4];
-      GLchan span[MAX_WIDTH][4];
       GLint i;
 
       CLAMPED_FLOAT_TO_CHAN(clearColor[RCOMP], ctx->Color.ClearColor[0]);
@@ -112,38 +112,22 @@ clear_color_buffer(GLcontext *ctx)
       CLAMPED_FLOAT_TO_CHAN(clearColor[ACOMP], ctx->Color.ClearColor[3]);
 
       ASSERT(*((GLuint *) &ctx->Color.ColorMask) == 0xffffffff);
+      ASSERT(swrast->Driver.WriteRGBASpan);
 
-      for (i = 0; i < width; i++) {
-         COPY_CHAN4(span[i], clearColor);
-      }
       for (i = 0; i < height; i++) {
-         (*swrast->Driver.WriteRGBASpan)( ctx, width, x, y + i,
-                                       (CONST GLchan (*)[4]) span, NULL );
+         (*swrast->Driver.WriteMonoRGBASpan)( ctx, width, x, y + i,
+                                              clearColor, NULL );
       }
    }
    else {
       /* Color index mode */
+      GLint i;
       ASSERT((ctx->Color.IndexMask & ((1 << ctx->Visual.indexBits) - 1))
              == (GLuint) ((1 << ctx->Visual.indexBits) - 1));
-      if (ctx->Visual.indexBits == 8) {
-         /* 8-bit clear */
-         GLubyte span[MAX_WIDTH];
-         GLint i;
-         MEMSET(span, ctx->Color.ClearIndex, width);
-         for (i = 0; i < height; i++) {
-            (*swrast->Driver.WriteCI8Span)( ctx, width, x, y + i, span, NULL );
-         }
-      }
-      else {
-         /* non 8-bit clear */
-         GLuint span[MAX_WIDTH];
-         GLint i;
-         for (i = 0; i < width; i++) {
-            span[i] = ctx->Color.ClearIndex;
-         }
-         for (i = 0; i < height; i++) {
-            (*swrast->Driver.WriteCI32Span)( ctx, width, x, y + i, span, NULL );
-         }
+      ASSERT(swrast->Driver.WriteMonoCISpan);
+      for (i = 0; i < height; i++) {
+         (*swrast->Driver.WriteMonoCISpan)( ctx, width, x, y + i,
+                                            ctx->Color.ClearIndex, NULL);
       }
    }
 }
@@ -206,16 +190,16 @@ _swrast_Clear( GLcontext *ctx, GLbitfield mask,
    /* do software clearing here */
    if (mask) {
       if (mask & ctx->Color._DrawDestMask)   clear_color_buffers(ctx);
-      if (mask & GL_DEPTH_BUFFER_BIT)    _mesa_clear_depth_buffer(ctx);
-      if (mask & GL_ACCUM_BUFFER_BIT)    _mesa_clear_accum_buffer(ctx);
-      if (mask & GL_STENCIL_BUFFER_BIT)  _mesa_clear_stencil_buffer(ctx);
+      if (mask & GL_DEPTH_BUFFER_BIT)    _swrast_clear_depth_buffer(ctx);
+      if (mask & GL_ACCUM_BUFFER_BIT)    _swarst_clear_accum_buffer(ctx);
+      if (mask & GL_STENCIL_BUFFER_BIT)  _swrast_clear_stencil_buffer(ctx);
    }
 
    /* clear software-based alpha buffer(s) */
    if ( (mask & GL_COLOR_BUFFER_BIT)
 	&& ctx->DrawBuffer->UseSoftwareAlphaBuffers
 	&& ctx->Color.ColorMask[ACOMP]) {
-      _mesa_clear_alpha_buffers( ctx );
+      _swrast_clear_alpha_buffers( ctx );
    }
 
    RENDER_FINISH(swrast,ctx);
@@ -227,16 +211,16 @@ _swrast_alloc_buffers( GLframebuffer *buffer )
 {
    /* Reallocate other buffers if needed. */
    if (buffer->UseSoftwareDepthBuffer) {
-      _mesa_alloc_depth_buffer( buffer );
+      _swrast_alloc_depth_buffer( buffer );
    }
    if (buffer->UseSoftwareStencilBuffer) {
-      _mesa_alloc_stencil_buffer( buffer );
+      _swrast_alloc_stencil_buffer( buffer );
    }
    if (buffer->UseSoftwareAccumBuffer) {
-      _mesa_alloc_accum_buffer( buffer );
+      _swrast_alloc_accum_buffer( buffer );
    }
    if (buffer->UseSoftwareAlphaBuffers) {
-      _mesa_alloc_alpha_buffers( buffer );
+      _swrast_alloc_alpha_buffers( buffer );
    }
 }
 

@@ -1,9 +1,10 @@
+/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
- * Version:  4.1
+ * Version:  5.1
  *
- * Copyright (C) 1999-2002  Brian Paul   All Rights Reserved.
+ * Copyright (C) 1999-2003  Brian Paul   All Rights Reserved.
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
@@ -37,7 +38,6 @@
 #include "imports.h"
 #include "macros.h"
 #include "imports.h"
-#include "mmath.h"
 
 #include "m_matrix.h"
 
@@ -593,7 +593,7 @@ _math_matrix_rotate( GLmatrix *mat,
          /* rotate only around x-axis */
          M(1,1) = c;
          M(2,2) = c;
-         if (y < 0.0F) {
+         if (x < 0.0F) {
             M(1,2) = s;
             M(2,1) = -s;
          }
@@ -605,7 +605,7 @@ _math_matrix_rotate( GLmatrix *mat,
    }
 
    if (!optimized) {
-      const GLfloat mag = (GLfloat) GL_SQRT(x * x + y * y + z * z);
+      const GLfloat mag = SQRTF(x * x + y * y + z * z);
 
       if (mag <= 1.0e-4) {
          /* no rotation, leave mat as-is */

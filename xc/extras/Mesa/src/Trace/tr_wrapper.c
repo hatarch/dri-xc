@@ -2085,6 +2085,7 @@ GLAPI void GLAPIENTRY trGetBooleanv( GLenum pname, GLboolean *params ) { /* TODO
       case GL_COLOR_MATERIAL_PARAMETER:
       case GL_COLOR_MATRIX_STACK_DEPTH:
       case GL_COLOR_TABLE:
+      case GL_TEXTURE_COLOR_TABLE_SGI:
       case GL_CONVOLUTION_1D:
       case GL_CONVOLUTION_2D:
       case GL_CULL_FACE:
@@ -2679,6 +2680,7 @@ GLAPI void GLAPIENTRY trGetDoublev( GLenum pname, GLdouble *params ) {
       case GL_COLOR_MATERIAL_PARAMETER:
       case GL_COLOR_MATRIX_STACK_DEPTH:
       case GL_COLOR_TABLE:
+      case GL_TEXTURE_COLOR_TABLE_SGI:
       case GL_CONVOLUTION_1D:
       case GL_CONVOLUTION_2D:
       case GL_CULL_FACE:
