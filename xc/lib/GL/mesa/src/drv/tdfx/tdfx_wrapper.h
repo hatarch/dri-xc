@@ -44,8 +44,8 @@
 #ifndef __FX_GLIDE_WARPER__
 #define __FX_GLIDE_WARPER__
 
-#include <glide.h>
-#include <g3ext.h>
+#include "glide.h"
+#include "g3ext.h"
 
 typedef struct tdfx_context tdfxContextRec;
 typedef struct tdfx_context *tdfxContextPtr;
