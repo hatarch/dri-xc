@@ -159,10 +159,20 @@ struct mach64_context {
    GLuint dirty;			/* Hardware state to be updated */
    mach64_context_regs_t setup;
 
+   /* Temporaries for translating away float colors:
+    */
+   struct gl_client_array UbyteColor;
+   struct gl_client_array UbyteSecondaryColor;
+
    GLuint NewGLState;
    GLuint Fallback;
+   GLuint SetupNewInputs;
    GLfloat depth_scale;
-   GLuint vert_size;
+   GLuint vertex_size;
+   GLuint vertex_stride_shift;
+   GLuint vertex_format;
+   GLuint num_verts;
+   char *verts;		
 
    CARD32 Color;			/* Current draw color */
    CARD32 ClearColor;			/* Color used to clear color buffer */

@@ -825,7 +825,8 @@ void mach64EmitHwStateLocked( mach64ContextPtr mmesa )
       mach64EmitTexStateLocked( mmesa, t0, t1 );
    }
 
-   sarea->vertsize = mmesa->vert_size;
+   sarea->vertsize = mmesa->vertex_size;
+   sarea->vc_format = rmesa->vertex_format;
 
    /* Turn off the texture cache flushing.
     */
