@@ -723,6 +723,7 @@ struct radeon_context {
     */
    GLuint do_usleeps;
    GLuint do_irqs;
+   GLuint irqsEmitted;
    drmRadeonIrqWait iw;
 
    /* Drawable, cliprect and scissor information
