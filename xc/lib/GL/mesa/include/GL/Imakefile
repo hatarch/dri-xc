@@ -1,15 +1,15 @@
-XCOMM $XFree86: xc/lib/GL/mesa/include/GL/Imakefile,v 1.5 2000/06/30 18:27:00 dawes Exp $
+XCOMM $XFree86: xc/lib/GL/mesa/include/GL/Imakefile,v 1.6 2000/08/01 20:28:38 dawes Exp $
 
 #define IHaveModules
 #include <Server.tmpl>
 
       DEFINES = $(GLX_DEFINES)
 
-LinkSourceFile(gl.h, ../../../../../extras/Mesa/include/GL)
-LinkSourceFile(glext.h, ../../../../../extras/Mesa/include/GL)
-LinkSourceFile(glx.h, ../../../../../include/GL/)
-LinkSourceFile(glxtokens.h, ../../../../../include/GL/)
-LinkSourceFile(xmesa.h, ../../../../../extras/Mesa/include/GL)
-LinkSourceFile(xmesa_x.h, ../../../../../extras/Mesa/include/GL)
-LinkSourceFile(xmesa_xf86.h, ../../../../../extras/Mesa/include/GL)
-LinkSourceFile(osmesa.h, ../../../../../extras/Mesa/include/GL)
+LinkSourceFile(gl.h, $(MESASRCDIR)/include/GL)
+LinkSourceFile(glext.h, $(MESASRCDIR)/include/GL)
+LinkSourceFile(glx.h, $(TOP)/include/GL)
+LinkSourceFile(glxtokens.h, $(TOP)/include/GL)
+LinkSourceFile(xmesa.h, $(MESASRCDIR)/include/GL)
+LinkSourceFile(xmesa_x.h, $(MESASRCDIR)/include/GL)
+LinkSourceFile(xmesa_xf86.h, $(MESASRCDIR)/include/GL)
+LinkSourceFile(osmesa.h, $(MESASRCDIR)/include/GL)

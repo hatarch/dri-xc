@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/shared/libc_wrapper.c,v 1.65 2000/06/17 00:03:42 martin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/shared/libc_wrapper.c,v 1.67 2000/08/10 17:40:36 dawes Exp $ */
 /*
  * Copyright 1997 by The XFree86 Project, Inc.
  *
@@ -74,6 +74,11 @@ extern int mmapFd;
 #endif
 #if !defined(ISC)
 #include <stdlib.h>
+#endif
+
+#ifdef __CYGWIN__
+#define vsscanf sscanf
+#define vfscanf fscanf
 #endif
 
 #define NEED_XF86_TYPES
@@ -391,7 +396,7 @@ xf86open(const char *path, int flags, ...)
 
     va_start(ap, flags);
     flags = xfToOsOpenFlags(flags);
-    if (flags & XF86_O_CREAT) {
+    if (flags & O_CREAT) {
 	mode_t mode = va_arg(ap, mode_t);
 	fd = open(path, flags, mode);
     } else {

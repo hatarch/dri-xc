@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/mesa/src/X/Imakefile,v 1.5 2000/02/23 04:46:39 martin Exp $
+XCOMM $XFree86: xc/lib/GL/mesa/src/X/Imakefile,v 1.6 2000/08/01 20:28:39 dawes Exp $
 
 #define DoNormalLib NormalLibGlx
 #define DoSharedLib SharedLibGlx
@@ -6,12 +6,12 @@ XCOMM $XFree86: xc/lib/GL/mesa/src/X/Imakefile,v 1.5 2000/02/23 04:46:39 martin 
 #define DoDebugLib DebugLibGlx
 #define DoProfileLib ProfileLibGlx
 
-LinkSourceFile(xmesa1.c, ../../../../../extras/Mesa/src/X)
-LinkSourceFile(xmesa2.c, ../../../../../extras/Mesa/src/X)
-LinkSourceFile(xmesa3.c, ../../../../../extras/Mesa/src/X)
-LinkSourceFile(xmesa4.c, ../../../../../extras/Mesa/src/X)
-LinkSourceFile(xmesaP.h, ../../../../../extras/Mesa/src/X)
-LinkSourceFile(glxheader.h, ../../../../../extras/Mesa/src/X)
+LinkSourceFile(xmesa1.c, $(MESASRCDIR)/src/X)
+LinkSourceFile(xmesa2.c, $(MESASRCDIR)/src/X)
+LinkSourceFile(xmesa3.c, $(MESASRCDIR)/src/X)
+LinkSourceFile(xmesa4.c, $(MESASRCDIR)/src/X)
+LinkSourceFile(xmesaP.h, $(MESASRCDIR)/src/X)
+LinkSourceFile(glxheader.h, $(MESASRCDIR)/src/X)
 
 
 #if Malloc0ReturnsNull
