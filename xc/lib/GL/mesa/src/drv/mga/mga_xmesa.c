@@ -224,7 +224,7 @@ mgaInitDriver(__DRIscreenPrivate *sPriv)
    {
       Xfree(mgaScreen);
       sPriv->private = NULL;
-      __driMesaMessage("Couldn't map agptexture region");
+      __driUtilMessage("Couldn't map agptexture region");
       return GL_FALSE;
    }
 
