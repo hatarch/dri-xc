@@ -207,7 +207,6 @@ void gl_vb_free( struct vertex_buffer *VB )
       ALIGN_FREE( VB->CullMask );
       ALIGN_FREE( VB->NormCullMask );
    } else {
-      if (VB->store.Elt) 
       gl_vector4f_free( VB->store.Obj );          FREE( VB->store.Obj );
       gl_vector3f_free( VB->store.Normal );       FREE( VB->store.Normal );
       gl_vector1ub_free( VB->store.EdgeFlag );    FREE( VB->store.EdgeFlag );
