@@ -2376,7 +2376,7 @@ static Bool RADEONInitCrtcRegisters(ScrnInfoPtr pScrn, RADEONSavePtr save,
 
     hsync_start = mode->CrtcHSyncStart - 8 + hsync_fudge;
 
-    save->crtc_h_sync_strt_wid = ((hsync_start & 0xfff)
+    save->crtc_h_sync_strt_wid = ((hsync_start & 0x1fff)
 				 | (hsync_wid << 16)
 				 | ((mode->Flags & V_NHSYNC)
 				    ? RADEON_CRTC_H_SYNC_POL

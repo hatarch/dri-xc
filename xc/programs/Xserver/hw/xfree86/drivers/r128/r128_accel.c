@@ -70,7 +70,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
 
-#define R128_CLIPPING   1
 #define R128_IMAGEWRITE 0	/* Indirect image write is slow        */
 #define R128_TRAPEZOIDS 0	/* Trapezoids don't work               */
 
@@ -473,52 +472,6 @@ static void R128SubsequentSolidFillTrap(ScrnInfoPtr pScrn, int y, int h,
 #endif
 }
 #endif
-
-#if R128_CLIPPING
-/* Setup for XAA clipping rectangle.
-
-   Tests: xtest CH06/drwrctngl
-
-   These x11perf data show why we don't use clipping for lines.  Clipping
-   can improve performance for other functions.
-   
-   1024x768@76 8bpp
-                             Without           With
-   x11perf -seg100c1    241000.0/sec   185000.0/sec
-   x11perf -seg100c2    238000.0/sec   154000.0/sec
-   x11perf -seg100c3    194000.0/sec   132000.0/sec
-
-*/
-static void R128SetClippingRectangle(ScrnInfoPtr pScrn,
-				     int left, int top, int right, int bottom)
-{
-    R128InfoPtr   info      = R128PTR(pScrn);
-    unsigned char *R128MMIO = info->MMIO;
-
-    if (left > 8191 || top > 8191 || right > 8191 || bottom > 8191
-	|| left < 0 || top < 0 || right < 0 || bottom < 0
-	|| left > 4000 || right > 4000 || top > 4000 || bottom > 4000
-	|| left >= right || top >= bottom)
-	R128TRACE(("Clip %d %d %d %d *************************************\n",
-		   left, top, right, bottom));
-
-    R128WaitForFifo(pScrn,       2);
-    OUTREG(R128_SC_TOP_LEFT,     (top << 16)    | left);
-    OUTREG(R128_SC_BOTTOM_RIGHT, (bottom << 16) | right);
-}
-
-static void R128DisableClipping (ScrnInfoPtr pScrn)
-{
-    R128InfoPtr   info      = R128PTR(pScrn);
-    unsigned char *R128MMIO = info->MMIO;
-    
-    R128WaitForFifo(pScrn,       2);
-    OUTREG(R128_SC_TOP_LEFT,     0);
-    OUTREG(R128_SC_BOTTOM_RIGHT, (R128_DEFAULT_SC_RIGHT_MAX
-				  | R128_DEFAULT_SC_BOTTOM_MAX));
-}
-#endif
-
 
 /* Setup for XAA screen-to-screen copy.
 
@@ -972,8 +925,7 @@ void R128EngineInit(ScrnInfoPtr pScrn)
 
     info->dp_gui_master_cntl = ((info->datatype << R128_GMC_DST_DATATYPE_SHIFT)
 				| R128_GMC_CLR_CMP_CNTL_DIS
-				| R128_GMC_AUX_CLIP_DIS
-				| R128_GMC_DST_CLIPPING);
+				| R128_GMC_AUX_CLIP_DIS);
     R128WaitForFifo(pScrn, 1);
     OUTREG(R128_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
 				     | R128_GMC_BRUSH_SOLID_COLOR
@@ -1083,21 +1035,6 @@ static void R128MMIOAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
     a->DashPatternMaxLength            = 32;
     a->DashedLineFlags                 = (LINE_PATTERN_LSBFIRST_LSBJUSTIFIED
 					  | LINE_PATTERN_POWER_OF_2_ONLY);
-#if R128_CLIPPING
-				/* Clipping. */
-    if (info->CurrentLayout.depth != 8 && info->CurrentLayout.pixel_code != 24) {
-				/* There is one xtest error in 8bpp and
-                                   many xtest errors in 24/24 that do not
-                                   appear at other depths. */
-	a->SetClippingRectangle            = R128SetClippingRectangle;
-	a->DisableClipping                 = R128DisableClipping;
-	a->ClippingFlags
-	    = (HARDWARE_CLIP_SCREEN_TO_SCREEN_COPY
-	       | HARDWARE_CLIP_MONO_8x8_FILL
-	       | HARDWARE_CLIP_COLOR_8x8_FILL
-	       | HARDWARE_CLIP_SOLID_FILL);
-    }
-#endif
 
 #if R128_IMAGEWRITE
 				/* ImageWrite */

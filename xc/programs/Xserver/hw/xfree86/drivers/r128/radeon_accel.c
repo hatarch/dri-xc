@@ -30,6 +30,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  * Authors:
  *   Kevin E. Martin <martin@valinux.com>
  *   Rickard E. Faith <faith@valinux.com>
+ *   Alan Hourihane <ahourihane@valinux.com>
  *
  * Credits:
  *
@@ -49,7 +50,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  * Notes on unimplemented XAA optimizations:
  *
- * !!!! FIXME !!!!
  *   SolidFillTrap: This will probably work if we can compute the correct
  *                  Bresenham error values.
  *   TwoPointLine:  The Radeon supports this. Not Bresenham.
@@ -69,7 +69,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
 
-#define RADEON_CLIPPING   1
 #define RADEON_TRAPEZOIDS 0	/* Trapezoids don't work               */
 
 				/* X and server generic header files */
@@ -468,39 +467,6 @@ static void RADEONSubsequentSolidFillTrap(ScrnInfoPtr pScrn, int y, int h,
     OUTREG(RADEON_LEAD_BRES_DEC,      -dyR);
     OUTREG(RADEON_LEAD_BRES_LNTH_SUB, h << 4);
 #endif
-}
-#endif
-
-#if RADEON_CLIPPING
-/* Setup for XAA clipping rectangle.
-
-   Tests: xtest CH06/drwrctngl
-*/
-static void RADEONSetClippingRectangle(ScrnInfoPtr pScrn,
-				       int left, int top,
-				       int right, int bottom)
-{
-    RADEONInfoPtr info        = RADEONPTR(pScrn);
-    unsigned char *RADEONMMIO = info->MMIO;
-
-    if (left > 8191 || top > 8191 || right > 8191 || bottom > 8191
-	|| left < 0 || top < 0 || right < 0 || bottom < 0
-	|| left > 4000 || right > 4000 || top > 4000 || bottom > 4000
-	|| left >= right || top >= bottom)
-	RADEONTRACE(("Clip %d %d %d %d ************************************\n",
-		     left, top, right, bottom));
-
-    info->dp_gui_master_cntl |= RADEON_GMC_DST_CLIPPING;
-    RADEONWaitForFifo(pScrn,       2);
-    OUTREG(RADEON_SC_TOP_LEFT,     (top << 16)    | left);
-    OUTREG(RADEON_SC_BOTTOM_RIGHT, (bottom << 16) | right);
-}
-
-static void RADEONDisableClipping (ScrnInfoPtr pScrn)
-{
-    RADEONInfoPtr info        = RADEONPTR(pScrn);
-    
-    info->dp_gui_master_cntl &= ~RADEON_GMC_DST_CLIPPING;
 }
 #endif
 
@@ -1030,21 +996,6 @@ static void RADEONMMIOAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
     a->DashPatternMaxLength            = 32;
     a->DashedLineFlags                 = (LINE_PATTERN_LSBFIRST_LSBJUSTIFIED
 					  | LINE_PATTERN_POWER_OF_2_ONLY);
-#if RADEON_CLIPPING
-				/* Clipping. */
-    if (info->CurrentLayout.depth != 8 &&
-	info->CurrentLayout.pixel_code != 24) {
-				/* There is one xtest error in 8bpp and
-                                   many xtest errors in 24/24 that do not
-                                   appear at other depths. */
-	a->SetClippingRectangle            = RADEONSetClippingRectangle;
-	a->DisableClipping                 = RADEONDisableClipping;
-	a->ClippingFlags
-	    = (HARDWARE_CLIP_SCREEN_TO_SCREEN_COPY
-	       | HARDWARE_CLIP_MONO_8x8_FILL
-	       | HARDWARE_CLIP_SOLID_FILL);
-    }
-#endif
 
 				/* ImageWrite */
     a->NumScanlineImageWriteBuffers    = 1;
