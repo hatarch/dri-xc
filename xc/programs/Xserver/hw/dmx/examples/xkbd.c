@@ -77,6 +77,16 @@ int main(int argc, char **argv)
         return -1;
     }
     printf("Device id = %d\n", xkb->device_spec);
+    printf("Min keycode = 0x%02x\n", xkb->min_key_code);
+    printf("Max keycode = 0x%02x\n", xkb->max_key_code);
+#define PRINTNAME(x)                                                       \
+    printf("names.%s = %s\n",                                              \
+           #x, xkb->names->x ? XGetAtomName(display, xkb->names->x) : "")
+    PRINTNAME(keycodes);
+    PRINTNAME(geometry);
+    PRINTNAME(symbols);
+    PRINTNAME(types);
+    PRINTNAME(compat);
 
     XCloseDisplay(display);
     return 0;

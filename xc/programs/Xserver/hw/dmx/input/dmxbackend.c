@@ -53,7 +53,8 @@
 
 #include "globals.h"
 
-#include "XInput.h"
+#include <X11/extensions/XInput.h>
+#include <X11/XKBlib.h>
 
 typedef struct _myPrivate {
     DMX_COMMON_PRIVATE;
@@ -63,6 +64,7 @@ typedef struct _myPrivate {
     int                     lastY;
     int                     screen;
     int                     initialized;
+    DevicePtr               mou, kbd;
 } myPrivate;
 
 pointer dmxBackendCreatePrivate(DeviceIntPtr pDevice)
@@ -255,7 +257,7 @@ void dmxBackendCollectEvents(DevicePtr pDev,
                 
                 v[0]     = dmxScreen->originX + newX;
                 v[1]     = dmxScreen->originY + newY;
-                motion(pDev, 2, v, DMX_ABSOLUTE);
+                motion(priv->mou, 2, v, DMX_ABSOLUTE);
             } else {
                 int newX = dmxScreen->originX + priv->lastX - X.xmotion.x;
                 int newY = dmxScreen->originY + priv->lastY - X.xmotion.y;
@@ -269,12 +271,16 @@ void dmxBackendCollectEvents(DevicePtr pDev,
                 priv->lastY = X.xmotion.y;
                 v[0]        = newX;
                 v[1]        = newY;
-                motion(pDev, 2, v, DMX_RELATIVE);
+                motion(priv->mou, 2, v, DMX_RELATIVE);
             }
 	    break;
 
+        case KeyPress:
+        case KeyRelease:
+            enqueue(priv->kbd, NULL, &X);
+            break;
 	default:
-            enqueue(pDev, NULL, &X);
+            enqueue(priv->mou, NULL, &X);
 	    break;
 	}
     }
@@ -310,6 +316,8 @@ void dmxBackendInit(DevicePtr pDev)
     int               num;
     int               i;
 
+    if (dmxLocal->type == DMX_LOCAL_MOUSE)    priv->mou = pDev;
+    if (dmxLocal->type == DMX_LOCAL_KEYBOARD) priv->kbd = pDev;
     if (priv->initialized++) return; /* Only do once for mouse/keyboard pair */
 
     /* Fill in myPrivate */
@@ -376,6 +384,26 @@ void dmxBackendMouGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info)
 
 void dmxBackendKbdGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info)
 {
+    GETPRIVFROMPDEV;
+#ifdef XKB
+    XkbDescPtr       xkb;
+        
+    xkb              = XkbGetKeyboard(priv->display,
+                                      XkbAllComponentsMask,
+                                      XkbUseCoreKbd); /* FIXME */
+    if (xkb) {
+        info->names.keymap   = NULL;
+#define NAME(x) xkb->names->x ? XGetAtomName(priv->display,xkb->names->x) :NULL
+        info->names.keycodes = NAME(keycodes);
+        info->names.types    = NAME(types);
+        info->names.compat   = NAME(compat);
+        info->names.symbols  = NAME(symbols);
+        info->names.geometry = NAME(geometry);
+        info->freenames      = 1;
+#undef NAME
+        XkbFreeKeyboard(xkb, 0, True);
+    }
+#endif
     info->keyboard         = 1;
     info->keyClass         = 1;
     dmxCommonKbdGetMap(pDev, &info->keySyms, info->modMap);

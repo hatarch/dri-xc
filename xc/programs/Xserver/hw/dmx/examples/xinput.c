@@ -35,7 +35,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <X11/Xlib.h>
-#include <XInput.h>
+#include <X11/XKBlib.h>
+#include <X11/extensions/XInput.h>
+#include <X11/extensions/XKB.h>
+#include <X11/extensions/XKBstr.h>
 #include <sys/time.h>
 
 int main(int argc, char **argv)
@@ -78,7 +81,8 @@ int main(int argc, char **argv)
 
     for (i = 0; i < count; i++) {
         XAnyClassPtr any;
-        const char   *kind = "Unknown";
+        const char   *kind   = "Unknown";
+        int          has_key = 0;
         
         switch (devInfo[i].use) {
         case IsXPointer:         kind = "XPointer";         break;
@@ -93,7 +97,7 @@ int main(int argc, char **argv)
              any = (XAnyClassPtr)((char *)any + any->length), j++) {
             const char   *class = "unk";
             switch (any->class) {
-            case KeyClass:       class = "key"; break;
+            case KeyClass:       class = "key"; ++has_key; break;
             case ButtonClass:    class = "btn"; break;
             case ValuatorClass:  class = "val"; break;
             case FeedbackClass:  class = "fdb"; break;
@@ -104,7 +108,50 @@ int main(int argc, char **argv)
             printf(" %s", class);
         }
         printf("\n");
+
+        if (has_key) {
+            XkbDescPtr           xkb;
+            if ((xkb = XkbGetKeyboard(display,
+                                      XkbAllComponentsMask,
+                                      devInfo[i].id))) {
+                printf("    Device id = %d\n", xkb->device_spec);
+                printf("    Min keycode = 0x%02x\n", xkb->min_key_code);
+                printf("    Max keycode = 0x%02x\n", xkb->max_key_code);
+#define PRINTNAME(x)                                                     \
+    printf("    %s = %s\n",                                              \
+           #x, xkb->names->x ? XGetAtomName(display, xkb->names->x) : "")
+                PRINTNAME(keycodes);
+                PRINTNAME(geometry);
+                PRINTNAME(symbols);
+                PRINTNAME(types);
+                PRINTNAME(compat);
+                XkbFreeKeyboard(xkb, 0, True);
+            }
+        }
+
+#if 0
+        if (devInfo[i].use == IsXKeyboard) {
+            int                   max;
+            XkbComponentNamesRec  patterns = { "*", "*", "*", "*", "*", "*" };
+            XkbComponentListPtr   list = XkbListComponents(display,
+                                                           devInfo[i].id,
+                                                           &patterns,
+                                                           &max);
+#define PRINT(x, y)                                                         \
+            printf("%s = %d:\n", #x, list->x);                              \
+            for (j =0 ; j < list->x; j++) printf("  %s\n", list->y[j].name)
+
+            PRINT(num_keymaps, keymaps);
+            PRINT(num_keycodes, keycodes);
+            PRINT(num_types, types);
+            PRINT(num_compat, compat);
+            PRINT(num_symbols, symbols);
+            PRINT(num_geometry, geometry);
+            XkbFreeComponentList(list);
+        }
+#endif
     }
+            
 
     if (device >=0){
         int         count = 0;

@@ -43,5 +43,4 @@ extern int  dmxPointerGetMotionEvents(DeviceIntPtr pDevice,
                                       ScreenPtr pScreen);
 extern void dmxPointerPutMotionEvent(DeviceIntPtr pDevice, int numAxes,
                                      int *v, unsigned long time);
-
 #endif

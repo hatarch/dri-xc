@@ -38,6 +38,10 @@
 #include "dmx.h"
 #include "dmxinput.h"
 #include "dmxlog.h"
+#ifdef XKB
+#include <X11/extensions/XKBstr.h>
+#endif
+
 
 #define DMX_LOCAL_DEFAULT_KEYBOARD "kbd"
 #define DMX_LOCAL_DEFAULT_POINTER  "ps2"
@@ -70,8 +74,10 @@ typedef struct _DMXLocalInitInfo {
     int                  keyClass;
     KeySymsRec           keySyms;
     CARD8                modMap[MAP_LENGTH];
-#ifdef XKEYBOARD
+#ifdef XKB
+    XkbDescPtr           xkb;
     XkbComponentNamesRec names;
+    int                  freenames;
 #endif
 
     int                  buttonClass;

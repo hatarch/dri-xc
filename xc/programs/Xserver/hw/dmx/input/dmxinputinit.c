@@ -58,18 +58,18 @@
 
 #include <X11/Xmu/SysUtil.h>
 
+#ifdef XKB
+#include <X11/extensions/XKB.h>
+#include <X11/extensions/XKBstr.h>
+#include <X11/extensions/XKBsrv.h>
+#endif
+
 #ifdef XINPUT
 #include "XI.h"
 #include "XIproto.h"
 #include "exevents.h"
 #define EXTENSION_PROC_ARGS void *
 #include "extinit.h"
-#endif
-
-#ifdef XKB
-#include <X11/extensions/XKB.h>
-#include <X11/extensions/XKBstr.h>
-#include <X11/extensions/XKBsrv.h>
 #endif
 
 static DMXLocalInputInfoRec DMXDummyMou = {
@@ -265,31 +265,60 @@ static int dmxKeyboardOn(DeviceIntPtr pDevice, DMXLocalInitInfo *info)
             return BadImplementation;
 #ifdef XKB
     } else {
-        XkbComponentNamesRec names;
-        names.keymap   = XkbInitialMap;
-        names.keycodes = NULL;
-        names.types    = NULL;
-        names.compat   = NULL;
-        names.symbols  = NULL;
-        names.geometry = NULL;
-        dmxLogInput(dmxLocal->dmxInput,
-                    "Initializing XKEYBOARD with %s %s %s %s %s\n",
-                    dmxConfigGetXkbRules(),
-                    dmxConfigGetXkbModel(),
-                    dmxConfigGetXkbLayout(),
-                    dmxConfigGetXkbVariant() ? dmxConfigGetXkbVariant() : "",
-                    dmxConfigGetXkbOptions() ? dmxConfigGetXkbOptions() : "");
         XkbSetRulesDflts(dmxConfigGetXkbRules(),
                          dmxConfigGetXkbModel(),
                          dmxConfigGetXkbLayout(),
                          dmxConfigGetXkbVariant(),
                          dmxConfigGetXkbOptions());
+        if (XkbInitialMap) {    /* Set with -kbmap */
+            dmxLogInput(dmxLocal->dmxInput,
+                        "XKEYBOARD: Using %s (from command line)\n",
+                        XkbInitialMap);
+            if ((info->names.keymap = strchr(XkbInitialMap, '/')))
+                ++info->names.keymap;
+            else
+                info->names.keymap = XkbInitialMap;
+            info->names.keycodes   = NULL;
+            info->names.types      = NULL;
+            info->names.compat     = NULL;
+            info->names.symbols    = NULL;
+            info->names.geometry   = NULL;
+        } else {
+            if (info->names.keycodes) {
+                if (info->names.symbols)
+                    dmxLogInput(dmxLocal->dmxInput,
+                                "XKEYBOARD: Using %s/%s (from driver)\n",
+                                info->names.keycodes, info->names.symbols);
+                else
+                    dmxLogInput(dmxLocal->dmxInput,
+                                "XKEYBOARD: Using %s (from driver)\n",
+                                info->names.keycodes);
+            } else {
+                dmxLogInput(dmxLocal->dmxInput,
+                            "XKEYBOARD: Using %s/%s(%s) %s %s (defaults)\n",
+                            dmxConfigGetXkbRules(),
+                            dmxConfigGetXkbLayout(),
+                            dmxConfigGetXkbModel(),
+                            dmxConfigGetXkbVariant()
+                            ? dmxConfigGetXkbVariant() : "",
+                            dmxConfigGetXkbOptions()
+                            ? dmxConfigGetXkbOptions() : "");
+            }
+        }
         XkbInitKeyboardDeviceStruct(pDevice,
-                                    &names,
+                                    &info->names,
                                     &info->keySyms,
                                     info->modMap,
                                     dmxKeyboardBellProc,
                                     dmxKeyboardKbdCtrlProc);
+    }
+    if (info->freenames) {
+        if (info->names.keymap)   XFree(info->names.keymap);
+        if (info->names.keycodes) XFree(info->names.keycodes);
+        if (info->names.types)    XFree(info->names.types);
+        if (info->names.compat)   XFree(info->names.compat);
+        if (info->names.symbols)  XFree(info->names.symbols);
+        if (info->names.geometry) XFree(info->names.geometry);
     }
 #endif
 
@@ -306,9 +335,9 @@ static int dmxDeviceOnOff(DeviceIntPtr pDevice, int what)
     
     if (!dmxLocal) return BadImplementation;
 
+    memset(&info, 0, sizeof(info));
     switch (what) {
     case DEVICE_INIT:
-        memset(&info, 0, sizeof(info));
         if (dmxLocal->init) dmxLocal->init(pDev);
         if (dmxLocal->get_info) dmxLocal->get_info(pDev, &info);
         if (info.keyboard) {    /* XKEYBOARD makes this a special case */
@@ -353,6 +382,7 @@ static int dmxDeviceOnOff(DeviceIntPtr pDevice, int what)
         pDev->on = FALSE;
         break;
     }
+    if (info.xkb) XkbFreeKeyboard(info.xkb, 0, True);
     return Success;
 }
 

@@ -53,7 +53,7 @@
 extern char dispatchException;
 static int  dmxGlobalX, dmxGlobalY; /* Global cursor position */
 
-#define DMX_EVENTS_DEBUG 0
+#define DMX_EVENTS_DEBUG 2
 
 static int dmxApplyFunctions(DMXInputInfo *dmxInput, DMXFunctionType f)
 {
@@ -68,22 +68,33 @@ static int dmxApplyFunctions(DMXInputInfo *dmxInput, DMXFunctionType f)
 
 static int dmxCheckFunctionKeys(DMXLocalInputInfoPtr dmxLocal, XEvent *X)
 {
-    unsigned int state  = X->xkey.state;
-    KeySym       keySym = XLookupKeysym(&X->xkey, 0);
+    unsigned short state  = 0;
+    int            type   = X->xkey.type;
+    KeySym         keySym = XLookupKeysym(&X->xkey, 0);
+
+    if (dmxLocal->pDevice->key) state = dmxLocal->pDevice->key->state;
     
+#if DMX_EVENTS_DEBUG > 1
+    dmxLog(dmxDebug,
+           "dmxCheckFunctionKeys: keySym=0x%04x %s"
+           " keycode = 0x%04x state=0x%04x (was 0x%04x)\n",
+           keySym, type == KeyPress ? "press" : "release",
+           X->xkey.keycode, state, X->xkey.state);
+#endif
+
     if ((state & (ControlMask|Mod1Mask)) != (ControlMask|Mod1Mask)) return 0;
 
     switch (keySym) {
     case XK_g:
-        if (X->xkey.type == KeyPress)
+        if (type == KeyPress)
             dmxApplyFunctions(dmxLocal->dmxInput, DMX_FUNCTION_GRAB);
         return 1;
     case XK_f:
-        if (X->xkey.type == KeyPress)
+        if (type == KeyPress)
             dmxApplyFunctions(dmxLocal->dmxInput, DMX_FUNCTION_FINE);
         return 1;
     case XK_q:
-        if (X->xkey.type == KeyPress && dmxLocal->core)
+        if (type == KeyPress && dmxLocal->core)
             if (dmxApplyFunctions(dmxLocal->dmxInput,
                                   DMX_FUNCTION_TERMINATE)) {
                 dmxLog(dmxInfo, "User request for termination\n");
@@ -279,6 +290,7 @@ static void dmxExtMotion(DMXLocalInputInfoPtr dmxLocal,
     int                    i;
     int                    count;
 
+    memset(xE, 0, sizeof(xE));
     miPointerPosition(&rootX, &rootY);
 
     if (numAxes > DMX_MAX_AXES) numAxes = DMX_MAX_AXES;
@@ -358,12 +370,13 @@ static void dmxEnqueueXEvent(DMXLocalInputInfoPtr dmxLocal, XEvent *X)
 {
     xEvent x;
 
+    memset(&x, 0, sizeof(x));
     switch (X->type) {
     case KeyPress:
         if (dmxCheckFunctionKeys(dmxLocal, X)) return;
-        x.u.u.type                = KeyPress;
-        x.u.u.detail              = X->xkey.keycode;
-        x.u.keyButtonPointer.time = GetTimeInMillis();
+        x.u.u.type                 = KeyPress;
+        x.u.u.detail               = X->xkey.keycode;
+        x.u.keyButtonPointer.time  = GetTimeInMillis();
         dmxEnqueueRawEvent(dmxLocal, &x);
         break;
     case KeyRelease:

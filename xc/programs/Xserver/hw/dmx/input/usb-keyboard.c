@@ -244,9 +244,9 @@ static KeySym map[NUM_KEYCODES * GLYPHS_PER_KEY] = {
     /* 0x7a */  XK_Menu,	NoSymbol,	NoSymbol,	NoSymbol,
     /* 0x7b */  NoSymbol,	NoSymbol,	NoSymbol,	NoSymbol,
     /* 0x7c */  NoSymbol,	NoSymbol,	NoSymbol,	NoSymbol,
-    /* 0x7d */  NoSymbol,	NoSymbol,	NoSymbol,	NoSymbol,
-    /* 0x7e */  NoSymbol,	NoSymbol,	NoSymbol,	NoSymbol,
-    /* 0x7f */  NoSymbol,	NoSymbol,	NoSymbol,	NoSymbol,
+    /* 0x7d */  XK_Super_L,	NoSymbol,	NoSymbol,	NoSymbol,
+    /* 0x7e */  XK_Super_R,	NoSymbol,	NoSymbol,	NoSymbol,
+    /* 0x7f */  XK_Menu,	NoSymbol,	NoSymbol,	NoSymbol,
 };
 
 static int kbdLinuxKeyDown(myPrivate *priv, xEvent *xE)
@@ -498,4 +498,6 @@ void kbdUSBGetInfo(DevicePtr pDev, DMXLocalInitInfoPtr info)
     kbdUSBGetMap(pDev, &info->keySyms, info->modMap);
     info->focusClass       = 1;
     info->kbdFeedbackClass = 1;
+    info->names.keycodes   = "powerpcps2";
+    info->names.symbols    = "us(pc104)";
 }

@@ -39,12 +39,13 @@
 
 #define OFFSET(offset,element) ((offset) * (numAxes + 1) + (element))
 
+/** Return size of motion buffer. \see DMX_MOTION_SIZE */
 int dmxPointerGetMotionBufferSize(void)
 {
     return DMX_MOTION_SIZE;
 }
 
-/* This routine performs the same function as miPointerGetMotionEvents:
+/** This routine performs the same function as miPointerGetMotionEvents:
  * the events in the motion history that are between the start and stop
  * times (in mS) are placed in the coords vector, and the count of the
  * number of items so placed is returned.  This routine is called from
@@ -85,8 +86,8 @@ int dmxPointerGetMotionEvents(DeviceIntPtr pDevice,
     return count;
 }
 
-/* This routine adds an event to the motion history.  A similar function
- * is performed by miPointerMove. */
+/** This routine adds an event to the motion history.  A similar
+ * function is performed by miPointerMove. */
 void dmxPointerPutMotionEvent(DeviceIntPtr pDevice, int numAxes, int *v,
                               unsigned long time)
 {
