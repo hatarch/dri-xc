@@ -985,6 +985,7 @@ const GLubyte *glGetString(GLenum name)
 	  case GL_EXTENSIONS:
 	    gc->extensions = __glXCombineExtensionStrings( s, __glXGLClientExtensions );
 	    XFree( s );
+	    s = gc->extensions;
 	    break;
 	}
     }
