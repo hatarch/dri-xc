@@ -114,6 +114,7 @@ static void TAG(render_points_verts)( GLcontext *ctx,
 				      GLuint flags )
 {
    LOCAL_VARS;
+   if (0) fprintf(stderr, "%s\n", __FUNCTION__);
    EMIT_PRIM( ctx, GL_POINTS, HW_POINTS, start, count );
 }
 
@@ -123,6 +124,7 @@ static void TAG(render_lines_verts)( GLcontext *ctx,
 				     GLuint flags )
 {
    LOCAL_VARS;
+   if (0) fprintf(stderr, "%s\n", __FUNCTION__);
    count -= (count-start) & 1;
 
    if (start+1 >= count)
@@ -146,6 +148,7 @@ static void TAG(render_line_strip_verts)( GLcontext *ctx,
 					  GLuint flags )
 {
    LOCAL_VARS;
+   if (0) fprintf(stderr, "%s\n", __FUNCTION__);
 
    if (start+1 >= count)
       return;
@@ -203,6 +206,7 @@ static void TAG(render_line_loop_verts)( GLcontext *ctx,
 {
    LOCAL_VARS;
    GLuint j, nr;
+   if (0) fprintf(stderr, "%s\n", __FUNCTION__);
 
    if (flags & PRIM_BEGIN) {
       j = start;
@@ -213,6 +217,9 @@ static void TAG(render_line_loop_verts)( GLcontext *ctx,
       j = start + 1;
 
    if (flags & PRIM_END) {
+
+      if (start+1 >= count)
+	 return;
 
       if (PREFER_DISCREET_ELT_PRIM( count-start, HW_LINES )) {
 	 int dmasz = GET_SUBSEQUENT_VB_MAX_ELTS();
@@ -264,9 +271,6 @@ static void TAG(render_line_loop_verts)( GLcontext *ctx,
 	 int dmasz = GET_SUBSEQUENT_VB_MAX_ELTS();
 	 int currentsz;
 
-	 if (start+1 >= count)
-	    return;
-
 	 ELT_INIT( GL_LINE_STRIP, HW_LINE_STRIP );
 
 	 currentsz = GET_CURRENT_VB_MAX_ELTS();
@@ -304,6 +308,7 @@ static void TAG(render_triangles_verts)( GLcontext *ctx,
 					 GLuint flags )
 {
    LOCAL_VARS;
+   if (0) fprintf(stderr, "%s\n", __FUNCTION__);
 
    count -= (count-start)%3;
 
@@ -324,6 +329,7 @@ static void TAG(render_tri_strip_verts)( GLcontext *ctx,
 					 GLuint flags )
 {
    LOCAL_VARS;
+   if (0) fprintf(stderr, "%s\n", __FUNCTION__);
 
    if (start + 2 >= count)
       return;
@@ -405,6 +411,7 @@ static void TAG(render_tri_fan_verts)( GLcontext *ctx,
 				       GLuint flags )
 {
    LOCAL_VARS;
+   if (0) fprintf(stderr, "%s\n", __FUNCTION__);
 
    if (start+2 >= count) 
       return;
@@ -458,6 +465,7 @@ static void TAG(render_poly_verts)( GLcontext *ctx,
 				    GLuint flags )
 {
    LOCAL_VARS;
+   if (0) fprintf(stderr, "%s\n", __FUNCTION__);
 
    if (start+2 >= count) 
       return;
@@ -471,6 +479,7 @@ static void TAG(render_quad_strip_verts)( GLcontext *ctx,
 					  GLuint flags )
 {
    LOCAL_VARS;
+   if (0) fprintf(stderr, "%s\n", __FUNCTION__);
 
    count -= (count-start) & 1;
 
@@ -534,6 +543,7 @@ static void TAG(render_quads_verts)( GLcontext *ctx,
 				     GLuint flags )
 {
    LOCAL_VARS;
+   if (0) fprintf(stderr, "%s\n", __FUNCTION__);
    count -= (count-start)%4;
 
    if (start+3 >= count) 
@@ -729,6 +739,8 @@ static void TAG(render_line_loop_elts)( GLcontext *ctx,
    int currentsz;
    GLuint *elts = GET_ELTS();
    GLuint j, nr;
+
+   if (0) fprintf(stderr, "%s\n", __FUNCTION__);
 
    if (flags & PRIM_BEGIN)
       j = start;
