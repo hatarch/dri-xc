@@ -1021,7 +1021,7 @@ void mgaEmitHwStateLocked( mgaContextPtr mmesa )
 #endif
 
       mmesa->setup.alphactrl &= AC_src_MASK & AC_dst_MASK & AC_atmode_MASK
-	  & AC_atref_MASK;
+	  & AC_atref_MASK & AC_alphasel_MASK;
       mmesa->setup.alphactrl |= 
 	  ((mmesa->hw.alpha_func & mmesa->hw.alpha_func_enable)
 	   | ((mmesa->hw.blend_func & mmesa->hw.blend_func_enable)
