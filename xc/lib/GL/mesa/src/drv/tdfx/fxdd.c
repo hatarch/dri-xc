@@ -1028,6 +1028,174 @@ readpixels_R5G6B5(GLcontext * ctx, GLint x, GLint y,
 
 
 
+static GLboolean
+readpixels_R8G8B8A8(GLcontext * ctx, GLint x, GLint y,
+                    GLsizei width, GLsizei height,
+                    GLenum format, GLenum type,
+                    const struct gl_pixelstore_attrib *packing,
+                    GLvoid * dstImage)
+{
+    if ((format != GL_BGRA || type != GL_UNSIGNED_INT_8_8_8_8)
+     && (format != GL_BGRA || type != GL_UNSIGNED_BYTE)) {
+        return GL_FALSE;        /* format/type not optimised */
+    }
+
+    if (ctx->Pixel.ScaleOrBiasRGBA || ctx->Pixel.MapColorFlag) {
+        return GL_FALSE;        /* can't do this */
+    }
+
+    {
+        fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
+        GrLfbInfo_t info;
+        GLboolean result = GL_FALSE;
+
+        const GLint winX = fxMesa->x_offset;
+        const GLint winY = fxMesa->y_offset + fxMesa->height - 1;
+        const GLint scrX = winX + x;
+        const GLint scrY = winY - y;
+
+        /* look for clipmasks, giveup if region obscured */
+        if (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT) {
+            int i;
+            for (i = 0; i < fxMesa->numClipRects; i++) {
+                const XF86DRIClipRectPtr rect = &fxMesa->pClipRects[i];
+                
+                if (scrY < rect->y1 || scrY+height > rect->y2) {
+                    if (scrX < rect->x1 || scrX+width > rect->x2) {
+                        return GL_FALSE;    /* src is obscured */
+                    }
+                }
+            }
+        }
+
+        BEGIN_BOARD_LOCK(fxMesa);
+        info.size = sizeof(info);
+        if (grLfbLock(GR_LFB_READ_ONLY,
+                      fxMesa->currentFB,
+                      GR_LFBWRITEMODE_ANY,
+                      GR_ORIGIN_UPPER_LEFT, FXFALSE, &info)) {
+#ifdef XF86DRI
+            const GLint srcStride = (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT)
+                ? (fxMesa->screen_width) : (info.strideInBytes / 4);
+#else
+            const GLint srcStride = info.strideInBytes / 4; /* stride in GLuints */
+#endif
+            const GLuint *src = (const GLuint *) info.lfbPtr
+                + scrY * srcStride + scrX;
+            const GLint dstStride =
+                _mesa_image_row_stride(packing, width, format, type);
+            const GLubyte *dst = (GLubyte *) _mesa_image_address(packing,
+                dstImage, width, height, format, type, 0, 0, 0);
+
+            if ((format == GL_BGRA && type == GL_UNSIGNED_INT_8_8_8_8)
+             || (format == GL_BGRA && type == GL_UNSIGNED_BYTE)) {
+                const GLint widthInBytes = width * 4;
+                GLint row;
+                for (row = 0; row < height; row++) {
+                    MEMCPY(dst, src, widthInBytes);
+                    dst += dstStride;
+                    src -= srcStride;
+                }
+                result = GL_TRUE;
+            }
+
+            grLfbUnlock(GR_LFB_READ_ONLY, fxMesa->currentFB);
+        }
+        END_BOARD_LOCK(fxMesa);
+        return result;
+    }
+}
+
+
+
+static GLboolean
+drawpixels_R8G8B8A8(GLcontext * ctx, GLint x, GLint y,
+                    GLsizei width, GLsizei height,
+                    GLenum format, GLenum type,
+                    const struct gl_pixelstore_attrib *unpack,
+                    const GLvoid * pixels)
+{
+    if ((format != GL_BGRA || type != GL_UNSIGNED_INT_8_8_8_8)
+     && (format != GL_BGRA || type != GL_UNSIGNED_BYTE)) {
+        return GL_FALSE;        /* format/type not optimised */
+    }
+
+    if (ctx->Pixel.ZoomX!=1.0F || ctx->Pixel.ZoomY!=1.0F) {
+        return GL_FALSE;        /* can't scale pixels */
+    }
+
+    if (ctx->Pixel.ScaleOrBiasRGBA || ctx->Pixel.MapColorFlag) {
+        return GL_FALSE;        /* can't do this */
+    }
+
+    {
+        fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
+        GrLfbInfo_t info;
+        GLboolean result = GL_FALSE;
+        GrLfbWriteMode_t mode;
+
+        const GLint winX = fxMesa->x_offset;
+        const GLint winY = fxMesa->y_offset + fxMesa->height - 1;
+        const GLint scrX = winX + x;
+        const GLint scrY = winY - y;
+
+        /* look for clipmasks, giveup if region obscured */
+        if (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT) {
+            int i;
+            for (i = 0; i < fxMesa->numClipRects; i++) {
+                const XF86DRIClipRectPtr rect = &fxMesa->pClipRects[i];
+                
+                if (scrY < rect->y1 || scrY+height > rect->y2) {
+                    if (scrX < rect->x1 || scrX+width > rect->x2) {
+                        return GL_FALSE;    /* dst is obscured */
+                    }
+                }
+            }
+        }
+
+        if (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT)
+            mode = GR_LFBWRITEMODE_8888;
+        else
+            mode = GR_LFBWRITEMODE_888;
+
+        BEGIN_BOARD_LOCK(fxMesa);
+        info.size = sizeof(info);
+        if (grLfbLock(GR_LFB_WRITE_ONLY,
+                      fxMesa->currentFB,
+                      mode, GR_ORIGIN_UPPER_LEFT, FXFALSE, &info)) {
+#ifdef XF86DRI
+            const GLint dstStride = (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT)
+                ? (fxMesa->screen_width * 4) : (info.strideInBytes);
+#else
+            const GLint dstStride = info.strideInBytes;
+#endif
+            const GLubyte *dst = (const GLubyte *) info.lfbPtr
+                + scrY * dstStride + scrX * 4;
+            const GLint srcStride =
+                _mesa_image_row_stride(unpack, width, format, type);
+            const GLubyte *src = (GLubyte *) _mesa_image_address(unpack,
+                pixels, width, height, format, type, 0, 0, 0);
+
+            if ((format == GL_BGRA && type == GL_UNSIGNED_INT_8_8_8_8)
+             || (format == GL_BGRA && type == GL_UNSIGNED_BYTE)) {
+                const GLint widthInBytes = width * 4;
+                GLint row;
+                for (row = 0; row < height; row++) {
+                    MEMCPY(dst, src, widthInBytes);
+                    dst -= dstStride;
+                    src += srcStride;
+                }
+                result = GL_TRUE;
+            }
+
+            grLfbUnlock(GR_LFB_WRITE_ONLY, fxMesa->currentFB);
+        }
+        END_BOARD_LOCK(fxMesa);
+        return result;
+    }
+}
+
+
 static void
 fxDDFinish(GLcontext *ctx)
 {
@@ -1334,8 +1502,7 @@ fxIsInHardware(GLcontext * ctx)
             && (ctx->Color.LogicOp != GL_COPY))
         || (ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR)
         ||
-        (!((ctx->
-            Color.ColorMask[RCOMP] == ctx->Color.ColorMask[GCOMP])
+        (!((ctx->Color.ColorMask[RCOMP] == ctx->Color.ColorMask[GCOMP])
            && (ctx->Color.ColorMask[GCOMP] == ctx->Color.ColorMask[BCOMP])
            && (ctx->Color.ColorMask[ACOMP] == ctx->Color.ColorMask[ACOMP])))
         ) {
@@ -1505,8 +1672,8 @@ fxSetupDDPointers(GLcontext * ctx)
         ctx->Visual->BlueBits == 8 &&
         ctx->Visual->AlphaBits == 8) {
         ctx->Driver.Bitmap = bitmap_R8G8B8A8;
-        ctx->Driver.DrawPixels = NULL;
-        ctx->Driver.ReadPixels = NULL;
+        ctx->Driver.DrawPixels = drawpixels_R8G8B8A8;
+        ctx->Driver.ReadPixels = readpixels_R8G8B8A8;
     }
     else if (ctx->Visual->RedBits == 5 &&
              ctx->Visual->GreenBits == 6 &&
