@@ -539,8 +539,8 @@ static void driMesaDestroyContext(Display *dpy, int scrn, void *private)
                    reference this drawable, so we can destroy the
                    drawable and remove it from the hash table */
 		pdraw = __driMesaFindDrawable(pdp->draw);
-		(*pdraw->destroyDrawable)(dpy, pdraw->private);
 		__driMesaRemoveDrawable(pdraw);
+		(*pdraw->destroyDrawable)(dpy, pdraw->private);
 		Xfree(pdraw);
 	    }
 	}
