@@ -126,7 +126,8 @@ struct __DRIscreenRec {
     /*
     ** Method to return a pointer to the DRI drawable data.
     */
-    __DRIdrawable *(*getDrawable)(Display *dpy, GLXDrawable draw);
+    __DRIdrawable *(*getDrawable)(Display *dpy, GLXDrawable draw,
+				  void *private);
 
     /*
     ** Opaque pointer to private per screen direct rendering data.  NULL

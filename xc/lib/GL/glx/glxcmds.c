@@ -551,7 +551,8 @@ void glXSwapBuffers(Display *dpy, GLXDrawable drawable)
 	    ** getDrawable returning NULL implies that the drawable is
 	    ** not bound to a direct rendering context.
 	    */
-	    pdraw = (*psc->driScreen.getDrawable)(dpy, drawable);
+	    pdraw = (*psc->driScreen.getDrawable)(dpy, drawable,
+						  psc->driScreen.private);
 	    if (pdraw) {
 		(*pdraw->swapBuffers)(dpy, pdraw->private);
 #if defined(XTHREADS)
