@@ -63,6 +63,17 @@ SUBDIRS += radeon
 SUBDIRS += tdfx
 #endif
 
+#elif defined(PpcArchitecture)
+
+SUBDIRS += common
+SUBDIRS += gamma
+SUBDIRS += mga
+SUBDIRS += r128
+SUBDIRS += radeon
+#if HasGlide3
+SUBDIRS += tdfx
+#endif
+
 #elif defined(SparcArchitecture)
 
 SUBDIRS += ffb
