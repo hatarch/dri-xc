@@ -194,14 +194,14 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
   pTDFXDRI->regsSize=TDFXIOMAPSIZE;
   if (drmAddMap(pTDFX->drmSubFD, (drmHandle)pTDFX->MMIOAddr, 
 		pTDFXDRI->regsSize, DRM_REGISTERS, 0, &pTDFXDRI->regs)<0) {
-    DRICloseScreen(pScreen);
+    TDFXDRICloseScreen(pScreen);
     return FALSE;
   }
   xf86DrvMsg(pScreen->myNum, X_INFO, "[drm] Registers = 0x%08lx\n",
 	       pTDFXDRI->regs);
 
   if (!(TDFXInitVisualConfigs(pScreen))) {
-    DRICloseScreen(pScreen);
+    TDFXDRICloseScreen(pScreen);
     return FALSE;
   }
   xf86DrvMsg(pScrn->scrnIndex, X_INFO, "visual configs initialized\n" );

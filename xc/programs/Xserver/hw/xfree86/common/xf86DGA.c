@@ -88,7 +88,7 @@ DGAInit(
     int i;
 
     if(!funcs->Sync || !funcs->SetMode || !funcs->SetViewport ||
-	!funcs->GetViewport || !funcs->OpenFramebuffer)
+       !funcs->GetViewport || !funcs->OpenFramebuffer)
 	return FALSE;
 
     if(!modes || !num)

@@ -1556,15 +1556,15 @@ static void fxSetupCull(GLcontext *ctx)
    if(ctx->Polygon.CullFlag) {
       switch(ctx->Polygon.CullFaceMode) {
       case GL_BACK:
-	 if(ctx->Polygon.FrontFace==GL_CCW)
+	if(ctx->Polygon.FrontFace==GL_CCW)
 	    FX_grCullMode(GR_CULL_NEGATIVE);
 	 else
 	    FX_grCullMode(GR_CULL_POSITIVE);
 	 break;
       case GL_FRONT:
-	 if(ctx->Polygon.FrontFace==GL_CCW)
-	    FX_grCullMode(GR_CULL_POSITIVE);
-	 else
+	if(ctx->Polygon.FrontFace==GL_CCW)
+	  FX_grCullMode(GR_CULL_POSITIVE);
+	else
 	    FX_grCullMode(GR_CULL_NEGATIVE);
 	 break;
       case GL_FRONT_AND_BACK:

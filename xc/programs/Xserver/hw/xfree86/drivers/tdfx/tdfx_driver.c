@@ -129,9 +129,6 @@ static Bool TDFXCloseScreen(int scrnIndex, ScreenPtr pScreen);
 /* Change screensaver state */
 static Bool TDFXSaveScreen(ScreenPtr pScreen, Bool unblank);
 
-/* Allow mode switching */
-Bool TDFXSwitchMode(int scrnIndex, DisplayModePtr mode, int flags);
-
 /* Cleanup server private data */
 static void TDFXFreeScreen(int scrnIndex, int flags);
 
@@ -1379,7 +1376,7 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
   hwp = VGAHWPTR(pScrn);
 
   if (!TDFXMapMem(pScrn)) return FALSE;
-  pScrn->memPhysBase = (int)pTDFX->FbBase;
+  pScrn->memPhysBase = (int)pTDFX->LinearAddr;
   pTDFX->lowMemLoc=0;
 
   if (!pTDFX->usePIO) {
@@ -1624,8 +1621,8 @@ static void
 TDFXLeaveVT(int scrnIndex, int flags) {
   ScrnInfoPtr pScrn;
   vgaHWPtr hwp;
-#ifdef XF86DRI
   ScreenPtr pScreen;
+#ifdef XF86DRI
   TDFXPtr pTDFX;
 #endif
 
@@ -1635,9 +1632,9 @@ TDFXLeaveVT(int scrnIndex, int flags) {
   hwp=VGAHWPTR(pScrn);
   TDFXRestore(pScrn);
   vgaHWLock(hwp);
+  pScreen = screenInfo.screens[scrnIndex];
 #ifdef XF86DRI
   if (pTDFX->directRenderingEnabled) {
-    pScreen = screenInfo.screens[scrnIndex];
     DRILock(pScreen);
   }
 #endif

@@ -100,7 +100,6 @@ static struct gl_prim_state next_quad_strip[4] = {
 
 #define INIT(ctx, prim)					\
 do {							\
-   if (ctx->PB->count > 0) gl_flush_pb(ctx);		\
    if (ctx->PB->primitive != prim) {			\
       gl_reduced_prim_change( ctx, prim );		\
    }							\
