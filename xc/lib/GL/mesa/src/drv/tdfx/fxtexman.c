@@ -751,6 +751,9 @@ fxTMInit(fxMesaContext fxMesa)
 {
     const char *extensions = FX_grGetString(fxMesa, GR_EXTENSION);
 
+    fxMesa->texBindNumber = 0;
+    fxMesa->tmPool = NULL;
+
     /* On Voodoo4 and later there's a UMA texture memory instead of
      * separate TMU0 and TMU1 segments.  We setup UMA mode here if
      * possible.
@@ -776,8 +779,6 @@ fxTMInit(fxMesaContext fxMesa)
         }
     }
 
-    fxMesa->texBindNumber = 0;
-    fxMesa->tmPool = NULL;
 }
 
 
