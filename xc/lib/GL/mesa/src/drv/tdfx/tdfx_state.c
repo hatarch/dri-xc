@@ -260,8 +260,6 @@ static void tdfxDDBlendFuncSeparate( GLcontext *ctx,
 
 /* =============================================================
  * Stipple
- *
- * Check that Glide3 has the stipple functionality.
  */
 
 static void tdfxUpdateStipple( GLcontext *ctx )
@@ -277,8 +275,6 @@ static void tdfxUpdateStipple( GLcontext *ctx )
 
    if (ctx->Polygon.StippleFlag) {
       mode = GR_STIPPLE_PATTERN;
-   } else {
-      mode = GR_STIPPLE_DISABLE;
    }
 
    if ( fxMesa->Stipple.Mode != mode ) {
@@ -1038,8 +1034,6 @@ static void tdfxDDSetReadBuffer( GLcontext *ctx,
 
 /* =============================================================
  * Polygon stipple 
- *
- * Check that Glide3 has the stipple functionality.
  */ 
 
 static void tdfxDDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
