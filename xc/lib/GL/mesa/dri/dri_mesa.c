@@ -937,10 +937,16 @@ static void driMesaDestroyScreen(Display *dpy, int scrn, void *private)
     __DRIscreenPrivate *psp = (__DRIscreenPrivate *)private;
 
     if (psp) {
+#if 0
+	/*
+	** NOT_DONE: For the same reason as that listed below, we cannot
+	** call the X server here to destroy the dummy context.
+	*/
 	if (psp->dummyContextPriv.driScreenPriv) {
 	    (void)XF86DRIDestroyContext(dpy, scrn,
 					psp->dummyContextPriv.contextID);
 	}
+#endif
 	if (psp->MesaAPI.ResetDriver)
 	    (*psp->MesaAPI.ResetDriver)(psp);
 	while (--psp->numVisuals >= 0) {
