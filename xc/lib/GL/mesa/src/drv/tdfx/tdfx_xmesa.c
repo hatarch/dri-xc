@@ -314,7 +314,7 @@ GLboolean XMesaMakeCurrent( __DRIcontextPrivate *driContextPriv,
 
    if ( driContextPriv ) {
       tdfxContextPtr fxMesa = (tdfxContextPtr) driContextPriv->driverPrivate;
-      GLcontext *ctx;
+      GLcontext *ctx = fxMesa->glCtx;
 
       if ( fxMesa->driDrawable != driDrawPriv ) {
 	 fxMesa->driDrawable = driDrawPriv;
@@ -329,7 +329,8 @@ GLboolean XMesaMakeCurrent( __DRIcontextPrivate *driContextPriv,
 
 	 /* FIXME: Force loading of window information */
 	 fxMesa->width = 0;
-	 tdfxUpdateWindowLocked( fxMesa );
+         tdfxUpdateClipping(ctx);
+         tdfxUploadClipping(fxMesa);
 
 	 UNLOCK_HARDWARE( fxMesa );
       } else {
@@ -337,12 +338,13 @@ GLboolean XMesaMakeCurrent( __DRIcontextPrivate *driContextPriv,
 
 	 grSstSelect( fxMesa->Glide.Board );
 	 grGlideSetState( fxMesa->Glide.State );
-	 tdfxUpdateWindowLocked( fxMesa );
+
+         tdfxUpdateClipping(ctx);
+         tdfxUploadClipping(fxMesa);
 
 	 UNLOCK_HARDWARE( fxMesa );
       }
 
-      ctx = fxMesa->glCtx;
       assert( ctx == driContextPriv->mesaContext );
 
       gl_make_current2( ctx, driDrawPriv->mesaBuffer,

@@ -22,5 +22,7 @@ extern void tdfxDDUpdateHwState( GLcontext *ctx );
 
 extern void tdfxInitState( tdfxContextPtr fxMesa );
 
+extern void tdfxUpdateClipping( GLcontext *ctx );
+
 #endif
 #endif

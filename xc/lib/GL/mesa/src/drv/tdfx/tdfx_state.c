@@ -498,9 +498,92 @@ static void tdfxDDFogfv( GLcontext *ctx, GLenum pname, const GLfloat *param )
  * Clipping
  */
 
-static void tdfxUpdateClipping( GLcontext *ctx )
+static int intersect_rect( XF86DRIClipRectPtr out,
+			   const XF86DRIClipRectPtr a,
+			   const XF86DRIClipRectPtr b)
+{
+   *out = *a;
+   if (b->x1 > out->x1) out->x1 = b->x1;
+   if (b->y1 > out->y1) out->y1 = b->y1;
+   if (b->x2 < out->x2) out->x2 = b->x2;
+   if (b->y2 < out->y2) out->y2 = b->y2;
+   if (out->x1 >= out->x2) return 0;
+   if (out->y1 >= out->y2) return 0;
+   return 1;
+}
+
+
+/*
+ * Examine XF86 cliprect list and scissor state to recompute our
+ * cliprect list.
+ */
+void tdfxUpdateClipping( GLcontext *ctx )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   __DRIdrawablePrivate *dPriv = fxMesa->driDrawable;
+
+   assert(ctx);
+   assert(fxMesa);
+   assert(dPriv);
+
+   if ( dPriv->x != fxMesa->x_offset || dPriv->y != fxMesa->y_offset ||
+	dPriv->w != fxMesa->width || dPriv->h != fxMesa->height ) {
+      fxMesa->x_offset = dPriv->x;
+      fxMesa->y_offset = dPriv->y;
+      fxMesa->width = dPriv->w;
+      fxMesa->height = dPriv->h;
+      fxMesa->y_delta =
+	 fxMesa->screen_height - fxMesa->y_offset - fxMesa->height;
+   }
+
+   if (fxMesa->scissoredClipRects && fxMesa->pClipRects) {
+      free(fxMesa->pClipRects);
+   }
+
+   if (ctx->Scissor.Enabled) {
+      /* intersect OpenGL scissor box with all cliprects to make a new
+       * list of cliprects.
+       */
+      XF86DRIClipRectRec scissor;
+      int x1 = ctx->Scissor.X + fxMesa->x_offset;
+      int y1 = fxMesa->screen_height - fxMesa->y_delta
+             - ctx->Scissor.Y - ctx->Scissor.Height;
+      int x2 = x1 + ctx->Scissor.Width;
+      int y2 = y1 + ctx->Scissor.Height;
+      scissor.x1 = MAX2(x1, 0);
+      scissor.y1 = MAX2(y1, 0);
+      scissor.x2 = MAX2(x2, 0);
+      scissor.y2 = MAX2(y2, 0);
+
+      assert(scissor.x2 >= scissor.x1);
+      assert(scissor.y2 >= scissor.y1);
+
+      fxMesa->pClipRects = malloc(dPriv->numClipRects
+                                  * sizeof(XF86DRIClipRectRec));
+      if (fxMesa->pClipRects) {
+         int i;
+         fxMesa->numClipRects = 0;
+         for (i = 0; i < dPriv->numClipRects; i++) {
+            if (intersect_rect(&fxMesa->pClipRects[fxMesa->numClipRects],
+                               &scissor, &dPriv->pClipRects[i])) {
+               fxMesa->numClipRects++;
+            }
+         }
+         fxMesa->scissoredClipRects = GL_TRUE;
+      }
+      else {
+         /* out of memory, forgo scissor */
+         fxMesa->numClipRects = dPriv->numClipRects;
+         fxMesa->pClipRects = dPriv->pClipRects;
+         fxMesa->scissoredClipRects = GL_FALSE;
+      }
+   }
+   else {
+      fxMesa->numClipRects = dPriv->numClipRects;
+      fxMesa->pClipRects = dPriv->pClipRects;
+      fxMesa->scissoredClipRects = GL_FALSE;
+   }
+
    fxMesa->dirty |= TDFX_UPLOAD_CLIP;
 }
 
@@ -964,9 +1047,6 @@ void tdfxDDUpdateHwState( GLcontext *ctx )
 #if 0
       if ( new_state & TDFX_NEW_RENDER )
 	 tdfxUpdateRenderAttrib( ctx );
-
-      if ( new_state & TDFX_NEW_WINDOW )
-	 tdfxUpdateWindow( ctx );
 #endif
 
       if ( new_state & TDFX_NEW_STENCIL )
@@ -994,31 +1074,6 @@ void tdfxDDUpdateHwState( GLcontext *ctx )
       tdfxEmitHwStateLocked( fxMesa );
       UNLOCK_HARDWARE( fxMesa );
    }
-}
-
-
-/*
- * This function sends the window position and cliprect list to
- * Glide for the given context.
- */
-void tdfxUpdateWindowLocked( tdfxContextPtr fxMesa )
-{
-   __DRIdrawablePrivate *dPriv = fxMesa->driDrawable;
-
-   if ( dPriv->x != fxMesa->x_offset || dPriv->y != fxMesa->y_offset ||
-	dPriv->w != fxMesa->width || dPriv->h != fxMesa->height ) {
-      fxMesa->x_offset = dPriv->x;
-      fxMesa->y_offset = dPriv->y;
-      fxMesa->width = dPriv->w;
-      fxMesa->height = dPriv->h;
-      fxMesa->y_delta =
-	 fxMesa->screen_height - fxMesa->y_offset - fxMesa->height;
-   }
-
-   tdfxUploadClipRects(fxMesa);
-
-   grDRIPosition( dPriv->x, dPriv->y, dPriv->w, dPriv->h,
-		  fxMesa->numClipRects, fxMesa->pClipRects );
 }
 
 

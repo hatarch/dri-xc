@@ -17,12 +17,9 @@
 
 extern void tdfxDDInitRenderFuncs( GLcontext *ctx );
 
-extern void tdfxUploadClipRects( tdfxContextPtr fxMesa );
-
-extern void tdfxSwapBuffers( tdfxContextPtr fxMesa );
-
 extern void tdfxEmitHwStateLocked( tdfxContextPtr fxMesa );
 
+extern void tdfxUploadClipping( tdfxContextPtr fxMesa );
 
 #define FLUSH_BATCH( fxMesa )
 

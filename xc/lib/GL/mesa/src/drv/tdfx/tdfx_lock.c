@@ -55,7 +55,8 @@ void tdfxGetLock( tdfxContextPtr fxMesa )
 #endif
 
     if ( *dPriv->pStamp != stamp || saPriv->ctxOwner != fxMesa->hHWContext ) {
-       tdfxUpdateWindowLocked( fxMesa );
+       tdfxUpdateClipping(fxMesa->glCtx);
+       tdfxUploadClipping(fxMesa);
     }
 
     /* Detect if we have swapped between 1 and >1 cliprects, and change

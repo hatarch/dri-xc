@@ -699,9 +699,6 @@ extern void tdfxDestroyContext( tdfxContextPtr fxMesa );
 extern GLboolean tdfxInitContext( __DRIdrawablePrivate *driDrawPriv,
 				  tdfxContextPtr fxMesa );
 
-extern void tdfxUpdateWindowLocked( tdfxContextPtr fxMesa );
-extern void tdfxEmitScissorLocked( tdfxContextPtr fxMesa );
-
 
 /* Color packing utilities
  */
