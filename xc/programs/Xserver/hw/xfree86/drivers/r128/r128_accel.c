@@ -75,6 +75,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
 
+#define R128_IMAGEWRITE 0       /* Disable ImageWrites - faster in software */
 #define R128_TRAPEZOIDS 0	/* Trapezoids don't work               */
 
 				/* X and server generic header files */
@@ -1062,6 +1063,7 @@ static void R128MMIOAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
 					  | LINE_PATTERN_POWER_OF_2_ONLY);
 
 				/* ImageWrite */
+#if R128_IMAGEWRITE
     a->NumScanlineImageWriteBuffers    = 1;
     a->ScanlineImageWriteBuffers       = info->scratch_buffer;
     info->scratch_buffer[0]            = info->scratch_save;
@@ -1075,6 +1077,7 @@ static void R128MMIOAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
 					  | LEFT_EDGE_CLIPPING
 					  | LEFT_EDGE_CLIPPING_NEGATIVE_X
 					  | SCANLINE_PAD_DWORD;
+#endif
 }
 
 /* Initialize XAA for supported acceleration and also initialize the

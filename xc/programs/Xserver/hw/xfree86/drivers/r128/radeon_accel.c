@@ -69,6 +69,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *
  */
 
+#define RADEON_IMAGEWRITE 0	/* Turned off by default - slower in accel */
+
 				/* X and server generic header files */
 #include "Xarch.h"
 #include "xf86.h"
@@ -944,6 +946,7 @@ static void RADEONMMIOAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
     a->DashedLineFlags                 = (LINE_PATTERN_LSBFIRST_LSBJUSTIFIED
 					  | LINE_PATTERN_POWER_OF_2_ONLY);
 
+#if RADEON_IMAGEWRITE
 				/* ImageWrite */
     a->NumScanlineImageWriteBuffers    = 1;
     a->ScanlineImageWriteBuffers       = info->scratch_buffer;
@@ -962,6 +965,7 @@ static void RADEONMMIOAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
 					 | SCANLINE_PAD_DWORD
 					 | LEFT_EDGE_CLIPPING
 					 | LEFT_EDGE_CLIPPING_NEGATIVE_X;
+#endif
 
 #if 0
 				/* Color 8x8 Pattern Fill */
