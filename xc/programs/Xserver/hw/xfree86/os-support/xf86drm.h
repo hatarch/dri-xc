@@ -31,7 +31,7 @@
  *
  */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/xf86drm.h,v 1.21 2002/12/24 17:42:59 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/xf86drm.h,v 1.26 2003/08/16 19:26:37 dawes Exp $ */
 
 #ifndef _XF86DRM_H_
 #define _XF86DRM_H_
@@ -289,7 +289,7 @@ typedef union _drmVBlank {
 #define DRM_LOCK_CONT  0x40000000 /**< Hardware lock is contended */
 
 #if defined(__GNUC__) && (__GNUC__ >= 2)
-# if defined(__i386) || defined(__x86_64__)
+# if defined(__i386) || defined(__AMD64__)
 				/* Reflect changes here to drmP.h */
 #define DRM_CAS(lock,old,new,__ret)                                    \
 	do {                                                           \
@@ -353,15 +353,19 @@ do {	register unsigned int __old __asm("o0");		\
 
 #elif defined(__ia64__)
 
-#if 0
+#ifdef __INTEL_COMPILER
 /* this currently generates bad code (missing stop bits)... */
 #include <ia64intrin.h>
 
 #define DRM_CAS(lock,old,new,__ret)					      \
 	do {								      \
-		__ret = (__sync_val_compare_and_swap(&__drm_dummy_lock(lock), \
+		unsigned long __result, __old = (old) & 0xffffffff;		\
+		__mf();							      	\
+		__result = _InterlockedCompareExchange_acq(&__drm_dummy_lock(lock), (new), __old);\
+		__ret = (__result) != (__old);					\
+/*		__ret = (__sync_val_compare_and_swap(&__drm_dummy_lock(lock), \
 						     (old), (new))	      \
-			 != (old));					      \
+			 != (old));					      */\
 	} while (0)
 
 #else

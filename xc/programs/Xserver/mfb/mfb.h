@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/mfb/mfb.h,v 1.19 2003/02/18 21:30:01 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/mfb/mfb.h,v 1.21 2003/07/16 03:35:16 dawes Exp $ */
 /* Combined Purdue/PurduePlus patches, level 2.0, 1/17/89 */
 /***********************************************************
 
@@ -649,7 +649,8 @@ extern void mfbStippleWhiteArea(
     PixmapPtr /*pstipple*/
 #endif
 );
-/* mfbpgbblak.c */
+
+/* mfbpgbinv.c */
 
 extern void mfbPolyGlyphBltBlack(
 #if NeedFunctionPrototypes
@@ -763,7 +764,8 @@ extern void mfbFillPolyInvert(
     DDXPointPtr /*ptsIn*/
 #endif
 );
-/* mfbplywhite.c */
+
+/* mfbpntwin.c */
 
 extern void mfbFillPolyWhite(
 #if NeedFunctionPrototypes
