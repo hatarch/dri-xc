@@ -58,7 +58,7 @@ extern int prevLockLine;
       DRM_CAS( gmesa->driHwLock, gmesa->hHWContext,			\
 	       (DRM_LOCK_HELD | gmesa->hHWContext), __ret );		\
       if ( __ret )							\
-	 gammaGetLock( gmesa, 0 );					\
+	 gammaGetLock( gmesa, _DRM_LOCK_FLUSH | _DRM_LOCK_QUIESCENT  );	\
       DEBUG_LOCK();							\
    } while (0)
 

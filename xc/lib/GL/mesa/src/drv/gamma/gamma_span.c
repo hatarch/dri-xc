@@ -1,4 +1,5 @@
 #include "gamma_context.h"
+#include "gamma_lock.h"
 
 #include "swrast/swrast.h"
 
@@ -55,7 +56,8 @@
 
 
 #define HW_LOCK()							\
-   gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
+   gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);				\
+   LOCK_HARDWARE(gmesa);
 
 #define HW_CLIPLOOP()							\
    do {									\
@@ -72,7 +74,8 @@
       }									\
    } while (0)
 
-#define HW_UNLOCK()
+#define HW_UNLOCK() UNLOCK_HARDWARE(gmesa)
+
 
 
 /* ================================================================
