@@ -43,7 +43,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "swrast/swrast.h"
 
 #define RADEON_TIMEOUT             512
-#define USE_IN_MEMORY_SCRATCH_REGS 0
 
 
 /* =============================================================
@@ -173,6 +172,57 @@ static void emit_state( radeonContextPtr rmesa,
    }
 }
 
+
+static void print_values( const char *name, const void *vals, int sz )
+{
+   const int *ivals = (const int *)vals;
+   int i;
+
+   for (i = 0; i < sz/4 ; i++)
+      fprintf(stderr, "%s %d: 0x%x\n", name, i, ivals[i]);
+}
+
+static void print_state( drmRadeonState *state )
+{
+   int dirty = state->dirty;
+
+   if ( dirty & RADEON_UPLOAD_CONTEXT ) 
+      print_values( "CONTEXT", &state->context, sizeof(state->context) );
+
+   if ( dirty & RADEON_UPLOAD_VERTFMT )
+      print_values( "VERTFMT", &state->vertex, sizeof(state->vertex) );
+
+   if ( dirty & RADEON_UPLOAD_LINE )
+      print_values( "LINE", &state->line, sizeof(state->line) );
+
+   if ( dirty & RADEON_UPLOAD_BUMPMAP )
+      print_values( "BUMPMAP", &state->bumpmap, sizeof(state->bumpmap) );
+
+   if ( dirty & RADEON_UPLOAD_MASKS )
+      print_values( "MASKS", &state->mask, sizeof(state->mask) );
+
+   if ( dirty & RADEON_UPLOAD_VIEWPORT )
+      print_values( "VIEWPORT", &state->viewport, sizeof(state->viewport) );
+
+   if ( dirty & RADEON_UPLOAD_SETUP ) {
+      print_values( "SETUP", &state->setup1, sizeof(state->setup1) );
+      print_values( "SETUP2", &state->setup2, sizeof(state->setup2) );
+   }
+
+   if ( dirty & RADEON_UPLOAD_MISC )
+      print_values( "MISC", &state->misc, sizeof(state->misc) );
+
+   if ( dirty & RADEON_UPLOAD_ZBIAS )
+      print_values( "ZBIAS", &state->zbias, sizeof(state->zbias) );
+
+   if ( dirty & RADEON_UPLOAD_TEX0 ) 
+      print_values( "TEX0", &state->texture[0], sizeof(state->texture[0]) );
+
+   if ( dirty & RADEON_UPLOAD_TEX1 ) 
+      print_values( "TEX1", &state->texture[1], sizeof(state->texture[1]) );
+}
+
+
 static void emit_prim( radeonContextPtr rmesa )
 {
    GLuint prim = rmesa->store.primnr++;
@@ -214,6 +264,7 @@ static void emit_prim( radeonContextPtr rmesa )
       rmesa->store.texture[0][state] = rmesa->state.texture.unit[0].texobj;
       rmesa->store.texture[1][state] = rmesa->state.texture.unit[1].texobj;
       rmesa->state.hw.dirty = 0;
+/*        print_state( &rmesa->store.state[state] ); */
    }
 
    rmesa->store.prim[prim].stateidx = rmesa->store.statenr - 1;
@@ -429,36 +480,6 @@ void radeonFireBlitLocked( radeonContextPtr rmesa, drmBufPtr buffer,
 
 #define RADEON_MAX_OUTSTANDING	2
 
-/* Throttle the frame rate -- only allow one pending swap buffers
- * request at a time.
- * GH: We probably don't want a timeout here, as we can wait as
- * long as we want for a frame to complete.  If it never does, then
- * the card has locked.
- */
-#if USE_IN_MEMORY_SCRATCH_REGS
-static int radeonWaitForFrameCompletion( radeonContextPtr rmesa )
-{
-   RADEONSAREAPrivPtr sarea = rmesa->sarea;
-   __volatile__ CARD32 *scratch = rmesa->radeonScreen->scratch;
-   CARD32 frame;
-   int wait = 0;
-
-   while ( 1 ) {
-      /* Read the frame counter from the in-memory copy of the scratch
-       * register.  Nifty, eh?  Should significantly reduce the bus
-       * traffic for SwapBuffers-limited apps (generally pretty trivial
-       * ones, but anyway).
-       */
-      frame = scratch[0];
-      if ( sarea->last_frame - frame <= RADEON_MAX_OUTSTANDING ) {
-	 break;
-      }
-      wait++;
-   }
-
-   return wait;
-}
-#else
 static void delay( void ) {
 /* Prevent an optimizing compiler from removing a spin loop */
 }
@@ -485,7 +506,6 @@ static int radeonWaitForFrameCompletion( radeonContextPtr rmesa )
 
    return wait;
 }
-#endif
 
 /* Copy the back color buffer to the front color buffer.
  */
@@ -635,11 +655,7 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    __DRIdrawablePrivate *dPriv = rmesa->dri.drawable;
    RADEONSAREAPrivPtr sarea = rmesa->sarea;
-#if USE_IN_MEMORY_SCRATCH_REGS
-   __volatile__ CARD32 *scratch = rmesa->radeonScreen->scratch;
-#else
    unsigned char *RADEONMMIO = rmesa->radeonScreen->mmio.map;
-#endif
    CARD32 clear;
    GLuint flags = 0;
    GLuint color_mask = 0;
@@ -684,14 +700,6 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
       /* Throttle the number of clear ioctls we do.
        */
-#if USE_IN_MEMORY_SCRATCH_REGS
-      while ( 1 ) {
-	 clear = scratch[2];
-	 if ( sarea->last_clear - clear <= RADEON_MAX_CLEARS ) {
-	    break;
-	 }
-      }
-#else
       while ( 1 ) {
 	 clear = INREG( RADEON_LAST_CLEAR_REG );
 	 if ( sarea->last_clear - clear <= RADEON_MAX_CLEARS ) {
@@ -702,20 +710,15 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	    delay();
 	 }
       }
-#endif
 
       /* Emit any new MASKS state.  This ioctl uses the old
        * sarea-based state mechanism, which is why I'm not using
        * emit_state() above.  Time for a new ioctl?  
        */
-      if ( rmesa->state.hw.dirty & RADEON_UPLOAD_MASKS ) {
-	 sarea->ContextState.rb3d_stencilrefmask = 
-	    rmesa->state.hw.mask.rb3d_stencilrefmask;
-	 sarea->ContextState.rb3d_ropcntl = 
-	    rmesa->state.hw.mask.rb3d_ropcntl;
-	 sarea->ContextState.rb3d_planemask = 
-	    rmesa->state.hw.mask.rb3d_planemask;
-	 sarea->dirty = RADEON_UPLOAD_MASKS;
+      if ( rmesa->state.hw.dirty ) {
+	 memcpy( &sarea->ContextState, &rmesa->state.hw, 
+		 sizeof(sarea->ContextState));
+	 sarea->dirty |= RADEON_UPLOAD_CONTEXT_ALL;
       }
 
 
@@ -755,15 +758,13 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
 	 rmesa->sarea->nbox = n;
 
-	 if ( RADEON_DEBUG & DEBUG_VERBOSE_IOCTL ) {
-	    fprintf( stderr,
-		     "drmRadeonClear: flag 0x%x color %x depth %x sten %x nbox %d\n",
-		     flags,
-		     rmesa->state.color.clear,
-		     rmesa->state.depth.clear,
-		     rmesa->state.stencil.clear,
-		     rmesa->sarea->nbox );
-	 }
+/*  	    fprintf( stderr, */
+/*  		     "drmRadeonClear: flag 0x%x color %x depth %x sten %x nbox %d\n", */
+/*  		     flags, */
+/*  		     rmesa->state.color.clear, */
+/*  		     rmesa->state.depth.clear, */
+/*  		     rmesa->state.stencil.clear, */
+/*  		     rmesa->sarea->nbox ); */
 
 	 ret = drmRadeonClear( rmesa->dri.fd, flags,
 			       rmesa->state.color.clear,
@@ -777,16 +778,15 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	    fprintf( stderr, "drmRadeonClear: return = %d\n", ret );
 	    exit( 1 );
 	 }
-
-	 rmesa->store.state[0].dirty = 0;
       }
 
       UNLOCK_HARDWARE( rmesa );
+
       RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT_ALL );
-   if ( rmesa->state.texture.unit[0].texobj )
-      RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_TEX0 );
-   if ( rmesa->state.texture.unit[1].texobj )
-      RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_TEX1 );
+      if ( rmesa->state.texture.unit[0].texobj )
+	 RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_TEX0 );
+      if ( rmesa->state.texture.unit[1].texobj )
+	 RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_TEX1 );
       rmesa->upload_cliprects = 1;
    }
 
