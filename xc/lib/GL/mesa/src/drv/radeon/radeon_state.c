@@ -2027,7 +2027,7 @@ static void radeonInvalidateState( GLcontext *ctx, GLuint new_state )
    _tnl_InvalidateState( ctx, new_state );
    _ae_invalidate_state( ctx, new_state );
    RADEON_CONTEXT(ctx)->NewGLState |= new_state;
-   radeonInvalidateVtxfmt( ctx );
+   radeonVtxfmtInvalidate( ctx );
 }
 
 static void radeonWrapRunPipeline( GLcontext *ctx )

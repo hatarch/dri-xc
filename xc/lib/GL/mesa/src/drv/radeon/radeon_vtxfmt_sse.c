@@ -45,7 +45,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
 
-static struct dynfn *makeSSENormal3fv( struct _vb *vb, int key )
+static struct dynfn *makeSSENormal3fv( GLcontext *ctx, int key )
 {
    /* Requires P4 (sse2?)
     */
@@ -61,13 +61,13 @@ static struct dynfn *makeSSENormal3fv( struct _vb *vb, int key )
 
 
    struct dynfn *dfn = MALLOC_STRUCT( dynfn );
-   insert_at_head( &vb->dfn_cache.Normal3fv, dfn );
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   insert_at_head( &rmesa->vb.dfn_cache.Normal3fv, dfn );
    dfn->key = key;
 
    dfn->code = ALIGN_MALLOC( sizeof(temp), 16 );
    memcpy (dfn->code, temp, sizeof(temp));
-   FIXUP(dfn->code, 5, 0x0, (int)vb->normalptr); 
-   disassem(__FUNCTION__, dfn->code, sizeof(temp));
+   FIXUP(dfn->code, 5, 0x0, (int)vb.normalptr); 
    return dfn;
 }
 

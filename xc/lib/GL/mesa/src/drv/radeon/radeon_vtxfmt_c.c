@@ -467,11 +467,12 @@ static struct dynfn *lookup( struct dynfn *l, int key )
 #define CHOOSE(FN, FNTYPE, MASK, ACTIVE, ARGS1, ARGS2 )			\
 static void choose_##FN ARGS1						\
 {									\
-   int key = vb.vertex_format & (MASK|ACTIVE);			\
-   struct dynfn *dfn = lookup( &vb.dfn_cache.FN, key );			\
+   radeonContextPtr rmesa = RADEON_CONTEXT(vb.context);			\
+   int key = rmesa->vb.vertex_format & (MASK|ACTIVE);			\
+   struct dynfn *dfn = lookup( &rmesa->vb.dfn_cache.FN, key );		\
 									\
    if (dfn == 0)							\
-      dfn = vb.codegen.FN( &vb, key );					\
+      dfn = rmesa->vb.codegen.FN( vb.context, key );			\
    else if (RADEON_DEBUG & DEBUG_CODEGEN)				\
       fprintf(stderr, "%s -- cached codegen\n", __FUNCTION__ );		\
 									\
@@ -499,22 +500,23 @@ static void choose_##FN ARGS1						\
 #define CHOOSE_COLOR(FN, FNTYPE, NR, MASK, ACTIVE, ARGS1, ARGS2 )	\
 static void choose_##FN ARGS1						\
 {									\
-   int key = vb.vertex_format & (MASK|ACTIVE);				\
-   struct dynfn *dfn;							\
    GLcontext *ctx = vb.context;						\
+   radeonContextPtr rmesa = RADEON_CONTEXT(vb.context);			\
+   int key = rmesa->vb.vertex_format & (MASK|ACTIVE);			\
+   struct dynfn *dfn;							\
 									\
-   if (vb.vertex_format & ACTIVE_PKCOLOR) {				\
+   if (rmesa->vb.vertex_format & ACTIVE_PKCOLOR) {			\
       ctx->Exec->FN = radeon_##FN##_ub;					\
    }									\
-   else if ((vb.vertex_format &						\
+   else if ((rmesa->vb.vertex_format &					\
             (ACTIVE_FPCOLOR|ACTIVE_FPALPHA)) == ACTIVE_FPCOLOR) {	\
 									\
-      if (vb.installed_color_3f_sz != NR) {				\
-         vb.installed_color_3f_sz = NR;					\
+      if (rmesa->vb.installed_color_3f_sz != NR) {			\
+         rmesa->vb.installed_color_3f_sz = NR;				\
          if (NR == 3) ctx->Current.Color[3] = 1.0;			\
          if (ctx->Driver.NeedFlush & FLUSH_UPDATE_CURRENT) {		\
             radeon_copy_to_current( ctx );				\
-            _mesa_install_exec_vtxfmt( ctx, &vb.vtxfmt );		\
+            _mesa_install_exec_vtxfmt( ctx, &rmesa->vb.vtxfmt );	\
             ctx->Exec->FN ARGS2;					\
             return;							\
          }								\
@@ -527,8 +529,8 @@ static void choose_##FN ARGS1						\
    }									\
 									\
 									\
-   dfn = lookup( &vb.dfn_cache.FN, key );				\
-   if (!dfn) dfn = vb.codegen.FN( &vb, key );				\
+   dfn = lookup( &rmesa->vb.dfn_cache.FN, key );			\
+   if (!dfn) dfn = rmesa->vb.codegen.FN( ctx, key );			\
 									\
    if (dfn) {								\
       if (RADEON_DEBUG & DEBUG_CODEGEN)					\
@@ -560,7 +562,7 @@ static void choose_##FN ARGS1						\
 #define ACTIVE_ST_ALL (RADEON_CP_VC_FRMT_ST1|RADEON_CP_VC_FRMT_ST0)
 
 /* Each codegen function should be able to be fully specified by a
- * subsetted version of vb.vertex_format.
+ * subsetted version of rmesa->vb.vertex_format.
  */
 #define MASK_NORM    (ACTIVE_XYZW)
 #define MASK_COLOR   (MASK_NORM|ACTIVE_NORM)
@@ -569,6 +571,19 @@ static void choose_##FN ARGS1						\
 #define MASK_ST1     (MASK_ST0|ACTIVE_ST0)
 #define MASK_ST_ALL  (MASK_ST1|ACTIVE_ST1)
 #define MASK_VERTEX  (MASK_ST_ALL|ACTIVE_FPALPHA) 
+
+
+typedef void (*p4f)( GLfloat, GLfloat, GLfloat, GLfloat );
+typedef void (*p3f)( GLfloat, GLfloat, GLfloat );
+typedef void (*p2f)( GLfloat, GLfloat );
+typedef void (*p1f)( GLfloat );
+typedef void (*pe2f)( GLenum, GLfloat, GLfloat );
+typedef void (*pe1f)( GLenum, GLfloat );
+typedef void (*p4ub)( GLubyte, GLubyte, GLubyte, GLubyte );
+typedef void (*p3ub)( GLubyte, GLubyte, GLubyte );
+typedef void (*pfv)( const GLfloat * );
+typedef void (*pefv)( GLenum, const GLfloat * );
+typedef void (*pubv)( const GLubyte * );
 
 
 CHOOSE(Normal3f, p3f, MASK_NORM, ACTIVE_NORM, 
@@ -635,7 +650,7 @@ CHOOSE(Vertex2fv, pfv, MASK_VERTEX, MASK_VERTEX,
 
 
 
-void radeonInitVtxfmtChoosers( GLvertexformat *vfmt )
+void radeonVtxfmtInitChoosers( GLvertexformat *vfmt )
 {
    vfmt->Color3f = choose_Color3f;
    vfmt->Color3fv = choose_Color3fv;
@@ -665,19 +680,10 @@ void radeonInitVtxfmtChoosers( GLvertexformat *vfmt )
    vfmt->Vertex3fv = choose_Vertex3fv;
 }
 
-/* Need to hack in gdb or gnu lighting to get this to work:
- */
-void disassem( const char *fn, const char *buf, int sz )
-{
-/*     fprintf(stderr, "%s:\n", fn); */
-/*     disassemble(stderr, buf, buf+sz);  */
-/*     fprintf(stderr, "\n"); */
-}
 
-
-static struct dynfn *codegen_noop( struct _vb *vb, int key )
+static struct dynfn *codegen_noop( GLcontext *ctx, int key )
 {
-   (void) vb; (void) key;
+   (void) ctx; (void) key;
    return 0;
 }
 

@@ -40,149 +40,21 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "radeon_context.h"
 
-extern void radeonUpdateVtxfmt( GLcontext *ctx );
-extern void radeonInitVtxfmt( GLcontext *ctx );
-extern void radeonInvalidateVtxfmt( GLcontext *ctx );
-extern void radeonDestroyVtxfmt( GLcontext *ctx );
-
-typedef void (*p4f)( GLfloat, GLfloat, GLfloat, GLfloat );
-typedef void (*p3f)( GLfloat, GLfloat, GLfloat );
-typedef void (*p2f)( GLfloat, GLfloat );
-typedef void (*p1f)( GLfloat );
-typedef void (*pe2f)( GLenum, GLfloat, GLfloat );
-typedef void (*pe1f)( GLenum, GLfloat );
-typedef void (*p4ub)( GLubyte, GLubyte, GLubyte, GLubyte );
-typedef void (*p3ub)( GLubyte, GLubyte, GLubyte );
-typedef void (*pfv)( const GLfloat * );
-typedef void (*pefv)( GLenum, const GLfloat * );
-typedef void (*pubv)( const GLubyte * );
-
-/* Want to keep a cache of these around.  Each is parameterized by
- * only a single value which has only a small range.  Only expect a
- * few, so just rescan the list each time?
- */
-struct dynfn {
-   struct dynfn *next, *prev;
-   int key;
-   char *code;
-};
-
-struct dfn_lists {
-   struct dynfn Vertex2f;
-   struct dynfn Vertex2fv;
-   struct dynfn Vertex3f;
-   struct dynfn Vertex3fv;
-   struct dynfn Color4ub;
-   struct dynfn Color4ubv;
-   struct dynfn Color3ub;
-   struct dynfn Color3ubv;
-   struct dynfn Color4f;
-   struct dynfn Color4fv;
-   struct dynfn Color3f;
-   struct dynfn Color3fv;
-   struct dynfn SecondaryColor3ubEXT;
-   struct dynfn SecondaryColor3ubvEXT;
-   struct dynfn SecondaryColor3fEXT;
-   struct dynfn SecondaryColor3fvEXT;
-   struct dynfn Normal3f;
-   struct dynfn Normal3fv;
-   struct dynfn TexCoord2f;
-   struct dynfn TexCoord2fv;
-   struct dynfn TexCoord1f;
-   struct dynfn TexCoord1fv;
-   struct dynfn MultiTexCoord2fARB;
-   struct dynfn MultiTexCoord2fvARB;
-   struct dynfn MultiTexCoord1fARB;
-   struct dynfn MultiTexCoord1fvARB;
-};
-
-struct _vb;
-
-struct dfn_generators {
-   struct dynfn *(*Vertex2f)( struct _vb *, int );
-   struct dynfn *(*Vertex2fv)( struct _vb *, int );
-   struct dynfn *(*Vertex3f)( struct _vb *, int );
-   struct dynfn *(*Vertex3fv)( struct _vb *, int );
-   struct dynfn *(*Color4ub)( struct _vb *, int );
-   struct dynfn *(*Color4ubv)( struct _vb *, int );
-   struct dynfn *(*Color3ub)( struct _vb *, int );
-   struct dynfn *(*Color3ubv)( struct _vb *, int );
-   struct dynfn *(*Color4f)( struct _vb *, int );
-   struct dynfn *(*Color4fv)( struct _vb *, int );
-   struct dynfn *(*Color3f)( struct _vb *, int );
-   struct dynfn *(*Color3fv)( struct _vb *, int );
-   struct dynfn *(*SecondaryColor3ubEXT)( struct _vb *, int );
-   struct dynfn *(*SecondaryColor3ubvEXT)( struct _vb *, int );
-   struct dynfn *(*SecondaryColor3fEXT)( struct _vb *, int );
-   struct dynfn *(*SecondaryColor3fvEXT)( struct _vb *, int );
-   struct dynfn *(*Normal3f)( struct _vb *, int );
-   struct dynfn *(*Normal3fv)( struct _vb *, int );
-   struct dynfn *(*TexCoord2f)( struct _vb *, int );
-   struct dynfn *(*TexCoord2fv)( struct _vb *, int );
-   struct dynfn *(*TexCoord1f)( struct _vb *, int );
-   struct dynfn *(*TexCoord1fv)( struct _vb *, int );
-   struct dynfn *(*MultiTexCoord2fARB)( struct _vb *, int );
-   struct dynfn *(*MultiTexCoord2fvARB)( struct _vb *, int );
-   struct dynfn *(*MultiTexCoord1fARB)( struct _vb *, int );
-   struct dynfn *(*MultiTexCoord1fvARB)( struct _vb *, int );
-};
-
-struct prim {
-   GLuint start;
-   GLuint end;
-   GLuint prim;
-};
-
-#define RADEON_MAX_PRIMS 64
 
 
-struct _vb {
-   /* Keep these first: referenced from codegen templates:
-    */
-   GLint counter;
-   GLint *dmaptr;
-   void (*notify)( void );
-   union { float f; int i; GLubyte ub4[4]; } vertex[15];
-
-   GLcontext *context;		/* current context : Single thread only! */
-   radeonContextPtr rmesa;	/* current context : Single thread only! */
-   GLenum *prim;		/* &ctx->Driver.CurrentExecPrimitive */
-   GLuint primflags;
-   GLboolean installed;
-   GLboolean fell_back;
-   GLboolean recheck;
-   GLint vertex_size;
-   GLint initial_counter;
-   GLint nrverts;
-   GLuint vertex_format;
-
-   GLuint installed_vertex_format;
-   GLuint installed_color_3f_sz;
-
-   struct dfn_lists dfn_cache;
-   struct dfn_generators codegen;
-
-   struct prim primlist[RADEON_MAX_PRIMS];
-   int nrprims;
-
-   GLfloat *normalptr;
-   GLfloat *floatcolorptr;
-   GLubyte *ubytecolorptr;
-   GLubyte *ubytespecptr;
-   GLfloat *texcoordptr[2];
-   
-   GLvertexformat vtxfmt;
-};
-
-extern struct _vb vb;
+extern struct radeon_vb vb;
 
 
-/* Only works if you hack up gdb or gnu lightning & patch things 
- * by hand:
- */
-extern void disassem( const char *fn, const char *buf, int sz );
+extern void radeonVtxfmtUpdate( GLcontext *ctx );
+extern void radeonVtxfmtInit( GLcontext *ctx );
+extern void radeonVtxfmtInvalidate( GLcontext *ctx );
+extern void radeonVtxfmtDestroy( GLcontext *ctx );
+extern void radeonVtxfmtInitChoosers( GLvertexformat *vfmt );
 
-extern void radeonInitVtxfmtChoosers( GLvertexformat *vfmt );
+extern void radeonVtxfmtMakeCurrent( GLcontext *ctx );
+extern void radeonVtxfmtUnbindContext( GLcontext *ctx );
+
+extern void radeon_copy_to_current( GLcontext *ctx );
 
 
 #define FIXUP( CODE, OFFSET, CHECKVAL, NEWVAL )	\
@@ -210,39 +82,36 @@ void radeonInitCodegen( struct dfn_generators *gen );
 void radeonInitX86Codegen( struct dfn_generators *gen );
 void radeonInitSSECodegen( struct dfn_generators *gen );
 
-void radeon_copy_to_current( GLcontext *ctx );
 
 
-/* Defined in radeon_vtxfmt_x86.c, potentially referenced from
- * radeon_vtxfmt_sse.c (and radeon_vtxfmt_3dnow.c, eventually) as
- * fallbacks?  Seems unlikely?
+/* Defined in radeon_vtxfmt_x86.c
  */
-struct dynfn *radeon_makeX86Vertex2f( struct _vb *, int );
-struct dynfn *radeon_makeX86Vertex2fv( struct _vb *, int );
-struct dynfn *radeon_makeX86Vertex3f( struct _vb *, int );
-struct dynfn *radeon_makeX86Vertex3fv( struct _vb *, int );
-struct dynfn *radeon_makeX86Color4ub( struct _vb *, int );
-struct dynfn *radeon_makeX86Color4ubv( struct _vb *, int );
-struct dynfn *radeon_makeX86Color3ub( struct _vb *, int );
-struct dynfn *radeon_makeX86Color3ubv( struct _vb *, int );
-struct dynfn *radeon_makeX86Color4f( struct _vb *, int );
-struct dynfn *radeon_makeX86Color4fv( struct _vb *, int );
-struct dynfn *radeon_makeX86Color3f( struct _vb *, int );
-struct dynfn *radeon_makeX86Color3fv( struct _vb *, int );
-struct dynfn *radeon_makeX86SecondaryColor3ubEXT( struct _vb *, int );
-struct dynfn *radeon_makeX86SecondaryColor3ubvEXT( struct _vb *, int );
-struct dynfn *radeon_makeX86SecondaryColor3fEXT( struct _vb *, int );
-struct dynfn *radeon_makeX86SecondaryColor3fvEXT( struct _vb *, int );
-struct dynfn *radeon_makeX86Normal3f( struct _vb *, int );
-struct dynfn *radeon_makeX86Normal3fv( struct _vb *, int );
-struct dynfn *radeon_makeX86TexCoord2f( struct _vb *, int );
-struct dynfn *radeon_makeX86TexCoord2fv( struct _vb *, int );
-struct dynfn *radeon_makeX86TexCoord1f( struct _vb *, int );
-struct dynfn *radeon_makeX86TexCoord1fv( struct _vb *, int );
-struct dynfn *radeon_makeX86MultiTexCoord2fARB( struct _vb *, int );
-struct dynfn *radeon_makeX86MultiTexCoord2fvARB( struct _vb *, int );
-struct dynfn *radeon_makeX86MultiTexCoord1fARB( struct _vb *, int );
-struct dynfn *radeon_makeX86MultiTexCoord1fvARB( struct _vb *, int );
+struct dynfn *radeon_makeX86Vertex2f( GLcontext *, int );
+struct dynfn *radeon_makeX86Vertex2fv( GLcontext *, int );
+struct dynfn *radeon_makeX86Vertex3f( GLcontext *, int );
+struct dynfn *radeon_makeX86Vertex3fv( GLcontext *, int );
+struct dynfn *radeon_makeX86Color4ub( GLcontext *, int );
+struct dynfn *radeon_makeX86Color4ubv( GLcontext *, int );
+struct dynfn *radeon_makeX86Color3ub( GLcontext *, int );
+struct dynfn *radeon_makeX86Color3ubv( GLcontext *, int );
+struct dynfn *radeon_makeX86Color4f( GLcontext *, int );
+struct dynfn *radeon_makeX86Color4fv( GLcontext *, int );
+struct dynfn *radeon_makeX86Color3f( GLcontext *, int );
+struct dynfn *radeon_makeX86Color3fv( GLcontext *, int );
+struct dynfn *radeon_makeX86SecondaryColor3ubEXT( GLcontext *, int );
+struct dynfn *radeon_makeX86SecondaryColor3ubvEXT( GLcontext *, int );
+struct dynfn *radeon_makeX86SecondaryColor3fEXT( GLcontext *, int );
+struct dynfn *radeon_makeX86SecondaryColor3fvEXT( GLcontext *, int );
+struct dynfn *radeon_makeX86Normal3f( GLcontext *, int );
+struct dynfn *radeon_makeX86Normal3fv( GLcontext *, int );
+struct dynfn *radeon_makeX86TexCoord2f( GLcontext *, int );
+struct dynfn *radeon_makeX86TexCoord2fv( GLcontext *, int );
+struct dynfn *radeon_makeX86TexCoord1f( GLcontext *, int );
+struct dynfn *radeon_makeX86TexCoord1fv( GLcontext *, int );
+struct dynfn *radeon_makeX86MultiTexCoord2fARB( GLcontext *, int );
+struct dynfn *radeon_makeX86MultiTexCoord2fvARB( GLcontext *, int );
+struct dynfn *radeon_makeX86MultiTexCoord1fARB( GLcontext *, int );
+struct dynfn *radeon_makeX86MultiTexCoord1fvARB( GLcontext *, int );
 
 
 #endif

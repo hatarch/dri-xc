@@ -200,8 +200,8 @@ static const struct gl_pipeline_stage *radeon_pipeline[] = {
    &_tnl_texture_transform_stage,
 
    /* Try again to go to tcl? 
-    *     - no good for asymmetric-twoside
-    *     - no good for asymmetric-unfilled 
+    *     - no good for asymmetric-twoside (do with multipass)
+    *     - no good for asymmetric-unfilled (do with multipass)
     *     - good for material
     *     - good for texgen
     *     - need to manipulate a bit of state
@@ -424,6 +424,9 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    if (getenv("RADEON_DEBUG_VERBOSE"))
       RADEON_DEBUG |= DEBUG_VERBOSE;
 
+   if (getenv("RADEON_DEBUG_DRI"))
+      RADEON_DEBUG |= DEBUG_DRI;
+
    if (getenv("RADEON_DEBUG"))
    {
       const char *debug = getenv("RADEON_DEBUG");
@@ -453,6 +456,9 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
 
       if (strstr(debug, "verb")) 
          RADEON_DEBUG |= DEBUG_VERBOSE;
+
+      if (strstr(debug, "dri")) 
+         RADEON_DEBUG |= DEBUG_DRI;
    }
 
 
@@ -466,12 +472,10 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
    }
    else {
       if (!getenv("RADEON_NO_VTXFMT"))
-	 radeonInitVtxfmt( ctx );
+	 radeonVtxfmtInit( ctx );
 
       _tnl_need_dlist_norm_lengths( ctx, GL_FALSE );
    }
-
-/*     FALLBACK( rmesa, 0x100000, 1 ); */
 
    return GL_TRUE;
 }
@@ -524,7 +528,7 @@ radeonDestroyContext( __DRIcontextPrivate *driContextPriv )
 
       if (!rmesa->TclFallback & RADEON_TCL_FALLBACK_TCL_DISABLE)
 	 if (!getenv("RADEON_NO_VTXFMT"))
-	    radeonDestroyVtxfmt( rmesa->glCtx );
+	    radeonVtxfmtDestroy( rmesa->glCtx );
 
       /* free the Mesa context */
       rmesa->glCtx->DriverCtx = NULL;
@@ -634,9 +638,12 @@ radeonMakeCurrent( __DRIcontextPrivate *driContextPriv,
                    __DRIdrawablePrivate *driDrawPriv,
                    __DRIdrawablePrivate *driReadPriv )
 {
-   /*printf("Begin %s\n", __FUNCTION__);*/
    if ( driContextPriv ) {
-      radeonContextPtr newRadeonCtx = (radeonContextPtr) driContextPriv->driverPrivate;
+      radeonContextPtr newRadeonCtx = 
+	 (radeonContextPtr) driContextPriv->driverPrivate;
+
+      if (RADEON_DEBUG & DEBUG_DRI)
+	 fprintf(stderr, "%s ctx %p\n", __FUNCTION__, newRadeonCtx->glCtx);
 
       if ( newRadeonCtx->dri.drawable != driDrawPriv ) {
 	 newRadeonCtx->dri.drawable = driDrawPriv;
@@ -652,11 +659,18 @@ radeonMakeCurrent( __DRIcontextPrivate *driContextPriv,
 	 _mesa_set_viewport( newRadeonCtx->glCtx, 0, 0,
 			     driDrawPriv->w, driDrawPriv->h );
       }
+
+      if (newRadeonCtx->vb.enabled)
+	 radeonVtxfmtMakeCurrent( newRadeonCtx->glCtx );
+
    } else {
+      if (RADEON_DEBUG & DEBUG_DRI)
+	 fprintf(stderr, "%s ctx %p\n", __FUNCTION__, 0);
       _mesa_make_current( 0, 0 );
    }
 
-   /*printf("End %s\n", __FUNCTION__);*/
+   if (RADEON_DEBUG & DEBUG_DRI)
+      fprintf(stderr, "End %s\n", __FUNCTION__);
    return GL_TRUE;
 }
 
@@ -665,6 +679,12 @@ radeonMakeCurrent( __DRIcontextPrivate *driContextPriv,
 static GLboolean
 radeonUnbindContext( __DRIcontextPrivate *driContextPriv )
 {
+   radeonContextPtr rmesa = (radeonContextPtr) driContextPriv->driverPrivate;
+
+   if (RADEON_DEBUG & DEBUG_DRI)
+      fprintf(stderr, "%s ctx %p\n", __FUNCTION__, rmesa->glCtx);
+
+   radeonVtxfmtUnbindContext( rmesa->glCtx );
    return GL_TRUE;
 }
 
