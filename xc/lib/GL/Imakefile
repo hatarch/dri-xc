@@ -61,7 +61,7 @@ LIBGLBUILDDIR = GL
 
 #if BuildXF86DRI && !GlxUseSGISI && \
 	(!GlxBuiltInMesa || !defined(GlxDriverUsesMesa))
-     MESADIRS = mesa/include/GL mesa/src mesa/src/X
+     MESADIRS = mesa/src mesa/src/X
    OSMESADIRS = mesa/src/OSmesa
 #endif
 
