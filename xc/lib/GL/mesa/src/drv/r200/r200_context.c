@@ -65,7 +65,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "X86/common_x86_asm.h"
 #endif
 
-#define R200_DATE	"20020611"
+#define R200_DATE	"20020827"
 
 #ifndef R200_DEBUG
 int R200_DEBUG = (0);
