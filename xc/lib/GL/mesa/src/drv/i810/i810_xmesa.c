@@ -387,8 +387,6 @@ void XMesaDestroyContext(__DRIcontextPrivate *driContextPriv)
    if (imesa) {
       i810TextureObjectPtr next_t, t;
 
-      gl_destroy_context(imesa->glCtx);
-
       foreach_s (t, next_t, &(imesa->TexObjList))
 	 i810DestroyTexObj(imesa, t);
 

@@ -194,7 +194,6 @@ void r128DestroyContext(r128ContextPtr r128ctx)
 	foreach_s (t, next_t, &r128ctx->SwappedOut)
 	    r128DestroyTexObj(r128ctx, t);
 
-	gl_destroy_context(r128ctx->glCtx);
 	Xfree(r128ctx);
     }
 }
