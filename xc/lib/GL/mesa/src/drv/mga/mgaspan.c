@@ -25,7 +25,6 @@
 			dPriv->y * pitch);		\
    GLuint p = MGA_CONTEXT( ctx )->MonoColor;		\
    (void) read_buf; (void) buf; (void) p
-   
 
 
 #define LOCAL_DEPTH_VARS				\
@@ -57,9 +56,15 @@
    }
 
 
+/*
+ * XXX the mgaDDFlush() call here shouldn't be needed.  But without it,
+ * the span read routines just don't work reliably. (BrianP)
+ */
 #define HW_LOCK()				\
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);	\
+   mgaDDFlush((GLcontext *) ctx);		\
    LOCK_HARDWARE_QUIESCENT(mmesa);
+
 
 #define HW_CLIPLOOP()						\
   do {								\
@@ -97,9 +102,9 @@
 #define READ_RGBA( rgba, _x, _y )				\
 do {								\
    GLushort p = *(GLushort *)(read_buf + _x*2 + _y*pitch);	\
-   rgba[0] = (p >> 8) & 0xf8;					\
-   rgba[1] = (p >> 3) & 0xfc;					\
-   rgba[2] = (p << 3) & 0xf8;					\
+   rgba[0] = (((p >> 11) & 0x1f) * 255) / 31;			\
+   rgba[1] = (((p >>  5) & 0x3f) * 255) / 63;			\
+   rgba[2] = (((p >>  0) & 0x1f) * 255) / 31;			\
    rgba[3] = 255;						\
 } while(0)
 
