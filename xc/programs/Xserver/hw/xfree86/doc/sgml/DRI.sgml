@@ -701,7 +701,7 @@
             </verb>
 
           <p>
-            The kernel module for the driver is named <tt>tdfx.o</tt> and
+            The kernel module for the Voodoo3 is named <tt>tdfx.o</tt> and
 	    should be installed in /lib/modules/2.4.x/kernel/driver/char/drm/.
             It will be automatically loaded by the Xserver if needed.
           <p>
