@@ -52,76 +52,6 @@ static void tdfxDDClear( GLcontext *ctx,
    const GLuint stencil_size =
       fxMesa->haveHwStencil ? fxMesa->glCtx->Visual.stencilBits : 0;
 
-#if 0
-   GLuint flags;
-
-   FLUSH_BATCH( fxMesa );
-
-   if ( mask & DD_FRONT_LEFT_BIT ) {
-      flags |= TDFX_FRONT;
-      mask &= ~DD_FRONT_LEFT_BIT;
-   }
-
-   if ( mask & DD_BACK_LEFT_BIT ) {
-      flags |= TDFX_BACK;
-      mask &= ~DD_BACK_LEFT_BIT;
-   }
-
-   if ( (mask & DD_DEPTH_BIT) && ctx->Depth.Mask ) {
-      flags |= TDFX_DEPTH;
-      mask &= ~DD_DEPTH_BIT;
-   }
-
-   if ( (mask & DD_STENCIL_BIT) && fxMesa->haveHwStencil ) {
-      clear.flags |= TDFX_STENCIL;
-      mask &= ~DD_STENCIL_BIT;
-   }
-
-   if ( !flags )
-      return mask;
-
-   LOCK_HARDWARE( fxMesa );
-
-
-   if ( flags & TDFX_FRONT ) {
-
-   }
-
-   if ( flags & TDFX_BACK ) {
-
-   }
-
-   if ( flags & TDFX_DEPTH ) {
-
-   }
-
-   if ( flags & TDFX_STENCIL ) {
-      fxMesa->Glide.grStencilMask( fxMesa->Stencil.WriteMask );
-      /* set stencil ref value = desired clear value */
-      fxMesa->Glide.grStencilFunc( GR_CMP_ALWAYS, fxMesa->Stencil.Clear, 0xff);
-      fxMesa->Glide.grStencilOp( GR_STENCILOP_REPLACE,
-                                 GR_STENCILOP_REPLACE,
-                                 GR_STENCILOP_REPLACE );
-      fxMesa->Glide.grEnable( GR_STENCIL_MODE_EXT );
-
-      if ( ctx->Stencil.Enabled ) {
-	 fxMesa->Glide.grStencilOp( fxMesa->Stencil.FailFunc,
-                                    fxMesa->Stencil.ZFailFunc,
-                                    fxMesa->Stencil.ZPassFunc );
-	 fxMesa->Glide.grStencilMask( fxMesa->Stencil.WriteMask );
-	 fxMesa->Glide.grStencilFunc( fxMesa->Stencil.Function,
-                                      fxMesa->Stencil.RefValue,
-                                      fxMesa->Stencil.ValueMask );
-	 fxMesa->Glide.grEnable_NoLock( GR_STENCIL_MODE_EXT );
-      } else {
-	 fxMesa->Glide.grDisable( GR_STENCIL_MODE_EXT );
-      }
-
-   }
-   UNLOCK_HARDWARE( fxMesa );
-
-#else
-
    if ( TDFX_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s( %d, %d, %d, %d )\n",
 	       __FUNCTION__, (int) x, (int) y, (int) width, (int) height );
@@ -177,7 +107,8 @@ static void tdfxDDClear( GLcontext *ctx,
    }
 
    /*
-    * FIXME: This is just plain ugly...
+    * This may be ugly, but it's needed in order to work around a number
+    * of Glide bugs.
     */
    BEGIN_CLIP_LOOP(fxMesa);
    {
@@ -377,8 +308,6 @@ static void tdfxDDClear( GLcontext *ctx,
        */
       fxMesa->dirty |= TDFX_UPLOAD_STENCIL;
    }
-
-#endif
 
    if (softwareMask)
       _swrast_Clear( ctx, softwareMask, all, x, y, width, height );
