@@ -88,4 +88,20 @@ typedef void (* PFNGLXENABLEEXTENSIONPROC) ( const char * name,
     GLboolean force_client );
 typedef void (* PFNGLXDISABLEEXTENSIONPROC) ( const char * name );
 
+
+#ifdef GLX_NO_STATIC_EXTENSION_FUNCTIONS
+# define GLX_ALIAS(return_type, real_func, proto_args, args, aliased_func)
+#else
+# ifdef __GNUC__
+#  define GLX_ALIAS(return_type, real_func, proto_args, args, aliased_func) \
+	return_type GLX_PREFIX( real_func ) proto_args \
+	__attribute__ ((alias( # aliased_func ) ))
+# else
+#  define GLX_ALIAS(return_type, real_func, proto_args, args, aliased_func) \
+	return_type GLX_PREFIX( real_func ) proto_args ; \
+	return_type GLX_PREFIX( real_func ) proto_args \
+	{ return aliased_func args ; }
+# endif /* __GNUC__ */
+#endif /* GLX_NO_STATIC_EXTENSION_FUNCTIONS */
+
 #endif /* GLX_GLXEXTENSIONS_H */

@@ -53,6 +53,7 @@
 #ifdef XTHREADS
 #include "Xthreads.h"
 #endif
+#include "glxextensions.h"
 
 #include <assert.h>
 
@@ -1393,15 +1394,13 @@ Bool GLX_PREFIX(glXMakeCurrent)(Display *dpy, GLXDrawable draw, GLXContext gc)
     return MakeContextCurrent( dpy, draw, draw, gc );
 }
 
-Bool GLX_PREFIX(glXMakeCurrentReadSGI)(Display *dpy, GLXDrawable draw, GLXDrawable read, GLXContext gc)
-{
-    return MakeContextCurrent( dpy, draw, read, gc );
-}
+GLX_ALIAS(Bool, glXMakeCurrentReadSGI,
+	  (Display *dpy, GLXDrawable d, GLXDrawable r, GLXContext ctx),
+	  (dpy, d, r, ctx), MakeContextCurrent);
 
-Bool GLX_PREFIX(glXMakeContextCurrent)(Display *dpy, GLXDrawable draw, GLXDrawable read, GLXContext gc)
-{
-    return MakeContextCurrent( dpy, draw, read, gc );
-}
+GLX_ALIAS(Bool, glXMakeContextCurrent,
+	  (Display *dpy, GLXDrawable d, GLXDrawable r, GLXContext ctx),
+	  (dpy, d, r, ctx), MakeContextCurrent);
 
 
 #ifdef DEBUG

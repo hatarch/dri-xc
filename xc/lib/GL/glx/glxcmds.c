@@ -1589,11 +1589,10 @@ void __glXClientInfo (  Display *dpy, int opcode  )
     SyncHandle();
 }
 
-/************************************************************************/
+
 /*
-** EXT_import_context entry points
+** EXT_import_context
 */
-/************************************************************************/
 
 Display *glXGetCurrentDisplay(void)
 {
@@ -1602,14 +1601,8 @@ Display *glXGetCurrentDisplay(void)
     return gc->currentDpy;
 }
 
-
-Display *glXGetCurrentDisplayEXT(void)
-{
-    GLXContext gc = __glXGetCurrentContext();
-    if (NULL == gc) return NULL;
-    return gc->currentDpy;
-}
-
+GLX_ALIAS(Display *, glXGetCurrentDisplayEXT, (void), (),
+	  glXGetCurrentDisplay);
 
 static int __glXQueryContextInfo(Display *dpy, GLXContext ctx)
 {
@@ -1936,11 +1929,9 @@ void GLX_PREFIX(glXSelectEvent)(Display *dpy, GLXDrawable drawable, unsigned lon
 /*
 ** GLX_SGI_make_current_read
 */
-GLXDrawable GLX_PREFIX(glXGetCurrentReadDrawableSGI)(void)
-{
-    GLXContext gc = __glXGetCurrentContext();
-    return gc->currentReadable;
-}
+
+GLX_ALIAS(GLXDrawable, glXGetCurrentReadDrawableSGI, (void), (),
+	  glXGetContextReadDrawable);
 
 
 /*
@@ -2264,6 +2255,21 @@ void GLX_PREFIX(glXDestroyGLXVideoSourceSGIX)(Display *dpy, GLXVideoSourceSGIX s
 ** Many of these functions are aliased to GLX 1.3 entry points in the 
 ** GLX_functions table.
 */
+
+GLX_ALIAS(int, glXGetFBConfigAttribSGIX,
+	  (Display *dpy, GLXFBConfigSGIX config, int attribute, int *value),
+	  (dpy, config, attribute, value),
+	  glXGetFBConfigAttrib);
+
+GLX_ALIAS(GLXFBConfigSGIX *, glXChooseFBConfigSGIX,
+	  (Display *dpy, int screen, int *attrib_list, int *nelements),
+	  (dpy, screen, attrib_list, nelements),
+	  glXChooseFBConfig);
+
+GLX_ALIAS(XVisualInfo *, glXGetVisualFromFBConfigSGIX,
+	  (Display * dpy, GLXFBConfigSGIX config),
+	  (dpy, config),
+	  glXGetVisualFromFBConfig);
 
 GLXPixmap GLX_PREFIX(glXCreateGLXPixmapWithConfigSGIX)(Display *dpy, GLXFBConfigSGIX config, Pixmap pixmap)
 {
@@ -2950,7 +2956,7 @@ static const struct name_address_pair GLX_functions[] = {
    GLX_FUNCTION( glXWaitVideoSyncSGI ),
 
    /*** GLX_SGI_make_current_read ***/
-   GLX_FUNCTION( glXMakeCurrentReadSGI ),
+   GLX_FUNCTION2( glXMakeCurrentReadSGI, glXMakeContextCurrent ),
    GLX_FUNCTION2( glXGetCurrentReadDrawableSGI, glXGetCurrentReadDrawable ),
 
    /*** GLX_SGIX_video_source ***/
@@ -2962,7 +2968,7 @@ static const struct name_address_pair GLX_functions[] = {
    /*** GLX_EXT_import_context ***/
    GLX_FUNCTION( glXFreeContextEXT ),
    GLX_FUNCTION( glXGetContextIDEXT ),
-   GLX_FUNCTION( glXGetCurrentDisplayEXT ),
+   GLX_FUNCTION2( glXGetCurrentDisplayEXT, glXGetCurrentDisplay ),
    GLX_FUNCTION( glXImportContextEXT ),
    GLX_FUNCTION( glXQueryContextInfoEXT ),
 
