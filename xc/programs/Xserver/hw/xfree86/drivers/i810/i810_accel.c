@@ -227,6 +227,8 @@ I810AccelInit( ScreenPtr pScreen )
     */
 
 
+   I810SelectBuffer(pScrn, I810_FRONT);
+
    return XAAInit(pScreen, infoPtr);
 }
 
@@ -431,7 +433,7 @@ I810SubsequentMono8x8PatternFillRect(ScrnInfoPtr pScrn, int pattx, int patty,
 				     int x, int y, int w, int h) 
 {
    I810Ptr pI810 = I810PTR(pScrn);
-   int addr = (y * pScrn->displayWidth + x) * pI810->cpp;
+   int addr = pI810->bufferOffset + (y * pScrn->displayWidth + x) * pI810->cpp;
 
    if (I810_DEBUG & DEBUG_VERBOSE_ACCEL)
       ErrorF( "I810Subsequent8x8PatternColorExpand\n");
@@ -485,12 +487,6 @@ I810SetupForScanlineCPUToScreenColorExpandFill( ScrnInfoPtr pScrn,
 	      "I810SetupForScanlineScreenToScreenColorExpand %d %d %x %x\n",
 	      fg,bg,rop,planemask);
 
-   /* MONO_SRC_COPY_BLT, p172 */
-
-   pI810->BR[0] = ( BR00_BITBLT_CLIENT | 
-		    BR00_OP_MONO_SRC_COPY_BLT |
-		    0x6 );
-
    pI810->BR[13] = (pScrn->displayWidth * pI810->cpp);
    pI810->BR[13] |= i810Rop[rop] << 16;
    pI810->BR[13] |= (1<<27);
@@ -518,7 +514,8 @@ I810SubsequentScanlineCPUToScreenColorExpandFill(ScrnInfoPtr pScrn,
 	      "%d,%d %dx%x %d\n", 
 	      x,y,w,h,skipleft);
 
-   pI810->BR[9] = (y * pScrn->displayWidth + x) * pI810->cpp;
+   pI810->BR[9] = (pI810->bufferOffset + 
+		   (y * pScrn->displayWidth + x) * pI810->cpp);
    pI810->BR[14] = ( (1 << 16) | (w * pI810->cpp));
    pI810->BR[11] = ((w+31)/32)-1; 
 }
@@ -540,7 +537,10 @@ I810SubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno)
 
    {
       BEGIN_LP_RING( 8 );
-      OUT_RING( pI810->BR[0] );
+      OUT_RING( BR00_BITBLT_CLIENT | 
+		BR00_OP_MONO_SRC_COPY_BLT |
+		0x6 );
+
       OUT_RING( pI810->BR[13]);
       OUT_RING( pI810->BR[14] );
       OUT_RING( pI810->BR[9] );
@@ -593,3 +593,6 @@ I810SelectBuffer(ScrnInfoPtr pScrn, int buffer)
       ErrorF("I810SelectBuffer %d --> offset %x\n", 
 	     buffer, pI810->bufferOffset);
 }
+
+
+

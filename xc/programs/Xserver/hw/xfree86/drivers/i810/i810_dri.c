@@ -20,23 +20,7 @@
 #include "i810.h"
 #include "i810_dri.h"
 
-#include <linux/ioctl.h>
 #include "xf86drm.h"
-
-
-#define DRM_IOCTL_BASE	     'd'
-#define DRM_IOCTL_NR(n)	     _IOC_NR(n)
-#define DRM_IO(nr)	     _IO(DRM_IOCTL_BASE,nr)
-#define DRM_IOR(nr,size)     _IOR(DRM_IOCTL_BASE,nr,size)
-#define DRM_IOW(nr,size)     _IOW(DRM_IOCTL_BASE,nr,size)
-#define DRM_IOWR(nr,size)    _IOWR(DRM_IOCTL_BASE,nr,size)
-
-typedef struct drm_agp_binding {
-	unsigned long handle;   /* From drm_agp_buffer */
-	unsigned long offset;	/* In bytes -- will round to page boundary */
-} drm_agp_binding_t;
-
-#define DRM_IOCTL_AGP_BIND    DRM_IOWR(0x36, drm_agp_binding_t)
 
 
 static char I810KernelDriverName[] = "i810";
@@ -56,9 +40,6 @@ static void I810DRISwapContext(ScreenPtr pScreen, DRISyncType syncType,
 static void I810DRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index);
 static void I810DRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg, 
 			       RegionPtr prgnSrc, CARD32 index);
-
-
-extern int xf86ioctl(int fd, unsigned long request, pointer argp);
 
 extern void GlxSetVisualConfigs(int nconfigs,
 				__GLXvisualConfig *configs,
@@ -245,6 +226,8 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
    I810Ptr pI810 = I810PTR(pScrn);
    DRIInfoPtr pDRIInfo;
    I810DRIPtr pI810DRI;
+   unsigned long tom;
+   unsigned long agpHandle;
 /*     int bufs; */
 
    pDRIInfo = DRICreateInfoRec();
@@ -332,12 +315,9 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
       DRICloseScreen(pScreen);
       return FALSE;
    }
-   pI810DRI->agpSize = drmAgpSize(pI810->drmSubFD);
-   pI810DRI->agpBase = drmAgpBase(pI810->drmSubFD);
 
 
    /* Don't we already have this as the framebuffer map?
-    */
    if (drmAddMap(pI810->drmSubFD, (drmHandle)pI810DRI->agpBase,
 		 pI810DRI->agpSize, DRM_AGP, DRM_WRITE_COMBINING, 
 		 &pI810DRI->agp) < 0) {
@@ -345,6 +325,7 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
       DRICloseScreen(pScreen);
       return FALSE;
    }
+    */
 
 
    /* Now allocate and bind the agp space.  This memory will include the
@@ -352,61 +333,78 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
     *
     * --> What about the dcache??? 
     */
-   pI810DRI->agpHandle = drmAgpAlloc(pI810->drmSubFD,
-				     pScrn->videoRam * 1024,
-				     0, NULL);
-   if(pI810DRI->agpHandle == 0) {
+   agpHandle = drmAgpAlloc(pI810->drmSubFD, pScrn->videoRam * 1024, 0, NULL);
+   if(agpHandle == 0) {
       ErrorF("drmAgpAlloc failed\n");
       DRICloseScreen(pScreen);
       return FALSE;
    }
 
-#if 0
-   {
-      struct {
-	 unsigned long handle;   /* From drm_agp_buffer */
-	 unsigned long offset;	/* In bytes -- will round to page boundary */
-      } b;
-
-      int rv;
-
-      b.handle = pI810DRI->agpHandle;
-      b.offset = 0;
-      
-      rv = xf86ioctl(pI810->drmSubFD, DRM_IOCTL_AGP_BIND, &b);
- 
-      ErrorF("xf86ioctl(%d, %x, {%x,%x}) returns %d\n",
-	     pI810->drmSubFD, DRM_IOCTL_AGP_BIND, b.handle, b.offset, rv);
-
-
-      if (rv < 0) {
-	 ErrorF("drmAgpBind failed\n");
-	 DRICloseScreen(pScreen);
-	 return FALSE;
-      }
-   }
-#else
-   ErrorF("Calling bloody drmAgpBind, handle %x \n", pI810DRI->agpHandle);
-   if(drmAgpBind(pI810->drmSubFD, pI810DRI->agpHandle, 0) != 0) {
+   if(drmAgpBind(pI810->drmSubFD, agpHandle, 0) != 0) {
       ErrorF("drmAgpBind failed\n");
       DRICloseScreen(pScreen);
       return FALSE;
    }
-#endif
 
    pI810->SysMem.Start = 0;
    pI810->SysMem.Size = pScrn->videoRam * 1024;
    pI810->SysMem.End = pScrn->videoRam * 1024;
-
    pI810->SavedSysMem = pI810->SysMem;
 
+   tom = pI810->SysMem.End;
 
-   /* TODO: dcache.
+   memset (&pI810->DcacheMem, 0, sizeof(I810MemRange));
+   pI810->CursorPhysical = 0;
+
+   /* Dcache - half the speed of normal ram, but has use as a Z buffer
+    * under the DRI.  
     */
-   pI810->DcacheMem.Start = 0;
-   pI810->DcacheMem.Size = 0;
-   pI810->DcacheMem.End = 0;
-   
+
+
+   /* Keep it 512K aligned for the sake of tiled regions.
+    */
+   tom += 0x7ffff;
+   tom &= ~0x7ffff;
+
+   agpHandle = drmAgpAlloc(pI810->drmSubFD, 4096 * 1024, 1, NULL);
+   if (agpHandle != 0) {
+      if(drmAgpBind(pI810->drmSubFD, agpHandle, tom) == 0) {
+	 xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
+		    "GART: Found 4096K Z buffer memory\n");
+	 pI810->DcacheMem.Start = tom;
+	 pI810->DcacheMem.Size = 1024 * 4096;
+	 pI810->DcacheMem.End = pI810->DcacheMem.Start + pI810->DcacheMem.Size;
+	 tom = pI810->DcacheMem.End;
+      } else {
+	 xf86DrvMsg(pScrn->scrnIndex, X_INFO, "GART: dcache bind failed\n");
+      } 
+   } else {
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO, "GART: no dcache memory found\n");
+   }
+      
+
+
+   pI810->SavedDcacheMem = pI810->DcacheMem;
+
+   /* Mouse cursor - needs the physical address for hardware.
+    */
+   agpHandle = drmAgpAlloc(pI810->drmSubFD, 4096, 2, 
+			   (unsigned long *)&pI810->CursorPhysical); 
+   if (agpHandle != 0) {
+      if(drmAgpBind(pI810->drmSubFD, agpHandle, tom) == 0) { 
+	 xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
+		    "GART: Allocated 4K for mouse cursor image\n");
+	 pI810->CursorStart = tom;	 
+	 tom += 4096;
+      } else {
+	 xf86DrvMsg(pScrn->scrnIndex, X_INFO, "GART: cursor bind failed\n");
+	 pI810->CursorPhysical = 0;    
+      } 
+   } else {
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO, "GART: cursor alloc failed\n");
+      pI810->CursorPhysical = 0;
+   }
+
 
 #if 0
    if((bufs = drmAddBufs(pI810->drmSubFD,
@@ -518,8 +516,9 @@ I810DRIFinishScreenInit(ScreenPtr pScreen)
   pI810DRI->mem=pScrn->videoRam*1024;
   pI810DRI->cpp=pI810->cpp;
 
-  pI810DRI->fbOffset=0;
+  pI810DRI->fbOffset=pI810->FrontBuffer.Start;
   pI810DRI->fbStride=pI810->auxPitch;
+
   pI810DRI->bitsPerPixel = pScrn->bitsPerPixel;
 
 
@@ -552,6 +551,8 @@ static void I810LostContext( ScreenPtr pScreen )
   ring->space = ring->head - (ring->tail+8);
   if (ring->space < 0) 
      ring->space += ring->mem.Size;
+
+  pI810->AccelInfoRec->NeedToSync = TRUE;
   
   if (I810_DEBUG&DEBUG_VERBOSE_RING) 
      ErrorF("new ring (%x,%x)\n", ring->head, ring->tail);
@@ -589,17 +590,27 @@ I810DRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index)
 
   I810SetupForSolidFill(pScrn, 0, GXcopy, -1);
   while (nbox--) {
-    I810SelectBuffer(pScrn, I810_BACK);
+    I810SelectBuffer(pScrn, I810_FRONT);
     I810SubsequentSolidFillRect(pScrn, pbox->x1, pbox->y1, 
 				pbox->x2-pbox->x1, pbox->y2-pbox->y1);
-    I810SelectBuffer(pScrn, I810_DEPTH);
+    I810SelectBuffer(pScrn, I810_BACK);
     I810SubsequentSolidFillRect(pScrn, pbox->x1, pbox->y1, 
 				pbox->x2-pbox->x1, pbox->y2-pbox->y1);
     pbox++;
   }
+
+  /* Clear the depth buffer - uses 0xffff rather than 0.
+   */
+  pbox = REGION_RECTS(prgn);
+  nbox = REGION_NUM_RECTS(prgn);
+  I810SelectBuffer(pScrn, I810_DEPTH);
+  I810SetupForSolidFill(pScrn, 0xffff, GXcopy, -1);
+  while (nbox--) {  
+     I810SubsequentSolidFillRect(pScrn, pbox->x1, pbox->y1, 
+				 pbox->x2-pbox->x1, pbox->y2-pbox->y1);
+     pbox++;
+  }
   I810SelectBuffer(pScrn, I810_FRONT);
-
-
   pI810->AccelInfoRec->NeedToSync = TRUE;
 }
 
@@ -627,7 +638,6 @@ I810DRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg,
   int xdir, ydir;
   int dx, dy, w, h;
   DDXPointPtr pptSrc;
-
 
   pbox = REGION_RECTS(prgnSrc);
   nbox = REGION_NUM_RECTS(prgnSrc);

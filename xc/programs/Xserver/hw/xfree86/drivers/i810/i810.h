@@ -73,6 +73,13 @@ extern void FillPrivateDRI(I810Ptr pI810, I810DRIPtr pI810DRI);
 #endif
 
 
+extern void I810SetTiledMemory(ScrnInfoPtr pScrn, 
+			       int nr, 
+			       unsigned start,
+			       unsigned pitch,
+			       unsigned size);
+
+
 /* Linear region allocated in framebuffer.
  */
 typedef struct {
@@ -144,9 +151,9 @@ typedef struct _I810Rec {
    int auxPitch;
    int auxPitchBits;
 
-   I810MemRange Cursor;
-   int CursorPhysical;
    int CursorOffset;
+   int CursorPhysical;
+   int CursorStart;
 
    int Chipset;
    int LinearAddr;
@@ -175,7 +182,6 @@ typedef struct _I810Rec {
    I810RegRec ModeReg;
    XAAInfoRecPtr AccelInfoRec;
    xf86CursorInfoPtr CursorInfoRec;
-/*     FBAreaPtr CursorData; */
    CloseScreenProcPtr CloseScreen;
 
    I810WriteIndexedByteFunc writeControl;
@@ -183,8 +189,9 @@ typedef struct _I810Rec {
    I810WriteByteFunc writeStandard;
    I810ReadByteFunc readStandard;
 
+   Bool directRenderingEnabled;	/* false if XF86DRI not defined. */
+
 #ifdef XF86DRI
-   Bool directRenderingEnabled;
    DRIInfoPtr pDRIInfo;
    int drmSubFD;
    int numVisualConfigs;

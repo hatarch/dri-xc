@@ -35,11 +35,6 @@ typedef struct {
    int ringOffset;
    int ringSize;
 
-   drmHandle agp;
-   unsigned long agpMode;
-   unsigned long agpSize;
-   unsigned long agpBase;
-   unsigned long agpHandle;
    drmBufMapPtr drmBufs;
    int irq;
 
