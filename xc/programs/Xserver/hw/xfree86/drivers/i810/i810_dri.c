@@ -431,13 +431,13 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
       sysmem_size = sysmem_size - 2*back_size;
    }
 
-   if(sysmem_size > 48*1024*1024) {
-      sysmem_size = 48*1024*1024;
+   if(sysmem_size > pI810->FbMapSize) {
+      sysmem_size = pI810->FbMapSize;
 
-      xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		 "[dri] User requested more memory then fits in the agp aperture\n"
-		 "Truncating to %d bytes of memory\n",
-		 sysmem_size);
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
+		 "[dri] User requested more memory then fits in the agp"
+		 " aperture\nTruncating to %d bytes of memory\n",
+ 		 sysmem_size);
    }
 
    sysmem_size -= 4096;		/* remove 4k for the hw cursor */
@@ -450,12 +450,11 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
    pI810->SavedSysMem = pI810->SysMem;
 
    if (dcacheHandle != 0) {
-      /* The Z buffer is always aligned to the 48 mb mark in the aperture */
-      if(drmAgpBind(pI810->drmSubFD, dcacheHandle, 48*1024*1024) == 0) {
+      if(drmAgpBind(pI810->drmSubFD, dcacheHandle, pI810->DepthOffset) == 0) {
 	 memset (&pI810->DcacheMem, 0, sizeof(I810MemRange));
 	 xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 		    "[agp] GART: Found 4096K Z buffer memory\n");
-	 pI810->DcacheMem.Start = 48*1024*1024;
+	 pI810->DcacheMem.Start = pI810->DepthOffset;
 	 pI810->DcacheMem.Size = 1024 * 4096;
 	 pI810->DcacheMem.End = pI810->DcacheMem.Start + pI810->DcacheMem.Size;
 	 if (!I810AllocLow(&(pI810->DepthBuffer),
@@ -480,12 +479,11 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
    pI810->backHandle = agpHandle;
 
    if (agpHandle != 0) {
-      /* The backbuffer is always aligned to the 56 mb mark in the aperture */
-      if(drmAgpBind(pI810->drmSubFD, agpHandle, 56*1024*1024) == 0) {
+      if(drmAgpBind(pI810->drmSubFD, agpHandle, pI810->BackOffset) == 0) {
 	 xf86DrvMsg(pScrn->scrnIndex, X_INFO,
 		    "[agp] Bound backbuffer memory\n");
 
-	 pI810->BackBuffer.Start = 56*1024*1024;
+	 pI810->BackBuffer.Start = pI810->BackOffset;
 	 pI810->BackBuffer.Size = back_size;
 	 pI810->BackBuffer.End = (pI810->BackBuffer.Start +
 				  pI810->BackBuffer.Size);
@@ -503,15 +501,14 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
    }
 
    if(dcacheHandle == 0) {
-      /* The Z buffer is always aligned to the 48 mb mark in the aperture */
       drmAgpAlloc(pI810->drmSubFD, back_size, 0,
 		  NULL, &agpHandle);
       pI810->zHandle = agpHandle;
 
       if(agpHandle != 0) {
-	 if(drmAgpBind(pI810->drmSubFD, agpHandle, 48*1024*1024) == 0) {
+	 if(drmAgpBind(pI810->drmSubFD, agpHandle, pI810->DepthOffset) == 0) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_INFO, "[agp] Bound depthbuffer memory\n");
-	    pI810->DepthBuffer.Start = 48*1024*1024;
+	    pI810->DepthBuffer.Start = pI810->DepthOffset;
 	    pI810->DepthBuffer.Size = back_size;
 	    pI810->DepthBuffer.End = (pI810->DepthBuffer.Start +
 				      pI810->DepthBuffer.Size);

@@ -136,6 +136,8 @@ typedef struct _I810Rec {
    unsigned char *MMIOBase;
    unsigned char *FbBase;
    long FbMapSize;
+   long DepthOffset;
+   long BackOffset;
    int cpp;
    int MaxClock;
 

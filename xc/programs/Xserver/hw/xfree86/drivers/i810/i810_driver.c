@@ -690,13 +690,23 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
    xf86DrvMsg(pScrn->scrnIndex, from, "Will alloc AGP framebuffer: %d kByte\n",
 	      pScrn->videoRam);
 
-   /* Since we always want write combining on first 32 mb of framebuffer
-    * we pass a mapsize of 32 mb
-    *
-    * Changed this to 64 mb. Fixes memory configuration in the 32-64M range.
-    *  -jens
-    */
-   pI810->FbMapSize = 64*1024*1024;
+   /* Calculate Fixed Offsets depending on graphics aperture size */   
+   {
+      PCITAG bridge;
+      long smram_miscc;
+
+      bridge = pciTag(0,0,0); /* This is always the host bridge */
+      smram_miscc = pciReadLong(bridge, SMRAM_MISCC);
+      if((smram_miscc & GFX_MEM_WIN_SIZE) == GFX_MEM_WIN_32M) {
+	 pI810->FbMapSize = 0x1000000;
+	 pI810->DepthOffset = 0x1000000;
+	 pI810->BackOffset = 0x1800000;
+      } else {
+	 pI810->FbMapSize = 0x3000000;
+	 pI810->DepthOffset = 0x3000000;
+	 pI810->BackOffset = 0x3800000;
+      }      
+   }
 
    /*
     * If the driver can do gamma correction, it should call xf86SetGamma()
@@ -2057,6 +2067,11 @@ I810CloseScreen(int scrnIndex, ScreenPtr pScreen)
    pI810->SysMem = pI810->SavedSysMem;
    pI810->DcacheMem = pI810->SavedDcacheMem;
    pI810->DoneFrontAlloc = FALSE;
+
+   /* Need to actually close the gart fd, or the unbound memory will just sit
+    * around.  Will prevent the Xserver from recycling.
+    */
+   xf86GARTCloseScreen(scrnIndex);
 
    pScrn->vtSema=FALSE;
    pScreen->CloseScreen = pI810->CloseScreen;
