@@ -346,6 +346,9 @@ static void RADEONDRISwapContext(ScreenPtr pScreen, DRISyncType syncType,
  * manner as the engine.  In each case, the linear block address (ba)
  * is calculated, and then wired with x and y to produce the final
  * memory address.
+ *
+ * NOTE: This hasn't been tested on the r200.  It should probably just
+ * be removed in place of private depth buffers that don't move.
  */
 static CARD32 radeon_mba_z16(RADEONInfoPtr info,
 			     int x, int y)
@@ -993,7 +996,11 @@ static int RADEONDRIKernelInit(RADEONInfoPtr info, ScreenPtr pScreen)
 
     memset(&drmInfo, 0, sizeof(drmRadeonInit));
 
-    drmInfo.func                = DRM_RADEON_INIT_CP;
+    if (info->IsR200)
+       drmInfo.func             = DRM_RADEON_INIT_R200_CP;
+    else
+       drmInfo.func             = DRM_RADEON_INIT_CP;
+
     drmInfo.sarea_priv_offset   = sizeof(XF86DRISAREARec);
     drmInfo.is_pci              = info->IsPCI;
     drmInfo.cp_mode             = info->CPMode;
@@ -1087,7 +1094,10 @@ static void RADEONDRICPInit(ScrnInfoPtr pScrn)
 }
 
 /* Initialize the DRI specific hardware state stored in the SAREA.
-   Currently, this involves setting up the 3D hardware state. */
+ * Currently, this involves setting up the 3D hardware state. 
+ *
+ * Note:  This is a noop on the r200
+ */
 static void RADEONDRISAREAInit(ScreenPtr pScreen,
 			       RADEONSAREAPrivPtr pSAREAPriv)
 {
@@ -1300,7 +1310,12 @@ Bool RADEONDRIScreenInit(ScreenPtr pScreen)
 
     info->pDRIInfo                       = pDRIInfo;
     pDRIInfo->drmDriverName              = RADEON_DRIVER_NAME;
-    pDRIInfo->clientDriverName           = RADEON_DRIVER_NAME;
+
+    if (info->IsR200) 
+       pDRIInfo->clientDriverName        = R200_DRIVER_NAME;
+    else 
+       pDRIInfo->clientDriverName        = RADEON_DRIVER_NAME;
+
     pDRIInfo->busIdString                = xalloc(64);
     sprintf(pDRIInfo->busIdString,
 	    "PCI:%d:%d:%d",
