@@ -2,7 +2,7 @@
  * Set this for each DRI branch.  It will be appended to the XFree86 version
  * information.
  */
-#define XFree86CustomVersion "DRI trunk"
+#define XFree86CustomVersion "DRI mach64 branch"
 
 #define DefaultGcc2AxpOpt -O2 -mcpu=ev6
 #define DefaultGcc2PpcOpt -O2 -mcpu=750
@@ -15,9 +15,10 @@
 #  define LibraryCDebugFlags -O2
 #endif
 
-#define BuildXFree86ConfigTools YES
+#define BuildXFree86ConfigTools NO
 
-#define XF86CardDrivers tdfx i810 mga ati glint vga
+/* #define XF86CardDrivers tdfx i810 mga ati glint vga */
+#define XF86CardDrivers ati 
 
 #define GccWarningOptions -Wall -Wpointer-arith -Wstrict-prototypes \
                           -Wmissing-prototypes -Wmissing-declarations \
@@ -28,7 +29,7 @@
 
 #define BuildXF86DRI YES
 
-#define HasGlide3 YES
+#define HasGlide3 NO
 
 /* To do profiling of the dynamically loaded 'xyz_dri.so' object, turn
  * this on.
@@ -50,10 +51,10 @@
 /* #define DoLoadableServer NO */
 
 /* Optionally turn this on to change the place where you install the build */
-/* #define ProjectRoot /usr/X11R6-DRI */
+#define ProjectRoot /usr/X11R6-DRI
 
 /* Optionally turn this on to force the kernel modules to build */
-/* #define BuildXF86DRM YES */
+#define BuildXF86DRM YES
 
 #define XF86AFB NO
 

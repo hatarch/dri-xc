@@ -876,6 +876,14 @@ ATIModeSet
 
 #endif /* AVOID_CPIO */
 
+#ifdef XF86DRI
+    if (pATI->Chip >= ATI_CHIP_264GT && 
+        pATI->directRenderingEnabled)
+    {
+        DRILock(pScreenInfo->pScreen,0);
+    }
+#endif
+
     if (pATI->Chip >= ATI_CHIP_264CT)
     {
         ATIPutMach64PLLReg(PLL_VCLK_CNTL, pATIHW->pll_vclk_cntl);
@@ -1106,4 +1114,13 @@ ATIModeSet
         ATIPrintMode(pScreenInfo->currentMode);
         ATIPrintRegisters(pATI);
     }
+
+#ifdef XF86DRI
+    if (pATI->Chip >= ATI_CHIP_264GT && 
+        pATI->directRenderingEnabled)
+    {
+        DRIUnlock(pScreenInfo->pScreen);
+    }
+#endif
+
 }

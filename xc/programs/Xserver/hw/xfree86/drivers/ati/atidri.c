@@ -608,10 +608,8 @@ static Bool ATIDRIAgpInit( ScreenPtr pScreen )
 	      "[agp] AGP Texture map mapped at 0x%08lx\n",
 	      (unsigned long)pATI->agpTex);
 
-#endif
-
-				/* Initialize Mach64's AGP registers */
-   cntl  = inr( AGP_CNTL );
+   /* Initialize Mach64's AGP registers */
+   cntl  = inm( AGP_CNTL );
    cntl &= ~AGP_APER_SIZE_MASK;
    switch ( pATIDRIServer->agpSize ) {
    case 256: cntl |= AGP_APER_SIZE_256MB; break;
@@ -629,8 +627,10 @@ static Bool ATIDRIAgpInit( ScreenPtr pScreen )
    }
 
    /* Vertex buffers start at AGP offset 0 */
-   outr( AGP_BASE, pATIDRIServer->bufferHandle );
-   outr( AGP_CNTL, cntl );
+   outm( AGP_BASE, pATIDRIServer->bufferHandle );
+   outm( AGP_CNTL, cntl );
+
+#endif
 
    /* Enable bus mastering in PCI config space */
    xf86EnablePciBusMaster( pATI->PCIInfo, TRUE );
