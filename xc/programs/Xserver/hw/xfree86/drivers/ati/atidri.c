@@ -709,13 +709,17 @@ static Bool ATIDRIAgpInit( ScreenPtr pScreen )
 	 pATIDRIServer->bufferSize = 2;
       } else {
 	 pATIDRIServer->bufferSize = pATI->OptionBufferSize;
-	 xf86DrvMsg( pScreen->myNum, X_CONFIG, "[agp] Using %d MB DMA buffer size\n",
+	 xf86DrvMsg( pScreen->myNum, X_CONFIG, "[agp] Using %d MB for DMA buffers\n",
 		     pATIDRIServer->bufferSize );
       }
    } else {
-      xf86DrvMsg( pScreen->myNum, X_INFO, "[agp] Using %d MB DMA buffer size\n",
+      xf86DrvMsg( pScreen->myNum, X_INFO, "[agp] Using %d MB for DMA buffers\n",
 		  pATIDRIServer->bufferSize );
    }
+
+   pATIDRIServer->agpTexSize    = pATIDRIServer->agpSize - pATIDRIServer->bufferSize;
+   xf86DrvMsg(pScreen->myNum, X_INFO,
+	      "[agp] Using %d MB for AGP textures\n", pATIDRIServer->agpTexSize);
 
    /* Reserve space for the vertex buffer */
    pATIDRIServer->bufferStart   = pATIDRIServer->agpOffset;
