@@ -315,6 +315,8 @@ static GLbitfield tdfxDDClear( GLcontext *ctx,
       default:
          /* clear no color buffers or depth buffer but might clear stencil */
 	 if (stencil_size > 0 && (mask & DD_STENCIL_BIT)) {
+            /* XXX need this RenderBuffer call to work around Glide bug */
+            FX_grRenderBuffer_NoLock(GR_BUFFER_BACKBUFFER);
             FX_grDepthMask_NoLock(FXFALSE);
             FX_grColorMaskv_NoLock(ctx, false4);
             FX_grBufferClearExt_NoLock(fxMesa->Color.ClearColor,
@@ -325,6 +327,8 @@ static GLbitfield tdfxDDClear( GLcontext *ctx,
                FX_grDepthMask_NoLock(FXTRUE);
             }
             FX_grColorMaskv_NoLock(ctx, true4);
+            if (ctx->Color.DrawDestMask & FRONT_LEFT_BIT)
+               FX_grRenderBuffer_NoLock(GR_BUFFER_FRONTBUFFER);
          }
       }
    }
