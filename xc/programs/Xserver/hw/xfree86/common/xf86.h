@@ -124,6 +124,8 @@ int xf86GetLastScrnFlag(int entityIndex);
 void xf86SetLastScrnFlag(int entityIndex, int scrnIndex);
 Bool xf86IsEntityShared(int entityIndex);
 void xf86SetEntityShared(int entityIndex);
+Bool xf86IsEntitySharable(int entityIndex);
+void xf86SetEntitySharable(int entityIndex);
 Bool xf86IsPrimInitDone(int entityIndex);
 void xf86SetPrimInitDone(int entityIndex);
 void xf86ClearPrimInitDone(int entityIndex);

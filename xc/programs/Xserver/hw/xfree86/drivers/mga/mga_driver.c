@@ -631,7 +631,7 @@ ErrorF("Handling #%d\n", i);
 	 */
 	pEnt = xf86GetEntityInfo(usedChips[i]);
 	if (pEnt->chipset == PCI_CHIP_MGAG400)
-	    xf86SetEntityShared(usedChips[i]);
+	    xf86SetEntitySharabled(usedChips[i]);
     }
     xfree(usedChips);
     return foundScreen;

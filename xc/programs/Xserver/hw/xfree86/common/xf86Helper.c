@@ -2523,8 +2523,10 @@ xf86ConfigActivePciEntity(ScrnInfoPtr pScrn, int entityIndex,
 	return FALSE;
     }
     xf86AddEntityToScreen(pScrn,entityIndex);
-    if (xf86Entities[entityIndex]->entityProp & IS_SHARED_ACCEL)
+    if (xf86IsEntitySharable(entityIndex)) {
+	xf86SetEntityShared(entityIndex);
 	return TRUE;
+    }
     
     if (p_chip) {
 	for (p_id = p_chip; p_id->numChipset != -1; p_id++) {

@@ -2908,7 +2908,8 @@ xf86QueueAsyncEvent(void (*func)(pointer),pointer arg)
 
 /* Multihead accel sharing accessor functions */
 
-int xf86GetLastScrnFlag(int entityIndex)
+int
+xf86GetLastScrnFlag(int entityIndex)
 {
     if(entityIndex < xf86NumEntities) {
         return(xf86Entities[entityIndex]->lastScrnFlag);
@@ -2917,14 +2918,16 @@ int xf86GetLastScrnFlag(int entityIndex)
     }
 }
 
-void xf86SetLastScrnFlag(int entityIndex, int scrnIndex)
+void
+xf86SetLastScrnFlag(int entityIndex, int scrnIndex)
 {
     if(entityIndex < xf86NumEntities) {
         xf86Entities[entityIndex]->lastScrnFlag = scrnIndex;
     }
 }
 
-Bool xf86IsEntityShared(int entityIndex)
+Bool
+xf86IsEntityShared(int entityIndex)
 {
     if(entityIndex < xf86NumEntities) {
         if(xf86Entities[entityIndex]->entityProp & IS_SHARED_ACCEL) {
@@ -2934,14 +2937,35 @@ Bool xf86IsEntityShared(int entityIndex)
     return FALSE;
 }
 
-void xf86SetEntityShared(int entityIndex)
+void
+xf86SetEntityShared(int entityIndex)
 {
     if(entityIndex < xf86NumEntities) {
         xf86Entities[entityIndex]->entityProp |= IS_SHARED_ACCEL;
     }
 }
 
-Bool xf86IsPrimInitDone(int entityIndex)
+Bool
+xf86IsEntitySharable(int entityIndex)
+{
+    if(entityIndex < xf86NumEntities) {
+        if(xf86Entities[entityIndex]->entityProp & ACCEL_IS_SHARABLE) {
+	    return TRUE;
+	}
+    }
+    return FALSE;
+}
+
+void
+xf86SetEntitySharable(int entityIndex)
+{
+    if(entityIndex < xf86NumEntities) {
+        xf86Entities[entityIndex]->entityProp |= ACCEL_IS_SHARABLE;
+    }
+}
+
+Bool
+xf86IsPrimInitDone(int entityIndex)
 {
     if(entityIndex < xf86NumEntities) {
         if(xf86Entities[entityIndex]->entityProp & SA_PRIM_INIT_DONE) {
@@ -2951,14 +2975,16 @@ Bool xf86IsPrimInitDone(int entityIndex)
     return FALSE;
 }
 
-void xf86SetPrimInitDone(int entityIndex)
+void
+xf86SetPrimInitDone(int entityIndex)
 {
     if(entityIndex < xf86NumEntities) {
         xf86Entities[entityIndex]->entityProp |= SA_PRIM_INIT_DONE;
     }
 }
 
-void xf86ClearPrimInitDone(int entityIndex)
+void
+xf86ClearPrimInitDone(int entityIndex)
 {
     if(entityIndex < xf86NumEntities) {
         xf86Entities[entityIndex]->entityProp &= ~SA_PRIM_INIT_DONE;
