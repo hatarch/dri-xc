@@ -1,0 +1,352 @@
+/*
+ * Copyright 2001 by Alan Hourihane.
+ *
+ * Permission to use, copy, modify, distribute, and sell this software and its
+ * documentation for any purpose is hereby granted without fee, provided that
+ * the above copyright notice appear in all copies and that both that
+ * copyright notice and this permission notice appear in supporting
+ * documentation, and that the name of Alan Hourihane not be used in
+ * advertising or publicity pertaining to distribution of the software without
+ * specific, written prior permission.  Alan Hourihane makes no representations
+ * about the suitability of this software for any purpose.  It is provided
+ * "as is" without express or implied warranty.
+ *
+ * ALAN HOURIHANE DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE,
+ * INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS, IN NO
+ * EVENT SHALL ALAN HOURIHANE BE LIABLE FOR ANY SPECIAL, INDIRECT OR
+ * CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE,
+ * DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+ * TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+ * PERFORMANCE OF THIS SOFTWARE.
+ *
+ * Authors:  Alan Hourihane, <alanh@fairlite.demon.co.uk>
+ *
+ */
+
+#include "dri_mesaint.h"
+#include "glint_dri.h"
+#include "gamma_regs.h"
+#include "gamma_macros.h"
+#include "gamma_screen.h"
+#include "types.h"
+#include "mm.h"
+
+typedef union {
+    unsigned int i;
+    float        f;
+} dmaBufRec, *dmaBuf;
+
+/* Flags for context */
+#define GAMMA_FRONT_BUFFER    0x00000001
+#define GAMMA_BACK_BUFFER     0x00000002
+#define GAMMA_DEPTH_BUFFER    0x00000004
+#define GAMMA_STENCIL_BUFFER  0x00000008
+#define GAMMA_ACCUM_BUFFER    0x00000010
+
+#define GAMMA_MAX_TEXTURE_SIZE    2048
+
+/* These are the minimum requirements and should probably be increased */
+#define MAX_MODELVIEW_STACK    16
+#define MAX_PROJECTION_STACK    2
+#define MAX_TEXTURE_STACK       2
+
+extern void       gammaSetMatrix(GLfloat m[16]);
+extern void       gammaMultMatrix(GLfloat m[16]);
+extern void       gammaLoadHWMatrix(void);
+extern void	  gammaDDUpdateHWState(GLcontext *ctx);
+extern gammaScreenPtr	  gammaCreateScreen(__DRIscreenPrivate *sPriv);
+extern void	  gammaDestroyScreen(__DRIscreenPrivate *sPriv);
+extern GLboolean gammaCreateContext( Display *dpy, GLvisual *glVisual,
+			     __DRIcontextPrivate *driContextPriv );
+
+extern float                IdentityMatrix[16];
+
+#define GAMMA_UPLOAD_ALL	0xffffffff
+#define GAMMA_UPLOAD_CLIPRECTS	0x00000002
+#define GAMMA_UPLOAD_ALPHA	0x00000004
+#define GAMMA_UPLOAD_BLEND	0x00000008
+#define GAMMA_UPLOAD_DEPTH	0x00000010
+#define GAMMA_UPLOAD_VIEWPORT	0x00000020
+#define GAMMA_UPLOAD_SHADE	0x00000040
+#define GAMMA_UPLOAD_CLIP	0x00000080
+#define GAMMA_UPLOAD_MASKS	0x00000100
+#define GAMMA_UPLOAD_WINDOW	0x00000200
+#define GAMMA_UPLOAD_GEOMETRY	0x00000400
+#define GAMMA_UPLOAD_POLYGON	0x00000800
+#define GAMMA_UPLOAD_DITHER	0x00001000
+#define GAMMA_UPLOAD_LOGICOP	0x00002000
+#define GAMMA_UPLOAD_FOG	0x00004000
+#define GAMMA_UPLOAD_LIGHT	0x00008000
+#define GAMMA_UPLOAD_CONTEXT	0x00010000
+#define GAMMA_UPLOAD_TEX0	0x00020000
+#define GAMMA_UPLOAD_TEX0IMAGE	0x00040000
+
+#define GAMMA_NEW_CLIP		0x00000001
+#define GAMMA_NEW_WINDOW	0x00000002
+#define GAMMA_NEW_CONTEXT	0x00000004
+#define GAMMA_NEW_TEXTURE	0x00000008
+#define GAMMA_NEW_ALPHA		0x00000010
+#define GAMMA_NEW_DEPTH		0x00000020
+#define GAMMA_NEW_MASKS		0x00000040
+#define GAMMA_NEW_POLYGON	0x00000080
+#define GAMMA_NEW_CULL		0x00000100
+#define GAMMA_NEW_LOGICOP	0x00000200
+#define GAMMA_NEW_FOG		0x00000400
+#define GAMMA_NEW_LIGHT		0x00000800
+#define GAMMA_NEW_ALL		0xffffffff
+
+#define GAMMA_FALLBACK_TRI	0x00000001
+
+#define FLUSH_BATCH(gmesa) do {						\
+} while(0)
+
+struct gamma_context;
+typedef struct gamma_context gammaContextRec;
+typedef struct gamma_context *gammaContextPtr;
+typedef struct gamma_texture_object_t *gammaTextureObjectPtr;
+
+#define VALID_GAMMA_TEXTURE_OBJECT(tobj)  (tobj) 
+
+#define GAMMA_TEX_MAXLEVELS 12
+
+/* For shared texture space managment, these texture objects may also
+ * be used as proxies for regions of texture memory containing other
+ * client's textures.  Such proxy textures (not to be confused with GL
+ * proxy textures) are subject to the same LRU aging we use for our
+ * own private textures, and thus we have a mechanism where we can
+ * fairly decide between kicking out our own textures and those of
+ * other clients.
+ *
+ * Non-local texture objects have a valid MemBlock to describe the
+ * region managed by the other client, and can be identified by
+ * 't->globj == 0' 
+ */
+struct gamma_texture_object_t {
+   struct gamma_texture_object_t *next, *prev;
+
+   GLuint age;   
+   struct gl_texture_object *globj;
+     
+   int Pitch;
+   int Height;
+   int texelBytes;
+   int totalSize;
+   int bound;
+
+   PMemBlock MemBlock;   
+   GLuint BufAddr;
+   
+   GLuint min_level;
+   GLuint max_level;
+   GLuint dirty_images;
+
+   struct { 
+      const struct gl_texture_image *image;
+      int offset;		/* into BufAddr */
+      int height;
+      int internalFormat;
+   } image[GAMMA_TEX_MAXLEVELS];
+
+   CARD32 TextureAddressMode;
+   CARD32 TextureColorMode;
+   CARD32 TextureFilterMode;
+   CARD32 TextureFormat;
+   CARD32 TextureReadMode;
+};		
+
+#define GAMMA_NO_PALETTE        0x0
+#define GAMMA_USE_PALETTE       0x1
+#define GAMMA_UPDATE_PALETTE    0x2
+#define GAMMA_FALLBACK_PALETTE  0x4
+
+void gammaUpdateTextureState( GLcontext *ctx );
+void gammaDDInitTextureFuncs( GLcontext *ctx );
+
+void gammaDestroyTexObj( gammaContextPtr gmesa, gammaTextureObjectPtr t);
+int gammaUploadTexImages( gammaContextPtr gmesa, gammaTextureObjectPtr t );
+
+void gammaResetGlobalLRU( gammaContextPtr gmesa );
+void gammaTexturesGone( gammaContextPtr gmesa, 
+		       GLuint start, GLuint end, 
+		       GLuint in_use ); 
+
+void gammaPrintLocalLRU( gammaContextPtr gmesa );
+void gammaPrintGlobalLRU( gammaContextPtr gmesa );
+
+struct gamma_context {
+	GLcontext 		*glCtx;		/* Mesa context */
+
+	__DRIcontextPrivate	*driContext;
+	__DRIscreenPrivate	*driScreen;
+	__DRIdrawablePrivate	*driDrawable;
+
+	GLuint 			new_state;
+	GLuint 			dirty;
+
+   	/* Mirrors of some DRI state
+    	 */
+   	Display *display;			/* X server display */
+
+   	drmContext hHWContext;
+   	drmLock *driHwLock;
+   	int driFd;
+
+   	GLuint numClipRects;		   /* Cliprects for the draw buffer */
+   	XF86DRIClipRectPtr pClipRects;
+
+    	dmaBuf              buf;           /* DMA buffer for regular cmds */
+    	int                 bufIndex;
+    	int                 bufSize;
+    	int                 bufCount;
+
+    	dmaBuf              WCbuf;         /* DMA buffer for window changed cmds */
+    	int                 WCbufIndex;
+    	int                 WCbufSize;
+    	int                 WCbufCount;
+
+   	gammaScreenPtr gammaScreen;		/* Screen private DRI data */
+
+	int			drawOffset;
+	int			readOffset;
+
+   	/* Current rendering state, fallbacks
+    	 */
+   	points_func   PointsFunc;
+   	line_func     LineFunc;
+   	triangle_func TriangleFunc;
+   	quad_func     QuadFunc;
+
+   	GLuint IndirectTriangles;
+   	GLuint Fallback;
+	
+	/* FastPath */
+	GLuint RenderIndex;
+	GLuint SetupDone;
+	GLuint SetupIndex;
+
+	GLfloat	depth_scale;
+	GLuint vertsize;
+
+   	gammaTextureObjectPtr CurrentTexObj[2];
+   	struct gamma_texture_object_t TexObjList;
+   	struct gamma_texture_object_t SwappedOut; 
+
+	memHeap_t *texHeap;
+
+   	int lastSwap;
+   	int secondLastSwap;
+   	int texAge;
+   	int ctxAge;
+   	int dirtyAge;
+   	int any_contend;		/* throttle me harder */
+
+    	CARD32 			ClearColor;
+	CARD32			Color;
+	CARD32			DitherMode;
+    	CARD32			ClearDepth;
+	CARD32			FogMode;
+    int                 MatrixMode;
+    int                 DepthMode;
+    int			TransformMode;
+    float               zNear, zFar;
+    int                 LBReadMode;
+    int                 FBReadMode;
+    int                 FBWindowBase;
+    int                 LBWindowBase;
+    int                 ColorDDAMode;
+    int                 GeometryMode;
+    int                 AlphaTestMode;
+    int                 AlphaBlendMode;
+    int                 AB_FBReadMode;
+    int                 AB_FBReadMode_Save;
+    int                 DeltaMode;
+    int			ColorMaterialMode;
+    int			FBHardwareWriteMask;
+    int			MaterialMode;
+    int			NormalizeMode;
+    int			LightingMode;
+    int			Light0Mode;
+    int			Light1Mode;
+    int			Light2Mode;
+    int			Light3Mode;
+    int			Light4Mode;
+    int			Light5Mode;
+    int			Light6Mode;
+    int			Light7Mode;
+    int			Light8Mode;
+    int			Light9Mode;
+    int			Light10Mode;
+    int			Light11Mode;
+    int			Light12Mode;
+    int			Light13Mode;
+    int			Light14Mode;
+    int			Light15Mode;
+    int			LogicalOpMode;
+    int			ScissorMode;
+    int			ScissorMaxXY;
+    int			ScissorMinXY;
+    int                 Window; /* GID part probably should be in draw priv */
+    int                 WindowOrigin;
+    int                 x, y, w, h; /* Probably should be in drawable priv */
+    int                 FrameCount; /* Probably should be in drawable priv */
+    int                 NotClipped; /* Probably should be in drawable priv */
+    int                 WindowChanged; /* Probably should be in drawabl... */
+    int                 Flags;
+    int                 EnabledFlags;
+    int                 DepthSize;
+    int                 Begin;
+    GLenum              ErrorValue;
+    int                 Texture1DEnabled;
+    int                 Texture2DEnabled;
+
+    float               ModelView[16];
+    float               Proj[16];
+    float               ModelViewProj[16];
+    float               Texture[16];
+
+    float               ModelViewStack[(MAX_MODELVIEW_STACK-1)*16];
+    int                 ModelViewCount;
+    float               ProjStack[(MAX_PROJECTION_STACK-1)*16];
+    int                 ProjCount;
+    float               TextureStack[(MAX_TEXTURE_STACK-1)*16];
+    int                 TextureCount;
+};
+
+/* ================================================================
+ * Color conversion macros:
+ */
+
+#define GAMMAPACKCOLOR332( r, g, b )					\
+   (((r) & 0xe0) | (((g) & 0xe0) >> 3) | (((b) & 0xc0) >> 6))
+
+#define GAMMAPACKCOLOR1555( r, g, b, a )					\
+   ((((r) & 0xf8) << 7) | (((g) & 0xf8) << 2) | (((b) & 0xf8) >> 3) |	\
+    ((a) ? 0x8000 : 0))
+
+#define GAMMAPACKCOLOR565( r, g, b )					\
+   ((((r) & 0xf8) << 8) | (((g) & 0xfc) << 3) | (((b) & 0xf8) >> 3))
+
+#define GAMMAPACKCOLOR888( r, g, b )					\
+   (((r) << 16) | ((g) << 8) | (b))
+
+#define GAMMAPACKCOLOR8888( r, g, b, a )					\
+   (((a) << 24) | ((r) << 16) | ((g) << 8) | (b))
+
+#define GAMMAPACKCOLOR4444( r, g, b, a )					\
+   ((((a) & 0xf0) << 8) | (((r) & 0xf0) << 4) | ((g) & 0xf0) | ((b) >> 4))
+
+static __inline__ CARD32 gammaPackColor( GLuint cpp,
+					GLubyte r, GLubyte g,
+					GLubyte b, GLubyte a )
+{
+    switch ( cpp ) {
+    case 2:
+       return GAMMAPACKCOLOR565( r, g, b );
+    case 4:
+       return GAMMAPACKCOLOR8888( r, g, b, a );
+    default:
+       return 0;
+    }
+}
+
+#define GAMMA_CONTEXT(ctx)		((gammaContextPtr)(ctx->DriverCtx))

@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/lib/GL/mesa/src/drv/gamma/Imakefile,v 1.16 2000/12/12 23:24:27 dawes Exp $
+XCOMM $XFree86: xc/lib/GL/mesa/src/drv/gamma/Imakefile,v 1.15 2000/11/13 23:31:26 dawes Exp $
 
 #include <Threads.tmpl>
 
@@ -58,21 +58,29 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		../../../../dri/drm/xf86drmRandom.o \
 		../../../../dri/drm/xf86drmSL.o
 
-    GAMMASRCS = gamma_gl.c \
-		gamma_xmesa.c \
-		gamma_init.c \
-		gamma_matrix.c \
-		gamma_inithw.c \
+    GAMMASRCS = gamma_xmesa.c \
+		gamma_lock.c \
 		gamma_texture.c \
-		/* gamma_dlist.c */
+		gamma_screen.c \
+		gamma_context.c \
+		gamma_inithw.c \
+		gamma_state.c \
+		gamma_span.c \
+		gamma_tris.c \
+		gamma_vb.c \
+		gamma_dd.c
 
-    GAMMAOBJS = gamma_gl.o \
-		gamma_xmesa.o \
-		gamma_init.o \
-		gamma_matrix.o \
-		gamma_inithw.o \
+    GAMMAOBJS = gamma_xmesa.o \
+		gamma_lock.o \
 		gamma_texture.o \
-		/* gamma_dlist.o */
+		gamma_screen.o \
+		gamma_context.o \
+		gamma_inithw.o \
+		gamma_state.o \
+		gamma_span.o \
+		gamma_tris.o \
+		gamma_vb.o \
+		gamma_dd.o
 
      MESASRCS = ../../aatriangle.c \
 		../../accum.c \
@@ -317,10 +325,13 @@ MESA_INCLUDES = -I. -I.. -I../../include \
       ASMSRCS = $(X86_SRCS) $(MMX_SRCS) $(3DNOW_SRCS) $(KATMAI_SRCS)
       ASMOBJS = $(X86_OBJS) $(MMX_OBJS) $(3DNOW_OBJS) $(KATMAI_OBJS)
 
+   COMMONSRCS = ../common/mm.c
+   COMMONOBJS = ../common/mm.o
+
          SRCS = $(LOWSRCS) $(DRISRCS) $(DRMSRCS) $(MESASRCS) \
-		$(ASMSRCS) $(GAMMASRCS) $(HISRCS)
+		$(ASMSRCS) $(COMMONSRCS) $(GAMMASRCS) $(HISRCS)
          OBJS = $(LOWOBJS) $(DRIOBJS) $(DRMOBJS) $(MESAOBJS) \
-		$(ASMOBJS) $(GAMMAOBJS) $(HIOBJS)
+		$(ASMOBJS) $(COMMONOBJS) $(GAMMAOBJS) $(HIOBJS)
 
 REQUIREDLIBS += MathLibrary
 #if !GlxBuiltInGamma
