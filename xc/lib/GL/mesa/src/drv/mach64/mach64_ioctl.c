@@ -147,8 +147,6 @@ void mach64FlushVerticesLocked( mach64ContextPtr mmesa )
       }
    }
 #else
-   /* HACK!!!  This is evil shit...
-    */
    if ( mmesa->dirty ) {
       mach64EmitHwStateLocked( mmesa );
    }
@@ -182,7 +180,7 @@ void mach64FireBlitLocked( mach64ContextPtr mmesa, drmBufPtr buffer,
    if ( ret ) {
       UNLOCK_HARDWARE( mmesa );
       fprintf( stderr, "drmMach64TextureBlit: return = %d\n", ret );
-      exit( 1 );
+      exit( -1 );
    }
 #endif
 }
@@ -266,7 +264,7 @@ void mach64CopyBuffer( const __DRIdrawablePrivate *dPriv )
       if ( ret ) {
 	 UNLOCK_HARDWARE( mmesa );
 	 fprintf( stderr, "drmMach64SwapBuffers: return = %d\n", ret );
-	 exit( 1 );
+	 exit( -1 );
       }
    }
 
@@ -387,7 +385,7 @@ static void mach64DDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 	 if ( ret ) {
 	    UNLOCK_HARDWARE( mmesa );
 	    fprintf( stderr, "drmMach64Clear: return = %d\n", ret );
-	    exit( 1 );
+	    exit( -1 );
 	 }
       }
 
