@@ -24,7 +24,6 @@ DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-
 **************************************************************************/
 
 /* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/xf86drmI830.h,v 1.2 2001/10/04 18:32:29 alanh Exp $ */
@@ -69,14 +68,14 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define I830_UPLOAD_CTX			0x1
 #define I830_UPLOAD_BUFFERS		0x2
 #define I830_UPLOAD_CLIPRECTS		0x4
-#define I830_UPLOAD_TEX0_IMAGE		0x100 /* handled clientside */
-#define I830_UPLOAD_TEX0_CUBE		0x200 /* handled clientside */
-#define I830_UPLOAD_TEX1_IMAGE		0x400 /* handled clientside */
-#define I830_UPLOAD_TEX1_CUBE		0x800 /* handled clientside */
-#define I830_UPLOAD_TEX2_IMAGE		0x1000 /* handled clientside */
-#define I830_UPLOAD_TEX2_CUBE		0x2000 /* handled clientside */
-#define I830_UPLOAD_TEX3_IMAGE		0x4000 /* handled clientside */
-#define I830_UPLOAD_TEX3_CUBE		0x8000 /* handled clientside */
+#define I830_UPLOAD_TEX0_IMAGE		0x100	/* handled clientside */
+#define I830_UPLOAD_TEX0_CUBE		0x200	/* handled clientside */
+#define I830_UPLOAD_TEX1_IMAGE		0x400	/* handled clientside */
+#define I830_UPLOAD_TEX1_CUBE		0x800	/* handled clientside */
+#define I830_UPLOAD_TEX2_IMAGE		0x1000	/* handled clientside */
+#define I830_UPLOAD_TEX2_CUBE		0x2000	/* handled clientside */
+#define I830_UPLOAD_TEX3_IMAGE		0x4000	/* handled clientside */
+#define I830_UPLOAD_TEX3_CUBE		0x8000	/* handled clientside */
 #define I830_UPLOAD_TEX_N_IMAGE(n)	(0x100 << (n * 2))
 #define I830_UPLOAD_TEX_N_CUBE(n)	(0x200 << (n * 2))
 #define I830_UPLOAD_TEXIMAGE_MASK	0xff00
@@ -139,7 +138,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define I830_CTXREG_AA			9
 #define I830_CTXREG_FOGCOLOR		10
 #define I830_CTXREG_BLENDCOLR0		11
-#define I830_CTXREG_BLENDCOLR		12 /* Dword 1 of 2 dword command */
+#define I830_CTXREG_BLENDCOLR		12	/* Dword 1 of 2 dword command */
 #define I830_CTXREG_VF			13
 #define I830_CTXREG_VF2			14
 #define I830_CTXREG_MCSB0		15
@@ -149,18 +148,17 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 /* Texture state (per tex unit)
  */
 
-#define I830_TEXREG_MI0	0	/* GFX_OP_MAP_INFO (6 dwords) */
+#define I830_TEXREG_MI0	0		/* GFX_OP_MAP_INFO (6 dwords) */
 #define I830_TEXREG_MI1	1
 #define I830_TEXREG_MI2	2
 #define I830_TEXREG_MI3	3
 #define I830_TEXREG_MI4	4
 #define I830_TEXREG_MI5	5
-#define I830_TEXREG_MF	6	/* GFX_OP_MAP_FILTER */
-#define I830_TEXREG_MLC	7	/* GFX_OP_MAP_LOD_CTL */
-#define I830_TEXREG_MLL	8	/* GFX_OP_MAP_LOD_LIMITS */
-#define I830_TEXREG_MCS	9	/* GFX_OP_MAP_COORD_SETS */
+#define I830_TEXREG_MF	6		/* GFX_OP_MAP_FILTER */
+#define I830_TEXREG_MLC	7		/* GFX_OP_MAP_LOD_CTL */
+#define I830_TEXREG_MLL	8		/* GFX_OP_MAP_LOD_LIMITS */
+#define I830_TEXREG_MCS	9		/* GFX_OP_MAP_COORD_SETS */
 #define I830_TEX_SETUP_SIZE 10
-
 
 #define I830_FRONT   0x1
 #define I830_BACK    0x2
@@ -205,11 +203,11 @@ typedef struct {
 } drmI830Init;
 
 typedef struct {
-	int clear_color;
-	int clear_depth;
-	int flags;
-	unsigned int clear_colormask;
-	unsigned int clear_depthmask;
+   int clear_color;
+   int clear_depth;
+   int flags;
+   unsigned int clear_colormask;
+   unsigned int clear_depthmask;
 } drmI830Clear;
 
 /* These may be placeholders if we have more cliprects than
@@ -218,22 +216,22 @@ typedef struct {
  * new set of cliprects.
  */
 typedef struct {
-   	int idx;		/* buffer index */
-	int used;		/* nr bytes in use */
-	int discard;		/* client is finished with the buffer? */
+   int idx;				/* buffer index */
+   int used;				/* nr bytes in use */
+   int discard;				/* client is finished with the buffer? */
 } drmI830Vertex;
 
 typedef struct {
-   	int idx;		/* buffer index */
-	int used;		/* nr bytes in use */
-	void *address;		/* Address to copy from */
+   int idx;				/* buffer index */
+   int used;				/* nr bytes in use */
+   void *address;			/* Address to copy from */
 } drmI830Copy;
 
 typedef struct {
-	void *virtual;
-	int request_idx;
-	int request_size;
-	int granted;
+   void *virtual;
+   int request_idx;
+   int request_size;
+   int granted;
 } drmI830DMA;
 
 #endif /* _I830_DRM_H_ */

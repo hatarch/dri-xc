@@ -59,7 +59,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src -I$(MESADRVSRCDIR)/common \
 		$(MESADRVI830BUILDDIR)i830_tris.o \
 		$(MESADRVI830BUILDDIR)i830_vb.o
 
-     I830UOBJS = $(MESADRVI830BUILDDIR)unshared/i830_context.o \
+    I830UOBJS = $(MESADRVI830BUILDDIR)unshared/i830_context.o \
 		$(MESADRVI830BUILDDIR)unshared/i830_debug.o \
 		$(MESADRVI830BUILDDIR)unshared/i830_ioctl.o \
 		$(MESADRVI830BUILDDIR)unshared/i830_render.o \
@@ -72,7 +72,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src -I$(MESADRVSRCDIR)/common \
 		$(MESADRVI830BUILDDIR)unshared/i830_tris.o \
 		$(MESADRVI830BUILDDIR)unshared/i830_vb.o
 
-     I830DOBJS = $(MESADRVI830BUILDDIR)debugger/i830_context.o \
+    I830DOBJS = $(MESADRVI830BUILDDIR)debugger/i830_context.o \
 		$(MESADRVI830BUILDDIR)debugger/i830_debug.o \
 		$(MESADRVI830BUILDDIR)debugger/i830_ioctl.o \
 		$(MESADRVI830BUILDDIR)debugger/i830_render.o \
@@ -85,7 +85,7 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src -I$(MESADRVSRCDIR)/common \
 		$(MESADRVI830BUILDDIR)debugger/i830_tris.o \
 		$(MESADRVI830BUILDDIR)debugger/i830_vb.o
 
-     I830POBJS = $(MESADRVI830BUILDDIR)profiled/i830_context.o \
+    I830POBJS = $(MESADRVI830BUILDDIR)profiled/i830_context.o \
 		$(MESADRVI830BUILDDIR)profiled/i830_debug.o \
 		$(MESADRVI830BUILDDIR)profiled/i830_ioctl.o \
 		$(MESADRVI830BUILDDIR)profiled/i830_render.o \
@@ -112,5 +112,4 @@ LinkSourceFile(i830_texstate.c, $(MESADRVSRCDIR)/i830)
 LinkSourceFile(i830_tris.c, $(MESADRVSRCDIR)/i830)
 LinkSourceFile(i830_vb.c, $(MESADRVSRCDIR)/i830)
 #endif
-
 

@@ -4,6 +4,8 @@
  */
 #define XFree86CustomVersion "DRI trunk"
 
+#define XF86Compat42 YES
+
 #define DefaultGcc2AxpOpt -O2 -mcpu=ev6
 #define DefaultGcc2PpcOpt -O2 -mcpu=750
 #define DefaultGcc2i386Opt -O2

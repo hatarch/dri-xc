@@ -28,6 +28,19 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 /* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810_driver.c,v 1.68 2002/05/10 12:50:05 alanh Exp $ */
 
 /*
+ * Reformatted with GNU indent (2.2.8), using the following options:
+ *
+ *    -bad -bap -c41 -cd0 -ncdb -ci6 -cli0 -cp0 -ncs -d0 -di3 -i3 -ip3 -l78
+ *    -lp -npcs -psl -sob -ss -br -ce -sc -hnl
+ *
+ * This provides a good match with the original i810 code and preferred
+ * XFree86 formatting conventions.
+ *
+ * When editing this driver, please follow the existing formatting, and edit
+ * with <TAB> characters expanded at 8-column intervals.
+ */
+
+/*
  * Authors:
  *   Keith Whitwell <keithw@precisioninsight.com>
  *
@@ -55,7 +68,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "mipointer.h"
 #include "micmap.h"
 
-
 #include "fb.h"
 #include "miscstruct.h"
 #include "xf86xv.h"
@@ -72,19 +84,22 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 static void I810Identify(int flags);
 static Bool I810Probe(DriverPtr drv, int flags);
+#ifndef I830_ONLY
 static Bool I810PreInit(ScrnInfoPtr pScrn, int flags);
-static Bool I810ScreenInit(int Index, ScreenPtr pScreen, int argc, char **argv);
+static Bool I810ScreenInit(int Index, ScreenPtr pScreen, int argc,
+			   char **argv);
 static Bool I810EnterVT(int scrnIndex, int flags);
 static void I810LeaveVT(int scrnIndex, int flags);
 static Bool I810CloseScreen(int scrnIndex, ScreenPtr pScreen);
 static Bool I810SaveScreen(ScreenPtr pScreen, Bool unblank);
 static void I810FreeScreen(int scrnIndex, int flags);
+static void I810DisplayPowerManagementSet(ScrnInfoPtr pScrn,
+					  int PowerManagermentMode,
+					  int flags);
 static int I810ValidMode(int scrnIndex, DisplayModePtr mode, Bool
 			 verbose, int flags);
+#endif /* I830_ONLY */
 
-static void I810DisplayPowerManagementSet(ScrnInfoPtr pScrn, 
-					  int PowerManagermentMode, 
-					  int flags);
 
 DriverRec I810 = {
    I810_VERSION,
@@ -96,38 +111,57 @@ DriverRec I810 = {
    0
 };
 
+/* *INDENT-OFF* */
 /* Chipsets */
 static SymTabRec I810Chipsets[] = {
-   { PCI_CHIP_I810,       "i810"},
-   { PCI_CHIP_I810_DC100, "i810-dc100"},
-   { PCI_CHIP_I810_E,     "i810e"},
-   { PCI_CHIP_I815,	      "i815"},
-   { PCI_CHIP_I830_M,     "i830M"},
-   { PCI_CHIP_845_G,	  "845G"},
-   { -1, NULL }
+#ifndef I830_ONLY
+   {PCI_CHIP_I810,		"i810"},
+   {PCI_CHIP_I810_DC100,	"i810-dc100"},
+   {PCI_CHIP_I810_E,		"i810e"},
+   {PCI_CHIP_I815,		"i815"},
+#endif
+   {PCI_CHIP_I830_M,		"i830M"},
+   {PCI_CHIP_845_G,		"845G"},
+   {-1,				NULL}
 };
 
 static PciChipsets I810PciChipsets[] = {
-   { PCI_CHIP_I810,       PCI_CHIP_I810,       RES_SHARED_VGA },
-   { PCI_CHIP_I810_DC100, PCI_CHIP_I810_DC100, RES_SHARED_VGA },
-   { PCI_CHIP_I810_E,     PCI_CHIP_I810_E,     RES_SHARED_VGA },
-   { PCI_CHIP_I815,	      PCI_CHIP_I815,       RES_SHARED_VGA },
-   { PCI_CHIP_I830_M,     PCI_CHIP_I830_M,     RES_SHARED_VGA },
-   { PCI_CHIP_845_G,      PCI_CHIP_845_G,      RES_SHARED_VGA },
-   { -1, -1, RES_UNDEFINED }
+#ifndef I830_ONLY
+   {PCI_CHIP_I810,		PCI_CHIP_I810,		RES_SHARED_VGA},
+   {PCI_CHIP_I810_DC100,	PCI_CHIP_I810_DC100,	RES_SHARED_VGA},
+   {PCI_CHIP_I810_E,		PCI_CHIP_I810_E,	RES_SHARED_VGA},
+   {PCI_CHIP_I815,		PCI_CHIP_I815,		RES_SHARED_VGA},
+#endif
+   {PCI_CHIP_I830_M,		PCI_CHIP_I830_M,	RES_SHARED_VGA},
+   {PCI_CHIP_845_G,		PCI_CHIP_845_G,		RES_SHARED_VGA},
+   {-1,				-1, RES_UNDEFINED }
 };
 
+#ifndef I830_ONLY
+typedef enum {
+   OPTION_NOACCEL,
+   OPTION_SW_CURSOR,
+   OPTION_COLOR_KEY,
+   OPTION_CACHE_LINES,
+   OPTION_DAC_6BIT,
+   OPTION_DRI,
+   OPTION_NO_DDC,
+   OPTION_XVMC_SURFACES
+} I810Opts;
+ 
 static const OptionInfoRec I810Options[] = {
-   { OPTION_NOACCEL, "NoAccel", OPTV_BOOLEAN, {0}, FALSE },
-   { OPTION_SW_CURSOR, "SWcursor", OPTV_BOOLEAN, {0}, FALSE },
-   { OPTION_COLOR_KEY, "ColorKey", OPTV_INTEGER, {0}, FALSE },
-   { OPTION_CACHE_LINES, "CacheLines", OPTV_INTEGER, {0}, FALSE},
-   { OPTION_DAC_6BIT, "Dac6Bit", OPTV_BOOLEAN, {0}, FALSE},
-   { OPTION_DRI, "DRI", OPTV_BOOLEAN, {0}, FALSE},
-   { OPTION_NO_DDC, "NoDDC", OPTV_BOOLEAN, {0}, FALSE},
-   { OPTION_XVMC_SURFACES, "XvMCSurfaces", OPTV_INTEGER, {0}, FALSE },
-   { -1, NULL, OPTV_NONE, {0}, FALSE}
+   {OPTION_NOACCEL,		"NoAccel",	OPTV_BOOLEAN,	{0}, FALSE},
+   {OPTION_SW_CURSOR,		"SWcursor",	OPTV_BOOLEAN,	{0}, FALSE},
+   {OPTION_COLOR_KEY,		"ColorKey",	OPTV_INTEGER,	{0}, FALSE},
+   {OPTION_CACHE_LINES,		"CacheLines",	OPTV_INTEGER,	{0}, FALSE},
+   {OPTION_DAC_6BIT,		"Dac6Bit",	OPTV_BOOLEAN,	{0}, FALSE},
+   {OPTION_DRI,			"DRI",		OPTV_BOOLEAN,	{0}, FALSE},
+   {OPTION_NO_DDC,		"NoDDC",	OPTV_BOOLEAN,	{0}, FALSE},
+   {OPTION_XVMC_SURFACES,	"XvMCSurfaces",	OPTV_INTEGER,	{0}, FALSE},
+   {-1,				NULL,		OPTV_NONE,	{0}, FALSE}
 };
+/* *INDENT-ON* */
+#endif
 
 const char *I810vgahwSymbols[] = {
    "vgaHWFreeHWRec",
@@ -140,7 +174,7 @@ const char *I810vgahwSymbols[] = {
    "vgaHWMapMem",
    "vgaHWProtect",
    "vgaHWRestore",
-   "vgaHWSave", 
+   "vgaHWSave",
    "vgaHWSaveScreen",
    "vgaHWSetMmioFuncs",
    "vgaHWUnlock",
@@ -158,8 +192,24 @@ const char *I810vbeSymbols[] = {
    "VBEInit",
    "vbeDoEDID",
    "vbeFree",
+#ifndef XF_42_COMPAT
+   "VBEFindSupportedDepths",
+   "VBEGetModePool",
+   "VBESetModeNames",
+   "VBESetModeParameters",
+   "VBEValidateModes",
+   "VBEPrintModes",
+#endif
    NULL
 };
+
+#ifdef XFree86LOADER
+static const char *vbeOptionalSymbols[] = {
+   "VBEDPMSSet",
+   "VBEGetPixelClock",
+   NULL
+};
+#endif
 
 const char *I810ddcSymbols[] = {
    "xf86PrintEDID",
@@ -179,7 +229,7 @@ const char *I810xaaSymbols[] = {
    "XAACachePlanarMonoStipple",
    "XAACreateInfoRec",
    "XAADestroyInfoRec",
-   "XAAFillSolidRects"
+   "XAAFillSolidRects",
    "XAAInit",
    "XAAOverlayFBfuncs",
    "XAAScreenIndex",
@@ -194,6 +244,7 @@ const char *I810ramdacSymbols[] = {
    NULL
 };
 
+#ifndef I830_ONLY
 #ifdef XFree86LOADER
 #ifdef XF86DRI
 static const char *drmSymbols[] = {
@@ -207,52 +258,71 @@ static const char *drmSymbols[] = {
    "drmAgpRelease",
    "drmAvailable",
    "drmAuthMagic",
+#ifdef HAVE_DRM_COMMAND
    "drmCommandNone",
    "drmCommandRead",
    "drmCommandWrite",
    "drmCommandWriteRead",
+#endif
    "drmCreateContext",
    "drmCtlInstHandler",
    "drmDestroyContext",
    "drmFreeVersion",
    "drmGetInterruptFromBusID",
+#ifdef HAVE_DRM_COMMAND
    "drmGetLibVersion",
+#endif
    "drmGetVersion",
+#ifndef HAVE_DRM_COMMAND
+   "drmI810CleanupDma",
+   "drmI810InitDma",
+   "drmI830CleanupDma",
+   "drmI830InitDma",
+#endif
+   NULL
+};
+
+static const char *drmOptionalSymbols[] = {
+#ifndef HAVE_DRM_COMMAND
+   "drmGetLibVersion",
+#endif
    NULL
 };
 
 static const char *driSymbols[] = {
-    "DRICloseScreen",
-    "DRICreateInfoRec",
-    "DRIDestroyInfoRec",
-    "DRIFinishScreenInit",
-	"DRIGetContext",
-	"DRIGetDrawableIndex",
-    "DRIGetSAREAPrivate",
-    "DRILock",
-    "DRIQueryVersion",
-    "DRIScreenInit",
-    "DRIUnlock",
-    "GlxSetVisualConfigs",
-    NULL
+   "DRICloseScreen",
+   "DRICreateInfoRec",
+   "DRIDestroyInfoRec",
+   "DRIFinishScreenInit",
+   "DRIGetContext",
+   "DRIGetDrawableIndex",
+   "DRIGetSAREAPrivate",
+   "DRILock",
+   "DRIQueryVersion",
+   "DRIScreenInit",
+   "DRIUnlock",
+   "GlxSetVisualConfigs",
+   NULL
 };
 #endif
 #endif
 
+#endif /* I830_ONLY */
 
 #ifndef I810_DEBUG
 int I810_DEBUG = (0
 /*     		  | DEBUG_ALWAYS_SYNC  */
-/*    		  | DEBUG_VERBOSE_ACCEL  */
+/*    		  | DEBUG_VERBOSE_ACCEL */
 /*  		  | DEBUG_VERBOSE_SYNC */
 /*  		  | DEBUG_VERBOSE_VGA */
-/*  		  | DEBUG_VERBOSE_RING    */
-/*  		  | DEBUG_VERBOSE_OUTREG  */
+/*  		  | DEBUG_VERBOSE_RING */
+/*  		  | DEBUG_VERBOSE_OUTREG */
 /*  		  | DEBUG_VERBOSE_MEMORY */
-/*  		  | DEBUG_VERBOSE_CURSOR  */
-   );
+/*  		  | DEBUG_VERBOSE_CURSOR */
+      );
 #endif
 
+#ifndef I830_ONLY
 #ifdef XF86DRI
 static int i810_pitches[] = {
    512,
@@ -262,13 +332,13 @@ static int i810_pitches[] = {
    0
 };
 #endif
+#endif
 
 #ifdef XFree86LOADER
 
 static MODULESETUPPROTO(i810Setup);
 
-static XF86ModuleVersionInfo i810VersRec =
-{
+static XF86ModuleVersionInfo i810VersRec = {
    "i810",
    MODULEVENDORSTRING,
    MODINFOSTRING1,
@@ -278,10 +348,10 @@ static XF86ModuleVersionInfo i810VersRec =
    ABI_CLASS_VIDEODRV,
    ABI_VIDEODRV_VERSION,
    MOD_CLASS_VIDEODRV,
-   {0,0,0,0}
+   {0, 0, 0, 0}
 };
 
-XF86ModuleData i810ModuleData = {&i810VersRec, i810Setup, 0};
+XF86ModuleData i810ModuleData = { &i810VersRec, i810Setup, 0 };
 
 static pointer
 i810Setup(pointer module, pointer opts, int *errmaj, int *errmin)
@@ -298,32 +368,29 @@ i810Setup(pointer module, pointer opts, int *errmaj, int *errmin)
        * Tell the loader about symbols from other modules that this module
        * might refer to.
        */
-      LoaderRefSymLists(I810vgahwSymbols, 
-			I810fbSymbols, 
-			I810xaaSymbols, 
-			I810ramdacSymbols,
+      LoaderRefSymLists(I810vgahwSymbols,
+			I810fbSymbols, I810xaaSymbols, I810ramdacSymbols,
 #ifdef XF86DRI
-			drmSymbols, 
-			driSymbols,
+			drmSymbols, drmOptionalSymbols, driSymbols,
 #endif
-			I810vbeSymbols,
-			I810ddcSymbols, 
-			I810int10Symbols, 
-			NULL);
+			I810vbeSymbols, vbeOptionalSymbols,
+			I810ddcSymbols, I810int10Symbols, NULL);
 
       /*
        * The return value must be non-NULL on success even though there
        * is no TearDownProc.
        */
-      return (pointer)1;
+      return (pointer) 1;
    } else {
-      if (errmaj) *errmaj = LDR_ONCEONLY;
+      if (errmaj)
+	 *errmaj = LDR_ONCEONLY;
       return NULL;
    }
 }
 
 #endif
 
+#ifndef I830_ONLY
 /*
  * I810GetRec and I810FreeRec --
  *
@@ -332,20 +399,26 @@ i810Setup(pointer module, pointer opts, int *errmaj, int *errmin)
  *
  */
 static Bool
-I810GetRec(ScrnInfoPtr pScrn) {
-   if (pScrn->driverPrivate) return TRUE;
+I810GetRec(ScrnInfoPtr pScrn)
+{
+   if (pScrn->driverPrivate)
+      return TRUE;
 
    pScrn->driverPrivate = xnfcalloc(sizeof(I810Rec), 1);
    return TRUE;
 }
 
 static void
-I810FreeRec(ScrnInfoPtr pScrn) {
-   if (!pScrn) return;
-   if (!pScrn->driverPrivate) return;
+I810FreeRec(ScrnInfoPtr pScrn)
+{
+   if (!pScrn)
+      return;
+   if (!pScrn->driverPrivate)
+      return;
    xfree(pScrn->driverPrivate);
-   pScrn->driverPrivate=0;
+   pScrn->driverPrivate = 0;
 }
+#endif
 
 /*
  * I810Identify --
@@ -355,17 +428,26 @@ I810FreeRec(ScrnInfoPtr pScrn) {
  * 
  */
 static void
-I810Identify(int flags) {
-   xf86PrintChipsets(I810_NAME, "Driver for Intel i810 chipset", I810Chipsets);
+I810Identify(int flags)
+{
+   xf86PrintChipsets(I810_NAME, "Driver for Intel i810 chipset",
+		     I810Chipsets);
 }
 
 const OptionInfoRec *
 I810AvailableOptions(int chipid, int busid)
 {
-	const OptionInfoRec *pOptions;
-	if ((pOptions = I830BIOSAvailableOptions (chipid,busid))) return pOptions;
-    return I810Options;
+#ifndef I830_ONLY
+   const OptionInfoRec *pOptions;
+
+   if ((pOptions = I830BIOSAvailableOptions(chipid, busid)))
+      return pOptions;
+   return I810Options;
+#else
+   return I830BIOSAvailableOptions(chipid, busid);
+#endif
 }
+
 /*
  * I810Probe --
  *
@@ -374,74 +456,107 @@ I810AvailableOptions(int chipid, int busid)
  *
  */
 static Bool
-I810Probe(DriverPtr drv, int flags) {
+I810Probe(DriverPtr drv, int flags)
+{
    int i, numUsed, numDevSections, *usedChips;
    GDevPtr *devSections;
    Bool foundScreen = FALSE;
-    
+   pciVideoPtr *VideoInfo;
+#ifndef XF_42_COMPAT
+   pciVideoPtr *ppPci;
+   PciChipsets *id;
+#endif
+
    /*
-     Find the config file Device sections that match this
-     driver, and return if there are none.
-   */
-   if ((numDevSections = xf86MatchDevice(I810_DRIVER_NAME, &devSections))<=0) {
+    * Find the config file Device sections that match this
+    * driver, and return if there are none.
+    */
+   if ((numDevSections =
+	xf86MatchDevice(I810_DRIVER_NAME, &devSections)) <= 0) {
       return FALSE;
    }
 
    /* 
-      Since these Probing is just checking the PCI data the server already
-      collected.
-   */
-   if (!xf86GetPciVideoInfo()) return FALSE;
- 
-   /* Look for i810 devices */
+    * This probing is just checking the PCI data the server already
+    * collected.
+    */
+   if (!(VideoInfo = xf86GetPciVideoInfo()))
+      return FALSE;
+
+#ifndef XF_42_COMPAT
+   /*
+    * This needs post-4.2.0 changes to work correctly.
+    */
+   /*
+    * Mobile platforms may have both function 0 and 1 active, but they
+    * are handled as a single entity.  To make sure that the function 1
+    * entity isn't assigned to a screen, check for and claim it here
+    * first.
+    *
+    * XXX If function 1's resources are ever needed, they'll need to be
+    * added to the screen and marked active.
+    */
+   for (ppPci = VideoInfo; ppPci != NULL && *ppPci != NULL; ppPci++) {
+      if ((*ppPci)->vendor == PCI_VENDOR_INTEL &&
+	  (*ppPci)->func == 1) {
+	 for (id = I810PciChipsets; id->PCIid != -1; id++) {
+	    if (id->PCIid == (*ppPci)->chipType) {
+	       /* Claim slot */
+	       if (xf86CheckPciSlot((*ppPci)->bus, (*ppPci)->device,
+				    (*ppPci)->func)) {
+	  	  xf86ClaimPciSlot((*ppPci)->bus, (*ppPci)->device,
+				   (*ppPci)->func, drv, id->PCIid,
+				   NULL, FALSE);
+	       }
+	       break;
+	    }
+	 }
+      }
+   }
+#endif
+
+   /* Look for Intel i8xx devices. */
    numUsed = xf86MatchPciInstances(I810_NAME, PCI_VENDOR_INTEL,
 				   I810Chipsets, I810PciChipsets,
 				   devSections, numDevSections,
 				   drv, &usedChips);
 
    if (flags & PROBE_DETECT) {
-	if (numUsed > 0)
+      if (numUsed > 0)
+	 foundScreen = TRUE;
+   } else {
+      for (i = 0; i < numUsed; i++) {
+	 ScrnInfoPtr pScrn = NULL;
+
+	 /* Allocate new ScrnInfoRec and claim the slot */
+	 if ((pScrn = xf86ConfigPciEntity(pScrn, 0, usedChips[i],
+					  I810PciChipsets, 0, 0, 0, 0, 0))) {
+	    EntityInfoPtr pEnt;
+
+	    pEnt = xf86GetEntityInfo(usedChips[i]);
+
+	    pScrn->driverVersion = I810_VERSION;
+	    pScrn->driverName = I810_DRIVER_NAME;
+	    pScrn->name = I810_NAME;
+	    pScrn->Probe = I810Probe;
 	    foundScreen = TRUE;
-   } else
-   for (i=0; i<numUsed; i++) {
-       ScrnInfoPtr pScrn = NULL;
-       /* Allocate new ScrnInfoRec and claim the slot */
-       if ((pScrn = xf86ConfigPciEntity(pScrn, 0, usedChips[i],
-					      I810PciChipsets, 0, 0, 0, 0, 0))){
-		   EntityInfoPtr pEnt;
-
-		   pEnt = xf86GetEntityInfo(usedChips[i]);
-
-		   if (pEnt->chipset == PCI_CHIP_I830_M || pEnt->chipset == PCI_CHIP_845_G) {
-			   pScrn->driverVersion = I810_VERSION;
-			   pScrn->driverName = I810_DRIVER_NAME;
-			   pScrn->name = I810_NAME;
-			   pScrn->Probe = I810Probe;
-			   pScrn->PreInit = I830BIOSPreInit;
-			   pScrn->ScreenInit = I830BIOSScreenInit;
-			   pScrn->SwitchMode = I830BIOSSwitchMode;
-			   pScrn->AdjustFrame = I830BIOSAdjustFrame;
-			   pScrn->EnterVT = I830BIOSEnterVT;
-			   pScrn->LeaveVT = I830BIOSLeaveVT;
-			   pScrn->FreeScreen = I830BIOSFreeScreen;
-			   pScrn->ValidMode = I810ValidMode;
-			   foundScreen = TRUE;
-		   } else {
-			   pScrn->driverVersion = I810_VERSION;
-			   pScrn->driverName = I810_DRIVER_NAME;
-			   pScrn->name = I810_NAME;
-			   pScrn->Probe = I810Probe;
-			   pScrn->PreInit = I810PreInit;
-			   pScrn->ScreenInit = I810ScreenInit;
-			   pScrn->SwitchMode = I810SwitchMode;
-			   pScrn->AdjustFrame = I810AdjustFrame;
-			   pScrn->EnterVT = I810EnterVT;
-			   pScrn->LeaveVT = I810LeaveVT;
-			   pScrn->FreeScreen = I810FreeScreen;
-			   pScrn->ValidMode = I810ValidMode;
-			   foundScreen = TRUE;
-		   }
-	   }
+	    if (pEnt->chipset == PCI_CHIP_I830_M ||
+		pEnt->chipset == PCI_CHIP_845_G)
+	       I830InitpScrn(pScrn);
+	    else {
+#ifndef I830_ONLY
+	       pScrn->PreInit = I810PreInit;
+	       pScrn->ScreenInit = I810ScreenInit;
+	       pScrn->SwitchMode = I810SwitchMode;
+	       pScrn->AdjustFrame = I810AdjustFrame;
+	       pScrn->EnterVT = I810EnterVT;
+	       pScrn->LeaveVT = I810LeaveVT;
+	       pScrn->FreeScreen = I810FreeScreen;
+	       pScrn->ValidMode = I810ValidMode;
+#endif
+	    }
+	 }
+      }
    }
 
    xfree(usedChips);
@@ -450,40 +565,43 @@ I810Probe(DriverPtr drv, int flags) {
    return foundScreen;
 }
 
+#ifndef I830_ONLY
 static void
 I810ProbeDDC(ScrnInfoPtr pScrn, int index)
 {
-    vbeInfoPtr pVbe;
-    if (xf86LoadSubModule(pScrn, "vbe")) {
-	pVbe = VBEInit(NULL,index);
-	ConfiguredMonitor = vbeDoEDID(pVbe, NULL);
-	vbeFree(pVbe);
-    }
+   vbeInfoPtr pVbe;
+
+   if (xf86LoadSubModule(pScrn, "vbe")) {
+      pVbe = VBEInit(NULL, index);
+      ConfiguredMonitor = vbeDoEDID(pVbe, NULL);
+      vbeFree(pVbe);
+   }
 }
 
 static xf86MonPtr
 I810DoDDC(ScrnInfoPtr pScrn, int index)
 {
-    vbeInfoPtr pVbe;
-    xf86MonPtr MonInfo = NULL;
-    I810Ptr pI810 = I810PTR(pScrn);
+   vbeInfoPtr pVbe;
+   xf86MonPtr MonInfo = NULL;
+   I810Ptr pI810 = I810PTR(pScrn);
 
-    /* Honour Option "noDDC" */
-    if (xf86ReturnOptValBool(pI810->Options, OPTION_NO_DDC, FALSE) ) {
+   /* Honour Option "noDDC" */
+   if (xf86ReturnOptValBool(pI810->Options, OPTION_NO_DDC, FALSE)) {
       return MonInfo;
-    }
+   }
 
-    if (xf86LoadSubModule(pScrn, "vbe") && (pVbe = VBEInit(NULL,index))) {
+   if (xf86LoadSubModule(pScrn, "vbe") && (pVbe = VBEInit(NULL, index))) {
       xf86LoaderReqSymLists(I810vbeSymbols, NULL);
       MonInfo = vbeDoEDID(pVbe, NULL);
-      xf86PrintEDID( MonInfo );
+      xf86PrintEDID(MonInfo);
       xf86SetDDCproperties(pScrn, MonInfo);
       vbeFree(pVbe);
-    } else {
-      xf86DrvMsg(pScrn->scrnIndex, X_INFO, "this driver cannot do DDC without VBE\n");
-    }
+   } else {
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+		 "this driver cannot do DDC without VBE\n");
+   }
 
-    return MonInfo;
+   return MonInfo;
 }
 
 /*
@@ -494,38 +612,44 @@ I810DoDDC(ScrnInfoPtr pScrn, int index)
  *
  */
 static Bool
-I810PreInit(ScrnInfoPtr pScrn, int flags) {
+I810PreInit(ScrnInfoPtr pScrn, int flags)
+{
    vgaHWPtr hwp;
    I810Ptr pI810;
    ClockRangePtr clockRanges;
    int i;
    MessageType from;
    int flags24;
-   rgb defaultWeight = {0, 0, 0};
+   rgb defaultWeight = { 0, 0, 0 };
    int mem;
 
-   if (pScrn->numEntities != 1) return FALSE;
+   if (pScrn->numEntities != 1)
+      return FALSE;
 
    /* Allocate driverPrivate */
-   if (!I810GetRec(pScrn)) return FALSE;
+   if (!I810GetRec(pScrn))
+      return FALSE;
 
    pI810 = I810PTR(pScrn);
 
    pI810->pEnt = xf86GetEntityInfo(pScrn->entityList[0]);
-   if (pI810->pEnt->location.type != BUS_PCI) return FALSE;
+   if (pI810->pEnt->location.type != BUS_PCI)
+      return FALSE;
 
    if (flags & PROBE_DETECT) {
-	I810ProbeDDC(pScrn, pI810->pEnt->index);
-	return TRUE;
+      I810ProbeDDC(pScrn, pI810->pEnt->index);
+      return TRUE;
    }
 
    /* The vgahw module should be loaded here when needed */
-   if (!xf86LoadSubModule(pScrn, "vgahw")) return FALSE;
+   if (!xf86LoadSubModule(pScrn, "vgahw"))
+      return FALSE;
 
    xf86LoaderReqSymLists(I810vgahwSymbols, NULL);
 
    /* Allocate a vgaHWRec */
-   if (!vgaHWGetHWRec(pScrn)) return FALSE;
+   if (!vgaHWGetHWRec(pScrn))
+      return FALSE;
    hwp = VGAHWPTR(pScrn);
    pI810->ioBase = hwp->PIOOffset;
 
@@ -540,7 +664,7 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
    /* Set pScrn->monitor */
    pScrn->monitor = pScrn->confScreen->monitor;
 
-   flags24=Support24bppFb | PreferConvert32to24 | SupportConvert32to24;
+   flags24 = Support24bppFb | PreferConvert32to24 | SupportConvert32to24;
    if (!xf86SetDepthBpp(pScrn, 8, 8, 8, flags24)) {
       return FALSE;
    } else {
@@ -551,8 +675,8 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
       case 24:
 	 break;
       default:
-	 xf86DrvMsg(pScrn->scrnIndex, X_ERROR, 
-		    "Given depth (%d) is not supported by i810 driver\n", 
+	 xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+		    "Given depth (%d) is not supported by i810 driver\n",
 		    pScrn->depth);
 	 return FALSE;
       }
@@ -560,27 +684,27 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
    xf86PrintDepthBpp(pScrn);
 
    switch (pScrn->bitsPerPixel) {
-      case 8:
-      case 16:
-      case 24:
-         break;
-      default:
-        xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-                    "Given bpp (%d) is not supported by i810 driver\n",
-                    pScrn->bitsPerPixel);
-        return FALSE;
+   case 8:
+   case 16:
+   case 24:
+      break;
+   default:
+      xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+		 "Given bpp (%d) is not supported by i810 driver\n",
+		 pScrn->bitsPerPixel);
+      return FALSE;
    }
 
    if (!xf86SetWeight(pScrn, defaultWeight, defaultWeight))
       return FALSE;
 
-   if (!xf86SetDefaultVisual(pScrn, -1)) 
+   if (!xf86SetDefaultVisual(pScrn, -1))
       return FALSE;
 
    /* We use a programmable clock */
    pScrn->progClock = TRUE;
 
-   pI810->cpp = pScrn->bitsPerPixel/8;
+   pI810->cpp = pScrn->bitsPerPixel / 8;
 
    /* Process the options */
    xf86CollectOptions(pScrn, NULL);
@@ -589,16 +713,17 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
    memcpy(pI810->Options, I810Options, sizeof(I810Options));
    xf86ProcessOptions(pScrn->scrnIndex, pScrn->options, pI810->Options);
 
-   pScrn->rgbBits=8;
+   pScrn->rgbBits = 8;
    if (xf86ReturnOptValBool(pI810->Options, OPTION_DAC_6BIT, FALSE))
-      pScrn->rgbBits=6;
+      pScrn->rgbBits = 6;
 
    /* 6-BIT dac isn't reasonable for modes with > 8bpp */
    if (xf86ReturnOptValBool(pI810->Options, OPTION_DAC_6BIT, FALSE) &&
-       pScrn->bitsPerPixel>8) {
+       pScrn->bitsPerPixel > 8) {
       OptionInfoPtr ptr;
-      ptr=xf86TokenToOptinfo(pI810->Options, OPTION_DAC_6BIT);
-      ptr->found=FALSE;
+
+      ptr = xf86TokenToOptinfo(pI810->Options, OPTION_DAC_6BIT);
+      ptr->found = FALSE;
    }
 
    /* Get DDC info from monitor */
@@ -606,7 +731,6 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
     * because it is controlled by options [no]vbe and [no]ddc
     */
    pScrn->monitor->DDC = I810DoDDC(pScrn, pI810->pEnt->index);
-
 
    /* We have to use PIO to probe, because we haven't mapped yet */
    I810SetPIOAccess(pI810);
@@ -619,14 +743,14 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
       pScrn->chipset = pI810->pEnt->device->chipset;
       from = X_CONFIG;
    } else if (pI810->pEnt->device->chipID >= 0) {
-      pScrn->chipset = (char *)xf86TokenToString(I810Chipsets, 
+      pScrn->chipset = (char *)xf86TokenToString(I810Chipsets,
 						 pI810->pEnt->device->chipID);
       from = X_CONFIG;
       xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "ChipID override: 0x%04X\n",
 		 pI810->pEnt->device->chipID);
    } else {
       from = X_PROBED;
-      pScrn->chipset = (char *)xf86TokenToString(I810Chipsets, 
+      pScrn->chipset = (char *)xf86TokenToString(I810Chipsets,
 						 pI810->PciInfo->chipType);
    }
    if (pI810->pEnt->device->chipRev >= 0) {
@@ -634,18 +758,18 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
 		 pI810->pEnt->device->chipRev);
    }
 
-   xf86DrvMsg(pScrn->scrnIndex, from, "Chipset: \"%s\"\n", 
-	      (pScrn->chipset!=NULL)?pScrn->chipset:"Unknown i810");
+   xf86DrvMsg(pScrn->scrnIndex, from, "Chipset: \"%s\"\n",
+	      (pScrn->chipset != NULL) ? pScrn->chipset : "Unknown i810");
 
    if (pI810->pEnt->device->MemBase != 0) {
       pI810->LinearAddr = pI810->pEnt->device->MemBase;
       from = X_CONFIG;
    } else {
       if (pI810->PciInfo->memBase[1] != 0) {
-	 pI810->LinearAddr = pI810->PciInfo->memBase[0]&0xFF000000;
+	 pI810->LinearAddr = pI810->PciInfo->memBase[0] & 0xFF000000;
 	 from = X_PROBED;
       } else {
-	 xf86DrvMsg(pScrn->scrnIndex, X_ERROR, 
+	 xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 		    "No valid FB address in PCI config space\n");
 	 I810FreeRec(pScrn);
 	 return FALSE;
@@ -659,7 +783,7 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
       from = X_CONFIG;
    } else {
       if (pI810->PciInfo->memBase[1]) {
-	 pI810->MMIOAddr = pI810->PciInfo->memBase[1]&0xFFF80000;
+	 pI810->MMIOAddr = pI810->PciInfo->memBase[1] & 0xFFF80000;
 	 from = X_PROBED;
       } else {
 	 xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
@@ -676,15 +800,15 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
     */
    if (!xf86AgpGARTSupported()) {
       xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-	"AGP GART support is not available.  Make sure your kernel has\n"
-	"\tagpgart support or that the agpgart kernel module is loaded.\n");
+		 "AGP GART support is not available.  Make sure your kernel has\n"
+		 "\tagpgart support or that the agpgart kernel module is loaded.\n");
       return FALSE;
    }
 
    /* Find out memory bus frequency.
     */
    {
-      unsigned long whtcfg_pamr_drp = pciReadLong(pI810->PciTag, 
+      unsigned long whtcfg_pamr_drp = pciReadLong(pI810->PciTag,
 						  WHTCFG_PAMR_DRP);
 
       /* Need this for choosing watermarks.
@@ -695,15 +819,13 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
 	 pI810->LmFreqSel = 100;
    }
 
-   
-   
    /* Default to 4MB framebuffer, which is sufficient for all
     * supported 2d resolutions.  If the user has specified a different
     * size in the XF86Config, use that amount instead.
     * 
     *  Changed to 8 Meg so we can have acceleration by default (Mark).
     */
-   pScrn->videoRam = 8192;	
+   pScrn->videoRam = 8192;
    from = X_DEFAULT;
    if (pI810->pEnt->device->videoRam) {
       pScrn->videoRam = pI810->pEnt->device->videoRam;
@@ -718,7 +840,7 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
       from = X_PROBED;
       if (mem > (6 * 1024)) {
 	 xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		    "Reducing video memory to 4MB\n"); 
+		    "Reducing video memory to 4MB\n");
 	 pScrn->videoRam = 4096;
       } else {
 	 xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "Less than 6MB of AGP memory"
@@ -728,17 +850,17 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
       }
    }
 
-   xf86DrvMsg(pScrn->scrnIndex, from, "Will alloc AGP framebuffer: %d kByte\n",
-	      pScrn->videoRam);
+   xf86DrvMsg(pScrn->scrnIndex, from,
+	      "Will alloc AGP framebuffer: %d kByte\n", pScrn->videoRam);
 
-   /* Calculate Fixed Offsets depending on graphics aperture size */   
+   /* Calculate Fixed Offsets depending on graphics aperture size */
    {
       PCITAG bridge;
       long smram_miscc;
 
-      bridge = pciTag(0,0,0); /* This is always the host bridge */
+      bridge = pciTag(0, 0, 0);		/* This is always the host bridge */
       smram_miscc = pciReadLong(bridge, SMRAM_MISCC);
-      if((smram_miscc & GFX_MEM_WIN_SIZE) == GFX_MEM_WIN_32M) {
+      if ((smram_miscc & GFX_MEM_WIN_SIZE) == GFX_MEM_WIN_32M) {
 	 pI810->FbMapSize = 0x1000000;
 	 pI810->DepthOffset = 0x1000000;
 	 pI810->BackOffset = 0x1800000;
@@ -746,7 +868,7 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
 	 pI810->FbMapSize = 0x3000000;
 	 pI810->DepthOffset = 0x3000000;
 	 pI810->BackOffset = 0x3800000;
-      }      
+      }
    }
 
    /*
@@ -754,8 +876,8 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
     * here.
     */
    {
-      Gamma zeros = {0.0, 0.0, 0.0};
-    
+      Gamma zeros = { 0.0, 0.0, 0.0 };
+
       if (!xf86SetGamma(pScrn, zeros)) {
 	 return FALSE;
       }
@@ -773,7 +895,7 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
       case 24:
 	 pI810->MaxClock = pI810->pEnt->device->dacSpeeds[DAC_BPP24];
 	 break;
-      case 32:  /* not supported */
+      case 32:				/* not supported */
 	 pI810->MaxClock = pI810->pEnt->device->dacSpeeds[DAC_BPP32];
 	 break;
       }
@@ -791,14 +913,14 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
       case 24:
 	 pI810->MaxClock = 136000;
 	 break;
-      case 32:  /* not supported */
+      case 32:				/* not supported */
 	 pI810->MaxClock = 86000;
       }
    }
    clockRanges = xnfcalloc(sizeof(ClockRange), 1);
-   clockRanges->next=NULL;
-   clockRanges->minClock= 12000; /* !!! What's the min clock? !!! */
-   clockRanges->maxClock=pI810->MaxClock;
+   clockRanges->next = NULL;
+   clockRanges->minClock = 12000;	/* !!! What's the min clock? !!! */
+   clockRanges->maxClock = pI810->MaxClock;
    clockRanges->clockIndex = -1;
    clockRanges->interlaceAllowed = TRUE;
    clockRanges->doubleScanAllowed = FALSE;
@@ -806,15 +928,15 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
    i = xf86ValidateModes(pScrn, pScrn->monitor->Modes,
 			 pScrn->display->modes, clockRanges,
 #ifndef XF86DRI
-  			 0, 320, 1600, 64*pScrn->bitsPerPixel,  
+			 0, 320, 1600, 64 * pScrn->bitsPerPixel,
 #else
-			 i810_pitches, 0, 0, 64*pScrn->bitsPerPixel,
+			 i810_pitches, 0, 0, 64 * pScrn->bitsPerPixel,
 #endif
 			 200, 1200,
 			 pScrn->display->virtualX, pScrn->display->virtualY,
-			 pScrn->videoRam*1024, LOOKUP_BEST_REFRESH);
+			 pScrn->videoRam * 1024, LOOKUP_BEST_REFRESH);
 
-   if (i==-1) {
+   if (i == -1) {
       I810FreeRec(pScrn);
       return FALSE;
    }
@@ -857,58 +979,46 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
       xf86LoaderReqSymLists(I810ramdacSymbols, NULL);
    }
 
-   if (xf86GetOptValInteger(pI810->Options, OPTION_COLOR_KEY, &(pI810->colorKey)))
-   {
-      xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "video overlay key set to 0x%x\n",
-                                                pI810->colorKey);
+   if (xf86GetOptValInteger
+       (pI810->Options, OPTION_COLOR_KEY, &(pI810->colorKey))) {
+      xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+		 "video overlay key set to 0x%x\n", pI810->colorKey);
    } else {
-	pI810->colorKey = (1 << pScrn->offset.red) | 
-                          (1 << pScrn->offset.green) |
-        (((pScrn->mask.blue >> pScrn->offset.blue) - 1) << pScrn->offset.blue);
+      pI810->colorKey = (1 << pScrn->offset.red) |
+	    (1 << pScrn->offset.green) |
+	    (((pScrn->mask.blue >> pScrn->offset.blue) -
+	      1) << pScrn->offset.blue);
    }
 
-
    if (xf86GetOptValInteger(pI810->Options, OPTION_XVMC_SURFACES,
-                           &(pI810->numSurfaces)))
-   {
+			    &(pI810->numSurfaces))) {
       xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "%d XvMC Surfaces Requested.\n",
-                                                pI810->numSurfaces);
-      if(pI810->numSurfaces > 7) {
-         xf86DrvMsg(pScrn->scrnIndex, X_PROBED,
-                    "Using 7 XvMC Surfaces (Maximum Allowed).\n");
-         pI810->numSurfaces = 7;
+		 pI810->numSurfaces);
+      if (pI810->numSurfaces > 7) {
+	 xf86DrvMsg(pScrn->scrnIndex, X_PROBED,
+		    "Using 7 XvMC Surfaces (Maximum Allowed).\n");
+	 pI810->numSurfaces = 7;
       }
-      if(pI810->numSurfaces < 6) {
-         xf86DrvMsg(pScrn->scrnIndex, X_PROBED,
-                    "Using 6 XvMC Surfaces (Minimum Allowed).\n");
-         pI810->numSurfaces = 6;
+      if (pI810->numSurfaces < 6) {
+	 xf86DrvMsg(pScrn->scrnIndex, X_PROBED,
+		    "Using 6 XvMC Surfaces (Minimum Allowed).\n");
+	 pI810->numSurfaces = 6;
       }
    } else {
-         xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-           "XvMC is Disabled: use XvMCSurfaces config option to enable.\n");
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+		 "XvMC is Disabled: use XvMCSurfaces config option to enable.\n");
       pI810->numSurfaces = 0;
    }
 
-
-   /*  We wont be using the VGA access after the probe */
-   {
-      resRange vgaio[] = { {ResShrIoBlock,0x3B0,0x3BB},
-			   {ResShrIoBlock,0x3C0,0x3DF},
-			   _END };
-      resRange vgamem[] = {{ResShrMemBlock,0xA0000,0xAFFFF},
-			   {ResShrMemBlock,0xB8000,0xBFFFF},
-			   {ResShrMemBlock,0xB0000,0xB7FFF},
-			   _END };
-
-      I810SetMMIOAccess(pI810);
-      xf86SetOperatingState(vgaio, pI810->pEnt->index, ResUnusedOpr);
-      xf86SetOperatingState(vgamem, pI810->pEnt->index, ResDisableOpr);
-   }
+   /*  We won't be using the VGA access after the probe */
+   I810SetMMIOAccess(pI810);
+   xf86SetOperatingState(resVgaIo, pI810->pEnt->index, ResUnusedOpr);
+   xf86SetOperatingState(resVgaMem, pI810->pEnt->index, ResDisableOpr);
 
    return TRUE;
 }
 
-static Bool 
+static Bool
 I810MapMMIO(ScrnInfoPtr pScrn)
 {
    int mmioFlags;
@@ -920,23 +1030,21 @@ I810MapMMIO(ScrnInfoPtr pScrn)
    mmioFlags = VIDMEM_MMIO | VIDMEM_READSIDEEFFECT | VIDMEM_SPARSE;
 #endif
 
-   pI810->MMIOBase = xf86MapPciMem(pScrn->scrnIndex, mmioFlags, 
-				   pI810->PciTag, 
-				   pI810->MMIOAddr,
-				   I810_REG_SIZE);
-   if (!pI810->MMIOBase) return FALSE;
+   pI810->MMIOBase = xf86MapPciMem(pScrn->scrnIndex, mmioFlags,
+				   pI810->PciTag,
+				   pI810->MMIOAddr, I810_REG_SIZE);
+   if (!pI810->MMIOBase)
+      return FALSE;
    return TRUE;
 }
 
-
-
-Bool
+static Bool
 I810MapMem(ScrnInfoPtr pScrn)
 {
    I810Ptr pI810 = I810PTR(pScrn);
    unsigned i;
 
-   for (i = 2 ; i < pI810->FbMapSize ; i <<= 1);
+   for (i = 2; i < pI810->FbMapSize; i <<= 1) ;
    pI810->FbMapSize = i;
 
    if (!I810MapMMIO(pScrn))
@@ -944,70 +1052,64 @@ I810MapMem(ScrnInfoPtr pScrn)
 
    pI810->FbBase = xf86MapPciMem(pScrn->scrnIndex, VIDMEM_FRAMEBUFFER,
 				 pI810->PciTag,
-				 pI810->LinearAddr,
-				 pI810->FbMapSize);
-   if (!pI810->FbBase) return FALSE;
+				 pI810->LinearAddr, pI810->FbMapSize);
+   if (!pI810->FbBase)
+      return FALSE;
 
    pI810->LpRing.virtual_start = pI810->FbBase + pI810->LpRing.mem.Start;
 
    return TRUE;
 }
 
-Bool
+static void
+I810UnmapMMIO(ScrnInfoPtr pScrn)
+{
+   I810Ptr pI810 = I810PTR(pScrn);
+
+   xf86UnMapVidMem(pScrn->scrnIndex, (pointer) pI810->MMIOBase,
+		   I810_REG_SIZE);
+   pI810->MMIOBase = 0;
+}
+
+static Bool
 I810UnmapMem(ScrnInfoPtr pScrn)
 {
    I810Ptr pI810 = I810PTR(pScrn);
 
-   xf86UnMapVidMem(pScrn->scrnIndex, (pointer)pI810->MMIOBase, I810_REG_SIZE);
-   pI810->MMIOBase=0;
-
-   xf86UnMapVidMem(pScrn->scrnIndex, (pointer)pI810->FbBase, pI810->FbMapSize);
+   xf86UnMapVidMem(pScrn->scrnIndex, (pointer) pI810->FbBase,
+		   pI810->FbMapSize);
    pI810->FbBase = 0;
+   I810UnmapMMIO(pScrn);
    return TRUE;
 }
 
-
 /* Famous last words
  */
-void 
+void
 I810PrintErrorState(ScrnInfoPtr pScrn)
 {
    I810Ptr pI810 = I810PTR(pScrn);
 
-   ErrorF( "pgetbl_ctl: 0x%lx pgetbl_err: 0x%lx\n", 
-	   INREG(PGETBL_CTL),
-	   INREG(PGE_ERR));
+   ErrorF("pgetbl_ctl: 0x%lx pgetbl_err: 0x%lx\n",
+	  INREG(PGETBL_CTL), INREG(PGE_ERR));
 
-   ErrorF( "ipeir: %lx iphdr: %lx\n", 
-	   INREG(IPEIR),
-	   INREG(IPEHR));
+   ErrorF("ipeir: %lx iphdr: %lx\n", INREG(IPEIR), INREG(IPEHR));
 
-   ErrorF( "LP ring tail: %lx head: %lx len: %lx start %lx\n",
-	   INREG(LP_RING + RING_TAIL),
-	   INREG(LP_RING + RING_HEAD) & HEAD_ADDR,
-	   INREG(LP_RING + RING_LEN),
-	   INREG(LP_RING + RING_START));
+   ErrorF("LP ring tail: %lx head: %lx len: %lx start %lx\n",
+	  INREG(LP_RING + RING_TAIL),
+	  INREG(LP_RING + RING_HEAD) & HEAD_ADDR,
+	  INREG(LP_RING + RING_LEN), INREG(LP_RING + RING_START));
 
-   ErrorF( "eir: %x esr: %x emr: %x\n",
-	   INREG16(EIR),
-	   INREG16(ESR),
-	   INREG16(EMR));
+   ErrorF("eir: %x esr: %x emr: %x\n",
+	  INREG16(EIR), INREG16(ESR), INREG16(EMR));
 
-   ErrorF( "instdone: %x instpm: %x\n",
-	   INREG16(INST_DONE),
-	   INREG8(INST_PM));
+   ErrorF("instdone: %x instpm: %x\n", INREG16(INST_DONE), INREG8(INST_PM));
 
-   ErrorF( "memmode: %lx instps: %lx\n",
-	   INREG(MEMMODE),
-	   INREG(INST_PS));
+   ErrorF("memmode: %lx instps: %lx\n", INREG(MEMMODE), INREG(INST_PS));
 
-   ErrorF( "hwstam: %x ier: %x imr: %x iir: %x\n",
-	   INREG16(HWSTAM),
-	   INREG16(IER),
-	   INREG16(IMR),
-	   INREG16(IIR));
+   ErrorF("hwstam: %x ier: %x imr: %x iir: %x\n",
+	  INREG16(HWSTAM), INREG16(IER), INREG16(IMR), INREG16(IIR));
 }
-
 
 /*
  * I810Save --
@@ -1017,7 +1119,8 @@ I810PrintErrorState(ScrnInfoPtr pScrn)
  * mask out bits here - just read the registers.
  */
 static void
-DoSave(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, I810RegPtr i810Reg, Bool saveFonts)
+DoSave(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, I810RegPtr i810Reg,
+       Bool saveFonts)
 {
    I810Ptr pI810;
    vgaHWPtr hwp;
@@ -1031,9 +1134,9 @@ DoSave(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, I810RegPtr i810Reg, Bool saveFonts)
     * in the generic VGA portion.
     */
    if (saveFonts)
-      vgaHWSave(pScrn, vgaReg, VGA_SR_MODE|VGA_SR_FONTS|VGA_SR_CMAP);
+      vgaHWSave(pScrn, vgaReg, VGA_SR_MODE | VGA_SR_FONTS | VGA_SR_CMAP);
    else
-      vgaHWSave(pScrn, vgaReg, VGA_SR_MODE|VGA_SR_CMAP);
+      vgaHWSave(pScrn, vgaReg, VGA_SR_MODE | VGA_SR_CMAP);
 
    /*
     * The port I/O code necessary to read in the extended registers 
@@ -1046,23 +1149,23 @@ DoSave(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, I810RegPtr i810Reg, Bool saveFonts)
    i810Reg->VideoClk2_N = INREG16(VCLK2_VCO_N);
    i810Reg->VideoClk2_DivisorSel = INREG8(VCLK2_VCO_DIV_SEL);
 
-   i810Reg->ExtVertTotal=hwp->readCrtc(hwp, EXT_VERT_TOTAL);
-   i810Reg->ExtVertDispEnd=hwp->readCrtc(hwp, EXT_VERT_DISPLAY);
-   i810Reg->ExtVertSyncStart=hwp->readCrtc(hwp, EXT_VERT_SYNC_START);
-   i810Reg->ExtVertBlankStart=hwp->readCrtc(hwp, EXT_VERT_BLANK_START);
-   i810Reg->ExtHorizTotal=hwp->readCrtc(hwp, EXT_HORIZ_TOTAL);
-   i810Reg->ExtHorizBlank=hwp->readCrtc(hwp, EXT_HORIZ_BLANK);
-   i810Reg->ExtOffset=hwp->readCrtc(hwp, EXT_OFFSET);
-   i810Reg->InterlaceControl=hwp->readCrtc(hwp, INTERLACE_CNTL);
+   i810Reg->ExtVertTotal = hwp->readCrtc(hwp, EXT_VERT_TOTAL);
+   i810Reg->ExtVertDispEnd = hwp->readCrtc(hwp, EXT_VERT_DISPLAY);
+   i810Reg->ExtVertSyncStart = hwp->readCrtc(hwp, EXT_VERT_SYNC_START);
+   i810Reg->ExtVertBlankStart = hwp->readCrtc(hwp, EXT_VERT_BLANK_START);
+   i810Reg->ExtHorizTotal = hwp->readCrtc(hwp, EXT_HORIZ_TOTAL);
+   i810Reg->ExtHorizBlank = hwp->readCrtc(hwp, EXT_HORIZ_BLANK);
+   i810Reg->ExtOffset = hwp->readCrtc(hwp, EXT_OFFSET);
+   i810Reg->InterlaceControl = hwp->readCrtc(hwp, INTERLACE_CNTL);
 
    i810Reg->PixelPipeCfg0 = INREG8(PIXPIPE_CONFIG_0);
    i810Reg->PixelPipeCfg1 = INREG8(PIXPIPE_CONFIG_1);
    i810Reg->PixelPipeCfg2 = INREG8(PIXPIPE_CONFIG_2);
-   i810Reg->DisplayControl = INREG8(DISPLAY_CNTL);  
+   i810Reg->DisplayControl = INREG8(DISPLAY_CNTL);
    i810Reg->LMI_FIFO_Watermark = INREG(FWATER_BLC);
 
-   for (i = 0 ; i < 8 ; i++)
-      i810Reg->Fence[i] = INREG(FENCE+i*4);
+   for (i = 0; i < 8; i++)
+      i810Reg->Fence[i] = INREG(FENCE + i * 4);
 
    i810Reg->LprbTail = INREG(LP_RING + RING_TAIL);
    i810Reg->LprbHead = INREG(LP_RING + RING_HEAD);
@@ -1071,8 +1174,8 @@ DoSave(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, I810RegPtr i810Reg, Bool saveFonts)
 
    if ((i810Reg->LprbTail & TAIL_ADDR) != (i810Reg->LprbHead & HEAD_ADDR) &&
        i810Reg->LprbLen & RING_VALID) {
-      I810PrintErrorState( pScrn );
-      FatalError( "Active ring not flushed\n");
+      I810PrintErrorState(pScrn);
+      FatalError("Active ring not flushed\n");
    }
 }
 
@@ -1082,7 +1185,7 @@ I810Save(ScrnInfoPtr pScrn)
    vgaHWPtr hwp;
    I810Ptr pI810;
    CARD32 temp;
-   
+
    hwp = VGAHWPTR(pScrn);
    pI810 = I810PTR(pScrn);
    DoSave(pScrn, &hwp->SavedReg, &pI810->SavedReg, TRUE);
@@ -1092,43 +1195,44 @@ I810Save(ScrnInfoPtr pScrn)
    OUTREG(MEMMODE, temp);
 }
 
-
-
-static void i810PrintMode( vgaRegPtr vgaReg, I810RegPtr mode )
+static void
+i810PrintMode(vgaRegPtr vgaReg, I810RegPtr mode)
 {
    int i;
 
    ErrorF("   MiscOut: %x\n", vgaReg->MiscOutReg);
-   
 
-   ErrorF("SEQ: ");   
-   for (i = 0 ; i < vgaReg->numSequencer ; i++) {
-      if ((i&7)==0) ErrorF("\n");
+   ErrorF("SEQ: ");
+   for (i = 0; i < vgaReg->numSequencer; i++) {
+      if ((i & 7) == 0)
+	 ErrorF("\n");
       ErrorF("   %d: %x", i, vgaReg->Sequencer[i]);
    }
    ErrorF("\n");
 
-   ErrorF("CRTC: ");   
-   for (i = 0 ; i < vgaReg->numCRTC ; i++) {
-      if ((i&3)==0) ErrorF("\n");
+   ErrorF("CRTC: ");
+   for (i = 0; i < vgaReg->numCRTC; i++) {
+      if ((i & 3) == 0)
+	 ErrorF("\n");
       ErrorF("   %d: %x", i, vgaReg->CRTC[i]);
    }
    ErrorF("\n");
 
-   ErrorF("GFX: ");   
-   for (i = 0 ; i < vgaReg->numGraphics ; i++) {
-      if ((i&7)==0) ErrorF("\n");
+   ErrorF("GFX: ");
+   for (i = 0; i < vgaReg->numGraphics; i++) {
+      if ((i & 7) == 0)
+	 ErrorF("\n");
       ErrorF("   %d: %x", i, vgaReg->Graphics[i]);
    }
    ErrorF("\n");
 
-   ErrorF("ATTR: ");   
-   for (i = 0 ; i < vgaReg->numAttribute ; i++) {
-      if ((i&7)==0) ErrorF("\n");
+   ErrorF("ATTR: ");
+   for (i = 0; i < vgaReg->numAttribute; i++) {
+      if ((i & 7) == 0)
+	 ErrorF("\n");
       ErrorF("   %d: %x", i, vgaReg->Attribute[i]);
    }
    ErrorF("\n");
-
 
    ErrorF("   DisplayControl: %x\n", mode->DisplayControl);
    ErrorF("   PixelPipeCfg0: %x\n", mode->PixelPipeCfg0);
@@ -1148,32 +1252,29 @@ static void i810PrintMode( vgaRegPtr vgaReg, I810RegPtr mode )
    ErrorF("   ExtHorizBlank: %x\n", mode->ExtHorizBlank);
    ErrorF("   ExtOffset: %x\n", mode->ExtOffset);
    ErrorF("   InterlaceControl: %x\n", mode->InterlaceControl);
-   ErrorF("   LMI_FIFO_Watermark: %x\n", mode->LMI_FIFO_Watermark);   
+   ErrorF("   LMI_FIFO_Watermark: %x\n", mode->LMI_FIFO_Watermark);
    ErrorF("   LprbTail: %x\n", mode->LprbTail);
    ErrorF("   LprbHead: %x\n", mode->LprbHead);
    ErrorF("   LprbStart: %x\n", mode->LprbStart);
    ErrorF("   LprbLen: %x\n", mode->LprbLen);
 }
 
-
-
-
 static void
-DoRestore(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, I810RegPtr i810Reg, 
-	  Bool restoreFonts) {
+DoRestore(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, I810RegPtr i810Reg,
+	  Bool restoreFonts)
+{
    I810Ptr pI810;
    vgaHWPtr hwp;
    unsigned char temp;
-   unsigned int  itemp;
+   unsigned int itemp;
    int i;
 
    pI810 = I810PTR(pScrn);
    hwp = VGAHWPTR(pScrn);
 
-
-   if (I810_DEBUG&DEBUG_VERBOSE_VGA) {
+   if (I810_DEBUG & DEBUG_VERBOSE_VGA) {
       ErrorF("Setting mode in I810Restore:\n");
-      i810PrintMode( vgaReg, i810Reg );
+      i810PrintMode(vgaReg, i810Reg);
    }
 
    vgaHWProtect(pScrn, TRUE);
@@ -1181,17 +1282,17 @@ DoRestore(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, I810RegPtr i810Reg,
    usleep(50000);
 
    /* Turn off DRAM Refresh */
-   temp = INREG8( DRAM_ROW_CNTL_HI );
+   temp = INREG8(DRAM_ROW_CNTL_HI);
    temp &= ~DRAM_REFRESH_RATE;
    temp |= DRAM_REFRESH_DISABLE;
-   OUTREG8( DRAM_ROW_CNTL_HI, temp );
+   OUTREG8(DRAM_ROW_CNTL_HI, temp);
 
-   usleep(1000); /* Wait 1 ms */
+   usleep(1000);			/* Wait 1 ms */
 
    /* Write the M, N and P values */
-   OUTREG16( VCLK2_VCO_M, i810Reg->VideoClk2_M);
-   OUTREG16( VCLK2_VCO_N, i810Reg->VideoClk2_N);
-   OUTREG8( VCLK2_VCO_DIV_SEL, i810Reg->VideoClk2_DivisorSel);
+   OUTREG16(VCLK2_VCO_M, i810Reg->VideoClk2_M);
+   OUTREG16(VCLK2_VCO_N, i810Reg->VideoClk2_N);
+   OUTREG8(VCLK2_VCO_DIV_SEL, i810Reg->VideoClk2_DivisorSel);
 
    /*
     * Turn on 8 bit dac mode, if requested.  This is needed to make
@@ -1202,10 +1303,10 @@ DoRestore(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, I810RegPtr i810Reg,
     * will be displayed on the screen.  The only time this can happen
     * is at server startup time and when switching back from a VT.
     */
-   temp = INREG8(PIXPIPE_CONFIG_0); 
-   temp &= 0x7F; /* Save all but the 8 bit dac mode bit */
+   temp = INREG8(PIXPIPE_CONFIG_0);
+   temp &= 0x7F;			/* Save all but the 8 bit dac mode bit */
    temp |= (i810Reg->PixelPipeCfg0 & DAC_8_BIT);
-   OUTREG8( PIXPIPE_CONFIG_0, temp );
+   OUTREG8(PIXPIPE_CONFIG_0, temp);
 
    /*
     * Code to restore any SVGA registers that have been saved/modified
@@ -1216,13 +1317,13 @@ DoRestore(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, I810RegPtr i810Reg,
     * this function must not change bits associated with the clock
     * selection.  This condition can be checked by the condition:
     *
-    *	if (i810Reg->std.NoClock >= 0)
-    *		restore clock-select bits.
+    *   if (i810Reg->std.NoClock >= 0)
+    *           restore clock-select bits.
     */
    if (restoreFonts)
-      vgaHWRestore(pScrn, vgaReg, VGA_SR_FONTS|VGA_SR_MODE|VGA_SR_CMAP);
+      vgaHWRestore(pScrn, vgaReg, VGA_SR_FONTS | VGA_SR_MODE | VGA_SR_CMAP);
    else
-      vgaHWRestore(pScrn, vgaReg, VGA_SR_MODE|VGA_SR_CMAP);
+      vgaHWRestore(pScrn, vgaReg, VGA_SR_MODE | VGA_SR_CMAP);
 
    hwp->writeCrtc(hwp, EXT_VERT_TOTAL, i810Reg->ExtVertTotal);
    hwp->writeCrtc(hwp, EXT_VERT_DISPLAY, i810Reg->ExtVertDispEnd);
@@ -1232,82 +1333,77 @@ DoRestore(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, I810RegPtr i810Reg,
    hwp->writeCrtc(hwp, EXT_HORIZ_BLANK, i810Reg->ExtHorizBlank);
    hwp->writeCrtc(hwp, EXT_OFFSET, i810Reg->ExtOffset);
 
-   temp=hwp->readCrtc(hwp, INTERLACE_CNTL);
+   temp = hwp->readCrtc(hwp, INTERLACE_CNTL);
    temp &= ~INTERLACE_ENABLE;
    temp |= i810Reg->InterlaceControl;
    hwp->writeCrtc(hwp, INTERLACE_CNTL, temp);
 
-   temp=pI810->readControl(pI810, GRX, ADDRESS_MAPPING);
-   temp &= 0xE0; /* Save reserved bits 7:5 */
+   temp = pI810->readControl(pI810, GRX, ADDRESS_MAPPING);
+   temp &= 0xE0;			/* Save reserved bits 7:5 */
    temp |= i810Reg->AddressMapping;
    pI810->writeControl(pI810, GRX, ADDRESS_MAPPING, temp);
 
-
-   /* Setting the OVRACT Register for video overlay*/
-   OUTREG(0x6001C, (i810Reg->OverlayActiveEnd << 16) | i810Reg->OverlayActiveStart);
-
-
-
+   /* Setting the OVRACT Register for video overlay */
+   OUTREG(0x6001C,
+	  (i810Reg->OverlayActiveEnd << 16) | i810Reg->OverlayActiveStart);
 
    /* Turn on DRAM Refresh */
-   temp = INREG8( DRAM_ROW_CNTL_HI );
+   temp = INREG8(DRAM_ROW_CNTL_HI);
    temp &= ~DRAM_REFRESH_RATE;
    temp |= DRAM_REFRESH_60HZ;
-   OUTREG8( DRAM_ROW_CNTL_HI, temp );
+   OUTREG8(DRAM_ROW_CNTL_HI, temp);
 
-   temp = INREG8( BITBLT_CNTL );
+   temp = INREG8(BITBLT_CNTL);
    temp &= ~COLEXP_MODE;
    temp |= i810Reg->BitBLTControl;
-   OUTREG8( BITBLT_CNTL, temp );
+   OUTREG8(BITBLT_CNTL, temp);
 
-   temp = INREG8( DISPLAY_CNTL );
+   temp = INREG8(DISPLAY_CNTL);
    temp &= ~(VGA_WRAP_MODE | GUI_MODE);
    temp |= i810Reg->DisplayControl;
-   OUTREG8( DISPLAY_CNTL, temp );
-   
+   OUTREG8(DISPLAY_CNTL, temp);
 
-   temp = INREG8( PIXPIPE_CONFIG_0 );
-   temp &= 0x64; /* Save reserved bits 6:5,2 */
+   temp = INREG8(PIXPIPE_CONFIG_0);
+   temp &= 0x64;			/* Save reserved bits 6:5,2 */
    temp |= i810Reg->PixelPipeCfg0;
-   OUTREG8( PIXPIPE_CONFIG_0, temp );
+   OUTREG8(PIXPIPE_CONFIG_0, temp);
 
-   temp = INREG8( PIXPIPE_CONFIG_2 );
-   temp &= 0xF3; /* Save reserved bits 7:4,1:0 */
+   temp = INREG8(PIXPIPE_CONFIG_2);
+   temp &= 0xF3;			/* Save reserved bits 7:4,1:0 */
    temp |= i810Reg->PixelPipeCfg2;
-   OUTREG8( PIXPIPE_CONFIG_2, temp );
+   OUTREG8(PIXPIPE_CONFIG_2, temp);
 
-   temp = INREG8( PIXPIPE_CONFIG_1 );
+   temp = INREG8(PIXPIPE_CONFIG_1);
    temp &= ~DISPLAY_COLOR_MODE;
-   temp &= 0xEF; /* Restore the CRT control bit */
+   temp &= 0xEF;			/* Restore the CRT control bit */
    temp |= i810Reg->PixelPipeCfg1;
-   OUTREG8( PIXPIPE_CONFIG_1, temp );
-   
+   OUTREG8(PIXPIPE_CONFIG_1, temp);
+
    OUTREG16(EIR, 0);
 
    itemp = INREG(FWATER_BLC);
-   itemp &= ~(LM_BURST_LENGTH | LM_FIFO_WATERMARK | 
-	      MM_BURST_LENGTH | MM_FIFO_WATERMARK );
+   itemp &= ~(LM_BURST_LENGTH | LM_FIFO_WATERMARK |
+	      MM_BURST_LENGTH | MM_FIFO_WATERMARK);
    itemp |= i810Reg->LMI_FIFO_Watermark;
    OUTREG(FWATER_BLC, itemp);
 
-
-   for (i = 0 ; i < 8 ; i++) {
-      OUTREG( FENCE+i*4, i810Reg->Fence[i] );
+   for (i = 0; i < 8; i++) {
+      OUTREG(FENCE + i * 4, i810Reg->Fence[i]);
       if (I810_DEBUG & DEBUG_VERBOSE_VGA)
-	 ErrorF("Fence Register : %x\n",  i810Reg->Fence[i]);
+	 ErrorF("Fence Register : %x\n", i810Reg->Fence[i]);
    }
-   
+
    /* First disable the ring buffer (Need to wait for empty first?, if so
     * should probably do it before entering this section)
     */
    itemp = INREG(LP_RING + RING_LEN);
    itemp &= ~RING_VALID_MASK;
-   OUTREG(LP_RING + RING_LEN, itemp );
+   OUTREG(LP_RING + RING_LEN, itemp);
 
    /* Set up the low priority ring buffer.
     */
-   OUTREG(LP_RING + RING_TAIL, 0 );
-   OUTREG(LP_RING + RING_HEAD, 0 );
+   OUTREG(LP_RING + RING_TAIL, 0);
+   OUTREG(LP_RING + RING_HEAD, 0);
 
    pI810->LpRing.head = 0;
    pI810->LpRing.tail = 0;
@@ -1315,55 +1411,53 @@ DoRestore(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, I810RegPtr i810Reg,
    itemp = INREG(LP_RING + RING_START);
    itemp &= ~(START_ADDR);
    itemp |= i810Reg->LprbStart;
-   OUTREG(LP_RING + RING_START, itemp );
+   OUTREG(LP_RING + RING_START, itemp);
 
    itemp = INREG(LP_RING + RING_LEN);
    itemp &= ~(RING_NR_PAGES | RING_REPORT_MASK | RING_VALID_MASK);
    itemp |= i810Reg->LprbLen;
-   OUTREG(LP_RING + RING_LEN, itemp );
+   OUTREG(LP_RING + RING_LEN, itemp);
 
    if (!(vgaReg->Attribute[0x10] & 0x1)) {
       usleep(50000);
       if (restoreFonts)
-	 vgaHWRestore(pScrn, vgaReg, VGA_SR_FONTS|VGA_SR_MODE|VGA_SR_CMAP);
+	 vgaHWRestore(pScrn, vgaReg,
+		      VGA_SR_FONTS | VGA_SR_MODE | VGA_SR_CMAP);
       else
-	 vgaHWRestore(pScrn, vgaReg, VGA_SR_MODE|VGA_SR_CMAP);
+	 vgaHWRestore(pScrn, vgaReg, VGA_SR_MODE | VGA_SR_CMAP);
    }
 
    vgaHWProtect(pScrn, FALSE);
 
-   temp=hwp->readCrtc(hwp, IO_CTNL);
+   temp = hwp->readCrtc(hwp, IO_CTNL);
    temp &= ~(EXTENDED_ATTR_CNTL | EXTENDED_CRTC_CNTL);
    temp |= i810Reg->IOControl;
    hwp->writeCrtc(hwp, IO_CTNL, temp);
 }
 
-
-void
-I810SetRingRegs( ScrnInfoPtr pScrn ) {
+static void
+I810SetRingRegs(ScrnInfoPtr pScrn)
+{
    unsigned int itemp;
    I810Ptr pI810 = I810PTR(pScrn);
 
-   OUTREG(LP_RING + RING_TAIL, 0 );
-   OUTREG(LP_RING + RING_HEAD, 0 );
+   OUTREG(LP_RING + RING_TAIL, 0);
+   OUTREG(LP_RING + RING_HEAD, 0);
 
    itemp = INREG(LP_RING + RING_START);
    itemp &= ~(START_ADDR);
    itemp |= pI810->LpRing.mem.Start;
-   OUTREG(LP_RING + RING_START, itemp );
+   OUTREG(LP_RING + RING_START, itemp);
 
    itemp = INREG(LP_RING + RING_LEN);
-   if (IS_I830 (pI810) || IS_845G (pI810)) {
-	   itemp &= ~(I830_RING_NR_PAGES | RING_REPORT_MASK | RING_VALID_MASK);
-   } else {
-	   itemp &= ~(RING_NR_PAGES | RING_REPORT_MASK | RING_VALID_MASK);
-   }
-   itemp |= ((pI810->LpRing.mem.Size-4096) | RING_NO_REPORT | RING_VALID);
-   OUTREG(LP_RING + RING_LEN, itemp );
+   itemp &= ~(RING_NR_PAGES | RING_REPORT_MASK | RING_VALID_MASK);
+   itemp |= ((pI810->LpRing.mem.Size - 4096) | RING_NO_REPORT | RING_VALID);
+   OUTREG(LP_RING + RING_LEN, itemp);
 }
 
 static void
-I810Restore(ScrnInfoPtr pScrn) {
+I810Restore(ScrnInfoPtr pScrn)
+{
    vgaHWPtr hwp;
    I810Ptr pI810;
 
@@ -1387,7 +1481,7 @@ I810Restore(ScrnInfoPtr pScrn) {
     (double)m / ((double)n * (1 << p)) * 4 * REF_FREQ
 
 static void
-I810CalcVCLK( ScrnInfoPtr pScrn, double freq )
+I810CalcVCLK(ScrnInfoPtr pScrn, double freq)
 {
    I810Ptr pI810 = I810PTR(pScrn);
    I810RegPtr i810Reg = &pI810->ModeReg;
@@ -1401,16 +1495,17 @@ I810CalcVCLK( ScrnInfoPtr pScrn, double freq )
    double err_target = 0.001;
    double err_best = 999999.0;
 
-   p_best = p = log(MAX_VCO_FREQ/f_target)/log((double)2);
+   p_best = p = log(MAX_VCO_FREQ / f_target) / log((double)2);
    f_vco = f_target * (1 << p);
 
    n = 2;
    do {
       n++;
       m = f_vco / (REF_FREQ / (double)n) / (double)4.0 + 0.5;
-      if (m < 3) m = 3;
-      f_out = CALC_VCLK(m,n,p);
-      f_err = 1.0 - (f_target/f_out);
+      if (m < 3)
+	 m = 3;
+      f_out = CALC_VCLK(m, n, p);
+      f_err = 1.0 - (f_target / f_out);
       if (fabs(f_err) < err_max) {
 	 m_best = m;
 	 n_best = n;
@@ -1425,32 +1520,29 @@ I810CalcVCLK( ScrnInfoPtr pScrn, double freq )
       n_best = n;
    }
 
-   i810Reg->VideoClk2_M          = (m_best-2) & 0x3FF;
-   i810Reg->VideoClk2_N          = (n_best-2) & 0x3FF;
+   i810Reg->VideoClk2_M = (m_best - 2) & 0x3FF;
+   i810Reg->VideoClk2_N = (n_best - 2) & 0x3FF;
    i810Reg->VideoClk2_DivisorSel = (p_best << 4);
 
-   xf86DrvMsgVerb(pScrn->scrnIndex, X_INFO, 3, "Setting dot clock to %.1lf MHz "
-	  "[ 0x%x 0x%x 0x%x ] "
-	  "[ %d %d %d ]\n",
-	  CALC_VCLK(m_best,n_best,p_best),
-	  i810Reg->VideoClk2_M,
-	  i810Reg->VideoClk2_N,
-	  i810Reg->VideoClk2_DivisorSel,
-	  m_best, n_best, p_best);
+   xf86DrvMsgVerb(pScrn->scrnIndex, X_INFO, 3,
+		  "Setting dot clock to %.1lf MHz " "[ 0x%x 0x%x 0x%x ] "
+		  "[ %d %d %d ]\n", CALC_VCLK(m_best, n_best, p_best),
+		  i810Reg->VideoClk2_M, i810Reg->VideoClk2_N,
+		  i810Reg->VideoClk2_DivisorSel, m_best, n_best, p_best);
 }
 
 static Bool
-I810SetMode(ScrnInfoPtr pScrn, DisplayModePtr mode) 
+I810SetMode(ScrnInfoPtr pScrn, DisplayModePtr mode)
 {
-   I810Ptr pI810 = I810PTR(pScrn);  
+   I810Ptr pI810 = I810PTR(pScrn);
    I810RegPtr i810Reg = &pI810->ModeReg;
    vgaRegPtr pVga = &VGAHWPTR(pScrn)->ModeReg;
-   double dclk = mode->Clock/1000.0;
+   double dclk = mode->Clock / 1000.0;
 
    switch (pScrn->bitsPerPixel) {
    case 8:
-      pVga->CRTC[0x13]        = pScrn->displayWidth >> 3;
-      i810Reg->ExtOffset      = pScrn->displayWidth >> 11;
+      pVga->CRTC[0x13] = pScrn->displayWidth >> 3;
+      i810Reg->ExtOffset = pScrn->displayWidth >> 11;
       i810Reg->PixelPipeCfg1 = DISPLAY_8BPP_MODE;
       i810Reg->BitBLTControl = COLEXP_8BPP;
       break;
@@ -1461,15 +1553,15 @@ I810SetMode(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	 i810Reg->PixelPipeCfg1 = DISPLAY_16BPP_MODE;
       }
       pVga->CRTC[0x13] = pScrn->displayWidth >> 2;
-      i810Reg->ExtOffset      = pScrn->displayWidth >> 10;
+      i810Reg->ExtOffset = pScrn->displayWidth >> 10;
       i810Reg->BitBLTControl = COLEXP_16BPP;
 
       /* Enable Palette Programming for Direct Color visuals. -jens */
       i810Reg->PixelPipeCfg2 = DISPLAY_GAMMA_ENABLE;
       break;
    case 24:
-      pVga->CRTC[0x13]       = (pScrn->displayWidth * 3) >> 3;
-      i810Reg->ExtOffset     = (pScrn->displayWidth * 3) >> 11;
+      pVga->CRTC[0x13] = (pScrn->displayWidth * 3) >> 3;
+      i810Reg->ExtOffset = (pScrn->displayWidth * 3) >> 11;
 
       i810Reg->PixelPipeCfg1 = DISPLAY_24BPP_MODE;
       i810Reg->BitBLTControl = COLEXP_24BPP;
@@ -1494,12 +1586,10 @@ I810SetMode(ScrnInfoPtr pScrn, DisplayModePtr mode)
    i810Reg->IOControl = EXTENDED_CRTC_CNTL;
 
    /* Turn on linear and page mapping */
-   i810Reg->AddressMapping = (LINEAR_MODE_ENABLE | 
-			      GTT_MEM_MAP_ENABLE);
+   i810Reg->AddressMapping = (LINEAR_MODE_ENABLE | GTT_MEM_MAP_ENABLE);
 
    /* Turn on GUI mode */
    i810Reg->DisplayControl = HIRES_MODE;
-
 
    /* Calculate the extended CRTC regs */
    i810Reg->ExtVertTotal = (mode->CrtcVTotal - 2) >> 8;
@@ -1513,19 +1603,16 @@ I810SetMode(ScrnInfoPtr pScrn, DisplayModePtr mode)
     * The following workarounds are needed to get video overlay working
     * at 1024x768 and 1280x1024 display resolutions.
     */
-   if ((mode->CrtcVDisplay == 768) && (i810Reg->ExtVertBlankStart == 3))
-   {
-       i810Reg->ExtVertBlankStart = 2;
+   if ((mode->CrtcVDisplay == 768) && (i810Reg->ExtVertBlankStart == 3)) {
+      i810Reg->ExtVertBlankStart = 2;
    }
-   if ((mode->CrtcVDisplay == 1024) && (i810Reg->ExtVertBlankStart == 4))
-   {
-       i810Reg->ExtVertBlankStart = 3;
+   if ((mode->CrtcVDisplay == 1024) && (i810Reg->ExtVertBlankStart == 4)) {
+      i810Reg->ExtVertBlankStart = 3;
    }
 
    /* OVRACT Register */
-  i810Reg->OverlayActiveStart = mode->CrtcHTotal - 32;
-  i810Reg->OverlayActiveEnd = mode->CrtcHDisplay - 32;
-
+   i810Reg->OverlayActiveStart = mode->CrtcHTotal - 32;
+   i810Reg->OverlayActiveEnd = mode->CrtcHDisplay - 32;
 
    /* Turn on interlaced mode if necessary */
    if (mode->Flags & V_INTERLACE)
@@ -1550,14 +1637,14 @@ I810SetMode(ScrnInfoPtr pScrn, DisplayModePtr mode)
 
    /* Calculate the FIFO Watermark and Burst Length. */
    i810Reg->LMI_FIFO_Watermark = I810CalcWatermark(pScrn, dclk, FALSE);
-    
+
    /* Setup the ring buffer */
    i810Reg->LprbTail = 0;
    i810Reg->LprbHead = 0;
    i810Reg->LprbStart = pI810->LpRing.mem.Start;
 
-   if (i810Reg->LprbStart) 
-      i810Reg->LprbLen = ((pI810->LpRing.mem.Size-4096) |
+   if (i810Reg->LprbStart)
+      i810Reg->LprbLen = ((pI810->LpRing.mem.Size - 4096) |
 			  RING_NO_REPORT | RING_VALID);
    else
       i810Reg->LprbLen = RING_INVALID;
@@ -1577,7 +1664,8 @@ I810ModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 
    vgaHWUnlock(hwp);
 
-   if (!vgaHWInit(pScrn, mode)) return FALSE;
+   if (!vgaHWInit(pScrn, mode))
+      return FALSE;
    /*
     * the KGA fix in vgaHW.c results in the first
     * scanline and the first character clock (8 pixels)
@@ -1586,14 +1674,15 @@ I810ModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
     * "theoretical" values corrects the problem. KAO.
     */
    pVga = &VGAHWPTR(pScrn)->ModeReg;
-   pVga->CRTC[3]  = (((mode->CrtcHBlankEnd >> 3) - 1 ) & 0x1F) | 0x80;
-   pVga->CRTC[5]  = ((((mode->CrtcHBlankEnd >> 3) - 1 ) & 0x20) << 2)
-      | (((mode->CrtcHSyncEnd >> 3)) & 0x1F);
+   pVga->CRTC[3] = (((mode->CrtcHBlankEnd >> 3) - 1) & 0x1F) | 0x80;
+   pVga->CRTC[5] = ((((mode->CrtcHBlankEnd >> 3) - 1) & 0x20) << 2)
+	 | (((mode->CrtcHSyncEnd >> 3)) & 0x1F);
    pVga->CRTC[22] = (mode->CrtcVBlankEnd - 1) & 0xFF;
 
    pScrn->vtSema = TRUE;
 
-   if (!I810SetMode(pScrn, mode)) return FALSE;
+   if (!I810SetMode(pScrn, mode))
+      return FALSE;
 
 #ifdef XF86DRI
    if (pI810->directRenderingEnabled) {
@@ -1614,10 +1703,10 @@ I810ModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
    return TRUE;
 }
 
-
 static void
-I810LoadPalette15(ScrnInfoPtr pScrn, int numColors, int *indices, LOCO *colors,
-		  VisualPtr pVisual) {
+I810LoadPalette15(ScrnInfoPtr pScrn, int numColors, int *indices,
+		  LOCO * colors, VisualPtr pVisual)
+{
    I810Ptr pI810;
    vgaHWPtr hwp;
    int i, j, index;
@@ -1626,13 +1715,13 @@ I810LoadPalette15(ScrnInfoPtr pScrn, int numColors, int *indices, LOCO *colors,
    pI810 = I810PTR(pScrn);
    hwp = VGAHWPTR(pScrn);
 
-   for (i=0; i<numColors; i++) {
-      index=indices[i];
-      r=colors[index].red;
-      g=colors[index].green;
-      b=colors[index].blue;
-      for (j=0; j<8; j++) {
-	 hwp->writeDacWriteAddr(hwp, (index<<3)+j);
+   for (i = 0; i < numColors; i++) {
+      index = indices[i];
+      r = colors[index].red;
+      g = colors[index].green;
+      b = colors[index].blue;
+      for (j = 0; j < 8; j++) {
+	 hwp->writeDacWriteAddr(hwp, (index << 3) + j);
 	 hwp->writeDacData(hwp, r);
 	 hwp->writeDacData(hwp, g);
 	 hwp->writeDacData(hwp, b);
@@ -1641,8 +1730,9 @@ I810LoadPalette15(ScrnInfoPtr pScrn, int numColors, int *indices, LOCO *colors,
 }
 
 static void
-I810LoadPalette16(ScrnInfoPtr pScrn, int numColors, int *indices, LOCO *colors,
-		  VisualPtr pVisual) {
+I810LoadPalette16(ScrnInfoPtr pScrn, int numColors, int *indices,
+		  LOCO * colors, VisualPtr pVisual)
+{
    I810Ptr pI810;
    vgaHWPtr hwp;
    int i, index;
@@ -1652,53 +1742,53 @@ I810LoadPalette16(ScrnInfoPtr pScrn, int numColors, int *indices, LOCO *colors,
    hwp = VGAHWPTR(pScrn);
 
    /* Load all four entries in each of the 64 color ranges.  -jens */
-   for (i=0; i<numColors; i++) {
-      index=indices[i/2];
-      r=colors[index].red;
-      b=colors[index].blue;
-      index=indices[i];
-      g=colors[index].green;
+   for (i = 0; i < numColors; i++) {
+      index = indices[i / 2];
+      r = colors[index].red;
+      b = colors[index].blue;
+      index = indices[i];
+      g = colors[index].green;
 
-      hwp->writeDacWriteAddr(hwp, index<<2);
+      hwp->writeDacWriteAddr(hwp, index << 2);
       hwp->writeDacData(hwp, r);
       hwp->writeDacData(hwp, g);
       hwp->writeDacData(hwp, b);
 
-      hwp->writeDacWriteAddr(hwp, (index<<2)+1);
+      hwp->writeDacWriteAddr(hwp, (index << 2) + 1);
       hwp->writeDacData(hwp, r);
       hwp->writeDacData(hwp, g);
       hwp->writeDacData(hwp, b);
 
-      hwp->writeDacWriteAddr(hwp, (index<<2)+2);
+      hwp->writeDacWriteAddr(hwp, (index << 2) + 2);
       hwp->writeDacData(hwp, r);
       hwp->writeDacData(hwp, g);
       hwp->writeDacData(hwp, b);
 
-      hwp->writeDacWriteAddr(hwp, (index<<2)+3);
+      hwp->writeDacWriteAddr(hwp, (index << 2) + 3);
       hwp->writeDacData(hwp, r);
       hwp->writeDacData(hwp, g);
       hwp->writeDacData(hwp, b);
 
       i++;
-      index=indices[i];
-      g=colors[index].green;
+      index = indices[i];
+      g = colors[index].green;
 
-      hwp->writeDacWriteAddr(hwp, index<<2);
+      hwp->writeDacWriteAddr(hwp, index << 2);
       hwp->writeDacData(hwp, r);
       hwp->writeDacData(hwp, g);
       hwp->writeDacData(hwp, b);
 
-      hwp->writeDacWriteAddr(hwp, (index<<2)+1);
+      hwp->writeDacWriteAddr(hwp, (index << 2) + 1);
       hwp->writeDacData(hwp, r);
       hwp->writeDacData(hwp, g);
       hwp->writeDacData(hwp, b);
 
-      hwp->writeDacWriteAddr(hwp, (index<<2)+2);
+      hwp->writeDacWriteAddr(hwp, (index << 2) + 2);
       hwp->writeDacData(hwp, r);
       hwp->writeDacData(hwp, g);
       hwp->writeDacData(hwp, b);
 
-      hwp->writeDacWriteAddr(hwp, (index<<2)+3);
+      hwp->writeDacWriteAddr(hwp, (index << 2) + 3);
       hwp->writeDacData(hwp, r);
       hwp->writeDacData(hwp, g);
       hwp->writeDacData(hwp, b);
@@ -1706,8 +1796,9 @@ I810LoadPalette16(ScrnInfoPtr pScrn, int numColors, int *indices, LOCO *colors,
 }
 
 static void
-I810LoadPalette24(ScrnInfoPtr pScrn, int numColors, int *indices, LOCO *colors,
-		  VisualPtr pVisual) {
+I810LoadPalette24(ScrnInfoPtr pScrn, int numColors, int *indices,
+		  LOCO * colors, VisualPtr pVisual)
+{
    I810Ptr pI810;
    vgaHWPtr hwp;
    int i, index;
@@ -1716,11 +1807,11 @@ I810LoadPalette24(ScrnInfoPtr pScrn, int numColors, int *indices, LOCO *colors,
    pI810 = I810PTR(pScrn);
    hwp = VGAHWPTR(pScrn);
 
-   for (i=0; i<numColors; i++) {
-      index=indices[i];
-      r=colors[index].red;
-      g=colors[index].green;
-      b=colors[index].blue;
+   for (i = 0; i < numColors; i++) {
+      index = indices[i];
+      r = colors[index].red;
+      g = colors[index].green;
+      b = colors[index].blue;
       hwp->writeDacWriteAddr(hwp, index);
       hwp->writeDacData(hwp, r);
       hwp->writeDacData(hwp, g);
@@ -1729,19 +1820,20 @@ I810LoadPalette24(ScrnInfoPtr pScrn, int numColors, int *indices, LOCO *colors,
 }
 
 Bool
-I810AllocateFront(ScrnInfoPtr pScrn) {
+I810AllocateFront(ScrnInfoPtr pScrn)
+{
    I810Ptr pI810 = I810PTR(pScrn);
    int cache_lines = -1;
 
-   if(pI810->DoneFrontAlloc) 
+   if (pI810->DoneFrontAlloc)
       return TRUE;
-      
+
    memset(&(pI810->FbMemBox), 0, sizeof(BoxRec));
    /* Alloc FrontBuffer/Ring/Accel memory */
-   pI810->FbMemBox.x1=0;
-   pI810->FbMemBox.x2=pScrn->displayWidth;
-   pI810->FbMemBox.y1=0;
-   pI810->FbMemBox.y2=pScrn->virtualY;
+   pI810->FbMemBox.x1 = 0;
+   pI810->FbMemBox.x2 = pScrn->displayWidth;
+   pI810->FbMemBox.y1 = 0;
+   pI810->FbMemBox.y2 = pScrn->virtualY;
 
    xf86GetOptValInteger(pI810->Options, OPTION_CACHE_LINES, &cache_lines);
 
@@ -1765,69 +1857,66 @@ I810AllocateFront(ScrnInfoPtr pScrn) {
       int maxCacheLines;
 
       maxCacheLines = (pScrn->videoRam * 1024 /
-		        (pScrn->bitsPerPixel / 8) /
-			pScrn->displayWidth) - pScrn->virtualY;
+		       (pScrn->bitsPerPixel / 8) /
+		       pScrn->displayWidth) - pScrn->virtualY;
       if (maxCacheLines < 0)
-         maxCacheLines = 0;
+	 maxCacheLines = 0;
       if (cache_lines > maxCacheLines)
 	 cache_lines = maxCacheLines;
    }
    pI810->FbMemBox.y2 += cache_lines;
 
-   xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
-         "Adding %i scanlines for pixmap caching\n", cache_lines);
+   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+	      "Adding %i scanlines for pixmap caching\n", cache_lines);
 
    /* Reserve room for the framebuffer and pixcache.  Put at the top
     * of memory so we can have nice alignment for the tiled regions at
     * the start of memory.
     */
 
-   if (!I810AllocLow( &(pI810->FrontBuffer), 
-		 &(pI810->SysMem), 
-		 ((pI810->FbMemBox.x2 * 
-		   pI810->FbMemBox.y2 * 
-		   pI810->cpp) + 4095) & ~4095)) {
+   if (!I810AllocLow(&(pI810->FrontBuffer),
+		     &(pI810->SysMem),
+		     ((pI810->FbMemBox.x2 *
+		       pI810->FbMemBox.y2 * pI810->cpp) + 4095) & ~4095)) {
       xf86DrvMsg(pScrn->scrnIndex,
 		 X_WARNING, "Framebuffer allocation failed\n");
       return FALSE;
    } else
-		DPRINTF (PFX,
-				 "Frame buffer at 0x%.8x (%luk, %lu bytes)\n",
-				 pI810->FrontBuffer.Start,
-				 pI810->FrontBuffer.Size / 1024,
-				 pI810->FrontBuffer.Size);
-   
-   memset( &(pI810->LpRing), 0, sizeof( I810RingBuffer ) );
-   if(I810AllocLow( &(pI810->LpRing.mem), &(pI810->SysMem), 16*4096 )) {
-	   DPRINTF (PFX,
-				"Ring buffer at 0x%.8x (%luk, %lu bytes)\n",
-				pI810->LpRing.mem.Start,
-				pI810->LpRing.mem.Size / 1024,
-				pI810->LpRing.mem.Size);
+      DPRINTF(PFX,
+	      "Frame buffer at 0x%.8x (%luk, %lu bytes)\n",
+	      pI810->FrontBuffer.Start,
+	      pI810->FrontBuffer.Size / 1024, pI810->FrontBuffer.Size);
 
-	 pI810->LpRing.tail_mask = pI810->LpRing.mem.Size - 1;
-	 pI810->LpRing.virtual_start = pI810->FbBase + pI810->LpRing.mem.Start;
-	 pI810->LpRing.head = 0;
-	 pI810->LpRing.tail = 0;      
-	 pI810->LpRing.space = 0;		 
+   memset(&(pI810->LpRing), 0, sizeof(I810RingBuffer));
+   if (I810AllocLow(&(pI810->LpRing.mem), &(pI810->SysMem), 16 * 4096)) {
+      DPRINTF(PFX,
+	      "Ring buffer at 0x%.8x (%luk, %lu bytes)\n",
+	      pI810->LpRing.mem.Start,
+	      pI810->LpRing.mem.Size / 1024, pI810->LpRing.mem.Size);
+
+      pI810->LpRing.tail_mask = pI810->LpRing.mem.Size - 1;
+      pI810->LpRing.virtual_start = pI810->FbBase + pI810->LpRing.mem.Start;
+      pI810->LpRing.head = 0;
+      pI810->LpRing.tail = 0;
+      pI810->LpRing.space = 0;
    } else {
-	   xf86DrvMsg (pScrn->scrnIndex,X_ERROR,"Ring buffer allocation failed\n");
-	   return (FALSE);
+      xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+		 "Ring buffer allocation failed\n");
+      return (FALSE);
    }
 
-   if ( I810AllocLow( &pI810->Scratch, &(pI810->SysMem), 64*1024 ) || 
-	I810AllocLow( &pI810->Scratch, &(pI810->SysMem), 16*1024 ) ) {
-	   DPRINTF (PFX,
-				"Scratch memory at 0x%.8x (%luk, %lu bytes)\n",
-				pI810->Scratch.Start,
-				pI810->Scratch.Size / 1024,
-				pI810->Scratch.Size);
+   if (I810AllocLow(&pI810->Scratch, &(pI810->SysMem), 64 * 1024) ||
+       I810AllocLow(&pI810->Scratch, &(pI810->SysMem), 16 * 1024)) {
+      DPRINTF(PFX,
+	      "Scratch memory at 0x%.8x (%luk, %lu bytes)\n",
+	      pI810->Scratch.Start,
+	      pI810->Scratch.Size / 1024, pI810->Scratch.Size);
 
-      xf86DrvMsg(pScrn->scrnIndex, X_INFO, 
-		 "Allocated Scratch Memory\n");
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Allocated Scratch Memory\n");
    } else {
-	   xf86DrvMsg (pScrn->scrnIndex,X_ERROR,"Scratch memory allocation failed\n");
-	   return (FALSE);
+      xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+		 "Scratch memory allocation failed\n");
+      return (FALSE);
    }
 
    pI810->DoneFrontAlloc = TRUE;
@@ -1835,7 +1924,8 @@ I810AllocateFront(ScrnInfoPtr pScrn) {
 }
 
 static Bool
-I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
+I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
+{
    ScrnInfoPtr pScrn;
    vgaHWPtr hwp;
    I810Ptr pI810;
@@ -1846,27 +1936,23 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
    pI810 = I810PTR(pScrn);
    hwp = VGAHWPTR(pScrn);
 
-
-
    miClearVisualTypes();
 
    /* Re-implemented Direct Color support, -jens */
    if (!miSetVisualTypes(pScrn->depth, miGetDefaultVisualMask(pScrn->depth),
-		     pScrn->rgbBits, pScrn->defaultVisual))
-       return FALSE;
-   
-   if (!miSetPixmapDepths ())
-       return FALSE;
+			 pScrn->rgbBits, pScrn->defaultVisual))
+      return FALSE;
+
+   if (!miSetPixmapDepths())
+      return FALSE;
 
    {
       I810RegPtr i810Reg = &pI810->ModeReg;
       int i;
-	
-      for (i = 0 ; i < 8 ; i++)
-	i810Reg->Fence[i] = 0;
+
+      for (i = 0; i < 8; i++)
+	 i810Reg->Fence[i] = 0;
    }
-
-
 
    /* Have to init the DRM earlier than in other drivers to get agp
     * memory.  Wonder if this is going to be a problem...
@@ -1878,61 +1964,63 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
     * is called.   cfbScreenInit will eventually call into the drivers
     * InitGLXVisuals call back.
     */
-   
+
    if (xf86ReturnOptValBool(pI810->Options, OPTION_NOACCEL, FALSE) ||
        !xf86ReturnOptValBool(pI810->Options, OPTION_DRI, TRUE)) {
       pI810->directRenderingEnabled = FALSE;
       driFrom = X_CONFIG;
    } else {
-      pI810->directRenderingEnabled = I810DRIScreenInit(pScreen); 
+      pI810->directRenderingEnabled = I810DRIScreenInit(pScreen);
    }
-   
+
 #else
    pI810->directRenderingEnabled = FALSE;
-   if (!I810AllocateGARTMemory( pScrn )) 
+   if (!I810AllocateGARTMemory(pScrn))
       return FALSE;
    if (!I810AllocateFront(pScrn))
       return FALSE;
 #endif
-   
-   if (!I810MapMem(pScrn)) return FALSE;
+
+   if (!I810MapMem(pScrn))
+      return FALSE;
 
    pScrn->memPhysBase = (unsigned long)pI810->LinearAddr;
    pScrn->fbOffset = 0;
 
    vgaHWSetMmioFuncs(hwp, pI810->MMIOBase, 0);
    vgaHWGetIOBase(hwp);
-   if (!vgaHWMapMem(pScrn)) return FALSE;
+   if (!vgaHWMapMem(pScrn))
+      return FALSE;
 
    I810Save(pScrn);
-   if (!I810ModeInit(pScrn, pScrn->currentMode)) return FALSE;
+   if (!I810ModeInit(pScrn, pScrn->currentMode))
+      return FALSE;
 
    I810SaveScreen(pScreen, FALSE);
    I810AdjustFrame(scrnIndex, pScrn->frameX0, pScrn->frameY0, 0);
 
-   if(!fbScreenInit(pScreen, pI810->FbBase + pScrn->fbOffset,
-		        pScrn->virtualX, pScrn->virtualY,
-                        pScrn->xDpi, pScrn->yDpi,
-                        pScrn->displayWidth, pScrn->bitsPerPixel))
-       return FALSE;
-
+   if (!fbScreenInit(pScreen, pI810->FbBase + pScrn->fbOffset,
+		     pScrn->virtualX, pScrn->virtualY,
+		     pScrn->xDpi, pScrn->yDpi,
+		     pScrn->displayWidth, pScrn->bitsPerPixel))
+      return FALSE;
 
    if (pScrn->bitsPerPixel > 8) {
-        /* Fixup RGB ordering */
-        visual = pScreen->visuals + pScreen->numVisuals;
-        while (--visual >= pScreen->visuals) {
-            if ((visual->class | DynamicClass) == DirectColor) {
-                visual->offsetRed = pScrn->offset.red;
-                visual->offsetGreen = pScrn->offset.green;
-                visual->offsetBlue = pScrn->offset.blue;
-                visual->redMask = pScrn->mask.red;
-                visual->greenMask = pScrn->mask.green;
-                visual->blueMask = pScrn->mask.blue;
-            }
-        }
+      /* Fixup RGB ordering */
+      visual = pScreen->visuals + pScreen->numVisuals;
+      while (--visual >= pScreen->visuals) {
+	 if ((visual->class | DynamicClass) == DirectColor) {
+	    visual->offsetRed = pScrn->offset.red;
+	    visual->offsetGreen = pScrn->offset.green;
+	    visual->offsetBlue = pScrn->offset.blue;
+	    visual->redMask = pScrn->mask.red;
+	    visual->greenMask = pScrn->mask.green;
+	    visual->blueMask = pScrn->mask.blue;
+	 }
+      }
    }
 
-   fbPictureInit (pScreen, 0, 0);
+   fbPictureInit(pScreen, 0, 0);
 
    xf86SetBlackWhitePixels(pScreen);
 
@@ -1945,8 +2033,8 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 
    if (!pI810->directRenderingEnabled) {
       pI810->DoneFrontAlloc = FALSE;
-      if (!I810AllocateGARTMemory( pScrn ))
-         return FALSE;
+      if (!I810AllocateGARTMemory(pScrn))
+	 return FALSE;
       if (!I810AllocateFront(pScrn))
 	 return FALSE;
    }
@@ -1956,18 +2044,18 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 
    if (!xf86InitFBManager(pScreen, &(pI810->FbMemBox))) {
       xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-                 "Failed to init memory manager\n");
+		 "Failed to init memory manager\n");
       return FALSE;
    }
 
    if (!xf86ReturnOptValBool(pI810->Options, OPTION_NOACCEL, FALSE)) {
       if (pI810->LpRing.mem.Size != 0) {
-         I810SetRingRegs( pScrn );
+	 I810SetRingRegs(pScrn);
 
-         if (!I810AccelInit(pScreen)) {
-            xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-                       "Hardware acceleration initialization failed\n");
-         }
+	 if (!I810AccelInit(pScreen)) {
+	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+		       "Hardware acceleration initialization failed\n");
+	 }
       }
    }
 
@@ -1979,29 +2067,30 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 
    if (!xf86ReturnOptValBool(pI810->Options, OPTION_SW_CURSOR, FALSE)) {
       if (!I810CursorInit(pScreen)) {
-         xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-                    "Hardware cursor initialization failed\n");
+	 xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+		    "Hardware cursor initialization failed\n");
       }
    }
 
-   if (!miCreateDefColormap(pScreen)) return FALSE;
+   if (!miCreateDefColormap(pScreen))
+      return FALSE;
 
    /* Use driver specific palette load routines for Direct Color support. -jens */
-   if (pScrn->bitsPerPixel==16) {
+   if (pScrn->bitsPerPixel == 16) {
       if (pScrn->depth == 15) {
 	 if (!xf86HandleColormaps(pScreen, 256, 8, I810LoadPalette15, 0,
-				CMAP_PALETTED_TRUECOLOR|
-				CMAP_RELOAD_ON_MODE_SWITCH))
-	 return FALSE;
+				  CMAP_PALETTED_TRUECOLOR |
+				  CMAP_RELOAD_ON_MODE_SWITCH))
+	    return FALSE;
       } else {
 	 if (!xf86HandleColormaps(pScreen, 256, 8, I810LoadPalette16, 0,
-				CMAP_PALETTED_TRUECOLOR|
-				CMAP_RELOAD_ON_MODE_SWITCH))
-	 return FALSE;
+				  CMAP_PALETTED_TRUECOLOR |
+				  CMAP_RELOAD_ON_MODE_SWITCH))
+	    return FALSE;
       }
    } else {
       if (!xf86HandleColormaps(pScreen, 256, 8, I810LoadPalette24, 0,
-			       CMAP_PALETTED_TRUECOLOR|
+			       CMAP_PALETTED_TRUECOLOR |
 			       CMAP_RELOAD_ON_MODE_SWITCH))
 	 return FALSE;
    }
@@ -2024,7 +2113,7 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
    }
 #endif
 #endif
-   
+
    if (pI810->directRenderingEnabled) {
       xf86DrvMsg(pScrn->scrnIndex, driFrom, "Direct rendering enabled\n");
    } else {
@@ -2042,27 +2131,29 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 }
 
 Bool
-I810SwitchMode(int scrnIndex, DisplayModePtr mode, int flags) {
-   ScrnInfoPtr pScrn =xf86Screens[scrnIndex];
+I810SwitchMode(int scrnIndex, DisplayModePtr mode, int flags)
+{
+   ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
 
    if (I810_DEBUG & DEBUG_VERBOSE_CURSOR)
-      ErrorF( "I810SwitchMode %p %x\n", mode, flags);
+      ErrorF("I810SwitchMode %p %x\n", mode, flags);
 
    return I810ModeInit(pScrn, mode);
 }
 
 void
-I810AdjustFrame(int scrnIndex, int x, int y, int flags) {
+I810AdjustFrame(int scrnIndex, int x, int y, int flags)
+{
    ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
    I810Ptr pI810 = I810PTR(pScrn);
    vgaHWPtr hwp = VGAHWPTR(pScrn);
    int Base = (y * pScrn->displayWidth + x) >> 2;
 
    if (I810_DEBUG & DEBUG_VERBOSE_CURSOR)
-      ErrorF( "I810AdjustFrame %d,%d %x\n", x, y, flags);
+      ErrorF("I810AdjustFrame %d,%d %x\n", x, y, flags);
 
    switch (pScrn->bitsPerPixel) {
-   case  8:	
+   case 8:
       break;
    case 16:
       Base *= 2;
@@ -2073,7 +2164,7 @@ I810AdjustFrame(int scrnIndex, int x, int y, int flags) {
        * pointer positioning to take this into account.  
        */
       pI810->CursorOffset = (Base & 0x3) * 4;
-      Base &= ~0x3; 
+      Base &= ~0x3;
       Base *= 3;
       break;
    case 32:
@@ -2081,20 +2172,20 @@ I810AdjustFrame(int scrnIndex, int x, int y, int flags) {
       break;
    }
 
-   hwp->writeCrtc(hwp, START_ADDR_LO, Base&0xFF);
-   hwp->writeCrtc(hwp, START_ADDR_HI, (Base&0xFF00)>>8);
-   hwp->writeCrtc(hwp, EXT_START_ADDR_HI, (Base&0x3FC00000)>>22);
-   hwp->writeCrtc(hwp, EXT_START_ADDR, 
-		  ((Base&0x00eF0000)>>16|EXT_START_ADDR_ENABLE));
+   hwp->writeCrtc(hwp, START_ADDR_LO, Base & 0xFF);
+   hwp->writeCrtc(hwp, START_ADDR_HI, (Base & 0xFF00) >> 8);
+   hwp->writeCrtc(hwp, EXT_START_ADDR_HI, (Base & 0x3FC00000) >> 22);
+   hwp->writeCrtc(hwp, EXT_START_ADDR,
+		  ((Base & 0x00eF0000) >> 16 | EXT_START_ADDR_ENABLE));
 }
-
-
 
 /* These functions are usually called with the lock **not held**.
  */
 static Bool
-I810EnterVT(int scrnIndex, int flags) {
+I810EnterVT(int scrnIndex, int flags)
+{
    ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
+
 #ifdef XF86DRI
    I810Ptr pI810 = I810PTR(pScrn);
 #endif
@@ -2102,25 +2193,27 @@ I810EnterVT(int scrnIndex, int flags) {
    if (I810_DEBUG & DEBUG_VERBOSE_DRI)
       ErrorF("\n\nENTER VT\n");
 
-   if (! I810BindGARTMemory(pScrn))
-       return FALSE;
+   if (!I810BindGARTMemory(pScrn))
+      return FALSE;
 
 #ifdef XF86DRI
    if (pI810->directRenderingEnabled) {
       if (I810_DEBUG & DEBUG_VERBOSE_DRI)
 	 ErrorF("calling dri unlock\n");
-      DRIUnlock( screenInfo.screens[scrnIndex] );
+      DRIUnlock(screenInfo.screens[scrnIndex]);
       pI810->LockHeld = 0;
    }
 #endif
 
-   if (!I810ModeInit(pScrn, pScrn->currentMode)) return FALSE;
+   if (!I810ModeInit(pScrn, pScrn->currentMode))
+      return FALSE;
    I810AdjustFrame(scrnIndex, pScrn->frameX0, pScrn->frameY0, 0);
    return TRUE;
 }
 
 static void
-I810LeaveVT(int scrnIndex, int flags) {
+I810LeaveVT(int scrnIndex, int flags)
+{
    ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
    vgaHWPtr hwp = VGAHWPTR(pScrn);
    I810Ptr pI810 = I810PTR(pScrn);
@@ -2129,23 +2222,23 @@ I810LeaveVT(int scrnIndex, int flags) {
       ErrorF("\n\n\nLeave VT\n");
 
 #ifdef XF86DRI
-   if (pI810->directRenderingEnabled) {      
+   if (pI810->directRenderingEnabled) {
       if (I810_DEBUG & DEBUG_VERBOSE_DRI)
 	 ErrorF("calling dri lock\n");
-      DRILock( screenInfo.screens[scrnIndex], 0 );
+      DRILock(screenInfo.screens[scrnIndex], 0);
       pI810->LockHeld = 1;
    }
 #endif
 
-   if(pI810->AccelInfoRec != NULL) {
-      I810RefreshRing( pScrn );
-      I810Sync( pScrn );
-      pI810->AccelInfoRec->NeedToSync=FALSE;
+   if (pI810->AccelInfoRec != NULL) {
+      I810RefreshRing(pScrn);
+      I810Sync(pScrn);
+      pI810->AccelInfoRec->NeedToSync = FALSE;
    }
    I810Restore(pScrn);
 
-   if (! I810UnbindGARTMemory(pScrn))
-       return;
+   if (!I810UnbindGARTMemory(pScrn))
+      return;
 
    vgaHWLock(hwp);
 }
@@ -2159,25 +2252,25 @@ I810CloseScreen(int scrnIndex, ScreenPtr pScreen)
    XAAInfoRecPtr infoPtr = pI810->AccelInfoRec;
 
    if (pScrn->vtSema == TRUE) {
-       I810Restore(pScrn);
-       vgaHWLock(hwp);
+      I810Restore(pScrn);
+      vgaHWLock(hwp);
    }
 #ifdef XF86DRI
    if (pI810->directRenderingEnabled) {
-       I810DRICloseScreen(pScreen);
-       pI810->directRenderingEnabled=FALSE;
+      I810DRICloseScreen(pScreen);
+      pI810->directRenderingEnabled = FALSE;
    }
 #endif
 
-   if(pScrn->vtSema == TRUE) {
-       I810UnbindGARTMemory(pScrn);
-       I810Restore(pScrn);
-       vgaHWLock(hwp);
+   if (pScrn->vtSema == TRUE) {
+      I810UnbindGARTMemory(pScrn);
+      I810Restore(pScrn);
+      vgaHWLock(hwp);
    }
-   
+
    I810UnmapMem(pScrn);
    vgaHWUnmapMem(pScrn);
-   
+
    if (pI810->ScanlineColorExpandBuffers) {
       xfree(pI810->ScanlineColorExpandBuffers);
       pI810->ScanlineColorExpandBuffers = 0;
@@ -2187,12 +2280,12 @@ I810CloseScreen(int scrnIndex, ScreenPtr pScreen)
       if (infoPtr->ScanlineColorExpandBuffers)
 	 xfree(infoPtr->ScanlineColorExpandBuffers);
       XAADestroyInfoRec(infoPtr);
-      pI810->AccelInfoRec=0;
+      pI810->AccelInfoRec = 0;
    }
 
    if (pI810->CursorInfoRec) {
       xf86DestroyCursorInfoRec(pI810->CursorInfoRec);
-      pI810->CursorInfoRec=0;
+      pI810->CursorInfoRec = 0;
    }
 
    /* Free all allocated video ram.
@@ -2206,25 +2299,26 @@ I810CloseScreen(int scrnIndex, ScreenPtr pScreen)
     */
    xf86GARTCloseScreen(scrnIndex);
 
-   pScrn->vtSema=FALSE;
+   pScrn->vtSema = FALSE;
    pScreen->CloseScreen = pI810->CloseScreen;
-   return (*pScreen->CloseScreen)(scrnIndex, pScreen);
+   return (*pScreen->CloseScreen) (scrnIndex, pScreen);
 }
 
 static void
-I810FreeScreen(int scrnIndex, int flags) {
+I810FreeScreen(int scrnIndex, int flags)
+{
    I810FreeRec(xf86Screens[scrnIndex]);
    if (xf86LoaderCheckSymbol("vgaHWFreeHWRec"))
-       vgaHWFreeHWRec(xf86Screens[scrnIndex]);
+      vgaHWFreeHWRec(xf86Screens[scrnIndex]);
 }
 
 static int
-I810ValidMode(int scrnIndex, DisplayModePtr mode, Bool verbose, int flags) {
+I810ValidMode(int scrnIndex, DisplayModePtr mode, Bool verbose, int flags)
+{
    if (mode->Flags & V_INTERLACE) {
       if (verbose) {
-	 xf86DrvMsg(scrnIndex, X_PROBED, 
-		    "Removing interlaced mode \"%s\"\n",
-		    mode->name);
+	 xf86DrvMsg(scrnIndex, X_PROBED,
+		    "Removing interlaced mode \"%s\"\n", mode->name);
       }
       return MODE_BAD;
    }
@@ -2238,11 +2332,12 @@ I810SaveScreen(ScreenPtr pScreen, Bool unblack)
 }
 
 static void
-I810DisplayPowerManagementSet(ScrnInfoPtr pScrn, int PowerManagementMode, 
-			      int flags) {
+I810DisplayPowerManagementSet(ScrnInfoPtr pScrn, int PowerManagementMode,
+			      int flags)
+{
    I810Ptr pI810;
-   unsigned char SEQ01=0;
-   int DPMSSyncSelect=0;
+   unsigned char SEQ01 = 0;
+   int DPMSSyncSelect = 0;
 
    pI810 = I810PTR(pScrn);
    switch (PowerManagementMode) {
@@ -2275,3 +2370,4 @@ I810DisplayPowerManagementSet(ScrnInfoPtr pScrn, int PowerManagementMode,
    /* Set the DPMS mode */
    OUTREG8(DPMS_SYNC_SELECT, DPMSSyncSelect);
 }
+#endif /* I830_ONLY */

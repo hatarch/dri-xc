@@ -285,7 +285,7 @@ void i830TexturesGone( i830ContextPtr imesa,
 {   
    i830TextureObjectPtr t, tmp;
 
-   if (I830_DEBUG&DEBUG_VERBOSE_TRACE)
+   if (I830_DEBUG&DEBUG_TEXTURE)
       fprintf(stderr, "%s\n", __FUNCTION__);
 
    foreach_s ( t, tmp, &imesa->TexObjList ) {
