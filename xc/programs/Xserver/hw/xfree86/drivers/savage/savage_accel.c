@@ -555,6 +555,8 @@ SavageInitAccel(ScreenPtr pScreen)
      * enabled the PIXMAP_CACHE flag, then these lines can be omitted.
      */
 
+/* Was this before DRI code merge... */
+#if 0
     AvailFBArea.x1 = 0;
     AvailFBArea.y1 = 0;
     AvailFBArea.x2 = pScrn->displayWidth;
@@ -563,6 +565,275 @@ SavageInitAccel(ScreenPtr pScreen)
     xf86DrvMsg( pScrn->scrnIndex, X_INFO,
     		"Using %d lines for offscreen memory.\n",
 		psav->ScissB - pScrn->virtualY );
+#endif
+#ifdef XF86DRI
+    if (psav->directRenderingEnabled) {
+        SAVAGEDRIServerPrivatePtr pSAVAGEDRIServer = psav->DRIServerInfo;
+        BoxRec MemBox;
+        int cpp = pScrn->bitsPerPixel / 8;
+        /*int widthBytes = pScrn->displayWidth * cpp;*/
+        int widthBytes = psav->lDelta;
+        int bufferSize = ((pScrn->virtualY * widthBytes + SAVAGE_BUFFER_ALIGN)
+                          & ~SAVAGE_BUFFER_ALIGN);
+        int tiledwidthBytes,tiledBufferSize;
+
+        pSAVAGEDRIServer->frontbufferSize = bufferSize;
+        tiledwidthBytes = psav->lDelta;
+        
+        if (cpp == 2) {
+            tiledBufferSize = ((pScrn->virtualX+63)/64)*((pScrn->virtualY+15)/16)
+                *2048;
+        } else {
+            tiledBufferSize = ((pScrn->virtualX+31)/32)*((pScrn->virtualY+15)/16)
+                *2048;
+        }
+        /*set Depth buffer to 32bpp*/
+        /*tiledwidthBytes_Z = ((pScrn->virtualX + 31)& ~0x0000001F)*4;
+          tiledBufferSize_Z = ((pScrn->virtualX+31)/32)*((pScrn->virtualY+15)/16)
+          *2048;*/
+
+        pSAVAGEDRIServer->backbufferSize = tiledBufferSize;
+        /*pSAVAGEDRIServer->depthbufferSize = tiledBufferSize_Z;*/
+        pSAVAGEDRIServer->depthbufferSize = tiledBufferSize;
+
+        xf86DrvMsg(pScrn->scrnIndex,X_INFO,
+                   "virtualX:%d,virtualY:%d\n",
+                   pScrn->virtualX,pScrn->virtualY);
+        xf86DrvMsg( pScrn->scrnIndex, X_INFO,
+                    "bpp:%d,tiledwidthBytes:%d,tiledBufferSize:%d \n",
+                    pScrn->bitsPerPixel,
+                    tiledwidthBytes,tiledBufferSize);
+
+        xf86DrvMsg( pScrn->scrnIndex, X_INFO,
+                    "bpp:%d,widthBytes:%d,BufferSize:%d \n",
+                    pScrn->bitsPerPixel,
+                    widthBytes,bufferSize);
+
+        pSAVAGEDRIServer->frontOffset = 0;
+        pSAVAGEDRIServer->frontPitch = widthBytes;
+
+        /* Try for front, back, depth, and two framebuffers worth of
+         * pixmap cache.  Should be enough for a fullscreen background
+         * image plus some leftovers.
+         */
+        /*     pSAVAGEDRIServer->textureSize = psav->videoRambytes -
+               tiledBufferSize -
+               tiledBufferSize_Z -
+               -0x602000;*/
+        pSAVAGEDRIServer->textureSize = psav->videoRambytes -
+            4096 - /* hw cursor*/
+            psav->cobSize - /*COB*/
+            bufferSize-
+            tiledBufferSize -
+            tiledBufferSize -
+            0x200000;
+
+        xf86DrvMsg( pScrn->scrnIndex, X_INFO,
+                    "videoRambytes:0x%08lx \n",
+                    psav->videoRambytes);
+
+        xf86DrvMsg( pScrn->scrnIndex, X_INFO,
+                    "textureSize:0x%08lx \n",
+                    pSAVAGEDRIServer->textureSize);
+
+        /* If that gives us less than half the available memory, let's
+         * be greedy and grab some more.  Sorry, I care more about 3D
+         * performance than playing nicely, and you'll get around a full
+         * framebuffer's worth of pixmap cache anyway.
+         */
+#if 0
+        if ( pSAVAGEDRIServer->textureSize < (int)psav->FbMapSize / 2 ) {
+            pSAVAGEDRIServer->textureSize = psav->FbMapSize - 4 * bufferSize;
+        }
+#endif
+        /* Check to see if there is more room available after the maximum
+         * scanline for textures.
+         */
+#if 0
+        if ( (int)psav->FbMapSize - maxlines * widthBytes - bufferSize * 2
+             > pSAVAGEDRIServer->textureSize ) {
+            pSAVAGEDRIServer->textureSize = (psav->FbMapSize -
+                                             maxlines * widthBytes -
+                                             bufferSize * 2);
+        }
+#endif
+        /* Set a minimum usable local texture heap size.  This will fit
+         * two 256x256x32bpp textures.
+         */
+        if ( pSAVAGEDRIServer->textureSize < 512 * 1024 ) {
+            pSAVAGEDRIServer->textureOffset = 0;
+            pSAVAGEDRIServer->textureSize = 0;
+        }
+
+        xf86DrvMsg( pScrn->scrnIndex, X_INFO,
+                    "textureSize:0x%08lx \n",
+                    pSAVAGEDRIServer->textureSize);
+
+        /* Reserve space for textures */
+        /*       if (pSAVAGEDRIServer->textureSize)*/
+        pSAVAGEDRIServer->textureOffset = (psav->videoRambytes -
+                                           4096 - /* hw cursor*/
+                                           psav->cobSize - /*COB*/
+                                           pSAVAGEDRIServer->textureSize) & ~SAVAGE_BUFFER_ALIGN;
+
+        xf86DrvMsg( pScrn->scrnIndex, X_INFO,
+                    "textureOffset:0x%08lx \n",
+                    pSAVAGEDRIServer->textureOffset);
+
+        /* Reserve space for the shared depth buffer */
+        /*pSAVAGEDRIServer->depthOffset = (pSAVAGEDRIServer->textureOffset -
+          tiledBufferSize_Z + SAVAGE_BUFFER_ALIGN) &  ~SAVAGE_BUFFER_ALIGN;
+        */
+        pSAVAGEDRIServer->depthOffset = (pSAVAGEDRIServer->textureOffset -
+                                         tiledBufferSize) & ~SAVAGE_BUFFER_ALIGN;
+        /*pSAVAGEDRIServer->depthPitch = tiledwidthBytes_Z;*/
+        pSAVAGEDRIServer->depthPitch = tiledwidthBytes;
+
+        xf86DrvMsg( pScrn->scrnIndex, X_INFO,
+                    "depthOffset:0x%08lx,depthPitch:%d\n",
+                    pSAVAGEDRIServer->depthOffset,pSAVAGEDRIServer->depthPitch);
+
+        /* Reserve space for the shared back buffer */
+        pSAVAGEDRIServer->backOffset = (pSAVAGEDRIServer->depthOffset -
+                                        tiledBufferSize ) & ~SAVAGE_BUFFER_ALIGN;
+
+        pSAVAGEDRIServer->backPitch = tiledwidthBytes;
+
+        xf86DrvMsg( pScrn->scrnIndex, X_INFO,
+                    "backOffset:0x%08lx,backPitch:%d\n",
+                    pSAVAGEDRIServer->backOffset,pSAVAGEDRIServer->backPitch);
+
+        /*scanlines = pSAVAGEDRIServer->backOffset / widthBytes - 1;*/
+        /*if ( scanlines > maxlines ) scanlines = maxlines;*/
+        /* CR47983, XvMC do not work on system with frame buffer less than 32MB.
+         * VBE reports frame buffer size a little less than 16MB, this makes the condition
+         *   truns out FALSE.
+         * Now just reduce the level to 14.5MB, things should be OK, while the hwmc frame buffer layout
+         *    caculation need more understanding and should be fixed.
+         */
+        /*if total memory is less than 16M, there is no HWMC support */
+        if(psav->videoRambytes < /*16*/(14*1024+512)*1024L)
+        {
+            psav->hwmcOffset = 0;
+            psav->hwmcSize = 0;
+        }
+        else
+        {
+            psav->hwmcSize = (10*1024+512)*1024;  /* HWMC needs 10MB FB */
+            psav->hwmcOffset = (psav->videoRambytes - 0x2000 - psav->hwmcSize) & 
+                ~SAVAGE_BUFFER_ALIGN; 
+            if (psav->hwmcOffset < bufferSize) {
+                /* If hwmc buffer will lay in on-screen buffer. */
+                psav->hwmcSize = 0;
+                psav->hwmcOffset = 0;
+            }
+        }
+
+        /* CR48438: Title: "Lots of garbage appear on the background when 
+         *  drag the DVD player XINE window at 1024x768 or higher mode."
+         * hwmc used xserver's memory, now xserver will get less memory.
+         * Both 3D and hwmc's memory usage are considered now.
+         */  
+        if (pSAVAGEDRIServer->backOffset < psav->hwmcOffset )
+            psav->cyMemory = pSAVAGEDRIServer->backOffset / widthBytes - 1;
+        else
+            psav->cyMemory = psav->hwmcOffset / widthBytes -1;
+            psav->cyMemory = pSAVAGEDRIServer->backOffset / widthBytes - 1;
+        if (psav->cyMemory > 0x7FFF) {
+            psav->cyMemory = 0x7FFF;
+        }
+
+        MemBox.x1 = 0;
+        MemBox.y1 = 0;
+        MemBox.x2 = psav->cxMemory;
+        MemBox.y2 = psav->cyMemory;
+        
+        if (!xf86InitFBManager(pScreen, &MemBox)) {
+            xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+                       "Memory manager initialization to (%d,%d) (%d,%d) failed\n",
+                       MemBox.x1, MemBox.y1, MemBox.x2, MemBox.y2 );
+            return FALSE;
+        } else {
+            int tmp,width, height;
+            
+            xf86DrvMsg( pScrn->scrnIndex, X_INFO,
+                        "Memory manager initialized to (%d,%d) (%d,%d)\n",
+                        MemBox.x1, MemBox.y1, MemBox.x2, MemBox.y2 );
+            /*
+             * because the alignment requirement,the on-screen need more memory
+             * than (0,0,virtualX,virtualY), but xf86InitFBManager only subtract
+             * (pScrn->virtualX * pScrn->virtualY from (0,0,cxMemory,cyMemory),so
+             * here,we should reserver some memory for on-screen
+             */
+            tmp = ((psav->cxMemory * pScrn->virtualY - pScrn->virtualX * pScrn->virtualY)
+                   + psav->cxMemory -1) / (psav->cxMemory);
+            if (tmp)
+                xf86AllocateOffscreenArea(pScreen, psav->cxMemory,tmp, 0, NULL, NULL, NULL);
+            
+            if (xf86QueryLargestOffscreenArea(pScreen, &width,
+                                              &height, 0, 0, 0 ) ) {
+                xf86DrvMsg( pScrn->scrnIndex, X_INFO,
+                            "Largest offscreen area available: %d x %d\n",
+                            width, height );
+            }
+        }
+        psav->reserved = 0;
+
+        if(tiledBufferSize > bufferSize)
+        {
+            psav->reserved = xf86AllocateOffscreenLinear(pScreen,
+                                                         (tiledBufferSize - bufferSize),1,0,0,0);
+
+        }
+        if(psav->reserved)
+            xf86DrvMsg( pScrn->scrnIndex, X_INFO,
+                        "Reserved for tiled front buffer at offset 0x%08lx ,size:0x%08lx\n",
+                        psav->reserved->offset, psav->reserved->size);
+
+        xf86DrvMsg( pScrn->scrnIndex, X_INFO,
+                    "Reserved back buffer at offset 0x%x\n",
+                    pSAVAGEDRIServer->backOffset );
+        xf86DrvMsg( pScrn->scrnIndex, X_INFO,
+                    "Reserved depth buffer at offset 0x%x\n",
+                    pSAVAGEDRIServer->depthOffset );
+        xf86DrvMsg( pScrn->scrnIndex, X_INFO,
+                    "Reserved %d kb for textures at offset 0x%x\n",
+                    pSAVAGEDRIServer->textureSize/1024,
+                    pSAVAGEDRIServer->textureOffset );
+    }
+    else
+#endif
+    {
+        int tmp;
+
+        /*
+         * why this code? because BoxRec members are  short int
+         * if cyMemory is bigger than 0x7fff,then it will overflow
+         */
+        if (psav->cyMemory > 0x7FFF) {
+            psav->cyMemory = 0x7FFF;
+        }
+            
+        AvailFBArea.x1 = 0;
+        AvailFBArea.y1 = 0;
+        AvailFBArea.x2 = psav->cxMemory;
+        AvailFBArea.y2 = psav->cyMemory;
+        xf86InitFBManager(pScreen, &AvailFBArea);
+        /*
+         * because the alignment requirement,the on-screen need more memory
+         * than (0,0,virtualX,virtualY), but xf86InitFBManager only subtract
+         * (pScrn->virtualX * pScrn->virtualY from (0,0,cxMemory,cyMemory),so
+         * here,we should reserver some memory for on-screen
+         */
+        tmp = ((psav->cxMemory * pScrn->virtualY - pScrn->virtualX * pScrn->virtualY)
+               + psav->cxMemory -1) / (psav->cxMemory);
+        if (tmp)
+            xf86AllocateOffscreenArea(pScreen, psav->cxMemory,tmp, 0, NULL, NULL, NULL);
+        
+        xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+                   "Using %d lines for offscreen memory.\n",
+                   psav->cyMemory - pScrn->virtualY );
+    }
 
     return XAAInit(pScreen, xaaptr);
 }

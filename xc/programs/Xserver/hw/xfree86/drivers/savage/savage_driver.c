@@ -2434,11 +2434,15 @@ static Bool SavageScreenInit(int scrnIndex, ScreenPtr pScreen,
 	return FALSE;
 
 #ifdef XF86DRI
+#if 0
     if (psav->Chipset == S3_PROSAVAGE) {
+#endif
         /* Setup DRI after visuals have been established */
         psav->directRenderingEnabled = SAVAGEDRIScreenInit(pScreen);
+#if 0
     } else
         psav->directRenderingEnabled = FALSE;
+#endif
     
     if(psav->directRenderingEnabled) {
         xf86DrvMsg(pScrn->scrnIndex,X_CONFIG,"DRI is enabled\n");
