@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon_video.c,v 1.12 2001/07/19 02:22:50 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon_video.c,v 1.17 2002/09/18 18:14:59 martin Exp $ */
 
 #include "radeon.h"
 #include "radeon_reg.h"
@@ -384,7 +384,7 @@ RADEONResetVideo(ScrnInfoPtr pScrn)
     RADEONPortPrivPtr pPriv = info->adaptor->pPortPrivates[0].ptr;
 
 
-    RADEONWaitForIdleMMIO(pScrn);
+    info->accel->Sync(pScrn);
     OUTREG(RADEON_OV0_SCALE_CNTL, 0x80000000);
     OUTREG(RADEON_OV0_AUTO_FLIP_CNTL, 0);   /* maybe */
     OUTREG(RADEON_OV0_EXCLUSIVE_HORZ, 0);
@@ -1016,7 +1016,7 @@ RADEONDisplayVideo(
 
     RADEONWaitForFifo(pScrn, 2);
     OUTREG(RADEON_OV0_REG_LOAD_CNTL, 1);
-    RADEONWaitForIdleMMIO(pScrn);
+    info->accel->Sync(pScrn);
     while(!(INREG(RADEON_OV0_REG_LOAD_CNTL) & (1 << 3)));
 
     RADEONWaitForFifo(pScrn, 14);
