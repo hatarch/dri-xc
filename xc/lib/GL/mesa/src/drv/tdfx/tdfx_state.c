@@ -265,7 +265,6 @@ static void tdfxDDBlendFuncSeparate( GLcontext *ctx,
 static void tdfxUpdateZMode( GLcontext *ctx )
 {
    tdfxContextPtr fxMesa = TDFX_CONTEXT( ctx );
-   GrDepthBufferMode_t mode;
    GrCmpFnc_t func;
    FxI32 bias;
    FxBool mask;
@@ -301,8 +300,6 @@ static void tdfxUpdateZMode( GLcontext *ctx )
 	 break;
       }
 
-      mode = GR_DEPTHBUFFER_ZBUFFER;
-
       if ( ctx->Depth.Mask ) {
          mask = FXTRUE;
       }
@@ -312,15 +309,10 @@ static void tdfxUpdateZMode( GLcontext *ctx )
    }
    else {
       /* depth testing disabled */
-      mode = GR_DEPTHBUFFER_ZBUFFER;
       func = GR_CMP_ALWAYS;  /* fragments always pass */
       mask = FXFALSE;        /* zbuffer is not touched */
    }
 
-   if ( fxMesa->Depth.Mode != mode ) {
-      fxMesa->Depth.Mode = mode;
-      fxMesa->dirty |= TDFX_UPLOAD_DEPTH_MODE;
-   }
    if ( fxMesa->Depth.Bias != bias ) {
       fxMesa->Depth.Bias = bias;
       fxMesa->dirty |= TDFX_UPLOAD_DEPTH_BIAS;

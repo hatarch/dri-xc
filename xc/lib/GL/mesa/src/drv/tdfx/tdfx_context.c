@@ -366,6 +366,11 @@ GLboolean tdfxInitContext( __DRIdrawablePrivate *driDrawPriv,
 
    LOCK_HARDWARE( fxMesa );
 
+   if ( fxMesa->glVis->DepthBits > 0 ) {
+      grDepthBufferMode(GR_DEPTHBUFFER_ZBUFFER);
+   } else {
+      grDepthBufferMode(GR_DEPTHBUFFER_DISABLE);
+   }
 
    grGet( GR_ZDEPTH_MIN_MAX, 2 * sizeof(FxI32), result );
    fxMesa->Depth.Clear = result[0];
