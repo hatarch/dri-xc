@@ -168,7 +168,7 @@ mgaSetTexImages( mgaContextPtr mmesa,
     */
 
    t->setup.texctl |= TMC_tpitchlin_enable;
-   t->setup.texctl |= (baseImage->Width & (2048 - 1)) << TMC_tpitchext_SHIFT;
+   t->setup.texctl |= (width & (2048 - 1)) << TMC_tpitchext_SHIFT;
 
 
    /* G400 specifies the number of mip levels in a strange way.  Since there
