@@ -704,6 +704,10 @@ void tdfxEmitHwStateLocked( tdfxContextPtr fxMesa )
       fxMesa->dirty &= ~TDFX_UPLOAD_DEPTH_MASK;
    }
 
+   if ( fxMesa->dirty & TDFX_UPLOAD_DITHER) {
+      grDitherMode( fxMesa->Color.Dither );
+   }
+
    if ( fxMesa->dirty & TDFX_UPLOAD_FOG_MODE ) {
       grFogMode( fxMesa->Fog.Mode );
       fxMesa->dirty &= ~TDFX_UPLOAD_FOG_MODE;
