@@ -24,7 +24,7 @@
  *
  *
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3/s3_Trio64DAC.c,v 1.5 2003/02/17 16:45:24 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3/s3_Trio64DAC.c,v 1.6 2003/07/04 16:24:28 eich Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -324,9 +324,13 @@ void S3Trio64DAC_Init(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	if (pS3->Chipset == PCI_CHIP_AURORA64VP)
 		S3TrioSetClock(pScrn, mode->Clock, 2, 1, 1, 63, 0, 3, 2,
 			       135000, 270000);
+	else if (pS3->Chipset == PCI_CHIP_TRIO64V2_DXGX)
+		S3TrioSetClock(pScrn, mode->Clock, 2, 1, 1, 31, 0, 3, 2,
+			       170000, 270000);
 	else
 		S3TrioSetClock(pScrn, mode->Clock, 2, 1, 1, 31, 0, 3, 2,
 			       135000, 270000);
+
 
 	outb(0x3c4, 1);
 	blank = inb(0x3c5);
@@ -347,6 +351,11 @@ void S3Trio64DAC_Init(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	sr18 = inb(0x3c5) & ~0x80;
 	outb(pS3->vgaCRIndex, 0x33);
 	cr33 = inb(pS3->vgaCRReg) & ~0x28;
+
+	if (pS3->Chipset == PCI_CHIP_TRIO64V2_DXGX)
+	{
+	  cr33 |= 0x20;
+	}
 
 	/* ! pixmux */
 	switch (pScrn->depth) {

@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tseng/tseng_driver.c,v 1.91 2002/07/24 01:47:34 tsi Exp $ 
+ * $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tseng/tseng_driver.c,v 1.94 2003/08/29 21:07:57 tsi Exp $ 
  *
  * Copyright 1990,91 by Thomas Roell, Dinkelscherben, Germany.
  *
@@ -49,10 +49,8 @@
 #include "xf86Resources.h"
 #include "xf86int10.h"
 
-#ifdef XvExtension
 #include "xf86xv.h"
 #include "Xv.h"
-#endif
 
 /*** Chip-specific includes ***/
 
@@ -245,11 +243,13 @@ static const char *vgaHWSymbols[] = {
   NULL
 };
 
+#ifdef XFree86LOADER
 static const char* miscfbSymbols[] = {
   "xf1bppScreenInit",
   "xf4bppScreenInit",
   NULL
 };
+#endif
 
 static const char* fbSymbols[] = {
   "fbPictureInit",
@@ -786,7 +786,7 @@ ET4000DetailedProbe(t_tseng_type * chiptype, t_w32_revid * rev)
  *      determine bus interface type
  *      (also determines Lin Mem address mask, because that depends on bustype)
  *
- * We don't need to bother with PCI busses here: TsengPreInitPCI() took care
+ * We don't need to bother with PCI buses here: TsengPreInitPCI() took care
  * of that. This code isn't called if it's a PCI bus anyway.
  */
 
@@ -883,7 +883,7 @@ TsengFindNonPciBusType(ScrnInfoPtr pScrn)
     }
 }
 
-/* The TsengPreInit() part for non-PCI busses */
+/* The TsengPreInit() part for non-PCI buses */
 static Bool
 TsengPreInitNoPCI(ScrnInfoPtr pScrn)
 {
