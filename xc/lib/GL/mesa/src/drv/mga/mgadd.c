@@ -47,7 +47,7 @@
 #include "X86/common_x86_asm.h"
 #endif
 
-#define MGA_DATE	"20020221"
+#define MGA_DATE	"20021010"
 
 
 /***************************************
