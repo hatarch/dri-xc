@@ -240,9 +240,49 @@ static void TAG(render_tri_strip_verts)( GLcontext *ctx,
 {
    LOCAL_VARS;
 
-   if (start+2 >= count) 
-      return;
-   
+#if 0
+   {   
+      int dmasz = GET_SUBSEQUENT_VB_MAX_ELTS();
+      int currentsz;
+      int parity = 0;
+      GLuint j, nr;
+
+      ELT_INIT( GL_TRIANGLES, HW_TRIANGLES );
+
+      if (flags & PRIM_PARITY)
+	 parity = 1;
+
+      /* Emit even number of tris in each full buffer.
+       */
+      dmasz = dmasz/3;
+      dmasz -= dmasz & 1;
+      currentsz = GET_CURRENT_VB_MAX_ELTS();
+      currentsz = currentsz/3;
+      currentsz -= currentsz & 1;
+
+      if (currentsz < 4)
+	 currentsz = dmasz;
+
+
+      for (j = start; j + 2 < count; j += nr - 1 ) {
+	 GLint i;
+	 ELTS_VARS;
+	 nr = MIN2( currentsz, count - j );
+	    
+	 ALLOC_ELTS_NEW_PRIMITIVE( (nr-2)*3 );
+	    
+	 for ( i = j ; i+2 < j+nr ; i++, parity^=1 ) {
+	    EMIT_ELT( 0, (i+0+parity) );
+	    EMIT_ELT( 1, (i+1-parity) );
+	    EMIT_ELT( 2, (i+2) );
+	    INCR_ELTS( 3 );
+	 }
+
+	 NEW_PRIMITIVE();
+	 currentsz = dmasz;
+      }
+   }
+#else
    if ((flags & PRIM_PARITY) == 0)  
       EMIT_PRIM( ctx, GL_TRIANGLE_STRIP, HW_TRIANGLE_STRIP_0, start, count );
    else if (HAVE_TRI_STRIP_1)
@@ -251,22 +291,23 @@ static void TAG(render_tri_strip_verts)( GLcontext *ctx,
       /* Emit the first triangle with elts, then the rest as a regular strip.
        * TODO:  Make this unlikely in t_imm_api.c
        */
-      LOCAL_VARS;
       ELTS_VARS;
-
       ELT_INIT( GL_TRIANGLES, HW_TRIANGLES );
       ALLOC_ELTS_NEW_PRIMITIVE( 3 );
-      EMIT_TWO_ELTS( 0, (start+1), (start+0) );
-      EMIT_TWO_ELTS( 2, (start+2), (start+0) );
+      EMIT_ELT( 0, (start+1) );
+      EMIT_ELT( 1, (start+0) );
+      EMIT_ELT( 2, (start+2) );
       INCR_ELTS( 3 );
       NEW_PRIMITIVE();
 
-      if (start + 3 >= count)
+      start++;
+      if (start + 2 >= count)
 	 return;
 
-      EMIT_PRIM( ctx, GL_TRIANGLE_STRIP, HW_TRIANGLE_STRIP_0, start+1, 
-		 count-1 );
+      EMIT_PRIM( ctx, GL_TRIANGLE_STRIP, HW_TRIANGLE_STRIP_0, start, 
+		 count );
    }
+#endif
 }
 
 static void TAG(render_tri_fan_verts)( GLcontext *ctx,
