@@ -32,8 +32,8 @@
  *
  */
 
-#ifndef DMXLOG_H
-#define DMXLOG_H
+#ifndef _DMXLOG_H_
+#define _DMXLOG_H_
 
 /* Logging levels -- output is tunable with dmxSetLogLevel. */
 typedef enum {
@@ -48,6 +48,9 @@ typedef enum {
 extern dmxLogLevel dmxSetLogLevel(dmxLogLevel newLevel);
 extern dmxLogLevel dmxGetLogLevel(void);
 extern void dmxLog(dmxLogLevel logLevel, const char *format, ...);
+extern const char *dmxEventName(int type);
+
+#ifndef DMX_LOG_STANDALONE
 extern void dmxLogOutput(DMXScreenInfo *dmxScreen, const char *format, ...);
 extern void dmxLogOutputWarning(DMXScreenInfo *dmxScreen, const char *format,
                                 ...);
@@ -57,6 +60,6 @@ extern void dmxLogVisual(DMXScreenInfo *dmxScreen, XVisualInfo *vi,
                          int defaultVisual);
 extern void dmxLogAdditional(DMXScreenInfo *dmxScreen,
                              const char *format, ...);
-extern const char *dmxEventName(int type);
+#endif
 
-#endif /* DMXLOG_H */
+#endif

@@ -66,6 +66,28 @@ void dmxCloseLogFile(void)
 }
 #endif
 
+#ifdef DMX_LOG_STANDALONE
+void ErrorF(const char *format, ...)
+{
+    va_list args;
+
+    va_start(args, format);
+    vfprintf(stderr, format, args);
+    va_end(args);
+}
+
+void VFatalError(const char *format, va_list args)
+{
+    vfprintf(stderr, format, args);
+    exit(1);
+}
+
+void VErrorF(const char *format, va_list args)
+{
+    vfprintf(stderr, format, args);
+}
+#endif
+
 static void dmxHeader(dmxLogLevel logLevel, DMXInputInfo *dmxInput,
                       DMXScreenInfo *dmxScreen)
 {
@@ -115,6 +137,7 @@ void dmxLog(dmxLogLevel logLevel, const char *format, ...)
     va_end(args);
 }
 
+#ifndef DMX_LOG_STANDALONE
 void dmxLogOutput(DMXScreenInfo *dmxScreen, const char *format, ...)
 {
     va_list args;
@@ -190,6 +213,7 @@ void dmxLogVisual(DMXScreenInfo *dmxScreen, XVisualInfo *vi, int defaultVisual)
                defaultVisual ? " *" : "");
     }
 }
+#endif
 
 const char *dmxEventName(int type)
 {
