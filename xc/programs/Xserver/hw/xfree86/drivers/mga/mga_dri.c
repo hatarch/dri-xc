@@ -725,11 +725,13 @@ void mgaGetQuiescence( ScrnInfoPtr pScrn )
 
       MgaLockUpdate(pScrn, (DRM_LOCK_QUIESCENT | DRM_LOCK_FLUSH));	
 
-      WAITFIFO(12);
+      WAITFIFO(11);
       OUTREG(MGAREG_MACCESS, pMga->MAccess);
       OUTREG(MGAREG_PITCH, pLayout->displayWidth);
-      OUTREG(MGAREG_YDSTORG, pMga->YDstOrg);
+      pMga->PlaneMask = ~0;
       OUTREG(MGAREG_PLNWT, pMga->PlaneMask);
+      pMga->BgColor = 0;
+      pMga->FgColor = 0;
       OUTREG(MGAREG_BCOL, pMga->BgColor);
       OUTREG(MGAREG_FCOL, pMga->FgColor);
       pMga->SrcOrg = 0;
