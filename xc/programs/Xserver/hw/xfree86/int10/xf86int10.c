@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/int10/xf86int10.c,v 1.9 2002/01/25 21:56:16 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/int10/xf86int10.c,v 1.10 2002/11/25 14:05:01 eich Exp $ */
 /*
  *                   XFree86 int10 module
  *   execute BIOS int 10h calls in x86 real mode environment
@@ -754,7 +754,7 @@ int1A_handler(xf86Int10InfoPtr pInt)
 static PCITAG
 findPci(xf86Int10InfoPtr pInt, unsigned short bx)
 {
-    int bus = ((pInt->Tag >> 16) & 0x00FF00) | ((bx >> 8) & 0x00FF);
+    int bus = ((pInt->Tag >> 16) & ~0x00FF) | ((bx >> 8) & 0x00FF);
     int dev = (bx >> 3) & 0x1F;
     int func = bx & 0x7;
     if (xf86IsPciDevPresent(bus, dev, func))

@@ -1,4 +1,3 @@
-$Id$
 
 
 Mesa Version History
@@ -899,7 +898,7 @@ Mesa Version History
 	- fixed 3DNow! code to not read past end of arrays (Andrew Lewycky)
 
 
-4.0.1  December 17, 2001
+4.0.1 December 17, 2001
     New:
 	- better sub-pixel sample positions for AA triangles (Ray Tice)
 	- slightly faster blending for (GL_ZERO, GL_ONE) and (GL_ONE, GL_ZERO)
@@ -1080,4 +1079,17 @@ Mesa Version History
 	- fixed one-bit error in point/line fragment Z calculation
 	- fixed potential segfault in fakeglx code
 	- fixed color overflow problem in DOT3 texture env mode
+
+
+5.1  Month day, 2003
+    New:
+	- GL_ATI_texture_env_combine3 extension (Ian Romanick)
+	- GL_SGI_texture_color_table extension (Eric Plante)
+	- new X86 feature detection code (Petr Sebor)
+    Bug fixes:
+	- really enable OpenGL 1.4 features in DOS driver.
+	- glAreProgramsResidentNV was slightly incorrect
+	- fixed issues in glDrawPixels and glCopyPixels for very wide images
+    Changes:
+	- dropped API trace feature (src/Trace/)
 

@@ -35,7 +35,6 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "glheader.h"
 #include "imports.h"
 #include "api_arrayelt.h"
-#include "mmath.h"
 #include "enums.h"
 #include "colormac.h"
 

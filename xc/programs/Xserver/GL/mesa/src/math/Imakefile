@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/programs/Xserver/GL/mesa/src/math/Imakefile,v 1.7 2002/10/30 17:58:55 alanh Exp $
+XCOMM $XFree86: xc/programs/Xserver/GL/mesa/src/math/Imakefile,v 1.8 2002/11/22 22:56:01 tsi Exp $
 
 #if DoLoadableServer
 #if !BuildModuleInSubdir
@@ -14,7 +14,7 @@ SUBDIRS = module
 #define NeedAllMesaSrc
 #define NeedToLinkMesaSrc
 #define MesaMathBuildDir /**/
-#if !BuildModuleInSubdir || !defined(IHaveModules)
+#if !defined(IHaveModules) || !BuildModuleInSubdir
 #include "../../../../../../lib/GL/mesa/src/math/Imakefile.inc"
 #else
 #include "../../../../../../../lib/GL/mesa/src/math/Imakefile.inc"

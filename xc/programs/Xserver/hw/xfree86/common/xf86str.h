@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86str.h,v 1.87 2002/09/29 23:54:34 keithp Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86str.h,v 1.90 2002/11/25 14:04:56 eich Exp $ */
 
 /*
  * Copyright (c) 1997-2000 by The XFree86 Project, Inc.
@@ -246,6 +246,15 @@ typedef struct _ModuleInfoRec {
  * required for the public interface should be added to xf86str.h, with
  * function prototypes added to xf86.h.
  */
+
+/* Tolerate prior #include <linux/input.h> */
+#if defined(linux) && defined(_INPUT_H)
+#undef BUS_NONE
+#undef BUS_ISA
+#undef BUS_PCI
+#undef BUS_SBUS
+#undef BUS_last
+#endif
 
 typedef enum {
     BUS_NONE,
@@ -567,7 +576,11 @@ typedef struct _CurrAccRec {
 #define ResBus		0x010000
 #define ResOverlap	0x020000
 
-#define ResDomain	0xff000000ul
+#if defined(__alpha__) && defined(linux)
+# define ResDomain	0x1ff000000ul
+#else
+# define ResDomain	0xff000000ul
+#endif
 #define ResTypeMask	(ResPhysMask | ResDomain)	/* For conflict check */
 
 #define ResEnd		ResNone
@@ -608,7 +621,8 @@ typedef struct {
     memType b;
 } resRange, *resList;
 
-#define RANGE_TYPE(type, domain) (((domain) << 24) | ((type) & ~ResBus))
+#define RANGE_TYPE(type, domain) \
+               (((unsigned long)(domain) << 24) | ((type) & ~ResBus))
 #define RANGE(r,u,v,t) {\
                        (r).a = (u);\
                        (r).b = (v);\
@@ -999,5 +1013,17 @@ typedef struct {
 /* Values of xf86Info.mouseFlags */
 #define MF_CLEAR_DTR       1
 #define MF_CLEAR_RTS       2
+
+/* Action Events */
+typedef enum {
+    ACTION_TERMINATE		= 0,	/* Terminate Server */
+    ACTION_NEXT_MODE		= 10,	/* Switch to next video mode */
+    ACTION_PREV_MODE,
+    ACTION_DISABLEGRAB		= 20,	/* Cancel server/pointer/kbd grabs */
+    ACTION_CLOSECLIENT,			/* Kill client holding grab */
+    ACTION_SWITCHSCREEN		= 100,	/* VT switch */
+    ACTION_SWITCHSCREEN_NEXT,
+    ACTION_SWITCHSCREEN_PREV
+} ActionEvent;
 
 #endif /* _XF86STR_H */

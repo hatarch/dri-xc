@@ -86,6 +86,7 @@
 #define BuildXvMCLibrary YES
 #define BuildLibrariesForXServers NO
 #define BuildLibrariesForConfigTools NO
+#define BuildGLXLibrary YES
 #define BuildXIE NO
 #define BuildPexExt NO
 #define XprtServer NO

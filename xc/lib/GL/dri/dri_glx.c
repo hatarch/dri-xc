@@ -24,7 +24,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
-/* $XFree86: xc/lib/GL/dri/dri_glx.c,v 1.10 2001/08/27 17:40:57 dawes Exp $ */
+/* $XFree86: xc/lib/GL/dri/dri_glx.c,v 1.12 2003/02/06 12:42:10 alanh Exp $ */
 
 /*
  * Authors:
@@ -291,9 +291,12 @@ static Bool GetDriverName(Display *dpy, int scrNum, char **driverName)
 __DRIdriver *driGetDriver(Display *dpy, int scrNum)
 {
    char *driverName;
-
    if (GetDriverName(dpy, scrNum, &driverName)) {
-      return OpenDriver(driverName);
+      __DRIdriver *ret;
+      ret = OpenDriver(driverName);
+      if (driverName)
+     	 Xfree(driverName);
+      return ret;
    }
    return NULL;
 }

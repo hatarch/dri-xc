@@ -1,3 +1,4 @@
+/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
@@ -2644,7 +2645,6 @@ Fake_glXGetAGPOffsetMESA( const GLvoid *pointer )
    (void) pointer;
    return ~0;
 }
-
 
 
 extern struct _glxapi_table *_mesa_GetGLXDispatchTable(void);

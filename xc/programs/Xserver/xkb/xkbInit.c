@@ -24,11 +24,12 @@ OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION  WITH
 THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ********************************************************/
-/* $XFree86: xc/programs/Xserver/xkb/xkbInit.c,v 3.22 2002/04/04 14:05:57 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/xkb/xkbInit.c,v 3.26 2003/02/09 06:29:20 paulo Exp $ */
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <ctype.h>
+#include <unistd.h>
 #include <math.h>
 #define NEED_EVENTS 1
 #include <X11/X.h>
@@ -701,11 +702,18 @@ XkbRF_VarDefsRec	defs;
     rules= XkbGetRulesDflts(&defs);
     config= XkbDDXPreloadConfig(&rules,&defs,&cfgNames,dev);
 
+    /*
+     * The strings are duplicated because it is not guaranteed that
+     * they are allocated, or that they are allocated for every server
+     * generation. Eventually they will be freed at the end of this
+     * function.
+     */
     if (names->keymap) names->keymap = _XkbDupString(names->keymap);
     if (names->keycodes) names->keycodes = _XkbDupString(names->keycodes);
     if (names->types) names->types = _XkbDupString(names->types);
     if (names->compat) names->compat = _XkbDupString(names->compat);
     if (names->geometry) names->geometry = _XkbDupString(names->geometry);
+    if (names->symbols) names->geometry = _XkbDupString(names->symbols);
 
     if (defs.model && defs.layout && rules) {
 	XkbComponentNamesRec	rNames;
@@ -747,27 +755,27 @@ XkbRF_VarDefsRec	defs;
     }
     if (cfgNames.keymap){
 	if (names->keymap) _XkbFree(names->keymap);
-	names->keymap= _XkbDupString(cfgNames.keymap);
+	names->keymap= cfgNames.keymap;
     }
     if (cfgNames.keycodes){
 	if (names->keycodes) _XkbFree(names->keycodes);	
-	names->keycodes= _XkbDupString(cfgNames.keycodes);
+	names->keycodes= cfgNames.keycodes;
     }
     if (cfgNames.types) {
 	if (names->types) _XkbFree(names->types);	
-	names->types= _XkbDupString(cfgNames.types);
+	names->types= cfgNames.types;
     }
     if (cfgNames.compat) {
 	if (names->compat) _XkbFree(names->compat);	
-	names->compat= _XkbDupString(cfgNames.compat);
+	names->compat= cfgNames.compat;
     }
     if (cfgNames.symbols){
 	if (names->symbols) _XkbFree(names->symbols);	
-	names->symbols= _XkbDupString(cfgNames.symbols);
+	names->symbols= cfgNames.symbols;
     }
     if (cfgNames.geometry) {
 	if (names->geometry) _XkbFree(names->geometry);
-	names->geometry= _XkbDupString(cfgNames.geometry);
+	names->geometry= cfgNames.geometry;
     }
 
     if (names->keymap) {
@@ -983,6 +991,28 @@ XkbProcessArguments(argc,argv,i)
     else if (strcmp(argv[i],"+kb")==0) {
 	noXkbExtension= False;
 	return 1;
+    }
+    else if (strncmp(argv[i], "-xkbdir", 7) == 0) {
+	if(++i < argc) {
+#if !defined(WIN32) && !defined(__UNIXOS2__) && !defined(__CYGWIN__)
+	    if (getuid() != geteuid()) {
+		ErrorF("-xkbdir is not available for setuid X servers\n");
+		return -1;
+	    } else
+#endif
+	    {
+		if (strlen(argv[i]) < PATH_MAX) {
+		    XkbBaseDirectory= argv[i];
+		    return 2;
+	        } else {
+		    ErrorF("-xkbdir pathname too long\n");
+		    return -1;
+		}
+	    }
+	}
+	else {
+	    return -1;
+	}
     }
     else if (strncmp(argv[i], "-xkbmap", 7) == 0) {
 	if(++i < argc) {

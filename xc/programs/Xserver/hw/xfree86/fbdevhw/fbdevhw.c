@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/fbdevhw/fbdevhw.c,v 1.29 2002/05/07 23:05:35 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/fbdevhw/fbdevhw.c,v 1.30 2002/11/25 14:05:00 eich Exp $ */
 
 /* all driver need this */
 #include "xf86.h"
@@ -792,7 +792,7 @@ fbdevHWAdjustFrame(int scrnIndex, int x, int y, int flags)
 	fPtr->var.xoffset = x;
 	fPtr->var.yoffset = y;
 	if (-1 == ioctl(fPtr->fd,FBIOPAN_DISPLAY,(void*)&fPtr->var))
-		xf86DrvMsg(scrnIndex, X_ERROR,
+		xf86DrvMsgVerb(scrnIndex,5, X_WARNING,
 			   "FBIOPAN_DISPLAY: %s\n", strerror(errno));
 }
 

@@ -38,13 +38,13 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "colormac.h"
 #include "enums.h"
 #include "imports.h"
-#include "mmath.h"
 #include "macros.h"
 
 #include "swrast_setup/swrast_setup.h"
 #include "math/m_translate.h"
 #include "tnl/tnl.h"
 #include "tnl/t_context.h"
+#include "tnl/t_imm_exec.h"
 #include "tnl/t_pipeline.h"
 
 #include "radeon_context.h"
@@ -690,14 +690,14 @@ static GLboolean radeon_run_render( GLcontext *ctx,
       return GL_TRUE;
    }
 		
+   tnl->Driver.Render.Start( ctx );
+
    if (VB->Elts) {
       tab = TAG(render_tab_elts);
       if (!rmesa->swtcl.indexed_verts.buf)
 	 if (!TAG(emit_elt_verts)(ctx, 0, VB->Count))
 	    return GL_TRUE;	/* too many vertices */
    }
-
-   tnl->Driver.Render.Start( ctx );
 
    for (i = 0 ; !(flags & PRIM_LAST) ; i += length)
    {
@@ -1135,6 +1135,14 @@ void radeonFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
    }
 }
 
+
+void radeonFlushVertices( GLcontext *ctx, GLuint flags )
+{
+   _tnl_flush_vertices( ctx, flags );
+
+   if (flags & FLUSH_STORED_VERTICES) 
+      RADEON_FIREVERTICES( RADEON_CONTEXT( ctx ) );
+}
 
 /**********************************************************************/
 /*                            Initialization.                         */

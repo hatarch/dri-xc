@@ -1,9 +1,10 @@
+/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
- * Version:  4.1
+ * Version:  5.0.1
  *
- * Copyright (C) 1999-2002  Brian Paul   All Rights Reserved.
+ * Copyright (C) 1999-2003  Brian Paul   All Rights Reserved.
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
@@ -48,7 +49,7 @@ _mesa_get_compressed_formats( GLcontext *ctx, GLint *formats )
             formats[n++] = GL_COMPRESSED_RGBA_FXT1_3DFX;
          }
          else {
-            n += 4;
+            n += 2;
          }
       }
    }

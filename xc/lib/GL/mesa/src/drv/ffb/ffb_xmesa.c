@@ -31,7 +31,6 @@
 #include "context.h"
 #include "matrix.h"
 #include "simple_list.h"
-#include "mmath.h"
 #include "imports.h"
 
 #include "swrast/swrast.h"

@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/programs/Xserver/render/picturestr.h,v 1.19 2002/09/29 23:39:45 keithp Exp $
+ * $XFree86: xc/programs/Xserver/render/picturestr.h,v 1.22 2002/11/23 02:38:15 keithp Exp $
  *
  * Copyright © 2000 SuSE, Inc.
  *
@@ -37,15 +37,21 @@ typedef struct _DirectFormat {
     CARD16	    alpha, alphaMask;
 } DirectFormatRec;
 
+typedef struct _IndexFormat {
+    VisualPtr	    pVisual;
+    ColormapPtr	    pColormap;
+    int		    nvalues;
+    xIndexValue	    *pValues;
+    void	    *devPrivate;
+} IndexFormatRec;
+
 typedef struct _PictFormat {
     CARD32	    id;
     CARD32	    format;	    /* except bpp */
     unsigned char   type;
     unsigned char   depth;
     DirectFormatRec direct;
-    void	    *indexed;	    /* opaque indexed conversion data */
-    VisualPtr	    pVisual;	    /* for indexed formats */
-    ColormapPtr	    pColormap;
+    IndexFormatRec  index;
 } PictFormatRec;
 
 typedef struct _PictVector {
@@ -79,14 +85,8 @@ typedef struct _Picture {
 
     DDXPointRec	    clipOrigin;
     pointer	    clientClip;
-    
-    PictTransform   *transform;
 
     Atom	    dither;
-
-    int		    filter;
-    xFixed	    *filter_params;
-    int		    filter_nparams;
 
     unsigned long   stateChanges;
     unsigned long   serialNumber;
@@ -94,6 +94,12 @@ typedef struct _Picture {
     RegionPtr	    pCompositeClip;
     
     DevUnion	    *devPrivates;
+    
+    PictTransform   *transform;
+
+    int		    filter;
+    xFixed	    *filter_params;
+    int		    filter_nparams;
 } PictureRec;
 
 typedef struct {
@@ -227,20 +233,11 @@ typedef struct _PictureScreen {
     PictFormatPtr		formats;
     PictFormatPtr		fallback;
     int				nformats;
-    int				subpixel;
     
-    PictFilterPtr		filters;
-    int				nfilters;
-    PictFilterAliasPtr		filterAliases;
-    int				nfilterAliases;
-
     CreatePictureProcPtr	CreatePicture;
     DestroyPictureProcPtr	DestroyPicture;
     ChangePictureClipProcPtr	ChangePictureClip;
     DestroyPictureClipProcPtr	DestroyPictureClip;
-    ChangePictureTransformProcPtr   ChangePictureTransform;
-    ChangePictureFilterProcPtr	ChangePictureFilter;
-    DestroyPictureFilterProcPtr	DestroyPictureFilter;
     
     ChangePictureProcPtr	ChangePicture;
     ValidatePictureProcPtr	ValidatePicture;
@@ -248,13 +245,7 @@ typedef struct _PictureScreen {
     CompositeProcPtr		Composite;
     GlyphsProcPtr		Glyphs;
     CompositeRectsProcPtr	CompositeRects;
-    TrapezoidsProcPtr		Trapezoids;
-    TrianglesProcPtr		Triangles;
-    TriStripProcPtr		TriStrip;
-    TriFanProcPtr		TriFan;
 
-    RasterizeTrapezoidProcPtr	RasterizeTrapezoid;
-    
     DestroyWindowProcPtr	DestroyWindow;
     CloseScreenProcPtr		CloseScreen;
 
@@ -264,6 +255,23 @@ typedef struct _PictureScreen {
     CloseIndexedProcPtr		CloseIndexed;
     UpdateIndexedProcPtr	UpdateIndexed;
 
+    int				subpixel;
+    
+    PictFilterPtr		filters;
+    int				nfilters;
+    PictFilterAliasPtr		filterAliases;
+    int				nfilterAliases;
+
+    ChangePictureTransformProcPtr   ChangePictureTransform;
+    ChangePictureFilterProcPtr	ChangePictureFilter;
+    DestroyPictureFilterProcPtr	DestroyPictureFilter;
+    
+    TrapezoidsProcPtr		Trapezoids;
+    TrianglesProcPtr		Triangles;
+    TriStripProcPtr		TriStrip;
+    TriFanProcPtr		TriFan;
+
+    RasterizeTrapezoidProcPtr	RasterizeTrapezoid;
 } PictureScreenRec, *PictureScreenPtr;
 
 extern int		PictureScreenPrivateIndex;
@@ -478,6 +486,12 @@ PictureTransformPoint (PictTransformPtr transform,
 		       PictVectorPtr	vector);
 
 void RenderExtensionInit (void);
+
+Bool
+AnimCurInit (ScreenPtr pScreen);
+
+int
+AnimCursorCreate (CursorPtr *cursors, CARD32 *deltas, int ncursor, CursorPtr *ppCursor);
 
 #ifdef PANORAMIX
 void PanoramiXRenderInit (void);

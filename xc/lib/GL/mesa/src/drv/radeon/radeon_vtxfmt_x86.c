@@ -34,7 +34,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "glheader.h"
 #include "imports.h"
-#include "mmath.h" 
 #include "simple_list.h" 
 #include "radeon_vtxfmt.h"
 

@@ -35,6 +35,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "glheader.h"
 #include "imports.h"
 #include "swrast/swrast.h"
+#include "colormac.h"
 
 #include "r200_context.h"
 #include "r200_ioctl.h"

@@ -1,6 +1,7 @@
 #include "glheader.h"
 #include "macros.h"
 #include "mtypes.h"
+#include "colormac.h"
 
 #include "i810screen.h"
 #include "i810_dri.h"

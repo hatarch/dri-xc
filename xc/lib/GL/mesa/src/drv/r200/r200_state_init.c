@@ -34,7 +34,6 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "glheader.h"
 #include "imports.h"
-#include "mmath.h"
 #include "enums.h"
 #include "colormac.h"
 #include "api_arrayelt.h"
@@ -413,11 +412,7 @@ void r200InitState( r200ContextPtr rmesa )
    rmesa->hw.set.cmd[SET_RE_CNTL] = (R200_PERSPECTIVE_ENABLE |
 				     R200_SCISSOR_ENABLE);
 
-   rmesa->hw.lin.cmd[LIN_RE_LINE_PATTERN] =
-      ((0x0000 & R200_LINE_PATTERN_MASK) |
-       (0 << R200_LINE_REPEAT_COUNT_SHIFT) |
-       (0 << R200_LINE_PATTERN_START_SHIFT) |
-       R200_LINE_PATTERN_LITTLE_BIT_ORDER);
+   rmesa->hw.lin.cmd[LIN_RE_LINE_PATTERN] = ((1 << 16) | 0xffff);
 
    rmesa->hw.lin.cmd[LIN_RE_LINE_STATE] = 
       ((0 << R200_LINE_CURRENT_PTR_SHIFT) |

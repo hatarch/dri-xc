@@ -40,7 +40,7 @@ able itself to allow other drivers to examine the system.
 
 Note that I am currently considering removing the driver's support for
 generic VGA.  If you have any concerns about this, please contact me at
-tsi@xfree86.org.
+<tsi@xfree86.org>.
 
 2.  A note on acceleration
 
@@ -610,7 +610,7 @@ driver.  They include:
      ``odd-ball'' dimensions, such as 1400x1050, a resolution not commonly
      possible on CRTs or projection equipment.
 
-     Also, the display of independant images on the panel and CRT is not cur-
+     Also, the display of independent images on the panel and CRT is not cur-
      rently implemented, and might never be, pending resolution of the previ-
      ous item.
 
@@ -645,8 +645,8 @@ uncertain.
 Secondly, please check XFree86's doc directory for additional information.
 
 Thirdly, a scan through the comp.windows.x.i386unix and comp.os.linux.x news-
-groups and the newbie or xpert mailing lists using your favourite archiving
-service can also prove useful in resolving problems.
+groups and the xfree86 mailing list using your favourite archiving service
+can also prove useful in resolving problems.
 
 If you are still experiencing problems, you can send me non-HTMLised e-mail
 at <tsi@xfree86.org>.  Please be as specific as possible when describing the
@@ -703,7 +703,7 @@ newer driver API of XFree86 4.0 and later.
 The introduction of version 6 is a first swipe at porting the driver to non-
 Intel architectures.
 
-     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/ati.sgml,v 3.40 2002/02/14 22:08:00 tsi Exp $
+     Generated from XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/ati.sgml,v 3.43 2003/02/25 19:31:02 dawes Exp $
 
 
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/README.ati,v 3.60 2002/02/14 22:21:35 tsi Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/README.ati,v 3.63 2003/02/25 21:32:35 dawes Exp $

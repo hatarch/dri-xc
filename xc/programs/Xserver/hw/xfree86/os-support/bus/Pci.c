@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bus/Pci.c,v 1.64 2002/10/03 16:35:56 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bus/Pci.c,v 1.71 2003/01/23 16:22:13 tsi Exp $ */
 /*
  * Pci.c - New server PCI access functions
  *
@@ -611,7 +611,7 @@ PCITAG
 pciGenFindNext(void)
 {
     CARD32 devid, tmp;
-    unsigned int sec_bus, pri_bus;
+    int sec_bus, pri_bus;
     static int previousBus = 0;
     Bool speculativeProbe = FALSE;
     unsigned char base_class, sub_class;
@@ -636,6 +636,7 @@ pciGenFindNext(void)
 	    for (pciBusNum = 0;  !pciBusInfo[pciBusNum];  ++pciBusNum);
 	    pciFuncNum = 0;
 	    pciDevNum = 0;
+	    previousBus = pciBusNum; /* make sure previousBus exists */
 	} else {
 #ifdef PCI_MFDEV_SUPPORT
 #ifdef DEBUGPCI
@@ -718,8 +719,7 @@ pciGenFindNext(void)
 #ifdef DEBUGPCI
 	ErrorF("pciGenFindNext: pciDeviceTag = 0x%lx, devid = 0x%lx\n", pciDeviceTag, devid);
 #endif
-	if ((devid == 0xffffffff) || (devid == 0x00000000) ||
-	    (devid == 0xffff0000) || (devid == 0x0000ffff))
+	if ((CARD16)(devid + 1U) <= (CARD16)1UL)
 	    continue; /* Nobody home.  Next device please */
 
 	if (pciNumBuses <= pciBusNum)
@@ -818,6 +818,9 @@ CARD32
 pciCfgMech1Read(PCITAG tag, int offset)
 {
   unsigned long rv = 0xffffffff;
+#ifdef DEBUGPCI
+  ErrorF("pciCfgMech1Read(tag=%08x,offset=%08x)\n", tag, offset);
+#endif
 
 #if defined(__powerpc__)
   signal(SIGBUS, buserr);
@@ -830,7 +833,12 @@ pciCfgMech1Read(PCITAG tag, int offset)
 #if defined(__powerpc__)
   signal(SIGBUS, SIG_DFL);
   if (buserr_detected)
+  {
+#ifdef DEBUGPCI
+    ErrorF("pciCfgMech1Read() BUS ERROR\n");
+#endif
     return(0xffffffff);
+  }
   else
 #endif
     return(rv);
@@ -839,6 +847,11 @@ pciCfgMech1Read(PCITAG tag, int offset)
 void
 pciCfgMech1Write(PCITAG tag, int offset, CARD32 val)
 {
+#ifdef DEBUGPCI
+  ErrorF("pciCfgMech1Write(tag=%08x,offset=%08x,val=%08x)\n",
+        tag, offset,val);
+#endif
+
 #if defined(__powerpc__)
   signal(SIGBUS, SIG_IGN);
 #endif
@@ -939,7 +952,7 @@ xf86scanpci(int flags)
 #endif
 
     while (idx < MAX_PCI_DEVICES && tag != PCI_NOT_FOUND) {
-	devp = xalloc(sizeof(pciDevice));
+	devp = xcalloc(1, sizeof(pciDevice));
 	if (!devp) {
 	    xf86Msg(X_ERROR,
 		"xf86scanpci: Out of memory after %d devices!!\n", idx);
@@ -976,8 +989,6 @@ xf86scanpci(int flags)
 	default:
 	    break;
 	}
-
-	devp->listed_class = 0;
 
 #ifdef OLD_FORMAT
 	xf86MsgVerb(X_INFO, 2, "PCI: BusID 0x%.2x,0x%02x,0x%1x "
@@ -1023,12 +1034,14 @@ xf86scanpci(int flags)
 	case 2:
 	    i = PCI_SECONDARY_BUS_EXTRACT(devp->pci_pp_bus_register, devp->tag);
 	    if (i > devp->busnum) {
-		pciBusInfo[i]->bridge = devp;
-		/*
-		 * The back link needs to be set here, and is unlikely to
-		 * change.
-		 */
-		devp->businfo = pciBusInfo[i];
+		if (pciBusInfo[i]) {
+		    pciBusInfo[i]->bridge = devp;
+		    /*
+                     * The back link needs to be set here, and is unlikely to
+		     * change.
+		     */
+		    devp->businfo = pciBusInfo[i];
+		}
 #ifdef ARCH_PCI_PCI_BRIDGE
 		ARCH_PCI_PCI_BRIDGE(devp);
 #endif

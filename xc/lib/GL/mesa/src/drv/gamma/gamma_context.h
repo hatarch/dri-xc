@@ -1,3 +1,4 @@
+/* $XFree86: xc/lib/GL/mesa/src/drv/gamma/gamma_context.h,v 1.6 2002/12/16 16:18:50 dawes Exp $ */
 /*
  * Copyright 2001 by Alan Hourihane.
  *
@@ -27,7 +28,7 @@
 #define _GAMMA_CONTEXT_H_
 
 #include "dri_util.h"
-
+#include "colormac.h"
 #include "gamma_regs.h"
 #include "gamma_macros.h"
 #include "gamma_screen.h"
@@ -302,7 +303,7 @@ struct gamma_context {
    	int texAge;
    	int ctxAge;
    	int dirtyAge;
-        int lastStamp;
+   	unsigned int lastStamp;
    
 
     	CARD32 			ClearColor;
