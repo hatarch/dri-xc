@@ -1,5 +1,5 @@
 /*
- * $XFree86: xc/programs/Xserver/hw/xfree86/xaa/xaaPict.c,v 1.9 2001/02/04 03:19:28 mvojkovi Exp $
+ * $XFree86: xc/programs/Xserver/hw/xfree86/xaa/xaaPict.c,v 1.12 2001/04/21 23:32:56 mvojkovi Exp $
  *
  * Copyright © 2000 Keith Packard, member of The XFree86 Project, Inc.
  *
@@ -44,7 +44,7 @@
 #include "xf86fbman.h"
 #include "servermd.h"
 
-static Bool
+Bool
 XAAGetPixelFromRGBA (
     CARD32 *pixel,
     CARD16 red,
@@ -87,7 +87,7 @@ XAAGetPixelFromRGBA (
 }
 
 
-static Bool
+Bool
 XAAGetRGBAFromPixel(
     CARD32 pixel,
     CARD16 *red,
@@ -194,11 +194,18 @@ XAADoComposite (
     BoxPtr pbox;
     int nbox;
 
+    if(!REGION_NUM_RECTS(pDst->pCompositeClip))
+        return TRUE;
+
     if(!infoRec->pScrn->vtSema || 
       ((pDst->pDrawable->type != DRAWABLE_WINDOW) &&
 	!IS_OFFSCREEN_PIXMAP(pDst->pDrawable)))
 	return FALSE;
-  
+
+    if((pSrc->pDrawable->type != DRAWABLE_PIXMAP) ||
+        IS_OFFSCREEN_PIXMAP(pSrc->pDrawable))
+	return FALSE;
+
     xDst += pDst->pDrawable->x;
     yDst += pDst->pDrawable->y;
     xSrc += pSrc->pDrawable->x;
@@ -423,10 +430,17 @@ XAADoGlyphs (CARD8         op,
     ScreenPtr	pScreen = pDst->pDrawable->pScreen;
     XAAInfoRecPtr infoRec = GET_XAAINFORECPTR_FROM_SCREEN(pScreen);
 
+    if(!REGION_NUM_RECTS(pDst->pCompositeClip))
+	return TRUE;
+
     if(!infoRec->pScrn->vtSema || 
       ((pDst->pDrawable->type != DRAWABLE_WINDOW) &&
 	!IS_OFFSCREEN_PIXMAP(pDst->pDrawable)))
 	return FALSE;
+
+    if((pSrc->pDrawable->type != DRAWABLE_PIXMAP) ||
+        IS_OFFSCREEN_PIXMAP(pSrc->pDrawable))
+        return FALSE;
 
     if(maskFormat && (maskFormat->depth == 1) && 
        (pSrc->pDrawable->width == 1) && (pSrc->pDrawable->height == 1) &&

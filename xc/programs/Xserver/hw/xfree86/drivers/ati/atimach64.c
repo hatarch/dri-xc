@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atimach64.c,v 1.30 2001/03/25 05:32:07 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atimach64.c,v 1.35 2001/04/23 17:15:57 dawes Exp $ */
 /*
  * Copyright 1997 through 2001 by Marc Aurele La France (TSI @ UQV), tsi@xfree86.org
  *
@@ -1636,7 +1636,7 @@ ATIMach64SubsequentColorExpandScanline
  * This function fills in structure fields needed for acceleration on Mach64
  * variants.
  */
-Bool
+unsigned int
 ATIMach64AccelInit
 (
     ATIPtr        pATI,
@@ -1684,6 +1684,9 @@ ATIMach64AccelInit
      */
     pXAAInfo->ScanlineCPUToScreenColorExpandFillFlags =
         LEFT_EDGE_CLIPPING | LEFT_EDGE_CLIPPING_NEGATIVE_X |
+#if X_BYTE_ORDER == X_BIG_ENDIAN
+	BIT_ORDER_IN_BYTE_MSBFIRST |
+#endif
         CPU_TRANSFER_PAD_DWORD | SCANLINE_PAD_DWORD;
     if (pATI->XModifier != 1)
         pXAAInfo->ScanlineCPUToScreenColorExpandFillFlags |= TRIPLE_BITS_24BPP;
@@ -1708,7 +1711,7 @@ ATIMach64AccelInit
 
     /* The engine does not support the following primitives for 24bpp */
     if (pATI->XModifier != 1)
-        return TRUE;
+        return ATIMach64MaxY;
 
     /* Solid lines */
     pXAAInfo->SetupForSolidLine = ATIMach64SetupForSolidLine;
@@ -1716,7 +1719,7 @@ ATIMach64AccelInit
     pXAAInfo->SubsequentSolidBresenhamLine =
         ATIMach64SubsequentSolidBresenhamLine;
 
-    return TRUE;
+    return ATIMach64MaxY;
 }
 
 /*
@@ -1823,6 +1826,13 @@ ATIMach64LoadCursorImage
     ATIPtr           pATI = ATIPTR(pScreenInfo);
     CARD32          *pSrc = (pointer)pImage;
     volatile CARD32 *pDst = pATI->pCursorImage;
+
+    /* Synchronise video memory accesses */
+    if (pATI->OptionAccel && pATI->pXAAInfo->NeedToSync)
+    {
+        (*pATI->pXAAInfo->Sync)(pScreenInfo);
+        pATI->pXAAInfo->NeedToSync = FALSE;
+    }
 
     /* This is lengthy, but it does maximise burst modes */
     pDst[  0] = pSrc[  0];  pDst[  1] = pSrc[  1];
@@ -1972,7 +1982,7 @@ ATIMach64HideCursor
         return;
 
     pATI->NewHW.gen_test_cntl &= ~GEN_CUR_EN;
-    outr(GEN_TEST_CNTL, pATI->NewHW.gen_test_cntl);
+    out8(GEN_TEST_CNTL, GetByte(pATI->NewHW.gen_test_cntl, 0));
 }
 
 /*
@@ -1992,7 +2002,7 @@ ATIMach64ShowCursor
         return;
 
     pATI->NewHW.gen_test_cntl |= GEN_CUR_EN;
-    outr(GEN_TEST_CNTL, pATI->NewHW.gen_test_cntl);
+    out8(GEN_TEST_CNTL, GetByte(pATI->NewHW.gen_test_cntl, 0));
 }
 
 /*
@@ -2042,8 +2052,18 @@ ATIMach64CursorInit
     xf86CursorInfoPtr pCursorInfo
 )
 {
+    /*
+     * For Mach64 variants, toggling hardware cursors on and off causes
+     * display artifacts.  Ask the cursor support layers to always paint the
+     * cursor (whether or not it is entirely transparent) and to not hide the
+     * cursor when reloading its image.  The three reasons behind turning off
+     * the hardware cursor that remain are when it moves to a different screen,
+     * on a switch to a software cursor or to a different virtual console.
+     */
     pCursorInfo->Flags = HARDWARE_CURSOR_TRUECOLOR_AT_8BPP |
         HARDWARE_CURSOR_INVERT_MASK |
+        HARDWARE_CURSOR_SHOW_TRANSPARENT |
+        HARDWARE_CURSOR_UPDATE_UNHIDDEN |
 
 #if X_BYTE_ORDER != X_LITTLE_ENDIAN
 

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/xf86_OSlib.h,v 3.79 2001/03/03 09:53:00 herrb Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/xf86_OSlib.h,v 3.80 2001/04/20 16:54:05 tsi Exp $ */
 /*
  * Copyright 1990, 1991 by Thomas Roell, Dinkelscherben, Germany
  * Copyright 1992 by David Dawes <dawes@XFree86.org>
@@ -126,12 +126,12 @@ extern int vsnprintf(char *str, size_t size, const char *format, va_list ap);
 # include <sys/param.h>
 # endif
 
-#ifdef ISC
-#define       TIOCMSET        (TIOC|26)       /* set all modem bits */
-#define       TIOCMBIS        (TIOC|27)       /* bis modem bits */
-#define       TIOCMBIC        (TIOC|28)       /* bic modem bits */
-#define       TIOCMGET        (TIOC|29)       /* get all modem bits */
-#endif
+# ifdef ISC
+#  define TIOCMSET (TIOC|26)	/* set all modem bits */
+#  define TIOCMBIS (TIOC|27)	/* bis modem bits */
+#  define TIOCMBIC (TIOC|28)	/* bic modem bits */
+#  define TIOCMGET (TIOC|29)	/* get all modem bits */
+# endif
 
 # include <errno.h>
 
@@ -153,8 +153,6 @@ extern int vsnprintf(char *str, size_t size, const char *format, va_list ap);
 #  if defined(sun) && defined (i386) && defined (SVR4) 	/* Solaris? */
 #   if !defined(V86SC_IOPL)				/* Solaris 7? */
 #    include <sys/v86.h>				/* Nope */
-#   else
-    /* Do nothing what so ever */			/* Yup */
 #   endif /* V86SC_IOPL */
 #  else 
 #   include <sys/v86.h>					/* Not solaris */
@@ -164,16 +162,18 @@ extern int vsnprintf(char *str, size_t size, const char *format, va_list ap);
 #  endif
 # endif /* _NEED_SYSI86 */
 
-#if defined(HAS_SVR3_MMAPDRV)
-# include <sys/sysmacros.h>
-# if !defined(_NEED_SYSI86)
-#  include <sys/immu.h>
-#  include <sys/region.h>
+# if defined(HAS_SVR3_MMAPDRV)
+#  include <sys/sysmacros.h>
+#  if !defined(_NEED_SYSI86)
+#   include <sys/immu.h>
+#   include <sys/region.h>
+#  endif
+#  include <sys/mmap.h>		/* MMAP driver header */
 # endif
-# include <sys/mmap.h>		/* MMAP driver header */
-#endif
 
-# define HAS_USL_VTS
+# if !defined(sun) || !defined(sparc)
+#  define HAS_USL_VTS
+# endif
 # if !defined(sun)
 #  include <sys/emap.h>
 # endif
@@ -185,7 +185,7 @@ extern int vsnprintf(char *str, size_t size, const char *format, va_list ap);
 #  define LED_CAP 0x01
 #  define LED_NUM 0x02
 #  define LED_SCR 0x04
-# else /* SCO */
+# elif defined(HAS_USL_VTS)
 #  include <sys/at_ansi.h>
 #  include <sys/kd.h>
 #  include <sys/vt.h>
@@ -226,25 +226,15 @@ extern int vsnprintf(char *str, size_t size, const char *format, va_list ap);
 # endif
 
 # if defined(ATT) && !defined(i386)
-#  define i386 /* note defined in ANSI C mode */
+#  define i386 /* not defined in ANSI C mode */
 # endif /* ATT && !i386 */
 
-# if (defined(ATT) || defined(SVR4)) && !(defined(sun) && defined (i386) && defined (SVR4)) && !defined(SCO325)
+# if (defined(ATT) || defined(SVR4)) && !defined(sun) && !defined(SCO325)
 #  ifndef XQUEUE
 #   define XQUEUE
 #  endif
 #  include <sys/xque.h>
 # endif /* ATT || SVR4 */
-
-#if 0
-/* Hack on SVR3 and SVR4 to avoid linking in Xenix or BSD support */
-#if defined (sun) && defined (i386) && defined (SVR4)
-extern int xf86_solx86usleep(unsigned long);
-# define usleep(usec) xf86_solx86usleep(usec) 
-#else
-# define usleep(usec) syscall(3112, (usec) / 1000 + 1)
-#endif /* sun && i386 && SVR4 */
-#endif
 
 # ifdef SYSV
 #  if !defined(ISC) || defined(ISC202) || defined(ISC22)
@@ -252,9 +242,9 @@ extern int xf86_solx86usleep(unsigned long);
 #  endif
 # endif
 
-#ifndef NULL
-# define NULL 0
-#endif
+# ifndef NULL
+#  define NULL 0
+# endif
 
 #endif /* (SYSV || SVR4) && !DGUX */
 
@@ -263,20 +253,22 @@ extern int xf86_solx86usleep(unsigned long);
  ***********/
 
 #ifdef __SOL8__
-#include <sys/mman.h>
-#include <errno.h>
-#include <sys/sysi86.h>
-#include <sys/psw.h>
+# include <sys/mman.h>
+# include <errno.h>
+# ifdef i386
+#  include <sys/sysi86.h>
+# endif
+# include <sys/psw.h>
 
-#include <termio.h>
-#include <sys/kbd.h>
-#include <sys/kbio.h>
+# include <termio.h>
+# include <sys/kbd.h>
+# include <sys/kbio.h>
 
-#define LED_CAP LED_CAPS_LOCK
-#define LED_NUM LED_NUM_LOCK
-#define LED_SCR LED_SCROLL_LOCK
+# define LED_CAP LED_CAPS_LOCK
+# define LED_NUM LED_NUM_LOCK
+# define LED_SCR LED_SCROLL_LOCK
 
-#include <signal.h>
+# include <signal.h>
 
 #endif /* __SOL8__ */
 

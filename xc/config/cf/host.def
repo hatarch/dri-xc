@@ -10,7 +10,9 @@
 #  define LibraryCDebugFlags -O2
 #endif
 
+#ifndef FreeBSDArchitecture
 #define BuildServersOnly YES
+#endif
 /*
  * Turn this on to build xf86cfg and xf86config.  It has the side-effect of
  * building lots of libraries in xc/lib.

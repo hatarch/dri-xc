@@ -5,7 +5,7 @@ XCOMM
 XCOMM
 XCOMM
 XCOMM
-XCOMM $XFree86: xc/config/cf/Imake.tmpl,v 3.97 2001/03/18 14:50:30 dawes Exp $
+XCOMM $XFree86: xc/config/cf/Imake.tmpl,v 3.102 2001/04/26 21:09:38 dawes Exp $
 XCOMM ----------------------------------------------------------------------
 
 /*
@@ -194,6 +194,10 @@ XCOMM the platform-specific parameters - edit site.def to change
 #define HasPerl			YES
 #endif
 
+#ifndef HasPerl5
+#define HasPerl5		HasPerl
+#endif
+
 #ifndef PerlCmd
 #define PerlCmd			perl
 #endif
@@ -241,6 +245,10 @@ XCOMM the platform-specific parameters - edit site.def to change
 #else
 #define DontPreprocessManPages NO
 #endif
+#endif
+
+#ifndef HasGroff
+#define HasGroff NO
 #endif
 
 #ifndef HasCookieMaker
@@ -374,7 +382,7 @@ XCOMM the platform-specific parameters - edit site.def to change
 #ifndef ByteOrder
 #if defined(VaxArchitecture)
 #define ByteOrder		X_LITTLE_ENDIAN
-#elif defined(MipsArchitecture) && (defined(UltrixArchitecture) || defined(OSF1Architecture))
+#elif defined(MipsArchitecture) && defined(MipselArchitecture)
 #define ByteOrder		X_LITTLE_ENDIAN
 #elif defined(MipsArchitecture)
 #define ByteOrder		X_BIG_ENDIAN
@@ -1229,6 +1237,12 @@ TCLIBDIR = TclLibDir
 #else
 #define DependCmd $(DEPENDSRC)/gccmakedep
 #endif
+#elif UseCCMakeDepend
+#ifdef UseInstalled		/* assume BINDIR in path */
+#define DependCmd ccmakedep
+#else
+#define DependCmd $(DEPENDSRC)/ccmakedep
+#endif
 #else
 #ifdef UseInstalled		/* assume BINDIR in path */
 #define DependCmd makedepend
@@ -1278,7 +1292,11 @@ TCLIBDIR = TclLibDir
 #endif
 #endif
 #ifndef TroffCmd
+#if HasGroff
 #define TroffCmd groff -Tps
+#else
+#define TroffCmd troff -Tps
+#endif
 #endif
 #ifndef NroffCmd
 #define NroffCmd nroff
@@ -1663,7 +1681,7 @@ MODLDCOMBINEFLAGS = ModuleLdCombineFlags
  * LOCAL_LDFLAGS contains client-specific ld flags flags set in Imakefile
  */
       ALLINCLUDES = $(INCLUDES) $(EXTRA_INCLUDES) $(TOP_INCLUDES) $(STD_INCLUDES)
-       ALLDEFINES = $(ALLINCLUDES) $(STD_DEFINES) $(PROTO_DEFINES) $(THREADS_DEFINES) $(MODULE_DEFINES) $(DEPENDDEFINES) $(DEFINES) $(EXTRA_DEFINES)
+       ALLDEFINES = $(ALLINCLUDES) $(STD_DEFINES) $(PROTO_DEFINES) $(THREADS_DEFINES) $(MODULE_DEFINES) $(DEFINES) $(EXTRA_DEFINES)
            CFLAGS = $(CDEBUGFLAGS) $(CCOPTIONS) $(THREADS_CFLAGS) $(MODULE_CFLAGS) $(ALLDEFINES)
         LINTFLAGS = $(LINTOPTS) -DLINT $(ALLDEFINES) $(DEPEND_DEFINES)
          LDPRELIB = LdPreLib
@@ -1691,7 +1709,7 @@ MODLDCOMBINEFLAGS = ModuleLdCombineFlags
      LDSTRIPFLAGS = LdStripFlags
    LDCOMBINEFLAGS = LdCombineFlags
       DEPENDFLAGS = DependFlags
-    DEPENDDEFINES = DependDefines
+   DEPEND_DEFINES = DependDefines
 
 XCOMM Not sure this belongs here
          TKLIBDIR = TkLibDir

@@ -25,7 +25,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810_driver.c,v 1.44 2001/03/02 02:45:38 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810_driver.c,v 1.46 2001/04/18 14:52:41 dawes Exp $ */
 
 /*
  * Authors:
@@ -691,8 +691,12 @@ I810PreInit(ScrnInfoPtr pScrn, int flags) {
 	      pScrn->videoRam);
 
    /* Since we always want write combining on first 32 mb of framebuffer
-    * we pass a mapsize of 32 mb */
-   pI810->FbMapSize = 32*1024*1024;
+    * we pass a mapsize of 32 mb
+    *
+    * Changed this to 64 mb. Fixes memory configuration in the 32-64M range.
+    *  -jens
+    */
+   pI810->FbMapSize = 64*1024*1024;
 
    /*
     * If the driver can do gamma correction, it should call xf86SetGamma()
@@ -1637,14 +1641,25 @@ I810AllocateFront(ScrnInfoPtr pScrn) {
       if (pScrn->displayWidth <= 1024)
 	 cache_lines *= 2;
    }
-   /* Make sure there's enough space for cache_lines. */
+   /* Make sure there's enough space for cache_lines.
+    *
+    * Had a bug here where maxCacheLines was computed to be less than 0.
+    * Not sure why 256 was initially subtracted from videoRam in the
+    * maxCacheLines calculation, but that was causesing a problem
+    * for configurations that have exactly enough Ram for the framebuffer.
+    * Common code should catch the case where there isn't enough space for 
+    * framebuffer, we'll just check for no space for cache_lines.  -jens
+    *
+    */
    {
       int maxCacheLines;
 
-      maxCacheLines = ((pScrn->videoRam - 256) * 1024 /
+      maxCacheLines = (pScrn->videoRam * 1024 /
 		        (pScrn->bitsPerPixel / 8) /
 			pScrn->displayWidth) - pScrn->virtualY;
-      if (maxCacheLines >= 0 && cache_lines > maxCacheLines)
+      if (maxCacheLines < 0)
+         maxCacheLines = 0;
+      if (cache_lines > maxCacheLines)
 	 cache_lines = maxCacheLines;
    }
    pI810->FbMemBox.y2 += cache_lines;
@@ -1753,7 +1768,7 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
    
    if (!I810MapMem(pScrn)) return FALSE;
 
-   pScrn->memPhysBase = (unsigned long)pI810->FbBase;
+   pScrn->memPhysBase = (unsigned long)pI810->LinearAddr;
    pScrn->fbOffset = 0;
 
    vgaHWSetMmioFuncs(hwp, pI810->MMIOBase, 0);
