@@ -363,7 +363,7 @@ FillInVisuals( __GLXscreenConfigs * psc )
 void 
 __glXInitializeVisualConfigFromTags( __GLXFBConfig *config, int count, 
 				     const INT32 *bp, Bool tagged_only,
-				     Bool two_part_tags )
+				     Bool fbconfig_style_tags )
 {
     int i;
 
@@ -396,7 +396,10 @@ __glXInitializeVisualConfigFromTags( __GLXFBConfig *config, int count,
     else {
 	config->vid = (XID) GLX_DONT_CARE;
 	config->class = GLX_DONT_CARE;
-	config->rgba = GL_TRUE;
+        if ( fbconfig_style_tags )
+          config->rgba = GL_TRUE; /* glXChooseFBConfig() */
+        else
+          config->rgba = GL_FALSE; /* glXChooseVisual() */
 
 	config->redSize = 0;
 	config->greenSize = 0;
@@ -407,7 +410,10 @@ __glXInitializeVisualConfigFromTags( __GLXFBConfig *config, int count,
 	config->accumBlueSize = 0;
 	config->accumAlphaSize = 0;
 
-	config->doubleBuffer = GLX_DONT_CARE;
+        if ( fbconfig_style_tags )
+          config->doubleBuffer = GLX_DONT_CARE; /* glXChooseFBConfig() */
+        else
+          config->doubleBuffer = GL_FALSE; /* glXChooseVisual() */
 	config->stereo = GL_FALSE;
 
 	config->bufferSize = 0;
@@ -449,7 +455,7 @@ __glXInitializeVisualConfigFromTags( __GLXFBConfig *config, int count,
     for (i = 0; i < count; i += 2 ) {
 	switch(*bp++) {
 	  case GLX_RGBA:
-	    if ( two_part_tags ) {
+	    if ( fbconfig_style_tags ) {
 		config->rgba = *bp++;
 	    }
 	    else {
@@ -464,7 +470,7 @@ __glXInitializeVisualConfigFromTags( __GLXFBConfig *config, int count,
 	    config->level = *bp++;
 	    break;
 	  case GLX_DOUBLEBUFFER:
-	    if ( two_part_tags ) {
+	    if ( fbconfig_style_tags ) {
 		config->doubleBuffer = *bp++;
 	    }
 	    else {
@@ -472,7 +478,7 @@ __glXInitializeVisualConfigFromTags( __GLXFBConfig *config, int count,
 	    }
 	    break;
 	  case GLX_STEREO:
-	    if ( two_part_tags ) {
+	    if ( fbconfig_style_tags ) {
 		config->stereo = *bp++;
 	    }
 	    else {

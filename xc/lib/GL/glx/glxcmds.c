@@ -1050,16 +1050,16 @@ fbconfig_compare( const __GLXFBConfig * const * const a,
  *                     the form expected by \c glXChooseVisual (where boolean
  *                     tags do not have a value) or by \c glXChooseFBConfig
  *                     (where every tag has a value).
- * \param two_part_tags  Selects whether \c attribList is in
- *                       \c glXChooseVisual style or  \c glXChooseFBConfig
- *                       style.
+ * \param fbconfig_style_tags  Selects whether \c attribList is in
+ *                             \c glXChooseVisual style or
+ *                             \c glXChooseFBConfig style.
  * \returns The number of valid elements left in \c configs.
  * 
  * \sa glXChooseVisual, glXChooseFBConfig, glXChooseFBConfigSGIX
  */
 static int
 choose_visual( __GLXFBConfig ** configs, int num_configs,
-	       const int *attribList, GLboolean two_part_tags )
+	       const int *attribList, GLboolean fbconfig_style_tags )
 {
     __GLXFBConfig    test_config;
     int   base;
@@ -1073,7 +1073,7 @@ choose_visual( __GLXFBConfig ** configs, int num_configs,
 
     __glXInitializeVisualConfigFromTags( & test_config, 512, 
 					 (const INT32 *) attribList,
-					 GL_TRUE, two_part_tags );
+					 GL_TRUE, fbconfig_style_tags );
 
     base = 0;
     for ( i = 0 ; i < num_configs ; i++ ) {

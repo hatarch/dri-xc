@@ -759,7 +759,7 @@ extern void _XSend(Display*, const void*, long);
 
 
 extern void __glXInitializeVisualConfigFromTags( __GLXFBConfig *config,
-    int count, const INT32 *bp, Bool tagged_only, Bool two_part_tags );
+    int count, const INT32 *bp, Bool tagged_only, Bool fbconfig_style_tags );
 
 extern char *__glXInternalQueryServerString( Display *dpy, int opcode,
     int screen, int name );
