@@ -169,6 +169,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define     R200_TEX_3_ENABLE                         0x00000080
 #define     R200_TEX_4_ENABLE                         0x00000100
 #define     R200_TEX_5_ENABLE                         0x00000200
+#define     R200_TEX_ENABLE_MASK                      0x000003f0
 #define     R200_FILTER_ROUND_MODE_MASK               0x00000400
 #define     R200_TEX_BLEND_7_ENABLE                   0x00000800
 #define     R200_TEX_BLEND_0_ENABLE                   0x00001000
@@ -959,6 +960,8 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R200_PP_CUBIC_OFFSET_F3_5         0x2d84
 #define R200_PP_CUBIC_OFFSET_F4_5         0x2d88
 #define R200_PP_CUBIC_OFFSET_F5_5         0x2d8c
+/* gap */
+#define R200_PP_TAM_DEBUG3                0x2d9c
 /* gap */
 #define R200_PP_TFACTOR_0                 0x2ee0
 #define R200_PP_TFACTOR_1                 0x2ee4

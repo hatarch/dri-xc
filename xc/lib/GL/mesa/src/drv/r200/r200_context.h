@@ -257,6 +257,10 @@ struct r200_state_atom {
 #define MSC_RE_MISC             1
 #define MSC_STATE_SIZE          2
 
+#define TAM_CMD_0               0
+#define TAM_DEBUG3              1
+#define TAM_STATE_SIZE          2
+
 #define TEX_CMD_0                   0
 #define TEX_PP_TXFILTER             1
 #define TEX_PP_TXFORMAT             2
@@ -462,6 +466,7 @@ struct r200_hw_state {
    struct r200_state_atom msl;
    struct r200_state_atom tcg;
    struct r200_state_atom msc;
+   struct r200_state_atom tam;
    struct r200_state_atom tf;
    struct r200_state_atom tex[2];
    struct r200_state_atom zbs;

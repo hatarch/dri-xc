@@ -1202,7 +1202,7 @@ static GLboolean r200UpdateTextureUnit( GLcontext *ctx, int unit )
 
       /* Newly enabled?
        */
-      if ( !(rmesa->hw.ctx.cmd[CTX_PP_CNTL] & (R200_TEX_0_ENABLE<<unit))) {
+      if ( 1|| !(rmesa->hw.ctx.cmd[CTX_PP_CNTL] & (R200_TEX_0_ENABLE<<unit))) {
 	 R200_STATECHANGE( rmesa, ctx );
 	 rmesa->hw.ctx.cmd[CTX_PP_CNTL] |= (R200_TEX_0_ENABLE | 
 					    R200_TEX_BLEND_0_ENABLE) << unit;
@@ -1285,6 +1285,7 @@ void r200UpdateTextureState( GLcontext *ctx )
 {
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    GLboolean ok;
+   GLuint dbg;
 
    ok = (r200UpdateTextureUnit( ctx, 0 ) &&
 	 r200UpdateTextureUnit( ctx, 1 ));
@@ -1293,4 +1294,69 @@ void r200UpdateTextureState( GLcontext *ctx )
 
    if (rmesa->TclFallback)
       r200ChooseVertexState( ctx );
+
+   /*
+    * T0 hang workaround -------------
+    */
+#if 1
+   if ((rmesa->hw.ctx.cmd[CTX_PP_CNTL] & R200_TEX_ENABLE_MASK) == R200_TEX_0_ENABLE &&
+       (rmesa->hw.tex[0].cmd[TEX_PP_TXFILTER] & R200_MIN_FILTER_MASK) > R200_MIN_FILTER_LINEAR) {
+
+      R200_STATECHANGE(rmesa, ctx);
+      R200_STATECHANGE(rmesa, tex[1]);
+      rmesa->hw.ctx.cmd[CTX_PP_CNTL] |= R200_TEX_1_ENABLE;
+      rmesa->hw.tex[1].cmd[TEX_PP_TXFORMAT] &= ~TEXOBJ_TXFORMAT_MASK;
+      rmesa->hw.tex[1].cmd[TEX_PP_TXFORMAT] |= 0x08000000;
+   }
+   else {
+      if ((rmesa->hw.ctx.cmd[CTX_PP_CNTL] & R200_TEX_1_ENABLE) &&
+	  (rmesa->hw.tex[1].cmd[TEX_PP_TXFORMAT] & 0x08000000)) {
+	 R200_STATECHANGE(rmesa, tex[1]);
+	 rmesa->hw.tex[1].cmd[TEX_PP_TXFORMAT] &= ~0x08000000;
+      }
+   }
+#endif
+
+#if 0
+   /*
+    * Texture cache LRU hang workaround -------------
+    */
+   dbg = 0x0;
+   if (((rmesa->hw.ctx.cmd[CTX_PP_CNTL] & R200_TEX_0_ENABLE) &&
+	((((rmesa->hw.tex[0].cmd[TEX_PP_TXFILTER] & R200_MIN_FILTER_MASK)) & 
+	  0x04) == 0)))
+
+
+   {
+      printf("TEXCACHE LRU HANG WORKAROUND\n");
+      dbg |= 0x04;
+   }
+   if (((rmesa->hw.ctx.cmd[CTX_PP_CNTL] & R200_TEX_1_ENABLE) &&
+	((((rmesa->hw.tex[1].cmd[TEX_PP_TXFILTER] & R200_MIN_FILTER_MASK)) & 
+	  0x04) == 0)))
+   {
+      printf("TEXCACHE LRU HANG WORKAROUND\n");
+      dbg |= 0x04;
+   }
+
+   if (dbg != rmesa->hw.tam.cmd[TAM_DEBUG3]) {
+      R200_STATECHANGE( rmesa, tam );
+      rmesa->hw.tam.cmd[TAM_DEBUG3] = dbg;
+   }
+#endif
 }
+
+/*
+  also tests for higher texunits:
+
+       ((rmesa->hw.ctx.cmd[CTX_PP_CNTL] & R200_TEX_2_ENABLE) &&
+	((((rmesa->hw.tex[2].cmd[TEX_PP_TXFILTER] & R200_MIN_FILTER_MASK)) & 0x04) == 0)) ||
+       ((rmesa->hw.ctx.cmd[CTX_PP_CNTL] & R200_TEX_4_ENABLE) &&
+	((((rmesa->hw.tex[4].cmd[TEX_PP_TXFILTER] & R200_MIN_FILTER_MASK)) & 0x04) == 0)))
+
+       ((rmesa->hw.ctx.cmd[CTX_PP_CNTL] & R200_TEX_3_ENABLE) &&
+	((((rmesa->hw.tex[3].cmd[TEX_PP_TXFILTER] & R200_MIN_FILTER_MASK)) & 0x04) == 0)) ||
+       ((rmesa->hw.ctx.cmd[CTX_PP_CNTL] & R200_TEX_5_ENABLE) &&
+	((((rmesa->hw.tex[5].cmd[TEX_PP_TXFILTER] & R200_MIN_FILTER_MASK)) & 0x04) == 0)))
+
+*/

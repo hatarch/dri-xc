@@ -653,9 +653,12 @@ static GLboolean r200_run_render( GLcontext *ctx,
    if (rmesa->swtcl.indexed_verts.buf && (!VB->Elts || stage->changed_inputs)) 
       RELEASE_ELT_VERTS();
    	
-   if (VB->ClipOrMask ||	     /* No clipping */
-       rmesa->swtcl.RenderIndex != 0 ||    /* No per-vertex manipulations */
-       ctx->Line.StippleFlag)        /* GH: THIS IS A HACK!!! */
+   
+
+   if ((R200_DEBUG & DEBUG_VERTS) ||     /* No debug */
+       VB->ClipOrMask ||	         /* No clipping */
+       rmesa->swtcl.RenderIndex != 0 ||  /* No per-vertex manipulations */
+       ctx->Line.StippleFlag)            /* No stipple -- fix me? */
       return GL_TRUE;		
 
    if (VB->Elts) {
@@ -772,7 +775,7 @@ static void r200ResetLineStipple( GLcontext *ctx );
    const char *r200verts = (char *)rmesa->swtcl.verts;
 #define VERT(x) (r200Vertex *)(r200verts + (x << shift))
 #define VERTEX r200Vertex 
-#define DO_DEBUG_VERTS 0
+#define DO_DEBUG_VERTS (0 && (R200_DEBUG & DEBUG_VERTS))
 #define PRINT_VERTEX(v) r200_print_vertex(rmesa->glCtx, v)
 #undef TAG
 #define TAG(x) r200_##x
