@@ -1,0 +1,18 @@
+Fri May 24 00:14:59 2002
+
+1) xset should work as expected. Done.
+
+   The raw mouse input is not accelerated.
+   Console mode isn't accelerated because this doesn't make sense.
+
+2) Allow multiple -inputfrom command line options to work as expected.  Done.
+
+3) When screens overlap, only one cursor is displayed for the overlapped
+   region.  This can't be fixed when the screens are on the same backend
+   display, since there is only one hardware cursor.  however, this has
+   been fixed for the more common case of only one dmxScreen per backend
+   display.  For testing, it can be disabled with -nomulticursor.
+
+4) The options line in the config file is processed once, just like the
+   command-line options.  This needs to be documented, since it may be
+   unexpected. Done
