@@ -85,6 +85,41 @@ typedef void (*grBufferClearExt_t) (GrColor_t color, GrAlpha_t alpha,
 typedef void (*grColorMaskExt_t) (FxBool r, FxBool g, FxBool b, FxBool a);
 
 /*
+ * "COMBINE" extension for Napalm
+ */
+typedef void (*grColorCombineExt_t)(GrCCUColor_t a, GrCombineMode_t a_mode,
+                                    GrCCUColor_t b, GrCombineMode_t b_mode,
+                                    GrCCUColor_t c, FxBool c_invert,
+                                    GrCCUColor_t d, FxBool d_invert,
+                                    FxU32 shift, FxBool invert);
+typedef void (*grTexColorCombineExt_t)(FxU32 tmu,
+                                       GrTCCUColor_t a, GrCombineMode_t a_mode,
+                                       GrCCUColor_t b, GrCombineMode_t b_mode,
+                                       GrCCUColor_t c, FxBool c_invert,
+                                       GrCCUColor_t d, FxBool d_invert,
+                                       FxU32 shift, FxBool invert);
+typedef void (*grAlphaCombineExt_t)(GrCCUColor_t a, GrCombineMode_t a_mode,
+                                    GrCCUColor_t b, GrCombineMode_t b_mode,
+                                    GrCCUColor_t c, FxBool c_invert,
+                                    GrCCUColor_t d, FxBool d_invert,
+                                    FxU32 shift, FxBool invert);
+typedef void (*grTexAlphaCombineExt_t)(FxU32 tmu,
+                                       GrTACUColor_t a, GrCombineMode_t a_mode,
+                                       GrTACUColor_t b, GrCombineMode_t b_mode,
+                                       GrTACUColor_t c, FxBool c_invert,
+                                       GrTACUColor_t d, FxBool d_invert,
+                                       FxU32 shift, FxBool invert);
+typedef void (*grAlphaBlendFunctionExt_t)(GrAlphaBlendFnc_t rgb_sf,
+                                          GrAlphaBlendFnc_t rgb_df,
+                                          GrAlphaBlendOp_t rgb_op,
+                                          GrAlphaBlendFnc_t alpha_sf,
+                                          GrAlphaBlendFnc_t alpha_df,
+                                          GrAlphaBlendOp_t alpha_op);
+typedef void (*grConstantColorValueExt_t)(FxU32 tmu, GrColor_t value);
+
+
+
+/*
  * These are functions to compress and decompress images.
  * The types of the first and second parameters are not exactly
  * right.  The texus library declares them to be "char *", not
@@ -112,6 +147,12 @@ extern grColorMaskExt_t grColorMaskExtPtr;
 extern txImgQuantize_t  txImgQuantizePtr;
 extern txImgDeQuantize_t txImgDequantizeFXT1Ptr;
 extern txErrorSetCallback_t txErrorSetCallbackPtr;
+extern grColorCombineExt_t grColorCombineExtPtr;
+extern grTexColorCombineExt_t grTexColorCombineExtPtr;
+extern grAlphaCombineExt_t grAlphaCombineExtPtr;
+extern grTexAlphaCombineExt_t grTexAlphaCombineExtPtr;
+extern grAlphaBlendFunctionExt_t grAlphaBlendFunctionExtPtr;
+extern grConstantColorValueExt_t grConstantColorValueExtPtr;
 
 
 /* 

@@ -1455,9 +1455,20 @@ fxDDInitFxMesaContext(fxMesaContext fxMesa)
     {
         void *handle = dlopen(NULL, RTLD_NOW | RTLD_GLOBAL);
         if (!handle) {
-            txImgQuantizePtr = 0;
-            txImgDequantizeFXT1Ptr = 0;
-            txErrorSetCallbackPtr = 0;
+            txImgQuantizePtr = NULL;
+            txImgDequantizeFXT1Ptr = NULL;
+            txErrorSetCallbackPtr = NULL;
+            grStencilFuncPtr = NULL;
+            grStencilMaskPtr = NULL;
+            grStencilOpPtr = NULL;
+            grBufferClearExtPtr = NULL;
+            grColorMaskExtPtr = NULL;
+            grColorCombineExtPtr = NULL;
+            grTexColorCombineExtPtr = NULL;
+            grAlphaCombineExtPtr = NULL;
+            grTexAlphaCombineExtPtr = NULL;
+            grAlphaBlendFunctionExtPtr = NULL;
+            grConstantColorValueExtPtr = NULL;
             return 0;
         }
         else {
@@ -1472,6 +1483,12 @@ fxDDInitFxMesaContext(fxMesaContext fxMesa)
             grStencilOpPtr = dlsym(handle, "grStencilOp");
             grBufferClearExtPtr = dlsym(handle, "grBufferClearExt");
             grColorMaskExtPtr = dlsym(handle, "grColorMaskExt");
+            grColorCombineExtPtr = dlsym(handle, "grColorCombineExt");
+            grTexColorCombineExtPtr = dlsym(handle, "grTexColorCombineExt");
+            grAlphaCombineExtPtr = dlsym(handle, "grAlphaCombineExt");
+            grTexAlphaCombineExtPtr = dlsym(handle, "grTexAlphaCombineExt");
+            grAlphaBlendFunctionExtPtr = dlsym(handle, "grAlphaBlendFunctionExt");
+            grConstantColorValueExtPtr = dlsym(handle, "grConstantColorValueExt");
         }
         dlclose(handle);
     }

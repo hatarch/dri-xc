@@ -56,6 +56,13 @@ grColorMaskExt_t grColorMaskExtPtr = NULL;
 txImgQuantize_t  txImgQuantizePtr = NULL;
 txImgDeQuantize_t txImgDequantizeFXT1Ptr = NULL;
 txErrorSetCallback_t txErrorSetCallbackPtr = NULL;
+grColorCombineExt_t grColorCombineExtPtr = NULL;
+grTexColorCombineExt_t grTexColorCombineExtPtr = NULL;
+grAlphaCombineExt_t grAlphaCombineExtPtr = NULL;
+grTexAlphaCombineExt_t grTexAlphaCombineExtPtr = NULL;
+grAlphaBlendFunctionExt_t grAlphaBlendFunctionExtPtr = NULL;
+grConstantColorValueExt_t grConstantColorValueExtPtr = NULL;
+
 
 FxI32
 FX_grGetInteger_NoLock(FxU32 pname)
