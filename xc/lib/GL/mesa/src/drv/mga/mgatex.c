@@ -32,7 +32,6 @@
 
 #include <GL/gl.h>
 
-#include "g200_mac.h"
 #include "mm.h"
 #include "mgalib.h"
 #include "mgadma.h"
@@ -311,53 +310,6 @@ static int mgaDestroyOldestTexObj( GLcontext *ctx ) {
 	return 0;
 }
 
-/*
- * mgaLoadTexturePalette
- * FIXME: this is completely untested, and probably doesn't work...
- */
-static void mgaLoadTexturePalette( mgaUI16 *pal ) {
-	DMALOCALS;
-	int	n;
-
-	/* save the current palette for change checking */
-	mgaglx.currentTexturePalette = pal;
-  
-	MGADMAGETPTR( 16 + 128 );
-  
-	DMAOUTREG(MGAREG_AR0,255);
-	DMAOUTREG(MGAREG_AR3,0);
-	MGADMA_PITCH(1024);
-	MGADMA_YDSTLEN(0, 256);
-	DMAOUTREG(MGAREG_YDSTORG,0);
-	DMAOUTREG(MGAREG_FXBNDRY,0);
-	DMAOUTREG(MGAREG_MACCESS,MA_pwidth_16 | MA_tlutload_enable);
-	MGADMA_DWGCTL_EXEC(DC_opcod_iload | DC_atype_rstr | DC_linear_linear |
-		  DC_shftzero_enable | DC_sgnzero_enable | 
-		     (0xc << DC_bop_SHIFT) | DC_bltmod_bfcol);
-	DMAADVANCE();
-  
-	/* FIXME: convert to using secondary DMA */
-	/* Hardware palette format is TW16 (RGB565) */
-	for ( n = 0; n < 128 ; n++ ) {
-		DMAOUTREG(MGAREG_DMAPAD, ((mgaUI32 *)pal)[n]);
-	}
-	DMAADVANCE();
-
-	// FIXME: this shouldn't need to regerence MGAydstorg
-	MGADMAGETPTR( 10 );
-	mgaMsg(7, "mgaLoadTexturePalette: mgaFrontBuffer = %d\n",
-	       mgaFrontBuffer);
-	DMAOUTREG(MGAREG_YDSTORG,MGAydstorg); /* for X server */
-	if ( mgaFrontBuffer ) {
-	  	DMAOUTREG(MGAREG_MACCESS,mgaFrontBuffer->Setup[MGA_SETUP_MACCESS]);
-	  	DMAOUTREG(MGAREG_PITCH,mgaFrontBuffer->Setup[MGA_SETUP_PITCH]);
-	} else {
-		DMAOUTREG(MGAREG_PITCH,mgaDB->Setup[MGA_SETUP_PITCH]);
-	    	DMAOUTREG(MGAREG_MACCESS,mgaDB->Setup[MGA_SETUP_MACCESS]);
-	}
-	DMAADVANCE();
-	mgaWaitDrawingEngine();
-}
 
 
 /*
@@ -487,22 +439,20 @@ static void mgaUploadSubImage( mgaTextureObjectPtr t,int level,
 	 	DC_shftzero_enable |            /* required for iload */
 	 	DC_clipdis_enable;		/* don't use the clip rect */
 	
-		MGADMA_DSTORG(dstorg);	        /* location of buffer
+		DMAOUTREG(MGAREG_DSTORG, dstorg);        /* location of buffer
                                                    we are uploading to */
-		MGADMA_MACCESS(texelMaccess);	/* 8 / 16 / 32 bit */
-		MGADMA_PITCH( 1 << 15 );	/* linear destination */
+		DMAOUTREG(MGAREG_MACCESS, texelMaccess); /* 8 / 16 / 32 bit */
+		DMAOUTREG(MGAREG_PITCH, (1<<15) );	/* linear destination */
 
 		/* spec says we must use YDST / LEN instead of YDSTLEN
                    with linear dest */
-		DMAOUTREG( MGAREG_YDST, y*width );	/* starting row */
-		MGADMA_LEN( 1 );		/* we are going to
+		DMAOUTREG(MGAREG_YDST, y*width );	/* starting row */
+		DMAOUTREG(MGAREG_LEN,  1 );	/* we are going to
                                                    send all texels as
                                                    one row */
 		
-		MGADMA_FXBNDRY( 0, width*height-1 );	/* all the
-                                                           texels we
-                                                           are
-                                                           uploading */
+				/* all the texels we are uploading */
+		DMAOUTREG(MGAREG_FXBNDRY, ((width*height-1)<<16) );	
 
 		DMAOUTREG( MGAREG_AR0, width * height - 1);  /* source
                                                                 texel
@@ -515,7 +465,7 @@ static void mgaUploadSubImage( mgaTextureObjectPtr t,int level,
 		
 		/* pad if needed so the exec is at the end of a
                    register quad */
-		MGADMA_DWGCTL_EXEC(cmd);	
+		DMAOUTREG( MGAREG_DWGCTL+MGAREG_MGA_EXEC, cmd );	
 	} else {
 		/* XY destination, linear iload */
 		cmd = DC_opcod_iload | 		/* image load */
@@ -528,13 +478,13 @@ static void mgaUploadSubImage( mgaTextureObjectPtr t,int level,
 	 	DC_shftzero_enable |	        /* required for iload */
 	 	DC_clipdis_enable;		/* don't use the clip rect */
 	
-		MGADMA_DSTORG(dstorg);	        /* location of buffer
+		DMAOUTREG(MGAREG_DSTORG, dstorg);	        /* location of buffer
                                                    we are uploading to */
-		MGADMA_MACCESS(texelMaccess);	/* 8 / 16 / 32 bit */
-		MGADMA_PITCH( image->Width );	/* texture width */
+		DMAOUTREG(MGAREG_MACCESS, texelMaccess);	/* 8 / 16 / 32 bit */
+		DMAOUTREG(MGAREG_PITCH, image->Width );	/* texture width */
 
-		MGADMA_YDSTLEN( y, height );	/* top to bottom */
-		MGADMA_FXBNDRY( x, x+width-1 );	/* full width */
+		DMAOUTREG(MGAREG_YDSTLEN, (y<<16)|height );	/* top to bottom */
+		DMAOUTREG(MGAREG_FXBNDRY,  x|((x+width-1)<<16) );	/* full width */
 
 		DMAOUTREG( MGAREG_AR0, width * height - 1);	/* source
                                                                    texel
@@ -542,7 +492,7 @@ static void mgaUploadSubImage( mgaTextureObjectPtr t,int level,
 		DMAOUTREG( MGAREG_AR3, 0 );			/* required */
 	
 		/* pad if needed so the exec is at the end of a register quad */
-		MGADMA_DWGCTL_EXEC(cmd);
+		DMAOUTREG( MGAREG_DWGCTL+MGAREG_MGA_EXEC, cmd);
 	}
 		
 	DMAADVANCE();
@@ -733,7 +683,7 @@ static void mgaCreateTexObj(mgaContextPtr ctx,
 	t->texOrg4 = textureHeapPhysical + t->memBlock->ofs + t->offsets[4];
 
 	/* warp texture registers */
-	if (MGA_IS_G200(MGAchipset)) {
+	if (MGA_IS_G200()) {
 		ofs = 28;
 	} else {
    		ofs = 11;	/* 11 */
@@ -837,7 +787,7 @@ static void mgaTexRegs( mgaTextureObjectPtr t, mgaUI32 tex1_bit ) {
 
 	/* Could move these out of here & end up with less if-spaghetti...
 	 */
-	if (MGA_IS_G200(MGAchipset)) {
+	if (MGA_IS_G200()) {
 		DMAOUTREG(0x2d00 + 24*4, t->texWidth );
 		DMAOUTREG(0x2d00 + 34*4, t->texHeight );
 	} else {
@@ -1087,7 +1037,7 @@ void mgaUpdateTextureState( GLcontext *ctx )
 	mgaContextPtr mmesa = MGA_CONTEXT( ctx );
 	mmesa->SoftwareFallback &= ~FALLBACK_TEXTURE;
 
-	if (MGA_IS_G400( MGAchipset )) {
+	if (MGA_IS_G400()) {
 		mgaUpdateTextureObject( ctx, 0 );		
 		mgaUpdateTextureStage( ctx, 0 );
 

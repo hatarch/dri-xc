@@ -35,20 +35,20 @@
 #include "mgacommon.h"
 #include "mgabuf.h"
 #include "mm.h"
-#include "g200_mac.h"
 #include "mgalog.h"
 #include "mgadma.h"
 #include "mgatex.h"
 #include "mgavb.h"
 
 
-#ifndef MESA31
-#error "The MGA driver now requires Mesa 3.1 or higher"
-#endif
 
 
-#define mgaContextMagic 0x47323030
-#define VALID_MGA_CONTEXT(ctx) ((ctx) && (ctx)->magic == mgaContextMagic)
+
+#define MGA_SET_FIELD(reg,mask,val)  reg = ((reg) & (mask)) | ((val) & ~(mask))
+#define MGA_FIELD(field,val) (((val) << (field ## _SHIFT)) & ~(field ## _MASK))
+#define MGA_GET_FIELD(field, val) ((val & ~(field ## _MASK)) >> (field ## _SHIFT))
+
+
 
 /* SoftwareFallback 
  *    - texture env GL_BLEND -- can be fixed 
@@ -78,11 +78,47 @@ typedef void (*mga_interp_func)( GLfloat t,
 				 const GLfloat *out );
 				 
 
+/* mga_buffer_t.Setup */
+#define MGA_SETUP_0        0x27262023
+#define MGA_SETUP_PITCH    1
+#define MGA_SETUP_CXBNDRY  2
+#define MGA_SETUP_YTOP     3
+#define MGA_SETUP_YBOT     4
+#define MGA_SETUP_5        0x030701ae
+#define MGA_SETUP_DSTORG   6
+#define MGA_SETUP_MACCESS  7
+#define MGA_SETUP_PLNWT    8
+#define MGA_SETUP_ZORG     9
+#define MGA_SETUP_SIZE     10
+
+/* Some phony ones for the reg_dirty bitfield:
+ */
+#define MGA_SETUP_DWGCTL    11
+#define MGA_SETUP_ALPHACTRL 12
+#define MGA_SETUP_FOGCOLOR  13
+#define MGA_SETUP_TDUAL0    14
+#define MGA_SETUP_TDUAL1    15
+#define MGA_SETUP_WFLAG     16
+
+/* if type == MGA_COLORBUFFER */
+#define MGA_PF_MASK  0xf0
+#define MGA_PF_INDEX 0
+#define MGA_PF_565   (1 << 4)
+#define MGA_PF_555   (9 << 4)
+#define MGA_PF_888   (3 << 4)
+#define MGA_PF_8888  (10 << 4)
+#define MGA_PF_HASALPHA (8 << 4)
+
 struct mga_context_t {
    mgaUI32 magic;
 
-   mgaBufferPtr DB;
-   GLcontext *gl_ctx;
+   GLcontext *glCtx;
+
+   /* Hardware state - moved from mgabuf.h
+    */
+   mgaUI32 Setup[MGA_SETUP_SIZE];
+   int SetupSize;
+
 
    mgaUI32 regDWGCTL;
    mgaUI32 regALPHACTRL;
@@ -135,19 +171,10 @@ extern GLuint mgaDDRegisterPipelineStages( struct gl_pipeline_stage *out,
 
 extern GLboolean mgaDDBuildPrecalcPipeline( GLcontext *ctx );
 
-
-extern mgaBufferPtr mgaDB;
-extern mgaBufferPtr mgaFrontBuffer;
 extern mgaContextPtr mgaCtx;
-extern int mgaIn3DContext;
 
 typedef struct {
-	mgaBufferPtr	bufferList;
-#if 0
-	/* logging stuff */
-	mgaUI32		logLevel;
-	FILE		*logFile;
-#endif
+
 	/* dma stuff */
 	mgaUI32		dmaDriver;	
         mgaUI32         dmaSize;
@@ -162,6 +189,7 @@ typedef struct {
         /* bookkeeping for textureing */
         struct mga_texture_object_s *TexObjList;
         struct mga_texture_object_s *currentTextureObject[2];
+
         mgaUI16 	*currentTexturePalette;
         mgaUI32         default32BitTextures;
         mgaUI32         swapBuffersCount;
@@ -197,9 +225,6 @@ typedef struct {
 					     waitfordmacompletion ever
 					     exited without having to
 					     wait */
-#if 0
-	mgaUI32		timeTemp; /* for time counting in logfiles */
-#endif  
 } mgaGlx_t;
 
 extern mgaGlx_t	mgaglx;
@@ -208,7 +233,6 @@ int	usec( void );
 void mgaLibInit();
 void mgaSoftReset();
 
-int mgaMakeCurrent(mgaContextPtr ctx, mgaBufferPtr buf);
 
 #define MGAPACKCOLOR555(r,g,b,a) \
   ((((r) & 0xf8) << 7) | (((g) & 0xf8) << 2) | (((b) & 0xf8) >> 3) | \
@@ -237,10 +261,11 @@ extern int MGA_DEBUG;
 #define MGA_DEBUG_OUTREG         0x4
 
 
-static __inline__ mgaUI32 mgaPackColor(mgaUI8 r, mgaUI8 g, 
-				   mgaUI8 b, mgaUI8 a)
+static __inline__ mgaUI32 mgaPackColor(mgaUI32 format,
+				       mgaUI8 r, mgaUI8 g, 
+				       mgaUI8 b, mgaUI8 a)
 {
-  switch (mgaDB->Attrib & MGA_PF_MASK) {
+  switch (format & MGA_PF_MASK) {
   case MGA_PF_555:
     return MGAPACKCOLOR555(r,g,b,a);
   case MGA_PF_565:

@@ -38,8 +38,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-extern mgaBufferPtr mgaDB;
-
 #define TEX0 {					\
   v->warp2.tu0 = tc0[i][0];			\
   v->warp2.tv0 = tc0[i][1];			\
@@ -306,10 +304,6 @@ void mgaDDViewport( GLcontext *ctx,
 		    GLint x, GLint y, 
 		    GLsizei width, GLsizei height )
 {
-  mgaMsg(10, "mgaDDViewport %d %d %d %d\n", x,y, width,height);
-  mgaMsg(10, "\tmgaDB = %p\n", mgaDB);
-  if (mgaDB) 
-    mgaMsg(10, "\tmagic = %x\n", mgaDB->magic);
 }
 
 

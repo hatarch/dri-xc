@@ -39,7 +39,6 @@
 #include <stdlib.h>
 
 #include "mm.h"
-#include "g200_mac.h"
 #include "mgalib.h"
 #include "mgaglx.h"
 #include "mgaclear.h"
@@ -65,18 +64,30 @@ extern void xsmesa_setup_DD_pointers( GLcontext *ctx );
  ***************************************/
 
 
-const GLubyte *mgaDDGetString( GLcontext *ctx, GLenum name )
+static const GLubyte *mgaDDGetString( GLcontext *ctx, GLenum name )
 {
    switch (name) {
    case GL_VENDOR:
       return "Utah GLX";
    case GL_RENDERER:
-      if (MGA_IS_G200(MGAchipset)) return "GLX-MGA-G200";
-      if (MGA_IS_G400(MGAchipset)) return "GLX-MGA-G400";
+      if (MGA_IS_G200()) return "GLX-MGA-G200";
+      if (MGA_IS_G400()) return "GLX-MGA-G400";
       return "GLX-MGA";
    default:
       return 0;
    }
+}
+
+
+static GLint mgaGetParameteri(const GLcontext *ctx, GLint param)
+{
+  switch (param) {
+  case DD_HAVE_HARDWARE_FOG:  
+    return 1; 
+  default:
+    mgaError("mgaGetParameteri(): unknown parameter!\n");
+    return 0; /* Should I really return 0? */
+  }
 }
 
 
@@ -93,7 +104,7 @@ void mgaDDExtensionsInit( GLcontext *ctx )
 
    /* Support multitexture only on the g400.
     */
-   if (!MGA_IS_G400( MGAchipset ) || glx_getint("mga_no_multitex")) 
+   if (!MGA_IS_G400()) 
    {
       gl_extensions_disable( ctx, "GL_EXT_multitexture" );
       gl_extensions_disable( ctx, "GL_SGIS_multitexture" );
@@ -102,7 +113,7 @@ void mgaDDExtensionsInit( GLcontext *ctx )
 
    /* Turn on texenv_add for the G400.
     */
-   if (MGA_IS_G400( MGAchipset ) && !glx_getint("mga_no_texenvadd"))
+   if (MGA_IS_G400())
    {
       gl_extensions_enable( ctx, "GL_EXT_texture_env_add" );
    }
@@ -121,16 +132,6 @@ void mgaDDExtensionsInit( GLcontext *ctx )
 }
 
 
-static GLint mgaGetParameteri(const GLcontext *ctx, GLint param)
-{
-  switch (param) {
-  case DD_HAVE_HARDWARE_FOG:  
-    return 1; 
-  default:
-    mgaError("mgaGetParameteri(): unknown parameter!\n");
-    return 0; /* Should I really return 0? */
-  }
-}
 
 
 

@@ -36,7 +36,6 @@
 #include "vb.h"
 #include "types.h"
 
-#include "xsmesaP.h"
 #include "glx_log.h"
 #include "context.h"
 #include "matrix.h"
@@ -47,7 +46,6 @@
 #include "mm.h"
 #include "mgabuf.h"
 #include "mgadd.h"
-#include "g200_mac.h"
 #include "mgalib.h"
 #include "mgalog.h"
 #include "mgadirect.h"
@@ -55,76 +53,7 @@
 #include "mgarender.h"
 #include "mgatris.h"
 
-extern XSMesaContext XSMesa;
 
-
-/*
- * mgaBackToFront24
- * Special code to blit from a 32 bit back buffer to a 24 bit depth buffer
- */
-static int mgaBackToFront24(DrawablePtr drawable, mgaBufferPtr buf) {
-	RegionPtr		prgnClip;
-	BoxPtr		pbox;
-	int 			i,nbox;
-	int 			xorg, yorg, pitch;
-	DMALOCALS;
-
-	prgnClip = &((WindowPtr)drawable)->clipList;
-	pbox = REGION_RECTS(prgnClip);
-	nbox = REGION_NUM_RECTS(prgnClip);
-	if( !nbox ) {
-		/* window is completely covered */
-		return Success;
-	}
-
-	xorg = drawable->x;
-	yorg = drawable->y;
-	pitch = buf->Pitch;
-
-	/* add the blit commands to the dma buffer */
-	/* FIXME: this may have overflow issues */
-	MGADMAGETPTR( 8000 );
-
-	/* we are going to treat the buffers as 8bpp and copy three pixel
-	wide strips to move the 24 bit rgb values.  */
-	MGADMA_DSTORG(mgaFrontBuffer->Setup[MGA_SETUP_DSTORG]);
-	MGADMA_MACCESS(0);	/* 8bpp */
-	MGADMA_PITCH( mgaFrontBuffer->Pitch * 3 );
-
-	MGADMA_SRCORG(buf->Setup[MGA_SETUP_DSTORG]);
-	DMAOUTREG(MGAREG_AR5,pitch * 4);
-
-	MGADMA_DWGCTL(DC_opcod_bitblt | DC_atype_rpl | DC_linear_xy |
-	     DC_solid_disable | DC_arzero_disable | DC_sgnzero_enable |
-	     DC_shftzero_enable | (0xC << DC_bop_SHIFT) | DC_bltmod_bfcol |
-	     DC_pattern_disable | DC_transc_disable | DC_clipdis_enable); 
-	     
-	/* xy bitblt each visible rectangle */
-	for (i=nbox; i > 0; i--) {
-		int	c;
-		int x = pbox->x1 - xorg;
-		int y = pbox->y1 - yorg;
-		int	src;
-		int	dest;
-		
-		dest = pbox->x1 * 3;
-		src = ( x + y*pitch ) * 4;
-		for ( c = pbox->x1 ; c < pbox->x2 ; c++ ) {
-			DMAOUTREG(MGAREG_AR0,src + 2);
-			DMAOUTREG(MGAREG_AR3,src);
-			MGADMA_FXBNDRY( dest, dest+2 );
-			MGADMA_YDSTLEN_EXEC(pbox->y1, pbox->y2 - pbox->y1 );
-			src += 4;
-			dest += 3;
-		}
-		pbox++;
-	}
-  
-	MGADMA_SRCORG(0);
- 	DMAADVANCE();
-
-   return Success;   
-}
 
 /*
  * mgaBackToFront
@@ -133,81 +62,60 @@ static int mgaBackToFront24(DrawablePtr drawable, mgaBufferPtr buf) {
  * info, and getting it would be a lot slower than just sending a
  * request to the server to do the blit there.
  */
-int mgaBackToFront(DrawablePtr drawable, mgaBufferPtr buf) {
-	RegionPtr		prgnClip;
-	BoxPtr		pbox;
-	int 			i,nbox;
-	int 			xorg, yorg, pitch;
-	DMALOCALS;
+static void mgaBackToFront( void ) {
+   __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;
+   __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;
+   mgaScreenPrivate *mgaScreen = (mgaScreenPrivate *)sPriv->private;
 
-	if (!VALID_MGA_BUFFER(buf)) {
-		mgaError("BackToFront(): invalid back buffer\n");
-		return BadMatch;
-	}
-	if ( !VALID_MGA_BUFFER(mgaFrontBuffer) ) {
-		mgaError("BackToFront(): invalid mgaFrontBuffer\n");
-		return BadMatch;
-	}
-	if ( drawable->width != buf->Width 
-		|| drawable->height != buf->Height 
-	 	|| drawable->type != DRAWABLE_WINDOW ) {
-		mgaError("BackToFront(): bad drawable\n");
-		return BadMatch;
-	}
+   XF86DRIClipRectPtr pbox = dPriv->pClipRects;
+   int nbox = dPriv->numClipRects;
 
-	/* 24 bit case is a separate hack */
-	if ( vgaBitsPerPixel == 24 ) { 
-		return mgaBackToFront24( drawable, buf );
-	}
+   if( nbox ) 
+   {
+      int i;
+      int xorg, yorg, pitch;
+      DMALOCALS;
 
-	prgnClip = &((WindowPtr)drawable)->clipList;
-	pbox = REGION_RECTS(prgnClip);
-	nbox = REGION_NUM_RECTS(prgnClip);
-	if( !nbox ) {
-		/* window is completely covered */
-		return Success;
-	}
-
-	xorg = drawable->x;
-	yorg = drawable->y;
-	pitch = buf->Pitch;
+      xorg = dPriv->x;
+      yorg = dPriv->y;
+      pitch = mgaScreen->backStride;
 	
 	
-	if (MESA_VERBOSE&VERBOSE_DRIVER)
-	   fprintf(stderr, "needEnter3D in mgaBackToFront\n");
+      if (MESA_VERBOSE&VERBOSE_DRIVER)
+	 fprintf(stderr, "needEnter3D in mgaBackToFront\n");
 
-	/* add the blit commands to the dma buffer */
-	MGADMAGETPTR( 10 + 10 * nbox );
+      /* add the blit commands to the dma buffer */
+      MGADMAGETPTR( 10 + 10 * nbox );
 
-	MGADMA_DSTORG(mgaFrontBuffer->Setup[MGA_SETUP_DSTORG]);
-	MGADMA_MACCESS(mgaFrontBuffer->Setup[MGA_SETUP_MACCESS]);
-	MGADMA_PITCH(mgaFrontBuffer->Setup[MGA_SETUP_PITCH]);
-	MGADMA_SRCORG(buf->Setup[MGA_SETUP_DSTORG]);
-	DMAOUTREG(MGAREG_AR5,pitch);
-	MGADMA_DWGCTL(DC_opcod_bitblt | DC_atype_rpl | DC_linear_xy |
-	     DC_solid_disable | DC_arzero_disable | DC_sgnzero_enable |
-	     DC_shftzero_enable | (0xC << DC_bop_SHIFT) | DC_bltmod_bfcol |
-	     DC_pattern_disable | DC_transc_disable | DC_clipdis_enable ); 
+      DMAOUTREG(MGAREG_DSTORG, mgaFrontBuffer->Setup[MGA_SETUP_DSTORG]);
+      DMAOUTREG(MGAREG_MACCESS, mgaFrontBuffer->Setup[MGA_SETUP_MACCESS]);
+      DMAOUTREG(MGAREG_PITCH, mgaFrontBuffer->Setup[MGA_SETUP_PITCH]);
+      DMAOUTREG(MGAREG_SRCORG, buf->Setup[MGA_SETUP_DSTORG]);
+      DMAOUTREG(MGAREG_AR5, pitch);
+      DMAOUTREG(MGAREG_DWGCTL, (DC_opcod_bitblt | DC_atype_rpl | DC_linear_xy |
+				DC_solid_disable | DC_arzero_disable | 
+				DC_sgnzero_enable | DC_shftzero_enable | 
+				(0xC << DC_bop_SHIFT) | DC_bltmod_bfcol | 
+				DC_pattern_disable | DC_transc_disable | 
+				DC_clipdis_enable) ); 
 	     
-	/* xy bitblt each visible rectangle */
-	for (i=nbox; i > 0; i--) {
-		int x = pbox->x1 - xorg;
-		int y = pbox->y1 - yorg;
-		int w = pbox->x2 - pbox->x1;
-		int h = pbox->y2 - pbox->y1;
-		int start = x + y*pitch;
-		DMAOUTREG(MGAREG_AR0,start + w - 1);
-		DMAOUTREG(MGAREG_AR3,start);
-		
-		MGADMA_FXBNDRY(pbox->x1,pbox->x2-1);
-		MGADMA_YDSTLEN_EXEC(pbox->y1,h);
-		pbox++;
-	}
+      /* xy bitblt each visible rectangle */
+      for (i=nbox; i > 0; i--) {
+	 int x = pbox->x1 - xorg;
+	 int y = pbox->y1 - yorg;
+	 int w = pbox->x2 - pbox->x1;
+	 int h = pbox->y2 - pbox->y1;
+	 int start = x + y*pitch;
+	 DMAOUTREG(MGAREG_AR0,start + w - 1);
+	 DMAOUTREG(MGAREG_AR3,start);		
+	 DMAOUTREG(MGAREG_FXBNDRY, (pbox->x1)|((pbox->x2-1)<<16));
+	 DMAOUTREG(MGAREG_YDSTLEN+MGAREG_MGA_EXEC, ((pbox->y1)<<16)|h);
+	 pbox++;
+      }
   
-	MGADMA_SRCORG(0);
- 	DMAADVANCE();
-
-	return Success;   
+      DMAOUTREG(MGAREG_SRCORG, 0);
+      DMAADVANCE();
+   }
 }
 
 
@@ -216,22 +124,55 @@ int mgaBackToFront(DrawablePtr drawable, mgaBufferPtr buf) {
  * Add hardware commands to draw a filled box for the
  * debugging display.
  */
-static void ClearBox( int x, int y, int w, int h, int r, int g, int b ) {
-	DMALOCALS;
-	mgaUI32	cmd;
+static void ClearBox( int cx, int cy, int cwidth, int cheight, 
+		      int r, int g, int b ) 
+{
+   __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;
+   __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;
+   i810ScreenPrivate *i810Screen = (i810ScreenPrivate *)sPriv->private;
 
-	MGADMAGETPTR( 32 );
+   int _nc = dPriv->numClipRects;
+      
+   while (_nc--) {
 
-	cmd = DC_opcod_trap | DC_arzero_enable | DC_sgnzero_enable | 
-	  DC_shftzero_enable | (0xC << DC_bop_SHIFT)  | 
-	  DC_atype_rstr | DC_solid_enable;
+      if (i810Ctx->needClip) {
+	 x = dPriv->pClipRects[_nc].x1;
+	 y = dPriv->pClipRects[_nc].y1;
+	 width = dPriv->pClipRects[_nc].x2 - x;
+	 height = dPriv->pClipRects[_nc].y2 - y;
 
-	MGADMA_FCOL(mgaPackColor(r,g,b,255));
-	MGADMA_YDSTLEN(y,h);
-	MGADMA_FXBNDRY(x,x+w);
-	MGADMA_DWGCTL_EXEC(cmd);
+	 if ( x < cx ) width -= cx - x, x = cx;
+	 if ( y < cy ) height -= cy - y, y = cy;	 
+	 if ( x + width > cx + cwidth ) width = cx + cwidth - x;
+	 if ( y + height > cy + cheight ) height = cy + cheight - y;
 
-	DMAADVANCE();
+	 if (width <= 0 || height <= 0)
+	    continue;
+
+      } else {
+	 x = cx;
+	 width = cwidth;
+	 y = cy;
+	 height = cheight;
+      }
+
+      {
+	 DMALOCALS;
+	 mgaUI32	cmd;
+
+	 MGADMAGETPTR( 32 );
+
+	 cmd = DC_opcod_trap | DC_arzero_enable | DC_sgnzero_enable | 
+	    DC_shftzero_enable | (0xC << DC_bop_SHIFT)  | 
+	    DC_atype_rstr | DC_solid_enable;
+
+	 DMAOUTREG(MGAREG_FCOL, mgaPackColor(r,g,b,255));
+	 DMAOUTREG(MGAREG_YDSTLEN, (y<<16)|h);
+	 DMAOUTREG(MGAREG_FXBNDRY, x|((x+w)<<16));
+	 DMAOUTREG(MGAREG_DWGCTL+MGAREG_MGA_EXEC, cmd);
+	 DMAADVANCE();
+      }
+   }
 }
 
 
@@ -240,166 +181,67 @@ static void ClearBox( int x, int y, int w, int h, int r, int g, int b ) {
  * Draw some small boxesin the corner of the buffer
  * based on some performance information
  */
-void mgaPerformanceBoxes( int is_direct ) {
-	int		w, x, t;
+static void mgaPerformanceBoxes( mgaContextPtr mmesa ) {
+   int		w, x, t;
 	
-	if ( !mgaglx.boxes || !mgaDB ) {
-		return;
-	}
   
-  	{
-	  	/* Make sure we draw into our window: */
-		DMALOCALS;
-		MGADMAGETPTR( 4 );
-	  	MGADMA_DSTORG(mgaDB->Setup[MGA_SETUP_DSTORG]);
-		MGADMA_MACCESS(mgaDB->Setup[MGA_SETUP_MACCESS]);
-		MGADMA_PITCH(mgaDB->Setup[MGA_SETUP_PITCH]);
-		MGADMA_PLNWT(mgaDB->Setup[MGA_SETUP_PLNWT]);
-	  	DMAADVANCE();
-  	}
+   {
+      /* Make sure we draw into our window: */
+      DMALOCALS;
+      MGADMAGETPTR( 4 );
+      DMAOUTREG(MGAREG_DSTORG, mmesa->Setup[MGA_SETUP_DSTORG]);
+      DMAOUTREG(MGAREG_MACCESS, mmesa->Setup[MGA_SETUP_MACCESS]);
+      DMAOUTREG(MGAREG_PITCH, mmesa->Setup[MGA_SETUP_PITCH]);
+      DMAOUTREG(MGAREG_PLNWT, mmesa->Setup[MGA_SETUP_PLNWT]);
+      DMAADVANCE();
+   }
 
-       	/* draw a box to show we are active, so if it is't seen
-	it means that it is completely software based rendering  */
-	/* draw a purple box if we are direct rendering */
-	if ( is_direct ) {			/* purple = direct (client dma) rendering */
-		ClearBox( 4, 4, 8, 8, 255, 0, 255 );
-	} else if ( mgaglx.dmaDriver ) {	/* white = server dma rendering */
-		ClearBox( 4, 4, 8, 8, 255, 255, 255 );
-	} else {				/* grey = server PDMA */
-		ClearBox( 4, 4, 8, 8, 128, 128, 128 );
-	}
+   /* draw a box to show we are active, so if it is't seen
+      it means that it is completely software based rendering  */
+   /* draw a purple box if we are direct rendering */
+   ClearBox( 4, 4, 8, 8, 255, 0, 255 );
+	
+	 
+   /* draw a red box if we had to wait for drawing to complete 
+      (software render or texture swap) */
+   if ( mgaglx.c_drawWaits ) {
+      ClearBox( 16, 4, 8, 8, 255, 0, 0 );
+      mgaglx.c_drawWaits = 0;
+   }
+	
+   /* draw a blue box if the register protection signal was hit */
+   if ( mgaglx.c_signals ) {
+      ClearBox( 28, 4, 8, 8, 0, 0, 255 );
+      mgaglx.c_signals = 0;
+   }
+	
+   /* draw a yellow box if textures were swapped */
+   if ( mgaglx.c_textureSwaps ) {
+      ClearBox( 40, 4, 8, 8, 255, 255, 0 );
+      mgaglx.c_textureSwaps = 0;
+   }
+	
+   /* draw a green box if we had to wait for dma to complete
+      (full utilization) on the previous frame */
+   if ( !mgaglx.hardwareWentIdle ) {
+      ClearBox( 64, 4, 8, 8, 0, 255, 0 );
+   }
 
-	/* Direct client doesn't set these values correctly */
-#if 0
-	/* draw a line over the first box if we are using a system memory back buffer */
-	if ( mgaDB->SystemMemory ) {
-		ClearBox( 4, 2, 8, 1, 255, 255, 255 );
-	}
-	 
-	/* draw a line over the first box if we are using a system memory depth buffer */
-	if ( mgaDB->ZBuffer && mgaDB->ZBuffer->SystemMemory ) {
-		ClearBox( 4, 14, 8, 1, 255, 255, 255 );
-	}
-#endif
-	 
-	/* draw a red box if we had to wait for drawing to complete 
-	(software render or texture swap) */
-	if ( mgaglx.c_drawWaits ) {
-		ClearBox( 16, 4, 8, 8, 255, 0, 0 );
-		mgaglx.c_drawWaits = 0;
-	}
-	
-	/* draw a blue box if the register protection signal was hit */
-	if ( mgaglx.c_signals ) {
-		ClearBox( 28, 4, 8, 8, 0, 0, 255 );
-		mgaglx.c_signals = 0;
-	}
-	
-	/* draw a yellow box if textures were swapped */
-	if ( mgaglx.c_textureSwaps ) {
-		ClearBox( 40, 4, 8, 8, 255, 255, 0 );
-		mgaglx.c_textureSwaps = 0;
-	}
-	
-	/* draw a green box if we had to wait for dma to complete (full utilization) 
-	on the previous frame */
-	if ( !mgaglx.hardwareWentIdle ) {
-		ClearBox( 64, 4, 8, 8, 0, 255, 0 );
-	}
-	mgaglx.hardwareWentIdle = 0;
-	
-	/* show buffer utilization */
-	if ( mgaglx.c_dmaFlush > 1 ) {
-		/* draw a solid bar if we flushed more than one buffer */
-		ClearBox( 4, 16, 252, 4, 255, 32, 32 );
-	} else {
-		/* draw bars to represent the utilization of primary and secondary buffers */
-		ClearBox( 4, 16, 252, 4, 32, 32, 32 );
-		t = dma_buffer->maxPrimaryDwords + dma_buffer->maxSecondaryDwords;
-		w = 252 * dma_buffer->primaryDwords / t;
-		if ( w < 1 ) {
-			w = 1;
-		}
-		ClearBox( 4, 16, w, 4, 196, 128, 128 );
-		x = 252 * dma_buffer->maxPrimaryDwords / t;
-		w = 252 * dma_buffer->secondaryDwords / t;
-		if ( w < 1 ) {
-			w = 1;
-		}
-		ClearBox( 4+x, 16, w, 4, 196, 128, 128 );
-	}
-	mgaglx.c_dmaFlush = 0;
+   mgaglx.hardwareWentIdle = 0;	
+   mgaglx.c_dmaFlush = 0;
 }
 
 
 /*
- * Copy the back buffer to the front buffer.  If there's no back buffer
- * this is a no-op.  Only called in indirect contexts.
+ * Copy the back buffer to the front buffer. 
  */
-void mgaServerSwapBuffers( XSMesaBuffer b ) {
-#ifdef PROFILE
-	GLdouble t0 = gl_time();
-#endif
-	mgaBufferPtr buf;
+void mgaServerSwapBuffers( void ) 
+{
+   mgaWarpFinishSerie();
 
-	mgaglx.swapBuffersCount++;
+   if ( mgaglx.boxes ) 
+      mgaPerformanceBoxes( );
 
-	/* make sure mesa gives us everything */
-	/* 3.1 leaves unsent verts without this, but there is probably
-	a better internal call to get them sent... */
-	if (mgaCtx && mgaCtx->gl_ctx)
-	   glFlush();
-
-	if ( !b->db_state ) {
-		/* not double buffered, so do nothing */
-	} else {
-		ValidateGC(b->frontbuffer, b->cleargc);
-		if ( b->backimage ) {
-			if ( (buf = (mgaBufferPtr)b->backimage->devPriv) != NULL && buf->Drawable ) {
-  			 	/* flush the last WARP triangle series */
-				mgaWarpFinishSerie();
-
-				/* diagnostic drawing tools */
-				mgaPerformanceBoxes( 0 );
-
-				/* hardware accelerated back to front blit */	
-				mgaBackToFront( (DrawablePtr)b->frontbuffer,buf );
-
-				/* make sure all dma is going to get executed */
-				/* if everything has gone well, this will be the only flush each frame */
-				mgaDmaFlush();
-			} else {
-				/* Use backimage's dimension (not buffer's) */
-				(*b->cleargc->ops->PutImage)((DrawablePtr)b->frontbuffer,
-							 b->cleargc,
-							 b->frontbuffer->depth,
-							 0, 0,
-							 b->backimage->width, 
-							 b->backimage->height,
-							 0, ZPixmap, b->backimage->data);
-			}
-		} else {
-			/* Copy pixmap to window on server */
-			(*b->cleargc->ops->CopyArea)((DrawablePtr)b->backpixmap,
-					       b->frontbuffer,
-					       b->cleargc,
-					       0, 0, b->width, b->height,
-					       0, 0);
-		}
-	}
-  
-	/* report performance counters */
-	mgaMsg(9, "swapBuffers: c_triangles:%i  c_lines:%i c_points:%i c_setup:%i c_textures:%i\n", 
-		mgaglx.c_triangles, mgaglx.c_lines, mgaglx.c_points, mgaglx.c_setupPointers,
-		mgaglx.c_textureSwaps );
-	mgaglx.c_triangles = 0;
-	mgaglx.c_lines = 0;
-	mgaglx.c_points = 0;
-	mgaglx.c_setupPointers = 0;
-	mgaMsg(9, "---------------------------------------------------------\n" );
-
-#ifdef PROFILE
-  XSMesa->gl_ctx->SwapCount++;
-  XSMesa->gl_ctx->SwapTime += gl_time() - t0;
-#endif
+   mgaBackToFront( mgaCtx );
+   mgaDmaFlush();
 }

@@ -39,7 +39,6 @@
 #include "context.h"
 #include "mgadepth.h"
 #include "types.h"
-#include "g200_mac.h"
 #include "mm.h"
 #include "mgalib.h"
 #endif
@@ -50,7 +49,7 @@
  * Return the address of the Z-buffer value for window coordinate (x,y):
  */
 #define Z_SETUP							\
-  GLdepth *zbstart = (GLdepth *)mgaDB->ZBuffer->BufAddr;	\
+!  GLdepth *zbstart = (GLdepth *)mgaDB->ZBuffer->BufAddr;	\
   GLint zbpitch = mgaDB->ZBuffer->Pitch;			\
   GLint zbheight = mgaDB->ZBuffer->Height;
 #define Z_ADDRESS( X, Y )  \

@@ -9,7 +9,6 @@
 
 #include "glx_log.h"
 #include "mm.h"
-#include "g200_mac.h"
 #include "mgalib.h"
 #include "mgaglx.h"
 #include "mgadd.h"
@@ -28,7 +27,7 @@ static void mgaUpdateZMode(const GLcontext *ctx)
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
    int zmode = 0;
 
-   if (ctx->Depth.Test && mgaDB->HasZORG) {
+   if (ctx->Depth.Test) {
       switch(ctx->Depth.Func)  { 
       case GL_NEVER:
 	 zmode = DC_zmode_nozcmp; break;
@@ -154,6 +153,9 @@ static void mgaDDFogfv(GLcontext *ctx, GLenum pname, const GLfloat *param)
 
 static void mgaUpdateAlphaMode(GLcontext *ctx)
 {
+   __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;	
+   __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;			
+   i810ScreenPrivate *mgaScreen = (mgaScreenPrivate *)sPriv->private;	
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
    int a = 0;
 
@@ -226,13 +228,13 @@ static void mgaUpdateAlphaMode(GLcontext *ctx)
       case GL_ONE_MINUS_SRC_ALPHA:
 	 a |= AC_src_om_src_alpha; break;
       case GL_DST_ALPHA:
-	 if (mgaDB->Attrib & MGA_PF_HASALPHA)
+	 if (mgaScreen->Attrib & MGA_PF_HASALPHA)
 	    a |= AC_src_dst_alpha;
 	 else
 	    a |= AC_src_one;
 	 break;
       case GL_ONE_MINUS_DST_ALPHA:
-	 if (mgaDB->Attrib & MGA_PF_HASALPHA)
+	 if (mgaScreen->Attrib & MGA_PF_HASALPHA)
 	    a |= AC_src_om_dst_alpha; 
 	 else 
 	    a |= AC_src_zero;
@@ -263,7 +265,7 @@ static void mgaUpdateAlphaMode(GLcontext *ctx)
 	    a |= AC_dst_one;
 	 break;
       case GL_ONE_MINUS_DST_ALPHA:
-	 if (mgaDB->Attrib & MGA_PF_HASALPHA)
+	 if (mgaScreen->Attrib & MGA_PF_HASALPHA)
 	    a |= AC_dst_om_dst_alpha;
 	 else
 	    a |= AC_dst_zero;
@@ -314,10 +316,10 @@ static void mgaUpdateClipping(const GLcontext *ctx)
    }
 
 
-   mgaDB->Setup[MGA_SETUP_CXBNDRY] = (MGA_FIELD(CXB_cxright,x2) | 
+   mmesa->Setup[MGA_SETUP_CXBNDRY] = (MGA_FIELD(CXB_cxright,x2) | 
 				      MGA_FIELD(CXB_cxleft,x1));
-   mgaDB->Setup[MGA_SETUP_YTOP] = y1*mgaDB->Pitch;
-   mgaDB->Setup[MGA_SETUP_YBOT] = y2*mgaDB->Pitch;
+   mmesa->Setup[MGA_SETUP_YTOP] = y1*mgaDB->Pitch;
+   mmesa->Setup[MGA_SETUP_YBOT] = y2*mgaDB->Pitch;
 
 
    mmesa->reg_dirty |= ((1<<MGA_SETUP_CXBNDRY) |
@@ -388,13 +390,18 @@ static GLboolean mgaDDColorMask(GLcontext *ctx,
 				GLboolean b, GLboolean a )
 {
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
-   GLuint mask;
-   mask = mgaPackColor(ctx->Color.ColorMask[RCOMP],
-		       ctx->Color.ColorMask[GCOMP],
-		       ctx->Color.ColorMask[BCOMP],
-		       ctx->Color.ColorMask[ACOMP]);
+   __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;	
+   __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;			
+   mgaScreenPrivate *mgaScreen = (mgaScreenPrivate *)sPriv->private;	
+
+
+   GLuint mask = mgaPackColor(mgaScreen->Attrib,
+			      ctx->Color.ColorMask[RCOMP],
+			      ctx->Color.ColorMask[GCOMP],
+			      ctx->Color.ColorMask[BCOMP],
+			      ctx->Color.ColorMask[ACOMP]);
   
-   switch (mgaDB->Attrib & MGA_PF_MASK)
+   switch (mgaScreen->Attrib & MGA_PF_MASK)
    {
    case MGA_PF_555:
    case MGA_PF_565:
@@ -402,8 +409,8 @@ static GLboolean mgaDDColorMask(GLcontext *ctx,
       break;
    }
 
-   if (mgaDB->Setup[MGA_SETUP_PLNWT] != mask) {
-      mgaDB->Setup[MGA_SETUP_PLNWT] = mask;      
+   if (mmesa->Setup[MGA_SETUP_PLNWT] != mask) {
+      mmesa->Setup[MGA_SETUP_PLNWT] = mask;      
       MGA_CONTEXT(ctx)->new_state |= MGA_NEW_MASK; 
       mmesa->reg_dirty |= (1<<MGA_SETUP_PLNWT);
    }
@@ -460,31 +467,31 @@ void mgaUpdateRegs( GLcontext *ctx )
       
    MGADMAGETPTR( 28 ); 
 
-   DMAOUTREG( MGAREG_PITCH, mgaDB->Setup[MGA_SETUP_PITCH] );
+   DMAOUTREG( MGAREG_PITCH, mmesa->Setup[MGA_SETUP_PITCH] );
 
    /* the G400 seems to have an issue with the second WARP not
       stalling clipper register writes.  This bothers me, but the
       only way I could get it to never clip the last triangle under
       any circumstances is by inserting TWO dwgsync commands 
    */
-   if(MGA_IS_G400(MGAchipset) && (regs & (1<<MGA_SETUP_CXBNDRY))) {
+   if(MGA_IS_G400() && (regs & (1<<MGA_SETUP_CXBNDRY))) {
       DMAOUTREG( MGAREG_DWGSYNC, SYNC_DMA_BUSY );
       DMAOUTREG( MGAREG_DWGSYNC, SYNC_DMA_BUSY );
    }
 
-   DMAOUTREG( MGAREG_CXBNDRY, mgaDB->Setup[MGA_SETUP_CXBNDRY] );
-   DMAOUTREG( MGAREG_YTOP, mgaDB->Setup[MGA_SETUP_YTOP] );
-   DMAOUTREG( MGAREG_YBOT, mgaDB->Setup[MGA_SETUP_YBOT] );
-   DMAOUTREG( MGAREG_DSTORG, mgaDB->Setup[MGA_SETUP_DSTORG] );
-   DMAOUTREG( MGAREG_MACCESS, mgaDB->Setup[MGA_SETUP_MACCESS] );
-   DMAOUTREG( MGAREG_PLNWT, mgaDB->Setup[MGA_SETUP_PLNWT] );
-   DMAOUTREG( MGAREG_ZORG, mgaDB->Setup[MGA_SETUP_ZORG] );
+   DMAOUTREG( MGAREG_CXBNDRY, mmesa->Setup[MGA_SETUP_CXBNDRY] );
+   DMAOUTREG( MGAREG_YTOP, mmesa->Setup[MGA_SETUP_YTOP] );
+   DMAOUTREG( MGAREG_YBOT, mmesa->Setup[MGA_SETUP_YBOT] );
+   DMAOUTREG( MGAREG_DSTORG, mmesa->Setup[MGA_SETUP_DSTORG] );
+   DMAOUTREG( MGAREG_MACCESS, mmesa->Setup[MGA_SETUP_MACCESS] );
+   DMAOUTREG( MGAREG_PLNWT, mmesa->Setup[MGA_SETUP_PLNWT] );
+   DMAOUTREG( MGAREG_ZORG, mmesa->Setup[MGA_SETUP_ZORG] );
    DMAOUTREG( MGAREG_DWGCTL, mmesa->regDWGCTL );
    DMAOUTREG( MGAREG_ALPHACTRL, mmesa->regALPHACTRL );
    DMAOUTREG( MGAREG_FOGCOL, mmesa->regFOGCOLOR );
    DMAOUTREG( MGAREG_WFLAG, mmesa->regWFLAG );
 
-   if (MGA_IS_G400(MGAchipset)) { 
+   if (MGA_IS_G400()) { 
       DMAOUTREG( MGAREG_WFLAG1, mmesa->regWFLAG );
       DMAOUTREG( MGAREG_TDUALSTAGE0, mmesa->regTDUAL[0] );
       DMAOUTREG( MGAREG_TDUALSTAGE1, mmesa->regTDUAL[1] );      

@@ -43,7 +43,6 @@
 #include "mm.h"
 #include "mgabuf.h"
 #include "mgadd.h"
-#include "g200_mac.h"
 #include "mgalib.h"
 #include "mgalog.h"
 #include "mgadirect.h"
@@ -106,6 +105,8 @@ void mgaDmaResetBuffer( void ) {
  * mgaFlushRealDma
  */
 static void mgaFlushRealDma( void ) {
+
+#if 0
 	int		count;
 	mgaUI32	dmaEnd;
 
@@ -113,11 +114,6 @@ static void mgaFlushRealDma( void ) {
 		return;
 	}
 	mgaMsg( 11, "mgaFlushRealDma()\n" );
-
-#ifndef	NO_MTRR
-	/* make sure any write combining data is flushed */
-	FlushWriteCombining();
-#endif
 
 	/* if we are using a card memory buffer, do a read to 
 	   guarantee the store buffer is flushed */
@@ -136,12 +132,7 @@ static void mgaFlushRealDma( void ) {
 			dma_buffer->physicalAddress,
 			dmaEnd);
 
-
-	/* if we are going to run async, throw a signal if X tries to use
-	the hardware registers */
-	if ( mgaglx.dmaDriver == 3 ) {
-		LockRegisters();
-	}
+#endif
 }
 
 /*
@@ -313,9 +304,8 @@ void mgaDmaOverflow( int newDwords ) {
 	 * because we may have overflowed from inside that (especially
 	 * with texture uploads), and the recursion would be Bad.
 	 */
-	 if ( mgaDB ) {
+	 if ( mgaCtx ) 
 		mgaUpdateRegs( ~0 );
-	}
 
 	mgaglx.c_overflows++;
 	
@@ -429,58 +419,6 @@ void mgaSecondaryDma( transferType_t transferType, mgaUI32 *data, int dwords ) {
 
 
 
-void mgaSetupDma( mgaUI32 *data, int dwords ) 
-{
-	int		base;
-	int		offset;
-	DMALOCALS;
-
-	if ( data < dma_buffer->virtualAddress + dma_buffer->maxPrimaryDwords )
-		FatalError( "mgaSetupDma error: below start\n" );
-	
-	if ( dwords <= 0 ) 
-		FatalError( "mgaSetupDma error: dwords <= 0\n" );
-	
-	if ( data - dma_buffer->virtualAddress + dwords > 
-	     dma_buffer->maxSecondaryDwords + dma_buffer->maxPrimaryDwords ) {
-		FatalError( "mgaSetupDma error: past end\n" );
-	}	
-
-	offset = (char *)data - (char *)dma_buffer->virtualAddress;
-	
-	base = dma_buffer->physicalAddress + offset;
-
-	if (MGA_DEBUG&MGA_DEBUG_OUTREG)
-		fprintf(stderr, 
-			"mgaSetupDma: virt %p, offset %x, phys %x, bytes %i\n",
-			data, offset, base, dwords * 4 );
-
-	
-	BEGIN_CLIP_LOOP() 
-		{
-			/* this cannot be allowed to overflow, because
-			   the setup buffer has already been allocated
-			   in this block */
-			MGADMAGETPTR_NO_OVERFLOW(5);
-			
-			DMAOUTREG( MGAREG_SETUPADDRESS, 
-				   ( base | SETADD_mode_vertlist ) );
-			DMAOUTREG( MGAREG_SETUPEND, 
-				   ( ( base + dwords*4 ) | mgaglx.use_agp ) );
-
-			/* don't pad the extra registers, because when
-			   secondary dma ends, it will always fetch a
-			   new quad */
-			DMAADVANCECHOP();
-		}
-	END_CLIP_LOOP();
-
-	/* now check for overflow */
-	if( dma_buffer->primaryDwords > dma_buffer->primaryOverflowPoint ) 
-		mgaDmaOverflow( 0 );	
-}
-
-
 /*
  * mgaAllocPrimaryAndSecondaryBuffer
  */
@@ -502,55 +440,4 @@ mgaUI32 *mgaAllocPrimaryAndSecondaryBuffer( int primaryDwords,
 
 
 
-
-/* Setup DMA needs to get the physical address of the start of the
- * region returned.  The vertex data will be placed in the first
- * section of the buffer, followed directly by the elements (which are
- * really just pointers into the vertex data).  Only the elements will
- * be sent by the driver as dma - the vertices will be fetched in turn
- * by the card (I think).  
- *
- * Maybe we should be putting the vertices directly into card
- * memory to cut down host->card traffic...
- */
-mgaUI32	*mgaAllocSetupBuffer( int dwords, mgaUI32 *phys_start ) 
-{
-	mgaUI32	*buf, start;
-
-	mgaWarpFinishSerie();
-
-	if (mgaCtx->new_state) 
-		FatalError("mgaAllocSetupBuffer: mgaCtx->new_state == %x\n",
-			   mgaCtx->new_state);
-
-	/* make sure there is room */	
-	if ( dma_buffer->secondaryDwords + dwords + 7 > 
-	     dma_buffer->maxSecondaryDwords ) 
-		mgaDmaSecondaryOverflow( dwords + 7 );
-       	
-	start = dma_buffer->maxPrimaryDwords + dma_buffer->secondaryDwords;
-
-	if (start & 3) {
-		int bump = 4 - (start & 3);
-		dma_buffer->secondaryDwords += bump;
-		start += bump;
-	}
-
-	if (dwords & 3) {
-		int bump = 4 - (dwords & 3);
-		dwords += bump;
-	}
-
-	*phys_start = dma_buffer->physicalAddress + start * 4;
-	buf = dma_buffer->virtualAddress + start;
-	dma_buffer->secondaryDwords += dwords;
-	 
-	if (MGA_DEBUG&MGA_DEBUG_OUTREG)
-		fprintf(stderr, "allocated setup buffer, %d dwords, "
-			"start %x (phys %x, virt %p)\n",
-			dwords, start, *phys_start, buf);
-	
-	mgaglx.warp_serieStart = buf + dwords;
-	return buf;
-}
 

@@ -58,31 +58,12 @@ DATA3
  (ADRINDEX(i3) << 24))
 
 
-/*
-   Before we submit a dma command buffer, we write SYNC_DMA_BUSY to DWGSYNC.
-   The last command in the dma buffer will clear DWGSYNC.
-   The X server might also change the value in DWGSYNC, but the register
-   locking guarantees that dma will complete first.  We will spin until
-   timeout in waitDmaCompletion() if the X server ever happens to use
-   our magic value.
-
-   Any time DWGSYNC is read and it holds SYNC_DMA_BUSY, then dma is still
-   active and we need to wait until it is cleared.
-   
-   If any other code needs to add a DWGSYNC to the command stream for any
-   reason, this value must be used.
-*/
-#define SYNC_DMA_BUSY	0xea832534		/* just a random number */
-
 /* the main initialization of the entire mga hardware driver */
 GLboolean mgaInitGLX( void );
 
 /* a flush command will guarantee that all data added to the dma buffer
 is on its way to the card, and will eventually complete with no more
-intervention.  If running with pseudo dma, this will be the same as a finish
-call, but if async dma is active then the card will be executing the commands
-while the cpu is doing other work.  A protected memory region keeps X server
-interaction with the hardware registers safe. */
+intervention.  */
 void mgaDmaFlush( void );
 
 /* the overflow function is called when a block can't be allocated
@@ -108,9 +89,8 @@ typedef enum {
 	TT_VERTEX
 } transferType_t;
 
-/* secondary dma is for TT_BLIT and TT_VERTEX transfers, and can be
-properly simulated with pseudo dma if needed.  The data pointer should
-be from a previous mgaAllocSecondaryBuffer() */
+/* secondary dma is for TT_BLIT and TT_VERTEX transfers.  The data
+pointer should be from a previous mgaAllocSecondaryBuffer() */
 void mgaSecondaryDma( transferType_t transferType, mgaUI32 *data, int dwords );
 
 /* 
@@ -165,9 +145,6 @@ extern	mgaUI32		textureHeapPhysical; /* 0 if we aren't using
                                                 PCI texturing */
 extern	unsigned char	*textureHeapVirtual; /* correct for either
                                                 local or PCI heaps */
-
-extern	mgaUI32		*pseudoDmaVirtual; /* our local mapping of
-                                              pdma window */
 
 extern mgaDma_buffer	*dma_buffer;
 extern mgaUI32           mgaActiveDmaBuffer;
