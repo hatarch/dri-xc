@@ -273,6 +273,7 @@ LinkSourceFile(winpos.h, $(MESASRCDIR)/src)
 		winpos.o
 
 #ifdef i386Architecture
+  ASM_SUBDIRS = X86
      ASM_SRCS =
      ASM_OBJS =
 #if MesaUseMMX
@@ -285,6 +286,13 @@ LinkSourceFile(winpos.h, $(MESASRCDIR)/src)
      SSE_DEFS = -DUSE_SSE_ASM
 #endif
      ASM_DEFS = -DUSE_X86_ASM $(MMX_DEFS) $(3DNOW_DEFS) $(SSE_DEFS)
+#endif
+
+#ifdef SparcArchitecture
+  ASM_SUBDIRS = SPARC
+     ASM_SRCS =
+     ASM_OBJS =
+     ASM_DEFS = -DUSE_SPARC_ASM
 #endif
 
 #ifdef UseCompaqMathLibrary
@@ -303,8 +311,6 @@ LinkSourceFile(winpos.h, $(MESASRCDIR)/src)
 #undef DoProfileLib ProfileLibGlx
 #endif
 
-#if GlxDriverUsesMesa || !GlxUseBuiltInDRIDriver
-
 #include <Library.tmpl>
 
 LibraryObjectRule()
@@ -312,22 +318,13 @@ LibraryObjectRule()
 SubdirLibraryRule($(OBJS))
 NormalLintTarget($(SRCS))
 
-#ifdef i386Architecture
-
 #define IHaveSubdirs
 #define PassCDebugFlags
 
-SUBDIRS = X86 math array_cache swrast swrast_setup tnl tnl_dd X
+SUBDIRS = $(ASM_SUBDIRS) math array_cache swrast swrast_setup tnl tnl_dd X
+
 
 MakeSubdirs($(SUBDIRS))
 DependSubdirs($(SUBDIRS))
-
-#endif
-
-#else
-
-AllTarget($(OBJS))
-
-#endif
 
 DependTarget()
