@@ -41,9 +41,11 @@
  *		Doug Merritt
  *			doug@netcom.com
  *		Fixed 32bpp hires 8MB horizontal line glitch at middle right
+ *		Niels Gram Jeppesen
+ *		Added digital screen option for first head
  */
-
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_driver.c,v 1.189 2001/02/15 18:16:18 eich Exp $ */
+ 
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/mga/mga_driver.c,v 1.195 2001/04/06 02:09:12 dawes Exp $ */
 
 /*
  * This is a first cut at a non-accelerated version to work with the
@@ -1164,6 +1166,7 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
     Bool digital = FALSE;
     Bool tv = FALSE;
     Bool swap_head = FALSE;
+    ULONG status;
 #endif
 
     /*
@@ -1382,6 +1385,7 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
     /* Process the options */
     xf86ProcessOptions(pScrn->scrnIndex, pScrn->options, MGAOptions);
 
+#if !defined(__powerpc__)
     pMga->softbooted = FALSE;
     if (xf86ReturnOptValBool(MGAOptions, OPTION_INT10, FALSE) &&
         xf86LoadSubModule(pScrn, "int10")) {
@@ -1392,6 +1396,7 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
 	if (pInt) pMga->softbooted = TRUE;
         xf86FreeInt10(pInt);
     }
+#endif
 
     /* Set the bits per RGB for 8bpp mode */
     if (pScrn->depth == 8)
@@ -1656,6 +1661,7 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
     xf86DrvMsg(pScrn->scrnIndex, from, "Linear framebuffer at 0x%lX\n",
 	       (unsigned long)pMga->FbAddress);
 
+#if !defined(__powerpc__)
     if (pMga->device->IOBase != 0) {
 	/* Require that the config file value matches one of the PCI values. */
 	if (!xf86CheckPciMemBase(pMga->PciInfo, pMga->device->IOBase)) {
@@ -1681,6 +1687,9 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
 	    return FALSE;
 	}
     }
+#else
+    pMga->IOAddress = pMga->PciInfo->memBase[0];
+#endif
     xf86DrvMsg(pScrn->scrnIndex, from, "MMIO registers at 0x%lX\n",
 	       (unsigned long)pMga->IOAddress);
 
@@ -1696,6 +1705,7 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
     }
 
 
+#if !defined(__powerpc__)
     /*
      * Find the BIOS base.  Get it from the PCI config if possible.  Otherwise
      * use the VGA default.  Allow the config file to override this.
@@ -1736,6 +1746,7 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
 
     xf86DrvMsgVerb(pScrn->scrnIndex, X_INFO, 2,
 		   "MGABios.RamdacType = 0x%x\n", pMga->Bios.RamdacType);
+#endif /* !__powerpc__ */
 
     /* HW bpp matches reported bpp */
     pMga->HwBpp = pScrn->bitsPerPixel;
@@ -1829,6 +1840,7 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
      */
     (*pMga->PreInit)(pScrn);
 
+#if !defined(__powerpc__)
     /* Load DDC if we have the code to use it */
     /* This gives us DDC1 */
     if (pMga->ddc1Read || pMga->i2cInit) {
@@ -1858,6 +1870,7 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
 
     /* Read and print the Monitor DDC info */
     pScrn->monitor->DDC = MGAdoDDC(pScrn);
+#endif /* !__powerpc__ */
 
     /*
      * If the driver can do gamma correction, it should call xf86SetGamma()
@@ -2054,7 +2067,8 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
 	}
 
         if (!swap_head) {
-          mgaModeInfo.flOutput = MGAMODEINFO_ANALOG1;
+          mgaModeInfo.flOutput = (digital == TRUE) ? MGAMODEINFO_DIGITAL2
+					: MGAMODEINFO_ANALOG1;
         } else {
           mgaModeInfo.flOutput = MGAMODEINFO_ANALOG2;
         }
@@ -2090,9 +2104,9 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
         pMga->pClientStruct = pMgaEnt->pClientStruct;
         pMga->pMgaHwInfo = pMga->pMgaHwInfo;
     }
-    if(MGAValidateMode(pMga->pBoard,&mgaModeInfo) != 0) {
+    if((status = MGAValidateMode(pMga->pBoard,&mgaModeInfo)) != 0) {
 	xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-		   "MGAValidateMode from HALlib found the mode to be invalid\n");
+		   "MGAValidateMode from HALlib found the mode to be invalid: 0x%lx\n", status);
         return FALSE;
     }
     pScrn->displayWidth = mgaModeInfo.ulFBPitch;
@@ -2483,6 +2497,10 @@ MGASave(ScrnInfoPtr pScrn)
     MGA_HAL(if (pMga->pBoard != NULL) MGASaveVgaState(pMga->pBoard));
 #endif
 
+    /* I need to save the registers for the second head also */
+    /* Save the register for 0x80 to 0xa0 */
+    /* Could call it dac2Saved */
+
     /* Only save text mode fonts/text for the primary card */
     (*pMga->Save)(pScrn, vgaReg, mgaReg, pMga->Primary);
 }
@@ -2623,8 +2641,9 @@ MGAModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	}
     } else {
         if (!swap_head) {
-	  pMga->pMgaModeInfo->flOutput = MGAMODEINFO_ANALOG1 |
-					 MGAMODEINFO_FORCE_PITCH;
+	  pMga->pMgaModeInfo->flOutput = 
+	    ((digital == TRUE) ? MGAMODEINFO_DIGITAL2 : MGAMODEINFO_ANALOG1) |
+	    MGAMODEINFO_FORCE_PITCH;
         } else {
           pMga->pMgaModeInfo->flOutput = MGAMODEINFO_ANALOG2 |
                                          MGAMODEINFO_FORCE_PITCH;
@@ -2661,9 +2680,6 @@ MGAModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 	return FALSE;
     }
     );	/* MGA_HAL */
-
-#define outMGAdreg(reg, val) OUTREG8(RAMDAC_OFFSET + (reg), val)
-#define outMGAdac(reg, val) (outMGAdreg(MGA1064_INDEX, reg), outMGAdreg(MGA1064_DATA, val))
 
     MGA_HAL(
     if(pMga->SecondCrtc == FALSE && pMga->HWCursor == TRUE) {
@@ -2743,7 +2759,7 @@ MGACrtc2FillStrip(ScrnInfoPtr pScrn)
     } else {
 	xf86SetLastScrnFlag(pScrn->entityList[0], pScrn->scrnIndex);
 	pMga->RestoreAccelState(pScrn);
-	pMga->SetupForSolidFill(pScrn, 0, GXcopy, 0x00000000);
+	pMga->SetupForSolidFill(pScrn, 0, GXcopy, 0xFFFFFFFF);
 	pMga->SubsequentSolidFillRect(pScrn, pScrn->virtualX, 0,
 				  pScrn->displayWidth - pScrn->virtualX,
 				  pScrn->virtualY);
@@ -2811,10 +2827,13 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 
 	  /* Detecting for type of display */
 	  if (pMga->pMgaHwInfo->ulCapsSecondOutput & MGAHWINFOCAPS_OUTPUT_TV) {
-	  	xf86DrvMsg(pScrn->scrnIndex, X_INFO, "TV detected\n");
+	  	xf86DrvMsg(pScrn->scrnIndex, X_PROBED, "TV detected\n");
+	  }
+	  if (pMga->pMgaHwInfo->ulCapsFirstOutput & MGAHWINFOCAPS_OUTPUT_DIGITAL) {
+	  	xf86DrvMsg(pScrn->scrnIndex, X_PROBED, "Digital Screen detected\n");
 	  }
 	  if (pMga->pMgaHwInfo->ulCapsSecondOutput & MGAHWINFOCAPS_OUTPUT_DIGITAL) {
-	  	xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Digital Screen detected\n");
+	  	xf86DrvMsg(pScrn->scrnIndex, X_PROBED, "Digital Screen detected\n");
 	  }
 
 	  /* Now copy these to the entitystructure */
@@ -3140,6 +3159,9 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
     /* For the second head, work around display problem. */
     if (pMga->SecondCrtc) {
 	MGACrtc2FillStrip(pScrn);
+    } else {
+	/* shut second head */
+	outMGAdac(0xa0,0x08);
     }
 
     /* Done */
@@ -3254,6 +3276,10 @@ MGAEnterVT(int scrnIndex, int flags)
     }
 #endif
 
+    if (!pMga->SecondCrtc) {
+	outMGAdac(0xa0,0x08);
+    }  
+
     if (!MGAModeInit(pScrn, pScrn->currentMode))
 	return FALSE;
     MGAAdjustFrame(scrnIndex, pScrn->frameX0, pScrn->frameY0, 0);
@@ -3299,10 +3325,13 @@ MGALeaveVT(int scrnIndex, int flags)
 {
     ScrnInfoPtr pScrn = xf86Screens[scrnIndex];
     vgaHWPtr hwp = VGAHWPTR(pScrn);
+    MGAPtr pMga = MGAPTR(pScrn);
 #ifdef XF86DRI
     ScreenPtr pScreen;
-    MGAPtr pMga;
 #endif
+
+    /* Close second Crtc */
+    outMGAdac(0xa0, 0x08);
 
     MGARestore(pScrn);
     vgaHWLock(hwp);
@@ -3310,7 +3339,6 @@ MGALeaveVT(int scrnIndex, int flags)
     if (xf86IsPc98())
 	outb(0xfac, 0x00);
 #ifdef XF86DRI
-    pMga = MGAPTR(pScrn);
     if (pMga->directRenderingEnabled) {
         pScreen = screenInfo.screens[scrnIndex];
         DRILock(pScreen, 0);
@@ -3335,6 +3363,8 @@ MGACloseScreen(int scrnIndex, ScreenPtr pScreen)
     vgaHWPtr hwp = VGAHWPTR(pScrn);
     MGAPtr pMga = MGAPTR(pScrn);
     MGAEntPtr pMgaEnt = NULL;
+
+    MGA_NOT_HAL(outMGAdac(0xa0, 0x08));
 
     if (pScrn->vtSema) {
 	if (pMga->FBDev) {

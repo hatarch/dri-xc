@@ -13,7 +13,7 @@
     <date>15 March 2001
 
     <ident>
-    $XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/DRIcomp.sgml,v 1.10 2001/01/08 01:07:34 martin Exp $
+    $XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/DRIcomp.sgml,v 1.13 2001/04/05 19:29:42 dawes Exp $
     </ident>
 
     <toc>
@@ -156,7 +156,7 @@
           compilation problems.
 	<item>Read /usr/src/linux/Documentation/Changes.
 	  This file lists the minimum requirements for all software
-	  packages required to build the kernel.  You must upgrage at
+	  packages required to build the kernel.  You must upgrade at
 	  least gcc, make, binutils and modutils to at least the
 	  versions specified in this file.  The other packages may not
 	  be needed.  If you are upgrading from Linux 2.2.x you must
@@ -219,22 +219,22 @@
         runtime which CPU-dependent optimizations should be used and
 	enable them where appropriate.
 
-        <sect1>Intel Pentium III Features
-        <p>
+        <sect1>Intel Pentium III Features <p>
+
             The Pentium III SSE (Katmai) instructions are used in
             optimized vertex transformation functions in the Mesa-based
             DRI drivers.
             On Linux, SSE requires a recent kernel (such as 2.4.0-test11
             or later) both at compile time and runtime.
 
-        <sect1>AMD 3DNow! Features
-        <p>
+        <sect1>AMD 3DNow! Features <p>
+
             AMD's 3DNow! instructions are used in optimized vertex
             transformation functions in the Mesa-based DRI drivers.
             3DNow! is supported in most versions of Linux.
 
-        <sect1>Alpha Features
-	<p>
+        <sect1>Alpha Features <p>
+
             On newer Alpha processors a significant performance increase
             can be seen with the addition of the -mcpu= option to GCC.
             This option is dependent on the architecture of the processor.

@@ -1,4 +1,3 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/mga/mgadd.c,v 1.7 2001/01/08 01:07:18 martin Exp $ */
 /*
  * Copyright 2000-2001 VA Linux Systems, Inc.
  * All Rights Reserved.
@@ -25,6 +24,8 @@
  * Authors:
  *    Keith Whitwell <keithw@valinux.com>
  */
+/* $XFree86: xc/lib/GL/mesa/src/drv/mga/mgadd.c,v 1.9 2001/04/01 13:59:59 tsi Exp $ */
+
 
 #include "types.h"
 #include "vbrender.h"
@@ -62,14 +63,14 @@
 static const GLubyte *mgaDDGetString( GLcontext *ctx, GLenum name )
 {
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
-   static GLubyte buffer[128];
+   static char buffer[128];
 
    switch ( name ) {
    case GL_VENDOR:
       return (GLubyte *) "VA Linux Systems Inc.";
 
    case GL_RENDERER:
-      sprintf( (void *)buffer, "Mesa DRI %s " MGA_DATE,
+      sprintf( buffer, "Mesa DRI %s " MGA_DATE,
 	       MGA_IS_G400(mmesa) ? "G400" :
 	       MGA_IS_G200(mmesa) ? "G200" : "MGA" );
 
@@ -109,7 +110,7 @@ static const GLubyte *mgaDDGetString( GLcontext *ctx, GLenum name )
 	 strncat( buffer, "/SSE", 4 );
       }
 #endif
-      return buffer;
+      return (GLubyte *)buffer;
 
    default:
       return NULL;

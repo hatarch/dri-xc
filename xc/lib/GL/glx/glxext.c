@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/glx/glxext.c,v 1.10 2001/01/16 05:10:55 martin Exp $ */
+/* $XFree86: xc/lib/GL/glx/glxext.c,v 1.12 2001/03/21 16:04:39 dawes Exp $ */
 
 /*
 ** License Applicability. Except to the extent portions of this file are
@@ -33,8 +33,6 @@
 ** published by SGI, but has not been independently verified as being
 ** compliant with the OpenGL(R) version 1.2.1 Specification.
 **
-** $Date$ $Revision$
-** $Header$
 */
 
 /*                                                            <
@@ -228,7 +226,7 @@ static void FreeScreenConfigs(__GLXdisplayPrivate *priv)
 	    psc->configs = 0;	/* NOTE: just for paranoia */
 	}
 
-#if GLX_DIRECT_RENDERING
+#ifdef GLX_DIRECT_RENDERING
 	/* Free the direct rendering per screen data */
 	if (psc->driScreen.private)
 	    (*psc->driScreen.destroyScreen)(priv->dpy, i,

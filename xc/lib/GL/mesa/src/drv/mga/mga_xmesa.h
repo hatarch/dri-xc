@@ -1,4 +1,3 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/mga/mga_xmesa.h,v 1.6 2000/09/24 13:51:05 alanh Exp $ */
 /*
  * Copyright 2000-2001 VA Linux Systems, Inc.
  * All Rights Reserved.
@@ -25,6 +24,7 @@
  * Authors:
  *    Keith Whitwell <keithw@valinux.com>
  */
+/* $XFree86: xc/lib/GL/mesa/src/drv/mga/mga_xmesa.h,v 1.8 2001/04/01 13:59:59 tsi Exp $ */
 
 #ifndef _MGA_INIT_H_
 #define _MGA_INIT_H_
@@ -134,7 +134,7 @@ do {						\
  * rely on the 2D driver data structures rather than taking an explicit
  * base address.
  */
-#define MGA_BASE( reg )		((CARD32)(mmesa->mgaScreen->mmio.map))
+#define MGA_BASE( reg )		((unsigned long)(mmesa->mgaScreen->mmio.map))
 #define MGA_ADDR( reg )		(MGA_BASE(reg) + reg)
 
 #define MGA_DEREF( reg )	*(volatile CARD32 *)MGA_ADDR( reg )

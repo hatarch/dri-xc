@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86pciBus.c,v 3.34 2001/02/16 21:38:38 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86pciBus.c,v 3.39 2001/04/01 14:00:08 tsi Exp $ */
 
 /*
  * Copyright (c) 1997-1999 by The XFree86 Project, Inc.
@@ -211,6 +211,7 @@ FindPCIVideoInfo(void)
 		if (PCINONSYSTEMCLASSES(baseclass, subclass)) {
 		    info->size[j] =
 			pciGetBaseSize(pcrp->tag, j, TRUE, &info->validSize);
+		    pcrp->minBasesize = info->validSize;
 		} else {
 		    info->size[j] = pcrp->basesize[j];
 		    info->validSize = pcrp->minBasesize;
@@ -844,7 +845,9 @@ xf86GetPciRes(resPtr *activeRes, resPtr *inactiveRes)
     for (pcrpp = xf86PciInfo, pcrp = *pcrpp; pcrp; pcrp = *++(pcrpp)) {
 	resPtr *res;
 	
-	if (PCIINFOCLASSES(pcrp->pci_base_class, pcrp->pci_sub_class))
+	if (PCIINFOCLASSES((pcrp->listed_class & 0xffff) ?
+			   ((pcrp->listed_class >> 8) & 0x0ff) :
+			   pcrp->pci_base_class, pcrp->pci_sub_class))
 	    continue;
 	
 	/* Only process devices with type 0 headers */
@@ -886,7 +889,9 @@ xf86GetPciRes(resPtr *activeRes, resPtr *inactiveRes)
 		}
 	    }
 	}
-	if (pcrp->pci_baserom) {
+        /* Ignore disabled non-video ROMs */
+	if ((res == activeRes) &&
+	    (pcrp->pci_baserom & PCI_MAP_ROM_DECODE_ENABLE)) {
 	    P_M_RANGE(range,pcrp->tag,PCIGETROM(pcrp->pci_baserom),
 		  pcrp->basesize[6], ResExcMemBlock | resMisc);
 	    if (range.rBegin) {
@@ -2984,6 +2989,7 @@ pciConvertRange2Host(int entityIndex, resRange *pRange)
     tag = TAG(pvp);
     pciTagConvertRange2Host(tag, pRange);
 }
+
 
 void
 xf86EnablePciBusMaster(pciVideoPtr pPci, Bool enable)

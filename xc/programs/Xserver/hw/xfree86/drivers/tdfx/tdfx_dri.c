@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_dri.c,v 1.17 2000/12/21 12:22:57 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_dri.c,v 1.19 2001/03/21 17:02:26 dawes Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -280,7 +280,9 @@ Bool TDFXDRIScreenInit(ScreenPtr pScreen)
   case 32:
      if (pTDFX->ChipType<=PCI_CHIP_VOODOO3) {
        xf86DrvMsg(pScreen->myNum, X_ERROR,
-                  "DRI requires Voodoo3 or later, disabling DRI.\n");
+                  "DRI requires Voodoo4/5 in 32 bpp mode, disabling DRI.\n");
+       xf86DrvMsg(pScreen->myNum, X_INFO,
+                  "To use DRI, invoke the server using 16 bpp (depth 16).\n");
        return FALSE;
      }
   }

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon_accel.c,v 1.9 2001/01/21 21:19:20 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon_accel.c,v 1.13 2001/03/28 20:08:22 alanh Exp $ */
 /*
  * Copyright 2000 ATI Technologies Inc., Markham, Ontario, and
  *                VA Linux Systems Inc., Fremont, California.
@@ -476,7 +476,7 @@ static void RADEONSetupForDashedLine(ScrnInfoPtr pScrn,
 {
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
-    CARD32        pat         = *(CARD32 *)pattern;
+    CARD32        pat         = *(CARD32 *)(pointer)pattern;
 
     switch (length) {
     case  2: pat |= pat <<  2;  /* fall through */
@@ -723,8 +723,8 @@ static void RADEONSubsequentScanlineCPUToScreenColorExpandFill(ScrnInfoPtr
     info->scanline_h      = h;
     info->scanline_words  = (w + 31) >> 5;
 
-#if defined(__alpha__)
-    /* always force indirect for Alpha */
+#ifdef __alpha__
+    /* always use indirect for Alpha */
     if (0)
 #else
     if ((info->scanline_words * h) <= 9)
@@ -751,13 +751,13 @@ static void RADEONSubsequentScanlineCPUToScreenColorExpandFill(ScrnInfoPtr
     OUTREG(RADEON_DST_HEIGHT_WIDTH, (h << 16)       | ((w + 31) & ~31));
 }
 
-/* Subsequent XAA indirect CPU-to-screen color expandion.  This is called
+/* Subsequent XAA indirect CPU-to-screen color expansion.  This is called
    once for each scanline. */
 static void RADEONSubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno)
 {
     RADEONInfoPtr   info        = RADEONPTR(pScrn);
     unsigned char   *RADEONMMIO = info->MMIO;
-    CARD32          *p          = (CARD32 *)info->scratch_buffer[bufno];
+    CARD32          *p          = (pointer)info->scratch_buffer[bufno];
     int             i;
     int             left        = info->scanline_words;
     volatile CARD32 *d;
@@ -765,7 +765,7 @@ static void RADEONSubsequentColorExpandScanline(ScrnInfoPtr pScrn, int bufno)
     if (info->scanline_direct) return;
     --info->scanline_h;
     while (left) {
-        write_mem_barrier();
+	write_mem_barrier();
 	if (left <= 8) {
 	  /* Last scanline - finish write to DATA_LAST */
 	  if (info->scanline_h == 0) {
@@ -843,8 +843,8 @@ static void RADEONSubsequentScanlineImageWriteRect(ScrnInfoPtr pScrn,
     info->scanline_h      = h;
     info->scanline_words  = (w * info->scanline_bpp + 31) >> 5;
 
-#if defined(__alpha__)
-    /* always force indirect for Alpha */
+#ifdef __alpha__
+    /* always use indirect for Alpha */
     if (0)
 #else
     if ((info->scanline_words * h) <= 9)
@@ -877,7 +877,7 @@ static void RADEONSubsequentImageWriteScanline(ScrnInfoPtr pScrn, int bufno)
 {
     RADEONInfoPtr   info        = RADEONPTR(pScrn);
     unsigned char   *RADEONMMIO = info->MMIO;
-    CARD32          *p          = (CARD32 *)info->scratch_buffer[bufno];
+    CARD32          *p          = (pointer)info->scratch_buffer[bufno];
     int             i;
     int             left        = info->scanline_words;
     volatile CARD32 *d;
@@ -885,7 +885,7 @@ static void RADEONSubsequentImageWriteScanline(ScrnInfoPtr pScrn, int bufno)
     if (info->scanline_direct) return;
     --info->scanline_h;
     while (left) {
-        write_mem_barrier();
+	write_mem_barrier();
 	if (left <= 8) {
 	  /* Last scanline - finish write to DATA_LAST */
 	  if (info->scanline_h == 0) {

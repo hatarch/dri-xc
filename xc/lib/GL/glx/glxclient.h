@@ -1,4 +1,3 @@
-
 /*
 ** License Applicability. Except to the extent portions of this file are
 ** made subject to an alternative license as permitted in the SGI Free
@@ -35,7 +34,7 @@
 ** $Date$ $Revision$
 ** $Header$
 */
-/* $XFree86: xc/lib/GL/glx/glxclient.h,v 1.11 2000/12/07 20:26:03 dawes Exp $ */
+/* $XFree86: xc/lib/GL/glx/glxclient.h,v 1.12 2001/03/21 16:04:39 dawes Exp $ */
 
 /*
  * Direct rendering support added by Precision Insight, Inc.

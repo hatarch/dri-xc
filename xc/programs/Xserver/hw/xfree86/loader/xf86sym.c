@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/xf86sym.c,v 1.184 2001/02/18 16:41:14 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/xf86sym.c,v 1.190 2001/04/05 17:42:34 dawes Exp $ */
 
 /*
  *
@@ -43,6 +43,7 @@
 #endif
 #include "xf86OSmouse.h"
 #include "xf86xv.h"
+#include "xf86xvmc.h"
 #include "xf86cmap.h"
 #include "xf86fbman.h"
 #include "dgaproc.h"
@@ -52,7 +53,6 @@
 #define DONT_DEFINE_WRAPPERS
 #include "xf86_ansic.h"
 #include "xisb.h"
-#include "xf86Priv.h"
 #include "vbe.h"
 #include "xf86sbusBus.h"
 #include "compiler.h"
@@ -460,6 +460,7 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86OptionValue)
    SYMFUNC(xf86OptionListReport)
    SYMFUNC(xf86SetIntOption)
+   SYMFUNC(xf86SetRealOption)
    SYMFUNC(xf86SetStrOption)
    SYMFUNC(xf86ReplaceIntOption)
    SYMFUNC(xf86ReplaceStrOption)
@@ -517,6 +518,9 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86XVAllocateVideoAdaptorRec)
    SYMFUNC(xf86XVFreeVideoAdaptorRec)
 
+   /* xf86xvmc.c */
+   SYMFUNC(xf86XvMCScreenInit)
+
    /* xf86VidMode.c */
    SYMFUNC(VidModeExtensionInit)
 #ifdef XF86VIDMODE
@@ -564,8 +568,8 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(GetTimeInMillis)
 
    /* xf86Xinput.c */
-   SYMFUNC(xf86ProcessCommonOptions)
 #ifdef XINPUT
+   SYMFUNC(xf86ProcessCommonOptions)
    SYMFUNC(xf86IsCorePointer)
    SYMFUNC(xf86PostMotionEvent)
    SYMFUNC(xf86PostProximityEvent)

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_dri.c,v 1.21 2001/02/07 13:26:18 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/glint/glint_dri.c,v 1.25 2001/03/28 11:10:56 alanh Exp $ */
 /**************************************************************************
 
 Copyright 1998-1999 Precision Insight, Inc., Cedar Park, Texas.
@@ -364,6 +364,8 @@ GLINTDRIScreenInit(ScreenPtr pScreen)
     if (pGlint->Chipset != PCI_VENDOR_3DLABS_CHIP_GAMMA) return FALSE;
 
     if (pGlint->numMultiDevices > 2) return FALSE;
+
+    if (pGlint->MultiChip != PCI_CHIP_MX) return FALSE;
 
     pDRIInfo = DRICreateInfoRec();
     if(pDRIInfo == NULL)

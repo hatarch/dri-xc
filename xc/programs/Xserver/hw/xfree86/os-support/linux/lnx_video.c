@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/linux/lnx_video.c,v 3.45 2001/02/15 11:03:56 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/linux/lnx_video.c,v 3.49 2001/04/05 21:29:18 dawes Exp $ */
 /*
  * Copyright 1992 by Orest Zborowski <obz@Kodak.com>
  * Copyright 1993 by David Wexelblat <dwex@goblin.org>
@@ -100,6 +100,9 @@ static unsigned long sparse_size;
 #endif
 
 #ifdef HAS_MTRR_SUPPORT
+
+#define SPLIT_WC_REGIONS 1
+
 static pointer setWC(int, unsigned long, unsigned long, Bool, MessageType);
 static void undoWC(int, pointer);
 
@@ -238,6 +241,57 @@ mtrr_add_wc_region(int screenNum, unsigned long base, unsigned long size,
 	wcr->sentry.type = MTRR_TYPE_WRCOMB;
 	wcr->added = TRUE;
 	wcr->next = NULL;
+
+#if SPLIT_WC_REGIONS
+	/*********************************** by _usul ********************/
+	/*
+	 * Splits up the write-combining region if it is not aligned on a
+ 	 * size boundary.
+	 */
+
+	if (base % size) {
+		struct mtrr_wc_region *wcrc = wcr;
+		int rgs = 1;
+		int srem, sdiv, bcurr;
+	    
+		xf86DrvMsgVerb(screenNum, X_INFO, 2,
+		    "WC region has to be split (0x%lx,0x%lx)\n", base, size);
+
+		bcurr = base;
+		srem = size;
+
+		do {
+			for (sdiv = size; sdiv /= 2; sdiv) {
+				while(sdiv > srem) {
+					sdiv /= 2;
+				}
+				if (!(bcurr % sdiv)) {
+					mtrr_add_wc_region(screenNum, bcurr,
+							   sdiv, from);
+					break;
+				}
+			}
+			if (!sdiv) {
+				xf86DrvMsg(screenNum, X_ERROR,
+					"Serious error in region splitting!\n");
+			}
+			wcrc->sentry.base = bcurr;
+			wcrc->sentry.size = sdiv;
+			wcrc->sentry.type = MTRR_TYPE_WRCOMB;
+			wcrc->added = TRUE;
+			if ((srem - sdiv)) {
+				wcrc->next = xalloc(sizeof(*wcrc));
+				wcrc = wcrc->next;
+			} else {
+				wcrc->next = NULL;
+			}
+			srem -= sdiv;
+			bcurr += sdiv;
+		} while (srem);
+		return wcr;
+	}
+	/*****************************************************************/
+#endif /* SPLIT_WC_REGIONS */
 
 	if (ioctl(mtrr_fd, MTRRIOC_ADD_ENTRY, &wcr->sentry) >= 0) {
 		/* Avoid printing on every VT switch */
@@ -418,21 +472,46 @@ unmapVidMem(int ScreenNum, pointer Base, unsigned long Size)
 /***************************************************************************/
 
 #if defined(__powerpc__)
-/* FIXME: init this... */
-volatile unsigned char *ioBase = MAP_FAILED;
+volatile unsigned char *ioBase = NULL;
+
+#ifndef __NR_pciconfig_iobase
+#define __NR_pciconfig_iobase	200
+#endif
 
 #endif
 
 void
 xf86EnableIO(void)
 {
+#if defined(__powerpc__)
+	int fd;
+	unsigned int ioBase_phys;
+#endif
+
 	if (ExtendedEnabled)
 		return;
 
-#if !defined(__mc68000__) && !defined(__powerpc__) && !defined(__sparc__) && !defined(__mips__)
+#if defined(__powerpc__)
+	ioBase_phys = syscall(__NR_pciconfig_iobase, 2, 0, 0);
+
+	fd = open("/dev/mem", O_RDWR);
+	if (ioBase == NULL) {
+		ioBase = (volatile unsigned char *)mmap(0, 0x20000,
+				PROT_READ|PROT_WRITE, MAP_SHARED, fd,
+				ioBase_phys);
+/* Should this be fatal or just a warning? */
+#if 0
+		if (ioBase == MAP_FAILED) {
+			FatalError(
+			    "xf86EnableIOPorts: Failed to map iobase (%s)\n",
+			    strerror(errno));
+		}
+#endif
+	}
+	close(fd);
+#elif !defined(__mc68000__) && !defined(__sparc__) && !defined(__mips__)
 	if (ioperm(0, 1024, 1) || iopl(3))
-		FatalError("%s: Failed to set IOPL for I/O\n",
-			   "xf86EnableIOPorts");
+		FatalError("xf86EnableIOPorts: Failed to set IOPL for I/O\n");
 #endif
 	ExtendedEnabled = TRUE;
 
@@ -444,8 +523,10 @@ xf86DisableIO(void)
 {
 	if (!ExtendedEnabled)
 		return;
-
-#if !defined(__mc68000__) && !defined(__powerpc__) && !defined(__sparc__) && !defined(__mips__)
+#if defined(__powerpc__)
+	munmap(ioBase, 0x20000);
+	ioBase = NULL;
+#elif !defined(__mc68000__) && !defined(__sparc__) && !defined(__mips__)
 	iopl(0);
 	ioperm(0, 1024, 0);
 #endif
@@ -471,7 +552,9 @@ xf86DisableInterrupts()
 #else
 #ifdef __GNUC__
 #if defined(__ia64__)
-      __asm__ __volatile__ (";; rsm psr.i;; srlz.d" ::: "memory");
+#if 0
+	__asm__ __volatile__ (";; rsm psr.i;; srlz.d" ::: "memory");
+#endif
 #else
       __asm__ __volatile__("cli");
 #endif
@@ -501,7 +584,9 @@ xf86EnableInterrupts()
 #else
 #ifdef __GNUC__
 #if defined(__ia64__)
-      __asm__ __volatile__ (";; ssm psr.i;; srlz.d" ::: "memory");
+#if 0
+	__asm__ __volatile__ (";; ssm psr.i;; srlz.d" ::: "memory");
+#endif
 #else
       __asm__ __volatile__("sti");
 #endif
@@ -612,6 +697,7 @@ readSparse8(pointer Base, register unsigned long Offset)
     register unsigned long result, shift;
     register unsigned long msb;
 
+    mem_barrier();
     Offset += (unsigned long)Base - (unsigned long)lnxBase;
     shift = (Offset & 0x3) << 3;
     if (Offset >= (hae_thresh)) {
@@ -635,6 +721,7 @@ readSparse16(pointer Base, register unsigned long Offset)
     register unsigned long result, shift;
     register unsigned long msb;
 
+    mem_barrier();
     Offset += (unsigned long)Base - (unsigned long)lnxBase;
     shift = (Offset & 0x2) << 3;
     if (Offset >= hae_thresh) {
@@ -665,6 +752,7 @@ writeSparse8(int Value, pointer Base, register unsigned long Offset)
     register unsigned long msb;
     register unsigned int b = Value & 0xffU;
 
+    write_mem_barrier();
     Offset += (unsigned long)Base - (unsigned long)lnxBase;
     if (Offset >= hae_thresh) {
         msb = Offset & hae_mask;
@@ -685,6 +773,7 @@ writeSparse16(int Value, pointer Base, register unsigned long Offset)
     register unsigned long msb;
     register unsigned int w = Value & 0xffffU;
 
+    write_mem_barrier();
     Offset += (unsigned long)Base - (unsigned long)lnxBase;
     if (Offset >= hae_thresh) {
         msb = Offset & hae_mask;

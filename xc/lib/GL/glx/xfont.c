@@ -1,3 +1,4 @@
+/* $XFree86: xc/lib/GL/glx/xfont.c,v 1.5 2001/03/21 16:04:39 dawes Exp $ */
 /*
  * Mesa 3-D graphics library
  * Version:  3.1

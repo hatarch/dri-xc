@@ -26,7 +26,7 @@ Silicon Motion shall not be used in advertising or otherwise to promote the
 sale, use or other dealings in this Software without prior written
 authorization from the XFree86 Project and silicon Motion.
 */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/siliconmotion/smi_video.c,v 1.3 2001/02/15 18:20:33 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/siliconmotion/smi_video.c,v 1.4 2001/03/03 22:26:13 tsi Exp $ */
 
 #include "smi.h"
 #include "smi_video.h"
@@ -36,9 +36,9 @@ authorization from the XFree86 Project and silicon Motion.
 
 #if defined(XvExtension) && SMI_USE_VIDEO
 
-#include <dixstruct.h>
-#include <xaa.h>
-#include <xaalocal.h>
+#include "dixstruct.h"
+#include "xaa.h"
+#include "xaalocal.h"
 
 static XF86VideoAdaptorPtr SMI_SetupVideo(ScreenPtr pScreen);
 static void SMI_ResetVideo(ScrnInfoPtr pScrn);

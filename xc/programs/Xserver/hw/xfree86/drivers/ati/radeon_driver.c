@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon_driver.c,v 1.15 2001/01/22 02:16:49 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon_driver.c,v 1.18 2001/04/03 17:10:36 tsi Exp $ */
 /*
  * Copyright 2000 ATI Technologies Inc., Markham, Ontario, and
  *                VA Linux Systems Inc., Fremont, California.
@@ -1660,16 +1660,19 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 
 				/* Reserve space for textures */
 	info->textureOffset = (info->FbMapSize - info->textureSize +
-			       RADEON_BUFFER_ALIGN) & ~RADEON_BUFFER_ALIGN;
+			       RADEON_BUFFER_ALIGN) &
+			      ~(CARD32)RADEON_BUFFER_ALIGN;
 
 				/* Reserve space for the shared depth buffer */
 	info->depthOffset = (info->textureOffset - bufferSize +
-			     RADEON_BUFFER_ALIGN) & ~RADEON_BUFFER_ALIGN;
+			     RADEON_BUFFER_ALIGN) &
+			    ~(CARD32)RADEON_BUFFER_ALIGN;
 	info->depthPitch = pScrn->displayWidth;
 
 				/* Reserve space for the shared back buffer */
 	info->backOffset = (info->depthOffset - bufferSize +
-			    RADEON_BUFFER_ALIGN) & ~RADEON_BUFFER_ALIGN;
+			    RADEON_BUFFER_ALIGN) &
+			   ~(CARD32)RADEON_BUFFER_ALIGN;
 	info->backPitch = pScrn->displayWidth;
 
 	scanlines = info->backOffset / width_bytes - 1;
@@ -1743,7 +1746,8 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 				/* The acceleration engine uses 14 bit
 				   signed coordinates, so we can't have any
 				   drawable caches beyond this region. */
-	if (MemBox.y2 > 8191) MemBox.y2 = 8191;
+	if (y2 > 8191) y2 = 8191;
+	MemBox.y2 = y2;
 
 	if (!xf86InitFBManager(pScreen, &MemBox)) {
 	    xf86DrvMsg(scrnIndex, X_ERROR,
