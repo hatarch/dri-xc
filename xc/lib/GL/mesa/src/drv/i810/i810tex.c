@@ -160,7 +160,7 @@ static void ReplicateMesaTexState(i810TextureObjectPtr t,
    i810SetTexBorderColor(t,mesatex->BorderColor);
 }
 
-i810TextureObjectPtr i810CreateTexObj(i810ContextPtr ctx,
+i810TextureObjectPtr i810CreateTexObj(i810ContextPtr imesa,
 				      struct gl_texture_object *tObj)
 {
    i810TextureObjectPtr t;
@@ -277,11 +277,11 @@ i810TextureObjectPtr i810CreateTexObj(i810ContextPtr ctx,
 
    ReplicateMesaTexState(t,tObj);
    tObj->DriverData = t;
-   insert_at_head(&ctx->SwappedOut, t);
+   insert_at_head(&imesa->SwappedOut, t);
    return t;
 }
 
-int i810DestroyTexObj(i810ContextPtr ctx, i810TextureObjectPtr t)
+int i810DestroyTexObj(i810ContextPtr imesa, i810TextureObjectPtr t)
 {
    if (t) {
 /*        if (t->age > i810glx.dma_buffer_age) */
@@ -291,7 +291,7 @@ int i810DestroyTexObj(i810ContextPtr ctx, i810TextureObjectPtr t)
        * to this newly free memory...
        */
       if (t->MemBlock) {
-	 ctx->dirty |= I810_REQUIRE_QUIESCENT;
+	 imesa->dirty |= I810_REQUIRE_QUIESCENT;
 	 mmFreeMem(t->MemBlock);
 	 t->MemBlock = 0;      
       }
@@ -340,7 +340,7 @@ static void i810SwapOutOldestTexObj( i810ContextPtr imesa )
 
 /* Just allocates the memory - doesn't do the upload.
  */
-static int i810SwapInTexObj( i810ContextPtr ctx, i810TextureObjectPtr t)
+static int i810SwapInTexObj( i810ContextPtr imesa, i810TextureObjectPtr t)
 {
    i810Msg(10,"  Swapping in texture.\n");
    i810glx.c_textureSwaps++;
@@ -355,18 +355,27 @@ static int i810SwapInTexObj( i810ContextPtr ctx, i810TextureObjectPtr t)
       if (t->MemBlock)
 	 break;
 
-      if (is_empty_list(&ctx->TexObjList))
+      if (is_empty_list(&imesa->TexObjList)) {
+	 fprintf(stderr, "Failed to allocate texture mem, sz %d\n",
+		 t->totalSize);
 	 return -1;
+      }
 
-      i810SwapOutOldestTexObj( ctx );
+      i810SwapOutOldestTexObj( imesa );
    }
  
-   t->Setup[I810_TEXREG_MI3] = t->MemBlock->ofs;
+   t->Setup[I810_TEXREG_MI3] = (imesa->i810Screen->textureOffset + t->MemBlock->ofs);
    t->BufAddr = i810glx.texVirtual + t->MemBlock->ofs;
    t->reg_dirty |= ((1<<I810_TEXREG_MI0) |
 		    (1<<I810_TEXREG_MI1) |
 		    (1<<I810_TEXREG_MI2) |
 		    (1<<I810_TEXREG_MI3));
+
+   fprintf(stderr, 
+	   "i810SwapInTexObj, textureOffset %x textureVirtual %x ofs %x\n",
+	   imesa->i810Screen->textureOffset, 
+	   i810glx.texVirtual,
+	   t->MemBlock->ofs);
 
    /* Moved to active texture list in calling function.
     */
@@ -380,7 +389,8 @@ static int i810UploadTexLevel( i810TextureObjectPtr t, int level )
    const struct gl_texture_image *image = t->image[level].image;
    int i,j;
 
-   i810Msg(10,"CopyImage():\n");
+   fprintf(stderr, "i810UploadTexLevel %d, BufAddr %x offset %x\n",
+	   level, t->BufAddr, t->image[level].offset);
 
    /* Need triangle (rather than pixel) fallbacks to simulate this using
     * normal textured triangles.
@@ -498,7 +508,7 @@ static int i810UploadTexLevel( i810TextureObjectPtr t, int level )
 /* Just pushes it into texture memory - no state updates to our
  * data structures.  This is called with the lock held.
  */
-int i810UploadTexImages( i810ContextPtr ctx, i810TextureObjectPtr t )
+int i810UploadTexImages( i810ContextPtr imesa, i810TextureObjectPtr t )
 {
    int i;
    i810glx.c_textureSwaps++;
@@ -586,7 +596,7 @@ static void i810UpdateTex0State( GLcontext *ctx )
       i810SwapInTexObj( imesa, t );
 
    if (t->dirty_images) 
-      imesa->dirty |= I810_UPLOAD_TEX1IMAGE;
+      imesa->dirty |= I810_UPLOAD_TEX0IMAGE;
 
    t->age = ++i810glx.current_texture_age;
    move_to_head(&imesa->TexObjList, t);

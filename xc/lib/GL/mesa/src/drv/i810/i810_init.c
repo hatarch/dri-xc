@@ -65,6 +65,11 @@ GLboolean i810MapAllRegions(__DRIscreenPrivate *sPriv)
     i810Screen->fbStride=gDRIPriv->fbStride;
     i810Screen->fbOffset=gDRIPriv->fbOffset;
 
+    if (gDRIPriv->bitsPerPixel == 15) 
+       i810Screen->fbFormat = DV_PF_555;
+    else
+       i810Screen->fbFormat = DV_PF_565;
+
     i810Screen->backOffset=gDRIPriv->backOffset;
     i810Screen->depthOffset=gDRIPriv->depthOffset;
 
@@ -92,8 +97,11 @@ GLboolean i810MapAllRegions(__DRIscreenPrivate *sPriv)
 
     i810glx.MMIOBase = i810Screen->regs.map;
     
-    i810glx.texHeap = mmInit( i810Screen->textureOffset, 
-			      i810Screen->textureSize );
+
+    fprintf(stderr, "texture heap size: %d kBytes\n", 
+	    i810Screen->textureSize / 1024 );
+
+    i810glx.texHeap = mmInit( 0, i810Screen->textureSize );
 
     i810glx.texVirtual = sPriv->pFB + i810Screen->textureOffset;
 

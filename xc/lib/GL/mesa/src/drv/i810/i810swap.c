@@ -77,7 +77,7 @@ static int i810BackToFront( i810ContextPtr imesa )
  * debugging display.
  */
 static void ClearBox( i810ContextPtr imesa,
-		      int cx, int cy, int cwidth, int cheight, 
+		      int cx, int cy, int cw, int ch, 
 		      int r, int g, int b ) 
 {
    __DRIdrawablePrivate *dPriv = imesa->driDrawable;
@@ -86,33 +86,33 @@ static void ClearBox( i810ContextPtr imesa,
    int _nc = dPriv->numClipRects;
       
    while (_nc--) {
-      GLint x, y, width, height;
+      int x1 = cx + dPriv->x;
+      int y1 = cy + dPriv->y;
+      int x2 = x1 + cw;
+      int y2 = y1 + ch;
 
       if (i810Ctx->needClip) {
-	 x = dPriv->pClipRects[_nc].x1;
-	 y = dPriv->pClipRects[_nc].y1;
-	 width = dPriv->pClipRects[_nc].x2 - x;
-	 height = dPriv->pClipRects[_nc].y2 - y;
+	 int rx1 = dPriv->pClipRects[_nc].x1;
+	 int ry1 = dPriv->pClipRects[_nc].y1;
+	 int rx2 = dPriv->pClipRects[_nc].x2;
+	 int ry2 = dPriv->pClipRects[_nc].y2;
 
-	 if ( x < cx ) width -= cx - x, x = cx;
-	 if ( y < cy ) height -= cy - y, y = cy;	 
-	 if ( x + width > cx + cwidth ) width = cx + cwidth - x;
-	 if ( y + height > cy + cheight ) height = cy + cheight - y;
 
-	 if (width <= 0 || height <= 0)
-	    continue;
-
-      } else {
-	 x = cx;
-	 width = cwidth;
-	 y = cy;
-	 height = cheight;
+	 if (x2 < rx1) continue;
+	 if (y2 < ry1) continue;
+	 if (x1 > rx2) continue;
+	 if (y1 > ry2) continue;
+	 if (x1 < rx1) x1 = rx1;
+	 if (y1 < ry1) y1 = ry1;
+	 if (x2 > rx2) x2 = rx2;
+	 if (y2 > ry2) y2 = ry2;
       }
+
 
       {
 	 int start = (i810Screen->backOffset + 
-		      y * i810Screen->auxPitch + 
-		      x * i810Screen->cpp);
+		      y1 * i810Screen->auxPitch + 
+		      x1 * i810Screen->cpp);
 
 	 BEGIN_BATCH(6);
    
@@ -120,14 +120,14 @@ static void ClearBox( i810ContextPtr imesa,
 	 OUT_BATCH( BR13_SOLID_PATTERN | 
 		    (0xF0 << 16) |
 		    i810Screen->auxPitch );
-	 OUT_BATCH( (height << 16) | (width * i810Screen->cpp));
+	 OUT_BATCH( ((y2-y1) << 16) | ((x2-x1) * i810Screen->cpp));
 	 OUT_BATCH( start );
 	 OUT_BATCH( i810PackColor( i810Screen->fbFormat, r, g, b, 0 ) );
 	 OUT_BATCH( 0 );
 
-	 if (0) 
-	    fprintf(stderr, "box %d,%x %dx%d col %x (%d,%d,%d)\n", 
-		    (int)x,(int)y, (int)width,(int)height,
+	 if (1) 
+	    fprintf(stderr, "box %d,%x %d,%d col %x (%d,%d,%d)\n", 
+		    (int)x1,(int)y1, (int)x2,(int)y2,
 		    (int)i810PackColor( i810Screen->fbFormat, r, g, b, 0 ), 
 		    (int)r, (int)g, (int)b);
 	 

@@ -563,10 +563,12 @@ void i810EmitHwStateLocked( i810ContextPtr imesa )
 
    /* TODO: Refine mechanism to be equivalent to UploadSubImage
     */
-   if ((imesa->dirty & I810_UPLOAD_TEX0IMAGE) && imesa->CurrentTexObj[0])
+   if ((imesa->dirty & I810_UPLOAD_TEX0IMAGE) && 
+       imesa->CurrentTexObj[0])
       i810UploadTexImages(imesa, imesa->CurrentTexObj[0]);
    
-   if ((imesa->dirty & I810_UPLOAD_TEX1IMAGE) && imesa->CurrentTexObj[1])
+   if ((imesa->dirty & I810_UPLOAD_TEX1IMAGE) && 
+       imesa->CurrentTexObj[1])
       i810UploadTexImages(imesa, imesa->CurrentTexObj[1]);
   
    if (imesa->dirty & I810_UPLOAD_CTX) {
@@ -798,18 +800,13 @@ void i810DDInitState( i810ContextPtr imesa )
     * shared back and depth buffers.  Hopefully I'll be able to
     * at least manage the 'one-context' as a private buffer.
     */
-   if (i810Screen->bitsPerPixel == 15)
-      format = DV_PF_555;
-   else
-      format = DV_PF_565;
-
    imesa->BufferSetup[I810_DESTREG_DI0] = CMD_OP_DESTBUFFER_INFO;
    imesa->BufferSetup[I810_DESTREG_DI1] = (i810Screen->backOffset | 
 					   i810Screen->auxPitchBits);
    imesa->BufferSetup[I810_DESTREG_DV0] = GFX_OP_DESTBUFFER_VARS;
    imesa->BufferSetup[I810_DESTREG_DV1] = (DV_HORG_BIAS_OGL |
 					   DV_VORG_BIAS_OGL |
-					   format);
+					   i810Screen->fbFormat);
    imesa->BufferSetup[I810_DESTREG_ZB0] = CMD_OP_Z_BUFFER_INFO;
    imesa->BufferSetup[I810_DESTREG_ZB1] = (i810Screen->depthOffset | 
 					   i810Screen->auxPitchBits);

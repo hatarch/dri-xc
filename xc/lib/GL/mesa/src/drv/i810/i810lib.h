@@ -119,6 +119,7 @@ static __inline__ GLuint i810PackColor(GLuint format,
   case DV_PF_565:
     return I810PACKCOLOR565(r,g,b);
   default:
+     fprintf(stderr, "unknown format %d\n", (int)format);
     return 0;
   }
 }
