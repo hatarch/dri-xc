@@ -55,6 +55,10 @@ int drmGAMMAInitDMA( int fd, drmGAMMAInit *info )
 
    init.func			= GAMMA_INIT_DMA;
 
+   init.mmio0			= info->mmio0;
+   init.mmio1			= info->mmio1;
+   init.mmio2			= info->mmio2;
+   init.mmio3			= info->mmio3;
    init.sarea_priv_offset	= info->sarea_priv_offset;
    init.pcimode			= info->pcimode;
    if (!init.pcimode)
