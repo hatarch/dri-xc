@@ -1831,4 +1831,12 @@ typedef struct {
 #define X_GLXvop_QueryContextInfoEXT        1024
 
 
+/* New extension opcodes */
+
+#define X_GLrop_PointParameterfARB          2065
+#define X_GLrop_PointParameterfvARB         2066
+#define X_GLrop_ActiveStencilFaceEXT        4220
+
+
+
 #endif /* _GLX_glxproto_h_ */
