@@ -287,7 +287,7 @@ MESA_INCLUDES = -I. -I.. -I../../include
 
 REQUIREDLIBS += -lm
 #if !GlxBuiltInMga
-REQUIREDLIBS += -L../../../.. -lGL
+REQUIREDLIBS += -L../../../.. -lGL -L../../../../../X11 -lX11
 #endif
 
 
