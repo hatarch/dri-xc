@@ -69,6 +69,19 @@ static const GLubyte *mach64DDGetString( GLcontext *ctx, GLenum name )
    case GL_RENDERER:
       sprintf( (char*)buffer, "Mesa DRI Mach64 " MACH64_DATE " [Rage Pro]" );
 
+      /* Append any AGP-specific information.
+       */
+      if (!mmesa->mach64Screen->IsPCI) {
+	 switch (mmesa->mach64Screen->AGPMode) {
+	 case 1:
+	    strncat( buffer, " AGP 1x", 7 );
+	    break;
+	 case 2:
+	    strncat( buffer, " AGP 2x", 7 );
+	    break;
+	 }
+      }
+
       /* Append any CPU-specific information.
        */
 #ifdef USE_X86_ASM

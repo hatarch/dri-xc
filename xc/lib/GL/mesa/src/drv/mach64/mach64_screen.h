@@ -55,6 +55,7 @@ typedef struct {
    unsigned int	depthOffset;
    unsigned int depthPitch;
 
+   int IsPCI;
    int AGPMode;
 
    /* Shared Texture data */

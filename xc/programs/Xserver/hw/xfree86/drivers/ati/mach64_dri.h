@@ -42,16 +42,42 @@ typedef struct {
 
    int IsPCI;	/* FIXME: Should this be Bool and/or this structure on other place? */
 
-   drmHandle agpHandle;
+   drmHandle agpHandle;            /* Handle from drmAgpAlloc */
+   unsigned long agpOffset;
    drmSize agpSize;
    int agpMode;
 
-   drmHandle bufferHandle;
-   drmSize bufferSize;
-   drmAddress bufferMap;
+#if 0
+   /* DMA ring buffer data */
+   unsigned long     ringStart;        /* Offset into AGP space */
+   drmHandle         ringHandle;       /* Handle from drmAddMap */
+   drmSize           ringMapSize;      /* Size of map */
+   int               ringSize;         /* Size of ring (in MB) */
+   unsigned char     *ring;            /* Map */
+   int               ringSizeLog2QW;
 
-   drmBufMapPtr drmBuffers;
-   int numBuffers;
+   unsigned long     ringReadOffset;   /* Offset into AGP space */
+   drmHandle         ringReadPtrHandle; /* Handle from drmAddMap */
+   drmSize           ringReadMapSize;  /* Size of map */
+   unsigned char     *ringReadPtr;     /* Map */
+#endif
+
+   /* vertex buffer data */
+   unsigned long     bufferStart;      /* Offset into AGP space */
+   drmHandle         bufferHandle;     /* Handle from drmAddMap */
+   drmSize           bufferSize;       /* Size of map */
+   drmAddress        bufferMap;        /* Map */
+
+   drmBufMapPtr      drmBuffers;       /* Buffer map */
+   int               numBuffers;       /* Number of buffers */
+
+   /* AGP Texture data */
+   unsigned long     agpTexStart;      /* Offset into AGP space */
+   drmHandle         agpTexHandle;     /* Handle from drmAddMap */
+   drmSize           agpTexMapSize;    /* Size of map */
+   int               agpTexSize;       /* Size of AGP tex space (in MB) */
+   drmAddress        agpTexMap;        /* Map */
+   int               log2AGPTexGran;
 
    int frontOffset;
    int frontPitch;
@@ -72,6 +98,9 @@ typedef struct {
    int mem;
    int cpp;
 
+   int IsPCI;
+   int AGPMode;
+
    unsigned int frontOffset;
    unsigned int frontPitch;
 
@@ -85,15 +114,14 @@ typedef struct {
    unsigned int textureSize;
    int logTextureGranularity;
 
-   unsigned int agpTextureOffset;
-   unsigned int agpTextureSize;
-   int logAgpTextureGranularity;
-
    drmHandle regs;
    drmSize regsSize;
 
    drmHandle agp;
    drmSize agpSize;
+   unsigned int agpTextureOffset;
+   unsigned int agpTextureSize;
+   int logAgpTextureGranularity;
 } ATIDRIRec, *ATIDRIPtr;
 
 #endif

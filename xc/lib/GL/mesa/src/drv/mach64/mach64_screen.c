@@ -49,13 +49,46 @@ mach64CreateScreen( __DRIscreenPrivate *driScreen )
 
    if ( MACH64_DEBUG & DEBUG_VERBOSE_DRI ) 
       fprintf( stderr, "mach64CreateScreen\n" );
-
+   
    /* Allocate the private area */
    mach64Screen = (mach64ScreenRec *) CALLOC( sizeof(*mach64Screen) );
    if ( !mach64Screen ) return NULL;
    
-   mach64Screen->driScreen = driScreen;
-   driScreen->private = (void *)mach64Screen;
+   mach64Screen->IsPCI = serverInfo->IsPCI;
+
+   mach64Screen->mmio.handle = serverInfo->regs;
+   mach64Screen->mmio.size   = serverInfo->regsSize;
+   if ( drmMap( driScreen->fd,
+		mach64Screen->mmio.handle,
+		mach64Screen->mmio.size,
+		(drmAddressPtr)&mach64Screen->mmio.map ) != 0 ) {
+      FREE( mach64Screen );
+      return NULL;
+   }
+
+   mach64Screen->buffers = drmMapBufs( driScreen->fd );
+   if ( !mach64Screen->buffers ) {
+      drmUnmap( (drmAddress)mach64Screen->mmio.map,
+		mach64Screen->mmio.size );
+      FREE( mach64Screen );
+      return NULL;
+   }
+
+   if ( !mach64Screen->IsPCI ) {
+      mach64Screen->agpTextures.handle = serverInfo->agp;
+      mach64Screen->agpTextures.size   = serverInfo->agpSize;
+      if ( drmMap( driScreen->fd,
+		   mach64Screen->agpTextures.handle,
+		   mach64Screen->agpTextures.size,
+		   (drmAddressPtr)&mach64Screen->agpTextures.map ) ) {
+	 drmUnmapBufs( mach64Screen->buffers );
+	 drmUnmap( (drmAddress)mach64Screen->mmio.map, mach64Screen->mmio.size );
+	 FREE( mach64Screen );
+	 return NULL;
+      }
+   }
+
+   mach64Screen->AGPMode	= serverInfo->AGPMode;
 
    mach64Screen->chipset	= serverInfo->chipset;
    mach64Screen->width		= serverInfo->width;
@@ -76,33 +109,22 @@ mach64CreateScreen( __DRIscreenPrivate *driScreen )
       serverInfo->logTextureGranularity;
 
 #if 0
-   if ( 1 ) {
+   if ( mach64Screen->IsPCI ) {
+#endif
+      mach64Screen->numTexHeaps = MACH64_NR_TEX_HEAPS - 1;
       mach64Screen->texOffset[MACH64_AGP_HEAP] = 0;
       mach64Screen->texSize[MACH64_AGP_HEAP] = 0;
       mach64Screen->logTexGranularity[MACH64_AGP_HEAP] = 0;
-      mach64Screen->numTexHeaps = MACH64_NR_TEX_HEAPS - 1;
+#if 0
+   } else {
+      mach64Screen->numTexHeaps = MACH64_NR_TEX_HEAPS;
+      mach64Screen->texOffset[MACH64_AGP_HEAP] = serverInfo->agpTextureOffset;
+      mach64Screen->texSize[MACH64_AGP_HEAP] = serverInfo->agpSize;
+      mach64Screen->logTexGranularity[MACH64_AGP_HEAP] = serverInfo->logAgpTextureGranularity;
    }
 #endif
-   mach64Screen->numTexHeaps = 1;
 
-   mach64Screen->mmio.handle = serverInfo->regs;
-   mach64Screen->mmio.size   = serverInfo->regsSize;
-   if ( drmMap( driScreen->fd,
-		mach64Screen->mmio.handle,
-		mach64Screen->mmio.size,
-		(drmAddressPtr)&mach64Screen->mmio.map ) != 0 ) {
-      FREE( mach64Screen );
-      driScreen->private = NULL;
-      return NULL;
-   }
-
-   mach64Screen->buffers = drmMapBufs( driScreen->fd );
-   if ( !mach64Screen->buffers ) {
-      drmUnmap( (drmAddress)mach64Screen->mmio.map,
-		mach64Screen->mmio.size );
-      FREE( mach64Screen );
-      return NULL;
-   }
+   mach64Screen->driScreen = driScreen;
 
    return mach64Screen;
 }
@@ -116,6 +138,11 @@ mach64DestroyScreen( __DRIscreenPrivate *driScreen )
 
    if ( MACH64_DEBUG & DEBUG_VERBOSE_DRI ) 
       fprintf( stderr, "mach64DestroyScreen\n" );
+
+   if ( !mach64Screen->IsPCI ) {
+      drmUnmap( (drmAddress)mach64Screen->agpTextures.map,
+		mach64Screen->agpTextures.size );
+   }
 
    drmUnmapBufs( mach64Screen->buffers );
    drmUnmap( (drmAddress)mach64Screen->mmio.map, mach64Screen->mmio.size );
