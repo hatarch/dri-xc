@@ -20,6 +20,7 @@
 #include "tnl/tnl.h"
 #include "swrast_setup/swrast_setup.h"
 
+#include "tnl/t_pipeline.h"
 static __inline__ GLuint i810PackColor(GLuint format, 
 				       GLubyte r, GLubyte g, 
 				       GLubyte b, GLubyte a)
@@ -36,7 +37,7 @@ static __inline__ GLuint i810PackColor(GLuint format,
 }
 
 
-static void i810DDAlphaFunc(GLcontext *ctx, GLenum func, GLclampf ref)
+static void i810AlphaFunc(GLcontext *ctx, GLenum func, GLclampf ref)
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
    GLuint a = (ZA_UPDATE_ALPHAFUNC|ZA_UPDATE_ALPHAREF);
@@ -62,16 +63,23 @@ static void i810DDAlphaFunc(GLcontext *ctx, GLenum func, GLclampf ref)
    imesa->Setup[I810_CTXREG_ZA] |= a;
 }
 
-static void i810DDBlendEquation(GLcontext *ctx, GLenum mode) 
+static void i810BlendEquation(GLcontext *ctx, GLenum mode) 
 {
    if (mode != GL_FUNC_ADD_EXT) {
       ctx->Color.BlendEquation = GL_FUNC_ADD_EXT;
       if (0) fprintf(stderr, "Unsupported blend equation: %s\n", 
 		     gl_lookup_enum_by_nr(mode));
    }
+
+   /* BlendEquation sets ColorLogicOpEnabled in an unexpected 
+    * manner.  
+    */
+   FALLBACK( I810_CONTEXT(ctx), I810_FALLBACK_LOGICOP,
+	     (ctx->Color.ColorLogicOpEnabled && 
+	      ctx->Color.LogicOp != GL_COPY));
 }
 
-static void i810DDBlendFunc(GLcontext *ctx, GLenum sfactor, GLenum dfactor)
+static void i810BlendFunc(GLcontext *ctx, GLenum sfactor, GLenum dfactor)
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
    GLuint a = SDM_UPDATE_SRC_BLEND | SDM_UPDATE_DST_BLEND;
@@ -110,7 +118,7 @@ static void i810DDBlendFunc(GLcontext *ctx, GLenum sfactor, GLenum dfactor)
 
 /* Shouldn't be called as the extension is disabled.
  */
-static void i810DDBlendFuncSeparate( GLcontext *ctx, GLenum sfactorRGB, 
+static void i810BlendFuncSeparate( GLcontext *ctx, GLenum sfactorRGB, 
 				     GLenum dfactorRGB, GLenum sfactorA,
 				     GLenum dfactorA )
 {
@@ -118,12 +126,12 @@ static void i810DDBlendFuncSeparate( GLcontext *ctx, GLenum sfactorRGB,
       gl_error( ctx, GL_INVALID_OPERATION, "glBlendEquation (disabled)");
    }
 
-   i810DDBlendFunc( ctx, sfactorRGB, dfactorRGB );
+   i810BlendFunc( ctx, sfactorRGB, dfactorRGB );
 }
 
 
 
-static void i810DDDepthFunc(GLcontext *ctx, GLenum func)
+static void i810DepthFunc(GLcontext *ctx, GLenum func)
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
    int zmode;
@@ -147,7 +155,7 @@ static void i810DDDepthFunc(GLcontext *ctx, GLenum func)
    imesa->dirty |= I810_UPLOAD_CTX;
 }
 
-static void i810DDDepthMask(GLcontext *ctx, GLboolean flag)
+static void i810DepthMask(GLcontext *ctx, GLboolean flag)
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
 
@@ -169,7 +177,7 @@ static void i810DDDepthMask(GLcontext *ctx, GLboolean flag)
  * also consider using a multitexturing mechanism for this, but
  * that has real issues, too.
  */
-static void i810DDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
+static void i810PolygonStipple( GLcontext *ctx, const GLubyte *mask )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
    const GLubyte *m = mask;
@@ -189,10 +197,12 @@ static void i810DDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
    p[2] = mask[8] & 0xf; p[2] |= p[2] << 4;
    p[3] = mask[12] & 0xf; p[3] |= p[3] << 4;
 
+   imesa->stipple_in_hw = 1;
    for (k = 0 ; k < 8 ; k++)
       for (j = 0 ; j < 4; j++) 
 	 for (i = 0 ; i < 4 ; i++) 
 	    if (*m++ != p[j]) {
+	       imesa->stipple_in_hw = 0;
 	       return;
 	    }
    
@@ -213,7 +223,7 @@ static void i810DDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
  */
 
 
-static void i810DDScissor( GLcontext *ctx, GLint x, GLint y, 
+static void i810Scissor( GLcontext *ctx, GLint x, GLint y, 
 			   GLsizei w, GLsizei h )
 { 
    i810ContextPtr imesa = I810_CONTEXT(ctx);
@@ -227,43 +237,34 @@ static void i810DDScissor( GLcontext *ctx, GLint x, GLint y,
 }
 
 
-static void i810DDLogicOp( GLcontext *ctx, GLenum opcode )
+static void i810LogicOp( GLcontext *ctx, GLenum opcode )
 {
-   if (ctx->Color.ColorLogicOpEnabled) 
-   {
-      i810ContextPtr imesa = I810_CONTEXT(ctx);
+   i810ContextPtr imesa = I810_CONTEXT(ctx);
 
+   if (ctx->Color.ColorLogicOpEnabled) {
       FLUSH_BATCH( imesa );
-   
-      if (opcode == GL_COPY)
-	 imesa->Fallback &= ~I810_FALLBACK_LOGICOP;
-      else
-	 imesa->Fallback |= I810_FALLBACK_LOGICOP;
+      FALLBACK( imesa, I810_FALLBACK_LOGICOP, opcode != GL_COPY );
    }
+   else
+      FALLBACK( imesa, I810_FALLBACK_LOGICOP, GL_FALSE );
 }
 
 /* Fallback to swrast for select and feedback.
  */
-static void i810DDRenderMode( GLcontext *ctx, GLenum mode )
+static void i810RenderMode( GLcontext *ctx, GLenum mode )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
-
    FLUSH_BATCH( imesa );
-   
-   if (mode == GL_RENDER)
-      imesa->Fallback &= ~I810_FALLBACK_RENDERMODE;
-   else
-      imesa->Fallback |= I810_FALLBACK_RENDERMODE;
+   FALLBACK( imesa, I810_FALLBACK_RENDERMODE, (mode != GL_RENDER) );
 }
 
 
-static GLboolean i810DDSetDrawBuffer(GLcontext *ctx, GLenum mode )
+static GLboolean i810SetDrawBuffer(GLcontext *ctx, GLenum mode )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
 
    FLUSH_BATCH(imesa);
 
-   imesa->Fallback &= ~I810_FALLBACK_DRAW_BUFFER;
 
    if (mode == GL_FRONT_LEFT) 
    {
@@ -273,6 +274,7 @@ static GLboolean i810DDSetDrawBuffer(GLcontext *ctx, GLenum mode )
 					      imesa->i810Screen->backPitchBits);
       imesa->dirty |= I810_UPLOAD_BUFFERS;
       i810XMesaSetFrontClipRects( imesa );
+      FALLBACK( imesa, I810_FALLBACK_DRAW_BUFFER, GL_FALSE );
       return GL_TRUE;
    } 
    else if (mode == GL_BACK_LEFT) 
@@ -283,14 +285,15 @@ static GLboolean i810DDSetDrawBuffer(GLcontext *ctx, GLenum mode )
 					      imesa->i810Screen->backPitchBits);
       imesa->dirty |= I810_UPLOAD_BUFFERS;
       i810XMesaSetBackClipRects( imesa );
+      FALLBACK( imesa, I810_FALLBACK_DRAW_BUFFER, GL_FALSE );
       return GL_TRUE;
    }
-
-   imesa->Fallback |= I810_FALLBACK_DRAW_BUFFER;
+   
+   FALLBACK( imesa, I810_FALLBACK_DRAW_BUFFER, GL_TRUE );
    return GL_FALSE;
 }
 
-static void i810DDSetReadBuffer(GLcontext *ctx, GLframebuffer *colorBuffer,
+static void i810SetReadBuffer(GLcontext *ctx, GLframebuffer *colorBuffer,
 				GLenum mode )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
@@ -298,20 +301,20 @@ static void i810DDSetReadBuffer(GLcontext *ctx, GLframebuffer *colorBuffer,
    if (mode == GL_FRONT_LEFT) 
    {
       imesa->readMap = (char *)imesa->driScreen->pFB;
-      imesa->Fallback &= ~I810_FALLBACK_READ_BUFFER;
+      FALLBACK( imesa, I810_FALLBACK_READ_BUFFER, GL_FALSE );
    } 
    else if (mode == GL_BACK_LEFT) 
    {
       imesa->readMap = imesa->i810Screen->back.map;
-      imesa->Fallback &= ~I810_FALLBACK_READ_BUFFER;
+      FALLBACK( imesa, I810_FALLBACK_READ_BUFFER, GL_FALSE );
    }
    else
-      imesa->Fallback |= I810_FALLBACK_READ_BUFFER;
+      FALLBACK( imesa, I810_FALLBACK_READ_BUFFER, GL_TRUE );
 }
 
 
 
-static void i810DDClearColor(GLcontext *ctx, 
+static void i810ClearColor(GLcontext *ctx, 
 			     GLubyte r, GLubyte g,
 			     GLubyte b, GLubyte a )
 {
@@ -324,7 +327,7 @@ static void i810DDClearColor(GLcontext *ctx,
  * Culling - the i810 isn't quite as clean here as the rest of
  *           its interfaces, but it's not bad.
  */
-static void i810DDCullFaceFrontFace(GLcontext *ctx, GLenum unused)
+static void i810CullFaceFrontFace(GLcontext *ctx, GLenum unused)
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
    GLuint mode = LCS_CULL_BOTH;
@@ -339,7 +342,7 @@ static void i810DDCullFaceFrontFace(GLcontext *ctx, GLenum unused)
 
    imesa->LcsCullMode = mode;
 
-   if (ctx->Polygon.CullFlag && imesa->reduced_primitive == GL_TRIANGLES)
+   if (ctx->Polygon.CullFlag)
    {
       FLUSH_BATCH(imesa);
       imesa->dirty |= I810_UPLOAD_CTX;
@@ -349,20 +352,38 @@ static void i810DDCullFaceFrontFace(GLcontext *ctx, GLenum unused)
 }
 
 
-static void i810DDLineWidth( GLcontext *ctx, GLfloat widthf )
+static void i810LineWidth( GLcontext *ctx, GLfloat widthf )
 {
    i810ContextPtr imesa = I810_CONTEXT( ctx );
-   int width = (int)widthf;
+   int width = (int)ctx->Line._Width;
 
-   if (width > 3) width = 3;
-   if (width < 1) width = 1;
+   imesa->LcsLineWidth = 0;
+   if (width & 1) imesa->LcsLineWidth |= LCS_LINEWIDTH_1_0;
+   if (width & 2) imesa->LcsLineWidth |= LCS_LINEWIDTH_2_0;
    
-   imesa->Setup[I810_CTXREG_LCS] &= ~LCS_LINEWIDTH_3_0;
+   if (imesa->reduced_primitive == GL_LINES) {
+      FLUSH_BATCH(imesa);
+/*        imesa->Setup[I810_CTXREG_LCS] &= ~LCS_LINEWIDTH_3_0; */
+/*        imesa->Setup[I810_CTXREG_LCS] |= imesa->LcsLineWidth; */
+      imesa->dirty |= I810_UPLOAD_CTX;
+   }
+}
 
-   if (width & 1) imesa->Setup[I810_CTXREG_LCS] |= LCS_LINEWIDTH_1_0;
-   if (width & 2) imesa->Setup[I810_CTXREG_LCS] |= LCS_LINEWIDTH_2_0;
+static void i810PointSize( GLcontext *ctx, GLfloat sz )
+{
+   i810ContextPtr imesa = I810_CONTEXT( ctx );
+   int size = (int)ctx->Point._Size;
 
-   imesa->dirty |= I810_UPLOAD_CTX;
+   imesa->LcsPointSize = 0;
+   if (size & 1) imesa->LcsPointSize |= LCS_LINEWIDTH_1_0;
+   if (size & 2) imesa->LcsPointSize |= LCS_LINEWIDTH_2_0;
+   
+   if (imesa->reduced_primitive == GL_POINTS) {
+      FLUSH_BATCH(imesa);
+/*        imesa->Setup[I810_CTXREG_LCS] &= ~LCS_LINEWIDTH_3_0; */ 
+/*        imesa->Setup[I810_CTXREG_LCS] |= imesa->LcsPointSize; */
+      imesa->dirty |= I810_UPLOAD_CTX;
+   }
 }
 
 /* =============================================================
@@ -374,22 +395,23 @@ static void i810DDLineWidth( GLcontext *ctx, GLfloat widthf )
  *
  * Colormask can be simulated by multipass or multitexture techniques.
  */
-static void i810DDColorMask(GLcontext *ctx, 
+static void i810ColorMask(GLcontext *ctx, 
 			    GLboolean r, GLboolean g, 
 			    GLboolean b, GLboolean a )
 {
    i810ContextPtr imesa = I810_CONTEXT( ctx );
    GLuint tmp = 0;
 
-   imesa->Fallback &= ~I810_FALLBACK_COLORMASK;
 
    if (r && g && b) {
       tmp = imesa->Setup[I810_CTXREG_B2] | B2_FB_WRITE_ENABLE;
+      FALLBACK( imesa, I810_FALLBACK_COLORMASK, GL_FALSE );
    } else if (!r && !g && !b) {
       tmp = imesa->Setup[I810_CTXREG_B2] & ~B2_FB_WRITE_ENABLE;
+      FALLBACK( imesa, I810_FALLBACK_COLORMASK, GL_FALSE );
    } else {
       FLUSH_BATCH(imesa);
-      imesa->Fallback |= I810_FALLBACK_COLORMASK;
+      FALLBACK( imesa, I810_FALLBACK_COLORMASK, GL_TRUE );
       return;
    }
       
@@ -401,23 +423,21 @@ static void i810DDColorMask(GLcontext *ctx,
 
 /* Seperate specular not fully implemented on the i810.
  */
-static void i810DDLightModelfv(GLcontext *ctx, GLenum pname, 
+static void i810LightModelfv(GLcontext *ctx, GLenum pname, 
 			       const GLfloat *param)
 {
    if (pname == GL_LIGHT_MODEL_COLOR_CONTROL) 
    {            
       i810ContextPtr imesa = I810_CONTEXT( ctx );
       FLUSH_BATCH(imesa);
-
-      imesa->Fallback &= ~I810_FALLBACK_SPECULAR;
-      if (ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR)
-	 imesa->Fallback |= I810_FALLBACK_SPECULAR;
+      FALLBACK( imesa, I810_FALLBACK_SPECULAR, 
+		(ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR));
    }
 }
 
 /* But the 815 has it...
  */
-static void i810DDLightModelfv_i815(GLcontext *ctx, GLenum pname, 
+static void i810LightModelfv_i815(GLcontext *ctx, GLenum pname, 
 				    const GLfloat *param)
 {
    if (pname == GL_LIGHT_MODEL_COLOR_CONTROL) 
@@ -434,7 +454,7 @@ static void i810DDLightModelfv_i815(GLcontext *ctx, GLenum pname,
 
 /* In Mesa 3.5 we can reliably do native flatshading.
  */
-static void i810DDShadeModel(GLcontext *ctx, GLenum mode)
+static void i810ShadeModel(GLcontext *ctx, GLenum mode)
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
    FLUSH_BATCH(imesa);
@@ -450,7 +470,7 @@ static void i810DDShadeModel(GLcontext *ctx, GLenum mode)
 /* =============================================================
  * Fog
  */
-static void i810DDFogfv(GLcontext *ctx, GLenum pname, const GLfloat *param)
+static void i810Fogfv(GLcontext *ctx, GLenum pname, const GLfloat *param)
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
 
@@ -468,7 +488,7 @@ static void i810DDFogfv(GLcontext *ctx, GLenum pname, const GLfloat *param)
 
 /* =============================================================
  */
-static void i810DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
+static void i810Enable(GLcontext *ctx, GLenum cap, GLboolean state)
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
 
@@ -486,6 +506,12 @@ static void i810DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
       imesa->Setup[I810_CTXREG_B1] &= ~B1_BLEND_ENABLE;
       if (state)
 	 imesa->Setup[I810_CTXREG_B1] |= B1_BLEND_ENABLE;
+
+      /* For some reason enable(GL_BLEND) affects ColorLogicOpEnabled.
+       */
+      FALLBACK( imesa, I810_FALLBACK_LOGICOP,
+		(ctx->Color.ColorLogicOpEnabled && 
+		 ctx->Color.LogicOp != GL_COPY));
       break;
    case GL_DEPTH_TEST:
       FLUSH_BATCH(imesa);
@@ -511,14 +537,16 @@ static void i810DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
       }
       break;
    case GL_LINE_SMOOTH:
+      /* Need to fatten the lines by .5, or they disappear...
+       */
       if (imesa->reduced_primitive == GL_LINES) {
 	 FLUSH_BATCH(imesa);
 	 imesa->dirty |= I810_UPLOAD_CTX;
 	 imesa->Setup[I810_CTXREG_AA] &= ~AA_ENABLE;
-	 imesa->Setup[I810_CTXREG_LCS] &= ~LCS_LINEWIDTH_0_5;
+/*  	 imesa->Setup[I810_CTXREG_LCS] &= ~LCS_LINEWIDTH_0_5; */
 	 if (state) {
 	    imesa->Setup[I810_CTXREG_AA] |= AA_ENABLE;
-	    imesa->Setup[I810_CTXREG_LCS] |= LCS_LINEWIDTH_0_5;
+/*  	    imesa->Setup[I810_CTXREG_LCS] |= LCS_LINEWIDTH_0_5; */
 	 }
       }
       break;
@@ -527,8 +555,11 @@ static void i810DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 	 FLUSH_BATCH(imesa);
 	 imesa->dirty |= I810_UPLOAD_CTX;
 	 imesa->Setup[I810_CTXREG_AA] &= ~AA_ENABLE;
-	 if (state) 
-	    imesa->Setup[I810_CTXREG_AA] |= AA_ENABLE;
+/*  	 imesa->Setup[I810_CTXREG_LCS] &= ~LCS_LINEWIDTH_0_5; */
+	 if (state) {
+	    imesa->Setup[I810_CTXREG_AA] |= AA_ENABLE; 
+/*  	    imesa->Setup[I810_CTXREG_LCS] |= LCS_LINEWIDTH_0_5; */
+	 }
       }
       break;
    case GL_POLYGON_SMOOTH:
@@ -548,15 +579,13 @@ static void i810DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 	 imesa->Setup[I810_CTXREG_B1] |= B1_FOG_ENABLE;
       break;
    case GL_CULL_FACE:
-      if (imesa->reduced_primitive == GL_TRIANGLES) {
-	 FLUSH_BATCH(imesa);
-	 imesa->dirty |= I810_UPLOAD_CTX;
-	 imesa->Setup[I810_CTXREG_LCS] &= ~LCS_CULL_MASK;
-	 if (state)
-	    imesa->Setup[I810_CTXREG_LCS] |= imesa->LcsCullMode;
-	 else
-	    imesa->Setup[I810_CTXREG_LCS] |= LCS_CULL_DISABLE;
-      }
+      FLUSH_BATCH(imesa);
+      imesa->dirty |= I810_UPLOAD_CTX;
+      imesa->Setup[I810_CTXREG_LCS] &= ~LCS_CULL_MASK;
+      if (state)
+	 imesa->Setup[I810_CTXREG_LCS] |= imesa->LcsCullMode;
+      else
+	 imesa->Setup[I810_CTXREG_LCS] |= LCS_CULL_DISABLE;
       break;
    case GL_TEXTURE_2D:      
       FLUSH_BATCH(imesa);
@@ -573,19 +602,18 @@ static void i810DDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
       break;
    case GL_COLOR_LOGIC_OP:
       FLUSH_BATCH( imesa );
-      imesa->Fallback &= ~I810_FALLBACK_LOGICOP;
-      if (state && ctx->Color.LogicOp != GL_COPY)
-	 imesa->Fallback |= I810_FALLBACK_LOGICOP;
+      FALLBACK( imesa, I810_FALLBACK_LOGICOP, 
+		(state && ctx->Color.LogicOp != GL_COPY));
       break;
    case GL_STENCIL_TEST:
       FLUSH_BATCH( imesa );
-      imesa->Fallback &= ~I810_FALLBACK_STENCIL;
-      if (state)
-	 imesa->Fallback |= I810_FALLBACK_STENCIL;
+      FALLBACK( imesa, I810_FALLBACK_STENCIL, state );
    default:
       ; 
    }    
 }
+
+
 
 
 static GLenum reduced_prim[GL_POLYGON+1] = {
@@ -601,53 +629,97 @@ static GLenum reduced_prim[GL_POLYGON+1] = {
    GL_TRIANGLES
 };
 
+static GLuint hw_prim[GL_POLYGON+1] = {
+   PR_LINES,
+   PR_LINES,
+   PR_LINES,
+   PR_LINES,
+   PR_TRIANGLES,
+   PR_TRIANGLES,
+   PR_TRIANGLES,
+   PR_TRIANGLES,
+   PR_TRIANGLES,
+   PR_TRIANGLES
+};
+
+
 
 /* System to flush dma and emit state changes based on the rasterized
  * primitive.
  */
-void i810DDRenderPrimitive( GLcontext *ctx, GLenum prim )
+void i810RasterPrimitive( GLcontext *ctx, 
+			  GLenum rprim,
+			  GLuint hwprim )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
-   GLenum rprim = reduced_prim[prim];
+   GLuint st1 = imesa->Setup[I810_CTXREG_ST1];
+   GLuint aa = imesa->Setup[I810_CTXREG_AA];
+   GLuint lcs = imesa->Setup[I810_CTXREG_LCS];
 
-   if (imesa->reduced_primitive == rprim) 
-      return;
-   
-   FLUSH_BATCH(imesa);
-   imesa->dirty |= I810_UPLOAD_CTX;
-   imesa->Setup[I810_CTXREG_ST1] &= ~ST1_ENABLE;
-   imesa->Setup[I810_CTXREG_AA] &= ~AA_ENABLE;
-   imesa->reduced_primitive = rprim;
+   st1 &= ~ST1_ENABLE;
+   aa &= ~AA_ENABLE;
 
    switch (rprim) {
    case GL_TRIANGLES:
       if (ctx->Polygon.StippleFlag)
-	 imesa->Setup[I810_CTXREG_ST1] |= ST1_ENABLE;
-      imesa->Setup[I810_CTXREG_LCS] &= ~LCS_CULL_MASK;
-      if (ctx->Polygon.CullFlag) 
-	 imesa->Setup[I810_CTXREG_LCS] |= imesa->LcsCullMode;
-      else 
-	 imesa->Setup[I810_CTXREG_LCS] |= LCS_CULL_DISABLE;
+	 st1 |= ST1_ENABLE;
       if (ctx->Polygon.SmoothFlag)
-	 imesa->Setup[I810_CTXREG_AA] |= AA_ENABLE;
-      imesa->hw_primitive = PR_TRIANGLES;
+	 aa |= AA_ENABLE;
       break;
    case GL_LINES:
-      if (ctx->Line.SmoothFlag) 
-	 imesa->Setup[I810_CTXREG_AA] |= AA_ENABLE;  
-      imesa->hw_primitive = PR_LINES;
+      lcs &= ~(LCS_LINEWIDTH_3_0|LCS_LINEWIDTH_0_5);
+      lcs |= imesa->LcsLineWidth;
+      if (ctx->Line.SmoothFlag) {
+	 aa |= AA_ENABLE;  
+	 lcs |= LCS_LINEWIDTH_0_5;
+      }
       break;
    case GL_POINTS:
-      if (ctx->Point.SmoothFlag)
-	 imesa->Setup[I810_CTXREG_AA] |= AA_ENABLE;      
-      imesa->Setup[I810_CTXREG_LCS] &= ~LCS_CULL_MASK;
-      imesa->Setup[I810_CTXREG_LCS] |= LCS_CULL_DISABLE;
-      imesa->hw_primitive = PR_TRIANGLES;
+      lcs &= ~(LCS_LINEWIDTH_3_0|LCS_LINEWIDTH_0_5);
+      lcs |= imesa->LcsPointSize;
+      if (ctx->Point.SmoothFlag) {
+	 aa |= AA_ENABLE;      
+	 lcs |= LCS_LINEWIDTH_0_5;
+      }
       break;
    default:
-      break;
+      return;
+   }
+
+   imesa->reduced_primitive = rprim;
+
+   if (st1 != imesa->Setup[I810_CTXREG_ST1] ||
+       aa != imesa->Setup[I810_CTXREG_AA] ||
+       lcs != imesa->Setup[I810_CTXREG_LCS] ||
+       hwprim != imesa->hw_primitive)
+   {
+      FLUSH_BATCH(imesa);
+      imesa->dirty |= I810_UPLOAD_CTX;
+/*        imesa->Setup[I810_CTXREG_LCS] = lcs; */
+      imesa->Setup[I810_CTXREG_ST1] = st1;
+      imesa->Setup[I810_CTXREG_AA] = aa;
+      imesa->hw_primitive = hwprim;
    }
 }
+
+/* Determine the rasterized primitive when not drawing unfilled 
+ * polygons.
+ */
+void i810RenderPrimitive( GLcontext *ctx, GLenum prim )
+{
+   i810ContextPtr imesa = I810_CONTEXT(ctx);
+   GLuint rprim = reduced_prim[prim];
+
+   imesa->render_primitive = prim;
+
+   if (rprim == GL_TRIANGLES && (ctx->_TriangleCaps & DD_TRI_UNFILLED))
+      return;
+       
+   if (imesa->reduced_primitive != rprim ||
+       imesa->hw_primitive != hw_prim[prim])
+      i810RasterPrimitive( ctx, rprim, hw_prim[prim] );
+}
+
 
 /* =============================================================
  */
@@ -687,7 +759,39 @@ void i810EmitDrawingRectangle( i810ContextPtr imesa )
 }
 
 
-static void i810DDPrintDirty( const char *msg, GLuint state )
+
+static void i810CalcViewport( GLcontext *ctx )
+{
+   i810ContextPtr imesa = I810_CONTEXT(ctx);
+   const GLfloat *v = ctx->Viewport._WindowMap.m;
+   GLfloat *m = imesa->ViewportMatrix.m;
+
+   /* See also i810_translate_vertex
+    */
+   m[MAT_SX] =   v[MAT_SX];
+   m[MAT_TX] =   v[MAT_TX] - .5;
+   m[MAT_SY] = - v[MAT_SY];
+   m[MAT_TY] = - v[MAT_TY] + imesa->driDrawable->h - .5;
+   m[MAT_SZ] =   v[MAT_SZ] * (1.0 / 0x10000);
+   m[MAT_TZ] =   v[MAT_TZ] * (1.0 / 0x10000);
+}
+
+static void i810Viewport( GLcontext *ctx, 
+			  GLint x, GLint y, 
+			  GLsizei width, GLsizei height )
+{
+   i810CalcViewport( ctx );
+}
+
+static void i810DepthRange( GLcontext *ctx, 
+			    GLclampd nearval, GLclampd farval )
+{
+   i810CalcViewport( ctx );
+}
+
+
+
+static void i810PrintDirty( const char *msg, GLuint state )
 {
    fprintf(stderr, "%s (0x%x): %s%s%s%s%s\n",	   
 	   msg,
@@ -713,7 +817,7 @@ void i810EmitHwStateLocked( i810ContextPtr imesa )
       if ((imesa->dirty & I810_UPLOAD_TEX1IMAGE) && imesa->CurrentTexObj[1])
 	 i810UploadTexImages(imesa, imesa->CurrentTexObj[1]);
   
-      if (imesa->dirty & I810_UPLOAD_CTX)
+      if (imesa->dirty & I810_UPLOAD_CTX) 
 	 memcpy( imesa->sarea->ContextState, 
 		 imesa->Setup, 
 		 sizeof(imesa->Setup) );
@@ -745,7 +849,7 @@ void i810EmitHwStateLocked( i810ContextPtr imesa )
 
 
 
-void i810DDInitState( GLcontext *ctx )
+void i810InitState( GLcontext *ctx )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
    i810ScreenPrivate *i810Screen = imesa->i810Screen;
@@ -928,7 +1032,9 @@ void i810DDInitState( GLcontext *ctx )
 				     LCS_CULL_DISABLE);
 
    imesa->LcsCullMode = LCS_CULL_CW;
-   
+   imesa->LcsLineWidth = LCS_LINEWIDTH_1_0;
+   imesa->LcsPointSize = LCS_LINEWIDTH_1_0;
+
    imesa->Setup[I810_CTXREG_PV] = ( GFX_OP_PV_RULE |
 				    PV_UPDATE_PIXRULE |
 				    PV_PIXRULE_ENABLE |
@@ -981,98 +1087,118 @@ void i810DDInitState( GLcontext *ctx )
 
 
 
-static void i810CalcViewport( GLcontext *ctx )
+static void i810RenderStart( GLcontext *ctx )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
-   const GLfloat *v = ctx->Viewport._WindowMap.m;
-   GLfloat *m = imesa->ViewportMatrix.m;
+   GLuint new_state = imesa->new_state;
 
-   /* See also i810_translate_vertex
-    */
-   m[MAT_SX] =   v[MAT_SX];
-   m[MAT_TX] =   v[MAT_TX] - .5;
-   m[MAT_SY] = - v[MAT_SY];
-   m[MAT_TY] = - v[MAT_TY] + imesa->driDrawable->h - .5;
-   m[MAT_SZ] =   v[MAT_SZ] * (1.0 / 0x10000);
-   m[MAT_TZ] =   v[MAT_TZ] * (1.0 / 0x10000);
+   if (new_state) {
+      if (imesa->new_state & _NEW_TEXTURE) {
+	 i810UpdateTextureState( ctx );
+	 if (imesa->Fallback) 
+	    return;
+      }
+    
+      if (imesa->new_state & _I810_NEW_RASTERSETUP)
+	 ctx->Driver.BuildProjectedVertices = i810ValidateBuildProjVerts;
+      
+      if (imesa->new_state & _I810_NEW_RENDERSTATE)
+	 i810ChooseRenderState( ctx );
+      
+      imesa->new_state = 0;
+   }
+
+   ASSERT(!imesa->Fallback);
 }
 
-#if 0
-extern void i810DDViewport( GLcontext *ctx, 
-			    GLint x, GLint y, 
-			    GLsizei width, GLsizei height );
-
-extern void i810DDDepthRange( GLcontext *ctx, 
-			     GLclampd nearval, GLclampd farval );
-#endif
-
-static void i810DDUpdateState( GLcontext *ctx, GLuint new_state )
+static void i810InvalidateState( GLcontext *ctx, GLuint new_state )
 {
-   i810ContextPtr imesa = I810_CONTEXT(ctx);
-   
    _swrast_InvalidateState( ctx, new_state );
    _swsetup_InvalidateState( ctx, new_state );
    _ac_InvalidateState( ctx, new_state );
    _tnl_InvalidateState( ctx, new_state );
-   
-   if (new_state & (_I810_NEW_RENDERSTATE |
-		    _I810_NEW_RASTERSETUP | 
-		    _NEW_TEXTURE |
-		    _NEW_VIEWPORT))
-   {
-      FLUSH_BATCH(imesa);
+   I810_CONTEXT(ctx)->new_state |= new_state;
+}
 
-      if (new_state & _NEW_TEXTURE) 
-	 i810UpdateTextureState( ctx );
+static void i810RenderFinish( GLcontext *ctx )
+{
+   _swrast_flush( ctx );
+}
 
-      if (new_state & _I810_NEW_RASTERSETUP)
+/* Handle rasterization fallbacks
+ */
+void i810Fallback( i810ContextPtr imesa, GLuint bit, GLboolean mode )
+{
+   GLcontext *ctx = imesa->glCtx;
+   GLuint oldfallback = imesa->Fallback;
+
+   if (mode) {
+      imesa->Fallback |= bit;
+      if (oldfallback == 0) {
+	 ctx->Driver.PointsFunc = _swsetup_Points;
+	 ctx->Driver.LineFunc = _swsetup_Line;
+	 ctx->Driver.TriangleFunc = _swsetup_Triangle;
+	 ctx->Driver.QuadFunc = _swsetup_Quad;
+	 ctx->Driver.RenderTabVerts = _tnl_render_tab_verts;
+	 ctx->Driver.RenderTabElts = _tnl_render_tab_elts;
+	 ctx->Driver.BuildProjectedVertices = _swsetup_BuildProjectedVertices;
+	 ctx->Driver.RenderStart = _swsetup_RenderStart;
+	 ctx->Driver.RenderFinish = _swsetup_RenderFinish;
+	 ctx->Driver.RenderPrimitive = _swsetup_RenderPrimitive;
+	 imesa->renderindex = I810_FALLBACK_BIT;
+      }
+   }
+   else {
+      imesa->Fallback &= ~bit;
+      if (oldfallback == bit) {
+	 ctx->Driver.RenderStart = i810RenderStart;
+	 ctx->Driver.RenderPrimitive = i810RenderPrimitive;
+	 ctx->Driver.RenderFinish = i810RenderFinish;
 	 ctx->Driver.BuildProjectedVertices = i810ValidateBuildProjVerts;
-      
-      if (new_state & _I810_NEW_RENDERSTATE)
-	 i810DDChooseRenderState(ctx);  
-
-      if (new_state & _NEW_VIEWPORT)
-	 i810CalcViewport( ctx );
+	 imesa->new_state |= _I810_NEW_RENDERSTATE;
+      }
    }
 }
 
-
-void i810DDInitStateFuncs(GLcontext *ctx)
+void i810InitStateFuncs(GLcontext *ctx)
 {
    /* Callbacks for internal Mesa events.
     */
-   ctx->Driver.UpdateState = i810DDUpdateState;
-   ctx->Driver.RenderFinish = 0; 
-   ctx->Driver.RenderStart = _swrast_flush; /* hmm */
-   ctx->Driver.RenderPrimitive = i810DDRenderPrimitive;
+   ctx->Driver.UpdateState = i810InvalidateState;
+   ctx->Driver.RenderStart = i810RenderStart;
+   ctx->Driver.RenderFinish = i810RenderFinish; 
+   ctx->Driver.RenderPrimitive = i810RenderPrimitive;
    ctx->Driver.ResetLineStipple = _swrast_ResetLineStipple;
 
    /* API callbacks
     */
-   ctx->Driver.AlphaFunc = i810DDAlphaFunc;
-   ctx->Driver.BlendEquation = i810DDBlendEquation;
-   ctx->Driver.BlendFunc = i810DDBlendFunc;
-   ctx->Driver.BlendFuncSeparate = i810DDBlendFuncSeparate;
-   ctx->Driver.ClearColor = i810DDClearColor;
-   ctx->Driver.ColorMask = i810DDColorMask;
-   ctx->Driver.CullFace = i810DDCullFaceFrontFace;
-   ctx->Driver.DepthFunc = i810DDDepthFunc;
-   ctx->Driver.DepthMask = i810DDDepthMask;
-   ctx->Driver.Enable = i810DDEnable;
-   ctx->Driver.Fogfv = i810DDFogfv;
-   ctx->Driver.FrontFace = i810DDCullFaceFrontFace;
-   ctx->Driver.LineWidth = i810DDLineWidth;
-   ctx->Driver.LogicOpcode = i810DDLogicOp;
-   ctx->Driver.PolygonStipple = i810DDPolygonStipple;
-   ctx->Driver.RenderMode = i810DDRenderMode;
-   ctx->Driver.Scissor = i810DDScissor;
-   ctx->Driver.SetDrawBuffer = i810DDSetDrawBuffer;
-   ctx->Driver.SetReadBuffer = i810DDSetReadBuffer;
-   ctx->Driver.ShadeModel = i810DDShadeModel;
+   ctx->Driver.AlphaFunc = i810AlphaFunc;
+   ctx->Driver.BlendEquation = i810BlendEquation;
+   ctx->Driver.BlendFunc = i810BlendFunc;
+   ctx->Driver.BlendFuncSeparate = i810BlendFuncSeparate;
+   ctx->Driver.ClearColor = i810ClearColor;
+   ctx->Driver.ColorMask = i810ColorMask;
+   ctx->Driver.CullFace = i810CullFaceFrontFace;
+   ctx->Driver.DepthFunc = i810DepthFunc;
+   ctx->Driver.DepthMask = i810DepthMask;
+   ctx->Driver.Enable = i810Enable;
+   ctx->Driver.Fogfv = i810Fogfv;
+   ctx->Driver.FrontFace = i810CullFaceFrontFace;
+   ctx->Driver.LineWidth = i810LineWidth;
+   ctx->Driver.LogicOpcode = i810LogicOp;
+   ctx->Driver.PolygonStipple = i810PolygonStipple;
+   ctx->Driver.RenderMode = i810RenderMode;
+   ctx->Driver.Scissor = i810Scissor;
+   ctx->Driver.SetDrawBuffer = i810SetDrawBuffer;
+   ctx->Driver.SetReadBuffer = i810SetReadBuffer;
+   ctx->Driver.ShadeModel = i810ShadeModel;
+   ctx->Driver.DepthRange = i810DepthRange;
+   ctx->Driver.Viewport = i810Viewport;
+   ctx->Driver.PointSize = i810PointSize;
 
    if (IS_I815(I810_CONTEXT(ctx))) {
-      ctx->Driver.LightModelfv = i810DDLightModelfv_i815;
+      ctx->Driver.LightModelfv = i810LightModelfv_i815;
    } else {
-      ctx->Driver.LightModelfv = i810DDLightModelfv;
+      ctx->Driver.LightModelfv = i810LightModelfv;
    }
 }

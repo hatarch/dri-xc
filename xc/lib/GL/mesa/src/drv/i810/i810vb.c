@@ -247,11 +247,6 @@ static void i810BuildProjVerts( GLcontext *ctx, GLuint start, GLuint count,
 				GLuint newinputs )
 {
    i810ContextPtr imesa = I810_CONTEXT( ctx );
-/*     TNLcontext *tnl = TNL_CONTEXT(ctx); */
-/*     struct vertex_buffer *VB = &tnl->vb; */
-
-/*     if (VB->importable_data) */
-/*        VB->import_data( ctx, VB->importable_data & newinputs, VEC_BAD_STRIDE); */
 
    GLubyte *v = ((GLubyte *)imesa->verts + (start<<imesa->vertex_stride_shift));
    GLuint stride = 1<<imesa->vertex_stride_shift;
@@ -300,22 +295,16 @@ static void build_tiny_pverts( GLcontext *ctx, GLuint start, GLuint end,
    int i;
 
    if (VB->ClipOrMask == 0) {
-      ASSERT( start == 0 );
+      if (start) {
+	 proj = (GLfloat (*)[4])((GLubyte *)proj +  proj_stride * start);
+	 STRIDE_4UB(col, col_stride * start);
+      }
+      
       for (i=start; i < end; i++, v+=4) {
 	 v[0]   = s[0]  * proj[0][0] + s[12];	
 	 v[1]   = s[5]  * proj[0][1] + s[13];	
 	 v[2]   = s[10] * proj[0][2] + s[14];	
 	 proj =  (GLfloat (*)[4])((GLubyte *)proj +  proj_stride);
-#if (defined(USE_X86_ASM) && 0)
-	 __asm__ (
-	    "movl (%%edx),%%eax   \n"
-	    "bswap %%eax          \n"
-	    "rorl $8,%%eax        \n"
-	    "movl %%eax,12(%%edi) \n"
-	    :
-	    : "d" (col), "D" (v)
-	    : "%eax" );
-#else
 	 {
 	    GLubyte *b = (GLubyte *)&v[3];
 	    b[0] = col[0][2];
@@ -323,7 +312,6 @@ static void build_tiny_pverts( GLcontext *ctx, GLuint start, GLuint end,
 	    b[2] = col[0][0];
 	    b[3] = col[0][3];
 	 }
-#endif
 	 STRIDE_4UB(col, col_stride);
       }
    }
@@ -333,16 +321,6 @@ static void build_tiny_pverts( GLcontext *ctx, GLuint start, GLuint end,
 	    v[0]   = s[0]  * proj[i][0] + s[12];	
 	    v[1]   = s[5]  * proj[i][1] + s[13];	
 	    v[2]   = s[10] * proj[i][2] + s[14];	
-#if (defined(USE_X86_ASM) && 0)
-	    __asm__ (
-	       "movl (%%edx),%%eax   \n"
-	       "bswap %%eax          \n"
-	       "rorl $8,%%eax        \n"
-	       "movl %%eax,12(%%edi) \n"
-	       :
-	       : "d" (col[i]), "D" (v)
-	       : "%eax" );
-#else
 	    {
 	       GLubyte *b = (GLubyte *)&v[3];
 	       b[0] = col[i][2];
@@ -350,81 +328,85 @@ static void build_tiny_pverts( GLcontext *ctx, GLuint start, GLuint end,
 	       b[2] = col[i][0];
 	       b[3] = col[i][3];
 	    }
-#endif
 	 }
       }
    }
 }
 
 
-static void i810DDBuildTinyProjVerts(GLcontext *ctx, GLuint start, GLuint count,
+static void i810BuildTinyProjVerts(GLcontext *ctx, GLuint start, GLuint count,
 				     GLuint newinputs )
 {
-   i810ContextPtr imesa = I810_CONTEXT(ctx);
-   GLubyte *dest = ((GLubyte *)imesa->verts + (start<<4));
-   build_tiny_pverts( ctx, start, count, dest );
-   (void) newinputs;
+   if (newinputs) {
+      i810ContextPtr imesa = I810_CONTEXT(ctx);
+      GLubyte *dest = ((GLubyte *)imesa->verts + (start<<4));
+      build_tiny_pverts( ctx, start, count, dest );
+   }
 }
 
 
 void i810ValidateBuildProjVerts(GLcontext *ctx, GLuint start, GLuint count,
 				GLuint newinputs )
 {
-  i810ContextPtr imesa = I810_CONTEXT( ctx );
+   i810ContextPtr imesa = I810_CONTEXT( ctx );
+   GLuint ind = (I810_WIN_BIT | I810_RGBA_BIT);
+   GLuint vf = I810_VFMT_TINY;
+   GLuint vsize = 4;
+   GLuint vshift = 4;
+
+   /* Triangle func only works with fullsized vertices:
+    */
+   if (ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|
+			     DD_TRI_UNFILLED)) 
+   {
+      vf = I810_VFMT_NOTEX;
+      vsize = 6;
+      vshift = 5;
+   }
+
+   if (ctx->_TriangleCaps & DD_SEPERATE_SPECULAR) {
+      ind |= I810_SPEC_BIT;
+      vf = I810_VFMT_NOTEX;
+      vsize = 6;
+      vshift = 5;
+   }
+
+   if (ctx->Fog.Enabled) {
+      ind |= I810_FOG_BIT;
+      vf = I810_VFMT_NOTEX;
+      vsize = 6;
+      vshift = 5;
+   }
+
+   if (ctx->Texture._ReallyEnabled & 0xf0) {
+      ind |= I810_TEX1_BIT|I810_TEX0_BIT;
+      vf = I810_VFMT_T0T1;
+      vsize = 10;
+      vshift = 6;
+   }
+   else if (ctx->Texture._ReallyEnabled & 0xf) {
+      ind |= I810_TEX0_BIT;
+      vf = I810_VFMT_T0;
+      vsize = 8;
+      vshift = 5;
+   }
   
-  if (imesa->Fallback) 
-     ctx->Driver.BuildProjectedVertices = _swsetup_BuildProjectedVertices;
-  else {
-     GLuint ind = (I810_WIN_BIT | I810_RGBA_BIT);
-     imesa->Setup[I810_CTXREG_VF] = I810_VFMT_TINY;
-     imesa->vertsize = 4;
-     imesa->vertex_stride_shift = 4; /* 1<<4==16 bytes/4dwords */
-     
-     /* Triangle func only works with fullsized vertices:
-      */
-     if (ctx->_TriangleCaps & DD_TRI_LIGHT_TWOSIDE) {
-	imesa->Setup[I810_CTXREG_VF] = I810_VFMT_NOTEX;
-	imesa->vertsize = 6;
-	imesa->vertex_stride_shift = 5; /* 1<<5==32 bytes/8dwords */
-     }
+   if (vf != imesa->Setup[I810_CTXREG_VF]) {
+      FLUSH_BATCH(imesa);
+      imesa->dirty |= I810_UPLOAD_CTX;
+      imesa->Setup[I810_CTXREG_VF] = vf;
+      imesa->vertsize = vsize;
+      imesa->vertex_stride_shift = vshift;
+   }
 
-     if (ctx->_TriangleCaps & DD_SEPERATE_SPECULAR) {
-	ind |= I810_SPEC_BIT;
-	imesa->Setup[I810_CTXREG_VF] = I810_VFMT_NOTEX;
-	imesa->vertsize = 6;
-	imesa->vertex_stride_shift = 5; /* 1<<5==32 bytes/8dwords */
-     }
+   imesa->setupindex = ind;
+   if (imesa->vertsize == 4)
+      ctx->Driver.BuildProjectedVertices = i810BuildTinyProjVerts;
+   else
+      ctx->Driver.BuildProjectedVertices = i810BuildProjVerts;
 
-     if (ctx->Fog.Enabled) {
-	ind |= I810_FOG_BIT;
-	imesa->Setup[I810_CTXREG_VF] = I810_VFMT_NOTEX;
-	imesa->vertsize = 6;
-	imesa->vertex_stride_shift = 5; /* 1<<5==32 bytes/8dwords */
-     }
-
-     if (ctx->Texture._ReallyEnabled & 0xf) {
-	ind |= I810_TEX0_BIT;
-	imesa->Setup[I810_CTXREG_VF] = I810_VFMT_T0;
-	imesa->vertsize = 8;
-	imesa->vertex_stride_shift = 5; /* 1<<5==32 bytes/8dwords */
-     }
-  
-     if (ctx->Texture._ReallyEnabled & 0xf0) {
-	ind |= I810_TEX1_BIT;
-	imesa->Setup[I810_CTXREG_VF] = I810_VFMT_T0T1;
-	imesa->vertsize = 10;
-	imesa->vertex_stride_shift = 6; /* 1<<5==64 bytes/16dwords */
-     }
-
-     imesa->setupindex = ind;
-     if (imesa->vertsize == 4)
-	ctx->Driver.BuildProjectedVertices = i810DDBuildTinyProjVerts;
-     else
-	ctx->Driver.BuildProjectedVertices = i810BuildProjVerts;
-  }
-
-  if (count)
-     ctx->Driver.BuildProjectedVertices( ctx, start, count, newinputs );
+   if (count)
+      ctx->Driver.BuildProjectedVertices( ctx, start, count, newinputs );
 }
 
 
@@ -448,7 +430,7 @@ void i810_emit_contiguous_verts( GLcontext *ctx,
 				   
 
 
-void i810DDInitVB( GLcontext *ctx )
+void i810InitVB( GLcontext *ctx )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
    GLuint size = TNL_CONTEXT(ctx)->vb.Size;
@@ -465,7 +447,7 @@ void i810DDInitVB( GLcontext *ctx )
 }
 
 
-void i810DDFreeVB( GLcontext *ctx )
+void i810FreeVB( GLcontext *ctx )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
    if (imesa->verts) {

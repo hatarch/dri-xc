@@ -89,7 +89,7 @@ struct i810_texture_object_t {
 #define I810_FALLBACK_PALETTE  0x4
 
 void i810UpdateTextureState( GLcontext *ctx );
-void i810DDInitTextureFuncs( GLcontext *ctx );
+void i810InitTextureFuncs( GLcontext *ctx );
 
 void i810DestroyTexObj( i810ContextPtr imesa, i810TextureObjectPtr t);
 int i810UploadTexImages( i810ContextPtr imesa, i810TextureObjectPtr t );

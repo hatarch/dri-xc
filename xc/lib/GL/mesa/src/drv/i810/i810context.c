@@ -64,7 +64,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 static i810ContextPtr      i810Ctx = 0;
 
-static const GLubyte *i810DDGetString( GLcontext *ctx, GLenum name )
+static const GLubyte *i810GetString( GLcontext *ctx, GLenum name )
 {
    switch (name) {
    case GL_VENDOR:
@@ -90,7 +90,7 @@ static void i810BufferSize(GLcontext *ctx, GLuint *width, GLuint *height)
    UNLOCK_HARDWARE(imesa);
 }
 
-static void i810DDInitExtensions( GLcontext *ctx )
+static void i810InitExtensions( GLcontext *ctx )
 {
    /* Turn on tex_env_add.
     */
@@ -154,8 +154,8 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
    static int firsttime = 1;
 
    if (firsttime) {
-/*     i810DDFastPathInit(); */
-      i810DDTrifuncInit();
+/*     i810FastPathInit(); */
+      i810TrifuncInit();
       firsttime = 0;
    }
 
@@ -187,8 +187,14 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
    ctx->Const.MaxLineWidthAA = 3.0;
    ctx->Const.LineWidthGranularity = 1.0;
 
+   ctx->Const.MinPointSize = 1.0;
+   ctx->Const.MinPointSizeAA = 1.0;
+   ctx->Const.MaxPointSize = 3.0;
+   ctx->Const.MaxPointSizeAA = 3.0;
+   ctx->Const.PointSizeGranularity = 1.0;
+
    ctx->Driver.GetBufferSize = i810BufferSize;
-   ctx->Driver.GetString = i810DDGetString;
+   ctx->Driver.GetString = i810GetString;
 
    /* Who owns who?
     */
@@ -221,11 +227,8 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
    imesa->glBuffer = NULL;
 
    imesa->texHeap = mmInit( 0, i810Screen->textureSize );
-
-
-   /* Utah stuff
-    */
-   imesa->renderindex = -1;		/* impossible value */
+   imesa->stipple_in_hw = 1;
+   imesa->renderindex = 0;	
    imesa->dirty = ~0;
 
    make_empty_list(&imesa->TexObjList);
@@ -238,13 +241,13 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
    _math_matrix_ctr( &imesa->ViewportMatrix );
 
    
-   i810DDInitExtensions( ctx );
-   i810DDInitStateFuncs( ctx );
-   i810DDInitTextureFuncs( ctx );
-   i810DDInitSpanFuncs( ctx );
-   i810DDInitIoctlFuncs( ctx );
-   i810DDInitVB( ctx );
-   i810DDInitState( ctx );
+   i810InitExtensions( ctx );
+   i810InitStateFuncs( ctx );
+   i810InitTextureFuncs( ctx );
+   i810InitSpanFuncs( ctx );
+   i810InitIoctlFuncs( ctx );
+   i810InitVB( ctx );
+   i810InitState( ctx );
 
    driContextPriv->driverPrivate = (void *) imesa;
 

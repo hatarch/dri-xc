@@ -50,12 +50,261 @@
    tmp[3] = from[3];				\
 }
 
+#define I810_COPY_COLOR(to, from) *(GLuint *)&to = *(GLuint *)&from
+
 #define I810_SPEC(to, from) {			\
    GLubyte *tmp = (GLubyte *)&(to->v.specular);	\
    tmp[0] = from[2];				\
    tmp[1] = from[1];				\
    tmp[2] = from[0];				\
 }
+
+
+
+static void 
+i810_print_vertex( GLcontext *ctx, const i810Vertex *v )
+{
+   i810ContextPtr imesa = I810_CONTEXT( ctx );
+
+   if (imesa->vertsize == 4) {
+      fprintf(stderr, "x %f y %f z %f\n", v->v.x, v->v.y, v->v.z);
+      fprintf(stderr, "r %d g %d b %d a %d\n", 
+	      v->tv.color.red,
+	      v->tv.color.green,
+	      v->tv.color.blue,
+	      v->tv.color.alpha);
+   } 
+   else {
+      fprintf(stderr, "x %f y %f z %f oow %f\n", 
+	      v->v.x, v->v.y, v->v.z, v->v.oow);
+      fprintf(stderr, "r %d g %d b %d a %d\n", 
+	      v->v.color.red,
+	      v->v.color.green,
+	      v->v.color.blue,
+	      v->v.color.alpha);
+   }
+   
+   fprintf(stderr, "\n");
+}
+
+#if defined (USE_X86_ASM)
+#define EMIT_VERT( j, vb, vertsize, v )		\
+   __asm__ __volatile__( "rep ; movsl"		\
+			 : "=%c" (j), "=D" (vb)	\
+			 : "0" (vertsize), 	\
+			   "D" ((long)vb), 	\
+			   "S" ((long)v)	\
+			 : "esi" )
+#else
+#define EMIT_VERT( j, vb, vertsize, v )		\
+do {						\
+   for ( j = 0 ; j < vertsize ; j++ )		\
+      vb[j] = v->ui[j];				\
+   vb += vertsize;				\
+} while (0)
+#endif
+
+static void __inline__ i810_draw_triangle( i810ContextPtr imesa,
+					   i810VertexPtr v0,
+					   i810VertexPtr v1,
+					   i810VertexPtr v2 )
+{
+   GLuint vertsize = imesa->vertsize;
+   GLuint *vb = i810AllocDwordsInline( imesa, 3 * vertsize );
+   int j;
+
+/*     fprintf(stderr, "%s %d\n", __FUNCTION__, vertsize); */
+   EMIT_VERT( j, vb, vertsize, v0 );
+   EMIT_VERT( j, vb, vertsize, v1 );
+   EMIT_VERT( j, vb, vertsize, v2 );
+}
+
+
+static void __inline__ i810_draw_quad( i810ContextPtr imesa,
+				       i810VertexPtr v0,
+				       i810VertexPtr v1,
+				       i810VertexPtr v2,
+				       i810VertexPtr v3 )
+{
+   GLuint vertsize = imesa->vertsize;
+   GLuint *vb = i810AllocDwordsInline( imesa, 6 * vertsize );
+   int j;
+
+/*     fprintf(stderr, "%s\n", __FUNCTION__); */
+   EMIT_VERT( j, vb, vertsize, v0 );
+   EMIT_VERT( j, vb, vertsize, v1 );
+   EMIT_VERT( j, vb, vertsize, v3 );
+   EMIT_VERT( j, vb, vertsize, v1 );
+   EMIT_VERT( j, vb, vertsize, v2 );
+   EMIT_VERT( j, vb, vertsize, v3 );
+}
+
+
+static __inline__ void i810_draw_point( i810ContextPtr imesa,
+					i810VertexPtr tmp )
+{
+   GLfloat sz = imesa->glCtx->Point._Size * .5;
+   int vertsize = imesa->vertsize;
+   GLuint *vb = i810AllocDwordsInline( imesa, 2 * vertsize );
+   int j;
+   
+/*     fprintf(stderr, "%s\n", __FUNCTION__); */
+
+   /* Draw a point as a horizontal line.
+    */
+   *(float *)&vb[0] = tmp->v.x - sz;
+   for (j = 1 ; j < vertsize ; j++)
+      vb[j] = tmp->ui[j];
+   vb += vertsize;
+
+   *(float *)&vb[0] = tmp->v.x + sz;
+   for (j = 1 ; j < vertsize ; j++)
+      vb[j] = tmp->ui[j];
+   vb += vertsize;
+}
+
+
+static __inline__ void i810_draw_line( i810ContextPtr imesa,
+				       i810VertexPtr v0,
+				       i810VertexPtr v1 )
+{
+   GLuint vertsize = imesa->vertsize;
+   GLuint *vb = i810AllocDwordsInline( imesa, 2 * vertsize );
+   int j;
+
+/*     fprintf(stderr, "%s\n", __FUNCTION__); */
+/*     i810_print_vertex( imesa->glCtx, v0 ); */
+/*     i810_print_vertex( imesa->glCtx, v1 ); */
+
+   EMIT_VERT( j, vb, vertsize, v0 );
+   EMIT_VERT( j, vb, vertsize, v1 );
+}
+
+
+static void i810_unfilled_tri( GLcontext *ctx, 
+			       GLenum mode,
+			       GLuint e0, GLuint e1, GLuint e2 )
+{
+   i810ContextPtr imesa = I810_CONTEXT(ctx);
+   struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
+   GLubyte *ef = VB->EdgeFlag;
+   GLubyte *i810verts = (GLubyte *)imesa->verts;
+   GLuint shift = imesa->vertex_stride_shift;
+   i810Vertex *v0 = (i810Vertex *)(i810verts + (e0 << shift));
+   i810Vertex *v1 = (i810Vertex *)(i810verts + (e1 << shift));
+   i810Vertex *v2 = (i810Vertex *)(i810verts + (e2 << shift));
+   GLuint c[2];
+   GLuint s[2];
+
+/*     fprintf(stderr, "%s %s %d %d %d (vertsize %d)\n", __FUNCTION__,  */
+/*  	   gl_lookup_enum_by_nr(mode), e0, e1, e2, imesa->vertsize); */
+
+
+   if (ctx->_TriangleCaps & DD_FLATSHADE) {
+      I810_COPY_COLOR(c[0], v0->v.color);
+      I810_COPY_COLOR(c[1], v1->v.color);
+      I810_COPY_COLOR(s[0], v0->v.specular);
+      I810_COPY_COLOR(s[1], v1->v.specular);
+
+      I810_COPY_COLOR(v0->v.color, v2->v.color);
+      I810_COPY_COLOR(v1->v.color, v2->v.color);
+      I810_COPY_COLOR(v0->v.specular, v2->v.specular);
+      I810_COPY_COLOR(v1->v.specular, v2->v.specular);
+   }
+
+   if (mode == GL_POINT) {
+      i810RasterPrimitive( ctx, GL_POINTS, PR_LINES );
+      if (ef[e0]) imesa->draw_point( imesa, v0 ); 
+      if (ef[e1]) imesa->draw_point( imesa, v1 ); 
+      if (ef[e2]) imesa->draw_point( imesa, v2 ); 
+   }
+   else {
+      i810RasterPrimitive( ctx, GL_LINES, PR_LINES );
+
+      if (imesa->render_primitive == GL_POLYGON) {
+	 if (ef[e2]) imesa->draw_line( imesa, v2, v0 ); 
+	 if (ef[e0]) imesa->draw_line( imesa, v0, v1 ); 
+	 if (ef[e1]) imesa->draw_line( imesa, v1, v2 ); 
+      } 
+      else {
+	 if (ef[e0]) imesa->draw_line( imesa, v0, v1 ); 
+	 if (ef[e1]) imesa->draw_line( imesa, v1, v2 ); 
+	 if (ef[e2]) imesa->draw_line( imesa, v2, v0 ); 
+      }
+   }
+
+   if (ctx->_TriangleCaps & DD_FLATSHADE) {
+      I810_COPY_COLOR(v0->v.color, c[0]);
+      I810_COPY_COLOR(v1->v.color, c[1]);
+      I810_COPY_COLOR(v0->v.specular, s[0]);
+      I810_COPY_COLOR(v1->v.specular, s[1]);
+   }
+}
+
+
+static void i810_unfilled_quad( GLcontext *ctx, 
+				    GLenum mode,
+				    GLuint e0, GLuint e1, 
+				    GLuint e2, GLuint e3 )
+{
+   i810ContextPtr imesa = I810_CONTEXT(ctx);
+   struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
+   GLubyte *ef = VB->EdgeFlag;
+   GLubyte *i810verts = (GLubyte *)imesa->verts;
+   GLuint shift = imesa->vertex_stride_shift;
+   i810Vertex *v0 = (i810Vertex *)(i810verts + (e0 << shift));
+   i810Vertex *v1 = (i810Vertex *)(i810verts + (e1 << shift));
+   i810Vertex *v2 = (i810Vertex *)(i810verts + (e2 << shift));
+   i810Vertex *v3 = (i810Vertex *)(i810verts + (e3 << shift));
+   GLuint c[3];
+   GLuint s[3];
+
+   if (ctx->_TriangleCaps & DD_FLATSHADE) {
+      I810_COPY_COLOR(c[0], v0->v.color);
+      I810_COPY_COLOR(c[1], v1->v.color);
+      I810_COPY_COLOR(c[2], v2->v.color);
+      I810_COPY_COLOR(s[0], v0->v.specular);
+      I810_COPY_COLOR(s[1], v1->v.specular);
+      I810_COPY_COLOR(s[2], v2->v.specular);
+
+      I810_COPY_COLOR(v0->v.color, v3->v.color);
+      I810_COPY_COLOR(v1->v.color, v3->v.color);
+      I810_COPY_COLOR(v2->v.color, v3->v.color);
+      I810_COPY_COLOR(v0->v.specular, v3->v.specular);
+      I810_COPY_COLOR(v1->v.specular, v3->v.specular);
+      I810_COPY_COLOR(v2->v.specular, v3->v.specular);
+   }
+
+   if (mode == GL_POINT) {
+      if (imesa->reduced_primitive != GL_POINTS)
+	 i810RasterPrimitive( ctx, GL_POINTS, PR_LINES );
+
+      if (ef[e0]) imesa->draw_point( imesa, v0 ); 
+      if (ef[e1]) imesa->draw_point( imesa, v1 ); 
+      if (ef[e2]) imesa->draw_point( imesa, v2 ); 
+      if (ef[e3]) imesa->draw_point( imesa, v3 ); 
+   }
+   else {
+      if (imesa->reduced_primitive != GL_LINES)
+	 i810RasterPrimitive( ctx, GL_LINES, PR_LINES );
+
+      if (ef[e0]) imesa->draw_line( imesa, v0, v1 ); 
+      if (ef[e1]) imesa->draw_line( imesa, v1, v2 ); 
+      if (ef[e2]) imesa->draw_line( imesa, v2, v3 ); 
+      if (ef[e3]) imesa->draw_line( imesa, v3, v0 ); 
+   }
+
+   if (ctx->_TriangleCaps & DD_FLATSHADE) {
+      I810_COPY_COLOR(v0->v.color, c[0]);
+      I810_COPY_COLOR(v1->v.color, c[1]);
+      I810_COPY_COLOR(v2->v.color, c[2]);
+      I810_COPY_COLOR(v0->v.specular, s[0]);
+      I810_COPY_COLOR(v1->v.specular, s[1]);
+      I810_COPY_COLOR(v2->v.specular, s[2]);
+   }
+}
+
+
 
 static struct {
    points_func	        points;
@@ -131,7 +380,7 @@ static struct {
 #include "i810tritmp.h"
 
 
-void i810DDTrifuncInit()
+void i810TrifuncInit()
 {
    init();
    init_offset();
@@ -281,7 +530,7 @@ i810_fallback_point( i810ContextPtr imesa,
    i810_draw_triangle( imesa, VERT(v0), VERT(v1), VERT(v3) );	\
    i810_draw_triangle( imesa, VERT(v1), VERT(v2), VERT(v3) )
 
-#define INIT(x) i810DDRenderPrimitive( ctx, x )
+#define INIT(x) i810RenderPrimitive( ctx, x )
 
 #define LOCAL_VARS						\
     i810ContextPtr imesa = I810_CONTEXT(ctx);			\
@@ -323,33 +572,21 @@ i810_fallback_point( i810ContextPtr imesa,
 
 
 
-void i810DDChooseRenderState(GLcontext *ctx)
+void i810ChooseRenderState(GLcontext *ctx)
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
    GLuint flags = ctx->_TriangleCaps;
    GLuint index = 0;
 
-   if (imesa->Fallback) {
-      /* Build software vertices directly.  No acceleration is
-       * possible. 
-       */
-      ctx->Driver.PointsFunc = _swsetup_Points;
-      ctx->Driver.LineFunc = _swsetup_Line;
-      ctx->Driver.TriangleFunc = _swsetup_Triangle;
-      ctx->Driver.QuadFunc = _swsetup_Quad;
-      ctx->Driver.RenderTabVerts = _tnl_render_tab_verts;
-      ctx->Driver.RenderTabElts = _tnl_render_tab_elts;
-      
-      imesa->renderindex = I810_FALLBACK_BIT;
-      return;
-   }
-    
    if (flags & ANY_RASTER_FLAGS) {
       if (flags & DD_TRI_LIGHT_TWOSIDE)       index |= I810_TWOSIDE_BIT;
       if (flags & DD_TRI_OFFSET)	      index |= I810_OFFSET_BIT;
       if (flags & DD_TRI_UNFILLED)	      index |= I810_UNFILLED_BIT;
    }
 
+   imesa->draw_point = i810_draw_point;
+   imesa->draw_line = i810_draw_line;
+   imesa->draw_tri = i810_draw_triangle;
 
    /* Hook in fallbacks for specific primitives.
     */
@@ -358,10 +595,6 @@ void i810DDChooseRenderState(GLcontext *ctx)
 		TRI_FALLBACK|
 		DD_TRI_STIPPLE))
    {
-      imesa->draw_point = i810_draw_point;
-      imesa->draw_line = i810_draw_line;
-      imesa->draw_tri = i810_draw_triangle;
-
       if (flags & POINT_FALLBACK) 
 	 imesa->draw_point = i810_fallback_point;
 	    

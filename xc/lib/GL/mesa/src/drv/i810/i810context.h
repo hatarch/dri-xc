@@ -57,16 +57,6 @@ typedef struct i810_texture_object_t *i810TextureObjectPtr;
 #define I810_FALLBACK_STENCIL        0x100
 
 
-/* Maybe we want a bit for driver state in ctx->NewState after all?
- */
-#define _I810_NEW_FALLBACK  (_NEW_TEXTURE |	\
-			     _NEW_BUFFERS |	\
-			     _NEW_COLOR |	\
-			     _NEW_LINE |	\
-			     _NEW_LIGHT |	\
-			     _NEW_RENDERMODE)	
-
-			  
 #ifndef PCI_CHIP_I810				 
 #define PCI_CHIP_I810              0x7121
 #define PCI_CHIP_I810_DC100        0x7123
@@ -138,13 +128,16 @@ struct i810_context_t {
 
    /* State for i810vb.c and i810tris.c.
     */
+   GLuint new_state;		/* _NEW_* flags */
    GLuint setupdone;
    GLuint setupindex;
    GLuint renderindex;
    GLmatrix ViewportMatrix;
+   GLenum render_primitive;
    GLenum reduced_primitive;
-   GLenum dma_primitive;
+   GLuint hw_primitive;
    i810Vertex *verts;
+   drmBufPtr  vertex_dma_buffer;
 
    /* Fallback rasterization functions 
     */
@@ -154,7 +147,7 @@ struct i810_context_t {
 
    /* Hardware state 
     */
-   GLuint dirty;
+   GLuint dirty;		/* I810_UPLOAD_* */
    GLuint Setup[I810_CTX_SETUP_SIZE];
    GLuint BufferSetup[I810_DEST_SETUP_SIZE];
    int vertsize;
@@ -162,10 +155,14 @@ struct i810_context_t {
    GLint lastStamp;
    GLboolean stipple_in_hw;
 
-   /* One of the few bits of hardware state that can't be calculated
-    * completely on the fly:
+   /* State which can't be computed completely on the fly:
     */
    GLuint LcsCullMode;
+
+   /* State shared between point and line rasterization:
+    */
+   GLuint LcsLineWidth;
+   GLuint LcsPointSize;
 
    /* Funny mesa mirrors
     */
@@ -173,8 +170,6 @@ struct i810_context_t {
 
    /* DRI stuff
     */
-   drmBufPtr  vertex_dma_buffer;
-   GLuint hw_primitive;
    GLuint needClip;
 
    GLframebuffer *glBuffer;

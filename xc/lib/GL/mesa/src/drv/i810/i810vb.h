@@ -41,9 +41,10 @@
 #define I810_WIN_BIT        0x20
 #define I810_MAX_SETUP      0x40
 
-#define _I810_NEW_RASTERSETUP (_I810_NEW_FALLBACK |		\
-			       _NEW_TEXTURE |			\
+#define _I810_NEW_RASTERSETUP (_NEW_TEXTURE |			\
 			       _DD_NEW_SEPERATE_SPECULAR |	\
+			       _DD_NEW_TRI_UNFILLED |		\
+			       _DD_NEW_TRI_LIGHT_TWOSIDE |	\
 			       _NEW_FOG)
 
 
@@ -53,8 +54,8 @@ extern void i810ValidateBuildProjVerts(GLcontext *ctx,
 
 extern void i810PrintSetupFlags(char *msg, GLuint flags );
 
-extern void i810DDInitVB( GLcontext *ctx );
-extern void i810DDFreeVB( GLcontext *ctx );
+extern void i810InitVB( GLcontext *ctx );
+extern void i810FreeVB( GLcontext *ctx );
 
 
 extern void i810_emit_contiguous_verts( GLcontext *ctx,

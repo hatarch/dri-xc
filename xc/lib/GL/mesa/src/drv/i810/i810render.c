@@ -61,11 +61,8 @@
 #define INIT(prim, hwprim)			\
 do {						\
    i810ContextPtr imesa = I810_CONTEXT(ctx);	\
-   FLUSH_BATCH(imesa);				\
-   if (hwprim != imesa->hw_primitive) {		\
-      i810DDRenderPrimitive( ctx, prim );	\
-      imesa->hw_primitive = hwprim;		\
-   }						\
+   FLUSH_BATCH(imesa);	 /* overkill */		\
+   i810RasterPrimitive( ctx, prim, hwprim );	\
 } while (0)
 
 static __inline void emit_verts( GLcontext *ctx, GLuint j, GLuint nr )
@@ -127,7 +124,7 @@ static void dma_render_line_strip( GLcontext *ctx,
    GLuint dmasz = I810_DMA_BUF_SZ / (imesa->vertsize * 4);
    GLuint j, nr;
 
-   INIT(GL_LINE_STRIP, PR_LINESTRIP);
+   INIT(GL_LINES, PR_LINESTRIP);
    for (j = start; j < count - 1; j += nr - 1 ) {
       nr = MIN2( dmasz, count - j );
       emit_verts( ctx, j, nr );
@@ -144,7 +141,7 @@ static void dma_render_line_loop( GLcontext *ctx,
    GLuint dmasz = I810_DMA_BUF_SZ / (imesa->vertsize * 4);
    GLuint j, nr;
 
-   INIT(GL_LINE_LOOP, PR_LINESTRIP);
+   INIT(GL_LINES, PR_LINESTRIP);
 
    if (flags & PRIM_BEGIN) 
       j = start;
@@ -199,9 +196,9 @@ static void dma_render_tri_strip( GLcontext *ctx,
    GLuint dmasz = I810_DMA_BUF_SZ / (imesa->vertsize * 4);
 
    if (flags & PRIM_PARITY)
-      INIT(GL_TRIANGLE_STRIP, PR_TRISTRIP_1);
+      INIT(GL_TRIANGLES, PR_TRISTRIP_1);
    else 
-      INIT(GL_TRIANGLE_STRIP, PR_TRISTRIP_0);
+      INIT(GL_TRIANGLES, PR_TRISTRIP_0);
 
    /* Keep the same winding over multiple buffers:
     */
@@ -222,7 +219,7 @@ static void dma_render_tri_fan( GLcontext *ctx,
    GLuint j, nr;
    GLuint dmasz = I810_DMA_BUF_SZ / (imesa->vertsize * 4);
 
-   INIT(GL_TRIANGLE_FAN, PR_TRIFAN);
+   INIT(GL_TRIANGLES, PR_TRIFAN);
 
    for (j = start + 1 ; j < count - 2; j += nr - 2 ) {
       nr = MIN2( dmasz, count - (j + 1) );
@@ -241,7 +238,7 @@ static void dma_render_poly( GLcontext *ctx,
    GLuint j, nr;
    GLuint dmasz = I810_DMA_BUF_SZ / (imesa->vertsize * 4);
 
-   INIT(GL_TRIANGLE_FAN, PR_POLYGON);
+   INIT(GL_TRIANGLES, PR_POLYGON);
 
    for (j = start + 1 ; j < count - 2 ; j += nr - 2 ) {
       nr = MIN2( dmasz, count - (j + 1) );
@@ -262,16 +259,16 @@ static void dma_render_quad_strip( GLcontext *ctx,
    if (ctx->_TriangleCaps & DD_FLATSHADE) {
       dma_render_fallback( ctx, start, count, flags );
       return;
-   }
+   } 
 
-   INIT(GL_QUAD_STRIP, PR_TRISTRIP_0);
+   INIT(GL_TRIANGLES, PR_TRISTRIP_0);
 
    /* Emit whole number of quads in total, and in each buffer.
     */
    dmasz -= dmasz & 1;
    count -= (count-start) & 1;
 
-   for (j = start; j < count - 2; j += nr - 2 ) {
+   for (j = start; j < count - 3; j += nr - 2 ) {
       nr = MIN2( dmasz, count - j );
       emit_verts( ctx, j, nr );
    }
@@ -320,11 +317,12 @@ static GLboolean i810_run_render( GLcontext *ctx,
    if (VB->ClipOrMask || imesa->renderindex != 0 || VB->Elts) 
       return GL_TRUE;
 
-   if (ctx->Driver.RenderStart)
-      ctx->Driver.RenderStart( ctx );
+   ctx->Driver.RenderStart( ctx );
    
    if (ctx->Driver.BuildProjectedVertices == i810ValidateBuildProjVerts) 
       i810ValidateBuildProjVerts( ctx, 0, 0, 0 );
+
+/*     ctx->Driver.BuildProjectedVertices( ctx, 0, VB->Count, ~0 ); */
 
    imesa->setupdone = 0;      
 
@@ -340,8 +338,7 @@ static GLboolean i810_run_render( GLcontext *ctx,
 	 dma_render_tab[flags & PRIM_MODE_MASK]( ctx, i, i + length, flags );
    } 
 
-   if (ctx->Driver.RenderFinish)
-      ctx->Driver.RenderFinish( ctx );
+   ctx->Driver.RenderFinish( ctx );
 
    return GL_FALSE;		/* finished the pipe */
 }

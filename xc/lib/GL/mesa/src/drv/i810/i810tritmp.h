@@ -22,7 +22,8 @@ static __inline void TAG(triangle)( GLcontext *ctx,
    GLfloat z[3];
    GLenum mode = GL_FILL;
    GLuint facing;
-   const GLubyte *ef = VB->EdgeFlag;
+
+/*     fprintf(stderr, "%s\n", __FUNCTION__); */
 
    v[0] = (i810Vertex *)(i810verts + (e0 << imesa->vertex_stride_shift));
    v[1] = (i810Vertex *)(i810verts + (e1 << imesa->vertex_stride_shift));
@@ -106,22 +107,14 @@ static __inline void TAG(triangle)( GLcontext *ctx,
 	 v[1]->v.z += offset;
 	 v[2]->v.z += offset;
       }
-      if (imesa->reduced_primitive != GL_POINTS)
-	 i810DDRenderPrimitive( ctx, GL_POINTS );
-      if (ef[e0]) POINT( (v[0]) );
-      if (ef[e1]) POINT( (v[1]) );
-      if (ef[e2]) POINT( (v[2]) );
+      i810_unfilled_tri( ctx, GL_POINT, e0, e1, e2 );
    } else if (mode == GL_LINE) {
       if ((IND & I810_OFFSET_BIT) && ctx->Polygon.OffsetLine) {
 	 v[0]->v.z += offset;
 	 v[1]->v.z += offset;
 	 v[2]->v.z += offset;
       }
-      if (imesa->reduced_primitive != GL_LINES)
-	 i810DDRenderPrimitive( ctx, GL_LINES );
-      if (ef[e0]) LINE( (v[0]), (v[1]) ); 
-      if (ef[e1]) LINE( (v[1]), (v[2]) ); 
-      if (ef[e2]) LINE( (v[2]), (v[0]) ); 
+      i810_unfilled_tri( ctx, GL_LINE, e0, e1, e2 );
    } else {
       if ((IND & I810_OFFSET_BIT) && ctx->Polygon.OffsetFill) {
 	 v[0]->v.z += offset;
@@ -130,7 +123,7 @@ static __inline void TAG(triangle)( GLcontext *ctx,
       }
       if (IND & I810_UNFILLED_BIT)
 	 if (imesa->reduced_primitive != GL_TRIANGLES)
-	    i810DDRenderPrimitive( ctx, GL_TRIANGLES );
+	    i810RenderPrimitive( ctx, GL_TRIANGLES );
       TRI( (v[0]), (v[1]), (v[2]) ); 
    }
 
@@ -161,7 +154,7 @@ static __inline void TAG(triangle)( GLcontext *ctx,
    }
 }
 
-#if 1
+#if 0
 static __inline void TAG(quad)( GLcontext *ctx,
 				GLuint e0, GLuint e1, GLuint e2, GLuint e3 )
 {
@@ -173,7 +166,6 @@ static __inline void TAG(quad)( GLcontext *ctx,
    GLfloat z[4];
    GLenum mode = GL_FILL;
    GLuint facing;
-   const GLubyte *ef = VB->EdgeFlag;
 
    v[0] = (i810Vertex *)(i810verts + (e0 << imesa->vertex_stride_shift));
    v[1] = (i810Vertex *)(i810verts + (e1 << imesa->vertex_stride_shift));
@@ -253,21 +245,13 @@ static __inline void TAG(quad)( GLcontext *ctx,
    }
 
    if (mode == GL_POINT) {
-      GLuint *tmp = VB->Elts;
-      VB->Elts = 0;
       if ((IND & I810_OFFSET_BIT) && ctx->Polygon.OffsetPoint) {
 	 v[0]->v.z += offset;
 	 v[1]->v.z += offset;
 	 v[2]->v.z += offset;
 	 v[3]->v.z += offset;
       }
-      if (imesa->reduced_primitive != GL_POINTS)
-	 i810DDRenderPrimitive( ctx, GL_POINTS );
-      if (ef[e0]) POINT( (v[0]) );
-      if (ef[e1]) POINT( (v[1]) );
-      if (ef[e2]) POINT( (v[2]) );
-      if (ef[e3]) POINT( (v[3]) );
-      VB->Elts = tmp;
+      i810_unfilled_quad( ctx, GL_POINT, e0, e1, e2, e3 );
    } else if (mode == GL_LINE) {
       if ((IND & I810_OFFSET_BIT) && ctx->Polygon.OffsetLine) {
 	 v[0]->v.z += offset;
@@ -275,12 +259,7 @@ static __inline void TAG(quad)( GLcontext *ctx,
 	 v[2]->v.z += offset;
 	 v[3]->v.z += offset;
       }
-      if (imesa->reduced_primitive != GL_LINES)
-	 i810DDRenderPrimitive( ctx, GL_LINES );
-      if (ef[e0]) LINE( (v[0]), (v[1]) ); 
-      if (ef[e1]) LINE( (v[1]), (v[2]) ); 
-      if (ef[e2]) LINE( (v[2]), (v[3]) ); 
-      if (ef[e3]) LINE( (v[3]), (v[0]) ); 
+      i810_unfilled_quad( ctx, GL_LINE, e0, e1, e2, e3 );
    } else {
       if ((IND & I810_OFFSET_BIT) && ctx->Polygon.OffsetFill) {
 	 v[0]->v.z += offset;
@@ -290,7 +269,7 @@ static __inline void TAG(quad)( GLcontext *ctx,
       }
       if (IND & I810_UNFILLED_BIT)
 	 if (imesa->reduced_primitive != GL_TRIANGLES)
-	    i810DDRenderPrimitive( ctx, GL_TRIANGLES );
+	    i810RasterPrimitive( ctx, GL_TRIANGLES, PR_TRIANGLES );
       QUAD( (v[0]), (v[1]), (v[2]), (v[3]) ); 
    }
 
@@ -326,6 +305,7 @@ static __inline void TAG(quad)( GLcontext *ctx,
 static __inline void TAG(quad)( GLcontext *ctx, GLuint v0,
 				GLuint v1, GLuint v2, GLuint v3 )
 {
+/*     fprintf(stderr, "%s\n", __FUNCTION__); */
    if (IND & I810_UNFILLED_BIT) {
       struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
       GLubyte ef1 = VB->EdgeFlag[v1];
@@ -351,6 +331,7 @@ static void TAG(line)( GLcontext *ctx, GLuint v0, GLuint v1 )
    GLubyte *i810verts = (GLubyte *)imesa->verts;
    i810Vertex *v[2];
 
+/*     fprintf(stderr, "%s\n", __FUNCTION__); */
    v[0] = (i810Vertex *)(i810verts + (v0 << imesa->vertex_stride_shift));
    v[1] = (i810Vertex *)(i810verts + (v1 << imesa->vertex_stride_shift));
 
@@ -367,15 +348,16 @@ static void TAG(points)( GLcontext *ctx, GLuint first, GLuint last )
 
    int i;
 
+/*     fprintf(stderr, "%s\n", __FUNCTION__); */
    if (VB->Elts == 0) {
-      for ( i = first ; i <= last ; i++ ) {
+      for ( i = first ; i < last ; i++ ) {
 	 if ( VB->ClipMask[i] == 0 ) {
 	    i810Vertex *v = (i810Vertex *)(i810verts + (i << shift));
 	    POINT( v );
 	 }
       }
    } else {
-      for ( i = first ; i <= last ; i++ ) {
+      for ( i = first ; i < last ; i++ ) {
 	 GLuint e = VB->Elts[i];
 	 if ( VB->ClipMask[e] == 0 ) {
 	    i810Vertex *v = (i810Vertex *)(i810verts + (e << shift));

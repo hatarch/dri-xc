@@ -137,7 +137,7 @@ do {								\
 
 
 
-void i810DDInitSpanFuncs( GLcontext *ctx )
+void i810InitSpanFuncs( GLcontext *ctx )
 {
    if (1) {
       ctx->Driver.WriteRGBASpan = i810WriteRGBASpan_565;

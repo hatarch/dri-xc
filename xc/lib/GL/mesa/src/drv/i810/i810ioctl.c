@@ -48,7 +48,7 @@ drmBufPtr i810_get_buffer_ioctl( i810ContextPtr imesa )
 
 #define DEPTH_SCALE ((1<<16)-1)
 
-static GLbitfield i810DDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
+static GLbitfield i810Clear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 			       GLint cx, GLint cy, GLint cw, GLint ch ) 
 {
    i810ContextPtr imesa = I810_CONTEXT( ctx );
@@ -169,6 +169,8 @@ void i810SwapBuffers( i810ContextPtr imesa )
    tmp = GET_ENQUEUE_AGE(imesa);
    UNLOCK_HARDWARE( imesa );
 
+   /* multiarb will suck the life out of the server without this throttle:
+    */
    if (GET_DISPATCH_AGE(imesa) < imesa->lastSwap)
       i810WaitAge(imesa, imesa->lastSwap);
 
@@ -210,7 +212,6 @@ void i810WaitAgeLocked( i810ContextPtr imesa, int age  )
 {
    int i = 0;
 
-
    while (++i < 500000 && GET_DISPATCH_AGE(imesa) < age) {
       ioctl(imesa->driFd, DRM_IOCTL_I810_GETAGE);
    }
@@ -229,6 +230,7 @@ void i810WaitAge( i810ContextPtr imesa, int age  )
 
    while (++i < 500000 && GET_DISPATCH_AGE(imesa) < age) {
       ioctl(imesa->driFd, DRM_IOCTL_I810_GETAGE);
+      if (i>1) fprintf(stderr, ".");
    }
 
    if (GET_DISPATCH_AGE(imesa) >= age)
@@ -300,6 +302,7 @@ void i810FlushVerticesLocked( i810ContextPtr imesa )
    drmBufPtr buffer = imesa->vertex_dma_buffer;
    drm_i810_vertex_t vertex;
    int i;
+   GLfloat nr = ((buffer->used-4)/(GLfloat)(imesa->vertsize*4));
 
    if (!buffer)
       return;
@@ -312,8 +315,6 @@ void i810FlushVerticesLocked( i810ContextPtr imesa )
    vertex.idx = buffer->idx;
    vertex.used = buffer->used;
    vertex.discard = 0;
-
-/*     fprintf(stderr, "%d\n", vertex.used); */
 
    if (!nbox)
       vertex.used = 0;
@@ -330,7 +331,19 @@ void i810FlushVerticesLocked( i810ContextPtr imesa )
       ioctl(imesa->driFd, DRM_IOCTL_I810_COPY, &copy);
    }
 
-
+/*     fprintf(stderr, "used %d vsize %d\n", vertex.used, imesa->vertsize); */
+/*     switch( imesa->hw_primitive ) { */
+/*     case PR_LINES: */
+/*        fprintf( stderr, "render %f lines\n", nr/2); */
+/*        break; */
+/*     case PR_TRIANGLES: */
+/*        fprintf( stderr, "render %f triangles (%f verts)\n", nr/3, nr); */
+/*        break; */
+/*     default: */
+/*        fprintf( stderr, "render %f unknown verts\n", nr); */
+/*        break; */
+/*     } */
+   
    imesa->sarea->vertex_prim = imesa->hw_primitive;
 
    if (!nbox || !(imesa->dirty & I810_UPLOAD_CLIPRECTS)) 
@@ -427,21 +440,21 @@ int i810_check_copy(int fd)
    return(ioctl(fd, DRM_IOCTL_I810_DOCOPY));
 }
 
-static void i810DDFlush( GLcontext *ctx )
+static void i810Flush( GLcontext *ctx )
 {
    i810ContextPtr imesa = I810_CONTEXT( ctx );
    FLUSH_BATCH( imesa );
 }
 
-static void i810DDFinish( GLcontext *ctx  ) 
+static void i810Finish( GLcontext *ctx  ) 
 {
    i810ContextPtr imesa = I810_CONTEXT( ctx );
    i810DmaFinish( imesa );
 }
 
-void i810DDInitIoctlFuncs( GLcontext *ctx )
+void i810InitIoctlFuncs( GLcontext *ctx )
 {
-   ctx->Driver.Flush = i810DDFlush;
-   ctx->Driver.Clear = i810DDClear;
-   ctx->Driver.Finish = i810DDFinish;
+   ctx->Driver.Flush = i810Flush;
+   ctx->Driver.Clear = i810Clear;
+   ctx->Driver.Finish = i810Finish;
 }

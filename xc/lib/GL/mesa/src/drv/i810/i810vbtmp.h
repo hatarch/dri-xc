@@ -8,14 +8,19 @@ static void TAG(build_pverts)( GLcontext *ctx,
 {
    i810ContextPtr imesa = I810_CONTEXT( ctx );
    struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
-   GLfloat (*tc0)[4], (*tc1)[4];
+   GLfloat (*tc0)[4], (*tc1)[4], *fog;
    GLubyte (*col)[4], (*spec)[4];
-   GLuint tc0_stride, tc1_stride, col_stride, spec_stride;
+   GLuint tc0_stride, tc1_stride, col_stride, spec_stride, fog_stride;
    GLfloat (*proj)[4] = VB->ProjectedClipPtr->data; 
    GLuint proj_stride = VB->ProjectedClipPtr->stride;
    GLfloat *s = imesa->ViewportMatrix.m;
    i810Vertex *v = (i810Vertex *)dest;
    int i;
+
+   if (IND & I810_TEX1_BIT) {
+      if (VB->TexCoordPtr[0] == 0)
+	 VB->TexCoordPtr[0] = VB->TexCoordPtr[1];
+   }
 
    if (IND & I810_TEX0_BIT) {
       tc0_stride = VB->TexCoordPtr[0]->stride;
@@ -32,13 +37,31 @@ static void TAG(build_pverts)( GLcontext *ctx,
       col_stride = VB->ColorPtr[0]->stride;
    }
 
-   if (IND & (I810_SPEC_BIT|I810_FOG_BIT)) {
+   if (IND & I810_SPEC_BIT) {
       spec = VB->SecondaryColorPtr[0]->data;
       spec_stride = VB->SecondaryColorPtr[0]->stride;
    }
 
+   if (IND & I810_FOG_BIT) {
+      fog = VB->FogCoordPtr->data;
+      fog_stride = VB->FogCoordPtr->stride;
+   }
+
    if (VB->ClipOrMask == 0) {
-      ASSERT( start == 0 );
+      if (start) {
+	 proj =  (GLfloat (*)[4])((GLubyte *)proj + start * proj_stride);
+	 if (IND & I810_TEX0_BIT)
+	    tc0 =  (GLfloat (*)[4])((GLubyte *)tc0 + start * tc0_stride);
+	 if (IND & I810_TEX1_BIT) 
+	    tc0 =  (GLfloat (*)[4])((GLubyte *)tc0 + start * tc0_stride);
+	 if (IND & I810_RGBA_BIT) 
+	    STRIDE_4UB(col, start * col_stride);
+	 if (IND & I810_SPEC_BIT) 
+	    STRIDE_4UB(spec, start * spec_stride);
+	 if (IND & I810_FOG_BIT) 
+	    STRIDE_F(fog, start * fog_stride);
+      }
+
       for (i=start; i < end; i++, v = (i810Vertex *)((GLubyte *)v + stride)) {
 	 if (IND & I810_WIN_BIT) {
 	    v->v.x   = s[0]  * proj[0][0] + s[12];	
@@ -58,12 +81,11 @@ static void TAG(build_pverts)( GLcontext *ctx,
 	    v->v.specular.red = spec[0][0];
 	    v->v.specular.green = spec[0][1];
 	    v->v.specular.blue = spec[0][2];
+	    STRIDE_4UB(spec, spec_stride);
 	 }
 	 if (IND & I810_FOG_BIT) {
-	    v->v.specular.alpha = spec[0][3];
-	 }
-	 if (IND & (I810_SPEC_BIT|I810_FOG_BIT)) {
-	    STRIDE_4UB(spec, spec_stride);
+	    v->v.specular.alpha = fog[0] * 255.0;
+	    STRIDE_F(fog, fog_stride);
 	 }
 	 if (IND & I810_TEX0_BIT) {
 	    v->v.tu0 = tc0[0][0];
@@ -105,7 +127,7 @@ static void TAG(build_pverts)( GLcontext *ctx,
 	       v->v.specular.blue  = spec[i][2];
 	    }
 	    if (IND & I810_FOG_BIT) {
-	       v->v.specular.alpha = spec[i][3];
+	       v->v.specular.alpha = fog[i] * 255.0;
 	    }
 	    if (IND & I810_TEX0_BIT) {
 	       v->v.tu0 = tc0[i][0];

@@ -1313,7 +1313,7 @@ static GLboolean i810IsTextureResident( GLcontext *ctx,
    return mt && mt->MemBlock;
 }
 
-void i810DDInitTextureFuncs( GLcontext *ctx )
+void i810InitTextureFuncs( GLcontext *ctx )
 {
    ctx->Driver.TexEnv = i810TexEnv;
    ctx->Driver.TexImage2D = i810TexImage2D;
