@@ -42,6 +42,7 @@
 #include "mem.h"
 #include "mmath.h"
 #include "span.h"
+#include "teximage.h"
 #include "texstate.h"
 #include "triangle.h"
 #include "types.h"

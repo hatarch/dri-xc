@@ -99,7 +99,7 @@ points_func xmesa_get_points_func( GLcontext *ctx )
    XMesaContext xmesa = (XMesaContext) ctx->DriverCtx;
 
    if (ctx->Point.Size==1.0F && !ctx->Point.SmoothFlag && ctx->RasterMask==0
-       && !ctx->Texture.Enabled) {
+       && !ctx->Texture.ReallyEnabled) {
       if (xmesa->xm_buffer->buffer==XIMAGE) {
          return NULL; /*draw_points_ximage;*/
       }
@@ -671,7 +671,7 @@ line_func xmesa_get_line_func( GLcontext *ctx )
    (void) kernel1;  /* silence unused var warning */
 
    if (ctx->Line.SmoothFlag)              return NULL;
-   if (ctx->Texture.Enabled)              return NULL;
+   if (ctx->Texture.ReallyEnabled)        return NULL;
    if (ctx->Light.ShadeModel!=GL_FLAT)    return NULL;
    /* X line stippling doesn't match OpenGL stippling */
    if (ctx->Line.StippleFlag==GL_TRUE)    return NULL;

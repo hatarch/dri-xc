@@ -1540,7 +1540,7 @@ triangle_func xmesa_get_triangle_func( GLcontext *ctx )
    (void) kernel1;
 
    if (ctx->Polygon.SmoothFlag)     return NULL;
-   if (ctx->Texture.Enabled)        return NULL;
+   if (ctx->Texture.ReallyEnabled)  return NULL;
 
    if (xmesa->xm_buffer->buffer==XIMAGE) {
       if (   ctx->Light.ShadeModel==GL_SMOOTH

@@ -1,3 +1,4 @@
+/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
@@ -22,7 +23,7 @@
  * AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
  * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
-/* $XFree86: xc/extras/Mesa/src/mmath.h,v 1.6 2000/08/09 23:40:10 dawes Exp $ */
+
 
 /*
  * Faster arithmetic functions.  If the FAST_MATH preprocessor symbol is
@@ -158,7 +159,7 @@ static __inline__ int FloatToInt(float f)
    __asm__ ("fistpl %0" : "=m" (r) : "t" (f) : "st");
    return r;
 }
-#elif  defined(__MSC__) && defined(__WIN32__) && !defined(__CYGWIN__)
+#elif  defined(__MSC__) && defined(__WIN32__)
 static __inline int FloatToInt(float f)
 {
    int r;

@@ -1,9 +1,9 @@
 
 /*
  * Mesa 3-D graphics library
- * Version:  3.3
+ * Version:  3.4
  *
- * Copyright (C) 1999  Brian Paul   All Rights Reserved.
+ * Copyright (C) 1999-2000  Brian Paul   All Rights Reserved.
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
@@ -457,14 +457,11 @@ static void do_lighting( struct vertex_buffer *VB )
    /* Make sure we can talk about elements 0..2 in the vector we are
     * lighting.
     */
-
-   if (VB->Unprojected) {
-      if (VB->Unprojected->size == 2) {
-         if (VB->Unprojected->flags & VEC_WRITABLE)
-	    gl_vector4f_clean_elem(VB->Unprojected, VB->Count, 2);
-         else 
-	    clean_unprojected( VB );
-      }
+   if (VB->Unprojected && VB->Unprojected->size == 2) {
+      if (VB->Unprojected->flags & VEC_WRITABLE)
+	 gl_vector4f_clean_elem(VB->Unprojected, VB->Count, 2);
+      else 
+	 clean_unprojected( VB );
    }
 
    VB->ctx->shade_func_tab[flags]( VB );
