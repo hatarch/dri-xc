@@ -261,7 +261,7 @@ XCOMM Disabling 3Dnow code for the time being.
 	 OBJS = $(LOWOBJ) $(DRIOBJS) $(DRMOBJS) $(MESAOBJS) $(ASMOBJS) $(GAMMAOBJS) $(HIOBJ)
 
 REQUIREDLIBS += -lm
-#if !GlxBuiltInMga
+#if !GlxBuiltInGamma
 REQUIREDLIBS += -L../../../.. -lGL
 #endif
 
