@@ -230,7 +230,8 @@ void mgaUpdateRects( mgaContextPtr mmesa, GLuint buffers )
    } 
    else 
    {
-      fprintf(stderr, "^");
+      if(MGA_DEBUG & DEBUG_VERBOSE_MSG)
+		fprintf(stderr, "^");
       driDrawable->lastStamp = 0;
 
       XMESA_VALIDATE_DRAWABLE_INFO(mmesa->display, 
