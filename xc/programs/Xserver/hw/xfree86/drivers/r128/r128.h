@@ -114,6 +114,7 @@ typedef struct {
     CARD32     crtc_offset;
     CARD32     crtc_offset_cntl;
     CARD32     crtc_pitch;
+    CARD32     config_cntl;
 
 				/* CRTC2 registers */
     CARD32     crtc2_gen_cntl;

@@ -1936,6 +1936,7 @@ static void R128RestoreCrtcRegisters(ScrnInfoPtr pScrn, R128SavePtr restore)
 {
     R128MMIO_VARS();
 
+    OUTREG(R128_CONFIG_CNTL, restore->config_cntl);
     OUTREG(R128_CRTC_GEN_CNTL,        restore->crtc_gen_cntl);
 
     OUTREGP(R128_CRTC_EXT_CNTL, restore->crtc_ext_cntl,
@@ -2090,6 +2091,7 @@ static void R128SaveCrtcRegisters(ScrnInfoPtr pScrn, R128SavePtr save)
 {
     R128MMIO_VARS();
 
+    save->config_cntl               = INREG(R128_CONFIG_CNTL) & ~3;
     save->crtc_gen_cntl        = INREG(R128_CRTC_GEN_CNTL);
     save->crtc_ext_cntl        = INREG(R128_CRTC_EXT_CNTL);
     save->dac_cntl             = INREG(R128_DAC_CNTL);
@@ -2271,8 +2273,13 @@ static Bool R128InitCrtcRegisters(ScrnInfoPtr pScrn, R128SavePtr save,
     switch (info->CurrentLayout.pixel_code) {
     case 4:  format = 1; bytpp = 0; hsync_fudge =  0; break;
     case 8:  format = 2; bytpp = 1; hsync_fudge = 18; break;
+#if X_BYTE_ORDER == X_LITTLE_ENDIAN
     case 15: format = 3; bytpp = 2; hsync_fudge =  9; break;	/*  555 */
     case 16: format = 4; bytpp = 2; hsync_fudge =  9; break;	/*  565 */
+#else
+    case 15: format = 3; bytpp = 2; hsync_fudge =  9; save->config_cntl |= 1; break;	/*  555 */
+    case 16: format = 4; bytpp = 2; hsync_fudge =  9; save->config_cntl |= 1; break;	/*  565 */
+#endif
     case 24: format = 5; bytpp = 3; hsync_fudge =  6; break;	/*  RGB */
     case 32: format = 6; bytpp = 4; hsync_fudge =  5; break;	/* xRGB */
     default:
