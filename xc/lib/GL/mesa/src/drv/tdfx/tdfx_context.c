@@ -521,6 +521,9 @@ GLboolean tdfxInitGlide(tdfxContextPtr tmesa)
       return GL_FALSE;
    }
 
+   if (env && strstr(env, "verbose")) {
+      fprintf(stderr, "libGL: trying Glide library %s\n", libName);
+   }
    libHandle = dlopen(libName, 0);
    if (!libHandle) {
       /* The device-specific Glide library filename didn't work, try the
@@ -568,7 +571,10 @@ GLboolean tdfxInitGlide(tdfxContextPtr tmesa)
    GET_FUNCTION(grFlush, "grFlush");
    GET_FUNCTION(grSstWinOpen, "grSstWinOpen");
    GET_FUNCTION(grSstWinClose, "grSstWinClose");
+#if 0
+   /* Not in V3 lib, and not used anyway. */
    GET_FUNCTION(grSetNumPendingBuffers, "grSetNumPendingBuffers");
+#endif
    GET_FUNCTION(grSelectContext, "grSelectContext");
    GET_FUNCTION(grSstOrigin, "grSstOrigin");
    GET_FUNCTION(grSstSelect, "grSstSelect");
