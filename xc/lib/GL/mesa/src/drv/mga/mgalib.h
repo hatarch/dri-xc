@@ -155,7 +155,7 @@ struct mga_context_t {
    
    /* DRI stuff
     */
-   drmBufPtr  dma_buffer;
+   drmBufPtr  vertex_dma_buffer;
    drmBufPtr  iload_buffer;
 
    GLframebuffer *glBuffer;
@@ -171,7 +171,9 @@ struct mga_context_t {
    GLuint numClipRects;		/* cliprects for that buffer */
    XF86DRIClipRectPtr pClipRects;
 
-   int texAge;
+   int texAge;			/* texture LRU age  */
+   int dirtyAge;		/* buffer age for synchronization */
+   int lastSwap;		/* throttling runaway apps */
 
 
    drmContext hHWContext;
@@ -236,7 +238,7 @@ extern mgaGlx_t	mgaglx;
   ((((a) & 0xf0) << 8) | (((r) & 0xf0) << 4) | ((g) & 0xf0) | ((b) >> 4))
 
 
-#define MGA_DEBUG 0   
+/*  #define MGA_DEBUG 0    */
 #ifndef MGA_DEBUG
 extern int MGA_DEBUG;
 #endif

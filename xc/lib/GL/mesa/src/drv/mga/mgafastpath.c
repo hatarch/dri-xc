@@ -509,12 +509,10 @@ void mgaDDFastPath( struct vertex_buffer *VB )
 
 	 mga_project_clipped_vertices( VB );    /* clip->device space */
 	 mga_render_elements_direct( VB );        /* render using new list */
-	 mgaFlushVertices( mmesa );
       }
    } else {
       mga_project_vertices( VB );               /* clip->device space  */
       mga_render_elements_direct( VB );           /* render using orig list */
-      mgaFlushVertices( mmesa );
    }
 
    /* This indicates that there is no cached data to reuse.  

@@ -147,7 +147,9 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    mgaScreen->mAccess = serverInfo->mAccess;
 
 
-   fprintf(stderr, "\n\n\nbackOffset: %x\n", mgaScreen->backOffset);
+   fprintf(stderr, "\n\n\nbackOffset: %x pitch %x\n", 
+	   mgaScreen->backOffset,
+	   mgaScreen->backPitch);
 
    
    mgaScreen->Attrib = MGA_PF_565;
@@ -511,16 +513,17 @@ void mgaGetLock( mgaContextPtr mmesa, GLuint flags )
     */
    XMESA_VALIDATE_DRAWABLE_INFO(mmesa->display, sPriv, dPriv);		
 
+   if (0)
    fprintf(stderr, "mgaGetLock, last enque: %d last dispatch: %d\n",
 	   sarea->last_enqueue, 
 	   sarea->last_dispatch);
 
    mmesa->dirty |= MGA_UPLOAD_CTX;
 
-   if (sarea->ctxOwner != me) {
       mmesa->dirty |= (MGA_UPLOAD_CTX | MGA_UPLOAD_TEX0 | 
 		       MGA_UPLOAD_TEX1 | MGA_UPLOAD_PIPE | 
 		       MGA_UPLOAD_CLIPRECTS);
+   if (sarea->ctxOwner != me) {
    }
 
    if (sarea->texAge != mmesa->texAge) {
@@ -528,7 +531,7 @@ void mgaGetLock( mgaContextPtr mmesa, GLuint flags )
       int idx, nr = 0;
 
       /* Have to go right round from the back to ensure stuff ends up
-       * LRU in our local list...
+       * LRU in our local list...  Fix with a cursor pointer.
        */
       for (idx = sarea->texList[MGA_NR_TEX_REGIONS].prev ; 
 	   idx != MGA_NR_TEX_REGIONS && nr < MGA_NR_TEX_REGIONS ; 
