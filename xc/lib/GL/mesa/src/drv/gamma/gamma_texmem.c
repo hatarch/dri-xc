@@ -9,6 +9,7 @@
 
 #include "mm.h"
 #include "gamma_context.h"
+#include "gamma_lock.h"
 
 void gammaDestroyTexObj(gammaContextPtr gmesa, gammaTextureObjectPtr t)
 {
@@ -128,7 +129,7 @@ static void gammaUploadTexLevel( gammaContextPtr gmesa, gammaTextureObjectPtr t,
 	 gmesa->buf++;
 
 	 for (i = 0; i < count; i++) {
-		gmesa->buf->i = GAMMAPACKCOLOR565(src[0],src[1],src[2]);
+		gmesa->buf->i = PACK_COLOR_565(src[0],src[1],src[2]);
 	 	gmesa->buf++;
 		src += 3;
 	 }
@@ -146,7 +147,7 @@ static void gammaUploadTexLevel( gammaContextPtr gmesa, gammaTextureObjectPtr t,
       WRITE(gmesa->buf, TextureDownloadOffset, 0);
       for (i = 0; i < words; i++) {
  	unsigned int data;
-	data = GAMMAPACKCOLOR565(src[0],src[1],src[2]);
+	data = PACK_COLOR_565(src[0],src[1],src[2]);
  	CHECK_DMA_BUFFER(gmesa, 1);
  	WRITE(gmesa->buf, TextureData, data);
  	src += 3;
@@ -170,7 +171,7 @@ static void gammaUploadTexLevel( gammaContextPtr gmesa, gammaTextureObjectPtr t,
       WRITE(gmesa->buf, TextureDownloadOffset, 0);
       for (i = 0; i < words; i++) {
  	unsigned int data;
-	data = GAMMAPACKCOLOR8888(src[0],src[1],src[2],src[3]);
+	data = PACK_COLOR_8888(src[0],src[1],src[2],src[3]);
  	CHECK_DMA_BUFFER(gmesa, 1);
  	WRITE(gmesa->buf, TextureData, data);
  	src += 4;
@@ -192,7 +193,7 @@ static void gammaUploadTexLevel( gammaContextPtr gmesa, gammaTextureObjectPtr t,
       WRITE(gmesa->buf, TextureDownloadOffset, 0);
       for (i = 0; i < words; i++) {
  	unsigned int data;
-	data = GAMMAPACKCOLOR888(src[0],src[0],src[0]);
+	data = PACK_COLOR_888(src[0],src[0],src[0]);
  	CHECK_DMA_BUFFER(gmesa, 1);
  	WRITE(gmesa->buf, TextureData, data);
  	src ++;
@@ -214,7 +215,7 @@ static void gammaUploadTexLevel( gammaContextPtr gmesa, gammaTextureObjectPtr t,
       WRITE(gmesa->buf, TextureDownloadOffset, 0);
       for (i = 0; i < words; i++) {
  	unsigned int data;
-	data = GAMMAPACKCOLOR8888(src[0],src[0],src[0],src[0]);
+	data = PACK_COLOR_8888(src[0],src[0],src[0],src[0]);
  	CHECK_DMA_BUFFER(gmesa, 1);
  	WRITE(gmesa->buf, TextureData, data);
  	src ++;
@@ -236,7 +237,7 @@ static void gammaUploadTexLevel( gammaContextPtr gmesa, gammaTextureObjectPtr t,
       WRITE(gmesa->buf, TextureDownloadOffset, 0);
       for (i = 0; i < words; i++) {
  	unsigned int data;
-	data = GAMMAPACKCOLOR8888(src[0],src[0],src[0],src[1]);
+	data = PACK_COLOR_8888(src[0],src[0],src[0],src[1]);
  	CHECK_DMA_BUFFER(gmesa, 1);
  	WRITE(gmesa->buf, TextureData, data);
  	src += 2;
@@ -258,7 +259,7 @@ static void gammaUploadTexLevel( gammaContextPtr gmesa, gammaTextureObjectPtr t,
       WRITE(gmesa->buf, TextureDownloadOffset, 0);
       for (i = 0; i < words; i++) {
  	unsigned int data;
-	data = GAMMAPACKCOLOR8888(255,255,255,src[0]);
+	data = PACK_COLOR_8888(255,255,255,src[0]);
  	CHECK_DMA_BUFFER(gmesa, 1);
  	WRITE(gmesa->buf, TextureData, data);
  	src += 1;

@@ -105,7 +105,7 @@ static void gammaSetTexBorderColor(gammaContextPtr gmesa,
 				  gammaTextureObjectPtr t, 
 				  GLubyte color[4])
 {
-    t->TextureBorderColor = GAMMAPACKCOLOR8888(color[0], color[1], color[2], color[3]);
+    t->TextureBorderColor = PACK_COLOR_8888(color[0], color[1], color[2], color[3]);
 }
 
 
@@ -395,10 +395,10 @@ void gammaDDInitTextureFuncs( GLcontext *ctx )
 {
    ctx->Driver.TexEnv = gammaTexEnv;
    ctx->Driver.ChooseTextureFormat = _mesa_choose_tex_format;
-   ctx->Driver.TexImage1D = gammaTexImage1D;
+   ctx->Driver.TexImage1D = _mesa_store_teximage1d;
    ctx->Driver.TexImage2D = gammaTexImage2D;
    ctx->Driver.TexImage3D = _mesa_store_teximage3d;
-   ctx->Driver.TexSubImage1D = gammaTexSubImage1D;
+   ctx->Driver.TexSubImage1D = _mesa_store_texsubimage1d;
    ctx->Driver.TexSubImage2D = gammaTexSubImage2D;
    ctx->Driver.TexSubImage3D = _mesa_store_texsubimage3d;
    ctx->Driver.CopyTexImage1D = _swrast_copy_teximage1d;

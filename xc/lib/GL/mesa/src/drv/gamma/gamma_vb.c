@@ -181,6 +181,7 @@ void gammaCheckTexSizes( GLcontext *ctx )
    TNLcontext *tnl = TNL_CONTEXT(ctx);
    gammaContextPtr gmesa = GAMMA_CONTEXT( ctx );
 
+#if 0
    if (!setup_tab[gmesa->SetupIndex].check_tex_sizes(ctx)) {
       /* Invalidate stored verts
        */
@@ -189,6 +190,28 @@ void gammaCheckTexSizes( GLcontext *ctx )
 
       if (/*!gmesa->Fallback && */
 	  !(ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED))) {
+	 tnl->Driver.RenderInterp = setup_tab[gmesa->SetupIndex].interp;
+	 tnl->Driver.RenderCopyPV = setup_tab[gmesa->SetupIndex].copy_pv;
+      }
+   }
+#endif
+
+   if (!setup_tab[gmesa->SetupIndex].check_tex_sizes(ctx)) {
+      GLuint ind = gmesa->SetupIndex |= (GAMMA_PTEX_BIT|GAMMA_RGBA_BIT);
+
+      /* Radeon handles projective textures nicely; just have to change
+       * up to the new vertex format.
+       */
+#if 0
+      if (setup_tab[ind].vertex_format != gmesa->vertex_format) {
+	 RADEON_STATECHANGE(gmesa, 0);
+	 gmesa->vertex_format = setup_tab[ind].vertex_format;
+	 gmesa->vertex_size = setup_tab[ind].vertex_size;
+	 gmesa->vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
+      }
+#endif
+
+      if (!(ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED))) {
 	 tnl->Driver.RenderInterp = setup_tab[gmesa->SetupIndex].interp;
 	 tnl->Driver.RenderCopyPV = setup_tab[gmesa->SetupIndex].copy_pv;
       }

@@ -110,15 +110,21 @@ gammaSwapBuffers(Display *dpy, void *drawablePrivate)
 
    if (dPriv->driContextPriv && dPriv->driContextPriv->driverPrivate) {
     gammaContextPtr gmesa;
+    __DRIscreenPrivate *driScrnPriv;
     GLcontext *ctx;
 
     gmesa = (gammaContextPtr) dPriv->driContextPriv->driverPrivate;
     ctx = gmesa->glCtx;
+    driScrnPriv = gmesa->driScreen;
 
     VALIDATE_DRAWABLE_INFO(gmesa);
 
     /* Flush any partially filled buffers */
     FLUSH_DMA_BUFFER(gmesa);
+
+    DRM_SPINLOCK(&driScrnPriv->pSAREA->drawable_lock,
+		     driScrnPriv->drawLockID);
+    VALIDATE_DRAWABLE_INFO_NO_LOCK(gmesa);
 
     if (gmesa->EnabledFlags & GAMMA_BACK_BUFFER) {
 	int src, dst, x0, y0, x1, h;
@@ -127,12 +133,6 @@ gammaSwapBuffers(Display *dpy, void *drawablePrivate)
 	XF86DRIClipRectPtr pRect = dPriv->pClipRects;
 	__DRIscreenPrivate *driScrnPriv = gmesa->driScreen;
    	GLINTDRIPtr gDRIPriv = (GLINTDRIPtr)driScrnPriv->pDevPriv;
-
-#ifdef DO_VALIDATE
-	DRM_SPINLOCK(&driScrnPriv->pSAREA->drawable_lock,
-		     driScrnPriv->drawLockID);
-	VALIDATE_DRAWABLE_INFO_NO_LOCK(gmesa);
-#endif
 
 	CHECK_DMA_BUFFER(gmesa, 2);
 	WRITE(gmesa->buf, FBReadMode, (gmesa->FBReadMode |
@@ -180,20 +180,17 @@ gammaSwapBuffers(Display *dpy, void *drawablePrivate)
 	WRITE(gmesa->buf, FBReadMode, (gmesa->FBReadMode |
 				       gmesa->AB_FBReadMode));
 	WRITE(gmesa->buf, LBWriteMode, LBWriteModeEnable);
-
-#ifdef DO_VALIDATE
-	PROCESS_DMA_BUFFER_TOP_HALF(gmesa);
-
-	DRM_SPINUNLOCK(&driScrnPriv->pSAREA->drawable_lock,
-		       driScrnPriv->drawLockID);
-	VALIDATE_DRAWABLE_INFO_NO_LOCK_POST(gmesa);
-
-	PROCESS_DMA_BUFFER_BOTTOM_HALF(gmesa);
-#else
-	FLUSH_DMA_BUFFER(gmesa);
-#endif
-
     }
+
+    if (gmesa->EnabledFlags & GAMMA_BACK_BUFFER)
+        PROCESS_DMA_BUFFER_TOP_HALF(gmesa);
+
+    DRM_SPINUNLOCK(&driScrnPriv->pSAREA->drawable_lock,
+		       driScrnPriv->drawLockID);
+    VALIDATE_DRAWABLE_INFO_NO_LOCK_POST(gmesa);
+
+    if (gmesa->EnabledFlags & GAMMA_BACK_BUFFER)
+        PROCESS_DMA_BUFFER_BOTTOM_HALF(gmesa);
   } else {
     _mesa_problem(NULL, "gammaSwapBuffers: drawable has no context!\n");
   }

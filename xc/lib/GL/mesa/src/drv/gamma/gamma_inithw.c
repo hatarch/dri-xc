@@ -48,6 +48,7 @@ void gammaInitHW( gammaContextPtr gmesa )
     gmesa->AlphaBlendMode = (AlphaBlendModeDisable |
 			     AB_Src_One |
 			     AB_Dst_Zero |
+			     AB_NoAlphaBufferPresent |
 			     AB_ColorFmt_8888 |
 			     AB_ColorOrder_RGB |
 			     AB_OpenGLType |
@@ -293,7 +294,7 @@ void gammaInitHW( gammaContextPtr gmesa )
 				    XM_TexGenModeQ_None;
 
     /* Set MXs to known state */
-    CHECK_DMA_BUFFER(gmesa, 26);
+    CHECK_DMA_BUFFER(gmesa, 24);
     WRITE(gmesa->buf, RasterizerMode, 0);
     WRITE(gmesa->buf, AreaStippleMode, 0);
     WRITE(gmesa->buf, LineStippleMode, 0);
@@ -306,7 +307,6 @@ void gammaInitHW( gammaContextPtr gmesa )
     WRITE(gmesa->buf, TextureColorMode, 0);
     WRITE(gmesa->buf, FogMode, 0);
     WRITE(gmesa->buf, AntialiasMode, 0);
-    WRITE(gmesa->buf, AlphaTestMode, 0);
     WRITE(gmesa->buf, LBReadMode, 0);
     WRITE(gmesa->buf, GLINTWindow, 0);
     WRITE(gmesa->buf, StencilMode, 0);
@@ -314,7 +314,6 @@ void gammaInitHW( gammaContextPtr gmesa )
     WRITE(gmesa->buf, LBWriteMode, 0);
     WRITE(gmesa->buf, FBReadMode, 0);
     WRITE(gmesa->buf, PatternRamMode, 0);
-    WRITE(gmesa->buf, AlphaBlendMode, 0);
     WRITE(gmesa->buf, ChromaTestMode, 0);
     WRITE(gmesa->buf, DitherMode, 0);
     WRITE(gmesa->buf, LogicalOpMode, 0);
@@ -322,11 +321,10 @@ void gammaInitHW( gammaContextPtr gmesa )
     WRITE(gmesa->buf, StatisticMode, 0);
 
     /* Set Gamma to known state */
-    CHECK_DMA_BUFFER(gmesa, 10);
+    CHECK_DMA_BUFFER(gmesa, 9);
     WRITE(gmesa->buf, TriangleMode, gmesa->TriangleMode);
     WRITE(gmesa->buf, GeometryMode, 0);
     WRITE(gmesa->buf, NormalizeMode, 0);
-    WRITE(gmesa->buf, LightingMode, 0);
     WRITE(gmesa->buf, ColorMaterialMode, 0);
     WRITE(gmesa->buf, MaterialMode, 0);
     WRITE(gmesa->buf, PointMode, gmesa->PointMode);

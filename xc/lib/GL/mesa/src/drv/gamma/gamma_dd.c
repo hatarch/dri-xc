@@ -25,6 +25,7 @@
 
 #include "gamma_context.h"
 #include "gamma_vb.h"
+#include "gamma_lock.h"
 #if defined(USE_X86_ASM)
 #include "X86/common_x86_asm.h"
 #endif
@@ -41,10 +42,10 @@ static void gammaDDGetBufferSize( GLcontext *ctx,
 {
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
 
-   /* GH: Alan, you'll want to have a LOCK/UNLOCK around these...
-    */
+   GAMMAHW_LOCK( gmesa );
    *width  = gmesa->driDrawable->w;
    *height = gmesa->driDrawable->h;
+   GAMMAHW_UNLOCK( gmesa );
 }
 
 
@@ -145,12 +146,19 @@ void gammaDDInitDriverFuncs( GLcontext *ctx )
 
    ctx->Driver.Error			= NULL;
 
-   /* Pixel path fallbacks.
+   /* Pixel path fallbacks
     */
-   ctx->Driver.Accum = _swrast_Accum;
-   ctx->Driver.Bitmap = _swrast_Bitmap;
-   ctx->Driver.CopyPixels = _swrast_CopyPixels;
-   ctx->Driver.DrawPixels = _swrast_DrawPixels;
-   ctx->Driver.ReadPixels = _swrast_ReadPixels;
-   ctx->Driver.ResizeBuffersMESA = _swrast_alloc_buffers;
+   ctx->Driver.Accum                    = _swrast_Accum;
+   ctx->Driver.Bitmap                   = _swrast_Bitmap;
+   ctx->Driver.CopyPixels               = _swrast_CopyPixels;
+   ctx->Driver.DrawPixels               = _swrast_DrawPixels;
+   ctx->Driver.ReadPixels               = _swrast_ReadPixels;
+   ctx->Driver.ResizeBuffersMESA        = _swrast_alloc_buffers;
+
+   /* Swrast hooks for imaging extensions:
+    */
+   ctx->Driver.CopyColorTable		= _swrast_CopyColorTable;
+   ctx->Driver.CopyColorSubTable	= _swrast_CopyColorSubTable;
+   ctx->Driver.CopyConvolutionFilter1D	= _swrast_CopyConvolutionFilter1D;
+   ctx->Driver.CopyConvolutionFilter2D	= _swrast_CopyConvolutionFilter2D;
 }

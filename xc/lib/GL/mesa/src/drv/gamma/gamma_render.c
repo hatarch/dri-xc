@@ -203,6 +203,15 @@ static __inline void gammaStartPrimitive( gammaContextPtr gmesa, GLenum prim )
 
 static __inline void gammaEndPrimitive( gammaContextPtr gmesa )
 {
+   GLcontext *ctx = gmesa->glCtx;
+
+   if ( ctx->Line.SmoothFlag || 
+        ctx->Polygon.SmoothFlag || 
+        ctx->Point.SmoothFlag ) {
+      CHECK_DMA_BUFFER(gmesa, 1);
+      WRITE(gmesa->buf, FlushSpan, 0);
+   }
+
    CHECK_DMA_BUFFER(gmesa, 1);
    WRITE(gmesa->buf, End, 0);
 }

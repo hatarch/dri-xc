@@ -169,10 +169,13 @@ gamma_fallback_point( gammaContextPtr gmesa,
  *                    Choose rasterization functions                   *
  ***********************************************************************/
 
-#define _GAMMA_NEW_RASTER_STATE (_NEW_TEXTURE | \
+#define _GAMMA_NEW_RASTER_STATE (_NEW_FOG | \
+				 _NEW_TEXTURE | \
+				 _DD_NEW_TRI_SMOOTH | \
+				 _DD_NEW_LINE_SMOOTH | \
+				 _DD_NEW_POINT_SMOOTH | \
 				 _DD_NEW_TRI_STIPPLE | \
-				 _NEW_FOG | \
-				 _NEW_COLOR )
+				 _DD_NEW_LINE_STIPPLE)
 
 #define LINE_FALLBACK (0)
 #define TRI_FALLBACK (0)
@@ -335,8 +338,12 @@ static const GLuint hw_prim[GL_POLYGON+1] = {
    B_PrimType_Triangles
 };
 
+static void gammaResetLineStipple( GLcontext *ctx );
+static void gammaRasterPrimitive( GLcontext *ctx, GLuint hwprim );
+static void gammaRenderPrimitive( GLcontext *ctx, GLenum prim );
+
 #define RASTERIZE(x) if (gmesa->hw_primitive != hw_prim[x]) \
-                        gammaRasterPrimitive( ctx, x, hw_prim[x] )
+                        gammaRasterPrimitive( ctx, hw_prim[x] )
 #define RENDER_PRIMITIVE gmesa->render_primitive
 #define TAG(x) x
 #define IND GAMMA_FALLBACK_BIT
@@ -534,14 +541,14 @@ static void gammaRunPipeline( GLcontext *ctx )
 {
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
 
-   if ( gmesa->new_state ) {
+   if ( gmesa->new_state )
       gammaDDUpdateHWState( ctx );
-   }
 
-   if (!gmesa->Fallback && gmesa->new_gl_state) {
+   if (gmesa->new_gl_state) {
       if (gmesa->new_gl_state & _NEW_TEXTURE)
-         gammaUpdateTextureState( ctx );
- 
+	 gammaUpdateTextureState( ctx );
+
+   if (!gmesa->Fallback) {
       if (gmesa->new_gl_state & _GAMMA_NEW_VERTEX)
 	 gammaChooseVertexState( ctx );
       
@@ -550,6 +557,7 @@ static void gammaRunPipeline( GLcontext *ctx )
       
       if (gmesa->new_gl_state & _GAMMA_NEW_RENDERSTATE)
 	 gammaChooseRenderState( ctx );
+   }
       
       gmesa->new_gl_state = 0;
    }
@@ -593,7 +601,6 @@ void gammaFallback( gammaContextPtr gmesa, GLuint bit, GLboolean mode )
    TNLcontext *tnl = TNL_CONTEXT(ctx);
    GLuint oldfallback = gmesa->Fallback;
 
-
    if (mode) {
       gmesa->Fallback |= bit;
       if (oldfallback == 0) {
@@ -625,7 +632,6 @@ void gammaFallback( gammaContextPtr gmesa, GLuint bit, GLboolean mode )
 	 tnl->Driver.RenderFinish = gammaRenderFinish;
 	 tnl->Driver.BuildProjectedVertices = gammaBuildVertices;
          tnl->Driver.ResetLineStipple = gammaResetLineStipple;
-	 _tnl_need_projected_coords( ctx, GL_FALSE );
 	 gmesa->new_gl_state |= (_GAMMA_NEW_RENDERSTATE|
 				 _GAMMA_NEW_RASTER_STATE|
 				 _GAMMA_NEW_VERTEX);

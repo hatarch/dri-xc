@@ -51,7 +51,6 @@ static void gammaSetTexImages( gammaContextPtr gmesa,
    log2Height = tObj->Image[firstLevel]->HeightLog2;
 
 
-
    /* Figure out the amount of memory required to hold all the mipmap
     * levels.  Choose the smallest pitch to accomodate the largest
     * mipmap:
@@ -68,6 +67,8 @@ static void gammaSetTexImages( gammaContextPtr gmesa,
       t->image[i].offset = height * pitch;
       t->image[i].internalFormat = baseImage->Format;
       height += t->image[i].image->Height;
+      t->TextureBaseAddr[i] = (t->image[i].offset + t->BufAddr) << 5;
+
    }
 
    t->Pitch = pitch;
@@ -156,9 +157,6 @@ static void gammaUpdateTexUnit( GLcontext *ctx, GLuint unit )
       /* Upload teximages (not pipelined)
        */
       if (t->dirty_images) {
-#if 0
-	 GAMMA_FIREVERTICES(gmesa);
-#endif
 	 gammaSetTexImages( gmesa, tObj );
 	 if (!t->MemBlock) {
 	    FALLBACK( gmesa, GAMMA_FALLBACK_TEXTURE, GL_TRUE );

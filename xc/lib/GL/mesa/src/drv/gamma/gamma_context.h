@@ -31,6 +31,7 @@
 #include "gamma_regs.h"
 #include "gamma_macros.h"
 #include "gamma_screen.h"
+#include "macros.h"
 #include "mtypes.h"
 #include "drm.h"
 #include "mm.h"
@@ -71,7 +72,7 @@ extern GLboolean gammaCreateContext( Display *dpy,
 #define GAMMA_UPLOAD_SHADE	0x00000040
 #define GAMMA_UPLOAD_CLIP	0x00000080
 #define GAMMA_UPLOAD_MASKS	0x00000100
-#define GAMMA_UPLOAD_WINDOW	0x00000200
+#define GAMMA_UPLOAD_WINDOW	0x00000200 /* defunct */
 #define GAMMA_UPLOAD_GEOMETRY	0x00000400
 #define GAMMA_UPLOAD_POLYGON	0x00000800
 #define GAMMA_UPLOAD_DITHER	0x00001000
@@ -89,7 +90,7 @@ extern GLboolean gammaCreateContext( Display *dpy,
 #define GAMMA_NEW_CLIP		0x00000001
 #define GAMMA_NEW_WINDOW	0x00000002
 #define GAMMA_NEW_CONTEXT	0x00000004
-#define GAMMA_NEW_TEXTURE	0x00000008
+#define GAMMA_NEW_TEXTURE	0x00000008 /* defunct */
 #define GAMMA_NEW_ALPHA		0x00000010
 #define GAMMA_NEW_DEPTH		0x00000020
 #define GAMMA_NEW_MASKS		0x00000040
@@ -386,41 +387,18 @@ struct gamma_context {
     int                 TextureCount;
 };
 
-/* ================================================================
- * Color conversion macros:
- */
-
-#define GAMMAPACKCOLOR332( r, g, b )					\
-   (((r) & 0xe0) | (((g) & 0xe0) >> 3) | (((b) & 0xc0) >> 6))
-
-#define GAMMAPACKCOLOR1555( r, g, b, a )					\
-   ((((r) & 0xf8) << 7) | (((g) & 0xf8) << 2) | (((b) & 0xf8) >> 3) |	\
-    ((a) ? 0x8000 : 0))
-
-#define GAMMAPACKCOLOR565( r, g, b )					\
-   ((((r) & 0xf8) << 8) | (((g) & 0xfc) << 3) | (((b) & 0xf8) >> 3))
-
-#define GAMMAPACKCOLOR888( r, g, b )					\
-   (((r) << 16) | ((g) << 8) | (b))
-
-#define GAMMAPACKCOLOR8888( r, g, b, a )					\
-   (((a) << 24) | ((r) << 16) | ((g) << 8) | (b))
-
-#define GAMMAPACKCOLOR4444( r, g, b, a )					\
-   ((((a) & 0xf0) << 8) | (((r) & 0xf0) << 4) | ((g) & 0xf0) | ((b) >> 4))
-
-static __inline__ CARD32 gammaPackColor( GLuint cpp,
+static __inline GLuint gammaPackColor( GLuint cpp,
 					GLubyte r, GLubyte g,
 					GLubyte b, GLubyte a )
 {
-    switch ( cpp ) {
-    case 2:
-       return GAMMAPACKCOLOR565( r, g, b );
-    case 4:
-       return GAMMAPACKCOLOR8888( r, g, b, a );
-    default:
-       return 0;
-    }
+   switch ( cpp ) {
+   case 2:
+      return PACK_COLOR_565( r, g, b );
+   case 4:
+      return PACK_COLOR_8888( a, r, g, b );
+   default:
+      return 0;
+   }
 }
 
 #define GAMMA_CONTEXT(ctx)		((gammaContextPtr)(ctx->DriverCtx))

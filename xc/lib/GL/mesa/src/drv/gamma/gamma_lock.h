@@ -58,7 +58,7 @@ extern int prevLockLine;
       DRM_CAS( gmesa->driHwLock, gmesa->hHWContext,			\
 	       (DRM_LOCK_HELD | gmesa->hHWContext), __ret );		\
       if ( __ret )							\
-	 gammaGetLock( gmesa, _DRM_LOCK_FLUSH | _DRM_LOCK_QUIESCENT  );	\
+	 gammaGetLock( gmesa, 0 );					\
       DEBUG_LOCK();							\
    } while (0)
 
@@ -73,4 +73,16 @@ extern int prevLockLine;
    } while (0)
 
 #endif
+
+#define GAMMAHW_LOCK( gmesa )						\
+   DRM_UNLOCK(gmesa->driFd, gmesa->driHwLock, gmesa->hHWContext);	\
+   DRM_SPINLOCK(&gmesa->driScreen->pSAREA->drawable_lock,		\
+		 gmesa->driScreen->drawLockID);				\
+   VALIDATE_DRAWABLE_INFO_NO_LOCK(gmesa);
+
+#define GAMMAHW_UNLOCK( gmesa )						\
+    DRM_SPINUNLOCK(&gmesa->driScreen->pSAREA->drawable_lock,		\
+		   gmesa->driScreen->drawLockID);			\
+    VALIDATE_DRAWABLE_INFO_NO_LOCK_POST(gmesa);
+
 #endif /* __GAMMA_LOCK_H__ */

@@ -43,21 +43,22 @@
 
 
 #define CLIPSPAN( _x, _y, _n, _x1, _n1, _i )				\
-   if (( _y < miny) || (_y >= maxy)) {					\
+   if ( _y < miny || _y >= maxy ) {					\
       _n1 = 0, _x1 = x;							\
    } else {								\
       _n1 = _n;								\
       _x1 = _x;								\
-      if (_x1 < minx) _i += (minx - _x1), _x1 = minx;			\
-      if (_x1 + _n1 >= maxx) n1 -= (_x1 + n1 - maxx) + 1;		\
+      if ( _x1 < minx ) _i += (minx-_x1), n1 -= (minx-_x1), _x1 = minx; \
+      if ( _x1 + _n1 >= maxx ) n1 -= (_x1 + n1 - maxx);		        \
    }
 
 #define Y_FLIP( _y )		(height - _y - 1)
 
-
 #define HW_LOCK()							\
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);				\
-   LOCK_HARDWARE(gmesa);
+   FLUSH_DMA_BUFFER(gmesa);						\
+   gammaGetLock( gmesa, DRM_LOCK_FLUSH | DRM_LOCK_QUIESCENT );		\
+   GAMMAHW_LOCK( gmesa );
 
 #define HW_CLIPLOOP()							\
    do {									\
@@ -74,7 +75,7 @@
       }									\
    } while (0)
 
-#define HW_UNLOCK() UNLOCK_HARDWARE(gmesa)
+#define HW_UNLOCK() GAMMAHW_UNLOCK( gmesa )
 
 
 
@@ -84,9 +85,8 @@
 
 /* 16 bit, RGB565 color spanline and pixel functions
  */
-
 #define INIT_MONO_PIXEL(p, color) \
-  p = GAMMAPACKCOLOR565( color[0], color[1], color[2] )
+  p = PACK_COLOR_565( color[0], color[1], color[2] )
 
 #define WRITE_RGBA( _x, _y, r, g, b, a )				\
    *(GLushort *)(buf + _x*2 + _y*pitch) = ((((int)r & 0xf8) << 8) |	\
@@ -117,7 +117,7 @@
 
 #undef INIT_MONO_PIXEL
 #define INIT_MONO_PIXEL(p, color) \
-  p = GAMMAPACKCOLOR8888( color[0], color[1], color[2], color[3] )
+  p = PACK_COLOR_8888( color[3], color[0], color[1], color[2] )
 
 #define WRITE_RGBA( _x, _y, r, g, b, a )				\
    *(GLuint *)(buf + _x*4 + _y*pitch) = ((b <<  0) |			\

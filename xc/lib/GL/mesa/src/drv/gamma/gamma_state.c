@@ -51,12 +51,9 @@ static void gammaUpdateAlphaMode( GLcontext *ctx )
    a &= ~(AT_CompareMask | AT_RefValueMask);
    b &= ~(AB_SrcBlendMask | AB_DstBlendMask);
 
-   if ( ctx->Color.AlphaEnabled ) {
-      GLubyte ref = ctx->Color.AlphaRef;
+   a |= ctx->Color.AlphaRef << 4;
 
-      f |= FBReadDstEnable;
-
-      switch ( ctx->Color.AlphaFunc ) {
+   switch ( ctx->Color.AlphaFunc ) {
       case GL_NEVER:
 	 a |= AT_Never;
 	 break;
@@ -81,19 +78,16 @@ static void gammaUpdateAlphaMode( GLcontext *ctx )
       case GL_ALWAYS:
 	 a |= AT_Always;
 	 break;
-      }
+   }
 
-      a |= ref << 4;
+   if ( ctx->Color.AlphaEnabled ) {
+      f |= FBReadDstEnable;
       a |= AlphaTestModeEnable;
    } else {
       a &= ~AlphaTestModeEnable;
    }
 
-   if ( ctx->Color.BlendEnabled ) {
-
-      f |= FBReadDstEnable;
-
-      switch ( ctx->Color.BlendSrcRGB ) {
+   switch ( ctx->Color.BlendSrcRGB ) {
       case GL_ZERO:
 	 b |= AB_Src_Zero; 
 	 break;
@@ -123,9 +117,9 @@ static void gammaUpdateAlphaMode( GLcontext *ctx )
       case GL_SRC_ALPHA_SATURATE:
 	 b |= AB_Src_SrcAlphaSaturate;
 	 break;
-      }
+   }
 
-      switch ( ctx->Color.BlendDstRGB ) {
+   switch ( ctx->Color.BlendDstRGB ) {
       case GL_ZERO:
 	 b |= AB_Dst_Zero;
 	 break;
@@ -152,8 +146,10 @@ static void gammaUpdateAlphaMode( GLcontext *ctx )
 	 b |= AB_Dst_OneMinusDstAlpha;
          f |= FBReadSrcEnable;
 	 break;
-      }
+   }
 
+   if ( ctx->Color.BlendEnabled ) {
+      f |= FBReadDstEnable;
       b |= AlphaBlendModeEnable;
    } else {
       b &= ~AlphaBlendModeEnable;
@@ -433,10 +429,9 @@ static void gammaUpdateZMode( GLcontext *ctx )
    CARD32 window = gmesa->Window;
    CARD32 lbread = gmesa->LBReadMode;
 
-   if ( ctx->Depth.Test ) {
-      z &= ~DM_CompareMask;
+   z &= ~DM_CompareMask;
 
-      switch ( ctx->Depth.Func ) {
+   switch ( ctx->Depth.Func ) {
       case GL_NEVER:
 	 z |= DM_Never;
 	 break;
@@ -461,8 +456,9 @@ static void gammaUpdateZMode( GLcontext *ctx )
       case GL_NOTEQUAL:
 	 z |= DM_NotEqual;
 	 break;
-      }
+   }
 
+   if ( ctx->Depth.Test ) {
       z      |= DepthModeEnable;
       delta  |= DM_DepthEnable;
       window |= W_DepthFCP;
@@ -771,18 +767,20 @@ static void gammaUpdateCull( GLcontext *ctx )
       g |= GM_FrontFaceCW;
    }
 
-   if ( ctx->Polygon.CullFlag ) {
-      switch ( ctx->Polygon.CullFaceMode ) {
+   switch ( ctx->Polygon.CullFaceMode ) {
       case GL_FRONT:
-	 g |= GM_PolyCullFront | GM_PolyCullEnable;
+	 g |= GM_PolyCullFront;
 	 break;
       case GL_BACK:
-	 g |= GM_PolyCullBack | GM_PolyCullEnable;
+	 g |= GM_PolyCullBack;
 	 break;
       case GL_FRONT_AND_BACK:
-	 g |= GM_PolyCullBoth | GM_PolyCullEnable;
+	 g |= GM_PolyCullBoth;
 	 break;
-      }
+   }
+
+   if ( ctx->Polygon.CullFlag ) {
+      g |= GM_PolyCullEnable;
    } else {
       g &= ~GM_PolyCullEnable;
    }
@@ -816,6 +814,7 @@ static void gammaDDFrontFace( GLcontext *ctx, GLenum mode )
 static void gammaUpdateMasks( GLcontext *ctx )
 {
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
+
 
    GLuint mask = gammaPackColor( gmesa->gammaScreen->cpp,
 				ctx->Color.ColorMask[RCOMP],
@@ -1262,10 +1261,12 @@ static void gammaDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       } while (0);
       break;
 
+#if 0
    case GL_FOG:
       FLUSH_BATCH( gmesa );
       gmesa->new_state |= GAMMA_NEW_FOG;
       break;
+#endif
 
    case GL_INDEX_LOGIC_OP:
    case GL_COLOR_LOGIC_OP:
@@ -1373,13 +1374,6 @@ static void gammaDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       gmesa->new_state |= GAMMA_NEW_STIPPLE;
       break;
 
-   case GL_TEXTURE_1D:
-   case GL_TEXTURE_2D:
-   case GL_TEXTURE_3D:
-      FLUSH_BATCH( gmesa );
-      gmesa->new_state |= GAMMA_NEW_TEXTURE;
-      break;
-
    default:
       return;
    }
@@ -1425,6 +1419,12 @@ void gammaEmitHwState( gammaContextPtr gmesa )
  	WRITEF(gmesa->buf, ViewPortScaleX, gmesa->ViewportScaleX);
  	WRITEF(gmesa->buf, ViewPortScaleY, gmesa->ViewportScaleY);
  	WRITEF(gmesa->buf, ViewPortScaleZ, gmesa->ViewportScaleZ);
+    }
+    if ( (gmesa->dirty & GAMMA_UPLOAD_POINTMODE) ||
+	 (gmesa->dirty & GAMMA_UPLOAD_LINEMODE) ||
+	 (gmesa->dirty & GAMMA_UPLOAD_TRIMODE) ) {
+ 	CHECK_DMA_BUFFER(gmesa, 1);
+	WRITE(gmesa->buf, AntialiasMode, gmesa->AntialiasMode);
     }
     if (gmesa->dirty & GAMMA_UPLOAD_POINTMODE) {
 	gmesa->dirty &= ~GAMMA_UPLOAD_POINTMODE;
@@ -1475,15 +1475,6 @@ void gammaEmitHwState( gammaContextPtr gmesa )
 	WRITE(gmesa->buf, ScissorMaxXY, gmesa->ScissorMaxXY);
 	WRITE(gmesa->buf, ScissorMode, gmesa->ScissorMode);
     }
-    if (gmesa->dirty & GAMMA_UPLOAD_WINDOW) {
-	gmesa->dirty &= ~GAMMA_UPLOAD_WINDOW;
-	CHECK_DMA_BUFFER(gmesa, 3);
-	WRITE(gmesa->buf, WindowOrigin, gmesa->WindowOrigin);
-#if 0
-	WRITE(gmesa->buf, FBWindowBase, gmesa->FBWindowBase);
-	WRITE(gmesa->buf, LBWindowBase, gmesa->LBWindowBase);
-#endif
-    }
     if (gmesa->dirty & GAMMA_UPLOAD_MASKS) {
 	gmesa->dirty &= ~GAMMA_UPLOAD_MASKS;
 	CHECK_DMA_BUFFER(gmesa, 1);
@@ -1498,7 +1489,6 @@ void gammaEmitHwState( gammaContextPtr gmesa )
 	gmesa->dirty &= ~GAMMA_UPLOAD_BLEND;
 	CHECK_DMA_BUFFER(gmesa, 1);
 	WRITE(gmesa->buf, AlphaBlendMode, gmesa->AlphaBlendMode);
-	WRITE(gmesa->buf, AntialiasMode, gmesa->AntialiasMode);
     } 
     CHECK_DMA_BUFFER(gmesa, 1);
     if (gmesa->glCtx->Color.BlendEnabled || gmesa->glCtx->Color.AlphaEnabled) {
@@ -1665,9 +1655,6 @@ void gammaDDUpdateHWState( GLcontext *ctx )
 
       if ( new_state & GAMMA_NEW_STIPPLE )
 	 gammaUpdateStipple( ctx );
-
-      if ( new_state & GAMMA_NEW_TEXTURE )
-	 gammaUpdateTextureState( ctx );
    }
 
    /* HACK ! */
@@ -1720,7 +1707,9 @@ void gammaDDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.Enable			= gammaDDEnable;
    ctx->Driver.Finish			= gammaDDFinish;
    ctx->Driver.Flush			= gammaDDFlush;
+#if 0
    ctx->Driver.Fogfv			= gammaDDFogfv;
+#endif
    ctx->Driver.Hint			= NULL;
    ctx->Driver.LineWidth		= gammaDDLineWidth;
    ctx->Driver.LineStipple		= gammaDDLineStipple;

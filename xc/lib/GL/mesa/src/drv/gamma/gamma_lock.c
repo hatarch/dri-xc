@@ -41,7 +41,7 @@ void gammaGetLock( gammaContextPtr gmesa, GLuint flags )
    gmesa->pClipRects = dPriv->pClipRects;
 
 #if 0
-   gmesa->dirty |= GAMMA_UPLOAD_CONTEXT | GAMMA_UPLOAD_CLIPRECTS;
+   gmesa->dirty = ~0;
 
    if ( sarea->ctxOwner != gmesa->hHWContext ) {
       sarea->ctxOwner = gmesa->hHWContext;

@@ -33,8 +33,7 @@
 
 #define _GAMMA_NEW_VERTEX (_NEW_TEXTURE |		\
 			   _DD_NEW_TRI_UNFILLED |	\
-			   _DD_NEW_TRI_LIGHT_TWOSIDE |	\
-			   _NEW_COLOR)
+			   _DD_NEW_TRI_LIGHT_TWOSIDE)
 
 
 extern void gammaChooseVertexState( GLcontext *ctx );

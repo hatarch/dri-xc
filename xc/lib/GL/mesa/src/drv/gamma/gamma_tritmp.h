@@ -9,7 +9,6 @@ static void TAG(gamma_point)( gammaContextPtr gmesa,
     CHECK_DMA_BUFFER(gmesa, 1);
     WRITE(gmesa->buf, Begin, vBegin);
 
-/* Don't have to worry about GAMMA_RAST_FLAT_BIT here */
 #if (IND & GAMMA_RAST_ALPHA_BIT)
     vColor = (v0->v.color.alpha << 24) |
 	     (v0->v.color.blue  << 16) |
@@ -41,6 +40,11 @@ static void TAG(gamma_point)( gammaContextPtr gmesa,
     WRITEF(gmesa->buf, Vz, v0->v.z);
     WRITEF(gmesa->buf, Vy, v0->v.y);
     WRITEF(gmesa->buf, Vx4, v0->v.x);
+#endif
+
+#if !(IND & GAMMA_RAST_FLAT_BIT)
+    CHECK_DMA_BUFFER(gmesa, 1);
+    WRITE(gmesa->buf, FlushSpan, 0);
 #endif
 
     CHECK_DMA_BUFFER(gmesa, 1);
@@ -144,6 +148,11 @@ static void TAG(gamma_line)( gammaContextPtr gmesa,
     WRITEF(gmesa->buf, Vz, v1->v.z);
     WRITEF(gmesa->buf, Vy, v1->v.y);
     WRITEF(gmesa->buf, Vx4, v1->v.x);
+#endif
+
+#if !(IND & GAMMA_RAST_FLAT_BIT)
+    CHECK_DMA_BUFFER(gmesa, 1);
+    WRITE(gmesa->buf, FlushSpan, 0);
 #endif
 
     CHECK_DMA_BUFFER(gmesa, 1);
@@ -283,6 +292,11 @@ static void TAG(gamma_triangle)( gammaContextPtr gmesa,
     WRITEF(gmesa->buf, Vz, v2->v.z);
     WRITEF(gmesa->buf, Vy, v2->v.y);
     WRITEF(gmesa->buf, Vx4, v2->v.x);
+#endif
+
+#if !(IND & GAMMA_RAST_FLAT_BIT)
+    CHECK_DMA_BUFFER(gmesa, 1);
+    WRITE(gmesa->buf, FlushSpan, 0);
 #endif
 
     CHECK_DMA_BUFFER(gmesa, 1);
@@ -458,6 +472,11 @@ static void TAG(gamma_quad)( gammaContextPtr gmesa,
     WRITEF(gmesa->buf, Vz, v3->v.z);
     WRITEF(gmesa->buf, Vy, v3->v.y);
     WRITEF(gmesa->buf, Vx4, v3->v.x);
+#endif
+
+#if !(IND & GAMMA_RAST_FLAT_BIT)
+    CHECK_DMA_BUFFER(gmesa, 1);
+    WRITE(gmesa->buf, FlushSpan, 0);
 #endif
 
     CHECK_DMA_BUFFER(gmesa, 1);
