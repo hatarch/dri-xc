@@ -1194,80 +1194,7 @@ fxMultipassBlend(struct vertex_buffer *VB, GLuint pass)
 }
 #endif
 
-/************************************************************************/
-/******************** Fake Multitexture Support *************************/
-/************************************************************************/
 
-/* Its considered cheeky to try to fake ARB multitexture by doing
- * multipass rendering, because it is not possible to emulate the full
- * spec in this way.  The fact is that the voodoo 2 supports only a
- * subset of the possible multitexturing modes, and it is possible to
- * support almost the same subset using multipass blending on the
- * voodoo 1.  In all other cases for both voodoo 1 and 2, we fall back
- * to software rendering, satisfying the spec if not the user.
- */
-static GLboolean
-fxMultipassTexture(struct vertex_buffer *VB, GLuint pass)
-{
-   GLcontext *ctx = VB->ctx;
-   fxVertex *v = FX_DRIVER_DATA(VB)->verts;
-   fxVertex *last = FX_DRIVER_DATA(VB)->last_vert;
-   tdfxContextPtr fxMesa = FX_CONTEXT(ctx);
-
-   switch (pass) {
-   case 1:
-      if (MESA_VERBOSE &
-	  (VERBOSE_DRIVER | VERBOSE_PIPELINE | VERBOSE_TEXTURE))
-	 fprintf(stderr, "fxmesa: Second texture pass\n");
-
-      for (; v != last; v++) {
-	 v->f[S0COORD] = v->f[S1COORD];
-	 v->f[T0COORD] = v->f[T1COORD];
-      }
-
-      fxMesa->restoreUnitsState = fxMesa->unitsState;
-      fxMesa->tmu_source[0] = 1;
-
-      if (ctx->Depth.Mask) {
-	 switch (ctx->Depth.Func) {
-	 case GL_NEVER:
-	 case GL_ALWAYS:
-	    break;
-	 default:
-	    /*fxDDDepthFunc( ctx, GL_EQUAL ); */
-	    FX_grDepthBufferFunction(fxMesa, GR_CMP_EQUAL);
-	    break;
-	 }
-
-	 /*fxDDDepthMask( ctx, GL_FALSE ); */
-	 FX_grDepthMask(fxMesa, FXFALSE);
-      }
-      fxDDEnableStencil(ctx, GL_FALSE);
-      if (ctx->Texture.Unit[1].EnvMode == GL_MODULATE) {
-	 fxDDEnable(ctx, GL_BLEND, GL_TRUE);
-	 fxDDBlendFunc(ctx, GL_DST_COLOR, GL_ZERO);
-      }
-
-      fxSetupTextureSingleTMU(ctx, 1);
-      fxSetupBlend(ctx);
-      fxSetupDepthTest(ctx);
-      break;
-
-   case 2:
-      /* Restore original state.
-       */
-      fxMesa->tmu_source[0] = 0;
-      fxMesa->unitsState = fxMesa->restoreUnitsState;
-      fxMesa->setupdone &= ~SETUP_TMU0;
-      fxSetupTextureSingleTMU(ctx, 0);
-      fxSetupBlend(ctx);
-      fxSetupDepthTest(ctx);
-      fxSetupStencilTest(ctx);
-      break;
-   }
-
-   return pass == 1;
-}
 
 
 /************************************************************************/
@@ -1535,7 +1462,7 @@ fxDDUpdateDDPointers(GLcontext * ctx)
 	 fxMesa->RenderVBCulledTab = fxMesa->RenderVBTables[1];
 	 fxMesa->RenderVBRawTab = fxMesa->RenderVBTables[2];
 
-	 ctx->Driver.RasterSetup = fxDDChooseSetupFunction(ctx);
+/*  	 ctx->Driver.RasterSetup = fxDDChooseSetupFunction(ctx); */
       }
 
       ctx->Driver.PointsFunc = fxMesa->PointsFunc;
@@ -1575,21 +1502,21 @@ static void tdfxDDReducedPrimitiveChange( GLcontext *ctx, GLenum prim )
 
 static void tdfxDDPrintState( const char *msg, GLuint flags )
 {
-#if 0
    fprintf( stderr,
-	    "%s: (0x%x) %s%s%s%s%s%s%s%s%s\n",
+	    "%s: (0x%x) %s%s%s%s%s%s%s%s%s%s%s\n",
 	    msg,
 	    flags,
-	    (flags & TDFX_NEW_CONTEXT)	? "context, " : "",
-	    (flags & TDFX_NEW_ALPHA)	? "alpha, " : "",
-	    (flags & TDFX_NEW_DEPTH)	? "depth, " : "",
-	    (flags & TDFX_NEW_FOG)	? "fog, " : "",
-	    (flags & TDFX_NEW_CLIP)	? "clip, " : "",
-	    (flags & TDFX_NEW_TEXTURE)	? "texture, " : "",
-	    (flags & TDFX_NEW_CULL)	? "cull, " : "",
-	    (flags & TDFX_NEW_MASKS)	? "masks, " : "",
-	    (flags & TDFX_NEW_WINDOW)	? "window, " : "" );
-#endif
+	    (flags & TDFX_NEW_COLOR) ? "color, " : "",
+	    (flags & TDFX_NEW_ALPHA) ? "alpha, " : "",
+	    (flags & TDFX_NEW_DEPTH) ? "depth, " : "",
+	    (flags & TDFX_NEW_FOG) ? "fog, " : "",
+	    (flags & TDFX_NEW_STENCIL) ? "stencil, " : "",
+	    (flags & TDFX_NEW_CLIP) ? "clip, " : "",
+	    (flags & TDFX_NEW_VIEWPORT) ? "viewport, " : "",
+	    (flags & TDFX_NEW_CULL) ? "cull, " : "",
+	    (flags & TDFX_NEW_GLIDE) ? "glide, " : "",
+	    (flags & TDFX_NEW_TEXTURE) ? "texture, " : "",
+	    (flags & TDFX_NEW_CONTEXT) ? "context, " : "");
 }
 
 

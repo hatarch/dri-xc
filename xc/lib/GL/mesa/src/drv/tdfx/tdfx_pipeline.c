@@ -70,13 +70,6 @@ GLboolean tdfxDDBuildPrecalcPipeline( GLcontext *ctx )
    return GL_FALSE;
 }
 
-/* Still do the normal fixup and copy-to-current, so this isn't so
- * bad.
- */
-#define ILLEGAL_INPUTS_IMM (VERT_OBJ_4 |	\
-                            VERT_TEX0_4 |	\
-			    VERT_TEX1_4 |	\
-			    VERT_MATERIAL)
 
 static void tdfxDDCheckRasterSetup( GLcontext *ctx,
 				    struct gl_pipeline_stage *d )

@@ -627,8 +627,7 @@ struct tdfx_context {
    GLboolean bgrOrder;
    GLboolean verbose;
 #endif
-   GLboolean haveTwoTMUs;      /* True if we really have 2 tmu's  */
-   GLboolean emulateTwoTMUs;   /* True if we present 2 tmu's to mesa.  */
+   GLboolean haveTwoTMUs;      /* True if we have 2 tmu's  */
    GLboolean haveHwStencil;
 
    GLint maxPendingSwapBuffers;

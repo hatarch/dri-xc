@@ -1168,12 +1168,9 @@ tdfxUpdateTextureState( GLcontext *ctx )
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint tex2Denabled;
 
-   /* Disable multipass texturing. */
-   ctx->Driver.MultipassFunc = 0;
-
    tex2Denabled = (ctx->Texture.ReallyEnabled & TEXTURE0_2D);
 
-   if (fxMesa->emulateTwoTMUs)
+   if (fxMesa->haveTwoTMUs)
       tex2Denabled |= (ctx->Texture.ReallyEnabled & TEXTURE1_2D);
 
 
@@ -1194,9 +1191,6 @@ tdfxUpdateTextureState( GLcontext *ctx )
          setupTextureDoubleTMU(ctx);
       else {
          setupTextureSingleTMU(ctx, 0);
-#if 000
-         ctx->Driver.MultipassFunc = fxMultipassTexture;
-#endif
       }
       UNLOCK_HARDWARE( fxMesa );
       break;

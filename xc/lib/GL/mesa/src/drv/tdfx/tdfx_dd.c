@@ -207,7 +207,7 @@ void tdfxDDInitExtensions( GLcontext *ctx )
    if ( !fxMesa->haveTwoTMUs )
       gl_extensions_disable( ctx, "GL_EXT_texture_env_add" );
 
-   if ( !fxMesa->emulateTwoTMUs )
+   if ( !fxMesa->haveTwoTMUs )
       gl_extensions_disable( ctx, "GL_ARB_multitexture" );
 
    if ( TDFX_IS_VOODOO5( fxMesa ) ) {

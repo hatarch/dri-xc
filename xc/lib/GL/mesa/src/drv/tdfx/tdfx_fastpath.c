@@ -24,13 +24,16 @@
 struct tdfx_fast_tab {
    void (*build_vertices)( struct vertex_buffer *VB, GLuint do_cliptest );
    void (*interp)( GLfloat t, GLfloat *O, const GLfloat *I, const GLfloat *J );
+   void (*project_vertices)( struct vertex_buffer *VB );
+   void (*project_clipped_vertices)( struct vertex_buffer *VB );
 };
 
 
 #define POINT(x)   tdfx_draw_point( fxMesa, &vert[x], psize )
 #define LINE(x,y)  tdfx_draw_line( fxMesa, &vert[x], &vert[y], lwidth )
 
-#define TRI(x,y,z) grDrawTriangle( &vert[x], &vert[y], &vert[z] )
+#define TRI(x,y,z) \
+   grDrawTriangle( &vert[x], &vert[y], &vert[z] )
 
 #define INDIRECT_TRI(x,y,z)						\
 do {									\
@@ -395,6 +398,7 @@ do {									\
 
 
 
+
 /* Pack rgba and/or texture into the remaining half of a 32 byte vertex.
  */
 #define CLIP_UBYTE_COLOR	4
@@ -486,54 +490,6 @@ static void tdfx_render_elements_indirect( struct vertex_buffer *VB )
    fxVB->last_elt = 0;
 }
 
-/* Project vertices from clip to device space.
- */
-static void tdfx_project_vertices( struct vertex_buffer *VB )
-{
-   GLcontext *ctx = VB->ctx;
-   GLmatrix *mat = &ctx->Viewport.WindowMap;
-   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-   tdfxVertexBufferPtr fxVB = TDFX_DRIVER_DATA(VB);
-   GLfloat m[16];
-
-   m[MAT_SX] = mat->m[MAT_SX];
-   m[MAT_TX] = mat->m[MAT_TX] + fxMesa->x_offset + SUBPIXEL_X;
-   m[MAT_SY] = mat->m[MAT_SY];
-   m[MAT_TY] = mat->m[MAT_TY] + fxMesa->y_delta + SUBPIXEL_Y;
-   m[MAT_SZ] = mat->m[MAT_SZ];
-   m[MAT_TZ] = mat->m[MAT_TZ];
-
-   gl_project_v16( fxVB->verts[VB->CopyStart].f,
-		   fxVB->verts[fxVB->last_vert].f,
-		   m,
-		   16 * 4 );
-}
-
-/* Project clipped vertices from clip to device space.
- */
-static void tdfx_project_clipped_vertices( struct vertex_buffer *VB )
-{
-   GLcontext *ctx = VB->ctx;
-   GLmatrix *mat = &ctx->Viewport.WindowMap;
-   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
-   tdfxVertexBufferPtr fxVB = TDFX_DRIVER_DATA(VB);
-   GLfloat m[16];
-
-   m[MAT_SX] = mat->m[MAT_SX];
-   m[MAT_TX] = mat->m[MAT_TX] + fxMesa->x_offset + SUBPIXEL_X;
-   m[MAT_SY] = mat->m[MAT_SY];
-   m[MAT_TY] = mat->m[MAT_TY] + fxMesa->y_delta + SUBPIXEL_Y;
-   m[MAT_SZ] = mat->m[MAT_SZ];
-   m[MAT_TZ] = mat->m[MAT_TZ];
-
-   gl_project_clipped_v16( fxVB->verts[VB->CopyStart].f,
-			   fxVB->verts[fxVB->last_vert].f,
-			   m,
-			   16 * 4,
-			   VB->ClipMask + VB->CopyStart );
-}
-
-
 /* Very sparsely popluated array - fix the indices.
  */
 static struct tdfx_fast_tab fxFastTab[0x80];
@@ -568,6 +524,11 @@ void tdfxDDFastPath( struct vertex_buffer *VB )
 
    if (0) fprintf(stderr, "%s\n", __FUNCTION__);
 
+
+   if ( fxMesa->new_state )
+      tdfxDDUpdateHwState( ctx );
+
+
    gl_prepare_arrays_cva( VB );   /* still need this */
 
    /* Reserve enough space for the pathological case */
@@ -585,9 +546,6 @@ void tdfxDDFastPath( struct vertex_buffer *VB )
 
    tab->build_vertices( VB, do_cliptest );	/* object->clip space */
 
-   if ( fxMesa->new_state )
-      tdfxDDUpdateHwState( ctx );
-
    if ( VB->ClipOrMask ) {
       if ( !VB->ClipAndMask ) {
 	 render_func *clip = tdfx_render_tab_clip_elt;
@@ -599,11 +557,11 @@ void tdfxDDFastPath( struct vertex_buffer *VB )
 	 ctx->CVA.elt_mode = gl_reduce_prim[prim];
 	 VB->EltPtr = &(fxVB->clipped_elements);
 
-	 tdfx_project_clipped_vertices( VB );	/* clip->device space */
+	 tab->project_clipped_vertices( VB );	/* clip->device space */
 	 tdfx_render_elements_direct( VB );	/* render using new list */
       }
    } else {
-      tdfx_project_vertices( VB );		/* clip->device space  */
+      tab->project_vertices( VB );		/* clip->device space  */
       tdfx_render_elements_direct( VB );	/* render using orig list */
    }
 

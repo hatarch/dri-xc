@@ -87,14 +87,14 @@ static void TAG(tdfx_setup_full)( struct vertex_buffer *VB,
 #endif
 	 }
 	 if ( TYPE & TDFX_TEX0_BIT ) {
-	    f[CLIP_S0] = tex0_data[0] * sScale0 * f[3];
-	    f[CLIP_T0] = tex0_data[1] * tScale0 * f[3];
+	    f[CLIP_S0] = tex0_data[0] * sScale0;
+	    f[CLIP_T0] = tex0_data[1] * tScale0;
 	 }
 	 if ( TYPE & TDFX_TEX1_BIT ) {
 	    /* Hits a second cache line.
 	     */
-	    f[CLIP_S1] = tex1_data[0] * sScale1 * f[3];
-	    f[CLIP_T1] = tex1_data[1] * tScale1 * f[3];
+	    f[CLIP_S1] = tex1_data[0] * sScale1;
+	    f[CLIP_T1] = tex1_data[1] * tScale1;
 	 }
 	 if ( TYPE & TDFX_RGBA_BIT ) color += color_stride;
 	 if ( TYPE & TDFX_TEX0_BIT ) STRIDE_F( tex0_data, tex0_stride );
@@ -141,10 +141,94 @@ static void TAG(tdfx_interp_vert)( GLfloat t,
 }
 
 
+
+static void TAG(tdfx_project_vertices)( struct vertex_buffer *VB )
+{
+   GLcontext *ctx = VB->ctx;
+   GLmatrix *mat = &ctx->Viewport.WindowMap;
+   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   tdfxVertexBufferPtr fxVB = TDFX_DRIVER_DATA(VB);
+   GLfloat *first = fxVB->verts[VB->CopyStart].f;
+   GLfloat *last = fxVB->verts[fxVB->last_vert].f;
+   GLfloat m[16];
+   GLfloat *f;
+
+   m[MAT_SX] = mat->m[MAT_SX];
+   m[MAT_TX] = mat->m[MAT_TX] + fxMesa->x_offset + SUBPIXEL_X;
+   m[MAT_SY] = mat->m[MAT_SY];
+   m[MAT_TY] = mat->m[MAT_TY] + fxMesa->y_delta + SUBPIXEL_Y;
+   m[MAT_SZ] = mat->m[MAT_SZ];
+   m[MAT_TZ] = mat->m[MAT_TZ];
+
+   gl_project_v16( first, last, m, 16 * 4 );
+
+   /* V3 at least requires texcoords to be multiplied by 1/w:
+    */
+   if ( TYPE & (TDFX_TEX0_BIT|TDFX_TEX1_BIT) ) {
+      for ( f = first ; f != last ; f += 16) {
+	 const GLfloat oow = f[3];   
+	 
+	 if (TYPE & TDFX_TEX0_BIT) {
+	    f[CLIP_S0] *= oow;
+	    f[CLIP_T0] *= oow;
+	 }
+	 
+	 if (TYPE & TDFX_TEX1_BIT) {
+	    f[CLIP_S1] *= oow;
+	    f[CLIP_T1] *= oow;
+	 }
+      }
+   }
+}
+
+static void TAG(tdfx_project_clipped_vertices)( struct vertex_buffer *VB )
+{
+   GLfloat *f;
+
+   GLcontext *ctx = VB->ctx;
+   GLmatrix *mat = &ctx->Viewport.WindowMap;
+   tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
+   tdfxVertexBufferPtr fxVB = TDFX_DRIVER_DATA(VB);
+   GLfloat *first = fxVB->verts[VB->CopyStart].f;
+   GLfloat *last = fxVB->verts[fxVB->last_vert].f;
+   const GLubyte *mask = VB->ClipMask + VB->CopyStart;
+   GLfloat m[16];
+
+   m[MAT_SX] = mat->m[MAT_SX];
+   m[MAT_TX] = mat->m[MAT_TX] + fxMesa->x_offset + SUBPIXEL_X;
+   m[MAT_SY] = mat->m[MAT_SY];
+   m[MAT_TY] = mat->m[MAT_TY] + fxMesa->y_delta + SUBPIXEL_Y;
+   m[MAT_SZ] = mat->m[MAT_SZ];
+   m[MAT_TZ] = mat->m[MAT_TZ];
+
+   gl_project_clipped_v16( first, last, m, 16 * 4, mask );
+
+   /* V3 at least requires texcoords to be multiplied by 1/w:
+    */
+   if ( TYPE & (TDFX_TEX0_BIT|TDFX_TEX1_BIT) ) {
+      for ( f = first ; f != last ; f += 16, mask++) {
+	 if (!*mask) {
+	    const GLfloat oow = f[3];   
+	    if (TYPE & TDFX_TEX0_BIT) {
+	       f[CLIP_S0] *= oow;
+	       f[CLIP_T0] *= oow;
+	    }
+	 
+	    if (TYPE & TDFX_TEX1_BIT) {
+	       f[CLIP_S1] *= oow;
+	       f[CLIP_T1] *= oow;
+	    }
+	 }
+      }
+   }
+}
+
 static void TAG(tdfx_init_fastpath)( struct tdfx_fast_tab *tab )
 {
    tab->build_vertices	= TAG(tdfx_setup_full);
    tab->interp		= TAG(tdfx_interp_vert);
+   tab->project_vertices = TAG(tdfx_project_vertices);
+   tab->project_clipped_vertices = TAG(tdfx_project_clipped_vertices);
 }
 
 #undef TYPE

@@ -28,7 +28,6 @@ do {									\
    v->v.tv1 = tc1[i][1] * tScale1 * oow;				\
 } while (0)
 
-#define SPC
 
 #define FOG
 
@@ -72,7 +71,7 @@ do {									\
 
 
 
-#define SETUPFUNC(name,win,col,tex0,tex1,tex0_4,tex1_4,spec,fog)	\
+#define SETUPFUNC(name,win,col,tex0,tex1,tex0_4,tex1_4,fog)	\
 static void name( struct vertex_buffer *VB, GLuint start, GLuint end )	\
 {									\
    tdfxContextPtr fxMesa = TDFX_CONTEXT(VB->ctx);			\
@@ -89,6 +88,8 @@ static void name( struct vertex_buffer *VB, GLuint start, GLuint end )	\
    (void) xoffset; (void) yoffset;					\
    (void) sScale0; (void) tScale0;					\
    (void) sScale1; (void) tScale1;					\
+									\
+   if (0) fprintf(stderr, "%s\n", __FUNCTION__);			\
 									\
    gl_import_client_data( VB, VB->ctx->RenderFlags,			\
 			  (VB->ClipOrMask				\
@@ -125,40 +126,28 @@ static void name( struct vertex_buffer *VB, GLuint start, GLuint end )	\
 
 
 
-SETUPFUNC(rs_wt0,	COORD, NOP, TEX0, NOP,  TEX0_4, NOP,    NOP, NOP)
-SETUPFUNC(rs_wt0t1,	COORD, NOP, TEX0, TEX1, TEX0_4, TEX1_4, NOP, NOP)
-SETUPFUNC(rs_wft0,	COORD, NOP, TEX0, NOP,  TEX0_4, NOP,    NOP, FOG)
-SETUPFUNC(rs_wft0t1,	COORD, NOP, TEX0, TEX1, TEX0_4, TEX1_4, NOP, FOG)
-SETUPFUNC(rs_wg,	COORD, COL, NOP,  NOP,  NOP,    NOP,    NOP, NOP)
-SETUPFUNC(rs_wgs,	COORD, COL, NOP,  NOP,  NOP,    NOP,    SPC, NOP)
-SETUPFUNC(rs_wgt0,	COORD, COL, TEX0, NOP,  TEX0_4, NOP,    NOP, NOP)
-SETUPFUNC(rs_wgt0t1,	COORD, COL, TEX0, TEX1, TEX0_4, TEX1_4, NOP, NOP)
-SETUPFUNC(rs_wgst0,	COORD, COL, TEX0, NOP,  TEX0_4, NOP,    SPC, NOP)
-SETUPFUNC(rs_wgst0t1,	COORD, COL, TEX0, TEX1, TEX0_4, TEX1_4, SPC, NOP)
-SETUPFUNC(rs_wgf,	COORD, COL, NOP,  NOP,  NOP,    NOP,    NOP, FOG)
-SETUPFUNC(rs_wgfs,	COORD, COL, NOP,  NOP,  NOP,    NOP,    SPC, FOG)
-SETUPFUNC(rs_wgft0,	COORD, COL, TEX0, NOP,  TEX0_4, NOP,    NOP, FOG)
-SETUPFUNC(rs_wgft0t1,	COORD, COL, TEX0, TEX1, TEX0_4, TEX1_4, NOP, FOG)
-SETUPFUNC(rs_wgfst0,	COORD, COL, TEX0, NOP,  TEX0_4, NOP,    SPC, FOG)
-SETUPFUNC(rs_wgfst0t1,	COORD, COL, TEX0, TEX1, TEX0_4, TEX1_4, SPC, FOG)
+SETUPFUNC(rs_wt0,	COORD, NOP, TEX0, NOP,  TEX0_4, NOP,    NOP)
+SETUPFUNC(rs_wt0t1,	COORD, NOP, TEX0, TEX1, TEX0_4, TEX1_4, NOP)
+SETUPFUNC(rs_wft0,	COORD, NOP, TEX0, NOP,  TEX0_4, NOP,    FOG)
+SETUPFUNC(rs_wft0t1,	COORD, NOP, TEX0, TEX1, TEX0_4, TEX1_4, FOG)
+SETUPFUNC(rs_wg,	COORD, COL, NOP,  NOP,  NOP,    NOP,    NOP)
+SETUPFUNC(rs_wgt0,	COORD, COL, TEX0, NOP,  TEX0_4, NOP,    NOP)
+SETUPFUNC(rs_wgt0t1,	COORD, COL, TEX0, TEX1, TEX0_4, TEX1_4, NOP)
+SETUPFUNC(rs_wgf,	COORD, COL, NOP,  NOP,  NOP,    NOP,    FOG)
+SETUPFUNC(rs_wgft0,	COORD, COL, TEX0, NOP,  TEX0_4, NOP,    FOG)
+SETUPFUNC(rs_wgft0t1,	COORD, COL, TEX0, TEX1, TEX0_4, TEX1_4, FOG)
 
-SETUPFUNC(rs_t0,	NOP,   NOP, TEX0, NOP,  TEX0_4, NOP,    NOP, NOP)
-SETUPFUNC(rs_t0t1,	NOP,   NOP, TEX0, TEX1, TEX0_4, TEX1_4, NOP, NOP)
-SETUPFUNC(rs_f,		NOP,   NOP, NOP,  NOP,  NOP,    NOP,    NOP, FOG)
-SETUPFUNC(rs_ft0,	NOP,   NOP, TEX0, NOP,  TEX0_4, NOP,    NOP, FOG)
-SETUPFUNC(rs_ft0t1,	NOP,   NOP, TEX0, TEX1, TEX0_4, TEX1_4, NOP, FOG)
-SETUPFUNC(rs_g,		NOP,   COL, NOP,  NOP,  NOP,    NOP,    NOP, NOP)
-SETUPFUNC(rs_gs,	NOP,   COL, NOP,  NOP,  NOP,    NOP,    SPC, NOP)
-SETUPFUNC(rs_gt0,	NOP,   COL, TEX0, NOP,  TEX0_4, NOP,    NOP, NOP)
-SETUPFUNC(rs_gt0t1,	NOP,   COL, TEX0, TEX1, TEX0_4, TEX1_4, NOP, NOP)
-SETUPFUNC(rs_gst0,	NOP,   COL, TEX0, NOP,  TEX0_4, NOP,    SPC, NOP)
-SETUPFUNC(rs_gst0t1,	NOP,   COL, TEX0, TEX1, TEX0_4, TEX1_4, SPC, NOP)
-SETUPFUNC(rs_gf,	NOP,   COL, NOP,  NOP,  NOP,    NOP,    NOP, FOG)
-SETUPFUNC(rs_gfs,	NOP,   COL, NOP,  NOP,  NOP,    NOP,    SPC, FOG)
-SETUPFUNC(rs_gft0,	NOP,   COL, TEX0, NOP,  TEX0_4, NOP,    NOP, FOG)
-SETUPFUNC(rs_gft0t1,	NOP,   COL, TEX0, TEX1, TEX0_4, TEX1_4, NOP, FOG)
-SETUPFUNC(rs_gfst0,	NOP,   COL, TEX0, NOP,  TEX0_4, NOP,    SPC, FOG)
-SETUPFUNC(rs_gfst0t1,	NOP,   COL, TEX0, TEX1, TEX0_4, TEX1_4, SPC, FOG)
+SETUPFUNC(rs_t0,	NOP,   NOP, TEX0, NOP,  TEX0_4, NOP,    NOP)
+SETUPFUNC(rs_t0t1,	NOP,   NOP, TEX0, TEX1, TEX0_4, TEX1_4, NOP)
+SETUPFUNC(rs_f,		NOP,   NOP, NOP,  NOP,  NOP,    NOP,    FOG)
+SETUPFUNC(rs_ft0,	NOP,   NOP, TEX0, NOP,  TEX0_4, NOP,    FOG)
+SETUPFUNC(rs_ft0t1,	NOP,   NOP, TEX0, TEX1, TEX0_4, TEX1_4, FOG)
+SETUPFUNC(rs_g,		NOP,   COL, NOP,  NOP,  NOP,    NOP,    NOP)
+SETUPFUNC(rs_gt0,	NOP,   COL, TEX0, NOP,  TEX0_4, NOP,    NOP)
+SETUPFUNC(rs_gt0t1,	NOP,   COL, TEX0, TEX1, TEX0_4, TEX1_4, NOP)
+SETUPFUNC(rs_gf,	NOP,   COL, NOP,  NOP,  NOP,    NOP,    FOG)
+SETUPFUNC(rs_gft0,	NOP,   COL, TEX0, NOP,  TEX0_4, NOP,    FOG)
+SETUPFUNC(rs_gft0t1,	NOP,   COL, TEX0, TEX1, TEX0_4, TEX1_4, FOG)
 
 
 
@@ -176,7 +165,8 @@ void tdfxDDSetupInit( void )
 {
    int i;
 
-   for (i = 0; i < 0x40; i++) setup_func[i] = rs_invalid;
+   for (i = 0; i < Elements(setup_func); i++) 
+      setup_func[i] = rs_invalid;
 
    /* Functions to build vertices from scratch */
    setup_func[TDFX_WIN_BIT|TDFX_TEX0_BIT] = rs_wt0;
@@ -184,17 +174,14 @@ void tdfxDDSetupInit( void )
    setup_func[TDFX_WIN_BIT|TDFX_FOG_BIT|TDFX_TEX0_BIT] = rs_wft0;
    setup_func[TDFX_WIN_BIT|TDFX_FOG_BIT|TDFX_TEX0_BIT|TDFX_TEX1_BIT] = rs_wft0t1;
    setup_func[TDFX_WIN_BIT|TDFX_RGBA_BIT] = rs_wg;
-   setup_func[TDFX_WIN_BIT|TDFX_RGBA_BIT|TDFX_SPEC_BIT] = rs_wgs;
    setup_func[TDFX_WIN_BIT|TDFX_RGBA_BIT|TDFX_TEX0_BIT] = rs_wgt0;
+
    setup_func[TDFX_WIN_BIT|TDFX_RGBA_BIT|TDFX_TEX0_BIT|TDFX_TEX1_BIT] = rs_wgt0t1;
-   setup_func[TDFX_WIN_BIT|TDFX_RGBA_BIT|TDFX_SPEC_BIT|TDFX_TEX0_BIT] = rs_wgst0;
-   setup_func[TDFX_WIN_BIT|TDFX_RGBA_BIT|TDFX_SPEC_BIT|TDFX_TEX0_BIT|TDFX_TEX1_BIT] = rs_wgst0t1;
+
+
    setup_func[TDFX_WIN_BIT|TDFX_RGBA_BIT|TDFX_FOG_BIT] = rs_wgf;
-   setup_func[TDFX_WIN_BIT|TDFX_RGBA_BIT|TDFX_FOG_BIT|TDFX_SPEC_BIT] = rs_wgfs;
    setup_func[TDFX_WIN_BIT|TDFX_RGBA_BIT|TDFX_FOG_BIT|TDFX_TEX0_BIT] = rs_wgft0;
    setup_func[TDFX_WIN_BIT|TDFX_RGBA_BIT|TDFX_FOG_BIT|TDFX_TEX0_BIT|TDFX_TEX1_BIT] = rs_wgft0t1;
-   setup_func[TDFX_WIN_BIT|TDFX_RGBA_BIT|TDFX_FOG_BIT|TDFX_SPEC_BIT|TDFX_TEX0_BIT] = rs_wgfst0;
-   setup_func[TDFX_WIN_BIT|TDFX_RGBA_BIT|TDFX_FOG_BIT|TDFX_SPEC_BIT|TDFX_TEX0_BIT|TDFX_TEX1_BIT] = rs_wgfst0t1;
 
    /* Repair functions */
    setup_func[TDFX_TEX0_BIT] = rs_t0;
@@ -203,28 +190,21 @@ void tdfxDDSetupInit( void )
    setup_func[TDFX_FOG_BIT|TDFX_TEX0_BIT] = rs_ft0;
    setup_func[TDFX_FOG_BIT|TDFX_TEX0_BIT|TDFX_TEX1_BIT] = rs_ft0t1;
    setup_func[TDFX_RGBA_BIT] = rs_g;
-   setup_func[TDFX_RGBA_BIT|TDFX_SPEC_BIT] = rs_gs;
    setup_func[TDFX_RGBA_BIT|TDFX_TEX0_BIT] = rs_gt0;
    setup_func[TDFX_RGBA_BIT|TDFX_TEX0_BIT|TDFX_TEX1_BIT] = rs_gt0t1;
-   setup_func[TDFX_RGBA_BIT|TDFX_SPEC_BIT|TDFX_TEX0_BIT] = rs_gst0;
-   setup_func[TDFX_RGBA_BIT|TDFX_SPEC_BIT|TDFX_TEX0_BIT|TDFX_TEX1_BIT] = rs_gst0t1;
    setup_func[TDFX_RGBA_BIT|TDFX_FOG_BIT] = rs_gf;
-   setup_func[TDFX_RGBA_BIT|TDFX_FOG_BIT|TDFX_SPEC_BIT] = rs_gfs;
    setup_func[TDFX_RGBA_BIT|TDFX_FOG_BIT|TDFX_TEX0_BIT] = rs_gft0;
    setup_func[TDFX_RGBA_BIT|TDFX_FOG_BIT|TDFX_TEX0_BIT|TDFX_TEX1_BIT] = rs_gft0t1;
-   setup_func[TDFX_RGBA_BIT|TDFX_FOG_BIT|TDFX_SPEC_BIT|TDFX_TEX0_BIT] = rs_gfst0;
-   setup_func[TDFX_RGBA_BIT|TDFX_FOG_BIT|TDFX_SPEC_BIT|TDFX_TEX0_BIT|TDFX_TEX1_BIT] = rs_gfst0t1;
 }
 
 
 void tdfxPrintSetupFlags( char *msg, GLuint flags )
 {
-   fprintf( stderr, "%s: %d %s%s%s%s%s%s\n",
+   fprintf( stderr, "%s: 0x%x %s%s%s%s%s\n",
 	    msg,
 	    (int)flags,
 	    (flags & TDFX_WIN_BIT)	? " xyzw," : "",
 	    (flags & TDFX_RGBA_BIT)	? " rgba," : "",
-	    (flags & TDFX_SPEC_BIT)	? " spec," : "",
 	    (flags & TDFX_FOG_BIT)	? " fog," : "",
 	    (flags & TDFX_TEX0_BIT)	? " tex-0," : "",
 	    (flags & TDFX_TEX1_BIT)	? " tex-1," : "" );
@@ -270,24 +250,16 @@ void tdfxDDChooseRasterSetupFunc( GLcontext *ctx )
       fxMesa->dirty |= TDFX_UPLOAD_VERTEX_LAYOUT;
    }
 
-#if 0
-   /* FIXME: Leave this in here for now, but separate specular should
-    * cause a software fallback.  This is done in tdfxDDLightModelfv().
-    */
-   if ( ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR )
-      index |= TDFX_SPEC_BIT;
-#endif
-
    if ( ctx->Fog.Enabled )
       index |= TDFX_FOG_BIT;
 
-   if ( TDFX_DEBUG & DEBUG_VERBOSE_MSG ) {
-      tdfxPrintSetupFlags( "full setup function", index );
-   }
-
    fxMesa->SetupIndex = index;
-
    ctx->Driver.RasterSetup = setup_func[index];
+
+   if (0) {
+      tdfxPrintSetupFlags( "full setup function", index );
+      fprintf(stderr, "full setup function %p\n", ctx->Driver.RasterSetup);
+   }
 }
 
 /* Check to see if vertices need repairing.
@@ -324,7 +296,7 @@ void tdfxDDPartialRasterSetup( struct vertex_buffer *VB )
    }
 
    if ( new & VERT_RGBA )
-      index |= TDFX_RGBA_BIT | TDFX_SPEC_BIT;
+      index |= TDFX_RGBA_BIT;
 
    if ( new & VERT_TEX0_ANY )
       index |= TDFX_TEX0_BIT;
@@ -396,21 +368,6 @@ void tdfxDDResizeVB( struct vertex_buffer *VB, GLuint size )
 
 void tdfxDDResizeElts( struct vertex_buffer *VB, GLuint size )
 {
-#if 0
-   tdfxVertexBufferPtr fxVB = TDFX_DRIVER_DATA(VB);
-
-   if ( VB->Type == VB_CVA_PRECALC ) {
-      while ( fxVB->elt_size < size )
-	 fxVB->elt_size *= 2;
-
-      ALIGN_FREE( fxVB->elts );
-      fxVB->elts = ALIGN_MALLOC( sizeof(void *) * fxVB->elt_size, 32 );
-      if ( !fxVB->elts ) {
-	 fprintf( stderr, "Cannot allocate CVA elements!  Exiting...\n" );
-	 exit( 1 );
-      }
-   }
-#endif
 }
 
 void tdfxDDRegisterVB( struct vertex_buffer *VB )
@@ -435,16 +392,6 @@ void tdfxDDRegisterVB( struct vertex_buffer *VB )
       exit( 1 );
    }
 
-#if 0
-   if ( VB->Type == VB_CVA_PRECALC ) {
-      fxVB->elt_size = 16 * 1024;
-      fxVB->elts = ALIGN_MALLOC( sizeof(void *) * fxVB->elt_size, 32 );
-      if ( !fxVB->elts ) {
-	 fprintf( stderr, "Cannot allocate CVA elements!  Exiting...\n" );
-	 exit( 1 );
-      }
-   }
-#endif
 
    ALIGN_FREE( VB->ClipMask );
    VB->ClipMask = (GLubyte *)ALIGN_MALLOC( sizeof(GLubyte) * fxVB->size, 32 );

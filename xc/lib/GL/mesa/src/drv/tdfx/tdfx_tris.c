@@ -99,7 +99,7 @@ void tdfxDDTriangleFuncsInit( void )
    init_twoside_offset();
    init_twoside_offset_flat();
 
-   for ( i = 0 ; i < 0x20 ; i++ ) {
+   for ( i = 0 ; i < Elements(rast_tab) ; i++ ) {
       if ( i & TDFX_NODRAW_BIT ) {
 	 rast_tab[i].points	= tdfx_null_points;
 	 rast_tab[i].line	= tdfx_null_line;

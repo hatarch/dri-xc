@@ -70,7 +70,7 @@ fxPrintTextureData(tfxTexInfo * ti)
     else
         fprintf(stderr, "\tName: UNNAMED\n");
     fprintf(stderr, "\tLast used: %d\n", ti->lastTimeUsed);
-    fprintf(stderr, "\tTMU: %ld\n", (AnyPtr)ti->whichTMU);
+    fprintf(stderr, "\tTMU: %ld\n", (unsigned long)ti->whichTMU);
     fprintf(stderr, "\t%s\n", (ti->isInTM) ? "In TMU" : "Not in TMU");
     if (ti->tm[0])
         fprintf(stderr, "\tMem0: %x-%x\n", (unsigned) ti->tm[0]->startAddr,
@@ -210,8 +210,8 @@ tdfxDDBindTexture(GLcontext * ctx, GLenum target,
     tdfxTexInfo *ti;
 
     if (MESA_VERBOSE & VERBOSE_DRIVER) {
-        fprintf(stderr, "fxmesa: fxDDTexBind(%d,%x)\n", tObj->Name,
-                (GLuint)(AnyPtr)tObj->DriverData);
+        fprintf(stderr, "fxmesa: fxDDTexBind(%d,%p)\n", tObj->Name,
+                tObj->DriverData);
     }
 
     if (target != GL_TEXTURE_2D)
@@ -265,8 +265,8 @@ tdfxDDTexParameter(GLcontext * ctx, GLenum target,
     tdfxTexInfo *ti;
 
     if (MESA_VERBOSE & VERBOSE_DRIVER) {
-        fprintf(stderr, "fxmesa: fxDDTexParam(%d,%x,%x,%x)\n", tObj->Name,
-                (GLuint)(AnyPtr) tObj->DriverData, pname, param);
+        fprintf(stderr, "fxmesa: fxDDTexParam(%d,%p,%x,%x)\n", tObj->Name,
+                tObj->DriverData, pname, param);
     }
 
     if (target != GL_TEXTURE_2D)
