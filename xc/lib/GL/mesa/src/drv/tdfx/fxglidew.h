@@ -83,6 +83,7 @@ typedef void (*grStencilOp_t) (GrStencilOp_t stencil_fail,
 typedef void (*grBufferClearExt_t) (GrColor_t color, GrAlpha_t alpha,
                                     FxU32 depth, GrStencil_t stencil);
 typedef void (*grColorMaskExt_t) (FxBool r, FxBool g, FxBool b, FxBool a);
+
 /*
  * These are functions to compress and decompress images.
  * The types of the first and second parameters are not exactly
@@ -112,49 +113,20 @@ extern txImgQuantize_t  txImgQuantizePtr;
 extern txImgDeQuantize_t txImgDequantizeFXT1Ptr;
 extern txErrorSetCallback_t txErrorSetCallbackPtr;
 
-FX_ENTRY void FX_CALL grEnable(GrEnableMode_t mode);
 
-FX_ENTRY void FX_CALL grEnable(GrEnableMode_t mode);
 /* 
  * General context: 
  */
-#if !defined(FX_GLIDE3)
-typedef FxU32 FX_GrContext_t;   /* Not used in Glide2 */
-#else
 typedef GrContext_t FX_GrContext_t;
-#endif
 
-/* 
- * Glide3 emulation on Glide2: 
- */
-#if !defined(FX_GLIDE3)
- /* Constanst for FX_grGetInteger( ) */
-#define FX_FOG_TABLE_ENTRIES            0x0004 /* The number of entries in the hardware fog table. */
-#define FX_GLIDE_STATE_SIZE             0x0006 /* Size of buffer, in bytes, needed to save Glide state. */
-#define FX_LFB_PIXEL_PIPE               0x0009 /* 1 if LFB writes can go through the 3D pixel pipe. */
-#define FX_PENDING_BUFFERSWAPS          0x0014 /* The number of buffer swaps pending. */
-#define FX_TEXTURE_ALIGN		0x0024 /* The required alignment for textures */
-#else
 #define FX_FOG_TABLE_ENTRIES            GR_FOG_TABLE_ENTRIES
 #define FX_GLIDE_STATE_SIZE             GR_GLIDE_STATE_SIZE
 #define FX_LFB_PIXEL_PIPE               GR_LFB_PIXEL_PIPE
 #define FX_PENDING_BUFFERSWAPS          GR_PENDING_BUFFERSWAPS
 #define FX_TEXTURE_ALIGN		GR_TEXTURE_ALIGN
-#endif
+
 #define FX_ZDEPTH_MAX 0x100
 
-/*
- * General warper functions for Glide2/Glide3:
- */
-extern FxI32 FX_grGetInteger_NoLock(FxU32 pname);
-extern FxI32 FX_grGetInteger(fxMesaContext fxMesa, FxU32 pname);
-
-extern const char *FX_grGetString(fxMesaContext fxMesa, FxU32 pname);
-
-/*
- * Glide2 emulation on Glide3:
- */
-#if defined(FX_GLIDE3)
 
 #define GR_ASPECT_1x1 GR_ASPECT_LOG2_1x1
 #define GR_ASPECT_2x1 GR_ASPECT_LOG2_2x1
@@ -176,66 +148,6 @@ extern const char *FX_grGetString(fxMesaContext fxMesa, FxU32 pname);
 
 #define GR_FOG_WITH_TABLE GR_FOG_WITH_TABLE_ON_Q
 
-typedef int GrSstType;
-
-#define MAX_NUM_SST            4
-
-#define GR_SSTTYPE_VOODOO    0
-#define GR_SSTTYPE_SST96     1
-#define GR_SSTTYPE_AT3D      2
-#define GR_SSTTYPE_Voodoo2   3
-
-typedef struct GrTMUConfig_St
-{
-    int tmuRev;                 /* Rev of Texelfx chip */
-    int tmuRam;                 /* 1, 2, or 4 MB */
-}
-GrTMUConfig_t;
-
-typedef struct GrVoodooConfig_St
-{
-    int fbRam;                  /* 1, 2, or 4 MB */
-    int fbiRev;                 /* Rev of Pixelfx chip */
-    int nTexelfx;               /* How many texelFX chips are there? */
-    FxBool sliDetect;           /* Is it a scan-line interleaved board? */
-    GrTMUConfig_t tmuConfig[GLIDE_NUM_TMU]; /* Configuration of the Texelfx chips */
-}
-GrVoodooConfig_t;
-
-typedef struct GrSst96Config_St
-{
-    int fbRam;                  /* How much? */
-    int nTexelfx;
-    GrTMUConfig_t tmuConfig;
-}
-GrSst96Config_t;
-
-typedef GrVoodooConfig_t GrVoodoo2Config_t;
-
-typedef struct GrAT3DConfig_St
-{
-    int rev;
-}
-GrAT3DConfig_t;
-
-typedef struct
-{
-    int num_sst;                /* # of HW units in the system */
-    struct
-    {
-        GrSstType type;         /* Which hardware is it? */
-        union SstBoard_u
-        {
-            GrVoodooConfig_t VoodooConfig;
-            GrSst96Config_t SST96Config;
-            GrAT3DConfig_t AT3DConfig;
-            GrVoodoo2Config_t Voodoo2Config;
-        }
-        sstBoard;
-    }
-    SSTs[MAX_NUM_SST];          /* configuration for each board */
-}
-GrHwConfiguration;
 
 typedef FxU32 GrHint_t;
 #define GR_HINTTYPE_MIN                 0
@@ -343,12 +255,14 @@ GrVertex;
 #define GR_VERTEX_OOW_TMU1_OFFSET       14
 #endif /* FX_USE_PARGB */
 
-#endif
 
-/*
- * Glide2 functions for Glide3
- */
-#if defined(FX_GLIDE3)
+
+extern FxI32 FX_grGetInteger_NoLock(FxU32 pname);
+
+extern FxI32 FX_grGetInteger(fxMesaContext fxMesa, FxU32 pname);
+
+extern const char *FX_grGetString(fxMesaContext fxMesa, FxU32 pname);
+
 
 #define FX_grTexDownloadTable(fxMesa, TMU, type, data)	\
   do { 							\
@@ -360,34 +274,13 @@ GrVertex;
 #define FX_grTexDownloadTable_NoLock(TMU, type, data) \
   grTexDownloadTable(type, data)
 
-#else
-#define FX_grTexDownloadTable(TMU,type,data) 	\
-  do {						\
-    BEGIN_BOARD_LOCK();				\
-    grTexDownloadTable(TMU,type,data);		\
-    END_BOARD_LOCK();				\
-  } while (0);
-#define FX_grTexDownloadTable_NoLock grTexDownloadTable
-#endif
 
-/*
- * Flush
- */
-#if defined(FX_GLIDE3)
 #define FX_grFlush(fxMesa)	\
   do {				\
     BEGIN_BOARD_LOCK(fxMesa);	\
     grFlush();			\
     END_BOARD_LOCK(fxMesa);	\
   } while (0)
-#else
-#define FX_grFlush(fxMesa)	\
-  do {				\
-    BEGIN_BOARD_LOCK(fxMesa);	\
-    grSstIdle();		\
-    END_BOARD_LOCK(fxMesa);	\
-  } while (0)
-#endif
 
 #define FX_grFinish(fxMesa)	\
   do {				\
@@ -396,10 +289,6 @@ GrVertex;
     END_BOARD_LOCK(fxMesa);	\
   } while (0)
 
-/*
- * Write region: ToDo possible exploit the PixelPipe parameter.
- */
-#if defined(FX_GLIDE3)
 
 #define FX_grLfbWriteRegion(fxMesa,dst_buffer,dst_x,dst_y,src_format,src_width,src_height,src_stride,src_data)		\
   do {				\
@@ -408,19 +297,7 @@ GrVertex;
     END_BOARD_LOCK(fxMesa);		\
   } while(0)
 
-#else
 
-#define FX_grLfbWriteRegion(dst_buffer,dst_x,dst_y,src_format,src_width,src_height,src_stride,src_data)		\
-  do {				\
-    BEGIN_BOARD_LOCK();		\
-    grLfbWriteRegion(dst_buffer,dst_x,dst_y,src_format,src_width,src_height,src_stride,src_data);		\
-    END_BOARD_LOCK();		\
-  } while (0)
-#endif
-
-/*
- * Read region
- */
 #define FX_grLfbReadRegion(fxMesa,src_buffer,src_x,src_y,src_width,src_height,dst_stride,dst_data)			\
   do {				\
     BEGIN_BOARD_LOCK(fxMesa);		\
@@ -428,9 +305,7 @@ GrVertex;
     END_BOARD_LOCK(fxMesa);		\
   } while (0);
 
-/*
- * Draw triangle
- */
+
 #define FX_grDrawTriangle_NoLock(a,b,c) grDrawTriangle(a,b,c)
 #define FX_grDrawTriangle(fxMesa, a,b,c)	\
   do {						\
@@ -442,165 +317,34 @@ GrVertex;
 /*
  * For Lod/LodLog2 conversion.
  */
-#if defined(FX_GLIDE3)
 #define FX_largeLodLog2(info)		(info).largeLodLog2
-#else
-#define FX_largeLodLog2(info)		(info).largeLod
-#endif
 
-#if defined(FX_GLIDE3)
-#define FX_aspectRatioLog2(info)		(info).aspectRatioLog2
-#else
-#define FX_aspectRatioLog2(info)		(info).aspectRatio
-#endif
-
-#if defined(FX_GLIDE3)
 #define FX_smallLodLog2(info)		(info).smallLodLog2
-#else
-#define FX_smallLodLog2(info)		(info).smallLod
-#endif
 
-#if defined(FX_GLIDE3)
+#define FX_aspectRatioLog2(info)	(info).aspectRatioLog2
+
 #define FX_lodToValue(val)		((int)(GR_LOD_256-val))
-#else
-#define FX_lodToValue(val)		((int)(val))
-#endif
 
-#if defined(FX_GLIDE3)
 #define FX_largeLodValue(info)		((int)(GR_LOD_256-(info).largeLodLog2))
-#else
-#define FX_largeLodValue(info)		((int)(info).largeLod)
-#endif
 #define FX_largeLodValue_NoLock FX_largeLodValue
 
-#if defined(FX_GLIDE3)
 #define FX_smallLodValue(info)		((int)(GR_LOD_256-(info).smallLodLog2))
-#else
-#define FX_smallLodValue(info)		((int)(info).smallLod)
-#endif
 #define FX_smallLodValue_NoLock FX_smallLodValue
 
-#if defined(FX_GLIDE3)
 #define FX_valueToLod(val)		((GrLOD_t)(GR_LOD_256-val))
-#else
-#define FX_valueToLod(val)		((GrLOD_t)(val))
-#endif
 
 
 
-/*
- * Version string.
- */
-#if defined(FX_GLIDE3)
-extern void FX_grGlideGetVersion(fxMesaContext fxMesa, char *buf);
-#else
-#define FX_grGlideGetVersion(b)	\
-	do {				\
-	  BEGIN_BOARD_LOCK();		\
-	  grGlideGetVersion(b);		\
-	  END_BOARD_LOCK();		\
-	} while (0)
-#endif
-
-/*
- * Performance statistics
- */
-#if defined(FX_GLIDE3)
-extern void FX_grSstPerfStats(GrSstPerfStats_t * st);
-#else
-#define FX_grSstPerfStats(s)	\
-	do {				\
-	  BEGIN_BOARD_LOCK();		\
-	  grSstPerfStats(s);		\
-	  END_BOARD_LOCK();		\
-	} while (0)
-#endif
-
-/*
- * Hardware Query
- */
-extern int FX_grSstQueryHardware(fxMesaContext fxMesa,
-                                 GrHwConfiguration * config);
-
-/*
- * GrHints
- */
-#if defined(FX_GLIDE3)
 extern void FX_grHints_NoLock(GrHint_t hintType, FxU32 hintMask);
 extern void FX_grHints(fxMesaContext fxMesa, GrHint_t hintType, FxU32 hintMask);
-#else
-#define FX_grHints(t,m)		\
-	do {				\
-	  BEGIN_BOARD_LOCK();		\
-	  grHints(t, m);		\
-	  END_BOARD_LOCK();		\
-	} while(0)
-#define FX_grHints_NoLock grHints
-#endif
-/*
- * Antialiashed line+point drawing.
- */
-#if defined(FX_GLIDE3)
+
+
 extern void FX_grAADrawLine(fxMesaContext fxMesa, GrVertex * a, GrVertex * b);
-#else
-#define FX_grAADrawLine(a,b)	\
-	do {				\
-	  BEGIN_CLIP_LOOP();		\
-	  grAADrawLine(a,b);		\
-	  END_CLIP_LOOP();		\
-	} while (0)
-#endif
 
-#if defined(FX_GLIDE3)
 extern void FX_grAADrawPoint(fxMesaContext fxMesa, GrVertex * a);
-#else
-#define FX_grAADrawPoint(a)	\
-	do {				\
-	  BEGIN_CLIP_LOOP();		\
-	  grAADrawPoint(a);		\
-	  END_CLIP_LOOP();		\
-	} while (0)
-#endif
 
-/*
- * Needed for Glide3 only, to set up Glide2 compatible vertex layout.
- */
-#if defined(FX_GLIDE3)
+
 extern void FX_setupGrVertexLayout(fxMesaContext fxMesa);
-#else
-#define FX_setupGrVertexLayout()		do {} while (0)
-#endif
-
-
-/*
- * grGammaCorrectionValue
- */
-#if defined(FX_GLIDE3)
-extern void FX_grGammaCorrectionValue(float val);
-#else
-#define FX_grGammaCorrectionValue(v)	\
-      do {					\
-        BEGIN_BOARD_LOCK();			\
-	grGammaCorrectionValue(v)		\
-        END_BOARD_LOCK();			\
-      } while (0)
-#endif
-
-#if defined(FX_GLIDE3)
-#define FX_grSstWinClose(fxMesa, w)	\
-  do { 					\
-    BEGIN_BOARD_LOCK(fxMesa);		\
-    grSstWinClose(w);			\
-    END_BOARD_LOCK(fxMesa);		\
-  } while (0)
-#else
-#define FX_grSstWinClose(w)	\
-  do { 				\
-    BEGIN_BOARD_LOCK();		\
-    grSstWinClose();		\
-    END_BOARD_LOCK();		\
-  } while (0)
-#endif
 
 
 extern FX_GrContext_t FX_grSstWinOpen(fxMesaContext fxMesa,
@@ -628,17 +372,8 @@ extern FX_GrContext_t FX_grSstWinOpen(fxMesaContext fxMesa,
     END_CLIP_LOOP(fxMesa);		\
   } while (0)
 
-#if defined(FX_GLIDE3)
 extern void FX_grDrawPolygonVertexList(fxMesaContext fxMesa,
                                        int n, GrVertex * v);
-#else
-#define FX_grDrawPolygonVertexList(n, v)	\
-  do {						\
-    BEGIN_CLIP_LOOP();				\
-    grDrawPolygonVertexList(n, v);		\
-    END_CLIP_LOOP();				\
-  } while (0)
-#endif
 
 #define FX_grDitherMode(fxMesa, m)	\
   do {					\
@@ -675,9 +410,6 @@ extern void FX_grDrawPolygonVertexList(fxMesaContext fxMesa,
 #define FX_grBufferClear_NoLock(c, a, d)  grBufferClear(c, a, d)
 
 
-/*
- * Enable/Disable
- */
 #define FX_grEnable(fxMesa, m)           \
   do {				         \
     BEGIN_BOARD_LOCK(fxMesa);	         \
@@ -697,9 +429,6 @@ extern void FX_grDrawPolygonVertexList(fxMesaContext fxMesa,
 #define FX_grDisable_NoLock(m) grDisable(m)
 
 
-/*
- * Stencil operations.
- */
 #define FX_grStencilFunc(fxMesa, fnc, ref, mask)	\
   do {							\
     BEGIN_BOARD_LOCK(fxMesa);				\
@@ -808,18 +537,18 @@ extern FxBool FX_grLfbLock(fxMesaContext fxMesa,
   } while (0)
 
 #define FX_grClipWindow(fxMesa, minx, miny, maxx, maxy)	\
-  do {						\
-    BEGIN_BOARD_LOCK(fxMesa);			\
-    grClipWindow(minx, miny, maxx, maxy);	\
-    END_BOARD_LOCK(fxMesa);			\
+  do {							\
+    BEGIN_BOARD_LOCK(fxMesa);				\
+    grClipWindow(minx, miny, maxx, maxy);		\
+    END_BOARD_LOCK(fxMesa);				\
   } while (0)
 
 #define FX_grClipWindow_NoLock grClipWindow
 
 #define FX_grColorCombine(fxMesa, func, fact, loc, oth, inv)	\
-  do {							\
+  do {								\
     BEGIN_BOARD_LOCK(fxMesa);					\
-    grColorCombine(func, fact, loc, oth, inv);		\
+    grColorCombine(func, fact, loc, oth, inv);			\
     END_BOARD_LOCK(fxMesa);					\
   } while (0)
 
@@ -833,17 +562,17 @@ extern FxBool FX_grLfbLock(fxMesaContext fxMesa,
   } while (0)
 
 #define FX_grDepthBiasLevel(fxMesa, lev)	\
-  do {					\
-    BEGIN_BOARD_LOCK(fxMesa);		\
-    grDepthBiasLevel(lev);		\
-    END_BOARD_LOCK(fxMesa);		\
+  do {						\
+    BEGIN_BOARD_LOCK(fxMesa);			\
+    grDepthBiasLevel(lev);			\
+    END_BOARD_LOCK(fxMesa);			\
   } while (0)
 
 #define FX_grDepthBufferFunction(fxMesa, func)	\
-  do {					\
-    BEGIN_BOARD_LOCK(fxMesa);		\
-    grDepthBufferFunction(func);	\
-    END_BOARD_LOCK(fxMesa);		\
+  do {						\
+    BEGIN_BOARD_LOCK(fxMesa);			\
+    grDepthBufferFunction(func);		\
+    END_BOARD_LOCK(fxMesa);			\
   } while (0)
 
 #define FX_grFogColorValue(fxMesa, c)	\
@@ -868,10 +597,10 @@ extern FxBool FX_grLfbLock(fxMesaContext fxMesa,
   } while (0)
 
 #define FX_grTexClampMode(fxMesa, t, sc, tc)	\
-  do {					\
-    BEGIN_BOARD_LOCK(fxMesa);		\
-    grTexClampMode(t, sc, tc);		\
-    END_BOARD_LOCK(fxMesa);		\
+  do {						\
+    BEGIN_BOARD_LOCK(fxMesa);			\
+    grTexClampMode(t, sc, tc);			\
+    END_BOARD_LOCK(fxMesa);			\
   } while (0)
 
 #define FX_grTexClampMode_NoLock grTexClampMode
@@ -902,10 +631,10 @@ extern FxBool FX_grLfbLock(fxMesaContext fxMesa,
   } while (0)
 
 #define FX_grTexFilterMode(fxMesa, t, minf, magf)	\
-  do {						\
-    BEGIN_BOARD_LOCK(fxMesa);			\
-    grTexFilterMode(t, minf, magf);		\
-    END_BOARD_LOCK(fxMesa);			\
+  do {							\
+    BEGIN_BOARD_LOCK(fxMesa);				\
+    grTexFilterMode(t, minf, magf);			\
+    END_BOARD_LOCK(fxMesa);				\
   } while (0)
 
 #define FX_grTexFilterMode_NoLock grTexFilterMode
@@ -969,23 +698,23 @@ extern FxU32 FX_grTexTextureMemRequired(fxMesaContext fxMesa,
 #define FX_grGlideSetState_NoLock(s) grGlideSetState(s);
 
 #define FX_grDepthBufferMode(fxMesa, m)	\
-  do {				\
-    BEGIN_BOARD_LOCK(fxMesa);	\
-    grDepthBufferMode(m);	\
-    END_BOARD_LOCK(fxMesa);	\
-  } while (0)
-
-#define FX_grLfbWriteColorFormat(fxMesa, f)	\
   do {					\
     BEGIN_BOARD_LOCK(fxMesa);		\
-    grLfbWriteColorFormat(f);		\
+    grDepthBufferMode(m);		\
     END_BOARD_LOCK(fxMesa);		\
   } while (0)
 
+#define FX_grLfbWriteColorFormat(fxMesa, f)	\
+  do {						\
+    BEGIN_BOARD_LOCK(fxMesa);			\
+    grLfbWriteColorFormat(f);			\
+    END_BOARD_LOCK(fxMesa);			\
+  } while (0)
+
 #define FX_grDrawVertexArray(fxMesa, m, c, p)	\
-  do {					\
+  do {						\
     BEGIN_CLIP_LOOP(fxMesa);			\
-    grDrawVertexArray(m, c, p);		\
+    grDrawVertexArray(m, c, p);			\
     END_CLIP_LOOP(fxMesa);			\
   } while (0)
 

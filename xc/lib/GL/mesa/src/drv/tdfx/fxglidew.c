@@ -239,15 +239,6 @@ FX_grTexMaxAddress(fxMesaContext fxMesa, GrChipID_t tmu)
 }
 
 
-#if defined(FX_GLIDE3)
-
-void
-FX_grGammaCorrectionValue(float val)
-{
-    (void) val;
-/* ToDo */
-}
-
 int
 FX_getFogTableSize(fxMesaContext fxMesa)
 {
@@ -266,31 +257,6 @@ FX_getGrStateSize(fxMesaContext fxMesa)
     grGet(GR_GLIDE_STATE_SIZE, sizeof(int), (void *) &result);
     END_BOARD_LOCK(fxMesa);
     return result;
-}
-
-
-void
-FX_grGlideGetVersion(fxMesaContext fxMesa, char *buf)
-{
-    BEGIN_BOARD_LOCK(fxMesa);
-    strcpy(buf, grGetString(GR_VERSION));
-    END_BOARD_LOCK(fxMesa);
-}
-
-void
-FX_grSstPerfStats(GrSstPerfStats_t * st)
-{
-    FxI32 n;
-    grGet(GR_STATS_PIXELS_IN, 4, &n);
-    st->pixelsIn = n;
-    grGet(GR_STATS_PIXELS_CHROMA_FAIL, 4, &n);
-    st->chromaFail = n;
-    grGet(GR_STATS_PIXELS_DEPTHFUNC_FAIL, 4, &n);
-    st->zFuncFail = n;
-    grGet(GR_STATS_PIXELS_AFUNC_FAIL, 4, &n);
-    st->aFuncFail = n;
-    grGet(GR_STATS_PIXELS_OUT, 4, &n);
-    st->pixelsOut = n;
 }
 
 void
@@ -355,7 +321,7 @@ FX_setupGrVertexLayout(fxMesaContext fxMesa)
     grVertexLayout(GR_PARAM_Q1, GR_VERTEX_OOW_TMU1_OFFSET << 2, GR_PARAM_DISABLE);
     END_BOARD_LOCK(fxMesa);
 }
-#endif
+#endif /* FX_USE_PARGB */
 
 void
 FX_grHints_NoLock(GrHint_t hintType, FxU32 hintMask)
@@ -395,79 +361,6 @@ FX_grHints(fxMesaContext fxMesa, GrHint_t hintType, FxU32 hintMask)
     FX_grHints_NoLock(hintType, hintMask);
     END_BOARD_LOCK(fxMesa);
 }
-
-int
-FX_grSstQueryHardware(fxMesaContext fxMesa, GrHwConfiguration * config)
-{
-    int i, j;
-    int numFB;
-
-    BEGIN_BOARD_LOCK(fxMesa);
-    grGet(GR_NUM_BOARDS, 4, (void *) &(config->num_sst));
-    if (config->num_sst == 0)
-        return 0;
-    for (i = 0; i < config->num_sst; i++) {
-        config->SSTs[i].type = GR_SSTTYPE_VOODOO;
-        grSstSelect(i);
-        grGet(GR_MEMORY_FB, 4,
-              (void *) &(config->SSTs[i].sstBoard.VoodooConfig.fbRam));
-        config->SSTs[i].sstBoard.VoodooConfig.fbRam /= 1024 * 1024;
-
-        grGet(GR_NUM_TMU, 4,
-              (void *) &(config->SSTs[i].sstBoard.VoodooConfig.nTexelfx));
-
-
-        grGet(GR_NUM_FB, 4, (void *) &numFB);
-        if (numFB > 1)
-            config->SSTs[i].sstBoard.VoodooConfig.sliDetect = FXTRUE;
-        else
-            config->SSTs[i].sstBoard.VoodooConfig.sliDetect = FXFALSE;
-        for (j = 0; j < config->SSTs[i].sstBoard.VoodooConfig.nTexelfx; j++) {
-            grGet(GR_MEMORY_TMU, 4,
-                  (void *) &(config->SSTs[i].sstBoard.
-                             VoodooConfig.tmuConfig[j].tmuRam));
-            config->SSTs[i].sstBoard.VoodooConfig.
-                tmuConfig[j].tmuRam /= 1024 * 1024;
-        }
-    }
-    END_BOARD_LOCK(fxMesa);
-    return 1;
-}
-
-#else
-
-int
-FX_grSstScreenWidth()
-{
-    int i;
-    BEGIN_BOARD_LOCK(fxMesa);
-    i = grSstScreenWidth();
-    END_BOARD_LOCK(fxMesa);
-    return i;
-}
-
-int
-FX_grSstScreenHeight()
-{
-    int i;
-    BEGIN_BOARD_LOCK(fxMesa);
-    i = grSstScreenHeight();
-    END_BOARD_LOCK(fxMesa);
-    return i;
-}
-
-int
-FX_grSstQueryHardware(GrHwConfiguration * c)
-{
-    int i;
-    BEGIN_BOARD_LOCK(fxMesa);
-    i = grSstQueryHardware(c);
-    END_BOARD_LOCK(fxMesa);
-    return i;
-}
-
-
-#endif /* FX_GLIDE3 */
 
 /* It appears to me that this function is needed either way. */
 FX_GrContext_t
