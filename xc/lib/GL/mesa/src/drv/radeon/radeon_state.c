@@ -974,7 +974,7 @@ static void update_light( GLcontext *ctx )
       GLfloat *fcmd = (GLfloat *)RADEON_DB_STATE( eye );
       fcmd[EYE_X] = ctx->_EyeZDir[0];
       fcmd[EYE_Y] = ctx->_EyeZDir[1];
-      fcmd[EYE_Z] = ctx->_EyeZDir[2];
+      fcmd[EYE_Z] = - ctx->_EyeZDir[2];
       fcmd[EYE_RESCALE_FACTOR] = ctx->_ModelViewInvScale;
       RADEON_DB_STATECHANGE( rmesa, &rmesa->hw.eye );
    }
