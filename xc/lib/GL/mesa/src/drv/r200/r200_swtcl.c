@@ -415,9 +415,9 @@ static void flush_last_swtcl_prim( r200ContextPtr rmesa  )
 
       rmesa->swtcl.numverts = 0;
       current->start = current->ptr;
-
-      rmesa->dma.flush = 0;
    }
+
+   rmesa->dma.flush = 0;
 }
 
 
@@ -432,6 +432,7 @@ static __inline void *r200AllocDmaLowVerts( r200ContextPtr rmesa,
       r200RefillCurrentDmaRegion( rmesa );
 
    if (!rmesa->dma.flush) {
+      rmesa->glCtx->Driver.NeedFlush |= FLUSH_STORED_VERTICES;
       rmesa->dma.flush = flush_last_swtcl_prim;
    }
 
