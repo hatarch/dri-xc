@@ -100,9 +100,9 @@ static Bool	GLINTCloseScreen(int scrnIndex, ScreenPtr pScreen);
 static Bool	GLINTSaveScreen(ScreenPtr pScreen, int mode);
 
 /* Required if the driver supports mode switching */
-static Bool	GLINTSwitchMode(int scrnIndex, DisplayModePtr mode, int flags);
+Bool	GLINTSwitchMode(int scrnIndex, DisplayModePtr mode, int flags);
 /* Required if the driver supports moving the viewport */
-static void	GLINTAdjustFrame(int scrnIndex, int x, int y, int flags);
+void	GLINTAdjustFrame(int scrnIndex, int x, int y, int flags);
 
 /* Optional functions */
 static void	GLINTFreeScreen(int scrnIndex, int flags);
@@ -2814,7 +2814,7 @@ GLINTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 }
 
 /* Usually mandatory */
-static Bool
+Bool
 GLINTSwitchMode(int scrnIndex, DisplayModePtr mode, int flags)
 {
     ScrnInfoPtr pScrn;
@@ -2862,7 +2862,7 @@ GLINTSwitchMode(int scrnIndex, DisplayModePtr mode, int flags)
  * displayed location in the video memory.
  */
 /* Usually mandatory */
-static void 
+void 
 GLINTAdjustFrame(int scrnIndex, int x, int y, int flags)
 {
     ScrnInfoPtr pScrn;
