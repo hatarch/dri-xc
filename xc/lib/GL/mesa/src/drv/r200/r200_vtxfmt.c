@@ -581,9 +581,6 @@ static GLboolean check_vtx_fmt( GLcontext *ctx )
    if (rmesa->TclFallback || rmesa->vb.fell_back || ctx->CompileFlag)
       return GL_FALSE;
    
-   if (!_glapi_Context)
-      return GL_FALSE;
-
    if (ctx->Driver.NeedFlush & FLUSH_UPDATE_CURRENT) 
       ctx->Driver.FlushVertices( ctx, FLUSH_UPDATE_CURRENT );
    

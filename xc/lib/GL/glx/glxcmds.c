@@ -192,7 +192,7 @@ GLXContext CreateContext(Display *dpy, XVisualInfo *vis,
     xGLXCreateContextReq *req;
     GLXContext gc;
 
-    if (!dpy || !vis)
+    if (!dpy)
        return NULL;
 
     gc = AllocateGLXContext(dpy);
@@ -206,6 +206,12 @@ GLXContext CreateContext(Display *dpy, XVisualInfo *vis,
 	** available.
 	*/
 	__GLXdisplayPrivate *priv = __glXInitialize(dpy);
+#endif
+
+       if (!vis)
+          return NULL;
+
+#ifdef GLX_DIRECT_RENDERING
 	if (allowDirect && priv->driDisplay.private) {
 	    __GLXscreenConfigs *psc = &priv->screenConfigs[vis->screen];
 	    if (psc && psc->driScreen.private) {

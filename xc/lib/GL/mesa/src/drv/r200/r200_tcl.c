@@ -295,7 +295,7 @@ static GLboolean r200_run_tcl_render( GLcontext *ctx,
    if (VB->Count == 0)
       return GL_FALSE;
 
-   r200ReleaseArrays( ctx, stage->changed_inputs );
+   r200ReleaseArrays( ctx, ~0 /* stage->changed_inputs */ );
    r200EmitArrays( ctx, stage->inputs );
 
    rmesa->tcl.Elts = VB->Elts;
