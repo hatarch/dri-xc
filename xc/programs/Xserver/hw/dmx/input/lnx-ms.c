@@ -31,7 +31,7 @@
  */
 
 /*
- * Copyright 2001 Red Hat Inc., Durham, North Carolina.
+ * Copyright 2001,2002 Red Hat Inc., Durham, North Carolina.
  *
  * All Rights Reserved.
  *
@@ -67,7 +67,6 @@
 #include "Xos.h"
 #include <errno.h>
 #include <termios.h>
-#include <unistd.h>
 
 /*****************************************************************************/
 /* Define some macros to make it easier to move this file to another

@@ -64,7 +64,6 @@
 #include "Xos.h"
 #include <errno.h>
 #include <termios.h>
-#include <unistd.h>
 
 /*****************************************************************************/
 /* Define some macros to make it easier to move this file to another

@@ -84,7 +84,7 @@
  */
 
 /*
- * Copyright 2001 Red Hat Inc., Durham, North Carolina.
+ * Copyright 2001,2002 Red Hat Inc., Durham, North Carolina.
  *
  * All Rights Reserved.
  *
@@ -117,7 +117,6 @@
  */
 
 #include "inputstr.h"
-#include "input.h"
 #include "Xos.h"
 #include <sys/ioctl.h>
 #include <errno.h>
@@ -125,8 +124,6 @@
 #include <sys/vt.h>
 #include <sys/kd.h>
 #include <termios.h>
-#include <unistd.h>
-
 #include "atKeynames.h"
 #include "xf86Keymap.h"
 #include <linux/keyboard.h>

@@ -48,6 +48,8 @@
 #include "lnx-keyboard.h"
 #include "lnx-ms.h"
 #include "lnx-ps2.h"
+#include "usb-keyboard.h"
+#include "usb-mouse.h"
 
 #include "dmxsigio.h"
 #include "dmxarg.h"
@@ -193,6 +195,35 @@ static DMXLocalInputInfoRec DMXLocalDevices[] = {
         NULL,
         ps2LinuxRead,
         ps2LinuxGetMap
+    },
+    {
+        "usb-kbd",
+        DMX_LOCAL_KEYBOARD,
+        kbdUSBCreatePrivate,
+        kbdUSBDestroyPrivate,
+        kbdUSBInit,
+        kbdUSBOn,
+        kbdUSBOff,
+        NULL,
+        NULL, NULL, NULL,
+        NULL, NULL, NULL,
+        kbdUSBRead,
+        kbdUSBGetMap,
+        kbdUSBCtrl,
+    },
+    {
+        "usb-mou",
+        DMX_LOCAL_MOUSE,
+        mouUSBCreatePrivate,
+        mouUSBDestroyPrivate,
+        mouUSBInit,
+        mouUSBOn,
+        mouUSBOff,
+        NULL,
+        NULL, NULL,
+        NULL,
+        mouUSBRead,
+        mouUSBGetMap
     },
     { NULL }                    /* Must be last */
 };

@@ -32,8 +32,8 @@
  *
  */
 
-#ifndef _KBD_LINUX_H_
-#define _KBD_LINUX_H_
+#ifndef _LNX_KEYBOARD_H_
+#define _LNX_KEYBOARD_H_
 
 extern pointer kbdLinuxCreatePrivate(DeviceIntPtr pKeyboard);
 extern void    kbdLinuxDestroyPrivate(pointer private);
