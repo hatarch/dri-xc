@@ -179,10 +179,6 @@ struct r128_context {
    GLuint doPageFlip;
    GLuint currentPage;
 
-   /* Busy waiting
-    */
-   GLuint do_irqs;
-
    /* Drawable, cliprect and scissor information
     */
    GLint drawOffset, drawPitch;

@@ -71,7 +71,6 @@ DRI_CONF_BEGIN
     DRI_CONF_SECTION_END
 #endif
     DRI_CONF_SECTION_PERFORMANCE
-        DRI_CONF_USE_IRQS(true)
         DRI_CONF_SYNC_REFRESH(false)
         DRI_CONF_THROTTLE_REFRESH(false)
     DRI_CONF_SECTION_END
@@ -245,10 +244,7 @@ GLboolean r128CreateContext( const __GLcontextModes *glVisual,
    r128DDInitTextureFuncs( ctx );
    r128DDInitState( rmesa );
 
-   rmesa->do_irqs = (rmesa->r128Screen->irq && 
-		     driQueryOptionb(&rmesa->optionCache, "use_irqs"));
-
-   rmesa->vblank_flags = (rmesa->do_irqs)
+   rmesa->vblank_flags = (rmesa->r128Screen->irq)
        ? driGetDefaultVBlankFlags(&rmesa->optionCache) : VBLANK_FLAG_NO_IRQ;
 
    driContextPriv->driverPrivate = (void *)rmesa;
