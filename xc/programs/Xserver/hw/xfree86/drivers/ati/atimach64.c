@@ -1752,10 +1752,11 @@ ATIMach64AccelInit
     /* Sync */
     pXAAInfo->Sync = ATIMach64Sync;
 
-#ifndef XF86DRI
     /* FIXME: This is a big dirty hack.  Turn off all MMIO acceleration
      * until we get the 2D and 3D command streams playing nicely together.
      */
+    if (pATI->directRenderingEnabled)
+      return ATIMach64MaxY;
 
     /* Screen-to-screen copy */
     pXAAInfo->SetupForScreenToScreenCopy = ATIMach64SetupForScreenToScreenCopy;
@@ -1817,7 +1818,7 @@ ATIMach64AccelInit
     pXAAInfo->SubsequentSolidHorVertLine = ATIMach64SubsequentSolidHorVertLine;
     pXAAInfo->SubsequentSolidBresenhamLine =
         ATIMach64SubsequentSolidBresenhamLine;
-#endif
+    
     return ATIMach64MaxY;
 }
 
