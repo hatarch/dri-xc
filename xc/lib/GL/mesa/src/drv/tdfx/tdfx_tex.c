@@ -290,37 +290,49 @@ tdfxDDTexParameter(GLcontext * ctx, GLenum target,
             ti->minFilt = GR_TEXTUREFILTER_BILINEAR;
             ti->LODblend = FXFALSE;
             break;
+        case GL_NEAREST_MIPMAP_LINEAR:
+            if (TDFX_IS_VOODOO5(fxMesa)) {
+                 if (fxMesa->haveTwoTMUs) {
+                     ti->mmMode = GR_MIPMAP_NEAREST;
+                     ti->LODblend = FXTRUE;
+                 }
+                 else {
+                     ti->mmMode = GR_MIPMAP_NEAREST_DITHER;
+                     ti->LODblend = FXFALSE;
+                 }
+                 ti->minFilt = GR_TEXTUREFILTER_POINT_SAMPLED;
+                 break;
+            }
+            /* XXX Voodoo3/Banshee mipmap blending seems to produce
+             * incorrectly filtered colors for the smallest mipmap levels.
+             * To work-around we fall-through here and use a different filter.
+             */
         case GL_NEAREST_MIPMAP_NEAREST:
             ti->mmMode = GR_MIPMAP_NEAREST;
             ti->minFilt = GR_TEXTUREFILTER_POINT_SAMPLED;
             ti->LODblend = FXFALSE;
             break;
+        case GL_LINEAR_MIPMAP_LINEAR:
+            if (TDFX_IS_VOODOO5(fxMesa)) {
+                if (fxMesa->haveTwoTMUs) {
+                    ti->mmMode = GR_MIPMAP_NEAREST;
+                    ti->LODblend = FXTRUE;
+                }
+                else {
+                    ti->mmMode = GR_MIPMAP_NEAREST_DITHER;
+                    ti->LODblend = FXFALSE;
+                }
+                ti->minFilt = GR_TEXTUREFILTER_BILINEAR;
+                break;
+            }
+            /* XXX Voodoo3/Banshee mipmap blending seems to produce
+             * incorrectly filtered colors for the smallest mipmap levels.
+             * To work-around we fall-through here and use a different filter.
+             */
         case GL_LINEAR_MIPMAP_NEAREST:
             ti->mmMode = GR_MIPMAP_NEAREST;
             ti->minFilt = GR_TEXTUREFILTER_BILINEAR;
             ti->LODblend = FXFALSE;
-            break;
-        case GL_NEAREST_MIPMAP_LINEAR:
-            if (fxMesa->haveTwoTMUs) {
-                ti->mmMode = GR_MIPMAP_NEAREST;
-                ti->LODblend = FXTRUE;
-            }
-            else {
-                ti->mmMode = GR_MIPMAP_NEAREST_DITHER;
-                ti->LODblend = FXFALSE;
-            }
-            ti->minFilt = GR_TEXTUREFILTER_POINT_SAMPLED;
-            break;
-        case GL_LINEAR_MIPMAP_LINEAR:
-            if (fxMesa->haveTwoTMUs) {
-                ti->mmMode = GR_MIPMAP_NEAREST;
-                ti->LODblend = FXTRUE;
-            }
-            else {
-                ti->mmMode = GR_MIPMAP_NEAREST_DITHER;
-                ti->LODblend = FXFALSE;
-            }
-            ti->minFilt = GR_TEXTUREFILTER_BILINEAR;
             break;
         default:
             break;
