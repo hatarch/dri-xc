@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon_driver.c,v 1.103 2003/07/24 13:50:23 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon_driver.c,v 1.104 2003/08/23 15:02:54 dawes Exp $ */
 /*
  * Copyright 2000 ATI Technologies Inc., Markham, Ontario, and
  *                VA Linux Systems Inc., Fremont, California.
@@ -1373,7 +1373,7 @@ static void RADEONQueryConnectedDisplays(ScrnInfoPtr pScrn, xf86Int10InfoPtr pIn
 
 
 /* Read the Video BIOS block and the FP registers (if applicable). */
-static Bool RADEONGetParameters(ScrnInfoPtr pScrn, xf86Int10InfoPtr pInt10)
+static Bool RADEONGetBIOSParameters(ScrnInfoPtr pScrn, xf86Int10InfoPtr pInt10)
 {
     RADEONInfoPtr  info            = RADEONPTR(pScrn);
     unsigned long  tmp, i;
@@ -1705,7 +1705,7 @@ static Bool RADEONPreInitVisual(ScrnInfoPtr pScrn)
 {
     RADEONInfoPtr  info = RADEONPTR(pScrn);
 
-    if (!xf86SetDepthBpp(pScrn, 8, 8, 8, Support32bppFb))
+    if (!xf86SetDepthBpp(pScrn, 0, 0, 0, Support32bppFb))
 	return FALSE;
 
     switch (pScrn->depth) {
@@ -3364,12 +3364,6 @@ static Bool RADEONPreInitModes(ScrnInfoPtr pScrn, xf86Int10InfoPtr pInt10)
 	    } 
         }
 
-	if (modesFound < 1 && info->FBDev) {
-	    fbdevHWUseBuildinMode(pScrn);
-	    pScrn->displayWidth = pScrn->virtualX; /* FIXME: might be wrong */
-	    modesFound = 1;
-	}
-
 	/* Setup the screen's clockRanges for the VidMode extension */
 	if (!pScrn->clockRanges) {
 	    pScrn->clockRanges = xnfcalloc(sizeof(*(pScrn->clockRanges)), 1);
@@ -3808,7 +3802,7 @@ Bool RADEONPreInit(ScrnInfoPtr pScrn, int flags)
 
     RADEONPreInitDDC(pScrn);
 
-    if (!RADEONGetParameters(pScrn, pInt10))
+    if (!RADEONGetBIOSParameters(pScrn, pInt10))
 	goto fail;
 
     if (!RADEONGetPLLParameters(pScrn))          goto fail;
