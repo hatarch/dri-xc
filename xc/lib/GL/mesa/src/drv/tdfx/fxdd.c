@@ -1119,13 +1119,14 @@ readpixels_R8G8B8A8(GLcontext * ctx, GLint x, GLint y,
                     MEMCPY(dst, src, widthInBytes);
                     dst += dstStride;
                     src -= srcStride;
-                    /* Data is in memory in BGRA format - we need to convert now */
-                    for (i = 0; i < width; i++) {
-                        const GLuint data = *dstp;
-                        /* Swap R & B values */
-                        *dstp++ = ((data & 0xff) << 16) |
-                                  ((data & 0xff0000) >> 16) |
-                                   (data & 0xff00ff00);
+                    /* Data is in memory in BGRA format */
+                    /* We need to swap R & B values */
+                    for (i = 0; i < width; i++, dstp++) {
+                        char *dstp1 = ((char *)(dstp)) + 1;
+                        char *dstp3 = ((char *)(dstp)) + 3;
+                        *dstp1 ^= *dstp3;
+                        *dstp3 ^= *dstp1;
+                        *dstp1 ^= *dstp3;
                     }
                 }
                 result = GL_TRUE;
