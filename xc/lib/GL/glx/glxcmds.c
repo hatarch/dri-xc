@@ -2924,6 +2924,10 @@ static struct name_address_pair GLX_functions[] = {
    { "glXGetMscRateOML", (GLvoid *) glXGetMscRateOML, NULL },
    { "glXGetSyncValuesOML", (GLvoid *) glXGetSyncValuesOML, NULL },
 
+   /*** DRI configuration ***/
+   { "glXGetScreenDriver", (GLvoid *) glXGetScreenDriver, NULL },
+   { "glXGetDriverConfig", (GLvoid *) glXGetDriverConfig, NULL },
+
    /***
     *** Internal functions useful to DRI drivers
     *** With this, the DRI drivers shouldn't need dlopen()/dlsym() to
