@@ -22,7 +22,7 @@
  * AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
  * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
-/* $XFree86: xc/extras/Mesa/src/pb.c,v 1.6 2000/09/26 15:56:32 tsi Exp $ */
+
 
 
 /*
@@ -181,10 +181,10 @@ static void multi_write_rgba_pixels( GLcontext *ctx, GLuint n,
          }
 
          (*ctx->Driver.WriteRGBAPixels)( ctx, n, x, y, 
-					 (const GLubyte (*)[4])rgbaTmp, mask );
+					 (CONST GLubyte (*)[4])rgbaTmp, mask );
          if (ctx->RasterMask & ALPHABUF_BIT) {
             _mesa_write_alpha_pixels( ctx, n, x, y, 
-                                      (const GLubyte (*)[4])rgbaTmp, mask );
+                                      (CONST GLubyte (*)[4])rgbaTmp, mask );
          }
       }
    }
@@ -271,7 +271,7 @@ void gl_flush_pb( GLcontext *ctx )
          if (ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR
              && ctx->Light.Enabled && ctx->Texture.ReallyEnabled) {
             /* add specular color to primary color */
-            add_colors( PB->count, PB->rgba, (const GLubyte (*)[3]) PB->spec );
+            add_colors( PB->count, PB->rgba, (CONST GLubyte (*)[3]) PB->spec );
          }
 
 	 if (ctx->Fog.Enabled
@@ -284,7 +284,7 @@ void gl_flush_pb( GLcontext *ctx )
 
 	 if (ctx->Color.AlphaEnabled) {
 	    if (_mesa_alpha_test( ctx, PB->count, 
-                                  (const GLubyte (*)[4]) PB->rgba, mask )==0) {
+                                  (CONST GLubyte (*)[4]) PB->rgba, mask )==0) {
 	       goto CleanUp;
 	    }
 	 }
@@ -304,7 +304,7 @@ void gl_flush_pb( GLcontext *ctx )
          
          if (ctx->RasterMask & MULTI_DRAW_BIT) {
             multi_write_rgba_pixels( ctx, PB->count, PB->x, PB->y,
-                                     (const GLubyte (*)[4])PB->rgba, mask );
+                                     (CONST GLubyte (*)[4])PB->rgba, mask );
          }
          else {
             /* normal case: write to exactly one buffer */
@@ -321,11 +321,11 @@ void gl_flush_pb( GLcontext *ctx )
             }
 
             (*ctx->Driver.WriteRGBAPixels)( ctx, PB->count, PB->x, PB->y,
-                                            (const GLubyte (*)[4]) PB->rgba,
+                                            (CONST GLubyte (*)[4]) PB->rgba,
 					    mask );
             if (ctx->RasterMask & ALPHABUF_BIT) {
                _mesa_write_alpha_pixels( ctx, PB->count, PB->x, PB->y, 
-				      (const GLubyte (*)[4]) PB->rgba, mask );
+				      (CONST GLubyte (*)[4]) PB->rgba, mask );
             }
          }
       }
@@ -336,7 +336,7 @@ void gl_flush_pb( GLcontext *ctx )
 
 	 if (ctx->Color.AlphaEnabled) {
 	    if (_mesa_alpha_test( ctx, PB->count, 
-                                  (const GLubyte (*)[4]) PB->rgba, mask )==0) {
+                                  (CONST GLubyte (*)[4]) PB->rgba, mask )==0) {
 	       goto CleanUp;
 	    }
 	 }
@@ -360,7 +360,7 @@ void gl_flush_pb( GLcontext *ctx )
          if (ctx->RasterMask & MULTI_DRAW_BIT) {
             /* Copy mono color to all pixels */
             multi_write_rgba_pixels( ctx, PB->count, PB->x, PB->y,
-                                     (const GLubyte (*)[4]) PB->rgba, mask );
+                                     (CONST GLubyte (*)[4]) PB->rgba, mask );
          }
          else {
             /* normal case: write to exactly one buffer */

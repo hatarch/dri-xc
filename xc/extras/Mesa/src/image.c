@@ -1,7 +1,7 @@
 
 /*
  * Mesa 3-D graphics library
- * Version:  3.3
+ * Version:  3.4
  * 
  * Copyright (C) 1999-2000  Brian Paul   All Rights Reserved.
  * 
@@ -22,7 +22,7 @@
  * AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
  * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
-/* $XFree86: xc/extras/Mesa/src/image.c,v 1.7 2000/09/26 15:56:32 tsi Exp $ */
+
 
 #ifdef PC_HEADER
 #include "all.h"
@@ -629,7 +629,7 @@ _mesa_pack_rgba_span( GLcontext *ctx,
    }
    else if (!applyTransferOps && format == GL_RGB && type == GL_UNSIGNED_BYTE) {
       /* common simple case */
-      GLint i;
+      GLuint i;
       GLubyte *dest = (GLubyte *) destination;
       for (i = 0; i < n; i++) {
          dest[0] = srcRgba[i][RCOMP];
@@ -1276,7 +1276,7 @@ _mesa_pack_rgba_span( GLcontext *ctx,
             }
             break;
          case GL_UNSIGNED_SHORT_4_4_4_4:
-            if (format == GL_RGB) {
+            if (format == GL_RGBA) {
                GLushort *dst = (GLushort *) destination;
                for (i=0;i<n;i++) {
                   dst[i] = (((GLint) (rgba[i][RCOMP] * 15.0F)) << 12)
@@ -1285,9 +1285,27 @@ _mesa_pack_rgba_span( GLcontext *ctx,
                          | (((GLint) (rgba[i][ACOMP] * 15.0F))      );
                }
             }
+            else if (format == GL_BGRA) {
+               GLushort *dst = (GLushort *) destination;
+               for (i=0;i<n;i++) {
+                  dst[i] = (((GLint) (rgba[i][BCOMP] * 15.0F)) << 12)
+                         | (((GLint) (rgba[i][GCOMP] * 15.0F)) <<  8)
+                         | (((GLint) (rgba[i][RCOMP] * 15.0F)) <<  4)
+                         | (((GLint) (rgba[i][ACOMP] * 15.0F))      );
+               }
+            }
+            else if (format == GL_ABGR_EXT) {
+               GLushort *dst = (GLushort *) destination;
+               for (i=0;i<n;i++) {
+                  dst[i] = (((GLint) (rgba[i][ACOMP] * 15.0F)) <<  4)
+                         | (((GLint) (rgba[i][BCOMP] * 15.0F)) <<  8)
+                         | (((GLint) (rgba[i][GCOMP] * 15.0F)) << 12)
+                         | (((GLint) (rgba[i][RCOMP] * 15.0F))      );
+               }
+            }
             break;
          case GL_UNSIGNED_SHORT_4_4_4_4_REV:
-            if (format == GL_RGB) {
+            if (format == GL_RGBA) {
                GLushort *dst = (GLushort *) destination;
                for (i=0;i<n;i++) {
                   dst[i] = (((GLint) (rgba[i][RCOMP] * 15.0F))      )
@@ -1296,9 +1314,27 @@ _mesa_pack_rgba_span( GLcontext *ctx,
                          | (((GLint) (rgba[i][ACOMP] * 15.0F)) << 12);
                }
             }
+            else if (format == GL_BGRA) {
+               GLushort *dst = (GLushort *) destination;
+               for (i=0;i<n;i++) {
+                  dst[i] = (((GLint) (rgba[i][BCOMP] * 15.0F))      )
+                         | (((GLint) (rgba[i][GCOMP] * 15.0F)) <<  4)
+                         | (((GLint) (rgba[i][RCOMP] * 15.0F)) <<  8)
+                         | (((GLint) (rgba[i][ACOMP] * 15.0F)) << 12);
+               }
+            }
+            else if (format == GL_ABGR_EXT) {
+               GLushort *dst = (GLushort *) destination;
+               for (i=0;i<n;i++) {
+                  dst[i] = (((GLint) (rgba[i][ACOMP] * 15.0F))      )
+                         | (((GLint) (rgba[i][BCOMP] * 15.0F)) <<  4)
+                         | (((GLint) (rgba[i][GCOMP] * 15.0F)) <<  8)
+                         | (((GLint) (rgba[i][RCOMP] * 15.0F)) << 12);
+               }
+            }
             break;
          case GL_UNSIGNED_SHORT_5_5_5_1:
-            if (format == GL_RGB) {
+            if (format == GL_RGBA) {
                GLushort *dst = (GLushort *) destination;
                for (i=0;i<n;i++) {
                   dst[i] = (((GLint) (rgba[i][RCOMP] * 31.0F)) << 11)
@@ -1307,15 +1343,51 @@ _mesa_pack_rgba_span( GLcontext *ctx,
                          | (((GLint) (rgba[i][ACOMP] *  1.0F))      );
                }
             }
+            else if (format == GL_BGRA) {
+               GLushort *dst = (GLushort *) destination;
+               for (i=0;i<n;i++) {
+                  dst[i] = (((GLint) (rgba[i][BCOMP] * 31.0F)) << 11)
+                         | (((GLint) (rgba[i][GCOMP] * 31.0F)) <<  6)
+                         | (((GLint) (rgba[i][RCOMP] * 31.0F)) <<  1)
+                         | (((GLint) (rgba[i][ACOMP] *  1.0F))      );
+               }
+            }
+            else if (format == GL_ABGR_EXT) {
+               GLushort *dst = (GLushort *) destination;
+               for (i=0;i<n;i++) {
+                  dst[i] = (((GLint) (rgba[i][ACOMP] * 31.0F)) << 11)
+                         | (((GLint) (rgba[i][BCOMP] * 31.0F)) <<  6)
+                         | (((GLint) (rgba[i][GCOMP] * 31.0F)) <<  1)
+                         | (((GLint) (rgba[i][RCOMP] *  1.0F))      );
+               }
+            }
             break;
          case GL_UNSIGNED_SHORT_1_5_5_5_REV:
-            if (format == GL_RGB) {
+            if (format == GL_RGBA) {
                GLushort *dst = (GLushort *) destination;
                for (i=0;i<n;i++) {
                   dst[i] = (((GLint) (rgba[i][RCOMP] * 31.0F))      )
                          | (((GLint) (rgba[i][GCOMP] * 31.0F)) <<  5)
                          | (((GLint) (rgba[i][BCOMP] * 31.0F)) << 10)
                          | (((GLint) (rgba[i][ACOMP] *  1.0F)) << 15);
+               }
+            }
+            else if (format == GL_BGRA) {
+               GLushort *dst = (GLushort *) destination;
+               for (i=0;i<n;i++) {
+                  dst[i] = (((GLint) (rgba[i][BCOMP] * 31.0F))      )
+                         | (((GLint) (rgba[i][GCOMP] * 31.0F)) <<  5)
+                         | (((GLint) (rgba[i][RCOMP] * 31.0F)) << 10)
+                         | (((GLint) (rgba[i][ACOMP] *  1.0F)) << 15);
+               }
+            }
+            else if (format == GL_ABGR_EXT) {
+               GLushort *dst = (GLushort *) destination;
+               for (i=0;i<n;i++) {
+                  dst[i] = (((GLint) (rgba[i][ACOMP] * 31.0F))      )
+                         | (((GLint) (rgba[i][BCOMP] * 31.0F)) <<  5)
+                         | (((GLint) (rgba[i][GCOMP] * 31.0F)) << 10)
+                         | (((GLint) (rgba[i][RCOMP] *  1.0F)) << 15);
                }
             }
             break;
@@ -2280,7 +2352,7 @@ _mesa_unpack_ubyte_color_span( GLcontext *ctx,
                               unpacking);
 
          if (applyTransferOps) {
-            if (ctx->Pixel.MapColorFlag) {
+            if (dstFormat == GL_COLOR_INDEX && ctx->Pixel.MapColorFlag) {
                _mesa_map_ci(ctx, n, indexes);
             }
             if (ctx->Pixel.IndexShift || ctx->Pixel.IndexOffset) {
@@ -2549,7 +2621,7 @@ _mesa_unpack_float_color_span( GLcontext *ctx,
                               unpacking);
 
          if (applyTransferOps) {
-            if (ctx->Pixel.MapColorFlag) {
+            if (dstFormat == GL_COLOR_INDEX && ctx->Pixel.MapColorFlag) {
                _mesa_map_ci(ctx, n, indexes);
             }
             if (ctx->Pixel.IndexShift || ctx->Pixel.IndexOffset) {
@@ -2943,7 +3015,7 @@ _mesa_unpack_depth_span( const GLcontext *ctx, GLuint n, GLdepth *dest,
                          const struct gl_pixelstore_attrib *unpacking,
                          GLboolean applyTransferOps )
 {
-   GLfloat *depth = MALLOC(n * sizeof(GLfloat));
+   GLfloat *depth = (GLfloat *) MALLOC(n * sizeof(GLfloat));
    if (!depth)
       return;
 
@@ -3074,7 +3146,7 @@ _mesa_unpack_image( GLsizei width, GLsizei height, GLsizei depth,
    }
 
    {
-      GLubyte *destBuffer = MALLOC(bytesPerRow * height * depth);
+      GLubyte *destBuffer = (GLubyte *) MALLOC(bytesPerRow * height * depth);
       GLubyte *dst;
       GLint img, row;
       if (!destBuffer)
@@ -3128,9 +3200,8 @@ _mesa_unpack_bitmap( GLint width, GLint height, const GLubyte *pixels,
    width_in_bytes = CEILING( width, 8 );
    dst = buffer;
    for (row = 0; row < height; row++) {
-      GLubyte *src = _mesa_image_address( packing, pixels, width, height,
-                                          GL_COLOR_INDEX, GL_BITMAP,
-                                          0, row, 0 );
+      GLubyte *src = (GLubyte *) _mesa_image_address(packing, pixels, width,
+                                 height, GL_COLOR_INDEX, GL_BITMAP, 0, row, 0);
       if (!src) {
          FREE(buffer);
          return NULL;
@@ -3223,7 +3294,7 @@ _mesa_pack_bitmap( GLint width, GLint height, const GLubyte *source,
    width_in_bytes = CEILING( width, 8 );
    src = source;
    for (row = 0; row < height; row++) {
-      GLubyte *dst = _mesa_image_address( packing, dest, width, height,
+      GLubyte *dst = (GLubyte *) _mesa_image_address( packing, dest, width, height,
                                           GL_COLOR_INDEX, GL_BITMAP,
                                           0, row, 0 );
       if (!dst)

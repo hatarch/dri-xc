@@ -115,7 +115,6 @@ extern txErrorSetCallback_t txErrorSetCallbackPtr;
 
 FX_ENTRY void FX_CALL grEnable(GrEnableMode_t mode);
 
-FX_ENTRY void FX_CALL grEnable(GrEnableMode_t mode);
 /* 
  * General context: 
  */
