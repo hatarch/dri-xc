@@ -323,6 +323,7 @@ XMesaWindowMoved() {
   }
 }
 
+/* This is called from within the LOCK_HARDWARE routine */
 void XMesaUpdateState(int windowMoved) {
   __DRIdrawablePrivate *dPriv = gCC->driContextPriv->driDrawablePriv;
   __DRIscreenPrivate *sPriv = dPriv->driScreenPriv;
@@ -338,7 +339,7 @@ void XMesaUpdateState(int windowMoved) {
     /* FX_grConstantColorValue_NoLock(FXCOLOR4(&gCCPriv->constColor)); */
   }
   if (saPriv->texOwner!=dPriv->driContextPriv->hHWContext) {
-    fxTMRestoreTextures(gCCPriv);
+    fxTMRestoreTextures_NoLock(gCCPriv);
   }
   if (windowMoved)
     XMesaWindowMoved();

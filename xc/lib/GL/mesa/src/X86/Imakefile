@@ -7,7 +7,7 @@ XCOMM $PI: xc/lib/GL/mesa/src/Imakefile,v 1.5 1999/06/21 05:13:55 martin Exp $
 #define DoDebugLib DebugLibGlx
 #define DoProfileLib ProfileLibGlx
 
-/* #define HAVE_3DNOW  1 */
+#define HAVE_3DNOW  1
 #define HAVE_MMX_   1
 
 LinkSourceFile(3dnow.c, ../../../../../extras/Mesa/src/X86)
@@ -45,13 +45,13 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 #if HAVE_3DNOW
     3DNOW_SRCS = 3dnow.c 3dnow_norm_raw.S 3dnow_xform_masked1.S \
 		 3dnow_xform_masked2.S 3dnow_xform_masked3.S \
-		 3dnow_xform_masked3.S 3dnow_xform_raw1.S \
+		 3dnow_xform_masked4.S 3dnow_xform_raw1.S \
 		 3dnow_xform_raw2.S 3dnow_xform_raw3.S 3dnow_xform_raw4.S \
 		 vertex_3dnow.S
 
     3DNOW_OBJS = 3dnow.o 3dnow_norm_raw.o 3dnow_xform_masked1.o \
 		 3dnow_xform_masked2.o 3dnow_xform_masked3.o \
-		 3dnow_xform_masked3.o 3dnow_xform_raw1.o \
+		 3dnow_xform_masked4.o 3dnow_xform_raw1.o \
 		 3dnow_xform_raw2.o 3dnow_xform_raw3.o 3dnow_xform_raw4.o \
 		 vertex_3dnow.o
 
