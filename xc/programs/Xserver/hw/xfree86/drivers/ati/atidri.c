@@ -530,8 +530,8 @@ static Bool ATIDRIAgpInit( ScreenPtr pScreen )
 	      (unsigned long)pATIDRIServer->agpTexMap);
 
    /* Initialize Mach64's AGP registers */
-   cntl  = 0; /*inm( AGP_CNTL );*/
-   /*  cntl &= ~AGP_APER_SIZE_MASK; */
+   cntl  = inm( AGP_CNTL );
+   cntl &= ~AGP_APER_SIZE_MASK;
    switch ( pATIDRIServer->agpSize ) {
    case 256: cntl |= AGP_APER_SIZE_256MB; break;
    case 128: cntl |= AGP_APER_SIZE_128MB; break;
@@ -546,16 +546,19 @@ static Bool ATIDRIAgpInit( ScreenPtr pScreen )
 		  pATIDRIServer->agpSize*1024 );
       return FALSE;
    }
-   /* Utah-glx sets these, and it seems to work */
-   /* If you see problems with bus mastering with AGP, try using the defaults */
-   cntl |= ( HIGH_PRIORITY_READ_EN | AGP_TRDY_MODE );
+
+   /* 1 = DATA comes in clock in which TRDY sampled (default) */
+   /* 0 = DATA comes in clock after TRDY sampled */
+   cntl |= AGP_TRDY_MODE;
+
+   /* 1 = generate all reads as high priority */
+   /* 0 = generate all reads as their default priority (default) */
+   /* Setting this only works for me at AGP 1x mode, so I'm leaving it disabled (LLD) */
+   cntl &= ~HIGH_PRIORITY_READ_EN;
 
    /* Vertex buffers are at AGP offset 0 */
    outm( AGP_BASE, pATIDRIServer->bufferHandle );
    outm( AGP_CNTL, cntl );
-
-   /* Enable bus mastering in PCI config space */
-   xf86EnablePciBusMaster( pATI->PCIInfo, TRUE );
 
    return TRUE;
 }
@@ -857,6 +860,9 @@ Bool ATIDRIScreenInit( ScreenPtr pScreen )
 
    xf86DrvMsg( pScreenInfo->scrnIndex, X_INFO,
 	       "[dri] Block 0 base at 0x%08lx\n", pATI->Block0Base );
+
+   /* Enable bus mastering in PCI config space (we need this for both PCI and AGP) */
+   xf86EnablePciBusMaster(pATI->PCIInfo, TRUE);
 
    return TRUE;
 }
