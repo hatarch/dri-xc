@@ -40,7 +40,11 @@
 #include "texformat.h"
 #include "texstore.h"
 
-#include "dri_glide.h"
+#include "swrast/swrast.h"
+#include "array_cache/acache.h"
+#include "tnl/tnl.h"
+#include "tnl/t_pipeline.h"
+#include "swrast_setup/swrast_setup.h"
 
 #include "tdfx_context.h"
 #include "tdfx_state.h"
@@ -51,11 +55,6 @@
 #include "tdfx_tris.h"
 #include "tdfx_render.h"
 
-#include "swrast/swrast.h"
-#include "array_cache/acache.h"
-#include "tnl/tnl.h"
-#include "tnl/t_pipeline.h"
-#include "swrast_setup/swrast_setup.h"
 
 
 /* =============================================================

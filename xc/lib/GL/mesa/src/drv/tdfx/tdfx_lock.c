@@ -34,8 +34,6 @@
  *
  */
 
-#include "dri_glide.h"
-
 #include "tdfx_context.h"
 #include "tdfx_lock.h"
 #include "tdfx_state.h"

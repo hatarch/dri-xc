@@ -36,7 +36,6 @@
  */
 
 #include <dlfcn.h>
-#include "dri_glide.h"
 #include "tdfx_context.h"
 #include "tdfx_dd.h"
 #include "tdfx_state.h"
