@@ -105,7 +105,7 @@ gammaDestroyBuffer(__DRIdrawablePrivate *driDrawPriv)
 
 
 static void 
-gammaSwapBuffers(__DRIdrawablePrivate *driDrawPriv)
+gammaSwapBuffers(Display *dpy, __DRIdrawablePrivate *driDrawPriv)
 {
     /*
     ** NOT_DONE: This assumes buffer is currently bound to a context.
