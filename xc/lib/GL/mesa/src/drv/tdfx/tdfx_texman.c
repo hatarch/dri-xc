@@ -822,7 +822,6 @@ tdfxTMMoveInTM_NoLock( tdfxContextPtr fxMesa, struct gl_texture_object *tObj,
     fxMesa->stats.texUpload++;
 
     ti->isInTM = GL_TRUE;
-    assert(ti->tm[0]);
 
     /*
     VerifyFreeList(fxMesa, 0);
