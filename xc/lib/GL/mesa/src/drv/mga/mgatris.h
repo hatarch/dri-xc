@@ -38,8 +38,7 @@ extern void mgaDDTrifuncInit( void );
 #define MGA_FLAT_BIT	    0x1
 #define MGA_OFFSET_BIT	    0x2	
 #define MGA_TWOSIDE_BIT	    0x4	
-#define MGA_NODRAW_BIT	    0x8
-#define MGA_FALLBACK_BIT    0x10
+#define MGA_FALLBACK_BIT    0x8
 
 static __inline void mga_draw_triangle( mgaContextPtr mmesa,
 				      mgaVertex *v0, 

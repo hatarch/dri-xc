@@ -190,7 +190,9 @@ static void mgaUpdateZMode(const GLcontext *ctx)
    if (ctx->Depth.Test) {
       switch(ctx->Depth.Func)  {
       case GL_NEVER:
-	 zmode = DC_zmode_nozcmp; break;
+         /* can't do this in h/w, we'll use a s/w fallback */
+	 zmode = DC_zmode_nozcmp;
+         break;
       case GL_ALWAYS:
 	 zmode = DC_zmode_nozcmp; break;
       case GL_LESS:
@@ -208,14 +210,16 @@ static void mgaUpdateZMode(const GLcontext *ctx)
       default:
 	 break;
       }
-   } else {
-      zmode |= DC_zmode_nozcmp;
-   }
 
-   if (ctx->Depth.Mask)
-      zmode |= DC_atype_zi;
-   else
-      zmode |= DC_atype_i;
+      if (ctx->Depth.Mask)
+         zmode |= DC_atype_zi;
+      else
+         zmode |= DC_atype_i;
+   }
+   else {
+      zmode |= DC_zmode_nozcmp;
+      zmode |= DC_atype_i;  /* don't write to zbuffer */
+   }
 
 #if defined(ACCEL_ROP)
    mmesa->setup.dwgctl &= DC_bop_MASK;
@@ -287,6 +291,10 @@ static void mgaDDDepthFunc(GLcontext *ctx, GLenum func)
 {
    FLUSH_BATCH( MGA_CONTEXT(ctx) );
    MGA_CONTEXT(ctx)->new_state |= MGA_NEW_DEPTH;
+   if (func == GL_NEVER && ctx->Depth.Test)
+      MGA_CONTEXT(ctx)->Fallback |= MGA_FALLBACK_DEPTH;
+   else
+      MGA_CONTEXT(ctx)->Fallback &= ~MGA_FALLBACK_DEPTH;
 }
 
 static void mgaDDDepthMask(GLcontext *ctx, GLboolean flag)
@@ -439,7 +447,10 @@ static void mgaUpdateAlphaMode(GLcontext *ctx)
 	    a |= AC_src_zero;
 	 break;
       case GL_SRC_ALPHA_SATURATE:
-	 a |= AC_src_src_alpha_sat;
+         if (ctx->Visual->AlphaBits > 0)
+            a |= AC_src_src_alpha_sat;
+         else
+            a |= AC_src_zero;
 	 break;
       default:		/* never happens */
 	 break;
@@ -827,6 +838,10 @@ static void mgaDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
    case GL_DEPTH_TEST:
       FLUSH_BATCH( mmesa );
       mmesa->new_state |= MGA_NEW_DEPTH;
+      if (ctx->Depth.Func == GL_NEVER && ctx->Depth.Test)
+         mmesa->Fallback |= MGA_FALLBACK_DEPTH;
+      else
+         mmesa->Fallback &= ~MGA_FALLBACK_DEPTH;
       break;
    case GL_SCISSOR_TEST:
       FLUSH_BATCH( mmesa );
@@ -971,11 +986,6 @@ void mgaDDUpdateHwState( GLcontext *ctx )
 	 mgaUpdateTextureState(ctx);
    }
 }
-
-
-
-
-
 
 
 void mgaDDReducedPrimitiveChange( GLcontext *ctx, GLenum prim )

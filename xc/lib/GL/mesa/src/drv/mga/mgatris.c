@@ -114,7 +114,6 @@ void mgaDDTrifuncInit()
 {
    int i;
 
-
    init();
    init_flat();
    init_offset();
@@ -123,14 +122,6 @@ void mgaDDTrifuncInit()
    init_twoside_flat();
    init_twoside_offset();
    init_twoside_offset_flat();
-
-   for (i = 0 ; i < 0x20 ; i++) 
-      if (i & MGA_NODRAW_BIT) {
-	 quad_tab[i] = mga_null_quad; 
-	 tri_tab[i] = mga_null_triangle; 
-	 line_tab[i] = mga_null_line;
-	 points_tab[i] = mga_null_points;
-      }
 }
 
 
@@ -140,7 +131,7 @@ void mgaDDTrifuncInit()
 #define LINE_FALLBACK (ALL_FALLBACK | DD_LINE_SMOOTH | DD_LINE_STIPPLE)
 #define TRI_FALLBACK (ALL_FALLBACK | DD_TRI_SMOOTH | DD_TRI_UNFILLED)
 #define ANY_FALLBACK (POINT_FALLBACK|LINE_FALLBACK|TRI_FALLBACK|DD_TRI_STIPPLE)
-#define ANY_RASTER_FLAGS (DD_FLATSHADE|DD_TRI_LIGHT_TWOSIDE|DD_TRI_OFFSET|DD_Z_NEVER)
+#define ANY_RASTER_FLAGS (DD_FLATSHADE|DD_TRI_LIGHT_TWOSIDE|DD_TRI_OFFSET)
 
 /* Setup the Point, Line, Triangle and Quad functions based on the
    current rendering state.  Wherever possible, use the hardware to
@@ -160,7 +151,6 @@ void mgaDDChooseRenderState(GLcontext *ctx)
 	if (flags & DD_FLATSHADE)               index |= MGA_FLAT_BIT;
 	if (flags & DD_TRI_LIGHT_TWOSIDE)       index |= MGA_TWOSIDE_BIT;
 	if (flags & DD_TRI_OFFSET)              index |= MGA_OFFSET_BIT; 
-	if (flags & DD_Z_NEVER)                 index |= MGA_NODRAW_BIT; 
     }
 	
     mmesa->PointsFunc = points_tab[index];
