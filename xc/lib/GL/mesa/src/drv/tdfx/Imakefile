@@ -13,8 +13,8 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 #endif
 
 #if BuildXF86DRI
-XCOMM DRI_DEFINES = GlxDefines -DFX_GLIDE3 -DDRIVERTS -DFX_USE_PARGB
- DRI_DEFINES = GlxDefines -DFX_GLIDE3 -DDRIVERTS 
+XCOMM DRI_DEFINES = GlxDefines -DFX_GLIDE3 -DFX_USE_PARGB
+ DRI_DEFINES = GlxDefines -DFX_GLIDE3
  DRI_INCLUDES = -I../../../../dri -I../../../../glx \
 		-I../../../dri \
 		-I$(TOP)/include -I$(TOP)/include/GL \

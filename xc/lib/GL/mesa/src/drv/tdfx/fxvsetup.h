@@ -78,35 +78,13 @@
 #define INCR_XY win += 4
 
 
-#ifdef FX_V2
-#  define DO_SETUP_XY 				\
-  v[XCOORD]=win[0];				\
-  v[YCOORD]=win[1];
-#else
-#ifdef DRIVERTS
+/* DRIVERTS: add window offset to window coords to get screen coords */
 #  define DO_SETUP_XY 				\
   v[XCOORD]=win[0]+fxMesa->x_offset;		\
   v[YCOORD]=win[1]+fxMesa->y_delta;
-#else
-#  if (defined(__linux__) && defined(__i386__)) || defined(macintosh)
-#    define DO_SETUP_XY {			\
-       GLfloat t1 = win[0] + snapper;	\
-       GLfloat t2 = win[1] + snapper;	\
-       v[XCOORD] = t1 - snapper;			\
-       v[YCOORD] = t2 - snapper;			\
-     }
-#  else
-#    define DO_SETUP_XY {				\
-        /* trunc (x,y) to multiple of 1/16 */		\
-        v[XCOORD]=((int)(win[0]*16.0f))*(1.0f/16.0f);	\
-        v[YCOORD]=((int)(win[1]*16.0f))*(1.0f/16.0f);	\
-     }
-#  endif
-#endif
-#endif
 
 
-#define DO_SETUP_W {				\
+#define DO_SETUP_W {			\
    v[OOWCOORD]=win[3];			\
 }
 
