@@ -175,6 +175,7 @@ static int dmxPopulatePanoramiX(ClientPtr client, Window window,
     WindowPtr            pWin;
     PanoramiXRes         *win;
     int                  i;
+    int                  count = 0;
     
     if (!(win = SecurityLookupIDByType(client, window, XRT_WINDOW,
                                        SecurityReadAccess)))
@@ -184,10 +185,11 @@ static int dmxPopulatePanoramiX(ClientPtr client, Window window,
         if (!(pWin = SecurityLookupWindow(win->info[i].id, client,
                                           SecurityReadAccess)))
             return -1;          /* BadWindow */
-        dmxGetWindowInformation(pWin, &screens[i], &windows[i],
-                                &pos[i], &vis[i]);
+        if (dmxGetWindowInformation(pWin, &screens[count], &windows[count],
+                                    &pos[count], &vis[count]))
+            ++count;            /* Only count existing windows */
     }
-    return PanoramiXNumScreens;
+    return count;
 }
 #endif
 

@@ -78,7 +78,7 @@ static void print_info(Display *display, Window window, int level, int child)
         Display              *backend;
 
         /* This could also be cached -- the information doesn't change. */
-        if (!DMXGetScreenInformation(display, i, &sinf)) {
+        if (!DMXGetScreenInformation(display, winf[i].screen, &sinf)) {
             printf("Could not get screen information for screen %d\n", i);
             exit(-2);
         }

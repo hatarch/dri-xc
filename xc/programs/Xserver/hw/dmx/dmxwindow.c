@@ -812,7 +812,7 @@ Bool dmxGetWindowInformation(WindowPtr pWindow, CARD32 *screen, CARD32 *window,
         vis->y      = 0;
         vis->height = 0;
         vis->width  = 0;
-        return False;
+        return pWinPriv->window ? True : False;
     }
 
                                 /* Compute display-relative coordinates */
