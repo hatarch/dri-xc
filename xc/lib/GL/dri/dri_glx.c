@@ -54,8 +54,8 @@ typedef void *(*CreateScreenFunc)(Display *dpy, int scrn, __DRIscreen *psc,
 
 #ifdef BUILT_IN_DRI_DRIVER
 
-extern void *driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
-                             int numConfigs, __GLXvisualConfig *config);
+extern void *__driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
+                               int numConfigs, __GLXvisualConfig *config);
 
 
 #else /* BUILT_IN_DRI_DRIVER */
@@ -95,10 +95,10 @@ static void *DummyCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
  * Initialize two arrays:  an array of createScreen function pointers
  * and an array of dlopen library handles.  Arrays are indexed by
  * screen number.
- * We use the DRI in order to find the driCreateScreen function
+ * We use the DRI in order to find the __driCreateScreen function
  * exported by each screen on a display.
  *
- * Also, this function calls the driver's _register_gl_extensions()
+ * Also, this function calls the driver's __driRegisterExtensions()
  * function in order to let the driver hook new extension functions
  * into the libGL dispatcher.
  */
@@ -141,7 +141,7 @@ static void Find_CreateScreenFuncs(Display *dpy,
 
         /*
          * dlopen the driver module and save the pointer to its
-         * driCreateScreen function.
+         * __driCreateScreen function.
          */
         {
             char realDriverName[100];
@@ -150,8 +150,8 @@ static void Find_CreateScreenFuncs(Display *dpy,
             char *libDir = NULL;
 
             if (geteuid() == getuid()) {
-                /* don't allow setuid apps to use DRI_MODULES_DIR */
-                libDir = getenv("DRI_MODULES_DIR");
+                /* don't allow setuid apps to use LIBGL_DRIVERS_DIR */
+                libDir = getenv("LIBGL_DRIVERS_DIR");
             }
             if (!libDir)
                 libDir = DEFAULT_DRIVER_DIR;
@@ -166,7 +166,7 @@ static void Find_CreateScreenFuncs(Display *dpy,
                 continue;
             }
 
-            createScreenFunc = (CreateScreenFunc) dlsym(handle, "driCreateScreen");
+            createScreenFunc = (CreateScreenFunc) dlsym(handle, "__driCreateScreen");
             if (createScreenFunc) {
                 /* success! */
                 createFuncs[scrn] = createScreenFunc;
@@ -179,13 +179,13 @@ static void Find_CreateScreenFuncs(Display *dpy,
                 dlclose(handle);
             }
 
-            /* Find the driver's _register_gl_extensions() function and
+            /* Find the driver's __driRegisterExtensions() function and
              * call it if present.  This will let the driver tell libGL.so
              * about any extension functions it wants to export.
              */
             {
                typedef void *(*RegisterExtFunc)(void);
-               RegisterExtFunc registerExtFunc = (RegisterExtFunc) dlsym(handle, "_register_gl_extensions");
+               RegisterExtFunc registerExtFunc = (RegisterExtFunc) dlsym(handle, "__driRegisterExtensions");
                if (registerExtFunc) {
                   (*registerExtFunc)();
                }
@@ -254,11 +254,11 @@ void *driCreateDisplay(Display *dpy, __DRIdisplay *pdisp)
     }
 
 #ifdef BUILT_IN_DRI_DRIVER
-    /* we'll statically bind to the driCreateScreen function */
+    /* we'll statically bind to the __driCreateScreen function */
     {
        int i;
        for (i = 0; i < numScreens; i++) {
-          pdisp->createScreen[i] = driCreateScreen;
+          pdisp->createScreen[i] = __driCreateScreen;
           pdpyp->libraryHandles[i] = NULL;
        }
     }
