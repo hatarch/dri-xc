@@ -1067,7 +1067,8 @@ void r200VtxfmtInit( GLcontext *ctx )
    make_empty_list( &rmesa->vb.dfn_cache.MultiTexCoord1fARB );
    make_empty_list( &rmesa->vb.dfn_cache.MultiTexCoord1fvARB );
 
-   r200InitCodegen( &rmesa->vb.codegen );
+   r200InitCodegen( &rmesa->vb.codegen,
+		    driQueryOptionb(&rmesa->optionCache, "use_codegen") );
 }
 
 static void free_funcs( struct dynfn *l )

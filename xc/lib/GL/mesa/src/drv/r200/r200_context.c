@@ -70,6 +70,28 @@ int R200_DEBUG = (0);
 #endif
 
 
+/* R200 configuration
+ */
+#include "xmlpool.h"
+
+const char __driConfigOptions[] =
+DRI_CONF_BEGIN
+    DRI_CONF_SECTION_DEBUG
+        DRI_CONF_PERFORMANCE_BOXES(false)
+        DRI_CONF_NO_RAST(false)
+    DRI_CONF_SECTION_END
+    DRI_CONF_SECTION_PERFORMANCE
+        DRI_CONF_USE_TCL(true)
+        DRI_CONF_USE_VTXFMT(true)
+        DRI_CONF_USE_CODEGEN(true)
+        DRI_CONF_USE_IRQS(true)
+        DRI_CONF_USE_USLEEPS(true)
+        DRI_CONF_SYNC_REFRESH(false)
+        DRI_CONF_THROTTLE_REFRESH(false)
+    DRI_CONF_SECTION_END
+DRI_CONF_END;
+const GLuint __driNConfigOptions = 9;
+
 
 /* Return the width and height of the given buffer.
  */
@@ -273,6 +295,10 @@ GLboolean r200CreateContext( const __GLcontextModes *glVisual,
    rmesa->dri.fd = sPriv->fd;
    rmesa->dri.drmMinor = sPriv->drmMinor;
 
+   /* Parse configuration files */
+   driParseConfigFiles (&rmesa->optionCache, &screen->optionCache,
+			screen->driScreen->myNum, "r200");
+
    rmesa->r200Screen = screen;
    rmesa->sarea = (RADEONSAREAPrivPtr)((GLubyte *)sPriv->pSAREA +
 				       screen->sarea_priv_offset);
@@ -385,21 +411,21 @@ GLboolean r200CreateContext( const __GLcontextModes *glVisual,
    rmesa->iw.irq_seq = -1;
    rmesa->irqsEmitted = 0;
    rmesa->do_irqs = (rmesa->dri.drmMinor >= 6 && 
-		     !getenv("R200_NO_IRQS") &&
+		     driQueryOptionb (&rmesa->optionCache, "use_irqs") &&
 		     rmesa->r200Screen->irq);
 
    if (!rmesa->do_irqs)
       fprintf(stderr, 
 	      "IRQ's not enabled, falling back to busy waits: %d %d %d\n",
 	      rmesa->dri.drmMinor,
-	      !!getenv("R200_NO_IRQS"),
+	      driQueryOptionb (&rmesa->optionCache, "use_irqs"),
 	      rmesa->r200Screen->irq);
 
 
-   rmesa->do_usleeps = !getenv("R200_NO_USLEEPS");
+   rmesa->do_usleeps = driQueryOptionb (&rmesa->optionCache, "use_usleeps");
 
    rmesa->vblank_flags = (rmesa->do_irqs)
-       ? driGetDefaultVBlankFlags() : VBLANK_FLAG_NO_IRQ;
+       ? driGetDefaultVBlankFlags(&rmesa->optionCache) : VBLANK_FLAG_NO_IRQ;
 
    rmesa->prefer_agp_client_texturing = 
       (getenv("R200_AGP_CLIENT_TEXTURES") != 0);
@@ -419,16 +445,16 @@ GLboolean r200CreateContext( const __GLcontextModes *glVisual,
 				      debug_control );
 #endif
 
-   if (getenv("R200_NO_RAST")) {
+   if (driQueryOptionb(&rmesa->optionCache, "no_rast")) {
       fprintf(stderr, "disabling 3D acceleration\n");
       FALLBACK(rmesa, R200_FALLBACK_DISABLE, 1); 
    }
-   else if (getenv("R200_NO_TCL")) {
+   else if (!driQueryOptionb(&rmesa->optionCache, "use_tcl")) {
       fprintf(stderr, "disabling TCL support\n");
       TCL_FALLBACK(rmesa->glCtx, R200_TCL_FALLBACK_TCL_DISABLE, 1); 
    }
    else {
-      if (!getenv("R200_NO_VTXFMT")) {
+      if (driQueryOptionb(&rmesa->optionCache, "use_vtxfmt")) {
 	 r200VtxfmtInit( ctx );
       }
       _tnl_need_dlist_norm_lengths( ctx, GL_FALSE );
@@ -499,6 +525,9 @@ void r200DestroyContext( __DRIcontextPrivate *driContextPriv )
 	    rmesa->texture_heaps[ i ] = NULL;
          }
       }
+
+      /* free the option cache */
+      driDestroyOptionCache (&rmesa->optionCache);
 
       FREE( rmesa );
    }
