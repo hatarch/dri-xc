@@ -67,6 +67,7 @@
 #define DRM_R128_FULLSCREEN     0x10
 #define DRM_R128_CLEAR2         0x11
 #define DRM_R128_GETPARAM       0x12
+#define DRM_R128_FLIP           0x13
 
 #define DRM_R128_FRONT_BUFFER	0x1
 #define DRM_R128_BACK_BUFFER	0x2

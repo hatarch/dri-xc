@@ -26,7 +26,7 @@
  *
  * Author: Paulo César Pereira de Andrade <pcpa@conectiva.com.br>
  *
- * $XFree86: xc/programs/Xserver/hw/xfree86/xf86cfg/mouse-cfg.c,v 1.10 2003/02/15 05:37:58 paulo Exp $
+ * $XFree86: xc/programs/Xserver/hw/xfree86/xf86cfg/mouse-cfg.c,v 1.11 2003/06/10 17:03:55 dawes Exp $
  */
 
 #include "xf86config.h"
@@ -55,6 +55,9 @@ static struct MouseProtocol {
     char *name;
     int type;
 } protocols[] = {
+#ifdef __UNIXOS2__
+    {"OS2Mouse",		MTYPE_AUTOMOUSE},
+#endif
 #ifdef SCO
     {"OsMouse",			MTYPE_AUTOMOUSE},
 #endif

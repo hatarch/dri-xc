@@ -1,9 +1,25 @@
-.\" $XFree86: xc/programs/Xserver/hw/xfree86/XF86Config.man,v 1.14 2003/02/26 18:59:49 dawes Exp $
+.\" $XFree86: xc/programs/Xserver/hw/xfree86/XF86Config.man,v 1.19 2003/08/25 18:30:15 dawes Exp $
 .\" shorthand for double quote that works everywhere.
 .ds q \N'34'
 .TH XF86Config __filemansuffix__ __vendorversion__
 .SH NAME
 XF86Config - Configuration File for XFree86
+.SH INTRODUCTION
+.I XFree86(1)
+supports several mechanisms for supplying/obtaining configuration and
+run-time parameters: command line options, environment variables, the
+XF86Config configuration file, auto-detection, and fallback defaults.
+When the same information is supplied in more than one way, the highest
+precedence mechanism is used.  The list of mechanisms is ordered from
+highest precedence to lowest.  Note that not all parameters can be
+supplied via all methods.  The available command line options and
+environment variables (and some defaults) are described in the
+.I Xserver(1)
+and
+.I XFree86(1)
+manual pages.  Most configuration file parameters, with their defaults,
+are described below.  Driver and module specific configuration parameters
+are described in the relevant driver or module manual page.
 .SH DESCRIPTION
 .I XFree86
 uses a configuration file called
@@ -259,6 +275,10 @@ and
 .IR XFree86(1) ).
 The command line settings override the values specified in the config
 file.
+The
+.B Files
+section is optional, as are all of the entries that may appear in it.
+.PP
 The entries that can appear in this section are:
 .TP 7
 .BI "FontPath \*q" path \*q
@@ -367,7 +387,9 @@ X server options.  All of the entries in this section are
 .BR Options ,
 although for compatibility purposes some of the old style entries are
 still recognised.  Those old style entries are not documented here, and
-using them is discouraged.
+using them is discouraged.  The
+.B ServerFlags
+section is optional, as are the entries that may be specified in it.
 .PP
 .B Options
 specified in this section (with the exception of the
@@ -402,7 +424,7 @@ This disallows the use of the
 sequence (where
 .RI F n
 refers to one of the numbered function keys).  That sequence is normally
-used to switch to another \(oqvirtual terminal\)cq on operating systems
+used to switch to another \*qvirtual terminal\*q on operating systems
 that have this feature.  When this option is enabled, that key sequence has
 no special meaning and is passed to clients.  Default: off.
 .TP 7
@@ -596,6 +618,9 @@ This section is ignored when the X server is built in static form.
 The types of modules normally loaded in this section are X server
 extension modules, and font rasteriser modules.  Most other module types
 are loaded automatically when they are needed via other mechanisms.
+The
+.B Module
+section is optional, as are all of the entries that may be specified in it.
 .PP
 Entries in this section may be in two forms.   The first and most commonly
 used form is an entry that uses the
@@ -662,7 +687,9 @@ available.
 The config file may have multiple
 .B InputDevice
 sections.  There will normally be at least two: one for the core (primary)
-keyboard, and one of the core pointer.
+keyboard, and one of the core pointer.  If either of these two is missing,
+a default configuration for the missing ones will be used.  Currently these
+may not work as expected on all platforms.
 .PP
 .B InputDevice
 sections have the following format:
@@ -677,6 +704,14 @@ sections have the following format:
 .B  "EndSection"
 .fi
 .RE
+.PP
+The
+.B Identifier
+and
+.B Driver
+entries are required in all
+.B InputDevice
+sections.  All other entries are optional.
 .PP
 The
 .B Identifier
@@ -761,6 +796,14 @@ sections have the following format:
 .B  "EndSection"
 .fi
 .RE
+.PP
+The
+.B Identifier
+and
+.B Driver
+entries are required in all
+.B Device
+sections.  All other entries are optional.
 .PP
 The
 .B Identifier
@@ -925,7 +968,8 @@ Nobody wants to say how this works.  Maybe nobody knows ...
 .SH MONITOR SECTION
 The config file may have multiple
 .B Monitor
-sections.  There must be at least one, for the monitor being used.
+sections.  There should normally be at least one, for the monitor being used,
+but a default configuration will be created when one isn't specified.
 .PP
 .B Monitor
 sections have the following format:
@@ -939,6 +983,12 @@ sections have the following format:
 .B  "EndSection"
 .fi
 .RE
+.PP
+The only mandatory entry in a
+.B Monitor
+section is the
+.B Identifier
+entry.
 .PP
 The
 .B Identifier
@@ -1230,6 +1280,12 @@ sections have the following format:
 .PP
 The
 .B Identifier
+and
+.B Device
+entries are mandatory.  All others are optional.
+.PP
+The
+.B Identifier
 entry specifies the unique name for this screen.  The
 .B Screen
 section provides information specific to the whole screen, including
@@ -1242,7 +1298,7 @@ The entries available
 for this section are:
 .TP 7
 .BI "Device  \*q" device-id \*q
-This specifies the
+This mandatory entry specifies the
 .B Device
 section to be used for this screen.  This is what ties a specific
 graphics card to a screen.  The
@@ -1255,6 +1311,10 @@ section in the config file.
 .TP 7
 .BI "Monitor  \*q" monitor-id \*q
 specifies which monitor description is to be used for this screen.
+If a
+.B Monitor
+name is not specified, a default configuration is used.  Currently the default
+configuration may not function as expected on all platforms.
 .TP 7
 .BI "VideoAdaptor  \*q" xv-id \*q
 specifies an optional Xv video adaptor description to be used with this
@@ -1369,7 +1429,7 @@ Disables accelerated solid line draws between two arbitrary points.
 .PP
 Each
 .B Screen
-section must contain one or more
+section may optionally contain one or more
 .B Display
 subsections.  Those subsections provide depth/fbbpp specific configuration
 information, and the one chosen depends on the depth and/or fbbpp that
@@ -1382,11 +1442,16 @@ Each
 .B Screen
 section may have multiple
 .B Display
-subsections.  There must be at least one, which matches the depth
-and/or fbbpp values that are being used for the screen.  The "active"
+subsections.  
+The "active"
 .B Display
 subsection is the first that matches the depth and/or fbbpp values being
-used.
+used, or failing that, the first that has neither a depth or fbbpp value
+specified.  The
+.B Display
+subsections are optional.  When there isn't one that matches the depth
+and/or fbbpp values being used, all the parameters that can be specified
+here fall back to their defaults.
 .PP
 .B Display
 subsections have the following format:
@@ -1405,10 +1470,12 @@ subsections have the following format:
 .BI "Depth  " depth
 This entry specifies what colour depth the
 .B Display
-subsection is to be used for.  This entry is usually mandatory,
-but it may be omitted in some cases providing an
+subsection is to be used for.  This entry is usually specified,
+but it may be omitted to create a match-all
+.B Display
+subsection or when wishing to match only against the
 .B FbBpp
-entry is present.  The range of
+parameter.  The range of
 .I depth
 values that are allowed depends on the driver.  Most driver support
 8, 15, 16 and 24.  Some also support 1 and/or 4, and some may support
@@ -1458,8 +1525,7 @@ given, then the initial display will be centered in the virtual display
 area.
 .TP 7
 .BI "Modes  \*q" mode-name \*q " ..."
-This entry is highly desirable for most drivers, and it specifies the list
-of video modes to use.  Each
+This optional entry specifies the list of video modes to use.  Each
 .I mode-name
 specified must be in double quotes.  They must correspond to those
 specified or referenced in the appropriate
@@ -1472,10 +1538,13 @@ into a circular list.  It is possible to switch to the next mode with
 .B Ctrl+Alt+Keypad-Plus
 and to the previous mode with
 .BR Ctrl+Alt+Keypad-Minus .
-When this entry is omitted, the largest valid mode referenced by the
+When this entry is omitted, the valid modes referenced by the
 appropriate
 .B Monitor
-section will be used.
+section will be used.  If the
+.B Monitor
+section contains no modes, then the selection will be taken from
+the built-in VESA standard modes.
 .TP 7
 .BI "Visual  \*q" visual-name \*q
 This optional entry sets the default root visual type.  This may also
@@ -1585,6 +1654,14 @@ sections have the following format:
 .fi
 .RE
 .PP
+Each
+.B ServerLayout
+section must have an
+.B Identifier
+entry and at least one
+.B Screen
+entry.
+.PP
 The
 .B Identifier
 entry specifies the unique name for this server layout.  The
@@ -1628,7 +1705,7 @@ The
 keyword is optional.  Some older versions of XFree86 (4.2 and earlier) don't
 recognise the
 .B Absolute
-keyword, so it's safest to just specificy the coorindates without it.
+keyword, so it's safest to just specify the coordinates without it.
 .TP 4
 .BI "RightOf   \*q" screen-id \*q
 .TP 4
@@ -1650,9 +1727,11 @@ relative to the origin of another screen.
 .RE
 .TP 7
 .BI "InputDevice  \*q" idev-id "\*q \*q" option \*q " ..."
-One of these entries must be given for each input device being used in
+One of these entries should be given for each input device being used in
 a session.  Normally at least two are required, one each for the core
-pointer and keyboard devices.  The
+pointer and keyboard devices.  If either of those is missing, default
+core pointer and core keyboard configurations are used.  Currently these
+may not work as expected on all platforms.  The
 .I idev-id
 field is mandatory, and specifies the name of the
 .B InputDevice

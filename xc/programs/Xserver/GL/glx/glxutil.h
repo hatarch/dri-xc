@@ -46,8 +46,8 @@ extern void *__glXRealloc(void *addr, size_t newSize);
 extern void __glXFree(void *ptr);
 
 /* relate contexts with drawables */
-extern void __glXAssociateContext(__GLXcontext *glxc, __GLXdrawablePrivate *glxPriv);
-extern void __glXDeassociateContext(__GLXcontext *glxc, __GLXdrawablePrivate *glxPriv);
+extern void __glXAssociateContext(__GLXcontext *glxc);
+extern void __glXDeassociateContext(__GLXcontext *glxc);
 
 /* drawable operation */
 extern void __glXGetDrawableSize(__GLdrawablePrivate *glPriv, 

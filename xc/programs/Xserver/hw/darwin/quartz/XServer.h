@@ -29,7 +29,7 @@
  * sale, use or other dealings in this Software without prior written
  * authorization.
  */
-/* $XFree86: xc/programs/Xserver/hw/darwin/quartz/XServer.h,v 1.8 2003/01/23 00:34:26 torrey Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/darwin/quartz/XServer.h,v 1.11 2003/08/19 19:21:13 torrey Exp $ */
 
 #define BOOL xBOOL
 #include "Xproto.h"
@@ -44,8 +44,8 @@
     BOOL serverVisible;
     BOOL rootlessMenuBarVisible;
     BOOL queueShowServer;
+    BOOL quitWithoutQuery;
     UInt32 mouseState;
-    Class windowClass;
 
     // server event queue
     BOOL sendServerEvents;
@@ -59,6 +59,12 @@
     IBOutlet NSWindow *helpWindow;
     IBOutlet NSButton *startupHelpButton;
     IBOutlet NSPanel *switchWindow;
+
+    // Menu elements setable by Apple-WM extension
+    IBOutlet NSMenu *windowMenu;
+    IBOutlet NSMenuItem *windowSeparator;
+    IBOutlet NSMenu *dockMenu;
+    int checkedWindowItem;
 }
 
 - (id)init;
@@ -82,6 +88,9 @@
 - (void)sendXEvent:(xEvent *)xe;
 - (void)sendShowHide:(BOOL)show;
 - (void)clientProcessDone:(int)clientStatus;
+- (void)itemSelected:sender;
+- (void)setX11WindowList:(NSArray *)list;
+- (void)setX11WindowCheck:(NSNumber *)nn;
 
 // Aqua interface actions
 - (IBAction)startFullScreen:(id)sender;
@@ -109,4 +118,3 @@ enum {
     server_Quitting,
     server_Done
 };
-

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3virge/s3v_driver.c,v 1.86 2003/02/04 02:20:50 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3virge/s3v_driver.c,v 1.90 2003/08/23 16:09:19 dawes Exp $ */
 
 /*
 Copyright (C) 1994-1999 The XFree86 Project, Inc.  All Rights Reserved.
@@ -55,6 +55,10 @@ in this Software without prior written authorization from the XFree86 Project.
 #include "globals.h"
 #define DPMS_SERVER
 #include "extensions/dpms.h"
+
+#ifndef USE_INT10
+#define USE_INT10 0
+#endif
 
 /*
  * Internals
@@ -283,7 +287,6 @@ static const char *xaaSymbols[] = {
     "XAACopyROP_PM",
     "XAADestroyInfoRec",
     "XAACreateInfoRec",
-    "XAAFillSolidRects",
     "XAAHelpPatternROP",
     "XAAHelpSolidROP",
     "XAAInit",
@@ -331,12 +334,15 @@ static const char *fbSymbols[] = {
   NULL
 };
 
+#if USE_INT10
 static const char *int10Symbols[] = {
     "xf86InitInt10",
     "xf86FreeInt10",
     NULL
 };
+#endif
 
+#ifdef XFree86LOADER
 static const char *cfbSymbols[] = {
     "cfbScreenInit",
     "cfb16ScreenInit",
@@ -349,8 +355,6 @@ static const char *cfbSymbols[] = {
     "cfb32BresS",
     NULL
 };
-
-#ifdef XFree86LOADER
 
 static MODULESETUPPROTO(s3virgeSetup);
 
@@ -396,7 +400,10 @@ s3virgeSetup(pointer module, pointer opts, int *errmaj, int *errmin)
 	 */
 	LoaderRefSymLists(vgahwSymbols, cfbSymbols, xaaSymbols,
 			  ramdacSymbols, ddcSymbols, i2cSymbols,
-			  int10Symbols, vbeSymbols, shadowSymbols, 
+#if USE_INT10
+			  int10Symbols,
+#endif
+			  vbeSymbols, shadowSymbols, 
 			  fbSymbols, NULL);
 			  
 	/*
@@ -619,10 +626,9 @@ S3VPreInit(ScrnInfoPtr pScrn, int flags)
 
     /*
      * The first thing we should figure out is the depth, bpp, etc.
-     * Our default depth is 8, so pass it to the helper function.
      * We support both 24bpp and 32bpp layouts, so indicate that.
      */
-    if (!xf86SetDepthBpp(pScrn, 8, 8, 8, Support24bppFb | Support32bppFb |
+    if (!xf86SetDepthBpp(pScrn, 0, 0, 0, Support24bppFb | Support32bppFb |
 				SupportConvert32to24 | PreferConvert32to24)) {
 	return FALSE;
     } else {
@@ -907,7 +913,7 @@ S3VPreInit(ScrnInfoPtr pScrn, int flags)
 	return FALSE;
     }
 
-#if 0
+#if USE_INT10
     if (xf86LoadSubModule(pScrn, "int10")) {
  	xf86Int10InfoPtr pInt;
  	xf86LoaderReqSymLists(int10Symbols, NULL);
@@ -1781,8 +1787,8 @@ S3VSave (ScrnInfoPtr pScrn)
       VGAOUT8(vgaCRIndex, 0x93);
       save->CR93 = VGAIN8(vgaCRReg);
    }
-   if (ps3v->Chipset == S3_ViRGE_DXGX || S3_ViRGE_GX2_SERIES(ps3v->Chipset) || 
-       S3_ViRGE_MX_SERIES(ps3v->Chipset)) {
+   if (ps3v->Chipset == S3_ViRGE_DXGX || S3_ViRGE_GX2_SERIES(ps3v->Chipset) ||
+       S3_ViRGE_MX_SERIES(ps3v->Chipset) || S3_TRIO_3D_SERIES(ps3v->Chipset)) {
       VGAOUT8(vgaCRIndex, 0x90);
       save->CR90 = VGAIN8(vgaCRReg);
       VGAOUT8(vgaCRIndex, 0x91);
@@ -2109,7 +2115,7 @@ S3VWriteMode (ScrnInfoPtr pScrn, vgaRegPtr vgaSavePtr, S3VRegPtr restore)
       VGAOUT8(vgaCRReg, restore->CR93);
    }
    if (ps3v->Chipset == S3_ViRGE_DXGX || S3_ViRGE_GX2_SERIES(ps3v->Chipset) ||
-       S3_ViRGE_MX_SERIES(ps3v->Chipset)) {
+       S3_ViRGE_MX_SERIES(ps3v->Chipset) || S3_TRIO_3D_SERIES(ps3v->Chipset)) {
       VGAOUT8(vgaCRIndex, 0x90);
       VGAOUT8(vgaCRReg, restore->CR90);
       VGAOUT8(vgaCRIndex, 0x91);
@@ -2267,7 +2273,6 @@ S3VWriteMode (ScrnInfoPtr pScrn, vgaRegPtr vgaSavePtr, S3VRegPtr restore)
      VGAOUT8(vgaCRReg, restore->CR3A);
    else
      VGAOUT8(vgaCRReg, cr3a);
-
 
    if (xf86GetVerbosity() > 1) {
       xf86DrvMsgVerb(pScrn->scrnIndex, X_INFO, VERBLEV, 
@@ -2661,19 +2666,7 @@ S3VScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
   if(xf86DPMSInit(pScreen, S3VDisplayPowerManagementSet, 0) == FALSE)
     xf86DrvMsg(pScrn->scrnIndex, X_ERROR, "DPMS initialization failed!\n");
   
-#ifndef XvExtension
-    {
-	XF86VideoAdaptorPtr *ptr;
-	int n;
-
-	n = xf86XVListGenericAdaptors(pScrn,&ptr);
-	if (n) {
-	    xf86XVScreenInit(pScreen, ptr, n);
-	}
-    }
-#else
-    S3VInitVideo(pScreen);
-#endif
+  S3VInitVideo(pScreen);
  
     /* Report any unused options (only for the first generation) */
   if (serverGeneration == 1) {

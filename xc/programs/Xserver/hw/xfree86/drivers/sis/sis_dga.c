@@ -1,7 +1,9 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis_dga.c,v 1.5 2003/01/29 15:42:17 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis_dga.c,v 1.9 2003/06/26 22:35:18 twini Exp $ */
 /*
+ * SiS DGA handling
+ *
  * Copyright 2000 by Alan Hourihane, Sychdyn, North Wales, UK.
- * Copyright 2002 by Thomas Winischhofer, Vienna, Austria
+ * Copyright 2002, 2003 by Thomas Winischhofer, Vienna, Austria
  *
  * Portions from radeon_dga.c which is
  *          Copyright 2000 ATI Technologies Inc., Markham, Ontario, and
@@ -206,8 +208,8 @@ SISDGAInit(ScreenPtr pScreen)
 
    /* 8 */
 #ifdef SISDUALHEAD
-   /* TW: We don't ever use 8bpp modes in dual head mode,
-          so don't offer them to DGA either
+   /* We don't ever use 8bpp modes in dual head mode,
+    * so don't offer them to DGA either
     */
    if(!pSiS->DualHeadMode) {
 #endif

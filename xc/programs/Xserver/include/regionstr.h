@@ -45,10 +45,12 @@ ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS
 SOFTWARE.
 
 ******************************************************************/
-/* $XFree86: xc/programs/Xserver/include/regionstr.h,v 1.7 2001/12/14 19:59:56 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/include/regionstr.h,v 1.10 2003/07/16 01:38:52 dawes Exp $ */
 
 #ifndef REGIONSTRUCT_H
 #define REGIONSTRUCT_H
+
+typedef struct _Region RegionRec, *RegionPtr;
 
 #include "miscstruct.h"
 
@@ -70,10 +72,10 @@ typedef struct _RegData {
 /*  BoxRec	rects[size];   in memory but not explicitly declared */
 } RegDataRec, *RegDataPtr;
 
-typedef struct _Region {
+struct _Region {
     BoxRec 	extents;
     RegDataPtr	data;
-} RegionRec, *RegionPtr;
+};
 
 extern BoxRec miEmptyBox;
 extern RegDataRec miEmptyData;
@@ -135,6 +137,9 @@ extern RegDataRec miBrokenData;
 
 #define REGION_NOTEMPTY(_pScreen, _pReg) \
     (*(_pScreen)->RegionNotEmpty)(_pReg)
+
+#define REGION_EQUAL(_pScreen, _pReg1, _pReg2) \
+    (*(_pScreen)->RegionEqual)(_pReg1, _pReg2)
 
 #define REGION_BROKEN(_pScreen, _pReg) \
     (*(_pScreen)->RegionBroken)(_pReg)
@@ -203,6 +208,9 @@ extern RegDataRec miBrokenData;
 
 #define RECTS_TO_REGION(_pScreen, nrects, prect, ctype) \
     miRectsToRegion(nrects, prect, ctype)
+
+#define REGION_EQUAL(_pScreen, _pReg1, _pReg2) \
+    miRegionEqual(_pReg1, _pReg2)
 
 #define REGION_BREAK(_pScreen, _pReg) \
     miRegionBreak(_pReg)
@@ -292,146 +300,90 @@ extern RegDataRec miBrokenData;
 /* moved from mi.h */
 
 extern RegionPtr miRegionCreate(
-#if NeedFunctionPrototypes
     BoxPtr /*rect*/,
-    int /*size*/
-#endif
-);
+    int /*size*/);
 
 extern void miRegionInit(
-#if NeedFunctionPrototypes
     RegionPtr /*pReg*/,
     BoxPtr /*rect*/,
-    int /*size*/
-#endif
-);
+    int /*size*/);
 
 extern void miRegionDestroy(
-#if NeedFunctionPrototypes
-    RegionPtr /*pReg*/
-#endif
-);
+    RegionPtr /*pReg*/);
 
 extern void miRegionUninit(
-#if NeedFunctionPrototypes
-    RegionPtr /*pReg*/
-#endif
-);
+    RegionPtr /*pReg*/);
 
 extern Bool miRegionCopy(
-#if NeedFunctionPrototypes
     RegionPtr /*dst*/,
-    RegionPtr /*src*/
-#endif
-);
+    RegionPtr /*src*/);
 
 extern Bool miIntersect(
-#if NeedFunctionPrototypes
     RegionPtr /*newReg*/,
     RegionPtr /*reg1*/,
-    RegionPtr /*reg2*/
-#endif
-);
+    RegionPtr /*reg2*/);
 
 extern Bool miUnion(
-#if NeedFunctionPrototypes
     RegionPtr /*newReg*/,
     RegionPtr /*reg1*/,
-    RegionPtr /*reg2*/
-#endif
-);
+    RegionPtr /*reg2*/);
 
 extern Bool miRegionAppend(
-#if NeedFunctionPrototypes
     RegionPtr /*dstrgn*/,
-    RegionPtr /*rgn*/
-#endif
-);
+    RegionPtr /*rgn*/);
 
 extern Bool miRegionValidate(
-#if NeedFunctionPrototypes
     RegionPtr /*badreg*/,
-    Bool * /*pOverlap*/
-#endif
-);
+    Bool * /*pOverlap*/);
 
 extern RegionPtr miRectsToRegion(
-#if NeedFunctionPrototypes
     int /*nrects*/,
     xRectanglePtr /*prect*/,
-    int /*ctype*/
-#endif
-);
+    int /*ctype*/);
 
 extern Bool miSubtract(
-#if NeedFunctionPrototypes
     RegionPtr /*regD*/,
     RegionPtr /*regM*/,
-    RegionPtr /*regS*/
-#endif
-);
+    RegionPtr /*regS*/);
 
 extern Bool miInverse(
-#if NeedFunctionPrototypes
     RegionPtr /*newReg*/,
     RegionPtr /*reg1*/,
-    BoxPtr /*invRect*/
-#endif
-);
+    BoxPtr /*invRect*/);
 
 extern int miRectIn(
-#if NeedFunctionPrototypes
     RegionPtr /*region*/,
-    BoxPtr /*prect*/
-#endif
-);
+    BoxPtr /*prect*/);
 
 extern void miTranslateRegion(
-#if NeedFunctionPrototypes
     RegionPtr /*pReg*/,
     int /*x*/,
-    int /*y*/
-#endif
-);
+    int /*y*/);
 
 extern void miRegionReset(
-#if NeedFunctionPrototypes
     RegionPtr /*pReg*/,
-    BoxPtr /*pBox*/
-#endif
-);
+    BoxPtr /*pBox*/);
 
 extern Bool miRegionBreak(
-#if NeedFunctionPrototypes
-    RegionPtr /*pReg*/
-#endif
-);
+    RegionPtr /*pReg*/);
 
 extern Bool miPointInRegion(
-#if NeedFunctionPrototypes
     RegionPtr /*pReg*/,
     int /*x*/,
     int /*y*/,
-    BoxPtr /*box*/
-#endif
-);
+    BoxPtr /*box*/);
+
+extern Bool miRegionEqual(
+    RegionPtr /*pReg1*/,
+    RegionPtr /*pReg2*/);
 
 extern Bool miRegionNotEmpty(
-#if NeedFunctionPrototypes
-    RegionPtr /*pReg*/
-#endif
-);
+    RegionPtr /*pReg*/);
 
 extern void miRegionEmpty(
-#if NeedFunctionPrototypes
-    RegionPtr /*pReg*/
-#endif
-);
+    RegionPtr /*pReg*/);
 
 extern BoxPtr miRegionExtents(
-#if NeedFunctionPrototypes
-    RegionPtr /*pReg*/
-#endif
-);
+    RegionPtr /*pReg*/);
 
 #endif /* REGIONSTRUCT_H */

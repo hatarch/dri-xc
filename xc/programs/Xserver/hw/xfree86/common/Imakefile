@@ -4,7 +4,7 @@ XCOMM $XConsortium: Imakefile /main/34 1996/10/27 11:05:08 kaleb $
 
 
 
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/common/Imakefile,v 3.148 2003/02/17 17:06:41 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/common/Imakefile,v 3.152 2003/08/24 19:58:02 dawes Exp $
 
 
 
@@ -116,6 +116,7 @@ SRCS =	\
 	xf86xvmc.c \
 	xf86cmap.c\
 	xf86PM.c \
+	xf86Versions.c \
 	$(DEBUGSRC) \
 	$(KBD).c \
 	$(SBUSSRC) \
@@ -153,6 +154,7 @@ OBJS = \
 	xf86xvmc.o \
 	xf86cmap.o\
 	xf86PM.o \
+	xf86Versions.o \
 	$(DEBUGOBJ) \
 	$(SBUSOBJ) \
 	$(XF86_XINPUT_OBJ) \
@@ -186,9 +188,6 @@ CUSTOMVERSION = XFree86CustomVersion
 #if defined(BuilderString)
   BUILDERSTRING = BuilderString
   BUILDERMSG = -DBUILDERSTRING='$(BUILDERSTRING)'
-#endif
-#if defined(BuildDate)
-    BUILD_DATE = BuildDate
 #endif
        XORGREL = XOrgReleaseString
    XORGREL_DEF = -DXORG_RELEASE='"$(XORGREL)"'
@@ -250,23 +249,6 @@ clean::
 	RemoveFile(xf86DefModeSet.c)
 #else
 LinkFile(xf86DefModeSet.c,xf86DefModes.c)
-#endif
-
-includes:: xf86Build.h
-
-clean::
-	RemoveFile(xf86Build.h)
-
-#if defined(BuildDate)
-xf86Build.h: FRC
-	RemoveFile($@)
-	echo "#define BUILD_DATE $(BUILD_DATE)" > $@
-
-FRC:
-#else
-xf86Build.h:
-	RemoveFile($@)
-	echo "" > $@
 #endif
 
 DependTarget()

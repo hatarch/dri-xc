@@ -56,7 +56,7 @@
 #include "context.h"
 #include "macros.h"
 #include "matrix.h"
-#include "mem.h"
+#include "imports.h"
 #include "mtypes.h"
 
 #include "tdfx_screen.h"
@@ -507,7 +507,7 @@ struct tdfx_texcombine_ext {
 
 /* Used to track changes between Glide's state and Mesa's */
 struct tdfx_texstate {
-   GLuint Enabled;                 /* bitmask of all units */
+   GLuint Enabled[2];              /* values ala ctx->Texture.Unit[i]._ReallyEnabled */
    GLenum EnvMode[TDFX_NUM_TMU];   /* index is Glide index, not OpenGL */
    GLenum TexFormat[TDFX_NUM_TMU]; /* index is Glide index, not OpenGL */
 };
@@ -947,8 +947,7 @@ struct tdfx_context {
 
 
 extern GLboolean
-tdfxCreateContext( Display *dpy,
-                   const __GLcontextModes *mesaVis,
+tdfxCreateContext( const __GLcontextModes *mesaVis,
                    __DRIcontextPrivate *driContextPriv,
                    void *sharedContextPrivate );
 

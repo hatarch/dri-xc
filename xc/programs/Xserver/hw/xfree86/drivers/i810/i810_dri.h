@@ -95,8 +95,10 @@ typedef struct {
     * kick out your own texture or someone else's - simply eject
     * them all in LRU order.
     */
-   I810TexRegionRec texList[I810_NR_TEX_REGIONS + 1];	/* Last elt is sentinal */
+ 
+   drmTextureRegion texList[I810_NR_TEX_REGIONS + 1];
 
+   /* Last elt is sentinal */
    int texAge;				/* last time texture was uploaded */
 
    int last_enqueue;			/* last time a buffer was enqueued */
@@ -106,6 +108,11 @@ typedef struct {
    int ctxOwner;			/* last context to upload state */
 
    int vertex_prim;
+
+   int pf_enabled;                  /* is pageflipping allowed? */
+   int pf_active;                   /* is pageflipping active right now? */
+   int pf_current_page; 	    /* which buffer is being displayed? */
+
 
 } I810SAREARec, *I810SAREAPtr;
 

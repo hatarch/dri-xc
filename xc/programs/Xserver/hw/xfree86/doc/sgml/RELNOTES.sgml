@@ -9,7 +9,7 @@
 <date>26 February 2003
 
 <ident>
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/RELNOTES.sgml,v 1.81 2003/02/27 00:45:05 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/RELNOTES.sgml,v 1.82 2003/06/12 14:12:32 eich Exp $
 </ident>
 
 <abstract>
@@ -248,7 +248,7 @@ don't have enough space to cover them all here.
 <item> Various Cygwin support updates, including an experimental rootless
 	X server for Cygwin/XFree86.
 
-<item> AMD x86-64 support (primarily for Linux so far) has been added.
+<item> AMD AMD64 support (primarily for Linux so far) has been added.
 
 <item> Support added for OpenBSD/sparc64.
 
