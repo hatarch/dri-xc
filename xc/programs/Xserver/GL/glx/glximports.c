@@ -166,7 +166,7 @@ int __glXImpFprintf(__GLcontext *gc, void *stream, const char *fmt, ...)
 __GLdrawablePrivate *__glXImpGetDrawablePrivate(__GLcontext *gc)
 {
     __GLinterface *glci = (__GLinterface *) gc;
-    __GLXcontext *glrc = (__GLXcontext *) glci->imports.wscx;
+    __GLXcontext *glrc = (__GLXcontext *) glci->imports.other;
 
     return &glrc->glxPriv->glPriv;
 }

@@ -370,9 +370,6 @@ typedef struct __GLimportsRec {
     /* Drawing surface management */
     __GLdrawablePrivate *(*getDrawablePrivate)(__GLcontext *gc);
 
-    /* Pointer to the window system context */
-    void *wscx;
-
     /* Operating system dependent data goes here */
     void *other;
 } __GLimports;

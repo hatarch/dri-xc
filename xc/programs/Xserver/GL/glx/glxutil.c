@@ -243,7 +243,7 @@ static void
 LockDP(__GLdrawablePrivate *glPriv, __GLcontext *gc)
 {
     __GLinterface *glci = (__GLinterface *) gc;
-    __GLXcontext *glxc = (__GLXcontext *) glci->imports.wscx;
+    __GLXcontext *glxc = (__GLXcontext *) glci->imports.other;
 
     /* quick exit test */
     if ((glxc->pendingState &
