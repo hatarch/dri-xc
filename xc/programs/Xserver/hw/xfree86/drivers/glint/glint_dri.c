@@ -390,7 +390,7 @@ static Bool GLINTDRIAgpInit(ScreenPtr pScreen)
    ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
    GLINTPtr pGlint = GLINTPTR(pScrn);
    int ret, count;
-   CARD32 AGPCap;
+   CARD32 mode;
 
    /* FIXME: Make these configurable...
     */
@@ -398,22 +398,19 @@ static Bool GLINTDRIAgpInit(ScreenPtr pScreen)
    pGlint->buffers.offset = 0;
    pGlint->buffers.size = GLINT_DRI_BUF_COUNT * GLINT_DRI_BUF_SIZE;
 
-   /* Read AGP Capabilities */
-   AGPCap = pciReadLong(pGlint->PciTag, 0x44);
-
-   if (!(AGPCap & 0x01)) {
-      xf86DrvMsg( pScreen->myNum, X_ERROR, "[agp] No AGP capabilities\n" );
-      return FALSE;
-   }
-
-   pciWriteLong(pGlint->PciTag, 0x48, AGPCap | 1<<8);
-
    if ( drmAgpAcquire( pGlint->drmSubFD ) < 0 ) {
       xf86DrvMsg( pScreen->myNum, X_ERROR, "[agp] AGP not available\n" );
       return FALSE;
    }
 
-   if ( drmAgpEnable( pGlint->drmSubFD, 0x01 /* AGP MODE 1x */) < 0 ) {
+   /* Read AGP Capabilities */
+   mode = drmAgpGetMode(pGlint->drmSubFD) & ~0x03; /* Mask Host capabilities */
+
+   mode |= 0x01; /* Gamma only supports AGP 1x */
+
+   /* Now enable AGP only on the specified BusID */
+   if ( drmAgpEnable( pGlint->drmSubFD, mode, pGlint->PciInfo->bus,
+		      pGlint->PciInfo->device, pGlint->PciInfo->func) < 0 ) {
       xf86DrvMsg( pScreen->myNum, X_ERROR, "[agp] AGP not enabled\n" );
       drmAgpRelease( pGlint->drmSubFD );
       return FALSE;
@@ -1032,6 +1029,8 @@ GLINTDRIFinishScreenInit(ScreenPtr pScreen)
     pGlint->DRIctx = DRIGetContext(pScreen);
     pGlint->buf2D  = pGlint->drmBufs->list[GLINT_DRI_BUF_COUNT + 1].address;
 #endif
+ErrorF("0x%x\n",pciReadLong(pGlint->PciTag, 0xA8));
+ErrorF("0x%x\n",pciReadLong(pGlint->PciTag, 0xA4));
 
     return TRUE;
 }

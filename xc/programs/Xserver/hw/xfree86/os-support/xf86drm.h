@@ -471,7 +471,8 @@ extern int           drmFinish(int fd, int context, drmLockFlags flags);
 /* AGP/GART support: X server (root) only */
 extern int           drmAgpAcquire(int fd);
 extern int           drmAgpRelease(int fd);
-extern int           drmAgpEnable(int fd, unsigned long mode);
+extern int           drmAgpEnable(int fd, unsigned int mode, unsigned int bus,
+				 unsigned int slot, unsigned int func);
 extern int           drmAgpAlloc(int fd, unsigned long size,
 				 unsigned long type, unsigned long *address,
 				 unsigned long *handle);

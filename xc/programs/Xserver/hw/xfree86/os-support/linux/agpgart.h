@@ -73,6 +73,9 @@ typedef struct _agp_info {
 
 typedef struct _agp_setup {
 	__u32 agp_mode;		/* mode info of bridge          */
+	__u32 bus;
+	__u32 slot;
+	__u32 func;
 } agp_setup;
 
 /*
@@ -139,6 +142,9 @@ typedef struct _agp_info {
 
 typedef struct _agp_setup {
 	u32 agp_mode;		/* mode info of bridge          */
+	u32 bus;
+	u32 slot;
+	u32 func;
 } agp_setup;
 
 /*
