@@ -1003,10 +1003,10 @@ static GLboolean radeonUpdateTextureEnv( GLcontext *ctx, int unit )
 	       alpha_arg[i] = radeon_previous_alpha[op];
 	       break;
 	    case GL_ZERO:
-	       color_arg[i] = radeon_zero_alpha[op];
+	       alpha_arg[i] = radeon_zero_alpha[op];
 	       break;
 	    case GL_ONE:
-	       color_arg[i] = radeon_zero_alpha[op+1];
+	       alpha_arg[i] = radeon_zero_alpha[op+1];
 	       break;
 	    default:
 	       return GL_FALSE;
