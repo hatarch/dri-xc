@@ -970,12 +970,10 @@ void radeonInitState( radeonContextPtr rmesa )
 
    rmesa->state.context.rb3d_zstencilcntl = (depth_fmt |
 					     RADEON_Z_TEST_LESS |
-					     RADEON_HIERARCHICAL_Z_ENABLE |
 					     RADEON_STENCIL_TEST_ALWAYS |
 					     RADEON_STENCIL_S_FAIL_KEEP |
 					     RADEON_STENCIL_ZPASS_KEEP |
 					     RADEON_STENCIL_ZFAIL_KEEP |
-					     RADEON_Z_COMPRESSION_ENABLE |
 					     RADEON_Z_WRITE_ENABLE);
 
    rmesa->state.context.pp_cntl = (RADEON_SCISSOR_ENABLE |
