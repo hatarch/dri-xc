@@ -211,6 +211,12 @@ XF86COMSRC=.
 #endif
 #endif
 
+#if defined(HasGcc2) && defined(PpcArchitecture)
+#ifndef DefaultGcc2PpcOpt
+#define DefaultGcc2PpcOpt -O2
+#endif
+#endif
+
 #ifndef DefaultGcc2DebugOpt
 #define DefaultGcc2DebugOpt -g
 #endif

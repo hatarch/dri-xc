@@ -1,16 +1,15 @@
 
 #define DefaultGcc2AxpOpt -O2 -mcpu=ev6
-#define DefaultGcc2AxpOpt -O2 -mcpu=750
+#define DefaultGcc2PpcOpt -O2 -mcpu=750
 #define DefaultGcc2i386Opt -O2
-#ifdef AlphaArchitecture
-#define LibraryCDebugFlags -O2 -mcpu=ev6
+#if defined(AlphaArchitecture)
+#  define LibraryCDebugFlags -O2 -mcpu=ev6
+#elif defined(PpcArchitecture)
+#  define LibraryCDebugFlags -O2 -mcpu=750
 #else
-#ifdef PpcArchitecture
-#define LibraryCDebugFlags -O2 -mcpu=750
-#else
-#define LibraryCDebugFlags -O2
+#  define LibraryCDebugFlags -O2
 #endif
-#endif
+
 #define BuildServersOnly YES
 /*
  * Turn this on to build xf86cfg and xf86config.  It has the side-effect of
