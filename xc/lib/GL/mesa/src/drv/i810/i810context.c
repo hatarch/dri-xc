@@ -242,6 +242,7 @@ i810DestroyContext(__DRIcontextPrivate *driContextPriv)
 {
    i810ContextPtr imesa = (i810ContextPtr) driContextPriv->driverPrivate;
 
+   assert(imesa); /* should never be null */
    if (imesa) {
       i810FreeVB( imesa->glCtx );
 

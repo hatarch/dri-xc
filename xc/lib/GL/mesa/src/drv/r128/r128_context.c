@@ -200,19 +200,25 @@ GLboolean r128CreateContext( Display *dpy, GLvisual *glVisual,
  */
 void r128DestroyContext( r128ContextPtr rmesa )
 {
+   assert(rmesa);  /* should never be null */
    if ( rmesa ) {
-      r128TexObjPtr t, next_t;
-      int i;
+      if (rmesa->glCtx->Shared->RefCount == 1) {
+         /* This share group is about to go away, free our private
+          * texture object data.
+          */
+         r128TexObjPtr t, next_t;
+         int i;
 
-      for ( i = 0 ; i < rmesa->r128Screen->numTexHeaps ; i++ ) {
-	 foreach_s ( t, next_t, &rmesa->TexObjList[i] ) {
-	    r128DestroyTexObj( rmesa, t );
-	 }
-	 mmDestroy( rmesa->texHeap[i] );
-      }
+         for ( i = 0 ; i < rmesa->r128Screen->numTexHeaps ; i++ ) {
+            foreach_s ( t, next_t, &rmesa->TexObjList[i] ) {
+               r128DestroyTexObj( rmesa, t );
+            }
+            mmDestroy( rmesa->texHeap[i] );
+         }
 
-      foreach_s ( t, next_t, &rmesa->SwappedOut ) {
-	 r128DestroyTexObj( rmesa, t );
+         foreach_s ( t, next_t, &rmesa->SwappedOut ) {
+            r128DestroyTexObj( rmesa, t );
+         }
       }
 
       r128FreeVB( rmesa );

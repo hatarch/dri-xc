@@ -372,19 +372,25 @@ radeonDestroyContext( __DRIcontextPrivate *driContextPriv )
    }
 
    /* Free radeon context resources */
+   assert(rmesa); /* should never be null */
    if ( rmesa ) {
-      radeonTexObjPtr t, next_t;
-      int i;
+      if (rmesa->glCtx->Shared->RefCount == 1) {
+         /* This share group is about to go away, free our private
+          * texture object data.
+          */
+         radeonTexObjPtr t, next_t;
+         int i;
 
-      for ( i = 0 ; i < rmesa->radeonScreen->numTexHeaps ; i++ ) {
-	 foreach_s ( t, next_t, &rmesa->TexObjList[i] ) {
-	    radeonDestroyTexObj( rmesa, t );
-	 }
-	 mmDestroy( rmesa->texHeap[i] );
-      }
+         for ( i = 0 ; i < rmesa->radeonScreen->numTexHeaps ; i++ ) {
+            foreach_s ( t, next_t, &rmesa->TexObjList[i] ) {
+               radeonDestroyTexObj( rmesa, t );
+            }
+            mmDestroy( rmesa->texHeap[i] );
+         }
 
-      foreach_s ( t, next_t, &rmesa->SwappedOut ) {
-	 radeonDestroyTexObj( rmesa, t );
+         foreach_s ( t, next_t, &rmesa->SwappedOut ) {
+            radeonDestroyTexObj( rmesa, t );
+         }
       }
 
       /* free the Mesa context */
@@ -442,18 +448,7 @@ radeonCreatePixmapBuffer( Display *dpy,
                           __DRIdrawablePrivate *driDrawPriv,
                           GLvisual *mesaVis )
 {
-#if 0
-   /* Different drivers may have different combinations of hardware and
-    * software ancillary buffers.
-    */
-   return gl_create_framebuffer( mesaVis,
-				 GL_FALSE,  /* software depth buffer? */
-				 mesaVis->StencilBits > 0,
-				 mesaVis->AccumRedBits > 0,
-				 mesaVis->AlphaBits > 0 );
-#else
    return NULL;  /* not implemented yet */
-#endif
 }
 
 

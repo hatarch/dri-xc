@@ -409,6 +409,7 @@ mgaDestroyContext(__DRIcontextPrivate *driContextPriv)
    if (MGA_DEBUG&DEBUG_VERBOSE_DRI)
       fprintf(stderr, "mgaDestroyContext\n");
 
+   assert(mmesa); /* should never be null */
    if (mmesa) {
       /* free the Mesa context */
       mmesa->glCtx->DriverCtx = NULL;
