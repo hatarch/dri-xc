@@ -36,7 +36,9 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include <X11/Xlibint.h>
 #include "gamma_init.h"
+#include "gamma_gl.h"
 #include "glapi.h"
+#include "context.h"
 
 
 XMesaContext         nullCC  = NULL;
@@ -84,16 +86,21 @@ void XMesaResetDriver(__DRIscreenPrivate *driScrnPriv)
 }
 
 XMesaVisual XMesaCreateVisual(XMesaDisplay *display,
-				      XMesaVisualInfo visinfo,
-				      GLboolean rgb_flag,
-				      GLboolean alpha_flag,
-				      GLboolean db_flag,
-				      GLboolean stereo_flag,
-				      GLboolean ximage_flag,
-				      GLint depth_size,
-				      GLint stencil_size,
-				      GLint accum_size,
-				      GLint level)
+			      XMesaVisualInfo visinfo,
+			      GLboolean rgb_flag,
+			      GLboolean alpha_flag,
+			      GLboolean db_flag,
+			      GLboolean stereo_flag,
+			      GLboolean ximage_flag,
+			      GLint depth_size,
+			      GLint stencil_size,
+                              GLint accum_red_size,
+                              GLint accum_green_size,
+                              GLint accum_blue_size,
+                              GLint accum_alpha_size,
+                              GLint num_samples,
+                              GLint level,
+                              GLint visualCaveat )
 {
     XMesaVisual v;
 
@@ -116,28 +123,30 @@ XMesaVisual XMesaCreateVisual(XMesaDisplay *display,
 
     v->display = display;
     v->level = level;
+    v->VisualCaveat = visualCaveat;
+    v->gl_visual = _mesa_create_visual(rgb_flag,
+                                       GL_FALSE,  /* alpha flag */
+                                       db_flag, stereo_flag,
+                                       count_bits(visinfo->red_mask),
+                                       count_bits(visinfo->green_mask),
+                                       count_bits(visinfo->blue_mask),
+                                       0, /* alpha bits */
+                                       0, /* index bits */
+                                       depth_size,
+                                       stencil_size,
+                                       accum_red_size,
+                                       accum_green_size,
+                                       accum_blue_size,
+                                       accum_alpha_size,
+                                       0 /* num samples */ );
 
-    v->gl_visual = (GLvisual *)Xmalloc(sizeof(GLvisual));
     if (!v->gl_visual) {
-	Xfree(v->visinfo);
 	XFree(v);
 	return NULL;
     }
-
-    v->gl_visual->RGBAflag   = rgb_flag;
-    v->gl_visual->DBflag     = db_flag;
-    v->gl_visual->StereoFlag = stereo_flag;
-
-    v->gl_visual->RedBits   = count_bits(visinfo->red_mask);
-    v->gl_visual->GreenBits = count_bits(visinfo->green_mask);
-    v->gl_visual->BlueBits  = count_bits(visinfo->blue_mask);
-    v->gl_visual->AlphaBits = 0; /* Not currently supported */
-
-    v->gl_visual->AccumBits   = accum_size;
-    v->gl_visual->DepthBits   = depth_size;
-    v->gl_visual->StencilBits = stencil_size;
-
-    return v;
+    else {
+        return v;
+    }
 }
 
 void XMesaDestroyVisual(XMesaVisual v)

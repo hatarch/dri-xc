@@ -208,10 +208,17 @@ struct gl_texture_image {
 
 /* Data structure for color tables */
 struct gl_color_table {
-	GLubyte Table[4 * MAX_TEXTURE_PALETTE_SIZE];
+        GLvoid *Table;
+        GLenum TableType;      /* GL_UNSIGNED_BYTE or GL_FLOAT */
 	GLuint Size;           /* number of entries (rows) in table */
 	GLenum Format;
 	GLenum IntFormat;
+        GLint RedSize;
+        GLint GreenSize;
+        GLint BlueSize;
+        GLint AlphaSize;
+        GLint LuminanceSize;
+        GLint IntensitySize;
 };
 
 
@@ -400,6 +407,7 @@ struct gl_enable_attrib {
 	GLboolean DepthTest;
 	GLboolean Dither;
 	GLboolean Fog;
+	GLboolean Histogram;
 	GLboolean Light[MAX_LIGHTS];
 	GLboolean Lighting;
 	GLboolean LineSmooth;
@@ -424,7 +432,9 @@ struct gl_enable_attrib {
 	GLboolean Map2TextureCoord4;
 	GLboolean Map2Vertex3;
 	GLboolean Map2Vertex4;
+	GLboolean MinMax;
 	GLboolean Normalize;
+	GLboolean PixelTexture;
 	GLboolean PointSmooth;
 	GLboolean PolygonOffsetPoint;
 	GLboolean PolygonOffsetLine;
@@ -490,12 +500,32 @@ struct gl_hint_attrib {
 
 	/* GL_PGI_misc_hints */
 	GLenum AllowDrawWin;
-	GLenum AllowDrawSpn;
+	GLenum AllowDrawFrg;
 	GLenum AllowDrawMem;
 	GLenum StrictLighting;
 
 	/* GL_EXT_clip_volume_hint */
 	GLenum ClipVolumeClipping;
+};
+
+
+struct gl_histogram_attrib {
+        GLuint Width;
+        GLint Format;
+        GLboolean Sink;
+        GLuint RedSize;
+        GLuint GreenSize;
+        GLuint BlueSize;
+        GLuint AlphaSize;
+        GLuint LuminanceSize;
+        GLuint Count[HISTOGRAM_TABLE_SIZE][4];
+};
+
+
+struct gl_minmax_attrib {
+   GLenum Format;
+   GLboolean Sink;
+   GLfloat Min[4], Max[4];   /* RGBA */
 };
 
 
@@ -554,8 +584,7 @@ struct gl_pixel_attrib {
 	GLint IndexShift, IndexOffset;
 	GLboolean MapColorFlag;
 	GLboolean MapStencilFlag;
-	GLfloat ZoomX;			/* Pixel zoom X factor */
-	GLfloat ZoomY;			/* Pixel zoom Y factor */
+	GLfloat ZoomX, ZoomY;
 	GLint MapStoSsize;		/* Size of each pixel map */
 	GLint MapItoIsize;
 	GLint MapItoRsize;
@@ -580,6 +609,33 @@ struct gl_pixel_attrib {
 	GLfloat MapGtoG[MAX_PIXEL_MAP_TABLE];
 	GLfloat MapBtoB[MAX_PIXEL_MAP_TABLE];
 	GLfloat MapAtoA[MAX_PIXEL_MAP_TABLE];
+        /* GL_EXT_histogram */
+	GLboolean HistogramEnabled;
+	GLboolean MinMaxEnabled;
+        /* GL_SGIS_pixel_texture */
+        GLboolean PixelTextureEnabled;
+        GLenum FragmentRgbSource;
+        GLenum FragmentAlphaSource;
+        /* GL_SGI_color_matrix */
+        GLfloat PostColorMatrixRedScale;
+        GLfloat PostColorMatrixRedBias;
+        GLfloat PostColorMatrixGreenScale;
+        GLfloat PostColorMatrixGreenBias;
+        GLfloat PostColorMatrixBlueScale;
+        GLfloat PostColorMatrixBlueBias;
+        GLfloat PostColorMatrixAlphaScale;
+        GLfloat PostColorMatrixAlphaBias;
+	GLboolean ScaleOrBiasRGBApcm;
+        /* GL_SGI_color_table */
+        GLfloat ColorTableScale[4];
+        GLfloat ColorTableBias[4];
+        GLboolean ColorTableEnabled;
+        GLfloat PCCTscale[4];
+        GLfloat PCCTbias[4];
+        GLboolean PostConvolutionColorTableEnabled;
+        GLfloat PCMCTscale[4];
+        GLfloat PCMCTbias[4];
+        GLboolean PostColorMatrixColorTableEnabled;
 };
 
 
@@ -1180,6 +1236,7 @@ struct gl_visual {
    GLboolean RGBAflag;		/* Is frame buffer in RGBA mode, not CI? */
    GLboolean DBflag;		/* Is color buffer double buffered? */
    GLboolean StereoFlag;	/* stereo buffer? */
+   GLboolean SoftwareAlpha;	/* Implement software alpha buffer? */
 
    GLint RedBits;		/* Bits per color component */
    GLint GreenBits;
@@ -1188,11 +1245,13 @@ struct gl_visual {
 
    GLint IndexBits;		/* Bits/pixel if in color index mode */
 
-   GLint AccumBits;		/* Number of bits per color channel, or 0 */
+   GLint AccumRedBits;		/* Number of bits in red accum channel */
+   GLint AccumGreenBits;	/* Number of bits in green accum channel */
+   GLint AccumBlueBits;		/* Number of bits in blue accum channel */
+   GLint AccumAlphaBits;	/* Number of bits in alpha accum channel */
    GLint DepthBits;		/* Number of bits in depth buffer, or 0 */
    GLint StencilBits;		/* Number of bits in stencil buffer, or 0 */
-
-   GLboolean SoftwareAlpha;	/* Implement software alpha buffer? */
+   GLint NumSamples;            /* Samples/pixel for multisampling */
 
    GLuint DepthMax;		/* Max depth buffer value */
    GLfloat DepthMaxF;		/* Float max depth buffer value */
@@ -1253,6 +1312,7 @@ struct gl_constants {
    GLfloat MinLineWidthAA, MaxLineWidthAA;	/* antialiased */
    GLfloat LineWidthGranularity;
    GLuint NumAuxBuffers;
+   GLuint MaxColorTableSize;
 };
 
 
@@ -1309,6 +1369,7 @@ struct gl_extensions {
 #define NEW_NORMAL_TRANSFORM    0x8000
 #define NEW_VIEWPORT            0x10000
 #define NEW_TEXTURE_ENABLE      0x20000
+#define NEW_COLOR_MATRIX        0x40000
 #define NEW_ALL		        ~0
 
 
@@ -1344,6 +1405,8 @@ struct gl_extensions {
 #define DD_Z_NEVER                  0x800000 
 #define DD_STENCIL                  0x1000000 
 #define DD_CLIP_FOG_COORD           0x2000000
+
+
 
 #define DD_SW_SETUP           (DD_TRI_CULL|		\
                                DD_TRI_CULL_FRONT_BACK|	\
@@ -1683,6 +1746,11 @@ struct gl_context {
 	GLuint TextureStackDepth[MAX_TEXTURE_UNITS];
 	GLmatrix TextureStack[MAX_TEXTURE_UNITS][MAX_TEXTURE_STACK_DEPTH - 1];
 
+	/* Color matrix and stack */
+	GLmatrix ColorMatrix;
+	GLuint ColorStackDepth;
+	GLmatrix ColorStack[MAX_COLOR_STACK_DEPTH - 1];
+
 	/* Display lists */
 	GLuint CallDepth;	/* Current recursion calling depth */
 	GLboolean ExecuteFlag;	/* Execute GL commands? */
@@ -1718,9 +1786,11 @@ struct gl_context {
 	struct gl_eval_attrib		Eval;
 	struct gl_fog_attrib		Fog;
 	struct gl_hint_attrib		Hint;
+        struct gl_histogram_attrib	Histogram;
 	struct gl_light_attrib		Light;
 	struct gl_line_attrib		Line;
 	struct gl_list_attrib		List;
+	struct gl_minmax_attrib		MinMax;
 	struct gl_pixel_attrib		Pixel;
 	struct gl_point_attrib		Point;
 	struct gl_polygon_attrib	Polygon;
@@ -1743,6 +1813,13 @@ struct gl_context {
 	struct gl_evaluators EvalMap;	/* All evaluators */
 	struct gl_feedback Feedback;	/* Feedback */
 	struct gl_selection Select;	/* Selection */
+
+        struct gl_color_table ColorTable;       /* Pre-convolution */
+        struct gl_color_table ProxyColorTable;  /* Pre-convolution */
+        struct gl_color_table PostConvolutionColorTable;
+        struct gl_color_table ProxyPostConvolutionColorTable;
+        struct gl_color_table PostColorMatrixColorTable;
+        struct gl_color_table ProxyPostColorMatrixColorTable;
 
 	/* Optimized Accumulation buffer info */
 	GLboolean IntegerAccumMode;	/* Storing unscaled integers? */
@@ -1798,6 +1875,7 @@ struct gl_context {
 	GLfloat backface_sign;
 
         GLboolean OcclusionResult;  /* GL_HP_occlusion_test */
+        GLboolean OcclusionResultSaved;  /* GL_HP_occlusion_test */
 
         /* Destination of immediate mode commands */
         struct immediate *input;

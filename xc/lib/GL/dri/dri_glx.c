@@ -187,9 +187,15 @@ static void *OpenDriver(const char *driverName)
       sprintf(realDriverName, "%s/%s_dri.so", libDir, driverName);
       sprintf(info, "trying %s", realDriverName);
       InfoMessage(info);
-      handle = dlopen(realDriverName, RTLD_LAZY);
-      if (handle)
+      handle = dlopen(realDriverName, RTLD_NOW | RTLD_GLOBAL);
+      if (handle) {
          return handle;
+      }
+      else {
+         char message[1000];
+         snprintf(message, 1000, "dlopen failed: %s", dlerror());
+         ErrorMessage(message);
+      }
    }
 
    return NULL;
@@ -251,12 +257,7 @@ static void Find_CreateScreenFuncs(Display *dpy,
          * __driCreateScreen function.
          */
         handle = OpenDriver(driverName);
-        if (!handle) {
-           char message[1000];
-           snprintf(message, 1000, "dlopen failed: %s", dlerror());
-           ErrorMessage(message);
-        }
-        else {
+        if (handle) {
            CreateScreenFunc createScreenFunc;
            createScreenFunc = (CreateScreenFunc) dlsym(handle, "__driCreateScreen");
            if (createScreenFunc) {
@@ -466,13 +467,10 @@ __glXRegisterExtensions(void)
          }
       }
    }
-#endif
 
    alreadyCalled = GL_TRUE;
+#endif
 }
 
 
 #endif /* GLX_DIRECT_RENDERING */
-
-
-

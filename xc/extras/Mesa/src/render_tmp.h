@@ -55,6 +55,8 @@ static void TAG(render_vb_points)( struct vertex_buffer *VB,
 {
    LOCAL_VARS;
    (void) parity;
+   VB->ctx->OcclusionResult = GL_TRUE;
+
    INIT(GL_POINTS);
    RENDER_POINTS( start, count );
    POSTFIX;
@@ -68,6 +70,7 @@ static void TAG(render_vb_lines)( struct vertex_buffer *VB,
    GLuint j;
    LOCAL_VARS;
    (void) parity;
+   VB->ctx->OcclusionResult = GL_TRUE;
 
    INIT(GL_LINES);
    for (j=start+1; j<count; j+=2 ) {
@@ -86,6 +89,7 @@ static void TAG(render_vb_line_strip)( struct vertex_buffer *VB,
    GLuint j;
    LOCAL_VARS;
    (void) parity;
+   VB->ctx->OcclusionResult = GL_TRUE;
 
    INIT(GL_LINES);
    for (j=start+1; j<count; j++ ) {
@@ -107,6 +111,7 @@ static void TAG(render_vb_line_loop)( struct vertex_buffer *VB,
    GLuint i = start < VB->Start ? VB->Start : start + 1;	 
    LOCAL_VARS;
    (void) parity;
+   VB->ctx->OcclusionResult = GL_TRUE;
 
    INIT(GL_LINES);
    for ( ; i < count ; i++) {

@@ -124,6 +124,10 @@
 	 return;
    }
 
+#ifndef DO_OCCLUSION_TEST
+   ctx->OcclusionResult = GL_TRUE;
+#endif
+
    /* plane setup */
 #ifdef DO_Z
    compute_plane(p0, p1, p2, p0[2], p1[2], p2[2], zPlane);
@@ -479,4 +483,8 @@
 
 #ifdef DO_STUV1
 #undef DO_STUV1
+#endif
+
+#ifdef DO_OCCLUSION_TEST
+#undef DO_OCCLUSION_TEST
 #endif

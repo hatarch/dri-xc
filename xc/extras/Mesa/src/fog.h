@@ -31,6 +31,9 @@
 #include "types.h"
 
 
+extern struct gl_pipeline_stage gl_fog_coord_stage;
+
+
 extern void
 _mesa_Fogf(GLenum pname, GLfloat param);
 
@@ -64,7 +67,5 @@ _mesa_fog_ci_pixels( const GLcontext *ctx,
 extern void
 _mesa_init_fog( void );
 
-
-extern struct gl_pipeline_stage gl_fog_coord_stage;
 
 #endif

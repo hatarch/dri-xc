@@ -115,9 +115,6 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    mgaScreenPrivate *mgaScreen;
    MGADRIPtr         serverInfo = (MGADRIPtr)sPriv->pDevPriv;
 
-
-   fprintf(stderr, "XMesaInitDriver\n");
-
    /* Allocate the private area */
    mgaScreen = (mgaScreenPrivate *)Xmalloc(sizeof(mgaScreenPrivate));
    if (!mgaScreen) return GL_FALSE;
@@ -125,7 +122,9 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    mgaScreen->sPriv = sPriv;
    sPriv->private = (void *)mgaScreen;
 
+   /*
    fprintf(stderr, "serverInfo->chipset: %d\n", serverInfo->chipset);
+   */
 
    if (serverInfo->chipset != MGA_CARD_TYPE_G200 &&
        serverInfo->chipset != MGA_CARD_TYPE_G400)
@@ -162,9 +161,11 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    mgaScreen->textureOffset[MGA_AGP_HEAP] = (mgaScreen->agp_tex.handle |
 					     PDEA_pagpxfer_enable | 1);
 
+   /*
    fprintf(stderr, "CARD texture size %x, granul %d --> %x\n", 
 	   serverInfo->textureSize, serverInfo->logTextureGranularity,
 	   1<<serverInfo->logTextureGranularity);
+   */
 
    mgaScreen->textureSize[MGA_CARD_HEAP] = serverInfo->textureSize;
    mgaScreen->textureSize[MGA_AGP_HEAP] = serverInfo->agpTextureSize;
@@ -181,16 +182,14 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    mgaScreen->mAccess = serverInfo->mAccess;
 
 
+   /*
    fprintf(stderr, "\n\n\nbackOffset: %x pitch %x\n", 
 	   mgaScreen->backOffset,
 	   mgaScreen->backPitch);
+   */
 
-   
    mgaScreen->Attrib = MGA_PF_565;
-
-
    mgaScreen->bufs = drmMapBufs(sPriv->fd);
-
 
    /* Other mgaglx stuff, too??
     */
@@ -221,12 +220,15 @@ XMesaVisual XMesaCreateVisual(XMesaDisplay *display,
 			      GLboolean ximage_flag,
 			      GLint depth_size,
 			      GLint stencil_size,
-			      GLint accum_size,
-			      GLint level)
+                              GLint accum_red_size,
+                              GLint accum_green_size,
+                              GLint accum_blue_size,
+                              GLint accum_alpha_size,
+                              GLint num_samples,
+                              GLint level,
+                              GLint visualCaveat )
 {
    XMesaVisual v;
-
-   fprintf(stderr, "XMesaCreateVisual\n");
 
    /* Only RGB visuals are supported on the MGA boards */
    if (!rgb_flag) return 0;
@@ -243,24 +245,35 @@ XMesaVisual XMesaCreateVisual(XMesaDisplay *display,
 
    v->display = display;
    v->level = level;  
-   v->gl_visual = gl_create_visual(rgb_flag, GL_FALSE, db_flag, stereo_flag,
-				   depth_size, stencil_size, accum_size, 0,
-				   count_bits(visinfo->red_mask),
-				   count_bits(visinfo->green_mask),
-				   count_bits(visinfo->blue_mask),
-				   GL_FALSE);
+   v->VisualCaveat = visualCaveat;
+   v->gl_visual = _mesa_create_visual(rgb_flag,
+                                      GL_FALSE,  /* alpha flag */
+                                      db_flag,
+                                      stereo_flag,
+                                      count_bits(visinfo->red_mask),
+                                      count_bits(visinfo->green_mask),
+                                      count_bits(visinfo->blue_mask),
+                                      0, /* alpha bits */
+                                      0, /* index bits */
+                                      depth_size,
+                                      stencil_size,
+                                      accum_red_size,
+                                      accum_green_size,
+                                      accum_blue_size,
+                                      accum_alpha_size,
+                                      0 /* num samples */ );
    if (!v->gl_visual) {
       Xfree(v->visinfo);
       Xfree(v);
       return NULL;
    }
-
-   return v;
+   else
+      return v;
 }
 
 void XMesaDestroyVisual(XMesaVisual v)
 {
-   Xfree(v->gl_visual);
+   _mesa_destroy_visual(v->gl_visual);
    Xfree(v->visinfo);
    Xfree(v);
 }
@@ -278,8 +291,7 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
 					      sizeof(XF86DRISAREARec));
    GLcontext *shareCtx = 0;
 
-   fprintf(stderr, "XMesaCreateContext\n");
-
+   /*fprintf(stderr, "XMesaCreateContext\n");*/
 
    c = (XMesaContext)Xmalloc(sizeof(struct xmesa_context));
    if (!c) {
@@ -316,7 +328,7 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
    mmesa->glBuffer=gl_create_framebuffer(v->gl_visual,
 					 GL_FALSE,  /* software depth buffer? */
 					 v->gl_visual->StencilBits > 0,
-					 v->gl_visual->AccumBits > 0,
+					 v->gl_visual->AccumRedBits > 0,
 					 v->gl_visual->AlphaBits > 0);
 
 
