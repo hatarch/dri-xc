@@ -310,7 +310,8 @@ they are freed here.
 for the device when it was registered/initialized.
 
 
-<sect2>LegalModifer()
+<sect2>LegalModifier()
+<!-- dmx/dmxinput.c - currently returns TRUE -->           
 <p>LegalModifier() is a required DDX function that can be used to
 restrict which keys may be modifier keys.  This seems to be present for
 historical reasons, so this function should simply return TRUE
@@ -380,9 +381,9 @@ are passed to it as arguments.
 <p>This function first allocates a new Screen structure and any privates
 that are required.  It then initializes some of the fields in the Screen
 struct and sets up the pixmap padding information.  Finally, it calls
-the DDX screen initialization function ScreenInit() (see below).  It
-returns the number of the screen that were just added, or -1 if there is
-insufficient memory to add the screen or if the DDX screen
+the DDX screen initialization function ScreenInit(), which is described
+below.  It returns the number of the screen that were just added, or -1
+if there is insufficient memory to add the screen or if the DDX screen
 initialization fails.
 
 <sect2>ScreenInit()
@@ -400,6 +401,8 @@ certain screen initialization functions.  They are described below:
 calls another layer's ScreenInit() function (e.g., miScreenInit() or
 fbScreenInit()) to initialize the fallbacks that the DDX driver does not
 specifically handle.
+<!-- FIXME - we call fbScreenInit now; perhaps this section should be
+re-written when this is final. -->
 
 <p>After calling another layer's ScreenInit() function, any
 screen-specific functions either wrap or replace the other layer's
@@ -457,7 +460,7 @@ RestoreAreas().
 
 <sect2>Xnest
 
-<p>The Xnest X server is special proxy X server that relays the X
+<p>The Xnest X server is a special proxy X server that relays the X
 protocol requests that it receives to a ``real'' X server that then
 processes the requests and displays the results, if applicable.  To the X
 applications, Xnest appears as if it is a regular X server.  However,
@@ -745,7 +748,7 @@ back-end rendering services will be transitioned to the more efficient
 Xnest-style implementation; and, an input device framework to handle
 various input devices via the input extension will be developed.
 
-<p>Status: The boot strap code is complete
+<p>Status: The boot strap code is complete.  <!-- November 2001 -->
 
 
 <sect1>Input device handling
@@ -1156,6 +1159,7 @@ because it might be needed later.
 <sect2>InitAndStartDevices()
 
 <sect3>Init and Start for the dummy input source.
+<!-- dix/devices.c - no changes -->  
 
 <p>MouseOnOff(dev, DEVICE_INIT) calls the DIX function
 InitPointerDeviceStruct() to initialize the core pointer parameters and
@@ -1248,6 +1252,7 @@ miPointerAbsoluteCursor() is called to set the new front-end cursor
 position.
 
 <sect2>ProcessInputEvents()
+<!-- dmx/dmxinput.c - currently empty -->
 
 <p>ProcessInputEvents() calls the function that the dmxInputRec's
 processInputEvents field was initialized to during the InitInput() phase.
@@ -1301,6 +1306,7 @@ server to which it is connected.  Below is a description of the basic
 output functions and how they are currently handled.
 
 <sect2>InitOutput()
+<!-- dmx/dmxinit.c -->
 
 <p>In the current DMX bootstrap code, the main configuration info required
 is the back-end server display names.  These can be specified from the
@@ -1327,6 +1333,7 @@ The dixScreenOrigins&lsqb;&rsqb; array is used both in our DDX code, and in
 the DIX Xinerama code.
 
 <sect2>dmxScreenInit()
+<!-- dmx/dmxscrinit.c -->
 
 <p>The DMX ScreenInit() performs several functions, which are outlined
 below.  All data about the screen is stored in the
@@ -1370,6 +1377,7 @@ the shadow framebuffer, which is used in the XPutImage() calls in
 dmxShadowUpdateProc() (see below).
 
 <sect2>dmxCloseScreen()
+<!-- dmx/dmxscrinit.c - currently returns TRUE -->
 
 <p>The DMX CloseScreen currently restores the back-end server's screen
 saver parameters, and unwraps and calls the CloseScreen() that it wraps.
