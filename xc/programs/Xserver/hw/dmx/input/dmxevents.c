@@ -187,10 +187,14 @@ static DMXScreenInfo *dmxFindFirstScreen(int x, int y)
 static void _dmxAbsoluteMotion(int x, int y, int delta)
 {
     DMXScreenInfo *dmxScreen;
+    DMXInputInfo  *dmxInput;
     ScreenPtr     pScreen;
     int           localX;
     int           localY;
+    int           i;
 
+    if (dmxGlobalX == x && dmxGlobalY == y) return;
+    
 #if DMX_EVENTS_DEBUG
             dmxLog(dmxDebug,
                    "dmxAbsoluteMotion(%d,%d,%d) %d %d\n",
@@ -234,6 +238,12 @@ static void _dmxAbsoluteMotion(int x, int y, int delta)
                    localX, localY);
 #endif
         }
+    }
+                                /* Send updates down to all input drivers */
+    for (i = 0, dmxInput = &dmxInputs[0]; i < dmxNumInputs; i++, dmxInput++) {
+        if (dmxInput->gen && dmxInput->gen->update_position)
+            dmxInput->gen->update_position(dmxInput->gen->private,
+                                           dmxGlobalX, dmxGlobalY);
     }
 }
 

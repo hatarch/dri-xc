@@ -41,5 +41,6 @@ extern void    dmxBackendInitialize(pointer private);
 extern void    dmxBackendCollectEvents(pointer private);
 extern void    dmxBackendProcessInput(pointer private);
 extern int     dmxBackendFunctions(pointer private, DMXFunctionType function);
+extern void    dmxBackendUpdatePosition(pointer private, int x, int y);
 
 #endif

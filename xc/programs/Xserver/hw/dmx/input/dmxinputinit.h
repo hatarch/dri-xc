@@ -56,6 +56,7 @@ typedef void    (*dmxEnableDeviceProcPtr)(pointer);
 typedef void    (*dmxCollectEventsProcPtr)(pointer);
 typedef void    (*dmxProcessInputProcPtr)(pointer);
 typedef int     (*dmxFunctionsProcPtr)(pointer, DMXFunctionType);
+typedef void    (*dmxUpdatePositionProcPtr)(pointer, int x, int y);
                 
                                /*  Low-level */
 typedef pointer (*dmxCreatePrivateProcPtr)(DeviceIntPtr);
@@ -105,6 +106,7 @@ typedef struct _DMXLocalInputInfo {
     dmxInitProcPtr           init;
     dmxOnProcPtr             on;
     dmxOffProcPtr            off;
+    dmxUpdatePositionProcPtr update_position;
     dmxVTPreSwitchProcPtr    vt_pre_switch;
     dmxVTPostSwitchProcPtr   vt_post_switch;
     dmxVTSwitchProcPtr       vt_switch;

@@ -72,7 +72,7 @@ struct _DMXInputInfo {
 extern int              dmxNumInputs;
 extern DMXInputInfo    *dmxInputs;
 
-/* These functions is defined in input/dmxinputinit.c, but is defined
+/* These functions are defined in input/dmxinputinit.c, but are declared
  * here so that hw/dmx does not have to include any files from
  * hw/dmx/input. */
 extern void dmxInputInit(DMXInputInfo *dmxInput);

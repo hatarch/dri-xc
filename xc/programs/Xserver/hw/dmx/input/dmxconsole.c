@@ -233,7 +233,8 @@ static void dmxConsoleUpdateFineCursor(myPrivate *priv)
         }
     }
 #if DMX_CONSOLE_DEBUG
-    dmxLog(dmxDebug, "Warp %d %d on %d %d [%d %d]\n",
+    dmxLog(dmxDebug,
+           "dmxConsoleUpdateFindCursor: Warp %d %d on %d %d [%d %d]\n",
            priv->lastX, priv->lastY,
            scalex(priv, priv->width),
            scaley(priv, priv->height),
@@ -245,28 +246,48 @@ static void dmxConsoleMoveAbsolute(myPrivate *priv, int x, int y)
 {
     int tmpX, tmpY;
 
+    tmpX = unscalex(priv, x);
+    tmpY = unscalex(priv, y);
+#if DMX_CONSOLE_DEBUG
+    dmxLog(dmxDebug, "dmxConsoleMoveAbsolute(,%d,%d) %d %d =? %d %d\n",
+           x, y, tmpX, tmpY, priv->curX, priv->curY);
+#endif
+    if (tmpX == priv->curX && tmpY == priv->curY) return;
     dmxAbsoluteMotionConfined(unscalex(priv, x), unscaley(priv, y));
-    if (priv->fine) dmxConsoleUpdateFineCursor(priv);
-    
-    dmxGetGlobalPosition(&tmpX, &tmpY);
-    priv->curX = scalex(priv, tmpX);
-    priv->curY = scaley(priv, tmpY);
+    /* dmxConsoleUpdatePosition gets called here by dmxAbsoluteMotion */
 }
 
 static void dmxConsoleMoveRelative(myPrivate *priv, int x, int y)
 {
+    /* Ignore the event generated from * warping back to middle */
+    if (x == priv->lastX && y == priv->lastY) return;
+    dmxRelativeMotion(priv->lastX - x, priv->lastY - y);
+    /* dmxConsoleUpdatePosition gets called here by dmxAbsoluteMotion */
+}
+
+/* This routine gets called from dmxAbsoluteMotion for each motion. */
+void dmxConsoleUpdatePosition(pointer private, int x, int y)
+{
+    GETONLYPRIVFROMPRIVATE;
     int tmpX, tmpY;
 
-                                /* Ignore the event generated from
-                                 * warping back to middle */
-    if (x == priv->lastX && y == priv->lastY) return;
-
-    dmxRelativeMotion(priv->lastX - x, priv->lastY - y);
-    if (priv->fine) dmxConsoleUpdateFineCursor(priv);
+    tmpX = scalex(priv, x);
+    tmpY = scaley(priv, y);
+#if DMX_CONSOLE_DEBUG
+    dmxLog(dmxDebug, "dmxConsoleUpdatePosition(,%d,%d) new=%d,%d old=%d,%d\n",
+           x, y, tmpX, tmpY, priv->curX, priv->curY);
+#endif
     
-    dmxGetGlobalPosition(&tmpX, &tmpY);
-    priv->curX = scalex(priv, tmpX);
-    priv->curY = scaley(priv, tmpY);
+    if (priv->fine) dmxConsoleUpdateFineCursor(priv);
+    if (tmpX != priv->curX || tmpY != priv->curY) {
+        priv->curX = tmpX;
+        priv->curY = tmpY;
+        if (!priv->fine) {
+            XWarpPointer(priv->display, priv->window,
+                         priv->window, 0, 0, 0, 0, tmpX, tmpY);
+            XSync(priv->display, False);
+        }
+    }
 }
 
 void dmxConsoleCollectEvents(pointer private)
@@ -290,7 +311,8 @@ void dmxConsoleCollectEvents(pointer private)
             break;
 	case Expose:
 #if DMX_CONSOLE_DEBUG
-            dmxLog(dmxDebug, "Expose #%d %d %d %d %d\n",
+            dmxLog(dmxDebug,
+                   "dmxConsoleCollectEvents: Expose #%d %d %d %d %d\n",
                    X.xexpose.count,
                    X.xexpose.x, X.xexpose.y,
                    X.xexpose.width, X.xexpose.height);
@@ -313,7 +335,7 @@ void dmxConsoleCollectEvents(pointer private)
 	    break;
 	case ResizeRequest:
 #if DMX_CONSOLE_DEBUG
-            dmxLog(dmxDebug, "Resize %d %d\n",
+            dmxLog(dmxDebug, "dmxConsoleCollectEvents: Resize %d %d\n",
                    X.xresizerequest.width, X.xresizerequest.height);
 #endif
 	    priv->xScale = (double)X.xresizerequest.width / width;
@@ -346,10 +368,16 @@ void dmxConsoleCollectEvents(pointer private)
             }
             break;
 	case MotionNotify:
+            if (priv->curX == X.xmotion.x && priv->curY == X.xmotion.y)
+                continue;
             if (XPending(priv->display)) { /* do motion compression */
                 XPeekEvent(priv->display, &N);
                 if (N.type == MotionNotify) continue;
             }
+#if DMX_CONSOLE_DEBUG
+            dmxLog(dmxDebug, "dmxConsoleCollectEvents: %d %d\n",
+                   X.xmotion.x, X.xmotion.y);
+#endif
             if (raising) {
                 raising = 0;
                 dmxConsoleMoveAbsolute(priv, raiseX, raiseY);
@@ -361,10 +389,6 @@ void dmxConsoleCollectEvents(pointer private)
             }
 	    break;
 	default:
-#if DMX_CONSOLE_DEBUG
-            dmxLog(dmxDebug, "Unhandled event (%d): %s\n",
-                   X.type, dmxEventName(X.type));
-#endif
             dmxEnqueueXEvent(dmxInput, &X);
 	    break;
 	}
@@ -431,11 +455,9 @@ void dmxConsoleInitialize(pointer private)
     XClassHint           class_hints;
     unsigned long        tmp;
 
-    if (!(dsp = priv->display = XOpenDisplay(dmxInput->name))) {
-        dmxLog(dmxWarning, "dmxOpenConsole: cannot open console display %s\n",
+    if (!(dsp = priv->display = XOpenDisplay(dmxInput->name)))
+        dmxLog(dmxFatal, "dmxOpenConsole: cannot open console display %s\n",
                dmxInput->name);
-        return;
-    }
 
     /* Private initialization using computed values or constants. */
     priv->xScale             = 1.0;
@@ -569,11 +591,12 @@ int dmxConsoleFunctions(pointer private, DMXFunctionType function)
                          0, 0, 0, 0,
                          scalex(priv, priv->globalX),
                          scaley(priv, priv->globalY));
+            XSync(priv->display, False);
         } else {
             priv->fine = 1;
             XRaiseWindow(priv->display, priv->window);
             XDefineCursor(priv->display, priv->window, priv->cursorEmpty);
-            dmxConsoleMoveAbsolute(priv, priv->curX, priv->curY);
+            dmxConsoleUpdateFineCursor(priv);
         }
         return 1;
     case DMX_FUNCTION_GRAB:
@@ -603,7 +626,7 @@ int dmxConsoleFunctions(pointer private, DMXFunctionType function)
                           : priv->cursorGrabbed);
         }
         priv->grabbed = !priv->grabbed;
-        dmxConsoleMoveAbsolute(priv, priv->curX, priv->curY);
+        if (priv->fine) dmxConsoleUpdateFineCursor(priv);
         return 1;
     case DMX_FUNCTION_TERMINATE:
         return 1;

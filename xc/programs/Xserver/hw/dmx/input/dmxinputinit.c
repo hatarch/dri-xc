@@ -55,7 +55,7 @@ static DMXLocalInputInfoRec DMXDummyKbd = {
     "dummy-kbd",
     DMX_LOCAL_KEYBOARD,
     NULL, NULL,
-    NULL, NULL, NULL,
+    NULL, NULL, NULL, NULL,
     NULL, NULL, NULL,
     NULL, NULL, NULL,
     dmxDummyKbdGetMap,
@@ -65,7 +65,7 @@ static DMXLocalInputInfoRec DMXDummyMou = {
     "common-mou",
     DMX_LOCAL_MOUSE,
     NULL, NULL,
-    NULL, NULL, NULL,
+    NULL, NULL, NULL, NULL,
     NULL, NULL, NULL,
     NULL,
     dmxDummyMouGetMap
@@ -78,6 +78,7 @@ static DMXLocalInputInfoRec DMXCommonKbd = {
     NULL,
     dmxCommonKbdOn,
     dmxCommonKbdOff,
+    NULL,
     NULL, NULL, NULL,
     NULL, NULL, NULL,
     dmxCommonKbdGetMap,
@@ -92,6 +93,7 @@ static DMXLocalInputInfoRec DMXCommonMou = {
     NULL,
     dmxCommonMouOn,
     dmxCommonMouOff,
+    NULL,
     NULL, NULL, NULL,
     NULL,
     dmxCommonMouGetMap
@@ -102,6 +104,7 @@ static DMXLocalInputInfoRec DMXBackendGen = {
     DMX_LOCAL_HIGHLEVEL,
     NULL, NULL,
     NULL, NULL, NULL,
+    dmxBackendUpdatePosition,
     NULL, NULL, NULL,
     NULL, NULL,
     NULL, NULL, NULL, NULL,
@@ -119,6 +122,7 @@ static DMXLocalInputInfoRec DMXConsoleGen = {
     DMX_LOCAL_HIGHLEVEL,
     NULL, NULL,
     NULL, NULL, NULL,
+    dmxConsoleUpdatePosition,
     NULL, NULL, NULL,
     NULL, NULL,
     NULL, NULL, NULL, NULL,
@@ -140,6 +144,7 @@ static DMXLocalInputInfoRec DMXLocalDevices[] = {
         kbdLinuxInit,
         kbdLinuxOn,
         kbdLinuxOff,
+        NULL,
         kbdLinuxVTPreSwitch,
         kbdLinuxVTPostSwitch,
         kbdLinuxVTSwitch,
@@ -157,6 +162,7 @@ static DMXLocalInputInfoRec DMXLocalDevices[] = {
         msLinuxInit,
         msLinuxOn,
         msLinuxOff,
+        NULL,
         msLinuxVTPreSwitch,
         msLinuxVTPostSwitch,
         NULL,
@@ -171,6 +177,7 @@ static DMXLocalInputInfoRec DMXLocalDevices[] = {
         ps2LinuxInit,
         ps2LinuxOn,
         ps2LinuxOff,
+        NULL,
         ps2LinuxVTPreSwitch,
         ps2LinuxVTPostSwitch,
         NULL,
@@ -420,8 +427,8 @@ static void dmxPopulateLocal(DMXInputInfo *dmxInput, dmxArg a)
     if (!dmxInput->mou)
         dmxInput->mou = dmxLookupLocal(DMX_LOCAL_DEFAULT_POINTER);
     
-    dmxLog(dmxInfo, "Using local (raw) device drivers: %s, %s\n",
-           dmxInput->kbd->name, dmxInput->mou->name);
+    dmxLogInput(dmxInput, "Using local (raw) device drivers: %s, %s\n",
+                dmxInput->kbd->name, dmxInput->mou->name);
 }
 
 
@@ -491,7 +498,7 @@ void dmxInputInit(DMXInputInfo *dmxInput)
 
 
     if (dmxInput->gen && dmxInput->gen->enable_device)
-        dmxInput->gen->enable_device(dmxInput ->gen->private);
+        dmxInput->gen->enable_device(dmxInput->gen->private);
 
     dmxLogInput(dmxInput, "Keyboard: %s; Pointer: %s\n",
                 pKeyboard->name, pPointer->name);

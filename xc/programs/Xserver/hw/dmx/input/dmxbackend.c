@@ -96,19 +96,8 @@ static int dmxBackendSameDisplay(myPrivate *priv)
     if ((dmxScreen = dmxPropertyIterateServer(priv->backendScreen,
                                               dmxBackendTestScreen,
                                               (void *)priv->screen))) {
-#if DMX_BACKEND_DEBUG
-        dmxLog(dmxDebug, "%d and %d are on %s\n",
-               priv->screen, priv->myScreen, dmxScreen->name);
-#endif
-
         return 1;
     }
-    
-#if DMX_BACKEND_DEBUG
-    dmxLog(dmxDebug, "%d and %d are on different screens\n",
-           priv->screen, priv->myScreen);
-#endif
-
     return 0;
 }
 
@@ -168,11 +157,41 @@ static DMXScreenInfo *dmxBackendFindWindow(myPrivate *priv, Window win)
                                     (void *)win);
 }
 
+/* This routine is called from dmxAbsoluteMotion for each motion event. */
+void dmxBackendUpdatePosition(pointer private, int x, int y)
+{
+    GETONLYPRIVFROMPRIVATE;
+    int           screen;
+    DMXScreenInfo *dmxScreen;
+
+#if DMX_BACKEND_DEBUG
+    dmxLog(dmxDebug, "dmxBackendUpdatePosition(,%d,%d)\n", x, y);
+#endif
+    if (priv->screen != (screen = miPointerCurrentScreen()->myNum)) {
+#if DMX_BACKEND_DEBUG
+        dmxLog(dmxDebug,
+               "dmxBackendUpdatePostion: Moved from screen %d to %d\n",
+               priv->screen, screen);
+#endif
+        priv->screen = screen;
+        dmxScreen    = &dmxScreens[priv->screen];
+
+        if (dmxBackendSameDisplay(priv)) {
+            priv->myScreen = priv->screen;
+        } else {
+            priv->lastX = priv->width / 2;
+            priv->lastY = priv->height / 2;
+            XWarpPointer(priv->display, None, priv->window,
+                         0, 0, 0, 0, priv->lastX, priv->lastY);
+            XSync(priv->display, False);
+        }
+    }
+}
+
 void dmxBackendCollectEvents(pointer private)
 {
     GETPRIVFROMPRIVATE;
     XEvent        X;
-    int           screen;
     DMXScreenInfo *dmxScreen;
     int           enterred = 0;
     int           left     = 0;
@@ -182,7 +201,8 @@ void dmxBackendCollectEvents(pointer private)
         case EnterNotify:
             if (enterred++) continue;
 #if DMX_BACKEND_DEBUG
-            dmxLog(dmxDebug, "Enter %lu\n", dmxScreen->window);
+            dmxLog(dmxDebug,
+                   "dmxBackendCollectEvents: Enter %lu\n", dmxScreen->window);
 #endif
             XRaiseWindow(dmxScreen->display, dmxScreen->window);
             XGrabPointer(dmxScreen->display, dmxScreen->window,
@@ -192,14 +212,16 @@ void dmxBackendCollectEvents(pointer private)
         case LeaveNotify:
             if (left++) continue;
 #if DMX_BACKEND_DEBUG
-            dmxLog(dmxDebug, "Leave %lu\n", dmxScreen->window);
+            dmxLog(dmxDebug,
+                   "dmxBackendCollectEvents: Leave %lu\n", dmxScreen->window);
 #endif
             XUngrabPointer(dmxScreen->display, CurrentTime);
             break;
 	case MotionNotify:
 #if DMX_BACKEND_DEBUG
             dmxLog(dmxDebug,
-                   "MotionNotify from screen %d: %d %d win=%lu/%lu\n",
+                   "dmxBackendCollectEvents: MotionNotify from screen %d:"
+                   " %d %d win=%lu/%lu\n",
                    dmxScreen->index, X.xmotion.x, X.xmotion.y,
                    X.xmotion.window, dmxScreen->window);
 #endif
@@ -225,28 +247,6 @@ void dmxBackendCollectEvents(pointer private)
                                   + priv->lastY - X.xmotion.y);
                 priv->lastX = X.xmotion.x;
                 priv->lastY = X.xmotion.y;
-            }
-
-            if (priv->screen != (screen = miPointerCurrentScreen()->myNum)) {
-#if DMX_BACKEND_DEBUG
-                dmxLog(dmxDebug, "Moved from screen %d to %d\n",
-                       priv->screen, screen);
-#endif
-                priv->screen = screen;
-
-                if (dmxBackendSameDisplay(priv)) {
-                    int localX, localY;
-                    priv->myScreen = priv->screen;
-                    dmxScreen      = &dmxScreens[priv->screen];
-                    
-                    miPointerPosition(&localX, &localY);
-                } else {
-                    priv->lastX = priv->width / 2;
-                    priv->lastY = priv->height / 2;
-                    XWarpPointer(dmxScreen->display, None, dmxScreen->window,
-                                 0, 0, 0, 0, priv->lastX, priv->lastY);
-                    XSync(dmxScreen->display, False);
-                }
             }
 	    break;
 

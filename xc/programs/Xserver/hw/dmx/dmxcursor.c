@@ -42,6 +42,8 @@
 #include "globals.h"
 #include "cursorstr.h"
 
+#define DMX_CURSOR_DEBUG 0
+
 /*
  * This code is based very closely on the XFree86 equivalent
  * (xfree86/common/xf86Cursor.c).  --DD
@@ -104,6 +106,9 @@ static void dmxCrossScreen(ScreenPtr pScreen, Bool entering)
 
 static void dmxWarpCursor(ScreenPtr pScreen, int x, int y)
 {
+#if DMX_CURSOR_DEBUG
+    dmxLog(dmxDebug, "dmxWarpCursor(%d,%d,%d)\n", pScreen->myNum, x, y);
+#endif
     miPointerWarpCursor(pScreen, x, y);
 }
 
@@ -377,6 +382,9 @@ static void dmxMoveCursor(ScreenPtr pScreen, int x, int y)
 {
     DMXScreenInfo *dmxScreen = &dmxScreens[pScreen->myNum];
 
+#if DMX_CURSOR_DEBUG
+    dmxLog(dmxDebug, "dmxMoveCursor(%d,%d,%d)\n", pScreen->myNum, x, y);
+#endif
     XWarpPointer(dmxScreen->display, None, dmxScreen->window,
 		 0, 0, 0, 0, x, y);
     XSync(dmxScreen->display, False);
