@@ -1027,25 +1027,19 @@ Bool R128DRIScreenInit(ScreenPtr pScreen)
 	drmFreeVersion(version);
     }
 
+    if (!info->IsPCI) {
 				/* Initialize AGP */
-    if (!info->IsPCI && !R128DRIAgpInit(info, pScreen)) {
-	R128DRICloseScreen(pScreen);
-	return FALSE;
-    }
-   
-#if 1
+	if (!R128DRIAgpInit(info, pScreen)) {
+   	    R128DRICloseScreen(pScreen);
+	    return FALSE;
+	}
+    } else {
 				/* Initialize PCI */
-    if (info->IsPCI && !R128DRIPciInit(info, pScreen)) {
-	R128DRICloseScreen(pScreen);
-	return FALSE;
+    	if (!R128DRIPciInit(info, pScreen)) {
+	    R128DRICloseScreen(pScreen);
+	    return FALSE;
+        }
     }
-#else
-    if (info->IsPCI) {
-	xf86DrvMsg(pScreen->myNum, X_ERROR, "PCI cards not yet supported\n");
-	R128DRICloseScreen(pScreen);
-	return FALSE;
-    }
-#endif
 
 				/* DRIScreenInit doesn't add all the
 				   common mappings.  Add additional
