@@ -51,7 +51,16 @@ typedef void *(*CreateScreenFunc)(Display *dpy, int scrn, __DRIscreen *psc,
                                   int numConfigs, __GLXvisualConfig *config);
 
 
-#define DEFAULT_LIB_DIR "/usr/X11R6/lib/modules"
+#define DEFAULT_LIB_DIR "/usr/X11R6/lib/modules/dri"
+
+
+
+static void ErrorMessage(const char *msg)
+{
+    if (getenv("LIBGL_DEBUG")) {
+        fprintf(stderr, "libGL error: %s\n", msg);
+    }
+}
 
 
 /*
@@ -107,6 +116,9 @@ static void Find_CreateScreenFuncs(Display *dpy,
         b = XF86DRIGetClientDriverName(dpy, scrn, &driverMajor, &driverMinor,
                                        &driverPatch, &driverName);
         if (!b) {
+            char message[1000];
+            snprintf(message, 1000, "Cannot determine driver name for screen %d", scrn);
+            ErrorMessage(message);
             continue;
         }
 
@@ -128,7 +140,9 @@ static void Find_CreateScreenFuncs(Display *dpy,
             /*printf("OPEN %s\n", realDriverName);*/
             handle = dlopen(realDriverName, RTLD_LAZY);
             if (!handle) {
-                /*printf("dri_glx.c: dlopen failed: %s\n", dlerror());*/
+                char message[1000];
+                snprintf(message, 1000, "dlopen failed: %s", dlerror());
+                ErrorMessage(message);
                 continue;
             }
 
@@ -139,6 +153,9 @@ static void Find_CreateScreenFuncs(Display *dpy,
                 libraryHandles[scrn] = handle;
             }
             else {
+                char message[1000];
+                snprintf(message, 1000, "driCreateScreen() not defined in %s", realDriverName);
+                ErrorMessage(message);
                 dlclose(handle);
             }
         }
