@@ -2301,8 +2301,10 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
     }
 #endif
 
+#if 0 /* Disable for now */
   /* Initialize Xv extension support) */
     TDFXInitVideo (pScreen);
+#endif
 
   pScreen->SaveScreen = TDFXSaveScreen;
   pTDFX->CloseScreen = pScreen->CloseScreen;
