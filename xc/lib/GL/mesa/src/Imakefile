@@ -228,7 +228,7 @@ LinkSourceFile(zoom.h, ../../../../extras/Mesa/src)
 		hash.c \
 		hint.c \
 		image.c \
-		imaging.o \
+		imaging.c \
 		light.c \
 		lines.c \
 		logic.c \
