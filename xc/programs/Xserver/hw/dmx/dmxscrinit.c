@@ -63,12 +63,12 @@ int dmxColormapPrivateIndex;
 
 Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
 {
-    XSetWindowAttributes attribs;
-    XGCValues gcvals;
-    unsigned long mask;
-    int i, j;
-    DMXScreenInfo *dmxScreen = &dmxScreens[index];
-    int interval, preferBlanking, allowExposures; 
+    XSetWindowAttributes  attribs;
+    XGCValues             gcvals;
+    unsigned long         mask;
+    int                   i, j;
+    DMXScreenInfo        *dmxScreen = &dmxScreens[index];
+    int                   interval, preferBlanking, allowExposures; 
 
     if (dmxGeneration != serverGeneration) {
 	/* Allocate GC private index */
@@ -121,15 +121,18 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
      * things easier here.
      */
     for (i = 0; i < dmxScreen->numDepths; i++) {
-	int depth;
-	int visuals = 0;
-	int bitsPerRgb = 0;
-	int preferredClass = -1;
-	Pixel redMask = 0, greenMask = 0, blueMask = 0;
+	int    depth;
+	int    visuals        = 0;
+	int    bitsPerRgb     = 0;
+	int    preferredClass = -1;
+	Pixel  redMask        = 0;
+	Pixel  greenMask      = 0;
+	Pixel  blueMask       = 0;
 
 	depth = dmxScreen->depths[i];
 	for (j = 0; j < dmxScreen->numVisuals; j++) {
 	    XVisualInfo *vi;
+
 	    vi = &dmxScreen->visuals[j];
 	    if (vi->depth == depth) {
 		/* Assume the masks are all the same. */
@@ -248,9 +251,9 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
 
     XMapWindow(dmxScreen->display, dmxScreen->window);
 
-    mask = (GCFunction |
-	    GCPlaneMask |
-	    GCClipMask);
+    mask = (GCFunction
+	    | GCPlaneMask
+	    | GCClipMask);
     gcvals.function = GXcopy;
     gcvals.plane_mask = AllPlanes;
     gcvals.clip_mask = None;
