@@ -74,7 +74,7 @@ int mgaUpdateLock( mgaContextPtr mmesa, drmLockFlags flags )
    retcode = ioctl(mmesa->driFd, DRM_IOCTL_MGA_FLUSH, &lock);
    if(retcode != 0) {
       fprintf(stderr, "Lockupdate failed\n");
-      if(retcode = -EACCES) exit(1);
+      if(retcode == EACCES) exit(1);
       else return -1;
    }
    
