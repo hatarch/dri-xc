@@ -28,7 +28,7 @@
  * Authors: Paulo César Pereira de Andrade <pcpa@conectiva.com.br>
  *          David Dawes <dawes@xfree86.org>
  *
- * $XFree86: xc/programs/Xserver/hw/xfree86/drivers/vesa/vesa.c,v 1.34 2002/10/16 17:51:34 dawes Exp $
+ * $XFree86: xc/programs/Xserver/hw/xfree86/drivers/vesa/vesa.c,v 1.35 2002/12/12 04:52:26 dawes Exp $
  */
 
 #include "vesa.h"
@@ -173,17 +173,21 @@ static const char *shadowSymbols[] = {
 
 static const char *vbeSymbols[] = {
     "VBEBankSwitch",
-    "VBEFreeModeInfo",
+    "VBEExtendedInit",
+    "VBEFindSupportedDepths",
     "VBEGetModeInfo",
     "VBEGetVBEInfo",
     "VBEGetVBEMode",
-    "VBEInit",
+    "VBEPrintModes",
     "VBESaveRestore",
     "VBESetDisplayStart",
     "VBESetGetDACPaletteFormat",
     "VBESetGetLogicalScanlineLength",
     "VBESetGetPaletteData",
+    "VBESetModeNames",
+    "VBESetModeParameters",
     "VBESetVBEMode",
+    "VBEValidateModes",
     "vbeDoEDID",
     "vbeFree",
     NULL

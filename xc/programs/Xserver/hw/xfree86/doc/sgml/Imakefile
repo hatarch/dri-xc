@@ -3,7 +3,7 @@ XCOMM $XConsortium: Imakefile /main/16 1996/10/28 05:13:04 kaleb $
 
 
 
-XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/Imakefile,v 3.80 2002/06/03 21:22:09 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/Imakefile,v 3.81 2002/12/10 03:52:56 dawes Exp $
 
 #include <Server.tmpl>
 #include <lnxdoc.rules>
@@ -22,6 +22,7 @@ MANSGMLDEPENDS = mdefs.ent
   INDEXLIST = README.sgml $(RELNOTES) Status.sgml LICENSE.sgml Install.sgml \
 	      DESIGN.sgml Versions.sgml \
 	      mouse.sgml fonts.sgml DRI.sgml DRIcomp.sgml dps.sgml \
+	      XKB-Config.sgml XKB-Enhancing.sgml \
 	      Darwin.sgml isc.sgml LynxOS.sgml NetBSD.sgml OpenBSD.sgml \
 	      OS2Notes.sgml SCO.sgml Solaris.sgml \
               apm.sgml ati.sgml chips.sgml cyrix.sgml DECtga.sgml \
@@ -130,6 +131,8 @@ LinuxDocTarget(xinput)
 LinuxDocReadmeTarget(DRI)
 LinuxDocReadmeTarget(DRIcomp)
 LinuxDocReadmeTarget(dps)
+LinuxDocReadmeTarget(XKB-Config)
+LinuxDocReadmeTarget(XKB-Enhancing)
 
 SGMLMANDEFS=-D__drivermansuffix__='"$(DRIVERMANSUFFIX)"' \
 	    -D__filemansuffix__='"$(FILEMANSUFFIX)"' \

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon_driver.c,v 1.67 2002/10/16 04:53:15 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon_driver.c,v 1.74 2002/12/11 03:43:33 dawes Exp $ */
 /*
  * Copyright 2000 ATI Technologies Inc., Markham, Ontario, and
  *                VA Linux Systems Inc., Fremont, California.
@@ -60,6 +60,7 @@
 
 				/* Driver data structures */
 #include "radeon.h"
+#include "radeon_macros.h"
 #include "radeon_probe.h"
 #include "radeon_reg.h"
 #include "radeon_version.h"
@@ -271,6 +272,7 @@ static const char *drmSymbols[] = {
     "drmAddMap",
     "drmAgpAcquire",
     "drmAgpAlloc",
+    "drmAgpBase",
     "drmAgpBind",
     "drmAgpDeviceId",
     "drmAgpEnable",
@@ -309,6 +311,7 @@ static const char *driSymbols[] = {
     "DRIDestroyInfoRec",
     "DRIFinishScreenInit",
     "DRIGetContext",
+    "DRIGetDeviceInfo",
     "DRIGetSAREAPrivate",
     "DRILock",
     "DRIQueryVersion",
@@ -400,16 +403,27 @@ static struct
 
 extern int gRADEONEntityIndex;
 
-#if !defined(__alpha__)
-# define RADEONPreInt10Save(s, r1, r2)
-# define RADEONPostInt10Check(s, r1, r2)
+#if 0/*  !defined(__alpha__) */
+# define RADEONPreInt10Save(s, p)
+# define RADEONPostInt10Check(s, p)
 #else /* __alpha__ */
+struct RADEONInt10Save {
+	CARD32 MEM_CNTL;
+	CARD32 MEMSIZE;
+	CARD32 MPP_TB_CONFIG;
+};
+
+static Bool RADEONMapMMIO(ScrnInfoPtr pScrn);
+static Bool RADEONUnmapMMIO(ScrnInfoPtr pScrn);
+
 static void
-RADEONSaveRegsZapMemCntl(ScrnInfoPtr pScrn, CARD32 *MEM_CNTL, CARD32 *MEMSIZE)
+RADEONPreInt10Save(ScrnInfoPtr pScrn, void **pPtr)
 {
     RADEONInfoPtr  info   = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO;
     int            mapped = 0;
+    CARD32 CardTmp;
+    static struct RADEONInt10Save SaveStruct = { 0, 0, 0 };
 
     /*
      * First make sure we have the pci and mmio info and that mmio is mapped
@@ -428,9 +442,19 @@ RADEONSaveRegsZapMemCntl(ScrnInfoPtr pScrn, CARD32 *MEM_CNTL, CARD32 *MEMSIZE)
     RADEONMMIO = info->MMIO;
 
     /* Save the values and zap MEM_CNTL */
-    *MEM_CNTL = INREG(RADEON_MEM_CNTL);
-    *MEMSIZE = INREG(RADEON_CONFIG_MEMSIZE);
+    SaveStruct.MEM_CNTL = INREG(RADEON_MEM_CNTL);
+    SaveStruct.MEMSIZE = INREG(RADEON_CONFIG_MEMSIZE);
+    SaveStruct.MPP_TB_CONFIG = INREG(RADEON_MPP_TB_CONFIG);
+
+    /* 
+     * Zap MEM_CNTL and set MPP_TB_CONFIG<31:24> to 4
+     */
     OUTREG(RADEON_MEM_CNTL, 0);
+    CardTmp = SaveStruct.MPP_TB_CONFIG & 0x00ffffffu;
+    CardTmp |= 0x04 << 24;
+    OUTREG(RADEON_MPP_TB_CONFIG, CardTmp);
+
+    *pPtr = (void *)&SaveStruct;
 
     /* Unmap mmio space if we mapped it */
     if (mapped)
@@ -438,15 +462,16 @@ RADEONSaveRegsZapMemCntl(ScrnInfoPtr pScrn, CARD32 *MEM_CNTL, CARD32 *MEMSIZE)
 }
 
 static void
-RADEONCheckRegs(ScrnInfoPtr pScrn, CARD32 Saved_MEM_CNTL, CARD32 Saved_MEMSIZE)
+RADEONPostInt10Check(ScrnInfoPtr pScrn, void *ptr)
 {
     RADEONInfoPtr  info   = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO;
-    CARD32         MEM_CNTL;
+    struct RADEONInt10Save *pSave = ptr;
+    CARD32 CardTmp;
     int            mapped = 0;
 
     /* If we don't have a valid (non-zero) saved MEM_CNTL, get out now */
-    if (!Saved_MEM_CNTL)
+    if (!pSave || !pSave->MEM_CNTL)
 	return;
 
     /* First make sure that mmio is mapped */
@@ -461,31 +486,36 @@ RADEONCheckRegs(ScrnInfoPtr pScrn, CARD32 Saved_MEM_CNTL, CARD32 Saved_MEMSIZE)
      * two channels with the two channels configured differently), restore
      * the saved registers.
      */
-    MEM_CNTL = INREG(RADEON_MEM_CNTL);
-    if (!MEM_CNTL ||
-	((MEM_CNTL & 1) &&
-	 (((MEM_CNTL >> 8) & 0xff) != ((MEM_CNTL >> 24) & 0xff)))) {
+    CardTmp = INREG(RADEON_MEM_CNTL);
+    if (!CardTmp || 
+	((CardTmp & 1) && 
+	 (((CardTmp >> 8) & 0xff) != ((CardTmp >> 24) & 0xff)))) {
 	/* Restore the saved registers */
 	xf86DrvMsg(pScrn->scrnIndex, X_WARNING,
 		   "Restoring MEM_CNTL (%08x), setting to %08x\n",
-		   MEM_CNTL, Saved_MEM_CNTL);
-	OUTREG(RADEON_MEM_CNTL, Saved_MEM_CNTL);
+		   CardTmp, pSave->MEM_CNTL);
+	OUTREG(RADEON_MEM_CNTL, pSave->MEM_CNTL);
 
 	xf86DrvMsg(pScrn->scrnIndex, X_WARNING,
 		   "Restoring CONFIG_MEMSIZE (%08x), setting to %08x\n",
-		   INREG(RADEON_CONFIG_MEMSIZE), Saved_MEMSIZE);
-	OUTREG(RADEON_CONFIG_MEMSIZE, Saved_MEMSIZE);
+		   INREG(RADEON_CONFIG_MEMSIZE), pSave->MEMSIZE);
+	OUTREG(RADEON_CONFIG_MEMSIZE, pSave->MEMSIZE);
+    }
+
+    CardTmp = INREG(RADEON_MPP_TB_CONFIG);
+    if ((CardTmp & 0xff000000u) != (pSave->MPP_TB_CONFIG & 0xff000000u)) {
+	xf86DrvMsg(pScrn->scrnIndex, X_WARNING,
+	           "Restoring MPP_TB_CONFIG<31:24> (%02x), setting to %02x\n",
+	 	   CardTmp >> 24, pSave->MPP_TB_CONFIG >> 24);
+	CardTmp &= 0x00ffffffu;
+	CardTmp |= (pSave->MPP_TB_CONFIG & 0xff000000u);
+	OUTREG(RADEON_MPP_TB_CONFIG, CardTmp);
     }
 
     /* Unmap mmio space if we mapped it */
     if (mapped)
 	RADEONUnmapMMIO(pScrn);
 }
-
-# define RADEONPreInt10Save(s, r1, r2)					\
-	RADEONSaveRegsZapMemCntl((s), (r1), (r2))
-# define RADEONPostInt10Check(s, r1, r2)				\
-	RADEONCheckRegs((s), (r1), (r2))
 #endif /* __alpha__ */
 
 /* Allocate our private RADEONInfoRec */
@@ -2096,6 +2126,31 @@ static int RADEONValidateDDCModes(ScrnInfoPtr pScrn, char **ppModeName,
 		}
 	    }
 
+	    /* 
+	     * Add remaining DDC modes if they're smaller than the user
+	     * specified modes
+	     */
+	     
+	    for (p = ddcModes; p; p = next) {
+		next = p->next;
+		if (p->HDisplay <= maxVirtX && p->VDisplay <= maxVirtY) {
+		    /* Unhook from DDC modes */
+		    if (p->prev) p->prev->next = p->next;
+		    if (p->next) p->next->prev = p->prev;
+		    if (p == ddcModes) ddcModes = p->next;
+
+		    /* Add to used modes */
+		    if (last) {
+			last->next = p;
+			p->prev = last;
+		    } else {
+			first = p;
+			p->prev = NULL;
+		    }
+		    p->next = NULL;
+		    last = p;
+		}
+	    }
 	    /* Delete unused modes */
 	    while (ddcModes)
 		xf86DeleteMode(&ddcModes, ddcModes);
@@ -3018,10 +3073,10 @@ Bool RADEONPreInit(ScrnInfoPtr pScrn, int flags)
 {
     RADEONInfoPtr     info;
     xf86Int10InfoPtr  pInt10 = NULL;
-#ifdef __alpha__
-    CARD32            save1, save2;
+#if 1 /* def __alpha__ */
+    void *int10_save = NULL;
 #endif
-
+    
     RADEONTRACE(("RADEONPreInit\n"));
     if (pScrn->numEntities != 1) return FALSE;
 
@@ -3037,7 +3092,7 @@ Bool RADEONPreInit(ScrnInfoPtr pScrn, int flags)
     info->pEnt         = xf86GetEntityInfo(pScrn->entityList[0]);
     if (info->pEnt->location.type != BUS_PCI) goto fail;
 
-    RADEONPreInt10Save(pScrn, &save1, &save2);
+    RADEONPreInt10Save(pScrn, &int10_save);
 
     if (xf86IsEntityShared(pScrn->entityList[0])) {
 	if (xf86IsPrimInitDone(pScrn->entityList[0])) {
@@ -3075,7 +3130,7 @@ Bool RADEONPreInit(ScrnInfoPtr pScrn, int flags)
 
     if (flags & PROBE_DETECT) {
 	RADEONProbeDDC(pScrn, info->pEnt->index);
-	RADEONPostInt10Check(pScrn, save1, save2);
+	RADEONPostInt10Check(pScrn, int10_save);
 	return TRUE;
     }
 
@@ -3156,7 +3211,7 @@ Bool RADEONPreInit(ScrnInfoPtr pScrn, int flags)
 	if (!RADEONPreInitInt10(pScrn, &pInt10))
 	    goto fail;
 
-    RADEONPostInt10Check(pScrn, save1, save2);
+    RADEONPostInt10Check(pScrn, int10_save);
 
     if (!RADEONPreInitConfig(pScrn))
 	goto fail;
@@ -3455,11 +3510,12 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 		       (pScrn->displayWidth * pScrn->virtualY *
 			info->CurrentLayout.pixel_bytes * 3 + 1023) / 1024);
 	    info->directRenderingEnabled = FALSE;
-	} else if (info->ChipFamily >= CHIP_FAMILY_R300) {
+	} else if (info->ChipFamily >= CHIP_FAMILY_RV250) {
+	    /* Is this correct or do RV250's and M9's work? */
 	    info->directRenderingEnabled = FALSE;
 	    xf86DrvMsg(scrnIndex, X_WARNING,
 		       "Direct rendering not yet supported on "
-		       "Radeon 9700 and newer cards\n");
+		       "Radeon 9000 and newer cards\n");
 	} else {
 	    if (info->IsSecondary)
 		info->directRenderingEnabled = FALSE;
@@ -3558,9 +3614,6 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	int        bufferSize  = ((pScrn->virtualY * width_bytes
 				   + RADEON_BUFFER_ALIGN)
 				  & ~RADEON_BUFFER_ALIGN);
-	int        depthSize   = ((((pScrn->virtualY+15) & ~15) * width_bytes
-				   + RADEON_BUFFER_ALIGN)
-				  & ~RADEON_BUFFER_ALIGN);
 	int        l;
 	int        scanlines;
 
@@ -3592,7 +3645,7 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	 * pixmap cache.  Should be enough for a fullscreen background
 	 * image plus some leftovers.
 	 */
-	info->textureSize = info->FbMapSize - 5 * bufferSize - depthSize;
+	info->textureSize = info->FbMapSize - 6 * bufferSize;
 
 	/* If that gives us less than half the available memory, let's
 	 * be greedy and grab some more.  Sorry, I care more about 3D
@@ -3600,23 +3653,22 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	 * framebuffer's worth of pixmap cache anyway.
 	 */
 	if (info->textureSize < (int)info->FbMapSize / 2) {
-	    info->textureSize = info->FbMapSize - 4 * bufferSize - depthSize;
+	    info->textureSize = info->FbMapSize - 5 * bufferSize;
 	}
 	if (info->textureSize < (int)info->FbMapSize / 2) {
- 	    info->textureSize = info->FbMapSize - 3 * bufferSize - depthSize;
+ 	    info->textureSize = info->FbMapSize - 4 * bufferSize;
 	}
 	/* If there's still no space for textures, try without pixmap cache */
 	if (info->textureSize < 0) {
-	    info->textureSize = info->FbMapSize - 2 * bufferSize - depthSize
-				- 64/4*64;
+	    info->textureSize = info->FbMapSize - 3 * bufferSize - 64/4*64;
 	}
 
 	/* Check to see if there is more room available after the 8192nd
 	   scanline for textures */
-	if ((int)info->FbMapSize - 8192*width_bytes - bufferSize - depthSize
+	if ((int)info->FbMapSize - 8192*width_bytes - bufferSize*2
 	    > info->textureSize) {
 	    info->textureSize =
-		info->FbMapSize - 8192*width_bytes - bufferSize - depthSize;
+		info->FbMapSize - 8192*width_bytes - bufferSize*2;
 	}
 
 	/* If backbuffer is disabled, don't allocate memory for it */
@@ -3654,7 +3706,7 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 				/* Reserve space for the shared depth
                                  * buffer.
 				 */
-	info->depthOffset = ((info->textureOffset - depthSize +
+	info->depthOffset = ((info->textureOffset - bufferSize +
 			      RADEON_BUFFER_ALIGN) &
 			     ~(CARD32)RADEON_BUFFER_ALIGN);
 	info->depthPitch = pScrn->displayWidth;
@@ -3795,9 +3847,6 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	}
     }
 
-				/* Set Silken Mouse */
-    xf86SetSilkenMouse(pScreen);
-
 				/* Acceleration setup */
     if (!xf86ReturnOptValBool(info->Options, OPTION_NOACCEL, FALSE)) {
 	if (RADEONAccelInit(pScreen)) {
@@ -3818,12 +3867,15 @@ Bool RADEONScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 	info->accelOn = FALSE;
     }
 
+				/* DGA setup */
+    RADEONDGAInit(pScreen);
+
 				/* Backing store setup */
     miInitializeBackingStore(pScreen);
     xf86SetBackingStore(pScreen);
 
-				/* DGA setup */
-    RADEONDGAInit(pScreen);
+				/* Set Silken Mouse */
+    xf86SetSilkenMouse(pScreen);
 
 				/* Cursor setup */
     miDCInitialize(pScreen, xf86GetPointerScreenFuncs());
@@ -3941,31 +3993,6 @@ static void RADEONRestoreCommonRegisters(ScrnInfoPtr pScrn,
 	    usleep(100000);
 	}
     }
-}
-
-/* Write miscellaneous registers which might have been destroyed by an fbdevHW
- * call
- */
-static void RADEONRestoreFBDevRegisters(ScrnInfoPtr pScrn,
-					 RADEONSavePtr restore)
-{
-#ifdef XF86DRI
-    RADEONInfoPtr  info       = RADEONPTR(pScrn);
-    unsigned char *RADEONMMIO = info->MMIO;
-
-    /* Restore register for vertical blank interrupts */
-    if (info->irq) {
-	OUTREG(RADEON_GEN_INT_CNTL, restore->gen_int_cntl);
-    }
-
-    /* Restore registers for page flipping */
-    if (info->allowPageFlip) {
-	OUTREG(RADEON_CRTC_OFFSET_CNTL, restore->crtc_offset_cntl);
-	if (info->HasCRTC2) {
-	    OUTREG(RADEON_CRTC2_OFFSET_CNTL, restore->crtc2_offset_cntl);
-	}
-    }
-#endif
 }
 
 /* Write CRTC registers */
@@ -4393,28 +4420,6 @@ static void RADEONSaveCommonRegisters(ScrnInfoPtr pScrn, RADEONSavePtr save)
     save->surface_cntl	     = INREG(RADEON_SURFACE_CNTL);
 }
 
-/* Read miscellaneous registers which might be destroyed by an fbdevHW call */
-static void RADEONSaveFBDevRegisters(ScrnInfoPtr pScrn, RADEONSavePtr save)
-{
-#ifdef XF86DRI
-    RADEONInfoPtr  info       = RADEONPTR(pScrn);
-    unsigned char *RADEONMMIO = info->MMIO;
-
-    /* Save register for vertical blank interrupts */
-    if (info->irq) {
-	save->gen_int_cntl = INREG(RADEON_GEN_INT_CNTL);
-    }
-
-    /* Save registers for page flipping */
-    if (info->allowPageFlip) {
-	save->crtc_offset_cntl = INREG(RADEON_CRTC_OFFSET_CNTL);
-	if (info->HasCRTC2) {
-	    save->crtc2_offset_cntl = INREG(RADEON_CRTC2_OFFSET_CNTL);
-	}
-    }
-#endif
-}
-
 /* Read CRTC registers */
 static void RADEONSaveCrtcRegisters(ScrnInfoPtr pScrn, RADEONSavePtr save)
 {
@@ -4692,6 +4697,7 @@ static void RADEONInitCommonRegisters(RADEONSavePtr save, RADEONInfoPtr info)
     save->cap0_trig_cntl     = 0;
     save->cap1_trig_cntl     = 0;
     save->bus_cntl           = info->BusCntl;
+    save->gen_int_cntl       = info->gen_int_cntl;
     /*
      * If bursts are enabled, turn on discards
      * Radeon doesn't have write bursts
@@ -5391,11 +5397,7 @@ Bool RADEONSwitchMode(int scrnIndex, DisplayModePtr mode, int flags)
     if (info->accelOn) info->accel->Sync(pScrn);
 
     if (info->FBDev) {
-	RADEONSaveFBDevRegisters(pScrn, &info->ModeReg);
-
 	ret = fbdevHWSwitchMode(scrnIndex, mode, flags);
-
-	RADEONRestoreFBDevRegisters(pScrn, &info->ModeReg);
     } else {
 	info->IsSwitching = TRUE;
 	if (info->Clone && info->CloneModes) {
@@ -5569,8 +5571,6 @@ Bool RADEONEnterVT(int scrnIndex, int flags)
 	if (!fbdevHWEnterVT(scrnIndex,flags)) return FALSE;
 	info->PaletteSavedOnVT = FALSE;
 	info->ModeReg.surface_cntl = INREG(RADEON_SURFACE_CNTL);
-
-	RADEONRestoreFBDevRegisters(pScrn, &info->ModeReg);
     } else
 	if (!RADEONModeInit(pScrn, pScrn->currentMode)) return FALSE;
 
@@ -5579,6 +5579,12 @@ Bool RADEONEnterVT(int scrnIndex, int flags)
 
 #ifdef XF86DRI
     if (info->directRenderingEnabled) {
+	if (info->irq) {
+	    /* Need to make sure interrupts are enabled */
+	    unsigned char *RADEONMMIO = info->MMIO;
+	    OUTREG(RADEON_GEN_INT_CNTL, info->gen_int_cntl);
+	}
+
 	RADEONCP_START(pScrn, info);
 	DRIUnlock(pScrn->pScreen);
     }
@@ -5612,9 +5618,6 @@ void RADEONLeaveVT(int scrnIndex, int flags)
     if (info->FBDev) {
 	RADEONSavePalette(pScrn, save);
 	info->PaletteSavedOnVT = TRUE;
-
-	RADEONSaveFBDevRegisters(pScrn, &info->ModeReg);
-
 	fbdevHWLeaveVT(scrnIndex,flags);
     }
 

@@ -9,7 +9,7 @@
 <date>29 September 2002</date>
 
 <ident>
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/fonts.sgml,v 1.16 2002/10/17 00:49:02 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/fonts.sgml,v 1.17 2002/11/20 23:21:45 dawes Exp $
 </ident>
 
 <toc>
@@ -62,7 +62,8 @@ After the fonts have been converted, you should copy all the font
 files that you wish to make available into a arbitrary directory, say
 `<tt>/usr/local/share/fonts/bitmap/</tt>'.  You should then create the
 index file `<tt/fonts.dir/' by running the command `<tt/mkfontdir/'
-(please see the <tt/mkfontdir/(1) manual page for more information):
+(please see the <htmlurl name="mkfontdir(1)" url="mkfontdir.1.html">
+manual page for more information):
 <tscreen><verb>
 $ mkdir /usr/local/share/fonts/bitmap 
 $ cp *.pcf.gz /usr/local/share/fonts/bitmap
@@ -104,8 +105,8 @@ the first field is the name of the font file, and the second one is
 the name under which the font will appear to the server.  This name
 should obey the X Logical Font Description conventions (see Section
 <ref id="sec:xlfd" name="The X Logical Font Description">).  The
-format of this file is fully described in the <tt/mkfontdir/(1) manual
-page.
+format of this file is fully described in the <htmlurl name="mkfontdir(1)"
+url="mkfontdir.1.html"> manual page.
 
 Note that multiple lines may point at the same font file.  This is
 most commonly done in order to make a single font available under
@@ -133,9 +134,10 @@ the `<tt/-e/' flag:
 $ cd /usr/local/share/fonts/Type1
 $ mkfontdir -e /usr/X11R6/lib/font/encodings
 </verb></tscreen>
-For more information, please see the <tt/mkfontdir/(1) manual page and
-Section <ref id="sec:internationalisation" name="Fonts and
-internationalisation"> later in this document.
+For more information, please see the <htmlurl name="mkfontdir(1)"
+url="mkfontdir.1.html"> manual page and Section <ref
+id="sec:internationalisation" name="Fonts and internationalisation">
+later in this document.
 
 <sect1>Installing CID-keyed fonts <label id="sec:cid-fonts">
 
@@ -243,7 +245,8 @@ $ xset fp+ /usr/local/fonts/bitmap
 Conversely, an element may be removed from the front of the font path
 with `<tt/xset -fp/', and removed from the end with `<tt/xset fp-/'.
 
-For more information, please consult the <tt/xset/(1) manual page.
+For more information, please consult the <htmlurl name="xset(1)"
+url="xset.1.html"> manual page.
 
 <sect2>Permanent modification of the font path
 
@@ -257,8 +260,8 @@ FontPath "/usr/local/fonts/Type1"
 FontPath "/usr/local/fonts/bitmap"
 </verb></tscreen>
 
-For more information, please consult the `<tt/XF86Config/'(5) manual
-page.
+For more information, please consult the <htmlurl name="XF86Config(5)"
+url="XF86Config.5.html"> manual page.
 
 <sect1>Troubleshooting <label id="sec:troubleshooting">
 
@@ -592,9 +595,9 @@ file named `<tt/encodings.dir/'.  If found, this file is scanned for
 the requested encoding, and the relevant encoding definition file is
 read in.  The `<tt/mkfontdir/' utility, when invoked with the
 `<tt/-e/' option followed by the name of a directory containing
-encoding files, can be used to automatically build
-`<tt/encodings.dir/' files.  See the <tt/mkfontdir/(1) manual page for
-more details.
+encoding files, can be used to automatically build `<tt/encodings.dir/'
+files.  See the <htmlurl name="mkfontdir(1)" url="mkfontdir.1.html">
+manual page for more details.
 
 A number of encoding files for common encodings are included with
 XFree86.  Information on writing new encoding files can be found in
@@ -669,9 +672,9 @@ an `<tt/encodings.dir/' entry.
 If your platform supports it (it probably does), encoding files may be
 compressed or gzipped.
 
-The `<tt/encoding.dir/' files are best maintained by the
-`<tt/mkfontdir/' utility.  Please see the <tt/mkfontdir/(1) manual
-page for more information.
+The `<tt/encoding.dir/' files are best maintained by the `<tt/mkfontdir/'
+utility.  Please see the <htmlurl name="mkfontdir(1)"
+url="mkfontdir.1.html"> manual page for more information.
 
 <sect1>Format of encoding files <label id="sec:format-encoding-files">
 
@@ -886,8 +889,8 @@ is very simple: it consists of a series of lines each mapping an alias name to a
   "-ogonki-alamakota-medium-r-normal--0-0-0-0-p-0-adobe-fontspecific"
 </verb></tscreen>
 (both XLFD names on a single line).  The syntax of the
-`<tt/fonts.alias/' file is more precisely described in the
-<tt/mkfontdir/(1) manual page.
+`<tt/fonts.alias/' file is more precisely described in the <htmlurl
+name="mkfontdir(1)" url="mkfontdir.1.html"> manual page.
 
 <sect>Additional notes about TrueType support
 
@@ -1082,12 +1085,15 @@ fields of their XLFD set to `<tt/iso10646-1/'.
 <sect>References
 
 <p>XFree86 comes with extensive documentation in the form of manual
-pages and typeset documents.  Before installing fonts, you really
-should read the <tt/mkfontdir/(1) manual page; other manual pages of
-interest include <tt/X/(1), <tt/Xserver/(1), <tt/xset/(1),
-<tt/xlsfonts/(1) and <tt/showfont/(1).  In addition, you may want to
-read the X Logical Font Description document, by Jim Flowers, which is
-provided in the file `<tt>xc/doc/xlfd.PS.Z</tt>'.
+pages and typeset documents.  Before installing fonts, you really should
+read the <htmlurl name="mkfontdir(1)" url="mkfontdir.1.html"> manual
+page; other manual pages of interest include <htmlurl name="X(1)"
+url="X.1.html">, <htmlurl name="Xserver(1)" url="Xserver.1.html">,
+<htmlurl name="xset(1)" url="xset.1.html">, <htmlurl name="xlsfonts(1)"
+url="xlsfonts.1.html"> and <htmlurl name="showfont(1)"
+url="showfont.1.html">.  In addition, you may want to read the X Logical
+Font Description document, by Jim Flowers, which is provided in the file
+`<tt>xc/doc/xlfd.PS.Z</tt>'.
 
 The <url name="comp.fonts FAQ"
 url="http://www.netmeg.net/faq/computers/fonts/">, which is

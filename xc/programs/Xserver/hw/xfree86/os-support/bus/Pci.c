@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bus/Pci.c,v 1.64 2002/10/03 16:35:56 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/bus/Pci.c,v 1.68 2002/12/14 04:41:13 dawes Exp $ */
 /*
  * Pci.c - New server PCI access functions
  *
@@ -636,6 +636,7 @@ pciGenFindNext(void)
 	    for (pciBusNum = 0;  !pciBusInfo[pciBusNum];  ++pciBusNum);
 	    pciFuncNum = 0;
 	    pciDevNum = 0;
+	    previousBus = pciBusNum; /* make sure previousBus exists */
 	} else {
 #ifdef PCI_MFDEV_SUPPORT
 #ifdef DEBUGPCI
@@ -818,6 +819,9 @@ CARD32
 pciCfgMech1Read(PCITAG tag, int offset)
 {
   unsigned long rv = 0xffffffff;
+#ifdef DEBUGPCI
+  ErrorF("pciCfgMech1Read(tag=%08x,offset=%08x)\n", tag, offset);
+#endif
 
 #if defined(__powerpc__)
   signal(SIGBUS, buserr);
@@ -830,7 +834,12 @@ pciCfgMech1Read(PCITAG tag, int offset)
 #if defined(__powerpc__)
   signal(SIGBUS, SIG_DFL);
   if (buserr_detected)
+  {
+#ifdef DEBUGPCI
+    ErrorF("pciCfgMech1Read() BUS ERROR\n");
+#endif
     return(0xffffffff);
+  }
   else
 #endif
     return(rv);
@@ -839,6 +848,11 @@ pciCfgMech1Read(PCITAG tag, int offset)
 void
 pciCfgMech1Write(PCITAG tag, int offset, CARD32 val)
 {
+#ifdef DEBUGPCI
+  ErrorF("pciCfgMech1Write(tag=%08x,offset=%08x,val=%08x)\n",
+        tag, offset,val);
+#endif
+
 #if defined(__powerpc__)
   signal(SIGBUS, SIG_IGN);
 #endif
@@ -1023,12 +1037,14 @@ xf86scanpci(int flags)
 	case 2:
 	    i = PCI_SECONDARY_BUS_EXTRACT(devp->pci_pp_bus_register, devp->tag);
 	    if (i > devp->busnum) {
-		pciBusInfo[i]->bridge = devp;
-		/*
-		 * The back link needs to be set here, and is unlikely to
-		 * change.
-		 */
-		devp->businfo = pciBusInfo[i];
+		if (pciBusInfo[i]) {
+		    pciBusInfo[i]->bridge = devp;
+		    /*
+                     * The back link needs to be set here, and is unlikely to
+		     * change.
+		     */
+		    devp->businfo = pciBusInfo[i];
+		}
 #ifdef ARCH_PCI_PCI_BRIDGE
 		ARCH_PCI_PCI_BRIDGE(devp);
 #endif

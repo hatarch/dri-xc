@@ -9,7 +9,7 @@
 <date>16 January 2002
 
 <ident>
-$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/Install.sgml,v 1.13 2002/01/16 20:38:44 dawes Exp $
+$XFree86: xc/programs/Xserver/hw/xfree86/doc/sgml/Install.sgml,v 1.14 2002/11/09 21:41:02 dawes Exp $
 </ident>
 
 <abstract>
@@ -43,7 +43,7 @@ XFree86 &relvers; is an update release.  The most recent full release
 Information about downloading and installing &fullrelvers; can be found
 in the installation document for that version, which can be found
 on the <url name="XFree86 web site"
-url="http://www.xfree86.org/pub/XFree86/&fullrelvers/Install.html">.
+url="http://www.xfree86.org/&fullrelvers/Install.html">.
 ]]>
 
 We provide XFree86 &relvers; <![ %updaterel [update ]]>binaries for a range

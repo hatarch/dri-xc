@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/input/keyboard/kbd.c,v 1.2 2002/10/16 04:53:16 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/input/keyboard/kbd.c,v 1.3 2002/12/12 18:29:10 eich Exp $ */
 
 /*
  * Copyright (c) 2002 by The XFree86 Project, Inc.
@@ -512,6 +512,10 @@ PostKbdEvent(InputInfoPtr pInfo, unsigned int scanCode, Bool down)
   int         keycode;
   unsigned long changeLock = 0;
   static int  lockkeys = 0;
+
+  /* Disable any keyboard processing while in suspend */
+  if (xf86inSuspend)
+      return;
 
   /*
    * First do some special scancode remapping ...

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/ramdac/xf86Cursor.h,v 1.7 2001/05/18 20:22:31 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/ramdac/xf86Cursor.h,v 1.9 2002/11/01 06:07:25 keithp Exp $ */
 
 #ifndef _XF86CURSOR_H
 #define _XF86CURSOR_H
@@ -19,6 +19,11 @@ typedef struct _xf86CursorInfoRec {
     unsigned char* (*RealizeCursor)(struct _xf86CursorInfoRec *, CursorPtr);
     Bool (*UseHWCursor)(ScreenPtr, CursorPtr);
 
+#ifdef ARGB_CURSOR
+    Bool (*UseHWCursorARGB) (ScreenPtr, CursorPtr);
+    void (*LoadCursorARGB) (ScrnInfoPtr, CursorPtr);
+#endif
+
 } xf86CursorInfoRec, *xf86CursorInfoPtr;
 
 Bool xf86InitCursor(
@@ -34,6 +39,8 @@ void xf86SetCursor(ScreenPtr pScreen, CursorPtr pCurs, int x, int y);
 void xf86MoveCursor(ScreenPtr pScreen, int x, int y);
 void xf86RecolorCursor(ScreenPtr pScreen, CursorPtr pCurs, Bool displayed);
 Bool xf86InitHardwareCursor(ScreenPtr pScreen, xf86CursorInfoPtr infoPtr);
+
+void xf86ForceHWCursor (ScreenPtr pScreen, Bool on);
 
 extern int xf86CursorScreenIndex;
 

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Mode.c,v 1.61 2002/11/07 20:55:19 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Mode.c,v 1.62 2002/12/09 11:32:47 eich Exp $ */
 
 /*
  * Copyright (c) 1997,1998 by The XFree86 Project, Inc.
@@ -1907,6 +1907,9 @@ PrintModeline(int scrnIndex,DisplayModePtr mode)
     if (mode->Flags & V_NVSYNC) add(&flags, "-vsync");
     if (mode->Flags & V_PCSYNC) add(&flags, "+csync");
     if (mode->Flags & V_NCSYNC) add(&flags, "-csync");
+#if 0
+    if (mode->Flags & V_CLKDIV2) add(&flags, "vclk/2");
+#endif
     xf86DrvMsgVerb(scrnIndex, X_INFO, 3,
 		   "Modeline \"%s\"  %6.2f  %i %i %i %i  %i %i %i %i%s\n",
 		   mode->name, mode->Clock/1000., mode->HDisplay,

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/linux/lnx_video.c,v 3.61 2002/04/04 14:05:54 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/linux/lnx_video.c,v 3.63 2002/11/25 14:05:04 eich Exp $ */
 /*
  * Copyright 1992 by Orest Zborowski <obz@Kodak.com>
  * Copyright 1993 by David Wexelblat <dwex@goblin.org>
@@ -265,15 +265,13 @@ mtrr_add_wc_region(int screenNum, unsigned long base, unsigned long size,
 	 */
 
 	{
-	    unsigned long last, lbase, d_size;
+	    unsigned long lbase, d_size = 1;
 	    unsigned long n_size = size;
 	    unsigned long n_base = base;
-	    int i;
 
-	    last = n_base + n_size - 1;
-	    for (lbase = n_base, i = 0; !(lbase & 1); lbase = lbase >> 1, i++);
-	    d_size = 1 << i;
-	    while ((n_base + d_size - 1) > last)
+	    for (lbase = n_base, d_size = 1; !(lbase & 1);
+		 lbase = lbase >> 1, d_size <<= 1);
+	    while (d_size > n_size)
 		d_size = d_size >> 1;
 #ifdef DEBUG
 	    ErrorF("WC_BASE: 0x%lx WC_END: 0x%lx\n",base,base+d_size-1);
@@ -717,7 +715,7 @@ mapVidMemSparse(int ScreenNum, unsigned long Base, unsigned long Size, int flags
 
     close(fd);
       
-    if (ret == (unsigned long)MAP_FAILED || ret != (DENSE_BASE + Base)) {
+    if (ret == (unsigned long)MAP_FAILED) {
         FatalError("xf86MapVidMemSparse: Could not (dense) mmap fb (%s)\n",
 		   strerror(errno));
     }
@@ -744,7 +742,7 @@ mapVidMemSparse(int ScreenNum, unsigned long Base, unsigned long Size, int flags
 		Base, Size, ret);
 
 #endif
-    return (pointer)(DENSE_BASE + Base);
+    return (pointer) ret;
 }
 
 static void

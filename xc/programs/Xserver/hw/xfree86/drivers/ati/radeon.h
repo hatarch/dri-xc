@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon.h,v 1.29 2002/10/12 01:38:07 martin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/radeon.h,v 1.32 2002/10/31 18:06:59 anderson Exp $ */
 /*
  * Copyright 2000 ATI Technologies Inc., Markham, Ontario, and
  *                VA Linux Systems Inc., Fremont, California.
@@ -342,6 +342,9 @@ typedef struct {
     xf86CursorInfoPtr cursor;
     unsigned long     cursor_start;
     unsigned long     cursor_end;
+#ifdef ARGB_CURSOR
+    Bool	      cursor_argb;
+#endif
 
     /*
      * XAAForceTransBlit is used to change the behavior of the XAA
@@ -515,6 +518,7 @@ typedef struct {
     int               perctx_sarea_size;
 #endif
 #endif
+    CARD32            gen_int_cntl;
 
 				/* XVideo */
     XF86VideoAdaptorPtr adaptor;

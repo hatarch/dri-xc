@@ -1,6 +1,6 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Configure.c,v 3.75 2002/09/16 18:05:44 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/common/xf86Configure.c,v 3.77 2002/11/27 11:42:59 alanh Exp $ */
 /*
- * Copyright 2000 by Alan Hourihane, Sychdyn, North Wales.
+ * Copyright 2000-2002 by Alan Hourihane, Flint Mountain, North Wales.
  *
  * Permission to use, copy, modify, distribute, and sell this software and its
  * documentation for any purpose is hereby granted without fee, provided that
@@ -169,8 +169,14 @@ xf86AddBusDeviceToConfigure(const char *driver, BusType bus, void *busData, int 
 				 NOVENDOR, NOSUBSYS,
 				 &VendorName, &CardName, NULL, NULL);
 
-	if (!VendorName || !CardName) {
-   	    FatalError("\nXFree86 has found a valid card configuration.\nUnfortunately the appropriate data has not been added to xf86PciInfo.h.\nPlease forward 'scanpci -v' output to XFree86 support team.");
+	if (!VendorName) {
+	    VendorName = xnfalloc(15);
+	    sprintf((char*)VendorName, "Unknown Vendor");
+	}
+
+	if (!CardName) {
+	    CardName = xnfalloc(14);
+	    sprintf((char*)CardName, "Unknown Board");
 	}
 
 	NewDevice.GDev.identifier =
@@ -621,6 +627,8 @@ configureModuleSection (void)
             /* Add only those font backends which are referenced by fontpath */
             /* 'strstr(dFP,"/dir")' is meant as 'dFP =~ m(/dir\W)' */
     	    if (defaultFontPath && (
+		(strcmp(*el, "xtt")  == 0 &&
+		 strstr(defaultFontPath, "/TrueType")) ||
     	        (strcmp(*el, "type1")  == 0 &&
 		 strstr(defaultFontPath, "/Type1")) ||
     	        (strcmp(*el, "speedo") == 0 &&

@@ -34,7 +34,7 @@
  *
  *
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3/s3_driver.c,v 1.9 2002/09/16 18:05:58 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3/s3_driver.c,v 1.11 2002/12/11 17:30:48 dawes Exp $ */
 
 
 #include "xf86.h"
@@ -164,7 +164,7 @@ static OptionInfoRec S3Options[] = {
 	{ -1, NULL, OPTV_NONE, {0}, FALSE }
 };
 
-RamDacSupportedInfoRec IBMRamdacs[] = {
+RamDacSupportedInfoRec S3IBMRamdacs[] = {
 	{ IBM524_RAMDAC },
 	{ IBM524A_RAMDAC },
 	{ -1 }
@@ -700,7 +700,7 @@ static Bool S3PreInit(ScrnInfoPtr pScrn, int flags)
         i = xf86ValidateModes(pScrn, pScrn->monitor->Modes,
                               pScrn->display->modes, clockRanges,
                               NULL, 256, 2048, pScrn->bitsPerPixel,
-                              128, 2048, pScrn->virtualX,
+                              128, 2048, pScrn->display->virtualX,
                               pScrn->display->virtualY, pScrn->videoRam * 1024,
                               LOOKUP_BEST_REFRESH);
 

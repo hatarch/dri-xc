@@ -24,7 +24,7 @@
  *
  *
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3/s3_IBMRGB.c,v 1.3 2001/10/28 03:33:44 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/s3/s3_IBMRGB.c,v 1.4 2002/12/11 17:30:48 dawes Exp $ */
 
 
 #include "xf86.h"
@@ -133,7 +133,7 @@ Bool S3ProbeIBMramdac(ScrnInfoPtr pScrn)
 		return FALSE;
 	}
 
-	pS3->RamDac = IBMramdacProbe(pScrn, IBMRamdacs);
+	pS3->RamDac = IBMramdacProbe(pScrn, S3IBMRamdacs);
 	if (pS3->RamDac)
 		return TRUE;
 
