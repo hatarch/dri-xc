@@ -101,7 +101,7 @@ static void tdfxTexGetInfo( const GLcontext *ctx, int w, int h,
     * |ar| > 3 by scaling the image and using an 8x1 aspect ratio.
     */
    if ( ar >= 0 ) {
-      ASSERT( width >= height );
+      ASSERT( w >= h );
       lod = logw;
       s = 256.0;
       ws = 1;
@@ -114,7 +114,7 @@ static void tdfxTexGetInfo( const GLcontext *ctx, int w, int h,
 	 hs = 1 << (ar - 3);
       }
    } else {
-      ASSERT( width < height );
+      ASSERT( w < h );
       lod = logh;
       t = 256.0;
       hs = 1;
@@ -288,7 +288,7 @@ tdfxTexGetFormat( tdfxContextPtr fxMesa, struct gl_texture_image *texImage,
 	 }
       }
       if ( allow32bpp && is32bpp ) {
-	 SET_FORMAT( GR_TEXFMT_ARGB_8888, _mesa_texformat_rgba8888 );
+	 SET_FORMAT( GR_TEXFMT_ARGB_8888, _mesa_texformat_argb8888 );
       } else {
 	 SET_FORMAT( GR_TEXFMT_ARGB_4444, _mesa_texformat_argb4444 );
       }
@@ -301,7 +301,7 @@ tdfxTexGetFormat( tdfxContextPtr fxMesa, struct gl_texture_image *texImage,
 	 break;
       }
       if ( allow32bpp && is32bpp ) {
-	 SET_FORMAT( GR_TEXFMT_ARGB_8888, _mesa_texformat_rgba8888 );
+	 SET_FORMAT( GR_TEXFMT_ARGB_8888, _mesa_texformat_argb8888 );
       } else {
 	 SET_FORMAT( GR_TEXFMT_RGB_565, _mesa_texformat_rgb565 );
       }
