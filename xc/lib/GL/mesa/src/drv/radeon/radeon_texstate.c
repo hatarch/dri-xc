@@ -51,7 +51,7 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
    radeonTexObjPtr t = (radeonTexObjPtr)tObj->DriverData;
    struct gl_texture_image *texImage = tObj->Image[0];
    const struct gl_texture_format *texFormat = texImage->TexFormat;
-   GLint log2Width, log2Height, log2Size, log2MinSize;
+   GLint log2Width, log2Height, log2Size;
    GLint totalSize;
    GLint texelsPerDword = 0, blitWidth = 0, blitPitch = 0;
    GLint x, y, width, height;
@@ -91,6 +91,7 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
     * can't upload mipmaps directly and have to reference their location
     * from the aligned start of the whole image.
     */
+   blitWidth = MAX2( texImage->Width, blitPitch );
 
    /* Calculate mipmap offsets and dimensions.
     */
@@ -104,8 +105,6 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
       texImage = tObj->Image[i];
       if ( !texImage )
 	 break;
-
-      blitWidth = MAX2( texImage->Width, blitPitch );
 
       if ( 0 )
 	 fprintf( stderr, "total size=%d %d\n",
@@ -161,8 +160,6 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
       }
    }
 
-   log2MinSize = log2Size - i + 1;
-
    /* Align the total size of texture memory block.
     */
    t->totalSize = (totalSize + RADEON_OFFSET_MASK) & ~RADEON_OFFSET_MASK;
@@ -170,7 +167,7 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
    /* Hardware state:
     */
    t->pp_txfilter &= ~RADEON_MAX_MIP_LEVEL_MASK;
-   t->pp_txfilter |= log2Size << RADEON_MAX_MIP_LEVEL_SHIFT;
+   t->pp_txfilter |= i << RADEON_MAX_MIP_LEVEL_SHIFT;
 
    t->pp_txformat &= ~(RADEON_TXFORMAT_WIDTH_MASK |
 		       RADEON_TXFORMAT_HEIGHT_MASK);
