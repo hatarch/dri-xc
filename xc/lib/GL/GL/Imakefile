@@ -142,6 +142,20 @@ OTHERREQUIREDLIBS = -lglide3 -ldl
     DRVPOBJS = $(MGAPOBJS) $(COMMONPOBJS) $(MESAPOBJS) $(DRIMESAPOBJS) \
 		$(DRMPOBJS)
 
+#elif GlxBuiltInMach64
+
+#define MesaDrvMACH64BuildDir $(GLXLIBSRC)/mesa/src/drv/mach64/
+#include "../mesa/src/drv/mach64/Imakefile.inc"
+
+     DRVOBJS = $(MACH64OBJS)  $(COMMONOBJS)  $(MESAOBJS)  $(DRIMESAOBJS) \
+		$(DRMOBJS)
+    DRVUOBJS = $(MACH64UOBJS) $(COMMONUOBJS) $(MESAUOBJS) $(DRIMESAUOBJS) \
+		$(DRMUOBJS)
+    DRVDOBJS = $(MACH64DOBJS) $(COMMONDOBJS) $(MESADOBJS) $(DRIMESADOBJS) \
+		$(DRMDOBJS)
+    DRVPOBJS = $(MACH64POBJS) $(COMMONPOBJS) $(MESAPOBJS) $(DRIMESAPOBJS) \
+		$(DRMPOBJS)
+
 #elif GlxBuiltInR128
 
 #define MesaDrvR128BuildDir $(GLXLIBSRC)/mesa/src/drv/r128/

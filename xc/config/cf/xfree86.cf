@@ -337,7 +337,7 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 # endif
 
 # ifndef DriDrivers
-#  define DriDrivers		gamma i810 i830 mga r128 radeon r200 \
+#  define DriDrivers		gamma i810 i830 mga mach64 r128 radeon r200 \
 				/*sis*/ tdfx DevelDRIDrivers
 # endif
 #endif
@@ -768,7 +768,7 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 				XF86OSCardDrivers XF86ExtraCardDrivers
 # endif
 # ifndef DriDrivers
-#  define DriDrivers		gamma tdfx mga r128 radeon r200 /*sis*/
+#  define DriDrivers		gamma tdfx mga mach64 r128 radeon r200 /*sis*/
 # endif
 #endif
 
@@ -856,7 +856,7 @@ XCOMM $Xorg: xfree86.cf,v 1.4 2000/08/17 19:41:49 cpqbld Exp $
 				XF86OSCardDrivers XF86ExtraCardDrivers
 # endif
 # ifndef DriDrivers
-#  define DriDrivers		gamma tdfx mga r128 radeon r200
+#  define DriDrivers		gamma tdfx mga mach64 r128 radeon r200
 # endif
 #endif
 
@@ -1153,6 +1153,9 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #  ifndef GlxBuiltInI830
 #    define GlxBuiltInI830         NO
 #  endif
+#  ifndef GlxBuiltInMach64
+#    define GlxBuiltInMach64       NO
+#  endif
 #  ifndef GlxBuiltInR128
 #    define GlxBuiltInR128         NO
 #  endif
@@ -1173,6 +1176,7 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
       GlxBuiltInMga || \
       GlxBuiltInI810 || \
       GlxBuiltInI830 || \
+      GlxBuiltInMach64 || \
       GlxBuiltInR128 || \
       GlxBuiltInRadeon || \
       GlxBuiltInR200 || \
@@ -1186,6 +1190,7 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
       GlxBuiltInMga || \
       GlxBuiltInI810 || \
       GlxBuiltInI830 || \
+      GlxBuiltInMach64 || \
       GlxBuiltInR128 || \
       GlxBuiltInRadeon || \
       GlxBuiltInR200 || \
@@ -1214,6 +1219,9 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #    endif
 #    if GlxBuiltInI830
 #      define DriDrivers i830
+#    endif
+#    if GlxBuiltInMach64
+#      define DriDrivers mach64
 #    endif
 #    if GlxBuiltInR128
 #      define DriDrivers r128

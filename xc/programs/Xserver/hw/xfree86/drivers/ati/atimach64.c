@@ -43,6 +43,11 @@
  * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
  * DEALINGS IN THE SOFTWARE.
  */
+/* 
+ * DRI support by:
+ *    Manuel Teira
+ *    Leif Delgass <ldelgass@retinalburn.net>
+ */
 
 #include "ati.h"
 #include "atibus.h"
@@ -233,7 +238,14 @@ ATIMach64PreInit
          * When possible, max out command FIFO size.
          */
         if (pATI->Chip >= ATI_CHIP_264VT4)
+#ifdef XF86DRI
+	    /* Changing the FIFO depth seems to interfere with DMA, so use 
+	     * default of 128 entries (0x01)
+	     */
+	    pATIHW->gui_cntl = (inm(GUI_CNTL) & ~CMDFIFO_SIZE_MODE) | 0x01;
+#else
             pATIHW->gui_cntl = inm(GUI_CNTL) & ~CMDFIFO_SIZE_MODE;
+#endif
 
         /* Initialise destination registers */
         pATIHW->dst_off_pitch =
@@ -702,7 +714,7 @@ ATIMach64Set
         pATI->EngineIsBusy = TRUE;      /* Force engine poll */
         ATIMach64WaitForIdle(pATI);
 
-        /* Load FIFO size */
+	/* Load FIFO size */
         if (pATI->Chip >= ATI_CHIP_264VT4)
         {
             outm(GUI_CNTL, pATIHW->gui_cntl);
@@ -902,6 +914,10 @@ ATIMach64SetDPMSMode
             return;
     }
 
+#ifdef XF86DRI
+    ATIDRILock(pScreenInfo);
+#endif
+
     if (pATI->pXAAInfo && pATI->pXAAInfo->NeedToSync)
         (*pATI->pXAAInfo->Sync)(pScreenInfo);
 
@@ -992,6 +1008,11 @@ ATIMach64SetDPMSMode
             }
         }
     }
+
+#ifdef XF86DRI
+    ATIDRIUnlock(pScreenInfo);
+#endif
+
 }
 
 /*
@@ -1038,128 +1059,238 @@ ATIMach64Sync
 {
     ATIPtr pATI = ATIPTR(pScreenInfo);
 
-    ATIMach64WaitForIdle(pATI);
+#ifdef XF86DRI
+    if (pATI->directRenderingEnabled && pATI->NeedDRISync ) {
+	ATIHWPtr pATIHW = &pATI->NewHW;
 
-    if (pATI->OptionMMIOCache)
-    {
-        /*
-         * For debugging purposes, attempt to verify that each cached register
-         * should actually be cached.
-         */
-        if (RegisterIsCached(SRC_CNTL) &&
-            (CacheSlot(SRC_CNTL) != inm(SRC_CNTL)))
-        {
-            UncacheRegister(SRC_CNTL);
-            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
-                "SRC_CNTL write cache disabled!\n");
-        }
+	if (pATI->OptionMMIOCache) {
+	    /* "Invalidate" the MMIO cache so the cache slots get updated */
+	    UncacheRegister(SRC_CNTL);
+	    UncacheRegister(HOST_CNTL);
+	    UncacheRegister(PAT_CNTL);
+	    UncacheRegister(SC_LEFT_RIGHT);
+	    UncacheRegister(SC_TOP_BOTTOM);
+	    UncacheRegister(DP_BKGD_CLR);
+	    UncacheRegister(DP_FRGD_CLR);
+	    UncacheRegister(DP_WRITE_MASK);
+	    UncacheRegister(DP_MIX);
+	    UncacheRegister(CLR_CMP_CNTL);
+	}
 
-        if (RegisterIsCached(HOST_CNTL) &&
-            (CacheSlot(HOST_CNTL) != inm(HOST_CNTL)))
-        {
-            UncacheRegister(HOST_CNTL);
-            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
-                "HOST_CNTL write cache disabled!\n");
-        }
+	ATIDRIWaitForIdle(pATI);
 
-        if (RegisterIsCached(PAT_REG0) &&
-            (CacheSlot(PAT_REG0) != inm(PAT_REG0)))
-        {
-            UncacheRegister(PAT_REG0);
-            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
-                "PAT_REG0 write cache disabled!\n");
-        }
+	outr( BUS_CNTL, pATIHW->bus_cntl );
 
-        if (RegisterIsCached(PAT_REG1) &&
-            (CacheSlot(PAT_REG1) != inm(PAT_REG1)))
-        {
-            UncacheRegister(PAT_REG1);
-            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
-                "PAT_REG1 write cache disabled!\n");
-        }
+	/* DRI uses GUI_TRAJ_CNTL, which is a composite of 
+	 * src_cntl, dst_cntl, pat_cntl, and host_cntl
+	 */
+	outf( SRC_CNTL, pATIHW->src_cntl );
+	outf( DST_CNTL, pATIHW->dst_cntl );
+	outf( PAT_CNTL, pATIHW->pat_cntl );
+	outf( HOST_CNTL, pATIHW->host_cntl );
 
-        if (RegisterIsCached(PAT_CNTL) &&
-            (CacheSlot(PAT_CNTL) != inm(PAT_CNTL)))
-        {
-            UncacheRegister(PAT_CNTL);
-            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
-                "PAT_CNTL write cache disabled!\n");
-        }
+	outf( DST_OFF_PITCH, pATIHW->dst_off_pitch );
+	outf( SRC_OFF_PITCH, pATIHW->src_off_pitch );
+	outf( DP_SRC, pATIHW->dp_src );
+	outf( DP_MIX, pATIHW->dp_mix );
+	outf( DP_FRGD_CLR,  pATIHW->dp_frgd_clr );
+	outf( DP_WRITE_MASK, pATIHW->dp_write_mask );
+	
+	outf( DP_PIX_WIDTH, pATIHW->dp_pix_width );
+	outf( CLR_CMP_CNTL, pATIHW->clr_cmp_cntl );
+	outf( ALPHA_TST_CNTL, 0 );
+	outf( Z_CNTL, 0 );
+	outf( SCALE_3D_CNTL, 0 );
 
-        if (RegisterIsCached(SC_LEFT_RIGHT) &&
-            (CacheSlot(SC_LEFT_RIGHT) !=
-             (SetWord(inm(SC_RIGHT), 1) | SetWord(inm(SC_LEFT), 0))))
-        {
-            UncacheRegister(SC_LEFT_RIGHT);
-            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
-                "SC_LEFT_RIGHT write cache disabled!\n");
-        }
+	ATIMach64WaitForFIFO(pATI, 2);
+	outf( SC_LEFT_RIGHT,
+	      SetWord(pATIHW->sc_right, 1) | SetWord(pATIHW->sc_left, 0) );
+	outf( SC_TOP_BOTTOM,
+	      SetWord(pATIHW->sc_bottom, 1) | SetWord(pATIHW->sc_top, 0) );
 
-        if (RegisterIsCached(SC_TOP_BOTTOM) &&
-            (CacheSlot(SC_TOP_BOTTOM) !=
-             (SetWord(inm(SC_BOTTOM), 1) | SetWord(inm(SC_TOP), 0))))
-        {
-            UncacheRegister(SC_TOP_BOTTOM);
-            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
-                "SC_TOP_BOTTOM write cache disabled!\n");
-        }
+	if (pATI->OptionMMIOCache) {
+	    /* Now that the cache slots reflect the register state, re-enable MMIO cache */
+	    CacheRegister(SRC_CNTL);
+	    CacheRegister(HOST_CNTL);
+	    CacheRegister(PAT_CNTL);
+	    CacheRegister(SC_LEFT_RIGHT);
+	    CacheRegister(SC_TOP_BOTTOM);
+	    CacheRegister(DP_BKGD_CLR);
+	    CacheRegister(DP_FRGD_CLR);
+	    CacheRegister(DP_WRITE_MASK);
+	    CacheRegister(DP_MIX);
+	    CacheRegister(CLR_CMP_CNTL);
+	}
 
-        if (RegisterIsCached(DP_BKGD_CLR) &&
-            (CacheSlot(DP_BKGD_CLR) != inm(DP_BKGD_CLR)))
-        {
-            UncacheRegister(DP_BKGD_CLR);
-            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
-                "DP_BKGD_CLR write cache disabled!\n");
-        }
+	ATIMach64WaitForIdle(pATI);
 
-        if (RegisterIsCached(DP_FRGD_CLR) &&
-            (CacheSlot(DP_FRGD_CLR) != inm(DP_FRGD_CLR)))
-        {
-            UncacheRegister(DP_FRGD_CLR);
-            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
-                "DP_FRGD_CLR write cache disabled!\n");
-        }
+	if (pATI->OptionMMIOCache) {
 
-        if (RegisterIsCached(DP_WRITE_MASK) &&
-            (CacheSlot(DP_WRITE_MASK) != inm(DP_WRITE_MASK)))
-        {
-            UncacheRegister(DP_WRITE_MASK);
-            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
-                "DP_WRITE_MASK write cache disabled!\n");
-        }
+	    /* Only check registers we didn't restore */
+	    if (RegisterIsCached(PAT_REG0) &&
+		(CacheSlot(PAT_REG0) != inm(PAT_REG0)))
+	    {
+		UncacheRegister(PAT_REG0);
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+			   "PAT_REG0 write cache disabled!\n");
+	    }
 
-        if (RegisterIsCached(DP_MIX) &&
-            (CacheSlot(DP_MIX) != inm(DP_MIX)))
-        {
-            UncacheRegister(DP_MIX);
-            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
-                "DP_MIX write cache disabled!\n");
-        }
+	    if (RegisterIsCached(PAT_REG1) &&
+		(CacheSlot(PAT_REG1) != inm(PAT_REG1)))
+	    {
+		UncacheRegister(PAT_REG1);
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+			   "PAT_REG1 write cache disabled!\n");
+	    }
 
-        if (RegisterIsCached(CLR_CMP_CLR) &&
-            (CacheSlot(CLR_CMP_CLR) != inm(CLR_CMP_CLR)))
-        {
-            UncacheRegister(CLR_CMP_CLR);
-            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
-                "CLR_CMP_CLR write cache disabled!\n");
-        }
+	    if (RegisterIsCached(CLR_CMP_CLR) &&
+		(CacheSlot(CLR_CMP_CLR) != inm(CLR_CMP_CLR)))
+	    {
+		UncacheRegister(CLR_CMP_CLR);
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+			   "CLR_CMP_CLR write cache disabled!\n");
+	    }
 
-        if (RegisterIsCached(CLR_CMP_MSK) &&
-            (CacheSlot(CLR_CMP_MSK) != inm(CLR_CMP_MSK)))
-        {
-            UncacheRegister(CLR_CMP_MSK);
-            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
-                "CLR_CMP_MSK write cache disabled!\n");
-        }
+	    if (RegisterIsCached(CLR_CMP_MSK) &&
+		(CacheSlot(CLR_CMP_MSK) != inm(CLR_CMP_MSK)))
+	    {
+		UncacheRegister(CLR_CMP_MSK);
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+			   "CLR_CMP_MSK write cache disabled!\n");
+	    }
 
-        if (RegisterIsCached(CLR_CMP_CNTL) &&
-            (CacheSlot(CLR_CMP_CNTL) != inm(CLR_CMP_CNTL)))
-        {
-            UncacheRegister(CLR_CMP_CNTL);
-            xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
-                "CLR_CMP_CNTL write cache disabled!\n");
-        }
+	}
+
+	pATI->NeedDRISync = FALSE;
+
+    } else {
+#endif
+
+	ATIMach64WaitForIdle(pATI);
+
+	if (pATI->OptionMMIOCache)
+	{
+	    /*
+	     * For debugging purposes, attempt to verify that each cached register
+	     * should actually be cached.
+	     */
+	    if (RegisterIsCached(SRC_CNTL) &&
+		(CacheSlot(SRC_CNTL) != inm(SRC_CNTL)))
+	    {
+		UncacheRegister(SRC_CNTL);
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+			   "SRC_CNTL write cache disabled!\n");
+	    }
+
+	    if (RegisterIsCached(HOST_CNTL) &&
+		(CacheSlot(HOST_CNTL) != inm(HOST_CNTL)))
+	    {
+		UncacheRegister(HOST_CNTL);
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+			   "HOST_CNTL write cache disabled!\n");
+	    }
+
+	    if (RegisterIsCached(PAT_REG0) &&
+		(CacheSlot(PAT_REG0) != inm(PAT_REG0)))
+	    {
+		UncacheRegister(PAT_REG0);
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+			   "PAT_REG0 write cache disabled!\n");
+	    }
+
+	    if (RegisterIsCached(PAT_REG1) &&
+		(CacheSlot(PAT_REG1) != inm(PAT_REG1)))
+	    {
+		UncacheRegister(PAT_REG1);
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+			   "PAT_REG1 write cache disabled!\n");
+	    }
+
+	    if (RegisterIsCached(PAT_CNTL) &&
+		(CacheSlot(PAT_CNTL) != inm(PAT_CNTL)))
+	    {
+		UncacheRegister(PAT_CNTL);
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+			   "PAT_CNTL write cache disabled!\n");
+	    }
+
+	    if (RegisterIsCached(SC_LEFT_RIGHT) &&
+		(CacheSlot(SC_LEFT_RIGHT) !=
+		 (SetWord(inm(SC_RIGHT), 1) | SetWord(inm(SC_LEFT), 0))))
+	    {
+		UncacheRegister(SC_LEFT_RIGHT);
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+			   "SC_LEFT_RIGHT write cache disabled!\n");
+	    }
+
+	    if (RegisterIsCached(SC_TOP_BOTTOM) &&
+		(CacheSlot(SC_TOP_BOTTOM) !=
+		 (SetWord(inm(SC_BOTTOM), 1) | SetWord(inm(SC_TOP), 0))))
+	    {
+		UncacheRegister(SC_TOP_BOTTOM);
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+			   "SC_TOP_BOTTOM write cache disabled!\n");
+	    }
+
+	    if (RegisterIsCached(DP_BKGD_CLR) &&
+		(CacheSlot(DP_BKGD_CLR) != inm(DP_BKGD_CLR)))
+	    {
+		UncacheRegister(DP_BKGD_CLR);
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+			   "DP_BKGD_CLR write cache disabled!\n");
+	    }
+
+	    if (RegisterIsCached(DP_FRGD_CLR) &&
+		(CacheSlot(DP_FRGD_CLR) != inm(DP_FRGD_CLR)))
+	    {
+		UncacheRegister(DP_FRGD_CLR);
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+			   "DP_FRGD_CLR write cache disabled!\n");
+	    }
+
+	    if (RegisterIsCached(DP_WRITE_MASK) &&
+		(CacheSlot(DP_WRITE_MASK) != inm(DP_WRITE_MASK)))
+	    {
+		UncacheRegister(DP_WRITE_MASK);
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+			   "DP_WRITE_MASK write cache disabled!\n");
+	    }
+
+	    if (RegisterIsCached(DP_MIX) &&
+		(CacheSlot(DP_MIX) != inm(DP_MIX)))
+	    {
+		UncacheRegister(DP_MIX);
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+			   "DP_MIX write cache disabled!\n");
+	    }
+
+	    if (RegisterIsCached(CLR_CMP_CLR) &&
+		(CacheSlot(CLR_CMP_CLR) != inm(CLR_CMP_CLR)))
+	    {
+		UncacheRegister(CLR_CMP_CLR);
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+			   "CLR_CMP_CLR write cache disabled!\n");
+	    }
+
+	    if (RegisterIsCached(CLR_CMP_MSK) &&
+		(CacheSlot(CLR_CMP_MSK) != inm(CLR_CMP_MSK)))
+	    {
+		UncacheRegister(CLR_CMP_MSK);
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+			   "CLR_CMP_MSK write cache disabled!\n");
+	    }
+
+	    if (RegisterIsCached(CLR_CMP_CNTL) &&
+		(CacheSlot(CLR_CMP_CNTL) != inm(CLR_CMP_CNTL)))
+	    {
+		UncacheRegister(CLR_CMP_CNTL);
+		xf86DrvMsg(pScreenInfo->scrnIndex, X_WARNING,
+			   "CLR_CMP_CNTL write cache disabled!\n");
+	    }
+	}
+#ifdef XF86DRI
     }
+#endif
 
     /*
      * For VTB's and later, the first CPU read of the framebuffer will return
@@ -1169,6 +1300,7 @@ ATIMach64Sync
      */
     pATI->pXAAInfo->NeedToSync = FALSE;
     pATI = *(volatile ATIPtr *)pATI->pMemory;
+
 }
 
 /*
@@ -1189,6 +1321,8 @@ ATIMach64SetupForScreenToScreenCopy
 )
 {
     ATIPtr pATI = ATIPTR(pScreenInfo);
+
+    ATIDRISync(pScreenInfo);
 
     ATIMach64WaitForFIFO(pATI, 3);
     outf(DP_WRITE_MASK, planemask);
@@ -1225,6 +1359,7 @@ ATIMach64SetupForScreenToScreenCopy
         outf(DST_CNTL, pATI->dst_cntl);
     else
         pATI->dst_cntl |= DST_24_ROT_EN;
+
 }
 
 /*
@@ -1250,6 +1385,8 @@ ATIMach64SubsequentScreenToScreenCopy
     xDst *= pATI->XModifier;
     w    *= pATI->XModifier;
 
+    ATIDRISync(pScreenInfo);
+
     /* Disable clipping if it gets in the way */
     ATIMach64ValidateClip(pATI, xDst, xDst + w - 1, yDst, yDst + h - 1);
 
@@ -1264,7 +1401,7 @@ ATIMach64SubsequentScreenToScreenCopy
         ySrc += h - 1;
         yDst += h - 1;
     }
-
+    
     if (pATI->XModifier != 1)
         outf(DST_CNTL, pATI->dst_cntl | SetBits((xDst / 4) % 6, DST_24_ROT));
 
@@ -1273,6 +1410,7 @@ ATIMach64SubsequentScreenToScreenCopy
     outf(SRC_WIDTH1, w);
     outf(DST_Y_X, SetWord(xDst, 1) | SetWord(yDst, 0));
     outf(DST_HEIGHT_WIDTH, SetWord(w, 1) | SetWord(h, 0));
+
 }
 
 /*
@@ -1291,6 +1429,8 @@ ATIMach64SetupForSolidFill
 {
     ATIPtr pATI = ATIPTR(pScreenInfo);
 
+    ATIDRISync(pScreenInfo);
+    
     ATIMach64WaitForFIFO(pATI, 5);
     outf(DP_WRITE_MASK, planemask);
     outf(DP_SRC, DP_MONO_SRC_ALLONES |
@@ -1302,6 +1442,7 @@ ATIMach64SetupForSolidFill
 
     if (pATI->XModifier == 1)
         outf(DST_CNTL, DST_X_DIR | DST_Y_DIR);
+
 }
 
 /*
@@ -1321,6 +1462,8 @@ ATIMach64SubsequentSolidFillRect
 {
     ATIPtr pATI = ATIPTR(pScreenInfo);
 
+    ATIDRISync(pScreenInfo);
+    
     if (pATI->XModifier != 1)
     {
         x *= pATI->XModifier;
@@ -1336,6 +1479,7 @@ ATIMach64SubsequentSolidFillRect
     ATIMach64WaitForFIFO(pATI, 2);
     outf(DST_Y_X, SetWord(x, 1) | SetWord(y, 0));
     outf(DST_HEIGHT_WIDTH, SetWord(w, 1) | SetWord(h, 0));
+
 }
 
 /*
@@ -1355,6 +1499,8 @@ ATIMach64SetupForSolidLine
 {
     ATIPtr pATI = ATIPTR(pScreenInfo);
 
+    ATIDRISync(pScreenInfo);
+    
     ATIMach64WaitForFIFO(pATI, 5);
     outf(DP_WRITE_MASK, planemask);
     outf(DP_SRC, DP_MONO_SRC_ALLONES |
@@ -1366,6 +1512,7 @@ ATIMach64SetupForSolidLine
 
     ATIMach64ValidateClip(pATI, pATI->NewHW.sc_left, pATI->NewHW.sc_right,
         pATI->NewHW.sc_top, pATI->NewHW.sc_bottom);
+
 }
 
 /*
@@ -1386,6 +1533,7 @@ ATIMach64SubsequentSolidHorVertLine
 {
     ATIPtr pATI = ATIPTR(pScreenInfo);
 
+    ATIDRISync(pScreenInfo);
     ATIMach64WaitForFIFO(pATI, 3);
     outf(DST_CNTL, DST_X_DIR | DST_Y_DIR);
     outf(DST_Y_X, SetWord(x, 1) | SetWord(y, 0));
@@ -1394,6 +1542,7 @@ ATIMach64SubsequentSolidHorVertLine
         outf(DST_HEIGHT_WIDTH, SetWord(len, 1) | SetWord(1, 0));
     else /* if (dir == DEGREES_270) */
         outf(DST_HEIGHT_WIDTH, SetWord(1, 1) | SetWord(len, 0));
+
 }
 
 /*
@@ -1426,6 +1575,7 @@ ATIMach64SubsequentSolidBresenhamLine
     if (!(octant & YDECREASING))
         dst_cntl |= DST_Y_DIR;
 
+    ATIDRISync(pScreenInfo);
     ATIMach64WaitForFIFO(pATI, 6);
     outf(DST_CNTL, dst_cntl);
     outf(DST_Y_X, SetWord(x, 1) | SetWord(y, 0));
@@ -1455,6 +1605,8 @@ ATIMach64SetupForMono8x8PatternFill
 {
     ATIPtr pATI = ATIPTR(pScreenInfo);
 
+    ATIDRISync(pScreenInfo);
+
     ATIMach64WaitForFIFO(pATI, 3);
     outf(DP_WRITE_MASK, planemask);
     outf(DP_SRC, DP_MONO_SRC_PATTERN |
@@ -1481,6 +1633,7 @@ ATIMach64SetupForMono8x8PatternFill
 
     if (pATI->XModifier == 1)
         outf(DST_CNTL, DST_X_DIR | DST_Y_DIR);
+
 }
 
 /*
@@ -1501,7 +1654,8 @@ ATIMach64SubsequentMono8x8PatternFillRect
 )
 {
     ATIPtr pATI = ATIPTR(pScreenInfo);
-
+    
+    ATIDRISync(pScreenInfo);
     if (pATI->XModifier != 1)
     {
         x *= pATI->XModifier;
@@ -1517,6 +1671,7 @@ ATIMach64SubsequentMono8x8PatternFillRect
     ATIMach64WaitForFIFO(pATI, 2);
     outf(DST_Y_X, SetWord(x, 1) | SetWord(y, 0));
     outf(DST_HEIGHT_WIDTH, SetWord(w, 1) | SetWord(h, 0));
+
 }
 
 /*
@@ -1536,6 +1691,7 @@ ATIMach64SetupForScanlineCPUToScreenColorExpandFill
 {
     ATIPtr pATI = ATIPTR(pScreenInfo);
 
+    ATIDRISync(pScreenInfo);
     ATIMach64WaitForFIFO(pATI, 3);
     outf(DP_WRITE_MASK, planemask);
     outf(DP_SRC, DP_MONO_SRC_HOST |
@@ -1557,6 +1713,7 @@ ATIMach64SetupForScanlineCPUToScreenColorExpandFill
 
     if (pATI->XModifier == 1)
         outf(DST_CNTL, DST_X_DIR | DST_Y_DIR);
+
 }
 
 /*
@@ -1577,6 +1734,8 @@ ATIMach64SubsequentScanlineCPUToScreenColorExpandFill
 {
     ATIPtr pATI = ATIPTR(pScreenInfo);
 
+    ATIDRISync(pScreenInfo);
+    
     if (pATI->XModifier != 1)
     {
         x *= pATI->XModifier;
@@ -1597,6 +1756,7 @@ ATIMach64SubsequentScanlineCPUToScreenColorExpandFill
     outf(DST_Y_X, SetWord(x, 1) | SetWord(y, 0));
     outf(DST_HEIGHT_WIDTH,
         SetWord(pATI->ExpansionBitmapWidth * 32, 1) | SetWord(h, 0));
+
 }
 
 /*
@@ -1618,6 +1778,8 @@ ATIMach64SubsequentColorExpandScanline
     int             w            = pATI->ExpansionBitmapWidth;
     int             nDWord;
 
+    ATIDRISync(pScreenInfo);
+    
     while (w > 0)
     {
         /*
@@ -1782,7 +1944,7 @@ ATIMach64AccelInit
     pXAAInfo->SubsequentSolidHorVertLine = ATIMach64SubsequentSolidHorVertLine;
     pXAAInfo->SubsequentSolidBresenhamLine =
         ATIMach64SubsequentSolidBresenhamLine;
-
+    
     return ATIMach64MaxY;
 }
 
@@ -1893,6 +2055,11 @@ ATIMach64LoadCursorImage
     volatile CARD32 *pDst     = pATI->pCursorImage;
 
     /* Synchronise video memory accesses */
+
+#ifdef XF86DRI
+    ATIDRILock(pScreenInfo);
+#endif
+
     if (pXAAInfo && pXAAInfo->NeedToSync)
         (*pXAAInfo->Sync)(pScreenInfo);
 
@@ -2032,6 +2199,10 @@ ATIMach64LoadCursorImage
         pDst[252] = pSrc[252];  pDst[253] = pSrc[253];
         pDst[254] = pSrc[254];  pDst[255] = pSrc[255];
 
+#endif
+
+#ifdef XF86DRI
+    ATIDRIUnlock(pScreenInfo);
 #endif
 
 }

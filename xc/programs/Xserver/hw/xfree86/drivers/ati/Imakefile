@@ -44,9 +44,11 @@ MODOBJS4 = radeon_misc.o
 
 #if BuildXF86DRI
 
+DRISRCS2 = atidri.c
 DRISRCS3 = r128_dri.c
 DRISRCS4 = radeon_dri.c
 
+DRIOBJS2 = atidri.o
 DRIOBJS3 = r128_dri.o
 DRIOBJS4 = radeon_dri.o
 
@@ -153,7 +155,7 @@ SRCS1 = ati.c atiadapter.c atibus.c atichip.c atiident.c atioption.c \
 SRCS2 = atiaccel.c atiadjust.c aticlock.c aticonfig.c aticonsole.c \
         aticursor.c atidac.c atidsp.c atilock.c atimach64.c atimach64io.c \
         atimode.c atipreinit.c atiprint.c atirgb514.c atiscreen.c atiutil.c \
-        ativalid.c atixv.c $(CPIOSRCS2) $(DGASRCS2) $(MODSRCS2)
+        ativalid.c atixv.c $(DRISCRS2) $(CPIOSRCS2) $(DGASRCS2) $(MODSRCS2)
 SRCS3 = r128_accel.c r128_cursor.c r128_dga.c r128_driver.c \
         r128_video.c $(DRISRCS3) $(MODSRCS3)
 SRCS4 = radeon_accel.c radeon_cursor.c radeon_dga.c radeon_driver.c \
@@ -165,7 +167,7 @@ OBJS1 = ati.o atiadapter.o atibus.o atichip.o atiident.o atioption.o \
 OBJS2 = atiaccel.o atiadjust.o aticlock.o aticonfig.o aticonsole.o \
         aticursor.o atidac.o atidsp.o atilock.o atimach64.o atimach64io.o \
         atimode.o atipreinit.o atiprint.o atirgb514.o atiscreen.o atiutil.o \
-        ativalid.o atixv.o $(CPIOOBJS2) $(DGAOBJS2) $(MODOBJS2)
+        ativalid.o atixv.o $(DRIOBJS2) $(CPIOOBJS2) $(DGAOBJS2) $(MODOBJS2)
 OBJS3 = r128_accel.o r128_cursor.o r128_dga.o r128_driver.o \
         r128_video.o $(DRIOBJS3) $(MODOBJS3)
 OBJS4 = radeon_accel.o radeon_cursor.o radeon_dga.o radeon_driver.o \
@@ -243,6 +245,9 @@ InstallDriverSDKNonExecFile(atidac.c,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(atidac.h,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(atidga.c,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(atidga.h,$(DRIVERSDKDIR)/drivers/ati)
+InstallDriverSDKNonExecFile(atidri.c,$(DRIVERSDKDIR)/drivers/ati)
+InstallDriverSDKNonExecFile(atidri.h,$(DRIVERSDKDIR)/drivers/ati)
+InstallDriverSDKNonExecFile(atidripriv.h,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(atidsp.c,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(atidsp.h,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(atiident.c,$(DRIVERSDKDIR)/drivers/ati)
@@ -293,6 +298,11 @@ InstallDriverSDKNonExecFile(atiwonder.c,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(atiwonder.h,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(atiwonderio.c,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(atiwonderio.h,$(DRIVERSDKDIR)/drivers/ati)
+
+InstallDriverSDKNonExecFile(mach64_dri.h,$(DRIVERSDKDIR)/drivers/ati)
+InstallDriverSDKNonExecFile(mach64_sarea.h,$(DRIVERSDKDIR)/drivers/ati)
+InstallDriverSDKNonExecFile(mach64_common.h,$(DRIVERSDKDIR)/drivers/ati)
+
 InstallDriverSDKNonExecFile(atixv.c,$(DRIVERSDKDIR)/drivers/ati)
 InstallDriverSDKNonExecFile(atixv.h,$(DRIVERSDKDIR)/drivers/ati)
 

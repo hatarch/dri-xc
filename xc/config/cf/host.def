@@ -2,7 +2,7 @@
  * Set this for each DRI branch.  It will be appended to the XFree86 version
  * information.
  */
-#define XFree86CustomVersion "DRI trunk"
+#define XFree86CustomVersion "DRI mach64-0-0-6-branch"
 
 
 /* Don't use any special flags by default, but leave this here commented out
@@ -27,12 +27,12 @@
 #if defined(PpcArchitecture)
 
 #define XF86CardDrivers ati
-#define DriDrivers r128 radeon r200
+#define DriDrivers mach64 r128 radeon r200
 
 #else
 
 #define XF86CardDrivers tdfx i810 mga ati glint vga
-#define DriDrivers r200 tdfx mga i810 r128 radeon gamma i830 ffb /* sis */
+#define DriDrivers r200 tdfx mga i810 mach64 r128 radeon gamma i830 ffb /* sis */
 
 #endif
 
@@ -60,6 +60,7 @@
 /* #define GlxBuiltInTdfx YES */
 /* #define GlxBuiltInI810 YES */
 /* #define GlxBuiltInMga YES */
+/* #define GlxBuiltInMach64 YES */
 /* #define GlxBuiltInR128 YES */
 /* #define GlxBuiltInRadeon YES */
 /* #define DoLoadableServer NO */
