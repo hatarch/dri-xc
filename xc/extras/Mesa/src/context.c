@@ -569,6 +569,8 @@ free_shared_state( GLcontext *ctx, struct gl_shared_state *ss )
    }
    _mesa_DeleteHashTable(ss->TexObjects);
 
+   _glthread_DESTROY_MUTEX(ss->Mutex);
+
    FREE(ss);
 }
 

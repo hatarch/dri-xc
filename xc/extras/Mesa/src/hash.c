@@ -87,6 +87,7 @@ void _mesa_DeleteHashTable(struct _mesa_HashTable *table)
 	 entry = next;
       }
    }
+   _glthread_DESTROY_MUTEX(table->Mutex);
    FREE(table);
 }
 
