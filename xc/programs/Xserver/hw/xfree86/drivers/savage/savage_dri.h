@@ -4,6 +4,17 @@
 #define _SAVAGE_DRI_H
 
 #include "xf86drm.h"
+#include "savage_common.h"
+
+/* DRI Driver defaults */
+#define SAVAGE_DEFAULT_AGP_MODE     1
+#define SAVAGE_DEFAULT_AGP_SIZE     8 /* MB (must be a power of 2 and > 4MB) */
+#define SAVAGE_DEFAULT_BUFFER_SIZE  2 /* MB (must be page aligned) */
+#define SAVAGE_DEFAULT_AGP_TEX_SIZE 1 /* MB (must be page aligned) */
+
+#define SAVAGE_DEFAULT_CP_TIMEOUT   10000  /* usecs */
+
+#define SAVAGE_AGP_MAX_MODE         4
 
 typedef struct {
     /* DRI screen private data */
@@ -29,6 +40,13 @@ typedef struct {
     /* MMIO register data */
     drmHandle     registerHandle;
     drmSize       registerSize;
+
+    /* AGP Texture data */
+    drmHandle     agpTexHandle;
+    drmSize       agpTexMapSize;
+    int           log2AGPTexGran;
+    int           agpTexOffset;
+    unsigned int  sarea_priv_offset;
 } SAVAGEDRIRec, *SAVAGEDRIPtr;
 
 #endif /* _SAVAGE_DRI_H */

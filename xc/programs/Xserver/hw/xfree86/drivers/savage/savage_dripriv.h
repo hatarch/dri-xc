@@ -5,7 +5,7 @@
 
 #include "GL/glxint.h"
 #include "xf86drm.h"
-#include "radeon_common.h"
+#include "savage_common.h"
 
 extern void GlxSetVisualConfigs(
     int nconfigs,
@@ -22,4 +22,4 @@ typedef struct {
     int dummy;
 } SAVAGEDRIContextRec, *SAVAGEDRIContextPtr;
 
-#endif /* _SAVAGE_DRI_H */
+#endif /* _SAVAGE_DRIPRIV_H */
