@@ -565,6 +565,7 @@ extern __GLXcontext *__glXcurrentContext;
 */
 #if defined(GLX_DIRECT_RENDERING) && defined(XTHREADS)
 extern xmutex_rec __glXmutex;
+extern xmutex_rec __glXSwapBuffersMutex;
 #define __glXLock()    xmutex_lock(&__glXmutex)
 #define __glXUnlock()  xmutex_unlock(&__glXmutex)
 #else

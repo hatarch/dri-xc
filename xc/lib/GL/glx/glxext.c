@@ -29,10 +29,10 @@
  */
 
 #include "packrender.h"
-#include <stdio.h>
 #include <Xext.h>
 #include <extutil.h>
 #include <assert.h>
+#include <stdio.h>
 #include "indirect_init.h"
 #include "glapi.h"
 #ifdef XTHREADS
@@ -110,6 +110,7 @@ void __glXSetCurrentContext(__GLXcontext *c)
 
 /* Used by the __glXLock() and __glXUnlock() macros */
 xmutex_rec __glXmutex;
+xmutex_rec __glXSwapBuffersMutex;
 
 #else
 
@@ -459,8 +460,9 @@ __GLXdisplayPrivate *__glXInitialize(Display* dpy)
     {
         static int firstCall = 1;
         if (firstCall) {
-            /* initialize the GLX mutex */
+            /* initialize the GLX mutexes */
             xmutex_init(&__glXmutex);
+            xmutex_init(&__glXSwapBuffersMutex);
             firstCall = 0;
         }
     }
@@ -556,7 +558,9 @@ __GLXdisplayPrivate *__glXInitialize(Display* dpy)
     XAddToExtensionList(privList, private);
 
     if (dpyPriv->majorVersion == 1 && dpyPriv->minorVersion >= 1) {
+#if 0
         __glXClientInfo(dpy, dpyPriv->majorOpcode);
+#endif
     }
     __glXUnlock();
 
@@ -834,6 +838,7 @@ Bool glXMakeCurrent(Display *dpy, GLXDrawable draw, GLXContext gc)
 	}
     } else {
 #endif
+        _glapi_check_multithread();
 	/* Send a glXMakeCurrent request to bind the new context. */
 	LockDisplay(dpy);
 	GetReq(GLXMakeCurrent,req);
