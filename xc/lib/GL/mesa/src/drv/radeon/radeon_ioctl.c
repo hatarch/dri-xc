@@ -142,6 +142,9 @@ static void emit_state( radeonContextPtr rmesa,
    if ( dirty & RADEON_UPLOAD_MISC )
       memcpy( &dest->misc, &state->hw.misc, sizeof(dest->misc) );
 
+   if ( dirty & RADEON_UPLOAD_ZBIAS )
+      memcpy( &dest->zbias, &state->hw.zbias, sizeof(dest->zbias) );
+
    /* Assemble the texture state, combining the texture object and
     * texture environment state into the hardware texture unit state.
     */
