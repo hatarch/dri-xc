@@ -1358,6 +1358,8 @@ ATIMach64SubsequentScreenToScreenCopy
     xDst *= pATI->XModifier;
     w    *= pATI->XModifier;
 
+    ATIDRISync(pScreenInfo);
+
     /* Disable clipping if it gets in the way */
     ATIMach64ValidateClip(pATI, xDst, xDst + w - 1, yDst, yDst + h - 1);
 
@@ -1372,8 +1374,6 @@ ATIMach64SubsequentScreenToScreenCopy
         ySrc += h - 1;
         yDst += h - 1;
     }
-
-    ATIDRISync(pScreenInfo);
     
     if (pATI->XModifier != 1)
         outf(DST_CNTL, pATI->dst_cntl | SetBits((xDst / 4) % 6, DST_24_ROT));
