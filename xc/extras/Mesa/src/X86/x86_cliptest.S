@@ -1,7 +1,8 @@
+/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
- * Version:  3.4
+ * Version:  3.5
  *
  * Copyright (C) 1999-2000  Brian Paul   All Rights Reserved.
  *
@@ -131,7 +132,7 @@ LLBL( ctp4_clip_table_ready ):
 	OR_L( CONST(VEC_SIZE_4), REGOFF(V4F_FLAGS, EDI) )
 	MOV_L( EAX, ARG_SOURCE )	/* put stride in ARG_SOURCE */
 
-	MOV_L( CONST(3), REGOFF(V4F_SIZE, EDI) )
+	MOV_L( CONST(4), REGOFF(V4F_SIZE, EDI) )
 	MOV_L( ECX, REGOFF(V4F_COUNT, EDI) )
 
 	MOV_L( REGOFF(V4F_START, EDI), EDI )
