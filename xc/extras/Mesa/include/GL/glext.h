@@ -1,3 +1,5 @@
+/* $XFree86: xc/extras/Mesa/include/GL/glext.h,v 1.4 2000/09/26 15:56:28 tsi Exp $ */
+
 #ifndef __glext_h_
 #define __glext_h_
 

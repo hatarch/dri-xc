@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/config/cf/xfree86.cf,v 3.314 2000/09/20 02:03:46 keithp Exp $
+XCOMM $XFree86: xc/config/cf/xfree86.cf,v 3.318 2000/10/20 14:58:56 alanh Exp $
 /*
  * This configuration file contains all of the configuration
  * information for the XFree86 based X Servers.
@@ -173,9 +173,9 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 #  define XF86CardDrivers	mga glint nv tga s3virge sis rendition \
 				neomagic i740 tdfx \
 				cirrus tseng trident chips apm \
-				GlideDriver fbdev \
+				GlideDriver fbdev i128 \
 				r128 ati AgpGartDrivers DevelDrivers cyrix \
-				vga XF86OSCardDrivers XF86ExtraCardDrivers
+				vesa vga XF86OSCardDrivers XF86ExtraCardDrivers
 # endif
 #endif
 
@@ -444,7 +444,7 @@ XCOMM $TOG: xfree86.cf /main/38 1997/10/22 13:01:59 kaleb $
 
 /* Pure PCI drivers should go first */
 # ifndef XF86CardDrivers
-#  define XF86CardDrivers	r128 mga glint s3virge sis cirrus tseng \
+#  define XF86CardDrivers	r128 mga glint s3virge sis \
 				trident chips fbdev \
 				DevelDrivers vga \
 				XF86OSCardDrivers XF86ExtraCardDrivers

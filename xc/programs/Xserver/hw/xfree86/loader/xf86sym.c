@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/xf86sym.c,v 1.163 2000/09/19 12:46:21 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/loader/xf86sym.c,v 1.167 2000/10/24 22:45:09 dawes Exp $ */
 
 /*
  *
@@ -38,7 +38,7 @@
 #include "xf86Parser.h"
 #include "xf86Config.h"
 #ifdef XINPUT
-#include "xf86Xinput.h"
+# include "xf86Xinput.h"
 #endif
 #include "xf86OSmouse.h"
 #include "xf86xv.h"
@@ -62,13 +62,13 @@ int sysctlbyname(const char*, void *, size_t *, void *, size_t);
 #endif
 
 /* XXX Should get all of these from elsewhere */
-#if defined (PowerMAX_OS)
-#undef inb
-#undef inw
-#undef inl
-#undef outb
-#undef outw
-#undef outl
+#if defined(PowerMAX_OS) || (defined(sun) && defined(SVR4))
+# undef inb
+# undef inw
+# undef inl
+# undef outb
+# undef outw
+# undef outl
 
 extern void outb(unsigned int a, unsigned char b);
 extern void outw(unsigned int a, unsigned short w);
@@ -79,7 +79,7 @@ extern unsigned long  inl(unsigned int a);
 #endif
 
 #if defined(__alpha__)
-#ifdef linux
+# ifdef linux
 extern unsigned long _bus_base(void);
 extern void _outb(char val, unsigned short port);
 extern void _outw(short val, unsigned short port);
@@ -87,17 +87,17 @@ extern void _outl(int val, unsigned short port);
 extern unsigned int _inb(unsigned short port);
 extern unsigned int _inw(unsigned short port);
 extern unsigned int _inl(unsigned short port);
-#endif
+# endif
 
-#ifdef __FreeBSD__ 
-#include <sys/types.h>
+# ifdef __FreeBSD__ 
+#  include <sys/types.h>
 extern void outb(u_int32_t port, u_int8_t val);
 extern void outw(u_int32_t port, u_int16_t val);
 extern void outl(u_int32_t port, u_int32_t val);
 extern u_int8_t inb(u_int32_t port);
 extern u_int16_t inw(u_int32_t port);
 extern u_int32_t inl(u_int32_t port);
-#endif
+# endif
 
 extern void* __divl(long, long);
 extern void* __reml(long, long);
@@ -110,15 +110,24 @@ extern void* __remqu(long, long);
 #endif
 
 #if defined(__ia64__)
-extern long __divdi3(long, long);
-extern long __moddi3(long, long);
 extern long __divdf3(long, long);
+extern long __divdi3(long, long);
+extern long __divsf3(long, long);
+extern long __moddi3(long, long);
+extern long __udivdi3(long, long);
+extern long __umoddi3(long, long);
+extern void _outb(char val, unsigned short port);
+extern void _outw(short val, unsigned short port);
+extern void _outl(int val, unsigned short port);
+extern unsigned int _inb(unsigned short port);
+extern unsigned int _inw(unsigned short port);
+extern unsigned int _inl(unsigned short port);
 #endif
 
 #if defined(__sparc__) && defined(__GNUC__)
-#define SYMFUNCDOT(func) { "." #func, (funcptr)&__sparc_dot_ ## func },
-#define SYMFUNCDOT89(func) { "." #func, (funcptr)&func ## _sparcv89 },
-#define DEFFUNCDOT(func) 					\
+# define SYMFUNCDOT(func) { "." #func, (funcptr)&__sparc_dot_ ## func },
+# define SYMFUNCDOT89(func) { "." #func, (funcptr)&func ## _sparcv89 },
+# define DEFFUNCDOT(func) 					\
 extern void __sparc_dot_ ## func (void) __asm__ ("." #func);	\
 extern void func ## _sparcv89 (void);
 DEFFUNCDOT(rem)
@@ -893,9 +902,9 @@ LOOKUP xfree86LookupTab[] = {
                                    of the X server) easier. */
    SYMFUNC(xf86InstallSIGIOHandler)
    SYMFUNC(xf86RemoveSIGIOHandler)
-#ifdef __alpha__
+# ifdef __alpha__
    SYMFUNC(_bus_base)
-#endif
+# endif
 #endif
    SYMFUNC(xf86BlockSIGIO)
    SYMFUNC(xf86UnblockSIGIO)
@@ -910,21 +919,21 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(__remq)
    SYMFUNC(__remqu)
 
-#ifdef linux
+# ifdef linux
    SYMFUNC(_outw)
    SYMFUNC(_outb)
    SYMFUNC(_outl)
    SYMFUNC(_inb)
    SYMFUNC(_inw)
    SYMFUNC(_inl)
-#else
+# else
    SYMFUNC(outw)
    SYMFUNC(outb)
    SYMFUNC(outl)
    SYMFUNC(inb)
    SYMFUNC(inw)
    SYMFUNC(inl)
-#endif
+# endif
    SYMFUNC(xf86ReadMmio32)
    SYMFUNC(xf86ReadMmio16)
    SYMFUNC(xf86ReadMmio8)
@@ -936,6 +945,14 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(xf86WriteMmioNB8)
    SYMFUNC(memcpy)
 #endif
+#if defined(sun) || defined(SVR4) && !defined(USL)
+   SYMFUNC(inb)
+   SYMFUNC(inw)
+   SYMFUNC(inl)
+   SYMFUNC(outb)
+   SYMFUNC(outw)
+   SYMFUNC(outl)
+#endif
 #if defined(__powerpc__)
    SYMFUNC(inb)
    SYMFUNC(inw)
@@ -943,7 +960,7 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(outb)
    SYMFUNC(outw)
    SYMFUNC(outl)
-#if defined(NO_INLINE) || defined(Lynx)
+# if defined(NO_INLINE) || defined(Lynx)
    SYMFUNC(mem_barrier)
    SYMFUNC(ldl_u)
    SYMFUNC(eieio)
@@ -957,14 +974,14 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(stq_u)
    SYMFUNC(stw_u)
    SYMFUNC(write_mem_barrier)
-#endif
+# endif
    SYMFUNC(rdinx)
    SYMFUNC(wrinx)
    SYMFUNC(modinx)
    SYMFUNC(testrg)
    SYMFUNC(testinx2)
    SYMFUNC(testinx)
-#if defined(Lynx)
+# if defined(Lynx)
    SYMFUNC(_restf14)
    SYMFUNC(_restf17)
    SYMFUNC(_restf18)
@@ -991,20 +1008,29 @@ LOOKUP xfree86LookupTab[] = {
    SYMFUNC(_savef27)
    SYMFUNC(_savef28)
    SYMFUNC(_savef29)
-#endif
-#if PPCIO_DEBUG
+# endif
+# if PPCIO_DEBUG
    SYMFUNC(debug_inb)
    SYMFUNC(debug_inw)
    SYMFUNC(debug_inl)
    SYMFUNC(debug_outb)
    SYMFUNC(debug_outw)
    SYMFUNC(debug_outl)
-#endif
+# endif
 #endif
 #if defined(__ia64__)
-   SYMFUNC(__divdi3)
-   SYMFUNC(__moddi3)
    SYMFUNC(__divdf3)
+   SYMFUNC(__divdi3)
+   SYMFUNC(__divsf3)
+   SYMFUNC(__moddi3)
+   SYMFUNC(__udivdi3)
+   SYMFUNC(__umoddi3)
+   SYMFUNC(_outw)
+   SYMFUNC(_outb)
+   SYMFUNC(_outl)
+   SYMFUNC(_inb)
+   SYMFUNC(_inw)
+   SYMFUNC(_inl)
 #endif
 
 #ifdef __FreeBSD__

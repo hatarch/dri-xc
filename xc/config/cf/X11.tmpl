@@ -5,7 +5,7 @@ XCOMM
 XCOMM
 XCOMM
 XCOMM
-XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.75 2000/08/26 16:37:55 keithp Exp $
+XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.78 2000/10/24 18:07:33 dawes Exp $
 
 /***************************************************************************
  *                                                                         *
@@ -51,6 +51,9 @@ XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.75 2000/08/26 16:37:55 keithp Exp $
 #endif
 #ifndef BuildFontServer
 #define BuildFontServer		YES
+#endif
+#ifndef XserverStaticFontLib
+#define XserverStaticFontLib	YES
 #endif
 #ifndef BuildSpeedo
 #define BuildSpeedo		YES
@@ -303,6 +306,9 @@ XCOMM $XFree86: xc/config/cf/X11.tmpl,v 1.75 2000/08/26 16:37:55 keithp Exp $
 #endif
 #ifndef BuildRenderLibrary
 #define BuildRenderLibrary	BuildRender
+#endif
+#ifndef BuildXftLibrary
+#define BuildXftLibrary		BuildRenderLibrary && defined(Freetype2Dir)
 #endif
 
 #ifndef BuildMiscDocs
@@ -1464,7 +1470,25 @@ ProjectUnsharedLibReferences(XTHRSTUB,XThrStub,$(XTHRSTUBSRC),XBuildLibDir)
 #undef LinkGLToUsrInclude
 #define LinkGLToUsrInclude	NO
 #endif
+/*
+ * Don't make a shared GLw library because is would depend on Motif.
+ */
+#ifndef SharedLibGLw
+#define SharedLibGLw		NO	/* HasSharedLibraries */
 #endif
+#ifndef NormalLibGLw
+#define NormalLibGLw		YES	/* (!SharedLibGLw | ForceNormalLib) */
+#endif
+#ifndef DebugLibGLw
+#define DebugLibGLw		NO	/* debugged widget library */
+#endif
+#ifndef ProfileLibGLw
+#define ProfileLibGLw		NO	/* profiled widget library */
+#endif
+#ifndef GLwUseXmStubs
+#define GLwUseXmStubs		NO	/* create stub (weak) Motif symbols */
+#endif
+#endif /* BuildGLXLibrary */
 
 #ifndef SharedLibXext
 #define SharedLibXext HasSharedLibraries
@@ -1636,7 +1660,16 @@ SharedLibReferences(GLX,GL,$(GLXLIBSRC),SOGLREV,SharedGlxRev)
 #else
 ProjectUnsharedLibReferences(GLX,GL,$(GLXLIBSRC),XBuildLibDir)
 #endif
+    GLWIDGETSRC = $(LIBSRC)/GLw
+#if SharedLibGLw
+#ifndef SharedGLwRev
+#define SharedGLwRev 1.0		/* used to name the shared library */
 #endif
+SharedDSLibReferences(GLW,GLw,$(GLWIDGETSRC),SOGLWREV,SharedGLwRev)
+#else
+ProjectUnsharedLibReferences(GLW,GLw,$(GLWIDGETSRC),XBuildLibDir)
+#endif
+#endif /* BuildGLXLibrary */
 
 #if BuildRenderLibrary
     XRENDERLIBSRC = $(LIBSRC)/Xrender
@@ -2080,7 +2113,7 @@ ProjectUnsharedLibReferences(FS,FS,$(FSLIBSRC),XBuildLibDir)
 #define SharedLibFont HasSharedLibraries
 #endif
 #ifndef NormalLibFont
-#define NormalLibFont (!SharedLibFont | ForceNormalLib)
+#define NormalLibFont (!SharedLibFont | ForceNormalLib | XserverStaticFontLib)
 #endif
 #ifndef DebugLibFont
 #define DebugLibFont		NO	/* debugged Font library */
@@ -2125,6 +2158,53 @@ ProjectUnsharedLibReferences(FONTSTUB,fntstubs,$(FONTSUBLIBSRC),XBuildLibDir)
 SharedLibReferences(XPM,Xpm,$(XPMLIBSRC),SOXPMREV,SharedXpmRev)
 #else
 ProjectUnsharedLibReferences(XPM,Xpm,$(XPMLIBSRC),XBuildLibDir)
+#endif
+
+#ifndef SharedLibXft
+#define SharedLibXft HasSharedLibraries
+#endif
+#ifndef NormalLibXft
+#define NormalLibXft (!SharedLibXft | ForceNormalLib)
+#endif
+#ifndef DebugLibXft
+#define DebugLibXft		NO
+#endif
+#ifndef ProfileLibXft
+#define ProfileLibXft		NO
+#endif
+          XFTLIBSRC = $(LIBSRC)/Xft
+#if SharedLibXft
+#ifndef SharedXftRev
+#define SharedXftRev 1.0
+#endif
+SharedLibReferences(XFT,Xft,$(XFTLIBSRC),SOXFTREV,SharedXftRev)
+#else
+ProjectUnsharedLibReferences(XFT,Xft,$(XFTLIBSRC),XBuildLibDir)
+#endif
+
+#ifdef Freetype2Dir
+#ifndef Freetype2LibDir
+#define Freetype2LibDir Freetype2Dir/lib
+#endif
+
+#ifndef Freetype2IncDir
+#define Freetype2IncDir Freetype2Dir/include
+#endif
+
+FREETYPE2DIR = Freetype2Dir
+FREETYPE2LIBDIR = Freetype2LibDir
+FREETYPE2INCDIR = Freetype2IncDir
+FREETYPE2INCLUDES = -I$(FREETYPE2INCDIR)
+FREETYPE2LIB = -L$(FREETYPE2DIR)/lib -lfreetype
+FREETYPE2DEFINES = -DFREETYPE2
+
+#endif
+
+#ifndef XftClientDepLibs
+#define XftClientDepLibs $(DEPXFTLIB)
+#endif
+#ifndef XftClientLibs
+#define XftClientLibs $(XFTLIB) $(FREETYPE2LIB)
 #endif
 
 #ifndef LdLibraryPath
