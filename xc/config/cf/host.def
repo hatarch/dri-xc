@@ -30,8 +30,8 @@
 
 #ifdef i386Architecture
 #define MesaUse3DNow YES
-#if HasKatmaiSupport
-#  define MesaUseKatmai YES
+#if HasSSESupport
+#  define MesaUseSSE YES
 #endif
 #endif
 

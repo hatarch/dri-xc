@@ -34,18 +34,18 @@ MESA_INCLUDES = -I. -I.. -I../../include
 
 
 #ifdef i386Architecture
-     ASM_SRCS = 
-     ASM_OBJS = 
+     ASM_SRCS =
+     ASM_OBJS =
 #if MesaUseMMX
      MMX_DEFS = -DUSE_MMX_ASM
 #endif
 #if MesaUse3DNow
    3DNOW_DEFS = -DUSE_3DNOW_ASM
 #endif
-#if MesaUseKatmai
-  KATMAI_DEFS = -DUSE_KATMAI_ASM
+#if MesaUseSSE
+     SSE_DEFS = -DUSE_SSE_ASM
 #endif
-     ASM_DEFS = -DUSE_X86_ASM $(MMX_DEFS) $(3DNOW_DEFS) $(KATMAI_DEFS)
+     ASM_DEFS = -DUSE_X86_ASM $(MMX_DEFS) $(3DNOW_DEFS) $(SSE_DEFS)
 #endif
 
 #ifdef UseCompaqMathLibrary

@@ -40,7 +40,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_dd.h"
 
 #include "extensions.h"
-#if defined(USE_X86_ASM) || defined(USE_3DNOW_ASM) || defined(USE_KATMAI_ASM)
+#if defined(USE_X86_ASM)
 #include "X86/common_x86_asm.h"
 #endif
 
@@ -65,14 +65,14 @@ static void r128DDGetBufferSize( GLcontext *ctx,
 static const GLubyte *r128DDGetString( GLcontext *ctx, GLenum name )
 {
    r128ContextPtr rmesa = R128_CONTEXT(ctx);
-   static GLubyte buffer[128];
+   static char buffer[128];
 
    switch ( name ) {
    case GL_VENDOR:
       return (GLubyte *)"VA Linux Systems, Inc.";
 
    case GL_RENDERER:
-      sprintf( (void *)buffer, "Mesa DRI Rage128 " R128_DATE );
+      sprintf( buffer, "Mesa DRI Rage128 " R128_DATE );
 
       /* Append any chipset-specific information.
        */
@@ -87,24 +87,22 @@ static const GLubyte *r128DDGetString( GLcontext *ctx, GLenum name )
        */
       switch ( rmesa->r128Screen->AGPMode ) {
       case 1:
-	 strncat( (pointer)buffer, " AGP 1x", 7 );
+	 strncat( buffer, " AGP 1x", 7 );
 	 break;
       case 2:
-	 strncat( (pointer)buffer, " AGP 2x", 7 );
+	 strncat( buffer, " AGP 2x", 7 );
 	 break;
       case 4:
-	 strncat( (pointer)buffer, " AGP 4x", 7 );
+	 strncat( buffer, " AGP 4x", 7 );
 	 break;
       }
 
       /* Append any CPU-specific information.
        */
-#if 0
 #ifdef USE_X86_ASM
-      if ( gl_x86_cpu_features ) {
-	 strncat( (pointer)buffer, " x86", 4 );
+      if ( _mesa_x86_cpu_features ) {
+	 strncat( buffer, " x86", 4 );
       }
-#endif
 #ifdef USE_MMX_ASM
       if ( cpu_has_mmx ) {
 	 strncat( buffer, "/MMX", 4 );
@@ -112,16 +110,16 @@ static const GLubyte *r128DDGetString( GLcontext *ctx, GLenum name )
 #endif
 #ifdef USE_3DNOW_ASM
       if ( cpu_has_3dnow ) {
-	 strncat( (pointer)buffer, "/3DNow!", 7 );
+	 strncat( buffer, "/3DNow!", 7 );
       }
 #endif
-#ifdef USE_KATMAI_ASM
+#ifdef USE_SSE_ASM
       if ( cpu_has_xmm ) {
-	 strncat( (pointer)buffer, "/SSE", 4 );
+	 strncat( buffer, "/SSE", 4 );
       }
 #endif
 #endif
-      return buffer;
+      return (GLubyte *)buffer;
 
    default:
       return NULL;

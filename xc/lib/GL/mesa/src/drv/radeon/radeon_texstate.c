@@ -60,7 +60,6 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
    GLint texelsPerDword = 0, blitWidth = 0, blitPitch = 0;
    GLint x, y, width, height;
    GLint i;
-   GLuint txformat, txalpha;
    GLint firstLevel, lastLevel, numLevels;
    GLint log2Width, log2Height;
 

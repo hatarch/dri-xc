@@ -925,11 +925,11 @@ FCHOWN_DEFINES = -DHAS_FCHOWN
 #endif
 #endif
 
-#ifndef MesaUseKatmai
-#ifdef HasKatmaiSupport
-#define MesaUseKatmai HasKatmaiSupport
+#ifndef MesaUseSSE
+#ifdef HasSSESupport
+#define MesaUseSSE HasSSESupport
 #else
-#define MesaUseKatmai NO
+#define MesaUseSSE NO
 #endif
 #endif
 

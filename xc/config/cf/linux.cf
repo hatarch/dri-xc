@@ -150,8 +150,8 @@ InstallNamedTargetNoClobber(install,file.ad,$(INSTAPPFLAGS),$(XAPPLOADDIR),class
 #define BuildRman		NO
 #define BuildHtmlManPages	NO
 #define FSUseSyslog		YES
-#ifndef HasKatmaiSupport
-#define HasKatmaiSupport	NO
+#ifndef HasSSESupport
+#define HasSSESupport		NO
 #endif
 #endif
 
@@ -313,15 +313,15 @@ InstallNamedTargetNoClobber(install,file.ad,$(INSTAPPFLAGS),$(XAPPLOADDIR),class
 /* Support for Intel's Katmai Native Instructions, also known as the
  * Streaming SIMD Extensions, was introduced in the 2.4.x kernels.
  */
-#ifndef HasKatmaiSupport
+#ifndef HasSSESupport
 #  ifdef i386Architecture
 #    if OSMajorVersion > 2 || (OSMajorVersion == 2 && OSMinorVersion >= 4)
-#      define HasKatmaiSupport		YES
+#      define HasSSESupport		YES
 #    else
-#      define HasKatmaiSupport		NO
+#      define HasSSESupport		NO
 #    endif
 #  else
-#    define HasKatmaiSupport		NO
+#    define HasSSESupport		NO
 #  endif
 #endif
 

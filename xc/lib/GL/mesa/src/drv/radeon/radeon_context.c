@@ -57,7 +57,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "mem.h"
 #include "matrix.h"
 #include "extensions.h"
-#if defined(USE_X86_ASM) || defined(USE_3DNOW_ASM) || defined(USE_KATMAI_ASM)
+#if defined(USE_X86_ASM)
 #include "X86/common_x86_asm.h"
 #endif
 
@@ -96,11 +96,11 @@ static void radeonGetBufferSize( GLcontext *ctx,
 static const GLubyte *radeonGetString( GLcontext *ctx, GLenum name )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   static GLubyte buffer[128];
+   static char buffer[128];
 
    switch ( name ) {
    case GL_VENDOR:
-      return "VA Linux Systems, Inc.";
+      return (GLubyte *)"VA Linux Systems, Inc.";
 
    case GL_RENDERER:
       sprintf( buffer, "Mesa DRI Radeon " RADEON_DATE );
@@ -128,7 +128,6 @@ static const GLubyte *radeonGetString( GLcontext *ctx, GLenum name )
       if ( _mesa_x86_cpu_features ) {
 	 strncat( buffer, " x86", 4 );
       }
-#endif
 #ifdef USE_MMX_ASM
       if ( cpu_has_mmx ) {
 	 strncat( buffer, "/MMX", 4 );
@@ -139,12 +138,13 @@ static const GLubyte *radeonGetString( GLcontext *ctx, GLenum name )
 	 strncat( buffer, "/3DNow!", 7 );
       }
 #endif
-#ifdef USE_KATMAI_ASM
+#ifdef USE_SSE_ASM
       if ( cpu_has_xmm ) {
 	 strncat( buffer, "/SSE", 4 );
       }
 #endif
-      return buffer;
+#endif
+      return (GLubyte *)buffer;
 
    default:
       return NULL;

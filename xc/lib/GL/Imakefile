@@ -64,39 +64,33 @@ NormalLintTarget($(PROFSRC))
 ASM_BASE_OBJS = mesa/src/X86/common_x86_asm.o \
 		mesa/src/X86/x86_cliptest.o \
 		mesa/src/X86/x86_vertex.o \
-		mesa/src/X86/x86_xform_masked2.o \
-		mesa/src/X86/x86_xform_masked3.o \
-		mesa/src/X86/x86_xform_masked4.o \
-		mesa/src/X86/x86_xform_raw2.o \
-		mesa/src/X86/x86_xform_raw3.o \
-		mesa/src/X86/x86_xform_raw4.o
+		mesa/src/X86/x86_xform2.o \
+		mesa/src/X86/x86_xform3.o \
+		mesa/src/X86/x86_xform4.o
 
 #if MesaUseMMX
     MMX_OBJS =	mesa/src/X86/mmx_blend.o
 #endif
 
 #if MesaUse3DNow
-   3DNOW_OBJS = mesa/src/X86/3dnow_norm_raw.o \
+   3DNOW_OBJS = mesa/src/X86/3dnow_normal.o \
 		mesa/src/X86/3dnow_vertex.o \
-		mesa/src/X86/3dnow_xform_masked2.o \
-		mesa/src/X86/3dnow_xform_masked3.o \
-		mesa/src/X86/3dnow_xform_masked4.o \
-		mesa/src/X86/3dnow_xform_raw2.o \
-		mesa/src/X86/3dnow_xform_raw3.o \
-		mesa/src/X86/3dnow_xform_raw4.o
-#endif
-#if MesaUseKatmai
-  KATMAI_OBJS = mesa/src/X86/katmai_norm_raw.o \
-		mesa/src/X86/katmai_vertex.o \
-		mesa/src/X86/katmai_xform_masked2.o \
-		mesa/src/X86/katmai_xform_masked3.o \
-		mesa/src/X86/katmai_xform_masked4.o \
-		mesa/src/X86/katmai_xform_raw2.o \
-		mesa/src/X86/katmai_xform_raw3.o \
-		mesa/src/X86/katmai_xform_raw4.o
+		mesa/src/X86/3dnow_xform1.o \
+		mesa/src/X86/3dnow_xform2.o \
+		mesa/src/X86/3dnow_xform3.o \
+		mesa/src/X86/3dnow_xform4.o
 #endif
 
-    ASM_OBJS = $(ASM_BASE_OBJS) $(MMX_OBJS) $(3DNOW_OBJS) $(KATMAI_OBJS)
+#if MesaUseSSE
+     SSE_OBJS = mesa/src/X86/sse_normal.o \
+		mesa/src/X86/sse_vertex.o \
+		mesa/src/X86/sse_xform1.o \
+		mesa/src/X86/sse_xform2.o \
+		mesa/src/X86/sse_xform3.o \
+		mesa/src/X86/sse_xform4.o
+#endif
+
+    ASM_OBJS = $(ASM_BASE_OBJS) $(MMX_OBJS) $(3DNOW_OBJS) $(SSE_OBJS)
 
     MESAOBJS = mesa/src/?*.o mesa/src/X86/?*.o
 #endif

@@ -1327,8 +1327,8 @@ XFREE86JAPANESEDOCDIR = $(DOCDIR)/Japanese
 # ifndef HasMMXSupport
 #  define HasMMXSupport YES
 # endif
-# ifndef HasKatmaiSupport
-#  define HasKatmaiSupport NO
+# ifndef HasSSESupport
+#  define HasSSESupport NO
 # endif
 # ifndef Has3DNowSupport
 #  define Has3DNowSupport NO
@@ -1337,8 +1337,8 @@ XFREE86JAPANESEDOCDIR = $(DOCDIR)/Japanese
 # ifndef HasMMXSupport
 #  define HasMMXSupport NO
 # endif
-# ifndef HasKatmaiSupport
-#  define HasKatmaiSupport NO
+# ifndef HasSSESupport
+#  define HasSSESupport NO
 # endif
 # ifndef Has3DNowSupport
 #  define Has3DNowSupport NO

@@ -19,10 +19,10 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 #if MesaUse3DNow
    3DNOW_DEFS = -DUSE_3DNOW_ASM
 #endif
-#if MesaUseKatmai
-  KATMAI_DEFS = -DUSE_KATMAI_ASM
+#if MesaUseSSE
+     SSE_DEFS = -DUSE_SSE_ASM
 #endif
-  ASM_DEFINES = -DUSE_X86_ASM $(MMX_DEFS) $(3DNOW_DEFS) $(KATMAI_DEFS)
+  ASM_DEFINES = -DUSE_X86_ASM $(MMX_DEFS) $(3DNOW_DEFS) $(SSE_DEFS)
 #endif
 
 #if BuildXF86DRI
@@ -329,24 +329,18 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		../../X86/x86.c \
 		../../X86/x86_cliptest.S \
 		../../X86/x86_vertex.S \
-		../../X86/x86_xform_masked2.S \
-		../../X86/x86_xform_masked3.S \
-		../../X86/x86_xform_masked4.S \
-		../../X86/x86_xform_raw2.S \
-		../../X86/x86_xform_raw3.S \
-		../../X86/x86_xform_raw4.S
+		../../X86/x86_xform2.S \
+		../../X86/x86_xform3.S \
+		../../X86/x86_xform4.S
 
      X86_OBJS = ../../X86/common_x86.o \
 		../../X86/common_x86_asm.o \
 		../../X86/x86.o \
 		../../X86/x86_cliptest.o \
 		../../X86/x86_vertex.o \
-		../../X86/x86_xform_masked2.o \
-		../../X86/x86_xform_masked3.o \
-		../../X86/x86_xform_masked4.o \
-		../../X86/x86_xform_raw2.o \
-		../../X86/x86_xform_raw3.o \
-		../../X86/x86_xform_raw4.o
+		../../X86/x86_xform2.o \
+		../../X86/x86_xform3.o \
+		../../X86/x86_xform4.o
 
 #if MesaUseMMX
      MMX_SRCS = ../../X86/mmx_blend.S
@@ -356,46 +350,38 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 
 #if MesaUse3DNow
    3DNOW_SRCS = ../../X86/3dnow.c \
-		../../X86/3dnow_norm_raw.S \
+		../../X86/3dnow_normal.S \
 		../../X86/3dnow_vertex.S \
-		../../X86/3dnow_xform_masked2.S \
-		../../X86/3dnow_xform_masked3.S \
-		../../X86/3dnow_xform_masked4.S \
-		../../X86/3dnow_xform_raw2.S \
-		../../X86/3dnow_xform_raw3.S \
-		../../X86/3dnow_xform_raw4.S
+		../../X86/3dnow_xform1.S \
+		../../X86/3dnow_xform2.S \
+		../../X86/3dnow_xform3.S \
+		../../X86/3dnow_xform4.S
 
    3DNOW_OBJS = ../../X86/3dnow.o \
-		../../X86/3dnow_norm_raw.o \
+		../../X86/3dnow_normal.o \
 		../../X86/3dnow_vertex.o \
-		../../X86/3dnow_xform_masked2.o \
-		../../X86/3dnow_xform_masked3.o \
-		../../X86/3dnow_xform_masked4.o \
-		../../X86/3dnow_xform_raw2.o \
-		../../X86/3dnow_xform_raw3.o \
-		../../X86/3dnow_xform_raw4.o
+		../../X86/3dnow_xform1.o \
+		../../X86/3dnow_xform2.o \
+		../../X86/3dnow_xform3.o \
+		../../X86/3dnow_xform4.o
 #endif
 
-#if MesaUseKatmai
-  KATMAI_SRCS = ../../X86/katmai.c \
-		../../X86/katmai_norm_raw.S \
-		../../X86/katmai_vertex.S \
-		../../X86/katmai_xform_masked2.S \
-		../../X86/katmai_xform_masked3.S \
-		../../X86/katmai_xform_masked4.S \
-		../../X86/katmai_xform_raw2.S \
-		../../X86/katmai_xform_raw3.S \
-		../../X86/katmai_xform_raw4.S
+#if MesaUseSSE
+     SSE_SRCS = ../../X86/sse.c \
+		../../X86/sse_normal.S \
+		../../X86/sse_vertex.S \
+		../../X86/sse_xform1.S \
+		../../X86/sse_xform2.S \
+		../../X86/sse_xform3.S \
+		../../X86/sse_xform4.S
 
-  KATMAI_OBJS = ../../X86/katmai.o \
-		../../X86/katmai_norm_raw.o \
-		../../X86/katmai_vertex.o \
-		../../X86/katmai_xform_masked2.o \
-		../../X86/katmai_xform_masked3.o \
-		../../X86/katmai_xform_masked4.o \
-		../../X86/katmai_xform_raw2.o \
-		../../X86/katmai_xform_raw3.o \
-		../../X86/katmai_xform_raw4.o
+     SSE_OBJS = ../../X86/sse.o \
+		../../X86/sse_normal.o \
+		../../X86/sse_vertex.o \
+		../../X86/sse_xform1.o \
+		../../X86/sse_xform2.o \
+		../../X86/sse_xform3.o \
+		../../X86/sse_xform4.o
 #endif
 #endif
 
@@ -407,8 +393,8 @@ MESA_INCLUDES = -I. -I.. -I../../include \
        HIOBJS = ../../../../highpc.o
 #endif
 
-      ASMSRCS = $(X86_SRCS) $(MMX_SRCS) $(3DNOW_SRCS) $(KATMAI_SRCS)
-      ASMOBJS = $(X86_OBJS) $(MMX_OBJS) $(3DNOW_OBJS) $(KATMAI_OBJS)
+      ASMSRCS = $(X86_SRCS) $(MMX_SRCS) $(3DNOW_SRCS) $(SSE_SRCS)
+      ASMOBJS = $(X86_OBJS) $(MMX_OBJS) $(3DNOW_OBJS) $(SSE_OBJS)
 
    COMMONSRCS = ../common/mm.c ../common/hwlog.c
    COMMONOBJS = ../common/mm.o ../common/hwlog.o

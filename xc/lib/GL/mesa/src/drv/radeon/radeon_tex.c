@@ -189,7 +189,6 @@ static radeonTexObjPtr radeonAllocTexObj( struct gl_texture_object *texObj )
 
 static GLint radeonChooseTexFormat( radeonContextPtr rmesa,
 				    struct gl_texture_image *texImage,
-				    GLint internalFormat,
 				    GLenum format, GLenum type )
 {
    const GLboolean do32bpt = ( rmesa->radeonScreen->cpp == 4 );
@@ -198,9 +197,9 @@ static GLint radeonChooseTexFormat( radeonContextPtr rmesa,
 
    if ( 0 )
       fprintf( stderr, "internal=%s format=%s type=%s\n",
-	       internalFormat == 3 ? "GL_RGB (3)" :
-	       internalFormat == 4 ? "GL_RGBA (4)" :
-	       _mesa_lookup_enum_by_nr( internalFormat ),
+	       texImage->IntFormat == 3 ? "GL_RGB (3)" :
+	       texImage->IntFormat == 4 ? "GL_RGBA (4)" :
+	       _mesa_lookup_enum_by_nr( texImage->IntFormat ),
 	       _mesa_lookup_enum_by_nr( format ),
 	       _mesa_lookup_enum_by_nr( type ) );
 
@@ -221,7 +220,7 @@ static GLint radeonChooseTexFormat( radeonContextPtr rmesa,
       }									\
    } while (0)
 
-   switch ( internalFormat ) {
+   switch ( texImage->IntFormat ) {
    case 4:
    case GL_RGBA:
       if ( format == GL_BGRA ) {
@@ -359,16 +358,12 @@ static void radeonTexImage1D( GLcontext *ctx, GLenum target, GLint level,
 
    /* Just return an error if we don't support the given format.
     */
-   txformat = radeonChooseTexFormat( rmesa, texImage,
-				     internalFormat, format, type );
+   txformat = radeonChooseTexFormat( rmesa, texImage, format, type );
    if ( txformat < 0 ) {
+      /* FIXME: ... */
       return;
    }
    texFormat = texImage->TexFormat;
-
-   /* Initialize the rest of the main texture image record.
-    */
-   texImage->FetchTexel = texImage->TexFormat->FetchTexel1D;
 
    /* Allocate space for the final texture image.  Even if we have to
     * make two passes at the conversion, the final hardware-format image
@@ -476,8 +471,7 @@ static void radeonTexImage2D( GLcontext *ctx, GLenum target, GLint level,
       texObj->DriverData = t;
    }
 
-   txformat = radeonChooseTexFormat( rmesa, texImage,
-				     internalFormat, format, type );
+   txformat = radeonChooseTexFormat( rmesa, texImage, format, type );
    if ( txformat < 0 ) {
       /* FIXME: ... */
       return;

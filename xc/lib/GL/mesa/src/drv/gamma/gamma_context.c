@@ -38,7 +38,7 @@
 #include "mem.h"
 #include "matrix.h"
 #include "extensions.h"
-#if defined(USE_X86_ASM) || defined(USE_3DNOW_ASM) || defined(USE_KATMAI_ASM)
+#if defined(USE_X86_ASM)
 #include "X86/common_x86_asm.h"
 #endif
 #include "simple_list.h"
@@ -49,7 +49,7 @@ GLboolean gammaCreateContext( Display *dpy, const __GLcontextModes *glVisual,
 			     __DRIcontextPrivate *driContextPriv,
                      	     void *sharedContextPrivate)
 {
-   GLcontext *ctx, *shareCtx; 
+   GLcontext *ctx, *shareCtx;
    __DRIscreenPrivate *sPriv = driContextPriv->driScreenPriv;
    gammaContextPtr gmesa;
    gammaScreenPtr gammascrn;
@@ -57,7 +57,7 @@ GLboolean gammaCreateContext( Display *dpy, const __GLcontextModes *glVisual,
 						 sizeof(XF86DRISAREARec));
 
    gmesa = (gammaContextPtr) CALLOC( sizeof(*gmesa) );
-   if ( !gmesa ) return GL_FALSE; 
+   if ( !gmesa ) return GL_FALSE;
 
    /* Allocate the Mesa context */
    if (sharedContextPrivate)
@@ -98,7 +98,7 @@ GLboolean gammaCreateContext( Display *dpy, const __GLcontextModes *glVisual,
 
    make_empty_list(&gmesa->TexObjList);
    make_empty_list(&gmesa->SwappedOut);
-   
+
    gmesa->CurrentTexObj[0] = 0;
    gmesa->CurrentTexObj[1] = 0; /* Permedia 3, second texture */
 
