@@ -331,7 +331,9 @@ static void r200WaitForFrameCompletion( r200ContextPtr rmesa )
       /* if there was a previous frame, wait for its IRQ */
       if (iw->irq_seq != -1 && r200GetLastFrame( rmesa ) < sarea->last_frame ) {
          UNLOCK_HARDWARE( rmesa ); 
-         ret = drmCommandWrite( fd, DRM_RADEON_IRQ_WAIT, iw, sizeof(*iw) );
+         do {
+	    ret = drmCommandWrite( fd, DRM_RADEON_IRQ_WAIT, iw, sizeof(*iw) );
+	 } while (ret && errno == EINTR);
          if ( ret ) {
             fprintf( stderr, "%s: drmRadeonIrqWait: %d\n", __FUNCTION__, ret );
             exit(1);
@@ -734,7 +736,9 @@ void r200Finish( GLcontext *ctx )
       }
       UNLOCK_HARDWARE( rmesa );
 
-      ret = drmCommandWrite( fd, DRM_RADEON_IRQ_WAIT, &iw, sizeof(iw) );
+      do {
+	 ret = drmCommandWrite( fd, DRM_RADEON_IRQ_WAIT, &iw, sizeof(iw) );
+      } while (ret && errno == EINTR);
       if ( ret ) {
 	 fprintf( stderr, "%s: drmRadeonIrqWait: %d\n", __FUNCTION__, ret );
 	 exit(1);
