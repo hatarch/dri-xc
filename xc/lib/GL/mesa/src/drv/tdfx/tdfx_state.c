@@ -1221,8 +1221,6 @@ void tdfxInitState( tdfxContextPtr fxMesa )
 
    fxMesa->sScale0 = fxMesa->tScale0 = 1.0;
    fxMesa->sScale1 = fxMesa->tScale1 = 1.0;
-   fxMesa->inv_sScale0 = fxMesa->inv_tScale0 = 1.0;
-   fxMesa->inv_sScale1 = fxMesa->inv_tScale1 = 1.0;
 
    fxMesa->TexPalette.Type = 0;
    fxMesa->TexPalette.Data = NULL;

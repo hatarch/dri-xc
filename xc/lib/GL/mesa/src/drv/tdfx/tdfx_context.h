@@ -678,9 +678,6 @@ struct tdfx_context {
    GLfloat sScale0, tScale0;
    GLfloat sScale1, tScale1;
 
-   GLfloat inv_sScale0, inv_tScale0;
-   GLfloat inv_sScale1, inv_tScale1;
-
    GLuint texBindNumber;
    GLint tmuSrc;
 

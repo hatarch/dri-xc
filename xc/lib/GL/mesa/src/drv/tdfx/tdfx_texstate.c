@@ -1407,9 +1407,6 @@ setupSingleTMU(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
 
    fxMesa->sScale0 = ti->sScale;
    fxMesa->tScale0 = ti->tScale;
-
-   fxMesa->inv_sScale0 = 1.0/ti->sScale;
-   fxMesa->inv_tScale0 = 1.0/ti->tScale;
 }
 
 static void
@@ -1817,11 +1814,6 @@ setupDoubleTMU(tdfxContextPtr fxMesa,
     fxMesa->sScale1 = ti1->sScale;
     fxMesa->tScale1 = ti1->tScale;
 
-    fxMesa->inv_sScale0 = 1.0/ti0->sScale;
-    fxMesa->inv_tScale0 = 1.0/ti0->tScale;
-    fxMesa->inv_sScale1 = 1.0/ti1->sScale;
-    fxMesa->inv_tScale1 = 1.0/ti1->tScale;
-
 #undef T0_NOT_IN_TMU
 #undef T1_NOT_IN_TMU
 #undef T0_IN_TMU0
@@ -2022,8 +2014,6 @@ tdfxUpdateTextureBinding( GLcontext *ctx )
    if (ti0) {
       fxMesa->sScale0 = ti0->sScale;
       fxMesa->tScale0 = ti0->tScale;
-      fxMesa->inv_sScale0 = 1.0/ti0->sScale;
-      fxMesa->inv_tScale0 = 1.0/ti0->tScale;
       if (ti0->info.format == GR_TEXFMT_P_8) {
          fxMesa->TexPalette.Type = GR_TEXTABLE_PALETTE_6666_EXT;
          fxMesa->TexPalette.Data = &(ti0->palette);
@@ -2038,8 +2028,6 @@ tdfxUpdateTextureBinding( GLcontext *ctx )
    if (ti1) {
       fxMesa->sScale1 = ti1->sScale;
       fxMesa->tScale1 = ti1->tScale;
-      fxMesa->inv_sScale1 = 1.0/ti1->sScale;
-      fxMesa->inv_tScale1 = 1.0/ti1->tScale;
    }
 
    if (ctx->Texture._ReallyEnabled == TEXTURE0_2D) {

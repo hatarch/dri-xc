@@ -20,13 +20,12 @@ static void TAG(emit)( GLcontext *ctx,
    const GLfloat *s = fxMesa->hw_viewport;
    int i;
 
-   /*     fprintf(stderr, "%s\n", __FUNCTION__); */
 
    if (IND & TDFX_TEX0_BIT) {
       tc0_stride = VB->TexCoordPtr[0]->stride;
       tc0 = VB->TexCoordPtr[0]->data;
-      u0scale = fxMesa->inv_sScale0;
-      v0scale = fxMesa->inv_tScale0;
+      u0scale = fxMesa->sScale0;
+      v0scale = fxMesa->tScale0;
       if (IND & TDFX_PTEX_BIT)
 	 tc0_size = VB->TexCoordPtr[0]->size;
    }
@@ -34,8 +33,8 @@ static void TAG(emit)( GLcontext *ctx,
    if (IND & TDFX_TEX1_BIT) {
       tc1 = VB->TexCoordPtr[1]->data;
       tc1_stride = VB->TexCoordPtr[1]->stride;
-      u1scale = fxMesa->inv_sScale1;
-      v1scale = fxMesa->inv_tScale1;
+      u1scale = fxMesa->sScale1;
+      v1scale = fxMesa->tScale1;
       if (IND & TDFX_PTEX_BIT)
 	 tc1_size = VB->TexCoordPtr[1]->size;
    }
@@ -46,7 +45,6 @@ static void TAG(emit)( GLcontext *ctx,
       col = VB->ColorPtr[0]->Ptr;
       col_stride = VB->ColorPtr[0]->StrideB;
    }
-
 
    if (VB->importable_data) {
       /* May have nonstandard strides:
@@ -153,7 +151,7 @@ static void TAG(emit)( GLcontext *ctx,
 	    } 
 	    else {
 	       v->v.tu0 = tc0[i][0] * u0scale * w;
-	       v->v.tv0 = tc0[i][1] * v0scale * w;
+               v->v.tv0 = tc0[i][1] * v0scale * w;
 	    }
 	 }
 	 if (IND & TDFX_TEX1_BIT) {

@@ -146,23 +146,23 @@ tdfx_translate_vertex( GLcontext *ctx, const tdfxVertex *src, SWvertex *dst)
       dst->color[3] = src->v.color.alpha;
 
       if (fxMesa->vertexFormat == TDFX_LAYOUT_PROJECT) {
-	 dst->texcoord[0][0] = fxMesa->inv_sScale0 * w * src->pv.tu0;
-	 dst->texcoord[0][1] = fxMesa->inv_tScale0 * w * src->pv.tv0;
+	 dst->texcoord[0][0] = fxMesa->sScale0 * w * src->pv.tu0;
+	 dst->texcoord[0][1] = fxMesa->tScale0 * w * src->pv.tv0;
 	 dst->texcoord[0][3] = w * src->pv.tq0;
 
 	 if (fxMesa->SetupIndex & TDFX_TEX1_BIT) {
-	    dst->texcoord[1][0] = fxMesa->inv_sScale1 * w * src->pv.tu1;
-	    dst->texcoord[1][1] = fxMesa->inv_tScale1 * w * src->pv.tv1;
+	    dst->texcoord[1][0] = fxMesa->sScale1 * w * src->pv.tu1;
+	    dst->texcoord[1][1] = fxMesa->tScale1 * w * src->pv.tv1;
 	    dst->texcoord[1][3] = w * src->pv.tq1;
 	 }
       } else {
-	 dst->texcoord[0][0] = fxMesa->inv_sScale0 * w * src->v.tu0;
-	 dst->texcoord[0][1] = fxMesa->inv_tScale0 * w * src->v.tv0;
+	 dst->texcoord[0][0] = fxMesa->sScale0 * w * src->v.tu0;
+	 dst->texcoord[0][1] = fxMesa->tScale0 * w * src->v.tv0;
 	 dst->texcoord[0][3] = 1.0;
 
 	 if (fxMesa->SetupIndex & TDFX_TEX1_BIT) {
-	    dst->texcoord[1][0] = fxMesa->inv_sScale1 * w * src->v.tu1;
-	    dst->texcoord[1][1] = fxMesa->inv_tScale1 * w * src->v.tv1;
+	    dst->texcoord[1][0] = fxMesa->sScale1 * w * src->v.tu1;
+	    dst->texcoord[1][1] = fxMesa->tScale1 * w * src->v.tv1;
 	    dst->texcoord[1][3] = 1.0;
 	 }
       }
