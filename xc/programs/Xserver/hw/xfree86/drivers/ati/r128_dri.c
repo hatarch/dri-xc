@@ -579,16 +579,174 @@ static Bool R128DRIAgpInit(R128InfoPtr info, ScreenPtr pScreen)
     return TRUE;
 }
 
-#if 0
-/* Fake the vertex buffers for PCI cards. */
-static Bool R128DRIPciInit(R128InfoPtr info)
-{
-    info->bufStart   = 0;
-    info->bufMapSize = info->bufSize*1024*1024;
 
-    return TRUE;
-}
+static Bool R128DRIPciInit(R128InfoPtr info, ScreenPtr pScreen)
+{
+#if 1
+    unsigned char *R128MMIO = info->MMIO;
+    CARD32 chunk;
+    int ret;
+    int flags;
+
+    info->agpOffset = 0;
+
+    ret = drmScatterGatherAlloc(info->drmFD, info->agpSize*1024*1024,
+				&info->pciMemHandle);
+    if (ret < 0) {
+	xf86DrvMsg(pScreen->myNum, X_ERROR, "[pci] Out of memory (%d)\n", ret);
+	return FALSE;
+    }
+    xf86DrvMsg(pScreen->myNum, X_INFO,
+	       "[pci] %d kB allocated with handle 0x%08x\n",
+	       info->agpSize*1024, info->pciMemHandle);
+
+				/* Initialize the CCE ring buffer data */
+    info->ringStart       = info->agpOffset;
+    info->ringMapSize     = info->ringSize*1024*1024 + 4096;
+    info->ringSizeLog2QW  = R128MinBits(info->ringSize*1024*1024/8) - 1;
+
+    info->ringReadOffset  = info->ringStart + info->ringMapSize;
+    info->ringReadMapSize = 4096;
+
+				/* Reserve space for vertex/indirect buffers */
+    info->bufStart        = info->ringReadOffset + info->ringReadMapSize;
+    info->bufMapSize      = info->bufSize*1024*1024;
+
+#if 0
+				/* Reserve the rest for AGP textures */
+    info->agpTexStart     = info->bufStart + info->bufMapSize;
+    s = (info->agpSize*1024*1024 - info->agpTexStart);
+    l = R128MinBits((s-1) / R128_NR_TEX_REGIONS);
+    if (l < R128_LOG_TEX_GRANULARITY) l = R128_LOG_TEX_GRANULARITY;
+    info->agpTexMapSize   = (s >> l) << l;
+    info->log2AGPTexGran  = l;
 #endif
+
+    flags = DRM_READ_ONLY | DRM_LOCKED | DRM_KERNEL;
+
+    if (drmAddMap(info->drmFD, info->ringStart, info->ringMapSize,
+		  DRM_SCATTER_GATHER, flags, &info->ringHandle) < 0) {
+	xf86DrvMsg(pScreen->myNum, X_ERROR,
+		   "[pci] Could not add ring mapping\n");
+	return FALSE;
+    }
+    xf86DrvMsg(pScreen->myNum, X_INFO,
+	       "[pci] ring handle = 0x%08lx\n", info->ringHandle);
+
+    if (drmMap(info->drmFD, info->ringHandle, info->ringMapSize,
+	       (drmAddressPtr)&info->ring) < 0) {
+	xf86DrvMsg(pScreen->myNum, X_ERROR, "[pci] Could not map ring\n");
+	return FALSE;
+    }
+    xf86DrvMsg(pScreen->myNum, X_INFO,
+	       "[pci] Ring mapped at 0x%08lx\n",
+	       (unsigned long)info->ring);
+    xf86DrvMsg(pScreen->myNum, X_INFO,
+	       "[pci] Ring contents 0x%08lx\n",
+	       *(unsigned long *)info->ring);
+
+    if (drmAddMap(info->drmFD, info->ringReadOffset, info->ringReadMapSize,
+		  DRM_SCATTER_GATHER, flags, &info->ringReadPtrHandle) < 0) {
+	xf86DrvMsg(pScreen->myNum, X_ERROR,
+		   "[pci] Could not add ring read ptr mapping\n");
+	return FALSE;
+    }
+    xf86DrvMsg(pScreen->myNum, X_INFO,
+	       "[pci] ring read ptr handle = 0x%08lx\n",
+	       info->ringReadPtrHandle);
+
+    if (drmMap(info->drmFD, info->ringReadPtrHandle, info->ringReadMapSize,
+	       (drmAddressPtr)&info->ringReadPtr) < 0) {
+	xf86DrvMsg(pScreen->myNum, X_ERROR,
+		   "[pci] Could not map ring read ptr\n");
+	return FALSE;
+    }
+    xf86DrvMsg(pScreen->myNum, X_INFO,
+	       "[pci] Ring read ptr mapped at 0x%08lx\n",
+	       (unsigned long)info->ringReadPtr);
+    xf86DrvMsg(pScreen->myNum, X_INFO,
+	       "[pci] Ring read ptr contents 0x%08lx\n",
+	       *(unsigned long *)info->ringReadPtr);
+
+    if (drmAddMap(info->drmFD, info->bufStart, info->bufMapSize,
+		  DRM_SCATTER_GATHER, 0, &info->bufHandle) < 0) {
+	xf86DrvMsg(pScreen->myNum, X_ERROR,
+		   "[pci] Could not add vertex/indirect buffers mapping\n");
+	return FALSE;
+    }
+    xf86DrvMsg(pScreen->myNum, X_INFO,
+	       "[pci] vertex/indirect buffers handle = 0x%08lx\n",
+	       info->bufHandle);
+
+    if (drmMap(info->drmFD, info->bufHandle, info->bufMapSize,
+	       (drmAddressPtr)&info->buf) < 0) {
+	xf86DrvMsg(pScreen->myNum, X_ERROR,
+		   "[pci] Could not map vertex/indirect buffers\n");
+	return FALSE;
+    }
+    xf86DrvMsg(pScreen->myNum, X_INFO,
+	       "[pci] Vertex/indirect buffers mapped at 0x%08lx\n",
+	       (unsigned long)info->buf);
+    xf86DrvMsg(pScreen->myNum, X_INFO,
+	       "[pci] Vertex/indirect buffers contents 0x%08lx\n",
+	       *(unsigned long *)info->buf);
+
+#if 0
+    if (drmAddMap(info->drmFD, info->agpTexStart, info->agpTexMapSize,
+		  DRM_SG, 0, &info->agpTexHandle) < 0) {
+	xf86DrvMsg(pScreen->myNum, X_ERROR,
+		   "[pci] Could not add AGP texture map mapping\n");
+	return FALSE;
+    }
+    xf86DrvMsg(pScreen->myNum, X_INFO,
+	       "[agp] AGP texture map handle = 0x%08lx\n",
+	       info->agpTexHandle);
+
+    if (drmMap(info->drmFD, info->agpTexHandle, info->agpTexMapSize,
+	       (drmAddressPtr)&info->agpTex) < 0) {
+	xf86DrvMsg(pScreen->myNum, X_ERROR,
+		   "[agp] Could not map AGP texture map\n");
+	return FALSE;
+    }
+    xf86DrvMsg(pScreen->myNum, X_INFO,
+	       "[agp] AGP Texture map mapped at 0x%08lx\n",
+	       (unsigned long)info->agpTex);
+#endif
+
+#if 0
+				/* Initialize Rage 128's AGP registers */
+    cntl  = INREG(R128_AGP_CNTL);
+    cntl &= ~R128_AGP_APER_SIZE_MASK;
+    switch (info->agpSize) {
+    case 256: cntl |= R128_AGP_APER_SIZE_256MB; break;
+    case 128: cntl |= R128_AGP_APER_SIZE_128MB; break;
+    case  64: cntl |= R128_AGP_APER_SIZE_64MB;  break;
+    case  32: cntl |= R128_AGP_APER_SIZE_32MB;  break;
+    case  16: cntl |= R128_AGP_APER_SIZE_16MB;  break;
+    case   8: cntl |= R128_AGP_APER_SIZE_8MB;   break;
+    case   4: cntl |= R128_AGP_APER_SIZE_4MB;   break;
+    default:
+	xf86DrvMsg(pScreen->myNum, X_ERROR,
+		   "[agp] Illegal aperture size %d kB\n",
+		   info->agpSize*1024);
+	return FALSE;
+    }
+    OUTREG(R128_AGP_BASE, info->ringHandle); /* Ring buf is at AGP offset 0 */
+    OUTREG(R128_AGP_CNTL, cntl);
+#endif
+
+#if 1
+    chunk = INREG(R128_BM_CHUNK_0_VAL);
+    chunk |= (R128_BM_PTR_FORCE_TO_PCI |
+	      R128_BM_PM4_RD_FORCE_TO_PCI |
+	      R128_BM_GLOBAL_FORCE_TO_PCI);
+    OUTREG(R128_BM_CHUNK_0_VAL, chunk);
+#endif
+
+#endif
+
+   return TRUE;
+}
 
 /* Add a map for the MMIO registers that will be accessed by any
    DRI-based clients. */
@@ -653,15 +811,26 @@ static int R128DRIKernelInit(R128InfoPtr info, ScreenPtr pScreen)
 static Bool R128DRIBufInit(R128InfoPtr info, ScreenPtr pScreen)
 {
 				/* Initialize vertex buffers */
-    if ((info->bufNumBufs = drmAddBufs(info->drmFD,
-				       info->bufMapSize / R128_BUFFER_SIZE,
-				       R128_BUFFER_SIZE,
-				       DRM_AGP_BUFFER,
-				       info->bufStart)) <= 0) {
-	xf86DrvMsg(pScreen->myNum, X_ERROR,
-		   "[drm] Could not create vertex/indirect buffers list\n");
-	return FALSE;
+    if(!info->IsPCI) {
+        info->bufNumBufs = drmAddBufs(info->drmFD,
+				      info->bufMapSize / R128_BUFFER_SIZE,
+				      R128_BUFFER_SIZE,
+				      DRM_AGP_BUFFER,
+				      info->bufStart);
+    } else {
+        info->bufNumBufs = drmAddBufs(info->drmFD,
+				      info->bufMapSize / R128_BUFFER_SIZE,
+				      R128_BUFFER_SIZE,
+				      DRM_SG_BUFFER,
+				      info->bufStart);
     }
+
+    if (info->bufNumBufs <= 0) {
+        xf86DrvMsg(pScreen->myNum, X_ERROR,
+		   "[drm] Could not create vertex/indirect buffers list\n");
+        return FALSE;
+    }
+   
     xf86DrvMsg(pScreen->myNum, X_INFO,
 	       "[drm] Added %d %d byte vertex/indirect buffers\n",
 	       info->bufNumBufs, R128_BUFFER_SIZE);
@@ -852,7 +1021,8 @@ Bool R128DRIScreenInit(ScreenPtr pScreen)
 	R128DRICloseScreen(pScreen);
 	return FALSE;
     }
-#if 0
+   
+#if 1
 				/* Initialize PCI */
     if (info->IsPCI && !R128DRIPciInit(info, pScreen)) {
 	R128DRICloseScreen(pScreen);
@@ -907,18 +1077,21 @@ Bool R128DRIFinishScreenInit(ScreenPtr pScreen)
 	return FALSE;
     }
 
+    ErrorF("Calling kernel init\n\n\n\n\n\n");
     /* Initialize the kernel data structures */
     if (!R128DRIKernelInit(info, pScreen)) {
 	R128DRICloseScreen(pScreen);
 	return FALSE;
     }
+    ErrorF("Calling BUF init\n\n\n\n\n\n");
 
     /* Initialize the vertex buffers list */
-    if (!info->IsPCI && !R128DRIBufInit(info, pScreen)) {
+    if (!R128DRIBufInit(info, pScreen)) {
 	R128DRICloseScreen(pScreen);
 	return FALSE;
     }
 
+    ErrorF("Calling CCE init\n\n\n\n\n");
     /* Initialize and start the CCE if required */
     R128DRICCEInit(pScrn);
 
@@ -964,47 +1137,63 @@ void R128DRICloseScreen(ScreenPtr pScreen)
 {
     ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
     R128InfoPtr info = R128PTR(pScrn);
+    int i = 0;
 
 				/* Stop the CCE if it is still in use */
+    ErrorF("%s %d\n\n\n\n", __FUNCTION__, i++);
     if (info->CCE2D) {
 	R128CCE_STOP(pScrn, info);
     }
+    ErrorF("%s %d\n\n\n\n", __FUNCTION__, i++);
 
 				/* De-allocate vertex buffers */
     if (info->buffers) {
 	drmUnmapBufs(info->buffers);
 	info->buffers = NULL;
     }
+    ErrorF("%s %d\n\n\n\n", __FUNCTION__, i++);
 
 				/* De-allocate all kernel resources */
     drmR128CleanupCCE(info->drmFD);
+    ErrorF("%s %d\n\n\n\n", __FUNCTION__, i++);
 
 				/* De-allocate all AGP resources */
     if (info->agpTex) {
 	drmUnmap(info->agpTex, info->agpTexMapSize);
 	info->agpTex = NULL;
     }
+    ErrorF("%s %d\n\n\n\n", __FUNCTION__, i++);
     if (info->buf) {
 	drmUnmap(info->buf, info->bufMapSize);
 	info->buf = NULL;
     }
+    ErrorF("%s %d\n\n\n\n", __FUNCTION__, i++);
     if (info->ringReadPtr) {
 	drmUnmap(info->ringReadPtr, info->ringReadMapSize);
 	info->ringReadPtr = NULL;
     }
+    ErrorF("%s %d\n\n\n\n", __FUNCTION__, i++);
     if (info->ring) {
 	drmUnmap(info->ring, info->ringMapSize);
 	info->ring = NULL;
     }
+    ErrorF("%s %d\n\n\n\n", __FUNCTION__, i++);
+    if (info->pci) {
+        drmUnmap(info->pci, info->pciSize);
+        info->ring = NULL;
+    }
+    ErrorF("%s %d\n\n\n\n", __FUNCTION__, i++);
     if (info->agpMemHandle) {
 	drmAgpUnbind(info->drmFD, info->agpMemHandle);
 	drmAgpFree(info->drmFD, info->agpMemHandle);
 	info->agpMemHandle = 0;
 	drmAgpRelease(info->drmFD);
     }
+    ErrorF("%s %d\n\n\n\n", __FUNCTION__, i++);
 
 				/* De-allocate all DRI resources */
     DRICloseScreen(pScreen);
+    ErrorF("%s %d\n\n\n\n", __FUNCTION__, i++);
 
 				/* De-allocate all DRI data structures */
     if (info->pDRIInfo) {
@@ -1015,12 +1204,19 @@ void R128DRICloseScreen(ScreenPtr pScreen)
 	DRIDestroyInfoRec(info->pDRIInfo);
 	info->pDRIInfo = NULL;
     }
+    ErrorF("%s %d\n\n\n\n", __FUNCTION__, i++);
     if (info->pVisualConfigs) {
 	xfree(info->pVisualConfigs);
 	info->pVisualConfigs = NULL;
     }
+    ErrorF("%s %d\n\n\n\n", __FUNCTION__, i++);
     if (info->pVisualConfigsPriv) {
 	xfree(info->pVisualConfigsPriv);
 	info->pVisualConfigsPriv = NULL;
+    }
+    ErrorF("%s %d\n\n\n\n", __FUNCTION__, i++);
+    if (info->pciMemHandle) {
+        drmScatterGatherFree(info->drmFD, info->pciMemHandle);
+        info->pciMemHandle = 0;
     }
 }

@@ -177,6 +177,10 @@
 #define R128_AUX_WINDOW_HORZ_CNTL         0x02d8
 #define R128_AUX_WINDOW_VERT_CNTL         0x02dc
 
+#define R128_BM_CHUNK_0_VAL		  0x0a18
+#	define R128_BM_PTR_FORCE_TO_PCI		(1 << 21)
+#	define R128_BM_PM4_RD_FORCE_TO_PCI	(1 << 22)
+#	define R128_BM_GLOBAL_FORCE_TO_PCI	(1 << 23)
 #define R128_BASE_CODE                    0x0f0b
 #define R128_BIOS_0_SCRATCH               0x0010
 #define R128_BIOS_1_SCRATCH               0x0014

@@ -11,11 +11,11 @@
  * the rights to use, copy, modify, merge, publish, distribute, sublicense,
  * and/or sell copies of the Software, and to permit persons to whom the
  * Software is furnished to do so, subject to the following conditions:
- * 
+ *
  * The above copyright notice and this permission notice (including the next
  * paragraph) shall be included in all copies or substantial portions of the
  * Software.
- * 
+ *
  * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
  * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
  * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
@@ -23,11 +23,11 @@
  * OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
  * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
  * DEALINGS IN THE SOFTWARE.
- * 
+ *
  * Author: Rickard E. (Rik) Faith <faith@valinux.com>
  *
  * $XFree86: xc/programs/Xserver/hw/xfree86/os-support/xf86drm.h,v 1.12 2000/09/24 13:51:32 alanh Exp $
- * 
+ *
  */
 
 #ifndef _XF86DRM_H_
@@ -68,7 +68,8 @@ typedef enum {
     DRM_FRAME_BUFFER    = 0,      /* WC, no caching, no core dump           */
     DRM_REGISTERS       = 1,      /* no caching, no core dump               */
     DRM_SHM             = 2,      /* shared, cached                         */
-    DRM_AGP             = 3	  /* AGP/GART                               */
+    DRM_AGP             = 3,	  /* AGP/GART                               */
+    DRM_SCATTER_GATHER  = 4	  /* PCI scatter/gather                     */
 } drmMapType;
 
 typedef enum {
@@ -99,7 +100,8 @@ typedef enum {			 /* These values *MUST* match drm.h         */
 
 typedef enum {
     DRM_PAGE_ALIGN       = 0x01,
-    DRM_AGP_BUFFER       = 0x02
+    DRM_AGP_BUFFER       = 0x02,
+    DRM_SG_BUFFER        = 0x04
 } drmBufDescFlags;
 
 typedef enum {
@@ -147,7 +149,7 @@ typedef struct _drmBufMap {
 typedef struct _drmLock {
     volatile unsigned int lock;
     char                      padding[60];
-    /* This is big enough for most current (and future?) architectures: 
+    /* This is big enough for most current (and future?) architectures:
        DEC Alpha:              32 bytes
        Intel Merced:           ?
        Intel P5/PPro/PII/PIII: 32 bytes
@@ -227,7 +229,7 @@ typedef struct { unsigned int a[100]; } __drm_dummy_lock_t;
  		: "r" (old),			\
  		  "r" (new));			\
  	} while(0)
- 
+
 #elif defined(__sparc__)
 
 #define DRM_CAS(lock,old,new,__ret)				\
@@ -314,7 +316,7 @@ do {	register unsigned int __old __asm("o0");		\
 		if (flags) drmGetLock(fd,context,flags);               \
 		else       DRM_LIGHT_LOCK(fd,lock,context);            \
 	} while(0)
-			      
+
 #define DRM_UNLOCK(fd,lock,context)                                    \
 	do {                                                           \
                 DRM_CAS_RESULT(__ret);                                 \
@@ -384,7 +386,7 @@ extern int           drmAddMap(int fd,
 			       drmMapType type,
 			       drmMapFlags flags,
 			       drmHandlePtr handle);
-extern int           drmAddBufs(int fd, int count, int size, 
+extern int           drmAddBufs(int fd, int count, int size,
 				drmBufDescFlags flags,
 				int agp_offset);
 extern int           drmMarkBufs(int fd, double low, double high);
@@ -431,7 +433,7 @@ extern int           drmFinish(int fd, int context, drmLockFlags flags);
 extern int           drmAgpAcquire(int fd);
 extern int           drmAgpRelease(int fd);
 extern int           drmAgpEnable(int fd, unsigned long mode);
-extern int           drmAgpAlloc(int fd, unsigned long size, 
+extern int           drmAgpAlloc(int fd, unsigned long size,
 				 unsigned long type, unsigned long *address,
 				 unsigned long *handle);
 extern int           drmAgpFree(int fd, unsigned long handle);
@@ -449,6 +451,11 @@ extern unsigned long drmAgpMemoryUsed(int fd);
 extern unsigned long drmAgpMemoryAvail(int fd);
 extern unsigned int  drmAgpVendorId(int fd);
 extern unsigned int  drmAgpDeviceId(int fd);
+
+/* PCI scatter/gather support: X server (root) only */
+extern int           drmScatterGatherAlloc(int fd, unsigned long size,
+					   unsigned long *handle);
+extern int           drmScatterGatherFree(int fd, unsigned long handle);
 
 /* Support routines */
 extern int           drmError(int err, const char *label);

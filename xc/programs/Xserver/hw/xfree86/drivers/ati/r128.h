@@ -295,6 +295,11 @@ typedef struct {
     unsigned char     *ring;            /* Map */
     int               ringSizeLog2QW;
 
+    drmSize	      pciSize;
+    drmHandle	      pciMemHandle;
+    drmHandle	      pciRingHandle;
+    unsigned char     *pci;
+
     unsigned long     ringReadOffset;   /* Offset into AGP space */
     drmHandle         ringReadPtrHandle; /* Handle from drmAddMap */
     drmSize           ringReadMapSize;  /* Size of map */
