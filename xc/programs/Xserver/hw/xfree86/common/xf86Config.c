@@ -508,7 +508,10 @@ typedef enum {
     FLAG_DPMS_OFFTIME,
     FLAG_PIXMAP,
     FLAG_PC98,
-    FLAG_ESTIMATE_SIZES_AGGRESSIVELY
+    FLAG_ESTIMATE_SIZES_AGGRESSIVELY,
+    FLAG_SMT_GLOBAL_MAX,
+    FLAG_SMT_CLIENT_MIN,
+    FLAG_SMT_CLIENT_MAX
 } FlagValues;
    
 static OptionInfoRec FlagOptions[] = {
@@ -554,6 +557,12 @@ static OptionInfoRec FlagOptions[] = {
 	{0}, FALSE },
   { FLAG_PC98,			"PC98",				OPTV_BOOLEAN,
 	{0}, FALSE },
+  { FLAG_SMT_GLOBAL_MAX,        "SmtGlobalMax",                 OPTV_INTEGER,
+        {0}, FALSE },
+  { FLAG_SMT_CLIENT_MIN,        "SmtClientMin",                 OPTV_INTEGER,
+        {0}, FALSE },
+  { FLAG_SMT_CLIENT_MAX,        "SmtClientMax",                 OPTV_INTEGER,
+        {0}, FALSE },
   { -1,				NULL,				OPTV_NONE,
 	{0}, FALSE }
 };
@@ -672,6 +681,18 @@ configServerFlags(XF86ConfFlagsPtr flagsconf, XF86OptionPtr layoutopts)
     xf86GetOptValInteger(FlagOptions, FLAG_DPMS_OFFTIME, &i);
     if (i >= 0)
 	DPMSOffTime = defaultDPMSOffTime = i * MILLI_PER_MIN;
+#endif
+
+#ifdef XF86SMT
+    i = -1;
+    xf86GetOptValInteger(FlagOptions, FLAG_SMT_GLOBAL_MAX, &i);
+    if (i >= 0) XF86SmtGlobalMax = i;
+    i = -1;
+    xf86GetOptValInteger(FlagOptions, FLAG_SMT_CLIENT_MIN, &i);
+    if (i >= 0) XF86SmtClientMin = i;
+    i = -1;
+    xf86GetOptValInteger(FlagOptions, FLAG_SMT_CLIENT_MAX, &i);
+    if (i >= 0) XF86SmtClientMax = i;
 #endif
 
     i = -1;
