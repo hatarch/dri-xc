@@ -59,37 +59,24 @@ _mesa_convert_texsubimage3d( GLint mesaFormat,
 			     const struct gl_pixelstore_attrib *packing,
 			     const GLvoid *srcImage, GLvoid *dstImage );
 
-
 /* Deprecated in 3.5:
  */
-extern GLboolean
+extern void
 _mesa_unconvert_teximage1d( GLint mesaFormat,
 			    GLint width, GLenum format, GLenum type,
-			    const struct gl_pixelstore_attrib *packing,
 			    const GLvoid *srcImage, GLvoid *dstImage );
 
-extern GLboolean
+extern void
 _mesa_unconvert_teximage2d( GLint mesaFormat,
 			    GLint width, GLint height,
 			    GLenum format, GLenum type,
-			    const struct gl_pixelstore_attrib *packing,
 			    const GLvoid *srcImage, GLvoid *dstImage );
 
-extern GLboolean
+extern void
 _mesa_unconvert_teximage3d( GLint mesaFormat,
 			    GLint width, GLint height, GLint depth,
 			    GLenum format, GLenum type,
-			    const struct gl_pixelstore_attrib *packing,
 			    const GLvoid *srcImage, GLvoid *dstImage );
-
-#if 0
-extern void
-_mesa_unconvert_teximage( const struct gl_texture_format *texFormat,
-			  GLint srcWidth, GLint srcHeight,
-			  const GLvoid *srcImage, GLint srcRowStride,
-			  GLint dstWidth, GLint dstHeight,
-			  GLenum dstFormat, GLubyte *dstImage );
-#endif
 
 /* Nearest filtering only (for broken hardware that can't support
  * all aspect ratios).

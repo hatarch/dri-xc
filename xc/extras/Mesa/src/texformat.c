@@ -58,6 +58,18 @@ const struct gl_texture_format _mesa_texformat_rgba8888 = {
    4,				/* TexelBytes */
 };
 
+const struct gl_texture_format _mesa_texformat_abgr8888 = {
+   MESA_FORMAT_ABGR8888,	/* IntFormat */
+   8,				/* RedBits */
+   8,				/* GreenBits */
+   8,				/* BlueBits */
+   8,				/* AlphaBits */
+   0,				/* LuminanceBits */
+   0,				/* IntensityBits */
+   0,				/* IndexBits */
+   4,				/* TexelBytes */
+};
+
 const struct gl_texture_format _mesa_texformat_argb8888 = {
    MESA_FORMAT_ARGB8888,	/* IntFormat */
    8,				/* RedBits */
@@ -72,6 +84,18 @@ const struct gl_texture_format _mesa_texformat_argb8888 = {
 
 const struct gl_texture_format _mesa_texformat_rgb888 = {
    MESA_FORMAT_RGB888,		/* IntFormat */
+   8,				/* RedBits */
+   8,				/* GreenBits */
+   8,				/* BlueBits */
+   0,				/* AlphaBits */
+   0,				/* LuminanceBits */
+   0,				/* IntensityBits */
+   0,				/* IndexBits */
+   3,				/* TexelBytes */
+};
+
+const struct gl_texture_format _mesa_texformat_bgr888 = {
+   MESA_FORMAT_BGR888,		/* IntFormat */
    8,				/* RedBits */
    8,				/* GreenBits */
    8,				/* BlueBits */
@@ -236,13 +260,13 @@ void _mesa_init_texture_format( GLcontext *ctx,
    case 4:				/* Quake3 uses this... */
    case GL_RGBA:
       texImage->Format = GL_RGBA;
-      texImage->TexFormat = &_mesa_texformat_rgba8888;
+      texImage->TexFormat = &_mesa_texformat_abgr8888;
       break;
 
    case 3:				/* ... and this. */
    case GL_RGB:
       texImage->Format = GL_RGB;
-      texImage->TexFormat = &_mesa_texformat_rgb888;
+      texImage->TexFormat = &_mesa_texformat_bgr888;
       break;
 
       /* GH: Okay, keep checking as normal.  Still test for GL_RGB,
@@ -256,7 +280,7 @@ void _mesa_init_texture_format( GLcontext *ctx,
    case GL_RGBA12:
    case GL_RGBA16:
       texImage->Format = GL_RGBA;
-      texImage->TexFormat = &_mesa_texformat_rgba8888;
+      texImage->TexFormat = &_mesa_texformat_abgr8888;
       break;
 
    case GL_R3_G3_B2:
@@ -267,7 +291,7 @@ void _mesa_init_texture_format( GLcontext *ctx,
    case GL_RGB12:
    case GL_RGB16:
       texImage->Format = GL_RGB;
-      texImage->TexFormat = &_mesa_texformat_rgb888;
+      texImage->TexFormat = &_mesa_texformat_bgr888;
       break;
 
    case GL_ALPHA:

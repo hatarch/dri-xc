@@ -339,14 +339,14 @@ TAG(texsubimage3d_stride_pack)( struct gl_texture_convert *convert )
 
 
 
-static convert_func TAG(texsubimage2d_tab)[] = {
+static texsubimage_func TAG(texsubimage2d_tab)[] = {
    TAG(texsubimage2d),
    TAG(texsubimage2d_stride),
    TAG(texsubimage2d_pack),
    TAG(texsubimage2d_stride_pack),
 };
 
-static convert_func TAG(texsubimage3d_tab)[] = {
+static texsubimage_func TAG(texsubimage3d_tab)[] = {
    TAG(texsubimage3d),
    TAG(texsubimage3d_stride),
    TAG(texsubimage3d_pack),
