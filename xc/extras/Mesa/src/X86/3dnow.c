@@ -1,7 +1,8 @@
+/* $Id$ */
 
 /*
  * Mesa 3-D graphics library
- * Version:  3.4
+ * Version:  3.5
  *
  * Copyright (C) 1999-2000  Brian Paul   All Rights Reserved.
  *
@@ -30,14 +31,16 @@
 
 #include "glheader.h"
 #include "context.h"
-#include "shade.h"
-#include "types.h"
-#include "vertices.h"
-#include "xform.h"
+#include "mtypes.h"
 #include "3dnow.h"
 
+#include "math/m_vertices.h"
+#include "math/m_xform.h"
+
+#include "tnl/t_context.h"
+
 #ifdef DEBUG
-#include "debug_xform.h"
+#include "math/m_debug_xform.h"
 #endif
 
 
@@ -156,10 +159,10 @@ void gl_init_3dnow_transform_asm( void )
    ASSIGN_XFORM_GROUP( 3dnow, 0, 3, raw );
    ASSIGN_XFORM_GROUP( 3dnow, 0, 4, raw );
 
-   ASSIGN_XFORM_GROUP( 3dnow, CULL_MASK_ACTIVE, 1, masked );
-   ASSIGN_XFORM_GROUP( 3dnow, CULL_MASK_ACTIVE, 2, masked );
-   ASSIGN_XFORM_GROUP( 3dnow, CULL_MASK_ACTIVE, 3, masked );
-   ASSIGN_XFORM_GROUP( 3dnow, CULL_MASK_ACTIVE, 4, masked );
+/*     ASSIGN_XFORM_GROUP( 3dnow, CULL_MASK_ACTIVE, 1, masked ); */
+/*     ASSIGN_XFORM_GROUP( 3dnow, CULL_MASK_ACTIVE, 2, masked ); */
+/*     ASSIGN_XFORM_GROUP( 3dnow, CULL_MASK_ACTIVE, 3, masked ); */
+/*     ASSIGN_XFORM_GROUP( 3dnow, CULL_MASK_ACTIVE, 4, masked ); */
 
    ASSIGN_NORM_GROUP( 3dnow, 0, raw );
 /* ASSIGN_NORM_GROUP( 3dnow, CULL_MASK_ACTIVE, masked ); */
@@ -171,18 +174,6 @@ void gl_init_3dnow_transform_asm( void )
 #endif
 }
 
-void gl_init_3dnow_shade_asm( void )
-{
-#ifdef USE_3DNOW_ASM
-   /* When the time comes, initialize optimized lighting here.
-    */
-
-#if 0
-   gl_test_all_shade_functions( "3DNow!" );
-#endif
-#endif
-}
-
 void gl_init_3dnow_vertex_asm( void )
 {
 #ifdef USE_3DNOW_ASM
@@ -190,7 +181,7 @@ void gl_init_3dnow_vertex_asm( void )
    gl_project_v16		= gl_3dnow_project_vertices;
    gl_project_clipped_v16	= gl_3dnow_project_clipped_vertices;
 
-#if 0
+#ifdef DEBUG_NOT
    gl_test_all_vertex_functions( "3DNow!" );
 #endif
 #endif
