@@ -98,7 +98,7 @@ do {                                                                    \
 /* Each DRI driver must have one of these structs with all the pointers
  * set to appropriate functions within the driver.
  * When glXCreateContext is called, for example, it'll call a helper
- * function dri_util.c which in turn will jump through the CreateContext
+ * function in dri_util.c which in turn will jump through the CreateContext
  * pointer in this structure.
  */
 struct __DriverAPIRec {
@@ -121,14 +121,14 @@ struct __DriverAPIRec {
     GLboolean (*OpenFullScreen)(__DRIcontextPrivate *driContextPriv);
     GLboolean (*CloseFullScreen)(__DRIcontextPrivate *driContextPriv);
 
-    /* Retrieves statistices about buffer swap operations.  Required for all
-     * of the vsync / swap related GLX extensions.
+    /* Retrieves statistics about buffer swap operations.  Required if
+     * GLX_OML_sync_control or GLX_MESA_swap_frame_usage is supported.
      */
 
     int (*GetSwapInfo)( __DRIdrawablePrivate *dPriv, __DRIswapInfo * sInfo );
 
 
-    /* Required if GLX_SGI_video_sync or GLX_OML_sync_control are
+    /* Required if GLX_SGI_video_sync or GLX_OML_sync_control is
      * supported.
      */
 
@@ -432,10 +432,12 @@ __driCreateScreen(Display *dpy, int scrn, __DRIscreen *psc,
 extern void __driRegisterExtensions( void );
 
 /* Test the version of the internal GLX API.  Returns a value like strcmp. */
-extern int driCompareGLXAPIVersion( GLuint required_version );
+extern int
+driCompareGLXAPIVersion( GLuint required_version );
 
-extern float driCalculateSwapUsage( __DRIdrawablePrivate *dPriv,
-    int64_t last_swap_ust, int64_t current_ust );
+extern float
+driCalculateSwapUsage( __DRIdrawablePrivate *dPriv,
+		       int64_t last_swap_ust, int64_t current_ust );
 
 #endif /* GLX_DIRECT_RENDERING */
 

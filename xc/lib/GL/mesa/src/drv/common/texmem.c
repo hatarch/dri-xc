@@ -141,6 +141,7 @@ static void resetGlobalLRU( driTexHeap * heap )
  * Print out debugging information about the local texture LRU.
  *
  * \param heap Texture heap to be printed
+ * \param callername Name of calling function
  */
 static void printLocalLRU( driTexHeap * heap, const char *callername  )
 {
@@ -181,6 +182,7 @@ static void printLocalLRU( driTexHeap * heap, const char *callername  )
  * Print out debugging information about the global texture LRU.
  *
  * \param heap Texture heap to be printed
+ * \param callername Name of calling function
  */
 static void printGlobalLRU( driTexHeap * heap, const char *callername )
 {
@@ -716,7 +718,7 @@ driDestroyTextureHeap( driTexHeap * heap )
  * \param base_size_log2 \f$log_2\f$ of the size of a side of the texture
  * \param dimensions Number of dimensions of the texture.  Either 2 or 3.
  * \param faces Number of faces of the texture.  Either 1 or 6 (for cube maps).
- * \returns Number of texels
+ * \return Number of texels
  */
 
 static unsigned
@@ -1024,7 +1026,7 @@ void driInitTextureObjects( GLcontext *ctx, driTextureObject * swapped,
  * 
  * \param tex   Texture to be tested.
  * \param heap  Texture memory heap to be tested.
- * \returns True if the texture is in the heap, false otherwise.
+ * \return True if the texture is in the heap, false otherwise.
  */
 
 static GLboolean

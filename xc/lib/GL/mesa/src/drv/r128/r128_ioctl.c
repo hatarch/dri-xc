@@ -268,8 +268,6 @@ void r128CopyBuffer( const __DRIdrawablePrivate *dPriv )
 
    LOCK_HARDWARE( rmesa );
 
-   nbox = rmesa->numClipRects;	/* must be in locked region */
-
    /* Throttle the frame rate -- only allow one pending swap buffers
     * request at a time.
     */
@@ -283,7 +281,7 @@ void r128CopyBuffer( const __DRIdrawablePrivate *dPriv )
    driWaitForVBlank( &rmesa->vbl_seq, rmesa->vblank_flags, &missed_target );
    LOCK_HARDWARE( rmesa );
 
-   nbox = dPriv->numClipRects;
+   nbox = dPriv->numClipRects;	/* must be in locked region */
 
    for ( i = 0 ; i < nbox ; ) {
       GLint nr = MIN2( i + R128_NR_SAREA_CLIPRECTS , nbox );

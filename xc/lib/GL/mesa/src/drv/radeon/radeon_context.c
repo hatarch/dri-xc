@@ -60,10 +60,6 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon_vtxfmt.h"
 #include "radeon_maos.h"
 
-#if defined(USE_X86_ASM)
-#include "X86/common_x86_asm.h"
-#endif
-
 #define DRIVER_DATE	"20030328"
 
 #include "vblank.h"

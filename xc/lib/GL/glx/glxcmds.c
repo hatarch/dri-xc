@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/glx/glxcmds.c,v 1.19 2003/01/20 21:37:18 tsi Exp $ */
+/* $XFree86: xc/lib/GL/glx/glxcmds.c,v 1.19 2003/01/20 21:37:18 tsi Exp $ */ /* -*- mode: c; c-basic-offset: 4 -*- */
 /*
 ** License Applicability. Except to the extent portions of this file are
 ** made subject to an alternative license as permitted in the SGI Free
@@ -871,7 +871,8 @@ int GLX_PREFIX(glXGetConfig)(Display *dpy, XVisualInfo *vis, int attribute,
 
 #define MATCH_MINIMUM( param ) \
 	do { \
-	    if ( a-> param > b-> param) { \
+	    if ( (a-> param != GLX_DONT_CARE) \
+		 && (a-> param > b-> param) ) { \
 		return False; \
 	    } \
 	} while ( 0 )
@@ -918,7 +919,7 @@ fbconfigs_compatible( const __GLXFBConfig * const a,
     MATCH_MINIMUM( maxPbufferPixels );
     MATCH_MINIMUM( samples );
 
-    MATCH_EXACT( stereo );
+    MATCH_DONT_CARE( stereo );
     MATCH_EXACT( level );
 
     if ( ((a->drawableType & b->drawableType) == 0)
@@ -927,17 +928,24 @@ fbconfigs_compatible( const __GLXFBConfig * const a,
     }
 
 
-    /* We match against 0 because of a bug in a few of the XFree86 DDX
-     * drivers.  They contain visuals with a "transparent type" of 0 when
-     * they really mean GLX_NONE.  Technically speaking, it is a bug in the
-     * DDX driver, but there is enough of an installed base to work around
-     * the problem here.  In any case, 0 is not a valid value of the
-     * transparent type.
+    /* There is a bug in a few of the XFree86 DDX drivers.  They contain
+     * visuals with a "transparent type" of 0 when they really mean GLX_NONE.
+     * Technically speaking, it is a bug in the DDX driver, but there is
+     * enough of an installed base to work around the problem here.  In any
+     * case, 0 is not a valid value of the transparent type, so we'll treat 0 
+     * from the app as GLX_DONT_CARE. We'll consider GLX_NONE from the app and
+     * 0 from the server to be a match to maintain backward compatibility with
+     * the (broken) drivers.
      */
 
-    if ( (a->transparentPixel != GLX_DONT_CARE) 
-	 && (a->transparentPixel != 0) ) {
-	MATCH_EXACT( transparentPixel );
+    if ( a->transparentPixel != GLX_DONT_CARE
+         && a->transparentPixel != 0 ) {
+        if ( a->transparentPixel == GLX_NONE ) {
+            if ( b->transparentPixel != GLX_NONE && b->transparentPixel != 0 )
+                return False;
+        } else {
+            MATCH_EXACT( transparentPixel );
+        }
 
 	switch ( a->transparentPixel ) {
 	  case GLX_TRANSPARENT_RGB:
@@ -950,9 +958,8 @@ fbconfigs_compatible( const __GLXFBConfig * const a,
 	  case GLX_TRANSPARENT_INDEX:
 	    MATCH_DONT_CARE( transparentIndex );
 	    break;
-	    
-	  case GLX_NONE:
-	  case GL_FALSE:
+
+	  default:
 	    break;
 	}
     }
@@ -1605,7 +1612,7 @@ GLXContext GLX_PREFIX(glXCreateNewContext)(Display *dpy, GLXFBConfig config, int
 		gc->screen = fbconfig->screen;
 		gc->vid = fbconfig->vid;
 		gc->fbconfigID = fbconfig->fbconfigID;
-		if ( getenv("LIBGL_NO_VSYNC") != NULL ) {
+		if ( getenv("LIBGL_THROTTLE_REFRESH") == NULL ) {
 		    gc->driContext.swap_interval = 0;
 		}
 		else {
@@ -1883,6 +1890,10 @@ GLint GLX_PREFIX(glXSwapIntervalMESA)(unsigned interval)
       return GLX_BAD_CONTEXT;
    }
    
+   if ( interval < 0 ) {
+      return GLX_BAD_VALUE;
+   }
+
 #ifdef GLX_DIRECT_RENDERING
    if ( gc->isDirect ) {
       if ( __glXExtensionBitIsEnabled( MESA_swap_control_bit ) ) {
@@ -2109,6 +2120,8 @@ int GLX_PREFIX(glXWaitVideoSyncSGI)(int divisor, int remainder, unsigned int *co
 #ifdef GLX_DIRECT_RENDERING
    GLXContext gc = __glXGetCurrentContext();
 
+   if ( divisor <= 0 || remainder < 0 )
+     return GLX_BAD_VALUE;
 
    if ( (gc != NULL) && gc->isDirect
 	&& __glXExtensionBitIsEnabled( SGI_video_sync_bit ) ) {
@@ -2256,7 +2269,7 @@ GLXContext GLX_PREFIX(glXCreateContextWithConfigSGIX)(Display *dpy, GLXFBConfigS
 		    gc->isDirect = GL_TRUE;
 		    gc->screen = fbconfig->screen;
 		    gc->vid = fbconfig->vid;
-		    if ( getenv("LIBGL_NO_VSYNC") != NULL ) {
+		    if ( getenv("LIBGL_THROTTLE_REFRESH") == NULL ) {
 			gc->driContext.swap_interval = 0;
 		    }
 		    else {
@@ -2492,7 +2505,7 @@ Bool GLX_PREFIX(glXGetSyncValuesOML)(Display *dpy, GLXDrawable drawable,
 				     int64_t *ust, int64_t *msc, int64_t *sbc)
 {
 #ifdef GLX_DIRECT_RENDERING
-    GLXContext gc = __glXGetCurrentContext();
+   GLXContext gc = __glXGetCurrentContext();
    __DRIdrawable *pdraw;
    __GLXdisplayPrivate *priv;
    int   ret;
@@ -2619,6 +2632,16 @@ int64_t GLX_PREFIX(glXSwapBuffersMscOML)(Display *dpy, GLXDrawable drawable,
     __GLXdisplayPrivate *priv;
     __DRIdrawable *pdraw;
 
+   /* The OML_sync_control spec says these should "generate a GLX_BAD_VALUE
+    * error", but it also says "It [glXSwapBuffersMscOML] will return a value
+    * of -1 if the function failed because of errors detected in the input
+    * parameters"
+    */
+   if ( divisor < 0 || remainder < 0 || target_msc < 0 )
+      return -1;
+   if ( divisor > 0 && remainder >= divisor )
+      return -1;
+
     priv = __glXInitialize(dpy);
     if (priv->driDisplay.private) {
 	__GLXscreenConfigs *psc = &priv->screenConfigs[gc->screen];
@@ -2658,6 +2681,14 @@ Bool GLX_PREFIX(glXWaitForMscOML)(Display * dpy, GLXDrawable drawable,
     __GLXdisplayPrivate *priv;
     __DRIdrawable *pdraw;
    int  ret;
+
+   /* The OML_sync_control spec says these should "generate a GLX_BAD_VALUE
+    * error", but the return type in the spec is Bool.
+    */
+   if ( divisor < 0 || remainder < 0 || target_msc < 0 )
+      return False;
+   if ( divisor > 0 && remainder >= divisor )
+      return False;
 
     priv = __glXInitialize(dpy);
     if (priv->driDisplay.private) {
@@ -2703,6 +2734,12 @@ Bool GLX_PREFIX(glXWaitForSbcOML)(Display * dpy, GLXDrawable drawable,
     __GLXdisplayPrivate *priv;
     __DRIdrawable *pdraw;
    int  ret;
+
+   /* The OML_sync_control spec says this should "generate a GLX_BAD_VALUE
+    * error", but the return type in the spec is Bool.
+    */
+   if ( target_sbc < 0 )
+      return False;
 
     priv = __glXInitialize(dpy);
     if (priv->driDisplay.private) {
