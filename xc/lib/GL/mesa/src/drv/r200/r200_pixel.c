@@ -251,9 +251,10 @@ r200TryReadPixels( GLcontext *ctx,
       }
 
       r200FlushCmdBufLocked( rmesa, __FUNCTION__ );
-      r200WaitForIdleLocked( rmesa ); /* required by GL */
    }
    UNLOCK_HARDWARE( rmesa );
+
+   r200Finish( ctx ); /* required by GL */
 
    return GL_TRUE;
 }
