@@ -235,13 +235,16 @@ static void R128SetupForSolidFill(ScrnInfoPtr pScrn,
     R128InfoPtr   info      = R128PTR(pScrn);
     unsigned char *R128MMIO = info->MMIO;
 
-    R128WaitForFifo(pScrn, 3);
+    R128WaitForFifo(pScrn, 4);
     OUTREG(R128_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
 				     | R128_GMC_BRUSH_SOLID_COLOR
 				     | R128_GMC_SRC_DATATYPE_COLOR
 				     | R128_ROP[rop].pattern));
     OUTREG(R128_DP_BRUSH_FRGD_CLR,  color);
     OUTREG(R128_DP_WRITE_MASK,      planemask);
+				/* Set direction for drawing lines. */
+    OUTREG(R128_DP_CNTL,            (R128_DST_X_LEFT_TO_RIGHT
+				     | R128_DST_Y_TOP_TO_BOTTOM));
 }
 
 /* Subsequent XAA SolidFillRect.
@@ -1008,6 +1011,7 @@ Bool R128AccelInit(ScreenPtr pScreen)
 					   | BIT_ORDER_IN_BYTE_LSBFIRST);
 
 				/* Indirect CPU-To-Screen Color Expand */
+    a->ScanlineCPUToScreenColorExpandFillFlags = 0;
     a->NumScanlineColorExpandBuffers   = 1;
     a->ScanlineColorExpandBuffers      = info->scratch_buffer;
 #if R128_IMAGEWRITE
