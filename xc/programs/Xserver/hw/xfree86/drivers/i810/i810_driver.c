@@ -934,7 +934,6 @@ DoSave(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, I810RegPtr i810Reg, Bool saveFonts)
     * The port I/O code necessary to read in the extended registers 
     * into the fields of the vgaI810Rec structure goes here.
     */
-
    i810Reg->IOControl = hwp->readCrtc(hwp, IO_CTNL);
    i810Reg->AddressMapping = pI810->readControl(pI810, GRX, ADDRESS_MAPPING);
    i810Reg->BitBLTControl = INREG8(BITBLT_CNTL);
@@ -986,6 +985,77 @@ I810Save(ScrnInfoPtr pScrn)
    DoSave(pScrn, &hwp->SavedReg, &pI810->SavedReg, TRUE);
 }
 
+
+
+static void i810PrintMode( vgaRegPtr vgaReg, I810RegPtr mode )
+{
+   int i;
+
+   ErrorF("   MiscOut: %x\n", vgaReg->MiscOutReg);
+   
+
+   ErrorF("SEQ: ");   
+   for (i = 0 ; i < vgaReg->numSequencer ; i++) {
+      if ((i&7)==0) ErrorF("\n");
+      ErrorF("   %d: %x", i, vgaReg->Sequencer[i]);
+   }
+   ErrorF("\n");
+
+   ErrorF("CRTC: ");   
+   for (i = 0 ; i < vgaReg->numCRTC ; i++) {
+      if ((i&3)==0) ErrorF("\n");
+      ErrorF("   %d: %x", i, vgaReg->CRTC[i]);
+   }
+   ErrorF("\n");
+
+   ErrorF("GFX: ");   
+   for (i = 0 ; i < vgaReg->numGraphics ; i++) {
+      if ((i&7)==0) ErrorF("\n");
+      ErrorF("   %d: %x", i, vgaReg->Graphics[i]);
+   }
+   ErrorF("\n");
+
+   ErrorF("ATTR: ");   
+   for (i = 0 ; i < vgaReg->numAttribute ; i++) {
+      if ((i&7)==0) ErrorF("\n");
+      ErrorF("   %d: %x", i, vgaReg->Attribute[i]);
+   }
+   ErrorF("\n");
+
+
+   ErrorF("   DisplayControl: %x\n", mode->DisplayControl);
+   ErrorF("   PixelPipeCfg0: %x\n", mode->PixelPipeCfg0);
+   ErrorF("   PixelPipeCfg1: %x\n", mode->PixelPipeCfg1);
+   ErrorF("   PixelPipeCfg2: %x\n", mode->PixelPipeCfg2);
+   ErrorF("   VideoClk2_M: %x\n", mode->VideoClk2_M);
+   ErrorF("   VideoClk2_N: %x\n", mode->VideoClk2_N);
+   ErrorF("   VideoClk2_DivisorSel: %x\n", mode->VideoClk2_DivisorSel);
+   ErrorF("   AddressMapping: %x\n", mode->AddressMapping);
+   ErrorF("   IOControl: %x\n", mode->IOControl);
+   ErrorF("   BitBLTControl: %x\n", mode->BitBLTControl);
+   ErrorF("   ExtVertTotal: %x\n", mode->ExtVertTotal);
+   ErrorF("   ExtVertDispEnd: %x\n", mode->ExtVertDispEnd);
+   ErrorF("   ExtVertSyncStart: %x\n", mode->ExtVertSyncStart);
+   ErrorF("   ExtVertBlankStart: %x\n", mode->ExtVertBlankStart);
+   ErrorF("   ExtHorizTotal: %x\n", mode->ExtHorizTotal);
+   ErrorF("   ExtHorizBlank: %x\n", mode->ExtHorizBlank);
+   ErrorF("   ExtOffset: %x\n", mode->ExtOffset);
+   ErrorF("   InterlaceControl: %x\n", mode->InterlaceControl);
+   ErrorF("   LMI_FIFO_Watermark: %x\n", mode->LMI_FIFO_Watermark);   
+   ErrorF("   LprbTail: %x\n", mode->LprbTail);
+   ErrorF("   LprbHead: %x\n", mode->LprbHead);
+   ErrorF("   LprbStart: %x\n", mode->LprbStart);
+   ErrorF("   LprbLen: %x\n", mode->LprbLen);
+   ErrorF("   IntrHwStatMask: %x\n", mode->IntrHwStatMask);
+   ErrorF("   IntrEnabled: %x\n", mode->IntrEnabled);
+   ErrorF("   IntrIdentity: %x\n", mode->IntrIdentity);
+   ErrorF("   IntrMask: %x\n", mode->IntrMask);
+   ErrorF("   ErrorMask: %x\n", mode->ErrorMask);
+}
+
+
+
+
 static void
 DoRestore(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, I810RegPtr i810Reg, 
 	  Bool restoreFonts) {
@@ -997,6 +1067,12 @@ DoRestore(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, I810RegPtr i810Reg,
 
    pI810 = I810PTR(pScrn);
    hwp = VGAHWPTR(pScrn);
+
+
+   if (I810_DEBUG&DEBUG_VERBOSE_VGA) {
+      ErrorF("Setting mode in I810Restore:\n");
+      i810PrintMode( vgaReg, i810Reg );
+   }
 
    vgaHWProtect(pScrn, TRUE);
 
@@ -1276,6 +1352,9 @@ I810SetMode(ScrnInfoPtr pScrn, DisplayModePtr mode)
    vgaRegPtr pVga = &VGAHWPTR(pScrn)->ModeReg;
    double dclk = mode->Clock/1000.0;
 
+   ErrorF("I810SetMode, depth %d displayWidth %d\n", 
+	  pScrn->depth, pScrn->displayWidth);
+
    switch (pScrn->depth) {
    case 8:
       pVga->CRTC[0x13]        = pScrn->displayWidth >> 3;
@@ -1322,9 +1401,6 @@ I810SetMode(ScrnInfoPtr pScrn, DisplayModePtr mode)
    else
       i810Reg->PixelPipeCfg0 = DAC_8_BIT;
 
-#if 0
-   i810Reg->PixelPipeCfg2 = DISPLAY_GAMMA_ENABLE | OVERLAY_GAMMA_ENABLE;
-#endif
 
    /* Turn on Extended VGA Interpretation */
    i810Reg->IOControl = EXTENDED_CRTC_CNTL;
@@ -1343,7 +1419,7 @@ I810SetMode(ScrnInfoPtr pScrn, DisplayModePtr mode)
    i810Reg->ExtVertSyncStart = mode->CrtcVSyncStart >> 8;
    i810Reg->ExtVertBlankStart = mode->CrtcVBlankStart >> 8;
    i810Reg->ExtHorizTotal = ((mode->CrtcHTotal >> 3) - 5) >> 8;
-   i810Reg->ExtHorizBlank = ((mode->CrtcHSyncEnd >> 3) & 0x40) >> 6;
+   i810Reg->ExtHorizBlank = (((mode->CrtcHBlankEnd >> 3) - 1) & 0x40) >> 6;
 
    /* Turn on interlaced mode if necessary */
    if (mode->Flags & V_INTERLACE)
@@ -1411,8 +1487,8 @@ I810ModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
     * "theoretical" values corrects the problem. KAO.
     */
    pVga = &VGAHWPTR(pScrn)->ModeReg;
-   pVga->CRTC[3]  = (((mode->CrtcHBlankEnd >> 3) - 1) & 0x1F) | 0x80;
-   pVga->CRTC[5]  = ((((mode->CrtcHBlankEnd >> 3) - 1) & 0x20) << 2)
+   pVga->CRTC[3]  = (((mode->CrtcHBlankEnd >> 3) - 1 ) & 0x1F) | 0x80;
+   pVga->CRTC[5]  = ((((mode->CrtcHBlankEnd >> 3) - 1 ) & 0x20) << 2)
       | (((mode->CrtcHSyncEnd >> 3)) & 0x1F);
    pVga->CRTC[22] = (mode->CrtcVBlankEnd - 1) & 0xFF;
 
@@ -1665,20 +1741,19 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
       MemBox.y2 += 64;
 
 
-   /* Reserve room for the framebuffer and pixcache.  Put at the top
-    * of memory so we can have nice alignment for the tiled regions at
-    * the start of memory.
+   /* Reserve room for the framebuffer and pixcache.  Put at the start
+    * of memory because it's difficult to put it anywhere else.
     */
    I810AllocLow( &(pI810->FrontBuffer), 
 		 &(pI810->SysMem), 
 		 ((MemBox.x2 * MemBox.y2 * pI810->cpp) + 4095) & ~4095);
 
    
-   fprintf(stderr, "Framebuffer %x, size %x\n", 
+   ErrorF("Framebuffer 0x%x, size 0x%x\n", 
 	   pI810->FrontBuffer.Start,
 	   pI810->FrontBuffer.Size);
    
-   fprintf(stderr, "DisplayWidth %x, virtualX %x\n", 
+   ErrorF("DisplayWidth %d, virtualX %d\n", 
 	   pScrn->displayWidth,
 	   pScrn->virtualX);
 
@@ -1696,7 +1771,7 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
    if (!xf86ReturnOptValBool(I810Options, OPTION_NOACCEL, FALSE)) {     
       if (
 #ifdef XF86DRI
-	 I810AllocLow( &(pI810->LpRing.mem), &(pI810->SysMem), 64*4096 )||
+	 I810AllocLow( &(pI810->LpRing.mem), &(pI810->SysMem), 64*4096 ) ||
 #endif
 	 I810AllocLow( &(pI810->LpRing.mem), &(pI810->SysMem), 4096 )
 	 ) {

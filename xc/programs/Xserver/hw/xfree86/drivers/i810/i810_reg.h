@@ -474,6 +474,8 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define INST_FLUSH_MAP_CACHE 0x00000001
 
 
+#define GFX_OP_USER_INTERRUPT ((0<<29)|(2<<23))
+
 
 /* Registers in the i810 host-pci bridge pci config space which affect
  * the i810 graphics operations.  

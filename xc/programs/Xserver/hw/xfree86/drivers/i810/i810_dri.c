@@ -537,46 +537,27 @@ I810DRIFinishScreenInit(ScreenPtr pScreen)
   return DRIFinishScreenInit(pScreen);
 }
 
-static void I810LostContext( ScreenPtr pScreen )
-{
-  ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-  I810Ptr pI810 = I810PTR(pScrn);
-  I810RingBuffer *ring = &(pI810->LpRing);
 
-  if (I810_DEBUG&DEBUG_VERBOSE_RING) 
-     ErrorF("I810LostContext, old ring (%x,%x) ", ring->head, ring->tail);
 
-  ring->head = INREG(LP_RING + RING_HEAD) & HEAD_ADDR;
-  ring->tail = INREG(LP_RING + RING_TAIL);
-  ring->space = ring->head - (ring->tail+8);
-  if (ring->space < 0) 
-     ring->space += ring->mem.Size;
-
-  pI810->AccelInfoRec->NeedToSync = TRUE;
-  
-  if (I810_DEBUG&DEBUG_VERBOSE_RING) 
-     ErrorF("new ring (%x,%x)\n", ring->head, ring->tail);
-}
 
 static void
 I810DRISwapContext(ScreenPtr pScreen, DRISyncType syncType, 
 		   DRIContextType oldContextType, void *oldContext,
 		   DRIContextType newContextType, void *newContext)
 {
-   if ((syncType==DRI_3D_SYNC) && (oldContextType==DRI_2D_CONTEXT) &&
-       (newContextType==DRI_2D_CONTEXT)) { /* Entering from Wakeup */
-/*      I810SwapContextPrivate(pScreen); */
+   if (syncType == DRI_3D_SYNC)
+   { 
+      ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+      I810Ptr pI810 = I810PTR(pScrn);
+      
+      pI810->LpRing.head = INREG(LP_RING + RING_HEAD) & HEAD_ADDR;
+      pI810->LpRing.tail = INREG(LP_RING + RING_TAIL);
+      pI810->LpRing.space = pI810->LpRing.head - (pI810->LpRing.tail+8);
+      if (pI810->LpRing.space < 0) 
+	 pI810->LpRing.space += pI810->LpRing.mem.Size;
 
-/*        ErrorF("Case 1 "); */
-      I810LostContext(pScreen);
+      pI810->AccelInfoRec->NeedToSync = TRUE;
    }
-   else if ((syncType==DRI_2D_SYNC) && (oldContextType==DRI_NO_CONTEXT) &&
-       (newContextType==DRI_2D_CONTEXT)) { /* Exiting from Block Handler */
-/*        ErrorF("Case 2 "); */
-      I810LostContext(pScreen);
-   }
-   else 
-      ErrorF("Case 3");
 }
 
 static void

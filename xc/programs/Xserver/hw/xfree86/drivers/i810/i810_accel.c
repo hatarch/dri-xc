@@ -570,7 +570,6 @@ I810EmitFlush( ScrnInfoPtr pScrn )
 }
 
 
-
 void 
 I810SelectBuffer(ScrnInfoPtr pScrn, int buffer)
 {
