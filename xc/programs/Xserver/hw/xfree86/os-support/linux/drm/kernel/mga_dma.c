@@ -25,6 +25,7 @@
  *
  * Authors: Rickard E. (Rik) Faith <faith@precisioninsight.com>
  *	    Jeff Hartmann <jhartmann@precisioninsight.com>
+ *	    Keith Whitwell <keithw@precisioninsight.com>
  *
  * $XFree86$
  *
@@ -46,8 +47,12 @@
 #define MGA_DEREF(reg)		*(__volatile__ int *)MGA_ADDR(reg)
 #define MGA_READ(reg)		MGA_DEREF(reg)
 #define MGA_WRITE(reg,val) 	do { MGA_DEREF(reg) = val; } while (0)
+#define MGA_DEREF8(reg)		*(__volatile__ u8 *)MGA_ADDR(reg)
+#define MGA_READ8(reg)		MGA_DEREF8(reg)
+#define MGA_WRITE8(reg,val) 	do { MGA_DEREF8(reg) = val; } while (0)
 
 #define PDEA_pagpxfer_enable 	     0x2
+#define MGA_TOP_SYNC_TAG	     0x3784f700
 #define MGA_SYNC_TAG         	     0x423f4200
 
 typedef enum {
@@ -57,6 +62,31 @@ typedef enum {
 	TT_VERTEX
 } transferType_t;
 
+static unsigned long mga_alloc_page(drm_device_t *dev)
+{
+   unsigned long address;
+   
+   address = __get_free_page(GFP_KERNEL);
+   if(address == 0UL) {
+      return 0;
+   }
+   atomic_inc(&mem_map[MAP_NR((void *) address)].count);
+   set_bit(PG_locked, &mem_map[MAP_NR((void *) address)].flags);
+   
+   return address;
+}
+
+static void mga_free_page(drm_device_t *dev, unsigned long page)
+{
+   if(page == 0UL) {
+      return;
+   }
+   atomic_dec(&mem_map[MAP_NR((void *) page)].count);
+   clear_bit(PG_locked, &mem_map[MAP_NR((void *) page)].flags);
+   wake_up(&mem_map[MAP_NR((void *) page)].wait);
+   free_page(page);
+   return;
+}
 
 static void mga_delay(void)
 {
@@ -75,6 +105,12 @@ int mga_dma_cleanup(drm_device_t *dev)
 				    PAGE_SIZE - 1) / PAGE_SIZE * PAGE_SIZE;
 
 			drm_ioremapfree((void *) dev_priv->ioremap, temp);
+		}
+	   	if(dev_priv->status_page != NULL) {
+		   	iounmap(dev_priv->status_page);
+		}
+	   	if(dev_priv->real_status_page != 0UL) {
+		   	mga_free_page(dev, dev_priv->real_status_page);
 		}
 
 		drm_free(dev->dev_private, sizeof(drm_mga_private_t), 
@@ -144,13 +180,22 @@ static int mga_alloc_kernel_queue(drm_device_t *dev)
 	return DRM_KERNEL_CONTEXT;
 }
 
+static unsigned int mga_create_sync_tag(drm_mga_private_t *dev_priv)
+{
+   	unsigned int temp;
+   
+   	dev_priv->sync_tag++;
+   	temp = dev_priv->sync_tag << 2;
+   	printk("sync_tag : %x\n", temp);
+   	return temp;
+}
+
 static int mga_dma_initialize(drm_device_t *dev, drm_mga_init_t *init) {
 	drm_mga_private_t *dev_priv;
 	drm_map_t *prim_map = NULL;
 	drm_map_t *sarea_map = NULL;
 	int temp;
 	int i;
-
 
 	dev_priv = drm_alloc(sizeof(drm_mga_private_t), DRM_MEM_DRIVER);
 	if(dev_priv == NULL) return -ENOMEM;
@@ -172,6 +217,7 @@ static int mga_dma_initialize(drm_device_t *dev, drm_mga_init_t *init) {
 	if(mga_alloc_kernel_queue(dev) != DRM_KERNEL_CONTEXT) {
 	   mga_dma_cleanup(dev);
 	   DRM_ERROR("Kernel context queue not present\n");
+	   return -ENOMEM;
 	}
 
 	dev_priv->reserved_map_idx = init->reserved_map_idx;
@@ -198,27 +244,26 @@ static int mga_dma_initialize(drm_device_t *dev, drm_mga_init_t *init) {
 
 	dev_priv->mAccess = init->mAccess;
 	
-
-	printk("chipset: %d ucode_size: %d backOffset: %x depthOffset: %x\n",
-	       dev_priv->chipset, dev_priv->warp_ucode_size, 
-	       dev_priv->backOffset, dev_priv->depthOffset);
-	printk("cpp: %d sgram: %d stride: %d maccess: %x\n",
-	       dev_priv->cpp, dev_priv->sgram, dev_priv->stride, 
-	       dev_priv->mAccess);
+	if (MGA_VERBOSE) {
+	   printk("chipset: %d ucode_size: %d backOffset: %x depthOffset: %x\n",
+		  dev_priv->chipset, dev_priv->warp_ucode_size, 
+		  dev_priv->backOffset, dev_priv->depthOffset);
+	   printk("cpp: %d sgram: %d stride: %d maccess: %x\n",
+		  dev_priv->cpp, dev_priv->sgram, dev_priv->stride, 
+		  dev_priv->mAccess);
+	}
 
    
-	printk("memcpy\n");
 	memcpy(&dev_priv->WarpIndex, &init->WarpIndex, 
 	       sizeof(mgaWarpIndex) * MGA_MAX_WARP_PIPES);
-	printk("memcpy done\n");
 
-
-	for (i = 0 ; i < MGA_MAX_WARP_PIPES ; i++) 
-	   printk("warp pipe %d: installed: %d phys_addr: %lx size: %x\n",
-		  i, 
-		  dev_priv->WarpIndex[i].installed,
-		  dev_priv->WarpIndex[i].phys_addr,
-		  dev_priv->WarpIndex[i].size);
+	if (MGA_VERBOSE)
+	   for (i = 0 ; i < MGA_MAX_WARP_PIPES ; i++) 
+	      printk("warp pipe %d: installed: %d phys_addr: %lx size: %x\n",
+		     i, 
+		     dev_priv->WarpIndex[i].installed,
+		     dev_priv->WarpIndex[i].phys_addr,
+		     dev_priv->WarpIndex[i].size);
 		  
 
 	prim_map = dev->maplist[init->reserved_map_idx];
@@ -226,10 +271,13 @@ static int mga_dma_initialize(drm_device_t *dev, drm_mga_init_t *init) {
 	temp = init->warp_ucode_size + dev_priv->primary_size;
 	temp = ((temp + PAGE_SIZE - 1) / 
 		PAGE_SIZE) * PAGE_SIZE;
-	printk("temp : %x\n", temp);
-	printk("dev->agp->base: %lx\n", dev->agp->base);
-	printk("init->reserved_map_agpstart: %x\n", init->reserved_map_agpstart);
-
+	   
+	if (MGA_VERBOSE) {
+	   printk("temp : %x\n", temp);
+	   printk("dev->agp->base: %lx\n", dev->agp->base);
+	   printk("init->reserved_map_agpstart: %x\n", 
+		  init->reserved_map_agpstart);
+	}
 
 	dev_priv->ioremap = drm_ioremap(dev->agp->base + init->reserved_map_agpstart, 
 					temp);
@@ -242,23 +290,52 @@ static int mga_dma_initialize(drm_device_t *dev, drm_mga_init_t *init) {
 
 
 	dev_priv->prim_head = (u32 *)dev_priv->ioremap;
-	printk("dev_priv->prim_head : %p\n", dev_priv->prim_head);
 	dev_priv->current_dma_ptr = dev_priv->prim_head;
 	dev_priv->prim_num_dwords = 0;
 	dev_priv->prim_max_dwords = dev_priv->primary_size / 4;
+   	dev_priv->real_status_page = mga_alloc_page(dev);
+      	if(dev_priv->real_status_page == 0UL) {
+	   mga_dma_cleanup(dev);
+	   DRM_ERROR("Can not allocate status page\n");
+	   return -ENOMEM;
+	}
+   	printk("Status page at %lx\n", dev_priv->real_status_page);
+   	dev_priv->status_page = ioremap_nocache(virt_to_bus((void *) dev_priv->real_status_page), 
+						PAGE_SIZE);
+   	if(dev_priv->status_page == NULL) {
+	   mga_dma_cleanup(dev);
+	   DRM_ERROR("Can not remap status page\n");
+	   return -ENOMEM;
+	}
+
+   	printk("Status page remapped to %p\n", dev_priv->status_page);
+   	/* Write status page when secend or softrap occurs */
+   	MGA_WRITE(MGAREG_PRIMPTR, virt_to_bus((void *)dev_priv->real_status_page) | 0x00000003);
    
-	printk("dma initialization\n");
+   	dev_priv->device = pci_find_device(0x102b, 0x0525, NULL);
+   	if(dev_priv->device == NULL) {
+	   DRM_ERROR("Could not find pci device for card\n");
+	   mga_dma_cleanup(dev);
+	   return -EINVAL;
+	}
+   
+
+	if (MGA_VERBOSE)
+	   printk("dma initialization\n");
 
 	/* Private is now filled in, initialize the hardware */
 	{
+	   	__volatile__ unsigned int *status = (unsigned int *)dev_priv->status_page;
 		PRIMLOCALS;
 		PRIMRESET( dev_priv );
 
 		PRIMGETPTR( dev_priv );
-
+	   
+	   	dev_priv->last_sync_tag = mga_create_sync_tag(dev_priv);
+	   
 		PRIMOUTREG(MGAREG_DMAPAD, 0);
 		PRIMOUTREG(MGAREG_DMAPAD, 0);
-		PRIMOUTREG(MGAREG_DWGSYNC, 0);
+		PRIMOUTREG(MGAREG_DWGSYNC, dev_priv->last_sync_tag);
 		PRIMOUTREG(MGAREG_SOFTRAP, 0);
 
 		PRIMADVANCE( dev_priv );
@@ -266,26 +343,24 @@ static int mga_dma_initialize(drm_device_t *dev, drm_mga_init_t *init) {
 		/* Poll for the first buffer to insure that
 		 * the status register will be correct
 		 */
-	   	printk("phys_head : %x\n", phys_head);
-   
-		MGA_WRITE(MGAREG_DWGSYNC, MGA_SYNC_TAG);
-
-		while(MGA_READ(MGAREG_DWGSYNC) != MGA_SYNC_TAG) {
-			for(i = 0 ; i < 4096; i++) mga_delay();
-		}
+	   	printk("phys_head : %lx\n", (unsigned long)phys_head);
+   		status[1] = 0;
+	   
 
 	   	MGA_WRITE(MGAREG_PRIMADDRESS, phys_head | TT_GENERAL);
 
 		MGA_WRITE(MGAREG_PRIMEND, ((phys_head + num_dwords * 4) | 
 					   PDEA_pagpxfer_enable));
-
-		while(MGA_READ(MGAREG_DWGSYNC) == MGA_SYNC_TAG) {
-			for(i = 0; i < 4096; i++) mga_delay();
-		}
-
+	   
+	   	while(MGA_READ(MGAREG_DWGSYNC) != dev_priv->last_sync_tag) ;
+	   	printk("status[0] after initialization : %x\n", status[0]);
+	   	printk("status[1] after initialization : %x\n", status[1]);
+	   	printk("status[2] after initialization : %x\n", status[2]);
+	   	printk("status[3] after initialization : %x\n", status[3]);
 	}
    
-	printk("dma init was successful\n");
+	if (MGA_VERBOSE)
+	   printk("dma init was successful\n");
 	return 0;
 }
 
@@ -309,13 +384,13 @@ int mga_dma_init(struct inode *inode, struct file *filp,
 }
 
 
-
-static void __mga_iload_small(drm_device_t *dev,
-			      drm_buf_t *buf,
-			      int use_agp) 
+#if 0
+static void __mga_iload_small(drm_device_t *dev, drm_buf_t *buf) 
 {
+	int use_agp = PDEA_pagpxfer_enable;
    	drm_mga_private_t *dev_priv = dev->dev_private;
    	drm_mga_buf_priv_t *buf_priv = buf->dev_private;
+      	drm_mga_sarea_t *sarea_priv = dev_priv->sarea_priv;
    	unsigned long address = (unsigned long)buf->bus_address;
 	int length = buf->used;
 	int y1 = buf_priv->boxes[0].y1;
@@ -329,7 +404,9 @@ static void __mga_iload_small(drm_device_t *dev,
 	PRIMRESET(dev_priv);		
    	PRIMGETPTR(dev_priv);
    
-   	PRIMOUTREG(MGAREG_DSTORG, dstorg | use_agp);
+   	dev_priv->last_sync_tag = mga_create_sync_tag(dev_priv);
+   
+   	PRIMOUTREG(MGAREG_DSTORG, dstorg );
    	PRIMOUTREG(MGAREG_MACCESS, maccess);
    	PRIMOUTREG(MGAREG_PITCH, (1 << 15));
    	PRIMOUTREG(MGAREG_YDST, y1 * (x2 - x1));   
@@ -348,23 +425,35 @@ static void __mga_iload_small(drm_device_t *dev,
    	PRIMOUTREG(MGAREG_DMAPAD, 0);
    	PRIMOUTREG(MGAREG_SECADDRESS, ((__u32)address) | TT_BLIT);
    	PRIMOUTREG(MGAREG_SECEND, ((__u32)(address + length)) | use_agp);
-
+   
    	PRIMOUTREG(MGAREG_DMAPAD, 0);
    	PRIMOUTREG(MGAREG_DMAPAD, 0);
-   	PRIMOUTREG(MGAREG_DMAPAD, 0);
+   	PRIMOUTREG(MGAREG_DWGSYNC, dev_priv->last_sync_tag);
    	PRIMOUTREG(MGAREG_SOFTRAP, 0);
+   
+   	PRIMADVANCE(dev_priv);
+#if 0
+   	/* For now we need to set this in the ioctl */
+	sarea_priv->dirty |= MGASAREA_NEW_CONTEXT;
+#endif
+
+   	if(sarea_priv->dirty & MGA_DMA_FLUSH) {
+	   printk("Dma top flush\n");	   
+	   while((MGA_READ(MGAREG_STATUS) & 0x00030001) != 0x00020000) ;
+	   sarea_priv->dirty &= ~(MGA_DMA_FLUSH);
+	}
 
    	PRIMADVANCE(dev_priv);
       	MGA_WRITE(MGAREG_PRIMADDRESS, dev_priv->prim_phys_head | TT_GENERAL);
 	MGA_WRITE(MGAREG_PRIMEND, (phys_head + num_dwords * 4) | use_agp);   
 }
 
-static void __mga_iload_xy(drm_device_t *dev,
-			   drm_buf_t *buf,
-			   int use_agp) 
+static void __mga_iload_xy(drm_device_t *dev, drm_buf_t *buf ) 
 {
+	int use_agp = PDEA_pagpxfer_enable;
       	drm_mga_private_t *dev_priv = dev->dev_private;
    	drm_mga_buf_priv_t *buf_priv = buf->dev_private;
+   	drm_mga_sarea_t *sarea_priv = dev_priv->sarea_priv;
 	unsigned long address = (unsigned long)buf->bus_address;
    	int length = buf->used;
 	int y1 = buf_priv->boxes[0].y1;
@@ -399,10 +488,12 @@ static void __mga_iload_xy(drm_device_t *dev,
    	x2 = (x2 + (texperdword - 1)) & ~(texperdword - 1);
    	x1 = (x1 + (texperdword - 1)) & ~(texperdword - 1);
    	width = x2 - x1;
+
+      	dev_priv->last_sync_tag = mga_create_sync_tag(dev_priv);
    
 	PRIMRESET(dev_priv);		
    	PRIMGETPTR(dev_priv);
-   	PRIMOUTREG(MGAREG_DSTORG, dstorg | use_agp);
+   	PRIMOUTREG(MGAREG_DSTORG, dstorg);
    	PRIMOUTREG(MGAREG_MACCESS, maccess);
    	PRIMOUTREG(MGAREG_PITCH, pitch);
    	PRIMOUTREG(MGAREG_YDSTLEN, (y1 << 16) | height);
@@ -419,32 +510,116 @@ static void __mga_iload_xy(drm_device_t *dev,
 	   
    	PRIMOUTREG(MGAREG_DMAPAD, 0);
    	PRIMOUTREG(MGAREG_DMAPAD, 0);
-   	PRIMOUTREG(MGAREG_DMAPAD, 0);
+   	PRIMOUTREG(MGAREG_DWGSYNC, dev_priv->last_sync_tag);
    	PRIMOUTREG(MGAREG_SOFTRAP, 0);
    	PRIMADVANCE(dev_priv);
-
+#if 0
+   	/* For now we need to set this in the ioctl */
+	sarea_priv->dirty |= MGASAREA_NEW_CONTEXT;
+#endif
+      	if(sarea_priv->dirty & MGA_DMA_FLUSH) {
+	   printk("Dma top flush\n");
+	   while((MGA_READ(MGAREG_STATUS) & 0x00030001) != 0x00020000) ;
+	   sarea_priv->dirty &= ~(MGA_DMA_FLUSH);
+	}
+   
       	MGA_WRITE(MGAREG_PRIMADDRESS, dev_priv->prim_phys_head | TT_GENERAL);
 	MGA_WRITE(MGAREG_PRIMEND, (phys_head + num_dwords * 4) | use_agp);
 }
+
 
 static void mga_dma_dispatch_iload(drm_device_t *dev, drm_buf_t *buf)
 {
    	drm_mga_buf_priv_t *buf_priv = buf->dev_private;
 
-	int use_agp = PDEA_pagpxfer_enable;
 	int x1 = buf_priv->boxes[0].x1;
 	int x2 = buf_priv->boxes[0].x2;
    
 
-   	printk("dispatch iload!\n");
-
    	if((x2 - x1) < 32) {
-	   	printk("using iload small\n");
-	   	__mga_iload_small(dev, buf, use_agp);
+		if (MGA_VERBOSE) printk("using iload small\n");
+	   	__mga_iload_small(dev, buf);
 	} else {
-	   	printk("using iload xy\n");
-	   	__mga_iload_xy(dev, buf, use_agp); 
+	   	if (MGA_VERBOSE) printk("using iload xy\n");
+	   	__mga_iload_xy(dev, buf); 
 	}   
+}
+#endif
+
+static void mga_dma_dispatch_tex_blit(drm_device_t *dev, drm_buf_t *buf )
+{
+	int use_agp = PDEA_pagpxfer_enable;
+      	drm_mga_private_t *dev_priv = dev->dev_private;
+   	drm_mga_buf_priv_t *buf_priv = buf->dev_private;
+   	drm_mga_sarea_t *sarea_priv = dev_priv->sarea_priv;
+	unsigned long address = (unsigned long)buf->bus_address;
+   	int length = buf->used;
+	int y1 = buf_priv->boxes[0].y1;
+	int x1 = buf_priv->boxes[0].x1;
+	int y2 = buf_priv->boxes[0].y2;
+	int x2 = buf_priv->boxes[0].x2;
+   	int dstorg = buf_priv->ContextState[MGA_CTXREG_DSTORG];
+   	int maccess = buf_priv->ContextState[MGA_CTXREG_MACCESS];
+   	int pitch = buf_priv->ServerState[MGA_2DREG_PITCH];
+   	int width, height;
+   	int texperdword = 0;
+   	PRIMLOCALS;
+   
+   	switch((maccess & 0x00000003)) {
+	case 0:
+	   	texperdword = 4;
+      		break;
+	case 1:
+      		texperdword = 2;
+	   	break;
+	case 2:
+      		texperdword = 1;
+      		break;
+	}
+   
+   	x2 = (x2 + (texperdword - 1)) & ~(texperdword - 1);
+   	x1 = (x1 + (texperdword - 1)) & ~(texperdword - 1);
+   	width = x2 - x1;
+   	height = y2 - y1;
+   
+	PRIMRESET(dev_priv);		
+   	PRIMGETPTR(dev_priv);
+   	PRIMOUTREG(MGAREG_DSTORG, dstorg);
+   	PRIMOUTREG(MGAREG_MACCESS, maccess);
+   	PRIMOUTREG(MGAREG_PITCH, pitch);
+   	PRIMOUTREG(MGAREG_YDSTLEN, (y1 << 16) | height);
+   
+   	PRIMOUTREG(MGAREG_FXBNDRY, ((x1+width-1) << 16) | x1);
+   	PRIMOUTREG(MGAREG_AR0, width * height - 1);
+      	PRIMOUTREG(MGAREG_AR3, 0 );
+   	PRIMOUTREG(MGAREG_DWGCTL+MGAREG_MGA_EXEC, MGA_ILOAD_CMD);
+	   	   
+   	PRIMOUTREG(MGAREG_DMAPAD, 0);
+   	PRIMOUTREG(MGAREG_DMAPAD, 0);
+   	PRIMOUTREG(MGAREG_SRCORG, ((__u32)address) | TT_BLIT);
+   	PRIMOUTREG(MGAREG_SECEND, ((__u32)(address + length)) | use_agp);
+	   
+   	PRIMOUTREG(MGAREG_DSTORG, dev_priv->frontOffset);
+   	PRIMOUTREG(MGAREG_MACCESS, dev_priv->mAccess);
+   	PRIMOUTREG(MGAREG_PITCH, dev_priv->stride);
+   	PRIMOUTREG(MGAREG_AR0, 0 );
+
+      	PRIMOUTREG(MGAREG_AR3, 0 );
+	PRIMOUTREG(MGAREG_DMAPAD, 0);
+	PRIMOUTREG(MGAREG_DMAPAD, 0);
+   	PRIMOUTREG(MGAREG_SOFTRAP, 0);
+   	PRIMADVANCE(dev_priv);
+
+   	if(sarea_priv->dirty & MGA_DMA_FLUSH) {
+	   printk("Dma top flush\n");	   
+	   while((MGA_READ(MGAREG_STATUS) & 0x00030001) != 0x00020000) ;
+	   sarea_priv->dirty &= ~(MGA_DMA_FLUSH);
+	}
+
+
+      	MGA_WRITE(MGAREG_PRIMADDRESS, dev_priv->prim_phys_head | TT_GENERAL);
+	MGA_WRITE(MGAREG_PRIMEND, (phys_head + num_dwords * 4) | use_agp);
+   
 }
 
 static void mga_dma_dispatch_vertex(drm_device_t *dev, drm_buf_t *buf)
@@ -452,6 +627,8 @@ static void mga_dma_dispatch_vertex(drm_device_t *dev, drm_buf_t *buf)
 
    	drm_mga_private_t *dev_priv = dev->dev_private;
 	drm_mga_buf_priv_t *buf_priv = buf->dev_private;
+   	drm_mga_sarea_t *sarea_priv = dev_priv->sarea_priv;
+
 	drm_buf_t *real_buf = dev->dma->buflist[ buf_priv->vertex_real_idx ];
 	unsigned long address = (unsigned long)real_buf->bus_address;
 	int length = buf->used;	/* this is correct */
@@ -462,17 +639,16 @@ static void mga_dma_dispatch_vertex(drm_device_t *dev, drm_buf_t *buf)
 	PRIMRESET(dev_priv);
 	
 	count = buf_priv->nbox;
-	if (count == 0) 
-		count = 1;
 
-	mgaEmitState( dev_priv, buf_priv );
+	if (count)
+	   mgaEmitState( dev_priv, buf_priv );
 
-   	printk("dispatch vertex addr 0x%lx, length 0x%x nbox %d\n", 
-	       address, length, buf_priv->nbox);
+   	if (MGA_VERBOSE)
+		printk("dispatch vertex addr 0x%lx, length 0x%x nbox %d\n", 
+		       address, length, buf_priv->nbox);
 
 	for (i = 0 ; i < count ; i++) {		
-		if (i < buf_priv->nbox)
-			mgaEmitClipRect( dev_priv, &buf_priv->boxes[i] );
+		mgaEmitClipRect( dev_priv, &buf_priv->boxes[i] );
 
 		PRIMGETPTR(dev_priv);
 		PRIMOUTREG( MGAREG_DMAPAD, 0);
@@ -481,14 +657,22 @@ static void mga_dma_dispatch_vertex(drm_device_t *dev, drm_buf_t *buf)
 		PRIMOUTREG( MGAREG_SECEND, (((__u32)(address + length)) | 
 					    use_agp));
 		PRIMADVANCE( dev_priv );
-
 	}
+   
+   	dev_priv->last_sync_tag = mga_create_sync_tag(dev_priv);
 
-	PRIMGETPTR(dev_priv);
-	PRIMOUTREG( MGAREG_DMAPAD, 0);
-	PRIMOUTREG( MGAREG_DMAPAD, 0);
-	PRIMOUTREG( MGAREG_DMAPAD, 0);
-	PRIMOUTREG( MGAREG_SOFTRAP, 0);
+	PRIMGETPTR( dev_priv );
+   	PRIMOUTREG(MGAREG_DMAPAD, 0);
+   	PRIMOUTREG(MGAREG_DMAPAD, 0);
+   	PRIMOUTREG(MGAREG_DWGSYNC, dev_priv->last_sync_tag);
+   	PRIMOUTREG(MGAREG_SOFTRAP, 0);
+   
+   	if(sarea_priv->dirty & MGA_DMA_FLUSH) {
+	   printk("Dma top flush\n");	
+	   while((MGA_READ(MGAREG_STATUS) & 0x00030001) != 0x00020000) ;
+	   sarea_priv->dirty &= ~(MGA_DMA_FLUSH);
+	}
+   
 	PRIMADVANCE( dev_priv );
 
       	MGA_WRITE(MGAREG_PRIMADDRESS, dev_priv->prim_phys_head | TT_GENERAL);
@@ -496,43 +680,91 @@ static void mga_dma_dispatch_vertex(drm_device_t *dev, drm_buf_t *buf)
 }
 
 
-/* Used internally for the small buffers generated from client state
- * information. 
+/* Not currently used
  */
 static void mga_dma_dispatch_general(drm_device_t *dev, drm_buf_t *buf)
 {
    	drm_mga_private_t *dev_priv = dev->dev_private;
+   	drm_mga_sarea_t *sarea_priv = dev_priv->sarea_priv;
 	unsigned long address = (unsigned long)buf->bus_address;
 	int length = buf->used;
 	int use_agp = PDEA_pagpxfer_enable;
    	PRIMLOCALS;
 
-
-   	printk("dispatch general!\n");
-
 	PRIMRESET(dev_priv);
    	PRIMGETPTR(dev_priv);
 
-	PRIMOUTREG( MGAREG_DMAPAD, 0);
-	PRIMOUTREG( MGAREG_DMAPAD, 0);
-	PRIMOUTREG( MGAREG_SECADDRESS, ((__u32)address) | TT_GENERAL);
-	PRIMOUTREG( MGAREG_SECEND, (((__u32)(address + length)) | use_agp));
+      	dev_priv->last_sync_tag = mga_create_sync_tag(dev_priv);
 
 	PRIMOUTREG( MGAREG_DMAPAD, 0);
 	PRIMOUTREG( MGAREG_DMAPAD, 0);
-      	PRIMOUTREG( MGAREG_DMAPAD, 0);
+   	PRIMOUTREG( MGAREG_SECADDRESS, ((__u32)address) | TT_GENERAL);
+	PRIMOUTREG( MGAREG_SECEND, (((__u32)(address + length)) | use_agp));
+	PRIMOUTREG( MGAREG_DMAPAD, 0);
+	PRIMOUTREG( MGAREG_DMAPAD, 0);
+      	PRIMOUTREG( MGAREG_DWGSYNC, dev_priv->last_sync_tag);
    	PRIMOUTREG( MGAREG_SOFTRAP, 0);
    	PRIMADVANCE(dev_priv);
-
+   
+      	if(sarea_priv->dirty & MGA_DMA_FLUSH) {
+	   printk("Dma top flush\n");
+	   while((MGA_READ(MGAREG_STATUS) & 0x00030001) != 0x00020000) ;
+	   sarea_priv->dirty &= ~(MGA_DMA_FLUSH);
+	}
+   
       	MGA_WRITE(MGAREG_PRIMADDRESS, dev_priv->prim_phys_head | TT_GENERAL);
 	MGA_WRITE(MGAREG_PRIMEND, (phys_head + num_dwords * 4) | use_agp);
 }
 
+void mga_wait_usec(int waittime)
+{
+   struct timeval timep;
+   int top_usec = 0;
+   int bot_usec = 0;
+   int i;
+   
+   while(1) {
+      do_gettimeofday(&timep);
+      top_usec = timep.tv_usec;
+      if((bot_usec = 0) || (top_usec < bot_usec)) {
+	 bot_usec = top_usec;
+      } else if ((top_usec - bot_usec) > waittime) {
+	 break;
+      }
+      for(i = 0 ; i < 4096; i++) mga_delay();
+   }
+   
+   return;
+}
+
+void mga_reset_abort(drm_device_t *dev)
+{
+   	drm_mga_private_t *dev_priv = (drm_mga_private_t *)dev->dev_private;
+	u32 temp;
+   	u32 reset;
+   
+   	pci_read_config_dword(dev_priv->device,
+			      0x04,
+			      &temp);
+   	reset = temp;
+   	reset &= 0x38000000;
+   	if(reset != 0) {
+	   /* Do a softreset */
+	   printk("Doing a soft reset : reset %x\n", reset);
+	   MGA_WRITE(0x1e40, 0x00000001);
+	   mga_wait_usec(10);
+	   MGA_WRITE(0x1e40, 0x00000000);
+	   pci_write_config_dword(dev_priv->device,
+				  0x04,
+				  temp);
+	}
+}
 
 static void mga_dma_dispatch_clear( drm_device_t *dev, drm_buf_t *buf )
 {
    	drm_mga_private_t *dev_priv = dev->dev_private;
 	drm_mga_buf_priv_t *buf_priv = buf->dev_private;
+   	drm_mga_sarea_t *sarea_priv = dev_priv->sarea_priv;
 	int nbox = buf_priv->nbox;
 	xf86drmClipRectRec *pbox = buf_priv->boxes;
 	int flags = buf_priv->clear_flags;
@@ -552,18 +784,21 @@ static void mga_dma_dispatch_clear( drm_device_t *dev, drm_buf_t *buf )
 
 	for (i = 0 ; i < nbox ; i++) {
 		unsigned int height = pbox[i].y2 - pbox[i].y1;
-		
-		printk("dispatch clear %d,%d-%d,%d flags %x!\n",
-		       pbox[i].x1,
-		       pbox[i].y1,
-		       pbox[i].x2,
-		       pbox[i].y2,
-		       flags);
+
+		if (MGA_VERBOSE)
+			printk("dispatch clear %d,%d-%d,%d flags %x!\n",
+			       pbox[i].x1,
+			       pbox[i].y1,
+			       pbox[i].x2,
+			       pbox[i].y2,
+			       flags);
 
 
 		if ( flags & MGA_CLEAR_FRONT ) 
 		{	    
-			printk("clear front\n");
+			if (MGA_VERBOSE)
+				printk("clear front\n");
+
 			PRIMOUTREG( MGAREG_DMAPAD, 0);
 			PRIMOUTREG( MGAREG_DMAPAD, 0);
 			PRIMOUTREG(MGAREG_YDSTLEN, (pbox[i].y1<<16)|height);
@@ -576,7 +811,8 @@ static void mga_dma_dispatch_clear( drm_device_t *dev, drm_buf_t *buf )
 		}
 
 		if ( flags & MGA_CLEAR_BACK ) {
-			printk("clear back\n");
+			if (MGA_VERBOSE) printk("clear back\n");
+
 			PRIMOUTREG( MGAREG_DMAPAD, 0);
 			PRIMOUTREG( MGAREG_DMAPAD, 0);
 			PRIMOUTREG(MGAREG_YDSTLEN, (pbox[i].y1<<16)|height);
@@ -590,7 +826,7 @@ static void mga_dma_dispatch_clear( drm_device_t *dev, drm_buf_t *buf )
 
 		if ( flags & MGA_CLEAR_DEPTH ) 
 		{
-			printk("clear depth\n");
+			if (MGA_VERBOSE) printk("clear depth\n");
 			PRIMOUTREG( MGAREG_DMAPAD, 0);
 			PRIMOUTREG( MGAREG_DMAPAD, 0);
 			PRIMOUTREG(MGAREG_YDSTLEN, (pbox[i].y1<<16)|height);
@@ -609,17 +845,21 @@ static void mga_dma_dispatch_clear( drm_device_t *dev, drm_buf_t *buf )
    	PRIMOUTREG( MGAREG_SOFTRAP, 0);
    	PRIMADVANCE(dev_priv);
 
+   	if(sarea_priv->dirty & MGA_DMA_FLUSH) {
+	   printk("Dma top flush\n");	   
+	   while((MGA_READ(MGAREG_STATUS) & 0x00030001) != 0x00020000) ;
+	   sarea_priv->dirty &= ~(MGA_DMA_FLUSH);
+	}
+
       	MGA_WRITE(MGAREG_PRIMADDRESS, dev_priv->prim_phys_head | TT_GENERAL);
 	MGA_WRITE(MGAREG_PRIMEND, (phys_head + num_dwords * 4) | use_agp);
 }
-
-
-
 
 static void mga_dma_dispatch_swap( drm_device_t *dev, drm_buf_t *buf )
 {
    	drm_mga_private_t *dev_priv = dev->dev_private;
 	drm_mga_buf_priv_t *buf_priv = buf->dev_private;
+      	drm_mga_sarea_t *sarea_priv = dev_priv->sarea_priv;
 	int nbox = buf_priv->nbox;
 	xf86drmClipRectRec *pbox = buf_priv->boxes;
 	int use_agp = PDEA_pagpxfer_enable;
@@ -643,11 +883,12 @@ static void mga_dma_dispatch_swap( drm_device_t *dev, drm_buf_t *buf )
 		unsigned int h = pbox[i].y2 - pbox[i].y1;
 		unsigned int start = pbox[i].y1 * dev_priv->stride/2;
 		
-		printk("dispatch swap %d,%d-%d,%d!\n",
-		       pbox[i].x1,
-		       pbox[i].y1,
-		       pbox[i].x2,
-		       pbox[i].y2);
+		if (MGA_VERBOSE)
+			printk("dispatch swap %d,%d-%d,%d!\n",
+			       pbox[i].x1,
+			       pbox[i].y1,
+			       pbox[i].x2,
+			       pbox[i].y2);
 
 		PRIMOUTREG(MGAREG_AR0, start + pbox[i].x2 - 1);
 		PRIMOUTREG(MGAREG_AR3, start + pbox[i].x1);		
@@ -660,15 +901,31 @@ static void mga_dma_dispatch_swap( drm_device_t *dev, drm_buf_t *buf )
       	PRIMOUTREG( MGAREG_DMAPAD, 0);
    	PRIMOUTREG( MGAREG_SOFTRAP, 0);
    	PRIMADVANCE(dev_priv);
+   
+   	if(sarea_priv->dirty & MGA_DMA_FLUSH) {
+	   printk("Dma top flush\n");	   
+	   while((MGA_READ(MGAREG_STATUS) & 0x00030001) != 0x00020000) ;
+	   sarea_priv->dirty &= ~(MGA_DMA_FLUSH);
+	}
 
       	MGA_WRITE(MGAREG_PRIMADDRESS, dev_priv->prim_phys_head | TT_GENERAL);
 	MGA_WRITE(MGAREG_PRIMEND, (phys_head + num_dwords * 4) | use_agp);
 }
 
+#if 0
+void mga_force_reset(drm_device_t *dev)
+{
+   printk("mga_force_reset\n");
+   MGA_WRITE(0x1e40, 0x00000001);
+   mga_wait_usec(10);
+   MGA_WRITE(0x1e40, 0x00000000);
+}
+#endif
 
 static void mga_dma_dispatch_bad( drm_device_t *dev, drm_buf_t *buf )
 {
    	drm_mga_private_t *dev_priv = dev->dev_private;
+      	drm_mga_sarea_t *sarea_priv = dev_priv->sarea_priv;
 	int use_agp = PDEA_pagpxfer_enable;
 
    	PRIMLOCALS;
@@ -679,6 +936,12 @@ static void mga_dma_dispatch_bad( drm_device_t *dev, drm_buf_t *buf )
       	PRIMOUTREG( MGAREG_DMAPAD, 0);
    	PRIMOUTREG( MGAREG_SOFTRAP, 0);
    	PRIMADVANCE(dev_priv);
+   
+   	if(sarea_priv->dirty & MGA_DMA_FLUSH) {
+	   printk("Dma top flush\n");	   
+	   while((MGA_READ(MGAREG_STATUS) & 0x00030001) != 0x00020000) ;
+	   sarea_priv->dirty &= ~(MGA_DMA_FLUSH);
+	}
 
       	MGA_WRITE(MGAREG_PRIMADDRESS, dev_priv->prim_phys_head | TT_GENERAL);
 	MGA_WRITE(MGAREG_PRIMEND, (phys_head + num_dwords * 4) | use_agp);
@@ -687,23 +950,27 @@ static void mga_dma_dispatch_bad( drm_device_t *dev, drm_buf_t *buf )
 /* Frees dispatch lock */
 static inline void mga_dma_quiescent(drm_device_t *dev)
 {
-	drm_mga_private_t *dev_priv = (drm_mga_private_t *)dev->dev_private;
-
-	while(1) {
-		atomic_inc(&dev_priv->dispatch_lock);
-		if(atomic_read(&dev_priv->dispatch_lock) == 1) {
-			break;
-		} else {
-			atomic_dec(&dev_priv->dispatch_lock);
-		}
+   	drm_mga_private_t *dev_priv = (drm_mga_private_t *)dev->dev_private;
+      	drm_mga_sarea_t *sarea_priv = dev_priv->sarea_priv;
+   	__volatile__ unsigned int *status = 
+     		(__volatile__ unsigned int *)dev_priv->status_page;
+   
+   	while(1) {
+	   atomic_inc(&dev_priv->dispatch_lock);
+	   if(atomic_read(&dev_priv->dispatch_lock) == 1) {
+	      break;
+	   } else {
+	      atomic_dec(&dev_priv->dispatch_lock);
+	   }
 	}
-#if 1
-	MGA_WRITE(MGAREG_DWGSYNC, MGA_SYNC_TAG);
-	while(MGA_READ(MGAREG_DWGSYNC) != MGA_SYNC_TAG) ;
-	MGA_WRITE(MGAREG_DWGSYNC, 0); 
-	while(MGA_READ(MGAREG_DWGSYNC) != 0) ;
-#endif
-	atomic_dec(&dev_priv->dispatch_lock);
+
+   	printk("quiescent status : %x\n", MGA_READ(MGAREG_STATUS));
+   	mga_reset_abort(dev);
+   	while((MGA_READ(MGAREG_STATUS) & 0x00030001) != 0x00020000) ;
+   	printk("status[1] : %x last_sync_tag : %x\n", status[1],
+	       dev_priv->last_sync_tag);
+   	sarea_priv->dirty |= MGA_DMA_FLUSH;
+   	atomic_dec(&dev_priv->dispatch_lock);
 }
 
 /* Keeps dispatch lock held */
@@ -712,9 +979,12 @@ static inline int mga_dma_is_ready(drm_device_t *dev)
 {
 	drm_mga_private_t *dev_priv = (drm_mga_private_t *)dev->dev_private;
    
+      	mga_reset_abort(dev);
+   
 	atomic_inc(&dev_priv->dispatch_lock);
 	if(atomic_read(&dev_priv->dispatch_lock) == 1) {
 		/* We got the lock */
+	   	while((MGA_READ(MGAREG_STATUS) & 0x00020000) != 0x00020000) ;
 		return 1;
 	} else {
 		atomic_dec(&dev_priv->dispatch_lock);
@@ -745,7 +1015,7 @@ static void mga_dma_service(int irq, void *device, struct pt_regs *regs)
    	drm_mga_private_t *dev_priv = (drm_mga_private_t *)dev->dev_private;
 
 	atomic_inc(&dev->total_irq);
-      	MGA_WRITE(MGAREG_ICLEAR, 0xfa7);
+      	MGA_WRITE(MGAREG_ICLEAR, 0x00000001);
    	atomic_dec(&dev_priv->dispatch_lock);
 
 				/* Free previous buffer */
@@ -774,15 +1044,17 @@ static int mga_do_dma(drm_device_t *dev, int locked)
       	drm_mga_private_t *dev_priv = (drm_mga_private_t *)dev->dev_private;
 	drm_mga_buf_priv_t *buf_priv;
 
-   	printk("mga_do_dma\n");
+   	if (MGA_VERBOSE) printk("mga_do_dma\n");
 	if (test_and_set_bit(0, &dev->dma_flag)) {
-		printk("mga_do_dma - busy\n");
+		if (MGA_VERBOSE)
+			printk("mga_do_dma - busy\n");
 		atomic_inc(&dma->total_missed_dma);
 		return -EBUSY;
 	}
 	
 	if (!dma->next_buffer) {
-		printk("mga_do_dma - no next buffer\n");
+		if (MGA_VERBOSE)
+			printk("mga_do_dma - no next buffer\n");
 		DRM_ERROR("No next_buffer\n");
 		clear_bit(0, &dev->dma_flag);
 		return -EINVAL;
@@ -790,11 +1062,13 @@ static int mga_do_dma(drm_device_t *dev, int locked)
 
 	buf	= dma->next_buffer;
 
-	printk("context %d, buffer %d\n", buf->context, buf->idx);
-
+	if (MGA_VERBOSE)
+		printk("context %d, buffer %d\n", buf->context, buf->idx);
+	
 	if (buf->list == DRM_LIST_RECLAIM) {
-		printk("mga_do_dma - reclaim\n");
-
+		if (MGA_VERBOSE)
+			printk("mga_do_dma - reclaim\n");
+		
 		drm_clear_next_buffer(dev);
 		drm_free_buffer(dev, buf);
 	      	atomic_dec(&dev_priv->pending_bufs);
@@ -824,7 +1098,8 @@ static int mga_do_dma(drm_device_t *dev, int locked)
 
 	if (!locked && !drm_lock_take(&dev->lock.hw_lock->lock,
 				      DRM_KERNEL_CONTEXT)) {
-		printk("mga_do_dma - didn't get lock\n");
+		if (MGA_VERBOSE)
+			printk("mga_do_dma - didn't get lock\n");
 		atomic_inc(&dma->total_missed_lock);
 		clear_bit(0, &dev->dma_flag);
 		atomic_dec(&dev_priv->dispatch_lock);
@@ -839,7 +1114,7 @@ static int mga_do_dma(drm_device_t *dev, int locked)
 	buf->list	 = DRM_LIST_PEND;
 
 	buf_priv = buf->dev_private;
-	printk("mga_do_dma - type %d\n", buf_priv->dma_type);
+	if (MGA_VERBOSE) printk("mga_do_dma - type %d\n", buf_priv->dma_type);
 
 	switch (buf_priv->dma_type) {
 	case MGA_DMA_GENERAL:
@@ -852,7 +1127,7 @@ static int mga_do_dma(drm_device_t *dev, int locked)
 /*  		mga_dma_dispatch_setup(dev, address, length); */
 /*  		break; */
 	case MGA_DMA_ILOAD:
-		mga_dma_dispatch_iload(dev, buf);
+		mga_dma_dispatch_tex_blit(dev, buf);
 		break;
 	case MGA_DMA_SWAP:
 		mga_dma_dispatch_swap(dev, buf);
@@ -871,7 +1146,7 @@ static int mga_do_dma(drm_device_t *dev, int locked)
    	atomic_dec(&dev_priv->pending_bufs);
 
    	if(dma->this_buffer) {
-		printk("mga_do_dma - freeing this_buffer\n");
+		if (MGA_VERBOSE) printk("mga_do_dma - freeing this_buffer\n");
 		drm_free_buffer(dev, dma->this_buffer);
 	}
    
@@ -892,8 +1167,6 @@ static int mga_do_dma(drm_device_t *dev, int locked)
    	if(!(atomic_read(&dev_priv->pending_bufs))) {
 	   wake_up_interruptible(&dev->queuelist[DRM_KERNEL_CONTEXT]->flush_queue);
 	}   
-#if 0
-#endif
    
 	/* We hold the dispatch lock until the interrupt handler
 	 * frees it
@@ -923,7 +1196,8 @@ int mga_dma_schedule(drm_device_t *dev, int locked)
       	drm_mga_private_t *dev_priv = dev->dev_private;
 
 
-      	printk("mga_dma_schedule\n");
+      	if (MGA_VERBOSE) 
+		printk("mga_dma_schedule\n");
 
 	if (test_and_set_bit(0, &dev->interrupt_flag)) {
 				/* Not reentrant */
@@ -941,16 +1215,18 @@ again:
 		dma->next_buffer = buf;
 		dma->next_queue	 = q;
 		if (buf && buf->list == DRM_LIST_RECLAIM) {
-		   	printk("reclaiming in mga_dma_schedule\n");
+		   	if (MGA_VERBOSE) 
+				printk("reclaiming in mga_dma_schedule\n");
 			drm_clear_next_buffer(dev);
 			drm_free_buffer(dev, buf);
 		   	atomic_dec(&dev_priv->pending_bufs);
-		   printk("pending bufs : %d\n", atomic_read(&dev_priv->pending_bufs));
+			if (MGA_VERBOSE)
+				printk("pending bufs : %d\n", atomic_read(&dev_priv->pending_bufs));
 	   		if(!(atomic_read(&dev_priv->pending_bufs))) {
-			   wake_up_interruptible(&dev->queuelist[DRM_KERNEL_CONTEXT]->flush_queue);
+				wake_up_interruptible(&dev->queuelist[DRM_KERNEL_CONTEXT]->flush_queue);
 			}
-		   dma->next_buffer = NULL;
-		   goto again;
+			dma->next_buffer = NULL;
+			goto again;
 		}
 	}
 
@@ -1013,7 +1289,9 @@ int mga_irq_install(drm_device_t *dev, int irq)
 	dev->tq.data	      = dev;
 
 				/* Before installing handler */
-	MGA_WRITE(MGAREG_ICLEAR, 0xfa7);
+#if 0
+	MGA_WRITE(MGAREG_ICLEAR, 0x00000001);
+#endif
 	MGA_WRITE(MGAREG_IEN, 0);
 
    				/* Install handler */
@@ -1029,7 +1307,7 @@ int mga_irq_install(drm_device_t *dev, int irq)
 	}
 
 				/* After installing handler */
-   	MGA_WRITE(MGAREG_ICLEAR, 0xfa7);
+   	MGA_WRITE(MGAREG_ICLEAR, 0x00000001);
 	MGA_WRITE(MGAREG_IEN, 0x00000001);
 
 	return 0;
@@ -1046,12 +1324,14 @@ int mga_irq_uninstall(drm_device_t *dev)
 	
 	if (!irq) return -EINVAL;
 	
-	printk("remove irq handler %d\n", irq);
+	if (MGA_VERBOSE) 
+		printk("remove irq handler %d\n", irq);
 
-      	MGA_WRITE(MGAREG_ICLEAR, 0xfa7);
+      	MGA_WRITE(MGAREG_ICLEAR, 0x00000001);
 	MGA_WRITE(MGAREG_IEN, 0);
-   	MGA_WRITE(MGAREG_ICLEAR, 0xfa7);
-
+#if 0
+   	MGA_WRITE(MGAREG_ICLEAR, 0x00000001);
+#endif
 	free_irq(irq, dev);
 
 	return 0;
@@ -1083,25 +1363,34 @@ int mga_flush_queue(drm_device_t *dev)
    	drm_mga_private_t *dev_priv = (drm_mga_private_t *)dev->dev_private;
    	int ret = 0;
    	
-   	printk("mga_flush_queue\n");
-   	printk("pending_bufs : %d\n", atomic_read(&dev_priv->pending_bufs));
-   	if(atomic_read(&dev_priv->pending_bufs) != 0) {
-	   printk("got to flush\n");
-	   current->state = TASK_INTERRUPTIBLE;
-	   add_wait_queue(&q->flush_queue, &entry);
-	   for (;;) {
-	      	if (!atomic_read(&dev_priv->pending_bufs)) break;
-	      	printk("Calling schedule from flush_queue : %d\n",
+   	if (MGA_VERBOSE) {
+		printk("mga_flush_queue\n");
+		printk("pending_bufs : %d\n", 
 		       atomic_read(&dev_priv->pending_bufs));
-	      	schedule();
-	      	if (signal_pending(current)) {
-		   	ret = -EINTR; /* Can't restart */
-		   	break;
+	}
+
+   	if(atomic_read(&dev_priv->pending_bufs) != 0) {
+		if (MGA_VERBOSE) 
+			printk("got to flush\n");
+		current->state = TASK_INTERRUPTIBLE;
+		add_wait_queue(&q->flush_queue, &entry);
+		for (;;) {
+			if (!atomic_read(&dev_priv->pending_bufs)) break;
+			if (MGA_VERBOSE)
+				printk("Calling schedule from flush_queue : %d\n",
+				       atomic_read(&dev_priv->pending_bufs));
+			schedule();
+			if (signal_pending(current)) {
+				ret = -EINTR; /* Can't restart */
+				break;
+			}
 		}
-	   }
-	   printk("Exited out of schedule from flush_queue\n");
-	   current->state = TASK_RUNNING;
-	   remove_wait_queue(&q->flush_queue, &entry);
+
+		if (MGA_VERBOSE)
+			printk("Exited out of schedule from flush_queue\n");
+
+		current->state = TASK_RUNNING;
+		remove_wait_queue(&q->flush_queue, &entry);
 	}
    
    	return ret;
@@ -1126,9 +1415,10 @@ int mga_lock(struct inode *inode, struct file *filp, unsigned int cmd,
 		return -EINVAL;
 	}
    
-   	printk("%d (pid %d) requests lock (0x%08x), flags = 0x%08x\n",
-		  lock.context, current->pid, dev->lock.hw_lock->lock,
-		  lock.flags);
+   	if (MGA_VERBOSE)
+		printk("%d (pid %d) requests lock (0x%08x), flags = 0x%08x\n",
+		       lock.context, current->pid, dev->lock.hw_lock->lock,
+		       lock.flags);
 
 
 	if (lock.context < 0) {
@@ -1149,7 +1439,7 @@ int mga_lock(struct inode *inode, struct file *filp, unsigned int cmd,
 		 break;
 	      }
 	      atomic_dec(&dev_priv->in_flush);
-	      printk("Calling lock schedule\n");
+	      if (MGA_VERBOSE) printk("Calling lock schedule\n");
 	      schedule();
 	      if (signal_pending(current)) {
 		 ret = -ERESTARTSYS;
@@ -1160,10 +1450,12 @@ int mga_lock(struct inode *inode, struct file *filp, unsigned int cmd,
 	   remove_wait_queue(&dev->lock.lock_queue, &entry);
 	}
    
-   	if (lock.flags & _DRM_LOCK_QUIESCENT) {
+   	if ((lock.flags & _DRM_LOCK_QUIESCENT) && (ret == 0)) {
 	   ret = mga_flush_queue(dev);
 	   if(ret != 0) atomic_dec(&dev_priv->in_flush);
-	} else {
+	   wake_up_interruptible(&dev->lock.lock_queue);
+	   goto out_lock;
+	} else if (ret == 0) {
 	   atomic_dec(&dev_priv->in_flush);
 	}
 	/* Only one queue:
@@ -1189,7 +1481,7 @@ int mga_lock(struct inode *inode, struct file *filp, unsigned int cmd,
 			atomic_inc(&dev->total_sleeps);
 			current->state = TASK_INTERRUPTIBLE;
 		   	current->policy |= SCHED_YIELD;
-		   	printk("Calling lock schedule\n");
+		   	if (MGA_VERBOSE) printk("Calling lock schedule\n");
 			schedule();
 			if (signal_pending(current)) {
 				ret = -ERESTARTSYS;
@@ -1203,13 +1495,19 @@ int mga_lock(struct inode *inode, struct file *filp, unsigned int cmd,
 	if (!ret) {
 		if (lock.flags & _DRM_LOCK_QUIESCENT) {
 		   printk("_DRM_LOCK_QUIESCENT\n");
-#if 0
 		   mga_dma_quiescent(dev);
-#endif
+/*		   atomic_set(&dev_priv->pending_bufs, 0); */
 		   atomic_dec(&dev_priv->in_flush);
 		   wake_up_interruptible(&dev->lock.lock_queue);
 		}
+	} else {
+	   if (lock.flags & _DRM_LOCK_QUIESCENT) {
+		   atomic_dec(&dev_priv->in_flush);
+		   wake_up_interruptible(&dev->lock.lock_queue);	      
+	   }
 	}
+   
+out_lock:
 	printk("%d %s\n", lock.context, ret ? "interrupted" : "has lock");
 	return ret;
 }
