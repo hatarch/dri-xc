@@ -35,8 +35,8 @@ XCOMM $XFree86: xc/lib/GL/mesa/src/drv/ffb/Imakefile,v 1.12 2001/05/10 16:56:10 
 		$(GLXLIBSRC)/dri/drm/xf86drmRandom.o \
 		$(GLXLIBSRC)/dri/drm/xf86drmSL.o
 
-	 SRCS = $(FFBSRCS)
-	 OBJS = $(FFBOBJS) $(DRIOBJS) $(DRMOBJS) $(COREMESAOBJS)
+         SRCS = $(FFBSRCS)
+         OBJS = $(FFBOBJS) $(DRIOBJS) $(DRMOBJS) $(COREMESAOBJS)
 
 REQUIREDLIBS = MathLibrary $(LDPRELIB) $(GLXLIB)
 
