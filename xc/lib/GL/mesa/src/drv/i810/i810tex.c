@@ -30,8 +30,10 @@
 #include "enums.h"
 #include "texstore.h"
 #include "texformat.h"
+#include "texmem.h"
 #include "swrast/swrast.h"
 #include "colormac.h"
+
 #include "mm.h"
 
 #include "i810screen.h"
@@ -163,6 +165,52 @@ static void i810SetTexBorderColor(i810TextureObjectPtr t,
    /* Need a fallback.
     */
 }
+static i810TextureObjectPtr i810AllocTexObj( GLcontext *ctx, struct gl_texture_object *texObj )
+{
+   i810TextureObjectPtr t;
+   i810ContextPtr imesa = I810_CONTEXT(ctx);
+
+   t = CALLOC_STRUCT( i810_texture_object_t );
+   texObj->DriverData = t;
+   if ( t != NULL ) {
+      GLfloat bias = ctx->Texture.Unit[ctx->Texture.CurrentUnit].LodBias;
+      /* Initialize non-image-dependent parts of the state:
+       */
+      t->base.tObj = texObj;
+      t->Setup[I810_TEXREG_MI0] = GFX_OP_MAP_INFO;
+      t->Setup[I810_TEXREG_MI1] = MI1_MAP_0; 
+      t->Setup[I810_TEXREG_MI2] = MI2_DIMENSIONS_ARE_LOG2;
+      t->Setup[I810_TEXREG_MLC] = (GFX_OP_MAP_LOD_CTL | 
+				   MLC_MAP_0 |
+				   /*MLC_DITHER_WEIGHT_FULL |*/
+				   MLC_DITHER_WEIGHT_12 |
+				   MLC_UPDATE_LOD_BIAS |
+				   0x0);
+      t->Setup[I810_TEXREG_MCS] = (GFX_OP_MAP_COORD_SETS |
+				   MCS_COORD_0 |
+				   MCS_UPDATE_NORMALIZED |
+				   MCS_NORMALIZED_COORDS |
+				   MCS_UPDATE_V_STATE |
+				   MCS_V_WRAP |
+				   MCS_UPDATE_U_STATE |
+				   MCS_U_WRAP);
+      t->Setup[I810_TEXREG_MF] = (GFX_OP_MAP_FILTER |
+				  MF_MAP_0 |
+				  MF_UPDATE_ANISOTROPIC |
+				  MF_UPDATE_MIP_FILTER |
+				  MF_UPDATE_MAG_FILTER |
+				  MF_UPDATE_MIN_FILTER);
+      
+      make_empty_list( & t->base );
+
+      i810SetTexWrapping( t, texObj->WrapS, texObj->WrapT );
+      /*i830SetTexMaxAnisotropy( t, texObj->MaxAnisotropy );*/
+      i810SetTexFilter( imesa, t, texObj->MinFilter, texObj->MagFilter, bias );
+      i810SetTexBorderColor( t, texObj->_BorderChan );
+   }
+
+   return t;
+}
 
 
 static void i810TexParameter( GLcontext *ctx, GLenum target,
@@ -210,7 +258,8 @@ static void i810TexParameter( GLcontext *ctx, GLenum target,
        * we just have to rely on loading the right subset of mipmap levels
        * to simulate a clamped LOD.
        */
-      i810SwapOutTexObj( imesa, t );
+      I810_FIREVERTICES( I810_CONTEXT(ctx) );
+      driSwapOutTextureObject( (driTextureObject *) t );
       break;
 
    default:
@@ -275,6 +324,8 @@ static void i810TexEnv( GLcontext *ctx, GLenum target,
    }
 } 
 
+
+
 #if 0
 static void i810TexImage1D( GLcontext *ctx, GLenum target, GLint level,
 			    GLint internalFormat,
@@ -314,13 +365,22 @@ static void i810TexImage2D( GLcontext *ctx, GLenum target, GLint level,
 			    struct gl_texture_object *texObj,
 			    struct gl_texture_image *texImage )
 {
-   i810TextureObjectPtr t = (i810TextureObjectPtr) texObj->DriverData;
+   driTextureObject *t = (driTextureObject *) texObj->DriverData;
    if (t) {
-      i810SwapOutTexObj( I810_CONTEXT(ctx), t );
+      I810_FIREVERTICES( I810_CONTEXT(ctx) );
+      driSwapOutTextureObject( t );
+   }
+   else {
+      t = (driTextureObject *) i810AllocTexObj( ctx, texObj );
+      if (!t) {
+         _mesa_error(ctx, GL_OUT_OF_MEMORY, "glTexImage2D");
+         return;
+      }
    }
    _mesa_store_teximage2d( ctx, target, level, internalFormat,
 			   width, height, border, format, type,
 			   pixels, packing, texObj, texImage );
+
 }
 
 static void i810TexSubImage2D( GLcontext *ctx, 
@@ -334,9 +394,11 @@ static void i810TexSubImage2D( GLcontext *ctx,
 			       struct gl_texture_object *texObj,
 			       struct gl_texture_image *texImage )
 {
-   i810TextureObjectPtr t = (i810TextureObjectPtr) texObj->DriverData;
+   driTextureObject *t = (driTextureObject *)texObj->DriverData;
+
    if (t) {
-      i810SwapOutTexObj( I810_CONTEXT(ctx), t );
+     I810_FIREVERTICES( I810_CONTEXT(ctx) );
+     driSwapOutTextureObject( t );
    }
    _mesa_store_texsubimage2d(ctx, target, level, xoffset, yoffset, width, 
 			     height, format, type, pixels, packing, texObj,
@@ -348,72 +410,21 @@ static void i810TexSubImage2D( GLcontext *ctx,
 static void i810BindTexture( GLcontext *ctx, GLenum target,
 			     struct gl_texture_object *tObj )
 {
-   if (target == GL_TEXTURE_2D) {
-      i810ContextPtr imesa = I810_CONTEXT( ctx );
-      i810TextureObjectPtr t = (i810TextureObjectPtr) tObj->DriverData;
-
-      if (!t) {
-         GLfloat bias = ctx->Texture.Unit[ctx->Texture.CurrentUnit].LodBias;
-	 t = CALLOC_STRUCT(i810_texture_object_t);
-
-	 /* Initialize non-image-dependent parts of the state:
-	  */
-	 t->globj = tObj;
-	 t->Setup[I810_TEXREG_MI0] = GFX_OP_MAP_INFO;
-	 t->Setup[I810_TEXREG_MI1] = MI1_MAP_0; 
-	 t->Setup[I810_TEXREG_MI2] = MI2_DIMENSIONS_ARE_LOG2;
-	 t->Setup[I810_TEXREG_MLC] = (GFX_OP_MAP_LOD_CTL | 
-				      MLC_MAP_0 |
-				      /*MLC_DITHER_WEIGHT_FULL |*/
-				      MLC_DITHER_WEIGHT_12 |
-				      MLC_UPDATE_LOD_BIAS |
-				      0x0);
-	 t->Setup[I810_TEXREG_MCS] = (GFX_OP_MAP_COORD_SETS |
-				      MCS_COORD_0 |
-				      MCS_UPDATE_NORMALIZED |
-				      MCS_NORMALIZED_COORDS |
-				      MCS_UPDATE_V_STATE |
-				      MCS_V_WRAP |
-				      MCS_UPDATE_U_STATE |
-				      MCS_U_WRAP);
-	 t->Setup[I810_TEXREG_MF] = (GFX_OP_MAP_FILTER |
-				     MF_MAP_0 |
-				     MF_UPDATE_ANISOTROPIC |
-				     MF_UPDATE_MIP_FILTER |
-				     MF_UPDATE_MAG_FILTER |
-				     MF_UPDATE_MIN_FILTER);
-
-	 t->dirty_images = ~0;
-
-	 tObj->DriverData = t;
-	 make_empty_list( t );
-
-	 i810SetTexWrapping( t, tObj->WrapS, tObj->WrapT );
-	 i810SetTexFilter( imesa, t, tObj->MinFilter, tObj->MagFilter, bias );
-	 i810SetTexBorderColor( t, tObj->_BorderChan );
-      }
-   }
+  if (!tObj->DriverData) {
+      i810AllocTexObj( ctx, tObj );
+  }
 }
 
 
 static void i810DeleteTexture( GLcontext *ctx, struct gl_texture_object *tObj )
 {
-   i810TextureObjectPtr t = (i810TextureObjectPtr)tObj->DriverData;
-
+  driTextureObject * t = (driTextureObject *) tObj->DriverData;
    if (t) {
       i810ContextPtr imesa = I810_CONTEXT( ctx );
       if (imesa)
          I810_FIREVERTICES( imesa );
-      i810DestroyTexObj( imesa, t );
-      tObj->DriverData = 0;
+      driDestroyTextureObject( t );
    }
-}
-
-static GLboolean i810IsTextureResident( GLcontext *ctx, 
-					struct gl_texture_object *tObj )
-{
-   i810TextureObjectPtr t = (i810TextureObjectPtr)tObj->DriverData;
-   return t && t->MemBlock;
 }
 
 static const struct gl_texture_format *
@@ -505,6 +516,8 @@ i810ChooseTextureFormat( GLcontext *ctx, GLint internalFormat,
 
 void i810InitTextureFuncs( GLcontext *ctx )
 {
+   i810ContextPtr imesa = I810_CONTEXT(ctx);
+
    ctx->Driver.TexEnv = i810TexEnv;
    ctx->Driver.ChooseTextureFormat = i810ChooseTextureFormat;
    ctx->Driver.TexImage1D = _mesa_store_teximage1d;
@@ -522,15 +535,9 @@ void i810InitTextureFuncs( GLcontext *ctx )
    ctx->Driver.DeleteTexture = i810DeleteTexture;
    ctx->Driver.TexParameter = i810TexParameter;
    ctx->Driver.UpdateTexturePalette = 0;
-   ctx->Driver.IsTextureResident = i810IsTextureResident;
+   ctx->Driver.IsTextureResident = driIsTextureResident;
    ctx->Driver.TestProxyTexImage = _mesa_test_proxy_teximage;
 
-   {
-      GLuint tmp = ctx->Texture.CurrentUnit;
-      ctx->Texture.CurrentUnit = 0;
-      i810BindTexture( ctx, GL_TEXTURE_2D, ctx->Texture.Unit[0].Current2D);
-      ctx->Texture.CurrentUnit = 1;
-      i810BindTexture( ctx, GL_TEXTURE_2D, ctx->Texture.Unit[1].Current2D);
-      ctx->Texture.CurrentUnit = tmp;
-   }
+   driInitTextureObjects( ctx, &imesa->swapped, DRI_TEXMGR_DO_TEXTURE_2D);
+
 }

@@ -9,7 +9,7 @@
 #include "dd.h"
 #include "colormac.h"
 
-#include "mm.h"
+#include "texmem.h"
 
 #include "i810screen.h"
 #include "i810_dri.h"

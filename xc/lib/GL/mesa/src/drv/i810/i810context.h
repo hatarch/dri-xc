@@ -81,12 +81,14 @@ struct i810_context_t {
    GLint refcount;   
    GLcontext *glCtx;
 
-   /* Textures
+   /* Texture object bookkeeping
     */
-   i810TextureObjectPtr CurrentTexObj[2];
-   struct i810_texture_object_t TexObjList;
-   struct i810_texture_object_t SwappedOut; 
-   memHeap_t *texHeap;
+   unsigned              nr_heaps;
+   driTexHeap          * texture_heaps[1];
+   driTextureObject      swapped;
+
+   struct i810_texture_object_t *CurrentTexObj[2];
+
 
    /* Bit flag to keep track of fallbacks.
     */
@@ -165,7 +167,8 @@ struct i810_context_t {
    int texAge;
    int ctxAge;
    int dirtyAge;
-
+  
+ 
    GLboolean scissor;
    XF86DRIClipRectRec draw_rect;
    XF86DRIClipRectRec scissor_rect;

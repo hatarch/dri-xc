@@ -99,8 +99,8 @@ static void i810SetTexImages( i810ContextPtr imesa,
    }
 
    /* save these values */
-   t->firstLevel = firstLevel;
-   t->lastLevel = lastLevel;
+   t->base.firstLevel = firstLevel;
+   t->base.lastLevel = lastLevel;
 
    numLevels = lastLevel - firstLevel + 1;
 
@@ -126,7 +126,7 @@ static void i810SetTexImages( i810ContextPtr imesa,
    }
 
    t->Pitch = pitch;
-   t->totalSize = height*pitch;
+   t->base.totalSize = height*pitch;
    t->max_level = i-1;
    t->dirty = I810_UPLOAD_TEX0 | I810_UPLOAD_TEX1;   
    t->Setup[I810_TEXREG_MI1] = (MI1_MAP_0 | textureFormat | log_pitch); 
@@ -138,7 +138,9 @@ static void i810SetTexImages( i810ContextPtr imesa,
 				MLL_UPDATE_MIN_MIP |
 				((numLevels - 1) << MLL_MIN_MIP_SHIFT));
 
-   i810UploadTexImages( imesa, t );
+   LOCK_HARDWARE( imesa );
+   i810UploadTexImagesLocked( imesa, t );
+   UNLOCK_HARDWARE( imesa );
 }
 
 /* ================================================================
@@ -701,10 +703,10 @@ static void i810UpdateTexUnit( GLcontext *ctx, GLuint unit )
 
       /* Upload teximages (not pipelined)
        */
-      if (t->dirty_images) {
+      if (t->base.dirty_images[0]) {
 	 I810_FIREVERTICES(imesa);
 	 i810SetTexImages( imesa, tObj );
-	 if (!t->MemBlock) {
+	 if (!t->base.memBlock) {
 	    FALLBACK( imesa, I810_FALLBACK_TEXTURE, GL_TRUE );
 	    return;
 	 }
@@ -721,7 +723,10 @@ static void i810UpdateTexUnit( GLcontext *ctx, GLuint unit )
       if (imesa->CurrentTexObj[unit] != t) {
 	 I810_STATECHANGE(imesa, (I810_UPLOAD_TEX0<<unit));
 	 imesa->CurrentTexObj[unit] = t;
-	 i810UpdateTexLRU( imesa, t ); /* done too often */
+	 t->base.bound |= (1U << unit);
+	 
+	 driUpdateTextureLRU( (driTextureObject *) t ); /* XXX: should be locked */
+
       }
       
       /* Update texture environment if texture object image format or 
