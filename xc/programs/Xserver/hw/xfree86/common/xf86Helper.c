@@ -2523,9 +2523,11 @@ xf86ConfigActivePciEntity(ScrnInfoPtr pScrn, int entityIndex,
 	xfree(pEnt);
 	return FALSE;
     }
-    xf86AddEntityToScreen(pScrn,entityIndex);
     if (xf86IsEntitySharable(entityIndex)) {
-	xf86SetEntityShared(entityIndex);
+        xf86SetEntityShared(entityIndex);
+    }
+    xf86AddEntityToScreen(pScrn,entityIndex);
+    if (xf86IsEntityShared(entityIndex)) {
 	return TRUE;
     }
     
