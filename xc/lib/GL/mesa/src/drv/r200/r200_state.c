@@ -1613,7 +1613,7 @@ static void r200Enable( GLcontext *ctx, GLenum cap, GLboolean state )
    GLuint p, flag;
 
    if ( R200_DEBUG & DEBUG_STATE )
-      fprintf( stderr, __FUNCTION__"( %s = %s )\n",
+      fprintf( stderr, "%s( %s = %s )\n", __FUNCTION__,
 	       _mesa_lookup_enum_by_nr( cap ),
 	       state ? "GL_TRUE" : "GL_FALSE" );
 

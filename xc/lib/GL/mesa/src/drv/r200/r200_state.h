@@ -57,8 +57,8 @@ extern void r200PrintDirty( r200ContextPtr rmesa,
 
 extern void r200Fallback( GLcontext *ctx, GLuint bit, GLboolean mode );
 #define FALLBACK( rmesa, bit, mode ) do {				\
-   if ( 0 ) fprintf( stderr, "FALLBACK in "__FUNCTION__": #%d=%d\n",	\
-		     bit, mode );					\
+   if ( 0 ) fprintf( stderr, "FALLBACK in %s: #%d=%d\n",		\
+		     __FUNCTION__, bit, mode );				\
    r200Fallback( rmesa->glCtx, bit, mode );				\
 } while (0)
 

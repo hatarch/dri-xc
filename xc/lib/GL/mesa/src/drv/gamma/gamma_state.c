@@ -847,6 +847,7 @@ static void gammaDDColorMask( GLcontext *ctx, GLboolean r, GLboolean g,
  * sense to break them out of the core texture state update routines.
  */
 
+#if ENABLELIGHTING
 static void gammaDDLightfv(GLcontext *ctx, GLenum light, GLenum pname, 
 				const GLfloat *params, GLint nParams)
 {
@@ -971,6 +972,7 @@ static void gammaDDLightModelfv( GLcontext *ctx, GLenum pname,
 	break;
     }
 }
+#endif
 
 static void gammaDDShadeModel( GLcontext *ctx, GLenum mode )
 {
@@ -1039,7 +1041,7 @@ static void gammaDDLogicalOpcode( GLcontext *ctx, GLenum opcode )
    gmesa->dirty |= GAMMA_UPLOAD_LOGICOP;
 }
 
-static GLboolean gammaDDSetDrawBuffer( GLcontext *ctx, GLenum mode )
+static void gammaDDSetDrawBuffer( GLcontext *ctx, GLenum mode )
 {
    gammaContextPtr gmesa = GAMMA_CONTEXT(ctx);
 
@@ -1053,8 +1055,6 @@ static GLboolean gammaDDSetDrawBuffer( GLcontext *ctx, GLenum mode )
       gmesa->drawOffset = gmesa->readOffset = gmesa->driScreen->fbHeight * gmesa->driScreen->fbWidth * gmesa->gammaScreen->cpp; 
       break;
    }
-
-   return GL_TRUE;
 }
 
 /* =============================================================
@@ -1123,6 +1123,7 @@ void gammaUpdateViewportOffset( GLcontext *ctx )
    gmesa->new_state |= GAMMA_NEW_CLIP;
 }
 
+#if 0
 /* 
  * Matrix 
  */
@@ -1217,6 +1218,7 @@ static void gammaLoadHWMatrix(GLcontext *ctx)
 
     gmesa->dirty |= GAMMA_UPLOAD_TRANSFORM;
 }
+#endif
 
 /* =============================================================
  * State enable/disable

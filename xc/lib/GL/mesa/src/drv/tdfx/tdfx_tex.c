@@ -565,12 +565,12 @@ tdfxDDTexturePalette(GLcontext * ctx, struct gl_texture_object *tObj)
 /**** NEW TEXTURE IMAGE FUNCTIONS                                  ****/
 /**********************************************************************/
 
+#if 000
 static FxBool TexusFatalError = FXFALSE;
 static FxBool TexusError = FXFALSE;
 
 #define TX_DITHER_NONE                                  0x00000000
 
-#if 000
 static void
 fxTexusError(const char *string, FxBool fatal)
 {
