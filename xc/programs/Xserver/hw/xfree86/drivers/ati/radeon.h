@@ -387,6 +387,7 @@ typedef struct {
     unsigned long     agpOffset;
     unsigned char     *AGP;             /* Map */
     int               agpMode;
+    int               agpFastWrite;
 
     CARD32            pciCommand;
 

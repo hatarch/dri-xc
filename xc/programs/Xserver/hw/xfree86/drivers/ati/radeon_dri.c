@@ -526,6 +526,11 @@ static Bool RADEONDRIAgpInit(RADEONInfoPtr info, ScreenPtr pScreen)
     case 1: default: mode |= RADEON_AGP_1X_MODE;
     }
 
+    if (info->agpFastWrite)
+    {
+        mode |= RADEON_AGP_FW_MODE;
+    }
+    
     xf86DrvMsg(pScreen->myNum, X_INFO,
 	       "[agp] Mode 0x%08lx [AGP 0x%04x/0x%04x; Card 0x%04x/0x%04x]\n",
 	       mode, vendor, device,
