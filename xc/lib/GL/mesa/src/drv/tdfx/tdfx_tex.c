@@ -761,8 +761,8 @@ tdfxDDTexImage2D(GLcontext *ctx, GLenum target, GLint level,
 
     /* Determine the appropriate GL internal texel format and Glide format
      */
-    texImage->TexFormat = tdfxTexGetFormat(texImage->TexFormat->IntFormat, allow32bpt,
-                                           &gldformat);
+    texImage->TexFormat = tdfxTexGetFormat(texImage->TexFormat->BaseFormat,
+                                           allow32bpt, &gldformat);
 #if 0
     texImage->Type = 0; /* indicates a driver-specific format */
 #endif
@@ -783,7 +783,7 @@ tdfxDDTexImage2D(GLcontext *ctx, GLenum target, GLint level,
 
     if (texImage->IsCompressed) {
         texSize = tdfxDDCompressedImageSize(ctx,
-                                            texImage->TexFormat->IntFormat,
+                                            texImage->TexFormat->BaseFormat,
                                             2,
                                             texImage->Width,
                                             texImage->Height,
@@ -811,7 +811,7 @@ tdfxDDTexImage2D(GLcontext *ctx, GLenum target, GLint level,
         dstHeight == height) {
        /* Common case: no image transfer ops and no image rescaling */
         GLboolean b;
-        b = _mesa_convert_texsubimage2d(texImage->TexFormat->IntFormat,
+        b = _mesa_convert_texsubimage2d(texImage->TexFormat->BaseFormat,
                                         0, 0, /* xoffset, yoffset */
                                         width, height,
                                         width, /* dst image width (stride) */
@@ -834,14 +834,14 @@ tdfxDDTexImage2D(GLcontext *ctx, GLenum target, GLint level,
         /* Apply pixel transfer ops and convert image format to something
          * simple (format = simpleFormat, type = CHAN_TYPE).
          */
-        _mesa_transfer_teximage(ctx, 2, /* dimensions */
-                                /*simpleFormat,*/ /* dest format */
+        _mesa_transfer_teximage(ctx, 2,			/* dimensions */
+                                simpleFormat,		/* base int format */
                                 texImage->TexFormat,
-                                tempImage,  /* dest addr */
-                                width, height, 1,  /* src size */
-                                0, 0, 0, /* dst offsets */
-                                width * comps, /* dstRowStride */
-                                0, /* dstImageStride */
+                                tempImage,		/* dest addr */
+                                width, height, 1,	/* src size */
+                                0, 0, 0,		/* dst offsets */
+                                width * comps,		/* dstRowStride */
+                                0, 			/* dstImageStride */
                                 format, type, pixels, packing /* src info */);
 
         if (dstWidth != width || dstHeight != height) {
@@ -858,7 +858,7 @@ tdfxDDTexImage2D(GLcontext *ctx, GLenum target, GLint level,
                                   width, height, dstWidth, dstHeight,
                                   tempImage, rescaledImage);
 
-            b = _mesa_convert_texsubimage2d(texImage->TexFormat->IntFormat,
+            b = _mesa_convert_texsubimage2d(texImage->TexFormat->BaseFormat,
                                             0, 0, /* xoffset, yoffset */
                                             dstWidth, dstHeight,
                                             dstWidth,   /* destImageWidth */
@@ -872,7 +872,7 @@ tdfxDDTexImage2D(GLcontext *ctx, GLenum target, GLint level,
         else {
             /* rescale not needed */
             GLboolean b;
-            b = _mesa_convert_texsubimage2d(texImage->TexFormat->IntFormat,
+            b = _mesa_convert_texsubimage2d(texImage->TexFormat->BaseFormat,
                                             0, 0, /* xoffset, yoffset */
                                             dstWidth, dstHeight,
                                             dstWidth,   /* destImageWidth */
@@ -917,7 +917,7 @@ tdfxDDTexSubImage2D(GLcontext *ctx, GLenum target, GLint level,
     /*
     printf("TexSubImage id=%d lvl=%d int=0x%x format=0x%x type=0x%x  x=%d y=%d w=%d h=%d fullW=%d fullH=%d\n",
            texObj->Name, level,
-           texImage->IntFormat, format, type, xoffset, yoffset, width, height,
+           texImage->BaseFormat, format, type, xoffset, yoffset, width, height,
            texImage->Width, texImage->Height);
     */
 
@@ -934,7 +934,7 @@ tdfxDDTexSubImage2D(GLcontext *ctx, GLenum target, GLint level,
         texImage->Height == mml->height) {
         /* Common case: no pixel transfer ops or image rescale */
         GLboolean b;
-        b = _mesa_convert_texsubimage2d(texImage->TexFormat->IntFormat,
+        b = _mesa_convert_texsubimage2d(texImage->TexFormat->BaseFormat,
                                         xoffset, yoffset,
                                         width, height,
                                         mml->width,
@@ -948,7 +948,7 @@ tdfxDDTexSubImage2D(GLcontext *ctx, GLenum target, GLint level,
          * a simpler format now.
          */
 
-        GLenum simpleFormat = _mesa_base_tex_format(ctx, texImage->TexFormat->IntFormat);
+        GLenum simpleFormat = _mesa_base_tex_format(ctx, texImage->TexFormat->BaseFormat);
         GLint comps = _mesa_components_in_format(simpleFormat);
         GLubyte *tempImage;
 
@@ -957,14 +957,14 @@ tdfxDDTexSubImage2D(GLcontext *ctx, GLenum target, GLint level,
         /* Apply pixel transfer ops and convert image format to something
          * simple (format = simpleFormat, type = CHAN_TYPE).
          */
-        _mesa_transfer_teximage(ctx, 2,	/* dimensions */
-                                /*simpleFormat,*/	/* dest format */
+        _mesa_transfer_teximage(ctx, 2,			/* dimensions */
+                                simpleFormat,		/* base int format */
                                 texImage->TexFormat,
-                                tempImage,	/* dest addr */
+                                tempImage,		/* dest addr */
                                 width, height, 1,	/* src size */
-                                0, 0, 0,	/* dst offsets */
-                                width * comps,	/* dstRowStride */
-                                0,	/* dstImageStride */
+                                0, 0, 0,		/* dst offsets */
+                                width * comps,		/* dstRowStride */
+                                0,			/* dstImageStride */
                                 format, type, pixels, packing /* src info */ );
 
         if (texImage->Width != mml->width || texImage->Height != mml->height) {
@@ -981,7 +981,7 @@ tdfxDDTexSubImage2D(GLcontext *ctx, GLenum target, GLint level,
             _mesa_rescale_teximage2d(texImage->TexFormat,
                                      width, height, newWidth, newHeight,
                                      tempImage, rescaledImage);
-            b = _mesa_convert_texsubimage2d(texImage->TexFormat->IntFormat,
+            b = _mesa_convert_texsubimage2d(texImage->TexFormat->BaseFormat,
                                             xoffset * wScale, yoffset * hScale,
                                             newWidth, newHeight,
                                             mml->width,   /* destImageWidth */
@@ -994,7 +994,7 @@ tdfxDDTexSubImage2D(GLcontext *ctx, GLenum target, GLint level,
         }
         else {
             GLboolean b;
-            b = _mesa_convert_texsubimage2d(texImage->TexFormat->IntFormat,
+            b = _mesa_convert_texsubimage2d(texImage->TexFormat->BaseFormat,
                                             xoffset, yoffset,
                                             width, height,
                                             mml->width,
