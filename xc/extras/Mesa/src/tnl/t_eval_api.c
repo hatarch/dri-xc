@@ -103,9 +103,10 @@ _tnl_exec_EvalMesh1( GLenum mode, GLint i1, GLint i2 )
       struct immediate *im = TNL_CURRENT_IM(ctx);
 
       if (compiling) {
+	 struct immediate *IM = _tnl_alloc_immediate( ctx );
 	 FLUSH_VERTICES( ctx, 0 );
-	 SET_IMMEDIATE( ctx, _tnl_alloc_immediate( ctx ) );
-	 TNL_CURRENT_IM(ctx)->ref_count++;	 
+	 SET_IMMEDIATE( ctx, IM );
+	 IM->ref_count++;	 
 	 ctx->CompileFlag = GL_FALSE;
       }
 
@@ -161,9 +162,10 @@ _tnl_exec_EvalMesh2( GLenum mode, GLint i1, GLint i2, GLint j1, GLint j2 )
       struct immediate *im = TNL_CURRENT_IM(ctx);
 
       if (compiling) {
+	 struct immediate *IM =  _tnl_alloc_immediate( ctx );
 	 FLUSH_VERTICES( ctx, 0 );
-	 SET_IMMEDIATE( ctx, _tnl_alloc_immediate( ctx ) );
-	 TNL_CURRENT_IM(ctx)->ref_count++;	 
+	 SET_IMMEDIATE( ctx, IM );
+	 IM->ref_count++;	 
 	 ctx->CompileFlag = GL_FALSE;
       }
 
