@@ -99,7 +99,7 @@ GLXContext CreateContext(Display *dpy, XVisualInfo *vis,
     __GLXdisplayPrivate *priv;
 #endif
 
-    if (!dpy || !vis)
+    if (!dpy )
        return NULL;
 
     opcode = __glXSetupForCommand(dpy);
@@ -170,6 +170,8 @@ GLXContext CreateContext(Display *dpy, XVisualInfo *vis,
 
 
     if (None == contextID) {
+       if (!vis)
+          return NULL;
 #ifdef GLX_DIRECT_RENDERING
 	/*
 	** Create the direct rendering context, if requested and
