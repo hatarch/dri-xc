@@ -651,7 +651,10 @@ static void transition_to_hwtnl( GLcontext *ctx )
       _tnl_need_projected_coords( ctx, GL_FALSE );
    }
 
+   radeonUpdateMaterial( ctx );
+
    tnl->Driver.NotifyMaterialChange = radeonUpdateMaterial;
+
 
    if (rmesa->dma.indexed_verts.buf) 
       RELEASE_ELT_VERTS();
