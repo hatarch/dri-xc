@@ -29,7 +29,7 @@ DRIVER += common r128
 DRIVER += common radeon
 #endif
 #if GlxBuiltInFfb
-DRIVER += ffb
+DRIVER += common ffb
 #endif
 #if GlxBuiltInSIS
 DRIVER += sis
@@ -66,6 +66,7 @@ SUBDIRS += tdfx
 
 #elif defined(SparcArchitecture)
 
+SUBDIRS += common
 SUBDIRS += ffb
 
 #else
