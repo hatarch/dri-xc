@@ -279,22 +279,6 @@ void r128UploadTexImages( r128ContextPtr rmesa, r128TexObjPtr t )
             t->setup.tex_offset[j] = t->bufAddr + t->image[i].offset;
          }
       }
-
-      /* Force loading the new state into the hardware */
-      switch ( t->base.bound ) {
-      case 0:
-	 rmesa->dirty |= R128_UPLOAD_CONTEXT | R128_UPLOAD_TEX0;
-	 break;
-
-      case 1:
-	 rmesa->dirty |= R128_UPLOAD_CONTEXT | R128_UPLOAD_TEX1;
-	 break;
-
-      default:
-	 fprintf(stderr, "invalid texture unit %d!!\n", t->base.bound);
-	 UNLOCK_HARDWARE( rmesa );
-	 return;
-      }
    }
 
    /* Let the world know we've used this memory recently.
@@ -316,6 +300,4 @@ void r128UploadTexImages( r128ContextPtr rmesa, r128TexObjPtr t )
       rmesa->dirty |= R128_UPLOAD_CONTEXT;
       t->base.dirty_images[0] = 0;
    }
-
-   UNLOCK_HARDWARE( rmesa );
 }
