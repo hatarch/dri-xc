@@ -28,9 +28,8 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 /*
  * Authors:
  *   Kevin E. Martin <kevin@precisioninsight.com>
+ *   Brian Paul <brian@precisioninsight.com>
  *
- * $PI$
- * xc/lib/GL/dri/dri_glx.h
  */
 
 #ifndef _DRI_GLX_H_
