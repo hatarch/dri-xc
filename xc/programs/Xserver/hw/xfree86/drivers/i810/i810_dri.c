@@ -68,14 +68,15 @@ Bool I810InitDma(ScrnInfoPtr pScrn)
 {
    I810Ptr pI810 = I810PTR(pScrn);
    I810RingBuffer *ring = &(pI810->LpRing);
+   I810DRIPtr pI810DRI = (I810DRIPtr) pI810->pDRIInfo->devPrivate;
    drmI810Init info;
    Bool ret_val;
    
    info.start = ring->mem.Start;
    info.end = ring->mem.End; 
    info.size = ring->mem.Size;
-   info.ring_map_idx = 6; 
-   info.buffer_map_idx = 5; 
+   info.mmio_offset = (unsigned int)pI810DRI->regs;
+   info.buffers_offset = (unsigned int)pI810->buffer_map;
    info.sarea_off = sizeof(XF86DRISAREARec);
 
    info.front_offset = 0;
@@ -202,7 +203,6 @@ static unsigned int mylog2(unsigned int n)
    while (n>1) n >>= 1, log2++;
    return log2;
 }
-
 
 Bool I810DRIScreenInit(ScreenPtr pScreen)
 {
