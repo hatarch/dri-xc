@@ -2,27 +2,29 @@
 /*
  * Mesa 3-D graphics library
  * Version:  3.4
- * 
+ *
  * Copyright (C) 1999-2000  Brian Paul   All Rights Reserved.
- * 
+ *
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
  * to deal in the Software without restriction, including without limitation
  * the rights to use, copy, modify, merge, publish, distribute, sublicense,
  * and/or sell copies of the Software, and to permit persons to whom the
  * Software is furnished to do so, subject to the following conditions:
- * 
+ *
  * The above copyright notice and this permission notice shall be included
  * in all copies or substantial portions of the Software.
- * 
+ *
  * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
  * OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
  * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
  * BRIAN PAUL BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN
  * AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
  * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ *
+ * Author:
+ *    Gareth Hughes <gareth@valinux.com>
  */
-
 
 #ifdef PC_HEADER
 #include "all.h"
@@ -31,10 +33,622 @@
 #include "context.h"
 #include "image.h"
 #include "mem.h"
+#include "texformat.h"
 #include "texutil.h"
 #include "types.h"
 #endif
 
+#define DBG 0
+
+
+struct gl_texture_convert {
+   GLint dstWidth, dstHeight;
+   GLvoid *dstImage;
+
+   GLint srcWidth, srcHeight;
+   GLenum srcFormat, srcType;
+   const GLvoid *srcImage;
+
+   GLint x, y, width, height;
+
+   const struct gl_pixelstore_attrib *packing;
+
+   GLint wScale;
+   GLint hScale;
+
+   GLint index;
+};
+
+typedef GLboolean (*convert_func)( struct gl_texture_convert *convert );
+
+#define CONVERT_PACKING_BIT	0x1
+
+
+
+/* ================================================================
+ * RGBA8888 textures:
+ */
+
+#define DST_TYPE		GLuint
+#define DST_TEXEL_BYTES		4
+#define DST_DWORD_SHIFT		0
+
+#define CONVERT_TEXEL( src )						\
+		PACK_COLOR_8888( src[0], src[1], src[2], src[4] )
+
+#define CONVERT_DIRECT
+
+#define SRC_TEXEL_BYTES		4
+
+#define TAG(x) x##_rgba8888_direct
+#define PRESERVE_DST_TYPE
+#include "texutil_tmp.h"
+
+
+#define CONVERT_TEXEL( src )						\
+		PACK_COLOR_8888( src[0], src[1], src[2], 0xff )
+
+#define CONVERT_TEXEL_DWORD( src )	CONVERT_TEXEL( src )
+
+#define SRC_TEXEL_BYTES		3
+
+#define TAG(x) x##_rgb888_to_rgba8888
+#include "texutil_tmp.h"
+
+
+static GLboolean
+convert_teximage_rgba8888( struct gl_texture_convert *convert )
+{
+   convert_func *tab;
+   GLint index = convert->index;
+
+   if ( convert->srcFormat == GL_RGBA &&
+	( convert->srcType == GL_UNSIGNED_BYTE ||
+	  convert->srcType == GL_UNSIGNED_INT_8_8_8_8 ) )
+   {
+      tab = convert_teximage_tab_rgba8888_direct;
+   }
+   else if ( convert->srcFormat == GL_RGB &&
+	     convert->srcType == GL_UNSIGNED_BYTE )
+   {
+      tab = convert_teximage_tab_rgb888_to_rgba8888;
+   }
+   else
+   {
+      /* Can't handle this source format/type combination */
+      return GL_FALSE;
+   }
+
+   return tab[index]( convert );
+}
+
+
+
+/* ================================================================
+ * ARGB8888 textures:
+ */
+
+#define DST_TYPE		GLuint
+#define DST_TEXEL_BYTES		4
+#define DST_DWORD_SHIFT		0
+
+#define CONVERT_TEXEL( src )						\
+		PACK_COLOR_8888( src[3], src[0], src[1], src[2] )
+
+#define CONVERT_DIRECT
+
+#define SRC_TEXEL_BYTES		4
+
+#define TAG(x) x##_argb8888_direct
+#define PRESERVE_DST_TYPE
+#include "texutil_tmp.h"
+
+
+#define CONVERT_TEXEL( src )						\
+		PACK_COLOR_8888( src[3], src[0], src[1], src[2] )
+
+#define CONVERT_TEXEL_DWORD( src )	CONVERT_TEXEL( src )
+
+#define SRC_TEXEL_BYTES		4
+
+#define TAG(x) x##_rgba8888_to_argb8888
+#define PRESERVE_DST_TYPE
+#include "texutil_tmp.h"
+
+
+#define CONVERT_TEXEL( src )						\
+		PACK_COLOR_8888( 0xff, src[0], src[1], src[2] )
+
+#define CONVERT_TEXEL_DWORD( src )	CONVERT_TEXEL( src )
+
+#define SRC_TEXEL_BYTES		3
+
+#define TAG(x) x##_rgb888_to_argb8888
+#include "texutil_tmp.h"
+
+
+static GLboolean
+convert_teximage_argb8888( struct gl_texture_convert *convert )
+{
+   convert_func *tab;
+   GLint index = convert->index;
+
+   if ( convert->srcFormat == GL_BGRA &&
+	convert->srcType == GL_UNSIGNED_INT_8_8_8_8_REV )
+   {
+      tab = convert_teximage_tab_argb8888_direct;
+   }
+   else if ( convert->srcFormat == GL_RGBA &&
+	     convert->srcType == GL_UNSIGNED_BYTE )
+   {
+      tab = convert_teximage_tab_rgba8888_to_argb8888;
+   }
+   else if ( convert->srcFormat == GL_RGB &&
+	     convert->srcType == GL_UNSIGNED_BYTE )
+   {
+      tab = convert_teximage_tab_rgb888_to_argb8888;
+   }
+   else
+   {
+      /* Can't handle this source format/type combination */
+      return GL_FALSE;
+   }
+
+   return tab[index]( convert );
+}
+
+
+
+/* ================================================================
+ * RGB888 textures:
+ */
+
+static GLboolean
+convert_teximage_rgb888( struct gl_texture_convert *convert )
+{
+   /* This is a placeholder for now...
+    */
+   return GL_FALSE;
+}
+
+
+
+/* ================================================================
+ * RGB565 textures:
+ */
+
+#define DST_TYPE		GLushort
+#define DST_TEXEL_BYTES		2
+#define DST_DWORD_SHIFT		1
+
+#define CONVERT_TEXEL( src )						\
+		PACK_COLOR_565( src[0], src[1], src[2] )
+
+#define CONVERT_DIRECT
+
+#define SRC_TEXEL_BYTES		2
+
+#define TAG(x) x##_rgb565_direct
+#define PRESERVE_DST_TYPE
+#include "texutil_tmp.h"
+
+
+#define CONVERT_TEXEL( src )						\
+		PACK_COLOR_565( src[0], src[1], src[2] )
+
+#define CONVERT_TEXEL_DWORD( src )					\
+		((PACK_COLOR_565( src[0], src[1], src[2] )) |		\
+		 (PACK_COLOR_565( src[3], src[4], src[5] ) << 16))
+
+#define SRC_TEXEL_BYTES		3
+
+#define TAG(x) x##_rgb888_to_rgb565
+#define PRESERVE_DST_TYPE
+#include "texutil_tmp.h"
+
+
+#define CONVERT_TEXEL( src )						\
+		PACK_COLOR_565( src[0], src[1], src[2] )
+
+#define CONVERT_TEXEL_DWORD( src )					\
+		((PACK_COLOR_565( src[0], src[1], src[2] )) |		\
+		 (PACK_COLOR_565( src[4], src[5], src[6] ) << 16))
+
+#define SRC_TEXEL_BYTES		4
+
+#define TAG(x) x##_rgba8888_to_rgb565
+#include "texutil_tmp.h"
+
+
+static GLboolean
+convert_teximage_rgb565( struct gl_texture_convert *convert )
+{
+   convert_func *tab;
+   GLint index = convert->index;
+
+   if ( convert->srcFormat == GL_RGB &&
+	convert->srcType == GL_UNSIGNED_SHORT_5_6_5 )
+   {
+      tab = convert_teximage_tab_rgb565_direct;
+   }
+   else if ( convert->srcFormat == GL_RGB &&
+	     convert->srcType == GL_UNSIGNED_BYTE )
+   {
+      tab = convert_teximage_tab_rgb888_to_rgb565;
+   }
+   else if ( convert->srcFormat == GL_RGBA &&
+	     convert->srcType == GL_UNSIGNED_BYTE )
+   {
+      tab = convert_teximage_tab_rgba8888_to_rgb565;
+   }
+   else
+   {
+      /* Can't handle this source format/type combination */
+      return GL_FALSE;
+   }
+
+   return tab[index]( convert );
+}
+
+
+
+/* ================================================================
+ * ARGB4444 textures:
+ */
+
+#define DST_TYPE		GLushort
+#define DST_TEXEL_BYTES		2
+#define DST_DWORD_SHIFT		1
+
+#define CONVERT_TEXEL( src )						\
+		PACK_COLOR_4444( src[3], src[0], src[1], src[2] )
+
+#define CONVERT_DIRECT
+
+#define SRC_TEXEL_BYTES		2
+
+#define TAG(x) x##_argb4444_direct
+#define PRESERVE_DST_TYPE
+#include "texutil_tmp.h"
+
+
+#define CONVERT_TEXEL( src )						\
+		PACK_COLOR_4444( src[3], src[0], src[1], src[2] )
+
+#define CONVERT_TEXEL_DWORD( src )					\
+		((PACK_COLOR_4444( src[3], src[0], src[1], src[2] )) |	\
+		 (PACK_COLOR_4444( src[7], src[4], src[5], src[6] ) << 16))
+
+#define SRC_TEXEL_BYTES		4
+
+#define TAG(x) x##_rgba8888_to_argb4444
+#include "texutil_tmp.h"
+
+
+static GLboolean
+convert_teximage_argb4444( struct gl_texture_convert *convert )
+{
+   convert_func *tab;
+   GLint index = convert->index;
+
+   if ( convert->srcFormat == GL_BGRA &&
+	convert->srcType == GL_UNSIGNED_SHORT_4_4_4_4_REV )
+   {
+      tab = convert_teximage_tab_argb4444_direct;
+   }
+   else if ( convert->srcFormat == GL_RGBA &&
+	     convert->srcType == GL_UNSIGNED_BYTE )
+   {
+      tab = convert_teximage_tab_rgba8888_to_argb4444;
+   }
+   else
+   {
+      /* Can't handle this source format/type combination */
+      return GL_FALSE;
+   }
+
+   return tab[index]( convert );
+}
+
+
+
+/* ================================================================
+ * ARGB1555 textures:
+ */
+
+#define DST_TYPE		GLushort
+#define DST_TEXEL_BYTES		2
+#define DST_DWORD_SHIFT		1
+
+#define CONVERT_TEXEL( src )						\
+		PACK_COLOR_1555( src[3], src[0], src[1], src[2] )
+
+#define CONVERT_DIRECT
+
+#define SRC_TEXEL_BYTES		2
+
+#define TAG(x) x##_argb1555_direct
+#define PRESERVE_DST_TYPE
+#include "texutil_tmp.h"
+
+
+#define CONVERT_TEXEL( src )						\
+		PACK_COLOR_1555( src[3], src[0], src[1], src[2] )
+
+#define CONVERT_TEXEL_DWORD( src )					\
+		((PACK_COLOR_1555( src[3], src[0], src[1], src[2] )) |	\
+		 (PACK_COLOR_1555( src[7], src[4], src[5], src[6] ) << 16))
+
+#define SRC_TEXEL_BYTES		4
+
+#define TAG(x) x##_rgba8888_to_argb1555
+#include "texutil_tmp.h"
+
+
+static GLboolean
+convert_teximage_argb1555( struct gl_texture_convert *convert )
+{
+   convert_func *tab;
+   GLint index = convert->index;
+
+   if ( convert->srcFormat == GL_BGRA &&
+	convert->srcType == GL_UNSIGNED_SHORT_1_5_5_5_REV )
+   {
+      tab = convert_teximage_tab_argb1555_direct;
+   }
+   else if ( convert->srcFormat == GL_RGBA &&
+	     convert->srcType == GL_UNSIGNED_BYTE )
+   {
+      tab = convert_teximage_tab_rgba8888_to_argb1555;
+   }
+   else
+   {
+      /* Can't handle this source format/type combination */
+      return GL_FALSE;
+   }
+
+   return tab[index]( convert );
+}
+
+
+
+/* ================================================================
+ * AL88 textures:
+ */
+
+#define DST_TYPE		GLushort
+#define DST_TEXEL_BYTES		2
+#define DST_DWORD_SHIFT		1
+
+#define CONVERT_TEXEL( src )						\
+		PACK_COLOR_88( src[0], src[1] )
+
+#define CONVERT_DIRECT
+
+#define SRC_TEXEL_BYTES		2
+
+#define TAG(x) x##_al88_direct
+#define PRESERVE_DST_TYPE
+#include "texutil_tmp.h"
+
+
+#define CONVERT_TEXEL( src )						\
+		PACK_COLOR_88( 0x00, src[0] )
+
+#define CONVERT_TEXEL_DWORD( src )					\
+		((PACK_COLOR_88( 0x00, src[0] )) |			\
+		 (PACK_COLOR_88( 0x00, src[1] ) << 16))
+
+#define SRC_TEXEL_BYTES		1
+
+#define TAG(x) x##_a8_to_al88
+#define PRESERVE_DST_TYPE
+#include "texutil_tmp.h"
+
+
+#define CONVERT_TEXEL( src )						\
+		PACK_COLOR_88( src[0], 0xff )
+
+#define CONVERT_TEXEL_DWORD( src )					\
+		((PACK_COLOR_88( src[0], 0xff )) |			\
+		 (PACK_COLOR_88( src[1], 0xff ) << 16))
+
+#define SRC_TEXEL_BYTES		1
+
+#define TAG(x) x##_l8_to_al88
+#include "texutil_tmp.h"
+
+
+static GLboolean
+convert_teximage_al88( struct gl_texture_convert *convert )
+{
+   convert_func *tab;
+   GLint index = convert->index;
+
+   if ( convert->srcFormat == GL_LUMINANCE_ALPHA &&
+	convert->srcType == GL_UNSIGNED_BYTE )
+   {
+      tab = convert_teximage_tab_al88_direct;
+   }
+   else if ( convert->srcFormat == GL_ALPHA &&
+	     convert->srcType == GL_UNSIGNED_BYTE )
+   {
+      tab = convert_teximage_tab_a8_to_al88;
+   }
+   else if ( convert->srcFormat == GL_LUMINANCE &&
+	     convert->srcType == GL_UNSIGNED_BYTE )
+   {
+      tab = convert_teximage_tab_l8_to_al88;
+   }
+   else
+   {
+      /* Can't handle this source format/type combination */
+      return GL_FALSE;
+   }
+
+   return tab[index]( convert );
+}
+
+
+
+/* ================================================================
+ * RGB332 textures:
+ */
+
+static GLboolean
+convert_teximage_rgb332( struct gl_texture_convert *convert )
+{
+   /* This is a placeholder for now...
+    */
+   return GL_FALSE;
+}
+
+
+
+/* ================================================================
+ * CI8 (and all other single-byte texel) textures:
+ */
+
+#define DST_TYPE		GLubyte
+#define DST_TEXEL_BYTES		1
+#define DST_DWORD_SHIFT		2
+
+#define CONVERT_TEXEL( src )		src[0]
+
+#define CONVERT_DIRECT
+
+#define SRC_TEXEL_BYTES		1
+
+#define TAG(x) x##_ci8_direct
+#include "texutil_tmp.h"
+
+
+static GLboolean
+convert_teximage_ci8( struct gl_texture_convert *convert )
+{
+   convert_func *tab;
+   GLint index = convert->index;
+
+   if ( ( convert->srcFormat == GL_ALPHA ||
+	  convert->srcFormat == GL_LUMINANCE ||
+	  convert->srcFormat == GL_INTENSITY ||
+	  convert->srcFormat == GL_COLOR_INDEX ) &&
+	convert->srcType == GL_UNSIGNED_BYTE )
+   {
+      tab = convert_teximage_tab_ci8_direct;
+   }
+   else
+   {
+      /* Can't handle this source format/type combination */
+      return GL_FALSE;
+   }
+
+   return tab[index]( convert );
+}
+
+
+
+
+static convert_func gl_convert_teximage_tab[] = {
+   convert_teximage_rgba8888,
+   convert_teximage_argb8888,
+   convert_teximage_rgb888,
+   convert_teximage_rgb565,
+   convert_teximage_argb4444,
+   convert_teximage_argb1555,
+   convert_teximage_al88,
+   convert_teximage_rgb332,
+   convert_teximage_ci8,		/* These are all the same... */
+   convert_teximage_ci8,
+   convert_teximage_ci8,
+   convert_teximage_ci8,
+};
+
+
+/* See if we need to care about the pixel store attributes when we're
+ * converting the texture image.
+ */
+static GLboolean
+convert_needs_packing( const struct gl_pixelstore_attrib *packing )
+{
+   if ( packing->Alignment == 1 &&
+	packing->RowLength == 0 &&
+	packing->SkipPixels == 0 &&
+	packing->SkipRows == 0 &&
+	packing->ImageHeight == 0 &&
+	packing->SkipImages == 0 &&
+	packing->SwapBytes == GL_FALSE &&
+	packing->LsbFirst == GL_FALSE ) {
+      return GL_FALSE;
+   } else {
+      return GL_TRUE;
+   }
+}
+
+GLboolean
+_mesa_convert_teximage( GLint dstFormat,
+			GLint dstWidth, GLint dstHeight, GLvoid *dstImage,
+			GLint srcWidth, GLint srcHeight,
+			GLenum srcFormat, GLenum srcType,
+			const GLvoid *srcImage,
+			const struct gl_pixelstore_attrib *packing )
+{
+   const GLint wScale = dstWidth / srcWidth;	/* Must be power of two */
+   const GLint hScale = dstHeight / srcHeight;	/* Must be power of two */
+   struct gl_texture_convert convert;
+
+   ASSERT( dstWidth >= srcWidth );
+   ASSERT( dstHeight >= srcHeight );
+   ASSERT( dstImage );
+   ASSERT( srcImage );
+   ASSERT( packing );
+
+   ASSERT( dstFormat >= MESA_FORMAT_RGBA8888 );
+   ASSERT( dstFormat <= MESA_FORMAT_CI8 );
+
+   /* Make it easier to pass all the parameters around.
+    */
+   convert.dstWidth = dstWidth;
+   convert.dstHeight = dstHeight;
+   convert.dstImage = dstImage;
+
+   convert.srcWidth = srcWidth;
+   convert.srcHeight = srcHeight;
+   convert.srcFormat = srcFormat;
+   convert.srcType = srcType;
+   convert.srcImage = srcImage;
+
+   convert.packing = packing;
+
+   convert.wScale = wScale;
+   convert.hScale = hScale;
+
+   convert.index = 0;
+
+   if ( convert_needs_packing( packing ) )
+      convert.index |= CONVERT_PACKING_BIT;
+
+   if ( wScale != 1 || hScale != 1 )
+      convert.index |= CONVERT_RESCALE_BIT;
+
+   return gl_convert_teximage_tab[dstFormat]( &convert );
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+#if 0
 
 /*
  * Texture utilities which may be useful to device drivers.
@@ -801,7 +1415,7 @@ _mesa_convert_texsubimage(MesaIntTexFormat dstFormat,
    dstYoffset *= hScale;
 
    /* XXX hscale != 1 and wscale != 1 not tested!!!! */
-   
+
    switch (dstFormat) {
       case MESA_I8:
       case MESA_L8:
@@ -1686,3 +2300,5 @@ _mesa_set_teximage_component_sizes(MesaIntTexFormat mesaFormat,
    }
    gl_problem(NULL, "bad format in _mesa_set_teximage_component_sizes");
 }
+
+#endif

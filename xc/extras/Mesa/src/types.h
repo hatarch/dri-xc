@@ -1,4 +1,4 @@
-/* -*- mode: C; tab-width:8; c-basic-offset:8 -*- */
+/* -*- mode: C; tab-width:8; c-basic-offset:3 -*- */
 
 /*
  * Mesa 3-D graphics library
@@ -171,7 +171,21 @@ typedef void (*TextureSampleFunc)( const struct gl_texture_object *tObj,
                                    const GLfloat u[], const GLfloat lambda[],
                                    GLubyte rgba[][4] );
 
+/* Texture format */
+/* GH: This is an interim structure until 3.5 */
+struct gl_texture_format {
+   GLint IntFormat;		/* One of the MESA_FORMAT_* values */
 
+   GLint RedBits;
+   GLint GreenBits;
+   GLint BlueBits;
+   GLint AlphaBits;
+   GLint LuminanceBits;
+   GLint IntensityBits;
+   GLint IndexBits;
+
+   GLint TexelBytes;
+};
 
 /* Texture image record */
 struct gl_texture_image {
@@ -184,8 +198,8 @@ struct gl_texture_image {
    GLubyte GreenBits;		/*   These are initialized by Mesa but   */
    GLubyte BlueBits;		/*   may be reassigned by the device     */
    GLubyte AlphaBits;		/*   driver to indicate the true texture */
-   GLubyte IntensityBits;	/*   color resolution.                   */
-   GLubyte LuminanceBits;
+   GLubyte LuminanceBits;	/*   color resolution.                   */
+   GLubyte IntensityBits;
    GLubyte IndexBits;
    GLuint Border;		/* 0 or 1 */
    GLuint Width;		/* = 2^WidthLog2 + 2*Border */
@@ -202,6 +216,8 @@ struct gl_texture_image {
 
    GLboolean IsCompressed;	/* GL_ARB_texture_compression */
    GLuint CompressedSize;	/* GL_ARB_texture_compression */
+
+   const struct gl_texture_format *TexFormat;
 
    /* For device driver: */
    void *DriverData;		/* Arbitrary device driver data */
