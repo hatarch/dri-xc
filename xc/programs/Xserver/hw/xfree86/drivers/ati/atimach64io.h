@@ -257,14 +257,14 @@ do										\
     }										\
 } while (0)
 
-#else
+#else /* XF86DRI */
 
 #define ATIDRIWaitForIdle(_pATI)
 #define ATIDRILock(_pScrInfo)
 #define ATIDRIUnlock(_pScrInfo)
 #define ATIDRISync(_pScrInfo)
 
-#endif /* ifdef XF86DRI */
+#endif /* XF86DRI */
 
 
 extern void ATIAccessMach64PLLReg FunctionPrototype((ATIPtr, const CARD8,

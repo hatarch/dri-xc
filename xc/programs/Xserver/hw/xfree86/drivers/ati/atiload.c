@@ -123,7 +123,7 @@ const char *ATIdriSymbols[] = {
     NULL
 };
 
-#endif
+#endif /* XF86DRI */
 
 const char *ATIfbSymbols[] =
 {

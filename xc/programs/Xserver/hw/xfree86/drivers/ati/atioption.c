@@ -121,7 +121,7 @@ const OptionInfoRec ATIPublicOptions[] =
         FALSE,
     },
 
-#endif
+#endif /* XF86DRI */
 
     {
         ATI_OPTION_MMIO_CACHE,

@@ -167,6 +167,7 @@ ATIScreenInit
     }
 
 #ifdef XF86DRI
+
     /* Setup DRI after visuals have been established, but before
      * cfbScreenInit is called.  cfbScreenInit will eventually call the
      * driver's InitGLXVisuals call back.
@@ -206,7 +207,8 @@ ATIScreenInit
 	    pATI->directRenderingEnabled = FALSE;
 	}
     }
-#endif
+
+#endif /* XF86DRI */
 
     /* Initialise framebuffer layer */
     switch (pATI->bitsPerPixel)
@@ -307,7 +309,9 @@ ATIScreenInit
 #endif /* AVOID_CPIO */
 
 	/* Memory manager setup */
+
 #ifdef XF86DRI
+
     if (pATI->directRenderingEnabled)
     {
 	ATIDRIServerInfoPtr pATIDRIServer = pATI->pDRIServerInfo;
@@ -334,17 +338,23 @@ ATIScreenInit
 	    pATIDRIServer->textureSize = 0;
 	} else {
 	    int l, maxPixcache;
-#ifdef XvExtension
+
+#       ifdef XvExtension
+
 	    int xvBytes;
 
 	    /* Try for enough pixmap cache for DVD and a full viewport
 	     */
 	    xvBytes = 720*480*cpp; /* enough for single-buffered DVD */
 	    maxPixcache = xvBytes > bufferSize ? xvBytes : bufferSize;
-#else
+
+#       else /* XvExtension */
+
 	    /* Try for one viewport */
 	    maxPixcache = bufferSize;
-#endif
+
+#       endif /* XvExtension */
+
 	    pATIDRIServer->textureSize = offscreenBytes - maxPixcache;
 
 	    /* If that gives us less than half the offscreen mem available for textures, split 
@@ -469,7 +479,8 @@ ATIScreenInit
 	    }
 	}
     }
-#endif
+
+#endif /* XF86DRI */
 
     /* Setup acceleration */
     /* If direct rendering is not enabled, the framebuffer memory 
@@ -534,6 +545,7 @@ ATIScreenInit
         xf86ShowUnusedOptions(pScreenInfo->scrnIndex, pScreenInfo->options);
 
 #ifdef XF86DRI
+
     /* DRI finalization */
     if (pATI->directRenderingEnabled) {
 	/* Now that mi, cfb, drm and others have done their thing,
@@ -550,7 +562,7 @@ ATIScreenInit
 		   "Direct rendering disabled\n");
     }
 
-#endif
+#endif /* XF86DRI */
 
     return TRUE;
 }
@@ -572,13 +584,15 @@ ATICloseScreen
     Bool        Closed      = TRUE;
 
 #ifdef XF86DRI
+
     /* Disable direct rendering */
     if (pATI->directRenderingEnabled)
     {
 	ATIDRICloseScreen(pScreen);
 	pATI->directRenderingEnabled = FALSE;
     }
-#endif
+
+#endif /* XF86DRI */
 
     if (pATI->pXAAInfo)
     {

@@ -68,17 +68,19 @@ ATIInitializeAcceleration
 #endif /* AVOID_CPIO */
 
 #ifdef XF86DRI
-    /* If DRI is enabled, we've already set up the FB manager in ATIScreenInit */
-    if (!pATI->directRenderingEnabled) {
-#else
-    {
-#endif 
-        maxPixelArea = maxScanlines * pScreenInfo->displayWidth;
-        PixelArea = pScreenInfo->videoRam * 1024 * 8 / pATI->bitsPerPixel;
-        if (PixelArea > maxPixelArea)
-            PixelArea = maxPixelArea;
-        xf86InitFBManagerArea(pScreen, PixelArea, 2);
-    }
+
+        /* If DRI is enabled, we've already set up the FB manager in ATIScreenInit */
+        if (!pATI->directRenderingEnabled)
+
+#endif /* XF86DRI */
+
+        {
+            maxPixelArea = maxScanlines * pScreenInfo->displayWidth;
+            PixelArea = pScreenInfo->videoRam * 1024 * 8 / pATI->bitsPerPixel;
+            if (PixelArea > maxPixelArea)
+                PixelArea = maxPixelArea;
+            xf86InitFBManagerArea(pScreen, PixelArea, 2);
+        }
 
     if (!pATI->OptionAccel || XAAInit(pScreen, pATI->pXAAInfo))
         return TRUE;

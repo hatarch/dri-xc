@@ -250,21 +250,25 @@ ATISwitchMode
         pScreenInfo->currentMode = pMode;
 
 #ifdef XF86DRI
+
         if (pATI->directRenderingEnabled) 
         {
             DRILock(pScreenInfo->pScreen,0);
 	    ATIDRIWaitForIdle(pATI);
         }
-#endif
+
+#endif /* XF86DRI */
 
         ATIModeSet(pScreenInfo, pATI, &pATI->NewHW);
 
 #ifdef XF86DRI
+
         if (pATI->directRenderingEnabled) 
         {
             DRIUnlock(pScreenInfo->pScreen);
         }
-#endif
+
+#endif /* XF86DRI */
 
     }
 
@@ -298,12 +302,16 @@ ATIEnterVT
     /* The rest of this isn't needed for shadowfb */
     if (pATI->OptionShadowFB)
     {
+
 #ifdef XF86DRI
+
         if (pATI->directRenderingEnabled) 
         {
             DRIUnlock(pScreen);
         }
-#endif
+
+#endif /* XF86DRI */
+
         return TRUE;
     }
 
@@ -331,11 +339,13 @@ ATIEnterVT
     }
 
 #ifdef XF86DRI
+
     if (pATI->directRenderingEnabled) 
     {
         DRIUnlock(pScreen);
     }
-#endif
+
+#endif /* XF86DRI */
 
     return Entered;
 }
@@ -358,12 +368,14 @@ ATILeaveVT
     ATIPtr      pATI        = ATIPTR(pScreenInfo);
 
 #ifdef XF86DRI
+
     if (pATI->directRenderingEnabled) 
     {
         DRILock(pScreen,0);
         ATIDRIWaitForIdle(pATI);
     }
-#endif
+
+#endif /* XF86DRI */
 
     ATILeaveGraphics(pScreenInfo, ATIPTR(pScreenInfo));
 }

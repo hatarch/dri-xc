@@ -46,7 +46,7 @@ extern const char *ATIint10Symbols[], *ATIddcSymbols[], *ATIvbeSymbols[],
 
                   *ATIdrmSymbols[], *ATIdriSymbols[],
 
-#endif
+#endif /* XF86DRI */
 
                   *ATIfbSymbols[], *ATIshadowfbSymbols[], *ATIxaaSymbols[],
                   *ATIramdacSymbols[];

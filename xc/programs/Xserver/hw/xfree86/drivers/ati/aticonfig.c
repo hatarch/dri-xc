@@ -121,7 +121,7 @@ ATIProcessOptions
 #   define LocalTex    PublicOption[ATI_OPTION_LOCAL_TEXTURES].value.bool
 #   define BufferSize  PublicOption[ATI_OPTION_BUFFER_SIZE].value.num
 
-#endif
+#endif /* XF86DRI */
 
 #   define CacheMMIO    PublicOption[ATI_OPTION_MMIO_CACHE].value.bool
 #   define PanelDisplay PublicOption[ATI_OPTION_PANEL_DISPLAY].value.bool
@@ -214,6 +214,7 @@ ATIProcessOptions
         pATI->OptionPanelDisplay = !CRTScreen;
 
 #ifdef XF86DRI
+
     pATI->OptionIsPCI = IsPCI;
     pATI->OptionAGPMode = AGPMode;
     pATI->OptionAGPSize = AGPSize;
@@ -235,7 +236,8 @@ ATIProcessOptions
 		   "Defaulting to async DMA mode\n");
 	pATI->OptionDMAMode = MACH64_MODE_DMA_ASYNC;
     }
-#endif
+
+#endif /* XF86DRI */
 
     /* Validate and set cursor options */
     pATI->Cursor = ATI_CURSOR_SOFTWARE;

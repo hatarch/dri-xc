@@ -32,17 +32,19 @@
 #include "aticlock.h"
 #include "atiregs.h"
 
+#ifdef XF86DRI
+
 /*
  * DRI support
  */
-#ifdef XF86DRI
 #define _XF86DRI_SERVER_
 #include "atidripriv.h"
 #include "mach64_dri.h"
 #include "sarea.h"
 #include "xf86dri.h"
 #include "dri.h"
-#endif
+
+#endif /* XF86DRI */
 
 #include "xaa.h"
 #include "xf86Cursor.h"
@@ -431,34 +433,37 @@ typedef struct _ATIRec
      */
     CloseScreenProcPtr CloseScreen;
 
-   /*
-    * DRI data.
-    */
 #ifdef XF86DRI
-   int directRenderingEnabled;
-   DRIInfoPtr pDRIInfo;
-   int drmFD;
-   int irq;
-   int numVisualConfigs;
-   __GLXvisualConfig *pVisualConfigs;
-   ATIConfigPrivPtr pVisualConfigsPriv;
-   ATIDRIServerInfoPtr pDRIServerInfo;
-   Bool NeedDRISync;
-   Bool have3DWindows;
 
-   /* offscreen memory management */
-   int               backLines;
-   FBAreaPtr         backArea;
-   int               depthTexLines;
-   FBAreaPtr         depthTexArea;
+    /*
+     * DRI data.
+     */
+    int directRenderingEnabled;
+    DRIInfoPtr pDRIInfo;
+    int drmFD;
+    int irq;
+    int numVisualConfigs;
+    __GLXvisualConfig *pVisualConfigs;
+    ATIConfigPrivPtr pVisualConfigsPriv;
+    ATIDRIServerInfoPtr pDRIServerInfo;
+    Bool NeedDRISync;
+    Bool have3DWindows;
 
-   CARD8 OptionIsPCI;           /* Force PCI mode */
-   CARD8 OptionDMAMode;         /* async, sync, mmio */
-   CARD8 OptionAGPMode;         /* AGP mode */
-   CARD8 OptionAGPSize;         /* AGP size in MB */
-   CARD8 OptionLocalTextures;   /* Use local textures + AGP textures (only valid for AGP) */
-   CARD8 OptionBufferSize;      /* Command/dma buffer size in MB */
-#endif
+    /* offscreen memory management */
+    int               backLines;
+    FBAreaPtr         backArea;
+    int               depthTexLines;
+    FBAreaPtr         depthTexArea;
+
+    CARD8 OptionIsPCI;           /* Force PCI mode */
+    CARD8 OptionDMAMode;         /* async, sync, mmio */
+    CARD8 OptionAGPMode;         /* AGP mode */
+    CARD8 OptionAGPSize;         /* AGP size in MB */
+    CARD8 OptionLocalTextures;   /* Use local textures + AGP textures (only valid for AGP) */
+    CARD8 OptionBufferSize;      /* Command/dma buffer size in MB */
+
+#endif /* XF86DRI */
+
 } ATIRec;
 
 #define ATIPTR(_p) ((ATIPtr)((_p)->driverPrivate))

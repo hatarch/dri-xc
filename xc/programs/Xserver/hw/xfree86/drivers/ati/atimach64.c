@@ -245,14 +245,19 @@ ATIMach64PreInit
          * When possible, max out command FIFO size.
          */
         if (pATI->Chip >= ATI_CHIP_264VT4)
+
 #ifdef XF86DRI
+
 	    /* Changing the FIFO depth seems to interfere with DMA, so use 
 	     * default of 128 entries (0x01)
 	     */
 	    pATIHW->gui_cntl = (inm(GUI_CNTL) & ~CMDFIFO_SIZE_MODE) | 0x01;
-#else
+
+#else /* XF86DRI */
+
             pATIHW->gui_cntl = inm(GUI_CNTL) & ~CMDFIFO_SIZE_MODE;
-#endif
+
+#endif /* XF86DRI */
 
         /* Initialise destination registers */
         pATIHW->dst_off_pitch =
@@ -721,7 +726,7 @@ ATIMach64Set
         pATI->EngineIsBusy = TRUE;      /* Force engine poll */
         ATIMach64WaitForIdle(pATI);
 
-	/* Load FIFO size */
+        /* Load FIFO size */
         if (pATI->Chip >= ATI_CHIP_264VT4)
         {
             outm(GUI_CNTL, pATIHW->gui_cntl);
@@ -922,9 +927,11 @@ ATIMach64SetDPMSMode
     }
 
 #ifdef XF86DRI
+
     /* XAA Sync requires the DRM lock if DRI enabled */
     ATIDRILock(pScreenInfo);
-#endif
+
+#endif /* XF86DRI */
 
     if (pATI->pXAAInfo && pATI->pXAAInfo->NeedToSync)
         (*pATI->pXAAInfo->Sync)(pScreenInfo);
@@ -1018,8 +1025,10 @@ ATIMach64SetDPMSMode
     }
 
 #ifdef XF86DRI
+
     ATIDRIUnlock(pScreenInfo);
-#endif
+
+#endif /* XF86DRI */
 
 }
 
@@ -1068,7 +1077,9 @@ ATIMach64Sync
     ATIPtr pATI = ATIPTR(pScreenInfo);
 
 #ifdef XF86DRI
-    if (pATI->directRenderingEnabled && pATI->NeedDRISync ) {
+
+    if ( pATI->directRenderingEnabled && pATI->NeedDRISync )
+    {
 	ATIHWPtr pATIHW = &pATI->NewHW;
 
 	if (pATI->OptionMMIOCache) {
@@ -1171,9 +1182,12 @@ ATIMach64Sync
 
 	pATI->NeedDRISync = FALSE;
 
-    } else {
-#endif
+    } 
+    else
 
+#endif /* XF86DRI */
+
+    {
 	ATIMach64WaitForIdle(pATI);
 
 	if (pATI->OptionMMIOCache)
@@ -1296,9 +1310,7 @@ ATIMach64Sync
 			   "CLR_CMP_CNTL write cache disabled!\n");
 	    }
 	}
-#ifdef XF86DRI
     }
-#endif
 
     /*
      * For VTB's and later, the first CPU read of the framebuffer will return
@@ -1542,6 +1554,7 @@ ATIMach64SubsequentSolidHorVertLine
     ATIPtr pATI = ATIPTR(pScreenInfo);
 
     ATIDRISync(pScreenInfo);
+
     ATIMach64WaitForFIFO(pATI, 3);
     outf(DST_CNTL, DST_X_DIR | DST_Y_DIR);
     outf(DST_Y_X, SetWord(x, 1) | SetWord(y, 0));
@@ -1584,6 +1597,7 @@ ATIMach64SubsequentSolidBresenhamLine
         dst_cntl |= DST_Y_DIR;
 
     ATIDRISync(pScreenInfo);
+
     ATIMach64WaitForFIFO(pATI, 6);
     outf(DST_CNTL, dst_cntl);
     outf(DST_Y_X, SetWord(x, 1) | SetWord(y, 0));
@@ -1664,6 +1678,7 @@ ATIMach64SubsequentMono8x8PatternFillRect
     ATIPtr pATI = ATIPTR(pScreenInfo);
     
     ATIDRISync(pScreenInfo);
+
     if (pATI->XModifier != 1)
     {
         x *= pATI->XModifier;
@@ -1700,6 +1715,7 @@ ATIMach64SetupForScanlineCPUToScreenColorExpandFill
     ATIPtr pATI = ATIPTR(pScreenInfo);
 
     ATIDRISync(pScreenInfo);
+
     ATIMach64WaitForFIFO(pATI, 3);
     outf(DP_WRITE_MASK, planemask);
     outf(DP_SRC, DP_MONO_SRC_HOST |
@@ -2063,9 +2079,11 @@ ATIMach64LoadCursorImage
     volatile CARD32 *pDst     = pATI->pCursorImage;
 
 #ifdef XF86DRI
+
     /* XAA Sync requires the DRM lock if DRI enabled */
     ATIDRILock(pScreenInfo);
-#endif
+
+#endif /* XF86DRI */
 
     /* Synchronise video memory accesses */
     if (pXAAInfo && pXAAInfo->NeedToSync)
@@ -2210,8 +2228,10 @@ ATIMach64LoadCursorImage
 #endif
 
 #ifdef XF86DRI
+
     ATIDRIUnlock(pScreenInfo);
-#endif
+
+#endif /* XF86DRI */
 
 }
 

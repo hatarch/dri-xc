@@ -85,9 +85,11 @@ ATISetup
 #endif /* AVOID_CPIO */
 
 #ifdef XF86DRI
+
             ATIdrmSymbols,
             ATIdriSymbols,
-#endif
+
+#endif /* XF86DRI */
 
             ATIfbSymbols,
             ATIshadowfbSymbols,
