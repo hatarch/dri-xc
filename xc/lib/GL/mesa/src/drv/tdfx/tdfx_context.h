@@ -913,6 +913,8 @@ struct tdfx_context {
 
    GLint maxPendingSwapBuffers;
 
+   char rendererString[100];
+
    /* stuff added for DRI */
    __DRIscreenPrivate *driScreen;
    __DRIcontextPrivate *driContext;

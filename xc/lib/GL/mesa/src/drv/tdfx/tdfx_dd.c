@@ -43,6 +43,9 @@
 
 #include "enums.h"
 #include "swrast/swrast.h"
+#if defined(USE_X86_ASM)
+#include "X86/common_x86_asm.h"
+#endif
 
 
 #define TDFX_DATE	"20010624"
@@ -65,36 +68,65 @@ static const GLubyte *tdfxDDGetString( GLcontext *ctx, GLenum name )
    switch ( name ) {
    case GL_RENDERER:
    {
-      static char buffer[100];
+      /* The renderer string must be per-context state to handle
+       * multihead correctly.
+       */
+      char *buffer = fxMesa->rendererString;
       char hardware[100];
 
       LOCK_HARDWARE(fxMesa);
       strcpy( hardware, fxMesa->Glide.grGetString(GR_HARDWARE) );
       UNLOCK_HARDWARE(fxMesa);
 
+      strcpy( buffer, "Mesa DRI " );
+      strcat( buffer, TDFX_DATE );
+      strcat( buffer, " " );
+
       if ( strcmp( hardware, "Voodoo3 (tm)" ) == 0 ) {
-	 strcpy( hardware, "Voodoo3" );
+	 strcat( buffer, "Voodoo3" );
       }
       else if ( strcmp( hardware, "Voodoo Banshee (tm)" ) == 0 ) {
-	 strcpy( hardware, "VoodooBanshee" );
+	 strcat( buffer, "VoodooBanshee" );
       }
       else if ( strcmp( hardware, "Voodoo4 (tm)" ) == 0 ) {
-	 strcpy( hardware, "Voodoo4" );
+	 strcat( buffer, "Voodoo4" );
       }
       else if ( strcmp( hardware, "Voodoo5 (tm)" ) == 0 ) {
-	 strcpy( hardware, "Voodoo5" );
+	 strcat( buffer, "Voodoo5" );
       }
       else {
 	 /* unexpected result: replace spaces with hyphens */
 	 int i;
-	 for ( i = 0 ; hardware[i] ; i++ ) {
+	 for ( i = 0 ; hardware[i] && i < 60 ; i++ ) {
 	    if ( hardware[i] == ' ' || hardware[i] == '\t' )
 	       hardware[i] = '-';
 	 }
+         strcat( buffer, hardware );
       }
-      /* now make the GL_RENDERER string */
-      sprintf( buffer, "Mesa DRI %s " TDFX_DATE, hardware );
-      return buffer;
+
+      /* Append any CPU-specific information.
+       */
+#ifdef USE_X86_ASM
+      if ( _mesa_x86_cpu_features ) {
+	 strncat( buffer, " x86", 4 );
+      }
+#endif
+#ifdef USE_MMX_ASM
+      if ( cpu_has_mmx ) {
+	 strncat( buffer, "/MMX", 4 );
+      }
+#endif
+#ifdef USE_3DNOW_ASM
+      if ( cpu_has_3dnow ) {
+	 strncat( buffer, "/3DNow!", 7 );
+      }
+#endif
+#ifdef USE_SSE_ASM
+      if ( cpu_has_xmm ) {
+	 strncat( buffer, "/SSE", 4 );
+      }
+#endif
+      return (const GLubyte *) buffer;
    }
    case GL_VENDOR:
       return "VA Linux Systems, Inc.";

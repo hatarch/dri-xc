@@ -100,7 +100,7 @@ static const GLubyte *mgaDDGetString( GLcontext *ctx, GLenum name )
 	 strncat( buffer, "/3DNow!", 7 );
       }
 #endif
-#ifdef USE_KATMAI_ASM
+#ifdef USE_SSE_ASM
       if ( cpu_has_xmm ) {
 	 strncat( buffer, "/SSE", 4 );
       }
