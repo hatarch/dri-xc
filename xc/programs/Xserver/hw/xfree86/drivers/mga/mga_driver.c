@@ -301,12 +301,16 @@ static const char *drmSymbols[] = {
     "drmAgpRelease",
     "drmAgpUnbind",
     "drmAgpVendorId",
+    "drmCommandNone",
+    "drmCommandRead",
+    "drmCommandWrite",
+    "drmCommandWriteRead",
+    "drmCtlInstHandler",
+    "drmCtlUninstHandler",
     "drmFreeVersion",
+    "drmGetInterruptFromBusID",
+    "drmGetLibVersion",
     "drmGetVersion",
-    "drmMGACleanupDMA",
-    "drmMGAEngineReset",
-    "drmMGAFlushDMA",
-    "drmMGAInitDMA",
     "drmMapBufs",
     "drmMap",
     "drmUnmap",
@@ -3671,8 +3675,13 @@ MGAEnterVT(int scrnIndex, int flags)
     pMga = MGAPTR(pScrn);
 
 #ifdef XF86DRI
-    if (pMga->directRenderingEnabled)
+    if (pMga->directRenderingEnabled) {
+	if (pMga->irq) {
+	    /* Need to make sure interrupts are enabled */
+	    OUTREG(MGAREG_IEN, pMga->reg_ien);
+	}
         DRIUnlock(screenInfo.screens[scrnIndex]);
+    }
 #endif
 
     if (!MGAModeInit(pScrn, pScrn->currentMode))

@@ -33,9 +33,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *   Jeff Hartmann <jhartmann@2d3d.com>
  */
 
-#include <stdio.h>
-#include <math.h>
-
 #include "glheader.h"
 #include "context.h"
 #include "macros.h"

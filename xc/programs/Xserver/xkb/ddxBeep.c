@@ -1,5 +1,4 @@
 /* $Xorg: ddxBeep.c,v 1.3 2000/08/17 19:53:45 cpqbld Exp $ */
-#pragma ident "@(#)ddxBeep.c	1.4	02/10/10 SMI"
 /************************************************************
 Copyright (c) 1993 by Silicon Graphics Computer Systems, Inc.
 
