@@ -226,13 +226,13 @@ void radeonFlushCmdBuf( radeonContextPtr rmesa )
 
    LOCK_HARDWARE( rmesa );
 
-   if (rmesa->state.scissor.enabled) 
-      drmRadeonCmdBuffer( rmesa->dri.fd, 
-			  rmesa->store.cmd_used,
-			  rmesa->store.cmd_buf,
-			  rmesa->state.scissor.numClipRects,
-			  (drmClipRectPtr) rmesa->state.scissor.pClipRects);
-   else
+/*     if (rmesa->state.scissor.enabled)  */
+/*        drmRadeonCmdBuffer( rmesa->dri.fd,  */
+/*  			  rmesa->store.cmd_used, */
+/*  			  rmesa->store.cmd_buf, */
+/*  			  rmesa->state.scissor.numClipRects, */
+/*  			  (drmClipRectPtr) rmesa->state.scissor.pClipRects); */
+/*     else */
       drmRadeonCmdBuffer( rmesa->dri.fd, 
 			  rmesa->store.cmd_used,
 			  rmesa->store.cmd_buf,
