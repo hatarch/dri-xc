@@ -29,7 +29,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * Authors:
- *   Keith Whitwell <keithw@valinux.com>
+ *   Keith Whitwell <keith@tungstengraphics.com>
  *
  */
 
@@ -63,8 +63,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define HAVE_TRI_FANS    1
 #define HAVE_QUADS       0
 #define HAVE_QUAD_STRIPS 0
-#define HAVE_POLYGONS    0
-
+#define HAVE_POLYGONS    1
 #define HAVE_ELTS        1
 
 static const GLuint hw_prim[GL_POLYGON+1] = {
@@ -82,17 +81,19 @@ static const GLuint hw_prim[GL_POLYGON+1] = {
 
 static __inline void radeonDmaPrimitive( radeonContextPtr rmesa, GLenum prim )
 {
-   RADEON_STATECHANGE( rmesa, 0 );
+   RADEON_NEWPRIM( rmesa );
    rmesa->hw_primitive = hw_prim[prim];
 }
 
 static __inline void radeonEltPrimitive( radeonContextPtr rmesa, GLenum prim )
 {
-   RADEON_STATECHANGE( rmesa, 0 );
+   RADEON_NEWPRIM( rmesa );
    rmesa->hw_primitive = hw_prim[prim] | RADEON_CP_VC_CNTL_PRIM_WALK_IND;
 }
 
 
+/* Should work ok with tcl, too:
+ */
 static void VERT_FALLBACK( GLcontext *ctx,
 			   GLuint start,
 			   GLuint count,
@@ -112,7 +113,7 @@ static void ELT_FALLBACK( GLcontext *ctx,
 {
    TNLcontext *tnl = TNL_CONTEXT(ctx);
    tnl->Driver.Render.PrimitiveNotify( ctx, flags & PRIM_MODE_MASK );
-   tnl->Driver.Render.BuildVertices( ctx, 0, tnl->vb.Count, ~0 ); /* argh! */
+   tnl->Driver.Render.BuildVertices( ctx, start, count, ~0 );
    tnl->Driver.Render.PrimTabElts[flags&PRIM_MODE_MASK]( ctx, start, count, flags );
    RADEON_CONTEXT(ctx)->SetupNewInputs = VERT_CLIP;
 }
@@ -122,8 +123,8 @@ static void ELT_FALLBACK( GLcontext *ctx,
 #define ELTS_VARS  GLushort *dest
 #define INIT( prim ) radeonDmaPrimitive( rmesa, prim )
 #define ELT_INIT(prim) radeonEltPrimitive( rmesa, prim )
-#define NEW_PRIMITIVE()  RADEON_STATECHANGE( rmesa, 0 )
-#define NEW_BUFFER()  RADEON_FIREVERTICES( rmesa )
+#define NEW_PRIMITIVE()  RADEON_NEWPRIM( rmesa )
+#define NEW_BUFFER()  radeonRefillCurrentDmaRegion( rmesa )
 #define GET_CURRENT_VB_MAX_ELTS() \
   (((int)rmesa->dma.high - (int)rmesa->dma.low - 20) / 2)
 #define GET_CURRENT_VB_MAX_VERTS() \
@@ -140,7 +141,7 @@ static void ELT_FALLBACK( GLcontext *ctx,
 } while (0)
 
 #define ALLOC_ELTS(nr) do {					\
-   if (rmesa->dma.low == rmesa->dma.last) {		\
+   if (rmesa->dma.low == rmesa->dma.last_prim) {		\
       ALLOC_ELTS_NEW_PRIMITIVE( nr );				\
    } else {							\
       dest = (GLushort *)radeonAllocDmaLow( rmesa, nr * 2,	\
@@ -153,7 +154,8 @@ static void ELT_FALLBACK( GLcontext *ctx,
 #define EMIT_TWO_ELTS(offset, x, y)  *(GLuint *)(dest+offset) = ((y)<<16)|(x);
 #endif
 #define INCR_ELTS( nr ) dest += nr
-#define RELEASE_ELT_VERTS() radeonReleaseRetainedBuffer( rmesa )
+#define RELEASE_ELT_VERTS() \
+  radeonReleaseDmaRegion( rmesa, &rmesa->dma.indexed_verts )
 #define EMIT_VERTS( ctx, j, nr ) \
   radeon_emit_contiguous_verts(ctx, j, (j)+(nr))
 #define EMIT_INDEXED_VERTS( ctx, start, count ) \
@@ -169,39 +171,39 @@ static void ELT_FALLBACK( GLcontext *ctx,
 /**********************************************************************/
 
 
-static GLboolean radeon_run_render( GLcontext *ctx,
-				  struct gl_pipeline_stage *stage )
+static GLboolean do_render( GLcontext *ctx,
+			    struct gl_pipeline_stage *stage )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    TNLcontext *tnl = TNL_CONTEXT(ctx);
    struct vertex_buffer *VB = &tnl->vb;
    GLuint i, length, flags = 0;
-   render_func *tab;
+   render_func *tab = TAG(render_tab_verts);
 
-   if (rmesa->dma.retained && (!VB->Elts || stage->changed_inputs)) 
-      radeonReleaseRetainedBuffer( rmesa );
-
-   if (VB->ClipOrMask ||	     /* No clipping */
-       rmesa->RenderIndex != 0 ||    /* No per-vertex manipulations */
-       ctx->Line.StippleFlag)        /* GH: THIS IS A HACK!!! */
-      return GL_TRUE;		
-
+   if (rmesa->dma.indexed_verts.buf && (!VB->Elts || stage->changed_inputs)) 
+      RELEASE_ELT_VERTS();
+   			
    if (VB->Elts) {
+#if HAVE_ELTS
       tab = TAG(render_tab_elts);
-      if (!rmesa->dma.retained)
+      if (!rmesa->dma.indexed_verts.buf)
 	 if (!TAG(emit_elt_verts)(ctx, 0, VB->Count))
 	    return GL_TRUE;	/* too many vertices */
-   } else {
-      tab = TAG(render_tab_verts);
+#else
+      return GL_TRUE;
+#endif
    }
-
 
    tnl->Driver.Render.Start( ctx );
 
-   for (i = VB->FirstPrimitive ; !(flags & PRIM_LAST) ; i += length)
+   for (i = 0 ; !(flags & PRIM_LAST) ; i += length)
    {
       flags = VB->Primitive[i];
       length = VB->PrimitiveLength[i];
+
+/*        fprintf(stderr, "OLD prim %d %d..%d MAXVERT %d\n", flags & PRIM_MODE_MASK,  */
+/*  	      i, i+length, GET_CURRENT_VB_MAX_VERTS()); */
+
       if (length)
 	 tab[flags & PRIM_MODE_MASK]( ctx, i, i + length, flags );
    }
@@ -211,11 +213,28 @@ static GLboolean radeon_run_render( GLcontext *ctx,
    return GL_FALSE;		/* finished the pipe */
 }
 
+/* Fast, unclipped render.
+ */
+static GLboolean radeon_run_render( GLcontext *ctx,
+				    struct gl_pipeline_stage *stage )
+{
+   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
+   struct vertex_buffer *VB = &tnl->vb;
+
+   if (VB->ClipOrMask ||	     /* No clipping */
+       rmesa->RenderIndex != 0 ||    /* No per-vertex manipulations */
+       ctx->Line.StippleFlag)        /* GH: THIS IS A HACK!!! */
+      return GL_TRUE;		
+
+   return do_render( ctx, stage );
+}
+
 
 static void radeon_check_render( GLcontext *ctx,
 				 struct gl_pipeline_stage *stage )
 {
-   GLuint inputs = VERT_CLIP|VERT_RGBA;
+   GLuint inputs = VERT_OBJ|VERT_CLIP|VERT_RGBA;
 
    if (ctx->RenderMode == GL_RENDER) {
       if (ctx->_TriangleCaps & DD_SEPARATE_SPECULAR)
@@ -256,3 +275,4 @@ const struct gl_pipeline_stage _radeon_render_stage =
    radeon_check_render,		/* check - initially set to alloc data */
    radeon_run_render		/* run */
 };
+

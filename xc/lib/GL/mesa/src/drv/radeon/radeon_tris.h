@@ -29,7 +29,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * Authors:
- *   Keith Whitwell <keithw@valinux.com>
+ *   Keith Whitwell <keith@tungstengraphics.com>
  *
  */
 
@@ -39,5 +39,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "mtypes.h"
 
 extern void radeonInitTriFuncs( GLcontext *ctx );
+extern void radeonChooseRenderState( GLcontext *ctx );
 
 #endif

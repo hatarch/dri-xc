@@ -29,7 +29,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * Authors:
- *   Keith Whitwell <keithw@valinux.com>
+ *   Keith Whitwell <keith@tungstengraphics.com>
  *
  */
 
@@ -134,9 +134,16 @@ static struct {
 #define GET_UBYTE_SPEC_COLOR_STORE() &RADEON_CONTEXT(ctx)->UbyteSecondaryColor
 
 #define HAVE_HW_VIEWPORT    1
+#if 0
+/* Tiny vertices don't seem to work atm - haven't looked into why.
+ */
 #define HAVE_HW_DIVIDE      (IND & ~(RADEON_XYZW_BIT|RADEON_RGBA_BIT))
-#define HAVE_RGBA_COLOR     1
 #define HAVE_TINY_VERTICES  1
+#else
+#define HAVE_HW_DIVIDE      1
+#define HAVE_TINY_VERTICES  0
+#endif
+#define HAVE_RGBA_COLOR     1
 #define HAVE_NOTEX_VERTICES 1
 #define HAVE_TEX0_VERTICES  1
 #define HAVE_TEX1_VERTICES  1
@@ -147,7 +154,7 @@ static struct {
 #define CHECK_HW_DIVIDE    (!(ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE| \
                                                     DD_TRI_UNFILLED)))
 
-
+#define IMPORT_QUALIFIER
 #define IMPORT_FLOAT_COLORS radeon_import_float_colors
 #define IMPORT_FLOAT_SPEC_COLORS radeon_import_float_spec_colors
 
@@ -378,7 +385,7 @@ void radeonCheckTexSizes( GLcontext *ctx )
        * up to the new vertex format.
        */
       if (setup_tab[ind].vertex_format != rmesa->vertex_format) {
-	 RADEON_STATECHANGE(rmesa, 0);
+	 RADEON_NEWPRIM(rmesa);
 	 rmesa->vertex_format = setup_tab[ind].vertex_format;
 	 rmesa->vertex_size = setup_tab[ind].vertex_size;
 	 rmesa->vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
@@ -416,6 +423,9 @@ void radeonChooseVertexState( GLcontext *ctx )
    TNLcontext *tnl = TNL_CONTEXT(ctx);
    GLuint ind = (RADEON_XYZW_BIT | RADEON_RGBA_BIT);
 
+   if (!rmesa->TclFallback || rmesa->Fallback)
+      return;
+
    if (ctx->_TriangleCaps & DD_SEPARATE_SPECULAR)
       ind |= RADEON_SPEC_BIT;
 
@@ -447,10 +457,12 @@ void radeonChooseVertexState( GLcontext *ctx )
 
 
    if (setup_tab[ind].vertex_format != rmesa->vertex_format) {
-      RADEON_STATECHANGE(rmesa, 0);
+      RADEON_NEWPRIM(rmesa);
       rmesa->vertex_format = setup_tab[ind].vertex_format;
       rmesa->vertex_size = setup_tab[ind].vertex_size;
       rmesa->vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
+/*        fprintf(stderr, "ind: %d vertsize %d\n", ind, rmesa->vertex_size); */
+/*        radeonPrintSetupFlags("vfmt", ind); */
    }
 
    {
@@ -472,9 +484,9 @@ void radeonChooseVertexState( GLcontext *ctx )
 			 RADEON_TEX1_W_ROUTING_USE_Q1);
       }
 
-      if ( se_coord_fmt != rmesa->state.hw.vertex.se_coord_fmt ) {
-	 RADEON_STATECHANGE(rmesa, RADEON_UPLOAD_VERTFMT);
-	 rmesa->state.hw.vertex.se_coord_fmt = se_coord_fmt;
+      if ( se_coord_fmt != rmesa->hw.set.cmd[SET_SE_COORDFMT] ) {
+	 RADEON_STATECHANGE( rmesa, set );
+	 rmesa->hw.set.cmd[SET_SE_COORDFMT] = se_coord_fmt;
 	 _tnl_need_projected_coords( ctx, needproj );
       }
    }
@@ -488,31 +500,26 @@ void radeon_emit_contiguous_verts( GLcontext *ctx, GLuint start, GLuint count )
    GLuint vertex_size = rmesa->vertex_size * 4;
    CARD32 *dest = radeonAllocDmaLow( rmesa, (count-start)*vertex_size,
 				     __FUNCTION__ );
-   rmesa->num_verts += count - start;
+   rmesa->dma.num_verts += count - start;
    setup_tab[rmesa->SetupIndex].emit( ctx, start, count, dest, vertex_size );
 }
+
 
 
 void radeon_emit_indexed_verts( GLcontext *ctx, GLuint start, GLuint count )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   GLuint vertex_size = rmesa->vertex_size * 4;
-   GLuint bufsz = (count-start) * vertex_size;
-   CARD32 *dest;
 
-   rmesa->dma.low = (rmesa->dma.low + 63) & ~63; /* alignment */
-   rmesa->dma.last = rmesa->dma.low;
+   radeonAllocDmaRegion( rmesa, 
+			 &rmesa->dma.indexed_verts, 
+			 (count-start) * rmesa->vertex_size * 4, 
+			 64);
 
-   dest = radeonAllocDmaLow( rmesa, bufsz, __FUNCTION__);
-   setup_tab[rmesa->SetupIndex].emit( ctx, start, count, dest, vertex_size );
-
-   rmesa->dma.retained = rmesa->dma.buffer;
-   rmesa->dma.offset = (rmesa->dma.buffer->idx * RADEON_BUFFER_SIZE +
-			rmesa->dma.low - bufsz);
-
-   rmesa->dma.low = (rmesa->dma.low + 0x7) & ~0x7;  /* alignment */
-   rmesa->dma.last = rmesa->dma.low;
+   setup_tab[rmesa->SetupIndex].emit( ctx, start, count, 
+				      rmesa->dma.indexed_verts.start, 
+				      rmesa->vertex_size * 4 );
 }
+
 
 
 void radeonInitVB( GLcontext *ctx )

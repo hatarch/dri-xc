@@ -29,7 +29,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * Authors:
- *   Keith Whitwell <keithw@valinux.com>
+ *   Keith Whitwell <keith@tungstengraphics.com>
  *
  */
 
@@ -51,6 +51,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "radeon_state.h"
 #include "radeon_tex.h"
 #include "radeon_vb.h"
+#include "radeon_tcl.h"
 #include "radeon_ioctl.h"
 
 static const GLuint hw_prim[GL_POLYGON+1] = {
@@ -106,7 +107,7 @@ static __inline void radeon_draw_quad( radeonContextPtr rmesa,
 					     __FUNCTION__);
    GLuint j;
 
-   rmesa->num_verts += 6;
+   rmesa->dma.num_verts += 6;
    COPY_DWORDS( j, vb, vertsize, v0 );
    COPY_DWORDS( j, vb, vertsize, v1 );
    COPY_DWORDS( j, vb, vertsize, v3 );
@@ -127,12 +128,12 @@ static __inline void radeon_draw_triangle( radeonContextPtr rmesa,
    GLuint j;
 
    /*
-   printf("radeon_draw_triangle\n");
+   fprintf(stderr, "radeon_draw_triangle\n");
    radeon_print_vertex(rmesa->glCtx, v0);
    radeon_print_vertex(rmesa->glCtx, v1);
    radeon_print_vertex(rmesa->glCtx, v2);
    */
-   rmesa->num_verts += 3;
+   rmesa->dma.num_verts += 3;
    COPY_DWORDS( j, vb, vertsize, v0 );
    COPY_DWORDS( j, vb, vertsize, v1 );
    COPY_DWORDS( j, vb, vertsize, v2 );
@@ -147,7 +148,11 @@ static __inline void radeon_draw_line( radeonContextPtr rmesa,
 					     __FUNCTION__);
    GLuint j;
 
-   rmesa->num_verts += 2;
+/*     fprintf(stderr,"radeon_draw_line\n"); */
+/*     radeon_print_vertex(rmesa->glCtx, v0); */
+/*     radeon_print_vertex(rmesa->glCtx, v1); */
+
+   rmesa->dma.num_verts += 2;
    COPY_DWORDS( j, vb, vertsize, v0 );
    COPY_DWORDS( j, vb, vertsize, v1 );
 }
@@ -161,10 +166,10 @@ static __inline void radeon_draw_point( radeonContextPtr rmesa,
    int j;
 
    /*
-   printf("radeon_draw_point\n");
+   fprintf(stderr, "radeon_draw_point\n");
    radeon_print_vertex(rmesa->glCtx, v0);
    */
-   rmesa->num_verts += 1;
+   rmesa->dma.num_verts += 1;
    COPY_DWORDS( j, vb, vertsize, v0 );
 }
 
@@ -355,7 +360,7 @@ static void radeonFastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
    const GLuint *start = (const GLuint *)VERT(elts[0]);
    int i,j;
 
-   rmesa->num_verts += (n-2) * 3;
+   rmesa->dma.num_verts += (n-2) * 3;
 
    for (i = 2 ; i < n ; i++) {
       COPY_DWORDS( j, vb, vertsize, start );
@@ -371,18 +376,15 @@ static void radeonFastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 /*                    Choose render functions                         */
 /**********************************************************************/
 
-#define _RADEON_NEW_RENDER_STATE (_DD_NEW_TRI_LIGHT_TWOSIDE |		\
-			          _DD_NEW_TRI_UNFILLED)
-
-#define ANY_RASTER_FLAGS (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED)
-
-
-static void radeonChooseRenderState(GLcontext *ctx)
+void radeonChooseRenderState( GLcontext *ctx )
 {
    TNLcontext *tnl = TNL_CONTEXT(ctx);
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   GLuint flags = ctx->_TriangleCaps;
    GLuint index = 0;
+   GLuint flags = ctx->_TriangleCaps;
+
+   if (!rmesa->TclFallback || rmesa->Fallback) 
+      return;
 
    if (flags & DD_TRI_LIGHT_TWOSIDE) index |= RADEON_TWOSIDE_BIT;
    if (flags & DD_TRI_UNFILLED)      index |= RADEON_UNFILLED_BIT;
@@ -415,30 +417,30 @@ static void radeonChooseRenderState(GLcontext *ctx)
 static void radeonWrapRunPipeline( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
+
+   if (0)
+      fprintf(stderr, "%s, newstate: %x\n", __FUNCTION__, rmesa->NewGLState);
 
    /* Validate state:
     */
-   if (rmesa->NewGLState) {
-      if (rmesa->NewGLState & _NEW_TEXTURE)
-	 radeonUpdateTextureState( ctx );
+   if (rmesa->NewGLState)
+      radeonValidateState( ctx );
 
-      if (!rmesa->Fallback) {
-	 if (rmesa->NewGLState & _RADEON_NEW_VERTEX_STATE)
-	    radeonChooseVertexState( ctx );
-
-	 if (rmesa->NewGLState & _RADEON_NEW_RENDER_STATE)
-	    radeonChooseRenderState( ctx );
-      }
-
-      rmesa->NewGLState = 0;
+   if (tnl->vb.Material) {
+/*        if (tnl->vb.Count) */
+/*  	 fprintf(stderr, "Material + Vert: %d\n", tnl->vb.Count); */
+      TCL_FALLBACK( ctx, RADEON_TCL_FALLBACK_MATERIAL, GL_TRUE );
    }
 
    /* Run the pipeline.
     */ 
    _tnl_run_pipeline( ctx );
 
-   /* Nothing left to do.
-    */
+   if (tnl->vb.Material) {
+      TCL_FALLBACK( ctx, RADEON_TCL_FALLBACK_MATERIAL, GL_FALSE );
+      radeonUpdateMaterial( ctx ); /* not needed any more? */
+   }
 }
 
 /**********************************************************************/
@@ -449,9 +451,19 @@ static void radeonWrapRunPipeline( GLcontext *ctx )
 static void radeonRasterPrimitive( GLcontext *ctx, GLuint hwprim )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
+   GLuint se_cntl;
+
    if (rmesa->hw_primitive != hwprim) {
-      RADEON_STATECHANGE( rmesa, 0 );
+      RADEON_NEWPRIM( rmesa );
       rmesa->hw_primitive = hwprim;
+   }
+
+   se_cntl = rmesa->hw.set.cmd[SET_SE_CNTL];
+   se_cntl |= RADEON_FLAT_SHADE_VTX_LAST;
+
+   if (se_cntl != rmesa->hw.set.cmd[SET_SE_CNTL]) {
+      RADEON_STATECHANGE( rmesa, set );
+      rmesa->hw.set.cmd[SET_SE_CNTL] = se_cntl;
    }
 }
 
@@ -475,8 +487,7 @@ static void radeonResetLineStipple( GLcontext *ctx )
 
    /* Reset the hardware stipple counter.
     */
-   fprintf(stderr, "%s\n", __FUNCTION__);
-   RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_LINE );
+   RADEON_STATECHANGE( rmesa, lin );
 }
 
 
@@ -515,6 +526,7 @@ void radeonFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
       rmesa->Fallback |= bit;
       if (oldfallback == 0) {
 	 RADEON_FIREVERTICES( rmesa );
+	 TCL_FALLBACK( ctx, RADEON_TCL_FALLBACK_RASTER, GL_TRUE );
 	 _swsetup_Wakeup( ctx );
 	 _tnl_need_projected_coords( ctx, GL_TRUE );
 	 rmesa->RenderIndex = ~0;
@@ -534,8 +546,14 @@ void radeonFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 	 tnl->Driver.Render.Finish = radeonRenderFinish;
 	 tnl->Driver.Render.BuildVertices = radeonBuildVertices;
 	 tnl->Driver.Render.ResetLineStipple = radeonResetLineStipple;
-	 rmesa->NewGLState |= (_RADEON_NEW_RENDER_STATE|
-			       _RADEON_NEW_VERTEX_STATE);
+	 TCL_FALLBACK( ctx, RADEON_TCL_FALLBACK_RASTER, GL_FALSE );
+	 if (0) {
+	    /* These are already done when rmesa->TclFallback goes
+	     * to zero, above.
+	     */
+	    radeonChooseVertexState( ctx );
+	    radeonChooseRenderState( ctx );
+	 }
          if (rmesa->debugFallbacks) {
             fprintf(stderr, "Radeon end software fallback: 0x%x %s\n",
                     bit, getFallbackString(bit));
@@ -566,6 +584,4 @@ void radeonInitTriFuncs( GLcontext *ctx )
    tnl->Driver.Render.PrimitiveNotify = radeonRenderPrimitive;
    tnl->Driver.Render.ResetLineStipple = radeonResetLineStipple;
    tnl->Driver.Render.BuildVertices = radeonBuildVertices;
-
-/*     radeonFallback( ctx, 0x100000, 1 ); */
 }
