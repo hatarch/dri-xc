@@ -38,7 +38,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define _I830_STATE_H
 
 #include "i830_context.h"
-/*Maths macros from mmath.h*/
+#include "colormac.h"
 #define FloatToInt(F) ((int)(F))
 
 /* 

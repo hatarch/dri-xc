@@ -40,17 +40,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 extern void r128UpdateTextureState( GLcontext *ctx );
 
-extern void r128SwapOutTexObj( r128ContextPtr rmesa, r128TexObjPtr t );
-
 extern void r128UploadTexImages( r128ContextPtr rmesa, r128TexObjPtr t );
 
-extern void r128AgeTextures( r128ContextPtr rmesa, int heap );
 extern void r128DestroyTexObj( r128ContextPtr rmesa, r128TexObjPtr t );
-
-extern void r128UpdateTexLRU( r128ContextPtr rmesa, r128TexObjPtr t );
-
-extern void r128PrintLocalLRU( r128ContextPtr rmesa, int heap );
-extern void r128PrintGlobalLRU( r128ContextPtr rmesa, int heap );
 
 extern void r128DDInitTextureFuncs( GLcontext *ctx );
 

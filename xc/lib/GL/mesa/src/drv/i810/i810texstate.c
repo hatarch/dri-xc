@@ -22,9 +22,6 @@
  *
  */
 
-#include <stdlib.h>
-#include <stdio.h>
-
 #include "glheader.h"
 #include "macros.h"
 #include "mtypes.h"
@@ -72,6 +69,12 @@ static void i810SetTexImages( i810ContextPtr imesa,
       textureFormat = MI1_FMT_8CI | MI1_PF_8CI_ARGB4444;
       t->texelBytes = 1;
       break;
+   case GL_YCBCR_MESA:
+      t->texelBytes = 2;
+      textureFormat = MI1_FMT_422 | MI1_PF_422_YCRCB_SWAP_Y
+	  | MI1_COLOR_CONV_ENABLE;
+      break;
+       
    default:
       fprintf(stderr, "i810SetTexImages: bad image->Format\n" );
       return;
@@ -691,7 +694,7 @@ static void i810UpdateTexUnit( GLcontext *ctx, GLuint unit )
    i810ContextPtr imesa = I810_CONTEXT(ctx);
    struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
 
-   if (texUnit->_ReallyEnabled == TEXTURE0_2D) 
+   if (texUnit->_ReallyEnabled == TEXTURE_2D_BIT) 
    {
       struct gl_texture_object *tObj = texUnit->_Current;
       i810TextureObjectPtr t = (i810TextureObjectPtr)tObj->DriverData;

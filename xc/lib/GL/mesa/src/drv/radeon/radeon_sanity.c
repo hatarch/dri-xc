@@ -1,4 +1,4 @@
-/* $XFree86: xc/lib/GL/mesa/src/drv/radeon/radeon_sanity.c,v 1.1 2002/10/30 12:51:55 alanh Exp $ */
+/* $XFree86$ */
 /**************************************************************************
 
 Copyright 2002 ATI Technologies Inc., Ontario, Canada, and
@@ -32,6 +32,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
  *   Keith Whitwell <keith@tungstengraphics.com>
  *
  */
+
+#include "glheader.h"
 
 #include "radeon_context.h"
 #include "radeon_ioctl.h"
@@ -599,16 +601,16 @@ static int print_vertex_format( int vfmt )
 
 static char *primname[0xf] = {
    "NONE",
-   "POINT",
-   "LINE",
+   "POINTS",
+   "LINES",
    "LINE_STRIP",
-   "TRI_LIST",
-   "TRI_FAN",
-   "TRI_STRIP",
+   "TRIANGLES",
+   "TRIANGLE_FAN",
+   "TRIANGLE_STRIP",
    "TRI_TYPE_2",
    "RECT_LIST",
-   "3VRT_POINT_LIST",
-   "3VRT_LINE_LIST",
+   "3VRT_POINTS",
+   "3VRT_LINES",
 };
 
 static int print_prim_and_flags( int prim )
