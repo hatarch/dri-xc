@@ -38,6 +38,11 @@ static void MGADRISwapContext(ScreenPtr pScreen, DRISyncType syncType,
 			       void *readContextStore,
 			       DRIContextType writeContextType, 
 			       void *writeContextStore);
+static void MGADRISwapContext_shared(ScreenPtr pScreen, DRISyncType syncType, 
+			       DRIContextType readContextType, 
+			       void *readContextStore,
+			       DRIContextType writeContextType, 
+			       void *writeContextStore);
 extern void Mga8DRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index);
 extern void Mga8DRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg, 
 			       RegionPtr prgnSrc, CARD32 index);
@@ -442,7 +447,10 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
 
    pDRIInfo->CreateContext = MGACreateContext;
    pDRIInfo->DestroyContext = MGADestroyContext;
-   pDRIInfo->SwapContext = MGADRISwapContext;
+   if (xf86IsEntityShared(pScrn->entityList[0]))
+      pDRIInfo->SwapContext = MGADRISwapContext_shared;
+   else
+      pDRIInfo->SwapContext = MGADRISwapContext;
   
    switch( pScrn->bitsPerPixel ) {
    case 8:
@@ -797,7 +805,8 @@ MGADRIFinishScreenInit(ScreenPtr pScreen)
 }
 
 
-void mgaGetQuiescence( ScrnInfoPtr pScrn )
+void
+mgaGetQuiescence( ScrnInfoPtr pScrn )
 {
    MGAPtr pMga = MGAPTR(pScrn);
 
@@ -817,8 +826,8 @@ void mgaGetQuiescence( ScrnInfoPtr pScrn )
       pMga->FgColor = 0;
       OUTREG(MGAREG_BCOL, pMga->BgColor);
       OUTREG(MGAREG_FCOL, pMga->FgColor);
+      OUTREG(MGAREG_SRCORG, pMga->realSrcOrg);
       pMga->SrcOrg = 0;
-      OUTREG(MGAREG_SRCORG, 0);
       OUTREG(MGAREG_DSTORG, pMga->DstOrg);
       OUTREG(MGAREG_OPMODE, MGAOPM_DMA_BLIT);
       OUTREG(MGAREG_CXBNDRY, 0xFFFF0000); /* (maxX << 16) | minX */
@@ -829,8 +838,27 @@ void mgaGetQuiescence( ScrnInfoPtr pScrn )
 }
 
 
+void
+mgaGetQuiescence_shared( ScrnInfoPtr pScrn )
+{
+   MGAPtr pMga = MGAPTR(pScrn);
+   MGAEntPtr pMgaEnt = pMga->entityPrivate;
+   MGAPtr pMga2 = MGAPTR(pMgaEnt->pScrn_2);
 
-void MGASwapContext(ScreenPtr pScreen)
+   pMga = MGAPTR(pMgaEnt->pScrn_1);
+   pMga->have_quiescense = 1;
+   pMga2->have_quiescense = 1;
+   
+   if (pMgaEnt->directRenderingEnabled) {
+      MgaLockUpdate(pMgaEnt->pScrn_1, (DRM_LOCK_QUIESCENT | DRM_LOCK_FLUSH));
+      MGARestoreAccelState(pScrn);
+      xf86SetLastScrnFlag(pScrn->entityList[0], pScrn->scrnIndex);
+   }
+}
+   
+
+void
+MGASwapContext(ScreenPtr pScreen)
 {
    ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
    MGAPtr pMga = MGAPTR(pScrn);
@@ -842,6 +870,20 @@ void MGASwapContext(ScreenPtr pScreen)
    pMga->AccelInfoRec->NeedToSync = TRUE;
 }
 
+void
+MGASwapContext_shared(ScreenPtr pScreen)
+{
+   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+   MGAPtr pMga = MGAPTR(pScrn);
+   MGAEntPtr pMgaEnt = pMga->entityPrivate;
+   MGAPtr pMga2 = MGAPTR(pMgaEnt->pScrn_2);
+
+   pMga = MGAPTR(pMgaEnt->pScrn_1);
+   pMga->have_quiescense = 0;
+   pMga->AccelInfoRec->NeedToSync = TRUE;
+   pMga2->have_quiescense = 0;
+   pMga2->AccelInfoRec->NeedToSync = TRUE;
+}
 
 
 /* This is really only called from validate/postvalidate as we
@@ -874,6 +916,18 @@ MGADRISwapContext(ScreenPtr pScreen, DRISyncType syncType,
    }
 }
 
+static void
+MGADRISwapContext_shared(ScreenPtr pScreen, DRISyncType syncType, 
+			 DRIContextType oldContextType, void *oldContext,
+			 DRIContextType newContextType, void *newContext)
+{   
+   if (syncType == DRI_3D_SYNC && 
+       oldContextType == DRI_2D_CONTEXT &&
+       newContextType == DRI_2D_CONTEXT)
+   {
+      MGASwapContext_shared(pScreen);
+   }
+}
 
 void 
 MGASelectBuffer(ScrnInfoPtr pScrn, int which)
