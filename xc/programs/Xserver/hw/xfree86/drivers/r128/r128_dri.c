@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/r128/r128_dri.c,v 1.4 2000/06/26 05:41:32 martin Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/r128/r128_dri.c,v 1.4 2000/06/26 05:41:32 martin Exp $ */ /* -*- mode: c; c-basic-offset: 4 -*- */
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
@@ -439,13 +439,13 @@ static void R128EnterServer(ScreenPtr pScreen)
     else             R128CCEStop(pScrn);
 #endif
 
-    if (!info->CCE2D) {
-       R128WaitForFifo(pScrn, 3);
-       OUTREG(R128_AUX_SC_CNTL, 0);
-       OUTREG(R128_SC_TOP_LEFT, 0);
-       OUTREG(R128_SC_BOTTOM_RIGHT, (R128_DEFAULT_SC_RIGHT_MAX
-				     | R128_DEFAULT_SC_BOTTOM_MAX));
-    }
+    /* Disable all hardware scissors */
+    R128WaitForFifo(pScrn, 3);
+    OUTREG(R128_AUX_SC_CNTL, 0);
+    OUTREG(R128_SC_TOP_LEFT, (R128_SC_LEFT_DEFAULT |
+			      R128_SC_TOP_DEFAULT));
+    OUTREG(R128_SC_BOTTOM_RIGHT, (R128_SC_RIGHT_DEFAULT |
+				  R128_SC_BOTTOM_DEFAULT));
 }
 
 /* Called when the X server goes to sleep to allow the X server's
@@ -1104,12 +1104,12 @@ Bool R128DRIScreenInit(ScreenPtr pScreen)
     version = drmGetVersion(pR128->drmFD);
     if (version) {
 	if (version->version_major != 1 ||
-	    version->version_minor != 0 ||
+	    version->version_minor != 1 ||
 	    version->version_patchlevel < 0) {
             /* incompatible drm version */
             xf86DrvMsg(pScreen->myNum, X_ERROR,
                        "R128DRIScreenInit failed "
-		       "(DRM version = %d.%d.%d, expected 1.0.x).  "
+		       "(DRM version = %d.%d.%d, expected 1.1.x).  "
 		       "Disabling DRI.\n",
                        version->version_major,
                        version->version_minor,
@@ -1127,10 +1127,21 @@ Bool R128DRIScreenInit(ScreenPtr pScreen)
 	return FALSE;
     }
 				/* Initialize PCI */
+#if 0
     if (pR128->IsPCI && !R128DRIPciInit(pR128, pScreen)) {
 	R128DRICloseScreen(pScreen);
 	return FALSE;
     }
+#else
+    if (pR128->IsPCI) {
+	xf86DrvMsg(pScreen->myNum, X_ERROR,
+		   "*** PCI card support removed on this branch of CVS ***");
+	xf86DrvMsg(pScreen->myNum, X_ERROR,
+		   "*** Try updating with the ati-4-1-1-20000919-stable tag ***");
+	R128DRICloseScreen(pScreen);
+	return FALSE;
+    }
+#endif
 
 				/* DRIScreenInit doesn't add all the
                                    common mappings.  Add additional
@@ -1233,6 +1244,25 @@ Bool R128DRIFinishScreenInit(ScreenPtr pScreen)
     pR128DRI->log2TexGran    = pR128->log2TexGran;
 
     pR128DRI->IsPCI          = pR128->IsPCI;
+
+    switch (pR128->Chipset) {
+    case PCI_CHIP_RAGE128RE:
+    case PCI_CHIP_RAGE128RF:
+    case PCI_CHIP_RAGE128RK:
+    case PCI_CHIP_RAGE128RL:
+	pR128DRI->chipset = R128_CARD_TYPE_R128;
+	break;
+    case PCI_CHIP_RAGE128PF:
+	pR128DRI->chipset = R128_CARD_TYPE_R128_PRO;
+	break;
+    case PCI_CHIP_RAGE128LE:
+    case PCI_CHIP_RAGE128LF:
+	pR128DRI->chipset = R128_CARD_TYPE_R128_MOBILITY;
+	break;
+    default:
+	pR128DRI->chipset = R128_CARD_TYPE_R128;
+	break;
+    }
 
     pR128DRI->CCEMode        = pR128->CCEMode;
     pR128DRI->CCEFifoSize    = pR128->CCEFifoSize;

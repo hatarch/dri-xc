@@ -55,16 +55,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R128_UPLOAD_CLIPRECTS		0x200	/* handled client-side */
 #define R128_REQUIRE_QUIESCENCE		0x400
 
-/* What needs to be changed on a context switch?
- */
-#define R128_UPLOAD_SWAP		(R128_UPLOAD_CONTEXT |		\
-					 R128_UPLOAD_SETUP |		\
-					 R128_UPLOAD_TEX0 |		\
-					 R128_UPLOAD_TEX1 |		\
-					 R128_UPLOAD_CORE |		\
-					 R128_UPLOAD_MASKS |		\
-					 R128_UPLOAD_WINDOW)
-
 #define R128_FRONT	0x1
 #define R128_BACK	0x2
 #define R128_DEPTH	0x4
@@ -79,7 +69,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R128_LOCAL_TEX_HEAP		0
 #define R128_AGP_TEX_HEAP		1
 #define R128_NR_TEX_HEAPS		2
-#define R128_NR_TEX_REGIONS		64
+#define R128_NR_TEX_REGIONS		16
 #define R128_LOG_TEX_GRANULARITY	16
 
 #define R128_NR_CONTEXT_REGS		12
@@ -102,13 +92,13 @@ typedef struct {
    unsigned long texture_clr_cmp_msk_c;
    unsigned long fog_color_c;
 
-   /* Setup state */
-   unsigned long pm4_vc_fpu_setup;
-   unsigned long setup_cntl;
-
    /* Texture state */
    unsigned long tex_size_pitch_c;
    unsigned long constant_color_c;
+
+   /* Setup state */
+   unsigned long pm4_vc_fpu_setup;
+   unsigned long setup_cntl;
 
    /* Mask state */
    unsigned long dp_write_mask;
@@ -132,34 +122,46 @@ typedef struct {
 } r128_texture_regs_t;
 
 typedef struct {
-    unsigned char next, prev; /* indices to form a circular LRU  */
-    unsigned char in_use;     /* owned by a client, or free? */
-    int           age;        /* tracked by clients to update local LRU's */
+   unsigned char next, prev;	/* indices to form a circular LRU  */
+   unsigned char in_use;	/* owned by a client, or free? */
+   int           age;		/* tracked by clients to update local LRU's */
 } r128_tex_region_t;
 
 typedef struct {
-    /* Maintain an LRU of contiguous regions of texture space.  If you
-     * think you own a region of texture memory, and it has an age
-     * different to the one you set, then you are mistaken and it has
-     * been stolen by another client.  If global texAge hasn't changed,
-     * there is no need to walk the list.
-     *
-     * These regions can be used as a proxy for the fine-grained texture
-     * information of other clients - by maintaining them in the same
-     * lru which is used to age their own textures, clients have an
-     * approximate lru for the whole of global texture space, and can
-     * make informed decisions as to which areas to kick out.  There is
-     * no need to choose whether to kick out your own texture or someone
-     * else's - simply eject them all in LRU order.
-     */
+   /* The channel for communication of state information to the kernel
+    * on firing a vertex buffer.
+    */
+   r128_context_regs_t	ContextState;
+   r128_texture_regs_t	TexState[R128_NR_TEX_HEAPS];
+   unsigned int		dirty;
+   unsigned int		vertsize;
+   unsigned int		vc_format;
+
+   XF86DRIClipRectRec	boxes[R128_NR_SAREA_CLIPRECTS];
+   unsigned int		nbox;
+
+   /* Maintain an LRU of contiguous regions of texture space.  If you
+    * think you own a region of texture memory, and it has an age
+    * different to the one you set, then you are mistaken and it has
+    * been stolen by another client.  If global texAge hasn't changed,
+    * there is no need to walk the list.
+    *
+    * These regions can be used as a proxy for the fine-grained texture
+    * information of other clients - by maintaining them in the same
+    * lru which is used to age their own textures, clients have an
+    * approximate lru for the whole of global texture space, and can
+    * make informed decisions as to which areas to kick out.  There is
+    * no need to choose whether to kick out your own texture or someone
+    * else's - simply eject them all in LRU order.
+    */
 				/* Last elt is sentinal */
-    r128_tex_region_t texList[R128_NR_TEX_HEAPS][R128_NR_TEX_REGIONS+1];
+   r128_tex_region_t texList[R128_NR_TEX_HEAPS][R128_NR_TEX_REGIONS+1];
 				/* last time texture was uploaded */
-    int           texAge[R128_NR_TEX_HEAPS];
+   int		texAge[R128_NR_TEX_HEAPS];
 
-    int           ctxOwner;     /* last context to upload state */
+   int		ctxOwner;	/* last context to upload state */
 
-    int           ringWrite;    /* current ring buffer write index */
+   int		ringWrite;	/* current ring buffer write index */
 } R128SAREAPriv, *R128SAREAPrivPtr;
 
 #endif

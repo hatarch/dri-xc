@@ -123,15 +123,15 @@ static __inline void r128WaitForIdleLocked( r128ContextPtr r128ctx )
 
 /* Vertex buffer handling functions:
  */
+typedef drmBufPtr (*r128_get_buffer_func)( r128ContextPtr r128ctx );
+
+extern r128_get_buffer_func r128GetBufferLocked;
+
 extern void r128VertexBuffersInit( r128ScreenPtr r128scrn );
 
-typedef drmBufPtr (*r128_get_buffer_func)( r128ContextPtr r128ctx );
-typedef void (*r128_fire_vertices_func)( r128ContextPtr r128ctx );
-
-extern r128_get_buffer_func		r128GetBufferLocked;
-extern r128_fire_vertices_func		r128FireVerticesLocked;
-
 extern CARD32 *r128AllocVertexDwords( r128ContextPtr r128ctx, int dwords );
+
+extern void r128FlushVerticesLocked( r128ContextPtr r128ctx );
 
 extern void r128GetEltBufLocked( r128ContextPtr r128ctx );
 extern void r128FlushEltsLocked( r128ContextPtr r128ctx );
@@ -140,15 +140,8 @@ extern void r128FireEltsLocked( r128ContextPtr r128ctx,
 extern void r128ReleaseBufLocked( r128ContextPtr r128ctx, drmBufPtr buffer );
 
 
-static __inline void r128FlushVerticesLocked( r128ContextPtr r128ctx )
-{
-    if ( r128ctx->vert_buf && r128ctx->vert_buf->used ) {
-       r128FireVerticesLocked( r128ctx );
-    }
-}
-
-static __inline CARD32 *r128AllocVertexDwordsInlined( r128ContextPtr r128ctx,
-						      int dwords )
+static __inline CARD32 *r128AllocVertexDwordsInline( r128ContextPtr r128ctx,
+						     int dwords )
 {
     int bytes = dwords * 4;
     CARD32 *head;
@@ -210,6 +203,8 @@ do {									\
       r128FlushElts( r128ctx );						\
    }									\
 } while (0)
+
+extern void r128UploadHwStateLocked( r128ContextPtr r128ctx );
 
 #endif
 #endif /* _R128_CCE_H_ */

@@ -73,7 +73,7 @@ static void r128_null_points( GLcontext *ctx, GLuint first, GLuint last ) {
 
 static void r128PrintRenderState( const char *msg, GLuint state )
 {
-   fprintf( stderr, "%s: (%x) %s%s%s%s%s\n",
+   fprintf( stderr, "%s: (0x%x) %s%s%s%s%s\n",
 	    msg, state,
 	    (state & R128_FLAT_BIT)       ? "flat, "       : "",
 	    (state & R128_OFFSET_BIT)     ? "offset, "     : "",
@@ -200,6 +200,6 @@ void r128DDChooseRenderState( GLcontext *ctx )
 
     if ( 0 ) {
       gl_print_tri_caps( "tricaps", ctx->TriangleCaps );
-      r128PrintRenderState( "r128: Render state", r128ctx->RenderIndex );
+      r128PrintRenderState( "r128 render state", r128ctx->RenderIndex );
    }
 }

@@ -2,7 +2,7 @@
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
-                                               Cedar Park, Texas. 
+                                               Cedar Park, Texas.
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -37,8 +37,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
-extern void XMesaUpdateState(__DRIcontextPrivate *driContextPriv);
-extern void __driRegisterExtensions(void);
+extern void __driRegisterExtensions( void );
+
+extern void r128GetLock( r128ContextPtr r128ctx, GLuint flags );
 
 #endif
 #endif /* _R128_XMESA_H_ */

@@ -327,8 +327,10 @@ void r128DDChooseRasterSetupFunc( GLcontext *ctx )
    if ( ctx->Fog.Enabled )
       index |= R128_FOG_BIT;
 
-   if ( R128_DEBUG & DEBUG_VERBOSE_MSG )
+   if ( R128_DEBUG & DEBUG_VERBOSE_MSG ) {
+      fprintf( stderr, "\n" );
       r128PrintSetupFlags( "full setup function", index );
+   }
 
    r128ctx->new_state |= R128_NEW_TEXTURE;
    r128ctx->SetupIndex = index;

@@ -1,8 +1,8 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/r128/r128_driver.c,v 1.40 2000/08/04 16:13:32 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/r128/r128_driver.c,v 1.40 2000/08/04 16:13:32 eich Exp $ */ /* -*- mode: c; c-basic-offset: 4 -*- */
 /**************************************************************************
 
 Copyright 1999, 2000 ATI Technologies Inc. and Precision Insight, Inc.,
-                                               Cedar Park, Texas. 
+                                               Cedar Park, Texas.
 All Rights Reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a
@@ -1221,7 +1221,7 @@ static Bool R128PreInitModes(ScrnInfoPtr pScrn)
 
     info->CurrentLayout.displayWidth = pScrn->displayWidth;
     info->CurrentLayout.mode = pScrn->currentMode;
-    
+
     return TRUE;
 }
 
@@ -1260,7 +1260,7 @@ static Bool R128PreInitInt10(ScrnInfoPtr pScrn)
 #ifdef XF86DRI
 static Bool R128PreInitDRI(ScrnInfoPtr pScrn)
 {
-    R128InfoPtr   info = R128PTR(pScrn);    
+    R128InfoPtr   info = R128PTR(pScrn);
 
     if (info->IsPCI) {
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "CCE in PIO mode\n");
@@ -1374,16 +1374,37 @@ static Bool R128PreInitDRI(ScrnInfoPtr pScrn)
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
 		   "Using %d MB AGP aperture\n", info->agpSize);
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
-		   "Using %d MB for the ring buffer\n", info->ringSize);
-	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
-		   "Using %d MB for vertex buffers\n", info->vbSize);
-	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
-		   "Using %d MB for indirect buffers\n", info->indSize);
-	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
 		   "Using %d MB for AGP textures\n", info->agpTexSize);
 	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
-		   "Using %d byte vertex buffers\n", info->vbBufSize);
+		   "Using %d MB for the ring buffer\n", info->ringSize);
+	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+		   "Using %d MB for indirect buffers\n", info->indSize);
+    } else {
+	if (xf86GetOptValInteger(R128Options,
+				 OPTION_VERT_SIZE, &(info->vbSize))) {
+	    if (info->vbSize < 1) {
+		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+			   "Illegal vertex buffers list size: %d MB\n",
+			   info->vbSize);
+		return FALSE;
+	    }
+	}
+
+	if (xf86GetOptValInteger(R128Options,
+				 OPTION_VBUF_SIZE, &(info->vbBufSize))) {
+	    if (info->vbBufSize < 1024) { /* FIXME: 1024 is arbitrary */
+		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+			   "Illegal individual vertex buffer size: %d bytes\n",
+			   info->vbBufSize);
+		return FALSE;
+	    }
+	}
     }
+
+	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+	       "Using %d MB for vertex buffers\n", info->vbSize);
+	xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
+		   "Using %d byte vertex buffers\n", info->vbBufSize);
 
     if (xf86GetOptValInteger(R128Options, OPTION_USEC_TIMEOUT,
 			     &(info->CCEusecTimeout))) {
@@ -1564,7 +1585,7 @@ static Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen,
     int         y2;
 
     R128TRACE(("R128ScreenInit %x %d\n", pScrn->memPhysBase, pScrn->fbOffset));
-    
+
 #ifdef XF86DRI
 				/* Turn off the CCE for now. */
     info->CCEInUse     = FALSE;
@@ -1727,7 +1748,7 @@ static Bool R128ScreenInit(int scrnIndex, ScreenPtr pScreen,
 				 info->CurrentLayout.pixel_bytes);
 	int       maxy        = info->FbMapSize / width_bytes;
 	int       l;
-	
+
 				/* Allocate the shared back buffer */
 	if ((fbarea = xf86AllocateOffscreenArea(pScreen,
 						pScrn->virtualX,
@@ -2158,7 +2179,7 @@ static void R128SavePalette(ScrnInfoPtr pScrn, R128SavePtr save)
     R128InfoPtr info = R128PTR(pScrn);
     int         i;
     R128MMIO_VARS();
-    
+
     /* Select palette 0 (main CRTC) if using FP-enabled chip */
     if (info->HasPanelRegs) PAL_SELECT(0);
 
@@ -2273,7 +2294,7 @@ static Bool R128InitCrtcRegisters(ScrnInfoPtr pScrn, R128SavePtr save,
     int    hsync_fudge;
     int    vsync_wid;
     int    bytpp;
-    
+
     switch (info->CurrentLayout.pixel_code) {
     case 4:  format = 1; bytpp = 0; hsync_fudge =  0; break;
     case 8:  format = 2; bytpp = 1; hsync_fudge = 18; break;
@@ -2546,13 +2567,13 @@ static Bool R128InitDDARegisters(ScrnInfoPtr pScrn, R128SavePtr save,
 
     XclksPerTransfer = R128Div(XclkFreq * DisplayFifoWidth,
 			       VclkFreq * (info->CurrentLayout.pixel_bytes * 8));
-    
+
     UseablePrecision = R128MinBits(XclksPerTransfer) + 1;
 
     XclksPerTransferPrecise = R128Div((XclkFreq * DisplayFifoWidth)
 				      << (11 - UseablePrecision),
 				      VclkFreq * (info->CurrentLayout.pixel_bytes * 8));
-    
+
     Roff  = XclksPerTransferPrecise * (DisplayFifoDepth - 4);
 
     Ron   = (4 * info->ram->MB
@@ -2819,7 +2840,7 @@ static Bool R128CloseScreen(int scrnIndex, ScreenPtr pScreen)
 	info->directRenderingEnabled = FALSE;
     }
 #endif
-    
+
     if (pScrn->vtSema) {
 	R128Restore(pScrn);
 	R128UnmapMem(pScrn);
@@ -2836,7 +2857,7 @@ static Bool R128CloseScreen(int scrnIndex, ScreenPtr pScreen)
 
     if (info->DGAModes)          xfree(info->DGAModes);
     info->DGAModes               = NULL;
-    
+
     pScrn->vtSema = FALSE;
 
     pScreen->CloseScreen = info->CloseScreen;

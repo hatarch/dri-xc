@@ -63,9 +63,14 @@ extern int drmR128WaitForIdle( int fd );
 extern int drmR128SubmitPacket( int fd, void *buffer,
 				int *count, int flags );
 
+#if 0
 extern int drmR128GetVertexBuffers( int fd, int count,
 				    int *indices, int *sizes );
 extern int drmR128FlushVertexBuffers( int fd, int count,
 				      int *indices, int *sizes );
+#endif
+
+extern int drmR128VertexBuffer( int fd, int *index, int used,
+				int send, int discard, int request );
 
 #endif

@@ -120,6 +120,7 @@ struct r128_context {
    r128TexObj		SwappedOut;
    memHeap_t		*texHeap[R128_NR_TEX_HEAPS];
    GLint		lastTexAge[R128_NR_TEX_HEAPS];
+   GLint		lastTexHeap;
 
    CARD32		lastSwapAge;	/* Throttle runaway apps */
 
@@ -188,6 +189,7 @@ struct r128_context {
    __DRIscreenPrivate	*driScreen;	/* DRI screen */
    __DRIdrawablePrivate	*driDrawable;	/* DRI drawable bound to this ctx */
 
+   drmContext		hHWContext;
    drmLock		*driHwLock;
    int			driFd;
 

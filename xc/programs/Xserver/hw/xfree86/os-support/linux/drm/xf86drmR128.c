@@ -170,6 +170,8 @@ int drmR128SubmitPacket( int fd, void *buffer, int *count, int flags )
    return 0;
 }
 
+#if 0
+
 int drmR128GetVertexBuffers( int fd, int count, int *indices, int *sizes )
 {
    drm_r128_vertex_t v;
@@ -204,6 +206,29 @@ int drmR128FlushVertexBuffers( int fd, int count, int *indices, int *sizes )
    if ( ioctl( fd, DRM_IOCTL_R128_VERTEX, &v ) < 0 ) {
       return -errno;
    } else {
+      return 0;
+   }
+}
+
+#endif
+
+int drmR128VertexBuffer( int fd, int *index, int used,
+			 int send, int discard, int request )
+{
+   drm_r128_vertex_t v;
+
+   v.index = *index;
+   v.used = used;
+
+   v.send = send;
+   v.discard = discard;
+   v.request = request;
+
+   if ( ioctl( fd, DRM_IOCTL_R128_VERTEX, &v ) < 0 ) {
+      *index = -1;
+      return -errno;
+   } else {
+      *index = v.index;
       return 0;
    }
 }

@@ -37,8 +37,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #ifdef GLX_DIRECT_RENDERING
 
-extern void r128GetLock( r128ContextPtr r128ctx, GLuint flags );
-
 /* Turn DEBUG_LOCKING on to find locking conflicts (see r128_init.h) */
 #if DEBUG_LOCKING
 extern char *prevLockFile;
@@ -79,38 +77,6 @@ extern int   prevLockLine;
  * could be used to improve performance for those things commands that
  * do not do any drawing !!!
  */
-#if 1
-
-/* Lock the hardware using the current context */
-#define LOCK_HARDWARE(CC)                                               \
-    do {                                                                \
-	char                  __ret = 0;                                \
-	__DRIcontextPrivate  *cPriv = CC->driContext;                   \
-	__DRIscreenPrivate   *sPriv = CC->r128Screen->driScreen;        \
-                                                                        \
-	DEBUG_CHECK_LOCK();                                             \
-	DRM_CAS(&sPriv->pSAREA->lock, cPriv->hHWContext,                \
-		DRM_LOCK_HELD|cPriv->hHWContext, __ret);                \
-	if (__ret) {                                                    \
-	    /* We lost the context, so we need to request the lock from \
-               the kernel and update our state. */                      \
-	    drmGetLock(sPriv->fd, cPriv->hHWContext, 0);                \
-	    XMesaUpdateState(cPriv);                                    \
-	}                                                               \
-	DEBUG_LOCK();                                                   \
-    } while (0)
-
-/* Unlock the hardware using the current context */
-#define UNLOCK_HARDWARE(CC)                                             \
-    do {                                                                \
-	__DRIcontextPrivate  *cPriv = CC->driContext;                   \
-	__DRIscreenPrivate   *sPriv = CC->r128Screen->driScreen;        \
-                                                                        \
-	DRM_UNLOCK(sPriv->fd, &sPriv->pSAREA->lock, cPriv->hHWContext); \
-	DEBUG_RESET();                                                  \
-    } while (0)
-
-#else
 
 /* Lock the hardware and validate our state.
  */
@@ -127,35 +93,31 @@ extern int   prevLockLine;
 
 /* Unlock the hardware.
  */
-#define UNLOCK_HARDWARE( r128ctx )					     \
-   do {									     \
-      DRM_UNLOCK( r128ctx->driFd, r128ctx->driHwLock, r128ctx->hHWContext ); \
-      DEBUG_RESET();							     \
+#define UNLOCK_HARDWARE( r128ctx )					\
+   do {									\
+      DRM_UNLOCK( r128ctx->driFd,					\
+		  r128ctx->driHwLock,					\
+		  r128ctx->hHWContext );				\
+      DEBUG_RESET();							\
    } while (0)
-
-#endif
 
 /*
  * This pair of macros makes a loop over the drawing operations, so it
  * is not self contained and does not have the nice single statement
  * semantics of most macros.
  */
-#define BEGIN_CLIP_LOOP(CC)                                             \
+#define BEGIN_CLIP_LOOP( r128ctx )					\
     do {                                                                \
-	__DRIdrawablePrivate *_dPriv = CC->driDrawable;                 \
-	XF86DRIClipRectPtr    _pc = _dPriv->pClipRects;                 \
-	int                   _nc, _sc;                                 \
-                                                                        \
-	for (_nc = _dPriv->numClipRects; _nc > 0; _nc -= 3, _pc += 3) { \
-	    _sc = (_nc <= 3) ? _nc : 3;                                 \
-	    /*r128SetClipRects(CC, _pc, _sc)*/
+	__DRIdrawablePrivate *_dPriv = r128ctx->driDrawable;		\
+	XF86DRIClipRectPtr _pc = _dPriv->pClipRects;			\
+	int _nc, _sc;							\
+									\
+	for (_nc = _dPriv->numClipRects; _nc > 0; _nc -= 3, _pc += 3) {	\
+	    _sc = (_nc <= 3) ? _nc : 3;					\
+	    r128SetClipRects( r128ctx, _pc, _sc );
 
-/* FIXME: This should be a function call to turn off aux clipping */
-#define END_CLIP_LOOP(CC)                                               \
-	    /*R128CCE0(R128_CCE_PACKET0, R128_AUX_SC_CNTL, 0);            \
-	    R128CCE(0x00000000);                                        \
-	    R128CCE_SUBMIT_PACKET();*/                                    \
-	}                                                               \
+#define END_CLIP_LOOP( r128ctx )					\
+	}								\
     } while (0)
 
 #endif

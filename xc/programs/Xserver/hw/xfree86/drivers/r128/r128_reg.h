@@ -148,6 +148,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R128_ATTRDR                       0x03c1 /* VGA */
 #define R128_ATTRDW                       0x03c0 /* VGA */
 #define R128_ATTRX                        0x03c0 /* VGA */
+#define R128_AUX_SC_CNTL                  0x1660
 #       define R128_AUX1_SC_EN            (1 << 0)
 #       define R128_AUX1_SC_MODE_OR       (0 << 1)
 #       define R128_AUX1_SC_MODE_NAND     (1 << 1)
@@ -157,7 +158,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #       define R128_AUX3_SC_EN            (1 << 4)
 #       define R128_AUX3_SC_MODE_OR       (0 << 5)
 #       define R128_AUX3_SC_MODE_NAND     (1 << 5)
-#define R128_AUX_SC_CNTL                  0x1660
 #define R128_AUX1_SC_BOTTOM               0x1670
 #define R128_AUX1_SC_LEFT                 0x1664
 #define R128_AUX1_SC_RIGHT                0x1668
@@ -734,11 +734,15 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R128_SC_BOTTOM                    0x164c
 #define R128_SC_BOTTOM_RIGHT              0x16f0
 #define R128_SC_BOTTOM_RIGHT_C            0x1c8c
+#	define R128_SC_RIGHT_DEFAULT		(0x1fff << 0)
+#	define R128_SC_BOTTOM_DEFAULT		(0x1fff << 16)
 #define R128_SC_LEFT                      0x1640
 #define R128_SC_RIGHT                     0x1644
 #define R128_SC_TOP                       0x1648
 #define R128_SC_TOP_LEFT                  0x16ec
 #define R128_SC_TOP_LEFT_C                0x1c88
+#	define R128_SC_LEFT_DEFAULT		(0x0 << 0)
+#	define R128_SC_TOP_DEFAULT		(0x0 << 16)
 #define R128_SEQ8_DATA                    0x03c5 /* VGA */
 #define R128_SEQ8_IDX                     0x03c4 /* VGA */
 #define R128_SNAPSHOT_F_COUNT             0x0244
@@ -1277,6 +1281,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define R128_CCE_PACKET0_ONE_REG_WR              0x00008000
 #define R128_CCE_PACKET1                         0x40000000
 #define R128_CCE_PACKET2                         0x80000000
+#define R128_CCE_PACKET3                         0xC0000000
 #define R128_CCE_PACKET3_NOP                     0xC0001000
 #define R128_CCE_PACKET3_PAINT                   0xC0001100
 #define R128_CCE_PACKET3_BITBLT                  0xC0001200

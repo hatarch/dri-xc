@@ -333,7 +333,7 @@ static void r128UpdateFogAttrib( GLcontext *ctx )
    }
 }
 
-static void r128DDFogfv(GLcontext *ctx, GLenum pname, const GLfloat *param)
+static void r128DDFogfv( GLcontext *ctx, GLenum pname, const GLfloat *param )
 {
    r128ContextPtr r128ctx = R128_CONTEXT( ctx );
 
@@ -348,7 +348,24 @@ static void r128DDFogfv(GLcontext *ctx, GLenum pname, const GLfloat *param)
 
 static void r128UpdateClipping( GLcontext *ctx )
 {
+#if 0
+   if ( 1 /*R128_DEBUG & DEBUG_VERBOSE_API*/ ) {
+      fprintf( stderr, "%s( %d, %d, %d, %d )\n",
+	       __FUNCTION__, x, y, w, h );
+   }
 
+   x1 =                            x          /*+ r128ctx->drawX*/;
+   y1 = r128ctx->driDrawable->h - (y + h - 1) /*+ r128ctx->drawY*/;
+   x2 =                            x + w - 1  /*+ r128ctx->drawX*/;
+   y2 = r128ctx->driDrawable->h -  y          /*+ r128ctx->drawY*/;
+
+   r128ctx->setup.sc_top_left_c = ((x1 << 0) |
+				   (y1 << 16));
+   r128ctx->setup.sc_bottom_right_c = ((x2 << 0) |
+				       (y2 << 16));
+
+   r128ctx->dirty |= R128_UPLOAD_CONTEXT;
+#endif
 }
 
 static void r128DDScissor( GLcontext *ctx,
@@ -356,10 +373,8 @@ static void r128DDScissor( GLcontext *ctx,
 {
    r128ContextPtr r128ctx = R128_CONTEXT( ctx );
 
-   r128ctx->ScissorRect.x1 = x;
-   r128ctx->ScissorRect.y1 = r128ctx->driDrawable->h - (y + h);
-   r128ctx->ScissorRect.x2 = x + w;
-   r128ctx->ScissorRect.y2 = r128ctx->driDrawable->h - y;
+   FLUSH_BATCH( r128ctx );
+   r128ctx->new_state |= R128_NEW_CLIP;
 }
 
 void r128SetClipRects( r128ContextPtr r128ctx,
@@ -367,7 +382,18 @@ void r128SetClipRects( r128ContextPtr r128ctx,
 {
    CARD32 aux_sc_cntl = 0x00000000;
 
+   return;
+
    if ( !pc ) return;
+
+   if ( 0 ) {
+      int i;
+      fprintf( stderr, "%s:\n", __FUNCTION__ );
+      for ( i = 0 ; i < nc ; i++ ) {
+	 fprintf( stderr, "    x=%d y=%d  x=%d y=%d\n",
+		  pc[i].x1, pc[i].y1, pc[i].x2, pc[i].y2 );
+      }
+   }
 
    switch ( nc ) {
    case 3:
@@ -690,10 +716,14 @@ static void r128DDSetReadBuffer( GLcontext *ctx,
    case GL_FRONT_LEFT:
       r128ctx->readOffset = r128ctx->r128Screen->frontOffset;
       r128ctx->readPitch  = r128ctx->r128Screen->frontPitch;
+      r128ctx->readX      = r128ctx->r128Screen->frontX;
+      r128ctx->readY      = r128ctx->r128Screen->frontY;
       break;
    case GL_BACK_LEFT:
       r128ctx->readOffset = r128ctx->r128Screen->backOffset;
       r128ctx->readPitch  = r128ctx->r128Screen->backPitch;
+      r128ctx->readX      = r128ctx->r128Screen->backX;
+      r128ctx->readY      = r128ctx->r128Screen->backY;
       break;
    default:
       r128ctx->Fallback |= R128_FALLBACK_READ_BUFFER;
@@ -824,23 +854,23 @@ static void r128DDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
  * State initialization, management
  */
 
-static void r128DDPrintUpload( const char *msg, GLuint flags )
+static void r128DDPrintDirty( const char *msg, GLuint state )
 {
    fprintf( stderr,
 	    "%s: (0x%x) %s%s%s%s%s%s%s%s%s%s%s\n",
 	    msg,
-	    flags,
-	    (flags & R128_UPLOAD_CORE)		? "core, " : "",
-	    (flags & R128_UPLOAD_CONTEXT)	? "context, " : "",
-	    (flags & R128_UPLOAD_SETUP)		? "setup, " : "",
-	    (flags & R128_UPLOAD_TEX0)		? "tex0, " : "",
-	    (flags & R128_UPLOAD_TEX1)		? "tex1, " : "",
-	    (flags & R128_UPLOAD_TEX0IMAGES)	? "tex0 images, " : "",
-	    (flags & R128_UPLOAD_TEX1IMAGES)	? "tex1 images, " : "",
-	    (flags & R128_UPLOAD_MASKS)		? "masks, " : "",
-	    (flags & R128_UPLOAD_WINDOW)	? "window, " : "",
-	    (flags & R128_UPLOAD_CLIPRECTS)	? "cliprects, " : "",
-	    (flags & R128_REQUIRE_QUIESCENCE)	? "quiescence, " : "" );
+	    state,
+	    (state & R128_UPLOAD_CORE)		? "core, " : "",
+	    (state & R128_UPLOAD_CONTEXT)	? "context, " : "",
+	    (state & R128_UPLOAD_SETUP)		? "setup, " : "",
+	    (state & R128_UPLOAD_TEX0)		? "tex0, " : "",
+	    (state & R128_UPLOAD_TEX1)		? "tex1, " : "",
+	    (state & R128_UPLOAD_TEX0IMAGES)	? "tex0 images, " : "",
+	    (state & R128_UPLOAD_TEX1IMAGES)	? "tex1 images, " : "",
+	    (state & R128_UPLOAD_MASKS)		? "masks, " : "",
+	    (state & R128_UPLOAD_WINDOW)	? "window, " : "",
+	    (state & R128_UPLOAD_CLIPRECTS)	? "cliprects, " : "",
+	    (state & R128_REQUIRE_QUIESCENCE)	? "quiescence, " : "" );
 }
 
 /*
@@ -856,14 +886,13 @@ static void r128DDPrintUpload( const char *msg, GLuint flags )
  */
 void r128EmitHwStateLocked( r128ContextPtr r128ctx )
 {
+   R128SAREAPrivPtr sarea = r128ctx->sarea;
    r128_context_regs_t *regs = &(r128ctx->setup);
    r128TexObjPtr t0 = r128ctx->CurrentTexObj[0];
    r128TexObjPtr t1 = r128ctx->CurrentTexObj[1];
-   int i;
 
-   if ( R128_DEBUG & DEBUG_VERBOSE_MSG ) {
-      r128DDPrintUpload( "EmitHwState", r128ctx->dirty );
-      fprintf( stderr, "\n" );
+   if ( 0 ) {
+      r128DDPrintDirty( "r128EmitHwStateLocked", r128ctx->dirty );
    }
 
    if ( (r128ctx->dirty & R128_UPLOAD_TEX0IMAGES) && t0 ) {
@@ -873,80 +902,32 @@ void r128EmitHwStateLocked( r128ContextPtr r128ctx )
       r128UploadTexImages( r128ctx, t1 );
    }
 
-   if ( r128ctx->dirty & R128_UPLOAD_CORE ) {
-      R128CCE0( R128_CCE_PACKET0, R128_SCALE_3D_CNTL, 0 );
-      R128CCE( regs->scale_3d_cntl );
-   }
-
-   if ( r128ctx->dirty & R128_UPLOAD_CONTEXT ) {
-      R128CCE0( R128_CCE_PACKET0, R128_DST_PITCH_OFFSET_C, 11 );
-      R128CCE( regs->dst_pitch_offset_c );
-      R128CCE( regs->dp_gui_master_cntl_c );
-      R128CCE( regs->sc_top_left_c );
-      R128CCE( regs->sc_bottom_right_c );
-      R128CCE( regs->z_offset_c );
-      R128CCE( regs->z_pitch_c );
-      R128CCE( regs->z_sten_cntl_c );
-      R128CCE( regs->tex_cntl_c );
-      R128CCE( regs->misc_3d_state_cntl_reg );
-      R128CCE( regs->texture_clr_cmp_clr_c );
-      R128CCE( regs->texture_clr_cmp_msk_c );
-      R128CCE( regs->fog_color_c );
-   }
-
-   if ( r128ctx->dirty & R128_UPLOAD_SETUP ) {
-      R128CCE1( R128_CCE_PACKET1, R128_PM4_VC_FPU_SETUP, R128_SETUP_CNTL );
-      R128CCE( regs->pm4_vc_fpu_setup );
-      R128CCE( regs->setup_cntl );
-   }
-
-   if ( r128ctx->dirty & R128_UPLOAD_MASKS ) {
-      R128CCE0( R128_CCE_PACKET0, R128_DP_WRITE_MASK, 0 );
-      R128CCE( regs->dp_write_mask );
-      R128CCE0( R128_CCE_PACKET0, R128_STEN_REF_MASK_C, 1 );
-      R128CCE( regs->sten_ref_mask_c );
-      R128CCE( regs->plane_3d_mask_c );
-   }
-
-   if ( r128ctx->dirty & R128_UPLOAD_WINDOW ) {
-      R128CCE0( R128_CCE_PACKET0, R128_WINDOW_XY_OFFSET, 0 );
-      R128CCE( regs->window_xy_offset );
+   if ( r128ctx->dirty & (R128_UPLOAD_CONTEXT |
+			  R128_UPLOAD_SETUP |
+			  R128_UPLOAD_MASKS |
+			  R128_UPLOAD_WINDOW |
+			  R128_UPLOAD_CORE |
+			  R128_UPLOAD_TEX0) ) {
+      memcpy( &sarea->ContextState, regs, sizeof(sarea->ContextState) );
    }
 
    if ( (r128ctx->dirty & R128_UPLOAD_TEX0) && t0 ) {
-      R128CCE0( R128_CCE_PACKET0, R128_PRIM_TEX_CNTL_C,
-		R128_TEX_MAXLEVELS + 2 );
-      R128CCE( t0->setup.tex_cntl );
-      R128CCE( t0->setup.tex_combine_cntl );
-      R128CCE( regs->tex_size_pitch_c );
-      for ( i = 0 ; i < R128_TEX_MAXLEVELS ; i++ ) {
-	 R128CCE( t0->setup.tex_offset[i] );
-      }
-      R128CCE0( R128_CCE_PACKET0, R128_CONSTANT_COLOR_C, 1 );
-      R128CCE( regs->constant_color_c );
-      R128CCE( t0->setup.tex_border_color );
+      memcpy( &sarea->TexState[0], &t0->setup, sizeof(sarea->TexState[0]) );
    }
 
    if ( (r128ctx->dirty & R128_UPLOAD_TEX1) && t1 ) {
-      R128CCE0( R128_CCE_PACKET0, R128_SEC_TEX_CNTL_C,
-		R128_TEX_MAXLEVELS + 1 );
-      R128CCE( t1->setup.tex_cntl );
-      R128CCE( t1->setup.tex_combine_cntl );
-      for ( i = 0 ; i < R128_TEX_MAXLEVELS ; i++ ) {
-	 R128CCE( t1->setup.tex_offset[i] );
-      }
-      R128CCE0( R128_CCE_PACKET0, R128_SEC_TEXTURE_BORDER_COLOR_C, 0 );
-      R128CCE( t0->setup.tex_border_color );
+      memcpy( &sarea->TexState[1], &t1->setup, sizeof(sarea->TexState[1]) );
    }
 
-   R128CCE_SUBMIT_PACKET();
+   sarea->vertsize = r128ctx->vertsize;
+   sarea->vc_format = r128ctx->vc_format;
 
    /* Turn off the texture cache flushing */
    r128ctx->setup.tex_cntl_c &= ~R128_TEX_CACHE_FLUSH;
 
-   r128ctx->dirty = 0;
+   sarea->dirty |= r128ctx->dirty;
+   r128ctx->dirty &= R128_UPLOAD_CLIPRECTS;
 }
-
 
 static void r128DDPrintState( const char *msg, GLuint flags )
 {
@@ -977,8 +958,8 @@ void r128DDUpdateHWState( GLcontext *ctx )
 
       r128ctx->new_state = 0;
 
-      if ( R128_DEBUG & DEBUG_VERBOSE_MSG )
-	 r128DDPrintState( "UpdateHwState", new_state );
+      if ( 0 )
+	 r128DDPrintState( "r128UpdateHwState", new_state );
 
       /* Update the various parts of the context's state.
        */
@@ -1008,15 +989,6 @@ void r128DDUpdateHWState( GLcontext *ctx )
 
       if ( new_state & R128_NEW_TEXTURE )
 	 r128UpdateTextureState( ctx );
-
-
-      /* Load the state into the hardware
-       */
-      if ( r128ctx->dirty ) {
-	 LOCK_HARDWARE( r128ctx );
-	 r128EmitHwStateLocked( r128ctx );
-	 UNLOCK_HARDWARE( r128ctx );
-      }
    }
 }
 
@@ -1058,15 +1030,6 @@ static void r128DDReducedPrimitiveChange( GLcontext *ctx, GLenum prim )
        * uploaded by the usual means already.
        */
       r128ctx->dirty |= R128_UPLOAD_SETUP;
-
-      /* Force the loading of the new setup state into the hardware.
-       * FIXME: When we do state management in the kernel, this can go
-       * away as the new setup state will be flushed with the vertex
-       * buffers.
-       */
-      LOCK_HARDWARE( r128ctx );
-      r128EmitHwStateLocked( r128ctx );
-      UNLOCK_HARDWARE( r128ctx );
    }
 }
 

@@ -47,7 +47,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "r128_screen.h"
 #include "r128_context.h"
 
-#define DEBUG			1
+#define DEBUG			0
 #define DEBUG_LOCKING		0
 #define ENABLE_PERF_BOXES	0
 

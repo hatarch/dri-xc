@@ -56,7 +56,7 @@ static __inline void r128DrawTriangleVB( r128ContextPtr r128ctx,
 					 r128Vertex *v2 )
 {
     int vertsize = r128ctx->vertsize;
-    CARD32 *vb = r128AllocVertexDwordsInlined( r128ctx, 3 * vertsize );
+    CARD32 *vb = r128AllocVertexDwordsInline( r128ctx, 3 * vertsize );
     int j;
 
 #if defined (USE_X86_ASM)
@@ -98,7 +98,7 @@ static __inline void r128DrawLineVB( r128ContextPtr r128ctx,
 				     float width )
 {
     int vertsize = r128ctx->vertsize;
-    CARD32 *vb = r128AllocVertexDwordsInlined( r128ctx, 6 * vertsize );
+    CARD32 *vb = r128AllocVertexDwordsInline( r128ctx, 6 * vertsize );
     float dx, dy, ix, iy;
     int j;
 
@@ -155,7 +155,7 @@ static __inline void r128DrawPointVB( r128ContextPtr r128ctx,
 				      r128Vertex *tmp, float sz )
 {
     int vertsize = r128ctx->vertsize;
-    CARD32 *vb = r128AllocVertexDwordsInlined( r128ctx, 6 * vertsize );
+    CARD32 *vb = r128AllocVertexDwordsInline( r128ctx, 6 * vertsize );
     int j;
 
     *(float *)&vb[0] = tmp->vert1.x - sz;

@@ -46,7 +46,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "extensions.h"
 
-#define R128_DD_DATE	"20000630"
+#define R128_DATE	"20000905"
 
 
 /* Driver entry point for clearing color and ancillary buffers */
@@ -55,10 +55,28 @@ static GLbitfield r128DDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 {
    r128ContextPtr r128ctx = R128_CONTEXT( ctx );
 
+   if ( R128_DEBUG & DEBUG_VERBOSE_API ) {
+      fprintf( stderr, "%s:\n", __FUNCTION__ );
+   }
+
    FLUSH_BATCH( r128ctx );
 
    if ( r128ctx->new_state )
       r128DDUpdateHWState( ctx );
+
+
+   /* FIXME: We need to update the masks and other state for clears */
+   if ( r128ctx->dirty & ~R128_UPLOAD_CLIPRECTS ) {
+      LOCK_HARDWARE( r128ctx );
+      r128EmitHwStateLocked( r128ctx );
+      UNLOCK_HARDWARE( r128ctx );
+   }
+   if ( r128ctx->sarea->dirty & ~R128_UPLOAD_CLIPRECTS ) {
+      LOCK_HARDWARE( r128ctx );
+      r128UploadHwStateLocked( r128ctx );
+      UNLOCK_HARDWARE( r128ctx );
+   }
+
 
    if ( mask & DD_FRONT_LEFT_BIT ) {
       r128ClearColorBuffer( r128ctx, all, cx, cy, cw, ch,
@@ -105,18 +123,22 @@ static const GLubyte *r128DDGetString( GLcontext *ctx, GLenum name )
 {
    r128ContextPtr r128ctx = R128_CONTEXT( ctx );
 
-   switch (name) {
+   switch ( name ) {
    case GL_VENDOR:
-      return "Precision Insight, Inc.";
+      return "VA Linux Systems, Inc.";
 
    case GL_RENDERER:
-      if (R128_IS_PLAIN( r128ctx ))
-	 return "Mesa DRI Rage128 " R128_DD_DATE;
-      if (R128_IS_PRO( r128ctx ))
-	 return "Mesa DRI Rage128Pro " R128_DD_DATE;
-      if (R128_IS_MOBILITY( r128ctx ))
-	 return "Mesa DRI Rage128Mobility " R128_DD_DATE;
-      return "Mesa DRI Rage128 " R128_DD_DATE;
+      if ( R128_IS_PLAIN( r128ctx ) ) {
+	 return "Mesa DRI Rage128 " R128_DATE;
+      }
+      if ( R128_IS_PRO( r128ctx ) ) {
+	 return "Mesa DRI Rage128 " R128_DATE " (Rage 128 Pro)";
+      }
+      if ( R128_IS_MOBILITY( r128ctx ) ) {
+	 return "Mesa DRI Rage128 " R128_DATE " (Rage 128 Mobility)";
+      }
+      /* Default to standard Rage 128 */
+      return "Mesa DRI Rage128 " R128_DATE " (Unknown)";
 
    default:
       return NULL;

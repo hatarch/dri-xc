@@ -215,51 +215,61 @@ GLboolean XMesaUnbindContext(__DRIcontextPrivate *driContextPriv)
     return GL_TRUE;
 }
 
-/* Update the hardware state.  This is called if another context has
-   grabbed the hardware lock, which includes the X server.  This
-   function also updates the driver's window state after the X server
-   moves, resizes or restacks a window -- the change will be reflected
-   in the drawable position and clip rects.  Since the X server grabs
-   the hardware lock when it changes the window state, this routine will
-   automatically be called after such a change. */
-/* NOTE: This routine is only called while holding the hardware lock. */
-void XMesaUpdateState(__DRIcontextPrivate *driContextPriv)
-{
-    r128ContextPtr        r128ctx = driContextPriv->driverPrivate;
-    __DRIscreenPrivate   *sPriv   = R128_DRISCREEN(r128ctx);
-    __DRIdrawablePrivate *dPriv   = R128_DRIDRAWABLE(r128ctx);
-    int                   stamp   = dPriv->lastStamp;
-    R128SAREAPriv *sarea = r128ctx->sarea;
-    int              i;
-
-    /* The window might have moved, so we might need to get new clip
-       rects.
-
-       NOTE: This releases and regrabs the hw lock to allow the X server
-       to respond to the DRI protocol request for new drawable info.
-       Since the hardware state depends on having the latest drawable
-       clip rects, all state checking must be done _after_ this call. */
-    XMESA_VALIDATE_DRAWABLE_INFO(r128ctx->display, sPriv, dPriv);
-
-    if ( sarea->ctxOwner != r128ctx->driContext->hHWContext ) {
-	sarea->ctxOwner = r128ctx->driContext->hHWContext;
-	r128ctx->dirty = ~0;
-	r128EmitHwStateLocked( r128ctx );
-    }
-
-    for ( i = 0 ; i < r128ctx->r128Screen->NRTexHeaps ; i++ ) {
-	r128AgeTextures( r128ctx, i );
-    }
-
-    if ( stamp != dPriv->lastStamp )
-       r128UpdateWindow( r128ctx->glCtx );
-}
-
 /* This function is called by libGL.so as soon as libGL.so is loaded.
  * This is where we'd register new extension functions with the dispatcher.
  */
-void __driRegisterExtensions(void)
+void __driRegisterExtensions( void )
 {
+}
+
+/* Update the hardware state.  This is called if another context has
+ * grabbed the hardware lock, which includes the X server.  This
+ * function also updates the driver's window state after the X server
+ * moves, resizes or restacks a window -- the change will be reflected
+ * in the drawable position and clip rects.  Since the X server grabs
+ * the hardware lock when it changes the window state, this routine will
+ * automatically be called after such a change.
+ */
+void r128GetLock( r128ContextPtr r128ctx, GLuint flags )
+{
+   __DRIdrawablePrivate *dPriv = r128ctx->driDrawable;
+   __DRIscreenPrivate *sPriv = r128ctx->driScreen;
+   R128SAREAPriv *sarea = r128ctx->sarea;
+   int stamp = dPriv->lastStamp;
+   int i;
+
+   drmGetLock( r128ctx->driFd, r128ctx->hHWContext, flags );
+
+   /* The window might have moved, so we might need to get new clip
+    * rects.
+    *
+    * NOTE: This releases and regrabs the hw lock to allow the X server
+    * to respond to the DRI protocol request for new drawable info.
+    * Since the hardware state depends on having the latest drawable
+    * clip rects, all state checking must be done _after_ this call.
+    */
+   XMESA_VALIDATE_DRAWABLE_INFO( r128ctx->display, sPriv, dPriv );
+
+   if ( stamp != dPriv->lastStamp ) {
+      r128ctx->new_state = R128_NEW_WINDOW;
+      r128ctx->SetupDone = 0;
+   }
+
+   r128ctx->dirty |= R128_UPLOAD_CONTEXT | R128_UPLOAD_CLIPRECTS;
+
+   r128ctx->numClipRects = dPriv->numClipRects;
+   r128ctx->pClipRects = dPriv->pClipRects;
+
+   if ( sarea->ctxOwner != r128ctx->hHWContext ) {
+      sarea->ctxOwner = r128ctx->hHWContext;
+      r128ctx->dirty = ~0;
+   }
+
+   for ( i = 0 ; i < r128ctx->lastTexHeap ; i++ ) {
+      if ( sarea->texAge[i] != r128ctx->lastTexAge[i] ) {
+	 r128AgeTextures( r128ctx, i );
+      }
+   }
 }
 
 #endif

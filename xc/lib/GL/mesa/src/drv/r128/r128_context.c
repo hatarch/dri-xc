@@ -71,6 +71,7 @@ GLboolean r128CreateContext(Display *dpy, GLvisual *glVisual,
     r128ctx->driScreen   = sPriv;
     r128ctx->driDrawable = NULL; /* Set by XMesaMakeCurrent */
 
+    r128ctx->hHWContext  = driContextPriv->hHWContext;
     r128ctx->driFd       = sPriv->fd;
     r128ctx->driHwLock   = &sPriv->pSAREA->lock;
 
@@ -87,6 +88,7 @@ GLboolean r128CreateContext(Display *dpy, GLvisual *glVisual,
 	r128ctx->texHeap[i] = mmInit(0, r128scrn->texSize[i]);
 	r128ctx->lastTexAge[i] = -1;
     }
+    r128ctx->lastTexHeap = r128scrn->NRTexHeaps;
 
     r128ctx->BufferSize  = glVisual->DepthBits;
     r128ctx->DepthSize   = glVisual->DepthBits;
