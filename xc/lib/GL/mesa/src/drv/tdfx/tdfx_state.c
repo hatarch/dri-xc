@@ -606,6 +606,17 @@ static GLboolean tdfxDDColorMask( GLcontext *ctx,
       fxMesa->Color.ColorMask[BCOMP] = b;
       fxMesa->Color.ColorMask[ACOMP] = a;
       fxMesa->dirty |= TDFX_UPLOAD_COLOR_MASK;
+
+      if (ctx->Visual->RedBits < 8) {
+         /* Can't do RGB colormasking in 16bpp mode. */
+         /* We can completely ignore the alpha mask. */
+         if (r != g || g != b) {
+            fxMesa->Fallback |= TDFX_FALLBACK_COLORMASK;
+         }
+         else {
+            fxMesa->Fallback &= ~TDFX_FALLBACK_COLORMASK;
+         }
+      }
    }
 
    return GL_FALSE; /* This forces the software paths to do colormasking. */
