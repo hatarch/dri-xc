@@ -47,6 +47,11 @@ XF86MISCOBJS = xf86misc.o
  XF86DGAOBJS = xf86dga.o xf86dga2.o
 #endif
 
+#if BuildXF86SmtExt
+ XF86SMTSRCS = xf86smt.c
+ XF86SMTOBJS = xf86smt.o
+#endif
+
 #if BuildXvExt
       XVSRCS = xvmain.c xvdisp.c
       XVOBJS = xvmain.o xvdisp.o
@@ -85,14 +90,14 @@ XF86MISCOBJS = xf86misc.o
        SRCS = shape.c $(SHMSRCS) $(MULTIBUFSRC) \
               mitmisc.c xtest.c xtest1di.c xtest1dd.c sleepuntil.c \
 	      bigreq.c sync.c $(SCRNSAVSRC) xcmisc.c $(VIDMODESRCS) \
-	      $(XF86MISCSRCS) $(XF86DGASRCS) $(SECURITYSRCS) \
+	      $(XF86MISCSRCS) $(XF86DGASRCS) $(XF86SMTSRCS) $(SECURITYSRCS) \
 	      $(APPGROUPSRCS) xprint.c $(CUPSRCS) $(PNRXSRCS) $(DPMSSRCS) \
 	      $(EVISRCS) $(XVSRCS) $(XANTISRCS)
 
        OBJS = shape.o $(SHMOBJS) $(MULTIBUFOBJ) \
               mitmisc.o xtest.o xtest1di.o xtest1dd.o sleepuntil.o \
               bigreq.o sync.o $(SCRNSAVOBJ) xcmisc.o $(VIDMODEOBJS) \
-	      $(XF86MISCOBJS) $(XF86DGAOBJS) $(SECURITYOBJS) \
+	      $(XF86MISCOBJS) $(XF86DGAOBJS) $(XF86SMTOBJS) $(SECURITYOBJS) \
 	      $(APPGROUPOBJS) xprint.o $(CUPOBJS) $(PNRXOBJS) $(DPMSOBJS) \
 	      $(EVIOBJS) $(XVOBJS) $(XANTIOBJS)
 

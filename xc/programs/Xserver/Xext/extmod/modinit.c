@@ -222,6 +222,14 @@ ExtensionModule extensionModules[] = {
 	XFree86DGARegister
     },
 #endif
+#ifdef XFreeSMT
+    {
+	XFree86SMTExtensionInit,
+	XF86SMTNAME,
+	NULL,
+	XFree86SMTRegister
+    },
+#endif
 #ifdef DPMSExtension
     {
 	DPMSExtensionInit,
