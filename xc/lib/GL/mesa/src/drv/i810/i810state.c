@@ -995,8 +995,8 @@ void i810DDInitState( i810ContextPtr imesa )
 
 #define INTERESTED (~(NEW_MODELVIEW|NEW_PROJECTION|\
                       NEW_TEXTURE_MATRIX|\
-                      NEW_USER_CLIP|NEW_CLIENT_STATE|\
-                      NEW_TEXTURE_ENABLE))
+                      NEW_USER_CLIP|NEW_CLIENT_STATE))
+
 
 void i810DDUpdateState( GLcontext *ctx )
 {
