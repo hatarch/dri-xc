@@ -104,6 +104,7 @@ extern void r200InitIoctlFuncs( GLcontext *ctx );
 extern void *r200AllocateMemoryNV( GLsizei size, GLfloat readfreq,
 				   GLfloat writefreq, GLfloat priority );
 extern void r200FreeMemoryNV( GLvoid *pointer );
+extern GLuint r200GetAGPOffset( const GLvoid *pointer );
 extern GLboolean r200IsAgpMemory( r200ContextPtr rmesa, const GLvoid *pointer,
 				  GLint size );
 

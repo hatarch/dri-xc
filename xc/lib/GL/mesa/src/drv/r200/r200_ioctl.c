@@ -754,6 +754,7 @@ void *r200AllocateMemoryNV(GLsizei size, GLfloat readfreq,
 }
 
 
+/* Called via glXFreeMemoryNV() */
 void r200FreeMemoryNV(GLvoid *pointer)
 {
    GET_CURRENT_CONTEXT(ctx);
@@ -788,6 +789,13 @@ void r200FreeMemoryNV(GLvoid *pointer)
    if (ret) 
       fprintf(stderr, "%s: DRM_RADEON_FREE ret %d\n", __FUNCTION__, ret);
 }
+
+/* Called via glXGetAGPOffsetMESA() */
+GLuint r200GetAGPOffset(const GLvoid *pointer)
+{
+   return ~0;
+}
+
 
 GLboolean r200IsAgpMemory( r200ContextPtr rmesa, const GLvoid *pointer,
 			   GLint size )

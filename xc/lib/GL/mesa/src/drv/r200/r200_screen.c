@@ -372,20 +372,36 @@ __driRegisterExtensions( void )
    /* dlopen ourself */
    void *dll = dlopen(NULL, RTLD_GLOBAL);
    if (dll) {
-      /* get pointer to libGL's __glXRegisterGLXFunction, if it exists */
       typedef void *(*registerFunc)(const char *funcName, void *funcAddr);
-      registerFunc reg = (registerFunc) dlsym(dll, "__glXRegisterGLXFunction");
-      if (reg) {
+      typedef void (*registerString)(const char *extName);
+
+      /* Get pointers to libGL's __glXRegisterGLXFunction
+       * and __glXRegisterGLXExtensionString, if they exist.
+       */
+      registerFunc regFunc = (registerFunc) dlsym(dll, "__glXRegisterGLXFunction");
+      registerString regString = (registerString) dlsym(dll, "__glXRegisterGLXExtensionString");
+
+      if (regFunc) {
          /* register our GLX extensions with libGL */
          void *p;
-         p = reg("glXAllocateMemoryNV", (void *) r200AllocateMemoryNV);
+         p = regFunc("glXAllocateMemoryNV", (void *) r200AllocateMemoryNV);
          if (p)
             ;  /* XXX already registered - what to do, wrap? */
 
-         p = reg("glXFreeMemoryNV", (void *) r200FreeMemoryNV);
+         p = regFunc("glXFreeMemoryNV", (void *) r200FreeMemoryNV);
+         if (p)
+            ;  /* XXX already registered - what to do, wrap? */
+
+         p = regFunc("glXGetAGPOffsetMESA", (void *) r200GetAGPOffset);
          if (p)
             ;  /* XXX already registered - what to do, wrap? */
       }
+
+      if (regString) {
+         regString("GLX_NV_vertex_array_range");
+         regString("GLX_MESA_agp_offset");
+      }
+
       dlclose(dll);
    }
 }
