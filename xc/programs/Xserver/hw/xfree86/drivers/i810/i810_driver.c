@@ -1605,8 +1605,6 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
    
    if (!xf86ReturnOptValBool(I810Options, OPTION_NOACCEL, FALSE)) {
       pI810->directRenderingEnabled = I810DRIScreenInit(pScreen); 
-      if (!pI810->directRenderingEnabled)
-         xf86DrvMsg(pScrn->scrnIndex, X_INFO, "direct rendering: fail 3\n");
    } else {
       pI810->directRenderingEnabled = FALSE;
    }
@@ -1765,7 +1763,6 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 #ifdef XF86DRI
    if (pI810->LpRing.mem.Start == 0) {
       pI810->directRenderingEnabled = 0;
-      xf86DrvMsg(pScrn->scrnIndex, X_INFO, "direct rendering: fail 0\n");
       I810DRICloseScreen(pScreen);
    }
 	 
@@ -1774,9 +1771,6 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
        * complete the DRI setup.
        */
       pI810->directRenderingEnabled = I810DRIFinishScreenInit(pScreen);
-      if (!pI810->directRenderingEnabled) {
-         xf86DrvMsg(pScrn->scrnIndex, X_INFO, "direct rendering: fail 1\n");
-      }
    }
 #endif
    
