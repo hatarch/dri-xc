@@ -538,8 +538,6 @@ I810DRIFinishScreenInit(ScreenPtr pScreen)
 }
 
 
-
-
 static void
 I810DRISwapContext(ScreenPtr pScreen, DRISyncType syncType, 
 		   DRIContextType oldContextType, void *oldContext,
@@ -563,36 +561,36 @@ I810DRISwapContext(ScreenPtr pScreen, DRISyncType syncType,
 static void
 I810DRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index)
 {
-  ScreenPtr pScreen = pWin->drawable.pScreen;
-  ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-  I810Ptr pI810 = I810PTR(pScrn);
-  BoxPtr pbox = REGION_RECTS(prgn);
-  int nbox = REGION_NUM_RECTS(prgn);
+   ScreenPtr pScreen = pWin->drawable.pScreen;
+   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+   I810Ptr pI810 = I810PTR(pScrn);
+   BoxPtr pbox = REGION_RECTS(prgn);
+   int nbox = REGION_NUM_RECTS(prgn);
 
-  I810SetupForSolidFill(pScrn, 0, GXcopy, -1);
-  while (nbox--) {
-    I810SelectBuffer(pScrn, I810_FRONT);
-    I810SubsequentSolidFillRect(pScrn, pbox->x1, pbox->y1, 
-				pbox->x2-pbox->x1, pbox->y2-pbox->y1);
-    I810SelectBuffer(pScrn, I810_BACK);
-    I810SubsequentSolidFillRect(pScrn, pbox->x1, pbox->y1, 
-				pbox->x2-pbox->x1, pbox->y2-pbox->y1);
-    pbox++;
-  }
+   I810SetupForSolidFill(pScrn, 0, GXcopy, -1);
+   while (nbox--) {
+      I810SelectBuffer(pScrn, I810_FRONT);
+      I810SubsequentSolidFillRect(pScrn, pbox->x1, pbox->y1, 
+				  pbox->x2-pbox->x1, pbox->y2-pbox->y1);
+      I810SelectBuffer(pScrn, I810_BACK);
+      I810SubsequentSolidFillRect(pScrn, pbox->x1, pbox->y1, 
+				  pbox->x2-pbox->x1, pbox->y2-pbox->y1);
+      pbox++;
+   }
 
-  /* Clear the depth buffer - uses 0xffff rather than 0.
-   */
-  pbox = REGION_RECTS(prgn);
-  nbox = REGION_NUM_RECTS(prgn);
-  I810SelectBuffer(pScrn, I810_DEPTH);
-  I810SetupForSolidFill(pScrn, 0xffff, GXcopy, -1);
-  while (nbox--) {  
-     I810SubsequentSolidFillRect(pScrn, pbox->x1, pbox->y1, 
-				 pbox->x2-pbox->x1, pbox->y2-pbox->y1);
-     pbox++;
-  }
-  I810SelectBuffer(pScrn, I810_FRONT);
-  pI810->AccelInfoRec->NeedToSync = TRUE;
+   /* Clear the depth buffer - uses 0xffff rather than 0.
+    */
+   pbox = REGION_RECTS(prgn);
+   nbox = REGION_NUM_RECTS(prgn);
+   I810SelectBuffer(pScrn, I810_DEPTH);
+   I810SetupForSolidFill(pScrn, 0xffff, GXcopy, -1);
+   while (nbox--) {  
+      I810SubsequentSolidFillRect(pScrn, pbox->x1, pbox->y1, 
+				  pbox->x2-pbox->x1, pbox->y2-pbox->y1);
+      pbox++;
+   }
+   I810SelectBuffer(pScrn, I810_FRONT);
+   pI810->AccelInfoRec->NeedToSync = TRUE;
 }
 
 /* This routine is a modified form of XAADoBitBlt with the calls to
@@ -610,129 +608,145 @@ static void
 I810DRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg, 
 		   RegionPtr prgnSrc, CARD32 index)
 {
-  ScreenPtr pScreen = pParent->drawable.pScreen;
-  ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-  I810Ptr pI810 = I810PTR(pScrn);
-  int nbox;
-  BoxPtr pbox, pboxTmp, pboxNext, pboxBase, pboxNew1, pboxNew2;
-  DDXPointPtr pptTmp, pptNew1, pptNew2;
-  int xdir, ydir;
-  int dx, dy, w, h;
-  DDXPointPtr pptSrc;
+   ScreenPtr pScreen = pParent->drawable.pScreen;
+   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+   I810Ptr pI810 = I810PTR(pScrn);
+   int nbox;
+   BoxPtr pbox, pboxTmp, pboxNext, pboxBase, pboxNew1, pboxNew2;
+   DDXPointPtr pptTmp, pptNew1, pptNew2;
+   int xdir, ydir;
+   int dx, dy;
 
-  pbox = REGION_RECTS(prgnSrc);
-  nbox = REGION_NUM_RECTS(prgnSrc);
-  pboxNew1 = 0;
-  pptNew1 = 0;
-  pboxNew2 = 0;
-  pboxNew2 = 0;
-  pptSrc = &ptOldOrg;
+   int screenwidth = pScrn->virtualX;
+   int screenheight = pScrn->virtualY;
 
-  dx = pParent->drawable.x - ptOldOrg.x;
-  dy = pParent->drawable.y - ptOldOrg.y;
+   DDXPointPtr pptSrc;
 
-  /* If the copy will overlap in Y, reverse the order */
-  if (dy>0) {
-    ydir = -1;
+   pbox = REGION_RECTS(prgnSrc);
+   nbox = REGION_NUM_RECTS(prgnSrc);
+   pboxNew1 = 0;
+   pptNew1 = 0;
+   pboxNew2 = 0;
+   pboxNew2 = 0;
+   pptSrc = &ptOldOrg;
 
-    if (nbox>1) {
-      /* Keep ordering in each band, reverse order of bands */
-      pboxNew1 = (BoxPtr)ALLOCATE_LOCAL(sizeof(BoxRec)*nbox);
-      if (!pboxNew1) return;
-      pptNew1 = (DDXPointPtr)ALLOCATE_LOCAL(sizeof(DDXPointRec)*nbox);
-      if (!pptNew1) {
-	DEALLOCATE_LOCAL(pboxNew1);
-	return;
+   dx = pParent->drawable.x - ptOldOrg.x;
+   dy = pParent->drawable.y - ptOldOrg.y;
+
+   /* If the copy will overlap in Y, reverse the order */
+   if (dy>0) {
+      ydir = -1;
+
+      if (nbox>1) {
+	 /* Keep ordering in each band, reverse order of bands */
+	 pboxNew1 = (BoxPtr)ALLOCATE_LOCAL(sizeof(BoxRec)*nbox);
+	 if (!pboxNew1) return;
+	 pptNew1 = (DDXPointPtr)ALLOCATE_LOCAL(sizeof(DDXPointRec)*nbox);
+	 if (!pptNew1) {
+	    DEALLOCATE_LOCAL(pboxNew1);
+	    return;
+	 }
+	 pboxBase = pboxNext = pbox+nbox-1;
+	 while (pboxBase >= pbox) {
+	    while ((pboxNext >= pbox) && (pboxBase->y1 == pboxNext->y1))
+	       pboxNext--;
+	    pboxTmp = pboxNext+1;
+	    pptTmp = pptSrc + (pboxTmp - pbox);
+	    while (pboxTmp <= pboxBase) {
+	       *pboxNew1++ = *pboxTmp++;
+	       *pptNew1++ = *pptTmp++;
+	    }
+	    pboxBase = pboxNext;
+	 }
+	 pboxNew1 -= nbox;
+	 pbox = pboxNew1;
+	 pptNew1 -= nbox;
+	 pptSrc = pptNew1;
       }
-      pboxBase = pboxNext = pbox+nbox-1;
-      while (pboxBase >= pbox) {
-	while ((pboxNext >= pbox) && (pboxBase->y1 == pboxNext->y1))
-	  pboxNext--;
-	pboxTmp = pboxNext+1;
-	pptTmp = pptSrc + (pboxTmp - pbox);
-	while (pboxTmp <= pboxBase) {
-	  *pboxNew1++ = *pboxTmp++;
-	  *pptNew1++ = *pptTmp++;
-	}
-	pboxBase = pboxNext;
+   } else {
+      /* No changes required */
+      ydir = 1;
+   }
+
+   /* If the regions will overlap in X, reverse the order */
+   if (dx>0) {
+      xdir = -1;
+
+      if (nbox > 1) {
+	 /*reverse orderof rects in each band */
+	 pboxNew2 = (BoxPtr)ALLOCATE_LOCAL(sizeof(BoxRec)*nbox);
+	 pptNew2 = (DDXPointPtr)ALLOCATE_LOCAL(sizeof(DDXPointRec)*nbox);
+	 if (!pboxNew2 || !pptNew2) {
+	    if (pptNew2) DEALLOCATE_LOCAL(pptNew2);
+	    if (pboxNew2) DEALLOCATE_LOCAL(pboxNew2);
+	    if (pboxNew1) {
+	       DEALLOCATE_LOCAL(pptNew1);
+	       DEALLOCATE_LOCAL(pboxNew1);
+	    }
+	    return;
+	 }
+	 pboxBase = pboxNext = pbox;
+	 while (pboxBase < pbox+nbox) {
+	    while ((pboxNext < pbox+nbox) && (pboxNext->y1 == pboxBase->y1))
+	       pboxNext++;
+	    pboxTmp = pboxNext;
+	    pptTmp = pptSrc + (pboxTmp - pbox);
+	    while (pboxTmp != pboxBase) {
+	       *pboxNew2++ = *--pboxTmp;
+	       *pptNew2++ = *--pptTmp;
+	    }
+	    pboxBase = pboxNext;
+	 }
+	 pboxNew2 -= nbox;
+	 pbox = pboxNew2;
+	 pptNew2 -= nbox;
+	 pptSrc = pptNew2;
       }
-      pboxNew1 -= nbox;
-      pbox = pboxNew1;
-      pptNew1 -= nbox;
-      pptSrc = pptNew1;
-    }
-  } else {
-    /* No changes required */
-    ydir = 1;
-  }
+   } else {
+      /* No changes are needed */
+      xdir = 1;
+   }
 
-  /* If the regions will overlap in X, reverse the order */
-  if (dx>0) {
-    xdir = -1;
+   /* SelectBuffer isn't really a good concept for the i810.
+    */
+   I810EmitFlush(pScrn);
+   I810SetupForScreenToScreenCopy(pScrn, xdir, ydir, GXcopy, -1, -1);
+   while (nbox--) {
+      
+      int x1 = pbox->x1;
+      int y1 = pbox->y1;
 
-    if (nbox > 1) {
-      /*reverse orderof rects in each band */
-      pboxNew2 = (BoxPtr)ALLOCATE_LOCAL(sizeof(BoxRec)*nbox);
-      pptNew2 = (DDXPointPtr)ALLOCATE_LOCAL(sizeof(DDXPointRec)*nbox);
-      if (!pboxNew2 || !pptNew2) {
-	if (pptNew2) DEALLOCATE_LOCAL(pptNew2);
-	if (pboxNew2) DEALLOCATE_LOCAL(pboxNew2);
-	if (pboxNew1) {
-	  DEALLOCATE_LOCAL(pptNew1);
-	  DEALLOCATE_LOCAL(pboxNew1);
-	}
-	return;
-      }
-      pboxBase = pboxNext = pbox;
-      while (pboxBase < pbox+nbox) {
-	while ((pboxNext < pbox+nbox) && (pboxNext->y1 == pboxBase->y1))
-	  pboxNext++;
-	pboxTmp = pboxNext;
-	pptTmp = pptSrc + (pboxTmp - pbox);
-	while (pboxTmp != pboxBase) {
-	  *pboxNew2++ = *--pboxTmp;
-	  *pptNew2++ = *--pptTmp;
-	}
-	pboxBase = pboxNext;
-      }
-      pboxNew2 -= nbox;
-      pbox = pboxNew2;
-      pptNew2 -= nbox;
-      pptSrc = pptNew2;
-    }
-  } else {
-    /* No changes are needed */
-    xdir = 1;
-  }
+      int destx = x1 + dx;
+      int desty = y1 + dy;
 
-  /* SelectBuffer isn't really a good concept for the i810.
-   */
-  I810EmitFlush(pScrn);
-  I810SetupForScreenToScreenCopy(pScrn, xdir, ydir, GXcopy, -1, -1);
-  while (nbox--) {
-    w=pbox->x2-pbox->x1+1;
-    h=pbox->y2-pbox->y1+1;
-    ErrorF( "MoveBuffers %d,%d %dx%d dx: %d dy: %d\n",
-	    pbox->x1, pbox->y1, w, h, dx, dy);
-    I810SelectBuffer(pScrn, I810_BACK);
-    I810SubsequentScreenToScreenCopy(pScrn, pbox->x1, pbox->y1, 
-				     pbox->x1+dx, pbox->y1+dy, w, h);
-    I810SelectBuffer(pScrn, I810_DEPTH);
-    I810SubsequentScreenToScreenCopy(pScrn, pbox->x1, pbox->y1, 
-				     pbox->x1+dx, pbox->y1+dy, w, h);
-    pbox++;
-  }
-  I810SelectBuffer(pScrn, I810_FRONT);
-  I810EmitFlush(pScrn);
+      int w=pbox->x2-x1+1;
+      int h=pbox->y2-y1+1;
+      
+      if ( destx < 0 ) w += destx, destx = 0; 
+      if ( desty < 0 ) h += desty, desty = 0;
+      if ( destx + w > screenwidth ) w = screenwidth - destx;
+      if ( desty + h > screenheight ) h = screenheight - desty;
 
-  if (pboxNew2) {
-    DEALLOCATE_LOCAL(pptNew2);
-    DEALLOCATE_LOCAL(pboxNew2);
-  }
-  if (pboxNew1) {
-    DEALLOCATE_LOCAL(pptNew1);
-    DEALLOCATE_LOCAL(pboxNew1);
-  }
+      ErrorF( "MoveBuffers %d,%d %dx%d dx: %d dy: %d\n",
+	      x1, y1, w, h, dx, dy);
 
-  pI810->AccelInfoRec->NeedToSync = TRUE;
+      I810SelectBuffer(pScrn, I810_BACK);
+      I810SubsequentScreenToScreenCopy(pScrn, x1, y1, destx, desty, w, h);
+      I810SelectBuffer(pScrn, I810_DEPTH);
+      I810SubsequentScreenToScreenCopy(pScrn, x1, y1, destx, desty, w, h);
+      pbox++;
+   }
+   I810SelectBuffer(pScrn, I810_FRONT);
+   I810EmitFlush(pScrn);
+
+   if (pboxNew2) {
+      DEALLOCATE_LOCAL(pptNew2);
+      DEALLOCATE_LOCAL(pboxNew2);
+   }
+   if (pboxNew1) {
+      DEALLOCATE_LOCAL(pptNew1);
+      DEALLOCATE_LOCAL(pboxNew1);
+   }
+
+   pI810->AccelInfoRec->NeedToSync = TRUE;
 }
