@@ -362,8 +362,12 @@ void radeonInitState( radeonContextPtr rmesa )
 				     RADEON_ROUND_MODE_TRUNC |
 				     RADEON_ROUND_PREC_8TH_PIX);
 
-   rmesa->hw.set.cmd[SET_SE_CNTL_STATUS] = (RADEON_VC_NO_SWAP 
-					    /*  | RADEON_TCL_BYPASS */);
+   rmesa->hw.set.cmd[SET_SE_CNTL_STATUS] = (/* RADEON_TCL_BYPASS | */
+#ifdef MESA_BIG_ENDIAN
+					    RADEON_VC_32BIT_SWAP);
+#else
+					    RADEON_VC_NO_SWAP);
+#endif
 
    rmesa->hw.set.cmd[SET_SE_COORDFMT] = (
       RADEON_VTX_W0_IS_NOT_1_OVER_W0 |
@@ -518,7 +522,7 @@ void radeonInitState( radeonContextPtr rmesa )
 
    TNL_CONTEXT(ctx)->Driver.NotifyMaterialChange( ctx );
 
-   for (i = 0 ; i < 8; i++) {
+   for (i = 0 ; i < 6; i++) {
       ctx->Driver.ClipPlane( ctx, GL_CLIP_PLANE0 + i, NULL );
    }
 

@@ -1207,14 +1207,14 @@ static void RADEONDRISAREAInit(ScreenPtr pScreen,
     ctx->se_vport_zscale  = 0x00000000;
     ctx->se_vport_zoffset = 0x00000000;
 
-    if (info->IsM6) {
-       ctx->se_cntl_status = (RADEON_VC_NO_SWAP |
-			      RADEON_TCL_BYPASS);
-    }
-    else {
-       ctx->se_cntl_status = (RADEON_VC_NO_SWAP);
-    }
+#if X_BYTE_ORDER == X_LITTLE_ENDIAN
+    ctx->se_cntl_status = RADEON_VC_NO_SWAP;
+#else
+    ctx->se_cntl_status = RADEON_VC_32BIT_SWAP;
+#endif
 
+    if (info->IsM6)
+	ctx->se_cntl_status |= RADEON_TCL_BYPASS;
 
     ctx->re_top_left = ((0 << RADEON_RE_LEFT_SHIFT) |
 			(0 << RADEON_RE_TOP_SHIFT) );
@@ -1426,7 +1426,7 @@ Bool RADEONDRIScreenInit(ScreenPtr pScreen)
 	if (version->version_minor < 3) {
             xf86DrvMsg(pScreen->myNum, X_WARNING,
                 "[dri] Some DRI features disabled because of version mismatch.\n"
- 	        "[dri] radeon.o kernel module version is %d.%d.%d but 1.1.3 is preferred.\n",
+ 	        "[dri] radeon.o kernel module version is %d.%d.%d but 1.3.1 or later is preferred.\n",
                 version->version_major,
                 version->version_minor,
                 version->version_patchlevel);

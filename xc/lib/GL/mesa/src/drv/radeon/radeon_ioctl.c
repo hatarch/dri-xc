@@ -291,6 +291,7 @@ void radeonEmitVertexAOS( radeonContextPtr rmesa,
    cmd = (drmRadeonCmdHeader *)radeonAllocCmdBuf( rmesa, 5 * sizeof(int),
 						  __FUNCTION__ );
 
+   cmd[0].i = 0;
    cmd[0].header.cmd_type = RADEON_CMD_PACKET3;
    cmd[1].i = RADEON_CP_PACKET3_3D_LOAD_VBPNTR | (2 << 16);
    cmd[2].i = 1;
@@ -856,14 +857,14 @@ static void radeonClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
       clear.depth_mask  = rmesa->state.stencil.clear;
       clear.depth_boxes = depth_boxes;
 
-      nr = rmesa->sarea->nbox;
+      n--;
       b = rmesa->sarea->boxes;
-      for ( i = 0 ; i < nr ; i++ ) {
-	 depth_boxes[i].f[RADEON_CLEAR_X1] = (float)b[i].x1;
-	 depth_boxes[i].f[RADEON_CLEAR_Y1] = (float)b[i].y1;
-	 depth_boxes[i].f[RADEON_CLEAR_X2] = (float)b[i].x2;
-	 depth_boxes[i].f[RADEON_CLEAR_Y2] = (float)b[i].y2;
-	 depth_boxes[i].f[RADEON_CLEAR_DEPTH] = 
+      for ( ; n >= 0 ; n-- ) {
+	 depth_boxes[n].f[RADEON_CLEAR_X1] = (float)b[n].x1;
+	 depth_boxes[n].f[RADEON_CLEAR_Y1] = (float)b[n].y1;
+	 depth_boxes[n].f[RADEON_CLEAR_X2] = (float)b[n].x2;
+	 depth_boxes[n].f[RADEON_CLEAR_Y2] = (float)b[n].y2;
+	 depth_boxes[n].f[RADEON_CLEAR_DEPTH] = 
 	    (float)rmesa->state.depth.clear;
       }
 

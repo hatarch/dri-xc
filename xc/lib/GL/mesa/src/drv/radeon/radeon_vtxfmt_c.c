@@ -112,72 +112,71 @@ static void radeon_Vertex2fv( const GLfloat *v )
  */
 static void radeon_Color3ub_ub( GLubyte r, GLubyte g, GLubyte b )
 {
-   GLubyte *dest = vb.ubytecolorptr;
-   dest[0] = r;
-   dest[1] = g;
-   dest[2] = b;
-   dest[3] = 0xff;
+   radeon_color_t *dest = vb.colorptr;
+   dest->red	= r;
+   dest->green	= g;
+   dest->blue	= b;
+   dest->alpha	= 0xff;
 }
 
 static void radeon_Color3ubv_ub( const GLubyte *v )
 {
-   GLubyte *dest = vb.ubytecolorptr;
-   dest[0] = v[0];
-   dest[1] = v[1];
-   dest[2] = v[2];
-   dest[3] = 0xff;
+   radeon_color_t *dest = vb.colorptr;
+   dest->red	= v[0];
+   dest->green	= v[1];
+   dest->blue	= v[2];
+   dest->alpha	= 0xff;
 }
 
 static void radeon_Color4ub_ub( GLubyte r, GLubyte g, GLubyte b, GLubyte a )
 {
-   GLubyte *dest = vb.ubytecolorptr;
-   dest[0] = r;
-   dest[1] = g;
-   dest[2] = b;
-   dest[3] = a;
+   radeon_color_t *dest = vb.colorptr;
+   dest->red	= r;
+   dest->green	= g;
+   dest->blue	= b;
+   dest->alpha	= a;
 }
 
 static void radeon_Color4ubv_ub( const GLubyte *v )
 {
-   GLubyte *dest = vb.ubytecolorptr;
-   *(int *)dest = *(int *)v;
+   *(GLuint *)vb.colorptr = LE32_TO_CPU(*(GLuint *)v);
 }
 
 
 static void radeon_Color3f_ub( GLfloat r, GLfloat g, GLfloat b )
 {
-   GLubyte *dest = vb.ubytecolorptr;
-   UNCLAMPED_FLOAT_TO_UBYTE( dest[0], r );
-   UNCLAMPED_FLOAT_TO_UBYTE( dest[1], g );
-   UNCLAMPED_FLOAT_TO_UBYTE( dest[2], b );
-   dest[3] = 255;
+   radeon_color_t *dest = vb.colorptr;
+   UNCLAMPED_FLOAT_TO_UBYTE( dest->red,   r );
+   UNCLAMPED_FLOAT_TO_UBYTE( dest->green, g );
+   UNCLAMPED_FLOAT_TO_UBYTE( dest->blue,  b );
+   dest->alpha = 255;
 }
 
 static void radeon_Color3fv_ub( const GLfloat *v )
 {
-   GLubyte *dest = vb.ubytecolorptr;
-   UNCLAMPED_FLOAT_TO_UBYTE( dest[0], v[0] );
-   UNCLAMPED_FLOAT_TO_UBYTE( dest[1], v[1] );
-   UNCLAMPED_FLOAT_TO_UBYTE( dest[2], v[2] );
-   dest[3] = 255;
+   radeon_color_t *dest = vb.colorptr;
+   UNCLAMPED_FLOAT_TO_UBYTE( dest->red,   v[0] );
+   UNCLAMPED_FLOAT_TO_UBYTE( dest->green, v[1] );
+   UNCLAMPED_FLOAT_TO_UBYTE( dest->blue,  v[2] );
+   dest->alpha = 255;
 }
 
 static void radeon_Color4f_ub( GLfloat r, GLfloat g, GLfloat b, GLfloat a )
 {
-   GLubyte *dest = vb.ubytecolorptr;
-   UNCLAMPED_FLOAT_TO_UBYTE( dest[0], r );
-   UNCLAMPED_FLOAT_TO_UBYTE( dest[1], g );
-   UNCLAMPED_FLOAT_TO_UBYTE( dest[2], b );
-   UNCLAMPED_FLOAT_TO_UBYTE( dest[3], a );
+   radeon_color_t *dest = vb.colorptr;
+   UNCLAMPED_FLOAT_TO_UBYTE( dest->red,   r );
+   UNCLAMPED_FLOAT_TO_UBYTE( dest->green, g );
+   UNCLAMPED_FLOAT_TO_UBYTE( dest->blue,  b );
+   UNCLAMPED_FLOAT_TO_UBYTE( dest->alpha, a );
 }
 
 static void radeon_Color4fv_ub( const GLfloat *v )
 {
-   GLubyte *dest = vb.ubytecolorptr;
-   UNCLAMPED_FLOAT_TO_UBYTE( dest[0], v[0] );
-   UNCLAMPED_FLOAT_TO_UBYTE( dest[1], v[1] );
-   UNCLAMPED_FLOAT_TO_UBYTE( dest[2], v[2] );
-   UNCLAMPED_FLOAT_TO_UBYTE( dest[3], v[3] );
+   radeon_color_t *dest = vb.colorptr;
+   UNCLAMPED_FLOAT_TO_UBYTE( dest->red,	  v[0] );
+   UNCLAMPED_FLOAT_TO_UBYTE( dest->green, v[1] );
+   UNCLAMPED_FLOAT_TO_UBYTE( dest->blue,  v[2] );
+   UNCLAMPED_FLOAT_TO_UBYTE( dest->alpha, v[3] );
 }
 
 
@@ -333,38 +332,38 @@ static void radeon_Color4fv_3f( const GLfloat *v )
  */
 static void radeon_SecondaryColor3ubEXT( GLubyte r, GLubyte g, GLubyte b )
 {
-   GLubyte *dest = vb.ubytespecptr;
-   dest[0] = r;
-   dest[1] = g;
-   dest[2] = b;
-   dest[3] = 0xff;
+   radeon_color_t *dest = vb.specptr;
+   dest->red	= r;
+   dest->green	= g;
+   dest->blue	= b;
+   dest->alpha	= 0xff;
 }
 
 static void radeon_SecondaryColor3ubvEXT( const GLubyte *v )
 {
-   GLubyte *dest = vb.ubytespecptr;
-   dest[0] = v[0];
-   dest[1] = v[1];
-   dest[2] = v[2];
-   dest[3] = 0xff;
+   radeon_color_t *dest = vb.specptr;
+   dest->red	= v[0];
+   dest->green	= v[1];
+   dest->blue	= v[2];
+   dest->alpha	= 0xff;
 }
 
 static void radeon_SecondaryColor3fEXT( GLfloat r, GLfloat g, GLfloat b )
 {
-   GLubyte *dest = vb.ubytespecptr;
-   UNCLAMPED_FLOAT_TO_UBYTE( dest[0], r );
-   UNCLAMPED_FLOAT_TO_UBYTE( dest[1], g );
-   UNCLAMPED_FLOAT_TO_UBYTE( dest[2], b );
-   dest[3] = 255;
+   radeon_color_t *dest = vb.specptr;
+   UNCLAMPED_FLOAT_TO_UBYTE( dest->red,	  r );
+   UNCLAMPED_FLOAT_TO_UBYTE( dest->green, g );
+   UNCLAMPED_FLOAT_TO_UBYTE( dest->blue,  b );
+   dest->alpha = 255;
 }
 
 static void radeon_SecondaryColor3fvEXT( const GLfloat *v )
 {
-   GLubyte *dest = vb.ubytespecptr;
-   UNCLAMPED_FLOAT_TO_UBYTE( dest[0], v[0] );
-   UNCLAMPED_FLOAT_TO_UBYTE( dest[1], v[1] );
-   UNCLAMPED_FLOAT_TO_UBYTE( dest[2], v[2] );
-   dest[3] = 255;
+   radeon_color_t *dest = vb.specptr;
+   UNCLAMPED_FLOAT_TO_UBYTE( dest->red,	  v[0] );
+   UNCLAMPED_FLOAT_TO_UBYTE( dest->green, v[1] );
+   UNCLAMPED_FLOAT_TO_UBYTE( dest->blue,  v[2] );
+   dest->alpha = 255;
 }
 
 

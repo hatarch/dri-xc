@@ -72,10 +72,13 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVRADEONBUILDDIR)radeon_texmem.o \
 		$(MESADRVRADEONBUILDDIR)radeon_texstate.o \
 		$(MESADRVRADEONBUILDDIR)radeon_vtxfmt.o \
-		$(MESADRVRADEONBUILDDIR)radeon_vtxfmt_c.o \
-		$(MESADRVRADEONBUILDDIR)radeon_vtxfmt_x86.o \
+		$(MESADRVRADEONBUILDDIR)radeon_vtxfmt_c.o
+
+#ifdef i386Architecture
+   RADEONOBJS += $(MESADRVRADEONBUILDDIR)radeon_vtxfmt_x86.o \
 		$(MESADRVRADEONBUILDDIR)radeon_vtxtmp_x86.o \
 		$(MESADRVRADEONBUILDDIR)radeon_vtxfmt_sse.o 
+#endif
 
    RADEONUOBJS = $(MESADRVRADEONBUILDDIR)unshared/radeon_context.o \
 		$(MESADRVRADEONBUILDDIR)unshared/radeon_compat.o \
@@ -93,10 +96,13 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVRADEONBUILDDIR)unshared/radeon_texmem.o \
 		$(MESADRVRADEONBUILDDIR)unshared/radeon_texstate.o \
 		$(MESADRVRADEONBUILDDIR)unshared/radeon_vtxfmt.o \
-		$(MESADRVRADEONBUILDDIR)unshared/radeon_vtxfmt_c.o \
-		$(MESADRVRADEONBUILDDIR)unshared/radeon_vtxfmt_x86.o \
+		$(MESADRVRADEONBUILDDIR)unshared/radeon_vtxfmt_c.o
+
+#ifdef i386Architecture
+   RADEONUOBJS += $(MESADRVRADEONBUILDDIR)unshared/radeon_vtxfmt_x86.o \
 		$(MESADRVRADEONBUILDDIR)unshared/radeon_vtxtmp_x86.o \
 		$(MESADRVRADEONBUILDDIR)unshared/radeon_vtxfmt_sse.o 
+#endif
 
    RADEONDOBJS = $(MESADRVRADEONBUILDDIR)debugger/radeon_context.o \
 		$(MESADRVRADEONBUILDDIR)debugger/radeon_compat.o \
@@ -114,10 +120,13 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVRADEONBUILDDIR)debugger/radeon_texmem.o \
 		$(MESADRVRADEONBUILDDIR)debugger/radeon_texstate.o \
 		$(MESADRVRADEONBUILDDIR)debugger/radeon_vtxfmt.o \
-		$(MESADRVRADEONBUILDDIR)debugger/radeon_vtxfmt_c.o \
-		$(MESADRVRADEONBUILDDIR)debugger/radeon_vtxfmt_x86.o \
+		$(MESADRVRADEONBUILDDIR)debugger/radeon_vtxfmt_c.o
+
+#ifdef i386Architecture
+   RADEONDOBJS += $(MESADRVRADEONBUILDDIR)debugger/radeon_vtxfmt_x86.o \
 		$(MESADRVRADEONBUILDDIR)debugger/radeon_vtxtmp_x86.o \
 		$(MESADRVRADEONBUILDDIR)debugger/radeon_vtxfmt_sse.o 
+#endif
 
    RADEONPOBJS = $(MESADRVRADEONBUILDDIR)profiled/radeon_context.o \
 		$(MESADRVRADEONBUILDDIR)profiled/radeon_compat.o \
@@ -135,10 +144,13 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVRADEONBUILDDIR)profiled/radeon_texmem.o \
 		$(MESADRVRADEONBUILDDIR)profiled/radeon_texstate.o \
 		$(MESADRVRADEONBUILDDIR)profiled/radeon_vtxfmt.o \
-		$(MESADRVRADEONBUILDDIR)profiled/radeon_vtxfmt_c.o \
-		$(MESADRVRADEONBUILDDIR)profiled/radeon_vtxfmt_x86.o \
+		$(MESADRVRADEONBUILDDIR)profiled/radeon_vtxfmt_c.o
+
+#ifdef i386Architecture
+   RADEONPOBJS += $(MESADRVRADEONBUILDDIR)profiled/radeon_vtxfmt_x86.o \
 		$(MESADRVRADEONBUILDDIR)profiled/radeon_vtxtmp_x86.o \
 		$(MESADRVRADEONBUILDDIR)profiled/radeon_vtxfmt_sse.o 
+#endif
 
 #ifdef NeedToLinkMesaSrc
 LinkSourceFile(radeon_context.c, $(MESADRVSRCDIR)/radeon)
