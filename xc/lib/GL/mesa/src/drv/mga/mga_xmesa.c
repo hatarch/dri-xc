@@ -48,7 +48,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "mgastate.h"
 #include "mgatex.h"
 #include "mgaspan.h"
-#include "mgadepth.h"
 #include "mgatris.h"
 #include "mgapipeline.h"
 #include "mgabuffers.h"
@@ -357,7 +356,7 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
 
 
    ctx->Driver.TriangleCaps = (DD_TRI_CULL|
-/*  			       DD_LIGHTING_CULL| */
+			       DD_LIGHTING_CULL|
 			       DD_TRI_LIGHT_TWOSIDE|
 			       DD_TRI_STIPPLE|
 			       DD_TRI_OFFSET);

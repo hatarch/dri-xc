@@ -103,37 +103,48 @@ static void TAG(line)( GLcontext *ctx, GLuint v0, GLuint v1, GLuint pv )
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
    mgaVertexPtr mgaVB = MGA_DRIVER_DATA(ctx->VB)->verts;
    float width = ctx->Line.Width;
+   GLfloat z0, z1;
+   GLuint c0, c1;
+   mgaVertex *vert0 = &mgaVB[v0];
+   mgaVertex *vert1 = &mgaVB[v1];
 
-   if (IND & (MGA_TWOSIDE_BIT|MGA_FLAT_BIT|MGA_OFFSET_BIT)) {
-      mgaVertex tmp0 = mgaVB[v0];
-      mgaVertex tmp1 = mgaVB[v1];
 
-      if (IND & MGA_TWOSIDE_BIT) {
-	 GLubyte (*vbcolor)[4] = ctx->VB->ColorPtr->data;
+   if (IND & MGA_TWOSIDE_BIT) {
+      GLubyte (*vbcolor)[4] = ctx->VB->ColorPtr->data;
 
-	 if (IND & MGA_FLAT_BIT) {
- 	    MGA_COLOR((char *)&tmp0.warp1.color,vbcolor[pv]);
-	    *(int *)&tmp1.warp1.color = *(int *)&tmp0.warp1.color;
-	 } else {
-	    MGA_COLOR((char *)&tmp0.warp1.color,vbcolor[v0]);
-	    MGA_COLOR((char *)&tmp1.warp1.color,vbcolor[v1]);
-	 }
-
-      } else if (IND & MGA_FLAT_BIT) {
-	 *(int *)&tmp0.warp1.color = *(int *)&mgaVB[pv].warp1.color;
-	 *(int *)&tmp1.warp1.color = *(int *)&mgaVB[pv].warp1.color;
+      if (IND & MGA_FLAT_BIT) {
+	 MGA_COLOR((char *)&vert0->warp1.color,vbcolor[pv]);
+	 *(int *)&vert1->warp1.color = *(int *)&vert0->warp1.color;
+      } else {
+	 MGA_COLOR((char *)&vert0->warp1.color,vbcolor[v0]);
+	 MGA_COLOR((char *)&vert1->warp1.color,vbcolor[v1]);
       }
-
-      if (IND & MGA_OFFSET_BIT) {
-	 GLfloat offset = ctx->LineZoffset * (1.0 / 0x10000); 
-	 tmp0.warp1.z += offset;
-	 tmp1.warp1.z += offset;
-      }
-
-      mga_draw_line( mmesa, &tmp0, &tmp1, width );
+   } else if (IND & MGA_FLAT_BIT) {
+      c0 = *(GLuint *) &(vert0->warp1.color);
+      c1 = *(GLuint *) &(vert1->warp1.color);
+      *(int *)&vert0->warp1.color = 
+	 *(int *)&vert1->warp1.color = *(int *)&mgaVB[pv].warp1.color;
    }
-   else
-      mga_draw_line( mmesa, &mgaVB[v0], &mgaVB[v1], width );
+
+   if (IND & MGA_OFFSET_BIT) {
+      GLfloat offset = ctx->LineZoffset * (1.0 / 0x10000); 
+      z0 = vert0->warp1.z;
+      z1 = vert1->warp1.z;
+      vert0->warp1.z += offset;
+      vert1->warp1.z += offset;
+   }
+
+   mga_draw_line( mmesa, &mgaVB[v0], &mgaVB[v1], width );
+
+   if (IND & MGA_OFFSET_BIT) {
+      vert0->warp1.z = z0;
+      vert1->warp1.z = z1;
+   }
+   
+   if ((IND & MGA_FLAT_BIT) && !(IND & MGA_TWOSIDE_BIT)) {
+      *(GLuint *) &(vert0->warp1.color) = c0;
+      *(GLuint *) &(vert1->warp1.color) = c1;
+   }
 }
 
 
@@ -147,7 +158,7 @@ static void TAG(points)( GLcontext *ctx, GLuint first, GLuint last )
    
    for(i=first;i<=last;i++) 
       if(VB->ClipMask[i]==0) {
-	 if (IND & MGA_TWOSIDE_BIT) {	
+	 if (IND & (MGA_TWOSIDE_BIT|MGA_OFFSET_BIT)) {	
 	    mgaVertex tmp0 = mgaVB[i];
 	    if (IND & MGA_TWOSIDE_BIT) {
 	       GLubyte (*vbcolor)[4] = VB->ColorPtr->data;

@@ -37,7 +37,6 @@
 #include "mgalib.h"
 #include "mgaclear.h"
 #include "mgadd.h"
-#include "mgadepth.h"
 #include "mgalog.h"
 #include "mgastate.h"
 #include "mgaspan.h"
