@@ -752,7 +752,7 @@ SetupTexEnvNapalm(GLcontext *ctx, GLboolean useIteratedRGBA,
                                    texUnit->CombineOperandA[2],
                                    incomingAlpha);
                 Cinv_A = FXFALSE;
-                D_A = GR_CMBX_ZERO;
+                D_A = GR_CMBX_B;
                 Dinv_A = Ginv_A = FXFALSE;
                 break;
             default:
