@@ -32,7 +32,6 @@
 #include "i810lib.h"
 #include "i810clear.h"
 #include "i810dd.h"
-#include "i810depth.h"
 #include "i810log.h"
 #include "i810state.h"
 #include "i810span.h"

@@ -131,119 +131,105 @@ static drmBufPtr mga_get_buffer_ioctl( mgaContextPtr mmesa )
 GLbitfield mgaClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 		     GLint cx, GLint cy, GLint cw, GLint ch ) 
 {
-	mgaContextPtr mmesa = MGA_CONTEXT( ctx );
-	__DRIdrawablePrivate *dPriv = mmesa->driDrawable;
-	drm_mga_clear_t clear;
-	int retcode;
-	int i;
-	static int nrclears;
+   mgaContextPtr mmesa = MGA_CONTEXT( ctx );
+   __DRIdrawablePrivate *dPriv = mmesa->driDrawable;
+   const GLuint colorMask = *((GLuint *) &ctx->Color.ColorMask);
+   drm_mga_clear_t clear;
+   int retcode;
+   int i;
+   static int nrclears;
 
-	clear.flags = 0;
-	clear.clear_color = mmesa->ClearColor;
-	clear.clear_depth = (mgaUI32) (ctx->Depth.Clear * DEPTH_SCALE);
+   clear.flags = 0;
+   clear.clear_color = mmesa->ClearColor;
+   clear.clear_depth = (mgaUI32) (ctx->Depth.Clear * DEPTH_SCALE);
 
-	FLUSH_BATCH( mmesa );
+   FLUSH_BATCH( mmesa );
+	
+   if ((mask & DD_FRONT_LEFT_BIT) && colorMask == ~0) {
+      clear.flags |= MGA_FRONT;
+      mask &= ~DD_FRONT_LEFT_BIT;
+   }
 
-	if (mask & GL_COLOR_BUFFER_BIT) {
-		if (ctx->Color.DriverDrawBuffer == GL_FRONT_LEFT) {
-			clear.flags |= MGA_FRONT;
-			mask &= ~GL_COLOR_BUFFER_BIT;
-		} else if (ctx->Color.DriverDrawBuffer == GL_BACK_LEFT) {
-			clear.flags |= MGA_BACK;
-			mask &= ~GL_COLOR_BUFFER_BIT;
-		}
-	}
+   if ((mask & DD_BACK_LEFT_BIT) && colorMask == ~0) {
+      clear.flags |= MGA_BACK;
+      mask &= ~DD_BACK_LEFT_BIT;
+   }
 
-	if ((mask & GL_DEPTH_BUFFER_BIT) && ctx->Depth.Mask) {
-		clear.flags |= MGA_DEPTH;
-		mask &= ~GL_DEPTH_BUFFER_BIT;
-	}
+   if ((mask & DD_DEPTH_BIT) && ctx->Depth.Mask) {
+      clear.flags |= MGA_DEPTH;
+      mask &= ~DD_DEPTH_BIT;
+   }
 
-	if (!clear.flags)
-		return mask;
+   if (!clear.flags)
+      return mask;
 
-	LOCK_HARDWARE( mmesa );
+   LOCK_HARDWARE( mmesa );
 
-	if (mmesa->dirty_cliprects)
-	   mgaUpdateRects( mmesa, (MGA_FRONT|MGA_BACK));
+   if (mmesa->dirty_cliprects)
+      mgaUpdateRects( mmesa, (MGA_FRONT|MGA_BACK));
 
-	/* flip top to bottom */
-	cy = dPriv->h-cy-ch;
-	cx += mmesa->drawX;
-	cy += mmesa->drawY;
+   /* flip top to bottom */
+   cy = dPriv->h-cy-ch;
+   cx += mmesa->drawX;
+   cy += mmesa->drawY;
+
+   if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL)
+      fprintf(stderr, "Clear, bufs %x nbox %d\n", 
+	      (int)clear.flags, (int)mmesa->numClipRects);
+
+   for (i = 0 ; i < mmesa->numClipRects ; ) 
+   { 	 
+      int nr = MIN2(i + MGA_NR_SAREA_CLIPRECTS, mmesa->numClipRects);
+      XF86DRIClipRectRec *box = mmesa->pClipRects;	 
+      xf86drmClipRectRec *b = mmesa->sarea->boxes;
+      mmesa->sarea->nbox = nr - i;
+      clear.idx = -1;
+
+      if (!all) {
+	 for ( ; i < nr ; i++) {
+	    GLint x = box[i].x1;
+	    GLint y = box[i].y1;
+	    GLint w = box[i].x2 - x;
+	    GLint h = box[i].y2 - y;
+
+	    if (x < cx) w -= cx - x, x = cx; 
+	    if (y < cy) h -= cy - y, y = cy;
+	    if (x + w > cx + cw) w = cx + cw - x;
+	    if (y + h > cy + ch) h = cy + ch - y;
+	    if (w <= 0) continue;
+	    if (h <= 0) continue;
+
+	    b->x1 = x;
+	    b->y1 = y;
+	    b->x2 = x + w;
+	    b->y2 = y + h;
+	    b++;
+	 }
+      } else {
+	 for ( ; i < nr ; i++) 
+	    *b++ = *(xf86drmClipRectRec *)&box[i];
+      }
+
 
       if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL)
-	fprintf(stderr, "Clear, bufs %x nbox %d\n", 
-		(int)clear.flags, (int)mmesa->numClipRects);
-
-	for (i = 0 ; i < mmesa->numClipRects ; ) { 	 
-
-		/* Use the cliprects for the current draw buffer
-		 */
-		int nr = MIN2(i + MGA_NR_SAREA_CLIPRECTS, mmesa->numClipRects);
-		XF86DRIClipRectRec *box = mmesa->pClipRects;	 
-		xf86drmClipRectRec *b = mmesa->sarea->boxes;
-		mmesa->sarea->nbox = nr - i;
-
-
-		/* Bogus getbuffer - fix me.
-		 */
-		clear.idx = -1;
-
-		if (!all) {
-			for ( ; i < nr ; i++) {
-				GLint x = box[i].x1;
-				GLint y = box[i].y1;
-				GLint w = box[i].x2 - x;
-				GLint h = box[i].y2 - y;
-
-				if (x < cx) w -= cx - x, x = cx; 
-				if (y < cy) h -= cy - y, y = cy;
-				if (x + w > cx + cw) w = cx + cw - x;
-				if (y + h > cy + ch) h = cy + ch - y;
-				if (w <= 0) continue;
-				if (h <= 0) continue;
-
-				b->x1 = x;
-				b->y1 = y;
-				b->x2 = x + w;
-				b->y2 = y + h;
-				b++;
-			}
-		} else {
-			for ( ; i < nr ; i++) 
-				*b++ = *(xf86drmClipRectRec *)&box[i];
-		}
-
-
-
-		if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL)
-		fprintf(stderr, 
-			"DRM_IOCTL_MGA_CLEAR flag 0x%x color %x depth %x nbox %d\n",
-			clear.flags, clear.clear_color, 
-			clear.clear_depth, mmesa->sarea->nbox);
+	 fprintf(stderr, 
+		 "DRM_IOCTL_MGA_CLEAR flag 0x%x color %x depth %x nbox %d\n",
+		 clear.flags, clear.clear_color, 
+		 clear.clear_depth, mmesa->sarea->nbox);
 		
-/*  		for (i = 0 ; i < mmesa->sarea->nbox ; i++) */
-/*  		   fprintf(stderr, "\tbox %d: %d,%d-%d,%d\n", */
-/*  			   i,  */
-/*  			   mmesa->sarea->boxes[i].x1, */
-/*  			   mmesa->sarea->boxes[i].y1, */
-/*  			   mmesa->sarea->boxes[i].x2, */
-/*  			   mmesa->sarea->boxes[i].y2); */
 
+      retcode = ioctl(mmesa->driFd, DRM_IOCTL_MGA_CLEAR, &clear);
+      if (retcode) {
+	 printf("send clear retcode = %d\n", retcode);
+	 exit(1);
+      }
+      if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL)
+	 fprintf(stderr, "finished clear %d\n", ++nrclears);
+   }
 
-		retcode = ioctl(mmesa->driFd, DRM_IOCTL_MGA_CLEAR, &clear);
-		if (retcode) {
-		   printf("send clear retcode = %d\n", retcode);
-		   exit(1);
-		}
-		if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL)
-		   fprintf(stderr, "finished clear %d\n", ++nrclears);
-	}
+   UNLOCK_HARDWARE( mmesa );
 
-	UNLOCK_HARDWARE( mmesa );
-
-	return mask;
+   return mask;
 }
 
 

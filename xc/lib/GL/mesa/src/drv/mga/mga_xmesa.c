@@ -432,6 +432,14 @@ void XMesaSwapBuffers(XMesaBuffer bogus_value_do_not_use)
 
 
 
+GLboolean XMesaUnbindContext(XMesaContext c)
+{
+   if (c->private)
+      ((mgaContextPtr)c->private)->dirty = ~0;
+
+   return GL_TRUE;
+}
+
 
 /* This looks buggy to me - the 'b' variable isn't used anywhere...
  * Hmm - It seems that the drawable is already hooked in to

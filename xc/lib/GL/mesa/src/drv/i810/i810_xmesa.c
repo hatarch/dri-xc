@@ -47,7 +47,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "i810state.h"
 #include "i810tex.h"
 #include "i810span.h"
-#include "i810depth.h"
 #include "i810tris.h"
 #include "i810swap.h"
 #include "i810pipeline.h"
@@ -352,7 +351,6 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
    i810DDInitStateFuncs( ctx );
    i810DDInitTextureFuncs( ctx );
    i810DDInitSpanFuncs( ctx );
-   i810DDInitDepthFuncs( ctx );
    i810DDInitDriverFuncs( ctx );
    i810DDInitIoctlFuncs( ctx );
 
@@ -524,6 +522,15 @@ static void i810XMesaWindowMoved( i810ContextPtr imesa )
       fprintf(stderr, "fallback buffer\n");
       break;
    }
+}
+
+
+GLboolean XMesaUnbindContext(XMesaContext c)
+{
+   if (c->private)
+      ((i810ContextPtr)c->private)->dirty = ~0;
+
+   return GL_TRUE;
 }
 
 

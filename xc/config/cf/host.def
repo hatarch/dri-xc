@@ -8,12 +8,12 @@
 #define GccWarningOptions -Wall -Wpointer-arith -Wstrict-prototypes \
                           -Wmissing-prototypes -Wmissing-declarations \
                           -Wnested-externs
-#define DefaultCCOptions -ansi GccWarningOptions -pipe -O2 -g
+#define DefaultCCOptions -ansi GccWarningOptions -pipe -O0 -g
 #define NormalLibGlx NO
 
 #define BuildXF86DRI YES
 #define GlxBuiltInI810 NO
-#define GlxBuiltInMga YES
+#define GlxBuiltInMga NO
 #define GlxBuiltInTdfx NO
 #define DoLoadableServer NO 
 #define BuildXinerama NO
