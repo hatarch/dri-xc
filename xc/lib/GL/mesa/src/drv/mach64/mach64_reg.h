@@ -59,22 +59,12 @@
 #define MMSELECT1(r)	( ( (((r) & 0xff)<<2) + DWMREG1 ) )
 #define MMSELECT(r)	( ISMMREG0(r) ? MMSELECT0(r) : MMSELECT1(r) )
 
-/* THIS IS A HACK!  Client-side drivers should not be able to access the
- * registers directly, but until we get DMA sorted out let's fake it.
- */
+/* FIXME: If register reads are necessary, we should account for endianess here */
 #define MACH64_BASE(reg)	((CARD32)(mmesa->mach64Screen->mmio.map))
 #define MACH64_ADDR(reg)	(MACH64_BASE(reg) + reg)
 
 #define MACH64_DEREF(reg)	*(__volatile__ CARD32 *)MACH64_ADDR(reg)
 #define MACH64_READ(reg)	MACH64_DEREF(reg)
-#define MACH64_WRITE(reg,val)						\
-do {									\
-   if ( MACH64_DEBUG & DEBUG_VERBOSE_IOCTL ) {				\
-      fprintf( stderr, "MACH64_WRITE( 0x%03x, 0x%08x )\n",		\
-	       ADRINDEX(reg), val );					\
-   }									\
-   MACH64_DEREF(reg) = val;						\
-} while (0)
 
 
 /* ================================================================
