@@ -213,6 +213,7 @@ typedef struct {
    __GLXvisualConfig* pVisualConfigs;
    MGAConfigPrivPtr pVisualConfigsPriv;
    MGARegRec DRContextRegs;
+   MGADRIServerPrivatePtr  DRIServerInfo;
 #endif
 } MGARec, *MGAPtr;
 
@@ -269,7 +270,10 @@ void MGASwapContext(ScreenPtr pScreen);
 void MGALostContext(ScreenPtr pScreen);
 void MGASelectBuffer(MGAPtr pMGA, int which);
 Bool mgaConfigureWarp(ScrnInfoPtr pScrn);
-unsigned int mgaInstallMicrocode(ScreenPtr pScreen);
+unsigned int mgaInstallMicrocode(ScreenPtr pScreen, int agp_offset);
+unsigned int mgaGetMicrocodeSize(ScreenPtr pScreen);
+Bool mgadrmCleanupDma(ScrnInfoPtr pScrn);
+Bool mgadrmInitDma(ScrnInfoPtr pScrn, int prim_size);
 
 void MGARefreshArea(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
 void MGARefreshArea8(ScrnInfoPtr pScrn, int num, BoxPtr pbox);

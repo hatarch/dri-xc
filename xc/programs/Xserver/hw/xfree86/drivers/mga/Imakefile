@@ -7,9 +7,10 @@ XCOMM
 #include <Server.tmpl>
 
 #if BuildXF86DRI
-DRISRCS = mga_dri.c mga_warp.c
-DRIOBJS = mga_dri.o mga_warp.o
-DRIINCLUDES = -I$(SERVERSRC)/GL/dri -I$(LIBSRC)/GL/dri
+DRISRCS = mga_dri.c mga_warp.c mga_drm.c
+DRIOBJS = mga_dri.o mga_warp.o mga_drm.o
+DRIINCLUDES = -I$(SERVERSRC)/GL/dri -I$(LIBSRC)/GL/dri \
+	-I$(XF86OSSRC)/linux/drm/kernel
 DRIDEFINES = $(GLX_DEFINES)
 #endif
 

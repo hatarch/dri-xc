@@ -126,9 +126,7 @@ static void MGAMapAllRegions(MGAClientPtr cr)
     
     MGAMapRegion(cr->fd, cr->fbHandle,      cr->fbSize,      &cr->FB);
     MGAMapRegion(cr->fd, cr->sareaHandle,   SAREA_MAX,       &cr->SAREA);
-    MGAMapRegion(cr->fd, p->regs,           p->regsSize,     &cr->REG);
     MGAMapRegion(cr->fd, p->agp,      p->agpSize,      &cr->AGP);
-    MGAMapRegion(cr->fd, p->iload,          p->iloadSize,    &cr->ILOAD);
     cr->bufs = drmMapBufs(cr->fd);
 }
 
@@ -167,7 +165,7 @@ static void MGAGetDmaBuffer(MGAClientPtr cr, mgaBufferInfo *buf_info)
    dma.send_count = 0;
    dma.send_list = NULL;
    dma.send_sizes = NULL;
-   dma.flags = DRM_DMA_BLOCK;
+   dma.flags = DRM_DMA_WAIT;
    dma.request_count = 1;
    dma.request_size = 524288;
    dma.request_list = &idx;
@@ -184,7 +182,7 @@ static void MGAGetDmaBuffer(MGAClientPtr cr, mgaBufferInfo *buf_info)
    printf("Using buffer at %p\n", buf);
    buf_info->buf = buf;
    buf_info->real_buf = cr->AGP + 65536 + (temp * 524288);
-   buf_info->phys = ((unsigned long)buf_info->real_buf - (unsigned long)cr->AGP) + priv->agpBase;
+   buf_info->phys = 0;
    printf("real_buf == %p\n", buf_info->real_buf);
    buf_info->idx = idx;
    buf_info->size = size;
@@ -199,7 +197,7 @@ static void MGASendBuffer(MGAClientPtr cr, mgaBufferInfo *buf_info)
    dma.send_count = 1;
    dma.send_list = &buf_info->idx;
    dma.send_sizes = &buf_info->size;
-   dma.flags = DRM_DMA_BLOCK;
+   dma.flags = 0;
    dma.request_count = 0;
    dma.request_list = NULL;
    dma.request_sizes = NULL;
@@ -273,83 +271,14 @@ static void VisualDmaTest(MGAClientPtr cr)
    int *test;
    int cmd;
    int *destPtr;
-   int i,j,k,l,r,g,b;
+   int i,j,k;
       
+   k = 1;
    for(j = 0; j <1280-512; j+=5) {
-      MGAGetDmaBuffer(cr, &buf_info);
-      memset(&buffer, 0, sizeof(mgaPrimBuf));
-      buffer.head = buffer.dma_ptr = buf_info.real_buf;
-      buffer.phys_head = buf_info.phys;
-      destPtr = buffer.head;
-      
-      for(i = 0; i <512; i++) {
-	 for(k = 0; k < 256; k++) {
-	    int pix;
-	    r = i * 255 /512;
-	    g = k * 255 /256;
-	    b = 128;
-	    pix = MGAPACKCOLOR565(r,g,b) |
-	      ( MGAPACKCOLOR565(r,g,b) << 16);
-	    *destPtr++ = pix;
-	 }
-      }
-      /* XY destination, linear iload */
-      cmd = DC_opcod_iload | 		/* image load */
-	DC_atype_rpl |			/* raster replace mode */
-	DC_linear_linear | 		/* linear source */
-	DC_bltmod_bfcol |		/* source data is pre-formatted color */
-	(0xC << DC_bop_SHIFT)  | 	/* use source bit op */
-	DC_sgnzero_enable |		/* normal scanning direction */
-	DC_shftzero_enable |	        /* required for iload */
-	DC_clipdis_enable;		/* don't use the clip rect */
-
 	for ( i = 0 ; i < 512 ; i+=20 ) {
-	   printf("Trying for lock\n");
-	   DRM_LIGHT_LOCK(cr->fd, cr->SAREA, cr->hHWContext);
-	   printf("Locked\n");
-
-	   MGA_YDSTLEN( i, 512 );	/* top to bottom */
-	   MGA_FXBNDRY( j, 511+j );	/* full width */
-	   
-	   OUTREG( MGAREG_AR0, 512 * 512 - 1); /* source pixel count */
-	   OUTREG( MGAREG_AR3, 0 );	       /* required */
-	   MGA_DWGCTL_EXEC(cmd);
-	   printf("Trying to unlock\n");
-	   DRM_UNLOCK(cr->fd, cr->SAREA, cr->hHWContext);
-	   printf("Unlocked\n");
+	   MGAGetDmaBuffer(cr, &buf_info);
 	   buf_info.size = 524288;
 	   MGASendBuffer(cr, &buf_info);
-#if 0
-	   OUTREG(MGAREG_DMAPAD, 0);
-	   OUTREG(MGAREG_DMAPAD, 0);
-	   DMAOUTREG(MGAREG_SECADDRESS, sec_buffer.phys_head | TT_BLIT);
-	   DMAOUTREG(MGAREG_SECEND, (sec_buffer.phys_head + 524288) | PDEA_pagpxfer_enable);
-	   DMAOUTREG(MGAREG_DMAPAD, 0);
-	   DMAOUTREG(MGAREG_DMAPAD, 0);
-	   DMAOUTREG(MGAREG_DMAPAD, 0);
-	   DMAOUTREG(MGAREG_DWGSYNC, 0);
-	   OUTREG(MGAREG_DWGSYNC, MGA_SYNC_TAG);
-	   while(INREG(MGAREG_DWGSYNC) != MGA_SYNC_TAG) {
-	     printf("waiting on sync\n");
-	      for ( l = 0 ; l < 1*1024*1024 ; l++ ) {
-		 test[l] = test[(l+(1*1024*1024/512))&(3*1024*1024-1)];
-	      }
-	   }
-
-	   OUTREG(MGAREG_PRIMADDRESS, buffer.phys_head | TT_GENERAL);
-	   OUTREG(MGAREG_PRIMEND, 
-		  (buffer.phys_head + (buffer.num_dwords * sizeof(unsigned long))) | PDEA_pagpxfer_enable);
-	   while(INREG(MGAREG_DWGSYNC) == MGA_SYNC_TAG) {
-	     printf("waiting on sync2\n");
-	      for ( l = 0 ; l < 1*1024*1024 ; l++ ) {
-		 test[l] = test[(l+(1*1024*1024/512))&(3*1024*1024-1)];
-	      }	     
-	   }
-	   buffer.num_dwords = 0; 
-	   buffer.outcount = 0;
-           buffer.dma_ptr = buffer.head;
-	   
-#endif
 	}
    }
 }
