@@ -1279,7 +1279,7 @@ static void i830UpdateTexUnit( GLcontext *ctx, GLuint unit )
 
    imesa->TexEnabledMask &= ~(I830_TEX_UNIT_ENABLED(unit));
 
-   if (texUnit->_ReallyEnabled == TEXTURE0_2D) {
+   if (texUnit->_ReallyEnabled == TEXTURE_2D_BIT) {
       struct gl_texture_object *tObj = texUnit->_Current;
       i830TextureObjectPtr t = (i830TextureObjectPtr)tObj->DriverData;
       GLuint mcs = t->Setup[I830_TEXREG_MCS] & TEXCOORDTYPE_MASK;
@@ -1374,7 +1374,7 @@ void i830UpdateTexUnitProj( GLcontext *ctx, GLuint unit, GLboolean state )
    i830ContextPtr imesa = I830_CONTEXT(ctx);
    struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
 
-   if (texUnit->_ReallyEnabled == TEXTURE0_2D) {
+   if (texUnit->_ReallyEnabled == TEXTURE_2D_BIT) {
       struct gl_texture_object *tObj = texUnit->_Current;
       i830TextureObjectPtr t = (i830TextureObjectPtr)tObj->DriverData;
       GLuint mcs = t->Setup[I830_TEXREG_MCS] & TEXCOORDTYPE_MASK;

@@ -1269,7 +1269,7 @@ static GLboolean radeonUpdateTextureUnit( GLcontext *ctx, int unit )
 
 /*     fprintf(stderr, "%s\n", __FUNCTION__); */
 
-   if ( texUnit->_ReallyEnabled & (TEXTURE0_1D|TEXTURE0_2D) ) {
+   if ( texUnit->_ReallyEnabled & (TEXTURE_1D_BIT | TEXTURE_2D_BIT) ) {
       struct gl_texture_object *tObj = texUnit->_Current;
       radeonTexObjPtr t = (radeonTexObjPtr) tObj->DriverData;
       GLenum format;

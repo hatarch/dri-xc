@@ -675,7 +675,7 @@ static void mgaUpdateTextureObject( GLcontext *ctx, int hw_unit )
    enabled = ctx->Texture.Unit[gl_unit]._ReallyEnabled;
    tObj = ctx->Texture.Unit[gl_unit]._Current;
 
-   if (enabled != TEXTURE0_2D) {
+   if (enabled != TEXTURE_2D_BIT) {
       if (enabled)
 	 FALLBACK( ctx, MGA_FALLBACK_TEXTURE, GL_TRUE );
       return;

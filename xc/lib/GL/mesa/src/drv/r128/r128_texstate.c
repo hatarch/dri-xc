@@ -489,7 +489,7 @@ static void r128UpdateTextureUnit( GLcontext *ctx, int unit )
 
    assert(unit == 0 || unit == 1);  /* only two tex units */
 
-   if (texUnit->_ReallyEnabled & (TEXTURE0_1D | TEXTURE0_2D)) {
+   if (texUnit->_ReallyEnabled & (TEXTURE_1D_BIT | TEXTURE_2D_BIT)) {
 
       assert(t);  /* should have driver tex data by now */
 
