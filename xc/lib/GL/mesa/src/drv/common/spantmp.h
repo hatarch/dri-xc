@@ -4,14 +4,17 @@ static void TAG(WriteRGBASpan)( const GLcontext *ctx,
 				const GLubyte rgba[][4], 
 				const GLubyte mask[] )
 {
-   GLuint i,x1,n1;
+   GLuint x1,n1;
    LOCAL_VARS;
 
    y = Y_FLIP(y);
 
+   if (DBG) fprintf(stderr, "WriteRGBASpan\n");
+
    HW_CLIPLOOP() 
       {
-	 CLIPSPAN(x,y,n,x1,n1);
+	 GLuint i = 0;
+	 CLIPSPAN(x,y,n,x1,n1,i);
 	 if (mask)
 	 {
 	    for (i=0;i<n1;i++,x1++)
@@ -36,25 +39,28 @@ static void TAG(WriteRGBSpan)( const GLcontext *ctx,
 			       const GLubyte rgb[][3], 
 			       const GLubyte mask[] )
 {
-   GLuint i,x1,n1;
+   GLuint x1,n1;
    LOCAL_VARS;
 
    y = Y_FLIP(y);
 
 
+   if (DBG) fprintf(stderr, "WriteRGBSpan\n");
+
    HW_CLIPLOOP() 
       {
-	 CLIPSPAN(x,y,n,x1,n1);
+	 GLuint i = 0;
+	 CLIPSPAN(x,y,n,x1,n1,i);
 
 	 if (mask)
 	 {
-	    for (i=0;i<n1;i++,x1++)
+	    for (;i<n1;i++,x1++)
 	       if (mask[i])
 		  WRITE_RGBA( x1, y, rgb[i][0], rgb[i][1], rgb[i][2], 0 );
 	 }
 	 else
 	 {
-	    for (i=0;i<n1;i++,x1++)
+	    for (;i<n1;i++,x1++)
 	       WRITE_RGBA( x1, y, rgb[i][0], rgb[i][1], rgb[i][2], 0 );
 	 }
       }
@@ -70,6 +76,8 @@ static void TAG(WriteRGBAPixels)( const GLcontext *ctx,
 {
    GLuint i;
    LOCAL_VARS;
+
+   if (DBG) fprintf(stderr, "WriteRGBAPixels\n");
 
    HW_CLIPLOOP()
       {
@@ -92,16 +100,19 @@ static void TAG(WriteMonoRGBASpan)( const GLcontext *ctx,
 				    GLuint n, GLint x, GLint y, 
 				    const GLubyte mask[] )
 {
-   GLuint i,x1,n1;
+   GLuint x1,n1;
    LOCAL_VARS;
    INIT_MONO_PIXEL(p);
 
    y = Y_FLIP( y );
 
+   if (DBG) fprintf(stderr, "WriteMonoRGBASpan\n");
+
    HW_CLIPLOOP() 
       {
-	 CLIPSPAN(x,y,n,x1,n1);
-	 for (i=0;i<n1;i++,x1++)
+	 GLuint i = 0;
+	 CLIPSPAN(x,y,n,x1,n1,i);
+	 for (;i<n1;i++,x1++)
 	    if (mask[i])
 	       WRITE_PIXEL( x1, y, p );
       }
@@ -117,6 +128,8 @@ static void TAG(WriteMonoRGBAPixels)( const GLcontext *ctx,
    GLuint i;
    LOCAL_VARS;
    INIT_MONO_PIXEL(p);
+
+   if (DBG) fprintf(stderr, "WriteMonoRGBAPixels\n");
 
    HW_CLIPLOOP()
       {
@@ -139,15 +152,18 @@ static void TAG(ReadRGBASpan)( const GLcontext *ctx,
 			       GLuint n, GLint x, GLint y,
 			       GLubyte rgba[][4])
 {
-   GLuint i,x1,n1;
+   GLuint x1,n1;
    LOCAL_VARS;
 
    y = Y_FLIP(y);
 
+   if (DBG) fprintf(stderr, "ReadRGBASpan\n");
+
    HW_CLIPLOOP() 
       {
-	 CLIPSPAN(x,y,n,x1,n1);
-	 for (i=0;i<n1;i++)
+	 GLuint i = 0;
+	 CLIPSPAN(x,y,n,x1,n1,i);
+	 for (;i<n1;i++)
 	    READ_RGBA( rgba[i], x1+i, y );
       }
    HW_ENDCLIPLOOP();
@@ -160,6 +176,8 @@ static void TAG(ReadRGBAPixels)( const GLcontext *ctx,
    GLuint i;
    LOCAL_VARS;
 
+   if (DBG) fprintf(stderr, "ReadRGBAPixels\n");
+ 
    HW_CLIPLOOP()
       {
 	 for (i=0;i<n;i++)

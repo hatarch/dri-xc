@@ -30,7 +30,8 @@
 #include "hwlog.h"
 
 #define ISFREE(bptr) ((bptr)->free)
-#define PRINTF(f,a...) hwMsg(1,f, ## a)
+/*  #define PRINTF(f,a...) hwMsg(1,f, ## a) */
+#define PRINTF(f,a...) fprintf(stderr, f, ## a)
 
 void mmDumpMemInfo( memHeap_t *heap )
 {
