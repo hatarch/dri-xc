@@ -16,5 +16,6 @@ LinkSourceFile(atKeynames.h,$(XF86COMSRC))
 LinkSourceFile(xf86Keymap.h,$(XF86COMSRC))
 
 NormalLibraryObjectRule()
+NormalLibraryTarget(dmxinput,$(OBJS))
 
 DependTarget()

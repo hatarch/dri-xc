@@ -177,7 +177,6 @@ void ps2LinuxRead(pointer p, ENQUEUEPROC enqueue)
     while ((n = ps2LinuxReadBytes(priv->fd, buf, sizeof(buf), 3)) > 0) {
 	b = buf;
 	while (n >= 3) {
-            LOG3("ps2LinuxRead: 0x%02x 0x%02x 0x%02x\n", b[0], b[1], b[2]);
             dx =  b[1] - ((b[0] & 0x10) ? 256 : 0);
             dy = -b[2] + ((b[0] & 0x20) ? 256 : 0);
             
@@ -205,8 +204,6 @@ void ps2LinuxInit(DevicePtr pDev)
     char   *names[] = { "/dev/mouse", "/dev/psaux", NULL };
     int    i;
 
-    LOG0("ps2LinuxInit\n");
-
     if (priv->fd >=0) return;
 
     for (i = 0; names[i]; i++) {
@@ -215,16 +212,13 @@ void ps2LinuxInit(DevicePtr pDev)
     if (priv->fd < 0)
         FATAL1("ps2LinuxInit: Cannot open mouse port (%s)\n",
                strerror(errno));
-    
-    LOG1("   Using %d\n", priv->fd);
 }
 
 int ps2LinuxOn(DevicePtr pDev)
 {
     GETPRIV;
 
-    LOG0("ps2LinuxOn\n");
-
+    if (priv->fd < 0) ps2LinuxInit(pDev);
     return priv->fd;
 }
 
@@ -232,7 +226,6 @@ void ps2LinuxOff(DevicePtr pDev)
 {
     GETPRIV;
 
-    LOG0("ps2LinuxOff\n");
     close(priv->fd);
     priv->fd = -1;
 }
@@ -245,19 +238,12 @@ void ps2LinuxGetMap(DevicePtr pDev, unsigned char *map, int *nButtons)
     if (map) for (i = 0; i < 3; i++) map[i] = i+1;
 }
 
-/* FIXME -- fiddle with sigio handling */
 void ps2LinuxVTPreSwitch(pointer p)
 {
-    myPrivate *priv = p;
-    
-    LOG0("ps2LinuxVTPreSwitch\n");
 }
 
 void ps2LinuxVTPostSwitch(pointer p)
 {
-    myPrivate *priv = p;
-    
-    LOG0("ps2LinuxVTPostSwitch\n");
 }
 
 pointer ps2LinuxCreatePrivate(DeviceIntPtr pMouse)

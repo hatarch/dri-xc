@@ -44,7 +44,7 @@ extern void    kbdLinuxOff(DevicePtr pDev);
 
 extern void    kbdLinuxVTPreSwitch(pointer p);
 extern void    kbdLinuxVTPostSwitch(pointer p);
-extern void    kbdLinuxVTSwitch(pointer p, int vt,
+extern int     kbdLinuxVTSwitch(pointer p, int vt,
                                 dmxVTSwitchReturnProcPtr switch_return,
                                 pointer switch_return_data);
 

@@ -41,6 +41,8 @@
 #include <X11/Xutil.h>
 #undef GC
 
+#define DMX_MAX_SIGIO_FDS 4
+
 typedef enum {
     PosAbsolute = 0,
     PosRightOf,
@@ -136,6 +138,15 @@ typedef struct _DMXConsoleInfo {
 struct _DMXInputInfo;
 typedef void (*ProcessInputEventsProc)(struct _DMXInputInfo *);
 
+typedef struct _DMXKeyboardInfo *DMXKeyboardInfoPtr;
+typedef struct _DMXMouseInfo    *DMXMouseInfoPtr;
+
+typedef enum {
+    DMX_NOSIGIO = 0,
+    DMX_USESIGIO,
+    DMX_ACTIVESIGIO
+} dmxSigioState;
+
 typedef struct _DMXInputInfo {
     const char             *name;  /* Name from command line or config file */
     int                     index; /* Index into dmxScreens global          */
@@ -149,10 +160,20 @@ typedef struct _DMXInputInfo {
     ProcessInputEventsProc  processInputEvents;
     DMXScreenInfo          *dmxScreen;
     DMXConsoleInfo         *dmxConsole;
+
     int                     initPointerX;
     int                     initPointerY;
     int                     lastX;
     int                     lastY;
+
+    dmxSigioState           sigioState;
+    int                     sigioFdCount;
+    int                     sigioFd[DMX_MAX_SIGIO_FDS];
+    Bool                    sigioAdded[DMX_MAX_SIGIO_FDS];
+    DMXKeyboardInfoPtr      kbd;
+    DMXMouseInfoPtr         mou;
+    int                     vt_switch_pending;
+    int                     vt_switched;
 } DMXInputInfo;
 
 /* Global variables available to all Xserver/hw/dmx routines. */

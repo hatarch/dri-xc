@@ -45,7 +45,7 @@ typedef void    (*dmxOffProcPtr)(DevicePtr);
 typedef void    (*dmxVTPreSwitchProcPtr)(pointer);  /* Turn I/O Off */
 typedef void    (*dmxVTPostSwitchProcPtr)(pointer); /* Turn I/O On */
 typedef void    (*dmxVTSwitchReturnProcPtr)(pointer);
-typedef void    (*dmxVTSwitchProcPtr)(pointer, int vt,
+typedef int     (*dmxVTSwitchProcPtr)(pointer, int vt,
                                       dmxVTSwitchReturnProcPtr, pointer);
 
 typedef void    (*dmxEnqueueProcPtr)(xEvent *);

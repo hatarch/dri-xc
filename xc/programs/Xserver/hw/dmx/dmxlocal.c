@@ -164,6 +164,7 @@ static void dmxLocalSwitchReturn(pointer p)
 
     if (!dmxInput->vt_switched)
         dmxLog(dmxFatal, "dmxLocalSwitchReturn called, but not switched\n");
+    dmxSigioEnableInput();
     if (dmxInput->kbd && dmxInput->kbd->vt_post_switch)
         dmxInput->kbd->vt_post_switch(dmxInput->kbd->private);
     if (dmxInput->mou && dmxInput->mou->vt_post_switch)
@@ -184,11 +185,14 @@ static void dmxLocalWakeupHandler(pointer blockData, int result,
             dmxInput->mou->vt_pre_switch(dmxInput->mou->private);
         dmxInput->vt_switched       = dmxInput->vt_switch_pending;
         dmxInput->vt_switch_pending = 0;
-        if (dmxInput->kbd && dmxInput->kbd->vt_switch)
-            dmxInput->kbd->vt_switch(dmxInput->kbd->private,
-                                     dmxInput->vt_switched,
-                                     dmxLocalSwitchReturn,
-                                     dmxInput);
+        if (dmxInput->kbd && dmxInput->kbd->vt_switch) {
+            dmxSigioDisableInput();
+            if (!dmxInput->kbd->vt_switch(dmxInput->kbd->private,
+                                          dmxInput->vt_switched,
+                                          dmxLocalSwitchReturn,
+                                          dmxInput))
+                dmxLocalSwitchReturn(dmxInput);
+        }
     }
 }
 

@@ -380,7 +380,6 @@ void InitOutput(ScreenInfo *pScreenInfo, int argc, char *argv[])
 
     /* Allocate private indices. */
     if (dmxGeneration != serverGeneration) {
-        dmxAllocateScreenPrivIndex();
         dmxGeneration = serverGeneration;
         dmxLog(dmxInfo, "Generation %lu\n", dmxGeneration);
     }

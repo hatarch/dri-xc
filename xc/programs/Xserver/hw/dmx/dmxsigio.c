@@ -129,10 +129,10 @@ static void dmxSigioAdd(DMXInputInfo *dmxInput)
     
             AddEnabledDevice(fd);
             dmxInput->sigioAdded[i] = TRUE;
+
+            if (++dmxFdCount == 1) dmxSigioHook();
         }
     }
-
-    if (++dmxFdCount == 1) dmxSigioHook();
 }
 
 static void dmxSigioRemove(DMXInputInfo *dmxInput)

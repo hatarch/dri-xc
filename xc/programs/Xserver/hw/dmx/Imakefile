@@ -3,8 +3,11 @@ XCOMM $XFree86$
 #include <Server.tmpl>
 #include <lnxdoc.rules>
 
-INPUTSRCS = dmxinput.c dmxdummy.c dmxbeinput.c dmxbepointer.c dmxbekeyboard.c
-INPUTOBJS = dmxinput.o dmxdummy.o dmxbeinput.o dmxbepointer.o dmxbekeyboard.o
+#define IHaveSubdirs
+SUBDIRS= input
+
+INPUTSRCS = dmxinput.c dmxdummy.c dmxbeinput.c dmxbepointer.c dmxbekeyboard.c dmxlocal.c
+INPUTOBJS = dmxinput.o dmxdummy.o dmxbeinput.o dmxbepointer.o dmxbekeyboard.o dmxlocal.o
 
 SRCS =	dmxinit.c \
 	dmxscrinit.c \
@@ -17,7 +20,8 @@ SRCS =	dmxinit.c \
 	dmxgcops.c \
 	dmxwindow.c \
 	dmxlog.c \
-	dmxpriv.c \
+	dmxsigio.c \
+	dmxevents.c \
 	stubs.c \
 	miinitext.c
 
@@ -32,12 +36,13 @@ OBJS =	dmxinit.o \
 	dmxgcops.o \
 	dmxwindow.o \
 	dmxlog.o \
-	dmxpriv.o \
+	dmxsigio.o \
+	dmxevents.o \
 	stubs.o \
 	miinitext.o
 
 
-INCLUDES = -I. -I$(XBUILDINCDIR) -I$(FONTINCSRC) \
+INCLUDES = -I. -I./input -I$(XBUILDINCDIR) -I$(FONTINCSRC) \
 	   -I../../mi -I../../include -I../../os \
 	   -I../../fb -I../../miext/shadow -I../../render \
            -I$(EXTINCSRC) -I$(XINCLUDESRC) -I$(SERVERSRC)/Xext
@@ -46,6 +51,9 @@ DEFINES = $(OS_DEFINES) $(EXT_DEFINES) -UMITSHM \
 	  -UXF86VIDMODE -UXFreeXDGA -UXF86MISC -UXF86DRI -UXFree86LOADER
 
 all:: $(OBJS)
+
+MakeSubdirs($(SUBDIRS))
+DependSubdirs($(SUBDIRS))
 
 LinkSourceFile(stubs.c,$(SERVERSRC)/Xi)
 /* SpecialCObjectRule(Init,$(ICONFIGFILES),$(_NOOP_)) */

@@ -207,8 +207,6 @@ void msLinuxInit(DevicePtr pDev)
     char   *names[] = { "/dev/serialmouse", "/dev/mouse", NULL };
     int    i;
 
-    LOG0("msLinuxInit\n");
-
     if (priv->fd >=0) return;
 
     for (i = 0; names[i]; i++) {
@@ -224,7 +222,6 @@ void msLinuxInit(DevicePtr pDev)
     if (tcgetattr(priv->fd, &priv->tty) < 0)
         FATAL1("msLinuxInit: tcgetattr failed (%s)\n", strerror(errno));
 
-    LOG1("   Using %d\n", priv->fd);
     write(priv->fd, "*n", 2);   /* 1200 baud */
     usleep(100000);
 }
@@ -234,8 +231,8 @@ int msLinuxOn(DevicePtr pDev)
     GETPRIV;
     struct termios nTty;
 
-    LOG0("msLinuxOn\n");
-
+    if (priv->fd < 0) msLinuxInit(pDev);
+    
     nTty             = priv->tty;
     nTty.c_iflag    &= ~(IGNBRK | BRKINT | PARMRK | ISTRIP | INLCR
                          | IGNCR | ICRNL | IXON | IXOFF);
@@ -257,7 +254,6 @@ void msLinuxOff(DevicePtr pDev)
 {
     GETPRIV;
 
-    LOG0("msLinuxOff\n");
     tcsetattr(priv->fd, TCSANOW, &priv->tty);
     close(priv->fd);
     priv->fd = -1;
@@ -271,19 +267,12 @@ void msLinuxGetMap(DevicePtr pDev, unsigned char *map, int *nButtons)
     if (map) for (i = 0; i < 3; i++) map[i] = i+1;
 }
 
-/* FIXME -- fiddle with sigio handling */
 void msLinuxVTPreSwitch(pointer p)
 {
-    myPrivate *priv = p;
-    
-    LOG0("msLinuxVTPreSwitch\n");
 }
 
 void msLinuxVTPostSwitch(pointer p)
 {
-    myPrivate *priv = p;
-    
-    LOG0("msLinuxVTPostSwitch\n");
 }
 
 pointer msLinuxCreatePrivate(DeviceIntPtr pMouse)

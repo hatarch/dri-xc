@@ -427,7 +427,6 @@ static int kbdLinuxGetCurrentVTNumber(int fd)
 {
     struct vt_stat vts;
     
-    LOG1("kbdLinuxGetCurrentVTNumber %d\n", fd);
     if (!ioctl(fd, VT_GETSTATE, &vts)) return vts.v_active;
     return -1;
 }
@@ -436,27 +435,27 @@ static int kbdLinuxActivate(int fd, int vtno, int setSig);
 
 void kbdLinuxVTPreSwitch(pointer p)
 {
-    LOG0("kbdLinuxVTPreSwitch\n");
 }
 
 void kbdLinuxVTPostSwitch(pointer p)
 {
-    LOG0("kbdLinuxVTPostSwitch\n");
 }
 
-void kbdLinuxVTSwitch(pointer p, int vt,
-                      void (*switch_return)(pointer),
-                      pointer switch_return_data)
+int kbdLinuxVTSwitch(pointer p, int vt,
+                     void (*switch_return)(pointer),
+                     pointer switch_return_data)
 {
     myPrivate *priv = p;
 
     if (priv->switched) FATAL0("kbdLinuxVTSwitch: already switched...\n");
+    if (priv->vtno == vt) return 0;
 
     PRIV                     = priv;
     priv->switched           = 0; /* Will switch to 1 in handler */
     priv->switch_return      = switch_return;
     priv->switch_return_data = switch_return_data;
     kbdLinuxActivate(priv->fd, vt, 0);
+    return 1;
 }
 
 static void kbdLinuxVTSignalHandler(int sig)
@@ -479,7 +478,6 @@ static int kbdLinuxActivate(int fd, int vtno, int setSig)
     int            result;
     struct vt_mode VT;
 
-    LOG2("KbdLinuxActivate fd=%d vt=%d\n", fd, vtno);
     SYSCALL(result = ioctl(fd, VT_ACTIVATE, vtno));
     if (result) FATAL0("kbdLinuxActivate: VT_ACTIVATE failed\n");
     SYSCALL(result = ioctl(fd, VT_WAITACTIVE, vtno));
@@ -502,14 +500,14 @@ static void kbdLinuxOpenConsole(DevicePtr pDev)
     GETPRIV;
     char *msg = MESSAGE;
 
-    LOG0("kbdLinuxOpenConsole\n");
     if (priv->fd >= 0) return;
     priv->vtno      = kbdLinuxGetFreeVTNumber();
     priv->fd        = kbdLinuxOpenVT(priv->vtno);
     priv->vtcurrent = kbdLinuxGetCurrentVTNumber(priv->fd);
-    LOG3("kbdLinuxOpenConsole: Free VT %d, fd %d, Current VT %d\n",
-         priv->vtno, priv->fd, priv->vtcurrent);
+    LOG2("kbdLinuxOpenConsole: current VT %d; using free VT %d\n",
+         priv->vtcurrent, priv->vtno);
     kbdLinuxActivate(priv->fd, priv->vtno, 1);
+    ioctl(priv->fd, KDSETMODE, KD_GRAPHICS); /* To turn off gpm */
     if (msg) write(priv->fd, msg, strlen(msg));
 }
 
@@ -519,17 +517,16 @@ static void kbdLinuxCloseConsole(DevicePtr pDev)
     struct vt_mode VT;
     char           *msg = FINALMESSAGE;
 
-    LOG0("kbdLinuxCloseConsole\n");
-
     if (priv->fd < 0) return;
 
+    ioctl(priv->fd, KDSETMODE, KD_TEXT);
     if (msg) write(priv->fd, msg, strlen(msg));
     if (ioctl(priv->fd, VT_GETMODE, &VT) != -1) {
         VT.mode = VT_AUTO;
         ioctl(priv->fd, VT_SETMODE, &VT);
     }
 
-    LOG1("   switching to VT %d\n", priv->vtcurrent);
+    LOG1("kbdLinuxCloseConsole: switching to VT %d\n", priv->vtcurrent);
     if (priv->vtcurrent >= 0) kbdLinuxActivate(priv->fd, priv->vtcurrent, 0);
     
     close(priv->fd);
@@ -540,8 +537,6 @@ void kbdLinuxInit(DevicePtr pDev)
 {
     GETPRIV;
 
-    LOG0("kbdLinuxInit\n");
-    
     if (priv->fd <= 0) kbdLinuxOpenConsole(pDev);
     
     ioctl(priv->fd, KDGKBMODE, &priv->kbdtrans);
@@ -549,6 +544,8 @@ void kbdLinuxInit(DevicePtr pDev)
         FATAL1("kbdLinuxInit: tcgetattr failed (%s)\n", strerror(errno));
 }
 
+#if 0
+/* FIXME: delete */
 static int kbdLinuxModIgnore(myPrivate *priv, xEvent *xE, KeySym keySym)
 {
     int mask = 0;
@@ -569,6 +566,7 @@ static int kbdLinuxModIgnore(myPrivate *priv, xEvent *xE, KeySym keySym)
     if (old == new || xE->u.u.type == KeyRelease) return 1;
     return 0;
 }
+#endif
 
 
 static int kbdLinuxPrefix0Mapping(unsigned char *scanCode)
@@ -743,8 +741,6 @@ int kbdLinuxOn(DevicePtr pDev)
     GETPRIV;
     struct termios nTty;
 
-    LOG0("kbdLinuxOn\n");
-    
     ioctl(priv->fd, KDSKBMODE, K_RAW);
 
     nTty             = priv->kbdtty;
@@ -765,7 +761,6 @@ void kbdLinuxOff(DevicePtr pDev)
 {
     GETPRIV;
 
-    LOG0("kbdLinuxOff\n");
     ioctl(priv->fd, KDSKBMODE, priv->kbdtrans);
     tcsetattr(priv->fd, TCSANOW, &priv->kbdtty);
     kbdLinuxCloseConsole(pDev);
