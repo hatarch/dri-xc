@@ -536,7 +536,7 @@ void r128UploadTexImages( r128ContextPtr rmesa, r128TexObjPtr t )
 	    }
 	 }
 
-	 r128DestroyTexObj( rmesa, rmesa->TexObjList[heap].prev );
+	 r128SwapOutTexObj( rmesa, rmesa->TexObjList[heap].prev );
 
 	 t->memBlock = mmAllocMem( rmesa->texHeap[heap],
 				   t->totalSize, 12, 0 );
