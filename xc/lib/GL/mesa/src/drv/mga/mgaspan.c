@@ -1,7 +1,6 @@
 #include "types.h"
 #include "mgadd.h"
 #include "mgalib.h"
-#include "mgalog.h"
 #include "mgaspan.h"
 #include "mgaioctl.h"
 
@@ -155,10 +154,10 @@ do {								\
 /* 32 bit depthbuffer functions.
  */
 #define WRITE_DEPTH( _x, _y, d )	\
-   *(GLushort *)(buf + _x*4 + _y*pitch) = d;
+   *(GLuint *)(buf + _x*4 + _y*pitch) = d;
 
 #define READ_DEPTH( d, _x, _y )		\
-   d = *(GLushort *)(buf + _x*4 + _y*pitch);	
+   d = *(GLuint *)(buf + _x*4 + _y*pitch);	
 
 #define TAG(x) mga##x##_32
 #include "depthtmp.h"
