@@ -574,10 +574,10 @@ MGAProbe(DriverPtr drv, int flags)
     devSections = NULL;
     if (numUsed <= 0)
 	return FALSE;
-
+#if 0
     if (flags & PROBE_DETECT)
 	return TRUE;
-
+#endif
     for (i = 0; i < numUsed; i++) {
 	ScrnInfoPtr pScrn;
 #ifdef DISABLE_VGA_IO
@@ -1032,9 +1032,9 @@ MGAdoDDC(ScrnInfoPtr pScrn)
   if (xf86IsPrimaryPci(pMga->PciInfo) && !pMga->FBDev) {
     vgaHWUnmapMem(pScrn);
   }
-
+#if 0
   xf86SetDDCproperties(pScrn, MonInfo);
-
+#endif
   return MonInfo;
 }
 
@@ -2142,7 +2142,7 @@ MGAModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
     mgaReg = &pMga->ModeReg;
 
 #ifdef XF86DRI
-   if (pMGA->directRenderingEnabled) {
+   if (pMga->directRenderingEnabled) {
        DRILock(screenInfo.screens[pScrn->scrnIndex]);
        MGASwapContext(screenInfo.screens[pScrn->scrnIndex]);
    }
@@ -2164,7 +2164,7 @@ MGAModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
     pMga->CurrentLayout.mode = mode;
    
 #ifdef XF86DRI
-   if (pMGA->directRenderingEnabled)
+   if (pMga->directRenderingEnabled)
      DRIUnlock(screenInfo.screens[pScrn->scrnIndex]);
 #endif
 
@@ -2325,7 +2325,7 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
       * is called.   cfbScreenInit will eventually call into the drivers
       * InitGLXVisuals call back.
       */
-     pMGA->directRenderingEnabled = MGADRIScreenInit(pScreen);
+     pMga->directRenderingEnabled = MGADRIScreenInit(pScreen);
      /* Force the initialization of the context */
      MGALostContext(pScreen);
 #endif
@@ -2404,8 +2404,9 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 
     miInitializeBackingStore(pScreen);
     xf86SetBackingStore(pScreen);
+#if 0
     xf86SetSilkenMouse(pScreen);
-
+#endif
     /* Initialize software cursor.  
 	Must precede creation of the default colormap */
     miDCInitialize(pScreen, xf86GetPointerScreenFuncs());
@@ -2457,20 +2458,14 @@ MGAScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 #endif
    
 #ifdef XF86DRI
-   if (pMGA->directRenderingEnabled) {
+   if (pMga->directRenderingEnabled) {
       /* Now that mi, cfb, drm and others have done their thing, 
        * complete the DRI setup.
        */
-       pMGA->directRenderingEnabled = MGADRIFinishScreenInit(pScreen);
+       pMga->directRenderingEnabled = MGADRIFinishScreenInit(pScreen);
    }
-   if (pMGA->directRenderingEnabled) {
+   if (pMga->directRenderingEnabled) {
        xf86DrvMsg(pScrn->scrnIndex, X_INFO, "direct rendering enabled\n");
-#if 0
-      /* My driver doesn't fool with the fb start address so it
-       * shouldn't need it
-       */
-       TDFXSetLFBConfig(pTDFX);
-#endif
    } else {
        xf86DrvMsg(pScrn->scrnIndex, X_INFO, "direct rendering disabled\n");
    }
@@ -2672,9 +2667,9 @@ MGACloseScreen(int scrnIndex, ScreenPtr pScreen)
 	}
     }
 #ifdef XF86DRI 
-   if (pMGA->directRenderingEnabled) {
+   if (pMga->directRenderingEnabled) {
        MGADRICloseScreen(pScreen);
-       pMGA->directRenderingEnabled=FALSE;
+       pMga->directRenderingEnabled=FALSE;
    }
 #endif
      

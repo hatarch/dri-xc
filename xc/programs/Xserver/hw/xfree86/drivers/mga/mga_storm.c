@@ -22,13 +22,21 @@
 #include "miline.h"
 #include "servermd.h"
 
+#ifdef XF86DRI
+#include "cfb.h"
+#include "GL/glxtokens.h"
+#endif
+
 #include "mga_bios.h"
 #include "mga.h"
 #include "mga_reg.h"
 #include "mga_map.h"
 #include "mga_macros.h"
+
+#ifdef XF86DRI
 #include "mga_dri.h"
 #include "mga_dripriv.h"
+#endif
 
 static void MGANAME(SubsequentScreenToScreenCopy)(ScrnInfoPtr pScrn,
 				int srcX, int srcY, int dstX, int dstY,
@@ -95,7 +103,6 @@ void MGANAME(DRIInitBuffers)(WindowPtr pWin,
 void MGANAME(DRIMoveBuffers)(WindowPtr pParent, DDXPointRec ptOldOrg,
 			     RegionPtr prgnSrc, CARD32 index);
 
-extern void MGASelectBuffer(MGAPtr pMGA, int which);
 #endif
 
 extern void MGAWriteBitmapColorExpand(ScrnInfoPtr pScrn, int x, int y,

@@ -33,12 +33,20 @@
 #endif
 
 #if !defined(EXTRADEBUG)
+#if 0
 #define INREG8(addr) MMIO_IN8(pMga->IOBase, addr)
 #define INREG16(addr) MMIO_IN16(pMga->IOBase, addr)
 #define INREG(addr) MMIO_IN32(pMga->IOBase, addr)
 #define OUTREG8(addr, val) MMIO_OUT8(pMga->IOBase, addr, val)
 #define OUTREG16(addr, val) MMIO_OUT16(pMga->IOBase, addr, val)
 #define OUTREG(addr, val) MMIO_OUT32(pMga->IOBase, addr, val)
+#endif
+#define INREG8(addr) *(volatile CARD8 *)(pMga->IOBase + (addr))
+#define INREG16(addr) *(volatile CARD16 *)(pMga->IOBase + (addr))
+#define INREG(addr) *(volatile CARD32 *)(pMga->IOBase + (addr))
+#define OUTREG8(addr, val) *(volatile CARD8 *)(pMga->IOBase + (addr)) = (val)
+#define OUTREG16(addr, val) *(volatile CARD16 *)(pMga->IOBase + (addr)) = (val)
+#define OUTREG(addr, val) *(volatile CARD32 *)(pMga->IOBase + (addr)) = (val)
 #else /* !EXTRADEBUG */
 CARD8 dbg_inreg8(ScrnInfoPtr,int,int);
 CARD16 dbg_inreg16(ScrnInfoPtr,int,int);
@@ -227,6 +235,11 @@ extern CARD32 MGAAtypeNoBLK[16];
 #define TRANSPARENCY_KEY	255
 #define KEY_COLOR		0
 
+#define MGA_FRONT	0
+#define MGA_BACK	1
+#define MGA_DEPTH	2
+
+
 /* Prototypes */
 
 void MGAAdjustFrame(int scrnIndex, int x, int y, int flags);
@@ -252,9 +265,9 @@ Bool MGADGAInit(ScreenPtr pScreen);
 Bool MGADRIScreenInit(ScreenPtr pScreen);
 void MGADRICloseScreen(ScreenPtr pScreen);
 Bool MGADRIFinishScreenInit(ScreenPtr pScreen);
-#if 0
-void MGAFillPrivateDRI(MGAPtr pMGA, MGADRIPtr pMGADRI);
-#endif
+void MGASwapContext(ScreenPtr pScreen);
+void MGALostContext(ScreenPtr pScreen);
+void MGASelectBuffer(MGAPtr pMGA, int which);
 
 void MGARefreshArea(ScrnInfoPtr pScrn, int num, BoxPtr pbox);
 void MGARefreshArea8(ScrnInfoPtr pScrn, int num, BoxPtr pbox);

@@ -10,7 +10,8 @@ typedef struct {
   drmSize regsSize;
   drmAddress regsMap;
   drmSize iloadSize;
-  drmAddress regsMap;
+  drmAddress iloadMap;
+  drmHandle iload;
   int deviceID;
   int width;
   int height;
@@ -24,10 +25,15 @@ typedef struct {
   int depthOffset;
   int textureOffset;
   int textureSize;
+  drmHandle agp;
   unsigned long agpMode;
   unsigned long agpSize;
   unsigned long agpBase;
   unsigned long agpHandle;
 } MGADRIRec, *MGADRIPtr;
 
+typedef struct {
+   int CtxOwner;
+   int TexOwner;
+} MGASAREAPriv;
 #endif

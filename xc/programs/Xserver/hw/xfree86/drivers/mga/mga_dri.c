@@ -17,7 +17,10 @@
 
 #include "GL/glxtokens.h"
 
+#include "mga_bios.h"
+#include "mga_reg.h"
 #include "mga.h"
+#include "mga_macros.h"
 #include "mga_dri.h"
 #include "mga_dripriv.h"
 
@@ -420,16 +423,19 @@ MGADRIFinishScreenInit(ScreenPtr pScreen)
   pMGADRI->width = pScrn->virtualX;
   pMGADRI->height = pScrn->virtualY;
   pMGADRI->mem = pScrn->videoRam * 1024;
-  pMGADRI->cpp = pMGA->cpp;
+  pMGADRI->cpp = pScrn->bitsPerPixel / 8;
   pMGADRI->stride = pScrn->displayWidth * (pScrn->bitsPerPixel / 8);
-  pMGADRI->textureOffset = pMGA->texOffset;
-  pMGADRI->textureSize = pMGA->texSize;
-  pMGADRI->fbOffset = pMGA->fbOffset;
-#if 0
-  pMGADRI->backOffset = pMGA->backOffset = (pMGA->lowMemLoc + 4095) & ~0xFFF;
-#endif
+  pMGADRI->backOffset = ((pScrn->virtualY+129) * pScrn->displayWidth *
+			 (pScrn->bitsPerPixel / 8) + 4095) & ~0xFFF;
   size = 2 * pScrn->virtualX * pScrn->virtualY;
-  pMGADRI->depthOffset = pMGA->depthOffset = (pMGADRI->backOffset + size + 4095) & ~0xFFF;
+  pMGADRI->depthOffset = (pMGADRI->backOffset + size + 4095) & ~0xFFF;
+  pMGADRI->textureOffset = pMGADRI->depthOffset + size;
+  /*
+   * The rest of the framebuffer is for textures except for the
+   * memory for the hardware cursor. 
+   */
+  pMGADRI->textureSize = pMGA->FbUsableSize - pMGADRI->textureOffset;
+  pMGADRI->fbOffset = pMGA->YDstOrg * (pScrn->bitsPerPixel / 8);
 
   return DRIFinishScreenInit(pScreen);
 }
