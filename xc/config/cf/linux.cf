@@ -515,6 +515,10 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 #ifndef LinkGLToUsrLib
 #define LinkGLToUsrLib	YES
 #endif
+#ifndef LinkGLToUsrInclude
+#define LinkGLToUsrInclude	YES
+#endif
+
 
 #define HasGnuMake	YES
 
