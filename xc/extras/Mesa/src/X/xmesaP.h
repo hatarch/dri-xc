@@ -531,4 +531,6 @@ extern void XMesaReset( void );
 extern void xmesa_set_read_buffer( GLcontext *ctx, 
 				   GLframebuffer *buffer, GLenum mode );
 
+extern void xmesa_resize_buffers( GLframebuffer *buffer );
+
 #endif
