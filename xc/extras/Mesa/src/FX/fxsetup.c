@@ -1240,15 +1240,19 @@ void fxDDBlendFunc(GLcontext *ctx, GLenum sfactor, GLenum dfactor)
 
 static void fxSetupBlend(GLcontext *ctx)
 {
-  fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
-  tfxUnitsState *us=&fxMesa->unitsState;
+  fxMesaContext fxMesa = FX_CONTEXT(ctx);
+  tfxUnitsState *us = &fxMesa->unitsState;
 
-  if(us->blendEnabled)
-     FX_grAlphaBlendFunction(us->blendSrcFuncRGB,us->blendDstFuncRGB,
-			  us->blendSrcFuncAlpha,us->blendDstFuncAlpha);
+  assert(us->blendEnabled == ctx->Color.BlendEnabled);
+
+  if (us->blendEnabled)
+     FX_grAlphaBlendFunction(us->blendSrcFuncRGB, us->blendDstFuncRGB,
+                             us->blendSrcFuncAlpha, us->blendDstFuncAlpha);
   else
-     FX_grAlphaBlendFunction(GR_BLEND_ONE,GR_BLEND_ZERO,GR_BLEND_ONE,GR_BLEND_ZERO);
+     FX_grAlphaBlendFunction(GR_BLEND_ONE, GR_BLEND_ZERO, 
+                             GR_BLEND_ONE, GR_BLEND_ZERO);
 }
+
   
 /************************************************************************/
 /************************** Alpha Test SetUp ****************************/
@@ -1256,8 +1260,8 @@ static void fxSetupBlend(GLcontext *ctx)
 
 void fxDDAlphaFunc(GLcontext *ctx, GLenum func, GLclampf ref)
 {
-  fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
-  tfxUnitsState *us=&fxMesa->unitsState;
+  fxMesaContext fxMesa = FX_CONTEXT(ctx);
+  tfxUnitsState *us = &fxMesa->unitsState;
   GrCmpFnc_t newfunc;
 
   switch(func) {
@@ -1317,167 +1321,77 @@ static void fxSetupAlphaTest(GLcontext *ctx)
      FX_grAlphaTestFunction(GR_CMP_ALWAYS);
 }
 
-/************************************************************************/
-/************************** Depth Test SetUp ****************************/
-/************************************************************************/
 
-void fxDDDepthFunc(GLcontext *ctx, GLenum func)
-{
-  fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
-  tfxUnitsState *us=&fxMesa->unitsState;
-  GrCmpFnc_t dfunc;
-
-  switch(func) {
-  case GL_NEVER:
-    dfunc=GR_CMP_NEVER;
-    break;
-  case GL_LESS:
-    dfunc=GR_CMP_LESS;
-    break;
-  case GL_GEQUAL:
-    dfunc=GR_CMP_GEQUAL;
-    break;
-  case GL_LEQUAL:
-    dfunc=GR_CMP_LEQUAL;
-    break;
-  case GL_GREATER:
-    dfunc=GR_CMP_GREATER;
-    break;
-  case GL_NOTEQUAL:
-    dfunc=GR_CMP_NOTEQUAL;
-    break;
-  case GL_EQUAL:
-    dfunc=GR_CMP_EQUAL;
-    break;
-  case GL_ALWAYS:
-    dfunc=GR_CMP_ALWAYS;
-    break;
-  default:
-    fprintf(stderr,"fx Driver: internal error in fxDDDepthFunc()\n");
-    fxCloseHardware();
-    exit(-1);
-    break;
-  }
-
-  if(dfunc!=us->depthTestFunc) {
-    us->depthTestFunc=dfunc;
-    fxMesa->new_state |= FX_NEW_DEPTH;
-    ctx->Driver.RenderStart = fxSetupFXUnits;
-  }
-
-}
-
-void fxDDDepthMask(GLcontext *ctx, GLboolean flag)
-{
-  fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
-  tfxUnitsState *us=&fxMesa->unitsState;
-
-  if(flag!=us->depthMask) {
-    us->depthMask=flag;
-    fxMesa->new_state |= FX_NEW_DEPTH;
-    ctx->Driver.RenderStart = fxSetupFXUnits;
-  }
-}
-
+/*
+ * Evaluate all depth-test state and make the Glide calls.
+ */
 static void fxSetupDepthTest(GLcontext *ctx)
 {
-  fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
-  tfxUnitsState *us=&fxMesa->unitsState;
-
-  if(us->depthTestEnabled)
-     FX_grDepthBufferFunction(us->depthTestFunc);
-  else
-     FX_grDepthBufferFunction(GR_CMP_ALWAYS);
-
-  FX_grDepthMask(us->depthMask);
-}
-
-/************************************************************************/
-/***************************** Stencil Setup ****************************/
-/************************************************************************/
-/*
- * The next three functions are called from the
- * similarly named state setting functions.  The parameters
- * are passed through from the user's call.  In each case, we record
- * that the state has changed.  We don't call the glide function
- * until rendering starts.  (The rest of the state setting functions
- * in this file do the same thing.)
- */
-void
-fxDDStencilFunc(GLcontext *ctx, GLenum func, GLint ref, GLuint mask)
-{
-  fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
-  tfxUnitsState *us=&fxMesa->unitsState;
-  /*printf("fxDDStencilFunc( 0x%x %d 0x%x\n", func, ref, mask);*/
-  if (func != us->gl_stencilFunc) {
-    fxMesa->new_state |= FX_NEW_STENCIL;
-    us->stencilState |= FX_STENCIL_STATE_FUNC;
-    us->gl_stencilFunc = func;
-    us->stencilRefValue = ref;
-    us->stencilMask = mask;
-    ctx->Driver.RenderStart = fxSetupFXUnits;
+  if (ctx->Depth.Test) {
+    GrCmpFnc_t dfunc;
+    switch (ctx->Depth.Func) {
+      case GL_NEVER:
+        dfunc = GR_CMP_NEVER;
+        break;
+      case GL_LESS:
+        dfunc = GR_CMP_LESS;
+        break;
+      case GL_GEQUAL:
+        dfunc = GR_CMP_GEQUAL;
+        break;
+      case GL_LEQUAL:
+        dfunc = GR_CMP_LEQUAL;
+        break;
+      case GL_GREATER:
+        dfunc = GR_CMP_GREATER;
+        break;
+      case GL_NOTEQUAL:
+        dfunc = GR_CMP_NOTEQUAL;
+        break;
+      case GL_EQUAL:
+        dfunc = GR_CMP_EQUAL;
+        break;
+      case GL_ALWAYS:
+        dfunc = GR_CMP_ALWAYS;
+        break;
+      default:
+        gl_problem(ctx, "bad depth mode in fxSetupDepthTest");
+        dfunc = GR_CMP_ALWAYS;
+    }
+    FX_grDepthBufferFunction(dfunc);
+    FX_grDepthMask(ctx->Depth.Mask);
+  }
+  else {
+    /* depth test always passes, don't update Z buffer */
+    FX_grDepthBufferFunction(GR_CMP_ALWAYS);
+    FX_grDepthMask(FXFALSE);
   }
 }
 
-void
-fxDDStencilMask(GLcontext *ctx, GLuint mask)
-{
-  fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
-  tfxUnitsState *us=&fxMesa->unitsState;
-  if (mask != us->stencilWriteMask) {
-    fxMesa->new_state |= FX_NEW_STENCIL;
-    us->stencilState |= FX_STENCIL_STATE_WRITE_MASK;
-    us->stencilWriteMask = mask;
-    ctx->Driver.RenderStart = fxSetupFXUnits;
-  }
-}
-
-void
-fxDDStencilOp(GLcontext *ctx, GLenum stenop, GLenum zfail, GLenum zpass)
-{
-  fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
-  tfxUnitsState *us=&fxMesa->unitsState;
-  /*printf("fxDDStencilOp( 0x%x 0x%x 0x%x\n", stenop, zfail, zpass);*/
-  if ((us->gl_stencilOp != stenop)
-      || (us->gl_stencilZFail != zfail)
-      || (us->gl_stencilZPass != zpass)) {
-    us->gl_stencilOp = stenop;
-    us->gl_stencilZFail = zfail;
-    us->gl_stencilZPass = zpass;
-    us->stencilState |= FX_STENCIL_STATE_OP;
-    fxMesa->new_state |= FX_NEW_STENCIL;
-    ctx->Driver.RenderStart = fxSetupFXUnits;
-  }
-}
 
 /*
- * This function converts stencil operations from GL values
- * to glide values.
+ * Evaluate all stencil state and make the Glide calls.
  */
 static GrStencil_t
-fxConvertGLStencilOp(GLenum gl_stenop)
+fxConvertGLStencilOp(GLenum op)
 {
-  switch (gl_stenop) {
-  case GL_KEEP:
-    return(GR_STENCILOP_KEEP);
-  case GL_ZERO:
-    return(GR_STENCILOP_ZERO);
-  case GL_REPLACE:
-    return(GR_STENCILOP_REPLACE);
-  case GL_INCR:
-    return(GR_STENCILOP_INCR_CLAMP);
-  case GL_DECR:
-    return(GR_STENCILOP_DECR_CLAMP);
-  case GL_INVERT:
-    return(GR_STENCILOP_INVERT);
-  default:
-    assert(0);
+  switch (op) {
+    case GL_KEEP:
+      return GR_STENCILOP_KEEP;
+    case GL_ZERO:
+      return GR_STENCILOP_ZERO;
+    case GL_REPLACE:
+      return GR_STENCILOP_REPLACE;
+    case GL_INCR:
+      return GR_STENCILOP_INCR_CLAMP;
+    case GL_DECR:
+      return GR_STENCILOP_DECR_CLAMP;
+    case GL_INVERT:
+      return GR_STENCILOP_INVERT;
+    default:
+      gl_problem(NULL, "bad stencil op in fxConvertGLStencilOp");
   }
- /*
-  * This will never actually happen, but it keeps the
-  * compiler happy.
-  */
-  return(GR_STENCILOP_KEEP);
+  return GR_STENCILOP_KEEP;  /* never get, silence compiler warning */
 }
 
 /*
@@ -1486,36 +1400,21 @@ fxConvertGLStencilOp(GLenum gl_stenop)
  */
 static void fxSetupStencilTest(GLcontext *ctx)
 {
-  fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
-  tfxUnitsState *us=&fxMesa->unitsState;
-
-  if (us->stencilState & FX_STENCIL_STATE_ENABLE) {
-    if (!us->stencilEnabled) {
-      FX_grDisable(GR_STENCIL_MODE_EXT);
-    } else {
-      FX_grEnable(GR_STENCIL_MODE_EXT);
-    }
+  if (ctx->Stencil.Enabled) {
+    GrStencil_t sfail = fxConvertGLStencilOp(ctx->Stencil.FailFunc);
+    GrStencil_t zfail = fxConvertGLStencilOp(ctx->Stencil.ZFailFunc);
+    GrStencil_t zpass = fxConvertGLStencilOp(ctx->Stencil.ZPassFunc);
+    FX_grStencilOp(sfail, zfail, zpass);
+    FX_grStencilFunc(ctx->Stencil.Function - GL_NEVER,
+                     ctx->Stencil.Ref, ctx->Stencil.ValueMask);
+    FX_grStencilMask(ctx->Stencil.WriteMask);
+    FX_grEnable(GR_STENCIL_MODE_EXT);
   }
-  if (us->stencilEnabled) {
-    if (us->stencilState & FX_STENCIL_STATE_FUNC) {
-      GrCmpFnc_t glide_func = us->gl_stencilFunc - GL_NEVER;
-      FX_grStencilFunc(glide_func, us->stencilRefValue, us->stencilMask);
-    }
-    if (us->stencilState & FX_STENCIL_STATE_OP) {
-      GrStencil_t stencil_op = fxConvertGLStencilOp(us->gl_stencilOp);
-      GrStencil_t zfail = fxConvertGLStencilOp(us->gl_stencilZFail);
-      GrStencil_t zpass = fxConvertGLStencilOp(us->gl_stencilZPass);
-      FX_grStencilOp(stencil_op, zfail, zpass);
-    }
-    if (us->stencilState & FX_STENCIL_STATE_WRITE_MASK) {
-      FX_grStencilMask(us->stencilWriteMask);
-    }
+  else {
+    FX_grDisable(GR_STENCIL_MODE_EXT);
   }
- /*
-  * Clear the state, since we are validated now.
-  */
-  us->stencilState = 0;
 }
+
 
 /*
  * Set the state so that stencil is either enabled or disabled.
@@ -1525,18 +1424,12 @@ static void fxSetupStencilTest(GLcontext *ctx)
 static void
 fxDDEnableStencil(GLcontext *ctx, GLboolean state)
 {
-  fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
-  tfxUnitsState *us=&fxMesa->unitsState;
-  GLboolean newstate = (state != 0);
-
-  /*printf("fxDDEnableStencil %d\n", state);*/
-  if (us->stencilEnabled != newstate) {
-    us->stencilEnabled = newstate;
-    fxMesa->new_state |= FX_NEW_STENCIL;
-    us->stencilState |= FX_STENCIL_STATE_ENABLE;
-    ctx->Driver.RenderStart = fxSetupFXUnits;
-  }
+  fxMesaContext fxMesa = FX_CONTEXT(ctx);
+  (void) state;
+  fxMesa->new_state |= FX_NEW_STENCIL;
+  ctx->Driver.RenderStart = fxSetupFXUnits;
 }
+
 
 /************************************************************************/
 /**************************** Color Mask SetUp **************************/
@@ -1729,72 +1622,70 @@ static void fxSetupCull(GLcontext *ctx)
 
 void fxDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 {
-  fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
-  tfxUnitsState *us=&fxMesa->unitsState;
+  fxMesaContext fxMesa = FX_CONTEXT(ctx);
+  tfxUnitsState *us = &fxMesa->unitsState;
 
   if (MESA_VERBOSE&VERBOSE_DRIVER) {
-     fprintf(stderr,"fxmesa: fxDDEnable(...)\n");
+    fprintf(stderr,"fxmesa: fxDDEnable(...)\n");
   }
 
   switch(cap) {
-  case GL_ALPHA_TEST:
-    if(state!=us->alphaTestEnabled) {
-      us->alphaTestEnabled=state;
-      fxMesa->new_state |= FX_NEW_ALPHA;
-      ctx->Driver.RenderStart = fxSetupFXUnits;
-    }
-    break;
-  case GL_BLEND:
-    if(state!=us->blendEnabled) {
-      us->blendEnabled=state;
-      fxMesa->new_state |= FX_NEW_BLEND;
-      ctx->Driver.RenderStart = fxSetupFXUnits;
-    }
-    break;
-  case GL_DEPTH_TEST:
-    if(state!=us->depthTestEnabled) {
-      us->depthTestEnabled=state;
+    case GL_ALPHA_TEST:
+      if(state!=us->alphaTestEnabled) {
+        us->alphaTestEnabled=state;
+        fxMesa->new_state |= FX_NEW_ALPHA;
+        ctx->Driver.RenderStart = fxSetupFXUnits;
+      }
+      break;
+    case GL_BLEND:
+      if(state!=us->blendEnabled) {
+        us->blendEnabled=state;
+        fxMesa->new_state |= FX_NEW_BLEND;
+        ctx->Driver.RenderStart = fxSetupFXUnits;
+      }
+      break;
+    case GL_DEPTH_TEST:
       fxMesa->new_state |= FX_NEW_DEPTH;
       ctx->Driver.RenderStart = fxSetupFXUnits;
-    }
-    break;
-  case GL_SCISSOR_TEST:
-     fxMesa->new_state |= FX_NEW_SCISSOR;
-     ctx->Driver.RenderStart = fxSetupFXUnits;
-     break;
-  case GL_SHARED_TEXTURE_PALETTE_EXT:
-     fxDDTexUseGlbPalette(ctx, state);
-     break;
-  case GL_FOG:
-     fxMesa->new_state |= FX_NEW_FOG;
-     ctx->Driver.RenderStart = fxSetupFXUnits;
-     break;
-  case GL_CULL_FACE:
-     fxMesa->new_state |= FX_NEW_CULL;
-     ctx->Driver.RenderStart = fxSetupFXUnits;
-     break;
-  case GL_LINE_SMOOTH:
-  case GL_LINE_STIPPLE:
-  case GL_POINT_SMOOTH:
-  case GL_POLYGON_SMOOTH:
-  case GL_TEXTURE_2D:
+      break;
+    case GL_DITHER:
+      if (state)
+        FX_grDitherMode(GR_DITHER_4x4);
+      else
+        FX_grDitherMode(GR_DITHER_DISABLE);
+      break;
+    case GL_SCISSOR_TEST:
+      fxMesa->new_state |= FX_NEW_SCISSOR;
+      ctx->Driver.RenderStart = fxSetupFXUnits;
+      break;
+    case GL_SHARED_TEXTURE_PALETTE_EXT:
+      fxDDTexUseGlbPalette(ctx, state);
+      break;
+    case GL_FOG:
+      fxMesa->new_state |= FX_NEW_FOG;
+      ctx->Driver.RenderStart = fxSetupFXUnits;
+      break;
+    case GL_CULL_FACE:
+      fxMesa->new_state |= FX_NEW_CULL;
+      ctx->Driver.RenderStart = fxSetupFXUnits;
+      break;
+    case GL_LINE_SMOOTH:
+    case GL_LINE_STIPPLE:
+    case GL_POINT_SMOOTH:
+    case GL_POLYGON_SMOOTH:
+    case GL_TEXTURE_2D:
       fxMesa->new_state |= FX_NEW_TEXTURING;
       ctx->Driver.RenderStart = fxSetupFXUnits;
       break;
-  case GL_STENCIL_TEST:
-     /*
-      * Note that (state != 0) is 1 just in
-      * case state is not zero.  We are just normalizing
-      * boolean values, so that we can test for equality.
-      */
-      if ((state != 0) != us->stencilEnabled) {
-	fxDDEnableStencil(ctx, state);
-      }
+    case GL_STENCIL_TEST:
+      fxMesa->new_state |= FX_NEW_STENCIL;
+      ctx->Driver.RenderStart = fxSetupFXUnits;
       break;
-  default:
-    ;  /* XXX no-op? */
+    default:
+      ;  /* no-op */
   }    
 }
+
 
 #if 0
 /*
@@ -1892,11 +1783,13 @@ static GLboolean fxMultipassTexture( struct vertex_buffer *VB, GLuint pass )
 	 case GL_ALWAYS:
 	    break;
 	 default:
-	    fxDDDepthFunc( ctx, GL_EQUAL );
+            /*fxDDDepthFunc( ctx, GL_EQUAL );*/
+            FX_grDepthBufferFunction(GR_CMP_EQUAL);
 	    break;
 	 }
 
-	 fxDDDepthMask( ctx, GL_FALSE ); 
+	 /*fxDDDepthMask( ctx, GL_FALSE ); */
+         FX_grDepthMask(FXFALSE);
       }
       fxDDEnableStencil(ctx, GL_FALSE);
       if (ctx->Texture.Unit[1].EnvMode == GL_MODULATE) {

@@ -102,34 +102,20 @@ void fxInitPixelTables(fxMesaContext fxMesa, GLboolean bgrOrder)
 /*****                 Miscellaneous functions                    *****/
 /**********************************************************************/
 
-/* Enalbe/Disable dithering */
-static void fxDDDither(GLcontext *ctx, GLboolean enable)
-{
-  if (MESA_VERBOSE&VERBOSE_DRIVER) {
-    fprintf(stderr,"fxmesa: fxDDDither()\n");
-  }
-
-  if (enable) {
-    FX_grDitherMode(GR_DITHER_4x4);
-  } else {
-    FX_grDitherMode(GR_DITHER_DISABLE);
-  }
-}
-
 
 /* Return buffer size information */
 static void fxDDBufferSize(GLcontext *ctx, GLuint *width, GLuint *height)
 {
-  fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
+  fxMesaContext fxMesa = FX_CONTEXT(ctx);
 
-  if (MESA_VERBOSE&VERBOSE_DRIVER) {
+  if (MESA_VERBOSE & VERBOSE_DRIVER) {
     fprintf(stderr,"fxmesa: fxDDBufferSize(...) Start\n");
   }
 
-  *width=fxMesa->width;
-  *height=fxMesa->height;
+  *width = fxMesa->width;
+  *height = fxMesa->height;
 
-  if (MESA_VERBOSE&VERBOSE_DRIVER) {
+  if (MESA_VERBOSE & VERBOSE_DRIVER) {
     fprintf(stderr,"fxmesa: fxDDBufferSize(...) End\n");
   }
 }
@@ -139,15 +125,13 @@ static void fxDDBufferSize(GLcontext *ctx, GLuint *width, GLuint *height)
 static void fxDDSetColor(GLcontext *ctx, GLubyte red, GLubyte green,
                          GLubyte blue, GLubyte alpha )
 {
-  fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
+  fxMesaContext fxMesa = FX_CONTEXT(ctx);
   GLubyte col[4];
   ASSIGN_4V( col, red, green, blue, alpha );
-  
-  if (MESA_VERBOSE&VERBOSE_DRIVER) {
+  if (MESA_VERBOSE & VERBOSE_DRIVER) {
     fprintf(stderr,"fxmesa: fxDDSetColor(%d,%d,%d,%d)\n",red,green,blue,alpha);
   }
-
-  fxMesa->color=FXCOLOR4(col);
+  fxMesa->color = FXCOLOR4(col);
 }
 
 
@@ -155,22 +139,18 @@ static void fxDDSetColor(GLcontext *ctx, GLubyte red, GLubyte green,
 static void fxDDClearColor(GLcontext *ctx, GLubyte red, GLubyte green,
                            GLubyte blue, GLubyte alpha )
 {
-  fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
+  fxMesaContext fxMesa = FX_CONTEXT(ctx);
   GLubyte col[4];
-
-
-
   ASSIGN_4V( col, red, green, blue, 255 );
-
-  if (MESA_VERBOSE&VERBOSE_DRIVER) {
+  if (MESA_VERBOSE & VERBOSE_DRIVER) {
     fprintf(stderr,"fxmesa: fxDDClearColor(%d,%d,%d,%d)\n",red,green,blue,alpha);
   }
- 
-  fxMesa->clearC=FXCOLOR4( col );
-  fxMesa->clearA=alpha;
+  fxMesa->clearC = FXCOLOR4( col );
+  fxMesa->clearA = alpha;
 }
 
 
+#if 000
 /*
  * Set up the stencil state for clear.
  *
@@ -198,6 +178,9 @@ static void fxDDClearColor(GLcontext *ctx, GLubyte red, GLubyte green,
     FX_grStencilMask((fxMesa)->unitsState.stencilWriteMask);	 \
   }								 \
 }
+#endif
+
+
 
 /* Clear the color and/or depth buffers */
 static GLbitfield fxDDClear(GLcontext *ctx, GLbitfield mask, GLboolean all,
@@ -208,8 +191,6 @@ static GLbitfield fxDDClear(GLcontext *ctx, GLbitfield mask, GLboolean all,
   const FxU32 clearD = (FxU32) (ctx->Depth.Clear * fxMesa->depthClear);
   const FxU32 clearS = (FxU32) (ctx->Stencil.Clear);
   GLbitfield softwareMask = mask & (DD_ACCUM_BIT);
-
-  printf("fxDDClear 0x%x\n", mask);
 
   /* we can't clear accum buffers */
   mask &= ~(DD_ACCUM_BIT);
@@ -225,21 +206,33 @@ static GLbitfield fxDDClear(GLcontext *ctx, GLbitfield mask, GLboolean all,
     mask &= ~(DD_FRONT_LEFT_BIT | DD_BACK_LEFT_BIT);
   }
 
+
+  /* disable stencil if enabled (it screws up clearing) */
+  if (ctx->Stencil.Enabled)
+    FX_grDisable(GR_STENCIL_MODE_EXT);
+
+  if (mask & DD_STENCIL_BIT) {
+    FX_grStencilMask(0xff);
+    /* set stencil ref value = desired clear value */
+    FX_grStencilFunc(GR_CMP_ALWAYS, ctx->Stencil.Clear, 0xff);
+  }
+  else {
+    FX_grStencilMask(0x00);
+  }
+
   /*
    * This could probably be done fancier but doing each possible case
    * explicitly is less error prone.
    */
-  switch (mask &~ DD_STENCIL_BIT) {
+  switch (mask & ~DD_STENCIL_BIT) {
     case DD_BACK_LEFT_BIT | DD_DEPTH_BIT:
       /* back buffer & depth */
       FX_grDepthMask(FXTRUE);
-      fxSetStencilStateForClear(fxMesa, mask);
       FX_grRenderBuffer(GR_BUFFER_BACKBUFFER);
       FX_grBufferClearExt(fxMesa->clearC, fxMesa->clearA, clearD, clearS);
       if (!ctx->Depth.Mask) {
         FX_grDepthMask(FXFALSE);
       }
-      fxResetStencilStateForClear(fxMesa, mask);
       break;
     case DD_FRONT_LEFT_BIT | DD_DEPTH_BIT:
       /* XXX it appears that the depth buffer isn't cleared when
@@ -248,7 +241,6 @@ static GLbitfield fxDDClear(GLcontext *ctx, GLbitfield mask, GLboolean all,
        */
       /* clear depth */
       FX_grDepthMask(FXTRUE);
-      fxSetStencilStateForClear(fxMesa, mask);
       FX_grRenderBuffer(GR_BUFFER_BACKBUFFER);
       FX_grColorMask(FXFALSE,FXFALSE);
       FX_grBufferClearExt(fxMesa->clearC, fxMesa->clearA, clearD, clearS);
@@ -256,33 +248,27 @@ static GLbitfield fxDDClear(GLcontext *ctx, GLbitfield mask, GLboolean all,
       FX_grColorMask(FXTRUE, ctx->Color.ColorMask[ACOMP] && fxMesa->haveAlphaBuffer);
       FX_grRenderBuffer(GR_BUFFER_FRONTBUFFER);
       FX_grBufferClearExt(fxMesa->clearC, fxMesa->clearA, clearD, clearS);
-      fxResetStencilStateForClear(fxMesa, mask);
       break;
     case DD_BACK_LEFT_BIT:
       /* back buffer only */
-      fxSetStencilStateForClear(fxMesa, mask);
       FX_grDepthMask(FXFALSE);
       FX_grRenderBuffer(GR_BUFFER_BACKBUFFER);
       FX_grBufferClearExt(fxMesa->clearC, fxMesa->clearA, clearD, clearS);
       if (ctx->Depth.Mask) {
         FX_grDepthMask(FXTRUE);
       }
-      fxResetStencilStateForClear(fxMesa, mask);
       break;
     case DD_FRONT_LEFT_BIT:
       /* front buffer only */
-      fxSetStencilStateForClear(fxMesa, mask);
       FX_grDepthMask(FXFALSE);
       FX_grRenderBuffer(GR_BUFFER_FRONTBUFFER);
       FX_grBufferClearExt(fxMesa->clearC, fxMesa->clearA, clearD, clearS);
       if (ctx->Depth.Mask) {
         FX_grDepthMask(FXTRUE);
       }
-      fxResetStencilStateForClear(fxMesa, mask);
       break;
     case DD_FRONT_LEFT_BIT | DD_BACK_LEFT_BIT:
       /* front and back */
-      fxSetStencilStateForClear(fxMesa, mask);
       FX_grDepthMask(FXFALSE);
       FX_grRenderBuffer(GR_BUFFER_BACKBUFFER);
       FX_grBufferClearExt(fxMesa->clearC, fxMesa->clearA, clearD, clearS);
@@ -291,11 +277,9 @@ static GLbitfield fxDDClear(GLcontext *ctx, GLbitfield mask, GLboolean all,
       if (ctx->Depth.Mask) {
         FX_grDepthMask(FXTRUE);
       }
-      fxResetStencilStateForClear(fxMesa, mask);
       break;
     case DD_FRONT_LEFT_BIT | DD_BACK_LEFT_BIT | DD_DEPTH_BIT:
       /* clear front */
-      fxSetStencilStateForClear(fxMesa, mask);
       FX_grDepthMask(FXFALSE);
       FX_grRenderBuffer(GR_BUFFER_FRONTBUFFER);
       FX_grBufferClearExt(fxMesa->clearC, fxMesa->clearA, clearD, clearS);
@@ -306,11 +290,9 @@ static GLbitfield fxDDClear(GLcontext *ctx, GLbitfield mask, GLboolean all,
       if (!ctx->Depth.Mask) {
         FX_grDepthMask(FXFALSE);
       }
-      fxResetStencilStateForClear(fxMesa, mask);
       break;
     case DD_DEPTH_BIT:
       /* just the depth buffer */
-      fxSetStencilStateForClear(fxMesa, mask);
       FX_grRenderBuffer(GR_BUFFER_BACKBUFFER);
       FX_grColorMask(FXFALSE,FXFALSE);
       FX_grDepthMask(FXTRUE);
@@ -318,11 +300,18 @@ static GLbitfield fxDDClear(GLcontext *ctx, GLbitfield mask, GLboolean all,
       FX_grColorMask(FXTRUE, ctx->Color.ColorMask[ACOMP] && fxMesa->haveAlphaBuffer);
       if (ctx->Color.DrawDestMask & FRONT_LEFT_BIT)
         FX_grRenderBuffer(GR_BUFFER_FRONTBUFFER);
-      fxResetStencilStateForClear(fxMesa, mask);
       break;
     default:
       /* error */
       ;
+  }
+
+  if (ctx->Stencil.Enabled) {
+    /* restore stencil state to as it was before the clear */
+    FX_grEnable(GR_STENCIL_MODE_EXT);
+    FX_grStencilMask(ctx->Stencil.WriteMask);
+    FX_grStencilFunc(ctx->Stencil.Function - GL_NEVER,
+                     ctx->Stencil.Ref, ctx->Stencil.ValueMask);
   }
 
   return softwareMask;
@@ -376,6 +365,58 @@ static void fxDDSetReadBuffer(GLcontext *ctx, GLframebuffer *buffer,
     FX_grRenderBuffer(fxMesa->currentFB);
   }
 }
+
+
+/*
+ * These functions just set new-state flags.  The exact state
+ * values will be evaluated later.
+ */
+static void
+fxDDStencilFunc(GLcontext *ctx, GLenum func, GLint ref, GLuint mask)
+{
+  fxMesaContext fxMesa = FX_CONTEXT(ctx);
+  (void) func;  (void) ref;  (void) mask;
+  fxMesa->new_state |= FX_NEW_STENCIL;
+  ctx->Driver.RenderStart = fxSetupFXUnits;
+}
+
+static void
+fxDDStencilMask(GLcontext *ctx, GLuint mask)
+{
+  fxMesaContext fxMesa = FX_CONTEXT(ctx);
+  (void) mask;
+  fxMesa->new_state |= FX_NEW_STENCIL;
+  ctx->Driver.RenderStart = fxSetupFXUnits;
+}
+
+static void
+fxDDStencilOp(GLcontext *ctx, GLenum sfail, GLenum zfail, GLenum zpass)
+{
+  fxMesaContext fxMesa = FX_CONTEXT(ctx);
+  (void) sfail;  (void) zfail;  (void) zpass;
+  fxMesa->new_state |= FX_NEW_STENCIL;
+  ctx->Driver.RenderStart = fxSetupFXUnits;
+}
+
+static void
+fxDDDepthFunc(GLcontext *ctx, GLenum func)
+{
+  fxMesaContext fxMesa = FX_CONTEXT(ctx);
+  (void) func;
+  fxMesa->new_state |= FX_NEW_DEPTH;
+  ctx->Driver.RenderStart = fxSetupFXUnits;
+}
+
+static void
+fxDDDepthMask(GLcontext *ctx, GLboolean mask)
+{
+  fxMesaContext fxMesa = FX_CONTEXT(ctx);
+  (void) mask;
+  fxMesa->new_state |= FX_NEW_DEPTH;
+  ctx->Driver.RenderStart = fxSetupFXUnits;
+}
+
+
 
 
 #ifdef XF86DRI
@@ -1029,18 +1070,11 @@ int fxDDInitFxMesaContext( fxMesaContext fxMesa )
    fxMesa->unitsState.blendSrcFuncAlpha=GR_BLEND_ONE;
    fxMesa->unitsState.blendDstFuncAlpha=GR_BLEND_ZERO;
 
-   fxMesa->unitsState.stencilEnabled = FXFALSE;
-   fxMesa->unitsState.gl_stencilFunc = GL_ALWAYS;
-   fxMesa->unitsState.gl_stencilOp = GL_KEEP;
-   fxMesa->unitsState.gl_stencilZPass = GL_KEEP;
-   fxMesa->unitsState.gl_stencilZFail = GL_KEEP;
-   fxMesa->unitsState.stencilRefValue = 0;
-   fxMesa->unitsState.stencilMask = 0xFFFFFFFF;
-   fxMesa->unitsState.stencilWriteMask = 0xFFFFFFFF;
-
+   /*
    fxMesa->unitsState.depthTestEnabled	=GL_FALSE;
    fxMesa->unitsState.depthMask		=GL_TRUE;
    fxMesa->unitsState.depthTestFunc	=GR_CMP_LESS;
+   */
 
    FX_grColorMask(FXTRUE, fxMesa->haveAlphaBuffer ? FXTRUE : FXFALSE);
    if(fxMesa->haveDoubleBuffer) {
@@ -1312,38 +1346,34 @@ static void fxDDReducedPrimitiveChange(GLcontext *ctx, GLenum prim)
   }
 }
 
+
 void fxSetupDDPointers(GLcontext *ctx)
 {
-  if (MESA_VERBOSE&VERBOSE_DRIVER) {
-    fprintf(stderr,"fxmesa: fxSetupDDPointers()\n");
+  if (MESA_VERBOSE & VERBOSE_DRIVER) {
+    fprintf(stderr, "fxmesa: fxSetupDDPointers()\n");
   }
 
-  ctx->Driver.UpdateState=fxDDUpdateDDPointers;
+  ctx->Driver.UpdateState = fxDDUpdateDDPointers;
+
+  ctx->Driver.ClearIndex = NULL;
+  ctx->Driver.ClearColor = fxDDClearColor;
+  ctx->Driver.Clear = fxDDClear;
+  ctx->Driver.Index = NULL;
+  ctx->Driver.Color = fxDDSetColor;
+  ctx->Driver.SetDrawBuffer = fxDDSetDrawBuffer;
+  ctx->Driver.SetReadBuffer = fxDDSetReadBuffer;
+  ctx->Driver.GetBufferSize = fxDDBufferSize;
+  ctx->Driver.Finish = fxDDFinish;
+  ctx->Driver.Flush = NULL;
+  ctx->Driver.GetString = fxDDGetString;
+  ctx->Driver.NearFar = fxDDSetNearFar;
+  ctx->Driver.GetParameteri = fxDDGetParameteri;
 
   ctx->Driver.WriteDepthSpan=fxDDWriteDepthSpan;
   ctx->Driver.WriteDepthPixels=fxDDWriteDepthPixels;
   ctx->Driver.ReadDepthSpan=fxDDReadDepthSpan;
   ctx->Driver.ReadDepthPixels=fxDDReadDepthPixels;
          
-  ctx->Driver.GetString=fxDDGetString;
-
-  ctx->Driver.Dither=fxDDDither;
-
-  ctx->Driver.NearFar=fxDDSetNearFar;
-
-  ctx->Driver.GetParameteri=fxDDGetParameteri;
-
-  ctx->Driver.ClearIndex=NULL;
-  ctx->Driver.ClearColor=fxDDClearColor;
-  ctx->Driver.Clear=fxDDClear;
-
-  ctx->Driver.Index=NULL;
-  ctx->Driver.Color=fxDDSetColor;
-
-  ctx->Driver.SetDrawBuffer=fxDDSetDrawBuffer;
-  ctx->Driver.SetReadBuffer=fxDDSetReadBuffer;
-  ctx->Driver.GetBufferSize=fxDDBufferSize;
-
   if (ctx->Visual->RedBits == 8 &&
       ctx->Visual->GreenBits == 8 &&
       ctx->Visual->BlueBits == 8 &&
@@ -1357,9 +1387,6 @@ void fxSetupDDPointers(GLcontext *ctx)
     ctx->Driver.DrawPixels = NULL;
     ctx->Driver.ReadPixels = readpixels_R5G6B5;
   }
-
-  ctx->Driver.Finish=fxDDFinish;
-  ctx->Driver.Flush=NULL;
 
   ctx->Driver.RenderStart=NULL;
   ctx->Driver.RenderFinish=NULL;

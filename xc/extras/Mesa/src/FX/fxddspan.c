@@ -160,7 +160,7 @@ rw_fb_span(fxMesaContext fxMesa,
       }
     }
     grLfbUnlock(direction == FBS_READ ? GR_LFB_READ_ONLY : GR_LFB_WRITE_ONLY,
-                fxMesa->currentFB);
+                target_buffer);
   }
   END_BOARD_LOCK();
 }
@@ -1243,12 +1243,13 @@ static void write_stencil_span(GLcontext *ctx, GLuint n, GLint x, GLint y,
   fxMesaContext fxMesa = FX_CONTEXT(ctx);
   GrLfbInfo_t info;
   int s;
+  void *d;
 
   BEGIN_BOARD_LOCK();
   info.size = sizeof(info);
   if (grLfbLock(GR_LFB_WRITE_ONLY,
                 GR_BUFFER_AUXBUFFER,
-                GR_LFBWRITEMODE_ANY, /*ANY,*/   /* XXX right? */
+                GR_LFBWRITEMODE_Z32,
                 GR_ORIGIN_UPPER_LEFT,
                 FXFALSE,
                 &info)) {
@@ -1260,22 +1261,25 @@ static void write_stencil_span(GLcontext *ctx, GLuint n, GLint x, GLint y,
     GLuint *dst32 = (GLuint *) dst;
     GLuint i;
     s = dstStride;
+    d = dst32;
     for (i = 0; i < n; i++) {
       if (!mask || mask[i]) {
         GLuint zs = dst32[i];
-        GLuint z;
-        z = EXTRACT_Z_FROM_ZS(zs);
+        GLuint z = EXTRACT_Z_FROM_ZS(zs);
         zs = BUILD_ZS(z, stencil[i]);
-        dst32[i] = zs;          
+        dst32[i] = /*zs;*/ stencil[i];
       }
     }
-    grLfbUnlock(GR_LFB_WRITE_ONLY, fxMesa->currentFB);
+    grLfbUnlock(GR_LFB_WRITE_ONLY, GR_BUFFER_AUXBUFFER);
   }
   else {
     s = -1;
+    d = 0;
   }
   END_BOARD_LOCK();
-  printf("write stencil span %d\n", s);
+  printf("write stencil span %d %p\n", s, d);
+  printf("info: size=%d lfbPtr=%p stride=%x writeMode=%x origin=%x\n",
+    info.size, info.lfbPtr, info.strideInBytes, info.writeMode, info.origin);
 }
 
 
@@ -1286,31 +1290,35 @@ read_stencil_span(GLcontext *ctx, GLuint n, GLint x, GLint y,
   fxMesaContext fxMesa = FX_CONTEXT(ctx);
   GrLfbInfo_t info;
   int s;
+  void *d;
 
   BEGIN_BOARD_LOCK();
   info.size = sizeof(info);
   if (grLfbLock(GR_LFB_READ_ONLY,
-                fxMesa->currentFB,
-                GR_LFBWRITEMODE_Z32, /*ANY,*/   /* XXX right? */
+                GR_BUFFER_AUXBUFFER,
+                GR_LFBWRITEMODE_Z32,
                 GR_ORIGIN_UPPER_LEFT,
                 FXFALSE,
                 &info)) {
     const GLint winY = fxMesa->y_offset + fxMesa->height - 1;
     const GLint winX = fxMesa->x_offset;
-    GLint srcStride = /*info.strideInBytes;*/ 8192 / 2;  /* XXX a hack! */
+    GLint srcStride = /*info.strideInBytes;*/ 8192 ;  /* XXX a hack! */
     const GLubyte *src = (const GLubyte *) info.lfbPtr
-                         + (winY - y) * srcStride + (winX + x) * 4;
+                       + (winY - y) * srcStride + (winX + x) * 4;
     const GLuint *src32 = (const GLuint *) src;
     GLuint i;
     s = srcStride;
+    d = src32;
     for (i = 0; i < n; i++) {
       stencil[i] = EXTRACT_S_FROM_ZS(src32[i]);
     }
-    grLfbUnlock(GR_LFB_READ_ONLY, fxMesa->currentFB);
+    grLfbUnlock(GR_LFB_READ_ONLY, GR_BUFFER_AUXBUFFER);
   }
   END_BOARD_LOCK();
 
-  printf("read stencil span %d\n", s);
+  printf("read stencil span %d %p\n", s, d);
+  printf("info: size=%d lfbPtr=%p stride=%x writeMode=%x origin=%x\n",
+    info.size, info.lfbPtr, info.strideInBytes, info.writeMode, info.origin);
 }
 
 
