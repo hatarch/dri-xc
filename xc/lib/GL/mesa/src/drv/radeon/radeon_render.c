@@ -206,8 +206,10 @@ static GLboolean do_render( GLcontext *ctx,
       flags = VB->Primitive[i];
       length = VB->PrimitiveLength[i];
 
-/*        fprintf(stderr, "OLD prim %d %d..%d MAXVERT %d\n", flags & PRIM_MODE_MASK,  */
-/*  	      i, i+length, GET_CURRENT_VB_MAX_VERTS()); */
+      if (RADEON_DEBUG & DEBUG_PRIMS)
+	 fprintf(stderr, "OLD prim %s %d..%d\n", 
+		 _mesa_lookup_enum_by_nr(flags & PRIM_MODE_MASK), 
+		 i, i+length);
 
       if (length)
 	 tab[flags & PRIM_MODE_MASK]( ctx, i, i + length, flags );
