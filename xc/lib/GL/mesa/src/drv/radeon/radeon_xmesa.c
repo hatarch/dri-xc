@@ -57,6 +57,40 @@ static radeonContextPtr radeonCtx = NULL;
 GLboolean XMesaInitDriver( __DRIscreenPrivate *sPriv )
 {
    sPriv->private = (void *) radeonCreateScreen( sPriv );
+
+   /* Check the DRI version */
+   {
+      int major, minor, patch;
+      if ( XF86DRIQueryVersion( sPriv->display, &major, &minor, &patch ) ) {
+         if ( major != 3 || minor != 0 || patch < 0 ) {
+            char msg[128];
+            sprintf( msg, "RADEON DRI driver expected DRI version 3.0.x but got version %d.%d.%d", major, minor, patch );
+            __driMesaMessage( msg );
+            return GL_FALSE;
+         }
+      }
+   }
+
+   /* Check that the DDX driver version is compatible */
+   if ( sPriv->ddxMajor != 4 ||
+	sPriv->ddxMinor != 0 ||
+	sPriv->ddxPatch < 0 ) {
+      char msg[128];
+      sprintf( msg, "RADEON DRI driver expected DDX driver version 4.0.x but got version %d.%d.%d", sPriv->ddxMajor, sPriv->ddxMinor, sPriv->ddxPatch );
+      __driMesaMessage( msg );
+      return GL_FALSE;
+   }
+
+   /* Check that the DRM driver version is compatible */
+   if ( sPriv->drmMajor != 1 ||
+	sPriv->drmMinor != 0 ||
+	sPriv->drmPatch < 0 ) {
+      char msg[128];
+      sprintf( msg, "RADEON DRI driver expected DRM driver version 1.0.x but got version %d.%d.%d", sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch );
+      __driMesaMessage( msg );
+      return GL_FALSE;
+   }
+
    if ( !sPriv->private ) {
       radeonDestroyScreen( sPriv );
       return GL_FALSE;

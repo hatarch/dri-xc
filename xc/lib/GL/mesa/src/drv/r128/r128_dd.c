@@ -70,10 +70,10 @@ static const GLubyte *r128DDGetString( GLcontext *ctx, GLenum name )
 
    switch ( name ) {
    case GL_VENDOR:
-      return "VA Linux Systems, Inc.";
+      return (const GLubyte *)"VA Linux Systems, Inc.";
 
    case GL_RENDERER:
-      sprintf((void *)buffer, "Mesa DRI Rage128 " R128_DATE );
+      sprintf( (void *)buffer, "Mesa DRI Rage128 " R128_DATE );
 
       /* Append any chipset-specific information.
        */
@@ -191,6 +191,7 @@ void r128DDInitExtensions( GLcontext *ctx )
    gl_extensions_disable( ctx, "GL_ARB_texture_cube_map" );
 
    gl_extensions_disable( ctx, "GL_EXT_blend_color" );
+   gl_extensions_disable( ctx, "GL_EXT_blend_func_separate" );
    gl_extensions_disable( ctx, "GL_EXT_blend_logic_op" );
    gl_extensions_disable( ctx, "GL_EXT_blend_minmax" );
    gl_extensions_disable( ctx, "GL_EXT_blend_subtract" );

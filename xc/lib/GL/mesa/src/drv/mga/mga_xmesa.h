@@ -44,12 +44,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "types.h"
 #include "mgaregs.h"
 
-typedef struct {
-   drmHandle handle;
-   drmSize size;
-   char *map;
-} mgaRegion, *mgaRegionPtr;
-
 typedef struct mga_screen_private_s {
 
    int chipset;
@@ -58,6 +52,7 @@ typedef struct mga_screen_private_s {
    int mem;
 
    int cpp;			/* for front and back buffers */
+   GLint agpMode;
 
    unsigned int mAccess;
 
@@ -70,7 +65,7 @@ typedef struct mga_screen_private_s {
    unsigned int depthPitch;
    int depthCpp;
 
-   unsigned int dmaOffset;		
+   unsigned int dmaOffset;
 
    unsigned int textureOffset[MGA_NR_TEX_HEAPS];
    unsigned int textureSize[MGA_NR_TEX_HEAPS];
@@ -81,10 +76,9 @@ typedef struct mga_screen_private_s {
    __DRIscreenPrivate *sPriv;
    drmBufMapPtr  bufs;
 
-   /* Maps the dma buffers as well as textures ? 
-    */
-   mgaRegion agp;
-
+   drmRegion status;
+   drmRegion primary;
+   drmRegion buffers;
 } mgaScreenPrivate;
 
 
@@ -99,7 +93,7 @@ extern void mgaEmitScissorValues( mgaContextPtr mmesa, int box_nr, int emit );
 
 
 
-/* Lock the hardware and validate our state.  
+/* Lock the hardware and validate our state.
  */
 #define LOCK_HARDWARE( mmesa )					\
   do {								\
@@ -111,7 +105,7 @@ extern void mgaEmitScissorValues( mgaContextPtr mmesa, int box_nr, int emit );
   } while (0)
 
 
-/* 
+/*
  */
 #define LOCK_HARDWARE_QUIESCENT( mmesa ) do {	                        \
 	LOCK_HARDWARE( mmesa );			                        \
@@ -119,10 +113,10 @@ extern void mgaEmitScissorValues( mgaContextPtr mmesa, int box_nr, int emit );
 } while (0)
 
 
-/* Unlock the hardware using the global current context 
+/* Unlock the hardware using the global current context
  */
 #define UNLOCK_HARDWARE(mmesa) 				\
-    DRM_UNLOCK(mmesa->driFd, mmesa->driHwLock, mmesa->hHWContext);	
+    DRM_UNLOCK(mmesa->driFd, mmesa->driHwLock, mmesa->hHWContext);
 
 
 /* Freshen our snapshot of the drawables

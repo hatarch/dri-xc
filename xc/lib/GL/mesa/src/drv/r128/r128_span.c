@@ -61,7 +61,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 			     rmesa->readOffset +			\
 			     (dPriv->x * r128scrn->cpp) +		\
 			     (dPriv->y * pitch));			\
-   GLushort p;								\
+   GLuint p;								\
    (void) read_buf; (void) buf; (void) p
 
 #define LOCAL_DEPTH_VARS						\
@@ -81,13 +81,13 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
 #define CLIPSPAN( _x, _y, _n, _x1, _n1, _i )				\
-   if (( _y < miny) || (_y >= maxy)) {					\
+   if ( _y < miny || _y >= maxy ) {					\
       _n1 = 0, _x1 = x;							\
    } else {								\
       _n1 = _n;								\
       _x1 = _x;								\
-      if (_x1 < minx) _i += (minx - _x1), _x1 = minx;			\
-      if (_x1 + _n1 >= maxx) n1 -= (_x1 + n1 - maxx) + 1;		\
+      if ( _x1 < minx ) _i += (minx-_x1), n1 -= (minx-_x1), _x1 = minx; \
+      if ( _x1 + _n1 >= maxx ) n1 -= (_x1 + n1 - maxx);		        \
    }
 
 #define Y_FLIP( _y )		(height - _y - 1)

@@ -82,9 +82,8 @@ extern int drmR128FullScreen( int fd, int enable );
 
 extern int drmR128SwapBuffers( int fd );
 extern int drmR128Clear( int fd, unsigned int flags,
-			 int x, int y, int w, int h,
-			 unsigned int clear_color,
-			 unsigned int clear_depth );
+			 unsigned int clear_color, unsigned int clear_depth,
+			 unsigned int color_mask, unsigned int depth_mask );
 
 extern int drmR128FlushVertexBuffer( int fd, int prim, int indx,
 				     int count, int discard );

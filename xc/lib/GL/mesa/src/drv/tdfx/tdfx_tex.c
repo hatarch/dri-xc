@@ -719,7 +719,7 @@ tdfxTexGetFormat(GLenum intFormatHint, GLboolean allow32bpp,
             *texelSize = 4;
         break;
     default:
-        gl_problem(NULL, "bad texture format in fxTexGetFormat()");
+        fprintf(stderr, "bad texture format in fxTexGetFormat() %d", intFormatHint);
         break;
     }
 }

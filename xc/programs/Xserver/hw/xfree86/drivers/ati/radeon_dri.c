@@ -313,7 +313,6 @@ static void RADEONDRISwapContext(ScreenPtr pScreen, DRISyncType syncType,
     }
 }
 
-#if 0
 /* The Radeon has depth tiling on all the time, so we have to convert
  * the x,y coordinates into the memory bus address (mba) in the same
  * manner as the engine.  In each case, the linear block address (ba)
@@ -418,7 +417,6 @@ static void RADEONScreenToScreenCopyDepth(ScrnInfoPtr pScrn,
     default: break;
     }
 }
-#endif
 
 /* Initialize the state of the back and depth buffers. */
 static void RADEONDRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index)
@@ -430,15 +428,27 @@ static void RADEONDRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index)
     RADEONSAREAPrivPtr pSAREAPriv;
     BoxPtr             pbox;
     int                nbox;
-    int                depth;
+    unsigned int       color, depth;
+    unsigned int       color_mask, depth_mask;
 
     /* FIXME: This should be based on the __GLXvisualConfig info */
+    color = 0;
     switch (pScrn->bitsPerPixel) {
-    case  8: depth = 0x000000ff; break;
-    case 16: depth = 0x0000ffff; break;
-    case 24: depth = 0x00ffffff; break;
-    case 32: depth = 0xffffffff; break;
-    default: depth = 0x00000000; break;
+    case 16:
+       depth = 0x0000ffff;
+       color_mask = 0x0000ffff;
+       depth_mask = 0xffffffff;
+       break;
+    case 32:
+       depth = 0x00ffffff;
+       color_mask = 0xffffffff;
+       depth_mask = 0xffffffff;
+       break;
+    default:
+       depth = 0x00000000;
+       color_mask = 0x00000000;
+       depth_mask = 0x00000000;
+       break;
     }
 
     /* FIXME: Copy XAAPaintWindow() and use REGION_TRANSLATE() */
@@ -466,11 +476,8 @@ static void RADEONDRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 index)
 
 	ret = drmRadeonClear(info->drmFD,
 			     DRM_RADEON_BACK | DRM_RADEON_DEPTH,
-			     pbox->x1,
-			     pbox->y1,
-			     pbox->x2 - pbox->x1,
-			     pbox->y2 - pbox->y1,
-			     0, depth);
+			     color, depth, color_mask, depth_mask,
+			     pSAREAPriv->boxes, pSAREAPriv->nbox);
 	if (ret) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 		       "DRIInitBuffers timed out, resetting engine...\n");
@@ -621,13 +628,12 @@ static void RADEONDRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg,
 						     destx, desty,
 						     w, h);
 	RADEONSelectBuffer(pScrn, RADEON_DEPTH);
-#if 0
-	/* FIXME: This is disabled because it is much too slow */
-	RADEONScreenToScreenCopyDepth(pScrn,
-				      x1, y1,
-				      destx, desty,
-				      w, h);
-#endif
+
+	if (info->depthMoves)
+	    RADEONScreenToScreenCopyDepth(pScrn,
+					  x1, y1,
+					  destx, desty,
+					  w, h);
     }
 
     RADEONSelectBuffer(pScrn, RADEON_FRONT);
@@ -649,7 +655,6 @@ static void RADEONDRIMoveBuffers(WindowPtr pParent, DDXPointRec ptOldOrg,
 static Bool RADEONDRIAgpInit(RADEONInfoPtr info, ScreenPtr pScreen)
 {
     unsigned char *RADEONMMIO = info->MMIO;
-    unsigned long cntl;
     unsigned long mode;
     unsigned int  vendor, device;
     int           ret;
@@ -807,131 +812,26 @@ static Bool RADEONDRIAgpInit(RADEONInfoPtr info, ScreenPtr pScreen)
 	       (unsigned long)info->agpTex);
 
 				/* Initialize Radeon's AGP registers */
-    cntl  = INREG(RADEON_AGP_CNTL);
-    cntl &= ~RADEON_AGP_APER_SIZE_MASK;
-    switch (info->agpSize) {
-    case 256: cntl |= RADEON_AGP_APER_SIZE_256MB; break;
-    case 128: cntl |= RADEON_AGP_APER_SIZE_128MB; break;
-    case  64: cntl |= RADEON_AGP_APER_SIZE_64MB;  break;
-    case  32: cntl |= RADEON_AGP_APER_SIZE_32MB;  break;
-    case  16: cntl |= RADEON_AGP_APER_SIZE_16MB;  break;
-    case   8: cntl |= RADEON_AGP_APER_SIZE_8MB;   break;
-    case   4: cntl |= RADEON_AGP_APER_SIZE_4MB;   break;
-    default:
-	xf86DrvMsg(pScreen->myNum, X_ERROR,
-		   "[agp] Illegal aperture size %d kB\n",
-		   info->agpSize*1024);
-	return FALSE;
-    }
-
     /* Ring buffer is at AGP offset 0 */
     OUTREG(RADEON_AGP_BASE, info->ringHandle);
-    OUTREG(RADEON_AGP_CNTL, cntl);
+
+				/* Enable bus mastering in PCI config
+				   space */
+    xf86EnableBusMaster(info->PciTag);
 
     return TRUE;
 }
 
+#if 0
+/* Fake the vertex buffers for PCI cards. */
 static Bool RADEONDRIPciInit(RADEONInfoPtr info, ScreenPtr pScreen)
 {
-    unsigned char *RADEONMMIO = info->MMIO;
-    int ret;
-    int flags;
-
-    info->agpOffset = 0;
-
-    ret = drmScatterGatherAlloc(info->drmFD, info->agpSize*1024*1024,
-				&info->pciMemHandle);
-    if (ret < 0) {
-	xf86DrvMsg(pScreen->myNum, X_ERROR, "[pci] Out of memory (%d)\n", ret);
-	return FALSE;
-    }
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[pci] %d kB allocated with handle 0x%08x\n",
-	       info->agpSize*1024, info->pciMemHandle);
-
-				/* Initialize the CCE ring buffer data */
-    info->ringStart       = info->agpOffset;
-    info->ringMapSize     = info->ringSize*1024*1024 + 4096;
-    info->ringSizeLog2QW  = RADEONMinBits(info->ringSize*1024*1024/8)-1;
-
-    info->ringReadOffset  = info->ringStart + info->ringMapSize;
-    info->ringReadMapSize = 4096;
-
-				/* Reserve space for vertex/indirect buffers */
-    info->bufStart        = info->ringReadOffset + info->ringReadMapSize;
-    info->bufMapSize      = info->bufSize*1024*1024;
-
-    flags = DRM_READ_ONLY | DRM_LOCKED | DRM_KERNEL;
-
-    if (drmAddMap(info->drmFD, info->ringStart, info->ringMapSize,
-		  DRM_SCATTER_GATHER, flags, &info->ringHandle) < 0) {
-	xf86DrvMsg(pScreen->myNum, X_ERROR,
-		   "[pci] Could not add ring mapping\n");
-	return FALSE;
-    }
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[pci] ring handle = 0x%08lx\n", info->ringHandle);
-
-    if (drmMap(info->drmFD, info->ringHandle, info->ringMapSize,
-	       (drmAddressPtr)&info->ring) < 0) {
-	xf86DrvMsg(pScreen->myNum, X_ERROR, "[pci] Could not map ring\n");
-	return FALSE;
-    }
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[pci] Ring mapped at 0x%08lx\n",
-	       (unsigned long)info->ring);
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[pci] Ring contents 0x%08lx\n",
-	       *(unsigned long *)info->ring);
-
-    if (drmAddMap(info->drmFD, info->ringReadOffset, info->ringReadMapSize,
-		  DRM_SCATTER_GATHER, flags, &info->ringReadPtrHandle) < 0) {
-	xf86DrvMsg(pScreen->myNum, X_ERROR,
-		   "[pci] Could not add ring read ptr mapping\n");
-	return FALSE;
-    }
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[pci] ring read ptr handle = 0x%08lx\n",
-	       info->ringReadPtrHandle);
-
-    if (drmMap(info->drmFD, info->ringReadPtrHandle, info->ringReadMapSize,
-	       (drmAddressPtr)&info->ringReadPtr) < 0) {
-	xf86DrvMsg(pScreen->myNum, X_ERROR,
-		   "[pci] Could not map ring read ptr\n");
-	return FALSE;
-    }
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[pci] Ring read ptr mapped at 0x%08lx\n",
-	       (unsigned long)info->ringReadPtr);
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[pci] Ring read ptr contents 0x%08lx\n",
-	       *(unsigned long *)info->ringReadPtr);
-
-    if (drmAddMap(info->drmFD, info->bufStart, info->bufMapSize,
-		  DRM_SCATTER_GATHER, 0, &info->bufHandle) < 0) {
-	xf86DrvMsg(pScreen->myNum, X_ERROR,
-		   "[pci] Could not add vertex/indirect buffers mapping\n");
-	return FALSE;
-    }
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[pci] vertex/indirect buffers handle = 0x%08lx\n",
-	       info->bufHandle);
-
-    if (drmMap(info->drmFD, info->bufHandle, info->bufMapSize,
-	       (drmAddressPtr)&info->buf) < 0) {
-	xf86DrvMsg(pScreen->myNum, X_ERROR,
-		   "[pci] Could not map vertex/indirect buffers\n");
-	return FALSE;
-    }
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[pci] Vertex/indirect buffers mapped at 0x%08lx\n",
-	       (unsigned long)info->buf);
-    xf86DrvMsg(pScreen->myNum, X_INFO,
-	       "[pci] Vertex/indirect buffers contents 0x%08lx\n",
-	       *(unsigned long *)info->buf);
+    info->bufStart   = 0;
+    info->bufMapSize = info->bufSize*1024*1024;
 
     return TRUE;
 }
+#endif
 
 /* Add a map for the MMIO registers that will be accessed by any
    DRI-based clients. */
@@ -995,28 +895,15 @@ static int RADEONDRIKernelInit(RADEONInfoPtr info, ScreenPtr pScreen)
 static Bool RADEONDRIBufInit(RADEONInfoPtr info, ScreenPtr pScreen)
 {
 				/* Initialize vertex buffers */
-    if(!info->IsPCI) {
-	ErrorF("AgpAddBufs\n\n\n");
-        info->bufNumBufs = drmAddBufs(info->drmFD,
-				      info->bufMapSize / RADEON_BUFFER_SIZE,
-				      RADEON_BUFFER_SIZE,
-				      DRM_AGP_BUFFER,
-				      info->bufStart);
-    } else {
-	ErrorF("SGAddBufs\n\n\n");
-        info->bufNumBufs = drmAddBufs(info->drmFD,
-				      info->bufMapSize / RADEON_BUFFER_SIZE,
-				      RADEON_BUFFER_SIZE,
-				      DRM_SG_BUFFER,
-				      info->bufStart);
-    }
-
-    if (info->bufNumBufs <= 0) {
-        xf86DrvMsg(pScreen->myNum, X_ERROR,
+    if ((info->bufNumBufs = drmAddBufs(info->drmFD,
+				       info->bufMapSize / RADEON_BUFFER_SIZE,
+				       RADEON_BUFFER_SIZE,
+				       DRM_AGP_BUFFER,
+				       info->bufStart)) <= 0) {
+	xf86DrvMsg(pScreen->myNum, X_ERROR,
 		   "[drm] Could not create vertex/indirect buffers list\n");
-        return FALSE;
+	return FALSE;
     }
-
     xf86DrvMsg(pScreen->myNum, X_INFO,
 	       "[drm] Added %d %d byte vertex/indirect buffers\n",
 	       info->bufNumBufs, RADEON_BUFFER_SIZE);
@@ -1372,18 +1259,22 @@ Bool RADEONDRIScreenInit(ScreenPtr pScreen)
 
 				/* Initialize AGP */
     if (!info->IsPCI && !RADEONDRIAgpInit(info, pScreen)) {
-	    /* fall back to PCI mode */
-	    info->IsPCI = TRUE;
-	    xf86DrvMsg(pScreen->myNum, X_ERROR,
-		       "Falling back to PCI mode.  It is strongly"
-		       "recommended that\n"
-		       "you load the agpgart.o kernel module.\n");
+	RADEONDRICloseScreen(pScreen);
+	return FALSE;
     }
+#if 0
 				/* Initialize PCI */
     if (info->IsPCI && !RADEONDRIPciInit(info, pScreen)) {
 	RADEONDRICloseScreen(pScreen);
 	return FALSE;
     }
+#else
+    if (info->IsPCI) {
+	xf86DrvMsg(pScreen->myNum, X_ERROR, "PCI cards not yet supported\n");
+	RADEONDRICloseScreen(pScreen);
+	return FALSE;
+    }
+#endif
 
 				/* DRIScreenInit doesn't add all the
                                    common mappings.  Add additional
@@ -1433,7 +1324,7 @@ Bool RADEONDRIFinishScreenInit(ScreenPtr pScreen)
     }
 
     /* Initialize the vertex buffers list */
-    if (!RADEONDRIBufInit(info, pScreen)) {
+    if (!info->IsPCI && !RADEONDRIBufInit(info, pScreen)) {
 	RADEONDRICloseScreen(pScreen);
 	return FALSE;
     }
@@ -1545,9 +1436,5 @@ void RADEONDRICloseScreen(ScreenPtr pScreen)
     if (info->pVisualConfigsPriv) {
 	xfree(info->pVisualConfigsPriv);
 	info->pVisualConfigsPriv = NULL;
-    }
-    if (info->pciMemHandle) {
-        drmScatterGatherFree(info->drmFD, info->pciMemHandle);
-        info->pciMemHandle = 0;
     }
 }

@@ -1573,6 +1573,9 @@ static void r128DDTexSubImage( GLcontext *ctx, GLenum target,
    if ( t ) {
       if ( t->bound ) FLUSH_BATCH( rmesa );
 
+#if 0
+      /* FIXME: Only upload textures if we already have space in the heap.
+       */
       LOCK_HARDWARE( rmesa );
       r128UploadSubImage( rmesa, t, level,
 			  xoffset, yoffset, width, height );
@@ -1580,6 +1583,9 @@ static void r128DDTexSubImage( GLcontext *ctx, GLenum target,
 
       /* Update the context state */
       rmesa->setup.tex_cntl_c |= R128_TEX_CACHE_FLUSH;
+#else
+      r128DestroyTexObj( rmesa, t );
+#endif
 
       rmesa->new_state |= R128_NEW_TEXTURE;
    }

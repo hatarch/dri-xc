@@ -120,8 +120,8 @@ do {									\
 #define COORD								\
 do {									\
    GLfloat *win = VB->Win.data[i];					\
-   v->v.x =   win[0];							\
-   v->v.y = - win[1];							\
+   v->v.x =   win[0] + SUBPIXEL_X;					\
+   v->v.y = - win[1] + SUBPIXEL_Y;					\
    v->v.z =   win[2];							\
    v->v.rhw = win[3];							\
 } while (0)								\

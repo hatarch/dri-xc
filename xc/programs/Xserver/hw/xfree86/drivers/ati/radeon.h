@@ -285,16 +285,13 @@ typedef struct {
 
     Bool              IsPCI;            /* Current card is a PCI card */
 
+    Bool              depthMoves;       /* Enable depth moves -- slow! */
+
     drmSize           agpSize;
     drmHandle         agpMemHandle;     /* Handle from drmAgpAlloc */
     unsigned long     agpOffset;
     unsigned char     *AGP;             /* Map */
     int               agpMode;
-
-    drmSize	      pciSize;
-    drmHandle	      pciMemHandle;
-    drmHandle	      pciRingHandle;
-    unsigned char     *pci;
 
     Bool              CPInUse;          /* CP has been used by X server */
     int               CPMode;           /* CP mode that server/clients use */

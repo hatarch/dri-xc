@@ -648,6 +648,7 @@ pointer       xf86MapPciMem(int ScreenNum, int Flags, PCITAG Tag,
 int           xf86ReadPciBIOS(unsigned long Offset, PCITAG Tag, int basereg,
 				unsigned char *Buf, int Len);
 pciConfigPtr *xf86scanpci(int flags);
+void xf86EnableBusMaster(PCITAG pcitag);
 
 /* Old sytle PCI access functions (for compatibility) */
 #if 0
