@@ -56,7 +56,6 @@ void mgaDDInitIoctlFuncs( GLcontext *ctx );
         if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL)  				\
               fprintf(stderr, "FLUSH_BATCH in %s\n", __FUNCTION__);	\
 	if (mmesa->vertex_dma_buffer) mgaFlushVertices(mmesa);		\
-	else if (mmesa->next_elt != mmesa->first_elt) mgaFlushElts(mmesa);	        	\
 } while (0)
 
 extern drmBufPtr mga_get_buffer_ioctl( mgaContextPtr mmesa );
@@ -69,10 +68,6 @@ GLuint *mgaAllocVertexDwordsInline( mgaContextPtr mmesa, int dwords )
 
    if (!mmesa->vertex_dma_buffer) {
       LOCK_HARDWARE( mmesa );
-
-      if (mmesa->first_elt != mmesa->next_elt) 
-	 mgaFlushEltsLocked(mmesa);
-
       mmesa->vertex_dma_buffer = mga_get_buffer_ioctl( mmesa );
       UNLOCK_HARDWARE( mmesa );
    } else if (mmesa->vertex_dma_buffer->used + bytes > 

@@ -34,7 +34,7 @@
 #include "dri_mesaint.h"
 #include "dri_mesa.h"
 
-#include "types.h"
+#include "mtypes.h"
 
 #include "drm.h"
 #include "mm.h"
@@ -55,10 +55,12 @@
  *    - 1D and 3D textures
  *    - incomplete textures
  */
-#define MGA_FALLBACK_TEXTURE   0x1
-#define MGA_FALLBACK_BUFFER    0x2
-#define MGA_FALLBACK_LOGICOP   0x4
-#define MGA_FALLBACK_STENCIL   0x8
+#define MGA_FALLBACK_TEXTURE        0x1
+#define MGA_FALLBACK_DRAW_BUFFER    0x2
+#define MGA_FALLBACK_READ_BUFFER    0x4
+#define MGA_FALLBACK_LOGICOP        0x8
+#define MGA_FALLBACK_RENDERMODE     0x10
+#define MGA_FALLBACK_STENCIL        0x20
 
 
 /* For mgaCtx->new_state.
@@ -74,14 +76,41 @@
 #define MGA_NEW_STENCIL 0x100
 #define MGA_NEW_CONTEXT 0x200
 
+typedef struct {
+  GLubyte	blue;
+  GLubyte       green;
+  GLubyte       red;
+  GLubyte       alpha;
+} mga_color;
 
-typedef void (*mga_interp_func)( GLfloat t, 
-				 GLfloat *result,
-				 const GLfloat *in,
-				 const GLfloat *out );
-				 
+typedef struct {
+   GLfloat x,y,z;	        /* coordinates in screen space*/
+   GLfloat oow;			/* reciprocal homogeneous w */
+   mga_color color;		/* vertex color */
+   mga_color specular;		/* specular color, alpha is fog */
+   GLfloat tu0,tv0;		/* texture 0 */
+   GLfloat tu1,tv1;		/* texture 1 */
+} mga_vertex;
+
+/* The size of this union is no longer relevant:
+ */
+typedef union 
+{
+   mga_vertex v;
+   float f[16];
+   GLuint ui[16];
+   GLubyte ub4[16][4];
+} mgaVertex, *mgaVertexPtr;
 
 
+typedef struct mga_context_t mgaContext;
+typedef struct mga_context_t *mgaContextPtr;
+
+
+typedef void (*mga_tri_func)( mgaContextPtr, mgaVertex *, mgaVertex *,
+			       mgaVertex * );
+typedef void (*mga_line_func)( mgaContextPtr, mgaVertex *, mgaVertex * );
+typedef void (*mga_point_func)( mgaContextPtr, mgaVertex * );
 
 
 
@@ -90,7 +119,6 @@ typedef void (*mga_interp_func)( GLfloat t,
 #define MGA_BLEND_ENV_COLOR 0x1
 #define MGA_BLEND_MULTITEX  0x2
 
-struct mga_elt_tab;
 struct mga_texture_object_s;
 struct mga_screen_private_s;
 
@@ -114,6 +142,8 @@ typedef struct mga_texture_object_s
         int             Setup[MGA_TEX_SETUP_SIZE];
 } mgaTextureObject_t;
 
+
+
 struct mga_context_t {
 
    GLcontext *glCtx;
@@ -134,57 +164,51 @@ struct mga_context_t {
 
    /* Map GL texture units onto hardware.
     */
-   GLuint multitex;
    GLuint tmu_source[2];
-   GLuint tex_dest[2];
    
    GLboolean default32BitTextures;
 
    /* Manage fallbacks 
     */
-   GLuint IndirectTriangles;
    int Fallback;  
-
-
-   /* Support for CVA and the fastpath 
-    */
-   unsigned int setupdone;
-   unsigned int setupindex;
-   unsigned int renderindex;
-   unsigned int using_fast_path;
-   mga_interp_func interp;
-
 
    /* Support for limited GL_BLEND fallback
     */
    unsigned int blend_flags;
    unsigned int envcolor;
 
-
-   /* Shortcircuit some state changes 
+   /* Rasterization state 
     */
-   points_func   PointsFunc;
-   line_func     LineFunc;
-   triangle_func TriangleFunc;
-   quad_func     QuadFunc;
+   unsigned int setupdone;
+   unsigned int setupindex;
+   unsigned int renderindex;
+   GLenum render_primitive;
+   GLenum raster_primitive;
+   char *verts;
+
+   /* Fallback rasterization functions 
+    */
+   mga_point_func draw_point;
+   mga_line_func draw_line;
+   mga_tri_func draw_tri;
 
 
    /* Manage driver and hardware state 
     */
+   GLuint        new_gl_state; 
    GLuint        new_state; 
    GLuint        dirty;
    GLuint        Setup[MGA_CTX_SETUP_SIZE];
    GLuint        warp_pipe;
    GLuint        vertsize;
-   GLuint        MonoColor;
    GLuint        ClearColor;
    GLuint        ClearDepth;
    GLuint        poly_stipple;
-   GLfloat       depth_scale;
-   
+   GLfloat       depth_scale;   
    GLuint        depth_clear_mask;
    GLuint        stencil_clear_mask;
    GLuint        hw_stencil;
+   GLuint        haveHwStipple;
 
    /* Dma buffers
     */
@@ -229,20 +253,9 @@ struct mga_context_t {
    __DRIscreenPrivate *driScreen;
    struct mga_screen_private_s *mgaScreen; 
    drm_mga_sarea_t *sarea;
-
-
-   /* New setupdma path
-    */
-   drmBufPtr elt_buf, retained_buf;
-   GLuint *first_elt, *next_elt;
-   GLfloat *next_vert;
-   GLuint next_vert_phys;
-   GLuint first_vert_phys;
-   struct mga_elt_tab *elt_tab;
-   GLfloat device_matrix[16];
 };
 
-
+#define MGA_CONTEXT(ctx) ((mgaContextPtr)(ctx->DriverCtx))
 
 #define MGAPACKCOLOR555(r,g,b,a) \
   ((((r) & 0xf8) << 7) | (((g) & 0xf8) << 2) | (((b) & 0xf8) >> 3) | \
@@ -296,25 +309,5 @@ static __inline__ GLuint mgaPackColor(GLuint cpp,
  */
 #define SUBPIXEL_X (-0.5F)
 #define SUBPIXEL_Y (-0.5F + 0.125)
-
-
-typedef struct mga_context_t mgaContext;
-typedef struct mga_context_t *mgaContextPtr;
-
-struct mga_elt_tab {
-   void (*emit_unclipped_verts)( struct vertex_buffer *VB );
-
-   void (*build_tri_verts)( mgaContextPtr mmesa, 
-			    struct vertex_buffer *VB, 
-			    GLfloat *O, GLuint *elt );
-
-   void (*interp)( GLfloat t, GLfloat *O, 
-		   const GLfloat *I, const GLfloat *J );
-
-   void (*project_and_emit_verts)( mgaContextPtr mmesa,
-				   const GLfloat *verts,
-				   GLuint *elts,
-				   int nr );
-};
 
 #endif

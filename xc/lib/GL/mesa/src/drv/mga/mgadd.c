@@ -42,7 +42,6 @@
 #include "mgatex.h"
 #include "mgatris.h"
 #include "mgavb.h"
-#include "mgapipeline.h"
 #include "extensions.h"
 #include "vb.h"
 #include "dd.h"

@@ -40,18 +40,24 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "drm.h"
 #include "mga_xmesa.h"
 #include "context.h"
-#include "vbxform.h"
 #include "matrix.h"
 #include "mmath.h"
 #include "simple_list.h"
 #include "mem.h"
 
+#include "swrast/swrast.h"
+#include "swrast_setup/swrast_setup.h"
+#include "tnl/tnl.h"
+#include "array_cache/acache.h"
+
+#include "tnl/t_pipeline.h"
+
 #include "mgadd.h"
 #include "mgastate.h"
 #include "mgatex.h"
 #include "mgaspan.h"
+#include "mgaioctl.h"
 #include "mgatris.h"
-#include "mgapipeline.h"
 #include "mgabuffers.h"
 #include "mgapixel.h"
 
@@ -216,11 +222,6 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
       return GL_FALSE;
    }
 
-   mgaDDFastPathInit();
-   mgaDDEltPathInit();
-   mgaDDTrifuncInit();
-   mgaDDSetupInit();
-
    return GL_TRUE;
 }
 
@@ -267,6 +268,23 @@ GLvisual *XMesaCreateVisual(Display *dpy,
                                config->accumAlphaSize,
                                0 /* num samples */ );
 }
+
+extern const struct gl_pipeline_stage _mga_render_stage;
+
+static const struct gl_pipeline_stage *mga_pipeline[] = {
+   &_tnl_vertex_transform_stage, 
+   &_tnl_normal_transform_stage, 
+   &_tnl_lighting_stage,	
+   &_tnl_fog_coordinate_stage,
+   &_tnl_texgen_stage, 
+   &_tnl_texture_transform_stage, 
+				/* REMOVE: point attenuation stage */
+#if 0
+   &_mga_render_stage,		/* ADD: unclipped rastersetup-to-dma */
+#endif
+   &_tnl_render_stage,		
+   0,
+};
 
 
 GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
@@ -316,10 +334,10 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
    { 
       int nr = 2;
 
-      if (mgaScreen->chipset == MGA_CARD_TYPE_G200) 
-	 nr = 1;
-
-      if (mgaScreen->textureSize[0] < nr*1024*1024) {
+      if (mgaScreen->chipset == MGA_CARD_TYPE_G200) {
+	 ctx->Const.MaxTextureLevels = 9;
+	 ctx->Const.MaxTextureSize = 1<<8;
+      } else if (mgaScreen->textureSize[0] < nr*1024*1024) {
 	 ctx->Const.MaxTextureLevels = 9;
 	 ctx->Const.MaxTextureSize = 1<<8;
       } else if (mgaScreen->textureSize[0] < nr*4*1024*1024) {
@@ -331,9 +349,16 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
       }      
    }
 
-   mmesa->hw_stencil = mesaVis->StencilBits && mesaVis->DepthBits == 24;
 
-   switch (mesaVis->DepthBits) {
+   ctx->Const.MinLineWidth = 1.0;
+   ctx->Const.MinLineWidthAA = 1.0;
+   ctx->Const.MaxLineWidth = 10.0;
+   ctx->Const.MaxLineWidthAA = 10.0;
+   ctx->Const.LineWidthGranularity = 1.0;
+
+   mmesa->hw_stencil = mesaVis->stencilBits && mesaVis->depthBits == 24;
+
+   switch (mesaVis->depthBits) {
    case 16: 
       mmesa->depth_scale = 1.0/(GLdouble)0xffff; 
       mmesa->depth_clear_mask = ~0;
@@ -369,34 +394,33 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
    ctx->DriverCtx = (void *) mmesa;
    mmesa->glCtx = ctx;
 
-   mgaDDExtensionsInit( ctx );
+   /* Initialize the software rasterizer and helper modules.
+    */
+   _swrast_CreateContext( ctx );
+   _ac_CreateContext( ctx );
+   _tnl_CreateContext( ctx );
+   _swsetup_CreateContext( ctx );
 
+   /* Install the customized pipeline:
+    */
+   _tnl_destroy_pipeline( ctx );
+   _tnl_install_pipeline( ctx, mga_pipeline );
+
+   /* Configure swrast to match hardware characteristics:
+    */
+   _swrast_allow_pixel_fog( ctx, GL_FALSE );
+   _swrast_allow_vertex_fog( ctx, GL_TRUE );
+
+   mgaDDExtensionsInit( ctx );
    mgaDDInitStateFuncs( ctx );
    mgaDDInitTextureFuncs( ctx );
    mgaDDInitSpanFuncs( ctx );
    mgaDDInitDriverFuncs( ctx );
    mgaDDInitIoctlFuncs( ctx );
    mgaDDInitPixelFuncs( ctx );
+   mgaDDInitTriFuncs( ctx );
 
-
-   ctx->Driver.TriangleCaps = (DD_TRI_CULL|
-			       DD_TRI_LIGHT_TWOSIDE|
-			       DD_TRI_STIPPLE|
-			       DD_TRI_OFFSET);
-
-   /* Ask mesa to clip fog coordinates for us.
-    */
-   ctx->TriangleCaps |= DD_CLIP_FOG_COORD;
-
-   if (ctx->VB) 
-      mgaDDRegisterVB( ctx->VB );
-
-   if (ctx->NrPipelineStages)
-      ctx->NrPipelineStages =
-	 mgaDDRegisterPipelineStages(ctx->PipelineStage,
-				      ctx->PipelineStage,
-				      ctx->NrPipelineStages);
-
+   mgaInitVB( ctx );
    mgaInitState( mmesa );
 
    driContextPriv->driverPrivate = (void *) mmesa;
@@ -426,11 +450,11 @@ GLframebuffer *XMesaCreateWindowBuffer( Display *dpy,
    if (MGA_DEBUG&DEBUG_VERBOSE_DRI)
       fprintf(stderr, "XMesaCreateWindowBuffer\n");
 
-   return gl_create_framebuffer(mesaVis,
-                                GL_FALSE,  /* software depth buffer? */
-                                mesaVis->StencilBits > 0,
-                                mesaVis->AccumRedBits > 0,
-                                mesaVis->AlphaBits > 0
+   return _mesa_create_framebuffer(mesaVis,
+				   GL_FALSE,  /* software depth buffer? */
+				   mesaVis->stencilBits > 0,
+				   mesaVis->accumRedBits > 0,
+				   mesaVis->alphaBits > 0
                                 );
 }
 
@@ -460,7 +484,7 @@ void XMesaSwapBuffers(__DRIdrawablePrivate *driDrawPriv)
 {
    /* XXX should do swap according to the buffer, not the context! */
    mgaContextPtr mmesa = mgaCtx;    
-   FLUSH_VB( mmesa->glCtx, "swap buffers" );
+   _mesa_swapbuffers( mmesa->glCtx );
    mgaSwapBuffers(mmesa);
 }
 
@@ -500,7 +524,7 @@ GLboolean XMesaMakeCurrent(__DRIcontextPrivate *driContextPriv,
    if (driContextPriv) {
       mgaCtx = (mgaContextPtr) driContextPriv->driverPrivate;
 
-      gl_make_current2(mgaCtx->glCtx, driDrawPriv->mesaBuffer, driReadPriv->mesaBuffer);
+      _mesa_make_current2(mgaCtx->glCtx, driDrawPriv->mesaBuffer, driReadPriv->mesaBuffer);
 
       if (mgaCtx->driDrawable != driDrawPriv) {
 	 mgaCtx->driDrawable = driDrawPriv;
@@ -513,7 +537,7 @@ GLboolean XMesaMakeCurrent(__DRIcontextPrivate *driContextPriv,
 
    }
    else {
-      gl_make_current(0,0);
+      _mesa_make_current(0,0);
       mgaCtx = NULL;
    }
 

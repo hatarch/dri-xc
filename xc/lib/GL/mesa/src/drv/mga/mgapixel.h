@@ -28,7 +28,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #ifndef MGA_PIXELS_H
 #define MGA_PIXELS_H
 
-#include "types.h"
+#include "mtypes.h"
 
 extern void mgaDDInitPixelFuncs( GLcontext *ctx );
 

@@ -241,6 +241,13 @@ static void mgaDDBlendEquation(GLcontext *ctx, GLenum mode)
 {
    FLUSH_BATCH( MGA_CONTEXT(ctx) );
    MGA_CONTEXT(ctx)->new_state |= MGA_NEW_ALPHA;
+
+   /* BlendEquation sets ColorLogicOpEnabled in an unexpected 
+    * manner.  
+    */
+   FALLBACK( MGA_CONTEXT(ctx), MGA_FALLBACK_LOGICOP,
+	     (ctx->Color.ColorLogicOpEnabled && 
+	      ctx->Color.LogicOp != GL_COPY));
 }
 
 static void mgaDDBlendFunc(GLcontext *ctx, GLenum sfactor, GLenum dfactor)
@@ -297,14 +304,9 @@ static void mgaDDLogicOp( GLcontext *ctx, GLenum opcode )
 #else
 static void mgaDDLogicOp( GLcontext *ctx, GLenum opcode )
 {
-   if (ctx->Color.ColorLogicOpEnabled) {
-      FLUSH_BATCH( MGA_CONTEXT(ctx) );
-   
-      if (opcode == GL_COPY)
-	 MGA_CONTEXT(ctx)->Fallback &= ~MGA_FALLBACK_LOGICOP;
-      else
-	 MGA_CONTEXT(ctx)->Fallback |= MGA_FALLBACK_LOGICOP;
-   }
+   FLUSH_BATCH( MGA_CONTEXT(ctx) );
+   FALLBACK( mmesa, MGA_FALLBACK_LOGICOP, 
+	     (ctx->Color.ColorLogicOpEnabled && opcode != GL_COPY) );
 }
 #endif
 
@@ -525,24 +527,8 @@ static void mgaDDScissor( GLcontext *ctx, GLint x, GLint y,
 }
 
 
-/* ======================================================================
- * New stuff for DRI state.
- */
-
 static void mgaDDDither(GLcontext *ctx, GLboolean enable)
 {
-}
-
-
-
-
-static void mgaDDSetColor(GLcontext *ctx, 
-			   GLubyte r, GLubyte g,
-			   GLubyte b, GLubyte a )
-{
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
-
-   mmesa->MonoColor = mgaPackColor( mmesa->mgaScreen->cpp, r, g, b, a );
 }
 
 
@@ -571,7 +557,7 @@ static void mgaUpdateCull( GLcontext *ctx )
    GLuint mode = _CULL_DISABLE;
    
    if (ctx->Polygon.CullFlag && 
-       ctx->PB->primitive == GL_POLYGON &&       
+       mmesa->raster_primitive == GL_TRIANGLES &&       
        ctx->Polygon.CullFaceMode != GL_FRONT_AND_BACK) 
    {
       mode = _CULL_NEGATIVE;
@@ -601,15 +587,11 @@ static void mgaDDCullFaceFrontFace(GLcontext *ctx, GLenum mode)
  * Color masks
  */
 
-/* Mesa calls this from the wrong place:
- */
-static GLboolean mgaDDColorMask(GLcontext *ctx, 
-				GLboolean r, GLboolean g, 
-				GLboolean b, GLboolean a )
+static void mgaDDColorMask(GLcontext *ctx, 
+			   const GLchan color[4] )
 {
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
    mgaScreenPrivate *mgaScreen = mmesa->mgaScreen;	
-
 
    GLuint mask = mgaPackColor(mgaScreen->cpp,
 			      ctx->Color.ColorMask[RCOMP],
@@ -626,8 +608,6 @@ static GLboolean mgaDDColorMask(GLcontext *ctx,
       MGA_CONTEXT(ctx)->new_state |= MGA_NEW_MASK; 
       mmesa->dirty |= MGA_UPLOAD_CTX;
    }
-
-   return 1;
 }
 
 /* =============================================================
@@ -661,11 +641,12 @@ static void mgaDDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
    const GLubyte *m = mask;
    GLubyte p[4];
    int i,j,k;
-   int active = (ctx->Polygon.StippleFlag && ctx->PB->primitive == GL_POLYGON);
+   int active = (ctx->Polygon.StippleFlag && 
+		 mmesa->raster_primitive == GL_TRIANGLES);
    GLuint stipple;
 
    FLUSH_BATCH(mmesa);
-   ctx->Driver.TriangleCaps |= DD_TRI_STIPPLE;
+   mmesa->haveHwStipple = 0;
 
    if (active) {
       mmesa->dirty |= MGA_UPLOAD_CTX;
@@ -693,13 +674,9 @@ static void mgaDDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
    for (i = 0 ; i < 16 ; i++)
       if (mgaStipples[i] == stipple) {
 	 mmesa->poly_stipple = i<<20;
+	 mmesa->haveHwStipple = 1;
 	 break;
       }
-
-   if (i == 16) {
-      ctx->Driver.TriangleCaps &= ~DD_TRI_STIPPLE;
-      return;
-   }
    
    if (active) {
       mmesa->Setup[MGA_CTXREG_DWGCTL] &= ~(0xf<<20);
@@ -724,74 +701,6 @@ static void mgaDDPrintDirty( const char *msg, GLuint state )
 	   (state & MGA_UPLOAD_PIPE)       ? "upload-pipe, " : ""
 	   );
 }
-
-/*  static int tex0[11] = { */
-/*     0x2050003, */
-/*     0x90,	 */
-/*     0x82100000, */
-/*     0x0, */
-/*     0xc6d000, */
-/*     0xc7d000, */
-/*     0xc81000, */
-/*     0xc82000, */
-/*     0xc82400, */
-/*     0x3fc7413, */
-/*     0x1fc7612 */
-/*  }; */
-
-/*  static int tex1[11] = { */
-/*     0x2040003, */
-/*     0x90, */
-/*     0x82100000, */
-/*     0x0, */
-/*     0xc82500, */
-/*     0xc8a500, */
-/*     0xc8c500, */
-/*     0xc8cd00, */
-/*     0xc8cf00, */
-/*     0x1fc7612, */
-/*     0x1fc7612 */
-/*  }; */
-
-/*  static int tex0_single[11] = { */
-/*     0x2040003, */
-/*     0x10, */
-/*     0x82100000, */
-/*     0x0, */
-/*     0x196d000, */
-/*     0x1975000, */
-/*     0x1977000, */
-/*     0x1977800, */
-/*     0x1977a00, */
-/*     0x1fc7612, */
-/*     0x1fc7612, */
-/*  }; */
-
-/*  static int ctx_single[] = { */
-/*     0x727000, */
-/*     0x1, */
-/*     0xffffffff, */
-/*     0xc4436, */
-/*     0x101, */
-/*     0x7fff7f, */
-/*     0x0, */
-/*     0x0, */
-/*     0x0, */
-/*     0x0 */
-/*  }; */
-
-/*  static int ctx_multi[] = { */
-/*     0x727000, */
-/*     0x1, */
-/*     0xffffffff, */
-/*     0xc4076, */
-/*     0x2000101, */
-/*     0x0, */
-/*     0x0, */
-/*     0xc0600000, */
-/*     0xc3600013, */
-/*     0x0 */
-/*  }; */
 
 /* Push the state into the sarea and/or texture memory.
  */
@@ -840,6 +749,46 @@ void mgaEmitHwStateLocked( mgaContextPtr mmesa )
 }
 
 
+/* Fallback to swrast for select and feedback.
+ */
+static void mgaRenderMode( GLcontext *ctx, GLenum mode )
+{
+   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
+   FALLBACK( mmesa, MGA_FALLBACK_RENDERMODE, (mode != GL_RENDER) );
+}
+
+
+/* =============================================================
+ */
+
+static void mgaCalcViewport( GLcontext *ctx )
+{
+   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
+   const GLfloat *v = ctx->Viewport._WindowMap.m;
+   GLfloat *m = mmesa->ViewportMatrix.m;
+
+   /* See also mga_translate_vertex.
+    */
+   m[MAT_SX] =   v[MAT_SX];
+   m[MAT_TX] =   v[MAT_TX] + SUBPIXEL_X;
+   m[MAT_SY] = - v[MAT_SY];
+   m[MAT_TY] = - v[MAT_TY] + mmesa->driDrawable->h + mmesa->drawY + SUBPIXEL_Y;
+   m[MAT_SZ] =   v[MAT_SZ] * mmesa->depth_scale;
+   m[MAT_TZ] =   v[MAT_TZ] * mmesa->depth_scale;
+}
+
+static void mgaViewport( GLcontext *ctx, 
+			  GLint x, GLint y, 
+			  GLsizei width, GLsizei height )
+{
+   mgaCalcViewport( ctx );
+}
+
+static void mgaDepthRange( GLcontext *ctx, 
+			    GLclampd nearval, GLclampd farval )
+{
+   mgaCalcViewport( ctx );
+}
 
 /* =============================================================
  */
@@ -856,6 +805,12 @@ static void mgaDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
    case GL_BLEND:
       FLUSH_BATCH( mmesa );
       mmesa->new_state |= MGA_NEW_ALPHA;
+
+      /* For some reason enable(GL_BLEND) affects ColorLogicOpEnabled.
+       */
+      FALLBACK( mmesa, MGA_FALLBACK_LOGICOP,
+		(ctx->Color.ColorLogicOpEnabled && 
+		 ctx->Color.LogicOp != GL_COPY));
       break;
    case GL_DEPTH_TEST:
       FLUSH_BATCH( mmesa );
@@ -881,9 +836,7 @@ static void mgaDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
       mmesa->new_state |= (MGA_NEW_TEXTURE|MGA_NEW_ALPHA);
       break;
    case GL_POLYGON_STIPPLE:
-      if ((ctx->Driver.TriangleCaps & DD_TRI_STIPPLE) &&
-	  ctx->PB->primitive == GL_POLYGON) 
-      {
+      if (mmesa->haveHwStipple && mmesa->raster_primitive == GL_TRIANGLES) {
 	 FLUSH_BATCH(mmesa);
 	 mmesa->dirty |= MGA_UPLOAD_CTX;
 	 mmesa->Setup[MGA_CTXREG_DWGCTL] &= ~(0xf<<20);
@@ -892,12 +845,10 @@ static void mgaDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
       }
       break;
    case GL_COLOR_LOGIC_OP:
-   case GL_INDEX_LOGIC_OP:
       FLUSH_BATCH( mmesa );
 #if !defined(ACCEL_ROP)
-      mmesa->Fallback &= ~MGA_FALLBACK_LOGICOP;
-      if (state && ctx->Color.LogicOp != GL_COPY)
-	 mmesa->Fallback |= MGA_FALLBACK_LOGICOP;
+      FALLBACK( mmesa, MGA_FALLBACK_LOGICOP, 
+		(state && ctx->Color.LogicOp != GL_COPY));
 #else
       mmesa->new_state |= MGA_NEW_DEPTH;
 #endif
@@ -906,10 +857,8 @@ static void mgaDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
       FLUSH_BATCH( mmesa );
       if (mmesa->hw_stencil) 
 	 mmesa->new_state |= MGA_NEW_STENCIL;
-      else if (state)
-	 mmesa->Fallback |= MGA_FALLBACK_STENCIL;
       else
-	 mmesa->Fallback &= ~MGA_FALLBACK_STENCIL;
+	 FALLBACK( mmesa, MGA_FALLBACK_STENCIL, state );
    default:
       break; 
    }    
@@ -918,30 +867,6 @@ static void mgaDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 
 /* =============================================================
  */
-
-/* Just need to note that it has changed - the kernel will do the
- * upload the next time we fire a dma buffer.
- */
-static void mgaWarpUpdateState( GLcontext *ctx )
-{
-   mgaContextPtr mmesa = MGA_CONTEXT( ctx );
-   int index = mmesa->setupindex;
- 
-   index &= ~(MGA_WIN_BIT|MGA_TEX0_BIT|MGA_RGBA_BIT);
-   index |= (MGA_ALPHA_BIT | 
-	     MGA_SPEC_BIT | 
-	     MGA_FOG_BIT | 
-/*  	     MGA_TEX1_BIT | */
-	     0);
-
-   if (index != mmesa->warp_pipe)
-   {
-      FLUSH_BATCH(mmesa);      
-      mmesa->warp_pipe = index;
-      mmesa->new_state |= MGA_NEW_WARP;
-      mmesa->dirty |= MGA_UPLOAD_PIPE;
-   }
-}
 
 
 
@@ -1001,57 +926,13 @@ void mgaDDUpdateHwState( GLcontext *ctx )
 }
 
 
-
-
-
-
-
-void mgaDDReducedPrimitiveChange( GLcontext *ctx, GLenum prim )
+void mgaDDInvalidateState( GLcontext *ctx )
 {
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
-
-   FLUSH_BATCH( mmesa );
-   mgaUpdateCull(ctx);   
-
-   if (ctx->Polygon.StippleFlag && (ctx->Driver.TriangleCaps & DD_TRI_STIPPLE))
-   {
-      mmesa->dirty |= MGA_UPLOAD_CTX;
-      mmesa->Setup[MGA_CTXREG_DWGCTL] &= ~(0xf<<20);
-      if (ctx->PB->primitive == GL_POLYGON)
-	 mmesa->Setup[MGA_CTXREG_DWGCTL] |= mmesa->poly_stipple;
-   }
-}
-
-
-#define INTERESTED (~(NEW_MODELVIEW|NEW_PROJECTION|\
-                      NEW_TEXTURE_MATRIX|\
-                      NEW_USER_CLIP|NEW_CLIENT_STATE|\
-                      NEW_TEXTURE_ENABLE))
-
-void mgaDDUpdateState( GLcontext *ctx )
-{
-   mgaContextPtr mmesa = MGA_CONTEXT( ctx );
-   
-   if (ctx->NewState & INTERESTED) {
-      mgaDDChooseRenderState(ctx);  
-      mgaChooseRasterSetupFunc(ctx);
-      mgaWarpUpdateState(ctx);
-   }     
-
-   /* Have to do this here to detect texture fallbacks in time:
-    */
-   if (mmesa->new_state & MGA_NEW_TEXTURE)
-      mgaDDUpdateHwState( ctx );
-
-   if (!mmesa->Fallback) {
-      ctx->IndirectTriangles &= ~DD_SW_RASTERIZE;
-      ctx->IndirectTriangles |= mmesa->IndirectTriangles;
-
-      ctx->Driver.PointsFunc=mmesa->PointsFunc;
-      ctx->Driver.LineFunc=mmesa->LineFunc;
-      ctx->Driver.TriangleFunc=mmesa->TriangleFunc;
-      ctx->Driver.QuadFunc=mmesa->QuadFunc;
-   }
+   _swrast_InvalidateState( ctx, new_state );
+   _swsetup_InvalidateState( ctx, new_state );
+   _ac_InvalidateState( ctx, new_state );
+   _tnl_InvalidateState( ctx, new_state );
+   MGA_CONTEXT(ctx)->new_state |= new_state;
 }
 
 
@@ -1160,13 +1041,9 @@ void mgaDDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.CullFace = mgaDDCullFaceFrontFace;
    ctx->Driver.FrontFace = mgaDDCullFaceFrontFace;
    ctx->Driver.ColorMask = mgaDDColorMask;
-   ctx->Driver.ReducedPrimitiveChange = mgaDDReducedPrimitiveChange;
-   ctx->Driver.RenderStart = mgaDDUpdateHwState; 
-   ctx->Driver.RenderFinish = 0; 
 
    ctx->Driver.SetDrawBuffer = mgaDDSetDrawBuffer;
    ctx->Driver.SetReadBuffer = mgaDDSetReadBuffer;
-   ctx->Driver.Color = mgaDDSetColor;
    ctx->Driver.ClearColor = mgaDDClearColor;
    ctx->Driver.ClearDepth = mgaDDClearDepth;
    ctx->Driver.Dither = mgaDDDither;
@@ -1178,7 +1055,6 @@ void mgaDDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.StencilMask = mgaDDStencilMask;
    ctx->Driver.StencilOp = mgaDDStencilOp;
 
-   ctx->Driver.Index = 0;
    ctx->Driver.ClearIndex = 0;
    ctx->Driver.IndexMask = 0;
 }
