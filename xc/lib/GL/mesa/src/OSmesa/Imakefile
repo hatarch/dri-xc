@@ -75,6 +75,7 @@ MESA_INCLUDES = -I. -I.. -I../../include -I../../../../../include
 		../stages.c \
 		../state.c \
 		../stencil.c \
+		../texformat.c \
 		../teximage.c \
 		../texobj.c \
 		../texstate.c \
@@ -149,6 +150,7 @@ MESA_INCLUDES = -I. -I.. -I../../include -I../../../../../include
 		../stages.o \
 		../state.o \
 		../stencil.o \
+		../texformat.o \
 		../teximage.o \
 		../texobj.o \
 		../texstate.o \

@@ -863,6 +863,24 @@ Software rendering will be used under any of the following conditions:
 
    o Using the accumulation buffer.
 
+Compaq has funded the implementation of AGP acclerated ReadPixels and
+DrawPixels in this driver.  With this implementation, on a G400
+drawing directly from AGP memory (exported to the client), throughput
+of up to 1 GB/sec has been measured.
+
+Additionally their funding has produced several new extensions in
+Mesa, including one (packed_depth_stencil_MESA) which enables
+Read/DrawPixels functionality to operate directly on the packed 24/8
+depth/stencil buffers of this hardware.
+
+In order to access this functionality, the application must ensure
+that all pixel processing operations are disabled.  There are in
+addition a fairly complex set of rules regarding which
+packing/unpacking modes must be used, and which data formats are
+supported.  See the files in lib/GL/mesa/src/drv/mga/DOCS for a
+summary of these.  The extension definitions are included in the Mesa
+3.4 source distribution.
+
 10.4.4  IRQ Assignment
 
 There have been problems in the past with the MGA driver being very sluggish
