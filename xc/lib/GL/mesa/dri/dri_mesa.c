@@ -51,7 +51,8 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 static Bool driMesaBindContext(Display *dpy, int scrn,
 			       GLXDrawable draw, GLXContext gc);
 static Bool driMesaUnbindContext(Display *dpy, int scrn,
-				 GLXDrawable draw, GLXContext gc);
+				 GLXDrawable draw, GLXContext gc,
+				 int will_rebind);
 
 /* Drawable methods */
 static void *driMesaCreateDrawable(Display *dpy, int scrn, GLXDrawable draw,
@@ -153,7 +154,8 @@ static void driMesaInitAPI(__MesaAPI *MesaAPI)
 /*****************************************************************/
 
 static Bool driMesaUnbindContext(Display *dpy, int scrn,
-				 GLXDrawable draw, GLXContext gc)
+				 GLXDrawable draw, GLXContext gc,
+				 int will_rebind)
 {
     __DRIdrawable *pdraw;
     __DRIcontextPrivate *pcp;
@@ -184,7 +186,11 @@ static Bool driMesaUnbindContext(Display *dpy, int scrn,
 	return GL_FALSE;
     }
 
-    if (psp->fullscreen) {
+				/* Don't leave fullscreen mode if the
+                                   drawable will be rebound in the next
+                                   step -- this avoids a protocol
+                                   request. */
+    if (!will_rebind && psp->fullscreen) {
 	psp->MesaAPI.CloseFullScreen(pcp);
 	XF86DRICloseFullScreen(dpy, scrn, draw);
 	psp->fullscreen = NULL;
@@ -335,7 +341,7 @@ static Bool driMesaBindContext(Display *dpy, int scrn,
 		   psp->pSAREA->frame.y,
 		   psp->pSAREA->frame.width,
 		   psp->pSAREA->frame.height);
-	    if (XF86DRIOpenFullScreen(dpy, scrn, draw)) {
+	    if (!psp->fullscreen && XF86DRIOpenFullScreen(dpy, scrn, draw)) {
 		psp->fullscreen = pdp;
 		psp->MesaAPI.OpenFullScreen(pcp);
 	    }
