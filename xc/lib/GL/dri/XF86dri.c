@@ -86,7 +86,8 @@ static XEXT_GENERATE_CLOSE_DISPLAY (close_display, xf86dri_info)
  *****************************************************************************/
 
 #if 0
-#define TRACE(msg)  printf("XF86DRI%s\n", msg);
+#include <stdio.h>
+#define TRACE(msg)  fprintf(stderr,"XF86DRI%s\n", msg);
 #else
 #define TRACE(msg)
 #endif

@@ -1274,6 +1274,9 @@ int r200SanityCmdBuffer( r200ContextPtr rmesa,
 	 }
 	 break;
 
+      case RADEON_CMD_WAIT:
+	 break;
+
       default:
 	 fprintf(stderr,"bad cmd_type %d at %p\n", 
 		   header.header.cmd_type,

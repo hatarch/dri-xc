@@ -157,7 +157,7 @@ static Bool RADEONInitVisualConfigs(ScreenPtr pScreen)
 		    pConfigs[i].accumBlueSize  = 0;
 		    pConfigs[i].accumAlphaSize = 0;
 		}
-		pConfigs[i].doubleBuffer       = TRUE;
+		pConfigs[i].doubleBuffer       = !info->noBackBuffer;
 		pConfigs[i].stereo             = FALSE;
 		pConfigs[i].bufferSize         = 16;
 		pConfigs[i].depthSize          = 16;
@@ -233,7 +233,7 @@ static Bool RADEONInitVisualConfigs(ScreenPtr pScreen)
 		    pConfigs[i].accumBlueSize  = 0;
 		    pConfigs[i].accumAlphaSize = 0;
 		}
-		pConfigs[i].doubleBuffer       = TRUE;
+		pConfigs[i].doubleBuffer       = !info->noBackBuffer;
 		pConfigs[i].stereo             = FALSE;
 		pConfigs[i].bufferSize         = 24;
 		if (stencil) {
@@ -843,6 +843,33 @@ static int RADEONDRIKernelInit(RADEONInfoPtr info, ScreenPtr pScreen)
     return TRUE;
 }
 
+static void RADEONDRIAgpHeapInit(RADEONInfoPtr info, ScreenPtr pScreen)
+{
+    drmRadeonMemInitHeap drmHeap;
+
+    /* Start up the simple memory manager for agp space.
+     */
+    if (info->drmMinor >= 6) {
+       drmHeap.region = RADEON_MEM_REGION_AGP;
+       drmHeap.start = 0;
+       drmHeap.size = info->agpTexMapSize;
+    
+       if (drmCommandWrite(info->drmFD, DRM_RADEON_INIT_HEAP,
+			   &drmHeap, sizeof(drmHeap))) {
+	  xf86DrvMsg(pScreen->myNum, X_ERROR,
+		     "[drm] Failed to initialized agp heap manager\n");
+       }
+       else
+	  xf86DrvMsg(pScreen->myNum, X_INFO,
+		     "[drm] Initialized kernel agp heap manager, %d\n",
+		     info->agpTexMapSize);
+    }    
+    else
+       xf86DrvMsg(pScreen->myNum, X_INFO,
+		  "[drm] Kernel module too old (1.%d) for agp heap manager\n",
+		  info->drmMinor);
+}
+
 /* Add a map for the vertex buffers that will be accessed by any
    DRI-based clients. */
 static Bool RADEONDRIBufInit(RADEONInfoPtr info, ScreenPtr pScreen)
@@ -885,6 +912,33 @@ static Bool RADEONDRIBufInit(RADEONInfoPtr info, ScreenPtr pScreen)
 
     return TRUE;
 }
+
+static void RADEONDRIIrqInit(RADEONInfoPtr info, ScreenPtr pScreen)
+{
+   ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+
+   if (!info->irq) {
+      info->irq = drmGetInterruptFromBusID(
+	 info->drmFD,
+	 ((pciConfigPtr)info->PciInfo->thisCard)->busnum,
+	 ((pciConfigPtr)info->PciInfo->thisCard)->devnum,
+	 ((pciConfigPtr)info->PciInfo->thisCard)->funcnum);
+
+      if((drmCtlInstHandler(info->drmFD, info->irq)) != 0) {
+	 xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+		    "[drm] failure adding irq handler, "
+		    "there is a device already using that irq\n"
+		    "[drm] falling back to irq-free operation\n");
+	 info->irq = 0;
+      }
+   }
+
+   if (info->irq)
+      xf86DrvMsg(pScrn->scrnIndex, X_INFO,
+		 "[drm] dma control initialized, using IRQ %d\n",
+		 info->irq);
+}
+
 
 /* Initialize the CP state, and start the CP (if used by the X server) */
 static void RADEONDRICPInit(ScrnInfoPtr pScrn)
@@ -1103,8 +1157,8 @@ Bool RADEONDRIScreenInit(ScreenPtr pScreen)
                 version->version_major,
                 version->version_minor,
                 version->version_patchlevel);
-	    info->drmMinor = version->version_minor;
 	}
+	info->drmMinor = version->version_minor;
 	drmFreeVersion(version);
     }
 
@@ -1190,6 +1244,12 @@ Bool RADEONDRIFinishScreenInit(ScreenPtr pScreen)
 	RADEONDRICloseScreen(pScreen);
 	return FALSE;
     }
+
+    /* Initialize IRQ */
+    RADEONDRIIrqInit(info, pScreen);
+
+    /* Initialize kernel agp memory manager */
+    RADEONDRIAgpHeapInit(info, pScreen);
 
     /* Initialize and start the CP if required */
     RADEONDRICPInit(pScrn);

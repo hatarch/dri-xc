@@ -364,7 +364,11 @@ typedef struct {
     DGAFunctionRec    DGAFuncs;
 
     RADEONFBLayout      CurrentLayout;
+
+    Bool              noPixCache;
+
 #ifdef XF86DRI
+    Bool              noBackBuffer;
     Bool              directRenderingEnabled;
     DRIInfoPtr        pDRIInfo;
     int               drmFD;
@@ -382,8 +386,6 @@ typedef struct {
     drmHandle         pciMemHandle;
     unsigned char     *PCI;             /* Map */
 
-    Bool              depthMoves;       /* Enable depth moves -- slow! */
- 
     Bool              allowPageFlip;    /* Enable 3d page flipping */
     Bool              have3DWindows;    /* Are there any 3d clients? */
     int               drmMinor;
@@ -477,6 +479,8 @@ typedef struct {
     CARD32            re_width_height;
 
     CARD32            aux_sc_cntl;
+
+    int               irq;
 #endif
 
 				/* XVideo */

@@ -40,9 +40,11 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVR200BUILDDIR)r200_state.c \
 		$(MESADRVR200BUILDDIR)r200_state_init.c \
 		$(MESADRVR200BUILDDIR)r200_swtcl.c \
+		$(MESADRVR200BUILDDIR)r200_cmdbuf.c \
 		$(MESADRVR200BUILDDIR)r200_ioctl.c \
 		$(MESADRVR200BUILDDIR)r200_lock.c \
 		$(MESADRVR200BUILDDIR)r200_maos.c \
+		$(MESADRVR200BUILDDIR)r200_pixel.c \
 	        $(MESADRVR200BUILDDIR)r200_screen.c \
 		$(MESADRVR200BUILDDIR)r200_span.c \
 		$(MESADRVR200BUILDDIR)r200_tcl.c \
@@ -60,9 +62,11 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 		$(MESADRVR200BUILDDIR)r200_state.o \
 		$(MESADRVR200BUILDDIR)r200_state_init.o \
 		$(MESADRVR200BUILDDIR)r200_swtcl.o \
+		$(MESADRVR200BUILDDIR)r200_cmdbuf.o \
 		$(MESADRVR200BUILDDIR)r200_ioctl.o \
 		$(MESADRVR200BUILDDIR)r200_lock.o \
 		$(MESADRVR200BUILDDIR)r200_maos.o \
+		$(MESADRVR200BUILDDIR)r200_pixel.o \
 	        $(MESADRVR200BUILDDIR)r200_screen.o \
 		$(MESADRVR200BUILDDIR)r200_span.o \
 		$(MESADRVR200BUILDDIR)r200_tcl.o \
@@ -80,9 +84,11 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 
    R200UOBJS = $(MESADRVR200BUILDDIR)unshared/r200_context.o \
 		$(MESADRVR200BUILDDIR)unshared/r200_sanity.o \
+		$(MESADRVR200BUILDDIR)unshared/r200_cmdbuf.o \
 		$(MESADRVR200BUILDDIR)unshared/r200_ioctl.o \
 		$(MESADRVR200BUILDDIR)unshared/r200_lock.o \
 		$(MESADRVR200BUILDDIR)unshared/r200_maos.o \
+		$(MESADRVR200BUILDDIR)unshared/r200_pixel.o \
 	        $(MESADRVR200BUILDDIR)unshared/r200_screen.o \
 		$(MESADRVR200BUILDDIR)unshared/r200_span.o \
 		$(MESADRVR200BUILDDIR)unshared/r200_state.o \
@@ -103,9 +109,11 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 
    R200DOBJS = $(MESADRVR200BUILDDIR)debugger/r200_context.o \
 		$(MESADRVR200BUILDDIR)debugger/r200_sanity.o \
+		$(MESADRVR200BUILDDIR)debugger/r200_cmdbuf.o \
 		$(MESADRVR200BUILDDIR)debugger/r200_ioctl.o \
 		$(MESADRVR200BUILDDIR)debugger/r200_lock.o \
 		$(MESADRVR200BUILDDIR)debugger/r200_maos.o \
+		$(MESADRVR200BUILDDIR)debugger/r200_pixel.o \
 	        $(MESADRVR200BUILDDIR)debugger/r200_screen.o \
 		$(MESADRVR200BUILDDIR)debugger/r200_span.o \
 		$(MESADRVR200BUILDDIR)debugger/r200_state.o \
@@ -126,9 +134,11 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 
    R200POBJS = $(MESADRVR200BUILDDIR)profiled/r200_context.o \
 		$(MESADRVR200BUILDDIR)profiled/r200_sanity.o \
+		$(MESADRVR200BUILDDIR)profiled/r200_cmdbuf.o \
 		$(MESADRVR200BUILDDIR)profiled/r200_ioctl.o \
 		$(MESADRVR200BUILDDIR)profiled/r200_lock.o \
 		$(MESADRVR200BUILDDIR)profiled/r200_maos.o \
+		$(MESADRVR200BUILDDIR)profiled/r200_pixel.o \
 	        $(MESADRVR200BUILDDIR)profiled/r200_screen.o \
 		$(MESADRVR200BUILDDIR)profiled/r200_span.o \
 		$(MESADRVR200BUILDDIR)profiled/r200_state.o \
@@ -149,9 +159,11 @@ MESA_INCLUDES = -I$(MESASRCDIR)/src \
 
 #ifdef NeedToLinkMesaSrc
 LinkSourceFile(r200_context.c, $(MESADRVSRCDIR)/r200)
+LinkSourceFile(r200_cmdbuf.c, $(MESADRVSRCDIR)/r200)
 LinkSourceFile(r200_ioctl.c, $(MESADRVSRCDIR)/r200)
 LinkSourceFile(r200_lock.c, $(MESADRVSRCDIR)/r200)
 LinkSourceFile(r200_maos.c, $(MESADRVSRCDIR)/r200)
+LinkSourceFile(r200_pixel.c, $(MESADRVSRCDIR)/r200)
 LinkSourceFile(r200_screen.c, $(MESADRVSRCDIR)/r200)
 LinkSourceFile(r200_span.c, $(MESADRVSRCDIR)/r200)
 LinkSourceFile(r200_sanity.c, $(MESADRVSRCDIR)/r200)

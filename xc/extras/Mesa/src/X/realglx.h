@@ -311,4 +311,21 @@ _real_glXCopySubBufferMESA( Display *dpy, GLXDrawable drawable,
                             int x, int y, int width, int height );
 #endif
 
+
+#ifdef GLX_NV_vertex_array_range
+extern void *
+_real_glXAllocateMemoryNV( GLsizei size, GLfloat readFrequency,
+                           GLfloat writeFrequency, GLfloat priority );
+
+
+extern void
+_real_glXFreeMemoryNV( GLvoid *pointer );
+#endif
+
+#ifdef GLX_MESA_agp_offset
+extern GLuint
+_real_glXGetAGPOffset( const GLvoid *pointer );
+#endif
+
+
 #endif /* REALGLX_H */

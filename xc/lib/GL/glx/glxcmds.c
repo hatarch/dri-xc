@@ -2181,6 +2181,9 @@ static struct name_address_pair GLX_functions[] = {
    { "glXAllocateMemoryNV", (GLvoid *) glXAllocateMemoryNV, NULL },
    { "glXFreeMemoryNV", (GLvoid *) glXFreeMemoryNV, NULL },
 
+   /*** GLX_MESA_agp_pointer ***/
+   { "glXGetAGPOffsetMESA", (GLvoid *) glXGetAGPOffsetMESA, NULL },
+
    { NULL, NULL, NULL }   /* end of list */
 };
 
@@ -2361,3 +2364,28 @@ void GLX_PREFIX(glXFreeMemoryNV)(GLvoid *pointer)
 }
 
 
+GLuint GLX_PREFIX(glXGetAGPOffsetMESA)( const GLvoid *pointer )
+{
+   /* This is special - search the list of dynamically-added functions
+    * and call the free func if present.
+    * More typically, the user will have gotten a pointer to
+    * glXGetAGPOffsetMESA() via glXGetProcAddress() so we won't be
+    * doing this.
+    */
+   typedef GLuint (*getAGPOffsetFunc)(const GLvoid *pointer);
+   const struct name_address_pair *ext;
+   static getAGPOffsetFunc f = (getAGPOffsetFunc) NULL;
+
+   if (!f) {
+      for (ext = Dynamic_GLX_functions; ext; ext = ext->Next) {
+	 if (strcmp(ext->Name, "glXGetAGPOffsetMESA") == 0) {
+	    f = (getAGPOffsetFunc) ext->Address;
+	    break;
+	 }
+      }
+   }
+   if (f)
+      return (*f)(pointer);
+   else
+      return ~0;
+}

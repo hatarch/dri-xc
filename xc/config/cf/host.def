@@ -26,8 +26,8 @@
 
 #else
 
-#define XF86CardDrivers /* tdfx i810 mga */ ati /* glint vga */
-#define DriDrivers r200 /* tdfx mga i810 r128 radeon gamma i830 */ /* sis ffb */
+#define XF86CardDrivers tdfx i810 mga ati glint vga
+#define DriDrivers r200 tdfx mga i810 r128 radeon gamma i830 /* sis ffb */
 
 #endif
 
