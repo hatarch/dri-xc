@@ -86,13 +86,9 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "cfb16.h"
 #include "cfb24.h"
 #include "cfb32.h"
-
-/* !!! These need to be checked !!! */
 #if 0
-#ifdef XFreeXDGA
-#define _XF86DGA_SERVER_
-#include "extensions/xf86dgastr.h"
-#endif
+#include "cfb24_32.h"
+#include "cfb8_32.h"
 #endif
 
 /* The driver's own header file: */
@@ -572,6 +568,7 @@ TDFXPreInit(ScrnInfoPtr pScrn, int flags) {
   } else {
     switch (pScrn->depth) {
     case 8:
+    case 15:
     case 16:
     case 24:
       break;
@@ -1606,8 +1603,11 @@ TDFXEnterVT(int scrnIndex, int flags) {
 
   TDFXTRACE("TDFXEnterVT start\n");
   pScrn = xf86Screens[scrnIndex];
-#ifdef XF86DRI
   pTDFX = TDFXPTR(pScrn);
+#ifdef PROP_3DFX
+  InstallFifo(pTDFX);
+#endif
+#ifdef XF86DRI
   if (pTDFX->directRenderingEnabled) {
     pScreen = screenInfo.screens[scrnIndex];
     DRIUnlock(pScreen);
@@ -1629,15 +1629,18 @@ TDFXLeaveVT(int scrnIndex, int flags) {
 
   TDFXTRACE("TDFXLeaveVT start\n");
   pScrn = xf86Screens[scrnIndex];
+  pTDFX = TDFXPTR(pScrn);
   hwp=VGAHWPTR(pScrn);
   TDFXRestore(pScrn);
   vgaHWLock(hwp);
 #ifdef XF86DRI
-  pTDFX = TDFXPTR(pScrn);
   if (pTDFX->directRenderingEnabled) {
     pScreen = screenInfo.screens[scrnIndex];
     DRILock(pScreen);
   }
+#endif
+#ifdef PROP_3DFX
+  TDFXShutdownPrivate(pScreen);
 #endif
 }
 

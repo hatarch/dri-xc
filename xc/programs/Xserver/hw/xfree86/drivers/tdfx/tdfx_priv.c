@@ -40,6 +40,29 @@ void TDFXSendNOPPrivate(TDFXPtr pTDFX)
   TDFXSendNOPPrivate3D(pTDFX);
 }
 
+void InstallFifo(TDFXPtr pTDFX)
+{
+  /* Reset the fifo */
+  TDFXWriteLongMMIO(pTDFX, SST_FIFO_BASEADDR0, pTDFX->fifoOffset>>12);
+  TDFXWriteLongMMIO(pTDFX, SST_FIFO_BUMP0, 0);
+  TDFXWriteLongMMIO(pTDFX, SST_FIFO_RDPTRL0, pTDFX->fifoOffset);
+  TDFXWriteLongMMIO(pTDFX, SST_FIFO_RDPTRH0, 0);
+  TDFXWriteLongMMIO(pTDFX, SST_FIFO_AMIN0, pTDFX->fifoOffset-4);
+  TDFXWriteLongMMIO(pTDFX, SST_FIFO_AMAX0, pTDFX->fifoOffset-4);
+  TDFXWriteLongMMIO(pTDFX, SST_FIFO_DEPTH0, 0);
+  TDFXWriteLongMMIO(pTDFX, SST_FIFO_HOLECNT0, 0);
+  if (pTDFX->PciInfo->chipType == PCI_CHIP_BANSHEE) 
+    TDFXWriteLongMMIO(pTDFX, SST_FIFO_FIFOTHRESH, (0x9<<5) | 0x2);
+  else 
+    TDFXWriteLongMMIO(pTDFX, SST_FIFO_FIFOTHRESH, (0xf<<5) | 0x8);
+  TDFXWriteLongMMIO(pTDFX, SST_FIFO_BASESIZE0, (CMDFIFO_PAGES-1) | SST_EN_CMDFIFO);
+  /* Reset the internal state */
+  pTDFX->fifoRead = pTDFX->fifoBase;
+  pTDFX->fifoPtr = pTDFX->fifoBase;
+  pTDFX->fifoSlots = CMDFIFO_PAGES*4096/4 - 1;
+  TDFXSendNOPPrivate(pTDFX);
+}
+
 void TDFXResetFifo(TDFXPtr pTDFX)
 {
   int oldValue;
@@ -63,25 +86,6 @@ void TDFXResetFifo(TDFXPtr pTDFX)
     xf86getsecs(&end_sec, &dummy);
   } while (end_sec-start_sec<2);
   TDFXWriteLongMMIO(pTDFX, MISCINIT1, oldValue);
-  /* Reset the fifo */
-  TDFXWriteLongMMIO(pTDFX, SST_FIFO_BASEADDR0, pTDFX->fifoOffset>>12);
-  TDFXWriteLongMMIO(pTDFX, SST_FIFO_BUMP0, 0);
-  TDFXWriteLongMMIO(pTDFX, SST_FIFO_RDPTRL0, pTDFX->fifoOffset);
-  TDFXWriteLongMMIO(pTDFX, SST_FIFO_RDPTRH0, 0);
-  TDFXWriteLongMMIO(pTDFX, SST_FIFO_AMIN0, pTDFX->fifoOffset-4);
-  TDFXWriteLongMMIO(pTDFX, SST_FIFO_AMAX0, pTDFX->fifoOffset-4);
-  TDFXWriteLongMMIO(pTDFX, SST_FIFO_DEPTH0, 0);
-  TDFXWriteLongMMIO(pTDFX, SST_FIFO_HOLECNT0, 0);
-  if (pTDFX->PciInfo->chipType == PCI_CHIP_BANSHEE) 
-    TDFXWriteLongMMIO(pTDFX, SST_FIFO_FIFOTHRESH, (0x9<<5) | 0x2);
-  else 
-    TDFXWriteLongMMIO(pTDFX, SST_FIFO_FIFOTHRESH, (0xf<<5) | 0x8);
-  TDFXWriteLongMMIO(pTDFX, SST_FIFO_BASESIZE0, (CMDFIFO_PAGES-1) | SST_EN_CMDFIFO);
-  /* Reset the internal state */
-  pTDFX->fifoRead = pTDFX->fifoBase;
-  pTDFX->fifoPtr = pTDFX->fifoBase;
-  pTDFX->fifoSlots = CMDFIFO_PAGES*4096/4 - 1;
-  TDFXSendNOPPrivate(pTDFX);
 }
 
 /*
@@ -131,6 +135,7 @@ Bool TDFXInitPrivate(ScreenPtr pScreen)
 {
   ScrnInfoPtr pScrn;
   TDFXPtr pTDFX;
+  int memRemaining;
 
   pScrn = xf86Screens[pScreen->myNum];
   pTDFX=TDFXPTR(pScrn);
@@ -140,7 +145,22 @@ Bool TDFXInitPrivate(ScreenPtr pScreen)
   pTDFX->fifoOffset = (pTDFX->lowMemLoc+4095)&~0xFFF;
   pTDFX->lowMemLoc = pTDFX->fifoOffset+CMDFIFO_PAGES*4096;
   pTDFX->texOffset = pTDFX->lowMemLoc;
-  pTDFX->texSize = 8*1024*1024;
+  /* Start with all the ram */
+  memRemaining=pScrn->videoRam*1024;
+  /* Remove the fifo and cursor space */
+  memRemaining-=pTDFX->texOffset;
+  /* Remove the main screen and offscreen pixmaps */
+  memRemaining-=pScrn->virtualX*(pScrn->virtualY+128)*2;
+  /* Remove the back and Z buffers */
+  memRemaining-=pScrn->virtualX*pScrn->virtualY*2*2;
+  /* Remove one scanline for scanline alignment */
+  memRemaining-=pScrn->virtualX*2;
+  /* Make it round off to 64 page chunks */
+  memRemaining&=~0x3FFFF;
+  /* Use this for textures textures */
+  xf86DrvMsg(pScreen->myNum, X_INFO, "[drm] Texture Memory = %0.02f MB\n",
+	     (float)memRemaining/1024.0/1024.0);
+  pTDFX->texSize = memRemaining;
   pTDFX->lowMemLoc += pTDFX->texSize;
   /* Find the location of the box given to us and round up to page boundary */
   pTDFX->fifoSize = CMDFIFO_PAGES*4096;
@@ -153,21 +173,7 @@ Bool TDFXInitPrivate(ScreenPtr pScreen)
   pTDFX->fifoMirrorBase = xalloc(pTDFX->fifoSlots*sizeof(uint32));
   pTDFX->fifoMirrorPtr = pTDFX->fifoMirrorBase;
 #endif
-
-  TDFXWriteLongMMIO(pTDFX, SST_FIFO_BASEADDR0, pTDFX->fifoOffset>>12);
-  TDFXWriteLongMMIO(pTDFX, SST_FIFO_BUMP0, 0);
-  TDFXWriteLongMMIO(pTDFX, SST_FIFO_RDPTRL0, pTDFX->fifoOffset);
-  TDFXWriteLongMMIO(pTDFX, SST_FIFO_RDPTRH0, 0);
-  TDFXWriteLongMMIO(pTDFX, SST_FIFO_AMIN0, pTDFX->fifoOffset-4);
-  TDFXWriteLongMMIO(pTDFX, SST_FIFO_AMAX0, pTDFX->fifoOffset-4);
-  TDFXWriteLongMMIO(pTDFX, SST_FIFO_DEPTH0, 0);
-  TDFXWriteLongMMIO(pTDFX, SST_FIFO_HOLECNT0, 0);
-  if (pTDFX->PciInfo->chipType == PCI_CHIP_BANSHEE) 
-    TDFXWriteLongMMIO(pTDFX, SST_FIFO_FIFOTHRESH, (0x9<<5) | 0x2);
-  else 
-    TDFXWriteLongMMIO(pTDFX, SST_FIFO_FIFOTHRESH, (0xf<<5) | 0x8);
-  TDFXWriteLongMMIO(pTDFX, SST_FIFO_BASESIZE0, (CMDFIFO_PAGES-1) | SST_EN_CMDFIFO);
-
+  InstallFifo(pTDFX);
   pTDFX->sync=TDFXSyncFifo;
   return TRUE;
 }

@@ -25,94 +25,147 @@ DGAFunctionRec TDFX_DGAFuncs = {
   TDFX_SetMode,
   TDFX_SetViewport,
   TDFX_GetViewport,
-  TDFXSync,
+  0, /* Sync function must be filled in later */
   TDFX_FillRect,
   TDFX_BlitRect,
   TDFX_BlitTransRect
 };
 
-Bool
-TDFXDGAInit(ScreenPtr pScreen)
-{
-  ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
-  TDFXPtr pTDFX;
-  DisplayModePtr pMode, firstMode;
-  DGAModePtr modes=0, newmodes=0, currentMode;
-  int num=0;
-  Bool oneMore;
+static int Widths[] = {512, 640, 768, 800, 832, 960, 1024, 1152, 1280, 1600,
+		       1664, 1920, 2048};
 
-  pTDFX = TDFXPTR(pScrn);
-  pMode = firstMode = pScrn->modes;
-
-  while (pMode) {
-    newmodes = xrealloc(modes, (num+1)*sizeof(DGAModeRec));
-    oneMore = FALSE;
-    if (!newmodes) {
-      xfree(modes);
-      return FALSE;
-    }
-    modes = newmodes;
+static DGAModePtr
+TDFXSetupDGAMode(ScrnInfoPtr pScrn, DGAModePtr modes, int *num, 
+		 int bitsPerPixel, int depth, Bool pixmap, int secondPitch,
+		 unsigned long red, unsigned long green, unsigned long blue,
+		 short visualClass) {
+  DisplayModePtr firstMode, pMode;
+  TDFXPtr pTDFX = TDFXPTR(pScrn);
+  DGAModePtr mode, newmodes;
+  int size, pitch, Bpp = bitsPerPixel >> 3;
 
 SECOND_PASS:
 
-    currentMode = modes+num;
-    num++;
-    currentMode->mode = pMode;
-    currentMode->flags = DGA_CONCURRENT_ACCESS | DGA_PIXMAP_AVAILABLE;
-    if (!pTDFX->NoAccel)
-      currentMode->flags |= DGA_FILL_RECT | DGA_BLIT_RECT;
-    if (pMode->Flags & V_DBLSCAN)
-      currentMode->flags |= DGA_DOUBLESCAN;
-    if (pMode->Flags & V_INTERLACE)
-      currentMode->flags |= DGA_INTERLACED;
-    currentMode->byteOrder = pScrn->imageByteOrder;
-    currentMode->depth = pScrn->depth;
-    currentMode->bitsPerPixel = pScrn->bitsPerPixel;
-    currentMode->red_mask = pScrn->mask.red;
-    currentMode->green_mask = pScrn->mask.green;
-    currentMode->blue_mask = pScrn->mask.blue;
-    currentMode->viewportWidth = pMode->HDisplay;
-    currentMode->viewportHeight = pMode->VDisplay;
-    currentMode->xViewportStep = (3 - pTDFX->cpp);
-    currentMode->yViewportStep = 1;
-    currentMode->viewportFlags = DGA_FLIP_RETRACE;
-    currentMode->offset = 0;
-    currentMode->address = pTDFX->FbBase;
+  pMode = firstMode = pScrn->modes;
 
-    if (oneMore) { /* first one is narrow width */
-      currentMode->bytesPerScanline = ((pMode->HDisplay * pTDFX->cpp) + 3) & ~3L;
-      currentMode->imageWidth = pMode->HDisplay;
-      currentMode->imageHeight =  pScrn->virtualY;
-      currentMode->pixmapWidth = currentMode->imageWidth;
-      currentMode->pixmapHeight = currentMode->imageHeight;
-      currentMode->maxViewportX = currentMode->imageWidth - 
-	currentMode->viewportWidth;
-      /* this might need to get clamped to some maximum */
-      currentMode->maxViewportY = currentMode->imageHeight -
-	currentMode->viewportHeight;
-      oneMore = FALSE;
-      goto SECOND_PASS;
-    } else {
-      currentMode->bytesPerScanline = ((pScrn->displayWidth * pTDFX->cpp) + 3) & ~3L;
-      currentMode->imageWidth = pScrn->displayWidth;
-      currentMode->imageHeight =  pScrn->virtualY;
-      currentMode->pixmapWidth = currentMode->imageWidth;
-      currentMode->pixmapHeight = currentMode->imageHeight;
-      currentMode->maxViewportX = currentMode->imageWidth - 
-	currentMode->viewportWidth;
-      /* this might need to get clamped to some maximum */
-      currentMode->maxViewportY = currentMode->imageHeight -
-	currentMode->viewportHeight;
-    }	    
+  while (1) {
+    modes = newmodes;
+    mode = modes+*num;
+
+    mode->mode = pMode;
+    mode->flags = DGA_CONCURRENT_ACCESS;
+
+    if (pixmap) mode->flags |= DGA_PIXMAP_AVAILABLE;
+    if (!pTDFX->NoAccel)
+      mode->flags |= DGA_FILL_RECT | DGA_BLIT_RECT;
+    if (pMode->Flags & V_DBLSCAN)
+      mode->flags |= DGA_DOUBLESCAN;
+    if (pMode->Flags & V_INTERLACE)
+      mode->flags |= DGA_INTERLACED;
+    mode->byteOrder = pScrn->imageByteOrder;
+    mode->depth = pScrn->depth;
+    mode->bitsPerPixel = pScrn->bitsPerPixel;
+    mode->red_mask = red;
+    mode->green_mask = green;
+    mode->blue_mask = blue;
+    mode->visualClass = visualClass;
+    mode->viewportWidth = pMode->HDisplay;
+    mode->viewportHeight = pMode->VDisplay;
+    mode->xViewportStep = pTDFX->cpp;
+    mode->yViewportStep = 1;
+    mode->viewportFlags = DGA_FLIP_RETRACE;
+    mode->offset = pTDFX->fbOffset;
+    mode->address = pTDFX->FbBase;
+    mode->bytesPerScanline = pTDFX->stride;
+    mode->imageWidth=mode->viewportWidth;
+    mode->imageHeight=mode->viewportHeight;
+    mode->pixmapWidth=mode->viewportWidth;
+    mode->pixmapHeight=mode->viewportHeight;
+
+    (*num)++;
     
     pMode = pMode->next;
     if (pMode == firstMode) break;
   }
-  
-  pTDFX->DGAModes = modes;
-  
-  return DGAInit(pScreen, &TDFX_DGAFuncs, modes, num);  
 }
+
+
+Bool
+TDFXDGAInit(ScreenPtr pScreen)
+{
+#if 0
+  ScrnInfoPtr pScrn = xf86Screens[pScreen->myNum];
+  TDFXPtr pTDFX;
+  DisplayModePtr pMode, firstMode;
+  DGAModePtr modes = 0;
+  int num = 0;
+
+  pTDFX = TDFXPTR(pScrn);
+
+  /* 8bpp Pseudo Color */
+  modes = TDFXSetupDGAMode(pScrn, modes, &num, 8, 8,
+			   (pScrn->bitsPerPixel==8),
+			   (pScrn->bitsPerPixel!=8) ? 0 : pScrn->displayWidth,
+			   0, 0, 0, PseudoColor);
+
+  /* 15bpp True Color */
+  modes = TDFXSetupDGAMode(pScrn, modes, &num, 16, 15,
+			   (pScrn->bitsPerPixel==16),
+			   (pScrn->bitsPerPixel!=15) ? 0 : pScrn->displayWidth,
+			   0x7c00, 0x03e0, 0x001f, TrueColor);
+
+  /* 15bpp Direct Color */
+  modes = TDFXSetupDGAMode(pScrn, modes, &num, 16, 15,
+			   (pScrn->bitsPerPixel==16),
+			   (pScrn->bitsPerPixel!=15) ? 0 : pScrn->displayWidth,
+			   0x7c00, 0x03e0, 0x001f, DirectColor);
+
+  /* 16bpp True Color */
+  modes = TDFXSetupDGAMode(pScrn, modes, &num, 16, 16,
+			   (pScrn->bitsPerPixel==16),
+			   (pScrn->bitsPerPixel!=16) ? 0 : pScrn->displayWidth,
+			   0xf800, 0x07e0, 0x001f, TrueColor);
+
+  /* 16bpp Direct Color */
+  modes = TDFXSetupDGAMode(pScrn, modes, &num, 16, 15,
+			   (pScrn->bitsPerPixel==16),
+			   (pScrn->bitsPerPixel!=15) ? 0 : pScrn->displayWidth,
+			   0xf800, 0x07e0, 0x001f, DirectColor);
+
+  /* 24bpp True Color */
+  modes = TDFXSetupDGAMode(pScrn, modes, &num, 24, 24,
+			   (pScrn->bitsPerPixel==24),
+			   (pScrn->bitsPerPixel!=24) ? 0 : pScrn->displayWidth,
+			   0xff0000, 0x00ff00, 0x0000ff, TrueColor);
+
+  /* 24bpp Direct Color */
+  modes = TDFXSetupDGAMode(pScrn, modes, &num, 24, 24,
+			   (pScrn->bitsPerPixel==24),
+			   (pScrn->bitsPerPixel!=24) ? 0 : pScrn->displayWidth,
+			   0xff0000, 0x00ff00, 0x0000ff, DirectColor);
+
+  /* 32bpp True Color */
+  modes = TDFXSetupDGAMode(pScrn, modes, &num, 32, 24,
+			   (pScrn->bitsPerPixel==24),
+			   (pScrn->bitsPerPixel!=24) ? 0 : pScrn->displayWidth,
+			   0xff0000, 0x00ff00, 0x0000ff, TrueColor);
+
+  /* 32bpp Direct Color */
+  modes = TDFXSetupDGAMode(pScrn, modes, &num, 32, 24,
+			   (pScrn->bitsPerPixel==24),
+			   (pScrn->bitsPerPixel!=24) ? 0 : pScrn->displayWidth,
+			   0xff0000, 0x00ff00, 0x0000ff, DirectColor);
+
+  pTDFX->numDGAModes = num;
+  pTDFX->DGAModes = modes;
+
+  TDFX_DGAFuncs->Sync=pTDFX->sync;
+  return DGAInit(pScreen, &TDFX_DGAFuncs, modes, num);
+#else
+  return FALSE;
+#endif
+}
+
 
 static Bool
 TDFX_SetMode(ScrnInfoPtr pScrn, DGAModePtr pMode)
