@@ -95,6 +95,11 @@ LinkSourceFile(glapi_x86.S, $(MESASRCDIR)/src/X86)
      ASM_OBJS = glapi_x86.o
      ASM_DEFS = -DUSE_X86_ASM
 #endif
+#if defined(SparcArchitecture)
+     ASM_SRCS =
+     ASM_OBJS =
+     ASM_DEFS = -DUSE_SPARC_ASM
+#endif
 #endif
 
 #if GlxBuiltInXMesa

@@ -22,6 +22,9 @@ BASEREQUIREDLIBS = SharedGLReqs
 #ifdef i386Architecture
 #include "../mesa/src/X86/Imakefile.inc"
 #endif
+#ifdef SparcArchitecture
+#include "../mesa/src/SPARC/Imakefile.inc"
+#endif
 
 XCOMM
 XCOMM Not related to ProfileLibGlx - I dont know how that works.  KW.

@@ -70,15 +70,5 @@ InstallLibrary($(SOPROF_LIBNAME),$(MODULEDIR)/dri)
 #endif
 #endif
 
-#ifdef SparcArchitecture
-   SPARC_SRCS = ../../SPARC/sparc.c \
-		../../SPARC/xform.S \
-		../../SPARC/clip.S
-
-   SPARC_OBJS = ../../SPARC/sparc.o \
-		../../SPARC/xform.o \
-		../../SPARC/clip.o
-#endif
-
 DependTarget()
 
