@@ -29,6 +29,16 @@ XCOMM SUBDIRS = \
 XCOMM 	glu \
 XCOMM 	glw
 
+LinkSourceFile(glapi.c, ../../../extras/Mesa/src)
+LinkSourceFile(glapi.h, ../../../extras/Mesa/src)
+LinkSourceFile(glapinoop.c, ../../../extras/Mesa/src)
+LinkSourceFile(glapinoop.h, ../../../extras/Mesa/src)
+LinkSourceFile(glapioffsets.h, ../../../extras/Mesa/src)
+LinkSourceFile(glapitable.h, ../../../extras/Mesa/src)
+LinkSourceFile(glapitemp.h, ../../../extras/Mesa/src)
+LinkSourceFile(glthread.c, ../../../extras/Mesa/src)
+LinkSourceFile(glthread.h, ../../../extras/Mesa/src)
+
 SRCS = \
         clientattrib.c \
 	compsize.c \
@@ -36,6 +46,9 @@ SRCS = \
 	g_render.c \
 	g_single.c \
 	g_vendpriv.c \
+	glapi.c \
+	glapinoop.c \
+	glthread.c \
 	glxcmds.c \
 	glxext.c \
 	indirect_init.c \
@@ -55,6 +68,9 @@ OBJS = \
 	g_render.o \
 	g_single.o \
 	g_vendpriv.o \
+	glapi.o \
+	glapinoop.o \
+	glthread.o \
 	glxcmds.o \
 	glxext.o \
 	indirect_init.o \
