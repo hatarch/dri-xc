@@ -3,6 +3,7 @@
 #include <stdio.h>
 
 #include "glheader.h"
+#include "context.h"
 #include "mtypes.h"
 #include "enums.h"
 #include "dd.h"
@@ -55,7 +56,7 @@ static void i810AlphaFunc(GLcontext *ctx, GLenum func, GLclampf ref)
    default: return;
    }
 
-   a |= ctx->Color.AlphaRef << ZA_ALPHAREF_SHIFT;
+   a |= ((ctx->Color.AlphaRef & 0xfc) << ZA_ALPHAREF_SHIFT);
 
    I810_STATECHANGE(imesa, I810_UPLOAD_CTX);
    imesa->Setup[I810_CTXREG_ZA] &= ~(ZA_ALPHA_MASK|ZA_ALPHAREF_MASK);
@@ -756,7 +757,7 @@ void i810InitState( GLcontext *ctx )
    imesa->Setup[I810_CTXREG_MA0] = ( GFX_OP_MAP_ALPHA_STAGES |
 				     MA_STAGE_0 |
 				     MA_UPDATE_ARG1 |
-				     MA_ARG1_CURRENT_ALPHA |
+				     MA_ARG1_ITERATED_ALPHA |
 				     MA_ARG1_DONT_INVERT |
 				     MA_UPDATE_ARG2 |
 				     MA_ARG2_CURRENT_ALPHA |
