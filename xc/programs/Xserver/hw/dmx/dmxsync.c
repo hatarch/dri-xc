@@ -40,7 +40,6 @@
 
 static int        dmxSyncInterval = 100; /* Default interval in milliseconds */
 static OsTimerPtr dmxSyncTimer;
-static int        dmxSyncBlocked;
 static int        dmxSyncPending;
 
 static void dmxDoSync(DMXScreenInfo *dmxScreen)
@@ -76,13 +75,11 @@ static void dmxSyncBlockHandler(pointer blockData, OSTimePtr pTimeout,
                                 pointer pReadMask)
 {
     TimerForce(dmxSyncTimer);
-    ++dmxSyncBlocked;
 }
 
 static void dmxSyncWakeupHandler(pointer blockData, int result,
                                  pointer pReadMask)
 {
-    dmxSyncBlocked = 0;
 }
 
 void dmxSyncActivate(const char *interval)
@@ -105,10 +102,6 @@ void dmxSyncInit(void)
 
 void dmxSync(DMXScreenInfo *dmxScreen, Bool now)
 {
-    if (dmxSyncBlocked) {
-        dmxLog(dmxWarning, "dmxSync called after block handler\n");
-        now = True;
-    }
     if (dmxSyncInterval && !now) {
         dmxScreen->needsSync = True;
         if (!dmxSyncPending++)
