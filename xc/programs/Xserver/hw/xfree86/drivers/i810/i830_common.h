@@ -204,4 +204,36 @@ typedef struct {
    unsigned int cpp;
 } drmI830Init;
 
+typedef struct {
+	int clear_color;
+	int clear_depth;
+	int flags;
+	unsigned int clear_colormask;
+	unsigned int clear_depthmask;
+} drmI830Clear;
+
+/* These may be placeholders if we have more cliprects than
+ * I830_NR_SAREA_CLIPRECTS.  In that case, the client sets discard to
+ * false, indicating that the buffer will be dispatched again with a
+ * new set of cliprects.
+ */
+typedef struct {
+   	int idx;		/* buffer index */
+	int used;		/* nr bytes in use */
+	int discard;		/* client is finished with the buffer? */
+} drmI830Vertex;
+
+typedef struct {
+   	int idx;		/* buffer index */
+	int used;		/* nr bytes in use */
+	void *address;		/* Address to copy from */
+} drmI830Copy;
+
+typedef struct {
+	void *virtual;
+	int request_idx;
+	int request_size;
+	int granted;
+} drmI830DMA;
+
 #endif /* _I830_DRM_H_ */
