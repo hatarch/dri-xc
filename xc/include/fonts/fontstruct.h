@@ -124,6 +124,8 @@ typedef struct _Font {
     void        (*unload_font) (FontPtr         /* font */);
     void        (*unload_glyphs) (FontPtr         /* font */);
     FontPathElementPtr fpe;
+    char        *origFontName;                  /* Needed by DMX server */
+    int         origFontNameLen;                /* Needed by DMX server */
     pointer     svrPrivate;
     pointer     fontPrivate;
     pointer     fpePrivate;

@@ -330,6 +330,12 @@ doOpenFont(client, c)
     }
     if (!pfont->fpe)
 	pfont->fpe = fpe;
+
+    /* Save te original font name for DMX server */
+    pfont->origFontName = (char *) xalloc(c->origFontNameLen);
+    memmove(pfont->origFontName, c->origFontName, c->origFontNameLen);
+    pfont->origFontNameLen = c->origFontNameLen;
+
     pfont->refcnt++;
     if (pfont->refcnt == 1) {
 	UseFPE(pfont->fpe);

@@ -42,8 +42,6 @@ Bool dmxRealizeFont(ScreenPtr pScreen, FontPtr pFont)
     DMXScreenInfo  *dmxScreen = &dmxScreens[pScreen->myNum];
     dmxFontPrivPtr  pFontPriv;
     char           *name;
-    Atom            name_atom, value_atom;
-    int             i;
 
     if (!(pFontPriv = FontGetPrivate(pFont, dmxFontPrivateIndex))) {
 	FontSetPrivate(pFont, dmxFontPrivateIndex, NULL);
@@ -52,24 +50,22 @@ Bool dmxRealizeFont(ScreenPtr pScreen, FontPtr pFont)
 	pFontPriv->refcnt = 0;
     }
 
-    /* Find requested font on back-end server */
-    name_atom = MakeAtom("FONT", 4, True);
-    value_atom = 0L;
-
-    for (i = 0; i < pFont->info.nprops; i++) {
-	if (pFont->info.props[i].name == name_atom) {
-	    value_atom = pFont->info.props[i].value;
-	    break;
-	}
-    }
-    if (!value_atom) return FALSE;
-
-    name = (char *)NameForAtom(value_atom);
-    if (!name) return FALSE;
-
     FontSetPrivate(pFont, dmxFontPrivateIndex, (pointer)pFontPriv);
 
+    /* Set the font path for the font about to be loaded on the back-end */
+    name = xalloc(pFont->fpe->name_length+1);
+    memmove(name, pFont->fpe->name, pFont->fpe->name_length);
+    name[pFont->fpe->name_length] = '\0';
+    XSetFontPath(dmxScreen->display, &name, 1);
+    xfree(name);
+
+    /* Find requested font on back-end server */
+    name = xalloc(pFont->origFontNameLen+1);
+    memmove(name, pFont->origFontName, pFont->origFontNameLen);
+    name[pFont->origFontNameLen] = '\0';
     pFontPriv->font[pScreen->myNum] = XLoadQueryFont(dmxScreen->display, name);
+    xfree(name);
+
     if (!pFontPriv->font[pScreen->myNum]) return FALSE;
 
     pFontPriv->refcnt++;
