@@ -1,3 +1,5 @@
+/* $XFree86: xc/lib/GL/mesa/src/drv/sis/sis_span.c,v 1.2 2000/08/04 03:51:42 tsi Exp $ */
+
 #include "sis_ctx.h"
 #include "sis_mesa.h"
 
@@ -12,7 +14,7 @@
    XMesaContext xmesa = (XMesaContext) ctx->DriverCtx;  \
    __GLSiScontext *hwcx = (__GLSiScontext *) xmesa->private; \
    GLuint pitch = hwcx->swRenderPitch;			\
-   char *buf = hwcx->swRenderBase			
+   char *buf = (char *)hwcx->swRenderBase			
 
 #define CLIPPIXEL(_x,_y) (_x >= minx && _x < maxx && \
 			  _y >= miny && _y < maxy)

@@ -25,7 +25,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810_driver.c,v 1.15 2000/06/22 17:44:04 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/i810/i810_driver.c,v 1.18 2000/08/11 17:27:14 dawes Exp $ */
 
 /*
  * Authors:
@@ -1101,6 +1101,10 @@ DoRestore(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, I810RegPtr i810Reg,
    pI810->writeControl(pI810, GRX, ADDRESS_MAPPING, temp);
 
 
+   /* Setting the OVRACT Register for video overlay*/
+   OUTREG(0x6001C, (i810Reg->OverlayActiveEnd << 16) | i810Reg->OverlayActiveStart);
+
+
 
 
    /* Turn on DRAM Refresh */
@@ -1132,6 +1136,7 @@ DoRestore(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, I810RegPtr i810Reg,
 
    temp = INREG8( PIXPIPE_CONFIG_1 );
    temp &= ~DISPLAY_COLOR_MODE;
+   temp &= 0xEF; /* Restore the CRT control bit */
    temp |= i810Reg->PixelPipeCfg1;
    OUTREG8( PIXPIPE_CONFIG_1, temp );
    
@@ -1342,6 +1347,8 @@ I810SetMode(ScrnInfoPtr pScrn, DisplayModePtr mode)
    else
       i810Reg->PixelPipeCfg0 = DAC_8_BIT;
 
+   /* Do not delay CRT Blank: needed for video overlay */
+   i810Reg->PixelPipeCfg1 |= 0x10;
 
    /* Turn on Extended VGA Interpretation */
    i810Reg->IOControl = EXTENDED_CRTC_CNTL;
@@ -1361,6 +1368,20 @@ I810SetMode(ScrnInfoPtr pScrn, DisplayModePtr mode)
    i810Reg->ExtVertBlankStart = mode->CrtcVBlankStart >> 8;
    i810Reg->ExtHorizTotal = ((mode->CrtcHTotal >> 3) - 5) >> 8;
    i810Reg->ExtHorizBlank = (((mode->CrtcHBlankEnd >> 3) - 1) & 0x40) >> 6;
+
+   /*
+    * The following workaround is needed to get video overlay working
+    * at 1024x768 display resolution.
+    */
+   if ((mode->CrtcVDisplay == 768) && (i810Reg->ExtVertBlankStart == 3))
+   {
+       i810Reg->ExtVertBlankStart = 2;
+   }
+
+   /* OVRACT Register */
+  i810Reg->OverlayActiveStart = mode->CrtcHTotal - 32;
+  i810Reg->OverlayActiveEnd = mode->CrtcHDisplay - 32;
+
 
    /* Turn on interlaced mode if necessary */
    if (mode->Flags & V_INTERLACE)
@@ -1755,6 +1776,8 @@ I810ScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
       }
    }
 
+   I810InitVideo(pScreen);
+
 #ifdef XF86DRI
    if (pI810->LpRing.mem.Start == 0 && pI810->directRenderingEnabled) {
       pI810->directRenderingEnabled = 0;
@@ -1907,19 +1930,23 @@ I810CloseScreen(int scrnIndex, ScreenPtr pScreen)
    I810Ptr pI810 = I810PTR(pScrn);
    XAAInfoRecPtr infoPtr = pI810->AccelInfoRec;
 
-   
+   if (pScrn->vtSema == TRUE) {
+       I810Restore(pScrn);
+       vgaHWLock(hwp);
+   }
 #ifdef XF86DRI
-    if (pI810->directRenderingEnabled) {
-	I810DRICloseScreen(pScreen);
-	pI810->directRenderingEnabled=FALSE;
-    }
+   if (pI810->directRenderingEnabled) {
+       I810DRICloseScreen(pScreen);
+       pI810->directRenderingEnabled=FALSE;
+   }
 #endif
+   if (pScrn->vtSema == TRUE) {
+       I810UnbindGARTMemory(pScrn);
+   }
 
-   I810Restore(pScrn);
-   vgaHWLock(hwp);
    I810UnmapMem(pScrn);
    vgaHWUnmapMem(pScrn);
-  
+
    if (pI810->ScanlineColorExpandBuffers) {
       xfree(pI810->ScanlineColorExpandBuffers);
       pI810->ScanlineColorExpandBuffers = 0;

@@ -1,8 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tseng/tseng_inline.h,v 1.6 1998/09/05 06:36:56 dawes Exp $ */
-
-
-
-
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tseng/tseng_inline.h,v 1.8 2000/08/08 08:58:07 eich Exp $ */
 
 #include "tseng.h"
 
@@ -36,30 +32,31 @@ COLOR_REPLICATE_DWORD(TsengPtr pTseng, int color)
 static __inline__ void
 SET_FG_COLOR(TsengPtr pTseng, int color)
 {
-    *ACL_SOURCE_ADDRESS = tsengFg;
-    *ACL_SOURCE_Y_OFFSET = 3;
+    ACL_SOURCE_ADDRESS(pTseng->AccelColorBufferOffset + pTseng->tsengFg);
+    ACL_SOURCE_Y_OFFSET(3);
     color = COLOR_REPLICATE_DWORD(pTseng, color);
-    *tsengMemFg = color;
+    MMIO_OUT32(pTseng->scratchMemBase, pTseng->tsengFg, color);
+    
     if (Is_W32p || Is_ET6K) {
-	*ACL_SOURCE_WRAP = 0x02;
+	ACL_SOURCE_WRAP(0x02);
     } else {
-	*(tsengMemFg + 1) = color;
-	*ACL_SOURCE_WRAP = 0x12;
+        MMIO_OUT32(pTseng->scratchMemBase,pTseng->tsengFg + 4, color);
+	ACL_SOURCE_WRAP(0x12);
     }
 }
 
 static __inline__ void
 SET_BG_COLOR(TsengPtr pTseng, int color)
 {
-    *ACL_PATTERN_ADDRESS = tsengPat;
-    *ACL_PATTERN_Y_OFFSET = 3;
+    ACL_PATTERN_ADDRESS(pTseng->AccelColorBufferOffset + pTseng->tsengPat);
+    ACL_PATTERN_Y_OFFSET(3);
     color = COLOR_REPLICATE_DWORD(pTseng, color);
-    *tsengMemPat = color;
+    MMIO_OUT32(pTseng->scratchMemBase,pTseng->tsengPat, color);
     if (Is_W32p || Is_ET6K) {
-	*ACL_PATTERN_WRAP = 0x02;
+	ACL_PATTERN_WRAP(0x02);
     } else {
-	*(tsengMemPat + 1) = color;
-	*ACL_PATTERN_WRAP = 0x12;
+        MMIO_OUT32(pTseng->scratchMemBase,pTseng->tsengPat + 4, color);
+	ACL_PATTERN_WRAP(0x12);
     }
 }
 
@@ -72,19 +69,19 @@ SET_BG_COLOR(TsengPtr pTseng, int color)
 static __inline__ void
 SET_FG_BG_COLOR(TsengPtr pTseng, int fgcolor, int bgcolor)
 {
-    *ACL_PATTERN_ADDRESS = tsengPat;
-    *ACL_SOURCE_ADDRESS = tsengFg;
-    *((LongP) ACL_PATTERN_Y_OFFSET) = 0x00030003;
+    ACL_PATTERN_ADDRESS(pTseng->AccelColorBufferOffset + pTseng->tsengPat);
+    ACL_SOURCE_ADDRESS(pTseng->AccelColorBufferOffset + pTseng->tsengFg);
+    ACL_PATTERN_Y_OFFSET32(0x00030003);
     fgcolor = COLOR_REPLICATE_DWORD(pTseng, fgcolor);
     bgcolor = COLOR_REPLICATE_DWORD(pTseng, bgcolor);
-    *tsengMemFg = fgcolor;
-    *tsengMemPat = bgcolor;
+    MMIO_OUT32(pTseng->scratchMemBase,pTseng->tsengFg, fgcolor);
+    MMIO_OUT32(pTseng->scratchMemBase,pTseng->tsengPat, bgcolor);
     if (Is_W32p || Is_ET6K) {
-	*((LongP) ACL_PATTERN_WRAP) = 0x00020002;
+	ACL_PATTERN_WRAP32(0x00020002);
     } else {
-	*(tsengMemFg + 1) = fgcolor;
-	*(tsengMemPat + 1) = bgcolor;
-	*((LongP) ACL_PATTERN_WRAP) = 0x00120012;
+        MMIO_OUT32(pTseng->scratchMemBase,pTseng->tsengFg + 4, fgcolor);
+        MMIO_OUT32(pTseng->scratchMemBase,pTseng->tsengPat + 4, bgcolor);
+	ACL_PATTERN_WRAP32(0x00120012);
     }
 }
 
@@ -115,7 +112,7 @@ CALC_XY(TsengPtr pTseng, int x, int y)
 {
     int new_x, xy;
 
-    if ((old_y == y) && (old_x == x))
+    if ((pTseng->old_y == y) && (pTseng->old_x == x))
 	return -1;
 
     if (Is_W32p)
@@ -123,8 +120,8 @@ CALC_XY(TsengPtr pTseng, int x, int y)
     else
 	new_x = MULBPP(pTseng, x) - 1;
     xy = ((y - 1) << 16) + new_x;
-    old_x = x;
-    old_y = y;
+    pTseng->old_x = x;
+    pTseng->old_y = y;
     return xy;
 }
 
@@ -138,9 +135,9 @@ SET_XY(TsengPtr pTseng, int x, int y)
 	new_x = MULBPP(pTseng, x - 1);
     else
 	new_x = MULBPP(pTseng, x) - 1;
-    *ACL_XY_COUNT = ((y - 1) << 16) + new_x;
-    old_x = x;
-    old_y = y;
+    ACL_XY_COUNT(((y - 1) << 16) + new_x);
+    pTseng->old_x = x;
+    pTseng->old_y = y;
 }
 
 static __inline__ void
@@ -152,9 +149,9 @@ SET_X_YRAW(TsengPtr pTseng, int x, int y)
 	new_x = MULBPP(pTseng, x - 1);
     else
 	new_x = MULBPP(pTseng, x) - 1;
-    *ACL_XY_COUNT = (y << 16) + new_x;
-    old_x = x;
-    old_y = y - 1;		       /* old_y is invalid (raw transfer) */
+    ACL_XY_COUNT((y << 16) + new_x);
+    pTseng->old_x = x;
+    pTseng->old_y = y - 1;	      /* old_y is invalid (raw transfer) */
 }
 
 /*
@@ -172,11 +169,11 @@ SET_XY_4(TsengPtr pTseng, int x, int y)
 {
     int new_xy;
 
-    if ((old_y != y) || (old_x != x)) {
+    if ((pTseng->old_y != y) || (pTseng->old_x != x)) {
 	new_xy = ((y - 1) << 16) + MULBPP(pTseng, x - 1);
-	*ACL_XY_COUNT = new_xy;
-	old_x = x;
-	old_y = y;
+	ACL_XY_COUNT(new_xy);
+	pTseng->old_x = x;
+	pTseng->old_y = y;
     }
 }
 
@@ -185,45 +182,39 @@ SET_XY_6(TsengPtr pTseng, int x, int y)
 {
     int new_xy;			       /* using this intermediate variable is faster */
 
-    if ((old_y != y) || (old_x != x)) {
+    if ((pTseng->old_y != y) || (pTseng->old_x != x)) {
 	new_xy = ((y - 1) << 16) + MULBPP(pTseng, x) - 1;
-	*ACL_XY_COUNT = new_xy;
-	old_x = x;
-	old_y = y;
+	ACL_XY_COUNT(new_xy);
+	pTseng->old_x = x;
+	pTseng->old_y = y;
     }
 }
 
 /* generic SET_XY_RAW */
 static __inline__ void
-SET_XY_RAW(int x, int y)
+SET_XY_RAW(TsengPtr pTseng,int x, int y)
 {
-    *ACL_XY_COUNT = (y << 16) + x;
-    old_x = old_y = -1;		       /* invalidate old_x/old_y (raw transfers) */
+    ACL_XY_COUNT((y << 16) + x);
+    pTseng->old_x = pTseng->old_y = -1;   /* invalidate old_x/old_y (raw transfers) */
 }
 
 static __inline__ void
-PINGPONG(void)
+PINGPONG(TsengPtr pTseng)
 {
-    if (tsengFg == W32ForegroundPing) {
-	tsengMemFg = MemW32ForegroundPong;
-	tsengFg = W32ForegroundPong;
-	tsengMemBg = MemW32BackgroundPong;
-	tsengBg = W32BackgroundPong;
-	tsengMemPat = MemW32PatternPong;
-	tsengPat = W32PatternPong;
+    if (pTseng->tsengFg == 0) {
+	pTseng->tsengFg = 8;
+	pTseng->tsengBg = 24;
+	pTseng->tsengPat = 40;
     } else {
-	tsengMemFg = MemW32ForegroundPing;
-	tsengFg = W32ForegroundPing;
-	tsengMemBg = MemW32BackgroundPing;
-	tsengBg = W32BackgroundPing;
-	tsengMemPat = MemW32PatternPing;
-	tsengPat = W32PatternPing;
+	pTseng->tsengFg = 0;
+	pTseng->tsengBg = 16;
+	pTseng->tsengPat = 32;
     }
 }
 
 /*
  * This is called in each ACL function just before the first ACL register is
- * written to. It waits for the accelerator to finish on cards that don't
+x * written to. It waits for the accelerator to finish on cards that don't
  * support hardware-wait-state locking, and waits for a free queue entry on
  * others, if hardware-wait-states are not enabled.
  */
@@ -235,4 +226,3 @@ wait_acl_queue(TsengPtr pTseng)
     if (pTseng->need_wait_acl)
 	WAIT_ACL;
 }
-

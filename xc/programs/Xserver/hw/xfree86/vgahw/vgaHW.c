@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/vgahw/vgaHW.c,v 1.36 2000/02/21 19:23:15 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/vgahw/vgaHW.c,v 1.40 2000/08/11 17:27:17 dawes Exp $ */
 
 /*
  *
@@ -17,28 +17,20 @@
 #include "X.h"
 #include "misc.h"
 
-#include "compiler.h"
-
 #include "xf86.h"
 #include "xf86_OSproc.h"
 #include "xf86_ansic.h"
 #include "vgaHW.h"
 
+#include "compiler.h"
+
 #include "xf86cmap.h"
-
-/*
- * XXX The PC98 bits have been removed for now.  The structure of the
- * code here has been reorganised to the point where they need to be
- * redone anyway.  In the meantime the older version can be found in
- * xfree86/olddrivers/vgahw/.
- */
-
 
 #ifndef SAVE_FONT1
 #define SAVE_FONT1
 #endif
 
-#if defined(Lynx) || defined(CSRG_BASED) || defined(MACH386) || defined(linux) || defined(AMOEBA) || defined(MINIX) || defined(__QNX__)
+#if defined(Lynx) || defined(CSRG_BASED) || defined(MACH386) || defined(linux) || defined(AMOEBA) || defined(MINIX) || defined(__QNX__) || defined(sun)
 #ifndef NEED_SAVED_CMAP
 #define NEED_SAVED_CMAP
 #endif
@@ -1078,11 +1070,12 @@ vgaHWSaveColormap(ScrnInfoPtr scrninfp, vgaRegPtr save)
 #endif
 
     hwp->writeDacMask(hwp, 0xFF);
+
     /*
      * check if we can read the lookup table
      */
     hwp->writeDacReadAddr(hwp, 0x00);
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < 6; i++) {
 	save->DAC[i] = hwp->readDacData(hwp);
 #ifdef DEBUG
 	switch (i % 3) {
@@ -1097,15 +1090,23 @@ vgaHWSaveColormap(ScrnInfoPtr scrninfp, vgaRegPtr save)
 	}
 #endif
     }
-    hwp->writeDacWriteAddr(hwp, 0x00);
-    for (i = 0; i < 3; i++)
+
+    /*
+     * Check if we can read the palette -
+     * use foreground color to prevent flashing.
+     */
+    hwp->writeDacWriteAddr(hwp, 0x01);
+    for (i = 3; i < 6; i++)
 	hwp->writeDacData(hwp, ~save->DAC[i] & DAC_TEST_MASK);
-    hwp->writeDacReadAddr(hwp, 0x00);
-    for (i = 0; i < 3; i++) {
+    hwp->writeDacReadAddr(hwp, 0x01);
+    for (i = 3; i < 6; i++) {
 	if (hwp->readDacData(hwp) != (~save->DAC[i] & DAC_TEST_MASK))
 	    readError = TRUE;
     }
-  
+    hwp->writeDacWriteAddr(hwp, 0x01);
+    for (i = 3; i < 6; i++)
+	hwp->writeDacData(hwp, save->DAC[i]);
+
     if (readError) {
 	/*			 
 	 * save the default lookup table
@@ -1115,7 +1116,7 @@ vgaHWSaveColormap(ScrnInfoPtr scrninfp, vgaRegPtr save)
 	   "Cannot read colourmap from VGA.  Will restore with default\n");
     } else {
 	/* save the colourmap */
-	hwp->writeDacReadAddr(hwp, 0x01);
+	hwp->writeDacReadAddr(hwp, 0x02);
 	for (i = 3; i < 768; i++) {
 	    save->DAC[i] = hwp->readDacData(hwp);
 	    DACDelay(hwp);
@@ -1133,6 +1134,7 @@ vgaHWSaveColormap(ScrnInfoPtr scrninfp, vgaRegPtr save)
 #endif
 	}
     }
+
     hwp->disablePalette(hwp);
     hwp->cmapSaved = TRUE;
 #endif

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/tridenthelper.c,v 1.11 1999/10/13 20:02:30 alanh Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/tridenthelper.c,v 1.12 2000/08/04 16:13:35 eich Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -109,6 +109,59 @@ IsClearTV(ScrnInfoPtr pScrn)
 	pTrident->frequency = PAL;
     else
 	pTrident->frequency = NTSC;
+}
+
+void
+TridentFindClock(ScrnInfoPtr pScrn, int clock)
+{
+    TRIDENTPtr pTrident = TRIDENTPTR(pScrn);
+
+    pTrident->MUX = FALSE;
+#ifdef READOUT
+    pTrident->DontSetClock = FALSE;
+#endif
+    pTrident->currentClock = clock;
+
+    if (pTrident->IsCyber) {
+#ifdef READOUT
+        Bool LCDActive;
+        Bool ShadowModeActive;
+	Bool HStretch;
+	Bool VStretch;
+	
+	OUTB(0x3CE, FPConfig);
+	LCDActive = (INB(0x3CF) & 0x10);
+	OUTB(0x3CE,HorStretch);
+	HStretch = (INB(0x3CF) & 0x01);
+	OUTB(0x3CE,VertStretch);
+	VStretch = (INB(0x3CF) & 0x01);
+	
+	if (!(VStretch || HStretch) && LCDActive) {
+	    CARD8 temp;
+	    temp = INB(0x3C8);
+	    temp = INB(0x3C6);
+	    temp = INB(0x3C6);
+	    temp = INB(0x3C6);
+	    temp = INB(0x3C6);
+	    pTrident->MUX = ((INB(0x3C6) & 0x20) == 0x20);
+	    temp = INB(0x3C8);
+	    pTrident->DontSetClock = TRUE;
+	    xf86DrvMsg(pScrn->scrnIndex,X_INFO,"Keeping Clock for LCD Mode\n");
+	    xf86DrvMsg(pScrn->scrnIndex,X_INFO,"MUX is %s\n",pTrident->MUX?
+		       "on":"off");
+	    return;
+
+	} else
+#endif
+	{
+	    if (pTrident->lcdMode != 0xff)
+	        pTrident->currentClock =  clock = LCD[pTrident->lcdMode].clock;
+	}
+	
+    } 
+    if (clock > pTrident->MUXThreshold) pTrident->MUX = TRUE;
+    else  pTrident->MUX = FALSE;
+
 }
 
 float

@@ -22,7 +22,7 @@
  *
  * Author:  Keith Packard, SuSE, Inc.
  */
-/* $XFree86: xc/programs/Xserver/hw/kdrive/savage/s3draw.h,v 1.4 2000/05/06 22:17:47 keithp Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/kdrive/savage/s3draw.h,v 1.5 2000/08/09 17:52:42 keithp Exp $ */
 
 #ifndef _S3DRAW_H_
 #define _S3DRAW_H_
@@ -413,8 +413,8 @@ void
 s3PolyFillArcSolid (DrawablePtr pDraw, GCPtr pGC, int narcs, xArc *parcs);
 
 void
-s3FillPoly1Rect (DrawablePtr pDrawable, GCPtr pGC, int shape, 
-		 int mode, int count, DDXPointPtr ptsIn);
+s3FillPoly (DrawablePtr pDrawable, GCPtr pGC, int shape, 
+	    int mode, int count, DDXPointPtr ptsIn);
 
 void
 s3PolyGlyphBlt (DrawablePtr pDrawable, 

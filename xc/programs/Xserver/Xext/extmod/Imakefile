@@ -1,4 +1,4 @@
-XCOMM $XFree86: xc/programs/Xserver/Xext/extmod/Imakefile,v 1.17 2000/02/13 06:15:31 dawes Exp $
+XCOMM $XFree86: xc/programs/Xserver/Xext/extmod/Imakefile,v 1.19 2000/08/09 03:06:55 tsi Exp $
 XCOMM This directory is only entered if DoLoadableServer is set
 
 #define IHaveModules
@@ -58,12 +58,6 @@ LinkSourceFile(xvdisp.c,..)
 LinkSourceFile(xvmod.c,..)
 #endif
 
-#if BuildXantiExt
-       XANTISRCS = anti.c
-       XANTIOBJS = anti.o
-LinkSourceFile(anti.c,..)
-#endif
-
 #if BuildEVI
          EVISRCS = EVI.c sampleEVI.c
          EVIOBJS = EVI.o sampleEVI.o
@@ -85,13 +79,13 @@ LinkSourceFile(cup.c,..)
 	      bigreq.c sync.c $(SCRNSAVSRC) xcmisc.c $(VIDMODESRCS) \
 	      $(XF86MISCSRCS) $(XF86DGASRCS) \
 	      $(CUPSRCS) $(DPMSSRCS) $(FONTCACHESRCS)  \
-	      $(EVISRCS) $(XVSRCS) $(XANTISRCS) $(MODINITSRCS)
+	      $(EVISRCS) $(XVSRCS) $(MODINITSRCS)
 
       MOBJS = $(MODINITOBJS) shape.o $(MULTIBUFOBJ) mitmisc.o \
 	      bigreq.o sync.o $(SCRNSAVOBJ) xcmisc.o \
 	      $(VIDMODEOBJS) $(XF86MISCOBJS) $(XF86DGAOBJS) \
               $(CUPOBJS) $(DPMSOBJS) $(FONTCACHEOBJS) \
-	      $(EVIOBJS) $(XVOBJS) $(XANTIOBJS)
+	      $(EVIOBJS) $(XVOBJS)
 
     DEFINES = -DEXTMODULE
 
@@ -109,10 +103,9 @@ LinkSourceFile(xcmisc.c,..)
 ModuleObjectRule()
 
 /*
- * A hack to work around an optimisation problem with the compiler on
- * FreeBSD 4.0-current in late 1999/early 2000.
+ * A hack to work around an optimization problem with gcc 2.95.2
  */
-#if BuildXF86VidModeExt && defined(FreeBSDGccOptBug)
+#if BuildXF86VidModeExt && defined(GccOptBug295)
 SpecialCObjectRule(xf86vmode,NullParameter,-O0)
 #endif
 

@@ -22,7 +22,7 @@ RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF
 CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
 CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 **********************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/neomagic/neo_cursor.c,v 1.4 2000/02/08 13:13:18 eich Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/neomagic/neo_cursor.c,v 1.5 2000/08/04 16:13:32 eich Exp $ */
 
 /*
  * The original Precision Insight driver for
@@ -269,11 +269,11 @@ neoUseHWCursor(ScreenPtr pScr, CursorPtr pCurs)
 {
     NEOACLPtr nAcl = NEOACLPTR(xf86Screens[pScr->myNum]);
     NEOPtr nPtr = NEOPTR(xf86Screens[pScr->myNum]);
-   
+
     if(!nPtr->noLinear) {
        return(nAcl->UseHWCursor);
     }
-   
+
     return (FALSE);
 }
 

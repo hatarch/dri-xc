@@ -9,7 +9,7 @@
  *    Guy DESBIEF
  */
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/cirrus/alp_driver.c,v 1.11 2000/06/21 17:28:05 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/cirrus/alp_driver.c,v 1.12 2000/08/04 16:13:30 eich Exp $ */
 
 /* All drivers should typically include these */
 #include "xf86.h"
@@ -1760,10 +1760,12 @@ AlpCloseScreen(int scrnIndex, ScreenPtr pScreen)
 	vgaHWPtr hwp = VGAHWPTR(pScrn);
 	CirPtr pCir = CIRPTR(pScrn);
 
-	AlpRestore(pScrn);
-	vgaHWLock(hwp);
+	if(pScrn->vtSema) {
+	    AlpRestore(pScrn);
+	    vgaHWLock(hwp);
+	    CirUnmapMem(pCir, pScrn->scrnIndex);
+	}
 
-	CirUnmapMem(pCir, pScrn->scrnIndex);
 	if (pCir->AccelInfoRec)
 		XAADestroyInfoRec(pCir->AccelInfoRec);
 	pCir->AccelInfoRec = NULL;

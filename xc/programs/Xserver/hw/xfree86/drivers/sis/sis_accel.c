@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis_accel.c,v 1.17 2000/06/15 20:50:03 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/sis/sis_accel.c,v 1.18 2000/08/04 16:13:33 eich Exp $ */
 
 #include "xf86.h"
 #include "xf86_OSproc.h"
@@ -260,8 +260,8 @@ SiSSetupForMono8x8PatternFill(ScrnInfoPtr pScrn, int patternx, int patterny,
     int 	isTransparent = ( bg == -1 );
 
     dstpitch = pScrn->displayWidth * pScrn->bitsPerPixel / 8 ;
-    sisSETBGCOLOR(bg);
     sisSETFGCOLOR(fg);
+    sisSETBGCOLOR(bg);
     sisSETROPFG(rop);
     if (!isTransparent) {
     sisSETROPBG(0xcc);  /* copy */

@@ -28,10 +28,10 @@
  *	    Massimiliano Ghilardi, max@Linuz.sns.it, some fixes to the
  *				   clockchip programming code.
  */
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/trident_driver.c,v 1.100 2000/06/21 17:28:16 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/trident/trident_driver.c,v 1.104 2000/08/04 21:07:19 tsi Exp $ */
 
-#include "cfb24_32.h"
-
+#include "xf1bpp.h"
+#include "xf4bpp.h"
 #include "fb.h"
 
 #include "mibank.h"
@@ -286,6 +286,9 @@ static int ClockLimit[] = {
 	135000,
 	170000,
 	170000,
+	170000,
+	230000,
+	230000,
 	230000,
 	230000,
 	230000,
@@ -321,6 +324,9 @@ static int ClockLimit16bpp[] = {
 	135000,
 	170000,
 	170000,
+	170000,
+	230000,
+	230000,
 	230000,
 	230000,
 	230000,
@@ -356,6 +362,9 @@ static int ClockLimit24bpp[] = {
 	70000,
 	85000,
 	85000,
+	85000,
+	115000,
+	115000,
 	115000,
 	115000,
 	115000,
@@ -392,6 +401,10 @@ static int ClockLimit32bpp[] = {
 	85000,
 	85000,
 	115000,
+	85000,
+	115000,
+	115000,
+	115000,
 	115000,
 	115000,
 	115000,
@@ -405,17 +418,27 @@ static int ClockLimit32bpp[] = {
  * These are fixed modelines for all physical display dimensions the
  *  chipsets supports on FPs. Most of them are not tested yet.
  */
+#if 0
 tridentLCD LCD[] = { 
-    { 0,"640x480",25200,0x5f,0x82,0x54,0x80,0xb,0x3e,0xea,0x8c,0xb},
-    { 1,"800x600",40000,0x7f,0x82,0x6b,0x1b,0x72,0xf8,0x58,0x8c,0x72},
-    { 2,"1024x768",65000,0xa3,0x6,0x8f,0xa0,0x24,0xf5,0x0f,0x25,0x96},
-    { 3,"1024x768",65000,0xa3,0x6,0x8f,0xa0,0x24,0xf5,0x0f,0x25,0x96},
-    { 4,"1280x1024",108000,0xa3,0x6,0x8f,0xa0,0x24,0xf5,0x0f,0x25,0x96},
-    { 5,"1024x600",50500 ,0xa3,0x6,0x8f,0xa0,0xb,0x3e,0xea,0x8c,0xb},
+    { 0,"640x480",25200,0x5f,0x82,0x54,0x80,0xb,0x3e,0xea,0x8c,0xb,0x08},
+    { 1,"800x600",40000,0x7f,0x82,0x6b,0x1b,0x72,0xf8,0x58,0x8c,0x72,0x08},
+    { 2,"1024x768",65000,0xa3,0x6,0x8f,0xa0,0x24,0xf5,0x0f,0x25,0x96,0x08},
+    { 3,"1024x768",65000,0xa3,0x6,0x8f,0xa0,0x24,0xf5,0x0f,0x25,0x96,0x08},
+    { 4,"1280x1024",108000,0xa3,0x6,0x8f,0xa0,0x24,0xf5,0x0f,0x25,0x96,0x08},
+    { 5,"1024x600",50500 ,0xa3,0x6,0x8f,0xa0,0xb,0x3e,0xea,0x8c,0xb,0x08},
     { 0xff,"", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }
 };
+#else
+tridentLCD LCD[] = { 
+    { 1,"640x480",25200,0x5f,0x82,0x54,0x80,0xb,0x3e,0xea,0x8c,0xb,0x08},
+    { 3,"800x600",40000,0x7f,0x82,0x6b,0x1b,0x72,0xf8,0x58,0x8c,0x72,0x08},
+    { 2,"1024x768",65000,0xa3,0x6,0x8f,0xa0,0x24,0xf5,0x0f,0x24,0x96,0x08},
+    { 0,"1280x1024",108000,0xce,0x81,0xa6,0x9a,0x27,0x50,0x00,0x03,0x26,0xa8},
+    { 0xff,"", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }
+};
+#endif
 
-    static const char *xaaSymbols[] = {
+static const char *xaaSymbols[] = {
     "XAADestroyInfoRec",
     "XAACreateInfoRec",
     "XAAHelpPatternROP",
@@ -445,7 +468,8 @@ static const char *vgahwSymbols[] = {
 
 static const char *fbSymbols[] = {
     "fbScreenInit",
-    "cfb24_32ScreenInit",
+    "xf1bppScreenInit",
+    "xf4bppScreenInit",
     NULL
 };
 
@@ -1731,10 +1755,20 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 	unsigned char tmp;
 	
 	pTrident->lcdMode = 0xff;
+#if 0
 	OUTB(0x3CE,0x41);
+#else
+	OUTB(0x3CE,0x52);
+#endif
 	tmp = INB(0x3CF);
 	for (i = 0; LCD[i].mode != 0xff; i++) {
-	    if (LCD[i].mode == (tmp & 0x7)) {
+	    if (LCD[i].mode == (
+#if 0
+		tmp & 0x7
+#else
+		(tmp >> 4) & 3
+#endif
+		)) {
 		pTrident->lcdMode = i;
 		xf86DrvMsg(pScrn->scrnIndex, X_PROBED,"%s Panel %s found\n",
 			   (tmp & 0x8) ? "DSTN" : "TFT", LCD[i].display);
@@ -1896,7 +1930,15 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
     /* Load bpp-specific modules */
     switch (pScrn->bitsPerPixel) {
     case 1:
+	pTrident->EngineOperation |= 0x00;
+	mod = "xf1bpp";
+	Sym = "xf1bppScreenInit";
+	break;
     case 4:
+	pTrident->EngineOperation |= 0x00;
+	mod = "xf4bpp";
+	Sym = "xf4bppScreenInit";
+	break;
     case 8:
 	pTrident->EngineOperation |= 0x00;
 	mod = "fb";
@@ -1909,13 +1951,8 @@ TRIDENTPreInit(ScrnInfoPtr pScrn, int flags)
 	break;
     case 24:
 	pTrident->EngineOperation |= 0x03;
-	if (pix24bpp == 24) {
-	    mod = "fb";
-	    Sym = "fbScreenInit";
-	} else {
-	    mod = "xf24_32bpp";
-	    Sym = "cfb24_32ScreenInit";
-	}
+	mod = "fb";
+	Sym = "fbScreenInit";
 	break;
     case 32:
 	pTrident->EngineOperation |= 0x02;
@@ -2123,9 +2160,11 @@ TRIDENTModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
     vgaRegPtr vgaReg;
     TRIDENTPtr pTrident = TRIDENTPTR(pScrn);
     TRIDENTRegPtr tridentReg;
+    int clock;
 
-    if (mode->Clock > pTrident->MUXThreshold) pTrident->MUX = TRUE;
-    else				      pTrident->MUX = FALSE;
+    TridentFindClock(pScrn,mode->Clock);
+
+    clock = pTrident->currentClock;
 
     switch (pTrident->Chipset) {
 	case TGUI9660:
@@ -2199,6 +2238,18 @@ TRIDENTModeInit(ScrnInfoPtr pScrn, DisplayModePtr mode)
 
     return TRUE;
 }
+
+#if 0
+Bool
+TridentCyberBIOSModeInit(ScrnInfoPtr pScrn)
+{
+    int mode = TridentFindMode(pScrn->currentMode->HDisplay,
+			pScrn->currentMode->VDisplay,
+			pScrn->depth);
+    TridentUnstretch();
+    
+}
+#endif
 
 /*
  * Restore the initial (text) mode.
@@ -2337,23 +2388,22 @@ TRIDENTScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv)
 
     switch (pScrn->bitsPerPixel) {
     case 1:
+	ret = xf1bppScreenInit(pScreen, FBStart, pScrn->virtualX,
+			pScrn->virtualY, pScrn->xDpi, pScrn->yDpi, 
+			pScrn->displayWidth);
+	break;
     case 4:
+	ret = xf4bppScreenInit(pScreen, FBStart, pScrn->virtualX,
+			pScrn->virtualY, pScrn->xDpi, pScrn->yDpi, 
+			pScrn->displayWidth);
+	break;
     case 8:
     case 16:
+    case 24:
     case 32:
 	ret = fbScreenInit(pScreen, FBStart, pScrn->virtualX,
 			pScrn->virtualY, pScrn->xDpi, pScrn->yDpi, 
 			pScrn->displayWidth, pScrn->bitsPerPixel);
-	break;
-    case 24:
-	if (pix24bpp == 24)
-	    ret = fbScreenInit(pScreen, FBStart, pScrn->virtualX,
-			pScrn->virtualY, pScrn->xDpi, pScrn->yDpi, 
-			pScrn->displayWidth, pScrn->bitsPerPixel);
-	else
-	    ret = cfb24_32ScreenInit(pScreen, FBStart, pScrn->virtualX,
-			pScrn->virtualY, pScrn->xDpi, pScrn->yDpi, 
-			pScrn->displayWidth);
 	break;
     default:
 	xf86DrvMsg(scrnIndex, X_ERROR,

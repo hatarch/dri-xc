@@ -4,7 +4,7 @@
   Stub for Alpha Linux
 *******************************************************************************/
 
-/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/misc/IODelay.c,v 1.2 1998/07/25 16:56:49 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/os-support/misc/IODelay.c,v 1.3 2000/08/04 16:13:41 eich Exp $ */
  
 #include "X.h"
 #include "xf86.h"
@@ -19,5 +19,6 @@
 void
 xf86IODelay()
 {
-	usleep(1);
+	xf86UDelay(1);
 }
+

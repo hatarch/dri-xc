@@ -22,16 +22,23 @@
  *
  * Author:  Keith Packard, SuSE, Inc.
  */
-/* $XFree86: xc/programs/Xserver/hw/kdrive/sis530/sisstub.c,v 1.3 2000/02/23 20:30:09 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/kdrive/sis530/sisstub.c,v 1.4 2000/08/09 17:52:44 keithp Exp $ */
 
 #include "sis.h"
+
+static const int   sisCards[] = { 0x6306, 0x0200 };
+
+#define numSisCards (sizeof (sisCards) / sizeof (sisCards[0]))
 
 void
 InitCard (char *name)
 {
     KdCardAttr	attr;
-    if (LinuxFindPci (0x1039, 0x6306, 0, &attr))
-	KdCardInfoAdd (&sisFuncs, &attr, 0);
+    int		i;
+
+    for (i = 0; i < numSisCards; i++)
+	if (LinuxFindPci (0x1039, sisCards[i], 0, &attr))
+	    KdCardInfoAdd (&sisFuncs, &attr, (void *) sisCards[i]);
 }
 
 void

@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atiident.h,v 1.6 2000/02/18 12:19:23 tsi Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/ati/atiident.h,v 1.7 2000/08/04 21:07:14 tsi Exp $ */
 /*
  * Copyright 1997 through 2000 by Marc Aurele La France (TSI @ UQV), tsi@ualberta.ca
  *
@@ -29,14 +29,21 @@
 typedef enum
 {
     ATI_CHIPSET_ATI,
+
+#ifndef AVOID_CPIO
+
     ATI_CHIPSET_ATIVGA,
     ATI_CHIPSET_IBMVGA,
     ATI_CHIPSET_IBM8514,
     ATI_CHIPSET_VGAWONDER,
     ATI_CHIPSET_MACH8,
     ATI_CHIPSET_MACH32,
+
+#endif /* AVOID_CPIO */
+
     ATI_CHIPSET_MACH64,
     ATI_CHIPSET_RAGE128,
+    ATI_CHIPSET_RADEON,
     ATI_CHIPSET_MAX             /* Must be last */
 } ATIChipsetType;
 

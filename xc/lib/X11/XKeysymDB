@@ -11,7 +11,7 @@
 ! suitability of this software for any purpose.  It is provided "as is"
 ! without express or implied warranty.
 !
-! $XFree86: xc/lib/X11/XKeysymDB,v 3.4 2000/02/10 15:48:28 dawes Exp $
+! $XFree86: xc/lib/X11/XKeysymDB,v 3.5 2000/07/07 00:45:00 dawes Exp $
 
 hpmute_acute		:100000A8
 hpmute_grave		:100000A9
@@ -197,6 +197,7 @@ XeroxPointerButton3	:10070003
 XeroxPointerButton4	:10070004
 XeroxPointerButton5	:10070005
 
+! The definitions here should match <X11/XF86keysym.h>
 XF86ModeLock		:1008FF01
 XF86Standby		:1008FF10
 XF86AudioLowerVolume	:1008FF11
@@ -210,6 +211,29 @@ XF86HomePage		:1008FF18
 XF86Mail		:1008FF19
 XF86Start		:1008FF1A
 XF86Search		:1008FF1B
+XF86AudioRecord		:1008FF1C
+XF86Calculator		:1008FF1D
+XF86Memo		:1008FF1E
+XF86ToDoList		:1008FF1F
+XF86Calendar		:1008FF20
+XF86PowerDown		:1008FF21
+XF86ContrastAdjust	:1008FF22
+XF86RockerUp		:1008FF23
+XF86RockerDown		:1008FF24
+XF86RockerEnter		:1008FF25
+XF86Back		:1008FF26
+XF86Forward		:1008FF27
+XF86Stop		:1008FF28
+XF86Refresh		:1008FF29
+! 1008FF2A - 1008FF2F are yet to be assigned
+XF86Favorites		:1008FF30
+XF86AudioPause		:1008FF31
+XF86AudioMedia		:1008FF32
+XF86MyComputer		:1008FF33
+XF86VendorHome		:1008FF34
+XF86LightBulb		:1008FF35
+XF86Shop		:1008FF36
+
 
 usldead_acute		:100000A8
 usldead_grave		:100000A9
