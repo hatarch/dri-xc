@@ -99,10 +99,19 @@ do {									\
 	DMX_WRAP(ops, &dmxGCOps, pGCPriv, (_pGC));			\
 } while (0)
 
+#define DMX_WINDOW_X1(_pWin)						\
+    ((_pWin)->drawable.x - wBorderWidth(_pWin))
+#define DMX_WINDOW_Y1(_pWin)						\
+    ((_pWin)->drawable.y - wBorderWidth(_pWin))
+#define DMX_WINDOW_X2(_pWin)						\
+    ((_pWin)->drawable.x + wBorderWidth(_pWin) + (_pWin)->drawable.width) 
+#define DMX_WINDOW_Y2(_pWin)						\
+    ((_pWin)->drawable.y + wBorderWidth(_pWin) + (_pWin)->drawable.height) 
+
 #define DMX_WINDOW_OFFSCREEN(_pWin)					\
-    ((_pWin)->drawable.x > (_pWin)->drawable.pScreen->width  ||		\
-     (_pWin)->drawable.y > (_pWin)->drawable.pScreen->height ||		\
-     (_pWin)->drawable.x + (_pWin)->drawable.width  < 0      ||		\
-     (_pWin)->drawable.y + (_pWin)->drawable.height < 0)
+    (DMX_WINDOW_X1(_pWin) >= (_pWin)->drawable.pScreen->width  ||	\
+     DMX_WINDOW_Y1(_pWin) >= (_pWin)->drawable.pScreen->height ||	\
+     DMX_WINDOW_X2(_pWin) <= 0                                 ||	\
+     DMX_WINDOW_Y2(_pWin) <= 0)
 
 #endif /* DMXWINDOW_H */

@@ -136,6 +136,13 @@ static Window dmxCreateNonRootWindow(WindowPtr pWindow)
 
     /* Create window on back-end server */
     parent = pParentPriv->window;
+
+    /* The parent should always exist, since lazily creating a child of
+       a parent window that has not been created yet implies that either
+       the child is on-screen and the parent is off-screen, or the
+       parent is on-screen but has not been mapped and the child is in
+       the process of being mapped.  I don't believe either of these can
+       happen. */
     if (!parent)
 	ErrorF("dmxCreateNonRootWindow: parent == NULL!!!\n");
 
@@ -741,8 +748,12 @@ void dmxReparentWindow(WindowPtr pWindow, WindowPtr pPriorParent)
 #endif
 
     if (pWinPriv->window) {
-	if (!pParentPriv->window)
-	    ErrorF("dmxReparentWindow: parent == NULL!!!\n");
+	if (!pParentPriv->window) {
+	    pParentPriv->window = dmxCreateNonRootWindow(pWindow->parent);
+	    if (pParentPriv->restacked) dmxDoRestackWindow(pWindow->parent);
+	    if (pParentPriv->mapped) XMapWindow(dmxScreen->display,
+						pWinPriv->window);
+	}
 
 	/* Handle reparenting on back-end server */
 	XReparentWindow(dmxScreen->display, pWinPriv->window,
