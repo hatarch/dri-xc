@@ -67,7 +67,7 @@ static struct dynfn *makeSSENormal3fv( GLcontext *ctx, const int *key )
 
    dfn->code = ALIGN_MALLOC( sizeof(temp), 16 );
    memcpy (dfn->code, temp, sizeof(temp));
-   FIXUP(dfn->code, 5, 0x0, (int)vb.normalptr); 
+   FIXUP(dfn->code, 5, 0x0, (int)rmesa->vb.normalptr); 
    return dfn;
 }
 
