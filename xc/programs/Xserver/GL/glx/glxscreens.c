@@ -246,9 +246,14 @@ void __glXScreenInit(GLint numscreens)
 	    if ((*__glXScreens[j]->screenProbe)(i)) {
 		__glXActiveScreens[i] = *__glXScreens[j];
 
+#if 0
+                /* we don't use this since matchVisuals doesn't allow alpha */
 		__glXActiveScreens[i].numUsableVisuals =
 		    matchVisuals(__glXActiveScreens[i].pGlxVisual,
 			         __glXActiveScreens[i].numVisuals, i); 
+#else
+		__glXActiveScreens[i].numUsableVisuals = __glXActiveScreens[i].numVisuals;
+#endif
 		__glXActiveScreens[i].GLXvendor = __glXStrdup(GLXServerVendorName);
 		__glXActiveScreens[i].GLXversion = __glXStrdup(GLXServerVersion);
 		__glXActiveScreens[i].GLXextensions = __glXStrdup(GLXServerExtensions);

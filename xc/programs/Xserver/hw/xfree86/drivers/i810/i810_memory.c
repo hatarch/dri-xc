@@ -46,7 +46,9 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "i810.h"
 #include "i810_reg.h"
 
+#ifdef linux
 #include <linux/agpgart.h>
+#endif
 
 int I810AllocLow( I810MemRange *result, I810MemRange *pool, int size )
 {
@@ -83,6 +85,7 @@ extern int xf86errno;
 
 int I810AllocateGARTMemory( ScrnInfoPtr pScrn ) 
 {
+#ifdef linux
    struct _agp_info agpinf;
    struct _agp_bind bind;
    struct _agp_allocate alloc;
@@ -220,18 +223,23 @@ int I810AllocateGARTMemory( ScrnInfoPtr pScrn )
 
 
    return TRUE;
+#else
+   return FALSE;
+#endif
 }
 
 
 
 void I810FreeGARTMemory( ScrnInfoPtr pScrn ) 
 {
+#ifdef linux
    I810Ptr pI810 = I810PTR(pScrn);
 
    if (pI810->gartfd != -1) {
       xf86close( pI810->gartfd );
       pI810->gartfd = -1;
    }
+#endif
 }
 
 

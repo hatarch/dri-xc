@@ -24,6 +24,7 @@
 
 #include "mga_bios.h"
 #include "mga_reg.h"
+#include "mga_macros.h"
 #include "mga.h"
 
 #include "xf86DDC.h"
@@ -594,6 +595,8 @@ MGAGRestore(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, MGARegPtr mgaReg,
 	int i;
 	MGAPtr pMga = MGAPTR(pScrn);
 
+	CHECK_DMA_QUIESCENT( pMga, pScrn );
+
 	/*
 	 * Code is needed to get things back to bank zero.
 	 */
@@ -671,6 +674,8 @@ MGAGSave(ScrnInfoPtr pScrn, vgaRegPtr vgaReg, MGARegPtr mgaReg,
 	int i;
 	MGAPtr pMga = MGAPTR(pScrn);
 	
+	CHECK_DMA_QUIESCENT( pMga, pScrn );
+
 	/* Allocate the DacRegs space if not done already */
 	if (mgaReg->DacRegs == NULL) {
 		mgaReg->DacRegs = xnfcalloc(DACREGSIZE, 1);
@@ -763,6 +768,9 @@ MGAGSetCursorPosition(ScrnInfoPtr pScrn, int x, int y)
     MGAPtr pMga = MGAPTR(pScrn);
     x += 64;
     y += 64;
+
+    /* This doesn't require DMA quiescence (what about flush?)
+     */
 
     /* cursor update must never occurs during a retrace period (pp 4-160) */
     while( INREG( MGAREG_Status ) & 0x08 );
