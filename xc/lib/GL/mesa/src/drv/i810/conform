@@ -1,0 +1,76 @@
+i810 Conformance results
+Date: 20 March 2001
+Tester:  Brian Paul
+
+conform -d 40 -v 2 -direct
+
+-p 0
+
+    Line Rasterization test (Test number #34) failed.
+	- i810 draws lines too wide
+    Anti-aliased Line test (Test number #36) failed.
+    Horizontal and Vertical Line test (Test number #37) failed.
+	- this passes with some tweaking, not committed yet
+    Triangle Tile test (Test number #39) failed.
+	- minor i810 glitch?
+    Anti-aliased Triangles test (Test number #41) failed.
+	- minor i810 glitch?
+    Fog Exponential test (Test number #66) failed.
+	- color differenc seems minor:
+        Observed RGB = (0, 0.52381, 0, 1), GREEN differs too much from
+        expected, 0.492063. Fog density = 0.709148, z = -1, fog model =
+        GL_EXP, fog RGBA = (0, 1, 0, 1), color RGBA = (0, 0, 0, 1).
+    Fog Linear test (Test number #67) failed.
+	- color differenc seems minor:
+        Observed RGB = (0, 0.52381, 0) differs too much from expected RGB =
+        (0, 0.492063, 0). Fog start = 1, fog end = 0, z = -0.492063, fog RGBA
+        = (0, 1, 0, 1), color RGBA = (0, 0, 0, 1).
+    Texture Border test (Test number #69) failed.
+    Mipmaps Selection test (Test number #70) failed.
+	- i810 does mipmap dithering, not trilinear blending
+    Mipmaps Interpolation test (Test number #71) failed.
+	- i810 does mipmap dithering, not trilinear blending
+    Evaluator Color test (Test number #74) failed.
+	- this fails w/ a small color error:
+        Evaluator GL_MAP2_COLOR_4. The color of the pixel (3, 0) is different
+        from the expected color. For u = 0.005 v = 0.035 the expected color
+        is RGBA = (0.93245, 0.107812, 0.0722122, 1). The color observed was
+        (0.967742, 0.111111, 0.0645161, 1).
+    Texture LOD test (Test number #77) failed.
+	- driver doesn't implement min/max lod levels yet
+
+-p 1
+
+    No failures.
+
+-p 2
+
+    Anti-aliased Point test (Test number #33) failed.
+    Line Rasterization test (Test number #34) failed.
+    Anti-aliased Line test (Test number #36) failed.
+    Horizontal and Vertical Line test (Test number #37) failed.
+    Texture Border test (Test number #69) failed.
+    Mipmaps Selection test (Test number #70) failed.
+    Mipmaps Interpolation test (Test number #71) failed.
+    Evaluator Color test (Test number #74) failed.
+    Texture LOD test (Test number #77) failed.
+
+-p 3
+
+    Texture Border test (Test number #69) failed.
+    Mipmaps Selection test (Test number #70) failed.
+    Mipmaps Interpolation test (Test number #71) failed.
+    Evaluator Color test (Test number #74) failed.
+    Texture LOD test (Test number #77) failed.
+
+-p 4
+
+    Line Rasterization test (Test number #34) failed.
+    Anti-aliased Line test (Test number #36) failed.
+    Horizontal and Vertical Line test (Test number #37) failed.
+    Texture Border test (Test number #69) failed.
+    Mipmaps Selection test (Test number #70) failed.
+    Mipmaps Interpolation test (Test number #71) failed.
+    Evaluator Color test (Test number #74) failed.
+    Texture LOD test (Test number #77) failed.
+
