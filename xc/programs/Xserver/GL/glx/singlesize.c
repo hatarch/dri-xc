@@ -905,6 +905,8 @@ GLint __glGet_size(GLenum sq)
       case GL_MAX_CONVOLUTION_HEIGHT:
 	return 1;
       case GL_TEXTURE_CUBE_MAP_ARB:
+      case GL_TEXTURE_BINDING_CUBE_MAP_ARB:
+      case GL_MAX_CUBE_MAP_TEXTURE_SIZE_ARB:
 	return 1;
       default:
 	return -1;
