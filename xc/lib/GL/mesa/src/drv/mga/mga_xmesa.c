@@ -86,7 +86,8 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
 
    /* Allocate the private area */
    mgaScreen = (mgaScreenPrivate *)Xmalloc(sizeof(mgaScreenPrivate));
-   if (!mgaScreen) return GL_FALSE;
+   if (!mgaScreen)
+      return GL_FALSE;
 
    mgaScreen->sPriv = sPriv;
    sPriv->private = (void *)mgaScreen;
@@ -96,8 +97,12 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    */
 
    if (serverInfo->chipset != MGA_CARD_TYPE_G200 &&
-       serverInfo->chipset != MGA_CARD_TYPE_G400)
-	   return GL_FALSE;
+       serverInfo->chipset != MGA_CARD_TYPE_G400) {
+      XFree(mgaScreen);
+      sPriv->private = NULL;
+      return GL_FALSE;
+   }
+
    
    mgaScreen->chipset = serverInfo->chipset;
    mgaScreen->width = serverInfo->width;
@@ -121,6 +126,7 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
 	      (drmAddress *)&mgaScreen->agp_tex.map) != 0) 
    {
       Xfree(mgaScreen);
+      sPriv->private = NULL;
       return GL_FALSE;
    }
 
@@ -159,6 +165,13 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
 
    mgaScreen->Attrib = MGA_PF_565;
    mgaScreen->bufs = drmMapBufs(sPriv->fd);
+   printf("fd = %d  mgaScreen->bufs = %p\n", sPriv->fd, mgaScreen->bufs);
+   if (!mgaScreen->bufs) {
+      drmUnmap(mgaScreen->agp_tex.map, mgaScreen->agp_tex.size);
+      XFree(mgaScreen);
+      sPriv->private = NULL;
+      return GL_FALSE;
+   }
 
    /* Other mgaglx stuff, too??
     */
@@ -171,11 +184,15 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    return GL_TRUE;
 }
 
+
 /* Accessed by dlsym from dri_mesa_init.c
  */
 void XMesaResetDriver(__DRIscreenPrivate *sPriv)
 {
-   Xfree(sPriv->private);
+   mgaScreenPrivate *mgaScreen = (mgaScreenPrivate *) sPriv->private;
+   drmUnmap(mgaScreen->agp_tex.map, mgaScreen->agp_tex.size);
+   Xfree(mgaScreen);
+   sPriv->private = NULL;
 }
 
 
