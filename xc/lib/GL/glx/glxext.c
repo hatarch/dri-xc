@@ -416,7 +416,8 @@ __GLXdisplayPrivate *__glXInitialize(Display* dpy)
     **Initialize the indirect GLX dispatch table.  It'll never change and
     ** can be used by all indirect contexts.
     */
-    IndirectAPI = __glXNewIndirectAPI();
+    if (!IndirectAPI)
+       IndirectAPI = __glXNewIndirectAPI();
 #endif
 
     /* The one and only long long lock */
