@@ -219,8 +219,12 @@ static void r200SetTexImages( r200ContextPtr rmesa,
       if ( width < blitPitch / 2 ) {
 	 width = blitPitch / 2;
       }
+      
+      if (target == GL_TEXTURE_RECTANGLE_NV) 
+	 size = ((width*baseImage->TexFormat->TexelBytes+63)&~63) * height;
+      else
+	 size = width * height * baseImage->TexFormat->TexelBytes;
 
-      size = width * height * baseImage->TexFormat->TexelBytes;
       totalSize += size;
 
       if (target != GL_TEXTURE_RECTANGLE_NV) {
@@ -1398,7 +1402,6 @@ static GLboolean update_tex_common( GLcontext *ctx, int unit )
 
 static GLboolean r200UpdateTextureUnit( GLcontext *ctx, int unit )
 {
-   r200ContextPtr rmesa = R200_CONTEXT(ctx);
    struct gl_texture_unit *texUnit = &ctx->Texture.Unit[unit];
 
    if ( texUnit->_ReallyEnabled & (TEXTURE0_RECT) ) {
