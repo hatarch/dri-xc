@@ -129,7 +129,6 @@ struct i810_context_t {
    i810TextureObjectPtr CurrentTexObj[2];
    struct i810_texture_object_t TexObjList;
    struct i810_texture_object_t SwappedOut; 
-   int TextureMode;
    memHeap_t *texHeap;
 
    /* Bit flag to keep track of fallbacks.

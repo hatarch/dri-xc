@@ -123,7 +123,6 @@ static void dma_render_line_strip( GLcontext *ctx,
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
 
-/*     if ((count - start) * imesa->vertsize < I810_DMA_BUF_SZ-8) */
    int dmasz = (I810_DMA_BUF_SZ-8) / (imesa->vertsize * 4);
    int currentsz = (((int)imesa->vertex_high - (int)imesa->vertex_low - 8) / 
 		    (imesa->vertsize * 4));
@@ -365,13 +364,15 @@ static GLboolean i810_run_render( GLcontext *ctx,
    struct vertex_buffer *VB = &tnl->vb; 
    GLuint i, length, flags = 0;
 
+   ctx->Driver.RenderStart( ctx );
+
    /* Don't handle clipping yet.
     * No reason to do this for elts.
     */
-   if (VB->ClipOrMask || imesa->renderindex != 0 || VB->Elts) 
+   if (VB->ClipOrMask || imesa->renderindex != 0 || VB->Elts) {
+      ctx->Driver.RenderFinish( ctx );
       return GL_TRUE;
-
-   ctx->Driver.RenderStart( ctx );
+   }
    
    if (ctx->Driver.BuildProjectedVertices == i810ValidateBuildProjVerts) 
       i810ValidateBuildProjVerts( ctx, 0, 0, 0 );

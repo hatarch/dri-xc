@@ -134,7 +134,9 @@ static const struct gl_pipeline_stage *i810_pipeline[] = {
    &_tnl_texgen_stage, 
    &_tnl_texture_transform_stage, 
 				/* REMOVE: point attenuation stage */
+#if 1
    &_i810_render_stage,		/* ADD: unclipped rastersetup-to-dma */
+#endif
    &_tnl_render_stage,		
    0,
 };
@@ -156,12 +158,10 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
       firsttime = 0;
    }
 
-
    imesa = (i810ContextPtr)Xcalloc(sizeof(i810Context), 1);
    if (!imesa) {
       return GL_FALSE;
    }
-
 
    /* Set the maximum texture size small enough that we can guarentee
     * that both texture units can bind a maximal texture and have them
@@ -232,7 +232,6 @@ GLboolean XMesaCreateContext( Display *dpy, GLvisual *mesaVis,
    make_empty_list(&imesa->TexObjList);
    make_empty_list(&imesa->SwappedOut);
    
-   imesa->TextureMode = ctx->Texture.Unit[0].EnvMode;
    imesa->CurrentTexObj[0] = 0;
    imesa->CurrentTexObj[1] = 0;
 
@@ -314,6 +313,7 @@ static void i810XMesaWindowMoved( i810ContextPtr imesa )
    default:
       break;
    }
+
 }
 
 

@@ -280,6 +280,7 @@ static void emit_prim( i810ContextPtr imesa )
    imesa->prim[prim].finish = imesa->vertex_low;   
    imesa->prim[prim].dirty = dirty;
 
+/*     fprintf(stderr, "emit prim %d\n", prim); */
 
    /* Copy some extra state, but don't necessarily emit it.
     */
@@ -415,11 +416,14 @@ void i810FlushPrimsLocked( i810ContextPtr imesa )
 
    vertex.idx = buffer->idx;
    vertex.discard = 0;
-   vertex.copy_size = 0;
 
    if (imesa->i810Screen->use_copy_buf) {
       vertex.copy_size = imesa->vertex_low;
       vertex.copy_address = buffer->address;
+   }
+   else {
+      vertex.copy_size = 0;
+      vertex.copy_address = 0;
    }
 
    if (!nbox) {
@@ -445,7 +449,7 @@ void i810FlushPrimsLocked( i810ContextPtr imesa )
       else
 	 sarea->nbox = nbox;
 
-      vertex.discard = 1;
+      vertex.discard = 1;	/* always have to discard because of mmap */
       ioctl(imesa->driFd, DRM_IOCTL_I810_VERTEX, &vertex);
       age_imesa(imesa, sarea->last_enqueue);
    }  
@@ -491,7 +495,7 @@ void i810FlushPrimsLocked( i810ContextPtr imesa )
 	 /* Finished with the buffer?
 	  */
 	 if (nr == nbox) 
-	    vertex.discard = 1;
+	    vertex.discard = 1;	/* always have to discard */
 
 	 ioctl(imesa->driFd, DRM_IOCTL_I810_VERTEX, &vertex);
 	 age_imesa(imesa, sarea->last_enqueue);
@@ -518,8 +522,12 @@ void i810FlushPrimsGetBuffer( i810ContextPtr imesa )
 
    LOCK_HARDWARE(imesa);
 
-   if (imesa->vertex_buffer)
+   if (imesa->vertex_buffer) {
       i810FlushPrimsLocked( imesa );      
+
+      if (imesa->vertex_buffer)
+	 fprintf(stderr, "Didn't get rid of it\n");
+   }
 
    imesa->vertex_buffer = i810_get_buffer_ioctl( imesa );
    imesa->vertex_high = imesa->vertex_buffer->total;
@@ -555,10 +563,10 @@ void i810EmitPrim( i810ContextPtr imesa )
    }
    else {
       if (imesa->vertex_low & 0x4) {
-	 (void) i810AllocDwordsInline( imesa, 1 );  /* alignment */
+	 (void) i810AllocDmaLow( imesa, 4 );  /* alignment */
 	 imesa->vertex_last_prim = imesa->vertex_low;
       }
-      (void) i810AllocDwordsInline( imesa, 1 );	    /* header */
+      (void) i810AllocDmaLow( imesa, 4 );	    /* header */
       imesa->vertex_last_prim = imesa->vertex_low;
    }
 }

@@ -377,6 +377,8 @@ void i810UploadTexImages( i810ContextPtr imesa, i810TextureObjectPtr t )
    int i;
    int ofs;
 
+   LOCK_HARDWARE( imesa );
+
    /* Do we need to eject LRU texture objects?
     */
    if (!t->MemBlock) {
@@ -423,4 +425,6 @@ void i810UploadTexImages( i810ContextPtr imesa, i810TextureObjectPtr t )
 	 i810UploadTexLevel( t, i );
    
    t->dirty_images = 0;
+
+   UNLOCK_HARDWARE( imesa );
 }

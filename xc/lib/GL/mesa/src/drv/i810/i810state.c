@@ -217,12 +217,15 @@ static void i810PolygonStipple( GLcontext *ctx, const GLubyte *mask )
 
 
 static void i810Scissor( GLcontext *ctx, GLint x, GLint y, 
-			   GLsizei w, GLsizei h )
+			 GLsizei w, GLsizei h )
 { 
    i810ContextPtr imesa = I810_CONTEXT(ctx);
 
-   I810_FIREVERTICES(imesa);	/* don't pipeline cliprect changes */
-   imesa->upload_cliprects = 1;
+   if (ctx->Scissor.Enabled) {
+      I810_FIREVERTICES(imesa);	/* don't pipeline cliprect changes */
+      imesa->upload_cliprects = 1;
+   }
+
    imesa->scissor_rect.x1 = x;
    imesa->scissor_rect.y1 = imesa->driDrawable->h - (y+h);
    imesa->scissor_rect.x2 = x + w - 1;
@@ -660,14 +663,14 @@ void i810EmitDrawingRectangle( i810ContextPtr imesa )
    int y0 = imesa->drawY;
    int x1 = x0 + dPriv->w;
    int y1 = y0 + dPriv->h;
-   GLuint dr2, dr3;
+   GLuint dr2, dr3, dr4;
 
 
    /* Coordinate origin of the window - may be offscreen.
     */
-   imesa->BufferSetup[I810_DESTREG_DR4] = ((y0<<16) | 
-					   (((unsigned)x0)&0xFFFF));
-  
+   dr4 = imesa->BufferSetup[I810_DESTREG_DR4] = ((y0<<16) | 
+						 (((unsigned)x0)&0xFFFF));
+
    /* Clip to screen.
     */
    if (x0 < 0) x0 = 0;
@@ -681,6 +684,7 @@ void i810EmitDrawingRectangle( i810ContextPtr imesa )
    dr2 = imesa->BufferSetup[I810_DESTREG_DR2] = ((y0<<16) | x0);
    dr3 = imesa->BufferSetup[I810_DESTREG_DR3] = (((y1+1)<<16) | (x1+1));
 
+  
    /* Constant over all GL states.
     */
    if (imesa->primnr) {
@@ -688,6 +692,7 @@ void i810EmitDrawingRectangle( i810ContextPtr imesa )
       for (i = 0 ; i < imesa->statenr ; i++) {
 	 imesa->state[i].BufferSetup[I810_DESTREG_DR2] = dr2;
 	 imesa->state[i].BufferSetup[I810_DESTREG_DR3] = dr3;
+	 imesa->state[i].BufferSetup[I810_DESTREG_DR4] = dr4;
       }
    } else {
       imesa->dirty |= I810_UPLOAD_BUFFERS;
@@ -702,7 +707,7 @@ static void i810CalcViewport( GLcontext *ctx )
    const GLfloat *v = ctx->Viewport._WindowMap.m;
    GLfloat *m = imesa->ViewportMatrix.m;
 
-   /* See also i810_translate_vertex
+   /* See also i810_translate_vertex.
     */
    m[MAT_SX] =   v[MAT_SX];
    m[MAT_TX] =   v[MAT_TX] - .5;

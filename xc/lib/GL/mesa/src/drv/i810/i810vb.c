@@ -163,6 +163,7 @@ static void copy_pv_rgba3( GLcontext *ctx, GLuint edst, GLuint esrc )
 #define TAG(x) x##_wgfspt0
 #include "i810vbtmp.h"
 
+#if 0
 #define IND (I810_WIN_BIT|I810_TEX0_BIT)
 #define TAG(x) x##_wt0
 #include "i810vbtmp.h"
@@ -170,7 +171,7 @@ static void copy_pv_rgba3( GLcontext *ctx, GLuint edst, GLuint esrc )
 #define IND (I810_WIN_BIT|I810_TEX0_BIT|I810_TEX1_BIT)
 #define TAG(x) x##_wt0t1
 #include "i810vbtmp.h"
-
+#endif
 
 #if 1
 #define IND (I810_TEX0_BIT)
@@ -261,8 +262,10 @@ static void init_setup_tab( void )
    init_wgfst0();
    init_wgfst0t1();
    init_wgfspt0();
-   init_wt0();			/* 6 dword single-tex */
-   init_wt0t1();			/* 8 dword multi-tex */
+#if 0
+   init_wt0();		     	/* 6 dword single-tex */
+   init_wt0t1();		/* 8 dword multi-tex */
+#endif
 #if 1
    init_t0();
    init_t0t1();
@@ -419,9 +422,9 @@ void i810_emit_contiguous_verts( GLcontext *ctx,
 				 GLuint count )
 {
    i810ContextPtr imesa = I810_CONTEXT(ctx);
-   GLuint vertsize = imesa->vertsize;
-   GLuint *dest = i810AllocDwordsInline( imesa, (count-start) * vertsize);
-   setup_tab[imesa->setupindex].emit( ctx, start, count, dest, vertsize * 4);
+   GLuint vertsize = imesa->vertsize * 4;
+   GLuint *dest = i810AllocDmaLow( imesa, (count-start) * vertsize);
+   setup_tab[imesa->setupindex].emit( ctx, start, count, dest, vertsize );
 }
 				   
 

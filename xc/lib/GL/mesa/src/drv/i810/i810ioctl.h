@@ -37,23 +37,21 @@ do {								\
 #define I810_FIREVERTICES(imesa)				\
 do {								\
    if (imesa->vertex_buffer) {					\
-      if (0) fprintf(stderr, "I810_FIREVERTICES in %s\n", __FUNCTION__); \
+      if (0) fprintf(stderr, "I810_FIREVERTICES in %s\n",	\
+		     __FUNCTION__);				\
       i810FlushPrims(imesa);					\
    }								\
 } while (0)
 
-
-static __inline
-GLuint *i810AllocDwordsInline( i810ContextPtr imesa, int dwords )
+static __inline GLuint *i810AllocDmaLow( i810ContextPtr imesa, int bytes )
 {
-   int bytes = dwords * 4;
-
-   if (imesa->vertex_low + bytes > imesa->vertex_high) {
+   if (imesa->vertex_low + bytes > imesa->vertex_high) 
       i810FlushPrimsGetBuffer( imesa );
-   }
 
    {
       GLuint *start = (GLuint *)(imesa->vertex_addr + imesa->vertex_low);
+      if (0) fprintf(stderr, "alloc %d bytes low %d in %s\n",
+		     bytes, imesa->vertex_low, __FUNCTION__); 
       imesa->vertex_low += bytes;
       return start;
    }

@@ -86,6 +86,9 @@ void i810_print_vertex( GLcontext *ctx, const i810Vertex *v )
    fprintf(stderr, "\n");
 }
 
+
+
+
 #if defined (USE_X86_ASM)
 #define EMIT_VERT( j, vb, vertsize, v )		\
    __asm__ __volatile__( "rep ; movsl"		\
@@ -109,7 +112,7 @@ static void __inline__ i810_draw_triangle( i810ContextPtr imesa,
 					   i810VertexPtr v2 )
 {
    GLuint vertsize = imesa->vertsize;
-   GLuint *vb = i810AllocDwordsInline( imesa, 3 * vertsize );
+   GLuint *vb = i810AllocDmaLow( imesa, 3 * 4 * vertsize );
    int j;
 
 /*     fprintf(stderr, "%s %d\n", __FUNCTION__, vertsize); */
@@ -126,7 +129,7 @@ static void __inline__ i810_draw_quad( i810ContextPtr imesa,
 				       i810VertexPtr v3 )
 {
    GLuint vertsize = imesa->vertsize;
-   GLuint *vb = i810AllocDwordsInline( imesa, 6 * vertsize );
+   GLuint *vb = i810AllocDmaLow( imesa, 6 * 4 * vertsize );
    int j;
 
 /*     fprintf(stderr, "%s %d %d %d %d\n", __FUNCTION__, v0, v1, v2, v3);  */
@@ -144,7 +147,7 @@ static __inline__ void i810_draw_point( i810ContextPtr imesa,
 {
    GLfloat sz = imesa->glCtx->Point._Size * .5;
    int vertsize = imesa->vertsize;
-   GLuint *vb = i810AllocDwordsInline( imesa, 2 * vertsize );
+   GLuint *vb = i810AllocDmaLow( imesa, 2 * 4 * vertsize );
    int j;
    
 /*     fprintf(stderr, "%s\n", __FUNCTION__); */
@@ -168,7 +171,7 @@ static __inline__ void i810_draw_line( i810ContextPtr imesa,
 				       i810VertexPtr v1 )
 {
    GLuint vertsize = imesa->vertsize;
-   GLuint *vb = i810AllocDwordsInline( imesa, 2 * vertsize );
+   GLuint *vb = i810AllocDmaLow( imesa, 2 * 4 * vertsize );
    int j;
 
 /*     fprintf(stderr, "%s\n", __FUNCTION__); */
@@ -626,7 +629,7 @@ static void i810FastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
 {
    i810ContextPtr imesa = I810_CONTEXT( ctx );
    GLuint vertsize = imesa->vertsize;
-   GLuint *vb = i810AllocDwordsInline( imesa, (n-2) * 3 * vertsize );
+   GLuint *vb = i810AllocDmaLow( imesa, (n-2) * 3 * 4 * vertsize );
    GLubyte *vertptr = (GLubyte *)imesa->verts;			
    const GLuint vertshift = imesa->vertex_stride_shift;       	
    const GLuint *start = (const GLuint *)VERT(elts[0]);
