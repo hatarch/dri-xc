@@ -634,22 +634,42 @@ void _gamma_ClipPlane(GLenum plane, const GLdouble *equation)
 
 void _gamma_Color3b(GLbyte red, GLbyte green, GLbyte blue)
 {
+    GLfloat r,g,b;
+
     DEBUG_GLCMDS(("Color3b: %d %d %d\n", red, green, blue));
+  
+    r = BYTE_TO_FLOAT(red);
+    g = BYTE_TO_FLOAT(green);
+    b = BYTE_TO_FLOAT(blue);
+
+    _gamma_Color3f(r,g,b);
 }
 
 void _gamma_Color3bv(const GLbyte *v)
 {
+    GLfloat p[3];
+
     DEBUG_GLCMDS(("Color3bv: %d %d %d\n", v[0], v[1], v[2]));
+
+    p[0] = BYTE_TO_FLOAT(v[0]);
+    p[1] = BYTE_TO_FLOAT(v[1]);
+    p[2] = BYTE_TO_FLOAT(v[2]);
+
+    _gamma_Color3fv(p);
 }
 
 void _gamma_Color3d(GLdouble red, GLdouble green, GLdouble blue)
 {
     DEBUG_GLCMDS(("Color3d: %f %f %f\n", red, green, blue));
+
+    _gamma_Color3f((GLfloat)red,(GLfloat)green,(GLfloat)blue);
 }
 
 void _gamma_Color3dv(const GLdouble *v)
 {
     DEBUG_GLCMDS(("Color3dv: %f %f %f\n", v[0], v[1], v[2]));
+
+    _gamma_Color3fv((GLfloat*)v);
 }
 
 void _gamma_Color3f(GLfloat red, GLfloat green, GLfloat blue)
@@ -674,32 +694,54 @@ void _gamma_Color3fv(const GLfloat *v)
 
 void _gamma_Color3i(GLint red, GLint green, GLint blue)
 {
+    GLfloat r,g,b;
+
     DEBUG_GLCMDS(("Color3i: %d %d %d\n", (int)red, (int)green, (int)blue));
 
-    CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
-    WRITEF(gCCPriv->buf, Cb, (GLfloat)blue);
-    WRITEF(gCCPriv->buf, Cg, (GLfloat)green);
-    WRITEF(gCCPriv->buf, Cr3, (GLfloat)red);
+    r = INT_TO_FLOAT(red);
+    g = INT_TO_FLOAT(green);
+    b = INT_TO_FLOAT(blue);
+
+    _gamma_Color3f(r,g,b);
 }
 
 void _gamma_Color3iv(const GLint *v)
 {
+    GLfloat p[3];
+
     DEBUG_GLCMDS(("Color3iv: %d %d %d\n", (int)v[0], (int)v[1], (int)v[2]));
 
-    CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
-    WRITEF(gCCPriv->buf, Cb,  (GLfloat)v[2]);
-    WRITEF(gCCPriv->buf, Cg,  (GLfloat)v[1]);
-    WRITEF(gCCPriv->buf, Cr3, (GLfloat)v[0]);
+    p[0] = INT_TO_FLOAT(v[0]);
+    p[1] = INT_TO_FLOAT(v[1]);
+    p[2] = INT_TO_FLOAT(v[2]);
+
+    _gamma_Color3fv(p);
 }
 
 void _gamma_Color3s(GLshort red, GLshort green, GLshort blue)
 {
+    GLfloat r,g,b;
+
     DEBUG_GLCMDS(("Color3s: %d %d %d\n", red, green, blue));
+
+    r = SHORT_TO_FLOAT(red);
+    g = SHORT_TO_FLOAT(green);
+    b = SHORT_TO_FLOAT(blue);
+
+    _gamma_Color3f(r,g,b);
 }
 
 void _gamma_Color3sv(const GLshort *v)
 {
+    GLfloat p[3];
+
     DEBUG_GLCMDS(("Color3sv: %d %d %d\n", v[0], v[1], v[2]));
+
+    p[0] = SHORT_TO_FLOAT(v[0]);
+    p[1] = SHORT_TO_FLOAT(v[1]);
+    p[2] = SHORT_TO_FLOAT(v[2]);
+
+    _gamma_Color3fv(p);
 }
 
 void _gamma_Color3ub(GLubyte red, GLubyte green, GLubyte blue)
@@ -728,44 +770,98 @@ void _gamma_Color3ubv(const GLubyte *v)
 
 void _gamma_Color3ui(GLuint red, GLuint green, GLuint blue)
 {
+    GLfloat r,g,b;
+
     DEBUG_GLCMDS(("Color3ui: %d %d %d\n",
 		  (unsigned int)red, (unsigned int)green, (unsigned int)blue));
+
+    r = UINT_TO_FLOAT(red);
+    g = UINT_TO_FLOAT(green);
+    b = UINT_TO_FLOAT(blue);
+
+    _gamma_Color3f(r,g,b);
 }
 
 void _gamma_Color3uiv(const GLuint *v)
 {
+    GLfloat p[3];
+
     DEBUG_GLCMDS(("Color3uiv: %d %d %d\n",
 		  (unsigned int)v[0], (unsigned int)v[1], (unsigned int)v[2]));
+
+    p[0] = UINT_TO_FLOAT(v[0]);
+    p[1] = UINT_TO_FLOAT(v[1]);
+    p[2] = UINT_TO_FLOAT(v[2]);
+
+    _gamma_Color3fv(p);
 }
 
 void _gamma_Color3us(GLushort red, GLushort green, GLushort blue)
 {
+    GLuint c;
+
     DEBUG_GLCMDS(("Color3us: %d %d %d\n", red, green, blue));
+
+    c = (USHORT_TO_UBYTE(blue) << 16) | (USHORT_TO_UBYTE(green) << 8) | 
+	USHORT_TO_UBYTE(red);
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
+    WRITE(gCCPriv->buf, PackedColor3,  c);
 }
 
 void _gamma_Color3usv(const GLushort *v)
 {
+    GLuint c;
+
     DEBUG_GLCMDS(("Color3usv: %d %d %d\n", v[0], v[1], v[2]));
+
+    c = (USHORT_TO_UBYTE(v[2]) << 16) | (USHORT_TO_UBYTE(v[1]) << 8) | 
+	USHORT_TO_UBYTE(v[0]);
+
+    CHECK_DMA_BUFFER(gCC, gCCPriv, 1);
+    WRITE(gCCPriv->buf, PackedColor3,  c);
 }
 
 void _gamma_Color4b(GLbyte red, GLbyte green, GLbyte blue, GLbyte alpha)
 {
+    GLfloat r,g,b,a;
+
     DEBUG_GLCMDS(("Color4b: %d %d %d %d\n", red, green, blue, alpha));
+
+    r = BYTE_TO_FLOAT(red);
+    g = BYTE_TO_FLOAT(green);
+    b = BYTE_TO_FLOAT(blue);
+    a = BYTE_TO_FLOAT(alpha);
+
+    _gamma_Color4f(r,g,b,a);
 }
 
 void _gamma_Color4bv(const GLbyte *v)
 {
+    GLfloat p[4];
+
     DEBUG_GLCMDS(("Color4bv: %d %d %d %d\n", v[0], v[1], v[2], v[3]));
+
+    p[0] = BYTE_TO_FLOAT(v[0]);
+    p[1] = BYTE_TO_FLOAT(v[1]);
+    p[2] = BYTE_TO_FLOAT(v[2]);
+    p[3] = BYTE_TO_FLOAT(v[3]);
+
+    _gamma_Color4fv(p);
 }
 
 void _gamma_Color4d(GLdouble red, GLdouble green, GLdouble blue, GLdouble alpha)
 {
     DEBUG_GLCMDS(("Color4d: %f %f %f %f\n", red, green, blue, alpha));
+
+    _gamma_Color4f((GLfloat)red,(GLfloat)green,(GLfloat)blue,(GLfloat)alpha);
 }
 
 void _gamma_Color4dv(const GLdouble *v)
 {
     DEBUG_GLCMDS(("Color4dv: %f %f %f %f\n", v[0], v[1], v[2], v[3]));
+
+    _gamma_Color4fv((GLfloat*)v);
 }
 
 void _gamma_Color4f(GLfloat red, GLfloat green, GLfloat blue, GLfloat alpha)
@@ -792,26 +888,32 @@ void _gamma_Color4fv(const GLfloat *v)
 
 void _gamma_Color4i(GLint red, GLint green, GLint blue, GLint alpha)
 {
+    GLfloat r,g,b,a;
+
     DEBUG_GLCMDS(("Color4i: %d %d %d %d\n", (int)red, (int)green, (int)blue,
 		  (int)alpha));
 
-    CHECK_DMA_BUFFER(gCC, gCCPriv, 4);
-    WRITEF(gCCPriv->buf, Ca,  (GLfloat)alpha);
-    WRITEF(gCCPriv->buf, Cb,  (GLfloat)blue);
-    WRITEF(gCCPriv->buf, Cg,  (GLfloat)green);
-    WRITEF(gCCPriv->buf, Cr4, (GLfloat)red);
+    r = INT_TO_FLOAT(red);
+    g = INT_TO_FLOAT(green);
+    b = INT_TO_FLOAT(blue);
+    a = INT_TO_FLOAT(alpha);
+
+    _gamma_Color4f(r,g,b,a);
 }
 
 void _gamma_Color4iv(const GLint *v)
 {
+    GLfloat p[4];
+
     DEBUG_GLCMDS(("Color4iv: %d %d %d %d\n", (int)v[0], (int)v[1], (int)v[2],
 		  (int)v[3]));
 
-    CHECK_DMA_BUFFER(gCC, gCCPriv, 4);
-    WRITEF(gCCPriv->buf, Ca,  (GLfloat)v[3]);
-    WRITEF(gCCPriv->buf, Cb,  (GLfloat)v[2]);
-    WRITEF(gCCPriv->buf, Cg,  (GLfloat)v[1]);
-    WRITEF(gCCPriv->buf, Cr4, (GLfloat)v[0]);
+    p[0] = INT_TO_FLOAT(v[0]);
+    p[1] = INT_TO_FLOAT(v[1]);
+    p[2] = INT_TO_FLOAT(v[2]);
+    p[3] = INT_TO_FLOAT(v[3]);
+
+    _gamma_Color4fv(p);
 }
 
 void _gamma_Color4s(GLshort red, GLshort green, GLshort blue, GLshort alpha)
@@ -882,7 +984,7 @@ void _gamma_ColorMaterial(GLenum face, GLenum mode)
     DEBUG_GLCMDS(("ColorMaterial: %04x %04x\n", (int)face, (int)mode));
 
     gCCPriv->MaterialMode &= ~MaterialModeEnable;
-    gCCPriv->ColorMaterialMode = 0;
+    gCCPriv->ColorMaterialMode = ColorMaterialModeDisable;
 
     switch (face) {
     case GL_FRONT:
@@ -1921,6 +2023,9 @@ void _gamma_Lightfv(GLenum light, GLenum pname, const GLfloat *params)
 	    if ((int)params[3] != 0) {
 		gCCPriv->Light0Mode |= Light0ModeAttenuation;
 		gCCPriv->Light0Mode |= Light0ModeLocal;
+	    } else {
+		gCCPriv->Light0Mode &= ~Light0ModeAttenuation;
+		gCCPriv->Light0Mode &= ~Light0ModeLocal;
 	    }
 	    CHECK_DMA_BUFFER(gCC, gCCPriv, 5);
 	    WRITE(gCCPriv->buf, Light0Mode, gCCPriv->Light0Mode);
@@ -1943,6 +2048,8 @@ void _gamma_Lightfv(GLenum light, GLenum pname, const GLfloat *params)
 	case GL_SPOT_CUTOFF:
 	    if ((int)params[0] != -1) 
 		gCCPriv->Light0Mode |= Light0ModeSpotLight;
+	    else
+		gCCPriv->Light0Mode &= ~Light0ModeSpotLight;
 	    CHECK_DMA_BUFFER(gCC, gCCPriv, 2);
 	    WRITE(gCCPriv->buf, Light0Mode, gCCPriv->Light0Mode);
 	    WRITEF(gCCPriv->buf, Light0CosSpotlightCutoffAngle, params[0]);
@@ -1994,6 +2101,9 @@ void _gamma_Lightfv(GLenum light, GLenum pname, const GLfloat *params)
 	    if ((int)params[3] != 0) {
 		gCCPriv->Light1Mode |= Light1ModeAttenuation;
 		gCCPriv->Light1Mode |= Light1ModeLocal;
+	    } else {
+		gCCPriv->Light0Mode &= ~Light0ModeAttenuation;
+		gCCPriv->Light0Mode &= ~Light0ModeLocal;
 	    }
 	    CHECK_DMA_BUFFER(gCC, gCCPriv, 5);
 	    WRITE(gCCPriv->buf, Light1Mode, gCCPriv->Light1Mode);
@@ -2016,6 +2126,8 @@ void _gamma_Lightfv(GLenum light, GLenum pname, const GLfloat *params)
 	case GL_SPOT_CUTOFF:
 	    if ((int)params[0] != -1) 
 		gCCPriv->Light1Mode |= Light1ModeSpotLight;
+	    else
+		gCCPriv->Light1Mode &= ~Light1ModeSpotLight;
 	    CHECK_DMA_BUFFER(gCC, gCCPriv, 2);
 	    WRITE(gCCPriv->buf, Light1Mode, gCCPriv->Light1Mode);
 	    WRITEF(gCCPriv->buf, Light1CosSpotlightCutoffAngle, params[0]);
@@ -2317,42 +2429,42 @@ void _gamma_NewList(GLuint list, GLenum mode)
 
 void _gamma_Normal3b(GLbyte nx, GLbyte ny, GLbyte nz)
 {
+    GLfloat x,y,z;
+
     DEBUG_GLCMDS(("Normal3b: %d %d %d\n", nx, ny, nz));
 
-    CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
-    WRITEF(gCCPriv->buf, Nz, (GLfloat)nz);
-    WRITEF(gCCPriv->buf, Ny, (GLfloat)ny);
-    WRITEF(gCCPriv->buf, Nx, (GLfloat)nx);
+    x = BYTE_TO_FLOAT(nx);
+    y = BYTE_TO_FLOAT(ny);
+    z = BYTE_TO_FLOAT(nz);
+   
+    _gamma_Normal3f(x,y,z);
 }
 
 void _gamma_Normal3bv(const GLbyte *v)
 {
+    GLfloat p[3];
+
     DEBUG_GLCMDS(("Normal3bv: %d %d %d\n", v[0], v[1], v[2]));
 
-    CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
-    WRITEF(gCCPriv->buf, Nz, (GLfloat)v[2]);
-    WRITEF(gCCPriv->buf, Ny, (GLfloat)v[1]);
-    WRITEF(gCCPriv->buf, Nx, (GLfloat)v[0]);
+    p[0] = BYTE_TO_FLOAT(v[0]);
+    p[1] = BYTE_TO_FLOAT(v[1]);
+    p[2] = BYTE_TO_FLOAT(v[2]);
+   
+    _gamma_Normal3fv(p);
 }
 
 void _gamma_Normal3d(GLdouble nx, GLdouble ny, GLdouble nz)
 {
     DEBUG_GLCMDS(("Normal3d: %f %f %f\n", nx, ny, nz));
 
-    CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
-    WRITEF(gCCPriv->buf, Nz, (GLfloat)nz);
-    WRITEF(gCCPriv->buf, Ny, (GLfloat)ny);
-    WRITEF(gCCPriv->buf, Nx, (GLfloat)nx);
+    _gamma_Normal3f((GLfloat)nx,(GLfloat)ny,(GLfloat)nz);
 }
 
 void _gamma_Normal3dv(const GLdouble *v)
 {
     DEBUG_GLCMDS(("Normal3dv: %f %f %f\n", v[0], v[1], v[2]));
 
-    CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
-    WRITEF(gCCPriv->buf, Nz, (GLfloat)v[2]);
-    WRITEF(gCCPriv->buf, Ny, (GLfloat)v[1]);
-    WRITEF(gCCPriv->buf, Nx, (GLfloat)v[0]);
+    _gamma_Normal3fv((GLfloat*)v);
 }
 
 void _gamma_Normal3f(GLfloat nx, GLfloat ny, GLfloat nz)
@@ -2377,42 +2489,54 @@ void _gamma_Normal3fv(const GLfloat *v)
 
 void _gamma_Normal3i(GLint nx, GLint ny, GLint nz)
 {
+    GLfloat x,y,z;
+
     DEBUG_GLCMDS(("Normal3i: %d %d %d\n", (int)nx, (int)ny, (int)nz));
 
-    CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
-    WRITEF(gCCPriv->buf, Nz, (GLfloat)nz);
-    WRITEF(gCCPriv->buf, Ny, (GLfloat)ny);
-    WRITEF(gCCPriv->buf, Nx, (GLfloat)nx);
+    x = INT_TO_FLOAT(nx);
+    y = INT_TO_FLOAT(ny);
+    z = INT_TO_FLOAT(nz);
+
+    _gamma_Normal3f(x,y,z);
 }
 
 void _gamma_Normal3iv(const GLint *v)
 {
+    GLfloat p[3];
+
     DEBUG_GLCMDS(("Normal3iv: %d %d %d\n", (int)v[0], (int)v[1], (int)v[2]));
 
-    CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
-    WRITEF(gCCPriv->buf, Nz, (GLfloat)v[2]);
-    WRITEF(gCCPriv->buf, Ny, (GLfloat)v[1]);
-    WRITEF(gCCPriv->buf, Nx, (GLfloat)v[0]);
+    p[0] = INT_TO_FLOAT(v[0]);
+    p[1] = INT_TO_FLOAT(v[1]);
+    p[2] = INT_TO_FLOAT(v[2]);
+
+    _gamma_Normal3fv(p);
 }
 
 void _gamma_Normal3s(GLshort nx, GLshort ny, GLshort nz)
 {
+    GLfloat x,y,z;
+
     DEBUG_GLCMDS(("Normal3s: %d %d %d\n", nx, ny, nz));
 
-    CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
-    WRITEF(gCCPriv->buf, Nz, (GLfloat)nz);
-    WRITEF(gCCPriv->buf, Ny, (GLfloat)ny);
-    WRITEF(gCCPriv->buf, Nx, (GLfloat)nx);
+    x = SHORT_TO_FLOAT(nx);
+    y = SHORT_TO_FLOAT(ny);
+    z = SHORT_TO_FLOAT(nz);
+
+    _gamma_Normal3f(x,y,z);
 }
 
 void _gamma_Normal3sv(const GLshort *v)
 {
+    GLfloat p[3];
+
     DEBUG_GLCMDS(("Normal3sv: %d %d %d\n", v[0], v[1], v[2]));
 
-    CHECK_DMA_BUFFER(gCC, gCCPriv, 3);
-    WRITEF(gCCPriv->buf, Nz, (GLfloat)v[2]);
-    WRITEF(gCCPriv->buf, Ny, (GLfloat)v[1]);
-    WRITEF(gCCPriv->buf, Nx, (GLfloat)v[0]);
+    p[0] = SHORT_TO_FLOAT(v[0]);
+    p[1] = SHORT_TO_FLOAT(v[1]);
+    p[2] = SHORT_TO_FLOAT(v[2]);
+
+    _gamma_Normal3fv(p);
 }
 
 void _gamma_NormalPointer(GLenum type, GLsizei stride, const GLvoid *pointer)
