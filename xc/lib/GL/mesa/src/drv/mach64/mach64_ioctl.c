@@ -259,6 +259,7 @@ void mach64CopyBuffer( const __DRIdrawablePrivate *dPriv )
    }
 #endif
 
+#if 0
    /* Throttle the frame rate -- only allow one pending swap buffers
     * request at a time.
     */
@@ -267,6 +268,7 @@ void mach64CopyBuffer( const __DRIdrawablePrivate *dPriv )
    } else {
       mmesa->hardwareWentIdle = 0;
    }
+#endif
 
    /* use front buffer cliprects */
    nbox = dPriv->numClipRects;
