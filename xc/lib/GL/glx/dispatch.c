@@ -27,7 +27,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 /*
  * Authors:
- *   Brian Paul <brian@precisioninsight.com>
+ *   Brian Paul <brianp@valinux.com>
  *
  */
 
@@ -36,11 +36,19 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "glapitable.h"
 
 
+/*
+ * NOTE: this file implements C-based dispatch of the OpenGL entrypoints
+ * (glAccum, glBegin, etc).
+ * This code IS NOT USED if we're compiling on an x86 system and using
+ * the glapi_x86.S assembly code.
+ */
+
+
+#if !defined(USE_X86_ASM)
+
 #define KEYWORD1
 
 #define KEYWORD2
-
-#if !defined(USE_X86_ASM)
 
 #define NAME(func) gl##func
 
@@ -58,7 +66,3 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "glapitemp.h"
 
 #endif /* USE_X86_ASM */
-
-
-
-
