@@ -224,6 +224,11 @@ DMXConfigWallPtr dmxConfigCreateWall(DMXConfigTokenPtr pStart,
     pWall->nameList   = pNameList;
     pWall->end        = pEnd;
 
+    pWall->width      = pDisplayDim ? pDisplayDim->x : 0;
+    pWall->height     = pDisplayDim ? pDisplayDim->y : 0;
+    pWall->xwall      = pWallDim    ? pWallDim->x    : 0;
+    pWall->ywall      = pWallDim    ? pWallDim->y    : 0;
+
     return pWall;
 }
 

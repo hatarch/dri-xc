@@ -35,6 +35,8 @@
 #ifndef _DMXPARSE_H_
 #define _DMXPARSE_H_
 
+#include <stdio.h>              /* For FILE */
+
 typedef struct _DMXConfigToken {
     int                      token;
     int                      line;
@@ -93,7 +95,9 @@ typedef struct _DMXConfigDisplay {
 
 typedef struct _DMXConfigWall {
                                 /* Summary information */
-    DMXConfigDisplayPtr      displayList;
+    int                      width, height; /* dimensions of displays */
+    int                      xwall, ywall; /* dimensions of wall, in tiles */
+
     
                                 /* Raw configuration informaiton */
     DMXConfigTokenPtr        start;
@@ -128,13 +132,14 @@ typedef struct _DMXConfigEntry {
     struct _DMXConfigEntry   *next;
 } DMXConfigEntry, *DMXConfigEntryPtr;
 
-DMXConfigEntryPtr          dmxConfigEntry;
+extern DMXConfigEntryPtr   dmxConfigEntry;
 
 extern int                 yylex(void);
 extern int                 yydebug;
 extern void                yyerror(const char *message);
 extern int                 yylex(void);
 extern int                 yyparse(void);
+extern FILE                *yyin;
 
 extern void                dmxConfigLog(const char *format, ...);
 extern void                *dmxConfigAlloc(unsigned long bytes);

@@ -36,6 +36,8 @@
 #include "dmxparse.h"
 #include "dmxprint.h"
 
+DMXConfigEntryPtr dmxConfigEntry;
+
 int main(int argc, char **argv)
 {
     
