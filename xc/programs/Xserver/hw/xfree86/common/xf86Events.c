@@ -1107,7 +1107,6 @@ xf86VTSwitch()
     }
 #else
     for (i = xf86NumScreens - 1; i >= 0; i--) {
-ErrorF("Leave %d\n", i);
       xf86Screens[i]->LeaveVT(i, 0);
     }
 #endif
