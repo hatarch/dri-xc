@@ -260,7 +260,10 @@ static void TAG(fx_quad)(GLcontext *ctx, GLuint e1, GLuint e2, GLuint e3,
 }
 
 #define DRAW_LINE(tmp0, tmp1, width)	\
-  do {					\
+  if (width <= 1.0F) {			\
+     FX_grDrawLine(tmp0, tmp1);		\
+  }					\
+  else {				\
     GrVertex verts[4];			\
     float dx, dy, wx, wy;		\
 					\
@@ -293,7 +296,7 @@ static void TAG(fx_quad)(GLcontext *ctx, GLuint e1, GLuint e2, GLuint e3,
    verts[3].y = tmp1->y - wy;		\
 	 				\
    FX_grDrawPolygonVertexList(4, verts); \
-  } while (0)
+  }
 
 #if (IND & FX_OFFSET) == 0
 static void TAG(fx_line)(GLcontext *ctx, GLuint e1, GLuint e2, GLuint pv)
@@ -306,20 +309,11 @@ static void TAG(fx_line)(GLcontext *ctx, GLuint e1, GLuint e2, GLuint pv)
    GrVertex *v2 = (GrVertex *)gWin[e2].f;
    GLfloat w = ctx->Line.Width*.5;
 
-   if (IND & FX_FLAT) 
-   {
-      FX_VB_COLOR(fxMesa, color[pv]);
-      if (IND & FX_ANTIALIAS)
-#if FX_USE_PARGB
-      {
-        GLuint v1argb = v1->argb;
-        GLuint v2argb = v2->argb;
-	v1->argb = (color[pv][ACOMP] << 24) | (v1argb & 0x00FFFFFF);
-	v2->argb = (color[pv][ACOMP] << 24) | (v2argb & 0x00FFFFFF);
-      }
-#else
-	v1->a = v2->a = UBYTE_COLOR_TO_FLOAT_255_COLOR(color[pv][3]);
-#endif 
+   if (IND & FX_FLAT) {
+      v1->r = v2->r = UBYTE_COLOR_TO_FLOAT_255_COLOR(color[pv][0]);
+      v1->g = v2->g = UBYTE_COLOR_TO_FLOAT_255_COLOR(color[pv][1]);
+      v1->b = v2->b = UBYTE_COLOR_TO_FLOAT_255_COLOR(color[pv][2]);
+      v1->a = v2->a = UBYTE_COLOR_TO_FLOAT_255_COLOR(color[pv][3]);
    } 
    else if (IND & FX_TWOSIDE) 
    {
@@ -341,8 +335,7 @@ static void TAG(fx_line)(GLcontext *ctx, GLuint e1, GLuint e2, GLuint pv)
    else
       DRAW_LINE(v1,v2,w);
 
-   if (IND & FX_FRONT_BACK) 
-   {
+   if (IND & FX_FRONT_BACK) {
       FX_grColorMask(ctx->Color.ColorMask[RCOMP] ||
 		  ctx->Color.ColorMask[GCOMP] ||
 		  ctx->Color.ColorMask[BCOMP],
