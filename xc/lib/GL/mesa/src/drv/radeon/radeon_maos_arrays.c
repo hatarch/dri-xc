@@ -67,11 +67,11 @@ static void emit_ubyte_rgba3( GLcontext *ctx,
 		       int count )
 {
    int i;
-   char *out = (char *)rvb->start;
+   char *out = (char *)(rvb->start + rvb->address);
 
    if (RADEON_DEBUG & DEBUG_VERTS)
-      fprintf(stderr, "%s count %d stride %d\n",
-	      __FUNCTION__, count, stride);
+      fprintf(stderr, "%s count %d stride %d out %p\n",
+	      __FUNCTION__, count, stride, out);
 
    for (i = 0; i < count; i++) {
       out[0] = *data;
@@ -505,7 +505,7 @@ void radeonEmitArrays( GLcontext *ctx, GLuint inputs )
 	 emit_ubyte_rgba( ctx, 
 			  &rmesa->tcl.spec, 
 			  (char *)VB->SecondaryColorPtr[0]->Ptr,
-			  VB->SecondaryColorPtr[0]->Size,
+			  3,
 			  VB->SecondaryColorPtr[0]->StrideB,
 			  count);
       }
@@ -580,6 +580,9 @@ void radeonReleaseArrays( GLcontext *ctx, GLuint newinputs )
 
    if (newinputs & VERT_RGBA) 
       radeonReleaseDmaRegion( rmesa, &rmesa->tcl.rgba, __FUNCTION__ );
+
+   if (newinputs & VERT_SPEC_RGB) 
+      radeonReleaseDmaRegion( rmesa, &rmesa->tcl.spec, __FUNCTION__ );
 
    if (newinputs & VERT_TEX0)
       radeonReleaseDmaRegion( rmesa, &rmesa->tcl.tex[0], __FUNCTION__ );
