@@ -59,6 +59,7 @@ typedef struct _DMXScreenInfo {
     Window   window;
     int      width;
     int      height;
+    int      depth;
     int      bpp;
 
     void    *shadow;

@@ -195,7 +195,7 @@ Bool dmxScreenInit(int index, ScreenPtr pScreen, int argc, char *argv[])
     dmxScreen->image =
 	XCreateImage(dmxScreen->display,
 		     dmxScreen->visuals[dmxScreen->defVisualIndex].visual,
-		     dmxScreen->bpp, /* FIXME: this should be depth */
+		     dmxScreen->depth,
 		     ZPixmap,
 		     0,
 		     (char *)dmxScreen->shadow,
