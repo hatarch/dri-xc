@@ -193,7 +193,9 @@ static void RADEONCPWaitForIdle(ScrnInfoPtr pScrn)
 
     for (;;) {
 	do {
-	    ret = drmRadeonWaitForIdleCP(info->drmFD);
+            do {
+                ret = drmCommandNone(info->drmFD, DRM_RADEON_CP_IDLE);
+            } while ( ret && errno == -EBUSY && i++ < RADEON_IDLE_RETRY );
 	    if (ret && ret != -EBUSY) {
 		xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 			   "%s: CP idle %d\n", __FUNCTION__, ret);
@@ -210,6 +212,46 @@ static void RADEONCPWaitForIdle(ScrnInfoPtr pScrn)
 	/* Always restart the engine when doing CP 2D acceleration */
 	RADEONCP_RESET(pScrn, info);
 	RADEONCP_START(pScrn, info);
+    }
+}
+
+int RADEONCPStop(ScrnInfoPtr pScrn,  RADEONInfoPtr info)
+{
+    drmRadeonCPStop stop;
+    int ret, i = 0;
+
+    stop.flush = 1;
+    stop.idle = 1;
+
+    ret = drmCommandWrite(info->drmFD, DRM_RADEON_CP_STOP, &stop, 
+                         sizeof(drmRadeonCPStop));
+
+    if ( ret == 0 ) {
+        return 0;
+    } else if ( errno != EBUSY ) {
+        return -errno;
+    }
+
+    stop.flush = 0;
+ 
+    do {
+        ret = drmCommandWrite(info->drmFD, DRM_RADEON_CP_STOP, &stop, 
+                              sizeof(drmRadeonCPStop));
+    } while ( ret && errno == EBUSY && i++ < RADEON_IDLE_RETRY );
+
+    if ( ret == 0 ) {
+        return 0;
+    } else if ( errno != EBUSY ) {
+        return -errno;
+    }
+
+    stop.idle = 0;
+
+    if (drmCommandWrite(info->drmFD, DRM_RADEON_CP_STOP,
+                        &stop, sizeof(drmRadeonCPStop))) {
+        return -errno;
+    } else {
+        return 0;
     }
 }
 #endif
@@ -1509,6 +1551,7 @@ void RADEONCPFlushIndirect( ScrnInfoPtr pScrn )
     RADEONInfoPtr info = RADEONPTR(pScrn);
     drmBufPtr buffer = info->indirectBuffer;
     int start = info->indirectStart;
+    drmRadeonIndirect indirect;
     int discard;
 
     if ( !buffer )
@@ -1519,8 +1562,13 @@ void RADEONCPFlushIndirect( ScrnInfoPtr pScrn )
 
     discard = ( buffer->used + RING_THRESHOLD > buffer->total );
 
-    drmRadeonFlushIndirectBuffer( info->drmFD, buffer->idx,
-				  start, buffer->used, discard );
+    indirect.idx = buffer->idx;
+    indirect.start = start;
+    indirect.end = buffer->used;
+    indirect.discard = discard;
+
+    drmCommandWriteRead( info->drmFD, DRM_RADEON_INDIRECT,
+	&indirect, sizeof(drmRadeonIndirect) );
 
     if ( discard ) {
 	info->indirectBuffer = RADEONCPGetBuffer( pScrn );
@@ -1537,6 +1585,7 @@ void RADEONCPReleaseIndirect( ScrnInfoPtr pScrn )
     RADEONInfoPtr info = RADEONPTR(pScrn);
     drmBufPtr buffer = info->indirectBuffer;
     int start = info->indirectStart;
+    drmRadeonIndirect indirect;
 
     info->indirectBuffer = NULL;
     info->indirectStart = 0;
@@ -1544,8 +1593,13 @@ void RADEONCPReleaseIndirect( ScrnInfoPtr pScrn )
     if ( !buffer )
 	return;
 
-    drmRadeonFlushIndirectBuffer( info->drmFD, buffer->idx,
-				  start, buffer->used, 1 );
+    indirect.idx = buffer->idx;
+    indirect.start = start;
+    indirect.end = buffer->used;
+    indirect.discard = 1;
+
+    drmCommandWriteRead( info->drmFD, DRM_RADEON_INDIRECT,
+	&indirect, sizeof(drmRadeonIndirect) );
 }
 
 static void RADEONCPAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)

@@ -491,6 +491,8 @@ static void RADEONDRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 indx)
     int                nbox;
     unsigned int       color, depth, stencil;
     unsigned int       color_mask, depth_mask, flags;
+    drmRadeonClearType clear;
+    drmRadeonClearRect depth_boxes[RADEON_NR_SAREA_CLIPRECTS];
 
     /* FIXME: This should be based on the __GLXvisualConfig info */
     color = 0;
@@ -521,25 +523,36 @@ static void RADEONDRIInitBuffers(WindowPtr pWin, RegionPtr prgn, CARD32 indx)
 
     pSAREAPriv = (RADEONSAREAPrivPtr)DRIGetSAREAPrivate(pScreen);
 
+    clear.flags = flags;
+    clear.clear_color = color;
+    clear.clear_depth = depth;
+    clear.color_mask = color_mask;
+    clear.depth_mask = depth_mask;
+    clear.depth_boxes = depth_boxes;
+
     pbox = REGION_RECTS(prgn);
     nbox = REGION_NUM_RECTS(prgn);
 
     for (; nbox; nbox--, pbox++) {
 	int ret;
 
-	/* drmRadeonClear uses the clip rects to draw instead of the
+	/* DRM_RADEON_CLEAR uses the clip rects to draw instead of the
            rect passed to it; however, it uses the rect for the depth
            clears */
 	pSAREAPriv->boxes[0].x1 = pbox->x1;
-	pSAREAPriv->boxes[0].x2 = pbox->x2;
 	pSAREAPriv->boxes[0].y1 = pbox->y1;
+	pSAREAPriv->boxes[0].x2 = pbox->x2;
 	pSAREAPriv->boxes[0].y2 = pbox->y2;
 	pSAREAPriv->nbox = 1;
 
-	ret = drmRadeonClear(info->drmFD,
-			     flags,
-			     color, depth, color_mask, depth_mask,
-			     pSAREAPriv->boxes, pSAREAPriv->nbox);
+        depth_boxes[0].f[RADEON_CLEAR_X1] = (float)pbox->x1;
+        depth_boxes[0].f[RADEON_CLEAR_Y1] = (float)pbox->y1;
+        depth_boxes[0].f[RADEON_CLEAR_X2] = (float)pbox->x2;
+        depth_boxes[0].f[RADEON_CLEAR_Y2] = (float)pbox->y2;
+        depth_boxes[0].f[RADEON_CLEAR_DEPTH] = (float)depth;
+
+	ret = drmCommandWrite(info->drmFD, DRM_RADEON_CLEAR,
+                              &clear, sizeof(drmRadeonClearType));
 	if (ret) {
 	    xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
 		       "[dri] DRIInitBuffers timed out, resetting engine...\n");
@@ -1007,7 +1020,7 @@ static int RADEONDRIKernelInit(RADEONInfoPtr info, ScreenPtr pScreen)
     int           cpp         = info->CurrentLayout.pixel_bytes;
     drmRadeonInit drmInfo;
 
-    memset( &drmInfo, 0, sizeof(drmRadeonInit) );
+    memset(&drmInfo, 0, sizeof(drmRadeonInit));
 
     drmInfo.func                = DRM_RADEON_INIT_CP;
     drmInfo.sarea_priv_offset   = sizeof(XF86DRISAREARec);
@@ -1038,7 +1051,7 @@ static int RADEONDRIKernelInit(RADEONInfoPtr info, ScreenPtr pScreen)
                         &drmInfo, sizeof(drmRadeonInit)) < 0)
         return FALSE;
 
-    /* drmRadeonInitCP does an engine reset, which resets some engine
+    /* DRM_RADEON_CP_INIT does an engine reset, which resets some engine
        registers back to their default values, so we need to restore
        those engine register here. */
     RADEONEngineRestore(pScrn);
@@ -1577,6 +1590,7 @@ void RADEONDRICloseScreen(ScreenPtr pScreen)
 {
     ScrnInfoPtr   pScrn = xf86Screens[pScreen->myNum];
     RADEONInfoPtr info  = RADEONPTR(pScrn);
+    drmRadeonInit drmInfo;
 
 				/* Stop the CP */
     if (info->directRenderingEnabled) {
@@ -1590,7 +1604,10 @@ void RADEONDRICloseScreen(ScreenPtr pScreen)
     }
 
 				/* De-allocate all kernel resources */
-    drmRadeonCleanupCP(info->drmFD);
+    memset(&drmInfo, 0, sizeof(drmRadeonInit));
+    drmInfo.func = DRM_RADEON_CLEANUP_CP;
+    drmCommandWrite(info->drmFD, DRM_RADEON_CP_INIT,
+                    &drmInfo, sizeof(drmRadeonInit));
 
 				/* De-allocate all AGP resources */
     if (info->agpTex) {

@@ -67,6 +67,11 @@
 #define RADEON_DEPTH	0x4
 #define RADEON_STENCIL	0x8
 
+#define RADEON_CLEAR_X1        0
+#define RADEON_CLEAR_Y1        1
+#define RADEON_CLEAR_X2        2
+#define RADEON_CLEAR_Y2        3
+#define RADEON_CLEAR_DEPTH     4
 
 
 typedef struct {
@@ -94,6 +99,32 @@ typedef struct {
    unsigned long buffers_offset;
    unsigned long agp_textures_offset;
 } drmRadeonInit;
+
+typedef struct {
+   int flush;
+   int idle;
+} drmRadeonCPStop;
+
+typedef struct {
+   int idx;
+   int start;
+   int end;
+   int discard;
+} drmRadeonIndirect;
+
+typedef union drmRadeonClearR {
+        float f[5];
+        unsigned int ui[5];
+} drmRadeonClearRect;
+
+typedef struct drmRadeonClearT {
+        unsigned int flags;
+        unsigned int clear_color;
+        unsigned int clear_depth;
+        unsigned int color_mask;
+        unsigned int depth_mask;   /* misnamed field:  should be stencil */
+        drmRadeonClearRect *depth_boxes;
+} drmRadeonClearType;
 
 typedef struct {
    unsigned int x;
@@ -187,49 +218,5 @@ typedef struct {
 
 #define RADEON_MAX_STATES 16
 #define RADEON_MAX_PRIMS  64
-
-extern int drmRadeonCleanupCP( int fd );
-
-extern int drmRadeonStartCP( int fd );
-extern int drmRadeonStopCP( int fd );
-extern int drmRadeonResetCP( int fd );
-extern int drmRadeonWaitForIdleCP( int fd );
-
-extern int drmRadeonEngineReset( int fd );
-
-extern int drmRadeonFullScreen( int fd, int enable );
-
-extern int drmRadeonSwapBuffers( int fd );
-extern int drmRadeonClear( int fd, unsigned int flags,
-			   unsigned int clear_color, unsigned int clear_depth,
-			   unsigned int color_mask, unsigned int stencil,
-			   void *boxes, int nbox );
-
-/* Obsolete
- */
-extern int drmRadeonFlushVertexBuffer( int fd, int prim, int indx,
-				       int count, int discard );
-/* Obsolete
- */
-extern int drmRadeonFlushIndices( int fd, int prim, int indx,
-				  int start, int end, int discard );
-
-/* Replaces FlushVertexBuffer, FlushIndices
- */
-extern int drmRadeonFlushPrims( int fd, int indx,
-				int discard, 
-				int nr_states, 
-				drmRadeonState *state, 
-				int nr_prims,
-				drmRadeonPrim *prim );
-
-extern int drmRadeonLoadTexture( int fd, int offset, int pitch, int format,
-				 int width, int height,
-				 drmRadeonTexImage *image );
-
-extern int drmRadeonPolygonStipple( int fd, unsigned int *mask );
-
-extern int drmRadeonFlushIndirectBuffer( int fd, int indx,
-					 int start, int end, int discard );
 
 #endif

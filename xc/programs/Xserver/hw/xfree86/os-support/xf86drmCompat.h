@@ -40,13 +40,17 @@
 #define _XF86DRI_COMPAT_H_
 
 /* WARNING: Do not change, or add, anything to this file.  It is only provided
- * for backwards compatability with the old driver specific DRM extensions
- * found in XFree86 4.0, 4.1 and 4.2.
+ * for binary backwards compatability with the old driver specific DRM 
+ * extensions used before XFree86 4.3.
  */
 
-/* Driver escape indices */
-#define DRM_ESC_RADEON_CP_INIT		0x00
-#define DRM_ESC_RADEON_MAX_INDEX	0x39 /* range defined in drm.h */
+/* I810 */
+
+/* Mga */
+
+/* R128 */
+
+/* Radeon */
 
 typedef struct {
    unsigned long sarea_priv_offset;
@@ -70,12 +74,43 @@ typedef struct {
    unsigned long agp_textures_offset;
 } drmCompatRadeonInit;
 
+typedef struct {
+   unsigned int x;
+   unsigned int y;
+   unsigned int width;
+   unsigned int height;
+   void *data;
+} drmCompatRadeonTexImage;
 
 extern int drmRadeonInitCP( int fd, drmCompatRadeonInit *info );
+extern int drmRadeonCleanupCP( int fd );
+extern int drmRadeonStartCP( int fd );
+extern int drmRadeonStopCP( int fd );
+extern int drmRadeonResetCP( int fd );
+extern int drmRadeonWaitForIdleCP( int fd );
+extern int drmRadeonEngineReset( int fd );
+extern int drmRadeonFullScreen( int fd, int enable );
+extern int drmRadeonSwapBuffers( int fd );
+extern int drmRadeonClear( int fd, unsigned int flags,
+			   unsigned int clear_color, unsigned int clear_depth,
+			   unsigned int color_mask, unsigned int stencil,
+			   void *boxes, int nbox );
+extern int drmRadeonFlushVertexBuffer( int fd, int prim, int indx,
+				       int count, int discard );
+extern int drmRadeonFlushIndices( int fd, int prim, int indx,
+				  int start, int end, int discard );
+extern int drmRadeonLoadTexture( int fd, int offset, int pitch, int format,
+				 int width, int height,
+				 drmCompatRadeonTexImage *image );
+extern int drmRadeonPolygonStipple( int fd, unsigned int *mask );
+extern int drmRadeonFlushIndirectBuffer( int fd, int indx,
+					 int start, int end, int discard );
+
+/* SiS */
 
 #endif
 
 /* WARNING: Do not change, or add, anything to this file.  It is only provided
- * for backwards compatability with the old driver specific DRM extensions
- * found in XFree86 4.0, 4.1 and 4.2.
+ * for binary backwards compatability with the old driver specific DRM 
+ * extensions used before XFree86 4.3.
  */
