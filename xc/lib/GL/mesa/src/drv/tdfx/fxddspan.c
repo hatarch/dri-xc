@@ -46,8 +46,6 @@
 
 #include "fxdrv.h"
 
-
-
 /*
  * Examine the cliprects to generate an array of flags to indicate
  * which pixels in a span are visible.  Note: (x,y) is a screen
@@ -94,7 +92,6 @@ generate_vismask(const fxMesaContext fxMesa, GLint x, GLint y, GLint n,
     }
 }
 
-
 /*
  * Examine cliprects and determine if the given screen pixel is visible.
  */
@@ -111,115 +108,6 @@ visible_pixel(const fxMesaContext fxMesa, int scrX, int scrY)
     return GL_FALSE;
 }
 
-
-
-typedef enum
-{ FBS_READ, FBS_WRITE }
-FBS_DIRECTION;
-/*
- *     Read or write a single span from the frame buffer.
- *     Input Parameters:
- *         fxMesa:                The context
- *         target_buffer:         Which buffer to read from.
- *         xpos, ypos:            Starting Coordinates.
- *         xlength:               Length of the span.
- *         data_size:             Size of data elements: 1, 2, or 4.
- *         buffer:                Pointer to the buffer to read
- *                                to or write from.  This needs
- *                                to be turned into a pointer.
- *         direction:             Read or Write.
- */
-static void
-rw_fb_span(fxMesaContext fxMesa,
-           GrBuffer_t target_buffer,
-           FxU32 xpos,
-           FxU32 ypos,
-           FxU32 xlength,
-           FxU32 data_size, void *buffer, FBS_DIRECTION direction)
-{
-    GrLfbInfo_t info;
-    BEGIN_BOARD_LOCK();
-    info.size = sizeof(info);
-
-    if (grLfbLock
-        (direction == FBS_READ ? GR_LFB_READ_ONLY : GR_LFB_WRITE_ONLY,
-         target_buffer, GR_LFBWRITEMODE_ANY, GR_ORIGIN_UPPER_LEFT, FXFALSE,
-         &info)) {
-        const GLint winX = fxMesa->x_offset;
-        const GLint winY = fxMesa->y_offset + fxMesa->height - 1;
-#ifdef XF86DRI
-        /* stride in data elements */
-        const GLint srcStride = (fxMesa->glCtx->Color.DrawBuffer == GL_FRONT)
-            ? (fxMesa->screen_width)
-            : (info.strideInBytes / data_size);
-#else
-        /* stride in data elements */
-        const GLint srcStride = info.strideInBytes / data_size;
-#endif
-        GLushort *data16 = (GLushort *) info.lfbPtr
-            + (winY - ypos) * srcStride + (winX + xpos);
-        GLubyte *target16 = (GLubyte *) buffer;
-        GLubyte *data8 = (GLubyte *) data16;
-        GLubyte *target8 = (GLubyte *) buffer;
-        GLuint *data32 = (GLuint *) data16;
-        GLuint *target32 = (GLuint *) buffer;
-        GLuint i, j;
-
-        for (i = j = 0; i < xlength; i += 1, j += 1) {
-            switch (data_size) {
-            case 1:
-                switch (direction) {
-                case FBS_READ:
-                    *target8++ = *data8++;
-                    break;
-                case FBS_WRITE:
-                    *data8++ = *target8++;
-                    break;
-                }
-                break;
-            case 2:
-                switch (direction) {
-                case FBS_READ:
-                    *target16++ = *data16++;
-                    break;
-                case FBS_WRITE:
-                    *data16++ = *target16++;
-                    break;
-                }
-                break;
-            case 4:
-                switch (direction) {
-                case FBS_READ:
-                    *target32++ = *data32++;
-                    break;
-                case FBS_WRITE:
-                    *data32++ = *target32++;
-                    break;
-                }
-                break;
-            }
-        }
-        grLfbUnlock(direction ==
-                    FBS_READ ? GR_LFB_READ_ONLY : GR_LFB_WRITE_ONLY,
-                    target_buffer);
-    }
-    END_BOARD_LOCK();
-}
-
-static FxBool
-fb_point_is_clipped(fxMesaContext fxMesa, FxU32 dst_x, FxU32 dst_y)
-{
-    int i;
-    for (i = 0; i < fxMesa->numClipRects; i++) {
-        if ((dst_x >= fxMesa->pClipRects[i].x1) &&
-            (dst_x < fxMesa->pClipRects[i].x2) &&
-            (dst_y >= fxMesa->pClipRects[i].y1) &&
-            (dst_y < fxMesa->pClipRects[i].y2)) {
-            return GL_FALSE;
-        }
-    }
-    return GL_TRUE;
-}
 
 static FxBool
 writeRegionClipped(fxMesaContext fxMesa, GrBuffer_t dst_buffer,
@@ -281,7 +169,8 @@ writeRegionClipped(fxMesaContext fxMesa, GrBuffer_t dst_buffer,
 
 
 
-/* KW: Rearranged the args in the call to grLfbWriteRegion().
+/*
+ * KW: Rearranged the args in the call to grLfbWriteRegion().
  */
 #define LFB_WRITE_SPAN_MESA(dst_buffer,         \
                             dst_x,              \
@@ -298,13 +187,9 @@ writeRegionClipped(fxMesaContext fxMesa, GrBuffer_t dst_buffer,
                    src_stride,                  \
                    src_data)                    \
 
-
-
-
 /*
  * 16bpp span/pixel functions
  */
-
 static void
 write_R5G6B5_rgba_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
                        const GLubyte rgba[][4], const GLubyte mask[])
@@ -330,8 +215,7 @@ write_R5G6B5_rgba_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
                     LFB_WRITE_SPAN_MESA(fxMesa->currentFB, x + i - span,
                                         bottom - y,
                                         /* GR_LFB_SRC_FMT_8888, */ span,
-                                        /*1, */ 0,
-                                        (void *) rgba[i - span]);
+                                        /*1, */ 0, (void *) rgba[i - span]);
                     span = 0;
                 }
             }
@@ -378,8 +262,7 @@ write_R5G6B5_rgb_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
                     LFB_WRITE_SPAN_MESA(fxMesa->currentFB, x + i - span,
                                         bottom - y,
                                         /*GR_LFB_SRC_FMT_8888, */ span,
-                                        /* 1, */ 0,
-                                        (void *) rgba);
+                                        /* 1, */ 0, (void *) rgba);
                     span = 0;
                 }
             }
@@ -467,7 +350,8 @@ read_R5G6B5_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
     info.size = sizeof(info);
     if (grLfbLock(GR_LFB_READ_ONLY,
                   fxMesa->currentFB,
-                  GR_LFBWRITEMODE_ANY, GR_ORIGIN_UPPER_LEFT, FXFALSE, &info)) {
+                  GR_LFBWRITEMODE_ANY,
+                  GR_ORIGIN_UPPER_LEFT, FXFALSE, &info)) {
         const GLint winX = fxMesa->x_offset;
         const GLint winY = fxMesa->y_offset + fxMesa->height - 1;
 #ifdef XF86DRI
@@ -769,7 +653,7 @@ read_R8G8B8_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
         }
         else {
             /* back buffer */
-            GLint srcStride = /*info.strideInBytes; */ 8192 / 2; /* XXX a hack! */
+            GLint srcStride = info.strideInBytes / 2;
             const GLubyte *src = (const GLubyte *) info.lfbPtr
                 + (winY - y) * srcStride + (winX + x) * 4;
             GLuint i;
@@ -1004,7 +888,7 @@ write_R8G8B8A8_rgba_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
         }
         else {
             /* back buffer */
-            GLint dstStride = 8192; /* XXX a hack  info.strideInBytes; */
+            GLint dstStride = info.strideInBytes;
             GLubyte *dst = (GLubyte *) info.lfbPtr
                 + (winY - y) * dstStride + (winX + x) * 4;
             if (mask) {
@@ -1086,7 +970,7 @@ read_R8G8B8A8_span(const GLcontext * ctx, GLuint n, GLint x, GLint y,
         }
         else {
             /* back buffer */
-            GLint srcStride = 1024; /* XXX a hack */
+            GLint srcStride = info.strideInBytes / sizeof(GLuint);
             const GLuint *src32 = (const GLuint *) info.lfbPtr
                 + (winY - y) * srcStride + (winX + x);
             GLuint i;
@@ -1211,6 +1095,241 @@ read_R8G8B8A8_pixels(const GLcontext * ctx,
 /*
  * Depth buffer read/write functions.
  */
+/*
+ * To read the frame buffer, we need to lock and unlock it.  The
+ * four macros {READ,WRITE}_FB_SPAN_{LOCK,UNLOCK}
+ * do this for us.
+ *
+ * Note that the lock must be matched with an unlock.  These
+ * macros include a spare curly brace, so they must
+ * be syntactically matched.
+ */
+#define READ_FB_SPAN_LOCK(info, target_buffer)                      \
+  BEGIN_BOARD_LOCK();                                               \
+  (info).size=sizeof(info);                                           \
+  if (grLfbLock(GR_LFB_READ_ONLY,                                   \
+                target_buffer,                                      \
+                GR_LFBWRITEMODE_ANY,                                \
+                GR_ORIGIN_LOWER_LEFT,                               \
+                FXFALSE,                                            \
+                &(info))) {
+#define READ_FB_SPAN_UNLOCK(target_buffer)                          \
+    grLfbUnlock(GR_LFB_READ_ONLY, target_buffer);                   \
+  }                                                                 \
+  END_BOARD_LOCK();
+
+
+#define WRITE_FB_SPAN_LOCK(info, target_buffer, write_mode)         \
+  BEGIN_BOARD_LOCK();                                               \
+  info.size=sizeof(info);                                           \
+  if (grLfbLock(GR_LFB_WRITE_ONLY,                                  \
+                target_buffer,                                      \
+                write_mode,                                         \
+                GR_ORIGIN_LOWER_LEFT,                               \
+                FXFALSE,                                            \
+                &info)) {
+#define WRITE_FB_SPAN_UNLOCK(target_buffer)                         \
+    grLfbUnlock(GR_LFB_READ_ONLY, target_buffer);                   \
+  }                                                                 \
+  END_BOARD_LOCK();
+
+/*
+ * Because the Linear Frame Buffer is not necessarily aligned
+ * with the depth buffer, we have to do some fiddling
+ * around to get the right addresses.
+ *
+ * Perhaps a picture is in order.  The Linear Frame Buffer
+ * looks like this:
+ *
+ *   |<----------------------info.strideInBytes------------->|
+ *   |<-----physicalStrideInBytes------->|
+ *   +-----------------------------------+xxxxxxxxxxxxxxxxxxx+
+ *   |                                   |                   |
+ *   |          Legal Memory             |  Forbidden Zone   |
+ *   |                                   |                   |
+ *   +-----------------------------------+xxxxxxxxxxxxxxxxxxx+
+ *
+ * You can only reliably read and write legal locations.  Reads
+ * and writes from the Forbidden Zone will return undefined values,
+ * and may cause segmentation faults.
+ *
+ * Now, the depth buffer may not end up in a location such each
+ * scan line is an LFB line.  For example, the depth buffer may
+ * look like this:
+ *
+ *    wrapped               ordinary.
+ *   +-----------------------------------+xxxxxxxxxxxxxxxxxxx+
+ *   |0000000000000000000000             |                   | back
+ *   |1111111111111111111111             |                   | buffer
+ *   |2222222222222222222222             |                   |
+ *   |4096b align. padxx00000000000000000|  Forbidden Zone   | depth
+ *   |0000              11111111111111111|                   | buffer
+ *   |1111              22222222222222222|                   |
+ *   |2222                               |                   |
+ *   +-----------------------------------+xxxxxxxxxxxxxxxxxxx+
+ * where each number is the scan line number.  We know it will
+ * be aligned on 128 byte boundaries, at least.  Aligning this
+ * on a scanline boundary causes the back and depth buffers to
+ * thrash in the SST1 cache.  (Note that the back buffer is always
+ * allocated at the beginning of LFB memory, and so it is always
+ * properly aligned with the LFB stride.)
+ *
+ * We call the beginning of the line (which is the rightmost
+ * part of the depth line in the picture above) the *ordinary* part
+ * of the scanline, and the end of the line (which is the
+ * leftmost part, one line below) the *wrapped* part of the scanline.
+ * a.) We need to know what x value to subtract from the screen
+ *     x coordinate to index into the wrapped part.
+ * b.) We also need to figure out if we need to read from the ordinary
+ *     part scan line, or from the wrapped part of the scan line.
+ *
+ * [ad a]
+ * The first wrapped x coordinate is that coordinate such that
+ *           depthBufferOffset&(info.strideInBytes) + x*elmentSize  {*}
+ *                            > physicalStrideInBytes
+ *     where depthBufferOffset is the LFB distance in bytes
+ *     from the back buffer to the depth buffer.  The expression
+ *           depthBufferOffset&(info.strideInBytes)
+ *     is then the offset (in bytes) from the beginining of (any)
+ *     depth buffer line to first element in the line.
+ * Simplifying inequation {*} above we see that x is the smallest
+ * value such that
+ *         x*elementSize > physicalStrideInBytes                      {**}
+ *                            - depthBufferOffset&(info.strideInBytes)
+ * Now, we know that both the summands on the right are multiples of
+ * 128, and elementSize <= 4, so if equality holds in {**}, x would
+ * be a multiple of 32.  Thus we can set x to
+ *         xwrapped = (physicalStrideInBytes
+ *                      - depthBufferOffset&(info.strideInBytes))/elementSize
+ *                      + 1
+ *
+ * [ad b]
+ * Question b is now simple.  We read from the wrapped scan line if
+ * x is greater than xwrapped.
+ */
+#define TILE_WIDTH_IN_BYTES		128
+#define TILE_WIDTH_IN_ZOXELS(bpz)	(TILE_WIDTH_IN_BYTES/(bpz))
+#define TILE_HEIGHT_IN_LINES		32
+typedef struct
+{
+    void *lfbPtr;
+    void *lfbWrapPtr;
+    FxU32 LFBStrideInElts;
+    FxU32 firstWrappedX;
+}
+LFBParameters;
+static void GetBackBufferInfo(GrLfbInfo_t * backBufferInfo);
+
+static void GetFbParams(fxMesaContext fxMesa,
+                        GrLfbInfo_t * info,
+                        GrLfbInfo_t * backBufferInfo,
+                        LFBParameters * ReadParams, FxU32 elementSize);
+
+/*
+ * We need information about the back buffer.  Note that
+ * this function *cannot be called* while the aux buffer
+ * is locked, or the caller will hang.
+ *
+ * Only Glide knows the LFB address of the back and depth
+ * offsets.  The upper levels of Mesa know the depth offset,
+ * but that is not in LFB space, it is tiled memory space,
+ * and is not useable for us.
+ */
+static void
+GetBackBufferInfo(GrLfbInfo_t * backBufferInfo)
+{
+    READ_FB_SPAN_LOCK(*backBufferInfo, GR_BUFFER_BACKBUFFER);
+    READ_FB_SPAN_UNLOCK(GR_BUFFER_BACKBUFFER);
+}
+
+static void
+GetFbParams(fxMesaContext fxMesa,
+            GrLfbInfo_t * info,
+            GrLfbInfo_t * backBufferInfo,
+            LFBParameters * ReadParamsp, FxU32 elementSize)
+{
+    FxU32 physicalStrideInBytes, bufferOffset;
+    FxU32 strideInBytes = info->strideInBytes;
+    FxU32 lfbPtr = (FxU32) (info->lfbPtr);
+
+    /*
+     * These two come directly from the info structure.
+     */
+    ReadParamsp->lfbPtr = (void *) lfbPtr;
+    ReadParamsp->LFBStrideInElts = strideInBytes / elementSize;
+    /*
+     * Now, calculate the value of firstWrappedX.
+     *
+     * The physical stride is the screen width in bytes rounded up to
+     * the next highest multiple of 128 bytes.  Note that this fails
+     * when TILE_WIDTH_IN_BYTES is not a power of two.
+     *
+     * The buffer Offset is the distance between the beginning of
+     * the LFB space, which is the beginning of the back buffer,
+     * and the buffer we are gathering information about.
+     * We want to make this routine usable for operations on the
+     * back buffer, though we don't actually use it on the back
+     * buffer.  Note, then, that if bufferOffset == 0, the firstWrappedX
+     * is in the forbidden zone, and is therefore never reached.
+     *
+     * Note that if
+     *     physicalStrideInBytes
+     *             < bufferOffset&(info->strideInBytes-1)
+     * the buffer begins in the forbidden zone.  We assert for this.
+     */
+    bufferOffset = lfbPtr - (FxU32) backBufferInfo->lfbPtr;
+    physicalStrideInBytes
+        = (fxMesa->screen_width * elementSize + TILE_WIDTH_IN_BYTES - 1)
+        & ~(TILE_WIDTH_IN_BYTES - 1);
+    assert(physicalStrideInBytes > (bufferOffset & (strideInBytes - 1)));
+    ReadParamsp->firstWrappedX
+        = (physicalStrideInBytes
+           - (bufferOffset & (strideInBytes - 1))) / elementSize;
+    /*
+     * This is the address of the next physical line.
+     */
+    ReadParamsp->lfbWrapPtr
+        = (void *) ((FxU32) backBufferInfo->lfbPtr
+                    + (bufferOffset & ~(strideInBytes - 1))
+                    + (TILE_HEIGHT_IN_LINES) * strideInBytes);
+}
+
+/*
+ * These macros fetch data from the frame buffer.  The type is
+ * the type of data we want to fetch.  It should match the type
+ * whose size was used with GetFbParams to fill in the structure
+ * in *ReadParamsp.  We have a macro to read the ordinary
+ * part, a second macro to read the wrapped part, and one which
+ * will do either.  When we are reading a span, we will know
+ * when the ordinary part ends, so there's no need to test for
+ * it.  However, when reading and writing pixels, we don't
+ * necessarily know.  I suppose it's a matter of taste whether
+ * it's better in the macro or in the call.
+ *
+ * Recall that x and y are screen coordinates.
+ */
+#define GET_FB_DATA(ReadParamsp, type, x, y)                        \
+   (((x) < (ReadParamsp)->firstWrappedX)                            \
+        ? (((type *)((ReadParamsp)->lfbPtr))                        \
+                 [(y) * ((ReadParamsp)->LFBStrideInElts)            \
+                   + (x)])                                          \
+        : (((type *)((ReadParamsp)->lfbWrapPtr))                    \
+                 [((y)) * ((ReadParamsp)->LFBStrideInElts)          \
+                   + ((x) - (ReadParamsp)->firstWrappedX)]))
+#define GET_ORDINARY_FB_DATA(ReadParamsp, type, x, y)               \
+    (((type *)((ReadParamsp)->lfbPtr))                              \
+                 [(y) * ((ReadParamsp)->LFBStrideInElts)            \
+                   + (x)])
+#define GET_WRAPPED_FB_DATA(ReadParamsp, type, x, y)                \
+    (((type *)((ReadParamsp)->lfbWrapPtr))                          \
+                 [((y)) * ((ReadParamsp)->LFBStrideInElts)          \
+                   + ((x) - (ReadParamsp)->firstWrappedX)])
+#define PUT_FB_DATA(ReadParamsp, type, x, y, value)                        \
+    (GET_FB_DATA(ReadParamsp, type, x, y) = (type)(value))
+#define PUT_ORDINARY_FB_DATA(ReadParamsp, type, x, y, value)              \
+    (GET_ORDINARY_FB_DATA(ReadParamsp, type, x, y) = (type)(value))
+#define PUT_WRAPPED_FB_DATA(ReadParamsp, type, x, y, value)                \
+    (GET_WRAPPED_FB_DATA(ReadParamsp, type, x, y) = (type)(value))
 
 void
 fxDDWriteDepthSpan(GLcontext * ctx,
@@ -1218,87 +1337,141 @@ fxDDWriteDepthSpan(GLcontext * ctx,
                    const GLubyte mask[])
 {
     fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
-    GLint bottom = fxMesa->height + fxMesa->y_offset - 1;
+    GLint bottom = fxMesa->y_offset + fxMesa->height - 1;
     GLuint depth_size = fxMesa->glVis->DepthBits;
     GLuint stencil_size = fxMesa->glVis->StencilBits;
-
+    GrLfbInfo_t read_info, write_info;
+    GLubyte visMask[MAX_WIDTH];
     if (MESA_VERBOSE & VERBOSE_DRIVER) {
         fprintf(stderr, "fxmesa: fxDDWriteDepthSpan(...)\n");
     }
 
+    assert((depth_size == 16) || (depth_size == 24) || (depth_size == 32));
+    /*
+     * Convert x and y to screen coordinates.
+     */
     x += fxMesa->x_offset;
-
+    y = bottom - y;
     if (mask) {
         GLint i;
-        for (i = 0; i < n; i++) {
-            if (mask[i]) {
-                GLshort d16;
-                GLuint d32;
-                switch (depth_size) {
-                case 16:
+        GLushort d16;
+        GrLfbInfo_t backBufferInfo;
+
+        switch (depth_size) {
+        case 16:
+            for (i = 0; i < n; i++) {
+                if (mask[i]) {
                     d16 = depth[i];
-                    writeRegionClipped(fxMesa, GR_BUFFER_AUXBUFFER, x + i,
-                                       bottom - y, GR_LFB_SRC_FMT_ZA16, 1, 1,
-                                       0, (void *) &d16);
-                    break;
-                case 32:
-                    if (!fb_point_is_clipped(fxMesa, x + i, bottom - y)) {
+                    writeRegionClipped(fxMesa, GR_BUFFER_AUXBUFFER, x + i, y,
+                                       GR_LFB_SRC_FMT_ZA16, 1, 1, 0,
+                                       (void *) &d16);
+                }
+            }
+            break;
+        case 24:
+        case 32:
+            GetBackBufferInfo(&backBufferInfo);
+            READ_FB_SPAN_LOCK(read_info, GR_BUFFER_AUXBUFFER);
+            WRITE_FB_SPAN_LOCK(write_info, GR_BUFFER_AUXBUFFER,
+                               GR_LFBWRITEMODE_Z32);
+            generate_vismask(fxMesa, x, y, n, visMask);
+            {
+                LFBParameters ReadParams;
+                int wrappedPartStart;
+                GetFbParams(fxMesa, &read_info, &backBufferInfo,
+                            &ReadParams, sizeof(GLuint));
+                if (ReadParams.firstWrappedX <= x) {
+                    wrappedPartStart = 0;
+                }
+                else if (n <= (ReadParams.firstWrappedX - x)) {
+                    wrappedPartStart = n;
+                }
+                else {
+                    wrappedPartStart = n - (ReadParams.firstWrappedX - x);
+                }
+                for (i = 0; i < wrappedPartStart; i++) {
+                    GLuint d32;
+                    if (mask[i] && visMask[i]) {
                         if (stencil_size > 0) {
-                            rw_fb_span(fxMesa,
-                                       GR_BUFFER_AUXBUFFER,
-                                       x + i, bottom - y,
-                                       1, sizeof(GLdepth), &d32, FBS_READ);
-                            d32 = depth[i] & 0xFF000000;
-                            break;
+                            d32 =
+                                GET_ORDINARY_FB_DATA(&ReadParams, GLuint,
+                                                     x + i, y);
+                            d32 =
+                                (d32 & 0xFF000000) | (depth[i] & 0x00FFFFFF);
                         }
                         else {
                             d32 = depth[i];
                         }
-                        rw_fb_span(fxMesa,
-                                   GR_BUFFER_AUXBUFFER,
-                                   x + i, bottom - y,
-                                   1, sizeof(GLdepth), &d32, FBS_WRITE);
                     }
+                    PUT_ORDINARY_FB_DATA(&ReadParams, GLuint, x + i, y, &d32);
+                }
+                for (; i < n; i++) {
+                    GLuint d32;
+                    if (mask[i] && visMask[i]) {
+                        if (stencil_size > 0) {
+                            d32 =
+                                GET_WRAPPED_FB_DATA(&ReadParams, GLuint,
+                                                    x + i, y);
+                            d32 =
+                                (d32 & 0xFF000000) | (depth[i] & 0x00FFFFFF);
+                        }
+                        else {
+                            d32 = depth[i];
+                        }
+                    }
+                    PUT_WRAPPED_FB_DATA(&ReadParams, GLuint, x + i, y, &d32);
                 }
             }
+            WRITE_FB_SPAN_UNLOCK(GR_BUFFER_AUXBUFFER);
+            READ_FB_SPAN_UNLOCK(GR_BUFFER_AUXBUFFER);
+            break;
         }
     }
     else {
         GLushort depth16[MAX_WIDTH];
         GLint i;
         GLuint d32;
+        GrLfbInfo_t backBufferInfo;
+
         switch (depth_size) {
         case 16:
             for (i = 0; i < n; i++) {
                 depth16[i] = depth[i];
             }
-            writeRegionClipped(fxMesa, GR_BUFFER_AUXBUFFER, x, bottom - y,
+            writeRegionClipped(fxMesa, GR_BUFFER_AUXBUFFER, x, y,
                                GR_LFB_SRC_FMT_ZA16, n, 1, 0,
                                (void *) depth16);
             break;
+        case 24:
         case 32:
-            for (i = 0; i < n; i++) {
-                if (fb_point_is_clipped(fxMesa, x + i, bottom - y)) {
-                    if (stencil_size > 0) {
-                        rw_fb_span(fxMesa,
-                                   GR_BUFFER_AUXBUFFER,
-                                   x + i, bottom - y,
-                                   1, sizeof(GLdepth), &d32, FBS_READ);
-                        d32 = (d32 & 0xFF0000) | (depth[i] & 0x00FFFFFF);
+            GetBackBufferInfo(&backBufferInfo);
+            READ_FB_SPAN_LOCK(read_info, GR_BUFFER_AUXBUFFER);
+            WRITE_FB_SPAN_LOCK(write_info,
+                               GR_BUFFER_AUXBUFFER, GR_LFBWRITEMODE_Z32);
+            generate_vismask(fxMesa, x, y, n, visMask);
+            {
+                LFBParameters ReadParams;
+                GetFbParams(fxMesa, &read_info, &backBufferInfo,
+                            &ReadParams, sizeof(GLuint));
+                for (i = 0; i < n; i++) {
+                    if (visMask[i]) {
+                        if (stencil_size > 0) {
+                            d32 = GET_FB_DATA(&ReadParams, GLuint, x + i, y);
+                            d32 =
+                                (d32 & 0xFF000000) | (depth[i] & 0x00FFFFFF);
+                        }
+                        else {
+                            d32 = depth[i];
+                        }
+                        PUT_FB_DATA(&ReadParams, GLuint, x + i, y, &d32);
                     }
-                    else {
-                        d32 = depth[i];
-                    }
-                    rw_fb_span(fxMesa,
-                               GR_BUFFER_AUXBUFFER,
-                               x + i, bottom - y,
-                               1, sizeof(GLdepth), &d32, FBS_WRITE);
                 }
             }
+            WRITE_FB_SPAN_UNLOCK(GR_BUFFER_AUXBUFFER);
+            READ_FB_SPAN_UNLOCK(GR_BUFFER_AUXBUFFER);
         }
     }
 }
-
 
 void
 fxDDReadDepthSpan(GLcontext * ctx,
@@ -1310,33 +1483,65 @@ fxDDReadDepthSpan(GLcontext * ctx,
     GLuint i;
     GLuint depth_size = fxMesa->glVis->DepthBits;
     GLuint stencil_size = fxMesa->glVis->StencilBits;
+    GrLfbInfo_t info;
 
     if (MESA_VERBOSE & VERBOSE_DRIVER) {
         fprintf(stderr, "fxmesa: fxDDReadDepthSpan(...)\n");
     }
 
+    /*
+     * Convert to screen coordinates.
+     */
     x += fxMesa->x_offset;
+    y = bottom - y;
     switch (depth_size) {
     case 16:
-        FX_grLfbReadRegion(GR_BUFFER_AUXBUFFER, x, bottom - y, n, 1, 0,
-                           depth16);
+        FX_grLfbReadRegion(GR_BUFFER_AUXBUFFER, x, y, n, 1, 0, depth16);
         for (i = 0; i < n; i++) {
             depth[i] = depth16[i];
         }
         break;
+    case 24:
     case 32:
-        rw_fb_span(fxMesa,
-                   GR_BUFFER_AUXBUFFER,
-                   x, bottom - y, n, sizeof(GLdepth), depth, FBS_READ);
-        if (stencil_size > 0) {
-            for (i = 0; i < n; i++) {
-                depth[i] &= 0xFFFFFF;
+        {
+            LFBParameters ReadParams;
+            GrLfbInfo_t backBufferInfo;
+            int wrappedPartStart;
+
+            GetBackBufferInfo(&backBufferInfo);
+            READ_FB_SPAN_LOCK(info, GR_BUFFER_AUXBUFFER);
+            GetFbParams(fxMesa, &info, &backBufferInfo,
+                        &ReadParams, sizeof(GLuint));
+            if (ReadParams.firstWrappedX <= x) {
+                wrappedPartStart = 0;
             }
+            else if (n <= (ReadParams.firstWrappedX - x)) {
+                wrappedPartStart = n;
+            }
+            else {
+                wrappedPartStart = (ReadParams.firstWrappedX - x);
+            }
+            /*
+             * Read the line.
+             */
+            for (i = 0; i < wrappedPartStart; i++) {
+                const GLuint mask =
+                    (stencil_size > 0) ? 0x00FFFFFF : 0xFFFFFFFF;
+                depth[i] =
+                    GET_ORDINARY_FB_DATA(&ReadParams, GLuint, x + i, y);
+                depth[i] &= mask;
+            }
+            for (; i < n; i++) {
+                const GLuint mask =
+                    (stencil_size > 0) ? 0x00FFFFFF : 0xFFFFFFFF;
+                depth[i] = GET_WRAPPED_FB_DATA(&ReadParams, GLuint, x + i, y);
+                depth[i] &= mask;
+            }
+            READ_FB_SPAN_UNLOCK(GR_BUFFER_AUXBUFFER);
+            break;
         }
     }
 }
-
-
 
 void
 fxDDWriteDepthPixels(GLcontext * ctx,
@@ -1346,49 +1551,61 @@ fxDDWriteDepthPixels(GLcontext * ctx,
     fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
     GLint bottom = fxMesa->height + fxMesa->y_offset - 1;
     GLuint i;
+    GLushort d16;
     GLuint d32;
     GLuint depth_size = fxMesa->glVis->DepthBits;
     GLuint stencil_size = fxMesa->glVis->StencilBits;
+    GrLfbInfo_t read_info;
+    GrLfbInfo_t write_info;
+    int xpos;
+    int ypos;
+    GrLfbInfo_t backBufferInfo;
 
     if (MESA_VERBOSE & VERBOSE_DRIVER) {
         fprintf(stderr, "fxmesa: fxDDWriteDepthPixels(...)\n");
     }
 
-    for (i = 0; i < n; i++) {
-        if (mask[i]) {
-            int xpos = x[i] + fxMesa->x_offset;
-            int ypos = bottom - y[i];
-            GLushort d16 = depth[i];
-            switch (depth_size) {
-            case 16:
-                writeRegionClipped(fxMesa, GR_BUFFER_AUXBUFFER, xpos, ypos,
-                                   GR_LFB_SRC_FMT_ZA16, 1, 1, 0,
-                                   (void *) &d16);
-                break;
-            case 32:
-                if (!fb_point_is_clipped(fxMesa, xpos, ypos)) {
-                    if (stencil_size > 0) {
-                        /*
-                         * Should I sign extend this?  I don't
-                         * believe so, since GLdepth is unsigned.
-                         */
-                        rw_fb_span(fxMesa,
-                                   GR_BUFFER_AUXBUFFER,
-                                   xpos, ypos, 1, sizeof(GLdepth), &d32,
-                                   FBS_READ);
-                        d32 = (d32 & ~0xFF000000) | (depth[i] & 0x00FFFFFF);
+    switch (depth_size) {
+    case 16:
+        for (i = 0; i < n; i++) {
+            xpos = x[i] + fxMesa->x_offset;
+            ypos = bottom - y[i];
+            d16 = depth[i];
+            writeRegionClipped(fxMesa, GR_BUFFER_AUXBUFFER, xpos, ypos,
+                               GR_LFB_SRC_FMT_ZA16, 1, 1, 0, (void *) &d16);
+        }
+        break;
+    case 24:
+    case 32:
+        GetBackBufferInfo(&backBufferInfo);
+        READ_FB_SPAN_LOCK(read_info, GR_BUFFER_AUXBUFFER);
+        WRITE_FB_SPAN_LOCK(write_info,
+                           GR_BUFFER_AUXBUFFER, GR_LFBWRITEMODE_Z32);
+        {
+            LFBParameters ReadParams;
+            GetFbParams(fxMesa, &read_info, &backBufferInfo,
+                        &ReadParams, sizeof(GLuint));
+            for (i = 0; i < n; i++) {
+                if (mask[i]) {
+                    if (visible_pixel(fxMesa, x[i], y[i])) {
+                        xpos = x[i] + fxMesa->x_offset;
+                        ypos = bottom - y[i];
+                        if (stencil_size > 0) {
+                            d32 =
+                                GET_FB_DATA(&ReadParams, GLuint, xpos, ypos);
+                            d32 = (d32 & 0xFF000000) | (depth[i] & 0xFFFFFF);
+                        }
+                        else {
+                            d32 = depth[i];
+                        }
+                        PUT_FB_DATA(&ReadParams, GLuint, xpos, ypos, &d32);
                     }
-                    else {
-                        d32 = depth[i];
-                    }
-                    rw_fb_span(fxMesa,
-                               GR_BUFFER_AUXBUFFER,
-                               xpos, ypos, 1, sizeof(GLdepth), &d32,
-                               FBS_WRITE);
                 }
-                break;
             }
         }
+        WRITE_FB_SPAN_UNLOCK(GR_BUFFER_AUXBUFFER);
+        READ_FB_SPAN_UNLOCK(GR_BUFFER_AUXBUFFER);
+        break;
     }
 }
 
@@ -1400,194 +1617,63 @@ fxDDReadDepthPixels(GLcontext * ctx, GLuint n,
     fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
     GLint bottom = fxMesa->height + fxMesa->y_offset - 1;
     GLuint i;
+    GLuint depth_size = fxMesa->glVis->DepthBits;
+    GLushort d16;
+    int xpos;
+    int ypos;
+    GrLfbInfo_t info;
+    GLuint stencil_size;
+    GrLfbInfo_t backBufferInfo;
 
     if (MESA_VERBOSE & VERBOSE_DRIVER) {
         fprintf(stderr, "fxmesa: fxDDReadDepthPixels(...)\n");
     }
 
-    for (i = 0; i < n; i++) {
-        int xpos = x[i] + fxMesa->x_offset;
-        int ypos = bottom - y[i];
-        GLushort d16;
-        GLuint d32;
-        GLuint depth_size = fxMesa->glVis->DepthBits;
-        GLuint stencil_size = fxMesa->glVis->StencilBits;
-
-        assert((depth_size == 16) || (depth_size == 24)
-               || (depth_size == 32));
-        switch (depth_size) {
-        case 16:
+    assert((depth_size == 16) || (depth_size == 24) || (depth_size == 32));
+    switch (depth_size) {
+    case 16:
+        for (i = 0; i < n; i++) {
+            xpos = x[i] + fxMesa->x_offset;
+            ypos = bottom - y[i];
             FX_grLfbReadRegion(GR_BUFFER_AUXBUFFER, xpos, ypos, 1, 1, 0,
                                &d16);
             depth[i] = d16;
-            break;
-        case 24:
-        case 32:
-            rw_fb_span(fxMesa,
-                       GR_BUFFER_AUXBUFFER,
-                       xpos, ypos, 1, depth_size / 8, &d32, FBS_READ);
-            /*
-             * Get rid of the stencil bits.  Should I sign
-             * extend this?  I don't believe so, since GLdepth
-             * is unsigned.
-             */
-            if (stencil_size > 0) {
-                d32 &= 0xFFFFFF;
-            }
-            depth[i] = d32;
-            break;
-        default:
-            assert(0);
         }
+        break;
+    case 24:
+    case 32:
+        GetBackBufferInfo(&backBufferInfo);
+        READ_FB_SPAN_LOCK(info, GR_BUFFER_AUXBUFFER);
+        stencil_size = fxMesa->glVis->StencilBits;
+        {
+            LFBParameters ReadParams;
+            GetFbParams(fxMesa, &info, &backBufferInfo,
+                        &ReadParams, sizeof(GLuint));
+            for (i = 0; i < n; i++) {
+                GLuint d32;
+
+                /*
+                 * Convert to screen coordinates.
+                 */
+                xpos = x[i] + fxMesa->x_offset;
+                ypos = bottom - y[i];
+                d32 = GET_FB_DATA(&ReadParams, GLuint, xpos, ypos);
+                if (stencil_size > 0) {
+                    d32 &= 0x00FFFFFF;
+                }
+                depth[i] = d32;
+            }
+        }
+        READ_FB_SPAN_UNLOCK(GR_BUFFER_AUXBUFFER);
+        break;
+    default:
+        assert(0);
     }
 }
-
 
 /*
  * Stencil buffer read/write functions.
  */
-
-#define DEPTH_VALUE_TO_STENCIL_VALUE(d)         (((d) >> 24) & 0xFF)
-#define STENCIL_VALUE_TO_DEPTH_VALUE(s,d) \
-        ((((s) & 0xFF) << 24) | ((d) & 0xFFFFFF))
-#define ASSEMBLE_STENCIL_VALUE(os, ns, mask) \
-        (((os) &~ (mask)) | ((ns) & (mask)))
-
-#if 00
-/*
- * Read a horizontal span of stencil values from the stencil buffer.
- */
-void
-fxDDReadStencilSpan(GLcontext * ctx,
-                    GLuint n, GLint x, GLint y, GLstencil stencil[])
-{
-    fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
-    GLint bottom = fxMesa->height + fxMesa->y_offset - 1;
-    GLuint i;
-    int xpos = x + fxMesa->x_offset;
-    int ypos = bottom - y;
-
-    if (MESA_VERBOSE & VERBOSE_DRIVER) {
-        fprintf(stderr, "fxmesa: fxDDReadStencilSpan(...)\n");
-    }
-
-    for (i = 0; i < n; i++, ypos += 1) {
-        GLuint d;
-        rw_fb_span(fxMesa,
-                   GR_BUFFER_AUXBUFFER,
-                   xpos, ypos, 1, sizeof(GLdepth), &d, FBS_READ);
-        stencil[i] = DEPTH_VALUE_TO_STENCIL_VALUE(d);
-    }
-}
-
-/*
- * Write a horizontal span of stencil values into the stencil buffer.
- * If mask is NULL, write all stencil values.
- * Else, only write stencil[i] if mask[i] is non-zero.
- */
-void
-fxDDWriteStencilSpan(GLcontext * ctx,
-                     GLuint n,
-                     GLint x,
-                     GLint y, const GLstencil stencil[], const GLubyte mask[])
-{
-    fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
-    GLint bottom = fxMesa->height + fxMesa->y_offset - 1;
-    GLuint i;
-    int xpos = x + fxMesa->x_offset;
-    int ypos = bottom - y;
-
-    if (MESA_VERBOSE & VERBOSE_DRIVER) {
-        fprintf(stderr, "fxmesa: fxDDWriteStencilSpan(...)\n");
-    }
-
-    for (i = 0; i < n; i++, ypos += 1) {
-        GLdepth d;
-        GLstencil ns;
-        rw_fb_span(fxMesa,
-                   GR_BUFFER_AUXBUFFER,
-                   xpos, ypos, 1, sizeof(GLdepth), &d, FBS_READ);
-        /*
-         * Find the old stencil value, and strip off the bits
-         * we are going to write.
-         */
-        ns = ASSEMBLE_STENCIL_VALUE(DEPTH_VALUE_TO_STENCIL_VALUE(d),
-                                    stencil[i], mask[i]);
-        /*
-         * Now, assemble the new StenDepth value, with the old
-         * depth value, the old stencil value in the bits
-         * where mask is 0, and the new stencil value in the bits
-         * where mask is 1.
-         */
-        d = STENCIL_VALUE_TO_DEPTH_VALUE(ns, d);
-        rw_fb_span(fxMesa,
-                   GR_BUFFER_AUXBUFFER,
-                   xpos, ypos, 1, sizeof(GLdepth), &d, FBS_WRITE);
-    }
-}
-
-/* Write an array of stencil values into the stencil buffer.
- * If mask is NULL, write all stencil values.
- * Else, only write stencil[i] if mask[i] is non-zero.
- */
-void
-fxDDReadStencilPixels(GLcontext * ctx,
-                      GLuint n,
-                      const GLint x[], const GLint y[], GLstencil stencil[])
-{
-    fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
-    GLint bottom = fxMesa->height + fxMesa->y_offset - 1;
-    GLuint i;
-
-    if (MESA_VERBOSE & VERBOSE_DRIVER) {
-        fprintf(stderr, "fxmesa: fxDDReadStencilPixels(...)\n");
-    }
-
-    for (i = 0; i < n; i++) {
-        int xpos = x[i] + fxMesa->x_offset;
-        int ypos = bottom - y[i];
-        GLuint d;
-        rw_fb_span(fxMesa,
-                   GR_BUFFER_AUXBUFFER,
-                   xpos, ypos, 1, sizeof(GLdepth), &d, FBS_READ);
-        stencil[i] = DEPTH_VALUE_TO_STENCIL_VALUE(d);
-    }
-}
-
-/*
- * Read an array of stencil values from the stencil buffer.
- */
-void
-fxDDWriteStencilPixels(GLcontext * ctx,
-                       GLuint n,
-                       const GLint x[],
-                       const GLint y[],
-                       const GLstencil stencil[], const GLstencil mask[])
-{
-    fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
-    GLint bottom = fxMesa->height + fxMesa->y_offset - 1;
-    GLuint i;
-
-    if (MESA_VERBOSE & VERBOSE_DRIVER) {
-        fprintf(stderr, "fxmesa: fxDDWriteStencilPixels(...)\n");
-    }
-
-    for (i = 0; i < n; i++) {
-        int xpos = x[i] + fxMesa->x_offset;
-        int ypos = bottom - y[i];
-        GLuint d;
-        rw_fb_span(fxMesa,
-                   GR_BUFFER_AUXBUFFER,
-                   xpos, ypos, 1, sizeof(GLdepth), &d, FBS_READ);
-        d = STENCIL_VALUE_TO_DEPTH_VALUE(stencil[i], d);
-        rw_fb_span(fxMesa,
-                   GR_BUFFER_AUXBUFFER,
-                   xpos, ypos, 1, sizeof(GLdepth), &d, FBS_WRITE);
-    }
-}
-#endif /* disable fxddStencil* funcs */
-
-
 #define EXTRACT_S_FROM_ZS(zs) (((zs) >> 24) & 0xFF)
 #define EXTRACT_Z_FROM_ZS(zs) ((zs) & 0xffffff)
 #define BUILD_ZS(z, s)  (((s) << 24) | (z))
@@ -1598,48 +1684,50 @@ write_stencil_span(GLcontext * ctx, GLuint n, GLint x, GLint y,
 {
     fxMesaContext fxMesa = FX_CONTEXT(ctx);
     GrLfbInfo_t info;
-    int s;
-    void *d;
+    GrLfbInfo_t backBufferInfo;
 
-    BEGIN_BOARD_LOCK();
-    info.size = sizeof(info);
-    if (grLfbLock(GR_LFB_WRITE_ONLY,
-                  GR_BUFFER_AUXBUFFER,
-                  GR_LFBWRITEMODE_Z32, GR_ORIGIN_UPPER_LEFT, FXFALSE, &info)) {
+    GetBackBufferInfo(&backBufferInfo);
+    WRITE_FB_SPAN_LOCK(info, GR_BUFFER_AUXBUFFER, GR_LFBWRITEMODE_Z32);
+    {
         const GLint winY = fxMesa->y_offset + fxMesa->height - 1;
         const GLint winX = fxMesa->x_offset;
         const GLint scrX = winX + x;
         const GLint scrY = winY - y;
-
-        GLint dstStride = info.strideInBytes;
-        GLubyte *dst = (GLubyte *) info.lfbPtr
-            + (winY - y) * dstStride + (winX + x) * 4;
-        GLuint *dst32 = (GLuint *) dst;
+        LFBParameters ReadParams;
         GLubyte visMask[MAX_WIDTH];
         GLuint i;
+        int wrappedPartStart;
+
+        GetFbParams(fxMesa, &info, &backBufferInfo, &ReadParams,
+                    sizeof(GLuint));
+        if (ReadParams.firstWrappedX <= x) {
+            wrappedPartStart = 0;
+        }
+        else if (n <= (ReadParams.firstWrappedX - x)) {
+            wrappedPartStart = n;
+        }
+        else {
+            wrappedPartStart = (ReadParams.firstWrappedX - x);
+        }
         generate_vismask(fxMesa, scrX, scrY, n, visMask);
-        s = dstStride;
-        d = dst32;
-        for (i = 0; i < n; i++) {
+        for (i = 0; i < wrappedPartStart; i++) {
             if (visMask[i] && (!mask || mask[i])) {
-                GLuint zs = dst32[i];
-                GLuint z = EXTRACT_Z_FROM_ZS(zs);
-                zs = BUILD_ZS(z, stencil[i]);
-                dst32[i] = /*zs; */ stencil[i];
+                GLuint z = GET_ORDINARY_FB_DATA(&ReadParams, GLuint,
+                                                scrX + i, scrY) & 0x00FFFFFF;
+                z |= (stencil[i] & 0xFF) << 24;
+                PUT_ORDINARY_FB_DATA(&ReadParams, GLuint, scrX + i, scrY, z);
             }
         }
-        grLfbUnlock(GR_LFB_WRITE_ONLY, GR_BUFFER_AUXBUFFER);
+        for (; i < n; i++) {
+            if (visMask[i] && (!mask || mask[i])) {
+                GLuint z = GET_WRAPPED_FB_DATA(&ReadParams, GLuint,
+                                               scrX + i, scrY) & 0x00FFFFFF;
+                z |= (stencil[i] & 0xFF) << 24;
+                PUT_WRAPPED_FB_DATA(&ReadParams, GLuint, scrX + i, scrY, z);
+            }
+        }
     }
-    else {
-        s = -1;
-        d = 0;
-    }
-    END_BOARD_LOCK();
-    /*
-       printf("write stencil span %d %p\n", s, d);
-       printf("info: size=%d lfbPtr=%p stride=%x writeMode=%x origin=%x\n",
-       info.size, info.lfbPtr, info.strideInBytes, info.writeMode, info.origin);
-     */
+    WRITE_FB_SPAN_UNLOCK(GR_BUFFER_AUXBUFFER);
 }
 
 
@@ -1649,38 +1737,43 @@ read_stencil_span(GLcontext * ctx, GLuint n, GLint x, GLint y,
 {
     fxMesaContext fxMesa = FX_CONTEXT(ctx);
     GrLfbInfo_t info;
-    /*
-       int s;
-       void *d;
-     */
+    GrLfbInfo_t backBufferInfo;
 
-    BEGIN_BOARD_LOCK();
-    info.size = sizeof(info);
-    if (grLfbLock(GR_LFB_READ_ONLY,
-                  GR_BUFFER_AUXBUFFER,
-                  GR_LFBWRITEMODE_Z32, GR_ORIGIN_UPPER_LEFT, FXFALSE, &info)) {
+    GetBackBufferInfo(&backBufferInfo);
+    READ_FB_SPAN_LOCK(info, GR_BUFFER_AUXBUFFER);
+    {
         const GLint winY = fxMesa->y_offset + fxMesa->height - 1;
         const GLint winX = fxMesa->x_offset;
-        GLint srcStride = /*info.strideInBytes; */ 8192; /* XXX a hack! */
-        const GLubyte *src = (const GLubyte *) info.lfbPtr
-            + (winY - y) * srcStride + (winX + x) * 4;
-        const GLuint *src32 = (const GLuint *) src;
         GLuint i;
+        LFBParameters ReadParams;
+        int wrappedPartStart;
+
         /*
-           s = srcStride;
-           d = src32;
+         * Convert to screen coordinates.
          */
-        for (i = 0; i < n; i++) {
-            stencil[i] = EXTRACT_S_FROM_ZS(src32[i]);
+        x += winX;
+        y = winY - y;
+        GetFbParams(fxMesa, &info, &backBufferInfo, &ReadParams,
+                    sizeof(GLuint));
+        if (ReadParams.firstWrappedX <= x) {
+            wrappedPartStart = 0;
         }
-        grLfbUnlock(GR_LFB_READ_ONLY, GR_BUFFER_AUXBUFFER);
+        else if (n <= (ReadParams.firstWrappedX - x)) {
+            wrappedPartStart = n;
+        }
+        else {
+            wrappedPartStart = (ReadParams.firstWrappedX - x);
+        }
+        for (i = 0; i < wrappedPartStart; i++) {
+            stencil[i] = (GET_ORDINARY_FB_DATA(&ReadParams, GLuint,
+                                               x + i, y) >> 24) & 0xFF;
+        }
+        for (; i < n; i++) {
+            stencil[i] = (GET_WRAPPED_FB_DATA(&ReadParams, GLuint,
+                                              x + i, y) >> 24) & 0xFF;
+        }
     }
-    END_BOARD_LOCK();
-    /*
-       printf("read stencil span %d %p\n", s, d);
-       printf("info: size=%d lfbPtr=%p stride=%x writeMode=%x origin=%x\n",
-       info.size, info.lfbPtr, info.strideInBytes, info.writeMode, info.origin);
-     */
+    READ_FB_SPAN_UNLOCK(GR_BUFFER_AUXBUFFER);
 }
 
 
@@ -1689,13 +1782,32 @@ write_stencil_pixels(GLcontext * ctx, GLuint n,
                      const GLint x[], const GLint y[],
                      const GLstencil stencil[], const GLubyte mask[])
 {
-    /* XXX optimize this */
-    GLuint i;
-    for (i = 0; i < n; i++) {
-        if (mask[i]) {
-            write_stencil_span(ctx, 1, x[i], y[i], stencil + i, mask + i);
+    fxMesaContext fxMesa = FX_CONTEXT(ctx);
+    GrLfbInfo_t info;
+    GrLfbInfo_t backBufferInfo;
+
+    GetBackBufferInfo(&backBufferInfo);
+    WRITE_FB_SPAN_LOCK(info, GR_BUFFER_AUXBUFFER, GR_LFBWRITEMODE_Z32);
+    {
+        const GLint winY = fxMesa->y_offset + fxMesa->height - 1;
+        const GLint winX = fxMesa->x_offset;
+        LFBParameters ReadParams;
+        GLuint i;
+
+        GetFbParams(fxMesa, &info, &backBufferInfo, &ReadParams,
+                    sizeof(GLuint));
+        for (i = 0; i < n; i++) {
+            const GLint scrX = winX + x[i];
+            const GLint scrY = winY - y[i];
+            if ((!mask || mask[i]) && visible_pixel(fxMesa, scrX, scrY)) {
+                GLuint z =
+                    GET_FB_DATA(&ReadParams, GLuint, scrX, scrY) & 0x00FFFFFF;
+                z |= (stencil[i] & 0xFF) << 24;
+                PUT_FB_DATA(&ReadParams, GLuint, scrX, scrY, z);
+            }
         }
     }
+    WRITE_FB_SPAN_UNLOCK(GR_BUFFER_AUXBUFFER);
 }
 
 
@@ -1703,14 +1815,29 @@ static void
 read_stencil_pixels(GLcontext * ctx, GLuint n, const GLint x[],
                     const GLint y[], GLstencil stencil[])
 {
-    /* XXX optimize this */
-    GLuint i;
-    for (i = 0; i < n; i++) {
-        read_stencil_span(ctx, 1, x[i], y[i], stencil + i);
+    fxMesaContext fxMesa = FX_CONTEXT(ctx);
+    GrLfbInfo_t info;
+    GrLfbInfo_t backBufferInfo;
+
+    GetBackBufferInfo(&backBufferInfo);
+    READ_FB_SPAN_LOCK(info, GR_BUFFER_AUXBUFFER);
+    {
+        const GLint winY = fxMesa->y_offset + fxMesa->height - 1;
+        const GLint winX = fxMesa->x_offset;
+        GLuint i;
+        LFBParameters ReadParams;
+
+        GetFbParams(fxMesa, &info, &backBufferInfo, &ReadParams,
+                    sizeof(GLuint));
+        for (i = 0; i < n; i++) {
+            const GLint scrX = winX + x[i];
+            const GLint scrY = winY - y[i];
+            stencil[i] =
+                (GET_FB_DATA(&ReadParams, GLuint, scrX, scrY) >> 24) & 0xFF;
+        }
     }
+    READ_FB_SPAN_UNLOCK(GR_BUFFER_AUXBUFFER);
 }
-
-
 
 void
 fxSetupDDSpanPointers(GLcontext * ctx)
