@@ -689,29 +689,6 @@ Bool I810DRIScreenInit(ScreenPtr pScreen)
    I810InitDma(pScrn);
 
    /* Okay now initialize the dma engine */
-
-   if (!pI810DRI->irq) {
-      pI810DRI->irq = drmGetInterruptFromBusID(pI810->drmSubFD,
-					       ((pciConfigPtr)pI810->PciInfo
-						->thisCard)->busnum,
-					       ((pciConfigPtr)pI810->PciInfo
-						->thisCard)->devnum,
-					       ((pciConfigPtr)pI810->PciInfo
-						->thisCard)->funcnum);
-      if((drmCtlInstHandler(pI810->drmSubFD, pI810DRI->irq)) != 0) {
-	 xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-		    "[drm] failure adding irq handler, there is a device "
-		    "already using that irq\n Consider rearranging your "
-		    "PCI cards\n");
-	 DRICloseScreen(pScreen);
-	 return FALSE;
-      }
-   }
-
-   xf86DrvMsg(pScrn->scrnIndex, X_INFO,
-	      "[drm] dma control initialized, using IRQ %d\n",
-	      pI810DRI->irq);
-
    pI810DRI=(I810DRIPtr)pI810->pDRIInfo->devPrivate;
    pI810DRI->deviceID=pI810->PciInfo->chipType;
    pI810DRI->width=pScrn->virtualX;
