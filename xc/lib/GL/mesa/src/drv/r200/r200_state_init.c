@@ -197,6 +197,7 @@ void r200InitState( r200ContextPtr rmesa )
       rmesa->state.color.drawOffset = rmesa->r200Screen->frontOffset;
       rmesa->state.color.drawPitch  = rmesa->r200Screen->frontPitch;
    }
+
    rmesa->state.pixel.readOffset = rmesa->state.color.drawOffset;
    rmesa->state.pixel.readPitch  = rmesa->state.color.drawPitch;
 
@@ -322,8 +323,6 @@ void r200InitState( r200ContextPtr rmesa )
 	 cmdvec( R200_VS_UCP_ADDR + i, 1, 4 );
    }
 
-   rmesa->last_ReallyEnabled = -1;
-
    /* Initial Harware state:
     */
    rmesa->hw.ctx.cmd[CTX_PP_MISC] = (R200_ALPHA_TEST_PASS |
@@ -379,9 +378,7 @@ void r200InitState( r200ContextPtr rmesa )
 				     R200_ROUND_MODE_TRUNC |
 				     R200_ROUND_PREC_8TH_PIX);
 
-   rmesa->hw.set.cmd[SET_RE_CNTL] = (/* R200_SCISSOR_ENABLE | */
-				     R200_PERSPECTIVE_ENABLE);
-   rmesa->hw.set.cmd[SET_RE_CNTL] = 0;
+   rmesa->hw.set.cmd[SET_RE_CNTL] = (R200_PERSPECTIVE_ENABLE);
 
    rmesa->hw.lin.cmd[LIN_RE_LINE_PATTERN] =
       ((0x0000 & R200_LINE_PATTERN_MASK) |
@@ -417,8 +414,7 @@ void r200InitState( r200ContextPtr rmesa )
 
    rmesa->hw.tex[0].cmd[TEX_PP_TXFILTER] = R200_BORDER_MODE_OGL;
    rmesa->hw.tex[0].cmd[TEX_PP_TXFORMAT] = 
-      (R200_TXFORMAT_PERSPECTIVE_ENABLE |
-       R200_TXFORMAT_ST_ROUTE_STQ0 |
+      (R200_TXFORMAT_ST_ROUTE_STQ0 |
        (2 << R200_TXFORMAT_WIDTH_SHIFT) |
        (2 << R200_TXFORMAT_HEIGHT_SHIFT));
    rmesa->hw.tex[0].cmd[TEX_PP_TXOFFSET] = 0;
@@ -451,8 +447,7 @@ void r200InitState( r200ContextPtr rmesa )
    rmesa->hw.tex[1].cmd[TEX_PP_TXFILTER] = R200_BORDER_MODE_OGL;
 
    rmesa->hw.tex[1].cmd[TEX_PP_TXFORMAT] = 
-      (R200_TXFORMAT_PERSPECTIVE_ENABLE |
-       R200_TXFORMAT_ST_ROUTE_STQ1 |
+      (R200_TXFORMAT_ST_ROUTE_STQ1 |
        (2 << R200_TXFORMAT_WIDTH_SHIFT) |
        (2 << R200_TXFORMAT_HEIGHT_SHIFT));
 

@@ -211,7 +211,7 @@ static const struct gl_pipeline_stage *r200_pipeline[] = {
 			
    /* Else do them here.
     */
-   &_r200_render_stage,
+/*    &_r200_render_stage, */
    &_tnl_render_stage,		/* FALLBACK:  */
    0,
 };
@@ -433,6 +433,8 @@ r200CreateContext( Display *dpy, const __GLcontextModes *glVisual,
 #if DO_DEBUG
    if (getenv("R200_DEBUG"))
       add_debug_flags( getenv("R200_DEBUG") );
+   if (getenv("RADEON_DEBUG"))
+      add_debug_flags( getenv("RADEON_DEBUG") );
 /*    add_debug_flags("ioctl,state,sanity,verbose"); */
 #endif
 

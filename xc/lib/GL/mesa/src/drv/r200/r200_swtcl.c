@@ -277,10 +277,19 @@ static void r200RenderStart( GLcontext *ctx )
        * up to the new vertex format.
        */
       if (setup_tab[ind].vertex_format != rmesa->swtcl.vertex_format) {
+	 int i;
 	 R200_NEWPRIM(rmesa);
-	 rmesa->swtcl.vertex_format = setup_tab[ind].vertex_format;
+	 i = rmesa->swtcl.vertex_format = setup_tab[ind].vertex_format;
 	 rmesa->swtcl.vertex_size = setup_tab[ind].vertex_size;
 	 rmesa->swtcl.vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
+	 
+/* 	 fprintf(stderr, "%s: set vertex_format %d\n", __FUNCTION__, */
+/* 		 rmesa->swtcl.vertex_format); */
+/* 	 r200PrintSetupFlags( "setup flags", rmesa->swtcl.SetupIndex); */
+
+	 R200_STATECHANGE( rmesa, vtx );
+	 rmesa->hw.vtx.cmd[VTX_VTXFMT_0] = se_vtx_fmt_0[i];
+	 rmesa->hw.vtx.cmd[VTX_VTXFMT_1] = se_vtx_fmt_1[i];
       }
 
       if (!(ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED))) {
@@ -306,6 +315,9 @@ void r200BuildVertices( GLcontext *ctx, GLuint start, GLuint count,
    newinputs |= rmesa->swtcl.SetupNewInputs;
    rmesa->swtcl.SetupNewInputs = 0;
 
+/*    fprintf(stderr, "%s: vertex_format %d\n", __FUNCTION__, */
+/* 	   rmesa->swtcl.vertex_format); */
+
    if (!newinputs)
       return;
 
@@ -330,7 +342,7 @@ void r200ChooseVertexState( GLcontext *ctx )
       ind |= R200_TEX0_BIT;
 
    rmesa->swtcl.SetupIndex = ind;
-
+      
    if (ctx->_TriangleCaps & (DD_TRI_LIGHT_TWOSIDE|DD_TRI_UNFILLED)) {
       tnl->Driver.Render.Interp = r200_interp_extras;
       tnl->Driver.Render.CopyPV = r200_copy_pv_extras;
@@ -346,6 +358,10 @@ void r200ChooseVertexState( GLcontext *ctx )
       i = rmesa->swtcl.vertex_format = setup_tab[ind].vertex_format;
       rmesa->swtcl.vertex_size = setup_tab[ind].vertex_size;
       rmesa->swtcl.vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
+
+/*       fprintf(stderr, "%s: set vertex_format %d\n", __FUNCTION__,  */
+/* 	      rmesa->swtcl.vertex_format); */
+/*       r200PrintSetupFlags( "setup flags", rmesa->swtcl.SetupIndex); */
 
       R200_STATECHANGE( rmesa, vtx );
       rmesa->hw.vtx.cmd[VTX_VTXFMT_0] = se_vtx_fmt_0[i];
@@ -756,6 +772,8 @@ static void r200ResetLineStipple( GLcontext *ctx );
    const char *r200verts = (char *)rmesa->swtcl.verts;
 #define VERT(x) (r200Vertex *)(r200verts + (x << shift))
 #define VERTEX r200Vertex 
+#define DO_DEBUG_VERTS 0
+#define PRINT_VERTEX(v) r200_print_vertex(rmesa->glCtx, v)
 #undef TAG
 #define TAG(x) r200_##x
 #include "tnl_dd/t_dd_triemit.h"

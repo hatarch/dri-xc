@@ -792,10 +792,12 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define     R200_MAX_ANISO_8_TO_1                     (3  <<  5)
 #define     R200_MAX_ANISO_16_TO_1                    (4  <<  5)
 #define     R200_MAX_ANISO_MASK                       (7  <<  5)
-#define     R200_LOD_BIAS_MASK                        (0xff <<  8)
-#define     R200_LOD_BIAS_SHIFT                       8
 #define     R200_MAX_MIP_LEVEL_MASK                   (0x0f << 16)
 #define     R200_MAX_MIP_LEVEL_SHIFT                  16
+#define     R200_YUV_TO_RGB                           (1  << 20)
+#define     R200_YUV_TEMPERATURE_COOL                 (0  << 21)
+#define     R200_YUV_TEMPERATURE_HOT                  (1  << 21)
+#define     R200_YUV_TEMPERATURE_MASK                 (1  << 21)
 #define     R200_WRAPEN_S                             (1  << 22)
 #define     R200_CLAMP_S_WRAP                         (0  << 23)
 #define     R200_CLAMP_S_MIRROR                       (1  << 23)
@@ -812,6 +814,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define     R200_CLAMP_T_CLAMP_BORDER                 (4  << 27)
 #define     R200_CLAMP_T_MIRROR_CLAMP_BORDER          (5  << 27)
 #define     R200_CLAMP_T_MASK                         (7  << 27)
+#define     R200_KILL_LT_ZERO                         (1  << 30)
 #define     R200_BORDER_MODE_OGL                      (0  << 31)
 #define     R200_BORDER_MODE_D3D                      (1  << 31)
 #define R200_PP_TXFORMAT_0                0x2c04
@@ -838,7 +841,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define     R200_TXFORMAT_WIDTH_SHIFT        8
 #define     R200_TXFORMAT_HEIGHT_MASK        (15 << 12)
 #define     R200_TXFORMAT_HEIGHT_SHIFT       12
-#define     R200_TXFORMAT_F5_WIDTH_MASK      (15 << 15)
+#define     R200_TXFORMAT_F5_WIDTH_MASK      (15 << 15)	/* cube face 5 */
 #define     R200_TXFORMAT_F5_WIDTH_SHIFT     15
 #define     R200_TXFORMAT_F5_HEIGHT_MASK     (15 << 20)
 #define     R200_TXFORMAT_F5_HEIGHT_SHIFT    20
@@ -852,8 +855,6 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define     R200_TXFORMAT_ALPHA_MASK_ENABLE  (1  << 28)
 #define     R200_TXFORMAT_CHROMA_KEY_ENABLE  (1  << 29)
 #define     R200_TXFORMAT_CUBIC_MAP_ENABLE   (1  << 30)
-#define     R200_TXFORMAT_PERSPECTIVE_ENABLE (1  << 31)
-#define R200_PP_TXSIZE_0                  0x2c0c
 #define R200_PP_TXFORMAT_X_0              0x2c08
 #define     R200_DEPTH_LOG2_MASK                      (0xff << 0)
 #define     R200_DEPTH_LOG2_SHIFT                     0
@@ -877,13 +878,14 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define     R200_TEXCOORD_ZERO                        (7  << 9)
 #define     R200_LOD_BIAS_MASK                        (0xfffe0000)
 #define     R200_LOD_BIAS_SHIFT                       19
-#define R200_PP_TXPITCH_0                 0x2c10
+#define R200_PP_TXSIZE_0                  0x2c0c /* NPOT only */
+#define R200_PP_TXPITCH_0                 0x2c10 /* NPOT only */
 #define R200_PP_BORDER_COLOR_0            0x2c14
 #define R200_PP_CUBIC_FACES_0             0x2c18
 #define R200_PP_TXFILTER_1                0x2c20 
 #define R200_PP_TXFORMAT_1                0x2c24
-#define R200_PP_TXSIZE_1                  0x2c2c
 #define R200_PP_TXFORMAT_X_1              0x2c28
+#define R200_PP_TXSIZE_1                  0x2c2c
 #define R200_PP_TXPITCH_1                 0x2c30
 #define R200_PP_BORDER_COLOR_1            0x2c34
 #define R200_PP_CUBIC_FACES_1             0x2c38

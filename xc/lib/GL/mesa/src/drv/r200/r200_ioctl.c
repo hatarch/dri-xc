@@ -624,8 +624,8 @@ void r200PageFlip( const __DRIdrawablePrivate *dPriv )
    rmesa = (r200ContextPtr) dPriv->driContextPriv->driverPrivate;
 
    if ( R200_DEBUG & DEBUG_IOCTL ) {
-      fprintf(stderr, "%s %d\n", __FUNCTION__, 
-	      rmesa->sarea->pfCurrentPage );
+      fprintf(stderr, "%s: pfCurrentPage: %d\n", __FUNCTION__,
+	      rmesa->sarea->pfCurrentPage);
    }
 
    R200_FIREVERTICES( rmesa );

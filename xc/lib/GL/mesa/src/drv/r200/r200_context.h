@@ -156,7 +156,10 @@ struct r200_tex_obj {
 
    GLuint pp_txfilter;		        /* hardware register values */
    GLuint pp_txformat;
+   GLuint pp_txformat_x;
    GLuint pp_txoffset;
+   GLuint pp_txsize;		        /* npot only */
+   GLuint pp_txpitch;		        /* npot only */
    GLuint pp_border_color;
 
    /* texObj->Image[firstLevel] through texObj->Image[lastLevel] are the
@@ -786,7 +789,6 @@ struct r200_context {
    GLuint TexMatEnabled;
    GLuint TexGenEnabled;
    GLmatrix tmpmat;
-   GLuint last_ReallyEnabled;
 
    /* r200_tcl.c
     */

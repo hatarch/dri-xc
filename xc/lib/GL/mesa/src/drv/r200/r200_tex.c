@@ -418,7 +418,7 @@ static void r200TexSubImage2D( GLcontext *ctx, GLenum target, GLint level,
 
 
 
-#define SCALED_FLOAT_TO_BYTE( x, scale ) \
+#define SCALED_FLOAT_TO_BIAS( x, scale ) \
 		(((GLuint)((255.0F / scale) * (x))) / 2)
 
 static void r200TexEnv( GLcontext *ctx, GLenum target,
@@ -451,22 +451,15 @@ static void r200TexEnv( GLcontext *ctx, GLenum target,
       GLuint b;
 
       /* The R200's LOD bias is a signed 2's complement value with a
-       * range of -1.0 <= bias < 4.0.  We break this into two linear
-       * functions, one mapping [-1.0,0.0] to [-128,0] and one mapping
-       * [0.0,4.0] to [0,127].
+       * range of -16.0 <= bias < 16.0. 
        */
-      bias = CLAMP( *param, -1.0, 4.0 );
-      if ( bias == 0 ) {
-	 b = 0;
-      } else if ( bias > 0 ) {
-	 b = ((GLuint)SCALED_FLOAT_TO_BYTE( bias, 4.0 )) << R200_LOD_BIAS_SHIFT;
-      } else {
-	 b = ((GLuint)SCALED_FLOAT_TO_BYTE( bias, 1.0 )) << R200_LOD_BIAS_SHIFT;
-      }
-      if ( (rmesa->hw.tex[unit].cmd[TEX_PP_TXFILTER] & R200_LOD_BIAS_MASK) != b ) {
+      bias = CLAMP( *param, -16.0, 16.0 );
+      b = ((GLuint)(bias * (0xfffe / 16.0))) << R200_LOD_BIAS_SHIFT;
+      
+      if ( (rmesa->hw.tex[unit].cmd[TEX_PP_TXFORMAT_X] & R200_LOD_BIAS_MASK) != b ) {
 	 R200_STATECHANGE( rmesa, tex[unit] );
-	 rmesa->hw.tex[unit].cmd[TEX_PP_TXFILTER] &= ~R200_LOD_BIAS_MASK;
-	 rmesa->hw.tex[unit].cmd[TEX_PP_TXFILTER] |= (b & R200_LOD_BIAS_MASK);
+	 rmesa->hw.tex[unit].cmd[TEX_PP_TXFORMAT_X] &= ~R200_LOD_BIAS_MASK;
+	 rmesa->hw.tex[unit].cmd[TEX_PP_TXFORMAT_X] |= (b & R200_LOD_BIAS_MASK);
       }
       break;
    }
