@@ -27,7 +27,7 @@
 #ifndef MGATIS_INC
 #define MGATIS_INC
 
-#include "mesaglx/types.h"
+#include "types.h"
 
 extern void mgaDDChooseRenderState(GLcontext *ctx);
 extern void mgaDDTrifuncInit();

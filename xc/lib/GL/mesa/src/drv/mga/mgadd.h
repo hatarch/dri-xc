@@ -28,7 +28,7 @@
 #ifndef MGADD_INC
 #define MGADD_INC
 
-#include "mesaglx/context.h"
+#include "context.h"
 
 #include "mgabuf.h"
 

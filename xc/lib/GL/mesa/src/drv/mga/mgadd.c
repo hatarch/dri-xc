@@ -27,7 +27,7 @@
 
 
 #include "xsmesaP.h"
-#include "mesaglx/types.h"
+#include "types.h"
 #include "vbrender.h"
 #include "glx_log.h"
 #include "glx_config.h"

@@ -27,7 +27,7 @@
 #ifndef MGATEX_INC
 #define MGATEX_INC
 
-#include "mesaglx/types.h"
+#include "types.h"
 
 #include "mgacommon.h"
 #include "mgabuf.h"

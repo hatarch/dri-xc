@@ -7,7 +7,7 @@
 
 
 #include "xsmesaP.h"
-#include "mesaglx/types.h"
+#include "types.h"
 #include "mgadirect.h"
 #include "mgalog.h"
 #include "mgastate.h"

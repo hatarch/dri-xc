@@ -80,23 +80,23 @@ int usec( void );
     hwLog(level_,format, ## args);		\
   } else {					\
     if (level_ <= hwGetLogLevel()) {		\
-      ErrorF(hwlog.prefix);			\
-      ErrorF(format, ## args);			\
+      fprintf(stderr,hwlog.prefix);			\
+      fprintf(stderr,format, ## args);			\
     } 						\
   }						\
 }
 
 #define hwError(format, args...) do {		\
-  ErrorF(hwlog.prefix);				\
-  ErrorF(format, ## args);			\
+  fprintf(stderr, hwlog.prefix);		\
+  fprintf(stderr, format, ## args);		\
   hwLog(0,format, ## args);			\
 } while(0)
 
 #else
 
 static __inline__ int hwOpenLog(const char *f, char *prefix) { hwlog.prefix=prefix; return -1; }
-static __inline__ int hwIsLogReady() { return 0; }
-static __inline__ int hwGetLogLevel() { return -1; }
+static __inline__ int hwIsLogReady( void ) { return 0; }
+static __inline__ int hwGetLogLevel( void ) { return -1; }
 static __inline__ int hwLogLevel(int level) { return 0; }
 
 #define hwCloseLog()
@@ -106,8 +106,8 @@ static __inline__ int hwLogLevel(int level) { return 0; }
 #define hwMsg(l,f,a...)
 
 #define hwError(format, args...) do {		\
-  ErrorF(hwlog.prefix);				\
-  ErrorF(format, ## args);			\
+  fprintf(stderr, hwlog.prefix);				\
+  fprintf(stderr, format, ## args);			\
 } while(0)
 
 #endif

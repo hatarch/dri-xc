@@ -1,108 +1,116 @@
 #include "types.h"
+#include "mgabuf.h"
+#include "mgadd.h"
+#include "mgalib.h"
 #include "mgadma.h"
 #include "mgalog.h"
 
-static void (*xsmWriteRGBASpan)( const GLcontext *ctx,
-				 GLuint n, GLint x, GLint y,
-				 CONST GLubyte rgba[][4], 
-				 const GLubyte mask[] );
-static void (*xsmWriteRGBSpan)( const GLcontext *ctx,
-				GLuint n, GLint x, GLint y,
-				CONST GLubyte rgb[][3], const GLubyte mask[] );
-static void (*xsmWriteMonoRGBASpan)(const GLcontext *ctx, GLuint n, 
-				    GLint x, GLint y,const GLubyte mask[] );
-static void (*xsmWriteRGBAPixels)(const GLcontext *ctx,
-				  GLuint n, const GLint x[], const GLint y[],
-				  CONST GLubyte rgba[][4], 
-				  const GLubyte mask[] );
-static void (*xsmWriteMonoRGBAPixels)(const GLcontext *ctx,GLuint n, 
-				      const GLint x[], const GLint y[],
-				      const GLubyte mask[] );
-static void (*xsmReadRGBASpan)(const GLcontext *ctx, GLuint n, 
-			       GLint x, GLint y,GLubyte rgba[][4] );
-static void (*xsmReadRGBAPixels)(const GLcontext *ctx,GLuint n, 
-				 const GLint x[], const GLint y[],
-				 GLubyte rgba[][4], const GLubyte mask[] );
 
-/* Wrapper functions */
+#define LOCAL_VARS \
+   GLuint pitch = mgaDB->Pitch; \
+   GLuint height = mgaDB->Height;
 
-static void WriteRGBASpan( const GLcontext *ctx,
-			   GLuint n, GLint x, GLint y,
-			   CONST GLubyte rgba[][4], 
-			   const GLubyte mask[] )
-{
-  mgaMsg(12,__FUNCTION__ "\n");
-  mgaWaitDrawingEngine();
-  (*xsmWriteRGBASpan)(ctx,n,x,y,rgba,mask);
-}
+#define INIT_MONO_PIXEL(p) \
+   GLushort p = MGA_CONTEXT( ctx )->MonoColor;
 
-static void WriteRGBSpan( const GLcontext *ctx,
-			  GLuint n, GLint x, GLint y,
-			  CONST GLubyte rgb[][3], const GLubyte mask[] )
-{
-  mgaMsg(12,__FUNCTION__ "\n");
-  mgaWaitDrawingEngine();
-  (*xsmWriteRGBSpan)(ctx,n,x,y,rgb,mask);
-}
+#define LOCK_HARDWARE BEGIN_BOARD_LOCK()
+#define UNLOCK_HARDWARE END_BOARD_LOCK()
+#define FLIP(y) height - y
 
-static void WriteMonoRGBASpan(const GLcontext *ctx, GLuint n, 
-			      GLint x, GLint y,const GLubyte mask[] )
-{
-  mgaMsg(12,__FUNCTION__ "\n");
-  mgaWaitDrawingEngine();
-  (*xsmWriteMonoRGBASpan)(ctx,n,x,y,mask);
-}
+#define WRITE_RGBA( x, y, r, g, b, a ) 		\
+   buf[x+y*pitch] = ( ((r & 0x1f) << 11) |	\
+		      ((g & 0x3f) << 5) |	\
+		      ((b & 0x1f)))
 
-static void WriteRGBAPixels(const GLcontext *ctx,
-			    GLuint n, const GLint x[], const GLint y[],
-			    CONST GLubyte rgba[][4], 
-			    const GLubyte mask[] )
-{
-  mgaMsg(12,__FUNCTION__ "\n");
-  mgaWaitDrawingEngine();
-  (*xsmWriteRGBAPixels)(ctx,n,x,y,rgba,mask);
-}
+#define WRITE_PIXEL( x, y, p )  \
+   buf[x+y*pitch] = p
 
-static void WriteMonoRGBAPixels(const GLcontext *ctx,GLuint n, 
-				const GLint x[], const GLint y[],
-				const GLubyte mask[] )
-{
-  mgaMsg(12,__FUNCTION__ "\n");
-  mgaWaitDrawingEngine();
-  (*xsmWriteMonoRGBAPixels)(ctx,n,x,y,mask);
-}
+#define TAG(x) mga##x##_565
+#include "spantmp.h"
 
-static void ReadRGBASpan(const GLcontext *ctx, GLuint n, 
-			 GLint x, GLint y,GLubyte rgba[][4] )
-{
-  mgaMsg(12,__FUNCTION__ "\n");
-  mgaWaitDrawingEngine();
-  (*xsmReadRGBASpan)(ctx,n,x,y,rgba);
-}
 
-static void ReadRGBAPixels(const GLcontext *ctx,GLuint n, 
-			   const GLint x[], const GLint y[],
-			   GLubyte rgba[][4], const GLubyte mask[] )
-{
-  mgaMsg(12,__FUNCTION__ "\n");
-  mgaWaitDrawingEngine();
-  (*xsmReadRGBAPixels)(ctx,n,x,y,rgba,mask);
-}
 
-#define WRAP(x) 				\
-    xsm ## x = ctx->Driver.x;			\
-    ctx->Driver.x = x
+
+
+#define LOCAL_VARS \
+   GLuint pitch = mgaDB->Pitch; \
+   GLuint height = mgaDB->Height;
+
+#define INIT_MONO_PIXEL(p) \
+   GLushort p = MGA_CONTEXT( ctx )->MonoColor;
+
+#define LOCK_HARDWARE BEGIN_BOARD_LOCK()
+#define UNLOCK_HARDWARE END_BOARD_LOCK()
+#define FLIP(y) height - y
+
+#define WRITE_RGBA( x, y, r, g, b, a ) 		\
+   buf[x+y*pitch] = ( ((r & 0x1f) << 10) |	\
+		      ((g & 0x1f) << 5) |	\
+		      ((b & 0x1f)))
+
+#define WRITE_PIXEL( x, y, p )  \
+   buf[x+y*pitch] = p
+
+#define TAG(x) mga##x##_555
+#include "spantmp.h"
+
+
+
+#define LOCAL_VARS \
+   GLuint pitch = mgaDB->Pitch; \
+   GLuint height = mgaDB->Height;
+
+#define INIT_MONO_PIXEL(p) \
+   GLuint p = MGA_CONTEXT( ctx )->MonoColor;
+
+#define LOCK_HARDWARE BEGIN_BOARD_LOCK()
+#define UNLOCK_HARDWARE END_BOARD_LOCK()
+#define FLIP(y) height - y
+
+#define WRITE_RGBA( x, y, r, g, b, a ) 		\
+   buf[x+y*pitch] = ( (r << 24) |	\
+		      (g << 16) |	\
+		      (b <<  8) |
+                      (a <<  0))
+
+#define WRITE_PIXEL( x, y, p )  \
+   buf[x+y*pitch] = p
+
+#define TAG(x) mga##x##_8888
+#include "spantmp.h"
+
 
 void mgaDDInitSpans( GLcontext *ctx )
 {
-   /* Need another hook from mesa to synchronize hardware before
-    * write-pixels and read-spans/pixels.
-    */ 
-   WRAP(WriteRGBASpan);
-   WRAP(WriteRGBSpan);
-   WRAP(WriteMonoRGBASpan);
-   WRAP(WriteRGBAPixels);
-   WRAP(WriteMonoRGBAPixels);
-   WRAP(ReadRGBASpan);
-   WRAP(ReadRGBAPixels);
+   if (1) {
+      ctx->Driver.WriteRGBASpan = mgaWriteRGBASpan_565;
+      ctx->Driver.WriteRGBSpan = mgaWriteRGBSpan_565;
+      ctx->Driver.WriteMonoRGBASpan = mgaWriteMonoRGBASpan_565;
+      ctx->Driver.WriteRGBAPixels = mgaWriteRGBAPixels_565;
+      ctx->Driver.WriteMonoRGBAPixels = mgaWriteMonoRGBAPixels_565;
+      ctx->Driver.ReadRGBASpan = mgaReadRGBASpan_565;
+      ctx->Driver.ReadRGBAPixels = mgaReadRGBAPixels_565;
+   } else {
+      ctx->Driver.WriteRGBASpan = mgaWriteRGBASpan_555;
+      ctx->Driver.WriteRGBSpan = mgaWriteRGBSpan_555;
+      ctx->Driver.WriteMonoRGBASpan = mgaWriteMonoRGBASpan_555;
+      ctx->Driver.WriteRGBAPixels = mgaWriteRGBAPixels_555;
+      ctx->Driver.WriteMonoRGBAPixels = mgaWriteMonoRGBAPixels_555;
+      ctx->Driver.ReadRGBASpan = mgaReadRGBASpan_555;
+      ctx->Driver.ReadRGBAPixels = mgaReadRGBAPixels_555;
+   }
+
+   ctx->Driver.DepthTestSpan=fxDDDepthTestSpanGeneric;
+   ctx->Driver.DepthTestPixels=fxDDDepthTestPixelsGeneric;
+
+   ctx->Driver.ReadDepthSpanFloat=fxDDReadDepthSpanFloat;
+   ctx->Driver.ReadDepthSpanInt=fxDDReadDepthSpanInt;
+
+   ctx->Driver.WriteCI8Span        =NULL;
+   ctx->Driver.WriteCI32Span       =NULL;
+   ctx->Driver.WriteMonoCISpan     =NULL;
+   ctx->Driver.WriteCI32Pixels     =NULL;
+   ctx->Driver.WriteMonoCIPixels   =NULL;
+   ctx->Driver.ReadCI32Span        =NULL;
+   ctx->Driver.ReadCI32Pixels      =NULL;
 }

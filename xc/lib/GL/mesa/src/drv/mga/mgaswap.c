@@ -38,23 +38,11 @@
 
 #include "xsmesaP.h"
 #include "glx_log.h"
-#include "mesaglx/context.h"
-#include "mesaglx/matrix.h"
-#include "mesaglx/types.h"
+#include "context.h"
+#include "matrix.h"
+#include "types.h"
 
-#define GC XXGC
-#include "gcstruct.h"
-#include "pixmapstr.h"
-#include "servermd.h" /* PixmapBytePad */
-#include "scrnintstr.h"
-#include "regionstr.h"
-#include "windowstr.h"
-#undef GC
-
-#include "vga.h"
-#include "vgaPCI.h"
 #include "mga.h"
-#include "xaa/xf86xaa.h"
 
 #include "mm.h"
 #include "mgabuf.h"

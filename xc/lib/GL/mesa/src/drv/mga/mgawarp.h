@@ -30,7 +30,7 @@
 #define MGA_WARP_H
 
 
-#include "mesaglx/types.h"	/* for base datatypes */
+#include "types.h"	/* for base datatypes */
 
 
 /* warp microcode routines are in the separate warp.h */

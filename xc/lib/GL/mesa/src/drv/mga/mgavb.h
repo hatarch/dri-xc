@@ -27,7 +27,7 @@
 #ifndef MGAVB_INC
 #define MGAVB_INC
 
-#include "mesaglx/vb.h"
+#include "vb.h"
 #include "mgawarp.h"
 #include "mgacommon.h"
 

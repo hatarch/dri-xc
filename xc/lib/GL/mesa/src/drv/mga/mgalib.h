@@ -30,7 +30,7 @@
 
 #include <stdio.h>
 
-#include "mesaglx/types.h"
+#include "types.h"
 
 #include "mgacommon.h"
 #include "mgabuf.h"
