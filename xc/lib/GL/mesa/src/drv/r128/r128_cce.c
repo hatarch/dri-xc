@@ -195,6 +195,14 @@ static void r128_fire_ring_locked( r128ContextPtr r128ctx )
    r128ctx->vert_buf = NULL;
 }
 
+/* Allocate some space in the current vertex buffer.  If the current
+ * buffer is full, flush it and grab another one.
+ */
+CARD32 *r128AllocVertexDwords( r128ContextPtr r128ctx, int dwords )
+{
+	return r128AllocVertexDwordsInlined( r128ctx, dwords );
+}
+
 
 /* ================================================================ */
 
