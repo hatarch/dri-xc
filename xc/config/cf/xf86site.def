@@ -722,18 +722,6 @@ XCOMM $XFree86: xc/config/cf/xf86site.def,v 3.171 2001/02/11 21:39:36 herrb Exp 
 #define Glide2IncDir /usr/include/glide
  */
 
-/* 
- * The 3Dfx 3D DRI driver requires glide 3.
- *
-#define HasGlide3 YES
- */
-
-/*
- * Set the path to your Glide 3 include files.
- *
-#define Glide3IncDir /usr/include/glide3
- */
-
 /*
  * Undefine the following if you don't want to have config files and
  * app-defaults installed in a separate directory (i.e. /etc/X11).

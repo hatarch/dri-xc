@@ -118,10 +118,6 @@ XCOMM binutils:	(LinuxBinUtilsMajorVersion)
 #define HasGlide2		YES
 #endif
 #define Glide2IncDir		/usr/include/glide
-#ifdef DebianMaintainer
-#define HasGlide3		YES
-#endif
-#define Glide3IncDir		/usr/include/glide3
 #endif
 #define XAppLoadDir		EtcX11Directory/app-defaults
 #define XFileSearchPathDefault	Concat4(EtcX11Directory/%L/%T/%N%C,%S:EtcX11Directory/%l/%T/%N%C,%S:EtcX11Directory/%T/%N%C,%S:EtcX11Directory/%L/%T/%N%S:EtcX11Directory/%l/%T/%N%S:EtcX11Directory/%T/%N%S):Concat4($(LIBDIR)/%L/%T/%N%C,%S:$(LIBDIR)/%l/%T/%N%C,%S:$(LIBDIR)/%T/%N%C,%S:$(LIBDIR)/%L/%T/%N%S:$(LIBDIR)/%l/%T/%N%S:$(LIBDIR)/%T/%N%S)
