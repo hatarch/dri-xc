@@ -72,8 +72,6 @@ struct r128_tex_obj {
 
    GLint totalSize;			/* Total size of the texture
 					   including all mipmap levels */
-   GLuint internFormat;			/* Internal GL format used to store
-					   texture on card */
    CARD32 textureFormat;		/* Actual hardware format */
 
    r128_texture_regs_t setup;		/* Setup regs for texture */

@@ -196,7 +196,6 @@ static r128TexObjPtr r128CreateTexObj( r128ContextPtr rmesa,
    log2MinSize = log2Size - i + 1;
 
    t->totalSize = totalSize;
-   t->internFormat = image->TexFormat->IntFormat;
 
    t->age = 0;
    t->bound = 0;
