@@ -217,7 +217,12 @@ ATIMach64PreInit
          * When possible, max out command FIFO size.
          */
         if (pATI->Chip >= ATI_CHIP_264VT4)
+#ifdef XF86DRI
+	    /* Changing the FIFO depth seems to interfere with DMA */ 
+	    pATIHW->gui_cntl = inm(GUI_CNTL);
+#else
             pATIHW->gui_cntl = inm(GUI_CNTL) & ~CMDFIFO_SIZE_MODE;
+#endif
 
         /* Initialise destination registers */
         pATIHW->dst_off_pitch =
@@ -681,11 +686,6 @@ ATIMach64Set
         pATI->EngineIsBusy = TRUE;      /* Force engine poll */
         ATIMach64WaitForIdle(pATI);
 
-#ifndef XF86DRI
-	/* Changing the FIFO depth seems to disturb
-	 * the DMA transfers. So we avoid changing the
-	 * default size
-	 */
         if (pATI->Chip >= ATI_CHIP_264VT4)
         {
             outm(GUI_CNTL, pATIHW->gui_cntl);
@@ -695,7 +695,6 @@ ATIMach64Set
 
         /* Set FIFO depth */
         pATI->nFIFOEntries = pATI->nAvailableFIFOEntries;
-#endif
 
         /* Load destination registers */
         ATIMach64WaitForFIFO(pATI, 7);
@@ -736,6 +735,10 @@ ATIMach64Set
         outf(PAT_REG0, pATIHW->pat_reg0);
         outf(PAT_REG1, pATIHW->pat_reg1);
         outf(PAT_CNTL, pATIHW->pat_cntl);
+#ifdef XF86DRI
+	if (pATI->pDRIServerInfo)
+	    pATI->pDRIServerInfo->restorePatRegs = 1;
+#endif
 
         /* Load scissor registers */
         ATIMach64WaitForFIFO(pATI, 2);
@@ -1024,7 +1027,29 @@ ATIMach64Sync
     ATIPtr pATI = ATIPTR(pScreenInfo);
 
     ATILockDRM(pScreenInfo);
-    ATIMach64WaitForIdle(pATI);
+
+#if 0
+    ATIDRIServerInfoPtr pATIDRIServer = pATI->pDRIServerInfo;
+    int ret;
+
+    if (pATIDRIServer && pATI->directRenderingEnabled) {
+	/* Wait for DMA to complete */
+	ret = drmMach64WaitForIdle(pATI->drmFD);
+	if (ret) {
+	    drmMach64EngineReset(pATI->drmFD);
+	    xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
+		       "%s: drmMach64WaitForIdle %d, resetting engine.\n", __FUNCTION__, ret);
+	}
+
+	/* Force updating of FIFO entry counters */
+	pATI->EngineIsBusy = TRUE;
+	ATIMach64PollEngineStatus( pATI );
+    } else {
+#endif
+	ATIMach64WaitForIdle(pATI);
+#if 0
+    }
+#endif
 
     if (pATI->OptionMMIOCache)
     {
@@ -1470,6 +1495,11 @@ ATIMach64SetupForMono8x8PatternFill
     ATIPtr pATI = ATIPTR(pScreenInfo);
 
     ATILockDRM(pScreenInfo);
+#ifdef XF86DRI
+    if (pATI->pDRIServerInfo)
+        pATI->pDRIServerInfo->restorePatRegs = 1;
+#endif
+
     ATIMach64WaitForFIFO(pATI, 3);
     outf(DP_WRITE_MASK, planemask);
     outf(DP_SRC, DP_MONO_SRC_PATTERN |

@@ -120,8 +120,21 @@ static void mach64DDFlush( GLcontext *ctx )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
 
-   FLUSH_BATCH( mmesa );
-   mach64WaitForIdle( mmesa );
+   LOCK_HARDWARE( mmesa );
+   FINISH_DMA_LOCKED( mmesa );
+   UNLOCK_HARDWARE( mmesa );
+
+#if ENABLE_PERF_BOXES
+   if ( mmesa->boxes ) {
+      LOCK_HARDWARE( mmesa );
+      mach64PerformanceBoxesLocked( mmesa );
+      mach64WaitForIdleLocked( mmesa );
+      UNLOCK_HARDWARE( mmesa );
+   }
+   
+   /* Log the performance counters if necessary */
+   mach64PerformanceCounters( mmesa );
+#endif
 }
 
 /* Make sure all commands have been sent to the hardware and have
@@ -130,6 +143,11 @@ static void mach64DDFlush( GLcontext *ctx )
 static void mach64DDFinish( GLcontext *ctx )
 {
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
+
+#if ENABLE_PERF_BOXES
+   /* Bump the performance counter */
+   mmesa->c_drawWaits++;
+#endif
 
    mach64DDFlush( ctx );
    mach64WaitForIdle( mmesa );

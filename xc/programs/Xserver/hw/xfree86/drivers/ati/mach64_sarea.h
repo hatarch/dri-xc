@@ -71,6 +71,10 @@
  */
 #define MACH64_BUFFER_SIZE		16384
 
+/* Byte offsets for host blit buffer data
+ */
+#define MACH64_HOSTDATA_BLIT_OFFSET	104
+
 /* Keep these small for testing.
  */
 #define MACH64_NR_SAREA_CLIPRECTS	8

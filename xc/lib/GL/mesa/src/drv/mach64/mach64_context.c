@@ -63,6 +63,7 @@ int MACH64_DEBUG = (0
 /*		    | DEBUG_VERBOSE_IOCTL */
 /*  		    | DEBUG_VERBOSE_2D  */
 /*  		    | DEBUG_VERBOSE_PRIMS */
+/*  		    | DEBUG_VERBOSE_COUNT */
    );
 #endif
 
@@ -92,6 +93,7 @@ GLboolean mach64CreateContext( Display *dpy, const __GLcontextModes *glVisual,
 			 | DEBUG_VERBOSE_IOCTL
 			 | DEBUG_VERBOSE_2D 
 			 | DEBUG_VERBOSE_PRIMS
+			 | DEBUG_VERBOSE_COUNT
 			 );
       } else {
 	 if (strstr(debug, "sync"))
@@ -110,6 +112,8 @@ GLboolean mach64CreateContext( Display *dpy, const __GLcontextModes *glVisual,
 	    MACH64_DEBUG |= DEBUG_VERBOSE_2D;
 	 if (strstr(debug, "prims"))
 	    MACH64_DEBUG |= DEBUG_VERBOSE_PRIMS;
+	 if (strstr(debug, "count"))
+	    MACH64_DEBUG |= DEBUG_VERBOSE_COUNT;
       }
    }
 
@@ -191,6 +195,14 @@ GLboolean mach64CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    ctx->Const.MaxLineWidth = 1.0;
    ctx->Const.MaxLineWidthAA = 1.0;
    ctx->Const.LineWidthGranularity = 1.0;
+
+#if ENABLE_PERF_BOXES
+   if ( getenv( "LIBGL_PERFORMANCE_BOXES" ) ) {
+      mmesa->boxes = 1;
+   } else {
+      mmesa->boxes = 0;
+   }
+#endif
 
    /* Initialize the software rasterizer and helper modules.
     */

@@ -89,9 +89,8 @@
 
 #define HW_LOCK()							\
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);			\
-   FLUSH_BATCH( mmesa );						\
    LOCK_HARDWARE( mmesa );						\
-   mach64WaitForIdleLocked( mmesa );
+   FINISH_DMA_LOCKED( mmesa );						\
 
 #define HW_CLIPLOOP()							\
    do {									\

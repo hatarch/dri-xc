@@ -271,31 +271,54 @@ static void ATIDestroyContext( ScreenPtr pScreen, drmContext hwContext,
 /* Called when the X server is woken up to allow the last client's
  * context to be saved and the X server's context to be loaded.  This is
  * not necessary for the Rage Pro since the client detects when it's
- * context is not currently loaded and then load's it itself.  Since the
- * registers to start and stop the CCE are privileged, only the X server
- * can start/stop the engine.
+ * context is not currently loaded and then loads it itself.
  */
 static void ATIEnterServer( ScreenPtr pScreen )
 {
    ScrnInfoPtr pScreenInfo = xf86Screens[pScreen->myNum];
    ATIPtr pATI = ATIPTR(pScreenInfo);
+   ATIDRIServerInfoPtr pATIDRIServer = pATI->pDRIServerInfo;
+   int ret;
 
+   /* FIXME: What else is required? ... */
    if ( pATI->pXAAInfo ) pATI->pXAAInfo->NeedToSync = TRUE;
+
+   /* FIXME: Only sync and save/restore registers when 
+    * absolutely necessary since this is happening for every mouse move!
+    */
+   if (pATIDRIServer && pATI->directRenderingEnabled) {
+      ret = drmMach64WaitForIdle(pATI->drmFD);
+      if (ret) {
+	 drmMach64EngineReset(pATI->drmFD);
+	 xf86DrvMsg(pScreenInfo->scrnIndex, X_ERROR,
+		    "%s: drmMach64WaitForIdle %d, resetting engine.\n", __FUNCTION__, ret);
+      }
+      pATIDRIServer->pat_reg0 = inm( PAT_REG0 );
+      pATIDRIServer->pat_reg1 = inm( PAT_REG1 );
+   }
+
 }
 
 /* Called when the X server goes to sleep to allow the X server's
  * context to be saved and the last client's context to be loaded.  This
  * is not necessary for the Rage Pro since the client detects when it's
- * context is not currently loaded and then load's it itself.  Since the
- * registers to start and stop the CCE are privileged, only the X server
- * can start/stop the engine.
+ * context is not currently loaded and then loads it itself.
  */
 static void ATILeaveServer( ScreenPtr pScreen )
 {
    ScrnInfoPtr pScreenInfo = xf86Screens[pScreen->myNum];
    ATIPtr pATI = ATIPTR(pScreenInfo);
+   ATIDRIServerInfoPtr pATIDRIServer = pATI->pDRIServerInfo;
+   CARD32 reg0, reg1;
 
-   /* FIXME: Fill this in... */
+   if (pATIDRIServer && pATI->directRenderingEnabled) {
+      if ( pATIDRIServer->restorePatRegs ) {
+	 ATIMach64WaitForFIFO(pATI, 2);
+	 outm( PAT_REG0, pATIDRIServer->pat_reg0 );
+	 outm( PAT_REG1, pATIDRIServer->pat_reg1 );
+	 pATIDRIServer->restorePatRegs = 0;
+      }
+   }
 }
 
 /* Contexts can be swapped by the X server if necessary.  This callback
@@ -678,7 +701,7 @@ static Bool ATIDRIKernelInit( ScreenPtr pScreen )
 /* Add a map for the DMA buffers that will be accessed by any
  * DRI-based clients.
  */
-static Bool ATIDRIBufferInit( ScreenPtr pScreen )
+static Bool ATIDRIAddBuffers( ScreenPtr pScreen )
 {
    ScrnInfoPtr pScreenInfo = xf86Screens[pScreen->myNum];
    ATIPtr pATI = ATIPTR(pScreenInfo);
@@ -706,6 +729,15 @@ static Bool ATIDRIBufferInit( ScreenPtr pScreen )
    xf86DrvMsg( pScreen->myNum, X_INFO,
 	       "[drm] Added %d %d byte DMA buffers\n",
 	       pATIDRIServer->numBuffers, MACH64_BUFFER_SIZE );
+
+    return TRUE;
+}
+
+static Bool ATIDRIMapBuffers( ScreenPtr pScreen )
+{
+   ScrnInfoPtr pScreenInfo = xf86Screens[pScreen->myNum];
+   ATIPtr pATI = ATIPTR(pScreenInfo);
+   ATIDRIServerInfoPtr pATIDRIServer = pATI->pDRIServerInfo;
 
    pATIDRIServer->drmBuffers = drmMapBufs( pATI->drmFD );
    if ( !pATIDRIServer->drmBuffers ) {
@@ -953,6 +985,7 @@ Bool ATIDRIScreenInit( ScreenPtr pScreen )
    /* Enable bus mastering in PCI config space (we need this for both PCI and AGP) */
    xf86EnablePciBusMaster(pATI->PCIInfo, TRUE);
 
+#if 0
    /* Get IRQ number */
    if (pATI->irq <= 0) {
       pATI->irq = drmGetInterruptFromBusID(pATI->drmFD,
@@ -963,6 +996,7 @@ Bool ATIDRIScreenInit( ScreenPtr pScreen )
 					     ((pciConfigPtr)pATI->PCIInfo
 					      ->thisCard)->funcnum);
    }
+#endif
 
    return TRUE;
 }
@@ -993,12 +1027,27 @@ Bool ATIDRIFinishScreenInit( ScreenPtr pScreen )
       return FALSE;
    }
 
+   /* Initialize the DMA buffer list */
+   /* Need to do this before ATIDRIKernelInit so we can init the freelist */
+   if ( !ATIDRIAddBuffers( pScreen ) ) {
+      ATIDRICloseScreen( pScreen );
+      return FALSE;
+   }
+
    /* Initialize the kernel data structures */
    if ( !ATIDRIKernelInit( pScreen ) ) {
       ATIDRICloseScreen( pScreen );
       return FALSE;
    }
+   
+   pATIDRIServer->restorePatRegs = 0;
 
+   if ( !ATIDRIMapBuffers( pScreen ) ) {
+      ATIDRICloseScreen( pScreen );
+      return FALSE;
+   }
+
+#if 0
    if ( !pATI->OptionPseudoDMA ) {
       int ret;
       if ( pATI->irq <= 0 ) {
@@ -1023,12 +1072,7 @@ Bool ATIDRIFinishScreenInit( ScreenPtr pScreen )
 		 "[drm] dma control initialized, using IRQ %d\n",
 		 pATI->irq);
    }
-
-   /* Initialize the DMA buffer list */
-   if ( !ATIDRIBufferInit( pScreen ) ) {
-      ATIDRICloseScreen( pScreen );
-      return FALSE;
-   }
+#endif
 
    pSAREAPriv = (ATISAREAPrivPtr) DRIGetSAREAPrivate( pScreen );
    memset( pSAREAPriv, 0, sizeof(*pSAREAPriv) );
@@ -1076,10 +1120,11 @@ void ATIDRICloseScreen( ScreenPtr pScreen )
    ScrnInfoPtr pScreenInfo = xf86Screens[pScreen->myNum];
    ATIPtr pATI = ATIPTR(pScreenInfo);
    ATIDRIServerInfoPtr pATIDRIServer = pATI->pDRIServerInfo;
+#if 0
    int ret;
 
    /* Stop interrupt generation and handling */
-   if ( !pATI->OptionPseudoDMA ) {
+   if ( !pATI->OptionPseudoDMA && pATI->irq > 0 ) {
       ret = drmCtlUninstHandler(pATI->drmFD);
       xf86DrvMsg(pScreenInfo->scrnIndex, X_INFO,
 		    "[drm] uninstalled handler for IRQ %d\n", pATI->irq);
@@ -1088,6 +1133,7 @@ void ATIDRICloseScreen( ScreenPtr pScreen )
 		    "[drm] error uninstalling handler for IRQ %d\n", pATI->irq);
       }
    }
+#endif
 
    /* De-allocate DMA buffers */
    if ( pATIDRIServer->drmBuffers ) {

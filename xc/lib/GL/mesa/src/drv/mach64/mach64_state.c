@@ -923,11 +923,19 @@ void mach64EmitHwStateLocked( mach64ContextPtr mmesa )
       mach64DDPrintDirty( __FUNCTION__, mmesa->dirty );
    }
 
-   if ( mmesa->dirty & MACH64_UPLOAD_TEX0IMAGE ) {
-      if ( t0 ) mach64UploadTexImages( mmesa, t0 );
-   }
-   if ( mmesa->dirty & MACH64_UPLOAD_TEX1IMAGE ) {
-      if ( t1 ) mach64UploadTexImages( mmesa, t1 );
+   if ( t0 && t1 ) {
+      if (t0->heap != t1->heap || 
+	  (mmesa->dirty & MACH64_UPLOAD_TEX0IMAGE) ||
+	  (mmesa->dirty & MACH64_UPLOAD_TEX1IMAGE)) {
+	 mach64UploadMultiTexImages( mmesa, t0, t1 );
+      }
+   } else {
+      if ( mmesa->dirty & MACH64_UPLOAD_TEX0IMAGE ) {
+	 if ( t0 ) mach64UploadTexImages( mmesa, t0 );
+      }
+      if ( mmesa->dirty & MACH64_UPLOAD_TEX1IMAGE ) {
+	 if ( t1 ) mach64UploadTexImages( mmesa, t1 );
+      }
    }
 
    if ( mmesa->dirty & (MACH64_UPLOAD_CONTEXT | MACH64_UPLOAD_MISC) ) {
@@ -949,6 +957,7 @@ void mach64EmitHwStateLocked( mach64ContextPtr mmesa )
    mmesa->setup.tex_cntl &= ~MACH64_TEX_CACHE_FLUSH;
 
    sarea->dirty |= mmesa->dirty;
+
    mmesa->dirty &= 0; /*MACH64_UPLOAD_CLIPRECTS;*/
 }
 

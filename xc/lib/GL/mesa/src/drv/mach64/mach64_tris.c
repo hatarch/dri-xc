@@ -135,7 +135,19 @@ static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
       fprintf(stderr,"Vertex 4: x: %.2f, y: %.2f, z: %.2f, w: %f\n\ts0: %f, t0: %f\n\ts1: %f, t1: %f\n", 
 	      v3->v.x, v3->v.y, v3->v.z, v3->v.w, v3->v.u0, v3->v.v0, v3->v.u1, v3->v.v1);
    }
-   
+
+#if MACH64_CLIENT_STATE_EMITS
+   /* Enable for interleaved client-side state emits */
+   LOCK_HARDWARE( mmesa );
+   if ( mmesa->dirty ) {
+      mach64EmitHwStateLocked( mmesa );
+   }
+   if ( mmesa->sarea->dirty ) {
+      mach64UploadHwStateLocked( mmesa );
+   }
+   UNLOCK_HARDWARE( mmesa );
+#endif
+
    xx[0] = (GLint)(v0->v.x * 4);
    yy[0] = (GLint)(v0->v.y * 4);
 
@@ -336,6 +348,18 @@ static __inline void mach64_draw_triangle( mach64ContextPtr mmesa,
 	      v2->v.x, v2->v.y, v2->v.z, v2->v.w, v2->v.u0, v2->v.v0, v2->v.u1, v2->v.v1);
    }
 
+#if MACH64_CLIENT_STATE_EMITS
+   /* Enable for interleaved client-side state emits */
+   LOCK_HARDWARE( mmesa );
+   if ( mmesa->dirty ) {
+      mach64EmitHwStateLocked( mmesa );
+   }
+   if ( mmesa->sarea->dirty ) {
+      mach64UploadHwStateLocked( mmesa );
+   }
+   UNLOCK_HARDWARE( mmesa );
+#endif
+
    xx[0] = (GLint)(v0->v.x * 4);
    yy[0] = (GLint)(v0->v.y * 4);
 
@@ -483,12 +507,24 @@ static __inline void mach64_draw_line( mach64ContextPtr mmesa,
 	 ) * 4 + 4);
    CARD32 *vb;
    unsigned vbidx = 0;
-
+   
    GLfloat hw, dx, dy, ix, iy;
    GLfloat x0 = v0->v.x;
    GLfloat y0 = v0->v.y;
    GLfloat x1 = v1->v.x;
    GLfloat y1 = v1->v.y;
+
+#if MACH64_CLIENT_STATE_EMITS
+   /* Enable for interleaved client-side state emits */
+   LOCK_HARDWARE( mmesa );
+   if ( mmesa->dirty ) {
+      mach64EmitHwStateLocked( mmesa );
+   }
+   if ( mmesa->sarea->dirty ) {
+      mach64UploadHwStateLocked( mmesa );
+   }
+   UNLOCK_HARDWARE( mmesa );
+#endif
 
    if ( MACH64_DEBUG & DEBUG_VERBOSE_PRIMS ) {
       fprintf(stderr, "%s:\n", __FUNCTION__);
@@ -691,6 +727,18 @@ static __inline void mach64_draw_point( mach64ContextPtr mmesa,
       fprintf(stderr,"Vertex 1: x: %.2f, y: %.2f, z: %.2f, w: %f\n", 
 	      v0->v.x, v0->v.y, v0->v.z, v0->v.w);
    }
+
+#if MACH64_CLIENT_STATE_EMITS
+   /* Enable for interleaved client-side state emits */
+   LOCK_HARDWARE( mmesa );
+   if ( mmesa->dirty ) {
+      mach64EmitHwStateLocked( mmesa );
+   }
+   if ( mmesa->sarea->dirty ) {
+      mach64UploadHwStateLocked( mmesa );
+   }
+   UNLOCK_HARDWARE( mmesa );
+#endif
 
    xx[0] = (GLint)((v0->v.x - sz) * 4);
    yy[0] = (GLint)((v0->v.y - sz) * 4);

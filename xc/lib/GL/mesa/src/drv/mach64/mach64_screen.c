@@ -29,8 +29,6 @@
  *
  */
 
-#include "mach64_dri.h"
-
 #include "mach64_context.h"
 #include "mach64_ioctl.h"
 #include "mach64_tris.h"
@@ -108,7 +106,7 @@ mach64CreateScreen( __DRIscreenPrivate *driScreen )
    mach64Screen->logTexGranularity[MACH64_CARD_HEAP] =
       serverInfo->logTextureGranularity;
 
-   if ( 1 /* mach64Screen->IsPCI */ ) {
+   if ( mach64Screen->IsPCI ) {
       mach64Screen->numTexHeaps = MACH64_NR_TEX_HEAPS - 1;
       mach64Screen->texOffset[MACH64_AGP_HEAP] = 0;
       mach64Screen->texSize[MACH64_AGP_HEAP] = 0;

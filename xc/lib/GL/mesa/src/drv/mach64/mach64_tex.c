@@ -281,7 +281,7 @@ static void mach64TexSubImage1D( GLcontext *ctx,
 
    assert( t ); /* this _should_ be true */
    if ( t ) {
-      mach64SwapOutTexObj( MACH64_CONTEXT(ctx), t );
+      mach64SwapOutTexObj( mmesa, t );
    }
    else {
       t = mach64AllocTexObj(texObj);
@@ -346,7 +346,7 @@ static void mach64TexSubImage2D( GLcontext *ctx,
 
    assert( t ); /* this _should_ be true */
    if ( t ) {
-      mach64SwapOutTexObj( MACH64_CONTEXT(ctx), t );
+      mach64SwapOutTexObj( mmesa, t );
    }
    else {
       t = mach64AllocTexObj(texObj);
@@ -380,8 +380,14 @@ void mach64EmitTexStateLocked( mach64ContextPtr mmesa,
 
    if ( t0 ) {
       if (t0->heap == MACH64_CARD_HEAP) {
+#if ENABLE_PERF_BOXES
+	 mmesa->c_texsrc_card++;
+#endif
 	 mmesa->setup.tex_cntl &= ~MACH64_TEX_SRC_AGP;
       } else {
+#if ENABLE_PERF_BOXES
+	 mmesa->c_texsrc_agp++;
+#endif
 	 mmesa->setup.tex_cntl |= MACH64_TEX_SRC_AGP;
       }
       mmesa->setup.tex_offset = t0->offset;

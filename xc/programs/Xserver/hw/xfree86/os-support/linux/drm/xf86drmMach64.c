@@ -126,6 +126,20 @@ int drmMach64CleanupDMA( int fd )
    }
 }
 
+int drmMach64FlushDMA( int fd )
+{
+   int ret;
+
+   ret = ioctl( fd, DRM_IOCTL_MACH64_FLUSH, NULL );
+  
+   if ( ret == 0 ) {
+      return 0;
+   } else {
+      return -errno;
+   }
+  
+}
+
 int drmMach64WaitForIdle( int fd )
 {
    int ret, i = 0;
@@ -196,7 +210,7 @@ int drmMach64FlushVertexBuffer( int fd, int prim, int index,
       return 0;
    }
 }
-#if 0
+
 int drmMach64TextureBlit( int fd, int index,
 			  int offset, int pitch, int format,
 			  int x, int y, int width, int height )
@@ -218,4 +232,5 @@ int drmMach64TextureBlit( int fd, int index,
       return 0;
    }
 }
-#endif
+
+

@@ -54,6 +54,13 @@ typedef struct mach64_context *mach64ContextPtr;
 #include "mach64_lock.h"
 #include "mach64_screen.h"
 
+/* Experimental driver options */
+#define MACH64_USE_TEXTURE_BLITS        1
+#define MACH64_CLIENT_STATE_EMITS       0
+
+/* Performace monitoring */
+#define ENABLE_PERF_BOXES               1
+
 /* Flags for what context state needs to be updated:
  */
 #define MACH64_NEW_ALPHA		0x0001
@@ -232,15 +239,21 @@ struct mach64_context {
    mach64ScreenPtr mach64Screen;	/* Screen private DRI data */
    ATISAREAPrivPtr sarea;		/* Private SAREA data */
 
+   GLuint hardwareWentIdle;
+
+#if ENABLE_PERF_BOXES
    /* Performance counters
     */
    GLuint boxes;			/* Draw performance boxes */
-   GLuint hardwareWentIdle;
    GLuint c_clears;
    GLuint c_drawWaits;
    GLuint c_textureSwaps;
    GLuint c_textureBytes;
+   GLuint c_agpTextureBytes;
+   GLuint c_texsrc_agp;
+   GLuint c_texsrc_card;
    GLuint c_vertexBuffers;
+#endif
 };
 
 #define MACH64_CONTEXT(ctx)		((mach64ContextPtr)(ctx->DriverCtx))
@@ -279,8 +292,67 @@ do {									\
 #endif
 
 /* ================================================================
+ * DMA buffers
+ */
+
+#define DMALOCALS       CARD32 *buf=NULL; int requested=0; int outcount=0
+
+/* called while locked for interleaved client-side state emits */
+#define DMAGETPTR( dwords )					\
+do {								\
+   requested = (dwords);					\
+   buf = (CARD32 *)mach64AllocDmaLocked( mmesa, ((dwords)*4) );	\
+   outcount = 0;						\
+} while(0)
+
+#define DMAOUTREG( reg, val )				\
+do {							\
+   LE32_OUT( buf[outcount++], ADRINDEX( reg ) );	\
+   LE32_OUT( buf[outcount++], ( val ) );		\
+} while(0)
+
+#define DMAADVANCE()						\
+do {								\
+   if (outcount < requested) {					\
+      mmesa->vert_buf->used -= (requested - outcount) * 4;	\
+   }								\
+} while(0)
+
+/* ================================================================
+ * DMA HOSTDATA blit buffers
+ */
+
+#define DMAHOSTDATALOCALS       CARD32 *dst=NULL; int outcount=0; int datacount=0
+
+#define DMAHOSTDATABEGIN( _buf )						\
+do {										\
+   dst = (CARD32 *)((char *)(_buf)->address + MACH64_HOSTDATA_BLIT_OFFSET);	\
+} while(0)
+
+#define DMAOUTHOSTDATA( _buf, val )						\
+do {										\
+   if ( datacount == 0 || datacount == 16 ) {					\
+      LE32_OUT( dst[outcount++], ( ADRINDEX(MACH64_HOST_DATA0) | (15<<16) ) );	\
+      (_buf)->used += 4;							\
+      datacount = 0;								\
+   }										\
+   LE32_OUT( dst[outcount++], ( val ) );					\
+   (_buf)->used += 4;								\
+   datacount++;									\
+} while(0)
+
+#define DMAHOSTDATAEND()						\
+do {									\
+   if (datacount != 16) {						\
+      LE32_OUT( dst[outcount-datacount-1], 				\
+		(ADRINDEX(MACH64_HOST_DATA0) | ((datacount-1)<<16))); 	\
+   }									\
+} while(0)
+
+/* ================================================================
  * Debugging:
  */
+
 #define DO_DEBUG		1
 
 #if DO_DEBUG
@@ -289,14 +361,14 @@ extern int MACH64_DEBUG;
 #define MACH64_DEBUG		0
 #endif
 
-#define DEBUG_ALWAYS_SYNC	0x01
-#define DEBUG_VERBOSE_API	0x02
-#define DEBUG_VERBOSE_MSG	0x04
-#define DEBUG_VERBOSE_LRU	0x08
-#define DEBUG_VERBOSE_DRI	0x10
-#define DEBUG_VERBOSE_IOCTL	0x20
-#define DEBUG_VERBOSE_2D	0x40
-#define DEBUG_VERBOSE_PRIMS	0x80
-
+#define DEBUG_ALWAYS_SYNC	0x001
+#define DEBUG_VERBOSE_API	0x002
+#define DEBUG_VERBOSE_MSG	0x004
+#define DEBUG_VERBOSE_LRU	0x008
+#define DEBUG_VERBOSE_DRI	0x010
+#define DEBUG_VERBOSE_IOCTL	0x020
+#define DEBUG_VERBOSE_2D	0x040
+#define DEBUG_VERBOSE_PRIMS	0x080
+#define DEBUG_VERBOSE_COUNT	0x100
 #endif
 #endif /* __MACH64_CONTEXT_H__ */

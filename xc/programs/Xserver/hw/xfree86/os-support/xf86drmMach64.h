@@ -58,7 +58,10 @@ typedef struct {
 } drmMach64Init;
 
 extern int drmMach64InitDMA( int fd, drmMach64Init *info );
+
 extern int drmMach64CleanupDMA( int fd );
+
+extern int drmMach64FlushDMA( int fd );
 
 extern int drmMach64WaitForIdle( int fd );
 
@@ -68,13 +71,14 @@ extern int drmMach64Clear( int fd, unsigned int flags,
 			   int x, int y, int w, int h,
 			   unsigned int clear_color,
 			   unsigned int clear_depth );
+
 extern int drmMach64SwapBuffers( int fd );
 
 extern int drmMach64FlushVertexBuffer( int fd, int prim, int indx,
 				       int count, int discard );
-#if 0
+
 extern int drmMach64TextureBlit( int fd, int indx,
 				 int offset, int pitch, int format,
 				 int x, int y, int width, int height );
-#endif
+
 #endif

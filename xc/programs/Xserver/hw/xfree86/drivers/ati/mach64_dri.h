@@ -75,6 +75,10 @@ typedef struct {
    int textureOffset;
    int textureSize;
    int logTextureGranularity;
+   
+   CARD32 pat_reg0;
+   CARD32 pat_reg1;
+   int restorePatRegs;
 } ATIDRIServerInfoRec, *ATIDRIServerInfoPtr;
 
 typedef struct {

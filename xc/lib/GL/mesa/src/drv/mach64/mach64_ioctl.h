@@ -46,6 +46,8 @@
 
 extern drmBufPtr mach64GetBufferLocked( mach64ContextPtr mmesa );
 extern void mach64FlushVerticesLocked( mach64ContextPtr mmesa );
+extern void mach64FlushDMALocked( mach64ContextPtr mmesa );
+extern void mach64UploadHwStateLocked( mach64ContextPtr mmesa );
 
 static __inline void *mach64AllocDmaLow( mach64ContextPtr mmesa, int bytes )
 {
@@ -68,12 +70,32 @@ static __inline void *mach64AllocDmaLow( mach64ContextPtr mmesa, int bytes )
    return head;
 }
 
+static __inline void *mach64AllocDmaLocked( mach64ContextPtr mmesa, int bytes )
+{
+   CARD32 *head;
+
+   if ( !mmesa->vert_buf ) {
+      mmesa->vert_buf = mach64GetBufferLocked( mmesa );
+   } else if ( mmesa->vert_buf->used + bytes > mmesa->vert_buf->total ) {
+      mach64FlushVerticesLocked( mmesa );
+      mmesa->vert_buf = mach64GetBufferLocked( mmesa );
+   }
+
+   head = (CARD32 *)((char *)mmesa->vert_buf->address + mmesa->vert_buf->used);
+   mmesa->vert_buf->used += bytes;
+
+   return head;
+}
+
 extern void mach64FireBlitLocked( mach64ContextPtr mmesa, drmBufPtr buffer,
 				  GLint offset, GLint pitch, GLint format,
 				  GLint x, GLint y, GLint width, GLint height );
 
 extern void mach64CopyBuffer( const __DRIdrawablePrivate *dPriv );
-
+#if ENABLE_PERF_BOXES
+extern void mach64PerformanceCounters( mach64ContextPtr mmesa );
+extern void mach64PerformanceBoxesLocked( mach64ContextPtr mmesa );
+#endif
 extern void mach64WaitForIdleLocked( mach64ContextPtr mmesa );
 
 
@@ -91,6 +113,17 @@ do {									\
    if ( mmesa->vert_buf ) {						\
       mach64FlushVertices( mmesa );					\
    }									\
+} while (0)
+
+#define FINISH_DMA_LOCKED( mmesa )					\
+do {									\
+   if ( MACH64_DEBUG & DEBUG_VERBOSE_IOCTL )				\
+      fprintf( stderr, "DMA_QUIESCENT_LOCKED in %s\n", __FUNCTION__ );	\
+   if ( mmesa->vert_buf ) {						\
+      mach64FlushVerticesLocked( mmesa );				\
+   }									\
+   mach64FlushDMALocked( mmesa );					\
+   mach64WaitForIdleLocked( mmesa );					\
 } while (0)
 
 #define mach64FlushVertices( mmesa )					\

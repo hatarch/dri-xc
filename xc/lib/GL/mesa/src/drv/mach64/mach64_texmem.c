@@ -51,17 +51,47 @@ void mach64DestroyTexObj( mach64ContextPtr mmesa, mach64TexObjPtr t )
 {
 #if ENABLE_PERF_BOXES
    /* Bump the performace counter */
-   mmesa->c_textureSwaps++;
+   if (mmesa)
+      mmesa->c_textureSwaps++;
 #endif
    if ( !t ) return;
+
+#if 0
+   if ( t->tObj && t->memBlock && mmesa ) {
+      /* not a placeholder, so release from global LRU if necessary */
+      int heap = t->heap;
+      mach64_tex_region_t *list = mmesa->sarea->texList[heap];
+      int log2sz = mmesa->mach64Screen->logTexGranularity[heap];
+      int start = t->memBlock->ofs >> log2sz;
+      int end = (t->memBlock->ofs + t->memBlock->size - 1) >> log2sz;
+      int i;
+
+      mmesa->lastTexAge[heap] = ++mmesa->sarea->texAge[heap];
+
+      /* Update the global LRU */
+      for ( i = start ; i <= end ; i++ ) {
+	 /* do we own this block? */
+	 if (list[i].in_use == mmesa->hHWContext) {
+	    list[i].in_use = 0;
+	    list[i].age = mmesa->lastTexAge[heap];
+
+	    /* remove_from_list(i) */
+	    list[(GLuint)list[i].next].prev = list[i].prev;
+	    list[(GLuint)list[i].prev].next = list[i].next;
+	 }
+      }
+   }
+#endif
 
    if ( t->memBlock ) {
       mmFreeMem( t->memBlock );
       t->memBlock = NULL;
    }
 
-   if ( t->tObj )
+   if ( t->tObj ) {
       t->tObj->DriverData = NULL;
+   }
+
    if ( t->bound && mmesa )
       mmesa->CurrentTexObj[t->bound-1] = NULL;
 
@@ -76,8 +106,37 @@ void mach64SwapOutTexObj( mach64ContextPtr mmesa,
 {
 #if ENABLE_PERF_BOXES
    /* Bump the performace counter */
-   mmesa->c_textureSwaps++;
+   if (mmesa)
+     mmesa->c_textureSwaps++;
 #endif
+
+#if 0
+   if ( t->tObj && t->memBlock && mmesa ) {
+      /* not a placeholder, so release from global LRU if necessary */
+      int heap = t->heap;
+      mach64_tex_region_t *list = mmesa->sarea->texList[heap];
+      int log2sz = mmesa->mach64Screen->logTexGranularity[heap];
+      int start = t->memBlock->ofs >> log2sz;
+      int end = (t->memBlock->ofs + t->memBlock->size - 1) >> log2sz;
+      int i;
+
+      mmesa->lastTexAge[heap] = ++mmesa->sarea->texAge[heap];
+
+      /* Update the global LRU */
+      for ( i = start ; i <= end ; i++ ) {
+	 /* do we own this block? */
+	 if (list[i].in_use == mmesa->hHWContext) {
+	    list[i].in_use = 0;
+	    list[i].age = mmesa->lastTexAge[heap];
+
+	    /* remove_from_list(i) */
+	    list[(GLuint)list[i].next].prev = list[i].prev;
+	    list[(GLuint)list[i].prev].next = list[i].next;
+	 }
+      }
+   }
+#endif
+
    if ( t->memBlock ) {
       mmFreeMem( t->memBlock );
       t->memBlock = NULL;
@@ -121,8 +180,8 @@ void mach64PrintGlobalLRU( mach64ContextPtr mmesa, int heap )
    fprintf( stderr, "\nGlobal LRU, heap %d list %p:\n", heap, list );
 
    for ( i = 0, j = MACH64_NR_TEX_REGIONS ; i < MACH64_NR_TEX_REGIONS ; i++ ) {
-      fprintf( stderr, "list[%d] age %d next %d prev %d\n",
-	       j, list[j].age, list[j].next, list[j].prev );
+      fprintf( stderr, "list[%d] age %d in_use %d next %d prev %d\n",
+	       j, list[j].age, list[j].in_use, list[j].next, list[j].prev );
       j = list[j].next;
       if ( j == MACH64_NR_TEX_REGIONS ) break;
    }
@@ -130,8 +189,8 @@ void mach64PrintGlobalLRU( mach64ContextPtr mmesa, int heap )
    if ( j != MACH64_NR_TEX_REGIONS ) {
       fprintf( stderr, "Loop detected in global LRU\n" );
       for ( i = 0 ; i < MACH64_NR_TEX_REGIONS ; i++ ) {
-	 fprintf( stderr, "list[%d] age %d next %d prev %d\n",
-		  i, list[i].age, list[i].next, list[i].prev );
+	 fprintf( stderr, "list[%d] age %d in_use %d next %d prev %d\n",
+		  i, list[i].age, list[i].in_use, list[i].next, list[i].prev );
       }
    }
 
@@ -156,6 +215,7 @@ static void mach64ResetGlobalLRU( mach64ContextPtr mmesa, int heap )
       list[i].prev = i-1;
       list[i].next = i+1;
       list[i].age = 0;
+      list[i].in_use = 0;
    }
 
    i--;
@@ -192,12 +252,19 @@ void mach64UpdateTexLRU( mach64ContextPtr mmesa,
 
    /* Update the global LRU */
    for ( i = start ; i <= end ; i++ ) {
-      list[i].in_use = 1;
+      list[i].in_use = mmesa->hHWContext;
       list[i].age = mmesa->lastTexAge[heap];
 
-      /* remove_from_list(i) */
-      list[(GLuint)list[i].next].prev = list[i].prev;
-      list[(GLuint)list[i].prev].next = list[i].next;
+#if 0
+      /* if this is the last region, it's not in the list */
+      if ( !(i*(1<<log2sz) > mmesa->mach64Screen->texSize[heap] ) ) {
+#endif
+	 /* remove_from_list(i) */
+	 list[(GLuint)list[i].next].prev = list[i].prev;
+	 list[(GLuint)list[i].prev].next = list[i].next;
+#if 0
+      }
+#endif
 
       /* insert_at_head(list, i) */
       list[i].prev = MACH64_NR_TEX_REGIONS;
@@ -239,7 +306,7 @@ static void mach64TexturesGone( mach64ContextPtr mmesa, int heap,
       }
    }
 
-   if ( in_use ) {
+   if ( in_use > 0 && in_use != mmesa->hHWContext ) {
       t = (mach64TexObjPtr) CALLOC( sizeof(*t) );
       if (!t) return;
 
@@ -312,23 +379,82 @@ void mach64AgeTextures( mach64ContextPtr mmesa, int heap )
    }
 }
 
+/* Upload the texture image associated with texture `t' at level `level'
+ * at the address relative to `start'.
+ */
+static void mach64UploadAGPSubImage( mach64ContextPtr mmesa,
+				     mach64TexObjPtr t, int level,
+				     int x, int y, int width, int height )
+{
+   mach64ScreenRec *mach64Screen = mmesa->mach64Screen;
+   struct gl_texture_image *image;
+   int texelsPerDword = 0;
+   int dwords;
+
+   /* Ensure we have a valid texture to upload */
+   if ( ( level < 0 ) || ( level > mmesa->glCtx->Const.MaxTextureLevels ) )
+     return;
+
+   image = t->tObj->Image[level];
+   if ( !image )
+      return;
+
+   switch ( image->TexFormat->TexelBytes ) {
+   case 1: texelsPerDword = 4; break;
+   case 2: texelsPerDword = 2; break;
+   case 4: texelsPerDword = 1; break;
+   }
+
+#if 1
+   /* FIXME: The subimage index calcs are wrong... */
+   x = 0;
+   y = 0;
+   width = image->Width;
+   height = image->Height;
+#endif
+
+   dwords = width * height / texelsPerDword;
+
+#if ENABLE_PERF_BOXES
+   /* Bump the performance counter */
+   mmesa->c_agpTextureBytes += (dwords << 2);
+#endif
+
+   if ( MACH64_DEBUG & DEBUG_VERBOSE_API ) {
+      fprintf( stderr, "mach64UploadSubImage: %d,%d of %d,%d at %d,%d\n",
+	       width, height, image->Width, image->Height, x, y );
+      fprintf( stderr, "            blit ofs: 0x%07x pitch: 0x%x dwords: %d\n",
+	       (GLuint)t->offset, (GLint)width, dwords );
+      mmDumpMemInfo( mmesa->texHeap[t->heap] );
+   }
+
+   assert(image->Data);
+
+   {
+      CARD32 *dst = (CARD32 *)((char *)mach64Screen->agpTextures.map + t->memBlock->ofs);
+      const GLubyte *src = (const GLubyte *) image->Data +
+	 (y * image->Width + x) * image->TexFormat->TexelBytes;
+      const GLuint bytes = width * height * image->TexFormat->TexelBytes;
+      memcpy(dst, src, bytes);
+   }
+
+}
 
 /* Upload the texture image associated with texture `t' at level `level'
  * at the address relative to `start'.
  */
-static void mach64UploadSubImage( mach64ContextPtr mmesa,
+static void mach64UploadLocalSubImage( mach64ContextPtr mmesa,
 				  mach64TexObjPtr t, int level,
 				  int x, int y, int width, int height )
 {
-   mach64ScreenRec *mach64Screen = mmesa->mach64Screen;
    __DRIscreenPrivate *driScreen = mmesa->driScreen;
    struct gl_texture_image *image;
    int texelsPerDword = 0;
    int imageWidth, imageHeight;
    int remaining, rows;
    int format, dwords;
+   const int maxdwords = (MACH64_BUFFER_MAX_DWORDS - (MACH64_HOSTDATA_BLIT_OFFSET / 4));
    CARD32 pitch, offset;
-   CARD32 *dst;
    int i;
 
    /* Ensure we have a valid texture to upload */
@@ -356,7 +482,7 @@ static void mach64UploadSubImage( mach64ContextPtr mmesa,
    imageWidth  = image->Width;
    imageHeight = image->Height;
 
-   format = t->textureFormat >> 16;
+   format = t->textureFormat;
 
    /* The texel upload routines have a minimum width, so force the size
     * if needed.
@@ -376,12 +502,12 @@ static void mach64UploadSubImage( mach64ContextPtr mmesa,
       }
    }
 
-   /* We can't upload to a pitch less than 8 texels so we will need to
+   /* We can't upload to a pitch less than 64 texels so we will need to
     * linearly upload all modified rows for textures smaller than this.
     * This makes the x/y/width/height different for the blitter and the
     * texture walker.
     */
-   if ( imageWidth >= 8 ) {
+   if ( imageWidth >= 64 ) {
       /* The texture walker and the blitter look identical */
       pitch = imageWidth >> 3;
    } else {
@@ -389,37 +515,41 @@ static void mach64UploadSubImage( mach64ContextPtr mmesa,
       int y2;
       int start, end;
 
-      start = (y * imageWidth) & ~7;
+      start = (y * imageWidth) & ~63;
       end = (y + height) * imageWidth;
 
-      if ( end - start < 8 ) {
+      if ( end - start < 64 ) {
 	 /* Handle the case where the total number of texels
-	  * uploaded is < 8.
+	  * uploaded is < 64.
 	  */
 	 x = 0;
-	 y = start / 8;
+	 y = start / 64;
 	 width = end - start;
 	 height = 1;
       } else {
-	 /* Upload some number of full 8 texel blit rows */
-	 factor = 8 / imageWidth;
+	 /* Upload some number of full 64 texel blit rows */
+	 factor = 64 / imageWidth;
 
 	 y2 = y + height - 1;
 	 y /= factor;
 	 y2 /= factor;
 
 	 x = 0;
-	 width = 8;
+	 width = 64;
 	 height = y2 - y + 1;
       }
 
-      /* Fixed pitch of 8 */
-      pitch = 1;
+      /* Fixed pitch of 64 */
+      pitch = 8;
    }
 
    dwords = width * height / texelsPerDword;
-   /*offset = t->bufAddr + t->image[level - t->firstLevel].offset;*/
    offset = t->offset;
+
+#if ENABLE_PERF_BOXES
+   /* Bump the performance counter */
+   mmesa->c_textureBytes += (dwords << 2);
+#endif
 
    if ( MACH64_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "mach64UploadSubImage: %d,%d of %d,%d at %d,%d\n",
@@ -429,57 +559,73 @@ static void mach64UploadSubImage( mach64ContextPtr mmesa,
       mmDumpMemInfo( mmesa->texHeap[t->heap] );
    }
 
-   /* Copy entire texture in one go for now, since we're not using a buffer */
-#if 0
-   if ( dwords <= MACH64_BUFFER_MAX_DWORDS / 2 ) {
+   /* calculate the actual number of dwords needed including the HOST_DATA commands */
+   /* one command dword for every 16 dwords of data */
+   dwords += ( ( dwords + 15 ) / 16 );
+
+#if MACH64_USE_TEXTURE_BLITS
+   /* Subdivide the texture if required (account for the registers added by the drm) */
+   if ( dwords <= maxdwords ) {
 #endif
-      rows = height;
-#if 0
+     rows = height;
+#if MACH64_USE_TEXTURE_BLITS
    } else {
-      rows = (MACH64_BUFFER_MAX_DWORDS * texelsPerDword) / (2 * width);
+     rows = (maxdwords * texelsPerDword) / (2 * width);
    }
 #endif
-
-   if (t->heap == MACH64_CARD_HEAP)
-     dst = (CARD32 *)((char *)driScreen->pFB + t->offset);
-   else
-     dst = (CARD32 *)((char *)mach64Screen->agpTextures.map + t->memBlock->ofs);
 
    for ( i = 0, remaining = height ;
 	 remaining > 0 ;
 	 remaining -= rows, y += rows, i++ )
    {
-#if 0
-     CARD32 *dst;
-     drmBufPtr buffer;
+#if MACH64_USE_TEXTURE_BLITS
+       drmBufPtr buffer;
+       DMAHOSTDATALOCALS;
 
-     height = MIN2(remaining, rows);
+       height = MIN2(remaining, rows);
 
-     /* Grab the indirect buffer for the texture blit */
-     buffer = r128GetBufferLocked( rmesa );
+       /* Grab the dma buffer for the texture blit */
+       buffer = mach64GetBufferLocked( mmesa );
 
-     dst = (CARD32 *)((char *)buffer->address + R128_HOSTDATA_BLIT_OFFSET);
-#endif
-     assert(image->Data);
+       DMAHOSTDATABEGIN( buffer );
 
-     /* Copy the next chunck of the texture image into the blit buffer */
-     {
-       const GLubyte *src = (const GLubyte *) image->Data +
-         (y * image->Width + x) * image->TexFormat->TexelBytes;
-       const GLuint bytes = width * height * image->TexFormat->TexelBytes;
-       memcpy(dst, src, bytes);
-     }
-#if 0
-     mach64FireBlitLocked( mmesa, buffer,
-			   offset, pitch, format,
-			   x, y, width, height );
+       assert(image->Data);
+
+       {
+	  CARD32 *src;
+	  GLuint dataDwords;
+	  int count;
+
+	  src = (CARD32 *) ((char *)image->Data +
+	     (y * image->Width + x) * image->TexFormat->TexelBytes);
+	  dataDwords = (width * height * image->TexFormat->TexelBytes)/4;
+	  for (count = 0; count < dataDwords; count++) {
+	     DMAOUTHOSTDATA( buffer, src[count] );
+	  }
+	  DMAHOSTDATAEND();
+       }
+       
+       mach64FireBlitLocked( mmesa, buffer, offset, pitch, format,
+			     x, y, width, height );
+
+#else
+       CARD32 *dst;
+       dst = (CARD32 *)((char *)driScreen->pFB + t->offset);
+
+       assert(image->Data);
+
+       /* Copy the next chunck of the texture image into the blit buffer */
+       {
+	  const GLubyte *src = (const GLubyte *) image->Data +
+	     (y * image->Width + x) * image->TexFormat->TexelBytes;
+	  const GLuint bytes = width * height * image->TexFormat->TexelBytes;
+	  memcpy(dst, src, bytes);
+       }
 #endif
    }
 
-#if 0
    mmesa->new_state |= MACH64_NEW_CONTEXT;
-   mmesa->dirty |= MACH64_UPLOAD_CONTEXT | MACH64_UPLOAD_MASKS;
-#endif
+   mmesa->dirty |= MACH64_UPLOAD_CONTEXT | MACH64_UPLOAD_MISC | MACH64_UPLOAD_CLIPRECTS;
 }
 
 
@@ -497,17 +643,20 @@ void mach64UploadTexImages( mach64ContextPtr mmesa, mach64TexObjPtr t )
    }
 
    assert(t);
+   assert(t->tObj);
 
    /* Choose the heap appropriately */
-   heap = t->heap = MACH64_CARD_HEAP;
+   heap = MACH64_CARD_HEAP;
 
    if ( !mmesa->mach64Screen->IsPCI &&
 	t->size > mmesa->mach64Screen->texSize[heap] ) {
-      heap = t->heap = MACH64_AGP_HEAP;
+      heap = MACH64_AGP_HEAP;
    }
 
    /* Do we need to eject LRU texture objects? */
    if ( !t->memBlock ) {
+      t->heap = heap;
+
       /* Allocate a memory block on a 64-byte boundary */
       t->memBlock = mmAllocMem( mmesa->texHeap[heap], t->size, 6, 0 );
 
@@ -537,10 +686,16 @@ void mach64UploadTexImages( mach64ContextPtr mmesa, mach64TexObjPtr t )
 	       heap = t->heap = MACH64_AGP_HEAP;
 	       continue;
 	    } else {
+	      int i;
 	       fprintf( stderr, "mach64UploadTexImages: upload texture "
 			"failure on both local and AGP texture heaps, "
 			"sz=%d\n",
 			t->size );
+	       for ( i = 0 ; i < mmesa->lastTexHeap ; i++ ) {
+		  mach64PrintLocalLRU( mmesa, i );
+	          mmDumpMemInfo( mmesa->texHeap[i] );
+	       }
+	       exit(-1);
 	       return;
 	    }
 	 }
@@ -563,11 +718,23 @@ void mach64UploadTexImages( mach64ContextPtr mmesa, mach64TexObjPtr t )
 
    /* Upload any images that are new */
    if ( t->dirty ) {
-      mach64WaitForIdleLocked( mmesa );
-      mach64UploadSubImage( mmesa, t, t->tObj->BaseLevel, 0, 0,
-			    t->tObj->Image[t->tObj->BaseLevel]->Width,
-			    t->tObj->Image[t->tObj->BaseLevel]->Height );
-      mach64WaitForIdleLocked( mmesa );
+      if (t->heap == MACH64_AGP_HEAP) {
+	 /* Need to make sure any vertex buffers in the queue complete */
+	 mach64FlushDMALocked( mmesa );
+	 mach64WaitForIdleLocked( mmesa );
+	 mach64UploadAGPSubImage( mmesa, t, t->tObj->BaseLevel, 0, 0,
+				  t->tObj->Image[t->tObj->BaseLevel]->Width,
+				  t->tObj->Image[t->tObj->BaseLevel]->Height );
+      } else {
+#if !(MACH64_USE_TEXTURE_BLITS)
+	 /* Need to make sure any vertex buffers in the queue complete */
+	 mach64FlushDMALocked( mmesa );
+         mach64WaitForIdleLocked( mmesa );
+#endif
+	 mach64UploadLocalSubImage( mmesa, t, t->tObj->BaseLevel, 0, 0,
+				    t->tObj->Image[t->tObj->BaseLevel]->Width,
+				    t->tObj->Image[t->tObj->BaseLevel]->Height );
+      }
 
       mmesa->setup.tex_cntl |= MACH64_TEX_CACHE_FLUSH;
    }
@@ -575,4 +742,176 @@ void mach64UploadTexImages( mach64ContextPtr mmesa, mach64TexObjPtr t )
    mmesa->dirty |= MACH64_UPLOAD_TEXTURE;
 
    t->dirty = 0;
+}
+
+/* The mach64 needs to have both primary and secondary textures in either
+ * local or AGP memory, so we need a "buddy system" to make sure that allocation
+ * succeeds or fails for both textures.
+ * FIXME: This needs to be optimized better.
+ */
+void mach64UploadMultiTexImages( mach64ContextPtr mmesa, 
+				 mach64TexObjPtr t0,
+				 mach64TexObjPtr t1 )
+{
+   GLint heap;
+
+   if ( MACH64_DEBUG & DEBUG_VERBOSE_API ) {
+      fprintf( stderr, "%s( %p, %p %p )\n",
+	       __FUNCTION__, mmesa->glCtx, t0, t1 );
+   }
+
+   assert(t0 && t1);
+   assert(t0->tObj && t1->tObj);
+
+   /* Choose the heap appropriately */
+   heap = MACH64_CARD_HEAP;
+
+   if ( !mmesa->mach64Screen->IsPCI &&
+	((t0->size + t1->size) > mmesa->mach64Screen->texSize[heap]) ) {
+      heap = MACH64_AGP_HEAP;
+   }
+
+   /* Do we need to eject LRU texture objects? */
+   if ( !t0->memBlock || !t1->memBlock || t0->heap != t1->heap ) {
+      /* FIXME: starting from scratch for now to keep it simple */
+      if ( t0->memBlock ) {
+	 mach64SwapOutTexObj( mmesa, t0 );
+      }
+      if ( t1->memBlock ) {
+	 mach64SwapOutTexObj( mmesa, t1 );
+      }
+      t0->heap = t1->heap = heap;
+      /* Allocate a memory block on a 64-byte boundary */
+      t0->memBlock = mmAllocMem( mmesa->texHeap[heap], t0->size, 6, 0 );
+      if ( t0->memBlock ) {
+	 t1->memBlock = mmAllocMem( mmesa->texHeap[heap], t1->size, 6, 0 );
+	 if ( !t1->memBlock ) {
+	    mmFreeMem( t0->memBlock );
+	    t0->memBlock = NULL;
+	 }
+      }
+      /* Try AGP before kicking anything out of local mem */
+      if ( (!t0->memBlock || !t1->memBlock) && heap == MACH64_CARD_HEAP ) {
+	 t0->memBlock = mmAllocMem( mmesa->texHeap[MACH64_AGP_HEAP], t0->size, 6, 0 );
+	 if ( t0->memBlock ) {
+	    t1->memBlock = mmAllocMem( mmesa->texHeap[MACH64_AGP_HEAP], t1->size, 6, 0 );
+	    if ( !t1->memBlock ) {
+	       mmFreeMem( t0->memBlock );
+	       t0->memBlock = NULL;
+	    }
+	 }
+
+	 if ( t0->memBlock && t1->memBlock )
+	    heap = t0->heap = t1->heap = MACH64_AGP_HEAP;
+      }
+
+      /* Kick out textures until the requested texture fits */
+      while ( !t0->memBlock || !t1->memBlock ) {
+	 if ( mmesa->TexObjList[heap].prev->bound ) {
+	    fprintf( stderr,
+		     "%s: ran into bound texture\n", __FUNCTION__ );
+	    return;
+	 }
+	 if ( mmesa->TexObjList[heap].prev == &mmesa->TexObjList[heap] ) {
+	    if ( mmesa->mach64Screen->IsPCI ) {
+	       fprintf( stderr, "%s: upload texture "
+			"failure on local texture heaps, "
+			"tex0 sz=%d  tex1 sz=%d\n", __FUNCTION__, 
+			t0->size, t1->size );
+	       return;
+	    } else if ( heap == MACH64_CARD_HEAP ) {
+	       /* If only one allocation succeeded, start over again in AGP */
+	       if (t0->memBlock) {
+		  mmFreeMem( t0->memBlock );
+	          t0->memBlock = NULL;
+	       }
+	       if (t1->memBlock) {
+		  mmFreeMem( t1->memBlock );
+	          t1->memBlock = NULL;
+	       }
+	       heap = t0->heap = t1->heap = MACH64_AGP_HEAP;
+	       continue;
+	    } else {
+	      int i;
+	       fprintf( stderr, "%s: upload texture "
+			"failure on both local and AGP texture heaps, "
+			"tex0 sz=%d  tex1 sz=%d\n", __FUNCTION__,
+			t0->size, t1->size );
+	       for ( i = 0 ; i < mmesa->lastTexHeap ; i++ ) {
+		  mach64PrintLocalLRU( mmesa, i );
+	          mmDumpMemInfo( mmesa->texHeap[i] );
+	       }
+	       exit(-1);
+	       return;
+	    }
+	 }
+
+	 mach64SwapOutTexObj( mmesa, mmesa->TexObjList[heap].prev );
+	 
+	 if (!t0->memBlock)
+	    t0->memBlock = mmAllocMem( mmesa->texHeap[heap], t0->size, 6, 0 );
+	 if (!t1->memBlock)
+	    t1->memBlock = mmAllocMem( mmesa->texHeap[heap], t1->size, 6, 0 );
+      }
+
+      /* Set the base offset of the texture image */
+      t0->offset = mmesa->mach64Screen->texOffset[heap] + t0->memBlock->ofs;
+      t1->offset = mmesa->mach64Screen->texOffset[heap] + t1->memBlock->ofs;
+
+      /* Force loading the new state into the hardware */
+      mmesa->dirty |= (MACH64_UPLOAD_SCALE_3D_CNTL |
+		       MACH64_UPLOAD_TEXTURE);
+   }
+
+   /* Let the world know we've used this memory recently */
+   mach64UpdateTexLRU( mmesa, t0 );
+   mach64UpdateTexLRU( mmesa, t1 );
+
+   /* Upload any images that are new */
+   if ( t0->dirty ) {
+      if (t0->heap == MACH64_AGP_HEAP) {
+	 /* Need to make sure any vertex buffers in the queue complete */
+	 mach64FlushDMALocked( mmesa );
+	 mach64WaitForIdleLocked( mmesa );
+	 mach64UploadAGPSubImage( mmesa, t0, t0->tObj->BaseLevel, 0, 0,
+				    t0->tObj->Image[t0->tObj->BaseLevel]->Width,
+				    t0->tObj->Image[t0->tObj->BaseLevel]->Height );
+      } else {
+#if !(MACH64_USE_TEXTURE_BLITS)
+	 /* Need to make sure any vertex buffers in the queue complete */
+	 mach64FlushDMALocked( mmesa );
+         mach64WaitForIdleLocked( mmesa );
+#endif
+	 mach64UploadLocalSubImage( mmesa, t0, t0->tObj->BaseLevel, 0, 0,
+				    t0->tObj->Image[t0->tObj->BaseLevel]->Width,
+				    t0->tObj->Image[t0->tObj->BaseLevel]->Height );
+      }
+      mmesa->setup.tex_cntl |= MACH64_TEX_CACHE_FLUSH;
+   }
+   if ( t1->dirty ) {
+      if (t1->heap == MACH64_AGP_HEAP) {
+	 /* Need to make sure any vertex buffers in the queue complete */
+	 mach64FlushDMALocked( mmesa );
+	 mach64WaitForIdleLocked( mmesa );
+	 mach64UploadAGPSubImage( mmesa, t1, t1->tObj->BaseLevel, 0, 0,
+			       t1->tObj->Image[t1->tObj->BaseLevel]->Width,
+			       t1->tObj->Image[t1->tObj->BaseLevel]->Height );
+      } else {
+#if !(MACH64_USE_TEXTURE_BLITS)
+	 /* Need to make sure any vertex buffers in the queue complete */
+	 mach64FlushDMALocked( mmesa );
+	 mach64WaitForIdleLocked( mmesa );
+#endif
+	 mach64UploadLocalSubImage( mmesa, t1, t1->tObj->BaseLevel, 0, 0,
+			       t1->tObj->Image[t1->tObj->BaseLevel]->Width,
+			       t1->tObj->Image[t1->tObj->BaseLevel]->Height );
+      }
+      
+      mmesa->setup.tex_cntl |= MACH64_TEX_CACHE_FLUSH;
+   }
+
+   mmesa->dirty |= MACH64_UPLOAD_TEXTURE;
+
+   t0->dirty = 0;
+   t1->dirty = 0;
 }
