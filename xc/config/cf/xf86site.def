@@ -230,6 +230,12 @@ XCOMM $XFree86: xc/config/cf/xf86site.def,v 3.177 2001/08/17 13:27:49 dawes Exp 
  */
 
 /*
+ * To disable building Xdmx, uncomment this.
+ *
+#define XdmxServer		NO
+ */
+
+/*
  * To disable building Xprt, uncomment this.
  *
 #define XprtServer NO

@@ -2,7 +2,7 @@
  * Set this for each DRI branch.  It will be appended to the XFree86 version
  * information.
  */
-#define XFree86CustomVersion "DRI trunk"
+#define XFree86CustomVersion "DMX bootstrap code"
 
 #define DefaultGcc2AxpOpt -O2 -mcpu=ev6
 #define DefaultGcc2PpcOpt -O2 -mcpu=750
@@ -70,4 +70,4 @@
 #define BuildPexExt NO
 #define XprtServer NO
 #define SharedLibFont NO
-
+#define XdmxServer YES

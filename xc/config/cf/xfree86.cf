@@ -1378,6 +1378,9 @@ IPLAN2P8_DEFS = -DUSE_IPLAN2P8
 #ifndef XVirtualFramebufferServer
 # define XVirtualFramebufferServer	YES
 #endif
+#ifndef XdmxServer
+# define XdmxServer	YES
+#endif
 #ifndef XprtServer
 # define XprtServer			YES
 #endif

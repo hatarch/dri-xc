@@ -1,0 +1,42 @@
+XCOMM $XFree86$
+
+#include <Server.tmpl>
+
+SRCS =	dmxinit.c \
+	dmxscrinit.c \
+	dmxshadow.c \
+	dmxinput.c \
+	dmxdpms.c \
+	stubs.c \
+	miinitext.c
+
+OBJS =	dmxinit.o \
+	dmxscrinit.o \
+	dmxshadow.o \
+	dmxinput.o \
+	dmxdpms.o \
+	stubs.o \
+	miinitext.o
+
+
+INCLUDES = -I. -I$(XBUILDINCDIR) -I$(FONTINCSRC) \
+	   -I../../mi -I../../include -I../../os \
+	   -I../../fb -I../../miext/shadow -I../../render \
+           -I$(EXTINCSRC) -I$(XINCLUDESRC)
+
+DEFINES = $(OS_DEFINES) $(EXT_DEFINES) -UXINPUT -UMITSHM \
+	  -UXF86VIDMODE -UXFreeXDGA -UXF86MISC -UXF86DRI -UXFree86LOADER
+
+all:: $(OBJS)
+
+LinkSourceFile(stubs.c,$(SERVERSRC)/Xi)
+/* SpecialCObjectRule(Init,$(ICONFIGFILES),$(_NOOP_)) */
+LinkSourceFile(miinitext.c,$(SERVERSRC)/mi)
+SpecialCObjectRule(miinitext,$(ICONFIGFILES),-UDPMSExtension)
+
+NormalLibraryObjectRule()
+NormalLibraryTarget(dmx,$(OBJS))
+
+/* InstallManPage(Xnest,$(MANDIR)) */
+
+DependTarget()
