@@ -445,7 +445,7 @@ static void mgaUpdateTextureObject( GLcontext *ctx, int unit )
    GLuint source = mmesa->tmu_source[unit];
 
 
-   enabled = (ctx->Texture.Enabled>>(source*4))&TEXTURE0_ANY;
+   enabled = (ctx->Texture.ReallyEnabled>>(source*4))&TEXTURE0_ANY;
    tObj = ctx->Texture.Unit[source].Current;
 
    if (enabled != TEXTURE0_2D) {
@@ -538,7 +538,7 @@ void mgaUpdateTextureState( GLcontext *ctx )
    mmesa->dirty |= MGA_UPLOAD_CTX | MGA_UPLOAD_TEX0;
 
    mmesa->Setup[MGA_CTXREG_DWGCTL] &= DC_opcod_MASK;
-   mmesa->Setup[MGA_CTXREG_DWGCTL] |= (ctx->Texture.Enabled 
+   mmesa->Setup[MGA_CTXREG_DWGCTL] |= (ctx->Texture.ReallyEnabled 
 				       ? DC_opcod_texture_trap 
 				       : DC_opcod_trap);
 }
