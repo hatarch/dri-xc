@@ -278,7 +278,8 @@ r200ChooseTextureFormat( GLcontext *ctx, GLint internalFormat,
 /*       return &_mesa_texformat_i8; */
 
    case GL_YCBCR_MESA:
-      if (type == GL_UNSIGNED_SHORT_8_8_APPLE)
+      if (type == GL_UNSIGNED_SHORT_8_8_APPLE ||
+	  type == GL_UNSIGNED_BYTE)
          return &_mesa_texformat_ycbcr;
       else
          return &_mesa_texformat_ycbcr_rev;
@@ -293,7 +294,8 @@ r200ChooseTextureFormat( GLcontext *ctx, GLint internalFormat,
 
 
 static GLboolean
-r200ValidateClientStorage( GLcontext *ctx, GLint internalFormat,
+r200ValidateClientStorage( GLcontext *ctx, GLenum target,
+			   GLint internalFormat,
 			   GLint srcWidth, GLint srcHeight, 
                            GLenum format, GLenum type,  const void *pixels,
 			   const struct gl_pixelstore_attrib *packing,
@@ -304,16 +306,16 @@ r200ValidateClientStorage( GLcontext *ctx, GLint internalFormat,
    r200ContextPtr rmesa = R200_CONTEXT(ctx);
    int texelBytes;
 
-   fprintf(stderr, "%s\n", __FUNCTION__);
-   fprintf(stderr, "intformat %s format %s type %s\n",
-	   _mesa_lookup_enum_by_nr( internalFormat ),
-	   _mesa_lookup_enum_by_nr( format ),
-	   _mesa_lookup_enum_by_nr( type ));
+   if (0)
+      fprintf(stderr, "intformat %s format %s type %s\n",
+	      _mesa_lookup_enum_by_nr( internalFormat ),
+	      _mesa_lookup_enum_by_nr( format ),
+	      _mesa_lookup_enum_by_nr( type ));
 
    if (!ctx->Unpack.ClientStorage)
       return 0;
 
-   if ((ctx->_ImageTransferState & IMAGE_CONVOLUTION_BIT) ||
+   if (ctx->_ImageTransferState ||
        texImage->IsCompressed ||
        texObj->GenerateMipmap)
       return 0;
@@ -330,35 +332,65 @@ r200ValidateClientStorage( GLcontext *ctx, GLint internalFormat,
       else
 	 return 0;
       break;
+
+   case GL_YCBCR_MESA:
+      if ( format == GL_YCBCR_MESA && 
+	   type == GL_UNSIGNED_SHORT_8_8_REV_APPLE ) {
+	 texImage->TexFormat = &_mesa_texformat_ycbcr_rev;
+	 texelBytes = 2;
+      }
+      else if ( format == GL_YCBCR_MESA && 
+		(type == GL_UNSIGNED_SHORT_8_8_APPLE || 
+		 type == GL_UNSIGNED_BYTE)) {
+	 texImage->TexFormat = &_mesa_texformat_ycbcr;
+	 texelBytes = 2;
+      }
+      else
+	 return 0;
+      break;
+      
 	 
    default:
       return 0;
    }
 
+   /* Could deal with these packing issues, but currently don't:
+    */
+   if (packing->SkipPixels || 
+       packing->SkipRows || 
+       packing->SwapBytes ||
+       packing->LsbFirst) {
+      return 0;
+   }
+
    {      
-      const GLint dstRowStride = texImage->Width * texelBytes;
-      const GLint srcRowStride = _mesa_image_row_stride(packing, srcWidth,
-							format, type);
-      const GLint widthInBytes = srcWidth * texelBytes;
+      GLint dstRowStride = texImage->Width * texelBytes;
+      GLint srcRowStride = _mesa_image_row_stride(packing, srcWidth,
+						  format, type);
 
-      /* Could check this later in upload
+      if (target == GL_TEXTURE_RECTANGLE_NV) 
+	 dstRowStride = (dstRowStride + 63) & ~63;
+
+      if (dstRowStride < 64) 
+	 dstRowStride = 64;
+
+      /* Could check this later in upload, pitch restrictions could be
+       * relaxed, but would need to store the image pitch somewhere,
+       * as packing details might change before image is uploaded:
        */
-      if (!r200IsAgpMemory( rmesa, pixels, srcHeight * widthInBytes ))
+      if (!r200IsAgpMemory( rmesa, pixels, srcHeight * srcRowStride ) ||
+	  srcRowStride != dstRowStride)
 	 return 0;
 
-      if (srcRowStride == widthInBytes && dstRowStride == widthInBytes) {
 
-	 /* Have validated that _mesa_transfer_teximage would be a straight
-	  * memcpy at this point.  NOTE: future calls to TexSubImage will
-	  * overwrite the client data.  This is explicitly mentioned in the
-	  * extension spec.
-	  */
-	 texImage->Data = (void *)pixels;
-	 texImage->IsClientData = GL_TRUE;
-	 return 1;
-      }
-      else
-	 return 0;
+      /* Have validated that _mesa_transfer_teximage would be a straight
+       * memcpy at this point.  NOTE: future calls to TexSubImage will
+       * overwrite the client data.  This is explicitly mentioned in the
+       * extension spec.
+       */
+      texImage->Data = (void *)pixels;
+      texImage->IsClientData = GL_TRUE;
+      return 1;
    }
 }
 
@@ -452,14 +484,17 @@ static void r200TexImage2D( GLcontext *ctx, GLenum target, GLint level,
       texObj->DriverData = t;
    }
 
-   if (r200ValidateClientStorage( ctx, internalFormat, 
+   if (r200ValidateClientStorage( ctx, target, 
+				  internalFormat, 
 				  width, height, 
 				  format, type, pixels, 
 				  packing, texObj, texImage)) {
-      fprintf(stderr, "%s: Using client storage\n", __FUNCTION__); 
+      if (R200_DEBUG & DEBUG_TEXTURE)
+	 fprintf(stderr, "%s: Using client storage\n", __FUNCTION__); 
    }
    else {
-      fprintf(stderr, "%s: Using normal storage\n", __FUNCTION__); 
+      if (R200_DEBUG & DEBUG_TEXTURE)
+	 fprintf(stderr, "%s: Using normal storage\n", __FUNCTION__); 
 
       /* Normal path: copy (to cached memory) and eventually upload
        * via another copy to agp memory and then a blit...  Could

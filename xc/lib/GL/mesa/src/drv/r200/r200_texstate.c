@@ -63,6 +63,8 @@ static void r200SetTexImages( r200ContextPtr rmesa,
    GLint log2Width, log2Height;
    GLuint txformat = 0;
 
+   t->pp_txfilter &= ~R200_YUV_TO_RGB;
+
    /* Set the hardware texture format
     */
    switch (baseImage->TexFormat->MesaFormat) {
@@ -89,9 +91,11 @@ static void r200SetTexImages( r200ContextPtr rmesa,
       break;
    case MESA_FORMAT_YCBCR:
       txformat = R200_TXFORMAT_YVYU422;
+      t->pp_txfilter |= R200_YUV_TO_RGB;
       break;
    case MESA_FORMAT_YCBCR_REV:
       txformat = R200_TXFORMAT_VYUY422;
+      t->pp_txfilter |= R200_YUV_TO_RGB;
       break;
    default:
       _mesa_problem(NULL, "unexpected texture format in r200TexImage2D");
@@ -127,6 +131,8 @@ static void r200SetTexImages( r200ContextPtr rmesa,
       texelsPerDword = 1;
       blitPitch = 16;
       break;
+   default:
+      assert(0);
    }
 
    /* Select the larger of the two widths for our global texture image
@@ -170,6 +176,7 @@ static void r200SetTexImages( r200ContextPtr rmesa,
    case GL_TEXTURE_RECTANGLE_NV:
       firstLevel = lastLevel = 0;
       log2Width = log2Height = 1; /* ? */
+/*       blitWidth = (blitWidth + blitPitch - 1) & ~(blitPitch - 1); */
       break;
    default:
       return;
@@ -190,6 +197,7 @@ static void r200SetTexImages( r200ContextPtr rmesa,
 	   tObj->Image[firstLevel]->HeightLog2);
 
    
+   assert(numLevels < RADEON_MAX_TEXTURE_LEVELS);
 
    for ( i = 0 ; i < numLevels ; i++ ) {
       const struct gl_texture_image *texImage;
@@ -213,17 +221,16 @@ static void r200SetTexImages( r200ContextPtr rmesa,
 
       size = width * height * baseImage->TexFormat->TexelBytes;
       totalSize += size;
-      assert( (totalSize & 31) == 0 ); /* ?? */
 
-      if ( width < blitWidth && height > 1 ) {
-	 width *= 2;
-	 height /= 2;
+      if (target != GL_TEXTURE_RECTANGLE_NV) {
+	 while ( width < blitWidth && height > 1 ) {
+	    width *= 2;
+	    height /= 2;
+	 }
       }
 
-      assert(i < RADEON_MAX_TEXTURE_LEVELS);
       t->image[i].x = x;
       t->image[i].y = y;
-
       t->image[i].width  = width;
       t->image[i].height = height;
 
@@ -733,6 +740,7 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	    break;
 	 case GL_LUMINANCE:
 	 case GL_RGB:
+	 case GL_YCBCR_MESA:
 	    color_combine = r200_color_combine[unit][R200_REPLACE];
 	    alpha_combine = r200_alpha_combine[unit][R200_DISABLE];
 	    break;
@@ -756,6 +764,7 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	    break;
 	 case GL_RGB:
 	 case GL_LUMINANCE:
+	 case GL_YCBCR_MESA:
 	    color_combine = r200_color_combine[unit][R200_MODULATE];
 	    alpha_combine = r200_alpha_combine[unit][R200_DISABLE];
 	    break;
@@ -769,6 +778,7 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	 switch ( format ) {
 	 case GL_RGBA:
 	 case GL_RGB:
+	 case GL_YCBCR_MESA:
 	    color_combine = r200_color_combine[unit][R200_DECAL];
 	    alpha_combine = r200_alpha_combine[unit][R200_DISABLE];
 	    break;
@@ -791,6 +801,7 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	 case GL_RGB:
 	 case GL_LUMINANCE:
 	 case GL_LUMINANCE_ALPHA:
+	 case GL_YCBCR_MESA:
 	    color_combine = r200_color_combine[unit][R200_BLEND];
 	    alpha_combine = r200_alpha_combine[unit][R200_MODULATE];
 	    break;
@@ -814,6 +825,7 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 	 case GL_RGB:
 	 case GL_LUMINANCE:
 	 case GL_LUMINANCE_ALPHA:
+	 case GL_YCBCR_MESA:
 	    color_combine = r200_color_combine[unit][R200_ADD];
 	    alpha_combine = r200_alpha_combine[unit][R200_MODULATE];
 	    break;
@@ -1079,6 +1091,8 @@ static void r200UpdateTextureEnv( GLcontext *ctx, int unit )
 			      R200_MIN_FILTER_MASK | 		\
 			      R200_MAG_FILTER_MASK |		\
 			      R200_MAX_ANISO_MASK |		\
+			      R200_YUV_TO_RGB |		\
+			      R200_YUV_TEMPERATURE_MASK |	\
 			      R200_CLAMP_S_MASK | 		\
 			      R200_CLAMP_T_MASK)
 

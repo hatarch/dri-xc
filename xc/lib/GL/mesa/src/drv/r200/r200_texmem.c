@@ -310,7 +310,7 @@ void r200AgeTextures( r200ContextPtr rmesa, int heap )
 }
 
 
-/* =============================================================
+/* ------------------------------------------------------------
  * Texture image conversions
  */
 
@@ -347,39 +347,22 @@ static void r200UploadAGPClientSubImage( r200ContextPtr rmesa,
 
    assert( srcOffset != ~0 );
 
-   /* Need to cope with small pitches?
+   /* Don't currently need to cope with small pitches?
     */
    width = texImage->Width;
    height = texImage->Height;
-   if (pitch < 64) {
-      pitch = 64;
-      if (width * height < (64 / texFormat->TexelBytes)) {
-	 width = width * height;
-	 height = 1;
-      }
-      else {
-	 int tmp = (64 / texFormat->TexelBytes);
-	 height = (width * height) / tmp;
-	 width = tmp;
-      }
-   }
 
-   if (1)
-      r200EmitBlit( rmesa, blit_format, 
-		    pitch,  
-		    srcOffset,   
-		    t->image[0].width * texFormat->TexelBytes, /* dst pitch! */
-		    t->bufAddr,
-		    x, 
-		    y, 
-		    t->image[hwlevel].x + x,
-		    t->image[hwlevel].y + y, 
-		    width,
-		    height );
-   else {
-      t->bufAddr = 0;
-      t->pp_txoffset = t->bufAddr;
-   }
+   r200EmitBlit( rmesa, blit_format, 
+		 pitch,  
+		 srcOffset,   
+		 t->image[0].width * texFormat->TexelBytes, /* dst pitch! */
+		 t->bufAddr,
+		 x, 
+		 y, 
+		 t->image[hwlevel].x + x,
+		 t->image[hwlevel].y + y, 
+		 width,
+		 height );
 }
 
 static void r200UploadRectSubImage( r200ContextPtr rmesa,
@@ -389,9 +372,7 @@ static void r200UploadRectSubImage( r200ContextPtr rmesa,
 				    GLint width, GLint height )
 {
    const struct gl_texture_format *texFormat = texImage->TexFormat;
-   GLuint src_pitch = (t->image[0].width * texFormat->TexelBytes);
    int blit_format, blit_pitch, done;
-
 
    switch ( texFormat->TexelBytes ) {
    case 1:
@@ -409,82 +390,80 @@ static void r200UploadRectSubImage( r200ContextPtr rmesa,
 
    t->image[0].data = texImage->Data;
 
-   /* Need to cope with small pitches?
+   /* Currently don't need to cope with small pitches.
     */
    width = texImage->Width;
    height = texImage->Height;
-   if (src_pitch < 64) {
-      src_pitch = 64;
-      if (width * height < (64 / texFormat->TexelBytes)) {
-	 width = width * height;
-	 height = 1;
-      }
-      else {
-	 int tmp = (64 / texFormat->TexelBytes);
-	 height = (width * height) / tmp;
-	 width = tmp;
-      }
-   }
-
-
-   blit_pitch = (src_pitch + 63) & ~63;
    blit_pitch = t->pp_txpitch + 32;
 
-   for (done = 0; done < height ; ) {
-      struct r200_dma_region region;
-      int lines = MIN2( height - done, RADEON_BUFFER_SIZE / blit_pitch );
-      char *tex = (char *)texImage->Data + done * src_pitch;
-
-      r200AllocDmaRegion( rmesa, &region, lines * blit_pitch, 64 );
-
-      /* Copy texdata to dma:
+   if (0 && texImage->IsClientData) {
+      /* In this case, could also use agp texturing.  This is
+       * currently disabled, but has been tested & works.
        */
-      fprintf(stderr, "%s: src_pitch: %d blit_pitch: %d t->txpitch + 32: %d\n", 
-	      __FUNCTION__,
-	      src_pitch, blit_pitch, t->pp_txpitch + 32);
-
-      memset( region.address, 0, lines * blit_pitch ); 
-
-      if (src_pitch == blit_pitch) {
-	 memcpy( region.address, tex, lines * src_pitch );
-      } 
-      else {
-	 char *buf = region.address;
-	 int i;
-	 for (i = 0 ; i < lines ; i++) {
-	    memcpy( buf, tex, src_pitch );
-	    buf += blit_pitch;
-	    tex += src_pitch;
-	 }
-      }
-
-/*        memset( region.address, 255, lines * blit_pitch );  */
-
-      /* Blit to framebuffer
+      t->pp_txoffset = r200AgpOffsetFromVirtual( rmesa, texImage->Data );
+   }
+   else if (texImage->IsClientData) {
+      /* Data already in agp memory, with usable pitch.
        */
-      if (1)
       r200EmitBlit( rmesa, 
 		    blit_format, 
-		    blit_pitch, GET_START( &region ),   
+		    blit_pitch, 
+		    r200AgpOffsetFromVirtual( rmesa, texImage->Data ),   
 		    blit_pitch, t->bufAddr,
 		    0, 0, 
-		    0, done, 
-		    width, lines );
+		    0, 0, 
+		    width, height );
+   }
+   else {
+      /* Data not in agp memory, or bad pitch.
+       */
+      for (done = 0; done < height ; ) {
+	 struct r200_dma_region region;
+	 int lines = MIN2( height - done, RADEON_BUFFER_SIZE / blit_pitch );
+	 int src_pitch = texImage->Width * texFormat->TexelBytes;
+	 char *tex = (char *)texImage->Data + done * src_pitch;
 
-      r200ReleaseDmaRegion( rmesa, &region, __FUNCTION__ );
-      done += lines;
+	 r200AllocDmaRegion( rmesa, &region, lines * blit_pitch, 64 );
+
+	 /* Copy texdata to dma:
+	  */
+	 if (src_pitch == blit_pitch) {
+	    memcpy( region.address, tex, lines * src_pitch );
+	 } 
+	 else {
+	    char *buf = region.address;
+	    int i;
+	    for (i = 0 ; i < lines ; i++) {
+	       memcpy( buf, tex, src_pitch );
+	       buf += blit_pitch;
+	       tex += src_pitch;
+	    }
+	 }
+
+	 /* Blit to framebuffer
+	  */
+	 r200EmitBlit( rmesa, 
+		       blit_format, 
+		       blit_pitch, GET_START( &region ),   
+		       blit_pitch, t->bufAddr,
+		       0, 0, 
+		       0, done, 
+		       width, lines );
+	 
+	 r200ReleaseDmaRegion( rmesa, &region, __FUNCTION__ );
+	 done += lines;
+      }
    }
 
-/*
+   if (0)
       r200EmitBlit( rmesa, 
 		    blit_format, 
-		    blit_pitch, t->bufAddr,
-		    rmesa->state.color.drawPitch * rmesa->r200Screen->cpp,
-		    0,
+		    blit_pitch, t->pp_txoffset,
+		    rmesa->state.color.drawPitch * rmesa->r200Screen->cpp, 0,
 		    0, 0, 
 		    0, 300, 
 		    width, height );
-*/
+
 }
 
 
@@ -530,22 +509,23 @@ static void r200UploadSubImage( r200ContextPtr rmesa,
    }
 
 
-   if (texImage->IsClientData) {
-      fprintf( stderr, "%s: image data is in agp client storage\n",
-	       __FUNCTION__);
+   if (t->tObj->Target == GL_TEXTURE_RECTANGLE_NV) {
+      assert(level == 0);
+      assert(hwlevel == 0);
+      if ( R200_DEBUG & DEBUG_TEXTURE )
+	 fprintf( stderr, "%s: image data is rectangular\n", __FUNCTION__);
+      r200UploadRectSubImage( rmesa, t, texImage, x, y, width, height );
+      return;
+   }
+   else if (texImage->IsClientData) {
+      if ( R200_DEBUG & DEBUG_TEXTURE )
+	 fprintf( stderr, "%s: image data is in agp client storage\n",
+		  __FUNCTION__);
       r200UploadAGPClientSubImage( rmesa, t, texImage, hwlevel,
 				   x, y, width, height );
       return;
    }
-   else if (t->tObj->Target == GL_TEXTURE_RECTANGLE_NV) {
-      assert(level == 0);
-      assert(hwlevel == 0);
-      fprintf( stderr, "%s: image data is rectangular\n",
-	       __FUNCTION__);
-      r200UploadRectSubImage( rmesa, t, texImage, x, y, width, height );
-      return;
-   }
-   else
+   else if ( R200_DEBUG & DEBUG_TEXTURE )
       fprintf( stderr, "%s: image data is in normal memory\n",
 	       __FUNCTION__);
       
