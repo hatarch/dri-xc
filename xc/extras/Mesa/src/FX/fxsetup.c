@@ -511,6 +511,7 @@ static void fxSetupTextureSingleTMU_NoLock(GLcontext *ctx, GLuint textureset)
 			       FXFALSE);
     break;
   case GL_BLEND:
+#if 0
     FX_grAlphaCombine_NoLock(GR_COMBINE_FUNCTION_SCALE_OTHER,
 			     GR_COMBINE_FACTOR_LOCAL,
 			     locala,
@@ -529,6 +530,11 @@ static void fxSetupTextureSingleTMU_NoLock(GLcontext *ctx, GLuint textureset)
 			       GR_COMBINE_OTHER_TEXTURE,
 			       FXTRUE);
     ctx->Driver.MultipassFunc = fxMultipassBlend;
+#else
+#ifndef FX_SILENT
+    fprintf(stderr,"fx Driver: GL_BLEND not yet supported\n");
+#endif
+#endif    
     break;
   case GL_REPLACE:
     if((ifmt==GL_RGB) || (ifmt==GL_LUMINANCE))
