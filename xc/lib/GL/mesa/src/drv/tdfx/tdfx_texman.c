@@ -752,7 +752,6 @@ tdfxTMMoveInTM_NoLock( tdfxContextPtr fxMesa, struct gl_texture_object *tObj,
     }
 
     if (ti->isInTM) {
-       assert(ti->tm[0]);
         if (ti->whichTMU == targetTMU)
             return;
         if (targetTMU == TDFX_TMU_SPLIT || ti->whichTMU == TDFX_TMU_SPLIT) {
@@ -927,8 +926,6 @@ tdfxTMMoveOutTM_NoLock( tdfxContextPtr fxMesa, struct gl_texture_object *tObj )
 
     if (!ti || !ti->isInTM)
         return;
-
-    assert(ti->tm[0]);
 
     switch (ti->whichTMU) {
     case TDFX_TMU0:
