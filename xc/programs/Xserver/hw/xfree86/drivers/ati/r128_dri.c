@@ -1038,13 +1038,11 @@ Bool R128DRIFinishScreenInit(ScreenPtr pScreen)
 	return FALSE;
     }
 
-    ErrorF("Calling kernel init\n\n\n\n\n\n");
     /* Initialize the kernel data structures */
     if (!R128DRIKernelInit(info, pScreen)) {
 	R128DRICloseScreen(pScreen);
 	return FALSE;
     }
-    ErrorF("Calling BUF init\n\n\n\n\n\n");
 
     /* Initialize the vertex buffers list */
     if (!R128DRIBufInit(info, pScreen)) {
@@ -1052,7 +1050,6 @@ Bool R128DRIFinishScreenInit(ScreenPtr pScreen)
 	return FALSE;
     }
 
-    ErrorF("Calling CCE init\n\n\n\n\n");
     /* Initialize and start the CCE if required */
     R128DRICCEInit(pScrn);
 
@@ -1101,60 +1098,49 @@ void R128DRICloseScreen(ScreenPtr pScreen)
     int i = 0;
 
 				/* Stop the CCE if it is still in use */
-    ErrorF("%s %d\n\n\n\n", __FUNCTION__, i++);
     if (info->CCE2D) {
 	R128CCE_STOP(pScrn, info);
     }
-    ErrorF("%s %d\n\n\n\n", __FUNCTION__, i++);
 
 				/* De-allocate vertex buffers */
     if (info->buffers) {
 	drmUnmapBufs(info->buffers);
 	info->buffers = NULL;
     }
-    ErrorF("%s %d\n\n\n\n", __FUNCTION__, i++);
 
 				/* De-allocate all kernel resources */
     drmR128CleanupCCE(info->drmFD);
-    ErrorF("%s %d\n\n\n\n", __FUNCTION__, i++);
 
 				/* De-allocate all AGP resources */
     if (info->agpTex) {
 	drmUnmap(info->agpTex, info->agpTexMapSize);
 	info->agpTex = NULL;
     }
-    ErrorF("%s %d\n\n\n\n", __FUNCTION__, i++);
     if (info->buf) {
 	drmUnmap(info->buf, info->bufMapSize);
 	info->buf = NULL;
     }
-    ErrorF("%s %d\n\n\n\n", __FUNCTION__, i++);
     if (info->ringReadPtr) {
 	drmUnmap(info->ringReadPtr, info->ringReadMapSize);
 	info->ringReadPtr = NULL;
     }
-    ErrorF("%s %d\n\n\n\n", __FUNCTION__, i++);
     if (info->ring) {
 	drmUnmap(info->ring, info->ringMapSize);
 	info->ring = NULL;
     }
-    ErrorF("%s %d\n\n\n\n", __FUNCTION__, i++);
     if (info->pci) {
         drmUnmap(info->pci, info->pciSize);
         info->ring = NULL;
     }
-    ErrorF("%s %d\n\n\n\n", __FUNCTION__, i++);
     if (info->agpMemHandle) {
 	drmAgpUnbind(info->drmFD, info->agpMemHandle);
 	drmAgpFree(info->drmFD, info->agpMemHandle);
 	info->agpMemHandle = 0;
 	drmAgpRelease(info->drmFD);
     }
-    ErrorF("%s %d\n\n\n\n", __FUNCTION__, i++);
 
 				/* De-allocate all DRI resources */
     DRICloseScreen(pScreen);
-    ErrorF("%s %d\n\n\n\n", __FUNCTION__, i++);
 
 				/* De-allocate all DRI data structures */
     if (info->pDRIInfo) {
@@ -1165,17 +1151,14 @@ void R128DRICloseScreen(ScreenPtr pScreen)
 	DRIDestroyInfoRec(info->pDRIInfo);
 	info->pDRIInfo = NULL;
     }
-    ErrorF("%s %d\n\n\n\n", __FUNCTION__, i++);
     if (info->pVisualConfigs) {
 	xfree(info->pVisualConfigs);
 	info->pVisualConfigs = NULL;
     }
-    ErrorF("%s %d\n\n\n\n", __FUNCTION__, i++);
     if (info->pVisualConfigsPriv) {
 	xfree(info->pVisualConfigsPriv);
 	info->pVisualConfigsPriv = NULL;
     }
-    ErrorF("%s %d\n\n\n\n", __FUNCTION__, i++);
     if (info->pciMemHandle) {
         drmScatterGatherFree(info->drmFD, info->pciMemHandle);
         info->pciMemHandle = 0;
