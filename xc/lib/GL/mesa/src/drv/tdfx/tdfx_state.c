@@ -45,7 +45,6 @@
 #include "tdfx_vb.h"
 #include "tdfx_tex.h"
 #include "tdfx_texman.h"
-#include "tdfx_texstate.h"
 #include "tdfx_tris.h"
 #include "tdfx_render.h"
 
@@ -1534,15 +1533,6 @@ void tdfxDDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.PolygonStipple		= tdfxDDPolygonStipple;
    ctx->Driver.Scissor			= tdfxDDScissor;
    ctx->Driver.ShadeModel		= tdfxDDShadeModel;
-
-   ctx->Driver.BindTexture		= tdfxDDBindTexture;
-   ctx->Driver.DeleteTexture		= tdfxDDDeleteTexture;
-   ctx->Driver.TexEnv			= tdfxDDTexEnv;
-   ctx->Driver.TexParameter		= tdfxDDTexParameter;
-   ctx->Driver.TexImage2D		= tdfxDDTexImage2D;
-   ctx->Driver.TexSubImage2D		= tdfxDDTexSubImage2D;
-   ctx->Driver.GetTexImage		= tdfxDDGetTexImage;
-   ctx->Driver.UpdateTexturePalette	= tdfxDDTexturePalette;
 
    if ( fxMesa->haveHwStencil ) {
       ctx->Driver.StencilFunc		= tdfxDDStencilFunc;

@@ -57,11 +57,13 @@
  *    - texture env GL_BLEND -- can be fixed
  *    - 1D and 3D textures
  *    - incomplete textures
+ *    - GL_DEPTH_FUNC == GL_NEVER not in h/w
  */
 #define MGA_FALLBACK_TEXTURE   0x1
 #define MGA_FALLBACK_BUFFER    0x2
 #define MGA_FALLBACK_LOGICOP   0x4
 #define MGA_FALLBACK_STENCIL   0x8
+#define MGA_FALLBACK_DEPTH     0x10
 
 
 /* For mgaCtx->new_state.
@@ -191,6 +193,7 @@ struct mga_context_t {
    GLuint        depth_clear_mask;
    GLuint        stencil_clear_mask;
    GLuint        hw_stencil;
+   GLboolean     canDoStipple;
 
    /* Dma buffers
     */
@@ -220,7 +223,6 @@ struct mga_context_t {
     */
    unsigned int texAge[MGA_NR_TEX_HEAPS];/* texture LRU age  */
    unsigned int dirtyAge;		/* buffer age for synchronization */
-   unsigned int lastSwap;		/* throttling runaway apps */
    GLuint *status;
    GLuint status_offset;
 

@@ -163,15 +163,7 @@ GLboolean radeonCreateContext( Display *dpy, GLvisual *glVisual,
       ctx->Const.MaxTextureSize = (1 << 10);
    }
 
-   /* FIXME: Support all available texture units... */
    ctx->Const.MaxTextureUnits = 2;
-
-#if ENABLE_PERF_BOXES
-   if (getenv("LIBGL_PERFORMANCE_BOXES"))
-      rmesa->boxes = 1;
-   else
-      rmesa->boxes = 0;
-#endif
 
    ctx->DriverCtx = (void *)rmesa;
 

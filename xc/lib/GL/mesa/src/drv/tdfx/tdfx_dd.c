@@ -43,9 +43,11 @@
 
 #include "enums.h"
 #include "pb.h"
+#if defined(USE_X86_ASM) || defined(USE_3DNOW_ASM) || defined(USE_KATMAI_ASM)
+#include "X86/common_x86_asm.h"
+#endif
 
-
-#define TDFX_DATE	"20010104"
+#define TDFX_DATE	"20010305"
 
 
 /* These are used in calls to FX_grColorMaskv() */
@@ -63,10 +65,12 @@ static const GLubyte *tdfxDDGetString( GLcontext *ctx, GLenum name )
    tdfxContextPtr fxMesa = (tdfxContextPtr) ctx->DriverCtx;
 
    switch ( name ) {
-   case GL_RENDERER:
-   {
-      static char buffer[100];
-      char hardware[100];
+   case GL_VENDOR:
+      return "VA Linux Systems, Inc.";
+
+   case GL_RENDERER: {
+      static char buffer[128];
+      char hardware[128];
 
       strcpy( hardware, FX_grGetString( fxMesa, GR_HARDWARE ) );
 
@@ -83,19 +87,41 @@ static const GLubyte *tdfxDDGetString( GLcontext *ctx, GLenum name )
 	 strcpy( hardware, "Voodoo5" );
       }
       else {
-	 /* unexpected result: replace spaces with hyphens */
+	 /* Unexpected result: replace spaces with hyphens */
 	 int i;
 	 for ( i = 0 ; hardware[i] ; i++ ) {
 	    if ( hardware[i] == ' ' || hardware[i] == '\t' )
 	       hardware[i] = '-';
 	 }
       }
-      /* now make the GL_RENDERER string */
+      /* Now make the GL_RENDERER string */
       sprintf( buffer, "Mesa DRI %s " TDFX_DATE, hardware );
+
+      /* Append any CPU-specific information.
+       */
+#ifdef USE_X86_ASM
+      if ( gl_x86_cpu_features ) {
+	 strncat( buffer, " x86", 4 );
+      }
+#endif
+#ifdef USE_MMX_ASM
+      if ( cpu_has_mmx ) {
+	 strncat( buffer, "/MMX", 4 );
+      }
+#endif
+#ifdef USE_3DNOW_ASM
+      if ( cpu_has_3dnow ) {
+	 strncat( buffer, "/3DNow!", 7 );
+      }
+#endif
+#ifdef USE_KATMAI_ASM
+      if ( cpu_has_xmm ) {
+	 strncat( buffer, "/SSE", 4 );
+      }
+#endif
       return buffer;
    }
-   case GL_VENDOR:
-      return "VA Linux Systems, Inc.";
+
    default:
       return NULL;
    }

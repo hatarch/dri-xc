@@ -511,7 +511,8 @@ static void radeonDDLightModelfv( GLcontext *ctx, GLenum pname,
 
       FLUSH_BATCH( rmesa );
 
-      if ( ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR ) {
+      if ( ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR &&
+           ctx->Light.Enabled && ctx->Texture.ReallyEnabled) {
 	 p |=  RADEON_SPECULAR_ENABLE;
       } else {
 	 p &= ~RADEON_SPECULAR_ENABLE;
@@ -805,6 +806,22 @@ static void radeonDDEnable( GLcontext *ctx, GLenum cap, GLboolean state )
       }
       break;
 
+   case GL_LIGHTING:
+      {
+         GLuint p = rmesa->setup.pp_cntl;
+         if ( ctx->Light.Model.ColorControl == GL_SEPARATE_SPECULAR_COLOR &&
+              ctx->Light.Enabled && ctx->Texture.ReallyEnabled) {
+            p |=  RADEON_SPECULAR_ENABLE;
+         } else {
+            p &= ~RADEON_SPECULAR_ENABLE;
+         }
+         if ( rmesa->setup.pp_cntl != p ) {
+            rmesa->setup.pp_cntl = p;
+            rmesa->dirty |= RADEON_UPLOAD_CONTEXT;
+         }
+         break;
+      }
+
    case GL_SCISSOR_TEST:
       FLUSH_BATCH( rmesa );
       rmesa->scissor = state;
@@ -919,29 +936,29 @@ void radeonEmitHwStateLocked( radeonContextPtr rmesa )
    if ( (rmesa->dirty & RADEON_UPLOAD_TEX0) && t0 ) {
       radeon_texture_regs_t *tex = &sarea->TexState[0];
 
-      tex->pp_txfilter = t0->setup.pp_txfilter | rmesa->lod_bias[0] << 8;
-      tex->pp_txformat = t0->setup.pp_txformat | RADEON_TXF_ST_ROUTE_STQ0;
-      tex->pp_txoffset = t0->setup.pp_txoffset;
+      tex->pp_txfilter = t0->pp_txfilter | rmesa->lod_bias[0] << 8;
+      tex->pp_txformat = t0->pp_txformat | RADEON_TXFORMAT_ST_ROUTE_STQ0;
+      tex->pp_txoffset = t0->pp_txoffset;
 
       tex->pp_txcblend = rmesa->color_combine[0];
       tex->pp_txablend = rmesa->alpha_combine[0];
       tex->pp_tfactor = rmesa->env_color[0];
 
-      tex->pp_border_color = t0->setup.pp_border_color;
+      tex->pp_border_color = t0->pp_border_color;
    }
 
    if ( (rmesa->dirty & RADEON_UPLOAD_TEX1) && t1 ) {
       radeon_texture_regs_t *tex = &sarea->TexState[1];
 
-      tex->pp_txfilter = t1->setup.pp_txfilter | rmesa->lod_bias[1] << 8;
-      tex->pp_txformat = t1->setup.pp_txformat | RADEON_TXF_ST_ROUTE_STQ1;
-      tex->pp_txoffset = t1->setup.pp_txoffset;
+      tex->pp_txfilter = t1->pp_txfilter | rmesa->lod_bias[1] << 8;
+      tex->pp_txformat = t1->pp_txformat | RADEON_TXFORMAT_ST_ROUTE_STQ1;
+      tex->pp_txoffset = t1->pp_txoffset;
 
       tex->pp_txcblend = rmesa->color_combine[1];
       tex->pp_txablend = rmesa->alpha_combine[1];
       tex->pp_tfactor = rmesa->env_color[1];
 
-      tex->pp_border_color = t1->setup.pp_border_color;
+      tex->pp_border_color = t1->pp_border_color;
    }
 
    if ( rmesa->dirty & RADEON_UPLOAD_TEX2 ) {

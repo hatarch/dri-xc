@@ -52,19 +52,6 @@
 #include "tdfx_texman.h"
 
 
-#ifndef TDFX_DEBUG
-int TDFX_DEBUG = (0
-/*  		  | DEBUG_ALWAYS_SYNC */
-/*		  | DEBUG_VERBOSE_API */
-/*		  | DEBUG_VERBOSE_MSG */
-/*		  | DEBUG_VERBOSE_LRU */
-/*  		  | DEBUG_VERBOSE_DRI */
-/*  		  | DEBUG_VERBOSE_IOCTL */
-/*   		  | DEBUG_VERBOSE_2D */
-   );
-#endif
-
-
 GLboolean
 XMesaInitDriver( __DRIscreenPrivate *sPriv )
 {
@@ -393,11 +380,12 @@ XMesaMakeCurrent( __DRIcontextPrivate *driContextPriv,
 GLboolean
 XMesaOpenFullScreen(__DRIcontextPrivate *driContextPriv)
 {
-    fprintf(stderr,"***** XMesaOpenFullScreen *****\n");
+   if ( 0 )
+      fprintf( stderr, "***** XMesaOpenFullScreen *****\n" );
 #if 0 /* When new glide3 calls exist */
-    return((GLboolean)grDRISetupFullScreen(GL_TRUE));
+   return (GLboolean)grDRISetupFullScreen( GL_TRUE );
 #else
-    return GL_TRUE;
+   return GL_TRUE;
 #endif
 }
 
@@ -405,11 +393,12 @@ XMesaOpenFullScreen(__DRIcontextPrivate *driContextPriv)
 GLboolean
 XMesaCloseFullScreen(__DRIcontextPrivate *driContextPriv)
 {
-    fprintf(stderr,"***** XMesaCloseFullScreen *****\n");
+   if ( 0 )
+      fprintf( stderr, "***** XMesaCloseFullScreen *****\n" );
 #if 0 /* When new glide3 calls exist */
-    return((GLboolean)grDRISetupFullScreen(GL_FALSE));
+   return (GLboolean)grDRISetupFullScreen( GL_FALSE );
 #else
-    return GL_TRUE;
+   return GL_TRUE;
 #endif
 }
 

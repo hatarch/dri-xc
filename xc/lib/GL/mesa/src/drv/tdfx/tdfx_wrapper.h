@@ -552,8 +552,6 @@ extern FxBool FX_grLfbLock(tdfxContextPtr fxMesa,
     UNLOCK_HARDWARE(fxMesa);						\
   } while (0)
 
-#define FX_grTexDownloadMipMapLevel_NoLock grTexDownloadMipMapLevel
-
 #define FX_grTexDownloadMipMapLevelPartial(fxMesa, t, sa, tlod, llod, ar, f, eo, d, s, e);	\
   do {									    \
     LOCK_HARDWARE(fxMesa);						    \

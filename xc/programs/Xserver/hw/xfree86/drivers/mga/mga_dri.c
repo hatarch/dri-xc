@@ -251,7 +251,7 @@ static Bool MGAInitVisualConfigs( ScreenPtr pScreen )
                pConfigs[i].redSize		= 8;
                pConfigs[i].greenSize		= 8;
                pConfigs[i].blueSize		= 8;
-               pConfigs[i].alphaSize		= 0;
+               pConfigs[i].alphaSize		= 8;
                pConfigs[i].redMask		= 0x00FF0000;
                pConfigs[i].greenMask		= 0x0000FF00;
                pConfigs[i].blueMask		= 0x000000FF;
@@ -736,6 +736,8 @@ static Bool MGADRIAgpInit(ScreenPtr pScreen)
 	       "[drm] Added %d %d byte DMA buffers\n",
 	       count, MGA_BUFFER_SIZE );
 
+   xf86EnableBusMaster( pMga->PciTag );
+
    return TRUE;
 }
 
@@ -845,8 +847,7 @@ static Bool MGADRIKernelInit( ScreenPtr pScreen )
    /* FIXME: This is just here to clean up after the engine reset test
     * in the kernel module.  Please remove it later...
     */
-   pMga->haveQuiescense = 0;
-   CHECK_DMA_QUIESCENT( pMGA, pScrn );
+   pMga->GetQuiescence( pScrn );
 #endif
 
    return TRUE;

@@ -28,7 +28,7 @@ static void mga_iload_dma_ioctl(mgaContextPtr mmesa,
 
    if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL)
       fprintf(stderr, "DRM_IOCTL_MGA_ILOAD idx %d dst %x length %d\n",
-	      buf->idx, dest, length);
+	      buf->idx, (int) dest, length);
 
    ret = drmMGATextureLoad( mmesa->driFd, buf->idx, dest, length );
    if ( ret < 0 ) {
@@ -156,8 +156,9 @@ drmBufPtr mga_get_buffer_ioctl( mgaContextPtr mmesa )
 
 
 
-GLbitfield mgaDDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
-		       GLint cx, GLint cy, GLint cw, GLint ch )
+static GLbitfield
+mgaDDClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
+            GLint cx, GLint cy, GLint cw, GLint ch )
 {
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
    __DRIdrawablePrivate *dPriv = mmesa->driDrawable;
@@ -290,7 +291,6 @@ void mgaSwapBuffers( mgaContextPtr mmesa )
    int nbox;
    int ret;
    int i;
-   int tmp;
    GLuint last_frame, last_wrap;
 
    FLUSH_BATCH( mmesa );
@@ -299,6 +299,16 @@ void mgaSwapBuffers( mgaContextPtr mmesa )
 
    last_frame = mmesa->sarea->last_frame.head;
    last_wrap = mmesa->sarea->last_frame.wrap;
+
+   /* FIXME: Add a timeout to this loop...
+    */
+   while ( 1 ) {
+      if ( last_wrap < mmesa->sarea->last_wrap ||
+	   ( last_wrap == mmesa->sarea->last_wrap &&
+	     last_frame <= *mmesa->status - mmesa->status_offset ) ) {
+	 break;
+      }
+   }
 
    /* Use the frontbuffer cliprects
     */
@@ -329,32 +339,8 @@ void mgaSwapBuffers( mgaContextPtr mmesa )
       }
    }
 
-   if ( 0 ) {
-      fprintf( stderr, "waiting...\n" );
-   }
-
-   while ( 1 ) {
-      if ( last_wrap < mmesa->sarea->last_wrap ||
-	   ( last_wrap == mmesa->sarea->last_wrap &&
-	      last_frame <= *mmesa->status - mmesa->status_offset ) ) {
-	 break;
-      }
-      if ( 0 ) {
-	 fprintf( stderr, "   head=0x%06x wrap=%d\n",
-		  *mmesa->status - mmesa->status_offset,
-		  mmesa->sarea->last_wrap );
-	 fprintf( stderr, "  frame=0x%06x wrap=%d\n\n",
-		  last_frame, last_wrap );
-      }
-   }
-
-   if ( 0 )
-      fprintf( stderr, "waiting... done.\n" );
-
    UNLOCK_HARDWARE( mmesa );
 
-
-   mmesa->lastSwap = tmp;
    mmesa->dirty |= MGA_UPLOAD_CLIPRECTS;
 }
 
@@ -408,8 +394,8 @@ static int intersect_rect( XF86DRIClipRectPtr out,
    if (b->y1 > out->y1) out->y1 = b->y1;
    if (b->x2 < out->x2) out->x2 = b->x2;
    if (b->y2 < out->y2) out->y2 = b->y2;
-   if (out->x1 >= out->x2) return 0;
-   if (out->y1 >= out->y2) return 0;
+   if (out->x1 > out->x2) return 0;
+   if (out->y1 > out->y2) return 0;
    return 1;
 }
 
