@@ -152,11 +152,19 @@ typedef struct {
 typedef struct {
 	unsigned int start;
 	unsigned int finish;
-	unsigned int prim;
-	unsigned int stateidx:16;
+	unsigned int prim:8;
+	unsigned int stateidx:8;
 	unsigned int numverts:16; /* overloaded as offset/64 for elt prims */
         unsigned int vc_format;
 } drmRadeonPrim;
+
+typedef struct {
+	unsigned int start;
+	unsigned int finish;
+	unsigned int prim;
+	unsigned int numverts; /* overloaded as offset/64 for elt prims */
+        unsigned int vc_format;
+} drmRadeonTclPrim;
 
 
 /* New style per-packet identifiers for use in cmd_buffer ioctl with

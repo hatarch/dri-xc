@@ -141,7 +141,7 @@ void radeonEmitCurrentPrim( radeonContextPtr rmesa, const char *caller )
 {
    char *dest;
    drmRadeonCmdHeader *cmd;
-   drmRadeonPrim *prim;
+   drmRadeonTclPrim *prim;
    GLuint low, last_prim, num_verts;
    
    if (RADEON_DEBUG & DEBUG_STATE)
@@ -167,8 +167,7 @@ void radeonEmitCurrentPrim( radeonContextPtr rmesa, const char *caller )
    dest += sizeof(*cmd);
    
 
-   prim = (drmRadeonPrim *)dest;
-   prim->stateidx = 0xFF;		/* unused */
+   prim = (drmRadeonTclPrim *)dest;
    prim->prim = rmesa->hw_primitive;
    prim->start = last_prim;
    prim->finish = low;
@@ -210,7 +209,7 @@ void radeonEmitArrayPrim( radeonContextPtr rmesa,
 {
    char *dest;
    drmRadeonCmdHeader *cmd;
-   drmRadeonPrim *prim;
+   drmRadeonTclPrim *prim;
    
 /*     fprintf(stderr, "%s\n", __FUNCTION__); */
 
@@ -225,8 +224,7 @@ void radeonEmitArrayPrim( radeonContextPtr rmesa,
    cmd->primitive.buf_idx = bufidx;
    dest += sizeof(*cmd);
    
-   prim = (drmRadeonPrim *)dest;
-   prim->stateidx = 0xFF;		/* unused */
+   prim = (drmRadeonTclPrim *)dest;
    prim->prim = hwprim;
    prim->start = start;
    prim->finish = finish;
