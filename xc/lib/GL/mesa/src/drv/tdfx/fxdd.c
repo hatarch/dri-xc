@@ -1305,6 +1305,8 @@ fxDDInitExtensions(GLcontext * ctx)
     gl_extensions_disable(ctx, "GL_EXT_blend_minmax");
     gl_extensions_disable(ctx, "GL_EXT_blend_subtract");
     gl_extensions_disable(ctx, "GL_EXT_blend_color");
+    gl_extensions_disable(ctx, "GL_EXT_blend_func_separate");
+    gl_extensions_disable(ctx, "GL_INGR_blend_func_separate");
     gl_extensions_enable(ctx, "GL_HP_occlusion_test");
     gl_extensions_add(ctx, DEFAULT_ON, "3DFX_set_global_palette", 0);
 
@@ -1741,6 +1743,7 @@ fxSetupDDPointers(GLcontext * ctx)
 
     ctx->Driver.AlphaFunc = fxDDAlphaFunc;
     ctx->Driver.BlendFunc = fxDDBlendFunc;
+    ctx->Driver.BlendFuncSeparate = fxDDBlendFuncSeparate;
     ctx->Driver.DepthFunc = fxDDDepthFunc;
     ctx->Driver.DepthMask = fxDDDepthMask;
     ctx->Driver.ColorMask = fxDDColorMask;

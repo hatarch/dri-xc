@@ -8,6 +8,10 @@ extern void fxDDAlphaFunc(GLcontext *, GLenum, GLclampf);
 
 extern void fxDDBlendFunc(GLcontext *, GLenum, GLenum);
 
+extern void fxDDBlendFuncSeparate(GLcontext *ctx,
+                                  GLenum sfactorRGB, GLenum sfactorA,
+                                  GLenum dfactorRGB, GLenum dfactorA);
+
 extern GrStencil_t fxConvertGLStencilOp(GLenum op);
 
 extern void fxDDScissor(GLcontext *ctx,

@@ -171,7 +171,8 @@ fxGetTexSetConfiguration(GLcontext * ctx,
     if ((ctx->Light.ShadeModel == GL_SMOOTH) || 1 ||
         (ctx->Point.SmoothFlag) ||
         (ctx->Line.SmoothFlag) ||
-        (ctx->Polygon.SmoothFlag)) unitsmode |= FX_UM_ALPHA_ITERATED;
+        (ctx->Polygon.SmoothFlag))
+        unitsmode |= FX_UM_ALPHA_ITERATED;
     else
         unitsmode |= FX_UM_ALPHA_CONSTANT;
 
@@ -1126,7 +1127,6 @@ fxSetupTexture(GLcontext * ctx)
 /**************************** Blend SetUp *******************************/
 /************************************************************************/
 
-/* XXX consider supporting GL_INGR_blend_func_separate */
 void
 fxDDBlendFunc(GLcontext * ctx, GLenum sfactor, GLenum dfactor)
 {
@@ -1245,6 +1245,132 @@ fxDDBlendFunc(GLcontext * ctx, GLenum sfactor, GLenum dfactor)
         ctx->Driver.RenderStart = fxSetupFXUnits;
     }
 }
+
+
+/* XXX not done yet, but it looks do-able in the hardware */
+void
+fxDDBlendFuncSeparate(GLcontext *ctx,
+                      GLenum sfactorRGB, GLenum sfactorA,
+                      GLenum dfactorRGB, GLenum dfactorA)
+{
+#if 000
+    fxMesaContext fxMesa = (fxMesaContext) ctx->DriverCtx;
+    tfxUnitsState *us = &fxMesa->unitsState;
+    GrAlphaBlendFnc_t sfact, dfact, asfact, adfact;
+
+    /* From the Glide documentation:
+       For alpha source and destination blend function factor
+       parameters, Voodoo Graphics supports only
+       GR_BLEND_ZERO and GR_BLEND_ONE.
+     */
+
+    switch (sfactor) {
+    case GL_ZERO:
+        asfact = sfact = GR_BLEND_ZERO;
+        break;
+    case GL_ONE:
+        asfact = sfact = GR_BLEND_ONE;
+        break;
+    case GL_DST_COLOR:
+        sfact = GR_BLEND_DST_COLOR;
+        asfact = GR_BLEND_ONE;
+        break;
+    case GL_ONE_MINUS_DST_COLOR:
+        sfact = GR_BLEND_ONE_MINUS_DST_COLOR;
+        asfact = GR_BLEND_ONE;
+        break;
+    case GL_SRC_ALPHA:
+        sfact = GR_BLEND_SRC_ALPHA;
+        asfact = GR_BLEND_ONE;
+        break;
+    case GL_ONE_MINUS_SRC_ALPHA:
+        sfact = GR_BLEND_ONE_MINUS_SRC_ALPHA;
+        asfact = GR_BLEND_ONE;
+        break;
+    case GL_DST_ALPHA:
+        sfact = GR_BLEND_DST_ALPHA;
+        asfact = GR_BLEND_ONE;
+        break;
+    case GL_ONE_MINUS_DST_ALPHA:
+        sfact = GR_BLEND_ONE_MINUS_DST_ALPHA;
+        asfact = GR_BLEND_ONE;
+        break;
+    case GL_SRC_ALPHA_SATURATE:
+        sfact = GR_BLEND_ALPHA_SATURATE;
+        asfact = GR_BLEND_ONE;
+        break;
+    case GL_SRC_COLOR:
+    case GL_ONE_MINUS_SRC_COLOR:
+        /* USELESS */
+        asfact = sfact = GR_BLEND_ONE;
+        break;
+    default:
+        asfact = sfact = GR_BLEND_ONE;
+        break;
+    }
+
+    if ((sfact != us->blendSrcFuncRGB) || (asfact != us->blendSrcFuncAlpha)) {
+        us->blendSrcFuncRGB = sfact;
+        us->blendSrcFuncAlpha = asfact;
+        fxMesa->new_state |= FX_NEW_BLEND;
+        ctx->Driver.RenderStart = fxSetupFXUnits;
+    }
+
+    switch (dfactor) {
+    case GL_ZERO:
+        adfact = dfact = GR_BLEND_ZERO;
+        break;
+    case GL_ONE:
+        adfact = dfact = GR_BLEND_ONE;
+        break;
+    case GL_SRC_COLOR:
+        dfact = GR_BLEND_SRC_COLOR;
+        adfact = GR_BLEND_ZERO;
+        break;
+    case GL_ONE_MINUS_SRC_COLOR:
+        dfact = GR_BLEND_ONE_MINUS_SRC_COLOR;
+        adfact = GR_BLEND_ZERO;
+        break;
+    case GL_SRC_ALPHA:
+        dfact = GR_BLEND_SRC_ALPHA;
+        adfact = GR_BLEND_ZERO;
+        break;
+    case GL_ONE_MINUS_SRC_ALPHA:
+        dfact = GR_BLEND_ONE_MINUS_SRC_ALPHA;
+        adfact = GR_BLEND_ZERO;
+        break;
+    case GL_DST_ALPHA:
+        /* dfact=GR_BLEND_DST_ALPHA; */
+        /* We can't do DST_ALPHA */
+        dfact = GR_BLEND_ONE;
+        adfact = GR_BLEND_ZERO;
+        break;
+    case GL_ONE_MINUS_DST_ALPHA:
+        /* dfact=GR_BLEND_ONE_MINUS_DST_ALPHA; */
+        /* We can't do DST_ALPHA */
+        dfact = GR_BLEND_ZERO;
+        adfact = GR_BLEND_ZERO;
+        break;
+    case GL_SRC_ALPHA_SATURATE:
+    case GL_DST_COLOR:
+    case GL_ONE_MINUS_DST_COLOR:
+        /* USELESS */
+        adfact = dfact = GR_BLEND_ZERO;
+        break;
+    default:
+        adfact = dfact = GR_BLEND_ZERO;
+        break;
+    }
+
+    if ((dfact != us->blendDstFuncRGB) || (adfact != us->blendDstFuncAlpha)) {
+        us->blendDstFuncRGB = dfact;
+        us->blendDstFuncAlpha = adfact;
+        fxMesa->new_state |= FX_NEW_BLEND;
+        ctx->Driver.RenderStart = fxSetupFXUnits;
+    }
+#endif
+}
+
 
 static void
 fxSetupBlend(GLcontext * ctx)
