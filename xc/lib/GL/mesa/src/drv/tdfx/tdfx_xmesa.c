@@ -45,30 +45,53 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 __DRIcontextPrivate *gCC = 0;
 
 
-GLboolean XMesaInitDriver(__DRIscreenPrivate *driScrnPriv)
+GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
 {
   tdfxScreenPrivate *gsp;
 
-  /* Allocate the private area */
-  gsp = (tdfxScreenPrivate *)Xmalloc(sizeof(tdfxScreenPrivate));
-  if (!gsp) return GL_FALSE;
+   /* Check that the DDX driver version is compatible */
+   if (sPriv->ddxMajor != 1 ||
+       sPriv->ddxMinor != 0 ||
+       sPriv->ddxPatch < 0) {
+      char msg[1000];
+      sprintf(msg, "3dfx DRI driver expected DDX driver version 0.1.x but got version %d.%d.%d", sPriv->ddxMajor, sPriv->ddxMinor, sPriv->ddxPatch);
+      __driMesaMessage(msg);
+      return GL_FALSE;
+   }
 
-  gsp->driScrnPriv = driScrnPriv;
+   /* Check that the DRM driver version is compatible */
+   if (sPriv->drmMajor != 1 ||
+       sPriv->drmMinor != 0 ||
+       sPriv->drmPatch < 0) {
+      char msg[1000];
+      sprintf(msg, "3dfx DRI driver expected DRM driver version 0.0.x but got version %d.%d.%d", sPriv->drmMajor, sPriv->drmMinor, sPriv->drmPatch);
+      __driMesaMessage(msg);
+      return GL_FALSE;
+   }
 
-  driScrnPriv->private = (void *)gsp;
+   /* Allocate the private area */
+   gsp = (tdfxScreenPrivate *)Xmalloc(sizeof(tdfxScreenPrivate));
+   if (!gsp)
+      return GL_FALSE;
 
-  if (!tdfxMapAllRegions(driScrnPriv)) {
-    Xfree(driScrnPriv->private);
-    return GL_FALSE;
-  }
+   gsp->driScrnPriv = sPriv;
 
-  return GL_TRUE;
+   sPriv->private = (void *) gsp;
+
+   if (!tdfxMapAllRegions(sPriv)) {
+      Xfree(gsp);
+      sPriv->private = NULL;
+      return GL_FALSE;
+   }
+
+   return GL_TRUE;
 }
 
-void XMesaResetDriver(__DRIscreenPrivate *driScrnPriv)
+void XMesaResetDriver(__DRIscreenPrivate *sPriv)
 {
-  tdfxUnmapAllRegions(driScrnPriv);
-  Xfree(driScrnPriv->private);
+  tdfxUnmapAllRegions(sPriv);
+  Xfree(sPriv->private);
+  sPriv->private = NULL;
 }
 
 
@@ -135,11 +158,9 @@ GLboolean XMesaCreateContext(Display *dpy, GLvisual *mesaVis,
 
 void XMesaDestroyContext(__DRIcontextPrivate *driContextPriv)
 {
-  tdfxContextPrivate *cPriv;
-
-  cPriv = (tdfxContextPrivate *) driContextPriv->driverPrivate;
+  tdfxContextPrivate *cPriv = (tdfxContextPrivate *) driContextPriv->driverPrivate;
   if (cPriv) {
-     /* XXX XFree the tdfxContextPrivate struct? */
+    XFree(cPriv);
     driContextPriv->driverPrivate = NULL;
   }
 
@@ -219,8 +240,8 @@ void XMesaSwapBuffers(__DRIdrawablePrivate *driDrawPriv)
 #endif
     FX_grDRIBufferSwap(gCCPriv->swapInterval);
     do {
-      result=FX_grGetInteger(FX_PENDING_BUFFERSWAPS);
-    } while (result>gCCPriv->maxPendingSwapBuffers);
+      result = FX_grGetInteger(FX_PENDING_BUFFERSWAPS);
+    } while (result > gCCPriv->maxPendingSwapBuffers);
     gCCPriv->stats.swapBuffer++;
   }
 }
