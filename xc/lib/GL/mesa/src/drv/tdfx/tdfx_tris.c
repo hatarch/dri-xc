@@ -254,6 +254,7 @@ static void tdfx_draw_quad( tdfxContextPtr fxMesa,
 			    tdfxVertexPtr v2,
 			    tdfxVertexPtr v3 )
 {
+/*     fprintf(stderr, "%s\n", __FUNCTION__); */
    BEGIN_CLIP_LOOP_LOCKED(fxMesa) {
       QUAD( v0, v1, v2, v3 );
    } END_CLIP_LOOP_LOCKED(fxMesa);
@@ -746,7 +747,7 @@ static void tdfx_render_vb_quads( GLcontext *ctx,
    GLuint i;
    (void) flags;
    
-   for (i = start ; i < count-4 ; i += 4 ) {
+   for (i = start ; i < count-3 ; i += 4 ) {
 #define VERT(x) (fxVB + ((x)<<shift))
       fxMesa->Glide.grDrawTriangle( VERT(i),   VERT(i+1), VERT(i+3) );
       fxMesa->Glide.grDrawTriangle( VERT(i+1), VERT(i+2), VERT(i+3) );
@@ -936,6 +937,13 @@ static void tdfxChooseRenderState(GLcontext *ctx)
    tdfxContextPtr fxMesa = TDFX_CONTEXT(ctx);
    GLuint flags = ctx->_TriangleCaps;
    GLuint index = 0;
+
+   if (0) {
+      fxMesa->draw_point = tdfx_draw_point;
+      fxMesa->draw_line = tdfx_draw_line;
+      fxMesa->draw_triangle = tdfx_draw_triangle;
+      index |= TDFX_FALLBACK_BIT;
+   }
 
    if (flags & (ANY_FALLBACK_FLAGS|ANY_RASTER_FLAGS)) {
       if (flags & ANY_RASTER_FLAGS) {
