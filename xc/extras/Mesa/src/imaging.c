@@ -532,7 +532,7 @@ _mesa_SeparableFilter2D(GLenum target, GLenum internalformat, GLsizei width, GLs
  * Update the min/max values from an array of fragment colors.
  */
 void
-_mesa_update_minmax(GLcontext *ctx, GLuint n, const GLchan rgba[][4])
+_mesa_update_minmax(GLcontext *ctx, GLuint n, const GLfloat rgba[][4])
 {
    GLuint i;
    for (i = 0; i < n; i++) {

@@ -163,7 +163,9 @@ static void copy_rgba_pixels( GLcontext *ctx,
                       ctx->Pixel.MapColorFlag ||
                       ctx->ColorMatrix.type != MATRIX_IDENTITY ||
                       ctx->Pixel.ScaleOrBiasRGBApcm ||
-                      ctx->Pixel.ColorTableEnabled;
+                      ctx->Pixel.ColorTableEnabled ||
+                      ctx->Pixel.PostColorMatrixColorTableEnabled ||
+                      ctx->Pixel.MinMaxEnabled;
 
    for (j = 0; j < height; j++, sy += stepy, dy += stepy) {
       if (overlapping) {
@@ -216,14 +218,18 @@ static void copy_rgba_pixels( GLcontext *ctx,
          if (ctx->Pixel.MapColorFlag) {
             _mesa_map_rgba(ctx, width, rgbaFloat);
          }
+         /* GL_COLOR_TABLE lookup */
+         if (ctx->Pixel.ColorTableEnabled) {
+            _mesa_lookup_rgba(&ctx->ColorTable, width, rgbaFloat);
+         }
          /* color matrix */
          if (ctx->ColorMatrix.type != MATRIX_IDENTITY ||
              ctx->Pixel.ScaleOrBiasRGBApcm) {
             _mesa_transform_rgba(ctx, width, rgbaFloat);
          }
-         /* GL_SGI_color_table lookup */
-         if (ctx->Pixel.ColorTableEnabled) {
-            _mesa_lookup_rgba(&ctx->ColorTable, width, rgbaFloat);
+         /* GL_POST_COLOR_MATRIX_COLOR_TABLE lookup */
+         if (ctx->Pixel.PostColorMatrixColorTableEnabled) {
+            _mesa_lookup_rgba(&ctx->PostColorMatrixColorTable, width, rgbaFloat);
          }
          /* clamp to [0,1] and convert float back to ubyte */
          for (k = 0; k < width; k++) {

@@ -208,7 +208,8 @@ struct gl_texture_image {
 
 /* Data structure for color tables */
 struct gl_color_table {
-	GLubyte Table[4 * MAX_COLOR_TABLE_SIZE];
+        GLvoid *Table;
+        GLenum TableType;      /* GL_UNSIGNED_BYTE or GL_FLOAT */
 	GLuint Size;           /* number of entries (rows) in table */
 	GLenum Format;
 	GLenum IntFormat;
@@ -522,10 +523,9 @@ struct gl_histogram_attrib {
 
 
 struct gl_minmax_attrib {
-        GLenum Format;
-        GLboolean Sink;
-        GLint Min[4];   /* RGBA */
-        GLint Max[4];   /* RGBA */
+   GLenum Format;
+   GLboolean Sink;
+   GLfloat Min[4], Max[4];   /* RGBA */
 };
 
 
@@ -1312,6 +1312,7 @@ struct gl_constants {
    GLfloat MinLineWidthAA, MaxLineWidthAA;	/* antialiased */
    GLfloat LineWidthGranularity;
    GLuint NumAuxBuffers;
+   GLuint MaxColorTableSize;
 };
 
 

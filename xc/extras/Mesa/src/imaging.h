@@ -85,7 +85,7 @@ extern void _mesa_SeparableFilter2D(GLenum target, GLenum internalformat, GLsize
 
 
 extern void
-_mesa_update_minmax(GLcontext *ctx, GLuint n, const GLchan rgba[][4]);
+_mesa_update_minmax(GLcontext *ctx, GLuint n, const GLfloat rgba[][4]);
 
 extern void
 _mesa_update_histogram(GLcontext *ctx, GLuint n, const GLchan rgba[][4]);
