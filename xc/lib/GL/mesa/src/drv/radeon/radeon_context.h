@@ -43,6 +43,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "dri_util.h"
 #include "xf86drm.h"
 #include "radeon_common.h"
+#include "texmem.h"
 
 #include "macros.h"
 #include "mtypes.h"
@@ -130,17 +131,10 @@ typedef struct radeon_tex_obj radeonTexObj, *radeonTexObjPtr;
 /* Texture object in locally shared texture space.
  */
 struct radeon_tex_obj {
-   radeonTexObjPtr next, prev;
+   driTextureObject   base;
 
-   struct gl_texture_object *tObj;	/* Mesa texture object */
-
-   PMemBlock memBlock;			/* Memory block containing texture */
    GLuint bufAddr;			/* Offset to start of locally
 					   shared texture block */
-
-   GLuint dirty_images;			/* Flags for whether or not
-					   images need to be uploaded to
-					   local or AGP texture space */
 
    GLuint dirty_state;		        /* Flags (1 per texunit) for
 					   whether or not this texobj
@@ -149,12 +143,7 @@ struct radeon_tex_obj {
 					   brought into the
 					   texunit. */
 
-   GLint heap;				/* Texture heap currently stored in */
-
    drmRadeonTexImage image[RADEON_MAX_TEXTURE_LEVELS];
-
-   GLint totalSize;			/* Total size of the texture
-					   including all mipmap levels */
 
    GLuint pp_txfilter;		        /* hardware register values */
    GLuint pp_txformat;
@@ -435,15 +424,6 @@ struct radeon_state {
    struct radeon_texture_state texture;
 };
 
-struct radeon_texture {
-   radeonTexObj objects[RADEON_NR_TEX_HEAPS];
-   radeonTexObj swapped;
-
-   memHeap_t *heap[RADEON_NR_TEX_HEAPS];
-   GLint age[RADEON_NR_TEX_HEAPS];
-
-   GLint numHeaps;
-};
 
 /* Need refcounting on dma buffers:
  */
@@ -694,7 +674,9 @@ struct radeon_context {
 
    /* Texture object bookkeeping
     */
-   struct radeon_texture texture;
+   unsigned              nr_heaps;
+   driTexHeap          * texture_heaps[ RADEON_NR_TEX_HEAPS ];
+   driTextureObject      swapped;
 
 
    /* Rasterization and vertex state:

@@ -64,6 +64,7 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
    GLint log2Width, log2Height;
    GLuint txformat = 0;
 
+
    /* Set the hardware texture format
     */
    switch (baseImage->TexFormat->MesaFormat) {
@@ -217,7 +218,7 @@ static void radeonSetTexImages( radeonContextPtr rmesa,
 
    /* Align the total size of texture memory block.
     */
-   t->totalSize = (totalSize + RADEON_OFFSET_MASK) & ~RADEON_OFFSET_MASK;
+   t->base.totalSize = (totalSize + RADEON_OFFSET_MASK) & ~RADEON_OFFSET_MASK;
 
    /* Hardware state:
     */
@@ -1274,18 +1275,19 @@ static GLboolean radeonUpdateTextureUnit( GLcontext *ctx, int unit )
       radeonTexObjPtr t = (radeonTexObjPtr) tObj->DriverData;
       GLenum format;
 
+
       /* Fallback if there's a texture border */
       if ( tObj->Image[tObj->BaseLevel]->Border > 0 )
          return GL_FALSE;
 
       /* Upload teximages (not pipelined)
        */
-      if ( t->dirty_images ) {
+      if ( t->base.dirty_images ) {
 	 RADEON_FIREVERTICES( rmesa );
 	 radeonSetTexImages( rmesa, tObj );
 	 /* Fallback if we can't upload:
 	  */
-	 if ( !t->memBlock ) 
+	 if ( !t->base.memBlock ) 
 	    return GL_FALSE;
       }
 
@@ -1293,9 +1295,19 @@ static GLboolean radeonUpdateTextureUnit( GLcontext *ctx, int unit )
        * time.
        */
       if ( rmesa->state.texture.unit[unit].texobj != t ) {
+	 if ( rmesa->state.texture.unit[unit].texobj != NULL ) {
+	    /* The old texture is no longer bound to this texture unit.
+	     * Mark it as such.
+	     */
+
+	    rmesa->state.texture.unit[unit].texobj->base.bound &= 
+		 ~(1UL << unit);
+	 }
+
 	 rmesa->state.texture.unit[unit].texobj = t;
+	 t->base.bound |= (1UL << unit);
 	 t->dirty_state |= 1<<unit;
-	 radeonUpdateTexLRU( rmesa, t ); /* XXX: should be locked! */
+	 driUpdateTextureLRU( (driTextureObject *) t ); /* XXX: should be locked! */
       }
 
 
@@ -1344,7 +1356,15 @@ static GLboolean radeonUpdateTextureUnit( GLcontext *ctx, int unit )
    }
    else if (rmesa->hw.ctx.cmd[CTX_PP_CNTL] & (RADEON_TEX_0_ENABLE<<unit)) {
       /* Texture unit disabled */
-      rmesa->state.texture.unit[unit].texobj = 0;
+      if ( rmesa->state.texture.unit[unit].texobj != NULL ) {
+	  /* The old texture is no longer bound to this texture unit.
+	   * Mark it as such.
+	   */
+
+	  rmesa->state.texture.unit[unit].texobj->base.bound &= ~(1UL << unit);
+	  rmesa->state.texture.unit[unit].texobj = NULL;
+      }
+
       RADEON_STATECHANGE( rmesa, ctx );
       rmesa->hw.ctx.cmd[CTX_PP_CNTL] &= 
 	 ~((RADEON_TEX_0_ENABLE | RADEON_TEX_BLEND_0_ENABLE) << unit);

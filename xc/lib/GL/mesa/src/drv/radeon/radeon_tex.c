@@ -45,10 +45,15 @@
 #include "texformat.h"
 #include "texstore.h"
 #include "texutil.h"
+#include "texmem.h"
 
 
-/* =============================================================
- * Utility functions:
+/**
+ * Set the texture wrap modes.
+ * 
+ * \param t Texture object whose wrap modes are to be set
+ * \param swrap Wrap mode for the \a s texture coordinate
+ * \param twrap Wrap mode for the \a t texture coordinate
  */
 
 static void radeonSetTexWrap( radeonTexObjPtr t, GLenum swrap, GLenum twrap )
@@ -113,6 +118,14 @@ static void radeonSetTexMaxAnisotropy( radeonTexObjPtr t, GLfloat max )
    }
 }
 
+/**
+ * Set the texture magnification and minification modes.
+ * 
+ * \param t Texture whose filter modes are to be set
+ * \param minf Texture minification mode
+ * \param magf Texture magnification mode
+ */
+
 static void radeonSetTexFilter( radeonTexObjPtr t, GLenum minf, GLenum magf )
 {
    GLuint anisotropy = (t->pp_txfilter & RADEON_MAX_ANISO_MASK);
@@ -175,27 +188,39 @@ static void radeonSetTexBorderColor( radeonTexObjPtr t, GLubyte c[4] )
 }
 
 
+/**
+ * Allocate space for and load the mesa images into the texture memory block.
+ * This will happen before drawing with a new texture, or drawing with a
+ * texture after it was swapped out or teximaged again.
+ */
+
 static radeonTexObjPtr radeonAllocTexObj( struct gl_texture_object *texObj )
 {
    radeonTexObjPtr t;
 
    t = CALLOC_STRUCT( radeon_tex_obj );
-   if (!t)
-      return NULL;
+   texObj->DriverData = t;
+   if ( t != NULL ) {
+      if ( RADEON_DEBUG & DEBUG_TEXTURE ) {
+	 fprintf( stderr, "%s( %p, %p )\n", __FUNCTION__, texObj, t );
+      }
 
-   if ( RADEON_DEBUG & DEBUG_TEXTURE ) {
-      fprintf( stderr, __FUNCTION__"( %p, %p )\n", texObj, t );
+      /* Initialize non-image-dependent parts of the state:
+       */
+      t->base.tObj = texObj;
+
+      t->pp_txfilter = RADEON_BORDER_MODE_OGL;
+      t->pp_txformat = (RADEON_TXFORMAT_ENDIAN_NO_SWAP |
+			RADEON_TXFORMAT_PERSPECTIVE_ENABLE);
+
+      make_empty_list( & t->base );
+
+      radeonSetTexWrap( t, texObj->WrapS, texObj->WrapT );
+      radeonSetTexMaxAnisotropy( t, texObj->MaxAnisotropy );
+      radeonSetTexFilter( t, texObj->MinFilter, texObj->MagFilter );
+      radeonSetTexBorderColor( t, texObj->BorderColor );
    }
 
-   t->tObj = texObj;
-   make_empty_list( t );
-
-   /* Initialize non-image-dependent parts of the state:
-    */
-   radeonSetTexWrap( t, texObj->WrapS, texObj->WrapT );
-   radeonSetTexMaxAnisotropy( t, texObj->MaxAnisotropy );
-   radeonSetTexFilter( t, texObj->MinFilter, texObj->MagFilter );
-   radeonSetTexBorderColor( t, texObj->BorderColor );
    return t;
 }
 
@@ -309,19 +334,17 @@ static void radeonTexImage1D( GLcontext *ctx, GLenum target, GLint level,
                               struct gl_texture_object *texObj,
                               struct gl_texture_image *texImage )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   radeonTexObjPtr t = (radeonTexObjPtr) texObj->DriverData;
+   driTextureObject * t = (driTextureObject *) texObj->DriverData;
 
    if ( t ) {
-      radeonSwapOutTexObj( rmesa, t );
+      driSwapOutTextureObject( t );
    }
    else {
-      t = radeonAllocTexObj( texObj );
+      t = (driTextureObject *) radeonAllocTexObj( texObj );
       if (!t) {
          _mesa_error(ctx, GL_OUT_OF_MEMORY, "glTexImage1D");
          return;
       }
-      texObj->DriverData = t;
    }
 
    /* Note, this will call radeonChooseTextureFormat */
@@ -342,21 +365,18 @@ static void radeonTexSubImage1D( GLcontext *ctx, GLenum target, GLint level,
                                  struct gl_texture_object *texObj,
                                  struct gl_texture_image *texImage )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   radeonTexObjPtr t = (radeonTexObjPtr)texObj->DriverData;
+   driTextureObject * t = (driTextureObject *) texObj->DriverData;
 
    assert( t ); /* this _should_ be true */
    if ( t ) {
-      radeonSwapOutTexObj( rmesa, t );
-      t->dirty_images |= (1 << level);
+      driSwapOutTextureObject( t );
    }
    else {
-      t = radeonAllocTexObj(texObj);
+      t = (driTextureObject *) radeonAllocTexObj( texObj );
       if (!t) {
          _mesa_error(ctx, GL_OUT_OF_MEMORY, "glTexSubImage1D");
          return;
       }
-      texObj->DriverData = t;
    }
 
    _mesa_store_texsubimage1d(ctx, target, level, xoffset, width,
@@ -375,21 +395,18 @@ static void radeonTexImage2D( GLcontext *ctx, GLenum target, GLint level,
                               struct gl_texture_object *texObj,
                               struct gl_texture_image *texImage )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   radeonTexObjPtr t = (radeonTexObjPtr)texObj->DriverData;
+   driTextureObject * t = (driTextureObject *) texObj->DriverData;
 
-/*     fprintf(stderr, "%s\n", __FUNCTION__); */
 
-   if ( t ) {
-      radeonSwapOutTexObj( rmesa, t );
+   if ( t != NULL ) {
+      driSwapOutTextureObject( t );
    }
    else {
-      t = radeonAllocTexObj( texObj );
+      t = (driTextureObject *) radeonAllocTexObj( texObj );
       if (!t) {
          _mesa_error(ctx, GL_OUT_OF_MEMORY, "glTexImage2D");
          return;
       }
-      texObj->DriverData = t;
    }
 
    /* Note, this will call radeonChooseTextureFormat */
@@ -400,7 +417,6 @@ static void radeonTexImage2D( GLcontext *ctx, GLenum target, GLint level,
    t->dirty_images |= (1 << level);
 }
 
-
 static void radeonTexSubImage2D( GLcontext *ctx, GLenum target, GLint level,
                                  GLint xoffset, GLint yoffset,
                                  GLsizei width, GLsizei height,
@@ -410,22 +426,19 @@ static void radeonTexSubImage2D( GLcontext *ctx, GLenum target, GLint level,
                                  struct gl_texture_object *texObj,
                                  struct gl_texture_image *texImage )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   radeonTexObjPtr t = (radeonTexObjPtr) texObj->DriverData;
+   driTextureObject * t = (driTextureObject *) texObj->DriverData;
 
-/*     fprintf(stderr, "%s\n", __FUNCTION__); */
 
    assert( t ); /* this _should_ be true */
    if ( t ) {
-      radeonSwapOutTexObj( rmesa, t );
+      driSwapOutTextureObject( t );
    }
    else {
-      t = radeonAllocTexObj(texObj);
+      t = (driTextureObject *) radeonAllocTexObj( texObj );
       if (!t) {
          _mesa_error(ctx, GL_OUT_OF_MEMORY, "glTexSubImage2D");
          return;
       }
-      texObj->DriverData = t;
    }
 
    _mesa_store_texsubimage2d(ctx, target, level, xoffset, yoffset, width,
@@ -495,15 +508,20 @@ static void radeonTexEnv( GLcontext *ctx, GLenum target,
    }
 }
 
+
+/**
+ * Changes variables and flags for a state update, which will happen at the
+ * next UpdateTextureState
+ */
+
 static void radeonTexParameter( GLcontext *ctx, GLenum target,
 				struct gl_texture_object *texObj,
 				GLenum pname, const GLfloat *params )
 {
-   radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    radeonTexObjPtr t = (radeonTexObjPtr) texObj->DriverData;
 
    if ( RADEON_DEBUG & (DEBUG_STATE|DEBUG_TEXTURE) ) {
-      fprintf( stderr, __FUNCTION__"( %s )\n",
+      fprintf( stderr, "%s( %s )\n", __FUNCTION__,
 	       _mesa_lookup_enum_by_nr( pname ) );
    }
 
@@ -537,7 +555,7 @@ static void radeonTexParameter( GLcontext *ctx, GLenum target,
        * we just have to rely on loading the right subset of mipmap levels
        * to simulate a clamped LOD.
        */
-      radeonSwapOutTexObj( rmesa, t );
+      driSwapOutTextureObject( (driTextureObject *) t );
       break;
 
    default:
@@ -554,18 +572,19 @@ static void radeonTexParameter( GLcontext *ctx, GLenum target,
 static void radeonBindTexture( GLcontext *ctx, GLenum target,
 			       struct gl_texture_object *texObj )
 {
-   radeonTexObjPtr t = (radeonTexObjPtr) texObj->DriverData;
-   GLuint unit = ctx->Texture.CurrentUnit;
-
    if ( RADEON_DEBUG & (DEBUG_STATE|DEBUG_TEXTURE) ) {
-      fprintf( stderr, __FUNCTION__"( %p ) unit=%d\n", texObj, unit );
+      fprintf( stderr, "%s( %p ) unit=%d\n", __FUNCTION__, texObj,
+	       ctx->Texture.CurrentUnit );
    }
 
    if ( target == GL_TEXTURE_2D || target == GL_TEXTURE_1D ) {
-      if ( !t ) {
-	 t = radeonAllocTexObj( texObj );
-	 texObj->DriverData = t;
+      driTextureObject * t;
+
+      if ( texObj->DriverData == NULL ) {
+	 radeonAllocTexObj( texObj );
       }
+
+      t = texObj->DriverData;
    }
 }
 
@@ -573,59 +592,44 @@ static void radeonDeleteTexture( GLcontext *ctx,
 				 struct gl_texture_object *texObj )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
-   radeonTexObjPtr t = (radeonTexObjPtr) texObj->DriverData;
+   driTextureObject * t = (driTextureObject *) texObj->DriverData;
 
    if ( RADEON_DEBUG & (DEBUG_STATE|DEBUG_TEXTURE) ) {
-      fprintf( stderr, __FUNCTION__"( %p )\n", texObj );
+      fprintf( stderr, "%s( %p (target = %s) )\n", __FUNCTION__, texObj,
+	       _mesa_lookup_enum_by_nr( texObj->Target ) );
    }
 
-   if ( t ) {
+   if ( t != NULL ) {
       if ( rmesa ) {
          RADEON_FIREVERTICES( rmesa );
       }
-      radeonDestroyTexObj( rmesa, t );
-      texObj->DriverData = NULL;
+
+      driDestroyTextureObject( t );
    }
 }
-
-static GLboolean radeonIsTextureResident( GLcontext *ctx,
-					  struct gl_texture_object *texObj )
-{
-   radeonTexObjPtr t = (radeonTexObjPtr) texObj->DriverData;
-
-   return ( t && t->memBlock );
-}
-
 
 static void radeonInitTextureObjects( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    struct gl_texture_object *texObj;
    GLuint tmp = ctx->Texture.CurrentUnit;
+   unsigned   i;
 
-   ctx->Texture.CurrentUnit = 0;
 
-   texObj = ctx->Texture.Unit[0].Current1D;
-   radeonBindTexture( ctx, GL_TEXTURE_1D, texObj );
-   move_to_tail( &rmesa->texture.swapped,
-		 (radeonTexObjPtr)texObj->DriverData );
+   for ( i = 0 ; i < ctx->Const.MaxTextureUnits ; i++ ) {
+      ctx->Texture.CurrentUnit = i;
 
-   texObj = ctx->Texture.Unit[0].Current2D;
-   radeonBindTexture( ctx, GL_TEXTURE_2D, texObj );
-   move_to_tail( &rmesa->texture.swapped,
-		 (radeonTexObjPtr)texObj->DriverData );
+      texObj = ctx->Texture.Unit[i].Current1D;
+      radeonBindTexture( ctx, GL_TEXTURE_1D, texObj );
+      move_to_tail( &rmesa->swapped,
+		    (driTextureObject *)texObj->DriverData );
 
-   ctx->Texture.CurrentUnit = 1;
 
-   texObj = ctx->Texture.Unit[1].Current1D;
-   radeonBindTexture( ctx, GL_TEXTURE_1D, texObj );
-   move_to_tail( &rmesa->texture.swapped,
-		 (radeonTexObjPtr)texObj->DriverData );
-
-   texObj = ctx->Texture.Unit[1].Current2D;
-   radeonBindTexture( ctx, GL_TEXTURE_2D, texObj );
-   move_to_tail( &rmesa->texture.swapped,
-		 (radeonTexObjPtr)texObj->DriverData );
+      texObj = ctx->Texture.Unit[i].Current2D;
+      radeonBindTexture( ctx, GL_TEXTURE_2D, texObj );
+      move_to_tail( &rmesa->swapped,
+		    (driTextureObject *)texObj->DriverData );
+   }
 
    ctx->Texture.CurrentUnit = tmp;
 }
@@ -670,7 +674,7 @@ void radeonInitTextureFuncs( GLcontext *ctx )
    ctx->Driver.BindTexture		= radeonBindTexture;
    ctx->Driver.CreateTexture		= NULL; /* FIXME: Is this used??? */
    ctx->Driver.DeleteTexture		= radeonDeleteTexture;
-   ctx->Driver.IsTextureResident	= radeonIsTextureResident;
+   ctx->Driver.IsTextureResident	= driIsTextureResident;
    ctx->Driver.PrioritizeTexture	= NULL;
    ctx->Driver.ActiveTexture		= NULL;
    ctx->Driver.UpdateTexturePalette	= NULL;

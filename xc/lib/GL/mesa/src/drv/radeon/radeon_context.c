@@ -301,13 +301,21 @@ radeonCreateContext( Display *dpy, const __GLcontextModes *glVisual,
 
    rmesa->dma.buf0_address = rmesa->radeonScreen->buffers->list[0].address;
 
-   for ( i = 0 ; i < radeonScreen->numTexHeaps ; i++ ) {
-      make_empty_list( &rmesa->texture.objects[i] );
-      rmesa->texture.heap[i] = mmInit( 0, radeonScreen->texSize[i] );
-      rmesa->texture.age[i] = -1;
+   (void) memset( rmesa->texture_heaps, 0, sizeof( rmesa->texture_heaps ) );
+   make_empty_list( & rmesa->swapped );
+
+   rmesa->nr_heaps = 1; /* radeonScreen->numTexHeaps */
+   for ( i = 0 ; i < rmesa->nr_heaps ; i++ ) {
+      rmesa->texture_heaps[i] = driCreateTextureHeap( i, rmesa,
+	    radeonScreen->texSize[i],
+	    12,
+	    RADEON_NR_TEX_REGIONS,
+	    (driTexRegion *) & rmesa->sarea->texList,
+	    (unsigned *) & rmesa->sarea->texAge,
+	    & rmesa->swapped,
+	    sizeof( radeonTexObj ),
+	    (destroy_texture_object_t *) radeonDestroyTexObj );
    }
-   rmesa->texture.numHeaps = radeonScreen->numTexHeaps;
-   make_empty_list( &rmesa->texture.swapped );
 
    rmesa->swtcl.RenderIndex = ~0;
    rmesa->lost_context = 1;
@@ -534,25 +542,10 @@ radeonDestroyContext( __DRIcontextPrivate *driContextPriv )
    /* Free radeon context resources */
    assert(rmesa); /* should never be null */
    if ( rmesa ) {
-      if (rmesa->glCtx->Shared->RefCount == 1) {
-         /* This share group is about to go away, free our private
-          * texture object data.
-          */
-         radeonTexObjPtr t, next_t;
-         int i;
+      GLboolean   release_texture_heaps;
 
-         for ( i = 0 ; i < rmesa->texture.numHeaps ; i++ ) {
-            foreach_s ( t, next_t, &rmesa->texture.objects[i] ) {
-               radeonDestroyTexObj( rmesa, t );
-            }
-            mmDestroy( rmesa->texture.heap[i] );
-         }
 
-         foreach_s ( t, next_t, &rmesa->texture.swapped ) {
-            radeonDestroyTexObj( rmesa, t );
-         }
-      }
-
+      release_texture_heaps = (rmesa->glCtx->Shared->RefCount == 1);
       _swsetup_DestroyContext( rmesa->glCtx );
       _tnl_DestroyContext( rmesa->glCtx );
       _ac_DestroyContext( rmesa->glCtx );
@@ -577,6 +570,22 @@ radeonDestroyContext( __DRIcontextPrivate *driContextPriv )
       if (rmesa->state.scissor.pClipRects) {
 	 FREE(rmesa->state.scissor.pClipRects);
 	 rmesa->state.scissor.pClipRects = 0;
+      }
+
+      if ( release_texture_heaps ) {
+         /* This share group is about to go away, free our private
+          * texture object data.
+          */
+         int i;
+
+
+	 assert( is_empty_list( & rmesa->swapped ) );
+
+         for ( i = 0 ; i < rmesa->nr_heaps ; i++ ) {
+	    assert( is_empty_list( & rmesa->texture_heaps[ i ]->texture_objects ) );
+	    driDestroyTextureHeap( rmesa->texture_heaps[ i ] );
+	    rmesa->texture_heaps[ i ] = NULL;
+         }
       }
 
       FREE( rmesa );
