@@ -218,7 +218,8 @@ typedef enum {
     OPTION_SET_MCLK,
     OPTION_OVERCLOCK_MEM,
     OPTION_VIDEO_KEY,
-    OPTION_ROTATE
+    OPTION_ROTATE,
+    OPTION_CRTC2HALF
 } MGAOpts;
 
 static OptionInfoRec MGAOptions[] = {
@@ -237,6 +238,7 @@ static OptionInfoRec MGAOptions[] = {
     { OPTION_OVERCLOCK_MEM,	"OverclockMem",	OPTV_BOOLEAN,	{0}, FALSE },
     { OPTION_VIDEO_KEY,		"VideoKey",	OPTV_INTEGER,	{0}, FALSE },
     { OPTION_ROTATE,		"Rotate",	OPTV_ANYSTR,	{0}, FALSE },
+    { OPTION_CRTC2HALF,		"Crtc2Half",	OPTV_BOOLEAN,	{0}, FALSE },
     { -1,			NULL,		OPTV_NONE,	{0}, FALSE }
 };
 
@@ -1681,28 +1683,39 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
     } else {
 	pScrn->videoRam = MGACountRam(pScrn);
     }
-    xf86DrvMsg(pScrn->scrnIndex, from, "VideoRAM: %d kByte\n",
-               pScrn->videoRam);
 
     if(xf86IsEntityShared(pScrn->entityList[0])) {
-       /* This takes halves the ram in between the two instances */
-       /* We Need to setup srcorg and dstorg here */
+       /* This takes gives either half or 8 meg to the second head
+	* whichever is less. */
        if(pMga->SecondCrtc == FALSE) {
+	  Bool UseHalf = FALSE;
+	  int adjust;
+	  
+	  xf86GetOptValBool(MGAOptions, OPTION_CRTC2HALF, &UseHalf);
+	  adjust = pScrn->videoRam / 2;
+	  if (UseHalf == FALSE)
+	    adjust = min(adjust, 8192);
+	  pMgaEnt->mastervideoRam = pScrn->videoRam - adjust;
+	  pScrn->videoRam = pMgaEnt->mastervideoRam;
+	  pMgaEnt->slavevideoRam = adjust;
 	  pMgaEnt->masterFbAddress = pMga->FbAddress;
-	  pMgaEnt->masterFbMapSize = (pScrn->videoRam * 1024) / 2;
-	  pScrn->videoRam = pScrn->videoRam / 2;
+	  pMga->FbMapSize = 
+	    pMgaEnt->masterFbMapSize = pScrn->videoRam * 1024;
 	  pMgaEnt->slaveFbAddress = pMga->FbAddress + 
 	    pMgaEnt->masterFbMapSize;
-	  pMgaEnt->slaveFbMapSize = pMgaEnt->masterFbMapSize; 
-	  pMga->FbMapSize = pMgaEnt->masterFbMapSize;
-	  pMga->SrcOrg = 0;
+	  pMgaEnt->slaveFbMapSize = pMgaEnt->slavevideoRam * 1024;
+	  pMga->realSrcOrg = pMga->SrcOrg = 0;
 	  pMga->DstOrg = 0;
+	  ErrorF("pMga->DstOrg : 0x%x\n", pMga->DstOrg);
+	  ErrorF("pMga->FbAddress : 0x%x\n", pMga->FbAddress);
+	  ErrorF("pMga->FbMapSize : 0x%x\n", pMga->FbMapSize);
        } else {
 	  pMga->FbAddress = pMgaEnt->slaveFbAddress;
 	  pMga->FbMapSize = pMgaEnt->slaveFbMapSize;
-	  pScrn->videoRam = pScrn->videoRam / 2;
-	  pMga->SrcOrg = pMga->DstOrg = 
-	    pMgaEnt->slaveFbAddress - pMgaEnt->masterFbAddress;
+	  pScrn->videoRam = pMgaEnt->slavevideoRam;
+	  pMga->DstOrg = pMga->realSrcOrg = 
+	    pMgaEnt->slaveFbAddress - pMgaEnt->masterFbAddress; 
+	  pMga->SrcOrg = 0; /* This is not stored in hw format!! */
 	  ErrorF("pMga->DstOrg : 0x%x\n", pMga->DstOrg);
 	  ErrorF("pMga->FbAddress : 0x%x\n", pMga->FbAddress);
 	  ErrorF("pMga->FbMapSize : 0x%x\n", pMga->FbMapSize);
@@ -1722,6 +1735,8 @@ MGAPreInit(ScrnInfoPtr pScrn, int flags)
 	  break;
        }
     }
+    xf86DrvMsg(pScrn->scrnIndex, from, "VideoRAM: %d kByte\n",
+               pScrn->videoRam);
    
    /* Set the bpp shift value */
     pMga->BppShifts[0] = 0;
@@ -2969,6 +2984,7 @@ MGAAdjustFrameCrtc2(int scrnIndex, int x, int y, int flags)
    /* c2startadd0 must be 64 byte aligned */
    /* c2offset is the number of 8 quadwords in one line */
    /* */
+   
 }
 
 /*

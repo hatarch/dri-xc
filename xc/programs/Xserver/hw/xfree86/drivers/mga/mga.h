@@ -229,7 +229,8 @@ typedef struct {
 
     Bool		SecondCrtc;
     GDevPtr		device;
-
+    /* The hardware's real SrcOrg */
+    int 		realSrcOrg;
     XF86VideoAdaptorPtr adaptor;
 } MGARec, *MGAPtr;
 
@@ -245,6 +246,9 @@ typedef struct {
     long		masterFbMapSize;
     CARD32		slaveFbAddress;
     long		slaveFbMapSize;
+    int			mastervideoRam;
+    int			slavevideoRam;
+
 } MGAEntRec, *MGAEntPtr;
 
 #ifdef XF86DRI

@@ -735,7 +735,8 @@ void mgaGetQuiescence( ScrnInfoPtr pScrn )
       OUTREG(MGAREG_PLNWT, pMga->PlaneMask);
       OUTREG(MGAREG_BCOL, pMga->BgColor);
       OUTREG(MGAREG_FCOL, pMga->FgColor);
-      OUTREG(MGAREG_SRCORG, pMga->SrcOrg);
+      OUTREG(MGAREG_SRCORG, pMga->realSrcOrg);
+      pMga->SrcOrg = 0;
       OUTREG(MGAREG_DSTORG, pMga->DstOrg);
       OUTREG(MGAREG_OPMODE, MGAOPM_DMA_BLIT);
       OUTREG(MGAREG_CXBNDRY, 0xFFFF0000); /* (maxX << 16) | minX */

@@ -164,16 +164,10 @@ MGANAME(AccelInit)(ScreenPtr pScreen)
  			   USE_RECTS_FOR_LINES; 
         break;
     case PCI_CHIP_MGAG400:
-        pMga->AccelFlags = TRANSC_SOLID_FILL | 
-	 		   TWO_PASS_COLOR_EXPAND;
         if(pMga->SecondCrtc == TRUE) {
 	    pMga->HasFBitBlt = FALSE;
-	} else {
-	    pMga->MaxBlitDWORDS = 0x400000 >> 5;
-	    if(pMga->FbMapSize > 8*1024*1024)
-	       pMga->AccelFlags |= LARGE_ADDRESSES;
 	}
-        break;
+        pMga->MaxBlitDWORDS = 0x400000 >> 5;
     case PCI_CHIP_MGAG200:
     case PCI_CHIP_MGAG200_PCI:
         pMga->AccelFlags = TRANSC_SOLID_FILL |
@@ -409,7 +403,7 @@ MGANAME(AccelInit)(ScreenPtr pScreen)
 #endif
     } else {
        AvailFBArea.y1 = 0;
-       AvailFBArea.y2 = (min(pMga->FbUsableSize, 8*1024*1024)) / 
+       AvailFBArea.y2 = (min(pMga->FbUsableSize, 16*1024*1024)) / 
 	 (pScrn->displayWidth * PSZ / 8);
        
        xf86InitFBManager(pScreen, &AvailFBArea); 
@@ -553,7 +547,7 @@ MGAStormEngineInit(ScrnInfoPtr pScrn)
     case PCI_CHIP_MGAG400:
     case PCI_CHIP_MGAG200:
     case PCI_CHIP_MGAG200_PCI:
-	OUTREG(MGAREG_SRCORG, pMga->SrcOrg);
+	OUTREG(MGAREG_SRCORG, pMga->realSrcOrg);
 	OUTREG(MGAREG_DSTORG, pMga->DstOrg);
 	break;
     default:
@@ -598,13 +592,14 @@ MGARestoreAccelState(ScrnInfoPtr pScrn)
 
    MGAStormSync(pScrn);
    WAITFIFO(12);
+   pMga->SrcOrg = 0;
    OUTREG(MGAREG_MACCESS, pMga->MAccess);
    OUTREG(MGAREG_PITCH, pLayout->displayWidth);
    OUTREG(MGAREG_YDSTORG, pMga->YDstOrg);
    OUTREG(MGAREG_PLNWT, pMga->PlaneMask);
    OUTREG(MGAREG_BCOL, pMga->BgColor);
    OUTREG(MGAREG_FCOL, pMga->FgColor);
-   OUTREG(MGAREG_SRCORG, pMga->SrcOrg);
+   OUTREG(MGAREG_SRCORG, pMga->realSrcOrg);
    OUTREG(MGAREG_DSTORG, pMga->DstOrg);
    OUTREG(MGAREG_OPMODE, MGAOPM_DMA_BLIT);
    OUTREG(MGAREG_CXBNDRY, 0xFFFF0000); /* (maxX << 16) | minX */
@@ -693,10 +688,10 @@ MGANAME(SubsequentScreenToScreenCopy)(
     if (pMga->AccelFlags & LARGE_ADDRESSES) {
 	WAITFIFO(7); 
 	if(DstOrg)
-	    OUTREG(MGAREG_DSTORG, DstOrg << 6);
+	    OUTREG(MGAREG_DSTORG, (DstOrg << 6) + pMga->DstOrg);
 	if(SrcOrg != pMga->SrcOrg) {
 	    pMga->SrcOrg = SrcOrg;
-	    OUTREG(MGAREG_SRCORG, SrcOrg << 6);
+	    OUTREG(MGAREG_SRCORG, (SrcOrg << 6) + pMga->realSrcOrg);
  	}
 	if(SrcOrg) {
 	    SrcOrg = (SrcOrg << 9) / PSZ;
@@ -708,7 +703,7 @@ MGANAME(SubsequentScreenToScreenCopy)(
 	OUTREG(MGAREG_FXBNDRY, ((dstX + w) << 16) | (dstX & 0xffff));
 	OUTREG(MGAREG_YDSTLEN + MGAREG_EXEC, (dstY << 16) | h);
 	if(DstOrg)
-	   OUTREG(MGAREG_DSTORG, 0);
+	   OUTREG(MGAREG_DSTORG, pMga->DstOrg);
     } else {
 	WAITFIFO(4); 
 	OUTREG(MGAREG_AR0, end);
@@ -1391,12 +1386,12 @@ MGANAME(SubsequentScreenToScreenColorExpandFill)(
 
 	WAITFIFO(2);
 	if(DstOrg) {
-            OUTREG(MGAREG_DSTORG, DstOrg << 6);
+            OUTREG(MGAREG_DSTORG, (DstOrg << 6) + pMga->DstOrg);
 	    resetDstOrg = TRUE;
 	}
         if(SrcOrg != pMga->SrcOrg) {
             pMga->SrcOrg = SrcOrg;
-            OUTREG(MGAREG_SRCORG, SrcOrg << 6);
+            OUTREG(MGAREG_SRCORG, (SrcOrg << 6) + pMga->realSrcOrg);
         }
     }
 
@@ -1447,7 +1442,7 @@ MGANAME(SubsequentScreenToScreenColorExpandFill)(
 
     if(resetDstOrg) {
 	WAITFIFO(1);
-	OUTREG(MGAREG_DSTORG, 0);
+	OUTREG(MGAREG_DSTORG, pMga->DstOrg);
     }
 }
 
