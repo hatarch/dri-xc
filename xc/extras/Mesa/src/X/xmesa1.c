@@ -1566,6 +1566,9 @@ XMesaVisual XMesaCreateVisual( XMesaDisplay *display,
       }
    }
 
+   if (alpha_flag && alpha_bits == 0)
+      alpha_bits = 8;
+
    v->gl_visual = _mesa_create_visual( rgb_flag, db_flag, stereo_flag,
                                        red_bits, green_bits,
                                        blue_bits, alpha_bits,

@@ -1,7 +1,7 @@
 
 /*
  * Mesa 3-D graphics library
- * Version:  3.3
+ * Version:  3.4
  * 
  * Copyright (C) 1999-2000  Brian Paul   All Rights Reserved.
  * 
@@ -139,18 +139,15 @@ logbase2( int n )
 GLint
 _mesa_base_tex_format( GLcontext *ctx, GLint format )
 {
-   int ifmt;
-
   /*
    * Ask the driver for the base format, if it doesn't
    * know, it will return -1;
    */
    if (ctx->Driver.BaseCompressedTexFormat) {
-       ifmt = (*ctx->Driver.BaseCompressedTexFormat)
-                  (ctx, format);
-       if (0 <= ifmt) {
-           return ifmt;
-       }
+      GLint ifmt = (*ctx->Driver.BaseCompressedTexFormat)(ctx, format);
+      if (ifmt >= 0) {
+         return ifmt;
+      }
    }
    switch (format) {
       case GL_ALPHA:
@@ -296,9 +293,9 @@ static GLboolean
 is_compressed_format(GLcontext *ctx, GLenum internalFormat)
 {
     if (ctx->Driver.IsCompressedFormat) {
-        return (*ctx->Driver.IsCompressedFormat)(internalFormat);
+        return (*ctx->Driver.IsCompressedFormat)(ctx, internalFormat);
     }
-    return(GL_FALSE);
+    return GL_FALSE;
 }
 
 
@@ -520,16 +517,15 @@ _mesa_compressed_image_size(GLcontext *ctx,
                             GLint height,
                             GLint depth)
 {
-    if (ctx->Driver.CompressedImageSize) {
-        return (*ctx->Driver.CompressedImageSize)(internalFormat,
-                                                  numDimensions,
-                                                  width, height, depth);
-    } else {
-       /*
-        * Shouldn't this be an internal error of some sort?
-        */
-        return 0;
-    }
+   if (ctx->Driver.CompressedImageSize) {
+      return (*ctx->Driver.CompressedImageSize)(ctx, internalFormat,
+                                                numDimensions,
+                                                width, height, depth);
+   }
+   else {
+      /* Shouldn't this be an internal error of some sort? */
+      return 0;
+   }
 }
 
 
@@ -840,6 +836,40 @@ make_null_texture( struct gl_texture_image *texImage )
          }
       }
    }
+}
+
+
+
+/*
+ * This is called when a proxy texture test fails, we set all the
+ * image members (except DriverData) to zero.
+ */
+static void
+clear_proxy_teximage(struct gl_texture_image *img)
+{
+   ASSERT(img);
+   img->Format = 0;
+   img->IntFormat = 0;
+   img->RedBits = 0;
+   img->GreenBits = 0;
+   img->BlueBits = 0;
+   img->AlphaBits = 0;
+   img->IntensityBits = 0;
+   img->LuminanceBits = 0;
+   img->IndexBits = 0;
+   img->Border = 0;
+   img->Width = 0;
+   img->Height = 0;
+   img->Depth = 0;
+   img->Width2 = 0;
+   img->Height2 = 0;
+   img->Depth2 = 0;
+   img->WidthLog2 = 0;
+   img->HeightLog2 = 0;
+   img->DepthLog2 = 0;
+   img->Data = NULL;
+   img->IsCompressed = 0;
+   img->CompressedSize = 0;
 }
 
 
@@ -1317,89 +1347,97 @@ copytexsubimage_error_check( GLcontext *ctx, GLuint dimensions,
  * the GL_ARB_texture_compression specification.)
  */
 static GLint
-_mesa_ComputeSpecificCompressedTexFormat(GLcontext *ctx,
-                                         GLint      ifmt,
-                                         GLint      numDimensions)
+get_specific_compressed_tex_format(GLcontext *ctx,
+                                   GLint ifmt, GLint numDimensions)
 {
-    GLint internalFormat = ifmt;
+   char message[100];
+   GLint internalFormat = ifmt;
 
-    if (ctx->Extensions.HaveTextureCompression
-        && ctx->Driver.SpecificCompressedTexFormat) {
-        /*
-         * First, ask the driver for the specific format.
-         */
-        switch (internalFormat) {
-        case GL_COMPRESSED_ALPHA_ARB:
-        case GL_COMPRESSED_LUMINANCE_ARB:
-        case GL_COMPRESSED_LUMINANCE_ALPHA_ARB:
-        case GL_COMPRESSED_INTENSITY_ARB:
-        case GL_COMPRESSED_RGB_ARB:
-        case GL_COMPRESSED_RGBA_ARB:
-            internalFormat
-                = (*ctx->Driver.SpecificCompressedTexFormat)
-                       (ctx, internalFormat, numDimensions);
+   if (ctx->Extensions.HaveTextureCompression
+       && ctx->Driver.SpecificCompressedTexFormat) {
+      /*
+       * First, ask the driver for the specific format.
+       */
+      switch (internalFormat) {
+         case GL_COMPRESSED_ALPHA_ARB:
+         case GL_COMPRESSED_LUMINANCE_ARB:
+         case GL_COMPRESSED_LUMINANCE_ALPHA_ARB:
+         case GL_COMPRESSED_INTENSITY_ARB:
+         case GL_COMPRESSED_RGB_ARB:
+         case GL_COMPRESSED_RGBA_ARB:
+            internalFormat = (*ctx->Driver.SpecificCompressedTexFormat)
+                                         (ctx, internalFormat, numDimensions);
+            /* XXX shouldn't we return now? */
             break;
-        }
-    }
-    /*
-     * Now, convert any generic format left to an uncompressed
-     * specific format.  If the driver does not support compression
-     * of the format, we must drop back to the uncompressed format.
-     * See issue 15 of the GL_ARB_texture_compression specification.
-     */
-    switch (internalFormat) {
-        char message[100];
-    case GL_COMPRESSED_ALPHA_ARB:
-        if (ctx && !ctx->Extensions.HaveTextureCompression) {
+         default:
+            /* silence compiler warnings */
+            ;
+      }
+   }
+
+   /*
+    * Now, convert any generic format left to an uncompressed
+    * specific format.  If the driver does not support compression
+    * of the format, we must drop back to the uncompressed format.
+    * See issue 15 of the GL_ARB_texture_compression specification.
+    */
+   switch (internalFormat) {
+      case GL_COMPRESSED_ALPHA_ARB:
+         if (ctx && !ctx->Extensions.HaveTextureCompression) {
             sprintf(message, "glTexImage%dD(internalFormat)", numDimensions);
             gl_error(ctx, GL_INVALID_VALUE, message);
-            return(-1);
-        }
-        internalFormat = GL_ALPHA;
-        break;
-    case GL_COMPRESSED_LUMINANCE_ARB:
-        if (ctx && !ctx->Extensions.HaveTextureCompression) {
+            return -1;
+         }
+         internalFormat = GL_ALPHA;
+         break;
+      case GL_COMPRESSED_LUMINANCE_ARB:
+         if (ctx && !ctx->Extensions.HaveTextureCompression) {
             sprintf(message, "glTexImage%dD(internalFormat)", numDimensions);
             gl_error(ctx, GL_INVALID_VALUE, message);
-            return(-1);
-        }
-        internalFormat = GL_LUMINANCE;
-        break;
-    case GL_COMPRESSED_LUMINANCE_ALPHA_ARB:
-        if (ctx && !ctx->Extensions.HaveTextureCompression) {
+            return -1;
+         }
+         internalFormat = GL_LUMINANCE;
+         break;
+      case GL_COMPRESSED_LUMINANCE_ALPHA_ARB:
+         if (ctx && !ctx->Extensions.HaveTextureCompression) {
             sprintf(message, "glTexImage%dD(internalFormat)", numDimensions);
             gl_error(ctx, GL_INVALID_VALUE, message);
-            return(-1);
-        }
-        internalFormat = GL_LUMINANCE_ALPHA;
-        break;
-    case GL_COMPRESSED_INTENSITY_ARB:
-        if (ctx && !ctx->Extensions.HaveTextureCompression) {
+            return -1;
+         }
+         internalFormat = GL_LUMINANCE_ALPHA;
+         break;
+      case GL_COMPRESSED_INTENSITY_ARB:
+         if (ctx && !ctx->Extensions.HaveTextureCompression) {
             sprintf(message, "glTexImage%dD(internalFormat)", numDimensions);
             gl_error(ctx, GL_INVALID_VALUE, message);
-            return(-1);
-        }
-        internalFormat = GL_INTENSITY;
-        break;
-    case GL_COMPRESSED_RGB_ARB:
-        if (ctx && !ctx->Extensions.HaveTextureCompression) {
+            return -1;
+         }
+         internalFormat = GL_INTENSITY;
+         break;
+      case GL_COMPRESSED_RGB_ARB:
+         if (ctx && !ctx->Extensions.HaveTextureCompression) {
             sprintf(message, "glTexImage%dD(internalFormat)", numDimensions);
             gl_error(ctx, GL_INVALID_VALUE, message);
-            return(-1);
-        }
-        internalFormat = GL_RGB;
-        break;
-    case GL_COMPRESSED_RGBA_ARB:
-        if (ctx && !ctx->Extensions.HaveTextureCompression) {
+            return -1;
+         }
+         internalFormat = GL_RGB;
+         break;
+      case GL_COMPRESSED_RGBA_ARB:
+         if (ctx && !ctx->Extensions.HaveTextureCompression) {
             sprintf(message, "glTexImage%dD(internalFormat)", numDimensions);
             gl_error(ctx, GL_INVALID_VALUE, message);
-            return(-1);
-        }
-        internalFormat = GL_RGBA;
-        break;
-    }
-    return(internalFormat);
+            return -1;
+         }
+         internalFormat = GL_RGBA;
+         break;
+      default:
+         /* silence compiler warning */
+         ;
+   }
+   return internalFormat;
 }
+
+
 
 /*
  * Called from the API.  Note that width includes the border.
@@ -1416,20 +1454,20 @@ _mesa_TexImage1D( GLenum target, GLint level, GLint internalFormat,
       struct gl_texture_unit *texUnit;
       struct gl_texture_object *texObj;
       struct gl_texture_image *texImage;
-
       GLint ifmt;
 
-      ifmt = _mesa_ComputeSpecificCompressedTexFormat
-                        (ctx, internalFormat, 1);
-     /*
-      * The error here is that we were sent a generic compressed
-      * format, but the extension is not supported.
-      */
+      ifmt = get_specific_compressed_tex_format(ctx, internalFormat, 1);
       if (ifmt < 0) {
-          return;
-      } else {
-          internalFormat = ifmt;
+         /*
+          * The error here is that we were sent a generic compressed
+          * format, but the extension is not supported.
+          */
+         return;
       }
+      else {
+         internalFormat = ifmt;
+      }
+
       if (texture_error_check(ctx, target, level, internalFormat,
                               format, type, 1, width, 1, 1, border)) {
          return;   /* error in texture image was detected */
@@ -1504,8 +1542,7 @@ _mesa_TexImage1D( GLenum target, GLint level, GLint internalFormat,
                               format, type, 1, width, 1, 1, border)) {
          /* if error, clear all proxy texture image parameters */
          if (level>=0 && level<ctx->Const.MaxTextureLevels) {
-            MEMSET( ctx->Texture.Proxy1D->Image[level], 0,
-                    sizeof(struct gl_texture_image) );
+            clear_proxy_teximage(ctx->Texture.Proxy1D->Image[level]);
          }
       }
       else {
@@ -1537,19 +1574,20 @@ _mesa_TexImage2D( GLenum target, GLint level, GLint internalFormat,
       struct gl_texture_unit *texUnit;
       struct gl_texture_object *texObj;
       struct gl_texture_image *texImage;
-      int ifmt;
+      GLint ifmt;
 
-      ifmt = _mesa_ComputeSpecificCompressedTexFormat
-                        (ctx, internalFormat, 2);
-     /*
-      * The error here is that we were sent a generic compressed
-      * format, but the extension is not supported.
-      */
+      ifmt = get_specific_compressed_tex_format(ctx, internalFormat, 2);
       if (ifmt < 0) {
-          return;
-      } else {
-          internalFormat = ifmt;
+         /*
+          * The error here is that we were sent a generic compressed
+          * format, but the extension is not supported.
+          */
+         return;
       }
+      else {
+         internalFormat = ifmt;
+      }
+
       if (texture_error_check(ctx, target, level, internalFormat,
                               format, type, 2, width, height, 1, border)) {
          return;   /* error in texture image was detected */
@@ -1635,8 +1673,7 @@ _mesa_TexImage2D( GLenum target, GLint level, GLint internalFormat,
                               format, type, 2, width, height, 1, border)) {
          /* if error, clear all proxy texture image parameters */
          if (level>=0 && level<ctx->Const.MaxTextureLevels) {
-            MEMSET( ctx->Texture.Proxy2D->Image[level], 0,
-                    sizeof(struct gl_texture_image) );
+            clear_proxy_teximage(ctx->Texture.Proxy2D->Image[level]);
          }
       }
       else {
@@ -1673,17 +1710,18 @@ _mesa_TexImage3D( GLenum target, GLint level, GLint internalFormat,
       struct gl_texture_image *texImage;
       GLint ifmt;
 
-      ifmt = _mesa_ComputeSpecificCompressedTexFormat
-                        (ctx, internalFormat, 3);
-     /*
-      * The error here is that we were sent a generic compressed
-      * format, but the extension is not supported.
-      */
+      ifmt = get_specific_compressed_tex_format(ctx, internalFormat, 3);
       if (ifmt < 0) {
-          return;
-      } else {
-          internalFormat = ifmt;
+         /*
+          * The error here is that we were sent a generic compressed
+          * format, but the extension is not supported.
+          */
+         return;
       }
+      else {
+         internalFormat = ifmt;
+      }
+
       if (texture_error_check(ctx, target, level, internalFormat,
                               format, type, 3, width, height, depth, border)) {
          return;   /* error in texture image was detected */
@@ -1759,8 +1797,7 @@ _mesa_TexImage3D( GLenum target, GLint level, GLint internalFormat,
                               format, type, 3, width, height, depth, border)) {
          /* if error, clear all proxy texture image parameters */
          if (level>=0 && level<ctx->Const.MaxTextureLevels) {
-            MEMSET( ctx->Texture.Proxy3D->Image[level], 0,
-                    sizeof(struct gl_texture_image) );
+            clear_proxy_teximage(ctx->Texture.Proxy3D->Image[level]);
          }
       }
       else {
@@ -2610,17 +2647,19 @@ _mesa_CompressedTexImage1DARB(GLenum target, GLint level,
    ASSERT_OUTSIDE_BEGIN_END_AND_FLUSH(ctx, "glCompressedTexImage1DARB");
 
    switch (internalFormat) {
-   case GL_COMPRESSED_ALPHA_ARB:
-   case GL_COMPRESSED_LUMINANCE_ARB:
-   case GL_COMPRESSED_LUMINANCE_ALPHA_ARB:
-   case GL_COMPRESSED_INTENSITY_ARB:
-   case GL_COMPRESSED_RGB_ARB:
-   case GL_COMPRESSED_RGBA_ARB:
-       gl_error(ctx,
-                GL_INVALID_ENUM,
-                "glCompressedTexImage1DARB");
-       return;
+      case GL_COMPRESSED_ALPHA_ARB:
+      case GL_COMPRESSED_LUMINANCE_ARB:
+      case GL_COMPRESSED_LUMINANCE_ALPHA_ARB:
+      case GL_COMPRESSED_INTENSITY_ARB:
+      case GL_COMPRESSED_RGB_ARB:
+      case GL_COMPRESSED_RGBA_ARB:
+         gl_error(ctx, GL_INVALID_ENUM, "glCompressedTexImage1DARB");
+         return;
+      default:
+         /* silence compiler warning */
+         ;
    }
+
    if (target == GL_TEXTURE_1D) {
       struct gl_texture_unit *texUnit;
       struct gl_texture_object *texObj;
@@ -2658,19 +2697,17 @@ _mesa_CompressedTexImage1DARB(GLenum target, GLint level,
          GLboolean retain = GL_TRUE;
          GLboolean success = GL_FALSE;
          if (ctx->Driver.CompressedTexImage1D) {
-            success = (*ctx->Driver.CompressedTexImage1D)
-                             ( ctx, target, level,
+            success = (*ctx->Driver.CompressedTexImage1D)(ctx, target, level,
                                imageSize, data, texObj, texImage, &retain);
          }
          if (retain || !success) {
             /* make internal copy of the texture image */
-            computedImageSize
-                = _mesa_compressed_image_size(ctx,
-                                              internalFormat,
-                                              1,    /* num dims */
-                                              width,
-                                              1,    /* height   */
-                                              1);   /* depth    */
+            computedImageSize = _mesa_compressed_image_size(ctx,
+                                                        internalFormat,
+                                                        1,    /* num dims */
+                                                        width,
+                                                        1,    /* height   */
+                                                        1);   /* depth    */
             if (computedImageSize != imageSize) {
                 gl_error(ctx, GL_INVALID_VALUE, "glCompressedTexImage1DARB(imageSize)");
                 return;
@@ -2689,9 +2726,9 @@ _mesa_CompressedTexImage1DARB(GLenum target, GLint level,
          make_null_texture(texImage);
          if (ctx->Driver.CompressedTexImage1D) {
             GLboolean retain;
-            (*ctx->Driver.CompressedTexImage1D)
-                ( ctx, target, level, 0,
-                  texImage->Data, texObj, texImage, &retain);
+            (*ctx->Driver.CompressedTexImage1D)(ctx, target, level, 0,
+                                                texImage->Data, texObj,
+                                                texImage, &retain);
          }
       }
 
@@ -2705,8 +2742,7 @@ _mesa_CompressedTexImage1DARB(GLenum target, GLint level,
                               GL_NONE, GL_NONE, 1, width, 1, 1, border)) {
          /* if error, clear all proxy texture image parameters */
          if (level>=0 && level<ctx->Const.MaxTextureLevels) {
-            MEMSET( ctx->Texture.Proxy1D->Image[level], 0,
-                    sizeof(struct gl_texture_image) );
+            clear_proxy_teximage(ctx->Texture.Proxy1D->Image[level]);
          }
       }
       else {
@@ -2732,17 +2768,19 @@ _mesa_CompressedTexImage2DARB(GLenum target, GLint level,
    ASSERT_OUTSIDE_BEGIN_END_AND_FLUSH(ctx, "glCompressedTexImage2DARB");
 
    switch (internalFormat) {
-   case GL_COMPRESSED_ALPHA_ARB:
-   case GL_COMPRESSED_LUMINANCE_ARB:
-   case GL_COMPRESSED_LUMINANCE_ALPHA_ARB:
-   case GL_COMPRESSED_INTENSITY_ARB:
-   case GL_COMPRESSED_RGB_ARB:
-   case GL_COMPRESSED_RGBA_ARB:
-       gl_error(ctx,
-                GL_INVALID_ENUM,
-                "glCompressedTexImage2DARB");
-       return;
+      case GL_COMPRESSED_ALPHA_ARB:
+      case GL_COMPRESSED_LUMINANCE_ARB:
+      case GL_COMPRESSED_LUMINANCE_ALPHA_ARB:
+      case GL_COMPRESSED_INTENSITY_ARB:
+      case GL_COMPRESSED_RGB_ARB:
+      case GL_COMPRESSED_RGBA_ARB:
+         gl_error(ctx, GL_INVALID_ENUM, "glCompressedTexImage2DARB");
+         return;
+      default:
+         /* silence compiler warning */
+         ;
    }
+
    if (target==GL_TEXTURE_2D ||
        (ctx->Extensions.HaveTextureCubeMap &&
         target >= GL_TEXTURE_CUBE_MAP_POSITIVE_X_ARB &&
@@ -2793,13 +2831,12 @@ _mesa_CompressedTexImage2DARB(GLenum target, GLint level,
          }
          if (retain || !success) {
             /* make internal copy of the texture image */
-            computedImageSize
-                = _mesa_compressed_image_size(ctx,
-                                              internalFormat,
-                                              2,    /* num dims */
-                                              width,
-                                              height,
-                                              1);   /* depth    */
+            computedImageSize = _mesa_compressed_image_size(ctx,
+                                                           internalFormat,
+                                                           2,    /* num dims */
+                                                           width,
+                                                           height,
+                                                           1);   /* depth    */
             if (computedImageSize != imageSize) {
                 gl_error(ctx, GL_INVALID_VALUE, "glCompressedTexImage2DARB(imageSize)");
                 return;
@@ -2819,7 +2856,8 @@ _mesa_CompressedTexImage2DARB(GLenum target, GLint level,
          if (ctx->Driver.CompressedTexImage2D) {
             GLboolean retain;
             (*ctx->Driver.CompressedTexImage2D)( ctx, target, level, 0,
-                                    texImage->Data, texObj, texImage, &retain);
+                                                 texImage->Data, texObj,
+                                                 texImage, &retain);
          }
       }
 
@@ -2833,8 +2871,7 @@ _mesa_CompressedTexImage2DARB(GLenum target, GLint level,
                               GL_NONE, GL_NONE, 1, width, 1, 1, border)) {
          /* if error, clear all proxy texture image parameters */
          if (level>=0 && level<ctx->Const.MaxTextureLevels) {
-            MEMSET( ctx->Texture.Proxy2D->Image[level], 0,
-                    sizeof(struct gl_texture_image) );
+            clear_proxy_teximage(ctx->Texture.Proxy2D->Image[level]);
          }
       }
       else {
@@ -2860,17 +2897,19 @@ _mesa_CompressedTexImage3DARB(GLenum target, GLint level,
    ASSERT_OUTSIDE_BEGIN_END_AND_FLUSH(ctx, "glCompressedTexImage3DARB");
 
    switch (internalFormat) {
-   case GL_COMPRESSED_ALPHA_ARB:
-   case GL_COMPRESSED_LUMINANCE_ARB:
-   case GL_COMPRESSED_LUMINANCE_ALPHA_ARB:
-   case GL_COMPRESSED_INTENSITY_ARB:
-   case GL_COMPRESSED_RGB_ARB:
-   case GL_COMPRESSED_RGBA_ARB:
-       gl_error(ctx,
-                GL_INVALID_ENUM,
-                "glCompressedTexImage3DARB");
-       return;
+      case GL_COMPRESSED_ALPHA_ARB:
+      case GL_COMPRESSED_LUMINANCE_ARB:
+      case GL_COMPRESSED_LUMINANCE_ALPHA_ARB:
+      case GL_COMPRESSED_INTENSITY_ARB:
+      case GL_COMPRESSED_RGB_ARB:
+      case GL_COMPRESSED_RGBA_ARB:
+         gl_error(ctx, GL_INVALID_ENUM, "glCompressedTexImage3DARB");
+         return;
+      default:
+         /* silence compiler warning */
+         ;
    }
+
    if (target == GL_TEXTURE_3D) {
       struct gl_texture_unit *texUnit;
       struct gl_texture_object *texObj;
@@ -2908,19 +2947,19 @@ _mesa_CompressedTexImage3DARB(GLenum target, GLint level,
          GLboolean retain = GL_TRUE;
          GLboolean success = GL_FALSE;
          if (ctx->Driver.CompressedTexImage3D) {
-            success = (*ctx->Driver.CompressedTexImage3D)
-                          ( ctx, target, level,
-                            imageSize, data, texObj, texImage, &retain);
+            success = (*ctx->Driver.CompressedTexImage3D)(ctx, target, level,
+                                                          imageSize, data,
+                                                          texObj, texImage,
+                                                          &retain);
          }
          if (retain || !success) {
             /* make internal copy of the texture image */
-            computedImageSize
-                = _mesa_compressed_image_size(ctx,
-                                              internalFormat,
-                                              3,    /* num dims */
-                                              width,
-                                              height,
-                                              depth);
+            computedImageSize = _mesa_compressed_image_size(ctx,
+                                                            internalFormat,
+                                                            3,  /* num dims */
+                                                            width,
+                                                            height,
+                                                            depth);
             if (computedImageSize != imageSize) {
                 gl_error(ctx, GL_INVALID_VALUE, "glCompressedTexImage3DARB(imageSize)");
                 return;
@@ -2940,7 +2979,8 @@ _mesa_CompressedTexImage3DARB(GLenum target, GLint level,
          if (ctx->Driver.CompressedTexImage3D) {
             GLboolean retain;
             (*ctx->Driver.CompressedTexImage3D)( ctx, target, level, 0,
-                                    texImage->Data, texObj, texImage, &retain);
+                                                 texImage->Data, texObj,
+                                                 texImage, &retain);
          }
       }
 
@@ -2954,8 +2994,7 @@ _mesa_CompressedTexImage3DARB(GLenum target, GLint level,
                           GL_NONE, GL_NONE, 1, width, height, depth, border)) {
          /* if error, clear all proxy texture image parameters */
          if (level>=0 && level<ctx->Const.MaxTextureLevels) {
-            MEMSET( ctx->Texture.Proxy3D->Image[level], 0,
-                    sizeof(struct gl_texture_image) );
+            clear_proxy_teximage(ctx->Texture.Proxy3D->Image[level]);
          }
       }
       else {
@@ -3004,7 +3043,6 @@ _mesa_CompressedTexSubImage1DARB(GLenum target, GLint level, GLint xoffset,
       gl_problem(ctx, "glCompressedTexSubImage1DARB failed!");
       return;
    }
-
 }
 
 

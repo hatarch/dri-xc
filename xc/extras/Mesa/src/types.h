@@ -2,7 +2,7 @@
 
 /*
  * Mesa 3-D graphics library
- * Version:  3.3
+ * Version:  3.4
  * 
  * Copyright (C) 1999-2000  Brian Paul   All Rights Reserved.
  * 
@@ -1269,6 +1269,8 @@ struct gl_shared_state {
    /* Default texture objects (shared by all multi-texture units) */
    struct gl_texture_object *DefaultD[4];
    struct gl_texture_object *DefaultCubeMap;
+
+   void *DriverData;  /* Device driver shared state */
 };
 
 
