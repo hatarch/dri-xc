@@ -178,13 +178,15 @@ struct r128_context {
 
     drmBufPtr             vert_buf;	/* VB currently being filled */
 
-    drmBufPtr		  elt_buf, retained_buf;
+#if 0
+    drmBufPtr		  elt_buf, retained_buf, index_buf;
     GLushort		 *first_elt, *next_elt, *last_elt;
     GLfloat		 *next_vert, *last_vert;
     CARD32		  next_vert_index;
     CARD32		  first_vert_index;
     struct r128_elt_tab	 *elt_tab;
     GLfloat		  device_matrix[16];
+#endif
 
     points_func           PointsFunc;	/* Current Points, Line, Triangle */
     line_func             LineFunc;	/* and Quad rendering functions */

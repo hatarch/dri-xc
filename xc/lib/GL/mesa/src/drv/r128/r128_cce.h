@@ -149,10 +149,11 @@ static __inline CARD32 *r128AllocVertexDwords( r128ContextPtr r128ctx,
 
     if ( !r128ctx->vert_buf ) {
 	LOCK_HARDWARE( r128ctx );
-
+#if 0
 	if ( r128ctx->first_elt != r128ctx->next_elt ) {
 	    r128FlushEltsLocked( r128ctx );
 	}
+#endif
 	r128ctx->vert_buf = r128GetBufferLocked( r128ctx );
 
 	UNLOCK_HARDWARE( r128ctx );

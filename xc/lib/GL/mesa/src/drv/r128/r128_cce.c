@@ -201,25 +201,31 @@ static void r128_fire_ring_locked( r128ContextPtr r128ctx )
 
 void r128GetEltBufLocked( r128ContextPtr r128ctx )
 {
-    r128ctx->elt_buf = r128GetBufferLocked( r128ctx );
+#if 0
+   r128ctx->elt_buf = r128GetBufferLocked( r128ctx );
+#endif
 }
 
 void r128FireEltsLocked( r128ContextPtr r128ctx,
 			 GLuint num_elts, GLuint discard )
 {
+#if 0
+   r128ScreenPtr r128scrn = r128ctx->r128Screen;
    int vertsize = r128ctx->vertsize;
    int format = r128ctx->vc_format;
-   int index = r128ctx->vert_buf->idx;
-   int offset = r128ctx->r128Screen->vbOffset +
-      index * r128ctx->r128Screen->vbBufSize;
-   int size = r128ctx->vert_buf->used / (vertsize * sizeof(GLuint));
-   int fd = r128ctx->r128Screen->driScreen->fd;
+
+   int index = r128ctx->elt_buf->idx;
+   int offset = r128scrn->vbOffset;
+   int total = r128scrn->vbRgn.size / (vertsize * sizeof(GLuint));
+   int size = r128ctx->elt_buf->used / (vertsize * sizeof(GLuint));
+
+   int fd = r128scrn->driScreen->fd;
    int to = 0;
    int ret;
    CARD32 prim;
 
-   fprintf( stderr, "Error: elt buffers not supported at this time...\n" );
-   return;
+   fprintf( stderr, "%s: ofs=0x%x sz=0x%x tot=%d elts=%d discard=%d\n",
+	    __FUNCTION__, offset, size, total, num_elts, discard );
 
    prim = R128_CCE_VC_CNTL_PRIM_TYPE_TRI_LIST;
 
@@ -231,7 +237,9 @@ void r128FireEltsLocked( r128ContextPtr r128ctx,
       R128CCE( size );
       R128CCE( format );
       R128CCE( prim | R128_CCE_VC_CNTL_PRIM_WALK_IND |
-	       (size << R128_CCE_VC_CNTL_NUM_SHIFT) );
+	       (num_elts << R128_CCE_VC_CNTL_NUM_SHIFT) );
+
+      /* GTH: We really need indirect buffers for this... */
 
       R128CCE_SUBMIT_PACKET();
    }
@@ -251,10 +259,12 @@ void r128FireEltsLocked( r128ContextPtr r128ctx,
    }
 
    r128ctx->vert_buf = NULL;
+#endif
 }
 
 void r128FlushEltsLocked( r128ContextPtr r128ctx )
 {
+#if 0
    if ( r128ctx->first_elt != r128ctx->next_elt ) {
       r128FireEltsLocked( r128ctx,
 			  (GLuint)r128ctx->next_elt -
@@ -262,10 +272,12 @@ void r128FlushEltsLocked( r128ContextPtr r128ctx )
 			  0 );
       r128ctx->first_elt = r128ctx->next_elt;
    }
+#endif
 }
 
 void r128ReleaseBufLocked( r128ContextPtr r128ctx, drmBufPtr buffer )
 {
+#if 0
    int index;
    int size;
    int fd = r128ctx->r128Screen->driScreen->fd;
@@ -287,6 +299,7 @@ void r128ReleaseBufLocked( r128ContextPtr r128ctx, drmBufPtr buffer )
       fprintf( stderr, "Error: Could not release VB... exiting\n" );
       exit( -1 );
    }
+#endif
 }
 
 

@@ -493,6 +493,17 @@ void r128FastPath(struct vertex_buffer *VB)
 
     gl_prepare_arrays_cva(VB);   /* still need this */
 
+#if 0
+    if ((gl_reduce_prim[prim] == GL_TRIANGLES) &&
+	(VB->Count < (r128ctx->r128Screen->vbBufSize / 48)) &&
+	(ctx->ModelProjectMatrix.flags & (MAT_FLAG_GENERAL|
+					  MAT_FLAG_PERSPECTIVE)))
+    {
+	r128EltPath( VB );
+	return;
+    }
+#endif
+
     /* Reserve enough space for the pathological case */
     if (VB->EltPtr->count * 12 > R128_DRIVER_DATA(VB)->size) {
 	r128ResizeVB(VB, VB->EltPtr->count * 12);
