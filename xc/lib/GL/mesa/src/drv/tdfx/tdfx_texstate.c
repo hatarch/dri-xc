@@ -1274,6 +1274,10 @@ setupSingleTMU(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
             tdfxTMMoveInTM_NoLock(fxMesa, tObj, TDFX_TMU_SPLIT);
          }
          else {
+#if 0
+            /* XXX putting textures into the second memory bank when the
+             * first bank is full is not working at this time.
+             */
             if (fxMesa->haveTwoTMUs) {
                GLint memReq = FX_grTexTextureMemRequired_NoLock(
                                        GR_MIPMAPLEVELMASK_BOTH, &(ti->info));
@@ -1284,7 +1288,9 @@ setupSingleTMU(tdfxContextPtr fxMesa, struct gl_texture_object *tObj)
                   tdfxTMMoveInTM_NoLock(fxMesa, tObj, TDFX_TMU1);
                }
             }
-            else {
+            else
+#endif
+            {
                tdfxTMMoveInTM_NoLock(fxMesa, tObj, TDFX_TMU0);
             }
          }
