@@ -48,6 +48,12 @@ MESA_INCLUDES = -I. -I.. -I../../include
      ASM_DEFS = -DUSE_X86_ASM $(MMX_DEFS) $(3DNOW_DEFS) $(SSE_DEFS)
 #endif
 
+#ifdef SparcArchitecture
+     ASM_SRCS =
+     ASM_OBJS =
+     ASM_DEFS = -DUSE_SPARC_ASM
+#endif
+
 #ifdef UseCompaqMathLibrary
       MATHDEF = -DCCPML
 #endif

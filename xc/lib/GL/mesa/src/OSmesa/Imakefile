@@ -12,6 +12,9 @@ XCOMM $XFree86: xc/lib/GL/mesa/src/OSmesa/Imakefile,v 1.10 2001/04/03 02:29:33 d
 #ifdef i386Architecture
 #include "../X86/Imakefile.inc"
 #endif
+#ifdef SparcArchitecture
+#include "../SPARC/Imakefile.inc"
+#endif
 
 LinkSourceFile(osmesa.c, $(MESASRCDIR)/src/OSmesa)
 

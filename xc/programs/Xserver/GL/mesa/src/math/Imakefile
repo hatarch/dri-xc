@@ -51,7 +51,7 @@ LinkSourceFile(mathmod.h, $(MESASRCDIR)/src/math)
                 -I$(LIBSRC)/GL/include \
                 -I$(XF86SRC) -I$(XTOP)/include
 
-      DEFINES = $(GLX_DEFINES) /*-DUSE_X86_ASM*/
+      DEFINES = $(GLX_DEFINES) /*-DUSE_X86_ASM*/ /*-DUSE_SPARC_ASM*/
 
 #if DoLoadableServer
 ModuleObjectRule()

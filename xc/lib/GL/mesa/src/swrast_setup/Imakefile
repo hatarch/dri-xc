@@ -34,7 +34,7 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 		-I$(XF86OSSRC) -I$(SERVERSRC)/GL/dri
 #endif
 
-MESA_INCLUDES = -I. -I.. -I../../include
+MESA_INCLUDES = -I. -I.. -I../../include -I../tnl
 
      INCLUDES = $(MESA_INCLUDES) $(DRI_INCLUDES)
          SRCS = ss_context.c ss_triangle.c ss_vb.c ss_interp.c
@@ -53,6 +53,12 @@ MESA_INCLUDES = -I. -I.. -I../../include
      SSE_DEFS = -DUSE_SSE_ASM
 #endif
      ASM_DEFS = -DUSE_X86_ASM $(MMX_DEFS) $(3DNOW_DEFS) $(SSE_DEFS)
+#endif
+
+#ifdef SparcArchitecture
+     ASM_SRCS =
+     ASM_OBJS =
+     ASM_DEFS = -DUSE_SPARC_ASM
 #endif
 
 #ifdef UseCompaqMathLibrary

@@ -25,6 +25,10 @@ ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
   ASM_DEFINES = -DUSE_X86_ASM $(MMX_DEFS) $(3DNOW_DEFS) $(SSE_DEFS)
 #endif
 
+#ifdef SparcArchitecture
+  ASM_DEFINES = -DUSE_SPARC_ASM
+#endif
+
 #if BuildXF86DRI
   DRI_DEFINES = GlxDefines -DDRIVERTS
  DRI_INCLUDES = -I../../../../dri \
@@ -385,6 +389,16 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		../../X86/sse_xform4.o
 #endif
 #endif
+#endif
+
+#ifdef SparcArchitecture
+   SPARC_SRCS = ../../SPARC/sparc.c \
+		../../SPARC/xform.S \
+		../../SPARC/clip.S
+
+   SPARC_OBJS = ../../SPARC/sparc.o \
+		../../SPARC/xform.o \
+		../../SPARC/clip.o
 #endif
 
 #ifdef GlxSoProf
