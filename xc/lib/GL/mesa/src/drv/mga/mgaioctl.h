@@ -9,6 +9,7 @@ GLbitfield mgaClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
 
 void mgaSwapBuffers( mgaContextPtr mmesa ); 
 
+void mgaGetVertexDmaBuffer( mgaContextPtr mmesa ); 
 void mgaFlushVertices( mgaContextPtr mmesa ); 
 void mgaFlushVerticesLocked( mgaContextPtr mmesa );
 

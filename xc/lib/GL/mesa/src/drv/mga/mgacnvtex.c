@@ -245,6 +245,6 @@ void mgaConvertTexture( mgaUI32 *destPtr, int texelBytes,
 
 format_error:
 
-		mgaError( "Unsupported texelBytes %i, image->Format %i\n", 
-			  texelBytes, image->Format );
+	mgaError( "Unsupported texelBytes %i, image->Format %i\n", 
+		  (int)texelBytes, (int)image->Format );
 }

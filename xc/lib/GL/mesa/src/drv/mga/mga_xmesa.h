@@ -55,6 +55,7 @@ typedef struct {
    int cpp;			/* for front and back buffers */
 
    int Attrib;
+   int mAccess;
 
    int frontOffset;
    int frontPitch;
@@ -97,6 +98,13 @@ extern void mgaXMesaSetFrontClipRects( mgaContextPtr mmesa );
         mgaXMesaUpdateState( mmesa );			\
     }							\
   } while (0)
+
+
+/* Fix me
+ */
+#define LOCK_HARDWARE_QUIESCENT( mmesa ) \
+      LOCK_HARDWARE( mmesa )
+
 
 
 /* Unlock the hardware using the global current context 

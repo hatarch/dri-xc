@@ -482,8 +482,12 @@ mgaUI32 *mgaAllocVertexDwords( mgaContextPtr mmesa, int dwords )
    int bytes = dwords * 4;
    mgaUI32 *head;
 
-   if (mmesa->dma_buffer->used + bytes > mmesa->dma_buffer->total)
+   if (!mmesa->dma_buffer)
+      mgaGetVertexDmaBuffer( mmesa );
+   else if (mmesa->dma_buffer->used + bytes > mmesa->dma_buffer->total) {
       mgaFlushVertices( mmesa );
+      mgaGetVertexDmaBuffer( mmesa );
+   }
 
    head = (mgaUI32 *)((char *)mmesa->dma_buffer->address + 
 		      mmesa->dma_buffer->used);

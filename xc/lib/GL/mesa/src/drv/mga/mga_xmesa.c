@@ -52,9 +52,10 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "mgapipeline.h"
 
 #include "xf86dri.h"
-#include "mga_dri.h"
 #include "mga_drm_public.h"
 #include "mga_xmesa.h"
+
+#include "mga_dri.h"
 
 
 
@@ -108,7 +109,10 @@ static int count_bits(unsigned int n)
 GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
 {
    mgaScreenPrivate *mgaScreen;
-   MGADRIPtr         gDRIPriv = (MGADRIPtr)sPriv->pDevPriv;
+   MGADRIPtr         serverInfo = (MGADRIPtr)sPriv->pDevPriv;
+
+
+   fprintf(stderr, "XMesaInitDriver\n");
 
    /* Allocate the private area */
    mgaScreen = (mgaScreenPrivate *)Xmalloc(sizeof(mgaScreenPrivate));
@@ -117,20 +121,30 @@ GLboolean XMesaInitDriver(__DRIscreenPrivate *sPriv)
    mgaScreen->sPriv = sPriv;
    sPriv->private = (void *)mgaScreen;
 
-   mgaScreen->chipset=gDRIPriv->chipset;
-   mgaScreen->width=gDRIPriv->width;
-   mgaScreen->height=gDRIPriv->height;
-   mgaScreen->mem=gDRIPriv->mem;
-   mgaScreen->cpp=gDRIPriv->cpp;
-   mgaScreen->frontPitch=gDRIPriv->frontPitch;
-   mgaScreen->frontOffset=gDRIPriv->frontOffset;
-   mgaScreen->backOffset=gDRIPriv->backOffset; 
-   mgaScreen->backPitch = gDRIPriv->backPitch;
-   mgaScreen->depthOffset=gDRIPriv->depthOffset;
-   mgaScreen->depthPitch = gDRIPriv->depthPitch;
-   mgaScreen->textureOffset=gDRIPriv->textureOffset;
-   mgaScreen->textureSize=gDRIPriv->textureSize;
-   mgaScreen->logTextureGranularity = gDRIPriv->logTextureGranularity;
+   fprintf(stderr, "serverInfo->chipset: %d\n", serverInfo->chipset);
+
+   if (serverInfo->chipset != MGA_CARD_TYPE_G200 &&
+       serverInfo->chipset != MGA_CARD_TYPE_G400)
+	   return GL_FALSE;
+   
+   mgaScreen->chipset = serverInfo->chipset;
+   mgaScreen->width = serverInfo->width;
+   mgaScreen->height = serverInfo->height;
+   mgaScreen->mem = serverInfo->mem;
+   mgaScreen->cpp = serverInfo->cpp;
+   mgaScreen->frontPitch = serverInfo->frontPitch;
+   mgaScreen->frontOffset = serverInfo->frontOffset;
+   mgaScreen->backOffset = serverInfo->backOffset; 
+   mgaScreen->backPitch  =  serverInfo->backPitch;
+   mgaScreen->depthOffset = serverInfo->depthOffset;
+   mgaScreen->depthPitch  =  serverInfo->depthPitch;
+   mgaScreen->textureOffset = serverInfo->textureOffset;
+   mgaScreen->textureSize = serverInfo->textureSize;
+   mgaScreen->logTextureGranularity = serverInfo->logTextureGranularity;
+   mgaScreen->mAccess = serverInfo->mAccess;
+
+   
+   mgaScreen->Attrib = MGA_PF_565;
 
 
    mgaScreen->bufs = drmMapBufs(sPriv->fd);
@@ -169,6 +183,8 @@ XMesaVisual XMesaCreateVisual(XMesaDisplay *display,
 			      GLint level)
 {
    XMesaVisual v;
+
+   fprintf(stderr, "XMesaCreateVisual\n");
 
    /* Only RGB visuals are supported on the MGA boards */
    if (!rgb_flag) return 0;
@@ -227,6 +243,9 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
    drm_mga_sarea_t *saPriv=(drm_mga_sarea_t*)(((char*)sPriv->pSAREA)+
 					      sizeof(XF86DRISAREARec));
    GLcontext *shareCtx = 0;
+
+   fprintf(stderr, "XMesaCreateContext\n");
+
 
    c = (XMesaContext)Xmalloc(sizeof(struct xmesa_context));
    if (!c) {
@@ -313,6 +332,9 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
 	 mgaDDRegisterPipelineStages(ctx->PipelineStage,
 				      ctx->PipelineStage,
 				      ctx->NrPipelineStages);
+
+   mgaInitState( mmesa );
+
    return c;
 }
 
@@ -440,9 +462,10 @@ GLboolean XMesaMakeCurrent(XMesaContext c, XMesaBuffer b)
 
       gl_make_current(mgaCtx->glCtx, mgaCtx->glBuffer);
 
-      mgaXMesaWindowMoved( mgaCtx );
       mgaCtx->driDrawable = dPriv;
       mgaCtx->dirty = ~0;
+
+      mgaXMesaWindowMoved( mgaCtx );
 
       if (!mgaCtx->glCtx->Viewport.Width)
 	 gl_Viewport(mgaCtx->glCtx, 0, 0, dPriv->w, dPriv->h);
