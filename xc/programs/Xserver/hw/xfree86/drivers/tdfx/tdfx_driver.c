@@ -1780,6 +1780,7 @@ calcBufferStrideInBytes(int xres, Bool tiled, int cpp)
   } else {
     strideInBytes = xres * cpp;
   }
+  return(strideInBytes);
 } /* calcBufferStrideInBytes */
 
 static int
