@@ -630,8 +630,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #define RADEON_GUI_SCRATCH_REG3             0x15ec
 #define RADEON_GUI_SCRATCH_REG4             0x15f0
 #define RADEON_GUI_SCRATCH_REG5             0x15f4
+/* This name is deprecated on the radeon - kept for the moment - use RBBM */
 #define RADEON_GUI_STAT                     0x1740
-#       define RADEON_GUI_FIFOCNT_MASK      0x0fff
+#       define RADEON_GUI_FIFOCNT_MASK      0x007f
 #       define RADEON_GUI_ACTIVE            (1 << 31)
 
 #define RADEON_HEADER                       0x0f0e /* PCI */
@@ -738,6 +739,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #       define RADEON_PPLL_ATOMIC_UPDATE_R  (1 << 15) /* same as _W */
 #       define RADEON_PPLL_ATOMIC_UPDATE_W  (1 << 15) /* same as _R */
 #define RADEON_PWR_MNGMT_CNTL_STATUS        0x0f60 /* PCI */
+#define RADEON_RBBM_STATUS                  0x1740
+#       define RADEON_RBBM_FIFOCNT_MASK     0x007f
+#       define RADEON_RBBM_ACTIVE           (1 << 31)
 #define RADEON_REG_BASE                     0x0f18 /* PCI */
 #define RADEON_REGPROG_INF                  0x0f09 /* PCI */
 #define RADEON_REVISION_ID                  0x0f08 /* PCI */

@@ -142,11 +142,13 @@ void RADEONEngineFlush(ScrnInfoPtr pScrn)
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
     int           i;
-    
+
+#if 0 /* Radeon doesn't have these registers - Are they elsewhere ? */
     OUTREGP(RADEON_PC_NGUI_CTLSTAT, RADEON_PC_FLUSH_ALL, ~RADEON_PC_FLUSH_ALL);
     for (i = 0; i < RADEON_TIMEOUT; i++) {
 	if (!(INREG(RADEON_PC_NGUI_CTLSTAT) & RADEON_PC_BUSY)) break;
     }
+#endif
 }
 
 /* Reset graphics card to known state. */
@@ -945,6 +947,7 @@ void RADEONEngineInit(ScrnInfoPtr pScrn)
 {
     RADEONInfoPtr info        = RADEONPTR(pScrn);
     unsigned char *RADEONMMIO = info->MMIO;
+    int pitch64;
 
     RADEONTRACE(("EngineInit (%d/%d)\n",
 		 info->CurrentLayout.pixel_code,
@@ -970,8 +973,11 @@ void RADEONEngineInit(ScrnInfoPtr pScrn)
 
     RADEONTRACE(("Pitch for acceleration = %d\n", info->pitch));
 
+    pitch64 = (pScrn->displayWidth * (pScrn->bitsPerPixel / 8) + 0x3f) >> 6;
+
     RADEONWaitForFifo(pScrn, 2);
-    OUTREG(RADEON_DEFAULT_OFFSET, 0);
+    OUTREG(RADEON_DEFAULT_OFFSET, (INREG(RADEON_DEFAULT_OFFSET) & 0xC0000000) |
+                                  (pitch64 << 22));
     OUTREG(RADEON_DEFAULT_PITCH,  info->pitch);
 
     RADEONWaitForFifo(pScrn, 4);
@@ -984,8 +990,6 @@ void RADEONEngineInit(ScrnInfoPtr pScrn)
 
     info->dp_gui_master_cntl =
 	((info->datatype << RADEON_GMC_DST_DATATYPE_SHIFT)
-	 | RADEON_GMC_CLR_CMP_CNTL_DIS
-	 | RADEON_GMC_AUX_CLIP_DIS
 	 | RADEON_GMC_DST_CLIPPING);
     RADEONWaitForFifo(pScrn, 1);
     OUTREG(RADEON_DP_GUI_MASTER_CNTL, (info->dp_gui_master_cntl
@@ -1133,10 +1137,6 @@ static void RADEONMMIOAccelInit(ScrnInfoPtr pScrn, XAAInfoRecPtr a)
    graphics hardware for acceleration. */
 Bool RADEONAccelInit(ScreenPtr pScreen)
 {
-#if 1
-    /* Turn off accel until it works */
-    return FALSE;
-#else
     ScrnInfoPtr   pScrn = xf86Screens[pScreen->myNum];
     RADEONInfoPtr info  = RADEONPTR(pScrn);
     XAAInfoRecPtr a;
@@ -1153,5 +1153,4 @@ Bool RADEONAccelInit(ScreenPtr pScreen)
 
     RADEONEngineInit(pScrn);
     return XAAInit(pScreen, a);
-#endif
 }
