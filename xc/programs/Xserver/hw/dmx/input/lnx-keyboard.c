@@ -139,9 +139,7 @@
 #include "lnx-keyboard.h"
 
 #define GETPRIV       myPrivate *priv                            \
-                      = ((DMXLocalInputInfoPtr)                  \
-                         ((DMXInputInfo *)                       \
-                          (pDev->devicePrivate))->kbd)->private
+                      = ((DMXLocalInputInfoPtr)(pDev->devicePrivate))->private
 
 #define LOG0(f)       dmxLog(dmxDebug,f)
 #define LOG1(f,a)     dmxLog(dmxDebug,f,a)
@@ -544,7 +542,7 @@ static void kbdLinuxCloseConsole(DevicePtr pDev)
     priv->fd = -1;
 }
 
-void kbdLinuxInit(DevicePtr pDev)
+void kbdLinuxInit(DevicePtr pDev, DMXLocalInitInfoPtr info)
 {
     GETPRIV;
 

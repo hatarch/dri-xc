@@ -2,8 +2,8 @@ XCOMM $XFree86$
 
 #include <Server.tmpl>
 
-SRCS = xdmx.c dmx.c xkbd.c
-OBJS = xdmx.o dmx.o xkbd.o
+SRCS = xdmx.c dmx.c xkbd.c xinput.c
+OBJS = xdmx.o dmx.o xkbd.o xinput.o
 INCLUDES  = -I$(EXTINCSRC)
 
 all:: $(OBJS)
@@ -15,3 +15,6 @@ AllTarget(ProgramTargetName(xdmx))
 NormalProgramTarget(xkbd,xkbd.o,NullParameter,$(XLIB),NullParameter)
 AllTarget(ProgramTargetName(xkbd))
 
+XILIBS=$(XILIB) $(XLIB)
+NormalProgramTarget(xinput,xinput.o,NullParameter,$(XILIBS),NullParameter)
+AllTarget(ProgramTargetName(xinput))

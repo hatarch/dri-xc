@@ -76,9 +76,7 @@
 #include "lnx-ms.h"
 
 #define GETPRIV       myPrivate *priv                            \
-                      = ((DMXLocalInputInfoPtr)                  \
-                         ((DMXInputInfo *)                       \
-                          (pDev->devicePrivate))->mou)->private
+                      = ((DMXLocalInputInfoPtr)(pDev->devicePrivate))->private
 
 #define LOG0(f)       dmxLog(dmxDebug,f)
 #define LOG1(f,a)     dmxLog(dmxDebug,f,a)
@@ -182,7 +180,7 @@ void msLinuxRead(pointer p, ENQUEUEPROC enqueue, MOTIONPROC motion)
 	    dx = (char)(((b[0] & 0x03) << 6) | (b[1] & 0x3f));
 	    dy = (char)(((b[0] & 0x0c) << 4) | (b[2] & 0x3f));
 
-            motion(-dx, -dy, 1);
+            motion(priv->pMouse, -dx, -dy, 1);
             msLinuxButton(priv, enqueue, &xE,
                           (((b[0] & 0x10) ? button3 : 0)
                            | ((b[0] & 0x20) ? button1 : 0)));
@@ -192,7 +190,7 @@ void msLinuxRead(pointer p, ENQUEUEPROC enqueue, MOTIONPROC motion)
     }
 }
 
-void msLinuxInit(DevicePtr pDev)
+void msLinuxInit(DevicePtr pDev, DMXLocalInitInfoPtr info)
 {
     GETPRIV;
     char   *names[] = { "/dev/serialmouse", "/dev/mouse", NULL };
@@ -222,7 +220,7 @@ int msLinuxOn(DevicePtr pDev)
     GETPRIV;
     struct termios nTty;
 
-    if (priv->fd < 0) msLinuxInit(pDev);
+    if (priv->fd < 0) msLinuxInit(pDev, NULL);
     
     nTty             = priv->tty;
     nTty.c_iflag    &= ~(IGNBRK | BRKINT | PARMRK | ISTRIP | INLCR

@@ -49,14 +49,36 @@ typedef enum {
     DMX_ACTIVESIGIO
 } dmxSigioState;
 
+#define DMX_XI_UNKNOWN "UNKNOWN"
+typedef enum {
+    dmxXIUnknown = -1,
+    dmxXIKeyboard = 0,
+    dmxXIMouse,
+    dmxXITablet,
+    dmxXITouchscreen,
+    dmxXITouchpad,
+    dmxXIBarcode,
+    dmxXIButtonbox,
+    dmxXIKnobBox,
+    dmxXIOneKnob,
+    dmxXINineKnob,
+    dmxXITrackball,
+    dmxXIQuadrature,
+    dmxXIIdModule,
+    dmxXISpaceball,
+    dmxXIDataglove,
+    dmxXIEyetracker,
+    dmxXICursorkeys,
+    dmxXIFootmouse
+} dmxXIType;
+
 /* Typedef DMXInputInfo in dmx.h */
 struct _DMXInputInfo {
-    const char              *name; /* Name from command line or config file */
-    int                     index; /* Index into dmxScreens global          */
-
+    const char              *name; /* Name from command line or config file  */
+    int                     index; /* Index into dmxScreens global           */
+    Bool                    core;  /* Initialize as core device              */
 
     ProcessInputEventsProc  processInputEvents;
-    DeviceIntPtr            pKeyboard, pPointer;
 
                                 /* Local input information */
     dmxSigioState           sigioState;
@@ -65,17 +87,20 @@ struct _DMXInputInfo {
     Bool                    sigioAdded[DMX_MAX_SIGIO_FDS];
     int                     vt_switch_pending;
     int                     vt_switched;
-    DMXLocalInputInfoPtr    kbd, mou, gen;
+
+    int                     numDevs;
+    DMXLocalInputInfoPtr    *devs;
 };
 
 /* Global variables available to all Xserver/hw/dmx routines. */
-extern int              dmxNumInputs;
-extern DMXInputInfo    *dmxInputs;
+extern int                  dmxNumInputs;
+extern DMXInputInfo         *dmxInputs;
 
 /* These functions are defined in input/dmxinputinit.c, but are declared
  * here so that hw/dmx does not have to include any files from
  * hw/dmx/input. */
 extern void dmxInputInit(DMXInputInfo *dmxInput);
 extern void dmxInputFree(DMXInputInfo *dmxInput);
+extern void dmxInputLogDevices(void);
 
 #endif /* DMXINPUT_H */

@@ -9,14 +9,17 @@ RAWOBJS = lnx-keyboard.o lnx-ms.o lnx-ps2.o usb-keyboard.o usb-mouse.o
 DRVSRCS = dmxdummy.c dmxbackend.c dmxconsole.c dmxcommon.c
 DRVOBJS = dmxdummy.o dmxbackend.o dmxconsole.o dmxcommon.o
 
-DMXSRCS = dmxinputinit.c dmxarg.c dmxsigio.c dmxevents.c dmxxtest.c
-DMXOBJS = dmxinputinit.o dmxarg.o dmxsigio.o dmxevents.o dmxxtest.o
+DMXSRCS = dmxinputinit.c dmxarg.c dmxsigio.c dmxevents.c dmxxtest.c dmxxinput.c
+DMXOBJS = dmxinputinit.o dmxarg.o dmxsigio.o dmxevents.o dmxxtest.o dmxxinput.o
 
-SRCS = $(RAWSRCS) $(DRVSRCS) $(DMXSRCS)
-OBJS = $(RAWOBJS) $(DRVOBJS) $(DMXOBJS)
+LIBSRCS = ChkNotMaskEv.c
+LIBOBJS = ChkNotMaskEv.o
+
+SRCS = $(RAWSRCS) $(DRVSRCS) $(DMXSRCS) $(LIBSRCS)
+OBJS = $(RAWOBJS) $(DRVOBJS) $(DMXOBJS) $(LIBOBJS)
 
 INCLUDES = -I. -I.. -I$(XBUILDINCDIR) -I$(FONTINCSRC) -I../../../mi \
-	-I../../../include -I$(EXTINCSRC) -I$(SERVERSRC)/Xext
+	-I../../../include -I$(EXTINCSRC) -I$(SERVERSRC)/Xext -I$(SERVERSRC)/Xi
 
 DEFINES = $(OS_DEFINES) $(EXT_DEFINES)
 

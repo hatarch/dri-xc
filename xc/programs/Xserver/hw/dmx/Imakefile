@@ -23,7 +23,6 @@ SRCS =	dmxinit.c \
 	dmxprop.c \
 	dmxstat.c \
 	dmxsync.c \
-	stubs.c \
 	miinitext.c
 
 OBJS =	dmxinit.o \
@@ -44,7 +43,6 @@ OBJS =	dmxinit.o \
 	dmxprop.o \
 	dmxstat.o \
 	dmxsync.o \
-	stubs.o \
 	miinitext.o
 
 
@@ -60,7 +58,6 @@ all:: $(OBJS)
 MakeSubdirs($(SUBDIRS))
 DependSubdirs($(SUBDIRS))
 
-LinkSourceFile(stubs.c,$(SERVERSRC)/Xi)
 /* SpecialCObjectRule(Init,$(ICONFIGFILES),$(_NOOP_)) */
 
 EXTENSIONS_NOT_SUPPORTED = \

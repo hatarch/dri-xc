@@ -58,10 +58,13 @@ extern void dmxLogOutputCont(DMXScreenInfo *dmxScreen, const char *format,
 extern void dmxLogOutputWarning(DMXScreenInfo *dmxScreen, const char *format,
                                 ...);
 extern void dmxLogInput(DMXInputInfo *dmxInput, const char *format, ...);
-extern void dmxLogInputCont(DMXScreenInfo *dmxScreen, const char *format, ...);
+extern void dmxLogInputCont(DMXInputInfo *dmxInput, const char *format, ...);
 extern void dmxLogArgs(dmxLogLevel logLevel, int argc, char **argv);
 extern void dmxLogVisual(DMXScreenInfo *dmxScreen, XVisualInfo *vi,
                          int defaultVisual);
+#ifndef XINPUT
+extern const char *dmxXInputEventName(int type);
+#endif
 #endif
 
 #endif

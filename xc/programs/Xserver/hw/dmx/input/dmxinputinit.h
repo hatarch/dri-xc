@@ -48,11 +48,49 @@ typedef enum {
     DMX_FUNCTION_FINE
 } DMXFunctionType;
 
+typedef enum {
+    DMX_LOCAL_HIGHLEVEL,
+    DMX_LOCAL_KEYBOARD,
+    DMX_LOCAL_MOUSE,
+    DMX_LOCAL_OTHER
+} DMXLocalInputType;
+
+typedef struct _DMXLocalInitInfo {
+    int                  keyboard; /* => keySyms, modMap, kbdFeedbackClass */
+    
+    int                  keyClass;
+    KeySymsRec           keySyms;
+    CARD8                modMap[MAP_LENGTH];
+#ifdef XKEYBOARD
+    XkbComponentNamesRec names;
+#endif
+
+    int                  buttonClass;
+    int                  numButtons;
+    unsigned char        map[64];
+
+    int                  valuatorClass;
+    int                  numAxes;
+    int                  mode;
+    int                  minval, maxval, res, minres, maxres;
+
+    int                  focusClass;
+    int                  proximityClass;
+    int                  kbdFeedbackClass;
+    int                  ptrFeedbackClass;
+    int                  ledFeedbackClass;
+    int                  belFeedbackClass;
+    int                  intFeedbackClass;
+    
+    int                  strFeedbackClass;
+    int                  maxSymbols;
+    int                  maxSymbolsSupported;
+    KeySym               *symbols;
+} DMXLocalInitInfo, *DMXLocalInitInfoPtr;
+
+
                                 /* Generic -- high-level */
-typedef pointer (*dmxCreateGenPrivateProcPtr)(DMXInputInfo *);
-typedef void    (*dmxDestroyGenPrivateProcPtr)(pointer);
 typedef void    (*dmxInitializeProcPtr)(pointer);
-typedef void    (*dmxEnableDeviceProcPtr)(pointer);
 typedef void    (*dmxCollectEventsProcPtr)(pointer);
 typedef void    (*dmxProcessInputProcPtr)(pointer);
 typedef int     (*dmxFunctionsProcPtr)(pointer, DMXFunctionType);
@@ -62,7 +100,7 @@ typedef void    (*dmxUpdatePositionProcPtr)(pointer, int x, int y);
 typedef pointer (*dmxCreatePrivateProcPtr)(DeviceIntPtr);
 typedef void    (*dmxDestroyPrivateProcPtr)(pointer);
                 
-typedef void    (*dmxInitProcPtr)(DevicePtr);
+typedef void    (*dmxInitProcPtr)(DevicePtr, DMXLocalInitInfoPtr);
 typedef int     (*dmxOnProcPtr)(DevicePtr);
 typedef void    (*dmxOffProcPtr)(DevicePtr);
                 
@@ -73,7 +111,7 @@ typedef int     (*dmxVTSwitchProcPtr)(pointer, int vt,
                                       dmxVTSwitchReturnProcPtr, pointer);
                 
 typedef void    (*dmxEnqueueProcPtr)(xEvent *);
-typedef void    (*dmxMotionProcPtr)(int x, int y, int relative);
+typedef void    (*dmxMotionProcPtr)(DeviceIntPtr, int x, int y, int relative);
 typedef int     (*dmxCheckSpecialProcPtr)(pointer,
                                           xEvent *, KeySym, unsigned short);
 typedef void    (*dmxKBReadProcPtr)(pointer,
@@ -92,16 +130,28 @@ typedef void    (*dmxMCtrlProcPtr)(DevicePtr, PtrCtrl *ctrl);
 typedef void    (*dmxKBBellProcPtr)(DevicePtr, int percent,
                                     int volume, int pitch, int duration);
 
-typedef enum {
-    DMX_LOCAL_HIGHLEVEL,
-    DMX_LOCAL_KEYBOARD,
-    DMX_LOCAL_MOUSE,
-    DMX_LOCAL_OTHER
-} DMXLocalInputType;
+#ifdef XKEYBOARD
+typedef int     (*dmxComponentNamesProcPtr)(DevicePtr, XkbComponentNamesRec *names);
+#endif
+typedef int     (*dmxKeyClassProcPtr)(DevicePtr, KeySymsPtr, CARD8 *);
+typedef int     (*dmxButtonClassProcPtr)(DevicePtr, unsigned char *, int *);
+typedef int     (*dmxValuatorClassProcPtr)(DevicePtr, int *numAxes, int *mode);
+typedef int     (*dmxAxisProcPtr)(DevicePtr, int axis, int *minval, int *maxval,
+                                  int *res, int *minres, int *maxres);
+typedef int     (*dmxFocusClassProcPtr)(DevicePtr);
+typedef int     (*dmxProximityClassProcPtr)(DevicePtr);
+typedef int     (*dmxKbdFeedbackClassProcPtr)(DevicePtr);
+typedef int     (*dmxPtrFeedbackClassProcPtr)(DevicePtr);
+typedef int     (*dmxLedFeedbackClassProcPtr)(DevicePtr);
+typedef int     (*dmxBelFeedbackClassProcPtr)(DevicePtr);
+typedef int     (*dmxIntFeedbackClassProcPtr)(DevicePtr);
+typedef int     (*dmxStrFeedbackClassProcPtr)(DevicePtr, int *maxSymbols,
+                                              int *maxSymbolsSupported, KeySym *symbols);
 
 typedef struct _DMXLocalInputInfo {
     const char               *name;
     DMXLocalInputType        type;
+    int                      binding;
     
                                 /* Low-level (e.g., keyboard/mouse drivers) */
     dmxCreatePrivateProcPtr  create_private;
@@ -113,7 +163,7 @@ typedef struct _DMXLocalInputInfo {
     dmxVTPreSwitchProcPtr    vt_pre_switch;
     dmxVTPostSwitchProcPtr   vt_post_switch;
     dmxVTSwitchProcPtr       vt_switch;
-    
+
     dmxMReadProcPtr          mRead;
     dmxGetmmapProcPtr        mGetmap;
     dmxMCtrlProcPtr          mCtrl;
@@ -124,19 +174,26 @@ typedef struct _DMXLocalInputInfo {
     dmxKBBellProcPtr         kBell;
     
                                 /* High-level (e.g., X server proxy) */
-    dmxCreateGenPrivateProcPtr  create_gen_private;
-    dmxDestroyGenPrivateProcPtr destroy_gen_private;
-    dmxInitializeProcPtr     initialize;
-    dmxEnableDeviceProcPtr   enable_device;
     dmxCollectEventsProcPtr  collect_events;
     dmxProcessInputProcPtr   process_input;
     dmxFunctionsProcPtr      functions;
 
     pointer                  private;
+    int                      core;
     KeybdCtrl                kctrl;
     PtrCtrl                  mctrl;
+
+    DeviceIntPtr             pDevice;
+    DMXInputInfo             *dmxInput;
 } DMXLocalInputInfoRec;
 
-extern void dmxLocalInitInput(DMXInputInfo *dmxInput);
+extern void                 dmxLocalInitInput(DMXInputInfo *dmxInput);
+extern DMXLocalInputInfoPtr dmxInputCopyLocal(DMXInputInfo *dmxInput,
+                                              DMXLocalInputInfoPtr s);
+
+extern void dmxChangePointerControl(DeviceIntPtr pDevice, PtrCtrl *ctrl);
+extern void dmxKeyboardKbdCtrlProc(DeviceIntPtr pDevice, KeybdCtrl *ctrl);
+extern void dmxKeyboardBellProc(int percent, DeviceIntPtr pDevice,
+                                pointer ctrl, int unknown);
 
 #endif

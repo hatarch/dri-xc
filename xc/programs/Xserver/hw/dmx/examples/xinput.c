@@ -1,0 +1,139 @@
+/* $XFree86$ */
+/*
+ * Copyright 2001,2002 Red Hat Inc., Durham, North Carolina.
+ *
+ * All Rights Reserved.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining
+ * a copy of this software and associated documentation files (the
+ * "Software"), to deal in the Software without restriction, including
+ * without limitation on the rights to use, copy, modify, merge,
+ * publish, distribute, sublicense, and/or sell copies of the Software,
+ * and to permit persons to whom the Software is furnished to do so,
+ * subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice (including the
+ * next paragraph) shall be included in all copies or substantial
+ * portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+ * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+ * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NON-INFRINGEMENT.  IN NO EVENT SHALL RED HAT AND/OR THEIR SUPPLIERS
+ * BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+ * ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+ * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+/*
+ * Authors:
+ *   Rickard E. (Rik) Faith <faith@redhat.com>
+ *
+ */
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <X11/Xlib.h>
+#include <XInput.h>
+
+int main(int argc, char **argv)
+{
+    Display              *display = NULL;
+    int                  device   = -100;
+    int                  count;
+    int                  i, j;
+    XDeviceInfo          *devInfo;
+    XExtensionVersion    *ext;
+
+    if (argc == 2 || argc == 3) {
+        if (!(display = XOpenDisplay(argv[1]))) {
+            printf("Cannot open display %s\n", argv[1]);
+            return -1;
+        }
+        if (argc == 3) device = strtol(argv[2], NULL, 0);
+    } else {
+        printf("Usage: %s display [device]\n", argv[0]);
+        return -1;
+    }
+
+    if (!display && !(display = XOpenDisplay(NULL))) {
+        printf("Cannot open default display\n");
+        return -1;
+    }
+
+    ext = XGetExtensionVersion(display, INAME);
+    if (!ext || ext == (XExtensionVersion *)NoSuchExtension) {
+        printf("No XInputExtension\n");
+        return -1;
+    }
+    printf("%s version %d.%d\n",
+           INAME, ext->major_version, ext->minor_version);
+
+    if (!(devInfo = XListInputDevices(display, &count)) || !count) {
+        printf("Cannot list devices\n");
+        return -1;
+    }
+
+    for (i = 0; i < count; i++) {
+        XAnyClassPtr any;
+        const char   *kind = "Unknown";
+        
+        switch (devInfo[i].use) {
+        case IsXPointer:         kind = "XPointer";         break;
+        case IsXKeyboard:        kind = "XKeyboard";        break;
+        case IsXExtensionDevice: kind = "XExtensionDevice"; break;
+        }
+        printf("%2lu %-20.20s %-16.16s",
+               devInfo[i].id, devInfo[i].name ? devInfo[i].name : "", kind);
+
+        for (j = 0, any = devInfo[i].inputclassinfo;
+             j < devInfo[i].num_classes;
+             any = (XAnyClassPtr)((char *)any + any->length), j++) {
+            const char   *class = "unk";
+            switch (any->class) {
+            case KeyClass:       class = "key"; break;
+            case ButtonClass:    class = "btn"; break;
+            case ValuatorClass:  class = "val"; break;
+            case FeedbackClass:  class = "fdb"; break;
+            case ProximityClass: class = "prx"; break;
+            case FocusClass:     class = "foc"; break;
+            case OtherClass:     class = "oth"; break;
+            }
+            printf(" %s", class);
+        }
+        printf("\n");
+    }
+
+    if (device >= 0) {
+        XDevice *dev;
+
+        dev = XOpenDevice(display, devInfo[device].id);
+        printf("0x%08lx %d %d %d\n",
+               dev->device_id, dev->num_classes,
+               dev->classes->input_class,
+               dev->classes->event_type_base);
+        XChangePointerDevice(display, dev, 0, 1);
+    } else if (device > -100){
+        XDevice     *dev;
+        XEventClass event_list;
+        int         event_type;
+
+        device = -device;
+        dev = XOpenDevice(display, devInfo[device].id);
+        DeviceMotionNotify(dev, event_type, event_list);
+        XSelectExtensionEvent(display, DefaultRootWindow(display),
+                              &event_list, 1);
+        printf("Waiting for events of type %d (%lu) on 0x%08lx\n",
+               event_type, event_list,DefaultRootWindow(display));
+        for (;;) {
+            XEvent event;
+            XNextEvent(display, &event);
+            if (event.type == event_type) printf("Got it\n");
+            else                          printf("type %d\n", event.type);
+        }
+    }
+
+    XCloseDisplay(display);
+    return 0;
+}

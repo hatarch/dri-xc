@@ -35,6 +35,10 @@
 #include "dmx.h"
 #include "dmxlog.h"
 #include "dmxinput.h"
+#ifdef XINPUT
+#include "XI.h"
+#include "XIproto.h"
+#endif
 
 /* This isn't declared in any header files.  It should probably be in
  * Xserver/include/os.h  */
@@ -110,7 +114,7 @@ static void dmxHeader(dmxLogLevel logLevel, DMXInputInfo *dmxInput,
                dmxScreen->index, dmxScreen->name);
     } else if (dmxInput) {
         const char *pt = strchr(dmxInput->name, ',');
-        int len = pt ? pt-dmxInput->name : strlen(dmxInput->name);
+        int        len = pt ? pt-dmxInput->name : strlen(dmxInput->name);
 
         ErrorF("(%s) dmx[i%d/%*.*s]: ", type,
                dmxInput->index, len, len, dmxInput->name);
@@ -186,7 +190,7 @@ void dmxLogInput(DMXInputInfo *dmxInput, const char *format, ...)
     va_end(args);
 }
 
-void dmxLogInputCont(DMXScreenInfo *dmxScreen, const char *format, ...)
+void dmxLogInputCont(DMXInputInfo *dmxInput, const char *format, ...)
 {
     va_list args;
 
@@ -231,6 +235,55 @@ void dmxLogVisual(DMXScreenInfo *dmxScreen, XVisualInfo *vi, int defaultVisual)
                defaultVisual ? " *" : "");
     }
 }
+
+#ifdef XINPUT
+const char *dmxXInputEventName(int type)
+{
+    switch (type) {
+    case XI_DeviceValuator:          return "XI_DeviceValuator";
+    case XI_DeviceKeyPress:          return "XI_DeviceKeyPress";
+    case XI_DeviceKeyRelease:        return "XI_DeviceKeyRelease";
+    case XI_DeviceButtonPress:       return "XI_DeviceButtonPress";
+    case XI_DeviceButtonRelease:     return "XI_DeviceButtonRelease";
+    case XI_DeviceMotionNotify:      return "XI_DeviceMotionNotify";
+    case XI_DeviceFocusIn:           return "XI_DeviceFocusIn";
+    case XI_DeviceFocusOut:          return "XI_DeviceFocusOut";
+    case XI_ProximityIn:             return "XI_ProximityIn";
+    case XI_ProximityOut:            return "XI_ProximityOut";
+    case XI_DeviceStateNotify:       return "XI_DeviceStateNotify";
+    case XI_DeviceMappingNotify:     return "XI_DeviceMappingNotify";
+    case XI_ChangeDeviceNotify:      return "XI_ChangeDeviceNotify";
+    case XI_DeviceKeystateNotify:    return "XI_DeviceKeystateNotify";
+    case XI_DeviceButtonstateNotify: return "XI_DeviceButtonstateNotify";
+    default:                         return "unknown";
+    }
+}
+
+static struct {
+    const char *name;
+    dmxXIType  type;
+} dmxXInputTypeList[] = {
+    { XI_KEYBOARD,    dmxXIKeyboard },
+    { XI_MOUSE,       dmxXIMouse },
+    { XI_TABLET,      dmxXITablet },
+    { XI_TOUCHSCREEN, dmxXITouchscreen },
+    { XI_TOUCHPAD,    dmxXITouchpad },
+    { XI_BARCODE,     dmxXIBarcode },
+    { XI_BUTTONBOX,   dmxXIButtonbox },
+    { XI_KNOB_BOX,    dmxXIKnobBox },
+    { XI_ONE_KNOB,    dmxXIOneKnob },
+    { XI_NINE_KNOB,   dmxXINineKnob },
+    { XI_TRACKBALL,   dmxXITrackball },
+    { XI_QUADRATURE,  dmxXIQuadrature },
+    { XI_ID_MODULE,   dmxXIIdModule },
+    { XI_SPACEBALL,   dmxXISpaceball },
+    { XI_DATAGLOVE,   dmxXIDataglove },
+    { XI_EYETRACKER,  dmxXIEyetracker },
+    { XI_CURSORKEYS,  dmxXICursorkeys },
+    { XI_FOOTMOUSE,   dmxXIFootmouse },
+    { DMX_XI_UNKNOWN, dmxXIUnknown }
+};
+#endif
 #endif
 
 const char *dmxEventName(int type)
@@ -272,3 +325,4 @@ const char *dmxEventName(int type)
     default:               return "<unknown>";
     }
 }
+

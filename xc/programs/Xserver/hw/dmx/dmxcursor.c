@@ -337,9 +337,9 @@ static void *dmxPrintOverlap(DMXScreenInfo *dmxScreen, void *closure)
     DMXScreenInfo *a = closure;
     if (dmxScreen != a) {
         if (dmxScreen->cursorNotShared)
-            dmxLogInputCont(a, " [%d/%s]", dmxScreen->index, dmxScreen->name);
+            dmxLogOutputCont(a, " [%d/%s]", dmxScreen->index, dmxScreen->name);
         else
-            dmxLogInputCont(a, " %d/%s", dmxScreen->index, dmxScreen->name);
+            dmxLogOutputCont(a, " %d/%s", dmxScreen->index, dmxScreen->name);
     }
     return NULL;
 }

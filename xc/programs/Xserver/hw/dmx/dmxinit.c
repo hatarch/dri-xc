@@ -145,9 +145,9 @@ static void dmxPrintScreenInfo(DMXScreenInfo *dmxScreen)
 	}
         dmxLogOutput(dmxScreen, "Vendor release:  %d (XFree86 version: %d.%d",
                      v, major, minor);
-        if (patch > 0)    dmxLogInputCont(dmxScreen, ".%d", patch);
-        if (subpatch > 0) dmxLogInputCont(dmxScreen, ".%d", subpatch);
-        dmxLogInputCont(dmxScreen, ")\n");
+        if (patch > 0)    dmxLogOutputCont(dmxScreen, ".%d", patch);
+        if (subpatch > 0) dmxLogOutputCont(dmxScreen, ".%d", subpatch);
+        dmxLogOutputCont(dmxScreen, ")\n");
     }
 
     
@@ -489,6 +489,9 @@ int ddxProcessArgument(int argc, char *argv[], int i)
         return 2;
     } else if (!strcmp(argv[i], "-inputfrom")) {
 	if (++i < argc) dmxConfigStoreInput(argv[i]);
+        return 2;
+    } else if (!strcmp(argv[i], "-xinput")) {
+        if (++i < argc) dmxConfigStoreXInput(argv[i]);
         return 2;
     } else if (!strcmp(argv[i], "-noshadowfb")) {
         dmxLog(dmxWarning,

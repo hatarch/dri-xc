@@ -38,7 +38,7 @@
 extern pointer kbdUSBCreatePrivate(DeviceIntPtr pKeyboard);
 extern void    kbdUSBDestroyPrivate(pointer private);
 
-extern void    kbdUSBInit(DevicePtr pDev);
+extern void    kbdUSBInit(DevicePtr pDev, DMXLocalInitInfoPtr info);
 extern int     kbdUSBOn(DevicePtr pDev);
 extern void    kbdUSBOff(DevicePtr pDev);
 

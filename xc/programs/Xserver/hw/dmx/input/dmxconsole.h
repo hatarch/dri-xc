@@ -35,9 +35,10 @@
 #ifndef _DMXCONSOLE_H_
 #define _DMXCONSOLE_H_
 
-extern pointer dmxConsoleCreatePrivate(DMXInputInfo *dmxInput);
+extern pointer dmxConsoleCreatePrivate(DeviceIntPtr pDevice);
 extern void    dmxConsoleDestroyPrivate(pointer private);
-extern void    dmxConsoleInitialize(pointer private);
+extern void    dmxConsoleMInit(DevicePtr pDev, DMXLocalInitInfoPtr info);
+extern void    dmxConsoleKInit(DevicePtr pDev, DMXLocalInitInfoPtr info);
 extern void    dmxConsoleCollectEvents(pointer private);
 extern int     dmxConsoleFunctions(pointer private, DMXFunctionType function);
 extern void    dmxConsoleUpdatePosition(pointer private, int x, int y);

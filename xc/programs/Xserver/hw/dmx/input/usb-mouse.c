@@ -38,6 +38,7 @@
 #include <linux/input.h>
 #include <X11/Xmu/SysUtil.h>
 
+#define USB_MOUSE_DEBUG 1
 
 /*****************************************************************************/
 /* Define some macros to make it easier to move this file to another
@@ -47,9 +48,7 @@
 #include "usb-mouse.h"
 
 #define GETPRIV       myPrivate *priv                            \
-                      = ((DMXLocalInputInfoPtr)                  \
-                         ((DMXInputInfo *)                       \
-                          (pDev->devicePrivate))->mou)->private
+                      = ((DMXLocalInputInfoPtr)(pDev->devicePrivate))->private
 
 #define LOG0(f)       dmxLog(dmxDebug,f)
 #define LOG1(f,a)     dmxLog(dmxDebug,f,a)
@@ -97,8 +96,10 @@ void mouUSBRead(pointer p, ENQUEUEPROC enqueue, MOTIONPROC motion)
     } while (0)
 
     while (read(priv->fd, &raw, sizeof(raw)) > 0) {
-        dmxLog(dmxDebug, "MOU: type = %d, code = 0x%02x, value = %d\n",
-               raw.type, raw.code, raw.value);
+#if USB_MOUSE_DEBUG > 1
+        LOG3("MOU: type = %d, code = 0x%02x, value = %d\n",
+             raw.type, raw.code, raw.value);
+#endif
         switch (raw.type) {
         case EV_KEY:
                                 /* raw.value = 1 for first, 2 for repeat */
@@ -114,8 +115,8 @@ void mouUSBRead(pointer p, ENQUEUEPROC enqueue, MOTIONPROC motion)
             break;
         case EV_REL:
             switch (raw.code) {
-            case REL_X:     motion(-raw.value, 0, 1); break;
-            case REL_Y:     motion(0, -raw.value, 1); break;
+            case REL_X:     motion(priv->pMouse, -raw.value, 0, 1); break;
+            case REL_Y:     motion(priv->pMouse, 0, -raw.value, 1); break;
             case REL_WHEEL:
                 if (raw.value > 0) {
                     PRESS(4);
@@ -130,7 +131,7 @@ void mouUSBRead(pointer p, ENQUEUEPROC enqueue, MOTIONPROC motion)
     }
 }
 
-void mouUSBInit(DevicePtr pDev)
+void mouUSBInit(DevicePtr pDev, DMXLocalInitInfoPtr info)
 {
     GETPRIV;
     char          name[64];
@@ -147,11 +148,13 @@ void mouUSBInit(DevicePtr pDev)
         XmuSnprintf(name, sizeof(name), "/dev/input/event%d", i);
         if ((priv->fd = open(name, O_RDWR | O_NONBLOCK, 0)) >= 0) {
             ioctl(priv->fd, EVIOCGVERSION, &version);
-            dmxLog(dmxInfo, "evdev version %d.%d.%d\n",
-                   version >> 16, (version >> 8) & 0xff, version & 0xff);
             ioctl(priv->fd, EVIOCGNAME(sizeof(buf)), buf);
-            dmxLog(dmxInfo, "%s: %s\n", name, buf);
             ioctl(priv->fd, EVIOCGBIT(0, sizeof(mask)), mask);
+#if USB_MOUSE_DEBUG
+            LOG3("evdev version %d.%d.%d\n",
+                 version >> 16, (version >> 8) & 0xff, version & 0xff);
+            LOG2("%s: %s\n", name, buf);
+#endif
             for (j = 0; j < EV_MAX; j++) {
                 if (test_bit(j)) {
                     const char *type = "unknown";
@@ -165,8 +168,9 @@ void mouUSBInit(DevicePtr pDev)
                     case EV_REP: type = "repeat";       break;
                     case EV_FF:  type = "feedback";     break;
                     }
-                    dmxLog(dmxInfo, "%s: Feature 0x%02x = %s\n",
-                           name, j, type);
+#if USB_MOUSE_DEBUG
+                    LOG3("%s: Feature 0x%02x = %s\n", name, j, type);
+#endif
                 }
             }
             if (test_bit(EV_REL) && test_bit(EV_KEY)) break;
@@ -177,13 +181,27 @@ void mouUSBInit(DevicePtr pDev)
     if (priv->fd < 0)
         FATAL1("mouUSBInit: Cannot open mouse port (%s)\n",
                strerror(errno));
+
+    if (info) {
+        info->buttonClass      = 1;
+        mouUSBGetMap(pDev, info->map, &info->numButtons);
+        info->valuatorClass    = 1;
+        info->numAxes          = 2;
+        info->mode             = 0; /* Relative */
+        info->minval           = 0;
+        info->maxval           = 0;
+        info->res              = 1;
+        info->minres           = 0;
+        info->maxres           = 1;
+        info->ptrFeedbackClass = 1;
+    }
 }
 
 int mouUSBOn(DevicePtr pDev)
 {
     GETPRIV;
 
-    if (priv->fd < 0) mouUSBInit(pDev);
+    if (priv->fd < 0) mouUSBInit(pDev, NULL);
     return priv->fd;
 }
 

@@ -41,6 +41,9 @@
  *
  */
 
+int _dmx_xtest_c_placeholder;   /* So compiler doesn't complain about an
+                                 * empty source file. */
+
 #ifdef XTESTEXT1
 #include "dmxinputinit.h"
 #include "mipointer.h"

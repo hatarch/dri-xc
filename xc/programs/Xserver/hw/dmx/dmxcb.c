@@ -35,6 +35,7 @@
 
 #include "dmxcb.h"
 #include "dmx.h"
+#include "dmxinput.h"
 #include "dmxlog.h"
 #include "globals.h"
 
@@ -136,4 +137,6 @@ void dmxConnectionBlockCallback(void)
         }
         offset = voffset + depth->nVisuals * sizeof(xVisualType);
     }
+
+    dmxInputLogDevices();
 }

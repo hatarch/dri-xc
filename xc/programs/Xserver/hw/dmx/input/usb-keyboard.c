@@ -74,6 +74,7 @@
 #include <X11/Xmu/SysUtil.h>
 
 #define NUM_STATE_ENTRIES (256/32)
+#define USB_KEYBOARD_DEBUG 1
 
 /*****************************************************************************/
 /* Define some macros to make it easier to move this file to another
@@ -83,9 +84,7 @@
 #include "usb-keyboard.h"
 
 #define GETPRIV       myPrivate *priv                            \
-                      = ((DMXLocalInputInfoPtr)                  \
-                         ((DMXInputInfo *)                       \
-                          (pDev->devicePrivate))->kbd)->private
+                      = ((DMXLocalInputInfoPtr)(pDev->devicePrivate))->private
 
 #define LOG0(f)       dmxLog(dmxDebug,f)
 #define LOG1(f,a)     dmxLog(dmxDebug,f,a)
@@ -295,7 +294,7 @@ Bool kbdUSBLegalModifier(unsigned int key, DevicePtr pDev)
     return TRUE;
 }
 
-void kbdUSBInit(DevicePtr pDev)
+void kbdUSBInit(DevicePtr pDev, DMXLocalInitInfoPtr info)
 {
     GETPRIV;
     char          name[64];
@@ -312,11 +311,13 @@ void kbdUSBInit(DevicePtr pDev)
         XmuSnprintf(name, sizeof(name), "/dev/input/event%d", i);
         if ((priv->fd = open(name, O_RDWR | O_NONBLOCK, 0)) >= 0) {
             ioctl(priv->fd, EVIOCGVERSION, &version);
-            dmxLog(dmxInfo, "evdev version %d.%d.%d\n",
-                   version >> 16, (version >> 8) & 0xff, version & 0xff);
             ioctl(priv->fd, EVIOCGNAME(sizeof(buf)), buf);
-            dmxLog(dmxInfo, "%s: %s\n", name, buf);
             ioctl(priv->fd, EVIOCGBIT(0, sizeof(mask)), mask);
+#if USB_KEYBOARD_DEBUG
+            LOG3("evdev version %d.%d.%d\n",
+                 version >> 16, (version >> 8) & 0xff, version & 0xff);
+            LOG2("%s: %s\n", name, buf);
+#endif
             for (j = 0; j < EV_MAX; j++) {
                 if (test_bit(j)) {
                     const char *type = "unknown";
@@ -330,8 +331,9 @@ void kbdUSBInit(DevicePtr pDev)
                     case EV_REP: type = "repeat";       break;
                     case EV_FF:  type = "feedback";     break;
                     }
-                    dmxLog(dmxInfo, "%s: Feature 0x%02x = %s\n",
-                           name, j, type);
+#if USB_KEYBOARD_DEBUG
+                    LOG3("%s: Feature 0x%02x = %s\n", name, j, type);
+#endif
                 }
             }
             if (test_bit(EV_KEY) && test_bit(EV_LED)) break;
@@ -342,6 +344,14 @@ void kbdUSBInit(DevicePtr pDev)
     if (priv->fd < 0)
         FATAL1("kbdUSBInit: Cannot open mouse port (%s)\n",
                strerror(errno));
+
+    if (info) {
+        info->keyboard         = 1;
+        info->keyClass         = 1;
+        kbdUSBGetMap(pDev, &info->keySyms, info->modMap);
+        info->focusClass       = 1;
+        info->kbdFeedbackClass = 1;
+    }
 }
 
 static void kbdUSBConvert(myPrivate *priv,
@@ -365,13 +375,9 @@ static void kbdUSBConvert(myPrivate *priv,
 
     /* Handle repeats */
 
-    dmxLog(dmxDebug, "code = %d, min = %d, max = %d\n",
-           keyCode, pKeySyms->minKeyCode, pKeySyms->maxKeyCode);
     if (keyCode >= pKeySyms->minKeyCode && keyCode <= pKeySyms->maxKeyCode) {
         keySym = pKeySyms->map[(keyCode - pKeySyms->minKeyCode)
                                * pKeySyms->mapWidth];
-        dmxLog(dmxDebug, "code = 0x%02x (%d), symbol = 0x%04x (%d)\n",
-               keyCode, keyCode, keySym, keySym);
 #if 0
         switch (keySym) {
         case XK_Num_Lock:
@@ -429,8 +435,10 @@ void kbdUSBRead(pointer p,
     }             raw;
 
     while (read(priv->fd, &raw, sizeof(raw)) > 0) {
-        dmxLog(dmxDebug, "KBD: type = %d, code = 0x%02x, value = %d\n",
-               raw.type, raw.code, raw.value);
+#if USB_KEYBOARD_DEBUG > 1
+        LOG3("KBD: type = %d, code = 0x%02x, value = %d\n",
+             raw.type, raw.code, raw.value);
+#endif
         kbdUSBConvert(priv, raw.code, raw.value, enqueue, checkspecial, data);
     }
 }
@@ -439,7 +447,7 @@ int kbdUSBOn(DevicePtr pDev)
 {
     GETPRIV;
 
-    if (priv->fd < 0) kbdUSBInit(pDev);
+    if (priv->fd < 0) kbdUSBInit(pDev, NULL);
     return priv->fd;
 }
 
@@ -461,8 +469,6 @@ pointer kbdUSBGetMap(DevicePtr pDev, KeySymsPtr pKeySyms, CARD8 *pModMap)
     for (i = 0; i < MAP_LENGTH; i++)
         pModMap[i] = NoSymbol;  /* make sure it is restored */
 
-    dmxLog(dmxDebug, "map[0x66] = 0x%04x 0x%04x\n",
-           map[0x66*4], map[(0x66+8)*4]);
     for (k = map, i = MIN_KEYCODE; i < NUM_KEYCODES + MIN_KEYCODE; i++, k += 4)
         switch(*k) {
         case XK_Shift_L:

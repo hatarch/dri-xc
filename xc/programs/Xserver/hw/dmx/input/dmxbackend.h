@@ -35,9 +35,10 @@
 #ifndef _DMXBACKEND_H_
 #define _DMXBACKEND_H_
 
-extern pointer dmxBackendCreatePrivate(DMXInputInfo *dmxInput);
+extern pointer dmxBackendCreatePrivate(DeviceIntPtr pDevice);
 extern void    dmxBackendDestroyPrivate(pointer private);
-extern void    dmxBackendInitialize(pointer private);
+extern void    dmxBackendMInit(DevicePtr pDev, DMXLocalInitInfoPtr info);
+extern void    dmxBackendKInit(DevicePtr pDev, DMXLocalInitInfoPtr info);
 extern void    dmxBackendCollectEvents(pointer private);
 extern void    dmxBackendProcessInput(pointer private);
 extern int     dmxBackendFunctions(pointer private, DMXFunctionType function);

@@ -44,20 +44,39 @@ static Bool dmxInputEnabled = TRUE;
 
 static void dmxSigioHandler(int sig)
 {
-    int          i;
+    int          i, j;
     DMXInputInfo *dmxInput;
 
     for (i = 0, dmxInput = &dmxInputs[0]; i < dmxNumInputs; i++, dmxInput++) {
         if (dmxInput->sigioState == DMX_ACTIVESIGIO) {
-            if (dmxInput->kbd->kRead)
-                dmxInput->kbd->kRead(dmxInput->kbd->private,
-                                     dmxEnqueueRawEvent,
-                                     dmxCheckSpecialKeys,
-                                     dmxInput);
-            if (dmxInput->mou->mRead)
-                dmxInput->mou->mRead(dmxInput->mou->private,
-                                     dmxEnqueueRawEvent,
-                                     dmxMotion);
+            for (j = 0; j < dmxInput->numDevs; j++) {
+                DMXLocalInputInfoPtr dmxLocal = dmxInput->devs[j];
+
+                if (dmxLocal->kRead) {
+                    if (dmxLocal->core) {
+                        dmxLocal->kRead(dmxLocal->private,
+                                        dmxEnqueueRawEvent,
+                                        dmxCheckSpecialKeys,
+                                        dmxInput);
+                    } else {
+                        dmxLocal->kRead(dmxLocal->private,
+                                        dmxEnqueueExtEvent,
+                                        dmxCheckSpecialKeys,
+                                        dmxInput);
+                    }
+                }
+                if (dmxLocal->mRead) {
+                    if (dmxLocal->core) {
+                        dmxLocal->mRead(dmxLocal->private,
+                                         dmxEnqueueRawEvent,
+                                         dmxMotion);
+                    } else {
+                        dmxLocal->mRead(dmxLocal->private,
+                                        dmxEnqueueExtEvent,
+                                        dmxExtMotion);
+                    }
+                }
+            }
         }
     }
 }

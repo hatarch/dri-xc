@@ -38,7 +38,7 @@
 extern pointer kbdLinuxCreatePrivate(DeviceIntPtr pKeyboard);
 extern void    kbdLinuxDestroyPrivate(pointer private);
 
-extern void    kbdLinuxInit(DevicePtr pDev);
+extern void    kbdLinuxInit(DevicePtr pDev, DMXLocalInitInfoPtr info);
 extern int     kbdLinuxOn(DevicePtr pDev);
 extern void    kbdLinuxOff(DevicePtr pDev);
 

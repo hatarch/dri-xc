@@ -64,13 +64,16 @@ typedef struct _myPrivate {
     int                     lastY;
     int                     screen;
     int                     warping;
+    int                     initialized;
 } myPrivate;
 
-pointer dmxBackendCreatePrivate(DMXInputInfo *dmxInput)
+pointer dmxBackendCreatePrivate(DeviceIntPtr pDevice)
 {
+    GETDMXLOCALFROMPDEVICE;
     myPrivate *priv = xalloc(sizeof(*priv));
     memset(priv, 0, sizeof(*priv));
-    priv->dmxInput  = dmxInput;
+    priv->dmxInput  = dmxLocal->dmxInput;
+    priv->dmxLocal  = dmxLocal;
     return priv;
 }
 
@@ -300,14 +303,17 @@ void dmxBackendProcessInput(pointer private)
     }
 }
 
-void dmxBackendInitialize(pointer private)
+static void dmxBackendInit(DevicePtr pDev)
 {
-    GETPRIVFROMPRIVATE;
+    GETPRIVFROMPDEV;
+    DMXInputInfo      *dmxInput = dmxLocal->dmxInput;
     XExtensionVersion *ext;
     XDeviceInfo       *devices;
     DMXScreenInfo     *dmxScreen;
     int               num;
     int               i;
+
+    if (priv->initialized++) return; /* Only do once for mouse/keyboard pair */
 
     /* Fill in myPrivate */
     for (i = 0,dmxScreen = &dmxScreens[0]; i<dmxNumScreens; i++,dmxScreen++) {
@@ -353,6 +359,36 @@ void dmxBackendInitialize(pointer private)
                         devices[i].name ? devices[i].name : "<noname>", kind);
         }
         XFreeDeviceList(devices);
+    }
+}
+
+void dmxBackendMInit(DevicePtr pDev, DMXLocalInitInfoPtr info)
+{
+    dmxBackendInit(pDev);
+    if (info) {
+        info->buttonClass      = 1;
+        dmxCommonMouGetMap(pDev, info->map, &info->numButtons);
+        info->valuatorClass    = 1;
+        info->numAxes          = 2;
+        info->mode             = 0; /* Relative */
+        info->minval           = 0;
+        info->maxval           = 0;
+        info->res              = 1;
+        info->minres           = 0;
+        info->maxres           = 1;
+        info->ptrFeedbackClass = 1;
+    }
+}
+
+void dmxBackendKInit(DevicePtr pDev, DMXLocalInitInfoPtr info)
+{
+    dmxBackendInit(pDev);
+    if (info) {
+        info->keyboard         = 1;
+        info->keyClass         = 1;
+        dmxCommonKbdGetMap(pDev, &info->keySyms, info->modMap);
+        info->focusClass       = 1;
+        info->kbdFeedbackClass = 1;
     }
 }
 

@@ -73,9 +73,7 @@
 #include "lnx-ps2.h"
 
 #define GETPRIV       myPrivate *priv                            \
-                      = ((DMXLocalInputInfoPtr)                  \
-                         ((DMXInputInfo *)                       \
-                          (pDev->devicePrivate))->mou)->private
+                      = ((DMXLocalInputInfoPtr)(pDev->devicePrivate))->private
 
 #define LOG0(f)       dmxLog(dmxDebug,f)
 #define LOG1(f,a)     dmxLog(dmxDebug,f,a)
@@ -178,7 +176,7 @@ void ps2LinuxRead(pointer p, ENQUEUEPROC enqueue, MOTIONPROC motion)
             dx =  b[1] - ((b[0] & 0x10) ? 256 : 0);
             dy = -b[2] + ((b[0] & 0x20) ? 256 : 0);
 
-            motion(-dx, -dy, 1);
+            motion(priv->pMouse, -dx, -dy, 1);
             ps2LinuxButton(priv, enqueue, &xE,
                            (((b[0] & 4) ? button2 : 0)
                             | ((b[0] & 2) ? button3 : 0)
@@ -189,7 +187,7 @@ void ps2LinuxRead(pointer p, ENQUEUEPROC enqueue, MOTIONPROC motion)
     }
 }
 
-void ps2LinuxInit(DevicePtr pDev)
+void ps2LinuxInit(DevicePtr pDev, DMXLocalInitInfoPtr info)
 {
     GETPRIV;
     char   *names[] = { "/dev/mouse", "/dev/psaux", NULL };
@@ -209,7 +207,7 @@ int ps2LinuxOn(DevicePtr pDev)
 {
     GETPRIV;
 
-    if (priv->fd < 0) ps2LinuxInit(pDev);
+    if (priv->fd < 0) ps2LinuxInit(pDev, NULL);
     return priv->fd;
 }
 

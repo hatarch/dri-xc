@@ -81,6 +81,7 @@ typedef struct _myPrivate {
     
     CloseScreenProcPtr      CloseScreen;
     struct _myPrivate       *next; /* for closing multiple consoles */
+    int                     initialized;
 } myPrivate;
 
 static int scalex(myPrivate *priv, int x)
@@ -103,11 +104,13 @@ static int unscaley(myPrivate *priv, int y)
     return (int)((y / priv->yScale) + .5);
 }
 
-pointer dmxConsoleCreatePrivate(DMXInputInfo *dmxInput)
+pointer dmxConsoleCreatePrivate(DeviceIntPtr pDevice)
 {
+    GETDMXLOCALFROMPDEVICE;
     myPrivate *priv = xalloc(sizeof(*priv));
     memset(priv, 0, sizeof(*priv));
-    priv->dmxInput  = dmxInput;
+    priv->dmxInput  = dmxLocal->dmxInput;
+    priv->dmxLocal  = dmxLocal;
     return priv;
 }
 
@@ -143,7 +146,7 @@ static void dmxConsoleEnter(myPrivate *priv)
     for (i = 0; i < 32; i++)
         priv->oldkctrl.autoRepeats[i] = ks.auto_repeats[i];
 
-    dmxConsoleKbdSetCtrl(priv, &priv->dmxInput->kbd->kctrl);
+    dmxConsoleKbdSetCtrl(priv, &priv->dmxLocal->kctrl);
 }
 
 static void dmxConsoleLeave(myPrivate *priv)
@@ -489,9 +492,10 @@ static Cursor dmxConsoleCreateEmptyCursor(myPrivate *priv)
     return cursor;
 }
 
-void dmxConsoleInitialize(pointer private)
+static void dmxConsoleInit(DevicePtr pDev)
 {
-    GETPRIVFROMPRIVATE;
+    GETPRIVFROMPDEV;
+    DMXInputInfo         *dmxInput = dmxLocal->dmxInput;
     int                  screen;
     int                  i;
     int                  consWidth, consHeight;
@@ -503,6 +507,8 @@ void dmxConsoleInitialize(pointer private)
     XColor               color;
     XClassHint           class_hints;
     unsigned long        tmp;
+
+    if (priv->initialized++) return; /* Only do once for mouse/keyboard pair */
 
     if (!(dsp = priv->display = XOpenDisplay(dmxInput->name)))
         dmxLog(dmxFatal, "dmxOpenConsole: cannot open console display %s\n",
@@ -626,6 +632,36 @@ void dmxConsoleInitialize(pointer private)
         DMX_WRAP(CloseScreen, dmxCloseConsoleScreen,
                  priv, screenInfo.screens[0]);
     screenInfo.screens[0]->devPrivates[dmxScreenPrivateIndex].ptr = priv;
+}
+
+void dmxConsoleMInit(DevicePtr pDev, DMXLocalInitInfoPtr info)
+{
+    dmxConsoleInit(pDev);
+    if (info) {
+        info->buttonClass      = 1;
+        dmxCommonMouGetMap(pDev, info->map, &info->numButtons);
+        info->valuatorClass    = 1;
+        info->numAxes          = 2;
+        info->mode             = 0; /* Relative */
+        info->minval           = 0;
+        info->maxval           = 0;
+        info->res              = 1;
+        info->minres           = 0;
+        info->maxres           = 1;
+        info->ptrFeedbackClass = 1;
+    }
+}
+
+void dmxConsoleKInit(DevicePtr pDev, DMXLocalInitInfoPtr info)
+{
+    dmxConsoleInit(pDev);
+    if (info) {
+        info->keyboard         = 1;
+        info->keyClass         = 1;
+        dmxCommonKbdGetMap(pDev, &info->keySyms, info->modMap);
+        info->focusClass       = 1;
+        info->kbdFeedbackClass = 1;
+    }
 }
 
 int dmxConsoleFunctions(pointer private, DMXFunctionType function)

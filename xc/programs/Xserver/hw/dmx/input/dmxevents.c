@@ -41,10 +41,28 @@
 #include "mi.h"
 #include "mipointer.h"
 
+#ifdef XINPUT
+#include "XI.h"
+#include "XIproto.h"
+#include "XIstubs.h"
+#include "exglobals.h"
+#endif
+
 extern char dispatchException;
 static int  dmxGlobalX, dmxGlobalY; /* Global cursor position */
 
 #define DMX_EVENTS_DEBUG 0
+
+static int dmxApplyFunctions(DMXInputInfo *dmxInput, DMXFunctionType f)
+{
+    int i;
+    int rc = 0;
+
+    for (i = 0; i < dmxInput->numDevs; i+= dmxInput->devs[i]->binding)
+        if (dmxInput->devs[i]->functions)
+            rc += dmxInput->devs[i]->functions(dmxInput->devs[i]->private, f);
+    return rc;
+}
 
 static int dmxCheckFunctionKeys(DMXInputInfo *dmxInput, XEvent *X)
 {
@@ -55,29 +73,17 @@ static int dmxCheckFunctionKeys(DMXInputInfo *dmxInput, XEvent *X)
 
     switch (keySym) {
     case XK_g:
-        if (X->xkey.type == KeyPress) {
-            if (dmxInput->gen && dmxInput->gen->functions)
-                dmxInput->gen->functions(dmxInput->gen->private,
-                                         DMX_FUNCTION_GRAB);
-        }
+        if (X->xkey.type == KeyPress) dmxApplyFunctions(dmxInput, DMX_FUNCTION_GRAB);
         return 1;
     case XK_f:
-        if (X->xkey.type == KeyPress) {
-            if (dmxInput->gen && dmxInput->gen->functions)
-                dmxInput->gen->functions(dmxInput->gen->private,
-                                         DMX_FUNCTION_FINE);
-        }
+        if (X->xkey.type == KeyPress) dmxApplyFunctions(dmxInput, DMX_FUNCTION_FINE);
         return 1;
     case XK_q:
-        if (X->xkey.type == KeyPress) {
-            if (dmxInput->gen && dmxInput->gen->functions) {
-                if (dmxInput->gen->functions(dmxInput->gen->private,
-                                             DMX_FUNCTION_TERMINATE)) {
-                    dmxLog(dmxInfo, "User request for termination\n");
-                    dispatchException |= DE_TERMINATE;
-                }
+        if (X->xkey.type == KeyPress)
+            if (dmxApplyFunctions(dmxInput, DMX_FUNCTION_TERMINATE)) {
+                dmxLog(dmxInfo, "User request for termination\n");
+                dispatchException |= DE_TERMINATE;
             }
-        }
         return 1;
     }
     
@@ -162,6 +168,11 @@ void dmxEnqueueRawEvent(xEvent *xE)
     }
 }
 
+void dmxEnqueueExtEvent(xEvent *xE)
+{
+    dmxLog(dmxDebug, "dmxEnqueueRawEvent: Enqueuing 0x%0x\n", xE->u.u.detail);
+}
+
 void dmxGetGlobalPosition(int *x, int *y)
 {
     *x = dmxGlobalX;
@@ -242,9 +253,12 @@ static void _dmxAbsoluteMotion(int x, int y, int delta)
     }
                                 /* Send updates down to all input drivers */
     for (i = 0, dmxInput = &dmxInputs[0]; i < dmxNumInputs; i++, dmxInput++) {
-        if (dmxInput->gen && dmxInput->gen->update_position)
-            dmxInput->gen->update_position(dmxInput->gen->private,
-                                           dmxGlobalX, dmxGlobalY);
+        int j;
+
+        for (j = 0; j < dmxInput->numDevs; j += dmxInput->devs[j]->binding)
+            if (dmxInput->devs[j]->update_position)
+                dmxInput->devs[j]->update_position(dmxInput->devs[j]->private,
+                                                   dmxGlobalX, dmxGlobalY);
     }
 }
 
@@ -267,15 +281,50 @@ void dmxRelativeMotion(int x, int y)
     dmxAbsoluteMotion(dmxGlobalX - x, dmxGlobalY - y);
 }
 
-void dmxMotion(int x, int y, int relative)
+void dmxMotion(DeviceIntPtr pDev, int x, int y, int relative)
 {
     if (relative) dmxRelativeMotion(x, y);
     else          dmxAbsoluteMotion(x, y);
 }
 
+void dmxExtMotion(DeviceIntPtr pDev, int x, int y, int relative)
+{
+#if XINPUT
+    xEvent                 xE[2];
+    deviceKeyButtonPointer *xev = (deviceKeyButtonPointer *)xE;
+    deviceValuator         *xv  = (deviceValuator *)xev+1;
+    int                    rootX;
+    int                    rootY;
+
+    miPointerPosition(&rootX, &rootY);
+    
+    if (relative) {
+        xev->time          = GetTimeInMillis();
+        xev->type          = DeviceMotionNotify;
+        xev->detail        = 0;
+        xev->deviceid      = pDev->id | MORE_EVENTS;
+        xev->root_x         = rootX;
+        xev->root_y        = rootY;
+
+        xv->type           = DeviceValuator;
+        xv->deviceid       = pDev->id;
+        xv->num_valuators  = 2;
+        xv->first_valuator = 0;
+        xv->device_state   = 0; /* FIXME: pointer.buttons */
+        xv->valuator0      = x;
+        xv->valuator1      = y;
+        if (pDev->public.processInputProc)
+            pDev->public.processInputProc(&xE[0], pDev, 2);
+        else
+            dmxLog(dmxDebug, "No processInputProc for %s\n", pDev->name);
+    }
+#endif
+}
+
+#if 0                           /* FIXME */
 static int dmxGetButtonMapping(DMXInputInfo *dmxInput, int button)
 {
-    ButtonClassPtr b = dmxInput->pPointer->button;
+    ButtonClassPtr b = dmxInput->mou->pDevice->button;
 
     if (button > b->numButtons) { /* This shouldn't happen. */
         dmxLog(dmxWarning, "Button %d pressed, but only %d buttons?!?\n",
@@ -284,6 +333,7 @@ static int dmxGetButtonMapping(DMXInputInfo *dmxInput, int button)
     }
     return b->map[button];
 }
+#endif
 
 void dmxEnqueueXEvent(DMXInputInfo *dmxInput, XEvent *X)
 {
@@ -306,15 +356,23 @@ void dmxEnqueueXEvent(DMXInputInfo *dmxInput, XEvent *X)
         break;
     case ButtonPress:
         x.u.u.type                = ButtonPress;
+#if 0
         x.u.u.detail              = dmxGetButtonMapping(dmxInput,
                                                         X->xbutton.button);
+#else
+        x.u.u.detail              = X->xbutton.button; /* FIXME */
+#endif
         x.u.keyButtonPointer.time = GetTimeInMillis();
         dmxEnqueueRawEvent(&x);
         break;
     case ButtonRelease:
         x.u.u.type                = ButtonRelease;
+#if 0
         x.u.u.detail              = dmxGetButtonMapping(dmxInput,
                                                         X->xbutton.button);
+#else
+        x.u.u.detail              = X->xbutton.button; /* FIXME ********* */
+#endif
         x.u.keyButtonPointer.time = GetTimeInMillis();
         dmxEnqueueRawEvent(&x);
         break;
@@ -341,6 +399,8 @@ void dmxEnqueueXEvent(DMXInputInfo *dmxInput, XEvent *X)
                         X->type, X->xexpose.window, dmxEventName(X->type),
                         X->xexpose.x, X->xexpose.y,
                         X->xexpose.width, X->xexpose.height, X->xexpose.count);
+        } else if (X->type >= LASTEvent) {
+            dmxLogInput(dmxInput, "Unhandled extension event (%d)\n", X->type);
         } else {
             dmxLogInput(dmxInput, "Unhandled event (%d): %s\n",
                         X->type, dmxEventName(X->type));

@@ -269,6 +269,19 @@ static void *dmxCommonXSelect(DMXScreenInfo *dmxScreen, void *closure)
     return NULL;
 }
 
+static void *dmxCommonAddEnabledDevice(DMXScreenInfo *dmxScreen, void *closure)
+{
+    AddEnabledDevice(XConnectionNumber(dmxScreen->display));
+    return NULL;
+}
+
+static void *dmxCommonRemoveEnabledDevice(DMXScreenInfo *dmxScreen,
+                                          void *closure)
+{
+    RemoveEnabledDevice(XConnectionNumber(dmxScreen->display));
+    return NULL;
+}
+
 int dmxCommonMouOn(DevicePtr pDev)
 {
     GETPRIVFROMPDEV;
@@ -282,10 +295,14 @@ int dmxCommonMouOn(DevicePtr pDev)
                      priv->initPointerY);
         XSync(priv->display, False); /* FIXME: dmxSync? */
     }
-    if (!priv->backendScreen)
+    if (!priv->backendScreen) {
         XSelectInput(priv->display, priv->window, priv->eventMask);
-    else
+        AddEnabledDevice(XConnectionNumber(priv->display));
+    } else {
         dmxPropertyIterate(priv->backendScreen, dmxCommonXSelect, priv);
+        dmxPropertyIterate(priv->backendScreen,
+                           dmxCommonAddEnabledDevice, priv->dmxInput);
+    }
     
     return -1;
 }
@@ -296,31 +313,14 @@ void dmxCommonMouOff(DevicePtr pDev)
     
     if (!priv) return;
     priv->eventMask &= ~DMX_POINTER_EVENT_MASK;
-    if (!priv->backendScreen)
+    if (!priv->backendScreen) {
+        RemoveEnabledDevice(XConnectionNumber(priv->display));
         XSelectInput(priv->display, priv->window, priv->eventMask);
-    else
-        dmxPropertyIterate(priv->backendScreen, dmxCommonXSelect, priv);
-}
-
-static void *dmxCommonAddEnabledDevice(DMXScreenInfo *dmxScreen, void *closure)
-{
-    dmxLog(dmxDebug,"AddEnabledDevice on display %p (win=%lu)\n",
-           dmxScreen->display, dmxScreen->window);
-    AddEnabledDevice(XConnectionNumber(dmxScreen->display));
-    return NULL;
-}
-
-void dmxCommonEnableDevice(pointer private)
-{
-    GETONLYPRIVFROMPRIVATE;
-    
-    if (!priv) return;
-    if (!priv->backendScreen)
-        AddEnabledDevice(XConnectionNumber(priv->display));
-    else
+    } else {
         dmxPropertyIterate(priv->backendScreen,
-                           dmxCommonAddEnabledDevice, NULL);
-
+                           dmxCommonRemoveEnabledDevice, priv->dmxInput);
+        dmxPropertyIterate(priv->backendScreen, dmxCommonXSelect, priv);
+    }
 }
 
 int dmxFindPointerScreen(int x, int y)
@@ -335,4 +335,15 @@ int dmxFindPointerScreen(int x, int y)
 	    return i;
     }
     return -1;
+}
+
+pointer dmxCommonCopyPrivate(DeviceIntPtr pDevice)
+{
+    GETDMXLOCALFROMPDEVICE;
+    DMXInputInfo *dmxInput = dmxLocal->dmxInput;
+    int          i;
+
+    for (i = 0; i < dmxInput->numDevs; i++)
+        if (dmxInput->devs[i] == dmxLocal && i) return dmxInput->devs[i-1]->private;
+    return NULL;
 }

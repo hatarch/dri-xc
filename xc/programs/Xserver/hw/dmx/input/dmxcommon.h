@@ -41,6 +41,7 @@
     int                     width;        \
     int                     height;       \
     DMXInputInfo            *dmxInput;    \
+    DMXLocalInputInfoPtr    dmxLocal;     \
     int                     initPointerX; \
     int                     initPointerY; \
     long                    eventMask;    \
@@ -55,8 +56,19 @@
 #define GETPRIVFROMPRIVATE     GETONLYPRIVFROMPRIVATE;                       \
                                DMXInputInfo *dmxInput = priv->dmxInput
 
-#define GETPRIVFROMPDEV        DMXInputInfo *dmxInput = pDev->devicePrivate; \
-                               myPrivate    *priv     = dmxInput->gen->private
+#define GETDMXLOCALFROMPDEVICE \
+                        DevicePtr            pDev      = &pDevice->public; \
+                        DMXLocalInputInfoPtr dmxLocal  = pDev->devicePrivate
+
+#define GETDMXLOCALFROMPDEV \
+                        DMXLocalInputInfoPtr dmxLocal  = pDev->devicePrivate
+
+#define GETDMXINPUTFROMPDEV \
+                        GETDMXLOCALFROMPDEV; \
+                        DMXInputInfo         *dmxInput = dmxLocal->dmxInput
+
+#define GETPRIVFROMPDEV GETDMXLOCALFROMPDEV; \
+                        myPrivate            *priv     = dmxLocal->private
 
 #define DMX_MAX_BUTTONS 256
 
@@ -79,7 +91,6 @@ extern void    dmxCommonMouGetMap(DevicePtr pDev,
 extern void    dmxCommonMouCtrl(DevicePtr pDev, PtrCtrl *ctrl);
 extern int     dmxCommonMouOn(DevicePtr pDev);
 extern void    dmxCommonMouOff(DevicePtr pDev);
-extern void    dmxCommonEnableDevice(pointer private);
 extern int     dmxFindPointerScreen(int x, int y);
 
                                 /* helper functions */
@@ -87,5 +98,6 @@ extern void    dmxCommonMouSetCtrl(Display *display,
                                    PtrCtrl *old, PtrCtrl *new);
 extern void    dmxCommonKbdSetCtrl(Display *display,
                                    KeybdCtrl *old, KeybdCtrl *new);
+extern pointer dmxCommonCopyPrivate(DeviceIntPtr pDevice);
 
 #endif

@@ -39,7 +39,7 @@ extern pointer mouUSBCreatePrivate(DeviceIntPtr pMouse);
 extern void    mouUSBDestroyPrivate(pointer priv);
 extern void    mouUSBRead(pointer p, dmxEnqueueProcPtr enqueue,
                           dmxMotionProcPtr motion);
-extern void    mouUSBInit(DevicePtr pDev);
+extern void    mouUSBInit(DevicePtr pDev, DMXLocalInitInfoPtr info);
 extern int     mouUSBOn(DevicePtr pDev);
 extern void    mouUSBOff(DevicePtr pDev);
 extern void    mouUSBGetMap(DevicePtr pDev, unsigned char *map, int *nButtons);

@@ -57,6 +57,7 @@ typedef struct DMXConfigCmdStruct {
     const char    *config;
     DMXConfigList *displays;
     DMXConfigList *inputs;
+    DMXConfigList *xinputs;
 } DMXConfigCmd, *DMXConfigCmdPtr;
 
 DMXConfigEntryPtr    dmxConfigEntry;
@@ -88,6 +89,21 @@ void dmxConfigStoreInput(const char *input)
         for (pt = dmxConfigCmd.inputs; pt->next; pt = pt->next);
         if (!pt)
             dmxLog(dmxFatal, "dmxConfigStoreInput: end of list non-NULL\n");
+        pt->next = entry;
+    }
+}
+
+void dmxConfigStoreXInput(const char *input)
+{
+    DMXConfigListPtr entry = malloc(sizeof(*entry));
+    entry->name = strdup(input);
+    entry->next = NULL;
+    if (!dmxConfigCmd.xinputs) dmxConfigCmd.xinputs = entry;
+    else {
+        DMXConfigList *pt;
+        for (pt = dmxConfigCmd.xinputs; pt->next; pt = pt->next);
+        if (!pt)
+            dmxLog(dmxFatal, "dmxConfigStoreXInput: end of list non-NULL\n");
         pt->next = entry;
     }
 }
@@ -159,7 +175,7 @@ static DMXScreenInfo *dmxConfigAddDisplay(const char *name,
     return dmxScreen;
 }
 
-static DMXInputInfo *dmxConfigAddInput(const char *name)
+static DMXInputInfo *dmxConfigAddInput(const char *name, Bool core)
 {
     DMXInputInfo *dmxInput;
     
@@ -173,6 +189,7 @@ static DMXInputInfo *dmxConfigAddInput(const char *name)
     memset(dmxInput, 0, sizeof(*dmxInput));
     dmxInput->name  = name;
     dmxInput->index = dmxNumInputs;
+    dmxInput->core  = core;
     ++dmxNumInputs;
     return dmxInput;
 }
@@ -354,11 +371,16 @@ static void dmxConfigConfigInputs(void)
     
     if (dmxConfigCmd.inputs) {   /* Use command line */
         for (pt = dmxConfigCmd.inputs; pt; pt = pt->next)
-            dmxConfigAddInput(pt->name);
+            dmxConfigAddInput(pt->name, True);
     } else if (dmxNumScreens) { /* Use first display */
-        dmxConfigAddInput(dmxScreens[0].name);
+        dmxConfigAddInput(dmxScreens[0].name, True);
     } else {                     /* Use dummy */
-        dmxConfigAddInput("dummy");
+        dmxConfigAddInput("dummy", True);
+    }
+
+    if (dmxConfigCmd.xinputs) {  /* Non-core devices from command line */
+        for (pt = dmxConfigCmd.xinputs; pt; pt = pt->next)
+            dmxConfigAddInput(pt->name, False);
     }
 }
 
