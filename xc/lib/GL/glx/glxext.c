@@ -36,6 +36,9 @@
 #include "indirect_init.h"
 #include "glapi.h"
 #include <assert.h>
+#ifdef XTHREADS
+#include "glthread.h"
+#endif
 #endif
 
 #ifdef DEBUG
@@ -72,7 +75,34 @@ static __GLapi *IndirectAPI = NULL;
 #endif
 
 
+/*
+ * Current context management
+ */
+
+#if defined(GLX_DIRECT_RENDERING) && defined(XTHREADS)
+
+static _glthread_TSD ContextTSD;
+
+__GLXcontext *__glXGetCurrentContext(void)
+{
+   void *p = _glthread_GetTSD(&ContextTSD);
+   if (!p)
+      return &dummyContext;
+   else
+      return (__GLXcontext *) p;
+}
+
+void __glXSetCurrentContext(__GLXcontext *c)
+{
+   _glthread_SetTSD(&ContextTSD, (void *) c);
+}
+
+#else
+
+/* not thread safe */
 __GLXcontext *__glXcurrentContext = &dummyContext;
+
+#endif
 
 
 /*
