@@ -1103,6 +1103,17 @@ read_R8G8B8A8_pixels(const GLcontext * ctx,
  * Note that the lock must be matched with an unlock.  These
  * macros include a spare curly brace, so they must
  * be syntactically matched.
+ *
+ * Note, also, that you can't lock a buffer twice with different
+ * modes.  That is to say, you can't lock a buffer in both read
+ * and write modes.  The strideInBytes and LFB pointer will be
+ * the same with read and write locks, so you can use either.
+ * o The HW has different state for reads and writes, so
+ *   locking it twice may give screwy results.
+ * o The DRM won't let you lock twice.  It hangs.  This is probably
+ *   because of the BEGIN_BOARD_LOCK IN THE *_FB_SPAN_LOCK macros,
+ *   and could be eliminated with nonlocking lock routines.  But
+ *   what's the point after all.
  */
 #define READ_FB_SPAN_LOCK(info, target_buffer)                      \
   BEGIN_BOARD_LOCK();                                               \
