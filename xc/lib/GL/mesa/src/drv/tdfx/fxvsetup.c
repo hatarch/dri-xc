@@ -471,8 +471,8 @@ fxDDResizeVB(struct vertex_buffer *VB, GLuint size)
     while (fvb->size < size)
         fvb->size *= 2;
 
-    FREE(VB->ClipMask);
-    VB->ClipMask = (GLubyte *) MALLOC(sizeof(GLubyte) * fvb->size);
+    ALIGN_FREE(VB->ClipMask);
+    VB->ClipMask = (GLubyte *) ALIGN_MALLOC(sizeof(GLubyte) * fvb->size, 4);
 
     FREE(fvb->vert_store);
     fvb->vert_store = MALLOC(sizeof(fxVertex) * fvb->size + 31);
@@ -525,8 +525,8 @@ fxDDRegisterVB(struct vertex_buffer *VB)
         if (!fvb->clipped_elements.start)
             goto memerror;
 
-        FREE(VB->ClipMask);
-        VB->ClipMask = (GLubyte *) MALLOC(sizeof(GLubyte) * fvb->size);
+        ALIGN_FREE(VB->ClipMask);
+        VB->ClipMask = (GLubyte *) ALIGN_MALLOC(sizeof(GLubyte) * fvb->size, 4);
         if (!VB->ClipMask)
             goto memerror;
 
