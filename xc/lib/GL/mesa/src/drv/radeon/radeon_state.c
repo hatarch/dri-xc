@@ -91,21 +91,21 @@ static void radeonAlphaFunc( GLcontext *ctx, GLenum func, GLchan ref )
       break;
    }
 
-   rmesa->s_context.pp_misc |= 
-      (ctx->Color.AlphaRef & RADEON_REF_ALPHA_MASK);
+   rmesa->s_context.pp_misc |= (ref & RADEON_REF_ALPHA_MASK);
 }
 
 static void radeonBlendEquation( GLcontext *ctx, GLenum mode )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    
+   FALLBACK( rmesa, RADEON_FALLBACK_BLEND_EQ, mode != GL_FUNC_ADD_EXT);
+
    /* BlendEquation sets ColorLogicOpEnabled in an unexpected 
     * manner.  
     */
    FALLBACK( rmesa, RADEON_FALLBACK_LOGICOP,
 	     (ctx->Color.ColorLogicOpEnabled && 
 	      ctx->Color.LogicOp != GL_COPY));
-
 }
 
 static void radeonBlendFunc( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
@@ -113,9 +113,7 @@ static void radeonBlendFunc( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    GLuint s = rmesa->s_context.rb3d_blendcntl & ~(RADEON_SRC_BLEND_MASK | 
 						  RADEON_DST_BLEND_MASK);
-
-
-   RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
+   GLboolean fallback = GL_FALSE;
 
    switch ( ctx->Color.BlendSrcRGB ) {
    case GL_ZERO:
@@ -145,6 +143,12 @@ static void radeonBlendFunc( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
    case GL_SRC_ALPHA_SATURATE:
       s |= RADEON_SRC_BLEND_GL_SRC_ALPHA_SATURATE;
       break;
+   case GL_CONSTANT_COLOR:
+   case GL_ONE_MINUS_CONSTANT_COLOR:
+   case GL_CONSTANT_ALPHA:
+   case GL_ONE_MINUS_CONSTANT_ALPHA:
+      fallback = GL_TRUE;
+      break;
    }
 
    switch ( ctx->Color.BlendDstRGB ) {
@@ -172,9 +176,19 @@ static void radeonBlendFunc( GLcontext *ctx, GLenum sfactor, GLenum dfactor )
    case GL_ONE_MINUS_DST_ALPHA:
       s |= RADEON_DST_BLEND_GL_ONE_MINUS_DST_ALPHA;
       break;
+   case GL_CONSTANT_COLOR:
+   case GL_ONE_MINUS_CONSTANT_COLOR:
+   case GL_CONSTANT_ALPHA:
+   case GL_ONE_MINUS_CONSTANT_ALPHA:
+      fallback = GL_TRUE;
+      break;
    }
 
-   rmesa->s_context.rb3d_blendcntl = s;
+   FALLBACK( rmesa, RADEON_FALLBACK_BLEND_FUNC, fallback);
+   if (!fallback) {
+      RADEON_STATECHANGE( rmesa, RADEON_UPLOAD_CONTEXT );
+      rmesa->s_context.rb3d_blendcntl = s;
+   }
 }
 
 static void radeonBlendFuncSeparate( GLcontext *ctx,

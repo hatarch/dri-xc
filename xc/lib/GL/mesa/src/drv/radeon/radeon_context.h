@@ -68,6 +68,8 @@ typedef struct radeon_context *radeonContextPtr;
 #define RADEON_FALLBACK_RENDER_MODE	0x0010
 #define RADEON_FALLBACK_MULTIDRAW	0x0020
 #define RADEON_FALLBACK_LOGICOP		0x0040
+#define RADEON_FALLBACK_BLEND_EQ	0x0080
+#define RADEON_FALLBACK_BLEND_FUNC	0x0100
 
 
 /* Use the templated vertex format:
