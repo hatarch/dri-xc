@@ -37,6 +37,7 @@
 #include "mach64_span.h"
 #include "mach64_state.h"
 #include "mach64_tex.h"
+#include "mach64_tris.h"
 #include "mach64_vb.h"
 
 
@@ -119,6 +120,8 @@ GLboolean mach64CreateContext( Display *dpy, const __GLcontextModes *glVisual,
    mmesa->lastTexHeap = mach64Screen->numTexHeaps;
 
    mmesa->RenderIndex = -1;		/* Impossible value */
+   mmesa->vert_buf = NULL;
+   mmesa->num_verts = 0;
    mmesa->new_state = MACH64_NEW_ALL;
    mmesa->dirty = MACH64_UPLOAD_ALL;
 

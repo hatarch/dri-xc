@@ -58,15 +58,6 @@ void mach64FlushVerticesLocked( mach64ContextPtr mmesa )
    }
 }
 
-/* Allocate some space in the current vertex buffer.  If the current
- * buffer is full, flush it and grab another one.
- */
-CARD32 *mach64AllocVertexDwords( mach64ContextPtr mmesa, int dwords )
-{
-   return mach64AllocVertexDwordsInline( mmesa, dwords );
-}
-
-
 
 /* ================================================================
  * Texture uploads

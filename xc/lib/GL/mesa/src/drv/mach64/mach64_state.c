@@ -650,7 +650,7 @@ static void mach64DDLogicOpCode( GLcontext *ctx, GLenum opcode )
    if ( ctx->Color.ColorLogicOpEnabled ) {
       FLUSH_BATCH( mmesa );
 
-      FALLBACK( rmesa, MACH64_FALLBACK_LOGICOP, opcode != GL_COPY);
+      FALLBACK( mmesa, MACH64_FALLBACK_LOGICOP, opcode != GL_COPY);
    }
 #endif
 }
@@ -826,7 +826,9 @@ void mach64EmitHwStateLocked( mach64ContextPtr mmesa )
    }
 
    sarea->vertsize = mmesa->vertex_size;
-   sarea->vc_format = rmesa->vertex_format;
+   /* vc_format not defined in sarea, do we need it?
+   sarea->vc_format = mmesa->vertex_format;
+   */
 
    /* Turn off the texture cache flushing.
     */

@@ -100,19 +100,10 @@ typedef void (*mach64_tri_func)( mach64ContextPtr,
 
 typedef void (*mach64_line_func)( mach64ContextPtr,
 				    mach64Vertex *,
-				    mach64Vertex *,
 				    mach64Vertex * );
 
 typedef void (*mach64_point_func)( mach64ContextPtr,
-				     mach64Vertex *,
-				     mach64Vertex *,
 				     mach64Vertex * );
-
-
-typedef void (*mach64_interp_func)( GLfloat t,
-				    GLfloat *result,
-				    const GLfloat *in,
-				    const GLfloat *out );
 
 
 struct mach64_texture_object {
@@ -166,7 +157,9 @@ struct mach64_context {
 
    GLuint NewGLState;
    GLuint Fallback;
+   GLuint SetupIndex;
    GLuint SetupNewInputs;
+   GLuint RenderIndex;
    GLfloat depth_scale;
    GLuint vertex_size;
    GLuint vertex_stride_shift;
@@ -198,17 +191,12 @@ struct mach64_context {
    mach64_line_func draw_line;
    mach64_tri_func draw_tri;
 
-   /* Fast path
-    */
-   GLuint SetupDone;
-   GLuint SetupIndex;
-   GLuint RenderIndex;
-   GLuint OnFastPath;
-   mach64_interp_func interp;
-
    /* DMA buffers
     */
-   drmBufPtr vertex_dma_buffer;
+   drmBufPtr vert_buf;
+
+   GLuint hw_primitive;
+   GLenum render_primitive;
 
    /* Visual, drawable, cliprect and scissor information
     */

@@ -68,7 +68,7 @@ void mach64GetLock( mach64ContextPtr mmesa, GLuint flags )
 
    if ( stamp != dPriv->lastStamp ) {
       mmesa->new_state |= MACH64_NEW_WINDOW | MACH64_NEW_CLIP;
-      mmesa->SetupDone = 0;
+      mmesa->SetupNewInputs = ~0;
    }
 
    mmesa->dirty |= MACH64_UPLOAD_CONTEXT | MACH64_UPLOAD_CLIPRECTS;

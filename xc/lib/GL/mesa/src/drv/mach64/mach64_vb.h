@@ -39,7 +39,12 @@
 /* premultiply texture coordinates by homogenous coordinate */
 #define MACH64_PREMULT_TEXCOORDS
 
-#define MACH64_DRIVER_DATA(vb) ((mach64VertexBufferPtr)((vb)->driver_data))
+#define _MACH64_NEW_VERTEX_STATE (_DD_NEW_SEPARATE_SPECULAR |          \
+                               _DD_NEW_TRI_LIGHT_TWOSIDE |             \
+                               _DD_NEW_TRI_UNFILLED |                  \
+                               _NEW_TEXTURE |                          \
+                               _NEW_FOG)
+
 
 extern void mach64CheckTexSizes( GLcontext *ctx );
 extern void mach64ChooseVertexState( GLcontext *ctx );

@@ -43,14 +43,60 @@
 
 #define MACH64_BUFFER_MAX_DWORDS	(MACH64_BUFFER_SIZE / sizeof(CARD32))
 
+
+extern drmBufPtr mach64GetBufferLocked( mach64ContextPtr mmesa );
+extern void mach64FlushVerticesLocked( mach64ContextPtr mmesa );
+
+static __inline void *mach64AllocDmaLow( mach64ContextPtr mmesa,
+						       int bytes )
+{
+   CARD32 *head;
+
+   if ( !mmesa->vert_buf ) {
+      LOCK_HARDWARE( mmesa );
+      
+      mmesa->vert_buf = mach64GetBufferLocked( mmesa );
+      
+      UNLOCK_HARDWARE( mmesa );
+    } else if ( mmesa->vert_buf->used + bytes >
+		mmesa->vert_buf->total ) {
+       LOCK_HARDWARE( mmesa );
+       
+       mach64FlushVerticesLocked( mmesa );
+       mmesa->vert_buf = mach64GetBufferLocked( mmesa );
+
+       UNLOCK_HARDWARE( mmesa );
+    }
+
+   head = (CARD32 *)((char *)mmesa->vert_buf->address +
+		     mmesa->vert_buf->used);
+
+   mmesa->vert_buf->used += bytes;
+   return head;
+}
+
+extern void mach64FireBlitLocked( mach64ContextPtr mmesa, drmBufPtr buffer,
+				  GLint offset, GLint pitch, GLint format,
+				  GLint x, GLint y,
+				  GLint width, GLint height );
+
+extern void mach64CopyBuffer( const __DRIdrawablePrivate *dPriv );
+
+extern void mach64WaitForIdleLocked( mach64ContextPtr mmesa );
+
+
 extern void mach64DDInitIoctlFuncs( GLcontext *ctx );
 
+
+/* ================================================================
+ * Helper macros:
+ */
 
 #define FLUSH_BATCH( mmesa )						\
 do {									\
    if ( MACH64_DEBUG & DEBUG_VERBOSE_IOCTL )				\
       fprintf( stderr, "FLUSH_BATCH in %s\n", __FUNCTION__ );		\
-   if ( mmesa->vertex_dma_buffer ) {					\
+   if ( mmesa->vert_buf ) {					\
       mach64FlushVertices( mmesa );					\
    }									\
 } while (0)
@@ -62,50 +108,6 @@ do {									\
    UNLOCK_HARDWARE( mmesa );						\
 } while (0)
 
-extern drmBufPtr mach64GetBufferLocked( mach64ContextPtr mmesa );
-extern void mach64FlushVerticesLocked( mach64ContextPtr mmesa );
-
-
-/* Make this available as both a regular and an inline function.
- */
-extern CARD32 *mach64AllocVertexDwords( mach64ContextPtr mmesa, int dwords );
-static __inline CARD32 *mach64AllocVertexDwordsInline( mach64ContextPtr mmesa,
-						       int dwords )
-{
-    int bytes = dwords * sizeof(CARD32);
-    CARD32 *head;
-
-    if ( !mmesa->vertex_dma_buffer ) {
-	LOCK_HARDWARE( mmesa );
-
-	mmesa->vertex_dma_buffer = mach64GetBufferLocked( mmesa );
-
-	UNLOCK_HARDWARE( mmesa );
-    } else if ( mmesa->vertex_dma_buffer->used + bytes >
-		mmesa->vertex_dma_buffer->total ) {
-	LOCK_HARDWARE( mmesa );
-
-	mach64FlushVerticesLocked( mmesa );
-	mmesa->vertex_dma_buffer = mach64GetBufferLocked( mmesa );
-
-	UNLOCK_HARDWARE( mmesa );
-    }
-
-    head = (CARD32 *)((char *)mmesa->vertex_dma_buffer->address +
-		      mmesa->vertex_dma_buffer->used);
-
-    mmesa->vertex_dma_buffer->used += bytes;
-    return head;
-}
-
-
-extern void mach64FireBlitLocked( mach64ContextPtr mmesa, drmBufPtr buffer,
-				  GLint offset, GLint pitch, GLint format,
-				  GLint x, GLint y,
-				  GLint width, GLint height );
-
-extern void mach64CopyBuffer( const __DRIdrawablePrivate *dPriv );
-
 #define mach64WaitForIdle( mmesa )		\
 do {						\
    LOCK_HARDWARE( mmesa );			\
@@ -113,7 +115,6 @@ do {						\
    UNLOCK_HARDWARE( mmesa );			\
 } while (0)
 
-extern void mach64WaitForIdleLocked( mach64ContextPtr mmesa );
 
 /* HACK: Do all register programming here for now until we get DMA
  * up and running.

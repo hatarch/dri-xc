@@ -29,178 +29,921 @@
  *
  */
 
-#include "mach64_context.h"
-#include "mach64_ioctl.h"
-#include "mach64_state.h"
-#include "mach64_tris.h"
-#include "mach64_vb.h"
+#include "glheader.h"
+#include "mtypes.h"
+#include "colormac.h"
+#include "macros.h"
 
-#include "pipeline.h"
-#include "vbindirect.h"
+#include "swrast/swrast.h"
+#include "swrast_setup/swrast_setup.h"
+#include "tnl/tnl.h"
+#include "tnl/t_context.h"
+#include "tnl/t_pipeline.h"
+
+#include "mach64_tris.h"
+#include "mach64_state.h"
+#include "mach64_context.h"
+#include "mach64_vb.h"
+#include "mach64_ioctl.h"
+
+/* Add for now to get this to compile */
+#define MACH64_PRIM_TYPE_NONE          0x00000000
+#define MACH64_PRIM_TYPE_POINT         0x00000001
+#define MACH64_PRIM_TYPE_LINE          0x00000002
+#define MACH64_PRIM_TYPE_POLY_LINE     0x00000003
+#define MACH64_PRIM_TYPE_TRI_LIST      0x00000004
+#define MACH64_PRIM_TYPE_TRI_FAN       0x00000005
+#define MACH64_PRIM_TYPE_TRI_STRIP     0x00000006
+#define MACH64_PRIM_TYPE_TRI_TYPE2     0x00000007
+
+/*#define MACH64_USE_DMA*/
+
+static const GLuint hw_prim[GL_POLYGON+1] = {
+   MACH64_PRIM_TYPE_POINT,
+   MACH64_PRIM_TYPE_LINE,
+   MACH64_PRIM_TYPE_LINE,
+   MACH64_PRIM_TYPE_LINE,
+   MACH64_PRIM_TYPE_TRI_LIST,
+   MACH64_PRIM_TYPE_TRI_LIST,
+   MACH64_PRIM_TYPE_TRI_LIST,
+   MACH64_PRIM_TYPE_TRI_LIST,
+   MACH64_PRIM_TYPE_TRI_LIST,
+   MACH64_PRIM_TYPE_TRI_LIST,
+};
+
+static void mach64RasterPrimitive( GLcontext *ctx, GLuint hwprim );
+static void mach64RenderPrimitive( GLcontext *ctx, GLenum prim );
+
+
+/***********************************************************************
+ *                    Emit primitives as inline vertices               *
+ ***********************************************************************/
+
+#if defined(USE_X86_ASM)
+#define COPY_DWORDS( j, vb, vertsize, v )				\
+do {									\
+	int __tmp;							\
+	__asm__ __volatile__( "rep ; movsl"				\
+			      : "=%c" (j), "=D" (vb), "=S" (__tmp)	\
+			      : "0" (vertsize),				\
+			        "D" ((long)vb),				\
+			        "S" ((long)v) );			\
+} while (0)
+#else
+#define COPY_DWORDS( j, vb, vertsize, v )				\
+do {									\
+   for ( j = 0 ; j < vertsize ; j++ )					\
+      vb[j] = ((GLuint *)v)[j];						\
+   vb += vertsize;							\
+} while (0)
+#endif
+
+#ifdef MACH64_USE_DMA
+static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
+				     mach64VertexPtr v0,
+				     mach64VertexPtr v1,
+				     mach64VertexPtr v2,
+				     mach64VertexPtr v3 )
+{
+   GLuint vertsize = mmesa->vertex_size;
+   GLuint *vb = (GLuint *)mach64AllocDmaLow( mmesa, 4 * vertsize * 4 );
+   GLuint j;
+
+   mmesa->num_verts += 4;
+   COPY_DWORDS( j, vb, vertsize, v0 );
+   COPY_DWORDS( j, vb, vertsize, v1 );
+   COPY_DWORDS( j, vb, vertsize, v3 );
+   COPY_DWORDS( j, vb, vertsize, v2 );
+}
+#else
+static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
+				       mach64VertexPtr v0,
+				       mach64VertexPtr v1,
+				       mach64VertexPtr v2,
+				       mach64VertexPtr v3 )
+{
+   GLcontext *ctx = mmesa->glCtx;
+   GLint vertsize = mmesa->vertex_size;
+
+   GLint j;
+   GLfloat ooa;
+   GLint xx[3], yy[3]; /* 2 fractional bits for hardware */
+
+   xx[0] = (GLint)(v0->v.x * 4);
+   yy[0] = (GLint)(v0->v.y * 4);
+
+   xx[1] = (GLint)(v1->v.x * 4);
+   yy[1] = (GLint)(v1->v.y * 4);
+
+   xx[2] = (GLint)(v3->v.x * 4);
+   yy[2] = (GLint)(v3->v.y * 4);
+
+   ooa = 0.25 * 0.25 * ((xx[0] - xx[2]) * (yy[1] - yy[2]) -
+			(yy[0] - yy[2]) * (xx[1] - xx[2]));
+   /* FIXME: do we still need to worry about backface culling here? */
+#if 0
+   if ( ooa * ctx->backface_sign < 0 ) {
+      return;
+   }
+#endif
+
+   ooa = 1.0 / ooa;
+
+   LOCK_HARDWARE( mmesa );
+
+   /* HACK!!!  This is more evil shit...
+    */
+   if ( mmesa->dirty ) {
+      mach64EmitHwStateLocked( mmesa );
+   }
+   if ( mmesa->sarea->dirty ) {
+      mach64UploadHwStateLocked( mmesa );
+   }
+
+   MACH64_WRITE( MACH64_VERTEX_1_S, v0->ui[6] );
+   MACH64_WRITE( MACH64_VERTEX_1_T, v0->ui[7] );
+   MACH64_WRITE( MACH64_VERTEX_1_W, v0->ui[3] );
+   MACH64_WRITE( MACH64_VERTEX_1_SPEC_ARGB, v0->ui[5] );
+   MACH64_WRITE( MACH64_VERTEX_1_Z, ((GLint)(v0->v.z) << 16) );
+   MACH64_WRITE( MACH64_VERTEX_1_ARGB, v0->ui[4] );
+   MACH64_WRITE( MACH64_VERTEX_1_X_Y, (xx[0] << 16) | (yy[0] & 0xffff) );
+
+   if (mmesa->multitex) {
+      MACH64_WRITE( MACH64_VERTEX_1_SECONDARY_S, v0->ui[8] );
+      MACH64_WRITE( MACH64_VERTEX_1_SECONDARY_T, v0->ui[9] );
+      MACH64_WRITE( MACH64_VERTEX_1_SECONDARY_W, v0->ui[10] );
+   }
+
+   MACH64_WRITE( MACH64_VERTEX_2_S, v1->ui[6] );
+   MACH64_WRITE( MACH64_VERTEX_2_T, v1->ui[7] );
+   MACH64_WRITE( MACH64_VERTEX_2_W, v1->ui[3] );
+   MACH64_WRITE( MACH64_VERTEX_2_SPEC_ARGB, v1->ui[5] );
+   MACH64_WRITE( MACH64_VERTEX_2_Z, ((GLint)(v1->v.z) << 16) );
+   MACH64_WRITE( MACH64_VERTEX_2_ARGB, v1->ui[4] );
+   MACH64_WRITE( MACH64_VERTEX_2_X_Y, (xx[1] << 16) | (yy[1] & 0xffff) );
+
+   if (mmesa->multitex) {
+      MACH64_WRITE( MACH64_VERTEX_2_SECONDARY_S, v1->ui[8] );
+      MACH64_WRITE( MACH64_VERTEX_2_SECONDARY_T, v1->ui[9] );
+      MACH64_WRITE( MACH64_VERTEX_2_SECONDARY_W, v1->ui[10] );
+   }
+
+   MACH64_WRITE( MACH64_VERTEX_3_S, v3->ui[6] );
+   MACH64_WRITE( MACH64_VERTEX_3_T, v3->ui[7] );
+   MACH64_WRITE( MACH64_VERTEX_3_W, v3->ui[3] );
+   MACH64_WRITE( MACH64_VERTEX_3_SPEC_ARGB, v3->ui[5] );
+   MACH64_WRITE( MACH64_VERTEX_3_Z, ((GLint)(v3->v.z) << 16) );
+   MACH64_WRITE( MACH64_VERTEX_3_ARGB, v3->ui[4] );
+   MACH64_WRITE( MACH64_VERTEX_3_X_Y, (xx[2] << 16) | (yy[2] & 0xffff) );
+
+   if (mmesa->multitex) {
+      MACH64_WRITE( MACH64_VERTEX_3_SECONDARY_S, v3->ui[8] );
+      MACH64_WRITE( MACH64_VERTEX_3_SECONDARY_T, v3->ui[9] );
+      MACH64_WRITE( MACH64_VERTEX_3_SECONDARY_W, v3->ui[10] );
+   }
+
+   MACH64_WRITE( MACH64_ONE_OVER_AREA_UC, *(GLuint *)&ooa );
+
+   xx[0] = (GLint)(v2->v.x * 4);
+   yy[0] = (GLint)(v2->v.y * 4);
+
+   ooa = 0.25 * 0.25 * ((xx[0] - xx[2]) * (yy[1] - yy[2]) -
+			(yy[0] - yy[2]) * (xx[1] - xx[2]));
+   ooa = 1.0 / ooa;
+
+   MACH64_WRITE( MACH64_VERTEX_1_S, v2->ui[6] );
+   MACH64_WRITE( MACH64_VERTEX_1_T, v2->ui[7] );
+   MACH64_WRITE( MACH64_VERTEX_1_W, v2->ui[3] );
+   MACH64_WRITE( MACH64_VERTEX_1_SPEC_ARGB, v2->ui[5] );
+   MACH64_WRITE( MACH64_VERTEX_1_Z, ((GLint)(v2->v.z) << 16) );
+   MACH64_WRITE( MACH64_VERTEX_1_ARGB, v2->ui[4] );
+   MACH64_WRITE( MACH64_VERTEX_1_X_Y, (xx[0] << 16) | (yy[0] & 0xffff) );
+
+   if (mmesa->multitex) {
+      MACH64_WRITE( MACH64_VERTEX_1_SECONDARY_S, v2->ui[8] );
+      MACH64_WRITE( MACH64_VERTEX_1_SECONDARY_T, v2->ui[9] );
+      MACH64_WRITE( MACH64_VERTEX_1_SECONDARY_W, v2->ui[10] );
+   }
+
+   MACH64_WRITE( MACH64_ONE_OVER_AREA_UC, *(GLuint *)&ooa );
+
+   UNLOCK_HARDWARE( mmesa );
+}
+#endif
+
+#ifdef MACH64_USE_DMA
+static __inline void mach64_draw_triangle( mach64ContextPtr mmesa,
+					 mach64VertexPtr v0,
+					 mach64VertexPtr v1,
+					 mach64VertexPtr v2 )
+{
+   GLuint vertsize = mmesa->vertex_size;
+   GLuint *vb = (GLuint *)mach64AllocDmaLow( mmesa, 3 * vertsize * 4 );
+   GLuint j;
+
+   mmesa->num_verts += 3;
+   COPY_DWORDS( j, vb, vertsize, v0 );
+   COPY_DWORDS( j, vb, vertsize, v1 );
+   COPY_DWORDS( j, vb, vertsize, v2 );
+}
+#else
+static __inline void mach64_draw_triangle( mach64ContextPtr mmesa,
+					   mach64VertexPtr v0,
+					   mach64VertexPtr v1,
+					   mach64VertexPtr v2 )
+{
+   GLcontext *ctx = mmesa->glCtx;
+   GLint vertsize = mmesa->vertex_size;
+
+   GLint j;
+   GLfloat ooa;
+   GLint xx[3], yy[3]; /* 2 fractional bits for hardware */
+
+   xx[0] = (GLint)(v0->v.x * 4);
+   yy[0] = (GLint)(v0->v.y * 4);
+
+   xx[1] = (GLint)(v1->v.x * 4);
+   yy[1] = (GLint)(v1->v.y * 4);
+
+   xx[2] = (GLint)(v2->v.x * 4);
+   yy[2] = (GLint)(v2->v.y * 4);
+
+   ooa = 0.25 * 0.25 * ((xx[0] - xx[2]) * (yy[1] - yy[2]) -
+			(yy[0] - yy[2]) * (xx[1] - xx[2]));
+ /* FIXME: do we still need to worry about backface culling here? */
+#if 0
+   if ( ooa * ctx->backface_sign < 0 ) {
+      return;
+   }
+#endif
+   ooa = 1.0 / ooa;
+
+   LOCK_HARDWARE( mmesa );
+
+   /* HACK!!!  This is evil shit...
+    */
+   if ( mmesa->dirty ) {
+      mach64EmitHwStateLocked( mmesa );
+   }
+   if ( mmesa->sarea->dirty ) {
+      mach64UploadHwStateLocked( mmesa );
+   }
+
+   MACH64_WRITE( MACH64_VERTEX_1_S, v0->ui[6] );
+   MACH64_WRITE( MACH64_VERTEX_1_T, v0->ui[7] );
+   MACH64_WRITE( MACH64_VERTEX_1_W, v0->ui[3] );
+   MACH64_WRITE( MACH64_VERTEX_1_SPEC_ARGB, v0->ui[5] );
+   MACH64_WRITE( MACH64_VERTEX_1_Z, ((GLint)(v0->v.z) << 16) );
+   MACH64_WRITE( MACH64_VERTEX_1_ARGB, v0->ui[4] );
+   MACH64_WRITE( MACH64_VERTEX_1_X_Y, (xx[0] << 16) | (yy[0] & 0xffff) );
+
+   if (mmesa->multitex) {
+      MACH64_WRITE( MACH64_VERTEX_1_SECONDARY_S, v0->ui[8] );
+      MACH64_WRITE( MACH64_VERTEX_1_SECONDARY_T, v0->ui[9] );
+      MACH64_WRITE( MACH64_VERTEX_1_SECONDARY_W, v0->ui[10] );
+   }
+
+   MACH64_WRITE( MACH64_VERTEX_2_S, v1->ui[6] );
+   MACH64_WRITE( MACH64_VERTEX_2_T, v1->ui[7] );
+   MACH64_WRITE( MACH64_VERTEX_2_W, v1->ui[3] );
+   MACH64_WRITE( MACH64_VERTEX_2_SPEC_ARGB, v1->ui[5] );
+   MACH64_WRITE( MACH64_VERTEX_2_Z, ((GLint)(v1->v.z) << 16) );
+   MACH64_WRITE( MACH64_VERTEX_2_ARGB, v1->ui[4] );
+   MACH64_WRITE( MACH64_VERTEX_2_X_Y, (xx[1] << 16) | (yy[1] & 0xffff) );
+
+   if (mmesa->multitex) {
+      MACH64_WRITE( MACH64_VERTEX_2_SECONDARY_S, v1->ui[8] );
+      MACH64_WRITE( MACH64_VERTEX_2_SECONDARY_T, v1->ui[9] );
+      MACH64_WRITE( MACH64_VERTEX_2_SECONDARY_W, v1->ui[10] );
+   }
+
+   MACH64_WRITE( MACH64_VERTEX_3_S, v2->ui[6] );
+   MACH64_WRITE( MACH64_VERTEX_3_T, v2->ui[7] );
+   MACH64_WRITE( MACH64_VERTEX_3_W, v2->ui[3] );
+   MACH64_WRITE( MACH64_VERTEX_3_SPEC_ARGB, v2->ui[5] );
+   MACH64_WRITE( MACH64_VERTEX_3_Z, ((GLint)(v2->v.z) << 16) );
+   MACH64_WRITE( MACH64_VERTEX_3_ARGB, v2->ui[4] );
+   MACH64_WRITE( MACH64_VERTEX_3_X_Y, (xx[2] << 16) | (yy[2] & 0xffff) );
+
+   if (mmesa->multitex) {
+      MACH64_WRITE( MACH64_VERTEX_3_SECONDARY_S, v2->ui[8] );
+      MACH64_WRITE( MACH64_VERTEX_3_SECONDARY_T, v2->ui[9] );
+      MACH64_WRITE( MACH64_VERTEX_3_SECONDARY_W, v2->ui[10] );
+   }
+
+   MACH64_WRITE( MACH64_ONE_OVER_AREA_UC, *(GLuint *)&ooa );
+
+   UNLOCK_HARDWARE( mmesa );
+}
+#endif /* MACH64_USE_DMA */
+
+#ifdef MACH64_USE_DMA
+static __inline void mach64_draw_line( mach64ContextPtr mmesa,
+				     mach64VertexPtr v0,
+				     mach64VertexPtr v1 )
+{
+   GLuint vertsize = mmesa->vertex_size;
+   GLuint *vb = (GLuint *)mach64AllocDmaLow( mmesa, 2 * vertsize * 4 );
+   GLuint j;
+
+   mmesa->num_verts += 2;
+   COPY_DWORDS( j, vb, vertsize, v0 );
+   COPY_DWORDS( j, vb, vertsize, v1 );
+}
+#else
+static __inline void mach64_draw_line( mach64ContextPtr mmesa,
+				     mach64VertexPtr v0,
+				     mach64VertexPtr v1 )
+{
+}
+#endif /* MACH64_USE_DMA */
+
+#ifdef MACH64_USE_DMA
+static __inline void mach64_draw_point( mach64ContextPtr mmesa,
+				      mach64VertexPtr v0 )
+{
+   int vertsize = mmesa->vertex_size;
+   GLuint *vb = (GLuint *)mach64AllocDmaLow( mmesa, vertsize * 4 );
+   int j;
+
+   mmesa->num_verts += 1;
+   COPY_DWORDS( j, vb, vertsize, v0 );
+}
+#else
+static __inline void mach64_draw_point( mach64ContextPtr mmesa,
+				      mach64VertexPtr v0 )
+{
+}
+#endif /* MACH64_USE_DMA */
+
+/***********************************************************************
+ *          Macros for t_dd_tritmp.h to draw basic primitives          *
+ ***********************************************************************/
+
+#define TRI( a, b, c )				\
+do {						\
+   if (DO_FALLBACK)				\
+      mmesa->draw_tri( mmesa, a, b, c );	\
+   else						\
+      mach64_draw_triangle( mmesa, a, b, c );	\
+} while (0)
+
+#define QUAD( a, b, c, d )			\
+do {						\
+   if (DO_FALLBACK) {				\
+      mmesa->draw_tri( mmesa, a, b, d );	\
+      mmesa->draw_tri( mmesa, b, c, d );	\
+   } else 					\
+      mach64_draw_quad( mmesa, a, b, c, d );	\
+} while (0)
+
+#define LINE( v0, v1 )				\
+do {						\
+   if (DO_FALLBACK)				\
+      mmesa->draw_line( mmesa, v0, v1 );	\
+   else 					\
+      mach64_draw_line( mmesa, v0, v1 );	\
+} while (0)
+
+#define POINT( v0 )				\
+do {						\
+   if (DO_FALLBACK)				\
+      mmesa->draw_point( mmesa, v0 );		\
+   else 					\
+      mach64_draw_point( mmesa, v0 );		\
+} while (0)
+
+
+/***********************************************************************
+ *              Build render functions from dd templates               *
+ ***********************************************************************/
+
+#define MACH64_OFFSET_BIT	0x01
+#define MACH64_TWOSIDE_BIT	0x02
+#define MACH64_UNFILLED_BIT	0x04
+#define MACH64_FALLBACK_BIT	0x08
+#define MACH64_MAX_TRIFUNC	0x10
+
 
 static struct {
-   points_func		points;
+   points_func	        points;
    line_func		line;
    triangle_func	triangle;
    quad_func		quad;
 } rast_tab[MACH64_MAX_TRIFUNC];
 
-#define MACH64_COLOR( to, from )					\
-do {									\
-   (to)[0] = (from)[2];							\
-   (to)[1] = (from)[1];							\
-   (to)[2] = (from)[0];							\
-   (to)[3] = (from)[3];							\
+
+#define DO_FALLBACK (IND & MACH64_FALLBACK_BIT)
+#define DO_OFFSET   (IND & MACH64_OFFSET_BIT)
+#define DO_UNFILLED (IND & MACH64_UNFILLED_BIT)
+#define DO_TWOSIDE  (IND & MACH64_TWOSIDE_BIT)
+#define DO_FLAT      0
+#define DO_TRI       1
+#define DO_QUAD      1
+#define DO_LINE      1
+#define DO_POINTS    1
+#define DO_FULL_QUAD 1
+
+#define HAVE_RGBA   1
+#define HAVE_SPEC   1
+#define HAVE_BACK_COLORS  0
+#define HAVE_HW_FLATSHADE 1
+#define VERTEX mach64Vertex
+#define TAB rast_tab
+
+#define DEPTH_SCALE 1.0
+#define UNFILLED_TRI unfilled_tri
+#define UNFILLED_QUAD unfilled_quad
+#define VERT_X(_v) _v->v.x
+#define VERT_Y(_v) _v->v.y
+#define VERT_Z(_v) _v->v.z
+#define AREA_IS_CCW( a ) (a > 0)
+#define GET_VERTEX(e) (mmesa->verts + (e<<mmesa->vertex_stride_shift))
+
+#define MACH64_COLOR( dst, src )                \
+do {						\
+   dst[0] = src[2];				\
+   dst[1] = src[1];				\
+   dst[2] = src[0];				\
+   dst[3] = src[3];				\
 } while (0)
 
+#define MACH64_SPEC( dst, src )			\
+do {						\
+   dst[0] = src[2];				\
+   dst[1] = src[1];				\
+   dst[2] = src[0];				\
+} while (0)
 
-static void mach64_null_line( GLcontext *ctx, GLuint v1, GLuint v2, GLuint pv )
-{
-}
+#define VERT_SET_RGBA( v, c )    MACH64_COLOR( v->ub4[coloroffset], c )
+#define VERT_COPY_RGBA( v0, v1 ) v0->ui[coloroffset] = v1->ui[coloroffset]
+#define VERT_SAVE_RGBA( idx )    color[idx] = v[idx]->ui[coloroffset]
+#define VERT_RESTORE_RGBA( idx ) v[idx]->ui[coloroffset] = color[idx]
 
-static void mach64_null_points( GLcontext *ctx, GLuint first, GLuint last )
-{
-}
+#define VERT_SET_SPEC( v, c )    if (havespec) MACH64_SPEC( v->ub4[5], c )
+#define VERT_COPY_SPEC( v0, v1 ) if (havespec) COPY_3V(v0->ub4[5], v1->ub4[5])
+#define VERT_SAVE_SPEC( idx )    if (havespec) spec[idx] = v[idx]->ui[5]
+#define VERT_RESTORE_SPEC( idx ) if (havespec) v[idx]->ui[5] = spec[idx]
 
-static void mach64_null_triangle( GLcontext *ctx, GLuint v0, GLuint v1,
-				  GLuint v2, GLuint pv )
-{
-}
+#define LOCAL_VARS(n)						\
+   mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);		\
+   GLuint color[n], spec[n];					\
+   GLuint coloroffset = (mmesa->vertex_size == 4 ? 3 : 4);	\
+   GLboolean havespec = (mmesa->vertex_size == 4 ? 0 : 1);	\
+   (void) color; (void) spec; (void) coloroffset; (void) havespec;
 
-static void mach64_null_quad( GLcontext *ctx, GLuint v0, GLuint v1,
-			      GLuint v2, GLuint v3, GLuint pv )
-{
-}
+/***********************************************************************
+ *                Helpers for rendering unfilled primitives            *
+ ***********************************************************************/
+
+#define RASTERIZE(x) if (mmesa->hw_primitive != hw_prim[x]) \
+                        mach64RasterPrimitive( ctx, hw_prim[x] )
+#define RENDER_PRIMITIVE mmesa->render_primitive
+#define IND MACH64_FALLBACK_BIT
+#define TAG(x) x
+#include "tnl_dd/t_dd_unfilled.h"
+#undef IND
 
 
-static void mach64PrintRenderState( const char *msg, GLuint state )
-{
-   fprintf( stderr, "%s: (0x%x) %s%s%s%s%s\n",
-	    msg, state,
-	    (state & MACH64_FLAT_BIT)       ? "flat, "       : "",
-	    (state & MACH64_OFFSET_BIT)     ? "offset, "     : "",
-	    (state & MACH64_TWOSIDE_BIT)    ? "twoside, "    : "",
-	    (state & MACH64_NODRAW_BIT)     ? "no-draw, "    : "",
-	    (state & MACH64_FALLBACK_BIT)   ? "fallback"     : "" );
-}
+/***********************************************************************
+ *                      Generate GL render functions                   *
+ ***********************************************************************/
+
 
 #define IND (0)
 #define TAG(x) x
-#include "mach64_tritmp.h"
-
-#define IND (MACH64_FLAT_BIT)
-#define TAG(x) x##_flat
-#include "mach64_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (MACH64_OFFSET_BIT)
 #define TAG(x) x##_offset
-#include "mach64_tritmp.h"
-
-#define IND (MACH64_OFFSET_BIT | MACH64_FLAT_BIT)
-#define TAG(x) x##_offset_flat
-#include "mach64_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
 #define IND (MACH64_TWOSIDE_BIT)
 #define TAG(x) x##_twoside
-#include "mach64_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
-#define IND (MACH64_TWOSIDE_BIT | MACH64_FLAT_BIT)
-#define TAG(x) x##_twoside_flat
-#include "mach64_tritmp.h"
-
-#define IND (MACH64_TWOSIDE_BIT | MACH64_OFFSET_BIT)
+#define IND (MACH64_TWOSIDE_BIT|MACH64_OFFSET_BIT)
 #define TAG(x) x##_twoside_offset
-#include "mach64_tritmp.h"
+#include "tnl_dd/t_dd_tritmp.h"
 
-#define IND (MACH64_TWOSIDE_BIT | MACH64_OFFSET_BIT | MACH64_FLAT_BIT)
-#define TAG(x) x##_twoside_offset_flat
-#include "mach64_tritmp.h"
+#define IND (MACH64_UNFILLED_BIT)
+#define TAG(x) x##_unfilled
+#include "tnl_dd/t_dd_tritmp.h"
+
+#define IND (MACH64_OFFSET_BIT|MACH64_UNFILLED_BIT)
+#define TAG(x) x##_offset_unfilled
+#include "tnl_dd/t_dd_tritmp.h"
+
+#define IND (MACH64_TWOSIDE_BIT|MACH64_UNFILLED_BIT)
+#define TAG(x) x##_twoside_unfilled
+#include "tnl_dd/t_dd_tritmp.h"
+
+#define IND (MACH64_TWOSIDE_BIT|MACH64_OFFSET_BIT|MACH64_UNFILLED_BIT)
+#define TAG(x) x##_twoside_offset_unfilled
+#include "tnl_dd/t_dd_tritmp.h"
+
+#define IND (MACH64_FALLBACK_BIT)
+#define TAG(x) x##_fallback
+#include "tnl_dd/t_dd_tritmp.h"
+
+#define IND (MACH64_OFFSET_BIT|MACH64_FALLBACK_BIT)
+#define TAG(x) x##_offset_fallback
+#include "tnl_dd/t_dd_tritmp.h"
+
+#define IND (MACH64_TWOSIDE_BIT|MACH64_FALLBACK_BIT)
+#define TAG(x) x##_twoside_fallback
+#include "tnl_dd/t_dd_tritmp.h"
+
+#define IND (MACH64_TWOSIDE_BIT|MACH64_OFFSET_BIT|MACH64_FALLBACK_BIT)
+#define TAG(x) x##_twoside_offset_fallback
+#include "tnl_dd/t_dd_tritmp.h"
+
+#define IND (MACH64_UNFILLED_BIT|MACH64_FALLBACK_BIT)
+#define TAG(x) x##_unfilled_fallback
+#include "tnl_dd/t_dd_tritmp.h"
+
+#define IND (MACH64_OFFSET_BIT|MACH64_UNFILLED_BIT|MACH64_FALLBACK_BIT)
+#define TAG(x) x##_offset_unfilled_fallback
+#include "tnl_dd/t_dd_tritmp.h"
+
+#define IND (MACH64_TWOSIDE_BIT|MACH64_UNFILLED_BIT|MACH64_FALLBACK_BIT)
+#define TAG(x) x##_twoside_unfilled_fallback
+#include "tnl_dd/t_dd_tritmp.h"
+
+#define IND (MACH64_TWOSIDE_BIT|MACH64_OFFSET_BIT|MACH64_UNFILLED_BIT| \
+	     MACH64_FALLBACK_BIT)
+#define TAG(x) x##_twoside_offset_unfilled_fallback
+#include "tnl_dd/t_dd_tritmp.h"
 
 
-void mach64DDTriangleFuncsInit( void )
+static void init_rast_tab( void )
 {
-   int i;
-
    init();
-   init_flat();
    init_offset();
-   init_offset_flat();
    init_twoside();
-   init_twoside_flat();
    init_twoside_offset();
-   init_twoside_offset_flat();
+   init_unfilled();
+   init_offset_unfilled();
+   init_twoside_unfilled();
+   init_twoside_offset_unfilled();
+   init_fallback();
+   init_offset_fallback();
+   init_twoside_fallback();
+   init_twoside_offset_fallback();
+   init_unfilled_fallback();
+   init_offset_unfilled_fallback();
+   init_twoside_unfilled_fallback();
+   init_twoside_offset_unfilled_fallback();
+}
 
-   for ( i = 0 ; i < MACH64_MAX_TRIFUNC ; i++ ) {
-      if ( i & MACH64_NODRAW_BIT ) {
-	 rast_tab[i].points	= mach64_null_points;
-	 rast_tab[i].line	= mach64_null_line;
-	 rast_tab[i].triangle	= mach64_null_triangle;
-	 rast_tab[i].quad	= mach64_null_quad;
+
+/***********************************************************************
+ *                    Rasterization fallback helpers                   *
+ ***********************************************************************/
+
+
+/* This code is hit only when a mix of accelerated and unaccelerated
+ * primitives are being drawn, and only for the unaccelerated
+ * primitives.
+ */
+static void
+mach64_fallback_tri( mach64ContextPtr mmesa,
+		     mach64Vertex *v0,
+		     mach64Vertex *v1,
+		     mach64Vertex *v2 )
+{
+   GLcontext *ctx = mmesa->glCtx;
+   SWvertex v[3];
+   mach64_translate_vertex( ctx, v0, &v[0] );
+   mach64_translate_vertex( ctx, v1, &v[1] );
+   mach64_translate_vertex( ctx, v2, &v[2] );
+   _swrast_Triangle( ctx, &v[0], &v[1], &v[2] );
+}
+
+
+static void
+mach64_fallback_line( mach64ContextPtr mmesa,
+		    mach64Vertex *v0,
+		    mach64Vertex *v1 )
+{
+   GLcontext *ctx = mmesa->glCtx;
+   SWvertex v[2];
+   mach64_translate_vertex( ctx, v0, &v[0] );
+   mach64_translate_vertex( ctx, v1, &v[1] );
+   _swrast_Line( ctx, &v[0], &v[1] );
+}
+
+
+static void
+mach64_fallback_point( mach64ContextPtr mmesa,
+		     mach64Vertex *v0 )
+{
+   GLcontext *ctx = mmesa->glCtx;
+   SWvertex v[1];
+   mach64_translate_vertex( ctx, v0, &v[0] );
+   _swrast_Point( ctx, &v[0] );
+}
+
+
+
+/**********************************************************************/
+/*               Render unclipped begin/end objects                   */
+/**********************************************************************/
+
+#define VERT(x) (mach64Vertex *)(mach64verts + (x << shift))
+#define RENDER_POINTS( start, count )		\
+   for ( ; start < count ; start++)		\
+      mach64_draw_point( mmesa, VERT(start) )
+#define RENDER_LINE( v0, v1 ) \
+   mach64_draw_line( mmesa, VERT(v0), VERT(v1) )
+#define RENDER_TRI( v0, v1, v2 )  \
+   mach64_draw_triangle( mmesa, VERT(v0), VERT(v1), VERT(v2) )
+#define RENDER_QUAD( v0, v1, v2, v3 ) \
+   mach64_draw_quad( mmesa, VERT(v0), VERT(v1), VERT(v2), VERT(v3) )
+#define INIT(x) do {					\
+   if (0) fprintf(stderr, "%s\n", __FUNCTION__);	\
+   mach64RenderPrimitive( ctx, x );			\
+} while (0)
+#undef LOCAL_VARS
+#define LOCAL_VARS						\
+    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);		\
+    const GLuint shift = mmesa->vertex_stride_shift;		\
+    const char *mach64verts = (char *)mmesa->verts;		\
+    const GLuint * const elt = TNL_CONTEXT(ctx)->vb.Elts;	\
+    (void) elt;
+#define RESET_STIPPLE
+#define RESET_OCCLUSION
+#define PRESERVE_VB_DEFS
+#define ELT(x) (x)
+#define TAG(x) mach64_##x##_verts
+#include "tnl/t_vb_rendertmp.h"
+#undef ELT
+#undef TAG
+#define TAG(x) mach64_##x##_elts
+#define ELT(x) elt[x]
+#include "tnl/t_vb_rendertmp.h"
+
+
+/**********************************************************************/
+/*                    Render clipped primitives                       */
+/**********************************************************************/
+
+static void mach64RenderClippedPoly( GLcontext *ctx, const GLuint *elts,
+				     GLuint n )
+{
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
+   struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
+
+   /* Render the new vertices as an unclipped polygon.
+    */
+   {
+      GLuint *tmp = VB->Elts;
+      VB->Elts = (GLuint *)elts;
+      tnl->Driver.Render.PrimTabElts[GL_POLYGON]( ctx, 0, n, PRIM_BEGIN|PRIM_END );
+      VB->Elts = tmp;
+   }
+}
+
+static void mach64RenderClippedLine( GLcontext *ctx, GLuint ii, GLuint jj )
+{
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
+   tnl->Driver.Render.Line( ctx, ii, jj );
+}
+
+static void mach64FastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
+					 GLuint n )
+{
+   mach64ContextPtr mmesa = MACH64_CONTEXT( ctx );
+   GLuint vertsize = mmesa->vertex_size;
+   GLuint *vb = mach64AllocDmaLow( mmesa, (n-2) * 3 * 4 * vertsize );
+   GLubyte *mach64verts = (GLubyte *)mmesa->verts;
+   const GLuint shift = mmesa->vertex_stride_shift;
+   const GLuint *start = (const GLuint *)VERT(elts[0]);
+   int i,j;
+
+   mmesa->num_verts += (n-2) * 3;
+
+   for (i = 2 ; i < n ; i++) {
+      COPY_DWORDS( j, vb, vertsize, (mach64VertexPtr) start );
+      COPY_DWORDS( j, vb, vertsize, (mach64VertexPtr) VERT(elts[i-1]) );
+      COPY_DWORDS( j, vb, vertsize, (mach64VertexPtr) VERT(elts[i]) );
+   }
+}
+
+/**********************************************************************/
+/*                    Choose render functions                         */
+/**********************************************************************/
+
+#define _MACH64_NEW_RENDER_STATE (_DD_NEW_LINE_STIPPLE |	\
+			          _DD_NEW_LINE_SMOOTH |		\
+			          _DD_NEW_POINT_SMOOTH |	\
+			          _DD_NEW_TRI_SMOOTH |		\
+			          _DD_NEW_TRI_UNFILLED |	\
+			          _DD_NEW_TRI_LIGHT_TWOSIDE |	\
+			          _DD_NEW_TRI_OFFSET)		\
+
+
+#define POINT_FALLBACK (DD_POINT_SMOOTH)
+#define LINE_FALLBACK (DD_LINE_STIPPLE|DD_LINE_SMOOTH)
+#define TRI_FALLBACK (DD_TRI_SMOOTH)
+#define ANY_FALLBACK_FLAGS (POINT_FALLBACK|LINE_FALLBACK|TRI_FALLBACK)
+#define ANY_RASTER_FLAGS (DD_TRI_LIGHT_TWOSIDE|DD_TRI_OFFSET|DD_TRI_UNFILLED)
+
+
+static void mach64ChooseRenderState(GLcontext *ctx)
+{
+   mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
+   GLuint flags = ctx->_TriangleCaps;
+   GLuint index = 0;
+
+   if (flags & (ANY_RASTER_FLAGS|ANY_FALLBACK_FLAGS)) {
+      mmesa->draw_point = mach64_draw_point;
+      mmesa->draw_line = mach64_draw_line;
+      mmesa->draw_tri = mach64_draw_triangle;
+
+      if (flags & ANY_RASTER_FLAGS) {
+	 if (flags & DD_TRI_LIGHT_TWOSIDE) index |= MACH64_TWOSIDE_BIT;
+	 if (flags & DD_TRI_OFFSET)        index |= MACH64_OFFSET_BIT;
+	 if (flags & DD_TRI_UNFILLED)      index |= MACH64_UNFILLED_BIT;
+      }
+
+      /* Hook in fallbacks for specific primitives.
+       */
+      if (flags & (POINT_FALLBACK|LINE_FALLBACK|TRI_FALLBACK)) {
+	 if (flags & POINT_FALLBACK) mmesa->draw_point = mach64_fallback_point;
+	 if (flags & LINE_FALLBACK)  mmesa->draw_line = mach64_fallback_line;
+	 if (flags & TRI_FALLBACK)   mmesa->draw_tri = mach64_fallback_tri;
+	 index |= MACH64_FALLBACK_BIT;
+      }
+   }
+
+   if (index != mmesa->RenderIndex) {
+      TNLcontext *tnl = TNL_CONTEXT(ctx);
+      tnl->Driver.Render.Points = rast_tab[index].points;
+      tnl->Driver.Render.Line = rast_tab[index].line;
+      tnl->Driver.Render.Triangle = rast_tab[index].triangle;
+      tnl->Driver.Render.Quad = rast_tab[index].quad;
+
+      if (index == 0) {
+	 tnl->Driver.Render.PrimTabVerts = mach64_render_tab_verts;
+	 tnl->Driver.Render.PrimTabElts = mach64_render_tab_elts;
+	 tnl->Driver.Render.ClippedLine = rast_tab[index].line;
+#if MACH64_USE_DMA
+	 tnl->Driver.Render.ClippedPolygon = mach64FastRenderClippedPoly;
+#else
+	 tnl->Driver.Render.ClippedPolygon = mach64RenderClippedPoly;
+#endif
+      } else {
+	 tnl->Driver.Render.PrimTabVerts = _tnl_render_tab_verts;
+	 tnl->Driver.Render.PrimTabElts = _tnl_render_tab_elts;
+	 tnl->Driver.Render.ClippedLine = mach64RenderClippedLine;
+	 tnl->Driver.Render.ClippedPolygon = mach64RenderClippedPoly;
+      }
+
+      mmesa->RenderIndex = index;
+   }
+}
+
+/**********************************************************************/
+/*                 Validate state at pipeline start                   */
+/**********************************************************************/
+
+static void mach64RunPipeline( GLcontext *ctx )
+{
+   mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
+
+   if (mmesa->new_state)
+      mach64DDUpdateHWState( ctx );
+
+   if (!mmesa->Fallback && mmesa->NewGLState) {
+      if (mmesa->NewGLState & _MACH64_NEW_VERTEX_STATE)
+	 mach64ChooseVertexState( ctx );
+
+      if (mmesa->NewGLState & _MACH64_NEW_RENDER_STATE)
+	 mach64ChooseRenderState( ctx );
+
+      mmesa->NewGLState = 0;
+   }
+
+   _tnl_run_pipeline( ctx );
+}
+
+/**********************************************************************/
+/*                 High level hooks for t_vb_render.c                 */
+/**********************************************************************/
+
+/* This is called when Mesa switches between rendering triangle
+ * primitives (such as GL_POLYGON, GL_QUADS, GL_TRIANGLE_STRIP, etc),
+ * and lines, points and bitmaps.
+ *
+ * As the rage128 uses triangles to render lines and points, it is
+ * necessary to turn off hardware culling when rendering these
+ * primitives.
+ */
+
+/* FIXME: is this callback necessary for mach64? */
+static void mach64RasterPrimitive( GLcontext *ctx, GLuint hwprim )
+{
+   mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
+
+#if 0
+   mmesa->setup.dp_gui_master_cntl_c &= ~MACH64_GMC_BRUSH_NONE;
+
+   if ( ctx->Polygon.StippleFlag && hwprim == GL_TRIANGLES ) {
+      mmesa->setup.dp_gui_master_cntl_c |= MACH64_GMC_BRUSH_32x32_MONO_FG_LA;
+   }
+   else {
+      mmesa->setup.dp_gui_master_cntl_c |= MACH64_GMC_BRUSH_SOLID_COLOR;
+   }
+#endif
+
+   mmesa->new_state |= MACH64_NEW_CONTEXT;
+   mmesa->dirty |= MACH64_UPLOAD_CONTEXT;
+
+   if (mmesa->hw_primitive != hwprim) {
+      FLUSH_BATCH( mmesa );
+      mmesa->hw_primitive = hwprim;
+   }
+}
+
+static void mach64RenderPrimitive( GLcontext *ctx, GLenum prim )
+{
+   mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
+   GLuint hw = hw_prim[prim];
+   mmesa->render_primitive = prim;
+   if (prim >= GL_TRIANGLES && (ctx->_TriangleCaps & DD_TRI_UNFILLED))
+      return;
+   mach64RasterPrimitive( ctx, hw );
+}
+
+
+static void mach64RenderStart( GLcontext *ctx )
+{
+   /* Check for projective texturing.  Make sure all texcoord
+    * pointers point to something.  (fix in mesa?)
+    */
+   mach64CheckTexSizes( ctx );
+}
+
+static void mach64RenderFinish( GLcontext *ctx )
+{
+   if (MACH64_CONTEXT(ctx)->RenderIndex & MACH64_FALLBACK_BIT)
+      _swrast_flush( ctx );
+}
+
+
+/**********************************************************************/
+/*           Transition to/from hardware rasterization.               */
+/**********************************************************************/
+
+void mach64Fallback( GLcontext *ctx, GLuint bit, GLboolean mode )
+{
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
+   mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
+   GLuint oldfallback = mmesa->Fallback;
+
+   if (mode) {
+      mmesa->Fallback |= bit;
+      if (oldfallback == 0) {
+	 FLUSH_BATCH( mmesa );
+	 _swsetup_Wakeup( ctx );
+	 mmesa->RenderIndex = ~0;
+      }
+   }
+   else {
+      mmesa->Fallback &= ~bit;
+      if (oldfallback == bit) {
+	 _swrast_flush( ctx );
+	 tnl->Driver.Render.Start = mach64RenderStart;
+	 tnl->Driver.Render.PrimitiveNotify = mach64RenderPrimitive;
+	 tnl->Driver.Render.Finish = mach64RenderFinish;
+	 tnl->Driver.Render.BuildVertices = mach64BuildVertices;
+	 mmesa->NewGLState |= (_MACH64_NEW_RENDER_STATE|
+			       _MACH64_NEW_VERTEX_STATE);
       }
    }
 }
 
+/**********************************************************************/
+/*                            Initialization.                         */
+/**********************************************************************/
 
-#define ALL_FALLBACK	(DD_MULTIDRAW | DD_SELECT | DD_FEEDBACK | DD_STENCIL)
-#define POINT_FALLBACK	(ALL_FALLBACK | DD_POINT_SMOOTH | DD_POINT_ATTEN)
-#define LINE_FALLBACK	(ALL_FALLBACK | DD_LINE_SMOOTH | DD_LINE_STIPPLE)
-#define TRI_FALLBACK	(ALL_FALLBACK | DD_TRI_SMOOTH | DD_TRI_STIPPLE | DD_TRI_UNFILLED)
-#define ANY_FALLBACK	(POINT_FALLBACK | LINE_FALLBACK | TRI_FALLBACK)
-#define ANY_RASTER_FLAGS (/*DD_FLATSHADE |*/ DD_TRI_LIGHT_TWOSIDE | DD_TRI_OFFSET | DD_Z_NEVER)
-
-/* Setup the Point, Line, Triangle and Quad functions based on the
- * current rendering state.  Wherever possible, use the hardware to
- * render the primitive.  Otherwise, fallback to software rendering.
- */
-void mach64DDChooseRenderState( GLcontext *ctx )
+void mach64InitTriFuncs( GLcontext *ctx )
 {
-   mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);
-   GLuint flags = ctx->TriangleCaps;
-   CARD32 index = 0;
+   TNLcontext *tnl = TNL_CONTEXT(ctx);
+   static int firsttime = 1;
 
-   if ( mmesa->Fallback ) {
-      mmesa->RenderIndex = MACH64_FALLBACK_BIT;
-      return;
+   if (firsttime) {
+      init_rast_tab();
+      firsttime = 0;
    }
 
-   if ( flags & ANY_RASTER_FLAGS ) {
-      if ( flags & DD_FLATSHADE )		index |= MACH64_FLAT_BIT;
-      if ( flags & DD_TRI_LIGHT_TWOSIDE )	index |= MACH64_TWOSIDE_BIT;
-      if ( flags & DD_TRI_OFFSET )		index |= MACH64_OFFSET_BIT;
-      if ( flags & DD_Z_NEVER )			index |= MACH64_NODRAW_BIT;
-   }
+   tnl->Driver.RunPipeline = mach64RunPipeline;
+   tnl->Driver.Render.Start = mach64RenderStart;
+   tnl->Driver.Render.Finish = mach64RenderFinish;
+   tnl->Driver.Render.PrimitiveNotify = mach64RenderPrimitive;
+   tnl->Driver.Render.ResetLineStipple = _swrast_ResetLineStipple;
+   tnl->Driver.Render.BuildVertices = mach64BuildVertices;
 
-   mmesa->PointsFunc	= rast_tab[index].points;
-   mmesa->LineFunc	= rast_tab[index].line;
-   mmesa->TriangleFunc	= rast_tab[index].triangle;
-   mmesa->QuadFunc	= rast_tab[index].quad;
-
-   mmesa->RenderIndex = index;
-   mmesa->IndirectTriangles = 0;
-
-   if ( flags & ANY_FALLBACK ) {
-      mmesa->RenderIndex |= MACH64_FALLBACK_BIT;
-
-      if ( flags & POINT_FALLBACK ) {
-	 mmesa->PointsFunc = 0;
-	 mmesa->IndirectTriangles |= DD_POINT_SW_RASTERIZE;
-      }
-
-      if ( flags & LINE_FALLBACK ) {
-	 mmesa->LineFunc = 0;
-	 mmesa->IndirectTriangles |= DD_LINE_SW_RASTERIZE;
-      }
-
-      if ( flags & TRI_FALLBACK ) {
-	 mmesa->TriangleFunc = 0;
-	 mmesa->QuadFunc = 0;
-	 mmesa->IndirectTriangles |= (DD_TRI_SW_RASTERIZE |
-				      DD_QUAD_SW_RASTERIZE);
-      }
-   }
-
-   if ( 0 ) {
-      gl_print_tri_caps( "tricaps", ctx->TriangleCaps );
-      mach64PrintRenderState( "mach64 render state", mmesa->RenderIndex );
-   }
+/*     mach64Fallback( ctx, 0x100000, 1 ); */
 }
