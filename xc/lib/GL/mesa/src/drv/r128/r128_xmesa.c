@@ -48,23 +48,6 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 extern void __driRegisterExtensions( void );
 
-#ifndef R128_DEBUG
-int R128_DEBUG = (0
-/*		  | DEBUG_ALWAYS_SYNC */
-/*		  | DEBUG_VERBOSE_API */
-/*		  | DEBUG_VERBOSE_MSG */
-/*		  | DEBUG_VERBOSE_LRU */
-/*		  | DEBUG_VERBOSE_DRI */
-/*		  | DEBUG_VERBOSE_IOCTL */
-/*		  | DEBUG_VERBOSE_2D */
-   );
-#endif
-
-#if DEBUG_LOCKING
-char *prevLockFile = NULL;
-int   prevLockLine = 0;
-#endif
-
 static r128ContextPtr r128Context = NULL;
 
 
@@ -232,56 +215,6 @@ GLboolean XMesaUnbindContext(__DRIcontextPrivate *driContextPriv)
  */
 void __driRegisterExtensions( void )
 {
-}
-
-/* Update the hardware state.  This is called if another context has
- * grabbed the hardware lock, which includes the X server.  This
- * function also updates the driver's window state after the X server
- * moves, resizes or restacks a window -- the change will be reflected
- * in the drawable position and clip rects.  Since the X server grabs
- * the hardware lock when it changes the window state, this routine will
- * automatically be called after such a change.
- */
-void r128GetLock( r128ContextPtr r128ctx, GLuint flags )
-{
-   __DRIdrawablePrivate *dPriv = r128ctx->driDrawable;
-   __DRIscreenPrivate *sPriv = r128ctx->driScreen;
-   R128SAREAPriv *sarea = r128ctx->sarea;
-   int stamp = dPriv->lastStamp;
-   int i;
-
-   drmGetLock( r128ctx->driFd, r128ctx->hHWContext, flags );
-
-   /* The window might have moved, so we might need to get new clip
-    * rects.
-    *
-    * NOTE: This releases and regrabs the hw lock to allow the X server
-    * to respond to the DRI protocol request for new drawable info.
-    * Since the hardware state depends on having the latest drawable
-    * clip rects, all state checking must be done _after_ this call.
-    */
-   XMESA_VALIDATE_DRAWABLE_INFO( r128ctx->display, sPriv, dPriv );
-
-   if ( stamp != dPriv->lastStamp ) {
-      r128ctx->new_state |= R128_NEW_WINDOW | R128_NEW_CLIP;
-      r128ctx->SetupDone = 0;
-   }
-
-   r128ctx->dirty |= R128_UPLOAD_CONTEXT | R128_UPLOAD_CLIPRECTS;
-
-   r128ctx->numClipRects = dPriv->numClipRects;
-   r128ctx->pClipRects = dPriv->pClipRects;
-
-   if ( sarea->ctxOwner != r128ctx->hHWContext ) {
-      sarea->ctxOwner = r128ctx->hHWContext;
-      r128ctx->dirty = R128_UPLOAD_ALL;
-   }
-
-   for ( i = 0 ; i < r128ctx->lastTexHeap ; i++ ) {
-      if ( sarea->texAge[i] != r128ctx->lastTexAge[i] ) {
-	 r128AgeTextures( r128ctx, i );
-      }
-   }
 }
 
 #endif

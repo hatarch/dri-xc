@@ -48,6 +48,18 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "simple_list.h"
 #include "mem.h"
 
+#ifndef R128_DEBUG
+int R128_DEBUG = (0
+/*		  | DEBUG_ALWAYS_SYNC */
+/*		  | DEBUG_VERBOSE_API */
+/*		  | DEBUG_VERBOSE_MSG */
+/*		  | DEBUG_VERBOSE_LRU */
+/*		  | DEBUG_VERBOSE_DRI */
+/*		  | DEBUG_VERBOSE_IOCTL */
+/*		  | DEBUG_VERBOSE_2D */
+   );
+#endif
+
 /* Create the device specific context */
 GLboolean r128CreateContext(Display *dpy, GLvisual *glVisual,
 			    __DRIcontextPrivate *driContextPriv)

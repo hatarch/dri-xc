@@ -50,6 +50,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		r128_fastpath.c \
 		r128_eltpath.c \
 		r128_ioctl.c \
+		r128_lock.c \
 		r128_pipeline.c \
                 r128_screen.c \
 		r128_span.c \
@@ -64,6 +65,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		r128_fastpath.o \
 		r128_eltpath.o \
 		r128_ioctl.o \
+		r128_lock.o \
 		r128_pipeline.o \
                 r128_screen.o \
 		r128_span.o \

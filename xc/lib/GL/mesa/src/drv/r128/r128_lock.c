@@ -34,6 +34,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #include "r128_context.h"
 #include "r128_lock.h"
+#include "r128_tex.h"
 
 #if DEBUG_LOCKING
 char *prevLockFile = NULL;
@@ -70,7 +71,7 @@ void r128GetLock( r128ContextPtr r128ctx, GLuint flags )
    XMESA_VALIDATE_DRAWABLE_INFO( r128ctx->display, sPriv, dPriv );
 
    if ( stamp != dPriv->lastStamp ) {
-      r128ctx->new_state |= R128_NEW_WINDOW;
+      r128ctx->new_state |= R128_NEW_WINDOW | R128_NEW_CLIP;
       r128ctx->SetupDone = 0;
    }
 
