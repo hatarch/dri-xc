@@ -73,7 +73,7 @@ static void mach64RenderPrimitive( GLcontext *ctx, GLenum prim );
 #if defined(USE_X86_ASM)
 #define DO_COPY_VERTEX( vb, vertsize, v, n, m )				\
 do {									\
-   register const CARD32 *__p __asm__( "esi" ) = (CARD32 *)v;		\
+   register const CARD32 *__p __asm__( "esi" ) = (CARD32 *)v + 10 - vertsize;		\
    register int __s __asm__( "ecx" ) = vertsize;			\
    if ( vertsize > 7 ) {						\
       *vb++ = (2 << 16) | ADRINDEX( MACH64_VERTEX_##n##_SECONDARY_S );	\
@@ -91,7 +91,7 @@ do {									\
 #else
 #define DO_COPY_VERTEX( vb, vertsize, v, n, m )				\
 do {									\
-   CARD32 *__p = (CARD32 *)v;						\
+   CARD32 *__p = (CARD32 *)v + 10 - vertsize;				\
    int __s = vertsize;							\
    if ( vertsize > 7 ) {						\
       LE32_OUT( vb++, (2 << 16) |					\
@@ -125,7 +125,7 @@ static __inline void mach64_draw_quad( mach64ContextPtr mmesa,
    GLint a;
    GLfloat ooa;
    GLuint xy;
-   const GLuint xyoffset = vertsize - 1;
+   const GLuint xyoffset = 9;
    GLint xx[3], yy[3]; /* 2 fractional bits for hardware */
    unsigned vbsiz = (vertsize + (vertsize > 7 ? 2 : 1)) * 4 + 2;
    CARD32 *vb, *vbchk;
@@ -433,7 +433,7 @@ static __inline void mach64_draw_triangle( mach64ContextPtr mmesa,
    GLint a;
    GLfloat ooa;
    GLuint xy;
-   const GLuint xyoffset = vertsize - 1;
+   const GLuint xyoffset = 9;
    GLint xx[3], yy[3]; /* 2 fractional bits for hardware */
    unsigned vbsiz = (vertsize + (vertsize > 7 ? 2 : 1)) * 3 + 1;
    CARD32 *vb, *vbchk;
@@ -680,7 +680,7 @@ static __inline void mach64_draw_line( mach64ContextPtr mmesa,
    GLfloat ooa;
    GLuint *pxy0, *pxy1;
    GLuint xy0old, xy0, xy1old, xy1;
-   const GLuint xyoffset = vertsize - 1;
+   const GLuint xyoffset = 9;
    GLint x0, y0, x1, y1;
    GLint dx, dy, ix, iy;
    unsigned vbsiz = (vertsize + (vertsize > 7 ? 2 : 1)) * 4 + 2;
@@ -968,7 +968,7 @@ static __inline void mach64_draw_point( mach64ContextPtr mmesa,
    GLfloat ooa;
    GLuint *pxy;
    GLuint xyold, xy;
-   const GLuint xyoffset = vertsize - 1;
+   const GLuint xyoffset = 9;
    GLint x, y;
    unsigned vbsiz = (vertsize + (vertsize > 7 ? 2 : 1)) * 4 + 2;
    CARD32 *vb, *vbchk;
@@ -1299,13 +1299,14 @@ do {						\
    mach64ContextPtr mmesa = MACH64_CONTEXT(ctx);		\
    GLuint color[n], spec[n];					\
    GLuint vertex_size = mmesa->vertex_size;			\
-   GLuint xyoffset = vertex_size - 1;				\
-   GLuint coloroffset = xyoffset - 1;				\
-   GLuint zoffset = coloroffset - 1;				\
-   GLuint specoffset = zoffset - 1;				\
+   const GLuint xyoffset = 9;					\
+   const GLuint coloroffset = 8;				\
+   const GLuint zoffset = 7;					\
+   const GLuint specoffset = 6;					\
    GLboolean havespec = vertex_size >= 4 ? 1 : 0;		\
    (void) color; (void) spec; (void) vertex_size; 		\
-   (void) coloroffset; (void) specoffset; (void) havespec;
+   (void) xyoffset; (void) coloroffset; (void) zoffset;		\
+   (void) specoffset; (void) havespec;
 
 #else
 
@@ -1587,7 +1588,7 @@ static void mach64FastRenderClippedPoly( GLcontext *ctx, const GLuint *elts,
    GLint a;
    GLfloat ooa;
    GLuint xy;
-   const GLuint xyoffset = vertsize - 1;
+   const GLuint xyoffset = 9;
    GLint xx[3], yy[3]; /* 2 fractional bits for hardware */
    unsigned vbsiz = (vertsize + (vertsize > 7 ? 2 : 1)) * n + (n-2);
    CARD32 *vb, *vbchk;

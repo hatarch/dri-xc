@@ -43,7 +43,7 @@ void TAG(translate_vertex)(GLcontext *ctx,
    GLuint format = GET_VERTEX_FORMAT();
    GLfloat *s = ctx->Viewport._WindowMap.m;
    UNVIEWPORT_VARS;
-   CARD32 *p = (CARD32 *)src;
+   CARD32 *p = (CARD32 *)src + 10 - mmesa->vertex_size;
 
    dst->win[3] = 1.0;
    
@@ -100,7 +100,7 @@ void TAG(translate_vertex)(GLcontext *ctx,
 	 }
    }
 
-   assert( p + 1 == (CARD32 *)((GLuint *)src + mmesa->vertex_size));
+   assert( p + 1 - (CARD32 *)src == 10 );
 	 
    dst->pointSize = ctx->Point._Size;
 }
@@ -111,7 +111,7 @@ void TAG(print_vertex)( GLcontext *ctx, const VERTEX *v )
 {
    LOCALVARS
    GLuint format = GET_VERTEX_FORMAT();
-   CARD32 *p = (CARD32 *)v;
+   CARD32 *p = (CARD32 *)v + 10 - mmesa->vertex_size;
    
    switch ( format ) {
       case TEX1_VERTEX_FORMAT:
@@ -178,7 +178,7 @@ void TAG(print_vertex)( GLcontext *ctx, const VERTEX *v )
 	 }
    }
    
-   assert( p + 1 == (CARD32 *)((GLuint *)v + mmesa->vertex_size));	 
+   assert( p + 1 - (CARD32 *)v == 10 );	 
 
    fprintf(stderr, "\n");
 }

@@ -208,7 +208,9 @@ static void TAG(emit)( GLcontext *ctx,
 	 }
 #endif /* DO_PTEX */
 	 tc1 =  (GLfloat (*)[4])((GLubyte *)tc1 +  tc1_stride);
-#endif /* DO_TEX1 */
+#else /* !DO_TEX1 */
+	 p += 3;
+#endif /* !DO_TEX1 */
 	    
 #if DO_TEX0
 #if DO_PTEX
@@ -238,9 +240,9 @@ static void TAG(emit)( GLcontext *ctx,
 	 }
 #endif /* DO_PTEX */
 	 tc0 =  (GLfloat (*)[4])((GLubyte *)tc0 +  tc0_stride);
-#elif DO_TEX1
+#else /* !DO_TEX0 */
 	 p += 3;
-#endif
+#endif /* !DO_TEX0 */
 
 #if DO_SPEC
 	 ((GLubyte *)p)[0] = spec[0][2];			/* VERTEX_?_SPEC_B */
@@ -252,9 +254,7 @@ static void TAG(emit)( GLcontext *ctx,
 	 ((GLubyte *)p)[3] = fog[0] * 255.0;			/* VERTEX_?_SPEC_A */
 	 STRIDE_F(fog, fog_stride);
 #endif
-#if DO_TEX1 || DO_TEX0 || DO_SPEC || DO_FOG
 	 p++;
-#endif
 	    
 #if DO_XYZW
 	 if (mask[i] == 0) {
@@ -262,9 +262,7 @@ static void TAG(emit)( GLcontext *ctx,
 	    LE32_OUT( p++, VIEWPORT_Z( coord[0][2] ) );		/* VERTEX_?_Z */
 	 } else {
 #endif
-#if DO_TEX1 || DO_TEX0 || DO_SPEC || DO_FOG || DO_RGBA || DO_XYZW
 	    p++;
-#endif
 #if DO_XYZW
 	 }
 #endif
@@ -275,7 +273,7 @@ static void TAG(emit)( GLcontext *ctx,
 	 *((GLubyte *)p)++ = col[0][0];				/* VERTEX_?_R */
 	 *((GLubyte *)p)++ = col[0][3];				/* VERTEX_?_A */
 	 STRIDE_4UB(col, col_stride);
-#elif DO_TEX1 || DO_TEX0 || DO_SPEC || DO_FOG || DO_XYZW
+#else
 	 p++;
 #endif
 
@@ -301,7 +299,7 @@ static void TAG(emit)( GLcontext *ctx,
 	 coord =  (GLfloat (*)[4])((GLubyte *)coord +  coord_stride);
 #endif
 	 
-	 assert( p + 1 == (CARD32 *)((GLuint *)v + mmesa->vertex_size));
+	 assert( p + 1 - (CARD32 *)v == 10 );
       }
    }
    else {
@@ -346,7 +344,9 @@ static void TAG(emit)( GLcontext *ctx,
 #if DO_PTEX
 	 }
 #endif /* DO_PTEX */
-#endif /* DO_TEX1 */
+#else /* !DO_TEX1 */
+	 p += 3;
+#endif /* !DO_TEX1 */
 	    
 #if DO_TEX0
 #if DO_PTEX
@@ -375,9 +375,9 @@ static void TAG(emit)( GLcontext *ctx,
 #if DO_PTEX
 	 }
 #endif /* DO_PTEX */
-#elif DO_TEX1
+#else /* !DO_TEX0 */
 	 p += 3;
-#endif
+#endif /* !DO_TEX0 */
 
 #if DO_SPEC
 	 ((GLubyte *)p)[0] = spec[i][2];			/* VERTEX_?_SPEC_B */
@@ -387,9 +387,7 @@ static void TAG(emit)( GLcontext *ctx,
 #if DO_FOG
 	 ((GLubyte *)p)[3] = fog[i] * 255.0;			/* VERTEX_?_SPEC_A */
 #endif
-#if DO_TEX1 || DO_TEX0 || DO_SPEC || DO_FOG
 	 p++;
-#endif
 	    
 #if DO_XYZW
 	 if (mask[i] == 0) {
@@ -397,20 +395,17 @@ static void TAG(emit)( GLcontext *ctx,
 	    LE32_OUT( p++, VIEWPORT_Z( coord[i][2] ) );		/* VERTEX_?_Z */
 	 } else {
 #endif
-#if DO_TEX1 || DO_TEX0 || DO_SPEC || DO_FOG || DO_RGBA || DO_XYZW
 	    p++;
-#endif
 #if DO_XYZW
 	 }
 #endif
 
 #if DO_RGBA
-	 ((GLubyte *)p)[0] = col[i][2];				/* VERTEX_?_B */
-	 ((GLubyte *)p)[1] = col[i][1];				/* VERTEX_?_G */
-	 ((GLubyte *)p)[2] = col[i][0];				/* VERTEX_?_R */
-	 ((GLubyte *)p)[3] = col[i][3];				/* VERTEX_?_A */
-#endif
-#if DO_TEX1 || DO_TEX0 || DO_SPEC || DO_FOG || DO_RGBA || DO_XYZW
+	 *((GLubyte *)p)++ = col[i][2];				/* VERTEX_?_B */
+	 *((GLubyte *)p)++ = col[i][1];				/* VERTEX_?_G */
+	 *((GLubyte *)p)++ = col[i][0];				/* VERTEX_?_R */
+	 *((GLubyte *)p)++ = col[i][3];				/* VERTEX_?_A */
+#else
 	 p++;
 #endif
 
@@ -433,7 +428,7 @@ static void TAG(emit)( GLcontext *ctx,
 	 }
 #endif
 
-	 assert( p + 1 == (CARD32 *)((GLuint *)v + mmesa->vertex_size));
+	 assert( p + 1 - (CARD32 *)v == 10 );
       }
    }
 }
@@ -541,7 +536,9 @@ static void TAG(interp)( GLcontext *ctx,
       dst++; out++; in++;
 #endif /* !DO_PTEX */
    }
-#endif /* DO_TEX1 */
+#else /* !DO_TEX1 */
+   dst += 3; out += 3; in += 3;
+#endif /* !DO_TEX1 */
 
 #if DO_TEX0
    {
@@ -591,9 +588,9 @@ static void TAG(interp)( GLcontext *ctx,
       dst++; out++; in++;
 #endif /* !DO_PTEX */
    }
-#elif DO_TEX1
+#else /* !DO_TEX0 */
    dst += 3; out += 3; in += 3;
-#endif /* DO_TEX1 */
+#endif /* !DO_TEX0 */
    
 #if DO_SPEC
    INTERP_UB( t, *(GLubyte *)dst, *(GLubyte *)out, *(GLubyte *)in );	/* VERTEX_?_SPEC_B */
@@ -617,7 +614,7 @@ static void TAG(interp)( GLcontext *ctx,
    ((GLubyte *)dst)++; ((GLubyte *)out)++; ((GLubyte *)in)++;
 #endif /* DO_FOG */
 
-#if (DO_TEX1 || DO_TEX0) && !DO_SPEC && !DO_FOG
+#if !DO_SPEC && !DO_FOG
    dst++; out++; in++;
 #endif
 
@@ -640,9 +637,9 @@ static void TAG(interp)( GLcontext *ctx,
 	     (VIEWPORT_X( dstclip[0] * w ) << 16) |		/* VERTEX_?_X */
 	     (VIEWPORT_Y( dstclip[1] * w ) & 0xffff) );		/* VERTEX_?_Y */
 
-   assert( dst + 1 == (CARD32 *)(ddverts + (edst << shift)) + mmesa->vertex_size );
-   assert( in  + 2 - (CARD32 *)(ddverts + (ein  << shift)) == mmesa->vertex_size );
-   assert( out + 2 - (CARD32 *)(ddverts + (eout << shift)) == mmesa->vertex_size );
+   assert( dst + 1 - (CARD32 *)(ddverts + (edst << shift)) == 10 );
+   assert( in  + 2 - (CARD32 *)(ddverts + (ein  << shift)) == 10 );
+   assert( out + 2 - (CARD32 *)(ddverts + (eout << shift)) == 10 );
 
    if (MACH64_DEBUG & DEBUG_VERBOSE_PRIMS) {
       fprintf( stderr, "%s: dst vert: %.2f %.2f %.2f %x\n",
@@ -659,23 +656,20 @@ static void TAG(interp)( GLcontext *ctx,
 
 static void TAG(copy_pv)( GLcontext *ctx, GLuint edst, GLuint esrc )
 {
+#if DO_SPEC || DO_FOG || DO_RGBA
    LOCALVARS   
    GLubyte *verts = GET_VERTEX_STORE();
    GLuint shift = GET_VERTEX_STRIDE_SHIFT();
    GLuint *dst = (GLuint *)(verts + (edst << shift));
    GLuint *src = (GLuint *)(verts + (esrc << shift));
+#endif
 
-#if DO_TEX1
+#if DO_SPEC || DO_FOG
    dst[6] = src[6];			/* VERTEX_?_SPEC_ARGB */
+#endif
+
+#if DO_RGBA
    dst[8] = src[8];			/* VERTEX_?_ARGB */
-#elif DO_TEX0
-   dst[3] = src[3];			/* VERTEX_?_SPEC_ARGB */
-   dst[5] = src[5];			/* VERTEX_?_ARGB */
-#elif DO_SPEC || DO_FOG
-   dst[0] = src[0];			/* VERTEX_?_SPEC_ARGB */
-   dst[2] = src[2];			/* VERTEX_?_ARGB */
-#else
-   dst[1] = src[1];			/* VERTEX_?_ARGB */
 #endif
 }
 
@@ -690,6 +684,10 @@ static void TAG(init)( void )
 
    setup_tab[IND].copy_pv = TAG(copy_pv);
 
+   /* vertex_stride_shift must be the same because each
+    * vertex is aligned with the end of the structure and 
+    * not the beginning
+    */
 #if DO_TEX1
    setup_tab[IND].vertex_format = TEX1_VERTEX_FORMAT;
    setup_tab[IND].vertex_size = 10;
@@ -697,15 +695,15 @@ static void TAG(init)( void )
 #elif DO_TEX0
    setup_tab[IND].vertex_format = TEX0_VERTEX_FORMAT;
    setup_tab[IND].vertex_size = 7;
-   setup_tab[IND].vertex_stride_shift = 5;
+   setup_tab[IND].vertex_stride_shift = 6;
 #elif DO_SPEC || DO_FOG
    setup_tab[IND].vertex_format = NOTEX_VERTEX_FORMAT;
    setup_tab[IND].vertex_size = 4;
-   setup_tab[IND].vertex_stride_shift = 4;
+   setup_tab[IND].vertex_stride_shift = 6;
 #else
    setup_tab[IND].vertex_format = TINY_VERTEX_FORMAT;
    setup_tab[IND].vertex_size = 3;
-   setup_tab[IND].vertex_stride_shift = 4;
+   setup_tab[IND].vertex_stride_shift = 6;
 #endif
 
    assert(setup_tab[IND].vertex_size * 4 <=
