@@ -286,10 +286,6 @@ void radeonFireBlitLocked( radeonContextPtr rmesa, drmBufPtr buffer,
  * SwapBuffers with client-side throttling
  */
 
-static void delay( void ) {
-/* Prevent an optimizing compiler from removing a spin loop */
-}
-
 #define RADEON_MAX_OUTSTANDING	2
 
 /* Throttle the frame rate -- only allow one pending swap buffers
@@ -300,22 +296,22 @@ static void delay( void ) {
  */
 static int radeonWaitForFrameCompletion( radeonContextPtr rmesa )
 {
-   unsigned char *RADEONMMIO = rmesa->radeonScreen->mmio.map;
+   RADEONSAREAPrivPtr sarea = rmesa->sarea;
+   __volatile__ CARD32 *scratch = rmesa->radeonScreen->scratch;
    CARD32 frame;
-   int i;
    int wait = 0;
 
    while ( 1 ) {
-      frame = INREG( RADEON_LAST_FRAME_REG );
-      if ( rmesa->sarea->last_frame - frame <= RADEON_MAX_OUTSTANDING ) {
+      /* Read the frame counter from the in-memory copy of the scratch
+       * register.  Nifty, eh?  Should significantly reduce the bus
+       * traffic for SwapBuffers-limited apps (generally pretty trivial
+       * ones, but anyway).
+       */
+      frame = scratch[0];
+      if ( sarea->last_frame - frame <= RADEON_MAX_OUTSTANDING ) {
 	 break;
       }
-
-      /* Spin in place a bit so we aren't hammering the register */
       wait++;
-      for ( i = 0 ; i < 1024 ; i++ ) {
-	 delay();
-      }
    }
 
    return wait;
@@ -476,6 +472,7 @@ void radeonPageFlip( radeonContextPtr rmesa )
 /* ================================================================
  * Buffer clear
  */
+#define RADEON_MAX_CLEARS	256
 
 static GLbitfield radeonDDClear( GLcontext *ctx, GLbitfield mask,
 				 GLboolean all,
@@ -483,9 +480,11 @@ static GLbitfield radeonDDClear( GLcontext *ctx, GLbitfield mask,
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
    __DRIdrawablePrivate *dPriv = rmesa->driDrawable;
+   RADEONSAREAPrivPtr sarea = rmesa->sarea;
+   __volatile__ CARD32 *scratch = rmesa->radeonScreen->scratch;
+   CARD32 clear;
    GLuint flags = 0;
-   GLint i;
-   GLint ret;
+   GLint ret, i;
 
    if ( RADEON_DEBUG & DEBUG_VERBOSE_API ) {
       fprintf( stderr, "%s:\n", __FUNCTION__ );
@@ -530,6 +529,15 @@ static GLbitfield radeonDDClear( GLcontext *ctx, GLbitfield mask,
    cy  = dPriv->y + dPriv->h - cy - ch;
 
    LOCK_HARDWARE( rmesa );
+
+   /* Throttle the number of clear ioctls we do.
+    */
+   while ( 1 ) {
+      clear = scratch[2];
+      if ( sarea->last_clear - clear <= RADEON_MAX_CLEARS ) {
+	 break;
+      }
+   }
 
    if ( rmesa->dirty & ~RADEON_UPLOAD_CLIPRECTS ) {
       radeonEmitHwStateLocked( rmesa );

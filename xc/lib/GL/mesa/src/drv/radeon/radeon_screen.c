@@ -108,14 +108,28 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
    if ( drmMap( sPriv->fd,
 		radeonScreen->mmio.handle,
 		radeonScreen->mmio.size,
-		(drmAddressPtr)&radeonScreen->mmio.map ) ) {
+		&radeonScreen->mmio.map ) ) {
       FREE( radeonScreen );
       return NULL;
    }
 
+   radeonScreen->status.handle = radeonDRIPriv->statusHandle;
+   radeonScreen->status.size   = radeonDRIPriv->statusSize;
+   if ( drmMap( sPriv->fd,
+		radeonScreen->status.handle,
+		radeonScreen->status.size,
+		&radeonScreen->status.map ) ) {
+      drmUnmap( radeonScreen->mmio.map, radeonScreen->mmio.size );
+      FREE( radeonScreen );
+      return NULL;
+   }
+   radeonScreen->scratch = (__volatile__ CARD32 *)
+      ((GLubyte *)radeonScreen->status.map + RADEON_SCRATCH_REG_OFFSET);
+
    radeonScreen->buffers = drmMapBufs( sPriv->fd );
    if ( !radeonScreen->buffers ) {
-      drmUnmap( (drmAddress)radeonScreen->mmio.map, radeonScreen->mmio.size );
+      drmUnmap( radeonScreen->status.map, radeonScreen->status.size );
+      drmUnmap( radeonScreen->mmio.map, radeonScreen->mmio.size );
       FREE( radeonScreen );
       return NULL;
    }
@@ -128,8 +142,8 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
 		   radeonScreen->agpTextures.size,
 		   (drmAddressPtr)&radeonScreen->agpTextures.map ) ) {
 	 drmUnmapBufs( radeonScreen->buffers );
-	 drmUnmap( (drmAddress)radeonScreen->mmio.map,
-		   radeonScreen->mmio.size );
+	 drmUnmap( radeonScreen->status.map, radeonScreen->status.size );
+	 drmUnmap( radeonScreen->mmio.map, radeonScreen->mmio.size );
 	 FREE( radeonScreen );
 	 return NULL;
       }
@@ -189,16 +203,17 @@ radeonScreenPtr radeonCreateScreen( __DRIscreenPrivate *sPriv )
 
 /* Destroy the device specific screen private data struct.
  */
-void radeonDestroyScreen(__DRIscreenPrivate *sPriv)
+void radeonDestroyScreen( __DRIscreenPrivate *sPriv )
 {
    radeonScreenPtr radeonScreen = (radeonScreenPtr)sPriv->private;
 
    if ( !radeonScreen->IsPCI ) {
-      drmUnmap( (drmAddress)radeonScreen->agpTextures.map,
+      drmUnmap( radeonScreen->agpTextures.map,
 		radeonScreen->agpTextures.size );
    }
    drmUnmapBufs( radeonScreen->buffers );
-   drmUnmap( (drmAddress)radeonScreen->mmio.map, radeonScreen->mmio.size );
+   drmUnmap( radeonScreen->status.map, radeonScreen->status.size );
+   drmUnmap( radeonScreen->mmio.map, radeonScreen->mmio.size );
 
    FREE( radeonScreen );
    sPriv->private = NULL;

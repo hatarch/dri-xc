@@ -44,7 +44,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 typedef struct {
    drmHandle handle;			/* Handle to the DRM region */
    drmSize size;			/* Size of the DRM region */
-   unsigned char *map;			/* Mapping of the DRM region */
+   drmAddress map;			/* Mapping of the DRM region */
 } radeonRegionRec, *radeonRegionPtr;
 
 typedef struct {
@@ -69,9 +69,12 @@ typedef struct {
    int logTexGranularity[RADEON_NR_TEX_HEAPS];
 
    radeonRegionRec mmio;
+   radeonRegionRec status;
    radeonRegionRec agpTextures;
 
    drmBufMapPtr buffers;
+
+   __volatile__ CARD32 *scratch;
 
    __DRIscreenPrivate *driScreen;
 

@@ -86,6 +86,10 @@ typedef struct {
     drmHandle     registerHandle;
     drmSize       registerSize;
 
+    /* CP in-memory status information */
+    drmHandle     statusHandle;
+    drmSize       statusSize;
+
     /* CP AGP Texture data */
     drmHandle     agpTexHandle;
     drmSize       agpTexMapSize;

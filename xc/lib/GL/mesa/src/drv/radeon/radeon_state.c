@@ -354,8 +354,6 @@ static void radeonUpdateClipping( GLcontext *ctx )
 {
    radeonContextPtr rmesa = RADEON_CONTEXT(ctx);
 
-   return;
-
    if ( rmesa->driDrawable ) {
       __DRIdrawablePrivate *drawable = rmesa->driDrawable;
       int x = 0;
@@ -383,13 +381,11 @@ static void radeonUpdateClipping( GLcontext *ctx )
       w += rmesa->driDrawable->x;
       h += rmesa->driDrawable->y;
 
+      /* GH: These registers seem to be named very strangely...
+       * RE_WIDTH_HEIGHT looks more like RE_BOTTOM_RIGHT to me.
+       */
       rmesa->setup.re_top_left     = ((y << 16) | x);
       rmesa->setup.re_width_height = ((h << 16) | w);
-
-      if ( 0 ) {
-	 fprintf( stderr, "%s: x=%d y=%d  w=%d h=%d\n",
-		  __FUNCTION__, x, y, w, h );
-      }
 
       rmesa->dirty |= RADEON_UPLOAD_CONTEXT | RADEON_UPLOAD_MISC;
    }
@@ -1150,7 +1146,8 @@ void radeonDDInitState( radeonContextPtr rmesa )
 				     RADEON_STENCIL_ZFAIL_KEEP |
 				     RADEON_Z_WRITE_ENABLE);
 
-   rmesa->setup.pp_cntl = RADEON_ANTI_ALIAS_NONE;
+   rmesa->setup.pp_cntl = (RADEON_SCISSOR_ENABLE |
+			   RADEON_ANTI_ALIAS_NONE);
 
    rmesa->setup.rb3d_cntl = (color_fmt |
 			     RADEON_ZBLOCK16);

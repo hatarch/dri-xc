@@ -285,7 +285,8 @@ static void RADEONLeaveServer(ScreenPtr pScreen)
      * we must flush them to the kernel module now.
      */
     if (info->CPInUse) {
-	RADEON_WAIT_UNTIL_IDLE();
+	RADEON_WAIT_UNTIL_2D_IDLE();
+	RADEON_FLUSH_CACHE();
 	RADEONCPReleaseIndirect(pScrn);
 
 	info->CPInUse = FALSE;
@@ -1056,6 +1057,9 @@ Bool RADEONDRIFinishScreenInit(ScreenPtr pScreen)
 
     pRADEONDRI->registerHandle = info->registerHandle;
     pRADEONDRI->registerSize   = info->registerSize;
+
+    pRADEONDRI->statusHandle   = info->ringReadPtrHandle;
+    pRADEONDRI->statusSize     = info->ringReadMapSize;
 
     pRADEONDRI->agpTexHandle   = info->agpTexHandle;
     pRADEONDRI->agpTexMapSize  = info->agpTexMapSize;

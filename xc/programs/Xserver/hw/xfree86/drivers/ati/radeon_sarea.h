@@ -88,6 +88,8 @@
 #define RADEON_INDEX_PRIM_OFFSET	20
 #define RADEON_HOSTDATA_BLIT_OFFSET	32
 
+#define RADEON_SCRATCH_REG_OFFSET	32
+
 /* Keep these small for testing
  */
 #define RADEON_NR_SAREA_CLIPRECTS	12
@@ -232,6 +234,7 @@ typedef struct {
     */
    unsigned int last_frame;
    unsigned int last_dispatch;
+   unsigned int last_clear;
 
    /* Maintain an LRU of contiguous regions of texture space.  If you
     * think you own a region of texture memory, and it has an age
