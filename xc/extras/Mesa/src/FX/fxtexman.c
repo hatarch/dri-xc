@@ -181,11 +181,15 @@ static int fxTMFindStartAddr(fxMesaContext fxMesa, GLint tmu, int size)
   MemRange *prev, *tmp;
   int result;
   struct gl_texture_object *obj;
+  int blockCount, deleteCount;
 
   while (1) {
     prev=0;
     tmp=fxMesa->tmFree[tmu];
+    blockCount = 0;
+    deleteCount = 0;
     while (tmp) {
+      blockCount++;
       if (tmp->endAddr-tmp->startAddr>=size) { /* Fits here */
 	result=tmp->startAddr;
 	tmp->startAddr+=size;
@@ -196,6 +200,7 @@ static int fxTMFindStartAddr(fxMesaContext fxMesa, GLint tmu, int size)
 	    fxMesa->tmFree[tmu]=tmp->next;
 	  }
 	  fxTMDeleteRangeNode(fxMesa, tmp);
+          deleteCount++;
 	}
 	fxMesa->freeTexMem[tmu]-=size;
 	return result;
@@ -207,6 +212,9 @@ static int fxTMFindStartAddr(fxMesaContext fxMesa, GLint tmu, int size)
     obj=fxTMFindOldestObject(fxMesa, tmu);
     if (!obj) {
       fprintf(stderr, "fx Driver: No space for texture\n");
+      fprintf(stderr, "  tmu = %d\n", tmu);
+      fprintf(stderr, "  block count = %d\n", blockCount);
+      fprintf(stderr, "  delete count = %d\n", deleteCount);
       return -1;
     }
     fxTMMoveOutTM(fxMesa, obj);
@@ -261,6 +269,7 @@ static struct gl_texture_object *fxTMFindOldestObject(fxMesaContext fxMesa,
   GLuint age, old, lasttime, bindnumber;
   tfxTexInfo *info;
   struct gl_texture_object *obj, *tmp;
+  int wrap = 0, anyFound = 0;
 
   tmp=fxMesa->glCtx->Shared->TexObjectList;
   if (!tmp) return 0;
@@ -275,9 +284,12 @@ static struct gl_texture_object *fxTMFindOldestObject(fxMesaContext fxMesa,
 	((info->whichTMU==tmu) || (info->whichTMU==FX_TMU_BOTH) || 
 	(info->whichTMU==FX_TMU_SPLIT))) {
       lasttime=info->lastTimeUsed;
+      anyFound = 1;
 
-      if (lasttime>bindnumber)
+      if (lasttime>bindnumber) {
 	age=bindnumber+(UINT_MAX-lasttime+1); /* TO DO: check wrap around */
+        wrap = 1;
+      }
       else
 	age=bindnumber-lasttime;
 
@@ -287,6 +299,9 @@ static struct gl_texture_object *fxTMFindOldestObject(fxMesaContext fxMesa,
       }
     }
     tmp=tmp->Next;
+  }
+  if (!obj) {
+    fprintf(stderr, "  wrap = %d  anyFound = %d\n", wrap, anyFound);
   }
   return obj;
 }
