@@ -56,8 +56,8 @@ struct gl_texture_convert {
    GLint index;
 };
 
-typedef GLboolean (*texsubimage_func)( struct gl_texture_convert *convert );
-typedef void (*teximage_func)( struct gl_texture_convert *convert );
+typedef GLboolean (*convert_func)( struct gl_texture_convert *convert );
+typedef void (*unconvert_func)( struct gl_texture_convert *convert );
 
 #define CONVERT_STRIDE_BIT	0x1
 #define CONVERT_PACKING_BIT	0x2
@@ -110,7 +110,7 @@ typedef void (*teximage_func)( struct gl_texture_convert *convert );
 static GLboolean							\
 convert_##name##_rgba8888( struct gl_texture_convert *convert )		\
 {									\
-   texsubimage_func *tab;							\
+   convert_func *tab;							\
    GLint index = convert->index;					\
 									\
    if ( convert->format == GL_ABGR_EXT &&				\
@@ -193,7 +193,7 @@ unconvert_teximage_rgba8888( struct gl_texture_convert *convert )
 static GLboolean							\
 convert_##name##_abgr8888( struct gl_texture_convert *convert )		\
 {									\
-   texsubimage_func *tab;							\
+   convert_func *tab;							\
    GLint index = convert->index;					\
 									\
    if ( convert->format == GL_RGBA &&					\
@@ -274,7 +274,7 @@ unconvert_teximage_abgr8888( struct gl_texture_convert *convert )
 static GLboolean							\
 convert_##name##_argb8888( struct gl_texture_convert *convert )		\
 {									\
-   texsubimage_func *tab;							\
+   convert_func *tab;							\
    GLint index = convert->index;					\
 									\
    if ( convert->format == GL_BGRA &&					\
@@ -442,7 +442,7 @@ unconvert_teximage_bgr888( struct gl_texture_convert *convert )
 static GLboolean							\
 convert_##name##_rgb565( struct gl_texture_convert *convert )		\
 {									\
-   texsubimage_func *tab;							\
+   convert_func *tab;							\
    GLint index = convert->index;					\
 									\
    if ( convert->format == GL_RGB &&					\
@@ -528,7 +528,7 @@ unconvert_teximage_rgb565( struct gl_texture_convert *convert )
 static GLboolean							\
 convert_##name##_argb4444( struct gl_texture_convert *convert )		\
 {									\
-   texsubimage_func *tab;							\
+   convert_func *tab;							\
    GLint index = convert->index;					\
 									\
    if ( convert->format == GL_BGRA &&					\
@@ -610,7 +610,7 @@ unconvert_teximage_argb4444( struct gl_texture_convert *convert )
 static GLboolean							\
 convert_##name##_argb1555( struct gl_texture_convert *convert )		\
 {									\
-   texsubimage_func *tab;							\
+   convert_func *tab;							\
    GLint index = convert->index;					\
 									\
    if ( convert->format == GL_BGRA &&					\
@@ -706,7 +706,7 @@ unconvert_teximage_argb1555( struct gl_texture_convert *convert )
 static GLboolean							\
 convert_##name##_al88( struct gl_texture_convert *convert )		\
 {									\
-   texsubimage_func *tab;							\
+   convert_func *tab;							\
    GLint index = convert->index;					\
 									\
    if ( convert->format == GL_LUMINANCE_ALPHA &&			\
@@ -807,7 +807,7 @@ unconvert_teximage_rgb332( struct gl_texture_convert *convert )
 static GLboolean							\
 convert_##name##_ci8( struct gl_texture_convert *convert )		\
 {									\
-   texsubimage_func *tab;							\
+   convert_func *tab;							\
    GLint index = convert->index;					\
 									\
    if ( ( convert->format == GL_ALPHA ||				\
@@ -844,7 +844,7 @@ unconvert_teximage_ci8( struct gl_texture_convert *convert )
  * Global entry points
  */
 
-static texsubimage_func gl_convert_texsubimage2d_tab[] = {
+static convert_func gl_convert_texsubimage2d_tab[] = {
    convert_texsubimage2d_rgba8888,
    convert_texsubimage2d_abgr8888,
    convert_texsubimage2d_argb8888,
@@ -861,7 +861,7 @@ static texsubimage_func gl_convert_texsubimage2d_tab[] = {
    convert_texsubimage2d_ci8,
 };
 
-static texsubimage_func gl_convert_texsubimage3d_tab[] = {
+static convert_func gl_convert_texsubimage3d_tab[] = {
    convert_texsubimage3d_rgba8888,
    convert_texsubimage3d_abgr8888,
    convert_texsubimage3d_argb8888,
@@ -878,7 +878,7 @@ static texsubimage_func gl_convert_texsubimage3d_tab[] = {
    convert_texsubimage3d_ci8,
 };
 
-static teximage_func gl_unconvert_teximage_tab[] = {
+static unconvert_func gl_unconvert_teximage_tab[] = {
    unconvert_teximage_rgba8888,
    unconvert_teximage_abgr8888,
    unconvert_teximage_argb8888,
