@@ -1,3 +1,4 @@
+/* #define ProjectRoot /mnt/src/XF39 */
 
 #define DefaultGcc2i386Opt -O2
 #define LibraryCDebugFlags -O2
@@ -13,11 +14,15 @@
 #define BuildXF86DRI YES
 #define HasGlide3 YES
 
+/* Disable this if you can't compile 3dnow asm */
+#define MesaUse3DNow YES
+
 /* Optionally turn these on for debugging */
 /* #define GlxBuiltInTdfx YES */
 /* #define GlxBuiltInI810 YES */
 /* #define GlxBuiltInMga YES */
 /* #define DoLoadableServer NO */
+
 #define SharedLibFont NO
 
 #define XnestServer NO

@@ -491,7 +491,8 @@ void mgaDDFastPath( struct vertex_buffer *VB )
    if (gl_reduce_prim[prim] == GL_TRIANGLES && 
        VB->Count < (MGA_DMA_BUF_SZ / 48) &&
        (ctx->ModelProjectMatrix.flags & (MAT_FLAG_GENERAL|
-					 MAT_FLAG_PERSPECTIVE))) 
+					 MAT_FLAG_PERSPECTIVE)) &&
+       mmesa->mgaScreen->chipset == MGA_CARD_TYPE_G400) 
    {
       mgaDDEltPath( VB );
       return;

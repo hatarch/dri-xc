@@ -38,25 +38,25 @@ typedef struct {
    int height;
    int mem;
    int cpp;
-   int frontOffset;
-   int frontPitch;
+   unsigned int frontOffset;
+   unsigned int frontPitch;
 
-   int backOffset;
-   int backPitch;
+   unsigned int backOffset;
+   unsigned int backPitch;
 
-   int depthOffset;
-   int depthPitch;
+   unsigned int depthOffset;
+   unsigned int depthPitch;
 
-   int textureOffset;
-   int textureSize;
+   unsigned int textureOffset;
+   unsigned int textureSize;
    int logTextureGranularity;
 
    /* Allow calculation of setup dma addresses.
     */
-   int agpBufferOffset;
+   unsigned int agpBufferOffset;
 
-   int agpTextureOffset;
-   int agpTextureSize;
+   unsigned int agpTextureOffset;
+   unsigned int agpTextureSize;
    int logAgpTextureGranularity;
 
    /* Redundant?
@@ -77,7 +77,7 @@ typedef struct {
 typedef struct {
    unsigned char next, prev;
    unsigned char in_use;
-   int age;
+   unsigned int age;
 } MGATexRegionRec, *MGATexRegionPtr;
 
 typedef struct {
@@ -115,9 +115,9 @@ typedef struct {
    
    /* Counters for aging textures and for client-side throttling.
     */
-   int last_enqueue;       /* last time a buffer was enqueued */
-   int last_dispatch;      /* age of the most recently dispatched buffer */
-   int last_quiescent;     /*  */
+   unsigned int last_enqueue;       /* last time a buffer was enqueued */
+   unsigned int last_dispatch;      /* age of the most recently dispatched buffer */
+   unsigned int last_quiescent;     /*  */
    
    /* LRU lists for texture memory in agp space and on the card */
    

@@ -11,6 +11,15 @@
 ALLOC_DEFINES = -DMALLOC_0_RETURNS_NULL
 #endif
 
+#ifdef i386Architecture
+#ifdef MesaUse3DNow
+     ASM_DEFS = -DUSE_MMX_ASM -DUSE_X86_ASM -DUSE_3DNOW_ASM
+#else
+     ASM_DEFS = -DUSE_MMX_ASM -DUSE_X86_ASM
+#endif
+#endif
+
+
 #if BuildXF86DRI
   DRI_DEFINES = GlxDefines -DDRIVERTS
  DRI_INCLUDES = -I../../../../dri -I../../../../glx \
@@ -26,7 +35,7 @@ MESA_INCLUDES = -I. -I.. -I../../include
 
 
 
-      DEFINES = $(ALLOC_DEFINES) $(DRI_DEFINES)
+      DEFINES = $(ALLOC_DEFINES) $(DRI_DEFINES) $(ASM_DEFS)
      INCLUDES = -I$(XLIBSRC) -I$(EXTINCSRC) $(MESA_INCLUDES) $(DRI_INCLUDES) 
 
 #if 0
@@ -226,8 +235,7 @@ MESA_INCLUDES = -I. -I.. -I../../include
 
      MMX_OBJS = ../../X86/mmx_blend.o
 
-XCOMM Disabling 3Dnow code for the time being.
-#if 0
+#ifdef MesaUse3DNow
    3DNOW_SRCS = ../../X86/3dnow.c \
 		../../X86/3dnow_norm_raw.S \
 		../../X86/3dnow_xform_masked1.S \
@@ -251,8 +259,8 @@ XCOMM Disabling 3Dnow code for the time being.
 		../../X86/3dnow_xform_raw3.o \
 		../../X86/3dnow_xform_raw4.o \
 		../../X86/vertex_3dnow.o
-#endif
 
+#endif
 #endif
 
       ASMSRCS = $(X86_SRCS) $(MMX_SRCS) $(3DNOW_SRCS)

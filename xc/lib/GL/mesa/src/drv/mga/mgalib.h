@@ -193,7 +193,7 @@ struct mga_context_t {
     */
    int dirty_cliprects;		/* which sets of cliprects are uptodate? */
    int draw_buffer;		/* which buffer are we rendering to */
-   int drawOffset;		/* draw buffer address in  space */
+   unsigned int drawOffset;		/* draw buffer address in  space */
    int read_buffer;	
    int readOffset;	
    int drawX, drawY;		/* origin of drawable in draw buffer */
@@ -208,8 +208,8 @@ struct mga_context_t {
    /* Texture aging and DMA based aging.
     */
    unsigned int texAge[MGA_NR_TEX_HEAPS];/* texture LRU age  */
-   int dirtyAge;		/* buffer age for synchronization */
-   int lastSwap;		/* throttling runaway apps */
+   unsigned int dirtyAge;		/* buffer age for synchronization */
+   unsigned int lastSwap;		/* throttling runaway apps */
 
 
 

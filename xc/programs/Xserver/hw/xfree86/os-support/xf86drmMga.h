@@ -125,19 +125,19 @@ typedef struct _drmMgaInit {
    int sarea_priv_offset;
    int primary_size;
    int warp_ucode_size;
-   int frontOffset;
-   int backOffset;
-   int depthOffset;
-   int textureOffset;
-   int textureSize;
-   int agpTextureSize;
-   int agpTextureOffset;
-   int cpp;
-   int stride;
+   unsigned int frontOffset;
+   unsigned int backOffset;
+   unsigned int depthOffset;
+   unsigned int textureOffset;
+   unsigned int textureSize;
+   unsigned int agpTextureSize;
+   unsigned int agpTextureOffset;
+   unsigned int cpp;
+   unsigned int stride;
    int sgram;
    int chipset;
    drmMgaWarpIndex WarpIndex[MGA_MAX_WARP_PIPES];
-   int mAccess;
+   unsigned int mAccess;
 } drmMgaInit;
 
 

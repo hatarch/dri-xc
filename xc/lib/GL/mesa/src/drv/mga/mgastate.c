@@ -574,7 +574,7 @@ void mgaEmitHwStateLocked( mgaContextPtr mmesa )
 		sizeof(mmesa->sarea->TexState[1]));
 
    mmesa->sarea->WarpPipe = ((mmesa->setupindex & MGA_WARP_T2GZSAF) | 
-			     MGA_ALPHA_BIT);
+			     MGA_ALPHA_BIT | MGA_SPEC_BIT | MGA_FOG_BIT);
 
 
    mmesa->sarea->dirty |= mmesa->dirty;

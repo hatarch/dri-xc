@@ -511,10 +511,8 @@ Bool MGADRIScreenInit(ScreenPtr pScreen)
       pMGADRI->chipset = MGA_CARD_TYPE_G400;
       break;
    case PCI_CHIP_MGAG200:
-#if 0
       pMGADRI->chipset = MGA_CARD_TYPE_G200;
       break;
-#endif
    case PCI_CHIP_MGAG200_PCI:
    default:
       ErrorF("Direct rendering not supported on this card/chipset\n");
