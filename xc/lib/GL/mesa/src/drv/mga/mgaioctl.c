@@ -2,9 +2,10 @@
 
 #include <stdio.h>
 
-#include "types.h"
-#include "pb.h"
+#include "mtypes.h"
+#include "macros.h"
 #include "dd.h"
+#include "swrast/swrast.h"
 
 #include "mm.h"
 #include "mgacontext.h"
@@ -12,9 +13,9 @@
 #include "mgastate.h"
 #include "mgatex.h"
 #include "mgavb.h"
+#include "mgaioctl.h"
 #include "mgatris.h"
 #include "mgabuffers.h"
-
 
 #include "drm.h"
 #include <sys/ioctl.h>
@@ -149,15 +150,14 @@ drmBufPtr mga_get_buffer_ioctl( mgaContextPtr mmesa )
 
 
 
-GLbitfield mgaClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
-		     GLint cx, GLint cy, GLint cw, GLint ch ) 
+static void mgaClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
+		      GLint cx, GLint cy, GLint cw, GLint ch ) 
 {
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
    __DRIdrawablePrivate *dPriv = mmesa->driDrawable;
    drm_mga_clear_t clear;
    int retcode;
    int i;
-   static int nrclears;
 
    clear.flags = 0;
    clear.clear_color = mmesa->ClearColor;
@@ -194,86 +194,80 @@ GLbitfield mgaClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
       mask &= ~DD_STENCIL_BIT;
    }
 
-   if (!clear.flags)
-      return mask;
+   if (clear.flags) {
+      LOCK_HARDWARE( mmesa );
 
-   LOCK_HARDWARE( mmesa );
+      if (mmesa->dirty_cliprects)
+	 mgaUpdateRects( mmesa, (MGA_FRONT|MGA_BACK));
 
-   if (mmesa->dirty_cliprects)
-      mgaUpdateRects( mmesa, (MGA_FRONT|MGA_BACK));
-
-   /* flip top to bottom */
-   cy = dPriv->h-cy-ch;
-   cx += mmesa->drawX;
-   cy += mmesa->drawY;
-
-   if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL)
-      fprintf(stderr, "Clear, bufs %x nbox %d\n", 
-	      (int)clear.flags, (int)mmesa->numClipRects);
-
-   for (i = 0 ; i < mmesa->numClipRects ; ) 
-   { 	 
-      int nr = MIN2(i + MGA_NR_SAREA_CLIPRECTS, mmesa->numClipRects);
-      XF86DRIClipRectRec *box = mmesa->pClipRects;	 
-      drm_clip_rect_t *b = mmesa->sarea->boxes;
-      int n = 0;
-
-      if (!all) {
-	 for ( ; i < nr ; i++) {
-	    GLint x = box[i].x1;
-	    GLint y = box[i].y1;
-	    GLint w = box[i].x2 - x;
-	    GLint h = box[i].y2 - y;
-
-	    if (x < cx) w -= cx - x, x = cx; 
-	    if (y < cy) h -= cy - y, y = cy;
-	    if (x + w > cx + cw) w = cx + cw - x;
-	    if (y + h > cy + ch) h = cy + ch - y;
-	    if (w <= 0) continue;
-	    if (h <= 0) continue;
-
-	    b->x1 = x;
-	    b->y1 = y;
-	    b->x2 = x + w;
-	    b->y2 = y + h;
-	    b++;
-	    n++;
-	 }
-      } else {
-	 for ( ; i < nr ; i++) {
-	    *b++ = *(drm_clip_rect_t *)&box[i];
-	    n++;
-	 }
-      }
-
+      /* flip top to bottom */
+      cy = dPriv->h-cy-ch;
+      cx += mmesa->drawX;
+      cy += mmesa->drawY;
 
       if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL)
-	 fprintf(stderr, 
-		 "DRM_IOCTL_MGA_CLEAR flag 0x%x color %x depth %x nbox %d\n",
-		 clear.flags, clear.clear_color, 
-		 clear.clear_depth, mmesa->sarea->nbox);
+	 fprintf(stderr, "Clear, bufs %x nbox %d\n", 
+		 (int)clear.flags, (int)mmesa->numClipRects);
+
+      for (i = 0 ; i < mmesa->numClipRects ; ) 
+      { 	 
+	 int nr = MIN2(i + MGA_NR_SAREA_CLIPRECTS, mmesa->numClipRects);
+	 XF86DRIClipRectRec *box = mmesa->pClipRects;	 
+	 drm_clip_rect_t *b = mmesa->sarea->boxes;
+	 int n = 0;
+
+	 if (!all) {
+	    for ( ; i < nr ; i++) {
+	       GLint x = box[i].x1;
+	       GLint y = box[i].y1;
+	       GLint w = box[i].x2 - x;
+	       GLint h = box[i].y2 - y;
+
+	       if (x < cx) w -= cx - x, x = cx; 
+	       if (y < cy) h -= cy - y, y = cy;
+	       if (x + w > cx + cw) w = cx + cw - x;
+	       if (y + h > cy + ch) h = cy + ch - y;
+	       if (w <= 0) continue;
+	       if (h <= 0) continue;
+
+	       b->x1 = x;
+	       b->y1 = y;
+	       b->x2 = x + w;
+	       b->y2 = y + h;
+	       b++;
+	       n++;
+	    }
+	 } else {
+	    for ( ; i < nr ; i++) {
+	       *b++ = *(drm_clip_rect_t *)&box[i];
+	       n++;
+	    }
+	 }
+
+
+	 if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL)
+	    fprintf(stderr, 
+		    "DRM_IOCTL_MGA_CLEAR flag 0x%x color %x depth %x nbox %d\n",
+		    clear.flags, clear.clear_color, 
+		    clear.clear_depth, mmesa->sarea->nbox);
 		
 
-      mmesa->sarea->nbox = n;
+	 mmesa->sarea->nbox = n;
 
-      retcode = ioctl(mmesa->driFd, DRM_IOCTL_MGA_CLEAR, &clear);
-      if (retcode) {
-	 printf("send clear retcode = %d\n", retcode);
-	 exit(1);
+	 retcode = ioctl(mmesa->driFd, DRM_IOCTL_MGA_CLEAR, &clear);
+	 if (retcode) {
+	    printf("send clear retcode = %d\n", retcode);
+	    exit(1);
+	 }
       }
-      if (MGA_DEBUG&DEBUG_VERBOSE_IOCTL)
-	 fprintf(stderr, "finished clear %d\n", ++nrclears);
+
+      UNLOCK_HARDWARE( mmesa );
+      mmesa->dirty |= MGA_UPLOAD_CLIPRECTS;
    }
 
-   UNLOCK_HARDWARE( mmesa );
-   mmesa->dirty |= MGA_UPLOAD_CLIPRECTS;
-
-   return mask;
+   if (mask) 
+      _swrast_Clear( ctx, mask, all, cx, cy, cw, ch );
 }
-
-
-int nrswaps;
-
 
 
 /*
@@ -495,54 +489,7 @@ void mgaFlushVertices( mgaContextPtr mmesa )
    UNLOCK_HARDWARE( mmesa );
 }
 
-void mgaFlushEltsLocked( mgaContextPtr mmesa ) 
-{
-   if (mmesa->first_elt != mmesa->next_elt) {
-      mgaFireEltsLocked( mmesa, 
-			 ((char *)mmesa->first_elt - 
-			  (char *)mmesa->elt_buf->address),
-			 ((char *)mmesa->next_elt - 
-			  (char *)mmesa->elt_buf->address),
-			 0 );
-      mmesa->first_elt = mmesa->next_elt;
-   }
-}
 
-void mgaFlushElts( mgaContextPtr mmesa ) 
-{
-   LOCK_HARDWARE( mmesa );
-   mgaFlushEltsLocked( mmesa );
-   UNLOCK_HARDWARE( mmesa );
-}
-
-
-GLuint *mgaAllocVertexDwords( mgaContextPtr mmesa, int dwords )
-{
-   int bytes = dwords * 4;
-   GLuint *head;
-
-   if (!mmesa->vertex_dma_buffer) {
-      LOCK_HARDWARE( mmesa );
-
-      if (mmesa->first_elt != mmesa->next_elt) 
-	 mgaFlushEltsLocked(mmesa);
-
-      mmesa->vertex_dma_buffer = mga_get_buffer_ioctl( mmesa );
-      UNLOCK_HARDWARE( mmesa );
-   } else if (mmesa->vertex_dma_buffer->used + bytes > 
-	      mmesa->vertex_dma_buffer->total) {
-      LOCK_HARDWARE( mmesa );
-      mgaFlushVerticesLocked( mmesa );
-      mmesa->vertex_dma_buffer = mga_get_buffer_ioctl( mmesa );
-      UNLOCK_HARDWARE( mmesa );
-   }
-
-   head = (GLuint *)((char *)mmesa->vertex_dma_buffer->address + 
-		      mmesa->vertex_dma_buffer->used);
-
-   mmesa->vertex_dma_buffer->used += bytes;
-   return head;
-}
 
 
 void mgaFireILoadLocked( mgaContextPtr mmesa, 
@@ -577,12 +524,6 @@ drmBufPtr mgaGetBufferLocked( mgaContextPtr mmesa )
    return mga_get_buffer_ioctl( mmesa );
 }
 
-void mgaGetEltBufLocked( mgaContextPtr mmesa )
-{
-   mmesa->elt_buf = mga_get_buffer_ioctl( mmesa );
-}
-
-
 
 
 void mgaDDFlush( GLcontext *ctx )
@@ -603,98 +544,6 @@ void mgaDDFlush( GLcontext *ctx )
 }
 
 
-
-void mgaFireEltsLocked( mgaContextPtr mmesa, 
-			GLuint start, 
-			GLuint end,
-			GLuint discard )
-{
-   drm_clip_rect_t *pbox = (drm_clip_rect_t *)mmesa->pClipRects;
-   int nbox = mmesa->numClipRects;
-   drmBufPtr buffer = mmesa->elt_buf;
-   drm_mga_indices_t elts;
-   int i;
-
-   if (!buffer)
-      return;
-
-   if (mmesa->dirty_cliprects & mmesa->draw_buffer)
-      mgaUpdateRects( mmesa, mmesa->draw_buffer );
-
-   if (mmesa->dirty & ~MGA_UPLOAD_CLIPRECTS) 
-      mgaEmitHwStateLocked( mmesa );
-
-   /* FIXME: Workaround bug in kernel module.
-    */
-   mmesa->sarea->dirty |= MGA_UPLOAD_CTX; 
-      
-   elts.idx = buffer->idx;
-   elts.start = start;
-   elts.end = end;
-   elts.discard = 0;
-
-   if (!nbox)
-      elts.end = start;
-
-   if (nbox >= MGA_NR_SAREA_CLIPRECTS)
-      mmesa->dirty |= MGA_UPLOAD_CLIPRECTS;
-
-   if (elts.end == start || !(mmesa->dirty & MGA_UPLOAD_CLIPRECTS)) 
-   {
-      if (nbox == 1) 
-	 mmesa->sarea->nbox = 0;
-      else
-	 mmesa->sarea->nbox = nbox;
-
-
-      elts.discard = discard;
-      ioctl(mmesa->driFd, DRM_IOCTL_MGA_INDICES, &elts);
-      age_mmesa(mmesa, mmesa->sarea->last_enqueue);
-   } 
-   else 
-   {      
-      for (i = 0 ; i < nbox ; )
-      {
-	 int nr = MIN2(i + MGA_NR_SAREA_CLIPRECTS, nbox);
-	 drm_clip_rect_t *b = mmesa->sarea->boxes;
-
-	 if (mmesa->scissor) {
-	    mmesa->sarea->nbox = 0;	 
-
-	    for ( ; i < nr ; i++) {	       
-	       *b = pbox[i];
-	       if (intersect_rect(b, b, &mmesa->scissor_rect)) {
-		  mmesa->sarea->nbox++;
-		  b++;
-	       } 
-	    }
-
-	    /* Culled?
-	     */
-	    if (!mmesa->sarea->nbox) {
-	       if (nr < nbox) continue;
-	       elts.end = start;
-	    }
-	 } else {
-	    mmesa->sarea->nbox = nr - i;
-	    for ( ; i < nr ; i++) 
-	       *b++ = pbox[i];
-	 }
-
-	 /* Potentially finished with the buffer?
-	  */
-	 if (nr == nbox) 
-	    elts.discard = discard;
-
-
-	 mmesa->sarea->dirty |= MGA_UPLOAD_CLIPRECTS;
-	 ioctl(mmesa->driFd, DRM_IOCTL_MGA_INDICES, &elts);
-	 age_mmesa(mmesa, mmesa->sarea->last_enqueue);
-      }
-   }
-
-   mmesa->dirty &= ~MGA_UPLOAD_CLIPRECTS;
-}
 
 
 void mgaReleaseBufLocked( mgaContextPtr mmesa, drmBufPtr buffer )

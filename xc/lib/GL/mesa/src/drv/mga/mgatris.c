@@ -29,11 +29,18 @@
 #include <math.h>
 
 #include "mtypes.h"
+#include "macros.h"
+#include "swrast/swrast.h"
+#include "swrast_setup/swrast_setup.h"
+#include "tnl/t_context.h"
+#include "tnl/t_pipeline.h"
 
 #include "mm.h"
 #include "mgacontext.h"
+#include "mgaioctl.h"
 #include "mgatris.h"
 #include "mgavb.h"
+#include "mgastate.h"
 
 
 static void mgaRasterPrimitive( GLcontext *ctx, GLenum prim );
@@ -45,27 +52,15 @@ static void mgaRenderPrimitive( GLcontext *ctx, GLenum prim );
 
 static void mga_print_vertex( GLcontext *ctx, const mgaVertex *v )
 {
-   mgaContextPtr mmesa = MGA_CONTEXT( ctx );
-
    fprintf(stderr, "vertex at %p\n", v);
 
-   if (mmesa->vertexFormat == MGA_LAYOUT_TINY) {
-      fprintf(stderr, "x %f y %f z %f\n", v->v.x, v->v.y, v->v.z);
-      fprintf(stderr, "r %d g %d b %d a %d\n", 
-	      v->tv.color.red,
-	      v->tv.color.green,
-	      v->tv.color.blue,
-	      v->tv.color.alpha);
-   } 
-   else {
-      fprintf(stderr, "x %f y %f z %f oow %f\n", 
-	      v->v.x, v->v.y, v->v.z, v->v.rhw);
-      fprintf(stderr, "r %d g %d b %d a %d\n", 
-	      v->v.color.red,
-	      v->v.color.green,
-	      v->v.color.blue,
-	      v->v.color.alpha);
-   }
+   fprintf(stderr, "x %f y %f z %f oow %f\n", 
+	   v->v.x, v->v.y, v->v.z, v->v.oow);
+   fprintf(stderr, "r %d g %d b %d a %d\n", 
+	   v->v.color.red,
+	   v->v.color.green,
+	   v->v.color.blue,
+	   v->v.color.alpha);
    
    fprintf(stderr, "\n");
 }
@@ -142,40 +137,40 @@ static __inline__ void mga_draw_point( mgaContextPtr mmesa,
 
    /* Draw a point as two triangles.
     */
-   *(float *)&wv[0] = tmp->v.x - sz;
-   *(float *)&wv[1] = tmp->v.y - sz;
+   *(float *)&vb[0] = tmp->v.x - sz;
+   *(float *)&vb[1] = tmp->v.y - sz;
    for (j = 2 ; j < vertsize ; j++) 
-      wv[j] = tmp->ui[j];
-   wv += vertsize;
+      vb[j] = tmp->ui[j];
+   vb += vertsize;
 
-   *(float *)&wv[0] = tmp->v.x + sz;
-   *(float *)&wv[1] = tmp->v.y - sz;
+   *(float *)&vb[0] = tmp->v.x + sz;
+   *(float *)&vb[1] = tmp->v.y - sz;
    for (j = 2 ; j < vertsize ; j++) 
-      wv[j] = tmp->ui[j];
-   wv += vertsize;
+      vb[j] = tmp->ui[j];
+   vb += vertsize;
 
-   *(float *)&wv[0] = tmp->v.x + sz;
-   *(float *)&wv[1] = tmp->v.y + sz;
+   *(float *)&vb[0] = tmp->v.x + sz;
+   *(float *)&vb[1] = tmp->v.y + sz;
    for (j = 2 ; j < vertsize ; j++) 
-      wv[j] = tmp->ui[j];
-   wv += vertsize;
+      vb[j] = tmp->ui[j];
+   vb += vertsize;
 
-   *(float *)&wv[0] = tmp->v.x + sz;
-   *(float *)&wv[1] = tmp->v.y + sz;
+   *(float *)&vb[0] = tmp->v.x + sz;
+   *(float *)&vb[1] = tmp->v.y + sz;
    for (j = 2 ; j < vertsize ; j++) 
-      wv[j] = tmp->ui[j];
-   wv += vertsize;
+      vb[j] = tmp->ui[j];
+   vb += vertsize;
 
-   *(float *)&wv[0] = tmp->v.x - sz;
-   *(float *)&wv[1] = tmp->v.y + sz;
+   *(float *)&vb[0] = tmp->v.x - sz;
+   *(float *)&vb[1] = tmp->v.y + sz;
    for (j = 2 ; j < vertsize ; j++) 
-      wv[j] = tmp->ui[j];
-   wv += vertsize;
+      vb[j] = tmp->ui[j];
+   vb += vertsize;
 
-   *(float *)&wv[0] = tmp->v.x - sz;
-   *(float *)&wv[1] = tmp->v.y - sz;
+   *(float *)&vb[0] = tmp->v.x - sz;
+   *(float *)&vb[1] = tmp->v.y - sz;
    for (j = 2 ; j < vertsize ; j++) 
-      wv[j] = tmp->ui[j];
+      vb[j] = tmp->ui[j];
 
 #if 0
    v0->v.x -= PNT_X_OFFSET - TRI_X_OFFSET;
@@ -190,8 +185,9 @@ static __inline__ void mga_draw_line( mgaContextPtr mmesa,
 {
    GLuint vertsize = mmesa->vertsize;
    GLuint *vb = mgaAllocDmaLow( mmesa, 6 * 4 * vertsize );
-   float dx, dy, ix, iy;
-   int j;
+   GLfloat dx, dy, ix, iy;
+   GLfloat width = mmesa->glCtx->Line._Width;
+   GLint j;
 
 #if 0
    v0->v.x += LINE_X_OFFSET - TRI_X_OFFSET;
@@ -200,49 +196,49 @@ static __inline__ void mga_draw_line( mgaContextPtr mmesa,
    v1->v.y += LINE_Y_OFFSET - TRI_Y_OFFSET;
 #endif
 
-   dx = tmp0->v.x - tmp1->v.x;
-   dy = tmp0->v.y - tmp1->v.y;
+   dx = v0->v.x - v1->v.x;
+   dy = v0->v.y - v1->v.y;
 
    ix = width * .5; iy = 0;
    if (dx * dx > dy * dy) {
       iy = ix; ix = 0;
    }
   
-   *(float *)&wv[0] = tmp0->v.x - ix;
-   *(float *)&wv[1] = tmp0->v.y - iy;
+   *(float *)&vb[0] = v0->v.x - ix;
+   *(float *)&vb[1] = v0->v.y - iy;
    for (j = 2 ; j < vertsize ; j++) 
-      wv[j] = tmp0->ui[j];
-   wv += vertsize;
+      vb[j] = v0->ui[j];
+   vb += vertsize;
 
-   *(float *)&wv[0] = tmp1->v.x + ix;
-   *(float *)&wv[1] = tmp1->v.y + iy;
+   *(float *)&vb[0] = v1->v.x + ix;
+   *(float *)&vb[1] = v1->v.y + iy;
    for (j = 2 ; j < vertsize ; j++) 
-      wv[j] = tmp1->ui[j];
-   wv += vertsize;
+      vb[j] = v1->ui[j];
+   vb += vertsize;
 
-   *(float *)&wv[0] = tmp0->v.x + ix;
-   *(float *)&wv[1] = tmp0->v.y + iy;
+   *(float *)&vb[0] = v0->v.x + ix;
+   *(float *)&vb[1] = v0->v.y + iy;
    for (j = 2 ; j < vertsize ; j++) 
-      wv[j] = tmp0->ui[j];
-   wv += vertsize;
+      vb[j] = v0->ui[j];
+   vb += vertsize;
 	 
-   *(float *)&wv[0] = tmp0->v.x - ix;
-   *(float *)&wv[1] = tmp0->v.y - iy;
+   *(float *)&vb[0] = v0->v.x - ix;
+   *(float *)&vb[1] = v0->v.y - iy;
    for (j = 2 ; j < vertsize ; j++) 
-      wv[j] = tmp0->ui[j];
-   wv += vertsize;
+      vb[j] = v0->ui[j];
+   vb += vertsize;
 
-   *(float *)&wv[0] = tmp1->v.x - ix;
-   *(float *)&wv[1] = tmp1->v.y - iy;
+   *(float *)&vb[0] = v1->v.x - ix;
+   *(float *)&vb[1] = v1->v.y - iy;
    for (j = 2 ; j < vertsize ; j++) 
-      wv[j] = tmp1->ui[j];
-   wv += vertsize;
+      vb[j] = v1->ui[j];
+   vb += vertsize;
 
-   *(float *)&wv[0] = tmp1->v.x + ix;
-   *(float *)&wv[1] = tmp1->v.y + iy;
+   *(float *)&vb[0] = v1->v.x + ix;
+   *(float *)&vb[1] = v1->v.y + iy;
    for (j = 2 ; j < vertsize ; j++) 
-      wv[j] = tmp1->ui[j];
-   wv += vertsize;
+      vb[j] = v1->ui[j];
+   vb += vertsize;
 
 #if 0
    v0->v.x -= LINE_X_OFFSET - TRI_X_OFFSET;
@@ -259,16 +255,16 @@ static __inline__ void mga_draw_line( mgaContextPtr mmesa,
 #define TRI( a, b, c )				\
 do {						\
    if (DO_FALLBACK)				\
-      mmesa->draw_triangle( mmesa, a, b, c );	\
+      mmesa->draw_tri( mmesa, a, b, c );	\
    else						\
-      mga_draw_line( fx_mesa, a, b, c );	\
+      mga_draw_triangle( mmesa, a, b, c );	\
 } while (0)
 
 #define QUAD( a, b, c, d )			\
 do {						\
    if (DO_FALLBACK) {				\
-      mmesa->draw_triangle( mmesa, a, c, d );	\
-      mmesa->draw_triangle( mmesa, c, b, d );	\
+      mmesa->draw_tri( mmesa, a, c, d );	\
+      mmesa->draw_tri( mmesa, c, b, d );	\
    } else {					\
       mga_draw_quad( mmesa, a, b, c, d );	\
    }						\
@@ -308,52 +304,29 @@ mga_translate_vertex( GLcontext *ctx, const mgaVertex *src, SWvertex *dst)
 {
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
 
-   if (mmesa->vertexFormat == MGA_LAYOUT_TINY) {
-      dst->win[0] = src->tv.x;
-      dst->win[1] = src->tv.y;
-      dst->win[2] = src->tv.z;
-      dst->win[3] = 1.0;
+   dst->win[0] = src->v.x;
+   dst->win[1] = src->v.y;
+   dst->win[2] = src->v.z;
+   dst->win[3] = src->v.oow;
       
-      dst->color[0] = src->tv.color.red;
-      dst->color[1] = src->tv.color.green;
-      dst->color[2] = src->tv.color.blue;
-      dst->color[3] = src->tv.color.alpha;
-   } 
-   else {
-      GLfloat w = 1.0 / src->v.rhw;
+   dst->color[0] = src->v.color.red;
+   dst->color[1] = src->v.color.green;
+   dst->color[2] = src->v.color.blue;
+   dst->color[3] = src->v.color.alpha;
 
-      dst->win[0] = src->v.x;
-      dst->win[1] = src->v.y;
-      dst->win[2] = src->v.z;
-      dst->win[3] = src->v.rhw;
-      
-      dst->color[0] = src->v.color.red;
-      dst->color[1] = src->v.color.green;
-      dst->color[2] = src->v.color.blue;
-      dst->color[3] = src->v.color.alpha;
-
-      if (mmesa->vertexFormat == MGA_LAYOUT_PROJECT) {
-	 dst->texcoord[0][0] = mmesa->inv_sScale0 * w * src->pv.tu0;
-	 dst->texcoord[0][1] = mmesa->inv_tScale0 * w * src->pv.tv0;
-	 dst->texcoord[0][3] = w * src->pv.tq0;
-
-	 if (mmesa->SetupIndex & MGA_TEX1_BIT) {
-	    dst->texcoord[1][0] = mmesa->inv_sScale1 * w * src->pv.tu1;
-	    dst->texcoord[1][1] = mmesa->inv_tScale1 * w * src->pv.tv1;
-	    dst->texcoord[1][3] = w * src->pv.tq1;
-	 }
-      } else {
-	 dst->texcoord[0][0] = mmesa->inv_sScale0 * w * src->v.tu0;
-	 dst->texcoord[0][1] = mmesa->inv_tScale0 * w * src->v.tv0;
-	 dst->texcoord[0][3] = 1.0;
-
-	 if (mmesa->SetupIndex & MGA_TEX1_BIT) {
-	    dst->texcoord[1][0] = mmesa->inv_sScale1 * w * src->v.tu1;
-	    dst->texcoord[1][1] = mmesa->inv_tScale1 * w * src->v.tv1;
-	    dst->texcoord[1][3] = 1.0;
-	 }
-      }
+   if (mmesa->tmu_source[0] == 0) {
+      dst->texcoord[0][0] = src->v.tu0;
+      dst->texcoord[0][1] = src->v.tv0;
+      dst->texcoord[0][3] = 1.0;
+   } else {
+      dst->texcoord[1][0] = src->v.tu0;
+      dst->texcoord[1][1] = src->v.tv0;
+      dst->texcoord[1][3] = 1.0;
    }
+
+   dst->texcoord[1][0] =  src->v.tu1;
+   dst->texcoord[1][1] =  src->v.tv1;
+   dst->texcoord[1][3] = 1.0;
 
    dst->pointSize = ctx->Point._Size;
 }
@@ -654,6 +627,130 @@ static void init_rast_tab( void )
    init_twoside_offset_unfilled_fallback_flat();
 }
 
+/**********************************************************************/
+/*                 Render whole begin/end objects                     */
+/**********************************************************************/
+
+
+/* Accelerate vertex buffer rendering when renderindex == 0 and
+ * there is no clipping.
+ *
+ * Could take this a *lot* further by emiting strips directly as
+ * strips, doing rastersetup directly into dma buffers, etc.  See
+ * mgarender.c for an implementation.
+ */
+
+
+/* Vertices, no clipping.
+ */
+#define VERT(x) (mgaVertex *)(vertptr + ((x)<<vertshift))
+
+#define RENDER_POINTS( start, count )		\
+   for ( ; start < count ; start++)		\
+      mga_draw_point( mmesa, VERT(ELT(start)) );
+
+#define RENDER_LINE( v0, v1 ) \
+   mga_draw_line( mmesa, VERT(v0), VERT(v1) )
+
+#define RENDER_TRI( v0, v1, v2 )  \
+   mga_draw_triangle( mmesa, VERT(v0), VERT(v1), VERT(v2) )
+
+#define RENDER_QUAD( v0, v1, v2, v3 ) \
+   mga_draw_quad( mmesa, VERT(v0), VERT(v1), VERT(v2), VERT(v3) )
+
+
+#define INIT(x) mgaRenderPrimitive( ctx, x )
+
+#undef LOCAL_VARS
+#define LOCAL_VARS						\
+    mgaContextPtr mmesa = MGA_CONTEXT(ctx);			\
+    GLubyte *vertptr = (GLubyte *)mmesa->verts;			\
+    const GLuint vertshift = mmesa->vertex_stride_shift;       	\
+    const GLuint * const elt = TNL_CONTEXT(ctx)->vb.Elts;	\
+    (void) elt;
+
+#define RESET_STIPPLE 
+#define RESET_OCCLUSION 
+#define PRESERVE_VB_DEFS
+
+/* Verts, no clipping.
+ */
+#define ELT(x) x
+#define TAG(x) mga_##x##_verts
+#include "tnl/t_vb_rendertmp.h"
+
+
+/* Elts, no clipping.
+ */
+#undef ELT
+#undef TAG
+#define TAG(x) mga_##x##_elts
+#define ELT(x) elt[x]
+#include "tnl/t_vb_rendertmp.h"
+
+
+
+/**********************************************************************/
+/*                   Render clipped primitives                        */
+/**********************************************************************/
+
+
+
+static void mgaRenderClippedPoly( GLcontext *ctx, const GLuint *elts, GLuint n )
+{
+   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
+   struct vertex_buffer *VB = &TNL_CONTEXT(ctx)->vb;
+   GLuint prim = mmesa->render_primitive;
+
+   if (ctx->Driver.RenderInterp == _swsetup_RenderInterp)
+      _swsetup_RenderProjectInterpVerts( ctx );
+
+   /* Render the new vertices as an unclipped polygon. 
+    */
+   {
+      GLuint *tmp = VB->Elts;
+      VB->Elts = (GLuint *)elts;
+      ctx->Driver.RenderTabElts[GL_POLYGON]( ctx, 0, n, PRIM_BEGIN|PRIM_END );
+      VB->Elts = tmp;
+   }
+
+   /* Restore the render primitive
+    */
+   if (prim != GL_POLYGON)
+      ctx->Driver.RenderPrimitive( ctx, prim );
+}
+
+static void mgaRenderClippedLine( GLcontext *ctx, GLuint ii, GLuint jj )
+{
+   if (ctx->Driver.RenderInterp == _swsetup_RenderInterp)
+      _swsetup_RenderProjectInterpVerts( ctx );
+   ctx->Driver.LineFunc( ctx, ii, jj );
+}
+
+static void mgaFastRenderClippedPoly( GLcontext *ctx, const GLuint *elts, 
+				       GLuint n )
+{
+   mgaContextPtr mmesa = MGA_CONTEXT( ctx );
+   GLuint vertsize = mmesa->vertsize;
+   GLuint *vb = mgaAllocDmaLow( mmesa, (n-2) * 3 * 4 * vertsize );
+   GLubyte *vertptr = (GLubyte *)mmesa->verts;			
+   const GLuint vertshift = mmesa->vertex_stride_shift;       	
+   const GLuint *start = (const GLuint *)VERT(elts[0]);
+   int i,j;
+
+   for (i = 2 ; i < n ; i++) {
+      EMIT_VERT( j, vb, vertsize, start );
+      EMIT_VERT( j, vb, vertsize, VERT(elts[i-1]) );
+      EMIT_VERT( j, vb, vertsize, VERT(elts[i]) );
+   }
+}
+
+/**********************************************************************/
+/*                    Choose render functions                         */
+/**********************************************************************/
+
+
+
 #define _MGA_NEW_RENDERSTATE (_DD_NEW_LINE_STIPPLE |		\
 			       _DD_NEW_TRI_UNFILLED |		\
 			       _DD_NEW_TRI_LIGHT_TWOSIDE |	\
@@ -665,8 +762,9 @@ static void init_rast_tab( void )
 #define POINT_FALLBACK (DD_POINT_SMOOTH)
 #define LINE_FALLBACK (DD_LINE_SMOOTH | DD_LINE_STIPPLE)
 #define TRI_FALLBACK (DD_TRI_SMOOTH | DD_TRI_UNFILLED)
-#define ANY_FALLBACK_FLAGS (POINT_FALLBACK|LINE_FALLBACK|TRI_FALLBACK|DD_TRI_STIPPLE)
-#define ANY_RASTER_FLAGS (DD_FLATSHADE|DD_TRI_LIGHT_TWOSIDE|DD_TRI_OFFSET|DD_Z_NEVER)
+#define ANY_FALLBACK_FLAGS (POINT_FALLBACK|LINE_FALLBACK|TRI_FALLBACK| \
+                            DD_TRI_STIPPLE)
+#define ANY_RASTER_FLAGS (DD_FLATSHADE|DD_TRI_LIGHT_TWOSIDE|DD_TRI_OFFSET)
 
 static void mgaChooseRenderState(GLcontext *ctx)
 {
@@ -686,14 +784,11 @@ static void mgaChooseRenderState(GLcontext *ctx)
 
       mmesa->draw_point = mga_draw_point;
       mmesa->draw_line = mga_draw_line;
-      mmesa->draw_triangle = mga_draw_triangle;
+      mmesa->draw_tri = mga_draw_triangle;
 
       /* Hook in fallbacks for specific primitives.
        */
-      if (flags & (POINT_FALLBACK|
-		   LINE_FALLBACK|
-		   TRI_FALLBACK|
-		   DD_TRI_STIPPLE))
+      if (flags & ANY_FALLBACK_FLAGS)
       {
 	 if (flags & POINT_FALLBACK) 
 	    mmesa->draw_point = mga_fallback_point;
@@ -702,17 +797,17 @@ static void mgaChooseRenderState(GLcontext *ctx)
 	    mmesa->draw_line = mga_fallback_line;
 	 
 	 if (flags & TRI_FALLBACK) 
-	    mmesa->draw_triangle = mga_fallback_tri;
+	    mmesa->draw_tri = mga_fallback_tri;
 	 
 	 if ((flags & DD_TRI_STIPPLE) && !mmesa->haveHwStipple)
-	    mmesa->draw_triangle = mga_fallback_tri;
+	    mmesa->draw_tri = mga_fallback_tri;
       
 	 index |= MGA_FALLBACK_BIT;
       }
    }
 
-   if (mmesa->RenderIndex != index) {
-      mmesa->RenderIndex = index;
+   if (mmesa->renderindex != index) {
+      mmesa->renderindex = index;
 
       ctx->Driver.PointsFunc = rast_tab[index].points;
       ctx->Driver.LineFunc = rast_tab[index].line;
@@ -793,17 +888,18 @@ static void mgaRasterPrimitive( GLcontext *ctx, GLenum prim )
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
 
 /*     fprintf(stderr, "%s\n", __FUNCTION__); */
-   FLUSH_BATCH( mmesa );
 
+   FLUSH_BATCH( mmesa );
    mmesa->raster_primitive = prim;
    mgaUpdateCull(ctx);   
 
-   if (ctx->Polygon.StippleFlag && (ctx->Driver.TriangleCaps & DD_TRI_STIPPLE))
+   if (ctx->Polygon.StippleFlag && mmesa->haveHwStipple)
    {
       mmesa->dirty |= MGA_UPLOAD_CTX;
-      mmesa->Setup[MGA_CTXREG_DWGCTL] &= ~(0xf<<20);
-      if (ctx->PB->primitive == GL_POLYGON)
+      if (mmesa->raster_primitive == GL_TRIANGLES)
 	 mmesa->Setup[MGA_CTXREG_DWGCTL] |= mmesa->poly_stipple;
+      else
+	 mmesa->Setup[MGA_CTXREG_DWGCTL] &= ~(0xf<<20);
    }
 }
 
@@ -835,9 +931,6 @@ static void mgaRenderPrimitive( GLcontext *ctx, GLenum prim )
 
 static void mgaRenderFinish( GLcontext *ctx )
 {
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
-
-/*     fprintf(stderr, "%s\n", __FUNCTION__); */
    _swrast_flush( ctx );
 }
 
@@ -874,7 +967,7 @@ void mgaFallback( GLcontext *ctx, GLuint bit, GLboolean mode )
 	 ctx->Driver.RenderClippedLine = _swsetup_RenderClippedLine;
 	 ctx->Driver.RenderClippedPolygon = _swsetup_RenderClippedPolygon;
 	 ctx->Driver.MultipassFunc = 0;
-	 mmesa->RenderIndex = ~0;
+	 mmesa->renderindex = ~0;
       }
    }
    else {
@@ -902,7 +995,7 @@ void mgaDDInitTriFuncs( GLcontext *ctx )
 
 /*     fprintf(stderr, "%s\n", __FUNCTION__); */
 
-   mmesa->RenderIndex = ~0;
+   mmesa->renderindex = ~0;
 	
    ctx->Driver.RenderStart              = mgaRenderStart;
    ctx->Driver.RenderFinish             = mgaRenderFinish; 

@@ -26,7 +26,8 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 **************************************************************************/
 
 #include "enums.h"
-#include "types.h"
+#include "mtypes.h"
+#include "macros.h"
 #include "texutil.h"
 #include "mgadd.h"
 #include "mgacontext.h"
@@ -35,6 +36,9 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "mgabuffers.h"
 
 #include "drm.h"
+
+#include "swrast/swrast.h"
+
 #include <sys/ioctl.h>
 
 #define IS_AGP_MEM(mmesa, p) 			\
@@ -110,23 +114,27 @@ check_color( const GLcontext *ctx, GLenum type, GLenum format,
 	  (type == GL_UNSIGNED_SHORT_5_6_5_REV && cpp==2 && format == GL_RGB))))
       return GL_FALSE;
 
-   return 
-      (ctx->ColorMatrix.type == MATRIX_IDENTITY && 
-       !ctx->Pixel.ScaleOrBiasRGBA && 
-       !ctx->Pixel.ScaleOrBiasRGBApcm && 
-       !ctx->Pixel.MapColorFlag && 
-       !ctx->Pixel.ColorTableEnabled && 
-       !ctx->Pixel.PostColorMatrixColorTableEnabled && 
-       !ctx->Pixel.MinMaxEnabled && 
-       !ctx->Pixel.HistogramEnabled && 
-       !packing->SwapBytes &&   
-       !packing->LsbFirst);
+   return (!ctx->_ImageTransferState && 
+	   !packing->SwapBytes &&   
+	   !packing->LsbFirst);
 }
 
 static GLboolean
 check_color_per_fragment_ops( const GLcontext *ctx )
 {
-   return (!(ctx->RasterMask & ~(SCISSOR_BIT|WINCLIP_BIT|MULTI_DRAW_BIT)) && 
+   return (!(       ctx->Color.AlphaEnabled ||
+		    ctx->Depth.Test ||
+		    ctx->Fog.Enabled ||
+		    ctx->Scissor.Enabled ||
+		    ctx->Stencil.Enabled ||
+		    !ctx->Color.ColorMask[0] ||
+		    !ctx->Color.ColorMask[1] ||
+		    !ctx->Color.ColorMask[2] ||
+		    !ctx->Color.ColorMask[3] ||
+		    ctx->Color.ColorLogicOpEnabled ||
+		    ctx->Texture._ReallyEnabled ||
+		    ctx->Depth.OcclusionTest 
+           ) && 
 	   ctx->Current.RasterPosValid &&
 	   ctx->Pixel.ZoomX == 1.0F && 
 	   (ctx->Pixel.ZoomY == 1.0F || ctx->Pixel.ZoomY == -1.0F));
@@ -169,29 +177,29 @@ clip_pixelrect( const GLcontext *ctx,
    *width = MIN2(*width, MAX_WIDTH); /* redundant? */
 
    /* left clipping */
-   if (*x < buffer->Xmin) {
-      *skipPixels += (buffer->Xmin - *x);
-      *width -= (buffer->Xmin - *x);
-      *x = buffer->Xmin;
+   if (*x < buffer->_Xmin) {
+      *skipPixels += (buffer->_Xmin - *x);
+      *width -= (buffer->_Xmin - *x);
+      *x = buffer->_Xmin;
    }
 
    /* right clipping */
-   if (*x + *width > buffer->Xmax)
-      *width -= (*x + *width - buffer->Xmax - 1);
+   if (*x + *width > buffer->_Xmax)
+      *width -= (*x + *width - buffer->_Xmax - 1);
 
    if (*width <= 0)
       return GL_FALSE;
 
    /* bottom clipping */
-   if (*y < buffer->Ymin) {
-      *skipRows += (buffer->Ymin - *y);
-      *height -= (buffer->Ymin - *y);
-      *y = buffer->Ymin;
+   if (*y < buffer->_Ymin) {
+      *skipRows += (buffer->_Ymin - *y);
+      *height -= (buffer->_Ymin - *y);
+      *y = buffer->_Ymin;
    }
 
    /* top clipping */
-   if (*y + *height > buffer->Ymax)
-      *height -= (*y + *height - buffer->Ymax - 1);
+   if (*y + *height > buffer->_Ymax)
+      *height -= (*y + *height - buffer->_Ymax - 1);
 
    if (*height <= 0)
       return GL_FALSE;
@@ -202,12 +210,12 @@ clip_pixelrect( const GLcontext *ctx,
    return GL_TRUE;
 }
 
-static GLboolean 
-mgaDDReadPixels( GLcontext *ctx,  
-		 GLint x, GLint y, GLsizei width, GLsizei height,
-		 GLenum format, GLenum type, 
-		 const struct gl_pixelstore_attrib *pack,
-		 GLvoid *pixels )
+static GLboolean
+mgaTryReadPixels( GLcontext *ctx,  
+		  GLint x, GLint y, GLsizei width, GLsizei height,
+		  GLenum format, GLenum type, 
+		  const struct gl_pixelstore_attrib *pack,
+		  GLvoid *pixels )
 {
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
    drm_mga_blit_t blit;
@@ -246,7 +254,7 @@ mgaDDReadPixels( GLcontext *ctx,
        * Could get the acclerator to solid fill the destination with
        * zeros first...  Or get the cpu to do it...
        */
-      if (ctx->Visual->DepthBits == 24) 
+      if (ctx->Visual.depthBits == 24) 
 	 return GL_FALSE;
 
       blit.planemask = ~0;
@@ -349,6 +357,18 @@ mgaDDReadPixels( GLcontext *ctx,
    return GL_TRUE;
 }
 
+static void
+mgaDDReadPixels( GLcontext *ctx,  
+		 GLint x, GLint y, GLsizei width, GLsizei height,
+		 GLenum format, GLenum type, 
+		 const struct gl_pixelstore_attrib *pack,
+		 GLvoid *pixels )
+{
+   if (!mgaTryReadPixels( ctx, x, y, width, height, format, type, pack, pixels))
+      _swrast_ReadPixels( ctx, x, y, width, height, format, type, pack, pixels);
+}
+
+
 
 
 static void do_draw_pix( GLcontext *ctx,
@@ -360,7 +380,7 @@ static void do_draw_pix( GLcontext *ctx,
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
    drm_mga_blit_t blit;	
    __DRIdrawablePrivate *dPriv = mmesa->driDrawable;
-   XF86DRIClipRectPtr pbox = dPriv->pClipRects;
+/*     XF86DRIClipRectPtr pbox = dPriv->pClipRects; */
    int nbox = dPriv->numClipRects;
    int retcode, i;
 
@@ -432,11 +452,11 @@ static void do_draw_pix( GLcontext *ctx,
 
 
 static GLboolean
-mgaDDDrawPixels( GLcontext *ctx, 
-		 GLint x, GLint y, GLsizei width, GLsizei height,
-		 GLenum format, GLenum type,
-		 const struct gl_pixelstore_attrib *unpack,
-		 const GLvoid *pixels )
+mgaTryDrawPixels( GLcontext *ctx, 
+		  GLint x, GLint y, GLsizei width, GLsizei height,
+		  GLenum format, GLenum type,
+		  const struct gl_pixelstore_attrib *unpack,
+		  const GLvoid *pixels )
 {
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
    GLint size, skipPixels, skipRows;
@@ -466,7 +486,7 @@ mgaDDDrawPixels( GLcontext *ctx,
    case GL_DEPTH_COMPONENT:
       dest = mmesa->mgaScreen->depthOffset;
 
-      if (ctx->Visual->DepthBits == 24)
+      if (ctx->Visual.depthBits == 24)
 	 planemask = ~0xff;
       else
 	 planemask = ~0;
@@ -586,6 +606,18 @@ mgaDDDrawPixels( GLcontext *ctx,
    return GL_TRUE;
 }
 
+static void
+mgaDDDrawPixels( GLcontext *ctx, 
+		 GLint x, GLint y, GLsizei width, GLsizei height,
+		 GLenum format, GLenum type,
+		 const struct gl_pixelstore_attrib *unpack,
+		 const GLvoid *pixels )
+{
+   if (!mgaTryDrawPixels( ctx, x, y, width, height, format, type, 
+			  unpack, pixels ))
+      _swrast_DrawPixels( ctx, x, y, width, height, format, type, 
+			  unpack, pixels );
+}
 
 
 

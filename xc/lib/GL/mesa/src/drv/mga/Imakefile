@@ -71,6 +71,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		mgavb.c
 
      MGAOBJS =  mga_xmesa.o \
+		mgavb.o \
 		mgabuffers.o \
 		mgadd.o \
 		mgaioctl.o \
@@ -80,8 +81,7 @@ MESA_INCLUDES = -I. -I.. -I../../include \
 		mgatex.o \
 		mgatexcnv.o \
 		mgatexmem.o \
-		mgatris.o \
-		mgavb.o
+		mgatris.o 
 
      MESASRCS = ../../accum.c \
 		../../alpha.c \

@@ -153,7 +153,7 @@ static void TAG(emit)( GLcontext *ctx,
    /* Disable use of repair functions
     */
    if (IND & MGA_PTEX_BIT) {
-      mmesa->SetupNewInputs |= VERT_CLIP;
+      mmesa->setupnewinputs |= VERT_CLIP;
    }
 }
 
@@ -201,7 +201,7 @@ static void TAG(interp)( GLcontext *ctx,
    GLubyte *mgaverts = (GLubyte *)mmesa->verts;
    GLuint shift = mmesa->vertex_stride_shift;
    const GLfloat *dstclip = VB->ClipPtr->data[edst];
-   GLfloat *s = mmesa->ViewportMatrix.m;
+   GLfloat *s = mmesa->hw_viewport;
    GLfloat oow = 1.0 / dstclip[3];
 
    mgaVertex *dst = (mgaVertex *)(mgaverts + (edst << shift));

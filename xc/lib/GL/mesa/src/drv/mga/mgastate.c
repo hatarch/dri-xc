@@ -2,8 +2,7 @@
 
 #include <stdio.h>
 
-#include "types.h"
-#include "pb.h"
+#include "mtypes.h"
 #include "dd.h"
 
 #include "mm.h"
@@ -13,8 +12,16 @@
 #include "mgatex.h"
 #include "mgavb.h"
 #include "mgatris.h"
+#include "mgaioctl.h"
 #include "mgaregs.h"
 #include "mgabuffers.h"
+
+#include "swrast/swrast.h"
+#include "array_cache/acache.h"
+#include "tnl/tnl.h"
+#include "swrast_setup/swrast_setup.h"
+
+
 
 /* Some outstanding problems with accelerating logic ops...
  */
@@ -305,34 +312,25 @@ static void mgaDDLogicOp( GLcontext *ctx, GLenum opcode )
 static void mgaDDLogicOp( GLcontext *ctx, GLenum opcode )
 {
    FLUSH_BATCH( MGA_CONTEXT(ctx) );
-   FALLBACK( mmesa, MGA_FALLBACK_LOGICOP, 
+   FALLBACK( MGA_CONTEXT(ctx), MGA_FALLBACK_LOGICOP, 
 	     (ctx->Color.ColorLogicOpEnabled && opcode != GL_COPY) );
 }
 #endif
 
 
-static void mgaUpdateFogAttrib( GLcontext *ctx )
-{
-   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
-
-   GLuint color = MGAPACKCOLOR888((GLubyte)(ctx->Fog.Color[0]*255.0F), 
-				   (GLubyte)(ctx->Fog.Color[1]*255.0F), 
-				   (GLubyte)(ctx->Fog.Color[2]*255.0F));
-
-   if (color != mmesa->Setup[MGA_CTXREG_FOGCOLOR]) 
-      mmesa->Setup[MGA_CTXREG_FOGCOLOR] = color;
-
-   mmesa->Setup[MGA_CTXREG_MACCESS] &= ~MA_fogen_enable;
-   if (ctx->FogMode == FOG_FRAGMENT) 
-      mmesa->Setup[MGA_CTXREG_MACCESS] |= MA_fogen_enable;
-
-   mmesa->dirty |= MGA_UPLOAD_CTX;
-}
 
 static void mgaDDFogfv(GLcontext *ctx, GLenum pname, const GLfloat *param)
 {
-   FLUSH_BATCH( MGA_CONTEXT(ctx) );
-   MGA_CONTEXT(ctx)->new_state |= MGA_NEW_FOG;
+   mgaContextPtr mmesa = MGA_CONTEXT(ctx);
+
+   if (pname == GL_FOG_COLOR) {
+      GLuint color = MGAPACKCOLOR888((GLubyte)(ctx->Fog.Color[0]*255.0F), 
+				     (GLubyte)(ctx->Fog.Color[1]*255.0F), 
+				     (GLubyte)(ctx->Fog.Color[2]*255.0F));
+
+      MGA_STATECHANGE(mmesa, MGA_UPLOAD_CTX);   
+      mmesa->Setup[MGA_CTXREG_FOGCOLOR] = color;
+   }
 }
 
 
@@ -350,7 +348,7 @@ static void mgaUpdateAlphaMode(GLcontext *ctx)
    int a = 0;
 
    /* determine source of alpha for blending and testing */
-   if ( !ctx->Texture.ReallyEnabled ) 
+   if ( !ctx->Texture._ReallyEnabled ) 
       a |= AC_alphasel_diffused;
    else {
       switch (ctx->Texture.Unit[0].EnvMode) {
@@ -527,18 +525,14 @@ static void mgaDDScissor( GLcontext *ctx, GLint x, GLint y,
 }
 
 
-static void mgaDDDither(GLcontext *ctx, GLboolean enable)
-{
-}
-
-
 static void mgaDDClearColor(GLcontext *ctx, 
-			     GLubyte r, GLubyte g,
-			     GLubyte b, GLubyte a )
+			    const GLchan color[4] )
 {
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
 
-   mmesa->ClearColor = mgaPackColor( mmesa->mgaScreen->cpp, r, g, b, a );
+   mmesa->ClearColor = mgaPackColor( mmesa->mgaScreen->cpp, 
+				     color[0], color[1],
+				     color[2], color[3]);
 }
 
 
@@ -551,7 +545,7 @@ static void mgaDDClearColor(GLcontext *ctx,
 #define _CULL_POSITIVE (1<<11)
 
 
-static void mgaUpdateCull( GLcontext *ctx )
+void mgaUpdateCull( GLcontext *ctx )
 {
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
    GLuint mode = _CULL_DISABLE;
@@ -565,7 +559,7 @@ static void mgaUpdateCull( GLcontext *ctx )
 	 mode ^= (_CULL_POSITIVE ^ _CULL_NEGATIVE);
       if (ctx->Polygon.FrontFace != GL_CCW)
 	 mode ^= (_CULL_POSITIVE ^ _CULL_NEGATIVE);
-      if (mmesa->warp_pipe & MGA_TEX1_BIT) 
+      if (mmesa->vertex_format & MGA_TEX1_BIT) 
 	 mode ^= (_CULL_POSITIVE ^ _CULL_NEGATIVE); /* why??? */
    }
 
@@ -588,7 +582,8 @@ static void mgaDDCullFaceFrontFace(GLcontext *ctx, GLenum mode)
  */
 
 static void mgaDDColorMask(GLcontext *ctx, 
-			   const GLchan color[4] )
+			   GLboolean r, GLboolean g, 
+			   GLboolean b, GLboolean a )
 {
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
    mgaScreenPrivate *mgaScreen = mmesa->mgaScreen;	
@@ -603,10 +598,8 @@ static void mgaDDColorMask(GLcontext *ctx,
       mask = mask | (mask << 16);
 
    if (mmesa->Setup[MGA_CTXREG_PLNWT] != mask) {
-      FLUSH_BATCH( MGA_CONTEXT(ctx) );
+      MGA_STATECHANGE( mmesa, MGA_UPLOAD_CTX );
       mmesa->Setup[MGA_CTXREG_PLNWT] = mask;      
-      MGA_CONTEXT(ctx)->new_state |= MGA_NEW_MASK; 
-      mmesa->dirty |= MGA_UPLOAD_CTX;
    }
 }
 
@@ -662,7 +655,6 @@ static void mgaDDPolygonStipple( GLcontext *ctx, const GLubyte *mask )
       for (j = 0 ; j < 4; j++) 
 	 for (i = 0 ; i < 4 ; i++) 
 	    if (*m++ != p[j]) {
-	       ctx->Driver.TriangleCaps &= ~DD_TRI_STIPPLE;
 	       return;
 	    }
 
@@ -741,7 +733,7 @@ void mgaEmitHwStateLocked( mgaContextPtr mmesa )
       mmesa->dirty |= MGA_UPLOAD_TEX1|MGA_UPLOAD_TEX0;
    }
 
-   mmesa->sarea->WarpPipe = mmesa->warp_pipe;
+   mmesa->sarea->WarpPipe = mmesa->vertex_format;
    mmesa->sarea->vertexsize = mmesa->vertsize;
    mmesa->sarea->dirty |= mmesa->dirty;
 
@@ -765,7 +757,7 @@ static void mgaCalcViewport( GLcontext *ctx )
 {
    mgaContextPtr mmesa = MGA_CONTEXT(ctx);
    const GLfloat *v = ctx->Viewport._WindowMap.m;
-   GLfloat *m = mmesa->ViewportMatrix.m;
+   GLfloat *m = mmesa->hw_viewport;
 
    /* See also mga_translate_vertex.
     */
@@ -822,8 +814,11 @@ static void mgaDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
       mmesa->new_state |= MGA_NEW_CLIP;
       break;
    case GL_FOG:
-      FLUSH_BATCH( mmesa );
-      mmesa->new_state |= MGA_NEW_FOG;
+      MGA_STATECHANGE( mmesa, MGA_UPLOAD_CTX );
+      if (ctx->Fog.Enabled) 
+	 mmesa->Setup[MGA_CTXREG_MACCESS] |= MA_fogen_enable;
+      else
+	 mmesa->Setup[MGA_CTXREG_MACCESS] &= ~MA_fogen_enable;
       break;
    case GL_CULL_FACE:
       FLUSH_BATCH( mmesa );
@@ -875,14 +870,12 @@ static void mgaDDEnable(GLcontext *ctx, GLenum cap, GLboolean state)
 
 static void mgaDDPrintState( const char *msg, GLuint state )
 {
-   fprintf(stderr, "%s (0x%x): %s%s%s%s%s%s%s%s\n",
+   fprintf(stderr, "%s (0x%x): %s%s%s%s%s%s\n",
 	   msg,
 	   state,
 	   (state & MGA_NEW_DEPTH)   ? "depth, " : "",
 	   (state & MGA_NEW_ALPHA)   ? "alpha, " : "",
-	   (state & MGA_NEW_FOG)     ? "fog, " : "",
 	   (state & MGA_NEW_CLIP)    ? "clip, " : "",
-	   (state & MGA_NEW_MASK)    ? "colormask, " : "",
 	   (state & MGA_NEW_CULL)    ? "cull, " : "",
 	   (state & MGA_NEW_TEXTURE) ? "texture, " : "",
 	   (state & MGA_NEW_CONTEXT) ? "context, " : "");
@@ -908,9 +901,6 @@ void mgaDDUpdateHwState( GLcontext *ctx )
       if (new_state & MGA_NEW_ALPHA)
 	 mgaUpdateAlphaMode(ctx);
 
-      if (new_state & MGA_NEW_FOG)
-	 mgaUpdateFogAttrib(ctx);
-
       if (new_state & MGA_NEW_CLIP)
 	 mgaUpdateClipping(ctx);
 
@@ -926,13 +916,13 @@ void mgaDDUpdateHwState( GLcontext *ctx )
 }
 
 
-void mgaDDInvalidateState( GLcontext *ctx )
+static void mgaDDInvalidateState( GLcontext *ctx, GLuint new_state )
 {
    _swrast_InvalidateState( ctx, new_state );
    _swsetup_InvalidateState( ctx, new_state );
    _ac_InvalidateState( ctx, new_state );
    _tnl_InvalidateState( ctx, new_state );
-   MGA_CONTEXT(ctx)->new_state |= new_state;
+   MGA_CONTEXT(ctx)->new_gl_state |= new_state;
 }
 
 
@@ -956,7 +946,7 @@ void mgaInitState( mgaContextPtr mmesa )
       mmesa->Setup[MGA_CTXREG_DSTORG] = mgaScreen->frontOffset;
    }
 
-   switch (mmesa->glCtx->Visual->DepthBits) {
+   switch (mmesa->glCtx->Visual.depthBits) {
    case 16:
       mmesa->Setup[MGA_CTXREG_MACCESS] = (MA_pwidth_16 |
 					  MA_zwidth_16 | /* 1bit stencil? */
@@ -1026,7 +1016,7 @@ void mgaInitState( mgaContextPtr mmesa )
 
 void mgaDDInitStateFuncs( GLcontext *ctx )
 {
-   ctx->Driver.UpdateState = mgaDDUpdateState;
+   ctx->Driver.UpdateState = mgaDDInvalidateState;
    ctx->Driver.Enable = mgaDDEnable;
    ctx->Driver.LightModelfv = mgaDDLightModelfv;
    ctx->Driver.AlphaFunc = mgaDDAlphaFunc;
@@ -1046,7 +1036,6 @@ void mgaDDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.SetReadBuffer = mgaDDSetReadBuffer;
    ctx->Driver.ClearColor = mgaDDClearColor;
    ctx->Driver.ClearDepth = mgaDDClearDepth;
-   ctx->Driver.Dither = mgaDDDither;
    ctx->Driver.LogicOpcode = mgaDDLogicOp;
 
    ctx->Driver.PolygonStipple = mgaDDPolygonStipple;
@@ -1054,6 +1043,10 @@ void mgaDDInitStateFuncs( GLcontext *ctx )
    ctx->Driver.StencilFunc = mgaDDStencilFunc;
    ctx->Driver.StencilMask = mgaDDStencilMask;
    ctx->Driver.StencilOp = mgaDDStencilOp;
+
+   ctx->Driver.DepthRange = mgaDepthRange;
+   ctx->Driver.Viewport = mgaViewport;
+   ctx->Driver.RenderMode = mgaRenderMode;
 
    ctx->Driver.ClearIndex = 0;
    ctx->Driver.IndexMask = 0;

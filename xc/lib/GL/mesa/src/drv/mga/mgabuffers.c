@@ -37,6 +37,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "mgacontext.h"
 #include "mgabuffers.h"
 #include "mgastate.h"
+#include "mgatris.h"
 #include "mgaioctl.h"
 
 static void mgaXMesaSetFrontClipRects( mgaContextPtr mmesa )
@@ -130,7 +131,7 @@ static void mgaUpdateRectsFromSarea( mgaContextPtr mmesa )
 }
 #endif
 
-
+#if 0
 static void printSareaRects( mgaContextPtr mmesa )
 {
    __DRIscreenPrivate *driScreen = mmesa->driScreen;
@@ -197,6 +198,7 @@ static void printMmesaRects( mgaContextPtr mmesa )
 	   driDrawable->index,
 	   driScreen->pSAREA->drawableTable[driDrawable->index].stamp);
 }
+#endif
 
 
 
@@ -235,7 +237,6 @@ GLboolean mgaDDSetDrawBuffer(GLcontext *ctx, GLenum mode )
 
    FLUSH_BATCH( MGA_CONTEXT(ctx) );
 
-   mmesa->Fallback &= ~MGA_FALLBACK_BUFFER;
 
    if (mode == GL_FRONT_LEFT) 
    {
@@ -245,6 +246,7 @@ GLboolean mgaDDSetDrawBuffer(GLcontext *ctx, GLenum mode )
       mmesa->dirty |= MGA_UPLOAD_CTX;
       mmesa->draw_buffer = MGA_FRONT;
       mgaXMesaSetFrontClipRects( mmesa );
+      FALLBACK( mmesa, MGA_FALLBACK_DRAW_BUFFER, GL_FALSE );
       return GL_TRUE;
    } 
    else if (mode == GL_BACK_LEFT) 
@@ -255,11 +257,12 @@ GLboolean mgaDDSetDrawBuffer(GLcontext *ctx, GLenum mode )
       mmesa->draw_buffer = MGA_BACK;
       mmesa->dirty |= MGA_UPLOAD_CTX;
       mgaXMesaSetBackClipRects( mmesa );
+      FALLBACK( mmesa, MGA_FALLBACK_DRAW_BUFFER, GL_FALSE );
       return GL_TRUE;
    }
    else 
    {
-      mmesa->Fallback |= MGA_FALLBACK_BUFFER;
+      FALLBACK( mmesa, MGA_FALLBACK_DRAW_BUFFER, GL_TRUE );
       return GL_FALSE;
    }
 }

@@ -27,10 +27,19 @@
  
 #include "mgacontext.h"
 #include "mgavb.h"
+#include "mgatris.h"
+#include "mgaioctl.h"
 #include "mga_xmesa.h"
 
-#include "stages.h"
+#include "glheader.h"
+#include "mtypes.h"
 #include "mem.h"
+#include "macros.h"
+#include "colormac.h"
+#include "mmath.h"
+
+#include "tnl/t_context.h"
+#include "swrast_setup/swrast_setup.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -48,6 +57,8 @@ do {						\
 #define INTERP_F( t, dstf, outf, inf ) dstf = LINTERP( t, inf, outf )
 
 
+#define MGA_VFMT_T0    (MGA_A|MGA_S|MGA_F)
+#define MGA_VFMT_T0T1  (MGA_A|MGA_S|MGA_F|MGA_T2)
 
 typedef void (*emit_func)( GLcontext *, GLuint, GLuint, void *, GLuint );
 
@@ -84,78 +95,68 @@ static void copy_pv_rgba4( GLcontext *ctx, GLuint edst, GLuint esrc )
    dst->ui[4] = src->ui[4];
 }
 
-static void copy_pv_rgba3( GLcontext *ctx, GLuint edst, GLuint esrc )
-{
-   mgaContextPtr mmesa = MGA_CONTEXT( ctx );
-   GLubyte *mgaverts = (GLubyte *)mmesa->verts;
-   GLuint shift = mmesa->vertex_stride_shift;
-   mgaVertex *dst = (mgaVertex *)(mgaverts + (edst << shift));
-   mgaVertex *src = (mgaVertex *)(mgaverts + (esrc << shift));
-   dst->ui[3] = src->ui[3];
-}
 
-
-#define IND (MGA_WIN_BIT|MGA_RGBA_BIT)
+#define IND (MGA_XYZW_BIT|MGA_RGBA_BIT)
 #define TAG(x) x##_wg
 #include "mgavbtmp.h"
 
-#define IND (MGA_WIN_BIT|MGA_RGBA_BIT|MGA_SPEC_BIT)
+#define IND (MGA_XYZW_BIT|MGA_RGBA_BIT|MGA_SPEC_BIT)
 #define TAG(x) x##_wgs
 #include "mgavbtmp.h"
 
-#define IND (MGA_WIN_BIT|MGA_RGBA_BIT|MGA_TEX0_BIT)
+#define IND (MGA_XYZW_BIT|MGA_RGBA_BIT|MGA_TEX0_BIT)
 #define TAG(x) x##_wgt0
 #include "mgavbtmp.h"
 
-#define IND (MGA_WIN_BIT|MGA_RGBA_BIT|MGA_TEX0_BIT|MGA_TEX1_BIT)
+#define IND (MGA_XYZW_BIT|MGA_RGBA_BIT|MGA_TEX0_BIT|MGA_TEX1_BIT)
 #define TAG(x) x##_wgt0t1
 #include "mgavbtmp.h"
 
-#define IND (MGA_WIN_BIT|MGA_RGBA_BIT|MGA_TEX0_BIT|MGA_PTEX_BIT)
+#define IND (MGA_XYZW_BIT|MGA_RGBA_BIT|MGA_TEX0_BIT|MGA_PTEX_BIT)
 #define TAG(x) x##_wgpt0
 #include "mgavbtmp.h"
 
-#define IND (MGA_WIN_BIT|MGA_RGBA_BIT|MGA_SPEC_BIT|MGA_TEX0_BIT)
+#define IND (MGA_XYZW_BIT|MGA_RGBA_BIT|MGA_SPEC_BIT|MGA_TEX0_BIT)
 #define TAG(x) x##_wgst0
 #include "mgavbtmp.h"
 
-#define IND (MGA_WIN_BIT|MGA_RGBA_BIT|MGA_SPEC_BIT|MGA_TEX0_BIT|MGA_TEX1_BIT)
+#define IND (MGA_XYZW_BIT|MGA_RGBA_BIT|MGA_SPEC_BIT|MGA_TEX0_BIT|MGA_TEX1_BIT)
 #define TAG(x) x##_wgst0t1
 #include "mgavbtmp.h"
 
-#define IND (MGA_WIN_BIT|MGA_RGBA_BIT|MGA_SPEC_BIT|MGA_TEX0_BIT|MGA_PTEX_BIT)
+#define IND (MGA_XYZW_BIT|MGA_RGBA_BIT|MGA_SPEC_BIT|MGA_TEX0_BIT|MGA_PTEX_BIT)
 #define TAG(x) x##_wgspt0
 #include "mgavbtmp.h"
 
-#define IND (MGA_WIN_BIT|MGA_RGBA_BIT|MGA_FOG_BIT)
+#define IND (MGA_XYZW_BIT|MGA_RGBA_BIT|MGA_FOG_BIT)
 #define TAG(x) x##_wgf
 #include "mgavbtmp.h"
 
-#define IND (MGA_WIN_BIT|MGA_RGBA_BIT|MGA_FOG_BIT|MGA_SPEC_BIT)
+#define IND (MGA_XYZW_BIT|MGA_RGBA_BIT|MGA_FOG_BIT|MGA_SPEC_BIT)
 #define TAG(x) x##_wgfs
 #include "mgavbtmp.h"
 
-#define IND (MGA_WIN_BIT|MGA_RGBA_BIT|MGA_FOG_BIT|MGA_TEX0_BIT)
+#define IND (MGA_XYZW_BIT|MGA_RGBA_BIT|MGA_FOG_BIT|MGA_TEX0_BIT)
 #define TAG(x) x##_wgft0
 #include "mgavbtmp.h"
 
-#define IND (MGA_WIN_BIT|MGA_RGBA_BIT|MGA_FOG_BIT|MGA_TEX0_BIT|MGA_TEX1_BIT)
+#define IND (MGA_XYZW_BIT|MGA_RGBA_BIT|MGA_FOG_BIT|MGA_TEX0_BIT|MGA_TEX1_BIT)
 #define TAG(x) x##_wgft0t1
 #include "mgavbtmp.h"
 
-#define IND (MGA_WIN_BIT|MGA_RGBA_BIT|MGA_FOG_BIT|MGA_TEX0_BIT|MGA_PTEX_BIT)
+#define IND (MGA_XYZW_BIT|MGA_RGBA_BIT|MGA_FOG_BIT|MGA_TEX0_BIT|MGA_PTEX_BIT)
 #define TAG(x) x##_wgfpt0
 #include "mgavbtmp.h"
 
-#define IND (MGA_WIN_BIT|MGA_RGBA_BIT|MGA_FOG_BIT|MGA_SPEC_BIT|MGA_TEX0_BIT)
+#define IND (MGA_XYZW_BIT|MGA_RGBA_BIT|MGA_FOG_BIT|MGA_SPEC_BIT|MGA_TEX0_BIT)
 #define TAG(x) x##_wgfst0
 #include "mgavbtmp.h"
 
-#define IND (MGA_WIN_BIT|MGA_RGBA_BIT|MGA_FOG_BIT|MGA_SPEC_BIT|MGA_TEX0_BIT|MGA_TEX1_BIT)
+#define IND (MGA_XYZW_BIT|MGA_RGBA_BIT|MGA_FOG_BIT|MGA_SPEC_BIT|MGA_TEX0_BIT|MGA_TEX1_BIT)
 #define TAG(x) x##_wgfst0t1
 #include "mgavbtmp.h"
 
-#define IND (MGA_WIN_BIT|MGA_RGBA_BIT|MGA_FOG_BIT|MGA_SPEC_BIT|MGA_TEX0_BIT|MGA_PTEX_BIT)
+#define IND (MGA_XYZW_BIT|MGA_RGBA_BIT|MGA_FOG_BIT|MGA_SPEC_BIT|MGA_TEX0_BIT|MGA_PTEX_BIT)
 #define TAG(x) x##_wgfspt0
 #include "mgavbtmp.h"
 
@@ -270,7 +271,7 @@ static void init_setup_tab( void )
 
 void mgaPrintSetupFlags(char *msg, GLuint flags )
 {
-   fprintf(stderr, "%s: %d %s%s%s%s%s%s%s\n",
+   fprintf(stderr, "%s: %d %s%s%s%s%s%s\n",
 	   msg,
 	   (int)flags,
 	   (flags & MGA_XYZW_BIT)      ? " xyzw," : "", 
@@ -293,8 +294,8 @@ static void transition_to_proj_tex( GLcontext *ctx,
    _swsetup_RenderStart( ctx );
    ctx->Driver.RenderInterp = _swsetup_RenderInterp;
    ctx->Driver.RenderCopyPV = _swsetup_RenderCopyPV;
-   ctx->Driver.RenderClippedLine = mgaRenderClippedLine;
-   ctx->Driver.RenderClippedPolygon = mgaRenderClippedPoly;
+/*     ctx->Driver.RenderClippedLine = mgaRenderClippedLine; */
+/*     ctx->Driver.RenderClippedPolygon = mgaRenderClippedPoly; */
    ctx->Driver.BuildProjectedVertices( ctx, start, count, newinputs );
 }
 
@@ -308,8 +309,8 @@ static void mgaBuildProjVerts( GLcontext *ctx,
    GLubyte *v = ((GLubyte *)mmesa->verts + (start<<mmesa->vertex_stride_shift));
    GLuint stride = 1<<mmesa->vertex_stride_shift;
 
-   newinputs |= mmesa->SetupNewInputs;
-   mmesa->SetupNewInputs = 0;
+   newinputs |= mmesa->setupnewinputs;
+   mmesa->setupnewinputs = 0;
 
    if (!newinputs)
       return;
@@ -355,7 +356,7 @@ void mgaValidateBuildProjVerts(GLcontext *ctx, GLuint start, GLuint count,
 				GLuint newinputs )
 {
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
-   GLuint ind = MGA_WIN_BIT|MGA_RGBA_BIT;
+   GLuint ind = MGA_XYZW_BIT|MGA_RGBA_BIT;
 
    if (ctx->_TriangleCaps & DD_SEPERATE_SPECULAR) 
       ind |= MGA_SPEC_BIT;
@@ -373,6 +374,7 @@ void mgaValidateBuildProjVerts(GLcontext *ctx, GLuint start, GLuint count,
 	 mmesa->tmu_source[0] = 1;
 	 ind |= MGA_TEX0_BIT;
       }
+   }
    else if (ctx->Texture._ReallyEnabled & 0xf) {
       mmesa->tmu_source[0] = 0;
       ind |= MGA_TEX0_BIT;
@@ -389,11 +391,11 @@ void mgaValidateBuildProjVerts(GLcontext *ctx, GLuint start, GLuint count,
       ctx->Driver.RenderCopyPV = setup_tab[ind].copy_pv;
    }
 
-   if (setup_tab[ind].vc_format != mmesa->warp_pipe) {
+   if (setup_tab[ind].vc_format != mmesa->vertex_format) {
       FLUSH_BATCH(mmesa);      
       mmesa->new_state |= MGA_NEW_WARP;
       mmesa->dirty |= MGA_UPLOAD_PIPE;
-      mmesa->warp_pipe = setup_tab[ind].vc_format;
+      mmesa->vertex_format = setup_tab[ind].vc_format;
       mmesa->vertsize = setup_tab[ind].vertsize;
       mmesa->vertex_stride_shift = setup_tab[ind].vertex_stride_shift;
    }

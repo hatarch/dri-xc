@@ -31,6 +31,8 @@
 #include <stdio.h>
 #include <GL/gl.h>
 
+#include "texstore.h"
+
 #include "mm.h"
 #include "mgacontext.h"
 #include "mgatex.h"
@@ -40,6 +42,7 @@
 #include "enums.h"
 #include "simple_list.h"
 #include "mem.h"
+#include "macros.h"
 
 #define TEX_0 1
 #define TEX_1 2
@@ -299,7 +302,7 @@ static void mgaCreateTexObj(mgaContextPtr mmesa,
 
 static void mgaUpdateTextureEnvG200( GLcontext *ctx )
 {
-   struct gl_texture_object *tObj = ctx->Texture.Unit[0].Current;
+   struct gl_texture_object *tObj = ctx->Texture.Unit[0]._Current;
    mgaTextureObjectPtr t;
 
    if (!tObj || !tObj->DriverData)
@@ -330,12 +333,9 @@ static void mgaUpdateTextureEnvG400( GLcontext *ctx, int unit )
    mgaContextPtr mmesa = MGA_CONTEXT( ctx );
    GLuint *reg = &mmesa->Setup[MGA_CTXREG_TDUAL0 + unit];
    GLuint source = mmesa->tmu_source[unit];
-   struct gl_texture_object *tObj = ctx->Texture.Unit[source].Current;
+   struct gl_texture_object *tObj = ctx->Texture.Unit[source]._Current;
 
-   if ( tObj != ctx->Texture.Unit[source].CurrentD[2] || 
-	!tObj || 
-	!tObj->Complete || 
-	((ctx->Enabled>>(source*4))&TEXTURE0_ANY) != TEXTURE0_2D ) 
+   if ( tObj != ctx->Texture.Unit[source].Current2D || !tObj ) 
       return;
 	
 
@@ -445,8 +445,8 @@ static void mgaUpdateTextureObject( GLcontext *ctx, int unit )
    GLuint source = mmesa->tmu_source[unit];
 
 
-   enabled = (ctx->Texture.ReallyEnabled>>(source*4))&TEXTURE0_ANY;
-   tObj = ctx->Texture.Unit[source].Current;
+   enabled = ctx->Texture.Unit[source]._ReallyEnabled;
+   tObj = ctx->Texture.Unit[source]._Current;
 
    if (enabled != TEXTURE0_2D) {
       if (enabled)
@@ -454,13 +454,10 @@ static void mgaUpdateTextureObject( GLcontext *ctx, int unit )
       return;
    }
 
-   if ( !tObj || tObj != ctx->Texture.Unit[source].CurrentD[2] ) {
+   if ( !tObj || tObj != ctx->Texture.Unit[source].Current2D ) {
       mmesa->Fallback |= MGA_FALLBACK_TEXTURE;
       return;
    }
-
-/*     if (!tObj) tObj = ctx->Texture.Unit[0].Current; */
-/*     if (!tObj) return; */
 
    if ( !tObj->DriverData ) {
       mgaCreateTexObj( mmesa, tObj );
@@ -482,7 +479,7 @@ static void mgaUpdateTextureObject( GLcontext *ctx, int unit )
 /*        mgaUpdateTexLRU( mmesa, t ); */
 
    t->Setup[MGA_TEXREG_CTL2] &= ~TMC_dualtex_enable; 
-   if (mmesa->multitex)  
+   if (ctx->Texture._ReallyEnabled == (TEXTURE0_2D|TEXTURE1_2D))  
       t->Setup[MGA_TEXREG_CTL2] |= TMC_dualtex_enable; 
 
    t->Setup[MGA_TEXREG_CTL2] &= ~TMC_specen_enable;
@@ -518,16 +515,10 @@ void mgaUpdateTextureState( GLcontext *ctx )
 
       mmesa->Setup[MGA_CTXREG_TDUAL1] = mmesa->Setup[MGA_CTXREG_TDUAL0];
 
-      if (mmesa->multitex || 1) {
+      if (1) {
 	 mgaUpdateTextureObject( ctx, 1 );	
 	 mgaUpdateTextureEnvG400( ctx, 1 );
       } 
-/*  else  */
-/*  	 mmesa->Setup[MGA_CTXREG_TDUAL1] = ( TD0_color_arg2_prevstage | */
-/*  					     TD0_color_sel_arg2 |  */
-/*  					     TD0_alpha_arg2_prevstage | */
-/*  					     TD0_alpha_sel_arg2); */
-
       		
       mmesa->dirty |= MGA_UPLOAD_TEX1;
    } else {
@@ -538,7 +529,7 @@ void mgaUpdateTextureState( GLcontext *ctx )
    mmesa->dirty |= MGA_UPLOAD_CTX | MGA_UPLOAD_TEX0;
 
    mmesa->Setup[MGA_CTXREG_DWGCTL] &= DC_opcod_MASK;
-   mmesa->Setup[MGA_CTXREG_DWGCTL] |= (ctx->Texture.ReallyEnabled 
+   mmesa->Setup[MGA_CTXREG_DWGCTL] |= (ctx->Texture._ReallyEnabled 
 				       ? DC_opcod_texture_trap 
 				       : DC_opcod_trap);
 }
@@ -590,50 +581,46 @@ static void mgaDDTexEnv( GLcontext *ctx, GLenum target,
 }
 
 
-static void mgaDDTexImage( GLcontext *ctx, GLenum target,
-			   struct gl_texture_object *tObj, GLint level,
-			   GLint internalFormat,
-			   const struct gl_texture_image *image ) 
+static void mgaTexImage2D( GLcontext *ctx, GLenum target, GLint level,
+			    GLint internalFormat,
+			    GLint width, GLint height, GLint border,
+			    GLenum format, GLenum type, const GLvoid *pixels,
+			    const struct gl_pixelstore_attrib *packing,
+			    struct gl_texture_object *texObj,
+			    struct gl_texture_image *texImage )
 {
-   mgaContextPtr mmesa = MGA_CONTEXT( ctx );	
-   mgaTextureObjectPtr t;
-
-   /* just free the mga texture if it exists, it will be recreated at
-      mgaUpdateTextureState time. */  
-   t = (mgaTextureObjectPtr) tObj->DriverData;
-   if ( t ) {
-      if (t->bound) FLUSH_BATCH(mmesa);
-      /* if this is the current object, it will force an update */
-      mgaDestroyTexObj( mmesa, t );
-      mmesa->new_state |= MGA_NEW_TEXTURE;
-   }
-
-   if (0)
-      fprintf(stderr, "mgaDDTexImage tObj %p, level %d, image %p\n",
-	      tObj, level, image);
-   
-}
-
-static void mgaDDTexSubImage( GLcontext *ctx, GLenum target,
-			      struct gl_texture_object *tObj, GLint level,
-			      GLint xoffset, GLint yoffset,
-			      GLsizei width, GLsizei height,
-			      GLint internalFormat,
-			      const struct gl_texture_image *image ) 
-{
-   mgaContextPtr mmesa = MGA_CONTEXT( ctx );
-   mgaTextureObjectPtr t;
-
-   t = (mgaTextureObjectPtr) tObj->DriverData;
+   mgaTextureObjectPtr t = (mgaTextureObjectPtr) texObj->DriverData;
    if (t) {
-      if (t->bound) FLUSH_BATCH(mmesa);
-      LOCK_HARDWARE( mmesa );
-      /* the texture currently exists, so directly update it */
-      mgaUploadSubImageLocked( mmesa, t, level, 
-			       xoffset, yoffset, width, height );
-      UNLOCK_HARDWARE( mmesa );
+      mgaDestroyTexObj( MGA_CONTEXT(ctx), t );
+      texObj->DriverData = 0;
    }
+   _mesa_store_teximage2d( ctx, target, level, internalFormat,
+			   width, height, border, format, type,
+			   pixels, packing, texObj, texImage );
 }
+
+static void mgaTexSubImage2D( GLcontext *ctx, 
+			       GLenum target,
+			       GLint level,	
+			       GLint xoffset, GLint yoffset,
+			       GLsizei width, GLsizei height,
+			       GLenum format, GLenum type,
+			       const GLvoid *pixels,
+			       const struct gl_pixelstore_attrib *packing,
+			       struct gl_texture_object *texObj,
+			       struct gl_texture_image *texImage )
+{
+   mgaTextureObjectPtr t = (mgaTextureObjectPtr) texObj->DriverData;
+   if (t) {
+      mgaDestroyTexObj( MGA_CONTEXT(ctx), t );
+      texObj->DriverData = 0;
+   }
+   _mesa_store_texsubimage2d(ctx, target, level, xoffset, yoffset, width, 
+			     height, format, type, pixels, packing, texObj,
+			     texImage);
+
+}
+
 
 
 
@@ -737,8 +724,20 @@ void
 mgaDDInitTextureFuncs( GLcontext *ctx )
 {
    ctx->Driver.TexEnv = mgaDDTexEnv;
-   ctx->Driver.TexImage = mgaDDTexImage;
-   ctx->Driver.TexSubImage = mgaDDTexSubImage;
+
+   ctx->Driver.TexImage1D = _mesa_store_teximage1d;
+   ctx->Driver.TexImage2D = mgaTexImage2D;
+   ctx->Driver.TexImage3D = _mesa_store_teximage3d;
+   ctx->Driver.TexSubImage1D = _mesa_store_texsubimage1d;
+   ctx->Driver.TexSubImage2D = mgaTexSubImage2D;
+   ctx->Driver.TexSubImage3D = _mesa_store_texsubimage3d;
+   ctx->Driver.CopyTexImage1D = _mesa_copy_teximage1d;
+   ctx->Driver.CopyTexImage2D = _mesa_copy_teximage2d;
+   ctx->Driver.CopyTexSubImage1D = _mesa_copy_texsubimage1d;
+   ctx->Driver.CopyTexSubImage2D = _mesa_copy_texsubimage2d;
+   ctx->Driver.CopyTexSubImage3D = _mesa_copy_texsubimage3d;
+   ctx->Driver.TestProxyTexImage = _mesa_test_proxy_teximage;
+
    ctx->Driver.BindTexture = mgaDDBindTexture;
    ctx->Driver.DeleteTexture = mgaDDDeleteTexture;
    ctx->Driver.TexParameter = mgaDDTexParameter;

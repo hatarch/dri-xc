@@ -27,8 +27,7 @@
 
 
 
-#include "types.h"
-#include "vbrender.h"
+#include "mtypes.h"
 
 
 #include <stdio.h>
@@ -42,9 +41,8 @@
 #include "mgatex.h"
 #include "mgatris.h"
 #include "mgavb.h"
+#include "mga_xmesa.h"
 #include "extensions.h"
-#include "vb.h"
-#include "dd.h"
 
 
 
@@ -68,17 +66,6 @@ static const GLubyte *mgaDDGetString( GLcontext *ctx, GLenum name )
    }
 }
 
-
-static GLint mgaGetParameteri(const GLcontext *ctx, GLint param)
-{
-   switch (param) {
-   case DD_HAVE_HARDWARE_FOG:  
-      return 1; 
-   default:
-      fprintf(stderr, "mgaGetParameteri(): unknown parameter!\n");
-      return 0;
-   }
-}
 
 
 static void mgaBufferSize(GLcontext *ctx, GLuint *width, GLuint *height)
@@ -136,8 +123,4 @@ void mgaDDInitDriverFuncs( GLcontext *ctx )
 {
    ctx->Driver.GetBufferSize = mgaBufferSize;
    ctx->Driver.GetString = mgaDDGetString;
-   ctx->Driver.GetParameteri = mgaGetParameteri;
-   ctx->Driver.RegisterVB = mgaDDRegisterVB;
-   ctx->Driver.UnregisterVB = mgaDDUnregisterVB;
-   ctx->Driver.BuildPrecalcPipeline = mgaDDBuildPrecalcPipeline;
 }

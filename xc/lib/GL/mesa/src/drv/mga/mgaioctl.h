@@ -6,20 +6,11 @@
 #include "mgacontext.h"
 #include "mga_xmesa.h"
 
-GLbitfield mgaClear( GLcontext *ctx, GLbitfield mask, GLboolean all,
-		     GLint cx, GLint cy, GLint cw, GLint ch ); 
-
 
 void mgaSwapBuffers( mgaContextPtr mmesa ); 
 
-
-
-GLuint *mgaAllocVertexDwords( mgaContextPtr mmesa, int dwords );
-
-
 void mgaGetILoadBufferLocked( mgaContextPtr mmesa );
 drmBufPtr mgaGetBufferLocked( mgaContextPtr mmesa );
-
 
 void mgaFireILoadLocked( mgaContextPtr mmesa, 
 			 GLuint offset, GLuint length );
@@ -30,26 +21,10 @@ int mgaUpdateLock( mgaContextPtr mmesa, drmLockFlags flags );
 
 void mgaFlushVertices( mgaContextPtr mmesa ); 
 void mgaFlushVerticesLocked( mgaContextPtr mmesa );
-
-
-void mgaFireEltsLocked( mgaContextPtr mmesa, 
-			GLuint start, 
-			GLuint end,
-			GLuint discard );
-
-void mgaGetEltBufLocked( mgaContextPtr mmesa );
 void mgaReleaseBufLocked( mgaContextPtr mmesa, drmBufPtr buffer );
-
-void mgaFlushEltsLocked( mgaContextPtr mmesa );
-void mgaFlushElts( mgaContextPtr mmesa ) ;
-
-
-/* upload texture
- */
 
 void mgaDDFlush( GLcontext *ctx );
 void mgaDDFinish( GLcontext *ctx );
-
 void mgaDDInitIoctlFuncs( GLcontext *ctx );
  
 #define FLUSH_BATCH(mmesa) do {						\
@@ -58,12 +33,17 @@ void mgaDDInitIoctlFuncs( GLcontext *ctx );
 	if (mmesa->vertex_dma_buffer) mgaFlushVertices(mmesa);		\
 } while (0)
 
+#define MGA_STATECHANGE(mmesa, flag) do {	\
+   FLUSH_BATCH(mmesa);				\
+   mmesa->dirty |= flag;			\
+} while (0)
+
+
 extern drmBufPtr mga_get_buffer_ioctl( mgaContextPtr mmesa );
 
 static __inline
-GLuint *mgaAllocVertexDwordsInline( mgaContextPtr mmesa, int dwords )
+GLuint *mgaAllocDmaLow( mgaContextPtr mmesa, int bytes )
 {
-   int bytes = dwords * 4;
    GLuint *head;
 
    if (!mmesa->vertex_dma_buffer) {

@@ -67,9 +67,7 @@
  */
 #define MGA_NEW_DEPTH   0x1
 #define MGA_NEW_ALPHA   0x2
-#define MGA_NEW_FOG     0x4
 #define MGA_NEW_CLIP    0x8
-#define MGA_NEW_MASK    0x10
 #define MGA_NEW_TEXTURE 0x20
 #define MGA_NEW_CULL    0x40
 #define MGA_NEW_WARP    0x80
@@ -179,12 +177,16 @@ struct mga_context_t {
 
    /* Rasterization state 
     */
-   unsigned int setupdone;
+   unsigned int setupnewinputs;
    unsigned int setupindex;
    unsigned int renderindex;
    GLenum render_primitive;
    GLenum raster_primitive;
+
    char *verts;
+   GLint vertex_stride_shift;
+   GLuint vertex_format;		
+   GLuint vertsize;
 
    /* Fallback rasterization functions 
     */
@@ -199,8 +201,6 @@ struct mga_context_t {
    GLuint        new_state; 
    GLuint        dirty;
    GLuint        Setup[MGA_CTX_SETUP_SIZE];
-   GLuint        warp_pipe;
-   GLuint        vertsize;
    GLuint        ClearColor;
    GLuint        ClearDepth;
    GLuint        poly_stipple;
@@ -209,6 +209,7 @@ struct mga_context_t {
    GLuint        stencil_clear_mask;
    GLuint        hw_stencil;
    GLuint        haveHwStipple;
+   GLfloat       hw_viewport[16];
 
    /* Dma buffers
     */

@@ -1,6 +1,6 @@
 /* $XFree86: xc/lib/GL/mesa/src/drv/mga/mgaspan.c,v 1.5 2000/09/24 13:51:07 alanh Exp $ */
 
-#include "types.h"
+#include "mtypes.h"
 #include "mgadd.h"
 #include "mgacontext.h"
 #include "mgaspan.h"
@@ -23,7 +23,7 @@
 			mmesa->drawOffset +		\
 			dPriv->x * mgaScreen->cpp +	\
 			dPriv->y * pitch);		\
-   GLuint p = MGA_CONTEXT( ctx )->MonoColor;		\
+   GLuint p;						\
    (void) read_buf; (void) buf; (void) p
    
 
@@ -40,8 +40,6 @@
 			dPriv->y * pitch)
 
 #define LOCAL_STENCIL_VARS LOCAL_DEPTH_VARS 
-
-#define INIT_MONO_PIXEL(p) 
 
 #define CLIPPIXEL(_x,_y) (_x >= minx && _x < maxx && \
 			  _y >= miny && _y < maxy)
@@ -86,6 +84,12 @@
 /* 16 bit, 565 rgb color spanline and pixel functions
  */
 #define Y_FLIP(_y) (height - _y - 1)
+
+#undef INIT_MONO_PIXEL
+#define INIT_MONO_PIXEL(p, color) \
+  p = MGAPACKCOLOR565( color[0], color[1], color[2] )
+
+
 #define WRITE_RGBA( _x, _y, r, g, b, a )				\
    *(GLushort *)(buf + _x*2 + _y*pitch)  = ( (((int)r & 0xf8) << 8) |	\
 		                             (((int)g & 0xfc) << 3) |	\
@@ -112,6 +116,12 @@ do {								\
 
 /* 32 bit, 8888 argb color spanline and pixel functions
  */
+
+#undef INIT_MONO_PIXEL
+#define INIT_MONO_PIXEL(p, color) \
+  p = MGAPACKCOLOR8888( color[0], color[1], color[2], color[3] )
+
+
 #define WRITE_RGBA(_x, _y, r, g, b, a)			\
     *(GLuint *)(buf + _x*4 + _y*pitch) = ((r << 16) |	\
 					  (g << 8)  |	\
