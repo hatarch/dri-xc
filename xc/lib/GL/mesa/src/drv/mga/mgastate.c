@@ -506,20 +506,18 @@ void mgaEmitHwStateLocked( mgaContextPtr mmesa )
       mgaUploadTexImages(mmesa, mmesa->CurrentTexObj[1]);
   
    if (mmesa->dirty & MGA_UPLOAD_CTX) {
-      
-      fprintf(stderr, "Emitting DSTORG %x in mgaEmitHwStateLocked\n",
-	      mmesa->Setup[MGA_CTXREG_DSTORG]);
-      
       memcpy( mmesa->sarea->ContextState, 
 	      mmesa->Setup,
 	      sizeof(mmesa->Setup));
 
       if (mmesa->CurrentTexObj[0])
+/*  	      && (mmesa->setupindex & MGA_TEX0_BIT)) */
 	 memcpy(mmesa->sarea->TexState[0],
 		mmesa->CurrentTexObj[0]->Setup,
 		sizeof(mmesa->sarea->TexState[0]));
 
       if (mmesa->CurrentTexObj[1])
+/*  	      && (mmesa->setupindex & MGA_TEX1_BIT)) */
 	 memcpy(mmesa->sarea->TexState[1],
 		mmesa->CurrentTexObj[1]->Setup,
 		sizeof(mmesa->sarea->TexState[1]));

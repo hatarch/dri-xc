@@ -32,10 +32,10 @@ static void mga_iload_dma_ioctl(mgaContextPtr mmesa,
    iload.pitch = x2 - x1;
    iload.texture.x1 = x1;
    iload.texture.y1 = y1;
-   iload.texture.y2 = x2;
-   iload.texture.x2 = y2;
+   iload.texture.x2 = x2;
+   iload.texture.y2 = y2;
 
-   if (MGA_DEBUG&MGA_DEBUG_VERBOSE_IOCTL)
+/*     if (MGA_DEBUG&MGA_DEBUG_VERBOSE_IOCTL) */
       fprintf(stderr, "DRM_IOCTL_MGA_ILOAD idx %d dst %x maccess %x %d,%d-%d,%d\n",
 	   iload.idx, iload.destOrg, iload.mAccess, 
 	   iload.texture.x1,
@@ -50,7 +50,7 @@ static void mga_iload_dma_ioctl(mgaContextPtr mmesa,
    }
 
    mmesa->iload_buffer = 0;
-   if (MGA_DEBUG&MGA_DEBUG_VERBOSE_IOCTL)
+/*     if (MGA_DEBUG&MGA_DEBUG_VERBOSE_IOCTL) */
       fprintf(stderr, "finished iload dma put\n");
 }
 

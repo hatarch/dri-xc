@@ -363,7 +363,6 @@ static void mgaUploadSubImageLocked( mgaContextPtr mmesa,
 		if ( width < texelsPerDword ) {
 			width = texelsPerDword;
 		}
-		return;
 	} else {
 		/* pad the size out to dwords.  The image is a pointer
 		   to the entire image, so we can safely reference
@@ -397,14 +396,19 @@ static void mgaUploadSubImageLocked( mgaContextPtr mmesa,
 	mgaglx.c_textureSwaps += ( dwords << 2 );
 	
 	
-	/* fill in the secondary buffer with properly converted texels
-	from the mesa buffer */
+
 #if 0
+	/* Fill in the secondary buffer with properly converted texels
+	 * from the mesa buffer.
+	 */
 	mgaGetILoadBuffer( mmesa );
 	mgaConvertTexture( (mgaUI32 *)mmesa->iload_buffer->address, 
 			   texelBytes, image, x, y, width, height ); 
 	mgaFireILoadLocked( mmesa, x, y, width, height, dstorg, texelMaccess );
-#else 	
+#else
+ 	/* This works, but needs some additional synchronization with
+	 * the dma stream.
+	 */
 	mgaConvertTexture( (mgaUI32 *)(mmesa->mgaScreen->sPriv->pFB + 
 				       dstorg + y * width * 4/texelsPerDword), 
 			   texelBytes, image, x, y, width, height ); 
@@ -636,7 +640,9 @@ int mgaUploadTexImages( mgaContextPtr mmesa, mgaTextureObjectPtr t )
 			mgaDestroyTexObj( mmesa, mmesa->TexObjList.prev );
 		}
  
-		ofs = t->MemBlock->ofs + mmesa->mgaScreen->textureOffset;
+		ofs = t->MemBlock->ofs 
+			+ mmesa->mgaScreen->textureOffset
+			;
 
 		t->Setup[MGA_TEXREG_ORG]  = ofs;
 		t->Setup[MGA_TEXREG_ORG1] = ofs + t->offsets[1];

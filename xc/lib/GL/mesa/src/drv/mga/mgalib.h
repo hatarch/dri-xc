@@ -112,8 +112,6 @@ struct mga_context_t {
    mgaUI32 tmu_source[2];
    mgaUI32 tex_dest[2];
 
-
-
    /* bookkeeping for textureing */
    struct mga_texture_object_s TexObjList;
    struct mga_texture_object_s SwappedOut;
@@ -156,7 +154,6 @@ struct mga_context_t {
    GLframebuffer *glBuffer;
    memHeap_t *texHeap;
 
-   GLuint needClip;
    GLuint warp_pipe;
 
    /* These refer to the current draw (front vs. back) buffer:

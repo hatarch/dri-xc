@@ -289,9 +289,6 @@ XMesaContext XMesaCreateContext(XMesaVisual v, XMesaContext share_list,
 
    mmesa->glBuffer=gl_create_framebuffer(v->gl_visual);
 
-
-   mmesa->needClip=1;
-
    mmesa->texHeap = mmInit( 0, mgaScreen->textureSize );
 
    /* Utah stuff
