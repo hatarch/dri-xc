@@ -1,3 +1,48 @@
+/* -*- mode: C; tab-width:8; c-basic-offset:2 -*- */
+
+/*
+ * Mesa 3-D graphics library
+ * Version:  3.1
+ *
+ * Copyright (C) 1999  Brian Paul   All Rights Reserved.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a
+ * copy of this software and associated documentation files (the "Software"),
+ * to deal in the Software without restriction, including without limitation
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense,
+ * and/or sell copies of the Software, and to permit persons to whom the
+ * Software is furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included
+ * in all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+ * OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
+ * BRIAN PAUL BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN
+ * AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+ * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ *
+ *
+ * Original Mesa / 3Dfx device driver (C) 1999 David Bucciarelli, by the
+ * terms stated above.
+ *
+ * Thank you for your contribution, David!
+ *
+ * Please make note of the above copyright/license statement.  If you
+ * contributed code or bug fixes to this code under the previous (GNU
+ * Library) license and object to the new license, your code will be
+ * removed at your request.  Please see the Mesa docs/COPYRIGHT file
+ * for more information.
+ *
+ * Additional Mesa/3Dfx driver developers:
+ *   Daryll Strauss <daryll@precisioninsight.com>
+ *   Keith Whitwell <keith@precisioninsight.com>
+ *
+ * See fxapi.h for more revision/author details.
+ */
+
+
 static void TAG(fx_tri)(GLcontext *ctx, GLuint e1, GLuint e2, GLuint e3, GLuint pv)
 {
    fxMesaContext fxMesa=(fxMesaContext)ctx->DriverCtx;
@@ -53,7 +98,7 @@ static void TAG(fx_tri)(GLcontext *ctx, GLuint e1, GLuint e2, GLuint e3, GLuint 
 	 /* Probably a lot quicker just to nudge the z values and put
 	  * them back afterwards.
 	  */
-	 grDepthBiasLevel((int)offset);
+	 FX_grDepthBiasLevel((int)offset);
       }
    }
    else if (IND & FX_FLAT) {
@@ -62,36 +107,36 @@ static void TAG(fx_tri)(GLcontext *ctx, GLuint e1, GLuint e2, GLuint e3, GLuint 
    }
 
    if (IND & FX_FRONT_BACK) {
-      grColorMask(ctx->Color.ColorMask[RCOMP] ||
+      FX_grColorMask(ctx->Color.ColorMask[RCOMP] ||
 		  ctx->Color.ColorMask[GCOMP] ||
 		  ctx->Color.ColorMask[BCOMP],
 		  FXFALSE);
 
-      grDepthMask(FXFALSE);
-      grRenderBuffer(GR_BUFFER_BACKBUFFER);
+      FX_grDepthMask(FXFALSE);
+      FX_grRenderBuffer(GR_BUFFER_BACKBUFFER);
    }
 
    if (IND & FX_ANTIALIAS) 
-      grAADrawTriangle(v1, v2, v3, FXTRUE, FXTRUE, FXTRUE);
+      FX_grAADrawTriangle(v1, v2, v3, FXTRUE, FXTRUE, FXTRUE);
    else 
-      grDrawTriangle(v1, v2, v3);
+      FX_grDrawTriangle(v1, v2, v3);
 
    /* Might be quicker to do two passes, one for each buffer?
     */
    if (IND & FX_FRONT_BACK) {
-      grColorMask(ctx->Color.ColorMask[RCOMP] ||
+      FX_grColorMask(ctx->Color.ColorMask[RCOMP] ||
 		  ctx->Color.ColorMask[GCOMP] ||
 		  ctx->Color.ColorMask[BCOMP],
 		  ctx->Color.ColorMask[ACOMP] && fxMesa->haveAlphaBuffer); 
 
-      if(ctx->Depth.Mask) grDepthMask(FXTRUE);
+      if(ctx->Depth.Mask) FX_grDepthMask(FXTRUE);
 
-      grRenderBuffer(GR_BUFFER_FRONTBUFFER);
+      FX_grRenderBuffer(GR_BUFFER_FRONTBUFFER);
 
       if (IND & FX_ANTIALIAS)
-	 grAADrawTriangle(v1,v2,v3, FXTRUE,FXTRUE,FXTRUE);
+	 FX_grAADrawTriangle(v1,v2,v3, FXTRUE,FXTRUE,FXTRUE);
       else
-	 grDrawTriangle(v1, v2, v3);
+	 FX_grDrawTriangle(v1, v2, v3);
    }   
 }
 
@@ -156,7 +201,7 @@ static void TAG(fx_quad)(GLcontext *ctx, GLuint e1, GLuint e2, GLuint e3,
 	 /* Probably a lot quicker just to nudge the z values and put
 	  * them back afterwards.
 	  */
-	 grDepthBiasLevel((int)offset);
+	 FX_grDepthBiasLevel((int)offset);
       }
    }
    else if (IND & FX_FLAT) {
@@ -165,41 +210,41 @@ static void TAG(fx_quad)(GLcontext *ctx, GLuint e1, GLuint e2, GLuint e3,
    }
 
    if (IND & FX_FRONT_BACK) {
-      grColorMask(ctx->Color.ColorMask[RCOMP] ||
+      FX_grColorMask(ctx->Color.ColorMask[RCOMP] ||
 		  ctx->Color.ColorMask[GCOMP] ||
 		  ctx->Color.ColorMask[BCOMP],
 		  FXFALSE);
 
-      grDepthMask(FXFALSE);
-      grRenderBuffer(GR_BUFFER_BACKBUFFER);
+      FX_grDepthMask(FXFALSE);
+      FX_grRenderBuffer(GR_BUFFER_BACKBUFFER);
    }
 
    if (IND & FX_ANTIALIAS) {
-      grAADrawTriangle(v1, v2, v4, FXTRUE, FXTRUE, FXTRUE);
-      grAADrawTriangle(v2, v3, v4, FXTRUE, FXTRUE, FXTRUE);
+      FX_grAADrawTriangle(v1, v2, v4, FXTRUE, FXTRUE, FXTRUE);
+      FX_grAADrawTriangle(v2, v3, v4, FXTRUE, FXTRUE, FXTRUE);
    } else {
-      grDrawTriangle(v1, v2, v4);
-      grDrawTriangle(v2, v3, v4);
+      FX_grDrawTriangle(v1, v2, v4);
+      FX_grDrawTriangle(v2, v3, v4);
    }
 
    /* Might be quicker to do two passes, one for each buffer?
     */
    if (IND & FX_FRONT_BACK) {
-      grColorMask(ctx->Color.ColorMask[RCOMP] ||
+      FX_grColorMask(ctx->Color.ColorMask[RCOMP] ||
 		  ctx->Color.ColorMask[GCOMP] ||
 		  ctx->Color.ColorMask[BCOMP],
 		  ctx->Color.ColorMask[ACOMP] && fxMesa->haveAlphaBuffer); 
 
-      if(ctx->Depth.Mask) grDepthMask(FXTRUE);
+      if(ctx->Depth.Mask) FX_grDepthMask(FXTRUE);
 
-      grRenderBuffer(GR_BUFFER_FRONTBUFFER);
+      FX_grRenderBuffer(GR_BUFFER_FRONTBUFFER);
 
       if (IND & FX_ANTIALIAS) {
-	 grAADrawTriangle(v1, v2, v4, FXTRUE, FXTRUE, FXTRUE);
-	 grAADrawTriangle(v2, v3, v4, FXTRUE, FXTRUE, FXTRUE);
+	 FX_grAADrawTriangle(v1, v2, v4, FXTRUE, FXTRUE, FXTRUE);
+	 FX_grAADrawTriangle(v2, v3, v4, FXTRUE, FXTRUE, FXTRUE);
       } else {
-	 grDrawTriangle(v1, v2, v4);
-	 grDrawTriangle(v2, v3, v4);
+	 FX_grDrawTriangle(v1, v2, v4);
+	 FX_grDrawTriangle(v2, v3, v4);
       }
    }   
 }
@@ -239,35 +284,35 @@ static void TAG(fx_line)(GLcontext *ctx, GLuint e1, GLuint e2, GLuint pv)
    }
 
    if (IND & FX_FRONT_BACK) {
-      grColorMask(ctx->Color.ColorMask[RCOMP] ||
+      FX_grColorMask(ctx->Color.ColorMask[RCOMP] ||
 		  ctx->Color.ColorMask[GCOMP] ||
 		  ctx->Color.ColorMask[BCOMP],
 		  FXFALSE);
-      grDepthMask(FXFALSE);
-      grRenderBuffer(GR_BUFFER_BACKBUFFER);
+      FX_grDepthMask(FXFALSE);
+      FX_grRenderBuffer(GR_BUFFER_BACKBUFFER);
    }
 
    if (IND & FX_ANTIALIAS)
       FX_grAADrawLine(v1,v2);
    else
-      grDrawLine(v1,v2);
+      FX_grDrawLine(v1,v2);
 
    if (IND & FX_FRONT_BACK) 
    {
-      grColorMask(ctx->Color.ColorMask[RCOMP] ||
+      FX_grColorMask(ctx->Color.ColorMask[RCOMP] ||
 		  ctx->Color.ColorMask[GCOMP] ||
 		  ctx->Color.ColorMask[BCOMP],
 		  ctx->Color.ColorMask[ACOMP] && fxMesa->haveAlphaBuffer); 
 
       if(ctx->Depth.Mask)
-	 grDepthMask(FXTRUE);
+	 FX_grDepthMask(FXTRUE);
 
-      grRenderBuffer(GR_BUFFER_FRONTBUFFER);
+      FX_grRenderBuffer(GR_BUFFER_FRONTBUFFER);
 
       if (IND & FX_ANTIALIAS)
 	 FX_grAADrawLine(v1,v2);
       else
-	 grDrawLine(v1,v2);
+	 FX_grDrawLine(v1,v2);
    }
 }
 #endif
@@ -293,7 +338,7 @@ static void TAG(fx_line)(GLcontext *ctx, GLuint e1, GLuint e2, GLuint pv)
 #if IND & FX_ANTIALIAS
 #define DRAW_POINT(i) FX_grAADrawPoint((GrVertex *)gWin[i].f);
 #else
-#define DRAW_POINT(i) grDrawPoint((GrVertex *)gWin[i].f);
+#define DRAW_POINT(i) FX_grDrawPoint((GrVertex *)gWin[i].f);
 #endif
 
 
@@ -308,13 +353,13 @@ static void TAG(fx_points)(GLcontext *ctx, GLuint first, GLuint last)
    (void) color; (void) fxMesa;
 
    if (IND & FX_FRONT_BACK) {
-      grColorMask(ctx->Color.ColorMask[RCOMP] ||
+      FX_grColorMask(ctx->Color.ColorMask[RCOMP] ||
 		  ctx->Color.ColorMask[GCOMP] ||
 		  ctx->Color.ColorMask[BCOMP],
 		  FXFALSE);
 
-      grDepthMask(FXFALSE);
-      grRenderBuffer(GR_BUFFER_BACKBUFFER);
+      FX_grDepthMask(FXFALSE);
+      FX_grRenderBuffer(GR_BUFFER_BACKBUFFER);
    }
 
    if(!VB->ClipOrMask) {
@@ -332,13 +377,13 @@ static void TAG(fx_points)(GLcontext *ctx, GLuint first, GLuint last)
    }
 
    if (IND & FX_FRONT_BACK) {
-      grColorMask(ctx->Color.ColorMask[RCOMP] ||
+      FX_grColorMask(ctx->Color.ColorMask[RCOMP] ||
 		  ctx->Color.ColorMask[GCOMP] ||
 		  ctx->Color.ColorMask[BCOMP],
 		  ctx->Color.ColorMask[ACOMP] && fxMesa->haveAlphaBuffer); 
       if(ctx->Depth.Mask)
-	 grDepthMask(FXTRUE);
-      grRenderBuffer(GR_BUFFER_FRONTBUFFER);
+	 FX_grDepthMask(FXTRUE);
+      FX_grRenderBuffer(GR_BUFFER_FRONTBUFFER);
 
 
       if(!VB->ClipOrMask) {

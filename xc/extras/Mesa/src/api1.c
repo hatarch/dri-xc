@@ -834,10 +834,14 @@ void GLAPIENTRY glEnd(CTX_VOID )
    inflags = (~state) & (VERT_BEGIN_0|VERT_BEGIN_1);
    state |= inflags << 2;	/* errors */
 
-   if (MESA_VERBOSE&VERBOSE_API)
-      fprintf(stderr, "glEnd(IM %d), BeginState is %x, errors %x\n", 
-	      IM->id, state,
-	      inflags<<2);
+   if (MESA_VERBOSE&VERBOSE_API) {
+      if (MESA_VERBOSE&VERBOSE_IMMEDIATE)
+	 fprintf(stderr, "glEnd(IM %d), BeginState is %x, errors %x\n", 
+		 IM->id, state,
+		 inflags<<2);
+      else
+	 fprintf(stderr, ">");
+   }
 
    
    if (inflags != (VERT_BEGIN_0|VERT_BEGIN_1))
@@ -872,6 +876,16 @@ void gl_End( GLcontext *ctx )
    struct immediate *IM = ctx->input;
    GLuint state = IM->BeginState;
    GLuint inflags = (~state) & (VERT_BEGIN_0|VERT_BEGIN_1);
+
+
+   if (MESA_VERBOSE&VERBOSE_API) {
+      if (MESA_VERBOSE&VERBOSE_IMMEDIATE)
+	 fprintf(stderr, "gl_End(IM %d), BeginState is %x, errors %x\n", 
+		 IM->id, state,
+		 inflags<<2);
+      else
+	 fprintf(stderr, ">");
+   }
 
    state |= inflags << 2;	/* errors */
 

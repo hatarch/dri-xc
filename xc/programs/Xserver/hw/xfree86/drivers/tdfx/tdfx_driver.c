@@ -25,7 +25,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 **************************************************************************/
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_driver.c,v 1.2 1999/09/27 06:29:57 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_driver.c,v 1.6 1999/12/03 19:17:36 eich Exp $ */
 
 /*
  * Authors:
@@ -159,7 +159,10 @@ static void TDFXDisplayPowerManagementSet(ScrnInfoPtr pScrn,
 
 DriverRec TDFX = {
   VERSION,
+  TDFX_DRIVER_NAME,
+#if 0
   "Accelerated driver for 3dfx Voodoo Banshee and Voodoo3 cards",
+#endif
   TDFXIdentify,
   TDFXProbe,
   NULL,
@@ -382,7 +385,7 @@ TDFXIdentify(int flags) {
 static Bool
 TDFXProbe(DriverPtr drv, int flags) {
   int i, numUsed, numDevSections, *usedChips;
-  GDevPtr *devSections;
+  GDevPtr *devSections = NULL;
   Bool foundScreen = FALSE;
 
   TDFXTRACE("TDFXProbe start\n");
@@ -404,8 +407,9 @@ TDFXProbe(DriverPtr drv, int flags) {
 				  TDFXChipsets, TDFXPciChipsets,
 				  devSections, numDevSections,
 				  drv, &usedChips);
-  xfree(devSections);
-  devSections=0;
+  if (devSections)
+    xfree(devSections);
+  devSections=NULL;
   if (numUsed<=0) return FALSE;
 
   for (i=0; i<numUsed; i++) {
@@ -838,11 +842,7 @@ TDFXMapMem(ScrnInfoPtr pScrn)
   TDFXTRACE("TDFXMapMem start\n");
   pTDFX = TDFXPTR(pScrn);
 
-#if !defined(__alpha__)
   mmioFlags = VIDMEM_MMIO | VIDMEM_READSIDEEFFECT;
-#else
-  mmioFlags = VIDMEM_MMIO | VIDMEM_READSIDEEFFECT | VIDMEM_SPARSE;
-#endif
 
   pTDFX->MMIOBase = xf86MapPciMem(pScrn->scrnIndex, mmioFlags, 
 				      pTDFX->PciTag, 
@@ -1507,6 +1507,7 @@ TDFXScreenInit(int scrnIndex, ScreenPtr pScreen, int argc, char **argv) {
 
   miInitializeBackingStore(pScreen);
   xf86SetBackingStore(pScreen);
+  xf86SetSilkenMouse(pScreen);
 
   miDCInitialize(pScreen, xf86GetPointerScreenFuncs());
 
@@ -1763,11 +1764,11 @@ TDFXDisplayPowerManagementSet(ScrnInfoPtr pScrn, int PowerManagementMode,
     break;
   case DPMSModeStandby:
     /* Screen: Off; HSync: Off, VSync: On */
-    state=BIT(1);
+    state=BIT(3);
     break;
   case DPMSModeSuspend:
     /* Screen: Off; HSync: On, VSync: Off */
-    state=BIT(3);
+    state=BIT(1);
     break;
   case DPMSModeOff:
     /* Screen: Off; HSync: Off, VSync: Off */

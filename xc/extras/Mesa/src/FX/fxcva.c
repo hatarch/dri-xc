@@ -1,27 +1,49 @@
-
-/* -*- mode: C; tab-width:8;  -*-
-
-             fxcva.c - the CVA related code
-*/
+/* -*- mode: C; tab-width:8; c-basic-offset:2 -*- */
 
 /*
- * This library is free software; you can redistribute it and/or
- * modify it under the terms of the GNU Library General Public
- * License as published by the Free Software Foundation; either
- * version 2 of the License, or (at your option) any later version.
+ * Mesa 3-D graphics library
+ * Version:  3.1
  *
- * This library is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * Library General Public License for more details.
+ * Copyright (C) 1999  Brian Paul   All Rights Reserved.
  *
- * You should have received a copy of the GNU Library General Public
- * License along with this library; if not, write to the Free
- * Software Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
+ * Permission is hereby granted, free of charge, to any person obtaining a
+ * copy of this software and associated documentation files (the "Software"),
+ * to deal in the Software without restriction, including without limitation
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense,
+ * and/or sell copies of the Software, and to permit persons to whom the
+ * Software is furnished to do so, subject to the following conditions:
  *
- * See the file fxapi.c for more informations about authors
+ * The above copyright notice and this permission notice shall be included
+ * in all copies or substantial portions of the Software.
  *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+ * OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
+ * BRIAN PAUL BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN
+ * AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+ * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ *
+ *
+ * Original Mesa / 3Dfx device driver (C) 1999 David Bucciarelli, by the
+ * terms stated above.
+ *
+ * Thank you for your contribution, David!
+ *
+ * Please make note of the above copyright/license statement.  If you
+ * contributed code or bug fixes to this code under the previous (GNU
+ * Library) license and object to the new license, your code will be
+ * removed at your request.  Please see the Mesa docs/COPYRIGHT file
+ * for more information.
+ *
+ * Additional Mesa/3Dfx driver developers:
+ *   Daryll Strauss <daryll@precisioninsight.com>
+ *   Keith Whitwell <keith@precisioninsight.com>
+ *
+ * See fxapi.h for more revision/author details.
  */
+
+
+/* fxcva.c - the CVA related code */
 
 
 #ifdef HAVE_CONFIG_H
@@ -79,12 +101,11 @@ static INLINE void fxRenderClippedTriangle2( struct vertex_buffer *VB,
   GLubyte *clipmask = VB->ClipMask;
   GLubyte mask = clipmask[v1] | clipmask[v2] | clipmask[v3];
 
-  if (!mask) 
-     grDrawTriangle((GrVertex *)gWin[v1].f, 
+  if (!mask) {
+     FX_grDrawTriangle((GrVertex *)gWin[v1].f, 
 		    (GrVertex *)gWin[v2].f, 
 		    (GrVertex *)gWin[v3].f);
-  else if (!(clipmask[v1]&clipmask[v2]&clipmask[v3]&CLIP_ALL_BITS)) 
-  {    
+  } else if (!(clipmask[v1]&clipmask[v2]&clipmask[v3]&CLIP_ALL_BITS)) {    
     GLuint n;
     GLuint vlist[VB_MAX_CLIPPED_VERTS];
     ASSIGN_3V(vlist, v1, v2, v3);
@@ -92,10 +113,11 @@ static INLINE void fxRenderClippedTriangle2( struct vertex_buffer *VB,
     n = (VB->ctx->poly_clip_tab[VB->ClipPtr->size])( VB, 3, vlist, mask );
     if (n >= 3) {
       GLuint i, j0 = vlist[0];
-      for (i=2;i<n;i++) 
-	grDrawTriangle((GrVertex *)gWin[j0].f,
+      for (i=2;i<n;i++) {
+	FX_grDrawTriangle((GrVertex *)gWin[j0].f,
 		       (GrVertex *)gWin[vlist[i-1]].f,
 		       (GrVertex *)gWin[vlist[i]].f);
+      }
     }
   }
 }
@@ -152,10 +174,10 @@ static mergefunc merge_and_render_tab[2][MAX_MERGABLE][PRIM_CULLED+1];
 #define INIT_TMU1 (void) cva_tex1; (void) tmu1_stride; (void) tmu1_sz;
 
 
-#define DRAW_POINT grDrawPoint( (GrVertex *)v )
-#define DRAW_LINE grDrawLine( (GrVertex *)v, (GrVertex *)prev_v ) 
-#define DRAW_TRI grDrawTriangle( (GrVertex *)gWin[l[0]].f, (GrVertex *)gWin[l[1]].f, (GrVertex *)v )
-#define DRAW_TRI2 grDrawTriangle( vl[0], vl[1], vl[2] )
+#define DRAW_POINT FX_grDrawPoint( (GrVertex *)v )
+#define DRAW_LINE FX_grDrawLine( (GrVertex *)v, (GrVertex *)prev_v )
+#define DRAW_TRI FX_grDrawTriangle( (GrVertex *)gWin[l[0]].f, (GrVertex *)gWin[l[1]].f, (GrVertex *)v )
+#define DRAW_TRI2 FX_grDrawTriangle( vl[0], vl[1], vl[2] )
 #define CLIP_LINE fxRenderClippedLine( cvaVB, e, prev )
 #define CLIP_OR_DRAW_TRI fxRenderClippedTriangle2( cvaVB, l[0], l[1], e )
 #define DIRECT 1
@@ -391,7 +413,7 @@ extern void fxTriangleSmooth(GLcontext *ctx, GLuint v1, GLuint v2, GLuint v3,
 extern const char *gl_prim_name[];
 
 
-static GLboolean edge_flag[GL_POLYGON+2] = { 0,0,0,0,1,0,0,1,0,1,0 };
+/* static GLboolean edge_flag[GL_POLYGON+2] = { 0,0,0,0,1,0,0,1,0,1,0 }; */
 
 void fxDDMergeAndRender( struct vertex_buffer *VB )
 {

@@ -302,8 +302,7 @@ void gl_shade_rastpos( GLcontext *ctx,
       ACC_SCALE_SCALAR_3V(contrib, n_dot_VP, light->MatDiffuse[0]);
       diffuse += n_dot_VP * light->dli * attenuation;
 
-      if (light->IsMatSpecular[0])
-      {
+      if (light->IsMatSpecular[0]) {
 	 if (ctx->Light.Model.LocalViewer) {
 	    GLfloat v[3];
 	    COPY_3V(v, vertex);
@@ -316,15 +315,15 @@ void gl_shade_rastpos( GLcontext *ctx,
 	    h = VP;
 	    ACC_3V(h, ctx->EyeZDir);
 	    normalized = 0;
-	 } else {
+	 }
+         else {
 	    h = light->h_inf_norm;
 	    normalized = 1;
 	 }
 	 
 	 n_dot_h = DOT3(normal, h);
 
-	 if (n_dot_h > 0.0F) 
-	 {
+	 if (n_dot_h > 0.0F) {
 	    struct gl_material *mat = &ctx->Light.Material[0];
 	    GLfloat spec_coef;
 	    GLfloat shininess = mat->Shininess;
@@ -337,7 +336,8 @@ void gl_shade_rastpos( GLcontext *ctx,
 	    
 	    if (n_dot_h>1.0) {
 	       spec_coef = (GLfloat) pow( n_dot_h, shininess );
-	    } else {
+	    }
+            else {
 	       struct gl_shine_tab *tab = ctx->ShineTable[0];
 	       GET_SHINE_TAB_ENTRY( tab, n_dot_h, spec_coef );
 	    }
@@ -354,16 +354,18 @@ void gl_shade_rastpos( GLcontext *ctx,
    } 
 
    if (ctx->Visual->RGBAflag) {
-      COPY_4FV(Rcolor, color);
-   } else {
-      GLfloat ind;
+      Rcolor[0] = CLAMP(color[0], 0.0F, 1.0F);
+      Rcolor[1] = CLAMP(color[1], 0.0F, 1.0F);
+      Rcolor[2] = CLAMP(color[2], 0.0F, 1.0F);
+      Rcolor[3] = CLAMP(color[3], 0.0F, 1.0F);
+   }
+   else {
       struct gl_material *mat = &ctx->Light.Material[0];
       GLfloat d_a = mat->DiffuseIndex - mat->AmbientIndex;
       GLfloat s_a = mat->SpecularIndex - mat->AmbientIndex;
-      
-      ind = mat->AmbientIndex
-	 + diffuse * (1.0F-specular) * d_a
-	 + specular * s_a;
+      GLfloat ind = mat->AmbientIndex
+                  + diffuse * (1.0F-specular) * d_a
+                  + specular * s_a;
       if (ind > mat->SpecularIndex) {
 	 ind = mat->SpecularIndex;
       }

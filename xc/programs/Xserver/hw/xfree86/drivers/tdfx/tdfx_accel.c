@@ -1,4 +1,4 @@
-/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_accel.c,v 1.2 1999/09/27 06:29:57 dawes Exp $ */
+/* $XFree86: xc/programs/Xserver/hw/xfree86/drivers/tdfx/tdfx_accel.c,v 1.3 1999/11/19 13:54:50 hohndel Exp $ */
 
 /* All drivers should typically include these */
 #include "xf86.h"
@@ -203,7 +203,7 @@ TDFXAccelInit(ScreenPtr pScreen)
   infoPtr->ColorExpandRange = 128;
   infoPtr->CPUToScreenColorExpandFillFlags = commonFlags |
     CPU_TRANSFER_PAD_DWORD | SCANLINE_PAD_DWORD |
-    LEFT_EDGE_CLIPPING /* | LEFT_EDGE_CLIPPING_NEGATIVE_X */;
+    LEFT_EDGE_CLIPPING; /* | LEFT_EDGE_CLIPPING_NEGATIVE_X; */
   pTDFX->scanlineColorExpandBuffers[0]=0;
   pTDFX->scanlineColorExpandBuffers[1]=0;
 #else
@@ -220,7 +220,7 @@ TDFXAccelInit(ScreenPtr pScreen)
     TDFXSubsequentColorExpandScanline;
   infoPtr->ScanlineCPUToScreenColorExpandFillFlags = commonFlags |
     CPU_TRANSFER_PAD_DWORD | SCANLINE_PAD_DWORD |
-    LEFT_EDGE_CLIPPING /* | LEFT_EDGE_CLIPPING_NEGATIVE_X */;
+    LEFT_EDGE_CLIPPING; /* | LEFT_EDGE_CLIPPING_NEGATIVE_X; */
 #endif
 
   infoPtr->SetupForMono8x8PatternFill = TDFXSetupForMono8x8PatternFill;
@@ -317,6 +317,7 @@ TDFXMatchState(TDFXPtr pTDFX)
     TDFXWriteLong(pTDFX, SST_2D_CLIP1MAX, pTDFX->ModeReg.clip1max);
     pTDFX->DrawState&=~DRAW_STATE_CLIP1CHANGED;
   }
+
   pTDFX->PrevDrawState=pTDFX->DrawState;
 }
 

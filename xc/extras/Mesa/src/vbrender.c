@@ -161,7 +161,6 @@ static void unfilled_polygon( GLcontext *ctx,
    }
    else if (mode==GL_LINE) {
       GLuint i, j0, j1;
-      ctx->StippleCounter = 0;
 
       /* draw the edges */
       for (i=0;i<n-1;i++) {
@@ -450,10 +449,12 @@ do {							\
     const GLubyte *cullmask = VB->CullMask;	\
     GLuint vlist[VB_SIZE];			\
     GLubyte *eflag = VB->EdgeFlagPtr->data;    	\
+    GLuint *stipplecounter = &VB->ctx->StippleCounter; \
     (void) vlist; (void) eflag;
 
 #define TAG(x) x##_cull
 #define INIT(x)  FLUSH_PRIM(x)
+#define RESET_STIPPLE *stipplecounter = 0
 #include "render_tmp.h"
 
 
@@ -487,9 +488,11 @@ do {						\
 #define LOCAL_VARS  				\
     GLcontext *ctx = VB->ctx;			\
     GLubyte *eflag = VB->EdgeFlagPtr->data;	\
+    GLuint *stipplecounter = &VB->ctx->StippleCounter; \
     (void) eflag;
 
 #define INIT(x)  FLUSH_PRIM(x);
+#define RESET_STIPPLE *stipplecounter = 0
 #include "render_tmp.h"
 
 
@@ -523,9 +526,13 @@ do {						\
 #define LOCAL_VARS  				\
     GLcontext *ctx = VB->ctx;			\
     GLubyte *eflag = VB->EdgeFlagPtr->data;	\
+    GLuint *stipplecounter = &VB->ctx->StippleCounter; \
     (void) eflag;
+
 #define INIT(x)  FLUSH_PRIM(x);
 #define TAG(x) x##_clipped
+#define RESET_STIPPLE *stipplecounter = 0
+
 #include "render_tmp.h"
 
 /* Bits:
@@ -666,10 +673,13 @@ void gl_reduced_prim_change( GLcontext *ctx, GLenum prim )
 
    ctx->PB->count = 0;				
    ctx->PB->mono = GL_FALSE;			
-   ctx->PB->primitive = prim;			
+   
+   if (ctx->PB->primitive != prim) {
+      ctx->PB->primitive = prim;			
 
-   if (ctx->Driver.ReducedPrimitiveChange)
-      ctx->Driver.ReducedPrimitiveChange( ctx, prim );
+      if (ctx->Driver.ReducedPrimitiveChange)
+	 ctx->Driver.ReducedPrimitiveChange( ctx, prim );
+   }
 }
 
 

@@ -249,18 +249,10 @@ static void simple_textured_triangle( GLcontext *ctx, GLuint v0, GLuint v1,
    GLint tmask = obj->Image[b]->Height - 1;
    (void) pv;
 
-#define RGB_TEX                          \
-        rgba[i][RCOMP] = texture[pos];	 \
-        rgba[i][GCOMP] = texture[pos+1]; \
-        rgba[i][BCOMP] = texture[pos+2]; \
-        rgba[i][ACOMP] = 255
-
-
-
 #define INNER_LOOP( LEFT, RIGHT, Y )				\
 	{							\
 	   GLint i, n = RIGHT-LEFT;				\
-	   GLubyte rgba[MAX_WIDTH][4];				\
+	   GLubyte rgb[MAX_WIDTH][3];				\
 	   if (n>0) {						\
               ffs -= FIXED_HALF; /* off-by-one error? */        \
               fft -= FIXED_HALF;                                \
@@ -268,13 +260,15 @@ static void simple_textured_triangle( GLcontext *ctx, GLuint v0, GLuint v1,
                  GLint s = FixedToInt(ffs) & smask;		\
                  GLint t = FixedToInt(fft) & tmask;		\
                  GLint pos = (t << twidth_log2) + s;		\
-                 pos = pos + pos  + pos;  /* multiply by 3 */	\
-                 RGB_TEX;                                       \
+                 pos = pos + pos + pos;  /* multiply by 3 */	\
+                 rgb[i][RCOMP] = texture[pos];			\
+                 rgb[i][GCOMP] = texture[pos+1];		\
+                 rgb[i][BCOMP] = texture[pos+2];		\
 		 ffs += fdsdx;					\
 		 fft += fdtdx;					\
 	      }							\
-              (*ctx->Driver.WriteRGBASpan)( ctx, n, LEFT, Y,	\
-                           (const GLubyte (*)[4]) rgba, NULL );	\
+              (*ctx->Driver.WriteRGBSpan)( ctx, n, LEFT, Y,	\
+                           (const GLubyte (*)[3]) rgb, NULL );	\
 	   }							\
 	}
 
@@ -308,7 +302,7 @@ static void simple_z_textured_triangle( GLcontext *ctx, GLuint v0, GLuint v1,
 #define INNER_LOOP( LEFT, RIGHT, Y )				\
 	{							\
 	   GLint i, n = RIGHT-LEFT;				\
-	   GLubyte rgba[MAX_WIDTH][4];				\
+	   GLubyte rgb[MAX_WIDTH][3];				\
            GLubyte mask[MAX_WIDTH];				\
 	   if (n>0) {						\
               ffs -= FIXED_HALF; /* off-by-one error? */        \
@@ -319,8 +313,10 @@ static void simple_z_textured_triangle( GLcontext *ctx, GLuint v0, GLuint v1,
                     GLint s = FixedToInt(ffs) & smask;		\
                     GLint t = FixedToInt(fft) & tmask;		\
                     GLint pos = (t << twidth_log2) + s;		\
-                    pos = pos + pos  + pos;  /* multiply by 3 */\
-                    RGB_TEX;                                    \
+                    pos = pos + pos + pos;  /* multiply by 3 */	\
+                    rgb[i][RCOMP] = texture[pos];		\
+                    rgb[i][GCOMP] = texture[pos+1];		\
+                    rgb[i][BCOMP] = texture[pos+2];		\
 		    zRow[i] = z;				\
                     mask[i] = 1;				\
                  }						\
@@ -331,8 +327,8 @@ static void simple_z_textured_triangle( GLcontext *ctx, GLuint v0, GLuint v1,
 		 ffs += fdsdx;					\
 		 fft += fdtdx;					\
 	      }							\
-              (*ctx->Driver.WriteRGBASpan)( ctx, n, LEFT, Y,	\
-                           (const GLubyte (*)[4]) rgba, mask );	\
+              (*ctx->Driver.WriteRGBSpan)( ctx, n, LEFT, Y,	\
+                           (const GLubyte (*)[3]) rgb, mask );	\
 	   }							\
 	}
 
@@ -1563,18 +1559,9 @@ void gl_set_triangle_function( GLcontext *ctx )
                ctx->Driver.TriangleFunc = lambda_multitextured_triangle;
 	       dputs("lambda_multitextured_triangle");
             }
-            else if (ctx->Light.Model.ColorControl==GL_SINGLE_COLOR) {
-               if (needLambda) {
-                  ctx->Driver.TriangleFunc = lambda_textured_triangle;
-		  dputs("lambda_textured_triangle");
-	       }
-               else {
-                  ctx->Driver.TriangleFunc = general_textured_triangle;
-		  dputs("general_textured_triangle");
-	       }
-            }
-            else {
-               /* seprate specular color interpolation */
+            else if (ctx->Light.Enabled &&
+               ctx->Light.Model.ColorControl==GL_SEPARATE_SPECULAR_COLOR) {
+               /* separate specular color interpolation */
                if (needLambda) {
                   ctx->Driver.TriangleFunc = lambda_textured_spec_triangle;
 		  dputs("lambda_textured_spec_triangle");
@@ -1582,6 +1569,16 @@ void gl_set_triangle_function( GLcontext *ctx )
                else {
                   ctx->Driver.TriangleFunc = general_textured_spec_triangle;
 		  dputs("general_textured_spec_triangle");
+	       }
+            }
+            else {
+               if (needLambda) {
+                  ctx->Driver.TriangleFunc = lambda_textured_triangle;
+		  dputs("lambda_textured_triangle");
+	       }
+               else {
+                  ctx->Driver.TriangleFunc = general_textured_triangle;
+		  dputs("general_textured_triangle");
 	       }
             }
          }

@@ -45,7 +45,11 @@ extern void gl_fog_rgba_pixels( const GLcontext *ctx,
 extern void gl_fog_ci_pixels( const GLcontext *ctx,
                               GLuint n, const GLdepth z[], GLuint indx[] );
 
+extern void gl_make_fog_coords( struct vertex_buffer *VB );
+
+extern struct gl_pipeline_stage gl_fog_coord_stage;
 
 extern void gl_init_fog( void );
+
 
 #endif

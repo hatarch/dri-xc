@@ -286,6 +286,91 @@ static void palette_sample(const struct gl_texture_object *tObj,
 
 
 
+/*
+ * These values are used in the fixed-point arithmetic used
+ * for linear filtering.
+ */
+#define WEIGHT_SCALE 65536.0F
+#define WEIGHT_SHIFT 16
+
+
+/*
+ * Used to compute texel locations for linear sampling.
+ */
+#define COMPUTE_LINEAR_TEXEL_LOCATIONS(wrapMode, S, U, SIZE, I0, I1)	\
+{									\
+   if (wrapMode == GL_REPEAT) {						\
+      U = S * SIZE - 0.5F;						\
+      I0 = ((GLint) myFloor(U)) & (SIZE - 1);				\
+      I1 = (I0 + 1) & (SIZE - 1);					\
+   }									\
+   else {								\
+      U = S * SIZE;							\
+      if (U < 0.0F)							\
+         U = 0.0F;							\
+      else if (U >= SIZE)						\
+         U = SIZE;							\
+      U -= 0.5F;							\
+      I0 = (GLint) myFloor(U);						\
+      I1 = I0 + 1;							\
+      if (wrapMode == GL_CLAMP_TO_EDGE) {				\
+         if (I0 < 0)							\
+            I0 = 0;							\
+         if (I1 >= SIZE)						\
+            I1 = SIZE - 1;						\
+      }									\
+   }									\
+}
+
+
+/*
+ * Used to compute texel location for nearest sampling.
+ */
+#define COMPUTE_NEAREST_TEXEL_LOCATION(wrapMode, S, SIZE, I)		\
+{									\
+   if (wrapMode == GL_REPEAT) {						\
+      /* s limited to [0,1) */						\
+      /* i limited to [0,width-1] */					\
+      I = (GLint) (S * SIZE);						\
+      if (S < 0.0F)							\
+         I -= 1;							\
+      I &= (SIZE - 1);							\
+   }									\
+   else if (wrapMode == GL_CLAMP_TO_EDGE) {				\
+      const GLfloat min = 1.0F / (2.0F * SIZE);				\
+      const GLfloat max = 1.0F - min;					\
+      if (S < min)							\
+         I = 0;								\
+      else if (S > max)							\
+         I = SIZE - 1;							\
+      else								\
+         I = (GLint) (S * SIZE);					\
+   }									\
+   else {								\
+      ASSERT(wrapMode == GL_CLAMP);					\
+      /* s limited to [0,1] */						\
+      /* i limited to [0,width-1] */					\
+      if (S <= 0.0F)							\
+         I = 0;								\
+      else if (S >= 1.0F)						\
+         I = SIZE - 1;							\
+      else								\
+         I = (GLint) (S * SIZE);					\
+   }									\
+}
+
+
+/*
+ * Bitflags for texture border color sampling.
+ */
+#define I0BIT   1
+#define I1BIT   2
+#define J0BIT   4
+#define J1BIT   8
+#define K0BIT  16
+#define K1BIT  32
+
+
 
 /**********************************************************************/
 /*                    1-D Texture Sampling Functions                  */
@@ -293,9 +378,22 @@ static void palette_sample(const struct gl_texture_object *tObj,
 
 
 /*
+ * Return floor of x, being careful of negative values.
+ */
+static GLfloat myFloor(GLfloat x)
+{
+   if (x < 0.0F)
+      return (GLfloat) ((GLint) x - 1);
+   else
+      return (GLfloat) (GLint) x;
+}
+
+
+/*
  * Return the fractional part of x.
  */
-#define frac(x) ( (GLfloat)(x) - (GLfloat) floor((GLfloat) x) )
+#define myFrac(x)  ( (x) - myFloor(x) )
+
 
 
 
@@ -307,11 +405,12 @@ static void get_1d_texel( const struct gl_texture_object *tObj,
                           const struct gl_texture_image *img, GLint i,
                           GLubyte rgba[4] )
 {
-   GLubyte *texel;
+   const GLubyte *texel;
 
 #ifdef DEBUG
    GLint width = img->Width;
-   if (i<0 || i>=width)  abort();
+   assert(i >= 0);
+   assert(i < width);
 #endif
 
    switch (img->Format) {
@@ -361,36 +460,11 @@ static void sample_1d_nearest( const struct gl_texture_object *tObj,
                                const struct gl_texture_image *img,
                                GLfloat s, GLubyte rgba[4] )
 {
-   GLint width = img->Width2;  /* without border, power of two */
+   const GLint width = img->Width2;  /* without border, power of two */
+   const GLubyte *texel;
    GLint i;
-   GLubyte *texel;
 
-   /* Clamp/Repeat S and convert to integer texel coordinate */
-   if (tObj->WrapS==GL_REPEAT) {
-      /* s limited to [0,1) */
-      /* i limited to [0,width-1] */
-      i = (GLint) (s * width);
-      if (s<0.0F)  i -= 1;
-      i &= (width-1);
-   }
-   else if (tObj->WrapS==GL_CLAMP_TO_EDGE) {
-      GLfloat min = 1.0F / (2.0F * width);
-      GLfloat max = 1.0F - min;
-      if (s < min)
-         i = 0;
-      else if (s > max)
-         i = width-1;
-      else
-         i = (GLint) (s * width);
-   }
-   else {
-      ASSERT(tObj->WrapS==GL_CLAMP);
-      /* s limited to [0,1] */
-      /* i limited to [0,width-1] */
-      if (s<=0.0F)       i = 0;
-      else if (s>=1.0F)  i = width-1;
-      else               i = (GLint) (s * width);
-   }
+   COMPUTE_NEAREST_TEXEL_LOCATION(tObj->WrapS, s, width, i);
 
    /* skip over the border, if any */
    i += img->Border;
@@ -443,63 +517,32 @@ static void sample_1d_linear( const struct gl_texture_object *tObj,
                               GLfloat s,
                               GLubyte rgba[4] )
 {
-   GLint width = img->Width2;
+   const GLint width = img->Width2;
    GLint i0, i1;
    GLfloat u;
-   GLint i0border = 0, i1border = 0;
+   GLuint useBorderColor;
 
-   if (tObj->WrapS==GL_REPEAT) {
-      u = s * width - 0.5F;
-      i0 = ((GLint) floor(u)) & (width - 1);
-      i1 = i0 + 1;
-      if (i1 >= width)
-         i1 = 0;
-   }
-   else if (tObj->WrapS==GL_CLAMP_TO_EDGE) {
-      u = s * width - 0.5F;
-      i0 = (GLint) floor(u);
-      i1 = i0 + 1;
-      if (i0 < 0)
-         i0 = 0;
-      else if (i0 >= width)
-         i0 = width - 1;
-      if (i1 < 0)
-         i1 = 0;
-      else if (i1 >= width)
-         i1 = width - 1;
-   }
-   else {
-      ASSERT(tObj->WrapS==GL_CLAMP);
-      if (s < 0.0)
-         s = 0.0;
-      else if (s > 1.0)
-         s = 1.0;
-      u = s * width - 0.5F;
-      i0 = (GLint) floor(u);
-      i1 = i0 + 1;
-      i0border = (i0<0) | (i0>=width);
-      i1border = (i1<0) | (i1>=width);
-   }
+   COMPUTE_LINEAR_TEXEL_LOCATIONS(tObj->WrapS, s, u, width, i0, i1);
 
+   useBorderColor = 0;
    if (img->Border) {
       i0 += img->Border;
       i1 += img->Border;
-      if (tObj->WrapS != GL_CLAMP)
-         i0border = i1border = 0;
    }
    else {
-      i0 &= (width-1);
+      if (i0 < 0 || i0 >= width)   useBorderColor |= I0BIT;
+      if (i1 < 0 || i1 >= width)   useBorderColor |= I1BIT;
    }
 
    {
-      GLfloat a = frac(u);
-
-      GLint w0 = (GLint) ((1.0F-a) * 256.0F);
-      GLint w1 = (GLint) (      a  * 256.0F);
+      GLfloat a = myFrac(u);
+      /* compute sample weights in fixed point in [0,WEIGHT_SCALE] */
+      GLint w0 = (GLint) ((1.0F-a) * WEIGHT_SCALE + 0.5F);
+      GLint w1 = (GLint) (      a  * WEIGHT_SCALE + 0.5F);
 
       GLubyte t0[4], t1[4];  /* texels */
 
-      if (i0border) {
+      if (useBorderColor & I0BIT) {
          t0[RCOMP] = tObj->BorderColor[0];
          t0[GCOMP] = tObj->BorderColor[1];
          t0[BCOMP] = tObj->BorderColor[2];
@@ -508,7 +551,7 @@ static void sample_1d_linear( const struct gl_texture_object *tObj,
       else {
          get_1d_texel( tObj, img, i0, t0 );
       }
-      if (i1border) {
+      if (useBorderColor & I1BIT) {
          t1[RCOMP] = tObj->BorderColor[0];
          t1[GCOMP] = tObj->BorderColor[1];
          t1[BCOMP] = tObj->BorderColor[2];
@@ -518,10 +561,10 @@ static void sample_1d_linear( const struct gl_texture_object *tObj,
          get_1d_texel( tObj, img, i1, t1 );
       }
 
-      rgba[0] = (GLubyte) ((w0 * t0[0] + w1 * t1[0]) >> 8);
-      rgba[1] = (GLubyte) ((w0 * t0[1] + w1 * t1[1]) >> 8);
-      rgba[2] = (GLubyte) ((w0 * t0[2] + w1 * t1[2]) >> 8);
-      rgba[3] = (GLubyte) ((w0 * t0[3] + w1 * t1[3]) >> 8);
+      rgba[0] = (GLubyte) ((w0 * t0[0] + w1 * t1[0]) >> WEIGHT_SHIFT);
+      rgba[1] = (GLubyte) ((w0 * t0[1] + w1 * t1[1]) >> WEIGHT_SHIFT);
+      rgba[2] = (GLubyte) ((w0 * t0[2] + w1 * t1[2]) >> WEIGHT_SHIFT);
+      rgba[3] = (GLubyte) ((w0 * t0[3] + w1 * t1[3]) >> WEIGHT_SHIFT);
    }
 }
 
@@ -580,7 +623,7 @@ sample_1d_nearest_mipmap_linear( const struct gl_texture_object *tObj,
    }
    else {
       GLubyte t0[4], t1[4];
-      GLfloat f = frac(lambda);
+      GLfloat f = myFrac(lambda);
       sample_1d_nearest( tObj, tObj->Image[level  ], s, t0 );
       sample_1d_nearest( tObj, tObj->Image[level+1], s, t1 );
       rgba[RCOMP] = (GLubyte) (GLint) ((1.0F-f) * t0[RCOMP] + f * t1[RCOMP]);
@@ -609,7 +652,7 @@ sample_1d_linear_mipmap_linear( const struct gl_texture_object *tObj,
    }
    else {
       GLubyte t0[4], t1[4];
-      GLfloat f = frac(lambda);
+      GLfloat f = myFrac(lambda);
       sample_1d_linear( tObj, tObj->Image[level  ], s, t0 );
       sample_1d_linear( tObj, tObj->Image[level+1], s, t1 );
       rgba[RCOMP] = (GLubyte) (GLint) ((1.0F-f) * t0[RCOMP] + f * t1[RCOMP]);
@@ -729,13 +772,15 @@ static void get_2d_texel( const struct gl_texture_object *tObj,
                           const struct gl_texture_image *img, GLint i, GLint j,
                           GLubyte rgba[4] )
 {
-   GLint width = img->Width;    /* includes border */
-   GLubyte *texel;
+   const GLint width = img->Width;    /* includes border */
+   const GLubyte *texel;
 
 #ifdef DEBUG
-   GLint height = img->Height;  /* includes border */
-   if (i<0 || i>=width)  abort();
-   if (j<0 || j>=height)  abort();
+   const GLint height = img->Height;  /* includes border */
+   assert(i >= 0);
+   assert(i < width);
+   assert(j >= 0);
+   assert(j < height);
 #endif
 
    switch (img->Format) {
@@ -785,65 +830,14 @@ static void sample_2d_nearest( const struct gl_texture_object *tObj,
                                GLfloat s, GLfloat t,
                                GLubyte rgba[] )
 {
-   GLint imgWidth = img->Width;  /* includes border */
-   GLint width = img->Width2;    /* without border, power of two */
-   GLint height = img->Height2;  /* without border, power of two */
+   const GLint imgWidth = img->Width;  /* includes border */
+   const GLint width = img->Width2;    /* without border, power of two */
+   const GLint height = img->Height2;  /* without border, power of two */
+   const GLubyte *texel;
    GLint i, j;
-   GLubyte *texel;
 
-   /* Clamp/Repeat S and convert to integer texel coordinate */
-   if (tObj->WrapS==GL_REPEAT) {
-      /* s limited to [0,1) */
-      /* i limited to [0,width-1] */
-      i = (GLint) (s * width);
-      if (s<0.0F)  i -= 1;
-      i &= (width-1);
-   }
-   else if (tObj->WrapS==GL_CLAMP_TO_EDGE) {
-      GLfloat min = 1.0F / (2.0F * width);
-      GLfloat max = 1.0F - min;
-      if (s < min)
-         i = 0;
-      else if (s > max)
-         i = width-1;
-      else
-         i = (GLint) (s * width);
-   }
-   else {
-      ASSERT(tObj->WrapS==GL_CLAMP);
-      /* s limited to [0,1] */
-      /* i limited to [0,width-1] */
-      if (s<=0.0F)      i = 0;
-      else if (s>=1.0F) i = width-1;
-      else              i = (GLint) (s * width);
-   }
-
-   /* Clamp/Repeat T and convert to integer texel coordinate */
-   if (tObj->WrapT==GL_REPEAT) {
-      /* t limited to [0,1) */
-      /* j limited to [0,height-1] */
-      j = (GLint) (t * height);
-      if (t<0.0F)  j -= 1;
-      j &= (height-1);
-   }
-   else if (tObj->WrapT==GL_CLAMP_TO_EDGE) {
-      GLfloat min = 1.0F / (2.0F * height);
-      GLfloat max = 1.0F - min;
-      if (t < min)
-         j = 0;
-      else if (t > max)
-         j = height-1;
-      else
-         j = (GLint) (t * height);
-   }
-   else {
-      ASSERT(tObj->WrapT==GL_CLAMP);
-      /* t limited to [0,1] */
-      /* j limited to [0,height-1] */
-      if (t<=0.0F)      j = 0;
-      else if (t>=1.0F) j = height-1;
-      else              j = (GLint) (t * height);
-   }
+   COMPUTE_NEAREST_TEXEL_LOCATION(tObj->WrapS, s, width,  i);
+   COMPUTE_NEAREST_TEXEL_LOCATION(tObj->WrapT, t, height, j);
 
    /* skip over the border, if any */
    i += img->Border;
@@ -897,107 +891,43 @@ static void sample_2d_linear( const struct gl_texture_object *tObj,
                               GLfloat s, GLfloat t,
                               GLubyte rgba[] )
 {
-   GLint width = img->Width2;
-   GLint height = img->Height2;
+   const GLint width = img->Width2;
+   const GLint height = img->Height2;
    GLint i0, j0, i1, j1;
-   GLint i0border = 0;
-   GLint i1border = 0;
-   GLint j0border = 0;
-   GLint j1border = 0;
+   GLuint useBorderColor;
    GLfloat u, v;
 
-   if (tObj->WrapS==GL_REPEAT) {
-      u = s * width - 0.5F;
-      i0 = ((GLint) floor(u)) & (width - 1);
-      i1 = i0 + 1;
-      if (i1 >= width)
-         i1 = 0;
-   }
-   else if (tObj->WrapS==GL_CLAMP_TO_EDGE) {
-      u = s * width - 0.5F;
-      i0 = (GLint) floor(u);
-      i1 = i0 + 1;
-      if (i0 < 0)
-         i0 = 0;
-      else if (i0 >= width)
-         i0 = width - 1;
-      if (i1 < 0)
-         i1 = 0;
-      else if (i1 >= width)
-         i1 = width - 1;
-   }
-   else {
-      ASSERT(tObj->WrapS==GL_CLAMP);
-      if (s < 0.0)
-         s = 0.0;
-      else if (s > 1.0)
-         s = 1.0;
-      u = s * width - 0.5F;
-      i0 = (GLint) floor(u);
-      i1 = i0 + 1;
-      i0border = (i0<0) | (i0>=width);
-      i1border = (i1<0) | (i1>=width);
-   }
+   COMPUTE_LINEAR_TEXEL_LOCATIONS(tObj->WrapS, s, u, width,  i0, i1);
+   COMPUTE_LINEAR_TEXEL_LOCATIONS(tObj->WrapT, t, v, height, j0, j1);
 
-   if (tObj->WrapT==GL_REPEAT) {
-      v = t * height - 0.5F;
-      j0 = ((GLint) floor(v)) & (height - 1);
-      j1 = (j0 + 1);
-      if (j1 >= height)
-         j1 = 0;
-   }
-   else if (tObj->WrapT==GL_CLAMP_TO_EDGE) {
-      v = t * height - 0.5F;
-      j0 = (GLint) floor(v);
-      j1 = j0 + 1;
-      if (j0 < 0)
-         j0 = 0;
-      else if (j0 >= height)
-         j0 = height-1;
-      if (j1 < 0)
-         j1 = 0;
-      else if (j1 >= height)
-         j1 = height-1;
-   }
-   else {
-      ASSERT(tObj->WrapT==GL_CLAMP);
-      if (t < 0.0)
-         t = 0.0;
-      else if (t > 1.0)
-         t = 1.0;
-      v = t * height - 0.5F;
-      j0 = (GLint) floor(v);
-      j1 = j0 + 1;
-      j0border = (j0<0) | (j0>=height);
-      j1border = (j1<0) | (j1>=height);
-   }
-
+   useBorderColor = 0;
    if (img->Border) {
       i0 += img->Border;
       i1 += img->Border;
       j0 += img->Border;
       j1 += img->Border;
-      if (tObj->WrapS != GL_CLAMP)
-         i0border = i1border = 0;
-      if (tObj->WrapT != GL_CLAMP)
-         j0border = j1border = 0;
+   }
+   else {
+      if (i0 < 0 || i0 >= width)   useBorderColor |= I0BIT;
+      if (i1 < 0 || i1 >= width)   useBorderColor |= I1BIT;
+      if (j0 < 0 || j0 >= height)  useBorderColor |= J0BIT;
+      if (j1 < 0 || j1 >= height)  useBorderColor |= J1BIT;
    }
 
    {
-      GLfloat a = frac(u);
-      GLfloat b = frac(v);
-
-      GLint w00 = (GLint) ((1.0F-a)*(1.0F-b) * 256.0F);
-      GLint w10 = (GLint) (      a *(1.0F-b) * 256.0F);
-      GLint w01 = (GLint) ((1.0F-a)*      b  * 256.0F);
-      GLint w11 = (GLint) (      a *      b  * 256.0F);
-
+      GLfloat a = myFrac(u);
+      GLfloat b = myFrac(v);
+      /* compute sample weights in fixed point in [0,WEIGHT_SCALE] */
+      GLint w00 = (GLint) ((1.0F-a)*(1.0F-b) * WEIGHT_SCALE + 0.5F);
+      GLint w10 = (GLint) (      a *(1.0F-b) * WEIGHT_SCALE + 0.5F);
+      GLint w01 = (GLint) ((1.0F-a)*      b  * WEIGHT_SCALE + 0.5F);
+      GLint w11 = (GLint) (      a *      b  * WEIGHT_SCALE + 0.5F);
       GLubyte t00[4];
       GLubyte t10[4];
       GLubyte t01[4];
       GLubyte t11[4];
 
-      if (i0border | j0border) {
+      if (useBorderColor & (I0BIT | J0BIT)) {
          t00[RCOMP] = tObj->BorderColor[0];
          t00[GCOMP] = tObj->BorderColor[1];
          t00[BCOMP] = tObj->BorderColor[2];
@@ -1006,7 +936,7 @@ static void sample_2d_linear( const struct gl_texture_object *tObj,
       else {
          get_2d_texel( tObj, img, i0, j0, t00 );
       }
-      if (i1border | j0border) {
+      if (useBorderColor & (I1BIT | J0BIT)) {
          t10[RCOMP] = tObj->BorderColor[0];
          t10[GCOMP] = tObj->BorderColor[1];
          t10[BCOMP] = tObj->BorderColor[2];
@@ -1015,7 +945,7 @@ static void sample_2d_linear( const struct gl_texture_object *tObj,
       else {
          get_2d_texel( tObj, img, i1, j0, t10 );
       }
-      if (i0border | j1border) {
+      if (useBorderColor & (I0BIT | J1BIT)) {
          t01[RCOMP] = tObj->BorderColor[0];
          t01[GCOMP] = tObj->BorderColor[1];
          t01[BCOMP] = tObj->BorderColor[2];
@@ -1024,7 +954,7 @@ static void sample_2d_linear( const struct gl_texture_object *tObj,
       else {
          get_2d_texel( tObj, img, i0, j1, t01 );
       }
-      if (i1border | j1border) {
+      if (useBorderColor & (I1BIT | J1BIT)) {
          t11[RCOMP] = tObj->BorderColor[0];
          t11[GCOMP] = tObj->BorderColor[1];
          t11[BCOMP] = tObj->BorderColor[2];
@@ -1034,11 +964,12 @@ static void sample_2d_linear( const struct gl_texture_object *tObj,
          get_2d_texel( tObj, img, i1, j1, t11 );
       }
 
-      rgba[0] = (GLubyte) ((w00 * t00[0] + w10 * t10[0] + w01 * t01[0] + w11 * t11[0]) >> 8);
-      rgba[1] = (GLubyte) ((w00 * t00[1] + w10 * t10[1] + w01 * t01[1] + w11 * t11[1]) >> 8);
-      rgba[2] = (GLubyte) ((w00 * t00[2] + w10 * t10[2] + w01 * t01[2] + w11 * t11[2]) >> 8);
-      rgba[3] = (GLubyte) ((w00 * t00[3] + w10 * t10[3] + w01 * t01[3] + w11 * t11[3]) >> 8);
+      rgba[0] = (GLubyte) ((w00 * t00[0] + w10 * t10[0] + w01 * t01[0] + w11 * t11[0]) >> WEIGHT_SHIFT);
+      rgba[1] = (GLubyte) ((w00 * t00[1] + w10 * t10[1] + w01 * t01[1] + w11 * t11[1]) >> WEIGHT_SHIFT);
+      rgba[2] = (GLubyte) ((w00 * t00[2] + w10 * t10[2] + w01 * t01[2] + w11 * t11[2]) >> WEIGHT_SHIFT);
+      rgba[3] = (GLubyte) ((w00 * t00[3] + w10 * t10[3] + w01 * t01[3] + w11 * t11[3]) >> WEIGHT_SHIFT);
    }
+
 }
 
 
@@ -1098,7 +1029,7 @@ sample_2d_nearest_mipmap_linear( const struct gl_texture_object *tObj,
    }
    else {
       GLubyte t0[4], t1[4];  /* texels */
-      GLfloat f = frac(lambda);
+      GLfloat f = myFrac(lambda);
       sample_2d_nearest( tObj, tObj->Image[level  ], s, t, t0 );
       sample_2d_nearest( tObj, tObj->Image[level+1], s, t, t1 );
       rgba[RCOMP] = (GLubyte) (GLint) ((1.0F-f) * t0[RCOMP] + f * t1[RCOMP]);
@@ -1127,7 +1058,7 @@ sample_2d_linear_mipmap_linear( const struct gl_texture_object *tObj,
    }
    else {
       GLubyte t0[4], t1[4];  /* texels */
-      GLfloat f = frac(lambda);
+      GLfloat f = myFrac(lambda);
       sample_2d_linear( tObj, tObj->Image[level  ], s, t, t0 );
       sample_2d_linear( tObj, tObj->Image[level+1], s, t, t1 );
       rgba[RCOMP] = (GLubyte) (GLint) ((1.0F-f) * t0[RCOMP] + f * t1[RCOMP]);
@@ -1323,20 +1254,19 @@ static void get_3d_texel( const struct gl_texture_object *tObj,
                           GLint i, GLint j, GLint k,
                           GLubyte rgba[4] )
 {
-   GLint width = img->Width;    /* includes border */
-   GLint height = img->Height;  /* includes border */
-   GLint depth = img->Depth;    /* includes border */
-   GLint rectarea;              /* = width * heigth */
-   GLubyte *texel;
-
-   rectarea = width*height;
+   const GLint width = img->Width;    /* includes border */
+   const GLint height = img->Height;  /* includes border */
+   const GLint rectarea = width * height;
+   const GLubyte *texel;
 
 #ifdef DEBUG
-   if (i<0 || i>=width)  abort();
-   if (j<0 || j>=height)  abort();
-   if (k<0 || k>=depth)  abort();
-#else
-   (void) depth;
+   const GLint depth = img->Depth;    /* includes border */
+   assert(i >= 0);
+   assert(i < width);
+   assert(j >= 0);
+   assert(j < height);
+   assert(k >= 0);
+   assert(k < depth);
 #endif
 
    switch (img->Format) {
@@ -1385,97 +1315,18 @@ static void sample_3d_nearest( const struct gl_texture_object *tObj,
                                GLfloat s, GLfloat t, GLfloat r,
                                GLubyte rgba[4] )
 {
-   GLint imgWidth = img->Width;   /* includes border, if any */
-   GLint imgHeight = img->Height; /* includes border, if any */
-   GLint width = img->Width2;     /* without border, power of two */
-   GLint height = img->Height2;   /* without border, power of two */
-   GLint depth = img->Depth2;     /* without border, power of two */
-   GLint rectarea;                /* = width * height */
+   const GLint imgWidth = img->Width;   /* includes border, if any */
+   const GLint imgHeight = img->Height; /* includes border, if any */
+   const GLint width = img->Width2;     /* without border, power of two */
+   const GLint height = img->Height2;   /* without border, power of two */
+   const GLint depth = img->Depth2;     /* without border, power of two */
+   const GLint rectarea = imgWidth * imgHeight;
+   const GLubyte *texel;
    GLint i, j, k;
-   GLubyte *texel;
 
-   rectarea = imgWidth * imgHeight;
-
-   /* Clamp/Repeat S and convert to integer texel coordinate */
-   if (tObj->WrapS==GL_REPEAT) {
-      /* s limited to [0,1) */
-      /* i limited to [0,width-1] */
-      i = (GLint) (s * width);
-      if (s<0.0F)  i -= 1;
-      i &= (width-1);
-   }
-   else if (tObj->WrapS==GL_CLAMP_TO_EDGE) {
-      GLfloat min = 1.0F / (2.0F * width);
-      GLfloat max = 1.0F - min;
-      if (s < min)
-         i = 0;
-      else if (s > max)
-         i = width-1;
-      else
-         i = (GLint) (s * width);
-   }
-   else {
-      ASSERT(tObj->WrapS==GL_CLAMP);
-      /* s limited to [0,1] */
-      /* i limited to [0,width-1] */
-      if (s<=0.0F)      i = 0;
-      else if (s>=1.0F) i = width-1;
-      else              i = (GLint) (s * width);
-   }
-
-   /* Clamp/Repeat T and convert to integer texel coordinate */
-   if (tObj->WrapT==GL_REPEAT) {
-      /* t limited to [0,1) */
-      /* j limited to [0,height-1] */
-      j = (GLint) (t * height);
-      if (t<0.0F)  j -= 1;
-      j &= (height-1);
-   }
-   else if (tObj->WrapT==GL_CLAMP_TO_EDGE) {
-      GLfloat min = 1.0F / (2.0F * height);
-      GLfloat max = 1.0F - min;
-      if (t < min)
-         j = 0;
-      else if (t > max)
-         j = height-1;
-      else
-         j = (GLint) (t * height);
-   }
-   else {
-      ASSERT(tObj->WrapT==GL_CLAMP);
-      /* t limited to [0,1] */
-      /* j limited to [0,height-1] */
-      if (t<=0.0F)      j = 0;
-      else if (t>=1.0F) j = height-1;
-      else              j = (GLint) (t * height);
-   }
-
-   /* Clamp/Repeat R and convert to integer texel coordinate */
-   if (tObj->WrapR==GL_REPEAT) {
-      /* r limited to [0,1) */
-      /* k limited to [0,depth-1] */
-      k = (GLint) (r * depth);
-      if (r<0.0F)  k -= 1;
-      k &= (depth-1);
-   }
-   else if (tObj->WrapR==GL_CLAMP_TO_EDGE) {
-      GLfloat min = 1.0F / (2.0F * depth);
-      GLfloat max = 1.0F - min;
-      if (r < min)
-         k = 0;
-      else if (r > max)
-         k = depth-1;
-      else
-         k = (GLint) (t * depth);
-   }
-   else {
-      ASSERT(tObj->WrapR==GL_CLAMP);
-      /* r limited to [0,1] */
-      /* k limited to [0,depth-1] */
-      if (r<=0.0F)      k = 0;
-      else if (r>=1.0F) k = depth-1;
-      else              k = (GLint) (r * depth);
-   }
+   COMPUTE_NEAREST_TEXEL_LOCATION(tObj->WrapS, s, width,  i);
+   COMPUTE_NEAREST_TEXEL_LOCATION(tObj->WrapT, t, height, j);
+   COMPUTE_NEAREST_TEXEL_LOCATION(tObj->WrapR, r, depth,  k);
 
    switch (tObj->Image[0]->Format) {
       case GL_COLOR_INDEX:
@@ -1515,6 +1366,7 @@ static void sample_3d_nearest( const struct gl_texture_object *tObj,
 }
 
 
+
 /*
  * Return the texture sample for coordinate (s,t,r) using GL_LINEAR filter.
  */
@@ -1523,113 +1375,18 @@ static void sample_3d_linear( const struct gl_texture_object *tObj,
                               GLfloat s, GLfloat t, GLfloat r,
                               GLubyte rgba[4] )
 {
-   GLint width = img->Width2;
-   GLint height = img->Height2;
-   GLint depth = img->Depth2;
+   const GLint width = img->Width2;
+   const GLint height = img->Height2;
+   const GLint depth = img->Depth2;
    GLint i0, j0, k0, i1, j1, k1;
-   GLint i0border = 0, j0border = 0, k0border = 0;
-   GLint i1border = 0, j1border = 0, k1border = 0;
+   GLuint useBorderColor;
    GLfloat u, v, w;
 
-   if (tObj->WrapS==GL_REPEAT) {
-      u = s * width - 0.5F;
-      i0 = ((GLint) floor(u)) & (width - 1);
-      i1 = i0 + 1;
-      if (i1 >= width)
-         i1 = 0;
-   }
-   else if (tObj->WrapS==GL_CLAMP_TO_EDGE) {
-      u = s * width - 0.5F;
-      i0 = (GLint) floor(u);
-      i1 = i0 + 1;
-      if (i0 < 0)
-         i0 = 0;
-      else if (i0 >= width)
-         i0 = width - 1;
-      if (i1 < 0)
-         i1 = 0;
-      else if (i1 >= width)
-         i1 = width - 1;
-   }
-   else {
-      ASSERT(tObj->WrapS==GL_CLAMP);
-      if (s < 0.0)
-         s = 0.0;
-      else if (s > 1.0)
-         s = 1.0;
-      u = s * width - 0.5F;
-      i0 = (GLint) floor(u);
-      i1 = i0 + 1;
-      i0border = (i0<0) | (i0>=width);
-      i1border = (i1<0) | (i1>=width);
-   }
+   COMPUTE_LINEAR_TEXEL_LOCATIONS(tObj->WrapS, s, u, width,  i0, i1);
+   COMPUTE_LINEAR_TEXEL_LOCATIONS(tObj->WrapT, t, v, height, j0, j1);
+   COMPUTE_LINEAR_TEXEL_LOCATIONS(tObj->WrapR, r, w, depth,  k0, k1);
 
-   if (tObj->WrapT==GL_REPEAT) {
-      v = t * height - 0.5F;
-      j0 = ((GLint) floor(v)) & (height - 1);
-      j1 = (j0 + 1);
-      if (j1 >= height)
-         j1 = 0;
-   }
-   else if (tObj->WrapT==GL_CLAMP_TO_EDGE) {
-      v = t * height - 0.5F;
-      j0 = (GLint) floor(v);
-      j1 = j0 + 1;
-      if (j0 < 0)
-         j0 = 0;
-      else if (j0 >= height)
-         j0 = height-1;
-      if (j1 < 0)
-         j1 = 0;
-      else if (j1 >= height)
-         j1 = height-1;
-   }
-   else {
-      ASSERT(tObj->WrapT==GL_CLAMP);
-      if (t < 0.0)
-         t = 0.0;
-      else if (t > 1.0)
-         t = 1.0;
-      v = t * height - 0.5F;
-      j0 = (GLint) floor(v);
-      j1 = j0 + 1;
-      j0border = (j0<0) | (j0>=height);
-      j1border = (j1<0) | (j1>=height);
-   }
-
-   if (tObj->WrapR==GL_REPEAT) {
-      w = r * depth - 0.5F;
-      k0 = ((GLint) floor(w)) & (depth - 1);
-      k1 = (k0 + 1);
-      if (k1 >= depth)
-         k1 = 0;
-   }
-   else if (tObj->WrapR==GL_CLAMP_TO_EDGE) {
-      w = r * depth - 0.5F;
-      k0 = (GLint) floor(w);
-      k1 = k0 + 1;
-      if (k0 < 0)
-         k0 = 0;
-      else if (k0 >= depth)
-         k0 = depth-1;
-      if (k1 < 0)
-         k1 = 0;
-      else if (k1 >= depth)
-         k1 = depth-1;
-   }
-   else {
-      ASSERT(tObj->WrapR==GL_CLAMP);
-      if (r < 0.0)
-         r = 0.0;
-      else if (r > 1.0)
-         r = 1.0;
-      w = r * depth - 0.5F;
-      k0 = (GLint) floor(w);
-      k1 = k0 + 1;
-      k0border = (k0<0) | (k0>=depth);
-      k1border = (k1<0) | (k1>=depth);
-   }
-
+   useBorderColor = 0;
    if (img->Border) {
       i0 += img->Border;
       i1 += img->Border;
@@ -1637,38 +1394,35 @@ static void sample_3d_linear( const struct gl_texture_object *tObj,
       j1 += img->Border;
       k0 += img->Border;
       k1 += img->Border;
-      if (tObj->WrapS != GL_CLAMP)
-         i0border = i1border = 0;
-      if (tObj->WrapT != GL_CLAMP)
-         j0border = j1border = 0;
-      if (tObj->WrapR != GL_CLAMP)
-         k0border = k1border = 0;
    }
    else {
-      i0 &= (width-1);
-      j0 &= (height-1);
-      k0 &= (depth-1);
+      /* check if sampling texture border color */
+      if (i0 < 0 || i0 >= width)   useBorderColor |= I0BIT;
+      if (i1 < 0 || i1 >= width)   useBorderColor |= I1BIT;
+      if (j0 < 0 || j0 >= height)  useBorderColor |= J0BIT;
+      if (j1 < 0 || j1 >= height)  useBorderColor |= J1BIT;
+      if (k0 < 0 || k0 >= depth)   useBorderColor |= K0BIT;
+      if (k1 < 0 || k1 >= depth)   useBorderColor |= K1BIT;
    }
 
    {
-      GLfloat a = frac(u);
-      GLfloat b = frac(v);
-      GLfloat c = frac(w);
+      GLfloat a = myFrac(u);
+      GLfloat b = myFrac(v);
+      GLfloat c = myFrac(w);
+      /* compute sample weights in fixed point in [0,WEIGHT_SCALE] */
+      GLint w000 = (GLint) ((1.0F-a)*(1.0F-b)*(1.0F-c) * WEIGHT_SCALE + 0.5F);
+      GLint w100 = (GLint) (      a *(1.0F-b)*(1.0F-c) * WEIGHT_SCALE + 0.5F);
+      GLint w010 = (GLint) ((1.0F-a)*      b *(1.0F-c) * WEIGHT_SCALE + 0.5F);
+      GLint w110 = (GLint) (      a *      b *(1.0F-c) * WEIGHT_SCALE + 0.5F);
+      GLint w001 = (GLint) ((1.0F-a)*(1.0F-b)*      c  * WEIGHT_SCALE + 0.5F);
+      GLint w101 = (GLint) (      a *(1.0F-b)*      c  * WEIGHT_SCALE + 0.5F);
+      GLint w011 = (GLint) ((1.0F-a)*      b *      c  * WEIGHT_SCALE + 0.5F);
+      GLint w111 = (GLint) (      a *      b *      c  * WEIGHT_SCALE + 0.5F);
 
-      GLint w000 = (GLint) ((1.0F-a)*(1.0F-b) * (1.0F-c) * 256.0F);
-      GLint w100 = (GLint) (      a *(1.0F-b) * (1.0F-c) * 256.0F);
-      GLint w010 = (GLint) ((1.0F-a)*      b  * (1.0F-c) * 256.0F);
-      GLint w110 = (GLint) (      a *      b  * (1.0F-c) * 256.0F);
-      GLint w001 = (GLint) ((1.0F-a)*(1.0F-b) * c * 256.0F);
-      GLint w101 = (GLint) (      a *(1.0F-b) * c * 256.0F);
-      GLint w011 = (GLint) ((1.0F-a)*      b  * c * 256.0F);
-      GLint w111 = (GLint) (      a *      b  * c * 256.0F);
-
-
-      GLubyte t000[4], t010[4], t001[4], t011[4];      /* texels */
+      GLubyte t000[4], t010[4], t001[4], t011[4];
       GLubyte t100[4], t110[4], t101[4], t111[4];
 
-      if (k0border | i0border | j0border ) {
+      if (useBorderColor & (I0BIT | J0BIT | K0BIT)) {
          t000[RCOMP] = tObj->BorderColor[0];
          t000[GCOMP] = tObj->BorderColor[1];
          t000[BCOMP] = tObj->BorderColor[2];
@@ -1677,7 +1431,7 @@ static void sample_3d_linear( const struct gl_texture_object *tObj,
       else {
          get_3d_texel( tObj, img, i0, j0, k0, t000 );
       }
-      if (k0border | i1border | j0border) {
+      if (useBorderColor & (I1BIT | J0BIT | K0BIT)) {
          t100[RCOMP] = tObj->BorderColor[0];
          t100[GCOMP] = tObj->BorderColor[1];
          t100[BCOMP] = tObj->BorderColor[2];
@@ -1686,7 +1440,7 @@ static void sample_3d_linear( const struct gl_texture_object *tObj,
       else {
          get_3d_texel( tObj, img, i1, j0, k0, t100 );
       }
-      if (k0border | i0border | j1border) {
+      if (useBorderColor & (I0BIT | J1BIT | K0BIT)) {
          t010[RCOMP] = tObj->BorderColor[0];
          t010[GCOMP] = tObj->BorderColor[1];
          t010[BCOMP] = tObj->BorderColor[2];
@@ -1695,7 +1449,7 @@ static void sample_3d_linear( const struct gl_texture_object *tObj,
       else {
          get_3d_texel( tObj, img, i0, j1, k0, t010 );
       }
-      if (k0border | i1border | j1border) {
+      if (useBorderColor & (I1BIT | J1BIT | K0BIT)) {
          t110[RCOMP] = tObj->BorderColor[0];
          t110[GCOMP] = tObj->BorderColor[1];
          t110[BCOMP] = tObj->BorderColor[2];
@@ -1705,7 +1459,7 @@ static void sample_3d_linear( const struct gl_texture_object *tObj,
          get_3d_texel( tObj, img, i1, j1, k0, t110 );
       }
 
-      if (k1border | i0border | j0border ) {
+      if (useBorderColor & (I0BIT | J0BIT | K1BIT)) {
          t001[RCOMP] = tObj->BorderColor[0];
          t001[GCOMP] = tObj->BorderColor[1];
          t001[BCOMP] = tObj->BorderColor[2];
@@ -1714,7 +1468,7 @@ static void sample_3d_linear( const struct gl_texture_object *tObj,
       else {
          get_3d_texel( tObj, img, i0, j0, k1, t001 );
       }
-      if (k1border | i1border | j0border) {
+      if (useBorderColor & (I1BIT | J0BIT | K1BIT)) {
          t101[RCOMP] = tObj->BorderColor[0];
          t101[GCOMP] = tObj->BorderColor[1];
          t101[BCOMP] = tObj->BorderColor[2];
@@ -1723,7 +1477,7 @@ static void sample_3d_linear( const struct gl_texture_object *tObj,
       else {
          get_3d_texel( tObj, img, i1, j0, k1, t101 );
       }
-      if (k1border | i0border | j1border) {
+      if (useBorderColor & (I0BIT | J1BIT | K1BIT)) {
          t011[RCOMP] = tObj->BorderColor[0];
          t011[GCOMP] = tObj->BorderColor[1];
          t011[BCOMP] = tObj->BorderColor[2];
@@ -1732,7 +1486,7 @@ static void sample_3d_linear( const struct gl_texture_object *tObj,
       else {
          get_3d_texel( tObj, img, i0, j1, k1, t011 );
       }
-      if (k1border | i1border | j1border) {
+      if (useBorderColor & (I1BIT | J1BIT | K1BIT)) {
          t111[RCOMP] = tObj->BorderColor[0];
          t111[GCOMP] = tObj->BorderColor[1];
          t111[BCOMP] = tObj->BorderColor[2];
@@ -1745,19 +1499,19 @@ static void sample_3d_linear( const struct gl_texture_object *tObj,
       rgba[0] = (GLubyte) (
                  (w000*t000[0] + w010*t010[0] + w001*t001[0] + w011*t011[0] +
                   w100*t100[0] + w110*t110[0] + w101*t101[0] + w111*t111[0]  )
-                 >> 8);
+                 >> WEIGHT_SHIFT);
       rgba[1] = (GLubyte) (
                  (w000*t000[1] + w010*t010[1] + w001*t001[1] + w011*t011[1] +
                   w100*t100[1] + w110*t110[1] + w101*t101[1] + w111*t111[1] )
-                 >> 8);
+                 >> WEIGHT_SHIFT);
       rgba[2] = (GLubyte) (
                  (w000*t000[2] + w010*t010[2] + w001*t001[2] + w011*t011[2] +
                   w100*t100[2] + w110*t110[2] + w101*t101[2] + w111*t111[2] )
-                 >> 8);
+                 >> WEIGHT_SHIFT);
       rgba[3] = (GLubyte) (
                  (w000*t000[3] + w010*t010[3] + w001*t001[3] + w011*t011[3] +
                   w100*t100[3] + w110*t110[3] + w101*t101[3] + w111*t111[3] )
-                 >> 8);
+                 >> WEIGHT_SHIFT);
    }
 }
 
@@ -1816,7 +1570,7 @@ sample_3d_nearest_mipmap_linear( const struct gl_texture_object *tObj,
    }
    else {
       GLubyte t0[4], t1[4];  /* texels */
-      GLfloat f = frac(lambda);
+      GLfloat f = myFrac(lambda);
       sample_3d_nearest( tObj, tObj->Image[level  ], s, t, r, t0 );
       sample_3d_nearest( tObj, tObj->Image[level+1], s, t, r, t1 );
       rgba[RCOMP] = (GLubyte) (GLint) ((1.0F-f) * t0[RCOMP] + f * t1[RCOMP]);
@@ -1844,7 +1598,7 @@ sample_3d_linear_mipmap_linear( const struct gl_texture_object *tObj,
    }
    else {
       GLubyte t0[4], t1[4];  /* texels */
-      GLfloat f = frac(lambda);
+      GLfloat f = myFrac(lambda);
       sample_3d_linear( tObj, tObj->Image[level  ], s, t, r, t0 );
       sample_3d_linear( tObj, tObj->Image[level+1], s, t, r, t1 );
       rgba[RCOMP] = (GLubyte) (GLint) ((1.0F-f) * t0[RCOMP] + f * t1[RCOMP]);

@@ -68,8 +68,12 @@ void gl_Begin( GLcontext *ctx, GLenum p )
    struct immediate *IM = ctx->input;
    GLuint inflags, state;
 
-   if (MESA_VERBOSE&VERBOSE_API)
-      fprintf(stderr, "glBegin(IM %d) %s\n", IM->id, gl_lookup_enum_by_nr(p));
+   if (MESA_VERBOSE&VERBOSE_API) {
+      if (MESA_VERBOSE&VERBOSE_IMMEDIATE) 
+	 fprintf(stderr, "glBegin(IM %d) %s\n", IM->id, gl_lookup_enum_by_nr(p));
+      else
+	 fprintf(stderr, "<");
+   }
    
    if (ctx->NewState) 
       gl_update_state( ctx );	/* should already be flushed */

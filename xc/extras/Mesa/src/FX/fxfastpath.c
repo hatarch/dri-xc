@@ -1,3 +1,47 @@
+/* -*- mode: C; tab-width:8; c-basic-offset:2 -*- */
+
+/*
+ * Mesa 3-D graphics library
+ * Version:  3.1
+ *
+ * Copyright (C) 1999  Brian Paul   All Rights Reserved.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a
+ * copy of this software and associated documentation files (the "Software"),
+ * to deal in the Software without restriction, including without limitation
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense,
+ * and/or sell copies of the Software, and to permit persons to whom the
+ * Software is furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included
+ * in all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+ * OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
+ * BRIAN PAUL BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN
+ * AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+ * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ *
+ *
+ * Original Mesa / 3Dfx device driver (C) 1999 David Bucciarelli, by the
+ * terms stated above.
+ *
+ * Thank you for your contribution, David!
+ *
+ * Please make note of the above copyright/license statement.  If you
+ * contributed code or bug fixes to this code under the previous (GNU
+ * Library) license and object to the new license, your code will be
+ * removed at your request.  Please see the Mesa docs/COPYRIGHT file
+ * for more information.
+ *
+ * Additional Mesa/3Dfx driver developers:
+ *   Daryll Strauss <daryll@precisioninsight.com>
+ *   Keith Whitwell <keith@precisioninsight.com>
+ *
+ * See fxapi.h for more revision/author details.
+ */
+
 
 #ifdef HAVE_CONFIG_H
 #include "conf.h"
@@ -31,13 +75,13 @@ if (mask & PLANE) {						\
    GLuint *outdata = inlist[in ^= 1];				\
    GLuint nr = n;						\
    GLfloat *J = verts[indata[nr-1]].f;				\
-   GLfloat dpJ = (sgn J[v]) + J[3];				\
+   GLfloat dpJ = (sgn J[v]) + J[CLIP_WCOORD];			\
 								\
    inlist[0] = vlist1;						\
    for (i = n = 0 ; i < nr ; i++) {				\
       GLuint elt_i = indata[i];					\
       GLfloat *I = verts[elt_i].f;				\
-      GLfloat dpI = (sgn I[v]) + I[3];				\
+      GLfloat dpI = (sgn I[v]) + I[CLIP_WCOORD];		\
 								\
       if (DIFFERENT_SIGNS(dpI, dpJ)) {				\
 	 GLfloat *O = verts[next_vert].f;			\
@@ -131,9 +175,7 @@ do {									\
    }									\
 } while (0)
 
-
-
-#if defined(FX_V2)
+#if defined(FX_V2) || defined(DRIVERTS)
 
 #define VARS_XYZ				\
   GLfloat vsx = mat[MAT_SX];			\
@@ -307,9 +349,12 @@ void fxDDFastPath( struct vertex_buffer *VB )
    struct fx_fast_tab *tab = &fxFastTab[fxMesa->setupindex & 0x7];
    GLuint do_clip = 1;
    struct tfxMesaVertexBuffer *fxVB = FX_DRIVER_DATA(VB);
+#ifdef DRIVERTS
+   GLfloat tx, ty;
+#endif
 
-   fxVertex *first, *last;
-   const GLfloat *mat = ctx->Viewport.WindowMap.m;
+   fxVertex *first;
+   GLfloat *mat = ctx->Viewport.WindowMap.m;
 
    gl_prepare_arrays_cva( VB );	                /* still need this */
 
@@ -321,6 +366,13 @@ void fxDDFastPath( struct vertex_buffer *VB )
    tab->build_vertices( VB, do_clip );          /* object->clip space */
 
    first = FX_DRIVER_DATA(VB)->verts;
+
+#ifdef DRIVERTS
+   tx=mat[MAT_TX];
+   ty=mat[MAT_TY];
+   mat[MAT_TX]=tx+fxMesa->x_offset;
+   mat[MAT_TY]=ty+fxMesa->y_delta;
+#endif
 
    if (VB->ClipOrMask) {
       if (!VB->ClipAndMask) {
@@ -348,9 +400,15 @@ void fxDDFastPath( struct vertex_buffer *VB )
       fxDDRenderElementsDirect( VB );           /* render using orig list */
    }
 
+#ifdef DRIVERTS
+   mat[MAT_TX]=tx;
+   mat[MAT_TY]=ty;
+#endif
+
    /* This indicates that there is no cached data to reuse.  
     */
    VB->pipeline->data_valid = 0;
+   VB->pipeline->pipeline_valid = 0;
 }
 
 
