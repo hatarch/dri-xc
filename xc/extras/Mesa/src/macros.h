@@ -456,7 +456,7 @@ do {						\
 /* Byte swapping
  */
 
-#ifdef __BIG_ENDIAN
+#if BYTE_ORDER == BIG_ENDIAN
 #include <byteswap.h>
 #define CPU_TO_LE32( x )	bswap_32( x )
 #else
@@ -492,7 +492,7 @@ do {						\
    (((a) & 0xe0) | (((b) & 0xe0) >> 3) | (((c) & 0xc0) >> 6))
 
 
-#ifdef __BIG_ENDIAN
+#if BYTE_ORDER == BIG_ENDIAN
 
 #define PACK_COLOR_8888_LE( a, b, c, d )	PACK_COLOR_8888( d, c, b, a )
 

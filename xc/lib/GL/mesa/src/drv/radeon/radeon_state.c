@@ -1256,7 +1256,7 @@ void radeonInitState( radeonContextPtr rmesa )
       RADEON_TEX1_W_ROUTING_USE_Q1);
 
    rmesa->state.hw.setup2.se_cntl_status = (RADEON_TCL_BYPASS |
-#ifdef __BIG_ENDIAN
+#if BYTE_ORDER == BIG_ENDIAN
 					    RADEON_VC_32BIT_SWAP);
 #else
 					    RADEON_VC_NO_SWAP);

@@ -43,7 +43,7 @@
 #define DEBUG_TEXUTIL 0
 
 
-#ifdef __BIG_ENDIAN
+#if BYTE_ORDER == BIG_ENDIAN
 #define APPEND16( a, b )	( (a) << 16 | (b) )
 #else
 #define APPEND16( a, b )	( (a) | (b) << 16 )
@@ -416,7 +416,7 @@ CONVERT_ARGB4444( texsubimage3d )
 #include "texutil_tmp.h"
 
 
-#ifdef __BIG_ENDIAN
+#if BYTE_ORDER == BIG_ENDIAN
 
 #define CONVERT_TEXEL( dst, src )					\
 	{ const GLushort s = *(GLushort *)src;				\

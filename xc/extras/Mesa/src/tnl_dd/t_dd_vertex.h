@@ -32,7 +32,7 @@ typedef struct {
 
 #ifdef COLOR_IS_RGBA
 typedef struct {
-#ifdef __BIG_ENDIAN
+#if BYTE_ORDER == BIG_ENDIAN
    GLubyte alpha;
    GLubyte blue;
    GLubyte green;
@@ -46,7 +46,7 @@ typedef struct {
 } TAG(_color_t);
 #else
 typedef struct {
-#ifdef __BIG_ENDIAN
+#if BYTE_ORDER == BIG_ENDIAN
    GLubyte alpha;
    GLubyte red;
    GLubyte green;
